@@ -128,7 +128,8 @@ class SkywrightDataTest(unittest.TestCase):
 
 	def test_chain_and_levels(self):
 		self.assertNotIn(Q_WINGS, [q.prevquestid for q in self.quests.values() if q.id != Q_WINGS and q.id < Q_WINGS])
-		for quest_id, prev in ((Q_ASH, Q_WINGS), (Q_FOLIO, Q_ASH), (Q_FLIGHT, Q_FOLIO), (Q_WARM, Q_FLIGHT), (Q_SPARE, Q_FOLIO)):
+		# The spare prototype only appears after First Flight, so it never competes with it.
+		for quest_id, prev in ((Q_ASH, Q_WINGS), (Q_FOLIO, Q_ASH), (Q_FLIGHT, Q_FOLIO), (Q_WARM, Q_FLIGHT), (Q_SPARE, Q_FLIGHT)):
 			self.assertEqual(self.quests[quest_id].prevquestid, prev, f"quest {quest_id} should follow {prev}")
 		for quest_id in (Q_WINGS, Q_ASH, Q_FOLIO, Q_FLIGHT, Q_WARM):
 			self.assertEqual(self.quests[quest_id].minlevel, 10)
@@ -163,6 +164,10 @@ class SkywrightDataTest(unittest.TestCase):
 		self.assertIn((FOLIO, 1), [(r.itemid, r.itemcount) for r in self.quests[Q_FOLIO].requirements])
 		self.assertEqual([(r.creatureid, r.creaturecount) for r in self.quests[Q_FLIGHT].requirements],
 			[(unit, 1) for unit in MARKER_UNITS])
+		# Without an authored text the quest log would read "<unit> slain: 0/1".
+		for requirement in self.quests[Q_FLIGHT].requirements:
+			self.assertTrue(text(requirement.text_loc, LOCALE_DE) and text(requirement.text_loc, LOCALE_EN),
+				"every ribbon objective needs its own text")
 		self.assertIn((FLAG, 1), [(r.objectid, r.objectcount) for r in self.quests[Q_WARM].requirements])
 
 	def test_markers_credit_only_during_first_flight(self):
@@ -176,6 +181,8 @@ class SkywrightDataTest(unittest.TestCase):
 			# Over the island's west shore (ground 0.4) or the harbour water (surface -0.6): no jump
 			# from the ground or out of the water reaches the bottom of a ribbon.
 			self.assertGreaterEqual(area.y - area.box_y / 2, 2.5, f"marker {area_id} must be out of reach on foot")
+			# The ribbons are invisible: wide enough across the flight for a slightly off heading.
+			self.assertGreaterEqual(area.box_z, 20.0, f"marker {area_id} should be at least 20 m wide")
 
 	def test_updrafts(self):
 		for area_id in (UPDRAFT_FLIGHT, UPDRAFT_KEEP):

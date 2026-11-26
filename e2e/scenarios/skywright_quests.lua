@@ -36,9 +36,9 @@ local POS = {
 
 -- The three ribbons of First Flight: area trigger id, box centre and full size (docs/skywright-quests.md).
 local RIBBONS = {
-	{ id = 14, c = { -700, 22.5, 880 }, s = { 12, 17, 12 } },
-	{ id = 15, c = { -725, 16.5, 880 }, s = { 12, 17, 12 } },
-	{ id = 16, c = { -750, 11.0, 880 }, s = { 12, 16, 12 } },
+	{ id = 14, c = { -700, 22.5, 880 }, s = { 12, 17, 20 } },
+	{ id = 15, c = { -725, 16.5, 880 }, s = { 12, 17, 20 } },
+	{ id = 16, c = { -750, 11.0, 880 }, s = { 12, 16, 20 } },
 }
 
 local function Port(p, dx, dz)
