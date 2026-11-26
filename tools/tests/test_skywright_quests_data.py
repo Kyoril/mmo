@@ -124,6 +124,87 @@ class SkywrightDataTest(unittest.TestCase):
 			condition = self.conditions[definitions[0].condition]
 			self.assertEqual((condition.param1, condition.param2), (Q_FOLIO, 3))
 
+	# --- Task 3: quests, triggers, area triggers, gossip ---------------------------------------
+
+	def test_chain_and_levels(self):
+		self.assertNotIn(Q_WINGS, [q.prevquestid for q in self.quests.values() if q.id != Q_WINGS and q.id < Q_WINGS])
+		for quest_id, prev in ((Q_ASH, Q_WINGS), (Q_FOLIO, Q_ASH), (Q_FLIGHT, Q_FOLIO), (Q_WARM, Q_FLIGHT), (Q_SPARE, Q_FOLIO)):
+			self.assertEqual(self.quests[quest_id].prevquestid, prev, f"quest {quest_id} should follow {prev}")
+		for quest_id in (Q_WINGS, Q_ASH, Q_FOLIO, Q_FLIGHT, Q_WARM):
+			self.assertEqual(self.quests[quest_id].minlevel, 10)
+			self.assertEqual(self.quests[quest_id].questlevel, 10)
+
+	def test_every_quest_gives_class_xp(self):
+		for quest_id in (Q_WINGS, Q_ASH, Q_FOLIO, Q_FLIGHT, Q_WARM, Q_SPARE):
+			quest = self.quests[quest_id]
+			self.assertGreater(quest.rewardclassxp, 0, f"quest {quest_id} needs rewardclassxp")
+			self.assertEqual(quest.rewardclassxp, quest.rewardxp, f"quest {quest_id}: class XP like character XP")
+		self.assertEqual(self.quests[Q_SPARE].rewardxp, 1, "the repeatable spare must not be an XP loop")
+
+	def test_givers_and_enders(self):
+		self.assertIn(Q_WINGS, self.units[98].quests)
+		self.assertEqual(sorted(self.units[ELOWEN].quests), [Q_ASH, Q_FOLIO, Q_FLIGHT, Q_WARM, Q_SPARE])
+		self.assertEqual(sorted(self.units[ELOWEN].end_quests), [Q_WINGS, Q_ASH, Q_FOLIO, Q_FLIGHT, Q_WARM, Q_SPARE])
+
+	def test_rewards(self):
+		self.assertEqual(self.quests[Q_FOLIO].rewardspell, DASH)
+		self.assertEqual([r.itemid for r in self.quests[Q_FOLIO].rewarditems], [PROTOTYPE])
+		self.assertEqual([r.itemid for r in self.quests[Q_WARM].rewarditems], [KEEPSAKE])
+		self.assertEqual([r.itemid for r in self.quests[Q_SPARE].rewarditems], [PROTOTYPE])
+		self.assertTrue(self.quests[Q_SPARE].flags & 0x200, "the spare prototype quest is repeatable")
+		for quest in self.quests.values():
+			if quest.id not in (Q_FOLIO, Q_SPARE):
+				self.assertNotIn(PROTOTYPE, [r.itemid for r in quest.rewarditems])
+
+	def test_objectives(self):
+		ash = self.quests[Q_ASH]
+		self.assertTrue(ash.flags & 0x100, "the sailcloth hand-over is an exploration credit")
+		self.assertIn((STAVE_PILE, 6), [(r.objectid, r.objectcount) for r in ash.requirements])
+		self.assertIn((FOLIO, 1), [(r.itemid, r.itemcount) for r in self.quests[Q_FOLIO].requirements])
+		self.assertEqual([(r.creatureid, r.creaturecount) for r in self.quests[Q_FLIGHT].requirements],
+			[(unit, 1) for unit in MARKER_UNITS])
+		self.assertIn((FLAG, 1), [(r.objectid, r.objectcount) for r in self.quests[Q_WARM].requirements])
+
+	def test_markers_credit_only_during_first_flight(self):
+		for area_id, unit in zip(MARKERS, MARKER_UNITS):
+			area = self.area_triggers[area_id]
+			self.assertEqual(area.map, 0)
+			self.assertFalse(area.updraft_strength)
+			trigger = self.triggers[area.on_enter_trigger]
+			self.assertIn((16, unit), [(a.action, a.data[0]) for a in trigger.actions if a.data])
+			self.assertEqual((trigger.condition.leftfunctiondata[0], trigger.condition.rightlong), (Q_FLIGHT, 3))
+			self.assertGreaterEqual(area.y - area.box_y / 2, 14.0, f"marker {area_id} must be out of reach on foot")
+
+	def test_updrafts(self):
+		for area_id in (UPDRAFT_FLIGHT, UPDRAFT_KEEP):
+			area = self.area_triggers[area_id]
+			self.assertEqual(area.map, 0)
+			self.assertGreater(area.updraft_strength, 0)
+			self.assertFalse(area.on_enter_trigger)
+		keep = self.area_triggers[UPDRAFT_KEEP]
+		self.assertGreaterEqual(keep.y + keep.box_y / 2, FLAG_SPOT[1] + 3, "the Keep column must reach above the roof")
+
+	def test_sailmaker_hands_over_the_sailcloth(self):
+		menus = self.units[SAILMAKER].gossip_menus
+		self.assertEqual(len(menus), 1)
+		menu = self.gossip[menus[0]]
+		option = next(o for o in menu.options if o.action_type == 4)
+		self.assertEqual(self.conditions[option.conditionId].param1, Q_ASH)
+		trigger = next(self.triggers[t] for t in self.units[SAILMAKER].triggers
+			if any(e.type == 17 and list(e.data) == [menu.id, option.id] for e in self.triggers[t].newevents))
+		self.assertIn((33, Q_ASH), [(a.action, a.data[0]) for a in trigger.actions if a.data])
+
+	def test_texts_are_translated_in_the_ihr_form(self):
+		import re
+		informal = re.compile(r"\b(du|dich|dir|dein|deine|deinen|deinem|deiner)\b", re.IGNORECASE)
+		for quest_id in (Q_WINGS, Q_ASH, Q_FOLIO, Q_FLIGHT, Q_WARM, Q_SPARE):
+			quest = self.quests[quest_id]
+			for field in ("name_loc", "detailstext_loc", "objectivestext_loc", "offerrewardtext_loc"):
+				german = text(getattr(quest, field), LOCALE_DE)
+				self.assertTrue(german, f"quest {quest_id} {field} needs German")
+				self.assertTrue(text(getattr(quest, field), LOCALE_EN), f"quest {quest_id} {field} needs English")
+				self.assertIsNone(informal.search(german), f"quest {quest_id} {field} uses du: {german[:80]}")
+
 	def test_mirrored_tables_match_the_client(self):
 		client = REPO / "data" / "client" / "ClientDB"
 		for name in ("maps", "area_triggers", "object_displays", "item_displays"):
