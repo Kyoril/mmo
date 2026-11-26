@@ -572,6 +572,8 @@ class BugLoop:
 					continue
 				# A bug parked before (an interrupted refix) goes back to the maintainer, not to triage.
 				parked = (bug.get("prUrl") or "").startswith("branch:")
+				if parked and self.state.ship_mandate(bug_id) is not None and self._resume_mandate(bug_id, bug["prUrl"][len("branch:"):]):
+					continue
 				note = "needs-info: the bug loop was interrupted while fixing; see artifacts/bug-loop/" + bug_id
 				if self.state.is_feature(bug_id) and not parked:
 					# An interrupted first feature run goes back to where `implement` can be chosen again.
@@ -1032,6 +1034,26 @@ class BugLoop:
 				self._finish(bug_id, "loop-error")
 			worked = True
 		return worked
+
+	def _resume_mandate(self, bug_id, branch):
+		"""A run that carried out a ship decision (a re-application) was interrupted: the decision
+		still stands, so the last verified candidate is queued to ship again. True when it was; False
+		when the branch moved past that candidate (a half-finished round that nobody verified), and
+		the bug goes back to the maintainer as before."""
+		try:
+			head = self._read(bug_id, "decision.json").get("head")
+			current = self.worktree.head(branch)
+		except Exception:
+			return False
+		if not head or current != head:
+			return False
+		self.state.enqueue_ship(bug_id, branch, self._summary(bug_id), head, by_maintainer=True)
+		self.state.mark_attempted(bug_id, "ship-queued")
+		self.state.record(bug_id, "ship-queued", branch=branch, reason="interrupted while carrying out the ship decision")
+		self.state.save()
+		self.log("bug {}: interrupted while carrying out the ship decision; queued {} to ship again".format(bug_id, head[:8]))
+		self._safe_note(bug_id, note="interrupted while carrying out your ship decision; {} is queued to ship again".format(head[:8]))
+		return True
 
 	def _drop_queued_ship(self, bug_id):
 		"""A later discard or refix overrides an earlier ship decision still waiting out the freeze."""
@@ -1575,10 +1597,22 @@ class BugLoop:
 						kept.append(item)
 					elif blockers:
 						self._park(item["bug"], item["branch"], blockers)
+					elif self.worktree.merged(item["branch"]):
+						# Shipped by a run that was killed before it could take the item off the queue.
+						commit = self.worktree.merged(item["branch"])
+						self.state.drop_ship_mandate(item["bug"])
+						self._update(item["bug"], status="resolved", release_claim=True,
+							note="already shipped in {}; nothing left to do for this ship".format(commit))
+						self._finish(item["bug"], "already-shipped", announce=False, commit=commit)
 					else:
 						before = kept + list(pending)
-						self.state.data["ship_queue"] = list(before)
+						# The item stays in the saved queue while it ships: a loop killed mid-ship (on
+						# 2026-11-26 Task Scheduler ended it when the laptop went on battery) ships it
+						# again after the restart instead of forgetting the decision.
+						self.state.data["ship_queue"] = kept + [item] + list(pending)
+						self.state.save()
 						self._ship(item["bug"], item["branch"], item["summary"], item["head"], by_maintainer=by_maintainer)
+						self.state.data["ship_queue"] = [entry for entry in self.state.data["ship_queue"] if entry is not item]
 						# A ship that queued itself again (a retry, a hold) keeps that place.
 						kept.extend(extra for extra in self.state.data["ship_queue"] if extra not in before)
 				except Exception:

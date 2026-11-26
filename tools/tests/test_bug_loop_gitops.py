@@ -338,6 +338,19 @@ class GitopsTests(unittest.TestCase):
 		self.assertEqual(self.wt.prepare(), base)
 		self.assertTrue(self.wt.is_clean())
 
+	def test_ship_and_resume_remove_files_a_killed_fixer_left(self):
+		# 2026-11-26: a fixer killed by a restart left an untracked test in the worktree; the build
+		# globbed it, and every ship gate there was red until a human deleted it.
+		_, head = self.make_fix()
+		stray = os.path.join(self.wt.path, "src", "stray_test.cpp")
+		write(stray, "#include \"missing.h\"\n")
+		self.wt.resume_branch("bugfix/x")
+		self.assertFalse(os.path.exists(stray))
+		write(stray, "#include \"missing.h\"\n")
+		result = self.wt.ship("bugfix/x", head, "Merge bugfix/x (bug-loop, gate green at 1)\n\nbody", lambda: True)
+		self.assertTrue(result.ok, result.reason)
+		self.assertFalse(os.path.exists(stray))
+
 	def test_merged_is_none_before_merge(self):
 		self.make_fix()
 		self.assertIsNone(self.wt.merged("bugfix/x"))
