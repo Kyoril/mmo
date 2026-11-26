@@ -173,7 +173,9 @@ class SkywrightDataTest(unittest.TestCase):
 			trigger = self.triggers[area.on_enter_trigger]
 			self.assertIn((16, unit), [(a.action, a.data[0]) for a in trigger.actions if a.data])
 			self.assertEqual((trigger.condition.leftfunctiondata[0], trigger.condition.rightlong), (Q_FLIGHT, 3))
-			self.assertGreaterEqual(area.y - area.box_y / 2, 14.0, f"marker {area_id} must be out of reach on foot")
+			# Over the island's west shore (ground 0.4) or the harbour water (surface -0.6): no jump
+			# from the ground or out of the water reaches the bottom of a ribbon.
+			self.assertGreaterEqual(area.y - area.box_y / 2, 2.5, f"marker {area_id} must be out of reach on foot")
 
 	def test_updrafts(self):
 		for area_id in (UPDRAFT_FLIGHT, UPDRAFT_KEEP):

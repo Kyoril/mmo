@@ -9,7 +9,11 @@ Heights come from the `Development` nav mesh (worldkit `NavQuery`) and terrain (
   (y ≈ 24.1, plus towers at 32 / 40 / 48.7) have no path from the ground. The Keep's walkable levels
   at 0, 8.4 and 16.4 are interior floors.
 - So q98 (First Flight) starts with an updraft: Elowen's "launch thermal" on Gate Island lifts the
-  player, who then glides north over the harbour bridge and the gate into the lower court.
+  player to about 26 m, who then glides west over open water towards the Trading Basin.
+- Vigor bounds every glide: a full pool (100) lasts about 12 s of gliding, roughly 30 m of height.
+  The first plan (thermal to 45 m, glide over the gate) would have run players out of Vigor 20 m above
+  the lower court, and a lower thermal does not clear the 14 m town wall. The westward route has no
+  obstacle and ends in the harbour water or on the basin quay about when Vigor runs out.
 - q99 (On Warm Air) rides a second column in front of the Keep onto the Keep roof. The roof has no way
   down on foot; the player glides down (the roof counts as ground, so Vigor regenerates there).
 
@@ -20,12 +24,13 @@ Heights come from the `Development` nav mesh (worldkit `NavQuery`) and terrain (
 | Master Elowen Marsh (u151) | (-662, 0.2, 890) | Gate Island, east house |
 | Sailmaker (u152) | (-705, 0.4, 895) | Gate Island, west side |
 | Ash stave piles (object 24) ×6 | (-533, 5.2, 650), (-509, 1.0, 705), (-534, 0.8, 698), (-551, 2.6, 680), (-558, 5.4, 656), (-534, 7.4, 614) | River Valley |
-| q98 updraft (area trigger) | centre (-683, 22.5, 880) | box 8 × 45 × 8, strength 8 (ground to 45 m) |
-| q98 marker 1 | centre (-683, 38, 910) | box 12 × 16 × 4 (y 30-46), over the harbour |
-| q98 marker 2 | centre (-683, 30, 940) | box 12 × 16 × 4 (y 22-38), over the gate |
-| q98 marker 3 | centre (-686, 24, 966) | box 12 × 16 × 4 (y 16-32), over the lower court |
-| q99 updraft (area trigger) | centre (-689, 16, 1043) | box 8 × 32 × 6, strength 8 (ground to 32 m), Keep terrace |
+| q98 updraft (area trigger 17) | centre (-683, 13.25, 880) | box 8 × 26.5 × 8, strength 8 (ground to 26.5 m) |
+| q98 marker 1 (area trigger 14) | centre (-700, 22.5, 880) | box 4 × 17 × 12 (y 14-31), over the island's west shore |
+| q98 marker 2 (area trigger 15) | centre (-725, 16.5, 880) | box 4 × 17 × 12 (y 8-25), over the harbour |
+| q98 marker 3 (area trigger 16) | centre (-750, 11, 880) | box 4 × 16 × 12 (y 3-19), over the Trading Basin water |
+| q99 updraft (area trigger 18) | centre (-689, 16, 1043) | box 8 × 32 × 6, strength 8 (ground to 32 m), Keep terrace |
 | Skywright Flag (object 25) | (-689, 24.1, 1070) | Keep roof |
 
-Marker rule: every marker box is at least 14 m above the ground and the (unwalkable) wall below it, and
-lies on the glide line from the q98 updraft's top (10 m forward per 2.5 m of sink).
+Marker rule: every ribbon lies on the glide line from the thermal's top (10 m forward per 2.5 m of sink)
+with room above and below for a player who left the column early or late, and its bottom is out of
+reach of a jump from the ground or out of the water.
