@@ -711,6 +711,28 @@ class LoopTests(unittest.TestCase):
 		self.loop.poll_once()
 		self.assertEqual(self.api.bugs[BUG_ID]["status"], "pr_open")
 
+	def test_an_interrupted_reapplication_under_a_ship_decision_ships_again(self):
+		# 2026-11-26: a restart killed a re-application; the bug went back to the maintainer although
+		# their ship decision still stood.
+		self.make(bugs=[dict(BUG, status="in_progress", claimedBy="bug-loop", prUrl="branch:" + BRANCH)])
+		self.worktree.branch_heads[BRANCH] = "head1"
+		self.state.set_ship_mandate(BUG_ID, [FIX_PATH, TEST_PATH], [], self.now)
+		self.state.mark_attempted(BUG_ID, "fix-started")
+		self.loop._write(BUG_ID, "decision.json", {"reasons": [], "head": "head1"})
+		self.loop.poll_once()
+		self.assertEqual(self.worktree.shipped_heads, ["head1"])
+		self.assertEqual(self.api.bugs[BUG_ID]["status"], "resolved")
+
+	def test_an_interrupted_reapplication_with_an_unverified_tip_goes_to_the_maintainer(self):
+		self.make(bugs=[dict(BUG, status="in_progress", claimedBy="bug-loop", prUrl="branch:" + BRANCH)])
+		self.worktree.branch_heads[BRANCH] = "half-done"
+		self.state.set_ship_mandate(BUG_ID, [FIX_PATH, TEST_PATH], [], self.now)
+		self.state.mark_attempted(BUG_ID, "fix-started")
+		self.loop._write(BUG_ID, "decision.json", {"reasons": [], "head": "head1"})
+		self.loop.poll_once()
+		self.assertEqual(self.worktree.shipped_heads, [])
+		self.assertEqual(self.api.bugs[BUG_ID]["status"], "pr_open")
+
 	def test_refix_with_blank_guidance_is_not_run(self):
 		self.park_with_decision("refix", "   ")
 		self.loop.poll_once()
