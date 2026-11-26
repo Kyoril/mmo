@@ -1597,10 +1597,22 @@ class BugLoop:
 						kept.append(item)
 					elif blockers:
 						self._park(item["bug"], item["branch"], blockers)
+					elif self.worktree.merged(item["branch"]):
+						# Shipped by a run that was killed before it could take the item off the queue.
+						commit = self.worktree.merged(item["branch"])
+						self.state.drop_ship_mandate(item["bug"])
+						self._update(item["bug"], status="resolved", release_claim=True,
+							note="already shipped in {}; nothing left to do for this ship".format(commit))
+						self._finish(item["bug"], "already-shipped", announce=False, commit=commit)
 					else:
 						before = kept + list(pending)
-						self.state.data["ship_queue"] = list(before)
+						# The item stays in the saved queue while it ships: a loop killed mid-ship (on
+						# 2026-11-26 Task Scheduler ended it when the laptop went on battery) ships it
+						# again after the restart instead of forgetting the decision.
+						self.state.data["ship_queue"] = kept + [item] + list(pending)
+						self.state.save()
 						self._ship(item["bug"], item["branch"], item["summary"], item["head"], by_maintainer=by_maintainer)
+						self.state.data["ship_queue"] = [entry for entry in self.state.data["ship_queue"] if entry is not item]
 						# A ship that queued itself again (a retry, a hold) keeps that place.
 						kept.extend(extra for extra in self.state.data["ship_queue"] if extra not in before)
 				except Exception:

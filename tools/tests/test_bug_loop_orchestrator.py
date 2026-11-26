@@ -723,6 +723,33 @@ class LoopTests(unittest.TestCase):
 		self.assertEqual(self.worktree.shipped_heads, ["head1"])
 		self.assertEqual(self.api.bugs[BUG_ID]["status"], "resolved")
 
+	def test_a_ship_in_flight_stays_in_the_saved_queue(self):
+		# 2026-11-26: Task Scheduler ended the loop mid-ship (laptop on battery); the decision being
+		# shipped was gone from the saved queue and never came back.
+		self.make(bugs=[dict(BUG, status="pr_open", prUrl="branch:" + BRANCH)])
+		self.worktree.branch_heads[BRANCH] = "head1"
+		self.state.enqueue_ship(BUG_ID, BRANCH, "s", "head1", by_maintainer=True)
+		saved = []
+		original = self.worktree.ship
+
+		def ship(branch, head, message, fast_gate):
+			on_disk = loop_state.LoopState(os.path.join(self.artifacts, "state.json"), "2026-10-07")
+			saved.append([item["bug"] for item in on_disk.data["ship_queue"]])
+			return original(branch, head, message, fast_gate)
+		self.worktree.ship = ship
+		self.loop._ship_queued(self.now)
+		self.assertEqual(saved, [[BUG_ID]])
+		self.assertEqual(self.state.data["ship_queue"], [])
+
+	def test_a_queued_ship_already_on_develop_only_resolves(self):
+		self.make(bugs=[dict(BUG, status="in_progress", claimedBy="bug-loop", prUrl="branch:" + BRANCH)])
+		self.state.enqueue_ship(BUG_ID, BRANCH, "s", "head1", by_maintainer=True)
+		self.worktree.merged_[BRANCH] = "merge9"
+		self.loop._ship_queued(self.now)
+		self.assertEqual(self.worktree.shipped_heads, [])
+		self.assertEqual(self.api.bugs[BUG_ID]["status"], "resolved")
+		self.assertEqual(self.state.data["ship_queue"], [])
+
 	def test_an_interrupted_reapplication_with_an_unverified_tip_goes_to_the_maintainer(self):
 		self.make(bugs=[dict(BUG, status="in_progress", claimedBy="bug-loop", prUrl="branch:" + BRANCH)])
 		self.worktree.branch_heads[BRANCH] = "half-done"
