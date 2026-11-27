@@ -1068,6 +1068,11 @@ namespace mmo
 		}
 
 		UpdatePredictedVigor(*player);
+
+		if (m_updraftVisuals)
+		{
+			m_updraftVisuals->UpdateVisibility(player->GetPosition(), player->HasGliderEquipped(), player->GetMovementInfo().IsFalling());
+		}
 	}
 
 	void WorldState::UpdatePredictedVigor(GamePlayerC& player)

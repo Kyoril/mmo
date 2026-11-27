@@ -41,3 +41,13 @@ TEST_CASE("a box updraft's column covers the box footprint and keeps its facing"
 	CHECK(placement.yaw == Approx(0.5f));
 	CHECK(placement.height == Approx(10.0f));
 }
+
+TEST_CASE("Updraft columns show only to a player with a glider, near ones on the ground", "[updraft]")
+{
+	using namespace mmo;
+	CHECK_FALSE(IsUpdraftColumnVisible(false, true, 5.0f));
+	CHECK_FALSE(IsUpdraftColumnVisible(false, false, 5.0f));
+	CHECK(IsUpdraftColumnVisible(true, true, 500.0f));
+	CHECK(IsUpdraftColumnVisible(true, false, UpdraftGroundRevealDistance - 1.0f));
+	CHECK_FALSE(IsUpdraftColumnVisible(true, false, UpdraftGroundRevealDistance + 1.0f));
+}

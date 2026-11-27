@@ -34,6 +34,12 @@ namespace mmo
 		/// @brief Destroys all columns.
 		void Clear();
 
+		/// @brief Shows or hides the columns for the local player (see IsUpdraftColumnVisible).
+		/// @param playerPosition Where the player is.
+		/// @param gliderEquipped Whether the player has a glider equipped.
+		/// @param airborne Whether the player falls or glides.
+		void UpdateVisibility(const Vector3& playerPosition, bool gliderEquipped, bool airborne);
+
 		/// @brief Gets the number of columns shown.
 		[[nodiscard]] size_t GetCount() const { return m_columns.size(); }
 
@@ -42,6 +48,8 @@ namespace mmo
 		{
 			SceneNode* node{nullptr};
 			ParticleSystem* emitter{nullptr};
+			Vector3 base;
+			bool visible{true};
 		};
 
 		Scene& m_scene;
