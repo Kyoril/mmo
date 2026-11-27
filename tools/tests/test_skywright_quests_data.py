@@ -183,6 +183,10 @@ class SkywrightDataTest(unittest.TestCase):
 			self.assertGreaterEqual(area.y - area.box_y / 2, 2.5, f"marker {area_id} must be out of reach on foot")
 			# The ribbons are invisible: wide enough across the flight for a slightly off heading.
 			self.assertGreaterEqual(area.box_z, 20.0, f"marker {area_id} should be at least 20 m wide")
+		# Drawn for players on First Flight until the matching objective has its credit.
+		for index, area_id in enumerate(MARKERS):
+			area = self.area_triggers[area_id]
+			self.assertEqual((area.quest_marker_quest, area.quest_marker_objective), (Q_FLIGHT, index))
 
 	def test_updrafts(self):
 		for area_id in (UPDRAFT_FLIGHT, UPDRAFT_KEEP):

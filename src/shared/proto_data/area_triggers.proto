@@ -18,6 +18,11 @@ message AreaTriggerEntry {
 	/// Upward speed while gliding inside the trigger volume. 0 (or unset) means it is no updraft.
 	/// The client reads the same field number from ClientDB, which is a byte copy of this file.
 	optional float updraft_strength = 14;
+	/// Draws the volume for players on this quest (for example a ribbon to fly through) while its
+	/// objective still needs credit. 0 (or unset) means it is no quest marker.
+	optional uint32 quest_marker_quest = 15;
+	/// Requirement index of the objective the marker credits (the quest log's counter index).
+	optional uint32 quest_marker_objective = 16;
 }
 
 message AreaTriggers {

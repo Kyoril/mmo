@@ -16,6 +16,11 @@ message AreaTriggerEntry {
 	/// Same field number as the server schema: the editor exports ClientDB as a byte copy, and 12
 	/// and 13 are the server's trigger ids there.
 	optional float updraft_strength = 14;
+	/// Draws the volume for players on this quest (for example a ribbon to fly through) while its
+	/// objective still needs credit. 0 (or unset) means it is no quest marker.
+	optional uint32 quest_marker_quest = 15;
+	/// Requirement index of the objective the marker credits (the quest log's counter index).
+	optional uint32 quest_marker_objective = 16;
 }
 
 message AreaTriggers {

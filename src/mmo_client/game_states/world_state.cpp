@@ -492,6 +492,7 @@ namespace mmo
 		m_debugPathVisualizer = std::make_unique<DebugPathVisualizer>(*m_scene);
 		m_worldPingVisualizer = std::make_unique<WorldPingVisualizer>(*m_scene);
 		m_updraftVisuals = std::make_unique<UpdraftVisuals>(*m_scene);
+		m_questMarkerVisuals = std::make_unique<QuestMarkerVisuals>(*m_scene);
 
 		// Register world renderer
 		FrameManager::Get().RegisterFrameRenderer("WorldRenderer", [this](const std::string &name)
@@ -617,6 +618,7 @@ namespace mmo
 		CombatVignette::Destroy();
 
 		m_worldPingVisualizer.reset();
+		m_questMarkerVisuals.reset();
 		m_updraftVisuals.reset();
 		m_debugPathVisualizer.reset();
 		m_foliage.reset();
@@ -1072,6 +1074,16 @@ namespace mmo
 		if (m_updraftVisuals)
 		{
 			m_updraftVisuals->UpdateVisibility(player->GetPosition(), player->HasGliderEquipped(), player->GetMovementInfo().IsFalling());
+		}
+
+		if (m_questMarkerVisuals)
+		{
+			QuestField questLog[MaxQuestLogSize];
+			for (uint32 i = 0; i < MaxQuestLogSize; ++i)
+			{
+				questLog[i] = player->Get<QuestField>(object_fields::QuestLogSlot_1 + i * (sizeof(QuestField) / sizeof(uint32)));
+			}
+			m_questMarkerVisuals->UpdateVisibility(questLog, MaxQuestLogSize);
 		}
 	}
 
@@ -5311,6 +5323,10 @@ namespace mmo
 		{
 			m_updraftVisuals->Clear();
 		}
+		if (m_questMarkerVisuals)
+		{
+			m_questMarkerVisuals->Clear();
+		}
 
 		// The distant terrain belongs to the old world's terrain.
 		m_farTerrain.reset();
@@ -5374,6 +5390,11 @@ namespace mmo
 		if (m_updraftVisuals)
 		{
 			m_updraftVisuals->Show(m_areaTriggerManager.GetUpdrafts());
+		}
+
+		if (m_questMarkerVisuals)
+		{
+			m_questMarkerVisuals->Show(m_areaTriggerManager.GetQuestMarkers());
 		}
 
 		// Apply terrain LOD setting from console variable
