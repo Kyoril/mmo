@@ -120,6 +120,14 @@ namespace mmo
 		return strongest;
 	}
 
+	float StepGlideFacing(const float relativeYaw, const float turnRate, const float seconds)
+	{
+		constexpr float pi = 3.14159265358979f;
+		const float delta = std::remainder(relativeYaw, 2.0f * pi);
+		const float maxStep = std::max(0.0f, turnRate * seconds);
+		return std::clamp(delta, -maxStep, maxStep);
+	}
+
 	Vector3 StepGlideVelocity(const Vector3& velocity, const Vector3& desiredHorizontalDir, const float updraftStrength, const TraversalSettings& settings, const float seconds)
 	{
 		Vector3 result = velocity;

@@ -2,6 +2,8 @@
 
 #include "player_controller.h"
 
+#include "game/traversal.h"
+
 #include "cursor.h"
 #include "event_loop.h"
 #include "vector_sink.h"
@@ -963,6 +965,31 @@ namespace mmo
 			m_controlledUnit->SetSwimAscending(false);
 		}
 
+		// Gliding with the right mouse button held: the camera turns freely and the glider follows it
+		// at its turn rate, instead of snapping to the camera as on foot (see OnMouseMoved).
+		if ((m_controlFlags & ControlFlags::TurnPlayer) != 0 && m_controlledUnit->IsGliding() && m_controlledUnit->IsAlive() &&
+			!m_controlledUnit->IsBeingMoved() && !m_controlledUnit->IsMovementControlledByServer())
+		{
+			const float relativeYaw = m_cameraAnchorNode->GetOrientation().GetYaw().GetValueRadians();
+			const float step = StepGlideFacing(relativeYaw, m_controlledUnit->GetTraversalSettings().glideTurnRate, deltaSeconds);
+			if (step != 0.0f)
+			{
+				const Radian facing = m_controlledUnit->GetSceneNode()->GetOrientation().GetYaw() + Radian(step);
+				m_controlledUnit->GetSceneNode()->SetOrientation(Quaternion(facing, Vector3::UnitY));
+				m_cameraAnchorNode->Yaw(Radian(-step), TransformSpace::Parent);
+
+				if (GetAsyncTimeMs() >= m_nextSetFacing)
+				{
+					m_controlledUnit->SetFacing(facing);
+					m_nextSetFacing = GetAsyncTimeMs() + 100;
+				}
+				else
+				{
+					m_controlledUnit->SetFacingLocal(facing);
+				}
+			}
+		}
+
 		if (!(m_controlFlags & ControlFlags::TurnCamera) && !(m_controlFlags & ControlFlags::TurnPlayer))
 		{
 			if (m_controlledUnit->GetMovementInfo().IsChangingPosition() || m_controlledUnit->GetMovementInfo().IsTurning())
@@ -1386,9 +1413,10 @@ namespace mmo
 			}
 		}
 
+		// A glider turns toward the camera at its own turn rate (see Update), so it does not snap here.
 		if ((m_controlFlags & ControlFlags::TurnPlayer) != 0 && m_controlledUnit->IsAlive() &&
 			!m_controlledUnit->IsBeingMoved() && !m_controlledUnit->IsMovementControlledByServer() &&
-			std::abs(deltaX) > 0)
+			!m_controlledUnit->IsGliding() && std::abs(deltaX) > 0)
 		{
 			const Radian facing = (m_controlledUnit->GetSceneNode()->GetOrientation() * m_cameraAnchorNode->GetOrientation()).GetYaw();
 			m_controlledUnit->GetSceneNode()->SetOrientation(Quaternion(facing, Vector3::UnitY));

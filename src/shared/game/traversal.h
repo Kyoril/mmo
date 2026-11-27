@@ -114,6 +114,11 @@ namespace mmo
 	/// Gets the strongest updraft containing the position, or 0 if there is none (strength <= 0 means no updraft).
 	float GetUpdraftStrength(const std::vector<UpdraftVolume>& volumes, const Vector3& position);
 
+	/// How far (radians) a gliding character turns toward where the camera points this step: at most
+	/// turnRate * seconds, the shorter way round, landing exactly on it when it is closer than one step.
+	/// @param relativeYaw Angle from the character's facing to the camera's, in radians.
+	float StepGlideFacing(float relativeYaw, float turnRate, float seconds);
+
 	/// Steps the velocity of a gliding character (Y is up). An updraftStrength <= 0 means no updraft.
 	Vector3 StepGlideVelocity(const Vector3& velocity, const Vector3& desiredHorizontalDir, float updraftStrength, const TraversalSettings& settings, float seconds);
 }

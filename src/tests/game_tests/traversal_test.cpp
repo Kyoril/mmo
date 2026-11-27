@@ -268,3 +268,15 @@ TEST_CASE("A glide reversal turns the same way however the input rounds", "[trav
 	CHECK(left.z == Approx(right.z));
 	CHECK(left.x == Approx(right.x));
 }
+
+TEST_CASE("The glider's facing follows the camera at the turn rate", "[traversal]")
+{
+	CHECK(StepGlideFacing(1.0f, 3.0f, 0.1f) == Approx(0.3f));
+	CHECK(StepGlideFacing(-1.0f, 3.0f, 0.1f) == Approx(-0.3f));
+
+	// Within one step it lands exactly on the camera's direction.
+	CHECK(StepGlideFacing(0.1f, 3.0f, 0.1f) == Approx(0.1f));
+
+	// The shorter way round: 3.5 rad to the left is 2.78 rad to the right.
+	CHECK(StepGlideFacing(3.5f, 3.0f, 0.1f) == Approx(-0.3f));
+}
