@@ -22,8 +22,8 @@ namespace mmo
 
 		/// Share of the authored particle count and opacity a column shows: the authored column is
 		/// tuned for the test field and stands out far too much among buildings.
-		constexpr float DensityScale = 0.35f;
-		constexpr float OpacityScale = 0.5f;
+		constexpr float DensityScale = 0.2f;
+		constexpr float OpacityScale = 0.4f;
 
 		ColorCurve ScaleOpacity(const ColorCurve& curve)
 		{
