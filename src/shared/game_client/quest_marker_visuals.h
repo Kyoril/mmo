@@ -57,7 +57,51 @@ namespace mmo
 		return false;
 	}
 
-	/// @brief Draws quest marker volumes as shimmering curtains while the local player needs them.
+	/// @brief One edge of the glowing gate a box quest marker is drawn as.
+	struct QuestMarkerGateEdge
+	{
+		/// Centre of the edge, relative to the marker's centre in its local (unrotated) frame.
+		Vector3 offset;
+
+		/// Full size of the edge's emitter box.
+		Vector3 extents;
+
+		/// Velocity of the light streaming along the edge.
+		Vector3 velocity;
+	};
+
+	/// Thickness of a gate edge, in metres.
+	constexpr float QuestMarkerGateEdgeThickness = 0.4f;
+
+	/// Speed of the light streaming along a gate edge, in metres per second.
+	constexpr float QuestMarkerGateFlowSpeed = 2.5f;
+
+	/// @brief Gets the gate a box quest marker is drawn as: two posts and a lintel standing across the
+	///	volume's shorter horizontal axis (the flight runs along it), in the middle of the volume.
+	[[nodiscard]] inline std::vector<QuestMarkerGateEdge> GetQuestMarkerGateEdges(const UpdraftVolume& volume)
+	{
+		const Vector3& half = volume.halfExtents;
+		const float t = QuestMarkerGateEdgeThickness;
+		const float flow = QuestMarkerGateFlowSpeed;
+		std::vector<QuestMarkerGateEdge> edges;
+		if (half.x <= half.z)
+		{
+			// Flight along x: the gate spans z.
+			edges.push_back({ Vector3(0.0f, 0.0f, -half.z), Vector3(t, half.y * 2.0f, t), Vector3(0.0f, flow, 0.0f) });
+			edges.push_back({ Vector3(0.0f, 0.0f, half.z), Vector3(t, half.y * 2.0f, t), Vector3(0.0f, flow, 0.0f) });
+			edges.push_back({ Vector3(0.0f, half.y, 0.0f), Vector3(t, t, half.z * 2.0f), Vector3(0.0f, 0.0f, flow) });
+		}
+		else
+		{
+			// Flight along z: the gate spans x.
+			edges.push_back({ Vector3(-half.x, 0.0f, 0.0f), Vector3(t, half.y * 2.0f, t), Vector3(0.0f, flow, 0.0f) });
+			edges.push_back({ Vector3(half.x, 0.0f, 0.0f), Vector3(t, half.y * 2.0f, t), Vector3(0.0f, flow, 0.0f) });
+			edges.push_back({ Vector3(0.0f, half.y, 0.0f), Vector3(half.x * 2.0f, t, t), Vector3(flow, 0.0f, 0.0f) });
+		}
+		return edges;
+	}
+
+	/// @brief Draws quest marker volumes as glowing gates while the local player needs them.
 	class QuestMarkerVisuals final : public NonCopyable
 	{
 	public:
@@ -80,8 +124,8 @@ namespace mmo
 	private:
 		struct Marker
 		{
-			SceneNode* node{nullptr};
-			ParticleSystem* emitter{nullptr};
+			std::vector<SceneNode*> nodes;
+			std::vector<ParticleSystem*> emitters;
 			uint32 questId{0};
 			uint32 objectiveIndex{0};
 			bool visible{false};
