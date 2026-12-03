@@ -945,6 +945,51 @@
       "status": "placeholder",
       "ask": "The lamp-lit stretch of the Haven Road between the Crossroads Inn and Wainbrook Farm (quests 80, 81). Only named so that spawns along the road have a place; the road itself is the atlas road haven_road.",
       "source": "agent"
+    },
+    {
+      "id": "ploughstone",
+      "name": "The Ploughstone",
+      "kind": "landmark",
+      "center": [
+        -757.0,
+        555.0
+      ],
+      "radius": 6.0,
+      "description": "A waist-high standing stone in the Wainbrook field. The furrows run around it.",
+      "status": "placeholder",
+      "ask": "Confirm the name and the spot in the field.",
+      "source": "agent",
+      "notes": "Old-magic place, built 2026-12-04 (docs/world/bible.md section 7.1)."
+    },
+    {
+      "id": "oak_ring",
+      "name": "The Ring under the Oak",
+      "kind": "landmark",
+      "center": [
+        -344.8,
+        673.5
+      ],
+      "radius": 8.0,
+      "description": "A mushroom ring around a lone oak in the River Meadows, with small lights at night and a magisters' survey stand beside it.",
+      "status": "placeholder",
+      "ask": "Confirm the name and the oak.",
+      "source": "agent",
+      "notes": "Old-magic place, built 2026-12-04 (docs/world/bible.md section 7.1)."
+    },
+    {
+      "id": "waterfall_spring",
+      "name": "The Waterfall Spring",
+      "kind": "landmark",
+      "center": [
+        406.0,
+        749.0
+      ],
+      "radius": 8.0,
+      "description": "A stone-rimmed spring basin with faintly lit water on the flat ground below the Oakenshire waterfall, with a magisters' survey stand beside it.",
+      "status": "placeholder",
+      "ask": "Confirm the name and the spot. The waterfall itself still has no water.",
+      "source": "agent",
+      "notes": "Old-magic place, built 2026-12-04 (docs/world/bible.md section 7.1)."
     }
   ],
   "roads": [

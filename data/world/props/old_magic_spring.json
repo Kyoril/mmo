@@ -1,0 +1,131 @@
+{
+ "worldModel": {
+  "path": "Models/OldMagic/WaterfallSpring.hwmo",
+  "name": "The Waterfall Spring",
+  "props": [
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Stone_Flower_Bed_02.hmsh",
+    "name": "Basin rim",
+    "position": [
+     0,
+     -0.06,
+     0
+    ],
+    "scale": 0.95,
+    "yaw": 0
+   },
+   {
+    "mesh": "Models/Desert/Water/SM_WaterPlane.hmsh",
+    "name": "Spring water",
+    "position": [
+     0,
+     0.17,
+     0
+    ],
+    "scale": 0.082,
+    "yaw": 45,
+    "material": "Models/Haven/Fountain_Water.hmat"
+   },
+   {
+    "mesh": "Particles/OldMagic/Spring_Glow.hpar",
+    "name": "Spring glow",
+    "position": [
+     0,
+     0.22,
+     0
+    ],
+    "scale": 1.0,
+    "yaw": 0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Jug_01.hmsh",
+    "name": "Water jug",
+    "position": [
+     1.25,
+     0.131,
+     0.35
+    ],
+    "scale": 0.55,
+    "yaw": 158.6
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Jug_01.hmsh",
+    "name": "Water jug",
+    "position": [
+     1.5,
+     0.232,
+     -0.1
+    ],
+    "scale": 0.45,
+    "rotation": [
+     0.75471,
+     0.56816,
+     0.0,
+     0.32803
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockSmall_01.hmsh",
+    "name": "Rim stone",
+    "position": [
+     -1.15,
+     -0.108,
+     0.45
+    ],
+    "scale": 0.45,
+    "yaw": 269.9
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockSmall_01.hmsh",
+    "name": "Rim stone",
+    "position": [
+     -0.8,
+     -0.172,
+     -0.95
+    ],
+    "scale": 0.35,
+    "yaw": 260.8
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockSmall_01.hmsh",
+    "name": "Rim stone",
+    "position": [
+     0.4,
+     0.072,
+     1.2
+    ],
+    "scale": 0.4,
+    "yaw": 126.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffa8ecf0",
+    "position": [
+     0.0,
+     0.9,
+     0.0
+    ],
+    "intensity": 0.45,
+    "range": 5.0,
+    "fogScattering": 0.1
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/OldMagic/WaterfallSpring.hwmo",
+   "uniqueId": "9041775620318845103",
+   "name": "The Waterfall Spring",
+   "category": "OldMagic",
+   "position": [
+    406.0,
+    18.45,
+    749.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

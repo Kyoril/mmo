@@ -1,0 +1,302 @@
+{
+ "worldModel": {
+  "path": "Models/OldMagic/FairyRing.hwmo",
+  "name": "The Ring under the Oak",
+  "props": [
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     3.136,
+     -0.234,
+     0.153
+    ],
+    "scale": 1.92,
+    "yaw": 201.7
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     3.344,
+     -0.241,
+     0.331
+    ],
+    "scale": 1.02,
+    "yaw": 120.7
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     3.167,
+     -0.238,
+     1.094
+    ],
+    "scale": 2.21,
+    "yaw": 349.7
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     3.313,
+     -0.243,
+     1.333
+    ],
+    "scale": 1.08,
+    "yaw": 135.8
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     2.416,
+     -0.181,
+     2.248
+    ],
+    "scale": 2.27,
+    "yaw": 70.6
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     0.823,
+     -0.059,
+     3.313
+    ],
+    "scale": 1.9,
+    "yaw": 206.3
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     0.699,
+     -0.052,
+     3.566
+    ],
+    "scale": 1.19,
+    "yaw": 335.9
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     -1.826,
+     0.127,
+     2.634
+    ],
+    "scale": 1.97,
+    "yaw": 139.3
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     -2.731,
+     0.22,
+     1.646
+    ],
+    "scale": 1.51,
+    "yaw": 279.6
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     -3.004,
+     0.247,
+     1.611
+    ],
+    "scale": 0.9,
+    "yaw": 173.4
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     -3.193,
+     0.271,
+     0.812
+    ],
+    "scale": 2.24,
+    "yaw": 0.4
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     -3.06,
+     0.264,
+     -0.837
+    ],
+    "scale": 1.91,
+    "yaw": 302.9
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     -3.223,
+     0.279,
+     -1.058
+    ],
+    "scale": 1.18,
+    "yaw": 44.2
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     -2.478,
+     0.204,
+     -1.927
+    ],
+    "scale": 2.22,
+    "yaw": 359.6
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     -1.579,
+     0.121,
+     -2.956
+    ],
+    "scale": 1.88,
+    "yaw": 308.2
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     -0.26,
+     0.01,
+     -3.322
+    ],
+    "scale": 1.69,
+    "yaw": 99.6
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     -0.1,
+     -0.001,
+     -3.551
+    ],
+    "scale": 0.88,
+    "yaw": 97.5
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     1.05,
+     -0.081,
+     -3.089
+    ],
+    "scale": 1.7,
+    "yaw": 288.3
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     1.284,
+     -0.097,
+     -3.238
+    ],
+    "scale": 0.84,
+    "yaw": 138.3
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     2.112,
+     -0.154,
+     -2.513
+    ],
+    "scale": 2.25,
+    "yaw": 234.2
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     2.951,
+     -0.216,
+     -1.043
+    ],
+    "scale": 2.0,
+    "yaw": 202.1
+   },
+   {
+    "mesh": "Models/Crafting/SM_G_Mushroom_04.hmsh",
+    "name": "Ring mushroom",
+    "position": [
+     3.211,
+     -0.233,
+     -0.957
+    ],
+    "scale": 0.94,
+    "yaw": 90.9
+   },
+   {
+    "mesh": "Particles/OldMagic/FairyRing_Motes.hpar",
+    "name": "Ring lights",
+    "position": [
+     0,
+     0.7,
+     0
+    ],
+    "scale": 1.0,
+    "yaw": 0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffc8f0b0",
+    "position": [
+     2.0,
+     0.753,
+     1.2
+    ],
+    "intensity": 0.6,
+    "range": 7.0,
+    "fogScattering": 0.5
+   },
+   {
+    "type": "omni",
+    "color": "ffc8f0b0",
+    "position": [
+     -1.8,
+     1.048,
+     -1.6
+    ],
+    "intensity": 0.45,
+    "range": 6.0,
+    "fogScattering": 0.5
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/OldMagic/FairyRing.hwmo",
+   "uniqueId": "9041775620318845102",
+   "name": "The Ring under the Oak",
+   "category": "OldMagic",
+   "position": [
+    -344.8,
+    0.74,
+    673.5
+   ],
+   "yaw": 0
+  }
+ ]
+}

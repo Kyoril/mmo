@@ -1,0 +1,88 @@
+{
+ "worldModel": {
+  "path": "Models/OldMagic/SurveyStand.hwmo",
+  "name": "Magister's Survey Stand",
+  "props": [
+   {
+    "mesh": "Models/Dreamscape/Props/SM_BookStand.hmsh",
+    "name": "Stand",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "scale": 0.6,
+    "yaw": 0
+   },
+   {
+    "mesh": "Models/Dreamscape/Crystals/SM_Crystal_01_Blue.hmsh",
+    "name": "Measuring crystal",
+    "position": [
+     0.42,
+     0.14,
+     0.3
+    ],
+    "scale": 0.1,
+    "rotation": [
+     0.99452,
+     0.08007,
+     0.0,
+     0.06719
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockSmall_01.hmsh",
+    "name": "Footing stone",
+    "position": [
+     -0.4,
+     0.0,
+     0.25
+    ],
+    "scale": 0.4,
+    "yaw": 70
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ff8fc8ff",
+    "position": [
+     0.42,
+     0.35,
+     0.3
+    ],
+    "intensity": 0.5,
+    "range": 2.5,
+    "fogScattering": 0.2
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/OldMagic/SurveyStand.hwmo",
+   "uniqueId": "9041775620318845105",
+   "name": "Magister's Survey Stand",
+   "category": "OldMagic",
+   "position": [
+    -339.2,
+    0.43,
+    677.4
+   ],
+   "yaw": 235
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/OldMagic/SurveyStand.hwmo",
+   "uniqueId": "9041775620318845106",
+   "name": "Magister's Survey Stand",
+   "category": "OldMagic",
+   "position": [
+    409.2,
+    18.7,
+    747.6
+   ],
+   "yaw": 290
+  }
+ ]
+}
