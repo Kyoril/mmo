@@ -423,12 +423,12 @@ The source of magic, its institutions and its costs are undefined. [E] Whether "
 
 - **Two kinds of magic exist side by side.** The **old magic** sits in places and beings and is older than the kingdom. The **learned magic** is that of waystones, runes and magisters. [E]
 - **Magical places are everyday.** People live beside them and have house rules for them; they are not rare wonders. Farmers plough around them and children know them. Write them without awe, in the valley's dry tone. [E]
-- The magisters survey the old places but do not command them: a survey stand of pale stone stands beside some of them. [C]
+- The magisters survey the old places but do not command them: a survey stand of pale stone stands beside the Ring under the Oak. [C]
 - Where the old magic comes from stays undefined, like the source of all magic above. [E]
 - Old-magic places built so far (2026-12-04), all placeholders in the atlas until the user confirms name and spot:
   - **The Ploughstone** (atlas `ploughstone`): a waist-high standing stone in the Wainbrook field. The furrows run around it and the field crows never settle on it. [C]
   - **The Ring under the Oak** (atlas `oak_ring`): a mushroom ring around a lone oak in the River Meadows, with small lights over it that show at night. A survey stand stands beside it. [C]
-  - **The Waterfall Spring** (atlas `waterfall_spring`): a stone-rimmed basin below the Oakenshire waterfall whose water is faintly lit. A survey stand stands beside it. [C]
+  - Not built: a lit spring below the Oakenshire waterfall. The waterfall has no water yet, shallow prop water renders white, and particles are hidden in front of real water (2026-12-04).
 
 ## 8. Objects and motifs
 

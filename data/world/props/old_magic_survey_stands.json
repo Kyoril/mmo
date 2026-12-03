@@ -70,19 +70,6 @@
     677.4
    ],
    "yaw": 235
-  },
-  {
-   "world": "Development",
-   "worldModel": "Models/OldMagic/SurveyStand.hwmo",
-   "uniqueId": "9041775620318845106",
-   "name": "Magister's Survey Stand",
-   "category": "OldMagic",
-   "position": [
-    409.2,
-    18.7,
-    747.6
-   ],
-   "yaw": 290
   }
  ]
 }

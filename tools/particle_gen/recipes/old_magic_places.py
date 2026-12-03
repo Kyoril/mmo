@@ -6,20 +6,18 @@ Run from the repo root::
 
     python tools/particle_gen/recipes/old_magic_places.py
 
-Writes three effects to ``data/client/Particles/OldMagic/``:
+Writes two effects to ``data/client/Particles/OldMagic/``:
 
 * ``FairyRing_Motes.hpar`` -- slow pale-green lights hovering low over the mushroom ring under
   the oak in the River Meadows. Small and sparse: by day they are hardly there, at night they
   are what marks the ring.
-* ``Spring_Glow.hpar`` -- the faint blue-white shimmer over the spring basin at the waterfall:
-  a soft sheet of light on the water and a few beads rising out of it.
 * ``Wisp.hpar`` -- a will-o'-wisp: a small bright core, a soft halo and a few motes left
   behind. ``SIM_LOCAL`` core and halo so the light stays one body while the creature moves,
   ``SIM_WORLD`` motes so they trail.
 
-The first two are placed as particle-system mesh references of small world models
-(``data/world/props/old_magic_*.json``, scale 1, so the numbers are world units). The wisp is
-played by the idle kit of the wisp's aura visualization.
+The first is placed as a particle-system mesh reference of a small world model
+(``data/world/props/old_magic_fairy_ring.json``, scale 1, so the numbers are world units). The wisp is
+not wired up yet: it is meant for the idle kit of a wisp creature's aura visualization.
 
 All emitters loop. The engine has no additive blending or bloom: peak alphas stay low and the
 lights of the world models carry the brightness.
@@ -40,8 +38,6 @@ WISP = "Particles/Particle_Wisp.hmi"
 # greens and blues below keep their red channel low.
 FAIRY = (0.80, 0.96, 0.70)
 FAIRY_PALE = (0.94, 1.00, 0.82)
-SPRING = (0.70, 0.94, 1.00)
-SPRING_PALE = (0.84, 0.96, 1.00)
 WISP_CORE = (0.88, 1.00, 0.96)
 WISP_BODY = (0.52, 0.94, 0.88)
 
@@ -124,69 +120,6 @@ def fairy_ring():
         render_mode=hpar.RENDER_BILLBOARD,
         material_name=GLOW,
         color_over_lifetime=flicker(FAIRY_PALE, 0.8),
-    ))
-    return ParticleSystem(emitters=emitters)
-
-
-def spring_glow():
-    emitters = []
-
-    # Sheet: flat discs of light lying on the water.
-    rate, life = 1.2, 4.5
-    emitters.append(Emitter(
-        name="Water Sheet",
-        simulation_space=hpar.SIM_WORLD,
-        loop=True, duration=4.0, warmup_time=4.5,
-        spawn_rate=rate, max_particles=budget(rate, life),
-        shape=hpar.SHAPE_BOX, shape_extents=(1.4, 0.0, 1.4),
-        min_lifetime=3.0, max_lifetime=life,
-        min_velocity=(0.0, 0.0, 0.0), max_velocity=(0.0, 0.0, 0.0),
-        min_start_size=0.9, max_start_size=1.4,
-        gravity=(0.0, 0.0, 0.0),
-        render_mode=hpar.RENDER_HORIZONTAL,
-        material_name=GLOW,
-        size_over_life=float_curve((0.0, 0.7), (1.0, 1.2)),
-        color_over_lifetime=color_curve(
-            (0.0, rgba(SPRING, 0.0)), (0.4, rgba(SPRING, 0.025)), (1.0, rgba(SPRING, 0.0))),
-    ))
-
-    # Beads: small lights rising slowly out of the water and fading at head height.
-    rate, life = 3.0, 4.0
-    emitters.append(Emitter(
-        name="Rising Beads",
-        simulation_space=hpar.SIM_WORLD,
-        loop=True, duration=4.0, warmup_time=4.0,
-        spawn_rate=rate, max_particles=budget(rate, life),
-        shape=hpar.SHAPE_BOX, shape_extents=(1.8, 0.05, 1.8),
-        min_lifetime=2.4, max_lifetime=life,
-        min_velocity=(-0.02, 0.18, -0.02), max_velocity=(0.02, 0.42, 0.02),
-        min_start_size=0.035, max_start_size=0.075,
-        gravity=(0.0, 0.0, 0.0), drag=0.1,
-        noise_amplitude=0.12, noise_frequency=0.9,
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-        size_over_life=float_curve((0.0, 1.0), (1.0, 0.4)),
-        color_over_lifetime=color_curve(
-            (0.0, rgba(SPRING_PALE, 0.0)), (0.12, rgba(SPRING_PALE, 0.9)),
-            (0.6, rgba(SPRING, 0.6)), (1.0, rgba(SPRING, 0.0))),
-    ))
-
-    # Haze: a faint standing glow over the basin.
-    rate, life = 0.8, 5.0
-    emitters.append(Emitter(
-        name="Haze",
-        simulation_space=hpar.SIM_WORLD,
-        loop=True, duration=4.0, warmup_time=5.0,
-        spawn_rate=rate, max_particles=budget(rate, life),
-        shape=hpar.SHAPE_BOX, shape_extents=(1.2, 0.2, 1.2),
-        min_lifetime=3.5, max_lifetime=life,
-        min_velocity=(0.0, 0.03, 0.0), max_velocity=(0.0, 0.10, 0.0),
-        min_start_size=1.4, max_start_size=2.0,
-        gravity=(0.0, 0.0, 0.0),
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-        color_over_lifetime=color_curve(
-            (0.0, rgba(SPRING, 0.0)), (0.5, rgba(SPRING, 0.02)), (1.0, rgba(SPRING, 0.0))),
     ))
     return ParticleSystem(emitters=emitters)
 
@@ -276,7 +209,6 @@ def wisp():
 
 EFFECTS = {
     "FairyRing_Motes": fairy_ring,
-    "Spring_Glow": spring_glow,
     "Wisp": wisp,
 }
 
