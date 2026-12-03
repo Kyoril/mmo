@@ -51,10 +51,12 @@ neutral on average.
    gets exactly `AmbientColor`, so the average is unchanged. The math lives in a header that is unit
    tested and mirrored in the shader, like `volumetric_fog_settings.h`.
 3. **Windows.** Emissive = mask * lerp(`SkyHorizonColor` * `DayGlow`, `Color` * `NightGlow`,
-   `NightFactor`), `DayGlow` 0.35, `NightGlow` 1.6 (was a constant 5). No code change, no material
+   `NightFactor`), `DayGlow` 0.9, `NightGlow` 1.0 (was a constant 5), lamp `Color` (0.95, 0.60, 0.22).
+   Tuned against captures: a lower day glow made the windows read as night from inside the inn. No code change, no material
    compiler version bump (the generator is untouched).
-4. **UI.** Experience bar labels no longer overlap; quest log reward names fit on one line or are cut
-   with an ellipsis, in all locales.
+4. **UI.** Experience bar labels no longer overlap (Wayfinder theme: rail spacing 2 to 8). The wrapping
+   reward names in the quest log were dropped from scope on inspection: a two-line name in the
+   two-column reward grid is laid out on purpose and reads cleanly.
 
 ## Verification
 
