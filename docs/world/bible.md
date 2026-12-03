@@ -403,6 +403,7 @@ Class trainers also stand at the Briarwatch camp and the Barrowfront camp:
 | Furrow Duskling / **Harrow, the Field-Haunt** | Wainbrook fields, by night | 7–8 | Dusklings drawn by buried lures (q83–q85) | [C] |
 | Toll Thug / Thornhand Waylayer, Smuggler, Enforcer / **Bosun Kerrick** / **Ambrose Tallow** | Old Stone Bridge, Haven Road, Thornhand Landing, Trading Basin | 6–10 | The Thorn's people along the river | [C] |
 | Runaway Sow | Wainbrook fields | – | Livestock, not a foe: led home with turnips (q82) | [C] |
+| Red Fox / Forest Doe / Forest Stag / Field Crow | Oakenshire valley, North High Ridge, High Ridge hunting grounds; crows on the Wainbrook and Thistledown fields | 1–5 | Wildlife, not a threat: leaves travellers alone and only fights back (u151–u154) | [C] |
 | Kobolds | – | – | Established threat, not in the data | [E][?] |
 
 ## 7. Classes in the fiction
