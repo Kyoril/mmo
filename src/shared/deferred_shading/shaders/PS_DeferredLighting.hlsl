@@ -515,7 +515,11 @@ float4 main(PS_INPUT input) : SV_TARGET
     float viewDepth = length(worldPos - CameraPosition);
 
     // Initialize lighting with ambient and emissive
-    float3 lighting = albedo * AmbientColor * ao + emissive;
+    // Hemispheric ambient: surfaces facing up get more and cooler light (sky), surfaces facing down
+    // less and warmer light (ground bounce), a vertical surface exactly AmbientColor. Mirrors
+    // ambient_hemisphere::Evaluate in ambient_hemisphere.h - change both together.
+    float3 ambient = AmbientColor * (1.0f + float3(0.10f, 0.18f, 0.35f) * clamp(normal.y, -1.0f, 1.0f));
+    float3 lighting = albedo * ambient * ao + emissive;
     
     float3 viewDir = normalize(CameraPosition - worldPos);
     
