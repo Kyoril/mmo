@@ -36,8 +36,8 @@ WISP = "Particles/Particle_Wisp.hmi"
 
 # Particle colour renders redder in game than on paper (see haven_plaza_brazier.py), so the
 # greens and blues below keep their red channel low.
-FAIRY = (0.80, 0.96, 0.70)
-FAIRY_PALE = (0.94, 1.00, 0.82)
+FAIRY = (0.92, 0.96, 0.74)
+FAIRY_PALE = (0.975, 1.00, 0.82)
 WISP_CORE = (0.88, 1.00, 0.96)
 WISP_BODY = (0.52, 0.94, 0.88)
 
@@ -67,7 +67,7 @@ def fairy_ring():
     emitters = []
 
     # Lights: a handful of slow points drifting inside the ring, knee to chest high.
-    rate, life = 1.6, 7.0
+    rate, life = 3.2, 7.0
     emitters.append(Emitter(
         name="Ring Lights",
         simulation_space=hpar.SIM_WORLD,
@@ -76,7 +76,7 @@ def fairy_ring():
         shape=hpar.SHAPE_BOX, shape_extents=(3.6, 1.0, 3.6),
         min_lifetime=4.5, max_lifetime=life,
         min_velocity=(-0.06, -0.02, -0.06), max_velocity=(0.06, 0.08, 0.06),
-        min_start_size=0.05, max_start_size=0.10,
+        min_start_size=0.08, max_start_size=0.15,
         gravity=(0.0, 0.0, 0.0), drag=0.2,
         orbital_speed=0.12,
         noise_amplitude=0.22, noise_frequency=0.5,
@@ -86,7 +86,7 @@ def fairy_ring():
     ))
 
     # Halos: each light's soft surround, larger and much fainter.
-    rate, life = 1.0, 6.0
+    rate, life = 2.2, 6.0
     emitters.append(Emitter(
         name="Halos",
         simulation_space=hpar.SIM_WORLD,
@@ -95,17 +95,17 @@ def fairy_ring():
         shape=hpar.SHAPE_BOX, shape_extents=(3.4, 0.8, 3.4),
         min_lifetime=4.0, max_lifetime=life,
         min_velocity=(-0.04, 0.0, -0.04), max_velocity=(0.04, 0.05, 0.04),
-        min_start_size=0.30, max_start_size=0.50,
+        min_start_size=0.40, max_start_size=0.65,
         gravity=(0.0, 0.0, 0.0),
         noise_amplitude=0.12, noise_frequency=0.4,
         render_mode=hpar.RENDER_BILLBOARD,
         material_name=GLOW,
         color_over_lifetime=color_curve(
-            (0.0, rgba(FAIRY, 0.0)), (0.4, rgba(FAIRY, 0.06)), (1.0, rgba(FAIRY, 0.0))),
+            (0.0, rgba(FAIRY, 0.0)), (0.4, rgba(FAIRY, 0.12)), (1.0, rgba(FAIRY, 0.0))),
     ))
 
     # Dust: tiny sparks close to the ground, the "something lives here" layer.
-    rate, life = 5.0, 3.5
+    rate, life = 8.0, 3.5
     emitters.append(Emitter(
         name="Ground Dust",
         simulation_space=hpar.SIM_WORLD,
@@ -114,7 +114,7 @@ def fairy_ring():
         shape=hpar.SHAPE_BOX, shape_extents=(4.0, 0.3, 4.0),
         min_lifetime=2.0, max_lifetime=life,
         min_velocity=(-0.03, 0.03, -0.03), max_velocity=(0.03, 0.14, 0.03),
-        min_start_size=0.02, max_start_size=0.04,
+        min_start_size=0.03, max_start_size=0.05,
         gravity=(0.0, 0.0, 0.0),
         noise_amplitude=0.15, noise_frequency=1.2,
         render_mode=hpar.RENDER_BILLBOARD,

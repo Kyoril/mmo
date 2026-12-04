@@ -266,8 +266,8 @@
      0.753,
      1.2
     ],
-    "intensity": 0.6,
-    "range": 7.0,
+    "intensity": 1.1,
+    "range": 8.0,
     "fogScattering": 0.5
    },
    {
@@ -278,8 +278,8 @@
      1.048,
      -1.6
     ],
-    "intensity": 0.45,
-    "range": 6.0,
+    "intensity": 0.9,
+    "range": 7.0,
     "fogScattering": 0.5
    }
   ]
