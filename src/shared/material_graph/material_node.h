@@ -2743,6 +2743,8 @@ namespace mmo
 
 		ExpressionIndex Compile(MaterialCompiler& compiler, const Pin* outputPin) override;
 
+		std::span<PropertyBase*> GetProperties() override { return m_properties; }
+
 		/// @copydoc GraphNode::NotifyCompilationStarted
 		/// @remark Clears the two per-output caches alongside the base expression, otherwise a
 		///			second compile of the same graph would reuse expression indices belonging to
@@ -2775,6 +2777,13 @@ namespace mmo
 
 		/// @brief Cached mask expression for the Hit Mask output.
 		ExpressionIndex m_hitMaskExpression { IndexNone };
+
+		/// @brief Whether Color is linear scene radiance, see SceneColorNode's property of the same name.
+		bool m_linear { false };
+
+		BoolProperty m_linearProp { "Linear", m_linear };
+
+		PropertyBase* m_properties[1] = { &m_linearProp };
 
 		Pin* m_inputPins[3] = { &m_normal, &m_maxDistance, &m_steps };
 		Pin* m_outputPins[2] = { &m_color, &m_hitMask };
@@ -2952,7 +2961,21 @@ namespace mmo
 
 		ExpressionIndex Compile(MaterialCompiler& compiler, const Pin* outputPin) override;
 
+		std::span<PropertyBase*> GetProperties() override { return m_properties; }
+
 	private:
+		/// @brief Whether the output is linear scene radiance instead of the tone mapped, gamma
+		///        encoded colour older graphs were tuned against.
+		/// @details A graph that passes the scene through to the Emissive pin of a lit material needs
+		///          this, or clear shallow water shows the floor brightened (see
+		///          MaterialCompiler::AddSceneColorLinear). Off by default, and files saved before the
+		///          property existed load it as off, so existing materials compile to the same code.
+		bool m_linear { false };
+
+		BoolProperty m_linearProp { "Linear", m_linear };
+
+		PropertyBase* m_properties[1] = { &m_linearProp };
+
 		/// @brief Optional screen-space offset in pixels (float2) for refraction. Falls back to no offset.
 		MaterialPin m_offsetInput = { this, "UV Offset (px)" };
 

@@ -112,11 +112,19 @@ namespace mmo
 	RenderQueueGroup::RenderQueueGroup(RenderQueue& queue, const uint32 groupId)
 		: m_groupId(groupId)
 		, m_queue(queue)
+		, m_sceneColorSamplers(groupId)
 	{
+	}
+
+	void RenderQueueGroup::AddSceneColorSampler(Renderable& renderable)
+	{
+		m_sceneColorSamplers.AddRenderable(renderable);
 	}
 
 	void RenderQueueGroup::Clear()
 	{
+		m_sceneColorSamplers.Clear();
+
 		for (const auto& [priority, group] : m_priorityGroups)
 		{
 			group->Clear();
@@ -163,6 +171,18 @@ namespace mmo
 		{
 			// TODO: Skip this renderable if the collector works as intended
 			//return;
+		}
+
+		// The Transparent group is not depth sorted. The one order that matters is kept here:
+		// surfaces that sample the scene colour copy are drawn before everything else in it.
+		if (groupId == RenderQueueGroupId::Transparent)
+		{
+			const MaterialPtr material = renderable.GetMaterial();
+			if (material && material->SamplesSceneColor())
+			{
+				group->AddSceneColorSampler(renderable);
+				return;
+			}
 		}
 
 		group->AddRenderable(renderable, priority);

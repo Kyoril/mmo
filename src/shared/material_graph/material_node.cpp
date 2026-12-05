@@ -2406,8 +2406,9 @@ namespace mmo
 				stepsExpression = m_steps.GetLink()->GetNode()->Compile(compiler, m_steps.GetLink());
 			}
 
-			m_compiledExpressionId = compiler.AddScreenSpaceReflection(
-				normalExpression, maxDistanceExpression, stepsExpression);
+			m_compiledExpressionId = m_linear
+				? compiler.AddScreenSpaceReflectionLinear(normalExpression, maxDistanceExpression, stepsExpression)
+				: compiler.AddScreenSpaceReflection(normalExpression, maxDistanceExpression, stepsExpression);
 		}
 
 		if (m_compiledExpressionId == IndexNone)
@@ -2446,7 +2447,9 @@ namespace mmo
 				offsetExpression = m_offsetInput.GetLink()->GetNode()->Compile(compiler, m_offsetInput.GetLink());
 			}
 
-			m_compiledExpressionId = compiler.AddSceneColor(offsetExpression);
+			m_compiledExpressionId = m_linear
+				? compiler.AddSceneColorLinear(offsetExpression)
+				: compiler.AddSceneColor(offsetExpression);
 		}
 
 		return m_compiledExpressionId;

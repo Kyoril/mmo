@@ -379,6 +379,17 @@ namespace mmo
 		/// @return Index of the scene color expression (float3) or IndexNone in case of an error.
 		virtual ExpressionIndex AddSceneColor(ExpressionIndex screenOffset) = 0;
 
+		/// @brief Like AddSceneColor, but the sample is linear scene radiance.
+		/// @details AddSceneColor returns the scene tone mapped and gamma encoded, which older water
+		///          graphs were tuned against. A lit translucent material adds its Emissive pin as linear
+		///          radiance, so a graph that passes the encoded sample through shows the scene behind
+		///          it brightened: clear shallow water turns pale. The linear sample comes out exactly
+		///          as the scene looked before the surface was drawn.
+		/// @remark Compilers without their own implementation fall back to AddSceneColor.
+		/// @param screenOffset Optional screen-space offset in pixels (float2). IndexNone for no offset.
+		/// @return Index of the scene color expression (float3) or IndexNone in case of an error.
+		virtual ExpressionIndex AddSceneColorLinear(ExpressionIndex screenOffset) { return AddSceneColor(screenOffset); }
+
 		/// @brief Adds a screen-space reflection expression that ray-marches the opaque scene.
 		///
 		/// @details Uses the same two reserved textures as AddSceneDepth and AddSceneColor, which
@@ -401,6 +412,15 @@ namespace mmo
 		///         a = hit mask in [0,1]) or IndexNone in case of an error.
 		virtual ExpressionIndex AddScreenSpaceReflection(ExpressionIndex worldNormal,
 			ExpressionIndex maxDistance, ExpressionIndex stepCount) = 0;
+
+		/// @brief Like AddScreenSpaceReflection, but the reflected colour is linear scene radiance
+		///        (see AddSceneColorLinear). The hit mask is the same.
+		/// @remark Compilers without their own implementation fall back to AddScreenSpaceReflection.
+		virtual ExpressionIndex AddScreenSpaceReflectionLinear(ExpressionIndex worldNormal,
+			ExpressionIndex maxDistance, ExpressionIndex stepCount)
+		{
+			return AddScreenSpaceReflection(worldNormal, maxDistance, stepCount);
+		}
 
 	public:
 		void SetDepthTestEnabled(const bool enable) { m_depthTest = enable; }

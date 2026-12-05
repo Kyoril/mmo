@@ -58,6 +58,10 @@ namespace mmo
 	/// black, with no error anywhere.
 	constexpr uint32 kSceneColorTextureSlot = 30;
 
+	/// @brief Name of the scene color texture in generated pixel shaders. Compiled shaders keep it in
+	///        their resource table, which is how Material::SamplesSceneColor recognises them.
+	constexpr char kSceneColorTextureName[] = "sceneColorTex";
+
 	/// @brief Reserved pixel shader texture register holding the opaque scene's linear depth
 	///        (the G-buffer normal RT, whose alpha channel carries it).
 	constexpr uint32 kSceneDepthTextureSlot = 31;
