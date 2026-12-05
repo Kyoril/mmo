@@ -1,0 +1,103 @@
+{
+ "worldModel": {
+  "path": "Models/OldMagic/OakWaymark.hwmo",
+  "name": "The Waymark under the Oak",
+  "props": [
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RuneStone_01.hmsh",
+    "name": "Waymark stone",
+    "position": [
+     0,
+     -0.6,
+     0
+    ],
+    "scale": 0.6,
+    "yaw": 0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Vase_C.hmsh",
+    "name": "Offering bowl",
+    "position": [
+     0.1,
+     0.0,
+     0.95
+    ],
+    "scale": 1.0,
+    "yaw": 20
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Candle_B.hmsh",
+    "name": "Candle",
+    "position": [
+     -0.55,
+     0.0,
+     0.6
+    ],
+    "scale": 1.6,
+    "yaw": 40
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Candle_B.hmsh",
+    "name": "Candle",
+    "position": [
+     0.7,
+     0.0,
+     0.5
+    ],
+    "scale": 1.3,
+    "yaw": 200
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockSmall_01.hmsh",
+    "name": "Footing stone",
+    "position": [
+     -0.6,
+     -0.05,
+     -0.2
+    ],
+    "scale": 0.45,
+    "yaw": 110
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_Pebbles_Scattered_Stone.hmsh",
+    "name": "Pebbles",
+    "position": [
+     0.1,
+     0.0,
+     0.6
+    ],
+    "scale": 0.7,
+    "yaw": 0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffffc890",
+    "position": [
+     0.1,
+     0.5,
+     0.7
+    ],
+    "intensity": 0.8,
+    "range": 4.0,
+    "fogScattering": 0.3
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/OldMagic/OakWaymark.hwmo",
+   "uniqueId": "9041775620318845110",
+   "name": "The Waymark under the Oak",
+   "category": "OldMagic",
+   "position": [
+    369.8,
+    0.22,
+    587.8
+   ],
+   "yaw": 45
+  }
+ ]
+}

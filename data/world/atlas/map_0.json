@@ -975,6 +975,21 @@
       "ask": "Confirm the name and the oak.",
       "source": "agent",
       "notes": "Old-magic place, built 2026-12-04 (docs/world/bible.md section 7.1)."
+    },
+    {
+      "id": "oak_waymark",
+      "name": "The Waymark under the Oak",
+      "kind": "landmark",
+      "center": [
+        369.8,
+        587.8
+      ],
+      "radius": 4.0,
+      "description": "A rune stone at the foot of the old oak on the edge of the Oakenshire logging clearing, with a stone bowl and two candle stubs in front of it.",
+      "status": "placeholder",
+      "ask": "Confirm the name, the spot and the custom of leaving a crumb.",
+      "source": "agent",
+      "notes": "Old-magic place, built 2026-12-05 (docs/world/bible.md section 7.1). Healer Mirenna mentions it in her greeting."
     }
   ],
   "roads": [
