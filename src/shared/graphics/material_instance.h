@@ -65,6 +65,9 @@ namespace mmo
 		/// @brief Gets whether this material is receiving light.
 		[[nodiscard]] bool IsLit() const override { ASSERT(m_parent); return m_parent->IsLit(); }
 
+		/// @copydoc MaterialInterface::SamplesSceneColor
+		[[nodiscard]] bool SamplesSceneColor() const override { ASSERT(m_parent); return m_parent->SamplesSceneColor(); }
+
 		[[nodiscard]] bool IsDepthTestEnabled() const override { return m_depthTest; }
 
 		void SetDepthTestEnabled(const bool enable) override { m_depthTest = enable; }

@@ -799,6 +799,9 @@ namespace mmo
 	
 	void Scene::RenderQueueGroupObjects(RenderQueueGroup& group)
 	{
+		// Water and other scene colour samplers first, see RenderQueueGroup::AddSceneColorSampler.
+		RenderObjects(group.GetSceneColorSamplers());
+
 		for(const auto& [priority, priorityGroup] : group)
 		{
 			RenderObjects(priorityGroup->GetSolids());
