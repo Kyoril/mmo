@@ -428,6 +428,7 @@ The source of magic, its institutions and its costs are undefined. [E] Whether "
 - Old-magic places built so far (2026-12-04), all placeholders in the atlas until the user confirms name and spot:
   - **The Ploughstone** (atlas `ploughstone`): a waist-high standing stone in the Wainbrook field. The furrows run around it and the field crows never settle on it. [C]
   - **The Ring under the Oak** (atlas `oak_ring`): a mushroom ring around a lone oak in the River Meadows, with small lights over it that show at night. A survey stand stands beside it. [C]
+  - **The Waymark under the Oak** (atlas `oak_waymark`, built 2026-12-05): a rune stone at the foot of the old oak on the edge of the Oakenshire logging clearing, with a stone bowl and two candle stubs. People leave it a crumb in passing; Healer Mirenna says the boars bite less for it. [C]
   - Not built: a lit spring below the Oakenshire waterfall. The waterfall has no water yet, shallow prop water renders white, and particles are hidden in front of real water (2026-12-04).
 
 ## 8. Objects and motifs
