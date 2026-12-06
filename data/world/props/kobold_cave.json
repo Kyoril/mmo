@@ -1,0 +1,828 @@
+{
+ "worldModel": {
+  "path": "Models/KoboldCave/KoboldCave.hwmo",
+  "name": "Kobold cave",
+  "props": [
+   {
+    "mesh": "Models/KoboldCave/Floor_6x6.hmsh",
+    "name": "Floor_6x6",
+    "position": [
+     -3.3,
+     -0.3,
+     -3.3
+    ],
+    "scale": 1.12,
+    "yaw": 0
+   },
+   {
+    "mesh": "Models/KoboldCave/Ceiling_Main.hmsh",
+    "name": "Ceiling_Main",
+    "position": [
+     -3.3,
+     6.0,
+     -3.3
+    ],
+    "scale": 1.0,
+    "yaw": 90
+   },
+   {
+    "mesh": "Models/KoboldCave/Floor_6x6.hmsh",
+    "name": "Floor_6x6",
+    "position": [
+     -3.3,
+     -0.3,
+     3.3
+    ],
+    "scale": 1.12,
+    "yaw": 90
+   },
+   {
+    "mesh": "Models/KoboldCave/Ceiling_Main.hmsh",
+    "name": "Ceiling_Main",
+    "position": [
+     -3.3,
+     6.0,
+     3.3
+    ],
+    "scale": 1.0,
+    "yaw": 0
+   },
+   {
+    "mesh": "Models/KoboldCave/Floor_6x6.hmsh",
+    "name": "Floor_6x6",
+    "position": [
+     3.3,
+     -0.3,
+     -3.3
+    ],
+    "scale": 1.12,
+    "yaw": 90
+   },
+   {
+    "mesh": "Models/KoboldCave/Ceiling_Main.hmsh",
+    "name": "Ceiling_Main",
+    "position": [
+     3.3,
+     6.0,
+     -3.3
+    ],
+    "scale": 1.0,
+    "yaw": 0
+   },
+   {
+    "mesh": "Models/KoboldCave/Floor_6x6.hmsh",
+    "name": "Floor_6x6",
+    "position": [
+     3.3,
+     -0.3,
+     3.3
+    ],
+    "scale": 1.12,
+    "yaw": 0
+   },
+   {
+    "mesh": "Models/KoboldCave/Ceiling_Main.hmsh",
+    "name": "Ceiling_Main",
+    "position": [
+     3.3,
+     6.0,
+     3.3
+    ],
+    "scale": 1.0,
+    "yaw": 90
+   },
+   {
+    "mesh": "Models/KoboldCave/Wall_6x6.hmsh",
+    "name": "Wall_6x6",
+    "position": [
+     -7.9,
+     -0.5,
+     -3.3
+    ],
+    "scale": 1.0,
+    "yaw": 0.0
+   },
+   {
+    "mesh": "Models/KoboldCave/Wall_6x6.hmsh",
+    "name": "Wall_6x6",
+    "position": [
+     7.9,
+     -0.5,
+     -3.3
+    ],
+    "scale": 1.0,
+    "yaw": 180
+   },
+   {
+    "mesh": "Models/KoboldCave/Wall_6x6.hmsh",
+    "name": "Wall_6x6",
+    "position": [
+     -7.9,
+     -0.5,
+     3.3
+    ],
+    "scale": 1.0,
+    "yaw": 0.0
+   },
+   {
+    "mesh": "Models/KoboldCave/Wall_6x6.hmsh",
+    "name": "Wall_6x6",
+    "position": [
+     7.9,
+     -0.5,
+     3.3
+    ],
+    "scale": 1.0,
+    "yaw": 180
+   },
+   {
+    "mesh": "Models/KoboldCave/Wall_6x6.hmsh",
+    "name": "Wall_6x6",
+    "position": [
+     -3.3,
+     -0.5,
+     -7.9
+    ],
+    "scale": 1.0,
+    "yaw": 90
+   },
+   {
+    "mesh": "Models/KoboldCave/Wall_6x6.hmsh",
+    "name": "Wall_6x6",
+    "position": [
+     3.3,
+     -0.5,
+     -7.9
+    ],
+    "scale": 1.0,
+    "yaw": 90
+   },
+   {
+    "mesh": "Models/KoboldCave/Wall_4x6.hmsh",
+    "name": "Wall_4x6",
+    "position": [
+     -4.8,
+     -0.5,
+     8.0
+    ],
+    "scale": 1.0,
+    "yaw": 90
+   },
+   {
+    "mesh": "Models/KoboldCave/Wall_4x6.hmsh",
+    "name": "Wall_4x6",
+    "position": [
+     4.8,
+     -0.5,
+     8.0
+    ],
+    "scale": 1.0,
+    "yaw": 270
+   },
+   {
+    "mesh": "Models/KoboldCave/WallArchway_3x6.hmsh",
+    "name": "WallArchway_3x6",
+    "position": [
+     0.0,
+     -0.4,
+     8.3
+    ],
+    "scale": 1.0,
+    "yaw": 90
+   },
+   {
+    "mesh": "Models/KoboldCave/Floor_3x6.hmsh",
+    "name": "Floor_3x6",
+    "position": [
+     0.0,
+     -0.3,
+     8.6
+    ],
+    "scale": 1.0,
+    "yaw": 90
+   },
+   {
+    "mesh": "Models/KoboldCave/Floor_Piece_C.hmsh",
+    "name": "Floor_Piece_C",
+    "position": [
+     0.1,
+     -0.5,
+     12.0
+    ],
+    "scale": 1.0,
+    "yaw": 10
+   },
+   {
+    "mesh": "Models/KoboldCave/Floor_Piece_B.hmsh",
+    "name": "Floor_Piece_B",
+    "position": [
+     -0.2,
+     -0.8,
+     13.9
+    ],
+    "scale": 1.0,
+    "yaw": 40
+   },
+   {
+    "mesh": "Models/KoboldCave/Floor_Piece_C.hmsh",
+    "name": "Floor_Piece_C",
+    "position": [
+     0.3,
+     -1.1,
+     15.8
+    ],
+    "scale": 1.0,
+    "yaw": 95
+   },
+   {
+    "mesh": "Models/KoboldCave/Pillar_3x6.hmsh",
+    "name": "Pillar_3x6",
+    "position": [
+     -1.6,
+     -0.3,
+     -0.8
+    ],
+    "scale": 1.0,
+    "yaw": 25
+   },
+   {
+    "mesh": "Models/KoboldCave/Skeleton_Pose_01.hmsh",
+    "name": "Skeleton_Pose_01",
+    "position": [
+     -2.9,
+     0.0,
+     -5.4
+    ],
+    "scale": 1.0,
+    "yaw": 200
+   },
+   {
+    "mesh": "Models/KoboldCave/AncientCoin_01.hmsh",
+    "name": "AncientCoin_01",
+    "position": [
+     -3.5,
+     0.02,
+     -3.5
+    ],
+    "scale": 1.0,
+    "yaw": 30
+   },
+   {
+    "mesh": "Models/KoboldCave/AncientCoin_03.hmsh",
+    "name": "AncientCoin_03",
+    "position": [
+     -4.9,
+     0.02,
+     -3.2
+    ],
+    "scale": 1.0,
+    "yaw": 120
+   },
+   {
+    "mesh": "Models/KoboldCave/Skeleton_Pile_04.hmsh",
+    "name": "Skeleton_Pile_04",
+    "position": [
+     4.1,
+     0.02,
+     -4.2
+    ],
+    "scale": 1.0,
+    "yaw": 60
+   },
+   {
+    "mesh": "Models/KoboldCave/Skeleton_Skull_01.hmsh",
+    "name": "Skeleton_Skull_01",
+    "position": [
+     3.2,
+     0.0,
+     -3.6
+    ],
+    "scale": 1.0,
+    "yaw": 10
+   },
+   {
+    "mesh": "Models/KoboldCave/Mushroom_A.hmsh",
+    "name": "Mushroom_A",
+    "position": [
+     4.4,
+     0.0,
+     4.0
+    ],
+    "scale": 0.32,
+    "yaw": 200
+   },
+   {
+    "mesh": "Models/KoboldCave/Mushroom_C.hmsh",
+    "name": "Mushroom_C",
+    "position": [
+     3.1,
+     0.0,
+     5.0
+    ],
+    "scale": 0.22,
+    "yaw": 80
+   },
+   {
+    "mesh": "Models/KoboldCave/Mushroom_Green_B.hmsh",
+    "name": "Mushroom_Green_B",
+    "position": [
+     5.6,
+     0.0,
+     2.4
+    ],
+    "scale": 0.14,
+    "yaw": 140
+   },
+   {
+    "mesh": "Models/KoboldCave/Mushroom_Green_A.hmsh",
+    "name": "Mushroom_Green_A",
+    "position": [
+     -5.6,
+     0.0,
+     2.0
+    ],
+    "scale": 0.16,
+    "yaw": 20
+   },
+   {
+    "mesh": "Models/KoboldCave/Mushroom_Green_D.hmsh",
+    "name": "Mushroom_Green_D",
+    "position": [
+     -5.9,
+     0.0,
+     3.4
+    ],
+    "scale": 0.11,
+    "yaw": 250
+   },
+   {
+    "mesh": "Models/KoboldCave/MushroomNucleus_Green_A.hmsh",
+    "name": "MushroomNucleus_Green_A",
+    "position": [
+     -5.2,
+     0.0,
+     3.0
+    ],
+    "scale": 0.5,
+    "yaw": 0
+   },
+   {
+    "mesh": "Models/KoboldCave/GroundLamp.hmsh",
+    "name": "GroundLamp",
+    "position": [
+     2.3,
+     0.0,
+     1.6
+    ],
+    "scale": 1.0,
+    "yaw": 30
+   },
+   {
+    "mesh": "Models/KoboldCave/GroundLamp.hmsh",
+    "name": "GroundLamp",
+    "position": [
+     -3.2,
+     0.0,
+     -3.0
+    ],
+    "scale": 1.0,
+    "yaw": 110
+   },
+   {
+    "mesh": "Models/KoboldCave/DebrisSmall_A.hmsh",
+    "name": "DebrisSmall_A",
+    "position": [
+     1.0,
+     0.02,
+     3.5
+    ],
+    "scale": 1.0,
+    "yaw": 45
+   },
+   {
+    "mesh": "Models/KoboldCave/DebrisSmall_D.hmsh",
+    "name": "DebrisSmall_D",
+    "position": [
+     -2.5,
+     0.02,
+     4.6
+    ],
+    "scale": 1.0,
+    "yaw": 160
+   },
+   {
+    "mesh": "Models/KoboldCave/DebrisSmall_F.hmsh",
+    "name": "DebrisSmall_F",
+    "position": [
+     3.4,
+     0.02,
+     -2.0
+    ],
+    "scale": 1.0,
+    "yaw": 75
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_E.hmsh",
+    "name": "Generic_Rock_E",
+    "position": [
+     -5.8,
+     0.0,
+     -1.2
+    ],
+    "scale": 1.0,
+    "yaw": 200
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_A.hmsh",
+    "name": "WallRock_A",
+    "position": [
+     -6.6,
+     -0.5,
+     -6.6
+    ],
+    "scale": 2.1,
+    "yaw": 20
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_A.hmsh",
+    "name": "WallRock_A",
+    "position": [
+     6.6,
+     -0.5,
+     -6.6
+    ],
+    "scale": 2.1,
+    "yaw": 110
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_A.hmsh",
+    "name": "WallRock_A",
+    "position": [
+     -6.6,
+     -0.5,
+     6.6
+    ],
+    "scale": 2.1,
+    "yaw": 200
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_A.hmsh",
+    "name": "WallRock_A",
+    "position": [
+     6.6,
+     -0.5,
+     6.6
+    ],
+    "scale": 2.1,
+    "yaw": 290
+   },
+   {
+    "mesh": "Models/KoboldCave/EntryTotem.hmsh",
+    "name": "EntryTotem",
+    "position": [
+     3.6,
+     -0.9,
+     12.6
+    ],
+    "scale": 1.0,
+    "yaw": 200
+   },
+   {
+    "mesh": "Models/KoboldCave/EntryRock_03.hmsh",
+    "name": "EntryRock_03",
+    "position": [
+     -3.4,
+     -0.9,
+     12.2
+    ],
+    "scale": 1.4,
+    "yaw": 40
+   },
+   {
+    "mesh": "Models/KoboldCave/EntryRock_01.hmsh",
+    "name": "EntryRock_01",
+    "position": [
+     3.0,
+     -1.1,
+     15.0
+    ],
+    "scale": 1.0,
+    "yaw": 130
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_B.hmsh",
+    "name": "WallRock_B",
+    "position": [
+     -11.3,
+     -3.0,
+     -7.0
+    ],
+    "scale": 2.3,
+    "yaw": 10
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_C.hmsh",
+    "name": "WallRock_C",
+    "position": [
+     -11.6,
+     -3.4,
+     0.2
+    ],
+    "scale": 2.4,
+    "yaw": 185
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_B.hmsh",
+    "name": "WallRock_B",
+    "position": [
+     -11.3,
+     -3.0,
+     7.2
+    ],
+    "scale": 2.3,
+    "yaw": 20
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_C.hmsh",
+    "name": "WallRock_C",
+    "position": [
+     -7.0,
+     -2.2,
+     -11.4
+    ],
+    "scale": 2.3,
+    "yaw": 95
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_B.hmsh",
+    "name": "WallRock_B",
+    "position": [
+     0.3,
+     -1.8,
+     -11.7
+    ],
+    "scale": 2.4,
+    "yaw": 275
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_C.hmsh",
+    "name": "WallRock_C",
+    "position": [
+     7.2,
+     -1.2,
+     -11.3
+    ],
+    "scale": 2.3,
+    "yaw": 100
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_B.hmsh",
+    "name": "WallRock_B",
+    "position": [
+     11.4,
+     -0.6,
+     -6.8
+    ],
+    "scale": 2.2,
+    "yaw": 190
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_C.hmsh",
+    "name": "WallRock_C",
+    "position": [
+     11.7,
+     0.0,
+     0.4
+    ],
+    "scale": 2.3,
+    "yaw": 5
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_B.hmsh",
+    "name": "WallRock_B",
+    "position": [
+     11.3,
+     -0.4,
+     7.0
+    ],
+    "scale": 2.2,
+    "yaw": 200
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_B.hmsh",
+    "name": "WallRock_B",
+    "position": [
+     -7.7,
+     -2.4,
+     12.3
+    ],
+    "scale": 2.2,
+    "yaw": 80
+   },
+   {
+    "mesh": "Models/KoboldCave/WallRock_C.hmsh",
+    "name": "WallRock_C",
+    "position": [
+     7.8,
+     -1.4,
+     12.2
+    ],
+    "scale": 2.2,
+    "yaw": 265
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     -11.5,
+     -3.2,
+     -11.5
+    ],
+    "scale": 4.0,
+    "yaw": 40
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     11.2,
+     -1.0,
+     -11.2
+    ],
+    "scale": 3.8,
+    "yaw": 130
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     -11.8,
+     -3.4,
+     11.6
+    ],
+    "scale": 3.8,
+    "yaw": 300
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     11.6,
+     -1.2,
+     11.4
+    ],
+    "scale": 3.6,
+    "yaw": 210
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     -14.6,
+     -3.6,
+     -3.4
+    ],
+    "scale": 2.6,
+    "yaw": 80
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     -14.4,
+     -3.8,
+     4.6
+    ],
+    "scale": 2.4,
+    "yaw": 250
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     -3.4,
+     -2.6,
+     -14.6
+    ],
+    "scale": 2.6,
+    "yaw": 10
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     -3.4,
+     6.0,
+     -3.2
+    ],
+    "scale": 4.4,
+    "yaw": 0
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     3.6,
+     6.0,
+     3.0
+    ],
+    "scale": 4.4,
+    "yaw": 90
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     3.8,
+     6.2,
+     -4.4
+    ],
+    "scale": 3.4,
+    "yaw": 200
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     -4.0,
+     6.2,
+     4.6
+    ],
+    "scale": 3.4,
+    "yaw": 290
+   },
+   {
+    "mesh": "Models/KoboldCave/Generic_Rock_B.hmsh",
+    "name": "Generic_Rock_B",
+    "position": [
+     0.2,
+     6.6,
+     8.6
+    ],
+    "scale": 2.6,
+    "yaw": 85
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffffb46a",
+    "position": [
+     2.3,
+     1.0,
+     1.6
+    ],
+    "intensity": 1.3,
+    "range": 8.0
+   },
+   {
+    "type": "omni",
+    "color": "ffffb46a",
+    "position": [
+     -3.2,
+     1.0,
+     -3.0
+    ],
+    "intensity": 1.1,
+    "range": 7.0
+   },
+   {
+    "type": "omni",
+    "color": "ff8fe6a0",
+    "position": [
+     -5.4,
+     1.2,
+     2.8
+    ],
+    "intensity": 0.7,
+    "range": 5.0
+   },
+   {
+    "type": "omni",
+    "color": "ffb8c8e8",
+    "position": [
+     5.2,
+     1.4,
+     4.6
+    ],
+    "intensity": 0.5,
+    "range": 5.0
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/KoboldCave/KoboldCave.hwmo",
+   "uniqueId": "9041775620318845231",
+   "name": "Kobold cave",
+   "category": "Caves",
+   "position": [
+    407.1,
+    11.1,
+    654.5
+   ],
+   "yaw": 0
+  }
+ ]
+}
