@@ -323,6 +323,8 @@ The level 6–10 route west of the river, from the Old Stone Bridge down the Hav
 - **Kobolds** are an established creature group of the region. [E]
   - They live in the hidden cave in Oakenshire's ring (atlas `hidden_cave`), perhaps with a hidden treasure chest. [E]
   - The only kobold units in the data are marked OBSOLETE and are not spawned (u2, u3).
+  - In the game since 2026-12-06: Kobold Diggers (u160) work outside the cave, Kobold Tunnel Guards (u161) and Kobold Shamans (u162) keep to the dark inside. [C]
+  - They steal what shines or burns from Oakenshire at night (lamp oil, tools, food) and carry it to **Skrit the Hoarder** (u163), who sits on it at the back of the cave and counts it (q105–q107). [C]
   - Their society is open. [?]
 
 ## 5. Named characters
@@ -331,7 +333,7 @@ The level 6–10 route west of the river, from the Old Stone Bridge down the Hav
 |---|---|---|---|---|---|
 | Farmer Haldor | farmer; boars threaten his fields | `forest_camp` | 15 | 1, 5, 6 / 1, 5, 6 | [E][C] |
 | Healer Mirenna | healer; sells minor potions after q2 | `forest_camp` | 16 | 2, 7 / 2 | [E][C] |
-| Guard Emrik | camp guard; sends new adventurers to their trainers (but not acolytes: he knows nothing of Malrik and only sends them to look into the noises in the inn cellar, q72), and on to the west gate once Haldor's young boars are dealt with (q66) | `forest_camp` | 17 | 3, 4, 23, 72, 66 / – | [E][C] |
+| Guard Emrik | camp guard; sends new adventurers to their trainers (but not acolytes: he knows nothing of Malrik and only sends them to look into the noises in the inn cellar, q72), and on to the west gate once Haldor's young boars are dealt with (q66) | `forest_camp` | 17 | 3, 4, 23, 72, 66, 105, 106, 107 / 105, 106, 107 | [E][C] |
 | Aralin the Kindling | Oakenshire binder | `forest_camp` | 24 | – | [C] |
 | Baldric Steelheart | warrior trainer | `oakenshire_hub` (Town Hall) | 10 | 21, 31, 32 / 3, 31, 32 | [E][C] |
 | Vivienne Emberglow | mage trainer | `oakenshire_hub` | 11 | 33, 34 / 4, 33, 34 | [C] |
@@ -406,6 +408,7 @@ Class trainers also stand at the Briarwatch camp and the Barrowfront camp:
 | Red Fox / Forest Doe / Forest Stag / Field Crow | Oakenshire valley, North High Ridge, High Ridge hunting grounds; crows on the Wainbrook and Thistledown fields | 1–5 | Wildlife, not a threat: leaves travellers alone and only fights back (u151–u154) | [C] |
 | **The White Stag** | High Ridge hunting grounds, at dusk and at dawn only | 5 | A being of the old magic, not game: it cannot be attacked and is gone when anyone comes within fifteen metres (u155) | [C] |
 | Kobolds | – | – | Established threat, not in the data | [E][?] |
+| Kobold Digger / Kobold Tunnel Guard / Kobold Shaman / **Skrit the Hoarder** | Hidden cave at Oakenshire's east cliff (`hidden_cave`) | 4–6 | Small thieves of the rock: steal from Oakenshire at night and hoard it in the cave (u160–u163, q105–q107) | [C] |
 
 ## 7. Classes in the fiction
 
@@ -524,6 +527,7 @@ Derived from the names already in the game. [C]
    - Game: clerics serve the Light (q7, q8, q35, q36), Haldor swears "By the Light" (q6), and the road, wagons and seals belong to the King (q27, q42, q43). Promote them to [E], or rewrite those texts.
 5. **Shadowmancer or Acolyte?** Malrik is a "Shadowmancer Trainer", but his chain is "Path of the Acolyte" and the camp trainers are "Acolyte Trainer"s. Is "Acolyte" the rank of a shadowmancer student, or a different name for the class?
 6. **Kobolds** are established in the notes but absent from the game (the only kobold units are OBSOLETE). Their home is now decided: the hidden cave in Oakenshire's ring (section 4). New kobold units are still needed.
+   - 2026-12-06: the cave is built and kobold units u160–u163 exist (section 4, [C]). Still open: their society, and whether they matter beyond Oakenshire. [?]
 
 ### Errors in the game data found while building this bible
 
