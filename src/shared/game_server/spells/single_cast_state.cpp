@@ -519,15 +519,25 @@ namespace mmo
 			return false;
 		}
 
-		if (!(m_spell.attributes(0) & spell_attributes::Passive) && HasWeaponRequirement(m_spell) && !playerCaster->MeetsWeaponRequirement(m_spell))
+		if (!ValidateWeaponRequirement(*playerCaster))
 		{
-			SendEndCast(spell_cast_result::FailedEquippedItemRequirement);
 			return false;
 		}
 
 		if (const SpellCastResult spaceResult = CheckCreateItemSpace(m_spell, playerCaster->GetProject(), playerCaster->GetInventory()); spaceResult != spell_cast_result::CastOkay)
 		{
 			SendEndCast(spaceResult);
+			return false;
+		}
+
+		return true;
+	}
+
+	bool SingleCastState::ValidateWeaponRequirement(GamePlayerS& playerCaster)
+	{
+		if (!(m_spell.attributes(0) & spell_attributes::Passive) && HasWeaponRequirement(m_spell) && !playerCaster.MeetsWeaponRequirement(m_spell))
+		{
+			SendEndCast(spell_cast_result::FailedEquippedItemRequirement);
 			return false;
 		}
 
@@ -1565,16 +1575,23 @@ namespace mmo
 
 		m_hasFinished = true;
 
-		// Re-validate only the conditions that can change during a cast: target liveness and range.
-		// Player/caster requirements were already checked in Activate() and cannot change mid-cast.
+		// Re-validate only the conditions that can change during a cast: target liveness and range,
+		// and the equipped weapons. Other player/caster requirements were already checked in
+		// Activate() and cannot change mid-cast.
 		if (!ValidateTargetRequirements(ResolveUnitTarget()))
 		{
 			return;
 		}
 
-		// Bags can fill up while a long craft is being cast; end the cast before anything is consumed.
+		// Bags can fill up while a long craft is being cast, and the weapon can be swapped; end the
+		// cast before anything is consumed.
 		if (GamePlayerS* playerCaster = m_context.GetPlayerExecutor())
 		{
+			if (!ValidateWeaponRequirement(*playerCaster))
+			{
+				return;
+			}
+
 			if (const SpellCastResult spaceResult = CheckCreateItemSpace(m_spell, playerCaster->GetProject(), playerCaster->GetInventory()); spaceResult != spell_cast_result::CastOkay)
 			{
 				SendEndCast(spaceResult);

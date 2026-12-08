@@ -187,3 +187,44 @@ TEST_CASE_METHOD(WeaponCastFixture, "Passive spells are not cast-checked for wea
 
 	CHECK(player->HasSpell(SpearPassiveId));
 }
+
+TEST_CASE_METHOD(WeaponCastFixture, "Removing the weapon during the cast time fails the cast", "[weapon_req]")
+{
+	auto* spell = project.spells.add(712);
+	spell->set_name("Slow Spear Bind");
+	spell->add_attributes(0);
+	spell->add_attributes(0);
+	spell->set_casttime(1500);
+	spell->set_itemclass(weapon_tests::ClassWeapon);
+	spell->set_itemsubclassmask(1u << weapon_tests::SubSpear);
+	auto* effect = spell->add_effects();
+	effect->set_index(0);
+	effect->set_type(spell_effects::GrantPersistentPet);
+	effect->set_targeta(spell_effect_targets::Caster);
+	effect->set_miscvaluea(pet_tests::ImpPetId);
+
+	const auto player = SpawnPlayer(4);
+	player->AddProficiency(weapon_tests::SpearProficiency);
+	const uint16 mainhand = InventorySlot::FromRelative(player_inventory_slots::Bag_0, player_equipment_slots::Mainhand).GetAbsolute();
+
+	SECTION("the weapon stays equipped")
+	{
+		weapon_tests::Equip(*player, project, *spearItem, player_equipment_slots::Mainhand);
+		SpellTargetMap targetMap;
+		targetMap.SetTargetMap(spell_cast_target_flags::Self);
+		REQUIRE(player->CastSpell(targetMap, *spell, 1500, false, 0, true) == spell_cast_result::CastOkay);
+		CHECK(RunUntil([&] { return !player->GetStoredPets().empty(); }));
+	}
+
+	SECTION("the weapon is removed")
+	{
+		weapon_tests::Equip(*player, project, *spearItem, player_equipment_slots::Mainhand);
+		SpellTargetMap targetMap;
+		targetMap.SetTargetMap(spell_cast_target_flags::Self);
+		REQUIRE(player->CastSpell(targetMap, *spell, 1500, false, 0, true) == spell_cast_result::CastOkay);
+		CHECK(player->GetInventory().RemoveItem(mainhand) == inventory_change_failure::Okay);
+		CHECK(player->GetUsableEquippedEntry(player_equipment_slots::Mainhand) == nullptr);
+		RunFor(std::chrono::milliseconds(2500));
+		CHECK(player->GetStoredPets().empty());
+	}
+}
