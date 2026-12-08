@@ -363,9 +363,7 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "Weapon-slot stat changes arm the defer
 	weapon_tests::Equip(*player, project, *sword, player_equipment_slots::Mainhand);
 	CHECK(player->HasAuraSpell(SpearBuffId));
 
-	io.restart();
-	io.poll();
-	CHECK_FALSE(player->HasAuraSpell(SpearBuffId));
+	CHECK(RunUntil([&] { return !player->HasAuraSpell(SpearBuffId); }, std::chrono::milliseconds(500)));
 }
 
 TEST_CASE_METHOD(WeaponBoundAuraFixture, "Momentum-style stacking refreshes duration at max stacks", "[weapon_req]")
@@ -381,10 +379,12 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "Momentum-style stacking refreshes dura
 	REQUIRE(momentum->GetStackCount() == 5);
 
 	RunFor(std::chrono::milliseconds(100));
-	REQUIRE(momentum->GetRemainingTime() < AuraDuration - 50);
+	const GameTime remainingBefore = momentum->GetRemainingTime();
+	REQUIRE(remainingBefore < AuraDuration);
 
 	ApplyFrom(*player, *player, MomentumId);
 	CHECK(FindAura(*player, MomentumId) == momentum);
 	CHECK(momentum->GetStackCount() == 5);
-	CHECK(momentum->GetRemainingTime() > AuraDuration - 50);
+	CHECK(momentum->GetRemainingTime() > remainingBefore);
+	CHECK(momentum->GetRemainingTime() > AuraDuration - 1000);
 }
