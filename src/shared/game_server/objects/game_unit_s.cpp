@@ -10,6 +10,7 @@
 #include "game_server/world/each_tile_in_sight.h"
 #include "game_server/world/world_instance.h"
 #include "game_server/objects/game_player_s.h"
+#include "game_server/spells/weapon_requirement.h"
 #include "base/assign_on_exit.h"
 #include "base/utilities.h"
 #include "base/localization.h"
@@ -1283,6 +1284,27 @@ namespace mmo
 			}
 		}
 
+		// Weapon-bound auras on other units: remember the target, so the caster can take them back
+		// when its weapon changes (GamePlayerS::RefreshWeaponBoundAuras).
+		const bool weaponBound = HasWeaponRequirement(aura->GetSpell());
+		if (weaponBound && aura->GetCasterId() != GetGuid())
+		{
+			GameUnitS* caster = aura->GetCaster();
+			const auto self = std::static_pointer_cast<GameUnitS>(weak_from_this().lock());
+			if (caster && self)
+			{
+				auto& targets = caster->m_weaponBoundAuraTargets;
+				const bool listed = std::any_of(targets.begin(), targets.end(), [&self](const std::weak_ptr<GameUnitS>& target)
+					{
+						return target.lock() == self;
+					});
+				if (!listed)
+				{
+					targets.push_back(self);
+				}
+			}
+		}
+
 		// CategoryExclusive: remove all auras from the same caster in the same stacking category
 		if (static_cast<SpellStackingRule>(aura->GetSpell().stacking_rule()) == SpellStackingRule::CategoryExclusive)
 		{
@@ -1374,6 +1396,16 @@ namespace mmo
 
 		// Apply new aura
 		m_auras.emplace_back(aura);
+
+		// A player's own weapon-bound passive (a talent) starts suspended without its weapon:
+		// RefreshWeaponBoundAuras applies it once the weapon is equipped.
+		if (weaponBound && IsPlayer() && aura->GetCasterId() == GetGuid() &&
+			(aura->GetSpell().attributes(0) & spell_attributes::Passive) != 0 &&
+			!AsPlayer().MeetsWeaponRequirement(aura->GetSpell()))
+		{
+			return;
+		}
+
 		aura->SetApplied(true);
 	}
 
@@ -1409,7 +1441,9 @@ namespace mmo
 				continue;
 			}
 
-			if (auto &existingAura = *it; existingAura->IsApplied() && existingAura->GetCasterId() == casterGuid)
+			// Suspended auras go too: a weapon-bound passive is unapplied while its weapon is missing,
+			// and unlearning the spell must still remove it.
+			if (auto &existingAura = *it; existingAura->GetCasterId() == casterGuid)
 			{
 				it = m_auras.erase(it);
 			}

@@ -43,9 +43,10 @@ namespace mmo
 	}
 
 	GamePlayerS::GamePlayerS(const proto::Project &project, TimerQueue &timerQueue)
-		: GameUnitS(project, timerQueue), m_inventory(*this), m_vigorCountdown(timerQueue)
+		: GameUnitS(project, timerQueue), m_inventory(*this), m_vigorCountdown(timerQueue), m_weaponRevalidationCountdown(timerQueue)
 	{
 		m_onVigorTimer = m_vigorCountdown.ended.connect(this, &GamePlayerS::OnVigorTimer);
+		m_onWeaponRevalidation = m_weaponRevalidationCountdown.ended.connect(this, &GamePlayerS::RefreshWeaponBoundAuras);
 
 		// Entering a world (login, map change) starts at full Vigor.
 		m_onSpawnedVigor = spawned.connect([this](WorldInstance&)
@@ -108,6 +109,7 @@ namespace mmo
 		// auras when this part of the object is already gone, so these go while it still exists.
 		RemoveAurasByType(aura_type::DrainVigor);
 		m_vigorCountdown.Cancel();
+		m_weaponRevalidationCountdown.Cancel();
 	}
 
 	bool GamePlayerS::CanUseTraversal(const uint32 spellId) const
@@ -449,6 +451,97 @@ namespace mmo
 			GetUsableEquippedEntry(player_equipment_slots::Offhand));
 	}
 
+	void GamePlayerS::RefreshWeaponBoundAuras()
+	{
+		// Own auras. Collected first: removing or toggling an aura can run callbacks that change m_auras.
+		const std::vector<std::shared_ptr<AuraContainer>> ownAuras(m_auras.begin(), m_auras.end());
+		for (const auto& aura : ownAuras)
+		{
+			const proto::SpellEntry& spell = aura->GetSpell();
+			if (aura->GetCasterId() != GetGuid() || !HasWeaponRequirement(spell))
+			{
+				continue;
+			}
+
+			const bool meetsRequirement = MeetsWeaponRequirement(spell);
+			if ((spell.attributes(0) & spell_attributes::Passive) != 0)
+			{
+				// Weapon-bound talents stay learned, they only stop working without the weapon.
+				if (aura->IsApplied() != meetsRequirement)
+				{
+					aura->SetApplied(meetsRequirement);
+				}
+			}
+			else if (!meetsRequirement)
+			{
+				aura->SetApplied(false);
+				RemoveAura(aura);
+			}
+		}
+
+		// This player's weapon-bound auras on other units. Other casters' copies stay untouched.
+		const std::vector<std::weak_ptr<GameUnitS>> targets = m_weaponBoundAuraTargets;
+		std::vector<std::weak_ptr<GameUnitS>> stillTracked;
+		for (const auto& weakTarget : targets)
+		{
+			const auto target = weakTarget.lock();
+			if (!target)
+			{
+				continue;
+			}
+
+			std::vector<uint32> failedSpellIds;
+			bool keepsWeaponBoundAura = false;
+			target->ForEachAura([this, &failedSpellIds, &keepsWeaponBoundAura](const AuraContainer& aura)
+				{
+					if (aura.GetCasterId() != GetGuid() || !HasWeaponRequirement(aura.GetSpell()))
+					{
+						return;
+					}
+
+					if (MeetsWeaponRequirement(aura.GetSpell()))
+					{
+						keepsWeaponBoundAura = true;
+					}
+					else
+					{
+						failedSpellIds.push_back(aura.GetSpellId());
+					}
+				});
+
+			for (const uint32 spellId : failedSpellIds)
+			{
+				target->RemoveAllAurasFromCaster(GetGuid(), spellId);
+			}
+
+			if (keepsWeaponBoundAura)
+			{
+				stillTracked.push_back(target);
+			}
+		}
+
+		// Removing auras may have recorded new targets meanwhile (callbacks): keep those as well.
+		for (const auto& weakTarget : m_weaponBoundAuraTargets)
+		{
+			const auto target = weakTarget.lock();
+			if (!target)
+			{
+				continue;
+			}
+
+			const bool known = std::any_of(targets.begin(), targets.end(), [&target](const std::weak_ptr<GameUnitS>& other)
+				{
+					return other.lock() == target;
+				});
+			if (!known)
+			{
+				stillTracked.push_back(target);
+			}
+		}
+
+		m_weaponBoundAuraTargets = std::move(stillTracked);
+	}
+
 	void GamePlayerS::SetConfiguration(const AvatarConfiguration &configuration)
 	{
 		m_configuration = configuration;
@@ -526,6 +619,22 @@ namespace mmo
 	void GamePlayerS::ApplyItemStats(const GameItemS &item, const bool apply)
 	{
 		const auto &itemEntry = item.GetEntry();
+
+		// Weapon-bound auras follow the main and off hand. Checked once the whole inventory operation
+		// is done: a swap removes the old weapon before it applies the new one.
+		switch (itemEntry.inventorytype())
+		{
+		case inventory_type::MainHandWeapon:
+		case inventory_type::OffHandWeapon:
+		case inventory_type::Weapon:
+		case inventory_type::TwoHandedWeapon:
+		case inventory_type::Shield:
+		case inventory_type::Holdable:
+			m_weaponRevalidationCountdown.SetEnd(GetAsyncTimeMs());
+			break;
+		default:
+			break;
+		}
 
 		// The inventory sets or clears the glider slot field before it applies or removes the
 		// item's stats, so the Vigor pool can follow the slot here. The glider's glide stats set the

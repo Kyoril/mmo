@@ -992,7 +992,12 @@ namespace mmo
 		/// Removes all auras applied by a specific caster.
 		/// @param casterGuid The GUID of the caster.
 		/// @param spellId If set to 0, all auras will be removed, otherwise only auras that match the spell id will be removed.
+		/// Suspended (not applied) auras, such as a weapon-bound passive without its weapon, are removed too.
 		void RemoveAllAurasFromCaster(uint64 casterGuid, uint32 spellId = 0);
+
+		/// Gets the other units this unit put weapon-bound auras on (see HasWeaponRequirement). Entries
+		/// may be expired or no longer carry such an aura: GamePlayerS::RefreshWeaponBoundAuras prunes them.
+		const std::vector<std::weak_ptr<GameUnitS>>& GetWeaponBoundAuraTargets() const { return m_weaponBoundAuraTargets; }
 
 		/// Removes all non-passive auras that were applied by other units (e.g. an attacker's
 		/// damage over time effects). Auras the unit applied to itself are kept.
@@ -2222,6 +2227,8 @@ public:
 		// Key: casterGuid*100000 + baseSpellId would be complex; instead keyed by (casterGuid ^ spellBaseId).
 		// Actually keyed by spellId → weak_ptr<GameUnitS> of previous target for SingleTargetPerCaster eviction.
 		std::unordered_map<uint32, std::weak_ptr<GameUnitS>> m_singleTargetAuras;
+		/// Other units this unit put weapon-bound auras on, so they can be removed when its weapon changes.
+		std::vector<std::weak_ptr<GameUnitS>> m_weaponBoundAuraTargets;
 
 		typedef std::array<float, unit_mod_type::End> UnitModTypeArray;
 		typedef std::array<UnitModTypeArray, unit_mods::End> UnitModArray;

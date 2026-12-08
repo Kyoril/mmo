@@ -276,6 +276,12 @@ namespace mmo
 		/// @return True if the spell has no weapon requirement or the equipment satisfies it.
 		bool MeetsWeaponRequirement(const proto::SpellEntry& spell) const;
 
+		/// Re-validates every weapon-bound aura (see HasWeaponRequirement) this player cast against the
+		/// currently equipped weapons. Own passives are suspended or resumed, own other auras are removed
+		/// if the requirement fails, and so are this player's weapon-bound auras on other units.
+		/// Runs deferred after weapon slot changes, so a swap (remove, then add) is checked as a whole.
+		void RefreshWeaponBoundAuras();
+
 		/// Gets a reference to the characters inventory component.
 		Inventory &GetInventory() { return m_inventory; }
 
@@ -1002,6 +1008,9 @@ namespace mmo
 		/// Ends when Vigor runs out or regenerates to full.
 		Countdown m_vigorCountdown;
 		scoped_connection m_onVigorTimer;
+		/// Armed by weapon slot changes; runs RefreshWeaponBoundAuras once the inventory operation is done.
+		Countdown m_weaponRevalidationCountdown;
+		scoped_connection m_onWeaponRevalidation;
 		scoped_connection m_onSpawnedVigor;
 		/// Sum of the basepoints of all applied DrainVigor auras.
 		int32 m_vigorAuraDrain = 0;
