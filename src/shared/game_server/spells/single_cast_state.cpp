@@ -1170,6 +1170,9 @@ namespace mmo
 		// Make sure that the executer exists after all effects have been executed
 		auto strongCaster = std::static_pointer_cast<GameUnitS>(m_cast.GetExecuter().shared_from_this());
 
+		// Procs flagged ProcOncePerCast roll once per cast rather than once per target hit.
+		GameUnitS::CastSerialScope castSerialScope(*strongCaster);
+
 		if (!m_delayedCast)
 		{
 			// Evaluate every effect's gating condition up front, against the state the targets

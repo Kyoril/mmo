@@ -1298,6 +1298,36 @@ namespace mmo
 		/// Called when a proc event occurs to check if any auras should proc
 		void TriggerProcEvent(SpellProcFlags eventFlags, GameUnitS *target = nullptr, uint32 damage = 0, uint32 procEx = 0, uint8 school = 0, bool isProc = false, uint64 familyFlags = 0);
 
+		/// Returns the serial of the spell cast whose effects this unit is executing right now, or 0
+		/// outside spell effect execution. Procs flagged ProcOncePerCast use it to roll once per cast.
+		uint64 GetCurrentCastSerial() const { return m_currentCastSerial; }
+
+		/// RAII scope that marks the unit as executing the effects of one spell cast: it assigns a
+		/// fresh non-zero serial for its lifetime and restores the previous value on destruction.
+		class CastSerialScope final
+		{
+		public:
+			/// @param unit The unit executing the cast's effects.
+			explicit CastSerialScope(GameUnitS &unit)
+				: m_unit(unit)
+				, m_previousSerial(unit.m_currentCastSerial)
+			{
+				unit.m_currentCastSerial = ++unit.m_castSerialCounter;
+			}
+
+			CastSerialScope(const CastSerialScope &) = delete;
+			CastSerialScope &operator=(const CastSerialScope &) = delete;
+
+			~CastSerialScope()
+			{
+				m_unit.m_currentCastSerial = m_previousSerial;
+			}
+
+		private:
+			GameUnitS &m_unit;
+			uint64 m_previousSerial;
+		};
+
 		/// Checks if the character has a specific proficiency.
 		/// @param proficiencyId The ID of the proficiency to check (from proficiencies.proto).
 		/// @return true if the character has the proficiency, false otherwise.
@@ -1381,6 +1411,11 @@ namespace mmo
 		void TriggerNextAutoAttack();
 
 	private:
+		/// Serial of the cast currently executing its effects (0 = none), see CastSerialScope.
+		uint64 m_currentCastSerial = 0;
+		/// Last serial handed out by a CastSerialScope.
+		uint64 m_castSerialCounter = 0;
+
 		/// Called when the current victim is killed.
 		/// @param killer The unit that killed the victim.
 		void VictimKilled(GameUnitS *killer);
