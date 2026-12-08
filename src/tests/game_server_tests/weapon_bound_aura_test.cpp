@@ -239,6 +239,27 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "Expired tracked targets are skipped on
 	CHECK(player->GetWeaponBoundAuraTargets().empty());
 }
 
+TEST_CASE_METHOD(WeaponBoundAuraFixture, "Despawned tracked targets are pruned on the next weapon-bound application", "[weapon_req]")
+{
+	const auto player = SpawnArmedPlayer(*sword);
+	std::weak_ptr<GameCreatureS> weakCreature;
+	{
+		auto creature = SpawnCreature(*boarUnit);
+		ApplyFrom(*player, *creature, SwordDebuffId);
+		weakCreature = creature;
+		world->RemoveGameObject(*creature);
+	}
+	REQUIRE(RunUntil([&] { return weakCreature.expired(); }));
+	REQUIRE(player->GetWeaponBoundAuraTargets().size() == 1);
+
+	const auto other = SpawnCreature(*boarUnit);
+	ApplyFrom(*player, *other, SwordDebuffId);
+	ApplyFrom(*player, *other, SwordDebuffId);
+
+	REQUIRE(player->GetWeaponBoundAuraTargets().size() == 1);
+	CHECK(player->GetWeaponBoundAuraTargets().front().lock() == other);
+}
+
 TEST_CASE_METHOD(WeaponBoundAuraFixture, "A weapon-bound passive is suspended without its weapon and resumes with it", "[weapon_req]")
 {
 	const auto player = SpawnArmedPlayer(*spearA);

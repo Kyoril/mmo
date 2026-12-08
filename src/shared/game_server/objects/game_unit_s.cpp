@@ -18,6 +18,7 @@
 #include "game/chat_type.h"
 #include "game/spell_negativity.h"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -1284,27 +1285,6 @@ namespace mmo
 			}
 		}
 
-		// Weapon-bound auras on other units: remember the target, so the caster can take them back
-		// when its weapon changes (GamePlayerS::RefreshWeaponBoundAuras).
-		const bool weaponBound = HasWeaponRequirement(aura->GetSpell());
-		if (weaponBound && aura->GetCasterId() != GetGuid())
-		{
-			GameUnitS* caster = aura->GetCaster();
-			const auto self = std::static_pointer_cast<GameUnitS>(weak_from_this().lock());
-			if (caster && self)
-			{
-				auto& targets = caster->m_weaponBoundAuraTargets;
-				const bool listed = std::any_of(targets.begin(), targets.end(), [&self](const std::weak_ptr<GameUnitS>& target)
-					{
-						return target.lock() == self;
-					});
-				if (!listed)
-				{
-					targets.push_back(self);
-				}
-			}
-		}
-
 		// CategoryExclusive: remove all auras from the same caster in the same stacking category
 		if (static_cast<SpellStackingRule>(aura->GetSpell().stacking_rule()) == SpellStackingRule::CategoryExclusive)
 		{
@@ -1391,6 +1371,35 @@ namespace mmo
 			default:
 				++it;
 				break;
+			}
+		}
+
+		// Weapon-bound auras on other units: remember the target, so the caster can take them back
+		// when its weapon changes (GamePlayerS::RefreshWeaponBoundAuras). Recorded only here, where the
+		// aura is really added: an in-place refresh above keeps an aura that was recorded already.
+		const bool weaponBound = HasWeaponRequirement(aura->GetSpell());
+		if (weaponBound && aura->GetCasterId() != GetGuid())
+		{
+			GameUnitS* caster = aura->GetCaster();
+			const auto self = std::static_pointer_cast<GameUnitS>(weak_from_this().lock());
+			if (caster && self)
+			{
+				// Drop despawned targets first: the list is otherwise only pruned on weapon changes,
+				// and an expired weak_ptr keeps the creature's make_shared allocation alive.
+				auto& targets = caster->m_weaponBoundAuraTargets;
+				targets.erase(std::remove_if(targets.begin(), targets.end(), [](const std::weak_ptr<GameUnitS>& target)
+					{
+						return target.expired();
+					}), targets.end());
+
+				const bool listed = std::any_of(targets.begin(), targets.end(), [&self](const std::weak_ptr<GameUnitS>& target)
+					{
+						return !target.owner_before(self) && !self.owner_before(target);
+					});
+				if (!listed)
+				{
+					targets.push_back(self);
+				}
 			}
 		}
 
