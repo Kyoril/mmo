@@ -307,6 +307,21 @@ The level 6–10 route west of the river, from the Old Stone Bridge down the Hav
 - **The waystones hum.** Magister Calloran says the summoning stone and every waystone on the road sound one long note, which carries a bound soul home; the stone at the Briarwatch camp sounds a quarter-tone flat because the dead of the Barrowfield are "being sung to" (q93). [C] How soul binding works beyond this is open. [?]
 - **The causeway builders had names.** Chaplain Dawnmere found forty-three of them on tally sticks; Mother Agatha Brightwell reads them at evening bell in Haven's chapel (q94). Haven has a chapel and a bell. [C]
 
+### 3.14 The valley concept: "The world opens up" (2026-12-08) — atlas `east_ferry_landing`, `west_ferry_landing`, `charcoal_clearing`, `hunters_lodge`, `backwater_fishers`, `backwater_herbwife`, `old_stone_ring`
+
+The region concept for the valley between Oakenshire and Haven is
+[docs/superpowers/specs/2026-12-08-falwyn-valley-concept-design.md](../superpowers/specs/2026-12-08-falwyn-valley-concept-design.md).
+The user approved it on 2026-12-08.
+
+- **The first ten levels are one arc in three steps:** sheltered (Oakenshire), the world opens up (the green river valley that feeds Haven), civilisation (Haven). [E]
+- **The valley is alive, bright and everyday.** Its troubles are local and ordinary. It is not a broken land to be reclaimed; that idea is kept for a later, more dangerous region. [E]
+- **The mystery stays at the edge.** The barrows and the abbey's bell tower can be seen from afar, and people only speak of them quietly. [E]
+- **Two equal ways cross the river from Briarwatch.** The north way runs along the King's Road past the waypost and the watchtower to the Old Stone Bridge and the Crossroads Inn. The south way runs through the woods, past the backwater and across the river meadows to **Old Tam's ferry**. Both reach the west bank at about level 7. [E]
+- **The existing content:** the Haven Road (q78–q92) and the Barrowfield arc (q48–q53, q56, q93, q94) stay. Briarwatch (q25–q30, q41, q54, q55) and the Mirewater (q42–q47) are replaced by later work. [E]
+- **The two threads:** the Thorn (everyday crime, resolved at level 10 in Haven) leaves early clues on both ways. The song under the barrows is teased by a stone ring at the woodland edge and leads back to the abbey above Briarwatch and into the Hollow Choir. [E]
+- The south way's new places (ferry landings, Charcoal Clearing, Hunter's Lodge, Backwater Jetty, Herbwife's Hut, Old Stone Ring) are placeholders until the user confirms them. [?]
+- **Old Tam moves to the west ferry landing**, beside the river. His old cottage stood about 250 m from the water. [C]
+
 ## 4. Peoples and factions
 
 - **Humans of Falwyn** are the playable people of the opening region. [E] Other playable peoples are open. [?]

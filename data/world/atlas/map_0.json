@@ -990,6 +990,195 @@
       "ask": "Confirm the name, the spot and the custom of leaving a crumb.",
       "source": "agent",
       "notes": "Old-magic place, built 2026-12-05 (docs/world/bible.md section 7.1). Healer Mirenna mentions it in her greeting."
+    },
+    {
+      "id": "east_ferry_landing",
+      "name": "East Ferry Landing",
+      "kind": "landmark",
+      "center": [
+        -280,
+        695
+      ],
+      "radius": 20.0,
+      "description": "Jetty on the east bank where Old Tam's ferry puts in; the south path's way across the river.",
+      "status": "placeholder",
+      "ask": "Valley concept 2026-12-08 (docs/superpowers/specs/2026-12-08-falwyn-valley-concept-design.md): confirm name and spot.",
+      "source": "agent"
+    },
+    {
+      "id": "west_ferry_landing",
+      "name": "West Ferry Landing",
+      "kind": "landmark",
+      "center": [
+        -345,
+        690
+      ],
+      "radius": 20.0,
+      "description": "Old Tam's jetty and ferry hut on the west bank, opposite the east landing.",
+      "status": "placeholder",
+      "ask": "Valley concept 2026-12-08 (docs/superpowers/specs/2026-12-08-falwyn-valley-concept-design.md): confirm name and spot.",
+      "source": "agent"
+    },
+    {
+      "id": "charcoal_clearing",
+      "name": "Charcoal Clearing",
+      "kind": "camp",
+      "center": [
+        -195,
+        815
+      ],
+      "radius": 35.0,
+      "description": "A woodland clearing on the plateau where charcoal burners tend their kilns.",
+      "status": "placeholder",
+      "ask": "Valley concept 2026-12-08 (docs/superpowers/specs/2026-12-08-falwyn-valley-concept-design.md): confirm name and spot.",
+      "source": "agent"
+    },
+    {
+      "id": "hunters_lodge",
+      "name": "Hunter's Lodge",
+      "kind": "camp",
+      "center": [
+        -165,
+        895
+      ],
+      "radius": 25.0,
+      "description": "A hunter's lodge with drying racks at the edge of the plateau above the backwater.",
+      "status": "placeholder",
+      "ask": "Valley concept 2026-12-08 (docs/superpowers/specs/2026-12-08-falwyn-valley-concept-design.md): confirm name and spot.",
+      "source": "agent"
+    },
+    {
+      "id": "backwater_fishers",
+      "name": "Backwater Jetty",
+      "kind": "camp",
+      "center": [
+        -190,
+        962
+      ],
+      "radius": 20.0,
+      "description": "Fishers' jetty and huts on the north bank of the backwater.",
+      "status": "placeholder",
+      "ask": "Valley concept 2026-12-08 (docs/superpowers/specs/2026-12-08-falwyn-valley-concept-design.md): confirm name and spot.",
+      "source": "agent"
+    },
+    {
+      "id": "backwater_herbwife",
+      "name": "Herbwife's Hut",
+      "kind": "camp",
+      "center": [
+        -110,
+        1020
+      ],
+      "radius": 20.0,
+      "description": "A herbwife's hut on the east bank of the backwater.",
+      "status": "placeholder",
+      "ask": "Valley concept 2026-12-08 (docs/superpowers/specs/2026-12-08-falwyn-valley-concept-design.md): confirm name and spot.",
+      "source": "agent"
+    },
+    {
+      "id": "old_stone_ring",
+      "name": "Old Stone Ring",
+      "kind": "landmark",
+      "center": [
+        -90,
+        1075
+      ],
+      "radius": 20.0,
+      "description": "A half-sunken ring of old stones in the fern beside the barrow ridge trail: the valley's first quiet hint of the barrows.",
+      "status": "placeholder",
+      "ask": "Valley concept 2026-12-08 (docs/superpowers/specs/2026-12-08-falwyn-valley-concept-design.md): confirm name and spot.",
+      "source": "agent"
+    },
+    {
+      "id": "vista_watchtower",
+      "name": "Vista + jumping puzzle: ruined watchtower",
+      "kind": "note",
+      "center": [
+        -278,
+        413
+      ],
+      "radius": 15.0,
+      "description": "Reserved: keep walkable and the sight line over the bridge and valley clear (spec section 8).",
+      "status": "note",
+      "source": "agent"
+    },
+    {
+      "id": "vista_backwater",
+      "name": "Vista: hill above the backwater",
+      "kind": "note",
+      "center": [
+        -110,
+        800
+      ],
+      "radius": 15.0,
+      "description": "Reserved: hilltop ~60 m, keep walkable and the view south to Haven clear (spec section 8).",
+      "status": "note",
+      "source": "agent"
+    },
+    {
+      "id": "vista_thornhand",
+      "name": "Vista: rise west of Thornhand Landing",
+      "kind": "note",
+      "center": [
+        -500,
+        727
+      ],
+      "radius": 15.0,
+      "description": "Reserved: keep the view of Haven and the harbour clear (spec section 8).",
+      "status": "note",
+      "source": "agent"
+    },
+    {
+      "id": "event_woodcart",
+      "name": "Event: wood cart to Briarwatch",
+      "kind": "note",
+      "center": [
+        -150,
+        700
+      ],
+      "radius": 15.0,
+      "description": "Reserved: route Charcoal Clearing -> Briarwatch (spec section 8).",
+      "status": "note",
+      "source": "agent"
+    },
+    {
+      "id": "event_market_day",
+      "name": "Event: market day at the Crossroads Inn",
+      "kind": "note",
+      "center": [
+        -571,
+        452
+      ],
+      "radius": 15.0,
+      "description": "Reserved (spec section 8).",
+      "status": "note",
+      "source": "agent"
+    },
+    {
+      "id": "event_lamps",
+      "name": "Event: lamps of the Haven Road at dusk",
+      "kind": "note",
+      "center": [
+        -640,
+        520
+      ],
+      "radius": 15.0,
+      "description": "Reserved (spec section 8).",
+      "status": "note",
+      "source": "agent"
+    },
+    {
+      "id": "event_barrow_song",
+      "name": "Event: the song in the Barrowfield at night",
+      "kind": "note",
+      "center": [
+        -475,
+        230
+      ],
+      "radius": 15.0,
+      "description": "Reserved (spec section 8).",
+      "status": "note",
+      "source": "agent"
     }
   ],
   "roads": [
