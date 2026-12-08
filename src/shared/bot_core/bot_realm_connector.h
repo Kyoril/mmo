@@ -361,6 +361,13 @@ namespace mmo
 		/// bot's movement yet; VerifyNewWorld waits for that, with where the transfer goes.
 		bool m_awaitingWorldSpawn { false };
 
+		/// LoginVerifyWorld arrived, so the realm forwards the bot's packets to the world node.
+		bool m_worldEntryVerified { false };
+
+		/// A cutscene to skip once the world entry is verified; the intro of a new character is
+		/// announced before that.
+		std::optional<uint32> m_deferredCutsceneSkip;
+
 		std::unordered_set<uint32> m_proficiencies;
 		std::function<MovementInfo()> m_liveMovement;
 		uint32 m_transferMapId { 0 };
