@@ -10,6 +10,7 @@
 #include "asio/io_service.hpp"
 
 #include "catch.hpp"
+#include "persistent_pet_fixture.h"
 
 #include <memory>
 
@@ -147,4 +148,110 @@ TEST_CASE("An event that does not match is not a ProcOncePerCast attempt", "[wea
 	// An event with other proc flags is rejected before the limiter and leaves the cast's attempt available.
 	CHECK_FALSE(aura->HandleProc(spell_proc_flags::DoneMeleeAutoAttack, spell_proc_flags_ex::NormalHit, nullptr, 0, 0, false, 0));
 	CHECK(CountProcsForHits(*aura, spell_proc_flags::DoneSpellMeleeDmgClass, 3) == 1);
+}
+
+namespace
+{
+	constexpr uint32 AoeSpellId = 810;
+	constexpr uint32 ProcAuraId = 811;
+	constexpr uint32 ProcBuffId = 812;
+
+	/// A world with a player holding a 100% proc aura that grants a stackable self buff, and an
+	/// instant area damage spell the player can cast at three hostile creatures standing together.
+	struct OncePerCastCastFixture : pet_tests::PersistentPetFixture
+	{
+		void Build(const bool oncePerCast)
+		{
+			auto* aoe = project.spells.add(AoeSpellId);
+			aoe->set_name("Cleave Test");
+			aoe->set_baseid(AoeSpellId);
+			aoe->add_attributes(0);
+			aoe->add_attributes(0);
+			auto* damage = aoe->add_effects();
+			damage->set_index(0);
+			damage->set_type(spell_effects::SchoolDamage);
+			damage->set_basepoints(10);
+			damage->set_targeta(spell_effect_targets::TargetAreaEnemy);
+			damage->set_radius(10.0f);
+
+			auto* procAura = project.spells.add(ProcAuraId);
+			procAura->set_name("Proc Aura");
+			procAura->set_baseid(ProcAuraId);
+			procAura->add_attributes(0);
+			procAura->add_attributes(oncePerCast ? spell_attributes_b::ProcOncePerCast : 0);
+			procAura->set_duration(60000);
+			procAura->set_procchance(100);
+			procAura->set_procflags(spell_proc_flags::DoneSpellMagicDmgClassNeg);
+			auto* procEffect = procAura->add_effects();
+			procEffect->set_index(0);
+			procEffect->set_type(spell_effects::ApplyAura);
+			procEffect->set_aura(aura_type::ProcTriggerSpell);
+			procEffect->set_triggerspell(ProcBuffId);
+			procEffect->set_targeta(spell_effect_targets::Caster);
+			procEffect->set_targetb(spell_effect_targets::Caster);
+
+			auto* buff = project.spells.add(ProcBuffId);
+			buff->set_name("Proc Buff");
+			buff->set_baseid(ProcBuffId);
+			buff->add_attributes(0);
+			buff->add_attributes(0);
+			buff->set_duration(60000);
+			buff->set_stackamount(5);
+			buff->set_stack_reset_policy(1);
+			auto* buffEffect = buff->add_effects();
+			buffEffect->set_index(0);
+			buffEffect->set_type(spell_effects::ApplyAura);
+			buffEffect->set_aura(aura_type::Dummy);
+			buffEffect->set_targeta(spell_effect_targets::Caster);
+		}
+
+		/// Casts the area spell at three enemies and returns the buff's stack count (0 = no buff).
+		uint32 CastAtThreeEnemies()
+		{
+			const auto player = SpawnPlayer(4);
+			auto aura = std::make_shared<AuraContainer>(*player, player->GetGuid(), *project.spells.getById(ProcAuraId), 60000, 0);
+			aura->AddAuraEffect(aura->GetSpell().effects(0), 0);
+			player->ApplyAura(std::move(aura));
+			REQUIRE(player->HasAuraSpell(ProcAuraId));
+
+			const auto a = SpawnCreature(*rockUnit, Vector3(5.0f, 0.0f, 0.0f));
+			const auto b = SpawnCreature(*rockUnit, Vector3(5.0f, 0.0f, 3.0f));
+			const auto c = SpawnCreature(*rockUnit, Vector3(5.0f, 0.0f, -3.0f));
+			for (const auto& enemy : { a, b, c })
+			{
+				enemy->Set<uint32>(object_fields::MaxHealth, 1000);
+				enemy->Set<uint32>(object_fields::Health, 1000);
+			}
+
+			REQUIRE(CastAt(*player, AoeSpellId, a.get()) == spell_cast_result::CastOkay);
+			RunFor(std::chrono::milliseconds(300));
+
+			// All three were hit, so the spell raised one proc event per target
+			CHECK(a->GetHealth() < 1000);
+			CHECK(b->GetHealth() < 1000);
+			CHECK(c->GetHealth() < 1000);
+
+			uint32 stacks = 0;
+			player->ForEachAura([&stacks](const AuraContainer& container)
+				{
+					if (container.GetSpellId() == ProcBuffId)
+					{
+						stacks = container.GetStackCount();
+					}
+				});
+			return stacks;
+		}
+	};
+}
+
+TEST_CASE_METHOD(OncePerCastCastFixture, "An area spell procs a ProcOncePerCast aura once, not once per target", "[weapon_req]")
+{
+	Build(true);
+	CHECK(CastAtThreeEnemies() == 1);
+}
+
+TEST_CASE_METHOD(OncePerCastCastFixture, "An area spell procs an aura without ProcOncePerCast once per target", "[weapon_req]")
+{
+	Build(false);
+	CHECK(CastAtThreeEnemies() == 3);
 }
