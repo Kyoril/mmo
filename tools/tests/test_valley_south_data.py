@@ -190,5 +190,85 @@ class ValleySouthDataTest(unittest.TestCase):
 						self.assertNotIn(word, german)
 
 
+class WestBankFromTheFerryTest(unittest.TestCase):
+	"""The south way's second entry to the west bank: Old Tam sends a ferry arrival on to the
+	Wainbrooks, and the Haven Road (q79-q92) stands open to someone who never took the bridge
+	quest q78."""
+
+	@classmethod
+	def setUpClass(cls):
+		ValleySouthDataTest.setUpClass.__func__(cls)
+
+	quest = ValleySouthDataTest.quest
+	givers = ValleySouthDataTest.givers
+	enders = ValleySouthDataTest.enders
+
+	def entry_quests(self):
+		return [quest_id for quest_id in self.data.quests
+			if OLD_TAM in self.givers(quest_id)[0] and set(self.enders(quest_id)[0]) & WAINBROOKS]
+
+	def test_old_tam_sends_the_south_way_on_to_the_wainbrooks(self):
+		entries = self.entry_quests()
+		self.assertTrue(entries, "no quest from Old Tam ends at the Wainbrooks")
+		for quest_id in entries:
+			quest = self.quest(quest_id)
+			with self.subTest(quest=quest_id):
+				self.assertEqual(quest.prevquestid, LAST_SOUTH_QUEST, "it follows the eel delivery")
+				self.assertGreater(quest.rewardxp, 0)
+				self.assertGreater(quest.rewardclassxp, 0)
+				for field in TEXT_FIELDS:
+					if getattr(quest, field):
+						texts = localized(quest, field)
+						for locale in LOCALES:
+							self.assertTrue(texts.get(locale, "").strip(), f"{field} misses locale {locale}")
+
+	def reachable_without_the_bridge(self):
+		"""Quests a character can accept who walked the south way and never took q78."""
+		starting_items = {item.questentry for item in self.data.items.values() if item.questentry}
+		spawned = {spawn.unitentry for spawn in self.data.maps[0].unitspawns}
+		predecessors = {}
+		for quest in self.data.quests.values():
+			if quest.nextquestid:
+				predecessors.setdefault(quest.nextquestid, set()).add(quest.id)
+		reachable = set()
+		changed = True
+		while changed:
+			changed = False
+			for quest_id, quest in self.data.quests.items():
+				if quest_id in reachable or quest_id in NORTH_WAY:
+					continue
+				has_giver = quest_id in starting_items or set(self.givers(quest_id)[0]) & spawned
+				prev_done = not quest.prevquestid or quest.prevquestid in reachable
+				back_done = quest_id not in predecessors or predecessors[quest_id] & reachable
+				if has_giver and prev_done and back_done:
+					reachable.add(quest_id)
+					changed = True
+		return reachable
+
+	def test_the_haven_road_opens_without_the_bridge_quest(self):
+		reachable = self.reachable_without_the_bridge()
+		for quest_id in HAVEN_ROAD:
+			if quest_id in STAYS_AT_THE_INN:
+				continue
+			with self.subTest(quest=quest_id):
+				self.assertIn(quest_id, reachable)
+		for quest_id in self.entry_quests():
+			self.assertIn(quest_id, reachable, f"entry quest {quest_id} cannot be taken")
+
+	def test_lamps_turn_in_at_the_wainbrooks_from_either_side(self):
+		enders = self.enders(LAMPS)[0]
+		farm = [spawn for spawn in self.data.maps[0].unitspawns
+			if spawn.unitentry in enders and spawn.name.startswith("Wainbrook Farm")]
+		self.assertTrue(farm, f"q{LAMPS} is not handed in at Wainbrook Farm")
+		self.assertFalse(self.quest(LAMPS).prevquestid, f"q{LAMPS} must not need a quest of either way")
+
+
+WAINBROOKS = {132, 133}                             # Farmer Odell, Goodwife Hesper
+LAST_SOUTH_QUEST = 120
+HAVEN_ROAD = range(79, 93)
+STAYS_AT_THE_INN = {79, 81}                         # follow q78 at the Crossroads Inn by design
+LAMPS = 80
+
+
 if __name__ == "__main__":
 	unittest.main()

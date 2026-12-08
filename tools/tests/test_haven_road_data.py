@@ -269,8 +269,9 @@ class HavenRoadDataTest(unittest.TestCase):
 		self.assertEqual(len(follow), 1)
 		self.assertEqual(list(follow[0].newevents[0].data), [turnip_spell])
 		self.assertIn(35, [action.action for action in follow[0].actions])     # SetFollowTarget
+		# other herds (the south way's q119) have their own pen; exactly one pen takes these sows
 		deliver = [action for trigger in self.data.triggers.values() for action in trigger.actions if action.action == ACTION_DELIVER_FOLLOWERS]
-		self.assertEqual([action.data[0] for action in deliver], [SOW])
+		self.assertEqual([action.data[0] for action in deliver if action.data[0] == SOW], [SOW])
 		needed = self.data.quests[82].requirements[0].creaturecount
 		self.assertGreaterEqual(sum(1 for spawn in self.map0.unitspawns if spawn.unitentry == SOW), needed)
 		self.assertEqual(self.data.quests[82].srcitemid, next(i.id for i in self.data.items.values() if i.name == "Wainbrook Turnips"))

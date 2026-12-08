@@ -392,9 +392,9 @@ The user approved it on 2026-12-08.
 | Pip Wickham | lamplighter's apprentice, nephew of Ned Wickham | `crossroads_inn` | 128 | 80 / – | [C] |
 | Tollmaster Brask | took a toll on the Old Stone Bridge | `old_stone_bridge` | 129 | – | [C] |
 | Farmer Odell Wainbrook | farms the fields by the Haven Road | `wainbrook_farm` | 132 | 83, 85 / 80, 83, 84, 85 | [C] |
-| Goodwife Hesper Wainbrook | his wife; keeps the sows and the cider | `wainbrook_farm` | 133 | 82, 86 / 82 | [C] |
+| Goodwife Hesper Wainbrook | his wife; keeps the sows and the cider | `wainbrook_farm` | 133 | 82, 86 / 82, 121 | [C] |
 | Widow Annis Thistledown | farms alone since her husband Bram died | `thistledown_farm` | 147 | 89 / 89 | [C] |
-| Old Tam Carrow | ferryman of forty years | `west_ferry_landing` | 139 | 87, 88 / 120 | [C] |
+| Old Tam Carrow | ferryman of forty years | `west_ferry_landing` | 139 | 87, 88, 121 / 120 | [C] |
 | Jory Carrow | Old Tam's grandson; pulls the ferry rope on the east bank | `east_ferry_landing` | 200 | – | [C] |
 | Hobb Sootwell | collier; has burned charcoal in these woods for thirty years | `charcoal_clearing` | 201 | 113 / 113 | [C] |
 | Aldo Fennick | woodcutter, the elder brother; cuts timber for Briarwatch | `woodland_trails` (the wood cart) | 202 | 111 / 110, 111 | [C] |
