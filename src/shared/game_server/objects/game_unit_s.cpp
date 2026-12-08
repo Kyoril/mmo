@@ -3381,6 +3381,11 @@ namespace mmo
 		}
 	}
 
+	float GameUnitS::GetMeleeAttackReach() const
+	{
+		return GetMeleeReach();
+	}
+
 	float GameUnitS::GetMeleeReach() const
 	{
 		// Base melee range is 2.0 yards
@@ -4567,7 +4572,7 @@ namespace mmo
 		// When both units are moving simultaneously (equal-speed chase), widen the
 		// effective range by a small bonus so auto-attacks connect reliably instead
 		// of the attacker perpetually trailing just outside range.
-		const float attackRange = GetMeleeReach() + victim->GetMeleeReach();
+		const float attackRange = GetMeleeAttackReach() + victim->GetMeleeReach();
 		const bool bothMoving = IsMoving() && victim->IsMoving();
 		const float effectiveRange = attackRange + (bothMoving ? MELEE_CHASE_RANGE_BONUS : 0.0f);
 		if (victim->GetSquaredDistanceTo(GetPosition(), false) > (effectiveRange * effectiveRange) ||

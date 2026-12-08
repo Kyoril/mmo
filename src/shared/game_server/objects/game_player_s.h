@@ -270,6 +270,9 @@ namespace mmo
 		/// @return The entry, or nullptr if the slot is empty or the player lacks the item's required proficiency.
 		const proto::ItemEntry* GetUsableEquippedEntry(uint8 equipmentSlot) const;
 
+		/// Gets the auto-attack reach: the melee reach plus the main hand weapon subclass' melee_reach_bonus.
+		float GetMeleeAttackReach() const override;
+
 		/// Checks the equipped main hand and off hand items against a spell's weapon requirement.
 		/// Items the player lacks the proficiency for count as not equipped.
 		/// @param spell The spell to check.

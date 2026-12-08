@@ -1777,6 +1777,11 @@ public:
 		/// @returns The melee reach as a float.
 		float GetMeleeReach() const;
 
+		/// Gets the reach this unit swings its auto-attacks with. Differs from GetMeleeReach, which is
+		/// also the reach as a target, for players wielding reach weapons (spears).
+		/// @returns The attacker-side melee reach as a float.
+		virtual float GetMeleeAttackReach() const;
+
 		/// Checks whether static geometry or a closed door blocks the line of sight to another unit.
 		/// @param other The unit to check against.
 		/// @returns true if nothing blocks the view, or if there is no world or collision data to ask.

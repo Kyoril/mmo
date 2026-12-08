@@ -228,3 +228,63 @@ TEST_CASE_METHOD(WeaponCastFixture, "Removing the weapon during the cast time fa
 		CHECK(player->GetStoredPets().empty());
 	}
 }
+
+namespace
+{
+	constexpr float SpearReachBonus = 1.5f;
+
+	/// Weapon fixture whose spear subclass carries a reach bonus.
+	struct WeaponReachFixture : WeaponCastFixture
+	{
+		WeaponReachFixture()
+		{
+			auto* spearSubclass = project.itemSubclasses.add(weapon_tests::SubSpear);
+			spearSubclass->set_name("Spear");
+			spearSubclass->set_melee_reach_bonus(SpearReachBonus);
+
+			auto* swordSubclass = project.itemSubclasses.add(weapon_tests::SubTwoHandSword);
+			swordSubclass->set_name("Two-Handed Sword");
+
+			swordItem = weapon_tests::AddEquipItem(project, 1501, weapon_tests::ClassWeapon, weapon_tests::SubTwoHandSword);
+		}
+
+		proto::ItemEntry* swordItem = nullptr;
+	};
+}
+
+TEST_CASE_METHOD(WeaponReachFixture, "A spear extends the player's auto-attack reach", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	player->AddProficiency(weapon_tests::SpearProficiency);
+	weapon_tests::Equip(*player, project, *spearItem, player_equipment_slots::Mainhand);
+
+	CHECK(player->GetMeleeAttackReach() == Approx(player->GetMeleeReach() + SpearReachBonus));
+}
+
+TEST_CASE_METHOD(WeaponReachFixture, "Weapon reach does not change the player's reach as a target", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	const float unarmedReach = player->GetMeleeReach();
+
+	player->AddProficiency(weapon_tests::SpearProficiency);
+	weapon_tests::Equip(*player, project, *spearItem, player_equipment_slots::Mainhand);
+
+	CHECK(player->GetMeleeReach() == Approx(unarmedReach));
+}
+
+TEST_CASE_METHOD(WeaponReachFixture, "No weapon or a weapon without bonus adds no reach", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	CHECK(player->GetMeleeAttackReach() == Approx(player->GetMeleeReach()));
+
+	weapon_tests::Equip(*player, project, *swordItem, player_equipment_slots::Mainhand);
+	CHECK(player->GetMeleeAttackReach() == Approx(player->GetMeleeReach()));
+}
+
+TEST_CASE_METHOD(WeaponReachFixture, "A spear without proficiency adds no reach", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	weapon_tests::Equip(*player, project, *spearItem, player_equipment_slots::Mainhand);
+
+	CHECK(player->GetMeleeAttackReach() == Approx(player->GetMeleeReach()));
+}

@@ -444,6 +444,23 @@ namespace mmo
 		return &entry;
 	}
 
+	float GamePlayerS::GetMeleeAttackReach() const
+	{
+		float reach = GetMeleeReach();
+
+		const proto::ItemEntry* mainHand = GetUsableEquippedEntry(player_equipment_slots::Mainhand);
+		if (mainHand)
+		{
+			const auto* subclass = GetProject().itemSubclasses.getById(mainHand->subclass());
+			if (subclass)
+			{
+				reach += subclass->melee_reach_bonus();
+			}
+		}
+
+		return reach;
+	}
+
 	bool GamePlayerS::MeetsWeaponRequirement(const proto::SpellEntry& spell) const
 	{
 		return mmo::MeetsWeaponRequirement(spell,
