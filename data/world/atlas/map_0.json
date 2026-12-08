@@ -576,16 +576,14 @@
       "name": "Hidden cave",
       "kind": "landmark",
       "center": [
-        407.1,
-        662.0
+        420.6,
+        643.7
       ],
-      "radius": 24.0,
-      "description": "Layout sketch (docs/world/reference/oakenshire-layout-sketch.webp): small cave on the mountain ring around Oakenshire (east), not obvious. Terrain: foot of the east cliff behind the town, 10 m. Built 2026-12-06 as a rock outcrop at the cliff foot (world model Models/KoboldCave/KoboldCave.hwmo at 407, 654), mouth facing south; the pin was moved 20 m south-west onto the built cave.",
+      "radius": 15.0,
+      "description": "Layout sketch (docs/world/reference/oakenshire-layout-sketch.webp): small cave on the mountain ring around Oakenshire (east), not obvious. Terrain: foot of the east cliff behind the town, 10 m.",
       "status": "canon",
       "source": "user",
-      "notes": "Kobold cave: Kobold Diggers outside, Tunnel Guards and Shamans inside, Skrit the Hoarder and the Kobold Hoard chest at the back (quests 105-107 from Guard Emrik).",
-      "levelMin": 4,
-      "levelMax": 6
+      "notes": "Hidden cave with kobolds inside, maybe a hidden treasure chest."
     },
     {
       "id": "ring_waterfall",
