@@ -297,6 +297,8 @@ namespace mmo
 			FailedNotTamable,
 			/// The target's level is above the caster's level.
 			FailedTargetTooHighLevel,
+			/// The caster does not have the weapon (or shield, or off-hand weapon) equipped that the spell requires.
+			FailedEquippedItemRequirement,
 
 			/// Custom value used if no error occurred (will not be sent to the client)
 			CastOkay = 0xFF

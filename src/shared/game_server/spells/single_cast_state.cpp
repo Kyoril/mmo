@@ -11,6 +11,7 @@
 #include "game_server/spells/spell_interrupt_rules.h"
 #include "game/id_mask.h"
 #include "game_server/spells/trade_skill_cast_rules.h"
+#include "game_server/spells/weapon_requirement.h"
 #include "game_server/pets/pet_manager.h"
 
 #include "base/utilities.h"
@@ -515,6 +516,12 @@ namespace mmo
 		if (const SpellCastResult skillResult = CheckTradeSkillRequirement(m_spell, playerCaster->GetTradeSkills()); skillResult != spell_cast_result::CastOkay)
 		{
 			SendEndCast(skillResult);
+			return false;
+		}
+
+		if (!(m_spell.attributes(0) & spell_attributes::Passive) && HasWeaponRequirement(m_spell) && !playerCaster->MeetsWeaponRequirement(m_spell))
+		{
+			SendEndCast(spell_cast_result::FailedEquippedItemRequirement);
 			return false;
 		}
 

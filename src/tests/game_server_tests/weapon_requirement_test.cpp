@@ -7,6 +7,8 @@
 #include "shared/proto_data/project.h"
 
 #include "catch.hpp"
+#include "persistent_pet_fixture.h"
+#include "weapon_test_helpers.h"
 
 using namespace mmo;
 
@@ -110,4 +112,78 @@ TEST_CASE("IsCompatibleWithSpell treats itemclass 0 as no requirement", "[weapon
 	CHECK(item.IsCompatibleWithSpell(MakeSpell(ClassWeapon, 1u << SubTwoHandSword)));
 	CHECK_FALSE(item.IsCompatibleWithSpell(MakeSpell(ClassWeapon, 1u << SubSpear)));
 	CHECK_FALSE(item.IsCompatibleWithSpell(MakeSpell(ClassArmor, 0)));
+}
+
+namespace
+{
+	constexpr uint32 SpearStrikeId = 710;
+	constexpr uint32 SpearPassiveId = 711;
+
+	struct WeaponCastFixture : pet_tests::PersistentPetFixture
+	{
+		WeaponCastFixture()
+		{
+			spearItem = weapon_tests::AddEquipItem(project, 1500, weapon_tests::ClassWeapon, weapon_tests::SubSpear, weapon_tests::SpearProficiency);
+
+			auto* strike = project.spells.add(SpearStrikeId);
+			strike->set_name("Spear Strike");
+			strike->add_attributes(0);
+			strike->add_attributes(0);
+			strike->set_itemclass(weapon_tests::ClassWeapon);
+			strike->set_itemsubclassmask(1u << weapon_tests::SubSpear);
+			auto* effect = strike->add_effects();
+			effect->set_index(0);
+			effect->set_type(spell_effects::Dummy);
+			effect->set_targeta(spell_effect_targets::Caster);
+
+			auto* passive = project.spells.add(SpearPassiveId);
+			passive->set_name("Spear Passive");
+			passive->add_attributes(spell_attributes::Passive);
+			passive->add_attributes(0);
+			passive->set_itemclass(weapon_tests::ClassWeapon);
+			passive->set_itemsubclassmask(1u << weapon_tests::SubSpear);
+			auto* passiveEffect = passive->add_effects();
+			passiveEffect->set_index(0);
+			passiveEffect->set_type(spell_effects::Dummy);
+			passiveEffect->set_targeta(spell_effect_targets::Caster);
+		}
+
+		proto::ItemEntry* spearItem = nullptr;
+	};
+}
+
+TEST_CASE_METHOD(WeaponCastFixture, "An active spell requiring a spear fails without one", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	player->AddSpell(SpearStrikeId);
+
+	CHECK(CastAt(*player, SpearStrikeId, nullptr) == spell_cast_result::FailedEquippedItemRequirement);
+}
+
+TEST_CASE_METHOD(WeaponCastFixture, "An active spell requiring a spear casts with one", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	player->AddSpell(SpearStrikeId);
+	player->AddProficiency(weapon_tests::SpearProficiency);
+	weapon_tests::Equip(*player, project, *spearItem, player_equipment_slots::Mainhand);
+
+	CHECK(CastAt(*player, SpearStrikeId, nullptr) != spell_cast_result::FailedEquippedItemRequirement);
+}
+
+TEST_CASE_METHOD(WeaponCastFixture, "A spear without proficiency does not satisfy the requirement", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	player->AddSpell(SpearStrikeId);
+	weapon_tests::Equip(*player, project, *spearItem, player_equipment_slots::Mainhand);
+
+	CHECK(player->GetUsableEquippedEntry(player_equipment_slots::Mainhand) == nullptr);
+	CHECK(CastAt(*player, SpearStrikeId, nullptr) == spell_cast_result::FailedEquippedItemRequirement);
+}
+
+TEST_CASE_METHOD(WeaponCastFixture, "Passive spells are not cast-checked for weapons", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	player->AddSpell(SpearPassiveId);
+
+	CHECK(player->HasSpell(SpearPassiveId));
 }

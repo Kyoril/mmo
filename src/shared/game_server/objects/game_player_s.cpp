@@ -13,6 +13,7 @@
 #include "game_server/quest_class_xp.h"
 #include "game_server/quest_reset.h"
 #include "game_server/pets/pet_manager.h"
+#include "game_server/spells/weapon_requirement.h"
 #include "game_server/world/universe.h"
 #include "base/utilities.h"
 #include "proto_data/project.h"
@@ -405,6 +406,49 @@ namespace mmo
 		DLOG("Initialize talents. Talent points spent: " << (m_totalTalentPointsAtLevel - talentPoints) << " / " << m_totalTalentPointsAtLevel);
 	}
 
+	uint32 GamePlayerS::GetRequiredProficiencyId(const proto::ItemEntry& itemEntry) const
+	{
+		if (itemEntry.has_requiredproficiency() && itemEntry.requiredproficiency() > 0)
+		{
+			return itemEntry.requiredproficiency();
+		}
+
+		if (itemEntry.has_subclass())
+		{
+			const auto* subclass = GetProject().itemSubclasses.getById(itemEntry.subclass());
+			if (subclass && subclass->has_requiredproficiency())
+			{
+				return subclass->requiredproficiency();
+			}
+		}
+
+		return 0;
+	}
+
+	const proto::ItemEntry* GamePlayerS::GetUsableEquippedEntry(const uint8 equipmentSlot) const
+	{
+		const auto item = m_inventory.GetItemAtSlot(InventorySlot::FromRelative(player_inventory_slots::Bag_0, equipmentSlot).GetAbsolute());
+		if (!item)
+		{
+			return nullptr;
+		}
+
+		const proto::ItemEntry& entry = item->GetEntry();
+		if (!HasProficiency(GetRequiredProficiencyId(entry)))
+		{
+			return nullptr;
+		}
+
+		return &entry;
+	}
+
+	bool GamePlayerS::MeetsWeaponRequirement(const proto::SpellEntry& spell) const
+	{
+		return mmo::MeetsWeaponRequirement(spell,
+			GetUsableEquippedEntry(player_equipment_slots::Mainhand),
+			GetUsableEquippedEntry(player_equipment_slots::Offhand));
+	}
+
 	void GamePlayerS::SetConfiguration(const AvatarConfiguration &configuration)
 	{
 		m_configuration = configuration;
@@ -499,20 +543,7 @@ namespace mmo
 		// Check if item requires proficiency
 		if (itemEntry.inventorytype() != inventory_type::NonEquip)
 		{
-			// Get required proficiency ID from item entry or subclass
-			uint32 requiredProficiencyId = 0;
-			if (itemEntry.has_requiredproficiency() && itemEntry.requiredproficiency() > 0)
-			{
-				requiredProficiencyId = itemEntry.requiredproficiency();
-			}
-			else if (itemEntry.has_subclass())
-			{
-				const auto* subclass = GetProject().itemSubclasses.getById(itemEntry.subclass());
-				if (subclass && subclass->has_requiredproficiency())
-				{
-					requiredProficiencyId = subclass->requiredproficiency();
-				}
-			}
+			const uint32 requiredProficiencyId = GetRequiredProficiencyId(itemEntry);
 
 			// Do not apply if proficiency check failed
 			if (requiredProficiencyId > 0 && !HasProficiency(requiredProficiencyId))

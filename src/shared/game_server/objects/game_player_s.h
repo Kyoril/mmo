@@ -265,6 +265,17 @@ namespace mmo
 		/// Applies or removes item stats for this character.
 		void ApplyItemStats(const GameItemS &item, bool apply);
 
+		/// Gets the item entry equipped in an equipment slot, if the player may use it.
+		/// @param equipmentSlot A slot of player_equipment_slots (e.g. Mainhand, Offhand).
+		/// @return The entry, or nullptr if the slot is empty or the player lacks the item's required proficiency.
+		const proto::ItemEntry* GetUsableEquippedEntry(uint8 equipmentSlot) const;
+
+		/// Checks the equipped main hand and off hand items against a spell's weapon requirement.
+		/// Items the player lacks the proficiency for count as not equipped.
+		/// @param spell The spell to check.
+		/// @return True if the spell has no weapon requirement or the equipment satisfies it.
+		bool MeetsWeaponRequirement(const proto::SpellEntry& spell) const;
+
 		/// Gets a reference to the characters inventory component.
 		Inventory &GetInventory() { return m_inventory; }
 
@@ -818,6 +829,11 @@ namespace mmo
 		}
 
 	private:
+		/// Gets the proficiency an item requires: its own, or else its subclass's.
+		/// @param itemEntry The item to inspect.
+		/// @return The proficiency id, or 0 if none is required.
+		uint32 GetRequiredProficiencyId(const proto::ItemEntry& itemEntry) const;
+
 		/// Arms a fail-countdown for a timed quest based on its absolute expiration time.
 		/// If the deadline has already passed, the quest is failed immediately instead.
 		/// @param questId The quest id.
