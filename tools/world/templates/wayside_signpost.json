@@ -1,0 +1,131 @@
+{
+ "version": 1,
+ "name": "wayside_signpost",
+ "description": "A signpost at the fork where the meadow path leaves the woodland trail for the ferry, with a bench and a lantern.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [
+  "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches."
+ ],
+ "roles": [
+  {
+   "name": "sign",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Village/Signboard_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     0,
+     0
+    ]
+   },
+   "yaw": [
+    250,
+    250
+   ]
+  },
+  {
+   "name": "lantern",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_B.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     1.5,
+     1.5
+    ]
+   },
+   "yaw": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "bench",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Village/Bench_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     -2,
+     2.5
+    ]
+   },
+   "yaw": [
+    160,
+    160
+   ]
+  },
+  {
+   "name": "bush",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Bush_01.hmsh",
+     "Models/FalwynPlains/Plants/Bush_02.hmsh",
+     "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 3,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 4,
+    "r2": 7
+   }
+  },
+  {
+   "name": "stone",
+   "query": {
+    "assets": [
+     "Models/Stones/SM_stone_06.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 4,
+    "r2": 7
+   },
+   "scale": [
+    0.2,
+    0.3
+   ]
+  }
+ ]
+}

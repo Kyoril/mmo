@@ -140,6 +140,22 @@ class PropLintTests(unittest.TestCase):
 		self.assertAlmostEqual(self.query.water_surface_at(203.0, 229.0), 2.0, places=3)
 		self.assertIsNone(self.query.water_surface_at(50.0, 50.0))
 
+	def pier_at_bank(self):
+		"""A pier floating on the water whose landward corners reach the dry bank at x < 199."""
+		bottom = self.catalog["Models/Test/Pier.hmsh"].bounds_min[1]
+		return prop(200.2, 216.0, y=2.0 - bottom, asset="Models/Test/Pier.hmsh")
+
+	def test_pier_over_water_may_meet_a_road(self):
+		found = self.rules([self.pier_at_bank()], roads=[[[197.0, 210.0], [197.0, 222.0]]])
+		self.assertNotIn(("prop_on_road", "error"), found)
+
+	def test_pier_on_dry_land_still_keeps_off_roads(self):
+		self.assertIn(("prop_on_road", "error"), self.rules([prop(105.0, 300.0, asset="Models/Test/Pier.hmsh")]))
+
+	def test_pier_over_water_ignores_the_bank_slope(self):
+		with mock.patch.object(self.query, "slope_at", return_value=30.0):
+			self.assertNotIn(("prop_slope", "error"), self.rules([self.pier_at_bank()]))
+
 	def test_piers_on_dry_land_are_judged_by_the_ground(self):
 		self.assertIn(("prop_floating", "error"), self.rules([prop(50.0, 50.0, y=1.0, asset="Models/Test/Pier.hmsh")]))
 

@@ -209,8 +209,10 @@ def lint_prop(prop: PlacedProp, context: PropContext, others: list[PlacedProp],
     buried = support_height(q, prop.x, prop.z, floats) - float(bottom[1])
     if buried > tags.sink + FLOAT_TOLERANCE:
         add("prop_buried", "error", f"base is {buried:.2f} m below the ground (allowed {tags.sink:.2f} m)")
-    # A riverbed under a pier or boat is no slope it stands on.
-    on_ground = [(px, pz) for px, pz in points if not (floats and q.water_depth_at(px, pz) > 0.0)]
+    # A pier or boat over water rests on the water and reaches across the bank to the landing path: neither the
+    # riverbed nor the bank under its landward end is a slope it stands on, and meeting the path is its job.
+    over_water = floats and depth > 0.0
+    on_ground = [] if over_water else [(px, pz) for px, pz in points if not (floats and q.water_depth_at(px, pz) > 0.0)]
     slope = max((q.slope_at(px, pz) or 0.0 for px, pz in on_ground), default=0.0)
     if slope > tags.max_slope:
         add("prop_slope", "error", f"ground slope {slope:.0f} deg exceeds {tags.max_slope:.0f} deg for this asset")
@@ -218,7 +220,7 @@ def lint_prop(prop: PlacedProp, context: PropContext, others: list[PlacedProp],
     near_road = any(_painted_road(q, px, pz) for px, pz in points) or any(
         _segment_distance(prop.x, prop.z, *road[i], *road[i + 1]) - radius < ROAD_CLEARANCE
         for road in context.roads for i in range(len(road) - 1))
-    if near_road:
+    if near_road and not over_water:
         add("prop_on_road", "error" if collides else "warning", "stands on or next to a road")
     candidates = others if index is None else index.near(prop.x, prop.z, info.radius * prop.scale)
     for other in candidates:

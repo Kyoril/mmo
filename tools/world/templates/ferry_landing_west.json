@@ -1,0 +1,284 @@
+{
+ "version": 1,
+ "name": "ferry_landing_west",
+ "description": "Old Tam's landing: his cottage above the bank, the jetty and boat, a lantern post, crates, a bench and a woodpile, reeds along the bank.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [
+  "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches.",
+  "No cottage at the landing: Old Tam lives in his cottage west of the river; Building_Part_* are kit modules, not houses."
+ ],
+ "roles": [
+  {
+   "name": "pier",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_Pier.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     10,
+     0
+    ]
+   },
+   "yaw": [
+    0,
+    0
+   ],
+   "sink": 7.4
+  },
+  {
+   "name": "boat",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Boat_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     11,
+     -2.6
+    ]
+   },
+   "yaw": [
+    8,
+    8
+   ],
+   "sink": 0.7
+  },
+  {
+   "name": "lantern",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     -1.5,
+     2.5
+    ]
+   },
+   "yaw": [
+    180,
+    180
+   ]
+  },
+  {
+   "name": "bench",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Village/Bench_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     -4,
+     -3
+    ]
+   },
+   "yaw": [
+    270,
+    270
+   ]
+  },
+  {
+   "name": "cargo",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Chest.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    3
+   ],
+   "spacing": 1.3,
+   "store": "wobj",
+   "rule": {
+    "type": "cluster",
+    "radius_fraction": 0.25,
+    "spread": 2.5
+   }
+  },
+  {
+   "name": "barrels",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 1.0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "cargo",
+    "distance": [
+     1.2,
+     2.2
+    ]
+   }
+  },
+  {
+   "name": "bucket",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh",
+     "Models/FalwynPlains/Props/Village/Basket_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 1.0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "bench",
+    "distance": [
+     1.0,
+     2.0
+    ]
+   }
+  },
+  {
+   "name": "reeds",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+     "Models/FalwynPlains/Plants/Grass_01.hmsh",
+     "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh"
+    ]
+   },
+   "count": [
+    8,
+    12
+   ],
+   "spacing": 1.2,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 4,
+    "r2": 13
+   }
+  },
+  {
+   "name": "bushes",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Bush_01.hmsh",
+     "Models/FalwynPlains/Plants/Bush_02.hmsh",
+     "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    4
+   ],
+   "spacing": 3.0,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 8,
+    "r2": 16
+   }
+  },
+  {
+   "name": "trees",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Trees/Tree_02.hmsh",
+     "Models/FalwynPlains/Trees/Tree_03.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    3
+   ],
+   "spacing": 7.0,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 12,
+    "r2": 18
+   }
+  },
+  {
+   "name": "woodpile",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_log_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 1.5,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 6,
+    "r2": 10
+   }
+  },
+  {
+   "name": "stone",
+   "query": {
+    "assets": [
+     "Models/Stones/SM_stone_06.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 8,
+    "r2": 14
+   },
+   "scale": [
+    0.25,
+    0.35
+   ]
+  }
+ ]
+}

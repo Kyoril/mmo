@@ -1,0 +1,235 @@
+{
+ "version": 1,
+ "name": "backwater_jetty",
+ "description": "The fishers' jetty on the Backwater: a lantern jetty with a boat, a fire with a cauldron on the shore strip, barrels and baskets of catch, reeds.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [
+  "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches."
+ ],
+ "roles": [
+  {
+   "name": "pier",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_PierLanterns.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     0,
+     10
+    ]
+   },
+   "yaw": [
+    90,
+    90
+   ],
+   "sink": 7.4
+  },
+  {
+   "name": "boat",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Boat_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     2.6,
+     11
+    ]
+   },
+   "yaw": [
+    95,
+    95
+   ],
+   "sink": 0.7
+  },
+  {
+   "name": "fire",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Camp/SM_hc_CampFire_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     16,
+     -8
+    ]
+   }
+  },
+  {
+   "name": "cauldron",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Cauldron_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fire",
+    "distance": [
+     1.4,
+     1.8
+    ]
+   }
+  },
+  {
+   "name": "barrels",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    3
+   ],
+   "spacing": 1,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fire",
+    "distance": [
+     2.5,
+     4
+    ]
+   }
+  },
+  {
+   "name": "baskets",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Village/Basket_01.hmsh",
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    3
+   ],
+   "spacing": 1,
+   "store": "wobj",
+   "rule": {
+    "type": "cluster",
+    "radius_fraction": 0.2,
+    "spread": 2
+   }
+  },
+  {
+   "name": "seat",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_log_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fire",
+    "distance": [
+     2.2,
+     3
+    ]
+   }
+  },
+  {
+   "name": "reeds",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+     "Models/FalwynPlains/Plants/Grass_01.hmsh",
+     "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh"
+    ]
+   },
+   "count": [
+    10,
+    14
+   ],
+   "spacing": 1.2,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 4,
+    "r2": 16
+   }
+  },
+  {
+   "name": "trees",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Trees/Tree_02.hmsh",
+     "Models/FalwynPlains/Trees/Tree_03.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    3
+   ],
+   "spacing": 7,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 12,
+    "r2": 18
+   }
+  },
+  {
+   "name": "stone",
+   "query": {
+    "assets": [
+     "Models/Stones/SM_stone_06.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 6,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 8,
+    "r2": 16
+   },
+   "scale": [
+    0.25,
+    0.4
+   ]
+  }
+ ]
+}

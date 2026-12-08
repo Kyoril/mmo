@@ -87,3 +87,22 @@ Yaw 0 = Norden, 90 = Westen, 180 = Süden, 270 = Osten. Bilder: `artifacts/valle
 
 Ankunft West (−343, 690), Ost (−282, 695). Eine Kamerafahrt startet nur 30 s nach der letzten; wer
 schneller zurückfährt, wird nur übergesetzt.
+
+## Bildvorlage (Nutzer, 8. Dezember 2026)
+
+Zielbild für das Tal: die Demonstrations-Map des Stylized-Forest-Pakets
+(`D:\Backup\Unreal\MMO\Content\Stylized_Forest\Maps\Demonstration.umap`), als Teilausschnitt. Darin:
+gemischte Gruppen aus Laubbäumen und Kiefern statt eines gleichmäßigen Rasters, offene Lichtungen dazwischen,
+bemooste Findlinge, Baumstümpfe und liegende Äste, ein ausgetretener Erdweg, Gras mit Flecken aus gelben und
+weißen Blumen und Farn.
+
+Vor dieser Arbeit waren vom Paket importiert: Gräser, Blumen, Sträucher (`FalwynPlains/Plants`), Laubbäume und Kiefern
+(`FalwynPlains/Trees`, `Trees`), `Stones/SM_stone_06`, Äste und `SM_log_01` (`Swamp`).
+
+Am 8. Dezember nachimportiert (auf Wunsch des Nutzers): `Stones/SM_stone_01`–`05`, `SM_small_stone_01`–`04`,
+`Trees/SM_stump_01`/`02`, `SM_log_01`/`02`, `SM_branch_01`/`02`, `SM_small_branch_01`–`03`, `SM_tree_06`,
+`SM_tree_07` (umgestürzter Stamm) und `SM_tree_shrub`. Die sieben Materialien (`Stones/Stone`, `Small_Stone`,
+`Trees/Log_Stump`, `Log_02`, `Branch_Stump`, `Stump_03`, `Tree_07`) sind Kopien von `Stone_Cliff.hmat` mit
+Moos von oben, wie `M_stone`/`M_log_stump` im Paket. Kollision haben Findlinge, Stümpfe, Stämme und die Stämme
+der Bäume; Äste und kleine Steine sind begehbar. Eingesetzt werden sie über die Vorlage `forest_floor`, als zweiter
+Pass um jede Szene.
