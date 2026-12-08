@@ -418,12 +418,10 @@
       }
     ]
   },
-  "status": "undone",
+  "status": "applied",
   "created_files": [],
   "applied": "2026-10-01T20:11:36",
   "nav": {
     "path": "generated/world/nav"
-  },
-  "kept_after_undo": [],
-  "undone": "2026-12-06T10:20:55"
+  }
 }
