@@ -328,6 +328,7 @@ The user approved it on 2026-12-08.
   - **Dunstan Rowe**, fisher at the Backwater Jetty. On the jetty at first light, mending nets in the afternoon; pike and eel for Briarwatch. *Wish:* nets that are not his are strung across the reeds.
   - **Elspeth Mallow**, herbwife by the backwater. Gathers in the morning, brews in the afternoon; remedies for Briarwatch. She knows the old tales of the stone ring and will not go near it after dusk. *Wish:* mallow root and feverfew; and someone to look at the stones, which she will not do.
   - **Lark Dunmore**, swineherd on the pasture above the river meadows. Drives Briarwatch's pigs out at dawn and home at dusk. *Wish:* the boars from the wood keep courting her sows.
+- **The south way's quests** (q110–q120, levels 5–7) are listed in [docs/valley-south-path.md](../valley-south-path.md). Two leave early Thorn clues: the timber thieves wear the red armband with the black thorn (q111) and Aldo knows it from the bandits south of Oakenshire. The stone ring's hint (q118) resolves nothing: the moss on the old hearthstone is warm and a low note hums beneath the ground; Elspeth says the barrows are singing again. The last quest (q120) carries Dunstan's eel across the river to Old Tam. [C]
 - **The south way's foes:** Thicket Boars (5–6) in the woods, Hillside Wolves (6–7) on the slope east of the backwater, Backwater Poachers (6–7) on its west shore (the Mirewater poachers moved here), and Red-Band Timber Thieves (6–7) of the Thorn in a camp west of the trail. They fight only players: the valley folk, the wild beasts and the thieves leave each other alone (faction templates 14–16), so no fight starts by itself beside a quest giver. [C]
 
 ## 4. Peoples and factions
@@ -368,7 +369,7 @@ The user approved it on 2026-12-08.
 | Gatewarden Elias Rook | Oakenshire Watch, west gate | `briarwatch_west_gate` | 47 | 25 / – | [C] |
 | Armsmaster Theobald Kerrin | runs the Westwatch Training Yard | `haven` (placeholder) | 41 | 22 / 21, 22 | [E][C] |
 | Sergeant Bram Halford | veteran; final opponent of q22 | `haven` | 43 | – | [E][C] |
-| Thalric Stonehammer | foreman and master builder of the Briarwatch camp | `briarwatch_camp` | 36 | 19, 26, 27 / 19, 25, 26, 27 | [C] |
+| Thalric Stonehammer | foreman and master builder of the Briarwatch camp | `briarwatch_camp` | 36 | 19, 26, 27, 110 / 19, 25, 26, 27 | [C] |
 | Quartermaster Harlan Pike | Briarwatch supplies | `briarwatch_camp` | 53 | 28, 55 / 28, 55 | [C] |
 | Scout Mirelle Voss | Briarwatch pathfinder | `briarwatch_camp` | 52 | 29, 30, 41 / 29, 30, 54 | [C] |
 | Hearthkeeper Maida Thorn | soul binder | `briarwatch_camp` | 68 | – | [C] |
@@ -393,15 +394,16 @@ The user approved it on 2026-12-08.
 | Farmer Odell Wainbrook | farms the fields by the Haven Road | `wainbrook_farm` | 132 | 83, 85 / 80, 83, 84, 85 | [C] |
 | Goodwife Hesper Wainbrook | his wife; keeps the sows and the cider | `wainbrook_farm` | 133 | 82, 86 / 82 | [C] |
 | Widow Annis Thistledown | farms alone since her husband Bram died | `thistledown_farm` | 147 | 89 / 89 | [C] |
-| Old Tam Carrow | ferryman of forty years | `west_ferry_landing` | 139 | 87, 88 / – | [C] |
+| Old Tam Carrow | ferryman of forty years | `west_ferry_landing` | 139 | 87, 88 / 120 | [C] |
 | Jory Carrow | Old Tam's grandson; pulls the ferry rope on the east bank | `east_ferry_landing` | 200 | – | [C] |
-| Hobb Sootwell | collier; has burned charcoal in these woods for thirty years | `charcoal_clearing` | 201 | – | [C] |
-| Aldo Fennick | woodcutter, the elder brother; cuts timber for Briarwatch | `woodland_trails` (the wood cart) | 202 | – | [C] |
-| Berrin Fennick | woodcutter, the younger brother | `woodland_trails` (the wood cart) | 203 | – | [C] |
-| Garth Holloway | huntsman; supplies venison to the Crossroads Inn | `hunters_lodge` | 204 | – | [C] |
-| Dunstan Rowe | fisher at the backwater | `backwater_fishers` | 205 | – | [C] |
-| Elspeth Mallow | herbwife; camps by the backwater in the gathering season | `backwater_herbwife` | 206 | – | [C] |
-| Lark Dunmore | swineherd; grazes Briarwatch's pigs on the pasture above the meadows | `woodland_trails` (the pasture) | 207 | – | [C] |
+| Hobb Sootwell | collier; has burned charcoal in these woods for thirty years | `charcoal_clearing` | 201 | 113 / 113 | [C] |
+| Aldo Fennick | woodcutter, the elder brother; cuts timber for Briarwatch | `woodland_trails` (the wood cart) | 202 | 111 / 110, 111 | [C] |
+| Berrin Fennick | woodcutter, the younger brother | `woodland_trails` (the wood cart) | 203 | 112 / 112 | [C] |
+| Garth Holloway | huntsman; supplies venison to the Crossroads Inn | `hunters_lodge` | 204 | 114, 115 / 114, 115 | [C] |
+| Dunstan Rowe | fisher at the backwater | `backwater_fishers` | 205 | 116, 120 / 116 | [C] |
+| Elspeth Mallow | herbwife; camps by the backwater in the gathering season | `backwater_herbwife` | 206 | 117, 118 / 117, 118 | [C] |
+| Lark Dunmore | swineherd; grazes Briarwatch's pigs on the pasture above the meadows | `woodland_trails` (the pasture) | 207 | 119 / 119 | [C] |
+| Wenlow Crake | leader of the backwater poachers; hangs a lantern on Dunstan's jetty as their signal (q116) | `backwater_fishers` | 215 | – | [C] |
 | Bosun Kerrick | leads the Thornhand smugglers at the landing | `thornhand_landing` | 141 | – | [C] |
 | Harbourmaster Lysa Fairwind | Haven Harbour | `gate_island` | 143 | 90 / 81, 87, 88 | [C] |
 | Ambrose Tallow | chandler in Haven's lower court; the Thorn's purse | `haven`, `haven_trading_basin` | 144, 145 | – | [C] |
