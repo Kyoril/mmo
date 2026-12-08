@@ -73,6 +73,18 @@ def props_from_foliage(foliage: dict) -> list[PlacedProp]:
                        max(abs(i.scale[0]), abs(i.scale[2])), i.collides) for ff in foliage.values() for i in ff.instances]
 
 
+FLOATING_TAGS = frozenset({"pier", "bridge", "boat"})
+
+
+def support_height(query, x: float, z: float, floats: bool) -> float | None:
+    """What a prop stands on: the ground, or for piers, bridges and boats the water surface where there is water."""
+    ground = query.height_at(x, z)
+    if ground is None or not floats:
+        return ground
+    surface = query.water_surface_at(x, z)
+    return surface if surface is not None else ground
+
+
 def footprint_corners(prop: PlacedProp, info, tags) -> np.ndarray:
     """World positions of the four bottom corners of the (tag-shrunk) footprint rectangle."""
     x0, z0, x1, z1 = info.footprint
@@ -186,17 +198,20 @@ def lint_prop(prop: PlacedProp, context: PropContext, others: list[PlacedProp],
         return found
     if q.hole_at(prop.x, prop.z):
         add("prop_over_hole", "error", "stands over a terrain hole")
+    floats = bool(tags.tags & FLOATING_TAGS)
     depth = q.water_depth_at(prop.x, prop.z)
-    if depth > WATER_LIMIT and not tags.tags & {"pier", "bridge"}:
+    if depth > WATER_LIMIT and not floats:
         add("prop_in_water", "error", f"base is under {depth:.1f} m of water")
-    gap = max(float(c[1]) - q.height_at(float(c[0]), float(c[2])) for c in corners)
+    gap = max(float(c[1]) - support_height(q, float(c[0]), float(c[2]), floats) for c in corners)
     if gap > FLOAT_TOLERANCE:
         add("prop_floating", "error", f"a footprint corner floats {gap:.2f} m above the ground")
     bottom = bottom_center(prop, info)
-    buried = q.height_at(prop.x, prop.z) - float(bottom[1])
+    buried = support_height(q, prop.x, prop.z, floats) - float(bottom[1])
     if buried > tags.sink + FLOAT_TOLERANCE:
         add("prop_buried", "error", f"base is {buried:.2f} m below the ground (allowed {tags.sink:.2f} m)")
-    slope = max(q.slope_at(px, pz) or 0.0 for px, pz in points)
+    # A riverbed under a pier or boat is no slope it stands on.
+    on_ground = [(px, pz) for px, pz in points if not (floats and q.water_depth_at(px, pz) > 0.0)]
+    slope = max((q.slope_at(px, pz) or 0.0 for px, pz in on_ground), default=0.0)
     if slope > tags.max_slope:
         add("prop_slope", "error", f"ground slope {slope:.0f} deg exceeds {tags.max_slope:.0f} deg for this asset")
     radius = info.radius * prop.scale * tags.footprint_scale

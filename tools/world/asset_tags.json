@@ -129,6 +129,10 @@
     {"match": "Models/FalwynPlains/Props/Furniture/*", "may_overlap": ["furniture", "food", "building"]},
     {"match": "*/SM_Fence_*", "may_overlap": ["fence", "wall", "ruin", "building"]},
     {"match": "*/SM_hc_Pier*", "may_overlap": ["pier", "light", "fence"]},
+    {"match": "*/SM_hc_Pier.hmsh", "sink": 3.6},
+    {"match": "*/SM_hc_PierLanterns*", "sink": 3.6},
+    {"match": "*/SM_hc_PierShort*", "sink": 3.6},
+    {"match": "*/SM_hc_Boat*", "tags": ["boat"], "sink": 0.6, "may_overlap": ["pier"]},
     {"match": "*/WoodLantern_A.hwmo", "footprint_scale": 0.1, "may_overlap": ["light", "fence", "wall", "tower", "building"]},
     {"match": "*/SM_hc_WoodLantern_*", "may_overlap": ["light", "fence", "wall", "tower", "building"]}
   ]

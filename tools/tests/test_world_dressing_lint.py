@@ -34,6 +34,8 @@ from worldkit.terrain_kinds import TerrainKinds  # noqa: E402
 RULES = TagRules([
 	{"match": "models/test/cube*", "tags": ["crate"], "max_slope": 15, "sink": 0.05},
 	{"match": "models/test/rock*", "tags": ["rock"], "max_slope": 90, "sink": 0.4, "align_to_slope": True, "may_overlap": ["rock"]},
+	{"match": "models/test/pier*", "tags": ["pier"], "sink": 0.05},
+	{"match": "models/test/boat*", "tags": ["boat"], "sink": 0.05},
 ])
 
 
@@ -53,6 +55,8 @@ def lint_world(repo: Path):
 	models.mkdir(parents=True)
 	(models / "Cube.hmsh").write_bytes(fx.cube_hmsh())
 	(models / "Rock.hmsh").write_bytes(fx.cube_hmsh(collision=False))
+	(models / "Pier.hmsh").write_bytes(fx.cube_hmsh())
+	(models / "Boat.hmsh").write_bytes(fx.cube_hmsh())
 
 
 def spawn(x, z):
@@ -116,6 +120,28 @@ class PropLintTests(unittest.TestCase):
 		self.assertIn(("prop_in_water", "error"), self.rules([prop(216.0, 216.0)]))
 		self.assertIn(("prop_over_hole", "error"), self.rules([prop(283.0, 16.0)]))
 		self.assertIn(("prop_terrain_edge", "error"), self.rules([prop(2.0, 250.0)]))
+
+	def on_water(self, asset):
+		"""A prop of `asset` whose base rests on the water surface (ground 0, water at 2) in tile (6, 6)."""
+		bottom = self.catalog[asset].bounds_min[1]
+		return prop(216.0, 216.0, y=2.0 - bottom, asset=asset)
+
+	def test_piers_and_boats_rest_on_the_water_surface(self):
+		for asset in ("Models/Test/Pier.hmsh", "Models/Test/Boat.hmsh"):
+			found = self.rules([self.on_water(asset)])
+			self.assertNotIn(("prop_floating", "error"), found, asset)
+			self.assertNotIn(("prop_in_water", "error"), found, asset)
+
+	def test_other_props_on_the_water_surface_are_still_in_water(self):
+		self.assertIn(("prop_in_water", "error"), self.rules([self.on_water("Models/Test/Cube.hmsh")]))
+
+	def test_water_surface_is_flat_within_a_cell(self):
+		self.assertAlmostEqual(self.query.water_surface_at(216.0, 216.0), 2.0, places=3)
+		self.assertAlmostEqual(self.query.water_surface_at(203.0, 229.0), 2.0, places=3)
+		self.assertIsNone(self.query.water_surface_at(50.0, 50.0))
+
+	def test_piers_on_dry_land_are_judged_by_the_ground(self):
+		self.assertIn(("prop_floating", "error"), self.rules([prop(50.0, 50.0, y=1.0, asset="Models/Test/Pier.hmsh")]))
 
 	def test_spawn_poi_grid_unknown(self):
 		self.assertIn(("prop_on_spawn", "warning"), self.rules([prop(60.0, 70.0)], spawns=[spawn(60.0, 70.0)]))
