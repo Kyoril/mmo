@@ -321,6 +321,14 @@ The user approved it on 2026-12-08.
 - **The two threads:** the Thorn (everyday crime, resolved at level 10 in Haven) leaves early clues on both ways. The song under the barrows is teased by a stone ring at the woodland edge and leads back to the abbey above Briarwatch and into the Hollow Choir. [E]
 - The south way's new places (ferry landings, Charcoal Clearing, Hunter's Lodge, Backwater Jetty, Herbwife's Hut, Old Stone Ring) are placeholders until the user confirms them. [?]
 - **Old Tam moves to the west ferry landing**, beside the river. His old cottage stood about 250 m from the water. [C]
+- **The people of the south way** (units 201–207). Each has a small everyday wish that a quest can grow from. Their days are told here; in the game they keep to their places, because they give quests on the main way. [C]
+  - **Hobb Sootwell**, collier at the Charcoal Clearing. Thirty years of charcoal for Briarwatch's smiths and Haven's forges; few words, smells of smoke. He sleeps beside his heaps, because a heap that catches air burns a week's work in a breath. *Wish:* turf to cover a heap before the wind turns.
+  - **Aldo and Berrin Fennick**, woodcutters at the wood cart on the trail. They cut timber for Briarwatch's new houses and send it by cart. Aldo counts every log; Berrin teases him for it. *Wish:* their logs keep vanishing at night (the Thorn); the cart must reach Briarwatch.
+  - **Garth Holloway**, huntsman at the Hunter's Lodge. Out at first light, skinning and salting by day; venison goes to the Crossroads Inn. He hates snares, which maim more than they catch. *Wish:* thin the boars on the trail; find the poachers' snares.
+  - **Dunstan Rowe**, fisher at the Backwater Jetty. On the jetty at first light, mending nets in the afternoon; pike and eel for Briarwatch. *Wish:* nets that are not his are strung across the reeds.
+  - **Elspeth Mallow**, herbwife by the backwater. Gathers in the morning, brews in the afternoon; remedies for Briarwatch. She knows the old tales of the stone ring and will not go near it after dusk. *Wish:* mallow root and feverfew; and someone to look at the stones, which she will not do.
+  - **Lark Dunmore**, swineherd on the pasture above the river meadows. Drives Briarwatch's pigs out at dawn and home at dusk. *Wish:* the boars from the wood keep courting her sows.
+- **The south way's foes:** Thicket Boars (5–6) in the woods, Hillside Wolves (6–7) on the slope east of the backwater, Backwater Poachers (6–7) on its west shore (the Mirewater poachers moved here), and Red-Band Timber Thieves (6–7) of the Thorn in a camp west of the trail. They fight only players: the valley folk, the wild beasts and the thieves leave each other alone (faction templates 14–16), so no fight starts by itself beside a quest giver. [C]
 
 ## 4. Peoples and factions
 
@@ -385,7 +393,15 @@ The user approved it on 2026-12-08.
 | Farmer Odell Wainbrook | farms the fields by the Haven Road | `wainbrook_farm` | 132 | 83, 85 / 80, 83, 84, 85 | [C] |
 | Goodwife Hesper Wainbrook | his wife; keeps the sows and the cider | `wainbrook_farm` | 133 | 82, 86 / 82 | [C] |
 | Widow Annis Thistledown | farms alone since her husband Bram died | `thistledown_farm` | 147 | 89 / 89 | [C] |
-| Old Tam Carrow | ferryman of forty years | `valley_cottage` | 139 | 87, 88 / – | [C] |
+| Old Tam Carrow | ferryman of forty years | `west_ferry_landing` | 139 | 87, 88 / – | [C] |
+| Jory Carrow | Old Tam's grandson; pulls the ferry rope on the east bank | `east_ferry_landing` | 200 | – | [C] |
+| Hobb Sootwell | collier; has burned charcoal in these woods for thirty years | `charcoal_clearing` | 201 | – | [C] |
+| Aldo Fennick | woodcutter, the elder brother; cuts timber for Briarwatch | `woodland_trails` (the wood cart) | 202 | – | [C] |
+| Berrin Fennick | woodcutter, the younger brother | `woodland_trails` (the wood cart) | 203 | – | [C] |
+| Garth Holloway | huntsman; supplies venison to the Crossroads Inn | `hunters_lodge` | 204 | – | [C] |
+| Dunstan Rowe | fisher at the backwater | `backwater_fishers` | 205 | – | [C] |
+| Elspeth Mallow | herbwife; camps by the backwater in the gathering season | `backwater_herbwife` | 206 | – | [C] |
+| Lark Dunmore | swineherd; grazes Briarwatch's pigs on the pasture above the meadows | `woodland_trails` (the pasture) | 207 | – | [C] |
 | Bosun Kerrick | leads the Thornhand smugglers at the landing | `thornhand_landing` | 141 | – | [C] |
 | Harbourmaster Lysa Fairwind | Haven Harbour | `gate_island` | 143 | 90 / 81, 87, 88 | [C] |
 | Ambrose Tallow | chandler in Haven's lower court; the Thorn's purse | `haven`, `haven_trading_basin` | 144, 145 | – | [C] |
@@ -418,6 +434,11 @@ Class trainers also stand at the Briarwatch camp and the Barrowfront camp:
 | Furrow Duskling / **Harrow, the Field-Haunt** | Wainbrook fields, by night | 7–8 | Dusklings drawn by buried lures (q83–q85) | [C] |
 | Toll Thug / Thornhand Waylayer, Smuggler, Enforcer / **Bosun Kerrick** / **Ambrose Tallow** | Old Stone Bridge, Haven Road, Thornhand Landing, Trading Basin | 6–10 | The Thorn's people along the river | [C] |
 | Runaway Sow | Wainbrook fields | – | Livestock, not a foe: led home with turnips (q82) | [C] |
+| Thicket Boar | Woodland Trails, between the meadows and the Hunter's Lodge | 5–6 | Root up the trail; court the swineherd's sows (u208) | [C] |
+| Hillside Wolf | The slope east of the backwater | 6–7 | Packs on the hill below the vista (u209) | [C] |
+| Backwater Poacher | The west shore of the backwater | 6–7 | The Mirewater poachers moved here; nets in the reeds, snares in the wood (u210) | [C] |
+| Red-Band Timber Thief | A camp in the woods west of the trail, near the Charcoal Clearing | 6–7 | The Thorn's hands: they take the woodcutters' logs (u211) | [C] |
+| Meadow Pig | The pasture above the river meadows | – | Lark Dunmore's pigs, not a foe (u212) | [C] |
 | Red Fox / Forest Doe / Forest Stag / Field Crow | Oakenshire valley, North High Ridge, High Ridge hunting grounds; crows on the Wainbrook and Thistledown fields | 1–5 | Wildlife, not a threat: leaves travellers alone and only fights back (u151–u154) | [C] |
 | **The White Stag** | High Ridge hunting grounds, at dusk and at dawn only | 5 | A being of the old magic, not game: it cannot be attacked and is gone when anyone comes within fifteen metres (u155) | [C] |
 | Kobolds | – | – | Established threat, not in the data | [E][?] |

@@ -15,8 +15,8 @@ local JORY, TAM = 200, 139
 local MENU_EAST, MENU_WEST, OPTION_CROSS = 50, 51, 1
 local TRAINING_DUMMY = 40
 
-local EAST = { -279.0, 0.45, 699.0 }   -- Jory at the east landing
-local WEST = { -346.0, 0.43, 686.0 }   -- Old Tam at the west landing
+local EAST = { -277.5, 0.85, 699.0 }   -- Jory at the east landing
+local WEST = { -347.1, 0.53, 687.1 }   -- Old Tam at the west landing
 local EAST_ARRIVAL = { -282.0, 1.0, 695.0 }
 local WEST_ARRIVAL = { -343.0, 1.0, 690.0 }
 
