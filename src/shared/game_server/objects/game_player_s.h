@@ -268,6 +268,7 @@ namespace mmo
 		/// Gets the item entry equipped in an equipment slot, if the player may use it.
 		/// @param equipmentSlot A slot of player_equipment_slots (e.g. Mainhand, Offhand).
 		/// @return The entry, or nullptr if the slot is empty or the player lacks the item's required proficiency.
+		/// @note Durability is ignored on purpose: a broken weapon still satisfies weapon requirements.
 		const proto::ItemEntry* GetUsableEquippedEntry(uint8 equipmentSlot) const;
 
 		/// Gets the auto-attack reach: the melee reach plus the main hand weapon subclass' melee_reach_bonus.
@@ -868,6 +869,9 @@ namespace mmo
 
 		/// The Vigor timer ended: Vigor ran out or regenerated to full.
 		void OnVigorTimer();
+
+		/// A new proficiency can make the equipped weapon usable: revalidates weapon-bound auras.
+		void OnProficiencyAdded(uint32 proficiencyId) override;
 
 		// === Persistent pets (game_player_s_pets.cpp) ===
 

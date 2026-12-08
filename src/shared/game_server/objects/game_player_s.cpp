@@ -52,6 +52,9 @@ namespace mmo
 		m_onSpawnedVigor = spawned.connect([this](WorldInstance&)
 		{
 			ResetVigor();
+
+			// Weapon-bound auras restored on login are checked even if no weapon slot item is applied.
+			m_weaponRevalidationCountdown.SetEnd(GetAsyncTimeMs());
 		});
 
 		// Auto-reward checks scheduled before the player entered a world (e.g. for quests loaded
@@ -110,6 +113,12 @@ namespace mmo
 		RemoveAurasByType(aura_type::DrainVigor);
 		m_vigorCountdown.Cancel();
 		m_weaponRevalidationCountdown.Cancel();
+	}
+
+	void GamePlayerS::OnProficiencyAdded(const uint32 proficiencyId)
+	{
+		// A suspended weapon-bound talent resumes once the equipped weapon becomes usable.
+		m_weaponRevalidationCountdown.SetEnd(GetAsyncTimeMs());
 	}
 
 	bool GamePlayerS::CanUseTraversal(const uint32 spellId) const

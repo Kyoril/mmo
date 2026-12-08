@@ -67,7 +67,7 @@ namespace mmo
 			}
 
 			if (spell.itemsubclassmask() != 0 &&
-				(spell.itemsubclassmask() & (1u << m_entry.subclass())) == 0)
+				(m_entry.subclass() > 31 || (spell.itemsubclassmask() & (1u << m_entry.subclass())) == 0))
 			{
 				return false;
 			}

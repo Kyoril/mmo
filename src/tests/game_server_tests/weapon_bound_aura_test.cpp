@@ -291,6 +291,33 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "Unlearning a suspended weapon-bound pa
 	CHECK(FindAura(*player, SpearPassiveId) == nullptr);
 }
 
+TEST_CASE_METHOD(WeaponBoundAuraFixture, "A weapon-bound buff restored on login without a weapon is removed after spawning", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4, false);
+	ApplyFrom(*player, *player, SpearBuffId);
+	REQUIRE(player->HasAuraSpell(SpearBuffId));
+
+	world->AddGameObject(*player);
+
+	CHECK(RunUntil([&] { return !player->HasAuraSpell(SpearBuffId); }, std::chrono::milliseconds(500)));
+}
+
+TEST_CASE_METHOD(WeaponBoundAuraFixture, "Learning the weapon proficiency resumes a suspended weapon-bound passive", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	weapon_tests::Equip(*player, project, *spearA, player_equipment_slots::Mainhand);
+	player->AddSpell(SpearPassiveId);
+	player->RefreshWeaponBoundAuras();
+
+	const AuraContainer* passive = FindAura(*player, SpearPassiveId);
+	REQUIRE(passive);
+	REQUIRE_FALSE(passive->IsApplied());
+
+	player->AddProficiency(weapon_tests::SpearProficiency);
+
+	CHECK(RunUntil([&] { return passive->IsApplied(); }, std::chrono::milliseconds(500)));
+}
+
 TEST_CASE_METHOD(WeaponBoundAuraFixture, "A suspended weapon-bound proc talent does not proc", "[weapon_req]")
 {
 	const auto creature = SpawnCreature(*boarUnit);

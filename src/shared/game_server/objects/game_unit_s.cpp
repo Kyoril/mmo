@@ -1450,9 +1450,10 @@ namespace mmo
 				continue;
 			}
 
-			// Suspended auras go too: a weapon-bound passive is unapplied while its weapon is missing,
-			// and unlearning the spell must still remove it.
-			if (auto &existingAura = *it; existingAura->GetCasterId() == casterGuid)
+			// Unapplied auras are left alone, except suspended passives: a weapon-bound passive is
+			// unapplied while its weapon is missing, and unlearning the spell must still remove it.
+			if (auto &existingAura = *it; existingAura->GetCasterId() == casterGuid &&
+				(existingAura->IsApplied() || (existingAura->GetSpell().attributes(0) & spell_attributes::Passive)))
 			{
 				it = m_auras.erase(it);
 			}

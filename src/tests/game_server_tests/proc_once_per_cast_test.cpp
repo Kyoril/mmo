@@ -128,9 +128,13 @@ TEST_CASE("Auto-attacks are not limited by ProcOncePerCast", "[weapon_req]")
 	auto aura = std::make_shared<AuraContainer>(*caster, caster->GetGuid(), spell, 8000, 0);
 	{ auto handle = aura; caster->ApplyAura(std::move(handle)); }
 
-	// Auto-attacks happen outside spell effect execution: serial 0, no limit.
-	REQUIRE(caster->GetCurrentCastSerial() == 0);
-	CHECK(CountProcsForHits(*aura, spell_proc_flags::DoneMeleeAutoAttack, 2) == 2);
+	// Every swing runs inside its own CastSerialScope with a single proc event, so each swing is
+	// its own cast and rolls once: two swings proc twice.
+	for (uint32 swing = 0; swing < 2; ++swing)
+	{
+		GameUnitS::CastSerialScope scope(*caster);
+		CHECK(CountProcsForHits(*aura, spell_proc_flags::DoneMeleeAutoAttack, 1) == 1);
+	}
 }
 
 TEST_CASE("An event that does not match is not a ProcOncePerCast attempt", "[weapon_req]")

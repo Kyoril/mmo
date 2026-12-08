@@ -54,6 +54,17 @@ class SpellWeaponRequirementsTest(unittest.TestCase):
                                     f"spell requires class {spell.itemclass}")
         self.assertEqual(problems, [], "\n" + "\n".join(problems))
 
+    def test_proficiency_spells_have_no_item_requirement(self):
+        # A proficiency passive (effect type 52) grants the right to use a weapon; requiring the weapon
+        # to be equipped would make it unlearnable in effect.
+        proficiency_effect = 52
+        problems = []
+        for spell in self.spells.entry:
+            if spell.itemclass != 0 and any(effect.type == proficiency_effect for effect in spell.effects):
+                problems.append(f"spell {spell.id} ({spell.name}): proficiency spell requires item class "
+                                f"{spell.itemclass}, mask {spell.itemsubclassmask:#x}")
+        self.assertEqual(problems, [], "\n" + "\n".join(problems))
+
     def test_client_db_mirrors_the_editor(self):
         self.assertEqual(CLIENT_SPELLS.read_bytes(), EDITOR_SPELLS.read_bytes(),
                          "ClientDB/spells.data drifted from the editor copy")

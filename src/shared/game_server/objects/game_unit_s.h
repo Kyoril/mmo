@@ -1361,6 +1361,8 @@ namespace mmo
 			{
 				WLOG("No unit watcher notified proficiency add");
 			}
+
+			OnProficiencyAdded(proficiencyId);
 		}
 
 		/// Removes a proficiency by ID.
@@ -1394,6 +1396,12 @@ namespace mmo
 		bool CanUseWeapon(WeaponAttack attackType);
 
 	protected:
+		/// Called after a proficiency was newly added to the unit.
+		/// @param proficiencyId The ID of the added proficiency.
+		virtual void OnProficiencyAdded(uint32 proficiencyId)
+		{
+		}
+
 		/// Sends a local chat message from the unit to all nearby subscribers.
 		/// @param type The type of chat message.
 		/// @param message The base (English) message to send.
