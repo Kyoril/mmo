@@ -1222,9 +1222,10 @@ namespace mmo
 		}
 
 		const uint32 map = GetActionData(action, 0);
-		const uint32 x = GetActionData(action, 1);
-		const uint32 y = GetActionData(action, 2);
-		const uint32 z = GetActionData(action, 3);
+		// Coordinates are signed: most of the world lies at negative x or z.
+		const float x = static_cast<float>(GetActionData(action, 1));
+		const float y = static_cast<float>(GetActionData(action, 2));
+		const float z = static_cast<float>(GetActionData(action, 3));
 		const Radian facing = Degree(static_cast<float>(GetActionData(action, 4)));
 
 		// Remove object in next world tick
@@ -2337,6 +2338,12 @@ namespace mmo
 			}
 
 			return -1.0;
+		}
+
+		case proto::TriggeringUnitInCombat:
+		{
+			const auto triggering = context.triggeringUnit.lock();
+			return (triggering && triggering->IsInCombat()) ? 1.0 : 0.0;
 		}
 
 		default:

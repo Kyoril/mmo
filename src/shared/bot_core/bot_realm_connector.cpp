@@ -1878,9 +1878,10 @@ namespace mmo
 		}
 
 		// NPC speech carries the speaker's name after the flags and is never anyone talking to
-		// the bot; nothing listening for chat wants it.
+		// the bot, so it goes out on its own signal.
 		if (chat.type == ChatType::UnitSay || chat.type == ChatType::UnitYell || chat.type == ChatType::UnitEmote)
 		{
+			UnitChatReceived(chat);
 			return PacketParseResult::Pass;
 		}
 

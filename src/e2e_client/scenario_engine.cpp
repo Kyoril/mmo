@@ -76,6 +76,9 @@ namespace mmo
 			/// Guild chat lines received, oldest first.
 			std::vector<std::string> guildChats;
 
+			/// Lines creatures said (ChatType::UnitSay) per speaker, oldest first.
+			std::map<uint64, std::vector<std::string>> unitSays;
+
 			/// Casts that went off (SpellGo) per caster and spell.
 			std::map<std::pair<uint64, uint32>, uint32> spellGos;
 
@@ -737,6 +740,20 @@ namespace mmo
 		{
 			const auto it = g_runtime->meleeSwings.find(guidFromString(guid));
 			return it == g_runtime->meleeSwings.end() ? 0 : static_cast<int32>(it->second);
+		}
+
+		/// Number of lines the creature with this guid said within earshot since the connection.
+		int32 luaGetSayCount(const std::string& guid)
+		{
+			const auto it = g_runtime->unitSays.find(guidFromString(guid));
+			return it == g_runtime->unitSays.end() ? 0 : static_cast<int32>(it->second.size());
+		}
+
+		/// The last line the creature with this guid said, or an empty string.
+		std::string luaGetLastSay(const std::string& guid)
+		{
+			const auto it = g_runtime->unitSays.find(guidFromString(guid));
+			return (it == g_runtime->unitSays.end() || it->second.empty()) ? std::string() : it->second.back();
 		}
 
 		/// Counts the off-hand swings among MeleeSwingCount(guid): only a character that may dual wield
@@ -2409,6 +2426,8 @@ namespace mmo
 				luabind::def_lambda("GetLastWhisper", []() { return g_runtime->whispers.empty() ? std::string() : g_runtime->whispers.back(); }),
 				luabind::def_lambda("GetGuildChatCount", []() { return static_cast<uint32>(g_runtime->guildChats.size()); }),
 				luabind::def_lambda("GetLastGuildChat", []() { return g_runtime->guildChats.empty() ? std::string() : g_runtime->guildChats.back(); }),
+				luabind::def_lambda("GetSayCount", &luaGetSayCount),
+				luabind::def_lambda("GetLastSay", &luaGetLastSay),
 				luabind::def_lambda("InviteToParty", &luaInviteToParty),
 				luabind::def_lambda("AcceptPartyInvitation", &luaAcceptPartyInvitation),
 				luabind::def_lambda("LeaveParty", &luaLeaveParty),
@@ -2694,6 +2713,18 @@ namespace mmo
 				}
 
 				transcript.Event("chat_received",
+					{ { "sender", guidToString(message.senderGuid) }, { "chat_type", static_cast<uint32>(message.type) },
+					  { "message", message.message } });
+			}) };
+		const scoped_connection unitChatRecorder { realm.UnitChatReceived.connect(
+			[&transcript, &runtime](const BotChatMessage& message)
+			{
+				if (message.type == ChatType::UnitSay)
+				{
+					runtime.unitSays[message.senderGuid].push_back(message.message);
+				}
+
+				transcript.Event("unit_chat_received",
 					{ { "sender", guidToString(message.senderGuid) }, { "chat_type", static_cast<uint32>(message.type) },
 					  { "message", message.message } });
 			}) };

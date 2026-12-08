@@ -73,3 +73,17 @@ Yaw 0 = Norden, 90 = Westen, 180 = Süden, 270 = Osten. Bilder: `artifacts/valle
   Wachturm.
 - 14 Barrowfield: **keine Grabhügel sichtbar** — flache Wiese mit Bäumen. Der Ort trägt den Namen, aber
   nicht das Bild.
+
+## Vergeben: die Fähre (Task 3)
+
+| Art | IDs | Zweck |
+|---|---|---|
+| unit | 200 | Jory Carrow, Fährgehilfe am Ostanleger (−279, 699) |
+| unit | 139 | Old Tam Carrow, verlegt an den Westanleger (−346, 686) |
+| gossip menus | 50, 51 | „Übersetzen“ am Ost- bzw. Westanleger |
+| triggers | 200, 201 | Übersetzen: Teleport, 1 s Pause, Kamerafahrt; nur außerhalb des Kampfs |
+| triggers | 202, 203 | Im Kampf: der Fährmann sagt, warum er nicht ablegt |
+| cutscenes | 10, 11 | Kamerafahrt über den Fluss, Ost→West und West→Ost |
+
+Ankunft West (−343, 690), Ost (−282, 695). Eine Kamerafahrt startet nur 30 s nach der letzten; wer
+schneller zurückfährt, wird nur übergesetzt.

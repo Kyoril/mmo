@@ -160,7 +160,8 @@ Open spell 39 and its 5 s cast — a chest then has its loot window open, a ques
 its use credit and runs its `OnInteraction` triggers), `CancelCast()`, `StartAttack(g)`, `StopAttack()`,
 `MoveTo(x, y, z [, timeoutMs]) -> bool` (nav-mesh pathing),
 `SendChat(msg [, channel [, target]])` (channel `"say"` (default), `"party"`, `"yell"`, `"emote"`, `"guild"`, `"general"` or `"whisper"`, which needs the target name), `GetWhisperCount()` and `GetLastWhisper()` for whispers received,
-`GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GuildInvite(name)`,
+`GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GetSayCount(g)` and `GetLastSay(g)`
+for what a creature said within earshot (its say lines, e.g. from a trigger's Say action), `GuildInvite(name)`,
 `GuildLeave()`, `LastGuildCommandResult()` / `ClearLastGuildCommandResult()` (game::guild_command_result, -1 for none),
 `InviteToParty(name)`, `AcceptPartyInvitation()` (only once `HasPendingPartyInvitation()` is
 true: the realm disconnects a client that accepts with no invitation pending), `LeaveParty()`,

@@ -1427,6 +1427,7 @@ namespace mmo
 			{ proto::LivingCreatureCount, "LivingCreatureCount", "Unit Entry", { nullptr, nullptr } },
 			{ proto::HourOfDay,           "HourOfDay",           nullptr,      { nullptr, nullptr } },
 			{ proto::QuestStatus,         "QuestStatus",         "Quest",      { nullptr, nullptr } },
+			{ proto::TriggeringUnitInCombat, "TriggeringUnitInCombat", nullptr, { nullptr, nullptr } },
 		};
 
 		// The guard that keeps this from drifting again: adding a TriggerFunction without listing it
