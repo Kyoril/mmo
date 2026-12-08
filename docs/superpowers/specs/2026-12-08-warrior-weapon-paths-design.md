@@ -149,6 +149,13 @@ bought, and later crafted (a future blacksmithing profession).
    passive's modifiers are applied and unapplied on weapon change. This is the one exception to
    "remove": a talent must not be unlearned by a weapon swap.
 
+5. **Once-per-cast procs.** Spell hits raise proc events per target, so an area ability would roll
+   Momentum once per enemy. A new attribute flag *ProcOncePerCast* on the proc aura's spell limits
+   it to one roll per spell execution (auto-attacks are unaffected). This implements the
+   "rolls once per cast" decision.
+6. **Passive spells are not cast-checked.** Passives are activated through a cast when learned. A
+   weapon-bound passive learned without the weapon must still be learned (suspended), not fail.
+
 ### Reach
 
 - Add `optional float melee_reach_bonus` to `ItemSubclassEntry` (`item_subclasses.proto`).
