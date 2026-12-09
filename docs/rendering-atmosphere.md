@@ -27,6 +27,14 @@ DeferredRenderer (editor previews, model frames, the minimap baker) keep tone ma
 because they never set `forwardOutputLinear`. Material graphs sampling Scene Color / SSR receive a
 display-referred sample through the generated `LoadSceneColor` helper.
 
+That display-referred sample suits graphs that were tuned against it (`Water_River`, `Water_Ocean`).
+A lit translucent material adds its Emissive pin as linear radiance, so a graph that passes the sample
+through shows the scene behind it brightened: clear shallow water turns pale. The Scene Color and
+Screen Space Reflection nodes therefore have a **Linear** option (off by default) that returns the
+linear scene radiance instead (`LoadSceneColorLinear`); still, clear water such as
+`Worlds/Water_Still.hmi` and the Haven fountain uses it. Its helpers are only generated for graphs
+that switch it on, so every other material compiles to the same code as before.
+
 Both conversions - `InverseTonemap` for unlit forward materials and `LoadSceneColor` for scene-colour
 samples - are only the inverse of the TonemapPass when they use the same exposure, so the scene
 publishes it as `forwardExposure` in the camera constants (`Scene::SetForwardExposure`, set by

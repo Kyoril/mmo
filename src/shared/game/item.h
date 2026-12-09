@@ -64,6 +64,8 @@ namespace mmo
 			RangedRight,
 			Quiver,
 			Relic,
+			/// Worn in the glider slot (player_glider_slots::Slot); lets the wearer glide.
+			Glider,
 
 			Count_
 		};
@@ -300,6 +302,23 @@ namespace mmo
 
 	typedef player_buy_back_slots::Enum PlayerBuyBackSlots;
 
+	/// The glider slot: an equipment slot of bag 255 that follows the buyback range instead of
+	/// the other equipment slots, so adding it moved no existing slot (bags, pack, bank and buyback
+	/// keep their numbers, and so do the inventory rows in the realm database).
+	namespace player_glider_slots
+	{
+		enum Enum
+		{
+			Slot = player_buy_back_slots::End
+		};
+	}
+
+	/// Whether a slot of bag 255 is the glider slot.
+	constexpr bool IsGliderSlot(const uint8 subslot)
+	{
+		return subslot == player_glider_slots::Slot;
+	}
+
 	namespace item_binding
 	{
 		enum Type
@@ -367,6 +386,16 @@ namespace mmo
 			// 2 - 6 were the five hard-coded attributes (Agility, Strength, Intellect, Spirit, Stamina),
 			// 7 - 31 were combat ratings the server never applied. All are retired: attribute stats
 			// use AttributeStart + attribute id. Do not reuse these numbers.
+
+			/// Glide stats (percent), applied only by the item in the glider slot (see game/glide_stats.h).
+			/// Faster horizontal glide speed.
+			GlideSpeed = 32,
+			/// Faster turning of the glide direction.
+			GlideAgility = 33,
+			/// Slower sinking while gliding.
+			GlideLift = 34,
+			/// Less Vigor drained while gliding.
+			GlideEndurance = 35,
 
 			/// First attribute stat: AttributeStart + attribute id increases that attribute
 			/// (attribute ids are below MaxAttributes, see game/attribute.h).
@@ -514,9 +543,12 @@ namespace mmo
 
 		const char* GetIcon() const;
 
-		float GetMinDamage() const;
+		/// Gets the minimum weapon damage, rounded down to a whole number. The tooltip renders
+		/// the damage range with an integer format, so this matches ItemHandle::GetMinDamage.
+		int32 GetMinDamage() const;
 
-		float GetMaxDamage() const;
+		/// Gets the maximum weapon damage, rounded down to a whole number.
+		int32 GetMaxDamage() const;
 
 		float GetAttackSpeed() const;
 

@@ -220,6 +220,17 @@ namespace mmo
 
 		void OnEquipmentChanged(uint64);
 
+	public:
+		/// Whether an item is equipped in the glider slot (the GliderSlot player field).
+		[[nodiscard]] bool HasGliderEquipped() const override { return Get<uint64>(object_fields::GliderSlot) != 0; }
+
+	protected:
+		/// Requests the equipped glider's item data; NotifyItemData then sets the glider's look.
+		void OnGliderChanged(uint64);
+
+		/// Sets the glide settings of the unit and of the Vigor prediction.
+		void ApplyGliderTraversalSettings(const TraversalSettings& settings);
+
 		void RefreshDisplay();
 
 		void OnGuildChanged(uint64);
@@ -263,6 +274,7 @@ namespace mmo
 		String m_name;
 
 		scoped_connection m_equipmentChangedHandler;
+		scoped_connection m_gliderChangedHandler;
 		scoped_connection m_guildChangedHandler;
 
 		const GuildInfo* m_guild{ nullptr };

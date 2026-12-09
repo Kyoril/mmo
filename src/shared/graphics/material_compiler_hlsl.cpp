@@ -881,6 +881,42 @@ namespace mmo
 		return AddExpression(outputStream.str(), ExpressionType::Float_3);
 	}
 
+	ExpressionIndex MaterialCompilerHlsl::AddSceneColorLinear(const ExpressionIndex screenOffset)
+	{
+		m_needsSceneColor = true;
+		m_needsLinearSceneColor = true;
+
+		std::ostringstream outputStream;
+		outputStream << "LoadSceneColorLinear((int2)(input.pos.xy";
+		if (screenOffset != IndexNone)
+		{
+			outputStream << " + expr_" << screenOffset << ".xy";
+		}
+		outputStream << "))";
+		outputStream.flush();
+
+		return AddExpression(outputStream.str(), ExpressionType::Float_3);
+	}
+
+	ExpressionIndex MaterialCompilerHlsl::AddScreenSpaceReflectionLinear(const ExpressionIndex worldNormal,
+		const ExpressionIndex maxDistance, const ExpressionIndex stepCount)
+	{
+		// The march itself stays the one shared ComputeSSR; only its colour is converted back.
+		const ExpressionIndex reflection = AddScreenSpaceReflection(worldNormal, maxDistance, stepCount);
+		if (reflection == IndexNone)
+		{
+			return IndexNone;
+		}
+
+		m_needsLinearSceneColor = true;
+
+		std::ostringstream outputStream;
+		outputStream << "SceneColorSampleToLinear(expr_" << reflection << ")";
+		outputStream.flush();
+
+		return AddExpression(outputStream.str(), ExpressionType::Float_4);
+	}
+
 	ExpressionIndex MaterialCompilerHlsl::AddScreenSpaceReflection(const ExpressionIndex worldNormal,
 		const ExpressionIndex maxDistance, const ExpressionIndex stepCount)
 	{
@@ -1263,6 +1299,27 @@ namespace mmo
 				<< "\t// the exponent bits are tested directly: NaN and Inf both set all exponent bits (0x7f800000).\n"
 				<< "\tsceneColor = (any((asuint(sceneColor) & 0x7fffffffu) >= 0x7f800000u)) ? float3(0.0, 0.0, 0.0) : min(sceneColor, 1e4);\n"
 				<< "\treturn forwardOutputLinear > 0.5 ? pow(ACESFilm(max(sceneColor, 0.0) * max(forwardExposure, 1e-4)), (1.0 / 2.2).xxx) : sceneColor;\n"
+				<< "}\n\n";
+		}
+
+		if (m_needsLinearSceneColor)
+		{
+			// Linear counterparts of LoadSceneColor, emitted only for graphs that ask for them so every
+			// other material keeps byte-identical shader code. Inside DeferredRenderer the captured scene
+			// already is linear. Standalone forward rendering captures a display-referred scene and tone
+			// maps the material's output, so there the sample is taken back through the inverse curve.
+			m_pixelShaderStream
+				<< "float3 LoadSceneColorLinear(int2 pixel)\n"
+				<< "{\n"
+				<< "\tfloat3 sceneColor = sceneColorTex.Load(int3(pixel, 0)).rgb;\n"
+				<< "\tsceneColor = (any((asuint(sceneColor) & 0x7fffffffu) >= 0x7f800000u)) ? float3(0.0, 0.0, 0.0) : min(sceneColor, 1e4);\n"
+				<< "\treturn forwardOutputLinear > 0.5 ? max(sceneColor, 0.0) : InverseTonemap(sceneColor);\n"
+				<< "}\n\n"
+				<< "// Takes a value LoadSceneColor returned (rgb) back to linear radiance. Used for reflections,\n"
+				<< "// whose march loads the encoded sample; very bright hits clip at the top of the curve.\n"
+				<< "float4 SceneColorSampleToLinear(float4 encoded)\n"
+				<< "{\n"
+				<< "\treturn float4(InverseTonemap(encoded.rgb), encoded.a);\n"
 				<< "}\n\n";
 		}
 

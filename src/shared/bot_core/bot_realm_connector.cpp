@@ -131,6 +131,8 @@ namespace mmo
 			m_lastSpellVisual.reset();
 			m_heardSounds.clear();
 			m_heardSoundCounts.clear();
+			m_worldEntryVerified = false;
+			m_deferredCutsceneSkip.reset();
 			m_cutsceneStartCount = 0;
 			m_cutsceneEndCount = 0;
 			m_lastCutsceneId = 0;
@@ -312,6 +314,8 @@ namespace mmo
 	{
 		const uint64 guid = character.GetGuid();
 		m_selectedCharacterGuid = guid;
+		m_worldEntryVerified = false;
+		m_deferredCutsceneSkip.reset();
 
 		sendSinglePacket([guid](game::OutgoingPacket& packet) {
 			packet.Start(game::client_realm_packet::EnterWorld);
@@ -663,6 +667,7 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::MoveFallLand, *this, &BotRealmConnector::OnMovementPacket);
 		RegisterPacketHandler(game::realm_client_packet::MoveStartGlide, *this, &BotRealmConnector::OnMovementPacket);
 		RegisterPacketHandler(game::realm_client_packet::MoveStopGlide, *this, &BotRealmConnector::OnMovementPacket);
+		RegisterPacketHandler(game::realm_client_packet::ForceStopGlide, *this, &BotRealmConnector::OnForceStopGlide);
 		RegisterPacketHandler(game::realm_client_packet::CreatureMove, *this, &BotRealmConnector::OnCreatureMove);
 
 		// Spell/state packets
@@ -818,8 +823,16 @@ namespace mmo
 		// and unable to act until the server gives up on the cutscene.
 		if (m_cutsceneAutoSkip)
 		{
-			CutsceneBegin(cutsceneId);
-			CutsceneEnd(cutsceneId, true);
+			if (m_worldEntryVerified)
+			{
+				CutsceneBegin(cutsceneId);
+				CutsceneEnd(cutsceneId, true);
+			}
+			else
+			{
+				// The realm would drop the answer and the character would stay in the cutscene
+				m_deferredCutsceneSkip = cutsceneId;
+			}
 		}
 
 		return PacketParseResult::Pass;
@@ -1046,6 +1059,14 @@ namespace mmo
 		m_movementInfo.timestamp = GetAsyncTimeMs();
 
 		m_awaitingWorldSpawn = false;
+		m_worldEntryVerified = true;
+		if (m_deferredCutsceneSkip)
+		{
+			CutsceneBegin(*m_deferredCutsceneSkip);
+			CutsceneEnd(*m_deferredCutsceneSkip, true);
+			m_deferredCutsceneSkip.reset();
+		}
+
 		VerifyNewWorld(mapId, position, facing);
 
 		return PacketParseResult::Pass;
@@ -2341,9 +2362,14 @@ namespace mmo
 			{
 				unit.SetNextLevelXp(fieldMap.GetFieldValue<uint32>(object_fields::NextLevelXp));
 			}
-			if (creation || fieldMap.IsFieldMarkedAsChanged(object_fields::Vigor) || fieldMap.IsFieldMarkedAsChanged(object_fields::MaxVigor))
+			// Separately: a partial update carries only the changed field, the other one reads as 0.
+			if (creation || fieldMap.IsFieldMarkedAsChanged(object_fields::Vigor))
 			{
-				unit.SetVigor(fieldMap.GetFieldValue<float>(object_fields::Vigor), fieldMap.GetFieldValue<float>(object_fields::MaxVigor));
+				unit.SetVigor(fieldMap.GetFieldValue<float>(object_fields::Vigor));
+			}
+			if (creation || fieldMap.IsFieldMarkedAsChanged(object_fields::MaxVigor))
+			{
+				unit.SetMaxVigor(fieldMap.GetFieldValue<float>(object_fields::MaxVigor));
 			}
 		}
 
@@ -4007,6 +4033,22 @@ namespace mmo
 	PacketParseResult BotRealmConnector::OnLogoutResponse(game::IncomingPacket& packet)
 	{
 		LoggedOut();
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnForceStopGlide(game::IncomingPacket& packet)
+	{
+		uint64 guid = 0;
+		if (!(packet >> io::read<uint64>(guid)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (guid == m_selectedCharacterGuid)
+		{
+			GliderForceStopped();
+		}
+
 		return PacketParseResult::Pass;
 	}
 

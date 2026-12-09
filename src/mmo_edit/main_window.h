@@ -38,9 +38,22 @@ namespace mmo
 		, public EditorHost
 	{
 	public:
+		/// Creates the main window.
+		/// @param config The editor configuration.
+		/// @param project The loaded project.
+		/// @param visible Whether the window is shown right away. Unattended command line jobs pass
+		///        false, so that the editor window does not pop up over the user's work; Show() makes
+		///        it visible later.
 		explicit MainWindow(Configuration& config,
-			proto::Project& project);
+			proto::Project& project,
+			bool visible = true);
 		~MainWindow();
+
+		/// Shows the window if it was created hidden. Does nothing if it is already visible.
+		void Show();
+
+		/// Whether the window is visible on screen.
+		bool IsVisible() const { return m_visible; }
 
 	private:
 		/// Ensures that the window class has been created by creating it if needed.
@@ -145,6 +158,9 @@ namespace mmo
 		Configuration& m_config;
 #ifdef _WIN32
 		HWND m_windowHandle;
+#endif
+		bool m_visible = true;
+#if _WIN32
 #endif
         
 		ImGuiDockNodeFlags m_dockSpaceFlags;

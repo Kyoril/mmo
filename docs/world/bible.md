@@ -403,6 +403,8 @@ Class trainers also stand at the Briarwatch camp and the Barrowfront camp:
 | Furrow Duskling / **Harrow, the Field-Haunt** | Wainbrook fields, by night | 7–8 | Dusklings drawn by buried lures (q83–q85) | [C] |
 | Toll Thug / Thornhand Waylayer, Smuggler, Enforcer / **Bosun Kerrick** / **Ambrose Tallow** | Old Stone Bridge, Haven Road, Thornhand Landing, Trading Basin | 6–10 | The Thorn's people along the river | [C] |
 | Runaway Sow | Wainbrook fields | – | Livestock, not a foe: led home with turnips (q82) | [C] |
+| Red Fox / Forest Doe / Forest Stag / Field Crow | Oakenshire valley, North High Ridge, High Ridge hunting grounds; crows on the Wainbrook and Thistledown fields | 1–5 | Wildlife, not a threat: leaves travellers alone and only fights back (u151–u154) | [C] |
+| **The White Stag** | High Ridge hunting grounds, at dusk and at dawn only | 5 | A being of the old magic, not game: it cannot be attacked and is gone when anyone comes within fifteen metres (u155) | [C] |
 | Kobolds | – | – | Established threat, not in the data | [E][?] |
 
 ## 7. Classes in the fiction
@@ -416,6 +418,18 @@ Class trainers also stand at the Briarwatch camp and the Barrowfront camp:
 | Shadowmancer | Shadow and damage-over-time magic that feeds on the essence released at death ("the shadow takes", q37). Its students are called **Acolytes** (q38). The dark arts are not practised in public: people reach for a torch, so shadowmancers teach in hiding, and an acolyte binds their first **duskling** in secret (q75-q77). Dusklings are small demons of the dusk that gather wherever the shadow takes, and follow those who carry that pull; bound, one answers to its master alone. | Malrik Duskwright; Veslin Marr; Nerith Vael | [E][C] |
 
 The source of magic, its institutions and its costs are undefined. [E] Whether "the Light" is a faith, a force or a church is open (section 12). [?]
+
+### 7.1 Old magic and learned magic (user decision, 2026-12-04)
+
+- **Two kinds of magic exist side by side.** The **old magic** sits in places and beings and is older than the kingdom. The **learned magic** is that of waystones, runes and magisters. [E]
+- **Magical places are everyday.** People live beside them and have house rules for them; they are not rare wonders. Farmers plough around them and children know them. Write them without awe, in the valley's dry tone. [E]
+- The magisters survey the old places but do not command them: a survey stand of pale stone stands beside the Ring under the Oak. [C]
+- Where the old magic comes from stays undefined, like the source of all magic above. [E]
+- Old-magic places built so far (2026-12-04), all placeholders in the atlas until the user confirms name and spot:
+  - **The Ploughstone** (atlas `ploughstone`): a waist-high standing stone in the Wainbrook field. The furrows run around it and the field crows never settle on it. [C]
+  - **The Ring under the Oak** (atlas `oak_ring`): a mushroom ring around a lone oak in the River Meadows, with small lights over it that show at night. A survey stand stands beside it. [C]
+  - **The Waymark under the Oak** (atlas `oak_waymark`, built 2026-12-05): a rune stone at the foot of the old oak on the edge of the Oakenshire logging clearing, with a stone bowl and two candle stubs. People leave it a crumb in passing; Healer Mirenna says the boars bite less for it. [C]
+  - Not built: a lit spring below the Oakenshire waterfall. The waterfall has no water yet, shallow prop water renders white, and particles are hidden in front of real water (2026-12-04).
 
 ## 8. Objects and motifs
 

@@ -179,16 +179,17 @@ TEST_CASE("Max vigor is zero without traversal spells", "[vigor]")
 	CHECK(player->Get<float>(object_fields::MaxVigor) == Approx(0.0f));
 	CHECK_FALSE(player->CanUseTraversal(traversal_spells::Glider));
 
+	// Knowing the glider spell alone does nothing: a glider has to be equipped (glider_gate_test).
 	player->AddSpell(traversal_spells::Glider);
+	CHECK(player->Get<float>(object_fields::MaxVigor) == Approx(0.0f));
+	CHECK_FALSE(player->CanUseTraversal(traversal_spells::Glider));
+
+	// Dash grants Vigor on its own.
+	player->AddSpell(traversal_spells::Dash);
 	CHECK(player->Get<float>(object_fields::MaxVigor) == Approx(100.0f));
 	CHECK(player->Get<float>(object_fields::Vigor) == Approx(100.0f));
-	CHECK(player->CanUseTraversal(traversal_spells::Glider));
-	CHECK_FALSE(player->CanUseTraversal(traversal_spells::Dash));
-
-	// Dash alone also grants Vigor, so unlearning Glider keeps it.
-	player->AddSpell(traversal_spells::Dash);
-	player->RemoveSpell(traversal_spells::Glider);
-	CHECK(player->Get<float>(object_fields::MaxVigor) == Approx(100.0f));
+	CHECK(player->CanUseTraversal(traversal_spells::Dash));
+	CHECK_FALSE(player->CanUseTraversal(traversal_spells::Glider));
 
 	player->RemoveSpell(traversal_spells::Dash);
 	CHECK(player->Get<float>(object_fields::MaxVigor) == Approx(0.0f));
@@ -408,4 +409,20 @@ TEST_CASE("A gliding player cannot cast", "[vigor][glide]")
 
 	world.RemoveGameObject(*player);
 	io.stop();
+}
+
+TEST_CASE("Changing the settings settles the drain at the old rate first", "[vigor]")
+{
+	VigorTracker tracker;
+	tracker.Reset(0, 100.0f);
+	tracker.SetGrounded(0, false);
+	tracker.SetGliding(0, true, false);
+
+	TraversalSettings slower;
+	slower.glideDrainPerSecond = 4.0f;
+	tracker.SetSettings(1000, slower);
+
+	// Start cost 5, one second at 8, one second at 4.
+	CHECK(tracker.GetCurrent(2000) == Approx(83.0f));
+	CHECK(tracker.GetMax() == Approx(100.0f));
 }

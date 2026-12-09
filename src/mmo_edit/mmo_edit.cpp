@@ -350,8 +350,38 @@ int main(int argc, char* arg[])
 	// Fix up any locale asset references still stored with their on-disk "Locales/..." path
 	mmo::NormalizeLocaleAssetReferences(project);
 
+	// Any `--option` on the command line is an unattended job (see below). Those run with a hidden
+	// window, so that scripted calls do not pop the editor up over the user's work. `--show-window`
+	// keeps it visible, for watching a job.
+	bool unattendedJob = false;
+#ifdef _WIN32
+	{
+		int argCount = 0;
+		auto* const args = CommandLineToArgvA(GetCommandLine(), &argCount);
+		bool showWindow = false;
+		for (int i = 1; args && i < argCount; ++i)
+		{
+			const std::string arg = args[i];
+			if (arg == "--show-window")
+			{
+				showWindow = true;
+			}
+			else if (arg.rfind("--", 0) == 0)
+			{
+				unattendedJob = true;
+			}
+		}
+		GlobalFree(args);
+
+		if (showWindow)
+		{
+			unattendedJob = false;
+		}
+	}
+#endif
+
 	// Initialize the main window instance
-	mmo::MainWindow mainWindow { config, project };
+	mmo::MainWindow mainWindow { config, project, !unattendedJob };
 	mainWindow.AddEditorWindow(std::move(logWindow));
 
 	// Setup preview provider manager
@@ -498,7 +528,10 @@ int main(int argc, char* arg[])
 			return true;
 		};
 
-		for (int i = 1; args && i < argCount; ++i)
+		// Every job leaves the loop with a break, so running off its end means that no job claimed
+		// the command line.
+		int i = 1;
+		for (; args && i < argCount; ++i)
 		{
 			if (std::string(args[i]) == "--rebuild-material")
 			{
@@ -2150,6 +2183,12 @@ int main(int argc, char* arg[])
 				break;
 			}
 		}
+		// An unknown option: the editor opens as usual instead of running on invisibly.
+		if (!args || i >= argCount)
+		{
+			mainWindow.Show();
+		}
+
 		GlobalFree(args);
 	}
 #endif

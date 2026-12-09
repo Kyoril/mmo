@@ -245,7 +245,10 @@ namespace mmo
 			{
 				device.SetDepthEnabled(m_depthTest);
 				device.SetDepthTestComparison(m_depthTest ? DepthTestMethod::Less : DepthTestMethod::Always);
-				device.SetDepthWriteEnabled(m_depthWrite);
+				// A forward surface that samples the scene colour copy (water) writes depth whatever its
+				// setting: what is behind it is painted over by its own pixels anyway, and the depth
+				// hides translucent effects under it that would otherwise be drawn on top unfogged.
+				device.SetDepthWriteEnabled(m_depthWrite || (pixelShaderType == PixelShaderType::Forward && SamplesSceneColor()));
 			}
 		}
 		else
