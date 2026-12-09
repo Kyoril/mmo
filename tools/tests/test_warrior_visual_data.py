@@ -34,6 +34,14 @@ SAFE_PARTICLE_MATERIALS = {
     "Particles/Particle_Wisp.hmi",
 }
 
+# Catalog ids of the Spear path sounds (tools/sfx_gen/recipes/spear.py).
+SPEAR_SOUNDS = {
+    "Warrior - Spear Whirl": 454,
+    "Warrior - Impale": 455,
+    "Warrior - Spear Storm": 456,
+    "Warrior - Momentum": 457,
+}
+
 AURA_IDLE = 8
 AURA_EVENTS = {5, 7, 8}   # AURA_APPLIED, AURA_TICK, AURA_IDLE
 
@@ -108,6 +116,24 @@ class WarriorVisualDataTests(unittest.TestCase):
             self.assertEqual(vis.id, vis_id, f"{name}: spells 1131-1138 point at id {vis_id}")
             used = {p for kl in vis.kits_by_event.values() for kit in kl.kits for p in kit.particles}
             self.assertEqual(used, particles, name)
+
+    def test_spear_visualizations_play_their_sounds(self):
+        # One catalog sound per ability, through sound_ids only, on the cast; Momentum's
+        # sound is its proc whoosh, never the looping aura idle.
+        by_name = {v.name: v for v in self.visuals.entry}
+        sounds = {e.id: e for e in self.sounds.entry}
+        for name, sound_id in SPEAR_SOUNDS.items():
+            vis = by_name[name]
+            used = [(event, sid) for event, kl in vis.kits_by_event.items()
+                    for kit in kl.kits for sid in kit.sound_ids]
+            self.assertEqual(used, [(3, sound_id)], f"{name}: expected sound {sound_id} on the cast")
+            self.assertFalse([kit for kl in vis.kits_by_event.values() for kit in kl.kits if kit.sounds],
+                             f"{name}: raw sound paths")
+            entry = sounds[sound_id]
+            self.assertEqual(entry.name, name)
+            self.assertFalse(entry.looped, f"{name}: ability sounds do not loop")
+            for path in entry.files:
+                self.assertTrue((ROOT / "data/client" / path).is_file(), f"{name}: missing {path}")
 
     def test_aura_kits_are_target_scoped_and_silent(self):
         # AURA_APPLIED re-fires on every stack refresh, and an aura kit's sound would play
