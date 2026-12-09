@@ -5,6 +5,8 @@
 #include "game_server/spells/spell_target_resolver.h"
 #include "math/math_utils.h"
 
+#include <vector>
+
 using namespace mmo;
 
 namespace
@@ -50,4 +52,17 @@ TEST_CASE("IsInPlanarLine ignores height and follows the facing", "[spell][line_
 		CHECK(IsInPlanarLine(origin, Radian(facing), 8.0f, 2.0f, origin + forward * 5.0f));
 		CHECK_FALSE(IsInPlanarLine(origin, Radian(facing), 8.0f, 2.0f, origin - forward * 5.0f));
 	}
+}
+
+TEST_CASE("SelectNearestAlongLine keeps the candidates nearest the caster", "[spell][line_target]")
+{
+	const std::vector<float> along = { 6.0f, 2.0f, 7.5f, 4.0f };
+
+	const std::vector<size_t> capped = SelectNearestAlongLine(along, 2);
+	REQUIRE(capped.size() == 2);
+	CHECK(along[capped[0]] == 2.0f);
+	CHECK(along[capped[1]] == 4.0f);
+
+	CHECK(SelectNearestAlongLine(along, 0).size() == 4);
+	CHECK(SelectNearestAlongLine(along, 9).size() == 4);
 }

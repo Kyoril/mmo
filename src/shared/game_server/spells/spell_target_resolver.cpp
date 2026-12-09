@@ -36,7 +36,7 @@ namespace mmo
 		return std::acos(cosAngle) <= halfConeRadians;
 	}
 
-	bool IsInPlanarLine(const Vector3& origin, const Radian& facing, const float length, const float width, const Vector3& position)
+	bool IsInPlanarLine(const Vector3& origin, const Radian& facing, const float length, const float width, const Vector3& position, float* outAlong)
 	{
 		const Vector3 forward = FacingToDirection(facing);
 		const float forwardLength = std::sqrt(forward.x * forward.x + forward.z * forward.z);
@@ -52,7 +52,33 @@ namespace mmo
 
 		const float along = dx * fx + dz * fz;
 		const float across = dx * -fz + dz * fx;
+		if (outAlong)
+		{
+			*outAlong = along;
+		}
+
 		return along >= 0.0f && along <= length && std::abs(across) <= width * 0.5f;
+	}
+
+	std::vector<size_t> SelectNearestAlongLine(const std::vector<float>& alongDistances, const size_t maxTargets)
+	{
+		std::vector<size_t> order(alongDistances.size());
+		for (size_t i = 0; i < order.size(); ++i)
+		{
+			order[i] = i;
+		}
+
+		std::stable_sort(order.begin(), order.end(), [&alongDistances](const size_t a, const size_t b)
+		{
+			return alongDistances[a] < alongDistances[b];
+		});
+
+		if (maxTargets > 0 && order.size() > maxTargets)
+		{
+			order.resize(maxTargets);
+		}
+
+		return order;
 	}
 
 	SpellTargetResolver::SpellTargetResolver(const SpellCastContext& context)
@@ -434,26 +460,45 @@ namespace mmo
 
 		// The finder takes a circle; widen it so units at the far corners of the rectangle are still candidates.
 		const float searchRadius = std::sqrt(length * length + width * width * 0.25f);
-		world->GetUnitFinder().FindUnits(Circle(origin.x, origin.z, searchRadius), [this, &targets, &origin, &facing, length, width](GameUnitS& unit)
+		// Candidates are gathered uncapped (CanAddUnitTarget still applies the dead and line of sight checks) so
+		// that a target cap keeps the units nearest to the caster along the line, not whichever the finder yields first.
+		std::vector<GameObjectS*> candidates;
+		std::vector<float> alongDistances;
+		const std::vector<GameObjectS*> noTargetsYet;
+		world->GetUnitFinder().FindUnits(Circle(origin.x, origin.z, searchRadius), [this, &candidates, &alongDistances, &noTargetsYet, &origin, &facing, length, width](GameUnitS& unit)
 		{
 			if (&unit == &m_context.GetExecutor() || m_context.GetExecutor().UnitIsFriendly(unit))
 			{
 				return true;
 			}
 
-			if (!IsInPlanarLine(origin, facing, length, width, unit.GetPosition()))
+			float along = 0.0f;
+			if (!IsInPlanarLine(origin, facing, length, width, unit.GetPosition(), &along))
 			{
 				return true;
 			}
 
-			if (!CanAddUnitTarget(targets, unit))
+			if (!CanAddUnitTarget(noTargetsYet, unit))
 			{
 				return true;
 			}
 
-			targets.push_back(&unit);
+			candidates.push_back(&unit);
+			alongDistances.push_back(along);
 			return true;
 		});
+
+		const size_t maxTargets = m_context.GetSpell().maxtargets();
+		const size_t room = maxTargets > targets.size() ? maxTargets - targets.size() : 0;
+		if (maxTargets > 0 && room == 0)
+		{
+			return true;
+		}
+
+		for (const size_t index : SelectNearestAlongLine(alongDistances, maxTargets > 0 ? room : 0))
+		{
+			targets.push_back(candidates[index]);
+		}
 
 		return true;
 	}

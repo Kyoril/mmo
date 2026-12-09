@@ -37,8 +37,15 @@ namespace mmo
 	/// @param length Length of the rectangle in yards.
 	/// @param width Full width of the rectangle in yards.
 	/// @param position Position to test.
+	/// @param outAlong Optional, receives the distance of the position along the facing.
 	/// @return True if the position is inside the rectangle (edges included).
-	bool IsInPlanarLine(const Vector3& origin, const Radian& facing, float length, float width, const Vector3& position);
+	bool IsInPlanarLine(const Vector3& origin, const Radian& facing, float length, float width, const Vector3& position, float* outAlong = nullptr);
+
+	/// Picks which line candidates survive a target cap: the ones nearest to the caster along the line.
+	/// @param alongDistances Distance along the line of each candidate.
+	/// @param maxTargets Maximum number of picks, 0 for no limit.
+	/// @return Indices into alongDistances, nearest first.
+	std::vector<size_t> SelectNearestAlongLine(const std::vector<float>& alongDistances, size_t maxTargets);
 
 	class SpellTargetResolver final
 	{
@@ -57,9 +64,12 @@ namespace mmo
 		bool ResolvePartyOrNearbyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const;
 		bool ResolveAreaEnemyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const;
 		bool ResolveConeEnemyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const;
+		/// Resolves effect target LineEnemy: hostile units inside a rectangle along the caster's facing
+		/// (radius = length, miscvalueb = width). When maxtargets caps the result, the units nearest to the caster
+		/// along the line are kept.
+		bool ResolveLineEnemyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const;
 		/// @return The caster's summoned persistent pet if it is alive, else nullptr.
 		GameCreatureS* FindLivingPersistentPet() const;
-		bool ResolveLineEnemyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const;
 		/// Resolves effect target Pet: the caster's living, summoned persistent pet.
 		bool ResolvePetTarget(std::vector<GameObjectS*>& targets) const;
 		bool ResolveSecondaryEnemyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const;
