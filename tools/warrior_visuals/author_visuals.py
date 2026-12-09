@@ -1,6 +1,6 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Author the warrior spell visualization kits (entries 26-39).
+Author the warrior spell visualization kits (entries 26-39, Spear path 158-161).
 
 Writes both the editor dataset and the client ClientDB copy. Only ``spell_visualizations.data``
 is touched, in both trees; ``spells.data`` is never opened or written by this script, so each
@@ -40,8 +40,8 @@ from proto_runtime import find_protoc  # noqa: E402
 OUT = ROOT / "generated/warrior_visuals"
 PARTICLE_DIR = "Particles/Warrior/"
 
-# Event ids: 3 = CAST_SUCCEEDED, 4 = IMPACT, 5 = AURA_APPLIED.
-CAST, IMPACT, AURA = "3", "4", "5"
+# Event ids: 3 = CAST_SUCCEEDED, 4 = IMPACT, 5 = AURA_APPLIED, 8 = AURA_IDLE.
+CAST, IMPACT, AURA, AURA_IDLE = "3", "4", "5", "8"
 
 
 def _require(condition, message):
@@ -54,6 +54,13 @@ def _require(condition, message):
 def anim(name):
     """A caster kit that plays a clip at its native rate."""
     return {"scope": "CASTER", "loop": False, "animation_name": name}
+
+
+def anim_at(name, delay):
+    """A clip queued ``delay`` ms after the cast, e.g. the second swing of a combo."""
+    kit = anim(name)
+    kit["delay_ms"] = delay
+    return kit
 
 
 def fx(particle, sound=None, scope="CASTER", bone=None, delay=0):
@@ -114,6 +121,30 @@ def definitions():
         ("Demoralizing Shout", [217], {
             CAST: {"kits": [anim("CastRelease"), fx("DreadBurst", 32, delay=150)]},
             AURA: {"kits": [fx("DreadBurst", scope="TARGET")]}}),
+        # --- Spear path (talents 1131-1138). Green-white wind over pale steel; the sweep arcs
+        # are tools/particle_gen/recipes/warrior_spear.py. No rig has a thrust or a spin clip:
+        # Attack_1H_02 is the widest horizontal swing, UnarmedAttack01 the only forward jab
+        # (Human male/female and Orc male; Orc female has no attack clips at all, missing
+        # clips are skipped). Sounds are pending the audition and come in a later pass.
+        # The arc starts as the swing reaches its contact third (~300 ms of 0.97 s).
+        ("Spear Whirl", [1132], {
+            CAST: {"kits": [anim("Attack_1H_02"), fx("SpearWhirl", delay=280)]}}),
+        # UnarmedAttack01 (0.70 s) extends about 40 % in; the line shoots out with it, the
+        # target's pierce lands as the streak reaches it.
+        ("Impale", [1133], {
+            CAST: {"kits": [anim("UnarmedAttack01"), fx("ImpaleThrust", delay=200)]},
+            IMPACT: {"kits": [fx("ImpaleImpact", scope="TARGET", bone="spine_03", delay=260)]}}),
+        # A double swing: Attack_1H_01, then Attack_1H_02 as the first one recovers. The
+        # particle's own timing carries three revolutions and the final hit at ~0.95 s.
+        ("Spear Storm", [1138], {
+            CAST: {"kits": [anim("Attack_1H_01"), anim_at("Attack_1H_02", 480),
+                            fx("SpearStorm", delay=150)]}}),
+        # Proc-triggered buffs dispatch CAST_SUCCEEDED on every proc: the quick whoosh. The
+        # idle swirl is fired only when the aura is newly applied, so stack refreshes do not
+        # pile it up; it loops until the aura goes and carries no sound.
+        ("Momentum", [1131], {
+            CAST: {"kits": [fx("MomentumProc")]},
+            AURA_IDLE: {"kits": [fx("MomentumAura", scope="TARGET")]}}),
     ]
 
 
@@ -231,17 +262,19 @@ def main():
     paths = [ROOT / "data/editor/data/spell_visualizations.data",
              ROOT / "data/client/ClientDB/spell_visualizations.data"]
 
-    client_visuals = client_visuals_type.FromString(paths[1].read_bytes())
-    upsert(client_visuals, drafts)
-    validate(client_visuals, sound_ids)
+    # The ClientDB copy is a byte copy of the editor file: re-serializing it through the
+    # client schema reorders map entries and drifts from the editor bytes. Parse the blob
+    # with the client schema only to prove the client can read it.
+    blob = editor_visuals.SerializeToString()
+    validate(client_visuals_type.FromString(blob), sound_ids)
 
     backup = OUT / ("backup_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
     backup.mkdir()
     for index, path in enumerate(paths):
         shutil.copy2(path, backup / f"{index}_{path.name}")
 
-    paths[0].write_bytes(editor_visuals.SerializeToString())
-    paths[1].write_bytes(client_visuals.SerializeToString())
+    for path in paths:
+        path.write_bytes(blob)
 
     print(f"wrote {len(drafts)} visualizations to both datasets. Backup: {backup}")
 

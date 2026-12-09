@@ -26,6 +26,25 @@ SAFE_PARTICLE_MATERIALS = {
     "Particles/Particle_Glow.hmi",
     "Particles/Particle_Ring.hmi",
     "Particles/Particle_Star.hmi",
+    # The Spear path's sweep arc, gust smoke, torn leaves and Momentum wisps
+    # (make_sprites.py instances: translucent, depth-write off).
+    "Particles/Particle_Sweep.hmi",
+    "Particles/Particle_Smoke.hmi",
+    "Particles/Particle_Feather.hmi",
+    "Particles/Particle_Wisp.hmi",
+}
+
+AURA_IDLE = 8
+AURA_EVENTS = {5, 7, 8}   # AURA_APPLIED, AURA_TICK, AURA_IDLE
+
+# The Spear path's visualizations and the particles each must reference (Task 13).
+SPEAR_VISUALS = {
+    "Warrior - Spear Whirl": (158, {"Particles/Warrior/SpearWhirl.hpar"}),
+    "Warrior - Impale": (159, {"Particles/Warrior/ImpaleThrust.hpar",
+                               "Particles/Warrior/ImpaleImpact.hpar"}),
+    "Warrior - Spear Storm": (160, {"Particles/Warrior/SpearStorm.hpar"}),
+    "Warrior - Momentum": (161, {"Particles/Warrior/MomentumProc.hpar",
+                                 "Particles/Warrior/MomentumAura.hpar"}),
 }
 
 
@@ -72,13 +91,31 @@ class WarriorVisualDataTests(unittest.TestCase):
             # this suite exists to catch exactly that, so it has to fail, not skip.
             raise unittest.SkipTest(f"cannot load proto data: {exc}")
 
-        cls.kits = [(v.name, kit)
-                    for v in cls.visuals.entry if v.name.startswith("Warrior - ")
-                    for kl in v.kits_by_event.values() for kit in kl.kits]
+        cls.event_kits = [(v.name, event, kit)
+                          for v in cls.visuals.entry if v.name.startswith("Warrior - ")
+                          for event, kl in v.kits_by_event.items() for kit in kl.kits]
+        cls.kits = [(name, kit) for name, _, kit in cls.event_kits]
 
     def test_warrior_visualizations_are_present(self):
         names = {v.name for v in self.visuals.entry if v.name.startswith("Warrior - ")}
-        self.assertEqual(len(names), 14, f"expected 14 warrior visualizations, got {names}")
+        self.assertEqual(len(names), 18, f"expected 18 warrior visualizations, got {names}")
+
+    def test_spear_visualizations_reference_their_effects(self):
+        by_name = {v.name: v for v in self.visuals.entry}
+        for name, (vis_id, particles) in SPEAR_VISUALS.items():
+            self.assertIn(name, by_name)
+            vis = by_name[name]
+            self.assertEqual(vis.id, vis_id, f"{name}: spells 1131-1138 point at id {vis_id}")
+            used = {p for kl in vis.kits_by_event.values() for kit in kl.kits for p in kit.particles}
+            self.assertEqual(used, particles, name)
+
+    def test_aura_kits_are_target_scoped_and_silent(self):
+        # AURA_APPLIED re-fires on every stack refresh, and an aura kit's sound would play
+        # each time; the effect belongs on the aura's holder, not on the caster.
+        for name, event, kit in self.event_kits:
+            if event in AURA_EVENTS:
+                self.assertEqual(kit.scope, 1, f"{name}: aura kits must be TARGET-scoped")
+                self.assertFalse(list(kit.sound_ids), f"{name}: aura kits carry no sound")
 
     def test_no_kit_time_warps_its_animation(self):
         # duration_ms becomes playRate = clipLength / duration. Guessed values ran the
@@ -135,14 +172,17 @@ class WarriorVisualDataTests(unittest.TestCase):
 
         data_root = str(ROOT / "data/client")
         checked = set()
-        for name, kit in self.kits:
+        for name, event, kit in self.event_kits:
             for particle in kit.particles:
                 if particle in checked:
                     continue
                 checked.add(particle)
                 path = ROOT / "data/client" / particle
+                # An AURA_IDLE effect loops on purpose until aura removal tears it down;
+                # everything else is a one-shot that has to finish by itself.
                 with contextlib.redirect_stdout(io.StringIO()):
-                    problems = inspect_hpar.check(str(path), one_shot=True, data_root=data_root)
+                    problems = inspect_hpar.check(str(path), one_shot=event != AURA_IDLE,
+                                                  data_root=data_root)
                 self.assertEqual(problems, [],
                                  f"{name}: {particle} failed hpar validation: {problems}")
 
@@ -150,7 +190,7 @@ class WarriorVisualDataTests(unittest.TestCase):
         # Particles/Additive.hmat is typed Unlit, so the engine renders it opaque and every
         # particle becomes a hard occluding rectangle -- the mistake that broke all ten
         # original warrior effects. Every emitter in every particle a warrior kit references
-        # must use one of the four known-translucent material instances.
+        # must use one of the known-translucent material instances.
         sys.path.insert(0, str(ROOT / "tools/particle_gen"))
         import hpar
 

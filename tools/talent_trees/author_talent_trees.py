@@ -575,7 +575,7 @@ def weapon_path(mask, slots, item_class=ITEM_CLASS_WEAPON, off_hand=False):
 MOMENTUM_BUFF = Spell(1131, {
     "attributes": [BUFF_ATTRS[0], BUFF_ATTRS[1] | ATTR_B_SCALE_WITH_STACKS], "spellSchool": SCHOOL_PHYSICAL,
     "positive": 1, "duration": 30000, "stackamount": 5, "stack_reset_policy": 1,
-    "icon": ICONS + "T_Icon_Nature_111.htex",
+    "icon": ICONS + "T_Icon_Nature_111.htex", "visualization_id": 161,  # Warrior - Momentum
     "effects": [aura(MOD_ATTACK_SPEED, 5), mod(OP_DAMAGE, 0x10000, 10, pct=True)],
     **text_fields(("Schwung", "Momentum", "Élan", "Натиск"), ("", "", "", ""),
                   ("Angriffstempo um $s0% je Stapel erhöht.", "Attack speed increased by $s0% per stack.",
@@ -638,7 +638,7 @@ WARRIOR = {
                  "You whirl your spear around, dealing $s0% weapon damage to all enemies within 6.5 yards.",
                  "Vous faites tournoyer votre lance et infligez $s0% des dégâts de l'arme à tous les ennemis à moins de 6,5 mètres.",
                  "Вы раскручиваете копьё, нанося $s0% урона оружием всем врагам в радиусе 6,5 м."),
-                "T_Icon_Nature_187.htex", 80, T_SOURCE_AREA_ENEMY, 6.5, cost=20, cooldown=8000, visualization=37)),
+                "T_Icon_Nature_187.htex", 80, T_SOURCE_AREA_ENEMY, 6.5, cost=20, cooldown=8000, visualization=158)),  # Warrior - Spear Whirl
             "A2": talent(36, patch(213, ("Donnernder Ansturm", "Thundering Charge", "Charge tonitruante", "Громовой натиск"),
                                    icon="T_Icon_Nature_117.htex")),
             "B1": talent(251, weapon_strike(1133,
@@ -648,7 +648,7 @@ WARRIOR = {
                  "Vous projetez votre lance en avant et infligez $s0% des dégâts de l'arme à 5 ennemis au maximum sur une ligne de 8 mètres devant vous.",
                  "Вы делаете выпад копьём, нанося $s0% урона оружием не более чем 5 врагам на линии длиной 8 м перед вами."),
                 "T_Icon_Nature_45.htex", 120, T_LINE_ENEMY, 8, width=2, cost=25, cooldown=10000,
-                visualization=26, maxtargets=5)),
+                visualization=159, maxtargets=5)),  # Warrior - Impale
             "M": talent(252, passive(1134,
                 ("Speermeisterschaft", "Spear Mastery", "Maîtrise de la lance", "Мастерство копья"),
                 ("Erhöht den Schaden Eures Speerwirbels und Eures Durchbohrens um $s0%.",
@@ -684,7 +684,7 @@ WARRIOR = {
                  "Unleash a storm of spear thrusts, dealing $s0% weapon damage to all enemies within 6.5 yards. Each stack of Momentum increases the damage by 10% and is not consumed.",
                  "Déchaînez une tempête de coups de lance qui inflige $s0% des dégâts de l'arme à tous les ennemis à moins de 6,5 mètres. Chaque cumul d'Élan augmente les dégâts de 10% sans être consommé.",
                  "Вы обрушиваете бурю ударов копьём, нанося $s0% урона оружием всем врагам в радиусе 6,5 м. Каждый заряд «Натиска» увеличивает урон на 10% и не расходуется."),
-                "T_Icon_Nature_104.htex", 200, T_SOURCE_AREA_ENEMY, 6.5, cost=30, cooldown=20000, visualization=34)),
+                "T_Icon_Nature_104.htex", 200, T_SOURCE_AREA_ENEMY, 6.5, cost=30, cooldown=20000, visualization=160)),  # Warrior - Spear Storm
         })),
         ("TALENT_PATH_ARMS", ("Zweihänder", "Two-Hander", "Arme à deux mains", "Двуручник"), 0xFFE65A45, weapon_path(TWO_HAND_MASK, {
             "A1": talent(9,
