@@ -1133,9 +1133,19 @@ namespace mmo
 				return;
 			}
 
+			// A known spell (a passive talent rank) that is unlearned before the deferred cast runs must not
+			// leave its triggered aura behind: GameUnitS::RemoveSpell already cleaned up what it triggered.
+			const uint32 sourceSpellId = ctx.castContext.GetSpell().id();
+			const bool sourceKnown = executer.HasSpell(sourceSpellId);
+
 			auto strongCaster = std::static_pointer_cast<GameUnitS>(executer.shared_from_this());
-			worldInstance->GetUniverse().Post([strongCaster, targetMap, triggerSpell]()
+			worldInstance->GetUniverse().Post([strongCaster, targetMap, triggerSpell, sourceSpellId, sourceKnown]()
 				{
+					if (sourceKnown && !strongCaster->HasSpell(sourceSpellId))
+					{
+						return;
+					}
+
 					strongCaster->CastSpell(targetMap, *triggerSpell, 0, true, 0);
 				});
 		}

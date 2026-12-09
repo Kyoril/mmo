@@ -730,6 +730,34 @@ namespace mmo
 		// Remove applied auras due to spell removal
 		RemoveAllAurasFromCaster(GetGuid(), spellId);
 
+		// Auras the spell's TriggerSpell effects cast on this unit go with it (a talent rank casting hidden
+		// passive sub-spells), unless a spell this unit still knows grants them too. One level deep.
+		for (const auto &effect : spell->effects())
+		{
+			const uint32 triggerSpellId = effect.triggerspell();
+			if (effect.type() != spell_effects::TriggerSpell || triggerSpellId == 0)
+			{
+				continue;
+			}
+
+			const bool stillGranted = std::any_of(m_spells.begin(), m_spells.end(), [triggerSpellId](const proto::SpellEntry* known)
+				{
+					if (known->id() == triggerSpellId)
+					{
+						return true;
+					}
+
+					return std::any_of(known->effects().begin(), known->effects().end(), [triggerSpellId](const proto::SpellEffect& knownEffect)
+						{
+							return knownEffect.type() == spell_effects::TriggerSpell && knownEffect.triggerspell() == triggerSpellId;
+						});
+				});
+			if (!stillGranted)
+			{
+				RemoveAllAurasFromCaster(GetGuid(), triggerSpellId);
+			}
+		}
+
 		// Parry, dodge & block update
 		for (const auto &effect : spell->effects())
 		{
