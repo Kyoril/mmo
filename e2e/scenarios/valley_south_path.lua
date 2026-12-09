@@ -177,11 +177,13 @@ local function GatherAt(entry, p, itemId, what)
 	local before = GetItemCount(itemId)
 	local guid = Object(entry, p, what)
 	UseObject(guid, what)
-	Sleep(800)
-	for slot = 0, 3 do
-		TakeLootItem(slot)
-	end
-	Assert(WaitUntil(function() return GetItemCount(itemId) > before end, 8000, what), what .. " should give its item")
+	-- the loot window opens a moment after the cast: keep taking until the item arrives
+	Assert(WaitUntil(function()
+		for slot = 0, 3 do
+			TakeLootItem(slot)
+		end
+		return GetItemCount(itemId) > before
+	end, 8000, what), what .. " should give its item")
 	ReleaseLoot(guid)
 	Sleep(300)
 end
