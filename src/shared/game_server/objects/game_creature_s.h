@@ -324,6 +324,14 @@ namespace mmo
 		/// @brief Stops following a unit and resumes the configured idle movement.
 		void ClearFollowedUnit();
 
+	private:
+		/// @brief The followed unit left the world (a player who logged out or took a portal):
+		/// ends the escort. A creature that stands still when idle would stay wherever the escort
+		/// ended, so it walks home, where the next player has to find a quest giver who escorts.
+		void OnFollowedUnitLost();
+
+	public:
+
 		/// @brief Replaces the faction template of this creature until it resets or respawns,
 		/// e.g. to turn a friendly npc hostile in a scripted scene.
 		/// @param factionTemplateId Id of the faction template to use.
@@ -422,6 +430,8 @@ namespace mmo
 		bool m_hasFollowTarget = false;
 		/// Distance in world units kept to the followed unit.
 		float m_followDistance = 2.5f;
+		/// Fires when the followed unit leaves the world (logout, portal, despawn).
+		scoped_connection m_followTargetDespawned;
 		LootRecipients m_lootRecipients;
 		/// Damage dealt to this creature by players themselves since the fight began.
 		uint64 m_playerDamageTaken = 0;

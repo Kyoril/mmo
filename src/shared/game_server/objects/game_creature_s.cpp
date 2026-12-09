@@ -719,6 +719,7 @@ namespace mmo
 		m_followTarget = target;
 		m_hasFollowTarget = true;
 		m_followDistance = std::max(0.5f, followDistance);
+		m_followTargetDespawned = target->despawned.connect([this](GameObjectS&) { OnFollowedUnitLost(); });
 
 		if (m_ai)
 		{
@@ -762,10 +763,22 @@ namespace mmo
 
 		m_followTarget.reset();
 		m_hasFollowTarget = false;
+		m_followTargetDespawned.disconnect();
 
 		if (m_ai)
 		{
 			m_ai->OnCreatureMovementChanged();
+		}
+	}
+
+	void GameCreatureS::OnFollowedUnitLost()
+	{
+		ClearFollowedUnit();
+
+		// In combat the creature resets to its spawn point by itself once the fight is over.
+		if (m_ai && GetMovementType() == creature_movement::None && !IsInCombat() && IsAlive())
+		{
+			GetMover().MoveTo(m_ai->GetHome().position, 0.0f);
 		}
 	}
 

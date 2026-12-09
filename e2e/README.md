@@ -76,6 +76,7 @@ Session (for scenarios that deliberately provoke a disconnect):
 | `IsDisconnected() -> bool` | True once the realm connection has been lost |
 | `LastKickReason() -> string` | `"none"` \| `"logged_in_elsewhere"` \| `"banned"` |
 | `AcceptQuestFrom(g, questId)` | Accepts a quest at the quest giver `g` like a player: it must offer the quest and stand within reach |
+| `AbandonQuest(questId)` | Abandons a quest from the quest log like a player |
 | `TurnInQuestAt(g, questId [, rewardChoice])` | Turns a completed quest in at the quest ender `g` like a player, so its `OnQuestReward` triggers run |
 | `AddAttributePoint(attributeId)` | Spends one attribute point on that attribute (the server rejects unaffordable points and undefined attributes) |
 | `LoginElsewhere([timeoutMs]) -> bool` | Opens a second login-server session on the same account and waits for it to authenticate; default 15s |

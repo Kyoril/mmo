@@ -2270,6 +2270,16 @@ namespace mmo
 			}
 		}
 
+		/// Abandons a quest from the quest log, the way a player does.
+		void luaAbandonQuest(const uint32 questId)
+		{
+			g_runtime->session->GetRealm().AbandonQuest(questId);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("AbandonQuest", { { "quest_id", questId } });
+			}
+		}
+
 		void luaGmClearInventory()
 		{
 			g_runtime->session->GetRealm().CheatClearInventory();
@@ -2404,6 +2414,7 @@ namespace mmo
 				// Actions
 				luabind::def_lambda("TargetUnit", &luaTargetUnit),
 				luabind::def_lambda("AcceptQuestFrom", &luaAcceptQuestFrom),
+				luabind::def_lambda("AbandonQuest", &luaAbandonQuest),
 				luabind::def_lambda("TurnInQuestAtImpl", &luaTurnInQuestAt),
 				luabind::def_lambda("FaceUnit", &luaFaceUnit),
 				luabind::def_lambda("CastSpellImpl", &luaCastSpell),

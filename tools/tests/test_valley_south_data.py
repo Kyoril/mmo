@@ -37,9 +37,30 @@ FLAG_AUTO_REWARDED = 0x20
 # west bank: the south way must not depend on any of them.
 NORTH_WAY = set(range(25, 31)) | {39, 41} | set(range(42, 48)) | {54, 55, 78, 79}
 OLD_TAM = 139
+BERRIN, ESCORT_QUEST, LANTERN = 203, 112, 43
+CORPSE_DECAY_MS = 180000                            # creature_ai_death_state.cpp, looted corpse
+EVENT_ON_TIMER, FUNCTION_QUEST_STATUS = 22, 14
+ACTION_MOVE_TO, ACTION_CLEAR_FOLLOW = 8, 36
+CONDITION_INTEGER, CONDITION_AND, CONDITION_OR = 1, 4, 5
+NO_PLAYER, REWARDED, COMPLETE, UNAVAILABLE, INCOMPLETE, AVAILABLE, FAILED = -1, 0, 1, 2, 3, 4, 5
 START_LEVEL, END_LEVEL = 5, 7
 # Quest texts players read; each must carry every locale.
 TEXT_FIELDS = ("name", "detailstext", "objectivestext", "offerrewardtext", "requestitemstext")
+
+
+def quest_status_condition_holds(condition, quest_id, status):
+	"""Evaluates a trigger condition built from QuestStatus(quest_id) comparisons, And and Or."""
+	if condition.type == CONDITION_AND:
+		return (quest_status_condition_holds(condition.leftcondition, quest_id, status)
+			and quest_status_condition_holds(condition.rightcondition, quest_id, status))
+	if condition.type == CONDITION_OR:
+		return (quest_status_condition_holds(condition.leftcondition, quest_id, status)
+			or quest_status_condition_holds(condition.rightcondition, quest_id, status))
+	assert condition.type == CONDITION_INTEGER and condition.leftfunction == FUNCTION_QUEST_STATUS, condition
+	assert list(condition.leftfunctiondata) == [quest_id], condition
+	right = condition.rightlong
+	return {0: status == right, 1: status != right, 2: status > right, 3: status >= right,
+		4: status < right, 5: status <= right}[condition.operator]
 
 
 def localized(message, field):
@@ -188,6 +209,29 @@ class ValleySouthDataTest(unittest.TestCase):
 				for word in informal:
 					with self.subTest(quest=quest_id, field=field, word=word.strip()):
 						self.assertNotIn(word, german)
+
+
+	# ---- the escort and the lantern recover for the next player -------------------------------
+
+	def test_an_abandoned_escort_sends_berrin_home(self):
+		watchdogs = [self.data.triggers[t] for t in self.data.units[BERRIN].triggers
+			if t in self.data.triggers and any(e.type == EVENT_ON_TIMER for e in self.data.triggers[t].newevents)]
+		self.assertTrue(watchdogs, "Berrin needs an OnTimer trigger that notices an abandoned escort")
+		watchdog = watchdogs[0]
+		# QuestStatus is the escorted player's status, or -1 while Berrin follows nobody
+		fires = {status: quest_status_condition_holds(watchdog.condition, ESCORT_QUEST, status)
+			for status in (NO_PLAYER, REWARDED, COMPLETE, UNAVAILABLE, INCOMPLETE, AVAILABLE, FAILED)}
+		self.assertEqual(fires, {NO_PLAYER: False, REWARDED: False, COMPLETE: False, INCOMPLETE: False,
+			UNAVAILABLE: True, AVAILABLE: True, FAILED: True}, "give up exactly when q112 left the log")
+		actions = [action.action for action in watchdog.actions]
+		self.assertIn(ACTION_CLEAR_FOLLOW, actions)
+		self.assertIn(ACTION_MOVE_TO, actions)
+
+	def test_the_lantern_waits_for_the_last_crakes_corpse(self):
+		lanterns = [spawn for spawn in self.map0.objectspawns if spawn.objectentry == LANTERN]
+		self.assertEqual(len(lanterns), 1)
+		# Crake spawns only once his last corpse is gone; a lantern lit before that brings no Crake.
+		self.assertGreater(int(lanterns[0].respawndelay), CORPSE_DECAY_MS)
 
 
 class WestBankFromTheFerryTest(unittest.TestCase):

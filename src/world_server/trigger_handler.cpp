@@ -2317,8 +2317,10 @@ namespace mmo
 		case proto::QuestStatus:
 		{
 			// FunctionData: [questId]. The quest status (quest_status::Type) of the player who raised
-			// the trigger, or of the owner if that is a player. Without a player this is -1, which
-			// matches no status, so a condition on it simply fails for creatures.
+			// the trigger, or of the owner if that is a player, or of the player a creature owner
+			// is escorting (SetFollowTarget), so an OnTimer trigger can notice an abandoned escort.
+			// Without a player this is -1, which matches no status, so a condition on it simply
+			// fails.
 			const uint32 questId = funcData.size() > 0 ? static_cast<uint32>(funcData[0]) : 0;
 			if (questId == 0)
 			{
@@ -2335,6 +2337,15 @@ namespace mmo
 			if (owner && owner->IsPlayer())
 			{
 				return static_cast<double>(owner->AsPlayer().GetQuestStatus(questId));
+			}
+
+			if (const auto* creature = dynamic_cast<GameCreatureS*>(owner))
+			{
+				const auto escorted = creature->GetFollowedUnit();
+				if (escorted && escorted->IsPlayer())
+				{
+					return static_cast<double>(escorted->AsPlayer().GetQuestStatus(questId));
+				}
 			}
 
 			return -1.0;

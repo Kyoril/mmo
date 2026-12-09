@@ -231,6 +231,38 @@ HandIn(ALDO, POS.aldo, 111, "Aldo Fennick")
 -- 112 The Cart Must Roll: Berrin follows, the ambush springs, the cart is reached.
 Port(POS.berrin, 2, 0)
 local berrin = Unit(BERRIN, POS.berrin, "Berrin Fennick")
+
+-- An escort that ends early sends Berrin home, so the next player finds him at his place: once
+-- abandoned on the trail, once with the escorting player gone from the world.
+local function NearHome(guid)
+	local dx, dz = GetPosX(guid) - POS.berrin[1], GetPosZ(guid) - POS.berrin[3]
+	return dx * dx + dz * dz < 16
+end
+local function DragBerrin()
+	AcceptQuestFrom(berrin, 112)
+	Sleep(1000)
+	-- along the cart road, short of the ambush and away from the thieves' camp he would fight
+	MoveTo(-206.0, 18.5, 742.0, 20000)
+	Assert(WaitUntil(function() return not NearHome(berrin) end, 20000, "Berrin sets out"), "Berrin should follow on accept")
+	Sleep(2000)
+end
+DragBerrin()
+AbandonQuest(112)
+Assert(WaitUntil(function() return NearHome(berrin) end, 40000, "Berrin home after abandon"),
+	"Berrin should walk home when the escort is abandoned")
+Port(POS.berrin, 2, 0)
+berrin = Unit(BERRIN, POS.berrin, "Berrin Fennick")
+DragBerrin()
+ExpectDisconnect()
+Assert(LoginElsewhere(15000), "second login should be accepted")
+Assert(WaitUntil(function() return IsDisconnected() end, 15000, "session displaced"), "first session should be kicked")
+Assert(Reconnect(30000), "reconnect")
+me = Me()
+AbandonQuest(112)
+Port(POS.berrin, 2, 0)
+berrin = Unit(BERRIN, POS.berrin, "Berrin Fennick")
+Assert(WaitUntil(function() return NearHome(berrin) end, 40000, "Berrin home after the escort left"),
+	"Berrin should walk home when the escorting player leaves the world")
 AcceptQuestFrom(berrin, 112)
 Assert(MoveTo(POS.ambush[1], POS.ambush[2], POS.ambush[3], 60000), "the trail to the ambush spot should be walkable")
 Assert(WaitUntil(function() return GetDistance(me, berrin) < 9 end, 30000, "Berrin follows"),
