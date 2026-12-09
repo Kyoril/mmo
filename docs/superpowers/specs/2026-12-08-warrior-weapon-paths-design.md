@@ -228,6 +228,43 @@ Plus a data test that no spell carries an `itemclass`/mask that references a non
 - **Localization:** subclass and item names in all locales. deDE uses Ihr/Euch address where text
   addresses the player.
 
+### As built (2026-12-09)
+
+- **Subclass:** 28 "Spear", item class 1, `requiredproficiency` 15, `melee_reach_bonus` 1.5. Sounds
+  and `readyanimation` "2HReady" are copied from Two-Handed Sword (subclass 2).
+- **Attack animation:** `attackanimation` is empty. The player rigs only have Attack_1H_01/02 and
+  UnarmedAttack01, with no thrust or two-handed clip, so spears fall back to the unarmed attack.
+  Follow-up: spear thrust animations. HumanMale also lacks a 2HReady clip, so males hold the spear
+  one-handed near the face (same as staves today).
+- **Tooltips:** no subclass name is shown (`ItemInfo::GetItemSubClassName` is a stub). The
+  "Requires: Spear" proficiency line names the type.
+- **Meshes** (Blender, low-poly, 620–876 triangles, 2.12–2.18 m, grip at origin), in
+  `Models/Character/Items/Weapons/`:
+  - `Spear_01.hmsh` (leaf blade),
+  - `Spear_Winged_01.hmsh` (winged blade, tassel),
+  - `Glaive_01.hmsh` (curved blade, back spike).
+  - Shared material `Spear_Atlas_01_Inst.hmi` on `Weapon_Base.hmat`, with
+    `T_Spear_Atlas_01_{Bl_D,MR,N}.htex`.
+  - Attachment: drawn on `hand_r`, sheathed on `Back_M`.
+- **Items** (id / display id):
+  - Worn Spear 189 / 248,
+  - Militia Spear 190 / 249,
+  - Pikeman's Spear 191 / 250,
+  - Ashwood Glaive 192 / 251,
+  - Kingsroad Pike 193 / 252,
+  - Wingblade Spear 194 / 253,
+  - Westwatch Halberd 195 / 254,
+  - Marrowpiercer 196 / 255.
+  - Delays 2600–2900 ms.
+- **Sources:**
+  - Vendor 4 (Human Start Area weapon vendor) sells Militia Spear, Pikeman's Spear and Ashwood Glaive.
+  - Trash Loot (20) drops Worn Spear at 15.89.
+  - Open World Greens (18) drop the three greens at 5.0.
+  - Ossuar's table (29) drops Marrowpiercer as an equal-chance pick (0.0).
+  - Table 29 is also linked by Brother Oswin (unit 86), so he drops it too. This is pre-existing
+    table sharing.
+- **Data test:** `tools/tests/test_spear_items.py`.
+
 ## Part 3 — Warrior talent tree with four paths
 
 ### Structure
