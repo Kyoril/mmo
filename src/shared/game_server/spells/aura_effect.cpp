@@ -42,6 +42,53 @@ namespace mmo
 		}
 	}
 
+	int32 AuraEffect::GetBasePoints() const
+	{
+		if (!m_container.ScalesWithStacks())
+		{
+			return m_basePoints;
+		}
+
+		return m_basePoints * static_cast<int32>(m_container.GetStackCount());
+	}
+
+	bool AuraEffect::CachesMagnitude() const
+	{
+		switch (GetType())
+		{
+		case AuraType::ModStat:
+		case AuraType::ModStatPct:
+		case AuraType::ModDamageDone:
+		case AuraType::ModDamageDonePct:
+		case AuraType::ModSpellDamageDone:
+		case AuraType::ModSpellDamageDonePct:
+		case AuraType::ModHealingDone:
+		case AuraType::ModHealingTaken:
+		case AuraType::ModAttackSpeed:
+		case AuraType::ModAttackPower:
+		case AuraType::ModResistance:
+		case AuraType::ModResistancePct:
+		case AuraType::ModSpeedAlways:
+		case AuraType::ModIncreaseSpeed:
+		case AuraType::ModDecreaseSpeed:
+		case AuraType::ModSpeedNonStacking:
+		case AuraType::AddFlatModifier:
+		case AuraType::AddPctModifier:
+		case AuraType::ModDodgeChance:
+		case AuraType::ModHealthRegenPercent:
+		case AuraType::ModPowerRegenPercent:
+		case AuraType::ModCritChanceTaken:
+		case AuraType::ModCastingManaRegenPercent:
+		case AuraType::ModCastingSpeedPct:
+		case AuraType::ModHealingTakenPct:
+		case AuraType::ModPetStatsPct:
+		case AuraType::DrainVigor:
+			return true;
+		default:
+			return false;
+		}
+	}
+
 	void AuraEffect::OnDurationRefreshed(const GameTime expiration)
 	{
 		// Permanent periodic auras (no tick budget) and non-periodic effects are unaffected
@@ -333,7 +380,7 @@ namespace mmo
 
 		SpellModifier mod;
 		mod.op = static_cast<spell_mod_op::Type>(m_effect.miscvaluea());
-		mod.value = m_basePoints;
+		mod.value = GetBasePoints();
 		mod.type = GetType() == aura_type::AddFlatModifier ? spell_mod_type::Flat : spell_mod_type::Pct;
 		mod.spellId = m_container.GetSpellId();
 		mod.effectId = 0;	// TODO
@@ -739,7 +786,7 @@ namespace mmo
 		auto strongContainer = m_container.shared_from_this();
 
 		const uint32 school = strongContainer->GetSpell().spellschool();
-		int32 damage = m_basePoints;
+		int32 damage = GetBasePoints();
 
 		// Apply spell power bonus damage but divide it by number of ticks
 		if (m_casterSpellPower > 0.0f && m_effect.powerbonusfactor() > 0.0f && m_totalTicks > 0)
@@ -824,7 +871,7 @@ namespace mmo
 
 	void AuraEffect::HandlePeriodicHeal() const
 	{
-		int32 heal = m_basePoints;
+		int32 heal = GetBasePoints();
 
 		// Apply spell power bonus damage but divide it by number of ticks
 		if (m_casterSpellHeal > 0.0f && m_effect.powerbonusfactor() > 0.0f && m_totalTicks > 0)

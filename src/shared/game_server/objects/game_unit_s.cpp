@@ -1719,7 +1719,7 @@ namespace mmo
 			{
 				PersistentAuraEffect effectData;
 				effectData.effectIndex = effect->GetEffect().index();
-				effectData.basePoints = effect->GetBasePoints();
+				effectData.basePoints = effect->GetUnscaledBasePoints();
 				data.effects.push_back(effectData);
 			}
 

@@ -425,7 +425,13 @@ namespace mmo
 
 								for (const auto& effect : m_auras)
 								{
-									container->AddAuraEffect(effect->GetEffect(), effect->GetBasePoints());
+									container->AddAuraEffect(effect->GetEffect(), effect->GetUnscaledBasePoints());
+								}
+
+								// A copy of a stack-scaled aura carries the source's magnitude
+								if (ScalesWithStacks())
+								{
+									container->SetStackCount(m_stackCount);
 								}
 								player.ApplyAura(std::move(container));
 							}
@@ -800,8 +806,57 @@ namespace mmo
 		const uint32 maxStacks = (incomingSpell.stackamount() > 0) ? incomingSpell.stackamount() : 1u;
 		const bool grantReset = (incomingSpell.stack_reset_policy() == 0u);
 		if (grantReset)
-			m_stackCount = maxStacks;
+		{
+			ChangeStackCount(maxStacks);
+		}
 		else
-			m_stackCount = std::min(m_stackCount + 1u, maxStacks);
+		{
+			ChangeStackCount(std::min(m_stackCount + 1u, maxStacks));
+		}
+	}
+
+	void AuraContainer::SetStackCount(const uint32 stackCount)
+	{
+		ChangeStackCount((stackCount < 1) ? 1 : stackCount);
+	}
+
+	bool AuraContainer::ScalesWithStacks() const
+	{
+		return m_spell.attributes_size() > 1 && (m_spell.attributes(1) & spell_attributes_b::ScaleWithStacks) != 0;
+	}
+
+	void AuraContainer::ChangeStackCount(const uint32 stackCount)
+	{
+		if (stackCount == m_stackCount)
+		{
+			return;
+		}
+
+		// Not applied yet (restore, propagation) or one stack's magnitude regardless of count:
+		// nothing on the owner caches the old magnitude.
+		if (!m_applied || !ScalesWithStacks())
+		{
+			m_stackCount = stackCount;
+			return;
+		}
+
+		// Un-apply at the old magnitude first: spell mods are removed by matching their value.
+		for (const auto& aura : m_auras)
+		{
+			if (aura->CachesMagnitude())
+			{
+				aura->HandleEffect(false);
+			}
+		}
+
+		m_stackCount = stackCount;
+
+		for (const auto& aura : m_auras)
+		{
+			if (aura->CachesMagnitude())
+			{
+				aura->HandleEffect(true);
+			}
+		}
 	}
 }

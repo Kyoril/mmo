@@ -82,6 +82,7 @@ ACOLYTE_DAMAGE_MASK = 0x2 | 0x10 | 0x80 | 0x200 | 0x800
 # Single attribute bits (spell_attributes / spell_attributes_b in src/shared/game/spell.h).
 ATTR_PASSIVE = 0x40
 ATTR_B_HIDDEN_AURA = 0x2
+ATTR_B_SCALE_WITH_STACKS = 0x4000      # aura effects apply basepoints x stack count
 
 # Attribute words, copied from working spells of the same kind.
 PASSIVE_ATTRS = [0x80000050, 134]      # talent passives (Burning Soul)

@@ -453,6 +453,10 @@ namespace mmo
 			RequiresOffhandWeapon = 1 << 12,
 			/// A proc from this spell triggers at most once per cast, however many targets the cast hits.
 			ProcOncePerCast = 1 << 13,
+			/// Every effect of this spell's aura applies its base points multiplied by the aura's
+			/// stack count; a stack change re-applies the effects with the new magnitude. Without
+			/// the bit a stacking aura keeps one stack's magnitude.
+			ScaleWithStacks = 1 << 14,
 		};
 	}
 

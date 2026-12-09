@@ -1652,6 +1652,13 @@ namespace mmo
 					ImGui::SetTooltip("A proc from this spell triggers at most once per cast,\nhowever many targets the cast hits.");
 				}
 
+				ImGui::TableNextColumn();
+				CHECKBOX_ATTR_PROP(1, "Scale With Stacks", spell_attributes_b::ScaleWithStacks);
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("Every effect of the aura applies its base points times the stack count,\ne.g. +5%% attack speed per stack. Without it a stacking aura keeps one stack's value.");
+				}
+
 				ImGui::EndTable();
 			}
 
