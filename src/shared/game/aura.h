@@ -200,6 +200,10 @@ namespace mmo
 			/// When Vigor runs out, every aura of this type is removed (this ends Dash).
 			DrainVigor = 47,
 
+			/// Adds a flat percentage to the owner's crit chance with auto-attacks and melee
+			/// techniques. Basepoints are percentage points (5 = +5%).
+			ModMeleeCritChance = 48,
+
 			// Add new aura types HERE (append only — never insert above an existing entry).
 
 			Count_,

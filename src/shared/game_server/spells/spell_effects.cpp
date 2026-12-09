@@ -1949,6 +1949,9 @@ namespace mmo
 
 				executer.ApplySpellMod(spell_mod_op::CritChance, spell.id(), critChance);
 
+				// Melee crit bonus from ModMeleeCritChance auras (technique hits are melee attacks)
+				critChance += executer.GetMeleeCritChanceBonus();
+
 				// The target's own vulnerability (ModCritChanceTaken). HandleSchoolDamage and the
 				// melee attack table apply it the same way.
 				critChance += unitTarget.GetCritChanceTakenBonus();

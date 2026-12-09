@@ -2819,6 +2819,10 @@ namespace mmo
 		critChance += GetTotalSpellMods(spell_mod_type::Flat, spell_mod_op::CritChance, 0);
 		critChance *= (1.0f + GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::CritChance, 0) / 100.0f);
 
+		// Flat melee crit bonus from ModMeleeCritChance auras. Spell mods pass spell id 0 here and
+		// never match, so this is how such talents reach auto-attacks.
+		critChance += m_meleeCritChanceBonus;
+
 		// The victim's own vulnerability (ModCritChanceTaken), added after the attacker's
 		// percentage modifiers so a sitting target is not made *more* vulnerable by the
 		// attacker's crit talents. This single site covers the whole melee attack table.

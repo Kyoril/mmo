@@ -267,7 +267,8 @@ namespace mmo
 		"ModPetStatsPct",
 		"PetPassive",
 		"PreventAuraApplication",
-		"DrainVigor"
+		"DrainVigor",
+		"ModMeleeCritChance"
 	};
 
 	static_assert(std::size(s_auraTypeNames) == aura_type::Count_, "Each aura type must have a string representation!");

@@ -1570,6 +1570,15 @@ public:
 		///	@param apply true to add the bonus, false to remove it again.
 		void ModifyDodgeChanceBonus(float amount, bool apply) { m_dodgeChanceBonus += apply ? amount : -amount; }
 
+		/// Adds or removes a flat bonus to this unit's crit chance with auto-attacks and melee techniques,
+		///	driven by the ModMeleeCritChance aura.
+		///	@param amount The crit chance bonus in percentage points (e.g. 5.0f for +5%).
+		///	@param apply true to add the bonus, false to remove it again.
+		void ModifyMeleeCritChanceBonus(float amount, bool apply) { m_meleeCritChanceBonus += apply ? amount : -amount; }
+
+		/// Gets the accumulated melee crit chance bonus from ModMeleeCritChance auras, in percentage points.
+		[[nodiscard]] float GetMeleeCritChanceBonus() const { return m_meleeCritChanceBonus; }
+
 		/// Adds or removes a percentage bonus to this unit's health regeneration per tick,
 		///	driven by the ModHealthRegenPercent aura.
 		///	@param amount The bonus in percent (e.g. 50.0f for +50%).
@@ -2303,6 +2312,9 @@ public:
 
 		/// Accumulated flat dodge chance bonus in percent from auras (ModDodgeChance).
 		float m_dodgeChanceBonus = 0.0f;
+
+		/// Accumulated flat melee crit chance bonus in percentage points from auras (ModMeleeCritChance).
+		float m_meleeCritChanceBonus = 0.0f;
 
 		/// Accumulated health regeneration bonus in percent from auras (ModHealthRegenPercent).
 		float m_healthRegenPctBonus = 0.0f;
