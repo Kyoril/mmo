@@ -400,7 +400,11 @@ history INSERT is in `realm_db_schema_full.sql`.
 - Target type `LineEnemy` = 20: enemies on a line along the caster's facing, nearest first,
   capped by `maxtargets`.
 - Off-hand weapon damage: `WeaponPercentDamage` with miscvaluea 1 uses the off-hand weapon;
-  a broken off-hand deals nothing.
+  a broken off-hand deals nothing. Its hit also raises `DoneOffhandAttack` on the attacker, so
+  Frenzy procs on Twin Strike.
+- `ModMeleeCritChance` is included in the replicated `MeleeCritChance` field (character sheet).
+- Frenzy's damage bonus checks rage at hit time, i.e. after the ability's cost is paid, so the
+  50-rage threshold needs 50 rage left after the cost (design note, intended).
 - A talent's `TriggerSpell` sub-auras are removed together with the talent.
 - `DamageImmunity` miscvaluea is a school mask (bit = school); 0 keeps the old behaviour of
   the spell's own school. The spell editor has a "School Mask" field.
