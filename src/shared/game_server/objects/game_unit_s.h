@@ -1437,11 +1437,11 @@ namespace mmo
 		/// @returns The miss chance as a float.
 		virtual float GetUnitMissChance() const;
 
+	public:
 		/// Checks if the unit has an offhand weapon.
 		/// @returns true if the unit has an offhand weapon, false otherwise.
 		virtual bool HasOffhandWeapon() const;
 
-	public:
 		/// Gets the maximum skill value for a given level.
 		/// @param level The level to check.
 		/// @returns The maximum skill value as an int32.

@@ -1695,13 +1695,25 @@ namespace mmo
 			// Determine the swinging hand. Auto-attacks may be driven by the off-hand swing timer,
 			// in which case the weapon damage range is sourced from the off-hand weapon and reduced
 			// by the configurable off-hand damage multiplier.
-			const WeaponAttack swingHand = isAutoAttack ? executer.GetCurrentAutoAttackType() : weapon_attack::BaseAttack;
+			// Techniques pick their hand per effect: miscvaluea 1 hits with the off-hand weapon, which
+			// is scaled by the same off-hand multiplier as an off-hand swing. 0 stays main hand.
+			const bool isOffhandEffect = !isAutoAttack && ctx.effect.miscvaluea() == 1;
+			const WeaponAttack swingHand = isAutoAttack
+				? executer.GetCurrentAutoAttackType()
+				: (isOffhandEffect ? weapon_attack::OffhandAttack : weapon_attack::BaseAttack);
 			const bool isOffhandSwing = (swingHand == weapon_attack::OffhandAttack);
 
-			// Source the weapon damage range. Auto-attacks use the swinging hand's weapon; regular
-			// weapon-damage abilities keep using the main-hand MinDamage/MaxDamage object fields.
+			// Without an off-hand weapon an off-hand effect has nothing to hit with.
+			if (isOffhandEffect && !executer.HasOffhandWeapon())
+			{
+				return;
+			}
+
+			// Source the weapon damage range. Auto-attacks and off-hand effects use the hand's
+			// weapon; other weapon-damage abilities keep using the main-hand MinDamage/MaxDamage
+			// object fields.
 			float minDamage, maxDamage;
-			if (isAutoAttack)
+			if (isAutoAttack || isOffhandEffect)
 			{
 				executer.GetAutoAttackDamageRange(swingHand, minDamage, maxDamage);
 			}
