@@ -70,6 +70,8 @@ namespace mmo
 		bool ValidatePlayerRequirements();
 		bool ValidateCasterRequirements();
 		bool ValidateTargetRequirements(GameUnitS* unitTarget);
+		/// Checks the caster's equipped weapons against the spell and ends the cast with FailedEquippedItemRequirement if they do not satisfy it. Passive spells are not checked.
+		bool ValidateWeaponRequirement(GamePlayerS& playerCaster);
 		[[nodiscard]] bool ShouldStartCooldownOnCastStart() const;
 
 		/// Whether this cast is subject to the global cooldown. Every cast triggers and respects

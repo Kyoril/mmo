@@ -297,6 +297,8 @@ namespace mmo
 			FailedNotTamable,
 			/// The target's level is above the caster's level.
 			FailedTargetTooHighLevel,
+			/// The caster does not have the weapon (or shield, or off-hand weapon) equipped that the spell requires.
+			FailedEquippedItemRequirement,
 
 			/// Custom value used if no error occurred (will not be sent to the client)
 			CastOkay = 0xFF
@@ -447,6 +449,10 @@ namespace mmo
 			/// Interrupt effects (kicks) cannot stop this cast or channel. For boss abilities that
 			/// are answered by positioning rather than by an interrupt, e.g. a telegraphed cleave.
 			CannotBeInterrupted = 1 << 11,
+			/// The caster's off-hand slot must hold an item of class Weapon (dual wield strikes).
+			RequiresOffhandWeapon = 1 << 12,
+			/// A proc from this spell triggers at most once per cast, however many targets the cast hits.
+			ProcOncePerCast = 1 << 13,
 		};
 	}
 

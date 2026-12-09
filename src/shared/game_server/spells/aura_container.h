@@ -255,7 +255,8 @@ namespace mmo
 		// Proc-related variables
 		uint32 m_procCharges = 0;                   // Current remaining proc charges
 		uint32 m_baseProcCharges = 0;               // Initial proc charges from the spell
-		uint32 m_lastProcTime = 0;                  // Last time the aura proc'ed (for cooldown)
+		uint64 m_lastProcCastSerial = 0;            // Cast serial of the last proc attempt (ProcOncePerCast)
+		uint32 m_lastProcTime = 0;                 // Last time the aura proc'ed (for cooldown)
 		bool m_procRegistered = false;              // Whether this aura has been registered for proc events
 		uint32 m_procChance = 0;
 

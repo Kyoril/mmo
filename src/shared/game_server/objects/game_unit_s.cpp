@@ -10,6 +10,7 @@
 #include "game_server/world/each_tile_in_sight.h"
 #include "game_server/world/world_instance.h"
 #include "game_server/objects/game_player_s.h"
+#include "game_server/spells/weapon_requirement.h"
 #include "base/assign_on_exit.h"
 #include "base/utilities.h"
 #include "base/localization.h"
@@ -17,6 +18,7 @@
 #include "game/chat_type.h"
 #include "game/spell_negativity.h"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -1372,8 +1374,47 @@ namespace mmo
 			}
 		}
 
+		// Weapon-bound auras on other units: remember the target, so the caster can take them back
+		// when its weapon changes (GamePlayerS::RefreshWeaponBoundAuras). Recorded only here, where the
+		// aura is really added: an in-place refresh above keeps an aura that was recorded already.
+		const bool weaponBound = HasWeaponRequirement(aura->GetSpell());
+		if (weaponBound && aura->GetCasterId() != GetGuid())
+		{
+			GameUnitS* caster = aura->GetCaster();
+			const auto self = std::static_pointer_cast<GameUnitS>(weak_from_this().lock());
+			if (caster && self)
+			{
+				// Drop despawned targets first: the list is otherwise only pruned on weapon changes,
+				// and an expired weak_ptr keeps the creature's make_shared allocation alive.
+				auto& targets = caster->m_weaponBoundAuraTargets;
+				targets.erase(std::remove_if(targets.begin(), targets.end(), [](const std::weak_ptr<GameUnitS>& target)
+					{
+						return target.expired();
+					}), targets.end());
+
+				const bool listed = std::any_of(targets.begin(), targets.end(), [&self](const std::weak_ptr<GameUnitS>& target)
+					{
+						return !target.owner_before(self) && !self.owner_before(target);
+					});
+				if (!listed)
+				{
+					targets.push_back(self);
+				}
+			}
+		}
+
 		// Apply new aura
 		m_auras.emplace_back(aura);
+
+		// A player's own weapon-bound passive (a talent) starts suspended without its weapon:
+		// RefreshWeaponBoundAuras applies it once the weapon is equipped.
+		if (weaponBound && IsPlayer() && aura->GetCasterId() == GetGuid() &&
+			(aura->GetSpell().attributes(0) & spell_attributes::Passive) != 0 &&
+			!AsPlayer().MeetsWeaponRequirement(aura->GetSpell()))
+		{
+			return;
+		}
+
 		aura->SetApplied(true);
 	}
 
@@ -1409,7 +1450,10 @@ namespace mmo
 				continue;
 			}
 
-			if (auto &existingAura = *it; existingAura->IsApplied() && existingAura->GetCasterId() == casterGuid)
+			// Unapplied auras are left alone, except suspended passives: a weapon-bound passive is
+			// unapplied while its weapon is missing, and unlearning the spell must still remove it.
+			if (auto &existingAura = *it; existingAura->GetCasterId() == casterGuid &&
+				(existingAura->IsApplied() || (existingAura->GetSpell().attributes(0) & spell_attributes::Passive)))
 			{
 				it = m_auras.erase(it);
 			}
@@ -3338,6 +3382,11 @@ namespace mmo
 		}
 	}
 
+	float GameUnitS::GetMeleeAttackReach() const
+	{
+		return GetMeleeReach();
+	}
+
 	float GameUnitS::GetMeleeReach() const
 	{
 		// Base melee range is 2.0 yards
@@ -4524,7 +4573,7 @@ namespace mmo
 		// When both units are moving simultaneously (equal-speed chase), widen the
 		// effective range by a small bonus so auto-attacks connect reliably instead
 		// of the attacker perpetually trailing just outside range.
-		const float attackRange = GetMeleeReach() + victim->GetMeleeReach();
+		const float attackRange = GetMeleeAttackReach() + victim->GetMeleeReach();
 		const bool bothMoving = IsMoving() && victim->IsMoving();
 		const float effectiveRange = attackRange + (bothMoving ? MELEE_CHASE_RANGE_BONUS : 0.0f);
 		if (victim->GetSquaredDistanceTo(GetPosition(), false) > (effectiveRange * effectiveRange) ||

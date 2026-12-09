@@ -13,6 +13,7 @@
 #include "game_server/quest_class_xp.h"
 #include "game_server/quest_reset.h"
 #include "game_server/pets/pet_manager.h"
+#include "game_server/spells/weapon_requirement.h"
 #include "game_server/world/universe.h"
 #include "base/utilities.h"
 #include "proto_data/project.h"
@@ -42,14 +43,18 @@ namespace mmo
 	}
 
 	GamePlayerS::GamePlayerS(const proto::Project &project, TimerQueue &timerQueue)
-		: GameUnitS(project, timerQueue), m_inventory(*this), m_vigorCountdown(timerQueue)
+		: GameUnitS(project, timerQueue), m_inventory(*this), m_vigorCountdown(timerQueue), m_weaponRevalidationCountdown(timerQueue)
 	{
 		m_onVigorTimer = m_vigorCountdown.ended.connect(this, &GamePlayerS::OnVigorTimer);
+		m_onWeaponRevalidation = m_weaponRevalidationCountdown.ended.connect(this, &GamePlayerS::RefreshWeaponBoundAuras);
 
 		// Entering a world (login, map change) starts at full Vigor.
 		m_onSpawnedVigor = spawned.connect([this](WorldInstance&)
 		{
 			ResetVigor();
+
+			// Weapon-bound auras restored on login are checked even if no weapon slot item is applied.
+			m_weaponRevalidationCountdown.SetEnd(GetAsyncTimeMs());
 		});
 
 		// Auto-reward checks scheduled before the player entered a world (e.g. for quests loaded
@@ -107,6 +112,13 @@ namespace mmo
 		// auras when this part of the object is already gone, so these go while it still exists.
 		RemoveAurasByType(aura_type::DrainVigor);
 		m_vigorCountdown.Cancel();
+		m_weaponRevalidationCountdown.Cancel();
+	}
+
+	void GamePlayerS::OnProficiencyAdded(const uint32 proficiencyId)
+	{
+		// A suspended weapon-bound talent resumes once the equipped weapon becomes usable.
+		m_weaponRevalidationCountdown.SetEnd(GetAsyncTimeMs());
 	}
 
 	bool GamePlayerS::CanUseTraversal(const uint32 spellId) const
@@ -405,6 +417,157 @@ namespace mmo
 		DLOG("Initialize talents. Talent points spent: " << (m_totalTalentPointsAtLevel - talentPoints) << " / " << m_totalTalentPointsAtLevel);
 	}
 
+	uint32 GamePlayerS::GetRequiredProficiencyId(const proto::ItemEntry& itemEntry) const
+	{
+		if (itemEntry.has_requiredproficiency() && itemEntry.requiredproficiency() > 0)
+		{
+			return itemEntry.requiredproficiency();
+		}
+
+		if (itemEntry.has_subclass())
+		{
+			const auto* subclass = GetProject().itemSubclasses.getById(itemEntry.subclass());
+			if (subclass && subclass->has_requiredproficiency())
+			{
+				return subclass->requiredproficiency();
+			}
+		}
+
+		return 0;
+	}
+
+	const proto::ItemEntry* GamePlayerS::GetUsableEquippedEntry(const uint8 equipmentSlot) const
+	{
+		const auto item = m_inventory.GetItemAtSlot(InventorySlot::FromRelative(player_inventory_slots::Bag_0, equipmentSlot).GetAbsolute());
+		if (!item || item->IsBroken())
+		{
+			return nullptr;
+		}
+
+		const proto::ItemEntry& entry = item->GetEntry();
+		if (!HasProficiency(GetRequiredProficiencyId(entry)))
+		{
+			return nullptr;
+		}
+
+		return &entry;
+	}
+
+	float GamePlayerS::GetMeleeAttackReach() const
+	{
+		float reach = GetMeleeReach();
+
+		const proto::ItemEntry* mainHand = GetUsableEquippedEntry(player_equipment_slots::Mainhand);
+		if (mainHand)
+		{
+			const auto* subclass = GetProject().itemSubclasses.getById(mainHand->subclass());
+			if (subclass)
+			{
+				reach += subclass->melee_reach_bonus();
+			}
+		}
+
+		return reach;
+	}
+
+	bool GamePlayerS::MeetsWeaponRequirement(const proto::SpellEntry& spell) const
+	{
+		return mmo::MeetsWeaponRequirement(spell,
+			GetUsableEquippedEntry(player_equipment_slots::Mainhand),
+			GetUsableEquippedEntry(player_equipment_slots::Offhand));
+	}
+
+	void GamePlayerS::RefreshWeaponBoundAuras()
+	{
+		// Own auras. Collected first: removing or toggling an aura can run callbacks that change m_auras.
+		const std::vector<std::shared_ptr<AuraContainer>> ownAuras(m_auras.begin(), m_auras.end());
+		for (const auto& aura : ownAuras)
+		{
+			const proto::SpellEntry& spell = aura->GetSpell();
+			if (aura->GetCasterId() != GetGuid() || !HasWeaponRequirement(spell))
+			{
+				continue;
+			}
+
+			const bool meetsRequirement = MeetsWeaponRequirement(spell);
+			if ((spell.attributes(0) & spell_attributes::Passive) != 0)
+			{
+				// Weapon-bound talents stay learned, they only stop working without the weapon.
+				if (aura->IsApplied() != meetsRequirement)
+				{
+					aura->SetApplied(meetsRequirement);
+				}
+			}
+			else if (!meetsRequirement)
+			{
+				aura->SetApplied(false);
+				RemoveAura(aura);
+			}
+		}
+
+		// This player's weapon-bound auras on other units. Other casters' copies stay untouched.
+		const std::vector<std::weak_ptr<GameUnitS>> targets = m_weaponBoundAuraTargets;
+		std::vector<std::weak_ptr<GameUnitS>> stillTracked;
+		for (const auto& weakTarget : targets)
+		{
+			const auto target = weakTarget.lock();
+			if (!target)
+			{
+				continue;
+			}
+
+			std::vector<uint32> failedSpellIds;
+			bool keepsWeaponBoundAura = false;
+			target->ForEachAura([this, &failedSpellIds, &keepsWeaponBoundAura](const AuraContainer& aura)
+				{
+					if (aura.GetCasterId() != GetGuid() || !HasWeaponRequirement(aura.GetSpell()))
+					{
+						return;
+					}
+
+					if (MeetsWeaponRequirement(aura.GetSpell()))
+					{
+						keepsWeaponBoundAura = true;
+					}
+					else
+					{
+						failedSpellIds.push_back(aura.GetSpellId());
+					}
+				});
+
+			for (const uint32 spellId : failedSpellIds)
+			{
+				target->RemoveAllAurasFromCaster(GetGuid(), spellId);
+			}
+
+			if (keepsWeaponBoundAura)
+			{
+				stillTracked.push_back(target);
+			}
+		}
+
+		// Removing auras may have recorded new targets meanwhile (callbacks): keep those as well.
+		for (const auto& weakTarget : m_weaponBoundAuraTargets)
+		{
+			const auto target = weakTarget.lock();
+			if (!target)
+			{
+				continue;
+			}
+
+			const bool known = std::any_of(targets.begin(), targets.end(), [&target](const std::weak_ptr<GameUnitS>& other)
+				{
+					return other.lock() == target;
+				});
+			if (!known)
+			{
+				stillTracked.push_back(target);
+			}
+		}
+
+		m_weaponBoundAuraTargets = std::move(stillTracked);
+	}
+
 	void GamePlayerS::SetConfiguration(const AvatarConfiguration &configuration)
 	{
 		m_configuration = configuration;
@@ -483,6 +646,22 @@ namespace mmo
 	{
 		const auto &itemEntry = item.GetEntry();
 
+		// Weapon-bound auras follow the main and off hand. Checked once the whole inventory operation
+		// is done: a swap removes the old weapon before it applies the new one.
+		switch (itemEntry.inventorytype())
+		{
+		case inventory_type::MainHandWeapon:
+		case inventory_type::OffHandWeapon:
+		case inventory_type::Weapon:
+		case inventory_type::TwoHandedWeapon:
+		case inventory_type::Shield:
+		case inventory_type::Holdable:
+			m_weaponRevalidationCountdown.SetEnd(GetAsyncTimeMs());
+			break;
+		default:
+			break;
+		}
+
 		// The inventory sets or clears the glider slot field before it applies or removes the
 		// item's stats, so the Vigor pool can follow the slot here. The glider's glide stats set the
 		// glide settings regardless of durability, as clients (which cannot see it) do the same.
@@ -499,20 +678,7 @@ namespace mmo
 		// Check if item requires proficiency
 		if (itemEntry.inventorytype() != inventory_type::NonEquip)
 		{
-			// Get required proficiency ID from item entry or subclass
-			uint32 requiredProficiencyId = 0;
-			if (itemEntry.has_requiredproficiency() && itemEntry.requiredproficiency() > 0)
-			{
-				requiredProficiencyId = itemEntry.requiredproficiency();
-			}
-			else if (itemEntry.has_subclass())
-			{
-				const auto* subclass = GetProject().itemSubclasses.getById(itemEntry.subclass());
-				if (subclass && subclass->has_requiredproficiency())
-				{
-					requiredProficiencyId = subclass->requiredproficiency();
-				}
-			}
+			const uint32 requiredProficiencyId = GetRequiredProficiencyId(itemEntry);
 
 			// Do not apply if proficiency check failed
 			if (requiredProficiencyId > 0 && !HasProficiency(requiredProficiencyId))

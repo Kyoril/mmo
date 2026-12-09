@@ -59,7 +59,7 @@ namespace mmo
 
 	bool GameItemS::IsCompatibleWithSpell(const proto::SpellEntry& spell)
 	{
-		if (spell.itemclass() != -1)
+		if (spell.itemclass() != 0)
 		{
 			if (spell.itemclass() != static_cast<int32>(m_entry.itemclass()))
 			{
@@ -67,7 +67,7 @@ namespace mmo
 			}
 
 			if (spell.itemsubclassmask() != 0 &&
-				(spell.itemsubclassmask() & (1 << m_entry.subclass())) == 0)
+				(m_entry.subclass() > 31 || (spell.itemsubclassmask() & (1u << m_entry.subclass())) == 0))
 			{
 				return false;
 			}

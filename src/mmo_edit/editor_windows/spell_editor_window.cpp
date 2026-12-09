@@ -1638,6 +1638,20 @@ namespace mmo
 						"For boss abilities answered by positioning, such as a telegraphed cleave.");
 				}
 
+				ImGui::TableNextColumn();
+				CHECKBOX_ATTR_PROP(1, "Requires Off-Hand Weapon", spell_attributes_b::RequiresOffhandWeapon);
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("The caster's off-hand slot must hold a weapon (dual wield strikes).");
+				}
+
+				ImGui::TableNextColumn();
+				CHECKBOX_ATTR_PROP(1, "Proc Once Per Cast", spell_attributes_b::ProcOncePerCast);
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("A proc from this spell triggers at most once per cast,\nhowever many targets the cast hits.");
+				}
+
 				ImGui::EndTable();
 			}
 

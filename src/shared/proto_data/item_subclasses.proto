@@ -45,6 +45,11 @@ message ItemSubclassEntry {
 	// Armor subclasses only: SurfaceType id describing what this armor sounds like when
 	// struck. Overrides the wearer's body material. 0 = no override.
 	optional uint32 hit_material = 14;
+
+	// Weapon subclasses only: yards added to the wielder's own auto-attack melee reach while a weapon
+	// of this subclass is in the main hand (e.g. spears). Does not change the wielder's reach as a
+	// target. 0 = no bonus.
+	optional float melee_reach_bonus = 15 [default = 0];
 }
 
 message ItemSubclasses {

@@ -696,6 +696,21 @@ namespace mmo
 			return false;
 		}
 
+		// ProcOncePerCast: a multi-target spell raises one proc event per target hit, but the aura
+		// gets a single attempt per cast (recorded even if the roll below fails).
+		if (m_spell.attributes_size() > 1 && (m_spell.attributes(1) & spell_attributes_b::ProcOncePerCast) != 0)
+		{
+			const uint64 castSerial = m_owner.GetCurrentCastSerial();
+			if (castSerial != 0)
+			{
+				if (castSerial == m_lastProcCastSerial)
+				{
+					return false;
+				}
+				m_lastProcCastSerial = castSerial;
+			}
+		}
+
 		// Random roll (0-100)
 		std::uniform_real_distribution<float> distribution(0.0f, 100.0f);
 		const float roll = distribution(randomGenerator);
