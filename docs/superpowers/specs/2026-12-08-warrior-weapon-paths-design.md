@@ -335,6 +335,106 @@ are the builder's job, subject to the rules above. Existing talents are reused w
   effects.
 - Capstone: Last Stand.
 
+### As built (2026-12-09)
+
+Source of truth: the WARRIOR block in `tools/talent_trees/author_talent_trees.py`; checks in
+`tools/tests/test_talent_trees.py` and `src/tests/game_server_tests/warrior_paths_test.cpp`
+(`[warrior_paths]`, loads the real `data/editor` data and skips where it is missing, for
+example on the Linux gate).
+
+**Layout.** Four paths of the existing 9-slot pattern, in angle order upper left, upper right,
+lower right, lower left: Spear, Two-Hander, Dual Wield, Bulwark. No hub nodes. 36 talents, no
+placeholders. Locale keys `TALENT_PATH_SPEAR`, `TALENT_PATH_ARMS` (Two-Hander),
+`TALENT_PATH_BATTLE` (Dual Wield, orange accent), `TALENT_PATH_PROTECTION` (Bulwark).
+
+**Weapon masks** (every rank and extra spell of a path carries its requirement; Weapon Mastery's
+sub-passives keep their own subclass masks):
+
+| Path | Item class | Subclass mask |
+|---|---|---|
+| Spear | 1 | `1 << 28` |
+| Two-Hander | 1 | `0x54` (two-handed axe, mace, sword) |
+| Dual Wield | 1 | `0xAA` plus RequiresOffhandWeapon (attr b `0x1000`) |
+| Bulwark | 2 | `0x200` (shield) |
+
+**Spear** (icons: Nature, green): Momentum 249 (spells 1128-1130, buff 1131, proc on auto
+attack, stacks attack speed, ScaleWithStacks); Thundering Charge 36 (213); Spear Whirl 250
+(1132, area around the caster, radius extended by reach); Impale 251 (1133, LineEnemy);
+Spear Mastery 252 (1134); Whirling Momentum 253 (1135, ProcOncePerCast); Keen Point 254 (1136);
+Battle Rhythm 255 (1137); capstone Spear Storm 256 (1138, damage +10% per Momentum stack,
+does not consume stacks).
+
+**Two-Hander** (BloodCombat, red): Jagged Edge, Lingering Wounds, Open Veins, Battle Trance
+(moved from Warcry), Headsman, Cleave 209; Shatter Armor 257 (1139, debuff Shattered Armor 1140,
+-3% armor, 5 stacks, ScaleWithStacks, ModResistancePct); Weapon Mastery 258 (1141, subs: axe
+1142 crit +5, sword 1143/1144 extra attack 8% with 3 s cooldown, mace 1145/1146 stun 1.5 s
+6% with 10 s cooldown); Earthsplitter 259 (1147, LineEnemy ground slam).
+
+**Dual Wield** (Fire, orange): Boiling Blood 129, Frenzy 260 (1148/1149, off-hand hits give
++2/+4 rage via energize 1150/1151, plus +5/+10% damage while rage is 50 or more,
+ModDamageDonePctAbovePower), Economy of Motion 8, Honed Steel 33, Twin Strike 261 (1152, two
+WeaponPercentDamage 70% effects, main and off-hand), Ambidexterity 262 (1153, +15% crit on
+Twin Strike), Voice of the Warhost 131, Wounded Pride 134 (real: crit taken gives +15% damage
+for 8 s, buff 1154), capstone Berserker's Oath 135.
+
+**Bulwark** (Frost, blue): the existing talents (Ironhide, Unyielding Glare, Shield Discipline,
+Battle Hardened, Read the Blade, Hold the Line, capstone Last Stand 205) now require a shield.
+The placeholders became real: Iron Answer 127/1112 (dodge or block triggers a 75% weapon
+counterattack 1155, 4 s internal cooldown, threat multiplier 3.0) and Mirrored Shield 128/1113
+(active, 10 rage, 45 s cooldown, 4 s of immunity to all magic schools).
+
+**Retired.** Talents 37, 123, 124, 130, 133 are gone; their rank spells (1104, 1105, 215, 1121,
+1125) are in `RETIRED_RANK_SPELLS` and neutered. Battlecry, Demoralizing Shout and Shield Slam
+stay on the trainer (Shield Slam now needs a shield).
+
+**Rollout.** Migration `data/realm/updates/20261209_1_reset_warrior_talents.sql` deletes all
+Warrior (class 1) rows from `character_talents`, so every warrior gets the points refunded; the
+history INSERT is in `realm_db_schema_full.sql`.
+
+**Engine additions** (all additive; no packet or protocol change):
+- `ScaleWithStacks`: spell attribute b `1 << 14`; the aura's effect magnitude scales with the
+  stack count (Momentum, Shattered Armor).
+- Armor aura modifiers (flat and percent) now also apply to creatures.
+- Aura type `ModMeleeCritChance` = 48 and `ModDamageDonePctAbovePower` = 49 (misc a = power
+  type, misc b = threshold), appended after `DrainVigor` 47.
+- Target type `LineEnemy` = 20: enemies on a line along the caster's facing, nearest first,
+  capped by `maxtargets`.
+- Off-hand weapon damage: `WeaponPercentDamage` with miscvaluea 1 uses the off-hand weapon;
+  a broken off-hand deals nothing.
+- A talent's `TriggerSpell` sub-auras are removed together with the talent.
+- `DamageImmunity` miscvaluea is a school mask (bit = school); 0 keeps the old behaviour of
+  the spell's own school. The spell editor has a "School Mask" field.
+
+**User decisions during execution.**
+- One icon family per path, every node and extra spell: Spear `T_Icon_Nature` (green),
+  Two-Hander `T_Icon_BloodCombat` (red), Dual Wield `T_Icon_Fire` (orange), Bulwark
+  `T_Icon_Frost` (blue). No two talent nodes share an icon. Last Stand got a round shield icon
+  of its own ("Bulwark braucht ein anderes Icon").
+- German text of the whole Warrior tab uses Ihr/Euch/Euer.
+- Spear audio-visuals (task 13): visualizations 158 Spear Whirl, 159 Impale, 160 Spear Storm,
+  161 Momentum (new comet-arc sprite `Particle_Sweep`); sounds 454-457 with the "balanced"
+  mixes for Whirl, Impale and Storm, and the "soft" mix for Momentum (it procs often). See
+  `docs/warrior_spell_visuals.md`.
+
+**Deviations from the plan.**
+- Mirrored Shield is magic immunity for 4 s, not a spell reflect (no reflect mechanic exists).
+- Whirling Momentum hangs off Spear Whirl: Thundering Charge sits in slot A2 and Spear Whirl
+  in A3, swapped from the first slot table.
+
+**Follow-ups.**
+- Dedicated visuals and animations: Earthsplitter reuses Cleave's visualization (37), Twin
+  Strike reuses Scout's Twin Slash (103); Impale's impact effect only shows on the explicit
+  target, not on all line targets.
+- Thrust and spin animations: no rig has such clips and the Orc rigs barely animate.
+- Look at the spear visual and sound timing in the client; delays are estimates, not tuned.
+- Dual-wield off-hand auto-attack still swings with a broken off-hand: `HasOffhandWeapon`
+  counts broken weapons (game_unit_s.cpp, auto-attack and miss penalty).
+- Unyielding Glare does not raise Iron Answer's threat, because the counterattack has no
+  family flag.
+- `DamageImmunity` has no shift range guard for the school mask, and the editor takes it as a
+  decimal value rather than a hex mask.
+- The `[warrior_paths]` tests need `data/editor` and skip on the Linux gate.
+
 ## Order of work
 
 1. Part 1 (engine). Parts 2 and 3 depend on its data semantics.
