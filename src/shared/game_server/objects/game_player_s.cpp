@@ -439,7 +439,7 @@ namespace mmo
 	const proto::ItemEntry* GamePlayerS::GetUsableEquippedEntry(const uint8 equipmentSlot) const
 	{
 		const auto item = m_inventory.GetItemAtSlot(InventorySlot::FromRelative(player_inventory_slots::Bag_0, equipmentSlot).GetAbsolute());
-		if (!item)
+		if (!item || item->IsBroken())
 		{
 			return nullptr;
 		}

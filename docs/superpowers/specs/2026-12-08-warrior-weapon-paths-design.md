@@ -112,6 +112,13 @@ bought, and later crafted (a future blacksmithing profession).
   because a one-hander plus a shield would also match. Add a spell attribute flag
   *RequiresOffhandWeapon*: the off-hand slot must hold a weapon (item class Weapon).
 - Masks must be written with this project's subclass ids (`item_subclasses.data`), not WoW ids.
+- **A broken item counts as not equipped** (user ruling 2026-12-09). An item with durability 0
+  (and max durability > 0) satisfies no weapon requirement, exactly like an item the player lacks
+  the proficiency for: weapon-bound buffs and the player's weapon-bound debuffs are removed,
+  weapon-bound passives are suspended (no procs), bound spells cannot be cast, and the spear reach
+  bonus does not apply. Repairing it restores all of this (repair reapplies the item's stats, which
+  arms the revalidation). Code that later lowers durability to 0 on an equipped item must call
+  `ApplyItemStats(item, false)` right before, so the revalidation runs.
 
 ### Enforcement points
 

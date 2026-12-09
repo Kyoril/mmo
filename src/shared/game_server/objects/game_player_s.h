@@ -267,15 +267,19 @@ namespace mmo
 
 		/// Gets the item entry equipped in an equipment slot, if the player may use it.
 		/// @param equipmentSlot A slot of player_equipment_slots (e.g. Mainhand, Offhand).
-		/// @return The entry, or nullptr if the slot is empty or the player lacks the item's required proficiency.
-		/// @note Durability is ignored on purpose: a broken weapon still satisfies weapon requirements.
+		/// @return The entry, or nullptr if the slot is empty, the item is broken (durability 0) or the player
+		///         lacks the item's required proficiency.
+		/// @note A broken item counts as not equipped: it satisfies no weapon requirement and gives no reach bonus.
+		///       Code that drops an equipped item's durability to 0 must call ApplyItemStats(item, false) right
+		///       before it does (as Inventory::RepairItem calls ApplyItemStats(item, true) after repairing), which
+		///       arms the deferred weapon revalidation that removes or suspends weapon-bound auras.
 		const proto::ItemEntry* GetUsableEquippedEntry(uint8 equipmentSlot) const;
 
 		/// Gets the auto-attack reach: the melee reach plus the main hand weapon subclass' melee_reach_bonus.
 		float GetMeleeAttackReach() const override;
 
 		/// Checks the equipped main hand and off hand items against a spell's weapon requirement.
-		/// Items the player lacks the proficiency for count as not equipped.
+		/// Broken items and items the player lacks the proficiency for count as not equipped.
 		/// @param spell The spell to check.
 		/// @return True if the spell has no weapon requirement or the equipment satisfies it.
 		bool MeetsWeaponRequirement(const proto::SpellEntry& spell) const;

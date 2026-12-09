@@ -126,6 +126,7 @@ namespace
 		WeaponCastFixture()
 		{
 			spearItem = weapon_tests::AddEquipItem(project, 1500, weapon_tests::ClassWeapon, weapon_tests::SubSpear, weapon_tests::SpearProficiency);
+			spearItem->set_durability(50);
 
 			auto* strike = project.spells.add(SpearStrikeId);
 			strike->set_name("Spear Strike");
@@ -150,8 +151,29 @@ namespace
 			passiveEffect->set_targeta(spell_effect_targets::Caster);
 		}
 
+		/// Gives the player the spear proficiency, equips the spear in the main hand and breaks it (durability 0).
+		void EquipBrokenSpear(GamePlayerS& player)
+		{
+			player.AddProficiency(weapon_tests::SpearProficiency);
+			weapon_tests::Equip(player, project, *spearItem, player_equipment_slots::Mainhand);
+			const auto item = player.GetInventory().GetItemAtSlot(InventorySlot::FromRelative(player_inventory_slots::Bag_0, player_equipment_slots::Mainhand).GetAbsolute());
+			REQUIRE(item);
+			item->Set<uint32>(object_fields::Durability, 0);
+			REQUIRE(item->IsBroken());
+		}
+
 		proto::ItemEntry* spearItem = nullptr;
 	};
+}
+
+TEST_CASE_METHOD(WeaponCastFixture, "A broken weapon does not meet the weapon requirement", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	player->AddSpell(SpearStrikeId);
+	EquipBrokenSpear(*player);
+
+	CHECK_FALSE(player->MeetsWeaponRequirement(*project.spells.getById(SpearStrikeId)));
+	CHECK(CastAt(*player, SpearStrikeId, nullptr) == spell_cast_result::FailedEquippedItemRequirement);
 }
 
 TEST_CASE_METHOD(WeaponCastFixture, "An active spell requiring a spear fails without one", "[weapon_req]")
@@ -287,6 +309,14 @@ TEST_CASE_METHOD(WeaponReachFixture, "A spear without proficiency adds no reach"
 {
 	const auto player = SpawnPlayer(4);
 	weapon_tests::Equip(*player, project, *spearItem, player_equipment_slots::Mainhand);
+
+	CHECK(player->GetMeleeAttackReach() == Approx(player->GetMeleeReach()));
+}
+
+TEST_CASE_METHOD(WeaponReachFixture, "A broken spear gives no reach bonus", "[weapon_req]")
+{
+	const auto player = SpawnPlayer(4);
+	EquipBrokenSpear(*player);
 
 	CHECK(player->GetMeleeAttackReach() == Approx(player->GetMeleeReach()));
 }

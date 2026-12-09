@@ -34,6 +34,7 @@ namespace
 		WeaponBoundAuraFixture()
 		{
 			spearA = weapon_tests::AddEquipItem(project, SpearAId, weapon_tests::ClassWeapon, weapon_tests::SubSpear, weapon_tests::SpearProficiency);
+			spearA->set_durability(50);
 			spearB = weapon_tests::AddEquipItem(project, SpearBId, weapon_tests::ClassWeapon, weapon_tests::SubSpear, weapon_tests::SpearProficiency);
 			sword = weapon_tests::AddEquipItem(project, SwordId, weapon_tests::ClassWeapon, weapon_tests::SubTwoHandSword);
 
@@ -109,6 +110,16 @@ namespace
 		static uint16 MainhandSlot()
 		{
 			return InventorySlot::FromRelative(player_inventory_slots::Bag_0, player_equipment_slots::Mainhand).GetAbsolute();
+		}
+
+		/// Breaks the main hand item the way durability-loss code would: remove its stats, then drop durability to 0.
+		static void BreakMainhand(GamePlayerS& player)
+		{
+			const auto item = player.GetInventory().GetItemAtSlot(MainhandSlot());
+			REQUIRE(item);
+			player.ApplyItemStats(*item, false);
+			item->Set<uint32>(object_fields::Durability, 0);
+			REQUIRE(item->IsBroken());
 		}
 
 		static const AuraContainer* FindAura(const GameUnitS& unit, const uint32 spellId)
@@ -387,4 +398,38 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "Momentum-style stacking refreshes dura
 	CHECK(momentum->GetStackCount() == 5);
 	CHECK(momentum->GetRemainingTime() > remainingBefore);
 	CHECK(momentum->GetRemainingTime() > AuraDuration - 1000);
+}
+
+TEST_CASE_METHOD(WeaponBoundAuraFixture, "A broken weapon removes weapon-bound auras on revalidation", "[weapon_req]")
+{
+	const auto player = SpawnArmedPlayer(*spearA);
+	player->AddSpell(SpearPassiveId);
+	ApplyFrom(*player, *player, SpearBuffId);
+	const AuraContainer* passive = FindAura(*player, SpearPassiveId);
+	REQUIRE(passive);
+	REQUIRE(passive->IsApplied());
+	REQUIRE(player->HasAuraSpell(SpearBuffId));
+
+	BreakMainhand(*player);
+
+	CHECK(RunUntil([&] { return !player->HasAuraSpell(SpearBuffId); }, std::chrono::milliseconds(500)));
+	CHECK(FindAura(*player, SpearPassiveId) == passive);
+	CHECK_FALSE(passive->IsApplied());
+}
+
+TEST_CASE_METHOD(WeaponBoundAuraFixture, "Repairing a broken weapon restores weapon-bound passives", "[weapon_req]")
+{
+	const auto player = SpawnArmedPlayer(*spearA);
+	player->AddSpell(SpearPassiveId);
+	const AuraContainer* passive = FindAura(*player, SpearPassiveId);
+	REQUIRE(passive);
+
+	BreakMainhand(*player);
+	REQUIRE(RunUntil([&] { return !passive->IsApplied(); }, std::chrono::milliseconds(500)));
+	REQUIRE_FALSE(player->MeetsWeaponRequirement(*project.spells.getById(SpearPassiveId)));
+
+	player->GetInventory().RepairItem(MainhandSlot());
+
+	CHECK(RunUntil([&] { return passive->IsApplied(); }, std::chrono::milliseconds(500)));
+	CHECK(player->MeetsWeaponRequirement(*project.spells.getById(SpearPassiveId)));
 }
