@@ -2104,6 +2104,11 @@ public:
 		/// @returns A multiplicative factor where 1.10 means +10% damage taken.
 		float GetIncomingDamageTakenMultiplier(const GameUnitS* attacker, SpellDmgClass dmgClass) const;
 
+		/// Gets the outgoing melee damage multiplier from ModDamageDonePctAbovePower auras, evaluated against
+		/// this unit's current power. Every melee damage path (auto-attacks and weapon techniques) applies it.
+		/// @returns A multiplicative factor where 1.10 means +10% damage done.
+		float GetPowerThresholdDamageMultiplier() const;
+
 		/// Called when the main-hand attack swing timer expires.
 		void OnAttackSwing();
 

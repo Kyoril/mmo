@@ -204,6 +204,12 @@ namespace mmo
 			/// techniques. Basepoints are percentage points (5 = +5%).
 			ModMeleeCritChance = 48,
 
+			/// Raises the owner's outgoing melee damage (auto-attacks and weapon techniques) by a
+			/// percentage while one of its powers is at or above a threshold. Basepoints are the
+			/// percentage (10 = +10%), miscvaluea the power type (spell.h power_type), miscvalueb the
+			/// threshold. Evaluated when damage is dealt, so it follows the power with no state.
+			ModDamageDonePctAbovePower = 49,
+
 			// Add new aura types HERE (append only — never insert above an existing entry).
 
 			Count_,

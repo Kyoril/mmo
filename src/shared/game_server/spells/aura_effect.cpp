@@ -167,6 +167,7 @@ namespace mmo
 			{ AuraType::PreventAuraApplication, [](AuraEffect& self, bool apply){ self.HandlePreventAuraApplication(apply); } },
 			{ AuraType::DrainVigor,         [](AuraEffect& self, bool apply){ self.HandleDrainVigor(apply); } },
 			{ AuraType::ModMeleeCritChance, [](AuraEffect& self, bool apply){ self.HandleModMeleeCritChance(apply); } },
+			{ AuraType::ModDamageDonePctAbovePower, [](AuraEffect& self, bool apply){ self.HandleModDamageDonePctAbovePower(apply); } },
 			{ AuraType::PeriodicTriggerSpell,  [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
 			{ AuraType::PeriodicHeal,          [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
 			{ AuraType::PeriodicEnergize,      [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
@@ -609,6 +610,11 @@ namespace mmo
 	{
 		// Base points are percentage points added to the owner's melee crit chance.
 		m_container.GetOwner().ModifyMeleeCritChanceBonus(static_cast<float>(GetBasePoints()), apply);
+	}
+
+	void AuraEffect::HandleModDamageDonePctAbovePower(const bool /*apply*/) const
+	{
+		// Evaluated dynamically when damage is dealt, so it can compare the owner's power at that moment.
 	}
 
 	void AuraEffect::HandleModHealthRegenPercent(const bool apply) const

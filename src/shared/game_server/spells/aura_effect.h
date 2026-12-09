@@ -153,6 +153,10 @@ namespace mmo
 
 		void HandleModMeleeCritChance(bool apply) const;
 
+		/// Does nothing: ModDamageDonePctAbovePower is evaluated when damage is dealt
+		/// (GameUnitS::GetPowerThresholdDamageMultiplier).
+		void HandleModDamageDonePctAbovePower(bool apply) const;
+
 		/// Adds the base points as percentage points to the owner's casting mana regeneration share.
 		void HandleModCastingManaRegenPercent(bool apply) const;
 		void HandleModCastingSpeedPct(bool apply) const;

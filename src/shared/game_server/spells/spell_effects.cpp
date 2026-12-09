@@ -1738,6 +1738,7 @@ namespace mmo
 
 				// Apply damage mod
 				totalDamage = executer.CalculateModifiedValue(unit_mods::Damage, totalDamage);
+				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier());
 
 				// LeftSwing flags the swing as an off-hand attack so the client can react accordingly.
 				uint32 hitInfo = isOffhandSwing ? hit_info::LeftSwing : hit_info::NormalSwing;
@@ -1934,6 +1935,7 @@ namespace mmo
 
 				// Apply damage mod
 				totalDamage = executer.CalculateModifiedValue(unit_mods::Damage, totalDamage);
+				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier());
 
 				// Physical damage is reduced by armor
 				if (school == spell_school::Normal)

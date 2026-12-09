@@ -4372,6 +4372,41 @@ namespace mmo
 		return std::max(multiplier, 0.0f);
 	}
 
+	float GameUnitS::GetPowerThresholdDamageMultiplier() const
+	{
+		// Bonuses from several auras add up (two +10% auras are +20%, not +21%).
+		float bonusPct = 0.0f;
+
+		for (const auto& aura : m_auras)
+		{
+			if (!aura || !aura->IsApplied())
+			{
+				continue;
+			}
+
+			for (const auto& effect : aura->GetAuraEffects())
+			{
+				if (!effect || effect->GetType() != aura_type::ModDamageDonePctAbovePower)
+				{
+					continue;
+				}
+
+				const int32 powerType = effect->GetEffect().miscvaluea();
+				if (powerType < 0 || powerType >= static_cast<int32>(power_type::Count_) || powerType == power_type::Health)
+				{
+					continue;
+				}
+
+				if (Get<int32>(object_fields::Mana + powerType) >= effect->GetEffect().miscvalueb())
+				{
+					bonusPct += static_cast<float>(effect->GetBasePoints());
+				}
+			}
+		}
+
+		return std::max(1.0f + bonusPct / 100.0f, 0.0f);
+	}
+
 	void GameUnitS::OnDespawnTimer()
 	{
 		if (m_worldInstance)
@@ -4685,6 +4720,7 @@ namespace mmo
 
 		// Apply damage mods
 		rawDamage = CalculateModifiedValue(unit_mods::Damage, rawDamage);
+		rawDamage *= GetPowerThresholdDamageMultiplier();
 
 		uint32 totalDamage = static_cast<uint32>(rawDamage);
 
