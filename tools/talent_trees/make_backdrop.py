@@ -2,11 +2,13 @@
 """
 Render the talent constellation backdrop (tier rings, path dividers, star dust) to HTEX.
 
-    py tools/talent_trees/make_backdrop.py
+    py tools/talent_trees/make_backdrop.py              # three-path tabs
+    py tools/talent_trees/make_backdrop.py --paths 4    # four-path tabs
 
-The texture is centered on the talent tab hub and covers BACKDROP_RADIUS * STRETCH canvas
-units to the left and right and BACKDROP_RADIUS up and down; TalentFrame.lua places it with
-the same constants. The ring radii, path angles and stretch come from author_talent_trees.py,
+There is one texture per path count (BACKDROP_TEXTURES); TalentFrame.lua picks it by the number
+of path labels of the tab. The texture is centered on the talent tab hub and covers
+BACKDROP_RADIUS * STRETCH canvas units to the left and right and BACKDROP_RADIUS up and down;
+TalentFrame.lua places it with the same constants. The ring radii, path angles and stretch come from author_talent_trees.py,
 so the rings run exactly through the talent nodes. The art is neutral (white / warm gold) so
 every class can share it; path colors come from the links.
 
@@ -14,6 +16,7 @@ The texture is 2:1 while the covered area is STRETCH:1, so the image is drawn in
 with separate x/y pixel scales: dots and line widths are compensated and look round in game.
 """
 
+import argparse
 import math
 import random
 import subprocess
@@ -25,16 +28,29 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from author_talent_trees import PATH_ANGLES, SLOTS, STRETCH  # noqa: E402
+from author_talent_trees import BACKDROP_RADIUS, SLOTS, STRETCH, layout  # noqa: E402
 
-BACKDROP_RADIUS = 860          # canvas units covered vertically from the hub to the edge
 WIDTH, HEIGHT = 2048, 1024     # final texture size in pixels
 SUPERSAMPLE = 3
-OUTPUT = ROOT / "data/client/Interface/GameUI/TalentConstellation.htex"
+# path count -> texture (data/client relative); TalentFrame.lua uses the same paths.
+BACKDROP_TEXTURES = {
+    3: "Interface/GameUI/TalentConstellation.htex",
+    4: "Interface/GameUI/TalentConstellationFourPaths.htex",
+}
 IMPORTER = ROOT / ".agents/skills/mmo-spell-designer/scripts/import_spell_icon.py"
 
 
-def render():
+def divider_angles(path_angles):
+    """Angles halfway from each path to its clockwise neighbour, in path order."""
+    dividers = []
+    for angle in path_angles:
+        gap = min((other - angle) % 360 for other in path_angles if other != angle)
+        dividers.append(angle + gap / 2)
+    return dividers
+
+
+def render(path_count=3):
+    _, path_angles = layout(path_count)
     big_w, big_h = WIDTH * SUPERSAMPLE, HEIGHT * SUPERSAMPLE
     scale_x = big_w / (2.0 * BACKDROP_RADIUS * STRETCH)   # pixels per canvas unit
     scale_y = big_h / (2.0 * BACKDROP_RADIUS)
@@ -72,9 +88,9 @@ def render():
         draw.ellipse([x - rx, y - ry, x + rx, y + ry], fill=(255, 244, 220, rng.randint(40, 120)))
 
     # Dividers between the paths, dashed, from just outside the hub to the outer ring.
-    for path_angle in PATH_ANGLES:
+    for divider in divider_angles(path_angles):
         for start in range(160, 760, 32):
-            draw.line([point(start, path_angle + 60), point(start + 17, path_angle + 60)],
+            draw.line([point(start, divider), point(start + 17, divider)],
                       fill=(220, 200, 160, 70), width=int(2.4 * scale_y))
 
     # Tier rings through the talent nodes: a faint wide band under a crisp thin line.
@@ -84,7 +100,7 @@ def render():
         draw.ellipse(ellipse_box(ring), outline=(240, 214, 160, 120 - index * 14), width=int(2.6 * scale_y))
 
     # Small diamonds where each path crosses each ring.
-    for path_angle in PATH_ANGLES:
+    for path_angle in path_angles:
         for ring in ring_radii:
             x, y = point(ring, path_angle)
             dx, dy = 9 * scale_x, 9 * scale_y
@@ -94,15 +110,19 @@ def render():
 
 
 def main():
-    image = render()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--paths", type=int, choices=sorted(BACKDROP_TEXTURES), default=3)
+    args = parser.parse_args()
+    output = ROOT / "data/client" / BACKDROP_TEXTURES[args.paths]
+    image = render(args.paths)
     with tempfile.TemporaryDirectory(prefix="talent_backdrop_") as tmp:
-        png = Path(tmp) / "TalentConstellation.png"
+        png = Path(tmp) / f"{output.stem}.png"
         image.save(png)
-        preview = ROOT / "generated/talent_trees/TalentConstellation.png"
+        preview = ROOT / f"generated/talent_trees/{output.stem}.png"
         preview.parent.mkdir(parents=True, exist_ok=True)
         image.save(preview)
-        subprocess.run([sys.executable, str(IMPORTER), "--format", "dxt5", str(png), str(OUTPUT)], check=True)
-    print(f"wrote {OUTPUT}")
+        subprocess.run([sys.executable, str(IMPORTER), "--format", "dxt5", str(png), str(output)], check=True)
+    print(f"wrote {output}")
 
 
 if __name__ == "__main__":

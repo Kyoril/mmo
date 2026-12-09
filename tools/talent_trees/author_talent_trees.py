@@ -9,8 +9,8 @@ Author the constellation talent trees of every class (talents, talent tabs and t
 Idempotent: re-running rewrites the same talent and spell ids. ClientDB receives a byte copy
 of the editor blobs, exactly what mmo_edit's ExportToClient does, so the two cannot drift.
 
-Layout: each class tab has a hub (the class emblem) and three paths 120 degrees apart. Every
-path has nine nodes on four rings (see SLOTS): three roots on the inner ring connected to the
+Layout: each class tab has a hub (the class emblem) and three paths 120 degrees apart, or four
+paths on the diagonals around a raised hub (see LAYOUTS). Every path has nine nodes on four rings (see SLOTS): three roots on the inner ring connected to the
 hub, two flank nodes plus the spine node on the second ring, two flank nodes on the third and
 the capstone on the outer ring. A capstone costs 6 of the 9 talent points a class earns, so
 a player completes one path and dips into a second.
@@ -101,7 +101,6 @@ DE, EN, FR, RU = 1, 2, 3, 4
 
 # --- Layout ------------------------------------------------------------------------------------
 CANVAS_W, CANVAS_H = 2300, 1420
-HUB = (1150, 900)
 # The talent window is about twice as wide as high, so the rings are ellipses: horizontal
 # distances are stretched by this factor. It also gives the two lower paths, which run mostly
 # sideways, the room they need.
@@ -119,19 +118,49 @@ SLOTS = {
     "C2": (570, 16, 4, 0.80, "B2", 2),
     "CAP": (720, 0, 5, 1.20, "M", 3),
 }
-PATH_ANGLES = (-90, 150, 30)    # top, lower left, lower right (screen space, y down)
-# Path labels sit just outside their capstone: above it for the top path, below it otherwise.
+# Three paths: top, lower left, lower right (screen space, y down) around a hub below the
+# canvas center, so the long top path and the two short lower ones share the height.
+HUB = (1150, 900)
+PATH_ANGLES = (-90, 150, 30)
+# Four paths: upper left, upper right, lower right, lower left (clockwise) around the canvas
+# center. 47 degrees off the horizontal instead of 45 because the stretch already spreads the
+# upper and lower pairs apart, while neighbours beside the hub are separated vertically only.
+HUB_FOUR = (1150, 710)
+PATH_ANGLES_FOUR = (-133, -47, 47, 133)
+# path count -> (hub, path angles in path order)
+LAYOUTS = {3: (HUB, PATH_ANGLES), 4: (HUB_FOUR, PATH_ANGLES_FOUR)}
+# Canvas units the backdrop texture covers vertically from the hub to its edge (make_backdrop.py,
+# TalentFrame.lua); nodes stay inside this ellipse.
+BACKDROP_RADIUS = 860
+# Node, hub and label sizes in canvas units at node scale 1 (TalentFrame.lua).
+NODE_SIZE, HUB_SIZE = 128, 190
+LABEL_WIDTH, LABEL_HEIGHT = 420, 60
+# Path labels sit just outside their capstone: above it for upper paths, below it otherwise.
 LABEL_GAP = 125
 
 
-def polar(radius, degrees):
+def layout(path_count):
+    _require(path_count in LAYOUTS, f"no talent layout for {path_count} paths")
+    return LAYOUTS[path_count]
+
+
+def polar(radius, degrees, hub=HUB):
     rad = math.radians(degrees)
-    return round(HUB[0] + radius * math.cos(rad) * STRETCH), round(HUB[1] + radius * math.sin(rad))
+    return round(hub[0] + radius * math.cos(rad) * STRETCH), round(hub[1] + radius * math.sin(rad))
 
 
-def label_position(angle):
-    x, y = polar(SLOTS["CAP"][0], angle)
+def label_position(angle, hub=HUB):
+    x, y = polar(SLOTS["CAP"][0], angle, hub)
     return x, y - LABEL_GAP if math.sin(math.radians(angle)) < 0 else y + LABEL_GAP
+
+
+def layout_nodes(path_count):
+    """Yields (path index, slot, x, y, node scale) of every node of a tab with that many paths."""
+    hub, angles = layout(path_count)
+    for path_index, angle in enumerate(angles):
+        for slot, (radius, offset, _, scale, _, _) in SLOTS.items():
+            x, y = polar(radius, angle + offset, hub)
+            yield path_index, slot, x, y, scale
 
 
 # --- Spell builders ----------------------------------------------------------------------------
@@ -1576,15 +1605,16 @@ def build(spells, talents, tabs):
         tab.icon = ICONS + cls["icon"]
         tab.canvas_width, tab.canvas_height = CANVAS_W, CANVAS_H
         tab.initial_zoom = 0.95
-        tab.hub_x, tab.hub_y = HUB
+        hub, angles = layout(len(cls["paths"]))
+        tab.hub_x, tab.hub_y = hub
         del tab.labels[:]
 
         for path_index, (label_key, label_texts, color, slots) in enumerate(cls["paths"]):
             _require(set(slots) == set(SLOTS), f"{label_key}: slots {sorted(slots)}")
-            angle = PATH_ANGLES[path_index]
+            angle = angles[path_index]
             label = tab.labels.add()
             label.text = label_key
-            label.x, label.y = label_position(angle)
+            label.x, label.y = label_position(angle, hub)
             label.color = color
             labels[label_key] = label_texts
 
@@ -1599,7 +1629,7 @@ def build(spells, talents, tabs):
                 entry.tab = cls["tab_id"]
                 entry.row = tier
                 entry.column = path_index
-                entry.position_x, entry.position_y = polar(radius, angle + offset)
+                entry.position_x, entry.position_y = polar(radius, angle + offset, hub)
                 entry.required_points = required
                 entry.node_scale = scale
                 entry.placeholder = node["placeholder"]
@@ -1735,7 +1765,7 @@ def summary(spells):
     lines = []
     for cls in CLASSES:
         real = sum(1 for _, _, _, s in cls["paths"] for n in s.values() if not n["placeholder"])
-        lines.append(f"\n## {cls['icon'][8:-5]} ({real} real / {27 - real} placeholder)")
+        lines.append(f"\n## {cls['icon'][8:-5]} ({real} real / {9 * len(cls['paths']) - real} placeholder)")
         for label_key, texts, _, slots in cls["paths"]:
             lines.append(f"\n**{texts[1]}**")
             for slot in SLOTS:

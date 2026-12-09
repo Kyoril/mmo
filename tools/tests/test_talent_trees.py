@@ -5,14 +5,17 @@ Guards the constellation talent trees authored by tools/talent_trees/author_tale
 * The live data is exactly what the authoring script produces (a re-run changes nothing), so
   a hand edit in mmo_edit that the script would revert shows up here instead of being lost.
 * ClientDB mirrors the editor blobs for talents, talent tabs and spells.
-* Every class tab is a hub with three labeled paths of nine talents, prerequisites stay
-  inside the tab, no real talent sits behind a placeholder, and a capstone costs six points.
+* Every class tab is a hub with three or four labeled paths of nine talents, prerequisites
+  stay inside the tab, no real talent sits behind a placeholder, and a capstone costs six points.
+* The three- and four-path layouts keep nodes apart, inside the backdrop and the canvas, and
+  keep labels clear of nodes.
 * Placeholders carry a spell without effects; real talents carry working spells.
 * The path labels and the "Coming soon" string exist in all four locales.
 
 Skips rather than fails when protoc or the data submodules are unavailable.
 """
 
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -52,17 +55,60 @@ class TalentTreesTest(unittest.TestCase):
             self.assertEqual(self.att.client_path(name).read_bytes(), self.att.editor_path(name).read_bytes(),
                              f"ClientDB/{name}.data drifted from the editor")
 
-    def test_every_class_tab_is_a_hub_with_three_labeled_paths(self):
+    def test_every_class_tab_is_a_hub_with_its_labeled_paths(self):
+        classes_by_tab = {cls_def["tab_id"]: cls_def for cls_def in self.att.CLASSES}
         for tab in self.tabs.entry:
             if tab.id not in self.class_tabs:
                 continue
-            self.assertEqual((tab.hub_x, tab.hub_y), self.att.HUB, tab.name)
-            self.assertEqual(len(tab.labels), 3, tab.name)
+            path_count = len(classes_by_tab[tab.id]["paths"])
+            self.assertIn(path_count, (3, 4), tab.name)
+            hub, _ = self.att.layout(path_count)
+            self.assertEqual((tab.hub_x, tab.hub_y), hub, tab.name)
+            self.assertEqual(len(tab.labels), path_count, tab.name)
             self.assertTrue((ROOT / "data/client" / tab.icon).is_file(), f"{tab.name}: missing emblem {tab.icon}")
             talents = [t for t in self.talents.entry if t.tab == tab.id]
-            self.assertEqual(len(talents), 27, tab.name)
+            self.assertEqual(len(talents), 9 * path_count, tab.name)
             roots = [t for t in talents if not t.prerequisites]
-            self.assertEqual(len(roots), 9, f"{tab.name}: three roots per path")
+            self.assertEqual(len(roots), 3 * path_count, f"{tab.name}: three roots per path")
+
+    def assert_layout_fits(self, name, hub, nodes, labels):
+        """nodes: (x, y, scale) talent centers; labels: (x, y) label centers."""
+        att = self.att
+        boxes = [(x, y, att.NODE_SIZE * scale) for x, y, scale in nodes] + [(hub[0], hub[1], att.HUB_SIZE)]
+        for index, (x, y, size) in enumerate(boxes):
+            for other_x, other_y, other_size in boxes[index + 1:]:
+                self.assertGreaterEqual(math.hypot(x - other_x, y - other_y), (size + other_size) / 2,
+                                        f"{name}: nodes at ({x}, {y}) and ({other_x}, {other_y}) overlap")
+            half = size / 2
+            reach_x = (abs(x - hub[0]) + half) / (att.BACKDROP_RADIUS * att.STRETCH)
+            reach_y = (abs(y - hub[1]) + half) / att.BACKDROP_RADIUS
+            self.assertLessEqual(reach_x ** 2 + reach_y ** 2, 1.0, f"{name}: node at ({x}, {y}) leaves the backdrop")
+            self.assertTrue(half <= x <= att.CANVAS_W - half and half <= y <= att.CANVAS_H - half,
+                            f"{name}: node at ({x}, {y}) leaves the canvas")
+        half_w, half_h = att.LABEL_WIDTH / 2, att.LABEL_HEIGHT / 2
+        for label_x, label_y in labels:
+            self.assertTrue(half_w <= label_x <= att.CANVAS_W - half_w and half_h <= label_y <= att.CANVAS_H - half_h,
+                            f"{name}: label at ({label_x}, {label_y}) leaves the canvas")
+            for x, y, size in boxes:
+                apart = abs(label_x - x) >= half_w + size / 2 or abs(label_y - y) >= half_h + size / 2
+                self.assertTrue(apart, f"{name}: label at ({label_x}, {label_y}) covers the node at ({x}, {y})")
+
+    def test_three_and_four_path_layouts_fit(self):
+        for path_count in (3, 4):
+            hub, angles = self.att.layout(path_count)
+            self.assertEqual(len(angles), path_count)
+            nodes = [(x, y, scale) for _, _, x, y, scale in self.att.layout_nodes(path_count)]
+            self.assertEqual(len(nodes), 9 * path_count)
+            labels = [self.att.label_position(angle, hub) for angle in angles]
+            self.assert_layout_fits(f"{path_count} paths", hub, nodes, labels)
+
+    def test_class_tabs_fit_their_layout(self):
+        for tab in self.tabs.entry:
+            if tab.id not in self.class_tabs:
+                continue
+            nodes = [(t.position_x, t.position_y, t.node_scale) for t in self.talents.entry if t.tab == tab.id]
+            labels = [(label.x, label.y) for label in tab.labels]
+            self.assert_layout_fits(tab.name, (tab.hub_x, tab.hub_y), nodes, labels)
 
     def test_prerequisites_stay_in_the_tab_and_never_hide_real_talents(self):
         for talent in self.talents.entry:
