@@ -21,6 +21,27 @@ TWO_HANDED_SWORD_SUBCLASS = 2
 SPEAR_PROFICIENCY = 15
 SPEARS_SPELL = 137
 WARRIOR_CLASS = 1
+DEDE_LOCALE = 1
+STAT_STAMINA = 64
+STAT_STRENGTH = 65
+SPEAR_MESHES = {
+    "Spear_01": "Models/Character/Items/Weapons/Spear_01.hmsh",
+    "Spear_Winged_01": "Models/Character/Items/Weapons/Spear_Winged_01.hmsh",
+    "Glaive_01": "Models/Character/Items/Weapons/Glaive_01.hmsh",
+}
+CLIENT_ROOT = ROOT / "data/client"
+
+# name, deDE, mesh, quality, itemlevel, requiredlevel, min, max, delay, (strength, stamina), bonding, buy, sell, durability
+SPEARS = [
+    ("Worn Spear", "Abgenutzter Speer", "Spear_01", 1, 0, 0, 2, 5, 2600, (0, 0), 0, 85, 7, 25),
+    ("Militia Spear", "Milizspeer", "Spear_01", 1, 3, 1, 3, 6, 2600, (0, 0), 0, 450, 45, 28),
+    ("Pikeman's Spear", "Pikenierspeer", "Spear_01", 1, 6, 3, 4, 8, 2600, (0, 0), 0, 520, 52, 30),
+    ("Ashwood Glaive", "Eschenholzglefe", "Glaive_01", 1, 6, 3, 5, 9, 2800, (0, 0), 0, 560, 56, 32),
+    ("Kingsroad Pike", "Königsstraßenpike", "Spear_01", 2, 11, 6, 12, 22, 2600, (2, 1), 2, 0, 600, 45),
+    ("Wingblade Spear", "Flügelklingenspeer", "Spear_Winged_01", 2, 12, 7, 13, 25, 2700, (2, 2), 2, 0, 640, 45),
+    ("Westwatch Halberd", "Westwacht-Hellebarde", "Glaive_01", 2, 13, 8, 15, 27, 2900, (3, 1), 2, 0, 680, 50),
+    ("Marrowpiercer", "Markdurchbohrer", "Spear_Winged_01", 3, 15, 10, 19, 35, 2800, (4, 3), 1, 3800, 760, 65),
+]
 
 
 def subprocess_errors():
@@ -38,6 +59,8 @@ class SpearItemsTest(unittest.TestCase):
             cls.modules = load_modules(ROOT)
             cls.subclasses = cls.load_editor("item_subclasses")
             cls.classes = cls.load_editor("classes")
+            cls.items = cls.load_editor("items")
+            cls.displays = cls.load_editor("item_displays")
         except (FileNotFoundError, OSError, SystemExit, ImportError, subprocess_errors()) as exc:
             raise unittest.SkipTest(f"data or protoc unavailable: {exc}")
 
@@ -51,9 +74,12 @@ class SpearItemsTest(unittest.TestCase):
 
     @classmethod
     def _load(cls, directory, name):
-        # The message holder is the CamelCase plural of the file name, e.g. item_subclasses -> ItemSubclasses.
-        holder = "".join(part.capitalize() for part in name.split("_"))
-        module = importlib.import_module(f"{name}_pb2")
+        # The message holder is the CamelCase plural of the file name (item_subclasses -> ItemSubclasses),
+        # except where the proto file is named differently from the data file.
+        module_name, holder = {
+            "item_displays": ("item_display", "ItemDisplayData"),
+        }.get(name, (name, "".join(part.capitalize() for part in name.split("_"))))
+        module = importlib.import_module(f"{module_name}_pb2")
         return getattr(module, holder).FromString((directory / f"{name}.data").read_bytes())
 
     def subclass(self, subclass_id):
@@ -82,10 +108,60 @@ class SpearItemsTest(unittest.TestCase):
         learners = [entry.id for entry in self.classes.entry if any(spell.spell == SPEARS_SPELL for spell in entry.spells)]
         self.assertEqual(learners, [WARRIOR_CLASS])
 
+    def test_spear_items(self):
+        for (name, de_name, mesh, quality, ilvl, req, dmin, dmax, delay, stats, bonding, buy, sell, durability) in SPEARS:
+            with self.subTest(item=name):
+                matches = [entry for entry in self.items.entry if entry.name == name]
+                self.assertEqual(len(matches), 1, f"expected exactly one item named {name}")
+                item = matches[0]
+                self.assertEqual(item.itemclass, 1)
+                self.assertEqual(item.subclass, SPEAR_SUBCLASS)
+                self.assertEqual(item.inventorytype, 17)
+                self.assertEqual(item.quality, quality)
+                self.assertEqual(item.itemlevel, ilvl)
+                self.assertEqual(item.requiredlevel, req)
+                self.assertAlmostEqual(item.damage.mindmg, dmin)
+                self.assertAlmostEqual(item.damage.maxdmg, dmax)
+                self.assertEqual(item.damage.type, 0)
+                self.assertEqual(item.delay, delay)
+                expected_stats = {}
+                if stats[0]:
+                    expected_stats[STAT_STRENGTH] = stats[0]
+                if stats[1]:
+                    expected_stats[STAT_STAMINA] = stats[1]
+                self.assertEqual({stat.type: stat.value for stat in item.stats}, expected_stats)
+                self.assertEqual(item.bonding, bonding)
+                self.assertEqual(item.buyprice, buy)
+                self.assertEqual(item.sellprice, sell)
+                self.assertEqual(item.durability, durability)
+                self.assertEqual(item.maxstack, 1)
+                german = [loc.value for loc in item.name_loc if loc.locale == DEDE_LOCALE]
+                self.assertEqual(german, [de_name])
+
+                display = next((entry for entry in self.displays.entry if entry.id == item.displayid), None)
+                self.assertIsNotNone(display, f"display {item.displayid} missing")
+                self.assertTrue(display.icon, "display has no icon")
+                self.assertTrue((CLIENT_ROOT / display.icon).is_file(), f"icon {display.icon} missing")
+                self.assertTrue(display.variants, "display has no variants")
+                for variant in display.variants:
+                    self.assertEqual(variant.mesh, SPEAR_MESHES[mesh])
+                    self.assertTrue((CLIENT_ROOT / variant.mesh).is_file(), f"mesh {variant.mesh} missing")
+                    self.assertEqual(variant.attached_bone_drawn.bone_name, "hand_r")
+
+    def test_spear_icons_are_distinct(self):
+        icons = {}
+        for spear in SPEARS:
+            item = next(entry for entry in self.items.entry if entry.name == spear[0])
+            display = next(entry for entry in self.displays.entry if entry.id == item.displayid)
+            data = (CLIENT_ROOT / display.icon).read_bytes()
+            self.assertNotIn(data, icons, f"{spear[0]} reuses the icon of {icons.get(data)}")
+            icons[data] = spear[0]
+
     def test_client_db_mirrors_the_editor(self):
-        self.assertEqual((CLIENT_DB / "item_subclasses.data").read_bytes(),
-                         (EDITOR_DATA / "item_subclasses.data").read_bytes(),
-                         "ClientDB/item_subclasses.data drifted from the editor copy")
+        for name in ("item_subclasses", "item_displays"):
+            self.assertEqual((CLIENT_DB / f"{name}.data").read_bytes(),
+                             (EDITOR_DATA / f"{name}.data").read_bytes(),
+                             f"ClientDB/{name}.data drifted from the editor copy")
 
 
 if __name__ == "__main__":
