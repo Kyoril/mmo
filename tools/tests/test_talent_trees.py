@@ -16,6 +16,7 @@ Skips rather than fails when protoc or the data submodules are unavailable.
 """
 
 import math
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -172,6 +173,67 @@ class TalentTreesTest(unittest.TestCase):
                 self.assertEqual((ranks[0].rank, ranks[0].baseid), (0, 0), ranks[0].name)
             else:
                 self.assertEqual([spell.rank for spell in ranks], list(range(1, len(ranks) + 1)))
+
+    def warrior_path(self, label_key):
+        """The talents of a Warrior path and every spell they rank in or create (extra spells)."""
+        warrior = next(cls_def for cls_def in self.att.CLASSES if cls_def["class_id"] == 1)
+        slots = next(slots for key, _, _, slots in warrior["paths"] if key == label_key)
+        spells = [self.spells_by_id[draft.id] for node in slots.values() for draft in node["ranks"] + node["extra"]]
+        return slots, spells
+
+    def test_warrior_tab_has_four_paths(self):
+        warrior = next(cls_def for cls_def in self.att.CLASSES if cls_def["class_id"] == 1)
+        self.assertEqual([key for key, _, _, _ in warrior["paths"]][:2], ["TALENT_PATH_SPEAR", "TALENT_PATH_ARMS"])
+        tab = next(tab for tab in self.tabs.entry if tab.id == warrior["tab_id"])
+        self.assertEqual(len(tab.labels), 4)
+        self.assertEqual(len([t for t in self.talents.entry if t.tab == tab.id]), 36)
+
+    def test_weapon_paths_require_their_weapon(self):
+        # Weapon Mastery's sub-passives (and what they trigger) follow their own two-hand subclass.
+        mastery_subs = {1142: 1 << 6, 1143: 1 << 2, 1144: 1 << 2, 1145: 1 << 4, 1146: 1 << 4}
+        for label_key, mask in (("TALENT_PATH_SPEAR", 0x10000000), ("TALENT_PATH_ARMS", 0x54)):
+            _, spells = self.warrior_path(label_key)
+            self.assertGreater(len(spells), 9, label_key)
+            for spell in spells:
+                expected = mastery_subs.get(spell.id, mask)
+                self.assertEqual((spell.itemclass, spell.itemsubclassmask), (1, expected),
+                                 f"{label_key}: {spell.id} {spell.name}")
+
+    def assert_stacking_aura(self, spell, duration):
+        self.assertTrue(spell.attributes[1] & self.att.ATTR_B_SCALE_WITH_STACKS, spell.name)
+        self.assertEqual((spell.stackamount, spell.stack_reset_policy, spell.duration), (5, 1, duration), spell.name)
+
+    def test_momentum_and_shattered_armor_stack_to_five(self):
+        momentum = self.spells_by_id[1131]
+        self.assertEqual(momentum.name, "Momentum")
+        self.assert_stacking_aura(momentum, 30000)
+        self.assertEqual([(e.aura, e.basepoints) for e in momentum.effects],
+                         [(self.att.MOD_ATTACK_SPEED, 5), (self.att.ADD_PCT, 10)])
+        self.assertEqual(momentum.effects[1].affectmask, 0x10000)
+        self.assertEqual([self.spells_by_id[i].procchance for i in (1128, 1129, 1130)], [10, 20, 30])
+
+        shattered = self.spells_by_id[1140]
+        self.assertEqual(shattered.name, "Shattered Armor")
+        self.assert_stacking_aura(shattered, 20000)
+        self.assertEqual([(e.aura, e.miscvaluea, e.basepoints) for e in shattered.effects],
+                         [(self.att.MOD_RESIST_PCT, 0, -3)])
+
+    def test_new_warrior_abilities_have_their_own_family_bits(self):
+        expected = {1132: 0x4000, 1133: 0x8000, 1138: 0x10000, 1147: 0x20000}
+        for spell_id, bit in expected.items():
+            self.assertEqual(self.spells_by_id[spell_id].familyflags, bit, self.spells_by_id[spell_id].name)
+        for spell in self.spells.entry:
+            if spell.id not in expected:
+                self.assertEqual(spell.familyflags & 0x3C000, 0, f"{spell.id} {spell.name} shares a new family bit")
+
+    def test_weapon_path_german_texts_address_the_player_with_ihr(self):
+        informal = re.compile(r"\b(du|dich|dir|dein\w*)\b", re.IGNORECASE)
+        for label_key in ("TALENT_PATH_SPEAR", "TALENT_PATH_ARMS"):
+            _, spells = self.warrior_path(label_key)
+            for spell in spells:
+                for entry in list(spell.description_loc) + list(spell.auratext_loc):
+                    if entry.locale == 1:
+                        self.assertIsNone(informal.search(entry.value), f"{spell.id} {spell.name}: {entry.value}")
 
     def test_texts_exist_in_all_locales(self):
         keys = {label.text for tab in self.tabs.entry for label in tab.labels} | {"TALENT_COMING_SOON"}

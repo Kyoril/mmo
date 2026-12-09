@@ -29,3 +29,7 @@ target_sources(game_server_tests PRIVATE
 # so this suite takes about 80 s on an idle Windows Debug build and over 250 s in the Linux gate
 # under WSL. The default 120 s limit cut it off on both whenever the machine was busy.
 set_tests_properties(game_server_tests PROPERTIES TIMEOUT 600)
+
+# warrior_paths_test reads the real talent and spell data; it skips where data/editor is absent
+# (the Linux gate copies the source tree without data/).
+target_compile_definitions(game_server_tests PRIVATE MMO_TEST_EDITOR_DATA_DIR="${CMAKE_SOURCE_DIR}/data/editor/data")
