@@ -1442,6 +1442,10 @@ namespace mmo
 		/// @returns true if the unit has an offhand weapon, false otherwise.
 		virtual bool HasOffhandWeapon() const;
 
+		/// Checks if the unit has an off-hand weapon it can hit with: a broken weapon counts as not equipped.
+		/// @returns true if the unit has a usable (non-broken) off-hand weapon.
+		virtual bool HasUsableOffhandWeapon() const;
+
 		/// Gets the maximum skill value for a given level.
 		/// @param level The level to check.
 		/// @returns The maximum skill value as an int32.

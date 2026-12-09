@@ -74,6 +74,7 @@ namespace
 			item->mutable_damage()->set_mindmg(static_cast<float>(OffhandDamage));
 			item->mutable_damage()->set_maxdmg(static_cast<float>(OffhandDamage));
 			item->set_delay(2000);
+			item->set_durability(100);
 			weapon_tests::Equip(*attacker, project, *item, player_equipment_slots::Offhand);
 			REQUIRE(attacker->GetInventory().GetWeaponByAttackType(weapon_attack::OffhandAttack, true, true));
 			SetMainhandRange();
@@ -142,4 +143,19 @@ TEST_CASE_METHOD(OffhandDamageFixture, "An off hand effect without an off hand w
 
 	Apply(MakeEffect(1));
 	CHECK(DamageTaken() == 0u);
+}
+
+TEST_CASE_METHOD(OffhandDamageFixture, "A broken off hand weapon counts as not equipped", "[offhand_damage]")
+{
+	EquipOffhand();
+	const auto item = attacker->GetInventory().GetItemAtSlot(InventorySlot::FromRelative(player_inventory_slots::Bag_0, player_equipment_slots::Offhand).GetAbsolute());
+	REQUIRE(item);
+	item->Set<uint32>(object_fields::Durability, 0);
+	REQUIRE(item->IsBroken());
+
+	Apply(MakeEffect(1));
+	CHECK(DamageTaken() == 0u);
+
+	Apply(MakeEffect(0));
+	CHECK(DamageTaken() == MainhandDamage);
 }

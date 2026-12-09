@@ -2286,6 +2286,11 @@ namespace mmo
 		return GameUnitS::HasOffhandWeapon();
 	}
 
+	bool GamePlayerS::HasUsableOffhandWeapon() const
+	{
+		return m_inventory.GetWeaponByAttackType(weapon_attack::OffhandAttack, true, true) != nullptr;
+	}
+
 	void GamePlayerS::NotifyQuestRewarded(const uint32 questId)
 	{
 		ASSERT(!m_rewardedQuestIds.contains(questId));

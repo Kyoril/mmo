@@ -3055,6 +3055,11 @@ namespace mmo
 		return false;
 	}
 
+	bool GameUnitS::HasUsableOffhandWeapon() const
+	{
+		return HasOffhandWeapon();
+	}
+
 	bool GameUnitS::CanDualWield() const noexcept
 	{
 		return m_canDualWield;

@@ -1703,8 +1703,8 @@ namespace mmo
 				: (isOffhandEffect ? weapon_attack::OffhandAttack : weapon_attack::BaseAttack);
 			const bool isOffhandSwing = (swingHand == weapon_attack::OffhandAttack);
 
-			// Without an off-hand weapon an off-hand effect has nothing to hit with.
-			if (isOffhandEffect && !executer.HasOffhandWeapon())
+			// Without a usable (non-broken) off-hand weapon an off-hand effect has nothing to hit with.
+			if (isOffhandEffect && !executer.HasUsableOffhandWeapon())
 			{
 				return;
 			}
