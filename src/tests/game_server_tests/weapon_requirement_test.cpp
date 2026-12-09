@@ -106,7 +106,9 @@ TEST_CASE("RequiresOffhandWeapon alone counts as a requirement", "[weapon_req]")
 TEST_CASE("IsCompatibleWithSpell treats itemclass 0 as no requirement", "[weapon_req]")
 {
 	static proto::Project project;
-	GameItemS item(project, MakeItem(ClassWeapon, SubTwoHandSword));
+	// GameItemS keeps a reference to its entry, so the entry must outlive the item.
+	const proto::ItemEntry entry = MakeItem(ClassWeapon, SubTwoHandSword);
+	GameItemS item(project, entry);
 
 	CHECK(item.IsCompatibleWithSpell(MakeSpell(0, 0)));
 	CHECK(item.IsCompatibleWithSpell(MakeSpell(ClassWeapon, 1u << SubTwoHandSword)));
