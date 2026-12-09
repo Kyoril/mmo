@@ -105,9 +105,18 @@ local function HandIn(entry, p, questId, what, noPort)
 		Port(p, 2, 0)
 	end
 	local s = Snapshot()
-	TurnInQuestAt(Unit(entry, p, what), questId)
-	Assert(WaitUntil(function() return Changed(s) end, 10000, "quest " .. questId .. " rewarded"),
-		"quest " .. questId .. " should be complete and paid out by " .. what)
+	local done = false
+	-- right after a teleport the ender may not be known to the server's view of us yet: retry
+	for attempt = 1, 4 do
+		TurnInQuestAt(Unit(entry, p, what), questId)
+		if WaitUntil(function() return Changed(s) end, 5000, "quest " .. questId .. " rewarded") then
+			done = true
+			break
+		end
+		Log("quest " .. questId .. ": no reward yet from " .. what .. ", attempt " .. attempt)
+		Sleep(1500)
+	end
+	Assert(done, "quest " .. questId .. " should be complete and paid out by " .. what)
 	rewarded = rewarded + 1
 	Log("Quest " .. questId .. " rewarded (level " .. GetLevel(me) .. ", xp " .. GetXp() .. ")")
 end
@@ -236,11 +245,25 @@ Assert(WaitUntil(function() return GetDistance(me, berrin) < 9 end, 30000, "Berr
 	"Berrin should reach the wood cart with the player")
 SendAreaTrigger(AT_CART)
 Sleep(1500)
--- Berrin trails a few steps behind; step up to him to hand in, as a player would
-if not WaitUntil(function() return GetDistance(me, berrin) < 4 end, 5000, "Berrin close") then
-	MoveTo(GetPosX(berrin), GetPosY(berrin), GetPosZ(berrin), 15000)
+-- Berrin trails a few steps behind and keeps walking after the player stops; what the client
+-- shows runs ahead of the server, so step up to him and hand in until he takes it
+do
+	local s = Snapshot()
+	local done = false
+	for attempt = 1, 6 do
+		MoveTo(GetPosX(berrin), GetPosY(berrin), GetPosZ(berrin), 10000)
+		Sleep(1500)
+		TurnInQuestAt(berrin, 112)
+		if WaitUntil(function() return Changed(s) end, 4000, "quest 112 rewarded") then
+			done = true
+			break
+		end
+		Log("Berrin out of reach, attempt " .. attempt)
+	end
+	Assert(done, "quest 112 should be complete and paid out by Berrin Fennick")
+	rewarded = rewarded + 1
+	Log("Quest 112 rewarded (level " .. GetLevel(me) .. ", xp " .. GetXp() .. ")")
 end
-HandIn(BERRIN, { GetPosX(berrin), GetPosY(berrin), GetPosZ(berrin) }, 112, "Berrin Fennick", true)
 
 -- 119 Sweethearts in the Wood: turnips, three sows, the pasture.
 Take(LARK, POS.lark, 119, "Lark Dunmore")
