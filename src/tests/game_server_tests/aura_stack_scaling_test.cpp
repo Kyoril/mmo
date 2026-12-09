@@ -197,3 +197,29 @@ TEST_CASE_METHOD(AuraStackFixture, "ScaleWithStacks scales an AddPctModifier", "
 	REQUIRE(unit->RemoveAuraBySpellId(DamageModSpellId));
 	CHECK(unit->GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::Damage, AffectedSpellId) == 0);
 }
+
+TEST_CASE_METHOD(AuraStackFixture, "A suspended scaled aura resumes at the current stack count", "[aura_stacks]")
+{
+	const uint32 base = AttackTime();
+
+	Apply(MomentumSpellId, 3);
+	auto* aura = const_cast<AuraContainer*>(Find(MomentumSpellId));
+	REQUIRE(aura);
+	CHECK(WithinOne(AttackTime(), Hasted(base, 15.0)));
+
+	// A weapon requirement suspends the aura without removing it.
+	aura->SetApplied(false);
+	CHECK(AttackTime() == base);
+
+	aura->SetApplied(true);
+	CHECK(WithinOne(AttackTime(), Hasted(base, 15.0)));
+
+	// A stack gained while suspended takes effect on resume, not before.
+	aura->SetApplied(false);
+	Apply(MomentumSpellId);
+	REQUIRE(aura->GetStackCount() == 4);
+	CHECK(AttackTime() == base);
+
+	aura->SetApplied(true);
+	CHECK(WithinOne(AttackTime(), Hasted(base, 20.0)));
+}

@@ -527,6 +527,44 @@ TEST_CASE_METHOD(WarriorPathsFixture, "Twin Strike hits with both weapons", "[wa
 	CHECK(player->Get<int32>(object_fields::Rage) == 80);
 }
 
+TEST_CASE_METHOD(WarriorPathsFixture, "Twin Strike's off-hand hit triggers Frenzy, a main-hand technique does not", "[warrior_paths]")
+{
+	REQUIRE_WARRIOR_DATA();
+	const auto player = SpawnWarrior(*oneHandSword);
+	EquipOffhand(*player, *offhandSword);
+	SetMainhandDamage(*player, MainhandDamage);
+	const auto creature = SpawnDummy();
+	player->SetFacing(player->GetAngle(*creature));
+	REQUIRE(player->LearnTalent(FrenzyTalentId, 1, false));
+	REQUIRE(player->LearnTalent(TwinStrikeTalentId, 0, false));
+	Settle();
+
+	// Twin Strike costs 20 rage and its off-hand hit gives 4 back.
+	SetRage(*player, 40);
+	REQUIRE(CastAt(*player, TwinStrikeId, creature.get()) == spell_cast_result::CastOkay);
+	RunFor(std::chrono::milliseconds(300));
+	CHECK(player->Get<int32>(object_fields::Rage) == 24);
+
+	// The same technique with both hits on the main hand and no cost: no Frenzy rage.
+	constexpr uint32 MainhandOnlyId = 1900;
+	auto* mainhandOnly = project.spells.add(MainhandOnlyId);
+	mainhandOnly->CopyFrom(*project.spells.getById(TwinStrikeId));
+	mainhandOnly->set_id(MainhandOnlyId);
+	mainhandOnly->set_cost(0);
+	mainhandOnly->set_costpct(0);
+	mainhandOnly->set_cooldown(0);
+	mainhandOnly->set_category(0);
+	for (int i = 0; i < mainhandOnly->effects_size(); ++i)
+	{
+		mainhandOnly->mutable_effects(i)->set_miscvaluea(0);
+	}
+
+	SetRage(*player, 40);
+	REQUIRE(CastAt(*player, MainhandOnlyId, creature.get()) == spell_cast_result::CastOkay);
+	RunFor(std::chrono::milliseconds(300));
+	CHECK(player->Get<int32>(object_fields::Rage) == 40);
+}
+
 TEST_CASE_METHOD(WarriorPathsFixture, "Iron Answer counterattacks after a dodge", "[warrior_paths]")
 {
 	REQUIRE_WARRIOR_DATA();

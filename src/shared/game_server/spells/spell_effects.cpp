@@ -2014,7 +2014,11 @@ namespace mmo
 
 				// Trigger proc events for spell damage
 				const uint32 procEx = proc_ex_flags::NormalHit | (isCrit ? proc_ex_flags::CriticalHit : 0);
-				executer.TriggerProcEvent(spell_proc_flags::DoneSpellMeleeDmgClass, &unitTarget, totalDamage, procEx, spell.spellschool(), false, spell.familyflags());
+				// An off-hand technique hit also counts as an off-hand attack (Frenzy)
+				const SpellProcFlags doneFlags = isOffhandEffect
+					? static_cast<SpellProcFlags>(spell_proc_flags::DoneSpellMeleeDmgClass | spell_proc_flags::DoneOffhandAttack)
+					: static_cast<SpellProcFlags>(spell_proc_flags::DoneSpellMeleeDmgClass);
+				executer.TriggerProcEvent(doneFlags, &unitTarget, totalDamage, procEx, spell.spellschool(), false, spell.familyflags());
 				unitTarget.TriggerProcEvent(spell_proc_flags::TakenSpellMeleeDmgClass, &executer, totalDamage, procEx, spell.spellschool(), false, spell.familyflags());
 			}
 		}

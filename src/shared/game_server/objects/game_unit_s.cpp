@@ -2804,7 +2804,7 @@ namespace mmo
 		Set<float>(object_fields::SpellDamage, GetCalculatedModifierValue(unit_mods::SpellDamage));
 		Set<float>(object_fields::SpellHealing, GetCalculatedModifierValue(unit_mods::HealingDone));
 		Set<float>(object_fields::SpellCritChance, Clamp(GetBaseSpellCritChance(), 0.0f, 100.0f));
-		Set<float>(object_fields::MeleeCritChance, Clamp(GetBaseMeleeCritChance(), 0.0f, 100.0f));
+		Set<float>(object_fields::MeleeCritChance, Clamp(GetBaseMeleeCritChance() + m_meleeCritChanceBonus, 0.0f, 100.0f));
 		UpdateRegenRateFields();
 	}
 

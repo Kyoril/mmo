@@ -114,3 +114,15 @@ TEST_CASE_METHOD(MeleeCritFixture, "The melee technique crit roll reads the aura
 	REQUIRE(attacker->RemoveAuraBySpellId(FirstCritSpellId));
 	CHECK(attacker->GetMeleeCritChanceBonus() == Approx(0.0f));
 }
+
+TEST_CASE_METHOD(MeleeCritFixture, "The replicated melee crit field includes the ModMeleeCritChance bonus", "[melee_crit]")
+{
+	attacker->UpdateCombatStatFields();
+	const float base = attacker->Get<float>(object_fields::MeleeCritChance);
+
+	Apply(FirstCritSpellId);
+	CHECK(attacker->Get<float>(object_fields::MeleeCritChance) == Approx(base + 5.0f));
+
+	REQUIRE(attacker->RemoveAuraBySpellId(FirstCritSpellId));
+	CHECK(attacker->Get<float>(object_fields::MeleeCritChance) == Approx(base));
+}

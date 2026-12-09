@@ -621,6 +621,7 @@ namespace mmo
 	{
 		// Base points are percentage points added to the owner's melee crit chance.
 		m_container.GetOwner().ModifyMeleeCritChanceBonus(static_cast<float>(GetBasePoints()), apply);
+		m_container.GetOwner().UpdateCombatStatFields();
 	}
 
 	void AuraEffect::HandleModDamageDonePctAbovePower(const bool /*apply*/) const
