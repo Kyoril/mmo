@@ -329,7 +329,8 @@ namespace mmo
 		"Cone Enemy",
 		"Target Any",
 		"Instigator",
-		"Target Secondary Enemy"
+		"Target Secondary Enemy",
+		"Line Enemy"
 	};
 
 	static_assert(std::size(s_effectTargets) == spell_effect_targets::Count_, "One string per effect target has to exist!");

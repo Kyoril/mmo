@@ -36,6 +36,25 @@ namespace mmo
 		return std::acos(cosAngle) <= halfConeRadians;
 	}
 
+	bool IsInPlanarLine(const Vector3& origin, const Radian& facing, const float length, const float width, const Vector3& position)
+	{
+		const Vector3 forward = FacingToDirection(facing);
+		const float forwardLength = std::sqrt(forward.x * forward.x + forward.z * forward.z);
+		if (forwardLength < 0.0001f)
+		{
+			return false;
+		}
+
+		const float fx = forward.x / forwardLength;
+		const float fz = forward.z / forwardLength;
+		const float dx = position.x - origin.x;
+		const float dz = position.z - origin.z;
+
+		const float along = dx * fx + dz * fz;
+		const float across = dx * -fz + dz * fx;
+		return along >= 0.0f && along <= length && std::abs(across) <= width * 0.5f;
+	}
+
 	SpellTargetResolver::SpellTargetResolver(const SpellCastContext& context)
 		: m_context(context)
 	{
@@ -394,6 +413,51 @@ namespace mmo
 		return true;
 	}
 
+	bool SpellTargetResolver::ResolveLineEnemyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const
+	{
+		if (!ValidateEffectRadius(effect))
+		{
+			return false;
+		}
+
+		auto* world = m_context.GetWorldInstance();
+		if (!world)
+		{
+			return false;
+		}
+
+		// The line runs along the caster's facing; radius is its length, miscvalueb its full width in yards.
+		const float length = effect.radius();
+		const float width = effect.miscvalueb() > 0 ? static_cast<float>(effect.miscvalueb()) : DefaultLineWidth;
+		const Radian facing = m_context.GetExecutor().GetFacing();
+		const Vector3& origin = m_context.GetExecutor().GetPosition();
+
+		// The finder takes a circle; widen it so units at the far corners of the rectangle are still candidates.
+		const float searchRadius = std::sqrt(length * length + width * width * 0.25f);
+		world->GetUnitFinder().FindUnits(Circle(origin.x, origin.z, searchRadius), [this, &targets, &origin, &facing, length, width](GameUnitS& unit)
+		{
+			if (&unit == &m_context.GetExecutor() || m_context.GetExecutor().UnitIsFriendly(unit))
+			{
+				return true;
+			}
+
+			if (!IsInPlanarLine(origin, facing, length, width, unit.GetPosition()))
+			{
+				return true;
+			}
+
+			if (!CanAddUnitTarget(targets, unit))
+			{
+				return true;
+			}
+
+			targets.push_back(&unit);
+			return true;
+		});
+
+		return true;
+	}
+
 	bool SpellTargetResolver::ResolveSecondaryEnemyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const
 	{
 		if (!ValidateEffectRadius(effect))
@@ -493,6 +557,8 @@ namespace mmo
 			return ResolveSecondaryEnemyTargets(effect, targets);
 		case spell_effect_targets::ConeEnemy:
 			return ResolveConeEnemyTargets(effect, targets);
+		case spell_effect_targets::LineEnemy:
+			return ResolveLineEnemyTargets(effect, targets);
 		case spell_effect_targets::Pet:
 			return ResolvePetTarget(targets);
 		default:

@@ -27,6 +27,19 @@ namespace mmo
 	/// @return True if the position is inside the cone, or on its apex.
 	bool IsInPlanarCone(const Vector3& origin, const Radian& facing, float halfConeRadians, const Vector3& position);
 
+	/// Width of a LineEnemy effect whose miscvalueb leaves it unset, in yards.
+	constexpr float DefaultLineWidth = 2.0f;
+
+	/// Tests whether a position lies inside a horizontal rectangle that starts at the origin and runs
+	/// along the facing. The height difference is ignored.
+	/// @param origin Start of the rectangle, centered on its short edge.
+	/// @param facing Direction the rectangle runs along, in the engine's facing convention.
+	/// @param length Length of the rectangle in yards.
+	/// @param width Full width of the rectangle in yards.
+	/// @param position Position to test.
+	/// @return True if the position is inside the rectangle (edges included).
+	bool IsInPlanarLine(const Vector3& origin, const Radian& facing, float length, float width, const Vector3& position);
+
 	class SpellTargetResolver final
 	{
 	public:
@@ -46,6 +59,7 @@ namespace mmo
 		bool ResolveConeEnemyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const;
 		/// @return The caster's summoned persistent pet if it is alive, else nullptr.
 		GameCreatureS* FindLivingPersistentPet() const;
+		bool ResolveLineEnemyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const;
 		/// Resolves effect target Pet: the caster's living, summoned persistent pet.
 		bool ResolvePetTarget(std::vector<GameObjectS*>& targets) const;
 		bool ResolveSecondaryEnemyTargets(const proto::SpellEffect& effect, std::vector<GameObjectS*>& targets) const;
