@@ -586,17 +586,28 @@ namespace mmo
 
 	void AuraEffect::HandleDamageImmunity(bool apply) const
 	{
-		// The immunity school is determined by the school of the aura's spell. While the aura is
-		// active the owner is immune to all incoming damage of that school.
-		const uint32 school = m_container.GetSpell().spellschool();
+		// miscvaluea is a mask of damage schools (bit = school). Without it the immunity school is
+		// the school of the aura's spell. While the aura is active the owner is immune to all
+		// incoming damage of those schools.
+		const uint32 schoolMask = m_effect.miscvaluea() != 0
+			? static_cast<uint32>(m_effect.miscvaluea())
+			: 1u << m_container.GetSpell().spellschool();
 
-		if (apply)
+		for (uint32 school = 0; school < spell_school::End; ++school)
 		{
-			m_container.GetOwner().AddSchoolImmunity(school);
-		}
-		else
-		{
-			m_container.GetOwner().RemoveSchoolImmunity(school);
+			if ((schoolMask & (1u << school)) == 0)
+			{
+				continue;
+			}
+
+			if (apply)
+			{
+				m_container.GetOwner().AddSchoolImmunity(school);
+			}
+			else
+			{
+				m_container.GetOwner().RemoveSchoolImmunity(school);
+			}
 		}
 	}
 

@@ -63,6 +63,7 @@ PERIODIC_DAMAGE, MOD_ROOT, MOD_STUN, MOD_CRIT_TAKEN = 13, 25, 27, 40
 MOD_CASTING_SPEED_PCT = 42
 MOD_MELEE_CRIT = 48
 MOD_DMG_ABOVE_POWER = 49
+DAMAGE_IMMUNITY = 35                   # miscvaluea: school mask (bit = school), 0 = the spell's school
 MOD_HEALING_TAKEN_PCT = 43
 MOD_PET_STATS_PCT, PET_PASSIVE = 44, 45
 PET_STAT_DAMAGE, PET_STAT_HEALTH = 0, 1
@@ -73,9 +74,10 @@ STA, STR, AGI, INT, SPI = 0, 1, 2, 3, 4
 POWER_MANA, POWER_RAGE, POWER_ENERGY = 0, 1, 2
 KILL, DONE_MELEE_SPELL, DONE_MAGIC_NEG, DONE_PERIODIC = 0x2, 0x10, 0x10000, 0x40000
 DONE_MELEE_AUTO = 0x4
+DONE_OFFHAND_ATTACK = 0x800000         # raised together with DONE_MELEE_AUTO by off-hand swings only
 TAKEN_MELEE_AUTO, DONE_NONE_POS, DONE_NONE_NEG = 0x8, 0x400, 0x1000
 TAKEN_MELEE_AUTO_ATTACK, DONE_SPELL_NONE_NEG = TAKEN_MELEE_AUTO, DONE_NONE_NEG
-EX_CRIT, EX_DODGE = 0x2, 0x20         # proc_ex_flags (game_unit_s.h), not spell_proc_flags_ex
+EX_CRIT, EX_DODGE, EX_BLOCK = 0x2, 0x20, 0x80   # proc_ex_flags (game_unit_s.h), not spell_proc_flags_ex
 T_CASTER, T_PET, T_ENEMY, T_SOURCE_AREA_ENEMY, T_CASTER_AREA_PARTY, T_INSTIGATOR = 0, 4, 5, 9, 13, 18
 T_LINE_ENEMY = 20                      # spell_effect_targets::LineEnemy (radius = length, miscvalueb = width)
 SCHOOL_PHYSICAL, SCHOOL_HOLY, SCHOOL_FIRE, SCHOOL_FROST, SCHOOL_SHADOW, SCHOOL_ARCANE = 0, 1, 2, 4, 5, 6
@@ -83,18 +85,25 @@ MECHANIC_STUN, MECHANIC_ROOT = 10, 11       # MECHANIC_ROOT is Freeze (frost roo
 MECHANIC_FEAR, MECHANIC_ROOTED, MECHANIC_SNARE = 5, 6, 9
 # The acolyte's damage spells: Corrupting Touch, Shadowbolt, Drain Essence, Wasting Plague, Rot Field.
 ACOLYTE_DAMAGE_MASK = 0x2 | 0x10 | 0x80 | 0x200 | 0x800
+# Every damage school but physical (holy, fire, nature, frost, shadow, arcane).
+MAGIC_SCHOOLS_MASK = 0x7E
 
 # Single attribute bits (spell_attributes / spell_attributes_b in src/shared/game/spell.h).
 ATTR_PASSIVE = 0x40
 ATTR_B_HIDDEN_AURA = 0x2
+ATTR_B_REQUIRES_OFFHAND_WEAPON = 0x1000   # the off hand must hold a weapon (dual wield)
 ATTR_B_PROC_ONCE_PER_CAST = 0x2000     # a multi-target cast rolls the proc once
 ATTR_B_SCALE_WITH_STACKS = 0x4000      # aura effects apply basepoints x stack count
 
 # Weapon requirements (itemclass Weapon, itemsubclassmask bit = weapon subclass).
-ITEM_CLASS_WEAPON = 1
+# Armor class requirements check the off hand (shields).
+ITEM_CLASS_WEAPON, ITEM_CLASS_ARMOR = 1, 2
 SUB_TWO_HAND_SWORD, SUB_TWO_HAND_MACE, SUB_TWO_HAND_AXE, SUB_SPEAR = 2, 4, 6, 28
+SUB_SHIELD = 9
 SPEAR_MASK = 1 << SUB_SPEAR
 TWO_HAND_MASK = 1 << SUB_TWO_HAND_SWORD | 1 << SUB_TWO_HAND_MACE | 1 << SUB_TWO_HAND_AXE
+DUAL_WIELD_MASK = 0xAA                 # the one-handed subclasses 1, 3, 5 and 7 in the main hand
+SHIELD_MASK = 1 << SUB_SHIELD
 
 # Attribute words, copied from working spells of the same kind.
 PASSIVE_ATTRS = [0x80000050, 134]      # talent passives (Burning Soul)
@@ -218,6 +227,8 @@ class Spell:
         self.fields = fields
         self.existing = existing
         self.keep_effects = keep_effects
+        # spell_attributes_b bits OR-ed into the spell (also into a patched spell's live attributes).
+        self.attr_b = 0
 
 
 def passive(spell_id, name, description, icon, school, effects, **extra):
@@ -228,6 +239,23 @@ def passive(spell_id, name, description, icon, school, effects, **extra):
 
 def placeholder(spell_id, name, description, icon, school):
     return passive(spell_id, name, description, icon, school, [])
+
+
+def power_threshold_damage(power_type, threshold, pct):
+    """+pct% melee damage while the caster has at least ``threshold`` of ``power_type``."""
+    return {"type": APPLY_AURA, "aura": MOD_DMG_ABOVE_POWER, "miscvaluea": power_type, "miscvalueb": threshold,
+            "basepoints": pct, "targeta": T_CASTER}
+
+
+def energize(spell_id, points, name, icon, power=POWER_ENERGY, visualization=115):
+    """A triggered power gain for the caster (proc result). 115: Scout - Energy Gain."""
+    fields = {
+        "attributes": ENERGIZE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1, "icon": ICONS + icon,
+        "effects": [{"type": ENERGIZE, "basepoints": points, "miscvaluea": power}],
+        **text_fields(name, ("", "", "", ""))}
+    if visualization:
+        fields["visualization_id"] = visualization
+    return Spell(spell_id, fields)
 
 
 def patch(spell_id, name=None, description=None, effects=None, icon=None):
@@ -529,13 +557,16 @@ def weapon_strike(spell_id, name, description, icon, weapon_pct, target, radius,
     return Spell(spell_id, fields)
 
 
-def weapon_path(mask, slots):
+def weapon_path(mask, slots, item_class=ITEM_CLASS_WEAPON, off_hand=False):
     """Gives every spell of a path (ranks and extra spells) the path's weapon requirement, unless the
-    spell names its own (Weapon Mastery's per-subclass sub-passives)."""
+    spell names its own (Weapon Mastery's per-subclass sub-passives). ``off_hand`` also demands a
+    weapon in the off hand (Dual Wield)."""
     for node in slots.values():
         for draft in node["ranks"] + node["extra"]:
-            draft.fields.setdefault("itemclass", ITEM_CLASS_WEAPON)
+            draft.fields.setdefault("itemclass", item_class)
             draft.fields.setdefault("itemsubclassmask", mask)
+            if off_hand:
+                draft.attr_b |= ATTR_B_REQUIRES_OFFHAND_WEAPON
     return slots
 
 
@@ -744,64 +775,88 @@ WARRIOR = {
                                    "Subit $s0 points de dégâts toutes les $I0.", "Получает $s0 ед. урона каждые $I0."))})]),
             "CAP": talent(34, patch(209)),
         })),
-        ("TALENT_PATH_BATTLE", ("Kriegsschrei", "Warcry", "Cri de guerre", "Боевой клич"), 0xFFF0B44C, {
-            "A1": talent(8, patch(93,
-                ("Sparsame Bewegung", "Economy of Motion", "Économie de mouvement", "Экономия движений"),
-                ("Verringert die Wutkosten deines Schlags um 5.", "Reduces the Rage cost of your Strike by 5.",
-                 "Réduit de 5 le coût en rage de votre Frappe.", "Снижает затраты ярости на «Удар» на 5."),
-                [mod(OP_COST, 0x1, -5)], icon="T_Icon_BloodCombat_32.htex")),
-            "A2": talent(37, patch(215, icon="T_Icon_Gold_83.htex")),
-            "A3": talent(129, passive(1120,
+        ("TALENT_PATH_BATTLE", ("Zwei Waffen", "Dual Wield", "Ambidextrie", "Две руки"), 0xFFF0903C, weapon_path(DUAL_WIELD_MASK, {
+            "A1": talent(129, passive(1120,
                 ("Kochendes Blut", "Boiling Blood", "Sang bouillonnant", "Кипящая кровь"),
                 ("Verringert die Abklingzeit von Blutrausch um 20 Sek.",
                  "Reduces the cooldown of Bloodrush by 20 sec.",
                  "Réduit de 20 s le temps de recharge de Ruée sanglante.",
                  "Сокращает время восстановления «Прилива крови» на 20 сек."),
-                "T_Icon_BloodCombat_75.htex", SCHOOL_PHYSICAL, [mod(OP_COOLDOWN, 0x8, -20000)])),
-            "B1": ph(130, placeholder(1121,
-                ("Unaufhaltsam", "Unstoppable", "Inarrêtable", "Неудержимый"),
-                ("Sturmangriff kann im Kampf eingesetzt werden und seine Abklingzeit sinkt um 5 Sek.",
-                 "Charge can be used in combat and its cooldown is reduced by 5 sec.",
-                 "Charge peut être utilisée en combat et son temps de recharge est réduit de 5 s.",
-                 "«Рывок» можно применять в бою, а его восстановление сокращается на 5 сек."),
-                "T_Icon_Gold_04.htex", SCHOOL_PHYSICAL)),
-            "M": talent(131, passive(1122,
+                "T_Icon_Fire_115.htex", SCHOOL_PHYSICAL, [mod(OP_COOLDOWN, 0x8, -20000)])),
+            "A2": talent(260, *[passive(1148 + rank,
+                ("Raserei", "Frenzy", "Frénésie", "Бешенство"),
+                (f"Jeder Treffer mit Eurer Nebenhandwaffe gewährt Euch {rage} Wut. Solange Ihr mindestens 50 Wut habt, verursacht Ihr {pct}% mehr Nahkampfschaden.",
+                 f"Each hit with your off-hand weapon grants you {rage} Rage. While you have at least 50 Rage, you deal {pct}% more melee damage.",
+                 f"Chaque coup porté avec votre arme de main gauche vous confère {rage} points de rage. Tant que vous avez au moins 50 points de rage, vous infligez {pct}% de dégâts de mêlée supplémentaires.",
+                 f"Каждый удар оружием в левой руке даёт вам {rage} ед. ярости. Пока у вас не меньше 50 ед. ярости, вы наносите на {pct}% больше урона в ближнем бою."),
+                "T_Icon_Fire_119.htex", SCHOOL_PHYSICAL,
+                [proc(1150 + rank, T_CASTER), power_threshold_damage(POWER_RAGE, 50, pct)],
+                procflags=DONE_OFFHAND_ATTACK, procchance=100)
+                for rank, (rage, pct) in enumerate(((2, 5), (4, 10)))],
+                extra=[energize(1150 + rank, rage, ("Raserei", "Frenzy", "Frénésie", "Бешенство"), "T_Icon_Fire_119.htex",
+                                power=POWER_RAGE, visualization=None)
+                       for rank, rage in enumerate((2, 4))]),
+            "A3": talent(8, patch(93,
+                ("Sparsame Bewegung", "Economy of Motion", "Économie de mouvement", "Экономия движений"),
+                ("Verringert die Wutkosten Eures Schlags um 5.", "Reduces the Rage cost of your Strike by 5.",
+                 "Réduit de 5 le coût en rage de votre Frappe.", "Снижает затраты ярости на «Удар» на 5."),
+                [mod(OP_COST, 0x1, -5)], icon="T_Icon_Fire_120.htex")),
+            "B1": talent(33,
+                patch(206, ("Geschliffener Stahl", "Honed Steel", "Acier affûté", "Отточенная сталь"),
+                      ("Erhöht den Schaden Eurer Waffentechniken um $s0%.", "Increases the damage of your weapon techniques by $s0%.",
+                       "Augmente de $s0% les dégâts de vos techniques d'arme.", "Увеличивает урон ваших приёмов на $s0%."),
+                      [mod(OP_DAMAGE, 0x1061, 5, pct=True)], icon="T_Icon_Fire_22.htex"),
+                patch(207, ("Geschliffener Stahl", "Honed Steel", "Acier affûté", "Отточенная сталь"),
+                      ("Erhöht den Schaden Eurer Waffentechniken um $s0%.", "Increases the damage of your weapon techniques by $s0%.",
+                       "Augmente de $s0% les dégâts de vos techniques d'arme.", "Увеличивает урон ваших приёмов на $s0%."),
+                      [mod(OP_DAMAGE, 0x1061, 10, pct=True)], icon="T_Icon_Fire_22.htex")),
+            "M": talent(261, Spell(1152, {
+                "attributes": STRIKE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "icon": ICONS + "T_Icon_Fire_30.htex",
+                "powertype": POWER_RAGE, "cost": 20, "cooldown": "6000", "facing": 1, "rangetype": 6,
+                "visualization_id": 103,  # Scout - Twin Slash
+                "effects": [{"type": WEAPON_PERCENT_DAMAGE, "basepoints": 70, "targeta": T_ENEMY},
+                            {"type": WEAPON_PERCENT_DAMAGE, "basepoints": 70, "miscvaluea": 1, "targeta": T_ENEMY}],
+                **text_fields(("Zwillingsschlag", "Twin Strike", "Frappe jumelle", "Двойной удар"),
+                              ("Ihr schlagt mit beiden Waffen zu und fügt dem Ziel $s0% Schaden Eurer Haupthandwaffe und $s1% Schaden Eurer Nebenhandwaffe zu.",
+                               "Strike with both weapons, dealing $s0% main-hand weapon damage and $s1% off-hand weapon damage to the target.",
+                               "Frappez avec vos deux armes et infligez à la cible $s0% des dégâts de votre arme de main droite et $s1% des dégâts de votre arme de main gauche.",
+                               "Вы бьёте обоими оружиями, нанося цели $s0% урона оружием в правой руке и $s1% урона оружием в левой руке."))})),
+            "B2": talent(262, passive(1153,
+                ("Beidhändigkeit", "Ambidexterity", "Habileté ambidextre", "Обоерукость"),
+                ("Erhöht die kritische Trefferchance Eures Zwillingsschlags um $s0%.",
+                 "Increases the critical strike chance of your Twin Strike by $s0%.",
+                 "Augmente de $s0% les chances de coup critique de votre Frappe jumelle.",
+                 "Повышает шанс критического удара «Двойного удара» на $s0%."),
+                "T_Icon_Fire_64.htex", SCHOOL_PHYSICAL, [mod(OP_CRIT, 0x40000, 15)])),
+            "C1": talent(131, passive(1122,
                 ("Stimme des Heerzugs", "Voice of the Warhost", "Voix de l'ost", "Голос воинства"),
                 ("Erhöht die Dauer von Schlachtruf und Demoralisierendem Ruf um 50%.",
                  "Increases the duration of Battlecry and Demoralizing Shout by 50%.",
                  "Augmente de 50% la durée de Cri de guerre et de Cri démoralisant.",
                  "Увеличивает длительность «Боевого клича» и «Деморализующего крика» на 50%."),
-                "T_Icon_BloodCombat_17.htex", SCHOOL_PHYSICAL, [mod(OP_DURATION, 0xA00, 50, pct=True)])),
-            "B2": talent(33,
-                patch(206, ("Geschliffener Stahl", "Honed Steel", "Acier affûté", "Отточенная сталь"),
-                      ("Erhöht den Schaden deiner Waffentechniken um $s0%.", "Increases the damage of your weapon techniques by $s0%.",
-                       "Augmente de $s0% les dégâts de vos techniques d'arme.", "Увеличивает урон ваших приёмов на $s0%."),
-                      [mod(OP_DAMAGE, 0x1061, 5, pct=True)]),
-                patch(207, ("Geschliffener Stahl", "Honed Steel", "Acier affûté", "Отточенная сталь"),
-                      ("Erhöht den Schaden deiner Waffentechniken um $s0%.", "Increases the damage of your weapon techniques by $s0%.",
-                       "Augmente de $s0% les dégâts de vos techniques d'arme.", "Увеличивает урон ваших приёмов на $s0%."),
-                      [mod(OP_DAMAGE, 0x1061, 10, pct=True)])),
-            "C1": ph(133, placeholder(1125,
-                ("Schnitterschwung", "Reaping Sweep", "Fauche", "Жатва"),
-                ("Trifft alle Gegner im Umkreis von 8 Metern mit Waffenschaden.",
-                 "Strikes all enemies within 8 yards for weapon damage.",
-                 "Frappe tous les ennemis à moins de 8 mètres avec votre arme.",
-                 "Наносит урон оружием всем врагам в радиусе 8 м."),
-                "T_Icon_Gold_101.htex", SCHOOL_PHYSICAL)),
-            "C2": ph(134, placeholder(1126,
+                "T_Icon_Fire_88.htex", SCHOOL_PHYSICAL, [mod(OP_DURATION, 0xA00, 50, pct=True)])),
+            "C2": talent(134, passive(1126,
                 ("Verletzter Stolz", "Wounded Pride", "Fierté blessée", "Уязвлённая гордость"),
-                ("Ein kritischer Treffer gegen dich versetzt dich in Rage: 8 Sek. lang 15% mehr verursachter Schaden.",
-                 "Taking a critical hit sends you into a rage, increasing damage dealt by 15% for 8 sec.",
-                 "Subir un coup critique vous enrage et augmente vos dégâts de 15% pendant 8 s.",
-                 "Получив критический удар, вы впадаете в ярость: наносимый урон повышается на 15% на 8 сек."),
-                "T_Icon_BloodCombat_19.htex", SCHOOL_PHYSICAL)),
+                ("Ein kritischer Nahkampftreffer gegen Euch versetzt Euch in Rage: Ihr verursacht 8 Sek. lang 15% mehr Schaden.",
+                 "Taking a critical melee hit sends you into a rage, increasing damage dealt by 15% for 8 sec.",
+                 "Subir un coup critique en mêlée vous enrage et augmente vos dégâts de 15% pendant 8 s.",
+                 "Получив критический удар в ближнем бою, вы впадаете в ярость: наносимый урон повышается на 15% на 8 сек."),
+                "T_Icon_Fire_79.htex", SCHOOL_PHYSICAL, [proc(1154, T_CASTER)],
+                procflags=TAKEN_MELEE_AUTO_ATTACK, procexflags=EX_CRIT, procchance=100),
+                extra=[Spell(1154, {
+                    "attributes": BUFF_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1,
+                    "duration": 8000, "icon": ICONS + "T_Icon_Fire_79.htex",
+                    "visualization_id": 12, "effects": [aura(DMG_DONE_PCT, 15)],
+                    **text_fields(("Verletzter Stolz", "Wounded Pride", "Fierté blessée", "Уязвлённая гордость"), ("", "", "", ""),
+                                  ("Verursachter Schaden um $s0% erhöht.", "Damage dealt increased by $s0%.",
+                                   "Dégâts infligés augmentés de $s0%.", "Наносимый урон увеличен на $s0%."))})]),
             "CAP": talent(135, Spell(1127, {
                 "attributes": SELF_ACTIVE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1,
-                "icon": ICONS + "T_Icon_BloodCombat_84.htex", "duration": 30000, "cooldown": "120000",
+                "icon": ICONS + "T_Icon_Fire_12.htex", "duration": 30000, "cooldown": "120000",
                 "powertype": POWER_RAGE, "cost": 0, "visualization_id": 31,
                 "effects": [aura(DMG_DONE_PCT, 20), aura(DMG_TAKEN_PCT, 10)],
                 **text_fields(("Schwur des Berserkers", "Berserker's Oath", "Serment du berserker", "Клятва берсерка"),
-                              ("Du verfällst $D lang in Raserei: Du verursachst $s0% mehr Schaden, erleidest aber auch 10% mehr Schaden.",
+                              ("Ihr verfallt $D lang in Raserei: Ihr verursacht $s0% mehr Schaden, erleidet aber auch 10% mehr Schaden.",
                                "You fall into a frenzy for $D: you deal $s0% more damage, but also take 10% more damage.",
                                "Vous entrez en frénésie pendant $D : vous infligez $s0% de dégâts en plus, mais en subissez aussi 10% de plus.",
                                "Вы впадаете в неистовство на $D: наносите на $s0% больше урона, но и получаете на 10% больше."),
@@ -809,35 +864,35 @@ WARRIOR = {
                                "Damage dealt increased by $s0%, damage taken increased by 10%.",
                                "Dégâts infligés augmentés de $s0%, dégâts subis augmentés de 10%.",
                                "Наносимый урон увеличен на $s0%, получаемый — на 10%."))})),
-        }),
-        ("TALENT_PATH_PROTECTION", ("Bollwerk", "Bulwark", "Rempart", "Оплот"), 0xFF78AEE0, {
+        }, off_hand=True)),
+        ("TALENT_PATH_PROTECTION", ("Bollwerk", "Bulwark", "Rempart", "Оплот"), 0xFF78AEE0, weapon_path(SHIELD_MASK, {
             "A1": talent(15,
                 patch(139, ("Eisenhaut", "Ironhide", "Peau de fer", "Железная шкура"),
-                      ("Erhöht deine Rüstung um $s0%.", "Increases your armor by $s0%.",
+                      ("Erhöht Eure Rüstung um $s0%.", "Increases your armor by $s0%.",
                        "Augmente votre armure de $s0%.", "Увеличивает вашу броню на $s0%."),
-                      [aura(MOD_RESIST_PCT, 5)]),
+                      [aura(MOD_RESIST_PCT, 5)], icon="T_Icon_Frost_23.htex"),
                 patch(140, ("Eisenhaut", "Ironhide", "Peau de fer", "Железная шкура"),
-                      ("Erhöht deine Rüstung um $s0%.", "Increases your armor by $s0%.",
+                      ("Erhöht Eure Rüstung um $s0%.", "Increases your armor by $s0%.",
                        "Augmente votre armure de $s0%.", "Увеличивает вашу броню на $s0%."),
-                      [aura(MOD_RESIST_PCT, 10)])),
+                      [aura(MOD_RESIST_PCT, 10)], icon="T_Icon_Frost_23.htex")),
             "A2": talent(30, patch(202,
                 ("Unbeugsamer Blick", "Unyielding Glare", "Regard inflexible", "Непреклонный взгляд"),
-                ("Erhöht die von deinen Kriegerfähigkeiten erzeugte Bedrohung um 30%.",
+                ("Erhöht die von Euren Kriegerfähigkeiten erzeugte Bedrohung um 30%.",
                  "Increases the threat generated by your warrior abilities by 30%.",
                  "Augmente de 30% la menace générée par vos techniques de guerrier.",
-                 "Увеличивает угрозу от ваших способностей воина на 30%."))),
-            "A3": talent(31, patch(204)),
-            "B1": talent(35, patch(211, icon="T_Icon_Gold_38.htex")),
+                 "Увеличивает угрозу от ваших способностей воина на 30%."), icon="T_Icon_Frost_95.htex")),
+            "A3": talent(31, patch(204, icon="T_Icon_Frost_44.htex")),
+            "B1": talent(35, patch(211, icon="T_Icon_Frost_38.htex")),
             "M": talent(125, passive(1110,
                 ("Die Klinge lesen", "Read the Blade", "Lire la lame", "Читать клинок"),
-                ("Erhöht deine Chance, Nahkampfangriffen auszuweichen, um $s0%.",
+                ("Erhöht Eure Chance, Nahkampfangriffen auszuweichen, um $s0%.",
                  "Increases your chance to dodge melee attacks by $s0%.",
                  "Augmente de $s0% vos chances d'esquiver les attaques en mêlée.",
                  "Повышает вероятность уклониться от атак ближнего боя на $s0%."),
-                "T_Icon_Gold_55.htex", SCHOOL_PHYSICAL, [aura(MOD_DODGE, 4)])),
+                "T_Icon_Frost_26.htex", SCHOOL_PHYSICAL, [aura(MOD_DODGE, 4)])),
             "B2": talent(126, Spell(1111, {
                 "attributes": SELF_ACTIVE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1,
-                "icon": ICONS + "T_Icon_Gold_84.htex", "duration": 10000, "cooldown": "180000",
+                "icon": ICONS + "T_Icon_Frost_48.htex", "duration": 10000, "cooldown": "180000",
                 "powertype": POWER_RAGE, "cost": 0, "visualization_id": 36,
                 "effects": [aura(DMG_TAKEN_PCT, -50)],
                 **text_fields(("Die Linie halten", "Hold the Line", "Tenir la ligne", "Держать строй"),
@@ -847,22 +902,36 @@ WARRIOR = {
                                "Снижает весь получаемый урон на 50% на $D."),
                               ("Erlittener Schaden um 50% verringert.", "Damage taken reduced by 50%.",
                                "Dégâts subis réduits de 50%.", "Получаемый урон снижен на 50%."))})),
-            "C1": ph(127, placeholder(1112,
+            "C1": talent(127, passive(1112,
                 ("Eiserne Antwort", "Iron Answer", "Réponse de fer", "Железный ответ"),
-                ("Nachdem du ausgewichen bist oder geblockt hast, schlägst du mit Waffenschaden zurück und erzeugst hohe Bedrohung.",
-                 "After you dodge or block, counterattack for weapon damage and generate high threat.",
-                 "Après une esquive ou un blocage, contre-attaquez avec votre arme et générez une forte menace.",
-                 "После уклонения или блока вы контратакуете оружием и создаёте высокую угрозу."),
-                "T_Icon_BloodCombat_91.htex", SCHOOL_PHYSICAL)),
-            "C2": ph(128, placeholder(1113,
-                ("Spiegelschild", "Mirrored Shield", "Bouclier miroir", "Зеркальный щит"),
-                ("Hebt deinen Schild und wirft den nächsten feindlichen Zauber auf seinen Wirker zurück.",
-                 "Raise your shield to reflect the next hostile spell back at its caster.",
-                 "Levez votre bouclier pour renvoyer le prochain sort hostile à son lanceur.",
-                 "Поднимает щит, отражая следующее враждебное заклинание обратно в заклинателя."),
-                "T_Icon_Energy_54.htex", SCHOOL_PHYSICAL)),
-            "CAP": talent(32, patch(205)),
-        }),
+                ("Nachdem Ihr einem Nahkampfangriff ausgewichen seid oder ihn geblockt habt, schlagt Ihr mit $1155s0% Waffenschaden zurück und erzeugt dabei hohe Bedrohung. Höchstens einmal alle 4 Sek.",
+                 "After you dodge or block a melee attack, you counterattack for $1155s0% weapon damage and generate high threat. Can occur once every 4 sec.",
+                 "Après avoir esquivé ou bloqué une attaque en mêlée, vous contre-attaquez en infligeant $1155s0% des dégâts de l'arme et générez une forte menace. Une fois toutes les 4 s au maximum.",
+                 "После уклонения от атаки ближнего боя или её блокирования вы контратакуете, нанося $1155s0% урона оружием и создавая высокую угрозу. Не чаще раза в 4 сек."),
+                "T_Icon_Frost_31.htex", SCHOOL_PHYSICAL, [proc(1155)],
+                procflags=TAKEN_MELEE_AUTO_ATTACK, procexflags=EX_DODGE | EX_BLOCK, procchance=100, proccooldown=4000),
+                extra=[Spell(1155, {
+                    "attributes": DEBUFF_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "icon": ICONS + "T_Icon_Frost_31.htex",
+                    "visualization_id": 26,  # Warrior - Strike
+                    # Shield Slam's "additional threat" is 2.0; the counterattack is a taunt in disguise.
+                    "threat_multiplier": 3.0,
+                    "effects": [{"type": WEAPON_PERCENT_DAMAGE, "basepoints": 75, "targeta": T_ENEMY}],
+                    **text_fields(("Eiserne Antwort", "Iron Answer", "Réponse de fer", "Железный ответ"),
+                                  ("", "", "", ""))})]),
+            "C2": talent(128, Spell(1113, {
+                "attributes": SELF_ACTIVE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1,
+                "icon": ICONS + "T_Icon_Frost_42.htex", "duration": 4000, "cooldown": "45000",
+                "powertype": POWER_RAGE, "cost": 10, "visualization_id": 17,  # Immunity
+                "effects": [aura(DAMAGE_IMMUNITY, misc=MAGIC_SCHOOLS_MASK)],
+                **text_fields(("Spiegelschild", "Mirrored Shield", "Bouclier miroir", "Зеркальный щит"),
+                              ("Hebt Euren Schild und ignoriert 4 Sek. lang jeglichen magischen Schaden.",
+                               "Raise your shield and ignore all magic damage for 4 sec.",
+                               "Levez votre bouclier et ignorez tous les dégâts magiques pendant 4 s.",
+                               "Поднимите щит и игнорируйте весь магический урон в течение 4 сек."),
+                              ("Immun gegen magischen Schaden.", "Immune to magic damage.",
+                               "Insensible aux dégâts magiques.", "Невосприимчивость к магическому урону."))})),
+            "CAP": talent(32, patch(205, icon="T_Icon_Frost_21.htex")),
+        }, item_class=ITEM_CLASS_ARMOR)),
     ],
 }
 
@@ -1373,15 +1442,6 @@ ACOLYTE = {
     ],
 }
 
-def energize(spell_id, points, name, icon):
-    """A triggered Energy gain for the caster (proc result)."""
-    return Spell(spell_id, {
-        "attributes": ENERGIZE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1, "icon": ICONS + icon,
-        "visualization_id": 115,  # Scout - Energy Gain
-        "effects": [{"type": ENERGIZE, "basepoints": points, "miscvaluea": POWER_ENERGY}],
-        **text_fields(name, ("", "", "", ""))})
-
-
 SCOUT = {
     "class_id": 4, "tab_id": 1, "classmask": 8, "icon": "S_Class_Scout.htex",
     "paths": [
@@ -1657,6 +1717,7 @@ FAMILY_FLAGS = {
     169: 0x100,              # Mark Weakness
     # Warrior weapon path techniques: Spear Whirl, Impale, Spear Storm, Earthsplitter.
     1132: 0x4000, 1133: 0x8000, 1138: 0x10000, 1147: 0x20000,
+    1152: 0x40000,           # Twin Strike
 }
 
 # Rank spells of the old trees that no talent uses any more (the first --apply listed them).
@@ -1671,6 +1732,8 @@ RETIRED_RANK_SPELLS = {
     1312, 1315, 1316, 1323, 1325, 1326, 1327,
     # Warrior Blade placeholders Steel Cyclone and Punish the Opening (dropped for the weapon paths).
     1104, 1105,
+    # Warrior Warcry leftovers Commanding Presence, Unstoppable and Reaping Sweep (Dual Wield replaced it).
+    215, 1121, 1125,
 }
 
 # Path label keys -> texts (de, en, fr, ru), filled from CLASSES, plus the frame strings.
@@ -1744,6 +1807,7 @@ def apply_spell(dataset_by_id, dataset, draft, classmask):
             if key in fields:
                 target.ClearField(key)
         json_format.ParseDict(fields, target)
+        add_attr_b(target, draft.attr_b)
         return target
 
     if target is None:
@@ -1755,7 +1819,15 @@ def apply_spell(dataset_by_id, dataset, draft, classmask):
     json_format.ParseDict(fields, target)
     for index, effect in enumerate(effects):
         json_format.ParseDict({"index": index, **effect}, target.effects.add())
+    add_attr_b(target, draft.attr_b)
     return target
+
+
+def add_attr_b(spell, bits):
+    if bits:
+        while len(spell.attributes) < 2:
+            spell.attributes.append(0)
+        spell.attributes[1] |= bits
 
 
 def build(spells, talents, tabs):

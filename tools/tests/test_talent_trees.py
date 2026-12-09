@@ -183,27 +183,49 @@ class TalentTreesTest(unittest.TestCase):
 
     def test_warrior_tab_has_four_paths(self):
         warrior = next(cls_def for cls_def in self.att.CLASSES if cls_def["class_id"] == 1)
-        self.assertEqual([key for key, _, _, _ in warrior["paths"]][:2], ["TALENT_PATH_SPEAR", "TALENT_PATH_ARMS"])
+        self.assertEqual([key for key, _, _, _ in warrior["paths"]],
+                         ["TALENT_PATH_SPEAR", "TALENT_PATH_ARMS", "TALENT_PATH_BATTLE", "TALENT_PATH_PROTECTION"])
         tab = next(tab for tab in self.tabs.entry if tab.id == warrior["tab_id"])
         self.assertEqual(len(tab.labels), 4)
-        self.assertEqual(len([t for t in self.talents.entry if t.tab == tab.id]), 36)
+        talents = [t for t in self.talents.entry if t.tab == tab.id]
+        self.assertEqual(len(talents), 36)
+        self.assertEqual([t.id for t in talents if t.placeholder], [])
+
+    def test_retired_warrior_talents_are_gone(self):
+        # Warcry leftovers (Commanding Presence, Unstoppable, Reaping Sweep) and the Blade
+        # placeholders (Steel Cyclone, Punish the Opening).
+        for talent_id, spell_id in ((37, 215), (123, 1104), (124, 1105), (130, 1121), (133, 1125)):
+            self.assertNotIn(talent_id, self.talents_by_id)
+            self.assertIn(spell_id, self.att.RETIRED_RANK_SPELLS)
 
     def test_weapon_paths_require_their_weapon(self):
         # Weapon Mastery's sub-passives (and what they trigger) follow their own two-hand subclass.
         mastery_subs = {1142: 1 << 6, 1143: 1 << 2, 1144: 1 << 2, 1145: 1 << 4, 1146: 1 << 4}
-        for label_key, mask in (("TALENT_PATH_SPEAR", 0x10000000), ("TALENT_PATH_ARMS", 0x54)):
+        for label_key, item_class, mask in (("TALENT_PATH_SPEAR", 1, 0x10000000), ("TALENT_PATH_ARMS", 1, 0x54),
+                                            ("TALENT_PATH_BATTLE", 1, 0xAA), ("TALENT_PATH_PROTECTION", 2, 0x200)):
             _, spells = self.warrior_path(label_key)
             self.assertGreater(len(spells), 9, label_key)
             for spell in spells:
                 expected = mastery_subs.get(spell.id, mask)
-                self.assertEqual((spell.itemclass, spell.itemsubclassmask), (1, expected),
+                self.assertEqual((spell.itemclass, spell.itemsubclassmask), (item_class, expected),
                                  f"{label_key}: {spell.id} {spell.name}")
+                needs_off_hand = bool(spell.attributes[1] & self.att.ATTR_B_REQUIRES_OFFHAND_WEAPON)
+                self.assertEqual(needs_off_hand, label_key == "TALENT_PATH_BATTLE", f"{label_key}: {spell.id} {spell.name}")
 
     def test_weapon_paths_use_one_icon_family(self):
-        for label_key, family in (("TALENT_PATH_SPEAR", "T_Icon_Nature_"), ("TALENT_PATH_ARMS", "T_Icon_BloodCombat_")):
+        for label_key, family in (("TALENT_PATH_SPEAR", "T_Icon_Nature_"), ("TALENT_PATH_ARMS", "T_Icon_BloodCombat_"),
+                                  ("TALENT_PATH_BATTLE", "T_Icon_Fire_"), ("TALENT_PATH_PROTECTION", "T_Icon_Frost_")):
             _, spells = self.warrior_path(label_key)
             for spell in spells:
                 self.assertIn(family, spell.icon, f"{label_key}: {spell.id} {spell.name}")
+
+    def test_warrior_talent_nodes_have_distinct_icons(self):
+        warrior = next(cls_def for cls_def in self.att.CLASSES if cls_def["class_id"] == 1)
+        icons = [self.spells_by_id[self.talents_by_id[node["id"]].ranks[0]].icon
+                 for _, _, _, slots in warrior["paths"] for node in slots.values()]
+        self.assertEqual(len(icons), len(set(icons)))
+        # The Bulwark capstone (Last Stand) shows a shield.
+        self.assertEqual(self.spells_by_id[205].icon, self.att.ICONS + "T_Icon_Frost_21.htex")
 
     def test_whirling_momentum_follows_spear_whirl(self):
         prerequisites = [p.talent_id for p in self.talents_by_id[253].prerequisites]
@@ -229,21 +251,47 @@ class TalentTreesTest(unittest.TestCase):
                          [(self.att.MOD_RESIST_PCT, 0, -3)])
 
     def test_new_warrior_abilities_have_their_own_family_bits(self):
-        expected = {1132: 0x4000, 1133: 0x8000, 1138: 0x10000, 1147: 0x20000}
+        expected = {1132: 0x4000, 1133: 0x8000, 1138: 0x10000, 1147: 0x20000, 1152: 0x40000}
         for spell_id, bit in expected.items():
             self.assertEqual(self.spells_by_id[spell_id].familyflags, bit, self.spells_by_id[spell_id].name)
         for spell in self.spells.entry:
             if spell.id not in expected:
-                self.assertEqual(spell.familyflags & 0x3C000, 0, f"{spell.id} {spell.name} shares a new family bit")
+                self.assertEqual(spell.familyflags & 0x7C000, 0, f"{spell.id} {spell.name} shares a new family bit")
 
-    def test_weapon_path_german_texts_address_the_player_with_ihr(self):
+    def test_warrior_german_texts_address_the_player_with_ihr(self):
         informal = re.compile(r"\b(du|dich|dir|dein\w*)\b", re.IGNORECASE)
-        for label_key in ("TALENT_PATH_SPEAR", "TALENT_PATH_ARMS"):
+        for label_key in ("TALENT_PATH_SPEAR", "TALENT_PATH_ARMS", "TALENT_PATH_BATTLE", "TALENT_PATH_PROTECTION"):
             _, spells = self.warrior_path(label_key)
             for spell in spells:
                 for entry in list(spell.description_loc) + list(spell.auratext_loc):
                     if entry.locale == 1:
                         self.assertIsNone(informal.search(entry.value), f"{spell.id} {spell.name}: {entry.value}")
+
+    def test_dual_wield_and_bulwark_mechanics(self):
+        att = self.att
+        frenzy = [self.spells_by_id[i] for i in self.talents_by_id[260].ranks]
+        self.assertEqual([s.procflags for s in frenzy], [att.DONE_OFFHAND_ATTACK] * 2)
+        self.assertEqual([s.procchance for s in frenzy], [100, 100])
+        gains = [self.spells_by_id[s.effects[0].triggerspell] for s in frenzy]
+        self.assertEqual([(g.effects[0].type, g.effects[0].miscvaluea, g.effects[0].basepoints) for g in gains],
+                         [(att.ENERGIZE, att.POWER_RAGE, 2), (att.ENERGIZE, att.POWER_RAGE, 4)])
+        self.assertEqual([(s.effects[1].aura, s.effects[1].miscvaluea, s.effects[1].miscvalueb, s.effects[1].basepoints)
+                          for s in frenzy], [(att.MOD_DMG_ABOVE_POWER, att.POWER_RAGE, 50, 5),
+                                             (att.MOD_DMG_ABOVE_POWER, att.POWER_RAGE, 50, 10)])
+
+        twin = self.spells_by_id[1152]
+        self.assertEqual([(e.type, e.basepoints, e.miscvaluea, e.targeta) for e in twin.effects],
+                         [(att.WEAPON_PERCENT_DAMAGE, 70, 0, att.T_ENEMY), (att.WEAPON_PERCENT_DAMAGE, 70, 1, att.T_ENEMY)])
+        self.assertEqual((twin.powertype, twin.cost, twin.cooldown), (att.POWER_RAGE, 20, 6000))
+
+        mirrored = self.spells_by_id[1113]
+        self.assertEqual([(e.aura, e.miscvaluea) for e in mirrored.effects], [(att.DAMAGE_IMMUNITY, 0x7E)])
+        self.assertEqual((mirrored.duration, mirrored.cooldown, mirrored.cost), (4000, 45000, 10))
+
+        iron_answer = self.spells_by_id[1112]
+        self.assertEqual((iron_answer.procflags, iron_answer.procexflags, iron_answer.proccooldown),
+                         (att.TAKEN_MELEE_AUTO_ATTACK, att.EX_DODGE | att.EX_BLOCK, 4000))
+        self.assertEqual(iron_answer.effects[0].targetb, att.T_INSTIGATOR)
 
     def test_texts_exist_in_all_locales(self):
         keys = {label.text for tab in self.tabs.entry for label in tab.labels} | {"TALENT_COMING_SOON"}

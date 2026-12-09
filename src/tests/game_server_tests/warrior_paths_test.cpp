@@ -1,9 +1,10 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 //
-// The Warrior's Spear and Two-Hander talent paths, played with the real talent and spell data from
-// data/editor (tools/talent_trees/author_talent_trees.py writes it): Momentum stacks and follows the
-// spear, Spear Whirl rolls it once per cast, Shatter Armor stacks per caster on a creature, and
-// Weapon Mastery applies the sub-passive of the equipped two-hand subclass.
+// The Warrior's weapon talent paths, played with the real talent and spell data from data/editor
+// (tools/talent_trees/author_talent_trees.py writes it): Momentum stacks and follows the spear, Spear
+// Whirl rolls it once per cast, Shatter Armor stacks per caster on a creature, Weapon Mastery applies
+// the sub-passive of the equipped two-hand subclass, Frenzy and Twin Strike use the off hand, and the
+// Bulwark talents (Iron Answer, Mirrored Shield) need a shield.
 //
 // Auto-attack hits are raised as the swing raises them (GameUnitS::TriggerProcEvent with
 // DoneMeleeAutoAttack); Spear Whirl is really cast at three creatures. The data comes from the data
@@ -35,6 +36,11 @@ namespace
 	constexpr uint32 WhirlingMomentumTalentId = 253;
 	constexpr uint32 ShatterArmorTalentId = 257;
 	constexpr uint32 WeaponMasteryTalentId = 258;
+	constexpr uint32 FrenzyTalentId = 260;
+	constexpr uint32 TwinStrikeTalentId = 261;
+	constexpr uint32 IronhideTalentId = 15;
+	constexpr uint32 IronAnswerTalentId = 127;
+	constexpr uint32 MirroredShieldTalentId = 128;
 
 	// Spells (data/editor spells.data)
 	constexpr uint32 MomentumRankThreeId = 1130;
@@ -45,6 +51,9 @@ namespace
 	constexpr uint32 MasteryAxeId = 1142;
 	constexpr uint32 MasterySwordId = 1143;
 	constexpr uint32 MasteryMaceId = 1145;
+	constexpr uint32 TwinStrikeId = 1152;
+	constexpr uint32 IronhideRankTwoId = 140;
+	constexpr uint32 MirroredShieldId = 1113;
 
 	// Test items
 	constexpr uint32 SpearItemId = 1520;
@@ -52,7 +61,10 @@ namespace
 	constexpr uint32 TwoHandAxeItemId = 1522;
 	constexpr uint32 TwoHandMaceItemId = 1523;
 	constexpr uint32 OneHandSwordItemId = 1524;
+	constexpr uint32 OffhandSwordItemId = 1525;
+	constexpr uint32 ShieldItemId = 1526;
 	constexpr uint32 SubOneHandSword = 1;
+	constexpr uint32 SubShield = 9;
 	constexpr uint32 SubTwoHandMace = 4;
 	constexpr uint32 SubTwoHandAxe = 6;
 
@@ -60,9 +72,13 @@ namespace
 
 	// The spells the weapon paths added; the fixture's own test spells must not shadow them.
 	constexpr uint32 FirstPathSpellId = 1128;
-	constexpr uint32 LastPathSpellId = 1147;
+	constexpr uint32 LastPathSpellId = 1155;
 
 	constexpr GameTime MomentumDuration = 30000;
+
+	constexpr float MainhandDamage = 100.0f;
+	constexpr uint32 OffhandDamage = 300;
+	constexpr uint32 DummyHealth = 100000;
 
 	const std::filesystem::path& EditorDataDir()
 	{
@@ -98,6 +114,16 @@ namespace
 			twoHandAxe = weapon_tests::AddEquipItem(project, TwoHandAxeItemId, weapon_tests::ClassWeapon, SubTwoHandAxe);
 			twoHandMace = weapon_tests::AddEquipItem(project, TwoHandMaceItemId, weapon_tests::ClassWeapon, SubTwoHandMace);
 			oneHandSword = weapon_tests::AddEquipItem(project, OneHandSwordItemId, weapon_tests::ClassWeapon, SubOneHandSword);
+			offhandSword = weapon_tests::AddEquipItem(project, OffhandSwordItemId, weapon_tests::ClassWeapon, SubOneHandSword);
+			offhandSword->mutable_damage()->set_mindmg(static_cast<float>(OffhandDamage));
+			offhandSword->mutable_damage()->set_maxdmg(static_cast<float>(OffhandDamage));
+			offhandSword->set_delay(2000);
+			offhandSword->set_durability(100);
+			shield = weapon_tests::AddEquipItem(project, ShieldItemId, weapon_tests::ClassArmor, SubShield);
+			shield->set_inventorytype(inventory_type::Shield);
+
+			// Deterministic weapon techniques: no crit roll.
+			project.combatSettings.set_spell_weapon_default_crit_chance(0.0f);
 
 			boarUnit->set_armor(CreatureArmor);
 		}
@@ -168,6 +194,37 @@ namespace
 			return player;
 		}
 
+		/// Equips an item in the off hand and lets weapon-bound auras follow.
+		void EquipOffhand(GamePlayerS& player, const proto::ItemEntry& item)
+		{
+			weapon_tests::Equip(player, project, item, player_equipment_slots::Offhand);
+			player.RefreshWeaponBoundAuras();
+		}
+
+		/// Fixed main hand damage (equipping recomputes the fields, so this runs afterwards).
+		static void SetMainhandDamage(GamePlayerS& player, const float damage)
+		{
+			player.Set<float>(object_fields::MinDamage, damage);
+			player.Set<float>(object_fields::MaxDamage, damage);
+			player.Set<float>(object_fields::AttackPower, 0.0f);
+		}
+
+		/// A creature without armor and with plenty of health.
+		std::shared_ptr<GameCreatureS> SpawnDummy()
+		{
+			auto creature = SpawnCreature(*rockUnit);
+			creature->Set<int32>(object_fields::Armor, 0);
+			creature->Set<uint32>(object_fields::MaxHealth, DummyHealth);
+			creature->Set<uint32>(object_fields::Health, DummyHealth);
+			return creature;
+		}
+
+		static void SetRage(GamePlayerS& player, const int32 rage)
+		{
+			player.Set<int32>(object_fields::MaxRage, 100);
+			player.Set<int32>(object_fields::Rage, rage);
+		}
+
 		void SwapWeapon(GamePlayerS& player, const proto::ItemEntry& weapon)
 		{
 			REQUIRE(player.GetInventory().RemoveItem(MainhandSlot()) == inventory_change_failure::Okay);
@@ -217,6 +274,8 @@ namespace
 		proto::ItemEntry* twoHandAxe = nullptr;
 		proto::ItemEntry* twoHandMace = nullptr;
 		proto::ItemEntry* oneHandSword = nullptr;
+		proto::ItemEntry* offhandSword = nullptr;
+		proto::ItemEntry* shield = nullptr;
 	};
 }
 
@@ -413,4 +472,130 @@ TEST_CASE_METHOD(WarriorPathsFixture, "Spear Storm damage rises 10% per Momentum
 	CHECK(player->GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::Damage, SpearStormId) == 30);
 	// Only Spear Storm profits; Spear Whirl does not.
 	CHECK(player->GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::Damage, SpearWhirlId) == 0);
+}
+
+TEST_CASE_METHOD(WarriorPathsFixture, "Frenzy grants rage on off-hand hits only", "[warrior_paths]")
+{
+	REQUIRE_WARRIOR_DATA();
+	const auto player = SpawnWarrior(*oneHandSword);
+	EquipOffhand(*player, *offhandSword);
+	const auto creature = SpawnDummy();
+	REQUIRE(player->LearnTalent(FrenzyTalentId, 1, false));
+	Settle();
+	SetRage(*player, 0);
+
+	AutoAttackHit(*player, *creature);
+	CHECK(player->Get<int32>(object_fields::Rage) == 0);
+
+	player->TriggerProcEvent(static_cast<SpellProcFlags>(spell_proc_flags::DoneMeleeAutoAttack | spell_proc_flags::DoneOffhandAttack), creature.get(), 10, proc_ex_flags::NormalHit, spell_school::Normal, false, 0);
+	Settle();
+	CHECK(player->Get<int32>(object_fields::Rage) == 4);
+}
+
+TEST_CASE_METHOD(WarriorPathsFixture, "Frenzy's damage bonus applies at 50 rage", "[warrior_paths]")
+{
+	REQUIRE_WARRIOR_DATA();
+	const auto player = SpawnWarrior(*oneHandSword);
+	EquipOffhand(*player, *offhandSword);
+	REQUIRE(player->LearnTalent(FrenzyTalentId, 1, false));
+	Settle();
+
+	SetRage(*player, 49);
+	CHECK(player->GetPowerThresholdDamageMultiplier() == Approx(1.0f));
+	SetRage(*player, 50);
+	CHECK(player->GetPowerThresholdDamageMultiplier() == Approx(1.10f));
+}
+
+TEST_CASE_METHOD(WarriorPathsFixture, "Twin Strike hits with both weapons", "[warrior_paths]")
+{
+	REQUIRE_WARRIOR_DATA();
+	const auto player = SpawnWarrior(*oneHandSword);
+	EquipOffhand(*player, *offhandSword);
+	SetMainhandDamage(*player, MainhandDamage);
+	REQUIRE(project.combatSettings.offhand_damage_multiplier() == Approx(0.5f));
+	const auto creature = SpawnDummy();
+	player->SetFacing(player->GetAngle(*creature));
+	REQUIRE(player->LearnTalent(TwinStrikeTalentId, 0, false));
+	Settle();
+
+	SetRage(*player, 100);
+	REQUIRE(CastAt(*player, TwinStrikeId, creature.get()) == spell_cast_result::CastOkay);
+	RunFor(std::chrono::milliseconds(300));
+
+	// 70% of the main hand (100) plus 70% of the off hand (300 x 0.5).
+	CHECK(DummyHealth - creature->GetHealth() == 175);
+	CHECK(player->Get<int32>(object_fields::Rage) == 80);
+}
+
+TEST_CASE_METHOD(WarriorPathsFixture, "Iron Answer counterattacks after a dodge", "[warrior_paths]")
+{
+	REQUIRE_WARRIOR_DATA();
+	const auto player = SpawnWarrior(*oneHandSword);
+	EquipOffhand(*player, *shield);
+	SetMainhandDamage(*player, MainhandDamage);
+	const auto creature = SpawnDummy();
+	REQUIRE(player->LearnTalent(IronAnswerTalentId, 0, false));
+	Settle();
+
+	// A landed hit does not answer.
+	player->TriggerProcEvent(spell_proc_flags::TakenMeleeAutoAttack, creature.get(), 10, proc_ex_flags::NormalHit, spell_school::Normal, false, 0);
+	RunFor(std::chrono::milliseconds(300));
+	REQUIRE(creature->GetHealth() == DummyHealth);
+
+	// A dodge answers with 75% weapon damage.
+	player->TriggerProcEvent(spell_proc_flags::TakenMeleeAutoAttack, creature.get(), 0, proc_ex_flags::Dodge, spell_school::Normal, false, 0);
+	RunFor(std::chrono::milliseconds(300));
+	CHECK(DummyHealth - creature->GetHealth() == 75);
+
+	// The next dodge within 4 sec does not answer again.
+	player->TriggerProcEvent(spell_proc_flags::TakenMeleeAutoAttack, creature.get(), 0, proc_ex_flags::Dodge, spell_school::Normal, false, 0);
+	RunFor(std::chrono::milliseconds(300));
+	CHECK(DummyHealth - creature->GetHealth() == 75);
+}
+
+TEST_CASE_METHOD(WarriorPathsFixture, "Mirrored Shield blocks a fire spell but not a melee hit", "[warrior_paths]")
+{
+	REQUIRE_WARRIOR_DATA();
+	const auto player = SpawnWarrior(*oneHandSword);
+	EquipOffhand(*player, *shield);
+	const auto creature = SpawnDummy();
+	REQUIRE(player->LearnTalent(MirroredShieldTalentId, 0, false));
+	Settle();
+
+	SetRage(*player, 100);
+	REQUIRE(CastAt(*player, MirroredShieldId, nullptr) == spell_cast_result::CastOkay);
+	Settle();
+	REQUIRE(player->HasAuraSpell(MirroredShieldId));
+	CHECK(player->Get<int32>(object_fields::Rage) == 90);
+
+	for (const uint32 school : { spell_school::Holy, spell_school::Fire, spell_school::Nature, spell_school::Frost, spell_school::Shadow, spell_school::Arcane })
+	{
+		INFO("school " << school);
+		CHECK(player->IsImmuneToSchool(school));
+	}
+
+	const uint32 health = player->GetHealth();
+	CHECK(player->Damage(10, spell_school::Fire, creature.get(), damage_type::MagicalAbility) == 0);
+	CHECK(player->GetHealth() == health);
+
+	CHECK_FALSE(player->IsImmuneToSchool(spell_school::Normal));
+	CHECK(player->Damage(10, spell_school::Normal, creature.get(), damage_type::AttackSwing) == 10);
+	CHECK(player->GetHealth() == health - 10);
+}
+
+TEST_CASE_METHOD(WarriorPathsFixture, "Bulwark talents are suspended without a shield", "[warrior_paths]")
+{
+	REQUIRE_WARRIOR_DATA();
+	const auto player = SpawnWarrior(*oneHandSword);
+	REQUIRE(player->LearnTalent(IronhideTalentId, 1, false));
+	Settle();
+
+	const AuraContainer* ironhide = FindAura(*player, IronhideRankTwoId);
+	REQUIRE(ironhide);
+	CHECK_FALSE(ironhide->IsApplied());
+
+	EquipOffhand(*player, *shield);
+	ironhide = FindAura(*player, IronhideRankTwoId);
+	REQUIRE(ironhide);
+	CHECK(ironhide->IsApplied());
 }

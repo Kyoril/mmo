@@ -2536,9 +2536,15 @@ namespace mmo
 		break;
 
 		case aura_type::DamageImmunity:
-			// The immunity school is derived from the spell's own damage school, so there is no
-			// additional per-effect configuration required here.
-			ImGui::TextWrapped("Grants the target immunity to damage of this spell's school (see the spell's Damage School setting). Immune damage is fully negated but still reported to clients as \"Immune\".");
+			{
+				// Misc value A is a mask of damage schools; 0 falls back to the spell's own school.
+				int schoolMask = effect.miscvaluea();
+				if (ImGui::InputInt("School Mask", &schoolMask))
+				{
+					effect.set_miscvaluea(std::max(schoolMask, 0));
+				}
+				ImGui::TextWrapped("Grants the target immunity to damage of the schools in the mask (bit = school: 1 Physical, 2 Holy, 4 Fire, 8 Nature, 16 Frost, 32 Shadow, 64 Arcane). With 0 the spell's own Damage School is used. Immune damage is fully negated but still reported to clients as \"Immune\".");
+			}
 			break;
 		}
 	}
