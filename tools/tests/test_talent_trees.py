@@ -199,6 +199,16 @@ class TalentTreesTest(unittest.TestCase):
                 self.assertEqual((spell.itemclass, spell.itemsubclassmask), (1, expected),
                                  f"{label_key}: {spell.id} {spell.name}")
 
+    def test_weapon_paths_use_one_icon_family(self):
+        for label_key, family in (("TALENT_PATH_SPEAR", "T_Icon_Nature_"), ("TALENT_PATH_ARMS", "T_Icon_BloodCombat_")):
+            _, spells = self.warrior_path(label_key)
+            for spell in spells:
+                self.assertIn(family, spell.icon, f"{label_key}: {spell.id} {spell.name}")
+
+    def test_whirling_momentum_follows_spear_whirl(self):
+        prerequisites = [p.talent_id for p in self.talents_by_id[253].prerequisites]
+        self.assertEqual(prerequisites, [250])
+
     def assert_stacking_aura(self, spell, duration):
         self.assertTrue(spell.attributes[1] & self.att.ATTR_B_SCALE_WITH_STACKS, spell.name)
         self.assertEqual((spell.stackamount, spell.stack_reset_policy, spell.duration), (5, 1, duration), spell.name)

@@ -40,6 +40,7 @@ namespace
 	constexpr uint32 MomentumRankThreeId = 1130;
 	constexpr uint32 MomentumBuffId = 1131;
 	constexpr uint32 SpearWhirlId = 1132;
+	constexpr uint32 SpearStormId = 1138;
 	constexpr uint32 ShatteredArmorId = 1140;
 	constexpr uint32 MasteryAxeId = 1142;
 	constexpr uint32 MasterySwordId = 1143;
@@ -56,6 +57,12 @@ namespace
 	constexpr uint32 SubTwoHandAxe = 6;
 
 	constexpr uint32 CreatureArmor = 1000;
+
+	// The spells the weapon paths added; the fixture's own test spells must not shadow them.
+	constexpr uint32 FirstPathSpellId = 1128;
+	constexpr uint32 LastPathSpellId = 1147;
+
+	constexpr GameTime MomentumDuration = 30000;
 
 	const std::filesystem::path& EditorDataDir()
 	{
@@ -111,6 +118,12 @@ namespace
 			REQUIRE(ParseFile(EditorDataDir() / "talents.data", talents));
 			REQUIRE(ParseFile(EditorDataDir() / "talent_tabs.data", tabs));
 
+			for (uint32 id = FirstPathSpellId; id <= LastPathSpellId; ++id)
+			{
+				INFO("spell " << id);
+				REQUIRE(project.spells.getById(id) == nullptr);
+			}
+
 			for (const auto& spell : spells.entry())
 			{
 				if (auto* added = project.spells.add(spell.id()))
@@ -136,6 +149,11 @@ namespace
 				}
 			}
 
+			for (uint32 id = FirstPathSpellId; id <= LastPathSpellId; ++id)
+			{
+				INFO("spell " << id);
+				REQUIRE(project.spells.getById(id) != nullptr);
+			}
 			REQUIRE(project.talents.getById(MomentumTalentId));
 			REQUIRE(project.talents.getById(WeaponMasteryTalentId));
 			return true;
@@ -346,4 +364,53 @@ TEST_CASE_METHOD(WarriorPathsFixture, "Weapon Mastery follows the equipped subcl
 	CHECK(FindAura(*player, MasteryAxeId) == nullptr);
 	CHECK(FindAura(*player, MasterySwordId) == nullptr);
 	CHECK(FindAura(*player, MasteryMaceId) == nullptr);
+}
+
+TEST_CASE_METHOD(WarriorPathsFixture, "Momentum at 5 stacks refreshes the duration on another proc", "[warrior_paths]")
+{
+	REQUIRE_WARRIOR_DATA();
+	project.spells.getById(MomentumRankThreeId)->set_procchance(100);
+
+	const auto player = SpawnWarrior(*spear);
+	const auto creature = SpawnCreature(*boarUnit);
+	REQUIRE(player->LearnTalent(MomentumTalentId, 2, false));
+	Settle();
+	for (int hit = 0; hit < 5; ++hit)
+	{
+		AutoAttackHit(*player, *creature);
+	}
+	REQUIRE(StacksOf(*player, MomentumBuffId) == 5);
+
+	// Let the buff age, then hit once more at full stacks.
+	RunFor(std::chrono::milliseconds(1500));
+	REQUIRE(FindAura(*player, MomentumBuffId)->GetRemainingTime() <= MomentumDuration - 1400);
+
+	AutoAttackHit(*player, *creature);
+	const AuraContainer* aura = FindAura(*player, MomentumBuffId);
+	REQUIRE(aura);
+	CHECK(aura->GetStackCount() == 5);
+	CHECK(aura->GetRemainingTime() > MomentumDuration - 500);
+	CHECK(aura->GetRemainingTime() <= MomentumDuration);
+}
+
+TEST_CASE_METHOD(WarriorPathsFixture, "Spear Storm damage rises 10% per Momentum stack", "[warrior_paths]")
+{
+	REQUIRE_WARRIOR_DATA();
+	project.spells.getById(MomentumRankThreeId)->set_procchance(100);
+
+	const auto player = SpawnWarrior(*spear);
+	const auto creature = SpawnCreature(*boarUnit);
+	REQUIRE(player->LearnTalent(MomentumTalentId, 2, false));
+	Settle();
+	CHECK(player->GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::Damage, SpearStormId) == 0);
+
+	for (int hit = 0; hit < 3; ++hit)
+	{
+		AutoAttackHit(*player, *creature);
+	}
+	REQUIRE(StacksOf(*player, MomentumBuffId) == 3);
+
+	CHECK(player->GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::Damage, SpearStormId) == 30);
+	// Only Spear Storm profits; Spear Whirl does not.
+	CHECK(player->GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::Damage, SpearWhirlId) == 0);
 }
