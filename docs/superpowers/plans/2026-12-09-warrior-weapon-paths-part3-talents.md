@@ -255,3 +255,26 @@ Final path order in the tab: Spear, Two-Hander, Dual Wield, Bulwark.
 - [ ] **Step 1:** Update the spec's Part 3 with an "As built" sub-section (paths, ids, engine additions, follow-ups: spell visuals/animations for Spear Whirl/Impale/Spear Storm/Earthsplitter/Twin Strike, spear thrust animation, Mirrored Shield as magic immunity instead of reflect). Add the new aura types / target type / attribute bit to the docs that list them, if any (grep `docs/` for `DrainVigor` / `ProcOncePerCast`).
 - [ ] **Step 2:** Fast gate: `$env:MMO_GATE_PYTHON = "<Python314 path>"; powershell -ExecutionPolicy Bypass -File tools/gate/verify.ps1 -Tier fast -All` → GREEN including Linux.
 - [ ] **Step 3: Commit** the docs.
+
+### Task 13: Spear audio-visuals — Spear Whirl, Impale, Spear Storm, Momentum (added 2026-12-09 at the user's request; runs after Task 10)
+
+User request: the new spear abilities get fitting spell visuals and sounds; "es soll sich richtig schwungvoll anfühlen und anhören" — sweeping, fast, momentum-driven.
+
+**Files:**
+- Modify: `data/editor/data/spell_visualizations.data` (+ ClientDB copy), the visualization ids on spells 1132 (Spear Whirl), 1133 (Impale), 1138 (Spear Storm), 1131 (Momentum buff) in `tools/talent_trees/author_talent_trees.py`; new particle systems (`.hpar`) and sound files + `SoundEntry` catalog entries in `data/client`; recipe module `tools/sfx_gen/recipes/warrior.py` (or a new `spear.py`) with `MIXES`
+- Test: `tools/tests/test_warrior_visual_data.py` (extend), `tools/tests/test_sfx_recipes.py` stays green
+
+**Interfaces:**
+- Consumes: the conventions in memory notes / docs: `docs/warrior_spell_visuals.md`, `.agents/skills/particle-author`, `tools/sfx_gen/README.md`. Kit sounds route through `SpellKit.sound_ids` (SoundEntry catalog), never raw paths and ids together; leave kit animation `duration_ms` unset (it time-warps clips); no additive blending — stylized particles = density at low alpha + motion (swirls, arcs, streaks, expanding rings).
+- Produces: four new visualizations (ids from the next free range in spell_visualizations.data):
+  - **Spear Whirl:** a full 360° sweeping arc around the caster at radius 6.5 (wind/steel streak ring that spins once, leaves trailing gusts), caster plays the most spin-like existing clip; sound: a layered whoosh-sweep (rising wind whoosh + steel shimmer + low thump at the end of the sweep).
+  - **Impale:** a fast forward thrust streak along the line (8 yd, narrow), a piercing burst at the far end; per-target impact; sound: sharp air-cut "fwip" + piercing metal impact + short wind tail.
+  - **Spear Storm (capstone):** a bigger, multi-revolution storm — several spinning arcs, wind vortex columns, debris/leaf gusts, rising pitch; sound: layered building storm whoosh (2–3 rising sweeps) + heavy final impact + wind tail. Must feel like the climax of Momentum.
+  - **Momentum buff:** a subtle green wind swirl around the caster while active (low alpha, not distracting), a quick whoosh on proc; no loop sound.
+- Colour language matches the Spear path's green (T_Icon_Nature) palette: green-white wind, pale steel.
+
+- [ ] **Step 1:** Read the conventions above, the existing warrior visualizations for Cleave (37) / Battle Trance (12), the available animation clips per rig (no thrust clip exists; pick the closest), and the particle-author skill.
+- [ ] **Step 2: Sounds (layered, per the user rule):** one prompt per layer (each explicitly excluding the other elements), 4 takes per layer via the ElevenLabs connector `sfx` node, prompts ≤ 450 chars, `prompt_influence` ~0.75; postprocess; measure and pre-select; mix 2–3 variants per ability with `tools/sfx_gen/layer.py`; render an audition reel (all four abilities, variants back to back) and STOP for the user's audition before wiring sounds (report the reel path; the controller sends it to the user). After the pick: record `MIXES`, re-render, add SoundEntry catalog entries, wire via `sound_ids`.
+- [ ] **Step 3: Particles:** author the systems with the particle-author pipeline, render preview sheets, look at them, tune (err brighter than the black-background sheet suggests); attach the sheet paths to the report.
+- [ ] **Step 4: Wire** the visualizations into the four spells via the author script, dry run, `--apply`; extend `test_warrior_visual_data.py` (new kits exist, use `sound_ids` not paths, no `duration_ms`, referenced particle/sound files exist).
+- [ ] **Step 5:** tool tests green; commit submodules first, then repo.
