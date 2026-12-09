@@ -157,6 +157,44 @@ class SpearItemsTest(unittest.TestCase):
             self.assertNotIn(data, icons, f"{spear[0]} reuses the icon of {icons.get(data)}")
             icons[data] = spear[0]
 
+    def item_id(self, name):
+        return next(entry.id for entry in self.items.entry if entry.name == name)
+
+    def loot_group(self, loot_id, group):
+        loot = self.load_editor("unit_loot")
+        entry = next((e for e in loot.entry if e.id == loot_id), None)
+        self.assertIsNotNone(entry, f"loot entry {loot_id} missing")
+        return {d.item: d for d in entry.groups[group].definitions}
+
+    def test_spears_are_sold_and_dropped(self):
+        vendors = self.load_editor("vendors")
+        vendor = next(e for e in vendors.entry if e.id == 4)
+        self.assertEqual(vendor.name, "Human Start Area - Weapon Vendor")
+        sold = {i.item: i for i in vendor.items}
+        for name in ("Militia Spear", "Pikeman's Spear", "Ashwood Glaive"):
+            item = sold.get(self.item_id(name))
+            self.assertIsNotNone(item, f"{name} is not sold by vendor 4")
+            self.assertTrue(item.isactive)
+            self.assertEqual(item.maxcount, 0)
+
+        trash = self.loot_group(20, 0)
+        worn = trash.get(self.item_id("Worn Spear"))
+        self.assertIsNotNone(worn, "Worn Spear missing from loot 20")
+        self.assertAlmostEqual(worn.dropchance, trash[self.item_id("Worn Shortsword")].dropchance, places=4)
+        self.assertAlmostEqual(worn.dropchance, 15.89, places=2)
+
+        greens = self.loot_group(18, 0)
+        for name in ("Kingsroad Pike", "Wingblade Spear", "Westwatch Halberd"):
+            definition = greens.get(self.item_id(name))
+            self.assertIsNotNone(definition, f"{name} missing from loot 18")
+            self.assertAlmostEqual(definition.dropchance, 5.0, places=4)
+
+        boss = self.loot_group(29, 0)
+        marrow = boss.get(self.item_id("Marrowpiercer"))
+        self.assertIsNotNone(marrow, "Marrowpiercer missing from loot 29")
+        others = {d.dropchance for item, d in boss.items() if item != marrow.item}
+        self.assertEqual(others, {marrow.dropchance})
+
     def test_client_db_mirrors_the_editor(self):
         for name in ("item_subclasses", "item_displays"):
             self.assertEqual((CLIENT_DB / f"{name}.data").read_bytes(),
