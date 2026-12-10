@@ -2030,6 +2030,14 @@ public:
 		/// @param amount The amount of power to add.
 		virtual void AddPower(PowerType powerType, int32 amount);
 
+		/// Grants the rage of a melee auto-attack hit to this unit if it uses rage. The amount comes
+		///	from CalculateAutoAttackRage with the hand's unhasted swing time and the combat setting
+		///	rage_per_weapon_second; fractions of a point carry over to the next hit.
+		/// @param attackType The hand that swung.
+		/// @param damageBeforeArmor The swing's damage after the combat table and block, before armor.
+		/// @param averageDamage The damage an average normal hit with that hand deals before armor.
+		void GainAutoAttackRage(WeaponAttack attackType, float damageBeforeArmor, float averageDamage);
+
 		/// Sets a field value. Hides GameObjectS::Set so that any change of a health or power field
 		///	re-arms the regeneration sync timer, which stops while nothing regenerates.
 		template<class T>
@@ -2253,6 +2261,9 @@ public:
 
 		/// Fraction of a point regenerated but not yet applied: [0] health, [1 + power type] power.
 		std::array<float, 1 + power_type::Count_> m_regenRemainder{};
+
+		/// Fraction of a rage point gained from auto attacks but not yet applied.
+		float m_autoAttackRageRemainder = 0.0f;
 
 		std::weak_ptr<GameUnitS> m_victim;
 

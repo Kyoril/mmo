@@ -571,12 +571,12 @@ def weapon_path(mask, slots, item_class=ITEM_CLASS_WEAPON, off_hand=False):
 
 
 # Spear: the Momentum buff, granted by Momentum procs and by Whirling Momentum on every Spear Whirl.
-# Each stack adds 5% attack speed and 10% Spear Storm damage; every proc refreshes the duration.
+# Each stack adds 10% attack speed and 10% Spear Storm damage; every proc refreshes the duration.
 MOMENTUM_BUFF = Spell(1131, {
     "attributes": [BUFF_ATTRS[0], BUFF_ATTRS[1] | ATTR_B_SCALE_WITH_STACKS], "spellSchool": SCHOOL_PHYSICAL,
     "positive": 1, "duration": 30000, "stackamount": 5, "stack_reset_policy": 1,
     "icon": ICONS + "T_Icon_Nature_111.htex", "visualization_id": 161,  # Warrior - Momentum
-    "effects": [aura(MOD_ATTACK_SPEED, 5), mod(OP_DAMAGE, 0x10000, 10, pct=True)],
+    "effects": [aura(MOD_ATTACK_SPEED, 10), mod(OP_DAMAGE, 0x10000, 10, pct=True)],
     **text_fields(("Schwung", "Momentum", "Élan", "Натиск"), ("", "", "", ""),
                   ("Angriffstempo um $s0% je Stapel erhöht.", "Attack speed increased by $s0% per stack.",
                    "Vitesse d'attaque augmentée de $s0% par cumul.", "Скорость атаки повышена на $s0% за каждый заряд."))})
@@ -624,10 +624,10 @@ WARRIOR = {
         ("TALENT_PATH_SPEAR", ("Speer", "Spear", "Lance", "Копьё"), 0xFF6FC7A0, weapon_path(SPEAR_MASK, {
             "A1": talent(249, *[passive(1128 + rank,
                 ("Schwung", "Momentum", "Élan", "Натиск"),
-                (f"Eure Treffer mit einem Speer haben eine Chance von {chance}%, Euch Schwung zu verleihen: Euer Angriffstempo steigt 30 Sek. lang um 5%, bis zu 5-mal stapelbar. Jeder neue Schwung erneuert die Dauer, auch bei 5 Stapeln.",
-                 f"Your spear hits have a {chance}% chance to grant you Momentum: your attack speed is increased by 5% for 30 sec, stacking up to 5 times. Every proc refreshes the duration, even at 5 stacks.",
-                 f"Vos coups de lance ont {chance}% de chances de vous conférer Élan : votre vitesse d'attaque augmente de 5% pendant 30 s, cumulable jusqu'à 5 fois. Chaque déclenchement renouvelle la durée, même à 5 cumuls.",
-                 f"Ваши удары копьём с вероятностью {chance}% дают вам «Натиск»: скорость атаки повышается на 5% на 30 сек., суммируется до 5 раз. Каждое срабатывание обновляет длительность, даже при 5 зарядах."),
+                (f"Eure Treffer mit einem Speer haben eine Chance von {chance}%, Euch Schwung zu verleihen: Euer Angriffstempo steigt 30 Sek. lang um 10%, bis zu 5-mal stapelbar. Jeder neue Schwung erneuert die Dauer, auch bei 5 Stapeln.",
+                 f"Your spear hits have a {chance}% chance to grant you Momentum: your attack speed is increased by 10% for 30 sec, stacking up to 5 times. Every proc refreshes the duration, even at 5 stacks.",
+                 f"Vos coups de lance ont {chance}% de chances de vous conférer Élan : votre vitesse d'attaque augmente de 10% pendant 30 s, cumulable jusqu'à 5 fois. Chaque déclenchement renouvelle la durée, même à 5 cumuls.",
+                 f"Ваши удары копьём с вероятностью {chance}% дают вам «Натиск»: скорость атаки повышается на 10% на 30 сек., суммируется до 5 раз. Каждое срабатывание обновляет длительность, даже при 5 зарядах."),
                 "T_Icon_Nature_111.htex", SCHOOL_PHYSICAL, [proc(1131, T_CASTER)],
                 attributes=PROC_ONCE_PASSIVE_ATTRS, procflags=DONE_MELEE_AUTO | DONE_MELEE_SPELL, procchance=chance)
                 for rank, chance in enumerate((10, 20, 30))],

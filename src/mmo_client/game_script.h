@@ -99,6 +99,14 @@ namespace mmo
 
 		void GetTrainerSpellInfo(int32 slot, int32& outSpellId, String& outName, String& outIcon, int32& outPrice, bool& outKnown) const;
 
+		/// Checks a spell's weapon requirement against the active player's equipped weapons. A broken
+		///	weapon counts as not equipped, like on the server (MeetsWeaponRequirement).
+		/// @param spellId The spell to check.
+		/// @param outTextKey Receives the localization key of the requirement line, or nullptr if the
+		///	spell has no weapon requirement.
+		/// @return True if the requirement is met (or there is none, or no active player).
+		bool GetSpellWeaponRequirement(uint32 spellId, const char*& outTextKey) const;
+
 		/// Remembers the attribute gains of the most recent level up for GetLevelUpAttributeGain().
 		/// @param gains Gain per attribute id.
 		static void SetLevelUpAttributeGains(const std::array<int32, MaxAttributes>& gains);

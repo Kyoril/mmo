@@ -54,6 +54,8 @@ namespace
 	constexpr uint32 TwinStrikeId = 1152;
 	constexpr uint32 IronhideRankTwoId = 140;
 	constexpr uint32 MirroredShieldId = 1113;
+	constexpr uint32 SurgingThrustEquipId = 1156;
+	constexpr uint32 SurgingThrustHasteId = 1158;
 
 	// Test items
 	constexpr uint32 SpearItemId = 1520;
@@ -63,6 +65,7 @@ namespace
 	constexpr uint32 OneHandSwordItemId = 1524;
 	constexpr uint32 OffhandSwordItemId = 1525;
 	constexpr uint32 ShieldItemId = 1526;
+	constexpr uint32 MarrowpiercerItemId = 1527;
 	constexpr uint32 SubOneHandSword = 1;
 	constexpr uint32 SubShield = 9;
 	constexpr uint32 SubTwoHandMace = 4;
@@ -70,9 +73,10 @@ namespace
 
 	constexpr uint32 CreatureArmor = 1000;
 
-	// The spells the weapon paths added; the fixture's own test spells must not shadow them.
+	// The spells the weapon paths added (1156-1158: Marrowpiercer's equip effect); the fixture's own
+	// test spells must not shadow them.
 	constexpr uint32 FirstPathSpellId = 1128;
-	constexpr uint32 LastPathSpellId = 1155;
+	constexpr uint32 LastPathSpellId = 1158;
 
 	constexpr GameTime MomentumDuration = 30000;
 
@@ -304,7 +308,7 @@ TEST_CASE_METHOD(WarriorPathsFixture, "Momentum stacks to five on spear hits and
 	}
 
 	CHECK(StacksOf(*player, MomentumBuffId) == 5);
-	CHECK(player->GetAutoAttackTime(weapon_attack::BaseAttack) == static_cast<uint32>(std::lround(baseAttackTime / 1.25)));
+	CHECK(player->GetAutoAttackTime(weapon_attack::BaseAttack) == static_cast<uint32>(std::lround(baseAttackTime / 1.5)));
 
 	SwapWeapon(*player, *twoHandSword);
 	CHECK_FALSE(player->HasAuraSpell(MomentumBuffId));
@@ -636,4 +640,53 @@ TEST_CASE_METHOD(WarriorPathsFixture, "Bulwark talents are suspended without a s
 	ironhide = FindAura(*player, IronhideRankTwoId);
 	REQUIRE(ironhide);
 	CHECK(ironhide->IsApplied());
+}
+
+TEST_CASE_METHOD(WarriorPathsFixture, "Marrowpiercer's equip effect hits for 45 and hastes without stacking, and stops while broken", "[warrior_paths]")
+{
+	REQUIRE_WARRIOR_DATA();
+	// Every hit procs instead of 15% of them, and the damage never crits.
+	project.spells.getById(SurgingThrustEquipId)->set_procchance(100);
+	project.combatSettings.set_spell_default_crit_chance(0.0f);
+
+	// A spear carrying the equip spell the way data/editor items.data gives it to Marrowpiercer.
+	auto* marrowpiercer = weapon_tests::AddEquipItem(project, MarrowpiercerItemId, weapon_tests::ClassWeapon, weapon_tests::SubSpear, weapon_tests::SpearProficiency);
+	marrowpiercer->set_durability(65);
+	auto* equipSpell = marrowpiercer->add_spells();
+	equipSpell->set_spell(SurgingThrustEquipId);
+	equipSpell->set_trigger(item_spell_trigger::OnEquip);
+
+	const auto player = SpawnWarrior(*marrowpiercer);
+	Settle();
+	REQUIRE(FindAura(*player, SurgingThrustEquipId));
+	const float baseSpeed = player->GetAttackSpeedMultiplier();
+
+	const auto dummy = SpawnDummy();
+	AutoAttackHit(*player, *dummy);
+	CHECK(dummy->Get<uint32>(object_fields::Health) == DummyHealth - 45);
+	CHECK(StacksOf(*player, SurgingThrustHasteId) == 1);
+	CHECK(player->GetAttackSpeedMultiplier() == Approx(baseSpeed + 0.15f));
+
+	// A second proc refreshes the buff instead of stacking it.
+	RunFor(std::chrono::milliseconds(1000));
+	AutoAttackHit(*player, *dummy);
+	const AuraContainer* haste = FindAura(*player, SurgingThrustHasteId);
+	REQUIRE(haste);
+	CHECK(haste->GetStackCount() <= 1);
+	CHECK(haste->GetRemainingTime() > 5500);
+	CHECK(player->GetAttackSpeedMultiplier() == Approx(baseSpeed + 0.15f));
+
+	// Breaking the weapon removes its item stats and with them the equip aura (a broken weapon
+	// counts as not equipped); repairing it casts the equip spell again.
+	const auto item = player->GetInventory().GetItemAtSlot(MainhandSlot());
+	REQUIRE(item);
+	player->ApplyItemStats(*item, false);
+	item->Set<uint32>(object_fields::Durability, 0);
+	REQUIRE(item->IsBroken());
+	Settle();
+	CHECK(FindAura(*player, SurgingThrustEquipId) == nullptr);
+
+	player->GetInventory().RepairItem(MainhandSlot());
+	Settle();
+	CHECK(FindAura(*player, SurgingThrustEquipId));
 }

@@ -64,6 +64,18 @@ function IsSubsystemAvailable(name)
 	return UiTest.data.subsystems[name] ~= false
 end
 
+-- Weapon requirement lines of spell tooltips: spell id -> { text = "...", met = bool }. Spells
+-- not listed have no weapon requirement, like GetSpellWeaponRequirement in the client.
+UiTest.data.spellWeaponRequirements = {}
+
+function GetSpellWeaponRequirement(spellId)
+	local requirement = UiTest.data.spellWeaponRequirements[spellId]
+	if requirement == nil then
+		return nil, true
+	end
+	return Localize(requirement.text), requirement.met
+end
+
 UiTest.data.zone = { zone = "Oakenshire", subZone = "Market Square" }
 
 function GetZoneText()
