@@ -992,7 +992,12 @@ namespace mmo
 		/// Removes all auras applied by a specific caster.
 		/// @param casterGuid The GUID of the caster.
 		/// @param spellId If set to 0, all auras will be removed, otherwise only auras that match the spell id will be removed.
+		/// Suspended (not applied) auras, such as a weapon-bound passive without its weapon, are removed too.
 		void RemoveAllAurasFromCaster(uint64 casterGuid, uint32 spellId = 0);
+
+		/// Gets the other units this unit put weapon-bound auras on (see HasWeaponRequirement). Entries
+		/// may be expired or no longer carry such an aura: GamePlayerS::RefreshWeaponBoundAuras prunes them.
+		const std::vector<std::weak_ptr<GameUnitS>>& GetWeaponBoundAuraTargets() const { return m_weaponBoundAuraTargets; }
 
 		/// Removes all non-passive auras that were applied by other units (e.g. an attacker's
 		/// damage over time effects). Auras the unit applied to itself are kept.
@@ -1293,6 +1298,36 @@ namespace mmo
 		/// Called when a proc event occurs to check if any auras should proc
 		void TriggerProcEvent(SpellProcFlags eventFlags, GameUnitS *target = nullptr, uint32 damage = 0, uint32 procEx = 0, uint8 school = 0, bool isProc = false, uint64 familyFlags = 0);
 
+		/// Returns the serial of the spell cast whose effects this unit is executing right now, or 0
+		/// outside spell effect execution. Procs flagged ProcOncePerCast use it to roll once per cast.
+		uint64 GetCurrentCastSerial() const { return m_currentCastSerial; }
+
+		/// RAII scope that marks the unit as executing the effects of one spell cast: it assigns a
+		/// fresh non-zero serial for its lifetime and restores the previous value on destruction.
+		class CastSerialScope final
+		{
+		public:
+			/// @param unit The unit executing the cast's effects.
+			explicit CastSerialScope(GameUnitS &unit)
+				: m_unit(unit)
+				, m_previousSerial(unit.m_currentCastSerial)
+			{
+				unit.m_currentCastSerial = ++unit.m_castSerialCounter;
+			}
+
+			CastSerialScope(const CastSerialScope &) = delete;
+			CastSerialScope &operator=(const CastSerialScope &) = delete;
+
+			~CastSerialScope()
+			{
+				m_unit.m_currentCastSerial = m_previousSerial;
+			}
+
+		private:
+			GameUnitS &m_unit;
+			uint64 m_previousSerial;
+		};
+
 		/// Checks if the character has a specific proficiency.
 		/// @param proficiencyId The ID of the proficiency to check (from proficiencies.proto).
 		/// @return true if the character has the proficiency, false otherwise.
@@ -1326,6 +1361,8 @@ namespace mmo
 			{
 				WLOG("No unit watcher notified proficiency add");
 			}
+
+			OnProficiencyAdded(proficiencyId);
 		}
 
 		/// Removes a proficiency by ID.
@@ -1359,6 +1396,12 @@ namespace mmo
 		bool CanUseWeapon(WeaponAttack attackType);
 
 	protected:
+		/// Called after a proficiency was newly added to the unit.
+		/// @param proficiencyId The ID of the added proficiency.
+		virtual void OnProficiencyAdded(uint32 proficiencyId)
+		{
+		}
+
 		/// Sends a local chat message from the unit to all nearby subscribers.
 		/// @param type The type of chat message.
 		/// @param message The base (English) message to send.
@@ -1376,6 +1419,11 @@ namespace mmo
 		void TriggerNextAutoAttack();
 
 	private:
+		/// Serial of the cast currently executing its effects (0 = none), see CastSerialScope.
+		uint64 m_currentCastSerial = 0;
+		/// Last serial handed out by a CastSerialScope.
+		uint64 m_castSerialCounter = 0;
+
 		/// Called when the current victim is killed.
 		/// @param killer The unit that killed the victim.
 		void VictimKilled(GameUnitS *killer);
@@ -1389,11 +1437,15 @@ namespace mmo
 		/// @returns The miss chance as a float.
 		virtual float GetUnitMissChance() const;
 
+	public:
 		/// Checks if the unit has an offhand weapon.
 		/// @returns true if the unit has an offhand weapon, false otherwise.
 		virtual bool HasOffhandWeapon() const;
 
-	public:
+		/// Checks if the unit has an off-hand weapon it can hit with: a broken weapon counts as not equipped.
+		/// @returns true if the unit has a usable (non-broken) off-hand weapon.
+		virtual bool HasUsableOffhandWeapon() const;
+
 		/// Gets the maximum skill value for a given level.
 		/// @param level The level to check.
 		/// @returns The maximum skill value as an int32.
@@ -1521,6 +1573,15 @@ public:
 		///	@param amount The dodge chance bonus in percent (e.g. 5.0f for +5%).
 		///	@param apply true to add the bonus, false to remove it again.
 		void ModifyDodgeChanceBonus(float amount, bool apply) { m_dodgeChanceBonus += apply ? amount : -amount; }
+
+		/// Adds or removes a flat bonus to this unit's crit chance with auto-attacks and melee techniques,
+		///	driven by the ModMeleeCritChance aura.
+		///	@param amount The crit chance bonus in percentage points (e.g. 5.0f for +5%).
+		///	@param apply true to add the bonus, false to remove it again.
+		void ModifyMeleeCritChanceBonus(float amount, bool apply) { m_meleeCritChanceBonus += apply ? amount : -amount; }
+
+		/// Gets the accumulated melee crit chance bonus from ModMeleeCritChance auras, in percentage points.
+		[[nodiscard]] float GetMeleeCritChanceBonus() const { return m_meleeCritChanceBonus; }
 
 		/// Adds or removes a percentage bonus to this unit's health regeneration per tick,
 		///	driven by the ModHealthRegenPercent aura.
@@ -1736,6 +1797,11 @@ public:
 		/// Gets the melee reach of the unit.
 		/// @returns The melee reach as a float.
 		float GetMeleeReach() const;
+
+		/// Gets the reach this unit swings its auto-attacks with. Differs from GetMeleeReach, which is
+		/// also the reach as a target, for players wielding reach weapons (spears).
+		/// @returns The attacker-side melee reach as a float.
+		virtual float GetMeleeAttackReach() const;
 
 		/// Checks whether static geometry or a closed door blocks the line of sight to another unit.
 		/// @param other The unit to check against.
@@ -2042,6 +2108,11 @@ public:
 		/// @returns A multiplicative factor where 1.10 means +10% damage taken.
 		float GetIncomingDamageTakenMultiplier(const GameUnitS* attacker, SpellDmgClass dmgClass) const;
 
+		/// Gets the outgoing melee damage multiplier from ModDamageDonePctAbovePower auras, evaluated against
+		/// this unit's current power. Every melee damage path (auto-attacks and weapon techniques) applies it.
+		/// @returns A multiplicative factor where 1.10 means +10% damage done.
+		float GetPowerThresholdDamageMultiplier() const;
+
 		/// Called when the main-hand attack swing timer expires.
 		void OnAttackSwing();
 
@@ -2222,6 +2293,8 @@ public:
 		// Key: casterGuid*100000 + baseSpellId would be complex; instead keyed by (casterGuid ^ spellBaseId).
 		// Actually keyed by spellId → weak_ptr<GameUnitS> of previous target for SingleTargetPerCaster eviction.
 		std::unordered_map<uint32, std::weak_ptr<GameUnitS>> m_singleTargetAuras;
+		/// Other units this unit put weapon-bound auras on, so they can be removed when its weapon changes.
+		std::vector<std::weak_ptr<GameUnitS>> m_weaponBoundAuraTargets;
 
 		typedef std::array<float, unit_mod_type::End> UnitModTypeArray;
 		typedef std::array<UnitModTypeArray, unit_mods::End> UnitModArray;
@@ -2248,6 +2321,9 @@ public:
 
 		/// Accumulated flat dodge chance bonus in percent from auras (ModDodgeChance).
 		float m_dodgeChanceBonus = 0.0f;
+
+		/// Accumulated flat melee crit chance bonus in percentage points from auras (ModMeleeCritChance).
+		float m_meleeCritChanceBonus = 0.0f;
 
 		/// Accumulated health regeneration bonus in percent from auras (ModHealthRegenPercent).
 		float m_healthRegenPctBonus = 0.0f;

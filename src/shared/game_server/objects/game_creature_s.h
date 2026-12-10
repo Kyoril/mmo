@@ -382,6 +382,11 @@ namespace mmo
 		/// the stats just computed from its entry.
 		void ApplyPetStats();
 
+		/// Applies the unit's armor modifiers (auras) to an unmodified armor value.
+		/// @param baseArmor Template or stat-formula armor.
+		/// @returns The armor to replicate; baseArmor itself when no armor modifier is active.
+		uint32 ApplyArmorModifiers(uint32 baseArmor) const;
+
 	protected:
 		float GetMeleeCritChanceFromAttributes() const override;
 

@@ -420,6 +420,12 @@ or refixes the bug, or the loop gives up.
   approved, the bug parks with "the bug loop could not carry out your ship decision" and the
   reason, and the maintainer decides again.
 
+A run interrupted while it carried out a ship decision (the loop was restarted during a
+re-application) queues the last verified candidate to ship again, if the branch still points at
+it; a branch that moved past it goes back to the maintainer. Every ship and refix also removes
+untracked files from the worktree first: on 2026-11-26 a killed fixer left a test whose header it
+never wrote, and every gate there was red until a human deleted it.
+
 A refix decision ends the mandate (the maintainer asked for a different fix), and so does a
 discard. A branch that moved before the decision was consumed, or an approved diff that does not
 match the candidate, still re-parks: the maintainer approved something else than what would ship.

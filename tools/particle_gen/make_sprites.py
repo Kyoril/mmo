@@ -220,6 +220,38 @@ def slash(size=256, centre=1.0, arc=1.7, thickness=0.18):
     return rgba
 
 
+def sweep(size=512, radius=0.80, arc=3.5, edge=0.045, wake=0.30):
+    """A comet arc of wind and steel for whirling attacks (`RENDER_HORIZONTAL`, spun by
+    `angular_velocity`).
+
+    Unlike `slash`, the arc lies on a circle centred on the quad centre, so spinning the quad
+    about its centre makes the arc travel *around* the caster at a fixed radius instead of
+    rolling in place: the quad size sets the reach (world radius = 0.4 * size). The head sits
+    at +U (image right) with a crisp bright cutting edge; the tail runs `arc` radians
+    counter-clockwise in image space, thinning and fading, with a striated wind wake inside
+    the edge. On a horizontal particle the image is mirrored top-to-bottom when seen from
+    above, so the head leads when the particle spins counter-clockwise seen from above
+    (negative angular velocity).
+    """
+    xx, yy = _axes(size, size)
+    r = np.sqrt(xx * xx + yy * yy)
+    theta = np.arctan2(yy, xx)
+    behind = np.mod(-theta, 2.0 * np.pi)             # 0 at the head, growing along the tail
+    s = behind / arc                                 # 0 head .. 1 tail tip
+    along = np.clip(1.0 - s, 0.0, 1.0)
+    fade = along ** 1.6 * _smooth(0.0, 0.025, s) * (s < 1.0)
+    d = radius - r                                   # > 0 inside the arc
+    cut = np.clip(1.0 - np.abs(d) / (edge * (0.6 + 0.4 * along)), 0.0, 1.0) ** 1.5
+    depth = wake * (0.45 + 0.55 * along)
+    trail = np.clip(1.0 - d / depth, 0.0, 1.0) ** 1.8 * (d > 0.0)
+    trail *= 0.72 + 0.28 * np.cos(r * 90.0)          # concentric wind striations
+    a = np.clip(cut + 0.85 * trail, 0.0, 1.0) * fade
+    a *= 1.0 - _smooth(0.94, 1.0, r)
+    rgba = np.ones((size, size, 4))
+    rgba[..., 3] = a
+    return rgba
+
+
 def smoke(size=256, seed=7, lobes=9):
     """Soft cloudy smoke puff: overlapping lobes with a wispy, uneven edge.
 
@@ -463,6 +495,7 @@ SPRITES = {
     "T_Particle_Wisp": wisp,
     "T_Particle_VoidSigil": void_sigil,
     "T_Particle_FireLick": fire_lick,
+    "T_Particle_Sweep": sweep,
 }
 
 
@@ -481,6 +514,7 @@ MATERIALS = {
     "Particle_Wisp": "T_Particle_Wisp",
     "Particle_VoidSigil": "T_Particle_VoidSigil",
     "Particle_FireLick": "T_Particle_FireLick",
+    "Particle_Sweep": "T_Particle_Sweep",
 }
 
 

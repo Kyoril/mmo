@@ -9,8 +9,8 @@ Author the constellation talent trees of every class (talents, talent tabs and t
 Idempotent: re-running rewrites the same talent and spell ids. ClientDB receives a byte copy
 of the editor blobs, exactly what mmo_edit's ExportToClient does, so the two cannot drift.
 
-Layout: each class tab has a hub (the class emblem) and three paths 120 degrees apart. Every
-path has nine nodes on four rings (see SLOTS): three roots on the inner ring connected to the
+Layout: each class tab has a hub (the class emblem) and three paths 120 degrees apart, or four
+paths on the diagonals around a raised hub (see LAYOUTS). Every path has nine nodes on four rings (see SLOTS): three roots on the inner ring connected to the
 hub, two flank nodes plus the spine node on the second ring, two flank nodes on the third and
 the capstone on the outer ring. A capstone costs 6 of the 9 talent points a class earns, so
 a player completes one path and dips into a second.
@@ -56,10 +56,14 @@ APPLY_AURA, SCHOOL_DAMAGE, HEAL, APPLY_AREA_AURA, SUMMON = 6, 2, 10, 49, 25
 SUMMON_PET = 43
 PET_LEVEL_CLASS = 2     # pet_level_source (src/shared/game/pet_defines.h): the caster's class level
 ENERGIZE, WEAPON_PERCENT_DAMAGE = 27, 28
+EXTRA_ATTACKS, TRIGGER_SPELL = 16, 53
 MOD_STAT_PCT, ADD_FLAT, ADD_PCT, PROC_TRIGGER = 31, 18, 19, 12
 MOD_ATTACK_SPEED, MOD_DECREASE_SPEED, MOD_FEAR = 3, 15, 28
 PERIODIC_DAMAGE, MOD_ROOT, MOD_STUN, MOD_CRIT_TAKEN = 13, 25, 27, 40
 MOD_CASTING_SPEED_PCT = 42
+MOD_MELEE_CRIT = 48
+MOD_DMG_ABOVE_POWER = 49
+DAMAGE_IMMUNITY = 35                   # miscvaluea: school mask (bit = school), 0 = the spell's school
 MOD_HEALING_TAKEN_PCT = 43
 MOD_PET_STATS_PCT, PET_PASSIVE = 44, 45
 PET_STAT_DAMAGE, PET_STAT_HEALTH = 0, 1
@@ -69,19 +73,37 @@ OP_CAST, OP_COOLDOWN, OP_COST, OP_CRIT_DAMAGE, OP_PERIODIC = 9, 10, 11, 12, 18
 STA, STR, AGI, INT, SPI = 0, 1, 2, 3, 4
 POWER_MANA, POWER_RAGE, POWER_ENERGY = 0, 1, 2
 KILL, DONE_MELEE_SPELL, DONE_MAGIC_NEG, DONE_PERIODIC = 0x2, 0x10, 0x10000, 0x40000
+DONE_MELEE_AUTO = 0x4
+DONE_OFFHAND_ATTACK = 0x800000         # raised together with DONE_MELEE_AUTO by off-hand swings only
 TAKEN_MELEE_AUTO, DONE_NONE_POS, DONE_NONE_NEG = 0x8, 0x400, 0x1000
 TAKEN_MELEE_AUTO_ATTACK, DONE_SPELL_NONE_NEG = TAKEN_MELEE_AUTO, DONE_NONE_NEG
-EX_CRIT, EX_DODGE = 0x2, 0x20         # proc_ex_flags (game_unit_s.h), not spell_proc_flags_ex
+EX_CRIT, EX_DODGE, EX_BLOCK = 0x2, 0x20, 0x80   # proc_ex_flags (game_unit_s.h), not spell_proc_flags_ex
 T_CASTER, T_PET, T_ENEMY, T_SOURCE_AREA_ENEMY, T_CASTER_AREA_PARTY, T_INSTIGATOR = 0, 4, 5, 9, 13, 18
+T_LINE_ENEMY = 20                      # spell_effect_targets::LineEnemy (radius = length, miscvalueb = width)
 SCHOOL_PHYSICAL, SCHOOL_HOLY, SCHOOL_FIRE, SCHOOL_FROST, SCHOOL_SHADOW, SCHOOL_ARCANE = 0, 1, 2, 4, 5, 6
 MECHANIC_STUN, MECHANIC_ROOT = 10, 11       # MECHANIC_ROOT is Freeze (frost roots)
 MECHANIC_FEAR, MECHANIC_ROOTED, MECHANIC_SNARE = 5, 6, 9
 # The acolyte's damage spells: Corrupting Touch, Shadowbolt, Drain Essence, Wasting Plague, Rot Field.
 ACOLYTE_DAMAGE_MASK = 0x2 | 0x10 | 0x80 | 0x200 | 0x800
+# Every damage school but physical (holy, fire, nature, frost, shadow, arcane).
+MAGIC_SCHOOLS_MASK = 0x7E
 
 # Single attribute bits (spell_attributes / spell_attributes_b in src/shared/game/spell.h).
 ATTR_PASSIVE = 0x40
 ATTR_B_HIDDEN_AURA = 0x2
+ATTR_B_REQUIRES_OFFHAND_WEAPON = 0x1000   # the off hand must hold a weapon (dual wield)
+ATTR_B_PROC_ONCE_PER_CAST = 0x2000     # a multi-target cast rolls the proc once
+ATTR_B_SCALE_WITH_STACKS = 0x4000      # aura effects apply basepoints x stack count
+
+# Weapon requirements (itemclass Weapon, itemsubclassmask bit = weapon subclass).
+# Armor class requirements check the off hand (shields).
+ITEM_CLASS_WEAPON, ITEM_CLASS_ARMOR = 1, 2
+SUB_TWO_HAND_SWORD, SUB_TWO_HAND_MACE, SUB_TWO_HAND_AXE, SUB_SPEAR = 2, 4, 6, 28
+SUB_SHIELD = 9
+SPEAR_MASK = 1 << SUB_SPEAR
+TWO_HAND_MASK = 1 << SUB_TWO_HAND_SWORD | 1 << SUB_TWO_HAND_MACE | 1 << SUB_TWO_HAND_AXE
+DUAL_WIELD_MASK = 0xAA                 # the one-handed subclasses 1, 3, 5 and 7 in the main hand
+SHIELD_MASK = 1 << SUB_SHIELD
 
 # Attribute words, copied from working spells of the same kind.
 PASSIVE_ATTRS = [0x80000050, 134]      # talent passives (Burning Soul)
@@ -92,12 +114,13 @@ AOE_ACTIVE_ATTRS = [67108880, 4]       # instant AoE around the caster (Arcane P
 HEAL_ACTIVE_ATTRS = [16, 0]            # cast-time heals (Healing Light)
 ENERGIZE_ATTRS = [144, 128]            # triggered energy gains (Quick Cut Energy Restoration)
 STRIKE_ATTRS = [16, 0]                 # weapon strikes (Quick Cut)
+WEAPON_AOE_ATTRS = [67108880, 5]       # warrior area techniques (Cleave)
+PROC_ONCE_PASSIVE_ATTRS = [PASSIVE_ATTRS[0], PASSIVE_ATTRS[1] | ATTR_B_PROC_ONCE_PER_CAST]
 
 DE, EN, FR, RU = 1, 2, 3, 4
 
 # --- Layout ------------------------------------------------------------------------------------
 CANVAS_W, CANVAS_H = 2300, 1420
-HUB = (1150, 900)
 # The talent window is about twice as wide as high, so the rings are ellipses: horizontal
 # distances are stretched by this factor. It also gives the two lower paths, which run mostly
 # sideways, the room they need.
@@ -115,19 +138,49 @@ SLOTS = {
     "C2": (570, 16, 4, 0.80, "B2", 2),
     "CAP": (720, 0, 5, 1.20, "M", 3),
 }
-PATH_ANGLES = (-90, 150, 30)    # top, lower left, lower right (screen space, y down)
-# Path labels sit just outside their capstone: above it for the top path, below it otherwise.
+# Three paths: top, lower left, lower right (screen space, y down) around a hub below the
+# canvas center, so the long top path and the two short lower ones share the height.
+HUB = (1150, 900)
+PATH_ANGLES = (-90, 150, 30)
+# Four paths: upper left, upper right, lower right, lower left (clockwise) around the canvas
+# center. 47 degrees off the horizontal instead of 45 because the stretch already spreads the
+# upper and lower pairs apart, while neighbours beside the hub are separated vertically only.
+HUB_FOUR = (1150, 710)
+PATH_ANGLES_FOUR = (-133, -47, 47, 133)
+# path count -> (hub, path angles in path order)
+LAYOUTS = {3: (HUB, PATH_ANGLES), 4: (HUB_FOUR, PATH_ANGLES_FOUR)}
+# Canvas units the backdrop texture covers vertically from the hub to its edge (make_backdrop.py,
+# TalentFrame.lua); nodes stay inside this ellipse.
+BACKDROP_RADIUS = 860
+# Node, hub and label sizes in canvas units at node scale 1 (TalentFrame.lua).
+NODE_SIZE, HUB_SIZE = 128, 190
+LABEL_WIDTH, LABEL_HEIGHT = 420, 60
+# Path labels sit just outside their capstone: above it for upper paths, below it otherwise.
 LABEL_GAP = 125
 
 
-def polar(radius, degrees):
+def layout(path_count):
+    _require(path_count in LAYOUTS, f"no talent layout for {path_count} paths")
+    return LAYOUTS[path_count]
+
+
+def polar(radius, degrees, hub=HUB):
     rad = math.radians(degrees)
-    return round(HUB[0] + radius * math.cos(rad) * STRETCH), round(HUB[1] + radius * math.sin(rad))
+    return round(hub[0] + radius * math.cos(rad) * STRETCH), round(hub[1] + radius * math.sin(rad))
 
 
-def label_position(angle):
-    x, y = polar(SLOTS["CAP"][0], angle)
+def label_position(angle, hub=HUB):
+    x, y = polar(SLOTS["CAP"][0], angle, hub)
     return x, y - LABEL_GAP if math.sin(math.radians(angle)) < 0 else y + LABEL_GAP
+
+
+def layout_nodes(path_count):
+    """Yields (path index, slot, x, y, node scale) of every node of a tab with that many paths."""
+    hub, angles = layout(path_count)
+    for path_index, angle in enumerate(angles):
+        for slot, (radius, offset, _, scale, _, _) in SLOTS.items():
+            x, y = polar(radius, angle + offset, hub)
+            yield path_index, slot, x, y, scale
 
 
 # --- Spell builders ----------------------------------------------------------------------------
@@ -174,6 +227,8 @@ class Spell:
         self.fields = fields
         self.existing = existing
         self.keep_effects = keep_effects
+        # spell_attributes_b bits OR-ed into the spell (also into a patched spell's live attributes).
+        self.attr_b = 0
 
 
 def passive(spell_id, name, description, icon, school, effects, **extra):
@@ -184,6 +239,23 @@ def passive(spell_id, name, description, icon, school, effects, **extra):
 
 def placeholder(spell_id, name, description, icon, school):
     return passive(spell_id, name, description, icon, school, [])
+
+
+def power_threshold_damage(power_type, threshold, pct):
+    """+pct% melee damage while the caster has at least ``threshold`` of ``power_type``."""
+    return {"type": APPLY_AURA, "aura": MOD_DMG_ABOVE_POWER, "miscvaluea": power_type, "miscvalueb": threshold,
+            "basepoints": pct, "targeta": T_CASTER}
+
+
+def energize(spell_id, points, name, icon, power=POWER_ENERGY, visualization=115):
+    """A triggered power gain for the caster (proc result). 115: Scout - Energy Gain."""
+    fields = {
+        "attributes": ENERGIZE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1, "icon": ICONS + icon,
+        "effects": [{"type": ENERGIZE, "basepoints": points, "miscvaluea": power}],
+        **text_fields(name, ("", "", "", ""))}
+    if visualization:
+        fields["visualization_id"] = visualization
+    return Spell(spell_id, fields)
 
 
 def patch(spell_id, name=None, description=None, effects=None, icon=None):
@@ -465,22 +537,227 @@ MAGE = {
     ],
 }
 
+def trigger(spell_id):
+    """Casts ``spell_id`` on the caster whenever the spell is cast (talent sub-passives)."""
+    return {"type": TRIGGER_SPELL, "triggerspell": spell_id, "targeta": T_CASTER}
+
+
+def weapon_strike(spell_id, name, description, icon, weapon_pct, target, radius, cost, cooldown, visualization,
+                  width=0, maxtargets=0):
+    """An instant warrior area technique without an explicit target: weapon damage around the caster
+    (SourceAreaEnemy) or along its facing (LineEnemy, ``width`` yards wide). Fields follow Cleave."""
+    effect = {"type": WEAPON_PERCENT_DAMAGE, "basepoints": weapon_pct, "targeta": target, "radius": radius}
+    if width:
+        effect["miscvalueb"] = width
+    fields = {"attributes": WEAPON_AOE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "icon": ICONS + icon,
+              "powertype": POWER_RAGE, "cost": cost, "cooldown": str(cooldown), "visualization_id": visualization,
+              "effects": [effect], **text_fields(name, description)}
+    if maxtargets:
+        fields["maxtargets"] = maxtargets
+    return Spell(spell_id, fields)
+
+
+def weapon_path(mask, slots, item_class=ITEM_CLASS_WEAPON, off_hand=False):
+    """Gives every spell of a path (ranks and extra spells) the path's weapon requirement, unless the
+    spell names its own (Weapon Mastery's per-subclass sub-passives). ``off_hand`` also demands a
+    weapon in the off hand (Dual Wield)."""
+    for node in slots.values():
+        for draft in node["ranks"] + node["extra"]:
+            draft.fields.setdefault("itemclass", item_class)
+            draft.fields.setdefault("itemsubclassmask", mask)
+            if off_hand:
+                draft.attr_b |= ATTR_B_REQUIRES_OFFHAND_WEAPON
+    return slots
+
+
+# Spear: the Momentum buff, granted by Momentum procs and by Whirling Momentum on every Spear Whirl.
+# Each stack adds 5% attack speed and 10% Spear Storm damage; every proc refreshes the duration.
+MOMENTUM_BUFF = Spell(1131, {
+    "attributes": [BUFF_ATTRS[0], BUFF_ATTRS[1] | ATTR_B_SCALE_WITH_STACKS], "spellSchool": SCHOOL_PHYSICAL,
+    "positive": 1, "duration": 30000, "stackamount": 5, "stack_reset_policy": 1,
+    "icon": ICONS + "T_Icon_Nature_111.htex", "visualization_id": 161,  # Warrior - Momentum
+    "effects": [aura(MOD_ATTACK_SPEED, 5), mod(OP_DAMAGE, 0x10000, 10, pct=True)],
+    **text_fields(("Schwung", "Momentum", "Élan", "Натиск"), ("", "", "", ""),
+                  ("Angriffstempo um $s0% je Stapel erhöht.", "Attack speed increased by $s0% per stack.",
+                   "Vitesse d'attaque augmentée de $s0% par cumul.", "Скорость атаки повышена на $s0% за каждый заряд."))})
+
+
+def mastery_passive(spell_id, subclass, name, icon, effects, **extra):
+    """A hidden Weapon Mastery sub-passive, active only with a two-handed weapon of that subclass."""
+    return passive(spell_id, name, ("", "", "", ""), icon, SCHOOL_PHYSICAL, effects,
+                   itemclass=ITEM_CLASS_WEAPON, itemsubclassmask=1 << subclass, **extra)
+
+
+# Two-Hander: Weapon Mastery's sub-passives (cast by its TriggerSpell effects) and what they trigger.
+WEAPON_MASTERY_SPELLS = [
+    mastery_passive(1142, SUB_TWO_HAND_AXE,
+                    ("Waffenmeisterschaft: Axt", "Weapon Mastery: Axe", "Maîtrise des armes : hache", "Мастерство оружия: топор"),
+                    "T_Icon_BloodCombat_119.htex", [aura(MOD_MELEE_CRIT, 5)]),
+    mastery_passive(1143, SUB_TWO_HAND_SWORD,
+                    ("Waffenmeisterschaft: Schwert", "Weapon Mastery: Sword", "Maîtrise des armes : épée", "Мастерство оружия: меч"),
+                    "T_Icon_BloodCombat_97.htex", [proc(1144, T_CASTER)],
+                    procflags=DONE_MELEE_AUTO, procchance=8, proccooldown=3000),
+    Spell(1144, {
+        "attributes": [0, 128], "spellSchool": SCHOOL_PHYSICAL, "icon": ICONS + "T_Icon_BloodCombat_97.htex",
+        "itemclass": ITEM_CLASS_WEAPON, "itemsubclassmask": 1 << SUB_TWO_HAND_SWORD,
+        "effects": [{"type": EXTRA_ATTACKS, "basepoints": 1, "targeta": T_CASTER}],
+        **text_fields(("Zusätzlicher Angriff", "Extra Attack", "Attaque supplémentaire", "Дополнительная атака"),
+                      ("", "", "", ""))}),
+    mastery_passive(1145, SUB_TWO_HAND_MACE,
+                    ("Waffenmeisterschaft: Streitkolben", "Weapon Mastery: Mace", "Maîtrise des armes : masse", "Мастерство оружия: булава"),
+                    "T_Icon_BloodCombat_49.htex", [proc(1146)],
+                    procflags=DONE_MELEE_AUTO, procchance=6, proccooldown=10000),
+    Spell(1146, {
+        "attributes": DEBUFF_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "duration": 1500, "mechanic": MECHANIC_STUN,
+        "icon": ICONS + "T_Icon_BloodCombat_35.htex",
+        "itemclass": ITEM_CLASS_WEAPON, "itemsubclassmask": 1 << SUB_TWO_HAND_MACE,
+        "effects": [aura(MOD_STUN, target=T_ENEMY)],
+        **text_fields(("Betäubender Hieb", "Stunning Blow", "Coup étourdissant", "Оглушающий удар"),
+                      ("", "", "", ""),
+                      ("Betäubt.", "Stunned.", "Étourdi.", "Оглушён."))}),
+]
+
+
 WARRIOR = {
     "class_id": 1, "tab_id": 4, "classmask": 1, "icon": "S_Class_Warrior.htex",
     "paths": [
-        ("TALENT_PATH_ARMS", ("Klinge", "Blade", "Lame", "Клинок"), 0xFFE65A45, {
+        ("TALENT_PATH_SPEAR", ("Speer", "Spear", "Lance", "Копьё"), 0xFF6FC7A0, weapon_path(SPEAR_MASK, {
+            "A1": talent(249, *[passive(1128 + rank,
+                ("Schwung", "Momentum", "Élan", "Натиск"),
+                (f"Eure Treffer mit einem Speer haben eine Chance von {chance}%, Euch Schwung zu verleihen: Euer Angriffstempo steigt 30 Sek. lang um 5%, bis zu 5-mal stapelbar. Jeder neue Schwung erneuert die Dauer, auch bei 5 Stapeln.",
+                 f"Your spear hits have a {chance}% chance to grant you Momentum: your attack speed is increased by 5% for 30 sec, stacking up to 5 times. Every proc refreshes the duration, even at 5 stacks.",
+                 f"Vos coups de lance ont {chance}% de chances de vous conférer Élan : votre vitesse d'attaque augmente de 5% pendant 30 s, cumulable jusqu'à 5 fois. Chaque déclenchement renouvelle la durée, même à 5 cumuls.",
+                 f"Ваши удары копьём с вероятностью {chance}% дают вам «Натиск»: скорость атаки повышается на 5% на 30 сек., суммируется до 5 раз. Каждое срабатывание обновляет длительность, даже при 5 зарядах."),
+                "T_Icon_Nature_111.htex", SCHOOL_PHYSICAL, [proc(1131, T_CASTER)],
+                attributes=PROC_ONCE_PASSIVE_ATTRS, procflags=DONE_MELEE_AUTO | DONE_MELEE_SPELL, procchance=chance)
+                for rank, chance in enumerate((10, 20, 30))],
+                extra=[MOMENTUM_BUFF]),
+            "A3": talent(250, weapon_strike(1132,
+                ("Speerwirbel", "Spear Whirl", "Tourbillon de lance", "Вихрь копья"),
+                ("Ihr wirbelt Euren Speer umher und fügt allen Gegnern im Umkreis von 6,5 Metern $s0% Waffenschaden zu.",
+                 "You whirl your spear around, dealing $s0% weapon damage to all enemies within 6.5 yards.",
+                 "Vous faites tournoyer votre lance et infligez $s0% des dégâts de l'arme à tous les ennemis à moins de 6,5 mètres.",
+                 "Вы раскручиваете копьё, нанося $s0% урона оружием всем врагам в радиусе 6,5 м."),
+                "T_Icon_Nature_187.htex", 80, T_SOURCE_AREA_ENEMY, 6.5, cost=20, cooldown=8000, visualization=158)),  # Warrior - Spear Whirl
+            "A2": talent(36, patch(213, ("Donnernder Ansturm", "Thundering Charge", "Charge tonitruante", "Громовой натиск"),
+                                   icon="T_Icon_Nature_117.htex")),
+            "B1": talent(251, weapon_strike(1133,
+                ("Durchbohren", "Impale", "Empalement", "Пронзание"),
+                ("Ihr stoßt Euren Speer nach vorn und fügt bis zu 5 Gegnern in einer 8 Meter langen Linie vor Euch $s0% Waffenschaden zu.",
+                 "Thrust your spear forward, dealing $s0% weapon damage to up to 5 enemies in an 8 yard line in front of you.",
+                 "Vous projetez votre lance en avant et infligez $s0% des dégâts de l'arme à 5 ennemis au maximum sur une ligne de 8 mètres devant vous.",
+                 "Вы делаете выпад копьём, нанося $s0% урона оружием не более чем 5 врагам на линии длиной 8 м перед вами."),
+                "T_Icon_Nature_45.htex", 120, T_LINE_ENEMY, 8, width=2, cost=25, cooldown=10000,
+                visualization=159, maxtargets=5)),  # Warrior - Impale
+            "M": talent(252, passive(1134,
+                ("Speermeisterschaft", "Spear Mastery", "Maîtrise de la lance", "Мастерство копья"),
+                ("Erhöht den Schaden Eures Speerwirbels und Eures Durchbohrens um $s0%.",
+                 "Increases the damage of your Spear Whirl and Impale by $s0%.",
+                 "Augmente de $s0% les dégâts de votre Tourbillon de lance et de votre Empalement.",
+                 "Увеличивает урон «Вихря копья» и «Пронзания» на $s0%."),
+                "T_Icon_Nature_20.htex", SCHOOL_PHYSICAL, [mod(OP_DAMAGE, 0x4000 | 0x8000, 15, pct=True)])),
+            "B2": talent(253, passive(1135,
+                ("Wirbelnder Schwung", "Whirling Momentum", "Élan tourbillonnant", "Вихревой натиск"),
+                ("Jeder Speerwirbel, der einen Gegner trifft, verleiht Euch einen Stapel Schwung.",
+                 "Every Spear Whirl that hits an enemy grants you a stack of Momentum.",
+                 "Chaque Tourbillon de lance qui touche un ennemi vous confère un cumul d'Élan.",
+                 "Каждый «Вихрь копья», поразивший врага, даёт вам один заряд «Натиска»."),
+                "T_Icon_Nature_153.htex", SCHOOL_PHYSICAL, [proc(1131, T_CASTER)],
+                attributes=PROC_ONCE_PASSIVE_ATTRS, procflags=DONE_MELEE_SPELL, procfamily=0x4000, procchance=100)),
+            "C1": talent(254, passive(1136,
+                ("Scharfe Spitze", "Keen Point", "Pointe acérée", "Острый наконечник"),
+                ("Erhöht die kritische Trefferchance Eures Durchbohrens um $s0%.",
+                 "Increases the critical strike chance of your Impale by $s0%.",
+                 "Augmente de $s0% les chances de coup critique de votre Empalement.",
+                 "Повышает шанс критического удара «Пронзания» на $s0%."),
+                "T_Icon_Nature_118.htex", SCHOOL_PHYSICAL, [mod(OP_CRIT, 0x8000, 15)])),
+            "C2": talent(255, passive(1137,
+                ("Kampfrhythmus", "Battle Rhythm", "Rythme de bataille", "Боевой ритм"),
+                ("Verringert die Abklingzeit Eures Durchbohrens um 2 Sek.",
+                 "Reduces the cooldown of your Impale by 2 sec.",
+                 "Réduit de 2 s le temps de recharge de votre Empalement.",
+                 "Сокращает время восстановления «Пронзания» на 2 сек."),
+                "T_Icon_Nature_124.htex", SCHOOL_PHYSICAL, [mod(OP_COOLDOWN, 0x8000, -2000)])),
+            "CAP": talent(256, weapon_strike(1138,
+                ("Speersturm", "Spear Storm", "Tempête de lances", "Буря копий"),
+                ("Ihr entfesselt einen Sturm aus Speerstößen und fügt allen Gegnern im Umkreis von 6,5 Metern $s0% Waffenschaden zu. Jeder Stapel Schwung erhöht den Schaden um 10%, ohne verbraucht zu werden.",
+                 "Unleash a storm of spear thrusts, dealing $s0% weapon damage to all enemies within 6.5 yards. Each stack of Momentum increases the damage by 10% and is not consumed.",
+                 "Déchaînez une tempête de coups de lance qui inflige $s0% des dégâts de l'arme à tous les ennemis à moins de 6,5 mètres. Chaque cumul d'Élan augmente les dégâts de 10% sans être consommé.",
+                 "Вы обрушиваете бурю ударов копьём, нанося $s0% урона оружием всем врагам в радиусе 6,5 м. Каждый заряд «Натиска» увеличивает урон на 10% и не расходуется."),
+                "T_Icon_Nature_104.htex", 200, T_SOURCE_AREA_ENEMY, 6.5, cost=30, cooldown=20000, visualization=160)),  # Warrior - Spear Storm
+        })),
+        ("TALENT_PATH_ARMS", ("Zweihänder", "Two-Hander", "Arme à deux mains", "Двуручник"), 0xFFE65A45, weapon_path(TWO_HAND_MASK, {
             "A1": talent(9,
                 patch(94, ("Gezackte Klinge", "Jagged Edge", "Lame dentelée", "Зазубренный клинок"),
-                      ("Erhöht den Schaden deines Verwundens um $s0%.", "Increases the damage of your Rend by $s0%.",
+                      ("Erhöht den Schaden Eures Verwundens um $s0%.", "Increases the damage of your Rend by $s0%.",
                        "Augmente de $s0% les dégâts de votre Pourfendre.", "Увеличивает урон «Кровопускания» на $s0%."),
                       [mod(OP_DAMAGE, 0x2, 20, pct=True)]),
                 patch(95, ("Gezackte Klinge", "Jagged Edge", "Lame dentelée", "Зазубренный клинок"),
-                      ("Erhöht den Schaden deines Verwundens um $s0%.", "Increases the damage of your Rend by $s0%.",
+                      ("Erhöht den Schaden Eures Verwundens um $s0%.", "Increases the damage of your Rend by $s0%.",
                        "Augmente de $s0% les dégâts de votre Pourfendre.", "Увеличивает урон «Кровопускания» на $s0%."),
                       [mod(OP_DAMAGE, 0x2, 40, pct=True)])),
-            "A2": talent(120, passive(1100,
+            "A2": talent(257, passive(1139,
+                ("Rüstung zerschmettern", "Shatter Armor", "Briser l'armure", "Сокрушение брони"),
+                ("Jeder Treffer mit Eurer Zweihandwaffe verringert die Rüstung des Ziels 20 Sek. lang um 3%, bis zu 5-mal stapelbar.",
+                 "Each hit with your two-handed weapon reduces the target's armor by 3% for 20 sec, stacking up to 5 times.",
+                 "Chaque coup porté avec votre arme à deux mains réduit l'armure de la cible de 3% pendant 20 s, cumulable jusqu'à 5 fois.",
+                 "Каждый удар вашим двуручным оружием снижает броню цели на 3% на 20 сек., суммируется до 5 раз."),
+                "T_Icon_BloodCombat_83.htex", SCHOOL_PHYSICAL, [proc(1140)],
+                procflags=DONE_MELEE_AUTO | DONE_MELEE_SPELL, procchance=100),
+                extra=[Spell(1140, {
+                    "attributes": [DEBUFF_ATTRS[0], DEBUFF_ATTRS[1] | ATTR_B_SCALE_WITH_STACKS],
+                    "spellSchool": SCHOOL_PHYSICAL, "duration": 20000, "stackamount": 5, "stack_reset_policy": 1,
+                    "icon": ICONS + "T_Icon_BloodCombat_83.htex",
+                    "effects": [aura(MOD_RESIST_PCT, -3, target=T_ENEMY)],
+                    **text_fields(("Zerschmetterte Rüstung", "Shattered Armor", "Armure brisée", "Сокрушённая броня"),
+                                  ("", "", "", ""),
+                                  ("Rüstung verringert.", "Armor reduced.", "Armure réduite.", "Броня снижена."))})]),
+            "A3": talent(132, passive(1123,
+                ("Kampftrance", "Battle Trance", "Transe guerrière", "Боевой транс"),
+                ("Nachdem Ihr einen Gegner getötet habt, verursacht Ihr 12 Sek. lang 10% mehr Schaden.",
+                 "After killing an enemy, you deal 10% more damage for 12 sec.",
+                 "Après avoir tué un ennemi, vous infligez 10% de dégâts supplémentaires pendant 12 s.",
+                 "После убийства врага вы наносите на 10% больше урона в течение 12 сек."),
+                "T_Icon_BloodCombat_80.htex", SCHOOL_PHYSICAL, [proc(1124, T_CASTER)],
+                procflags=KILL, procchance=100),
+                extra=[Spell(1124, {
+                    "attributes": BUFF_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1,
+                    "duration": 12000, "icon": ICONS + "T_Icon_BloodCombat_80.htex",
+                    "visualization_id": 12, "effects": [aura(DMG_DONE_PCT, 10)],
+                    **text_fields(("Kampftrance", "Battle Trance", "Transe guerrière", "Боевой транс"), ("", "", "", ""),
+                                  ("Verursachter Schaden um $s0% erhöht.", "Damage dealt increased by $s0%.",
+                                   "Dégâts infligés augmentés de $s0%.", "Наносимый урон увеличен на $s0%."))})]),
+            "B1": talent(121, passive(1102,
+                ("Anhaltende Wunden", "Lingering Wounds", "Plaies persistantes", "Незаживающие раны"),
+                ("Euer Verwunden hält 6 Sek. länger an.", "Your Rend lasts 6 sec longer.",
+                 "Votre Pourfendre dure 6 s de plus.", "«Кровопускание» длится на 6 сек. дольше."),
+                "T_Icon_BloodCombat_87.htex", SCHOOL_PHYSICAL, [mod(OP_DURATION, 0x2, 6000)])),
+            "M": talent(258, passive(1141,
+                ("Waffenmeisterschaft", "Weapon Mastery", "Maîtrise des armes", "Мастерство оружия"),
+                ("Hängt von Eurer Zweihandwaffe ab. Axt: Eure kritische Trefferchance im Nahkampf ist um 5% erhöht. Schwert: Eure automatischen Angriffe haben eine Chance von 8%, Euch einen zusätzlichen Angriff zu gewähren. Streitkolben: Eure automatischen Angriffe haben eine Chance von 6%, das Ziel 1,5 Sek. lang zu betäuben.",
+                 "Depends on your two-handed weapon. Axe: your melee critical strike chance is increased by 5%. Sword: your auto-attacks have an 8% chance to grant you an extra attack. Mace: your auto-attacks have a 6% chance to stun the target for 1.5 sec.",
+                 "Dépend de votre arme à deux mains. Hache : vos chances de coup critique en mêlée augmentent de 5%. Épée : vos attaques automatiques ont 8% de chances de vous accorder une attaque supplémentaire. Masse : vos attaques automatiques ont 6% de chances d'étourdir la cible pendant 1,5 s.",
+                 "Зависит от вашего двуручного оружия. Топор: шанс критического удара в ближнем бою повышается на 5%. Меч: ваши автоатаки с вероятностью 8% дают вам дополнительную атаку. Булава: ваши автоатаки с вероятностью 6% оглушают цель на 1,5 сек."),
+                "T_Icon_BloodCombat_13.htex", SCHOOL_PHYSICAL, [trigger(1142), trigger(1143), trigger(1145)]),
+                extra=WEAPON_MASTERY_SPELLS),
+            "B2": talent(122, passive(1103,
+                ("Henker", "Headsman", "Bourreau", "Палач"),
+                ("Verringert die Abklingzeit Eures Hinrichtens um 5 Sek. und erhöht seine kritische Trefferchance um 20%.",
+                 "Reduces the cooldown of Execute by 5 sec and increases its critical strike chance by 20%.",
+                 "Réduit de 5 s le temps de recharge d'Exécution et augmente ses chances de coup critique de 20%.",
+                 "Сокращает время восстановления «Казни» на 5 сек. и повышает её шанс критического удара на 20%."),
+                "T_Icon_BloodCombat_71.htex", SCHOOL_PHYSICAL,
+                [mod(OP_COOLDOWN, 0x20, -5000), mod(OP_CRIT, 0x20, 20)])),
+            "C1": talent(259, weapon_strike(1147,
+                ("Erdspalter", "Earthsplitter", "Fend-la-terre", "Раскол земли"),
+                ("Ihr schmettert Eure Waffe auf den Boden und fügt allen Gegnern in einer 10 Meter langen Linie vor Euch $s0% Waffenschaden zu.",
+                 "Slam your weapon into the ground, dealing $s0% weapon damage to all enemies in a 10 yard line in front of you.",
+                 "Vous abattez votre arme sur le sol et infligez $s0% des dégâts de l'arme à tous les ennemis sur une ligne de 10 mètres devant vous.",
+                 "Вы обрушиваете оружие на землю, нанося $s0% урона оружием всем врагам на линии длиной 10 м перед вами."),
+                "T_Icon_BloodCombat_68.htex", 110, T_LINE_ENEMY, 10, width=3, cost=25, cooldown=12000, visualization=37)),
+            "C2": talent(120, passive(1100,
                 ("Offene Adern", "Open Veins", "Veines ouvertes", "Вскрытые вены"),
-                ("Kritische Treffer deiner Waffentechniken lassen das Ziel 6 Sek. lang bluten.",
+                ("Kritische Treffer Eurer Waffentechniken lassen das Ziel 6 Sek. lang bluten.",
                  "Critical strikes of your weapon techniques make the target bleed for 6 sec.",
                  "Les coups critiques de vos techniques d'arme font saigner la cible pendant 6 s.",
                  "Критические удары ваших приёмов вызывают у цели кровотечение на 6 сек."),
@@ -496,77 +773,126 @@ WARRIOR = {
                                   ("", "", "", ""),
                                   ("Erleidet $s0 Schaden alle $I0.", "Suffers $s0 damage every $I0.",
                                    "Subit $s0 points de dégâts toutes les $I0.", "Получает $s0 ед. урона каждые $I0."))})]),
+            "CAP": talent(34, patch(209)),
+        })),
+        ("TALENT_PATH_BATTLE", ("Zwei Waffen", "Dual Wield", "Ambidextrie", "Две руки"), 0xFFF0903C, weapon_path(DUAL_WIELD_MASK, {
+            "A1": talent(129, passive(1120,
+                ("Kochendes Blut", "Boiling Blood", "Sang bouillonnant", "Кипящая кровь"),
+                ("Verringert die Abklingzeit von Blutrausch um 20 Sek.",
+                 "Reduces the cooldown of Bloodrush by 20 sec.",
+                 "Réduit de 20 s le temps de recharge de Ruée sanglante.",
+                 "Сокращает время восстановления «Прилива крови» на 20 сек."),
+                "T_Icon_Fire_115.htex", SCHOOL_PHYSICAL, [mod(OP_COOLDOWN, 0x8, -20000)])),
+            "A2": talent(260, *[passive(1148 + rank,
+                ("Raserei", "Frenzy", "Frénésie", "Бешенство"),
+                (f"Jeder Treffer mit Eurer Nebenhandwaffe gewährt Euch {rage} Wut. Solange Ihr mindestens 50 Wut habt, verursacht Ihr {pct}% mehr Nahkampfschaden.",
+                 f"Each hit with your off-hand weapon grants you {rage} Rage. While you have at least 50 Rage, you deal {pct}% more melee damage.",
+                 f"Chaque coup porté avec votre arme de main gauche vous confère {rage} points de rage. Tant que vous avez au moins 50 points de rage, vous infligez {pct}% de dégâts de mêlée supplémentaires.",
+                 f"Каждый удар оружием в левой руке даёт вам {rage} ед. ярости. Пока у вас не меньше 50 ед. ярости, вы наносите на {pct}% больше урона в ближнем бою."),
+                "T_Icon_Fire_119.htex", SCHOOL_PHYSICAL,
+                [proc(1150 + rank, T_CASTER), power_threshold_damage(POWER_RAGE, 50, pct)],
+                procflags=DONE_OFFHAND_ATTACK, procchance=100)
+                for rank, (rage, pct) in enumerate(((2, 5), (4, 10)))],
+                extra=[energize(1150 + rank, rage, ("Raserei", "Frenzy", "Frénésie", "Бешенство"), "T_Icon_Fire_119.htex",
+                                power=POWER_RAGE, visualization=None)
+                       for rank, rage in enumerate((2, 4))]),
             "A3": talent(8, patch(93,
                 ("Sparsame Bewegung", "Economy of Motion", "Économie de mouvement", "Экономия движений"),
-                ("Verringert die Wutkosten deines Schlags um 5.", "Reduces the Rage cost of your Strike by 5.",
+                ("Verringert die Wutkosten Eures Schlags um 5.", "Reduces the Rage cost of your Strike by 5.",
                  "Réduit de 5 le coût en rage de votre Frappe.", "Снижает затраты ярости на «Удар» на 5."),
-                [mod(OP_COST, 0x1, -5)], icon="T_Icon_BloodCombat_32.htex")),
-            "B1": talent(121, passive(1102,
-                ("Anhaltende Wunden", "Lingering Wounds", "Plaies persistantes", "Незаживающие раны"),
-                ("Dein Verwunden hält 6 Sek. länger an.", "Your Rend lasts 6 sec longer.",
-                 "Votre Pourfendre dure 6 s de plus.", "«Кровопускание» длится на 6 сек. дольше."),
-                "T_Icon_BloodCombat_87.htex", SCHOOL_PHYSICAL, [mod(OP_DURATION, 0x2, 6000)])),
-            "M": talent(122, passive(1103,
-                ("Henker", "Headsman", "Bourreau", "Палач"),
-                ("Verringert die Abklingzeit von Hinrichten um 5 Sek. und erhöht seine kritische Trefferchance um 20%.",
-                 "Reduces the cooldown of Execute by 5 sec and increases its critical strike chance by 20%.",
-                 "Réduit de 5 s le temps de recharge d'Exécution et augmente ses chances de coup critique de 20%.",
-                 "Сокращает время восстановления «Казни» на 5 сек. и повышает её шанс критического удара на 20%."),
-                "T_Icon_BloodCombat_71.htex", SCHOOL_PHYSICAL,
-                [mod(OP_COOLDOWN, 0x20, -5000), mod(OP_CRIT, 0x20, 20)])),
-            "B2": talent(33,
+                [mod(OP_COST, 0x1, -5)], icon="T_Icon_Fire_120.htex")),
+            "B1": talent(33,
                 patch(206, ("Geschliffener Stahl", "Honed Steel", "Acier affûté", "Отточенная сталь"),
-                      ("Erhöht den Schaden deiner Waffentechniken um $s0%.", "Increases the damage of your weapon techniques by $s0%.",
+                      ("Erhöht den Schaden Eurer Waffentechniken um $s0%.", "Increases the damage of your weapon techniques by $s0%.",
                        "Augmente de $s0% les dégâts de vos techniques d'arme.", "Увеличивает урон ваших приёмов на $s0%."),
-                      [mod(OP_DAMAGE, 0x1061, 5, pct=True)]),
+                      [mod(OP_DAMAGE, 0x1061, 5, pct=True)], icon="T_Icon_Fire_22.htex"),
                 patch(207, ("Geschliffener Stahl", "Honed Steel", "Acier affûté", "Отточенная сталь"),
-                      ("Erhöht den Schaden deiner Waffentechniken um $s0%.", "Increases the damage of your weapon techniques by $s0%.",
+                      ("Erhöht den Schaden Eurer Waffentechniken um $s0%.", "Increases the damage of your weapon techniques by $s0%.",
                        "Augmente de $s0% les dégâts de vos techniques d'arme.", "Увеличивает урон ваших приёмов на $s0%."),
-                      [mod(OP_DAMAGE, 0x1061, 10, pct=True)])),
-            "C1": ph(123, placeholder(1104,
-                ("Stahlzyklon", "Steel Cyclone", "Cyclone d'acier", "Стальной циклон"),
-                ("Du wirbelst 6 Sek. lang als Sturm aus Stahl umher und triffst alle Gegner in der Nähe. Du kannst nicht aufgehalten werden.",
-                 "Become a whirlwind of steel for 6 sec, striking all nearby enemies. You can not be stopped.",
-                 "Devenez un tourbillon d'acier pendant 6 s et frappez tous les ennemis proches. Rien ne peut vous arrêter.",
-                 "Вы превращаетесь в стальной вихрь на 6 сек., поражая всех врагов рядом. Вас невозможно остановить."),
-                "T_Icon_BloodCombat_46.htex", SCHOOL_PHYSICAL)),
-            "C2": ph(124, placeholder(1105,
-                ("Lücke bestrafen", "Punish the Opening", "Châtier l'ouverture", "Кара за брешь"),
-                ("Nachdem dein Ziel ausgewichen ist, schlägst du sofort mit schwerem Schaden zu. Kann nicht ausgewichen, geblockt oder pariert werden.",
-                 "After your target dodges, strike instantly for heavy damage. Can not be dodged, blocked or parried.",
-                 "Après une esquive de votre cible, frappez instantanément pour de lourds dégâts. Ne peut être esquivé, bloqué ou paré.",
-                 "После уклонения цели мгновенно наносит сильный удар, от которого нельзя уклониться, который нельзя блокировать или парировать."),
-                "T_Icon_BloodCombat_47.htex", SCHOOL_PHYSICAL)),
-            "CAP": talent(34, patch(209)),
-        }),
-        ("TALENT_PATH_PROTECTION", ("Bollwerk", "Bulwark", "Rempart", "Оплот"), 0xFF78AEE0, {
+                      [mod(OP_DAMAGE, 0x1061, 10, pct=True)], icon="T_Icon_Fire_22.htex")),
+            "M": talent(261, Spell(1152, {
+                "attributes": STRIKE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "icon": ICONS + "T_Icon_Fire_30.htex",
+                "powertype": POWER_RAGE, "cost": 20, "cooldown": "6000", "facing": 1, "rangetype": 6,
+                "visualization_id": 103,  # Scout - Twin Slash
+                "effects": [{"type": WEAPON_PERCENT_DAMAGE, "basepoints": 70, "targeta": T_ENEMY},
+                            {"type": WEAPON_PERCENT_DAMAGE, "basepoints": 70, "miscvaluea": 1, "targeta": T_ENEMY}],
+                **text_fields(("Zwillingsschlag", "Twin Strike", "Frappe jumelle", "Двойной удар"),
+                              ("Ihr schlagt mit beiden Waffen zu und fügt dem Ziel $s0% Schaden Eurer Haupthandwaffe und $s1% Schaden Eurer Nebenhandwaffe zu.",
+                               "Strike with both weapons, dealing $s0% main-hand weapon damage and $s1% off-hand weapon damage to the target.",
+                               "Frappez avec vos deux armes et infligez à la cible $s0% des dégâts de votre arme de main droite et $s1% des dégâts de votre arme de main gauche.",
+                               "Вы бьёте обоими оружиями, нанося цели $s0% урона оружием в правой руке и $s1% урона оружием в левой руке."))})),
+            "B2": talent(262, passive(1153,
+                ("Beidhändigkeit", "Ambidexterity", "Habileté ambidextre", "Обоерукость"),
+                ("Erhöht die kritische Trefferchance Eures Zwillingsschlags um $s0%.",
+                 "Increases the critical strike chance of your Twin Strike by $s0%.",
+                 "Augmente de $s0% les chances de coup critique de votre Frappe jumelle.",
+                 "Повышает шанс критического удара «Двойного удара» на $s0%."),
+                "T_Icon_Fire_64.htex", SCHOOL_PHYSICAL, [mod(OP_CRIT, 0x40000, 15)])),
+            "C1": talent(131, passive(1122,
+                ("Stimme des Heerzugs", "Voice of the Warhost", "Voix de l'ost", "Голос воинства"),
+                ("Erhöht die Dauer von Schlachtruf und Demoralisierendem Ruf um 50%.",
+                 "Increases the duration of Battlecry and Demoralizing Shout by 50%.",
+                 "Augmente de 50% la durée de Cri de guerre et de Cri démoralisant.",
+                 "Увеличивает длительность «Боевого клича» и «Деморализующего крика» на 50%."),
+                "T_Icon_Fire_88.htex", SCHOOL_PHYSICAL, [mod(OP_DURATION, 0xA00, 50, pct=True)])),
+            "C2": talent(134, passive(1126,
+                ("Verletzter Stolz", "Wounded Pride", "Fierté blessée", "Уязвлённая гордость"),
+                ("Ein kritischer Nahkampftreffer gegen Euch versetzt Euch in Rage: Ihr verursacht 8 Sek. lang 15% mehr Schaden.",
+                 "Taking a critical melee hit sends you into a rage, increasing damage dealt by 15% for 8 sec.",
+                 "Subir un coup critique en mêlée vous enrage et augmente vos dégâts de 15% pendant 8 s.",
+                 "Получив критический удар в ближнем бою, вы впадаете в ярость: наносимый урон повышается на 15% на 8 сек."),
+                "T_Icon_Fire_79.htex", SCHOOL_PHYSICAL, [proc(1154, T_CASTER)],
+                procflags=TAKEN_MELEE_AUTO_ATTACK, procexflags=EX_CRIT, procchance=100),
+                extra=[Spell(1154, {
+                    "attributes": BUFF_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1,
+                    "duration": 8000, "icon": ICONS + "T_Icon_Fire_79.htex",
+                    "visualization_id": 12, "effects": [aura(DMG_DONE_PCT, 15)],
+                    **text_fields(("Verletzter Stolz", "Wounded Pride", "Fierté blessée", "Уязвлённая гордость"), ("", "", "", ""),
+                                  ("Verursachter Schaden um $s0% erhöht.", "Damage dealt increased by $s0%.",
+                                   "Dégâts infligés augmentés de $s0%.", "Наносимый урон увеличен на $s0%."))})]),
+            "CAP": talent(135, Spell(1127, {
+                "attributes": SELF_ACTIVE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1,
+                "icon": ICONS + "T_Icon_Fire_12.htex", "duration": 30000, "cooldown": "120000",
+                "powertype": POWER_RAGE, "cost": 0, "visualization_id": 31,
+                "effects": [aura(DMG_DONE_PCT, 20), aura(DMG_TAKEN_PCT, 10)],
+                **text_fields(("Schwur des Berserkers", "Berserker's Oath", "Serment du berserker", "Клятва берсерка"),
+                              ("Ihr verfallt $D lang in Raserei: Ihr verursacht $s0% mehr Schaden, erleidet aber auch 10% mehr Schaden.",
+                               "You fall into a frenzy for $D: you deal $s0% more damage, but also take 10% more damage.",
+                               "Vous entrez en frénésie pendant $D : vous infligez $s0% de dégâts en plus, mais en subissez aussi 10% de plus.",
+                               "Вы впадаете в неистовство на $D: наносите на $s0% больше урона, но и получаете на 10% больше."),
+                              ("Verursachter Schaden um $s0% erhöht, erlittener Schaden um 10% erhöht.",
+                               "Damage dealt increased by $s0%, damage taken increased by 10%.",
+                               "Dégâts infligés augmentés de $s0%, dégâts subis augmentés de 10%.",
+                               "Наносимый урон увеличен на $s0%, получаемый — на 10%."))})),
+        }, off_hand=True)),
+        ("TALENT_PATH_PROTECTION", ("Bollwerk", "Bulwark", "Rempart", "Оплот"), 0xFF78AEE0, weapon_path(SHIELD_MASK, {
             "A1": talent(15,
                 patch(139, ("Eisenhaut", "Ironhide", "Peau de fer", "Железная шкура"),
-                      ("Erhöht deine Rüstung um $s0%.", "Increases your armor by $s0%.",
+                      ("Erhöht Eure Rüstung um $s0%.", "Increases your armor by $s0%.",
                        "Augmente votre armure de $s0%.", "Увеличивает вашу броню на $s0%."),
-                      [aura(MOD_RESIST_PCT, 5)]),
+                      [aura(MOD_RESIST_PCT, 5)], icon="T_Icon_Frost_23.htex"),
                 patch(140, ("Eisenhaut", "Ironhide", "Peau de fer", "Железная шкура"),
-                      ("Erhöht deine Rüstung um $s0%.", "Increases your armor by $s0%.",
+                      ("Erhöht Eure Rüstung um $s0%.", "Increases your armor by $s0%.",
                        "Augmente votre armure de $s0%.", "Увеличивает вашу броню на $s0%."),
-                      [aura(MOD_RESIST_PCT, 10)])),
+                      [aura(MOD_RESIST_PCT, 10)], icon="T_Icon_Frost_23.htex")),
             "A2": talent(30, patch(202,
                 ("Unbeugsamer Blick", "Unyielding Glare", "Regard inflexible", "Непреклонный взгляд"),
-                ("Erhöht die von deinen Kriegerfähigkeiten erzeugte Bedrohung um 30%.",
+                ("Erhöht die von Euren Kriegerfähigkeiten erzeugte Bedrohung um 30%.",
                  "Increases the threat generated by your warrior abilities by 30%.",
                  "Augmente de 30% la menace générée par vos techniques de guerrier.",
-                 "Увеличивает угрозу от ваших способностей воина на 30%."))),
-            "A3": talent(31, patch(204)),
-            "B1": talent(35, patch(211, icon="T_Icon_Gold_38.htex")),
+                 "Увеличивает угрозу от ваших способностей воина на 30%."), icon="T_Icon_Frost_95.htex")),
+            "A3": talent(31, patch(204, icon="T_Icon_Frost_44.htex")),
+            "B1": talent(35, patch(211, icon="T_Icon_Frost_38.htex")),
             "M": talent(125, passive(1110,
                 ("Die Klinge lesen", "Read the Blade", "Lire la lame", "Читать клинок"),
-                ("Erhöht deine Chance, Nahkampfangriffen auszuweichen, um $s0%.",
+                ("Erhöht Eure Chance, Nahkampfangriffen auszuweichen, um $s0%.",
                  "Increases your chance to dodge melee attacks by $s0%.",
                  "Augmente de $s0% vos chances d'esquiver les attaques en mêlée.",
                  "Повышает вероятность уклониться от атак ближнего боя на $s0%."),
-                "T_Icon_Gold_55.htex", SCHOOL_PHYSICAL, [aura(MOD_DODGE, 4)])),
+                "T_Icon_Frost_26.htex", SCHOOL_PHYSICAL, [aura(MOD_DODGE, 4)])),
             "B2": talent(126, Spell(1111, {
                 "attributes": SELF_ACTIVE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1,
-                "icon": ICONS + "T_Icon_Gold_84.htex", "duration": 10000, "cooldown": "180000",
+                "icon": ICONS + "T_Icon_Frost_48.htex", "duration": 10000, "cooldown": "180000",
                 "powertype": POWER_RAGE, "cost": 0, "visualization_id": 36,
                 "effects": [aura(DMG_TAKEN_PCT, -50)],
                 **text_fields(("Die Linie halten", "Hold the Line", "Tenir la ligne", "Держать строй"),
@@ -576,90 +902,36 @@ WARRIOR = {
                                "Снижает весь получаемый урон на 50% на $D."),
                               ("Erlittener Schaden um 50% verringert.", "Damage taken reduced by 50%.",
                                "Dégâts subis réduits de 50%.", "Получаемый урон снижен на 50%."))})),
-            "C1": ph(127, placeholder(1112,
+            "C1": talent(127, passive(1112,
                 ("Eiserne Antwort", "Iron Answer", "Réponse de fer", "Железный ответ"),
-                ("Nachdem du ausgewichen bist oder geblockt hast, schlägst du mit Waffenschaden zurück und erzeugst hohe Bedrohung.",
-                 "After you dodge or block, counterattack for weapon damage and generate high threat.",
-                 "Après une esquive ou un blocage, contre-attaquez avec votre arme et générez une forte menace.",
-                 "После уклонения или блока вы контратакуете оружием и создаёте высокую угрозу."),
-                "T_Icon_BloodCombat_91.htex", SCHOOL_PHYSICAL)),
-            "C2": ph(128, placeholder(1113,
-                ("Spiegelschild", "Mirrored Shield", "Bouclier miroir", "Зеркальный щит"),
-                ("Hebt deinen Schild und wirft den nächsten feindlichen Zauber auf seinen Wirker zurück.",
-                 "Raise your shield to reflect the next hostile spell back at its caster.",
-                 "Levez votre bouclier pour renvoyer le prochain sort hostile à son lanceur.",
-                 "Поднимает щит, отражая следующее враждебное заклинание обратно в заклинателя."),
-                "T_Icon_Energy_54.htex", SCHOOL_PHYSICAL)),
-            "CAP": talent(32, patch(205)),
-        }),
-        ("TALENT_PATH_BATTLE", ("Kriegsschrei", "Warcry", "Cri de guerre", "Боевой клич"), 0xFFF0B44C, {
-            "A1": talent(36, patch(213, ("Donnernder Ansturm", "Thundering Charge", "Charge tonitruante", "Громовой натиск"))),
-            "A2": talent(37, patch(215, icon="T_Icon_Gold_83.htex")),
-            "A3": talent(129, passive(1120,
-                ("Kochendes Blut", "Boiling Blood", "Sang bouillonnant", "Кипящая кровь"),
-                ("Verringert die Abklingzeit von Blutrausch um 20 Sek.",
-                 "Reduces the cooldown of Bloodrush by 20 sec.",
-                 "Réduit de 20 s le temps de recharge de Ruée sanglante.",
-                 "Сокращает время восстановления «Прилива крови» на 20 сек."),
-                "T_Icon_BloodCombat_75.htex", SCHOOL_PHYSICAL, [mod(OP_COOLDOWN, 0x8, -20000)])),
-            "B1": ph(130, placeholder(1121,
-                ("Unaufhaltsam", "Unstoppable", "Inarrêtable", "Неудержимый"),
-                ("Sturmangriff kann im Kampf eingesetzt werden und seine Abklingzeit sinkt um 5 Sek.",
-                 "Charge can be used in combat and its cooldown is reduced by 5 sec.",
-                 "Charge peut être utilisée en combat et son temps de recharge est réduit de 5 s.",
-                 "«Рывок» можно применять в бою, а его восстановление сокращается на 5 сек."),
-                "T_Icon_Gold_04.htex", SCHOOL_PHYSICAL)),
-            "M": talent(131, passive(1122,
-                ("Stimme des Heerzugs", "Voice of the Warhost", "Voix de l'ost", "Голос воинства"),
-                ("Erhöht die Dauer von Schlachtruf und Demoralisierendem Ruf um 50%.",
-                 "Increases the duration of Battlecry and Demoralizing Shout by 50%.",
-                 "Augmente de 50% la durée de Cri de guerre et de Cri démoralisant.",
-                 "Увеличивает длительность «Боевого клича» и «Деморализующего крика» на 50%."),
-                "T_Icon_BloodCombat_17.htex", SCHOOL_PHYSICAL, [mod(OP_DURATION, 0xA00, 50, pct=True)])),
-            "B2": talent(132, passive(1123,
-                ("Kampftrance", "Battle Trance", "Transe guerrière", "Боевой транс"),
-                ("Nachdem du einen Gegner getötet hast, verursachst du 12 Sek. lang 10% mehr Schaden.",
-                 "After killing an enemy, you deal 10% more damage for 12 sec.",
-                 "Après avoir tué un ennemi, vous infligez 10% de dégâts supplémentaires pendant 12 s.",
-                 "После убийства врага вы наносите на 10% больше урона в течение 12 сек."),
-                "T_Icon_BloodCombat_94.htex", SCHOOL_PHYSICAL, [proc(1124, T_CASTER)],
-                procflags=KILL, procchance=100),
-                extra=[Spell(1124, {
-                    "attributes": BUFF_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1,
-                    "duration": 12000, "icon": ICONS + "T_Icon_BloodCombat_94.htex",
-                    "visualization_id": 12, "effects": [aura(DMG_DONE_PCT, 10)],
-                    **text_fields(("Kampftrance", "Battle Trance", "Transe guerrière", "Боевой транс"), ("", "", "", ""),
-                                  ("Verursachter Schaden um $s0% erhöht.", "Damage dealt increased by $s0%.",
-                                   "Dégâts infligés augmentés de $s0%.", "Наносимый урон увеличен на $s0%."))})]),
-            "C1": ph(133, placeholder(1125,
-                ("Schnitterschwung", "Reaping Sweep", "Fauche", "Жатва"),
-                ("Trifft alle Gegner im Umkreis von 8 Metern mit Waffenschaden.",
-                 "Strikes all enemies within 8 yards for weapon damage.",
-                 "Frappe tous les ennemis à moins de 8 mètres avec votre arme.",
-                 "Наносит урон оружием всем врагам в радиусе 8 м."),
-                "T_Icon_Gold_101.htex", SCHOOL_PHYSICAL)),
-            "C2": ph(134, placeholder(1126,
-                ("Verletzter Stolz", "Wounded Pride", "Fierté blessée", "Уязвлённая гордость"),
-                ("Ein kritischer Treffer gegen dich versetzt dich in Rage: 8 Sek. lang 15% mehr verursachter Schaden.",
-                 "Taking a critical hit sends you into a rage, increasing damage dealt by 15% for 8 sec.",
-                 "Subir un coup critique vous enrage et augmente vos dégâts de 15% pendant 8 s.",
-                 "Получив критический удар, вы впадаете в ярость: наносимый урон повышается на 15% на 8 сек."),
-                "T_Icon_BloodCombat_19.htex", SCHOOL_PHYSICAL)),
-            "CAP": talent(135, Spell(1127, {
+                ("Nachdem Ihr einem Nahkampfangriff ausgewichen seid oder ihn geblockt habt, schlagt Ihr mit $1155s0% Waffenschaden zurück und erzeugt dabei hohe Bedrohung. Höchstens einmal alle 4 Sek.",
+                 "After you dodge or block a melee attack, you counterattack for $1155s0% weapon damage and generate high threat. Can occur once every 4 sec.",
+                 "Après avoir esquivé ou bloqué une attaque en mêlée, vous contre-attaquez en infligeant $1155s0% des dégâts de l'arme et générez une forte menace. Une fois toutes les 4 s au maximum.",
+                 "После уклонения от атаки ближнего боя или её блокирования вы контратакуете, нанося $1155s0% урона оружием и создавая высокую угрозу. Не чаще раза в 4 сек."),
+                "T_Icon_Frost_31.htex", SCHOOL_PHYSICAL, [proc(1155)],
+                procflags=TAKEN_MELEE_AUTO_ATTACK, procexflags=EX_DODGE | EX_BLOCK, procchance=100, proccooldown=4000),
+                extra=[Spell(1155, {
+                    "attributes": DEBUFF_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "icon": ICONS + "T_Icon_Frost_31.htex",
+                    "visualization_id": 26,  # Warrior - Strike
+                    # Shield Slam's "additional threat" is 2.0; the counterattack is a taunt in disguise.
+                    "threat_multiplier": 3.0,
+                    "effects": [{"type": WEAPON_PERCENT_DAMAGE, "basepoints": 75, "targeta": T_ENEMY}],
+                    **text_fields(("Eiserne Antwort", "Iron Answer", "Réponse de fer", "Железный ответ"),
+                                  ("", "", "", ""))})]),
+            "C2": talent(128, Spell(1113, {
                 "attributes": SELF_ACTIVE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1,
-                "icon": ICONS + "T_Icon_BloodCombat_84.htex", "duration": 30000, "cooldown": "120000",
-                "powertype": POWER_RAGE, "cost": 0, "visualization_id": 31,
-                "effects": [aura(DMG_DONE_PCT, 20), aura(DMG_TAKEN_PCT, 10)],
-                **text_fields(("Schwur des Berserkers", "Berserker's Oath", "Serment du berserker", "Клятва берсерка"),
-                              ("Du verfällst $D lang in Raserei: Du verursachst $s0% mehr Schaden, erleidest aber auch 10% mehr Schaden.",
-                               "You fall into a frenzy for $D: you deal $s0% more damage, but also take 10% more damage.",
-                               "Vous entrez en frénésie pendant $D : vous infligez $s0% de dégâts en plus, mais en subissez aussi 10% de plus.",
-                               "Вы впадаете в неистовство на $D: наносите на $s0% больше урона, но и получаете на 10% больше."),
-                              ("Verursachter Schaden um $s0% erhöht, erlittener Schaden um 10% erhöht.",
-                               "Damage dealt increased by $s0%, damage taken increased by 10%.",
-                               "Dégâts infligés augmentés de $s0%, dégâts subis augmentés de 10%.",
-                               "Наносимый урон увеличен на $s0%, получаемый — на 10%."))})),
-        }),
+                "icon": ICONS + "T_Icon_Frost_42.htex", "duration": 4000, "cooldown": "45000",
+                "powertype": POWER_RAGE, "cost": 10, "visualization_id": 17,  # Immunity
+                "effects": [aura(DAMAGE_IMMUNITY, misc=MAGIC_SCHOOLS_MASK)],
+                **text_fields(("Spiegelschild", "Mirrored Shield", "Bouclier miroir", "Зеркальный щит"),
+                              ("Hebt Euren Schild und ignoriert 4 Sek. lang jeglichen magischen Schaden.",
+                               "Raise your shield and ignore all magic damage for 4 sec.",
+                               "Levez votre bouclier et ignorez tous les dégâts magiques pendant 4 s.",
+                               "Поднимите щит и игнорируйте весь магический урон в течение 4 сек."),
+                              ("Immun gegen magischen Schaden.", "Immune to magic damage.",
+                               "Insensible aux dégâts magiques.", "Невосприимчивость к магическому урону."))})),
+            "CAP": talent(32, patch(205, icon="T_Icon_Frost_21.htex")),
+        }, item_class=ITEM_CLASS_ARMOR)),
     ],
 }
 
@@ -1170,15 +1442,6 @@ ACOLYTE = {
     ],
 }
 
-def energize(spell_id, points, name, icon):
-    """A triggered Energy gain for the caster (proc result)."""
-    return Spell(spell_id, {
-        "attributes": ENERGIZE_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "positive": 1, "icon": ICONS + icon,
-        "visualization_id": 115,  # Scout - Energy Gain
-        "effects": [{"type": ENERGIZE, "basepoints": points, "miscvaluea": POWER_ENERGY}],
-        **text_fields(name, ("", "", "", ""))})
-
-
 SCOUT = {
     "class_id": 4, "tab_id": 1, "classmask": 8, "icon": "S_Class_Scout.htex",
     "paths": [
@@ -1452,6 +1715,9 @@ FAMILY_FLAGS = {
     168: 0x10, 167: 0x20,    # Twin Slash, Throwing Knife (shared bits with Knockout/Sprint)
     163: 0x40, 166: 0x80,    # Quick Cut, Evasive Step
     169: 0x100,              # Mark Weakness
+    # Warrior weapon path techniques: Spear Whirl, Impale, Spear Storm, Earthsplitter.
+    1132: 0x4000, 1133: 0x8000, 1138: 0x10000, 1147: 0x20000,
+    1152: 0x40000,           # Twin Strike
 }
 
 # Rank spells of the old trees that no talent uses any more (the first --apply listed them).
@@ -1464,6 +1730,10 @@ RETIRED_RANK_SPELLS = {
     # a proc buff, not a rank) and Abyssal Reach (82), plus the placeholders that real talents replaced.
     82, 1300, 1301, 1302, 1303, 1304, 1305, 1306, 1307, 1308, 1309,
     1312, 1315, 1316, 1323, 1325, 1326, 1327,
+    # Warrior Blade placeholders Steel Cyclone and Punish the Opening (dropped for the weapon paths).
+    1104, 1105,
+    # Warrior Warcry leftovers Commanding Presence, Unstoppable and Reaping Sweep (Dual Wield replaced it).
+    215, 1121, 1125,
 }
 
 # Path label keys -> texts (de, en, fr, ru), filled from CLASSES, plus the frame strings.
@@ -1537,6 +1807,7 @@ def apply_spell(dataset_by_id, dataset, draft, classmask):
             if key in fields:
                 target.ClearField(key)
         json_format.ParseDict(fields, target)
+        add_attr_b(target, draft.attr_b)
         return target
 
     if target is None:
@@ -1548,7 +1819,15 @@ def apply_spell(dataset_by_id, dataset, draft, classmask):
     json_format.ParseDict(fields, target)
     for index, effect in enumerate(effects):
         json_format.ParseDict({"index": index, **effect}, target.effects.add())
+    add_attr_b(target, draft.attr_b)
     return target
+
+
+def add_attr_b(spell, bits):
+    if bits:
+        while len(spell.attributes) < 2:
+            spell.attributes.append(0)
+        spell.attributes[1] |= bits
 
 
 def build(spells, talents, tabs):
@@ -1572,15 +1851,16 @@ def build(spells, talents, tabs):
         tab.icon = ICONS + cls["icon"]
         tab.canvas_width, tab.canvas_height = CANVAS_W, CANVAS_H
         tab.initial_zoom = 0.95
-        tab.hub_x, tab.hub_y = HUB
+        hub, angles = layout(len(cls["paths"]))
+        tab.hub_x, tab.hub_y = hub
         del tab.labels[:]
 
         for path_index, (label_key, label_texts, color, slots) in enumerate(cls["paths"]):
             _require(set(slots) == set(SLOTS), f"{label_key}: slots {sorted(slots)}")
-            angle = PATH_ANGLES[path_index]
+            angle = angles[path_index]
             label = tab.labels.add()
             label.text = label_key
-            label.x, label.y = label_position(angle)
+            label.x, label.y = label_position(angle, hub)
             label.color = color
             labels[label_key] = label_texts
 
@@ -1595,7 +1875,7 @@ def build(spells, talents, tabs):
                 entry.tab = cls["tab_id"]
                 entry.row = tier
                 entry.column = path_index
-                entry.position_x, entry.position_y = polar(radius, angle + offset)
+                entry.position_x, entry.position_y = polar(radius, angle + offset, hub)
                 entry.required_points = required
                 entry.node_scale = scale
                 entry.placeholder = node["placeholder"]
@@ -1731,7 +2011,7 @@ def summary(spells):
     lines = []
     for cls in CLASSES:
         real = sum(1 for _, _, _, s in cls["paths"] for n in s.values() if not n["placeholder"])
-        lines.append(f"\n## {cls['icon'][8:-5]} ({real} real / {27 - real} placeholder)")
+        lines.append(f"\n## {cls['icon'][8:-5]} ({real} real / {9 * len(cls['paths']) - real} placeholder)")
         for label_key, texts, _, slots in cls["paths"]:
             lines.append(f"\n**{texts[1]}**")
             for slot in SLOTS:

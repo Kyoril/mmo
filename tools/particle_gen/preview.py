@@ -387,8 +387,12 @@ def _resolve_material(material_name, data_root):
 # Materials without a resolvable texture fall back to the blob.
 
 _SPRITE_CACHE = {}
-_HTEX_TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".claude",
-                          "skills", "mmo-material-editor", "scripts")
+# The skills moved from .claude/ to .agents/; a checkout without the old folder silently fell
+# back to the blob for every sprite, so look in both.
+_HTEX_TOOL = next((path for path in (
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", folder,
+                 "skills", "mmo-material-editor", "scripts") for folder in (".agents", ".claude"))
+    if os.path.isfile(os.path.join(path, "htex_tool.py"))), "")
 
 
 def _material_texture(material_name, data_root):
@@ -601,6 +605,13 @@ def _render_frame(sims, size, camera, ppu, origin_y_px, figure, exposure, data_r
                 # Flat on the ground: foreshortened in the side/threequarter views.
                 squash = {"top": 1.0, "side": 0.18, "front": 0.18}.get(camera, 0.45)
                 half_w, half_h = half, max(0.35, half * squash)
+                # The engine spins the quad in the XZ plane (right = X turned toward +Z by the
+                # rotation, texture top on +Z). The top camera draws +Z up the screen, which
+                # makes that the screen rotation -rotation; without it a spinning sweep arc
+                # previews frozen. The other views squash in screen space, where a rotation
+                # would not be the foreshortened disc, so they stay unrotated.
+                if camera == "top":
+                    angle = -particle.rotation
             else:
                 angle = particle.rotation
 

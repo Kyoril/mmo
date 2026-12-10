@@ -76,8 +76,11 @@ if ($DryRun)
 $action = New-ScheduledTaskAction -Execute "powershell" -Argument $arguments
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 # The restart settings only cover a launcher that fails to start; daily restarts happen inside it.
+# On battery too: Task Scheduler's default ends the task when a laptop is unplugged. On 2026-11-26
+# that killed the loop mid-ship, and the task then sat "Queued" until power came back.
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew `
-	-RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 5) -ExecutionTimeLimit ([TimeSpan]::Zero)
+	-RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 5) -ExecutionTimeLimit ([TimeSpan]::Zero) `
+	-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName "MMO Bug Loop" -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
 
 $worktree = [Environment]::GetEnvironmentVariable("MMO_BUGLOOP_WORKTREE", "User")

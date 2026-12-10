@@ -68,6 +68,11 @@ namespace mmo
 			/// second effect that applies an aura will affect the same enemy.
 			TargetSecondaryEnemy,
 
+			/// Hostile units inside a rectangle that starts at the caster and runs along the
+			/// caster's facing (planar, height ignored). The effect's radius is the length in
+			/// yards, miscvalueb the full width in yards (2 when unset). Honours maxtargets.
+			LineEnemy,
+
 			Count_
 		};
 	}

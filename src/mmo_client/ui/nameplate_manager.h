@@ -16,6 +16,7 @@ namespace mmo
 	class GamePlayerC;
 	class GameUnitC;
 	class NameplateFrame;
+	class UnitNameFrame;
 
 	/// Manages the in-world unit nameplates: decides per frame which nearby units should
 	/// show a plate (based on the Nameplate* console variables), creates and removes the
@@ -72,6 +73,9 @@ namespace mmo
 
 		/// All active nameplates, keyed by the unit GUID they follow.
 		std::map<ObjectGuid, std::shared_ptr<NameplateFrame>> m_nameplates;
+
+		/// Name text of the selected unit, shown while it has no visible nameplate.
+		std::shared_ptr<UnitNameFrame> m_unitName;
 
 		/// Counter used to give every created plate frame a unique name.
 		uint32 m_nameplateCounter = 0;

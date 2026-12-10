@@ -265,6 +265,31 @@ namespace mmo
 		/// Applies or removes item stats for this character.
 		void ApplyItemStats(const GameItemS &item, bool apply);
 
+		/// Gets the item entry equipped in an equipment slot, if the player may use it.
+		/// @param equipmentSlot A slot of player_equipment_slots (e.g. Mainhand, Offhand).
+		/// @return The entry, or nullptr if the slot is empty, the item is broken (durability 0) or the player
+		///         lacks the item's required proficiency.
+		/// @note A broken item counts as not equipped: it satisfies no weapon requirement and gives no reach bonus.
+		///       Code that drops an equipped item's durability to 0 must call ApplyItemStats(item, false) right
+		///       before it does (as Inventory::RepairItem calls ApplyItemStats(item, true) after repairing), which
+		///       arms the deferred weapon revalidation that removes or suspends weapon-bound auras.
+		const proto::ItemEntry* GetUsableEquippedEntry(uint8 equipmentSlot) const;
+
+		/// Gets the auto-attack reach: the melee reach plus the main hand weapon subclass' melee_reach_bonus.
+		float GetMeleeAttackReach() const override;
+
+		/// Checks the equipped main hand and off hand items against a spell's weapon requirement.
+		/// Broken items and items the player lacks the proficiency for count as not equipped.
+		/// @param spell The spell to check.
+		/// @return True if the spell has no weapon requirement or the equipment satisfies it.
+		bool MeetsWeaponRequirement(const proto::SpellEntry& spell) const;
+
+		/// Re-validates every weapon-bound aura (see HasWeaponRequirement) this player cast against the
+		/// currently equipped weapons. Own passives are suspended or resumed, own other auras are removed
+		/// if the requirement fails, and so are this player's weapon-bound auras on other units.
+		/// Runs deferred after weapon slot changes, so a swap (remove, then add) is checked as a whole.
+		void RefreshWeaponBoundAuras();
+
 		/// Gets a reference to the characters inventory component.
 		Inventory &GetInventory() { return m_inventory; }
 
@@ -573,6 +598,8 @@ namespace mmo
 
 		bool HasOffhandWeapon() const override;
 
+		bool HasUsableOffhandWeapon() const override;
+
 	public:
 		// === Persistent pets ===
 
@@ -818,6 +845,11 @@ namespace mmo
 		}
 
 	private:
+		/// Gets the proficiency an item requires: its own, or else its subclass's.
+		/// @param itemEntry The item to inspect.
+		/// @return The proficiency id, or 0 if none is required.
+		uint32 GetRequiredProficiencyId(const proto::ItemEntry& itemEntry) const;
+
 		/// Arms a fail-countdown for a timed quest based on its absolute expiration time.
 		/// If the deadline has already passed, the quest is failed immediately instead.
 		/// @param questId The quest id.
@@ -843,6 +875,9 @@ namespace mmo
 
 		/// The Vigor timer ended: Vigor ran out or regenerated to full.
 		void OnVigorTimer();
+
+		/// A new proficiency can make the equipped weapon usable: revalidates weapon-bound auras.
+		void OnProficiencyAdded(uint32 proficiencyId) override;
 
 		// === Persistent pets (game_player_s_pets.cpp) ===
 
@@ -986,6 +1021,9 @@ namespace mmo
 		/// Ends when Vigor runs out or regenerates to full.
 		Countdown m_vigorCountdown;
 		scoped_connection m_onVigorTimer;
+		/// Armed by weapon slot changes; runs RefreshWeaponBoundAuras once the inventory operation is done.
+		Countdown m_weaponRevalidationCountdown;
+		scoped_connection m_onWeaponRevalidation;
 		scoped_connection m_onSpawnedVigor;
 		/// Sum of the basepoints of all applied DrainVigor auras.
 		int32 m_vigorAuraDrain = 0;

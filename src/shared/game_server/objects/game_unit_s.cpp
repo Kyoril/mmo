@@ -10,6 +10,7 @@
 #include "game_server/world/each_tile_in_sight.h"
 #include "game_server/world/world_instance.h"
 #include "game_server/objects/game_player_s.h"
+#include "game_server/spells/weapon_requirement.h"
 #include "base/assign_on_exit.h"
 #include "base/utilities.h"
 #include "base/localization.h"
@@ -17,6 +18,7 @@
 #include "game/chat_type.h"
 #include "game/spell_negativity.h"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -728,6 +730,34 @@ namespace mmo
 		// Remove applied auras due to spell removal
 		RemoveAllAurasFromCaster(GetGuid(), spellId);
 
+		// Auras the spell's TriggerSpell effects cast on this unit go with it (a talent rank casting hidden
+		// passive sub-spells), unless a spell this unit still knows grants them too. One level deep.
+		for (const auto &effect : spell->effects())
+		{
+			const uint32 triggerSpellId = effect.triggerspell();
+			if (effect.type() != spell_effects::TriggerSpell || triggerSpellId == 0)
+			{
+				continue;
+			}
+
+			const bool stillGranted = std::any_of(m_spells.begin(), m_spells.end(), [triggerSpellId](const proto::SpellEntry* known)
+				{
+					if (known->id() == triggerSpellId)
+					{
+						return true;
+					}
+
+					return std::any_of(known->effects().begin(), known->effects().end(), [triggerSpellId](const proto::SpellEffect& knownEffect)
+						{
+							return knownEffect.type() == spell_effects::TriggerSpell && knownEffect.triggerspell() == triggerSpellId;
+						});
+				});
+			if (!stillGranted)
+			{
+				RemoveAllAurasFromCaster(GetGuid(), triggerSpellId);
+			}
+		}
+
 		// Parry, dodge & block update
 		for (const auto &effect : spell->effects())
 		{
@@ -1372,8 +1402,47 @@ namespace mmo
 			}
 		}
 
+		// Weapon-bound auras on other units: remember the target, so the caster can take them back
+		// when its weapon changes (GamePlayerS::RefreshWeaponBoundAuras). Recorded only here, where the
+		// aura is really added: an in-place refresh above keeps an aura that was recorded already.
+		const bool weaponBound = HasWeaponRequirement(aura->GetSpell());
+		if (weaponBound && aura->GetCasterId() != GetGuid())
+		{
+			GameUnitS* caster = aura->GetCaster();
+			const auto self = std::static_pointer_cast<GameUnitS>(weak_from_this().lock());
+			if (caster && self)
+			{
+				// Drop despawned targets first: the list is otherwise only pruned on weapon changes,
+				// and an expired weak_ptr keeps the creature's make_shared allocation alive.
+				auto& targets = caster->m_weaponBoundAuraTargets;
+				targets.erase(std::remove_if(targets.begin(), targets.end(), [](const std::weak_ptr<GameUnitS>& target)
+					{
+						return target.expired();
+					}), targets.end());
+
+				const bool listed = std::any_of(targets.begin(), targets.end(), [&self](const std::weak_ptr<GameUnitS>& target)
+					{
+						return !target.owner_before(self) && !self.owner_before(target);
+					});
+				if (!listed)
+				{
+					targets.push_back(self);
+				}
+			}
+		}
+
 		// Apply new aura
 		m_auras.emplace_back(aura);
+
+		// A player's own weapon-bound passive (a talent) starts suspended without its weapon:
+		// RefreshWeaponBoundAuras applies it once the weapon is equipped.
+		if (weaponBound && IsPlayer() && aura->GetCasterId() == GetGuid() &&
+			(aura->GetSpell().attributes(0) & spell_attributes::Passive) != 0 &&
+			!AsPlayer().MeetsWeaponRequirement(aura->GetSpell()))
+		{
+			return;
+		}
+
 		aura->SetApplied(true);
 	}
 
@@ -1409,7 +1478,10 @@ namespace mmo
 				continue;
 			}
 
-			if (auto &existingAura = *it; existingAura->IsApplied() && existingAura->GetCasterId() == casterGuid)
+			// Unapplied auras are left alone, except suspended passives: a weapon-bound passive is
+			// unapplied while its weapon is missing, and unlearning the spell must still remove it.
+			if (auto &existingAura = *it; existingAura->GetCasterId() == casterGuid &&
+				(existingAura->IsApplied() || (existingAura->GetSpell().attributes(0) & spell_attributes::Passive)))
 			{
 				it = m_auras.erase(it);
 			}
@@ -1675,7 +1747,7 @@ namespace mmo
 			{
 				PersistentAuraEffect effectData;
 				effectData.effectIndex = effect->GetEffect().index();
-				effectData.basePoints = effect->GetBasePoints();
+				effectData.basePoints = effect->GetUnscaledBasePoints();
 				data.effects.push_back(effectData);
 			}
 
@@ -2732,7 +2804,7 @@ namespace mmo
 		Set<float>(object_fields::SpellDamage, GetCalculatedModifierValue(unit_mods::SpellDamage));
 		Set<float>(object_fields::SpellHealing, GetCalculatedModifierValue(unit_mods::HealingDone));
 		Set<float>(object_fields::SpellCritChance, Clamp(GetBaseSpellCritChance(), 0.0f, 100.0f));
-		Set<float>(object_fields::MeleeCritChance, Clamp(GetBaseMeleeCritChance(), 0.0f, 100.0f));
+		Set<float>(object_fields::MeleeCritChance, Clamp(GetBaseMeleeCritChance() + m_meleeCritChanceBonus, 0.0f, 100.0f));
 		UpdateRegenRateFields();
 	}
 
@@ -2774,6 +2846,10 @@ namespace mmo
 		// Apply crit chance modifiers from talents/buffs
 		critChance += GetTotalSpellMods(spell_mod_type::Flat, spell_mod_op::CritChance, 0);
 		critChance *= (1.0f + GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::CritChance, 0) / 100.0f);
+
+		// Flat melee crit bonus from ModMeleeCritChance auras. Spell mods pass spell id 0 here and
+		// never match, so this is how such talents reach auto-attacks.
+		critChance += m_meleeCritChanceBonus;
 
 		// The victim's own vulnerability (ModCritChanceTaken), added after the attacker's
 		// percentage modifiers so a sitting target is not made *more* vulnerable by the
@@ -3005,6 +3081,11 @@ namespace mmo
 	bool GameUnitS::HasOffhandWeapon() const
 	{
 		return false;
+	}
+
+	bool GameUnitS::HasUsableOffhandWeapon() const
+	{
+		return HasOffhandWeapon();
 	}
 
 	bool GameUnitS::CanDualWield() const noexcept
@@ -3336,6 +3417,11 @@ namespace mmo
 				}
 			}
 		}
+	}
+
+	float GameUnitS::GetMeleeAttackReach() const
+	{
+		return GetMeleeReach();
 	}
 
 	float GameUnitS::GetMeleeReach() const
@@ -4319,6 +4405,41 @@ namespace mmo
 		return std::max(multiplier, 0.0f);
 	}
 
+	float GameUnitS::GetPowerThresholdDamageMultiplier() const
+	{
+		// Bonuses from several auras add up (two +10% auras are +20%, not +21%).
+		float bonusPct = 0.0f;
+
+		for (const auto& aura : m_auras)
+		{
+			if (!aura || !aura->IsApplied())
+			{
+				continue;
+			}
+
+			for (const auto& effect : aura->GetAuraEffects())
+			{
+				if (!effect || effect->GetType() != aura_type::ModDamageDonePctAbovePower)
+				{
+					continue;
+				}
+
+				const int32 powerType = effect->GetEffect().miscvaluea();
+				if (powerType < 0 || powerType >= static_cast<int32>(power_type::Count_) || powerType == power_type::Health)
+				{
+					continue;
+				}
+
+				if (Get<int32>(object_fields::Mana + powerType) >= effect->GetEffect().miscvalueb())
+				{
+					bonusPct += static_cast<float>(effect->GetBasePoints());
+				}
+			}
+		}
+
+		return std::max(1.0f + bonusPct / 100.0f, 0.0f);
+	}
+
 	void GameUnitS::OnDespawnTimer()
 	{
 		if (m_worldInstance)
@@ -4524,7 +4645,7 @@ namespace mmo
 		// When both units are moving simultaneously (equal-speed chase), widen the
 		// effective range by a small bonus so auto-attacks connect reliably instead
 		// of the attacker perpetually trailing just outside range.
-		const float attackRange = GetMeleeReach() + victim->GetMeleeReach();
+		const float attackRange = GetMeleeAttackReach() + victim->GetMeleeReach();
 		const bool bothMoving = IsMoving() && victim->IsMoving();
 		const float effectiveRange = attackRange + (bothMoving ? MELEE_CHASE_RANGE_BONUS : 0.0f);
 		if (victim->GetSquaredDistanceTo(GetPosition(), false) > (effectiveRange * effectiveRange) ||
@@ -4632,6 +4753,7 @@ namespace mmo
 
 		// Apply damage mods
 		rawDamage = CalculateModifiedValue(unit_mods::Damage, rawDamage);
+		rawDamage *= GetPowerThresholdDamageMultiplier();
 
 		uint32 totalDamage = static_cast<uint32>(rawDamage);
 

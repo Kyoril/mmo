@@ -10,6 +10,8 @@
 #include "log/default_log_levels.h"
 
 #include <algorithm>
+#include <functional>
+#include <memory>
 
 namespace mmo
 {
@@ -54,7 +56,10 @@ namespace mmo
 		// A previous session of the character may have left its pets behind.
 		m_characters.erase(characterGuid);
 
-		auto handler = [this, characterGuid, loaded = std::move(loaded)](const std::optional<std::vector<PersistentPetData>>& pets)
+		// Shared by both handlers: exactly one of them runs.
+		auto continuation = std::make_shared<std::function<void()>>(std::move(loaded));
+
+		auto handler = [this, characterGuid, continuation](const std::optional<std::vector<PersistentPetData>>& pets)
 		{
 			if (pets)
 			{
@@ -71,10 +76,18 @@ namespace mmo
 				ELOG("Failed to load the stored pets of character " << log_hex_digit(characterGuid) << "; it enters the world without them");
 			}
 
-			loaded();
+			(*continuation)();
 		};
 
-		m_database.asyncRequestKeyed(characterGuid, std::move(handler), &IPetDatabase::LoadCharacterPets, characterGuid);
+		// A throwing load must still continue the join, or the character never enters the world
+		// and its client stays on the loading screen.
+		auto failureHandler = [characterGuid, continuation]()
+		{
+			ELOG("Failed to load the stored pets of character " << log_hex_digit(characterGuid) << " (database error); it enters the world without them");
+			(*continuation)();
+		};
+
+		m_database.asyncRequestKeyedOrFail(characterGuid, std::move(handler), std::move(failureHandler), &IPetDatabase::LoadCharacterPets, characterGuid);
 	}
 
 	const std::vector<PersistentPetData>* PetModule::FindPets(const uint64 characterGuid) const

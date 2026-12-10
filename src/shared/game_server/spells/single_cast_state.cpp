@@ -11,6 +11,7 @@
 #include "game_server/spells/spell_interrupt_rules.h"
 #include "game/id_mask.h"
 #include "game_server/spells/trade_skill_cast_rules.h"
+#include "game_server/spells/weapon_requirement.h"
 #include "game_server/pets/pet_manager.h"
 
 #include "base/utilities.h"
@@ -518,9 +519,25 @@ namespace mmo
 			return false;
 		}
 
+		if (!ValidateWeaponRequirement(*playerCaster))
+		{
+			return false;
+		}
+
 		if (const SpellCastResult spaceResult = CheckCreateItemSpace(m_spell, playerCaster->GetProject(), playerCaster->GetInventory()); spaceResult != spell_cast_result::CastOkay)
 		{
 			SendEndCast(spaceResult);
+			return false;
+		}
+
+		return true;
+	}
+
+	bool SingleCastState::ValidateWeaponRequirement(GamePlayerS& playerCaster)
+	{
+		if (!(m_spell.attributes(0) & spell_attributes::Passive) && HasWeaponRequirement(m_spell) && !playerCaster.MeetsWeaponRequirement(m_spell))
+		{
+			SendEndCast(spell_cast_result::FailedEquippedItemRequirement);
 			return false;
 		}
 
@@ -1153,6 +1170,9 @@ namespace mmo
 		// Make sure that the executer exists after all effects have been executed
 		auto strongCaster = std::static_pointer_cast<GameUnitS>(m_cast.GetExecuter().shared_from_this());
 
+		// Procs flagged ProcOncePerCast roll once per cast rather than once per target hit.
+		GameUnitS::CastSerialScope castSerialScope(*strongCaster);
+
 		if (!m_delayedCast)
 		{
 			// Evaluate every effect's gating condition up front, against the state the targets
@@ -1558,16 +1578,23 @@ namespace mmo
 
 		m_hasFinished = true;
 
-		// Re-validate only the conditions that can change during a cast: target liveness and range.
-		// Player/caster requirements were already checked in Activate() and cannot change mid-cast.
+		// Re-validate only the conditions that can change during a cast: target liveness and range,
+		// and the equipped weapons. Other player/caster requirements were already checked in
+		// Activate() and cannot change mid-cast.
 		if (!ValidateTargetRequirements(ResolveUnitTarget()))
 		{
 			return;
 		}
 
-		// Bags can fill up while a long craft is being cast; end the cast before anything is consumed.
+		// Bags can fill up while a long craft is being cast, and the weapon can be swapped; end the
+		// cast before anything is consumed.
 		if (GamePlayerS* playerCaster = m_context.GetPlayerExecutor())
 		{
+			if (!ValidateWeaponRequirement(*playerCaster))
+			{
+				return;
+			}
+
 			if (const SpellCastResult spaceResult = CheckCreateItemSpace(m_spell, playerCaster->GetProject(), playerCaster->GetInventory()); spaceResult != spell_cast_result::CastOkay)
 			{
 				SendEndCast(spaceResult);
