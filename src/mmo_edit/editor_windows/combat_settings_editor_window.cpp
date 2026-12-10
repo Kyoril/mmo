@@ -205,7 +205,7 @@ namespace mmo
 			}
 
 			ImGui::Spacing();
-			ImGui::TextDisabled("Damage taken: rage_conversion = quadratic * level^2 + linear * level + constant");
+			ImGui::TextDisabled("Currently unused (damage-taken rage is hardcoded): rage_conversion = quadratic * level^2 + linear * level + constant");
 			ImGui::TextDisabled("rage_gained = (damage / rage_conversion) * damage_factor");
 			ImGui::Spacing();
 
