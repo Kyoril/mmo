@@ -3,6 +3,7 @@
 #include "nameplate_manager.h"
 
 #include "nameplate_frame.h"
+#include "unit_name_frame.h"
 
 #include "client_setting_limits.h"
 #include "console/console_var.h"
@@ -34,7 +35,15 @@ namespace mmo
 				if (m_layer)
 				{
 					m_layer->RemoveAllChildren();
+					if (m_unitName)
+					{
+						m_layer->AddChild(m_unitName);
+					}
 				}
+			}
+			if (m_unitName)
+			{
+				m_unitName->Animate(nullptr);
 			}
 			return;
 		}
@@ -42,6 +51,13 @@ namespace mmo
 		const Filters filters = ReadFilters();
 
 		bool changed = false;
+
+		// The selected unit's name text lives in the same layer, created once.
+		if (!m_unitName && EnsureLayer())
+		{
+			m_unitName = std::make_shared<UnitNameFrame>(camera);
+			changed = true;
+		}
 
 		// Drop plates whose units vanished or no longer pass the filters.
 		for (auto it = m_nameplates.begin(); it != m_nameplates.end();)
@@ -91,6 +107,17 @@ namespace mmo
 			{
 				m_layer->AddChild(plate);
 			}
+
+			// Fills the layer so the frame rectangle is the world viewport. Added last so the
+			// selected unit's name draws above the plates of other units.
+			if (m_unitName)
+			{
+				m_layer->AddChild(m_unitName);
+				m_unitName->SetAnchor(anchor_point::Left, anchor_point::Left, nullptr);
+				m_unitName->SetAnchor(anchor_point::Top, anchor_point::Top, nullptr);
+				m_unitName->SetAnchor(anchor_point::Right, anchor_point::Right, nullptr);
+				m_unitName->SetAnchor(anchor_point::Bottom, anchor_point::Bottom, nullptr);
+			}
 		}
 
 		for (const auto& [guid, plate] : m_nameplates)
@@ -115,11 +142,17 @@ namespace mmo
 				plateIt->second->BringToFront();
 			}
 		}
+
+		if (m_unitName)
+		{
+			m_unitName->Animate(ObjectMgr::GetSelectedObject().get());
+		}
 	}
 
 	void NameplateManager::Clear()
 	{
 		m_nameplates.clear();
+		m_unitName.reset();
 		m_layer.reset();
 	}
 

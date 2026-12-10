@@ -49,6 +49,36 @@ namespace mmo
 			}
 		};
 
+		/// Runs a request whose caller also wants to hear about a failure: the result handler
+		/// gets the result, the failure handler runs instead when the request throws. Used where
+		/// the result type has no value that means "failed" and a skipped handler would leave
+		/// someone waiting forever (a client on the loading screen, for one).
+		template <class Result>
+		struct RequestProcessorWithFailure
+		{
+			template <class ResultDispatcher, class Request, class ResultHandler, class FailureHandler>
+			void operator ()(const ResultDispatcher &dispatcher,
+				const Request &request,
+				const ResultHandler &handler,
+				const FailureHandler &failureHandler) const
+			{
+				Result result;
+
+				try
+				{
+					result = request();
+				}
+				catch (const std::exception &ex)
+				{
+					defaultLogException(ex);
+					dispatcher(std::bind<void>(failureHandler));
+					return;
+				}
+
+				dispatcher(std::bind<void>(handler, std::move(result)));
+			}
+		};
+
 		template <>
 		struct RequestProcessor<void>
 		{
@@ -172,6 +202,38 @@ namespace mmo
 							*arguments);
 					},
 					handler);
+			});
+		}
+
+		/// Calls a returning member function, ordered against `key`, and reports a failed request.
+		///
+		/// Like asyncRequestKeyed, but when the request throws, failureHandler runs on the io thread
+		/// instead of handler. Without it a throwing request whose result is not a bool never
+		/// answers, so whoever waits for it (a client entering the world) waits forever.
+		template <class ResultHandler, class FailureHandler, class TBase, class Result, class... A0, class... Args>
+		void asyncRequestKeyedOrFail(uint64 key, ResultHandler handler, FailureHandler failureHandler, Result(TBase::*method)(A0...), Args&&... args)
+		{
+			auto resultDispatcher = m_resultDispatcher;
+
+			// See the fire-and-forget overload above for why this is a directly-initialised tuple
+			// rather than a by-value capture pack.
+			auto arguments = std::make_shared<std::tuple<std::decay_t<Args>...>>(std::forward<Args>(args)...);
+
+			m_asyncWorker(key, [handler, failureHandler, resultDispatcher, method, arguments](TDatabase& database)
+			{
+				detail::RequestProcessorWithFailure<Result> processor;
+				processor(resultDispatcher,
+					[&database, method, &arguments]()
+					{
+						return std::apply(
+							[&database, method](auto&... unpacked)
+							{
+								return (static_cast<TBase&>(database).*method)(unpacked...);
+							},
+							*arguments);
+					},
+					handler,
+					failureHandler);
 			});
 		}
 
