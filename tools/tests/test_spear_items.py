@@ -31,6 +31,20 @@ SPEAR_MESHES = {
 }
 CLIENT_ROOT = ROOT / "data/client"
 
+# Marrowpiercer's equip effect "Schwungstoß": a passive proc aura on melee auto-attack hits.
+MARROW_EQUIP_SPELL = 1156
+MARROW_DAMAGE_SPELL = 1157
+MARROW_HASTE_SPELL = 1158
+ON_EQUIP = 1
+ATTR_PASSIVE = 0x40
+DONE_MELEE_AUTO = 0x4
+AURA_PROC_TRIGGER = 12
+AURA_MOD_ATTACK_SPEED = 3
+EFFECT_SCHOOL_DAMAGE = 2
+TARGET_CASTER = 0
+TARGET_ENEMY = 5
+TARGET_INSTIGATOR = 18
+
 # name, deDE, mesh, quality, itemlevel, requiredlevel, min, max, delay, (strength, stamina), bonding, buy, sell, durability
 SPEARS = [
     ("Worn Spear", "Abgenutzter Speer", "Spear_01", 1, 0, 0, 2, 5, 2600, (0, 0), 0, 85, 7, 25),
@@ -194,6 +208,41 @@ class SpearItemsTest(unittest.TestCase):
         self.assertIsNotNone(marrow, "Marrowpiercer missing from loot 29")
         others = {d.dropchance for item, d in boss.items() if item != marrow.item}
         self.assertEqual(others, {marrow.dropchance})
+
+    def test_marrowpiercer_surging_thrust(self):
+        marrow = next(entry for entry in self.items.entry if entry.name == "Marrowpiercer")
+        self.assertEqual([(spell.spell, spell.trigger) for spell in marrow.spells], [(MARROW_EQUIP_SPELL, ON_EQUIP)])
+
+        spells = {entry.id: entry for entry in self.load_editor("spells").entry}
+        equip = spells[MARROW_EQUIP_SPELL]
+        self.assertTrue(equip.attributes[0] & ATTR_PASSIVE)
+        self.assertEqual(equip.procflags, DONE_MELEE_AUTO)
+        self.assertEqual(equip.procchance, 15)
+        self.assertEqual([(e.aura, e.triggerspell) for e in equip.effects],
+                         [(AURA_PROC_TRIGGER, MARROW_DAMAGE_SPELL), (AURA_PROC_TRIGGER, MARROW_HASTE_SPELL)])
+        self.assertEqual([e.targetb for e in equip.effects], [TARGET_INSTIGATOR, TARGET_CASTER])
+
+        damage = spells[MARROW_DAMAGE_SPELL]
+        self.assertEqual(damage.spellSchool, 0)
+        self.assertEqual([(e.type, e.basepoints, e.targeta) for e in damage.effects], [(EFFECT_SCHOOL_DAMAGE, 45, TARGET_ENEMY)])
+
+        haste = spells[MARROW_HASTE_SPELL]
+        self.assertEqual(haste.duration, 6000)
+        self.assertLessEqual(haste.stackamount, 1, "the haste buff must only refresh")
+        self.assertEqual([(e.aura, e.basepoints, e.targeta) for e in haste.effects], [(AURA_MOD_ATTACK_SPEED, 15, TARGET_CASTER)])
+
+        for spell in (equip, damage, haste):
+            self.assertEqual({loc.locale for loc in spell.name_loc}, {1, 2, 3, 4}, spell.id)
+            self.assertEqual([loc.value for loc in spell.name_loc if loc.locale == DEDE_LOCALE], ["Schwungstoß"])
+            self.assertTrue((CLIENT_ROOT / spell.icon).is_file(), f"icon {spell.icon} missing")
+        german = next(loc.value for loc in equip.description_loc if loc.locale == DEDE_LOCALE)
+        self.assertIn("Euer", german)
+        self.assertIn("15%", equip.description)
+        self.assertIn("45", equip.description)
+
+        self.assertEqual((CLIENT_DB / "spells.data").read_bytes(), (EDITOR_DATA / "spells.data").read_bytes())
+        self.assertEqual((CLIENT_DB / "spell_visualizations.data").read_bytes(),
+                         (EDITOR_DATA / "spell_visualizations.data").read_bytes())
 
     def test_client_db_mirrors_the_editor(self):
         for name in ("item_subclasses", "item_displays"):
