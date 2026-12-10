@@ -1,0 +1,147 @@
+{
+ "version": 1,
+ "name": "wayside_woodcart",
+ "description": "A woodcart with a broken axle by the trail: the cart tipped, logs spilled into the grass, a crate and a barrel left behind.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [
+  "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches."
+ ],
+ "roles": [
+  {
+   "name": "cart",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_WagonDamaged.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     0,
+     0
+    ]
+   },
+   "yaw": [
+    20,
+    20
+   ]
+  },
+  {
+   "name": "logs",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_log_01.hmsh"
+    ]
+   },
+   "count": [
+    3,
+    4
+   ],
+   "spacing": 1.6,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "cart",
+    "distance": [
+     2.5,
+     4.5
+    ]
+   }
+  },
+  {
+   "name": "crate",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "cart",
+    "distance": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "name": "barrel",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "cart",
+    "distance": [
+     2,
+     3.5
+    ]
+   }
+  },
+  {
+   "name": "branches",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_branch_01.hmsh",
+     "Models/Swamp/SM_branch_02.hmsh",
+     "Models/Swamp/SM_branch_03.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 2,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "cart",
+    "distance": [
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "name": "flowers",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Flower_01.hmsh",
+     "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh"
+    ]
+   },
+   "count": [
+    4,
+    8
+   ],
+   "spacing": 1.2,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 3,
+    "r2": 9
+   }
+  }
+ ]
+}

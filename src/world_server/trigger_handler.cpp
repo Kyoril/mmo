@@ -1222,9 +1222,10 @@ namespace mmo
 		}
 
 		const uint32 map = GetActionData(action, 0);
-		const uint32 x = GetActionData(action, 1);
-		const uint32 y = GetActionData(action, 2);
-		const uint32 z = GetActionData(action, 3);
+		// Coordinates are signed: most of the world lies at negative x or z.
+		const float x = static_cast<float>(GetActionData(action, 1));
+		const float y = static_cast<float>(GetActionData(action, 2));
+		const float z = static_cast<float>(GetActionData(action, 3));
 		const Radian facing = Degree(static_cast<float>(GetActionData(action, 4)));
 
 		// Remove object in next world tick
@@ -2316,8 +2317,10 @@ namespace mmo
 		case proto::QuestStatus:
 		{
 			// FunctionData: [questId]. The quest status (quest_status::Type) of the player who raised
-			// the trigger, or of the owner if that is a player. Without a player this is -1, which
-			// matches no status, so a condition on it simply fails for creatures.
+			// the trigger, or of the owner if that is a player, or of the player a creature owner
+			// is escorting (SetFollowTarget), so an OnTimer trigger can notice an abandoned escort.
+			// Without a player this is -1, which matches no status, so a condition on it simply
+			// fails.
 			const uint32 questId = funcData.size() > 0 ? static_cast<uint32>(funcData[0]) : 0;
 			if (questId == 0)
 			{
@@ -2336,7 +2339,22 @@ namespace mmo
 				return static_cast<double>(owner->AsPlayer().GetQuestStatus(questId));
 			}
 
+			if (const auto* creature = dynamic_cast<GameCreatureS*>(owner))
+			{
+				const auto escorted = creature->GetFollowedUnit();
+				if (escorted && escorted->IsPlayer())
+				{
+					return static_cast<double>(escorted->AsPlayer().GetQuestStatus(questId));
+				}
+			}
+
 			return -1.0;
+		}
+
+		case proto::TriggeringUnitInCombat:
+		{
+			const auto triggering = context.triggeringUnit.lock();
+			return (triggering && triggering->IsInCombat()) ? 1.0 : 0.0;
 		}
 
 		default:

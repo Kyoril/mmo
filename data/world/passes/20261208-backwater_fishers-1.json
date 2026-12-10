@@ -1,0 +1,515 @@
+{
+  "version": 1,
+  "pass_id": "20261208-backwater_fishers-1",
+  "map": 0,
+  "world": "Development",
+  "poi": "backwater_fishers",
+  "template": "backwater_jetty",
+  "seed": 1,
+  "anchor": [
+    -190.0,
+    963.0
+  ],
+  "keep_away": [],
+  "entry": [
+    -190.0,
+    963.0
+  ],
+  "created": "2026-12-08T18:37:42",
+  "world_fingerprint": "0fe8e9d5804e7551f96b17b503a5c334be0fd4b6",
+  "items": [
+    {
+      "role": "pier",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_hc_PierLanterns.hmsh",
+      "store": "wobj",
+      "position": [
+        -190.0,
+        -1.61,
+        969.95
+      ],
+      "yaw": 90.0,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x6212ddb91d17a14f",
+      "file": "Worlds/Development/Development/Entities/7969/7066954552424505679.wobj",
+      "written_hash": "4243bc1124f2fa321ce47e7b3c38abed1fa1be26"
+    },
+    {
+      "role": "boat",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_Boat_A.hmsh",
+      "store": "wobj",
+      "position": [
+        -187.4,
+        -0.32,
+        970.95
+      ],
+      "yaw": 95.0,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x6212aba95a1bb338",
+      "file": "Worlds/Development/Development/Entities/7969/7066899509147317048.wobj",
+      "written_hash": "76c5eef0ae66dbebcb5832cfdfb5372225d28029"
+    },
+    {
+      "role": "fire",
+      "asset": "Models/FalwynPlains/Props/Camp/SM_hc_CampFire_A.hmsh",
+      "store": "wobj",
+      "position": [
+        -174.0,
+        0.27,
+        955.0
+      ],
+      "yaw": 300.88,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0x62124d89d5a85a77",
+      "file": "Worlds/Development/Development/Entities/7969/7066796019688168055.wobj",
+      "written_hash": "97f16c9f84811101f8e384aec7e9c00e102354d3"
+    },
+    {
+      "role": "barrels",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+      "store": "wobj",
+      "position": [
+        -172.6,
+        0.14,
+        958.4
+      ],
+      "yaw": 162.33,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x621223164444de5a",
+      "file": "Worlds/Development/Development/Entities/7969/7066749343839346266.wobj",
+      "written_hash": "513ecbae3dad348039d19862fc6d097f04f08d68"
+    },
+    {
+      "role": "barrels",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+      "store": "wobj",
+      "position": [
+        -171.19,
+        0.29,
+        957.05
+      ],
+      "yaw": 283.27,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x6212fad1ca0b846c",
+      "file": "Worlds/Development/Development/Entities/7969/7066986544242590828.wobj",
+      "written_hash": "8ebdfbbd187c0945547804b2242c7ac32779f01d"
+    },
+    {
+      "role": "baskets",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh",
+      "store": "wobj",
+      "position": [
+        -191.31,
+        0.3,
+        961.56
+      ],
+      "yaw": 349.13,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0x6212b2bba61ae0a3",
+      "file": "Worlds/Development/Development/Entities/7969/7066907284313137315.wobj",
+      "written_hash": "8563ae9707903fb1a6d20a5f242d7c0dec2db915"
+    },
+    {
+      "role": "baskets",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh",
+      "store": "wobj",
+      "position": [
+        -189.68,
+        0.3,
+        960.64
+      ],
+      "yaw": 280.05,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0x6212fdce00ea24f4",
+      "file": "Worlds/Development/Development/Entities/7969/7066989826518164724.wobj",
+      "written_hash": "b3f23a89df0af6a42ecc00316c5380326042539b"
+    },
+    {
+      "role": "baskets",
+      "asset": "Models/FalwynPlains/Props/Village/Basket_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -188.89,
+        0.3,
+        959.58
+      ],
+      "yaw": 93.27,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x62132ee04f39051d",
+      "file": "Worlds/Development/Development/Entities/7969/7067043781211129117.wobj",
+      "written_hash": "a6477bdced885a110eeee6d49d7feea0d4e2e14c"
+    },
+    {
+      "role": "seat",
+      "asset": "Models/Swamp/SM_log_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -176.83,
+        0.78,
+        955.56
+      ],
+      "yaw": 286.19,
+      "tilt": [
+        0.32,
+        -0.11
+      ],
+      "scale": 1.05,
+      "collides": true,
+      "unique_id": "0x6213ed390b8b676b",
+      "file": "Worlds/Development/Development/Entities/7969/7067253069537044331.wobj",
+      "written_hash": "4ad94c08e1b084dc6fc111b709147a35f772abfd"
+    },
+    {
+      "role": "reeds",
+      "asset": "Models/FalwynPlains/Plants/Grass_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -186.59,
+        0.35,
+        955.94
+      ],
+      "yaw": 300.49,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.15,
+      "collides": false,
+      "unique_id": "0x6213f512a005c6f3",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "ff8c4757d55e45f522f96a08fc9f52baf87d182b"
+    },
+    {
+      "role": "reeds",
+      "asset": "Models/FalwynPlains/Plants/Grass_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -194.42,
+        0.36,
+        959.71
+      ],
+      "yaw": 327.77,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.87,
+      "collides": false,
+      "unique_id": "0x6213bf311b2f05c8",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "6f40136e7c84850a23b43866d21c5e9675bbd614"
+    },
+    {
+      "role": "reeds",
+      "asset": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -194.46,
+        0.33,
+        961.93
+      ],
+      "yaw": 280.0,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.92,
+      "collides": false,
+      "unique_id": "0x621306484e1b9643",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "2c20d979789e69c5a2e44f7e1a2dc78f8cb93a69"
+    },
+    {
+      "role": "reeds",
+      "asset": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+      "store": "hfol",
+      "position": [
+        -184.39,
+        0.33,
+        955.41
+      ],
+      "yaw": 61.75,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.22,
+      "collides": false,
+      "unique_id": "0x62138778a104e087",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "198d70894dbfda97b1a917f4b3b5d43b0ae6fa32"
+    },
+    {
+      "role": "reeds",
+      "asset": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -193.93,
+        4.9,
+        952.77
+      ],
+      "yaw": 93.28,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.86,
+      "collides": false,
+      "unique_id": "0x62134ee36a4c8bd8",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "29a4c93a678fbcb232c81536647b4ff1e642c8b0"
+    },
+    {
+      "role": "reeds",
+      "asset": "Models/FalwynPlains/Plants/Grass_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -199.23,
+        -0.57,
+        969.61
+      ],
+      "yaw": 63.93,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.04,
+      "collides": false,
+      "unique_id": "0x62135e409a66a451",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "65a797f229f5d3b83eb91f001f28343ecbd86174"
+    },
+    {
+      "role": "reeds",
+      "asset": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+      "store": "hfol",
+      "position": [
+        -177.48,
+        0.31,
+        954.71
+      ],
+      "yaw": 79.01,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.29,
+      "collides": false,
+      "unique_id": "0x621311e06e0ecbc7",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "137284e45d81231830eeb8965b3932af70314f2c"
+    },
+    {
+      "role": "reeds",
+      "asset": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -178.41,
+        0.31,
+        956.78
+      ],
+      "yaw": 57.41,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.24,
+      "collides": false,
+      "unique_id": "0x62136f372b62887d",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "a3eb93eecaf62efa3b965298f0b48b8b350ba56e"
+    },
+    {
+      "role": "reeds",
+      "asset": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+      "store": "hfol",
+      "position": [
+        -188.53,
+        5.63,
+        948.48
+      ],
+      "yaw": 107.84,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.95,
+      "collides": false,
+      "unique_id": "0x6213860c20be172d",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "b4434677a5e0666dac53d8e12b7fa0dbef029016"
+    },
+    {
+      "role": "reeds",
+      "asset": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -195.66,
+        0.36,
+        961.07
+      ],
+      "yaw": 214.05,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.17,
+      "collides": false,
+      "unique_id": "0x62133040c255ffe6",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "63d1e59976c35ff006f6215e0e98895b0623038f"
+    },
+    {
+      "role": "trees",
+      "asset": "Models/FalwynPlains/Trees/Tree_03.hmsh",
+      "store": "hfol",
+      "position": [
+        -175.86,
+        0.24,
+        952.26
+      ],
+      "yaw": 90.21,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.88,
+      "collides": false,
+      "unique_id": "0x621365e970671c59",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "1e29f0723d18fa633702b92a7a79cfa6a748a3f5"
+    },
+    {
+      "role": "trees",
+      "asset": "Models/FalwynPlains/Trees/Tree_02.hmsh",
+      "store": "hfol",
+      "position": [
+        -199.33,
+        5.83,
+        952.15
+      ],
+      "yaw": 357.95,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.04,
+      "collides": false,
+      "unique_id": "0x621315f41a2b25ac",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "312e8e1e3c9f1fb13282ba22b1b2552419faec49"
+    },
+    {
+      "role": "stone",
+      "asset": "Models/Stones/SM_stone_06.hmsh",
+      "store": "wobj",
+      "position": [
+        -174.44,
+        -1.45,
+        960.52
+      ],
+      "yaw": 332.75,
+      "tilt": [
+        17.04,
+        0.69
+      ],
+      "scale": 0.32,
+      "collides": true,
+      "unique_id": "0x621360f7194d48ba",
+      "file": "Worlds/Development/Development/Entities/7969/7067098854672124090.wobj",
+      "written_hash": "550b55c50aff02ce3f49d8a5a34c1223a8e0cab0"
+    }
+  ],
+  "gaps": [
+    {
+      "role": "cauldron",
+      "kind": "space",
+      "wanted": 1,
+      "placed": 0
+    }
+  ],
+  "notes": [
+    "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches."
+  ],
+  "checks": {
+    "placement": [
+      {
+        "key": "prop_on_road|20261208-backwater_fishers-1:13",
+        "rule": "prop_on_road",
+        "severity": "warning",
+        "subject": "20261208-backwater_fishers-1:13",
+        "message": "Shrub_Flower_01.hmsh at (-193.9, 952.8): stands on or next to a road",
+        "x": -193.93,
+        "z": 952.77
+      },
+      {
+        "key": "prop_on_road|20261208-backwater_fishers-1:17",
+        "rule": "prop_on_road",
+        "severity": "warning",
+        "subject": "20261208-backwater_fishers-1:17",
+        "message": "Grass_01_Static.hmsh at (-188.5, 948.5): stands on or next to a road",
+        "x": -188.53,
+        "z": 948.48
+      },
+      {
+        "key": "prop_on_road|20261208-backwater_fishers-1:20",
+        "rule": "prop_on_road",
+        "severity": "warning",
+        "subject": "20261208-backwater_fishers-1:20",
+        "message": "Tree_02.hmsh at (-199.3, 952.1): stands on or next to a road",
+        "x": -199.33,
+        "z": 952.15
+      }
+    ],
+    "walkability": [],
+    "items_hash": "d02fb8ff6f71b3556e5cd3d37d5d613b4223217f"
+  },
+  "status": "applied",
+  "backups": [
+    "generated/world/passes/20261208-backwater_fishers-1/backup/7969.hfol"
+  ],
+  "created_files": [],
+  "applied": "2026-12-08T21:25:43",
+  "nav": {
+    "path": "generated/world/nav"
+  }
+}

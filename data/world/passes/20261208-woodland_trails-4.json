@@ -1,0 +1,560 @@
+{
+  "version": 1,
+  "pass_id": "20261208-woodland_trails-4",
+  "map": 0,
+  "world": "Development",
+  "poi": "woodland_trails",
+  "template": "forest_floor",
+  "seed": 3,
+  "anchor": [
+    -221.0,
+    752.0
+  ],
+  "keep_away": [],
+  "entry": [
+    -221.0,
+    752.0
+  ],
+  "created": "2026-12-08T19:18:13",
+  "world_fingerprint": "1809acd3078c2bc18c29398b0e63524e61ca0166",
+  "items": [
+    {
+      "role": "boulders",
+      "asset": "Models/Stones/SM_stone_05.hmsh",
+      "store": "wobj",
+      "position": [
+        -230.66,
+        17.83,
+        745.64
+      ],
+      "yaw": 209.11,
+      "tilt": [
+        -9.34,
+        8.67
+      ],
+      "scale": 0.66,
+      "collides": true,
+      "unique_id": "0xa4e76a1066fb332e",
+      "file": "Worlds/Development/Development/Entities/7969/11882582760520102702.wobj",
+      "written_hash": "34ec7b3dce9e358bafa735065da4da5336ca428c"
+    },
+    {
+      "role": "boulders",
+      "asset": "Models/Stones/SM_stone_04.hmsh",
+      "store": "wobj",
+      "position": [
+        -237.47,
+        15.2,
+        739.12
+      ],
+      "yaw": 84.36,
+      "tilt": [
+        -9.65,
+        11.32
+      ],
+      "scale": 0.57,
+      "collides": true,
+      "unique_id": "0xa4e7a75994a97485",
+      "file": "Worlds/Development/Development/Entities/7969/11882650145028404357.wobj",
+      "written_hash": "aa3c6ef41f9a538176e929d9c9dd261273d5916e"
+    },
+    {
+      "role": "pebbles",
+      "asset": "Models/Stones/SM_small_stone_02.hmsh",
+      "store": "wobj",
+      "position": [
+        -240.01,
+        14.55,
+        741.04
+      ],
+      "yaw": 312.5,
+      "tilt": [
+        -10.39,
+        11.51
+      ],
+      "scale": 1.31,
+      "collides": false,
+      "unique_id": "0xa4e75825d85be45b",
+      "file": "Worlds/Development/Development/Entities/7969/11882563061407278171.wobj",
+      "written_hash": "67bcfdd3361bf942a865a14b4bd0bd6f3e867ebb"
+    },
+    {
+      "role": "pebbles",
+      "asset": "Models/Stones/SM_small_stone_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -237.62,
+        14.22,
+        736.38
+      ],
+      "yaw": 344.7,
+      "tilt": [
+        -8.71,
+        11.98
+      ],
+      "scale": 0.93,
+      "collides": false,
+      "unique_id": "0xa4e7f101151f72d0",
+      "file": "Worlds/Development/Development/Entities/7969/11882731128791986896.wobj",
+      "written_hash": "694cedd82391ed909e2356430f5157c12206b4f4"
+    },
+    {
+      "role": "pebbles",
+      "asset": "Models/Stones/SM_small_stone_03.hmsh",
+      "store": "wobj",
+      "position": [
+        -231.06,
+        17.17,
+        746.85
+      ],
+      "yaw": 258.78,
+      "tilt": [
+        -9.75,
+        8.62
+      ],
+      "scale": 1.18,
+      "collides": false,
+      "unique_id": "0xa4e7ca5fccadb60c",
+      "file": "Worlds/Development/Development/Entities/7969/11882688654644983308.wobj",
+      "written_hash": "b7743ae7a2a3ac8d75c3eb49e5c3477f0af1504c"
+    },
+    {
+      "role": "pebbles",
+      "asset": "Models/Stones/SM_small_stone_02.hmsh",
+      "store": "wobj",
+      "position": [
+        -229.63,
+        17.07,
+        744.66
+      ],
+      "yaw": 92.87,
+      "tilt": [
+        -8.97,
+        8.88
+      ],
+      "scale": 1.2,
+      "collides": false,
+      "unique_id": "0xa4e77ef3ad092583",
+      "file": "Worlds/Development/Development/Entities/7969/11882605726885553539.wobj",
+      "written_hash": "4360f787ff6edf969ed6d1d5467927aefbf6fd62"
+    },
+    {
+      "role": "pebbles",
+      "asset": "Models/Stones/SM_small_stone_04.hmsh",
+      "store": "wobj",
+      "position": [
+        -236.9,
+        14.37,
+        736.01
+      ],
+      "yaw": 138.91,
+      "tilt": [
+        -8.69,
+        11.72
+      ],
+      "scale": 1.21,
+      "collides": false,
+      "unique_id": "0xa4e725443bea89cd",
+      "file": "Worlds/Development/Development/Entities/7969/11882507116833573325.wobj",
+      "written_hash": "2c57e1f593b9f5f1d99bebc4cf29da2e20683ecf"
+    },
+    {
+      "role": "pebbles",
+      "asset": "Models/Stones/SM_small_stone_02.hmsh",
+      "store": "wobj",
+      "position": [
+        -239.56,
+        14.25,
+        738.67
+      ],
+      "yaw": 245.51,
+      "tilt": [
+        -8.96,
+        11.78
+      ],
+      "scale": 1.52,
+      "collides": false,
+      "unique_id": "0xa4e7de802234e77c",
+      "file": "Worlds/Development/Development/Entities/7969/11882710783751415676.wobj",
+      "written_hash": "d8c49ec83c0d6bb557162634dc921b61b2cc34b4"
+    },
+    {
+      "role": "pebbles",
+      "asset": "Models/Stones/SM_small_stone_02.hmsh",
+      "store": "wobj",
+      "position": [
+        -228.5,
+        16.99,
+        742.91
+      ],
+      "yaw": 117.5,
+      "tilt": [
+        -8.87,
+        9.25
+      ],
+      "scale": 1.36,
+      "collides": false,
+      "unique_id": "0xa4e7c391ba76f6c0",
+      "file": "Worlds/Development/Development/Entities/7969/11882681172506375872.wobj",
+      "written_hash": "7037645a3294964df2763d4a4523ba0efd0a36ad"
+    },
+    {
+      "role": "pebbles",
+      "asset": "Models/Stones/SM_small_stone_03.hmsh",
+      "store": "wobj",
+      "position": [
+        -231.04,
+        16.7,
+        744.0
+      ],
+      "yaw": 22.85,
+      "tilt": [
+        -9.21,
+        8.91
+      ],
+      "scale": 1.03,
+      "collides": false,
+      "unique_id": "0xa4e7d5db45561751",
+      "file": "Worlds/Development/Development/Entities/7969/11882701279578167121.wobj",
+      "written_hash": "a56b19291570e32920048c28ee8a5faa7123a799"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/Desert/Foliage/SM_Flower_Daisies1.hmsh",
+      "store": "hfol",
+      "position": [
+        -241.96,
+        13.44,
+        738.97
+      ],
+      "yaw": 38.92,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0xa4e88fee14ba4814",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "a4bd53979931dc29db20d2e577ef4b65a03e7f0d"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/Desert/Foliage/SM_Flower_Daisies1.hmsh",
+      "store": "hfol",
+      "position": [
+        -226.47,
+        17.24,
+        744.25
+      ],
+      "yaw": 56.23,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0xa4e8ef66c6f3424d",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "5a1c43df62391e1833432c74159c92bffecd0194"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/Desert/Foliage/SM_Flower_Daisies1.hmsh",
+      "store": "hfol",
+      "position": [
+        -228.16,
+        17.12,
+        745.32
+      ],
+      "yaw": 322.8,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0xa4e847640653eea1",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "ab080ab2a759e0161990c2644427600c43fbc2f9"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/Desert/Foliage/SM_Flower_Daisies1.hmsh",
+      "store": "hfol",
+      "position": [
+        -233.81,
+        15.62,
+        742.68
+      ],
+      "yaw": 259.31,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0xa4e820d1b65db54f",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "099801cee78e717b181e5cd95b973e67d482e2bd"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/Desert/Foliage/SM_Flower_Daisies1.hmsh",
+      "store": "hfol",
+      "position": [
+        -229.59,
+        16.18,
+        741.31
+      ],
+      "yaw": 221.69,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0xa4e860d532f74689",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "246988c60243c6adc1975afa31bf0c22c968b285"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/Desert/Foliage/SM_Flower_Daisies1.hmsh",
+      "store": "hfol",
+      "position": [
+        -237.49,
+        14.89,
+        741.99
+      ],
+      "yaw": 66.69,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0xa4e88bbf0f39e81a",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "0d720e82ec5bc945d12d47f27ccac993a381e6ab"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/Desert/Foliage/SM_Flower_DaffodilsYellow.hmsh",
+      "store": "hfol",
+      "position": [
+        -234.43,
+        16.33,
+        747.17
+      ],
+      "yaw": 267.15,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0xa4e80471b143ab41",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "d1ef9c5285509308be19a19a8d0bfdc5e574d15a"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/Desert/Foliage/SM_Flower_DaffodilsYellow.hmsh",
+      "store": "hfol",
+      "position": [
+        -232.26,
+        17.09,
+        749.32
+      ],
+      "yaw": 122.44,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0xa4e8db189baa535f",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "031c413e2650e189f8d8a4194bb5bcc66bfe8da3"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/Desert/Foliage/SM_Flower_DaffodilsYellow.hmsh",
+      "store": "hfol",
+      "position": [
+        -232.88,
+        16.35,
+        745.6
+      ],
+      "yaw": 148.95,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0xa4e812322c18ce53",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "294eb3f8c104492dbba6ab7b35b4b43144a26d64"
+    },
+    {
+      "role": "stumps",
+      "asset": "Models/Trees/SM_stump_02.hmsh",
+      "store": "wobj",
+      "position": [
+        -227.39,
+        20.5,
+        761.89
+      ],
+      "yaw": 22.09,
+      "tilt": [
+        -9.58,
+        5.41
+      ],
+      "scale": 0.66,
+      "collides": true,
+      "unique_id": "0xa4e774dad075f61c",
+      "file": "Worlds/Development/Development/Entities/7969/11882594624989427228.wobj",
+      "written_hash": "a1decdfc6ab70438ceafb66b5eacf0dfe1b5c4d4"
+    },
+    {
+      "role": "trunk",
+      "asset": "Models/Trees/SM_log_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -215.36,
+        21.18,
+        768.41
+      ],
+      "yaw": 285.0,
+      "tilt": [
+        -7.45,
+        -1.56
+      ],
+      "scale": 0.53,
+      "collides": true,
+      "unique_id": "0xa4e7580c7e8ee2ec",
+      "file": "Worlds/Development/Development/Entities/7969/11882562952526488300.wobj",
+      "written_hash": "1dfb053e1bce9df2e6503471f929a2e0b1424133"
+    },
+    {
+      "role": "branches",
+      "asset": "Models/Trees/SM_small_branch_03.hmsh",
+      "store": "wobj",
+      "position": [
+        -217.4,
+        18.06,
+        744.76
+      ],
+      "yaw": 17.98,
+      "tilt": [
+        -7.17,
+        1.12
+      ],
+      "scale": 0.76,
+      "collides": false,
+      "unique_id": "0xa4e7cd9f0ea3b0ad",
+      "file": "Worlds/Development/Development/Entities/7969/11882692224869445805.wobj",
+      "written_hash": "ec10159ffd6a8ffa330547261fb1ad8867ea89ab"
+    },
+    {
+      "role": "branches",
+      "asset": "Models/Trees/SM_small_branch_03.hmsh",
+      "store": "wobj",
+      "position": [
+        -222.5,
+        20.63,
+        763.12
+      ],
+      "yaw": 18.35,
+      "tilt": [
+        -8.92,
+        4.41
+      ],
+      "scale": 0.66,
+      "collides": false,
+      "unique_id": "0xa4e78683f4567104",
+      "file": "Worlds/Development/Development/Entities/7969/11882614043138486532.wobj",
+      "written_hash": "5ebf20d4725ede4c1b4b6a148d31d60af666f92a"
+    },
+    {
+      "role": "branches",
+      "asset": "Models/Trees/SM_branch_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -228.91,
+        20.88,
+        767.99
+      ],
+      "yaw": 16.63,
+      "tilt": [
+        -8.86,
+        4.62
+      ],
+      "scale": 0.73,
+      "collides": false,
+      "unique_id": "0xa4e804342976d8d3",
+      "file": "Worlds/Development/Development/Entities/7969/11882752238897518803.wobj",
+      "written_hash": "aa881100ef363f751b059aa532d008cb2fd28a9c"
+    },
+    {
+      "role": "young_trees",
+      "asset": "Models/Trees/SM_tree_06.hmsh",
+      "store": "hfol",
+      "position": [
+        -199.41,
+        19.93,
+        761.9
+      ],
+      "yaw": 176.4,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.85,
+      "collides": true,
+      "unique_id": "0xa4e83d044c7f0290",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "8be25ebcb0294b7c56847daea92143e6a9d3a96a"
+    },
+    {
+      "role": "young_trees",
+      "asset": "Models/Trees/SM_tree_shrub.hmsh",
+      "store": "hfol",
+      "position": [
+        -212.88,
+        20.62,
+        764.28
+      ],
+      "yaw": 211.18,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.89,
+      "collides": true,
+      "unique_id": "0xa4e81be6c32c8224",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "b986ab1f0c0fbcd17b72b5fa9efebad2499ec10b"
+    }
+  ],
+  "gaps": [],
+  "notes": [
+    "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08). Plan it as a second pass round a scene: its rings start outside the scene core (9 m)."
+  ],
+  "checks": {
+    "placement": [],
+    "walkability": [],
+    "items_hash": "4d3ff3555accc5b7f2863ac81fabb3f8291d6429"
+  },
+  "status": "applied",
+  "backups": [
+    "generated/world/passes/20261208-woodland_trails-4/backup/7969.hfol"
+  ],
+  "created_files": [],
+  "applied": "2026-12-08T19:46:37",
+  "nav": {
+    "path": "generated/world/nav"
+  }
+}

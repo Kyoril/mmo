@@ -120,6 +120,16 @@ class TemplateTests(unittest.TestCase):
 		self.assertAlmostEqual(y, -0.025, places=3)
 		self.assertEqual((pitch, roll), (0.0, 0.0))
 
+	def test_boats_and_piers_rest_on_the_water_at_their_centre(self):
+		# Water stands at 2 over flat ground in tile (6, 6), x 200..233. At x 200.5 one footprint corner of the 2 m
+		# cube reaches the dry shore, yet a boat there floats on the water instead of sitting on the shore.
+		for asset in ("Models/Test/Boat.hmsh", "Models/Test/Pier.hmsh"):
+			info = self.catalog[asset]
+			y, _, _ = settle(info, RULES.for_asset(asset), self.query, 200.5, 216.0, 0.0, 1.0)
+			self.assertAlmostEqual(y, 1.975, places=3, msg=asset)
+		y, _, _ = settle(self.catalog["Models/Test/Cube.hmsh"], RULES.for_asset("Models/Test/Cube.hmsh"), self.query, 200.5, 216.0, 0.0, 1.0)
+		self.assertAlmostEqual(y, -0.025, places=3)
+
 	def test_space_gap(self):
 		template = self.make([self.role("far", "crate", {"type": "scatter"}, count=(3, 3), spacing=100.0)])
 		result = place(template, (50.0, 60.0), 30.0, self.context, 1)
