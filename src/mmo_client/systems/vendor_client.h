@@ -76,6 +76,9 @@ namespace mmo
 
 		PacketParseResult OnBuyBackList(game::IncomingPacket& packet);
 
+		/// Counts one resolved item info of the current vendor list and shows the vendor once all are known.
+		void OnVendorItemResolved();
+
 	private:
 		RealmConnector& m_realmConnector;
 		DBCache<ItemInfo, game::client_realm_packet::ItemQuery>& m_itemCache;
@@ -83,7 +86,10 @@ namespace mmo
 
 		std::vector<VendorItemEntry> m_vendorItems;
 		std::vector<VendorBuyBackEntry> m_buyBackItems;
+		/// Item infos of the current vendor list still being fetched; VENDOR_SHOW fires when it reaches 0.
 		uint32 m_vendorPendingRequestCount = 0;
+		/// Bumped for every vendor list, so item info answers for an older list are ignored.
+		uint32 m_vendorListGeneration = 0;
 		uint64 m_vendorGuid = 0;
 	};
 }

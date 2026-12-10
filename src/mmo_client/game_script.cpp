@@ -973,7 +973,8 @@ namespace mmo
 	void GameScript::GetVendorItemInfo(int32 slot, const ItemInfo *&outItem, String &outIcon, int32 &outPrice, int32 &outQuantity, int32 &outNumAvailable, bool &outUsable) const
 	{
 		const auto &vendorItems = m_vendorClient.GetVendorItems();
-		if (slot < 0 || slot >= vendorItems.size())
+		// An item whose info has not arrived yet counts as an empty slot; the frame refreshes on VENDOR_SHOW.
+		if (slot < 0 || slot >= vendorItems.size() || vendorItems[slot].itemData == nullptr)
 		{
 			outItem = nullptr;
 			outIcon.clear();
@@ -984,7 +985,6 @@ namespace mmo
 			return;
 		}
 
-		ASSERT(vendorItems[slot].itemData);
 		outItem = vendorItems[slot].itemData;
 
 		const auto *displayData = m_project.itemDisplays.getById(vendorItems[slot].displayId);

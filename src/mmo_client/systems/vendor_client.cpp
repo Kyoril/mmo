@@ -90,6 +90,20 @@ namespace mmo
 		m_realmConnector.BuyBackItem(m_vendorGuid, m_buyBackItems[index].slot);
 	}
 
+	void VendorClient::OnVendorItemResolved()
+	{
+		if (m_vendorPendingRequestCount == 0)
+		{
+			return;
+		}
+
+		--m_vendorPendingRequestCount;
+		if (m_vendorPendingRequestCount == 0 && m_vendorGuid != 0)
+		{
+			FrameManager::Get().TriggerLuaEvent("VENDOR_SHOW");
+		}
+	}
+
 	void VendorClient::CloseVendor()
 	{
 		if (m_vendorGuid == 0)
@@ -102,6 +116,8 @@ namespace mmo
 		m_vendorGuid = 0;
 		m_vendorItems.clear();
 		m_buyBackItems.clear();
+		m_vendorPendingRequestCount = 0;
+		++m_vendorListGeneration;
 
 		FrameManager::Get().TriggerLuaEvent("VENDOR_CLOSED");
 	}
@@ -258,34 +274,44 @@ namespace mmo
 				return PacketParseResult::Disconnect;
 			}
 
-			// Check if the item is a valid item
-			m_vendorPendingRequestCount++;
 			m_vendorItems.push_back(entry);
+		}
 
-			m_itemCache.Get(entry.itemId, [&](uint64 id, const ItemInfo& itemInfo)
+		// Item infos may come from the cache right away (inside Get) or later from the realm. Counting
+		// one extra request until every lookup is issued keeps VENDOR_SHOW from firing while later items
+		// are still unresolved, which left the frame asking for items without data.
+		const uint32 generation = ++m_vendorListGeneration;
+		m_vendorPendingRequestCount = static_cast<uint32>(m_vendorItems.size()) + 1;
+
+		std::vector<uint32> itemIds;
+		itemIds.reserve(m_vendorItems.size());
+		for (const auto& item : m_vendorItems)
+		{
+			itemIds.push_back(item.itemId);
+		}
+
+		for (const uint32 itemId : itemIds)
+		{
+			m_itemCache.Get(itemId, [this, generation](uint64 id, const ItemInfo& itemInfo)
 				{
-					for (auto& lootItem : m_vendorItems)
+					if (generation != m_vendorListGeneration)
 					{
-						if (lootItem.itemId == id)
+						return;
+					}
+
+					for (auto& vendorItem : m_vendorItems)
+					{
+						if (vendorItem.itemId == id)
 						{
-							lootItem.itemData = &itemInfo;
+							vendorItem.itemData = &itemInfo;
 						}
 					}
 
-					if (m_vendorPendingRequestCount == 1 && m_vendorGuid != 0)
-					{
-						m_vendorPendingRequestCount = 0;
-
-						// Notify the loot frame manager
-						FrameManager::Get().TriggerLuaEvent("VENDOR_SHOW");
-					}
-					else
-					{
-						m_vendorPendingRequestCount--;
-					}
+					OnVendorItemResolved();
 				});
 		}
 
+		OnVendorItemResolved();
 		return PacketParseResult::Pass;
 	}
 }
