@@ -53,6 +53,8 @@ SPEAR_VISUALS = {
     "Warrior - Spear Storm": (160, {"Particles/Warrior/SpearStorm.hpar"}),
     "Warrior - Momentum": (161, {"Particles/Warrior/MomentumProc.hpar",
                                  "Particles/Warrior/MomentumAura.hpar"}),
+    # Marrowpiercer's equip proc (spell 1157) reuses Impale's impact.
+    "Warrior - Marrowpiercer Surging Thrust": (162, {"Particles/Warrior/ImpaleImpact.hpar"}),
 }
 
 
@@ -106,7 +108,7 @@ class WarriorVisualDataTests(unittest.TestCase):
 
     def test_warrior_visualizations_are_present(self):
         names = {v.name for v in self.visuals.entry if v.name.startswith("Warrior - ")}
-        self.assertEqual(len(names), 18, f"expected 18 warrior visualizations, got {names}")
+        self.assertEqual(len(names), 19, f"expected 19 warrior visualizations, got {names}")
 
     def test_spear_visualizations_reference_their_effects(self):
         by_name = {v.name: v for v in self.visuals.entry}

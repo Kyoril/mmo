@@ -43,6 +43,16 @@ message CombatSettings {
 	optional float rage_conversion_linear = 17 [default = 3.225598133];
 	optional float rage_conversion_constant = 18 [default = 4.2652911];
 	optional float rage_damage_factor = 19 [default = 7.5];
+	// Melee auto attacks no longer use the four fields above (see rage_per_weapon_second); they
+	// are currently unused (rage from damage taken uses hardcoded constants in GameUnitS::Damage).
+
+	// Rage the attacker gains from a melee auto-attack hit, per second of the swinging hand's
+	// unhasted weapon speed. A hit rolling exactly the hand's average damage gives
+	// rage_per_weapon_second x weapon speed; the rage scales with rolled damage / average damage of
+	// the hand (crits, glancing blows and blocks included, armor excluded), clamped to [0, 3] times.
+	// Off-hand hits give half. Slow and fast weapons thus give the same rage per second, haste adds
+	// rage through more swings, and neither absolute damage nor level matters.
+	optional float rage_per_weapon_second = 38 [default = 3.5];
 
 	// === Auto Attack Error Retry ===
 	// Delay in ms before retrying an auto attack that failed (e.g. out of range, wrong facing).

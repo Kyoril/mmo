@@ -3,8 +3,9 @@
 """Lists the Lua globals the game client registers in C++ and which of them the ui_test mocks cover.
 
 The client binds its game API with luabind (luabind::def, luabind::def<...>, luabind::def_lambda and
-luabind::globals(...)["name"]). The UI test app has none of that, so every function a layout calls
-needs a Lua mock in tools/ui_test/mocks. This script finds the gaps.
+luabind::globals(...)["name"]), and a few as plain Lua C functions (lua_setglobal). The UI test app has
+none of that, so every function a layout calls needs a Lua mock in tools/ui_test/mocks. This script
+finds the gaps.
 
     python tools/ui_test/api_coverage.py               # summary + missing functions with their source file
     python tools/ui_test/api_coverage.py --used        # only functions the UI's Lua/XML actually calls
@@ -23,6 +24,9 @@ STUBS = MOCKS / "01_api_stubs.lua"
 
 DEF_PATTERN = re.compile(r'luabind::(?:def|def_lambda)\s*(?:<[^"]*?>)?\s*\(\s*"([A-Za-z_][A-Za-z_0-9]*)"')
 GLOBAL_PATTERN = re.compile(r'luabind::globals\([^)]*\)\s*\[\s*"([A-Za-z_][A-Za-z_0-9]*)"\s*\]\s*=')
+# Plain Lua C functions (several return values): lua_setglobal(state, "Name"). Internal markers
+# starting with an underscore are not API.
+RAW_GLOBAL_PATTERN = re.compile(r'lua_setglobal\([^;]*?,\s*"([A-Za-z][A-Za-z_0-9]*)"\s*\)')
 MOCK_PATTERN = re.compile(r'^\s*(?:function\s+([A-Za-z_][A-Za-z_0-9]*)\s*\(|([A-Za-z_][A-Za-z_0-9]*)\s*=)', re.M)
 
 
@@ -40,7 +44,7 @@ def client_api():
     for root in CLIENT_SOURCES:
         for path in root.rglob("*.cpp"):
             text = path.read_text(encoding="utf-8", errors="ignore")
-            for pattern in (DEF_PATTERN, GLOBAL_PATTERN):
+            for pattern in (DEF_PATTERN, GLOBAL_PATTERN, RAW_GLOBAL_PATTERN):
                 for match in pattern.finditer(text):
                     line = text.count("\n", 0, match.start()) + 1
                     api.setdefault(match.group(1), f"{path.relative_to(REPO).as_posix()}:{line}")

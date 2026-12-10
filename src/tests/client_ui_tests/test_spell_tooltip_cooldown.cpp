@@ -41,6 +41,7 @@ namespace
 		function IsChanneledSpell(spell) return false; end
 
 		function GetSpellEffectiveCost(spellId) return 0; end
+		function GetSpellWeaponRequirement(spellId) return nil, true; end
 		function GetSpellEffectiveCastTime(spellId) return spellCastTime; end
 		function GetSpellEffectiveCooldown(spellId) return spellCooldown; end
 		function GetSpellDescription(spell) return "Description"; end

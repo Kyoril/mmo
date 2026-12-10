@@ -1739,16 +1739,19 @@ namespace mmo
 			// percentage (WeaponPercentDamage) the rolled weapon damage is scaled by that
 			// percentage; otherwise the base points are added as a flat bonus (WeaponDamage).
 			// Off-hand swings additionally scale the rolled weapon damage by the off-hand multiplier.
-			auto rollBaseWeaponDamage = [&]() -> uint32
+			auto scaleWeaponDamage = [&](const float weaponDamage) -> float
 			{
 				if (basePointsArePct)
 				{
-					std::uniform_real_distribution<float> distribution(minDamage, maxDamage + 1.0f);
-					return static_cast<uint32>(distribution(randomGenerator) * (static_cast<float>(bonus) / 100.0f) * offhandMultiplier);
+					return weaponDamage * (static_cast<float>(bonus) / 100.0f) * offhandMultiplier;
 				}
 
-				std::uniform_real_distribution<float> distribution(minDamage + bonus, maxDamage + bonus + 1.0f);
-				return static_cast<uint32>(distribution(randomGenerator) * offhandMultiplier);
+				return (weaponDamage + static_cast<float>(bonus)) * offhandMultiplier;
+			};
+			auto rollBaseWeaponDamage = [&]() -> uint32
+			{
+				std::uniform_real_distribution<float> distribution(minDamage, maxDamage + 1.0f);
+				return static_cast<uint32>(scaleWeaponDamage(distribution(randomGenerator)));
 			};
 			if (isAutoAttack)
 			{
@@ -1761,6 +1764,11 @@ namespace mmo
 				// Apply damage mod
 				totalDamage = executer.CalculateModifiedValue(unit_mods::Damage, totalDamage);
 				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier());
+
+				// An average normal hit of this hand, through the same multipliers: the reference the
+				// swing's rage is measured against.
+				const float averageDamage = executer.CalculateModifiedValue(unit_mods::Damage, scaleWeaponDamage((minDamage + maxDamage) * 0.5f)) *
+					executer.GetPowerThresholdDamageMultiplier();
 
 				// LeftSwing flags the swing as an off-hand attack so the client can react accordingly.
 				uint32 hitInfo = isOffhandSwing ? hit_info::LeftSwing : hit_info::NormalSwing;
@@ -1844,6 +1852,9 @@ namespace mmo
 					}
 				}
 
+				// Rage is measured before armor, so the target's armor does not change it.
+				const uint32 damageBeforeArmor = hit ? totalDamage : 0;
+
 				// Apply armor reduction for physical damage
 				if (hit && totalDamage > 0 && school == spell_school::Normal)
 				{
@@ -1887,15 +1898,10 @@ namespace mmo
 				// Send melee damage packet (white text) instead of SpellDamageLog (yellow text)
 				executer.SendAttackerStateUpdate(unitTarget.GetGuid(), hitInfo, victimState, totalDamage, school, absorbedDamage, 0, blockedDamage);
 
-				// Generate rage based on damage done
-				if (totalDamage > 0 && executer.Get<uint32>(object_fields::PowerType) == power_type::Rage)
+				// Generate rage relative to the hand's weapon potential
+				if (damageBeforeArmor > 0)
 				{
-					const float rageConversion = static_cast<float>(
-						(combatSettings.rage_conversion_quadratic() * casterLevel * casterLevel) +
-						combatSettings.rage_conversion_linear() * casterLevel) +
-						combatSettings.rage_conversion_constant();
-					const float addRage = (static_cast<float>(totalDamage) / rageConversion) * combatSettings.rage_damage_factor();
-					executer.AddPower(power_type::Rage, addRage);
+					executer.GainAutoAttackRage(swingHand, static_cast<float>(damageBeforeArmor), averageDamage);
 				}
 
 				// Trigger melee auto-attack proc events. Misses, dodges and parries raise them too,

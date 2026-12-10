@@ -11,6 +11,7 @@
 #include "game_server/world/world_instance.h"
 #include "game_server/objects/game_player_s.h"
 #include "game_server/spells/weapon_requirement.h"
+#include "game_server/spells/auto_attack_rage.h"
 #include "base/assign_on_exit.h"
 #include "base/utilities.h"
 #include "base/localization.h"
@@ -4273,6 +4274,25 @@ namespace mmo
 		Set<int32>(object_fields::Mana + static_cast<uint8>(powerType), power);
 	}
 
+	void GameUnitS::GainAutoAttackRage(const WeaponAttack attackType, const float damageBeforeArmor, const float averageDamage)
+	{
+		if (Get<uint32>(object_fields::PowerType) != power_type::Rage)
+		{
+			return;
+		}
+
+		const float weaponSpeedSeconds = static_cast<float>(GetBaseAutoAttackTime(attackType)) / 1000.0f;
+		const float rage = CalculateAutoAttackRage(GetCombatSettings().rage_per_weapon_second(), weaponSpeedSeconds,
+			damageBeforeArmor, averageDamage, attackType == weapon_attack::OffhandAttack) + m_autoAttackRageRemainder;
+
+		const float wholeRage = std::floor(rage);
+		m_autoAttackRageRemainder = rage - wholeRage;
+		if (wholeRage > 0.0f)
+		{
+			AddPower(power_type::Rage, static_cast<int32>(wholeRage));
+		}
+	}
+
 	void GameUnitS::OnAttackSwingEvent(const AttackSwingEvent attackSwingEvent)
 	{
 		// Only transitions are reported: a swing that keeps failing for the same reason retries
@@ -4746,14 +4766,17 @@ namespace mmo
 		float rawDamage = distribution(randomGenerator);
 
 		// Off-hand swings deal reduced damage (configurable combat setting).
-		if (isOffhand)
-		{
-			rawDamage *= settings.offhand_damage_multiplier();
-		}
+		const float offhandMultiplier = isOffhand ? settings.offhand_damage_multiplier() : 1.0f;
+		rawDamage *= offhandMultiplier;
 
 		// Apply damage mods
 		rawDamage = CalculateModifiedValue(unit_mods::Damage, rawDamage);
 		rawDamage *= GetPowerThresholdDamageMultiplier();
+
+		// An average normal hit of this hand, through the same multipliers: the reference the
+		// swing's rage is measured against.
+		const float averageDamage = CalculateModifiedValue(unit_mods::Damage, (weaponMinDamage + weaponMaxDamage) * 0.5f * offhandMultiplier) *
+			GetPowerThresholdDamageMultiplier();
 
 		uint32 totalDamage = static_cast<uint32>(rawDamage);
 
@@ -4841,6 +4864,9 @@ namespace mmo
 			}
 		}
 
+		// Rage is measured before armor, so the target's armor does not change it.
+		const uint32 damageBeforeArmor = hit ? totalDamage : 0;
+
 		// Apply armor reduction
 		if (hit && totalDamage > 0)
 		{
@@ -4890,15 +4916,10 @@ namespace mmo
 		// Notify all subscribers
 		SendAttackerStateUpdate(victim->GetGuid(), hitInfo, victimState, totalDamage, spell_school::Normal, absorbedDamage, 0, blockedDamage);
 
-		// Generate rage based on damage done (using combat settings)
-		if (totalDamage > 0 && Get<uint32>(object_fields::PowerType) == power_type::Rage)
+		// Generate rage relative to the hand's weapon potential
+		if (damageBeforeArmor > 0)
 		{
-			const float rageConversion = static_cast<float>(
-				(settings.rage_conversion_quadratic() * GetLevel() * GetLevel()) +
-				settings.rage_conversion_linear() * GetLevel()) +
-				settings.rage_conversion_constant();
-			const float addRage = (static_cast<float>(totalDamage) / rageConversion) * settings.rage_damage_factor();
-			AddPower(power_type::Rage, addRage);
+			GainAutoAttackRage(attackType, static_cast<float>(damageBeforeArmor), averageDamage);
 		}
 
 		// Reschedule the swing timer for the hand that just swung, unless the blow ended the
