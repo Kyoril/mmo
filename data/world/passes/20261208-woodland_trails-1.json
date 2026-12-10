@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "pass_id": "20261208-woodland_trails-1",
+  "map": 0,
+  "world": "Development",
+  "poi": "woodland_trails",
+  "template": "wayside_pasture",
+  "seed": 1,
+  "anchor": [
+    -186.0,
+    652.0
+  ],
+  "keep_away": [],
+  "entry": [
+    -186.0,
+    652.0
+  ],
+  "created": "2026-12-08T18:07:59",
+  "world_fingerprint": "f146f938ae99bc4ff3120e7cc5ee42ebc176eeb2",
+  "items": [
+    {
+      "role": "fence",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_Fence_04.hmsh",
+      "store": "wobj",
+      "position": [
+        -220.7,
+        13.99,
+        639.46
+      ],
+      "yaw": 274.42,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0xd5626f714cf6876d",
+      "file": "Worlds/Development/Development/Entities/7969/15375974610209507181.wobj",
+      "written_hash": "1248c29a7d4053b1eb8a096886d9902600243a2f"
+    },
+    {
+      "role": "fence",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_Fence_04.hmsh",
+      "store": "wobj",
+      "position": [
+        -223.89,
+        12.82,
+        636.68
+      ],
+      "yaw": 238.95,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0xd5629684e25271d6",
+      "file": "Worlds/Development/Development/Entities/7969/15376017575273198038.wobj",
+      "written_hash": "85d1342d1406e631c650190a852b2a9ba101be4b"
+    },
+    {
+      "role": "fence",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -219.79,
+        13.94,
+        632.31
+      ],
+      "yaw": 111.07,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0xd562cbc44d4fb4b0",
+      "file": "Worlds/Development/Development/Entities/7969/15376076121767392432.wobj",
+      "written_hash": "939b7b9ad099d002bc073b97ff1795b846135b93"
+    },
+    {
+      "role": "fence",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_Fence_04.hmsh",
+      "store": "wobj",
+      "position": [
+        -227.58,
+        11.88,
+        634.89
+      ],
+      "yaw": 96.94,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0xd562ed111c7ecbf6",
+      "file": "Worlds/Development/Development/Entities/7969/15376112735544593398.wobj",
+      "written_hash": "659d430f4c1e993f2837c8a3c5496808940e033a"
+    },
+    {
+      "role": "trough",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_Drinker.hmsh",
+      "store": "wobj",
+      "position": [
+        -226.18,
+        12.15,
+        633.25
+      ],
+      "yaw": 341.72,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0xd562a0f10bbc17cc",
+      "file": "Worlds/Development/Development/Entities/7969/15376029034940733388.wobj",
+      "written_hash": "cd0f61930aee968d396380e7e6d71db7db447c7a"
+    },
+    {
+      "role": "bush",
+      "asset": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -183.17,
+        22.99,
+        657.96
+      ],
+      "yaw": 115.12,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.21,
+      "collides": false,
+      "unique_id": "0xd562e1ad6cfd0870",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "3dd13ef8e3bb5195bdaae152b56fa0f5c7598a25"
+    }
+  ],
+  "gaps": [
+    {
+      "role": "hay",
+      "kind": "space",
+      "wanted": 1,
+      "placed": 0
+    },
+    {
+      "role": "flowers",
+      "kind": "space",
+      "wanted": 6,
+      "placed": 0
+    }
+  ],
+  "notes": [
+    "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches."
+  ],
+  "checks": {
+    "placement": [],
+    "walkability": [],
+    "items_hash": "fd7e2b96a22641b1061bd0163b09cfdc81057aec"
+  },
+  "status": "applied",
+  "backups": [
+    "generated/world/passes/20261208-woodland_trails-1/backup/7969.hfol"
+  ],
+  "created_files": [],
+  "applied": "2026-12-08T18:51:06",
+  "nav": {
+    "path": "generated/world/nav"
+  }
+}

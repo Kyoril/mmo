@@ -1,0 +1,336 @@
+{
+ "version": 1,
+ "name": "charcoal_clearing",
+ "description": "Charcoal burners' clearing: smouldering coal heaps (no kiln asset yet), stacked logs, chopping stumps, a cart for the sacks, a grey tent and a fire.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [
+  "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches."
+ ],
+ "roles": [
+  {
+   "name": "fire",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Camp/SM_hc_CampFire_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "coal",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Coal.hmsh"
+    ]
+   },
+   "count": [
+    3,
+    4
+   ],
+   "spacing": 2.5,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fire",
+    "distance": [
+     6,
+     10
+    ]
+   },
+   "scale": [
+    1.6,
+    2.4
+   ]
+  },
+  {
+   "name": "logs",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_log_01.hmsh"
+    ]
+   },
+   "count": [
+    4,
+    6
+   ],
+   "spacing": 1.8,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "coal",
+    "distance": [
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "name": "stumps",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_WoodcutterStump.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    2
+   ],
+   "spacing": 4,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "logs",
+    "distance": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "name": "cart",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Wagon.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fire",
+    "distance": [
+     9,
+     13
+    ]
+   }
+  },
+  {
+   "name": "tent",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Camp/SM_hc_Camptent_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fire",
+    "distance": [
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "name": "seat",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_log_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fire",
+    "distance": [
+     2.2,
+     3.0
+    ]
+   }
+  },
+  {
+   "name": "barrels",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 1.0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "tent",
+    "distance": [
+     2,
+     3.5
+    ]
+   }
+  },
+  {
+   "name": "crates",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 1.2,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "cart",
+    "distance": [
+     2,
+     3.5
+    ]
+   }
+  },
+  {
+   "name": "dead_tree",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_dry_tree_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 14,
+    "r2": 22
+   }
+  },
+  {
+   "name": "ferns",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Grass_02.hmsh",
+     "Models/FalwynPlains/Plants/Grass_03.hmsh"
+    ]
+   },
+   "count": [
+    6,
+    10
+   ],
+   "spacing": 2,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 16,
+    "r2": 28
+   }
+  },
+  {
+   "name": "trees",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Trees/Tree_04.hmsh",
+     "Models/FalwynPlains/Trees/Tree_05.hmsh"
+    ]
+   },
+   "count": [
+    4,
+    6
+   ],
+   "spacing": 7,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 20,
+    "r2": 30
+   }
+  },
+  {
+   "name": "stones",
+   "query": {
+    "assets": [
+     "Models/Stones/SM_stone_06.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 8,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 15,
+    "r2": 26
+   },
+   "scale": [
+    0.3,
+    0.5
+   ]
+  },
+  {
+   "name": "branches",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_branch_01.hmsh",
+     "Models/Swamp/SM_branch_02.hmsh",
+     "Models/Swamp/SM_branch_03.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    3
+   ],
+   "spacing": 3,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 10,
+    "r2": 24
+   }
+  },
+  {
+   "name": "flowers",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Flower_01.hmsh",
+     "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh"
+    ]
+   },
+   "count": [
+    6,
+    10
+   ],
+   "spacing": 1.2,
+   "store": "hfol",
+   "rule": {
+    "type": "cluster",
+    "radius_fraction": 0.7,
+    "spread": 5
+   }
+  }
+ ]
+}

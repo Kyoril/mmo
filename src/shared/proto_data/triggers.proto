@@ -52,7 +52,13 @@ enum TriggerFunction {
 	// Hour of the world instance's authoritative time of day on a 24-hour clock, 0 to 23.
 	// FunctionData: NONE. Lets a trigger tell day from night, e.g. a town's day/night routine.
 	HourOfDay = 13;
+	// The quest status of the player who raised the trigger, else of a player owner, else of the
+	// player a creature owner escorts (SetFollowTarget). FunctionData: [questId]. -1 without one.
 	QuestStatus = 14;
+	// Whether the unit that raised the trigger (e.g. the player who picked a gossip option) is in
+	// combat. FunctionData: NONE. Returns 1 or 0, and 0 without a triggering unit. IsInCombat asks
+	// the owner instead, which for a gossip trigger is the NPC.
+	TriggeringUnitInCombat = 15;
 }
 
 enum TriggerConditionType {

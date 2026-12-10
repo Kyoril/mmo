@@ -267,6 +267,10 @@ namespace mmo
 		/// @brief Emitted for every player or system chat line the realm delivers.
 		signal<void(const BotChatMessage&)> ChatMessageReceived;
 
+		/// @brief Emitted for every line a creature says, yells or emotes within earshot. Kept apart
+		/// from ChatMessageReceived, whose listeners answer people talking to the bot.
+		signal<void(const BotChatMessage&)> UnitChatReceived;
+
 		/// @brief Emitted when the answer to a QueryName call arrives.
 		/// @param guid The character guid that was queried.
 		/// @param name The character name.

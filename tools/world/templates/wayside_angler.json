@@ -1,0 +1,122 @@
+{
+ "version": 1,
+ "name": "wayside_angler",
+ "description": "An angler's spot on the river bank: a log to sit on, a bucket, a basket for the catch and a lantern on a pole.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [],
+ "roles": [
+  {
+   "name": "seat",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_log_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     0,
+     0
+    ]
+   },
+   "yaw": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "bucket",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "seat",
+    "distance": [
+     1,
+     1.6
+    ]
+   }
+  },
+  {
+   "name": "basket",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Village/Basket_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "seat",
+    "distance": [
+     1,
+     1.8
+    ]
+   }
+  },
+  {
+   "name": "lantern",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "seat",
+    "distance": [
+     1.6,
+     2.4
+    ]
+   }
+  },
+  {
+   "name": "reeds",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+     "Models/FalwynPlains/Plants/Grass_01.hmsh",
+     "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh"
+    ]
+   },
+   "count": [
+    5,
+    8
+   ],
+   "spacing": 1.2,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 2,
+    "r2": 7
+   }
+  }
+ ]
+}

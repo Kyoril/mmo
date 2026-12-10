@@ -22,7 +22,7 @@ import numpy as np
 from .assets import select_assets
 from .geometry import quat_from_yaw_tilt, quat_to_matrix
 from .paths import templates_dir
-from .prop_lint import PlacedProp, PropContext, lint_prop
+from .prop_lint import FLOATING_TAGS, PlacedProp, PropContext, lint_prop, support_height
 from .terrain_kinds import ROAD_KINDS
 
 RULE_TYPES = {"at_anchor", "ring", "scatter", "cluster", "against_cliff", "along_path", "near_role"}
@@ -108,7 +108,8 @@ def _local_rect(info, tags, scale):
 def settle(info, tags, query, x: float, z: float, yaw: float, scale: float):
     """Height and tilt that put the asset on the ground: aligned assets follow the terrain normal; others
     stand upright with their lowest footprint corner on the ground. Both sink by half the tag's allowance."""
-    ground = query.height_at(x, z)
+    floats = bool(tags.tags & FLOATING_TAGS)
+    ground = support_height(query, x, z, floats)
     if ground is None:
         return None
     pitch = roll = 0.0
@@ -122,12 +123,16 @@ def settle(info, tags, query, x: float, z: float, yaw: float, scale: float):
         pitch = math.degrees(math.atan2(float(normal[2]), float(normal[1])))
         rotation = quat_to_matrix(quat_from_yaw_tilt(yaw, pitch, roll))
         y = ground - float((rotation @ np.array([0.0, info.bounds_min[1] * scale, 0.0]))[1]) - tags.sink * 0.5
+    elif floats and query.water_depth_at(x, z) > 0.0:
+        # Piers and boats over water rest on its surface at their centre; a corner on the shore does not lift
+        # or sink them.
+        y = ground - tags.sink * 0.5 - info.bounds_min[1] * scale
     else:
         rotation = quat_to_matrix(quat_from_yaw_tilt(yaw))
         grounds = [ground]
         for lx, lz in _local_rect(info, tags, scale):
             wx, _, wz = rotation @ np.array([lx, 0.0, lz])
-            h = query.height_at(x + float(wx), z + float(wz))
+            h = support_height(query, x + float(wx), z + float(wz), floats)
             if h is None:
                 return None
             grounds.append(h)

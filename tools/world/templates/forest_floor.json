@@ -1,0 +1,187 @@
+{
+ "version": 1,
+ "name": "forest_floor",
+ "description": "Woodland floor round a place, after the Stylized Forest look: mossy boulders with small stones and flowers at their feet, stumps, a fallen trunk, branches, young trees and shrubs at the edge.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [
+  "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08). Plan it as a second pass round a scene: its rings start outside the scene core (9 m)."
+ ],
+ "roles": [
+  {
+   "name": "boulders",
+   "query": {
+    "assets": [
+     "Models/Stones/SM_stone_01.hmsh",
+     "Models/Stones/SM_stone_02.hmsh",
+     "Models/Stones/SM_stone_03.hmsh",
+     "Models/Stones/SM_stone_04.hmsh",
+     "Models/Stones/SM_stone_05.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    4
+   ],
+   "spacing": 5,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 10,
+    "r2": 22
+   },
+   "scale": [
+    0.45,
+    0.9
+   ]
+  },
+  {
+   "name": "pebbles",
+   "query": {
+    "assets": [
+     "Models/Stones/SM_small_stone_01.hmsh",
+     "Models/Stones/SM_small_stone_02.hmsh",
+     "Models/Stones/SM_small_stone_03.hmsh",
+     "Models/Stones/SM_small_stone_04.hmsh"
+    ]
+   },
+   "count": [
+    5,
+    8
+   ],
+   "spacing": 0.8,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "boulders",
+    "distance": [
+     1.2,
+     3.5
+    ]
+   }
+  },
+  {
+   "name": "flowers",
+   "query": {
+    "assets": [
+     "Models/Desert/Foliage/SM_Flower_Daisies1.hmsh",
+     "Models/Desert/Foliage/SM_Flower_DaffodilsYellow.hmsh"
+    ]
+   },
+   "count": [
+    6,
+    10
+   ],
+   "spacing": 0.7,
+   "store": "hfol",
+   "rule": {
+    "type": "near_role",
+    "role": "boulders",
+    "distance": [
+     1.5,
+     4.5
+    ]
+   }
+  },
+  {
+   "name": "stumps",
+   "query": {
+    "assets": [
+     "Models/Trees/SM_stump_01.hmsh",
+     "Models/Trees/SM_stump_02.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 5,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 9,
+    "r2": 20
+   },
+   "scale": [
+    0.5,
+    0.7
+   ]
+  },
+  {
+   "name": "trunk",
+   "query": {
+    "assets": [
+     "Models/Trees/SM_log_01.hmsh",
+     "Models/Trees/SM_log_02.hmsh",
+     "Models/Trees/SM_tree_07.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 6,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 12,
+    "r2": 22
+   },
+   "scale": [
+    0.5,
+    0.7
+   ]
+  },
+  {
+   "name": "branches",
+   "query": {
+    "assets": [
+     "Models/Trees/SM_branch_01.hmsh",
+     "Models/Trees/SM_branch_02.hmsh",
+     "Models/Trees/SM_small_branch_01.hmsh",
+     "Models/Trees/SM_small_branch_02.hmsh",
+     "Models/Trees/SM_small_branch_03.hmsh"
+    ]
+   },
+   "count": [
+    3,
+    5
+   ],
+   "spacing": 2,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 8,
+    "r2": 20
+   },
+   "scale": [
+    0.5,
+    0.8
+   ]
+  },
+  {
+   "name": "young_trees",
+   "query": {
+    "assets": [
+     "Models/Trees/SM_tree_06.hmsh",
+     "Models/Trees/SM_tree_shrub.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    4
+   ],
+   "spacing": 5,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 14,
+    "r2": 24
+   },
+   "scale": [
+    0.7,
+    1.0
+   ]
+  }
+ ]
+}
