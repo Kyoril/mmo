@@ -43,6 +43,7 @@ class Layer:
     gain_db: float = 0.0
     length: Optional[float] = None   # seconds; None keeps the whole layer
     fade_out: float = 0.08       # seconds of fade when ``length`` cuts the layer
+    reverse: bool = False        # play backwards (after ``length``): a ring-out becomes a swell
 
     def __post_init__(self):
         if self.offset < 0.0:
@@ -59,6 +60,8 @@ def _shape(samples: np.ndarray, spec: Layer, sample_rate: int) -> np.ndarray:
         fade = min(len(out), int(round(spec.fade_out * sample_rate)))
         if fade > 0:
             out[len(out) - fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
+    if spec.reverse:
+        out = out[::-1]
     return out
 
 
@@ -96,7 +99,8 @@ def parse_layer_arg(text: str) -> Layer:
 def recipe_layers(recipe_mix: dict, layer_dir: str) -> list:
     """Turn a recipe ``MIXES`` entry into Layers pointing at the downloaded takes."""
     return [Layer(os.path.join(layer_dir, f"{entry.sound}_take{entry.take}.wav"),
-                  offset=entry.offset, gain_db=entry.gain_db, length=entry.length)
+                  offset=entry.offset, gain_db=entry.gain_db, length=entry.length,
+                  reverse=getattr(entry, "reverse", False))
             for entry in recipe_mix["layers"]]
 
 
