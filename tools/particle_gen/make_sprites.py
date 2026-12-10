@@ -439,6 +439,25 @@ def wisp(width=128, height=256):
     return rgba
 
 
+def comet(width=64, height=256):
+    """A comet: a hot round head with a straight tail tapering to nothing.
+
+    Stretched along velocity the head leads and the tail streams behind, which gives a fast
+    particle a trail without a ribbon. Head at the top of the image, like ``wisp``.
+    """
+    xx, yy = _axes(width, height)
+    yy = -yy
+    head_y = 0.74
+    head = np.clip(1.0 - np.sqrt((xx / 0.80) ** 2 + ((yy - head_y) / 0.22) ** 2), 0.0, 1.0) ** 0.7
+    t = np.clip((head_y - yy) / (head_y + 1.0), 0.0, 1.0)   # 0 at the head, 1 at the tail tip
+    half = 0.70 * (1.0 - t) ** 0.8 + 0.02
+    tail = np.clip(1.0 - np.abs(xx) / half, 0.0, 1.0) ** 1.4 * (1.0 - t) ** 1.3 * 0.85
+    a = np.maximum(tail * (yy <= head_y), head)
+    rgba = np.ones((height, width, 4))
+    rgba[..., 3] = np.clip(a, 0.0, 1.0)
+    return rgba
+
+
 def void_sigil(size=512):
     """Occult ground circle for shadow magic (`RENDER_HORIZONTAL`).
 
@@ -493,6 +512,7 @@ SPRITES = {
     "T_Particle_Crosshair": crosshair,
     "T_Particle_Skull": skull,
     "T_Particle_Wisp": wisp,
+    "T_Particle_Comet": comet,
     "T_Particle_VoidSigil": void_sigil,
     "T_Particle_FireLick": fire_lick,
     "T_Particle_Sweep": sweep,
@@ -512,6 +532,7 @@ MATERIALS = {
     "Particle_Crosshair": "T_Particle_Crosshair",
     "Particle_Skull": "T_Particle_Skull",
     "Particle_Wisp": "T_Particle_Wisp",
+    "Particle_Comet": "T_Particle_Comet",
     "Particle_VoidSigil": "T_Particle_VoidSigil",
     "Particle_FireLick": "T_Particle_FireLick",
     "Particle_Sweep": "T_Particle_Sweep",

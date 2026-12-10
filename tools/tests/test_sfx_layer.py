@@ -51,6 +51,17 @@ class MixTests(unittest.TestCase):
         self.assertAlmostEqual(float(out[250]), 1.0, places=5)
         self.assertLess(float(out[399]), 0.05)
 
+    def test_reverse_plays_the_cut_layer_backwards(self):
+        # Used to turn a bell's ring-out into the swell that leads up to it.
+        a = np.linspace(1.0, 0.0, 1000, dtype=np.float32)
+
+        out = layer.mix([(a, layer.Layer("a", length=0.4, fade_out=0.1, reverse=True))],
+                        self.RATE)
+
+        self.assertEqual(len(out), 400)
+        self.assertLess(float(out[0]), 0.05)
+        self.assertAlmostEqual(float(out[-1]), 1.0, places=4)
+
     def test_negative_offsets_are_rejected(self):
         with self.assertRaises(ValueError):
             layer.Layer("a", offset=-0.1)

@@ -19,7 +19,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sfx_gen"))
 
-from recipes import acolyte, cleric, creature_combat, hollow_choir, human, mage, scout, spear, unit_transitions, warrior
+from recipes import acolyte, cleric, creature_combat, hollow_choir, human, item_use, mage, scout, spear, unit_transitions, warrior
 
 
 class _RecipeChecks:
@@ -297,6 +297,41 @@ class SpearRecipeTests(_RecipeChecks, unittest.TestCase):
             self.skipTest("data/client submodule is not checked out")
         for name in spear.FINAL_ORDER:
             self.assertTrue(os.path.isfile(os.path.join(root, spear.OUTPUT_DIR, name + ".wav")), name)
+
+
+class ItemUseRecipeTests(_RecipeChecks, unittest.TestCase):
+    recipe = item_use
+    count = 16
+
+    def test_every_prompt_names_its_layers(self):
+        # Layered by mixing (see human.py): each prompt is one element.
+        for name, spec in item_use.SOUNDS.items():
+            lowered = spec.prompt.lower()
+            self.assertTrue("no music" in lowered or "no melody" in lowered, name)
+            self.assertTrue("no voice" in lowered or "no speaking" in lowered, name)
+
+    def test_loops_are_single_takes(self):
+        # Mixing or trimming a loop breaks its seam.
+        self.assertEqual({sound for sound, _ in item_use.LOOPS.values()},
+                         {name for name, spec in item_use.SOUNDS.items() if spec.loop})
+
+    def test_mixes_reference_generated_layers(self):
+        for mix_name, mix in item_use.MIXES.items():
+            for entry in mix["layers"]:
+                self.assertIn(entry.sound, item_use.SOUNDS, f"{mix_name}: unknown layer")
+                self.assertFalse(item_use.SOUNDS[entry.sound].loop, mix_name)
+                self.assertTrue(1 <= entry.take <= 4, f"{mix_name}: take {entry.take}")
+                self.assertGreaterEqual(entry.offset, 0.0)
+                self.assertLessEqual(entry.gain_db, 0.0, f"{mix_name}: boost before mixing")
+
+    def test_attribute_return_lands_with_the_particles(self):
+        # The points reach the chest item_use.RETURN_LIFE after the release; the swell has to
+        # end and the chord has to strike there.
+        layers = item_use.MIXES["AttributeReturn"]["layers"]
+        swell = next(entry for entry in layers if entry.reverse)
+        self.assertAlmostEqual(swell.offset + swell.length, item_use.ABSORB)
+        self.assertEqual([entry.offset for entry in layers if entry.offset > 1.0],
+                         [item_use.ABSORB] * 2)
 
 
 class CreatureCombatRecipeTest(unittest.TestCase):

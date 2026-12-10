@@ -401,6 +401,8 @@ history INSERT is in `realm_db_schema_full.sql`.
 - Off-hand weapon damage: `WeaponPercentDamage` with miscvaluea 1 uses the off-hand weapon;
   a broken off-hand deals nothing. Its hit also raises `DoneOffhandAttack` on the attacker, so
   Frenzy procs on Twin Strike.
+- Off-hand auto-attacks stop while the off-hand weapon is broken and resume with the next
+  main-hand swing after a repair.
 - `ModMeleeCritChance` is included in the replicated `MeleeCritChance` field (character sheet).
 - Frenzy's damage bonus checks rage at hit time, i.e. after the ability's cost is paid, so the
   50-rage threshold needs 50 rage left after the cost (design note, intended).
@@ -430,8 +432,6 @@ history INSERT is in `realm_db_schema_full.sql`.
   target, not on all line targets.
 - Spin animations, and spear clips for the Orc rigs, which barely animate.
 - Look at the spear visual and sound timing in the client; delays are estimates, not tuned.
-- Dual-wield off-hand auto-attack still swings with a broken off-hand: `HasOffhandWeapon`
-  counts broken weapons (game_unit_s.cpp, auto-attack and miss penalty).
 - Unyielding Glare does not raise Iron Answer's threat, because the counterattack has no
   family flag.
 - `DamageImmunity` has no shift range guard for the school mask, and the editor takes it as a
