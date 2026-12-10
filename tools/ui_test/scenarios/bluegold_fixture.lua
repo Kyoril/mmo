@@ -43,7 +43,7 @@ local function item(index, quality)
 	function object:IsUsable() return true end
 	return object
 end
-local equipment = { [65283] = item(1, 3), [65295] = item(2, 3), [65296] = item(9, 3), [65285] = item(3, 1), [65287] = item(8, 2), [65294] = item(10, 2) }
+local equipment = { [65284] = item(1, 3), [65295] = item(2, 3), [65296] = item(9, 3), [65285] = item(3, 1), [65287] = item(8, 2), [65294] = item(10, 2) }
 local backpack = {}
 for i = 0, 11 do backpack[GetBackpackSlot(i)] = item(i % #icons + 1, i % 3 == 0 and 3 or 1) end
 function GetInventorySlotItem(unit, slot) return equipment[slot] or backpack[slot] end
