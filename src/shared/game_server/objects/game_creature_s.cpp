@@ -719,6 +719,7 @@ namespace mmo
 		m_followTarget = target;
 		m_hasFollowTarget = true;
 		m_followDistance = std::max(0.5f, followDistance);
+		m_followTargetDespawned = target->despawned.connect([this](GameObjectS&) { OnFollowedUnitLost(); });
 
 		if (m_ai)
 		{
@@ -762,10 +763,22 @@ namespace mmo
 
 		m_followTarget.reset();
 		m_hasFollowTarget = false;
+		m_followTargetDespawned.disconnect();
 
 		if (m_ai)
 		{
 			m_ai->OnCreatureMovementChanged();
+		}
+	}
+
+	void GameCreatureS::OnFollowedUnitLost()
+	{
+		ClearFollowedUnit();
+
+		// In combat the creature resets to its spawn point by itself once the fight is over.
+		if (m_ai && GetMovementType() == creature_movement::None && !IsInCombat() && IsAlive())
+		{
+			GetMover().MoveTo(m_ai->GetHome().position, 0.0f);
 		}
 	}
 
@@ -781,7 +794,7 @@ namespace mmo
 		else
 		{
 			// Legacy stat calculation
-			Set<uint32>(object_fields::Armor, m_entry->armor());
+			Set<uint32>(object_fields::Armor, ApplyArmorModifiers(m_entry->armor()));
 			Set<float>(object_fields::MinDamage, m_entry->minmeleedmg());
 			Set<float>(object_fields::MaxDamage, m_entry->maxmeleedmg());
 
@@ -798,6 +811,14 @@ namespace mmo
 		{
 			ApplyPetStats();
 		}
+	}
+
+	uint32 GameCreatureS::ApplyArmorModifiers(const uint32 baseArmor) const
+	{
+		// Same unit modifier order as GamePlayerS::UpdateArmor, so armor auras (flat and percentage)
+		// behave identically on creatures. Without modifiers this is exactly baseArmor.
+		const float modified = CalculateModifiedValue(unit_mods::Armor, static_cast<float>(baseArmor));
+		return static_cast<uint32>(std::max(0.0f, std::round(modified)));
 	}
 
 	void GameCreatureS::SetPetStatMultipliers(const float health, const float mana, const float damage, const float armor)
@@ -927,7 +948,7 @@ namespace mmo
 		}
 
 		const uint32 finalArmor = baseArmor + armorFromStats;
-		Set<uint32>(object_fields::Armor, finalArmor);
+		Set<uint32>(object_fields::Armor, ApplyArmorModifiers(finalArmor));
 
 		// Calculate attack power
 		uint32 attackPower = 0;

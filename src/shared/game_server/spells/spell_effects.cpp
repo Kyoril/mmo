@@ -1133,9 +1133,19 @@ namespace mmo
 				return;
 			}
 
+			// A known spell (a passive talent rank) that is unlearned before the deferred cast runs must not
+			// leave its triggered aura behind: GameUnitS::RemoveSpell already cleaned up what it triggered.
+			const uint32 sourceSpellId = ctx.castContext.GetSpell().id();
+			const bool sourceKnown = executer.HasSpell(sourceSpellId);
+
 			auto strongCaster = std::static_pointer_cast<GameUnitS>(executer.shared_from_this());
-			worldInstance->GetUniverse().Post([strongCaster, targetMap, triggerSpell]()
+			worldInstance->GetUniverse().Post([strongCaster, targetMap, triggerSpell, sourceSpellId, sourceKnown]()
 				{
+					if (sourceKnown && !strongCaster->HasSpell(sourceSpellId))
+					{
+						return;
+					}
+
 					strongCaster->CastSpell(targetMap, *triggerSpell, 0, true, 0);
 				});
 		}
@@ -1695,13 +1705,25 @@ namespace mmo
 			// Determine the swinging hand. Auto-attacks may be driven by the off-hand swing timer,
 			// in which case the weapon damage range is sourced from the off-hand weapon and reduced
 			// by the configurable off-hand damage multiplier.
-			const WeaponAttack swingHand = isAutoAttack ? executer.GetCurrentAutoAttackType() : weapon_attack::BaseAttack;
+			// Techniques pick their hand per effect: miscvaluea 1 hits with the off-hand weapon, which
+			// is scaled by the same off-hand multiplier as an off-hand swing. 0 stays main hand.
+			const bool isOffhandEffect = !isAutoAttack && ctx.effect.miscvaluea() == 1;
+			const WeaponAttack swingHand = isAutoAttack
+				? executer.GetCurrentAutoAttackType()
+				: (isOffhandEffect ? weapon_attack::OffhandAttack : weapon_attack::BaseAttack);
 			const bool isOffhandSwing = (swingHand == weapon_attack::OffhandAttack);
 
-			// Source the weapon damage range. Auto-attacks use the swinging hand's weapon; regular
-			// weapon-damage abilities keep using the main-hand MinDamage/MaxDamage object fields.
+			// Without a usable (non-broken) off-hand weapon an off-hand effect has nothing to hit with.
+			if (isOffhandEffect && !executer.HasUsableOffhandWeapon())
+			{
+				return;
+			}
+
+			// Source the weapon damage range. Auto-attacks and off-hand effects use the hand's
+			// weapon; other weapon-damage abilities keep using the main-hand MinDamage/MaxDamage
+			// object fields.
 			float minDamage, maxDamage;
-			if (isAutoAttack)
+			if (isAutoAttack || isOffhandEffect)
 			{
 				executer.GetAutoAttackDamageRange(swingHand, minDamage, maxDamage);
 			}
@@ -1738,6 +1760,7 @@ namespace mmo
 
 				// Apply damage mod
 				totalDamage = executer.CalculateModifiedValue(unit_mods::Damage, totalDamage);
+				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier());
 
 				// LeftSwing flags the swing as an off-hand attack so the client can react accordingly.
 				uint32 hitInfo = isOffhandSwing ? hit_info::LeftSwing : hit_info::NormalSwing;
@@ -1934,6 +1957,7 @@ namespace mmo
 
 				// Apply damage mod
 				totalDamage = executer.CalculateModifiedValue(unit_mods::Damage, totalDamage);
+				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier());
 
 				// Physical damage is reduced by armor
 				if (school == spell_school::Normal)
@@ -1948,6 +1972,9 @@ namespace mmo
 				std::uniform_real_distribution critDistribution(0.0f, 100.0f);
 
 				executer.ApplySpellMod(spell_mod_op::CritChance, spell.id(), critChance);
+
+				// Melee crit bonus from ModMeleeCritChance auras (technique hits are melee attacks)
+				critChance += executer.GetMeleeCritChanceBonus();
 
 				// The target's own vulnerability (ModCritChanceTaken). HandleSchoolDamage and the
 				// melee attack table apply it the same way.
@@ -1987,7 +2014,11 @@ namespace mmo
 
 				// Trigger proc events for spell damage
 				const uint32 procEx = proc_ex_flags::NormalHit | (isCrit ? proc_ex_flags::CriticalHit : 0);
-				executer.TriggerProcEvent(spell_proc_flags::DoneSpellMeleeDmgClass, &unitTarget, totalDamage, procEx, spell.spellschool(), false, spell.familyflags());
+				// An off-hand technique hit also counts as an off-hand attack (Frenzy)
+				const SpellProcFlags doneFlags = isOffhandEffect
+					? static_cast<SpellProcFlags>(spell_proc_flags::DoneSpellMeleeDmgClass | spell_proc_flags::DoneOffhandAttack)
+					: static_cast<SpellProcFlags>(spell_proc_flags::DoneSpellMeleeDmgClass);
+				executer.TriggerProcEvent(doneFlags, &unitTarget, totalDamage, procEx, spell.spellschool(), false, spell.familyflags());
 				unitTarget.TriggerProcEvent(spell_proc_flags::TakenSpellMeleeDmgClass, &executer, totalDamage, procEx, spell.spellschool(), false, spell.familyflags());
 			}
 		}

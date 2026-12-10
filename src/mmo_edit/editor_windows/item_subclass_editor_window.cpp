@@ -102,6 +102,13 @@ namespace mmo
 
 				ImGui::EndTable();
 			}
+
+			float meleeReachBonus = currentEntry.melee_reach_bonus();
+			if (ImGui::InputFloat("Melee Reach Bonus", &meleeReachBonus, 0.1f, 0.5f, "%.2f"))
+			{
+				currentEntry.set_melee_reach_bonus(meleeReachBonus);
+			}
+			ImGui::TextDisabled("Weapons only: yards added to the wielder's own auto-attack reach (e.g. spears). 0 = none.");
 		}
 
 		if (const auto section = ScopedEditorSection("Attack Animations", ImGuiTreeNodeFlags_DefaultOpen))

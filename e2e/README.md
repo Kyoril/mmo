@@ -76,6 +76,7 @@ Session (for scenarios that deliberately provoke a disconnect):
 | `IsDisconnected() -> bool` | True once the realm connection has been lost |
 | `LastKickReason() -> string` | `"none"` \| `"logged_in_elsewhere"` \| `"banned"` |
 | `AcceptQuestFrom(g, questId)` | Accepts a quest at the quest giver `g` like a player: it must offer the quest and stand within reach |
+| `AbandonQuest(questId)` | Abandons a quest from the quest log like a player |
 | `TurnInQuestAt(g, questId [, rewardChoice])` | Turns a completed quest in at the quest ender `g` like a player, so its `OnQuestReward` triggers run |
 | `AddAttributePoint(attributeId)` | Spends one attribute point on that attribute (the server rejects unaffordable points and undefined attributes) |
 | `LoginElsewhere([timeoutMs]) -> bool` | Opens a second login-server session on the same account and waits for it to authenticate; default 15s |
@@ -160,7 +161,8 @@ Open spell 39 and its 5 s cast — a chest then has its loot window open, a ques
 its use credit and runs its `OnInteraction` triggers), `CancelCast()`, `StartAttack(g)`, `StopAttack()`,
 `MoveTo(x, y, z [, timeoutMs]) -> bool` (nav-mesh pathing),
 `SendChat(msg [, channel [, target]])` (channel `"say"` (default), `"party"`, `"yell"`, `"emote"`, `"guild"`, `"general"` or `"whisper"`, which needs the target name), `GetWhisperCount()` and `GetLastWhisper()` for whispers received,
-`GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GuildInvite(name)`,
+`GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GetSayCount(g)` and `GetLastSay(g)`
+for what a creature said within earshot (its say lines, e.g. from a trigger's Say action), `GuildInvite(name)`,
 `GuildLeave()`, `LastGuildCommandResult()` / `ClearLastGuildCommandResult()` (game::guild_command_result, -1 for none),
 `InviteToParty(name)`, `AcceptPartyInvitation()` (only once `HasPendingPartyInvitation()` is
 true: the realm disconnects a client that accepts with no invitation pending), `LeaveParty()`,

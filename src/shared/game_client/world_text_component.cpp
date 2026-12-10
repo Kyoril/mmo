@@ -84,7 +84,7 @@ namespace mmo
 
 	void WorldTextComponent::PopulateRenderQueue(RenderQueue& queue)
 	{
-		if (m_text.empty())
+		if (m_text.empty() || !m_renderInScene)
 		{
 			return;
 		}

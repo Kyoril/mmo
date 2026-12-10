@@ -267,7 +267,9 @@ namespace mmo
 		"ModPetStatsPct",
 		"PetPassive",
 		"PreventAuraApplication",
-		"DrainVigor"
+		"DrainVigor",
+		"ModMeleeCritChance",
+		"ModDamageDonePctAbovePower"
 	};
 
 	static_assert(std::size(s_auraTypeNames) == aura_type::Count_, "Each aura type must have a string representation!");
@@ -327,7 +329,8 @@ namespace mmo
 		"Cone Enemy",
 		"Target Any",
 		"Instigator",
-		"Target Secondary Enemy"
+		"Target Secondary Enemy",
+		"Line Enemy"
 	};
 
 	static_assert(std::size(s_effectTargets) == spell_effect_targets::Count_, "One string per effect target has to exist!");
@@ -1638,6 +1641,27 @@ namespace mmo
 						"For boss abilities answered by positioning, such as a telegraphed cleave.");
 				}
 
+				ImGui::TableNextColumn();
+				CHECKBOX_ATTR_PROP(1, "Requires Off-Hand Weapon", spell_attributes_b::RequiresOffhandWeapon);
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("The caster's off-hand slot must hold a weapon (dual wield strikes).");
+				}
+
+				ImGui::TableNextColumn();
+				CHECKBOX_ATTR_PROP(1, "Proc Once Per Cast", spell_attributes_b::ProcOncePerCast);
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("A proc from this spell triggers at most once per cast,\nhowever many targets the cast hits.");
+				}
+
+				ImGui::TableNextColumn();
+				CHECKBOX_ATTR_PROP(1, "Scale With Stacks", spell_attributes_b::ScaleWithStacks);
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("Every effect of the aura applies its base points times the stack count,\ne.g. +5%% attack speed per stack. Without it a stacking aura keeps one stack's value.");
+				}
+
 				ImGui::EndTable();
 			}
 
@@ -2512,9 +2536,15 @@ namespace mmo
 		break;
 
 		case aura_type::DamageImmunity:
-			// The immunity school is derived from the spell's own damage school, so there is no
-			// additional per-effect configuration required here.
-			ImGui::TextWrapped("Grants the target immunity to damage of this spell's school (see the spell's Damage School setting). Immune damage is fully negated but still reported to clients as \"Immune\".");
+			{
+				// Misc value A is a mask of damage schools; 0 falls back to the spell's own school.
+				int schoolMask = effect.miscvaluea();
+				if (ImGui::InputInt("School Mask", &schoolMask))
+				{
+					effect.set_miscvaluea(std::max(schoolMask, 0));
+				}
+				ImGui::TextWrapped("Grants the target immunity to damage of the schools in the mask (bit = school: 1 Physical, 2 Holy, 4 Fire, 8 Nature, 16 Frost, 32 Shadow, 64 Arcane). With 0 the spell's own Damage School is used. Immune damage is fully negated but still reported to clients as \"Immune\".");
+			}
 			break;
 		}
 	}

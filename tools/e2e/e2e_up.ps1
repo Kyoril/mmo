@@ -312,6 +312,7 @@ Invoke-RestForm -Url "http://127.0.0.1:$($s.RealmWebPort)/create-world" -User $s
 
 Write-Host "Starting world server..."
 $worldOut = Join-Path $logDir "world_server.out.log"
+$worldStarted = (Get-Date).AddSeconds(-1)
 $world = Start-E2eServer -ExePath (Join-Path $binDir (Get-ExeName "world_server")) `
 	-Arguments @("-c", (Join-Path $configDir "world_server.cfg")) `
 	-WorkingDirectory (Join-Path $runtime "world") -StdoutPath $worldOut
@@ -320,7 +321,7 @@ Save-Pids
 # The world server has no REST service yet; its file log (flushed per line) is the only
 # reliable readiness signal.
 Wait-LogContains -PathGlob (Join-Path $runtime "world/logs/*.log") -Pattern "Successfully authenticated at the realm server" `
-	-TimeoutSec 60 -Description "world-to-realm authentication"
+	-TimeoutSec 60 -Description "world-to-realm authentication" -NewerThan $worldStarted
 
 #############################################################################################
 # 4. Persist stack state for the e2e_client.

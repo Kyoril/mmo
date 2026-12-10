@@ -71,11 +71,12 @@ namespace mmo
 		}
 	}
 
-	MainWindow::MainWindow(Configuration& config, proto::Project& project)
+	MainWindow::MainWindow(Configuration& config, proto::Project& project, const bool visible)
 		: m_config(config)
 #if _WIN32
 		, m_windowHandle(nullptr)
 #endif
+		, m_visible(visible)
 		, m_imguiContext(nullptr)
 		, m_fileLoaded(false)
 		, m_project(project)
@@ -191,6 +192,25 @@ namespace mmo
 		DWM_WINDOW_CORNER_PREFERENCE pref = DWMWCP_ROUND;
 		DwmSetWindowAttribute(m_windowHandle, DWMWA_WINDOW_CORNER_PREFERENCE, &pref, sizeof(pref));
 
+		// An unattended job keeps the window hidden: the device still renders into it, but nothing
+		// appears on screen or in the task bar and no focus is taken.
+		if (m_visible)
+		{
+			ShowWindow(m_windowHandle, SW_SHOWNORMAL);
+			UpdateWindow(m_windowHandle);
+		}
+#endif
+	}
+
+	void MainWindow::Show()
+	{
+		if (m_visible)
+		{
+			return;
+		}
+
+		m_visible = true;
+#ifdef _WIN32
 		ShowWindow(m_windowHandle, SW_SHOWNORMAL);
 		UpdateWindow(m_windowHandle);
 #endif

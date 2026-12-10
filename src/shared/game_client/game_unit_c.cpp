@@ -616,31 +616,8 @@ namespace mmo
 			}
 		}
 
-		// Update name component to face camera
-		if (m_nameComponent && m_nameComponent->IsVisible())
-		{
-			const Camera *cam = m_scene.GetCamera((uint32)0);
-			if (cam)
-			{
-				m_nameComponentNode->SetFixedYawAxis(true);
-				m_nameComponentNode->LookAt(cam->GetDerivedPosition(), TransformSpace::World, Vector3::UnitZ);
-
-				// The name is a world-space quad sampled from a fixed-size font atlas. Close to the
-				// camera it would cover more screen pixels than the atlas has texels and turn blocky,
-				// so shrink it there to keep the glyphs at (at most) their native pixel size.
-				int32 viewportHeight = 0;
-				GraphicsDevice::Get().GetViewport(nullptr, nullptr, nullptr, &viewportHeight);
-				if (viewportHeight <= 0)
-				{
-					viewportHeight = 1080;
-				}
-
-				const float distance = (m_nameComponentNode->GetDerivedPosition() - cam->GetDerivedPosition()).GetLength();
-				const float worldUnitsPerScreenPixel = 2.0f * distance * std::tan(cam->GetFOVy().GetValueRadians() * 0.5f) / static_cast<float>(viewportHeight);
-				const float nameScale = std::clamp(worldUnitsPerScreenPixel / WorldTextComponent::WorldUnitsPerFontPixel, 0.05f, 1.0f);
-				m_nameComponentNode->SetScale(Vector3::UnitScale * nameScale);
-			}
-		}
+		// The name text itself is drawn by the client's screen-space UI at native resolution
+		// (see NameplateManager), so nothing has to face the camera here.
 	}
 
 	void GameUnitC::UpdateNormalMovement(const float deltaTime, const bool isDead)
@@ -1137,6 +1114,11 @@ namespace mmo
 		m_nameComponent = std::make_unique<WorldTextComponent>(ObjectMgr::GetUnitNameFont(), ObjectMgr::GetUnitNameFontMaterial(), "");
 		m_nameComponentNode->AttachObject(*m_nameComponent);
 		m_nameComponent->SetVisible(ObjectMgr::GetSelectedObjectGuid() == GetGuid());
+
+		// Drawn in the 3D scene, the name went through render scale, upscaling and sharpening
+		// and became hard to read. The UI draws it instead; the component keeps text, color,
+		// visibility and bounds (the quest marker sits above the name).
+		m_nameComponent->SetRenderInScene(false);
 
 		static uint64 s_counter = 0;
 		m_normalDebugObject = m_scene.CreateManualRenderObject("UnitDebug_" + std::to_string(s_counter++));
@@ -3654,6 +3636,33 @@ namespace mmo
 		{
 			m_nameComponent->SetVisible(show);
 		}
+	}
+
+	bool GameUnitC::IsUnitNameVisible() const
+	{
+		return m_nameComponent && m_nameComponent->IsVisible() && !m_nameComponent->GetText().empty();
+	}
+
+	const String &GameUnitC::GetUnitNameText() const
+	{
+		static const String s_empty;
+		return m_nameComponent ? m_nameComponent->GetText() : s_empty;
+	}
+
+	Color GameUnitC::GetUnitNameColor() const
+	{
+		return m_nameComponent ? m_nameComponent->GetFontColor() : Color::White;
+	}
+
+	bool GameUnitC::GetUnitNameWorldPosition(Vector3 &position) const
+	{
+		if (!m_nameComponentNode)
+		{
+			return false;
+		}
+
+		position = m_nameComponentNode->GetDerivedPosition();
+		return true;
 	}
 
 	const proto_client::SpellEntry *GameUnitC::GetOpenSpell(const GameWorldObjectC* target) const

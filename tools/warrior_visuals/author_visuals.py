@@ -1,9 +1,9 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Author the warrior spell visualization kits (entries 26-39).
+Author the warrior spell visualization kits (entries 26-39, Spear path 158-161).
 
 Writes both the editor dataset and the client ClientDB copy. Only ``spell_visualizations.data``
-is touched, in both trees; ``spells.data`` is never opened or written by this script, so each
+and (for the Spear path's catalog entries) ``sounds.data`` are touched, in both trees; ``spells.data`` is never opened or written by this script, so each
 spell's own ``visualization_id`` must already point at the ids authored here (see ``mapping``
 below, which exists to check that link, not to change it).
 
@@ -40,8 +40,8 @@ from proto_runtime import find_protoc  # noqa: E402
 OUT = ROOT / "generated/warrior_visuals"
 PARTICLE_DIR = "Particles/Warrior/"
 
-# Event ids: 3 = CAST_SUCCEEDED, 4 = IMPACT, 5 = AURA_APPLIED.
-CAST, IMPACT, AURA = "3", "4", "5"
+# Event ids: 3 = CAST_SUCCEEDED, 4 = IMPACT, 5 = AURA_APPLIED, 8 = AURA_IDLE.
+CAST, IMPACT, AURA, AURA_IDLE = "3", "4", "5", "8"
 
 
 def _require(condition, message):
@@ -51,9 +51,19 @@ def _require(condition, message):
         raise SystemExit(message)
 
 
-def anim(name):
+def anim(name, sound=None):
     """A caster kit that plays a clip at its native rate."""
-    return {"scope": "CASTER", "loop": False, "animation_name": name}
+    kit = {"scope": "CASTER", "loop": False, "animation_name": name}
+    if sound:
+        kit["sound_ids"] = [sound]
+    return kit
+
+
+def anim_at(name, delay):
+    """A clip queued ``delay`` ms after the cast, e.g. the second swing of a combo."""
+    kit = anim(name)
+    kit["delay_ms"] = delay
+    return kit
 
 
 def fx(particle, sound=None, scope="CASTER", bone=None, delay=0):
@@ -65,6 +75,47 @@ def fx(particle, sound=None, scope="CASTER", bone=None, delay=0):
     if delay:
         kit["delay_ms"] = delay
     return kit
+
+
+# The Spear path's sound catalog entries (Sound/Spells/Warrior/, recipe
+# tools/sfx_gen/recipes/spear.py): (id, name, file, volume, pitch_min, pitch_max). Same
+# category and 3D distances as the warrior's other ability sounds (ids 21-33). The Momentum
+# proc fires often, so it sits low and varies its pitch more.
+SOUND_DIR = "Sound/Spells/Warrior/"
+SPEAR_SOUNDS = [
+    (454, "Warrior - Spear Whirl", "SpearWhirl.wav", 0.90, 0.96, 1.04),
+    (455, "Warrior - Impale", "Impale.wav", 0.90, 0.95, 1.05),
+    (456, "Warrior - Spear Storm", "SpearStorm.wav", 1.00, 0.98, 1.02),
+    (457, "Warrior - Momentum", "MomentumProc.wav", 0.70, 0.94, 1.06),
+]
+SPEAR_SND = {name[len("Warrior - "):]: sid for sid, name, *_ in SPEAR_SOUNDS}
+
+
+def upsert_sounds(dataset):
+    by_id = {e.id: e for e in dataset.entry}
+    for sid, name, filename, volume, pitch_min, pitch_max in SPEAR_SOUNDS:
+        _require((ROOT / "data/client" / SOUND_DIR / filename).is_file(),
+                 f"{name}: missing sound file {SOUND_DIR + filename}")
+        entry = by_id.get(sid)
+        if entry is None:
+            entry = dataset.entry.add()
+        else:
+            _require(entry.name == name, f"sound id {sid} is taken by {entry.name!r}")
+        entry.Clear()
+        entry.id = sid
+        entry.name = name
+        entry.files.append(SOUND_DIR + filename)
+        entry.category = 0          # SOUND_EFFECTS
+        entry.is_3d = True
+        entry.looped = False
+        entry.stream = False
+        entry.volume = volume
+        entry.pitch_min = pitch_min
+        entry.pitch_max = pitch_max
+        entry.min_distance = 5.0
+        entry.max_distance = 30.0
+    _require(len({e.id for e in dataset.entry}) == len(dataset.entry), "duplicate sound ids")
+    _require(dataset.IsInitialized(), "sounds dataset is missing required fields")
 
 
 def definitions():
@@ -114,6 +165,33 @@ def definitions():
         ("Demoralizing Shout", [217], {
             CAST: {"kits": [anim("CastRelease"), fx("DreadBurst", 32, delay=150)]},
             AURA: {"kits": [fx("DreadBurst", scope="TARGET")]}}),
+        # --- Spear path (talents 1131-1138). Green-white wind over pale steel; the sweep arcs
+        # are tools/particle_gen/recipes/warrior_spear.py. No rig has a thrust or a spin clip:
+        # Attack_1H_02 is the widest horizontal swing, UnarmedAttack01 the only forward jab
+        # (Human male/female and Orc male; Orc female has no attack clips at all, missing
+        # clips are skipped). Sounds: tools/sfx_gen/recipes/spear.py, catalog ids 454-457
+        # (SPEAR_SOUNDS below); each sits on the kit whose timing its hit lines up with.
+        # The arc starts as the swing reaches its contact third (~300 ms of 0.97 s).
+        ("Spear Whirl", [1132], {
+            CAST: {"kits": [anim("Attack_1H_02"), fx("SpearWhirl", SPEAR_SND["Spear Whirl"], delay=280)]}}),
+        # UnarmedAttack01 (0.70 s) extends about 40 % in; the line shoots out with it, the
+        # target's pierce lands as the streak reaches it.
+        ("Impale", [1133], {
+            CAST: {"kits": [anim("UnarmedAttack01"), fx("ImpaleThrust", SPEAR_SND["Impale"], delay=200)]},
+            IMPACT: {"kits": [fx("ImpaleImpact", scope="TARGET", bone="spine_03", delay=260)]}}),
+        # A double swing: Attack_1H_01, then Attack_1H_02 as the first one recovers. The
+        # particle's own timing carries three revolutions and the final hit at ~0.95 s. The
+        # sound starts with the first swing: its heavy hit at 1.08 s lands on the visual's
+        # (0.95 s + the 150 ms kit delay).
+        ("Spear Storm", [1138], {
+            CAST: {"kits": [anim("Attack_1H_01", SPEAR_SND["Spear Storm"]), anim_at("Attack_1H_02", 480),
+                            fx("SpearStorm", delay=150)]}}),
+        # Proc-triggered buffs dispatch CAST_SUCCEEDED on every proc: the quick whoosh. The
+        # idle swirl is fired only when the aura is newly applied, so stack refreshes do not
+        # pile it up; it loops until the aura goes and carries no sound.
+        ("Momentum", [1131], {
+            CAST: {"kits": [fx("MomentumProc", SPEAR_SND["Momentum"])]},
+            AURA_IDLE: {"kits": [fx("MomentumAura", scope="TARGET")]}}),
     ]
 
 
@@ -181,8 +259,10 @@ def main():
     next_id = max(v.id for v in visuals.entry) + 1
 
     sounds_type = load_type(ROOT / "src/shared/proto_data", ["sounds.proto"], "mmo.proto.Sounds")
-    sound_ids = {e.id for e in
-                 sounds_type.FromString((ROOT / "data/editor/data/sounds.data").read_bytes()).entry}
+    sound_paths = [ROOT / "data/editor/data/sounds.data", ROOT / "data/client/ClientDB/sounds.data"]
+    sounds = sounds_type.FromString(sound_paths[0].read_bytes())
+    upsert_sounds(sounds)
+    sound_ids = {e.id for e in sounds.entry}
 
     drafts, mapping = [], {}
     for suffix, spell_ids, events in definitions():
@@ -231,19 +311,26 @@ def main():
     paths = [ROOT / "data/editor/data/spell_visualizations.data",
              ROOT / "data/client/ClientDB/spell_visualizations.data"]
 
-    client_visuals = client_visuals_type.FromString(paths[1].read_bytes())
-    upsert(client_visuals, drafts)
-    validate(client_visuals, sound_ids)
+    # The ClientDB copy is a byte copy of the editor file: re-serializing it through the
+    # client schema reorders map entries and drifts from the editor bytes. Parse the blob
+    # with the client schema only to prove the client can read it.
+    blob = editor_visuals.SerializeToString()
+    validate(client_visuals_type.FromString(blob), sound_ids)
 
     backup = OUT / ("backup_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
     backup.mkdir()
-    for index, path in enumerate(paths):
+    for index, path in enumerate(paths + sound_paths):
         shutil.copy2(path, backup / f"{index}_{path.name}")
 
-    paths[0].write_bytes(editor_visuals.SerializeToString())
-    paths[1].write_bytes(client_visuals.SerializeToString())
+    for path in paths:
+        path.write_bytes(blob)
+    # The sound catalog is likewise one blob in both trees (ClientDB reads the same schema).
+    sound_blob = sounds.SerializeToString()
+    for path in sound_paths:
+        path.write_bytes(sound_blob)
 
-    print(f"wrote {len(drafts)} visualizations to both datasets. Backup: {backup}")
+    print(f"wrote {len(drafts)} visualizations and {len(SPEAR_SOUNDS)} sound entries to both "
+          f"datasets. Backup: {backup}")
 
 
 if __name__ == "__main__":

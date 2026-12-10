@@ -4550,8 +4550,9 @@ namespace mmo
 			"SPELL_CAST_FAILED_ALREADY_HAVE_PET",
 			"SPELL_CAST_FAILED_NO_FREE_PET_SLOT",
 			"SPELL_CAST_FAILED_NOT_TAMABLE",
-			"SPELL_CAST_FAILED_TARGET_TOO_HIGH_LEVEL"};
-		static_assert(std::size(s_spellCastResultStrings) == spell_cast_result::FailedTargetTooHighLevel + 1,
+			"SPELL_CAST_FAILED_TARGET_TOO_HIGH_LEVEL",
+			"SPELL_CAST_FAILED_EQUIPPED_ITEM_REQUIREMENT"};
+		static_assert(std::size(s_spellCastResultStrings) == spell_cast_result::FailedEquippedItemRequirement + 1,
 			"s_spellCastResultStrings must have one entry per spell_cast_result value");
 
 		static const char *s_unknown = "UNKNOWN";

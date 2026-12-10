@@ -1,0 +1,216 @@
+{
+ "version": 1,
+ "name": "herbwife_hut",
+ "description": "The herbwife's hut between pond and ridge: a cottage, a fenced herb garden, flower boxes, a cauldron, baskets and jugs on a table.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [
+  "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches.",
+  "Building_Part_* are wall/gable modules of a building kit, never a building on their own; until a small hut asset exists the herbwife lives in a tent."
+ ],
+ "roles": [
+  {
+   "name": "hut",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Camp/SM_hc_Camptent_B.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     -2.0,
+     -5.0
+    ]
+   },
+   "yaw": [
+    270,
+    270
+   ]
+  },
+  {
+   "name": "table",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Village/Table_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     -4,
+     1
+    ]
+   },
+   "yaw": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "jugs",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Village/Jug_01.hmsh",
+     "Models/FalwynPlains/Props/Village/Jug_03.hmsh",
+     "Models/FalwynPlains/Props/Village/Basket_01.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    3
+   ],
+   "spacing": 0.8,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "table",
+    "distance": [
+     1.2,
+     1.8
+    ]
+   }
+  },
+  {
+   "name": "cauldron",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Cauldron_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     3,
+     2
+    ]
+   }
+  },
+  {
+   "name": "boxes",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Village/Flower_Box_01.hmsh",
+     "Models/FalwynPlains/Props/Village/Flower_Box_02.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    2
+   ],
+   "spacing": 3,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "hut",
+    "distance": [
+     3.5,
+     5
+    ]
+   }
+  },
+  {
+   "name": "fence",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_Fence_02.hmsh",
+     "Models/FalwynPlains/Props/WoodProps/SM_Fence_03.hmsh"
+    ]
+   },
+   "count": [
+    3,
+    4
+   ],
+   "spacing": 2.8,
+   "store": "wobj",
+   "rule": {
+    "type": "cluster",
+    "radius_fraction": 0.25,
+    "spread": 4
+   }
+  },
+  {
+   "name": "herbs",
+   "query": {
+    "assets": [
+     "Models/Crafting/SM_G_Flowers_01.hmsh",
+     "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+     "Models/FalwynPlains/Plants/Flower_01.hmsh"
+    ]
+   },
+   "count": [
+    10,
+    14
+   ],
+   "spacing": 0.9,
+   "store": "hfol",
+   "rule": {
+    "type": "cluster",
+    "radius_fraction": 0.25,
+    "spread": 3.5
+   }
+  },
+  {
+   "name": "bushes",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Bush_01.hmsh",
+     "Models/FalwynPlains/Plants/Bush_02.hmsh",
+     "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    4
+   ],
+   "spacing": 3,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 9,
+    "r2": 16
+   }
+  },
+  {
+   "name": "stone",
+   "query": {
+    "assets": [
+     "Models/Stones/SM_stone_06.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 9,
+    "r2": 15
+   },
+   "scale": [
+    0.3,
+    0.4
+   ]
+  }
+ ]
+}

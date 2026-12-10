@@ -136,6 +136,13 @@ namespace mmo
 		/// @brief Gets whether this material is receiving light.
 		[[nodiscard]] virtual bool IsLit() const = 0;
 
+		/// @brief Gets whether the forward pixel shader reads the scene colour copy (refraction,
+		///        screen-space reflections), as water surfaces do.
+		/// @details Such a surface replaces whatever is behind it with the opaque scene, so the
+		///          forward pass draws it before all other translucent objects and lets it write
+		///          depth: effects in front of it stay visible, effects behind it stay hidden.
+		[[nodiscard]] virtual bool SamplesSceneColor() const = 0;
+
 		[[nodiscard]] virtual bool IsDepthTestEnabled() const = 0;
 
 		void virtual SetDepthTestEnabled(const bool enable) = 0;
@@ -274,6 +281,9 @@ namespace mmo
 
 		/// @brief Gets whether this material is receiving light.
 		[[nodiscard]] bool IsLit() const override { return m_type == MaterialType::Masked || m_type == MaterialType::Translucent || m_type == MaterialType::Opaque; }
+
+		/// @copydoc MaterialInterface::SamplesSceneColor
+		[[nodiscard]] bool SamplesSceneColor() const override { return m_samplesSceneColor; }
 
 		[[nodiscard]] std::string_view GetName() const override { return m_name; }
 
@@ -513,6 +523,8 @@ namespace mmo
 		std::optional<SHA1Hash> m_graphHash;
 		bool m_depthWrite { true };
 		bool m_depthTest { true };
+		/// Whether the running platform's forward pixel shader reads the scene colour copy.
+		bool m_samplesSceneColor { false };
 
 		bool m_wireframe{ false };
 

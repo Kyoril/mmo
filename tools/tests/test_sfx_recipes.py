@@ -19,7 +19,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sfx_gen"))
 
-from recipes import acolyte, cleric, creature_combat, hollow_choir, human, mage, scout, unit_transitions, warrior
+from recipes import acolyte, cleric, creature_combat, hollow_choir, human, mage, scout, spear, unit_transitions, warrior
 
 
 class _RecipeChecks:
@@ -259,6 +259,44 @@ class AcolyteRecipeTests(_RecipeChecks, unittest.TestCase):
             self.skipTest("data/client submodule is not checked out")
         for name in acolyte.FINAL_ORDER:
             self.assertTrue(os.path.isfile(os.path.join(root, acolyte.OUTPUT_DIR, name + ".wav")), name)
+
+
+class SpearRecipeTests(_RecipeChecks, unittest.TestCase):
+    recipe = spear
+    count = 11
+
+    def test_every_prompt_names_its_layers(self):
+        # Layered by mixing (see human.py): each prompt is one element and must exclude the
+        # voice and the music.
+        for name, spec in spear.SOUNDS.items():
+            lowered = spec.prompt.lower()
+            self.assertIn("no voice", lowered, f"{name}: must exclude the voice")
+            self.assertIn("no music", lowered, f"{name}: must exclude music")
+
+    def test_nothing_loops(self):
+        # The Momentum aura carries no loop sound; only its proc whoosh plays.
+        for name, spec in spear.SOUNDS.items():
+            self.assertFalse(spec.loop, name)
+
+    def test_the_four_picked_finals(self):
+        self.assertEqual(spear.FINAL_ORDER, ["SpearWhirl", "Impale", "SpearStorm", "MomentumProc"])
+
+    def test_mixes_reference_generated_layers(self):
+        for mix_name, mix in spear.MIXES.items():
+            self.assertGreaterEqual(len(mix["layers"]), 2, f"{mix_name}: a mix needs layers")
+            self.assertTrue(-12.0 <= mix["target_dbfs"] <= 0.0, mix_name)
+            for entry in mix["layers"]:
+                self.assertIn(entry.sound, spear.SOUNDS, f"{mix_name}: unknown layer")
+                self.assertTrue(1 <= entry.take <= 4, f"{mix_name}: take {entry.take}")
+                self.assertGreaterEqual(entry.offset, 0.0)
+                self.assertLessEqual(entry.gain_db, 0.0, f"{mix_name}: boost before mixing")
+
+    def test_every_final_has_its_file(self):
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        if not os.path.isdir(os.path.join(root, spear.OUTPUT_DIR)):
+            self.skipTest("data/client submodule is not checked out")
+        for name in spear.FINAL_ORDER:
+            self.assertTrue(os.path.isfile(os.path.join(root, spear.OUTPUT_DIR, name + ".wav")), name)
 
 
 class CreatureCombatRecipeTest(unittest.TestCase):

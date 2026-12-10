@@ -54,6 +54,15 @@ class WorldQuery:
         cell = self._cell(x, z)
         return float(self.snapshot.water_depth[cell]) if cell else 0.0
 
+    def water_surface_at(self, x: float, z: float) -> float | None:
+        """Height of the water surface over the cell, or None where it is dry. The depth is measured at the cell
+        centre, so it pairs with the centre height, not with height_at, which varies across the cell."""
+        cell = self._cell(x, z)
+        if not cell:
+            return None
+        depth = float(self.snapshot.water_depth[cell])
+        return float(self.snapshot.height[cell]) + depth if depth > 0.0 else None
+
     def hole_at(self, x: float, z: float) -> bool:
         cell = self._cell(x, z)
         return bool(self.snapshot.hole[cell]) if cell else False

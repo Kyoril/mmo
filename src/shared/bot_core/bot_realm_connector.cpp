@@ -131,6 +131,8 @@ namespace mmo
 			m_lastSpellVisual.reset();
 			m_heardSounds.clear();
 			m_heardSoundCounts.clear();
+			m_worldEntryVerified = false;
+			m_deferredCutsceneSkip.reset();
 			m_cutsceneStartCount = 0;
 			m_cutsceneEndCount = 0;
 			m_lastCutsceneId = 0;
@@ -312,6 +314,8 @@ namespace mmo
 	{
 		const uint64 guid = character.GetGuid();
 		m_selectedCharacterGuid = guid;
+		m_worldEntryVerified = false;
+		m_deferredCutsceneSkip.reset();
 
 		sendSinglePacket([guid](game::OutgoingPacket& packet) {
 			packet.Start(game::client_realm_packet::EnterWorld);
@@ -819,8 +823,16 @@ namespace mmo
 		// and unable to act until the server gives up on the cutscene.
 		if (m_cutsceneAutoSkip)
 		{
-			CutsceneBegin(cutsceneId);
-			CutsceneEnd(cutsceneId, true);
+			if (m_worldEntryVerified)
+			{
+				CutsceneBegin(cutsceneId);
+				CutsceneEnd(cutsceneId, true);
+			}
+			else
+			{
+				// The realm would drop the answer and the character would stay in the cutscene
+				m_deferredCutsceneSkip = cutsceneId;
+			}
 		}
 
 		return PacketParseResult::Pass;
@@ -1047,6 +1059,14 @@ namespace mmo
 		m_movementInfo.timestamp = GetAsyncTimeMs();
 
 		m_awaitingWorldSpawn = false;
+		m_worldEntryVerified = true;
+		if (m_deferredCutsceneSkip)
+		{
+			CutsceneBegin(*m_deferredCutsceneSkip);
+			CutsceneEnd(*m_deferredCutsceneSkip, true);
+			m_deferredCutsceneSkip.reset();
+		}
+
 		VerifyNewWorld(mapId, position, facing);
 
 		return PacketParseResult::Pass;
@@ -1858,9 +1878,10 @@ namespace mmo
 		}
 
 		// NPC speech carries the speaker's name after the flags and is never anyone talking to
-		// the bot; nothing listening for chat wants it.
+		// the bot, so it goes out on its own signal.
 		if (chat.type == ChatType::UnitSay || chat.type == ChatType::UnitYell || chat.type == ChatType::UnitEmote)
 		{
+			UnitChatReceived(chat);
 			return PacketParseResult::Pass;
 		}
 

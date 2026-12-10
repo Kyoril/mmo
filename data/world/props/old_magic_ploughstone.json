@@ -1,0 +1,73 @@
+{
+ "worldModel": {
+  "path": "Models/OldMagic/Ploughstone.hwmo",
+  "name": "The Ploughstone",
+  "props": [
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RuneStone_02.hmsh",
+    "name": "Ploughstone",
+    "position": [
+     0,
+     0.12,
+     0
+    ],
+    "scale": 0.2,
+    "rotation": [
+     0.9384,
+     -0.03364,
+     0.34155,
+     0.04009
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_Pebbles_Dense_Stone.hmsh",
+    "name": "Field stones",
+    "position": [
+     0.5,
+     0.001,
+     -0.3
+    ],
+    "scale": 0.9,
+    "yaw": 263.0
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockSmall_01.hmsh",
+    "name": "Cleared stone",
+    "position": [
+     -0.8,
+     0.019,
+     0.5
+    ],
+    "scale": 0.5,
+    "yaw": 2.8
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockSmall_01.hmsh",
+    "name": "Cleared stone",
+    "position": [
+     -1.1,
+     -0.001,
+     0.1
+    ],
+    "scale": 0.35,
+    "yaw": 29.8
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/OldMagic/Ploughstone.hwmo",
+   "uniqueId": "9041775620318845101",
+   "name": "The Ploughstone",
+   "category": "OldMagic",
+   "position": [
+    -757.0,
+    25.81,
+    555.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

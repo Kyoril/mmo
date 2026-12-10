@@ -2,6 +2,7 @@
 
 #include "material.h"
 #include "material_compiler.h"
+#include "graphics/global_shader_parameters.h"
 #include "graphics/graphics_device.h"
 #include "graphics/shader_compiler.h"
 #include "graphics/shader_platform.h"
@@ -16,6 +17,16 @@ namespace mmo
 
 		constexpr std::string_view VertexShaderVariantNames[] = { "Default vertex", "SkinnedLow vertex", "SkinnedMedium vertex", "SkinnedHigh vertex", "UI vertex", "Instanced vertex" };
 		constexpr std::string_view PixelShaderVariantNames[] = { "Forward pixel", "GBuffer pixel", "ShadowMap pixel", "UI pixel" };
+
+		/// Whether compiled pixel shader code declares the scene colour texture. The compiler only
+		/// declares it for graphs that sample it, and the compiled code keeps the name in its resource
+		/// table, so no material has to be saved again to carry this as a flag of its own.
+		bool DeclaresSceneColorTexture(const std::span<const uint8> code)
+		{
+			const std::string_view name = kSceneColorTextureName;
+			return std::search(code.begin(), code.end(), name.begin(), name.end(),
+				[](const uint8 byte, const char character) { return byte == static_cast<uint8>(character); }) != code.end();
+		}
 	}
 
 	Material::Material(const std::string_view name)
@@ -94,6 +105,10 @@ namespace mmo
 		const uint32_t idx = static_cast<uint32_t>(shaderType);
 		m_pixelShaderCode[idx].assign(code.begin(), code.end());
 		m_pixelShaderChanged[idx] = true;
+		if (shaderType == PixelShaderType::Forward)
+		{
+			m_samplesSceneColor = DeclaresSceneColorTexture(m_pixelShaderCode[idx]);
+		}
 		// Mirror into the per-platform map so Export() can find the bytecode.
 		m_allPixelShaderCodes[std::string(shader_platform::GetCurrentPlatform())][idx].assign(code.begin(), code.end());
 	}
@@ -118,6 +133,10 @@ namespace mmo
 		{
 			m_pixelShaderCode[idx].assign(code.begin(), code.end());
 			m_pixelShaderChanged[idx] = true;
+			if (shaderType == PixelShaderType::Forward)
+			{
+				m_samplesSceneColor = DeclaresSceneColorTexture(m_pixelShaderCode[idx]);
+			}
 		}
 	}
 
@@ -544,7 +563,10 @@ namespace mmo
 				{
 					device.SetDepthEnabled(m_depthTest);
 					device.SetDepthTestComparison(m_depthTest ? DepthTestMethod::Less : DepthTestMethod::Always);
-					device.SetDepthWriteEnabled(m_depthWrite);
+					// A forward surface that samples the scene colour copy (water) writes depth whatever its
+					// setting: what is behind it is painted over by its own pixels anyway, and the depth
+					// hides translucent effects under it that would otherwise be drawn on top unfogged.
+					device.SetDepthWriteEnabled(m_depthWrite || (pixelShaderType == PixelShaderType::Forward && SamplesSceneColor()));
 				}
 			}
 		}

@@ -1,0 +1,537 @@
+{
+  "version": 1,
+  "pass_id": "20261208-backwater_herbwife-1",
+  "map": 0,
+  "world": "Development",
+  "poi": "backwater_herbwife",
+  "template": "herbwife_hut",
+  "seed": 1,
+  "anchor": [
+    -119.0,
+    1020.0
+  ],
+  "keep_away": [],
+  "entry": [
+    -119.0,
+    1020.0
+  ],
+  "created": "2026-12-08T18:27:34",
+  "world_fingerprint": "9ad188093da0f75bf338e77cf958d219a85228b2",
+  "items": [
+    {
+      "role": "hut",
+      "asset": "Models/FalwynPlains/Props/Camp/SM_hc_Camptent_B.hmsh",
+      "store": "wobj",
+      "position": [
+        -121.0,
+        0.28,
+        1015.0
+      ],
+      "yaw": 270.0,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x27190bd868537d7d",
+      "file": "Worlds/Development/Development/Entities/7969/2817296065988099453.wobj",
+      "written_hash": "2029760784f1d36de6f1402051194deac64c27c5"
+    },
+    {
+      "role": "table",
+      "asset": "Models/FalwynPlains/Props/Village/Table_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -123.0,
+        0.33,
+        1021.0
+      ],
+      "yaw": 0.0,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x271962c51e158111",
+      "file": "Worlds/Development/Development/Entities/7969/2817391640649761041.wobj",
+      "written_hash": "6aff731ddff5a9da5c2289b8b1277c7f97536bf3"
+    },
+    {
+      "role": "jugs",
+      "asset": "Models/FalwynPlains/Props/Village/Jug_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -121.33,
+        0.38,
+        1021.3
+      ],
+      "yaw": 276.18,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0x2719dcfe341fa613",
+      "file": "Worlds/Development/Development/Entities/7969/2817526026251249171.wobj",
+      "written_hash": "87e3f94766d8b2180eccfb72eb70756b543ed33f"
+    },
+    {
+      "role": "jugs",
+      "asset": "Models/FalwynPlains/Props/Village/Jug_03.hmsh",
+      "store": "wobj",
+      "position": [
+        -123.17,
+        0.35,
+        1022.67
+      ],
+      "yaw": 324.51,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0x27190cf6b9d4c5ba",
+      "file": "Worlds/Development/Development/Entities/7969/2817297295716173242.wobj",
+      "written_hash": "09b44d20918940055c8a459a711c8c81596e53dc"
+    },
+    {
+      "role": "cauldron",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_Cauldron_A.hmsh",
+      "store": "wobj",
+      "position": [
+        -116.0,
+        0.45,
+        1022.0
+      ],
+      "yaw": 194.91,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x271ad47575716b8e",
+      "file": "Worlds/Development/Development/Entities/7969/2817798117820296078.wobj",
+      "written_hash": "043596ae6bd5c757008ad42f42ccd92d718351e2"
+    },
+    {
+      "role": "boxes",
+      "asset": "Models/FalwynPlains/Props/Village/Flower_Box_02.hmsh",
+      "store": "wobj",
+      "position": [
+        -116.1,
+        0.41,
+        1017.75
+      ],
+      "yaw": 327.67,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x271afaa5e91e80cd",
+      "file": "Worlds/Development/Development/Entities/7969/2817840107361304781.wobj",
+      "written_hash": "e64a65df7798a2aad2ae0e78d6ab3ef9d4ede38a"
+    },
+    {
+      "role": "fence",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_Fence_03.hmsh",
+      "store": "wobj",
+      "position": [
+        -120.12,
+        0.47,
+        1025.42
+      ],
+      "yaw": 256.18,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x271a99d9a18c89a5",
+      "file": "Worlds/Development/Development/Entities/7969/2817733676870961573.wobj",
+      "written_hash": "b7a6ac55c5531d34d9062f0e681683848a6e7c7f"
+    },
+    {
+      "role": "fence",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_Fence_03.hmsh",
+      "store": "wobj",
+      "position": [
+        -117.23,
+        0.49,
+        1025.54
+      ],
+      "yaw": 3.78,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x271a1fe26255e841",
+      "file": "Worlds/Development/Development/Entities/7969/2817599574046533697.wobj",
+      "written_hash": "e6fd71b4324899f67d7e98e6759cead3b34704e6"
+    },
+    {
+      "role": "fence",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_Fence_03.hmsh",
+      "store": "wobj",
+      "position": [
+        -114.35,
+        0.55,
+        1023.63
+      ],
+      "yaw": 112.78,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x271abdfbba5e416a",
+      "file": "Worlds/Development/Development/Entities/7969/2817773405734846826.wobj",
+      "written_hash": "e99c046b787bc89e694b41c5f5ca12bb97d9fdb1"
+    },
+    {
+      "role": "herbs",
+      "asset": "Models/FalwynPlains/Plants/Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -118.31,
+        0.15,
+        1019.7
+      ],
+      "yaw": 222.41,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.91,
+      "collides": false,
+      "unique_id": "0x271a37647a1f8f69",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "ea967cb0c218575ceb465c52a74f076600d364df"
+    },
+    {
+      "role": "herbs",
+      "asset": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -113.85,
+        0.51,
+        1020.78
+      ],
+      "yaw": 128.1,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.03,
+      "collides": false,
+      "unique_id": "0x271ae121d233bb71",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "ad94d06a31e572c7d2f631e254e3e9cce6375f23"
+    },
+    {
+      "role": "herbs",
+      "asset": "Models/FalwynPlains/Plants/Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -117.08,
+        0.23,
+        1024.51
+      ],
+      "yaw": 206.77,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.85,
+      "collides": false,
+      "unique_id": "0x271a37af0d92964e",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "b5f308bb6799d539d4ce90c5f2cd616221cc1ba3"
+    },
+    {
+      "role": "herbs",
+      "asset": "Models/Crafting/SM_G_Flowers_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -114.4,
+        0.49,
+        1018.9
+      ],
+      "yaw": 104.7,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x271aabe96b066ff4",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "78875ebbc5d766897e925134b8219decc79e5177"
+    },
+    {
+      "role": "herbs",
+      "asset": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -117.59,
+        0.47,
+        1023.31
+      ],
+      "yaw": 279.44,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.89,
+      "collides": false,
+      "unique_id": "0x271a0332047e1a4f",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "f2525e68bfbc22f55ae9db769765b0e6f86dee29"
+    },
+    {
+      "role": "herbs",
+      "asset": "Models/Crafting/SM_G_Flowers_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -113.31,
+        0.54,
+        1022.08
+      ],
+      "yaw": 23.19,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x271a985c2bff60b0",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "9a952f1e2a04882d51ce2940efac5445bab34bbb"
+    },
+    {
+      "role": "herbs",
+      "asset": "Models/FalwynPlains/Plants/Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -118.02,
+        0.15,
+        1022.35
+      ],
+      "yaw": 285.5,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.04,
+      "collides": false,
+      "unique_id": "0x271a52ce5f8a994d",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "b96eba36c975a7aa19375818b9db734f5758cf93"
+    },
+    {
+      "role": "herbs",
+      "asset": "Models/Crafting/SM_G_Flowers_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -113.26,
+        0.52,
+        1019.69
+      ],
+      "yaw": 127.78,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x271af1eb498abd04",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "e38cac58aacb99bf243284ec413a142634a96be5"
+    },
+    {
+      "role": "herbs",
+      "asset": "Models/Crafting/SM_G_Flowers_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -117.75,
+        0.44,
+        1020.54
+      ],
+      "yaw": 2.69,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x271aa7037e54c130",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "abce04ada61924ca690744b665c1bf5a402f9edd"
+    },
+    {
+      "role": "herbs",
+      "asset": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -118.85,
+        0.42,
+        1020.66
+      ],
+      "yaw": 334.84,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.26,
+      "collides": false,
+      "unique_id": "0x271a8100727b4a48",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "2713ff5a90ed1e7f2cde189e3c6389825a6ef0fc"
+    },
+    {
+      "role": "bushes",
+      "asset": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -121.63,
+        0.08,
+        1008.95
+      ],
+      "yaw": 330.37,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.21,
+      "collides": false,
+      "unique_id": "0x271ab0bdb47f65a3",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "a19b09496c615c65bef1aa234de8e318e333ca59"
+    },
+    {
+      "role": "bushes",
+      "asset": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -121.13,
+        0.74,
+        1033.36
+      ],
+      "yaw": 274.75,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.26,
+      "collides": false,
+      "unique_id": "0x271a09b42e5f0c7b",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "af78bc4eb5f9fa404c72c22547c92f831a93356b"
+    },
+    {
+      "role": "bushes",
+      "asset": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -126.08,
+        -0.21,
+        1010.84
+      ],
+      "yaw": 317.88,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.14,
+      "collides": false,
+      "unique_id": "0x271ab378f32e2de1",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "b565fc7e8e533dbfaba5d22044b88a836a97c210"
+    },
+    {
+      "role": "bushes",
+      "asset": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -124.24,
+        0.15,
+        1032.82
+      ],
+      "yaw": 252.46,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.97,
+      "collides": false,
+      "unique_id": "0x271a497b6f379b81",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "03a2d2c801f7d75a3e87139716f80bbb7d370f75"
+    },
+    {
+      "role": "stone",
+      "asset": "Models/Stones/SM_stone_06.hmsh",
+      "store": "wobj",
+      "position": [
+        -116.49,
+        -0.39,
+        1032.16
+      ],
+      "yaw": 141.7,
+      "tilt": [
+        -0.93,
+        2.21
+      ],
+      "scale": 0.35,
+      "collides": true,
+      "unique_id": "0x271aae91a32dff46",
+      "file": "Worlds/Development/Development/Entities/7969/2817756457404858182.wobj",
+      "written_hash": "a2aaa8a2e57d025158d88da34d19d2b29b9f3ba8"
+    }
+  ],
+  "gaps": [
+    {
+      "role": "boxes",
+      "kind": "space",
+      "wanted": 2,
+      "placed": 1
+    }
+  ],
+  "notes": [
+    "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches."
+  ],
+  "checks": {
+    "placement": [
+      {
+        "key": "prop_on_road|20261208-backwater_herbwife-1:21",
+        "rule": "prop_on_road",
+        "severity": "warning",
+        "subject": "20261208-backwater_herbwife-1:21",
+        "message": "Tree_Bush_01.hmsh at (-126.1, 1010.8): stands on or next to a road",
+        "x": -126.08,
+        "z": 1010.84
+      }
+    ],
+    "walkability": [],
+    "items_hash": "3de954551fa2b20ef0a8db2ba71eb6a462742097"
+  },
+  "status": "applied",
+  "backups": [
+    "generated/world/passes/20261208-backwater_herbwife-1/backup/7969.hfol"
+  ],
+  "created_files": [],
+  "applied": "2026-12-08T21:22:12",
+  "nav": {
+    "path": "generated/world/nav"
+  }
+}

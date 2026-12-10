@@ -1,0 +1,144 @@
+{
+ "version": 1,
+ "name": "old_stone_ring",
+ "description": "An old stone ring half sunk in ferns: weathered standing stones round a hollow, smaller fallen stones, ferns everywhere.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [
+  "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches.",
+  "SM_StandingStone_* are the rune stones without the glow: glowing rune stones mean binding stones in this world."
+ ],
+ "roles": [
+  {
+   "name": "stones",
+   "query": {
+    "assets": [
+     "Models/Dreamscape/Stones/SM_StandingStone_01.hmsh",
+     "Models/Dreamscape/Stones/SM_StandingStone_02.hmsh"
+    ]
+   },
+   "count": [
+    6,
+    7
+   ],
+   "spacing": 3.5,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 5.5,
+    "r2": 6.5
+   },
+   "scale": [
+    0.42,
+    0.55
+   ]
+  },
+  {
+   "name": "fallen",
+   "query": {
+    "assets": [
+     "Models/Dreamscape/Stones/SM_RockMedium_01.hmsh",
+     "Models/Dreamscape/Stones/SM_RockSmall_01.hmsh",
+     "Models/Dreamscape/Stones/SM_RockSmall_03.hmsh"
+    ]
+   },
+   "count": [
+    3,
+    4
+   ],
+   "spacing": 2,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 3,
+    "r2": 9
+   }
+  },
+  {
+   "name": "ferns",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Grass_02.hmsh",
+     "Models/FalwynPlains/Plants/Grass_03.hmsh"
+    ]
+   },
+   "count": [
+    16,
+    22
+   ],
+   "spacing": 1.2,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 2,
+    "r2": 14
+   }
+  },
+  {
+   "name": "bushes",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Bush_01.hmsh",
+     "Models/FalwynPlains/Plants/Bush_02.hmsh",
+     "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    3
+   ],
+   "spacing": 3,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 10,
+    "r2": 16
+   }
+  },
+  {
+   "name": "mossy",
+   "query": {
+    "assets": [
+     "Models/Stones/SM_stone_06.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 10,
+    "r2": 15
+   },
+   "scale": [
+    0.35,
+    0.5
+   ]
+  },
+  {
+   "name": "trees",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Trees/Tree_02.hmsh",
+     "Models/FalwynPlains/Trees/Tree_03.hmsh",
+     "Models/FalwynPlains/Trees/Tree_04.hmsh",
+     "Models/FalwynPlains/Trees/Tree_05.hmsh"
+    ]
+   },
+   "count": [
+    3,
+    5
+   ],
+   "spacing": 6,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 13,
+    "r2": 19
+   }
+  }
+ ]
+}

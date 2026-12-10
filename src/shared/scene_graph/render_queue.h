@@ -179,6 +179,16 @@ namespace mmo
 
 		void AddRenderable(Renderable& renderable, uint16 priority);
 
+		/// @brief Adds a surface whose material samples the scene colour copy (water).
+		/// @details Such a surface paints the opaque scene behind it into its own pixels, so it has
+		///          to be drawn before everything else in its group, whatever the priorities: drawn
+		///          after a particle it would paint over the particle.
+		void AddSceneColorSampler(Renderable& renderable);
+
+		/// @brief Gets the surfaces added by AddSceneColorSampler. They are drawn before the
+		///        priority groups.
+		[[nodiscard]] const QueuedRenderableCollection& GetSceneColorSamplers() const { return m_sceneColorSamplers; }
+
 		uint32 GetGroupId() const { return m_groupId; }
 
 		PriorityMap::iterator begin() { return m_priorityGroups.begin(); }
@@ -188,6 +198,7 @@ namespace mmo
 		uint32 m_groupId;
 		RenderQueue& m_queue;
 		PriorityMap m_priorityGroups;
+		QueuedRenderableCollection m_sceneColorSamplers;
 	};
 
 	class RenderQueue

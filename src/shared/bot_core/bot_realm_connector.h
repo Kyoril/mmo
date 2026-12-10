@@ -267,6 +267,10 @@ namespace mmo
 		/// @brief Emitted for every player or system chat line the realm delivers.
 		signal<void(const BotChatMessage&)> ChatMessageReceived;
 
+		/// @brief Emitted for every line a creature says, yells or emotes within earshot. Kept apart
+		/// from ChatMessageReceived, whose listeners answer people talking to the bot.
+		signal<void(const BotChatMessage&)> UnitChatReceived;
+
 		/// @brief Emitted when the answer to a QueryName call arrives.
 		/// @param guid The character guid that was queried.
 		/// @param name The character name.
@@ -360,6 +364,13 @@ namespace mmo
 		/// A transfer to another map was acknowledged and the new world node is not ready for the
 		/// bot's movement yet; VerifyNewWorld waits for that, with where the transfer goes.
 		bool m_awaitingWorldSpawn { false };
+
+		/// LoginVerifyWorld arrived, so the realm forwards the bot's packets to the world node.
+		bool m_worldEntryVerified { false };
+
+		/// A cutscene to skip once the world entry is verified; the intro of a new character is
+		/// announced before that.
+		std::optional<uint32> m_deferredCutsceneSkip;
 
 		std::unordered_set<uint32> m_proficiencies;
 		std::function<MovementInfo()> m_liveMovement;

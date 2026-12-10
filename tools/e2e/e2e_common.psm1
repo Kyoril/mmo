@@ -212,13 +212,17 @@ function Wait-LogContains
 		[Parameter(Mandatory)] [string]$PathGlob,
 		[Parameter(Mandatory)] [string]$Pattern,
 		[int]$TimeoutSec = 30,
-		[string]$Description = $Pattern
+		[string]$Description = $Pattern,
+		# Only files written at or after this time count: a log from an earlier run that holds the
+		# pattern must not report a server ready that is still loading.
+		[datetime]$NewerThan = [datetime]::MinValue
 	)
 
 	$deadline = (Get-Date).AddSeconds($TimeoutSec)
 	while ((Get-Date) -lt $deadline)
 	{
-		$files = Get-ChildItem -Path $PathGlob -File -ErrorAction SilentlyContinue
+		$files = Get-ChildItem -Path $PathGlob -File -ErrorAction SilentlyContinue |
+			Where-Object { $_.LastWriteTime -ge $NewerThan }
 		foreach ($file in $files)
 		{
 			if (Select-String -Path $file.FullName -Pattern $Pattern -SimpleMatch -Quiet -ErrorAction SilentlyContinue)

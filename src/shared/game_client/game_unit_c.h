@@ -1001,6 +1001,19 @@ namespace mmo
 
 		void SetUnitNameVisible(bool show);
 
+		/// Whether the unit's name text (shown while it is selected) should currently be displayed.
+		[[nodiscard]] bool IsUnitNameVisible() const;
+
+		/// The unit's name text, one line per entry (name, then subtitle or guild).
+		[[nodiscard]] const String &GetUnitNameText() const;
+
+		/// The reaction color of the unit's name text.
+		[[nodiscard]] Color GetUnitNameColor() const;
+
+		/// Gets the world position the bottom of the name text is anchored at (above the head).
+		/// @returns false if the unit has no name anchor (no scene objects).
+		bool GetUnitNameWorldPosition(Vector3 &position) const;
+
 		UnitMovement *GetUnitMovement() const
 		{
 			ASSERT(m_unitMovement);

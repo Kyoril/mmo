@@ -1,0 +1,118 @@
+{
+ "version": 1,
+ "name": "wayside_pasture",
+ "description": "A shepherd's pasture corner by the trail: a run of fence, a haystack and a water trough.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [
+  "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches."
+ ],
+ "roles": [
+  {
+   "name": "fence",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
+     "Models/FalwynPlains/Props/WoodProps/SM_Fence_04.hmsh"
+    ]
+   },
+   "count": [
+    4,
+    5
+   ],
+   "spacing": 3.0,
+   "store": "wobj",
+   "rule": {
+    "type": "cluster",
+    "radius_fraction": 0.2,
+    "spread": 6
+   }
+  },
+  {
+   "name": "hay",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Haystack_A.hmsh",
+     "Models/FalwynPlains/Props/Furniture/SM_hc_HayStack.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 3,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fence",
+    "distance": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "name": "trough",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Drinker.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fence",
+    "distance": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "name": "bush",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Bush_01.hmsh",
+     "Models/FalwynPlains/Plants/Bush_02.hmsh",
+     "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 3,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 6,
+    "r2": 10
+   }
+  },
+  {
+   "name": "flowers",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Flower_01.hmsh",
+     "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh"
+    ]
+   },
+   "count": [
+    6,
+    10
+   ],
+   "spacing": 1.2,
+   "store": "hfol",
+   "rule": {
+    "type": "cluster",
+    "radius_fraction": 0.6,
+    "spread": 5
+   }
+  }
+ ]
+}

@@ -1,0 +1,257 @@
+{
+ "version": 1,
+ "name": "hunters_lodge",
+ "description": "A hunter's lodge under pines: a small hut, a fire with a log seat, a hide rail (no drying rack asset yet), a practice target, crates and a chest.",
+ "entry": "anchor",
+ "clear": [],
+ "notes": [
+  "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches.",
+  "Building_Part_* are kit modules, not buildings: the hunter camps in a tent."
+ ],
+ "roles": [
+  {
+   "name": "lodge",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Camp/SM_hc_Camptent_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     0,
+     -4
+    ]
+   },
+   "yaw": [
+    180,
+    180
+   ]
+  },
+  {
+   "name": "fire",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Camp/SM_hc_CampFire_A.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     0,
+     4
+    ]
+   }
+  },
+  {
+   "name": "seat",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_log_01.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 2,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fire",
+    "distance": [
+     2.2,
+     3.2
+    ]
+   }
+  },
+  {
+   "name": "rail",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Furniture/SM_hc_horseStand.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "at_anchor",
+    "offset": [
+     5,
+     1
+    ]
+   },
+   "yaw": [
+    90,
+    90
+   ]
+  },
+  {
+   "name": "target",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/Camp/SM_hc_Target_C.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "fire",
+    "distance": [
+     9,
+     12
+    ]
+   }
+  },
+  {
+   "name": "crates",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
+     "Models/FalwynPlains/Props/Furniture/SM_hc_Chest.hmsh"
+    ]
+   },
+   "count": [
+    2,
+    3
+   ],
+   "spacing": 1.2,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "lodge",
+    "distance": [
+     3,
+     4.5
+    ]
+   }
+  },
+  {
+   "name": "barrel",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "near_role",
+    "role": "lodge",
+    "distance": [
+     3,
+     4.5
+    ]
+   }
+  },
+  {
+   "name": "ferns",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Plants/Grass_02.hmsh",
+     "Models/FalwynPlains/Plants/Grass_03.hmsh"
+    ]
+   },
+   "count": [
+    6,
+    9
+   ],
+   "spacing": 2,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 8,
+    "r2": 20
+   }
+  },
+  {
+   "name": "trees",
+   "query": {
+    "assets": [
+     "Models/FalwynPlains/Trees/Tree_04.hmsh",
+     "Models/FalwynPlains/Trees/Tree_05.hmsh"
+    ]
+   },
+   "count": [
+    5,
+    7
+   ],
+   "spacing": 6,
+   "store": "hfol",
+   "rule": {
+    "type": "ring",
+    "r1": 11,
+    "r2": 22
+   }
+  },
+  {
+   "name": "stone",
+   "query": {
+    "assets": [
+     "Models/Stones/SM_stone_06.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    1
+   ],
+   "spacing": 0,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 9,
+    "r2": 16
+   },
+   "scale": [
+    0.3,
+    0.45
+   ]
+  },
+  {
+   "name": "branches",
+   "query": {
+    "assets": [
+     "Models/Swamp/SM_branch_01.hmsh",
+     "Models/Swamp/SM_branch_02.hmsh",
+     "Models/Swamp/SM_branch_03.hmsh"
+    ]
+   },
+   "count": [
+    1,
+    2
+   ],
+   "spacing": 3,
+   "store": "wobj",
+   "rule": {
+    "type": "ring",
+    "r1": 8,
+    "r2": 18
+   }
+  }
+ ]
+}

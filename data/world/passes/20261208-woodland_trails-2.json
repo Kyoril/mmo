@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "pass_id": "20261208-woodland_trails-2",
+  "map": 0,
+  "world": "Development",
+  "poi": "woodland_trails",
+  "template": "wayside_signpost",
+  "seed": 1,
+  "anchor": [
+    -222.0,
+    706.0
+  ],
+  "keep_away": [],
+  "entry": [
+    -222.0,
+    706.0
+  ],
+  "created": "2026-12-08T18:12:49",
+  "world_fingerprint": "94312f9afb244be9de2fd3df91396c94e2a29bea",
+  "items": [
+    {
+      "role": "sign",
+      "asset": "Models/FalwynPlains/Props/Village/Signboard_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -222.0,
+        15.33,
+        706.0
+      ],
+      "yaw": 250.0,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0xc3642b59f9c3ee85",
+      "file": "Worlds/Development/Development/Entities/7969/14079426000509464197.wobj",
+      "written_hash": "438c42fdcb84f5b69a021869f1543b71a0a49a21"
+    },
+    {
+      "role": "lantern",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_B.hmsh",
+      "store": "wobj",
+      "position": [
+        -220.5,
+        14.56,
+        707.5
+      ],
+      "yaw": 0.0,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0xc3645a50cd011678",
+      "file": "Worlds/Development/Development/Entities/7969/14079477638150297208.wobj",
+      "written_hash": "693d39484a3f313eba4f9212d65ea7966813c2f5"
+    },
+    {
+      "role": "bench",
+      "asset": "Models/FalwynPlains/Props/Village/Bench_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -224.0,
+        13.98,
+        708.5
+      ],
+      "yaw": 160.0,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0xc36492d4afb5c6b4",
+      "file": "Worlds/Development/Development/Entities/7969/14079539777245660852.wobj",
+      "written_hash": "b144f78bbc307f05dbc03a434c5914347b04519e"
+    },
+    {
+      "role": "bush",
+      "asset": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -226.92,
+        13.09,
+        702.06
+      ],
+      "yaw": 259.75,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0xc365e575837896e4",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "96153a5f45caace147760cf8bdd77a16b4c778e2"
+    },
+    {
+      "role": "bush",
+      "asset": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "store": "hfol",
+      "position": [
+        -221.09,
+        14.87,
+        712.78
+      ],
+      "yaw": 9.16,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.82,
+      "collides": false,
+      "unique_id": "0xc36537c6e9dbfe37",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "daa5091d4516fd05e1e131c57f2edafb6eb30a11"
+    },
+    {
+      "role": "stone",
+      "asset": "Models/Stones/SM_stone_06.hmsh",
+      "store": "wobj",
+      "position": [
+        -228.2,
+        12.01,
+        704.91
+      ],
+      "yaw": 124.45,
+      "tilt": [
+        -1.84,
+        12.54
+      ],
+      "scale": 0.26,
+      "collides": true,
+      "unique_id": "0xc364643af14e9888",
+      "file": "Worlds/Development/Development/Entities/7969/14079488539386353800.wobj",
+      "written_hash": "086643fbfaf491ac55d3aa46b76448a64b2652fe"
+    }
+  ],
+  "gaps": [],
+  "notes": [
+    "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches."
+  ],
+  "checks": {
+    "placement": [],
+    "walkability": [],
+    "items_hash": "6f56a43a68f8f50a9f3642c5ebd28c1711c15c31"
+  },
+  "status": "applied",
+  "backups": [
+    "generated/world/passes/20261208-woodland_trails-2/backup/7969.hfol"
+  ],
+  "created_files": [],
+  "applied": "2026-12-08T19:00:52",
+  "nav": {
+    "path": "generated/world/nav"
+  }
+}

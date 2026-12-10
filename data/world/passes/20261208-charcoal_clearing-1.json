@@ -1,0 +1,1064 @@
+{
+  "version": 1,
+  "pass_id": "20261208-charcoal_clearing-1",
+  "map": 0,
+  "world": "Development",
+  "poi": "charcoal_clearing",
+  "template": "charcoal_clearing",
+  "seed": 1,
+  "anchor": [
+    -195.0,
+    815.0
+  ],
+  "keep_away": [],
+  "entry": [
+    -195.0,
+    815.0
+  ],
+  "created": "2026-12-08T18:06:23",
+  "world_fingerprint": "4ebb2c5e82bc558286ec3d40e938d2414677e4c9",
+  "items": [
+    {
+      "role": "fire",
+      "asset": "Models/FalwynPlains/Props/Camp/SM_hc_CampFire_A.hmsh",
+      "store": "wobj",
+      "position": [
+        -195.0,
+        22.7,
+        815.0
+      ],
+      "yaw": 178.36,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0x75c2674d6f5ae3a9",
+      "file": "Worlds/Development/Development/Entities/7969/8485458230197805993.wobj",
+      "written_hash": "2239af275dfe34051e5aed578f9fcf06dde1fb91"
+    },
+    {
+      "role": "coal",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_Coal.hmsh",
+      "store": "wobj",
+      "position": [
+        -200.31,
+        22.45,
+        807.54
+      ],
+      "yaw": 321.59,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.99,
+      "collides": false,
+      "unique_id": "0x75c21fdcde1ac41b",
+      "file": "Worlds/Development/Development/Entities/7969/8485379681398998043.wobj",
+      "written_hash": "cde75dddf6def615df67e35aca093220746c384a"
+    },
+    {
+      "role": "coal",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_Coal.hmsh",
+      "store": "wobj",
+      "position": [
+        -203.25,
+        22.17,
+        818.71
+      ],
+      "yaw": 95.88,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 2.16,
+      "collides": false,
+      "unique_id": "0x75c2af2987d2b7c6",
+      "file": "Worlds/Development/Development/Entities/7969/8485537240826689478.wobj",
+      "written_hash": "4571d9af9d61bef59699675411a4a16883cae4da"
+    },
+    {
+      "role": "coal",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_Coal.hmsh",
+      "store": "wobj",
+      "position": [
+        -200.39,
+        22.56,
+        811.53
+      ],
+      "yaw": 9.16,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.62,
+      "collides": false,
+      "unique_id": "0x75c2177f00da9417",
+      "file": "Worlds/Development/Development/Entities/7969/8485370482162045975.wobj",
+      "written_hash": "3d681f34a6ebdbe0e1df86ea8f85d26a398c5d1d"
+    },
+    {
+      "role": "coal",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_Coal.hmsh",
+      "store": "wobj",
+      "position": [
+        -188.02,
+        21.79,
+        812.19
+      ],
+      "yaw": 261.31,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 2.38,
+      "collides": false,
+      "unique_id": "0x75c21be0c817604a",
+      "file": "Worlds/Development/Development/Entities/7969/8485375300163035210.wobj",
+      "written_hash": "66933040373070cc68ffa01c0012d185df787522"
+    },
+    {
+      "role": "logs",
+      "asset": "Models/Swamp/SM_log_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -193.74,
+        23.21,
+        811.91
+      ],
+      "yaw": 211.53,
+      "tilt": [
+        0.89,
+        -1.17
+      ],
+      "scale": 0.95,
+      "collides": true,
+      "unique_id": "0x75c214840767516e",
+      "file": "Worlds/Development/Development/Entities/7969/8485367205211885934.wobj",
+      "written_hash": "107e886c511d647ea9dc91bfae56806c6cde0fe3"
+    },
+    {
+      "role": "logs",
+      "asset": "Models/Swamp/SM_log_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -185.45,
+        23.48,
+        808.47
+      ],
+      "yaw": 267.74,
+      "tilt": [
+        4.45,
+        9.22
+      ],
+      "scale": 1.04,
+      "collides": true,
+      "unique_id": "0x75c2b1621cf71134",
+      "file": "Worlds/Development/Development/Entities/7969/8485539682870300980.wobj",
+      "written_hash": "14dca60daf64004a4130e902b84e4aa42fb30ec4"
+    },
+    {
+      "role": "logs",
+      "asset": "Models/Swamp/SM_log_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -191.04,
+        23.05,
+        813.99
+      ],
+      "yaw": 238.95,
+      "tilt": [
+        1.1,
+        -1.62
+      ],
+      "scale": 0.84,
+      "collides": true,
+      "unique_id": "0x75c22286fa626b6a",
+      "file": "Worlds/Development/Development/Entities/7969/8485382611041151850.wobj",
+      "written_hash": "f2bc8a2904afdfb17a78d736e82c9a69f97156f8"
+    },
+    {
+      "role": "logs",
+      "asset": "Models/Swamp/SM_log_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -183.1,
+        23.3,
+        813.57
+      ],
+      "yaw": 60.69,
+      "tilt": [
+        5.34,
+        9.13
+      ],
+      "scale": 1.12,
+      "collides": true,
+      "unique_id": "0x75c2170c2ef965a7",
+      "file": "Worlds/Development/Development/Entities/7969/8485369989014578599.wobj",
+      "written_hash": "5ed725fccfc28ad63a304f4e282473d889be7e6c"
+    },
+    {
+      "role": "logs",
+      "asset": "Models/Swamp/SM_log_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -207.9,
+        23.71,
+        818.16
+      ],
+      "yaw": 173.2,
+      "tilt": [
+        1.3,
+        -3.49
+      ],
+      "scale": 1.27,
+      "collides": true,
+      "unique_id": "0x75c22e4d9f8e35f9",
+      "file": "Worlds/Development/Development/Entities/7969/8485395558843692537.wobj",
+      "written_hash": "062274f3e8c0e6f6483d0a8b2bf4a6409de82e38"
+    },
+    {
+      "role": "logs",
+      "asset": "Models/Swamp/SM_log_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -191.54,
+        23.16,
+        811.17
+      ],
+      "yaw": 233.46,
+      "tilt": [
+        0.79,
+        -1.45
+      ],
+      "scale": 0.91,
+      "collides": true,
+      "unique_id": "0x75c3534a5455c6d3",
+      "file": "Worlds/Development/Development/Entities/7969/8485717701603739347.wobj",
+      "written_hash": "b10e973bd87d2cf67387c00b19126c2670004013"
+    },
+    {
+      "role": "stumps",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_WoodcutterStump.hmsh",
+      "store": "wobj",
+      "position": [
+        -193.89,
+        22.86,
+        809.96
+      ],
+      "yaw": 107.5,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x75c3905a4655a901",
+      "file": "Worlds/Development/Development/Entities/7969/8485784840297621761.wobj",
+      "written_hash": "69147fe8698ef527b5ce0461d95eee96071f912a"
+    },
+    {
+      "role": "stumps",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_WoodcutterStump.hmsh",
+      "store": "wobj",
+      "position": [
+        -188.85,
+        22.78,
+        806.78
+      ],
+      "yaw": 337.66,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x75c30273772c5094",
+      "file": "Worlds/Development/Development/Entities/7969/8485628817840033940.wobj",
+      "written_hash": "75a1332a92b5ab8a8f3bb86b61b05de3fdc6b54f"
+    },
+    {
+      "role": "cart",
+      "asset": "Models/FalwynPlains/Props/Furniture/SM_hc_Wagon.hmsh",
+      "store": "wobj",
+      "position": [
+        -193.75,
+        22.77,
+        803.94
+      ],
+      "yaw": 30.48,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x75c33e69a0ef96a9",
+      "file": "Worlds/Development/Development/Entities/7969/8485694746288690857.wobj",
+      "written_hash": "8aad92eda355719939663e39b979daa3f3a9b3c6"
+    },
+    {
+      "role": "tent",
+      "asset": "Models/FalwynPlains/Props/Camp/SM_hc_Camptent_A.hmsh",
+      "store": "wobj",
+      "position": [
+        -192.5,
+        22.43,
+        821.08
+      ],
+      "yaw": 162.33,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x75c31c8be072206b",
+      "file": "Worlds/Development/Development/Entities/7969/8485657509987754091.wobj",
+      "written_hash": "9582e777b7d486ad90ff155092d09f83b7262240"
+    },
+    {
+      "role": "seat",
+      "asset": "Models/Swamp/SM_log_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -192.21,
+        23.24,
+        815.48
+      ],
+      "yaw": 115.29,
+      "tilt": [
+        1.13,
+        -1.36
+      ],
+      "scale": 1.16,
+      "collides": true,
+      "unique_id": "0x75c32535bc4ef1f9",
+      "file": "Worlds/Development/Development/Entities/7969/8485667035618931193.wobj",
+      "written_hash": "35f994ab9b7dde25f596ff305471602ed0f51188"
+    },
+    {
+      "role": "barrels",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+      "store": "wobj",
+      "position": [
+        -192.5,
+        22.48,
+        824.26
+      ],
+      "yaw": 93.27,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x75c33894209d1c0c",
+      "file": "Worlds/Development/Development/Entities/7969/8485688331749628940.wobj",
+      "written_hash": "c2ef779785b01bb4c14500a167ec8a01f0c503ed"
+    },
+    {
+      "role": "barrels",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+      "store": "wobj",
+      "position": [
+        -193.55,
+        22.52,
+        823.96
+      ],
+      "yaw": 74.43,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x75c3dd3c95e46bb0",
+      "file": "Worlds/Development/Development/Entities/7969/8485869375178697648.wobj",
+      "written_hash": "053ecb49aeede31d6ec7d759bcdfe36200fe9c4f"
+    },
+    {
+      "role": "crates",
+      "asset": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
+      "store": "wobj",
+      "position": [
+        -192.48,
+        22.77,
+        801.29
+      ],
+      "yaw": 155.75,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": true,
+      "unique_id": "0x75c367b55055f430",
+      "file": "Worlds/Development/Development/Entities/7969/8485740151330698288.wobj",
+      "written_hash": "a82184de01d358afa8885d4345cdbea1b3a59fda"
+    },
+    {
+      "role": "dead_tree",
+      "asset": "Models/Swamp/SM_dry_tree_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -175.07,
+        22.95,
+        821.28
+      ],
+      "yaw": 23.19,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.9,
+      "collides": true,
+      "unique_id": "0x75c3810e403b3d2d",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "f5b00e0527373929f9d888ef5e27d4e683a401d7"
+    },
+    {
+      "role": "ferns",
+      "asset": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "store": "hfol",
+      "position": [
+        -186.91,
+        22.92,
+        793.91
+      ],
+      "yaw": 163.19,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.23,
+      "collides": false,
+      "unique_id": "0x75c3bf0a9e17d656",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "d183519f0044788d9a5114344c630b90bd8e7ec6"
+    },
+    {
+      "role": "ferns",
+      "asset": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "store": "hfol",
+      "position": [
+        -210.91,
+        23.03,
+        827.23
+      ],
+      "yaw": 285.5,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.04,
+      "collides": false,
+      "unique_id": "0x75c3c8f38cbc06d5",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "86866a5436d9a4cb54262d8a9ebf84790cbef3b1"
+    },
+    {
+      "role": "ferns",
+      "asset": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "store": "hfol",
+      "position": [
+        -169.73,
+        22.51,
+        803.62
+      ],
+      "yaw": 127.78,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.83,
+      "collides": false,
+      "unique_id": "0x75c309537003f8bb",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "b1c8c5f67bb4958f11d4129264808328792af3d4"
+    },
+    {
+      "role": "ferns",
+      "asset": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "store": "hfol",
+      "position": [
+        -183.7,
+        22.05,
+        828.36
+      ],
+      "yaw": 99.69,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.29,
+      "collides": false,
+      "unique_id": "0x75c372fe4a1b579b",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "c9f841139c600c1e8db4ad812d34e0e700397317"
+    },
+    {
+      "role": "ferns",
+      "asset": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "store": "hfol",
+      "position": [
+        -211.62,
+        23.59,
+        807.92
+      ],
+      "yaw": 2.69,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.92,
+      "collides": false,
+      "unique_id": "0x75c3df354a00b632",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "9b5cdbf9b0766a59b5e9bcc0c6b1d0d59ef54c55"
+    },
+    {
+      "role": "ferns",
+      "asset": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "store": "hfol",
+      "position": [
+        -216.65,
+        23.91,
+        811.05
+      ],
+      "yaw": 230.08,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.27,
+      "collides": false,
+      "unique_id": "0x75c32c0a77fe6869",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "eae7d0321805e675243004f39e340fd68f8d14ed"
+    },
+    {
+      "role": "ferns",
+      "asset": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "store": "hfol",
+      "position": [
+        -192.0,
+        22.19,
+        834.53
+      ],
+      "yaw": 256.62,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.28,
+      "collides": false,
+      "unique_id": "0x75c3710300d5c0e2",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "9a58e17e8c01a2b7feac71b2a07af8ce7dcfbaf7"
+    },
+    {
+      "role": "ferns",
+      "asset": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "store": "hfol",
+      "position": [
+        -207.12,
+        22.41,
+        834.94
+      ],
+      "yaw": 79.01,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.29,
+      "collides": false,
+      "unique_id": "0x75c3d99b2054bc4c",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "baf4ca86835ddb3332d9cb17b9c5094eccc037f1"
+    },
+    {
+      "role": "ferns",
+      "asset": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "store": "hfol",
+      "position": [
+        -172.83,
+        22.21,
+        803.1
+      ],
+      "yaw": 275.77,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.88,
+      "collides": false,
+      "unique_id": "0x75c3f9c2c3b95184",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "41a84ab1d5ffe5daca82d68ea3a29d0570ab0ada"
+    },
+    {
+      "role": "trees",
+      "asset": "Models/FalwynPlains/Trees/Tree_05.hmsh",
+      "store": "hfol",
+      "position": [
+        -205.19,
+        21.99,
+        839.92
+      ],
+      "yaw": 252.46,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.87,
+      "collides": true,
+      "unique_id": "0x75c3c336ac25d7c4",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "e6914b8bd0c715e0be7cee5ce0a79877d80341ed"
+    },
+    {
+      "role": "trees",
+      "asset": "Models/FalwynPlains/Trees/Tree_04.hmsh",
+      "store": "hfol",
+      "position": [
+        -215.34,
+        23.5,
+        819.58
+      ],
+      "yaw": 345.63,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.2,
+      "collides": true,
+      "unique_id": "0x75c3a7ebc2a55dc4",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "12c3e7cdc6433aea72772dea1c44e9b80237b66e"
+    },
+    {
+      "role": "trees",
+      "asset": "Models/FalwynPlains/Trees/Tree_05.hmsh",
+      "store": "hfol",
+      "position": [
+        -214.62,
+        23.77,
+        805.58
+      ],
+      "yaw": 339.01,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.99,
+      "collides": true,
+      "unique_id": "0x75c3c64e060b2f13",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "bcb62b7aa5a88622f25271f0103670fa56a8c25d"
+    },
+    {
+      "role": "trees",
+      "asset": "Models/FalwynPlains/Trees/Tree_05.hmsh",
+      "store": "hfol",
+      "position": [
+        -200.28,
+        22.5,
+        787.68
+      ],
+      "yaw": 258.18,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.11,
+      "collides": true,
+      "unique_id": "0x75c3f8c5d28a2267",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "632940980c325dc521f11e0595459cca260bd45b"
+    },
+    {
+      "role": "stones",
+      "asset": "Models/Stones/SM_stone_06.hmsh",
+      "store": "wobj",
+      "position": [
+        -191.09,
+        21.72,
+        791.06
+      ],
+      "yaw": 332.75,
+      "tilt": [
+        -1.36,
+        9.56
+      ],
+      "scale": 0.39,
+      "collides": true,
+      "unique_id": "0x75c339264c8186fb",
+      "file": "Worlds/Development/Development/Entities/7969/8485688959551244027.wobj",
+      "written_hash": "f8c7d15451cc02438b0fd8525fdd4fea2c3d1249"
+    },
+    {
+      "role": "stones",
+      "asset": "Models/Stones/SM_stone_06.hmsh",
+      "store": "wobj",
+      "position": [
+        -176.11,
+        19.97,
+        811.54
+      ],
+      "yaw": 327.63,
+      "tilt": [
+        7.69,
+        -36.07
+      ],
+      "scale": 0.38,
+      "collides": true,
+      "unique_id": "0x75c35f8244c6b2f6",
+      "file": "Worlds/Development/Development/Entities/7969/8485731136000406262.wobj",
+      "written_hash": "0998f040d5d115eeb3c5aa0df8bc92f12b3fca51"
+    },
+    {
+      "role": "branches",
+      "asset": "Models/Swamp/SM_branch_01.hmsh",
+      "store": "wobj",
+      "position": [
+        -179.07,
+        22.46,
+        831.2
+      ],
+      "yaw": 216.24,
+      "tilt": [
+        3.81,
+        4.55
+      ],
+      "scale": 0.87,
+      "collides": true,
+      "unique_id": "0x75c3f0d711df0f65",
+      "file": "Worlds/Development/Development/Entities/7969/8485890929404612453.wobj",
+      "written_hash": "bc7d00c48c2e41f49bf2b432643799e99399984a"
+    },
+    {
+      "role": "branches",
+      "asset": "Models/Swamp/SM_branch_02.hmsh",
+      "store": "wobj",
+      "position": [
+        -204.77,
+        23.37,
+        821.35
+      ],
+      "yaw": 136.39,
+      "tilt": [
+        2.03,
+        -1.99
+      ],
+      "scale": 0.97,
+      "collides": true,
+      "unique_id": "0x75c3f023e5afbf30",
+      "file": "Worlds/Development/Development/Entities/7969/8485890159864168240.wobj",
+      "written_hash": "6576b15dfdec3c01010d2ac928087b9e6cfbf995"
+    },
+    {
+      "role": "branches",
+      "asset": "Models/Swamp/SM_branch_03.hmsh",
+      "store": "wobj",
+      "position": [
+        -216.83,
+        24.29,
+        806.46
+      ],
+      "yaw": 7.57,
+      "tilt": [
+        0.45,
+        -0.26
+      ],
+      "scale": 1.06,
+      "collides": true,
+      "unique_id": "0x75c313982fcadbb4",
+      "file": "Worlds/Development/Development/Entities/7969/8485647667253926836.wobj",
+      "written_hash": "a9d0356e22697a9958dad870648ca90cc44e5c03"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/FalwynPlains/Plants/Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -193.49,
+        22.11,
+        829.19
+      ],
+      "yaw": 210.87,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.94,
+      "collides": false,
+      "unique_id": "0x75c30d7f39fc71a6",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "bb741fc557a6fedc90c5632c8f48b4eb26431545"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/FalwynPlains/Plants/Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -194.41,
+        22.04,
+        831.62
+      ],
+      "yaw": 176.69,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.07,
+      "collides": false,
+      "unique_id": "0x75c313309221b287",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "5527679da6df199fb3f24c8df1f7d5ce79ea36d1"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -191.69,
+        22.48,
+        824.03
+      ],
+      "yaw": 291.8,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.9,
+      "collides": false,
+      "unique_id": "0x75c3d4b37ede1bec",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "7f84034d3db61f703a99ed3b9dbabb052d5a7658"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/FalwynPlains/Plants/Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -193.75,
+        22.14,
+        827.05
+      ],
+      "yaw": 347.38,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.07,
+      "collides": false,
+      "unique_id": "0x75c3f3513b287c2b",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "99a133bade405985f716850c0362e9854a7a9cbb"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -191.37,
+        22.29,
+        830.46
+      ],
+      "yaw": 143.78,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 0.95,
+      "collides": false,
+      "unique_id": "0x75c398fac11831a8",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "d857fcc373e970ef7409bc3a5ab853620621960d"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -197.15,
+        22.49,
+        830.0
+      ],
+      "yaw": 260.02,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.12,
+      "collides": false,
+      "unique_id": "0x75c345e1a32b0734",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "625ff4752ed8c766ea723c5c6696200f2284aa39"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/FalwynPlains/Plants/Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -194.7,
+        22.2,
+        823.23
+      ],
+      "yaw": 166.17,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.29,
+      "collides": false,
+      "unique_id": "0x75c3c4f011e1b9fa",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "0c271a766b130c95d0aed26c203e341c22edeeac"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/FalwynPlains/Plants/Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -195.47,
+        22.21,
+        825.55
+      ],
+      "yaw": 208.56,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.14,
+      "collides": false,
+      "unique_id": "0x75c3b26ee1c2436c",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "a886ccf85b58bbc2908e18c95f1fb2fbc7206dd3"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/FalwynPlains/Plants/Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -191.54,
+        22.09,
+        826.95
+      ],
+      "yaw": 268.48,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.05,
+      "collides": false,
+      "unique_id": "0x75c35cbaa64c79a1",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "0f4d6ff45b42e3d689abf907a173238f26b3381f"
+    },
+    {
+      "role": "flowers",
+      "asset": "Models/FalwynPlains/Plants/Flower_01.hmsh",
+      "store": "hfol",
+      "position": [
+        -196.95,
+        22.35,
+        824.38
+      ],
+      "yaw": 226.53,
+      "tilt": [
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "collides": false,
+      "unique_id": "0x75c3619599b7f1b1",
+      "file": "Worlds/Development/Development/Foliage/7969.hfol",
+      "written_hash": "8bdade5f858264cb083f2ad6db9017a3aa9b4ab2"
+    }
+  ],
+  "gaps": [],
+  "notes": [
+    "Look target: the Stylized Forest 'Demonstration' map (user reference, 2026-12-08): mixed broadleaf and pine groups, clearings, mossy stones, ferns, flower patches."
+  ],
+  "checks": {
+    "placement": [
+      {
+        "key": "prop_grid_pattern|grid:20261208-charcoal_clearing-1:38",
+        "rule": "prop_grid_pattern",
+        "severity": "warning",
+        "subject": "grid:20261208-charcoal_clearing-1:38",
+        "message": "7 x Flower_01.hmsh are evenly spaced like a machine-made grid",
+        "x": -193.49,
+        "z": 829.19
+      },
+      {
+        "key": "prop_on_road|20261208-charcoal_clearing-1:1",
+        "rule": "prop_on_road",
+        "severity": "warning",
+        "subject": "20261208-charcoal_clearing-1:1",
+        "message": "SM_hc_Coal.hmsh at (-200.3, 807.5): stands on or next to a road",
+        "x": -200.31,
+        "z": 807.54
+      },
+      {
+        "key": "prop_on_road|20261208-charcoal_clearing-1:2",
+        "rule": "prop_on_road",
+        "severity": "warning",
+        "subject": "20261208-charcoal_clearing-1:2",
+        "message": "SM_hc_Coal.hmsh at (-203.2, 818.7): stands on or next to a road",
+        "x": -203.25,
+        "z": 818.71
+      },
+      {
+        "key": "prop_on_road|20261208-charcoal_clearing-1:3",
+        "rule": "prop_on_road",
+        "severity": "warning",
+        "subject": "20261208-charcoal_clearing-1:3",
+        "message": "SM_hc_Coal.hmsh at (-200.4, 811.5): stands on or next to a road",
+        "x": -200.39,
+        "z": 811.53
+      },
+      {
+        "key": "prop_on_road|20261208-charcoal_clearing-1:43",
+        "rule": "prop_on_road",
+        "severity": "warning",
+        "subject": "20261208-charcoal_clearing-1:43",
+        "message": "Shrub_Flower_01.hmsh at (-197.2, 830.0): stands on or next to a road",
+        "x": -197.15,
+        "z": 830.0
+      },
+      {
+        "key": "prop_on_road|20261208-charcoal_clearing-1:45",
+        "rule": "prop_on_road",
+        "severity": "warning",
+        "subject": "20261208-charcoal_clearing-1:45",
+        "message": "Flower_01.hmsh at (-195.5, 825.5): stands on or next to a road",
+        "x": -195.47,
+        "z": 825.55
+      },
+      {
+        "key": "prop_on_road|20261208-charcoal_clearing-1:47",
+        "rule": "prop_on_road",
+        "severity": "warning",
+        "subject": "20261208-charcoal_clearing-1:47",
+        "message": "Flower_01.hmsh at (-196.9, 824.4): stands on or next to a road",
+        "x": -196.95,
+        "z": 824.38
+      }
+    ],
+    "walkability": [],
+    "items_hash": "fb31f7d56e823dce869724de35c6b09cf5ded04a"
+  },
+  "status": "applied",
+  "backups": [
+    "generated/world/passes/20261208-charcoal_clearing-1/backup/7969.hfol"
+  ],
+  "created_files": [],
+  "applied": "2026-12-08T18:40:53",
+  "nav": {
+    "path": "generated/world/nav"
+  }
+}

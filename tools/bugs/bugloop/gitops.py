@@ -188,6 +188,8 @@ class Worktree:
 		raises GitError when the merge needs a human."""
 		self.resolutions = []
 		self.git("checkout", "--force", branch)
+		# Files a killed fixer left behind would be built and gated as part of this round.
+		self.git("clean", "-fd")
 		self._sync_submodules()
 		reason = self._merge_with_submodules(self.target, "Merge {} into {} (bug-loop refix)".format(self.target, branch),
 			{"ours": "the fix branch {}".format(branch), "theirs": "{}, the changes that landed since the fix was cut".format(self.target)})
@@ -379,6 +381,9 @@ class Worktree:
 		for sub in self.submodules:
 			self.git("fetch", self.sub_remote, cwd=self.sub_path(sub))
 		self.git("checkout", "--detach", "--force", tip)
+		# An untracked file a killed fixer left (2026-11-26: a test whose header it never wrote) is
+		# globbed into the build and turns every ship gate red.
+		self.git("clean", "-fd")
 		self._sync_submodules()
 		reason = self._merge_with_submodules(head, message,
 			{"ours": "{} at {}, the changes that landed after the fix was cut".format(self.target, tip[:8]),

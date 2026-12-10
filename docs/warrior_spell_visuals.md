@@ -63,6 +63,14 @@ keeps new ones from creeping back in.
 | Cleave (209 -> 37) | `Attack_1H_02`, plus a warm burst from `hand_r` 300 ms after cast starts (Attack_1H_02 is 0.97 s; contact lands roughly a third in). | Reuses Strike's steel-impact particle at target `spine_03`, with no separate sound. | `Cleave.wav` (id 26) on the caster burst only. |
 | Provoke (216 -> 38) | `CastRelease`, plus a dark dread burst on the caster 150 ms after cast starts. | Target gets a matching dread burst (no sound). | `Provoke.wav` (id 31). |
 | Demoralizing Shout (217 -> 39) | `CastRelease`, plus a dark dread burst on the caster 150 ms after cast starts. | Aura recipients each get a matching dread burst (no sound). | `DemoralizingShout.wav` (id 32). |
+| Spear Whirl (1132 -> 158) | `Attack_1H_02`, plus a sweep-arc burst (`SpearWhirl`) around the caster 280 ms after cast starts. | -- | `SpearWhirl.wav` (id 454, balanced mix). |
+| Impale (1133 -> 159) | `UnarmedAttack01`, plus a forward streak (`ImpaleThrust`) 200 ms in. | Pierce burst at target `spine_03` after 260 ms (explicit target only). | `Impale.wav` (id 455, balanced mix). |
+| Spear Storm (1138 -> 160) | `Attack_1H_01`, then `Attack_1H_02` at 480 ms, plus three accelerating revolutions (`SpearStorm`) 150 ms in. | -- | `SpearStorm.wav` (id 456, balanced mix, on the first swing). |
+| Momentum (1131 -> 161) | Short arc on every proc (`MomentumProc`). | Faint looping swirl (`MomentumAura`) while the buff is up, no sound. | `MomentumProc.wav` (id 457, soft mix). |
+
+The four Spear path rows come from `tools/warrior_visuals/author_visuals.py`, the particles from
+`tools/particle_gen/recipes/warrior_spear.py` and the sounds from `tools/sfx_gen/recipes/spear.py`.
+Delays are estimates; no rig has a thrust or spin clip.
 
 None of these delays are tuned against a verified animation contact frame -- they are an
 initial feel adjustment and must be played to confirm. The implementation does not change
