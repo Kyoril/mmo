@@ -1,4 +1,4 @@
-# The Skywright questline (quests 95-99)
+# The Skywright questline (quests 95-100)
 
 Placement survey for the glider questline (plan `docs/superpowers/plans/2026-11-27-skywright-questline.md`).
 Heights come from the `Development` nav mesh (worldkit `NavQuery`) and terrain (`worldkit query`).
@@ -21,8 +21,8 @@ Heights come from the `Development` nav mesh (worldkit `NavQuery`) and terrain (
 
 | What | Position (x, y, z) | Size / notes |
 |---|---|---|
-| Master Elowen Marsh (u151) | (-662, 0.2, 890) | Gate Island, east house |
-| Sailmaker (u152) | (-705, 0.4, 895) | Gate Island, west side |
+| Master Elowen Marsh (u216) | (-662, 0.2, 890) | Gate Island, east house |
+| Sailmaker Bram Tollen (u217) | (-705, 0.4, 895) | Gate Island, west side |
 | Ash stave piles (object 24) ×6 | (-533, 5.2, 650), (-509, 1.0, 705), (-534, 0.8, 698), (-551, 2.6, 680), (-558, 5.4, 656), (-534, 7.4, 614) | River Valley |
 | q98 updraft (area trigger 17) | centre (-683, 13.25, 880) | box 8 × 26.5 × 8, strength 8 (ground to 26.5 m) |
 | q98 marker 1 (area trigger 14) | centre (-700, 22.5, 880) | box 12 × 17 × 20 (y 14-31), over the island's west shore |
@@ -36,3 +36,11 @@ with room above and below for a player who left the column early or late, and it
 reach of a jump from the ground or out of the water. Ribbons are 12 m deep along the flight: the
 client reports its position (and checks area triggers) every 500 ms while gliding, 5-7.5 m at glide
 speed, so a thinner ribbon could be flown through between two reports.
+
+## Ids (after merging develop, 2026-12-10)
+
+Units 216 (Elowen), 217 (Bram), 218-220 (never-spawned ribbon credit units); items 255-258 (stave,
+sailcloth, folio, gull feather) plus 181 (prototype); objects 24/25; object display 21 (flag); item
+display 256 (feather); unit loot 63/64 (folio); conditions 27/28; triggers 215-218; area triggers
+14-18; gossip menu 33; quests 95-100. The ids first used on the branch (units 151-155, items 182-185,
+triggers 144-147, loot 37/38) were taken on develop by the Falwyn animals in the meantime.
