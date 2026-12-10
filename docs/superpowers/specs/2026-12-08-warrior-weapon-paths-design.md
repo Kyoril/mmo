@@ -231,11 +231,10 @@ Plus a data test that no spell carries an `itemclass`/mask that references a non
 ### As built (2026-12-09)
 
 - **Subclass:** 28 "Spear", item class 1, `requiredproficiency` 15, `melee_reach_bonus` 1.5. Sounds
-  and `readyanimation` "2HReady" are copied from Two-Handed Sword (subclass 2).
-- **Attack animation:** `attackanimation` is empty. The player rigs only have Attack_1H_01/02 and
-  UnarmedAttack01, with no thrust or two-handed clip, so spears fall back to the unarmed attack.
-  Follow-up: spear thrust animations. HumanMale also lacks a 2HReady clip, so males hold the spear
-  one-handed near the face (same as staves today).
+  are copied from Two-Handed Sword (subclass 2).
+- **Animations:** since 2026-12-10 the human rigs have their own spear clips, and the subclass uses
+  them: `attackanimation` Attack_2HSpear_01/02, `readyanimation` SpearAttackReady. The Orc rigs have
+  no such clips and fall back to the unarmed attack and ready stance.
 - **Tooltips:** no subclass name is shown (`ItemInfo::GetItemSubClassName` is a stub). The
   "Requires: Spear" proficiency line names the type.
 - **Meshes** (Blender, low-poly, 620–876 triangles, 2.12–2.18 m, grip at origin), in
@@ -429,7 +428,7 @@ history INSERT is in `realm_db_schema_full.sql`.
 - Dedicated visuals and animations: Earthsplitter reuses Cleave's visualization (37), Twin
   Strike reuses Scout's Twin Slash (103); Impale's impact effect only shows on the explicit
   target, not on all line targets.
-- Thrust and spin animations: no rig has such clips and the Orc rigs barely animate.
+- Spin animations, and spear clips for the Orc rigs, which barely animate.
 - Look at the spear visual and sound timing in the client; delays are estimates, not tuned.
 - Dual-wield off-hand auto-attack still swings with a broken off-hand: `HasOffhandWeapon`
   counts broken weapons (game_unit_s.cpp, auto-attack and miss penalty).
