@@ -32,6 +32,11 @@ SAFE_PARTICLE_MATERIALS = {
     "Particles/Particle_Smoke.hmi",
     "Particles/Particle_Feather.hmi",
     "Particles/Particle_Wisp.hmi",
+    # The item-use effects' flying points with their tail, the glare behind their flash and
+    # the recall circle.
+    "Particles/Particle_Comet.hmi",
+    "Particles/Particle_Rays.hmi",
+    "Particles/Particle_Sigil.hmi",
 }
 
 # Catalog ids of the Spear path sounds (tools/sfx_gen/recipes/spear.py).
