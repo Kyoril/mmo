@@ -2276,16 +2276,6 @@ namespace mmo
 		return GameUnitS::GetBaseAutoAttackTime(attackType);
 	}
 
-	bool GamePlayerS::HasOffhandWeapon() const
-	{
-		if (m_inventory.GetWeaponByAttackType(weapon_attack::OffhandAttack, false, true))
-		{
-			return true;
-		}
-
-		return GameUnitS::HasOffhandWeapon();
-	}
-
 	bool GamePlayerS::HasUsableOffhandWeapon() const
 	{
 		return m_inventory.GetWeaponByAttackType(weapon_attack::OffhandAttack, true, true) != nullptr;

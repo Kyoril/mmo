@@ -596,8 +596,6 @@ namespace mmo
 
 		float GetUnitMissChance() const override;
 
-		bool HasOffhandWeapon() const override;
-
 		bool HasUsableOffhandWeapon() const override;
 
 	public:
