@@ -2757,7 +2757,7 @@ namespace mmo
 		}
 
 		// Dual wield penalty (additional 19% miss chance)
-		if (!spellId && HasOffhandWeapon() && attackType == weapon_attack::OffhandAttack)
+		if (!spellId && HasUsableOffhandWeapon() && attackType == weapon_attack::OffhandAttack)
 		{
 			missChance += 19.0f;
 		}
@@ -3079,14 +3079,9 @@ namespace mmo
 		return miss_chance;
 	}
 
-	bool GameUnitS::HasOffhandWeapon() const
-	{
-		return false;
-	}
-
 	bool GameUnitS::HasUsableOffhandWeapon() const
 	{
-		return HasOffhandWeapon();
+		return false;
 	}
 
 	bool GameUnitS::CanDualWield() const noexcept
@@ -4511,7 +4506,7 @@ namespace mmo
 
 	bool GameUnitS::ShouldDualWield() const
 	{
-		return CanDualWield() && HasOffhandWeapon();
+		return CanDualWield() && HasUsableOffhandWeapon();
 	}
 
 	void GameUnitS::RefreshOffhandSwingTimer()
@@ -4576,7 +4571,7 @@ namespace mmo
 
 	void GameUnitS::OnOffhandAttackSwing()
 	{
-		// Guard against stale timers: if dual wield was lost (weapon unequipped, capability
+		// Guard against stale timers: if dual wield was lost (weapon unequipped or broken, capability
 		// removed) since the timer was scheduled, just stop swinging the off-hand.
 		if (!ShouldDualWield())
 		{

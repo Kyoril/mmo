@@ -1438,10 +1438,6 @@ namespace mmo
 		virtual float GetUnitMissChance() const;
 
 	public:
-		/// Checks if the unit has an offhand weapon.
-		/// @returns true if the unit has an offhand weapon, false otherwise.
-		virtual bool HasOffhandWeapon() const;
-
 		/// Checks if the unit has an off-hand weapon it can hit with: a broken weapon counts as not equipped.
 		/// @returns true if the unit has a usable (non-broken) off-hand weapon.
 		virtual bool HasUsableOffhandWeapon() const;
