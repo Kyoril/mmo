@@ -304,7 +304,7 @@ TEST_CASE_METHOD(WarriorPathsFixture, "Momentum stacks to five on spear hits and
 	}
 
 	CHECK(StacksOf(*player, MomentumBuffId) == 5);
-	CHECK(player->GetAutoAttackTime(weapon_attack::BaseAttack) == static_cast<uint32>(std::lround(baseAttackTime / 1.25)));
+	CHECK(player->GetAutoAttackTime(weapon_attack::BaseAttack) == static_cast<uint32>(std::lround(baseAttackTime / 1.5)));
 
 	SwapWeapon(*player, *twoHandSword);
 	CHECK_FALSE(player->HasAuraSpell(MomentumBuffId));
