@@ -1437,11 +1437,15 @@ namespace mmo
 		/// @returns The miss chance as a float.
 		virtual float GetUnitMissChance() const;
 
+	public:
 		/// Checks if the unit has an offhand weapon.
 		/// @returns true if the unit has an offhand weapon, false otherwise.
 		virtual bool HasOffhandWeapon() const;
 
-	public:
+		/// Checks if the unit has an off-hand weapon it can hit with: a broken weapon counts as not equipped.
+		/// @returns true if the unit has a usable (non-broken) off-hand weapon.
+		virtual bool HasUsableOffhandWeapon() const;
+
 		/// Gets the maximum skill value for a given level.
 		/// @param level The level to check.
 		/// @returns The maximum skill value as an int32.
@@ -1569,6 +1573,15 @@ public:
 		///	@param amount The dodge chance bonus in percent (e.g. 5.0f for +5%).
 		///	@param apply true to add the bonus, false to remove it again.
 		void ModifyDodgeChanceBonus(float amount, bool apply) { m_dodgeChanceBonus += apply ? amount : -amount; }
+
+		/// Adds or removes a flat bonus to this unit's crit chance with auto-attacks and melee techniques,
+		///	driven by the ModMeleeCritChance aura.
+		///	@param amount The crit chance bonus in percentage points (e.g. 5.0f for +5%).
+		///	@param apply true to add the bonus, false to remove it again.
+		void ModifyMeleeCritChanceBonus(float amount, bool apply) { m_meleeCritChanceBonus += apply ? amount : -amount; }
+
+		/// Gets the accumulated melee crit chance bonus from ModMeleeCritChance auras, in percentage points.
+		[[nodiscard]] float GetMeleeCritChanceBonus() const { return m_meleeCritChanceBonus; }
 
 		/// Adds or removes a percentage bonus to this unit's health regeneration per tick,
 		///	driven by the ModHealthRegenPercent aura.
@@ -2095,6 +2108,11 @@ public:
 		/// @returns A multiplicative factor where 1.10 means +10% damage taken.
 		float GetIncomingDamageTakenMultiplier(const GameUnitS* attacker, SpellDmgClass dmgClass) const;
 
+		/// Gets the outgoing melee damage multiplier from ModDamageDonePctAbovePower auras, evaluated against
+		/// this unit's current power. Every melee damage path (auto-attacks and weapon techniques) applies it.
+		/// @returns A multiplicative factor where 1.10 means +10% damage done.
+		float GetPowerThresholdDamageMultiplier() const;
+
 		/// Called when the main-hand attack swing timer expires.
 		void OnAttackSwing();
 
@@ -2303,6 +2321,9 @@ public:
 
 		/// Accumulated flat dodge chance bonus in percent from auras (ModDodgeChance).
 		float m_dodgeChanceBonus = 0.0f;
+
+		/// Accumulated flat melee crit chance bonus in percentage points from auras (ModMeleeCritChance).
+		float m_meleeCritChanceBonus = 0.0f;
 
 		/// Accumulated health regeneration bonus in percent from auras (ModHealthRegenPercent).
 		float m_healthRegenPctBonus = 0.0f;

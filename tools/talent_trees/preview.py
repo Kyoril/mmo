@@ -21,18 +21,26 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import author_talent_trees as att  # noqa: E402
-from make_backdrop import BACKDROP_RADIUS, render as render_backdrop  # noqa: E402
+from make_backdrop import render as render_backdrop  # noqa: E402
 
-HALF_W, HALF_H = round(BACKDROP_RADIUS * att.STRETCH), BACKDROP_RADIUS
+HALF_W, HALF_H = round(att.BACKDROP_RADIUS * att.STRETCH), att.BACKDROP_RADIUS
 
 spec = importlib.util.spec_from_file_location(
     "htex_tool", ROOT / ".agents/skills/mmo-material-editor/scripts/htex_tool.py")
 htex = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(htex)
 
-NODE_SIZE, HUB_SIZE = 128, 190
+NODE_SIZE, HUB_SIZE = att.NODE_SIZE, att.HUB_SIZE
 CLASS_NAMES = {0: "mage", 1: "warrior", 2: "cleric", 3: "acolyte", 4: "scout"}
 _icons = {}
+_backdrops = {}
+
+
+def backdrop(path_count):
+    """The backdrop of a tab with that many paths (one per path count, like TalentFrame.lua)."""
+    if path_count not in _backdrops:
+        _backdrops[path_count] = render_backdrop(path_count).resize((HALF_W * 2, HALF_H * 2), Image.LANCZOS)
+    return _backdrops[path_count]
 
 
 def icon(path, size):
@@ -51,9 +59,8 @@ def argb(color, alpha=None):
 
 def render(tab, talents, spells, learned):
     canvas = Image.new("RGBA", (tab.canvas_width, tab.canvas_height), (14, 17, 21, 255))
-    backdrop = render_backdrop().resize((HALF_W * 2, HALF_H * 2), Image.LANCZOS)
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-    layer.paste(backdrop, (tab.hub_x - HALF_W, tab.hub_y - HALF_H))
+    layer.paste(backdrop(len(tab.labels)), (tab.hub_x - HALF_W, tab.hub_y - HALF_H))
     canvas.alpha_composite(layer)
 
     by_id = {t.id: t for t in talents}

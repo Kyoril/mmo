@@ -598,6 +598,8 @@ namespace mmo
 
 		bool HasOffhandWeapon() const override;
 
+		bool HasUsableOffhandWeapon() const override;
+
 	public:
 		// === Persistent pets ===
 

@@ -125,6 +125,7 @@ CREATE TABLE `history` (
 /* Updates whose changes are already part of this schema */
 
 INSERT INTO `history` (`id`) VALUES ('20261101_1_character_pets');
+INSERT INTO `history` (`id`) VALUES ('20261209_1_reset_warrior_talents');
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

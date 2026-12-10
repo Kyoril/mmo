@@ -166,7 +166,12 @@ namespace mmo
 		uint32 GetStackCount() const { return m_stackCount; }
 
 		/// Overrides the current stack count (used when restoring a persisted aura). Clamped to >= 1.
-		void SetStackCount(uint32 stackCount) { m_stackCount = (stackCount < 1) ? 1 : stackCount; }
+		/// An applied ScaleWithStacks aura re-applies its effects with the new magnitude.
+		void SetStackCount(uint32 stackCount);
+
+		/// Whether the aura's spell carries spell_attributes_b::ScaleWithStacks, so its effects apply
+		/// base points multiplied by the stack count.
+		bool ScalesWithStacks() const;
 
 		/// Makes the first application expire after the given remaining time instead of the full
 		/// base duration (used when restoring a persisted aura). The base duration is untouched,
@@ -215,6 +220,11 @@ namespace mmo
 
 		/// Remembers the unit the spell which caused this aura was cast at.
 		void SetSpellTargetGuid(const uint64 guid) { m_spellTargetGuid = guid; }
+
+	private:
+		/// Sets the stack count. When it changes on an applied ScaleWithStacks aura, the effects that
+		/// cache their magnitude are un-applied at the old count and re-applied at the new one.
+		void ChangeStackCount(uint32 stackCount);
 
 	private:
 

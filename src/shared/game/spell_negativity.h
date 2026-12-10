@@ -18,6 +18,7 @@ namespace mmo
 		case spell_effect_targets::TargetAreaEnemy:
 		case spell_effect_targets::ConeEnemy:
 		case spell_effect_targets::TargetSecondaryEnemy:
+		case spell_effect_targets::LineEnemy:
 			return true;
 		default:
 			return false;

@@ -31,10 +31,26 @@ namespace mmo
 	public:
 		AuraType GetType() const;
 
-		int32 GetBasePoints() const
+		/// Gets the magnitude the effect applies: its base points, multiplied by the container's
+		/// stack count when the spell carries spell_attributes_b::ScaleWithStacks.
+		/// @return The effective base points.
+		int32 GetBasePoints() const;
+
+		/// Gets the base points of a single stack, as the effect was created with. Use this when
+		/// copying the effect into a new container (area aura propagation, persistence), which
+		/// applies its own stack count.
+		/// @return The per-stack base points.
+		int32 GetUnscaledBasePoints() const
 		{
 			return m_basePoints;
 		}
+
+		/// Whether the effect's handler caches its magnitude on the owner when applied (unit mods,
+		/// spell mods, attack speed and similar), so a stack change on a ScaleWithStacks aura has
+		/// to un-apply and re-apply it. Periodic and state effects (stun, root, stealth) are not
+		/// re-applied: periodic ticks read the magnitude when they fire.
+		/// @return true if the effect is re-applied on a stack change.
+		bool CachesMagnitude() const;
 
 		GameTime GetTickInterval() const
 		{
@@ -134,6 +150,12 @@ namespace mmo
 		void HandleModPowerRegenPercent(bool apply) const;
 
 		void HandleModCritChanceTaken(bool apply) const;
+
+		void HandleModMeleeCritChance(bool apply) const;
+
+		/// Does nothing: ModDamageDonePctAbovePower is evaluated when damage is dealt
+		/// (GameUnitS::GetPowerThresholdDamageMultiplier).
+		void HandleModDamageDonePctAbovePower(bool apply) const;
 
 		/// Adds the base points as percentage points to the owner's casting mana regeneration share.
 		void HandleModCastingManaRegenPercent(bool apply) const;
