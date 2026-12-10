@@ -194,7 +194,18 @@ namespace mmo
 		// === Rage Generation ===
 		if (const auto section = ScopedEditorSection("Rage Generation", ImGuiTreeNodeFlags_DefaultOpen))
 		{
-			ImGui::TextDisabled("rage_conversion = quadratic * level^2 + linear * level + constant");
+			ImGui::TextDisabled("Auto attacks: rage = per_weapon_second * weapon_speed * clamp(damage / average_damage, 0, 3)");
+			ImGui::TextDisabled("Off-hand hits give half; armor and level do not matter.");
+			ImGui::Spacing();
+
+			float ragePerWeaponSecond = settings.rage_per_weapon_second();
+			if (DrawFloatSetting("Rage per Weapon Second (auto attacks)", ragePerWeaponSecond, defaults.rage_per_weapon_second()))
+			{
+				settings.set_rage_per_weapon_second(ragePerWeaponSecond);
+			}
+
+			ImGui::Spacing();
+			ImGui::TextDisabled("Damage taken: rage_conversion = quadratic * level^2 + linear * level + constant");
 			ImGui::TextDisabled("rage_gained = (damage / rage_conversion) * damage_factor");
 			ImGui::Spacing();
 
