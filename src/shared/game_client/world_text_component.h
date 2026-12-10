@@ -48,6 +48,14 @@ namespace mmo
 	/// Gets the current font color
 	[[nodiscard]] const Color& GetFontColor() const { return m_fontColor; }
 
+	/// Enables or disables drawing the text as a quad in the 3D scene. While disabled the
+	/// component keeps its text, color, visibility and bounds, so a screen-space overlay can
+	/// draw the text instead (sharp at native resolution, untouched by render scale and upscaling).
+	void SetRenderInScene(const bool render) { m_renderInScene = render; }
+
+	/// Whether the text is drawn as a quad in the 3D scene.
+	[[nodiscard]] bool IsRenderedInScene() const { return m_renderInScene; }
+
 	private:
 		void OnTextChanged();
 
@@ -71,5 +79,7 @@ namespace mmo
 	std::unique_ptr<IndexData> m_indexData;
 
 	Color m_fontColor{ Color::White };
+
+	bool m_renderInScene{ true };
 	};
 }

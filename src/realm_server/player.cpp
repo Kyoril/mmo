@@ -431,7 +431,21 @@ namespace mmo
 			});
 		};
 
-		m_database.asyncRequestKeyed(guid, std::move(handler), &IDatabase::CharacterEnterWorld, guid, m_accountId);
+		// A failed load (a database error, a missing migration) must still answer the client, or
+		// it stays on the loading screen with its enter-world request never answered.
+		auto failureHandler = [weakThis, guid]()
+		{
+			const auto strongThis = weakThis.lock();
+			if (!strongThis)
+			{
+				return;
+			}
+
+			ELOG("Could not load character 0x" << std::hex << guid << " to enter the world (database error)");
+			strongThis->OnWorldJoinFailed(game::player_login_response::NoWorldServer);
+		};
+
+		m_database.asyncRequestKeyedOrFail(guid, std::move(handler), std::move(failureHandler), &IDatabase::CharacterEnterWorld, guid, m_accountId);
 
 		return PacketParseResult::Pass;
 	}
@@ -3424,6 +3438,9 @@ namespace mmo
 		ELOG("World join failed");
 		m_characterData.reset();
 
+		// The client returns to the character list, so it must be able to try again.
+		EnableEnterWorldPacket(true);
+
 		m_connection->sendSinglePacket([response](game::OutgoingPacket &outPacket)
 									   {
 			outPacket.Start(game::realm_client_packet::EnterWorldFailed);
@@ -3524,7 +3541,6 @@ namespace mmo
 			WLOG("Blocked enter-world for character 0x" << std::hex << m_characterData->characterId << ": race " << m_characterData->raceId << " is disabled");
 			m_characterData.reset();
 			OnWorldJoinFailed(game::player_login_response::RaceOrClassDisabled);
-			EnableEnterWorldPacket(true);
 			return;
 		}
 
@@ -3534,7 +3550,6 @@ namespace mmo
 			WLOG("Blocked enter-world for character 0x" << std::hex << m_characterData->characterId << ": class " << m_characterData->classId << " is disabled");
 			m_characterData.reset();
 			OnWorldJoinFailed(game::player_login_response::RaceOrClassDisabled);
-			EnableEnterWorldPacket(true);
 			return;
 		}
 
@@ -3608,8 +3623,6 @@ namespace mmo
 			WLOG("No world node available which is able to host map " << m_characterData->mapId << " and/or instance id " << m_characterData->instanceId);
 
 			OnWorldJoinFailed(game::player_login_response::NoWorldServer);
-
-			EnableEnterWorldPacket(true);
 			return;
 		}
 

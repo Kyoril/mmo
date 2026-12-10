@@ -247,3 +247,44 @@ TEST_CASE("AsyncDatabaseThrowingValueRequestSkipsHandler", "[async_database]")
 
 	CHECK(dispatcher.results.empty());
 }
+
+// A caller that cannot afford a silent failure (a client waiting to enter the world) passes a
+// failure handler: a throwing value request runs it, and only it, through the result dispatcher.
+TEST_CASE("AsyncDatabaseThrowingValueRequestRunsFailureHandler", "[async_database]")
+{
+	RecordingDispatcher dispatcher;
+	auto async = dispatcher.Make();
+
+	int failures = 0;
+	async.asyncRequestKeyedOrFail(3,
+		[](int) { FAIL("result handler must not run"); },
+		[&failures]() { ++failures; },
+		&ICounterDatabase::FetchOrThrow, static_cast<uint64>(3));
+
+	// Queued like any result, not run on the database thread.
+	CHECK(failures == 0);
+	REQUIRE(dispatcher.results.size() == 1);
+
+	dispatcher.results[0]();
+	CHECK(failures == 1);
+}
+
+// When the request succeeds, the result handler gets the result and the failure handler stays quiet.
+TEST_CASE("AsyncDatabaseValueRequestWithFailureHandlerReportsResult", "[async_database]")
+{
+	RecordingDispatcher dispatcher;
+	auto async = dispatcher.Make();
+
+	int observed = 0;
+	async.asyncRequestKeyedOrFail(9001,
+		[&observed](const int value) { observed = value; },
+		[]() { FAIL("failure handler must not run"); },
+		&ICounterDatabase::Fetch, static_cast<uint64>(7));
+
+	REQUIRE(dispatcher.keys.size() == 1);
+	CHECK(dispatcher.keys[0] == 9001);
+	REQUIRE(dispatcher.results.size() == 1);
+
+	dispatcher.results[0]();
+	CHECK(observed == 42);
+}
