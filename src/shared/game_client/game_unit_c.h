@@ -554,6 +554,9 @@ namespace mmo
 
 		uint32 GetAttackTime() const { return Get<uint32>(object_fields::BaseAttackTime); }
 
+		/// Gets the attack speed multiplier from attack speed effects (1.3 = swings 30% faster).
+		float GetAttackSpeedMultiplier() const { return Get<float>(object_fields::AttackSpeedMultiplier); }
+
 		/// Gets the flat spell power that is added to damaging spell effects.
 		float GetSpellDamage() const { return Get<float>(object_fields::SpellDamage); }
 

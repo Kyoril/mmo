@@ -30,6 +30,12 @@ SPEAR_MESHES = {
     "Glaive_01": "Models/Character/Items/Weapons/Glaive_01.hmsh",
 }
 CLIENT_ROOT = ROOT / "data/client"
+SPEAR_ATTACK_CLIPS = ["Attack_2HSpear_01", "Attack_2HSpear_02"]
+SPEAR_READY_CLIP = "SpearAttackReady"
+HUMAN_RIGS = [
+    "Models/Character/Human/Female/HumanFemale_V2.skel",
+    "Models/Character/Human/Male/HumanMale.skel",
+]
 
 # Marrowpiercer's equip effect "Schwungstoß": a passive proc aura on melee auto-attack hits.
 MARROW_EQUIP_SPELL = 1156
@@ -108,15 +114,21 @@ class SpearItemsTest(unittest.TestCase):
         self.assertAlmostEqual(spear.melee_reach_bonus, 1.5)
 
         sword = self.subclass(TWO_HANDED_SWORD_SUBCLASS)
-        self.assertEqual(spear.readyanimation, sword.readyanimation)
         self.assertEqual(spear.swing_sound, sword.swing_sound)
         self.assertEqual(list(spear.impact_sounds), list(sword.impact_sounds))
         self.assertEqual(spear.crit_layer_sound, sword.crit_layer_sound)
         self.assertEqual(spear.miss_sound, sword.miss_sound)
         self.assertEqual(spear.parry_sound, sword.parry_sound)
-        # The player rigs have no thrust or two-handed attack clip (only Attack_1H_01/02 and
-        # UnarmedAttack01), so like the other two-handers the spear falls back to the unarmed attack.
-        self.assertEqual(list(spear.attackanimation), [])
+        self.assertEqual(list(spear.attackanimation), SPEAR_ATTACK_CLIPS)
+        self.assertEqual(spear.readyanimation, SPEAR_READY_CLIP)
+
+    def test_human_rigs_have_the_spear_clips(self):
+        # A clip the rig lacks is skipped silently and the wielder punches with the spear in hand.
+        for rig in HUMAN_RIGS:
+            data = (CLIENT_ROOT / rig).read_bytes()
+            for clip in SPEAR_ATTACK_CLIPS + [SPEAR_READY_CLIP]:
+                with self.subTest(rig=rig, clip=clip):
+                    self.assertIn(bytes([len(clip)]) + clip.encode("ascii"), data)
 
     def test_only_warriors_learn_spears(self):
         learners = [entry.id for entry in self.classes.entry if any(spell.spell == SPEARS_SPELL for spell in entry.spells)]

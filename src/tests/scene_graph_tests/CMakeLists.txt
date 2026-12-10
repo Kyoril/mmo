@@ -20,6 +20,11 @@ elseif (TARGET graphics_metal)
 	target_link_libraries(scene_graph_tests graphics_metal)
 endif()
 
+# Compiled in directly rather than linking game_client: the animation layers only need the scene
+# graph, see test_action_layer.cpp.
+target_sources(scene_graph_tests PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/animation/animation_layers.cpp)
+
 # test_world_model_portal_culling.cpp checks shipped dungeon models from data/client when the
 # submodule is checked out.
 target_compile_definitions(scene_graph_tests PRIVATE MMO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
