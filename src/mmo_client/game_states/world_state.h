@@ -65,6 +65,7 @@
 #include "terrain/ocean_mask.h"
 #include "terrain/terrain.h"
 #include "game_client/updraft_visuals.h"
+#include "game_client/quest_marker_visuals.h"
 
 #include <map>
 #include <optional>
@@ -960,6 +961,7 @@ namespace mmo
 
 		/// Particle columns over the current map's updrafts.
 		std::unique_ptr<UpdraftVisuals> m_updraftVisuals;
+		std::unique_ptr<QuestMarkerVisuals> m_questMarkerVisuals;
 
 		/// Whether the own player glided inside an updraft last frame (updraft sound edge).
 		bool m_playerGlidingInUpdraft = false;

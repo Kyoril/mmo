@@ -22,6 +22,25 @@ namespace mmo
 				m_triggers.push_back(&trigger);
 			}
 
+			// Quest markers (drawn while the player needs them, see QuestMarkerVisuals).
+			if (trigger.map() == mapId && trigger.quest_marker_quest() != 0)
+			{
+				QuestMarkerVolume marker;
+				marker.volume.center = Vector3(trigger.x(), trigger.y(), trigger.z());
+				if (trigger.has_radius())
+				{
+					marker.volume.radius = trigger.radius();
+				}
+				else
+				{
+					marker.volume.halfExtents = Vector3(trigger.box_x() * 0.5f, trigger.box_y() * 0.5f, trigger.box_z() * 0.5f);
+					marker.volume.orientation = trigger.has_box_o() ? trigger.box_o() : 0.0f;
+				}
+				marker.questId = trigger.quest_marker_quest();
+				marker.objectiveIndex = trigger.quest_marker_objective();
+				m_questMarkers.push_back(marker);
+			}
+
 			// Updraft volumes, converted exactly like the world server's BuildUpdraftVolumes: a
 			// radius wins, box_x/y/z are the full box size, box_o is its facing.
 			if (trigger.map() != mapId || !trigger.has_updraft_strength() || trigger.updraft_strength() <= 0.0f)
@@ -61,6 +80,7 @@ namespace mmo
 	{
 		m_triggers.clear();
 		m_updrafts.clear();
+		m_questMarkers.clear();
 		m_activeTriggers.clear();
 	}
 

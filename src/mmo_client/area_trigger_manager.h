@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "game_client/quest_marker_visuals.h"
+
 #include "base/typedefs.h"
 #include "base/non_copyable.h"
 #include "math/vector3.h"
@@ -55,6 +57,9 @@ namespace mmo
 		/// Gets the updraft volumes of the current map (triggers with updraft_strength > 0).
 		[[nodiscard]] const std::vector<UpdraftVolume>& GetUpdrafts() const { return m_updrafts; }
 
+		/// Gets the quest marker volumes of the current map (triggers with quest_marker_quest set).
+		[[nodiscard]] const std::vector<QuestMarkerVolume>& GetQuestMarkers() const { return m_questMarkers; }
+
 		/// Tests if a point is inside a specific area trigger.
 		/// @param trigger The area trigger to test against.
 		/// @param position The point to test.
@@ -74,6 +79,9 @@ namespace mmo
 
 		/// Updraft volumes of the current map (triggers with updraft_strength > 0).
 		std::vector<UpdraftVolume> m_updrafts;
+
+		/// Quest marker volumes of the current map.
+		std::vector<QuestMarkerVolume> m_questMarkers;
 
 		/// Set of trigger IDs the player is currently inside.
 		std::unordered_set<uint32> m_activeTriggers;

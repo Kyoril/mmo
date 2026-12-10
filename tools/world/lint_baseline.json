@@ -3,8 +3,13 @@
   "placement": [
     {
       "map": 0,
-      "key": "grid_pattern|pack:object:0:16:Haven Road - Unlit Road Lantern 01:-615:512",
-      "message": "8 x Haven Road - Unlit Road Lantern 01 around (-649, 575) sit on a regular grid; scatter them irregularly"
+      "key": "grid_pattern|pack:object:0:16:Haven Road - Unlit Road Lantern 01:-576:460",
+      "message": "8 x Haven Road - Unlit Road Lantern 01 around (-641, 561) sit on a regular grid; scatter them irregularly"
+    },
+    {
+      "map": 0,
+      "key": "grid_pattern|pack:unit:0:19:-:320:732",
+      "message": "18 x Forest Boar around (371, 675) sit on a regular grid; scatter them irregularly"
     },
     {
       "map": 0,
@@ -60,6 +65,11 @@
       "map": 0,
       "key": "height_delta|object:0:19:Thornhand Landing - Sunken Crate 06:-431:779",
       "message": "Thornhand Landing - Sunken Crate 06 at (-431, 779): 0.9 m above the ground"
+    },
+    {
+      "map": 0,
+      "key": "height_delta|object:0:25:Haven Keep - Skywright Flag:-689:1070",
+      "message": "Haven Keep - Skywright Flag at (-689, 1070): 24.1 m above the ground"
     },
     {
       "map": 0,
@@ -195,6 +205,11 @@
       "map": 0,
       "key": "outside_poi|unit:0:137:Wainbrook Farm - Stubble Boar 04:-791:632",
       "message": "Wainbrook Farm - Stubble Boar 04 at (-791, 632) is named for 'Wainbrook Farm' but stands outside it"
+    },
+    {
+      "map": 0,
+      "key": "outside_poi|unit:0:19:Forest Boar grounds (378, 647) - Forest Boar 01:340:608",
+      "message": "Forest Boar grounds (378, 647) - Forest Boar 01 at (340, 608) is named for 'Forest Boar grounds (378, 647)' but stands outside it"
     },
     {
       "map": 0,
