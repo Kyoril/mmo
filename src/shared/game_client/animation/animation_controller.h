@@ -95,8 +95,9 @@ namespace mmo
 		///	(one picked at random), falling back to the unarmed attack clip.
 		/// @param offhand True for off-hand (dual wield) swings, which use the off-hand list
 		///	and are suppressed while the main-hand swing is still fresh.
+		/// @param rate Playback speed factor, see GetAttackAnimationRate.
 		/// @return True if a new animation actually started.
-		bool PlayAttackSwing(bool offhand);
+		bool PlayAttackSwing(bool offhand, float rate = 1.0f);
 
 		/// @brief Plays the damage hit flinch animation.
 		void PlayHit();
@@ -164,7 +165,7 @@ namespace mmo
 		void EvaluateLocomotion(const AnimationContext& ctx);
 
 		/// @brief Shared one-shot start path (eviction rules, busy handling).
-		bool PlayActionInternal(AnimationState* state, bool suppressIfBusy, bool isPoseTransition);
+		bool PlayActionInternal(AnimationState* state, bool suppressIfBusy, bool isPoseTransition, float rate = 1.0f);
 
 	private:
 		Entity*& m_entity;

@@ -320,9 +320,9 @@ namespace mmo
 
 		const float fadeDuration = m_bindings.GetFadeDuration();
 
-		if (AnimationState* pending = m_action.Update(ctx.deltaTime, fadeDuration))
+		if (const ActionLayer::PendingAction pending = m_action.Update(ctx.deltaTime, fadeDuration); pending.state)
 		{
-			PlayActionInternal(pending, false, false);
+			PlayActionInternal(pending.state, false, false, pending.rate);
 		}
 
 		m_locomotion.ApplyWeights(ctx.deltaTime, m_action.LocomotionVisibility(), fadeDuration);
@@ -337,14 +337,11 @@ namespace mmo
 
 		// Runs after Update() so newly enabled clips start at their reset positions.
 		m_locomotion.AdvanceTime(deltaTime);
-		if (AnimationState* action = m_action.GetCurrent(); action && action->IsEnabled())
-		{
-			action->AddTime(deltaTime);
-		}
+		m_action.AdvanceTime(deltaTime);
 		m_face.AdvanceTime(deltaTime);
 	}
 
-	bool AnimationController::PlayActionInternal(AnimationState* state, const bool suppressIfBusy, const bool isPoseTransition)
+	bool AnimationController::PlayActionInternal(AnimationState* state, const bool suppressIfBusy, const bool isPoseTransition, const float rate)
 	{
 		if (!state || !m_entity)
 		{
@@ -377,7 +374,7 @@ namespace mmo
 			}
 
 			// Non-off-hand (instant abilities, etc.): queue as pending, replacing any prior entry.
-			m_action.SetPending(*state);
+			m_action.SetPending(*state, rate);
 			return false;
 		}
 
@@ -385,7 +382,7 @@ namespace mmo
 		// transitions and flinches play in front of the pose loop and blend back into it).
 		m_pose.EvictSpellLoop();
 
-		m_action.Start(*state, isPoseTransition);
+		m_action.Start(*state, isPoseTransition, rate);
 		return true;
 	}
 
@@ -415,7 +412,7 @@ namespace mmo
 		m_action.FlushHitCallbacks();
 	}
 
-	bool AnimationController::PlayAttackSwing(const bool offhand)
+	bool AnimationController::PlayAttackSwing(const bool offhand, const float rate)
 	{
 		EnsureBindings();
 
@@ -434,7 +431,7 @@ namespace mmo
 		// Fall back to the unarmed attack animation when no weapon animation is available.
 		if (!candidates)
 		{
-			return PlayActionInternal(m_bindings.Get(proto_client::ANIM_SLOT_ATTACK), offhand, false);
+			return PlayActionInternal(m_bindings.Get(proto_client::ANIM_SLOT_ATTACK), offhand, false, rate);
 		}
 
 		// Pick one of the weapon attack animations at random.
@@ -449,7 +446,7 @@ namespace mmo
 
 		// Off-hand swings are suppressed when the main-hand animation is still fresh to avoid
 		// the jarring visual of hard-cutting a recently-started clip.
-		return PlayActionInternal(attackState, offhand, false);
+		return PlayActionInternal(attackState, offhand, false, rate);
 	}
 
 	void AnimationController::PlayHit()

@@ -149,15 +149,16 @@ namespace mmo
 		return progress < 0.5f;
 	}
 
-	void ActionLayer::SetPending(AnimationState& state)
+	void ActionLayer::SetPending(AnimationState& state, const float rate)
 	{
-		m_pending = &state;
-		m_pending->SetTimePosition(0.0f);
+		m_pending.state = &state;
+		m_pending.rate = rate;
+		state.SetTimePosition(0.0f);
 	}
 
-	void ActionLayer::Start(AnimationState& state, const bool isPoseTransition)
+	void ActionLayer::Start(AnimationState& state, const bool isPoseTransition, const float rate)
 	{
-		m_pending = nullptr;
+		m_pending = {};
 
 		if (m_current)
 		{
@@ -168,10 +169,19 @@ namespace mmo
 		}
 
 		m_current = &state;
+		m_currentRate = rate;
 		m_currentIsPoseTransition = isPoseTransition;
 		m_current->SetEnabled(true);
 		m_current->SetWeight(1.0f);
 		m_current->SetTimePosition(0.0f);
+	}
+
+	void ActionLayer::AdvanceTime(const float deltaTime) const
+	{
+		if (m_current && m_current->IsEnabled())
+		{
+			m_current->AddTime(deltaTime * m_currentRate);
+		}
 	}
 
 	void ActionLayer::Cancel()
@@ -182,16 +192,16 @@ namespace mmo
 			m_current->SetWeight(0.0f);
 		}
 		m_current = nullptr;
-		m_pending = nullptr;
+		m_pending = {};
 		m_currentIsPoseTransition = false;
 		FlushHitCallbacks();
 	}
 
-	AnimationState* ActionLayer::Update(const float deltaTime, const float fadeDuration)
+	ActionLayer::PendingAction ActionLayer::Update(const float deltaTime, const float fadeDuration)
 	{
 		if (!m_current || !m_current->HasEnded())
 		{
-			return nullptr;
+			return {};
 		}
 
 		// Fade the finished one-shot back out; locomotion visibility rises in lockstep.
@@ -201,7 +211,7 @@ namespace mmo
 
 		if (weight > 0.0f)
 		{
-			return nullptr;
+			return {};
 		}
 
 		m_current->SetEnabled(false);
@@ -211,8 +221,8 @@ namespace mmo
 		// Flush any hit callbacks that never got a notify (animation had none).
 		FlushHitCallbacks();
 
-		AnimationState* pending = m_pending;
-		m_pending = nullptr;
+		const PendingAction pending = m_pending;
+		m_pending = {};
 		return pending;
 	}
 
@@ -273,7 +283,7 @@ namespace mmo
 	void ActionLayer::Reset()
 	{
 		m_current = nullptr;
-		m_pending = nullptr;
+		m_pending = {};
 		m_currentIsPoseTransition = false;
 		m_hitCallbacks.clear();
 	}
@@ -285,9 +295,9 @@ namespace mmo
 			m_current = nullptr;
 			m_currentIsPoseTransition = false;
 		}
-		if (m_pending && !BelongsTo(m_pending, set))
+		if (m_pending.state && !BelongsTo(m_pending.state, set))
 		{
-			m_pending = nullptr;
+			m_pending = {};
 		}
 	}
 

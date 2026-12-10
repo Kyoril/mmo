@@ -129,10 +129,12 @@ TEST_CASE_METHOD(AttackSpeedFixture, "ModAttackSpeed -15 slows a creature's swin
 	CHECK(creature->GetAutoAttackTime(weapon_attack::BaseAttack) == expected);
 	CHECK(creature->GetAutoAttackTime(weapon_attack::OffhandAttack) == expected);
 	CHECK(creature->Get<uint32>(object_fields::BaseAttackTime) == expected);
+	CHECK(creature->Get<float>(object_fields::AttackSpeedMultiplier) == Approx(0.85f));
 
 	REQUIRE(creature->RemoveAuraBySpellId(SlowAttackSpellId));
 	CHECK(creature->GetAutoAttackTime(weapon_attack::BaseAttack) == 2000);
 	CHECK(creature->Get<uint32>(object_fields::BaseAttackTime) == 2000);
+	CHECK(creature->Get<float>(object_fields::AttackSpeedMultiplier) == Approx(1.0f));
 }
 
 TEST_CASE_METHOD(AttackSpeedFixture, "ModAttackSpeed +30 on the pet makes it swing faster until removed", "[attack_speed_aura]")
@@ -148,10 +150,12 @@ TEST_CASE_METHOD(AttackSpeedFixture, "ModAttackSpeed +30 on the pet makes it swi
 	const uint32 expected = static_cast<uint32>(std::lround(2000.0 / 1.3));
 	CHECK(pet->GetAutoAttackTime(weapon_attack::BaseAttack) == expected);
 	CHECK(pet->Get<uint32>(object_fields::BaseAttackTime) == expected);
+	CHECK(pet->Get<float>(object_fields::AttackSpeedMultiplier) == Approx(1.3f));
 
 	REQUIRE(pet->RemoveAuraBySpellId(PetFrenzySpellId));
 	CHECK(pet->GetAutoAttackTime(weapon_attack::BaseAttack) == 2000);
 	CHECK(pet->Get<uint32>(object_fields::BaseAttackTime) == 2000);
+	CHECK(pet->Get<float>(object_fields::AttackSpeedMultiplier) == Approx(1.0f));
 }
 
 TEST_CASE_METHOD(AttackSpeedFixture, "ModAttackSpeed scales both hands of a player and stacks additively", "[attack_speed_aura]")
@@ -164,14 +168,17 @@ TEST_CASE_METHOD(AttackSpeedFixture, "ModAttackSpeed scales both hands of a play
 	CHECK(player->GetAutoAttackTime(weapon_attack::BaseAttack) == expected);
 	CHECK(player->GetAutoAttackTime(weapon_attack::OffhandAttack) == expected);
 	CHECK(player->Get<uint32>(object_fields::BaseAttackTime) == expected);
+	CHECK(player->Get<float>(object_fields::AttackSpeedMultiplier) == Approx(1.3f));
 
 	// Equipment changes recompute the base time; the aura must survive a stat refresh
 	player->RefreshStats();
 	CHECK(player->Get<uint32>(object_fields::BaseAttackTime) == expected);
+	CHECK(player->Get<float>(object_fields::AttackSpeedMultiplier) == Approx(1.3f));
 
 	REQUIRE(player->RemoveAuraBySpellId(SelfHasteSpellId));
 	CHECK(player->GetAutoAttackTime(weapon_attack::BaseAttack) == 2000);
 	CHECK(player->Get<uint32>(object_fields::BaseAttackTime) == 2000);
+	CHECK(player->Get<float>(object_fields::AttackSpeedMultiplier) == Approx(1.0f));
 }
 
 TEST_CASE("ModAttackSpeed auras add their percentages and never stall the swing", "[attack_speed_aura]")

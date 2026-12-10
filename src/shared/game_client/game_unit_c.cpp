@@ -6,6 +6,7 @@
 #include "movement_log.h"
 #include "path_movement_utils.h"
 #include "animation/animation_controller.h"
+#include "animation/attack_animation_rate.h"
 
 #include <sstream>
 
@@ -2792,7 +2793,8 @@ namespace mmo
 	{
 		// Off-hand swings are suppressed when the main-hand animation is still fresh to avoid
 		// the jarring visual of hard-cutting a recently-started clip.
-		return m_animationController->PlayAttackSwing(offhand);
+		// Attack speed effects shorten the swing interval, so the swing plays faster to match.
+		return m_animationController->PlayAttackSwing(offhand, GetAttackAnimationRate(GetAttackSpeedMultiplier()));
 	}
 
 	void GameUnitC::SetWeaponAttackAnimations(const std::vector<String>& animNames)

@@ -300,7 +300,11 @@ namespace mmo
 			///	(negative) out of combat. Clients extrapolate power with these.
 			PowerRegen,
 
-			UnitFieldCount = PowerRegen + 3,
+			/// @brief float factor attack speed effects apply to the swing rate (1 = none, 1.3 = swings
+			///	30% faster). Clients play attack swing animations at this speed.
+			AttackSpeedMultiplier = PowerRegen + 3,
+
+			UnitFieldCount,
 		};
 
 #define VISIBLE_ITEM_FIELDS(index, offset) \

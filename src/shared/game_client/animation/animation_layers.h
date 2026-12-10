@@ -66,20 +66,35 @@ namespace mmo
 		/// @brief Returns true while a one-shot is playing and still in its first half.
 		[[nodiscard]] bool IsBusyFirstHalf() const;
 
+		/// @brief A one-shot waiting for the slot, together with the rate it was requested at.
+		struct PendingAction
+		{
+			AnimationState* state{nullptr};
+			float rate{1.0f};
+		};
+
 		/// @brief Queues a one-shot to start when the current one finishes (replaces any
 		///	previously pending entry).
-		void SetPending(AnimationState& state);
+		/// @param rate Playback speed factor, see Start.
+		void SetPending(AnimationState& state, float rate = 1.0f);
 
 		/// @brief Starts a one-shot immediately, evicting the current one (flushing its
 		///	pending hit callbacks first).
-		void Start(AnimationState& state, bool isPoseTransition);
+		/// @param rate Playback speed factor for this one play (attack swings under attack speed
+		///	effects). Applied on top of the state's own play rate, which is left untouched because
+		///	the clip may be shared with spell kits and emotes.
+		void Start(AnimationState& state, bool isPoseTransition, float rate = 1.0f);
+
+		/// @brief Advances the time position of the current one-shot at its playback rate.
+		void AdvanceTime(float deltaTime) const;
 
 		/// @brief Stops the current one-shot and clears any pending entry and hit callbacks.
 		void Cancel();
 
 		/// @brief Advances the end-of-clip fade-out.
-		/// @return A pending one-shot that should be started now that the slot is free, or nullptr.
-		AnimationState* Update(float deltaTime, float fadeDuration);
+		/// @return A pending one-shot that should be started now that the slot is free (its state is
+		///	nullptr when there is none).
+		PendingAction Update(float deltaTime, float fadeDuration);
 
 		/// @brief Returns true while a one-shot contributes to the pose (playing or fading out).
 		[[nodiscard]] bool IsPlaying() const;
@@ -119,7 +134,8 @@ namespace mmo
 
 	private:
 		AnimationState* m_current{nullptr};
-		AnimationState* m_pending{nullptr};
+		PendingAction m_pending;
+		float m_currentRate{1.0f};
 		bool m_currentIsPoseTransition{false};
 		std::vector<std::function<void()>> m_hitCallbacks;
 	};

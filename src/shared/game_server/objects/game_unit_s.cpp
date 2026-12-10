@@ -133,6 +133,7 @@ namespace mmo
 
 		// Base attack time of one second
 		Set(object_fields::BaseAttackTime, 2000);
+		Set<float>(object_fields::AttackSpeedMultiplier, GetAttackSpeedMultiplier());
 		Set<float>(object_fields::MinDamage, 2.0f);
 		Set<float>(object_fields::MaxDamage, 2.0f);
 	}
@@ -4504,8 +4505,9 @@ namespace mmo
 	{
 		m_attackSpeedPctBonus += apply ? amount : -amount;
 
-		// Only the field the client displays changes: the swing already scheduled keeps its time,
+		// Only the fields the client displays change: the swing already scheduled keeps its time,
 		// and TriggerNextAutoAttack picks the new interval up for the next one.
+		Set<float>(object_fields::AttackSpeedMultiplier, GetAttackSpeedMultiplier());
 		Set<uint32>(object_fields::BaseAttackTime, GetAutoAttackTime(weapon_attack::BaseAttack));
 	}
 
