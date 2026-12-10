@@ -240,7 +240,7 @@ class TalentTreesTest(unittest.TestCase):
         self.assertEqual(momentum.name, "Momentum")
         self.assert_stacking_aura(momentum, 30000)
         self.assertEqual([(e.aura, e.basepoints) for e in momentum.effects],
-                         [(self.att.MOD_ATTACK_SPEED, 5), (self.att.ADD_PCT, 10)])
+                         [(self.att.MOD_ATTACK_SPEED, 10), (self.att.ADD_PCT, 10)])
         self.assertEqual(momentum.effects[1].affectmask, 0x10000)
         self.assertEqual([self.spells_by_id[i].procchance for i in (1128, 1129, 1130)], [10, 20, 30])
 

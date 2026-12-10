@@ -18,6 +18,7 @@
 #include <cctype>
 #include <string>
 #include <functional>
+#include <optional>
 #include <utility>
 
 #include "systems/action_bar.h"
@@ -49,6 +50,7 @@
 #include "game/spell.h"
 #include "game/spell_target_map.h"
 #include "game/traversal.h"
+#include "game/weapon_requirement.h"
 #include "game_client/game_bag_c.h"
 #include "game_client/game_item_c.h"
 #include "game_client/object_mgr.h"
@@ -1038,6 +1040,58 @@ namespace mmo
 		outIcon = trainerSpells[slot].spell->icon();
 		outPrice = trainerSpells[slot].cost;
 		outKnown = trainerSpells[slot].isKnown;
+	}
+
+	bool GameScript::GetSpellWeaponRequirement(const uint32 spellId, const char *&outTextKey) const
+	{
+		outTextKey = nullptr;
+
+		const proto_client::SpellEntry *spell = m_project.spells.getById(spellId);
+		if (!spell)
+		{
+			return true;
+		}
+
+		const WeaponRequirement requirement = GetWeaponRequirement(*spell);
+		outTextKey = GetWeaponRequirementTextKey(requirement);
+		if (!requirement.IsSet())
+		{
+			return true;
+		}
+
+		const auto player = ObjectMgr::GetActivePlayer();
+		if (!player)
+		{
+			return true;
+		}
+
+		// The usable item in an equipment slot: a broken item counts as not equipped, like on the server.
+		auto usableWeapon = [&player](const uint8 equipmentSlot) -> std::optional<EquippedWeapon>
+		{
+			const uint64 itemGuid = player->Get<uint64>(object_fields::InvSlotHead + equipmentSlot * 2);
+			if (itemGuid == 0)
+			{
+				return std::nullopt;
+			}
+
+			const std::shared_ptr<GameItemC> item = ObjectMgr::Get<GameItemC>(itemGuid);
+			if (!item || !item->GetEntry())
+			{
+				return std::nullopt;
+			}
+
+			const ItemInfo &info = *item->GetEntry();
+			if (info.maxdurability > 0 && item->Get<uint32>(object_fields::Durability) == 0)
+			{
+				return std::nullopt;
+			}
+
+			return EquippedWeapon{ info.itemClass, info.itemSubclass };
+		};
+
+		const std::optional<EquippedWeapon> mainHand = usableWeapon(player_equipment_slots::Mainhand);
+		const std::optional<EquippedWeapon> offHand = usableWeapon(player_equipment_slots::Offhand);
+		return MeetsWeaponRequirement(requirement, mainHand ? &*mainHand : nullptr, offHand ? &*offHand : nullptr);
 	}
 
 	void GameScript::RegisterGlobalFunctions()
@@ -2265,6 +2319,32 @@ namespace mmo
 		m_questClient.RegisterScriptFunctions(m_luaState.get());
 		m_talentClient.RegisterScriptFunctions(m_luaState.get());
 		m_tradeClient.RegisterScriptFunctions(m_luaState.get());
+
+		// GetSpellWeaponRequirement(spellId) returns (text or nil, met): the localized requirement
+		// line ("Requires: Spear") and whether the equipped weapons meet it. Two return values, one
+		// of them possibly nil, so it is a plain Lua C closure carrying this script as upvalue.
+		lua_pushlightuserdata(m_luaState.get(), this);
+		lua_pushcclosure(m_luaState.get(), [](lua_State *state) -> int
+		{
+			const auto *self = static_cast<const GameScript*>(lua_touserdata(state, lua_upvalueindex(1)));
+			const auto spellId = static_cast<uint32>(luaL_checkinteger(state, 1));
+
+			const char *textKey = nullptr;
+			const bool met = self->GetSpellWeaponRequirement(spellId, textKey);
+			if (textKey)
+			{
+				// Like Localize(): a key missing from the locale is shown as is.
+				const std::string *text = FrameManager::Get().GetLocalization().FindStringById(textKey);
+				lua_pushstring(state, text ? text->c_str() : textKey);
+			}
+			else
+			{
+				lua_pushnil(state);
+			}
+			lua_pushboolean(state, met ? 1 : 0);
+			return 2;
+		}, 1);
+		lua_setglobal(m_luaState.get(), "GetSpellWeaponRequirement");
 
 		luabind::globals(m_luaState.get())["loginConnector"] = &m_loginConnector;
 		luabind::globals(m_luaState.get())["realmConnector"] = &m_realmConnector;
