@@ -957,6 +957,12 @@ namespace mmo
 		///	ahead (see SetModelFilePrefetcher) and applies the then current display id once they are read.
 		void RequestDisplayUpdate();
 
+	public:
+		/// @brief Whether the unit is still invisible because the files of its model are being read.
+		[[nodiscard]] bool IsDisplayPending() const { return m_pendingDisplayRequest != 0; }
+
+	protected:
+
 		/// @brief Called after a model whose loading was deferred has been applied.
 		virtual void OnDeferredDisplayApplied() {}
 

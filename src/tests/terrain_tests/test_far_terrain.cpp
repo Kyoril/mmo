@@ -164,3 +164,30 @@ TEST_CASE("Far terrain selection stays inside the map", "[far_terrain]")
 	far_selection::SelectPages(0.0f, 0.0f, 0, pages);
 	CHECK(pages.empty());
 }
+
+TEST_CASE("Far terrain of several viewpoints covers each of them once", "[far_terrain]")
+{
+	constexpr float pageSize = static_cast<float>(constants::PageSize);
+	const Vector3 from(0.5f * pageSize, 0.0f, 0.5f * pageSize);
+	const Vector3 to(2.5f * pageSize, 0.0f, 0.5f * pageSize);
+
+	std::vector<far_selection::PageCoord> start, end, path;
+	far_selection::SelectPages(from.x, from.z, 4, start);
+	far_selection::SelectPages(to.x, to.z, 4, end);
+	far_selection::SelectPages({ from, to }, 4, path);
+
+	for (const auto& page : start)
+	{
+		CHECK(Contains(path, page.x, page.z));
+	}
+	for (const auto& page : end)
+	{
+		CHECK(Contains(path, page.x, page.z));
+	}
+
+	for (const auto& page : path)
+	{
+		CHECK(std::count(path.begin(), path.end(), page) == 1);
+		CHECK((Contains(start, page.x, page.z) || Contains(end, page.x, page.z)));
+	}
+}

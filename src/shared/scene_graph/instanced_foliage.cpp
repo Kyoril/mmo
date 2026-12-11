@@ -12,6 +12,7 @@
 #include "log/default_log_levels.h"
 #include "base/profiler.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <unordered_map>
@@ -532,6 +533,12 @@ namespace mmo
 
 	void InstancedFoliage::UpdateViewDistance(const Vector3& cameraPosition)
 	{
+		m_singleViewpoint.assign(1, cameraPosition);
+		UpdateViewDistance(m_singleViewpoint);
+	}
+
+	void InstancedFoliage::UpdateViewDistance(const std::vector<Vector3>& viewpoints)
+	{
 		// When globally hidden, every chunk is already hidden; nothing to do.
 		if (!m_visible)
 		{
@@ -553,9 +560,12 @@ namespace mmo
 			{
 				const float centerX = (static_cast<float>(coord.x) + 0.5f) * m_chunkSize;
 				const float centerZ = (static_cast<float>(coord.z) + 0.5f) * m_chunkSize;
-				const float dx = centerX - cameraPosition.x;
-				const float dz = centerZ - cameraPosition.z;
-				visible = (dx * dx + dz * dz) <= maxDistSq;
+				visible = std::any_of(viewpoints.begin(), viewpoints.end(), [&](const Vector3& viewpoint)
+				{
+					const float dx = centerX - viewpoint.x;
+					const float dz = centerZ - viewpoint.z;
+					return (dx * dx + dz * dz) <= maxDistSq;
+				});
 			}
 
 			// Only touch the chunks when the cell's visibility actually changed.

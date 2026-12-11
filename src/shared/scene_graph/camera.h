@@ -76,6 +76,12 @@ namespace mmo
 
 		void SetFarClipDistance(const float distance);
 
+		/// @brief Scales the rendering distance (MovableObject::SetRenderingDistance) of everything seen
+		///        through this camera. 1 = as authored.
+		void SetRenderingDistanceScale(const float scale) { m_renderingDistanceScale = scale; }
+
+		[[nodiscard]] float GetRenderingDistanceScale() const { return m_renderingDistanceScale; }
+
 		void SetNearClipDistance(const float distance);
 
 		void SetProjectionType(const ProjectionType type);
@@ -187,6 +193,7 @@ namespace mmo
 	private:
 		Radian m_fovY;
 		float m_farDist { 1000.0f };
+		float m_renderingDistanceScale { 1.0f };
 		float m_nearDist { 0.01f };
 		float m_aspect;
 		float m_orthoHeight;

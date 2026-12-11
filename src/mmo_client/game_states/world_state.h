@@ -372,7 +372,10 @@ namespace mmo
 		[[nodiscard]] bool IsCutsceneActive() const;
 
 	private:
-		/// Whether the world is loaded around a position, judged from where the camera is.
+		/// Radius in chunks grass is placed around the camera.
+		static constexpr int32 FoliageLoadRadius = 3;
+
+		/// Whether the world is loaded around a position, judged from the page streaming is centered on.
 		[[nodiscard]] bool IsWorldLoadedAround(const Vector3& position) const;
 
 		/// Whether the terrain page under a position is loaded. True for a world without terrain.
@@ -385,8 +388,26 @@ namespace mmo
 		/// Loads the world at the start of the pending cutscene if that is elsewhere, then plays it.
 		void BeginPendingCutscene();
 
-		/// Hands the camera of the playing cutscene to the player controller.
-		void ApplyCutsceneView();
+		/// Hands the camera of the playing cutscene to the player controller and prepares the world for
+		/// the next shot at a cut.
+		/// @param deltaSeconds Time since the last frame.
+		void ApplyCutsceneView(float deltaSeconds);
+
+		/// Decides how the world is streamed and drawn during a shot: from the whole path of its camera,
+		/// so that nothing appears, disappears or changes its detail on the way.
+		/// @return true if the world has to be loaded before the shot may be shown.
+		bool EnterCutsceneShot(const proto_client::CutsceneEntry& cutscene, int32 shot);
+
+		/// Loads everything the current shot needs synchronously, including the distant terrain.
+		/// @param position Where the camera of the shot starts.
+		void LoadCutsceneShot(const Vector3& position);
+
+		/// Whether some unit around the camera is still invisible because its model is being read.
+		[[nodiscard]] static bool HasPendingUnitModels();
+
+		/// Switches the detail levels and culling that depend on the camera's distance between what is
+		/// best for playing and what a cutscene needs: no visible changes while the camera moves.
+		void SetCutsceneDetail(bool enabled);
 
 		/// The cutscene player started a cutscene: takes input and ui away from the player.
 		void OnCutsceneStarted(const proto_client::CutsceneEntry& cutscene);
@@ -394,7 +415,11 @@ namespace mmo
 		/// The cutscene player finished a cutscene: gives everything back.
 		void OnCutsceneEnded(const proto_client::CutsceneEntry& cutscene, cutscene_end_reason::Type reason);
 
-		/// Gives camera, input, ui and zone music back to the player.
+		/// Applies the terrain LOD and occlusion culling settings: the console variables, or full detail
+		/// during a cutscene.
+		void ApplyTerrainDetailSettings() const;
+
+		/// Gives camera, input, ui, zone music and the detail settings back to the player.
 		void RestoreAfterCutscene();
 
 		/// Drops a pending or playing cutscene without a word to the server: the world is left.
@@ -675,6 +700,9 @@ namespace mmo
 
 		PagePosition GetPagePositionFromCamera() const;
 
+		/// The page the loaded square is centered on: the camera's, or the one fixed for a cutscene shot.
+		PagePosition GetStreamingPage() const;
+
 		void EnsurePageIsLoaded(PagePosition position);
 
 		/// Creates the distant terrain for the current world's terrain (nothing if the world has none).
@@ -946,6 +974,22 @@ namespace mmo
 
 		/// Shot of the playing cutscene that was shown last, to notice cuts.
 		int32 m_cutsceneShot = 0;
+
+		/// The path of the camera in the current shot, while trees and distant terrain are selected for
+		/// all of it. Empty if they follow the camera.
+		std::vector<Vector3> m_cutsceneViewpoints;
+
+		/// The page streaming stays on during the current shot, if its path is short enough for one.
+		std::optional<PagePosition> m_cutscenePage;
+
+		/// Whether the detail settings of a cutscene are active.
+		bool m_cutsceneDetail = false;
+
+		/// Whether the world still has to be loaded for the current shot while the picture is black.
+		bool m_cutsceneLoadPending = false;
+
+		/// Seconds the picture has been held black for the current shot, or negative if it is not.
+		float m_cutsceneHoldTime = -1.0f;
 
 		/// Whether the zone music is replaced by the music of the playing cutscene.
 		bool m_cutsceneMusic = false;

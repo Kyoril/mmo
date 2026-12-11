@@ -3,6 +3,7 @@
 #pragma once
 
 #include "base/typedefs.h"
+#include "math/vector3.h"
 #include "terrain/constants.h"
 
 #include <algorithm>
@@ -54,14 +55,13 @@ namespace mmo
 				return static_cast<float>(radius) * static_cast<float>(constants::PageSize);
 			}
 
-			/// @brief Collects the pages the distant terrain should cover around a viewer.
+			/// @brief Adds the pages the distant terrain should cover around a viewer.
 			/// @details A page is selected when it lies within `radius` pages of the viewer's page on both
 			///	         axes and its nearest point is within CoveredDistance(radius), so the covered area is
 			///	         round rather than a square with far-reaching corners. Whether a page is replaced by its
 			///	         full-resolution version is the caller's decision.
-			inline void SelectPages(const float worldX, const float worldZ, const uint32 radius, std::vector<PageCoord>& out)
+			inline void AppendPages(const float worldX, const float worldZ, const uint32 radius, std::vector<PageCoord>& out)
 			{
-				out.clear();
 				if (radius == 0)
 				{
 					return;
@@ -83,11 +83,29 @@ namespace mmo
 						}
 
 						const PageCoord page{ static_cast<uint32>(x), static_cast<uint32>(z) };
-						if (DistanceToPage(worldX, worldZ, page) <= maxDistance)
+						if (DistanceToPage(worldX, worldZ, page) <= maxDistance && std::find(out.begin(), out.end(), page) == out.end())
 						{
 							out.push_back(page);
 						}
 					}
+				}
+			}
+
+			/// @brief AppendPages into an emptied list: the pages around a single viewer.
+			inline void SelectPages(const float worldX, const float worldZ, const uint32 radius, std::vector<PageCoord>& out)
+			{
+				out.clear();
+				AppendPages(worldX, worldZ, radius, out);
+			}
+
+			/// @brief The pages around any of several viewpoints, each page once. As long as the viewpoints
+			///        stay the same, so does the selection, wherever between them the camera is.
+			inline void SelectPages(const std::vector<Vector3>& viewpoints, const uint32 radius, std::vector<PageCoord>& out)
+			{
+				out.clear();
+				for (const Vector3& viewpoint : viewpoints)
+				{
+					AppendPages(viewpoint.x, viewpoint.z, radius, out);
 				}
 			}
 		}

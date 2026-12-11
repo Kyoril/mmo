@@ -8,6 +8,9 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <limits>
+#include <algorithm>
+#include <vector>
 
 namespace mmo
 {
@@ -43,5 +46,64 @@ namespace mmo
 		const int32 pageDistanceZ = std::abs(GetTerrainPageIndex(to.z) - GetTerrainPageIndex(from.z));
 
 		return pageDistanceX > LoadedPageRadius || pageDistanceZ > LoadedPageRadius;
+	}
+
+	/// Finds the page the loaded square can stay centered on while the camera travels along a path, so
+	/// that no page has to stream in or out on the way.
+	///
+	/// @param path Places the camera passes through.
+	/// @param pageX In: the page the loaded square is centered on now. It is kept if it will do, which
+	///        saves loading another one. Out: index of the page to use along x, if there is one.
+	/// @param pageZ Same along z.
+	/// @return false if the path is too long for that: somewhere it would come closer than half a page
+	///         to the edge of the loaded square.
+	inline bool FindFixedStreamingPage(const std::vector<Vector3>& path, int32& pageX, int32& pageZ)
+	{
+		constexpr float pageSize = static_cast<float>(terrain::constants::PageSize);
+		constexpr float minimumMargin = pageSize * 0.5f;
+
+		// How far a page has to be left before the edge of the square around it is reached
+		const auto getMargin = [&path](const int32 centerX, const int32 centerZ)
+		{
+			const float minX = static_cast<float>(centerX - 32 - LoadedPageRadius) * pageSize;
+			const float minZ = static_cast<float>(centerZ - 32 - LoadedPageRadius) * pageSize;
+			constexpr float size = pageSize * static_cast<float>(LoadedPageRadius * 2 + 1);
+
+			float margin = std::numeric_limits<float>::max();
+			for (const Vector3& position : path)
+			{
+				margin = std::min({ margin, position.x - minX, minX + size - position.x, position.z - minZ, minZ + size - position.z });
+			}
+
+			return margin;
+		};
+
+		if (path.empty())
+		{
+			return false;
+		}
+
+		if (getMargin(pageX, pageZ) >= minimumMargin)
+		{
+			return true;
+		}
+
+		float bestMargin = minimumMargin;
+		bool found = false;
+		for (const Vector3& position : path)
+		{
+			const int32 candidateX = GetTerrainPageIndex(position.x);
+			const int32 candidateZ = GetTerrainPageIndex(position.z);
+			const float margin = getMargin(candidateX, candidateZ);
+			if (margin >= bestMargin && (!found || margin > bestMargin))
+			{
+				bestMargin = margin;
+				pageX = candidateX;
+				pageZ = candidateZ;
+				found = true;
+			}
+		}
+
+		return found;
 	}
 }

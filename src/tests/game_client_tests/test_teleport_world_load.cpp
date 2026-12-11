@@ -60,3 +60,40 @@ TEST_CASE("A teleport across the map waits for the world", "[teleport_load]")
 	// Direction does not matter.
 	REQUIRE(TeleportNeedsWorldLoad(PageCenter(34, 32), PageCenter(32, 32)));
 }
+
+TEST_CASE("Streaming stays on the loaded page for a short camera path", "[fixed_streaming_page]")
+{
+	// Crossing a page border is no reason to load anything, as long as the edge of the loaded square
+	// stays at least half a page away
+	const std::vector<Vector3> path{ PageCenter(32, 32) + Vector3(100.0f, 0.0f, 0.0f), PageCenter(33, 32) - Vector3(100.0f, 0.0f, 0.0f) };
+
+	int32 pageX = 32, pageZ = 32;
+	REQUIRE(FindFixedStreamingPage(path, pageX, pageZ));
+	CHECK(pageX == 32);
+	CHECK(pageZ == 32);
+
+	pageX = 33;
+	REQUIRE(FindFixedStreamingPage(path, pageX, pageZ));
+	CHECK(pageX == 33);
+	CHECK(pageZ == 32);
+}
+
+TEST_CASE("A camera path elsewhere picks the page that surrounds it best", "[fixed_streaming_page]")
+{
+	const std::vector<Vector3> path{ PageCenter(40, 20) + Vector3(100.0f, 0.0f, 0.0f), PageCenter(41, 20), PageCenter(42, 20) - Vector3(100.0f, 0.0f, 0.0f) };
+
+	int32 pageX = 32, pageZ = 32;
+	REQUIRE(FindFixedStreamingPage(path, pageX, pageZ));
+	CHECK(pageX == 41);
+	CHECK(pageZ == 20);
+}
+
+TEST_CASE("A long camera flight has no fixed streaming page", "[fixed_streaming_page]")
+{
+	int32 pageX = 32, pageZ = 32;
+	CHECK_FALSE(FindFixedStreamingPage({ PageCenter(32, 32), PageCenter(34, 32), PageCenter(36, 32) }, pageX, pageZ));
+	CHECK(pageX == 32);
+	CHECK(pageZ == 32);
+
+	CHECK_FALSE(FindFixedStreamingPage({}, pageX, pageZ));
+}

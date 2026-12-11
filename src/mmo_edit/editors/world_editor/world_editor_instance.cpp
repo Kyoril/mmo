@@ -2276,7 +2276,7 @@ namespace mmo
 				m_farTerrain->SetRadius(radius);
 			}
 
-			m_farTerrain->Update(m_camera->GetDerivedPosition());
+			m_farTerrain->Update({ m_camera->GetDerivedPosition() });
 		}
 
 		// Far clip as in the client: half a page beyond the distant selection while it has pages.

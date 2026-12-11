@@ -105,6 +105,10 @@ namespace mmo
         /// @brief Checks whether temporal cascade staggering is enabled.
         [[nodiscard]] bool IsTemporalShadowsEnabled() const { return m_temporalShadows; }
 
+        /// @brief Refreshes every shadow cascade in the next frames. To be called when the camera cuts to
+        ///        another place, where the cascades kept from the last frames show the wrong shadows.
+        void RefreshAllShadowCascades() { m_shadowFrameCounter = 0; }
+
         /// @brief Enables or disables cascade debug visualization.
         void SetCascadeDebugVisualization(bool enabled) { m_debugCascades = enabled; }
 

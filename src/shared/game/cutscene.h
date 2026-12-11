@@ -218,6 +218,30 @@ namespace mmo
 		out.fov = anyDefaultFov ? 0.0f : cutscene_detail::SampleChannel(times, fovs, shotTimeMs, linear);
 	}
 
+	/// Places the camera of a shot passes through, close enough together to judge what comes into sight
+	/// along the way.
+	/// @param shot The shot.
+	/// @param out Receives the positions. Empty for a shot without keyframes.
+	template <class Shot>
+	void GetCutsceneShotViewpoints(const Shot& shot, std::vector<Vector3>& out)
+	{
+		constexpr uint32 SampleCount = 9;
+
+		out.clear();
+		if (shot.keyframes_size() == 0)
+		{
+			return;
+		}
+
+		const float duration = static_cast<float>(GetCutsceneShotDuration(shot));
+		for (uint32 i = 0; i < SampleCount; ++i)
+		{
+			CutsceneSample sample;
+			SampleCutsceneShot(shot, duration * static_cast<float>(i) / static_cast<float>(SampleCount - 1), sample);
+			out.push_back(sample.position);
+		}
+	}
+
 	/// Evaluates the camera of a cutscene at a moment of its timeline.
 	/// @param entry The cutscene.
 	/// @param timeMs Milliseconds from the start of the cutscene. Clamped to its length.

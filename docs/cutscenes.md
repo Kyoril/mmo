@@ -73,11 +73,28 @@ shot so that the camera flies at a steady speed.
 
 Remember *Export to client* afterwards: the client reads its own copy of the table.
 
-**Cuts to places far away.** The client streams the world in around the camera. A blend or a flight
-gives it time to do that. A cut to a camera several hundred metres away does not, so the client
-shows the loading screen for a moment and loads the world there first. This applies to the start of
-a cutscene without a blend in, to a cut between shots, and to the end of a cutscene without a blend
-out that leaves off far from the character. Fades hide the transition.
+**Keep the camera low and the shots short.** Creatures and players are only sent within about 70 m of
+the camera and are a few pixels tall from a rooftop. Two to four metres above the ground, with someone
+in the foreground, shows far more than a flight 60 m up. Tell a journey as a row of short shots, not as
+one long flight. Keep the camera out of buildings: from inside one, other buildings are not drawn.
+
+**Nothing pops in during a shot.** A cutscene without blend in and blend out is streamed shot by shot:
+the client knows the whole path of a shot and loads what it needs before showing it. During the shot
+the loaded terrain pages, the trees and the distant terrain do not change, terrain keeps its full
+detail, objects are drawn four times as far as usual and grass reaches further out. For this to work
+
+- a shot has to stay within about two terrain pages (roughly 1 km, better much less). A longer flight
+  streams along with the camera, with everything that is visible about it;
+- a cutscene with a blend keeps the normal streaming and detail, because it shares the picture with
+  normal play.
+
+**Cuts.** The pages of the last shot are kept if the next one gets by with them, so shots in the same
+area cut without any loading, and a hard cut without fades is fine as long as it stays within about
+50 m: the creatures there are known already. To go further, give the last shot a fade out and the next one a
+fade in. The client then loads behind the black picture and fades in once the creatures there have
+arrived (half a second to one and a half). The timeline goes on meanwhile, so narration and server stay in
+step. Without a fade out, a cut to somewhere that is not loaded shows the loading screen; so do the start
+and the end of a cutscene far from the character.
 
 ## Starting a cutscene
 
@@ -115,7 +132,10 @@ not when the first session ended in a crash.
 - Bots and the E2E client have no screen. They answer a cutscene by skipping it at once
   (`BotRealmConnector::SetCutsceneAutoSkip`), which keeps a freshly created bot character from
   standing protected and idle through its intro.
-- Tests: `[cutscene]` in `game_server_tests` (timeline, remote view), `[cutscenes]` in
+- Streaming and detail: `WorldState::EnterCutsceneShot` fixes the page (`FindFixedStreamingPage`) and
+  the viewpoints trees and distant terrain are selected for, `SetCutsceneDetail` switches the detail.
+- Tests: `[cutscene]` in `game_server_tests` (timeline, remote view), `[fixed_streaming_page]` in
+  `game_client_tests`, `[cutscenes]` in
   `client_data_tests`, and the E2E scenario `cutscene_camera_view.lua`.
 
 ## Limits

@@ -169,7 +169,8 @@ namespace mmo
 			const float squaredDist = m_parentNode->GetSquaredViewDepth(cam);
 			if (m_upperDistance > 0)
 			{
-				m_beyondFarDistance = squaredDist > m_squaredUpperDistance;
+				const float scale = cam.GetRenderingDistanceScale();
+				m_beyondFarDistance = squaredDist > m_squaredUpperDistance * scale * scale;
 			}
 		}
 

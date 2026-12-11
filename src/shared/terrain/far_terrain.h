@@ -101,7 +101,9 @@ namespace mmo
 			[[nodiscard]] uint32 GetRadius() const { return m_radius; }
 
 			/// @brief Selects, streams and shows/hides the stand-ins around the viewer. Main thread, every frame.
-			void Update(const Vector3& viewerPosition);
+			/// @param viewpoints Where the viewer is, or every place it will be while nothing may pop in
+			///        (a cutscene shot). At least one.
+			void Update(const std::vector<Vector3>& viewpoints);
 
 			/// @brief Destroys all stand-ins. Results of streaming still in flight are dropped.
 			void Clear();
