@@ -159,6 +159,12 @@ namespace mmo
 		/// @param cameraPosition The current camera world position.
 		void UpdateViewDistance(const Vector3& cameraPosition);
 
+		/// @brief Like UpdateViewDistance for one camera position, but keeps every cell that is within the
+		///        view distance of any of several positions.
+		/// @param viewpoints The positions, e.g. the whole path of a cutscene shot: as long as they do not
+		///        change, no cell appears or disappears while the camera moves between them.
+		void UpdateViewDistance(const std::vector<Vector3>& viewpoints);
+
 	private:
 		/// @brief Integer cell coordinate in cell space.
 		struct CellCoord
@@ -230,6 +236,7 @@ namespace mmo
 		bool m_castShadows = true;
 		bool m_visible = true;
 		float m_viewDistance = 0.0f; // 0 = unlimited (no distance culling)
+		std::vector<Vector3> m_singleViewpoint; // Scratch of the single-camera UpdateViewDistance
 
 		std::map<uint64, Record> m_instances;
 		std::map<CellCoord, Cell> m_cells;

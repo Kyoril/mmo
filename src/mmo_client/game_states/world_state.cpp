@@ -183,6 +183,9 @@ namespace mmo
 			cache.GetObjectCache().ResetInFlightQueries();
 		}
 
+		/// Trees are drawn at least this far in a cutscene, whatever the view distance is set to.
+		constexpr float CutsceneTreeDistance = 400.0f;
+
 		static ConsoleVar *s_debugOutputPathVar = nullptr;
 
 		static ConsoleVar *s_renderShadowsVar = nullptr;
@@ -1702,8 +1705,23 @@ namespace mmo
 			PROFILE_SCOPE("OnIdle::TreeViewDistance");
 			if (InstancedFoliage* trees = m_worldInstance->GetInstancedFoliage())
 			{
-				trees->SetViewDistance(s_viewDistanceVar ? s_viewDistanceVar->GetFloatValue() : 0.0f);
-				trees->UpdateViewDistance(m_playerController->GetCamera().GetDerivedPosition());
+				float viewDistance = s_viewDistanceVar ? s_viewDistanceVar->GetFloatValue() : 0.0f;
+				if (m_cutsceneViewpoints.empty())
+				{
+					trees->SetViewDistance(viewDistance);
+					trees->UpdateViewDistance(m_playerController->GetCamera().GetDerivedPosition());
+				}
+				else
+				{
+					// A cutscene shows every tree its shot will come near, from the first picture on
+					if (viewDistance > 0.0f)
+					{
+						viewDistance = std::max(viewDistance, CutsceneTreeDistance);
+					}
+
+					trees->SetViewDistance(viewDistance);
+					trees->UpdateViewDistance(m_cutsceneViewpoints);
+				}
 			}
 		}
 
@@ -1718,7 +1736,7 @@ namespace mmo
 		{
 			PROFILE_SCOPE("Stream: PageCenterUpdate");
 
-			const auto pos = GetPagePositionFromCamera();
+			const auto pos = GetStreamingPage();
 			m_memoryPointOfView->UpdateCenter(pos);
 			m_visibleSection->UpdateCenter(pos);
 		}
@@ -2234,7 +2252,7 @@ namespace mmo
 		FoliageSettings settings;
 		settings.chunkSize = 32.0f;
 		settings.maxViewDistance = 50.0f;
-		settings.loadRadius = 3;
+		settings.loadRadius = FoliageLoadRadius;
 		settings.frustumCulling = true;
 		settings.globalDensityMultiplier = 1.0f;
 		m_foliage->SetSettings(settings);
@@ -5398,17 +5416,7 @@ namespace mmo
 			m_questMarkerVisuals->Show(m_areaTriggerManager.GetQuestMarkers());
 		}
 
-		// Apply terrain LOD setting from console variable
-		if (m_worldInstance->HasTerrain() && s_terrainLodEnabledVar)
-		{
-			m_worldInstance->GetTerrain()->SetLodEnabled(s_terrainLodEnabledVar->GetIntValue() != 0);
-		}
-
-		// Apply terrain occlusion culling setting from console variable
-		if (m_worldInstance->HasTerrain() && s_terrainOcclusionCullingVar)
-		{
-			m_worldInstance->GetTerrain()->SetOcclusionCullingEnabled(s_terrainOcclusionCullingVar->GetIntValue() != 0);
-		}
+		ApplyTerrainDetailSettings();
 
 		CreateFarTerrain();
 
@@ -5821,6 +5829,11 @@ namespace mmo
 		return PagePosition(static_cast<uint32>(GetTerrainPageIndex(camPos.x)), static_cast<uint32>(GetTerrainPageIndex(camPos.z)));
 	}
 
+	PagePosition WorldState::GetStreamingPage() const
+	{
+		return m_cutscenePage ? *m_cutscenePage : GetPagePositionFromCamera();
+	}
+
 	void WorldState::CreateFarTerrain()
 	{
 		m_farTerrain.reset();
@@ -5869,7 +5882,14 @@ namespace mmo
 				m_farTerrain->SetRadius(radius);
 			}
 
-			m_farTerrain->Update(camera.GetDerivedPosition());
+			if (m_cutsceneViewpoints.empty())
+			{
+				m_farTerrain->Update({ camera.GetDerivedPosition() });
+			}
+			else
+			{
+				m_farTerrain->Update(m_cutsceneViewpoints);
+			}
 		}
 
 		// Draw distance follows the distant terrain, but only while there is some: a map without terrain
@@ -5993,22 +6013,30 @@ namespace mmo
 
 	void WorldState::OnTerrainLodEnabledChanged(ConsoleVar& var, const std::string& oldValue)
 	{
-		if (!m_worldInstance || !m_worldInstance->GetTerrain())
-		{
-			return;
-		}
-
-		m_worldInstance->GetTerrain()->SetLodEnabled(var.GetBoolValue());
+		ApplyTerrainDetailSettings();
 	}
 
 	void WorldState::OnTerrainOcclusionCullingChanged(ConsoleVar& var, const std::string& oldValue)
+	{
+		ApplyTerrainDetailSettings();
+	}
+
+	void WorldState::ApplyTerrainDetailSettings() const
 	{
 		if (!m_worldInstance || !m_worldInstance->GetTerrain())
 		{
 			return;
 		}
 
-		m_worldInstance->GetTerrain()->SetOcclusionCullingEnabled(var.GetBoolValue());
+		terrain::Terrain& terrain = *m_worldInstance->GetTerrain();
+		if (s_terrainLodEnabledVar)
+		{
+			terrain.SetLodEnabled(!m_cutsceneDetail && s_terrainLodEnabledVar->GetBoolValue());
+		}
+		if (s_terrainOcclusionCullingVar)
+		{
+			terrain.SetOcclusionCullingEnabled(!m_cutsceneDetail && s_terrainOcclusionCullingVar->GetBoolValue());
+		}
 	}
 
 	void WorldState::GetPlayerName(uint64 guid, std::weak_ptr<GamePlayerC> player)

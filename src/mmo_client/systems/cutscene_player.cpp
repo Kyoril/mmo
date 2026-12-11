@@ -28,6 +28,9 @@ namespace mmo
 		/// How long the picture takes to fade to black after the player skipped.
 		constexpr float SkipFadeSeconds = 0.4f;
 
+		/// The most loading time SkipAhead makes up for. Beyond that the player would miss a whole shot.
+		constexpr float MaxSkipAheadSeconds = 3.0f;
+
 		float SmoothStep(const float t)
 		{
 			const float clamped = std::clamp(t, 0.0f, 1.0f);
@@ -116,6 +119,8 @@ namespace mmo
 		m_duration = static_cast<float>(GetCutsceneDuration(*m_current));
 		m_skipHintTime = 0.0f;
 		m_skipFadeTime = -1.0f;
+		m_holdBlack = false;
+		m_revealShot = -1;
 		m_subtitle.clear();
 
 		// Sounds in the order they start
@@ -188,6 +193,32 @@ namespace mmo
 		}
 	}
 
+	void CutscenePlayer::SkipAhead(const float seconds)
+	{
+		if (m_current)
+		{
+			m_time += std::clamp(seconds, 0.0f, MaxSkipAheadSeconds) * 1000.0f;
+		}
+	}
+
+	void CutscenePlayer::HoldBlack()
+	{
+		m_holdBlack = true;
+	}
+
+	void CutscenePlayer::Reveal()
+	{
+		CutsceneSample sample;
+		if (!m_holdBlack || !m_current || !SampleCutscene(*m_current, m_time, sample))
+		{
+			return;
+		}
+
+		m_holdBlack = false;
+		m_revealShot = sample.shot;
+		m_revealTime = m_time;
+	}
+
 	bool CutscenePlayer::GetView(View& out_view) const
 	{
 		if (!m_current)
@@ -214,6 +245,19 @@ namespace mmo
 			weight = std::min(weight, SmoothStep((m_duration - m_time) / static_cast<float>(m_current->blend_out())));
 		}
 		out_view.weight = weight;
+
+		if (m_holdBlack)
+		{
+			out_view.fade = 1.0f;
+		}
+		else if (m_revealShot == sample.shot)
+		{
+			const float fadeIn = static_cast<float>(m_current->shots(sample.shot).fade_in());
+			if (fadeIn > 0.0f)
+			{
+				out_view.fade = std::max(out_view.fade, 1.0f - std::clamp((m_time - m_revealTime) / fadeIn, 0.0f, 1.0f));
+			}
+		}
 
 		if (m_skipFadeTime >= 0.0f)
 		{

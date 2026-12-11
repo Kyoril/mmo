@@ -155,7 +155,7 @@ namespace mmo
 			}
 		}
 
-		void FarTerrain::Update(const Vector3& viewerPosition)
+		void FarTerrain::Update(const std::vector<Vector3>& viewpoints)
 		{
 			m_visiblePageCount = 0;
 			m_readyPageCount = 0;
@@ -165,7 +165,7 @@ namespace mmo
 				return;
 			}
 
-			far_selection::SelectPages(viewerPosition.x, viewerPosition.z, m_radius, m_selection);
+			far_selection::SelectPages(viewpoints, m_radius, m_selection);
 
 			// Drop stand-ins that left the area. Pages still streaming are dropped too: their
 			// completion finds no entry and discards its result.

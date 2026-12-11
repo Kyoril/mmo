@@ -97,6 +97,17 @@ namespace mmo
 		/// @param deltaSeconds Time since the last frame.
 		void Update(float deltaSeconds);
 
+		/// Moves the timeline on after the client was busy loading, so that it stays in step with the
+		/// narration that kept playing and with the server, which follows the camera by its own clock.
+		/// @param seconds How long the loading took. A very long time is only made up for in part.
+		void SkipAhead(float seconds);
+
+		/// Keeps the picture black, whatever the timeline says, until Reveal. The timeline goes on.
+		void HoldBlack();
+
+		/// Ends HoldBlack. The shot that plays fades in from this moment on.
+		void Reveal();
+
 		/// The camera of the playing cutscene at this moment.
 		/// @return false if no cutscene plays.
 		[[nodiscard]] bool GetView(View& out_view) const;
@@ -157,6 +168,13 @@ namespace mmo
 
 		/// Seconds left of the fade to black that follows a skip, or negative while not skipping.
 		float m_skipFadeTime = -1.0f;
+
+		/// Whether the picture is kept black, see HoldBlack.
+		bool m_holdBlack = false;
+
+		/// The shot that was revealed late and the moment on the timeline it happened. Shot -1 if none.
+		int32 m_revealShot = -1;
+		float m_revealTime = 0.0f;
 
 		String m_subtitle;
 	};

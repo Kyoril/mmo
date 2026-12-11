@@ -5,6 +5,7 @@
 #include "graphics/graphics_device.h"
 #include "math/aabb.h"
 #include "null_device.h"
+#include "scene_graph/camera.h"
 #include "scene_graph/movable_object.h"
 #include "scene_graph/scene.h"
 #include "scene_graph/scene_node.h"
@@ -121,4 +122,31 @@ TEST_CASE("Deriving the world bounding box twice is stable", "[movable_bounds]")
 	CHECK(first.max.x == Approx(second.max.x));
 	CHECK(first.min.x == Approx(9.0f));
 	CHECK(first.max.z == Approx(-4.0f));
+}
+
+TEST_CASE("The rendering distance grows with the scale of the camera", "[movable_bounds]")
+{
+	EnsureNullDevice();
+
+	Scene scene;
+	SceneNode* node = scene.GetRootSceneNode().CreateChildSceneNode(Vector3(0.0f, 0.0f, -300.0f));
+
+	ResizableObject object("Distant");
+	object.SetRenderingDistance(256.0f);
+	node->AttachObject(object);
+
+	Camera* camera = scene.CreateCamera("Camera");
+	scene.GetRootSceneNode().AttachObject(*camera);
+
+	object.SetCurrentCamera(*camera);
+	CHECK_FALSE(object.IsVisible());
+
+	// A cutscene camera draws everything from further away
+	camera->SetRenderingDistanceScale(4.0f);
+	object.SetCurrentCamera(*camera);
+	CHECK(object.IsVisible());
+
+	camera->SetRenderingDistanceScale(1.0f);
+	object.SetCurrentCamera(*camera);
+	CHECK_FALSE(object.IsVisible());
 }

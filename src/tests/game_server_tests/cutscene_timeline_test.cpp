@@ -222,3 +222,28 @@ TEST_CASE("A field of view of zero keeps the player camera's", "[cutscene]")
 	REQUIRE(SampleCutscene(cutscene, 500.0f, sample));
 	CHECK(sample.fov == Approx(50.0f));
 }
+
+TEST_CASE("The viewpoints of a shot cover its path from the first to the last keyframe", "[cutscene]")
+{
+	proto::CutsceneEntry cutscene = MakeCutscene();
+	auto* shot = cutscene.add_shots();
+
+	std::vector<Vector3> viewpoints{ Vector3::UnitX };
+	GetCutsceneShotViewpoints(*shot, viewpoints);
+	CHECK(viewpoints.empty());
+
+	AddKeyframe(*shot, 0, Vector3(0.0f, 10.0f, 0.0f));
+	AddKeyframe(*shot, 1000, Vector3(80.0f, 10.0f, 0.0f));
+	AddKeyframe(*shot, 2000, Vector3(80.0f, 10.0f, 80.0f));
+	GetCutsceneShotViewpoints(*shot, viewpoints);
+
+	REQUIRE(viewpoints.size() > 3);
+	CHECK(viewpoints.front().IsNearlyEqual(Vector3(0.0f, 10.0f, 0.0f), 0.01f));
+	CHECK(viewpoints.back().IsNearlyEqual(Vector3(80.0f, 10.0f, 80.0f), 0.01f));
+
+	// The turn in the middle is part of the path as well
+	CHECK(std::any_of(viewpoints.begin(), viewpoints.end(), [](const Vector3& viewpoint)
+	{
+		return viewpoint.IsNearlyEqual(Vector3(80.0f, 10.0f, 0.0f), 0.01f);
+	}));
+}
