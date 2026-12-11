@@ -52,7 +52,8 @@ Texture3D<float4> ColumnFarDepth : register(t11);
 Texture2D FogShadowMap : register(t12);  // coarse sun shadow over the whole fog range (FogShadowViewProj), when FogShadowValid  // r = farthest depth seen through each grid column (CS_FogDepthTiles)
 Texture3D<float> BlueNoise : register(t13);  // BLUE_NOISE_SIZE^2 x 1 tiling blue noise rank map (temporal sun modes)
 
-static const uint FOG_GROUP_SIZE = 8;
+// A define, not a static const uint: glslang (Metal build) only takes int constants in numthreads.
+#define FOG_GROUP_SIZE 8
 static const uint FOG_GROUP_THREADS = FOG_GROUP_SIZE * FOG_GROUP_SIZE * FOG_GROUP_SIZE;
 static const uint MAX_BLOCK_LIGHTS = 64; // mirrors light_math::MaxLightsPerFogBlock
 static const uint MAX_BLOCK_VOLUMES = 16; // mirrors fog_volume::MaxVolumesPerBlock
