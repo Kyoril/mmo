@@ -4,7 +4,7 @@
 Every texture is white with an alpha shape: the XML tints it, so one file serves every state colour.
 Run from the repository root: py -3 tools/ui_theme/glue_art.py
 """
-from math import sqrt
+from math import cos, radians, sin, sqrt
 from pathlib import Path
 import struct
 
@@ -125,6 +125,32 @@ def chevron(name, size=64, line=5, flip=False, rotate=0):
     save(name, white_mask(mask.resize((size, size), Image.Resampling.LANCZOS)))
 
 
+def rotate_arrow(name, size=64, line=5, flip=False):
+    """Circular arrow turning clockwise (flip: counter-clockwise), open on the right, where the head sits."""
+    big = size * SUPERSAMPLE
+    mask = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(mask)
+    s = SUPERSAMPLE
+    c = big / 2
+    r = 19 * s
+    # PIL measures angles clockwise from 3 o'clock; the sweep ends just right of 12 o'clock.
+    start, end = 300 - 260, 300
+    draw.arc((c - r, c - r, c + r, c + r), start=start, end=end, fill=255, width=line * s)
+    a = radians(end)
+    tip_x, tip_y = c + r * cos(a), c + r * sin(a)
+    tangent = (-sin(a), cos(a))
+    normal = (cos(a), sin(a))
+    head, half = 11 * s, 10 * s
+    draw.polygon([
+        (tip_x + tangent[0] * head, tip_y + tangent[1] * head),
+        (tip_x + normal[0] * half - tangent[0] * 2 * s, tip_y + normal[1] * half - tangent[1] * 2 * s),
+        (tip_x - normal[0] * half - tangent[0] * 2 * s, tip_y - normal[1] * half - tangent[1] * 2 * s),
+    ], fill=255)
+    if flip:
+        mask = mask.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    save(name, white_mask(mask.resize((size, size), Image.Resampling.LANCZOS)))
+
+
 def main():
     panel()
     fades()
@@ -135,6 +161,8 @@ def main():
     chevron("ChevronLeft", flip=True)
     chevron("ChevronUp", rotate=90)
     chevron("ChevronDown", rotate=-90)
+    rotate_arrow("RotateRight")
+    rotate_arrow("RotateLeft", flip=True)
 
 
 if __name__ == "__main__":
