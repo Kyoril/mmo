@@ -131,6 +131,12 @@ namespace mmo
 			/// triggering unit is the player, so a CastSpell action can aim a reward at them.
 			/// Data: <QUEST ID>;
 			OnQuestReward,
+			/// Executed on the world instance once, right after it was created with all of its
+			/// spawners, so a map trigger (MapEntry.instance_triggers) can decide what this instance
+			/// contains, e.g. activate a treasure chest spawner with a probability of 20 percent. No
+			/// player is in the instance yet.
+			/// Data: NONE
+			OnInstanceCreated,
 
 			Invalid,
 			Count_ = Invalid

@@ -10,6 +10,7 @@
 #include "game_server/item_notify.h"
 #include "game_server/objects/game_world_object_s.h"
 #include "game_server/spells/aura_container.h"
+#include "game_server/spells/charge_path.h"
 #include "base/utilities.h"
 #include "game/spell_points.h"
 #include "game_server/objects/game_creature_s.h"
@@ -1176,9 +1177,7 @@ namespace mmo
 				ctx.markAffectedTarget(*targetObject);
 				auto& unitTarget = targetObject->AsUnit();
 
-				const Radian orientation = unitTarget.GetAngle(executer);
-
-				const Vector3 target = unitTarget.GetMover().GetCurrentLocation().GetRelativePosition(orientation.GetValueRadians(), executer.GetMeleeReach() * 0.5f);
+				const Vector3 target = GetChargeDestination(executer, unitTarget);
 
 				// For player controlled units this notifies the client first and only starts
 				// the movement once the client acknowledged the charge; AI units start moving

@@ -41,7 +41,7 @@ namespace mmo
 		/// @brief Single choke point for State changes (player use, triggers, auto close).
 		/// Broadcasts the field change and fires stateChanged so the world instance can keep
 		/// dynamic door collision in sync. No-op when the state doesn't actually change.
-		/// @param state The new state value (doors: 0 = closed, 1 = open).
+		/// @param state The new state value (doors and chests: 0 = closed, 1 = open).
 		void SetObjectState(uint32 state);
 
 		/// @brief Arms the auto close timer if this is an open door with an auto close time.

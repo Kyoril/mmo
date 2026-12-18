@@ -5,7 +5,7 @@ Two constants describe what a binary can say on the wire:
 | Constant | Defined in | Current |
 |---|---|---|
 | `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 13 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 47 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 48 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -122,6 +122,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 48 | 2026-12-18 | `spell_cast_result::FailedNoPath` appended after `FailedEquippedItemRequirement` (server `SpellFailure` / cast result payloads): a charge has no path to its target, or only one more than 50% longer than the spell range |
 | 47 | 2026-12-18 | Client `SortInventory` (no payload) appended, proxied to the world node: stacks up and sorts backpack and bags. The existing client `SplitItem` (uint8 source bag, source slot, target bag, target slot, count) is now handled by the world node |
 | 46 | 2026-12-10 | Unit field `AttackSpeedMultiplier` (float) appended after `PowerRegen`; every player field moves up by one. Clients play attack swing animations at this speed |
 | 45 | 2026-12-08 | `spell_cast_result::FailedEquippedItemRequirement` appended after `FailedTargetTooHighLevel` (server `SpellFailure` / cast result payloads): the caster lacks the weapon, shield or off-hand weapon a spell requires |

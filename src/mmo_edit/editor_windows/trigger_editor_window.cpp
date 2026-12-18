@@ -90,7 +90,8 @@ namespace mmo
 		"Player - On Level Up",
 		"Player - On Stand State Changed",
 		"Instance - On Hour Of Day",
-		"Unit - On Quest Rewarded"
+		"Unit - On Quest Rewarded",
+		"Instance - On Instance Created"
 	};
 
 	static_assert(std::size(s_eventTypeNames) == trigger_event::Count_, "s_eventTypeNames size mismatch");
@@ -390,6 +391,8 @@ namespace mmo
 				return "A player entered the instance";
 			case trigger_event::OnPlayerLeaveInstance:
 				return "A player left the instance";
+			case trigger_event::OnInstanceCreated:
+				return "The instance was created";
 			case trigger_event::OnTimer:
 				if (GetEventDataValue(event, 1) > 0)
 				{
@@ -635,6 +638,7 @@ namespace mmo
 			case trigger_event::OnAllPlayersDead:
 			case trigger_event::OnPlayerEnterInstance:
 			case trigger_event::OnPlayerLeaveInstance:
+			case trigger_event::OnInstanceCreated:
 			{
 				ImGui::TextDisabled("No additional parameters required for this event type.");
 				break;
