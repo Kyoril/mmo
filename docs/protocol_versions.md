@@ -5,7 +5,7 @@ Two constants describe what a binary can say on the wire:
 | Constant | Defined in | Current |
 |---|---|---|
 | `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 13 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 46 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 47 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -122,6 +122,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 47 | 2026-12-18 | `spell_cast_result::FailedNoPath` appended after `FailedEquippedItemRequirement` (server `SpellFailure` / cast result payloads): a charge has no path to its target, or only one more than 50% longer than the spell range |
 | 46 | 2026-12-10 | Unit field `AttackSpeedMultiplier` (float) appended after `PowerRegen`; every player field moves up by one. Clients play attack swing animations at this speed |
 | 45 | 2026-12-08 | `spell_cast_result::FailedEquippedItemRequirement` appended after `FailedTargetTooHighLevel` (server `SpellFailure` / cast result payloads): the caster lacks the weapon, shield or off-hand weapon a spell requires |
 | 44 | 2026-11-25 | Glider equipment: player fields `GliderSlot` (item guid) and `VisibleGlider_CREATOR`/`_0`/`_PROPERTIES` (one visible item block) appended after `MaxVigor`, for the new glider slot (bag 255 subslot 86, after buyback) and `inventory_type::Glider` |

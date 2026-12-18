@@ -141,7 +141,7 @@
 		]
 	},
 	"game": {
-		"version": 46,
+		"version": 47,
 		"fingerprint": "sha256:9e72d6f61086ef3254afb40bc34fa46189989c9598ce3b3bcb7d1e3fb56befa6",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
