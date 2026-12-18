@@ -1496,6 +1496,9 @@ namespace mmo
 		// the anchor node which results in the camera orbiting around the player entity.
 		m_cameraAnchorNode = &m_scene.CreateSceneNode("CameraAnchor");
 		m_cameraAnchorNode->SetPosition(Vector3::UnitY);
+		// The view point follows the height of the controlled unit, but the zoom distance below it
+		// stays in world units, which the camera collision relies on.
+		m_cameraAnchorNode->SetInheritScale(false);
 
 		m_cameraPitchNode = m_cameraAnchorNode->CreateChildSceneNode("CameraPitch", Vector3::Zero, Quaternion(Degree(-15.0f), Vector3::UnitX));
 		m_cameraPitchNode->AddChild(*m_cameraNode);

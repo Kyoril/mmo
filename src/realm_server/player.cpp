@@ -41,6 +41,7 @@
 #include "game/guild_info.h"
 #include "game/object_info.h"
 #include "game/quest_info.h"
+#include "game/character_customization/character_height.h"
 #include "game/character_customization/customizable_avatar_definition.h"
 #include "game_server/objects/game_player_s.h"
 #include "game_server/racial_spells.h"
@@ -574,6 +575,10 @@ namespace mmo
 		}
 
 		// TODO: Load avatar definition and validate chosen property values
+
+		// Never trust the height the client sent
+		const character_height::Limits heightLimits = character_height::GetLimits(*raceEntry);
+		character_height::SetScale(configuration, character_height::GetScale(configuration, heightLimits), heightLimits);
 
 		std::weak_ptr weakThis{shared_from_this()};
 		auto handler = [weakThis](const std::optional<CharCreateResult> &result)

@@ -16,6 +16,8 @@
 #include "shared/client_data/proto_client/item_display.pb.h"
 #include "scene_graph/entity.h"
 
+#include <cmath>
+
 namespace mmo
 {
 	CharCreateInfo::CharCreateInfo(const proto_client::Project& project, RealmConnector& realmConnector)
@@ -39,6 +41,10 @@ namespace mmo
 			luabind::def_lambda("IsCharCreateOutfitVisible", [this]() { return IsOutfitVisible(); }),
 			luabind::def_lambda("ResetCharCustomize", [this]() { ResetCharacterCreation(); }),
 			luabind::def_lambda("GetCustomizationValue", [this](const String& name) { return GetCustomizationValue(name); }),
+			luabind::def_lambda("GetCharacterHeight", [this]() { return GetHeightPercent(); }),
+			luabind::def_lambda("SetCharacterHeight", [this](int32 percent) { SetHeightPercent(percent); }),
+			luabind::def_lambda("GetMinCharacterHeight", [this]() { return static_cast<int32>(std::lround(GetHeightLimits().min * 100.0f)); }),
+			luabind::def_lambda("GetMaxCharacterHeight", [this]() { return static_cast<int32>(std::lround(GetHeightLimits().max * 100.0f)); }),
 			luabind::def_lambda("CycleCustomizationProperty", [this](const String& property, bool forward) { CycleCustomizationProperty(property, forward, true); }),
 			luabind::def_lambda("GetNumCustomizationProperties", [this]() { return static_cast<int32>(GetPropertyNames().size()); }),
 			luabind::def_lambda("GetCustomizationProperty", [this](int32 index) -> const char*
@@ -345,6 +351,31 @@ namespace mmo
 		return nullptr;
 	}
 
+	character_height::Limits CharCreateInfo::GetHeightLimits() const
+	{
+		const proto_client::RaceEntry* race = m_project.races.getById(m_selectedRace);
+		return race ? character_height::GetLimits(*race) : character_height::Limits{};
+	}
+
+	int32 CharCreateInfo::GetHeightPercent() const
+	{
+		return static_cast<int32>(std::lround(character_height::GetScale(m_configuration, GetHeightLimits()) * 100.0f));
+	}
+
+	void CharCreateInfo::SetHeightPercent(const int32 percent)
+	{
+		character_height::SetScale(m_configuration, static_cast<float>(percent) / 100.0f, GetHeightLimits());
+		ApplyHeight();
+	}
+
+	void CharCreateInfo::ApplyHeight()
+	{
+		if (m_characterCreationFrame)
+		{
+			m_characterCreationFrame->SetModelScale(character_height::GetScale(m_configuration, GetHeightLimits()));
+		}
+	}
+
 	void CharCreateInfo::RefreshModel()
 	{
 		m_propertyNameCache.clear();
@@ -427,6 +458,7 @@ namespace mmo
 		EnsureAnimationSupported();
 
 		ApplyCustomizations();
+		ApplyHeight();
 	}
 
 	void CharCreateInfo::EnsureAnimationSupported()

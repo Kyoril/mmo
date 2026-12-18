@@ -11,9 +11,11 @@
 #include "client_data/zone_names.h"
 #include "client_locale.h"
 #include "frame_ui/frame_mgr.h"
+#include "game/character_customization/character_height.h"
 #include "game_client/character_roster.h"
 #include "scene_graph/entity.h"
 #include "ui/model_frame.h"
+#include "shared/client_data/proto_client/races.pb.h"
 
 #include "luabind_lambda.h"
 
@@ -46,6 +48,9 @@ namespace mmo
 				{
 					CharacterAvatarBuilder builder(project);
 					m_entity = builder.Build(m_scene, *m_entityNode, *view, "SelectedCharacter", m_attachments);
+
+					const auto* race = project.races.getById(view->GetRaceId());
+					SetModelScale(race ? character_height::GetScale(view->GetConfiguration(), character_height::GetLimits(*race)) : 1.0f);
 				}
 
 				if (m_entity && !GetRenderer())

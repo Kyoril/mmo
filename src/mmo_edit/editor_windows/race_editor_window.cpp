@@ -165,6 +165,22 @@ namespace mmo
 			}
 		}
 
+		if (const auto section = ScopedEditorSection("Character height", ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			// Players pick a height within these limits, and 100% has to stay possible as it is the default.
+			float minPercent = currentEntry.min_height_scale() * 100.0f;
+			if (ImGui::SliderFloat("Minimum Height", &minPercent, 50.0f, 100.0f, "%.0f %%", ImGuiSliderFlags_AlwaysClamp))
+			{
+				currentEntry.set_min_height_scale(minPercent / 100.0f);
+			}
+
+			float maxPercent = currentEntry.max_height_scale() * 100.0f;
+			if (ImGui::SliderFloat("Maximum Height", &maxPercent, 100.0f, 200.0f, "%.0f %%", ImGuiSliderFlags_AlwaysClamp))
+			{
+				currentEntry.set_max_height_scale(maxPercent / 100.0f);
+			}
+		}
+
 		static const char* s_mapEntryNone = "<None>";
 
 		if (const auto section = ScopedEditorSection("Starting point", ImGuiTreeNodeFlags_DefaultOpen))
