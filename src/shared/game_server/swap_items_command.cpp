@@ -228,6 +228,12 @@ namespace mmo
             return false;
         }
 
+        // Unstackable items (such as two copies of the same armor piece) trade places instead of merging
+        if (sourceItem->GetEntry().maxstack() <= 1)
+        {
+            return false;
+        }
+
         // Items must be same entry
         const uint32 sourceEntry = sourceItem->Get<uint32>(object_fields::Entry);
         const uint32 destEntry = destItem->Get<uint32>(object_fields::Entry);
