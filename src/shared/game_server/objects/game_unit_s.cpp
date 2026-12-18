@@ -3427,7 +3427,8 @@ namespace mmo
 		float reach = 2.0f;
 
 		// Add unit's bounding radius (approximated from unit scale)
-		reach += Get<float>(object_fields::Scale) * 0.5f;
+		// A player's scale is the height picked in character creation, which is cosmetic only.
+		reach += (IsPlayer() ? 1.0f : Get<float>(object_fields::Scale)) * 0.5f;
 
 		return reach;
 	}

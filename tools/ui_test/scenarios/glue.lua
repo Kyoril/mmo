@@ -61,4 +61,9 @@ local properties = { "Skin color", "Face", "Hair style", "Hair color" }
 function GetNumCustomizationProperties() return #properties end
 function GetCustomizationProperty(i) return properties[i+1] end
 function GetCustomizationValue() return "1 / 8" end
+local height = 100
+function GetCharacterHeight() return height end
+function SetCharacterHeight(value) height = value end
+function GetMinCharacterHeight() return 85 end
+function GetMaxCharacterHeight() return 120 end
 function IsCharCreateOutfitVisible() return true end

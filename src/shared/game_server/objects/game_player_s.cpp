@@ -18,6 +18,7 @@
 #include "base/utilities.h"
 #include "proto_data/project.h"
 #include "proto_data/trigger_event_filter.h"
+#include "game/character_customization/character_height.h"
 #include "game/emote_defs.h"
 #include "game/id_mask.h"
 #include "game/item.h"
@@ -571,6 +572,17 @@ namespace mmo
 	void GamePlayerS::SetConfiguration(const AvatarConfiguration &configuration)
 	{
 		m_configuration = configuration;
+		RefreshHeight();
+	}
+
+	void GamePlayerS::RefreshHeight()
+	{
+		if (!m_raceEntry)
+		{
+			return;
+		}
+
+		Set<float>(object_fields::Scale, character_height::GetScale(m_configuration, character_height::GetLimits(*m_raceEntry)));
 	}
 
 	void GamePlayerS::SetPlayerWatcher(NetPlayerWatcher *watcher)
@@ -594,6 +606,7 @@ namespace mmo
 
 		Set<uint32>(object_fields::Race, raceEntry.id());
 		Set<uint32>(object_fields::FactionTemplate, raceEntry.factiontemplate());
+		RefreshHeight();
 	}
 
 	void GamePlayerS::SetGender(const uint8 gender)

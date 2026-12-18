@@ -209,6 +209,7 @@ namespace mmo
 		/// full. Call after every change made through GetVigor().
 		void OnVigorTransition();
 
+		/// Sets the character customization, including the body height (see character_height).
 		void SetConfiguration(const AvatarConfiguration &configuration);
 
 		void SetPlayerWatcher(NetPlayerWatcher *watcher);
@@ -953,7 +954,7 @@ namespace mmo
 		/// True while ChangeClass is rebuilding the character, so client-bound per-spell notifications
 		/// are suppressed (a single refresh is sent afterwards instead).
 		bool m_classSwitchInProgress = false;
-		const proto::RaceEntry *m_raceEntry;
+		const proto::RaceEntry *m_raceEntry{ nullptr };
 		std::array<uint32, MaxAttributes> m_attributePointEnhancements;
 		std::array<uint32, MaxAttributes> m_attributePointsSpent;
 		uint32 m_totalAvailablePointsAtLevel;
@@ -985,6 +986,10 @@ namespace mmo
 		LootMethod m_lootMethod = loot_method::FreeForAll;
 		uint8 m_lootThreshold = item_quality::Uncommon;
 		uint64 m_lootMasterGuid = 0;
+		/// Applies the body height of the configuration within the limits of the race. Does nothing
+		/// until a race is set.
+		void RefreshHeight();
+
 		AvatarConfiguration m_configuration;
 		std::weak_ptr<GameObjectS> m_lootObject;
 		bool m_isGameMaster = false;

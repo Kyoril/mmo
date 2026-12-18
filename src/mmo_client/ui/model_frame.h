@@ -27,6 +27,9 @@ namespace mmo
 
 		void ResetYaw();
 
+		/// Sets the uniform scale of the displayed model. It survives a change of the model file.
+		void SetModelScale(float scale);
+
 		void SetAutoRender(bool value);
 
 		void SetZoom(float zoom);

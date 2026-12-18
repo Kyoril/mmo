@@ -743,6 +743,26 @@ The following bindings are exposed by the FrameUI system (`src/shared/frame_ui/f
 **Returns:** None  
 **Description:** Cycles the specified customization property in the specified direction.
 
+### GetCharacterHeight
+**Parameters:** None  
+**Returns:** number - The chosen height in percent  
+**Description:** Returns the body height chosen for the character being created. 100 is the default.
+
+### SetCharacterHeight
+**Parameters:** `percent` (number) - The height in percent  
+**Returns:** None  
+**Description:** Chooses the body height, forced into the limits of the selected race, and updates the preview.
+
+### GetMinCharacterHeight
+**Parameters:** None  
+**Returns:** number - The lowest height in percent  
+**Description:** Returns the lowest body height the selected race allows.
+
+### GetMaxCharacterHeight
+**Parameters:** None  
+**Returns:** number - The highest height in percent  
+**Description:** Returns the highest body height the selected race allows.
+
 ### GetNumCustomizationProperties
 **Parameters:** None  
 **Returns:** number - The number of customization properties  

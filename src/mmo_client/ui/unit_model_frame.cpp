@@ -241,6 +241,11 @@ namespace mmo
 
 		ApplyEquipment(*unit);
 
+		// Players are shown at their chosen height. A portrait fits the camera to the head instead,
+		// which works on the unscaled mesh bounds.
+		const bool showHeight = unit->IsPlayer() && GetProperty("Portrait")->GetValue() != "true";
+		SetModelScale(showHeight ? unit->Get<float>(object_fields::Scale) : 1.0f);
+
 		InvalidateModel();
 	}
 

@@ -32,6 +32,10 @@ message RaceEntry {
 	required uint32 baselanguage = 6;
 	optional VoiceLineSet male_voice = 20;
 	optional VoiceLineSet female_voice = 21;
+	// Lowest and highest body height a player can pick for a character of this race (1.0 = 100%).
+	// Keep 1.0 inside the range: characters without a chosen height use it.
+	optional float min_height_scale = 23 [default = 0.85];
+	optional float max_height_scale = 24 [default = 1.2];
 }
 
 message Races {

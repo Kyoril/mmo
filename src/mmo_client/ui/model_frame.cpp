@@ -57,6 +57,12 @@ namespace mmo
 		Invalidate(false);
 	}
 
+	void ModelFrame::SetModelScale(const float scale)
+	{
+		m_entityNode->SetScale(Vector3(scale, scale, scale));
+		Invalidate(false);
+	}
+
 	void ModelFrame::SetAutoRender(bool value)
 	{
 		SetProperty("AutoRender", value ? "true" : "false");

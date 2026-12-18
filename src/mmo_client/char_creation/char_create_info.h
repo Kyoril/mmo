@@ -4,6 +4,7 @@
 
 #include "base/non_copyable.h"
 #include "frame_ui/frame.h"
+#include "game/character_customization/character_height.h"
 #include "game/character_customization/customizable_avatar_definition.h"
 #include "game_client/item_display_applier.h"
 #include "ui/model_frame.h"
@@ -63,6 +64,15 @@ namespace mmo
 
 		const char* GetCustomizationValue(const String& propertyName) const;
 
+		/// Gets the height limits of the selected race.
+		[[nodiscard]] character_height::Limits GetHeightLimits() const;
+
+		/// Gets the chosen height in percent.
+		[[nodiscard]] int32 GetHeightPercent() const;
+
+		/// Chooses a height in percent, forced into the limits of the race, and updates the preview.
+		void SetHeightPercent(int32 percent);
+
 		/// Returns true when the given race is not disabled on the current realm.
 		[[nodiscard]] bool IsRaceAvailable(int32 raceId) const;
 
@@ -100,6 +110,9 @@ namespace mmo
 		void RefreshModel();
 
 		void ApplyCustomizations();
+
+		/// Shows the preview model at the chosen height.
+		void ApplyHeight();
 
 		/// Returns the outfit which should currently be shown, or nullptr when the outfit is
 		///	hidden or no outfit of the selected class matches the selected race and gender.
