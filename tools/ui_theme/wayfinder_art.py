@@ -371,6 +371,9 @@ def main():
                         (45, 48, 48, 255), (13, 20, 26, 246)], 20)
     frame("Selection", [(22, 19, 14, 175), (167, 128, 76, 255), (230, 192, 133, 230),
                         (95, 73, 45, 255), (70, 55, 34, 160)], 16)
+    # Only the rim, in a neutral grey that carries a tint such as the item quality.
+    frame("SlotRim", [(9, 10, 13, 230), (190, 190, 190, 255), (232, 232, 232, 255), (232, 232, 232, 255),
+                      (190, 190, 190, 255), (84, 84, 84, 255), (0, 0, 0, 0)], 20)
     underline()
     primary_button()
     map_ring()

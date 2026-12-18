@@ -510,13 +510,13 @@ namespace mmo
 		}
 
 		const uint16 srcAbsolute = InventorySlot::FromRelative(srcBag, srcSlot).GetAbsolute();
-		if (IsInventorySlotTradeLocked(srcAbsolute))
+		const uint16 dstAbsolute = InventorySlot::FromRelative(dstBag, dstSlot).GetAbsolute();
+		if (IsInventorySlotTradeLocked(srcAbsolute) || IsInventorySlotTradeLocked(dstAbsolute))
 		{
 			SendInventoryError(inventory_change_failure::ItemLocked);
 			return;
 		}
 
-		const uint16 dstAbsolute = InventorySlot::FromRelative(dstBag, dstSlot).GetAbsolute();
 		if (!CheckBankSlotAccess(srcAbsolute, dstAbsolute))
 		{
 			return;
@@ -538,6 +538,32 @@ namespace mmo
 		}
 	}
 
+	void Player::OnSortInventory(uint16 opCode, uint32 size, io::Reader &contentReader)
+	{
+		// A sort touches every bag slot, so it must not be spammed.
+		constexpr GameTime minSortInterval = 500;
+		const GameTime now = GetAsyncTimeMs();
+		if (m_lastInventorySort != 0 && now < m_lastInventorySort + minSortInterval)
+		{
+			return;
+		}
+		m_lastInventorySort = now;
+
+		// Offered items are addressed by slot until the trade ends, so nothing may move meanwhile.
+		if (IsTrading())
+		{
+			SendInventoryError(inventory_change_failure::ItemLocked);
+			return;
+		}
+
+		m_character->GetInventory().GetCommandFactory().CreateSortInventory()->Execute()
+			.OnFailure([this](const InventoryChangeFailure error)
+				{
+					ELOG("Failed to sort inventory: " << error);
+					SendInventoryError(error);
+				});
+	}
+
 	void Player::OnDestroyItem(uint16 opCode, uint32 size, io::Reader &contentReader)
 	{
 		uint8 bag, slot, count;
@@ -548,6 +574,14 @@ namespace mmo
 		}
 
 		const uint16 absoluteSlot = InventorySlot::FromRelative(bag, slot).GetAbsolute();
+
+		// Sold items are no longer counted as owned. Removing one again would wrap the item counter.
+		if (!InventorySlot::FromAbsolute(absoluteSlot).IsMovable())
+		{
+			SendInventoryError(inventory_change_failure::ItemNotFound);
+			return;
+		}
+
 		if (IsInventorySlotTradeLocked(absoluteSlot))
 		{
 			SendInventoryError(inventory_change_failure::ItemLocked);

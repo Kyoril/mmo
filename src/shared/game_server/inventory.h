@@ -9,6 +9,7 @@
 #include "add_item_command.h"
 #include "remove_item_command.h"
 #include "swap_items_command.h"
+#include "sort_inventory_command.h"
 #include "inventory_command_factory.h"
 #include "inventory_command_logger.h"
 #include "item_validator.h"
@@ -75,6 +76,7 @@ namespace mmo
 		: public IAddItemCommandContext,
 		  public IRemoveItemCommandContext,
 		  public ISwapItemsCommandContext,
+		  public ISortInventoryCommandContext,
 		  public ISlotManagerContext,
 		  public IItemFactoryContext,
 		  public IEquipmentManagerContext,
@@ -198,11 +200,8 @@ namespace mmo
 	/// @returns true if the player has equipped a quiver.
 	bool HasEquippedQuiver() const;
 
-	/// Gets the amount of free inventory slots.
-	uint16 GetFreeSlotCount() const
-	{
-		return m_freeSlots;
-	}
+	/// Gets the amount of free slots in the backpack and the equipped bags. The bank does not count.
+	uint16 GetFreeSlotCount() const;
 
 	/// Returns an item at a specified absolute slot.
 	std::shared_ptr<GameItemS> GetItemAtSlot(uint16 absoluteSlot) const noexcept override;		/// Returns a bag at a specified absolute slot.
@@ -280,6 +279,7 @@ namespace mmo
 		void SwapItemSlots(uint16 slot1, uint16 slot2) override;
 		bool SplitStack(uint16 sourceSlot, uint16 destSlot, uint16 count) override;
 		bool MergeStacks(uint16 sourceSlot, uint16 destSlot) override;
+		InventoryChangeFailure SortCarriedItems() override;
 		bool IsOwnerAlive() const override;
 		bool IsOwnerInCombat() const override;
 
@@ -332,9 +332,6 @@ namespace mmo
 		/// Used to cache count of items. This is needed to performantly check for total amount
 		/// of items in some checks (so we don't have to iterate through the whole inventory).
 		std::map<uint32, uint16> m_itemCounter;
-
-		/// Cached amount of free slots. Used for performance
-		uint16 m_freeSlots;
 
 		/// This is needed for serialization/deserialization, as item instances are generated only
 		/// on the world node. If m_realmData is not empty on initialization time, the item instances
@@ -411,10 +408,8 @@ namespace mmo
 		/// Helper method to check if two items can be merged
 		bool CanMergeItems(std::shared_ptr<GameItemS> srcItem, std::shared_ptr<GameItemS> dstItem) const;
 
-		/// Helper method to merge item stacks
-		InventoryChangeFailure MergeItemStacks(std::shared_ptr<GameItemS> srcItem, std::shared_ptr<GameItemS> dstItem, uint16 slotA, uint16 slotB);
-
-		/// Helper method to remove an item from a slot
+		/// Drops an item whose stack was merged into another one. The player still owns as much as
+		/// before, so neither the item counter nor quest progress changes.
 		void RemoveItemFromSlot(uint16 slot);
 
 		/// Helper method to perform the actual item swap
@@ -423,12 +418,6 @@ namespace mmo
 
 		/// Helper method to update slot contents
 		void UpdateSlotContents(uint16 slot, std::shared_ptr<GameItemS> item);
-
-		/// Helper method to update bag slot counts
-		void UpdateBagSlotCounts(std::shared_ptr<GameItemS> srcItem, std::shared_ptr<GameItemS> dstItem, uint16 slotA, uint16 slotB);
-
-		/// Helper method to update free slot count
-		void UpdateFreeSlotCount(uint16 slotA, uint16 slotB, bool dstItemExists);
 
 		/// Helper method to apply swap effects (stats, visuals, bonding)
 		void ApplySwapEffects(std::shared_ptr<GameItemS> srcItem, std::shared_ptr<GameItemS> dstItem, uint16 slotA, uint16 slotB);

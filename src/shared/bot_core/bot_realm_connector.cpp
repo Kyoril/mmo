@@ -1463,6 +1463,30 @@ namespace mmo
 		});
 	}
 
+	void BotRealmConnector::SplitItem(const uint8 srcBag, const uint8 srcSlot, const uint8 dstBag, const uint8 dstSlot, const uint8 count)
+	{
+		sendSinglePacket([srcBag, srcSlot, dstBag, dstSlot, count](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::client_realm_packet::SplitItem);
+			packet
+				<< io::write<uint8>(srcBag)
+				<< io::write<uint8>(srcSlot)
+				<< io::write<uint8>(dstBag)
+				<< io::write<uint8>(dstSlot)
+				<< io::write<uint8>(count);
+			packet.Finish();
+		});
+	}
+
+	void BotRealmConnector::SortInventory()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::client_realm_packet::SortInventory);
+			packet.Finish();
+		});
+	}
+
 	PacketParseResult BotRealmConnector::OnGroupList(game::IncomingPacket& packet)
 	{
 		uint8 groupType = 0;

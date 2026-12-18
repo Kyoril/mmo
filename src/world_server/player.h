@@ -493,6 +493,8 @@ namespace mmo
 		/// @param contentReader Reader object used to read the packets content bytes.
 		void OnSplitItem(uint16 opCode, uint32 size, io::Reader& contentReader);
 
+		void OnSortInventory(uint16 opCode, uint32 size, io::Reader& contentReader);
+
 		/// Handles the client's request to destroy an item from his inventory.
 		///	@param opCode The op code of the packet.
 		///	@param size The size of the packet content in bytes, excluding the packet header.
@@ -1283,6 +1285,9 @@ namespace mmo
 
 		// Inventory persistence repository (World Server only)
 		std::shared_ptr<IInventoryRepository> m_inventoryRepo{ nullptr };
+
+		/// When the player last sorted the inventory, to drop requests that come too fast.
+		GameTime m_lastInventorySort{ 0 };
 
 		// Inventory auto-save timer (every 5 minutes)
 		Countdown m_inventoryAutoSaveTimer;

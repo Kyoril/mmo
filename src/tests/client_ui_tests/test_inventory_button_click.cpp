@@ -25,7 +25,29 @@ namespace
 
 		function IsTrading() return false; end
 		function MailFrame_IsSendPanelVisible() return false; end
-		function IsShiftKeyDown() return false; end
+		shiftDown = false;
+		stackCount = 1;
+		cursorHasItem = false;
+		chatVisible = false;
+		function IsShiftKeyDown() return shiftDown; end
+		function CursorHasItem() return cursorHasItem; end
+
+		ItemQualityColors = { [1] = "FFFFFFFF" };
+		ChatInputFrame = { IsVisible = function(self) return chatVisible; end };
+		ChatInput = {
+			GetText = function(self) return ""; end,
+			SetText = function(self, text) record("ChatLink", text); end,
+			CaptureInput = function(self) end,
+		};
+		function GetInventorySlotItem(unit, slot)
+			return {
+				GetQuality = function(self) return 1; end,
+				GetId = function(self) return 7; end,
+				GetName = function(self) return "Cloth"; end,
+				GetStackCount = function(self) return stackCount; end,
+			};
+		end
+		function SplitItemStack_Show(slot) record("SplitItemStack_Show", slot); end
 
 		BankFrame = { IsVisible = function(self) return false; end };
 		VendorFrame = { IsVisible = function(self) return vendorVisible; end };
@@ -106,6 +128,42 @@ namespace
 		lua_close(state);
 		return sounds;
 	}
+}
+
+namespace
+{
+	/// Shift + left clicks slot 23 after running the given setup chunk, and returns the calls of one kind.
+	std::string ShiftClick(const char* setup, const char* callName)
+	{
+		lua_State* state = luaL_newstate();
+		REQUIRE(state != nullptr);
+		luaL_openlibs(state);
+
+		RunChunk(state, g_stubs);
+		RunChunk(state, g_collect);
+		RunFile(state, g_scriptPath);
+		RunChunk(state, setup);
+		RunChunk(state, "shiftDown = true; InventoryItemButton_OnClick({ id = 23 }, \"LEFT\");");
+
+		const std::string calls = Collect(state, callName);
+		lua_close(state);
+		return calls;
+	}
+}
+
+TEST_CASE("InventoryButton_ShiftClick_Asks_To_Split", "[inventory_button]")
+{
+	CHECK(ShiftClick("stackCount = 5;", "SplitItemStack_Show") == "23;");
+	CHECK(ShiftClick("stackCount = 5;", "PickupContainerItem") == "");
+
+	// With an item in hand the click belongs to that item.
+	CHECK(ShiftClick("cursorHasItem = true;", "SplitItemStack_Show") == "");
+}
+
+TEST_CASE("InventoryButton_ShiftClick_With_Open_Chat_Links_The_Item", "[inventory_button]")
+{
+	CHECK(ShiftClick("chatVisible = true;", "ChatLink") == "|cFFFFFFFF|Hitem:7|h[Cloth]|h|r;");
+	CHECK(ShiftClick("chatVisible = true;", "SplitItemStack_Show") == "");
 }
 
 TEST_CASE("InventoryButton_Script_Is_Available", "[inventory_button]")
