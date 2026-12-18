@@ -505,6 +505,16 @@ The following bindings are exposed by the FrameUI system (`src/shared/frame_ui/f
 **Returns:** None  
 **Description:** Picks up the item in the specified container slot.
 
+### SplitContainerItem
+**Parameters:** `slot` (number) - The combined slot ID of the stack, `count` (number) - How many items to split off (at least 1, less than the stack), `destSlot` (number) - The combined slot ID of an empty slot  
+**Returns:** None  
+**Description:** Moves part of a stack into an empty slot. Requests that cannot work are dropped.
+
+### SortInventory
+**Parameters:** None  
+**Returns:** None  
+**Description:** Stacks up and sorts the items in the backpack and bags. Items change their slots, so drop any remembered slot (cursor, mail attachment) first; `InventoryFrame_Sort` does that.
+
 ### UseContainerItem
 **Parameters:** `slot` (number) - The combined slot ID  
 **Returns:** None  

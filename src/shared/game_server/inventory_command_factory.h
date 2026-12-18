@@ -14,6 +14,7 @@ namespace mmo
 	class IAddItemCommandContext;
 	class IRemoveItemCommandContext;
 	class ISwapItemsCommandContext;
+	class ISortInventoryCommandContext;
 
 	/**
 	 * @brief Factory for creating inventory commands.
@@ -37,7 +38,8 @@ namespace mmo
         InventoryCommandFactory(
             IAddItemCommandContext &addContext,
             IRemoveItemCommandContext &removeContext,
-            ISwapItemsCommandContext &swapContext) noexcept;
+            ISwapItemsCommandContext &swapContext,
+            ISortInventoryCommandContext &sortContext) noexcept;
 
     public:
         /**
@@ -111,9 +113,16 @@ namespace mmo
             InventorySlot destSlot,
             uint16 count) const;
 
+        /**
+         * @brief Creates command to stack up and sort the carried items (backpack and bags).
+         * @return Unique pointer to the sort inventory command.
+         */
+        std::unique_ptr<IInventoryCommand> CreateSortInventory() const;
+
     private:
         IAddItemCommandContext &m_addContext;
         IRemoveItemCommandContext &m_removeContext;
         ISwapItemsCommandContext &m_swapContext;
+        ISortInventoryCommandContext &m_sortContext;
     };
 }

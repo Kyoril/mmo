@@ -1551,6 +1551,62 @@ namespace mmo
 			}
 		}
 
+		/// Turns a 0-based backpack index into the slot number of the inventory packets.
+		uint8 backpackSlot(const uint32 packIndex, const char* function)
+		{
+			if (packIndex >= player_inventory_pack_slots::End - player_inventory_pack_slots::Start)
+			{
+				abortScenario(bot_exit_code::ScenarioFailed, std::string(function) + ": slot out of range");
+			}
+
+			return static_cast<uint8>(player_inventory_pack_slots::Start + packIndex);
+		}
+
+		const BotItemState* backpackItem(const uint32 packIndex, const char* function)
+		{
+			const BotObjectManager& objects = g_runtime->session->GetRealm().GetObjectManager();
+			return objects.GetItem(objects.GetSelfInventorySlot(backpackSlot(packIndex, function)));
+		}
+
+		/// The item id in a backpack slot (0-based), 0 if it is empty.
+		int32 luaGetBackpackItem(const uint32 packIndex)
+		{
+			const BotItemState* item = backpackItem(packIndex, "GetBackpackItem");
+			return item ? static_cast<int32>(item->entry) : 0;
+		}
+
+		/// The stack count in a backpack slot (0-based), 0 if it is empty.
+		int32 luaGetBackpackItemCount(const uint32 packIndex)
+		{
+			const BotItemState* item = backpackItem(packIndex, "GetBackpackItemCount");
+			return item ? static_cast<int32>(std::max(item->stackCount, 1u)) : 0;
+		}
+
+		/// Splits count items off a backpack stack into another backpack slot (both 0-based). Sent
+		/// unchecked, so a scenario can also test what the server refuses.
+		void luaSplitBackpackItem(const uint32 packIndex, const uint32 destPackIndex, const uint32 count)
+		{
+			const uint8 source = backpackSlot(packIndex, "SplitBackpackItem");
+			const uint8 destination = backpackSlot(destPackIndex, "SplitBackpackItem");
+			g_runtime->session->GetRealm().SplitItem(player_inventory_slots::Bag_0, source,
+				player_inventory_slots::Bag_0, destination, static_cast<uint8>(count));
+
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("SplitBackpackItem",
+					{ { "pack_index", packIndex }, { "dest_pack_index", destPackIndex }, { "count", count } });
+			}
+		}
+
+		void luaSortInventory()
+		{
+			g_runtime->session->GetRealm().SortInventory();
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("SortInventory");
+			}
+		}
+
 		/// Moves the item in backpack slot packIndex (0-based) into equipment slot equipSlot, swapping
 		/// whatever was equipped there into the backpack. Unlike EquipFromBackpack this can target the
 		/// off hand (16), which auto-equip never picks for a one-handed weapon.
@@ -2444,6 +2500,10 @@ namespace mmo
 				luabind::def_lambda("LeaveParty", &luaLeaveParty),
 				luabind::def_lambda("EquipFromBackpack", &luaEquipFromBackpack),
 				luabind::def_lambda("EquipBackpackItemTo", &luaEquipBackpackItemTo),
+				luabind::def_lambda("GetBackpackItem", &luaGetBackpackItem),
+				luabind::def_lambda("GetBackpackItemCount", &luaGetBackpackItemCount),
+				luabind::def_lambda("SplitBackpackItem", &luaSplitBackpackItem),
+				luabind::def_lambda("SortInventory", &luaSortInventory),
 				luabind::def_lambda("IsInParty", &luaIsInParty),
 				luabind::def_lambda("HasPendingPartyInvitation", &luaHasPendingPartyInvitation),
 				luabind::def_lambda("GetPartyMemberCount", &luaGetPartyMemberCount),

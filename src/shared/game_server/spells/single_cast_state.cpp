@@ -863,13 +863,19 @@ namespace mmo
 				return false;
 			}
 
+			// Sold while casting: it is no longer the player's to use up.
+			if (InventorySlot::FromAbsolute(itemSlot).IsBuyBack())
+			{
+				return false;
+			}
+
 			auto item = inv.GetItemAtSlot(itemSlot);
 			if (!item)
 			{
 				return false;
 			}
 
-			auto removeItem = [this, itemSlot]()
+			auto removeItem = [this, entry = &item->GetEntry()]()
 			{
 				if (m_tookCastItem)
 				{
@@ -885,7 +891,13 @@ namespace mmo
 				}
 
 				auto& inv = owner->GetInventory();
-				auto result = inv.RemoveItem(itemSlot, 1);
+
+				// The item may have moved to another slot since the cast went off. Never remove by the
+				// old slot: something else can lie there by now. If its stack was merged into another
+				// one, the item is taken from there.
+				uint16 currentSlot = 0;
+				const bool found = inv.FindItemByGUID(m_itemGuid, currentSlot) && !InventorySlot::FromAbsolute(currentSlot).IsBuyBack();
+				auto result = found ? inv.RemoveItem(currentSlot, 1) : inv.RemoveItems(*entry, 1);
 				if (result != inventory_change_failure::Okay)
 				{
 					//inv.GetOwner().InventoryChangeFailure(result, item.get(), nullptr);

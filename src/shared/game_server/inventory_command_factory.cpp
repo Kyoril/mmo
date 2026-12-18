@@ -4,14 +4,16 @@
 #include "add_item_command.h"
 #include "remove_item_command.h"
 #include "swap_items_command.h"
+#include "sort_inventory_command.h"
 
 namespace mmo
 {
     InventoryCommandFactory::InventoryCommandFactory(
         IAddItemCommandContext &addContext,
         IRemoveItemCommandContext &removeContext,
-        ISwapItemsCommandContext &swapContext) noexcept
-        : m_addContext(addContext), m_removeContext(removeContext), m_swapContext(swapContext)
+        ISwapItemsCommandContext &swapContext,
+        ISortInventoryCommandContext &sortContext) noexcept
+        : m_addContext(addContext), m_removeContext(removeContext), m_swapContext(swapContext), m_sortContext(sortContext)
     {
     }
 
@@ -61,5 +63,10 @@ namespace mmo
         uint16 count) const
     {
         return std::make_unique<SwapItemsCommand>(m_swapContext, sourceSlot, destSlot, count);
+    }
+
+    std::unique_ptr<IInventoryCommand> InventoryCommandFactory::CreateSortInventory() const
+    {
+        return std::make_unique<SortInventoryCommand>(m_sortContext);
     }
 }
