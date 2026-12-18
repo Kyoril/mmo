@@ -40,7 +40,7 @@ namespace mmo
 	namespace material_compiler_version
 	{
 		/// @brief Current version of the material compiler's generator. Bump when generated output changes.
-		constexpr uint32 Generator = 1;
+		constexpr uint32 Generator = 2;
 
 		/// @brief Gets the current backend version for a platform id (see shader_platform.h).
 		/// @returns The version, or 0 for platforms without a material backend.

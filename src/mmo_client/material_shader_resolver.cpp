@@ -11,14 +11,7 @@
 #include "scene_graph/material_manager.h"
 
 #ifdef MMO_MATERIAL_RUNTIME_COMPILE
-#	include <vector>
-
-#	include "graphics/graphics_device.h"
-#	include "graphics/shader_compiler.h"
-#	include "material_graph/material_graph.h"
-#	include "material_graph/material_graph_hash.h"
-#	include "material_graph/material_shader_build.h"
-#	include "material_graph/material_shader_cache.h"
+#	include "material_graph/material_shader_refresher.h"
 #endif
 
 namespace mmo
@@ -26,78 +19,22 @@ namespace mmo
 #ifdef MMO_MATERIAL_RUNTIME_COMPILE
 	namespace
 	{
-		std::unique_ptr<MaterialShaderCache> s_cache;
-		std::unique_ptr<ShaderCompiler> s_compiler;
-
-		void ResolveShaders(Material& material, const std::span<const uint8> fileBytes)
-		{
-			std::vector<uint8> graphChunk;
-			if (!ReadMaterialGraphChunk(fileBytes, graphChunk))
-			{
-				// Without a graph there is nothing to build from: the stored shaders are all there is.
-				return;
-			}
-
-			MaterialGraph graph;
-			if (!LoadMaterialGraph(graphChunk, graph))
-			{
-				WLOG("Material " << material.GetName() << ": unable to load its graph, using the stored shaders");
-				return;
-			}
-
-			ShaderBuildInfo expected;
-			if (!CollectFunctionHashes(graph, expected.functions))
-			{
-				WLOG("Material " << material.GetName() << ": a material function is missing, using the stored shaders");
-				return;
-			}
-
-			if (!s_compiler)
-			{
-				s_compiler = GraphicsDevice::Get().CreateShaderCompiler();
-			}
-
-			const std::string_view platform = s_compiler->GetPlatform();
-			expected.graphHash = ComputeGraphHash(graph);
-			if (const ShaderBuildInfo* stored = material.GetShaderBuildInfo(platform);
-				stored && IsShaderBuildCurrent(*stored, platform, expected.graphHash, expected.functions))
-			{
-				return;
-			}
-
-			const String materialPath(material.GetName());
-			if (s_cache->TryLoad(materialPath, platform, expected, material))
-			{
-				return;
-			}
-
-			ILOG("Material " << materialPath << ": " << platform << " shaders are missing or out of date, compiling");
-			const MaterialShaderBuildResult result = BuildMaterialShaders(material, graph, *s_compiler);
-			if (!result.cookable)
-			{
-				return;
-			}
-
-			for (const String& variant : result.failedVariants)
-			{
-				WLOG("Material " << materialPath << ": shader variant " << variant << " failed to compile");
-			}
-
-			s_cache->Store(materialPath, platform, material);
-		}
+		std::unique_ptr<MaterialShaderRefresher> s_refresher;
 	}
 
 	void InstallMaterialShaderResolver(const std::filesystem::path& dataPath)
 	{
-		s_cache = std::make_unique<MaterialShaderCache>(dataPath / "Cache" / "Shaders");
-		MaterialManager::Get().SetPostLoadHook(&ResolveShaders);
+		s_refresher = std::make_unique<MaterialShaderRefresher>(dataPath);
+		MaterialManager::Get().SetPostLoadHook([](Material& material, const std::span<const uint8> fileBytes)
+		{
+			s_refresher->Refresh(material, fileBytes);
+		});
 	}
 
 	void UninstallMaterialShaderResolver()
 	{
 		MaterialManager::Get().SetPostLoadHook(nullptr);
-		s_compiler.reset();
-		s_cache.reset();
+		s_refresher.reset();
 	}
 #else
 	void InstallMaterialShaderResolver(const std::filesystem::path& /*dataPath*/)

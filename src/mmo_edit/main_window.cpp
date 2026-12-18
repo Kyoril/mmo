@@ -14,6 +14,7 @@
 #include "graphics/global_shader_parameters.h"
 #include "log/default_log_levels.h"
 #include "database.h"
+#include "scene_graph/material_manager.h"
 #include "editor_windows/asset_window.h"
 #include "proto_data/project.h"
 #include "simple_file_format/sff_write.h"
@@ -102,6 +103,14 @@ namespace mmo
 			// Initialize the asset registry using the given path
 			mmo::AssetRegistry::Initialize(config.assetRegistryPath, {});
 
+			// Like the development client: materials whose stored shaders are older than the material
+			// compiler are refreshed on load, so previews always show what the game shows.
+			m_shaderRefresher = std::make_unique<MaterialShaderRefresher>(std::filesystem::absolute(config.assetRegistryPath));
+			MaterialManager::Get().SetPostLoadHook([this](Material& material, const std::span<const uint8> fileBytes)
+			{
+				m_shaderRefresher->Refresh(material, fileBytes);
+			});
+
 			AssetRegistry::AddArchivePackage(std::filesystem::path(config.projectPath).parent_path() / "nav");
 
 			// Mount each locale folder as its own asset root, mirroring the game client. Locale
@@ -132,6 +141,9 @@ namespace mmo
 		
 		// Terminate ImGui
 		ShutdownImGui();
+
+		MaterialManager::Get().SetPostLoadHook(nullptr);
+		m_shaderRefresher.reset();
 
 		// Tear down graphics device
 		GraphicsDevice::Destroy();

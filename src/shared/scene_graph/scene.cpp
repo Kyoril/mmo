@@ -10,6 +10,7 @@
 #include "graphics/g_buffer.h"
 #include "material_manager.h"
 #include "mesh_manager.h"
+#include "preview_lighting.h"
 #include "render_operation.h"
 #include "world_model_instance.h"
 
@@ -1239,6 +1240,7 @@ namespace mmo
 		// Forward lighting — populate from the primary directional light so that translucent
 		// forward-rendered objects (water, glass …) receive the real sky/sun lighting instead
 		// of the previously hardcoded placeholder values in the generated pixel shader.
+		Vector3 ambientColor = m_ambientColor;
 		if (m_primaryDirectionalLight != nullptr)
 		{
 			// GetDerivedDirection returns the LOCAL direction of the light (set by SkyComponent).
@@ -1251,6 +1253,15 @@ namespace mmo
 			const Vector4& col   = m_primaryDirectionalLight->GetColor();
 			buffer.sunColor      = Vector3(col.x, col.y, col.z);
 		}
+		else if (m_pixelShaderType == PixelShaderType::Forward && !m_forwardOutputLinear)
+		{
+			// A standalone forward render without a light is a preview: a character window, a
+			// portrait or an editor viewport. Light it from the camera's side.
+			buffer.sunDirection = preview_lighting::GetDirectionToKeyLight(camera.GetDerivedOrientation());
+			buffer.sunIntensity = preview_lighting::KeyIntensity;
+			buffer.sunColor = preview_lighting::KeyColor;
+			ambientColor = preview_lighting::AmbientColor;
+		}
 		else
 		{
 			// Sensible fallback so forward objects are never black with no sky set up.
@@ -1259,7 +1270,7 @@ namespace mmo
 			buffer.sunColor      = Vector3(1.0f, 0.95f, 0.8f);
 		}
 
-		buffer.ambientColor   = m_ambientColor;
+		buffer.ambientColor   = ambientColor;
 		buffer.forwardOutputLinear = m_forwardOutputLinear ? 1.0f : 0.0f;
 
 		// Unlit forward materials undo the tone map to reach the linear value the TonemapPass maps back

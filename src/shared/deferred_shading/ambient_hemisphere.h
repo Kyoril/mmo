@@ -9,7 +9,8 @@
 namespace mmo
 {
 	/// @brief Hemispheric ambient term of the deferred lighting pass.
-	/// @remark Mirrored in shaders/PS_DeferredLighting.hlsl; change both together. Dependency-free
+	/// @remark Mirrored in shaders/PS_DeferredLighting.hlsl and, for previews, in the forward variant
+	///         of MaterialCompilerHlsl; change them together. Dependency-free
 	///         (math only) so the headless deferred_shading_tests target can compile it.
 	namespace ambient_hemisphere
 	{

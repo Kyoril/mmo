@@ -1827,7 +1827,9 @@ namespace mmo
 
 					m_pixelShaderStream
 						<< "\tfloat3 numerator    = NDF * G * F;\n"
-						<< "\tfloat denominator = 4.0 * max(dot(N, V), 0.0) * max(dot(N, L), 0.0) + 0.0001;\n"
+						<< (m_translucent
+							? "\tfloat denominator = 4.0 * max(dot(N, V), 0.0) * max(dot(N, L), 0.0) + 0.0001;\n"
+							: "\tfloat denominator = 4.0 * max(max(dot(N, V), 0.0) * max(dot(N, L), 0.0), 0.001);\n")
 						<< "\tfloat3 specularity = numerator / denominator;\n"
 						// Scaled by the Specular pin exactly like the deferred lighting pass, so a
 						// forward material can turn the GGX sun lobe off (water draws its own glint).
@@ -1837,13 +1839,28 @@ namespace mmo
 						<< "\tfloat NdotL = max(dot(N, L), 0.0);\n"
 						<< "\tfloat3 Lo = (kD * baseColor / PI + specularity) * radiance * NdotL;\n";
 
-					m_pixelShaderStream
-						<< "\tkS = fresnelSchlick(max(dot(N, V), 0.0), F0);\n"
-						<< "\tkD = 1.0f.xxx - kS;\n"
-						<< "\tkD *= 1.0 - metallic;\n"
-						// Use real scene ambient instead of the old static sky tint
-						<< "\tfloat3 diffuse = ambientColor * baseColor;\n"
-						<< "\tfloat3 ambient = (kD * diffuse) * ao;\n";
+					if (m_translucent)
+					{
+						// Translucent surfaces (water, glass) are drawn by this variant in the world
+						// and were tuned with an ambient that fades toward grazing angles.
+						m_pixelShaderStream
+							<< "\tkS = fresnelSchlick(max(dot(N, V), 0.0), F0);\n"
+							<< "\tkD = 1.0f.xxx - kS;\n"
+							<< "\tkD *= 1.0 - metallic;\n"
+							<< "\tfloat3 diffuse = ambientColor * baseColor;\n"
+							<< "\tfloat3 ambient = (kD * diffuse) * ao;\n";
+					}
+					else
+					{
+						// Opaque materials use this variant in previews only (character window, avatar
+						// portraits, editor viewports), which have to look like the world. So this is the
+						// ambient term of PS_DeferredLighting.hlsl (see ambient_hemisphere.h); change them
+						// together. It deliberately is not scaled by (1 - metallic): there is no
+						// environment reflection to make up for it, and metal would turn black.
+						m_pixelShaderStream
+							<< "\tfloat3 hemisphere = 1.0 + float3(0.10, 0.18, 0.35) * clamp(N.y, -1.0, 1.0);\n"
+							<< "\tfloat3 ambient = ambientColor * hemisphere * baseColor * ao;\n";
+					}
 
 					m_pixelShaderStream
 						<< "\tfloat3 color = ambient + Lo;\n";
