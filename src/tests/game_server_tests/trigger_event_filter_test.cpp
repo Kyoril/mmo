@@ -125,3 +125,10 @@ TEST_CASE("The quest reward event has a value the data files can reference", "[t
 	CHECK(static_cast<uint32>(trigger_event::OnQuestReward) == 28);
 	CHECK(trigger_event::OnQuestReward < trigger_event::Count_);
 }
+
+TEST_CASE("The instance created event has a value the data files can reference", "[trigger_filter]")
+{
+	// The Hollow Choir's treasure chest triggers in triggers.data store event type 29 as a raw integer.
+	CHECK(static_cast<uint32>(trigger_event::OnInstanceCreated) == 29);
+	CHECK(trigger_event::OnInstanceCreated < trigger_event::Count_);
+}

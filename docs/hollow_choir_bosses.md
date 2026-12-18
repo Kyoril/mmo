@@ -259,6 +259,23 @@ boss resets or dies (instance variables 2001-2003). Summoned creatures never rew
 Covered by the E2E scenarios `hollow_choir_oswin_encounter.lua`, `hollow_choir_boss_abilities.lua` (every recurring ability goes off and its zone hits) and
 `hollow_choir_mereth_veyr_encounter.lua`.
 
+## Treasure chests
+
+Up to three treasure chests (object 47, unlocked, display 22 `Treasure_Chest_Warden.hmsh`) wait off
+the main path. Each one is rolled on its own, at 20 %, when the instance is created, so about half
+of all runs have at least one and one run in 125 has all three.
+
+| Spawner | Place | Trigger |
+|---|---|---|
+| `HollowChoir_Chest_Wake` | north-west corner of the Wake, past Oswin's guards | 219 |
+| `HollowChoir_Chest_Cloister` | east end of the cloister's south walk | 220 |
+| `HollowChoir_Chest_Crypt` | north-west corner of Mereth's crypt | 221 |
+
+The spawners are inactive and never respawn (`isactive` and `respawn` off). Each trigger listens to
+*Instance - On Instance Created*, has a probability of 20 and one action, `SetSpawnState` 1 on its
+spawner. Another chest takes a named inactive spawner, a copy of the trigger and an entry in the
+map's instance triggers. Loot: see [loot_design.md](loot_design.md).
+
 ## Open work
 
 - **Spawns:** group G goes into the passage (world model group `Room_007_PassageG`), group L onto

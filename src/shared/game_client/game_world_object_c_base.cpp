@@ -102,10 +102,10 @@ namespace mmo
 			// Apply spark emitter for the initial (complete) update.
 			UpdateSparkEmitter((Get<uint32>(object_fields::DynamicObjectFlags) & dynamic_world_object_flags::Interactable) != 0);
 
-			// Snap doors to their initial pose (the creation block always carries the full
+			// Snap doors and chests to their initial pose (the creation block always carries the full
 			// State). At this point m_entity is still the placeholder cube — the real display
 			// mesh resolves asynchronously and OnDisplayIdChanged re-applies the state then.
-			ApplyDoorState(false);
+			ApplyOpenState(false);
 		}
 		else
 		{
@@ -135,10 +135,10 @@ namespace mmo
 				UpdateSparkEmitter((Get<uint32>(object_fields::DynamicObjectFlags) & dynamic_world_object_flags::Interactable) != 0);
 			}
 
-			// React to door state changes (open/close) with animation.
+			// React to door and chest state changes (open/close) with animation.
 			if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::State))
 			{
-				ApplyDoorState(true);
+				ApplyOpenState(true);
 			}
 		}
 
@@ -213,28 +213,28 @@ namespace mmo
 		{
 			// Just update the mesh. This resets all animation states, so the door pose has to
 			// be re-applied below.
-			m_doorAnimState = nullptr;
+			m_openAnimState = nullptr;
 			m_entity->SetMesh(MeshManager::Get().Load(meshFile));
 		}
 
 		SetupDoorDissolveMaterials();
 
 		// (Re)apply the door pose and collision to the new mesh without animating.
-		ApplyDoorState(false);
+		ApplyOpenState(false);
 	}
 
 	void GameWorldObjectC::Update(const float deltaTime)
 	{
 		GameObjectC::Update(deltaTime);
 
-		if (m_doorAnimState)
+		if (m_openAnimState)
 		{
-			m_doorAnimState->AddTime(deltaTime);
+			m_openAnimState->AddTime(deltaTime);
 
-			if (m_doorAnimState->HasEnded())
+			if (m_openAnimState->HasEnded())
 			{
 				// Keep the state enabled so the final pose is held; just stop advancing it.
-				m_doorAnimState = nullptr;
+				m_openAnimState = nullptr;
 			}
 		}
 
@@ -248,9 +248,10 @@ namespace mmo
 		}
 	}
 
-	void GameWorldObjectC::ApplyDoorState(const bool animate)
+	void GameWorldObjectC::ApplyOpenState(const bool animate)
 	{
-		if (GetType() != GameWorldObjectType::Door || !m_entity)
+		const bool isDoor = GetType() == GameWorldObjectType::Door;
+		if ((!isDoor && GetType() != GameWorldObjectType::Chest) || !m_entity)
 		{
 			return;
 		}
@@ -259,8 +260,11 @@ namespace mmo
 
 		// Collision is edge-triggered on the state change: off the instant opening starts (so
 		// players never bump into an opening door), back on the instant closing starts. This
-		// matches the server's line of sight blocking convention.
-		m_entity->SetCollisionEnabled(!open);
+		// matches the server's line of sight blocking convention. A chest stays solid when opened.
+		if (isDoor)
+		{
+			m_entity->SetCollisionEnabled(!open);
+		}
 
 		// Doors drawn by a dissolving material (magic barriers) fade instead of moving.
 		if (!m_doorDissolveMaterials.empty())
@@ -274,12 +278,12 @@ namespace mmo
 			ApplyDoorDissolve();
 		}
 
-		// Door meshes are authored closed at bind pose and ship an "Open" (and ideally "Close")
-		// clip. Without a skeleton or clips the door simply snaps (no visual change for closed).
+		// Door and chest meshes are authored closed at bind pose and ship an "Open" (and ideally "Close")
+		// clip. Without a skeleton or clips the object simply snaps (no visual change for closed).
 		static const String s_openAnimName = "Open";
 		static const String s_closeAnimName = "Close";
 
-		m_doorAnimState = nullptr;
+		m_openAnimState = nullptr;
 
 		AnimationState* openState = m_entity->HasAnimationState(s_openAnimName) ? m_entity->GetAnimationState(s_openAnimName) : nullptr;
 		AnimationState* closeState = m_entity->HasAnimationState(s_closeAnimName) ? m_entity->GetAnimationState(s_closeAnimName) : nullptr;
@@ -313,7 +317,7 @@ namespace mmo
 		if (animate)
 		{
 			targetState->SetTimePosition(0.0f);
-			m_doorAnimState = targetState;
+			m_openAnimState = targetState;
 		}
 		else
 		{

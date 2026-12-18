@@ -68,12 +68,13 @@ namespace mmo
 		/// @param active If true, creates and plays the emitter; if false, destroys it.
 		void UpdateSparkEmitter(bool active);
 
-		/// @brief Applies the door's visual and collision state from the State field. No-op for
-		/// non-door objects. Collision is disabled the instant opening starts and re-enabled the
-		/// instant closing starts, matching the server's edge-triggered line of sight blocking.
+		/// @brief Applies the open or closed state of a door or chest from the State field. No-op for
+		/// other objects. A door's collision is disabled the instant opening starts and re-enabled the
+		/// instant closing starts, matching the server's edge-triggered line of sight blocking; a
+		/// chest only moves its lid.
 		/// @param animate true to play the Open/Close clip, false to snap to the settled pose
 		/// (initial spawn, mesh swap).
-		void ApplyDoorState(bool animate);
+		void ApplyOpenState(bool animate);
 
 		/// @brief Gives every sub entity whose material exposes the "Dissolve" scalar parameter its
 		/// own material instance, so doors drawn as e.g. magic barriers can fade per object instead
@@ -93,8 +94,8 @@ namespace mmo
 		ParticleSystem* m_sparkEmitter = nullptr;
 		SceneNode* m_sparkEmitterNode = nullptr;
 
-		/// @brief Currently advancing door animation state (owned by the entity), if any.
-		AnimationState* m_doorAnimState = nullptr;
+		/// @brief Currently advancing open/close animation state (owned by the entity), if any.
+		AnimationState* m_openAnimState = nullptr;
 
 		/// @brief Per-object instances of the door materials that expose the "Dissolve" parameter.
 		std::vector<std::shared_ptr<MaterialInstance>> m_doorDissolveMaterials;

@@ -35,13 +35,20 @@ namespace mmo
 	{
 		constexpr int32 maxWorldSize = 64;
 
-		std::unique_lock lock{ m_worldInstanceMutex };
-		const auto createdInstance = m_worldInstances.emplace_back(std::make_unique<WorldInstance>(*this, m_universe, m_objectIdGenerator, m_project, mapId,
-			std::make_unique<SolidVisibilityGrid>(makeVector(maxWorldSize, maxWorldSize)),
-			std::make_unique<TiledUnitFinder>(33.3333f),
-			m_triggerHandler, m_conditionMgr)).get();
+		WorldInstance* createdInstance = nullptr;
+		{
+			std::unique_lock lock{ m_worldInstanceMutex };
+			createdInstance = m_worldInstances.emplace_back(std::make_unique<WorldInstance>(*this, m_universe, m_objectIdGenerator, m_project, mapId,
+				std::make_unique<SolidVisibilityGrid>(makeVector(maxWorldSize, maxWorldSize)),
+				std::make_unique<TiledUnitFinder>(33.3333f),
+				m_triggerHandler, m_conditionMgr)).get();
 
-		instanceCreated(createdInstance->GetId());
+			instanceCreated(createdInstance->GetId());
+		}
+
+		// Raised here rather than by the constructor: the triggers get a finished instance which the
+		// manager already knows, and they run without the manager's lock being held.
+		createdInstance->RaiseInstanceTrigger(trigger_event::OnInstanceCreated, nullptr);
 
 		return *createdInstance;
 	}

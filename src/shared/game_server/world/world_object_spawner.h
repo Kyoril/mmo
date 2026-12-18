@@ -27,7 +27,7 @@ namespace mmo
 		typedef std::vector<std::shared_ptr<GameWorldObjectS>> OwnedObjects;
 
 	public:
-		/// @brief Constructs a WorldObjectSpawner and immediately spawns all objects.
+		/// @brief Constructs a WorldObjectSpawner and, if it is active, immediately spawns all objects.
 		/// @param world The world instance to spawn objects into.
 		/// @param entry The object entry definition.
 		/// @param maxCount Maximum number of concurrent spawns.
@@ -39,6 +39,8 @@ namespace mmo
 		/// @param state Initial object state value.
 		/// @param lootEntryOverride Per-spawn loot entry override (0 = use base ObjectEntry).
 		/// @param triggerIdOverride Per-spawn additional trigger id (0 = only base ObjectEntry triggers).
+		/// @param active Whether the spawner starts active. An inactive one spawns nothing until SetState(true).
+		/// @param respawn Whether removed objects come back after the respawn delay.
 		explicit WorldObjectSpawner(
 			WorldInstance& world,
 			const proto::ObjectEntry& entry,
@@ -50,7 +52,9 @@ namespace mmo
 			uint32 animProgress,
 			uint32 state,
 			uint32 lootEntryOverride = 0,
-			uint32 triggerIdOverride = 0);
+			uint32 triggerIdOverride = 0,
+			bool active = true,
+			bool respawn = true);
 		virtual ~WorldObjectSpawner();
 
 		///
@@ -86,7 +90,7 @@ namespace mmo
 		/// Callback which is fired after a creature despawned.
 		void OnRemoval(GameObjectS& removed);
 
-		/// Setup a new respawn timer.
+		/// Setup a new respawn timer. Does nothing while the spawner is inactive, may not respawn or is full.
 		void SetRespawnTimer();
 
 
@@ -106,7 +110,7 @@ namespace mmo
 		uint32 m_state;
 		uint32 m_lootEntryOverride;
 		uint32 m_triggerIdOverride;
-		bool m_active = true;
-		bool m_respawn = true;
+		bool m_active;
+		bool m_respawn;
 	};
 }

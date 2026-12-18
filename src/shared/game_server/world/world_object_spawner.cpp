@@ -23,7 +23,9 @@ namespace mmo
 		uint32 animProgress,
 		uint32 state,
 		uint32 lootEntryOverride,
-		uint32 triggerIdOverride)
+		uint32 triggerIdOverride,
+		bool active,
+		bool respawn)
 		: m_world(world)
 		, m_entry(entry)
 		, m_maxCount(maxCount)
@@ -37,11 +39,16 @@ namespace mmo
 		, m_state(state)
 		, m_lootEntryOverride(lootEntryOverride)
 		, m_triggerIdOverride(triggerIdOverride)
+		, m_active(active)
+		, m_respawn(respawn)
 	{
-		// Immediately spawn all objects
-		for (size_t i = 0; i < m_maxCount; ++i)
+		// Immediately spawn all objects, unless something (e.g. a trigger) has to activate the spawner first
+		if (m_active)
 		{
-			SpawnOne();
+			for (size_t i = 0; i < m_maxCount; ++i)
+			{
+				SpawnOne();
+			}
 		}
 
 		m_respawnCountdown.ended.connect(std::bind(&WorldObjectSpawner::OnSpawnTime, this));
@@ -123,7 +130,7 @@ namespace mmo
 
 	void WorldObjectSpawner::SetRespawnTimer()
 	{
-		if (m_currentlySpawned >= m_maxCount)
+		if (!m_active || !m_respawn || m_currentlySpawned >= m_maxCount)
 		{
 			return;
 		}
@@ -134,46 +141,49 @@ namespace mmo
 
 	void WorldObjectSpawner::SetState(bool active)
 	{
-		if (m_active != active)
+		if (m_active == active)
 		{
-			if (active && !m_currentlySpawned)
+			return;
+		}
+
+		m_active = active;
+
+		if (active)
+		{
+			while (m_currentlySpawned < m_maxCount)
 			{
-				for (size_t i = 0; i < m_maxCount; ++i)
-				{
-					SpawnOne();
-				}
+				SpawnOne();
 			}
-			else
+		}
+		else
+		{
+			m_respawnCountdown.Cancel();
+
+			// Every removal calls OnRemoval, which takes the object out of m_objects
+			const OwnedObjects objects = m_objects;
+			for (const auto& object : objects)
 			{
-				m_respawnCountdown.Cancel();
-
-				for (auto& obj : m_objects)
-				{
-					m_world.RemoveGameObject(*obj);
-				}
-
-				m_objects.clear();
-				m_currentlySpawned = 0;
+				m_world.RemoveGameObject(*object);
 			}
-
-			m_active = active;
 		}
 	}
 
 	void WorldObjectSpawner::SetRespawn(bool enabled)
 	{
-		if (m_respawn != enabled)
+		if (m_respawn == enabled)
 		{
-			if (!enabled)
-			{
-				m_respawnCountdown.Cancel();
-			}
-			else
-			{
-				SetRespawnTimer();
-			}
+			return;
+		}
 
-			m_respawn = enabled;
+		m_respawn = enabled;
+
+		if (enabled)
+		{
+			SetRespawnTimer();
+		}
+		else
+		{
+			m_respawnCountdown.Cancel();
 		}
 	}
 }
