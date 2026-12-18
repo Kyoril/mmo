@@ -221,7 +221,15 @@ namespace mmo
 			return;
 		}
 
-		ApplyItemDisplay(m_scene, *m_entity, Get<uint32>(object_fields::DisplayId), data.displayId, *displayData, IsWeaponDrawn(), m_itemAttachments);
+		// The same weapon can be worn in both hands, so apply the display once per slot it occupies.
+		static constexpr uint16 visibleItemFields = object_fields::VisibleItem2_CREATOR - object_fields::VisibleItem1_CREATOR;
+		for (uint16 i = 0; i < player_equipment_slots::Count_; ++i)
+		{
+			if (Get<uint32>(object_fields::VisibleItem1_0 + i * visibleItemFields) == static_cast<uint32>(data.id))
+			{
+				ApplyItemDisplay(m_scene, *m_entity, Get<uint32>(object_fields::DisplayId), data.displayId, *displayData, IsWeaponDrawn(), GetItemHandForSlot(i), m_itemAttachments);
+			}
+		}
 
 		equipmentVisualsChanged();
 	}

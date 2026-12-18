@@ -3112,7 +3112,7 @@ namespace mmo
 				continue;
 			}
 
-			ApplyItemDisplay(m_scene, *m_entity, modelDisplayId, itemDisplayId, *display, weaponsDrawn, m_modelItemAttachments);
+			ApplyItemDisplay(m_scene, *m_entity, modelDisplayId, itemDisplayId, *display, weaponsDrawn, item_hand::Main, m_modelItemAttachments);
 		}
 	}
 

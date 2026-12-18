@@ -61,8 +61,10 @@ namespace mmo
 		m_entity = nullptr;
 
 		// Apply item display IDs for equipped gear
-		for (const uint32 displayId : view.GetEquipmentDisplayIds())
+		const auto& equipmentDisplayIds = view.GetEquipmentDisplayIds();
+		for (uint32 slot = 0; slot < equipmentDisplayIds.size(); ++slot)
 		{
+			const uint32 displayId = equipmentDisplayIds[slot];
 			if (displayId == 0)
 			{
 				continue;
@@ -75,7 +77,7 @@ namespace mmo
 			}
 
 			// Characters are shown out of combat here, so weapons use their sheathed bone.
-			ApplyItemDisplay(scene, *entity, view.GetDisplayId(), displayId, *displayData, false, attachments);
+			ApplyItemDisplay(scene, *entity, view.GetDisplayId(), displayId, *displayData, false, GetItemHandForSlot(slot), attachments);
 		}
 
 		return entity;
