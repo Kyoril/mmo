@@ -188,6 +188,10 @@ namespace mmo
 					m_lootSignals += m_loot->cleared.connect(this, &GameWorldObjectS::OnLootCleared);
 				}
 
+				// Lift the lid. It stays open until the chest despawns, so a chest that was opened but
+				// not emptied can be told from an untouched one.
+				SetObjectState(1u);
+
 				player.LootObject(shared_from_this());
 			}
 			break;

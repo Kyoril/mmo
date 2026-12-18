@@ -47,3 +47,17 @@ kill could drop two blues. It was removed; the ring is the reward of quest 53 *T
 stays obtainable there. Do not put it, or any other rare, back into an extras group.
 
 Trash and non-boss creatures have no guaranteed quality at all; the rule is about bosses.
+
+## Treasure chests
+
+A dungeon treasure chest combines two tables (`ObjectEntry.objectlootentries`):
+
+| Loot entry | Content |
+|---|---|
+| 65 *Dungeon Treasure Chest - Level 10+* | 3-7 silver; potions 60 %, linen cloth 50 %, one green of item level 11-13 at 25 % |
+| 66 *World Drop Rares - Level 10+* | one blue at 3 %: item 91 *Silver Plated Buckler*, bind on equip |
+
+Entry 66 is a module of its own so that other level 10+ sources can link it. Only bind-on-equip blues
+without another source belong in it, all at the same chance in its single group: the group then keeps
+dropping at that chance however many items join. Never link it to a boss, which would break the
+one-blue rule above.
