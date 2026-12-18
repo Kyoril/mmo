@@ -1083,6 +1083,12 @@ namespace mmo
 		case game::client_realm_packet::SwapInvItem:
 			OnSwapInvItem(opCode, buffer.size(), reader);
 			break;
+		case game::client_realm_packet::SplitItem:
+			OnSplitItem(opCode, buffer.size(), reader);
+			break;
+		case game::client_realm_packet::SortInventory:
+			OnSortInventory(opCode, buffer.size(), reader);
+			break;
 		case game::client_realm_packet::DestroyItem:
 			OnDestroyItem(opCode, buffer.size(), reader);
 			break;

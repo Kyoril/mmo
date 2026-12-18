@@ -73,4 +73,19 @@ namespace mmo
 		return (GetSlot() >= player_buy_back_slots::Start) && 
 		       (GetSlot() < player_buy_back_slots::End);
 	}
+
+	bool InventorySlot::IsCarried() const noexcept
+	{
+		return IsInventory() || IsBag();
+	}
+
+	bool InventorySlot::IsStorage() const noexcept
+	{
+		return IsCarried() || IsBankItem() || IsBankBagContent();
+	}
+
+	bool InventorySlot::IsMovable() const noexcept
+	{
+		return IsStorage() || IsEquipment() || IsBagPack() || IsBankBag();
+	}
 }

@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x0000002F;
+		constexpr uint32 ProtocolVersion = 0x00000030;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -588,6 +588,10 @@ namespace mmo
 				/// Sent by the client when the local player stops gliding (closes the glider or lands).
 				/// This is the only packet permitted to remove the Gliding movement flag.
 				MoveStopGlide,
+
+				/// Stacks up and sorts the items in the sender's backpack and bags. Proxied to the world
+				/// node. Requests closer together than half a second are dropped. No payload.
+				SortInventory,
 
 				/// Counter constant
 				Count_,

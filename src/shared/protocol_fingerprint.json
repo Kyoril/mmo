@@ -141,8 +141,8 @@
 		]
 	},
 	"game": {
-		"version": 47,
-		"fingerprint": "sha256:9e72d6f61086ef3254afb40bc34fa46189989c9598ce3b3bcb7d1e3fb56befa6",
+		"version": 48,
+		"fingerprint": "sha256:e855c586111786f0837bcc08663cf26e11bb2ad6907b4fbb61082a9b7c33c876",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -160,7 +160,7 @@
 			"src/shared/game_protocol/game_outgoing_packet.cpp": "sha256:88913638e0f40f87ce2ae660f55b276960decab26e51d958e3411553a47b602a",
 			"src/shared/game_protocol/game_outgoing_packet.h": "sha256:68d468d9ec1032ae3b5ec62b9e6866af8ff76ad7f55c52d12785f71df22f2f1d",
 			"src/shared/game_protocol/game_protocol.cpp": "sha256:dc0d41e47fbd35491fca6f5960cad376c1ba961ee8be8734a4db96cfbf03a3e3",
-			"src/shared/game_protocol/game_protocol.h": "sha256:76886248b9650dd439b7a4c9d99e508820e670cf06f5772181b9aaece36709d5"
+			"src/shared/game_protocol/game_protocol.h": "sha256:1a734560f193222c8305b4e3daf75a55e3a7a63784a3ecf3935de8d0bbff4912"
 		},
 		"symbols": [
 			"game::ObjectTypeId::Container = 2",
@@ -254,7 +254,7 @@
 			"game::client_realm_packet::CheatTeleportToPlayer = 82",
 			"game::client_realm_packet::CheatTurnInQuest = 156",
 			"game::client_realm_packet::CheatWorldPort = 78",
-			"game::client_realm_packet::Count_ = 190",
+			"game::client_realm_packet::Count_ = 191",
 			"game::client_realm_packet::CreateChar = 2",
 			"game::client_realm_packet::CreatureQuery = 34",
 			"game::client_realm_packet::CutsceneBegin = 185",
@@ -365,6 +365,7 @@
 			"game::client_realm_packet::SetCharacterOrder = 174",
 			"game::client_realm_packet::SetLootMethod = 121",
 			"game::client_realm_packet::SetSelection = 18",
+			"game::client_realm_packet::SortInventory = 190",
 			"game::client_realm_packet::SplitItem = 51",
 			"game::client_realm_packet::SwapInvItem = 50",
 			"game::client_realm_packet::SwapItem = 49",

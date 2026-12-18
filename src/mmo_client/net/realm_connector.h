@@ -441,7 +441,12 @@ namespace mmo
 
 		void SwapInvItem(uint8 srcSlot, uint8 dstSlot);
 
+		/// Asks the server to move part of a stack into an empty slot.
+		/// @param count How many items to move. Must be lower than the stack count.
 		void SplitItem(uint8 srcBag, uint8 srcSlot, uint8 dstBag, uint8 dstSlot, uint8 count);
+
+		/// Asks the server to stack up and sort the items in the backpack and bags.
+		void SortInventory();
 
 		/// Sends a packet to the server to destroy a specific item from the players inventory.
 		void DestroyItem(uint8 bag, uint8 slot, uint8 count);

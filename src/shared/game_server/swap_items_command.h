@@ -157,6 +157,7 @@ namespace mmo
         ISwapItemsCommandContext &m_context;
         InventorySlot m_sourceSlot;
         InventorySlot m_destSlot;
-        uint16 m_splitCount; // 0 means swap entire stacks, >0 means split
+        bool m_isSplit;
+        uint16 m_splitCount; // Number of items to split off, only used if m_isSplit is set
     };
 }

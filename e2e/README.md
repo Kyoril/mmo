@@ -168,6 +168,10 @@ for what a creature said within earshot (its say lines, e.g. from a trigger's Sa
 true: the realm disconnects a client that accepts with no invitation pending), `LeaveParty()`,
 `IsInParty()`, `GetPartyMemberCount()`, `EquipFromBackpack()` (asks the server to equip every
 backpack item; empty slots and unwearable items are rejected harmlessly),
+`SortInventory()` (stacks up and sorts backpack and bags; the server drops requests closer together than
+half a second), `SplitBackpackItem(packIndex, destPackIndex, count)` (splits a stack into an empty
+backpack slot, sent unchecked), `GetBackpackItem(packIndex)` / `GetBackpackItemCount(packIndex)` (item id /
+stack count in a backpack slot, `0` if empty; all indices 0-based),
 `EquipBackpackItemTo(packIndex, equipSlot)` (moves backpack slot `packIndex`, 0-based, into an
 equipment slot, e.g. 16 = off hand, which auto-equip never picks for a one-handed weapon, or 86 =
 the glider slot),

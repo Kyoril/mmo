@@ -8,6 +8,7 @@
 #include "game_server/objects/game_item_s.h"
 #include "game_server/objects/game_player_s.h"
 #include "inventory_repository.h"
+#include "inventory_sort_plan.h"
 #include "base/linear_set.h"
 #include "base/utilities.h"
 #include "binary_io/reader.h"
@@ -16,6 +17,8 @@
 #include "log/default_log_levels.h"
 #include "proto_data/project.h"
 #include "shared/proto_data/items.pb.h"
+
+#include <algorithm>
 
 namespace mmo
 {
@@ -33,9 +36,7 @@ namespace mmo
 	}
 
 	Inventory::Inventory(GamePlayerS &owner)
-		: m_owner(owner), m_freeSlots(player_inventory_pack_slots::End - player_inventory_pack_slots::Start) // Default slot count with only a backpack
-		  ,
-		  m_nextBuyBackSlot(player_buy_back_slots::Start), m_repository(nullptr), m_isDirty(false), m_validator(std::make_unique<ItemValidator>(owner, owner.GetProject())), m_slotManager(std::make_unique<SlotManager>(*this)), m_commandFactory(std::make_unique<InventoryCommandFactory>(*this, *this, *this)), m_commandLogger(std::make_unique<InventoryCommandLogger>()), m_itemFactory(std::make_unique<ItemFactory>(*this)), m_equipmentManager(std::make_unique<EquipmentManager>(*this)), m_bagManager(std::make_unique<BagManager>(*this))
+		: m_owner(owner), m_nextBuyBackSlot(player_buy_back_slots::Start), m_repository(nullptr), m_isDirty(false), m_validator(std::make_unique<ItemValidator>(owner, owner.GetProject())), m_slotManager(std::make_unique<SlotManager>(*this)), m_commandFactory(std::make_unique<InventoryCommandFactory>(*this, *this, *this, *this)), m_commandLogger(std::make_unique<InventoryCommandLogger>()), m_itemFactory(std::make_unique<ItemFactory>(*this)), m_equipmentManager(std::make_unique<EquipmentManager>(*this)), m_bagManager(std::make_unique<BagManager>(*this))
 	{
 		// Connect to item change signals to automatically mark inventory as dirty
 		m_inventoryConnections += itemInstanceCreated.connect([this](std::shared_ptr<GameItemS>, uint16)
@@ -59,7 +60,7 @@ namespace mmo
 
 		// Quick check if there are enough free slots (only works if we don't have an item of this type yet)
 		const uint16 requiredSlots = (amount - 1) / entry.maxstack() + 1;
-		if ((itemCount == 0 || entry.maxstack() <= 1) && requiredSlots > m_freeSlots)
+		if ((itemCount == 0 || entry.maxstack() <= 1) && requiredSlots > GetFreeSlotCount())
 		{
 			return inventory_change_failure::InventoryFull;
 		}
@@ -195,9 +196,8 @@ namespace mmo
 	// Helper method to add an item to a specific slot and update all related systems
 	void Inventory::AddItemToSlot(std::shared_ptr<GameItemS> item, uint16 slot)
 	{
-		// Add to slot map and update free slot count
+		// Add to slot map
 		m_itemsBySlot[slot] = item;
-		m_freeSlots--;
 
 		// Setup despawn signal watching
 		m_itemDespawnSignals[item->GetGuid()] = item->despawned.connect(
@@ -232,7 +232,7 @@ namespace mmo
 				m_owner.ApplyItemStats(*item, true);
 			}
 		}
-		else if (invSlot.IsBag())
+		else if (invSlot.IsBag() || invSlot.IsBankBagContent())
 		{
 			UpdateBagSlot(item, bag, subslot);
 		}
@@ -406,7 +406,7 @@ namespace mmo
 				m_owner.ApplyItemStats(*item, false);
 			}
 		}
-		else if (invSlot.IsBag())
+		else if (invSlot.IsBag() || invSlot.IsBankBagContent())
 		{
 			auto packSlot = InventorySlot::FromRelative(player_inventory_slots::Bag_0, bag).GetAbsolute();
 			auto bagInst = GetBagAtSlot(packSlot);
@@ -536,7 +536,6 @@ namespace mmo
 
 			// Remove item from slot
 			m_itemsBySlot.erase(it);
-			m_freeSlots++;
 
 			// Cleanup equipment/bag effects
 			CleanupRemovedEquipment(item, absoluteSlot);
@@ -761,6 +760,11 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 		return inventory_change_failure::Okay;
 	}
 
+	uint16 Inventory::GetFreeSlotCount() const
+	{
+		return m_slotManager->CountFreeSlots();
+	}
+
 	uint16 Inventory::GetItemCount(const uint32 itemId) const noexcept
 	{
 		const auto it = m_itemCounter.find(itemId);
@@ -793,7 +797,8 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 
 	std::shared_ptr<GameBagS> Inventory::GetBagAtSlot(uint16 absolute_slot) const noexcept
 	{
-		if (!InventorySlot::FromAbsolute(absolute_slot).IsBagPack())
+		const InventorySlot slot = InventorySlot::FromAbsolute(absolute_slot);
+		if (!slot.IsBagPack() && !slot.IsBankBag())
 		{
 			// Convert bag slot to bag pack slot which is 0xFFXX where XX is the bag slot id
 			absolute_slot = InventorySlot::FromRelative(player_inventory_slots::Bag_0, static_cast<uint8>(absolute_slot >> 8)).GetAbsolute();
@@ -1124,9 +1129,6 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 					{
 						m_owner.Set<uint64>(GetInventorySlotField(subslot), item->GetGuid());
 
-						// Increase slot count since this is an equipped bag
-						m_freeSlots += reinterpret_cast<GameBagS *>(item.get())->GetSlotCount();
-
 						// Apply bonding
 						if (entry->bonding() == item_binding::BindWhenEquipped)
 						{
@@ -1154,12 +1156,6 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 
 				// Quest check
 				// m_owner.onQuestItemAddedCredit(item->GetEntry(), data.stackCount);
-
-				// Inventory slot used
-				if (InventorySlot::FromAbsolute(data.slot).IsInventory() || InventorySlot::FromAbsolute(data.slot).IsBag())
-				{
-					m_freeSlots--;
-				}
 			}
 
 			// Clear realm data since we don't need it any more
@@ -1308,7 +1304,6 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 	io::Reader &operator>>(io::Reader &r, Inventory &object)
 	{
 		object.m_itemsBySlot.clear();
-		object.m_freeSlots = player_inventory_pack_slots::End - player_inventory_pack_slots::Start;
 		object.m_itemCounter.clear();
 		object.m_realmData.clear();
 
@@ -1424,58 +1419,18 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 		return maxStack > 1 && maxStack > dstItem->GetStackCount();
 	}
 
-	// Helper method to merge item stacks
-	InventoryChangeFailure Inventory::MergeItemStacks(std::shared_ptr<GameItemS> srcItem, std::shared_ptr<GameItemS> dstItem, uint16 slotA, uint16 slotB)
+	void Inventory::RemoveItemFromSlot(const uint16 slot)
 	{
-		const uint32 maxStack = srcItem->GetEntry().maxstack();
-		const uint32 availableDstStacks = maxStack - dstItem->GetStackCount();
-
-		if (availableDstStacks == 0)
-		{
-			return inventory_change_failure::InventoryFull;
-		}
-
-		if (availableDstStacks >= srcItem->GetStackCount())
-		{
-			// Merge all source stacks into destination
-			dstItem->AddStacks(srcItem->GetStackCount());
-			itemInstanceUpdated(dstItem, slotB);
-
-			// Remove source item completely
-			RemoveItemFromSlot(slotA);
-		}
-		else
-		{
-			// Partial merge
-			dstItem->AddStacks(availableDstStacks);
-			srcItem->Set<uint32>(object_fields::StackCount, srcItem->GetStackCount() - availableDstStacks);
-			itemInstanceUpdated(dstItem, slotB);
-			itemInstanceUpdated(srcItem, slotA);
-		}
-
-		return inventory_change_failure::Okay;
-	}
-
-	// Helper method to remove an item from a slot
-	void Inventory::RemoveItemFromSlot(uint16 slot)
-	{
-		auto item = m_itemsBySlot[slot];
+		const auto item = GetItemAtSlot(slot);
 		if (!item)
 		{
 			return;
 		}
 
-		// Update player fields
-		if (InventorySlot::FromAbsolute(slot).IsEquipment() || InventorySlot::FromAbsolute(slot).IsInventory() || InventorySlot::FromAbsolute(slot).IsBagPack())
-		{
-			m_owner.Set<uint64>(GetInventorySlotField(static_cast<uint8>(slot & 0xFF)), 0);
-		}
-
-		// Remove from tracking
 		m_itemDespawnSignals.erase(item->GetGuid());
-		itemInstanceDestroyed(item, slot);
 		m_itemsBySlot.erase(slot);
-		m_freeSlots++;
+		UpdateSlotContents(slot, nullptr);
+		itemInstanceDestroyed(item, slot);
 	}
 
 	// Helper method to perform the actual item swap
@@ -1502,9 +1457,6 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 					m_itemsBySlot.erase(offhandSlot);
 					m_itemsBySlot[emptySlot] = offhandItem;
 
-					// Update free slot count
-					m_freeSlots--;
-
 					// Apply equipment effects for unequipping offhand
 					ApplyEquipmentEffects(offhandItem, nullptr, offhandSlot, emptySlot);
 
@@ -1526,9 +1478,6 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 		// Update slot B with source item
 		UpdateSlotContents(slotB, srcItem);
 
-		// Update bag slot counts
-		UpdateBagSlotCounts(srcItem, dstItem, slotA, slotB);
-
 		// Swap items in internal map
 		std::swap(m_itemsBySlot[slotA], m_itemsBySlot[slotB]);
 
@@ -1536,7 +1485,6 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 		if (!dstItem)
 		{
 			m_itemsBySlot.erase(slotA);
-			UpdateFreeSlotCount(slotA, slotB, false);
 		}
 
 		// Apply item stats and visuals
@@ -1583,68 +1531,6 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 				itemInstanceUpdated(bag, InventorySlot::FromRelative(player_inventory_slots::Bag_0, slot >> 8).GetAbsolute());
 				UpdateItemContained(item, bag->GetGuid(), slot);
 			}
-		}
-	}
-
-	// Helper method to update bag slot counts
-	void Inventory::UpdateBagSlotCounts(std::shared_ptr<GameItemS> srcItem, std::shared_ptr<GameItemS> dstItem, uint16 slotA, uint16 slotB)
-	{
-		const bool isBagPackA = InventorySlot::FromAbsolute(slotA).IsBagPack();
-		const bool isBagPackB = InventorySlot::FromAbsolute(slotB).IsBagPack();
-
-		if (isBagPackA && !isBagPackB)
-		{
-			// Moving bag from bag pack slot - calculate slot change
-			if (srcItem->GetTypeId() == ObjectTypeId::Container)
-			{
-				auto srcBag = std::static_pointer_cast<GameBagS>(srcItem);
-				int32 slotChange = m_bagManager->CalculateUnequipBagSlotChange(*srcBag);
-				m_freeSlots += slotChange;
-			}
-
-			if (dstItem && dstItem->GetTypeId() == ObjectTypeId::Container)
-			{
-				auto dstBag = std::static_pointer_cast<GameBagS>(dstItem);
-				int32 slotChange = m_bagManager->CalculateEquipBagSlotChange(*dstBag);
-				m_freeSlots += slotChange;
-			}
-		}
-		else if (isBagPackB && !isBagPackA)
-		{
-			// Moving bag to bag pack slot - calculate slot change
-			if (srcItem->GetTypeId() == ObjectTypeId::Container)
-			{
-				auto srcBag = std::static_pointer_cast<GameBagS>(srcItem);
-				int32 slotChange = m_bagManager->CalculateEquipBagSlotChange(*srcBag);
-				m_freeSlots += slotChange;
-			}
-
-			if (dstItem && dstItem->GetTypeId() == ObjectTypeId::Container)
-			{
-				auto dstBag = std::static_pointer_cast<GameBagS>(dstItem);
-				int32 slotChange = m_bagManager->CalculateUnequipBagSlotChange(*dstBag);
-				m_freeSlots += slotChange;
-			}
-		}
-	}
-
-	// Helper method to update free slot count
-	void Inventory::UpdateFreeSlotCount(uint16 slotA, uint16 slotB, bool dstItemExists)
-	{
-		const InventorySlot invSlotA = InventorySlot::FromAbsolute(slotA);
-		const InventorySlot invSlotB = InventorySlot::FromAbsolute(slotB);
-		
-		const bool isInventoryA = invSlotA.IsInventory() || invSlotA.IsBag();
-		const bool isInventoryB = invSlotB.IsInventory() || invSlotB.IsBag();
-
-		if (isInventoryA && !isInventoryB)
-		{
-			m_freeSlots++;
-		}
-		else if (isInventoryB && !isInventoryA)
-		{
-			ASSERT(m_freeSlots >= 1);
-			m_freeSlots--;
 		}
 	}
 
@@ -1867,7 +1753,7 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 		// Try to merge stacks if possible
 		if (dstItem && CanMergeItems(srcItem, dstItem))
 		{
-			MergeItemStacks(srcItem, dstItem, slot1, slot2);
+			MergeStacks(slot1, slot2);
 			return;
 		}
 
@@ -1893,9 +1779,9 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 
 		// Check if we have enough stacks to split
 		const uint16 currentStacks = sourceItem->Get<uint32>(object_fields::StackCount);
-		if (count >= currentStacks)
+		if (count == 0 || count >= currentStacks)
 		{
-			return false; // Can't split all or more than we have
+			return false; // Can't split nothing, all or more than we have
 		}
 
 		// Get item entry for validation (returns reference, not pointer)
@@ -1907,24 +1793,19 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 			return false;
 		}
 
-		// Create a new item with the split count (following existing pattern)
-		auto newItem = std::make_shared<GameItemS>(m_owner.GetProject(), entry);
-		newItem->Initialize();
-
-		// Get world instance for ID generation
-		auto *world = m_owner.GetWorldInstance();
-		if (!world)
+		// The new item needs an id from the world instance
+		if (!m_owner.GetWorldInstance())
 		{
 			return false;
 		}
 
-		// Generate GUID (following existing pattern in SetupNewItem)
-		auto newItemId = world->GetItemIdGenerator().GenerateId();
-		newItem->Set<uint64>(object_fields::Guid, CreateEntryGUID(newItemId, entry.id(), GuidType::Item));
-		newItem->Set<uint64>(object_fields::ItemOwner, m_owner.GetGuid());
-		newItem->Set(object_fields::StackCount, static_cast<int32>(count));
-		newItem->Set(object_fields::Creator, sourceItem->Get<uint64>(object_fields::Creator));
-		newItem->Set(object_fields::Durability, sourceItem->Get<uint32>(object_fields::Durability));
+		auto newItem = m_itemFactory->CreateItem(entry, InventorySlot::FromAbsolute(destSlot), count);
+		newItem->Set<uint64>(object_fields::Creator, sourceItem->Get<uint64>(object_fields::Creator));
+		newItem->Set<uint32>(object_fields::Durability, sourceItem->Get<uint32>(object_fields::Durability));
+		for (uint32 i = 0; i < 5; ++i)
+		{
+			newItem->Set<uint32>(object_fields::SpellCharges + i, sourceItem->Get<uint32>(object_fields::SpellCharges + i));
+		}
 
 		// The instance flags carry Bound: a fresh item starts from the entry's flags, so without this
 		// splitting a soulbound stack produced a tradeable, mailable half.
@@ -1977,15 +1858,20 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 		const uint16 spaceInDest = maxStack - destStacks;
 		const uint16 amountToMerge = std::min(spaceInDest, sourceStacks);
 
-		// Update destination stack
+		// Update destination stack. If a bound item goes in, the whole stack is bound: otherwise
+		// merging would turn bound items into tradeable ones.
 		destItem->Set(object_fields::StackCount, static_cast<int32>(destStacks + amountToMerge));
+		if (sourceItem->Get<uint32>(object_fields::ItemFlags) & item_flags::Bound)
+		{
+			destItem->AddFlag<uint32>(object_fields::ItemFlags, item_flags::Bound);
+		}
 		itemInstanceUpdated(destItem, destSlot);
 
 		// Update or remove source
 		if (amountToMerge >= sourceStacks)
 		{
 			// Remove source item completely
-			RemoveItem(sourceSlot, 0, false);
+			RemoveItemFromSlot(sourceSlot);
 		}
 		else
 		{
@@ -1995,6 +1881,108 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 		}
 
 		return true;
+	}
+
+	InventoryChangeFailure Inventory::SortCarriedItems()
+	{
+		// Quivers only take ammo, so they keep their content.
+		std::vector<uint16> slots;
+		std::vector<std::shared_ptr<GameItemS>> items;
+		ForEachBag([this, &slots, &items](const uint8 bag, const uint8 slotStart, const uint8 slotEnd) -> bool
+		{
+			if (bag != player_inventory_slots::Bag_0)
+			{
+				const auto bagItem = GetItemAtSlot(InventorySlot::FromRelative(player_inventory_slots::Bag_0, bag).GetAbsolute());
+				if (bagItem && bagItem->GetEntry().inventorytype() == inventory_type::Quiver)
+				{
+					return true;
+				}
+			}
+
+			for (uint8 slot = slotStart; slot < slotEnd; ++slot)
+			{
+				const uint16 absoluteSlot = InventorySlot::FromRelative(bag, slot).GetAbsolute();
+				slots.push_back(absoluteSlot);
+				if (auto item = GetItemAtSlot(absoluteSlot))
+				{
+					items.push_back(std::move(item));
+				}
+			}
+
+			return true;
+		});
+
+		// Everything is planned and checked before the first item moves, so this either happens
+		// completely or not at all.
+		const InventorySortPlan plan = PlanInventorySort(items);
+		if (!IsSortPlanLossless(items, plan) || plan.items.size() > slots.size())
+		{
+			ELOG("Sorting the inventory would create or lose items - nothing was changed");
+			return inventory_change_failure::InternalBagError;
+		}
+
+		std::vector<std::pair<uint16, std::shared_ptr<GameItemS>>> mergedSlots;
+		std::vector<uint16> changedSlots;
+		for (size_t i = 0; i < slots.size(); ++i)
+		{
+			const auto oldItem = GetItemAtSlot(slots[i]);
+			const auto newItem = i < plan.items.size() ? plan.items[i].item : nullptr;
+			if (oldItem && std::find(plan.merged.begin(), plan.merged.end(), oldItem) != plan.merged.end())
+			{
+				mergedSlots.emplace_back(slots[i], oldItem);
+			}
+
+			if (oldItem != newItem)
+			{
+				changedSlots.push_back(slots[i]);
+			}
+		}
+
+		// Move all items first: the notifications below must only ever see the finished inventory.
+		for (const uint16 slot : slots)
+		{
+			m_itemsBySlot.erase(slot);
+		}
+
+		std::vector<uint16> changedStacks;
+		for (size_t i = 0; i < plan.items.size(); ++i)
+		{
+			const auto& [item, stackCount] = plan.items[i];
+			m_itemsBySlot[slots[i]] = item;
+			if (item->GetStackCount() != stackCount)
+			{
+				item->Set<uint32>(object_fields::StackCount, stackCount);
+				changedStacks.push_back(slots[i]);
+			}
+		}
+
+		for (const auto& [slot, item] : mergedSlots)
+		{
+			m_itemDespawnSignals.erase(item->GetGuid());
+		}
+
+		if (!changedSlots.empty() || !changedStacks.empty())
+		{
+			// Moving an item inside the backpack changes no item field, so no signal would do this.
+			MarkDirty();
+		}
+
+		for (const uint16 slot : changedSlots)
+		{
+			UpdateSlotContents(slot, GetItemAtSlot(slot));
+		}
+
+		for (const uint16 slot : changedStacks)
+		{
+			itemInstanceUpdated(GetItemAtSlot(slot), slot);
+		}
+
+		for (const auto& [slot, item] : mergedSlots)
+		{
+			itemInstanceDestroyed(item, slot);
+		}
+
+		return inventory_change_failure::Okay;
 	}
 
 	bool Inventory::IsOwnerAlive() const
