@@ -316,6 +316,13 @@ namespace mmo
 
 	void UnitModelFrame::Apply(const VisibilitySetPropertyGroup& group, const AvatarConfiguration& configuration)
 	{
+		const auto it = configuration.chosenOptionPerGroup.find(group.GetId());
+		if (it == configuration.chosenOptionPerGroup.end())
+		{
+			// Keep the mesh defaults for groups added after this character was saved.
+			return;
+		}
+
 		// First, hide all sub entities with the given visibility set tag
 		if (!group.subEntityTag.empty())
 		{
@@ -332,13 +339,6 @@ namespace mmo
 				}
 			}
 
-		}
-
-		const auto it = configuration.chosenOptionPerGroup.find(group.GetId());
-		if (it == configuration.chosenOptionPerGroup.end())
-		{
-			// Nothing to do here because we have no value set
-			return;
 		}
 
 		// Now make each referenced sub entity visible
