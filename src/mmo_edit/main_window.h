@@ -7,11 +7,13 @@
 #include "editor_host.h"
 
 #include "base/non_copyable.h"
+#include "material_graph/material_shader_refresher.h"
 
 #ifdef _WIN32
 #	include <Windows.h>
 #endif
 
+#include <memory>
 #include <string>
 
 #include "imgui_node_editor_internal.inl"
@@ -166,6 +168,7 @@ namespace mmo
 		ImGuiDockNodeFlags m_dockSpaceFlags;
 		bool m_applyDefaultLayout = true;
 		ImGuiContext* m_imguiContext;
+		std::unique_ptr<MaterialShaderRefresher> m_shaderRefresher;
 		bool m_fileLoaded;
 		std::string m_modelName;
 		std::vector<std::unique_ptr<EditorWindowBase>> m_editorWindows;
