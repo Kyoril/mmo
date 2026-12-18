@@ -83,6 +83,8 @@ namespace
 	constexpr float MainhandDamage = 100.0f;
 	constexpr uint32 OffhandDamage = 300;
 	constexpr uint32 DummyHealth = 100000;
+	constexpr uint32 DummyFactionTemplate = 90;
+	constexpr uint32 DummyUnitId = 1990;
 
 	const std::filesystem::path& EditorDataDir()
 	{
@@ -130,6 +132,14 @@ namespace
 			project.combatSettings.set_spell_weapon_default_crit_chance(0.0f);
 
 			boarUnit->set_armor(CreatureArmor);
+
+			// Players may attack a dummy, but it has no enemies: it never starts a fight on its own.
+			auto* dummyFaction = project.factionTemplates.add(DummyFactionTemplate);
+			dummyFaction->set_name("Dummies");
+			dummyFaction->set_flags(0);
+			dummyFaction->set_faction(2);
+			dummyUnit = AddUnitEntry(DummyUnitId, "Training Dummy", 2);
+			dummyUnit->set_factiontemplate(DummyFactionTemplate);
 		}
 
 		/// Copies the real Warrior talent tab, its talents and every spell into the test project.
@@ -213,10 +223,10 @@ namespace
 			player.Set<float>(object_fields::AttackPower, 0.0f);
 		}
 
-		/// A creature without armor and with plenty of health.
+		/// A creature without armor and with plenty of health that does not attack until it is attacked.
 		std::shared_ptr<GameCreatureS> SpawnDummy()
 		{
-			auto creature = SpawnCreature(*rockUnit);
+			auto creature = SpawnCreature(*dummyUnit);
 			creature->Set<int32>(object_fields::Armor, 0);
 			creature->Set<uint32>(object_fields::MaxHealth, DummyHealth);
 			creature->Set<uint32>(object_fields::Health, DummyHealth);
@@ -280,6 +290,7 @@ namespace
 		proto::ItemEntry* oneHandSword = nullptr;
 		proto::ItemEntry* offhandSword = nullptr;
 		proto::ItemEntry* shield = nullptr;
+		proto::UnitEntry* dummyUnit = nullptr;
 	};
 }
 
@@ -572,6 +583,10 @@ TEST_CASE_METHOD(WarriorPathsFixture, "Twin Strike's off-hand hit triggers Frenz
 TEST_CASE_METHOD(WarriorPathsFixture, "Iron Answer counterattacks after a dodge", "[warrior_paths]")
 {
 	REQUIRE_WARRIOR_DATA();
+	// Only the events raised below may trigger the answer: a swing of the dummy would be dodged and
+	// answered too.
+	project.combatSettings.set_base_dodge_chance(100.0f);
+
 	const auto player = SpawnWarrior(*oneHandSword);
 	EquipOffhand(*player, *shield);
 	SetMainhandDamage(*player, MainhandDamage);
