@@ -6,6 +6,7 @@
 #include "game_server/objects/game_item_s.h"
 #include "game_server/objects/game_player_s.h"
 #include "game_server/objects/game_world_object_s.h"
+#include "game_server/spells/charge_path.h"
 #include "game_server/spells/no_cast_state.h"
 #include "game_server/spells/spell_effects.h"
 #include "game_server/spells/spell_interrupt_rules.h"
@@ -834,6 +835,28 @@ namespace mmo
 					SendEndCast(spell_cast_result::FailedLineOfSight);
 					return false;
 				}
+			}
+		}
+
+		// A charge runs along the nav mesh. With the target behind a fence the way there can be many
+		// times the spell range, so the cast fails instead of sending the caster on a long detour.
+		if (unitTarget && !targetIsSelf && SpellHasEffect(m_spell, spell_effects::Charge))
+		{
+			float range = 0.0f;
+			if (m_spell.has_rangetype())
+			{
+				const proto::RangeType* rangeType = unitTarget->GetProject().ranges.getById(m_spell.rangetype());
+				if (rangeType && rangeType->range() > 0.0f)
+				{
+					range = rangeType->range();
+					m_cast.GetExecuter().ApplySpellMod(spell_mod_op::Range, m_spell.id(), range);
+				}
+			}
+
+			if (!HasChargePath(m_cast.GetExecuter(), *unitTarget, range))
+			{
+				SendEndCast(spell_cast_result::FailedNoPath);
+				return false;
 			}
 		}
 

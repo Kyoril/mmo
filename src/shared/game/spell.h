@@ -299,6 +299,8 @@ namespace mmo
 			FailedTargetTooHighLevel,
 			/// The caster does not have the weapon (or shield, or off-hand weapon) equipped that the spell requires.
 			FailedEquippedItemRequirement,
+			/// There is no path to the target, or only one much longer than the spell range (charge).
+			FailedNoPath,
 
 			/// Custom value used if no error occurred (will not be sent to the client)
 			CastOkay = 0xFF
