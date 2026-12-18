@@ -117,6 +117,9 @@ namespace mmo
 
 		void PickupContainerItem(::uint32 slot) const;
 
+		/// Moves part of a stack into an empty slot. Requests that cannot work are dropped.
+		void SplitContainerItem(::uint32 slot, ::uint32 count, ::uint32 destSlot) const;
+
 		void UseContainerItem(::uint32 slot) const;
 
 		void TargetUnit(const char* name) const;

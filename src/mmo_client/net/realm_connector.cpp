@@ -1071,6 +1071,14 @@ namespace mmo
 			});
 	}
 
+	void RealmConnector::SortInventory()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::SortInventory);
+			packet.Finish();
+			});
+	}
+
 	void RealmConnector::DestroyItem(uint8 bag, uint8 slot, uint8 count)
 	{
 		sendSinglePacket([bag, slot, count](game::OutgoingPacket& packet) {

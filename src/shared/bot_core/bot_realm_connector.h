@@ -780,6 +780,17 @@ namespace mmo
 		/// @param dstSlot The destination slot.
 		void SwapInventoryItems(uint8 srcSlot, uint8 dstSlot);
 
+		/// Moves part of a stack into an empty slot.
+		/// @param srcBag The bag of the stack (255 for the backpack).
+		/// @param srcSlot The slot of the stack inside that bag.
+		/// @param dstBag The bag of the empty slot.
+		/// @param dstSlot The empty slot inside that bag.
+		/// @param count How many items to move.
+		void SplitItem(uint8 srcBag, uint8 srcSlot, uint8 dstBag, uint8 dstSlot, uint8 count);
+
+		/// Stacks up and sorts the items in the backpack and bags.
+		void SortInventory();
+
 		// ============================================================
 		// Object Management Methods
 		// ============================================================

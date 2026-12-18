@@ -18,6 +18,7 @@
 #include <cctype>
 #include <string>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -649,6 +650,26 @@ namespace mmo
 			}
 
 			return nullptr;
+		}
+
+		/// Empties the cursor if the picked up item is no longer in the slot it was taken from, which
+		/// happens when the server moves items (sorting) while one is held.
+		/// @returns true if the cursor was cleared.
+		bool ClearStaleCursorItem()
+		{
+			if (g_cursor.GetItemType() != CursorItemType::Item || g_cursor.GetItemGuid() == 0)
+			{
+				return false;
+			}
+
+			const std::shared_ptr<GameItemC> item = GetItemFromSlot("player", g_cursor.GetCursorItem());
+			if (item && item->GetGuid() == g_cursor.GetItemGuid())
+			{
+				return false;
+			}
+
+			g_cursor.Clear();
+			return true;
 		}
 
 		int32 Script_PlayerXp()
@@ -2040,6 +2061,10 @@ namespace mmo
 																  { return this->GetBankBagNumSlots(slot); }),
 					   luabind::def<std::function<void(uint32)>>("PickupContainerItem", [this](uint32 slot)
 																 { this->PickupContainerItem(slot); }),
+					   luabind::def<std::function<void(uint32, uint32, uint32)>>("SplitContainerItem", [this](uint32 slot, uint32 count, uint32 destSlot)
+																 { this->SplitContainerItem(slot, count, destSlot); }),
+					   luabind::def<std::function<void()>>("SortInventory", [this]()
+																 { this->m_realmConnector.SortInventory(); }),
 
 					   luabind::def<std::function<void(uint32)>>("UseContainerItem", [this](uint32 slot)
 																 { this->UseContainerItem(slot); }),
@@ -2061,7 +2086,11 @@ namespace mmo
 				   luabind::def<std::function<bool()>>("CursorHasItem", []() -> bool
 											 { return g_cursor.GetCursorItem() != static_cast<uint32>(-1); }),
 				   luabind::def<std::function<uint32()>>("GetCursorItemSlot", []() -> uint32
-											 { return g_cursor.GetCursorItem(); }),
+											 {
+												 // Never hand out a slot that holds something else by now: it decides which item gets destroyed.
+												 ClearStaleCursorItem();
+												 return g_cursor.GetCursorItem();
+											 }),
 				   luabind::def<std::function<void()>>("ClearCursorItem", []()
 											 { g_cursor.Clear(); }),
 				   luabind::def<std::function<void(uint32)>>("SetCursorItem", [](uint32 slot)
@@ -2567,8 +2596,30 @@ namespace mmo
 		}
 	}
 
+	void GameScript::SplitContainerItem(uint32 slot, uint32 count, uint32 destSlot) const
+	{
+		const std::shared_ptr<GameItemC> item = GetItemFromSlot("player", slot);
+		if (!item || GetItemFromSlot("player", destSlot))
+		{
+			return;
+		}
+
+		// The packet carries the count as uint8: a larger one must not wrap around.
+		if (count == 0 || count > std::numeric_limits<uint8>::max() || count >= item->Get<uint32>(object_fields::StackCount))
+		{
+			return;
+		}
+
+		m_realmConnector.SplitItem((slot >> 8) & 0xFF, slot & 0xFF, (destSlot >> 8) & 0xFF, destSlot & 0xFF, static_cast<uint8>(count));
+	}
+
 	void GameScript::PickupContainerItem(uint32 slot) const
 	{
+		if (ClearStaleCursorItem())
+		{
+			return;
+		}
+
 		// Check if the cursor has an item
 		if (g_cursor.GetCursorItem() != static_cast<uint32>(-1))
 		{
@@ -2594,13 +2645,14 @@ namespace mmo
 		else
 		{
 			// Empty slots must not start a drag operation
-			if (!GetItemFromSlot("player", slot))
+			const std::shared_ptr<GameItemC> item = GetItemFromSlot("player", slot);
+			if (!item)
 			{
 				return;
 			}
 
 			// Pick up the item from the slot
-			g_cursor.SetItem(slot);
+			g_cursor.SetItem(slot, item->GetGuid());
 
 			// Lock the old item slot
 		}

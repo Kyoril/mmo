@@ -11,7 +11,7 @@ namespace mmo
         ISwapItemsCommandContext &context,
         InventorySlot sourceSlot,
         InventorySlot destSlot) noexcept
-        : m_context(context), m_sourceSlot(sourceSlot), m_destSlot(destSlot), m_splitCount(0) // 0 means swap entire stacks
+        : m_context(context), m_sourceSlot(sourceSlot), m_destSlot(destSlot), m_isSplit(false), m_splitCount(0)
     {
     }
 
@@ -20,7 +20,7 @@ namespace mmo
         InventorySlot sourceSlot,
         InventorySlot destSlot,
         uint16 count) noexcept
-        : m_context(context), m_sourceSlot(sourceSlot), m_destSlot(destSlot), m_splitCount(count)
+        : m_context(context), m_sourceSlot(sourceSlot), m_destSlot(destSlot), m_isSplit(true), m_splitCount(count)
     {
     }
 
@@ -91,6 +91,20 @@ namespace mmo
 
     InventoryResult<void> SwapItemsCommand::ValidateSwap()
     {
+        // The client picks the slots. Buyback slots hold items that are already sold: moving one out
+        // of there would hand it back for free.
+        if (!m_sourceSlot.IsMovable())
+        {
+            return InventoryResult<void>::Failure(
+                inventory_change_failure::ItemNotFound);
+        }
+
+        if (!m_destSlot.IsMovable())
+        {
+            return InventoryResult<void>::Failure(
+                inventory_change_failure::ItemDoesNotGoToSlot);
+        }
+
         // Check if source has an item
         const std::shared_ptr<GameItemS> sourceItem = m_context.GetItemAtSlot(m_sourceSlot.GetAbsolute());
         if (!sourceItem)
@@ -112,6 +126,12 @@ namespace mmo
         // Validate stack split
         if (IsStackSplit())
         {
+            if (m_splitCount == 0 || !m_sourceSlot.IsStorage() || !m_destSlot.IsStorage())
+            {
+                return InventoryResult<void>::Failure(
+                    inventory_change_failure::CouldntSplitItems);
+            }
+
             // Destination must be empty for split
             if (destItem)
             {
@@ -125,6 +145,13 @@ namespace mmo
             {
                 return InventoryResult<void>::Failure(
                     inventory_change_failure::TriedToSplitMoreThanCount);
+            }
+
+            // The slot may lie beyond the end of its bag, or in a bag that does not take this item
+            const auto slotResult = m_context.IsValidSlot(m_destSlot.GetAbsolute(), sourceItem->GetEntry());
+            if (slotResult != inventory_change_failure::Okay)
+            {
+                return InventoryResult<void>::Failure(slotResult);
             }
 
             return InventoryResult<void>::Success();
@@ -152,7 +179,7 @@ namespace mmo
             }
         }
 
-        if (m_sourceSlot.IsBagBar() && !m_destSlot.IsBagBar())
+        if ((m_sourceSlot.IsBagBar() && !m_destSlot.IsBagBar()) || (m_sourceSlot.IsBankBag() && !m_destSlot.IsBankBag()))
         {
             // Check that the new slot is not inside the bag itself
             auto bag = m_context.GetBagAtSlot(m_destSlot.GetAbsolute());
@@ -243,6 +270,6 @@ namespace mmo
 
     bool SwapItemsCommand::IsStackSplit() const noexcept
     {
-        return m_splitCount > 0;
+        return m_isSplit;
     }
 }

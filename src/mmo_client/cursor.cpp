@@ -157,14 +157,16 @@ namespace mmo
 	{
 		m_type = CursorItemType::None;
 		m_itemSlot = -1;
+		m_itemGuid = 0;
 
 		FrameManager::Get().SetCursorIcon(nullptr, Size(32.0f, 32.0f));
 	}
 
-	void Cursor::SetItem(uint32 slot)
+	void Cursor::SetItem(uint32 slot, uint64 itemGuid)
 	{
 		m_type = CursorItemType::Item;
 		m_itemSlot = slot;
+		m_itemGuid = itemGuid;
 
 		UpdateCursorIcon();
 	}
@@ -173,6 +175,7 @@ namespace mmo
 	{
 		m_type = CursorItemType::Spell;
 		m_itemSlot = spell;
+		m_itemGuid = 0;
 
 		UpdateCursorIcon();
 	}
@@ -181,6 +184,7 @@ namespace mmo
 	{
 		m_type = CursorItemType::Emote;
 		m_itemSlot = emote;
+		m_itemGuid = 0;
 
 		UpdateCursorIcon();
 	}

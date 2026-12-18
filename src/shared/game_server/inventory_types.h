@@ -132,6 +132,22 @@ namespace mmo
 		bool IsBuyBack() const noexcept;
 
 		/**
+		 * @brief Checks if this slot is in the backpack or in an equipped bag.
+		 */
+		bool IsCarried() const noexcept;
+
+		/**
+		 * @brief Checks if a loose item can lie in this slot: backpack, bags, bank and bank bags.
+		 */
+		bool IsStorage() const noexcept;
+
+		/**
+		 * @brief Checks if a player may move items into or out of this slot. Buyback slots and
+		 * slot numbers that do not exist are not movable.
+		 */
+		bool IsMovable() const noexcept;
+
+		/**
 		 * @brief Equality comparison operator.
 		 */
 		bool operator==(const InventorySlot& other) const noexcept
