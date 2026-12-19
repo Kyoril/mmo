@@ -7,6 +7,7 @@
 #include "textfield.h"
 #include "default_renderer.h"
 #include "line_frame.h"
+#include "stage_backdrop.h"
 #include "button_renderer.h"
 #include "textfield_renderer.h"
 
@@ -611,6 +612,7 @@ namespace mmo
 		// Register frame factories
 		s_frameMgr->RegisterFrameFactory("Frame", [](const std::string& name) -> FramePtr { return std::make_shared<Frame>("Frame", name); });
 		s_frameMgr->RegisterFrameFactory(LineFrame::Type, [](const std::string& name) -> FramePtr { return std::make_shared<LineFrame>(LineFrame::Type, name); });
+		s_frameMgr->RegisterFrameFactory(StageBackdrop::Type, [](const std::string& name) -> FramePtr { return std::make_shared<StageBackdrop>(StageBackdrop::Type, name); });
 		s_frameMgr->RegisterFrameFactory("Button", [](const std::string& name) -> FramePtr { return std::make_shared<Button>(Button::Type, name); });
 		s_frameMgr->RegisterFrameFactory("Thumb", [](const std::string& name) -> FramePtr { return std::make_shared<Thumb>("Thumb", name); });
 		s_frameMgr->RegisterFrameFactory("ScrollBar", [](const std::string& name) -> FramePtr { return std::make_shared<ScrollBar>("ScrollBar", name); });
