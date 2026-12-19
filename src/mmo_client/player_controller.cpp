@@ -124,6 +124,9 @@ namespace mmo
 
 	PlayerController::~PlayerController()
 	{
+		// A cursor hidden by the input lock must not stay hidden without a controller to show it again
+		SetInputLocked(false);
+
 		// Ensure we reset the cursor type properly
 		g_cursor.SetCursorType(CursorType::Pointer);
 		Platform::ReleaseMouseCapture();
@@ -915,6 +918,17 @@ namespace mmo
 			m_rightButtonDown = false;
 			m_swimAscend = false;
 			Platform::ReleaseMouseCapture();
+
+			// Nothing can be pointed at until the lock ends: drop the hovered object together with its
+			// tooltip and ring, and hide the cursor.
+			const ObjectGuid previousHoveredObjectGuid = m_hoveredObjectGuid;
+			m_hoveredObjectGuid = 0;
+			OnHoveredObjectChanged(previousHoveredObjectGuid);
+			Platform::HideCursor();
+		}
+		else
+		{
+			Platform::ShowCursor();
 		}
 
 		m_inputLocked = locked;
@@ -1055,6 +1069,12 @@ namespace mmo
 					m_bankClient.CloseBank();
 				}
 			}
+		}
+
+		// The cursor is hidden while the input is locked, so it must not hover anything either
+		if (m_inputLocked)
+		{
+			return;
 		}
 
 		// If FrameUI has no window which captures the mouse

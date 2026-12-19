@@ -92,7 +92,8 @@ namespace mmo
 
 		/// @brief Locks or unlocks the player's control over the character and the camera. Locking
 		///        releases every held movement key and mouse button; the stop reaches the server
-		///        through the regular movement updates.
+		///        through the regular movement updates. While locked, the mouse cursor is hidden and
+		///        nothing in the world can be hovered.
 		void SetInputLocked(bool locked);
 
 		/// @brief Whether the player's control is locked (see SetInputLocked).

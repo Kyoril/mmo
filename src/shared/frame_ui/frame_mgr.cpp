@@ -812,7 +812,8 @@ namespace mmo
 			m_topFrame->Render();
 		}
 
-		if (m_cursorIconTexture)
+		// What the cursor carries is part of the ui and hidden with it
+		if (m_cursorIconTexture && !m_uiHidden)
 		{
 			// Ensure the cursor icon is drawn at the cursor location
 			const Matrix4 world = Matrix4::GetTrans(m_mousePos.x, m_mousePos.y, 0.0f) * Matrix4::GetScale(m_uiScale.x, m_uiScale.y, 1.0f);
