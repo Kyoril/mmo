@@ -3,7 +3,9 @@
 #pragma once
 
 #include "frame_ui/frame.h"
+#include "frame_ui/stage_backdrop.h"
 
+#include <cstdlib>
 #include <string>
 
 struct lua_State;
@@ -13,15 +15,27 @@ namespace mmo
 	/// @brief Stand-in for the client's ModelFrame: same Lua methods, but renders no 3D model.
 	///
 	/// The frame still draws whatever its XML layout defines, so the layout around it is authentic.
-	class PlaceholderModelFrame : public Frame
+	class PlaceholderModelFrame : public Frame, public IStageViewSource
 	{
 	public:
 		explicit PlaceholderModelFrame(const std::string& type, const std::string& name)
 			: Frame(type, name)
 		{
+			AddProperty("Zoom", "4.0");
+			AddProperty("OffsetY", "1");
 		}
 
 	public:
+		/// The camera the client's frame would settle at; the way there is not animated.
+		[[nodiscard]] StageView GetStageView() const override
+		{
+			auto& self = const_cast<PlaceholderModelFrame&>(*this);
+			StageView view;
+			view.camera.distance = std::strtof(self.GetPropertyValue("Zoom"), nullptr);
+			view.camera.height = std::strtof(self.GetPropertyValue("OffsetY"), nullptr);
+			return view;
+		}
+
 		void SetModelFile(const std::string& filename) { m_modelFile = filename; }
 		void Yaw(const float angleDegrees) { m_yaw += angleDegrees; }
 		void ResetYaw() { m_yaw = 0.0f; }

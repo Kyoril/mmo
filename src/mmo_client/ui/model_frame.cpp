@@ -1,7 +1,9 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "model_frame.h"
+#include "scene_graph/bone.h"
 #include "scene_graph/mesh_manager.h"
+#include "scene_graph/skeleton_instance.h"
 
 #include "base/filesystem.h"
 
@@ -92,11 +94,16 @@ namespace mmo
 
 		m_entityNode->SetOrientation(Quaternion(Degree(GetYaw()), Vector3::UnitY));
 
+		// Share of the way to its target the camera covers this frame, whatever the frame rate is. A
+		// long hitch must not throw it past the target.
+		constexpr float cameraFollowSpeed = 3.0f;
+		const float follow = 1.0f - std::exp(-cameraFollowSpeed * elapsed);
+
 		// Interpolate zoom
 		if (std::fabsf(m_cameraNode->GetPosition().z - m_zoom) > FLT_EPSILON)
 		{
 			const float diff = m_zoom - m_cameraNode->GetPosition().z;
-			const float step = diff * elapsed * 3.0f;
+			const float step = diff * follow;
 			m_cameraNode->Translate(Vector3::UnitZ * step, TransformSpace::Local);
 		}
 
@@ -104,7 +111,7 @@ namespace mmo
 		if (!m_cameraAnchorNode->GetPosition().IsNearlyEqual(m_offset))
 		{
 			const Vector3 diff = m_offset - m_cameraAnchorNode->GetPosition();
-			const Vector3 step = diff * elapsed * 3.0f;
+			const Vector3 step = diff * follow;
 			m_cameraAnchorNode->Translate(step, TransformSpace::World);
 		}
 
@@ -112,6 +119,40 @@ namespace mmo
 		{
 			m_animationState->AddTime(elapsed);
 		}
+	}
+
+	StageView ModelFrame::GetStageView() const
+	{
+		StageView view;
+		view.camera.distance = m_cameraNode->GetPosition().z;
+		view.camera.height = m_cameraAnchorNode->GetPosition().y;
+		view.fovY = m_camera->GetFOVy().GetValueRadians();
+		view.modelScale = m_entityNode->GetScale().y;
+
+		const auto skeleton = m_entity ? m_entity->GetSkeleton() : nullptr;
+		if (!skeleton)
+		{
+			return view;
+		}
+
+		// The bones are those of the last rendered pose, which is close enough for a soft shadow.
+		const Vector3 right = m_cameraAnchorNode->GetOrientation() * Vector3::UnitX;
+		const Vector3 towardsCamera = m_cameraAnchorNode->GetOrientation() * Vector3::UnitZ;
+		const std::pair<const char*, const char*> feet[] = { { "foot_l", "ball_l" }, { "foot_r", "ball_r" } };
+		for (const auto& [ankleName, ballName] : feet)
+		{
+			const Bone* ankle = skeleton->GetBone(ankleName);
+			const Bone* ball = skeleton->GetBone(ballName);
+			if (!ankle || !ball)
+			{
+				continue;
+			}
+
+			const Vector3 sole = (ankle->GetDerivedPosition() + ball->GetDerivedPosition()) * 0.5f;
+			const Vector3 position = m_entityNode->GetOrientation() * (sole * view.modelScale);
+			view.contacts[view.contactCount++] = { position.Dot(right), -position.Dot(towardsCamera) };
+		}
+		return view;
 	}
 
 	void ModelFrame::InvalidateModel()

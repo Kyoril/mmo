@@ -4,6 +4,7 @@
 
 #include "scene_graph/mesh.h"
 #include "frame_ui/frame.h"
+#include "frame_ui/stage_backdrop.h"
 #include "scene_graph/scene.h"
 
 namespace mmo
@@ -11,6 +12,7 @@ namespace mmo
 	/// This class renders a model inside it's content area.
 	class ModelFrame
 		: public Frame
+		, public IStageViewSource
 	{
 	public:
 		/// Default constructor.
@@ -59,6 +61,9 @@ namespace mmo
 		const std::string& GetAnimation() const { return m_animation; }
 
 		void Update(float elapsed) override;
+
+		/// @copydoc IStageViewSource::GetStageView
+		[[nodiscard]] StageView GetStageView() const override;
 
 		void InvalidateModel();
 
