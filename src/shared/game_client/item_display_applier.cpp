@@ -22,6 +22,18 @@ namespace mmo
 {
 	namespace
 	{
+		/// Attaches an item's mesh to the bone its attachment names.
+		TagPoint* AttachItemToBone(Entity& entity, Entity& item, const ItemBoneAttachment& bone)
+		{
+			TagPoint* tagPoint = entity.AttachObjectToBone(bone.bone, item, bone.rotation, bone.offset);
+			if (tagPoint)
+			{
+				tagPoint->SetScale(bone.scale);
+			}
+
+			return tagPoint;
+		}
+
 		/// Resolves the mesh file a model data entry renders, see ModelMeshResolver.
 		String ResolveModelMesh(const uint32 modelId)
 		{
@@ -59,7 +71,7 @@ namespace mmo
 
 		/// Applies a single matching display variant to the given character entity.
 		void ApplyItemDisplayVariant(Scene& scene, Entity& entity, const uint32 itemDisplayId,
-			const proto_client::ItemDisplayVariant& variant, const bool weaponsDrawn, ItemDisplayAttachmentMap& attachments)
+			const proto_client::ItemDisplayVariant& variant, const bool weaponsDrawn, const ItemHand hand, ItemDisplayAttachmentMap& attachments)
 		{
 			for (const auto& subEntityName : variant.hidden_by_name())
 			{
@@ -110,8 +122,9 @@ namespace mmo
 				}
 			}
 
-			// Do we already have that item display attached?
-			if (attachments.contains(itemDisplayId))
+			// Do we already have that item display attached to this hand?
+			const ItemDisplayAttachmentKey key{ itemDisplayId, hand };
+			if (attachments.contains(key))
 			{
 				return;
 			}
@@ -128,68 +141,24 @@ namespace mmo
 
 			// Pick the bone for the current draw state (drawn while in combat, sheathed otherwise).
 			// Weapons define both; armor only defines the default bone.
-			const proto_client::ItemDisplayBoneAttachment* bone = SelectItemBoneAttachment(variant, weaponsDrawn);
-			if (!bone || !entity.GetSkeleton()->HasBone(bone->bone_name()))
+			const std::optional<ItemBoneAttachment> bone = ResolveItemBoneAttachment(variant, weaponsDrawn, hand);
+			if (!bone || !entity.GetSkeleton()->HasBone(bone->bone))
 			{
 				return;
 			}
 
 			ItemDisplayAttachment attachment;
 			attachment.variant = &variant;
-			attachment.entity = scene.CreateEntity(entity.GetName() + "_ITEM_" + std::to_string(itemDisplayId), variant.mesh());
+			attachment.entity = scene.CreateEntity(entity.GetName() + "_ITEM_" + std::to_string(itemDisplayId) + (hand == item_hand::Off ? "_OFFHAND" : ""), variant.mesh());
 			// Worn and wielded items never block movement, whatever collision their mesh carries.
 			attachment.entity->SetCollisionEnabled(false);
-			attachment.attachment = entity.AttachObjectToBone(bone->bone_name(), *attachment.entity);
-			ApplyItemBoneTransform(attachment.attachment, *bone);
-			attachments[itemDisplayId] = attachment;
+			attachment.attachment = AttachItemToBone(entity, *attachment.entity, *bone);
+			attachments[key] = attachment;
 		}
-	}
-
-	const proto_client::ItemDisplayBoneAttachment* SelectItemBoneAttachment(const proto_client::ItemDisplayVariant& variant, const bool drawn)
-	{
-		if (drawn && variant.has_attached_bone_drawn())
-		{
-			return &variant.attached_bone_drawn();
-		}
-
-		if (!drawn && variant.has_attached_bone_sheath())
-		{
-			return &variant.attached_bone_sheath();
-		}
-
-		if (variant.has_attached_bone_default())
-		{
-			return &variant.attached_bone_default();
-		}
-
-		// No default defined: use whichever state-specific bone exists so the item still attaches.
-		if (variant.has_attached_bone_drawn())
-		{
-			return &variant.attached_bone_drawn();
-		}
-
-		if (variant.has_attached_bone_sheath())
-		{
-			return &variant.attached_bone_sheath();
-		}
-
-		return nullptr;
-	}
-
-	void ApplyItemBoneTransform(TagPoint* tagPoint, const proto_client::ItemDisplayBoneAttachment& bone)
-	{
-		if (!tagPoint)
-		{
-			return;
-		}
-
-		tagPoint->SetPosition(Vector3(bone.offset_x(), bone.offset_y(), bone.offset_z()));
-		tagPoint->SetOrientation(Quaternion(bone.rotation_w(), bone.rotation_x(), bone.rotation_y(), bone.rotation_z()));
-		tagPoint->SetScale(Vector3(bone.scale_x(), bone.scale_y(), bone.scale_z()));
 	}
 
 	void ApplyItemDisplay(Scene& scene, Entity& entity, const uint32 modelDisplayId, const uint32 itemDisplayId,
-		const proto_client::ItemDisplayEntry& display, const bool weaponsDrawn, ItemDisplayAttachmentMap& attachments)
+		const proto_client::ItemDisplayEntry& display, const bool weaponsDrawn, const ItemHand hand, ItemDisplayAttachmentMap& attachments)
 	{
 		for (const auto& variant : display.variants())
 		{
@@ -199,7 +168,7 @@ namespace mmo
 				continue;
 			}
 
-			ApplyItemDisplayVariant(scene, entity, itemDisplayId, variant, weaponsDrawn, attachments);
+			ApplyItemDisplayVariant(scene, entity, itemDisplayId, variant, weaponsDrawn, hand, attachments);
 		}
 	}
 
@@ -226,7 +195,7 @@ namespace mmo
 
 	void ClearItemDisplayAttachments(Scene& scene, Entity& entity, ItemDisplayAttachmentMap& attachments)
 	{
-		for (const auto& [displayId, attachment] : attachments)
+		for (const auto& [key, attachment] : attachments)
 		{
 			if (!attachment.entity)
 			{
@@ -247,7 +216,7 @@ namespace mmo
 			return;
 		}
 
-		for (auto& [displayId, attachment] : attachments)
+		for (auto& [key, attachment] : attachments)
 		{
 			if (!attachment.variant || !attachment.entity)
 			{
@@ -260,16 +229,15 @@ namespace mmo
 				continue;
 			}
 
-			const proto_client::ItemDisplayBoneAttachment* bone = SelectItemBoneAttachment(*attachment.variant, weaponsDrawn);
-			if (!bone || !entity.GetSkeleton()->HasBone(bone->bone_name()))
+			const std::optional<ItemBoneAttachment> bone = ResolveItemBoneAttachment(*attachment.variant, weaponsDrawn, key.hand);
+			if (!bone || !entity.GetSkeleton()->HasBone(bone->bone))
 			{
 				continue;
 			}
 
 			// Re-attach the existing entity to the bone for the new draw state.
 			entity.DetachObjectFromBone(attachment.entity->GetName());
-			attachment.attachment = entity.AttachObjectToBone(bone->bone_name(), *attachment.entity);
-			ApplyItemBoneTransform(attachment.attachment, *bone);
+			attachment.attachment = AttachItemToBone(entity, *attachment.entity, *bone);
 		}
 	}
 

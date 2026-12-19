@@ -562,7 +562,7 @@ namespace mmo
 
 			// The creation preview is a hero shot, so weapons go into the hands rather than into
 			// their sheath.
-			ApplyItemDisplay(m_characterCreationFrame->GetScene(), *entity, m_selectedModel->id(), displayId, *displayData, true, m_itemAttachments);
+			ApplyItemDisplay(m_characterCreationFrame->GetScene(), *entity, m_selectedModel->id(), displayId, *displayData, true, item_hand::Main, m_itemAttachments);
 		}
 	}
 

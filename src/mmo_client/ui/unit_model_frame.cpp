@@ -270,7 +270,7 @@ namespace mmo
 			{
 				if (const proto_client::ItemDisplayEntry* display = unit.GetProject().itemDisplays.getById(itemDisplayId))
 				{
-					ApplyItemDisplay(m_scene, *m_entity, modelDisplayId, itemDisplayId, *display, unit.IsWeaponDrawn(), m_itemAttachments);
+					ApplyItemDisplay(m_scene, *m_entity, modelDisplayId, itemDisplayId, *display, unit.IsWeaponDrawn(), item_hand::Main, m_itemAttachments);
 				}
 			}
 			return;
@@ -281,8 +281,10 @@ namespace mmo
 		const uint32 modelDisplayId = player.Get<uint32>(object_fields::DisplayId);
 		const bool weaponsDrawn = player.IsWeaponDrawn();
 
-		for (const uint32 itemDisplayId : player.GetEquipmentDisplayIds())
+		const auto& equipmentDisplayIds = player.GetEquipmentDisplayIds();
+		for (uint32 slot = 0; slot < equipmentDisplayIds.size(); ++slot)
 		{
+			const uint32 itemDisplayId = equipmentDisplayIds[slot];
 			if (itemDisplayId == 0)
 			{
 				continue;
@@ -294,7 +296,7 @@ namespace mmo
 				continue;
 			}
 
-			ApplyItemDisplay(m_scene, *m_entity, modelDisplayId, itemDisplayId, *display, weaponsDrawn, m_itemAttachments);
+			ApplyItemDisplay(m_scene, *m_entity, modelDisplayId, itemDisplayId, *display, weaponsDrawn, GetItemHandForSlot(slot), m_itemAttachments);
 		}
 	}
 
