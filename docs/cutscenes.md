@@ -11,7 +11,7 @@ camera shows is the live world, with the creatures and players that happen to be
 
 | | Client | World server |
 |---|---|---|
-| Start | Hides the ui, locks the player's input, moves the camera to the path | Flags the character `InCutscene` |
+| Start | Hides the ui and the mouse cursor, locks the player's input (nothing can be hovered), moves the camera to the path | Flags the character `InCutscene` |
 | While it runs | Flies the camera, plays sounds, shows subtitles | Moves the player's point of view along the same path |
 | End | Gives camera, input and ui back | Clears the flag, takes the point of view back to the character |
 
