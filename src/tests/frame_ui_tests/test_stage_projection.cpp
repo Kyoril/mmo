@@ -78,3 +78,22 @@ TEST_CASE("Ground behind the camera stays below the view", "[stage_projection]")
 	const StagePoint point = stage.Reproject({ 1270.0f, 1300.0f }, { 1.0f, 1.35f });
 	CHECK(point.y > 1080.0f);
 }
+
+TEST_CASE("A swaying camera leaves the feet in place and shifts what is behind and before them", "[stage_projection]")
+{
+	const StageProjection stage = MakeStage();
+	const StageCamera swayed{ 5.0f, 1.0f, 0.2f, 0.1f };
+
+	const StagePoint feet = stage.ProjectGround(0.0f, 0.0f, Reference);
+	const StagePoint swayedFeet = stage.ProjectGround(0.0f, 0.0f, swayed);
+	CHECK(swayedFeet.x == Approx(feet.x));
+	CHECK(swayedFeet.y == Approx(feet.y));
+
+	// A step to the right: the wall follows the camera, the ground before the feet goes the other way.
+	CHECK(stage.Reproject({ 1270.0f, 300.0f }, swayed).x > 1270.0f + 1.0f);
+	CHECK(stage.Reproject({ 1270.0f, 1080.0f }, swayed).x < 1270.0f - 1.0f);
+
+	// A step up: the wall rises, the ground before the feet sinks.
+	CHECK(stage.Reproject({ 1270.0f, 300.0f }, swayed).y < 300.0f - 1.0f);
+	CHECK(stage.Reproject({ 1270.0f, 1080.0f }, swayed).y > 1080.0f + 1.0f);
+}

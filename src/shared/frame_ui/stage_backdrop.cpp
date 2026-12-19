@@ -38,7 +38,8 @@ namespace mmo
 		bool IsSameView(const StageView& a, const StageView& b)
 		{
 			if (a.camera.distance != b.camera.distance || a.camera.height != b.camera.height ||
-				a.fovY != b.fovY || a.modelScale != b.modelScale || a.contactCount != b.contactCount)
+				a.fovY != b.fovY || a.modelScale != b.modelScale || a.contactCount != b.contactCount ||
+				a.hasModel != b.hasModel)
 			{
 				return false;
 			}
@@ -84,6 +85,8 @@ namespace mmo
 			{ "AnchorV", "0.7" },
 			{ "WallV", "0.6" },
 			{ "PaintingScale", "1.0" },
+			{ "SwayX", "0" },
+			{ "SwayY", "0" },
 			{ "ShadowRadius", "0.8" },
 			{ "ContactRadius", "0.3" },
 			{ "ShadowColor", "B3000000" }
@@ -166,10 +169,13 @@ namespace mmo
 			return;
 		}
 
+		m_view.camera.swayX = ReadFloat(*this, "SwayX");
+		m_view.camera.swayY = ReadFloat(*this, "SwayY");
+
 		const StageProjection stage(center, focalLength, reference, wallY);
 		AppendPainting(stage, area, paintingWidth, paintingHeight, left, top, wallY);
 
-		if (m_shadowTexture)
+		if (m_shadowTexture && m_view.hasModel)
 		{
 			StageContact middle;
 			for (uint32 i = 0; i < m_view.contactCount; ++i)

@@ -12,6 +12,13 @@ namespace mmo
 
 		/// Height of the camera above the ground the model stands on.
 		float height = 1.0f;
+
+		/// How far the camera stepped to its right while it keeps the model's feet in the same place on
+		/// screen: what lies behind the model shifts one way, what lies in front of it the other.
+		float swayX = 0.0f;
+
+		/// The same for a step upwards.
+		float swayY = 0.0f;
 	};
 
 	/// @brief A point on the screen, in pixels.

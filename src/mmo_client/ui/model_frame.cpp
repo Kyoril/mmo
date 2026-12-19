@@ -128,6 +128,7 @@ namespace mmo
 		view.camera.height = m_cameraAnchorNode->GetPosition().y;
 		view.fovY = m_camera->GetFOVy().GetValueRadians();
 		view.modelScale = m_entityNode->GetScale().y;
+		view.hasModel = m_entity != nullptr;
 
 		const auto skeleton = m_entity ? m_entity->GetSkeleton() : nullptr;
 		if (!skeleton)

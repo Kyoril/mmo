@@ -38,6 +38,9 @@ namespace mmo
 
 		/// Number of valid entries in contacts. Without any, the model is taken to stand at the origin.
 		uint32 contactCount = 0;
+
+		/// Whether there is a model at all. Without one there is no shadow either.
+		bool hasModel = false;
 	};
 
 	/// @brief Implemented by frames which show a model a StageBackdrop can be put behind.
@@ -63,6 +66,8 @@ namespace mmo
 	/// - WallV: the row of the painting where the ground meets the wall.
 	/// - PaintingScale: height of the painting relative to this frame, seen by the reference camera.
 	///   Beyond its left and right edge the painting continues mirrored.
+	/// - SwayX, SwayY: a step of the camera to the right and upwards in world units which leaves the
+	///   model's feet where they are, for a slow drift or a cursor parallax.
 	/// - ShadowTexture, ShadowColor: the shadow. No texture, no shadow.
 	/// - ShadowRadius: radius of the wide, soft shadow below the whole body, for a model of scale 1.
 	/// - ContactRadius: radius of the darker shadow below each foot, for a model of scale 1.

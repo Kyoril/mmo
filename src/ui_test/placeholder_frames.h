@@ -33,6 +33,7 @@ namespace mmo
 			StageView view;
 			view.camera.distance = std::strtof(self.GetPropertyValue("Zoom"), nullptr);
 			view.camera.height = std::strtof(self.GetPropertyValue("OffsetY"), nullptr);
+			view.hasModel = true;
 			return view;
 		}
 
