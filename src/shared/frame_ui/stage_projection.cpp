@@ -48,6 +48,10 @@ namespace mmo
 	StagePoint StageProjection::Project(const float x, const float y, const float depth, const StageCamera& camera) const
 	{
 		const float scale = m_focalLength / std::max(MinCameraDistance, camera.distance + depth);
-		return { m_center.x + x * scale, m_center.y + (camera.height - y) * scale };
+
+		// Swaying turns around the model's feet, where this scale equals the one above.
+		const float feetScale = m_focalLength / std::max(MinCameraDistance, camera.distance);
+		const float sway = feetScale - scale;
+		return { m_center.x + x * scale + camera.swayX * sway, m_center.y + (camera.height - y) * scale - camera.swayY * sway };
 	}
 }
