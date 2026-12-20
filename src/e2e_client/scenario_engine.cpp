@@ -1204,13 +1204,28 @@ namespace mmo
 		std::string luaFindUnitByName(const std::string& name)
 		{
 			std::string result;
-			g_runtime->session->GetContext().GetObjectManager().ForEachUnit([&result, &name](const BotUnit& unit)
+			std::vector<uint64> unnamedPlayers;
+			auto& realm = g_runtime->session->GetRealm();
+			g_runtime->session->GetContext().GetObjectManager().ForEachUnit([&](const BotUnit& unit)
 				{
-					if (result.empty() && unit.GetName() == name)
+					// The name cache outlives the unit, which loses its name when it leaves our view
+					const std::string* cachedName = unit.IsPlayer() ? realm.GetCachedName(unit.GetGuid()) : nullptr;
+					if (result.empty() && (cachedName ? *cachedName : unit.GetName()) == name)
 					{
 						result = guidToString(unit.GetGuid());
 					}
+
+					if (unit.IsPlayer() && !cachedName)
+					{
+						unnamedPlayers.push_back(unit.GetGuid());
+					}
 				});
+
+			// Player names are not part of the spawn packet: ask for them, so a later call finds the player
+			for (const uint64 guid : unnamedPlayers)
+			{
+				realm.QueryName(guid);
+			}
 			return result;
 		}
 

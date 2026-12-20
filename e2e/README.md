@@ -96,7 +96,8 @@ failures report the numeric reason, e.g. `failed:21` = skill too low, `failed:22
 `SwingErrorCount()`, `SwingRecoveryCount()` (swing outcomes are reported by the server as
 *transitions*, so these count changes, not swings: an attack that stays out of range reports
 one error, and the swing that lands again reports one recovery),
-`FindUnitByEntry(entry) -> g|nil`, `FindUnitByName(name) -> g|nil`,
+`FindUnitByEntry(entry) -> g|nil`, `FindUnitByName(name) -> g|nil` (the first call that
+meets an unknown player only asks the realm for the name, so poll it with `WaitUntil`),
 `FindNearestUnitByEntry(entry, x, y, z) -> g|nil` (the living creature of that entry closest to a
 position, for places with several of one entry — `FindUnitByEntry` yields whichever the client met
 first),

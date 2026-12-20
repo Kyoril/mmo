@@ -80,7 +80,7 @@ function Get-ScenarioDirective([string[]]$headerLines, [string]$name, [string]$v
 
 # Starts the extra players a scenario asks for with "-- e2e-companions: <count> <script>": clients that run
 # e2e/companions/<script>.lua, each with its own GM account and a character named Crowda, Crowdb, ...
-# The caller stops them when the scenario is over.
+# They are added to $companions one by one, so Stop-Companions also finds them if a later one fails.
 function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds)
 {
 	$scriptPath = Join-Path $s.RepoRoot "e2e/companions/$script.lua"
@@ -125,8 +125,15 @@ function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds)
 		{
 			$startArgs.WindowStyle = "Hidden"
 		}
-		Start-Process @startArgs
+		$script:companions += Start-Process @startArgs
 	}
+}
+
+# Never throws: a companion may exit at any moment, and the caller still has to write its summary.
+function Stop-Companions
+{
+	$script:companions | Where-Object { $_ -and -not $_.HasExited } | Stop-Process -Force -ErrorAction SilentlyContinue
+	$script:companions = @()
 }
 
 $results = @()
@@ -201,7 +208,7 @@ try
 		if ($companionDirective)
 		{
 			$companionCount, $companionScript = $companionDirective -split '\s+'
-			$companions = @(Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60))
+			Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60)
 		}
 
 		while ($true)
@@ -251,8 +258,7 @@ try
 
 		$sw.Stop()
 
-		$companions | Where-Object { -not $_.HasExited } | Stop-Process -Force
-		$companions = @()
+		Stop-Companions
 
 		$ok = ($exitCode -eq $expected)
 		if (-not $ok) { $allGood = $false }
@@ -274,7 +280,7 @@ try
 }
 finally
 {
-	$companions | Where-Object { -not $_.HasExited } | Stop-Process -Force
+	Stop-Companions
 
 	[ordered]@{
 		timestamp = (Get-Date -Format "o")

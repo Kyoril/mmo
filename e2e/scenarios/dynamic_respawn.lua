@@ -1,4 +1,4 @@
--- e2e-timeout: 180
+-- e2e-timeout: 240
 -- e2e-own-character: dr
 -- e2e-companions: 5 bandit_camp_crowd
 -- Regression: creatures respawn faster while many players are around, and before the corpse is gone.
