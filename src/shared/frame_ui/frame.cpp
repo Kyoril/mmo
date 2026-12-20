@@ -292,23 +292,29 @@ namespace mmo
 		if (!m_loaded)
 		{
 			m_loaded = true;
-
-			if (m_onLoad.is_valid())
-			{
-				try
-				{
-					m_onLoad(this);
-				}
-				catch (const luabind::error& e)
-				{
-					ELOG("Error calling " << GetName() << ":OnLoad: " << e.what());
-				}
-			}
+			RunOnLoadScript();
 		}
 
 		for (const auto& child : m_children)
 		{
 			child->OnLoad();
+		}
+	}
+
+	void Frame::RunOnLoadScript()
+	{
+		if (!m_onLoad.is_valid())
+		{
+			return;
+		}
+
+		try
+		{
+			m_onLoad(this);
+		}
+		catch (const luabind::error& e)
+		{
+			ELOG("Error calling " << GetName() << ":OnLoad: " << e.what());
 		}
 	}
 
@@ -1190,10 +1196,12 @@ namespace mmo
 		// Register ourself as parent frame
 		frame->m_parent = this;
 
-		if (frame->m_onLoad.is_valid())
-		{
-			frame->m_onLoad(frame.get());
-		}
+		// A frame that inherits a template already carries the template's OnLoad script here, and
+		// while a layout file is parsed this runs before the script files of that layout file have:
+		// a function that is not defined yet must only fail this handler, not take the client down.
+		// Frame::OnLoad runs the script a second time for frames that are part of the tree when
+		// loading ends, so OnLoad handlers have to be safe to run twice.
+		frame->RunOnLoadScript();
 	}
 
 	void Frame::BringToFront()
