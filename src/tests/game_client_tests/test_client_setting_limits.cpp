@@ -7,7 +7,7 @@ using namespace mmo;
 
 // The options UI is the project's definition of the sanctioned ranges: the MaxCameraZoom
 // slider runs from 2 to 15 and the NameplateDistance dropdown offers at most 60
-// (data/client/Interface/GameUI/OptionsFrame.lua). Config.cfg is a plain text file the
+// (data/client/Interface/SharedUI/OptionsFrame.lua). Config.cfg is a plain text file the
 // player can edit, so every read of these console variables has to apply those limits.
 TEST_CASE("MaxCameraZoom from a hand edited config is limited to the slider range", "[client_setting_limits]")
 {

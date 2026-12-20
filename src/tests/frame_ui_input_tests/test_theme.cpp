@@ -455,9 +455,9 @@ namespace
 			}
 		}
 
-		void Load(const std::string& name)
+		void Load(const std::string& name, const std::string& folder = "GameUI")
 		{
-			const std::string path = "Interface/GameUI/" + name + ".xml";
+			const std::string path = "Interface/" + folder + "/" + name + ".xml";
 			auto file = AssetRegistry::OpenFile(path);
 			REQUIRE(file != nullptr);
 			const std::string content((std::istreambuf_iterator<char>(*file)), std::istreambuf_iterator<char>());
@@ -498,7 +498,7 @@ TEST_CASE("Render production character inventory options and HUD layouts", "[.th
 	}
 	manager.LoadUIFile("Interface/GameUI/Themes/" + theme + "/Theme.toc");
 	WindowPreviewLoader loader;
-	for (const std::string name : { "GameTemplates", "GameParent", "GameMenuBar", "ActionBarButton", "ActionBar", "InventoryButton", "CharacterWindow", "MoneyFrame", "InventoryFrame", "PlayerFrame", "TargetFrame", "OptionsFrame", "Minimap" })
+	for (const std::string name : { "GameTemplates", "GameParent", "GameMenuBar", "ActionBarButton", "ActionBar", "InventoryButton", "CharacterWindow", "MoneyFrame", "InventoryFrame", "PlayerFrame", "TargetFrame", "Minimap" })
 	{
 		loader.Load(name);
 	}
@@ -508,6 +508,10 @@ TEST_CASE("Render production character inventory options and HUD layouts", "[.th
 		REQUIRE(frame != nullptr);
 		return frame;
 	};
+	// The options dialog is shared with the Glue UI and comes without a parent; in the client
+	// GameUI/OptionsHost.lua hangs it under GameParent.
+	loader.Load("OptionsFrame", "SharedUI");
+	find("GameParent")->AddChild(find("OptionsFrame"));
 	const auto clone = [&](const std::string& prototype, const FramePtr& parent, float x, float y, float width, float height)
 	{
 		auto frame = find(prototype)->Clone();
