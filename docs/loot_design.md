@@ -54,10 +54,23 @@ A dungeon treasure chest combines two tables (`ObjectEntry.objectlootentries`):
 
 | Loot entry | Content |
 |---|---|
-| 65 *Dungeon Treasure Chest - Level 10+* | 3-7 silver; potions 60 %, linen cloth 50 %, one green of item level 11-13 at 25 % |
+| 65 *Dungeon Treasure Chest - Level 10+* | 3-7 silver; potions 60 %, one green of item level 11-13 at 25 % |
 | 66 *World Drop Rares - Level 10+* | one blue at 3 %: item 91 *Silver Plated Buckler*, bind on equip |
 
 Entry 66 is a module of its own so that other level 10+ sources can link it. Only bind-on-equip blues
 without another source belong in it, all at the same chance in its single group: the group then keeps
 dropping at that chance however many items join. Never link it to a boss, which would break the
 one-blue rule above.
+
+## Humanoid cloth
+
+Linen cloth (item 68) comes from two tables and no others, so its supply is tuned in one place:
+
+| Loot entry | Content | Linked by |
+|---|---|---|
+| 32 *Humanoid Cloth - Scarce - Level 1-10* | 1-2 linen at 20 % | kobolds, skeletons and other humanoid undead |
+| 67 *Humanoid Cloth - Common - Level 1-10* | 1-3 linen at 40 % | living humans: bandits, poachers, smugglers, cultists |
+
+Every hostile humanoid up to level 10 links exactly one of them, bosses included; beasts and demons link
+neither. Some level 11 undead of the Hollow Choir link entry 32 as well. Never add linen to another table.
+`tools/tests/test_humanoid_cloth_data.py` checks all of this.
