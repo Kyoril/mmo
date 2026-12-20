@@ -6,6 +6,7 @@
 #include "base/countdown.h"
 #include "base/random.h"
 #include "math/vector3.h"
+#include "respawn_queue.h"
 
 namespace mmo
 {
@@ -23,6 +24,10 @@ namespace mmo
 
 	/// Manages a spawn point and all creatures which are spawned by this point info.
 	/// It also adds spawned creatures to the given world instance.
+	///
+	/// Respawns are dynamic: the more players are around the spawn point, the shorter the delay, and a
+	/// crowd gets its next creature while the corpse of the last one is still around. See
+	/// docs/unit_spawns.md.
 	class CreatureSpawner final
 	{
 		typedef std::vector<std::shared_ptr<GameCreatureS>> OwnedCreatures;
@@ -46,8 +51,12 @@ namespace mmo
 			const proto::UnitSpawnEntry& spawnEntry);
 		virtual ~CreatureSpawner();
 
-		///
+		/// Gets all creatures of this spawn point which are in the world, including corpses.
 		const OwnedCreatures& GetCreatures() const { return m_creatures; }
+
+		/// Gets the creature that stands for this spawn point, e.g. as the target of a trigger.
+		/// @return A living creature if there is one, otherwise a corpse, or nullptr without any.
+		GameCreatureS* FindPrimaryCreature() const;
 
 		///
 		bool IsActive() const { return m_active; }
@@ -79,14 +88,21 @@ namespace mmo
 		/// Spawns one more creature and adds it to the world.
 		void SpawnOne();
 
-		/// Callback which is fired after a respawn delay invalidated.
+		/// Replaces the creatures that are due and schedules the next check.
 		void OnSpawnTime();
 
 		/// Callback which is fired after a creature despawned.
 		void OnRemoval(GameObjectS& removed);
 
-		/// Setup a new respawn timer.
-		void SetRespawnTimer();
+		/// Schedules the next check for due respawns, if there is anything to wait for. Never spawns
+		/// itself, so it is safe to call while a creature is dying or being removed.
+		void ScheduleRespawn();
+
+		/// Gets the respawn pace for the players which are around this spawn point right now.
+		RespawnPace GetPace() const;
+
+		/// Lets corpses go soon which have been replaced already and which nobody can loot any more.
+		void ClearLootedCorpses() const;
 
 	private:
 
@@ -96,7 +112,12 @@ namespace mmo
 		const proto::UnitSpawnEntry& m_spawnEntry;
 		bool m_active;
 		bool m_respawn;
-		size_t m_currentlySpawned;
+
+		/// Whether players around this spawn point speed up its respawns.
+		bool m_dynamicRespawn;
+
+		/// The creatures which are missing.
+		RespawnQueue m_respawnQueue;
 		OwnedCreatures m_creatures;
 		Countdown m_respawnCountdown;
 		Vector3 m_location;

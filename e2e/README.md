@@ -96,7 +96,8 @@ failures report the numeric reason, e.g. `failed:21` = skill too low, `failed:22
 `SwingErrorCount()`, `SwingRecoveryCount()` (swing outcomes are reported by the server as
 *transitions*, so these count changes, not swings: an attack that stays out of range reports
 one error, and the swing that lands again reports one recovery),
-`FindUnitByEntry(entry) -> g|nil`, `FindUnitByName(name) -> g|nil`,
+`FindUnitByEntry(entry) -> g|nil`, `FindUnitByName(name) -> g|nil` (the first call that
+meets an unknown player only asks the realm for the name, so poll it with `WaitUntil`),
 `FindNearestUnitByEntry(entry, x, y, z) -> g|nil` (the living creature of that entry closest to a
 position, for places with several of one entry — `FindUnitByEntry` yields whichever the client met
 first),
@@ -284,6 +285,10 @@ character, like godmode)
   gives the scenario a dedicated character so it does not share progression state with
   other scenarios of the same class (see `quest_path_1_to_10.lua`, which must start
   at level 1).
+- `-- e2e-companions: <count> <script>` gives the scenario extra players: `<count>` clients that run
+  `e2e/companions/<script>.lua` while it runs, each with its own GM account. Their characters are named
+  `Crowda`, `Crowdb`, ...; wait for them with `FindUnitByName` (see `dynamic_respawn.lua`). The runner
+  stops them afterwards; their output is in `e2e/runtime/logs/companion_<n>.*`.
 - Where a scenario leaves the character is shared state too: the next scenario of the
   same class starts there, and most scenarios port only relative to where they stand
   (`GM.Worldport(0, GetPosX(me) + 3, ...)`). A scenario that travels to another
@@ -311,6 +316,7 @@ character, like godmode)
 tools/e2e/           e2e_up.ps1 / e2e_down.ps1 / e2e_run.ps1 / e2e_common.psm1
 src/e2e_client/      headless client (ported mmo_bot core) + Lua scenario engine
 e2e/scenarios/       committed test scenarios (*.lua)
+e2e/companions/      scripts of the extra players some scenarios ask for (*.lua)
 e2e/runtime/         generated: configs, pids, logs, transcripts (gitignored)
 ```
 

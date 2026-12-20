@@ -12,10 +12,18 @@
 #include "shared/proto_data/maps.pb.h"
 #include "shared/proto_data/project.h"
 
+#include <algorithm>
+
 namespace mmo
 {
 	namespace
 	{
+		/// How often a spawn point with missing creatures looks at the players around it again.
+		constexpr GameTime RespawnCheckInterval = 3 * constants::OneSecond;
+
+		/// How long a corpse stays which has been replaced already and has nothing (left) to loot.
+		constexpr GameTime ReplacedCorpseDespawnDelay = 5 * constants::OneSecond;
+
 		CreatureMovement ConvertSpawnMovement(const proto::UnitSpawnEntry& spawnEntry)
 		{
 			switch (spawnEntry.movement())
@@ -60,7 +68,7 @@ namespace mmo
 		, m_spawnEntry(spawnEntry)
 		, m_active(spawnEntry.isactive())
 		, m_respawn(spawnEntry.respawn())
-		, m_currentlySpawned(0)
+		, m_dynamicRespawn(spawnEntry.dynamic_respawn() && !world.IsInstancedPvE())
 		, m_respawnCountdown(world.GetUniverse().GetTimers())
 		, m_location(spawnEntry.positionx(), spawnEntry.positiony(), spawnEntry.positionz())
 	{
@@ -158,7 +166,12 @@ namespace mmo
 			spawned->SetSpawnAdditionalTriggers(std::move(additionalTriggers));
 		}
 
-		// watch for destruction
+		// Watch for its death and destruction
+		spawned->killed.connect([this, guid = spawned->GetGuid()](GameUnitS*)
+			{
+				m_respawnQueue.OnKilled(guid, GetAsyncTimeMs());
+				ScheduleRespawn();
+			});
 		spawned->destroy = [this]<typename TUnit>(TUnit&& destroyedUnit) { OnRemoval(std::forward<TUnit>(destroyedUnit)); };
 		m_world.AddGameObject(*spawned);
 
@@ -167,19 +180,43 @@ namespace mmo
 
 		// Remember that creature
 		m_creatures.emplace_back(spawned);
-		++m_currentlySpawned;
+	}
+
+	GameCreatureS* CreatureSpawner::FindPrimaryCreature() const
+	{
+		for (const auto& creature : m_creatures)
+		{
+			if (creature->IsAlive())
+			{
+				return creature.get();
+			}
+		}
+
+		return m_creatures.empty() ? nullptr : m_creatures.front().get();
 	}
 
 	void CreatureSpawner::OnSpawnTime()
 	{
-		SpawnOne();
-		SetRespawnTimer();
+		for (const auto& creature : m_creatures)
+		{
+			if (creature->IsAlive())
+			{
+				m_respawnQueue.OnRevived(creature->GetGuid());
+			}
+		}
+
+		const size_t dueCount = m_respawnQueue.TakeDue(GetAsyncTimeMs(), m_spawnEntry.respawndelay(), GetPace());
+		for (size_t i = 0; i < dueCount; ++i)
+		{
+			SpawnOne();
+		}
+
+		ClearLootedCorpses();
+		ScheduleRespawn();
 	}
 
 	void CreatureSpawner::OnRemoval(GameObjectS& removed)
 	{
-		--m_currentlySpawned;
-
 		const auto i = std::find_if(
 			std::begin(m_creatures),
 			std::end(m_creatures),
@@ -191,10 +228,11 @@ namespace mmo
 		ASSERT(i != m_creatures.end());
 		EraseByMove(m_creatures, i);
 
-		SetRespawnTimer();
+		m_respawnQueue.OnRemoved(removed.GetGuid(), GetAsyncTimeMs());
+		ScheduleRespawn();
 	}
 
-	void CreatureSpawner::SetRespawnTimer()
+	void CreatureSpawner::ScheduleRespawn()
 	{
 		// An inactive spawner refills nothing: its creatures come back when it is activated again
 		if (!m_respawn || !m_active)
@@ -202,13 +240,54 @@ namespace mmo
 			return;
 		}
 
-		if (m_currentlySpawned >= m_spawnEntry.maxcount())
+		std::optional<GameTime> next = m_respawnQueue.GetNextDue(m_spawnEntry.respawndelay(), GetPace());
+
+		// Players come and go, and corpses get looted: look again before that
+		if (m_dynamicRespawn && (m_respawnQueue.HasVacancies() || !m_respawnQueue.GetReplacedCorpses().empty()))
+		{
+			const GameTime nextCheck = GetAsyncTimeMs() + RespawnCheckInterval;
+			next = next ? std::min(*next, nextCheck) : nextCheck;
+		}
+
+		if (next)
+		{
+			m_respawnCountdown.SetEnd(*next);
+		}
+		else
+		{
+			m_respawnCountdown.Cancel();
+		}
+	}
+
+	RespawnPace CreatureSpawner::GetPace() const
+	{
+		return GetRespawnPace(m_dynamicRespawn && m_respawnQueue.HasVacancies() ? m_world.CountPlayersNear(m_location) : 0);
+	}
+
+	void CreatureSpawner::ClearLootedCorpses() const
+	{
+		const std::vector<uint64>& replaced = m_respawnQueue.GetReplacedCorpses();
+		if (replaced.empty())
 		{
 			return;
 		}
 
-		m_respawnCountdown.SetEnd(
-			GetAsyncTimeMs() + m_spawnEntry.respawndelay());
+		const GameTime despawnTime = GetAsyncTimeMs() + ReplacedCorpseDespawnDelay;
+		for (const auto& creature : m_creatures)
+		{
+			if (creature->IsAlive() ||
+				(creature->Get<uint32>(object_fields::Flags) & unit_flags::Lootable) != 0 ||
+				std::find(replaced.begin(), replaced.end(), creature->GetGuid()) == replaced.end())
+			{
+				continue;
+			}
+
+			// Only ever shorten the time the corpse has left
+			if (creature->GetDespawnTimerEnd() > despawnTime)
+			{
+				creature->TriggerDespawnTimer(ReplacedCorpseDespawnDelay);
+			}
+		}
 	}
 
 	const Vector3& CreatureSpawner::RandomPoint()
@@ -229,11 +308,13 @@ namespace mmo
 
 	void CreatureSpawner::SetState(bool active)
 	{
+		const bool wasActive = m_active;
 		m_active = active;
 
-		if (active && !m_currentlySpawned)
+		if (active && m_creatures.empty())
 		{
 			m_respawnCountdown.Cancel();
+			m_respawnQueue.Clear();
 			for (size_t i = 0; i < m_spawnEntry.maxcount(); ++i)
 			{
 				SpawnOne();
@@ -243,22 +324,28 @@ namespace mmo
 		{
 			m_respawnCountdown.Cancel();
 		}
+		else if (!wasActive)
+		{
+			m_respawnQueue.Rebase(GetAsyncTimeMs());
+			ScheduleRespawn();
+		}
 	}
 
 	void CreatureSpawner::SetRespawn(bool enabled)
 	{
 		if (m_respawn != enabled)
 		{
+			m_respawn = enabled;
+
 			if (!enabled)
 			{
 				m_respawnCountdown.Cancel();
 			}
 			else
 			{
-				SetRespawnTimer();
+				m_respawnQueue.Rebase(GetAsyncTimeMs());
+				ScheduleRespawn();
 			}
-
-			m_respawn = enabled;
 		}
 	}
 }

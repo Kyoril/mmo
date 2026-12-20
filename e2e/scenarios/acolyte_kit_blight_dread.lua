@@ -343,6 +343,9 @@ HealSelf()
 local mage = SpawnAt(BANDIT_MAGE, 0, 0)
 -- Stand off, so the mage casts at range rather than meleeing.
 GM.Worldport(0, GetPosX(me) + 15, GetPosY(me), GetPosZ(me), 0)
+-- At this level the mage does not notice the acolyte from here. Open the fight, rather than rely on
+-- a villager to do it: a bandit may have killed the villager while the plague took long to spread.
+Afflict(CURSE_OF_FRAILTY, mage)
 Assert(WaitUntil(function()
 	if GetHealth(me) < GetMaxHealth(me) * 0.5 then
 		HealSelf()

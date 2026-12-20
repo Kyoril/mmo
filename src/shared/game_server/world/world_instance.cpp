@@ -964,6 +964,38 @@ namespace mmo
 		return it->second;
 	}
 
+	uint32 WorldInstance::CountPlayersNear(const Vector3& position)
+	{
+		if (m_playerCount < respawn_pace::MinCrowd)
+		{
+			return 0;
+		}
+
+		constexpr GameTime snapshotLifetime = 2 * constants::OneSecond;
+		const GameTime now = GetAsyncTimeMs();
+		if (now >= m_playerDensityExpires)
+		{
+			m_playerDensityExpires = now + snapshotLifetime;
+			m_playerDensity.Clear();
+			for (const uint64 guid : m_countedPlayers)
+			{
+				const GameObjectS* object = FindObjectByGuid(guid);
+				if (!object || !object->IsUnit())
+				{
+					continue;
+				}
+
+				const GameUnitS& player = object->AsUnit();
+				if (player.IsAlive() && !player.IsGmInvisible())
+				{
+					m_playerDensity.Add(player.GetPosition());
+				}
+			}
+		}
+
+		return m_playerDensity.CountNear(position, respawn_pace::MaxCrowd);
+	}
+
 	CreatureSpawner* WorldInstance::FindCreatureSpawner(const String& name)
 	{
 		const auto it = m_creatureSpawnsByName.find(name);

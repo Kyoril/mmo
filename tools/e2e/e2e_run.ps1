@@ -78,8 +78,67 @@ function Get-ScenarioDirective([string[]]$headerLines, [string]$name, [string]$v
 	return $null
 }
 
+# Starts the extra players a scenario asks for with "-- e2e-companions: <count> <script>": clients that run
+# e2e/companions/<script>.lua, each with its own GM account and a character named Crowda, Crowdb, ...
+# They are added to $companions one by one, so Stop-Companions also finds them if a later one fails.
+function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds)
+{
+	$scriptPath = Join-Path $s.RepoRoot "e2e/companions/$script.lua"
+	if (-not (Test-Path $scriptPath)) { throw "Companion script not found: $scriptPath" }
+
+	$loginRest = "http://127.0.0.1:$($s.LoginWebPort)"
+	for ($i = 1; $i -le $count; $i++)
+	{
+		$account = "E2ECROWD$i"
+		try
+		{
+			Invoke-RestForm -Url "$loginRest/create-account" -User $s.WebUser -Password $s.WebPassword `
+				-Form @{ id = $account; password = $s.AccountPassword } | Out-Null
+		}
+		catch
+		{
+			# Left over from an earlier scenario on this stack. If it really is missing, gm-level fails.
+			Write-Verbose "create-account ${account}: $_"
+		}
+		Invoke-RestForm -Url "$loginRest/gm-level" -User $s.WebUser -Password $s.WebPassword `
+			-Form @{ account_name = $account; gm_level = 3 } | Out-Null
+
+		$config = Get-Content $clientConfig -Raw | ConvertFrom-Json
+		$config.accountName = $account
+		$configPath = Join-Path $s.RuntimeDir "e2e_companion_$i.json"
+		$config | ConvertTo-Json | Set-Content -Path $configPath -Encoding UTF8
+
+		$startArgs = @{
+			FilePath = $clientExe
+			ArgumentList = @(
+				"--config", $configPath,
+				"--script", $scriptPath,
+				"--transcript", (Join-Path $logDir "companion_$i.jsonl"),
+				"--character", ("Crowd" + [char](96 + $i)),
+				"--timeout", "$timeoutSeconds"
+			)
+			WorkingDirectory = $s.RepoRoot
+			PassThru = $true
+			RedirectStandardOutput = Join-Path $logDir "companion_$i.out.log"
+		}
+		if (Test-OnWindows)
+		{
+			$startArgs.WindowStyle = "Hidden"
+		}
+		$script:companions += Start-Process @startArgs
+	}
+}
+
+# Never throws: a companion may exit at any moment, and the caller still has to write its summary.
+function Stop-Companions
+{
+	$script:companions | Where-Object { $_ -and -not $_.HasExited } | Stop-Process -Force -ErrorAction SilentlyContinue
+	$script:companions = @()
+}
+
 $results = @()
 $allGood = $true
+$companions = @()
 
 try
 {
@@ -144,6 +203,14 @@ try
 			$timeoutSeconds = [int]$timeoutDirective
 		}
 
+		# Scenarios that need a crowd get extra players, see Start-Companions. They outlive a retry.
+		$companionDirective = Get-ScenarioDirective $headerLines 'companions' '\d+\s+\w+'
+		if ($companionDirective)
+		{
+			$companionCount, $companionScript = $companionDirective -split '\s+'
+			Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60)
+		}
+
 		while ($true)
 		{
 			$attempts++
@@ -191,6 +258,8 @@ try
 
 		$sw.Stop()
 
+		Stop-Companions
+
 		$ok = ($exitCode -eq $expected)
 		if (-not $ok) { $allGood = $false }
 
@@ -211,6 +280,8 @@ try
 }
 finally
 {
+	Stop-Companions
+
 	[ordered]@{
 		timestamp = (Get-Date -Format "o")
 		all_passed = $allGood

@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "creature_spawner.h"
+#include "player_density_grid.h"
 #include "unit_finder.h"
 #include "game/game.h"
 #include "game/game_time_component.h"
@@ -466,6 +467,16 @@ namespace mmo
 		/// @brief Gets the number of players currently in this instance.
 		uint32 GetPlayerCount() const { return m_playerCount; }
 
+		/// @brief Counts the living players around a position to find out how crowded it is. Game
+		///        masters observing invisibly do not count.
+		///
+		/// Cheap enough for every spawn point to ask: all queries share one snapshot of the player
+		/// positions, which is up to two seconds old and only taken when somebody asks.
+		/// @param position The center, usually a spawn point.
+		/// @return The number of players within respawn_pace::PlayerRadius, at most
+		///         respawn_pace::MaxCrowd. 0 if the whole instance has no crowd (respawn_pace::MinCrowd).
+		uint32 CountPlayersNear(const Vector3& position);
+
 		/// Raises an instance-owned (map-global) trigger event. Used for events that originate outside
 		/// of the standard player enter/leave flow, such as a summoned creature death for an
 		/// ownerless instance trigger.
@@ -604,6 +615,11 @@ namespace mmo
 		std::unordered_set<uint64> m_countedPlayers;
 		/// Number of players currently in this instance (tracked for wipe detection).
 		uint32 m_playerCount{ 0 };
+
+		/// Snapshot of the player positions, see CountPlayersNear.
+		PlayerDensityGrid m_playerDensity{ respawn_pace::PlayerRadius };
+		/// When m_playerDensity is too old to be used any more.
+		GameTime m_playerDensityExpires{ 0 };
 
 		/// Dynamic collision bookkeeping for spawned doors (key = object guid).
 		struct DoorCollision
