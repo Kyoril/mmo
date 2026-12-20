@@ -22,6 +22,9 @@ namespace mmo
 		/// Area of the hazard.
 		UpdraftVolume volume;
 
+		/// How far the volume reaches from its center on the ground, whatever way a box is turned.
+		float reach = 0.0f;
+
 		/// Spell cast on a player standing inside.
 		uint32 spellId = 0;
 
@@ -29,10 +32,9 @@ namespace mmo
 		GameTime interval = 1000;
 	};
 
-	/// The hazards of one map, indexed by a coarse grid, and the beat on which they hurt players.
-	/// @details The cost of a check depends on the number of players asked about, not on the number
-	/// of hazards: a position is only tested against the hazards that touch its grid cell. Hazards
-	/// themselves have no object, no aura and no timer.
+	/// The hazards of one map and the beat on which they hurt players.
+	/// @details The world instance asks its unit finder who stands near each hazard, so players far
+	/// from any hazard cost nothing. Hazards themselves have no object, no aura and no timer.
 	class HazardField final
 	{
 	public:
@@ -50,20 +52,22 @@ namespace mmo
 		/// Whether the map has no hazards at all, so nobody needs to be checked.
 		[[nodiscard]] bool IsEmpty() const { return m_hazards.empty(); }
 
-		/// Number of hazards.
-		[[nodiscard]] size_t GetCount() const { return m_hazards.size(); }
+		/// The hazards of the map.
+		[[nodiscard]] const std::vector<Hazard>& GetHazards() const { return m_hazards; }
 
-		/// Finds the hazard containing a position.
-		/// @return The hazard, or nullptr if the position is safe.
-		[[nodiscard]] const Hazard* Find(const Vector3& position) const;
-
-		/// Checks one player. A player is hurt at the first check inside a hazard and then once per
-		/// interval; stepping out and back in does not make it hurt more often.
+		/// Notes that a player stands in a hazard. A player is hurt at the first check inside a hazard
+		/// and then once per interval; stepping out and back in, or standing in several hazards at
+		/// once, does not make it hurt more often.
 		/// @param playerGuid The player.
-		/// @param position Where the player stands.
+		/// @param hazard The hazard the player stands in.
 		/// @param now Current time.
-		/// @return Id of the spell to cast on the player now, or 0.
-		uint32 Check(uint64 playerGuid, const Vector3& position, GameTime now);
+		/// @return Whether the hazard hurts the player now.
+		bool Touch(uint64 playerGuid, const Hazard& hazard, GameTime now);
+
+		/// Forgets the players whose beat ran out without another touch. Call it after all hazards were
+		/// checked: whoever still stands in one has a beat that ends later than now.
+		/// @param now Time of the check.
+		void ForgetExpired(GameTime now);
 
 		/// Forgets a player who left the world instance.
 		void Forget(uint64 playerGuid) { m_nextHurtAt.erase(playerGuid); }
@@ -73,9 +77,6 @@ namespace mmo
 
 	private:
 		std::vector<Hazard> m_hazards;
-
-		/// Indices into m_hazards of the hazards touching each grid cell.
-		std::unordered_map<uint64, std::vector<uint32>> m_cells;
 
 		/// Earliest time each player who recently stood in a hazard can be hurt again.
 		std::unordered_map<uint64, GameTime> m_nextHurtAt;

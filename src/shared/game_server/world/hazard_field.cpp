@@ -7,28 +7,13 @@
 #include "shared/proto_data/area_triggers.pb.h"
 
 #include <cmath>
+#include <iterator>
 
 namespace mmo
 {
-	namespace
-	{
-		constexpr float CellSize = 32.0f;
-
-		int32 cellCoordinate(const float value)
-		{
-			return static_cast<int32>(std::floor(value / CellSize));
-		}
-
-		uint64 cellKey(const int32 x, const int32 z)
-		{
-			return (static_cast<uint64>(static_cast<uint32>(x)) << 32) | static_cast<uint32>(z);
-		}
-	}
-
 	void HazardField::Build(const proto::AreaTriggers& triggers, const uint32 mapId)
 	{
 		m_hazards.clear();
-		m_cells.clear();
 		m_nextHurtAt.clear();
 
 		for (const auto& trigger : triggers.entry())
@@ -51,71 +36,38 @@ namespace mmo
 			hazard.interval = trigger.hazard_interval() > 0 ? trigger.hazard_interval() : DefaultInterval;
 
 			// A turned box never reaches further than its half diagonal.
-			const float reach = volume->radius > 0.0f
+			hazard.reach = volume->radius > 0.0f
 				? volume->radius
 				: std::sqrt(volume->halfExtents.x * volume->halfExtents.x + volume->halfExtents.z * volume->halfExtents.z);
-
-			const uint32 index = static_cast<uint32>(m_hazards.size());
-			for (int32 x = cellCoordinate(volume->center.x - reach); x <= cellCoordinate(volume->center.x + reach); ++x)
-			{
-				for (int32 z = cellCoordinate(volume->center.z - reach); z <= cellCoordinate(volume->center.z + reach); ++z)
-				{
-					m_cells[cellKey(x, z)].push_back(index);
-				}
-			}
 
 			m_hazards.push_back(hazard);
 		}
 	}
 
-	const Hazard* HazardField::Find(const Vector3& position) const
+	bool HazardField::Touch(const uint64 playerGuid, const Hazard& hazard, const GameTime now)
 	{
-		const auto cell = m_cells.find(cellKey(cellCoordinate(position.x), cellCoordinate(position.z)));
-		if (cell == m_cells.end())
+		const auto [next, isNew] = m_nextHurtAt.try_emplace(playerGuid, now + hazard.interval);
+		if (isNew)
 		{
-			return nullptr;
-		}
-
-		for (const uint32 index : cell->second)
-		{
-			if (IsInsideVolume(m_hazards[index].volume, position))
-			{
-				return &m_hazards[index];
-			}
-		}
-
-		return nullptr;
-	}
-
-	uint32 HazardField::Check(const uint64 playerGuid, const Vector3& position, const GameTime now)
-	{
-		const Hazard* hazard = Find(position);
-		const auto next = m_nextHurtAt.find(playerGuid);
-
-		if (!hazard)
-		{
-			if (next != m_nextHurtAt.end() && now >= next->second)
-			{
-				m_nextHurtAt.erase(next);
-			}
-
-			return 0;
-		}
-
-		if (next == m_nextHurtAt.end())
-		{
-			m_nextHurtAt.emplace(playerGuid, now + hazard->interval);
-			return hazard->spellId;
+			return true;
 		}
 
 		if (now < next->second)
 		{
-			return 0;
+			return false;
 		}
 
 		// Keep the beat when the check comes a little late, but never make up for missed beats.
 		const GameTime late = now - next->second;
-		next->second = late < hazard->interval ? next->second + hazard->interval : now + hazard->interval;
-		return hazard->spellId;
+		next->second = late < hazard.interval ? next->second + hazard.interval : now + hazard.interval;
+		return true;
+	}
+
+	void HazardField::ForgetExpired(const GameTime now)
+	{
+		for (auto it = m_nextHurtAt.begin(); it != m_nextHurtAt.end();)
+		{
+			it = it->second <= now ? m_nextHurtAt.erase(it) : std::next(it);
+		}
 	}
 }
