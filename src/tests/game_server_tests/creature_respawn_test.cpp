@@ -157,11 +157,14 @@ namespace
 			return alive;
 		}
 
-		/// Runs the timers for well over the respawn delay.
+		/// Runs the timers for well over the respawn delay, and then everything that is due by now: on a
+		/// busy machine a single world update can use up the whole time before the respawn gets its turn.
 		void RunPastRespawnDelay()
 		{
 			io.restart();
 			io.run_for(std::chrono::milliseconds(RespawnDelay * 10));
+			io.restart();
+			io.poll();
 		}
 	};
 }
