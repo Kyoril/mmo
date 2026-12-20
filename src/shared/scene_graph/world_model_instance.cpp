@@ -1948,6 +1948,7 @@ namespace mmo
             light.SetInnerConeAngle(wmoLight.innerConeAngle);
         }
         light.SetFogScattering(wmoLight.fogScattering);
+        light.SetFlicker(wmoLight.flicker);
 
         // Attach light to node
         lightNode.AttachObject(light);

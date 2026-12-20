@@ -3676,6 +3676,7 @@ namespace mmo
 				vis.light->SetInnerConeAngle(lightData.innerConeAngle);
 			}
 			vis.light->SetFogScattering(lightData.fogScattering);
+			vis.light->SetFlicker(lightData.flicker);
 
 			vis.node->AttachObject(*vis.light);
 

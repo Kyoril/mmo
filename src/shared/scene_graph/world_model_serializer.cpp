@@ -209,7 +209,7 @@ namespace mmo
                 writer
                     << io::write<uint8>(static_cast<uint8>(light.type))
                     << io::write<uint8>(light.useAttenuation ? 1 : 0)
-                    << io::write<uint8>(0) // pad
+                    << io::write<uint8>(light.GetFlickerByte())
                     << io::write<uint8>(0) // pad
                     << io::write<uint32>(light.color)
                     << io::write<float>(light.position.x)
@@ -914,15 +914,15 @@ namespace mmo
         for (size_t i = 0; i < numLights; ++i)
         {
             WorldModelLight light;
-            uint8 type, useAtten, pad1, pad2;
+            uint8 type, useAtten, flicker, pad;
             float posX, posY, posZ;
             float rotX, rotY, rotZ, rotW;
 
             reader
                 >> io::read<uint8>(type)
                 >> io::read<uint8>(useAtten)
-                >> io::read<uint8>(pad1)
-                >> io::read<uint8>(pad2)
+                >> io::read<uint8>(flicker)
+                >> io::read<uint8>(pad)
                 >> io::read<uint32>(light.color)
                 >> io::read<float>(posX)
                 >> io::read<float>(posY)
@@ -950,6 +950,7 @@ namespace mmo
 
             light.type = static_cast<WorldModelLight::LightType>(type);
             light.useAttenuation = useAtten != 0;
+            light.SetFlickerByte(flicker);
             light.position = Vector3(posX, posY, posZ);
             light.rotation = Quaternion(rotW, rotX, rotY, rotZ);
             lights.push_back(light);

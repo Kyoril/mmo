@@ -5,6 +5,7 @@
 
 #include "spell_effects.h"
 
+#include "base/clock.h"
 #include "game_server/objects/game_item_s.h"
 #include "game_server/objects/game_player_s.h"
 #include "game_server/item_notify.h"
@@ -23,6 +24,7 @@
 #include "proto_data/project.h"
 #include "world/universe.h"
 
+#include <cmath>
 #include <algorithm>
 #include <limits>
 
@@ -322,14 +324,25 @@ namespace mmo
 
 				// Environmental damage uses base points as a percentage of max HP
 				const uint32 maxHealth = unitTarget.GetMaxHealth();
-				uint32 damageAmount = static_cast<uint32>(static_cast<float>(maxHealth) * static_cast<float>(ctx.basePoints) / 100.0f);
+				uint32 damageAmount = static_cast<uint32>(std::ceil(static_cast<float>(maxHealth) * static_cast<float>(ctx.basePoints) / 100.0f));
 				if (damageAmount < 1)
 				{
 					damageAmount = 1;
 				}
 
-				// Apply as physical damage (school from spell)
-				const uint32 actualDamage = unitTarget.Damage(damageAmount, spell.spellschool(), &executer, damage_type::PhysicalAbility);
+				// Apply as physical damage (school from spell). Damage a unit takes from its surroundings
+				// is cast by the unit itself; it is no attack, so it names no instigator (a player would
+				// otherwise fight themselves).
+				GameUnitS* instigator = &unitTarget != &executer ? &executer : nullptr;
+				const uint32 actualDamage = unitTarget.Damage(damageAmount, spell.spellschool(), instigator, damage_type::PhysicalAbility);
+
+				// Out of combat a unit regenerates about as fast as a hazard hurts it, which would make
+				// standing in a fire harmless.
+				if (actualDamage > 0)
+				{
+					constexpr GameTime regenPause = 3000;
+					unitTarget.PauseHealthRegeneration(GetAsyncTimeMs() + regenPause);
+				}
 
 				// Determine environmental damage type from miscvaluea (0=Fall, 1=Drowning, 2=Lava, 3=Fire)
 				const auto envDamageType = static_cast<EnvironmentalDamageType>(ctx.effect.miscvaluea());

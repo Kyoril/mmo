@@ -352,6 +352,8 @@ namespace mmo
 		// Updrafts are area triggers with an updraft strength; the glide validation reads them.
 		m_updrafts = BuildUpdraftVolumes(m_project.areaTriggers.getTemplates(), m_mapId);
 
+		m_hazards.Build(m_project.areaTriggers.getTemplates(), m_mapId);
+
 		m_mapData = std::make_unique<NavMapData>(m_manager.GetMapStaticData().Acquire(m_mapEntry->directory()));
 
 		// Add object spawners
@@ -480,6 +482,49 @@ namespace mmo
 		// After the object pass: zone ticks cast spells, and those must not run while objects
 		// are being updated.
 		UpdateSpellZones(update.GetTimestamp());
+		UpdateHazards(update.GetTimestamp());
+	}
+
+	void WorldInstance::UpdateHazards(const GameTime now)
+	{
+		if (m_hazards.IsEmpty() || m_countedPlayers.empty() || now < m_nextHazardCheck)
+		{
+			return;
+		}
+
+		m_nextHazardCheck = now + HazardField::CheckInterval;
+
+		// Collect first: a cast can kill or move a player, which must not disturb the loop.
+		// Invisible game masters are observers and never burn.
+		std::vector<std::pair<uint64, uint32>> casts;
+		for (const uint64 guid : m_countedPlayers)
+		{
+			const GameUnitS* player = FindByGuid<GameUnitS>(guid);
+			if (!player || !player->IsAlive() || player->IsGmInvisible())
+			{
+				continue;
+			}
+
+			if (const uint32 spellId = m_hazards.Check(guid, player->GetPosition(), now))
+			{
+				casts.emplace_back(guid, spellId);
+			}
+		}
+
+		for (const auto& [guid, spellId] : casts)
+		{
+			GameUnitS* player = FindByGuid<GameUnitS>(guid);
+			const proto::SpellEntry* spell = m_project.spells.getById(spellId);
+			if (!player || !spell)
+			{
+				continue;
+			}
+
+			SpellTargetMap targetMap;
+			targetMap.SetTargetMap(spell_cast_target_flags::Unit);
+			targetMap.SetUnitTarget(guid);
+			player->CastSpell(targetMap, *spell, 0, true);
+		}
 	}
 
 	uint32 WorldInstance::CreateSpellZone(const GameUnitS& caster, const uint32 spellId, const uint32 triggerSpellId, const Vector3& position, const float radius, const GameTime duration, const GameTime tickInterval)
@@ -822,6 +867,8 @@ namespace mmo
 
 		if (isPlayer)
 		{
+			m_hazards.Forget(removedGuid);
+
 			if (m_countedPlayers.erase(removedGuid) == 0)
 			{
 				return;
