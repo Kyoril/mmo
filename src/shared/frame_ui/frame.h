@@ -609,6 +609,10 @@ namespace mmo
 		virtual void OnAreaChanged(const Rect& newArea) { }
 
 	private:
+		/// Runs the Lua OnLoad script of this frame, if it has one. A Lua error in the script is
+		/// logged and does not leave this method.
+		void RunOnLoadScript();
+
 		/// Executed when the clippedByParent property was changed.
 		void OnClippedByParentChanged(const Property& property);
 
