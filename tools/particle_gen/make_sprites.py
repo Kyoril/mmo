@@ -437,22 +437,26 @@ def campfire(width=128, height=256, columns=8, rows=8, seed=5):
     return rgba
 
 
-def smoke_puffs(size=256, seed=23):
-    """Four lumpy smoke puffs in a 2x2 sheet (use SPRITE_RANDOM_STATIC): billows with shaded undersides."""
+def smoke_stream(width=128, height=384, variants=4, seed=23):
+    """Four long, fibrous smoke wisps in a 4x1 sheet of 1:3 frames (use SPRITE_RANDOM_STATIC, STRETCHED).
+
+    Meant to overlap heavily along their length: the ends fade over a third of the frame, so a chain
+    of them reads as one flowing stream, where round puffs would stay visible as separate balls.
+    """
     rng = np.random.default_rng(seed)
-    cells = []
-    for _ in range(4):
-        xx, yy = _axes(size, size)
-        warp_x = _fbm(rng, size, size, 3, 3) - 0.5
-        warp_y = _fbm(rng, size, size, 3, 3) - 0.5
-        detail = _fbm(rng, size, size, 5, 4)
-        r = np.sqrt((xx + 0.7 * warp_x) ** 2 + (yy + 0.7 * warp_y) ** 2)
-        body = np.clip(1.0 - r / 0.82, 0.0, 1.0) ** 0.8
-        alpha = np.clip(body * (0.25 + 1.5 * detail) - 0.12, 0.0, 1.0)
-        alpha *= 1.0 - _smooth(0.78, 0.97, np.sqrt(xx * xx + yy * yy))
-        shade = np.clip(0.72 + 0.5 * (detail - 0.5) - 0.14 * yy, 0.0, 1.0) ** 0.5
-        cells.append(np.dstack([shade, shade, shade, alpha]))
-    return np.concatenate([np.concatenate(cells[:2], axis=1), np.concatenate(cells[2:], axis=1)], axis=0)
+    frames = []
+    for _ in range(variants):
+        xx, yy = _axes(width, height)
+        bend = _fbm(rng, width, height, 1, 3) - 0.5
+        strands = _fbm(rng, width, height, 6, 2)
+        fine = _fbm(rng, width, height, 12, 3)
+        x = xx + 0.55 * bend
+        body = np.exp(-(x / 0.40) ** 2)
+        alpha = body * np.clip(0.15 + 1.1 * strands + 0.5 * (fine - 0.5), 0.0, 1.0)
+        alpha *= (1.0 - _smooth(0.30, 0.98, np.abs(yy))) * (1.0 - _smooth(0.70, 0.96, np.abs(xx)))
+        shade = np.clip(0.78 + 0.35 * (strands - 0.5), 0.0, 1.0) ** 0.5
+        frames.append(np.dstack([shade, shade, shade, alpha]))
+    return np.concatenate(frames, axis=1)
 
 
 def crosshair(size=256):
@@ -629,7 +633,7 @@ SPRITES = {
     "T_Particle_FireLick": fire_lick,
     "T_Particle_Sweep": sweep,
     "T_Particle_Campfire": campfire,
-    "T_Particle_SmokePuffs": smoke_puffs,
+    "T_Particle_SmokeStream": smoke_stream,
 }
 
 
@@ -651,7 +655,7 @@ MATERIALS = {
     "Particle_FireLick": "T_Particle_FireLick",
     "Particle_Sweep": "T_Particle_Sweep",
     "Particle_Campfire": "T_Particle_Campfire",
-    "Particle_SmokePuffs": "T_Particle_SmokePuffs",
+    "Particle_SmokeStream": "T_Particle_SmokeStream",
 }
 
 

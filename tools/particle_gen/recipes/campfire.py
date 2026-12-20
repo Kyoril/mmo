@@ -18,7 +18,7 @@ gaps around it.
 
 Layers (all looping, ``SIM_WORLD``): smoke plume, heat glow, flame body, flame licks, hot bed, embers.
 The plume climbs about 14 m and drifts with a light wind, so a camp gives itself away from afar.
-Draw order follows emitter depth, not this list. Roughly 130 live particles in total.
+Draw order follows emitter depth, not this list. Roughly 180 live particles in total.
 """
 
 import os
@@ -31,7 +31,7 @@ from hpar import Emitter, ParticleSystem, color_curve, float_curve  # noqa: E402
 from haven_plaza_brazier import (  # noqa: E402
     EMBER, EMBER_HOT, FIRE_LICK, GLOW, ORANGE, WHITE_HOT, YELLOW, budget, rgba)
 
-SMOKE_PUFFS = "Particles/Particle_SmokePuffs.hmi"   # 2x2 sheet of shaded puffs
+SMOKE_STREAM = "Particles/Particle_SmokeStream.hmi" # 4x1 sheet of fibrous 1:3 wisps
 CAMPFIRE = "Particles/Particle_Campfire.hmi"        # 8x8 flipbook of 1:2 frames, colour baked in
 
 SMOKE_LIT = (0.96, 0.84, 0.72)     # just above the flames, warmed by them
@@ -98,24 +98,24 @@ def build():
                     (0.35, rgba(AMBER, 0.13)),
                     (1.00, rgba(ORANGE, 0.0)))),
 
-        # 4. Smoke plume -- hidden in the flames, warm just above them, then a grey veil that
-        #    spreads, leans with the wind and thins out high above the camp.
-        looping("Smoke Plume", 3.2, 12.0, 12.0, 0.15,
-                min_lifetime=9.0,
-                min_velocity=(0.02, 1.05, -0.06), max_velocity=(0.16, 1.40, 0.06),
-                min_start_size=0.50, max_start_size=0.80,
-                min_start_rotation=0.0, max_start_rotation=6.28,
-                min_angular_velocity=-0.22, max_angular_velocity=0.22,
-                gravity=(0.035, 0.0, 0.012), noise_amplitude=0.22, noise_frequency=0.35,
-                sprite_sheet_columns=2, sprite_sheet_rows=2, sprite_animation=hpar.SPRITE_RANDOM_STATIC,
-                render_mode=hpar.RENDER_BILLBOARD, material_name=SMOKE_PUFFS,
-                size_over_life=float_curve((0.0, 0.8), (0.3, 2.0), (1.0, 5.0)),
+        # 4. Smoke plume -- one stream, not puffs: about a dozen long, very faint wisps overlap at any
+        #    height. They all start alike (narrow velocity and lifetime spread keep the stream
+        #    together) and they start slightly against the wind, which is an acceleration: the stream stands
+        #    upright for the first few metres and drifts away higher up. The stretched wisps lean with it.
+        looping("Smoke Plume", 8.0, 12.0, 12.0, 0.10,
+                min_lifetime=10.5,
+                min_velocity=(-0.20, 1.10, -0.07), max_velocity=(-0.14, 1.28, -0.01),
+                min_start_size=0.34, max_start_size=0.56,
+                gravity=(0.100, 0.0, 0.028), noise_amplitude=0.11, noise_frequency=0.40,
+                sprite_sheet_columns=4, sprite_sheet_rows=1, sprite_animation=hpar.SPRITE_RANDOM_STATIC,
+                render_mode=hpar.RENDER_STRETCHED, length_scale=3.0, material_name=SMOKE_STREAM,
+                size_over_life=float_curve((0.0, 0.8), (0.3, 1.7), (1.0, 4.2)),
                 color_over_lifetime=color_curve(
                     (0.00, rgba(SMOKE_LIT, 0.0)),
-                    (0.08, rgba(SMOKE_LIT, 0.0)),
-                    (0.17, rgba(SMOKE_LIT, 0.34)),
-                    (0.32, rgba(SMOKE_GREY, 0.36)),
-                    (0.65, rgba(SMOKE_GREY, 0.22)),
+                    (0.07, rgba(SMOKE_LIT, 0.0)),
+                    (0.18, rgba(SMOKE_LIT, 0.13)),
+                    (0.35, rgba(SMOKE_GREY, 0.15)),
+                    (0.70, rgba(SMOKE_GREY, 0.12)),
                     (1.00, rgba(SMOKE_GREY, 0.0)))),
 
         # 5. Embers -- sparks thrown up in spread speeds, pulsing as they drift.
