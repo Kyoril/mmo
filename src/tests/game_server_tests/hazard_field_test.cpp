@@ -46,42 +46,32 @@ TEST_CASE("Only area triggers with a hazard spell on the own map become hazards"
 	CHECK(field.IsEmpty());
 	field.Build(triggers, 0);
 
-	CHECK(field.GetCount() == 1);
-	REQUIRE(field.Find(Vector3(10.5f, 1.0f, 10.0f)) != nullptr);
-	CHECK(field.Find(Vector3(10.5f, 1.0f, 10.0f))->spellId == BurnSpell);
-	CHECK(field.Find(Vector3(11.5f, 1.0f, 10.0f)) == nullptr);
-	CHECK(field.Find(Vector3(10.0f, 4.0f, 10.0f)) == nullptr);
-	CHECK(field.Find(Vector3(20.0f, 1.0f, 20.0f)) == nullptr);
-	CHECK(field.Find(Vector3(30.0f, 1.0f, 30.0f)) == nullptr);
+	REQUIRE(field.GetHazards().size() == 1);
+	const Hazard& hazard = field.GetHazards().front();
+	CHECK(hazard.spellId == BurnSpell);
+	CHECK(hazard.interval == 1000);
+	CHECK(hazard.reach == Approx(1.0f));
+	CHECK(IsInsideVolume(hazard.volume, Vector3(10.5f, 1.0f, 10.0f)));
+	CHECK_FALSE(IsInsideVolume(hazard.volume, Vector3(11.5f, 1.0f, 10.0f)));
+	CHECK_FALSE(IsInsideVolume(hazard.volume, Vector3(10.0f, 4.0f, 10.0f)));
 }
 
-TEST_CASE("A hazard is found from every grid cell it reaches into", "[hazard]")
+TEST_CASE("The reach of a box hazard covers its corners", "[hazard]")
 {
 	proto::AreaTriggers triggers;
-	AddFire(triggers, 0, Vector3(0.0f, 0.0f, 0.0f), 2.0f);
-
 	auto& box = AddTrigger(triggers, 0, Vector3(-96.0f, 0.0f, 64.0f));
-	box.set_box_x(80.0f);
+	box.set_box_x(6.0f);
 	box.set_box_y(4.0f);
-	box.set_box_z(2.0f);
+	box.set_box_z(8.0f);
 	box.set_box_o(0.785398f);
 	box.set_hazard_spell(BurnSpell);
 
 	HazardField field;
 	field.Build(triggers, 0);
 
-	for (const float x : { -1.0f, 1.0f })
-	{
-		for (const float z : { -1.0f, 1.0f })
-		{
-			CHECK(field.Find(Vector3(x, 0.0f, z)) != nullptr);
-		}
-	}
-
-	// Both ends of the turned box: exactly one of its diagonals lies inside.
-	const bool rising = field.Find(Vector3(-96.0f + 27.0f, 0.0f, 64.0f + 27.0f)) && field.Find(Vector3(-96.0f - 27.0f, 0.0f, 64.0f - 27.0f));
-	const bool falling = field.Find(Vector3(-96.0f + 27.0f, 0.0f, 64.0f - 27.0f)) && field.Find(Vector3(-96.0f - 27.0f, 0.0f, 64.0f + 27.0f));
-	CHECK(rising != falling);
+	REQUIRE(field.GetHazards().size() == 1);
+	CHECK(field.GetHazards().front().reach == Approx(5.0f));
+	CHECK(field.GetHazards().front().interval == HazardField::DefaultInterval);
 }
 
 TEST_CASE("Standing in a hazard hurts at once and then on every interval", "[hazard]")
@@ -91,12 +81,13 @@ TEST_CASE("Standing in a hazard hurts at once and then on every interval", "[haz
 
 	HazardField field;
 	field.Build(triggers, 0);
+	const Hazard& fire = field.GetHazards().front();
 
 	// Checks come every 500 ms plus some server tick jitter; the beat must stay at one per second.
 	std::vector<GameTime> hurtAt;
 	for (GameTime now = 10000; now < 20000; now += 510)
 	{
-		if (field.Check(1, Vector3::Zero, now) == BurnSpell)
+		if (field.Touch(1, fire, now))
 		{
 			hurtAt.push_back(now);
 		}
@@ -113,19 +104,19 @@ TEST_CASE("Dancing in and out of a hazard does not hurt more often", "[hazard]")
 
 	HazardField field;
 	field.Build(triggers, 0);
+	const Hazard& fire = field.GetHazards().front();
 
-	const Vector3 outside(5.0f, 0.0f, 0.0f);
-	CHECK(field.Check(1, Vector3::Zero, 1000) == BurnSpell);
-	CHECK(field.Check(1, outside, 1200) == 0);
-	CHECK(field.Check(1, Vector3::Zero, 1400) == 0);
+	CHECK(field.Touch(1, fire, 1000));
+	field.ForgetExpired(1200);
+	CHECK_FALSE(field.Touch(1, fire, 1400));
 
 	// Another player has a beat of their own.
-	CHECK(field.Check(2, Vector3::Zero, 1400) == BurnSpell);
+	CHECK(field.Touch(2, fire, 1400));
 
 	// Long gone: forgotten, and hurt at once on the next visit.
-	CHECK(field.Check(1, outside, 2500) == 0);
+	field.ForgetExpired(2100);
 	CHECK(field.GetTrackedPlayerCount() == 1);
-	CHECK(field.Check(1, Vector3::Zero, 2600) == BurnSpell);
+	CHECK(field.Touch(1, fire, 2600));
 
 	field.Forget(1);
 	field.Forget(2);
@@ -139,9 +130,24 @@ TEST_CASE("Missed beats are not made up for", "[hazard]")
 
 	HazardField field;
 	field.Build(triggers, 0);
+	const Hazard& fire = field.GetHazards().front();
 
-	CHECK(field.Check(1, Vector3::Zero, 1000) == BurnSpell);
-	CHECK(field.Check(1, Vector3::Zero, 9000) == BurnSpell);
-	CHECK(field.Check(1, Vector3::Zero, 9500) == 0);
-	CHECK(field.Check(1, Vector3::Zero, 10000) == BurnSpell);
+	CHECK(field.Touch(1, fire, 1000));
+	CHECK(field.Touch(1, fire, 9000));
+	CHECK_FALSE(field.Touch(1, fire, 9500));
+	CHECK(field.Touch(1, fire, 10000));
+}
+
+TEST_CASE("Overlapping hazards share one beat", "[hazard]")
+{
+	proto::AreaTriggers triggers;
+	AddFire(triggers, 0, Vector3(0.0f, 0.0f, 0.0f), 1.0f);
+	AddFire(triggers, 0, Vector3(0.5f, 0.0f, 0.0f), 1.0f);
+
+	HazardField field;
+	field.Build(triggers, 0);
+	REQUIRE(field.GetHazards().size() == 2);
+
+	CHECK(field.Touch(1, field.GetHazards()[0], 1000));
+	CHECK_FALSE(field.Touch(1, field.GetHazards()[1], 1000));
 }

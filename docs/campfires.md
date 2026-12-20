@@ -25,9 +25,9 @@ between two casts on the same player (default 1000 ms).
 - The world server finds out by itself who stands in a hazard (`HazardField`,
   `src/shared/game_server/world/hazard_field.h`). The client reports nothing, so a modified client
   cannot avoid the damage.
-- A hazard has no object, aura or timer. Twice a second the world instance looks up the grid cell of
-  each of its players. The cost follows the number of players, not the number of hazards, and maps
-  without hazards skip it entirely.
+- A hazard has no object, aura or timer. Twice a second the world instance asks its unit
+  finder which players stand in each hazard. Players in regions without hazards cost nothing, and
+  instances without hazards or without players skip the check entirely.
 - The player casts the spell on themselves as a proc. Creatures and invisible game masters are never
   affected.
 - Spell 1450 uses the `EnvironmentalDamage` effect: 5 % of the maximum health per cast, logged as fire
@@ -46,4 +46,7 @@ versions did not change.
 
 - Spawned objects that apply an aura: permanent cost per fire, even with nobody near.
 - Area triggers reported by the client: cheap, but a modified client could skip the report.
-- Server-side hazard areas checked per player: chosen.
+- Server-side hazard areas, looking up the hazards around each player: the cost follows the number of
+  players, most of whom are nowhere near a hazard. With 1000 players and 14 fires a check took about
+  60 µs, against about 1 µs the other way round. It only wins with few players and hundreds of fires.
+- Server-side hazard areas, looking up the players around each hazard: chosen.

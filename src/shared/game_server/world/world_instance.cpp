@@ -497,19 +497,23 @@ namespace mmo
 		// Collect first: a cast can kill or move a player, which must not disturb the loop.
 		// Invisible game masters are observers and never burn.
 		std::vector<std::pair<uint64, uint32>> casts;
-		for (const uint64 guid : m_countedPlayers)
+		for (const Hazard& hazard : m_hazards.GetHazards())
 		{
-			const GameUnitS* player = FindByGuid<GameUnitS>(guid);
-			if (!player || !player->IsAlive() || player->IsGmInvisible())
+			const Vector3& center = hazard.volume.center;
+			m_unitFinder->FindUnits(Circle(center.x, center.z, hazard.reach), [this, &hazard, &casts, now](GameUnitS& unit)
 			{
-				continue;
-			}
+				if (unit.IsPlayer() && unit.IsAlive() && !unit.IsGmInvisible() &&
+					IsInsideVolume(hazard.volume, unit.GetPosition()) &&
+					m_hazards.Touch(unit.GetGuid(), hazard, now))
+				{
+					casts.emplace_back(unit.GetGuid(), hazard.spellId);
+				}
 
-			if (const uint32 spellId = m_hazards.Check(guid, player->GetPosition(), now))
-			{
-				casts.emplace_back(guid, spellId);
-			}
+				return true;
+			});
 		}
+
+		m_hazards.ForgetExpired(now);
 
 		for (const auto& [guid, spellId] : casts)
 		{
