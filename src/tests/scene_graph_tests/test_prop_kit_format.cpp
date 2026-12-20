@@ -52,6 +52,7 @@ namespace
 		light.attenuationStart = 0.0f;
 		light.attenuationEnd = 11.0f;
 		light.fogScattering = 0.5f;
+		light.flicker = 0.4f;
 		kit.lights.push_back(light);
 		return kit;
 	}
@@ -124,6 +125,7 @@ TEST_CASE("Prop kit round-trips name, preview, props and lights", "[prop_kit]")
 	CHECK(a.innerConeAngle == Approx(b.innerConeAngle));
 	CHECK(a.outerConeAngle == Approx(b.outerConeAngle));
 	CHECK(a.fogScattering == Approx(0.5f));
+	CHECK(a.flicker == Approx(0.4f));
 }
 
 TEST_CASE("Prop kit reader skips unknown chunks", "[prop_kit]")

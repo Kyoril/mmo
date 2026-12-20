@@ -297,6 +297,7 @@ namespace mmo
 		visibleLights.reserve(lights.size());
 
 		const Vector3 cameraPosition = camera.GetDerivedPosition();
+		const float flickerTime = GetFlickerTime();
 
 		// Cache frustum planes for efficient culling
 		CachedFrustumPlanes cachedPlanes(camera);
@@ -313,7 +314,7 @@ namespace mmo
 			info.light = light.get();
 			info.type = light->GetType();
 			info.color = Vector3(light->GetColor().x, light->GetColor().y, light->GetColor().z);
-			info.intensity = light->GetIntensity();
+			info.intensity = light->GetFlickeredIntensity(flickerTime);
 			info.range = light->GetRange();
 			info.castsShadows = light->IsCastingShadows();
 			info.fogScattering = light->GetFogScattering();

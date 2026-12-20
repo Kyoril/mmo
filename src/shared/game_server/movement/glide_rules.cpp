@@ -3,6 +3,7 @@
 #include "glide_rules.h"
 
 #include "game_protocol/game_protocol.h"
+#include "game_server/world/trigger_volume.h"
 #include "shared/proto_data/area_triggers.pb.h"
 
 #include <algorithm>
@@ -217,32 +218,14 @@ namespace mmo
 				continue;
 			}
 
-			UpdraftVolume volume;
-			volume.center = Vector3(trigger.x(), trigger.y(), trigger.z());
-			volume.strength = trigger.updraft_strength();
-
-			// Same shape rules as the area-trigger containment test (Player::IsPointInTrigger): a
-			// radius wins, box_x/y/z are the full size of the box.
-			if (trigger.has_radius())
-			{
-				if (trigger.radius() <= 0.0f)
-				{
-					continue;
-				}
-
-				volume.radius = trigger.radius();
-			}
-			else if (trigger.has_box_x() && trigger.has_box_y() && trigger.has_box_z())
-			{
-				volume.halfExtents = Vector3(trigger.box_x() * 0.5f, trigger.box_y() * 0.5f, trigger.box_z() * 0.5f);
-				volume.orientation = trigger.has_box_o() ? trigger.box_o() : 0.0f;
-			}
-			else
+			std::optional<UpdraftVolume> volume = ReadTriggerVolume(trigger);
+			if (!volume)
 			{
 				continue;
 			}
 
-			volumes.push_back(volume);
+			volume->strength = trigger.updraft_strength();
+			volumes.push_back(*volume);
 		}
 
 		return volumes;

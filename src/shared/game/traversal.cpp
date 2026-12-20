@@ -103,15 +103,19 @@ namespace mmo
 		return std::max(0.0f, state.current) / drain;
 	}
 
+	bool IsInsideVolume(const UpdraftVolume& volume, const Vector3& position)
+	{
+		return volume.radius > 0.0f
+			? IsPointInSphere(volume.center, volume.radius, position)
+			: IsPointInBox(volume.center, volume.halfExtents, volume.orientation, position);
+	}
+
 	float GetUpdraftStrength(const std::vector<UpdraftVolume>& volumes, const Vector3& position)
 	{
 		float strongest = 0.0f;
 		for (const UpdraftVolume& volume : volumes)
 		{
-			const bool inside = volume.radius > 0.0f
-				? IsPointInSphere(volume.center, volume.radius, position)
-				: IsPointInBox(volume.center, volume.halfExtents, volume.orientation, position);
-			if (inside)
+			if (IsInsideVolume(volume, position))
 			{
 				strongest = std::max(strongest, volume.strength);
 			}

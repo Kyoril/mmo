@@ -1,0 +1,162 @@
+{
+  "worldModel": {
+    "path": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+    "name": "Campfire",
+    "props": [
+      {
+        "mesh": "Models/FalwynPlains/Props/Camp/SM_hc_CampFire_A.hmsh",
+        "name": "Campfire",
+        "position": [0, 0, 0]
+      },
+      {
+        "mesh": "Particles/Campfire.hpar",
+        "name": "Campfire Flame",
+        "position": [0, 0.12, 0]
+      },
+      {
+        "mesh": "Particles/Campfire_Body.hpar",
+        "name": "Campfire Flame Body",
+        "position": [0, 1.15, 0]
+      }
+    ],
+    "lights": [
+      {
+        "type": "omni",
+        "color": "ffff8c34",
+        "position": [0, 1.0, 0],
+        "intensity": 4.0,
+        "range": 10.0,
+        "fogScattering": 1.0,
+        "flicker": 0.4
+      }
+    ]
+  },
+  "place": [
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "2012548175",
+      "name": "Campfire",
+      "category": "",
+      "position": [-123.660019, 9.977522, 106.053162],
+      "rotation": [1.0, 0.0, 0.0, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "11145775712345662199",
+      "name": "Campfire",
+      "category": "dressing/bandit_camp_extension_briarwatch",
+      "position": [-70.900002, 3.48, 127.0],
+      "rotation": [1.0, 0.0, 0.0, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "1727746655",
+      "name": "Campfire",
+      "category": "",
+      "position": [-93.400627, 4.099169, 141.639374],
+      "rotation": [0.9567473, -0.0162702, -0.2853009, -0.0545616]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "2225635037",
+      "name": "Campfire",
+      "category": "",
+      "position": [-125.213242, 11.313841, 145.894531],
+      "rotation": [1.0, 0.0, 0.0, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "11145592324269832415",
+      "name": "Campfire",
+      "category": "dressing/bandit_camp_extension_briarwatch",
+      "position": [-96.0, 5.09, 186.5],
+      "rotation": [1.0, 0.0, 0.0, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "5351164565788359311",
+      "name": "Campfire",
+      "category": "dressing/hunting_camp",
+      "position": [275.0, 46.380001, 360.0],
+      "rotation": [0.0143112, 0.0, 0.9998976, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "5946718162739290192",
+      "name": "Campfire",
+      "category": "dressing/briarwatch_camp_rework",
+      "position": [-61.0, 0.39, 540.0],
+      "rotation": [1.0, 0.0, 0.0, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "7754561438370621472",
+      "name": "Campfire",
+      "category": "",
+      "position": [231.020035, 15.84012, 759.156372],
+      "rotation": [1.0, 0.0, 0.0, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "3926319530253713598",
+      "name": "Campfire",
+      "category": "dressing/bandit_camp_extension_oakenshire",
+      "position": [287.210388, 12.238265, 760.566772],
+      "rotation": [1.0, 0.0, 0.0, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "9658200298078390010",
+      "name": "Campfire",
+      "category": "",
+      "position": [258.15448, 15.763601, 762.677917],
+      "rotation": [1.0, 0.0, 0.0, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "16761603890005276390",
+      "name": "Campfire",
+      "category": "dressing/quarry",
+      "position": [172.539993, 9.59, 767.5],
+      "rotation": [-0.0650548, 0.0, 0.9978817, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "8485458230197805993",
+      "name": "Campfire",
+      "category": "dressing/charcoal_clearing",
+      "position": [-195.0, 22.700001, 815.0],
+      "rotation": [0.0143112, 0.0, 0.9998976, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "1931059295165417673",
+      "name": "Campfire",
+      "category": "dressing/hunters_lodge",
+      "position": [-168.0, 17.049999, 912.0],
+      "rotation": [-0.7876883, 0.0, 0.616074, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "7066796019688168055",
+      "name": "Campfire",
+      "category": "dressing/backwater_jetty",
+      "position": [-174.0, 0.27, 955.0],
+      "rotation": [-0.8698395, 0.0, 0.4933347, 0.0]
+    }
+  ]
+}

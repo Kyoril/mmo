@@ -83,6 +83,28 @@ namespace mmo
 		m_fogScattering = std::clamp(value, 0.0f, light_math::MaxFogScattering);
 	}
 
+	void Light::SetFlicker(const float value)
+	{
+		if (!std::isfinite(value))
+		{
+			return;
+		}
+
+		m_flicker = std::clamp(value, 0.0f, 1.0f);
+	}
+
+	float Light::GetFlickeredIntensity(const float timeSeconds) const
+	{
+		if (m_flicker <= 0.0f)
+		{
+			return m_intensity;
+		}
+
+		const Vector3 position = GetDerivedPosition();
+		const float phase = std::fmod(std::abs(position.x * 12.9898f + position.z * 78.233f), 100.0f);
+		return m_intensity * light_math::FlickerFactor(m_flicker, phase, timeSeconds);
+	}
+
 	void Light::NotifyMoved()
 	{
 		m_derivedTransformDirty = true;

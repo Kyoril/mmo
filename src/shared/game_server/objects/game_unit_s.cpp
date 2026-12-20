@@ -2816,7 +2816,8 @@ namespace mmo
 		// second rule itself. Health and rage are replicated as the rate right now (combat aware).
 		Set<float>(object_fields::ManaRegen, GetManaRegenPerFiveSeconds());
 		Set<float>(object_fields::ManaRegenCasting, GetCastingManaRegenPerFiveSeconds());
-		Set<float>(object_fields::HealthRegen, m_regenActive ? GetHealthRegenPerSecond() * 5.0f : 0.0f);
+		const bool healthRegenerates = m_regenActive && GetAsyncTimeMs() >= m_healthRegenPausedUntil;
+		Set<float>(object_fields::HealthRegen, healthRegenerates ? GetHealthRegenPerSecond() * 5.0f : 0.0f);
 
 		const bool casting = IsInFiveSecondRule(GetAsyncTimeMs());
 		for (uint8 type = power_type::Mana; type <= power_type::Energy; ++type)
@@ -4143,6 +4144,20 @@ namespace mmo
 		SettleRegeneration(GetAsyncTimeMs());
 	}
 
+	void GameUnitS::PauseHealthRegeneration(const GameTime until)
+	{
+		if (until <= m_healthRegenPausedUntil)
+		{
+			return;
+		}
+
+		// Everything regenerated so far was earned before the pause
+		SettleRegeneration();
+		m_healthRegenPausedUntil = until;
+		UpdateRegenRateFields();
+		ScheduleRegenSync();
+	}
+
 	void GameUnitS::SettleRegeneration(const GameTime now)
 	{
 		SettleRegeneration(now, false);
@@ -4168,8 +4183,14 @@ namespace mmo
 
 		if (const float rate = GetHealthRegenPerSecond(); rate != 0.0f)
 		{
-			const int64 health = ApplyRegeneration(GetHealth(), GetMaxHealth(), rate * seconds, m_regenRemainder[0]);
-			Set<uint32>(object_fields::Health, static_cast<uint32>(health), replicate);
+			// A pause may end anywhere inside the settled interval
+			const GameTime regeneratesFrom = std::max(from, m_healthRegenPausedUntil);
+			if (regeneratesFrom < now)
+			{
+				const float regenSeconds = static_cast<float>(now - regeneratesFrom) / 1000.0f;
+				const int64 health = ApplyRegeneration(GetHealth(), GetMaxHealth(), rate * regenSeconds, m_regenRemainder[0]);
+				Set<uint32>(object_fields::Health, static_cast<uint32>(health), replicate);
+			}
 		}
 
 		for (uint8 type = power_type::Mana; type <= power_type::Energy; ++type)
@@ -4248,6 +4269,12 @@ namespace mmo
 		if (IsInFiveSecondRule(now))
 		{
 			end = std::min(end, m_lastManaUse + GetCombatSettings().five_second_rule_ms());
+		}
+
+		// The same goes for the health rate at the end of a pause
+		if (now < m_healthRegenPausedUntil)
+		{
+			end = std::min(end, m_healthRegenPausedUntil);
 		}
 
 		m_regenCountdown.SetEnd(end);

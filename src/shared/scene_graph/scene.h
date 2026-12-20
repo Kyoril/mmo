@@ -640,6 +640,9 @@ namespace mmo
 			uint32 shadowCastingLights = 0;      // Lights that cast shadows
 		};
 
+		/// @brief Gets the clock flickering lights run on, in seconds, wrapped once an hour.
+		[[nodiscard]] static float GetFlickerTime();
+
 		/// @brief Gathers all visible lights for rendering with frustum culling and priority sorting.
 		/// @param camera The camera to use for frustum culling.
 		/// @param maxLights Maximum number of lights to return (0 = no limit).
