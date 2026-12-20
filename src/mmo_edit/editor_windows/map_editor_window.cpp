@@ -449,6 +449,14 @@ namespace mmo
 				ImGui::SameLine();
 				DrawHelpMarker("Time in seconds before respawning");
 
+				bool dynamicRespawn = spawn->dynamic_respawn();
+				if (ImGui::Checkbox("Dynamic Respawn##DynamicRespawn", &dynamicRespawn))
+				{
+					spawn->set_dynamic_respawn(dynamicRespawn);
+				}
+				ImGui::SameLine();
+				DrawHelpMarker("Respawn faster while many players are around. Switch off for rare creatures. No effect in dungeons and raids.");
+
 				ImGui::EndDisabled();
 
 				ImGui::Spacing();

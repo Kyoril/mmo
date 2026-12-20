@@ -4557,6 +4557,16 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 				selectable.GetEntry().set_respawndelay(respawnDelay);
 			}
 
+			bool dynamicRespawn = selectable.GetEntry().dynamic_respawn();
+			if (ImGui::Checkbox("Dynamic Respawn", &dynamicRespawn))
+			{
+				selectable.GetEntry().set_dynamic_respawn(dynamicRespawn);
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Respawn faster while many players are around.\nSwitch off for rare creatures. No effect in dungeons and raids.");
+			}
+
 			static const char *s_movementModeStrings[] = {
 				"Stationary",
 				"Random Movement",

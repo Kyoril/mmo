@@ -1552,8 +1552,8 @@ namespace mmo
 			auto* spawner = world->FindCreatureSpawner(action.targetname());
 			if (!spawner) return nullptr;
 
-			// Return the first spawned game object
-			return (spawner->GetCreatures().empty() ? nullptr : reinterpret_cast<GameObjectS*>(spawner->GetCreatures()[0].get()));
+			// The corpse of the previous creature may still be around next to the current one
+			return spawner->FindPrimaryCreature();
 		}
 		case trigger_action_target::RandomUnit:
 		{
