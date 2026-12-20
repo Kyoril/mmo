@@ -22,11 +22,10 @@ namespace mmo
 		/// Padding between the popup border and the item list, in virtual pixels.
 		constexpr float BorderPadding = 8.0f;
 
-		/// Names of the shared dropdown frames defined in ComboBoxDropdown.xml.
+		/// Names of the shared dropdown frames defined in SharedUI/ComboBoxDropdown.xml.
 		const char* PopupFrameName = "ComboBoxDropdownFrame";
 		const char* PopupContainerName = "ComboBoxDropdownContainer";
 		const char* ItemTemplateName = "ComboBoxItemTemplate";
-		const char* GameParentName = "GameParent";
 	}
 
 	const String ComboBox::Type("ComboBox");
@@ -200,7 +199,6 @@ namespace mmo
 		const FramePtr popup = frameMgr.Find(PopupFrameName);
 		const FramePtr container = frameMgr.Find(PopupContainerName);
 		const FramePtr itemTemplate = frameMgr.Find(ItemTemplateName);
-		const FramePtr gameParent = frameMgr.Find(GameParentName);
 		if (!popup || !container || !itemTemplate)
 		{
 			ELOG("ComboBox '" << GetName() << "' cannot open: dropdown popup frames are not loaded");
@@ -262,22 +260,27 @@ namespace mmo
 		}
 
 		// ── Sizing & positioning ──────────────────────────────────
-		// GetX / GetY return screen pixels  → divide by UIScale to get virtual 4K pixels.
-		// GetWidth returns screen pixels (anchor-driven) → divide by UIScale.
-		// GetHeight returns virtual pixels (AbsDimension-driven) → add directly.
+		// The popup hangs below the combo box at the same width. Both come from the absolute rect,
+		// which is screen pixels however the combo box got its size (→ divide by UIScale to get
+		// virtual pixels). GetWidth / GetHeight are no use here: they report screen pixels for an
+		// anchor-driven size but virtual pixels for an AbsDimension one, which left the popup too
+		// wide and overlapping the combo box at any UI scale other than 1.
 		const Point scale = frameMgr.GetUIScale();
 
 		m_contentHeight = itemCount * ItemHeight;
 		m_viewportHeight = std::min(m_contentHeight, m_maxDropHeight);
 
-		const float virtualX = static_cast<float>(GetX()) / scale.x;
-		const float virtualY = static_cast<float>(GetY()) / scale.y + GetHeight();
-		const float virtualWidth = GetWidth() / scale.x;
+		const Rect comboRect = GetAbsoluteFrameRect();
+		const float virtualX = comboRect.left / scale.x;
+		const float virtualY = comboRect.bottom / scale.y;
+		const float virtualWidth = comboRect.GetWidth() / scale.x;
 		const float popupHeight = m_viewportHeight + BorderPadding * 2.0f;
 
 		popup->ClearAnchors();
-		popup->SetAnchor(AnchorPoint::Top, AnchorPoint::Top, gameParent, virtualY);
-		popup->SetAnchor(AnchorPoint::Left, AnchorPoint::Left, gameParent, virtualX);
+		// Relative to the popup's parent: the UI that hosts the popup (GameUI or GlueUI) hangs it
+		// under a frame that covers the whole screen.
+		popup->SetAnchor(AnchorPoint::Top, AnchorPoint::Top, nullptr, virtualY);
+		popup->SetAnchor(AnchorPoint::Left, AnchorPoint::Left, nullptr, virtualX);
 		popup->SetWidth(virtualWidth);
 		popup->SetHeight(popupHeight);
 		popup->BringToFront();
