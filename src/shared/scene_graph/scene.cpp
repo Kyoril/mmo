@@ -15,6 +15,7 @@
 #include "world_model_instance.h"
 
 #include "light.h"
+#include "base/clock.h"
 #include "base/macros.h"
 #include "base/profiler.h"
 #include "base/task_system.h"
@@ -518,6 +519,12 @@ namespace mmo
 		return lights;
 	}
 
+	float Scene::GetFlickerTime()
+	{
+		// Wrapped before the conversion: a float cannot hold an absolute time stamp in milliseconds
+		return static_cast<float>(GetAsyncTimeMs() % 3600000) / 1000.0f;
+	}
+
 	void Scene::GatherVisibleLights(const Camera& camera, uint32 maxLights, std::vector<VisibleLightInfo>& visibleLights)
 	{
 		// Reset statistics
@@ -528,6 +535,7 @@ namespace mmo
 		visibleLights.reserve(m_lights.size());
 
 		const Vector3 cameraPosition = camera.GetDerivedPosition();
+		const float flickerTime = GetFlickerTime();
 
 		// Gather all visible lights
 		for (const auto& [name, light] : m_lights)
@@ -541,7 +549,7 @@ namespace mmo
 			info.light = light.get();
 			info.type = light->GetType();
 			info.color = Vector3(light->GetColor().x, light->GetColor().y, light->GetColor().z);
-			info.intensity = light->GetIntensity();
+			info.intensity = light->GetFlickeredIntensity(flickerTime);
 			info.range = light->GetRange();
 			info.castsShadows = light->IsCastingShadows();
 			info.fogScattering = light->GetFogScattering();

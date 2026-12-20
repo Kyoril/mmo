@@ -33,6 +33,20 @@ namespace mmo
 		/// @brief Capacity of the group-shared light list of one 8x8x8 froxel block (CS_FogInject.hlsl).
 		constexpr uint32 MaxLightsPerFogBlock = 64;
 
+		/// @brief Strength of a flickering fire light at a moment, never above 1 so a light's range and
+		///        authored intensity stay its upper bound.
+		/// @param amount How much of the strength flickers, 0 (steady) to 1.
+		/// @param phase Offset of this light in seconds, so neighbouring fires are out of step.
+		/// @param timeSeconds Running time in seconds.
+		/// @return A factor in [1 - amount, 1].
+		[[nodiscard]] inline float FlickerFactor(const float amount, const float phase, const float timeSeconds)
+		{
+			// Frequencies without a common period: a slow breathing with quick, smaller licks on top.
+			const float t = timeSeconds + phase;
+			const float wave = 0.5f * std::sin(t * 5.3f) + 0.3f * std::sin(t * 11.7f + 1.3f) + 0.2f * std::sin(t * 23.1f + 4.1f);
+			return 1.0f - amount * (0.5f - 0.5f * wave);
+		}
+
 		/// @brief Cosine of half of a full cone angle.
 		/// @param fullAngleDegrees Full cone angle in degrees.
 		[[nodiscard]] inline float ConeCosine(const float fullAngleDegrees)

@@ -419,6 +419,17 @@ namespace mmo
 			}
 		}
 
+		// Flicker
+		if (ImGui::SliderFloat("Flicker##light", &light.flicker, 0.0f, 1.0f, "%.2f"))
+		{
+			light.flicker = std::clamp(light.flicker, 0.0f, 1.0f);
+			result |= light_edit::Appearance;
+		}
+		if (ImGui::IsItemHovered())
+		{
+			ImGui::SetTooltip("How much of the light's strength flickers like a fire. 0 = steady.");
+		}
+
 		// Fog scattering
 		if (ImGui::DragFloat("Fog Scattering##light", &light.fogScattering, 0.05f, 0.0f, light_math::MaxFogScattering, "%.2f"))
 		{

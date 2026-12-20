@@ -16,6 +16,7 @@
 #include "visibility_grid.h"
 #include "world_object_spawner.h"
 #include "spell_zone_set.h"
+#include "hazard_field.h"
 #include "base/id_generator.h"
 #include "base/countdown.h"
 #include "math/matrix4.h"
@@ -286,6 +287,9 @@ namespace mmo
 		/// Gets the updraft volumes of this map (area triggers with an updraft strength), which lift
 		/// gliders. Built once with the instance.
 		[[nodiscard]] const std::vector<UpdraftVolume>& GetUpdrafts() const { return m_updrafts; }
+
+		/// Gets the hazards of this map (area triggers with a hazard spell), such as burning campfires.
+		[[nodiscard]] const HazardField& GetHazards() const { return m_hazards; }
 
 		Universe& GetUniverse() const { return m_universe; }
 
@@ -574,6 +578,9 @@ namespace mmo
 		/// Ticks, expires and prunes the spell zones. Runs after the object update pass.
 		void UpdateSpellZones(GameTime now);
 
+		/// Casts the spells of the hazards players are standing in. Runs after the object update pass.
+		void UpdateHazards(GameTime now);
+
 		/// Casts a zone's trigger spell on every enemy of its caster standing inside it.
 		void TickSpellZone(const SpellZone& zone);
 
@@ -582,6 +589,12 @@ namespace mmo
 
 		/// Ground zones created by PersistentAreaAura spell effects.
 		SpellZoneSet m_spellZones;
+
+		/// Hazards of the map, see GetHazards.
+		HazardField m_hazards;
+
+		/// Time of the next check whether players stand in a hazard.
+		GameTime m_nextHazardCheck { 0 };
 
 		/// Active repeating OnTimer timers for instance-owned (map) triggers.
 		std::vector<std::unique_ptr<Countdown>> m_instanceTimers;

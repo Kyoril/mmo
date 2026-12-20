@@ -38,7 +38,7 @@
    "name": "fire",
    "query": {
     "assets": [
-     "Models/FalwynPlains/Props/Camp/SM_hc_CampFire_A.hmsh"
+     "Models/FalwynPlains/Props/Camp/Campfire.hwmo"
     ]
    },
    "count": [

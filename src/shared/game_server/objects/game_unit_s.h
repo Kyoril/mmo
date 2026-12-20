@@ -2058,6 +2058,11 @@ public:
 		/// @param now The time to settle up to. Times before the last settle are ignored.
 		void SettleRegeneration(GameTime now);
 
+		/// Stops health from regenerating until the given time, e.g. while the unit burns. Power is not
+		///	affected, and a later call never shortens a pause that already runs longer.
+		/// @param until The time at which health starts to regenerate again.
+		void PauseHealthRegeneration(GameTime until);
+
 		/// Checks whether settled health or power values are still waiting to be sent.
 		[[nodiscard]] bool HasUnsentRegeneration() const;
 
@@ -2247,6 +2252,9 @@ public:
 		AttackSwingEvent m_lastAttackSwingEvent = attack_swing_event::Unknown;
 		mutable Countdown m_regenCountdown;
 		GameTime m_lastManaUse = 0;
+
+		/// Time until which health does not regenerate (see PauseHealthRegeneration).
+		GameTime m_healthRegenPausedUntil = 0;
 
 		/// Whether regeneration runs (StartRegeneration / StopRegeneration): always for living
 		///	players, only in combat for creatures.

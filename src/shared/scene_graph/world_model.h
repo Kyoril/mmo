@@ -133,6 +133,17 @@ namespace mmo
 
         /// @brief Multiplier on this light's scattering into volumetric fog (0 = none).
         float fogScattering = 1.0f;
+
+        /// @brief How much of the light's strength flickers like a fire (0 = steady, 1 = all of it).
+        /// @details Stored in steps of 1/255 in what used to be a padding byte, so files written before
+        ///          it existed load as steady lights and older readers ignore it.
+        float flicker = 0.0f;
+
+        /// @brief The flicker as stored in files.
+        [[nodiscard]] uint8 GetFlickerByte() const { return static_cast<uint8>(std::clamp(flicker, 0.0f, 1.0f) * 255.0f + 0.5f); }
+
+        /// @brief Sets the flicker from its stored form.
+        void SetFlickerByte(const uint8 value) { flicker = static_cast<float>(value) / 255.0f; }
     };
 
     /// @brief Represents fog settings within a world model.

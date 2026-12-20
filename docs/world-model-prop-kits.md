@@ -69,7 +69,7 @@ entry and re-run the job. Top-level keys, all optional:
   ],
   "lights": [
     {"type": "omni", "color": "ffce8115", "position": [x, y, z], "intensity": 1.4, "range": 8.0,
-     "rotation": [w, x, y, z], "innerCone": 0, "outerCone": 0, "fogScattering": 0}
+     "rotation": [w, x, y, z], "innerCone": 0, "outerCone": 0, "fogScattering": 0, "flicker": 0}
   ],
   "assign": [
     {"world": "Development", "uniqueId": "4555430321098860313", "kits": ["Kits/Name.hkit"]}

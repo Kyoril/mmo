@@ -343,6 +343,118 @@ def fire_lick(width=128, height=256, variants=4, seed=11):
     return rgba
 
 
+def _advect(field, u, v, dt, xs, ys):
+    """Moves a field along a velocity field (MacCormack, which keeps the fine curls a plain lookup blurs away)."""
+    height, width = field.shape
+
+    def sample(values, px, py):
+        px = np.clip(px, 0.0, width - 1.001)
+        py = np.clip(py, 0.0, height - 1.001)
+        x0, y0 = px.astype(int), py.astype(int)
+        fx, fy = px - x0, py - y0
+        corners = (values[y0, x0], values[y0, x0 + 1], values[y0 + 1, x0], values[y0 + 1, x0 + 1])
+        mixed = (corners[0] * (1 - fx) + corners[1] * fx) * (1 - fy) + (corners[2] * (1 - fx) + corners[3] * fx) * fy
+        return mixed, np.minimum.reduce(corners), np.maximum.reduce(corners)
+
+    moved, low, high = sample(field, xs - u * dt, ys - v * dt)
+    back, _, _ = sample(moved, xs + u * dt, ys + v * dt)
+    return np.clip(moved + 0.5 * (field - back), low, high)
+
+
+def campfire(width=128, height=256, columns=8, rows=8, seed=5):
+    """A burning log fire as an 8x8 flipbook of 1:2 frames (use SPRITE_ANIMATE_OVER_LIFE over 2.7 s).
+
+    A small 2D gas simulation: a flickering row of hot spots heats the gas, buoyancy lifts it, swirls
+    tear it apart and it cools on the way up. That is where the holes, curls and torn-off tips come
+    from that a drawn lick lacks. The colour is baked in (pale core, orange body, red rim), so use it
+    with a near-white particle colour. Deterministic (fixed seed).
+    """
+    rng = np.random.default_rng(seed)
+    ys, xs = np.mgrid[0:height, 0:width].astype(float)   # y grows upwards here
+    u = np.zeros((height, width))
+    v = np.zeros((height, width))
+    heat = np.zeros((height, width))
+
+    # What the central differences below amount to, so that the projection removes exactly their divergence.
+    laplace = -(np.sin(2.0 * np.pi * np.fft.fftfreq(width))[None, :] ** 2
+                + np.sin(2.0 * np.pi * np.fft.fftfreq(height))[:, None] ** 2)
+    laplace[laplace > -1e-9] = -np.inf
+
+    # Hot spots between the logs: hotter in the middle, each one pulsing in its own rhythm.
+    spots = [(x, rng.uniform(8.0, 13.0), rng.uniform(0.9, 2.6), rng.uniform(0.0, 6.28))
+             for x in np.linspace(-34.0, 34.0, 7)]
+    dt, steps_per_frame, warmup = 1.0 / 72.0, 3, 220
+    frames = []
+    for step in range(warmup + columns * rows * steps_per_frame):
+        time = step * dt
+        for x, radius, speed, phase in spots:
+            power = (1.0 - (abs(x) / 52.0) ** 2) * (0.62 + 0.38 * np.sin(6.28 * speed * time + phase))
+            cx = width / 2 + x + 4.0 * np.sin(2.1 * time + phase)
+            blob = np.exp(-(((xs - cx) / radius) ** 2 + ((ys - 14.0 - 5.0 * np.sin(3.7 * time + x)) / 13.0) ** 2))
+            heat = np.maximum(heat, blob * power * 1.25)
+
+        # Buoyancy, a pull towards the middle (the fire draws in air) and swirl reinforcement.
+        v += dt * 520.0 * heat
+        u -= dt * 3.2 * (xs - width / 2) * np.clip(ys / height, 0.1, 0.6)
+        curl = np.gradient(v, axis=1) - np.gradient(u, axis=0)
+        gy, gx = np.gradient(np.abs(curl))
+        length = np.sqrt(gx * gx + gy * gy) + 1e-3
+        u += dt * 4.5 * (gy / length) * curl
+        v -= dt * 4.5 * (gx / length) * curl
+        u *= 0.97
+        v *= 0.97
+
+        divergence = 0.5 * (np.roll(u, -1, 1) - np.roll(u, 1, 1) + np.roll(v, -1, 0) - np.roll(v, 1, 0))
+        pressure = np.real(np.fft.ifft2(np.fft.fft2(divergence) / laplace))
+        u -= 0.5 * (np.roll(pressure, -1, 1) - np.roll(pressure, 1, 1))
+        v -= 0.5 * (np.roll(pressure, -1, 0) - np.roll(pressure, 1, 0))
+        v[0:2] = 0.0
+
+        # The draught carries everything upwards, which keeps the tongues upright instead of letting
+        # them curl into mushrooms; the gusts make them flicker sideways.
+        draught = v + 150.0
+        sway = u + 26.0 * np.sin(ys / 17.0 - 9.0 * time) * (ys / height) + 16.0 * np.sin(ys / 8.0 - 15.0 * time + xs / 21.0)
+        u, v, heat = (_advect(f, sway, draught, dt, xs, ys) for f in (u, v, heat))
+        heat = np.clip(heat - dt * (0.66 + 1.2 * (ys / height) + 1.2 * (np.abs(xs - width / 2) / (width / 2)) ** 2), 0.0, None)
+        heat[-6:] = 0.0
+
+        if step >= warmup and (step - warmup) % steps_per_frame == steps_per_frame - 1:
+            frames.append(heat[::-1].copy())
+
+    sheet = np.concatenate([np.concatenate(frames[r * columns:(r + 1) * columns], axis=1) for r in range(rows)], axis=0)
+    margin_x = np.abs((np.arange(width * columns) % width + 0.5) / width * 2.0 - 1.0)
+    margin_y = (np.arange(height * rows) % height + 0.5) / height
+    fade = (1.0 - _smooth(0.82, 0.98, margin_x))[None, :] \
+        * (_smooth(0.0, 0.12, margin_y) * (1.0 - _smooth(0.86, 0.97, margin_y)))[:, None]
+
+    stops = np.array([0.0, 0.16, 0.34, 0.58, 0.85])
+    ramp = np.array([(0.80, 0.16, 0.03), (0.96, 0.32, 0.05), (1.0, 0.56, 0.12), (1.0, 0.82, 0.36), (1.0, 0.97, 0.78)])
+    rgba = np.empty(sheet.shape + (4,))
+    for channel in range(3):
+        # Particles come out darker and redder in game than their texture; lift the colour to match.
+        rgba[..., channel] = np.interp(sheet, stops, ramp[:, channel]) ** 0.55
+    rgba[..., 3] = _smooth(0.02, 0.48, sheet) * fade
+    return rgba
+
+
+def smoke_puffs(size=256, seed=23):
+    """Four lumpy smoke puffs in a 2x2 sheet (use SPRITE_RANDOM_STATIC): billows with shaded undersides."""
+    rng = np.random.default_rng(seed)
+    cells = []
+    for _ in range(4):
+        xx, yy = _axes(size, size)
+        warp_x = _fbm(rng, size, size, 3, 3) - 0.5
+        warp_y = _fbm(rng, size, size, 3, 3) - 0.5
+        detail = _fbm(rng, size, size, 5, 4)
+        r = np.sqrt((xx + 0.7 * warp_x) ** 2 + (yy + 0.7 * warp_y) ** 2)
+        body = np.clip(1.0 - r / 0.82, 0.0, 1.0) ** 0.8
+        alpha = np.clip(body * (0.25 + 1.5 * detail) - 0.12, 0.0, 1.0)
+        alpha *= 1.0 - _smooth(0.78, 0.97, np.sqrt(xx * xx + yy * yy))
+        shade = np.clip(0.72 + 0.5 * (detail - 0.5) - 0.14 * yy, 0.0, 1.0) ** 0.5
+        cells.append(np.dstack([shade, shade, shade, alpha]))
+    return np.concatenate([np.concatenate(cells[:2], axis=1), np.concatenate(cells[2:], axis=1)], axis=0)
+
+
 def crosshair(size=256):
     """Hunter's mark: a broken ring with four inward-pointing ticks and a centre dot.
 
@@ -516,6 +628,8 @@ SPRITES = {
     "T_Particle_VoidSigil": void_sigil,
     "T_Particle_FireLick": fire_lick,
     "T_Particle_Sweep": sweep,
+    "T_Particle_Campfire": campfire,
+    "T_Particle_SmokePuffs": smoke_puffs,
 }
 
 
@@ -536,6 +650,8 @@ MATERIALS = {
     "Particle_VoidSigil": "T_Particle_VoidSigil",
     "Particle_FireLick": "T_Particle_FireLick",
     "Particle_Sweep": "T_Particle_Sweep",
+    "Particle_Campfire": "T_Particle_Campfire",
+    "Particle_SmokePuffs": "T_Particle_SmokePuffs",
 }
 
 

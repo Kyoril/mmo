@@ -111,6 +111,9 @@ namespace mmo
 		float strength = 0.0f;
 	};
 
+	/// Whether a position lies inside a volume, whatever its strength.
+	[[nodiscard]] bool IsInsideVolume(const UpdraftVolume& volume, const Vector3& position);
+
 	/// Gets the strongest updraft containing the position, or 0 if there is none (strength <= 0 means no updraft).
 	float GetUpdraftStrength(const std::vector<UpdraftVolume>& volumes, const Vector3& position);
 
