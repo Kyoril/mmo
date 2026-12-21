@@ -162,7 +162,7 @@ A new component on the realm keeps every shard of persistent maps: shard id (the
 The operator provides a fixed pool of nodes, as today. **(user)** Each node reports when it connects:
 
 - which maps it may host (`hostedMaps`, exists);
-- how many players it can carry over all its instances (`playerCapacity`, new, default 400; a **(call)**
+- how many players it can carry over all its instances (`playerCapacity`, default 400; the node already reads an unused `playerManager.maxCount` that can serve; a **(call)**
   placeholder until measured like the shard limits).
 
 The realm decides where a new shard starts, on the same node again or on another. **(user)** Among
