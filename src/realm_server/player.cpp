@@ -3,7 +3,7 @@
 #include "player.h"
 #include "character_name.h"
 #include "character_order.h"
-#include "character_spell_cache.h"
+#include "character_snapshot.h"
 #include "character_start.h"
 #include "player_manager.h"
 #include "world_manager.h"
@@ -2797,24 +2797,12 @@ namespace mmo
 		world->NotifyPlayerGuildChanged(m_characterData->characterId, guildId);
 	}
 
-	void Player::NotifyCharacterUpdate(uint32 mapId, InstanceId instanceId, const GamePlayerS &character)
+	void Player::NotifyCharacterUpdate(uint32 mapId, InstanceId instanceId, const GamePlayerS &character, const uint32 timePlayed)
 	{
 		const uint8 previousLevel = m_characterData->level;
 
 		m_characterData->mapId = mapId;
 		m_characterData->instanceId = instanceId;
-		m_characterData->level = static_cast<uint8>(character.GetLevel());
-		m_characterData->xp = character.Get<uint32>(object_fields::Xp);
-		m_characterData->hp = character.GetHealth();
-		m_characterData->maxHp = character.GetMaxHealth();
-		m_characterData->mana = character.Get<uint32>(object_fields::Mana);
-		m_characterData->maxMana = character.Get<uint32>(object_fields::MaxMana);
-		m_characterData->rage = character.Get<uint32>(object_fields::Rage);
-		m_characterData->maxRage = character.Get<uint32>(object_fields::MaxRage);
-		m_characterData->energy = character.Get<uint32>(object_fields::Energy);
-		m_characterData->maxEnergy = character.Get<uint32>(object_fields::MaxEnergy);
-		m_characterData->money = character.Get<uint32>(object_fields::Money);
-
 		// Sync the active class id and the full per-class data set (levels, talents, attribute
 		// spending) from the character object so class switches made on the world node are persisted.
 		const uint32 newActiveClassId = character.Get<uint32>(object_fields::Class);
@@ -2827,8 +2815,7 @@ namespace mmo
 			previousClassIds.insert(classData.classId);
 		}
 
-		m_characterData->knownClasses = character.GetKnownClasses();
-		m_characterData->tradeSkills = character.GetTradeSkills().GetAll();
+		ApplyCharacterSnapshot(*m_characterData, character, timePlayed);
 
 		// Seed a default action bar for every class that just became known (its class-change spell was
 		// learned, or it was switched into for the first time), mirroring character creation. This is
@@ -2846,22 +2833,7 @@ namespace mmo
 		// previous class's bar and load (and send to the client) the new class's bar.
 		SwitchActionBarClass(newActiveClassId);
 
-		m_characterData->spellIds = CollectCachedSpellIds(character);
-
-		m_characterData->position = character.GetPosition();
-		m_characterData->facing = character.GetFacing();
-		m_characterData->bindMap = character.GetBindMap();
-		m_characterData->bindPosition = character.GetBindPosition();
-		m_characterData->bindFacing = character.GetBindFacing();
-
-		// Cache current inventory snapshot for the next world node (items are also persisted separately)
-		m_characterData->items = character.GetInventory().GetItemData();
-
 		m_characterData->isGameMaster = (m_gmLevel > 0);
-
-		// Carry persisted auras and cooldowns so a subsequent world-node transfer restores them.
-		m_characterData->auras = character.GetDeserializedAuras();
-		m_characterData->cooldowns = character.GetDeserializedCooldowns();
 
 		if (previousLevel != m_characterData->level)
 		{
@@ -3456,15 +3428,11 @@ namespace mmo
 
 	void Player::OnWorldTransferAborted(const game::TransferAbortReason reason)
 	{
-		ELOG("World transfer aborted: " << reason);
+		ELOG("World transfer to map " << m_transferMap << " aborted: " << reason);
 
-		m_connection->sendSinglePacket([this, reason](game::OutgoingPacket &outPacket)
-									   {
-				outPacket.Start(game::realm_client_packet::TransferAborted);
-				outPacket
-					<< io::write<uint32>(m_transferMap)
-					<< io::write<uint8>(reason);
-				outPacket.Finish(); });
+		// The character is on no world node any more and the client shows a loading screen, so the
+		// only way on is the character selection.
+		ReturnToCharacterSelection(game::player_login_response::NoWorldServer);
 	}
 
 	void Player::OnWorldLeft(const std::shared_ptr<World> &world, auth::WorldLeftReason reason)
@@ -3667,7 +3635,15 @@ namespace mmo
 
 	void Player::OnWorldDestroyed(World &world)
 	{
+		ReturnToCharacterSelection(game::player_login_response::NoWorldServer);
+	}
+
+	void Player::ReturnToCharacterSelection(const game::player_login_response::Type reason)
+	{
 		EnableProxyPackets(false);
+
+		// A transfer may be waiting for the client to acknowledge the new map.
+		m_newWorldAckHandler.Clear();
 		m_world.reset();
 		NotifyWorldNodeChanged(nullptr);
 
@@ -3693,11 +3669,11 @@ namespace mmo
 
 		EnableEnterWorldPacket(true);
 
-		// Keep the realm connection alive and tell the client the world server went down
-		m_connection->sendSinglePacket([](game::OutgoingPacket& outPacket)
+		// Keep the realm connection alive and tell the client why it is out of the world
+		m_connection->sendSinglePacket([reason](game::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(game::realm_client_packet::EnterWorldFailed);
-			outPacket << io::write<uint8>(game::player_login_response::NoWorldServer);
+			outPacket << io::write<uint8>(reason);
 			outPacket.Finish();
 		});
 	}

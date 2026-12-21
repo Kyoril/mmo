@@ -63,6 +63,9 @@ namespace mmo
 
 	void World::Destroy()
 	{
+		// The manager holds the last reference in most cases and drops it below.
+		const std::shared_ptr<World> keepAlive = shared_from_this();
+
 		destroyed(*this);
 
 		m_connection->resetListener();
@@ -73,6 +76,13 @@ namespace mmo
 		m_connection->close();
 
 		m_manager.WorldDisconnected(*this);
+
+		// Characters on their way to this node would wait on the loading screen forever. Last, so a
+		// retry cannot pick this node again.
+		if (const size_t failed = m_joinCallbacks.FailAll(); failed > 0)
+		{
+			WLOG("World node " << m_worldName << " was lost while " << failed << " characters were joining it");
+		}
 	}
 
 	void World::connectionLost()
@@ -816,7 +826,7 @@ namespace mmo
 		Player* playerConnection = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
 		if (playerConnection)
 		{
-			playerConnection->NotifyCharacterUpdate(mapId, instanceId, player);
+			playerConnection->NotifyCharacterUpdate(mapId, instanceId, player, timePlayed);
 		}
 
 		// Build the per-class data set to persist. NotifyCharacterUpdate (above) has merged the live

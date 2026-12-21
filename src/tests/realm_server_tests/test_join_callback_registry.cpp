@@ -79,3 +79,39 @@ TEST_CASE("An empty callback is not registered", "[join_callback]")
 
 	CHECK_FALSE(registry.Consume(characterGuid, InstanceId(), true));
 }
+
+TEST_CASE("FailAll answers every pending join once", "[join_callback]")
+{
+	// The world node is gone: nobody else will ever answer these requests.
+	JoinCallbackRegistry registry;
+	int failures = 0;
+	const auto countFailure = [&](InstanceId, const bool success)
+	{
+		if (!success)
+		{
+			++failures;
+		}
+	};
+	registry.Register(1, countFailure);
+	registry.Register(2, countFailure);
+
+	CHECK(registry.FailAll() == 2);
+	CHECK(failures == 2);
+	CHECK(registry.FailAll() == 0);
+	CHECK(failures == 2);
+}
+
+TEST_CASE("A callback may register a new join during FailAll", "[join_callback]")
+{
+	JoinCallbackRegistry registry;
+	int retryAnswers = 0;
+	registry.Register(characterGuid, [&](InstanceId, bool)
+	{
+		registry.Register(characterGuid, [&](InstanceId, bool) { ++retryAnswers; });
+	});
+
+	CHECK(registry.FailAll() == 1);
+	CHECK(retryAnswers == 0);
+	CHECK(registry.Consume(characterGuid, InstanceId(), true));
+	CHECK(retryAnswers == 1);
+}

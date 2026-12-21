@@ -190,7 +190,7 @@ namespace mmo
 		void SendMailNotify();
 
 		/// Notifies the client about a character update from a world node.
-		void NotifyCharacterUpdate(uint32 mapId, InstanceId instanceId, const GamePlayerS &character);
+		void NotifyCharacterUpdate(uint32 mapId, InstanceId instanceId, const GamePlayerS &character, uint32 timePlayed);
 
 		/// Resolves the correct instance id for a given map, considering dungeon bindings and group state.
 		/// @param mapId The target map id.
@@ -301,6 +301,11 @@ namespace mmo
 		void OnCharacterData(std::optional<CharacterData> characterData);
 
 		void OnWorldDestroyed(World &world);
+
+		/// Takes the character out of the game on the realm side and sends the client back to its
+		/// character list. For a character that is on no world node any more and cannot get onto one.
+		/// @param reason Tells the client why.
+		void ReturnToCharacterSelection(game::player_login_response::Type reason);
 
 		void NotifyWorldNodeChanged(World *worldNode);
 
