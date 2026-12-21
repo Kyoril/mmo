@@ -602,6 +602,10 @@ namespace mmo
 				/// Payload: uint8-length string with the shard id or a unique start of it.
 				GmShardGoto,
 
+				/// The player no longer wants to wait for a place in the world (see LoginQueueStatus).
+				/// Handled by the realm. No payload.
+				LeaveLoginQueue,
+
 				/// Counter constant
 				Count_,
 			};
@@ -1074,6 +1078,15 @@ namespace mmo
 
 				/// Answer to GmShardList. Payload: see game/shard_list.h.
 				GmShardListResult,
+
+				/// Answer to EnterWorld if the world is full, and sent again when the position changes.
+				/// The character is not in the world; the client may enter with any character meanwhile,
+				/// which gives up the position of this one. Payload: uint32 position, starting at 1.
+				LoginQueueStatus,
+
+				/// A place is held for the waiting character. The client answers with EnterWorld for the
+				/// same character. No payload.
+				LoginQueueReady,
 
 				/// Counter constant
 				Count_,

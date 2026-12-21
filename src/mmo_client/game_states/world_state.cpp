@@ -517,6 +517,7 @@ namespace mmo
 
 		m_realmConnections += {
 			m_realmConnector.EnterWorldFailed.connect(*this, &WorldState::OnEnterWorldFailed),
+			m_realmConnector.LoginQueueStatus.connect(*this, &WorldState::OnLoginQueueStatus),
 			m_realmConnector.Disconnected.connect(*this, &WorldState::OnRealmDisconnected)};
 
 		const auto *selectedCharacter = m_charSelect.GetCharacterView(m_charSelect.GetSelectedCharacter());
@@ -2726,6 +2727,13 @@ namespace mmo
 	void WorldState::OnEnterWorldFailed(game::player_login_response::Type error)
 	{
 		LoginState::s_returnReason = LoginReturnReason::EnterWorldFailed;
+		GameStateMgr::Get().SetGameState(LoginState::Name);
+	}
+
+	void WorldState::OnLoginQueueStatus(const uint32 position)
+	{
+		LoginState::s_returnReason = LoginReturnReason::Queued;
+		LoginState::s_queuePosition = position;
 		GameStateMgr::Get().SetGameState(LoginState::Name);
 	}
 

@@ -40,6 +40,10 @@ namespace mmo
 		signal<void()> Disconnected;
 		/// Signal that is fired when the client failed to enter a world with a specific error reason.
 		signal<void(game::player_login_response::Type)> EnterWorldFailed;
+		/// Signal that is fired when the world is full and the character waits, and when it moved up.
+		signal<void(uint32 position)> LoginQueueStatus;
+		/// Signal that is fired when a place is held for the waiting character.
+		signal<void()> LoginQueueReady;
 
 		signal<void(uint32, Vector3, float)> VerifyNewWorld;
 
@@ -75,6 +79,10 @@ namespace mmo
 		/// character screen). While set, the closing session does not fire Disconnected.
 		std::optional<RealmData> m_pendingRealm;
 
+		/// The character last sent into the world, or 0 if the player left the queue since. Answers
+		/// about the queue that were on their way then are ignored.
+		uint64 m_enteringCharacter = 0;
+
 		/// Reason the realm gave for terminating this session, if any. Cleared on each new connect.
 		std::optional<auth::SessionKickReason> m_kickReason;
 
@@ -108,6 +116,10 @@ namespace mmo
 		/// Handles the EnterWorldFailed packet from the realm server.
 		///	@param packet The packet to parse.
 		PacketParseResult OnEnterWorldFailed(game::IncomingPacket& packet);
+
+		PacketParseResult OnLoginQueueStatus(game::IncomingPacket& packet);
+
+		PacketParseResult OnLoginQueueReady(game::IncomingPacket& packet);
 
 		/// Handles the RealmConfig packet that carries disabled race and class IDs.
 		///	@param packet The packet to parse.
@@ -238,6 +250,12 @@ namespace mmo
 
 		/// Sends an enter world request using the given character.
 		void EnterWorld(const CharacterView& character);
+
+		/// Gets the guid of the character that waits for a place in the world.
+		[[nodiscard]] uint64 GetQueuedCharacter() const { return m_enteringCharacter; }
+
+		/// Gives up the position in the login queue.
+		void LeaveLoginQueue();
 
 		/// Sends the command to create a new character to the realm.
 		void CreateCharacter(const std::string& name, uint8 race, uint8 characterClass, uint8 characterGender, const AvatarConfiguration& customization);

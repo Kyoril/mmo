@@ -589,6 +589,8 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::CharEnum, *this, &BotRealmConnector::OnCharEnum);
 		RegisterPacketHandler(game::realm_client_packet::LoginVerifyWorld, *this, &BotRealmConnector::OnLoginVerifyWorld);
 		RegisterPacketHandler(game::realm_client_packet::EnterWorldFailed, *this, &BotRealmConnector::OnEnterWorldFailed);
+		RegisterPacketHandler(game::realm_client_packet::LoginQueueStatus, *this, &BotRealmConnector::OnLoginQueueStatus);
+		RegisterPacketHandler(game::realm_client_packet::LoginQueueReady, *this, &BotRealmConnector::OnLoginQueueReady);
 		RegisterPacketHandler(game::realm_client_packet::TimeSyncRequest, *this, &BotRealmConnector::OnTimeSyncRequest);
 		RegisterPacketHandler(game::realm_client_packet::TransferPending, *this, &BotRealmConnector::OnTransferPending);
 		RegisterPacketHandler(game::realm_client_packet::NewWorld, *this, &BotRealmConnector::OnNewWorld);
@@ -1085,6 +1087,24 @@ namespace mmo
 		ELOG("Failed to enter world: " << response);
 		EnterWorldFailed(response);
 
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnLoginQueueStatus(game::IncomingPacket& packet)
+	{
+		uint32 position = 0;
+		if (!(packet >> io::read<uint32>(position)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		LoginQueueStatus(position);
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnLoginQueueReady(game::IncomingPacket& packet)
+	{
+		LoginQueueReady();
 		return PacketParseResult::Pass;
 	}
 

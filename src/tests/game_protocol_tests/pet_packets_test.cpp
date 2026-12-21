@@ -267,7 +267,8 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(client_realm_packet::SortInventory == client_realm_packet::MoveStopGlide + 1);
 	CHECK(client_realm_packet::GmShardList == client_realm_packet::SortInventory + 1);
 	CHECK(client_realm_packet::GmShardGoto == client_realm_packet::GmShardList + 1);
-	CHECK(client_realm_packet::Count_ == client_realm_packet::GmShardGoto + 1);
+	CHECK(client_realm_packet::LeaveLoginQueue == client_realm_packet::GmShardGoto + 1);
+	CHECK(client_realm_packet::Count_ == client_realm_packet::LeaveLoginQueue + 1);
 	CHECK(realm_client_packet::CutsceneStart == realm_client_packet::GuildMemberPositions + 1);
 	CHECK(realm_client_packet::CutsceneEnd == realm_client_packet::CutsceneStart + 1);
 	CHECK(realm_client_packet::MoveStartGlide == realm_client_packet::CutsceneEnd + 1);
@@ -275,7 +276,9 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(realm_client_packet::ForceStopGlide == realm_client_packet::MoveStopGlide + 1);
 	CHECK(realm_client_packet::WorldNotice == realm_client_packet::ForceStopGlide + 1);
 	CHECK(realm_client_packet::GmShardListResult == realm_client_packet::WorldNotice + 1);
-	CHECK(realm_client_packet::Count_ == realm_client_packet::GmShardListResult + 1);
+	CHECK(realm_client_packet::LoginQueueStatus == realm_client_packet::GmShardListResult + 1);
+	CHECK(realm_client_packet::LoginQueueReady == realm_client_packet::LoginQueueStatus + 1);
+	CHECK(realm_client_packet::Count_ == realm_client_packet::LoginQueueReady + 1);
 
 	// The pet opcodes arrived with version 35; later bumps must not fail this test.
 	CHECK(ProtocolVersion >= 0x23);

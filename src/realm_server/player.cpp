@@ -146,6 +146,7 @@ namespace mmo
 			joiningWorld->Leave(m_characterData->characterId, auth::world_left_reason::Disconnect);
 		}
 
+		LeaveLoginQueue();
 		if (m_characterData)
 		{
 			m_shardService.CancelQueue(m_characterData->characterId);
@@ -421,6 +422,12 @@ namespace mmo
 		}
 
 		ILOG("Client wants to enter the world with character 0x" << std::hex << guid << "...");
+
+		// The waiting character keeps its position and uses the place held for it.
+		if (guid != m_queuedCharacterGuid)
+		{
+			LeaveLoginQueue();
+		}
 
 		// A player who comes back quickly can be here before their previous world node saved the
 		// character. If that node hangs, give up at some point instead of waiting forever.
@@ -2989,6 +2996,7 @@ namespace mmo
 		RegisterPacketHandler(game::client_realm_packet::DeleteChar, *this, &Player::OnDeleteChar);
 		RegisterPacketHandler(game::client_realm_packet::SetCharacterOrder, *this, &Player::OnSetCharacterOrder);
 		RegisterPacketHandler(game::client_realm_packet::EnterWorld, *this, &Player::OnEnterWorld);
+		RegisterPacketHandler(game::client_realm_packet::LeaveLoginQueue, *this, &Player::OnLeaveLoginQueue);
 	}
 
 	void Player::SendProxyPacket(uint16 packetId, const std::vector<char> &buffer)
@@ -3433,6 +3441,7 @@ namespace mmo
 	void Player::OnWorldJoinFailed(const game::player_login_response::Type response)
 	{
 		ELOG("World join failed");
+		LeaveLoginQueue();
 		if (m_characterData)
 		{
 			m_shardService.CancelQueue(m_characterData->characterId);
@@ -3701,6 +3710,10 @@ namespace mmo
 			{
 				strongThis->JoinWorldNode(*placement, true);
 			}
+			else if (const auto* queued = std::get_if<Queued>(&result))
+			{
+				strongThis->WaitInLoginQueue(queued->position);
+			}
 			else
 			{
 				strongThis->OnEnterMapFailed(true);
@@ -3716,6 +3729,11 @@ namespace mmo
 			OnJoinRefused(login);
 			return;
 		}
+
+		// It has its place now, so it no longer waits.
+		m_queuedCharacterGuid = 0;
+		m_queuePositionChanged.disconnect();
+		m_queuePlaceReady.disconnect();
 
 		m_worldNotice.reset();
 		if (placement.groupRulePaused)
@@ -3779,6 +3797,68 @@ namespace mmo
 		// A visitor stays a visitor of that dungeon. A shard is chosen anew.
 		const bool isVisitor = m_joinedByInstanceOverride && IsDungeonMap(m_characterData->mapId);
 		EnterMap(login, isVisitor ? std::optional(m_characterData->instanceId) : std::nullopt);
+	}
+
+	void Player::WaitInLoginQueue(const uint32 position)
+	{
+		ASSERT(m_characterData);
+
+		// The character is loaded again when it enters: other parts of the realm may change it while
+		// it waits, as they do with every character that is offline.
+		m_queuedCharacterGuid = m_characterData->characterId;
+		m_characterData.reset();
+		m_group.reset();
+		EnableEnterWorldPacket(true);
+
+		m_queuePositionChanged = m_shardService.queuePositionChanged.connect([this](const uint64 characterGuid, const uint32 newPosition)
+		{
+			if (characterGuid == m_queuedCharacterGuid)
+			{
+				SendLoginQueueStatus(newPosition);
+			}
+		});
+		m_queuePlaceReady = m_shardService.queuePlaceReady.connect([this](const uint64 characterGuid)
+		{
+			if (characterGuid == m_queuedCharacterGuid)
+			{
+				SendPacket([](game::OutgoingPacket& packet)
+				{
+					packet.Start(game::realm_client_packet::LoginQueueReady);
+					packet.Finish();
+				});
+			}
+		});
+
+		SendLoginQueueStatus(position);
+	}
+
+	void Player::SendLoginQueueStatus(const uint32 position)
+	{
+		SendPacket([position](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::LoginQueueStatus);
+			packet << io::write<uint32>(position);
+			packet.Finish();
+		});
+	}
+
+	void Player::LeaveLoginQueue()
+	{
+		if (m_queuedCharacterGuid == 0)
+		{
+			return;
+		}
+
+		const uint64 characterGuid = std::exchange(m_queuedCharacterGuid, 0);
+		m_queuePositionChanged.disconnect();
+		m_queuePlaceReady.disconnect();
+		m_shardService.CancelQueue(characterGuid);
+	}
+
+	PacketParseResult Player::OnLeaveLoginQueue(game::IncomingPacket &packet)
+	{
+		LeaveLoginQueue();
+		return PacketParseResult::Pass;
 	}
 
 	void Player::SendWorldNotice()

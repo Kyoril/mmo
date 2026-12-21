@@ -157,6 +157,12 @@ namespace mmo
 		/// @brief Emitted when the connection to the realm server could not be established.
 		signal<void()> ConnectFailed;
 		signal<void(game::player_login_response::Type)> EnterWorldFailed;
+
+		/// Fired when the world is full and the character waits, and when it moved up in the queue.
+		signal<void(uint32 position)> LoginQueueStatus;
+
+		/// Fired when a place is held for the waiting character. EnterWorld takes it.
+		signal<void()> LoginQueueReady;
 		signal<void(uint32, Vector3, float)> VerifyNewWorld;
 		/// @brief Emitted after the server teleported the bot within its map and the teleport was
 		///        acknowledged. The bot now falls at the new position (GetMovementInfo).
@@ -1152,6 +1158,8 @@ namespace mmo
 		PacketParseResult OnLoginVerifyWorld(game::IncomingPacket& packet);
 
 		PacketParseResult OnEnterWorldFailed(game::IncomingPacket& packet);
+		PacketParseResult OnLoginQueueStatus(game::IncomingPacket& packet);
+		PacketParseResult OnLoginQueueReady(game::IncomingPacket& packet);
 
 		PacketParseResult OnTimeSyncRequest(game::IncomingPacket& packet);
 

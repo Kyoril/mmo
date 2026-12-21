@@ -317,6 +317,14 @@ namespace mmo
 		/// The world node did not take the character. Tries another place once, then gives up.
 		void OnJoinRefused(bool login);
 
+		/// The world is full: forgets the character until there is a place and tells the client to wait.
+		void WaitInLoginQueue(uint32 position);
+
+		void SendLoginQueueStatus(uint32 position);
+
+		/// Gives up the position in the login queue or the place held for the waiting character.
+		void LeaveLoginQueue();
+
 		/// Tells the client once why it was not placed with its group, if that is so.
 		void SendWorldNotice();
 
@@ -562,6 +570,13 @@ namespace mmo
 
 		std::optional<CharacterData> m_characterData;
 		scoped_connection m_worldDestroyed;
+
+		/// The character that waits in the login queue, or 0.
+		uint64 m_queuedCharacterGuid = 0;
+
+		scoped_connection m_queuePositionChanged;
+
+		scoped_connection m_queuePlaceReady;
 		PacketHandlerHandleContainer m_newWorldAckHandler;
 
 		IdGenerator<uint64> m_callbackIdGenerator;
@@ -667,6 +682,8 @@ namespace mmo
 		PacketParseResult OnGmShardList(game::IncomingPacket &packet);
 
 		PacketParseResult OnGmShardGoto(game::IncomingPacket &packet);
+
+		PacketParseResult OnLeaveLoginQueue(game::IncomingPacket &packet);
 
 		// Chat channel packet handlers
 		PacketParseResult OnChannelJoin(game::IncomingPacket &packet);

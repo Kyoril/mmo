@@ -356,6 +356,9 @@ namespace mmo
 
 		void OnEnterWorldFailed(game::player_login_response::Type error);
 
+		/// The world is full: the player waits on the character screen.
+		void OnLoginQueueStatus(uint32 position);
+
 		void RegisterGameplayCommands();
 
 		void RemoveGameplayCommands();

@@ -139,6 +139,20 @@ namespace mmo
 		m_selectedCharacter = index;
 	}
 
+	bool CharSelect::SelectCharacterByGuid(const uint64 guid)
+	{
+		EnsureOrder();
+
+		const auto it = std::find(m_order.begin(), m_order.end(), guid);
+		if (it == m_order.end())
+		{
+			return false;
+		}
+
+		m_selectedCharacter = static_cast<int32>(it - m_order.begin());
+		return true;
+	}
+
 	int32 CharSelect::GetNumCharacters() const
 	{
 		return static_cast<int32>(m_realmConnector.GetCharacterViews().size());

@@ -167,6 +167,8 @@ namespace mmo
 			RegisterPacketHandler(game::realm_client_packet::CharEnum, *this, &RealmConnector::OnCharEnum);
 			RegisterPacketHandler(game::realm_client_packet::LoginVerifyWorld, *this, &RealmConnector::OnLoginVerifyWorld);
 			RegisterPacketHandler(game::realm_client_packet::EnterWorldFailed, *this, &RealmConnector::OnEnterWorldFailed);
+			RegisterPacketHandler(game::realm_client_packet::LoginQueueStatus, *this, &RealmConnector::OnLoginQueueStatus);
+			RegisterPacketHandler(game::realm_client_packet::LoginQueueReady, *this, &RealmConnector::OnLoginQueueReady);
 			RegisterPacketHandler(game::realm_client_packet::RealmConfig, *this, &RealmConnector::OnRealmConfig);
 
 			// And now, we ask for the character list
@@ -247,6 +249,30 @@ namespace mmo
 		ELOG("Failed to enter world: " << response);
 		EnterWorldFailed(response);
 
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnLoginQueueStatus(game::IncomingPacket& packet)
+	{
+		uint32 position = 0;
+		if (!(packet >> io::read<uint32>(position)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (m_enteringCharacter != 0)
+		{
+			LoginQueueStatus(position);
+		}
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnLoginQueueReady(game::IncomingPacket& packet)
+	{
+		if (m_enteringCharacter != 0)
+		{
+			LoginQueueReady();
+		}
 		return PacketParseResult::Pass;
 	}
 
@@ -452,11 +478,21 @@ namespace mmo
 	void RealmConnector::EnterWorld(const CharacterView & character)
 	{
 		const uint64 guid = character.GetGuid();
-		
+		m_enteringCharacter = guid;
+
 		sendSinglePacket([guid](game::OutgoingPacket& packet) {
 			packet.Start(game::client_realm_packet::EnterWorld);
 			packet
 				<< io::write<uint64>(guid);
+			packet.Finish();
+		});
+	}
+
+	void RealmConnector::LeaveLoginQueue()
+	{
+		m_enteringCharacter = 0;
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::LeaveLoginQueue);
 			packet.Finish();
 		});
 	}
