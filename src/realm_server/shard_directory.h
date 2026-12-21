@@ -1,0 +1,173 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#pragma once
+
+#include "shard_assignment.h"
+
+#include "base/non_copyable.h"
+#include "base/localization.h"
+
+#include <functional>
+#include <map>
+#include <optional>
+#include <set>
+#include <vector>
+
+namespace mmo
+{
+	/// One shard as the realm knows it.
+	struct ShardInfo
+	{
+		InstanceId id;
+		MapId mapId = 0;
+		NodeId node = 0;
+		ShardState state = ShardState::Creating;
+
+		/// Places taken, reservations included.
+		uint32 players = 0;
+
+		/// Players inside per client language.
+		std::map<LocaleIndex, uint32> languages;
+
+		/// When the last player left, or when the shard was created. Only meaningful while empty.
+		GameTime emptySince = 0;
+	};
+
+	/// How a player is related to another one.
+	enum class SocialRelation : uint8
+	{
+		None,
+		GuildMate,
+		Friend
+	};
+
+	typedef std::function<SocialRelation(uint64 characterGuid, uint64 otherGuid)> RelationLookup;
+
+	/// Knows every world node, every shard and who holds a place where.
+	///
+	/// Places are counted from the assignments and not from what the nodes report: between a decision
+	/// and the arrival of the player, a report would show places as free which are not.
+	///
+	/// Has no clock and no connection to anything. Used on the io thread only.
+	class ShardDirectory final : public NonCopyable
+	{
+	public:
+		/// Shard changes on one map after which the group rule pauses for a character.
+		static constexpr size_t MaxShardChanges = 3;
+
+		/// The time these changes have to happen in.
+		static constexpr GameTime ShardChangeWindow = constants::OneMinute * 30;
+
+	public:
+		/// Adds a world node or updates what it hosts.
+		void SetNode(NodeId node, std::vector<MapId> hostedMaps, uint32 playerCapacity);
+
+		/// Sets how many instances, dungeons included, a node runs.
+		void SetInstanceCount(NodeId node, uint32 instances);
+
+		/// Forgets a node with its shards and everybody on it.
+		/// @returns The shards that are gone.
+		std::vector<InstanceId> RemoveNode(NodeId node);
+
+		/// Adds a shard with a new random id in state Creating.
+		InstanceId AddShard(MapId mapId, NodeId node, GameTime now);
+
+		void MarkOpen(InstanceId id);
+
+		/// Stops a shard from attracting players, so that it closes once it is empty.
+		/// @returns false if there is no such shard.
+		bool SetDraining(InstanceId id);
+
+		/// Forgets a shard, its places and reservations, and that anybody was in it.
+		void RemoveShard(InstanceId id);
+
+		/// Gives a character a place in a shard. Replaces its previous place and uses up its
+		/// reservation, wherever that was.
+		void Enter(uint64 characterGuid, InstanceId shard, LocaleIndex locale, GameTime now);
+
+		/// Gives a character a place in a dungeon instance, which counts for the node only.
+		void EnterDungeon(uint64 characterGuid, NodeId node, GameTime now);
+
+		/// Frees the place of a character. The shard is remembered as its last one.
+		void Leave(uint64 characterGuid, GameTime now);
+
+		/// Holds a place for a character. A character has one reservation at most.
+		void Reserve(uint64 characterGuid, InstanceId shard);
+
+		void ClearReservation(uint64 characterGuid);
+
+		/// Gets the shard a place is held in for the character, or nil.
+		[[nodiscard]] InstanceId GetReservation(uint64 characterGuid) const;
+
+		/// Gets the shard the character has a place in, or nil.
+		[[nodiscard]] InstanceId GetShardOf(uint64 characterGuid) const;
+
+		/// Gets the shard of this map the character was in last, or nil if it is gone.
+		[[nodiscard]] InstanceId GetLastShard(uint64 characterGuid, MapId mapId) const;
+
+		/// Whether the character changed shards on this map so often that the group rule pauses.
+		[[nodiscard]] bool IsGroupRulePaused(uint64 characterGuid, MapId mapId, GameTime now) const;
+
+		/// Collects what the assignment of a character depends on, except for its group.
+		/// The character's own place and reservation are left out.
+		[[nodiscard]] AssignmentInput BuildInput(uint64 characterGuid, MapId mapId, LocaleIndex locale,
+			const ShardLimits& limits, const RelationLookup& relation) const;
+
+		/// Collects the pool as seen for one map.
+		/// @param exceptCharacter Not counted as a player.
+		[[nodiscard]] std::vector<NodeView> BuildNodes(MapId mapId, uint64 exceptCharacter) const;
+
+		/// Finds empty shards to close: draining ones at once, others after the timeout, but never
+		/// the last shard of a map.
+		[[nodiscard]] std::vector<InstanceId> CollectClosable(GameTime now, const ShardLimits& limits) const;
+
+		[[nodiscard]] std::vector<ShardInfo> List() const;
+
+		[[nodiscard]] std::optional<ShardInfo> Find(InstanceId id) const;
+
+	private:
+		struct Node
+		{
+			std::vector<MapId> hostedMaps;
+			uint32 playerCapacity = 0;
+			uint32 instances = 0;
+		};
+
+		struct Shard
+		{
+			MapId mapId = 0;
+			NodeId node = 0;
+			ShardState state = ShardState::Creating;
+			GameTime emptySince = 0;
+		};
+
+		struct Place
+		{
+			/// Nil in a dungeon.
+			InstanceId shard;
+			NodeId node = 0;
+			LocaleIndex locale{};
+		};
+
+		typedef std::pair<uint64, MapId> CharacterMap;
+
+	private:
+		/// Characters with a place or a reservation in the shard, each once.
+		[[nodiscard]] std::set<uint64> GetOccupants(const InstanceId& shard) const;
+
+		/// Takes the character's place away and notes the time if its shard is empty now.
+		void FreePlace(uint64 characterGuid, GameTime now);
+
+		[[nodiscard]] uint32 CountNodePlayers(NodeId node, uint64 exceptCharacter) const;
+
+		[[nodiscard]] ShardInfo Describe(const InstanceId& id, const Shard& shard) const;
+
+	private:
+		std::map<NodeId, Node> m_nodes;
+		std::map<InstanceId, Shard> m_shards;
+		std::map<uint64, Place> m_places;
+		std::map<uint64, InstanceId> m_reservations;
+		std::map<CharacterMap, InstanceId> m_lastShards;
+		std::map<CharacterMap, std::vector<GameTime>> m_changes;
+	};
+}
