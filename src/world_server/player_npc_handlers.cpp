@@ -27,6 +27,7 @@ namespace mmo
 			ELOG("Failed to read QuestGiverHello packet!");
 			return;
 		}
+		OnServiceUsed(questGiverGuid);
 
 		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(questGiverGuid);
 		if (!unit)
@@ -106,6 +107,7 @@ namespace mmo
 			ELOG("Failed to read AcceptQuest packet!");
 			return;
 		}
+		OnServiceUsed(questGiverGuid);
 
 		// Check if the quest exists
 		const proto::QuestEntry* quest = m_project.quests.getById(questId);
@@ -198,6 +200,7 @@ namespace mmo
 			ELOG("Failed to read AcceptQuest packet!");
 			return;
 		}
+		OnServiceUsed(questGiverGuid);
 
 		const auto* quest = m_project.quests.getById(questId);
 		if (!quest)
@@ -264,6 +267,7 @@ namespace mmo
 			ELOG("Failed to read QuestGiverChooseQuestReward packet!");
 			return;
 		}
+		OnServiceUsed(questGiverGuid);
 
 		// Find quest giver
 		GameCreatureS* questGiver = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(questGiverGuid);
@@ -426,6 +430,7 @@ namespace mmo
 			ELOG("Failed to read AcceptQuest packet!");
 			return;
 		}
+		OnServiceUsed(questGiverGuid);
 
 		const auto* quest = m_project.quests.getById(questId);
 		if (!quest)
@@ -512,6 +517,7 @@ namespace mmo
 			ELOG("Failed to read TrainerBuySpell packet!");
 			return;
 		}
+		OnServiceUsed(trainerGuid);
 
 		DLOG("Player wants to buy trainer spell " << spellId << " from trainer " << log_hex_digit(trainerGuid));
 
@@ -612,6 +618,7 @@ namespace mmo
 			ELOG("Failed to read TrainerMenu packet!");
 			return;
 		}
+		OnServiceUsed(trainerGuid);
 
 		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(trainerGuid);
 		if (!unit)
@@ -645,6 +652,7 @@ namespace mmo
 			ELOG("Failed to read ListInventory packet!");
 			return;
 		}
+		OnServiceUsed(vendorGuid);
 
 		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(vendorGuid);
 		if (!unit)
@@ -678,6 +686,7 @@ namespace mmo
 			ELOG("Failed to read BankerActivate packet!");
 			return;
 		}
+		OnServiceUsed(bankerGuid);
 
 		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(bankerGuid);
 		if (!unit)
@@ -752,6 +761,7 @@ namespace mmo
 			return false;
 		}
 
+		OnServiceUsed(m_activeBankerGuid);
 		return true;
 	}
 
@@ -763,6 +773,7 @@ namespace mmo
 			ELOG("Failed to read BuyBankBagSlot packet!");
 			return;
 		}
+		OnServiceUsed(bankerGuid);
 
 		if (bankerGuid != m_activeBankerGuid || !IsBankAccessible())
 		{
@@ -821,6 +832,7 @@ namespace mmo
 		{
 			return;
 		}
+		OnServiceUsed(vendorGuid);
 
 		// Find vendor
 		GameCreatureS* vendor = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(vendorGuid);
@@ -918,6 +930,7 @@ namespace mmo
 			ELOG("Failed to read BuyBackItem packet!");
 			return;
 		}
+		OnServiceUsed(vendorGuid);
 
 		if (!m_character->IsAlive())
 		{
@@ -1026,6 +1039,7 @@ namespace mmo
 			WLOG("Failed to read BuyItem packet!");
 			return;
 		}
+		OnServiceUsed(vendorGuid);
 
 		if (count == 0) count = 1;
 
@@ -1131,6 +1145,7 @@ namespace mmo
 			WLOG("Failed to read object guid");
 			return;
 		}
+		OnServiceUsed(objectGuid);
 
 		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(objectGuid);
 		if (!unit)
@@ -1300,6 +1315,7 @@ namespace mmo
 			WLOG("Failed to read object guid");
 			return;
 		}
+		OnServiceUsed(objectGuid);
 
 		GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(objectGuid);
 		if (!unit)

@@ -589,6 +589,8 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::CharEnum, *this, &BotRealmConnector::OnCharEnum);
 		RegisterPacketHandler(game::realm_client_packet::LoginVerifyWorld, *this, &BotRealmConnector::OnLoginVerifyWorld);
 		RegisterPacketHandler(game::realm_client_packet::EnterWorldFailed, *this, &BotRealmConnector::OnEnterWorldFailed);
+		RegisterPacketHandler(game::realm_client_packet::LoginQueueStatus, *this, &BotRealmConnector::OnLoginQueueStatus);
+		RegisterPacketHandler(game::realm_client_packet::LoginQueueReady, *this, &BotRealmConnector::OnLoginQueueReady);
 		RegisterPacketHandler(game::realm_client_packet::TimeSyncRequest, *this, &BotRealmConnector::OnTimeSyncRequest);
 		RegisterPacketHandler(game::realm_client_packet::TransferPending, *this, &BotRealmConnector::OnTransferPending);
 		RegisterPacketHandler(game::realm_client_packet::NewWorld, *this, &BotRealmConnector::OnNewWorld);
@@ -696,6 +698,8 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::SetFlightBackSpeed, *this, &BotRealmConnector::OnIgnoredPacket);
 		RegisterPacketHandler(game::realm_client_packet::GameTimeInfo, *this, &BotRealmConnector::OnGameTimeInfo);
 		RegisterPacketHandler(game::realm_client_packet::ShutdownCountdown, *this, &BotRealmConnector::OnShutdownCountdown);
+		RegisterPacketHandler(game::realm_client_packet::WorldNotice, *this, &BotRealmConnector::OnWorldNotice);
+		RegisterPacketHandler(game::realm_client_packet::GmShardListResult, *this, &BotRealmConnector::OnGmShardListResult);
 
 		// Pet packets. Experience and learned-spell notices are followed by a PetSpells that carries
 		// what the bot needs.
@@ -1083,6 +1087,24 @@ namespace mmo
 		ELOG("Failed to enter world: " << response);
 		EnterWorldFailed(response);
 
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnLoginQueueStatus(game::IncomingPacket& packet)
+	{
+		uint32 position = 0;
+		if (!(packet >> io::read<uint32>(position)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		LoginQueueStatus(position);
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnLoginQueueReady(game::IncomingPacket& packet)
+	{
+		LoginQueueReady();
 		return PacketParseResult::Pass;
 	}
 
@@ -2355,6 +2377,11 @@ namespace mmo
 		{
 			unit.SetMoney(fieldMap.GetFieldValue<uint32>(object_fields::Money));
 		}
+		if (typeId == ObjectTypeId::Player &&
+			(creation || fieldMap.IsFieldMarkedAsChanged(object_fields::BankBagSlotCount)))
+		{
+			unit.SetBankBagSlotCount(fieldMap.GetFieldValue<uint32>(object_fields::BankBagSlotCount));
+		}
 
 		// Experience fields are player-only and used by scenario assertions.
 		if (typeId == ObjectTypeId::Player)
@@ -3343,6 +3370,48 @@ namespace mmo
 			});
 	}
 
+	void BotRealmConnector::GmShardList()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardList);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::GmShardGoto(const std::string& shard)
+	{
+		sendSinglePacket([&shard](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardGoto);
+			packet << io::write_dynamic_range<uint8>(shard);
+			packet.Finish();
+			});
+	}
+
+	PacketParseResult BotRealmConnector::OnGmShardListResult(game::IncomingPacket& packet)
+	{
+		if (!(packet >> m_lastShardList))
+		{
+			ELOG("Failed to read GmShardListResult packet");
+			return PacketParseResult::Disconnect;
+		}
+
+		++m_shardListCounter;
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnWorldNotice(game::IncomingPacket& packet)
+	{
+		uint8 notice = 0;
+		if (!(packet >> io::read<uint8>(notice)))
+		{
+			ELOG("Failed to read WorldNotice packet");
+			return PacketParseResult::Disconnect;
+		}
+
+		WorldNotice(notice);
+		return PacketParseResult::Pass;
+	}
+
 	PacketParseResult BotRealmConnector::OnShutdownCountdown(game::IncomingPacket& packet)
 	{
 		uint32 seconds = 0;
@@ -4125,6 +4194,18 @@ namespace mmo
 			packet << io::write<uint32>(amount);
 			packet.Finish();
 			});
+	}
+
+	void BotRealmConnector::BuyBankBagSlot(const uint64 bankerGuid)
+	{
+		for (const uint16 opCode : { game::client_realm_packet::BankerActivate, game::client_realm_packet::BuyBankBagSlot })
+		{
+			sendSinglePacket([opCode, bankerGuid](game::OutgoingPacket& packet) {
+				packet.Start(opCode);
+				packet << io::write<uint64>(bankerGuid);
+				packet.Finish();
+				});
+		}
 	}
 
 	void BotRealmConnector::CheatResetCooldowns()

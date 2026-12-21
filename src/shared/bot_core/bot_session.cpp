@@ -423,6 +423,29 @@ namespace mmo
 				Fail(bot_exit_code::SetupFailed, bot_failure_stage::EnterWorld);
 			});
 
+		m_realm->LoginQueueStatus.connect([](const uint32 position)
+			{
+				ILOG("The world is full, position in the login queue: " << position);
+			});
+
+		m_realm->LoginQueueReady.connect([this]()
+			{
+				const auto& views = m_realm->GetCharacterViews();
+				const auto waiting = std::find_if(views.begin(), views.end(), [this](const CharacterView& view)
+					{
+						return view.GetGuid() == m_realm->GetSelectedGuid();
+					});
+				if (waiting == views.end())
+				{
+					ELOG("The character that waited for a place is not in the character list any more");
+					Fail(bot_exit_code::SetupFailed, bot_failure_stage::EnterWorld);
+					return;
+				}
+
+				ILOG("A place in the world is free, entering");
+				m_realm->EnterWorld(*waiting);
+			});
+
 		m_realm->ConnectFailed.connect([this]()
 			{
 				if (!m_shuttingDown)

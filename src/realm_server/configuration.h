@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "shard_assignment.h"
+
 #include "simple_file_format/sff_write_table.h"
 #include "base/typedefs.h"
 
@@ -21,6 +23,9 @@ namespace mmo
 		size_t maxPlayers;
 		/// Maximum number of world node connections.
 		size_t maxWorlds;
+
+		/// How many shards a persistent map may have and how full they get.
+		ShardLimits shards;
 
 		/// The port to be used for a mysql connection.
 		uint16 mysqlPort;

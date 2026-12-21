@@ -20,6 +20,9 @@ powershell -File tools/e2e/e2e_run.ps1
 
 - Exit code `0` = every scenario had its expected result, `1` otherwise.
 - Per-scenario JSONL transcripts and a `summary.json` land in `e2e/runtime/logs/`.
+- To run the suite in parallel, start `e2e_run.ps1 -Part 1/3`, `-Part 2/3`, ... in separate shells, each
+  with its own `MMO_E2E_STACK` (1-9): every stack has its own ports, databases and runtime directory
+  (`e2e/runtime/stack<n>`).
 - `-Scenario <name>` runs a single scenario, `-KeepStack` leaves the servers running
   (then use `-NoStack` on subsequent runs for a fast inner loop, and
   `tools/e2e/e2e_down.ps1` when done).
@@ -191,6 +194,7 @@ slots count from 0), `ReleaseLoot(g)` (closes it),
 accepts it only on a page the npc offers this character — the root menu or a page reachable from it
 through `GossipMenu` options — and only if the option's condition is met, so a refused option simply
 has no effect),
+`BuyBankBagSlot(g)` (opens the bank at the banker `g` and buys the next bag slot) and `GetBankBagSlotCount()`,
 `UseItem(itemId [, g]) -> bool` (uses an item from the backpack, optionally on a unit, e.g. a quest
 item whose spell targets a creature; false if the backpack holds no such item),
 `DoEmote(emoteId)` (emote 4 = Sit, a pose emote that toggles: performing it again
@@ -289,6 +293,10 @@ character, like godmode)
   `e2e/companions/<script>.lua` while it runs, each with its own GM account. Their characters are named
   `Crowda`, `Crowdb`, ...; wait for them with `FindUnitByName` (see `dynamic_respawn.lua`). The runner
   stops them afterwards; their output is in `e2e/runtime/logs/companion_<n>.*`.
+- `-- e2e-companions-gm: 0` gives the companions ordinary accounts. Game masters skip the login queue.
+- `-- e2e-stack: shards` runs the scenario on a stack with two world nodes (`e2e_up.ps1 -Shards`): two
+  shards per map, the second one opened for the second player, and a world that is full with four
+  players per map. The runner runs these after all others and brings up the other stack in between.
 - Where a scenario leaves the character is shared state too: the next scenario of the
   same class starts there, and most scenarios port only relative to where they stand
   (`GM.Worldport(0, GetPosX(me) + 3, ...)`). A scenario that travels to another

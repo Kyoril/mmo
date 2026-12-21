@@ -47,6 +47,10 @@ namespace mmo
 		/// @param index Order index of the character, or -1 for none.
 		void SelectCharacter(int32 index);
 
+		/// Selects the character with the given guid, if the list has it.
+		/// @returns false if it does not. The selection stays as it is then.
+		bool SelectCharacterByGuid(uint64 guid);
+
 		/// Gets the number of characters in the character list.
 		int32 GetNumCharacters() const;
 

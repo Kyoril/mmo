@@ -36,4 +36,21 @@ namespace mmo
 		callback(instanceId, success);
 		return true;
 	}
+
+	size_t JoinCallbackRegistry::FailAll()
+	{
+		std::map<uint64, JoinWorldCallback> callbacks;
+
+		{
+			std::scoped_lock lock{ m_mutex };
+			callbacks.swap(m_callbacks);
+		}
+
+		for (const auto& [characterGuid, callback] : callbacks)
+		{
+			callback(InstanceId(), false);
+		}
+
+		return callbacks.size();
+	}
 }

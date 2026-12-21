@@ -35,6 +35,11 @@ namespace mmo
 		/// @returns true if a pending request received the answer, false if there was none.
 		bool Consume(uint64 characterGuid, const InstanceId& instanceId, bool success);
 
+		/// Answers every pending request with a failure, because the world node is gone and will
+		/// never answer. Requests registered by the callbacks themselves stay pending.
+		/// @returns The number of requests that were answered.
+		size_t FailAll();
+
 	private:
 		std::mutex m_mutex;
 		std::map<uint64, JoinWorldCallback> m_callbacks;

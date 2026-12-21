@@ -154,7 +154,10 @@ namespace mmo
 		{
 			Offline = 0,
 			Online = 1 << 1,
-			Dead = 1 << 2
+			Dead = 1 << 2,
+
+			/// On the map of the player who receives the status, but in another instance of it.
+			OtherShard = 1 << 3
 		};
 	}
 

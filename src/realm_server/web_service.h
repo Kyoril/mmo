@@ -15,6 +15,7 @@ namespace mmo
 	class TimeOfDayManager;
 	class WorldManager;
 	class ShutdownManager;
+	class ShardService;
 
 	class WebService
 		: public web::WebService
@@ -55,6 +56,11 @@ namespace mmo
 		/// Gets the shutdown manager, or nullptr if none was set.
 		ShutdownManager *GetShutdownManager() const { return m_shutdownManager; }
 
+		/// Sets the shard service that /shards reports from and drains through.
+		void SetShardService(ShardService &shardService) { m_shardService = &shardService; }
+		/// Gets the shard service, or nullptr if none was set.
+		ShardService *GetShardService() const { return m_shardService; }
+
 		/// Creates a web client instance for a new connection.
 		virtual web::WebService::WebClientPtr createClient(std::shared_ptr<Client> connection) override;
 
@@ -68,5 +74,6 @@ namespace mmo
 		const String m_password;
 		WorldManager *m_worldManager = nullptr;
 		ShutdownManager *m_shutdownManager = nullptr;
+		ShardService *m_shardService = nullptr;
 	};
 }

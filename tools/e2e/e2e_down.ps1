@@ -19,9 +19,9 @@ $pidFile = Join-Path $s.RuntimeDir "pids.json"
 if (Test-Path $pidFile)
 {
 	$pids = Get-Content $pidFile -Raw | ConvertFrom-Json
-	foreach ($name in @("world", "realm", "login"))
+	foreach ($name in @("world2", "world", "realm", "login"))
 	{
-		$procId = $pids.$name
+		$procId = if ($pids.PSObject.Properties[$name]) { $pids.$name }
 		if ($procId)
 		{
 			$process = Get-Process -Id $procId -ErrorAction SilentlyContinue

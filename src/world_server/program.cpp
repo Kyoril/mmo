@@ -229,6 +229,7 @@ namespace mmo
 				conditionMgr,
 				groupManager);
 		realmConnector->Login(config.realmServerAddress, config.realmServerPort, config.realmServerAuthName, config.realmServerPassword);
+		realmConnector->SetPlayerCapacity(static_cast<uint32>(std::min<size_t>(config.maxPlayers, std::numeric_limits<uint32>::max())));
 		realmConnector->SetFallDamageConfig(config.fallDamageMinHeight, config.fallDamageLethalHeight);
 		realmConnector->SetBugReporting(subsystems, bugReports);
 		bugReports.Start();

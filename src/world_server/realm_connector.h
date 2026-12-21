@@ -66,6 +66,21 @@ namespace mmo
 		/// to vanish.
 		void Shutdown();
 
+		/// Saves and removes a character, then tells the realm that it left. In this order: the realm
+		/// may hand the character to another world node as soon as it hears that it left here.
+		/// @param characterGuid The character. Nothing happens if it is not on this node.
+		/// @param reason Why it leaves, passed on to the realm.
+		void RemoveCharacter(ObjectGuid characterGuid, auth::WorldLeftReason reason);
+
+		/// Removes all players and instances without telling anybody. Without its realm this node
+		/// cannot save anything, and the realm gives the characters to other nodes.
+		void DiscardWorld();
+
+		/// Removes a character on the next turn of the io loop, for callers which are still inside
+		/// one of the player's own functions.
+		/// @param characterGuid The character to remove.
+		void QueueKick(ObjectGuid characterGuid);
+
 		/// Removes every player from this node the way PlayerCharacterLeave does, which sends each
 		/// character's data to the realm. Used before shutting down, so progress is saved.
 		void RemoveAllPlayers();
@@ -85,6 +100,9 @@ namespace mmo
 		/// Notifies the realm that a world instance has been destroyed.
 		///	@param instanceId The id of the instance that has been destroyed.
 		void NotifyInstanceDestroyed(InstanceId instanceId);
+
+		/// Sets how many players this node is meant to carry, which it reports to the realm.
+		void SetPlayerCapacity(const uint32 capacity) { m_playerCapacity = capacity; }
 
 		/// @brief Sends a proxy packet directly to the client with the given character guid.
 		/// @param characterGuid The guid of the character to send to.
@@ -216,7 +234,16 @@ namespace mmo
 		/// Handles the realm-wide time of day sent by the realm after login and on every change.
 		PacketParseResult OnTimeOfDay(auth::IncomingPacket& packet);
 
-		/// Handles the realm's request to destroy an empty dungeon instance (instance reset).
+		/// Handles the realm's order to open a shard of a persistent map.
+		PacketParseResult OnCreateShard(auth::IncomingPacket& packet);
+
+		/// The realm wants a character in another shard as soon as it is not busy.
+		PacketParseResult OnMoveToShard(auth::IncomingPacket& packet);
+
+		/// The realm no longer wants a character in another shard.
+		PacketParseResult OnCancelMoveToShard(auth::IncomingPacket& packet);
+
+		/// Handles the realm's request to destroy an empty instance (dungeon reset, shard closing).
 		PacketParseResult OnResetInstance(auth::IncomingPacket& packet);
 
 		/// Handles a bug report forwarded by the realm.
@@ -248,6 +275,19 @@ namespace mmo
 
 		/// Adds a termination event to the global queue to terminate the server after a certain amount of time.
 		void QueueReconnect();
+
+		/// Reacts to a lost realm link, whatever the reason.
+		void OnLinkDown();
+
+		/// Hides the base function: drops everything while the realm link is down.
+		template <class F>
+		void sendSinglePacket(F generator, const bool autoFlush = true)
+		{
+			if (m_linkUp)
+			{
+				auth::Connector::sendSinglePacket(std::move(generator), autoFlush);
+			}
+		}
 
 		/// Sends the set of map ids that can be hosted to the realm server.
 		void PropagateHostedMapIds();
@@ -315,6 +355,11 @@ namespace mmo
 
 		/// True between a successful logon proof and the loss of the connection.
 		bool m_loggedIn = false;
+
+		/// Whether the realm link is up. Nothing is sent while it is down.
+		bool m_linkUp = false;
+
+		uint32 m_playerCapacity = 0;
 
 	public:
 		/// Gets the synchronized world-side group manager.

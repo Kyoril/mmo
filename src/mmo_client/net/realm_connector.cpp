@@ -167,6 +167,8 @@ namespace mmo
 			RegisterPacketHandler(game::realm_client_packet::CharEnum, *this, &RealmConnector::OnCharEnum);
 			RegisterPacketHandler(game::realm_client_packet::LoginVerifyWorld, *this, &RealmConnector::OnLoginVerifyWorld);
 			RegisterPacketHandler(game::realm_client_packet::EnterWorldFailed, *this, &RealmConnector::OnEnterWorldFailed);
+			RegisterPacketHandler(game::realm_client_packet::LoginQueueStatus, *this, &RealmConnector::OnLoginQueueStatus);
+			RegisterPacketHandler(game::realm_client_packet::LoginQueueReady, *this, &RealmConnector::OnLoginQueueReady);
 			RegisterPacketHandler(game::realm_client_packet::RealmConfig, *this, &RealmConnector::OnRealmConfig);
 
 			// And now, we ask for the character list
@@ -247,6 +249,30 @@ namespace mmo
 		ELOG("Failed to enter world: " << response);
 		EnterWorldFailed(response);
 
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnLoginQueueStatus(game::IncomingPacket& packet)
+	{
+		uint32 position = 0;
+		if (!(packet >> io::read<uint32>(position)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (m_loginQueue.OnStatus(position))
+		{
+			LoginQueueStatus(position);
+		}
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnLoginQueueReady(game::IncomingPacket& packet)
+	{
+		if (m_loginQueue.OnPlaceReady())
+		{
+			LoginQueueReady();
+		}
 		return PacketParseResult::Pass;
 	}
 
@@ -340,6 +366,7 @@ namespace mmo
 
 	void RealmConnector::connectionLost()
 	{
+		m_loginQueue.Clear();
 		m_sessionActive = false;
 
 		// Clear packet handlers
@@ -452,11 +479,21 @@ namespace mmo
 	void RealmConnector::EnterWorld(const CharacterView & character)
 	{
 		const uint64 guid = character.GetGuid();
-		
+		m_loginQueue.OnEnterWorld(guid);
+
 		sendSinglePacket([guid](game::OutgoingPacket& packet) {
 			packet.Start(game::client_realm_packet::EnterWorld);
 			packet
 				<< io::write<uint64>(guid);
+			packet.Finish();
+		});
+	}
+
+	void RealmConnector::LeaveLoginQueue()
+	{
+		m_loginQueue.Clear();
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::LeaveLoginQueue);
 			packet.Finish();
 		});
 	}
@@ -1730,6 +1767,23 @@ namespace mmo
 		sendSinglePacket([action, delaySeconds](game::OutgoingPacket& packet) {
 			packet.Start(game::client_realm_packet::GmShutdown);
 			packet << io::write<uint8>(action) << io::write<uint32>(delaySeconds);
+			packet.Finish();
+		});
+	}
+
+	void RealmConnector::GmShardList()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardList);
+			packet.Finish();
+		});
+	}
+
+	void RealmConnector::GmShardGoto(const std::string& shard)
+	{
+		sendSinglePacket([&shard](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardGoto);
+			packet << io::write_dynamic_range<uint8>(shard);
 			packet.Finish();
 		});
 	}

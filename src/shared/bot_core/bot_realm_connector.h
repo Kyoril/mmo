@@ -19,6 +19,7 @@
 #include "game/mail.h"
 #include "game/subsystem.h"
 #include "game/pet_packets.h"
+#include "game/shard_list.h"
 
 #include "binary_io/reader.h"
 
@@ -156,6 +157,12 @@ namespace mmo
 		/// @brief Emitted when the connection to the realm server could not be established.
 		signal<void()> ConnectFailed;
 		signal<void(game::player_login_response::Type)> EnterWorldFailed;
+
+		/// Fired when the world is full and the character waits, and when it moved up in the queue.
+		signal<void(uint32 position)> LoginQueueStatus;
+
+		/// Fired when a place is held for the waiting character. EnterWorld takes it.
+		signal<void()> LoginQueueReady;
 		signal<void(uint32, Vector3, float)> VerifyNewWorld;
 		/// @brief Emitted after the server teleported the bot within its map and the teleport was
 		///        acknowledged. The bot now falls at the new position (GetMovementInfo).
@@ -334,6 +341,9 @@ namespace mmo
 		///		reports swing outcomes as transitions, so this arrives exactly once per recovery.
 		signal<void()> AttackSwingRecovered;
 
+		/// Fired when the realm tells why this character is not in the world of its group (world_notice).
+		signal<void(uint8 notice)> WorldNotice;
+
 		/// @brief Emitted when an attack hit occurs (attacker state update).
 		/// @param attackerGuid The GUID of the attacker.
 		/// @param victimGuid The GUID of the victim.
@@ -475,6 +485,8 @@ namespace mmo
 		uint32 m_gameTimeInfoCounter { 0 };
 		uint32 m_shutdownCountdownCounter { 0 };
 		uint32 m_lastShutdownCountdown { 0 };
+		game::ShardListData m_lastShardList;
+		uint32 m_shardListCounter { 0 };
 		GameTime m_lastGameTime { 0 };
 		uint32 m_lastGameTimeTransitionMs { 0 };
 
@@ -899,6 +911,18 @@ namespace mmo
 		/// Seconds of the last ShutdownCountdown (ShutdownCountdownCancelled after a cancel).
 		uint32 GetLastShutdownCountdown() const { return m_lastShutdownCountdown; }
 
+		/// Requests the shards of the realm. Needs gm_level 2.
+		void GmShardList();
+
+		/// Moves this character into another shard of its map. Needs gm_level 2.
+		void GmShardGoto(const std::string& shard);
+
+		/// Incremented for every shard list received.
+		uint32 GetShardListCounter() const { return m_shardListCounter; }
+
+		/// The most recent shard list.
+		const game::ShardListData& GetLastShardList() const { return m_lastShardList; }
+
 		/// GAME MASTER only. Learns the given spell.
 		void CheatLearnSpell(uint32 spellId);
 
@@ -1004,6 +1028,9 @@ namespace mmo
 		///	phase thresholds without depending on the test character's damage output.
 		///	@param amount The amount of damage to deal.
 		void CheatDamage(uint32 amount);
+
+		/// Opens the bank at a banker within reach and buys the next bank bag slot there.
+		void BuyBankBagSlot(uint64 bankerGuid);
 
 		/// GAME MASTER only. Clears every cooldown of the current target (or of the character).
 		void CheatResetCooldowns();
@@ -1134,6 +1161,8 @@ namespace mmo
 		PacketParseResult OnLoginVerifyWorld(game::IncomingPacket& packet);
 
 		PacketParseResult OnEnterWorldFailed(game::IncomingPacket& packet);
+		PacketParseResult OnLoginQueueStatus(game::IncomingPacket& packet);
+		PacketParseResult OnLoginQueueReady(game::IncomingPacket& packet);
 
 		PacketParseResult OnTimeSyncRequest(game::IncomingPacket& packet);
 
@@ -1176,6 +1205,8 @@ namespace mmo
 		PacketParseResult OnGameTimeInfo(game::IncomingPacket& packet);
 
 		PacketParseResult OnShutdownCountdown(game::IncomingPacket& packet);
+		PacketParseResult OnGmShardListResult(game::IncomingPacket& packet);
+		PacketParseResult OnWorldNotice(game::IncomingPacket& packet);
 
 		PacketParseResult OnPetSpells(game::IncomingPacket& packet);
 		PacketParseResult OnPetResult(game::IncomingPacket& packet);

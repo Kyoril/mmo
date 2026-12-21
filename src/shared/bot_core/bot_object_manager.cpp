@@ -75,6 +75,7 @@ namespace mmo
 
 		m_units.clear();
 		m_worldObjects.clear();
+		m_items.clear();
 	}
 
 	const BotUnit* BotObjectManager::GetUnit(const uint64 guid) const

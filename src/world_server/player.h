@@ -318,7 +318,22 @@ namespace mmo
 		/// @brief Sets a pending trade invite from the given player GUID.
 		void SetTradeInviterGuid(ObjectGuid guid) { m_tradeInviterGuid = guid; }
 
+	public:
+		/// Sends the character to another shard of its map, once it is not busy anymore.
+		/// Replaces an earlier request.
+		/// @param target The shard. The realm holds a place there and decides again on arrival.
+		void RequestShardMove(const InstanceId& target);
+
+		/// Takes RequestShardMove back.
+		void CancelShardMove();
+
 	private:
+		/// Starts the requested move, or tries again in a second if the character is busy.
+		void TryShardMove();
+
+		/// Notes that the character deals with an npc or a mailbox, which holds up a shard move.
+		void OnServiceUsed(uint64 objectGuid);
+
 		void OnAreaTriggerTriggered(uint16 opCode, uint32 size, io::Reader& contentReader);
 		void OnAreaTriggerLeft(uint16 opCode, uint32 size, io::Reader& contentReader);
 
@@ -1296,6 +1311,16 @@ namespace mmo
 		Countdown m_tradeDistanceCheckTimer;
 
 		/// @brief Pending revive offer state — set when another player casts a revive spell on
+		/// The shard the character is to be sent to, if any.
+		std::optional<InstanceId> m_shardMoveTarget;
+
+		/// Runs while m_shardMoveTarget is set.
+		Countdown m_shardMoveTimer;
+
+		/// The npc or mailbox the character dealt with last, or 0, and when.
+		uint64 m_lastServiceGuid{ 0 };
+		GameTime m_lastServiceTime{ 0 };
+
 		/// Guid of the banker npc the player is currently interacting with, or 0 if none.
 		/// Bank slot operations re-validate distance and state against this npc.
 		uint64 m_activeBankerGuid{ 0 };

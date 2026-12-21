@@ -173,6 +173,10 @@ namespace mmo
 	{
 		if (!error.code())
 		{
+			// What a lost link left behind would reach the peer ahead of the new handshake, and a
+			// write that failed would block every later one.
+			this->DiscardUnsentData();
+
 			if (getListener() && getListener()->connectionEstablished(true))
 			{
 				this->startReceiving();

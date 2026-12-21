@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000030;
+		constexpr uint32 ProtocolVersion = 0x00000031;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -592,6 +592,19 @@ namespace mmo
 				/// Stacks up and sorts the items in the sender's backpack and bags. Proxied to the world
 				/// node. Requests closer together than half a second are dropped. No payload.
 				SortInventory,
+
+				/// GAME MASTER (gm_level::SeniorGm). Requests the shards of the realm. Handled by the
+				/// realm; available in every build. No payload.
+				GmShardList,
+
+				/// GAME MASTER (gm_level::SeniorGm). Moves the sender into another shard of its map,
+				/// at its current position. Handled by the realm; available in every build.
+				/// Payload: uint8-length string with the shard id or a unique start of it.
+				GmShardGoto,
+
+				/// The player no longer wants to wait for a place in the world (see LoginQueueStatus).
+				/// Handled by the realm. No payload.
+				LeaveLoginQueue,
 
 				/// Counter constant
 				Count_,
@@ -1059,6 +1072,22 @@ namespace mmo
 				/// Sent to the client when the server ends its gliding (e.g. out of vigor). Payload: uint64 guid.
 				ForceStopGlide,
 
+				/// Tells the player why it is not in the world of its group. Sent once per entered world.
+				/// Payload: uint8 (world_notice).
+				WorldNotice,
+
+				/// Answer to GmShardList. Payload: see game/shard_list.h.
+				GmShardListResult,
+
+				/// Answer to EnterWorld if the world is full, and sent again when the position changes.
+				/// The character is not in the world; the client may enter with any character meanwhile,
+				/// which gives up the position of this one. Payload: uint32 position, starting at 1.
+				LoginQueueStatus,
+
+				/// A place is held for the waiting character. The client answers with EnterWorld for the
+				/// same character. No payload.
+				LoginQueueReady,
+
 				/// Counter constant
 				Count_,
 			};
@@ -1081,6 +1110,21 @@ namespace mmo
 				NotGroupLeader = 3,
 				/// The character is not bound to any dungeon instance.
 				NothingToReset = 4,
+			};
+		}
+
+		/// What a WorldNotice packet says.
+		namespace world_notice
+		{
+			enum Type : uint8
+			{
+				/// The world of the group has no room. The player follows as soon as it has.
+				GroupWorldFull = 0,
+
+				/// The player changed worlds too often to follow its group now.
+				GroupMovePaused = 1,
+
+				Count_
 			};
 		}
 

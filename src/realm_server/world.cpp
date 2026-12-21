@@ -50,6 +50,7 @@ namespace mmo
 		, m_project(project)
 		, m_timeOfDayManager(timeOfDayManager)
 		, m_petModule(petModule)
+		, m_nodeId(worldManager.GenerateNodeId())
 	{
 		m_connection->setListener(*this);
 
@@ -63,6 +64,9 @@ namespace mmo
 
 	void World::Destroy()
 	{
+		// The manager holds the last reference in most cases and drops it below.
+		const std::shared_ptr<World> keepAlive = shared_from_this();
+
 		destroyed(*this);
 
 		m_connection->resetListener();
@@ -73,6 +77,14 @@ namespace mmo
 		m_connection->close();
 
 		m_manager.WorldDisconnected(*this);
+		m_manager.GetCharacterOwnership().ReleaseNode(m_nodeId);
+
+		// Characters on their way to this node would wait on the loading screen forever. Last, so a
+		// retry cannot pick this node again.
+		if (const size_t failed = m_joinCallbacks.FailAll(); failed > 0)
+		{
+			WLOG("World node " << m_worldName << " was lost while " << failed << " characters were joining it");
+		}
 	}
 
 	void World::connectionLost()
@@ -358,12 +370,14 @@ namespace mmo
 						// Store the calculated session key value internally for later use, also store it in the 
 						// database maybe.
 						strongThis->m_sessionKey = K;
+						strongThis->m_manager.DisconnectOlderConnections(*strongThis);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PropagateMapList, *strongThis, &World::OnPropagateMapList);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterJoined, *strongThis, &World::OnPlayerCharacterJoined);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterJoinFailed, *strongThis, &World::OnPlayerCharacterJoinFailed);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterLeft, *strongThis, &World::OnPlayerCharacterLeft);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::InstanceCreated, *strongThis, &World::OnInstanceCreated);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::InstanceDestroyed, *strongThis, &World::OnInstanceDestroyed);
+						strongThis->RegisterPacketHandler(auth::world_realm_packet::ShardCreateFailed, *strongThis, &World::OnShardCreateFailed);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::ProxyPacket, *strongThis, &World::OnProxyPacket);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::CharacterData, *strongThis, &World::OnCharacterData);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::QuestData, *strongThis, &World::OnQuestData);
@@ -474,10 +488,10 @@ namespace mmo
 
 	PacketParseResult World::OnPropagateMapList(auth::IncomingPacket& packet)
 	{
-		std::scoped_lock lock{ m_hostedMapIdMutex };
+		std::unique_lock lock{ m_hostedMapIdMutex };
 		
 		m_hostedMapIds.clear();
-		if (!(packet >> io::read_container<uint16>(m_hostedMapIds)))
+		if (!(packet >> io::read_container<uint16>(m_hostedMapIds) >> io::read<uint32>(m_playerCapacity)))
 		{
 			return PacketParseResult::Disconnect;
 		}
@@ -495,12 +509,16 @@ namespace mmo
 			}
 			
 		}
-		
+		lock.unlock();
+
+		hostingChanged(*this);
 		return PacketParseResult::Pass;
 	}
 
 	void World::Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale, JoinWorldCallback callback)
 	{
+		m_manager.GetCharacterOwnership().Acquire(characterData.characterId, m_nodeId);
+
 		// A request still waiting for this character is replaced, see JoinCallbackRegistry.
 		m_joinCallbacks.Register(characterData.characterId, std::move(callback));
 
@@ -575,13 +593,34 @@ namespace mmo
 		return std::find(m_hostedInstanceIds.begin(), m_hostedInstanceIds.end(), instanceId) != m_hostedInstanceIds.end();
 	}
 
-	void World::RequestMapInstanceCreation(MapId mapId)
+	void World::RequestShard(const InstanceId& instanceId, const MapId mapId) const
 	{
-		// TODO: Implement this method. This should notify the connected world node that it should
-		// create an instance for a given map id for us and notify us as soon as this has happened.
-		// Instance creation might fail, in which case we also want to be notified about failure and
-		// the reason of failure!
+		GetConnection().sendSinglePacket([&instanceId, mapId](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::CreateShard);
+			outPacket << instanceId << io::write<uint32>(mapId);
+			outPacket.Finish();
+		});
+	}
 
+	void World::RequestShardMove(const uint64 characterGuid, const InstanceId& target) const
+	{
+		GetConnection().sendSinglePacket([characterGuid, &target](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::MoveToShard);
+			outPacket << io::write<uint64>(characterGuid) << target;
+			outPacket.Finish();
+		});
+	}
+
+	void World::CancelShardMove(const uint64 characterGuid) const
+	{
+		GetConnection().sendSinglePacket([characterGuid](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::CancelMoveToShard);
+			outPacket << io::write<uint64>(characterGuid);
+			outPacket.Finish();
+		});
 	}
 
 	void World::LocalChatMessage(const uint64 playerGuid, const ChatType chatType, const std::string& message) const
@@ -700,6 +739,7 @@ namespace mmo
 		}
 		
 		DLOG("Player character " << log_hex_digit(characterGuid) << " failed to join world instance!");
+		m_manager.GetCharacterOwnership().Release(characterGuid, m_nodeId);
 		ConsumeOnCharacterJoinedCallback(characterGuid, false, InstanceId());
 		
 		return PacketParseResult::Pass;
@@ -715,8 +755,26 @@ namespace mmo
 		
 		ILOG("New world instance hosted: " << instanceId.to_string());
 
-		std::scoped_lock lock { m_hostedInstanceIdMutex };
-		m_hostedInstanceIds.emplace_back(std::move(instanceId));
+		{
+			std::scoped_lock lock { m_hostedInstanceIdMutex };
+			m_hostedInstanceIds.push_back(instanceId);
+		}
+
+		instanceCreated(*this, instanceId);
+
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult World::OnShardCreateFailed(auth::IncomingPacket& packet)
+	{
+		InstanceId instanceId;
+		if (!(packet >> instanceId))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		ELOG("World node " << m_worldName << " could not create shard " << instanceId.to_string());
+		shardCreateFailed(*this, instanceId);
 
 		return PacketParseResult::Pass;
 	}
@@ -742,6 +800,8 @@ namespace mmo
 
 		// Notify player manager to clear any dungeon bindings for this instance
 		m_playerManager.OnInstanceDestroyed(instanceId);
+
+		instanceDestroyed(*this, instanceId);
 
 		return PacketParseResult::Pass;
 	}
@@ -816,7 +876,7 @@ namespace mmo
 		Player* playerConnection = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
 		if (playerConnection)
 		{
-			playerConnection->NotifyCharacterUpdate(mapId, instanceId, player);
+			playerConnection->NotifyCharacterUpdate(mapId, instanceId, player, timePlayed);
 		}
 
 		// Build the per-class data set to persist. NotifyCharacterUpdate (above) has merged the live
@@ -1332,6 +1392,17 @@ namespace mmo
 		}
 		
 		DLOG("Player character " << log_hex_digit(playerGuid) << " left world instance!");
+
+		CharacterOwnership& ownership = m_manager.GetCharacterOwnership();
+		if (ownership.GetOwner(playerGuid) != m_nodeId)
+		{
+			WLOG("World node " << m_worldName << " reported that character " << log_hex_digit(playerGuid) << " left, but it no longer owned it");
+			return PacketParseResult::Pass;
+		}
+
+		// Even when the session is gone already: a new session of the same character waits for this.
+		// The node saved the character before it sent this, so a load from here on is up to date.
+		ownership.Release(playerGuid, m_nodeId);
 
 		// Notify player about this
 		const auto player = m_playerManager.GetPlayerByCharacterGuid(playerGuid);

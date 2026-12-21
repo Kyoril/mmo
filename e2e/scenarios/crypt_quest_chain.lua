@@ -13,7 +13,7 @@
 -- tags what it kills, so a spawned creature grants real kill credit, and the scenario does not
 -- depend on which of the eighteen live skeletons happens to be nearest.
 
-local SKELETON_WARRIOR = 18
+local GRAVEWARDEN = 92
 local OSWIN = 86
 local MERETH = 87
 local VEYR = 88
@@ -60,7 +60,7 @@ end
 
 -- === 57: Whispers Under the Barrowfield ===
 GM.AcceptQuest(57)
-KillFor(SKELETON_WARRIOR, 6, "Skeleton Warrior")
+KillFor(GRAVEWARDEN, 6, "Gravewarden")
 TurnIn(57, 800, 0)
 GM.ClearInventory()
 

@@ -1192,7 +1192,8 @@ namespace mmo
 							   .def("IsConnected", &RealmConnector::IsConnected)
 							   .def("GetRealmName", &RealmConnector::GetRealmName)
 							   .def("DeleteCharacter", &RealmConnector::DeleteCharacter)
-							   .def("CancelConnect", &RealmConnector::CancelConnect)),
+							   .def("CancelConnect", &RealmConnector::CancelConnect)
+							   .def("LeaveLoginQueue", &RealmConnector::LeaveLoginQueue)),
 
 					   luabind::scope(
 						   luabind::class_<ItemInfo>("Item")

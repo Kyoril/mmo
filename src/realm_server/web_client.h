@@ -51,6 +51,12 @@ namespace mmo
 		/// ('reset=1'), with an optional client transition length in seconds ('transition').
 		void handleSetTimeOfDay(const net::http::IncomingRequest& request, web::WebResponse& response) const;
 
+		/// GET /shards: lists the shards of all persistent maps and the login queues.
+		void handleGetShards(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+
+		/// POST /shards/drain: stops a shard ('id') from attracting players, so it closes once empty.
+		void handleDrainShard(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+
 	private:
 		WebService& m_service;
 	};

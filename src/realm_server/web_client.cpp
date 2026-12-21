@@ -4,6 +4,7 @@
 
 #include "database.h"
 #include "motd_manager.h"
+#include "shard_service.h"
 #include "shutdown_manager.h"
 #include "time_of_day_manager.h"
 #include "web_service.h"
@@ -102,6 +103,16 @@ namespace mmo
 		RegisterRoute(Type::Post, "/time-of-day", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
 		{
 			handleSetTimeOfDay(req, response);
+		});
+
+		RegisterRoute(Type::Get, "/shards", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			handleGetShards(req, response);
+		});
+
+		RegisterRoute(Type::Post, "/shards/drain", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			handleDrainShard(req, response);
 		});
 	}
 
@@ -464,6 +475,60 @@ namespace mmo
 		jsonResponse["status"] = "SUCCESS";
 		jsonResponse["subsystem"] = nameIt->second;
 		jsonResponse["enabled"] = enabled;
+		SendJsonResponse(response, jsonResponse);
+	}
+
+	void WebClient::handleGetShards(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		json jsonResponse;
+		jsonResponse["shards"] = json::array();
+		jsonResponse["queues"] = json::array();
+
+		if (const ShardService* shards = m_service.GetShardService())
+		{
+			for (const ShardInfo& shard : shards->GetDirectory().List())
+			{
+				json entry;
+				entry["id"] = shard.id.to_string();
+				entry["map"] = shard.mapId;
+				entry["node"] = shard.node;
+				entry["state"] = GetShardStateName(shard.state);
+				entry["players"] = shard.players;
+				entry["languages"] = json::object();
+				for (const auto& [locale, players] : shard.languages)
+				{
+					entry["languages"][LocaleCode(locale)] = players;
+				}
+				jsonResponse["shards"].push_back(std::move(entry));
+			}
+
+			for (const auto& [mapId, length] : shards->GetQueues())
+			{
+				jsonResponse["queues"].push_back({ { "map", mapId }, { "length", length } });
+			}
+		}
+
+		SendJsonResponse(response, jsonResponse);
+	}
+
+	void WebClient::handleDrainShard(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		const auto& arguments = request.getPostFormArguments();
+		const auto idIt = arguments.find("id");
+		const auto id = idIt != arguments.end() ? InstanceId::from_string(idIt->second) : std::nullopt;
+
+		json jsonResponse;
+		ShardService* shards = m_service.GetShardService();
+		if (!shards || !id || !shards->Drain(*id))
+		{
+			response.setStatus(net::http::OutgoingAnswer::NotFound);
+			jsonResponse["status"] = "UNKNOWN_SHARD";
+			jsonResponse["message"] = "There is no such shard";
+			SendJsonResponse(response, jsonResponse);
+			return;
+		}
+
+		jsonResponse["status"] = "SUCCESS";
 		SendJsonResponse(response, jsonResponse);
 	}
 }

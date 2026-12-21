@@ -8,6 +8,7 @@
 #include "catch.hpp"
 
 #include "network/connection.h"
+#include "network/connector.h"
 #include "network/server.h"
 #include "network/shutdown_signals.h"
 #include "base/signal.h"
@@ -459,4 +460,69 @@ TEST_CASE("ConnectionDeliversManyPacketsInOrder", "[network_connection]")
 	}
 
 	CHECK(orderHeld);
+}
+
+// A world node keeps one connector object for the whole life of its realm link. Packets it sent
+// while the link was down must neither reach the realm ahead of the next handshake nor keep the
+// connector from sending at all.
+TEST_CASE("ReconnectedConnectorSendsOnlyWhatWasQueuedSince", "[network_connection]")
+{
+	class HandshakeListener final : public IConnectorListener<auth::Protocol>
+	{
+	public:
+		std::shared_ptr<Connector<auth::Protocol>> connector;
+		uint32 lostCount = 0;
+
+		bool connectionEstablished(const bool success) override
+		{
+			REQUIRE(success);
+			connector->sendSinglePacket([](auth::OutgoingPacket& packet)
+			{
+				packet.Start(auth::client_login_packet::LogonProof);
+				packet.Finish();
+			});
+			return true;
+		}
+
+		void connectionLost() override { ++lostCount; }
+		void connectionMalformedPacket() override {}
+		PacketParseResult connectionPacketReceived(auth::IncomingPacket&) override { return PacketParseResult::Pass; }
+	};
+
+	asio::io_service ioService;
+	asio::ip::tcp::acceptor acceptor(ioService,
+		asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), 0));
+
+	HandshakeListener listener;
+	listener.connector = Connector<auth::Protocol>::create(ioService, &listener);
+
+	const auto sendStale = [&listener]()
+	{
+		listener.connector->sendSinglePacket([](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::client_login_packet::LogonChallenge);
+			packet.Finish();
+		});
+	};
+
+	// The link is down: the first packet fails to be written, the second one waits behind it.
+	sendStale();
+	sendStale();
+	REQUIRE(PumpUntil(ioService, [&listener]() { return listener.lostCount > 0; }));
+
+	RecordingListener serverListener;
+	auto server = TestConnection::create(ioService, &serverListener);
+	acceptor.async_accept(server->getSocket(), [&server](const asio::error_code& error)
+	{
+		REQUIRE(!error);
+		server->startReceiving();
+	});
+	listener.connector->connect("127.0.0.1", acceptor.local_endpoint().port(), listener, ioService);
+
+	CHECK(PumpUntil(ioService, [&serverListener]() { return !serverListener.receivedOpCodes.empty(); },
+		std::chrono::milliseconds(2000)));
+	CHECK(serverListener.receivedOpCodes == std::vector<uint8>{ auth::client_login_packet::LogonProof });
+
+	listener.connector->resetListener();
+	listener.connector.reset();
 }

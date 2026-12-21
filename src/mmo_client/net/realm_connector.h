@@ -4,6 +4,7 @@
 
 #include "mmo_client/realm_data.h"
 
+#include "login_queue_state.h"
 #include "game_protocol/game_connector.h"
 #include "auth_protocol/auth_protocol.h"
 #include "base/big_number.h"
@@ -40,6 +41,10 @@ namespace mmo
 		signal<void()> Disconnected;
 		/// Signal that is fired when the client failed to enter a world with a specific error reason.
 		signal<void(game::player_login_response::Type)> EnterWorldFailed;
+		/// Signal that is fired when the world is full and the character waits, and when it moved up.
+		signal<void(uint32 position)> LoginQueueStatus;
+		/// Signal that is fired when a place is held for the waiting character.
+		signal<void()> LoginQueueReady;
 
 		signal<void(uint32, Vector3, float)> VerifyNewWorld;
 
@@ -75,6 +80,8 @@ namespace mmo
 		/// character screen). While set, the closing session does not fire Disconnected.
 		std::optional<RealmData> m_pendingRealm;
 
+		LoginQueueState m_loginQueue;
+
 		/// Reason the realm gave for terminating this session, if any. Cleared on each new connect.
 		std::optional<auth::SessionKickReason> m_kickReason;
 
@@ -108,6 +115,10 @@ namespace mmo
 		/// Handles the EnterWorldFailed packet from the realm server.
 		///	@param packet The packet to parse.
 		PacketParseResult OnEnterWorldFailed(game::IncomingPacket& packet);
+
+		PacketParseResult OnLoginQueueStatus(game::IncomingPacket& packet);
+
+		PacketParseResult OnLoginQueueReady(game::IncomingPacket& packet);
 
 		/// Handles the RealmConfig packet that carries disabled race and class IDs.
 		///	@param packet The packet to parse.
@@ -238,6 +249,12 @@ namespace mmo
 
 		/// Sends an enter world request using the given character.
 		void EnterWorld(const CharacterView& character);
+
+		/// Gets what is known about the place in the login queue.
+		[[nodiscard]] LoginQueueState& GetLoginQueue() { return m_loginQueue; }
+
+		/// Gives up the position in the login queue.
+		void LeaveLoginQueue();
 
 		/// Sends the command to create a new character to the realm.
 		void CreateCharacter(const std::string& name, uint8 race, uint8 characterClass, uint8 characterGender, const AvatarConfiguration& customization);
@@ -697,6 +714,13 @@ namespace mmo
 		/// @param action A game::gm_shutdown_action value.
 		/// @param delaySeconds Seconds until the shutdown; ignored for Cancel.
 		void GmShutdown(uint8 action, uint32 delaySeconds);
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Requests the shards of the realm.
+		void GmShardList();
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Moves the own character into another shard of its map.
+		/// @param shard The shard id or a unique start of it.
+		void GmShardGoto(const std::string& shard);
 
 	public:
 		/// Gets a constant list of character views.

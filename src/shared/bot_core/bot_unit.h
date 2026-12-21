@@ -352,6 +352,12 @@ namespace mmo
 		/// @brief Gets the money amount in copper (players only).
 		uint32 GetMoney() const { return m_money; }
 
+		/// @brief Sets the number of purchased bank bag slots (players only).
+		void SetBankBagSlotCount(uint32 count) { m_bankBagSlotCount = count; }
+
+		/// @brief Gets the number of purchased bank bag slots (players only).
+		uint32 GetBankBagSlotCount() const { return m_bankBagSlotCount; }
+
 		/// @brief Sets the current experience points (players only).
 		void SetXp(uint32 xp) { m_xp = xp; }
 
@@ -509,6 +515,7 @@ namespace mmo
 		uint32 m_level = 1;
 		uint32 m_health = 0;
 		uint32 m_money = 0;
+		uint32 m_bankBagSlotCount = 0;
 		uint32 m_xp = 0;
 		uint32 m_classId = 0;
 		uint32 m_talentPoints = 0;

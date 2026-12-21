@@ -53,6 +53,18 @@ namespace mmo
 	public:
 		signal<void(World&)> destroyed;
 
+		/// Fired when the node told what it hosts and how many players it carries.
+		signal<void(World&)> hostingChanged;
+
+		/// Fired when an instance exists on the node, ordered by the realm or not.
+		signal<void(World&, InstanceId)> instanceCreated;
+
+		/// Fired when an instance on the node is gone.
+		signal<void(World&, InstanceId)> instanceDestroyed;
+
+		/// Fired when the node could not carry out RequestShard.
+		signal<void(World&, InstanceId)> shardCreateFailed;
+
 	public:
 		typedef mmo::Connection<auth::Protocol> Client;
 		typedef std::function<PacketParseResult(auth::IncomingPacket &)> PacketHandler;
@@ -77,6 +89,12 @@ namespace mmo
 
 		/// Gets the world manager which manages all connected world instances.
 		WorldManager &GetManager() const { return m_manager; }
+
+		/// Gets the id of this connection, unique while the realm runs.
+		NodeId GetNodeId() const { return m_nodeId; }
+
+		/// Gets the id of this world node in the database.
+		uint64 GetWorldId() const { return m_worldId; }
 
 		/// Gets the name of this world.
 		const String& GetWorldName() const { return m_worldName; }
@@ -110,8 +128,27 @@ namespace mmo
 		/// Determines whether a given instance id is hosted by this world node.
 		bool IsHostingInstanceId(InstanceId instanceId);
 
-		/// Requests the creation of an instance for the given map id.
-		void RequestMapInstanceCreation(MapId mapId);
+		/// Orders a new shard of a persistent map. Answered by instanceCreated or shardCreateFailed.
+		/// @param instanceId The id of the new shard.
+		/// @param mapId The map.
+		void RequestShard(const InstanceId& instanceId, MapId mapId) const;
+
+		/// Asks the node to send a character to another shard as soon as that does not disturb it.
+		/// @param characterGuid The character.
+		/// @param target The shard, which may be on another node.
+		void RequestShardMove(uint64 characterGuid, const InstanceId& target) const;
+
+		/// Takes RequestShardMove back.
+		void CancelShardMove(uint64 characterGuid) const;
+
+		/// Gets how many players this node is meant to carry.
+		uint32 GetPlayerCapacity() const { return m_playerCapacity; }
+
+		/// Gets the maps this node can host.
+		const std::vector<MapId>& GetHostedMaps() const { return m_hostedMapIds; }
+
+		/// Gets how many instances, dungeons included, run on this node.
+		uint32 GetInstanceCount() const { return static_cast<uint32>(m_hostedInstanceIds.size()); }
 
 		/// Determines whether this world node is authenticated.
 		bool IsAuthenticated() const { return !m_sessionKey.isZero(); }
@@ -184,8 +221,9 @@ namespace mmo
 		std::vector<MapId> m_hostedMapIds;
 		std::mutex m_hostedInstanceIdMutex;
 		std::vector<InstanceId> m_hostedInstanceIds;
+		uint32 m_playerCapacity = 0;
 		std::string m_worldName;
-		uint64 m_worldId;
+		uint64 m_worldId = 0;
 		uint8 m_version1;
 		uint8 m_version2;
 		uint8 m_version3;
@@ -203,6 +241,7 @@ namespace mmo
 		const proto::Project& m_project;
 		const TimeOfDayManager& m_timeOfDayManager;
 		PetModule& m_petModule;
+		NodeId m_nodeId;
 		SubsystemStatusArray m_subsystemStatus = MakeUnavailableSubsystemArray();
 
 	private:
@@ -245,6 +284,9 @@ namespace mmo
 		PacketParseResult OnInstanceCreated(auth::IncomingPacket& packet);
 
 		PacketParseResult OnInstanceDestroyed(auth::IncomingPacket& packet);
+
+		/// Handles that the node could not carry out RequestShard.
+		PacketParseResult OnShardCreateFailed(auth::IncomingPacket& packet);
 		
 		PacketParseResult OnProxyPacket(auth::IncomingPacket& packet);
 

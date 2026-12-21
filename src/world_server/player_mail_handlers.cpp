@@ -19,6 +19,7 @@ namespace mmo
 	void Player::OnMailboxUsed(const uint64 mailboxGuid)
 	{
 		m_activeMailboxGuid = mailboxGuid;
+		OnServiceUsed(mailboxGuid);
 		SendShowMailbox(mailboxGuid);
 	}
 
@@ -77,6 +78,7 @@ namespace mmo
 			SendMailSendResult(mail_result::NoMailbox);
 			return;
 		}
+		OnServiceUsed(m_activeMailboxGuid);
 
 		if (m_pendingMail.active)
 		{
@@ -264,6 +266,7 @@ namespace mmo
 			SendMailTakeResult(mail_result::NoMailbox);
 			return;
 		}
+		OnServiceUsed(m_activeMailboxGuid);
 
 		m_connector.SendMailTakeMoney(m_characterData.characterId, mailId);
 	}
@@ -298,6 +301,7 @@ namespace mmo
 			SendMailTakeResult(mail_result::NoMailbox);
 			return;
 		}
+		OnServiceUsed(m_activeMailboxGuid);
 
 		m_connector.SendMailTakeItem(m_characterData.characterId, mailId, attachmentId);
 	}

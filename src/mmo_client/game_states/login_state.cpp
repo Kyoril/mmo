@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "login_state.h"
+#include "mmo_client/realm_choice.h"
 
 #include "discord.h"
 #include "game_state_mgr.h"
@@ -129,6 +130,9 @@ namespace mmo
 		m_loginConnections += m_realmConnector.CharListUpdated.connect(*this, &LoginState::OnCharListUpdated);
 
 		m_loginConnections += m_realmConnector.Disconnected.connect(*this, &LoginState::OnRealmDisconnected);
+		m_loginConnections += m_realmConnector.LoginQueueStatus.connect([this](uint32) { ProcessLoginQueue(); });
+		m_loginConnections += m_realmConnector.LoginQueueReady.connect([this]() { ProcessLoginQueue(); });
+
 
 		// Lets setup a test command
 		Console::RegisterCommand("login", [&](const String& command, const String& args)
@@ -155,6 +159,7 @@ namespace mmo
 			case LoginReturnReason::EnterWorldFailed:
 				FrameManager::Get().TriggerLuaEvent("REQUEST_CHAR_LIST", "WORLD_SERVER_DOWN");
 				break;
+			case LoginReturnReason::Queued:
 			case LoginReturnReason::NormalLogout:
 			default:
 				FrameManager::Get().TriggerLuaEvent("REQUEST_CHAR_LIST");
@@ -268,7 +273,34 @@ namespace mmo
 		FrameManager::Get().TriggerLuaEvent("CHAR_LIST");
 
 		m_charListReceived = true;
+		ProcessLoginQueue();
 		TryEnterWorld();
+	}
+
+	void LoginState::ProcessLoginQueue()
+	{
+		LoginQueueState& queue = m_realmConnector.GetLoginQueue();
+		if (!m_charListReceived || queue.GetPosition() == 0)
+		{
+			return;
+		}
+
+		if (!queue.IsPlaceReady())
+		{
+			FrameManager::Get().TriggerLuaEvent("LOGIN_QUEUE_STATUS", static_cast<int32>(queue.GetPosition()));
+			return;
+		}
+
+		// The place is held for the character that waited, whichever is selected by now.
+		if (!m_charSelect.SelectCharacterByGuid(queue.TakePlace()))
+		{
+			WLOG("The character that waited for a place is not in the character list any more");
+			m_realmConnector.LeaveLoginQueue();
+			FrameManager::Get().TriggerLuaEvent("CHAR_LIST");
+			return;
+		}
+
+		FrameManager::Get().TriggerLuaEvent("LOGIN_QUEUE_READY");
 	}
 
 	void LoginState::ConsoleCommand_EnterWorld(const std::string& cmd, const std::string& arguments)
@@ -366,18 +398,24 @@ namespace mmo
 		const bool autoConnect = m_autoConnectToLastRealm;
 		m_autoConnectToLastRealm = false;
 
-		const int32 lastRealmId = s_lastRealmVar == nullptr ? -1 : s_lastRealmVar->GetIntValue();
-		if (autoConnect && lastRealmId >= 0)
+		if (autoConnect)
 		{
 			const auto& realms = m_loginConnector.GetRealms();
-			const auto it = std::find_if(realms.begin(), realms.end(), [lastRealmId](const RealmData& realm)
+			std::vector<uint32> realmIds;
+			for (const RealmData& realm : realms)
 			{
-				return realm.id == static_cast<uint32>(lastRealmId);
-			});
+				realmIds.push_back(realm.id);
+			}
 
-			if (it != realms.end())
+			const int32 lastRealmId = s_lastRealmVar == nullptr ? -1 : s_lastRealmVar->GetIntValue();
+			if (const std::optional<uint32> realmId = ChooseAutoConnectRealm(realmIds, lastRealmId))
 			{
-				ILOG("Connecting to last connected realm " << it->name << "...");
+				const auto it = std::find_if(realms.begin(), realms.end(), [&realmId](const RealmData& realm)
+				{
+					return realm.id == *realmId;
+				});
+
+				ILOG("Connecting to realm " << it->name << "...");
 				m_realmConnector.ConnectToRealm(*it);
 
 				FrameManager::Get().TriggerLuaEvent("CONNECTING_TO_REALM");

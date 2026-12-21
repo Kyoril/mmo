@@ -2,6 +2,9 @@
 
 #pragma once
 
+#include "character_ownership.h"
+#include "node_id.h"
+
 #include "game/subsystem.h"
 
 #include "base/non_copyable.h"
@@ -38,6 +41,12 @@ namespace mmo
 
 	public:
 
+		/// Knows which world node simulates which character.
+		CharacterOwnership& GetCharacterOwnership() { return m_characterOwnership; }
+
+		/// Hands out the id of a new world node connection.
+		NodeId GenerateNodeId() { return m_nextNodeId++; }
+
 		/// Notifies the manager that a world node has been disconnected which will
 		/// delete the world instance.
 		void WorldDisconnected(World &player);
@@ -48,9 +57,14 @@ namespace mmo
 		/// Adds a new world node instance to the manager.
 		void AddWorld(std::shared_ptr<World> added);
 
-		/// Tries to find a world node which is capable of hosting the given map id and, if provided,
-		///	is also hosting the given instance id.
-		std::shared_ptr<World> GetIdealWorldNode(MapId mapId, InstanceId instanceId);
+		/// Gets a connected world node.
+		/// @returns nullptr if the node is gone.
+		std::shared_ptr<World> GetWorldById(NodeId nodeId);
+
+		/// Drops the connections a world node left behind. When a node lost its connection without the
+		/// realm noticing, the old one would keep attracting players until it times out.
+		/// @param world The connection that just logged in.
+		void DisconnectOlderConnections(const World& world);
 
 		/// Disconnects every managed world node. Used at shutdown. See
 		/// PlayerManager::DisconnectAll for why this is a direct call.
@@ -76,6 +90,8 @@ namespace mmo
 		bool SetSubsystemEnabled(game::Subsystem subsystem, bool enabled, PlayerManager& playerManager);
 
 	private:
+		CharacterOwnership m_characterOwnership;
+		NodeId m_nextNodeId = 1;
 
 		Worlds m_worlds;
 		size_t m_capacity;
