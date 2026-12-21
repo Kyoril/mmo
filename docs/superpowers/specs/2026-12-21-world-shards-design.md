@@ -26,9 +26,12 @@ grow. Persistent maps run as several parallel copies, called **shards**.
 ## Goals
 
 - Capacity grows by adding world nodes, not realms.
-- The game picks the shard: group, then friends and guild, then language, then fill level.
+- The game picks the shard: group, then the last shard, then friends and guild, then language, then fill level.
 - Few well-filled shards instead of many thin ones.
 - Players in one group on one map are in one shard.
+- Shards stay hidden as well as possible: they must not feel like different servers. **(user)** Players
+  see no shard names, numbers or lists; texts speak of "this world". Logging out and in leads back to the
+  same surroundings.
 - Leaving a dying shard is announced and the player chooses the moment.
 
 ## Non-goals
@@ -148,7 +151,7 @@ A new component on the realm keeps every shard of persistent maps: shard id (the
 | Setting | Meaning | Default |
 |---|---|---|
 | `maxShardsPerMap` | upper bound of shards per persistent map | 1 |
-| `softLimit` | above this only group members are assigned | 150 |
+| `softLimit` | above this only group members and returning players are assigned | 150 |
 | `hardLimit` | nobody is assigned above this | 200 |
 | `emptyShardTimeout` | an extra shard without players closes after this | 10 min |
 
@@ -165,8 +168,10 @@ Runs whenever a character enters a persistent map: login, return from a dungeon,
 
 1. **Group.** If members of the group are in shards of this map, take the leader's shard, or the one
    with the most members if the leader is elsewhere. Allowed up to the hard limit.
-2. **Return.** Whoever was in a shard of this map within the last 10 minutes goes back to it, so a
-   dropped connection or a short dungeon visit does not change the surroundings. **(call)**
+2. **Return.** Whoever was last in a shard of this map goes back to it as long as it exists and is
+   open, no matter how long they were logged out or in a dungeon. **(user)** Allowed up to the hard
+   limit. **(call)** The realm remembers the last shard per character and map in memory; the entries go
+   with the shard.
 3. **Score.** Among open shards below the soft limit, the one with the most online friends and guild
    members wins (a friend counts twice as much as a guild member **(call)**). On a tie, the higher share
    of players with the same client language wins; on another tie, the fuller shard.
