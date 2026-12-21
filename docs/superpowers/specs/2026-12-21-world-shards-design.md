@@ -312,9 +312,16 @@ instance starts on the node chosen by the placement rules.
 
 ## Realm choice
 
-If the realm list offers exactly one realm that is online, the client connects to it directly and
-does not show the list. It stays reachable from character selection. With several realms, the existing
-"last realm" behaviour is unchanged. **(call)**
+The realm list stays the list of available realms. **(user)** At first it usually holds one realm. Later
+realms differ by game type, special features, game version or region, for example an internal development
+realm, a public test realm or one realm per region. They are never copies of the same realm for capacity.
+
+The client behaves as it does today: **(user)** it stores the id of the last connected realm in its
+config and connects to it again without showing the list. Players can switch the realm through the list
+at any time.
+
+New: with no stored realm, or if it is no longer listed, and exactly one realm is offered, the client
+connects to that one directly. Opening the list by hand always shows it, even with a single entry. **(call)**
 
 ## Operation
 
