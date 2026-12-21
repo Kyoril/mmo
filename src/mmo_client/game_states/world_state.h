@@ -327,6 +327,10 @@ namespace mmo
 
 		void SetupFoliage();
 
+		/// Key identifying a distinct procedural foliage layer derived from terrain material data:
+		/// the painted terrain material (base or instance), the bound layer index and the mesh asset.
+		using FoliageLayerKey = std::tuple<const MaterialInterface*, uint8, String>;
+
 		/// @brief Registers procedural foliage layers from the tile materials of a loaded terrain page.
 		/// @param pageX The terrain page X index.
 		/// @param pageY The terrain page Y index.
@@ -336,6 +340,10 @@ namespace mmo
 		/// @param pageX The terrain page X index.
 		/// @param pageY The terrain page Y index.
 		void UnregisterPageFoliage(uint32 pageX, uint32 pageY);
+
+		/// @brief Ref-decrements foliage layers and removes the ones no page uses anymore.
+		/// @param keys The layers to release, one reference each.
+		void ReleaseFoliageLayers(const std::vector<FoliageLayerKey>& keys);
 
 		void SetupPacketHandler();
 
@@ -937,10 +945,6 @@ namespace mmo
 
 		/// Baked low-resolution stand-ins for the terrain pages beyond the streamed full-resolution ones.
 		std::unique_ptr<terrain::FarTerrain> m_farTerrain;
-
-		/// Key identifying a distinct procedural foliage layer derived from terrain material data:
-		/// the painted terrain material (base or instance), the bound layer index and the mesh asset.
-		using FoliageLayerKey = std::tuple<const MaterialInterface*, uint8, String>;
 
 		/// A runtime foliage layer registered from terrain material data, ref-counted by the number
 		/// of loaded terrain pages whose tiles reference it.
