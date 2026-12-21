@@ -282,7 +282,9 @@ map's instance triggers. Loot: see [loot_design.md](loot_design.md).
   the galleries.
 - **Cramped rooms:** the apse is small for a 20-unit player aggro radius; anything in it pulls
   Veyr.
-- **Gate art:** G1 and the G2 corridor seal are Door_01 doors (object 14). The stair seals
+- **Gate art:** G1 uses the animated bronze nave gate (object 51, display 24). The recipe in
+  `tools/hollow_choir/author_nave_gate.py` retains the Door_01 skeleton and collision mesh.
+  The G2 corridor seal still uses Door_01 (object 14). The stair seals
   G2_North/South and the arch seals beside the stair (G2_NorthArch/SouthArch, which players
   otherwise reach by hopping the stair railing) are magic barriers (object 15, display 9:
   `Models/Dungeon/MagicBarrier_01.hmsh`, a single-sided 6 x 7 plane with the two-sided

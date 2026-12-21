@@ -138,6 +138,8 @@ namespace mmo
 		[[nodiscard]] virtual bool IsInCutscene() const;
 		[[nodiscard]] virtual bool IsFriendly() const;
 		[[nodiscard]] virtual bool IsHostile() const;
+		/// Whether this unit displays the elite crest.
+		[[nodiscard]] bool IsElite() const;
 		[[nodiscard]] virtual const char* GetType() const;
 
 		[[nodiscard]] virtual int32 GetHealthFromStat(int32 statId) const;

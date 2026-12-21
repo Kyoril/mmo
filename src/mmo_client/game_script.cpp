@@ -1277,6 +1277,7 @@ namespace mmo
 							   .def("GetType", &UnitHandle::GetType)
 							   .def("IsFriendly", &UnitHandle::IsFriendly)
 							   .def("IsHostile", &UnitHandle::IsHostile)
+							   .def("IsElite", &UnitHandle::IsElite)
 							   .def("GetAttackPowerFromStat", &UnitHandle::GetAttackPowerFromStat)
 							   .def("GetHealthFromStat", &UnitHandle::GetHealthFromStat)
 							   .def("GetManaFromStat", &UnitHandle::GetManaFromStat)

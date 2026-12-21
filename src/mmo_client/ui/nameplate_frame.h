@@ -89,6 +89,8 @@ namespace mmo
 
 		/// The unit's level, right of the health bar.
 		FramePtr m_levelText;
+		/// Optional elite level badge, also used behind the difficulty skull.
+		FramePtr m_eliteLevel;
 		/// Skull shown instead of the level for hostile units far above the player.
 		FramePtr m_levelSkull;
 		/// Marker left of the health bar while the player behind the unit watches a cutscene. Missing
@@ -97,6 +99,7 @@ namespace mmo
 		/// Level and skull state currently shown, so the text is only rewritten on changes.
 		int32 m_shownLevel = -1;
 		bool m_levelShowsSkull = false;
+		bool m_levelShowsElite = false;
 		/// Cached level text colour.
 		argb_t m_levelColor = 0;
 

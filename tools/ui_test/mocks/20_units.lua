@@ -123,6 +123,7 @@ function UiTest.MakeUnit(data)
 		maxPower = { [0] = 100 },
 		alive = true,
 		inCutscene = false,
+		elite = false,
 		friendly = true,
 		hostile = false,
 		guildName = "",

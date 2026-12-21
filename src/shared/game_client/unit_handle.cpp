@@ -504,6 +504,11 @@ namespace mmo
 		return Get()->IsFriendly();
 	}
 
+	bool UnitHandle::IsElite() const
+	{
+		return CheckNonNull() && Get()->IsElite();
+	}
+
 	bool UnitHandle::IsHostile() const
 	{
 		if (!CheckNonNull()) return false;

@@ -53,6 +53,9 @@ namespace mmo
 			/// The player behind this unit watches a cutscene: the character stands where it is, takes
 			/// no damage and is ignored by creatures until the cutscene is over.
 			InCutscene = 0x00000040,
+
+			/// The creature's level is displayed with an elite crest.
+			Elite = 0x00000080,
 		};
 	}
 

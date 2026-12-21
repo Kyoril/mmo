@@ -685,6 +685,12 @@ namespace mmo
 
 		void NotifyAttackStopped();
 
+		/// Whether the server classifies the creature as elite or a boss.
+		[[nodiscard]] bool IsElite() const
+		{
+			return (Get<uint32>(object_fields::Flags) & unit_flags::Elite) != 0;
+		}
+
 		bool IsInCombat() const { return (Get<uint32>(object_fields::Flags) & unit_flags::InCombat) != 0; }
 
 		/// @brief Returns true while the player behind this unit watches a cutscene: the character

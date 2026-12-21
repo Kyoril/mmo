@@ -4,6 +4,7 @@
 
 #include "base/utilities.h"
 #include "proto_data/project.h"
+#include "shared/proto_data/stat_constants.pb.h"
 #include "game_server/world/world_instance.h"
 #include "game_server/ai/creature_ai.h"
 #include "ai/creature_ai_combat_state.h"
@@ -153,6 +154,20 @@ namespace mmo
 		for (const auto& spell : m_entry->creaturespells())
 		{
 			AddSpell(spell.spellid(), false);
+		}
+
+		// Existing stat-based creatures use the editor's elite preset (1.5x) without a rank.
+		const auto rank = entry.rank();
+		const bool elite = rank == proto::StatConstants::ELITE || rank == proto::StatConstants::RARE_ELITE ||
+			rank == proto::StatConstants::BOSS || (rank == proto::StatConstants::NORMAL &&
+				entry.usestatbasedsystem() && entry.elitestatmultiplier() >= 1.5f);
+		if (elite)
+		{
+			AddFlag<uint32>(object_fields::Flags, unit_flags::Elite);
+		}
+		else
+		{
+			RemoveFlag<uint32>(object_fields::Flags, unit_flags::Elite);
 		}
 
 		// Use base npc flags from entry

@@ -278,6 +278,17 @@ namespace mmo
 		AddChild(m_healthBar);
 		AddChild(m_nameText);
 		AddChild(m_castBar);
+		if (const FramePtr crest = FrameManager::Get().Find("NameplateEliteLevelTemplate"))
+		{
+			m_eliteLevel = std::make_shared<Frame>("Frame", GetName() + "_EliteLevel");
+			crest->Copy(*m_eliteLevel);
+			m_eliteLevel->SetClickable(false);
+			m_eliteLevel->SetEnabled(false);
+			m_eliteLevel->SetVisible(false);
+			AddChild(m_eliteLevel);
+			m_eliteLevel->SetAnchor(anchor_point::Left, anchor_point::Right, m_healthBar, NameplateLevelGap);
+			m_eliteLevel->SetAnchor(anchor_point::VerticalCenter, anchor_point::VerticalCenter, m_healthBar, 0.0f);
+		}
 		AddChild(m_levelText);
 		AddChild(m_levelSkull);
 
@@ -406,12 +417,24 @@ namespace mmo
 		const int32 difference = player ? unitLevel - static_cast<int32>(player->GetLevel()) : 0;
 		const bool skull = unit.IsHostile() && difference >= NameplateSkullLevelDifference;
 
+		const bool elite = m_eliteLevel && unit.IsElite();
+		const FramePtr& label = elite ? m_eliteLevel : m_levelText;
+		if (elite != m_levelShowsElite)
+		{
+			m_levelShowsElite = elite;
+			m_levelColor = 0;
+			m_shownLevel = -1;
+			m_eliteLevel->SetVisible(elite);
+			const float inset = elite ? (m_eliteLevel->GetWidth() - m_levelSkull->GetWidth()) * 0.5f : 0.0f;
+			m_levelSkull->SetAnchor(anchor_point::Left, anchor_point::Right, m_healthBar, NameplateLevelGap + inset);
+		}
+
 		if (skull != m_levelShowsSkull || unitLevel != m_shownLevel)
 		{
 			m_levelShowsSkull = skull;
 			m_shownLevel = unitLevel;
-			m_levelText->SetText(skull ? String() : std::to_string(unitLevel));
-			m_levelText->SetVisible(!skull);
+			label->SetText(skull ? String() : std::to_string(unitLevel));
+			m_levelText->SetVisible(!elite && !skull);
 			m_levelSkull->SetVisible(skull);
 		}
 
@@ -419,7 +442,7 @@ namespace mmo
 		if (color != m_levelColor)
 		{
 			m_levelColor = color;
-			if (Property* textColor = m_levelText->GetProperty("TextColor"))
+			if (Property* textColor = label->GetProperty("TextColor"))
 			{
 				textColor->Set(ToHexColor(color));
 			}

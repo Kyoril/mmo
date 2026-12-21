@@ -6169,6 +6169,8 @@ namespace mmo
 				m_targetObservers += targetUnit->RegisterMirrorHandler(object_fields::MaxHealth, 2, *this, &WorldState::OnTargetHealthChanged);
 				m_targetObservers += targetUnit->RegisterMirrorHandler(object_fields::Mana, 7, *this, &WorldState::OnTargetPowerChanged);
 				m_targetObservers += targetUnit->RegisterMirrorHandler(object_fields::Level, 2, *this, &WorldState::OnTargetLevelChanged);
+				// Changing a creature template can change its elite rank without changing its level.
+				m_targetObservers += targetUnit->RegisterMirrorHandler(object_fields::Entry, 1, *this, &WorldState::OnTargetLevelChanged);
 			}
 		}
 
