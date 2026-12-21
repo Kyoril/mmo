@@ -61,6 +61,9 @@ namespace mmo
 		///        everywhere).
 		void UploadMask(const std::vector<uint8>& texels, uint32 texelsPerSide);
 
+		/// @brief Whether a mask has been uploaded. Without one the surface is drawn as open sea everywhere.
+		[[nodiscard]] bool HasMask() const { return m_mask != nullptr; }
+
 		/// @brief Advances the simulation to the current wall-clock time. Call once per frame before
 		///        Render, while no scene targets are bound to the compute stage.
 		void Simulate();
