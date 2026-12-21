@@ -1,6 +1,7 @@
 # World shards: one realm, many world nodes
 
-Status: draft, waiting for the user's approval.
+Status: approved by the user on 2026-12-21, with two conditions that are worked in: players in the game
+never queue, and a merge reserves its places beforehand.
 
 Decisions marked **(user)** were made by the user. Everything marked **(call)** is a proposal by the
 author of this document that the user has not explicitly decided.
@@ -45,6 +46,7 @@ grow. Persistent maps run as several parallel copies, called **shards**.
 
 - Language as a wall: six German players at 4 am must not sit in an empty German shard.
 - Players torn out of what they are doing without a warning well ahead of time.
+- A player who is already in the game ever facing a queue, for example when leaving a dungeon. **(user)**
 - Two nodes that both believe they own the same character (item duplication, lost progress).
 
 ## Today
@@ -127,8 +129,18 @@ quest step.
 - "Switch now" moves only the player who pressed it, except in a group: the group members in that
   shard are asked and otherwise follow at zero. All of them go to the same target. **(call)**
 - A started countdown is not taken back, even if the population recovers. **(call)**
-- A shard is merged only when its players fit into others below their soft limit, and only after this
-  has been true for a while, so shards do not open and close in turns. **(call)**
+- **Places are reserved before the countdown starts. (user)** With the decision to close a shard or node,
+  the realm picks a target for every player inside and reserves the place there, so the merge breaks no
+  limit. Groups get one target together. Details **(call)**:
+  - Reserved places count as taken for logins, the queue and all other assignments.
+  - A reservation is used by "Switch now" or at zero. It outlives a logout and ends with the countdown.
+  - Whoever still enters the closing shard as a group member gets a reservation at that moment.
+  - A merge starts only if everyone fits below the soft limits of the targets, and only after this has been
+    true for a while, so shards do not open and close in turns.
+  - Closing a node may first open new shards on other nodes. If the places still do not suffice, the
+    closing does not start and the operator is told why.
+  - An unplanned node failure cannot reserve anything. Its players count as already in the game: they do not
+    queue and may exceed the limits.
 
 Quest progress belongs to the character and survives. World state does not: escorts, creatures in
 combat, objects on the ground.
@@ -244,6 +256,10 @@ a place becomes free. **(user)** The details are **(call)**:
 - Closing the client or losing the connection while waiting gives up the position.
 - If no connected node hosts the map at all, nobody is queued: the existing "no world server" error stays.
 
+The queue exists only at login. Every assignment of a character already in the game (map change, dungeon
+entry or exit, group move, merge) ends with a place, without waiting. **(user)** The code separates both
+cases by type, so an in-game assignment cannot return "queued".
+
 With `maxShardsPerMap = 1` the limits are off, so there is no queue.
 
 ## Joining a group
@@ -316,7 +332,8 @@ does not show the list. It stays reachable from character selection. With severa
 - E2E: the stack can start a second world node. Scenarios with companions: two players in different
   shards do not see each other; after joining a group they do; inventory, auras, cooldowns, pet, bank
   bag slots, emotes, mood and poses are unchanged after the move; a move requested in combat happens afterwards;
-  with tiny limits a third player waits in the queue and enters when a place becomes free.
+  with tiny limits a third player waits in the queue and enters when a place becomes free,
+  while a player leaving a dungeon into the full world gets in at once.
 - The existing scenarios stay green with one node and the default configuration.
 
 ## Rollout
