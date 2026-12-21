@@ -54,6 +54,12 @@ Depth slices are spaced exponentially from 0.5 m, so cells near the camera are t
 | 3 High (default) | 12 px | 64 | 160×90×64 |
 | 4 Ultra | 8 px | 96 | 240×135×96 |
 
+**View rays:** the shaders build their rays from the inverse view-projection *without* the camera translation
+(`fog_ray.h`, `FogRayMatrix`). Unprojecting through the full inverse and subtracting the camera position cancels most
+float digits at a 1 cm near plane: rays were off by up to 0.004 rad (several pixels), differently at every camera
+position, and dense mist pulsed while walking (2026-12-21). To measure such flicker, record consecutive frames with
+`mmo_edit --capture-view ... --fog --warmup 0 --settle 180 [--fog-debug 1] [--fog-history 0.9]`.
+
 **Sun shafts (no history):**
 - The sun's shadow is box-filtered over the whole cell every frame on a fixed tap pattern (`sunTapsXY`² × `sunTapsZ`: 2×2×4 Low, 2×2×6 Medium/High/Ultra), with one cascade per cell and the taps stepped affinely in light space. The zone fog density (height falloff × wind noise) is evaluated at the same taps, so the cell holds mean(visibility × density): one noise sample per cell slid through noise features smaller than the cell as the camera moved, and the shafts showed it. Local fog volumes use the cell centre × mean visibility.
 - The sun volume gets no history and no jitter, so a shaft depends only on where the cell is this frame: it cannot lag behind the camera, and it changes only as fast as the cell actually slides over the shadow.
@@ -116,6 +122,7 @@ Depth slices are spaced exponentially from 0.5 m, so cells near the camera are t
 - **Per frame:** the client and editor select up to 64 volumes (`fog_volume::MaxVolumesPerFrame`) via `SelectFogVolumes`, which scales their density by the time-of-day factor, then hand the list to `DeferredRenderer::SetFogVolumes`. `VolumetricFogPass` uploads them as 80-byte `GpuFogVolume` records into a structured buffer bound at CS `t10`; `FogVolumeCount` in the fog cbuffer (256 bytes) says how many are valid.
 - **Culling:** each 8x8x8 inject group culls the frame's volumes against its block's bounding sphere (volume reach = length of the half-size) into a 16-entry group-shared list (`fog_volume::MaxVolumesPerBlock`), in the same parallel pass as the light culling. A block reached by more volumes drops the rest.
 - **Density and colour:** a froxel adds each volume's `density * edgeFade * heightFactor * noiseFactor` to the zone fog's sigma for extinction, and the same value times the volume colour for scattering: output rgb = `radiance * (sigma + sum(sigma_v * color_v))`, a = `sigma + sum(sigma_v)`.
+- **Sampling:** one sample at the cell centre, without the history's jitter. With the jitter, a mist layer about as thick as a froxel is deep flickered in every frame at `gxVolumetricFogHistory` 0.9, even with a still camera (2026-12-21).
 - **Lighting:** shared with the zone fog (fog ambient, shadowed sun, point and spot lights); the colour only tints what the volume scatters.
 - **Range:** volumes exist only inside the froxel grid (`gxVolumetricFogRange`). Beyond it and with the volume off (quality 0) only the closed-form zone fog remains, so a volume far away is invisible.
 - Debug view 3 (density) includes the volumes.
