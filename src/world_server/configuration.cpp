@@ -18,7 +18,7 @@ namespace mmo
 	const uint32 Configuration::WorldConfigVersion = 0x01;
 
 	Configuration::Configuration()
-		: maxPlayers((std::numeric_limits<decltype(maxPlayers)>::max)())
+		: maxPlayers(400)
 		, mysqlPort(mmo::constants::DefaultMySQLPort)
 		, mysqlHost("127.0.0.1")
 		, mysqlUser("mmo")

@@ -48,14 +48,17 @@ namespace mmo
 		/// @param mapId The map id that is hosted.
 		WorldInstance& CreateInstance(MapId mapId);
 
+		/// Creates a new world instance under an id chosen by the realm.
+		/// @param mapId The map id that is hosted.
+		/// @param instanceId The id of the new instance.
+		/// @returns nullptr if the id is nil or already in use or if the map does not exist.
+		WorldInstance* CreateInstanceWithId(MapId mapId, InstanceId instanceId);
+
 		/// Tries to restore the instance.
 		WorldInstance& LoadInstance(InstanceId instanceId);
 
 		/// Gets a world instance by it's id.
 		WorldInstance* GetInstanceById(InstanceId instanceId);
-
-		/// Gets any world instance by a map id.
-		WorldInstance* GetInstanceByMap(MapId mapId);
 
 		/// Destroys a world instance by its id. Fires the instanceDestroyed signal.
 		/// @param instanceId The id of the instance to destroy.
@@ -86,6 +89,9 @@ namespace mmo
 		void Stop();
 
 	private:
+		/// Creates an instance. A nil id is replaced by a random one.
+		WorldInstance& AddInstance(MapId mapId, InstanceId instanceId);
+
 		void OnUpdate();
 
 		void Update(const RegularUpdate& update);

@@ -7,15 +7,15 @@
 	],
 	"_format": 3,
 	"auth": {
-		"version": 13,
-		"fingerprint": "sha256:934cb1dc05bd6783d3bdcc4083c3c6b9070b0dc678f1a7e8c100b8d65ee390e1",
+		"version": 14,
+		"fingerprint": "sha256:c71a0288e8f9de74e17af231afc7591ec556c8c602dcc2f2ea201a8138f1e750",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",
 			"src/shared/auth_protocol/auth_incoming_packet.h": "sha256:324112379d24eacb03fc3f2984a5180e741ddb95978d1c91616ce43fa68a0745",
 			"src/shared/auth_protocol/auth_outgoing_packet.cpp": "sha256:7003aee85725f5955505c74037f0bcdfb89fd4ebd647257d2edc9d4b06268ca1",
 			"src/shared/auth_protocol/auth_outgoing_packet.h": "sha256:eff0a023adf8133bf02c2df220b97cb364e7b91b82b45470da2cbec34307926c",
 			"src/shared/auth_protocol/auth_protocol.cpp": "sha256:3ae02697539b108be5892fb3288d1480749c9a720e5d4545e2efbfb5601de224",
-			"src/shared/auth_protocol/auth_protocol.h": "sha256:e75e619f6aac3eacf5f5952d6a3148b54265c9ea71fb945c6d9af5284ec15fb7"
+			"src/shared/auth_protocol/auth_protocol.h": "sha256:9305fe74948e1b0a7d7c50684a4b9f98ed9fd49d530be69fb341bbcf6ffc7c56"
 		},
 		"symbols": [
 			"auth::AuthLocale::Default = 0",
@@ -85,6 +85,7 @@
 			"auth::realm_population::Low = 0",
 			"auth::realm_population::Medium = 1",
 			"auth::realm_world_packet::BugReport = 16",
+			"auth::realm_world_packet::CreateShard = 22",
 			"auth::realm_world_packet::FetchCharacterLocation = 6",
 			"auth::realm_world_packet::InventoryOperationResult = 11",
 			"auth::realm_world_packet::LocalChatMessage = 5",
@@ -136,13 +137,14 @@
 			"auth::world_realm_packet::ProxyPacket = 8",
 			"auth::world_realm_packet::QuestData = 10",
 			"auth::world_realm_packet::SaveInventoryItems = 14",
+			"auth::world_realm_packet::ShardCreateFailed = 24",
 			"auth::world_realm_packet::SubsystemStatus = 21",
 			"auth::world_realm_packet::TeleportRequest = 11"
 		]
 	},
 	"game": {
-		"version": 48,
-		"fingerprint": "sha256:e855c586111786f0837bcc08663cf26e11bb2ad6907b4fbb61082a9b7c33c876",
+		"version": 49,
+		"fingerprint": "sha256:f80789bae9dfcf4fcd141af217566991152d03e2061b908806d8c7f1c654a728",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -150,7 +152,7 @@
 			"src/shared/game/game.h": "sha256:701905ce17b3c5650c9e82cd50555cba21271b2a1c6a95efda9ad9ebe752e8a5",
 			"src/shared/game/mail.h": "sha256:665ffaee5b569667ca8c8a264de39f333a3475b6779175b8223bc7eeab2e2c54",
 			"src/shared/game/movement_info.h": "sha256:559d3f97c539faeab789ea34b72e55a1414ddadb5283658d3e4fe8c9317e9736",
-			"src/shared/game/object_type_id.h": "sha256:d283cd4c359eb68891d07d079c168adcb9cf1bea04e4a62b92caa0ee5a8afffe",
+			"src/shared/game/object_type_id.h": "sha256:df835a54a4e24472f60bf5d383bd31682ed6ab25bb2f6c45f759838c4d121faa",
 			"src/shared/game/pet_packets.h": "sha256:a615388196af85650ece73ad03a6c94a502643c0804acc767a1a486be38f49b4",
 			"src/shared/game/trade_skill_data.h": "sha256:1bff308d1252a2e0a04b9ca4e54607fbcf381bb287497bdc71738bd93364afc5",
 			"src/shared/game_protocol/game_crypt.cpp": "sha256:0e29c28c573ee10abb08b313a9beaf1d1afd0f1064af07ad313ae69e6f32d9db",
@@ -835,6 +837,7 @@
 			"game::transfer_abort_reason::TooManyInstances = 3",
 			"game::transfer_abort_reason::ZoneInCombat = 4",
 			"game::unit_flags::Attacking = 8",
+			"game::unit_flags::Elite = 128",
 			"game::unit_flags::Immune = 16",
 			"game::unit_flags::InCombat = 1",
 			"game::unit_flags::InCutscene = 64",

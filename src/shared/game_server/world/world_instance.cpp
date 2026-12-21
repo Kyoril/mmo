@@ -310,7 +310,7 @@ namespace mmo
 		return m_staticData->GetWaterMap() != nullptr;
 	}
 
-	WorldInstance::WorldInstance(WorldInstanceManager& manager, Universe& universe, IdGenerator<uint64>& objectIdGenerator, const proto::Project& project, const MapId mapId, std::unique_ptr<VisibilityGrid> visibilityGrid, std::unique_ptr<UnitFinder> unitFinder, ITriggerHandler& triggerHandler, const ConditionMgr& conditionMgr)
+	WorldInstance::WorldInstance(WorldInstanceManager& manager, Universe& universe, IdGenerator<uint64>& objectIdGenerator, const proto::Project& project, const MapId mapId, std::unique_ptr<VisibilityGrid> visibilityGrid, std::unique_ptr<UnitFinder> unitFinder, ITriggerHandler& triggerHandler, const ConditionMgr& conditionMgr, const InstanceId id)
 		: m_universe(universe)
 		, m_objectIdGenerator(objectIdGenerator)
 		, m_manager(manager)
@@ -322,8 +322,7 @@ namespace mmo
 		, m_triggerHandler(triggerHandler)
 		, m_conditionMgr(conditionMgr) // Initialize with default time (midnight) and normal speed
 	{
-		uuids::uuid_system_generator generator;
-		m_id = generator();
+		m_id = id.is_nil() ? uuids::uuid_system_generator{}() : id;
 
 		m_mapEntry = m_project.maps.getById(m_mapId);
 		if (!m_mapEntry)

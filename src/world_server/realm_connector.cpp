@@ -328,7 +328,7 @@ namespace mmo
 		{
 			// Proof packet contains only A and M1 hash value
 			outPacket.Start(auth::world_realm_packet::PropagateMapList);
-			outPacket << io::write_dynamic_range<uint16>(m_hostedMapIds);
+			outPacket << io::write_dynamic_range<uint16>(m_hostedMapIds) << io::write<uint32>(m_playerCapacity);
 			outPacket.Finish();
 		});
 	}
@@ -560,6 +560,7 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 				RegisterPacketHandler(auth::realm_world_packet::ResetInstance, *this, &RealmConnector::OnResetInstance);
 				RegisterPacketHandler(auth::realm_world_packet::PlayerPetData, *this, &RealmConnector::OnPlayerPetData);
 				RegisterPacketHandler(auth::realm_world_packet::PetCreated, *this, &RealmConnector::OnPetCreated);
+				RegisterPacketHandler(auth::realm_world_packet::CreateShard, *this, &RealmConnector::OnCreateShard);
 
 				m_loggedIn = true;
 				if (m_subsystems)
@@ -631,43 +632,14 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		const proto::MapEntry* mapEntry = m_project.maps.getById(characterData.mapId);
 		const bool isDungeonMap = mapEntry && mapEntry->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL;
 		
-		WorldInstance* instance = nullptr;
-		if (characterData.instanceId.is_nil())
-		{
-			if (isDungeonMap)
-			{
-				// Dungeon maps with no instance id always get a new instance
-				DLOG("Creating new dungeon instance for map " << characterData.mapId);
-			}
-			else
-			{
-				// Global maps try to reuse existing instance
-				instance = m_worldInstanceManager.GetInstanceByMap(characterData.mapId);
-			}
-		}
-		else
-		{
-			instance = m_worldInstanceManager.GetInstanceById(characterData.instanceId);
-			if (!instance)
-			{
-				WLOG("Unable to find world instance by id " << characterData.instanceId);
-
-				if (!isDungeonMap)
-				{
-					// For global maps, fall back to finding any instance by map
-					instance = m_worldInstanceManager.GetInstanceByMap(characterData.mapId);
-				}
-				// For dungeon maps, don't fall back - create a new instance below
-			}
-		}
-
+		WorldInstance* instance = characterData.instanceId.is_nil() ? nullptr : m_worldInstanceManager.GetInstanceById(characterData.instanceId);
 		if (!instance)
 		{
-			DLOG("Unable to find any world instance for map id " << log_hex_digit(characterData.mapId) << ": Creating new one");
-			instance = &m_worldInstanceManager.CreateInstance(characterData.mapId);
-			if (!instance)
+			if (!isDungeonMap)
 			{
-				ELOG("Failed to create world instance for map " << characterData.mapId);
+				// Shards of persistent maps exist only on the realm's order. It chose one that is gone.
+				WLOG("Character " << log_hex_digit(characterData.characterId) << " cannot join map " << characterData.mapId
+					<< ": there is no shard " << characterData.instanceId);
 				sendSinglePacket([&characterData](auth::OutgoingPacket& outPacket)
 					{
 						outPacket.Start(auth::world_realm_packet::PlayerCharacterJoinFailed);
@@ -676,6 +648,9 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 					});
 				return PacketParseResult::Pass;
 			}
+
+			DLOG("Creating new dungeon instance for map " << characterData.mapId);
+			instance = &m_worldInstanceManager.CreateInstance(characterData.mapId);
 		}
 
 		const auto* classEntry = m_project.classes.getById(characterData.classId);
@@ -1192,6 +1167,34 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		}
 
 		m_worldInstanceManager.SetTimeOfDay(timeOfDay, transitionMs);
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnCreateShard(auth::IncomingPacket& packet)
+	{
+		InstanceId instanceId;
+		uint32 mapId = 0;
+		if (!(packet >> instanceId >> io::read<uint32>(mapId)))
+		{
+			ELOG("Failed to read CreateShard packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		const bool hosted = std::find(m_hostedMapIds.begin(), m_hostedMapIds.end(), mapId) != m_hostedMapIds.end();
+		if (hosted && m_worldInstanceManager.CreateInstanceWithId(mapId, instanceId))
+		{
+			// The manager's signal has told the realm already.
+			ILOG("Opened shard " << instanceId << " of map " << mapId);
+			return PacketParseResult::Pass;
+		}
+
+		ELOG("Could not open shard " << instanceId << " of map " << mapId << (hosted ? "" : ": this node does not host the map"));
+		sendSinglePacket([&instanceId](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::world_realm_packet::ShardCreateFailed);
+			outPacket << instanceId;
+			outPacket.Finish();
+		});
 		return PacketParseResult::Pass;
 	}
 

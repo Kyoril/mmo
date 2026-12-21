@@ -31,7 +31,22 @@ namespace mmo
 		ScheduleNextUpdate();
 	}
 
-	WorldInstance& WorldInstanceManager::CreateInstance(MapId mapId)
+	WorldInstance& WorldInstanceManager::CreateInstance(const MapId mapId)
+	{
+		return AddInstance(mapId, InstanceId{});
+	}
+
+	WorldInstance* WorldInstanceManager::CreateInstanceWithId(const MapId mapId, const InstanceId instanceId)
+	{
+		if (instanceId.is_nil() || GetInstanceById(instanceId) || !m_project.maps.getById(mapId))
+		{
+			return nullptr;
+		}
+
+		return &AddInstance(mapId, instanceId);
+	}
+
+	WorldInstance& WorldInstanceManager::AddInstance(const MapId mapId, const InstanceId instanceId)
 	{
 		constexpr int32 maxWorldSize = 64;
 
@@ -41,7 +56,7 @@ namespace mmo
 			createdInstance = m_worldInstances.emplace_back(std::make_unique<WorldInstance>(*this, m_universe, m_objectIdGenerator, m_project, mapId,
 				std::make_unique<SolidVisibilityGrid>(makeVector(maxWorldSize, maxWorldSize)),
 				std::make_unique<TiledUnitFinder>(33.3333f),
-				m_triggerHandler, m_conditionMgr)).get();
+				m_triggerHandler, m_conditionMgr, instanceId)).get();
 
 			instanceCreated(createdInstance->GetId());
 		}
@@ -77,21 +92,6 @@ namespace mmo
 		const auto it = std::find_if(m_worldInstances.begin(), m_worldInstances.end(), [instanceId](const std::unique_ptr<WorldInstance>& instance)
 		{
 			return instance->GetId() == instanceId;
-		});
-
-		if (it == m_worldInstances.end())
-		{
-			return nullptr;
-		}
-
-		return it->get();
-	}
-
-	WorldInstance* WorldInstanceManager::GetInstanceByMap(MapId mapId)
-	{
-		const auto it = std::find_if(m_worldInstances.begin(), m_worldInstances.end(), [mapId](const std::unique_ptr<WorldInstance>& instance)
-		{
-			return instance->GetMapId() == mapId;
 		});
 
 		if (it == m_worldInstances.end())

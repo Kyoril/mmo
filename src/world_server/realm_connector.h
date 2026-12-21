@@ -101,6 +101,9 @@ namespace mmo
 		///	@param instanceId The id of the instance that has been destroyed.
 		void NotifyInstanceDestroyed(InstanceId instanceId);
 
+		/// Sets how many players this node is meant to carry, which it reports to the realm.
+		void SetPlayerCapacity(const uint32 capacity) { m_playerCapacity = capacity; }
+
 		/// @brief Sends a proxy packet directly to the client with the given character guid.
 		/// @param characterGuid The guid of the character to send to.
 		/// @param packetId The packet opcode.
@@ -231,7 +234,10 @@ namespace mmo
 		/// Handles the realm-wide time of day sent by the realm after login and on every change.
 		PacketParseResult OnTimeOfDay(auth::IncomingPacket& packet);
 
-		/// Handles the realm's request to destroy an empty dungeon instance (instance reset).
+		/// Handles the realm's order to open a shard of a persistent map.
+		PacketParseResult OnCreateShard(auth::IncomingPacket& packet);
+
+		/// Handles the realm's request to destroy an empty instance (dungeon reset, shard closing).
 		PacketParseResult OnResetInstance(auth::IncomingPacket& packet);
 
 		/// Handles a bug report forwarded by the realm.
@@ -346,6 +352,8 @@ namespace mmo
 
 		/// Whether the realm link is up. Nothing is sent while it is down.
 		bool m_linkUp = false;
+
+		uint32 m_playerCapacity = 0;
 
 	public:
 		/// Gets the synchronized world-side group manager.

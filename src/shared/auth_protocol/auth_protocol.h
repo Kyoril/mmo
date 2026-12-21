@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x0000000D;
+		constexpr uint32 ProtocolVersion = 0x0000000E;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -217,6 +217,11 @@ namespace mmo
 				/// database id the realm assigned (0 if the pet could not be created). Payload: uint64
 				/// characterGuid, PersistentPetData.
 				PetCreated,
+
+				/// Orders a new instance (shard) of a persistent map, with the id the realm chose for it.
+				/// Answered with InstanceCreated or ShardCreateFailed. ResetInstance closes it again.
+				/// Payload: InstanceId, uint32 mapId.
+				CreateShard,
 			};
 		}
 
@@ -230,7 +235,8 @@ namespace mmo
 				/// Sent after the login servers LogonChallenge response to finish authentication.
 				LogonProof = 0x01,
 
-				/// Propagates the list of map ids that the sending world node is able to host.
+				/// Tells the realm what the sending world node offers. Payload: uint16-prefixed list of the
+				/// map ids it can host, uint32 playerCapacity (players it is meant to carry).
 				PropagateMapList = 0x02,
 
 				/// Send when a map instance has been created.
@@ -293,6 +299,9 @@ namespace mmo
 				/// Answered with realm_world_packet::PetCreated. Payload: uint64 characterGuid,
 				/// PersistentPetData (dbId 0).
 				CreatePet,
+
+				/// A shard ordered with CreateShard could not be created. Payload: InstanceId.
+				ShardCreateFailed,
 			};
 		}
 

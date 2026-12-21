@@ -66,8 +66,40 @@ TEST_CASE_METHOD(InstanceManagerFixture, "DestroyAllInstances removes every inst
 	CHECK(destroyed == std::vector<InstanceId>{ first, second });
 	CHECK(manager->GetInstanceById(first) == nullptr);
 	CHECK(manager->GetInstanceById(second) == nullptr);
-	CHECK(manager->GetInstanceByMap(0) == nullptr);
 
 	manager->DestroyAllInstances();
 	CHECK(destroyed.size() == 2);
+}
+
+TEST_CASE_METHOD(InstanceManagerFixture, "An instance created with an id has it", "[world_instance_manager]")
+{
+	const InstanceId id = InstanceId::from_string("0b9b1f3a-6a7e-4a52-9d3c-6f0e0d4b2a11").value();
+	std::vector<InstanceId> created;
+	manager->instanceCreated.connect([&](const InstanceId instanceId) { created.push_back(instanceId); });
+
+	const WorldInstance* instance = manager->CreateInstanceWithId(0, id);
+	REQUIRE(instance != nullptr);
+	CHECK(instance->GetId() == id);
+	CHECK(instance->GetMapId() == 0);
+	CHECK(manager->GetInstanceById(id) == instance);
+	CHECK(created == std::vector<InstanceId>{ id });
+
+	SECTION("a second one with the same id is refused")
+	{
+		CHECK(manager->CreateInstanceWithId(0, id) == nullptr);
+		CHECK(manager->GetInstanceById(id) == instance);
+		CHECK(created.size() == 1);
+	}
+}
+
+TEST_CASE_METHOD(InstanceManagerFixture, "An instance needs an id and a known map", "[world_instance_manager]")
+{
+	const InstanceId id = InstanceId::from_string("0b9b1f3a-6a7e-4a52-9d3c-6f0e0d4b2a11").value();
+	bool created = false;
+	manager->instanceCreated.connect([&](InstanceId) { created = true; });
+
+	CHECK(manager->CreateInstanceWithId(0, InstanceId{}) == nullptr);
+	CHECK(manager->CreateInstanceWithId(99, id) == nullptr);
+	CHECK(manager->GetInstanceById(id) == nullptr);
+	CHECK_FALSE(created);
 }
