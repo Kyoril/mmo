@@ -50,6 +50,7 @@ namespace mmo
 		, m_project(project)
 		, m_timeOfDayManager(timeOfDayManager)
 		, m_petModule(petModule)
+		, m_nodeId(worldManager.GenerateNodeId())
 	{
 		m_connection->setListener(*this);
 
@@ -76,6 +77,7 @@ namespace mmo
 		m_connection->close();
 
 		m_manager.WorldDisconnected(*this);
+		m_manager.GetCharacterOwnership().ReleaseNode(m_nodeId);
 
 		// Characters on their way to this node would wait on the loading screen forever. Last, so a
 		// retry cannot pick this node again.
@@ -511,6 +513,8 @@ namespace mmo
 
 	void World::Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale, JoinWorldCallback callback)
 	{
+		m_manager.GetCharacterOwnership().Acquire(characterData.characterId, m_nodeId);
+
 		// A request still waiting for this character is replaced, see JoinCallbackRegistry.
 		m_joinCallbacks.Register(characterData.characterId, std::move(callback));
 
@@ -710,6 +714,7 @@ namespace mmo
 		}
 		
 		DLOG("Player character " << log_hex_digit(characterGuid) << " failed to join world instance!");
+		m_manager.GetCharacterOwnership().Release(characterGuid, m_nodeId);
 		ConsumeOnCharacterJoinedCallback(characterGuid, false, InstanceId());
 		
 		return PacketParseResult::Pass;
@@ -1342,6 +1347,17 @@ namespace mmo
 		}
 		
 		DLOG("Player character " << log_hex_digit(playerGuid) << " left world instance!");
+
+		CharacterOwnership& ownership = m_manager.GetCharacterOwnership();
+		if (ownership.GetOwner(playerGuid) != m_nodeId)
+		{
+			WLOG("World node " << m_worldName << " reported that character " << log_hex_digit(playerGuid) << " left, but it no longer owned it");
+			return PacketParseResult::Pass;
+		}
+
+		// Even when the session is gone already: a new session of the same character waits for this.
+		// The node saved the character before it sent this, so a load from here on is up to date.
+		ownership.Release(playerGuid, m_nodeId);
 
 		// Notify player about this
 		const auto player = m_playerManager.GetPlayerByCharacterGuid(playerGuid);

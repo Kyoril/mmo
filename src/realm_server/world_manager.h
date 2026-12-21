@@ -2,6 +2,9 @@
 
 #pragma once
 
+#include "character_ownership.h"
+#include "node_id.h"
+
 #include "game/subsystem.h"
 
 #include "base/non_copyable.h"
@@ -37,6 +40,12 @@ namespace mmo
 		~WorldManager() override;
 
 	public:
+
+		/// Knows which world node simulates which character.
+		CharacterOwnership& GetCharacterOwnership() { return m_characterOwnership; }
+
+		/// Hands out the id of a new world node connection.
+		NodeId GenerateNodeId() { return m_nextNodeId++; }
 
 		/// Notifies the manager that a world node has been disconnected which will
 		/// delete the world instance.
@@ -76,6 +85,8 @@ namespace mmo
 		bool SetSubsystemEnabled(game::Subsystem subsystem, bool enabled, PlayerManager& playerManager);
 
 	private:
+		CharacterOwnership m_characterOwnership;
+		NodeId m_nextNodeId = 1;
 
 		Worlds m_worlds;
 		size_t m_capacity;

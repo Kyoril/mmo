@@ -2233,8 +2233,7 @@ namespace mmo
 
 	void Player::Kick()
 	{
-		m_connector.NotifyWorldInstanceLeft(m_character->GetGuid(), auth::world_left_reason::Disconnect);
-		m_manager.RemovePlayer(shared_from_this());
+		m_connector.QueueKick(m_character->GetGuid());
 	}
 
 	bool Player::ValidateClientPosition(const Vector3& position, const uint16 opCode)

@@ -136,6 +136,12 @@ namespace mmo
 				strongWorld->Leave(GetCharacterGuid(), auth::world_left_reason::Disconnect);
 			}
 		}
+		else if (const auto joiningWorld = m_joiningWorld.lock(); joiningWorld && m_characterData)
+		{
+			// The join is on its way and cannot be taken back, so the leave follows right behind it.
+			// Otherwise the character would stay in the world without a player.
+			joiningWorld->Leave(m_characterData->characterId, auth::world_left_reason::Disconnect);
+		}
 
 		m_connection->resetListener();
 		m_connection->close();
@@ -407,6 +413,45 @@ namespace mmo
 
 		ILOG("Client wants to enter the world with character 0x" << std::hex << guid << "...");
 
+		// A player who comes back quickly can be here before their previous world node saved the
+		// character. If that node hangs, give up at some point instead of waiting forever.
+		constexpr GameTime ReleaseTimeout = constants::OneSecond * 15;
+
+		std::weak_ptr weakThis = shared_from_this();
+		const auto answered = std::make_shared<bool>(false);
+		m_worldManager.GetCharacterOwnership().WhenReleased(guid, [weakThis, answered, guid]()
+		{
+			const auto strongThis = weakThis.lock();
+			if (*answered || !strongThis || strongThis->m_destroyed)
+			{
+				return;
+			}
+
+			*answered = true;
+			strongThis->LoadCharacter(guid);
+		});
+
+		if (!*answered)
+		{
+			m_timerQueue.AddEvent([weakThis, answered, guid]()
+			{
+				const auto strongThis = weakThis.lock();
+				if (*answered || !strongThis || strongThis->m_destroyed)
+				{
+					return;
+				}
+
+				*answered = true;
+				ELOG("Character " << log_hex_digit(guid) << " was not released by its previous world node in time");
+				strongThis->OnWorldJoinFailed(game::player_login_response::NoWorldServer);
+			}, m_timerQueue.GetNow() + ReleaseTimeout);
+		}
+
+		return PacketParseResult::Pass;
+	}
+
+	void Player::LoadCharacter(const uint64 guid)
+	{
 		std::weak_ptr weakThis = shared_from_this();
 		auto handler = [weakThis](const std::optional<CharacterData> &characterData)
 		{
@@ -447,8 +492,6 @@ namespace mmo
 		};
 
 		m_database.asyncRequestKeyedOrFail(guid, std::move(handler), std::move(failureHandler), &IDatabase::CharacterEnterWorld, guid, m_accountId);
-
-		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult Player::OnCreateChar(game::IncomingPacket &packet)
@@ -1368,6 +1411,7 @@ namespace mmo
 		std::weak_ptr weakThis = shared_from_this();
 		std::weak_ptr weakWorld = world;
 		SyncCharacterGroupId();
+		m_joiningWorld = world;
 		world->Join(*m_characterData, m_accountFeatures, m_locale, [weakThis, weakWorld](const InstanceId instanceId, const bool success)
 					{
 				const auto strongThis = weakThis.lock();
@@ -1375,6 +1419,7 @@ namespace mmo
 				{
 					return;
 				}
+				strongThis->m_joiningWorld.reset();
 
 				// World server still connected?
 				auto strongWorld = weakWorld.lock();
@@ -3604,6 +3649,7 @@ namespace mmo
 		std::weak_ptr weakThis = shared_from_this();
 		std::weak_ptr weakWorld = world;
 		SyncCharacterGroupId();
+		m_joiningWorld = world;
 		world->Join(*m_characterData, m_accountFeatures, m_locale, [weakThis, weakWorld](const InstanceId instanceId, const bool success)
 					{
 			const auto strongThis = weakThis.lock();
@@ -3611,6 +3657,7 @@ namespace mmo
 			{
 				return;
 			}
+			strongThis->m_joiningWorld.reset();
 
 			// World server still connected?
 			auto strongWorld = weakWorld.lock();

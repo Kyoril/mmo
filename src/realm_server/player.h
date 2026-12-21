@@ -298,6 +298,9 @@ namespace mmo
 
 		void OnWorldTransferAborted(const game::TransferAbortReason reason);
 
+		/// Loads the character the client wants to play, once no world node simulates it any more.
+		void LoadCharacter(uint64 characterGuid);
+
 		void OnCharacterData(std::optional<CharacterData> characterData);
 
 		void OnWorldDestroyed(World &world);
@@ -524,6 +527,9 @@ namespace mmo
 		std::vector<uint64> m_characterOrder;
 
 		std::weak_ptr<World> m_world;
+
+		/// The world node a join request is on its way to, until it is answered.
+		std::weak_ptr<World> m_joiningWorld;
 
 		std::optional<CharacterData> m_characterData;
 		scoped_connection m_worldDestroyed;

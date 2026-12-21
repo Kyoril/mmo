@@ -66,6 +66,17 @@ namespace mmo
 		/// to vanish.
 		void Shutdown();
 
+		/// Saves and removes a character, then tells the realm that it left. In this order: the realm
+		/// may hand the character to another world node as soon as it hears that it left here.
+		/// @param characterGuid The character. Nothing happens if it is not on this node.
+		/// @param reason Why it leaves, passed on to the realm.
+		void RemoveCharacter(ObjectGuid characterGuid, auth::WorldLeftReason reason);
+
+		/// Removes a character on the next turn of the io loop, for callers which are still inside
+		/// one of the player's own functions.
+		/// @param characterGuid The character to remove.
+		void QueueKick(ObjectGuid characterGuid);
+
 		/// Removes every player from this node the way PlayerCharacterLeave does, which sends each
 		/// character's data to the realm. Used before shutting down, so progress is saved.
 		void RemoveAllPlayers();

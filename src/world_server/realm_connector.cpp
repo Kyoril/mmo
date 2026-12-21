@@ -854,16 +854,35 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 		DLOG("Received PLAYER_CHARACTER_LEAVE packet for character " << log_hex_digit(characterGuid) << " from realm due to reason " << reason);
 
-		const auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
+		RemoveCharacter(characterGuid, reason);
+		return PacketParseResult::Pass;
+	}
+
+	void RealmConnector::RemoveCharacter(const ObjectGuid characterGuid, const auth::WorldLeftReason reason)
+	{
+		auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
 		if (!player)
 		{
-			return PacketParseResult::Pass;
+			return;
 		}
 
 		m_playerManager.RemovePlayer(player);
-		NotifyWorldInstanceLeft(characterGuid, reason);
 
-		return PacketParseResult::Pass;
+		// Destroying the player despawns its character, which sends the character data to the realm.
+		player.reset();
+
+		NotifyWorldInstanceLeft(characterGuid, reason);
+	}
+
+	void RealmConnector::QueueKick(const ObjectGuid characterGuid)
+	{
+		asio::post(m_ioService, [weakThis = weak_from_this(), characterGuid]()
+		{
+			if (const auto strongThis = std::static_pointer_cast<RealmConnector>(weakThis.lock()))
+			{
+				strongThis->RemoveCharacter(characterGuid, auth::world_left_reason::Disconnect);
+			}
+		});
 	}
 
 	PacketParseResult RealmConnector::OnProxyPacket(auth::IncomingPacket& packet)
@@ -1484,15 +1503,11 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 	void RealmConnector::RemoveAllPlayers()
 	{
-		// The same path as PlayerCharacterLeave: removing a player despawns its character, which
-		// sends the character data to the realm right away, ahead of anything the caller does next.
+		// The same path as PlayerCharacterLeave: the character data is sent to the realm right away,
+		// ahead of anything the caller does next.
 		for (const ObjectGuid characterGuid : m_playerManager.GetCharacterGuids())
 		{
-			if (const auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
-			{
-				m_playerManager.RemovePlayer(player);
-				NotifyWorldInstanceLeft(characterGuid, auth::world_left_reason::Disconnect);
-			}
+			RemoveCharacter(characterGuid, auth::world_left_reason::Disconnect);
 		}
 	}
 

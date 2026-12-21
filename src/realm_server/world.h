@@ -78,6 +78,9 @@ namespace mmo
 		/// Gets the world manager which manages all connected world instances.
 		WorldManager &GetManager() const { return m_manager; }
 
+		/// Gets the id of this connection, unique while the realm runs.
+		NodeId GetNodeId() const { return m_nodeId; }
+
 		/// Gets the name of this world.
 		const String& GetWorldName() const { return m_worldName; }
 
@@ -185,7 +188,7 @@ namespace mmo
 		std::mutex m_hostedInstanceIdMutex;
 		std::vector<InstanceId> m_hostedInstanceIds;
 		std::string m_worldName;
-		uint64 m_worldId;
+		uint64 m_worldId = 0;
 		uint8 m_version1;
 		uint8 m_version2;
 		uint8 m_version3;
@@ -203,6 +206,7 @@ namespace mmo
 		const proto::Project& m_project;
 		const TimeOfDayManager& m_timeOfDayManager;
 		PetModule& m_petModule;
+		NodeId m_nodeId;
 		SubsystemStatusArray m_subsystemStatus = MakeUnavailableSubsystemArray();
 
 	private:
