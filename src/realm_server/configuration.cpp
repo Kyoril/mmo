@@ -145,6 +145,15 @@ namespace mmo
 				maxWorlds = worldManager->getInteger("maxCount", maxWorlds);
 			}
 
+			if (const Table* const shardTable = global.getTable("shards"))
+			{
+				shards.maxShardsPerMap = shardTable->getInteger("maxPerMap", shards.maxShardsPerMap);
+				shards.softLimit = shardTable->getInteger("softLimit", shards.softLimit);
+				shards.hardLimit = shardTable->getInteger("hardLimit", shards.hardLimit);
+				shards.emptyShardTimeout = constants::OneSecond * shardTable->getInteger("emptyTimeoutSeconds",
+					static_cast<uint32>(shards.emptyShardTimeout / constants::OneSecond));
+			}
+
 			if (const Table* const folders = global.getTable("folders"))
 			{
 				dataFolder = folders->getString("data", dataFolder);
@@ -257,6 +266,17 @@ namespace mmo
 			worldManager.addKey("port", worldPort);
 			worldManager.addKey("maxCount", maxWorlds);
 			worldManager.Finish();
+		}
+
+		global.writer.newLine();
+
+		{
+			sff::write::Table<Char> shardTable(global, "shards", sff::write::MultiLine);
+			shardTable.addKey("maxPerMap", shards.maxShardsPerMap);
+			shardTable.addKey("softLimit", shards.softLimit);
+			shardTable.addKey("hardLimit", shards.hardLimit);
+			shardTable.addKey("emptyTimeoutSeconds", static_cast<uint32>(shards.emptyShardTimeout / constants::OneSecond));
+			shardTable.Finish();
 		}
 
 		global.writer.newLine();
