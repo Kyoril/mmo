@@ -11,8 +11,8 @@
 -- indistinguishable from working until someone farms it in a loop. Rolling the boundary itself
 -- needs the server's clock and is not covered here.
 
-local THIN_THE_OSSUARY = 62      -- daily: slay 8 Skeleton Warriors
-local SKELETON_WARRIOR = 18
+local THIN_THE_OSSUARY = 62      -- daily: slay 8 Gravewardens
+local GRAVEWARDEN = 92
 local REWARD = 1200
 
 GM.Godmode(true)
@@ -20,9 +20,9 @@ GM.LevelUp(9)
 Assert(WaitUntil(function() return GetLevel(Me()) >= 10 end, 15000, "reaches the level cap"),
 	"dailies are minlevel 10, so the character has to be capped first")
 
-local function KillSkeletons(count)
+local function KillGravewardens(count)
 	for i = 1, count do
-		local g = GM.CreateMonster(SKELETON_WARRIOR)
+		local g = GM.CreateMonster(GRAVEWARDEN)
 		Assert(g ~= nil, "skeleton " .. i .. " should spawn")
 		TargetUnit(g)
 		GM.KillTarget()
@@ -36,7 +36,7 @@ end
 
 -- === First run of the day: it should behave like any other quest ===
 GM.AcceptQuest(THIN_THE_OSSUARY)
-KillSkeletons(8)
+KillGravewardens(8)
 
 local before = GetMoney()
 GM.TurnInQuest(THIN_THE_OSSUARY, 0)
@@ -47,7 +47,7 @@ Log("Daily 62 accepted and turned in")
 -- === Second run the same day: it must not be available again ===
 local afterFirst = GetMoney()
 GM.AcceptQuest(THIN_THE_OSSUARY)
-KillSkeletons(8)
+KillGravewardens(8)
 GM.TurnInQuest(THIN_THE_OSSUARY, 0)
 
 -- Give the server the same amount of time the successful turn-in needed, so this is a real
