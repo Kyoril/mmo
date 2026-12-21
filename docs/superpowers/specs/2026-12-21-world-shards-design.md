@@ -51,8 +51,10 @@ grow. Persistent maps run as several parallel copies, called **shards**.
 
 - The realm already manages several nodes, knows which instance runs where, and routes dungeon
   instances across nodes. Group and personal dungeon bindings live on the realm.
-- Nodes have no database of their own. All character data, including auras, cooldowns and pets,
-  goes through the realm and already survives a transfer between maps.
+- Nodes have no database of their own. Character data goes through the realm, and most of it,
+  including inventory, auras, cooldowns and pets, survives a transfer between maps. Purchased bank bag slots,
+  unlocked emotes, mood and poses do not: `Player::NotifyCharacterUpdate` leaves them out, so the next
+  node starts from the values loaded at login and saves those. This must be fixed before project 1.
 - For persistent (`GLOBAL`) maps `WorldManager::GetIdealWorldNode` returns the first node that hosts
   the map, and the node returns its first instance of it. A second node or shard gets no players.
 - All game traffic passes the realm, which has a single network thread and must keep it: about 30
@@ -144,7 +146,12 @@ A new component on the realm keeps every shard of persistent maps: shard id (the
   overfills a shard. A failed join or a logout gives the place back.
 - The assignment itself is a pure function (request and snapshot in, decision out) without network
   or database, so its rules are covered by unit tests.
-- When a node disconnects, its shards are gone. Its players return to character selection as today.
+- When the link between realm and node drops, the realm forgets the node's shards and its players return
+  to character selection as today. The node in turn discards all its characters and instances, dungeons
+  included, without saving, and reconnects empty. Today it keeps them, so an old copy could later save
+  over a character that is already playing elsewhere. **(call)**
+- `Draining` is set in this project only by a GM command or REST call: nobody new comes in, and the shard
+  closes when it is empty. Notice, countdown and forced move come with project 4. **(call)**
 
 ## Limits
 
@@ -178,7 +185,12 @@ Runs whenever a character enters a persistent map: login, return from a dungeon,
 4. **New shard.** If every open shard is at the soft limit and `maxShardsPerMap` allows it, open one
    on the authenticated node that hosts the map and has the fewest players.
 5. **Overflow.** If no new shard is possible, take the least full shard below the hard limit. If there is
-   none, the join fails with a "world is full" message in all locales.
+   none, a login fails with a "world is full" message in all locales. A character already in the game is
+   never refused: it goes to the least full shard even above the hard limit. **(call)**
+
+If a shard disappears during a transfer, the realm assigns again. Only if no node hosts the map does the
+player return to character selection with a message. The client must handle this; today it ignores
+`TransferAborted` and would stay on the loading screen.
 
 Language is thus a preference. A shard opens because of missing room, never because of a missing
 language. Once several shards are open, the same language finds itself. **(call)**
@@ -195,13 +207,19 @@ moves them to the group's shard as rule 1 describes. The new member moves, not t
 user's decision A; until project 3 it shows the loading screen.
 
 - The move waits until the player is alive, out of combat, and not trading, looting or talking to an
-  NPC. The node knows these states, so the realm requests the move and the node starts it.
+  NPC. Only the node can judge this, so the realm requests the move and the node starts it.
 - If the player leaves the group before that, the request is dropped.
 - Position and facing are kept.
 - Leaving a group moves nobody.
-- Repeated moves are slowed down, so shard changes are no tool for collecting rare spawns and chests
-  several times: after 3 moves within 30 minutes the next waits until those 30 minutes have passed,
-  and the player is told. **(call)**
+- A group that is split anyway, because its shard was full or members entered separately, is brought
+  together later: the realm checks again when a member enters the map, the leader changes or room
+  becomes free. **(call)**
+- "Talking to an NPC" means an interaction with an NPC in range within the last 30 seconds. The node has no
+  exact state for open conversation windows, and this needs none. **(call)**
+- Repeated changes are slowed down, so they are no tool for collecting rare spawns and chests several
+  times: after 3 changes of shard on the same map within 30 minutes the group rule pauses for that
+  player until the 30 minutes have passed, and the player is told. Changes by relogging or through a
+  dungeon count too; moves forced by the server do not. **(call)**
 
 ## Protocol between realm and node
 
@@ -213,7 +231,8 @@ user's decision A; until project 3 it shows the loading screen.
   again if this fails.
 - Closing an empty extra shard is ordered by the realm. The node refuses while players are inside.
 - The last shard of a map never closes.
-- The auth protocol version is bumped. The game protocol is bumped only if the client gets new packets.
+- Both protocol versions are bumped: the realm/node packets change, and so do party member data and the
+  GM commands on the client side.
 
 Dungeon instances keep their current rules. They only gain a better choice of node: a new dungeon
 instance starts on the hosting node with the fewest players.
@@ -223,8 +242,9 @@ instance starts on the hosting node with the fewest players.
 - **GM teleport and ghosting** follow the target into its shard through the existing instance override.
   The override goes before all assignment rules and ignores the limits.
 - **Party frames, map and minimap** show members in other shards of the same map as out of reach
-  instead of as standing nearby.
-- **Summons or teleports to a player** lead into that player's shard.
+  instead of as standing nearby. The party data sent to clients carries no such information yet.
+- **GM summon** must bring the target into the GM's shard. Today it sends no instance, so on the same map
+  the target only moves inside its own shard.
 - **Time of day** is already realm-wide.
 - **Realm shutdown** already reaches all nodes.
 
@@ -246,8 +266,8 @@ does not show the list. It stays reachable from character selection. With severa
   6-players-at-night case.
 - Unit tests for the directory: node loss, failed creation, empty timeout, last shard.
 - E2E: the stack can start a second world node. Scenarios with companions: two players in different
-  shards do not see each other; after joining a group they do; inventory, auras, cooldowns and pet are
-  unchanged after the move; a move requested in combat happens afterwards.
+  shards do not see each other; after joining a group they do; inventory, auras, cooldowns, pet, bank
+  bag slots, emotes, mood and poses are unchanged after the move; a move requested in combat happens afterwards.
 - The existing scenarios stay green with one node and the default configuration.
 
 ## Rollout
