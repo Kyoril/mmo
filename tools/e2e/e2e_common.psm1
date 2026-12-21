@@ -9,25 +9,37 @@ function Get-E2eSettings
 {
 	$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 
+	# MMO_E2E_STACK (1-9) selects a further, independent stack that can run next to the default one:
+	# its own ports, databases and runtime directory.
+	$stack = 0
+	if ($env:MMO_E2E_STACK)
+	{
+		$stack = [int]$env:MMO_E2E_STACK
+		if ($stack -lt 0 -or $stack -gt 9) { throw "MMO_E2E_STACK must be between 0 and 9" }
+	}
+	$offset = 100 * $stack
+	$suffix = if ($stack -gt 0) { "$stack" } else { "" }
+	$runtimeDir = if ($stack -gt 0) { "e2e/runtime/stack$stack" } else { "e2e/runtime" }
+
 	return [ordered]@{
 		RepoRoot          = $repoRoot
-		RuntimeDir        = Join-Path $repoRoot "e2e/runtime"
+		RuntimeDir        = Join-Path $repoRoot $runtimeDir
 
 		# Test-stack ports (chosen to never collide with the dev stack defaults).
-		LoginPlayerPort   = 13724   # dev: 3724
-		LoginRealmPort    = 16279   # dev: 6279
-		LoginWebPort      = 18090   # dev: 8090
-		LoginWebSslPort   = 18091
-		RealmPlayerPort   = 18129   # dev: 8129
-		RealmWorldPort    = 16280   # dev: 6280
-		RealmWebPort      = 18092   # dev: 8092
-		RealmWebSslPort   = 18093
-		WorldWebPort      = 18094
-		WorldWebSslPort   = 18095
+		LoginPlayerPort   = 13724 + $offset   # dev: 3724
+		LoginRealmPort    = 16279 + $offset   # dev: 6279
+		LoginWebPort      = 18090 + $offset   # dev: 8090
+		LoginWebSslPort   = 18091 + $offset
+		RealmPlayerPort   = 18129 + $offset   # dev: 8129
+		RealmWorldPort    = 16280 + $offset   # dev: 6280
+		RealmWebPort      = 18092 + $offset   # dev: 8092
+		RealmWebSslPort   = 18093 + $offset
+		WorldWebPort      = 18094 + $offset
+		WorldWebSslPort   = 18095 + $offset
 
 		# Throwaway databases.
-		LoginDb           = "mmo_login_e2e"
-		RealmDb           = "mmo_realm_e2e"
+		LoginDb           = "mmo_login_e2e$suffix"
+		RealmDb           = "mmo_realm_e2e$suffix"
 
 		# REST credentials for the test stack only.
 		WebUser           = "mmo-e2e"

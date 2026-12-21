@@ -20,6 +20,9 @@ powershell -File tools/e2e/e2e_run.ps1
 
 - Exit code `0` = every scenario had its expected result, `1` otherwise.
 - Per-scenario JSONL transcripts and a `summary.json` land in `e2e/runtime/logs/`.
+- To run the suite in parallel, start `e2e_run.ps1 -Part 1/3`, `-Part 2/3`, ... in separate shells, each
+  with its own `MMO_E2E_STACK` (1-9): every stack has its own ports, databases and runtime directory
+  (`e2e/runtime/stack<n>`).
 - `-Scenario <name>` runs a single scenario, `-KeepStack` leaves the servers running
   (then use `-NoStack` on subsequent runs for a fast inner loop, and
   `tools/e2e/e2e_down.ps1` when done).

@@ -7,6 +7,9 @@
 #   powershell -File tools/e2e/e2e_run.ps1                       # run all scenarios
 #   powershell -File tools/e2e/e2e_run.ps1 -Scenario item_grant  # run one scenario
 #   powershell -File tools/e2e/e2e_run.ps1 -KeepStack            # leave the stack running
+#   powershell -File tools/e2e/e2e_run.ps1 -Part 2/4             # run every fourth scenario, from the second
+#
+# To run the parts at the same time, give each its own stack with MMO_E2E_STACK (1-9).
 #
 # Exit code: 0 if every scenario had its expected result, 1 otherwise.
 
@@ -15,6 +18,8 @@ param(
 	[ValidateSet("Debug", "RelWithDebInfo", "Release")]
 	[string]$BuildConfig = "Debug",
 	[string]$Scenario = "",
+	[ValidatePattern('^(\d+/\d+)?$')]
+	[string]$Part = "",
 	[switch]$KeepStack,
 	[switch]$NoStack
 )
@@ -51,6 +56,13 @@ $scenarios = if ($Scenario)
 else
 {
 	@(Get-ChildItem -Path $scenarioDir -Filter "*.lua" | Sort-Object Name)
+}
+
+if ($Part)
+{
+	[int]$partIndex, [int]$partCount = $Part -split "/"
+	if ($partIndex -lt 1 -or $partIndex -gt $partCount) { throw "-Part must be between 1/n and n/n" }
+	$scenarios = @(for ($i = $partIndex - 1; $i -lt $scenarios.Count; $i += $partCount) { $scenarios[$i] })
 }
 
 if ($scenarios.Count -eq 0)
