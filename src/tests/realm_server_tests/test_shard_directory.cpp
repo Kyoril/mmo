@@ -261,3 +261,24 @@ TEST_CASE_METHOD(DirectoryFixture, "A shard that is not confirmed yet does not c
 	CHECK(directory.Find(c)->state == ShardState::Creating);
 	CHECK(directory.CollectClosable(500 * Minute, limits).empty());
 }
+
+TEST_CASE_METHOD(DirectoryFixture, "A shard is found by the start of its id if only one matches", "[shard_directory]")
+{
+	const std::string idA = a.to_string();
+	const std::string idB = b.to_string();
+	size_t common = 0;
+	while (idA[common] == idB[common])
+	{
+		++common;
+	}
+
+	CHECK(directory.FindByPrefix(idA) == a);
+	CHECK(directory.FindByPrefix(idB.substr(0, common + 1)) == b);
+	CHECK(directory.FindByPrefix(idA.substr(0, common)).is_nil());
+	CHECK(directory.FindByPrefix("").is_nil());
+	CHECK(directory.FindByPrefix("no such id").is_nil());
+
+	std::string upper = idA;
+	std::transform(upper.begin(), upper.end(), upper.begin(), [](const unsigned char c) { return static_cast<char>(std::toupper(c)); });
+	CHECK(directory.FindByPrefix(upper) == a);
+}

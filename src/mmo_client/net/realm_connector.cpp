@@ -1733,4 +1733,21 @@ namespace mmo
 			packet.Finish();
 		});
 	}
+
+	void RealmConnector::GmShardList()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardList);
+			packet.Finish();
+		});
+	}
+
+	void RealmConnector::GmShardGoto(const std::string& shard)
+	{
+		sendSinglePacket([&shard](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardGoto);
+			packet << io::write_dynamic_range<uint8>(shard);
+			packet.Finish();
+		});
+	}
 }

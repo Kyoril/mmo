@@ -2290,6 +2290,60 @@ namespace mmo
 			return waitForShutdownCountdown("GM.CancelShutdown", previousCounter) == ShutdownCountdownCancelled;
 		}
 
+		/// Requests the shard list and returns { own = id, shards = { { id, map, node, state, players } },
+		/// queues = { [map] = length } }.
+		luabind::object luaGmGetShards(lua_State* state)
+		{
+			BotRealmConnector& realm = g_runtime->session->GetRealm();
+			const uint32 previousCounter = realm.GetShardListCounter();
+			realm.GmShardList();
+
+			const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+			while (realm.GetShardListCounter() == previousCounter)
+			{
+				if (std::chrono::steady_clock::now() >= until)
+				{
+					abortScenario(bot_exit_code::ScenarioFailed, "GM.GetShards: no shard list received within 10s");
+				}
+				pumpChecked();
+			}
+
+			const game::ShardListData& list = realm.GetLastShardList();
+			luabind::object shards = luabind::newtable(state);
+			int index = 0;
+			for (const game::ShardListData::Shard& shard : list.shards)
+			{
+				luabind::object entry = luabind::newtable(state);
+				entry["id"] = shard.id.to_string();
+				entry["map"] = shard.mapId;
+				entry["node"] = shard.node;
+				entry["state"] = std::string(GetShardStateName(shard.state));
+				entry["players"] = shard.players;
+				shards[++index] = entry;
+			}
+
+			luabind::object queues = luabind::newtable(state);
+			for (const game::ShardListData::Queue& queue : list.queues)
+			{
+				queues[queue.mapId] = queue.length;
+			}
+
+			luabind::object result = luabind::newtable(state);
+			result["own"] = list.own.to_string();
+			result["shards"] = shards;
+			result["queues"] = queues;
+			return result;
+		}
+
+		void luaGmGotoShard(const std::string& shard)
+		{
+			g_runtime->session->GetRealm().GmShardGoto(shard);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GM.GotoShard", { { "shard", shard } });
+			}
+		}
+
 		void luaGmSetSpeed(const float speed)
 		{
 			g_runtime->session->GetRealm().CheatSpeed(speed);
@@ -2557,6 +2611,8 @@ namespace mmo
 				luabind::def_lambda("GM_ResetTimeOfDay", &luaGmResetTimeOfDay),
 				luabind::def_lambda("GM_ScheduleShutdown", &luaGmScheduleShutdown),
 				luabind::def_lambda("GM_CancelShutdown", &luaGmCancelShutdown),
+				luabind::def("GM_GetShards", &luaGmGetShards),
+				luabind::def_lambda("GM_GotoShard", &luaGmGotoShard),
 				luabind::def_lambda("GM_AcceptQuest", &luaGmAcceptQuest),
 				luabind::def_lambda("GM_TurnInQuest", &luaGmTurnInQuest),
 				luabind::def_lambda("GM_ClearInventory", &luaGmClearInventory),
@@ -2681,6 +2737,8 @@ namespace mmo
 				ResetTimeOfDay = function(transitionSeconds) return GM_ResetTimeOfDay(transitionSeconds or 8) end,
 				ScheduleShutdown = function(seconds) return GM_ScheduleShutdown(seconds) end,
 				CancelShutdown = function() return GM_CancelShutdown() end,
+				GetShards = function() return GM_GetShards() end,
+				GotoShard = function(id) GM_GotoShard(id) end,
 				AcceptQuest = GM_AcceptQuest,
 				TurnInQuest = function(questId, rewardChoice) GM_TurnInQuest(questId, rewardChoice or 0) end,
 				ClearInventory = GM_ClearInventory,
@@ -2731,6 +2789,11 @@ namespace mmo
 				// out of range and back needs this to tell "the error stopped" from "the error was
 				// never cleared and is simply still being repeated".
 				transcript.Event("attack_swing_recovered", {});
+			}) };
+		const scoped_connection worldNoticeRecorder { realm.WorldNotice.connect(
+			[&transcript](const uint8 notice)
+			{
+				transcript.Event("world_notice", { { "notice", static_cast<uint32>(notice) } });
 			}) };
 		const scoped_connection attackStartedRecorder { realm.AttackStarted.connect(
 			[&transcript](const uint64 attacker, const uint64 victim)

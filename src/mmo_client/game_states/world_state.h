@@ -574,6 +574,10 @@ namespace mmo
 
 		PacketParseResult OnShutdownCountdown(game::IncomingPacket &packet);
 
+		PacketParseResult OnWorldNotice(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmShardListResult(game::IncomingPacket &packet);
+
 		/// @brief Handles the GameTimeInfo packet.
 		/// @param packet The incoming packet.
 		/// @return The packet parse result.
@@ -592,6 +596,12 @@ namespace mmo
 	private:
 		/// Console 'shutdown <seconds | m:ss | h:mm:ss>' / 'shutdown cancel' (operators only; the realm checks).
 		void Command_Shutdown(const std::string &cmd, const std::string &args) const;
+
+		/// Requests the list of shards; the answer is printed to the console.
+		void Command_Shards(const std::string &cmd, const std::string &args) const;
+
+		/// Moves the own character into another shard of its map.
+		void Command_ShardGoto(const std::string &cmd, const std::string &args) const;
 
 #ifdef MMO_WITH_DEV_COMMANDS
 		void Command_CheckLineOfSight(const std::string &cmd, const std::string &args) const;

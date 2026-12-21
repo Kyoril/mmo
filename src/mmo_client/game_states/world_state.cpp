@@ -67,6 +67,7 @@
 #include "game/auto_attack.h"
 #include "game/chat_type.h"
 #include "game/shutdown_countdown.h"
+#include "game/shard_list.h"
 #include "game/damage_school.h"
 #include "game_client/game_player_c.h"
 #include "game_client/game_aura_c.h"
@@ -1585,7 +1586,7 @@ namespace mmo
 				{
 					memberDots.push_back({ memberUnit->GetPosition(), member->name, false });
 				}
-				else if (member->hasPosition && member->mapId == g_mapId)
+				else if (member->IsOnMap(g_mapId))
 				{
 					memberDots.push_back({ member->position, member->name, false });
 				}
@@ -2514,6 +2515,8 @@ namespace mmo
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::LogoutResponse, *this, &WorldState::OnLogoutResponse);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::MessageOfTheDay, *this, &WorldState::OnMessageOfTheDay);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::ShutdownCountdown, *this, &WorldState::OnShutdownCountdown);
+		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::WorldNotice, *this, &WorldState::OnWorldNotice);
+		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::GmShardListResult, *this, &WorldState::OnGmShardListResult);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::GameTimeInfo, *this, &WorldState::OnGameTimeInfo);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::SetProficiency, *this, &WorldState::OnSetProficiency);
 
@@ -2621,6 +2624,10 @@ namespace mmo
 #endif
 		Console::RegisterCommand("shutdown", [this](const std::string &cmd, const std::string &args)
 								 { Command_Shutdown(cmd, args); }, ConsoleCommandCategory::Gm, "Schedules a realm shutdown for all players: 'shutdown <seconds | m:ss | h:mm:ss>', or 'shutdown cancel'. Operators only.");
+		Console::RegisterCommand("shards", [this](const std::string &cmd, const std::string &args)
+								 { Command_Shards(cmd, args); }, ConsoleCommandCategory::Gm, "Lists the parallel worlds (shards) of the realm with their world node, state and players, and the login queues.");
+		Console::RegisterCommand("shardgoto", [this](const std::string &cmd, const std::string &args)
+								 { Command_ShardGoto(cmd, args); }, ConsoleCommandCategory::Gm, "Moves you into another shard of your map, at your position: 'shardgoto <id>'. The start of the id is enough if it is unique.");
 	}
 
 	void WorldState::RemovePacketHandler()
@@ -2661,6 +2668,8 @@ namespace mmo
 		Console::UnregisterCommand("settime");
 #endif
 		Console::UnregisterCommand("shutdown");
+		Console::UnregisterCommand("shards");
+		Console::UnregisterCommand("shardgoto");
 
 		m_combatLogClient.Shutdown();
 		m_movementClient.Shutdown();
@@ -5286,6 +5295,41 @@ namespace mmo
 
 		FrameManager::Get().TriggerLuaEvent("MOTD", motd.c_str());
 
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult WorldState::OnWorldNotice(game::IncomingPacket &packet)
+	{
+		uint8 notice = 0;
+		if (!(packet >> io::read<uint8>(notice)))
+		{
+			ELOG("Failed to read WorldNotice packet!");
+			return PacketParseResult::Disconnect;
+		}
+
+		FrameManager::Get().TriggerLuaEvent("WORLD_NOTICE", static_cast<uint32>(notice));
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult WorldState::OnGmShardListResult(game::IncomingPacket &packet)
+	{
+		game::ShardListData list;
+		if (!(packet >> list))
+		{
+			ELOG("Failed to read GmShardListResult packet!");
+			return PacketParseResult::Disconnect;
+		}
+
+		for (const auto& shard : list.shards)
+		{
+			ILOG((shard.id == list.own ? "* " : "  ") << shard.id << "  map " << shard.mapId << "  node '" << shard.node
+				<< "'  " << GetShardStateName(shard.state) << "  " << shard.players << " players");
+		}
+		for (const auto& queue : list.queues)
+		{
+			ILOG("  Queue for map " << queue.mapId << ": " << queue.length << " waiting");
+		}
+		ILOG(list.shards.size() << " shards. You are in instance " << list.own);
 		return PacketParseResult::Pass;
 	}
 

@@ -181,7 +181,7 @@ namespace mmo
 		std::shared_ptr<World> GetWorld() const { return m_world.lock(); }
 
 		/// Builds a party member stats packet for this player.
-		void BuildPartyMemberStatsPacket(game::OutgoingPacket &packet, uint32 groupUpdateFlags) const;
+		void BuildPartyMemberStatsPacket(game::OutgoingPacket &packet, uint32 groupUpdateFlags, const Player& viewer) const;
 
 		/// Notifies the player that their guild membership has changed.
 		void GuildChange(uint64 guildId);
@@ -316,6 +316,9 @@ namespace mmo
 
 		/// The world node did not take the character. Tries another place once, then gives up.
 		void OnJoinRefused(bool login);
+
+		/// Tells the client once why it was not placed with its group, if that is so.
+		void SendWorldNotice();
 
 		/// There is no way into the world: sends the client back to its character list.
 		void OnEnterMapFailed(bool login);
@@ -528,6 +531,9 @@ namespace mmo
 		/// binding is stored for it, so a visiting GM never rebinds their own group or themselves.
 		bool m_joinedByInstanceOverride = false;
 
+		/// What to tell the client about the current placement once it is in the world.
+		std::optional<game::world_notice::Type> m_worldNotice;
+
 		/// Character guid of the player this game master is ghosting, or 0. While set, every transfer
 		/// onto the target's map joins the target's instance, and the target's own instance changes
 		/// take the GM along. Session state only: ends when either character logs out.
@@ -657,6 +663,10 @@ namespace mmo
 
 		/// Operator-only GM command that schedules or cancels a realm shutdown; available in every build.
 		PacketParseResult OnGmShutdown(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmShardList(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmShardGoto(game::IncomingPacket &packet);
 
 		// Chat channel packet handlers
 		PacketParseResult OnChannelJoin(game::IncomingPacket &packet);

@@ -698,6 +698,13 @@ namespace mmo
 		/// @param delaySeconds Seconds until the shutdown; ignored for Cancel.
 		void GmShutdown(uint8 action, uint32 delaySeconds);
 
+		/// GAME MASTER (gm_level::SeniorGm) only. Requests the shards of the realm.
+		void GmShardList();
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Moves the own character into another shard of its map.
+		/// @param shard The shard id or a unique start of it.
+		void GmShardGoto(const std::string& shard);
+
 	public:
 		/// Gets a constant list of character views.
 		const std::vector<CharacterView>& GetCharacterViews() const { return m_characterViews; }

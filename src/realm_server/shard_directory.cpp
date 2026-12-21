@@ -3,6 +3,7 @@
 #include "shard_directory.h"
 
 #include <algorithm>
+#include <cctype>
 #include <random>
 #include <utility>
 
@@ -306,6 +307,35 @@ namespace mmo
 			shards.push_back(Describe(id, shard));
 		}
 		return shards;
+	}
+
+	InstanceId ShardDirectory::FindByPrefix(const std::string_view prefix) const
+	{
+		if (prefix.empty())
+		{
+			return InstanceId{};
+		}
+
+		InstanceId found;
+		for (const auto& [id, shard] : m_shards)
+		{
+			const std::string text = id.to_string();
+			const bool matches = prefix.size() <= text.size() && std::equal(prefix.begin(), prefix.end(), text.begin(), [](const char a, const char b)
+			{
+				return std::tolower(static_cast<unsigned char>(a)) == b;
+			});
+			if (!matches)
+			{
+				continue;
+			}
+
+			if (!found.is_nil())
+			{
+				return InstanceId{};
+			}
+			found = id;
+		}
+		return found;
 	}
 
 	std::optional<ShardInfo> ShardDirectory::Find(const InstanceId id) const

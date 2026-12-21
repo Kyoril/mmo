@@ -37,6 +37,7 @@
 #include "game/gm_level.h"
 #include "game/gm_flags.h"
 #include "game/shutdown_countdown.h"
+#include "game/shard_list.h"
 #include "base/utilities.h"
 #include "game/chat_type.h"
 #include "game/guild_info.h"
@@ -2698,7 +2699,7 @@ namespace mmo
 		}
 	}
 
-	void Player::BuildPartyMemberStatsPacket(game::OutgoingPacket &packet, const uint32 groupUpdateFlags) const
+	void Player::BuildPartyMemberStatsPacket(game::OutgoingPacket &packet, const uint32 groupUpdateFlags, const Player& viewer) const
 	{
 		packet.Start(game::realm_client_packet::PartyMemberStats);
 		packet
@@ -2707,8 +2708,9 @@ namespace mmo
 
 		if (groupUpdateFlags & group_update_flags::Status)
 		{
-			uint16 flags = 0;
-			flags = group_member_status::Online;
+			const uint16 flags = viewer.HasCharacterGuid()
+				? GetReportedMemberStatus(m_characterData->mapId, m_instanceId, viewer.m_characterData->mapId, viewer.m_instanceId)
+				: static_cast<uint16>(group_member_status::Online);
 			packet << io::write<uint16>(flags);
 		}
 
@@ -3211,6 +3213,8 @@ namespace mmo
 			RegisterPacketHandler(game::client_realm_packet::ChannelJoin, *this, &Player::OnChannelJoin);
 			RegisterPacketHandler(game::client_realm_packet::ChannelLeave, *this, &Player::OnChannelLeave);
 			RegisterPacketHandler(game::client_realm_packet::GmShutdown, *this, &Player::OnGmShutdown);
+			RegisterPacketHandler(game::client_realm_packet::GmShardList, *this, &Player::OnGmShardList);
+			RegisterPacketHandler(game::client_realm_packet::GmShardGoto, *this, &Player::OnGmShardGoto);
 
 #if MMO_WITH_DEV_COMMANDS
 			RegisterPacketHandler(game::client_realm_packet::CheatSetSubsystem, *this, &Player::OnCheatSetSubsystem);
@@ -3333,6 +3337,8 @@ namespace mmo
 			SendShutdownCountdown(shutdown->GetRemainingSeconds());
 		}
 
+		SendWorldNotice();
+
 		// Modules set up their per-character state (friend list, friend and guild online notification)
 		m_modules.OnEnteredWorld(*this);
 
@@ -3417,6 +3423,8 @@ namespace mmo
 				DLOG("Stored personal dungeon instance binding on map " << m_characterData->mapId);
 			}
 		}
+
+		SendWorldNotice();
 
 		// GMs ghosting this character follow it into its new instance.
 		PullGhostsAlong();
@@ -3709,6 +3717,16 @@ namespace mmo
 			return;
 		}
 
+		m_worldNotice.reset();
+		if (placement.groupRulePaused)
+		{
+			m_worldNotice = game::world_notice::GroupMovePaused;
+		}
+		else if (placement.groupShardFull)
+		{
+			m_worldNotice = game::world_notice::GroupWorldFull;
+		}
+
 		// The world node puts the character into this instance.
 		m_characterData->instanceId = placement.shard;
 
@@ -3761,6 +3779,22 @@ namespace mmo
 		// A visitor stays a visitor of that dungeon. A shard is chosen anew.
 		const bool isVisitor = m_joinedByInstanceOverride && IsDungeonMap(m_characterData->mapId);
 		EnterMap(login, isVisitor ? std::optional(m_characterData->instanceId) : std::nullopt);
+	}
+
+	void Player::SendWorldNotice()
+	{
+		if (!m_worldNotice)
+		{
+			return;
+		}
+
+		SendPacket([notice = *m_worldNotice](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::WorldNotice);
+			packet << io::write<uint8>(notice);
+			packet.Finish();
+		});
+		m_worldNotice.reset();
 	}
 
 	void Player::OnEnterMapFailed(const bool login)
@@ -4368,8 +4402,8 @@ namespace mmo
 		nearbyMembers.push_back(m_characterData->characterId);
 
 		// Broadcast to far members
-		m_group->BroadcastPacket([&](game::OutgoingPacket &packet)
-								 { BuildPartyMemberStatsPacket(packet, group_update_flags::Full); }, &nearbyMembers, m_characterData->characterId);
+		m_group->BroadcastPacket([this](game::OutgoingPacket &packet, const Player& viewer)
+								 { BuildPartyMemberStatsPacket(packet, group_update_flags::Full, viewer); }, &nearbyMembers, m_characterData->characterId);
 
 		return PacketParseResult::Pass;
 	}
@@ -4486,6 +4520,95 @@ namespace mmo
 		}
 
 		ILOG("Account " << GetAccountName() << " scheduled a realm shutdown in " << delaySeconds << " seconds");
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmShardList(game::IncomingPacket &packet)
+	{
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " requested the shard list without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		game::ShardListData list;
+		list.own = m_instanceId;
+		for (const ShardInfo& shard : m_shardService.GetDirectory().List())
+		{
+			const std::shared_ptr<World> node = m_worldManager.GetWorldById(shard.node);
+			list.shards.push_back({ shard.id, shard.mapId, node ? node->GetWorldName() : String(), shard.state, shard.players });
+		}
+		for (const auto& [mapId, length] : m_shardService.GetQueues())
+		{
+			list.queues.push_back({ mapId, length });
+		}
+
+		SendPacket([&list](game::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(game::realm_client_packet::GmShardListResult);
+			outPacket << list;
+			outPacket.Finish();
+		});
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmShardGoto(game::IncomingPacket &packet)
+	{
+		String prefix;
+		if (!(packet >> io::read_container<uint8>(prefix)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " tried to change the shard without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		if (!m_characterData || !m_isInGame)
+		{
+			return PacketParseResult::Pass;
+		}
+
+		const InstanceId shardId = m_shardService.GetDirectory().FindByPrefix(prefix);
+		if (shardId.is_nil())
+		{
+			SendSystemMessage("No shard, or more than one, has an id that starts with '" + prefix + "'.");
+			return PacketParseResult::Pass;
+		}
+
+		if (shardId == m_instanceId)
+		{
+			SendSystemMessage("You are already in this shard.");
+			return PacketParseResult::Pass;
+		}
+
+		// The world node knows the exact position. The shard may be gone by the time it answers.
+		FetchCharacterLocationAsync([weakThis = weak_from_this(), shardId](const bool succeeded, const uint32 mapId, const Vector3 position, const Radian facing)
+		{
+			const auto strongThis = weakThis.lock();
+			if (!strongThis || !strongThis->HasCharacterGuid())
+			{
+				return;
+			}
+
+			const std::optional<ShardInfo> shard = strongThis->m_shardService.GetDirectory().Find(shardId);
+			if (!succeeded || !shard)
+			{
+				strongThis->SendSystemMessage("Changing the shard failed.");
+				return;
+			}
+
+			// A position is only good for the map it is on.
+			if (shard->mapId != mapId)
+			{
+				strongThis->SendSystemMessage("This shard belongs to map " + std::to_string(shard->mapId) + ". Go to that map first.");
+				return;
+			}
+
+			strongThis->TeleportIntoInstance(mapId, position, facing, shardId);
+		});
 		return PacketParseResult::Pass;
 	}
 

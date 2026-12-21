@@ -696,6 +696,8 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::SetFlightBackSpeed, *this, &BotRealmConnector::OnIgnoredPacket);
 		RegisterPacketHandler(game::realm_client_packet::GameTimeInfo, *this, &BotRealmConnector::OnGameTimeInfo);
 		RegisterPacketHandler(game::realm_client_packet::ShutdownCountdown, *this, &BotRealmConnector::OnShutdownCountdown);
+		RegisterPacketHandler(game::realm_client_packet::WorldNotice, *this, &BotRealmConnector::OnWorldNotice);
+		RegisterPacketHandler(game::realm_client_packet::GmShardListResult, *this, &BotRealmConnector::OnGmShardListResult);
 
 		// Pet packets. Experience and learned-spell notices are followed by a PetSpells that carries
 		// what the bot needs.
@@ -3341,6 +3343,48 @@ namespace mmo
 			packet << io::write<uint8>(action) << io::write<uint32>(delaySeconds);
 			packet.Finish();
 			});
+	}
+
+	void BotRealmConnector::GmShardList()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardList);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::GmShardGoto(const std::string& shard)
+	{
+		sendSinglePacket([&shard](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardGoto);
+			packet << io::write_dynamic_range<uint8>(shard);
+			packet.Finish();
+			});
+	}
+
+	PacketParseResult BotRealmConnector::OnGmShardListResult(game::IncomingPacket& packet)
+	{
+		if (!(packet >> m_lastShardList))
+		{
+			ELOG("Failed to read GmShardListResult packet");
+			return PacketParseResult::Disconnect;
+		}
+
+		++m_shardListCounter;
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnWorldNotice(game::IncomingPacket& packet)
+	{
+		uint8 notice = 0;
+		if (!(packet >> io::read<uint8>(notice)))
+		{
+			ELOG("Failed to read WorldNotice packet");
+			return PacketParseResult::Disconnect;
+		}
+
+		WorldNotice(notice);
+		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult BotRealmConnector::OnShutdownCountdown(game::IncomingPacket& packet)

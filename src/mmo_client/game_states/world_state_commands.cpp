@@ -685,4 +685,25 @@ namespace mmo
 		m_realmConnector.GmShutdown(game::gm_shutdown_action::Start, delaySeconds);
 		ILOG("Requested a realm shutdown in " << FormatShutdownTime(delaySeconds).time);
 	}
+
+	void WorldState::Command_Shards(const std::string &cmd, const std::string &args) const
+	{
+		m_realmConnector.GmShardList();
+	}
+
+	void WorldState::Command_ShardGoto(const std::string &cmd, const std::string &args) const
+	{
+		std::istringstream stream(args);
+		std::string shard;
+		stream >> shard;
+
+		// No id is longer than its text form of 36 characters.
+		if (shard.empty() || shard.size() > 36)
+		{
+			ELOG("Usage: shardgoto <id or start of the id, see 'shards'>");
+			return;
+		}
+
+		m_realmConnector.GmShardGoto(shard);
+	}
 }

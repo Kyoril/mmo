@@ -7,6 +7,7 @@
 #include "base/clock.h"
 #include "base/typedefs.h"
 #include "game/game.h"
+#include "game/shard_list.h"
 
 #include <map>
 #include <optional>
@@ -30,21 +31,6 @@ namespace mmo
 		/// How long an additional shard stays empty before it closes.
 		GameTime emptyShardTimeout = constants::OneMinute * 10;
 	};
-
-	/// Life of a shard.
-	enum class ShardState : uint8
-	{
-		/// Ordered from a node, which has not confirmed it yet. Players already get places in it.
-		Creating,
-
-		Open,
-
-		/// Closes as soon as it is empty and attracts nobody new.
-		Draining
-	};
-
-	/// Gets the name of a shard state for logs and the REST API.
-	[[nodiscard]] const char* GetShardStateName(ShardState state);
 
 	/// One shard of the requested map, as the requesting player sees it.
 	struct ShardView

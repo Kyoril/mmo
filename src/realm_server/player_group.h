@@ -6,6 +6,7 @@
 
 #include <map>
 #include <memory>
+#include <type_traits>
 
 #include "player.h"
 #include "player_manager.h"
@@ -21,6 +22,14 @@ namespace mmo
 	struct IDatabase;
 	class PlayerManager;
 	class ShardService;
+
+	/// Gets the status of an online member as another member sees it (group_member_status flags).
+	/// Players in different instances of the same map cannot meet, although the map is the same.
+	[[nodiscard]] inline uint16 GetReportedMemberStatus(const MapId memberMap, const InstanceId& memberInstance, const MapId viewerMap, const InstanceId& viewerInstance)
+	{
+		const bool isInOtherShard = memberMap == viewerMap && !memberInstance.is_nil() && !viewerInstance.is_nil() && memberInstance != viewerInstance;
+		return static_cast<uint16>(group_member_status::Online | (isInOtherShard ? group_member_status::OtherShard : 0));
+	}
 
 	/// Represents a party/raid group and its membership state.
 	class PlayerGroup final : public std::enable_shared_from_this<PlayerGroup>
@@ -171,7 +180,16 @@ namespace mmo
 
 				if (auto player = m_playerManager.GetPlayerByCharacterGuid(member.first))
 				{
-					player->SendPacket(creator);
+					// A creator that takes the receiving player builds a packet of its own for everybody.
+					if constexpr (std::is_invocable_v<F&, game::OutgoingPacket&, const Player&>)
+					{
+						const Player& viewer = *player;
+						player->SendPacket([&creator, &viewer](game::OutgoingPacket& packet) { creator(packet, viewer); });
+					}
+					else
+					{
+						player->SendPacket(creator);
+					}
 				}
 			}
 		}

@@ -593,6 +593,15 @@ namespace mmo
 				/// node. Requests closer together than half a second are dropped. No payload.
 				SortInventory,
 
+				/// GAME MASTER (gm_level::SeniorGm). Requests the shards of the realm. Handled by the
+				/// realm; available in every build. No payload.
+				GmShardList,
+
+				/// GAME MASTER (gm_level::SeniorGm). Moves the sender into another shard of its map,
+				/// at its current position. Handled by the realm; available in every build.
+				/// Payload: uint8-length string with the shard id or a unique start of it.
+				GmShardGoto,
+
 				/// Counter constant
 				Count_,
 			};
@@ -1059,6 +1068,13 @@ namespace mmo
 				/// Sent to the client when the server ends its gliding (e.g. out of vigor). Payload: uint64 guid.
 				ForceStopGlide,
 
+				/// Tells the player why it is not in the world of its group. Sent once per entered world.
+				/// Payload: uint8 (world_notice).
+				WorldNotice,
+
+				/// Answer to GmShardList. Payload: see game/shard_list.h.
+				GmShardListResult,
+
 				/// Counter constant
 				Count_,
 			};
@@ -1081,6 +1097,21 @@ namespace mmo
 				NotGroupLeader = 3,
 				/// The character is not bound to any dungeon instance.
 				NothingToReset = 4,
+			};
+		}
+
+		/// What a WorldNotice packet says.
+		namespace world_notice
+		{
+			enum Type : uint8
+			{
+				/// The world of the group has no room. The player follows as soon as it has.
+				GroupWorldFull = 0,
+
+				/// The player changed worlds too often to follow its group now.
+				GroupMovePaused = 1,
+
+				Count_
 			};
 		}
 

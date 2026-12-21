@@ -11,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <vector>
 
 namespace mmo
@@ -124,6 +125,9 @@ namespace mmo
 		[[nodiscard]] std::vector<ShardInfo> List() const;
 
 		[[nodiscard]] std::optional<ShardInfo> Find(InstanceId id) const;
+
+		/// Gets the shard whose id starts with the given text, in any case. Nil if none or several do.
+		[[nodiscard]] InstanceId FindByPrefix(std::string_view prefix) const;
 
 	private:
 		struct Node
