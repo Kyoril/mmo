@@ -55,7 +55,7 @@ namespace mmo
 
 	bool ShardService::PlaceInto(const uint64 characterGuid, const InstanceId shard, const LocaleIndex locale)
 	{
-		const std::optional<ShardInfo> info = m_directory.Find(shard);
+		const std::optional<ShardDirectory::Location> info = m_directory.Locate(shard);
 		if (!info || info->state == ShardState::Creating)
 		{
 			return false;
@@ -205,7 +205,7 @@ namespace mmo
 
 	void ShardService::OnShardClosed(const InstanceId id)
 	{
-		if (!m_directory.Find(id))
+		if (!m_directory.Locate(id))
 		{
 			return;
 		}
@@ -236,7 +236,7 @@ namespace mmo
 		{
 			// Draining from the order on, so that nobody is sent there until the node confirms.
 			// Repeated every time in case the node refused.
-			const std::optional<ShardInfo> shard = m_directory.Find(id);
+			const std::optional<ShardDirectory::Location> shard = m_directory.Locate(id);
 			if (shard->state != ShardState::Draining)
 			{
 				ILOG("Closing the empty shard " << id << " of map " << shard->mapId);
@@ -291,7 +291,7 @@ namespace mmo
 			}
 
 			const InstanceId shardId = m_directory.GetShardOf(member);
-			if (const std::optional<ShardInfo> shard = m_directory.Find(shardId); shard && shard->mapId == request.mapId)
+			if (const std::optional<ShardDirectory::Location> shard = m_directory.Locate(shardId); shard && shard->mapId == request.mapId)
 			{
 				memberShards.emplace(member, shardId);
 			}
@@ -383,7 +383,7 @@ namespace mmo
 		const InstanceId reserved = m_directory.GetReservation(request.characterGuid);
 		m_directory.ClearReservation(request.characterGuid);
 
-		const std::optional<ShardInfo> shard = m_directory.Find(reserved);
+		const std::optional<ShardDirectory::Location> shard = m_directory.Locate(reserved);
 		return shard && shard->mapId == request.mapId ? reserved : InstanceId{};
 	}
 
@@ -403,7 +403,7 @@ namespace mmo
 		m_lostConnections.erase(request.characterGuid);
 		m_directory.Enter(request.characterGuid, shard, request.locale, m_now());
 
-		if (m_directory.Find(shard)->state == ShardState::Creating)
+		if (m_directory.Locate(shard)->state == ShardState::Creating)
 		{
 			m_waiting[shard].push_back(std::move(assignment));
 			return;
@@ -418,7 +418,7 @@ namespace mmo
 		const bool isApart = !group.shard.is_nil() && group.shard != shard;
 
 		Placement placement;
-		placement.node = m_directory.Find(shard)->node;
+		placement.node = m_directory.Locate(shard)->node;
 		placement.shard = shard;
 		placement.groupRulePaused = isApart && group.isPaused;
 		placement.groupShardFull = isApart && !group.isPaused;
@@ -488,7 +488,8 @@ namespace mmo
 
 	InstanceId ShardService::FindMoveTarget(const Group& group, const uint64 characterGuid) const
 	{
-		const std::optional<ShardInfo> current = m_directory.Find(m_directory.GetShardOf(characterGuid));
+		const InstanceId currentId = m_directory.GetShardOf(characterGuid);
+		const std::optional<ShardDirectory::Location> current = m_directory.Locate(currentId);
 		if (!current || !m_arrived.contains(characterGuid))
 		{
 			return InstanceId{};
@@ -498,14 +499,14 @@ namespace mmo
 		for (const uint64 member : group.members)
 		{
 			const InstanceId shardId = m_directory.GetShardOf(member);
-			if (const std::optional<ShardInfo> shard = m_directory.Find(shardId); shard && shard->mapId == current->mapId)
+			if (const std::optional<ShardDirectory::Location> shard = m_directory.Locate(shardId); shard && shard->mapId == current->mapId)
 			{
 				memberShards.emplace(member, shardId);
 			}
 		}
 
 		const InstanceId target = FindGroupShard(group.leader, memberShards);
-		if (target == current->id || m_directory.Find(target)->state != ShardState::Open ||
+		if (target == currentId || m_directory.Locate(target)->state != ShardState::Open ||
 			m_directory.IsGroupRulePaused(characterGuid, current->mapId, m_now()))
 		{
 			return InstanceId{};
@@ -523,6 +524,9 @@ namespace mmo
 
 	void ShardService::GatherGroups()
 	{
+		// Runs with every change, so it must cost nothing as long as there is nowhere to go.
+		const bool hasTargets = m_directory.HasParallelShards();
+
 		for (auto it = m_groups.begin(); it != m_groups.end();)
 		{
 			const Group& group = it->second;
@@ -531,7 +535,7 @@ namespace mmo
 			{
 				isInWorld = isInWorld || !m_directory.GetShardOf(member).is_nil();
 
-				const InstanceId target = FindMoveTarget(group, member);
+				const InstanceId target = hasTargets ? FindMoveTarget(group, member) : InstanceId{};
 				if (const auto move = m_moves.find(member); move != m_moves.end())
 				{
 					if (move->second.target == target)
@@ -543,7 +547,7 @@ namespace mmo
 
 				if (!target.is_nil())
 				{
-					const NodeId node = m_directory.Find(m_directory.GetShardOf(member))->node;
+					const NodeId node = m_directory.Locate(m_directory.GetShardOf(member))->node;
 					ILOG("Character " << log_hex_digit(member) << " is sent to its group in shard " << target);
 					m_directory.Reserve(member, target);
 					m_moves.insert_or_assign(member, Move{ node, target });

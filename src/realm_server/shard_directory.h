@@ -60,6 +60,15 @@ namespace mmo
 		static constexpr GameTime ShardChangeWindow = constants::OneMinute * 30;
 
 	public:
+		/// Where a shard is, which is cheap to look up in contrast to who is in it.
+		struct Location
+		{
+			MapId mapId = 0;
+			NodeId node = 0;
+			ShardState state = ShardState::Creating;
+		};
+
+	public:
 		/// Adds a world node or updates what it hosts.
 		void SetNode(NodeId node, std::vector<MapId> hostedMaps, uint32 playerCapacity);
 
@@ -124,7 +133,13 @@ namespace mmo
 
 		[[nodiscard]] std::vector<ShardInfo> List() const;
 
+		/// Describes a shard. Counts the players of the whole realm, so use Locate where that is enough.
 		[[nodiscard]] std::optional<ShardInfo> Find(InstanceId id) const;
+
+		[[nodiscard]] std::optional<Location> Locate(InstanceId id) const;
+
+		/// Whether any map has more than one shard.
+		[[nodiscard]] bool HasParallelShards() const;
 
 		/// Gets the shard whose id starts with the given text, in any case. Nil if none or several do.
 		[[nodiscard]] InstanceId FindByPrefix(std::string_view prefix) const;

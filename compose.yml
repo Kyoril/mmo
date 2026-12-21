@@ -90,7 +90,8 @@ services:
       - WEB_API_PASSWORD=test
       - WEB_API_USER=mmo-dev
       - DATA_DIR=/server-data/data
-      # Parallel instances of a persistent map and players per instance, see docs/world-shards.md.
+      # Parallel instances of a persistent map and players per instance. The limits only apply with
+      # more than one instance, see docs/world-shards.md.
       - SHARDS_MAX_PER_MAP=1
       - SHARDS_SOFT_LIMIT=150
       - SHARDS_HARD_LIMIT=200

@@ -53,7 +53,6 @@ namespace mmo
 
 	const std::string LoginState::Name = "login";
 	LoginReturnReason LoginState::s_returnReason = LoginReturnReason::NormalLogout;
-	uint32 LoginState::s_queuePosition = 0;
 	std::optional<auth::SessionKickReason> LoginState::s_kickReason;
 	
 	/// This command will try to connect to the login server and make a login attempt using the
@@ -131,11 +130,9 @@ namespace mmo
 		m_loginConnections += m_realmConnector.CharListUpdated.connect(*this, &LoginState::OnCharListUpdated);
 
 		m_loginConnections += m_realmConnector.Disconnected.connect(*this, &LoginState::OnRealmDisconnected);
-		m_loginConnections += m_realmConnector.LoginQueueStatus.connect(*this, &LoginState::OnLoginQueueStatus);
-		m_loginConnections += m_realmConnector.LoginQueueReady.connect(*this, &LoginState::OnLoginQueueReady);
+		m_loginConnections += m_realmConnector.LoginQueueStatus.connect([this](uint32) { ProcessLoginQueue(); });
+		m_loginConnections += m_realmConnector.LoginQueueReady.connect([this]() { ProcessLoginQueue(); });
 
-		m_queuePosition = s_returnReason == LoginReturnReason::Queued ? s_queuePosition : 0;
-		m_queuePlaceReady = false;
 
 		// Lets setup a test command
 		Console::RegisterCommand("login", [&](const String& command, const String& args)
@@ -280,36 +277,22 @@ namespace mmo
 		TryEnterWorld();
 	}
 
-	void LoginState::OnLoginQueueStatus(const uint32 position)
-	{
-		m_queuePosition = position;
-		ProcessLoginQueue();
-	}
-
-	void LoginState::OnLoginQueueReady()
-	{
-		m_queuePlaceReady = true;
-		ProcessLoginQueue();
-	}
-
 	void LoginState::ProcessLoginQueue()
 	{
-		if (!m_charListReceived || m_queuePosition == 0)
+		LoginQueueState& queue = m_realmConnector.GetLoginQueue();
+		if (!m_charListReceived || queue.GetPosition() == 0)
 		{
 			return;
 		}
 
-		if (!m_queuePlaceReady)
+		if (!queue.IsPlaceReady())
 		{
-			FrameManager::Get().TriggerLuaEvent("LOGIN_QUEUE_STATUS", static_cast<int32>(m_queuePosition));
+			FrameManager::Get().TriggerLuaEvent("LOGIN_QUEUE_STATUS", static_cast<int32>(queue.GetPosition()));
 			return;
 		}
-
-		m_queuePosition = 0;
-		m_queuePlaceReady = false;
 
 		// The place is held for the character that waited, whichever is selected by now.
-		if (!m_charSelect.SelectCharacterByGuid(m_realmConnector.GetQueuedCharacter()))
+		if (!m_charSelect.SelectCharacterByGuid(queue.TakePlace()))
 		{
 			WLOG("The character that waited for a place is not in the character list any more");
 			m_realmConnector.LeaveLoginQueue();

@@ -349,6 +349,18 @@ namespace mmo
 		return Describe(id, it->second);
 	}
 
+	std::optional<ShardDirectory::Location> ShardDirectory::Locate(const InstanceId id) const
+	{
+		const auto it = m_shards.find(id);
+		return it != m_shards.end() ? std::optional(Location{ it->second.mapId, it->second.node, it->second.state }) : std::nullopt;
+	}
+
+	bool ShardDirectory::HasParallelShards() const
+	{
+		std::set<MapId> maps;
+		return std::any_of(m_shards.begin(), m_shards.end(), [&maps](const auto& entry) { return !maps.insert(entry.second.mapId).second; });
+	}
+
 	std::set<uint64> ShardDirectory::GetOccupants(const InstanceId& shard) const
 	{
 		std::set<uint64> occupants;

@@ -2730,10 +2730,9 @@ namespace mmo
 		GameStateMgr::Get().SetGameState(LoginState::Name);
 	}
 
-	void WorldState::OnLoginQueueStatus(const uint32 position)
+	void WorldState::OnLoginQueueStatus(uint32)
 	{
 		LoginState::s_returnReason = LoginReturnReason::Queued;
-		LoginState::s_queuePosition = position;
 		GameStateMgr::Get().SetGameState(LoginState::Name);
 	}
 

@@ -260,7 +260,7 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		if (m_enteringCharacter != 0)
+		if (m_loginQueue.OnStatus(position))
 		{
 			LoginQueueStatus(position);
 		}
@@ -269,7 +269,7 @@ namespace mmo
 
 	PacketParseResult RealmConnector::OnLoginQueueReady(game::IncomingPacket& packet)
 	{
-		if (m_enteringCharacter != 0)
+		if (m_loginQueue.OnPlaceReady())
 		{
 			LoginQueueReady();
 		}
@@ -366,6 +366,7 @@ namespace mmo
 
 	void RealmConnector::connectionLost()
 	{
+		m_loginQueue.Clear();
 		m_sessionActive = false;
 
 		// Clear packet handlers
@@ -478,7 +479,7 @@ namespace mmo
 	void RealmConnector::EnterWorld(const CharacterView & character)
 	{
 		const uint64 guid = character.GetGuid();
-		m_enteringCharacter = guid;
+		m_loginQueue.OnEnterWorld(guid);
 
 		sendSinglePacket([guid](game::OutgoingPacket& packet) {
 			packet.Start(game::client_realm_packet::EnterWorld);
@@ -490,7 +491,7 @@ namespace mmo
 
 	void RealmConnector::LeaveLoginQueue()
 	{
-		m_enteringCharacter = 0;
+		m_loginQueue.Clear();
 		sendSinglePacket([](game::OutgoingPacket& packet) {
 			packet.Start(game::client_realm_packet::LeaveLoginQueue);
 			packet.Finish();

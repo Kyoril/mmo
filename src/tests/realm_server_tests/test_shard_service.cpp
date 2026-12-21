@@ -4,6 +4,7 @@
 
 #include "recording_shard_link.h"
 
+#include <chrono>
 #include <algorithm>
 
 using namespace mmo;
@@ -643,4 +644,39 @@ TEST_CASE_METHOD(GroupFixture, "Whoever changes shards all the time does not fol
 	now += ShardDirectory::ShardChangeWindow;
 	service->Update();
 	CHECK(link.moves.size() == 1);
+}
+
+TEST_CASE_METHOD(ServiceFixture, "Many groups cost the realm next to nothing per second", "[shard_service]")
+{
+	// All of this runs on the thread which carries the whole game traffic.
+	constexpr uint64 Players = 1000;
+	constexpr uint64 GroupSize = 5;
+
+	ShardLimits limits;
+	limits.maxShardsPerMap = GENERATE(1u, 2u);
+	limits.softLimit = 500;
+	limits.hardLimit = 1000;
+	Create(limits);
+
+	for (uint64 guid = 1; guid <= Players; ++guid)
+	{
+		Login(guid);
+		OpenAll();
+		service->OnEntered(guid);
+	}
+	for (uint64 leader = 1; leader <= Players; leader += GroupSize)
+	{
+		service->ReconcileGroup(leader, leader, { leader, leader + 1, leader + 2, leader + 3, leader + 4 });
+	}
+
+	constexpr int Rounds = 10;
+	const auto start = std::chrono::steady_clock::now();
+	for (int i = 0; i < Rounds; ++i)
+	{
+		now += constants::OneSecond;
+		service->Update();
+	}
+	const auto perRound = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count() / Rounds;
+	INFO(perRound << " ms per round");
+	CHECK(perRound < 20);
 }

@@ -27,7 +27,7 @@ Realm server, table `shards` in `realm_server.cfg`:
 
 | Key | Docker variable | Docker default | Meaning |
 |---|---|---|---|
-| `maxPerMap` | `SHARDS_MAX_PER_MAP` | 1 | Most shards of a map. 1 turns sharding off |
+| `maxPerMap` | `SHARDS_MAX_PER_MAP` | 1 | Most shards of a map. 1 turns sharding, the limits and the login queue off |
 | `softLimit` | `SHARDS_SOFT_LIMIT` | 150 | Players in a shard from which on newcomers go elsewhere |
 | `hardLimit` | `SHARDS_HARD_LIMIT` | 200 | Players in a shard from which on nobody logs in there |
 | `emptyTimeoutSeconds` | | 600 (server default) | How long an empty shard stays open |
@@ -35,7 +35,7 @@ Realm server, table `shards` in `realm_server.cfg`:
 World node: `playerManager.maxCount` (`WORLD_MAX_PLAYERS`, 400) is the capacity the node reports to the realm,
 `worldConfig.hostedMaps` (`HOSTED_MAP_IDS`) are the maps it can run.
 
-**With one shard per map, `SHARDS_HARD_LIMIT` is the number of players on a map before the login queue starts.**
+**With one shard per map both limits are off: the shard takes everybody and there is no login queue.**
 
 ## Adding a node to the pool
 

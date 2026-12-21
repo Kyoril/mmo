@@ -65,9 +65,6 @@ namespace mmo
 		/// login screen can show that instead of a generic connection error.
 		static std::optional<auth::SessionKickReason> s_kickReason;
 
-		/// Set alongside LoginReturnReason::Queued: the position in the login queue.
-		static uint32 s_queuePosition;
-
 	public:
 		// Inherited via IGameState
 		void OnEnter() override;
@@ -86,7 +83,6 @@ namespace mmo
 		/// 
 		void OnRealmListUpdated();
 
-
 		void OnRealmAuthenticationResult(uint8 result);
 
 		/// 
@@ -98,12 +94,6 @@ namespace mmo
 		//
 		void OnRealmDisconnected();
 
-		/// Shows the position in the login queue, now or when the character list is there.
-		void OnLoginQueueStatus(uint32 position);
-
-		/// A place is held for the waiting character.
-		void OnLoginQueueReady();
-
 		/// Shows the login queue, or enters the world if there is a place by now. Needs the character list.
 		void ProcessLoginQueue();
 
@@ -111,9 +101,7 @@ namespace mmo
 		/// connection drops.
 		void OnAccountKicked(auth::SessionKickReason reason);
 
-
 		void QueueRealmListRequestTimer();
-
 
 		void OnRealmListTimer();
 		
@@ -148,12 +136,6 @@ namespace mmo
 
 		/// Whether the character list has arrived since this state was entered.
 		bool m_charListReceived = false;
-
-		/// Position in the login queue, or 0 if no character waits.
-		uint32 m_queuePosition = 0;
-
-		/// Whether a place is held for the waiting character.
-		bool m_queuePlaceReady = false;
 
 		/// Set on a successful login: the next realm list may auto-connect to the last used realm.
 		bool m_autoConnectToLastRealm = false;

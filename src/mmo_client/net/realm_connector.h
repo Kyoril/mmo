@@ -4,6 +4,7 @@
 
 #include "mmo_client/realm_data.h"
 
+#include "login_queue_state.h"
 #include "game_protocol/game_connector.h"
 #include "auth_protocol/auth_protocol.h"
 #include "base/big_number.h"
@@ -79,9 +80,7 @@ namespace mmo
 		/// character screen). While set, the closing session does not fire Disconnected.
 		std::optional<RealmData> m_pendingRealm;
 
-		/// The character last sent into the world, or 0 if the player left the queue since. Answers
-		/// about the queue that were on their way then are ignored.
-		uint64 m_enteringCharacter = 0;
+		LoginQueueState m_loginQueue;
 
 		/// Reason the realm gave for terminating this session, if any. Cleared on each new connect.
 		std::optional<auth::SessionKickReason> m_kickReason;
@@ -251,8 +250,8 @@ namespace mmo
 		/// Sends an enter world request using the given character.
 		void EnterWorld(const CharacterView& character);
 
-		/// Gets the guid of the character that waits for a place in the world.
-		[[nodiscard]] uint64 GetQueuedCharacter() const { return m_enteringCharacter; }
+		/// Gets what is known about the place in the login queue.
+		[[nodiscard]] LoginQueueState& GetLoginQueue() { return m_loginQueue; }
 
 		/// Gives up the position in the login queue.
 		void LeaveLoginQueue();
