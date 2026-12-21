@@ -1332,6 +1332,8 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 	{
 		if (success)
 		{
+			m_linkUp = true;
+
 			// Register for default packet handlers
 			RegisterPacketHandler(auth::world_realm_packet::LogonChallenge, *this, &RealmConnector::OnLogonChallenge);
 
@@ -1377,16 +1379,46 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 	void RealmConnector::connectionLost()
 	{
 		ELOG("Lost connection to the realm server");
-		m_loggedIn = false;
+		OnLinkDown();
 
 		// Clear packet handlers
 		ClearPacketHandlers();
 		QueueReconnect();
 	}
 
+	void RealmConnector::OnLinkDown()
+	{
+		m_loggedIn = false;
+		m_linkUp = false;
+
+		// Not right here: this can be called from inside a packet handler of a player who is about
+		// to be removed. The reconnect only starts seconds later.
+		asio::post(m_ioService, [weakThis = weak_from_this()]()
+		{
+			if (const auto strongThis = std::static_pointer_cast<RealmConnector>(weakThis.lock()))
+			{
+				strongThis->DiscardWorld();
+			}
+		});
+	}
+
+	void RealmConnector::DiscardWorld()
+	{
+		const std::vector<ObjectGuid> characterGuids = m_playerManager.GetCharacterGuids();
+		WLOG("Discarding the world of this node with " << characterGuids.size() << " players: the realm link is down");
+
+		for (const ObjectGuid characterGuid : characterGuids)
+		{
+			RemoveCharacter(characterGuid, auth::world_left_reason::Disconnect);
+		}
+
+		m_worldInstanceManager.DestroyAllInstances();
+	}
+
 	void RealmConnector::connectionMalformedPacket()
 	{
 		ELOG("Received a malformed packet");
+		OnLinkDown();
 		QueueReconnect();
 	}
 

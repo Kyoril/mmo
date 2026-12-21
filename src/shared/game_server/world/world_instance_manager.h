@@ -61,6 +61,10 @@ namespace mmo
 		/// @param instanceId The id of the instance to destroy.
 		void DestroyInstance(InstanceId instanceId);
 
+		/// Destroys every world instance. Fires the instanceDestroyed signal for each of them.
+		/// Must not be called from inside a world update.
+		void DestroyAllInstances();
+
 		/// Sets the game time of day of every hosted instance and of every instance created later.
 		///
 		/// The realm is the authority on the time of day; this is called whenever it tells this

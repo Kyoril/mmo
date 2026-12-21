@@ -117,12 +117,29 @@ namespace mmo
 			return;
 		}
 
-		ILOG("Destroying empty dungeon instance " << instanceId << " for map " << (*it)->GetMapId());
+		ILOG("Destroying world instance " << instanceId << " of map " << (*it)->GetMapId());
 		m_emptyDungeonTimestamps.erase(instanceId);
 
 		// Fire signal before erasing (so listeners can react while the instance still exists)
 		instanceDestroyed(instanceId);
 		m_worldInstances.erase(it);
+	}
+
+	void WorldInstanceManager::DestroyAllInstances()
+	{
+		std::vector<InstanceId> instanceIds;
+		{
+			std::unique_lock lock{ m_worldInstanceMutex };
+			for (const auto& instance : m_worldInstances)
+			{
+				instanceIds.push_back(instance->GetId());
+			}
+		}
+
+		for (const InstanceId& instanceId : instanceIds)
+		{
+			DestroyInstance(instanceId);
+		}
 	}
 
 	void WorldInstanceManager::CheckEmptyDungeonInstances()

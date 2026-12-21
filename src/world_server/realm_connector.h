@@ -72,6 +72,10 @@ namespace mmo
 		/// @param reason Why it leaves, passed on to the realm.
 		void RemoveCharacter(ObjectGuid characterGuid, auth::WorldLeftReason reason);
 
+		/// Removes all players and instances without telling anybody. Without its realm this node
+		/// cannot save anything, and the realm gives the characters to other nodes.
+		void DiscardWorld();
+
 		/// Removes a character on the next turn of the io loop, for callers which are still inside
 		/// one of the player's own functions.
 		/// @param characterGuid The character to remove.
@@ -260,6 +264,19 @@ namespace mmo
 		/// Adds a termination event to the global queue to terminate the server after a certain amount of time.
 		void QueueReconnect();
 
+		/// Reacts to a lost realm link, whatever the reason.
+		void OnLinkDown();
+
+		/// Hides the base function: drops everything while the realm link is down.
+		template <class F>
+		void sendSinglePacket(F generator, const bool autoFlush = true)
+		{
+			if (m_linkUp)
+			{
+				auth::Connector::sendSinglePacket(std::move(generator), autoFlush);
+			}
+		}
+
 		/// Sends the set of map ids that can be hosted to the realm server.
 		void PropagateHostedMapIds();
 
@@ -326,6 +343,9 @@ namespace mmo
 
 		/// True between a successful logon proof and the loss of the connection.
 		bool m_loggedIn = false;
+
+		/// Whether the realm link is up. Nothing is sent while it is down.
+		bool m_linkUp = false;
 
 	public:
 		/// Gets the synchronized world-side group manager.
