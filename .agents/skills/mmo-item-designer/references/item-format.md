@@ -129,3 +129,12 @@ Socket:
 `description`, `itemclass`, `subclass`, `displayid`, `quality`, `flags`, `buycount`, `buyprice`, `sellprice`, `inventorytype`, `allowedclasses`, `allowedraces`, `itemlevel`, `requiredlevel`, `requiredskill`, `requiredskillrank`, `requiredspell`, `requiredhonorrank`, `requiredcityrank`, `requiredrep`, `requiredreprank`, `maxcount`, `maxstack`, `containerslots`, `armor`, `holyres`, `fireres`, `natureres`, `frostres`, `shadowres`, `arcaneres`, `delay`, `ammotype`, `bonding`, `lockid`, `sheath`, `randomproperty`, `randomsuffix`, `block`, `itemset`, `durability`, `area`, `map`, `bagfamily`, `material`, `totemcategory`, `socketbonus`, `gemproperties`, `disenchantskillval`, `disenchantid`, `foodtype`, `minlootgold`, `maxlootgold`, `duration`, `extraflags`, `lootentry`, `questentry`, `rangedrange`, `skill`, `requiredproficiency`.
 
 Class and subclass IDs are project data, not hardcoded enums. Always inspect them.
+
+## Shield Displays
+
+Every shield display needs its own variant per playable model (8 human male, 7 human female, 102 elf male, 101 elf female), because arms, backs and hair differ. Copy the variants of an existing shield with the same mesh:
+
+- `attached_bone_drawn`: bone `lowerarm_l`, the forearm running through the straps, the mesh's -X facing away from the arm and its +Y toward the elbow. Not `Weapon_Shield`, which hangs off the hand.
+- `attached_bone_sheath` and `attached_bone_default`: bone `Back_M`, clear of the cape and the default hair style.
+
+`tools/tests/test_shield_fit.py` checks this.
