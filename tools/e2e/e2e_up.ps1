@@ -4,7 +4,7 @@
 # with throwaway databases, ready for e2e_client scenario runs.
 #
 # Usage:
-#   powershell -File tools/e2e/e2e_up.ps1 [-BuildConfig Debug|RelWithDebInfo|Release] [-HostedMaps "0,1"]
+#   powershell -File tools/e2e/e2e_up.ps1 [-BuildConfig Debug|RelWithDebInfo|Release] [-HostedMaps "0,1"] [-Shards]
 #
 # Requirements:
 #   - Servers built with -DMMO_WITH_DEV_COMMANDS=ON (GM cheat commands)
@@ -18,7 +18,10 @@ param(
 	# encounter); map 2 is the Collision playground with the traversal test field
 	# (updrafts for the glide scenarios). All are hosted by default so the full
 	# scenario suite can exercise them without every caller having to know that.
-	[string]$HostedMaps = "0,1,2"
+	[string]$HostedMaps = "0,1,2",
+	# Two world nodes and tiny shards: the second player on a map opens a second shard, and four
+	# players fill the world. For scenarios with the header "-- e2e-stack: shards".
+	[switch]$Shards
 )
 
 $ErrorActionPreference = "Stop"
@@ -82,7 +85,22 @@ $loginUpdates = (Join-Path $s.RepoRoot "data/login/updates") -replace '\\', '/'
 $realmUpdates = (Join-Path $s.RepoRoot "data/realm/updates") -replace '\\', '/'
 
 $realmHash = Get-Sha1Hex "$($s.RealmName):$($s.RealmPassword)"
-$worldHash = Get-Sha1Hex "$($s.WorldName):$($s.WorldPassword)"
+
+$worldNodes = @(@{ Key = "world"; Name = $s.WorldName; Password = $s.WorldPassword; WebPort = $s.WorldWebPort; WebSslPort = $s.WorldWebSslPort })
+$shardCfg = ""
+if ($Shards)
+{
+	$worldNodes += @{ Key = "world2"; Name = $s.World2Name; Password = $s.World2Password; WebPort = $s.World2WebPort; WebSslPort = $s.World2WebSslPort }
+	$shardCfg = @"
+
+shards =
+(
+	maxPerMap = 2
+	softLimit = 1
+	hardLimit = 2
+)
+"@
+}
 
 $loginCfg = @"
 version = 1
@@ -173,6 +191,7 @@ worldManager =
 	port = $($s.RealmWorldPort)
 	maxCount = 16
 )
+$shardCfg
 
 folders =
 (
@@ -195,6 +214,8 @@ crashReport =
 
 # Note: the world server does not use its database yet (program.cpp DB setup is TODO);
 # the section is kept for forward compatibility but no mmo_world_e2e database is created.
+foreach ($node in $worldNodes)
+{
 $worldCfg = @"
 version = 1
 
@@ -211,15 +232,15 @@ worldConfig =
 (
 	realmServerAddress = "127.0.0.1"
 	realmServerPort = $($s.RealmWorldPort)
-	realmServerAuthName = "$($s.WorldName)"
-	realmServerPassword = "$worldHash"
+	realmServerAuthName = "$($node.Name)"
+	realmServerPassword = "$(Get-Sha1Hex "$($node.Name):$($node.Password)")"
 	hostedMaps = {$HostedMaps}
 )
 
 webServer =
 (
-	port = $($s.WorldWebPort)
-	ssl_port = $($s.WorldWebSslPort)
+	port = $($node.WebPort)
+	ssl_port = $($node.WebSslPort)
 	user = "$($s.WebUser)"
 	password = "$($s.WebPassword)"
 )
@@ -257,10 +278,11 @@ crashReport =
 	apiUrl = "file://$crashReportDir"
 )
 "@
+Set-Content -Path (Join-Path $configDir "$($node.Key)_server.cfg") -Value $worldCfg -Encoding UTF8
+}
 
 Set-Content -Path (Join-Path $configDir "login_server.cfg") -Value $loginCfg -Encoding UTF8
 Set-Content -Path (Join-Path $configDir "realm_server.cfg") -Value $realmCfg -Encoding UTF8
-Set-Content -Path (Join-Path $configDir "world_server.cfg") -Value $worldCfg -Encoding UTF8
 
 #############################################################################################
 # 3. Launch and register, strictly sequenced with readiness checks.
@@ -306,22 +328,30 @@ Wait-HttpReady -Url "http://127.0.0.1:$($s.RealmWebPort)/uptime" -User $s.WebUse
 Wait-RealmOnline -LoginRestUrl $loginRest -User $s.WebUser -Password $s.WebPassword `
 	-RealmName $s.RealmName -TimeoutSec 30
 
-Write-Host "Registering world node at realm server..."
+Write-Host "Registering world nodes at realm server..."
+foreach ($node in $worldNodes)
+{
 Invoke-RestForm -Url "http://127.0.0.1:$($s.RealmWebPort)/create-world" -User $s.WebUser -Password $s.WebPassword `
-	-Form @{ id = $s.WorldName; password = $s.WorldPassword } | Out-Null
+	-Form @{ id = $node.Name; password = $node.Password } | Out-Null
+}
 
 Write-Host "Starting world server..."
-$worldOut = Join-Path $logDir "world_server.out.log"
 $worldStarted = (Get-Date).AddSeconds(-1)
-$world = Start-E2eServer -ExePath (Join-Path $binDir (Get-ExeName "world_server")) `
-	-Arguments @("-c", (Join-Path $configDir "world_server.cfg")) `
-	-WorkingDirectory (Join-Path $runtime "world") -StdoutPath $worldOut
-$pids.world = $world.Id
-Save-Pids
+foreach ($node in $worldNodes)
+{
+	$world = Start-E2eServer -ExePath (Join-Path $binDir (Get-ExeName "world_server")) `
+		-Arguments @("-c", (Join-Path $configDir "$($node.Key)_server.cfg")) `
+		-WorkingDirectory (Join-Path $runtime $node.Key) -StdoutPath (Join-Path $logDir "$($node.Key)_server.out.log")
+	$pids[$node.Key] = $world.Id
+	Save-Pids
+}
 # The world server has no REST service yet; its file log (flushed per line) is the only
 # reliable readiness signal.
-Wait-LogContains -PathGlob (Join-Path $runtime "world/logs/*.log") -Pattern "Successfully authenticated at the realm server" `
-	-TimeoutSec 60 -Description "world-to-realm authentication" -NewerThan $worldStarted
+foreach ($node in $worldNodes)
+{
+	Wait-LogContains -PathGlob (Join-Path $runtime "$($node.Key)/logs/*.log") -Pattern "Successfully authenticated at the realm server" `
+		-TimeoutSec 60 -Description "world-to-realm authentication" -NewerThan $worldStarted
+}
 
 #############################################################################################
 # 4. Persist stack state for the e2e_client.
@@ -345,7 +375,7 @@ Write-Host ""
 Write-Host "E2E stack is up:"
 Write-Host "  login  : pid $($pids.login)  (auth $($s.LoginPlayerPort), REST $($s.LoginWebPort))"
 Write-Host "  realm  : pid $($pids.realm)  (game $($s.RealmPlayerPort), REST $($s.RealmWebPort))"
-Write-Host "  world  : pid $($pids.world)"
+foreach ($node in $worldNodes) { Write-Host "  world  : pid $($pids[$node.Key]) ($($node.Name))" }
 Write-Host "  account: $($s.AccountName) (GM 3)"
 Write-Host "  logs   : $logDir"
 Write-Host "Tear down with: powershell -File tools/e2e/e2e_down.ps1"

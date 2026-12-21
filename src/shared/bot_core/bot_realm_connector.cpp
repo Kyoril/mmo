@@ -2377,6 +2377,11 @@ namespace mmo
 		{
 			unit.SetMoney(fieldMap.GetFieldValue<uint32>(object_fields::Money));
 		}
+		if (typeId == ObjectTypeId::Player &&
+			(creation || fieldMap.IsFieldMarkedAsChanged(object_fields::BankBagSlotCount)))
+		{
+			unit.SetBankBagSlotCount(fieldMap.GetFieldValue<uint32>(object_fields::BankBagSlotCount));
+		}
 
 		// Experience fields are player-only and used by scenario assertions.
 		if (typeId == ObjectTypeId::Player)
@@ -4189,6 +4194,18 @@ namespace mmo
 			packet << io::write<uint32>(amount);
 			packet.Finish();
 			});
+	}
+
+	void BotRealmConnector::BuyBankBagSlot(const uint64 bankerGuid)
+	{
+		for (const uint16 opCode : { game::client_realm_packet::BankerActivate, game::client_realm_packet::BuyBankBagSlot })
+		{
+			sendSinglePacket([opCode, bankerGuid](game::OutgoingPacket& packet) {
+				packet.Start(opCode);
+				packet << io::write<uint64>(bankerGuid);
+				packet.Finish();
+				});
+		}
 	}
 
 	void BotRealmConnector::CheatResetCooldowns()

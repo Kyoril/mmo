@@ -70,10 +70,14 @@ if ($scenarios.Count -eq 0)
 	throw "No scenarios found in $scenarioDir"
 }
 
-if (-not $NoStack)
+# Gets the leading comment block of a scenario, which holds its header directives.
+function Get-ScenarioHeader([string]$path)
 {
-	Write-Host "Bringing up e2e stack..."
-	& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig
+	foreach ($line in Get-Content $path)
+	{
+		if ($line -notmatch '^--') { break }
+		$line
+	}
 }
 
 # Reads a header directive ("-- e2e-<name>: <value>") from a scenario's leading
@@ -90,10 +94,20 @@ function Get-ScenarioDirective([string[]]$headerLines, [string]$name, [string]$v
 	return $null
 }
 
+# The kind of stack a scenario needs: "" for the normal one, "shards" for two world nodes.
+function Get-ScenarioStack([string]$path)
+{
+	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards')
+}
+
+# The stack is brought up again whenever the kind changes, so scenarios of one kind run in a row.
+$scenarios = @($scenarios | Sort-Object { Get-ScenarioStack $_.FullName }, Name)
+$currentStack = $null
+
 # Starts the extra players a scenario asks for with "-- e2e-companions: <count> <script>": clients that run
-# e2e/companions/<script>.lua, each with its own GM account and a character named Crowda, Crowdb, ...
+# e2e/companions/<script>.lua, each with its own account (GM, unless "-- e2e-companions-gm: 0") and a character named Crowda, Crowdb, ...
 # They are added to $companions one by one, so Stop-Companions also finds them if a later one fails.
-function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds)
+function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds, [int]$gmLevel)
 {
 	$scriptPath = Join-Path $s.RepoRoot "e2e/companions/$script.lua"
 	if (-not (Test-Path $scriptPath)) { throw "Companion script not found: $scriptPath" }
@@ -112,8 +126,16 @@ function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds)
 			# Left over from an earlier scenario on this stack. If it really is missing, gm-level fails.
 			Write-Verbose "create-account ${account}: $_"
 		}
-		Invoke-RestForm -Url "$loginRest/gm-level" -User $s.WebUser -Password $s.WebPassword `
-			-Form @{ account_name = $account; gm_level = 3 } | Out-Null
+		try
+		{
+			Invoke-RestForm -Url "$loginRest/gm-level" -User $s.WebUser -Password $s.WebPassword `
+				-Form @{ account_name = $account; gm_level = $gmLevel } | Out-Null
+		}
+		catch
+		{
+			# The login server also reports a level the account has already as an error: 0 is that of a new one.
+			if ($gmLevel -ne 0) { throw }
+		}
 
 		$config = Get-Content $clientConfig -Raw | ConvertFrom-Json
 		$config.accountName = $account
@@ -127,7 +149,9 @@ function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds)
 				"--script", $scriptPath,
 				"--transcript", (Join-Path $logDir "companion_$i.jsonl"),
 				"--character", ("Crowd" + [char](96 + $i)),
-				"--timeout", "$timeoutSeconds"
+				"--timeout", "$timeoutSeconds",
+				# Those in the login queue wait as long as it takes.
+				"--connect-timeout", "$timeoutSeconds"
 			)
 			WorkingDirectory = $s.RepoRoot
 			PassThru = $true
@@ -162,6 +186,13 @@ try
 	{
 		$name = $file.BaseName
 		$transcript = Join-Path $logDir "$name.jsonl"
+		$stack = Get-ScenarioStack $file.FullName
+		if (-not $NoStack -and $stack -ne $currentStack)
+		{
+			Write-Host "Bringing up e2e stack$(if ($stack) { " '$stack'" })..."
+			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -eq "shards")
+			$currentStack = $stack
+		}
 		$stdout = Join-Path $logDir "$name.out.log"
 
 		# Give the previous session's logout a moment to finish server-side; an
@@ -177,12 +208,7 @@ try
 		$exitCode = -1
 
 		# Header directives are read once from the scenario's leading comment block.
-		$headerLines = @()
-		foreach ($line in Get-Content $file.FullName)
-		{
-			if ($line -notmatch '^--') { break }
-			$headerLines += $line
-		}
+		$headerLines = @(Get-ScenarioHeader $file.FullName)
 
 		# Scenarios can request a specific character class via a header directive, e.g.
 		# "-- e2e-class: 1" (warrior). Each class gets its own character (names must be
@@ -220,7 +246,8 @@ try
 		if ($companionDirective)
 		{
 			$companionCount, $companionScript = $companionDirective -split '\s+'
-			Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60)
+			$companionGmLevel = if ((Get-ScenarioDirective $headerLines 'companions-gm' '[0-3]') -eq "0") { 0 } else { 3 }
+			Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60) $companionGmLevel
 		}
 
 		while ($true)

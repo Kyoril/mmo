@@ -1029,6 +1029,9 @@ namespace mmo
 		///	@param amount The amount of damage to deal.
 		void CheatDamage(uint32 amount);
 
+		/// Opens the bank at a banker within reach and buys the next bank bag slot there.
+		void BuyBankBagSlot(uint64 bankerGuid);
+
 		/// GAME MASTER only. Clears every cooldown of the current target (or of the character).
 		void CheatResetCooldowns();
 

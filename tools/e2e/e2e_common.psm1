@@ -36,6 +36,8 @@ function Get-E2eSettings
 		RealmWebSslPort   = 18093 + $offset
 		WorldWebPort      = 18094 + $offset
 		WorldWebSslPort   = 18095 + $offset
+		World2WebPort     = 18096 + $offset
+		World2WebSslPort  = 18097 + $offset
 
 		# Throwaway databases.
 		LoginDb           = "mmo_login_e2e$suffix"
@@ -50,6 +52,8 @@ function Get-E2eSettings
 		RealmPassword     = "E2EREALMPASS"
 		WorldName         = "E2EWORLD"
 		WorldPassword     = "E2EWORLDPASS"
+		World2Name        = "E2EWORLD2"
+		World2Password    = "E2EWORLD2PASS"
 
 		# Test account (gets GM level 3 so scenarios can use cheat commands).
 		AccountName       = "E2EGM"

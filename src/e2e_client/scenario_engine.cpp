@@ -934,6 +934,21 @@ namespace mmo
 			return selfUnit ? static_cast<int32>(selfUnit->GetMoney()) : -1;
 		}
 
+		int32 luaGetBankBagSlotCount()
+		{
+			const BotUnit* selfUnit = self();
+			return selfUnit ? static_cast<int32>(selfUnit->GetBankBagSlotCount()) : -1;
+		}
+
+		void luaBuyBankBagSlot(const std::string& banker)
+		{
+			g_runtime->session->GetRealm().BuyBankBagSlot(guidFromString(banker));
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("BuyBankBagSlot", { { "banker", banker } });
+			}
+		}
+
 		int32 luaGetXp()
 		{
 			const BotUnit* selfUnit = self();
@@ -2498,6 +2513,8 @@ namespace mmo
 				luabind::def_lambda("GetTradeSkillMax", &luaGetTradeSkillMax),
 				luabind::def_lambda("GetItemCount", &luaGetItemCount),
 				luabind::def_lambda("GetMoney", &luaGetMoney),
+				luabind::def_lambda("GetBankBagSlotCount", &luaGetBankBagSlotCount),
+				luabind::def_lambda("BuyBankBagSlot", &luaBuyBankBagSlot),
 				luabind::def_lambda("GetXp", &luaGetXp),
 				luabind::def_lambda("GetNextLevelXp", &luaGetNextLevelXp),
 				luabind::def_lambda("GetStandState", &luaGetStandState),

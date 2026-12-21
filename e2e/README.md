@@ -194,6 +194,7 @@ slots count from 0), `ReleaseLoot(g)` (closes it),
 accepts it only on a page the npc offers this character — the root menu or a page reachable from it
 through `GossipMenu` options — and only if the option's condition is met, so a refused option simply
 has no effect),
+`BuyBankBagSlot(g)` (opens the bank at the banker `g` and buys the next bag slot) and `GetBankBagSlotCount()`,
 `UseItem(itemId [, g]) -> bool` (uses an item from the backpack, optionally on a unit, e.g. a quest
 item whose spell targets a creature; false if the backpack holds no such item),
 `DoEmote(emoteId)` (emote 4 = Sit, a pose emote that toggles: performing it again
@@ -292,6 +293,10 @@ character, like godmode)
   `e2e/companions/<script>.lua` while it runs, each with its own GM account. Their characters are named
   `Crowda`, `Crowdb`, ...; wait for them with `FindUnitByName` (see `dynamic_respawn.lua`). The runner
   stops them afterwards; their output is in `e2e/runtime/logs/companion_<n>.*`.
+- `-- e2e-companions-gm: 0` gives the companions ordinary accounts. Game masters skip the login queue.
+- `-- e2e-stack: shards` runs the scenario on a stack with two world nodes (`e2e_up.ps1 -Shards`): two
+  shards per map, the second one opened for the second player, and a world that is full with four
+  players per map. The runner runs these after all others and brings up the other stack in between.
 - Where a scenario leaves the character is shared state too: the next scenario of the
   same class starts there, and most scenarios port only relative to where they stand
   (`GM.Worldport(0, GetPosX(me) + 3, ...)`). A scenario that travels to another
