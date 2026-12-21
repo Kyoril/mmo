@@ -8,14 +8,14 @@
 	"_format": 3,
 	"auth": {
 		"version": 14,
-		"fingerprint": "sha256:c71a0288e8f9de74e17af231afc7591ec556c8c602dcc2f2ea201a8138f1e750",
+		"fingerprint": "sha256:4cc384593b48a044468ec1f291b87154af02190e3439350c4cedb26f5b54364c",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",
 			"src/shared/auth_protocol/auth_incoming_packet.h": "sha256:324112379d24eacb03fc3f2984a5180e741ddb95978d1c91616ce43fa68a0745",
 			"src/shared/auth_protocol/auth_outgoing_packet.cpp": "sha256:7003aee85725f5955505c74037f0bcdfb89fd4ebd647257d2edc9d4b06268ca1",
 			"src/shared/auth_protocol/auth_outgoing_packet.h": "sha256:eff0a023adf8133bf02c2df220b97cb364e7b91b82b45470da2cbec34307926c",
 			"src/shared/auth_protocol/auth_protocol.cpp": "sha256:3ae02697539b108be5892fb3288d1480749c9a720e5d4545e2efbfb5601de224",
-			"src/shared/auth_protocol/auth_protocol.h": "sha256:9305fe74948e1b0a7d7c50684a4b9f98ed9fd49d530be69fb341bbcf6ffc7c56"
+			"src/shared/auth_protocol/auth_protocol.h": "sha256:252e921a3f83acbed530315ac2d61043ea89c42ca0b888d63c4e5bc133cdaa8d"
 		},
 		"symbols": [
 			"auth::AuthLocale::Default = 0",
@@ -85,6 +85,7 @@
 			"auth::realm_population::Low = 0",
 			"auth::realm_population::Medium = 1",
 			"auth::realm_world_packet::BugReport = 16",
+			"auth::realm_world_packet::CancelMoveToShard = 24",
 			"auth::realm_world_packet::CreateShard = 22",
 			"auth::realm_world_packet::FetchCharacterLocation = 6",
 			"auth::realm_world_packet::InventoryOperationResult = 11",
@@ -94,6 +95,7 @@
 			"auth::realm_world_packet::MailDraftResult = 12",
 			"auth::realm_world_packet::MailTakeItemResult = 14",
 			"auth::realm_world_packet::MailTakeMoneyResult = 13",
+			"auth::realm_world_packet::MoveToShard = 23",
 			"auth::realm_world_packet::PetCreated = 21",
 			"auth::realm_world_packet::PlayerCharacterJoin = 2",
 			"auth::realm_world_packet::PlayerCharacterLeave = 3",

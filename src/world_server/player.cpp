@@ -29,6 +29,7 @@
 #include "group_manager.h"
 #include "game_server/item_notify.h"
 #include "game_server/spells/aura_container.h"
+#include "game_server/shard_move_rules.h"
 
 #include <algorithm>
 #include <zlib.h>
@@ -46,6 +47,7 @@ namespace mmo
 		, m_timeSyncTimer(instance.GetUniverse().GetTimers())
 		, m_inventoryAutoSaveTimer(instance.GetUniverse().GetTimers())
 		, m_tradeDistanceCheckTimer(instance.GetUniverse().GetTimers())
+		, m_shardMoveTimer(instance.GetUniverse().GetTimers())
 		, m_pendingReviveTimeout(instance.GetUniverse().GetTimers())
 		, m_cutsceneTick(instance.GetUniverse().GetTimers())
 	{
@@ -227,6 +229,21 @@ namespace mmo
 			});
 
 		// Periodic trade distance check — fires every 2 s while a trade session is active.
+		m_shardMoveTimer.ended.connect([this]()
+			{
+				// The move destroys this object together with the timer, so not from inside it.
+				if (m_worldInstance)
+				{
+					m_worldInstance->GetUniverse().Post([weakThis = weak_from_this()]()
+						{
+							if (const auto strongThis = weakThis.lock())
+							{
+								strongThis->TryShardMove();
+							}
+						});
+				}
+			});
+
 		m_tradeDistanceCheckTimer.ended.connect([this]()
 			{
 				if (!m_tradeSession || !m_character)
@@ -4665,6 +4682,59 @@ namespace mmo
 		{
 			BeginMapTransfer(mapId, position, facing);
 		}
+	}
+
+	void Player::RequestShardMove(const InstanceId& target)
+	{
+		m_shardMoveTarget = target;
+		m_shardMoveTimer.SetEnd(GetAsyncTimeMs() + constants::OneSecond);
+	}
+
+	void Player::CancelShardMove()
+	{
+		m_shardMoveTarget.reset();
+		m_shardMoveTimer.Cancel();
+	}
+
+	void Player::TryShardMove()
+	{
+		if (!m_shardMoveTarget || !m_character || !m_worldInstance)
+		{
+			return;
+		}
+
+		// Somewhat more than the distance at which npcs and mailboxes can be used.
+		constexpr float serviceRange = 10.0f;
+
+		ShardMoveState state;
+		state.alive = m_character->IsAlive();
+		state.inCombat = m_character->IsInCombat();
+		state.trading = IsTrading();
+		state.looting = IsLooting();
+		state.inCutscene = IsInCutscene();
+		state.mailPending = m_pendingMail.active;
+		state.lastNpcInteraction = m_lastServiceTime;
+		if (const GameObjectS* service = m_lastServiceGuid != 0 ? m_worldInstance->FindObjectByGuid(m_lastServiceGuid) : nullptr)
+		{
+			state.npcInRange = m_character->GetSquaredDistanceTo(service->GetPosition(), true) <= serviceRange * serviceRange;
+		}
+
+		const GameTime now = GetAsyncTimeMs();
+		if (!CanChangeShard(state, now))
+		{
+			m_shardMoveTimer.SetEnd(now + constants::OneSecond);
+			return;
+		}
+
+		DLOG("Character " << log_hex_digit(m_character->GetGuid()) << " moves to shard " << *m_shardMoveTarget);
+		m_shardMoveTarget.reset();
+		BeginMapTransfer(m_worldInstance->GetMapId(), m_character->GetPosition(), m_character->GetFacing());
+	}
+
+	void Player::OnServiceUsed(const uint64 objectGuid)
+	{
+		m_lastServiceGuid = objectGuid;
+		m_lastServiceTime = GetAsyncTimeMs();
 	}
 
 	void Player::BeginMapTransfer(const uint32 mapId, const Vector3& position, const Radian& facing)

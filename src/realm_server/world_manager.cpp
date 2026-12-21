@@ -52,38 +52,37 @@ namespace mmo
 		m_worlds.push_back(added);
 	}
 
-	std::shared_ptr<World> WorldManager::GetIdealWorldNode(MapId mapId, InstanceId instanceId)
+	std::shared_ptr<World> WorldManager::GetWorldById(const NodeId nodeId)
 	{
 		std::scoped_lock lock{ m_worldsMutex };
 
-		if (!instanceId.is_nil())
+		const auto it = std::find_if(m_worlds.begin(), m_worlds.end(), [nodeId](const std::shared_ptr<World>& world)
 		{
-			const auto instanceIt = std::find_if(m_worlds.begin(), m_worlds.end(), [instanceId](const std::shared_ptr<World>& worldNode)
-	            {
-	                return worldNode->IsHostingInstanceId(instanceId);
-	            }
-			);
+			return world->GetNodeId() == nodeId;
+		});
+		return it != m_worlds.end() ? *it : nullptr;
+	}
 
-			if (instanceIt != m_worlds.end())
+	void WorldManager::DisconnectOlderConnections(const World& world)
+	{
+		// Copied out for the same reason as in DisconnectAll.
+		std::vector<std::shared_ptr<World>> older;
+		{
+			std::scoped_lock lock{ m_worldsMutex };
+			for (const auto& other : m_worlds)
 			{
-				return *instanceIt;
+				if (other.get() != &world && other->IsAuthenticated() && other->GetWorldId() == world.GetWorldId())
+				{
+					older.push_back(other);
+				}
 			}
 		}
-		
-		// TODO: Implement load balancer strategy here
 
-		const auto mapIt = std::find_if(m_worlds.begin(), m_worlds.end(), [mapId](const std::shared_ptr<World>& worldNode)
-            {
-                return worldNode->IsHostingMapId(mapId);
-            }
-		);
-
-		if (mapIt == m_worlds.end())
+		for (const auto& other : older)
 		{
-			return nullptr;
+			WLOG("World node " << other->GetWorldName() << " logged in again - dropping its previous connection");
+			other->Disconnect();
 		}
-
-		return *mapIt;
 	}
 
 	void WorldManager::DisconnectAll()

@@ -144,6 +144,37 @@ Creates a new world node with authentication credentials.
 }
 ```
 
+### Shards
+
+Every persistent map runs in one or more shards. See [world-shards.md](world-shards.md).
+
+#### GET /shards
+
+Lists the shards of all persistent maps and the login queues. `state` is `creating`, `open` or
+`draining`, `players` counts the places taken, those held for players from the queue included.
+
+```json
+{
+  "shards": [
+    { "id": "0b9b1f3a-6a7e-4a52-9d3c-6f0e0d4b2a11", "map": 0, "node": 1, "state": "open", "players": 3, "languages": { "deDE": 3 } }
+  ],
+  "queues": [
+    { "map": 0, "length": 12 }
+  ]
+}
+```
+
+#### POST /shards/drain
+
+Stops a shard from attracting players. It closes as soon as it is empty.
+
+**Request Parameters:**
+- `id` (required): The id of the shard
+
+**Response Status Codes:**
+- `200 OK`: The shard is draining
+- `404 Not Found`: `UNKNOWN_SHARD`
+
 ### Server Control
 
 #### GET /shutdown

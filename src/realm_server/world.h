@@ -93,6 +93,9 @@ namespace mmo
 		/// Gets the id of this connection, unique while the realm runs.
 		NodeId GetNodeId() const { return m_nodeId; }
 
+		/// Gets the id of this world node in the database.
+		uint64 GetWorldId() const { return m_worldId; }
+
 		/// Gets the name of this world.
 		const String& GetWorldName() const { return m_worldName; }
 
@@ -129,6 +132,14 @@ namespace mmo
 		/// @param instanceId The id of the new shard.
 		/// @param mapId The map.
 		void RequestShard(const InstanceId& instanceId, MapId mapId) const;
+
+		/// Asks the node to send a character to another shard as soon as that does not disturb it.
+		/// @param characterGuid The character.
+		/// @param target The shard, which may be on another node.
+		void RequestShardMove(uint64 characterGuid, const InstanceId& target) const;
+
+		/// Takes RequestShardMove back.
+		void CancelShardMove(uint64 characterGuid) const;
 
 		/// Gets how many players this node is meant to carry.
 		uint32 GetPlayerCapacity() const { return m_playerCapacity; }

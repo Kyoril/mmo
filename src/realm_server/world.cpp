@@ -370,6 +370,7 @@ namespace mmo
 						// Store the calculated session key value internally for later use, also store it in the 
 						// database maybe.
 						strongThis->m_sessionKey = K;
+						strongThis->m_manager.DisconnectOlderConnections(*strongThis);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PropagateMapList, *strongThis, &World::OnPropagateMapList);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterJoined, *strongThis, &World::OnPlayerCharacterJoined);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterJoinFailed, *strongThis, &World::OnPlayerCharacterJoinFailed);
@@ -598,6 +599,26 @@ namespace mmo
 		{
 			outPacket.Start(auth::realm_world_packet::CreateShard);
 			outPacket << instanceId << io::write<uint32>(mapId);
+			outPacket.Finish();
+		});
+	}
+
+	void World::RequestShardMove(const uint64 characterGuid, const InstanceId& target) const
+	{
+		GetConnection().sendSinglePacket([characterGuid, &target](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::MoveToShard);
+			outPacket << io::write<uint64>(characterGuid) << target;
+			outPacket.Finish();
+		});
+	}
+
+	void World::CancelShardMove(const uint64 characterGuid) const
+	{
+		GetConnection().sendSinglePacket([characterGuid](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::CancelMoveToShard);
+			outPacket << io::write<uint64>(characterGuid);
 			outPacket.Finish();
 		});
 	}

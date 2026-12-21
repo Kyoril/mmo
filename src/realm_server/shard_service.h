@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <variant>
 #include <vector>
 
@@ -115,6 +116,21 @@ namespace mmo
 		/// @param connectionLost Whether it did not log out by itself.
 		void OnLeft(uint64 characterGuid, bool connectionLost);
 
+		/// A character arrived where it was placed. Its group may send it on from now on.
+		void OnEntered(uint64 characterGuid);
+
+		/// Sends the members of a group to the shard of the group, on every map they are on. Those
+		/// who cannot go now, because the shard is full for example, follow later.
+		/// @param leader The members gather around the leader if it is on the map.
+		/// @param members All members, the leader included.
+		void ReconcileGroup(uint64 groupId, uint64 leader, const std::vector<uint64>& members);
+
+		/// The group does not exist anymore. Everybody stays where they are.
+		void ForgetGroup(uint64 groupId);
+
+		/// A character is no longer in its group and stays where it is.
+		void OnLeftGroup(uint64 characterGuid);
+
 		/// The world node refused the character. Its place is free again.
 		void OnJoinFailed(uint64 characterGuid);
 
@@ -140,6 +156,9 @@ namespace mmo
 		[[nodiscard]] const ShardDirectory& GetDirectory() const { return m_directory; }
 
 		[[nodiscard]] uint32 GetQueueLength(MapId mapId) const { return m_queue.GetLength(mapId); }
+
+		/// Gets the maps somebody waits for, with the number of those waiting.
+		[[nodiscard]] std::map<MapId, uint32> GetQueues() const;
 
 		/// Fired when a waiting character moved up.
 		signal<void(uint64 characterGuid, uint32 position)> queuePositionChanged;
@@ -168,6 +187,20 @@ namespace mmo
 			bool isPaused = false;
 		};
 
+		struct Group
+		{
+			uint64 leader = 0;
+			std::vector<uint64> members;
+		};
+
+		/// A character on its way to its group.
+		struct Move
+		{
+			/// The node the character is on.
+			NodeId node = 0;
+			InstanceId target;
+		};
+
 	private:
 		[[nodiscard]] GroupInfo GetGroupInfo(const PlacementRequest& request) const;
 		[[nodiscard]] AssignmentInput BuildInput(const PlacementRequest& request, const GroupInfo& group) const;
@@ -193,7 +226,18 @@ namespace mmo
 
 		void DropWaiting(uint64 characterGuid);
 
-		/// Holds free places for those who wait longest.
+		/// The character is about to get another place or none.
+		void BeginPlacement(uint64 characterGuid);
+
+		/// Sends whoever can go to the shard of its group.
+		void GatherGroups();
+
+		/// Finds the shard a member should be sent to, or nil if it should stay.
+		[[nodiscard]] InstanceId FindMoveTarget(const Group& group, uint64 characterGuid) const;
+
+		void CancelMove(uint64 characterGuid);
+
+		/// Gives free places to group members on their way first, then to those who wait longest.
 		void ServeQueue();
 
 	private:
@@ -212,6 +256,14 @@ namespace mmo
 
 		/// Who waits for which shard to open.
 		std::map<InstanceId, std::vector<Assignment>> m_waiting;
+
+		std::map<uint64, Group> m_groups;
+
+		/// Who was asked to go to the shard of its group. A place is held there.
+		std::map<uint64, Move> m_moves;
+
+		/// Characters that are in the world and not between two places.
+		std::set<uint64> m_arrived;
 
 		/// When characters lost their connection.
 		std::map<uint64, GameTime> m_lostConnections;

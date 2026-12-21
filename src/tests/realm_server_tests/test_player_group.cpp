@@ -2,6 +2,7 @@
 
 #include "catch.hpp"
 #include "mock_databases.h"
+#include "recording_shard_link.h"
 
 #include "realm_server/player_group.h"
 #include "realm_server/player_manager.h"
@@ -38,12 +39,25 @@ namespace
 
         MockGroupDatabase groupDb;
 
+        RecordingShardLink link;
+        ShardService shards{ TwoShards(), link, [](uint64, uint64) { return SocialRelation::None; }, []() { return GameTime(constants::OneHour); } };
+
+        /// The second character on a map opens the second shard.
+        static ShardLimits TwoShards()
+        {
+            ShardLimits limits;
+            limits.maxShardsPerMap = 2;
+            limits.softLimit = 1;
+            limits.hardLimit = 10;
+            return limits;
+        }
+
         std::shared_ptr<PlayerGroup> MakeGroup(uint64 id = 1)
         {
             return std::make_shared<PlayerGroup>(
                 id, playerMgr,
                 AsyncGroupDatabase{ inlineWorker<IGroupDatabase>(groupDb), syncResult },
-                timerQueue);
+                timerQueue, shards);
         }
     };
 }
@@ -88,4 +102,81 @@ TEST_CASE("PlayerGroup AddInvite returns PartyResult::Ok for valid invite", "[pl
     const PartyResult result = group->AddInvite(200);
     // Should accept the invite (not a member, group not full)
     REQUIRE(result == PartyResult::Ok);
+}
+
+namespace
+{
+    /// A group of three on one map: 100 leads and is in First, 200 and 300 are in Second.
+    struct SplitGroupFixture : PlayerGroupFixture
+    {
+        InstanceId first;
+        InstanceId second;
+        std::shared_ptr<PlayerGroup> group;
+
+        SplitGroupFixture()
+        {
+            shards.OnNodeChanged(1, { 0 }, 100);
+            first = Enter(100);
+            second = Enter(200);
+            REQUIRE(first != second);
+            REQUIRE(shards.PlaceInto(300, second, LocaleIndex::enUS));
+            shards.OnEntered(300);
+
+            group = MakeGroup();
+            group->Create(100, "Leader");
+            Join(200);
+        }
+
+        InstanceId Enter(const uint64 guid)
+        {
+            PlacementRequest request;
+            request.characterGuid = guid;
+            InstanceId shard;
+            shards.PlaceInGame(request, [&shard](const std::optional<Placement>& placement) { shard = placement->shard; });
+            shards.OnShardOpened(link.requested.back().id);
+            shards.OnEntered(guid);
+            return shard;
+        }
+
+        void Join(const uint64 guid)
+        {
+            REQUIRE(group->AddInvite(guid) == party_result::Ok);
+            REQUIRE(group->AddMember(guid, "Member") == party_result::Ok);
+        }
+    };
+}
+
+TEST_CASE_METHOD(SplitGroupFixture, "PlayerGroup sends a new member to the leader's shard", "[player_group][group]")
+{
+    REQUIRE(link.moves.size() == 1);
+    CHECK(link.moves[0].guid == 200);
+    CHECK(link.moves[0].target == first);
+}
+
+TEST_CASE_METHOD(SplitGroupFixture, "PlayerGroup gathers around a new leader", "[player_group][group]")
+{
+    group->SetLeader(200);
+    CHECK(link.cancelled == std::vector<uint64>{ 200 });
+    REQUIRE(link.moves.size() == 2);
+    CHECK(link.moves[1].guid == 100);
+    CHECK(link.moves[1].target == second);
+}
+
+TEST_CASE_METHOD(SplitGroupFixture, "PlayerGroup lets a removed member stay where it is", "[player_group][group]")
+{
+    Join(300);
+    group->RemoveMember(200);
+    CHECK(link.cancelled == std::vector<uint64>{ 200 });
+
+    shards.Update();
+    CHECK(link.moves.size() == 2);
+}
+
+TEST_CASE_METHOD(SplitGroupFixture, "PlayerGroup no longer gathers anybody after it was disbanded", "[player_group][group]")
+{
+    group->Disband(false);
+    CHECK(link.cancelled == std::vector<uint64>{ 200 });
+
+    shards.Update();
+    CHECK(link.moves.size() == 1);
 }

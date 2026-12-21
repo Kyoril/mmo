@@ -51,6 +51,8 @@ namespace mmo
 	class WorldManager;
 	class World;
 	class PlayerGroup;
+	class ShardService;
+	struct Placement;
 
 	/// This class represents a player connction on the login server.
 	class Player final
@@ -76,7 +78,8 @@ namespace mmo
 			GuildMgr &guildMgr,
 			RealmModules &modules,
 			ChannelMgr &channelMgr,
-			TimeOfDayManager &timeOfDayManager);
+			TimeOfDayManager &timeOfDayManager,
+			ShardService &shardService);
 		/// Disconnects the player if still connected.
 		///
 		/// @param reason Sent to the client before the connection closes so it can tell the player
@@ -302,6 +305,26 @@ namespace mmo
 		void LoadCharacter(uint64 characterGuid);
 
 		void OnCharacterData(std::optional<CharacterData> characterData);
+
+		/// Finds a place on the map in the character data and joins the world node that has it.
+		/// @param login Whether the character enters the game, as opposed to changing maps.
+		/// @param overrideInstance The instance to join whatever the rules say, for game masters.
+		void EnterMap(bool login, const std::optional<InstanceId>& overrideInstance);
+
+		/// Sends the character to the world node it got a place on.
+		void JoinWorldNode(const Placement& placement, bool login);
+
+		/// The world node did not take the character. Tries another place once, then gives up.
+		void OnJoinRefused(bool login);
+
+		/// There is no way into the world: sends the client back to its character list.
+		void OnEnterMapFailed(bool login);
+
+		/// Whether every group or character has its own instance of the map.
+		[[nodiscard]] bool IsDungeonMap(MapId mapId) const;
+
+		/// Teleports the character, into a given instance if it is not nil.
+		void TeleportIntoInstance(uint32 mapId, const Vector3& position, const Radian& facing, const InstanceId& instanceId);
 
 		void OnWorldDestroyed(World &world);
 
@@ -549,6 +572,17 @@ namespace mmo
 		// Chat channels
 		ChannelMgr &m_channelMgr;
 		TimeOfDayManager &m_timeOfDayManager;
+
+		/// Decides which world node and which shard the character plays on.
+		ShardService &m_shardService;
+
+		/// Whether the character entered the world and did not leave it since. Stays set while it
+		/// changes maps.
+		bool m_isInGame = false;
+
+		/// Whether a world node refused the current join already.
+		bool m_wasJoinRefused = false;
+
 		/// Global ids of the chat channels this player is currently a member of.
 		std::set<uint32> m_chatChannels;
 

@@ -57,9 +57,14 @@ namespace mmo
 		/// Adds a new world node instance to the manager.
 		void AddWorld(std::shared_ptr<World> added);
 
-		/// Tries to find a world node which is capable of hosting the given map id and, if provided,
-		///	is also hosting the given instance id.
-		std::shared_ptr<World> GetIdealWorldNode(MapId mapId, InstanceId instanceId);
+		/// Gets a connected world node.
+		/// @returns nullptr if the node is gone.
+		std::shared_ptr<World> GetWorldById(NodeId nodeId);
+
+		/// Drops the connections a world node left behind. When a node lost its connection without the
+		/// realm noticing, the old one would keep attracting players until it times out.
+		/// @param world The connection that just logged in.
+		void DisconnectOlderConnections(const World& world);
 
 		/// Disconnects every managed world node. Used at shutdown. See
 		/// PlayerManager::DisconnectAll for why this is a direct call.

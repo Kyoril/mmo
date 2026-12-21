@@ -43,6 +43,9 @@ namespace mmo
 		Draining
 	};
 
+	/// Gets the name of a shard state for logs and the REST API.
+	[[nodiscard]] const char* GetShardStateName(ShardState state);
+
 	/// One shard of the requested map, as the requesting player sees it.
 	struct ShardView
 	{

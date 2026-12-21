@@ -222,6 +222,14 @@ namespace mmo
 				/// Answered with InstanceCreated or ShardCreateFailed. ResetInstance closes it again.
 				/// Payload: InstanceId, uint32 mapId.
 				CreateShard,
+
+				/// Asks the node to send a character to another shard of its map as soon as it is not
+				/// busy. The node starts an ordinary map transfer then. Replaces an earlier request.
+				/// Payload: uint64 characterGuid, InstanceId target.
+				MoveToShard,
+
+				/// Takes MoveToShard back. Payload: uint64 characterGuid.
+				CancelMoveToShard,
 			};
 		}
 

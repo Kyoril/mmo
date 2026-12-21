@@ -561,6 +561,8 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 				RegisterPacketHandler(auth::realm_world_packet::PlayerPetData, *this, &RealmConnector::OnPlayerPetData);
 				RegisterPacketHandler(auth::realm_world_packet::PetCreated, *this, &RealmConnector::OnPetCreated);
 				RegisterPacketHandler(auth::realm_world_packet::CreateShard, *this, &RealmConnector::OnCreateShard);
+				RegisterPacketHandler(auth::realm_world_packet::MoveToShard, *this, &RealmConnector::OnMoveToShard);
+				RegisterPacketHandler(auth::realm_world_packet::CancelMoveToShard, *this, &RealmConnector::OnCancelMoveToShard);
 
 				m_loggedIn = true;
 				if (m_subsystems)
@@ -1195,6 +1197,39 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 			outPacket << instanceId;
 			outPacket.Finish();
 		});
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnMoveToShard(auth::IncomingPacket& packet)
+	{
+		uint64 characterId = 0;
+		InstanceId target;
+		if (!(packet >> io::read<uint64>(characterId) >> target))
+		{
+			ELOG("Failed to read MoveToShard packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		if (const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterId))
+		{
+			player->RequestShardMove(target);
+		}
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnCancelMoveToShard(auth::IncomingPacket& packet)
+	{
+		uint64 characterId = 0;
+		if (!(packet >> io::read<uint64>(characterId)))
+		{
+			ELOG("Failed to read CancelMoveToShard packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		if (const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterId))
+		{
+			player->CancelShardMove();
+		}
 		return PacketParseResult::Pass;
 	}
 

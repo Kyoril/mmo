@@ -20,6 +20,7 @@ namespace mmo
 	class Player;
 	struct IDatabase;
 	class PlayerManager;
+	class ShardService;
 
 	/// Represents a party/raid group and its membership state.
 	class PlayerGroup final : public std::enable_shared_from_this<PlayerGroup>
@@ -39,7 +40,7 @@ namespace mmo
 	public:
 		/// Creates a new instance of a player group. Note that a group has to be
 		/// created using the create method before it will be valid.
-		explicit PlayerGroup(uint64 id, PlayerManager& playerManager, AsyncGroupDatabase database, TimerQueue& timers);
+		explicit PlayerGroup(uint64 id, PlayerManager& playerManager, AsyncGroupDatabase database, TimerQueue& timers, ShardService& shardService);
 
 		/// Preloads group data asynchronously.
 		void Preload();
@@ -81,6 +82,9 @@ namespace mmo
 
 		/// Disbands the group.
 		void Disband(bool silent);
+
+		/// Sends the members to the shard of the group on every map. To be called when a member arrived.
+		void GatherMembers();
 
 		/// Returns the instance binding for a map, if any.
 		InstanceId InstanceBindingForMap(uint32 map);
@@ -186,6 +190,7 @@ namespace mmo
 		PlayerManager& m_playerManager;
 		AsyncGroupDatabase m_database;
 		TimerQueue& m_timers;
+		ShardService& m_shardService;
 		bool m_loading = false;
 		uint64 m_leaderGUID;
 		String m_leaderName;

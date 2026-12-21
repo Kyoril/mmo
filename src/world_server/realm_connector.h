@@ -237,6 +237,12 @@ namespace mmo
 		/// Handles the realm's order to open a shard of a persistent map.
 		PacketParseResult OnCreateShard(auth::IncomingPacket& packet);
 
+		/// The realm wants a character in another shard as soon as it is not busy.
+		PacketParseResult OnMoveToShard(auth::IncomingPacket& packet);
+
+		/// The realm no longer wants a character in another shard.
+		PacketParseResult OnCancelMoveToShard(auth::IncomingPacket& packet);
+
 		/// Handles the realm's request to destroy an empty instance (dungeon reset, shard closing).
 		PacketParseResult OnResetInstance(auth::IncomingPacket& packet);
 

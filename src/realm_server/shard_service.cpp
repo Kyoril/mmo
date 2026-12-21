@@ -61,7 +61,7 @@ namespace mmo
 			return false;
 		}
 
-		DropWaiting(characterGuid);
+		BeginPlacement(characterGuid);
 		m_directory.Enter(characterGuid, shard, locale, m_now());
 		ServeQueue();
 		return true;
@@ -75,7 +75,7 @@ namespace mmo
 			return std::nullopt;
 		}
 
-		DropWaiting(characterGuid);
+		BeginPlacement(characterGuid);
 		m_directory.EnterDungeon(characterGuid, *node, m_now());
 		ServeQueue();
 		return node;
@@ -97,8 +97,56 @@ namespace mmo
 
 	void ShardService::OnJoinFailed(const uint64 characterGuid)
 	{
-		DropWaiting(characterGuid);
+		CancelMove(characterGuid);
+		BeginPlacement(characterGuid);
 		m_directory.Leave(characterGuid, m_now());
+		ServeQueue();
+	}
+
+	void ShardService::OnEntered(const uint64 characterGuid)
+	{
+		m_arrived.insert(characterGuid);
+	}
+
+	void ShardService::ReconcileGroup(const uint64 groupId, const uint64 leader, const std::vector<uint64>& members)
+	{
+		Group& group = m_groups[groupId];
+		for (const uint64 member : group.members)
+		{
+			if (std::find(members.begin(), members.end(), member) == members.end())
+			{
+				CancelMove(member);
+			}
+		}
+
+		group.leader = leader;
+		group.members = members;
+		ServeQueue();
+	}
+
+	void ShardService::ForgetGroup(const uint64 groupId)
+	{
+		const auto it = m_groups.find(groupId);
+		if (it == m_groups.end())
+		{
+			return;
+		}
+
+		for (const uint64 member : it->second.members)
+		{
+			CancelMove(member);
+		}
+		m_groups.erase(it);
+		ServeQueue();
+	}
+
+	void ShardService::OnLeftGroup(const uint64 characterGuid)
+	{
+		CancelMove(characterGuid);
+		for (auto& [groupId, group] : m_groups)
+		{
+			std::erase(group.members, characterGuid);
+		}
 		ServeQueue();
 	}
 
@@ -222,6 +270,16 @@ namespace mmo
 		}
 	}
 
+	std::map<MapId, uint32> ShardService::GetQueues() const
+	{
+		std::map<MapId, uint32> queues;
+		for (const MapId mapId : m_queue.GetMaps())
+		{
+			queues.emplace(mapId, m_queue.GetLength(mapId));
+		}
+		return queues;
+	}
+
 	ShardService::GroupInfo ShardService::GetGroupInfo(const PlacementRequest& request) const
 	{
 		std::map<uint64, InstanceId> memberShards;
@@ -258,7 +316,7 @@ namespace mmo
 	void ShardService::Assign(Assignment assignment)
 	{
 		const PlacementRequest& request = assignment.request;
-		DropWaiting(request.characterGuid);
+		BeginPlacement(request.characterGuid);
 
 		const AssignmentInput input = BuildInput(request, GetGroupInfo(request));
 		LoginPlan plan = NoNode{};
@@ -403,8 +461,105 @@ namespace mmo
 		}
 	}
 
+	void ShardService::BeginPlacement(const uint64 characterGuid)
+	{
+		DropWaiting(characterGuid);
+		m_arrived.erase(characterGuid);
+
+		// Wherever the character goes now, it left the node that was asked to send it.
+		if (m_moves.erase(characterGuid) > 0)
+		{
+			m_directory.ClearReservation(characterGuid);
+		}
+	}
+
+	void ShardService::CancelMove(const uint64 characterGuid)
+	{
+		const auto it = m_moves.find(characterGuid);
+		if (it == m_moves.end())
+		{
+			return;
+		}
+
+		m_link.CancelMove(it->second.node, characterGuid);
+		m_directory.ClearReservation(characterGuid);
+		m_moves.erase(it);
+	}
+
+	InstanceId ShardService::FindMoveTarget(const Group& group, const uint64 characterGuid) const
+	{
+		const std::optional<ShardInfo> current = m_directory.Find(m_directory.GetShardOf(characterGuid));
+		if (!current || !m_arrived.contains(characterGuid))
+		{
+			return InstanceId{};
+		}
+
+		std::map<uint64, InstanceId> memberShards;
+		for (const uint64 member : group.members)
+		{
+			const InstanceId shardId = m_directory.GetShardOf(member);
+			if (const std::optional<ShardInfo> shard = m_directory.Find(shardId); shard && shard->mapId == current->mapId)
+			{
+				memberShards.emplace(member, shardId);
+			}
+		}
+
+		const InstanceId target = FindGroupShard(group.leader, memberShards);
+		if (target == current->id || m_directory.Find(target)->state != ShardState::Open ||
+			m_directory.IsGroupRulePaused(characterGuid, current->mapId, m_now()))
+		{
+			return InstanceId{};
+		}
+
+		// The same decision the character meets when it asks for a place there. Relations and
+		// language have no say in the group rule.
+		AssignmentInput input = m_directory.BuildInput(characterGuid, current->mapId, LocaleIndex::enUS, m_limits,
+			[](uint64, uint64) { return SocialRelation::None; });
+		input.groupShard = target;
+		const InGamePlan plan = PlanInGame(input);
+		const auto* join = std::get_if<JoinShard>(&plan);
+		return join && join->rule == AssignmentRule::Group ? target : InstanceId{};
+	}
+
+	void ShardService::GatherGroups()
+	{
+		for (auto it = m_groups.begin(); it != m_groups.end();)
+		{
+			const Group& group = it->second;
+			bool isInWorld = false;
+			for (const uint64 member : group.members)
+			{
+				isInWorld = isInWorld || !m_directory.GetShardOf(member).is_nil();
+
+				const InstanceId target = FindMoveTarget(group, member);
+				if (const auto move = m_moves.find(member); move != m_moves.end())
+				{
+					if (move->second.target == target)
+					{
+						continue;
+					}
+					CancelMove(member);
+				}
+
+				if (!target.is_nil())
+				{
+					const NodeId node = m_directory.Find(m_directory.GetShardOf(member))->node;
+					ILOG("Character " << log_hex_digit(member) << " is sent to its group in shard " << target);
+					m_directory.Reserve(member, target);
+					m_moves.insert_or_assign(member, Move{ node, target });
+					m_link.RequestMove(node, member, target);
+				}
+			}
+
+			// Whoever comes back reports the group again.
+			it = isInWorld ? std::next(it) : m_groups.erase(it);
+		}
+	}
+
 	void ShardService::ServeQueue()
 	{
+		GatherGroups();
+
 		std::vector<uint64> served;
 		for (const MapId mapId : m_queue.GetMaps())
 		{

@@ -240,6 +240,20 @@ namespace mmo
 		return most != counts.end() ? most->first : InstanceId{};
 	}
 
+	const char* GetShardStateName(const ShardState state)
+	{
+		switch (state)
+		{
+		case ShardState::Creating:
+			return "creating";
+		case ShardState::Open:
+			return "open";
+		case ShardState::Draining:
+			return "draining";
+		}
+		return "unknown";
+	}
+
 	const char* GetAssignmentRuleName(const AssignmentRule rule)
 	{
 		switch (rule)

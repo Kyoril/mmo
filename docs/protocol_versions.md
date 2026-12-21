@@ -104,7 +104,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
-| 14 | 2026-12-21 | World shards: realm->world `CreateShard` (instance id, uint32 map id) and world->realm `ShardCreateFailed` (instance id) appended; world->realm `PropagateMapList` ends with a uint32 player capacity. A character only joins a persistent map in an instance the realm ordered before |
+| 14 | 2026-12-21 | World shards: realm->world `CreateShard` (instance id, uint32 map id), `MoveToShard` (uint64 character guid, instance id) and `CancelMoveToShard` (uint64 character guid), and world->realm `ShardCreateFailed` (instance id) appended; world->realm `PropagateMapList` ends with a uint32 player capacity. A character only joins a persistent map in an instance the realm ordered before |
 | 13 | 2026-11-01 | Persistent pets: realm->world `PlayerPetData` (uint64 character guid + uint8-counted `PersistentPetData` list, sent right after `PlayerCharacterJoin`) and `PetCreated` (character guid + the created pet), world->realm `PetData` (the same list, sent with every character save and on every stored pet change) and `CreatePet` (character guid + the pet to create, id 0). `PersistentPetData` is written by `src/shared/game_server/pets/persistent_pet.cpp` |
 | 12 | 2026-10-29 | Data-driven attributes: `CharacterClassData` (inside CharacterData and the world->realm character updates) carries `MaxAttributes` (10) spent-point counts instead of 5, followed by a uint32 `attributeLayout` |
 | 11 | 2026-10-20 | Realm selection redesign: every `RealmList` entry carries a trailing uint8 `realm_population` band and a uint32 player count, which is exact only for GM accounts and `HiddenRealmPlayerCount` (0xFFFFFFFF) for everyone else |

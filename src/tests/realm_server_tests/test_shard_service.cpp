@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/shard_service.h"
+#include "recording_shard_link.h"
 
 #include <algorithm>
 
@@ -16,24 +16,6 @@ namespace
 	constexpr NodeId NodeB = 2;
 	constexpr GameTime Second = constants::OneSecond;
 	constexpr GameTime Minute = constants::OneMinute;
-
-	struct RecordingLink final : IShardNodeLink
-	{
-		struct Order
-		{
-			NodeId node;
-			InstanceId id;
-			MapId mapId;
-		};
-
-		std::vector<Order> requested;
-		std::vector<InstanceId> closed;
-
-		void RequestShard(const NodeId node, const InstanceId id, const MapId mapId) override { requested.push_back({ node, id, mapId }); }
-		void CloseShard(NodeId, const InstanceId id) override { closed.push_back(id); }
-		void RequestMove(NodeId, uint64, InstanceId) override {}
-		void CancelMove(NodeId, uint64) override {}
-	};
 
 	/// Limits that fill up quickly: two shards of two players, the second one opens after one player.
 	ShardLimits TinyLimits()
@@ -55,7 +37,7 @@ namespace
 	struct ServiceFixture
 	{
 		GameTime now = 1000 * Minute;
-		RecordingLink link;
+		RecordingShardLink link;
 		std::unique_ptr<ShardService> service;
 		std::vector<uint64> ready;
 		std::vector<std::pair<uint64, uint32>> positions;
@@ -255,6 +237,7 @@ TEST_CASE_METHOD(ServiceFixture, "A full world queues logins but nobody who is i
 	Login(6);
 	CHECK(QueuedAt(6) == 2);
 	CHECK(service->GetQueueLength(Alestia) == 2);
+	CHECK(service->GetQueues() == std::map<MapId, uint32>{ { Alestia, 2 } });
 
 	bool placed = false;
 	service->PlaceInGame(Request(7), [&](const std::optional<Placement>& placement) { placed = placement.has_value(); });
@@ -485,4 +468,179 @@ TEST_CASE_METHOD(ServiceFixture, "A player is told why they are not with their g
 		CHECK(placement->groupRulePaused);
 		CHECK_FALSE(placement->groupShardFull);
 	}
+}
+
+namespace
+{
+	/// Two open shards. Player 1 is in First, the others where the test puts them.
+	struct GroupFixture : ServiceFixture
+	{
+		static constexpr uint64 GroupId = 77;
+
+		InstanceId first;
+		InstanceId second;
+
+		void CreateShards(const uint32 hardLimit = 10)
+		{
+			ShardLimits limits;
+			limits.maxShardsPerMap = 2;
+			limits.softLimit = 1;
+			limits.hardLimit = hardLimit;
+			Create(limits);
+			Login(1);
+			Login(2);
+			OpenAll();
+			first = ShardOf(1);
+			second = ShardOf(2);
+			REQUIRE(first != second);
+			service->OnEntered(1);
+			service->OnEntered(2);
+		}
+
+		/// Puts a further player into a shard.
+		void Put(const uint64 guid, const InstanceId shard)
+		{
+			REQUIRE(service->PlaceInto(guid, shard, LocaleIndex::deDE));
+			service->OnEntered(guid);
+		}
+	};
+}
+
+TEST_CASE_METHOD(GroupFixture, "A member in another shard is sent to the leader", "[shard_service][group]")
+{
+	CreateShards();
+	service->ReconcileGroup(GroupId, 1, { 1, 2 });
+	REQUIRE(link.moves.size() == 1);
+	CHECK(link.moves[0].guid == 2);
+	CHECK(link.moves[0].node == NodeA);
+	CHECK(link.moves[0].target == first);
+	CHECK(service->GetDirectory().GetReservation(2) == first);
+
+	SECTION("only once")
+	{
+		service->ReconcileGroup(GroupId, 1, { 1, 2 });
+		service->Update();
+		CHECK(link.moves.size() == 1);
+		CHECK(link.cancelled.empty());
+	}
+	SECTION("and arrives there")
+	{
+		std::optional<Placement> placement;
+		PlacementRequest request = Request(2);
+		request.groupLeader = 1;
+		request.groupMembers = { 1, 2 };
+		service->PlaceInGame(request, [&](const std::optional<Placement>& result) { placement = result; });
+		REQUIRE(placement.has_value());
+		CHECK(placement->shard == first);
+		service->OnEntered(2);
+		service->ReconcileGroup(GroupId, 1, { 1, 2 });
+		CHECK(link.moves.size() == 1);
+		CHECK(link.cancelled.empty());
+		CHECK(service->GetDirectory().GetReservation(2).is_nil());
+	}
+	SECTION("until the member leaves the group")
+	{
+		service->OnLeftGroup(2);
+		CHECK(link.cancelled == std::vector<uint64>{ 2 });
+		CHECK(service->GetDirectory().GetReservation(2).is_nil());
+	}
+	SECTION("until the member leaves the world")
+	{
+		service->OnLeft(2, false);
+		CHECK(link.cancelled == std::vector<uint64>{ 2 });
+		CHECK(service->GetDirectory().GetReservation(2).is_nil());
+	}
+	SECTION("until the group is gone")
+	{
+		service->ForgetGroup(GroupId);
+		CHECK(link.cancelled == std::vector<uint64>{ 2 });
+		CHECK(service->GetDirectory().GetReservation(2).is_nil());
+		service->Update();
+		CHECK(link.moves.size() == 1);
+	}
+	SECTION("until the shard of the leader is about to close")
+	{
+		service->Drain(first);
+		CHECK(link.cancelled == std::vector<uint64>{ 2 });
+		CHECK(link.moves.size() == 1);
+	}
+	SECTION("until the member is no longer on the list")
+	{
+		service->ReconcileGroup(GroupId, 1, { 1 });
+		CHECK(link.cancelled == std::vector<uint64>{ 2 });
+	}
+	SECTION("but the other way round after the leader changed")
+	{
+		service->ReconcileGroup(GroupId, 2, { 1, 2 });
+		CHECK(link.cancelled == std::vector<uint64>{ 2 });
+		REQUIRE(link.moves.size() == 2);
+		CHECK(link.moves[1].guid == 1);
+		CHECK(link.moves[1].target == second);
+	}
+}
+
+TEST_CASE_METHOD(GroupFixture, "Members on other maps and in dungeons stay where they are", "[shard_service][group]")
+{
+	CreateShards();
+	service->PlaceInDungeon(2, Crypt, std::nullopt);
+	service->OnEntered(2);
+	service->ReconcileGroup(GroupId, 1, { 1, 2, 99 });
+	CHECK(link.moves.empty());
+}
+
+TEST_CASE_METHOD(GroupFixture, "Without the leader on the map the members meet where most of them are", "[shard_service][group]")
+{
+	CreateShards();
+	Put(3, second);
+	service->PlaceInDungeon(5, Crypt, std::nullopt);
+	service->ReconcileGroup(GroupId, 5, { 1, 2, 3, 5 });
+	REQUIRE(link.moves.size() == 1);
+	CHECK(link.moves[0].guid == 1);
+	CHECK(link.moves[0].target == second);
+}
+
+TEST_CASE_METHOD(GroupFixture, "A member is not sent on before it arrived", "[shard_service][group]")
+{
+	CreateShards();
+	REQUIRE(service->PlaceInto(3, second, LocaleIndex::deDE));
+	service->ReconcileGroup(GroupId, 1, { 1, 3 });
+	CHECK(link.moves.empty());
+	service->OnEntered(3);
+	service->ReconcileGroup(GroupId, 1, { 1, 3 });
+	CHECK(link.moves.size() == 1);
+}
+
+TEST_CASE_METHOD(GroupFixture, "A member follows as soon as the shard of the group has room", "[shard_service][group]")
+{
+	CreateShards(2);
+	Put(3, first);
+	service->ReconcileGroup(GroupId, 1, { 1, 2 });
+	CHECK(link.moves.empty());
+	service->Update();
+	CHECK(link.moves.empty());
+
+	// Somebody waits at the gate, but whoever is in the game comes first.
+	Put(4, second);
+	Login(5);
+	REQUIRE(QueuedAt(5) == 1);
+	service->OnLeft(3, false);
+	REQUIRE(link.moves.size() == 1);
+	CHECK(link.moves[0].guid == 2);
+	CHECK(service->GetDirectory().GetReservation(2) == first);
+	CHECK(ready.empty());
+}
+
+TEST_CASE_METHOD(GroupFixture, "Whoever changes shards all the time does not follow for a while", "[shard_service][group]")
+{
+	CreateShards();
+	Put(2, first);
+	Put(2, second);
+	Put(2, first);
+	Put(2, second);
+	service->ReconcileGroup(GroupId, 1, { 1, 2 });
+	CHECK(link.moves.empty());
+
+	now += ShardDirectory::ShardChangeWindow;
+	service->Update();
+	CHECK(link.moves.size() == 1);
 }
