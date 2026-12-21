@@ -41,7 +41,7 @@ grow. Persistent maps run as several parallel copies, called **shards**.
 ## Anti-goals
 
 - Language as a wall: six German players at 4 am must not sit in an empty German shard.
-- Players torn out of what they are doing without warning.
+- Players torn out of what they are doing without a warning well ahead of time.
 - Two nodes that both believe they own the same character (item duplication, lost progress).
 
 ## Today
@@ -107,15 +107,19 @@ quest step.
 
 - The notice says that this world will be merged with another one, shows the countdown and offers
   **Switch now**. It can be collapsed; the countdown stays visible. **(call)**
-- At zero the switch happens by itself, but not during combat, trading or a conversation with an
-  NPC; it then follows as soon as the player is free. Nobody is forced out of these states for a
-  merge; the shard closes once the last player has left. **(call)**
+- At zero the server closes the shard. Whoever is still inside is moved at once, whatever they are
+  doing: combat, trade and conversations are cut off. **(user)** The character is saved and moved like in
+  any other shard change; an open trade is cancelled, so no item is lost or duplicated.
+- The countdown appears only when the shard, or the node it runs on, really is going to close. **(user)**
+- Only shards of persistent maps are affected. Dungeon instances belong to one group and end by their own
+  rules. **(user)** A node that is to be closed therefore gets no new dungeon instances and shuts down only
+  once the running ones have ended. **(call)**
+- "Switch now" works only out of combat, so it is no escape from a fight. **(call)**
 - "Switch now" moves only the player who pressed it, except in a group: the group members in that
   shard are asked and otherwise follow at zero. All of them go to the same target. **(call)**
 - A started countdown is not taken back, even if the population recovers. **(call)**
 - A shard is merged only when its players fit into others below their soft limit, and only after this
   has been true for a while, so shards do not open and close in turns. **(call)**
-- The same notice serves planned maintenance of a node. **(call)**
 
 Quest progress belongs to the character and survives. World state does not: escorts, creatures in
 combat, objects on the ground.
