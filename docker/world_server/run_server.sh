@@ -32,7 +32,7 @@ webServer =
 
 playerManager = 
 (
-	maxCount = 100
+	maxCount = ${WORLD_MAX_PLAYERS:-400}
 )
 
 folders =
