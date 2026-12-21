@@ -2292,8 +2292,14 @@ namespace mmo
 
 		const uint16 pageIndex = static_cast<uint16>(pageX + pageY * 64);
 
-		// A page may be reported available more than once; rebuild its contribution from scratch.
-		UnregisterPageFoliage(pageX, pageY);
+		// A page may be registered more than once. Its previous contribution is released only after the new
+		// one is counted, so that layers used by this page alone are kept instead of being regrown.
+		std::vector<FoliageLayerKey> previous;
+		if (const auto pageIt = m_pageFoliageKeys.find(pageIndex); pageIt != m_pageFoliageKeys.end())
+		{
+			previous = std::move(pageIt->second);
+			m_pageFoliageKeys.erase(pageIt);
+		}
 
 		std::vector<FoliageLayerKey> contributed;
 		bool addedAnyLayer = false;
@@ -2383,6 +2389,8 @@ namespace mmo
 			m_pageFoliageKeys[pageIndex] = std::move(contributed);
 		}
 
+		ReleaseFoliageLayers(previous);
+
 		if (addedAnyLayer)
 		{
 			// Make sure new layers get chunks created near the camera right away.
@@ -2400,9 +2408,17 @@ namespace mmo
 			return;
 		}
 
+		const std::vector<FoliageLayerKey> keys = std::move(pageIt->second);
+		m_pageFoliageKeys.erase(pageIt);
+
+		ReleaseFoliageLayers(keys);
+	}
+
+	void WorldState::ReleaseFoliageLayers(const std::vector<FoliageLayerKey>& keys)
+	{
 		bool removedAnyLayer = false;
 
-		for (const FoliageLayerKey& key : pageIt->second)
+		for (const FoliageLayerKey& key : keys)
 		{
 			auto it = m_foliageRegistry.find(key);
 			if (it == m_foliageRegistry.end())
@@ -2425,8 +2441,6 @@ namespace mmo
 				m_foliageRegistry.erase(it);
 			}
 		}
-
-		m_pageFoliageKeys.erase(pageIt);
 
 		if (removedAnyLayer && m_foliage)
 		{
@@ -3005,6 +3019,11 @@ namespace mmo
 						if (terrainPage->IsPrepared())
 						{
 							while (!terrainPage->Load());
+
+							// The streaming path registers a page's foliage once it has loaded the last tile
+							// itself, which it never does for a page finished here. Left out, the page does not
+							// count as a user of its layers: they vanish when the pages that do stream out.
+							RegisterPageFoliage(page.x(), page.y());
 						}
 					}
 				}
@@ -5354,6 +5373,16 @@ namespace mmo
 		// The old world's placements do not remove their mesh sounds when it is destroyed
 		m_ambientSounds.Clear();
 		m_waterAmbience.Stop();
+
+		// The ground cover stands on the old terrain, and pages of the old map which
+		// still count as users of a layer would drop it from under the new map once they stream out.
+		if (m_foliage)
+		{
+			m_foliage->Clear();
+		}
+		m_foliageRegistry.clear();
+		m_pageFoliageKeys.clear();
+
 		m_worldInstance.reset();
 
 		m_worldLoaded = false;
