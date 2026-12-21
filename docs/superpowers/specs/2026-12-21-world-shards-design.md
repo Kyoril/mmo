@@ -98,8 +98,12 @@ Client ---- Realm   login, characters, groups, friends, guild, chat, mail, shard
    objects are exchanged. The client prepares the new connection before it drops the old one.
    **(user):** joining a group brings the player to the group's shard immediately and automatically,
    as soon as they are not in combat.
-4. **Operation.** Nodes join and leave at runtime, shards are merged (below), and players of a lost
-   node land on another node instead of in character selection.
+4. **Operation.** Shards are merged (below), a node can be taken out of service in an orderly way, and
+   players of a lost node land on another node instead of in character selection.
+
+Later, not planned yet **(user)**: nodes that are started and stopped on demand, similar to a Kubernetes
+pool. Until then the operator provides a fixed pool of nodes. Nothing in projects 1 to 4 may assume that
+the pool never changes: the realm always works with the nodes connected at that moment.
 
 Until project 3 is live, production runs with one shard per map, so players never see the
 intermediate state with the loading screen. **(call)**
@@ -153,6 +157,29 @@ A new component on the realm keeps every shard of persistent maps: shard id (the
 - `Draining` is set in this project only by a GM command or REST call: nobody new comes in, and the shard
   closes when it is empty. Notice, countdown and forced move come with project 4. **(call)**
 
+## Node pool and placement
+
+The operator provides a fixed pool of nodes, as today. **(user)** Each node reports when it connects:
+
+- which maps it may host (`hostedMaps`, exists);
+- how many players it can carry over all its instances (`playerCapacity`, new, default 400; a **(call)**
+  placeholder until measured like the shard limits).
+
+The realm decides where a new shard starts, on the same node again or on another. **(user)** Among
+authenticated nodes that host the map and have free capacity for at least half a `softLimit`:
+
+1. the node with the lowest load, which is players divided by `playerCapacity`, dungeons included;
+2. at similar load (within 10 percentage points), a node without a shard of this map, so the loss of one
+   node does not take every copy of a map with it;
+3. then the node with the fewest instances.
+
+**(call)** A node simulates all its instances on one thread. A second shard of a map on the same node
+thins out the crowd and needs little extra memory, because static map data is shared, but it adds no
+computing power. That is why load comes first.
+
+New dungeon instances use the same choice, without the capacity condition: a group in the game is never
+refused a dungeon because of load.
+
 ## Limits
 
 | Setting | Meaning | Default |
@@ -183,10 +210,10 @@ Runs whenever a character enters a persistent map: login, return from a dungeon,
    members wins (a friend counts twice as much as a guild member **(call)**). On a tie, the higher share
    of players with the same client language wins; on another tie, the fuller shard.
 4. **New shard.** If every open shard is at the soft limit and `maxShardsPerMap` allows it, open one
-   on the authenticated node that hosts the map and has the fewest players.
+   on the node chosen by the placement rules above.
 5. **Overflow.** If no new shard is possible, take the least full shard below the hard limit. If there is
-   none, a login fails with a "world is full" message in all locales. A character already in the game is
-   never refused: it goes to the least full shard even above the hard limit. **(call)**
+   none, a login enters the queue (below). A character already in the game is never refused and never
+   queued: it goes to the least full shard even above the hard limit. **(call)**
 
 If a shard disappears during a transfer, the realm assigns again. Only if no node hosts the map does the
 player return to character selection with a message. The client must handle this; today it ignores
@@ -199,6 +226,25 @@ language. Once several shards are open, the same language finds itself. **(call)
 
 If the group's shard is at the hard limit, the player is assigned by rules 2 to 5 and told that the
 group's world is full. **(call)**
+
+A shard whose node has reached `playerCapacity` counts as being at its hard limit.
+
+## Login queue
+
+When the pool is exhausted, players who log in are told that the world is full and wait in a queue until
+a place becomes free. **(user)** The details are **(call)**:
+
+- The queue is part of entering the world with a character. There is one queue per map, first come, first
+  served, and it is kept by the realm in memory.
+- The client shows a dialog with the position and a button to cancel, which leads back to character
+  selection. It updates when the position changes, at most every few seconds. No waiting time is estimated.
+- When a place is free, the place is reserved and the character enters by itself.
+- Characters already in the game and moving to the map take free places first.
+- Whoever lost the connection while playing skips the queue for 5 minutes. Game masters always skip it.
+- Closing the client or losing the connection while waiting gives up the position.
+- If no connected node hosts the map at all, nobody is queued: the existing "no world server" error stays.
+
+With `maxShardsPerMap = 1` the limits are off, so there is no queue.
 
 ## Joining a group
 
@@ -235,7 +281,7 @@ user's decision A; until project 3 it shows the loading screen.
   GM commands on the client side.
 
 Dungeon instances keep their current rules. They only gain a better choice of node: a new dungeon
-instance starts on the hosting node with the fewest players.
+instance starts on the node chosen by the placement rules.
 
 ## Existing features to keep correct
 
@@ -264,10 +310,13 @@ does not show the list. It stays reachable from character selection. With severa
 
 - Unit tests for the assignment: every rule, their order, ties, limits, reservations, draining, and the
   6-players-at-night case.
+- Unit tests for the placement (load, tie, capacity, node without the map) and for the queue (order,
+  cancel, reservation, skipping, several maps).
 - Unit tests for the directory: node loss, failed creation, empty timeout, last shard.
 - E2E: the stack can start a second world node. Scenarios with companions: two players in different
   shards do not see each other; after joining a group they do; inventory, auras, cooldowns, pet, bank
-  bag slots, emotes, mood and poses are unchanged after the move; a move requested in combat happens afterwards.
+  bag slots, emotes, mood and poses are unchanged after the move; a move requested in combat happens afterwards;
+  with tiny limits a third player waits in the queue and enters when a place becomes free.
 - The existing scenarios stay green with one node and the default configuration.
 
 ## Rollout
