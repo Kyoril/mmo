@@ -343,7 +343,7 @@
       "radius": 30.0,
       "status": "canon",
       "source": "user",
-      "description": "Entrance to map 1. Layout sketch (docs/world/reference/oakenshire-layout-sketch.webp): a ruined abbey with a bell tower visible from far, on a side path north-west of Oakenshire, off the beaten path; an overgrown path leads up from the valley. Your pin sits on the plateau edge at 29 m, next to the prototype Cylinder marker at (107, 345)."
+      "description": "Entrance to map 1. The pilgrim path leaves the Old King's Road at (59, 498) west of Oakenshire, passes two reed pools and climbs a switchback to the ruined bell tower in the layout sketch (docs/world/reference/oakenshire-layout-sketch.webp). The pin marks the west arch on the plateau. Edwin Ashcombe stands just north of it. Cross the cloister to the violet portal at (140, 345)."
     },
     {
       "id": "oakenshire_hub",

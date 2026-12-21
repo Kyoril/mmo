@@ -1,0 +1,3635 @@
+{
+  "kit": "Kits/HollowChoir_WestFront.hkit",
+  "name": "Hollow Choir / West front and cloister",
+  "preview": "Models/Dungeon/HollowChoir_Entrance_Outdoor_001.hwmo",
+  "props": [
+    {
+      "mesh": "Models/Dungeon/Cornice_Square_01.hmsh",
+      "name": "Broken belfry 001",
+      "position": [
+        -6,
+        14,
+        -3
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Floor_03.hmsh",
+      "name": "Broken belfry 002",
+      "position": [
+        -6,
+        14,
+        -3
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Window_03.hmsh",
+      "name": "Broken belfry 003",
+      "position": [
+        -6,
+        14,
+        0
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Arch_Tall_01.hmsh",
+      "name": "Broken belfry 004",
+      "position": [
+        -6,
+        22,
+        0
+      ],
+      "yaw": 0,
+      "scale": [
+        1,
+        0.86,
+        0.88
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/Window_03.hmsh",
+      "name": "Broken belfry 005",
+      "position": [
+        -9,
+        14,
+        -3
+      ],
+      "yaw": -90,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Arch_Tall_01.hmsh",
+      "name": "Broken belfry 006",
+      "position": [
+        -9,
+        22,
+        -3
+      ],
+      "yaw": -90,
+      "scale": [
+        1,
+        0.86,
+        0.88
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/Window_03.hmsh",
+      "name": "Broken belfry 007",
+      "position": [
+        -6,
+        14,
+        -6
+      ],
+      "yaw": 180,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Arch_Tall_01.hmsh",
+      "name": "Broken belfry 008",
+      "position": [
+        -6,
+        22,
+        -6
+      ],
+      "yaw": 180,
+      "scale": [
+        1,
+        0.86,
+        0.88
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/Window_03.hmsh",
+      "name": "Broken belfry 009",
+      "position": [
+        -3,
+        14,
+        -3
+      ],
+      "yaw": 90,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Arch_Tall_01.hmsh",
+      "name": "Broken belfry 010",
+      "position": [
+        -3,
+        22,
+        -3
+      ],
+      "yaw": 90,
+      "scale": [
+        1,
+        0.86,
+        0.88
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/Cornice_Square_01.hmsh",
+      "name": "Broken belfry 011",
+      "position": [
+        -6,
+        22,
+        -3
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Floor_03.hmsh",
+      "name": "Broken belfry 012",
+      "position": [
+        -6,
+        22,
+        -3
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Column_04.hmsh",
+      "name": "Broken belfry 013",
+      "position": [
+        -9,
+        14,
+        0
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Buttress_02.hmsh",
+      "name": "Broken belfry 014",
+      "position": [
+        -9,
+        25.9,
+        0
+      ],
+      "yaw": 0,
+      "scale": 0.79
+    },
+    {
+      "mesh": "Models/Dungeon/Column_04.hmsh",
+      "name": "Broken belfry 015",
+      "position": [
+        -9,
+        14,
+        -6
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Buttress_02.hmsh",
+      "name": "Broken belfry 016",
+      "position": [
+        -9,
+        25.9,
+        -6
+      ],
+      "yaw": 0,
+      "scale": 0.79
+    },
+    {
+      "mesh": "Models/Dungeon/Column_04.hmsh",
+      "name": "Broken belfry 017",
+      "position": [
+        -3,
+        14,
+        -6
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Buttress_02.hmsh",
+      "name": "Broken belfry 018",
+      "position": [
+        -3,
+        25.9,
+        -6
+      ],
+      "yaw": 0,
+      "scale": 0.79
+    },
+    {
+      "mesh": "Models/Dungeon/Column_04.hmsh",
+      "name": "Broken belfry 019",
+      "position": [
+        -3,
+        14,
+        0
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Column_Ruined_01.hmsh",
+      "name": "Broken belfry 020",
+      "position": [
+        -3,
+        22,
+        0
+      ],
+      "yaw": 0,
+      "scale": 0.82
+    },
+    {
+      "mesh": "Models/Dungeon/Cornice_Ruined_01.hmsh",
+      "name": "Broken belfry 021",
+      "position": [
+        -6,
+        31.2,
+        -6
+      ],
+      "yaw": 180,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Cornice_Ruined_02.hmsh",
+      "name": "Broken belfry 022",
+      "position": [
+        -9,
+        31.2,
+        -3
+      ],
+      "yaw": -90,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_03.hmsh",
+      "name": "Broken belfry 023",
+      "position": [
+        -8,
+        21.98,
+        -4
+      ],
+      "yaw": 45,
+      "scale": 0.72
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_Ruined_01.hmsh",
+      "name": "South gable 024",
+      "position": [
+        6,
+        10,
+        0
+      ],
+      "yaw": 180,
+      "scale": [
+        1,
+        0.85,
+        1
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/Cornice_Ruined_01.hmsh",
+      "name": "South gable 025",
+      "position": [
+        6,
+        10.05,
+        0.44
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Window_Tall_Ruined_02.hmsh",
+      "name": "South gable 026",
+      "position": [
+        9,
+        10,
+        -3
+      ],
+      "yaw": 90,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Column_Ruined_03.hmsh",
+      "name": "South gable 027",
+      "position": [
+        9,
+        14,
+        0.62
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Column_Ruined_01.hmsh",
+      "name": "South gable 028",
+      "position": [
+        3,
+        14,
+        0.63
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Cornice_01.hmsh",
+      "name": "South gable 029",
+      "position": [
+        0,
+        18.3,
+        0.24
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "mesh": "Models/Dungeon/Window_Tall_Ruined_02.hmsh",
+      "name": "South gable 030",
+      "position": [
+        0,
+        18.3,
+        0
+      ],
+      "yaw": 0,
+      "scale": [
+        1,
+        0.67,
+        1
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_01.hmsh",
+      "name": "Weathered stone 031",
+      "position": [
+        -7.8,
+        -0.025,
+        25
+      ],
+      "yaw": -20,
+      "scale": 0.9
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_04.hmsh",
+      "name": "Weathered stone 032",
+      "position": [
+        -6.3,
+        -0.025,
+        24
+      ],
+      "yaw": 94,
+      "scale": 0.47
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_02.hmsh",
+      "name": "Weathered stone 033",
+      "position": [
+        7.7,
+        -0.025,
+        16
+      ],
+      "yaw": 30,
+      "scale": 0.77
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_04.hmsh",
+      "name": "Weathered stone 034",
+      "position": [
+        6.1,
+        -0.025,
+        16
+      ],
+      "yaw": 15,
+      "scale": 0.35
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_03.hmsh",
+      "name": "Weathered stone 035",
+      "position": [
+        8.2,
+        -0.025,
+        25
+      ],
+      "yaw": 0,
+      "scale": 0.39
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_04.hmsh",
+      "name": "Weathered stone 036",
+      "position": [
+        -7,
+        -0.025,
+        10
+      ],
+      "yaw": 42,
+      "scale": 0.53
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_01.hmsh",
+      "name": "Weathered stone 037",
+      "position": [
+        -4.1,
+        -0.025,
+        27
+      ],
+      "yaw": 90,
+      "scale": 0.32
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_04.hmsh",
+      "name": "Weathered stone 038",
+      "position": [
+        4.5,
+        -0.025,
+        28
+      ],
+      "yaw": 12,
+      "scale": 0.37
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_03.hmsh",
+      "name": "Weathered stone 039",
+      "position": [
+        -4,
+        -0.025,
+        8
+      ],
+      "yaw": 90,
+      "scale": 0.29
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_01.hmsh",
+      "name": "Weathered stone 040",
+      "position": [
+        -7,
+        1.975,
+        1.8
+      ],
+      "yaw": 21,
+      "scale": 0.51
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_03.hmsh",
+      "name": "Weathered stone 041",
+      "position": [
+        6.8,
+        1.975,
+        1.6
+      ],
+      "yaw": 88,
+      "scale": 0.78
+    },
+    {
+      "mesh": "Models/Dungeon/Damaged_Column_04.hmsh",
+      "name": "Weathered stone 042",
+      "position": [
+        -7,
+        0,
+        17
+      ],
+      "yaw": 94,
+      "scale": 0.79
+    },
+    {
+      "mesh": "Models/Dungeon/Column_Ruined_02.hmsh",
+      "name": "Weathered stone 043",
+      "position": [
+        7.5,
+        0,
+        10
+      ],
+      "yaw": 22,
+      "scale": 0.86
+    },
+    {
+      "mesh": "Models/Dungeon/Column_Ruined_03.hmsh",
+      "name": "Weathered stone 044",
+      "position": [
+        7.5,
+        0,
+        22
+      ],
+      "yaw": -17,
+      "scale": 0.75
+    },
+    {
+      "mesh": "Models/Dungeon/Column_Ruined_01.hmsh",
+      "name": "Weathered stone 045",
+      "position": [
+        -7.7,
+        0,
+        22
+      ],
+      "yaw": 10,
+      "scale": 0.79
+    },
+    {
+      "mesh": "Models/Dungeon/Pedestal_02.hmsh",
+      "name": "Votive lights 046",
+      "position": [
+        -3.15,
+        0,
+        31.28
+      ],
+      "yaw": 0,
+      "scale": 0.77
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_02.hmsh",
+      "name": "Votive lights 047",
+      "position": [
+        -3.15,
+        1.53,
+        31.28
+      ],
+      "yaw": 14,
+      "scale": 1.48
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candle_02.hmsh",
+      "name": "Votive lights 048",
+      "position": [
+        -3.41,
+        1.53,
+        31.45
+      ],
+      "yaw": -60,
+      "scale": 0.96
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_04.hmsh",
+      "name": "Votive lights 049",
+      "position": [
+        -2.66,
+        0,
+        31.47
+      ],
+      "yaw": 30,
+      "scale": 1.4
+    },
+    {
+      "mesh": "Models/Dungeon/Pedestal_02.hmsh",
+      "name": "Votive lights 050",
+      "position": [
+        3.15,
+        0,
+        31.28
+      ],
+      "yaw": 0,
+      "scale": 0.77
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_02.hmsh",
+      "name": "Votive lights 051",
+      "position": [
+        3.15,
+        1.53,
+        31.28
+      ],
+      "yaw": 14,
+      "scale": 1.48
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candle_02.hmsh",
+      "name": "Votive lights 052",
+      "position": [
+        2.89,
+        1.53,
+        31.45
+      ],
+      "yaw": -60,
+      "scale": 0.96
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_04.hmsh",
+      "name": "Votive lights 053",
+      "position": [
+        3.64,
+        0,
+        31.47
+      ],
+      "yaw": 30,
+      "scale": 1.4
+    },
+    {
+      "mesh": "Models/Dungeon/Pedestal_02.hmsh",
+      "name": "Votive lights 054",
+      "position": [
+        -4.3,
+        0,
+        10
+      ],
+      "yaw": 0,
+      "scale": 0.77
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_02.hmsh",
+      "name": "Votive lights 055",
+      "position": [
+        -4.3,
+        1.53,
+        10
+      ],
+      "yaw": 14,
+      "scale": 1.48
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candle_02.hmsh",
+      "name": "Votive lights 056",
+      "position": [
+        -4.56,
+        1.53,
+        10.17
+      ],
+      "yaw": -60,
+      "scale": 0.96
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_04.hmsh",
+      "name": "Votive lights 057",
+      "position": [
+        -3.81,
+        0,
+        10.19
+      ],
+      "yaw": 30,
+      "scale": 1.4
+    },
+    {
+      "mesh": "Models/Dungeon/Pedestal_02.hmsh",
+      "name": "Votive lights 058",
+      "position": [
+        4.3,
+        0,
+        10
+      ],
+      "yaw": 0,
+      "scale": 0.77
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_02.hmsh",
+      "name": "Votive lights 059",
+      "position": [
+        4.3,
+        1.53,
+        10
+      ],
+      "yaw": 14,
+      "scale": 1.48
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candle_02.hmsh",
+      "name": "Votive lights 060",
+      "position": [
+        4.04,
+        1.53,
+        10.17
+      ],
+      "yaw": -60,
+      "scale": 0.96
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_04.hmsh",
+      "name": "Votive lights 061",
+      "position": [
+        4.79,
+        0,
+        10.19
+      ],
+      "yaw": 30,
+      "scale": 1.4
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candlestick_Floor_02.hmsh",
+      "name": "Votive lights 062",
+      "position": [
+        -2.35,
+        2,
+        2.16
+      ],
+      "yaw": 16,
+      "scale": 1.2
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_01.hmsh",
+      "name": "Votive lights 063",
+      "position": [
+        -10.8,
+        0,
+        13
+      ],
+      "yaw": 19,
+      "scale": 1.1
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_02.hmsh",
+      "name": "Votive lights 064",
+      "position": [
+        -10.8,
+        0,
+        19
+      ],
+      "yaw": 19,
+      "scale": 1.1
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_04.hmsh",
+      "name": "Votive lights 065",
+      "position": [
+        -10.8,
+        0,
+        25
+      ],
+      "yaw": 19,
+      "scale": 1.1
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candlestick_Floor_02.hmsh",
+      "name": "Votive lights 066",
+      "position": [
+        2.35,
+        2,
+        2.16
+      ],
+      "yaw": 16,
+      "scale": 1.2
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_03.hmsh",
+      "name": "Votive lights 067",
+      "position": [
+        10.8,
+        0,
+        13
+      ],
+      "yaw": 19,
+      "scale": 1.1
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_02.hmsh",
+      "name": "Votive lights 068",
+      "position": [
+        10.8,
+        0,
+        19
+      ],
+      "yaw": 19,
+      "scale": 1.1
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_02.hmsh",
+      "name": "Votive lights 069",
+      "position": [
+        10.8,
+        0,
+        25
+      ],
+      "yaw": 19,
+      "scale": 1.1
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
+      "name": "Cloister ivy 070",
+      "position": [
+        -8.8,
+        9.3,
+        1.65
+      ],
+      "yaw": 0,
+      "scale": 1.25
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 071",
+      "position": [
+        -9.538,
+        7.525,
+        1.68
+      ],
+      "yaw": 0,
+      "scale": 1.8875
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 072",
+      "position": [
+        -7.963,
+        8.175,
+        1.66
+      ],
+      "yaw": 0,
+      "scale": 1.25
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
+      "name": "Cloister ivy 073",
+      "position": [
+        -7.9,
+        13.3,
+        1.02
+      ],
+      "yaw": 0,
+      "scale": 1.18
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 074",
+      "position": [
+        -8.596,
+        11.624,
+        1.05
+      ],
+      "yaw": 0,
+      "scale": 1.7817999999999998
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 075",
+      "position": [
+        -7.109,
+        12.238,
+        1.03
+      ],
+      "yaw": 0,
+      "scale": 1.18
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
+      "name": "Cloister ivy 076",
+      "position": [
+        -6.35,
+        21.1,
+        0.95
+      ],
+      "yaw": 0,
+      "scale": 1.02
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 077",
+      "position": [
+        -6.952,
+        19.652,
+        0.98
+      ],
+      "yaw": 0,
+      "scale": 1.5402
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 078",
+      "position": [
+        -5.667,
+        20.182,
+        0.96
+      ],
+      "yaw": 0,
+      "scale": 1.02
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
+      "name": "Cloister ivy 079",
+      "position": [
+        8.88,
+        8.65,
+        1.55
+      ],
+      "yaw": 0,
+      "scale": 1.46
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 080",
+      "position": [
+        8.019,
+        6.577,
+        1.58
+      ],
+      "yaw": 0,
+      "scale": 2.2046
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 081",
+      "position": [
+        9.858,
+        7.336,
+        1.56
+      ],
+      "yaw": 0,
+      "scale": 1.46
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
+      "name": "Cloister ivy 082",
+      "position": [
+        6.8,
+        8.12,
+        0.88
+      ],
+      "yaw": 0,
+      "scale": 0.95
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 083",
+      "position": [
+        6.239,
+        6.771,
+        0.91
+      ],
+      "yaw": 0,
+      "scale": 1.4344999999999999
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 084",
+      "position": [
+        7.436,
+        7.265,
+        0.89
+      ],
+      "yaw": 0,
+      "scale": 0.95
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
+      "name": "Cloister ivy 085",
+      "position": [
+        3.32,
+        13.29,
+        1.63
+      ],
+      "yaw": 0,
+      "scale": 0.92
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 086",
+      "position": [
+        2.777,
+        11.984,
+        1.66
+      ],
+      "yaw": 0,
+      "scale": 1.3892
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 087",
+      "position": [
+        3.936,
+        12.462,
+        1.64
+      ],
+      "yaw": 0,
+      "scale": 0.92
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
+      "name": "Cloister ivy 088",
+      "position": [
+        -3.3,
+        3.7,
+        1.66
+      ],
+      "yaw": 0,
+      "scale": 0.9
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 089",
+      "position": [
+        -3.831,
+        2.422,
+        1.69
+      ],
+      "yaw": 0,
+      "scale": 1.359
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 090",
+      "position": [
+        -2.697,
+        2.89,
+        1.67
+      ],
+      "yaw": 0,
+      "scale": 0.9
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
+      "name": "Cloister ivy 091",
+      "position": [
+        -7.72,
+        3.43,
+        3.5
+      ],
+      "yaw": 0,
+      "scale": 1.18
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 092",
+      "position": [
+        -8.416,
+        1.754,
+        3.53
+      ],
+      "yaw": 0,
+      "scale": 1.7817999999999998
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 093",
+      "position": [
+        -6.929,
+        2.368,
+        3.51
+      ],
+      "yaw": 0,
+      "scale": 1.18
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
+      "name": "Cloister ivy 094",
+      "position": [
+        -3,
+        3.5,
+        31.06
+      ],
+      "yaw": 0,
+      "scale": 0.92
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 095",
+      "position": [
+        -3.543,
+        2.194,
+        31.09
+      ],
+      "yaw": 0,
+      "scale": 1.3892
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 096",
+      "position": [
+        -2.384,
+        2.672,
+        31.07
+      ],
+      "yaw": 0,
+      "scale": 0.92
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
+      "name": "Cloister ivy 097",
+      "position": [
+        6.4,
+        2.58,
+        30.73
+      ],
+      "yaw": 0,
+      "scale": 0.75
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 098",
+      "position": [
+        5.958,
+        1.515,
+        30.76
+      ],
+      "yaw": 0,
+      "scale": 1.1325
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 099",
+      "position": [
+        6.903,
+        1.905,
+        30.74
+      ],
+      "yaw": 0,
+      "scale": 0.75
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_02.hmsh",
+      "name": "Cloister ivy 100",
+      "position": [
+        -11.52,
+        4.5,
+        10
+      ],
+      "yaw": 90,
+      "scale": 1.18
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 101",
+      "position": [
+        -11.5,
+        2.9,
+        10.74
+      ],
+      "yaw": 90,
+      "scale": 1.36
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 102",
+      "position": [
+        -11.48,
+        3.42,
+        9.4
+      ],
+      "yaw": 90,
+      "scale": 1.51
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_02.hmsh",
+      "name": "Cloister ivy 103",
+      "position": [
+        -11.52,
+        5.8,
+        20
+      ],
+      "yaw": 90,
+      "scale": 1.18
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 104",
+      "position": [
+        -11.5,
+        4.2,
+        20.74
+      ],
+      "yaw": 90,
+      "scale": 1.36
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 105",
+      "position": [
+        -11.48,
+        4.72,
+        19.4
+      ],
+      "yaw": 90,
+      "scale": 1.51
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_02.hmsh",
+      "name": "Cloister ivy 106",
+      "position": [
+        -11.52,
+        4.8,
+        25
+      ],
+      "yaw": 90,
+      "scale": 1.18
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 107",
+      "position": [
+        -11.5,
+        3.2,
+        25.74
+      ],
+      "yaw": 90,
+      "scale": 1.36
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 108",
+      "position": [
+        -11.48,
+        3.72,
+        24.4
+      ],
+      "yaw": 90,
+      "scale": 1.51
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_02.hmsh",
+      "name": "Cloister ivy 109",
+      "position": [
+        11.52,
+        4.5,
+        10
+      ],
+      "yaw": -90,
+      "scale": 1.18
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 110",
+      "position": [
+        11.5,
+        2.9,
+        10.74
+      ],
+      "yaw": -90,
+      "scale": 1.36
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 111",
+      "position": [
+        11.48,
+        3.42,
+        9.4
+      ],
+      "yaw": -90,
+      "scale": 1.51
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_02.hmsh",
+      "name": "Cloister ivy 112",
+      "position": [
+        11.52,
+        4.8,
+        25
+      ],
+      "yaw": -90,
+      "scale": 1.18
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
+      "name": "Cloister ivy 113",
+      "position": [
+        11.5,
+        3.2,
+        25.74
+      ],
+      "yaw": -90,
+      "scale": 1.36
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
+      "name": "Cloister ivy 114",
+      "position": [
+        11.48,
+        3.72,
+        24.4
+      ],
+      "yaw": -90,
+      "scale": 1.51
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 115",
+      "position": [
+        -8,
+        -0.06,
+        25
+      ],
+      "yaw": 250,
+      "scale": 0.85
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 116",
+      "position": [
+        -7.0,
+        -0.05,
+        25.05
+      ],
+      "yaw": 203,
+      "scale": 1.02
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 117",
+      "position": [
+        -8.067,
+        -0.05,
+        26.626
+      ],
+      "yaw": 266,
+      "scale": 0.81
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 118",
+      "position": [
+        -7.726,
+        -0.05,
+        25.561
+      ],
+      "yaw": 352,
+      "scale": 0.56
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 119",
+      "position": [
+        -6,
+        -0.06,
+        24
+      ],
+      "yaw": 184,
+      "scale": 0.73
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 120",
+      "position": [
+        -5.101,
+        -0.05,
+        25.523
+      ],
+      "yaw": 166,
+      "scale": 0.68
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 121",
+      "position": [
+        -5.509,
+        -0.05,
+        23.472
+      ],
+      "yaw": 182,
+      "scale": 0.92
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 122",
+      "position": [
+        -6.756,
+        -0.05,
+        24.321
+      ],
+      "yaw": 278,
+      "scale": 0.84
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 123",
+      "position": [
+        7.25,
+        -0.06,
+        10
+      ],
+      "yaw": 303,
+      "scale": 1.1
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 124",
+      "position": [
+        6.592,
+        -0.05,
+        10.218
+      ],
+      "yaw": 196,
+      "scale": 0.81
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 125",
+      "position": [
+        6.008,
+        -0.05,
+        10.722
+      ],
+      "yaw": 170,
+      "scale": 0.63
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 126",
+      "position": [
+        8.358,
+        -0.05,
+        8.791
+      ],
+      "yaw": 222,
+      "scale": 1.01
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 127",
+      "position": [
+        8.3,
+        -0.06,
+        15
+      ],
+      "yaw": 118,
+      "scale": 0.95
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 128",
+      "position": [
+        7.727,
+        -0.05,
+        15.187
+      ],
+      "yaw": 76,
+      "scale": 0.91
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 129",
+      "position": [
+        8.846,
+        -0.05,
+        15.717
+      ],
+      "yaw": 282,
+      "scale": 0.72
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 130",
+      "position": [
+        8.344,
+        -0.05,
+        16.438
+      ],
+      "yaw": 76,
+      "scale": 0.75
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 131",
+      "position": [
+        10.75,
+        -0.06,
+        18
+      ],
+      "yaw": 338,
+      "scale": 0.65
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 132",
+      "position": [
+        11.428,
+        -0.05,
+        18.505
+      ],
+      "yaw": 302,
+      "scale": 0.55
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 133",
+      "position": [
+        10.25,
+        -0.05,
+        19.182
+      ],
+      "yaw": 227,
+      "scale": 0.6
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 134",
+      "position": [
+        9.751,
+        -0.05,
+        18.66
+      ],
+      "yaw": 200,
+      "scale": 0.99
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 135",
+      "position": [
+        -10,
+        -0.06,
+        14
+      ],
+      "yaw": 201,
+      "scale": 0.7
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 136",
+      "position": [
+        -10.29,
+        -0.05,
+        13.269
+      ],
+      "yaw": 194,
+      "scale": 0.86
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 137",
+      "position": [
+        -10.366,
+        -0.05,
+        12.497
+      ],
+      "yaw": 184,
+      "scale": 0.98
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 138",
+      "position": [
+        -10.074,
+        -0.05,
+        13.436
+      ],
+      "yaw": 169,
+      "scale": 0.96
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 139",
+      "position": [
+        -8,
+        -0.06,
+        10
+      ],
+      "yaw": 6,
+      "scale": 0.94
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 140",
+      "position": [
+        -6.797,
+        -0.05,
+        9.814
+      ],
+      "yaw": 292,
+      "scale": 0.6
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 141",
+      "position": [
+        -7.886,
+        -0.05,
+        9.894
+      ],
+      "yaw": 323,
+      "scale": 0.9
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 142",
+      "position": [
+        -7.132,
+        -0.05,
+        11.609
+      ],
+      "yaw": 92,
+      "scale": 0.6
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 143",
+      "position": [
+        -6,
+        -0.06,
+        15
+      ],
+      "yaw": 153,
+      "scale": 0.66
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 144",
+      "position": [
+        -5.644,
+        -0.05,
+        15.752
+      ],
+      "yaw": 277,
+      "scale": 0.98
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 145",
+      "position": [
+        -6.505,
+        -0.05,
+        13.804
+      ],
+      "yaw": 117,
+      "scale": 1.01
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 146",
+      "position": [
+        -4.863,
+        -0.05,
+        15.996
+      ],
+      "yaw": 158,
+      "scale": 0.68
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 147",
+      "position": [
+        7,
+        -0.06,
+        26
+      ],
+      "yaw": 153,
+      "scale": 0.97
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 148",
+      "position": [
+        6.471,
+        -0.05,
+        25.618
+      ],
+      "yaw": 193,
+      "scale": 0.91
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 149",
+      "position": [
+        8.212,
+        -0.05,
+        26.478
+      ],
+      "yaw": 188,
+      "scale": 0.72
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 150",
+      "position": [
+        6.609,
+        -0.05,
+        25.659
+      ],
+      "yaw": 131,
+      "scale": 0.73
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 151",
+      "position": [
+        -5,
+        -0.06,
+        27
+      ],
+      "yaw": 293,
+      "scale": 1.17
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 152",
+      "position": [
+        -4.653,
+        -0.05,
+        28.473
+      ],
+      "yaw": 43,
+      "scale": 0.66
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 153",
+      "position": [
+        -6.004,
+        -0.05,
+        25.831
+      ],
+      "yaw": 259,
+      "scale": 1.01
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 154",
+      "position": [
+        -4.272,
+        -0.05,
+        25.573
+      ],
+      "yaw": 131,
+      "scale": 0.53
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 155",
+      "position": [
+        8,
+        -0.06,
+        21
+      ],
+      "yaw": 127,
+      "scale": 1.13
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 156",
+      "position": [
+        6.872,
+        -0.05,
+        20.183
+      ],
+      "yaw": 100,
+      "scale": 0.64
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 157",
+      "position": [
+        7.459,
+        -0.05,
+        20.145
+      ],
+      "yaw": 236,
+      "scale": 0.59
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 158",
+      "position": [
+        8.696,
+        -0.05,
+        21.624
+      ],
+      "yaw": 228,
+      "scale": 0.75
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 159",
+      "position": [
+        4.7,
+        -0.06,
+        27
+      ],
+      "yaw": 90,
+      "scale": 1.03
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 160",
+      "position": [
+        5.845,
+        -0.05,
+        27.79
+      ],
+      "yaw": 265,
+      "scale": 1.07
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 161",
+      "position": [
+        4.52,
+        -0.05,
+        27.493
+      ],
+      "yaw": 95,
+      "scale": 0.57
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 162",
+      "position": [
+        3.787,
+        -0.05,
+        27.781
+      ],
+      "yaw": 152,
+      "scale": 0.55
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 163",
+      "position": [
+        -9,
+        -0.06,
+        20
+      ],
+      "yaw": 237,
+      "scale": 0.66
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 164",
+      "position": [
+        -8.977,
+        -0.05,
+        20.324
+      ],
+      "yaw": 71,
+      "scale": 0.9
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 165",
+      "position": [
+        -8.147,
+        -0.05,
+        20.41
+      ],
+      "yaw": 251,
+      "scale": 0.74
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Paving cracks 166",
+      "position": [
+        -7.754,
+        -0.05,
+        19.782
+      ],
+      "yaw": 217,
+      "scale": 1.11
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Paving cracks 167",
+      "position": [
+        -4.6,
+        -0.06,
+        10
+      ],
+      "yaw": 145,
+      "scale": 0.67
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Paving cracks 168",
+      "position": [
+        -5.08,
+        -0.05,
+        11.584
+      ],
+      "yaw": 352,
+      "scale": 0.65
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 169",
+      "position": [
+        -4.869,
+        -0.05,
+        11.093
+      ],
+      "yaw": 96,
+      "scale": 0.68
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Paving cracks 170",
+      "position": [
+        -4.101,
+        -0.05,
+        11.087
+      ],
+      "yaw": 284,
+      "scale": 0.81
+    },
+    {
+      "mesh": "Models/Desert/Trees/SM_KnotwoodAbbey01.hmsh",
+      "name": "Overgrown burial ground 171",
+      "position": [
+        -12.93,
+        -0.481,
+        28.674
+      ],
+      "yaw": -127,
+      "scale": 1.52
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 172",
+      "position": [
+        -14.278,
+        -0.52,
+        27.832
+      ],
+      "yaw": 75,
+      "scale": 1.36
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 173",
+      "position": [
+        -13.149,
+        -0.106,
+        30.491
+      ],
+      "yaw": 2,
+      "scale": 1.48
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 174",
+      "position": [
+        -11.994,
+        -0.394,
+        30.385
+      ],
+      "yaw": 45,
+      "scale": 1.08
+    },
+    {
+      "mesh": "Models/Desert/Trees/SM_KnotwoodAbbey02.hmsh",
+      "name": "Overgrown burial ground 175",
+      "position": [
+        -20.93,
+        -1.749,
+        10.674
+      ],
+      "yaw": 74,
+      "scale": 1.6
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 176",
+      "position": [
+        -22.054,
+        -1.846,
+        10.937
+      ],
+      "yaw": 81,
+      "scale": 1.0
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 177",
+      "position": [
+        -19.663,
+        -1.529,
+        10.574
+      ],
+      "yaw": 16,
+      "scale": 1.19
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 178",
+      "position": [
+        -19.943,
+        -1.375,
+        8.76
+      ],
+      "yaw": 262,
+      "scale": 1.38
+    },
+    {
+      "mesh": "Models/Desert/Trees/SM_KnotwoodAbbey01.hmsh",
+      "name": "Overgrown burial ground 179",
+      "position": [
+        -15.93,
+        -0.254,
+        4.674
+      ],
+      "yaw": -85,
+      "scale": 1.1
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 180",
+      "position": [
+        -14.508,
+        -0.12,
+        5.542
+      ],
+      "yaw": 25,
+      "scale": 1.1
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 181",
+      "position": [
+        -15.272,
+        0.133,
+        3.401
+      ],
+      "yaw": 116,
+      "scale": 0.99
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 182",
+      "position": [
+        -16.496,
+        -0.21,
+        3.915
+      ],
+      "yaw": 162,
+      "scale": 1.45
+    },
+    {
+      "mesh": "Models/Desert/Trees/SM_KnotwoodAbbey02.hmsh",
+      "name": "Overgrown burial ground 183",
+      "position": [
+        20.07,
+        -0.532,
+        24.674
+      ],
+      "yaw": 45,
+      "scale": 1.33
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 184",
+      "position": [
+        21.612,
+        -0.351,
+        22.74
+      ],
+      "yaw": 94,
+      "scale": 1.08
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 185",
+      "position": [
+        19.525,
+        -0.465,
+        26.272
+      ],
+      "yaw": 147,
+      "scale": 0.94
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 186",
+      "position": [
+        18.514,
+        -0.482,
+        26.476
+      ],
+      "yaw": 276,
+      "scale": 1.13
+    },
+    {
+      "mesh": "Models/Desert/Trees/SM_KnotwoodAbbey01.hmsh",
+      "name": "Overgrown burial ground 187",
+      "position": [
+        22.07,
+        0.98,
+        8.674
+      ],
+      "yaw": 191,
+      "scale": 1.46
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 188",
+      "position": [
+        22.828,
+        0.75,
+        10.506
+      ],
+      "yaw": 271,
+      "scale": 1.42
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 189",
+      "position": [
+        21.688,
+        1.169,
+        7.663
+      ],
+      "yaw": 322,
+      "scale": 1.62
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 190",
+      "position": [
+        22.039,
+        1.517,
+        6.709
+      ],
+      "yaw": 9,
+      "scale": 1.29
+    },
+    {
+      "mesh": "Models/Desert/Trees/SM_KnotwoodAbbey02.hmsh",
+      "name": "Overgrown burial ground 191",
+      "position": [
+        17.07,
+        2.603,
+        -2.326
+      ],
+      "yaw": 99,
+      "scale": 1.2
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 192",
+      "position": [
+        16.021,
+        2.336,
+        -1.267
+      ],
+      "yaw": 194,
+      "scale": 1.48
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 193",
+      "position": [
+        15.988,
+        2.282,
+        -1.028
+      ],
+      "yaw": 165,
+      "scale": 1.15
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 194",
+      "position": [
+        16.027,
+        2.589,
+        -3.313
+      ],
+      "yaw": 223,
+      "scale": 1.53
+    },
+    {
+      "mesh": "Models/Desert/Trees/SM_KnotwoodAbbey01.hmsh",
+      "name": "Overgrown burial ground 195",
+      "position": [
+        16.07,
+        2.907,
+        -18.326
+      ],
+      "yaw": 115,
+      "scale": 1.6
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 196",
+      "position": [
+        17.36,
+        3.271,
+        -16.997
+      ],
+      "yaw": 245,
+      "scale": 1.2
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 197",
+      "position": [
+        16.451,
+        2.933,
+        -16.479
+      ],
+      "yaw": 271,
+      "scale": 1.64
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 198",
+      "position": [
+        15.541,
+        2.785,
+        -18.934
+      ],
+      "yaw": 270,
+      "scale": 1.11
+    },
+    {
+      "mesh": "Models/Desert/Trees/SM_KnotwoodAbbey01.hmsh",
+      "name": "Overgrown burial ground 199",
+      "position": [
+        -18.93,
+        -3.827,
+        -13.326
+      ],
+      "yaw": 76,
+      "scale": 1.8
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 200",
+      "position": [
+        -18.673,
+        -3.23,
+        -14.139
+      ],
+      "yaw": 157,
+      "scale": 1.54
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 201",
+      "position": [
+        -17.623,
+        -2.496,
+        -12.915
+      ],
+      "yaw": 98,
+      "scale": 1.45
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 202",
+      "position": [
+        -19.337,
+        -3.865,
+        -14.591
+      ],
+      "yaw": 78,
+      "scale": 1.01
+    },
+    {
+      "mesh": "Models/Desert/Trees/SM_KnotwoodAbbey01.hmsh",
+      "name": "Overgrown burial ground 203",
+      "position": [
+        19.07,
+        4.259,
+        -36.326
+      ],
+      "yaw": 71,
+      "scale": 1.29
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 204",
+      "position": [
+        18.766,
+        4.109,
+        -34.783
+      ],
+      "yaw": 353,
+      "scale": 1.26
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 205",
+      "position": [
+        20.602,
+        4.311,
+        -34.496
+      ],
+      "yaw": 82,
+      "scale": 1.21
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 206",
+      "position": [
+        20.149,
+        4.523,
+        -37.416
+      ],
+      "yaw": 27,
+      "scale": 1.0
+    },
+    {
+      "mesh": "Models/Desert/Trees/SM_KnotwoodAbbey02.hmsh",
+      "name": "Overgrown burial ground 207",
+      "position": [
+        -17.93,
+        -0.231,
+        -50.326
+      ],
+      "yaw": 39,
+      "scale": 1.18
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 208",
+      "position": [
+        -18.225,
+        -0.291,
+        -49.141
+      ],
+      "yaw": 196,
+      "scale": 0.93
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 209",
+      "position": [
+        -17.729,
+        -0.191,
+        -50.066
+      ],
+      "yaw": 341,
+      "scale": 0.92
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+      "name": "Overgrown burial ground 210",
+      "position": [
+        -18.681,
+        -0.373,
+        -48.661
+      ],
+      "yaw": 155,
+      "scale": 1.38
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_Ruined_03.hmsh",
+      "name": "Overgrown burial ground 211",
+      "position": [
+        -16.93,
+        0.231,
+        29.674
+      ],
+      "yaw": 105,
+      "scale": 0.52
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_Ruined_06.hmsh",
+      "name": "Overgrown burial ground 212",
+      "position": [
+        -17.93,
+        -0.059,
+        25.674
+      ],
+      "yaw": 104,
+      "scale": 0.55
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_Ruined_02.hmsh",
+      "name": "Overgrown burial ground 213",
+      "position": [
+        -18.43,
+        0.411,
+        22.674
+      ],
+      "yaw": 94,
+      "scale": 0.63
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_Ruined_05.hmsh",
+      "name": "Overgrown burial ground 214",
+      "position": [
+        -21.93,
+        -1.67,
+        13.674
+      ],
+      "yaw": 115,
+      "scale": 0.72
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_Ruined_04.hmsh",
+      "name": "Overgrown burial ground 215",
+      "position": [
+        19.07,
+        0.345,
+        7.674
+      ],
+      "yaw": 270,
+      "scale": 0.85
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_Ruined_05.hmsh",
+      "name": "Overgrown burial ground 216",
+      "position": [
+        19.07,
+        1.377,
+        3.674
+      ],
+      "yaw": 274,
+      "scale": 0.63
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_Ruined_02.hmsh",
+      "name": "Overgrown burial ground 217",
+      "position": [
+        19.07,
+        1.995,
+        0.674
+      ],
+      "yaw": 281,
+      "scale": 0.74
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_Ruined_03.hmsh",
+      "name": "Overgrown burial ground 218",
+      "position": [
+        18.07,
+        2.706,
+        -9.326
+      ],
+      "yaw": 270,
+      "scale": 0.69
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_Ruined_06.hmsh",
+      "name": "Overgrown burial ground 219",
+      "position": [
+        20.07,
+        3.54,
+        -27.326
+      ],
+      "yaw": 288,
+      "scale": 0.88
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_02.hmsh",
+      "name": "Overgrown burial ground 220",
+      "position": [
+        17.07,
+        -0.474,
+        27.674
+      ],
+      "yaw": 297,
+      "scale": 0.65
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_01.hmsh",
+      "name": "Overgrown burial ground 221",
+      "position": [
+        20.07,
+        -0.0,
+        14.674
+      ],
+      "yaw": 294,
+      "scale": 0.62
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_04.hmsh",
+      "name": "Overgrown burial ground 222",
+      "position": [
+        19.07,
+        -0.184,
+        21.674
+      ],
+      "yaw": 356,
+      "scale": 0.75
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_02.hmsh",
+      "name": "Overgrown burial ground 223",
+      "position": [
+        -20.93,
+        -0.662,
+        15.674
+      ],
+      "yaw": 5,
+      "scale": 0.73
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_03.hmsh",
+      "name": "Overgrown burial ground 224",
+      "position": [
+        -16.93,
+        -0.713,
+        6.674
+      ],
+      "yaw": 218,
+      "scale": 0.78
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_01.hmsh",
+      "name": "Overgrown burial ground 225",
+      "position": [
+        16.07,
+        1.288,
+        3.674
+      ],
+      "yaw": 319,
+      "scale": 0.88
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_01.hmsh",
+      "name": "Overgrown burial ground 226",
+      "position": [
+        -15.93,
+        -0.155,
+        20.674
+      ],
+      "yaw": 208,
+      "scale": 0.43
+    },
+    {
+      "mesh": "Models/Dungeon/Bricks_04.hmsh",
+      "name": "Overgrown burial ground 227",
+      "position": [
+        -14.93,
+        0.824,
+        31.674
+      ],
+      "yaw": 322,
+      "scale": 0.64
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 228",
+      "position": [
+        -15.564,
+        -0.34,
+        27.813
+      ],
+      "yaw": 187,
+      "scale": 0.87
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Overgrown burial ground 229",
+      "position": [
+        -16.65,
+        -0.561,
+        27.217
+      ],
+      "yaw": 131,
+      "scale": 1.58
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 230",
+      "position": [
+        -15.101,
+        -0.239,
+        28.403
+      ],
+      "yaw": 114,
+      "scale": 1.08
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Overgrown burial ground 231",
+      "position": [
+        -15.671,
+        -0.527,
+        27.057
+      ],
+      "yaw": 303,
+      "scale": 1.22
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 232",
+      "position": [
+        -15.263,
+        -0.284,
+        25.554
+      ],
+      "yaw": 108,
+      "scale": 1.17
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Overgrown burial ground 233",
+      "position": [
+        -14.793,
+        0.119,
+        22.622
+      ],
+      "yaw": 98,
+      "scale": 1.41
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 234",
+      "position": [
+        -14.144,
+        -0.192,
+        25.281
+      ],
+      "yaw": 151,
+      "scale": 1.08
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Overgrown burial ground 235",
+      "position": [
+        -15.19,
+        -0.273,
+        25.504
+      ],
+      "yaw": 356,
+      "scale": 1.34
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 236",
+      "position": [
+        -16.404,
+        0.025,
+        19.54
+      ],
+      "yaw": 54,
+      "scale": 1.25
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 237",
+      "position": [
+        -16.993,
+        -0.293,
+        18.782
+      ],
+      "yaw": 3,
+      "scale": 0.97
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 238",
+      "position": [
+        -18.012,
+        -0.671,
+        15.751
+      ],
+      "yaw": 121,
+      "scale": 1.03
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 239",
+      "position": [
+        -16.935,
+        -0.519,
+        17.454
+      ],
+      "yaw": 220,
+      "scale": 1.21
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 240",
+      "position": [
+        -18.943,
+        -1.176,
+        12.378
+      ],
+      "yaw": 350,
+      "scale": 1.39
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 241",
+      "position": [
+        -19.407,
+        -0.467,
+        15.486
+      ],
+      "yaw": 352,
+      "scale": 1.22
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 242",
+      "position": [
+        -19.65,
+        -0.473,
+        15.102
+      ],
+      "yaw": 170,
+      "scale": 1.63
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 243",
+      "position": [
+        -19.199,
+        -0.701,
+        14.225
+      ],
+      "yaw": 120,
+      "scale": 0.8
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 244",
+      "position": [
+        -15.361,
+        -0.392,
+        6.648
+      ],
+      "yaw": 119,
+      "scale": 1.51
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 245",
+      "position": [
+        -15.079,
+        -0.065,
+        4.902
+      ],
+      "yaw": 50,
+      "scale": 1.3
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 246",
+      "position": [
+        -13.823,
+        0.108,
+        5.133
+      ],
+      "yaw": 246,
+      "scale": 1.46
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Overgrown burial ground 247",
+      "position": [
+        -14.328,
+        -0.033,
+        5.447
+      ],
+      "yaw": 157,
+      "scale": 1.05
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Overgrown burial ground 248",
+      "position": [
+        15.335,
+        -0.128,
+        31.42
+      ],
+      "yaw": 343,
+      "scale": 1.57
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 249",
+      "position": [
+        14.56,
+        -0.225,
+        30.219
+      ],
+      "yaw": 150,
+      "scale": 1.53
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 250",
+      "position": [
+        13.91,
+        -0.046,
+        31.683
+      ],
+      "yaw": 231,
+      "scale": 1.0
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 251",
+      "position": [
+        15.691,
+        -0.114,
+        31.618
+      ],
+      "yaw": 158,
+      "scale": 1.62
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 252",
+      "position": [
+        16.224,
+        -0.399,
+        27.793
+      ],
+      "yaw": 296,
+      "scale": 1.26
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 253",
+      "position": [
+        17.107,
+        -0.262,
+        25.425
+      ],
+      "yaw": 170,
+      "scale": 0.83
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Overgrown burial ground 254",
+      "position": [
+        15.954,
+        -0.214,
+        23.894
+      ],
+      "yaw": 56,
+      "scale": 1.01
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 255",
+      "position": [
+        15.972,
+        -0.404,
+        27.095
+      ],
+      "yaw": 248,
+      "scale": 1.2
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 256",
+      "position": [
+        17.158,
+        0.062,
+        21.063
+      ],
+      "yaw": 221,
+      "scale": 1.2
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 257",
+      "position": [
+        17.939,
+        0.097,
+        19.831
+      ],
+      "yaw": 234,
+      "scale": 1.26
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 258",
+      "position": [
+        17.611,
+        -0.077,
+        23.529
+      ],
+      "yaw": 128,
+      "scale": 0.78
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 259",
+      "position": [
+        18.855,
+        -0.059,
+        20.767
+      ],
+      "yaw": 147,
+      "scale": 1.28
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Overgrown burial ground 260",
+      "position": [
+        19.735,
+        -0.143,
+        20.816
+      ],
+      "yaw": 7,
+      "scale": 1.12
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 261",
+      "position": [
+        19.926,
+        0.186,
+        18.608
+      ],
+      "yaw": 185,
+      "scale": 0.91
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 262",
+      "position": [
+        20.1,
+        0.154,
+        18.091
+      ],
+      "yaw": 258,
+      "scale": 0.97
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 263",
+      "position": [
+        19.208,
+        -0.026,
+        20.128
+      ],
+      "yaw": 260,
+      "scale": 0.96
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 264",
+      "position": [
+        15.555,
+        -0.422,
+        13.846
+      ],
+      "yaw": 190,
+      "scale": 1.11
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 265",
+      "position": [
+        17.184,
+        -0.085,
+        14.897
+      ],
+      "yaw": 254,
+      "scale": 1.27
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 266",
+      "position": [
+        15.095,
+        -0.504,
+        13.539
+      ],
+      "yaw": 240,
+      "scale": 0.98
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 267",
+      "position": [
+        17.238,
+        -0.123,
+        14.599
+      ],
+      "yaw": 216,
+      "scale": 1.38
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Overgrown burial ground 268",
+      "position": [
+        15.063,
+        -0.5,
+        10.557
+      ],
+      "yaw": 79,
+      "scale": 1.04
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 269",
+      "position": [
+        15.532,
+        -0.429,
+        12.714
+      ],
+      "yaw": 262,
+      "scale": 0.9
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 270",
+      "position": [
+        16.905,
+        -0.08,
+        9.655
+      ],
+      "yaw": 22,
+      "scale": 1.11
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 271",
+      "position": [
+        15.308,
+        -0.471,
+        10.702
+      ],
+      "yaw": 258,
+      "scale": 0.95
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 272",
+      "position": [
+        14.111,
+        0.81,
+        4.809
+      ],
+      "yaw": 312,
+      "scale": 1.27
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 273",
+      "position": [
+        14.186,
+        1.105,
+        3.63
+      ],
+      "yaw": 49,
+      "scale": 0.81
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 274",
+      "position": [
+        13.906,
+        0.408,
+        6.328
+      ],
+      "yaw": 52,
+      "scale": 1.59
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 275",
+      "position": [
+        15.046,
+        0.822,
+        5.283
+      ],
+      "yaw": 51,
+      "scale": 0.96
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+      "name": "Overgrown burial ground 276",
+      "position": [
+        15.125,
+        2.538,
+        -3.599
+      ],
+      "yaw": 123,
+      "scale": 1.21
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+      "name": "Overgrown burial ground 277",
+      "position": [
+        14.941,
+        2.534,
+        -4.371
+      ],
+      "yaw": 30,
+      "scale": 1.64
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 278",
+      "position": [
+        14.16,
+        2.371,
+        -3.43
+      ],
+      "yaw": 355,
+      "scale": 1.02
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 279",
+      "position": [
+        14.093,
+        2.371,
+        -3.847
+      ],
+      "yaw": 27,
+      "scale": 1.6
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 280",
+      "position": [
+        17.897,
+        2.932,
+        -7.639
+      ],
+      "yaw": 28,
+      "scale": 1.29
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+      "name": "Overgrown burial ground 281",
+      "position": [
+        18.116,
+        2.894,
+        -6.979
+      ],
+      "yaw": 55,
+      "scale": 0.94
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 282",
+      "position": [
+        16.451,
+        2.667,
+        -7.863
+      ],
+      "yaw": 13,
+      "scale": 1.38
+    },
+    {
+      "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+      "name": "Overgrown burial ground 283",
+      "position": [
+        15.951,
+        2.681,
+        -9.674
+      ],
+      "yaw": 173,
+      "scale": 1.6
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Bench_Wooden_01.hmsh",
+      "name": "Sexton's watch 284",
+      "position": [
+        -6.7,
+        0,
+        31.9
+      ],
+      "yaw": 0,
+      "scale": 0.81
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Books_Preset_01.hmsh",
+      "name": "Sexton's watch 285",
+      "position": [
+        -8.3,
+        0,
+        31.7
+      ],
+      "yaw": 36,
+      "scale": 0.69
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_01.hmsh",
+      "name": "Sexton's watch 286",
+      "position": [
+        -5.3,
+        0,
+        31.5
+      ],
+      "yaw": -11,
+      "scale": 1.5
+    },
+    {
+      "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_A.hmsh",
+      "name": "The three rolls 287",
+      "position": [
+        -6.34,
+        -0.015,
+        22
+      ],
+      "yaw": 0,
+      "scale": 0.66
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_03.hmsh",
+      "name": "The three rolls 288",
+      "position": [
+        -5.817,
+        0,
+        21.424
+      ],
+      "yaw": 45,
+      "scale": 1.7
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_04.hmsh",
+      "name": "The three rolls 289",
+      "position": [
+        -6.112,
+        0,
+        22.67
+      ],
+      "yaw": -45,
+      "scale": 1.45
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Paper_Preset_01.hmsh",
+      "name": "The three rolls 290",
+      "position": [
+        -4.5,
+        0,
+        22.46
+      ],
+      "yaw": 22,
+      "scale": 1.33
+    },
+    {
+      "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_A.hmsh",
+      "name": "The three rolls 291",
+      "position": [
+        6.72,
+        -0.015,
+        19
+      ],
+      "yaw": 180,
+      "scale": 0.66
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_03.hmsh",
+      "name": "The three rolls 292",
+      "position": [
+        6.127,
+        0,
+        19.654
+      ],
+      "yaw": 45,
+      "scale": 1.7
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_04.hmsh",
+      "name": "The three rolls 293",
+      "position": [
+        6.462,
+        0,
+        18.24
+      ],
+      "yaw": -45,
+      "scale": 1.45
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Paper_Preset_01.hmsh",
+      "name": "The three rolls 294",
+      "position": [
+        5.7,
+        0,
+        19.46
+      ],
+      "yaw": 22,
+      "scale": 1.33
+    },
+    {
+      "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_A.hmsh",
+      "name": "The three rolls 295",
+      "position": [
+        -3,
+        -0.015,
+        10.54
+      ],
+      "yaw": 90,
+      "scale": 0.66
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_03.hmsh",
+      "name": "The three rolls 296",
+      "position": [
+        -2.372,
+        0,
+        11.109
+      ],
+      "yaw": 45,
+      "scale": 1.7
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Candles_04.hmsh",
+      "name": "The three rolls 297",
+      "position": [
+        -3.73,
+        0,
+        10.788
+      ],
+      "yaw": -45,
+      "scale": 1.45
+    },
+    {
+      "mesh": "Models/Dungeon/Props/Paper_Preset_01.hmsh",
+      "name": "The three rolls 298",
+      "position": [
+        -2.5,
+        0,
+        12.46
+      ],
+      "yaw": 22,
+      "scale": 1.33
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_01.hmsh",
+      "name": "North transept foundation 299",
+      "position": [
+        -12,
+        -3,
+        -33.16
+      ],
+      "yaw": 0,
+      "scale": [
+        1,
+        1.15,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_01.hmsh",
+      "name": "North transept foundation 300",
+      "position": [
+        -18,
+        -3,
+        -33.16
+      ],
+      "yaw": 0,
+      "scale": [
+        1,
+        1.15,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_01.hmsh",
+      "name": "North transept foundation 301",
+      "position": [
+        -24,
+        -3,
+        -33.16
+      ],
+      "yaw": 0,
+      "scale": [
+        1,
+        1.15,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_01.hmsh",
+      "name": "North transept foundation 302",
+      "position": [
+        -30,
+        -3,
+        -33.16
+      ],
+      "yaw": 0,
+      "scale": [
+        1,
+        1.15,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_01.hmsh",
+      "name": "North transept foundation 303",
+      "position": [
+        -32.83,
+        -3,
+        -36
+      ],
+      "yaw": 90,
+      "scale": [
+        1,
+        1.15,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_01.hmsh",
+      "name": "North transept foundation 304",
+      "position": [
+        -32.83,
+        -3,
+        -42
+      ],
+      "yaw": 90,
+      "scale": [
+        1,
+        1.15,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_01.hmsh",
+      "name": "North transept foundation 305",
+      "position": [
+        -32.83,
+        -3,
+        -48
+      ],
+      "yaw": 90,
+      "scale": [
+        1,
+        1.15,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Models/Dungeon/FP_Wall_01.hmsh",
+      "name": "North transept foundation 306",
+      "position": [
+        -32.83,
+        -3,
+        -54
+      ],
+      "yaw": 90,
+      "scale": [
+        1,
+        1.15,
+        0.84
+      ]
+    }
+  ],
+  "lights": [
+    {
+      "type": "omni",
+      "color": "ff88b9ff",
+      "position": [
+        -6,
+        24,
+        -3
+      ],
+      "intensity": 2.4,
+      "range": 8,
+      "fogScattering": 0.34,
+      "flicker": 0.17
+    },
+    {
+      "type": "omni",
+      "color": "ffff9439",
+      "position": [
+        -3.15,
+        2.4,
+        31.46
+      ],
+      "intensity": 1.8,
+      "range": 5.7,
+      "fogScattering": 0.34,
+      "flicker": 0.26
+    },
+    {
+      "type": "omni",
+      "color": "ffff9439",
+      "position": [
+        3.15,
+        2.4,
+        31.46
+      ],
+      "intensity": 1.8,
+      "range": 5.7,
+      "fogScattering": 0.34,
+      "flicker": 0.26
+    },
+    {
+      "type": "omni",
+      "color": "ffff9439",
+      "position": [
+        -4.3,
+        2.4,
+        10.18
+      ],
+      "intensity": 1.8,
+      "range": 5.7,
+      "fogScattering": 0.34,
+      "flicker": 0.26
+    },
+    {
+      "type": "omni",
+      "color": "ffff9439",
+      "position": [
+        4.3,
+        2.4,
+        10.18
+      ],
+      "intensity": 1.8,
+      "range": 5.7,
+      "fogScattering": 0.34,
+      "flicker": 0.26
+    },
+    {
+      "type": "omni",
+      "color": "ff966eff",
+      "position": [
+        -2.35,
+        4.78,
+        2.16
+      ],
+      "intensity": 1.65,
+      "range": 5,
+      "fogScattering": 0.34,
+      "flicker": 0.21
+    },
+    {
+      "type": "omni",
+      "color": "ff63c5da",
+      "position": [
+        -10,
+        1.06,
+        19
+      ],
+      "intensity": 1.5,
+      "range": 9,
+      "fogScattering": 0.34,
+      "flicker": 0.14
+    },
+    {
+      "type": "omni",
+      "color": "ff966eff",
+      "position": [
+        2.35,
+        4.78,
+        2.16
+      ],
+      "intensity": 1.65,
+      "range": 5,
+      "fogScattering": 0.34,
+      "flicker": 0.21
+    },
+    {
+      "type": "omni",
+      "color": "ff63c5da",
+      "position": [
+        10,
+        1.06,
+        19
+      ],
+      "intensity": 1.5,
+      "range": 9,
+      "fogScattering": 0.34,
+      "flicker": 0.14
+    },
+    {
+      "type": "omni",
+      "color": "ff48cee0",
+      "position": [
+        -17,
+        1.51,
+        20
+      ],
+      "intensity": 2.4,
+      "range": 8,
+      "fogScattering": 0.34,
+      "flicker": 0.21
+    },
+    {
+      "type": "omni",
+      "color": "ff48cee0",
+      "position": [
+        17,
+        1.51,
+        20
+      ],
+      "intensity": 2.4,
+      "range": 8,
+      "fogScattering": 0.34,
+      "flicker": 0.21
+    },
+    {
+      "type": "omni",
+      "color": "ffffac60",
+      "position": [
+        -5.3,
+        1.15,
+        31.7
+      ],
+      "intensity": 1.55,
+      "range": 5.25,
+      "fogScattering": 0.34,
+      "flicker": 0.25
+    },
+    {
+      "type": "omni",
+      "color": "ff67cbc4",
+      "position": [
+        -5.3752,
+        1.26,
+        22.0
+      ],
+      "intensity": 2.5,
+      "range": 4.2,
+      "fogScattering": 0.34,
+      "flicker": 0.15
+    },
+    {
+      "type": "omni",
+      "color": "ff67cbc4",
+      "position": [
+        5.6256,
+        1.26,
+        19.0
+      ],
+      "intensity": 2.5,
+      "range": 4.2,
+      "fogScattering": 0.34,
+      "flicker": 0.15
+    },
+    {
+      "type": "omni",
+      "color": "ff67cbc4",
+      "position": [
+        -3.0,
+        1.26,
+        11.5912
+      ],
+      "intensity": 2.5,
+      "range": 4.2,
+      "fogScattering": 0.34,
+      "flicker": 0.15
+    }
+  ],
+  "assign": [
+    {
+      "world": "Development",
+      "uniqueId": "5206186936459625784",
+      "kits": [
+        "Kits/HollowChoir_WestFront.hkit"
+      ]
+    }
+  ]
+}

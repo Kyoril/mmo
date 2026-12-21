@@ -187,17 +187,12 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
 
 - A crypt beneath a ruined abbey (q57, q58). [C] It is the "dungeon beyond the forest line" planned for the opening slice. [E]
 - Chaplain Osric Dawnmere at the Barrowfront Camp gives the whole chain (q57–q62) and sends the player east to the abbey: "under the old abbey on the high ground north of Oakenshire's west gate … The Hollow Choir, the old folk call it." (q57, "Whispers Under the Abbey") [C]
-- Its keepers:
-  - **Sevrin Wax, the Coffinwright** — "Warden of the Hollow Choir", who seals the dead in and returns to his workbench (q59, q60);
-  - **Ossuar, the Bonebinder** — the north ossuary (q58);
-  - **Choirmistress Vell** — the south wing, "Voice of the Second Verse" (q58). [C]
-- **On the surface it is a ruined abbey with a bell tower that can be seen from far.** [E] (layout sketch)
-  - It stands on a side path north-west of Oakenshire, off the main road and easy to miss.
-  - An overgrown path leads up to it from the valley.
-- **Its pin (`dungeon_entrance`) is canon at (103, 346).** That is the western edge of the plateau north of the ring, at 29 m, next to a prototype Cylinder marker at (107, 345). [E]
+- **Brother Oswin** guards the Hall of Vigil. **Sister Mereth** sings beneath the cloister. Their seals bar the way to **Cantor Veyr** in the apse (map 1 spawns, q58–q61). [C]
+- The ruined bell tower overlooks a path north-west of Oakenshire. [E] The path leaves the Old King's Road at (59, 498), runs between the reed pools and climbs a switchback to the west arch. The pin (`dungeon_entrance`) stays at (103, 346) on the plateau edge. The portal lies across the court at (140, 345). [C]
+- Gatewarden Elias Rook heard the abbey bell count his guards after its rope was cut. The sexton, **Edwin Ashcombe**, heard one more stroke (q122). The brothers once sang each name in the burial registers. Now Edwin finds his own name in Oswin's handwriting (q123–q124). The three registers can be recovered without visiting the gate first. This story runs independently of Osric's chain. [C]
 - The name fits an abbey: a choir is the part of an abbey church where the monks sang. [?]
 - q57 and q62 were reworded to match on 2026-10-01: the stair lies beneath the abbey's broken choir. [C]
-- The lore behind the abbey is open. [?]
+- Who first cut the stair beneath the choir is still unknown. [?]
 
 ### 3.10 The wider world: Alestia, the Known Lands (continent sketch)
 
