@@ -12,7 +12,7 @@
 // MUST stay field-for-field in sync with VolumetricFogConstants in volumetric_fog_pass.cpp.
 cbuffer VolumetricFogBuffer : register(b2)
 {
-    column_major matrix InverseViewProj;
+    column_major matrix FogRayMatrix;   // inverse view-projection WITHOUT the camera translation (fog_ray.h)
     column_major matrix PrevViewProj;
     float3 CameraForward;
     float Jitter;               // [0, 1) depth offset of this frame's samples, in slices
@@ -80,12 +80,13 @@ float IntegratedTexelCoordinate(float slice01)
     return saturate((slice01 * float(GridDepth) - 0.5f) / float(GridDepth));
 }
 
-// World-space unit ray through a screen UV (y down).
+// World-space unit ray through a screen UV (y down). The camera position must stay out of this: subtracting it from a
+// point unprojected through the full inverse cancels nearly all float digits and shook the fog while walking. The
+// homogeneous w only scales the ray. Mirrors volumetric_fog::FogWorldRay in fog_ray.h.
 float3 FogWorldRay(float2 uv)
 {
     float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
-    float4 farPoint = mul(float4(ndc, 1.0f, 1.0f), InverseViewProj);
-    return normalize(farPoint.xyz / farPoint.w - CameraPosition);
+    return normalize(mul(float4(ndc, 1.0f, 1.0f), FogRayMatrix).xyz);
 }
 
 // World position at a view depth (distance along the camera's forward axis) on a ray.

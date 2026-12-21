@@ -1007,8 +1007,11 @@ int main(int argc, char* arg[])
 			{
 				// mmo_edit --capture-view <world.hwld> --view <x,y,z,yaw,pitch[,fov[,time]]> --out <file.png>
 				//          [--view ... --out ...] [--size <w>x<h>] [--grass] [--fog] [--prepass] [--far-radius <pages>] [--warmup <frames>]
-				//          [--collision <radius>]
+				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>]
 				// Renders each viewpoint of the world into a PNG, for comparing a zone against concept art.
+				// --fog-history and --fog-debug mirror gxVolumetricFogHistory and gxAtmosphereDebug. With --warmup 0 the
+				// viewpoints are consecutive frames, so a list of close viewpoints records what flickers in motion;
+				// --settle warms up the first of them, long enough for the zone's environment blend to finish.
 				// --collision draws the collision within <radius> m of the camera as a translucent overlay.
 				static std::ofstream captureLog("capture_view.log", std::ios::out | std::ios::trunc);
 				static std::mutex captureLogMutex;
@@ -1040,6 +1043,9 @@ int main(int argc, char* arg[])
 				bool fog = false;
 				bool prepass = false;
 				float collisionRadius = 0.0f;
+				float fogHistory = 0.0f;
+				int fogDebug = 0;
+				uint32 settle = 0;
 				bool argumentsValid = true;
 				for (int j = i + 2; j < argCount; ++j)
 				{
@@ -1093,6 +1099,18 @@ int main(int argc, char* arg[])
 					{
 						collisionRadius = static_cast<float>(std::atof(args[++j]));
 					}
+					else if (arg == "--fog-history" && hasValue)
+					{
+						fogHistory = static_cast<float>(std::atof(args[++j]));
+					}
+					else if (arg == "--fog-debug" && hasValue)
+					{
+						fogDebug = std::atoi(args[++j]);
+					}
+					else if (arg == "--settle" && hasValue)
+					{
+						settle = static_cast<uint32>(std::max(0, std::atoi(args[++j])));
+					}
 				}
 
 				if (argumentsValid && (views.empty() || views.size() != outputs.size()))
@@ -1111,6 +1129,11 @@ int main(int argc, char* arg[])
 						world->SetFarTerrainRadius(static_cast<uint32>(farRadius));
 					}
 					world->SetFogEnabled(fog);
+					if (world->GetDeferredRenderer())
+					{
+						world->GetDeferredRenderer()->GetVolumetricFogSettings().SetHistoryWeight(fogHistory);
+						world->GetDeferredRenderer()->GetVolumetricFogSettings().SetDebugMode(fogDebug);
+					}
 					if (prepass && world->GetDeferredRenderer())
 					{
 						world->GetDeferredRenderer()->SetDepthPrepassEnabled(true);
@@ -1119,7 +1142,7 @@ int main(int argc, char* arg[])
 					captured = true;
 					for (size_t v = 0; v < views.size(); ++v)
 					{
-						captured = world->CaptureViewpoint(views[v], width, height, outputs[v], grass, warmup) && captured;
+						captured = world->CaptureViewpoint(views[v], width, height, outputs[v], grass, v == 0 ? std::max(settle, warmup) : warmup) && captured;
 					}
 				}
 				else if (argumentsValid)

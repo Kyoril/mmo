@@ -3,6 +3,7 @@
 #include "volumetric_fog_pass.h"
 
 #include "fog_noise.h"
+#include "fog_ray.h"
 
 #include "log/default_log_levels.h"
 #include "scene_graph/camera.h"
@@ -60,7 +61,7 @@ namespace mmo
 		/// @brief Mirrors VolumetricFogBuffer in VolumetricFogCommon.hlsli (b2).
 		struct alignas(16) VolumetricFogConstants
 		{
-			Matrix4 inverseViewProj;
+			Matrix4 fogRayMatrix;
 			Matrix4 prevViewProj;
 
 			float cameraForward[3];
@@ -338,7 +339,7 @@ namespace mmo
 		const float sunHistoryWeight = temporalSun ? VolumetricFogSettings::TemporalSunHistoryWeight : 0.0f;
 
 		VolumetricFogConstants constants{};
-		constants.inverseViewProj = viewProj.Inverse();
+		constants.fogRayMatrix = volumetric_fog::MakeFogRayMatrix(camera.GetProjectionMatrix(), camera.GetViewMatrix());
 		constants.prevViewProj = m_prevViewProj;
 		copyVector(cameraForward, constants.cameraForward);
 		// Jitter only pays off when the history accumulates it; without history it is pure per-frame noise,

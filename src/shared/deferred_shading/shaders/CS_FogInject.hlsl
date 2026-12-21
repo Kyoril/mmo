@@ -506,12 +506,15 @@ void main(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID, uint group
     uint blockVolumeCount = min(s_blockVolumeHits, MAX_BLOCK_VOLUMES);
     float sigmaTotal = sigma;
     float3 sigmaScatter = sigma.xxx;
-    AccumulateFogVolumes(worldPos, blockVolumeCount, sigmaTotal, sigmaScatter);
+    // Always the cell centre, never the history's jittered position: a dense mist layer is only a few metres thick,
+    // about as deep as one froxel, so moving the sample inside the cell every frame made it flicker even at rest.
+    float3 centerPos = CameraPosition + SliceToDepth((float(id.z) + 0.5f) / float(GridDepth)) * RayPerDepth((float2(id.xy) + 0.5f) / float2(GridWidth, GridHeight));
+    AccumulateFogVolumes(centerPos, blockVolumeCount, sigmaTotal, sigmaScatter);
 
     InjectOutput[id] = float4(radiance * sigmaScatter, sigmaTotal);
 
     // 3. The sun's shadowed scattering: the zone fog's part box-filtered over the cell with fixed taps; local fog
-    //    volumes from the froxel sample, scaled by the cell's mean visibility.
+    //    volumes from the cell centre, scaled by the cell's mean visibility.
     float3 sunScatter = float3(0.0f, 0.0f, 0.0f);
     if (!hiddenCell)
     {
