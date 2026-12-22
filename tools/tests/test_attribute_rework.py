@@ -8,6 +8,7 @@ strong as before (docs/superpowers/specs/2026-12-22-attribute-rework-design.md).
 """
 
 import math
+import re
 import subprocess
 import sys
 import unittest
@@ -70,9 +71,117 @@ UNOBTAINABLE_ITEMS = {28, 33, 49, 50, 51, 53, 54, 55, 56, 57, 58}
 STRENGTH, AGILITY, INTELLECT = 1, 2, 3
 MAIN_ATTRIBUTES = {STRENGTH: {MIGHT}, AGILITY: {MIGHT, FINESSE}, INTELLECT: {MIGHT, FERVOR}}
 
+# game/aura.h, game/spell.h
+MOD_STAT, PERIODIC_DAMAGE, MOD_STAT_PCT, MOD_POWER_REGEN_PERCENT = 11, 13, 31, 39
+POWER_MANA = 0
+SCHOOL_PHYSICAL, DMG_CLASS_MELEE = 0, 2
+
+# Spell: (aura, attribute, points) of its attribute effects (spec, "Items, spells and texts")
+SPELL_ATTRIBUTES = {
+    9: [(MOD_STAT, MIGHT, 10)],
+    11: [(MOD_STAT, FERVOR, 2)],
+    20: [(MOD_STAT, FORTITUDE, 4)],
+    40: [(MOD_STAT, MIGHT, 4)],
+    62: [(MOD_STAT, FORTITUDE, -4)],
+    205: [(MOD_STAT_PCT, FORTITUDE, 30)],
+    211: [(MOD_STAT_PCT, FORTITUDE, 6)],
+    224: [(MOD_STAT_PCT, FERVOR, 8)],
+    248: [(MOD_STAT_PCT, attribute, 2) for attribute in range(5, 10)],
+    1000: [(MOD_STAT_PCT, FERVOR, 8)],
+    1321: [(MOD_STAT_PCT, FORTITUDE, 8)],
+    1330: [(MOD_STAT_PCT, FORTITUDE, -10)],
+}
+# Rend, Deep Wound, Wounded (Wounding Strike, Twin Slash), Open Vein
+BLEEDS = {19, 148, 165, 1101}
+
+# Names of the attributes before the rework, by locale. "Geist" and "intellect" are what some spells called
+# Willenskraft and Intelligence. French Stamina was named "Énergie", which is also the name of the resource
+# energy, so it can not be searched for; the texts said "endurance".
+ENGLISH = r"stamina|strength|agility|intellect|spirit"
+OLD_NAMES = {locale: re.compile(rf"\b(?:{words})\b", re.IGNORECASE) for locale, words in {
+    "enUS": ENGLISH,
+    "enGB": ENGLISH,
+    "deDE": r"ausdauer|stärke|beweglichkeit|intelligenz|willenskraft|geist(?:es)?",
+    "frFR": r"endurance|force|agilité|intelligence|intellect|volonté|esprit",
+    "ruRU": r"выносливост\w*|сил(?:а|ы|е|у|ой|ам|ами|ах)?|ловкост\w*|интеллект\w*|дух(?:а|у|ом|е)?",
+}.items()}
+LOCALES = ("enUS", "deDE", "enGB", "frFR", "ruRU")
+
+# Ordinary uses of these words, {table: {entry id: the words it may contain}}
+ORDINARY_USES = {
+    "attributes": {MIGHT: {"силу"}},  # "сила атаки" is attack power
+    "gossip_menus": {
+        1: {"strength", "stärke", "force", "volonté", "сила"},  # "Strength is not just in the body"
+        3: {"силе"},  # "to grow in power and wisdom"
+        11: {"spirit", "geist", "esprit", "духу"},  # "let your spirit find warmth"
+        15: {"strength", "force", "сила"},  # "brute strength"
+    },
+    "quests": {
+        2: {"strength", "силы"},  # "if you still have strength to spare"
+        4: {"сила"},  # "raw power is common"
+        5: {"духе"},  # "keep it up"
+        21: {"strength", "stärke", "force", "сила"},  # "strength alone does not make a warrior"
+        22: {"strength", "force", "сил"},  # "enough strength to stand for the third"
+        32: {"силу", "духа"},  # strength of the arm, firmness of the spirit
+        33: {"сила"},  # "power without discipline"
+        34: {"geist", "esprit"},  # "open your mind to the Arcane"
+        35: {"духом"},  # "take heart"
+        36: {"volonté"},  # "the will to act"
+    },
+    "spells": {
+        20: {"сила", "силой"},  # Divine Vitality, "жизненная сила"
+        73: {"geist", "esprit"},  # Fear: a nightmare in the mind of the target
+        98: {"сила", "силой"},  # Divine Vitality again
+        228: {"силы"},  # Divine Vitality again
+        301: {"volonté"},  # bound to the will of the target
+        1000: {"geist", "esprit"},  # Lucid Mind
+        1200: {"spirit", "geist", "esprit", "духом"},  # a spirit of light
+        1201: {"spirit", "esprit", "дух"},  # a guardian spirit
+        1211: {"strength", "силу"},  # the strength of auras
+        1212: {"spirit", "geist", "esprit", "дух", "силой"},  # Kindle the Spirit
+        1415: {"сил"},  # nature damage, "силы природы"
+        1422: {"agilité"},  # Nimble: the name of a dodge talent
+    },
+}
+
+# Client strings: the character window still reads these keys, it replaces them together with its Lua.
+WINDOW_KEYS = ("STAMINA_", "STRENGTH_", "AGILITY_", "INTELLECT_", "SPIRIT_")
+ORDINARY_KEYS = {
+    "GLIDE_AGILITY", "GLIDE_ENDURANCE",  # stats of gliders
+    "DEATH_RELEASE",  # "release your spirit"
+    "ATTACK_POWER",  # frFR "Force" is the label of attack power
+    # ruRU "сила" as lift, power of spells, power of ice or light, and "to take effect"
+    "GLIDE_LIFT", "CHARACTER_SPELL_DAMAGE", "CHARACTER_SPELL_HEALING", "CLASS_HINT_0", "CLASS_HINT_2",
+    "OPTIONS_TT_NEEDS_RESTART",
+}
+GLIDE_AGILITY = {"enUS": "% Agility in Flight", "deDE": "% Wendigkeit", "frFR": "% agilité en vol",
+                 "ruRU": "% манёвренность в полёте"}
+CLIENT_STRING = re.compile(r'\(key = "([^"]+)", string = "(.*)"\)')
+
 
 def source(attribute, points_per, above=0.0):
     return SimpleNamespace(attribute=attribute, pointsPer=points_per, above=above)
+
+
+def texts_of(entry, field):
+    """{locale: text} of a localized field; the plain field is the English text."""
+    return {"enUS": getattr(entry, field),
+            **{LOCALES[text.locale]: text.value for text in getattr(entry, field + "_loc")}}
+
+
+def localized_texts(message, path=""):
+    """(field path, locale, text) of all localized fields, the ones players read, nested messages included."""
+    fields = message.DESCRIPTOR.fields_by_name
+    for field, value in message.ListFields():
+        if field.name + "_loc" in fields:
+            for text in [value] if isinstance(value, str) else value:
+                yield path + field.name, "enUS", text
+        elif field.message_type and field.message_type.name == "LocalizedString":
+            for text in value:
+                yield path + field.name, LOCALES[text.locale], text.value
+        elif field.message_type and not field.message_type.GetOptions().map_entry:
+            for nested in [value] if hasattr(value, "ListFields") else value:
+                yield from localized_texts(nested, f"{path}{field.name}.")
 
 
 class StatModelTest(unittest.TestCase):
@@ -155,6 +264,7 @@ class AttributeReworkDataTest(unittest.TestCase):
             cls.unit_classes = {entry.id: entry for entry
                                 in data_io.read(m["unit_classes"], "UnitClasses", "unit_classes.data").entry}
             cls.items = {entry.id: entry for entry in data_io.read(m["items"], "Items", "items.data").entry}
+            cls.spells = {entry.id: entry for entry in data_io.read(m["spells"], "Spells", "spells.data").entry}
         except (FileNotFoundError, OSError) as exc:
             raise unittest.SkipTest(f"data or protoc unavailable: {exc}")
         cls.baseline = stat_model.load_baseline()
@@ -300,21 +410,78 @@ class AttributeReworkDataTest(unittest.TestCase):
                     self.assertEqual([0] * 5, list(base.attributes)[:5])
 
     def test_attribute_texts(self):
-        names = {entry.id: (entry.name, {text.locale: text.value for text in entry.name_loc}.get(rework.DE_DE))
+        names = {entry.id: tuple(texts_of(entry, "name")[locale] for locale in ("enUS", "deDE", "frFR", "ruRU"))
                  for entry in self.attributes.entry}
-        self.assertEqual({MIGHT: ("Might", "Macht"), FINESSE: ("Finesse", "Finesse"),
-                          FORTITUDE: ("Fortitude", "Zähigkeit"), FERVOR: ("Fervor", "Eifer"),
-                          INSTINCT: ("Instinct", "Instinkt")}, names)
+        self.assertEqual({MIGHT: ("Might", "Macht", "Puissance", "Мощь"),
+                          FINESSE: ("Finesse", "Finesse", "Finesse", "Искусность"),
+                          FORTITUDE: ("Fortitude", "Zähigkeit", "Ténacité", "Стойкость"),
+                          FERVOR: ("Fervor", "Eifer", "Ferveur", "Рвение"),
+                          INSTINCT: ("Instinct", "Instinkt", "Instinct", "Чутьё")}, names)
         for entry in self.attributes.entry:
-            with self.subTest(attribute=entry.name):
-                self.assertTrue(entry.description)
-                self.assertEqual(1, entry.levelUpText.count("%d"))
-                self.assertIn(rework.DE_DE, {text.locale for text in entry.description_loc})
-                german = [text.value for text in entry.levelUpText_loc if text.locale == rework.DE_DE]
-                self.assertEqual([1], [text.count("%d") for text in german])
+            for locale in ("enUS", "deDE", "frFR", "ruRU"):
+                with self.subTest(attribute=entry.name, locale=locale):
+                    self.assertTrue(texts_of(entry, "description").get(locale))
+                    self.assertEqual(1, texts_of(entry, "levelUpText").get(locale, "").count("%d"))
+
+    def test_spells_only_have_new_attributes(self):
+        found = {}
+        for spell in self.spells.values():
+            effects = [(effect.aura, effect.miscvaluea, effect.basepoints) for effect in spell.effects
+                       if effect.aura in (MOD_STAT, MOD_STAT_PCT)]
+            if effects:
+                found[spell.id] = effects
+        self.assertEqual(SPELL_ATTRIBUTES, found)
+
+    def test_void_resurgence_raises_mana_regeneration(self):
+        self.assertEqual([121], [effect.triggerspell for effect in self.spells[116].effects])
+        for spell_id, percent in {119: 33, 120: 66, 121: 100}.items():
+            with self.subTest(spell=spell_id):
+                self.assertEqual([(MOD_POWER_REGEN_PERCENT, POWER_MANA, percent)],
+                                 [(effect.aura, effect.miscvaluea, effect.basepoints)
+                                  for effect in self.spells[spell_id].effects])
+
+    def test_renamed_spells_and_items(self):
+        self.assertEqual({"enUS": "Aether Flow", "deDE": "Ätherfluss", "enGB": "Aether Flow",
+                          "frFR": "Flux d'éther", "ruRU": "Поток эфира"}, texts_of(self.spells[11], "name"))
+        for entry in (self.spells[40], self.items[39]):
+            self.assertEqual({"enUS": "Elixir of Might", "deDE": "Elixier der Macht", "enGB": "Elixir of Might",
+                              "frFR": "Élixir de puissance", "ruRU": "Эликсир мощи"}, texts_of(entry, "name"))
+
+    def test_bleeds_crit_like_melee_attacks(self):
+        bleeds = {spell.id for spell in self.spells.values() if spell.spellSchool == SCHOOL_PHYSICAL
+                  and any(effect.aura == PERIODIC_DAMAGE for effect in spell.effects)}
+        self.assertEqual(BLEEDS, bleeds)
+        for spell_id in bleeds:
+            with self.subTest(spell=self.spells[spell_id].name):
+                self.assertEqual(DMG_CLASS_MELEE, self.spells[spell_id].dmgclass)
+
+    def test_no_text_names_an_old_attribute(self):
+        tables = 0
+        for name, table in data_io.read_all():
+            ordinary = ORDINARY_USES.get(name, {})
+            for entry in table.entry:
+                for path, locale, text in localized_texts(entry):
+                    words = {word.lower() for word in OLD_NAMES[locale].findall(text)}
+                    with self.subTest(table=name, entry=entry.id, field=path, locale=locale):
+                        self.assertLessEqual(words, ordinary.get(entry.id, set()), text)
+            tables += 1
+        self.assertGreater(tables, 40)
+
+    def test_no_client_string_names_an_old_attribute(self):
+        for locale in ("enUS", "deDE", "frFR", "ruRU"):
+            path = ROOT / f"data/client/Locales/Locale_{locale}/Localization.txt"
+            strings = dict(CLIENT_STRING.findall(path.read_text(encoding="utf-8")))
+            self.assertEqual(GLIDE_AGILITY[locale], strings["GLIDE_AGILITY"])
+            for key, text in strings.items():
+                if key in ORDINARY_KEYS or key.startswith(WINDOW_KEYS):
+                    continue
+                # ruRU translations are still partly English
+                for language in {locale, "enUS"}:
+                    with self.subTest(key=key, locale=locale):
+                        self.assertEqual([], OLD_NAMES[language].findall(text), text)
 
     def test_client_has_the_editor_files(self):
-        for name in ("attributes.data", "classes.data"):
+        for name in ("attributes.data", "classes.data", "spells.data"):
             with self.subTest(file=name):
                 self.assertEqual((data_io.EDITOR / name).read_bytes(), (data_io.CLIENT_DB / name).read_bytes())
 

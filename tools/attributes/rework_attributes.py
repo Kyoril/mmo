@@ -7,7 +7,8 @@ Converts the game data to the five new attributes Might, Finesse, Fortitude, Fer
     py tools/attributes/rework_attributes.py --apply    # write editor data + ClientDB
 
 Idempotent. The tables below are the source of the class factors, item_overrides.json that of the
-hand-picked item attributes: change them here and apply again instead of editing the data. The flat
+hand-picked item attributes and attribute_texts.json that of the spell and item texts that name an
+attribute: change them here and apply again instead of editing the data. The flat
 class values are solved from the snapshot of the values before the rework (stat_model.py), so that a
 character without points and gear is about as strong as before.
 
@@ -30,13 +31,18 @@ STAMINA, STRENGTH, AGILITY, INTELLECT, SPIRIT = OLD_ATTRIBUTES
 MIGHT, FINESSE, FORTITUDE, FERVOR, INSTINCT = range(5, 10)
 
 # Locale indices of base/localization.h
-DE_DE = 1
+EN_US, DE_DE, EN_GB, FR_FR, RU_RU = range(5)
+LOCALES = {"enUS": EN_US, "deDE": DE_DE, "enGB": EN_GB, "frFR": FR_FR, "ruRU": RU_RU}
 
 ATTRIBUTES = [
     # id, name, description, level up text, {locale: (name, description, level up text)}
     (MIGHT, "Might", "Increases your attack power, spell damage and healing.", "You have gained %d might.", {
         DE_DE: ("Macht", "Erhöht Eure Angriffskraft, Euren Zauberschaden und Eure Heilung.",
                 "Eure Macht wurde um %d Punkt(e) erhöht."),
+        FR_FR: ("Puissance", "Augmente votre puissance d'attaque, les dégâts de vos sorts et vos soins.",
+                "Vous avez gagné %d point(s) de puissance."),
+        RU_RU: ("Мощь", "Увеличивает силу атаки, урон от заклинаний и исцеление.",
+                "Ваша мощь увеличилась на %d."),
     }),
     (FINESSE, "Finesse",
      "Increases your chance to critically hit with attacks, spells and heals, and your critical damage.",
@@ -44,22 +50,38 @@ ATTRIBUTES = [
         DE_DE: ("Finesse",
                 "Erhöht Eure Chance auf kritische Treffer mit Angriffen, Zaubern und Heilungen sowie Euren kritischen Schaden.",
                 "Eure Finesse wurde um %d Punkt(e) erhöht."),
+        FR_FR: ("Finesse", "Augmente vos chances de coup critique avec les attaques, les sorts et les soins, ainsi que vos dégâts critiques.",
+                "Vous avez gagné %d point(s) de finesse."),
+        RU_RU: ("Искусность", "Повышает вероятность критического удара атак, заклинаний и исцеления, а также критический урон.",
+                "Ваша искусность увеличилась на %d."),
     }),
     (FORTITUDE, "Fortitude", "Increases your health, your armor and your health regeneration while out of combat.",
      "You have gained %d fortitude.", {
         DE_DE: ("Zähigkeit",
                 "Erhöht Eure Gesundheit, Eure Rüstung und Eure Gesundheitsregeneration außerhalb des Kampfes.",
                 "Eure Zähigkeit wurde um %d Punkt(e) erhöht."),
+        FR_FR: ("Ténacité", "Augmente vos points de vie, votre armure et votre régénération de vie hors combat.",
+                "Vous avez gagné %d point(s) de ténacité."),
+        RU_RU: ("Стойкость", "Увеличивает запас здоровья, броню и восстановление здоровья вне боя.",
+                "Ваша стойкость увеличилась на %d."),
     }),
     (FERVOR, "Fervor", "Increases your mana and mana regeneration, your rage generation and your energy regeneration.",
      "You have gained %d fervor.", {
         DE_DE: ("Eifer", "Erhöht Euer Mana und Eure Manaregeneration, Eure Wuterzeugung und Eure Energieregeneration.",
                 "Euer Eifer wurde um %d Punkt(e) erhöht."),
+        FR_FR: ("Ferveur", "Augmente votre mana et sa régénération, votre génération de rage et votre régénération d'énergie.",
+                "Vous avez gagné %d point(s) de ferveur."),
+        RU_RU: ("Рвение", "Увеличивает запас маны и её восстановление, накопление ярости и восстановление энергии.",
+                "Ваше рвение увеличилось на %d."),
     }),
     (INSTINCT, "Instinct", "Increases your chance to dodge and lowers the chance that you are critically hit.",
      "You have gained %d instinct.", {
         DE_DE: ("Instinkt", "Erhöht Eure Ausweichchance und verringert die Chance, dass Ihr kritisch getroffen werdet.",
                 "Euer Instinkt wurde um %d Punkt(e) erhöht."),
+        FR_FR: ("Instinct", "Augmente vos chances d'esquive et réduit les chances que vous subissiez un coup critique.",
+                "Vous avez gagné %d point(s) d'instinct."),
+        RU_RU: ("Чутьё", "Повышает вероятность уклонения и снижает вероятность получить критический удар.",
+                "Ваше чутьё увеличилось на %d."),
     }),
 ]
 
@@ -127,6 +149,23 @@ ITEM_ATTRIBUTES = {STAMINA: (FORTITUDE, FORTITUDE), STRENGTH: (MIGHT, MIGHT), AG
                    INTELLECT: (MIGHT, FERVOR), SPIRIT: (FERVOR, FERVOR)}
 # Hand-picked attributes, {item id: {attribute name: value}}. They replace what the table above gives.
 ITEM_OVERRIDES = Path(__file__).with_name("item_overrides.json")
+
+# game/aura.h, game/spell.h
+MOD_STAT, MOD_STAT_PCT, MOD_POWER_REGEN_PERCENT = 11, 31, 39
+POWER_MANA = 0
+DMG_CLASS_MELEE = 2
+
+# Spells: old attribute of a ModStat or ModStatPct effect -> new one. Agility has no single successor.
+SPELL_ATTRIBUTES = {STAMINA: FORTITUDE, STRENGTH: MIGHT, INTELLECT: FERVOR, SPIRIT: FERVOR}
+# Versatility raises all attributes, so its five old ones become the five new ones
+VERSATILITY = 248
+VERSATILITY_ATTRIBUTES = dict(zip(OLD_ATTRIBUTES, (MIGHT, FINESSE, FORTITUDE, FERVOR, INSTINCT)))
+# The buffs of Void Resurgence raise mana regeneration instead of Spirit
+VOID_RESURGENCE = (119, 120, 121)
+# Rend, Deep Wound, Wounded, Open Vein: the melee damage class gives their ticks the melee crit chance
+BLEEDS = (19, 148, 165, 1101)
+# {file: {entry id: {field: {locale: text}}}}. They replace the texts in the data.
+TEXTS = Path(__file__).with_name("attribute_texts.json")
 
 
 def build_attributes(m):
@@ -288,6 +327,56 @@ def override_item_stats(stats, override, label):
     return with_attributes(stats, points)
 
 
+def set_text(entry, field, texts):
+    """Writes a localized field. enUS is the plain field, enGB repeats it where the entry has one."""
+    setattr(entry, field, texts["enUS"])
+    localized = getattr(entry, field + "_loc")
+    by_locale = {text.locale: text for text in localized}
+    for locale, value in texts.items():
+        if locale == "enUS":
+            if EN_GB in by_locale:
+                by_locale[EN_GB].value = value
+        elif LOCALES[locale] in by_locale:
+            by_locale[LOCALES[locale]].value = value
+        else:
+            localized.add(locale=LOCALES[locale], value=value)
+
+
+def apply_texts(table, file_name):
+    texts = json.loads(TEXTS.read_text(encoding="utf-8"))[file_name]
+    entries = {entry.id: entry for entry in table.entry}
+    for entry_id, fields in texts.items():
+        if int(entry_id) not in entries:
+            raise SystemExit(f"{TEXTS.name}: {file_name} has no entry {entry_id}")
+        for field, by_locale in fields.items():
+            set_text(entries[int(entry_id)], field, by_locale)
+
+
+def convert_spell(entry):
+    """Moves the attribute effects of a spell to the new attributes. Converted effects stay as they are."""
+    attributes = VERSATILITY_ATTRIBUTES if entry.id == VERSATILITY else SPELL_ATTRIBUTES
+    for effect in entry.effects:
+        if effect.aura not in (MOD_STAT, MOD_STAT_PCT) or effect.miscvaluea not in OLD_ATTRIBUTES:
+            continue
+        if entry.id in VOID_RESURGENCE:
+            effect.aura = MOD_POWER_REGEN_PERCENT
+            effect.miscvaluea = POWER_MANA
+        elif effect.miscvaluea in attributes:
+            effect.miscvaluea = attributes[effect.miscvaluea]
+        else:
+            raise SystemExit(f"spell {entry.id} {entry.name}: attribute {effect.miscvaluea} - refusing to guess")
+
+
+def rework_spells(m):
+    spells = read(m["spells"], "Spells", "spells.data")
+    for entry in spells.entry:
+        convert_spell(entry)
+        if entry.id in BLEEDS:
+            entry.dmgclass = DMG_CLASS_MELEE
+    apply_texts(spells, "spells.data")
+    return spells
+
+
 def rework_items(m):
     items = read(m["items"], "Items", "items.data")
     overrides = {int(item_id): override
@@ -305,6 +394,7 @@ def rework_items(m):
             del entry.stats[:]
             for stat_type, value in new:
                 entry.stats.add(type=stat_type, value=value)
+    apply_texts(items, "items.data")
     return items
 
 
@@ -359,6 +449,7 @@ def main():
         ("classes.data", "classes", "Classes", rework_classes(m, baseline), "class", True),
         ("unit_classes.data", "unit_classes", "UnitClasses", rework_unit_classes(m, baseline), "unit class", False),
         ("items.data", "items", "Items", rework_items(m), "item", False),
+        ("spells.data", "spells", "Spells", rework_spells(m), "spell", True),
     ]
 
     log = []

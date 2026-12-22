@@ -54,11 +54,11 @@ Do not author effects by field presence alone. The meaning of `miscvaluea`, `ite
 For stat auras, `miscvaluea` is an attribute id. Attributes are game data (`data/editor/data/attributes.data`, schema `attributes.proto`); the shipped ids are:
 
 - `aura_type::ModStat` and `aura_type::ModStatPct`
-- `0 = Stamina`
-- `1 = Strength`
-- `2 = Agility`
-- `3 = Intellect`
-- `4 = Spirit`
+- `5 = Might`
+- `6 = Finesse`
+- `7 = Fortitude`
+- `8 = Fervor`
+- `9 = Instinct`
 
 Read `attributes.data` when in doubt: designers can add, remove and rename attributes. The server routes the id through `GameUnitS::GetUnitModByStat()`; ids at or above `MaxAttributes` (10, `src/shared/game/attribute.h`) are rejected.
 </effect_schema>

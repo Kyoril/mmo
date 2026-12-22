@@ -32,8 +32,8 @@ def load_modules():
         subprocess.run([str(find_any_protoc()), f"-I{proto_dir}", f"--python_out={out}",
                         *sorted(p.name for p in proto_dir.glob("*.proto"))], check=True, cwd=proto_dir)
         sys.path.insert(0, str(out))
-        for name in ("attributes", "classes", "unit_classes", "items", "units"):
-            _MODULES[name] = importlib.import_module(f"{name}_pb2")
+        for proto in proto_dir.glob("*.proto"):
+            _MODULES[proto.stem] = importlib.import_module(f"{proto.stem}_pb2")
     return _MODULES
 
 
@@ -41,3 +41,14 @@ def read(module, container, file_name):
     message = getattr(module, container)()
     message.ParseFromString((EDITOR / file_name).read_bytes())
     return message
+
+
+def read_all():
+    """(table name, table) of every editor table whose schema has the name of its file."""
+    for path in sorted(EDITOR.glob("*.data")):
+        module = load_modules().get(path.stem)
+        if module:
+            # e.g. spells.data holds a Spells message, model_data.data a ModelDatas message
+            names = (path.stem.replace("_", ""), path.stem.replace("_", "") + "s")
+            container = next(name for name in module.DESCRIPTOR.message_types_by_name if name.lower() in names)
+            yield path.stem, read(module, container, path.name)

@@ -70,7 +70,8 @@ PET_STAT_DAMAGE, PET_STAT_HEALTH = 0, 1
 DMG_DONE_PCT, DMG_TAKEN_PCT, MOD_DODGE, MOD_POWER_REGEN_PCT, MOD_RESIST_PCT = 23, 24, 36, 39, 30
 OP_DAMAGE, OP_DURATION, OP_RANGE, OP_CRIT, OP_ALL_EFFECTS = 0, 1, 4, 6, 7
 OP_CAST, OP_COOLDOWN, OP_COST, OP_CRIT_DAMAGE, OP_PERIODIC = 9, 10, 11, 12, 18
-STA, STR, AGI, INT, SPI = 0, 1, 2, 3, 4
+MIGHT, FINESSE, FORTITUDE, FERVOR, INSTINCT = 5, 6, 7, 8, 9  # attributes.data
+DMG_CLASS_MELEE = 2
 POWER_MANA, POWER_RAGE, POWER_ENERGY = 0, 1, 2
 KILL, DONE_MELEE_SPELL, DONE_MAGIC_NEG, DONE_PERIODIC = 0x2, 0x10, 0x10000, 0x40000
 DONE_MELEE_AUTO = 0x4
@@ -291,9 +292,9 @@ MAGE = {
         ("TALENT_PATH_ARCANE", ("Äther", "Aether", "Éther", "Эфир"), 0xFFC08CFF, {
             "A1": talent(100, passive(1000,
                 ("Klarer Geist", "Lucid Mind", "Esprit lucide", "Ясный разум"),
-                ("Erhöht deine Intelligenz um $s0%.", "Increases your Intellect by $s0%.",
-                 "Augmente votre Intelligence de $s0%.", "Увеличивает ваш интеллект на $s0%."),
-                "T_Icon_Arcane_96.htex", SCHOOL_ARCANE, [aura(MOD_STAT_PCT, 8, INT)])),
+                ("Erhöht Euren Eifer um $s0%.", "Increases your Fervor by $s0%.",
+                 "Augmente votre Ferveur de $s0%.", "Увеличивает ваше рвение на $s0%."),
+                "T_Icon_Arcane_96.htex", SCHOOL_ARCANE, [aura(MOD_STAT_PCT, 8, FERVOR)])),
             "A2": talent(27, patch(193,
                 ("Bemessenes Wirken", "Measured Casting", "Incantation mesurée", "Размеренное колдовство"),
                 ("Verringert die Manakosten deiner Arkanzauber um 20%.",
@@ -764,7 +765,7 @@ WARRIOR = {
                 "T_Icon_BloodCombat_106.htex", SCHOOL_PHYSICAL, [proc(1101)],
                 procflags=DONE_MELEE_SPELL, procchance=100, procexflags=EX_CRIT),
                 extra=[Spell(1101, {
-                    "attributes": DEBUFF_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "duration": 6000,
+                    "attributes": DEBUFF_ATTRS, "spellSchool": SCHOOL_PHYSICAL, "dmgclass": DMG_CLASS_MELEE, "duration": 6000,
                     "icon": ICONS + "T_Icon_BloodCombat_106.htex", "visualization_id": 6,
                     "maxlevel": 10, "baselevel": 1, "spelllevel": 1,
                     "effects": [{**aura(PERIODIC_DAMAGE, 3, target=T_ENEMY), "pointsperlevel": 0.6,
@@ -1347,10 +1348,10 @@ ACOLYTE = {
                  "Réduit de 1 s le temps d'incantation de Peur.", "Сокращает время произнесения «Страха» на 1 сек."),
                 "T_Icon_Shadow_103.htex", SCHOOL_SHADOW, [mod(OP_CAST, 0x4, -1000)])),
             "A2": talent(174, passive(1321,
-                ("Grabesausdauer", "Grave Endurance", "Endurance sépulcrale", "Могильная стойкость"),
-                ("Erhöht Eure Ausdauer um $s0%.", "Increases your Stamina by $s0%.",
-                 "Augmente votre Endurance de $s0%.", "Увеличивает вашу выносливость на $s0%."),
-                "T_Icon_Shadow_12.htex", SCHOOL_SHADOW, [aura(MOD_STAT_PCT, 8, STA)])),
+                ("Grabeszähigkeit", "Grave Endurance", "Ténacité sépulcrale", "Могильная стойкость"),
+                ("Erhöht Eure Zähigkeit um $s0%.", "Increases your Fortitude by $s0%.",
+                 "Augmente votre Ténacité de $s0%.", "Увеличивает вашу стойкость на $s0%."),
+                "T_Icon_Shadow_12.htex", SCHOOL_SHADOW, [aura(MOD_STAT_PCT, 8, FORTITUDE)])),
             "A3": talent(175, passive(1322,
                 ("Mitternachtszehnt", "Midnight Tithe", "Dîme de minuit", "Полуночная дань"),
                 ("Erhöht Eure Manaregeneration um $s0%.", "Increases your mana regeneration by $s0%.",

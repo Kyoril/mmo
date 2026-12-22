@@ -106,7 +106,7 @@ This document provides a comprehensive reference of all Lua functions available 
 ### GetNumAttributes
 **Parameters:** None  
 **Returns:** number - The number of attributes defined by the game data  
-**Description:** Attributes (Stamina, Strength, ...) are game data (`attributes.proto`), not code. Iterate them with `GetAttributeInfo(0 .. GetNumAttributes() - 1)`.
+**Description:** Attributes (Might, Finesse, ...) are game data (`attributes.proto`), not code. Iterate them with `GetAttributeInfo(0 .. GetNumAttributes() - 1)`.
 
 ### GetAttributeInfo
 **Parameters:** `index` (number) - 0-based display index (attributes are shown in ascending id order)  

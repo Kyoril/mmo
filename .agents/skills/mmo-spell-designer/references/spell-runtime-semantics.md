@@ -81,11 +81,11 @@ Aura handlers currently support patterns such as:
 
 Shipped attribute ids:
 
-- `0 = Stamina`
-- `1 = Strength`
-- `2 = Agility`
-- `3 = Intellect`
-- `4 = Spirit`
+- `5 = Might`
+- `6 = Finesse`
+- `7 = Fortitude`
+- `8 = Fervor`
+- `9 = Instinct`
 
 The spell editor's `ModStat` / `ModStatPct` combo box lists the attributes from the data. Ids must be below `MaxAttributes` (10).
 </stat_aura_indices>
