@@ -63,6 +63,10 @@ namespace mmo
 		/// Password of the world node at the realm server.
 		String realmServerPassword;
 
+		/// Seconds between two regular saves of a character, 0 for none. What happened since the last save is
+		/// lost when the node crashes.
+		uint32 characterSaveSeconds{ 60 };
+
 		/// Port on which this node listens for players that connect to it directly.
 		uint16 playerPort{ 8140 };
 		/// Address (ip or dns name) under which players reach this node. Empty: the node opens no port

@@ -1151,6 +1151,7 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		{
 			player->SetLandsSafely();
 		}
+		player->SetSaveInterval(m_characterSaveInterval);
 		player->SetFallDamageConfig(m_fallDamageMinHeight, m_fallDamageLethalHeight);
 		if (request.transit)
 		{

@@ -33,6 +33,7 @@ webServer =
 playerManager = 
 (
 	maxCount = ${WORLD_MAX_PLAYERS:-400}
+	characterSaveSeconds = ${CHARACTER_SAVE_SECONDS:-60}
 )
 
 playerServer =

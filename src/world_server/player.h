@@ -28,6 +28,8 @@
 #include "combat_event_log.h"
 #include "trade_session.h"
 
+#include "save_schedule.h"
+
 #include <algorithm>
 #include <functional>
 #include <string>
@@ -390,6 +392,9 @@ namespace mmo
 
 		void SaveInventoryIfDirty();
 
+		/// The regular save: inventory, character and pets, unless nothing has changed since the last one.
+		void SaveIfChanged();
+
 		/// Sends everything around the character, nearest first and in small packets. The client of a
 		/// character that changed the shard creates it while the game goes on.
 		void SpawnSurroundings();
@@ -479,6 +484,10 @@ namespace mmo
 		/// @brief Sets the inventory repository for persistence.
 		/// @param repo The inventory repository instance.
 		void SetInventoryRepository(std::shared_ptr<IInventoryRepository> repo);
+
+		/// Sets the time between two regular saves of the character, 0 for none. Takes effect when the inventory
+		/// repository is set.
+		void SetSaveInterval(GameTime interval);
 
 		/// @brief Sets the fall damage configuration values.
 		/// @param minHeight Minimum fall distance in meters before fall damage starts.
@@ -1377,8 +1386,13 @@ namespace mmo
 		/// When the player last sorted the inventory, to drop requests that come too fast.
 		GameTime m_lastInventorySort{ 0 };
 
-		// Inventory auto-save timer (every 5 minutes)
-		Countdown m_inventoryAutoSaveTimer;
+		/// Saves the character regularly, so that a crash of the node costs little.
+		Countdown m_saveTimer;
+
+		/// Time between two regular saves, 0 for none.
+		GameTime m_saveInterval{ constants::OneMinute };
+
+		SaveFilter m_saveFilter;
 
 		// Periodic trade distance check (fires every 2 s while trading)
 		Countdown m_tradeDistanceCheckTimer;

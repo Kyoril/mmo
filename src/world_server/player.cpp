@@ -30,6 +30,7 @@
 #include "binary_io/vector_sink.h"
 #include "binary_io/writer.h"
 #include "group_manager.h"
+#include "save_schedule.h"
 #include "shard_arrival_check.h"
 #include "game_server/item_notify.h"
 #include "game_server/spells/aura_container.h"
@@ -49,7 +50,7 @@ namespace mmo
 		, m_groupUpdate(instance.GetUniverse().GetTimers())
 		, m_conditionMgr(conditionMgr)
 		, m_timeSyncTimer(instance.GetUniverse().GetTimers())
-		, m_inventoryAutoSaveTimer(instance.GetUniverse().GetTimers())
+		, m_saveTimer(instance.GetUniverse().GetTimers())
 		, m_tradeDistanceCheckTimer(instance.GetUniverse().GetTimers())
 		, m_shardMoveTimer(instance.GetUniverse().GetTimers())
 		, m_pendingReviveTimeout(instance.GetUniverse().GetTimers())
@@ -292,25 +293,10 @@ namespace mmo
 				ClearPendingRevive();
 			});
 
-		// Setup inventory auto-save timer
-		m_inventoryAutoSaveTimer.ended.connect([this]()
+		m_saveTimer.ended.connect([this]()
 			{
-				DLOG("Inventory auto-save timer triggered");
-				if (m_character)
-				{
-					auto& inventory = m_character->GetInventory();
-					if (inventory.IsDirty())
-					{
-						ILOG("Saving dirty inventory for character " << log_hex_digit(m_character->GetGuid()));
-						inventory.SaveToRepository();
-					}
-					else
-					{
-						DLOG("Inventory is not dirty, skipping save");
-					}
-				}
-				// Reschedule next auto-save (every 5 minutes)
-				m_inventoryAutoSaveTimer.SetEnd(GetAsyncTimeMs() + constants::OneMinute * 5);
+				SaveIfChanged();
+				m_saveTimer.SetEnd(GetAsyncTimeMs() + m_saveInterval);
 			});
 	}
 
@@ -361,9 +347,10 @@ namespace mmo
 			DLOG("Setting inventory repository for character " << log_hex_digit(m_character->GetGuid()));
 			m_character->GetInventory().SetRepository(m_inventoryRepo.get());
 
-			// Start the auto-save timer (save every 5 minutes)
-			DLOG("Starting inventory auto-save timer (5 minute interval)");
-			m_inventoryAutoSaveTimer.SetEnd(GetAsyncTimeMs() + constants::OneMinute * 5);
+			if (m_saveInterval > 0)
+			{
+				m_saveTimer.SetEnd(GetFirstSaveTime(m_character->GetGuid(), GetAsyncTimeMs(), m_saveInterval));
+			}
 		}
 		else
 		{
@@ -2203,6 +2190,27 @@ namespace mmo
 		DLOG("Time played: " << GetTimePlayed() << " seconds");
 		m_connector.SendCharacterData(m_worldInstance->GetMapId(), m_worldInstance->GetId(), GetTimePlayed(), *m_character);
 		SaveStoredPets();
+	}
+
+	void Player::SaveIfChanged()
+	{
+		if (!m_character || !m_spawned)
+		{
+			return;
+		}
+
+		// The inventory first: a crash in between must not leave the character without the money for an item it
+		// does not have either.
+		SaveInventoryIfDirty();
+
+		std::vector<char> state;
+		io::VectorSink sink(state);
+		io::Writer writer(sink);
+		writer << *m_character;
+		if (m_saveFilter.IsChanged(std::string_view(state.data(), state.size())))
+		{
+			SaveCharacterData();
+		}
 	}
 
 	void Player::SaveStoredPets() const
@@ -4691,6 +4699,11 @@ namespace mmo
 					<< io::write<uint8>(type);
 				packet.Finish();
 			});
+	}
+
+	void Player::SetSaveInterval(const GameTime interval)
+	{
+		m_saveInterval = interval;
 	}
 
 	void Player::SetFallDamageConfig(float minHeight, float lethalHeight)

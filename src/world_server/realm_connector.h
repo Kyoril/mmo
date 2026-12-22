@@ -3,6 +3,7 @@
 #pragma once
 
 #include "auth_protocol/auth_connector.h"
+#include "base/clock.h"
 #include "base/big_number.h"
 #include "base/sha1.h"
 #include "game/game.h"
@@ -187,6 +188,9 @@ namespace mmo
 
 		/// Asks the realm to re-attach an item to a mail after a failed delivery.
 		void SendMailRestoreItem(uint64 mailId, const MailAttachment& attachment);
+
+		/// Sets the time between two regular saves of a character, 0 for none.
+		void SetCharacterSaveInterval(GameTime interval) { m_characterSaveInterval = interval; }
 
 		/// @brief Sets the fall damage configuration values.
 		/// @param minHeight Minimum fall distance in meters before fall damage starts.
@@ -458,6 +462,8 @@ namespace mmo
 
 		/// @brief Fall distance in meters at which fall damage becomes lethal (100% of max HP).
 		float m_fallDamageLethalHeight{ 40.0f };
+
+		GameTime m_characterSaveInterval{ constants::OneMinute };
 
 		WorldSubsystemState* m_subsystems = nullptr;
 		BugReportService* m_bugReports = nullptr;
