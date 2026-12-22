@@ -194,6 +194,35 @@ TEST_CASE("ApplyCritDamageBonus never drops below 1x", "[spell_crit]")
 	CHECK(SpellEffects::ApplyCritDamageBonus(*ctx.caster, SpellId, 1.5f) == Approx(1.0f));
 }
 
+TEST_CASE("Flat spell damage reaches a direct spell only through its power factor", "[spell_crit]")
+{
+	DamageCtx ctx;
+	ctx.Init(0.0f);
+
+	SECTION("Flat spell damage is scaled by the power factor")
+	{
+		ctx.effect.set_powerbonusfactor(0.5f);
+		ctx.caster->UpdateModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalValue, 20.0f, true);
+		ctx.Hit(100);
+		CHECK(ctx.target->GetHealth() == 890u);
+	}
+
+	SECTION("A spell without a power factor gets no flat spell damage")
+	{
+		ctx.effect.set_powerbonusfactor(0.0f);
+		ctx.caster->UpdateModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalValue, 20.0f, true);
+		ctx.Hit(100);
+		CHECK(ctx.target->GetHealth() == 900u);
+	}
+
+	SECTION("Percentage spell damage still applies")
+	{
+		ctx.caster->UpdateModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalPct, 20.0f, true);
+		ctx.Hit(100);
+		CHECK(ctx.target->GetHealth() == 880u);
+	}
+}
+
 namespace
 {
 	struct TalentCtx

@@ -166,9 +166,12 @@ namespace mmo
 				damageAmount += static_cast<uint32>(spellDamage * ctx.effect.powerbonusfactor());
 			}
 
-			// Apply both Damage and SpellDamage mods to the damage amount!
+			// Apply Damage mods, then only the SpellDamage percentages: flat spell damage was
+			// already added above through the power factor.
 			damageAmount = executer.CalculateModifiedValue(unit_mods::Damage, damageAmount);
-			damageAmount = executer.CalculateModifiedValue(unit_mods::SpellDamage, damageAmount);
+			damageAmount = static_cast<uint32>(static_cast<float>(damageAmount)
+				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::BasePct)
+				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalPct));
 
 			// Roll for a critical hit: base chance from the combat settings, the caster's
 			// CritChance modifiers (talents), then the victim's own vulnerability
