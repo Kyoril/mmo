@@ -17,7 +17,6 @@ local SUMMON_DUSKLING = 302
 local DUSKLING_PET = 1
 local CALL_OF_THE_WATCH = 250
 local ELIXIR_OF_MIGHT = 40
-local MIGHT = 5
 local HAPPY = 7
 local SIT = 4
 local SIT_VARIANT = 11
