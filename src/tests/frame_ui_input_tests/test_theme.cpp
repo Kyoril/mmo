@@ -74,6 +74,21 @@ namespace
 		Localization localization;
 	};
 
+	/// The shipped layouts and fonts come from the data/client submodule, which a checkout may not have:
+	/// tests of that content skip then. (Catch 2 has no SKIP; WARN shows up in the output and the case
+	/// passes without assertions.)
+	bool HasClientFile(const std::string& name)
+	{
+		const std::filesystem::path path = std::filesystem::path(MMO_TEST_CLIENT_DATA_DIR) / name;
+		if (std::filesystem::is_regular_file(path))
+		{
+			return true;
+		}
+
+		WARN("Skipped: client data file not found at " << path.string());
+		return false;
+	}
+
 	class ProgressAreaProbe final : public FrameComponent
 	{
 	public:
@@ -145,6 +160,11 @@ TEST_CASE("Progress fills stay inside their inset housing at low and full values
 
 TEST_CASE("Glue templates define the fonts and controls the screens inherit", "[theme][glue]")
 {
+	if (!HasClientFile("Interface/GlueUI/GlueTemplates.xml"))
+	{
+		return;
+	}
+
 	ThemeFixture fixture;
 	auto& manager = FrameManager::Get();
 	manager.SetTopFrame(manager.Create("Frame", "GlueThemeTestRoot"));
@@ -185,8 +205,13 @@ TEST_CASE("Appearance copies replace imagery without changing behavior or layout
 	target->AddStateImagery(oldState);
 
 	// A texture binding must observe the consumer after copying, never the prototype.
-	const std::string white = "Textures/Character/T_EV_BlankWhite_01.htex";
-	const std::string slot = "Interface/GameUI/Alestia/ActionSocket.htex";
+	// Registered by hand, so the test needs no client data.
+	const std::string white = "AppearanceTest/White";
+	const std::string slot = "AppearanceTest/Slot";
+	const TexturePtr whiteTexture = TextureManager::Get().CreateManual(white, 4, 4, PixelFormat::R8G8B8A8, BufferUsage::Static);
+	const TexturePtr slotTexture = TextureManager::Get().CreateManual(slot, 4, 4, PixelFormat::R8G8B8A8, BufferUsage::Static);
+	REQUIRE(whiteTexture != nullptr);
+	REQUIRE(slotTexture != nullptr);
 	source->AddProperty("Icon", white);
 	target->AddProperty("Icon", slot);
 	ImagerySection section("Image");
@@ -210,10 +235,10 @@ TEST_CASE("Appearance copies replace imagery without changing behavior or layout
 	CHECK(target->GetStateImageryByName("OldState") == nullptr);
 	REQUIRE(target->GetStateImageryByName("Normal") != nullptr);
 	target->GetStateImageryByName("Normal")->Render(Rect(0, 0, 90, 32), Color::White);
-	CHECK(target->GetGeometryBuffer().GetActiveTexture() == TextureManager::Get().CreateOrRetrieve(slot));
+	CHECK(target->GetGeometryBuffer().GetActiveTexture() == slotTexture);
 	target->SetProperty("Icon", white);
 	target->GetStateImageryByName("Normal")->Render(Rect(0, 0, 90, 32), Color::White);
-	CHECK(target->GetGeometryBuffer().GetActiveTexture() == TextureManager::Get().CreateOrRetrieve(white));
+	CHECK(target->GetGeometryBuffer().GetActiveTexture() == whiteTexture);
 
 	// Destroying prototype sections must not leave consumer state layers dangling.
 	source->RemoveStateImagery("Normal");
@@ -249,6 +274,11 @@ TEST_CASE("Visual inheritance uses the native XML loader and preserves the ownin
 
 TEST_CASE("BlueGold theme manifest loads native visual templates and font roles", "[theme]")
 {
+	if (!HasClientFile("Interface/GameUI/Themes/BlueGold/Theme.toc"))
+	{
+		return;
+	}
+
 	std::vector<std::string> errors;
 	scoped_connection logs { g_DefaultLog.signal().connect([&](const LogEntry& entry)
 	{
