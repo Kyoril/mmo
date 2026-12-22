@@ -1,0 +1,503 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+// The player's two connections, against a realm and a world node played by the test over real
+// local sockets.
+
+#include "catch.hpp"
+
+#include "game_protocol/node_ticket.h"
+#include "game_protocol/player_connector.h"
+
+#include "asio/ip/tcp.hpp"
+
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+using namespace mmo;
+using namespace mmo::game;
+
+namespace
+{
+	using Milliseconds = std::chrono::milliseconds;
+
+	const BigNumber sessionKey(String("112233445566778899AABBCCDDEEFF"));
+	constexpr uint64 characterId = 77;
+
+	/// The character appears with this packet of the node.
+	constexpr uint16 SpawnOpCode = realm_client_packet::UpdateObject;
+
+	class TestPlayer final : public PlayerConnector, public game::IConnectorListener
+	{
+	public:
+		using PlayerConnector::PlayerConnector;
+
+		std::vector<uint16> handled;
+		bool hasCharacter { false };
+		bool isLost { false };
+
+		bool connectionEstablished(const bool success) override
+		{
+			return success;
+		}
+
+		void connectionLost() override
+		{
+			EndPlayerSession();
+			isLost = true;
+		}
+
+		void connectionMalformedPacket() override
+		{
+			connectionLost();
+		}
+
+		PacketParseResult connectionPacketReceived(IncomingPacket& packet) override
+		{
+			return ReceiveFromRealm(packet);
+		}
+
+		void Begin() { StartPlayerSession(sessionKey); }
+
+	protected:
+		PacketParseResult HandlePlayerPacket(IncomingPacket& packet) override
+		{
+			handled.push_back(packet.GetId());
+			if (packet.GetId() == SpawnOpCode)
+			{
+				hasCharacter = true;
+			}
+			else if (packet.GetId() == realm_client_packet::NewWorld)
+			{
+				hasCharacter = false;
+			}
+			return PacketParseResult::Pass;
+		}
+
+		bool HasOwnCharacter() const override { return hasCharacter; }
+	};
+
+	/// One accepted connection on the side of the test.
+	class Peer final : public game::IConnectionListener
+	{
+	public:
+		std::shared_ptr<game::Connection> connection;
+		std::vector<uint16> received;
+		bool isLost { false };
+
+		/// Set for the node: its half of the handshake.
+		std::optional<NodeKey> ticketKey;
+		NodeNonce nonce{};
+		bool isProven { false };
+		bool shouldLie { false };
+		uint64 lostTicket { 0 };
+
+		void Send(const uint16 opCode) const
+		{
+			connection->sendSinglePacket([opCode](OutgoingPacket& packet)
+			{
+				packet.Start(opCode);
+				packet.Finish();
+			});
+		}
+
+		void Challenge()
+		{
+			REQUIRE(GenerateNonce(nonce));
+			connection->sendSinglePacket([this](OutgoingPacket& packet)
+			{
+				packet.Start(realm_client_packet::NodeChallenge);
+				packet << io::write_range(nonce);
+				packet.Finish();
+			});
+		}
+
+		void connectionLost() override { isLost = true; }
+		void connectionMalformedPacket() override { isLost = true; }
+
+		PacketParseResult connectionPacketReceived(IncomingPacket& packet) override
+		{
+			if (packet.GetId() == client_realm_packet::NodeConnectionLost)
+			{
+				packet >> io::read<uint64>(lostTicket);
+			}
+
+			if (packet.GetId() != client_realm_packet::NodeProof)
+			{
+				received.push_back(packet.GetId());
+				return PacketParseResult::Pass;
+			}
+
+			uint64 ticketId = 0;
+			NodeNonce clientNonce;
+			NodeKey proof;
+			REQUIRE((packet >> io::read<uint64>(ticketId) >> io::read_range(clientNonce) >> io::read_range(proof)));
+			REQUIRE(proof == ComputeClientProof(*ticketKey, nonce, clientNonce));
+
+			NodeKey answer = ComputeNodeProof(*ticketKey, nonce, clientNonce);
+			if (shouldLie)
+			{
+				answer[5] ^= 1;
+			}
+			connection->sendSinglePacket([&answer](OutgoingPacket& outPacket)
+			{
+				outPacket.Start(realm_client_packet::NodeProof);
+				outPacket << io::write_range(answer);
+				outPacket.Finish();
+			});
+
+			NodeKey cipherKey = DeriveCipherKey(*ticketKey, nonce, clientNonce);
+			connection->GetCrypt().SetKey(cipherKey.data(), cipherKey.size());
+			connection->GetCrypt().Init();
+			isProven = true;
+			return PacketParseResult::Pass;
+		}
+	};
+
+	struct Fixture
+	{
+		asio::io_service ioService;
+		asio::ip::tcp::acceptor realmAcceptor { ioService, asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), 0) };
+		asio::ip::tcp::acceptor nodeAcceptor { ioService, asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), 0) };
+		Peer realm;
+		std::shared_ptr<TestPlayer> player = std::make_shared<TestPlayer>(ioService);
+		uint64 nextTicket { 1000 };
+
+		Fixture()
+		{
+			Accept(realmAcceptor, realm);
+			player->connect("127.0.0.1", realmAcceptor.local_endpoint().port(), *player, ioService);
+			REQUIRE(Pump([this]() { return realm.connection->IsConnected() && player->IsConnected(); }));
+			Wait(Milliseconds(30));
+			player->Begin();
+		}
+
+		~Fixture()
+		{
+			player->resetListener();
+			realm.connection->resetListener();
+		}
+
+		void Accept(asio::ip::tcp::acceptor& acceptor, Peer& peer)
+		{
+			peer.connection = game::Connection::Create(ioService, &peer);
+			acceptor.async_accept(peer.connection->getSocket(), [&peer](const asio::error_code& error)
+			{
+				if (!error)
+				{
+					peer.connection->startReceiving();
+					if (peer.ticketKey)
+					{
+						peer.Challenge();
+					}
+				}
+			});
+		}
+
+		template<class Predicate>
+		bool Pump(Predicate predicate, const Milliseconds timeout = Milliseconds(3000))
+		{
+			const auto deadline = std::chrono::steady_clock::now() + timeout;
+			while (!predicate() && std::chrono::steady_clock::now() < deadline)
+			{
+				ioService.run_for(Milliseconds(2));
+				ioService.restart();
+			}
+			return predicate();
+		}
+
+		void Wait(const Milliseconds time)
+		{
+			Pump([]() { return false; }, time);
+		}
+
+		void SendEnterNode(const EnterNodeData& data) const
+		{
+			realm.connection->sendSinglePacket([&data](OutgoingPacket& packet)
+			{
+				packet.Start(realm_client_packet::EnterNode);
+				packet << data;
+				packet.Finish();
+			});
+		}
+
+		/// Announces a direct route to the node played by the peer.
+		uint64 Announce(Peer& node)
+		{
+			EnterNodeData data;
+			data.isDirect = true;
+			data.address = "127.0.0.1";
+			data.port = nodeAcceptor.local_endpoint().port();
+			data.ticketId = ++nextTicket;
+			data.characterId = characterId;
+			node.ticketKey = DeriveTicketKey(sessionKey, data.ticketId, data.characterId);
+			Accept(nodeAcceptor, node);
+			SendEnterNode(data);
+			return data.ticketId;
+		}
+
+		void Enter(Peer& node)
+		{
+			Announce(node);
+			REQUIRE(Pump([this, &node]() { return node.isProven && player->IsNodeConnected(); }));
+		}
+
+		void SendFromPlayer(const uint16 opCode) const
+		{
+			player->sendSinglePacket([opCode](OutgoingPacket& packet)
+			{
+				packet.Start(opCode);
+				packet.Finish();
+			});
+		}
+	};
+
+	using OpCodes = std::vector<uint16>;
+}
+
+TEST_CASE("EnterNode survives the trip over the wire", "[player_connector]")
+{
+	EnterNodeData data;
+	data.isDirect = true;
+	data.address = "node.example";
+	data.port = 8140;
+	data.ticketId = 5;
+	data.characterId = 6;
+
+	Buffer buffer;
+	io::StringSink sink(buffer);
+	io::Writer writer(sink);
+	writer << data;
+
+	io::MemorySource source(buffer.data(), buffer.data() + buffer.size());
+	io::Reader reader(source);
+	EnterNodeData read;
+	REQUIRE((reader >> read));
+	CHECK(read.isDirect);
+	CHECK(read.address == "node.example");
+	CHECK(read.port == 8140);
+	CHECK(read.ticketId == 5);
+	CHECK(read.characterId == 6);
+	CHECK(source.end());
+}
+
+TEST_CASE("Without a direct route everything goes to the realm", "[player_connector]")
+{
+	Fixture f;
+	f.SendEnterNode(EnterNodeData());
+	f.realm.Send(realm_client_packet::GroupList);
+	REQUIRE(f.Pump([&f]() { return !f.player->handled.empty(); }));
+	CHECK_FALSE(f.player->IsDirect());
+
+	f.SendFromPlayer(client_realm_packet::MoveHeartBeat);
+	f.SendFromPlayer(client_realm_packet::ChatMessage);
+	REQUIRE(f.Pump([&f]() { return f.realm.received.size() == 2; }));
+	CHECK(f.realm.received == OpCodes{ client_realm_packet::MoveHeartBeat, client_realm_packet::ChatMessage });
+}
+
+TEST_CASE("On a direct route each packet goes to its own server", "[player_connector]")
+{
+	Fixture f;
+	Peer node;
+	f.Announce(node);
+
+	// The node is not there yet: what is meant for it is dropped, as the realm would.
+	REQUIRE(f.Pump([&f]() { return f.player->IsDirect(); }));
+	f.SendFromPlayer(client_realm_packet::MoveStop);
+	REQUIRE(f.Pump([&f]() { return f.player->IsNodeConnected(); }));
+
+	f.SendFromPlayer(client_realm_packet::MoveHeartBeat);
+	f.SendFromPlayer(client_realm_packet::ChatMessage);
+	f.SendFromPlayer(client_realm_packet::CastSpell);
+	REQUIRE(f.Pump([&]() { return node.received.size() == 2 && f.realm.received.size() == 1; }));
+	CHECK(node.received == OpCodes{ client_realm_packet::MoveHeartBeat, client_realm_packet::CastSpell });
+	CHECK(f.realm.received == OpCodes{ client_realm_packet::ChatMessage });
+
+	node.Send(SpawnOpCode);
+	node.Send(realm_client_packet::SpellGo);
+	REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 2; }));
+	CHECK(f.player->handled == OpCodes{ SpawnOpCode, realm_client_packet::SpellGo });
+}
+
+TEST_CASE("Realm packets wait until the own character has appeared", "[player_connector]")
+{
+	Fixture f;
+	Peer node;
+	f.Enter(node);
+
+	f.realm.Send(realm_client_packet::GroupList);
+	f.realm.Send(realm_client_packet::ChatMessage);
+	f.Wait(Milliseconds(50));
+	CHECK(f.player->handled.empty());
+
+	node.Send(SpawnOpCode);
+	REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 3; }));
+	f.realm.Send(realm_client_packet::ActionButtons);
+	REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 4; }));
+	CHECK(f.player->handled == OpCodes{ SpawnOpCode, realm_client_packet::GroupList, realm_client_packet::ChatMessage, realm_client_packet::ActionButtons });
+}
+
+TEST_CASE("Held packets survive a second EnterNode and are handled once", "[player_connector]")
+{
+	Fixture f;
+	Peer first;
+	f.Enter(first);
+	f.realm.Send(realm_client_packet::GroupList);
+	f.Wait(Milliseconds(30));
+
+	SECTION("direct")
+	{
+		Peer second;
+		f.Enter(second);
+		CHECK(f.player->handled.empty());
+		second.Send(SpawnOpCode);
+		REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 2; }));
+		f.Wait(Milliseconds(30));
+		CHECK(f.player->handled == OpCodes{ SpawnOpCode, realm_client_packet::GroupList });
+		CHECK(first.isLost);
+		second.connection->resetListener();
+	}
+
+	SECTION("through the realm")
+	{
+		f.SendEnterNode(EnterNodeData());
+		REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 1; }));
+		CHECK_FALSE(f.player->IsDirect());
+		REQUIRE(f.Pump([&first]() { return first.isLost; }));
+	}
+
+	// Leaving the first node was the realm's wish.
+	CHECK(f.realm.received.empty());
+}
+
+TEST_CASE("Failures and kicks are not held back", "[player_connector]")
+{
+	for (const uint16 opCode : { realm_client_packet::EnterWorldFailed, realm_client_packet::KickReason })
+	{
+		Fixture f;
+		Peer node;
+		f.Enter(node);
+		f.realm.Send(opCode);
+		REQUIRE(f.Pump([&f]() { return !f.player->handled.empty(); }));
+		CHECK(f.player->handled == OpCodes{ opCode });
+	}
+}
+
+TEST_CASE("The realm's word ends the node connection, whatever is still under way", "[player_connector]")
+{
+	for (const uint16 opCode : { realm_client_packet::NewWorld, realm_client_packet::LogoutResponse,
+		realm_client_packet::EnterWorldFailed, realm_client_packet::KickReason })
+	{
+		Fixture f;
+		Peer node;
+		f.Enter(node);
+		node.Send(SpawnOpCode);
+		REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 1; }));
+
+		// The node's packets are slow, the realm overtakes them.
+		f.player->SetArtificialDelay(Milliseconds(0), Milliseconds(100));
+		node.Send(realm_client_packet::TransferPending);
+		f.Wait(Milliseconds(30));
+		f.realm.Send(opCode);
+		f.Wait(Milliseconds(200));
+
+		CHECK(f.player->handled == OpCodes{ SpawnOpCode, opCode });
+		CHECK_FALSE(f.player->IsNodeConnected());
+		CHECK(node.isLost);
+		CHECK(f.realm.received.empty());
+	}
+}
+
+TEST_CASE("A node connection that breaks is reported to the realm", "[player_connector]")
+{
+	Fixture f;
+	Peer node;
+	uint64 ticket = 0;
+
+	SECTION("cut")
+	{
+		ticket = f.Announce(node);
+		REQUIRE(f.Pump([&f]() { return f.player->IsNodeConnected(); }));
+		node.connection->Abort();
+	}
+
+	SECTION("the node cannot prove itself")
+	{
+		node.shouldLie = true;
+		ticket = f.Announce(node);
+	}
+
+	SECTION("nobody listens")
+	{
+		EnterNodeData data;
+		data.isDirect = true;
+		data.address = "127.0.0.1";
+		data.port = f.nodeAcceptor.local_endpoint().port();
+		data.ticketId = ticket = 4711;
+		data.characterId = characterId;
+		f.nodeAcceptor.close();
+		f.SendEnterNode(data);
+	}
+
+	REQUIRE(f.Pump([&f]() { return f.realm.lostTicket != 0; }, Milliseconds(6000)));
+	CHECK(f.realm.lostTicket == ticket);
+	CHECK_FALSE(f.player->IsNodeConnected());
+	CHECK_FALSE(f.player->isLost);
+}
+
+TEST_CASE("After a farewell the player waits for the realm", "[player_connector]")
+{
+	for (const int nodeDelay : { 0, 50 })
+	{
+		Fixture f;
+		f.player->SetArtificialDelay(Milliseconds(0), Milliseconds(nodeDelay));
+		f.player->SetTickInterval(Milliseconds(20));
+		f.player->Begin();
+		Peer node;
+		f.Enter(node);
+		node.Send(SpawnOpCode);
+		node.Send(realm_client_packet::NodeFarewell);
+		node.connection->close();
+		f.Wait(Milliseconds(100));
+		CHECK(f.realm.lostTicket == 0);
+		CHECK_FALSE(f.player->isLost);
+
+		SECTION("and goes on with it " + std::to_string(nodeDelay))
+		{
+			f.realm.Send(realm_client_packet::NewWorld);
+			f.Wait(Milliseconds(400));
+			CHECK_FALSE(f.player->isLost);
+		}
+
+		SECTION("and gives up if nothing comes " + std::to_string(nodeDelay))
+		{
+			CHECK(f.Pump([&f]() { return f.player->isLost; }, Milliseconds(2000)));
+		}
+	}
+}
+
+TEST_CASE("Both connections are kept alive", "[player_connector]")
+{
+	Fixture f;
+	Peer node;
+	f.Enter(node);
+	f.player->SetTickInterval(Milliseconds(2));
+	f.player->Begin();
+
+	CHECK(f.Pump([&]()
+	{
+		return node.received == OpCodes{ client_realm_packet::KeepAlive } && f.realm.received == OpCodes{ client_realm_packet::KeepAlive };
+	}));
+}
+
+TEST_CASE("A delayed realm packet still arrives when the realm hangs up", "[player_connector]")
+{
+	Fixture f;
+	f.player->SetArtificialDelay(Milliseconds(500), Milliseconds(0));
+	f.realm.Send(realm_client_packet::KickReason);
+	f.realm.connection->close();
+	REQUIRE(f.Pump([&f]() { return f.player->isLost; }));
+	CHECK(f.player->handled == OpCodes{ realm_client_packet::KickReason });
+}

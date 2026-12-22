@@ -210,6 +210,9 @@ namespace mmo
 				{ "GmShardList", PacketTarget::Realm, gm_level::SeniorGm },
 				{ "GmShardGoto", PacketTarget::Realm, gm_level::SeniorGm },
 				{ "LeaveLoginQueue", PacketTarget::Realm, gm_level::Player },
+				{ "KeepAlive", PacketTarget::Connection, gm_level::Player },
+				{ "NodeConnectionLost", PacketTarget::Realm, gm_level::Player },
+				{ "NodeProof", PacketTarget::Connection, gm_level::Player },
 			};
 
 			static_assert(std::size(clientOpcodes) == client_realm_packet::Count_, "Every client opcode needs an entry here");

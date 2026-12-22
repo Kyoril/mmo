@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000031;
+		constexpr uint32 ProtocolVersion = 0x00000032;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -605,6 +605,17 @@ namespace mmo
 				/// The player no longer wants to wait for a place in the world (see LoginQueueStatus).
 				/// Handled by the realm. No payload.
 				LeaveLoginQueue,
+
+				/// Sent on both connections while the player is logged in, so that neither looks dead. Empty.
+				KeepAlive,
+
+				/// Tells the realm that the connection to the world node is gone or was never possible.
+				/// Payload: uint64 ticketId of the EnterNode it belongs to.
+				NodeConnectionLost,
+
+				/// Sent to a world node only: proves that the client may play the character of the ticket.
+				/// Payload: uint64 ticketId, NodeNonce clientNonce, NodeKey proof (see node_ticket.h).
+				NodeProof,
 
 				/// Counter constant
 				Count_,
@@ -1087,6 +1098,18 @@ namespace mmo
 				/// A place is held for the waiting character. The client answers with EnterWorld for the
 				/// same character. No payload.
 				LoginQueueReady,
+
+				/// Names the way to the world node the character is on. Payload: EnterNodeData.
+				EnterNode,
+
+				/// First packet of a world node to a client that connects to it. Payload: NodeNonce.
+				NodeChallenge,
+
+				/// The world node's proof. Everything after it is encrypted. Payload: NodeKey.
+				NodeProof,
+
+				/// The world node is about to close the connection on purpose. The realm says how it goes on. Empty.
+				NodeFarewell,
 
 				/// Counter constant
 				Count_,

@@ -12,7 +12,10 @@ namespace mmo
 		enum class PacketTarget : uint8
 		{
 			Realm,
-			Node
+			Node,
+
+			/// Handled by the connection it arrives on and never passed on.
+			Connection
 		};
 
 		/// What both servers and the client have to know about an opcode of the client.

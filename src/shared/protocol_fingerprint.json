@@ -145,8 +145,8 @@
 		]
 	},
 	"game": {
-		"version": 49,
-		"fingerprint": "sha256:8df00d378b8c326cd5ca282b4bd8906e2208ba4048a217e4fb31cc1fcac064cf",
+		"version": 50,
+		"fingerprint": "sha256:e09b74ea9fd226f6f6508e3e3e1392269b84f8e2d11c97397c9e5b62051a498d",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -165,7 +165,7 @@
 			"src/shared/game_protocol/game_outgoing_packet.cpp": "sha256:88913638e0f40f87ce2ae660f55b276960decab26e51d958e3411553a47b602a",
 			"src/shared/game_protocol/game_outgoing_packet.h": "sha256:68d468d9ec1032ae3b5ec62b9e6866af8ff76ad7f55c52d12785f71df22f2f1d",
 			"src/shared/game_protocol/game_protocol.cpp": "sha256:dc0d41e47fbd35491fca6f5960cad376c1ba961ee8be8734a4db96cfbf03a3e3",
-			"src/shared/game_protocol/game_protocol.h": "sha256:6834548af0e0eac25cbb1fb18b7b90879094c56f58918bfe8cc93eae33de88df"
+			"src/shared/game_protocol/game_protocol.h": "sha256:3b03456ecf7bf83b3aa6b7264cd2f4a48e888bb86e4a0cd2e219ace02364af32"
 		},
 		"symbols": [
 			"game::ObjectTypeId::Container = 2",
@@ -262,7 +262,7 @@
 			"game::client_realm_packet::CheatTeleportToPlayer = 82",
 			"game::client_realm_packet::CheatTurnInQuest = 156",
 			"game::client_realm_packet::CheatWorldPort = 78",
-			"game::client_realm_packet::Count_ = 194",
+			"game::client_realm_packet::Count_ = 197",
 			"game::client_realm_packet::CreateChar = 2",
 			"game::client_realm_packet::CreatureQuery = 34",
 			"game::client_realm_packet::CutsceneBegin = 185",
@@ -310,6 +310,7 @@
 			"game::client_realm_packet::GuildRemove = 94",
 			"game::client_realm_packet::GuildRoster = 103",
 			"game::client_realm_packet::ItemQuery = 35",
+			"game::client_realm_packet::KeepAlive = 194",
 			"game::client_realm_packet::LearnTalent = 109",
 			"game::client_realm_packet::LeaveLoginQueue = 193",
 			"game::client_realm_packet::ListInventory = 71",
@@ -354,6 +355,8 @@
 			"game::client_realm_packet::MoveTeleportAck = 46",
 			"game::client_realm_packet::MoveWorldPortAck = 79",
 			"game::client_realm_packet::NameQuery = 16",
+			"game::client_realm_packet::NodeConnectionLost = 195",
+			"game::client_realm_packet::NodeProof = 196",
 			"game::client_realm_packet::ObjectQuery = 101",
 			"game::client_realm_packet::PartyPing = 123",
 			"game::client_realm_packet::PetCastSpell = 177",
@@ -644,7 +647,7 @@
 			"game::realm_client_packet::ChatMessage = 23",
 			"game::realm_client_packet::ClassXpUpdate = 168",
 			"game::realm_client_packet::CompressedUpdateObject = 9",
-			"game::realm_client_packet::Count_ = 201",
+			"game::realm_client_packet::Count_ = 205",
 			"game::realm_client_packet::CreatureMove = 38",
 			"game::realm_client_packet::CreatureQueryResult = 42",
 			"game::realm_client_packet::CutsceneEnd = 193",
@@ -653,6 +656,7 @@
 			"game::realm_client_packet::DestroyObjects = 10",
 			"game::realm_client_packet::Emote = 171",
 			"game::realm_client_packet::EmoteLearned = 173",
+			"game::realm_client_packet::EnterNode = 201",
 			"game::realm_client_packet::EnterWorldFailed = 6",
 			"game::realm_client_packet::EnvironmentalDamageLog = 135",
 			"game::realm_client_packet::ForceMoveSetRunBackSpeed = 47",
@@ -753,6 +757,9 @@
 			"game::realm_client_packet::MoveTeleportAck = 71",
 			"game::realm_client_packet::NameQueryResult = 22",
 			"game::realm_client_packet::NewWorld = 98",
+			"game::realm_client_packet::NodeChallenge = 202",
+			"game::realm_client_packet::NodeFarewell = 204",
+			"game::realm_client_packet::NodeProof = 203",
 			"game::realm_client_packet::NonSpellDamageLog = 40",
 			"game::realm_client_packet::ObjectQueryResult = 120",
 			"game::realm_client_packet::PartyCommandResult = 100",
