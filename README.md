@@ -16,58 +16,80 @@ World Editor with Deferred Shading |
 
 
 # What is this project about?
-This project will grow to a fully fledged MMORPG prototype. This means, that it will contain all tools required to build an MMORPG from scratch.
+This project is an open-source engine and server ecosystem for building an MMORPG from scratch in C++, without a third-party game engine. It contains:
 
-# You mentioned prototype - what does that mean?
-Since this is designed to be a protoype, it won't be a massive MMORPG with dozens of races, classes and maps. It will probably contain one race, one or two classes, one or two small maps. The scope may grow over time, if the effort required to so is reasonable.
+* Login, realm and world servers
+* A native 3D game client (Direct3D 11 on Windows, Metal on macOS)
+* A game editor for worlds, models, materials and game data
+* Tools to build, distribute and update a game
+* A playable sample game
+
+The goal is a vertical slice of an MMORPG: one complete, polished part of a game that shows every system working together. It is not meant to become a massive commercial game.
+
+# Documentation
+The [wiki](https://github.com/Kyoril/mmo/wiki) contains the full documentation. Good starting points:
+
+* [Getting Started](https://github.com/Kyoril/mmo/wiki/Getting-Started)
+* [Building from Source](https://github.com/Kyoril/mmo/wiki/Building-from-Source)
+* [Running a Local Server](https://github.com/Kyoril/mmo/wiki/Running-a-Local-Server)
+* [Game Editor](https://github.com/Kyoril/mmo/wiki/Game-Editor)
+* [Contributing](https://github.com/Kyoril/mmo/wiki/Contributing)
 
 # Contact
-If you want to contact the author of this project, feel free to join the discord server at: https://discord.gg/phQMxb4BMs
+If you want to contact the author of this project, feel free to join the Discord server at: https://discord.gg/WQEbswvMZG
 
 # Supported platforms
-There are three supported platforms:
 
-* Windows: Everything is supported, Windows 10 is highly recommended although it should also work on Windows 7
-* Linux: No support for client, game editor and launcher due to missing gui and graphics api implementation
-* Mac OS X: No support for client and game editor due to missing graphics api implementation
+| Component | Windows | Linux | macOS |
+|---|---|---|---|
+| Login, realm and world server | Yes | Yes | Yes |
+| Game client | Yes (Direct3D 11) | No | Yes (Metal, Apple Silicon) |
+| Editor | Yes | No | No |
 
-While support for the Mac OS X game client may be available in the future, I don't plan anything for Linux at all, as I mainly use Linux for running the game servers and I don't run a desktop linux distribution personally to test and support it, nor do I have the time to do so right now.
+There are no plans for a Linux client.
 
 # What do I need to build?
-In order to build this project, you need to meet certain requirements:
 
-* A modern 64 bit compatible c++ compiler like G++ 8 or newer, or Visual C++ 2017 or newer.
-* A 64 bit operating system, either Windows or Linux are tested right now
-* A modern cmake client (Version 3.12 or newer recommended)
-* An installation of mysql developer libraries
-* An installation of openssl 1.1.1d or newer (older versions aren't tested but might work eventually)
-* A git client
+* A 64-bit operating system
+* A C++20 compiler: Visual Studio 2022 on Windows, GCC 11 or newer on Linux (GCC 13 recommended), Apple Clang on macOS
+* CMake 3.12 or newer for the servers, 3.16 or newer for the client and the editor
+* The MySQL or MariaDB client library
+* OpenSSL development files
+* Git
+* Internet access, because the first configure downloads dependencies
 
 # How to build on Windows
-In order to build this project on windows, you need to do the following steps:
+Clone the repository, configure it and build it:
 
-* Clone the repository into an empty directory
-* Run: git submodule update --init
-* Create a new directory called "win" in the cloned directory (this directory is ignored by git, don't worry)
-* Run cmake, use the cloned directory as source and the "win" directory as build directory
-* Choose Visual Studio 17 2022 (or newer) as compiler, and make sure that you use the x64 (Win64) platform
-* Click Configure and Generate the solution
-* Open the solution and build it in the Debug or Release build configuration
-* Your binaries will be generated in a directory called "bin" inside your cloned directory (ignored by git as well, don't worry)
+```powershell
+git clone https://github.com/Kyoril/mmo.git
+cd mmo
+git submodule update --init
+cmake -S . -B build -DMMO_BUILD_CLIENT=ON -DMMO_BUILD_EDITOR=ON -DMMO_BUILD_TOOLS=ON
+cmake --build build --config Release
+```
 
-**NOTE:** By default, only the servers are built. If you want to build everything, please enable the respective options:
+You can also open the generated solution in `build/` with Visual Studio. The programs are written to `bin/`.
 
-* MMO_BUILD_CLIENT: Build the game client
-* MMO_BUILD_EDITOR: Build the editor
-* MMO_BUILD_TOOLS: Build tools like the texture tool for converting png and tga into the engine's optimized texture format
-* MMO_BUILD_LAUNCHER: Build the launcher which downloads / patches the game client
+These options select what is built in addition to the servers:
 
-# How to build on Linux?
-Building on linux is similar to building on windows, except that you won't use an IDE here (you can, if you want, but I don't support it. I mainly use linux for server builds.
+* `MMO_BUILD_CLIENT`: The game client (on by default on Windows)
+* `MMO_BUILD_EDITOR`: The editor
+* `MMO_BUILD_TOOLS`: Tools for archives, navigation meshes and updates
+* `MMO_BUILD_LAUNCHER`: The launcher, which downloads and patches the game client
 
-* Clone the repository
-* git submodule update --init
-* mkdir build
-* cd build
-* cmake ../
-* make -jX    (where X is the number of cpu cores to use when building to speed things up)
+# How to build on Linux
+Only the servers are supported on Linux:
+
+```bash
+sudo apt-get install gcc-13 g++-13 cmake git zlib1g-dev libzstd-dev libssl-dev \
+  libmariadb-dev-compat uuid-dev
+git clone https://github.com/Kyoril/mmo.git
+cd mmo
+git submodule update --init
+export CC=gcc-13 CXX=g++-13
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j"$(nproc)"
+```
+
+See [Building from Source](https://github.com/Kyoril/mmo/wiki/Building-from-Source) for macOS, all options and the build targets.
