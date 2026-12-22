@@ -56,7 +56,7 @@ Everything below fills this in; the points marked **(call)** are the author's.
 
 One panel shows title, text and, where useful, the bound key. While it points at a UI element, it sits
 next to that element and the element gets a pulsing gold outline. Without a target it sits at the
-upper centre, below the place of the zone title. Only its buttons take the mouse; clicks everywhere
+right of the character, so that it never covers what stands ahead (changed after the first client run; at first it was the upper centre). Only its buttons take the mouse; clicks everywhere
 else reach the world.
 
 - Guided steps show progress ("2 / 6") and the button **Skip tutorial**.

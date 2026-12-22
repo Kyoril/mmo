@@ -50,7 +50,7 @@ TEST_CASE("The guided start follows quest 1 from the first step to the reward", 
 		world.x = 5.5;
 		Tick();
 		Same(Step(), 2);
-		TutorialEngine.OnEvent("QUEST_DETAIL");
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "QuestFrame");
 		Tick();
 		Same(Step(), 3);
 		Same(TutorialEngine.GetCurrent().textKey, "TUTORIAL_ACCEPT_TEXT");
@@ -148,6 +148,73 @@ TEST_CASE("Quest data that has not arrived yet does not break the guided start",
 	)lua") == "ok");
 }
 
+TEST_CASE("The hint to accept the quest goes with the quest window", "[tutorial]")
+{
+	CHECK(RunTutorial(R"lua(
+		Enter();
+		world.x = 10;
+		Tick();
+		Same(Step(), 2);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "QuestFrame");
+		Tick();
+		Same(TutorialEngine.GetCurrent().textKey, "TUTORIAL_ACCEPT_TEXT");
+		TutorialEngine.OnEvent("WINDOW_HIDDEN", "QuestFrame");
+		Tick();
+		Same(Step(), 2);
+	)lua") == "ok");
+}
+
+TEST_CASE("Talking to the quest giver right away skips the hint about walking", "[tutorial]")
+{
+	CHECK(RunTutorial(R"lua(
+		Enter();
+		Same(Step(), 1);
+		TutorialEngine.OnEvent("WINDOW_SHOWN", "QuestFrame");
+		Tick();
+		Same(TutorialEngine.GetCurrent().textKey, "TUTORIAL_ACCEPT_TEXT");
+		TutorialEngine.OnEvent("WINDOW_HIDDEN", "QuestFrame");
+		Tick();
+		Same(Step(), 2);
+	)lua") == "ok");
+}
+
+TEST_CASE("A hint names the simplest of several keys", "[tutorial]")
+{
+	CHECK(RunTutorial(R"lua(
+		Same(TutorialEngine.PickKey({ "UP", "W" }), "W");
+		Same(TutorialEngine.PickKey({ "W", "UP" }), "W");
+		Same(TutorialEngine.PickKey({ "", "NUMPAD8" }), "NUMPAD8");
+		Same(TutorialEngine.PickKey({ "" }), nil);
+		Same(TutorialEngine.PickKey({}), nil);
+		Same(TutorialEngine.PickKey(nil), nil);
+	)lua") == "ok");
+}
+
+TEST_CASE("The hint to loot gives up when there was nothing to loot", "[tutorial]")
+{
+	CHECK(RunTutorial(R"lua(
+		AddQuest();
+		Enter();
+		world.kills = 2;
+		Tick();
+		Same(Step(), 5);
+		world.kills = 3;
+		Tick();
+		Same(Id(), nil);
+	)lua") == "ok");
+}
+
+TEST_CASE("The arrival hint is left out only while the tutorial is on", "[tutorial]")
+{
+	CHECK(RunTutorial(R"lua(
+		setmetatable(_G, { __index = function() return function() end end });
+		dofile(ARRIVAL_SCRIPT);
+		world.stateKnown = true; world.enabled = true; Same(ArrivalHint_IsWanted(), false);
+		world.enabled = false; Same(ArrivalHint_IsWanted(), true);
+		world.stateKnown = false; world.enabled = true; Same(ArrivalHint_IsWanted(), true);
+	)lua") == "ok");
+}
+
 TEST_CASE("Kills by others do not leave a stale step", "[tutorial]")
 {
 	CHECK(RunTutorial(R"lua(
@@ -169,7 +236,6 @@ TEST_CASE("Abandoning the quest returns to the quest giver", "[tutorial]")
 {
 	CHECK(RunTutorial(R"lua(
 		Enter();
-		TutorialEngine.OnEvent("QUEST_DETAIL");
 		AddQuest();
 		world.kills = 3;
 		TutorialEngine.OnEvent("LOOT_MONEY_NOTIFY", 5);

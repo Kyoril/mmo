@@ -185,6 +185,8 @@ namespace mmo
 		luaL_openlibs(state);
 
 		std::string result = RunChunk(state, g_tutorialStubs);
+		lua_pushstring(state, (std::string(MMO_UI_SCRIPT_DIR) + "/ArrivalFrame.lua").c_str());
+		lua_setglobal(state, "ARRIVAL_SCRIPT");
 		for (const char* script : { "Tutorial/TutorialLessons.lua", "Tutorial/TutorialEngine.lua" })
 		{
 			const std::string path = std::string(MMO_UI_SCRIPT_DIR) + "/" + script;
