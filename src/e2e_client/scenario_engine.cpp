@@ -244,6 +244,81 @@ namespace mmo
 			}
 		}
 
+		bool luaIsDirect()
+		{
+			return g_runtime->session->GetRealm().IsDirect();
+		}
+
+		bool luaIsNodeConnected()
+		{
+			return g_runtime->session->GetRealm().IsNodeConnected();
+		}
+
+		void luaCutNodeConnection()
+		{
+			g_runtime->session->GetRealm().CutNodeConnection();
+		}
+
+		void luaCutNodeOnTransfer()
+		{
+			g_runtime->session->GetRealm().CutNodeOnTransfer();
+		}
+
+		void luaSetNodePort(const uint32 port)
+		{
+			g_runtime->session->GetRealm().SetNodePortOverride(static_cast<uint16>(port));
+		}
+
+		int32 luaLastEnterWorldFailure()
+		{
+			return g_runtime->session->GetEnterWorldFailure();
+		}
+
+		/// Logs in again and returns whether the character got into the world. A refusal does not end
+		/// the scenario, and the session can reconnect afterwards.
+		bool luaTryReconnect(const uint32 timeoutMs)
+		{
+			BotSession& session = *g_runtime->session;
+			const bool isInWorld = session.Reconnect((timeoutMs + 999) / 1000) == bot_exit_code::Success;
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Event("reconnect", { { "result", isInWorld ? "in_world" : "refused" } });
+			}
+
+			if (!isInWorld)
+			{
+				session.ExpectDisconnect();
+				session.GetRealm().close();
+				const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+				while (!session.IsDisconnected() && std::chrono::steady_clock::now() < until)
+				{
+					session.Pump();
+				}
+			}
+			return isInWorld;
+		}
+
+		/// Logs out to the character list, from where the session enters the world again by itself.
+		/// @param whileEntering Logs out a second time while the character is on its way in.
+		bool luaRelogin(const bool whileEntering, const uint32 timeoutMs)
+		{
+			BotSession& session = *g_runtime->session;
+			uint32 entries = 0;
+			const scoped_connection entered { session.GetRealm().VerifyNewWorld.connect([&entries](uint32, Vector3, float) { ++entries; }) };
+			if (whileEntering)
+			{
+				session.GetRealm().LogoutWhileEntering();
+			}
+			session.BeginLogoutCycle();
+
+			const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+			while (entries == 0 && std::chrono::steady_clock::now() < until)
+			{
+				pumpChecked();
+			}
+			return entries > 0;
+		}
+
 		void luaExpectDisconnect()
 		{
 			g_runtime->session->ExpectDisconnect();
@@ -2116,6 +2191,16 @@ namespace mmo
 			}
 		}
 
+		/// The realm hands GM flags to the world node. On a direct connection nothing keeps the packets that go to the
+		/// node afterwards from overtaking them.
+		void waitForGmFlags()
+		{
+			if (g_runtime->session->GetRealm().IsDirect())
+			{
+				luaSleep(250);
+			}
+		}
+
 		void luaGmInvisible(const bool enable)
 		{
 			g_runtime->session->GetRealm().CheatInvisible(enable);
@@ -2123,6 +2208,7 @@ namespace mmo
 			{
 				g_runtime->transcript->Action(enable ? "GM.Invisible(true)" : "GM.Invisible(false)");
 			}
+			waitForGmFlags();
 		}
 
 		void luaGmGodmode(const bool enable)
@@ -2132,6 +2218,7 @@ namespace mmo
 			{
 				g_runtime->transcript->Action(enable ? "GM.Godmode(true)" : "GM.Godmode(false)");
 			}
+			waitForGmFlags();
 		}
 
 		void luaGmResetCooldowns()
@@ -2334,6 +2421,7 @@ namespace mmo
 				entry["node"] = shard.node;
 				entry["state"] = std::string(GetShardStateName(shard.state));
 				entry["players"] = shard.players;
+				entry["direct"] = shard.isDirect;
 				shards[++index] = entry;
 			}
 
@@ -2438,6 +2526,14 @@ namespace mmo
 				luabind::def_lambda("AssertImpl", &luaAssert),
 				luabind::def_lambda("Fail", &luaFail),
 				luabind::def_lambda("WaitUntilImpl", &luaWaitUntil),
+				luabind::def_lambda("IsDirect", &luaIsDirect),
+				luabind::def_lambda("IsNodeConnected", &luaIsNodeConnected),
+				luabind::def_lambda("CutNodeConnection", &luaCutNodeConnection),
+				luabind::def_lambda("CutNodeOnTransfer", &luaCutNodeOnTransfer),
+				luabind::def_lambda("SetNodePort", &luaSetNodePort),
+				luabind::def_lambda("LastEnterWorldFailure", &luaLastEnterWorldFailure),
+				luabind::def_lambda("TryReconnectImpl", &luaTryReconnect),
+				luabind::def_lambda("ReloginImpl", &luaRelogin),
 				luabind::def_lambda("ExpectDisconnect", &luaExpectDisconnect),
 				luabind::def_lambda("IsDisconnected", &luaIsDisconnected),
 				luabind::def_lambda("LastKickReason", &luaLastKickReason),
@@ -2650,6 +2746,8 @@ namespace mmo
 			function SendChat(message, channel, target) SendChatImpl(message, channel or "say", target or "") end
 			function MoveTo(x, y, z, timeoutMs) return MoveToImpl(x, y, z, timeoutMs or 30000) end
 			function LoginElsewhere(timeoutMs) return LoginElsewhereImpl(timeoutMs or 15000) end
+			function TryReconnect(timeoutMs) return TryReconnectImpl(timeoutMs or 30000) end
+			function Relogin(whileEntering, timeoutMs) return ReloginImpl(whileEntering or false, timeoutMs or 30000) end
 			function Reconnect(timeoutMs) return ReconnectImpl(timeoutMs or 30000) end
 
 			function FindUnitByEntry(entry)

@@ -59,6 +59,9 @@ namespace mmo
 			/// Test aid: cuts the connection to the world node without a word to anybody.
 			void CutNodeConnection();
 
+			/// Test aid: connects to this port instead of the one the realm names. 0 turns it off.
+			void SetNodePortOverride(const uint16 port) { m_nodePortOverride = port; }
+
 		protected:
 			/// Handles a packet of either server.
 			virtual PacketParseResult HandlePlayerPacket(IncomingPacket& packet) = 0;
@@ -130,6 +133,7 @@ namespace mmo
 			BigNumber m_ticketSessionKey;
 			std::shared_ptr<NodeLink> m_node;
 			bool m_isDirect { false };
+			uint16 m_nodePortOverride { 0 };
 
 			/// Packets of the realm wait until the own character has appeared.
 			bool m_isHolding { false };

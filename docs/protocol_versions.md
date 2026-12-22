@@ -124,7 +124,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
-| 50 | 2026-12-22 | Direct node connection: realm->client `EnterNode`, node->client `NodeChallenge`, `NodeProof` and `NodeFarewell`, client->realm `NodeConnectionLost`, client->node `NodeProof`, client->both `KeepAlive`; `player_login_response::ConnectionLost`. Client and node speak the game protocol on a connection of their own, see [world-shards.md](world-shards.md) |
+| 50 | 2026-12-22 | Direct node connection: realm->client `EnterNode`, node->client `NodeChallenge`, `NodeProof` and `NodeFarewell`, client->realm `NodeConnectionLost`, client->node `NodeProof`, client->both `KeepAlive`; `player_login_response::ConnectionLost`; every shard of `GmShardListResult` ends with a uint8 for whether its node is reached directly. Client and node speak the game protocol on a connection of their own, see [world-shards.md](world-shards.md) |
 | 49 | 2026-12-21 | World shards: `PartyMemberStats` status flag `OtherShard`, `WorldNotice`, `GmShardList`, `GmShardGoto`, `GmShardListResult`, `LoginQueueStatus`, `LoginQueueReady`, `LeaveLoginQueue`; `game::unit_flags::Elite = 128` appended to the unit flags: clients show an elite badge on nameplates |
 | 48 | 2026-12-18 | `spell_cast_result::FailedNoPath` appended after `FailedEquippedItemRequirement` (server `SpellFailure` / cast result payloads): a charge has no path to its target, or only one more than 50% longer than the spell range |
 | 47 | 2026-12-18 | Client `SortInventory` (no payload) appended, proxied to the world node: stacks up and sorts backpack and bags. The existing client `SplitItem` (uint8 source bag, source slot, target bag, target slot, count) is now handled by the world node |

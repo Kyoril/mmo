@@ -152,11 +152,12 @@ Every persistent map runs in one or more shards. See [world-shards.md](world-sha
 
 Lists the shards of all persistent maps and the login queues. `state` is `creating`, `open` or
 `draining`, `players` counts the places taken, those held for players from the queue included.
+`direct` tells whether clients connect to the world node themselves or reach it through the realm.
 
 ```json
 {
   "shards": [
-    { "id": "0b9b1f3a-6a7e-4a52-9d3c-6f0e0d4b2a11", "map": 0, "node": 1, "state": "open", "players": 3, "languages": { "deDE": 3 } }
+    { "id": "0b9b1f3a-6a7e-4a52-9d3c-6f0e0d4b2a11", "map": 0, "node": 1, "state": "open", "players": 3, "direct": true, "languages": { "deDE": 3 } }
   ],
   "queues": [
     { "map": 0, "length": 12 }
@@ -244,7 +245,7 @@ SIGTERM (`docker stop`) and Ctrl+C run the same sequence without the countdown, 
 The Realm Server is part of the MMO's distributed architecture where:
 
 1. **Login Server** handles account authentication
-2. **Realm Server** manages character data, realm status, and acts as a proxy for world servers
+2. **Realm Server** manages character data, realm status, and hands players over to the world servers (or forwards their packets to nodes without a public address)
 3. **World Server** connects to the realm server to host actual gameplay and map instances
 
 This API allows administrators to monitor and control the realm server, which serves as a central hub for player characters and world server communication within the MMO infrastructure.

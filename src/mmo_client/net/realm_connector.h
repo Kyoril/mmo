@@ -5,7 +5,7 @@
 #include "mmo_client/realm_data.h"
 
 #include "login_queue_state.h"
-#include "game_protocol/game_connector.h"
+#include "game_protocol/player_connector.h"
 #include "auth_protocol/auth_protocol.h"
 #include "base/big_number.h"
 #include "base/signal.h"
@@ -29,7 +29,7 @@ namespace mmo
 
 	/// This class manages the connection to the current realm server if there is any.
 	class RealmConnector final
-		: public game::Connector
+		: public game::PlayerConnector
 		, public game::IConnectorListener
 	{
 	public:
@@ -131,6 +131,14 @@ namespace mmo
 		void connectionMalformedPacket() override;
 		PacketParseResult connectionPacketReceived(game::IncomingPacket &packet) override;
 		// ~ End IConnectorListener
+
+	protected:
+		// ~ Begin game::PlayerConnector
+		PacketParseResult HandlePlayerPacket(game::IncomingPacket& packet) override;
+		[[nodiscard]] bool HasOwnCharacter() const override;
+		// ~ End game::PlayerConnector
+
+	public:
 
 		/// Represents a smart-pointer like struct which manages a packet handler registration and automatically unregisters the packet handler when it goes out of scope.
 		///	This type can also be managed by a PacketHandlerHandleContainer to manage multiple packet handler registrations at once, which can be useful if you need to

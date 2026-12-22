@@ -340,6 +340,11 @@ namespace mmo
 				return ReleaseHeldPackets();
 			}
 
+			if (m_nodePortOverride != 0)
+			{
+				data.port = m_nodePortOverride;
+			}
+
 			m_isHolding = true;
 			const NodeKey ticketKey = DeriveTicketKey(m_ticketSessionKey, data.ticketId, data.characterId);
 			m_node = std::make_shared<NodeLink>(*this, std::move(data), ticketKey);

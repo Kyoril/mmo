@@ -92,6 +92,9 @@ namespace
 		NodeNonce nonce{};
 		bool isProven { false };
 		bool shouldLie { false };
+
+		/// Whether the test calls Challenge itself.
+		bool isHesitating { false };
 		uint64 lostTicket { 0 };
 
 		void Send(const uint16 opCode) const
@@ -188,7 +191,7 @@ namespace
 				if (!error)
 				{
 					peer.connection->startReceiving();
-					if (peer.ticketKey)
+					if (peer.ticketKey && !peer.isHesitating)
 					{
 						peer.Challenge();
 					}
@@ -301,11 +304,13 @@ TEST_CASE("On a direct route each packet goes to its own server", "[player_conne
 {
 	Fixture f;
 	Peer node;
+	node.isHesitating = true;
 	f.Announce(node);
 
 	// The node is not there yet: what is meant for it is dropped, as the realm would.
-	REQUIRE(f.Pump([&f]() { return f.player->IsDirect(); }));
+	REQUIRE(f.Pump([&]() { return f.player->IsDirect() && node.connection->IsConnected(); }));
 	f.SendFromPlayer(client_realm_packet::MoveStop);
+	node.Challenge();
 	REQUIRE(f.Pump([&f]() { return f.player->IsNodeConnected(); }));
 
 	f.SendFromPlayer(client_realm_packet::MoveHeartBeat);

@@ -21,8 +21,8 @@ namespace
 	{
 		game::ShardListData data;
 		data.own = Id("a0f63e46-9c4b-42d1-b1df-8bbf37e7e50c");
-		data.shards.push_back({ data.own, 0, "World 1", ShardState::Open, 12 });
-		data.shards.push_back({ Id("11111111-9c4b-42d1-b1df-8bbf37e7e50c"), 5, "World 2", ShardState::Draining, 0 });
+		data.shards.push_back({ data.own, 0, "World 1", ShardState::Open, 12, true });
+		data.shards.push_back({ Id("11111111-9c4b-42d1-b1df-8bbf37e7e50c"), 5, "World 2", ShardState::Draining, 0, false });
 		data.queues.push_back({ 0, 3 });
 		return data;
 	}
@@ -55,6 +55,8 @@ TEST_CASE("The shard list arrives as it was sent", "[shard_list]")
 	CHECK(received.shards[1].node == "World 2");
 	CHECK(received.shards[1].state == ShardState::Draining);
 	CHECK(received.shards[0].players == 12);
+	CHECK(received.shards[0].isDirect);
+	CHECK_FALSE(received.shards[1].isDirect);
 	REQUIRE(received.queues.size() == 1);
 	CHECK(received.queues[0].length == 3);
 }

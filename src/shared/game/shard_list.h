@@ -54,6 +54,8 @@ namespace mmo
 				String node;
 				ShardState state = ShardState::Creating;
 				uint32 players = 0;
+				/// Whether clients connect to the world node themselves instead of through the realm.
+				bool isDirect = false;
 			};
 
 			struct Queue
@@ -70,8 +72,8 @@ namespace mmo
 		};
 
 		/// Writes a GmShardListResult payload: own shard id, uint16 count, then per shard its id,
-		/// uint32 map, uint8-length node name, uint8 state and uint32 players, then uint16 count of
-		/// (uint32 map, uint32 queue length).
+		/// uint32 map, uint8-length node name, uint8 state, uint32 players and uint8 isDirect, then uint16 count
+		/// of (uint32 map, uint32 queue length).
 		inline io::Writer& operator<<(io::Writer& writer, const ShardListData& data)
 		{
 			using mmo::operator<<;
@@ -83,7 +85,8 @@ namespace mmo
 					<< io::write<uint32>(shard.mapId)
 					<< io::write_dynamic_range<uint8>(shard.node)
 					<< io::write<uint8>(static_cast<uint8>(shard.state))
-					<< io::write<uint32>(shard.players);
+					<< io::write<uint32>(shard.players)
+					<< io::write<uint8>(shard.isDirect ? 1 : 0);
 			}
 
 			writer << io::write<uint16>(static_cast<uint16>(data.queues.size()));
@@ -111,16 +114,19 @@ namespace mmo
 			{
 				ShardListData::Shard shard;
 				uint8 state = 0;
+				uint8 isDirect = 0;
 				if (!(reader
 					>> shard.id
 					>> io::read<uint32>(shard.mapId)
 					>> io::read_container<uint8>(shard.node)
 					>> io::read<uint8>(state)
-					>> io::read<uint32>(shard.players)))
+					>> io::read<uint32>(shard.players)
+					>> io::read<uint8>(isDirect)))
 				{
 					return reader;
 				}
 				shard.state = static_cast<ShardState>(state);
+				shard.isDirect = isDirect != 0;
 				data.shards.push_back(std::move(shard));
 			}
 

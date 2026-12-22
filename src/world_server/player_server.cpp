@@ -93,6 +93,8 @@ namespace mmo
 			}
 		}
 
+		void Flush() { m_connection->flush(); }
+
 		/// Lets time pass.
 		/// @returns false if the connection has to be given up.
 		bool Tick(const PlayerServerLimits& limits)
@@ -297,6 +299,14 @@ namespace mmo
 		if (const auto it = m_byCharacter.find(characterGuid); it != m_byCharacter.end())
 		{
 			it->second->Send(packet, flush);
+		}
+	}
+
+	void PlayerServer::Flush(const uint64 characterGuid)
+	{
+		if (const auto it = m_byCharacter.find(characterGuid); it != m_byCharacter.end())
+		{
+			it->second->Flush();
 		}
 	}
 

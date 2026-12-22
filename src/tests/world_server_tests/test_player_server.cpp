@@ -192,7 +192,7 @@ namespace
 			return client;
 		}
 
-		void SendToClient(const uint64 characterGuid, const uint16 opCode, const size_t bodySize = 0)
+		void SendToClient(const uint64 characterGuid, const uint16 opCode, const size_t bodySize = 0, const bool flush = true)
 		{
 			std::vector<char> buffer;
 			io::VectorSink sink(buffer);
@@ -200,7 +200,7 @@ namespace
 			packet.Start(opCode);
 			packet << io::write_range(std::vector<char>(bodySize, 'y'));
 			packet.Finish();
-			server.Send(characterGuid, buffer, true);
+			server.Send(characterGuid, buffer, flush);
 		}
 	};
 
@@ -232,6 +232,17 @@ TEST_CASE("Packets flow both ways after the proof", "[player_server]")
 	f.SendToClient(7, game::realm_client_packet::UpdateObject, 100000);
 	REQUIRE(f.Pump([&client]() { return client->received.size() == 2; }));
 	CHECK(client->received == std::vector<uint16>{ game::realm_client_packet::SpellGo, game::realm_client_packet::UpdateObject });
+}
+
+TEST_CASE("Packets sent without a flush arrive with the next flush", "[player_server]")
+{
+	Fixture f;
+	const auto client = f.Enter(7);
+	f.SendToClient(7, game::realm_client_packet::SpellGo, 0, false);
+	f.SendToClient(7, game::realm_client_packet::UpdateObject, 10, false);
+	f.server.Flush(7);
+	f.server.Flush(8);
+	REQUIRE(f.Pump([&client]() { return client->received.size() == 2; }));
 }
 
 TEST_CASE("A wrong proof ends the connection but not the ticket", "[player_server]")

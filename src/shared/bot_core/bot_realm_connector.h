@@ -5,7 +5,7 @@
 #include "bot_object_manager.h"
 #include "mmo_client/realm_data.h"
 
-#include "game_protocol/game_connector.h"
+#include "game_protocol/player_connector.h"
 #include "auth_protocol/auth_protocol.h"
 #include "base/big_number.h"
 #include "base/signal.h"
@@ -146,7 +146,7 @@ namespace mmo
 
 	/// Minimal realm connector variant that tolerates unknown packets and exposes the hooks needed for the bot.
 	class BotRealmConnector final
-		: public game::Connector
+		: public game::PlayerConnector
 		, public game::IConnectorListener
 	{
 	public:
@@ -375,7 +375,13 @@ namespace mmo
 		/// bot's movement yet; VerifyNewWorld waits for that, with where the transfer goes.
 		bool m_awaitingWorldSpawn { false };
 
-		/// LoginVerifyWorld arrived, so the realm forwards the bot's packets to the world node.
+		/// A world node asked for the time since the bot asked to enter, so the bot has been spawned.
+		bool m_isSpawned { false };
+
+		bool m_cutNodeOnTransfer { false };
+		bool m_logoutWhileEntering { false };
+
+		/// The bot is in the world: the realm confirmed the map and the world node spawned it.
 		bool m_worldEntryVerified { false };
 
 		/// A cutscene to skip once the world entry is verified; the intro of a new character is
@@ -1078,6 +1084,12 @@ namespace mmo
 		/// @brief Asks the realm to take the character out of the world, back to the character list.
 		void Logout();
 
+		/// Cuts the connection to the world node as soon as the next map change is announced.
+		void CutNodeOnTransfer() { m_cutNodeOnTransfer = true; }
+
+		/// Asks for the logout as soon as the realm confirmed the next login, before the character is there.
+		void LogoutWhileEntering() { m_logoutWhileEntering = true; }
+
 		/// @brief Sets the party's loot rules; the leader only.
 		/// @param method loot_method value.
 		void SetLootMethod(uint8 method, uint64 masterGuid, uint8 threshold);
@@ -1125,6 +1137,15 @@ namespace mmo
 		void EndCastRequest(uint32 spellId);
 
 		void connectionDataSent(size_t size) override;
+
+		// ~ Begin game::PlayerConnector
+		PacketParseResult HandlePlayerPacket(game::IncomingPacket& packet) override;
+		[[nodiscard]] bool HasOwnCharacter() const override { return GetSelf() != nullptr; }
+		void OnNodeDataSent(size_t size) override { m_bytesSent += size; }
+		// ~ End game::PlayerConnector
+
+		/// The bot's character is in the world and the world node takes its packets.
+		void EnterVerifiedWorld(const Vector3& position);
 
 		void RegisterWorldPacketHandlers();
 		BotUnit* GetSelfMutable();

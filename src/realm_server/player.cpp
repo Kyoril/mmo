@@ -4621,7 +4621,7 @@ namespace mmo
 		for (const ShardInfo& shard : m_shardService.GetDirectory().List())
 		{
 			const std::shared_ptr<World> node = m_worldManager.GetWorldById(shard.node);
-			list.shards.push_back({ shard.id, shard.mapId, node ? node->GetWorldName() : String(), shard.state, shard.players });
+			list.shards.push_back({ shard.id, shard.mapId, node ? node->GetWorldName() : String(), shard.state, shard.players, node && node->IsDirect() });
 		}
 		for (const auto& [mapId, length] : m_shardService.GetQueues())
 		{

@@ -102,6 +102,9 @@ namespace mmo
 		/// Sends a complete packet, header included. Dropped if the client is not connected.
 		void Send(uint64 characterGuid, const std::vector<char>& packet, bool flush);
 
+		/// Sends what Send has only collected so far.
+		void Flush(uint64 characterGuid);
+
 		/// Ends the connection of a character on purpose, after everything sent before has arrived.
 		void Farewell(uint64 characterGuid);
 

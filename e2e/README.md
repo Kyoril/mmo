@@ -296,7 +296,15 @@ character, like godmode)
 - `-- e2e-companions-gm: 0` gives the companions ordinary accounts. Game masters skip the login queue.
 - `-- e2e-stack: shards` runs the scenario on a stack with two world nodes (`e2e_up.ps1 -Shards`): two
   shards per map, the second one opened for the second player, and a world that is full with four
-  players per map. The runner runs these after all others and brings up the other stack in between.
+  players per map. Players connect to the first node themselves and reach the second one through the realm.
+  The runner runs these after all others and brings up the other stack in between.
+- `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
+  through the realm. On the normal stack the client connects to the world node itself.
+- `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` (at the next map change),
+  `SetNodePort(port)` (0 = the real one), `Relogin([whileEntering])`, `TryReconnect()` (false if the login is
+  refused) and `LastEnterWorldFailure()` test the connection to the world node, see the `node_*` scenarios.
+- `e2e_run.ps1 -RealmDelay <ms>` / `-NodeDelay <ms>` hold back what the clients receive on one of the two
+  connections. The suite has to be green either way: nothing may rely on an order between them.
 - Where a scenario leaves the character is shared state too: the next scenario of the
   same class starts there, and most scenarios port only relative to where they stand
   (`GM.Worldport(0, GetPosX(me) + 3, ...)`). A scenario that travels to another

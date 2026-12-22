@@ -554,6 +554,9 @@ namespace mmo
 
 		PacketParseResult OnTransferPending(game::IncomingPacket &packet);
 
+		/// Shows the loading screen and drops everything that belongs to the map the player leaves.
+		void LeaveCurrentWorld(uint32 newMapId);
+
 		PacketParseResult OnNewWorld(game::IncomingPacket &packet);
 
 		PacketParseResult OnGroupInvite(game::IncomingPacket &packet);
@@ -901,7 +904,6 @@ namespace mmo
 		std::unique_ptr<RaySceneQuery> m_rayQuery;
 
 		RealmConnector::PacketHandlerHandleContainer m_worldPacketHandlers;
-		RealmConnector::PacketHandlerHandleContainer m_worldChangeHandlers;
 
 		ActionBar &m_actionBar;
 		SpellCast &m_spellCast;

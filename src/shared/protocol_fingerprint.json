@@ -149,7 +149,7 @@
 	},
 	"game": {
 		"version": 50,
-		"fingerprint": "sha256:c1de966cb059af09be1f83d624a2fdd8af7c72042403b56dce25f9285d0b54c5",
+		"fingerprint": "sha256:d0250ad14a72bff7c00154ae7ac30c2e4cb0d2ed78e82c1a4c3a7bee1c16b138",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -159,7 +159,7 @@
 			"src/shared/game/movement_info.h": "sha256:559d3f97c539faeab789ea34b72e55a1414ddadb5283658d3e4fe8c9317e9736",
 			"src/shared/game/object_type_id.h": "sha256:df835a54a4e24472f60bf5d383bd31682ed6ab25bb2f6c45f759838c4d121faa",
 			"src/shared/game/pet_packets.h": "sha256:a615388196af85650ece73ad03a6c94a502643c0804acc767a1a486be38f49b4",
-			"src/shared/game/shard_list.h": "sha256:39ecceac2c890bd09f0a18659feefb5321bb487cd2cb2524533fe0829bc5b4ac",
+			"src/shared/game/shard_list.h": "sha256:4b14b9607ddf80708fdfbefacd11df719ab6eb0b04f83154e3324df39cad46a9",
 			"src/shared/game/trade_skill_data.h": "sha256:1bff308d1252a2e0a04b9ca4e54607fbcf381bb287497bdc71738bd93364afc5",
 			"src/shared/game_protocol/game_crypt.cpp": "sha256:0e29c28c573ee10abb08b313a9beaf1d1afd0f1064af07ad313ae69e6f32d9db",
 			"src/shared/game_protocol/game_crypt.h": "sha256:278f155eab32b2afb4bdbf5f2f1907c286458b355f86fa2e2c0563923c7a0e17",
