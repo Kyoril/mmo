@@ -55,11 +55,16 @@ on. Design: [the design document](superpowers/specs/2026-12-22-seamless-shard-ch
    gives it to the target node. Until it arrives there, **the realm owns the character**. Whatever has to reach it in that
    moment is kept and delivered afterwards (`ShardChange`, `src/realm_server/shard_change.h`).
 4. The target node sends the character first, then its surroundings, nearest first, then `ShardArrived`. The client reports where it
-   has walked to in the meantime, and the node checks that against the time that has passed.
+   has walked to in the meantime, and the node checks that against the time that has passed (two seconds at most).
 
 The client keeps terrain, camera, windows and its own character. Units and objects that stand still in both shards at the
 same place are exchanged unnoticed, everything else fades (`ShardCrossfade`, `src/shared/game_client/shard_crossfade.h`).
 If the character does not arrive within two seconds, the loading screen appears until it does.
+
+Measured on 2026-12-22, from the last packet of the old node to the character on the new one: 5 to 9 ms in the real client on
+an idle machine, 70 ms (median of 56 changes, 105 ms at most, no frame over 25 ms) in Haven with 22 other players and all
+servers on the same busy machine. Both nodes send without waiting for the client, so the distance to them hardly adds to the
+gap. A node that logs to a slow, busy disk does: single changes took up to 3.4 seconds there.
 
 Things to know when writing code:
 
