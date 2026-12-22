@@ -393,6 +393,37 @@ namespace mmo
 		virtual void DeleteCharacterPets(uint64 characterId) = 0;
 	};
 
+	/// What an account has learned from the tutorial.
+	struct TutorialAccountData
+	{
+		/// Whether hints are shown.
+		bool enabled = true;
+
+		/// Ids of the completed lessons.
+		std::vector<uint16> completedLessons;
+	};
+
+	/// Tutorial progress: the account_tutorial and account_tutorial_lessons tables. Every operation is
+	/// scoped to one account, so callers key them by its id.
+	struct ITutorialDatabase
+	{
+		virtual ~ITutorialDatabase() = default;
+
+		/// Loads the tutorial progress of an account. An account without any has the tutorial on and
+		/// nothing completed.
+		/// @returns Empty optional on error.
+		virtual std::optional<TutorialAccountData> LoadTutorial(uint64 accountId) = 0;
+
+		/// Switches the hints of an account on or off.
+		virtual void SetTutorialEnabled(uint64 accountId, bool enabled) = 0;
+
+		/// Stores that an account has completed a lesson. Harmless if it already has.
+		virtual void AddTutorialLesson(uint64 accountId, uint16 lessonId) = 0;
+
+		/// Forgets every completed lesson of an account and switches its hints on.
+		virtual void ResetTutorial(uint64 accountId) = 0;
+	};
+
 	// -------------------------------------------------------------------------
 	// Composite interface — still used by MySQLDatabase and legacy call sites
 	// that depend on a single database reference.
@@ -412,6 +443,7 @@ namespace mmo
 		, public IChatChannelDatabase
 		, public IMailDatabase
 		, public IPetDatabase
+		, public ITutorialDatabase
 	{
 		virtual ~IDatabase() override;
 	};
@@ -436,6 +468,7 @@ namespace mmo
 	using AsyncChatDatabase     = AsyncDatabaseT<IChatDatabase>;
 	using AsyncChatChannelDatabase = AsyncDatabaseT<IChatChannelDatabase>;
 	using AsyncPetDatabase      = AsyncDatabaseT<IPetDatabase>;
+	using AsyncTutorialDatabase = AsyncDatabaseT<ITutorialDatabase>;
 
 	typedef std::function<void()> Action;
 }

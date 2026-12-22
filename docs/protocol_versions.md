@@ -5,7 +5,7 @@ Two constants describe what a binary can say on the wire:
 | Constant | Defined in | Current |
 |---|---|---|
 | `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 15 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 51 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 52 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -124,6 +124,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 52 | 2026-12-22 | Tutorial progress per account: realm->client `TutorialState` (uint8 enabled, uint8 introQuestRewarded, container<uint16> uint16 lesson ids), client->realm `TutorialLessonCompleted` (uint16), `TutorialSetEnabled` (uint8) and `TutorialReset` (empty), all appended at the end; new subsystem `Tutorial` (4) |
 | 51 | 2026-12-22 | Name check on the character creation screen: client `CheckCharacterName` (container<uint8> name) and server `CharacterNameChecked` (name, uint8 `character_name_result`), both answered by the realm and appended at the end |
 | 50 | 2026-12-22 | Direct node connection: realm->client `EnterNode`, node->client `NodeChallenge`, `NodeProof` and `NodeFarewell`, client->realm `NodeConnectionLost`, client->node `NodeProof`, client->both `KeepAlive`; `player_login_response::ConnectionLost`; every shard of `GmShardListResult` ends with a uint8 for whether its node is reached directly. Client and node speak the game protocol on a connection of their own, see [world-shards.md](world-shards.md) |
 | 49 | 2026-12-21 | World shards: `PartyMemberStats` status flag `OtherShard`, `WorldNotice`, `GmShardList`, `GmShardGoto`, `GmShardListResult`, `LoginQueueStatus`, `LoginQueueReady`, `LeaveLoginQueue`; `game::unit_flags::Elite = 128` appended to the unit flags: clients show an elite badge on nameplates |

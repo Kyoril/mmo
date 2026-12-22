@@ -20,6 +20,12 @@ namespace mmo
 
     void Player::ClearDungeonBindingByInstanceId(InstanceId) {}
 
+    void Player::RegisterPacketHandler(uint16, PacketHandler&&) {}
+
+    void Player::ClearPacketHandler(uint16) {}
+
+    bool Player::IsSubsystemAvailable(game::Subsystem) const { return true; }
+
     // ---- World stubs ----
 
     void World::NotifyPlayerGroupChanged(uint64, uint64, uint8, uint8) {}
