@@ -70,6 +70,12 @@ namespace mmo
 			std::map<uint64, uint32> channelStarts;
 			std::set<uint64> channeling;
 
+			/// What to do when the character is between two shards, see OnNextSwitch.
+			std::string nextSwitchAction;
+
+			/// The answer to RequestMails.
+			std::vector<MailInfo> mails;
+
 			/// Whispers received, oldest first.
 			std::vector<std::string> whispers;
 
@@ -257,6 +263,111 @@ namespace mmo
 		void luaCutNodeConnection()
 		{
 			g_runtime->session->GetRealm().CutNodeConnection();
+		}
+
+		bool luaIsWaitingNodeConnected()
+		{
+			return g_runtime->session->GetRealm().IsWaitingNodeConnected();
+		}
+
+		void luaCutWaitingNode()
+		{
+			g_runtime->session->GetRealm().CutWaitingNodeConnection();
+		}
+
+		void luaSetWaitingNodeUnreachable(const bool isUnreachable)
+		{
+			constexpr uint16 closedPort = 1;
+			g_runtime->session->GetRealm().SetWaitingNodePortOverride(isUnreachable ? closedPort : 0);
+		}
+
+		void luaSetConnectionDelay(const uint32 realmMs, const uint32 nodeMs)
+		{
+			g_runtime->session->GetRealm().SetArtificialDelay(std::chrono::milliseconds(realmMs), std::chrono::milliseconds(nodeMs));
+		}
+
+		uint32 luaGetShardChanges()
+		{
+			return g_runtime->session->GetRealm().GetShardChangeCount();
+		}
+
+		uint32 luaGetLoadingScreens()
+		{
+			return g_runtime->session->GetRealm().GetLoadingScreenCount();
+		}
+
+		uint32 luaLastShardChangeMs()
+		{
+			return static_cast<uint32>(g_runtime->session->GetRealm().GetLastShardChangeMs());
+		}
+
+		float luaArrivalMaxVigor()
+		{
+			return g_runtime->session->GetRealm().GetArrivalMaxVigor();
+		}
+
+		/// Chooses what the character does the next time it is between two shards.
+		void luaOnNextSwitch(const std::string& action)
+		{
+			if (action != "logout" && action != "disconnect" && action != "leave_group" && action != "fall")
+			{
+				abortScenario(bot_exit_code::ScenarioFailed, "OnNextSwitch: unknown action " + action);
+			}
+			g_runtime->nextSwitchAction = action;
+		}
+
+		void runSwitchAction(ScenarioRuntime& runtime)
+		{
+			const std::string action = std::exchange(runtime.nextSwitchAction, {});
+			BotSession& session = *runtime.session;
+			runtime.transcript->Event("node_switched", { { "action", action } });
+			if (action == "logout")
+			{
+				session.GetRealm().Logout();
+			}
+			else if (action == "disconnect")
+			{
+				session.GetRealm().close();
+			}
+			else if (action == "leave_group")
+			{
+				session.GetRealm().LeaveParty();
+			}
+			else if (action == "fall")
+			{
+				const float height = session.GetContext().GetMovementInfo().position.y;
+				session.GetContext().Jump(height - 1.0f);
+			}
+		}
+
+		void luaUseObject(const std::string& guid)
+		{
+			g_runtime->session->GetRealm().UseObject(guidFromString(guid));
+		}
+
+		void luaSendMail(const std::string& recipient, const uint32 money)
+		{
+			g_runtime->session->GetRealm().SendMail(recipient, "Test", "", money);
+		}
+
+		void luaRequestMails()
+		{
+			g_runtime->mails.clear();
+			g_runtime->session->GetRealm().RequestMailList();
+		}
+
+		uint32 luaGetMailCount()
+		{
+			return static_cast<uint32>(g_runtime->mails.size());
+		}
+
+		void luaTakeMailMoney(const uint32 index)
+		{
+			if (index >= g_runtime->mails.size())
+			{
+				abortScenario(bot_exit_code::ScenarioFailed, "TakeMailMoney: there is no such mail");
+			}
+			g_runtime->session->GetRealm().MailTakeMoney(g_runtime->mails[index].mailId);
 		}
 
 		void luaCutNodeOnTransfer()
@@ -2535,6 +2646,20 @@ namespace mmo
 				luabind::def_lambda("IsNodeConnected", &luaIsNodeConnected),
 				luabind::def_lambda("CutNodeConnection", &luaCutNodeConnection),
 				luabind::def_lambda("CutNodeOnTransfer", &luaCutNodeOnTransfer),
+				luabind::def_lambda("IsWaitingNodeConnected", &luaIsWaitingNodeConnected),
+				luabind::def_lambda("CutWaitingNode", &luaCutWaitingNode),
+				luabind::def_lambda("SetWaitingNodeUnreachable", &luaSetWaitingNodeUnreachable),
+				luabind::def_lambda("SetConnectionDelay", &luaSetConnectionDelay),
+				luabind::def_lambda("GetShardChanges", &luaGetShardChanges),
+				luabind::def_lambda("GetLoadingScreens", &luaGetLoadingScreens),
+				luabind::def_lambda("LastShardChangeMs", &luaLastShardChangeMs),
+				luabind::def_lambda("ArrivalMaxVigor", &luaArrivalMaxVigor),
+				luabind::def_lambda("OnNextSwitch", &luaOnNextSwitch),
+				luabind::def_lambda("UseObject", &luaUseObject),
+				luabind::def_lambda("SendMail", &luaSendMail),
+				luabind::def_lambda("RequestMails", &luaRequestMails),
+				luabind::def_lambda("GetMailCount", &luaGetMailCount),
+				luabind::def_lambda("TakeMailMoney", &luaTakeMailMoney),
 				luabind::def_lambda("AcceptPartyOnTransfer", &luaAcceptPartyOnTransfer),
 				luabind::def_lambda("SetNodePort", &luaSetNodePort),
 				luabind::def_lambda("LastEnterWorldFailure", &luaLastEnterWorldFailure),
@@ -2911,6 +3036,9 @@ namespace mmo
 				// never cleared and is simply still being repeated".
 				transcript.Event("attack_swing_recovered", {});
 			}) };
+		const scoped_connection nodeSwitchRecorder { realm.NodeSwitched.connect([&runtime]() { runSwitchAction(runtime); }) };
+		const scoped_connection mailListRecorder { realm.MailListReceived.connect(
+			[&runtime](const std::vector<MailInfo>& mails) { runtime.mails = mails; }) };
 		const scoped_connection worldNoticeRecorder { realm.WorldNotice.connect(
 			[&transcript](const uint8 notice)
 			{

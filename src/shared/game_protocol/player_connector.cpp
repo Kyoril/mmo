@@ -120,7 +120,7 @@ namespace mmo
 					return OnHandshakePacket(packet);
 				}
 
-				if (m_owner->m_nodeDelay.delay.count() > 0)
+				if (m_owner->m_nodeDelay.delay.count() > 0 || !m_owner->m_nodeDelay.packets.empty())
 				{
 					m_owner->Delay(m_owner->m_nodeDelay, packet, strongThis, &PlayerConnector::ProcessNodePacket);
 					return PacketParseResult::Pass;
@@ -180,7 +180,7 @@ namespace mmo
 				m_isReady = false;
 				if (PlayerConnector* const owner = std::exchange(m_owner, nullptr))
 				{
-					owner->OnNodeLost(*this);
+					owner->OnNodeLost(strongThis);
 				}
 			}
 
@@ -295,7 +295,7 @@ namespace mmo
 		PacketParseResult PlayerConnector::ReceiveFromRealm(IncomingPacket& packet)
 		{
 			// The login itself is not delayed: it switches the cipher on between two packets.
-			if (m_isSessionActive && m_realmDelay.delay.count() > 0)
+			if (m_isSessionActive && (m_realmDelay.delay.count() > 0 || !m_realmDelay.packets.empty()))
 			{
 				Delay(m_realmDelay, packet, nullptr, &PlayerConnector::ProcessRealmPacket);
 				return PacketParseResult::Pass;
@@ -496,15 +496,23 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		void PlayerConnector::OnNodeLost(const NodeLink& link)
+		void PlayerConnector::OnNodeLost(const std::shared_ptr<NodeLink>& link)
 		{
-			if (m_node.get() != &link && m_waitingNode.get() != &link)
+			if (m_nodeDelay.packets.empty())
 			{
+				HandleNodeLoss(*link);
 				return;
 			}
 
-			// Its last packets may still wait for their artificial delay, the farewell among them.
-			DrainDelayed(m_nodeDelay, true, &PlayerConnector::ProcessNodePacket);
+			// Its last packets still wait for their artificial delay, the farewell perhaps among them.
+			StoredPacket stored;
+			stored.link = link;
+			stored.isLoss = true;
+			Append(m_nodeDelay, std::move(stored), &PlayerConnector::ProcessNodePacket);
+		}
+
+		void PlayerConnector::HandleNodeLoss(const NodeLink& link)
+		{
 			if (m_waitingNode.get() == &link)
 			{
 				// The character is not there. That node tells the realm.
@@ -621,6 +629,11 @@ namespace mmo
 			StoredPacket stored;
 			stored.data = PackPacket(packet);
 			stored.link = std::move(link);
+			Append(line, std::move(stored), process);
+		}
+
+		void PlayerConnector::Append(DelayLine& line, StoredPacket stored, PacketParseResult (PlayerConnector::*process)(IncomingPacket&))
+		{
 			stored.due = std::chrono::steady_clock::now() + line.delay;
 			line.packets.push_back(std::move(stored));
 			if (line.packets.size() == 1)
@@ -648,6 +661,12 @@ namespace mmo
 			{
 				const StoredPacket stored = std::move(line.packets.front());
 				line.packets.pop_front();
+				if (stored.isLoss)
+				{
+					HandleNodeLoss(*stored.link);
+					continue;
+				}
+
 				m_packetLink = stored.link;
 				if (Replay(stored, process) == PacketParseResult::Disconnect)
 				{

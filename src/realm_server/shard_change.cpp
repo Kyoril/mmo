@@ -2,6 +2,7 @@
 
 #include "shard_change.h"
 
+#include "auth_protocol/reservation_lifetime.h"
 #include "base/clock.h"
 
 namespace mmo

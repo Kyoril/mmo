@@ -110,6 +110,9 @@ namespace mmo
 				/// The node it came from, if it came from one.
 				std::shared_ptr<NodeLink> link;
 				std::chrono::steady_clock::time_point due;
+
+				/// Not a packet, but the end of the connection to the node.
+				bool isLoss { false };
 			};
 
 			/// Packets of one connection waiting for their artificial delay.
@@ -146,11 +149,15 @@ namespace mmo
 			PacketParseResult Replay(const StoredPacket& stored, PacketParseResult (PlayerConnector::*process)(IncomingPacket&));
 
 			void Delay(DelayLine& line, const IncomingPacket& packet, std::shared_ptr<NodeLink> link, PacketParseResult (PlayerConnector::*process)(IncomingPacket&));
+			void Append(DelayLine& line, StoredPacket stored, PacketParseResult (PlayerConnector::*process)(IncomingPacket&));
 			void ScheduleDelayed(DelayLine& line, PacketParseResult (PlayerConnector::*process)(IncomingPacket&));
 			void DrainDelayed(DelayLine& line, bool all, PacketParseResult (PlayerConnector::*process)(IncomingPacket&));
 
 			/// Called by the link when the connection to the node is gone.
-			void OnNodeLost(const NodeLink& link);
+			void OnNodeLost(const std::shared_ptr<NodeLink>& link);
+
+			/// The same, after everything the node had sent before.
+			void HandleNodeLoss(const NodeLink& link);
 
 			/// Closes the connections to the character's node and to the one the client waits at.
 			void CloseNodeLinks();

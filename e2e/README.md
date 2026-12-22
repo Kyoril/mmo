@@ -298,11 +298,20 @@ character, like godmode)
   shards per map, the second one opened for the second player, and a world that is full with four
   players per map. Players connect to the first node themselves and reach the second one through the realm.
   The runner runs these after all others and brings up the other stack in between.
+- `-- e2e-stack: direct` is the same with players connecting to both nodes themselves, which a change of the
+  shard without a loading screen needs, and a limit of five players. `-- e2e-stack: onenode` runs both shards on one node.
 - `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
   through the realm. On the normal stack the client connects to the world node itself.
 - `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` and `AcceptPartyOnTransfer()` (at the next map change),
   `SetNodePort(port)` (0 = the real one), `Relogin([whileEntering])`, `TryReconnect()` (false if the login is
   refused) and `LastEnterWorldFailure()` test the connection to the world node, see the `node_*` scenarios.
+- `GetShardChanges()`, `GetLoadingScreens()` and `LastShardChangeMs()` (from the word of the old node to the own
+  character of the new one) tell how the player got to another shard. `IsWaitingNodeConnected()`,
+  `CutWaitingNode()` and `SetWaitingNodeUnreachable(bool)` deal with the second connection, on which the client waits
+  at the new node. `OnNextSwitch("logout" | "disconnect" | "leave_group" | "fall")` does something at the moment of the
+  switch, `ArrivalMaxVigor()` tells how complete the character was at first sight, and `SetConnectionDelay(realmMs, nodeMs)` stretches such moments. `e2e/lib/seamless.lua` has what the
+  `seamless_*` scenarios share; load it with `dofile("e2e/lib/seamless.lua")`.
+- `UseObject(guid)`, `SendMail(recipient, money)`, `RequestMails()`, `GetMailCount()` and `TakeMailMoney(index)`.
 - `e2e_run.ps1 -RealmDelay <ms>` / `-NodeDelay <ms>` hold back what the clients receive on one of the two
   connections. The suite has to be green either way: nothing may rely on an order between them.
 - Where a scenario leaves the character is shared state too: the next scenario of the
@@ -333,6 +342,7 @@ tools/e2e/           e2e_up.ps1 / e2e_down.ps1 / e2e_run.ps1 / e2e_common.psm1
 src/e2e_client/      headless client (ported mmo_bot core) + Lua scenario engine
 e2e/scenarios/       committed test scenarios (*.lua)
 e2e/companions/      scripts of the extra players some scenarios ask for (*.lua)
+e2e/lib/             what several scenarios share
 e2e/runtime/         generated: configs, pids, logs, transcripts (gitignored)
 ```
 

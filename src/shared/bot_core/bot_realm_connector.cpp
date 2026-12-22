@@ -629,6 +629,7 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::UpdateObject, *this, &BotRealmConnector::OnUpdateObject);
 		RegisterPacketHandler(game::realm_client_packet::CompressedUpdateObject, *this, &BotRealmConnector::OnCompressedUpdateObject);
 		RegisterPacketHandler(game::realm_client_packet::DestroyObjects, *this, &BotRealmConnector::OnDestroyObjects);
+		RegisterPacketHandler(game::realm_client_packet::ShardArrived, *this, &BotRealmConnector::OnIgnoredPacket);
 		RegisterPacketHandler(game::realm_client_packet::DebugLineOfSightResult, *this, &BotRealmConnector::OnDebugLineOfSightResult);
 		RegisterPacketHandler(game::realm_client_packet::NameQueryResult, *this, &BotRealmConnector::OnNameQueryResult);
 		RegisterPacketHandler(game::realm_client_packet::ChatMessage, *this, &BotRealmConnector::OnChatMessage);
@@ -1170,11 +1171,46 @@ namespace mmo
 		}
 
 		ILOG("Transfer pending to map " << mapId << "...");
+		++m_loadingScreens;
 		if (std::exchange(m_cutNodeOnTransfer, false))
 		{
 			CutNodeConnection();
 		}
 		return PacketParseResult::Pass;
+	}
+
+	void BotRealmConnector::ForgetSurroundings()
+	{
+		m_objectManager.Clear();
+		m_spellZones.clear();
+		m_isAutoAttacking = false;
+		m_autoAttackTargetGuid = 0;
+	}
+
+	void BotRealmConnector::OnNodeSwitched()
+	{
+		ForgetSurroundings();
+		m_isChangingShard = true;
+		m_shardChangeStart = GetAsyncTimeMs();
+		NodeSwitched();
+	}
+
+	void BotRealmConnector::ReportShardArrival()
+	{
+		m_isChangingShard = false;
+		m_lastShardChangeMs = GetAsyncTimeMs() - m_shardChangeStart;
+		m_arrivalMaxVigor = GetSelf()->GetMaxVigor();
+		++m_shardChanges;
+		ILOG("Arrived in another shard after " << m_lastShardChangeMs << " ms");
+
+		MovementInfo info = m_liveMovement ? m_liveMovement() : m_movementInfo;
+		info.timestamp = GetAsyncTimeMs();
+		sendSinglePacket([&info](game::OutgoingPacket& packet)
+			{
+				packet.Start(game::client_realm_packet::ShardArrival);
+				packet << info;
+				packet.Finish();
+			});
 	}
 
 	PacketParseResult BotRealmConnector::OnNewWorld(game::IncomingPacket& packet)
@@ -1202,10 +1238,8 @@ namespace mmo
 		// Nothing the bot saw on the old map exists on the new one, and the new node spawns all of
 		// it afresh. Kept, the old units are targets the bot goes on swinging at, and the server
 		// answers each swing with "Failed to find target object".
-		m_objectManager.Clear();
-		m_spellZones.clear();
-		m_isAutoAttacking = false;
-		m_autoAttackTargetGuid = 0;
+		ForgetSurroundings();
+		m_isChangingShard = false;
 
 		m_awaitingWorldSpawn = true;
 		m_transferMapId = mapId;
@@ -1856,6 +1890,11 @@ namespace mmo
 				ELOG("Failed to parse object update #" << i << " (type: " << static_cast<int>(typeId) << ")");
 				return PacketParseResult::Disconnect;
 			}
+		}
+
+		if (m_isChangingShard && GetSelf())
+		{
+			ReportShardArrival();
 		}
 
 		return PacketParseResult::Pass;

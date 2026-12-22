@@ -77,8 +77,7 @@ namespace mmo
 			typename game::Protocol::OutgoingPacket packet(sink);
 			generator(packet);
 
-			// Send the proxy packet to the realm server
-			m_connector.SendProxyPacket(m_character->GetGuid(), packet.GetId(), packet.GetSize(), buffer, flush);
+			DeliverPacket(packet.GetId(), packet.GetSize(), buffer, flush);
 		}
 
 	public:
@@ -120,6 +119,9 @@ namespace mmo
 
 		/// @copydoc TileSubscriber::SendPacket
 		void SendPacket(game::Protocol::OutgoingPacket& packet, const std::vector<char>& buffer, bool flush = true) override;
+
+		/// Every packet to the client passes here.
+		void DeliverPacket(uint16 packetId, uint32 packetSize, const std::vector<char>& buffer, bool flush) const;
 
 		/// @brief Sends an object update body to the client. The body (object count + update blocks)
 		///        is sent as a plain UpdateObject packet, or - if it exceeds a size threshold - as a
@@ -1414,6 +1416,17 @@ namespace mmo
 		/// @brief Tracks the GUIDs of all objects currently spawned at this client.
 		/// Used to ASSERT that no object is spawned twice without an intermediate despawn.
 		std::unordered_set<uint64> m_spawnedGuids;
+
+		struct HeldPacket
+		{
+			uint16 id;
+			uint32 size;
+			std::vector<char> buffer;
+		};
+
+		/// Set while the character arrives from another shard and is not complete yet. The client must see
+		/// it with its final values first, and everything else after that.
+		mutable std::optional<std::vector<HeldPacket>> m_heldPackets;
 
 		/// @brief GUIDs of units the client knows (spawned) but which are currently hidden
 		/// from it due to stealth. Kept in client memory and toggled via UnitVisibilityList

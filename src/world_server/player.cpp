@@ -898,7 +898,18 @@ namespace mmo
 
 	void Player::SendPacket(game::Protocol::OutgoingPacket& packet, const std::vector<char>& buffer, bool flush)
 	{
-		m_connector.SendProxyPacket(m_character->GetGuid(), packet.GetId(), packet.GetSize(), buffer, flush);
+		DeliverPacket(packet.GetId(), packet.GetSize(), buffer, flush);
+	}
+
+	void Player::DeliverPacket(const uint16 packetId, const uint32 packetSize, const std::vector<char>& buffer, const bool flush) const
+	{
+		if (m_heldPackets)
+		{
+			m_heldPackets->push_back({ packetId, packetSize, buffer });
+			return;
+		}
+
+		m_connector.SendProxyPacket(m_character->GetGuid(), packetId, packetSize, buffer, flush);
 	}
 
 	void Player::SendObjectUpdate(const std::vector<char>& updateBody, const bool flush)
@@ -929,7 +940,7 @@ namespace mmo
 				packet.Sink().Write(reinterpret_cast<const char*>(compressed.data()), compressedSize);
 				packet.Finish();
 
-				m_connector.SendProxyPacket(m_character->GetGuid(), packet.GetId(), packet.GetSize(), buffer, flush);
+				DeliverPacket(packet.GetId(), packet.GetSize(), buffer, flush);
 				return;
 			}
 
@@ -941,7 +952,7 @@ namespace mmo
 		packet.Sink().Write(updateBody.data(), updateBody.size());
 		packet.Finish();
 
-		m_connector.SendProxyPacket(m_character->GetGuid(), packet.GetId(), packet.GetSize(), buffer, flush);
+		DeliverPacket(packet.GetId(), packet.GetSize(), buffer, flush);
 	}
 
 	void Player::HandleProxyPacket(game::client_realm_packet::Type opCode, std::vector<uint8>& buffer)
@@ -1783,7 +1794,14 @@ namespace mmo
 		objects.push_back(m_character.get());
 
 		// Notify player about spawned objects
-		NotifyObjectsSpawned(objects);
+		if (isShardChange)
+		{
+			m_heldPackets.emplace();
+		}
+		else
+		{
+			NotifyObjectsSpawned(objects);
+		}
 
 		VisibilityTile &tile = m_worldInstance->GetGrid().RequireTile(GetTileIndex());
 		tile.GetWatchers().add(this);
@@ -1911,11 +1929,16 @@ namespace mmo
 
 		if (isShardChange)
 		{
-			// The character was sent before its items and passive spells counted. The client has to
-			// know the final values before anything is drawn. Nobody else has been sent the
-			// character yet, so nobody misses these changes.
-			NotifyObjectsUpdated({ m_character.get() });
+			// Only now do its items and passive spells count. Nobody else has been sent the character
+			// yet, so nobody misses the changes.
+			const std::vector<HeldPacket> held = std::move(*m_heldPackets);
+			m_heldPackets.reset();
+			NotifyObjectsSpawned({ m_character.get() });
 			m_character->ClearFieldChanges();
+			for (const HeldPacket& packet : held)
+			{
+				DeliverPacket(packet.id, packet.size, packet.buffer, false);
+			}
 
 			SpawnSurroundings();
 			SendPacket([](game::OutgoingPacket& packet)
@@ -4924,7 +4947,8 @@ namespace mmo
 		m_worldInstance->GetUnitFinder().FindUnits(Circle(movement.position.x, movement.position.z, escortRange), [this, &state](GameUnitS& unit)
 		{
 			const auto* creature = dynamic_cast<const GameCreatureS*>(&unit);
-			state.escorting = creature && creature->GetFollowedUnit() == m_character;
+			state.escorting = creature && creature->GetFollowedUnit() == m_character &&
+				creature->GetOwnerGuid() != m_character->GetGuid();
 			return !state.escorting;
 		});
 		return state;

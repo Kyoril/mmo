@@ -5,6 +5,7 @@
 #include "prepared_characters.h"
 
 #include "auth_protocol/auth_protocol.h"
+#include "auth_protocol/reservation_lifetime.h"
 #include "base/typedefs.h"
 #include "game/game.h"
 

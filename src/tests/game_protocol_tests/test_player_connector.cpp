@@ -633,6 +633,28 @@ TEST_CASE("What the old node sent before the switch is still handled with a dela
 	CHECK(f.realm.lostTicket == 0);
 }
 
+TEST_CASE("The end of a connection is delayed like its packets", "[player_connector][shard_change]")
+{
+	// Otherwise the old node, which hangs up right after the switch, would undo the delay.
+	Fixture f;
+	Peer node, next;
+	const uint64 ticketId = f.PlayAndWait(node, next);
+	f.player->SetArtificialDelay(Milliseconds(0), Milliseconds(150));
+
+	node.SendTicket(realm_client_packet::SwitchNode, ticketId);
+	node.connection->close();
+	f.Wait(Milliseconds(70));
+	CHECK(f.player->switches == 0);
+	CHECK(f.realm.received.empty());
+
+	REQUIRE(f.Pump([&f]() { return f.player->switches == 1; }));
+	next.Send(SpawnOpCode);
+	f.Wait(Milliseconds(70));
+	CHECK_FALSE(f.player->hasCharacter);
+	REQUIRE(f.Pump([&f]() { return f.player->hasCharacter; }));
+	CHECK(f.realm.received.empty());
+}
+
 TEST_CASE("The waiting connection stays if the old one breaks", "[player_connector][shard_change]")
 {
 	Fixture f;
