@@ -187,6 +187,11 @@ namespace mmo
 		/// @param orderedGuids The account's character guids in the desired order.
 		virtual void SetCharacterOrder(uint64 accountId, std::vector<uint64> orderedGuids) = 0;
 
+		/// Checks whether a new character of an account could not get a name because it is taken. The name of
+		/// a deleted character stays reserved for its former account.
+		/// @returns nullopt if the database could not be asked.
+		virtual std::optional<bool> IsCharacterNameInUse(std::string characterName, uint64 accountId) = 0;
+
 		/// Creates a new character.
 		virtual std::optional<CharCreateResult> CreateCharacter(std::string characterName, uint64 accountId, uint32 map, uint32 level, uint32 hp, uint32 gender, uint32 race, uint32 characterClass, const Vector3& position, const Degree& orientation, std::vector<uint32> spellIds, uint32 mana, uint32 rage, uint32 energy, std::map<uint8, ActionButton> actionButtons, const AvatarConfiguration& configuration,
 			const std::vector<ItemData>& items) = 0;

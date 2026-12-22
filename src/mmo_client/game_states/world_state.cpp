@@ -2632,7 +2632,7 @@ namespace mmo
 		Console::RegisterCommand("revive", [this](const std::string &cmd, const std::string &args)
 								 { Command_Revive(cmd, args); }, ConsoleCommandCategory::Gm, "Revives the selected dead unit at its current position (or yourself if nothing is selected).");
 		Console::RegisterCommand("godmode", [this](const std::string &cmd, const std::string &args)
-								 { Command_Godmode(cmd, args); }, ConsoleCommandCategory::Gm, "Toggles damage immunity on your character. 'godmode' or 'godmode 1' enables it, 'godmode 0' disables it.");
+								 { Command_Godmode(cmd, args); }, ConsoleCommandCategory::Gm, "Toggles damage immunity on your character and lets it use every object, even locked or trigger-only ones. 'godmode' or 'godmode 1' enables it, 'godmode 0' disables it.");
 		Console::RegisterCommand("invis", [this](const std::string &cmd, const std::string &args)
 								 { Command_Invisible(cmd, args); }, ConsoleCommandCategory::Gm, "Makes your character invisible to everybody except game masters. Persists across map changes and relogs. 'invis' or 'invis 1' enables it, 'invis 0' disables it.");
 		Console::RegisterCommand("ghost", [this](const std::string &cmd, const std::string &args)

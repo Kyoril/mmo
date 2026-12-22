@@ -21,6 +21,12 @@ NEW_KEYS = [
 ]
 
 
+def setUpModule():
+    # Only a missing submodule skips; a single missing file is still a failure.
+    if not (CLIENT / "Interface").is_dir():
+        raise unittest.SkipTest("the data/client submodule is not checked out")
+
+
 def read(path):
     return path.read_text(encoding="utf-8-sig")
 

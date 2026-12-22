@@ -124,7 +124,8 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
-| 53 | 2026-12-22 | Critical ticks: `PeriodicAuraLog` carries a uint8 crit flag right after the uint32 aura type, for damage, heal and energize ticks (always 0 for energize). 51 and 52 belong to other branches |
+| 53 | 2026-12-22 | Critical ticks: `PeriodicAuraLog` carries a uint8 crit flag right after the uint32 aura type, for damage, heal and energize ticks (always 0 for energize). 52 belongs to another branch |
+| 51 | 2026-12-22 | Name check on the character creation screen: client `CheckCharacterName` (container<uint8> name) and server `CharacterNameChecked` (name, uint8 `character_name_result`), both answered by the realm and appended at the end |
 | 50 | 2026-12-22 | Direct node connection: realm->client `EnterNode`, node->client `NodeChallenge`, `NodeProof` and `NodeFarewell`, client->realm `NodeConnectionLost`, client->node `NodeProof`, client->both `KeepAlive`; `player_login_response::ConnectionLost`; every shard of `GmShardListResult` ends with a uint8 for whether its node is reached directly. Client and node speak the game protocol on a connection of their own, see [world-shards.md](world-shards.md) |
 | 49 | 2026-12-21 | World shards: `PartyMemberStats` status flag `OtherShard`, `WorldNotice`, `GmShardList`, `GmShardGoto`, `GmShardListResult`, `LoginQueueStatus`, `LoginQueueReady`, `LeaveLoginQueue`; `game::unit_flags::Elite = 128` appended to the unit flags: clients show an elite badge on nameplates |
 | 48 | 2026-12-18 | `spell_cast_result::FailedNoPath` appended after `FailedEquippedItemRequirement` (server `SpellFailure` / cast result payloads): a charge has no path to its target, or only one more than 50% longer than the spell range |

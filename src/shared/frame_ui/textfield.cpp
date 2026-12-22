@@ -12,6 +12,7 @@
 #include "log/default_log_levels.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <limits>
 
 
@@ -44,6 +45,8 @@ namespace mmo
 		m_propConnections += AddProperty("Masked", "false").Changed.connect(this, &TextField::OnMaskedPropChanged);
 		m_propConnections += AddProperty("AcceptsTab", "false").Changed.connect(this, &TextField::OnAcceptTabChanged);
 		m_propConnections += AddProperty("MultiLine", "false").Changed.connect(this, &TextField::OnMultiLinePropChanged);
+		m_propConnections += AddProperty("MaxLength", "0").Changed.connect(this, &TextField::OnMaxLengthPropChanged);
+		m_propConnections += AddProperty("AllowedCharacters", "").Changed.connect(this, &TextField::OnAllowedCharactersPropChanged);
 		m_propConnections += AddProperty("EnabledTextColor", "FFFFFFFF").Changed.connect(this, &TextField::OnEnabledTextColorChanged);
 		m_propConnections += AddProperty("DisabledTextColor", "FF808080").Changed.connect(this, &TextField::OnDisabledTextColorChanged);
 
@@ -72,6 +75,8 @@ namespace mmo
 		otherTextField->m_scrollOffset = m_scrollOffset;
 		otherTextField->m_parsedTextDirty = true;
 		otherTextField->m_multiLine = m_multiLine;
+		otherTextField->m_maxLength = m_maxLength;
+		otherTextField->m_allowedCharacters = m_allowedCharacters;
 		otherTextField->m_lineCacheDirty = true;
 	}
 
@@ -783,7 +788,11 @@ namespace mmo
 		// Convert the character to UTF-8 and insert it at the cursor position
 		std::string utf8Char;
 		utf8::append_codepoint(utf8Char, character);
-		
+		if (FilterInput(utf8Char).empty())
+		{
+			return;
+		}
+
 		// For simplicity and reliability, always append to the end when there's no markup
 		// This avoids complex text rebuilding issues
 		UpdateParsedText();
@@ -914,7 +923,42 @@ namespace mmo
 			return;
 		}
 
-		InsertTextAtCursor(filteredText);
+		InsertTextAtCursor(FilterInput(filteredText));
+	}
+
+	std::string TextField::FilterInput(const std::string& utf8Text)
+	{
+		std::size_t remaining = std::numeric_limits<std::size_t>::max();
+		if (m_maxLength > 0)
+		{
+			UpdateParsedText();
+			const std::size_t length = utf8::length(m_masked ? m_text : m_parsedText.plainText);
+			remaining = length < m_maxLength ? m_maxLength - length : 0;
+		}
+
+		std::string accepted;
+		for (std::size_t bytePos = 0; bytePos < utf8Text.size() && remaining > 0;)
+		{
+			const std::size_t startPos = bytePos;
+			utf8::next_codepoint(utf8Text, bytePos);
+			if (bytePos <= startPos)
+			{
+				++bytePos;
+				continue;
+			}
+
+			// UTF-8 never encodes one character inside of another, so searching the bytes is enough.
+			const std::string character = utf8Text.substr(startPos, bytePos - startPos);
+			if (!m_allowedCharacters.empty() && m_allowedCharacters.find(character) == std::string::npos)
+			{
+				continue;
+			}
+
+			accepted += character;
+			--remaining;
+		}
+
+		return accepted;
 	}
 
 	void TextField::InsertTextAtCursor(const std::string& utf8Text)
@@ -1252,6 +1296,16 @@ namespace mmo
 	void TextField::OnMultiLinePropChanged(const Property& property)
 	{
 		SetMultiLine(property.GetBoolValue());
+	}
+
+	void TextField::OnMaxLengthPropChanged(const Property& property)
+	{
+		SetMaxLength(static_cast<uint32>(std::max(0, std::atoi(property.GetValue().c_str()))));
+	}
+
+	void TextField::OnAllowedCharactersPropChanged(const Property& property)
+	{
+		SetAllowedCharacters(property.GetValue());
 	}
 
 	void TextField::OnEnabledTextColorChanged(const Property& property)

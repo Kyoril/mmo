@@ -310,7 +310,7 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "A weapon-bound buff restored on login 
 
 	world->AddGameObject(*player);
 
-	CHECK(RunUntil([&] { return !player->HasAuraSpell(SpearBuffId); }, std::chrono::milliseconds(500)));
+	CHECK(RunUntil([&] { return !player->HasAuraSpell(SpearBuffId); }));
 }
 
 TEST_CASE_METHOD(WeaponBoundAuraFixture, "Learning the weapon proficiency resumes a suspended weapon-bound passive", "[weapon_req]")
@@ -326,7 +326,7 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "Learning the weapon proficiency resume
 
 	player->AddProficiency(weapon_tests::SpearProficiency);
 
-	CHECK(RunUntil([&] { return passive->IsApplied(); }, std::chrono::milliseconds(500)));
+	CHECK(RunUntil([&] { return passive->IsApplied(); }));
 }
 
 TEST_CASE_METHOD(WeaponBoundAuraFixture, "A suspended weapon-bound proc talent does not proc", "[weapon_req]")
@@ -338,7 +338,7 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "A suspended weapon-bound proc talent d
 		const auto player = SpawnArmedPlayer(*spearA);
 		player->AddSpell(SpearProcPassiveId);
 		player->TriggerProcEvent(spell_proc_flags::DoneMeleeAutoAttack, creature.get(), 10, spell_proc_flags_ex::NormalHit);
-		CHECK(RunUntil([&] { return player->HasAuraSpell(ProcBuffId); }, std::chrono::milliseconds(500)));
+		CHECK(RunUntil([&] { return player->HasAuraSpell(ProcBuffId); }));
 	}
 
 	SECTION("with a two-handed sword the talent is suspended")
@@ -374,7 +374,7 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "Weapon-slot stat changes arm the defer
 	weapon_tests::Equip(*player, project, *sword, player_equipment_slots::Mainhand);
 	CHECK(player->HasAuraSpell(SpearBuffId));
 
-	CHECK(RunUntil([&] { return !player->HasAuraSpell(SpearBuffId); }, std::chrono::milliseconds(500)));
+	CHECK(RunUntil([&] { return !player->HasAuraSpell(SpearBuffId); }));
 }
 
 TEST_CASE_METHOD(WeaponBoundAuraFixture, "Momentum-style stacking refreshes duration at max stacks", "[weapon_req]")
@@ -412,7 +412,7 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "A broken weapon removes weapon-bound a
 
 	BreakMainhand(*player);
 
-	CHECK(RunUntil([&] { return !player->HasAuraSpell(SpearBuffId); }, std::chrono::milliseconds(500)));
+	CHECK(RunUntil([&] { return !player->HasAuraSpell(SpearBuffId); }));
 	CHECK(FindAura(*player, SpearPassiveId) == passive);
 	CHECK_FALSE(passive->IsApplied());
 }
@@ -425,11 +425,11 @@ TEST_CASE_METHOD(WeaponBoundAuraFixture, "Repairing a broken weapon restores wea
 	REQUIRE(passive);
 
 	BreakMainhand(*player);
-	REQUIRE(RunUntil([&] { return !passive->IsApplied(); }, std::chrono::milliseconds(500)));
+	REQUIRE(RunUntil([&] { return !passive->IsApplied(); }));
 	REQUIRE_FALSE(player->MeetsWeaponRequirement(*project.spells.getById(SpearPassiveId)));
 
 	player->GetInventory().RepairItem(MainhandSlot());
 
-	CHECK(RunUntil([&] { return passive->IsApplied(); }, std::chrono::milliseconds(500)));
+	CHECK(RunUntil([&] { return passive->IsApplied(); }));
 	CHECK(player->MeetsWeaponRequirement(*project.spells.getById(SpearPassiveId)));
 }

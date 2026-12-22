@@ -213,6 +213,7 @@ namespace mmo
 				{ "KeepAlive", PacketTarget::Connection, gm_level::Player },
 				{ "NodeConnectionLost", PacketTarget::Realm, gm_level::Player },
 				{ "NodeProof", PacketTarget::Connection, gm_level::Player },
+				{ "CheckCharacterName", PacketTarget::Realm, gm_level::Player },
 			};
 
 			static_assert(std::size(clientOpcodes) == client_realm_packet::Count_, "Every client opcode needs an entry here");

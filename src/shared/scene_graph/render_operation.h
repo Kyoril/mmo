@@ -31,6 +31,7 @@ namespace mmo
 			vertexConstantBuffers.clear();
 			pixelConstantBuffers.clear();
 			instanceBuffer = nullptr;
+			instanceStart = 0;
 			instanceCount = 0;
 			mirrored = false;
 		}
@@ -54,6 +55,9 @@ namespace mmo
 
 		/// @brief Instance buffer for GPU instancing. If non-null, enables instanced rendering.
 		VertexBuffer* instanceBuffer{ nullptr };
+
+		/// @brief Index of the first instance to read from instanceBuffer.
+		uint32 instanceStart{ 0 };
 
 		/// @brief Number of instances to render when instanceBuffer is set.
 		uint32 instanceCount{ 0 };

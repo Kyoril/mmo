@@ -32,6 +32,9 @@ namespace mmo
 			None = 0x00,
 			/// Object can be interacted with by this player.
 			Interactable = 0x01,
+			/// The player may use the object directly with a UseObject packet, whatever lock it has and
+			/// without an open spell. Set for game masters in godmode.
+			DirectUse = 0x02,
 		};
 	}
 }

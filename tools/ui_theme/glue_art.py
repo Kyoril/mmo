@@ -99,7 +99,7 @@ def dot(size=64):
     save("Dot", white_mask(mask.resize((size, size), Image.Resampling.LANCZOS)))
 
 
-def plus(size=64, line=5, arm=20):
+def plus(name, size=64, line=5, arm=20, vertical=True):
     big = size * SUPERSAMPLE
     mask = Image.new("L", (big, big), 0)
     draw = ImageDraw.Draw(mask)
@@ -107,8 +107,9 @@ def plus(size=64, line=5, arm=20):
     half = line * SUPERSAMPLE / 2
     reach = arm * SUPERSAMPLE
     draw.rectangle((c - reach, c - half, c + reach, c + half), fill=255)
-    draw.rectangle((c - half, c - reach, c + half, c + reach), fill=255)
-    save("Plus", white_mask(mask.resize((size, size), Image.Resampling.LANCZOS)))
+    if vertical:
+        draw.rectangle((c - half, c - reach, c + half, c + reach), fill=255)
+    save(name, white_mask(mask.resize((size, size), Image.Resampling.LANCZOS)))
 
 
 def chevron(name, size=64, line=5, flip=False, rotate=0):
@@ -156,7 +157,8 @@ def main():
     fades()
     glow()
     dot()
-    plus()
+    plus("Plus")
+    plus("Minus", vertical=False)
     chevron("ChevronRight")
     chevron("ChevronLeft", flip=True)
     chevron("ChevronUp", rotate=90)

@@ -801,19 +801,7 @@ namespace mmo
 						continue;
 					}
 
-					// Using an object may take it out of the world (a quest object is consumed by its
-					// use), so it is kept alive across the call and asked beforehand what it needs.
-					const std::shared_ptr<GameObjectS> keepAlive = targetObject->shared_from_this();
-					auto* worldObj = static_cast<GameWorldObjectS*>(targetObject);
-					const uint32 postUnlockLockType = worldObj->GetPostUnlockLockType();
-
-					worldObj->Use(*playerCaster);
-
-					// One-time door unlock: if data[1] is set, change the active lock type
-					if (postUnlockLockType != 0 && worldObj->GetWorldInstance() != nullptr)
-					{
-						worldObj->Set<uint32>(object_fields::LockEntry, postUnlockLockType);
-					}
+					targetObject->AsObject().UseUnlocked(*playerCaster);
 				}
 			}
 		}

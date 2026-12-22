@@ -30,6 +30,7 @@ namespace mmo
 	{
 		LUABIND_MODULE(lua,
 			luabind::def_lambda("CreateCharacter", [this](const String& name) { CreateCharacter(name); }),
+			luabind::def_lambda("CheckCharacterName", [this](const String& name) { m_realmConnector.CheckCharacterName(name); }),
 			luabind::def_lambda("SetCharCustomizeFrame", [this](Frame* frame) { SetCharacterCreationFrame(frame); }),
 			luabind::def_lambda("SetCharacterClass", [this](int32 classId) { SetSelectedClass(classId); }),
 			luabind::def_lambda("SetCharacterGender", [this](int32 genderId) { SetSelectedGender(genderId); }),
