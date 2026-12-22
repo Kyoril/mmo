@@ -11,7 +11,7 @@
 local FOREST_BANDIT = 37
 local BANDIT_MAGE = 39
 local CAMP = { x = -101.0, y = 5.5, z = 137.0, points = 19 }
-local COMPANIONS = { "Crowda", "Crowdb", "Crowdc", "Crowdd", "Crowde" }
+local COMPANIONS = { "Crowddra", "Crowddrb", "Crowddrc", "Crowddrd", "Crowddre" }
 local KILLS = 3
 
 local function aliveBandits()
