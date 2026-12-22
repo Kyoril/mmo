@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <vector>
@@ -318,6 +319,39 @@ namespace mmo
 				const float nDotL = std::max((nx * lx + ny * ly + nz * lz) / length, 0.0f);
 				const float factor = (ambient + diffuse * nDotL) / (ambient + diffuse * ly);
 				return std::clamp(factor, 0.45f, 1.3f);
+			}
+
+			/// @brief The vertex shading a whole page was filled with, as opposed to shading painted on it.
+			///
+			/// @remark Some areas were authored on a grey fill, which halves the brightness of every page
+			///			in them. On the map that shows as a hard-edged dark block, so the bake divides the
+			///			terrain by this and keeps only what was painted on top.
+			/// @param colors Packed vertex colours of the page (0xAARRGGBB).
+			/// @return The colour which nearly all vertices share, or white when there is no such fill.
+			inline Rgb BaseShade(std::vector<uint32> colors)
+			{
+				constexpr Rgb white{ 1.0f, 1.0f, 1.0f };
+				if (colors.empty())
+				{
+					return white;
+				}
+
+				// A colour held by most of the vertices is always the median one.
+				const auto middle = colors.begin() + static_cast<std::ptrdiff_t>(colors.size() / 2);
+				std::nth_element(colors.begin(), middle, colors.end());
+				const uint32 fill = *middle;
+				const auto count = std::count(colors.begin(), colors.end(), fill);
+				if (static_cast<double>(count) < static_cast<double>(colors.size()) * 0.8)
+				{
+					return white;
+				}
+
+				// Never brighten by more than four times: a black page is meant to be black.
+				const auto channel = [fill](const uint32 shift)
+				{
+					return std::max(static_cast<float>((fill >> shift) & 0xffu) / 255.0f, 0.25f);
+				};
+				return Rgb{ channel(16), channel(8), channel(0) };
 			}
 
 			/// @brief The water-quad grid coordinate (0..127 per page axis) of a quad as mask lookup input.

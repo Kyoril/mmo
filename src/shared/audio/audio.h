@@ -112,6 +112,12 @@ namespace mmo
 		/// InvalidChannel.
 		virtual void PlaySound3D(SoundIndex sound, ChannelIndex *channelIndex, const Vector3& position, float minDistance, float maxDistance, float priority = 1.0f, SoundCategory category = SoundCategory::SoundEffects) = 0;
 		virtual void StopSound(ChannelIndex *channelIndex) = 0;
+		/// @brief Fades a playing channel, on top of its own volume.
+		/// @details The mixer runs the fade by itself, so it stays smooth while the calling thread is busy, for
+		///	         example while a world is loading. A new fade replaces one that is still running.
+		/// @param from, to Volume factors [0, 1] at the start and the end of the fade.
+		/// @param stopWhenDone Whether the channel stops at the end of the fade.
+		virtual void FadeChannel(ChannelIndex /*channelIndex*/, float /*from*/, float /*to*/, float /*seconds*/, bool /*stopWhenDone*/) {}
 		virtual void StopAllSounds() = 0;
 		virtual SoundIndex FindSound(const String& fileName, SoundType type) = 0;
 		virtual void Set3DMinMaxDistance(ChannelIndex channelIndex, float minDistance, float maxDistance) = 0;

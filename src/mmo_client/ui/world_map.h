@@ -70,6 +70,10 @@ namespace mmo
 		/// @brief The render texture the map is drawn into (recreated when the size changes).
 		[[nodiscard]] const RenderTexturePtr& GetTexture() const { return m_renderTexture; }
 
+		/// @brief The zone at a world position according to the baked map, known before any terrain is loaded.
+		/// @return The zone id, 0 if there is none or the map has no baked world map.
+		[[nodiscard]] uint32 GetZoneAt(const Vector3& position) const { return m_hasMap ? m_info.GetZoneAt(position.x, position.z) : 0; }
+
 		/// @brief Whether the current map has a baked world map.
 		[[nodiscard]] bool HasMap() const { return m_hasMap; }
 
@@ -87,7 +91,12 @@ namespace mmo
 		void OnMouseWheel(int32 delta);
 		void OnMouseLeave();
 
-		/// @brief Centres the view on the player at a regional zoom.
+		/// @brief The map window was opened: shows the player's surroundings, or keeps the zoom the player
+		///        chose themself since (centred on their new position).
+		void OnOpened();
+
+		/// @brief Shows the player and, if there is one nearby, the closest quest area. Forgets a zoom chosen
+		///        by hand.
 		void CenterOnPlayer(bool animate);
 
 		/// @brief Shows the whole map.
@@ -178,6 +187,10 @@ namespace mmo
 		world_map::View m_target;
 		bool m_viewInitialized = false;
 
+		/// @brief Whether the current zoom was chosen by the player (wheel, buttons, clicks) and is kept when
+		///        the map is opened again.
+		bool m_zoomChosen = false;
+
 		/// @brief Zoom anchor: while easing a wheel zoom, this world point stays under the cursor.
 		bool m_hasZoomAnchor = false;
 		double m_anchorWorldX = 0.0;
@@ -208,6 +221,9 @@ namespace mmo
 		/// @brief Smallest on-screen radius of a quest area, in pixels before text scaling, so an area stays
 		///        visible on a zoomed-out map.
 		static constexpr float s_minQuestAreaPixels = 9.0f;
+
+		/// @brief Half the edge length of the player's arrow, in pixels before text scaling.
+		static constexpr float s_playerArrowPixels = 30.0f;
 
 		std::map<uint64, CachedTile> m_tiles;
 		std::map<uint64, bool> m_missingTiles;

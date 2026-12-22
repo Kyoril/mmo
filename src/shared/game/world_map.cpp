@@ -206,6 +206,101 @@ namespace mmo
 			std::stable_sort(zones.begin(), zones.end(), [](const ZoneInfo& a, const ZoneInfo& b) { return a.cellCount > b.cellCount; });
 		}
 
+		void WorldMapInfo::RemoveOpenSeaPages()
+		{
+			const auto isZoneless = [this](const uint32 pageX, const uint32 pageZ)
+			{
+				for (uint32 z = 0; z < CellsPerPage; ++z)
+				{
+					for (uint32 x = 0; x < CellsPerPage; ++x)
+					{
+						if (GetCell(static_cast<int64>(pageX) * CellsPerPage + x, static_cast<int64>(pageZ) * CellsPerPage + z) != 0)
+						{
+							return false;
+						}
+					}
+				}
+
+				return true;
+			};
+
+			// A map without any zones has nothing to tell sea from land by
+			if (std::all_of(m_cells.begin(), m_cells.end(), [](const uint32 zoneId) { return zoneId == 0; }))
+			{
+				return;
+			}
+
+			// Peel zoneless pages off the rim until none is left there
+			std::vector<bool> remaining = pages;
+			bool changed = true;
+			while (changed)
+			{
+				changed = false;
+				for (int32 z = 0; z < static_cast<int32>(MaxPages); ++z)
+				{
+					for (int32 x = 0; x < static_cast<int32>(MaxPages); ++x)
+					{
+						const auto isOutside = [&remaining](const int32 px, const int32 pz)
+						{
+							return px < 0 || pz < 0 || px >= static_cast<int32>(MaxPages) || pz >= static_cast<int32>(MaxPages) ||
+								!remaining[static_cast<size_t>(pz) * MaxPages + px];
+						};
+
+						const auto touchesOutside = [&isOutside](const int32 px, const int32 pz)
+						{
+							for (int32 dz = -1; dz <= 1; ++dz)
+							{
+								for (int32 dx = -1; dx <= 1; ++dx)
+								{
+									if ((dx != 0 || dz != 0) && isOutside(px + dx, pz + dz))
+									{
+										return true;
+									}
+								}
+							}
+
+							return false;
+						};
+
+						const size_t index = static_cast<size_t>(z) * MaxPages + x;
+						if (remaining[index] && touchesOutside(x, z) && isZoneless(x, z))
+						{
+							remaining[index] = false;
+							changed = true;
+						}
+					}
+				}
+			}
+
+			// Shrink the page rectangle, carrying the cells over
+			const WorldMapInfo old = *this;
+			pages = std::move(remaining);
+			minPageX = minPageZ = MaxPages;
+			maxPageX = maxPageZ = 0;
+			for (uint32 z = 0; z < MaxPages; ++z)
+			{
+				for (uint32 x = 0; x < MaxPages; ++x)
+				{
+					if (pages[z * MaxPages + x])
+					{
+						minPageX = std::min(minPageX, x);
+						minPageZ = std::min(minPageZ, z);
+						maxPageX = std::max(maxPageX, x);
+						maxPageZ = std::max(maxPageZ, z);
+					}
+				}
+			}
+
+			ResetCells();
+			for (uint32 z = minPageZ * CellsPerPage; z < (maxPageZ + 1) * CellsPerPage; ++z)
+			{
+				for (uint32 x = minPageX * CellsPerPage; x < (maxPageX + 1) * CellsPerPage; ++x)
+				{
+					SetCell(x, z, old.GetCell(x, z));
+				}
+			}
+		}
+
 		bool WorldMapInfo::HasArtTile(const uint32 level, const uint32 x, const uint32 z) const
 		{
 			const uint32 span = 1u << level;
@@ -426,6 +521,88 @@ namespace mmo
 
 			clampAxis(view.centerX, mapBounds.minX, mapBounds.maxX, view.width * view.unitsPerPixel * 0.5);
 			clampAxis(view.centerZ, mapBounds.minZ, mapBounds.maxZ, view.height * view.unitsPerPixel * 0.5);
+		}
+
+		View GetLocalView(const View& view, const double playerX, const double playerZ, const std::vector<MapCircle>& areas)
+		{
+			// Room to breathe around what is framed, so nothing sits on the edge of the window
+			constexpr double margin = 1.4;
+			constexpr double playerRadius = 40.0;
+
+			const auto distanceTo = [&](const MapCircle& area)
+			{
+				return std::hypot(area.x - playerX, area.z - playerZ) - area.radius;
+			};
+
+			std::vector<MapCircle> sorted = areas;
+			std::stable_sort(sorted.begin(), sorted.end(), [&](const MapCircle& a, const MapCircle& b) { return distanceTo(a) < distanceTo(b); });
+
+			const double viewHeight = std::max(view.height, 1.0);
+			WorldRect rect{ playerX - playerRadius, playerZ - playerRadius, playerX + playerRadius, playerZ + playerRadius };
+			bool framed = false;
+			for (const MapCircle& area : sorted)
+			{
+				const WorldRect extended{
+					std::min(rect.minX, area.x - area.radius), std::min(rect.minZ, area.z - area.radius),
+					std::max(rect.maxX, area.x + area.radius), std::max(rect.maxZ, area.z + area.radius) };
+
+				// The closest area may push the view out further than the ones that merely join it
+				const double limit = framed ? LocalViewHeight : MaxLocalViewHeight;
+				if (view.FitUnitsPerPixel(extended, margin) * viewHeight > limit)
+				{
+					break;
+				}
+
+				rect = extended;
+				framed = true;
+			}
+
+			View result = view;
+			if (framed)
+			{
+				result.centerX = rect.CenterX();
+				result.centerZ = rect.CenterZ();
+				result.unitsPerPixel = std::max(view.FitUnitsPerPixel(rect, margin), MinLocalViewHeight / viewHeight);
+			}
+			else
+			{
+				result.centerX = playerX;
+				result.centerZ = playerZ;
+				result.unitsPerPixel = LocalViewHeight / viewHeight;
+			}
+			return result;
+		}
+
+		std::optional<double> FindLabelShift(const ScreenRect& label, const std::vector<ScreenRect>& markers, const std::vector<ScreenRect>& labels, const double viewHeight)
+		{
+			const auto fits = [&](const double shift)
+			{
+				const ScreenRect moved{ label.left, label.top + shift, label.right, label.bottom + shift };
+				const auto overlaps = [&moved](const ScreenRect& other) { return moved.Overlaps(other); };
+				return moved.top >= 0.0 && moved.bottom <= viewHeight &&
+					std::none_of(markers.begin(), markers.end(), overlaps) &&
+					std::none_of(labels.begin(), labels.end(), overlaps);
+			};
+
+			if (fits(0.0))
+			{
+				return 0.0;
+			}
+
+			// Just above or just below one of the markers
+			std::optional<double> best;
+			for (const ScreenRect& marker : markers)
+			{
+				for (const double shift : { marker.top - label.bottom, marker.bottom - label.top })
+				{
+					if ((!best || std::abs(shift) < std::abs(*best)) && fits(shift))
+					{
+						best = shift;
+					}
+				}
+			}
+
+			return best;
 		}
 
 		bool ClampToCircle(float& dx, float& dz, const float radius)

@@ -28,6 +28,12 @@ namespace mmo
 		/// @param tips The tip table; must outlive the loading screen (or be replaced before it dies).
 		static void SetTips(const proto_client::LoadingTips* tips);
 
+		/// @brief Announces the character about to enter the world, for the tip of the next Show().
+		/// @details Low level characters get a starter tip instead of a general one. Applies to one loading
+		///          screen only: later ones (teleports, other maps) show the general tips again.
+		/// @param level The character's level, 0 for none.
+		static void SetEnteringCharacterLevel(uint32 level);
+
 		static void Paint();
 
 		/// @brief Shows the loading screen. When it was hidden, the progress restarts at zero and a new tip is picked.
