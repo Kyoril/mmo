@@ -59,6 +59,18 @@ QUESTS = {
 	57: (set(), {OSRIC}, 10, 0, 900, 800, [("creature", GRAVEWARDEN, 6)]),
 	58: (set(), {OSRIC}, 10, 57, 1200, 1500, [("creature", OSWIN, 1), ("creature", MERETH, 1)]),
 }
+# The abbey bell: sound 263 in the west front's tower. Every evening it strikes a minute late and once too often.
+LATE_BELLS = {222: 20, 223: 21, 224: 22, 225: 23, 226: 24}
+ONCE_FOR_VEYR = 227
+ON_HOUR, ON_QUEST_REWARD = 27, 28
+SAY, DELAY, PLAY_SOUND = 1, 7, 38
+TARGET_NONE, TARGET_OWNER = 0, 1
+
+
+def bell(strokes):
+	return (PLAY_SOUND, TARGET_NONE, [263, 140, 49, 345, 230, strokes, 3500])
+
+
 GROUP_QUESTS = (124, 134, 59, 60, 61, 62)
 DAILIES = (60, 61, 62)
 REWRITTEN = (125, 126, 127, 133, 134, 59, 60, 61, 62)
@@ -213,6 +225,31 @@ class HollowChoirDataTest(unittest.TestCase):
 			with self.subTest(spawn=spawn.name):
 				to_door = math.atan2(-(PORTAL[1] - spawn.positionz), PORTAL[0] - spawn.positionx)
 				self.assertAlmostEqual(0.0, math.remainder(spawn.rotation - to_door, math.tau), delta=0.1)
+
+	def actions(self, trigger):
+		return [(action.action, action.target, list(action.data)) for action in trigger.actions]
+
+	def test_bell(self):
+		for trigger_id, hour in LATE_BELLS.items():
+			with self.subTest(hour=hour):
+				self.assertIn(trigger_id, self.triggers)
+				trigger = self.triggers[trigger_id]
+				self.assertEqual(f"Hollow Choir - Late Bell {hour}", trigger.name)
+				self.assertEqual([(ON_HOUR, [hour])], [(event.type, list(event.data)) for event in trigger.newevents])
+				self.assertEqual([(DELAY, TARGET_NONE, [60000]), bell(hour - 12 + 1)], self.actions(trigger))
+				self.assertEqual(1, list(self.maps[0].instance_triggers).count(trigger_id))
+
+	def test_edwin_after_veyr(self):
+		self.assertEqual([ONCE_FOR_VEYR], list(self.units[EDWIN].triggers))
+		trigger = self.triggers[ONCE_FOR_VEYR]
+		self.assertEqual([(ON_QUEST_REWARD, [59])], [(event.type, list(event.data)) for event in trigger.newevents])
+		self.assertEqual([(DELAY, TARGET_NONE, [2000]), bell(1), (DELAY, TARGET_NONE, [4000]), (SAY, TARGET_OWNER, [])],
+			self.actions(trigger))
+		say = trigger.actions[3]
+		self.assertEqual(["Once. That was for him."], list(say.texts))
+		self.assertEqual(say.texts[0], text(say.texts_loc, LOCALE_EN))
+		self.assertEqual("Einmal. Das war für ihn.", text(say.texts_loc, LOCALE_DE))
+		self.assertTrue(all(text(say.texts_loc, locale) for locale in LOCALES))
 
 
 if __name__ == "__main__":
