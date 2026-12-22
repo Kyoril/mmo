@@ -19,6 +19,7 @@ This document provides a comprehensive reference of all Lua functions available 
 - [Character Creation Functions](#character-creation-functions)
 - [Character Selection Functions](#character-selection-functions)
 - [Loot Functions](#loot-functions)
+- [Tutorial Functions](#tutorial-functions)
 - [Utility Functions](#utility-functions)
 - [Global Objects](#global-objects)
 
