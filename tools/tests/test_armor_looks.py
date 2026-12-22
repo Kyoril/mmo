@@ -122,6 +122,21 @@ class ArmorLooksTest(unittest.TestCase):
         self.assertEqual((EDITOR_DATA / "item_displays.data").read_bytes(),
                          (CLIENT_ROOT / "ClientDB/item_displays.data").read_bytes())
 
+    def test_belts_replace_the_belt_of_the_top(self):
+        """A worn belt must not overlap the belt that belongs to a shirt or chest."""
+        belts_of_tops = {"Bandit_Belt", "Bandit_Sash", "Haven_Citizen_Belt"}
+        for name in belts_of_tops:
+            for model, parts in self.parts.items():
+                self.assertIn(name, parts, f"player model {model} lacks {name}")
+        waist = 6
+        for item in self.items.values():
+            if item.inventorytype != waist or item.displayid not in self.displays:
+                continue
+            for variant in self.displays[item.displayid].variants:
+                handled = set(variant.hidden_by_name) | set(variant.shown_by_name)
+                self.assertLessEqual(belts_of_tops, handled,
+                                     f"{item.name} (display {item.displayid}) leaves the belt of the top visible")
+
 
 if __name__ == "__main__":
     unittest.main()
