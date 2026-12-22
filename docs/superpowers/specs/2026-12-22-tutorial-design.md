@@ -1,6 +1,6 @@
 # Tutorial: guided first quest and contextual hints
 
-Status: draft, waiting for approval
+Status: approved 2026-12-22
 Branch: `feature/tutorial`
 
 ## Intent
