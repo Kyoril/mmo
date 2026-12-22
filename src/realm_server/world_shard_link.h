@@ -6,6 +6,7 @@
 
 namespace mmo
 {
+	class PlayerManager;
 	class World;
 	class WorldManager;
 
@@ -14,7 +15,7 @@ namespace mmo
 	class WorldShardLink final : public IShardNodeLink, public NonCopyable
 	{
 	public:
-		explicit WorldShardLink(WorldManager& worldManager);
+		explicit WorldShardLink(WorldManager& worldManager, PlayerManager& playerManager);
 
 		/// Lets the service know everything a new world node reports from now on.
 		/// @param world The world node.
@@ -29,12 +30,13 @@ namespace mmo
 		void CloseShard(NodeId node, InstanceId id) override;
 
 		/// @copydoc IShardNodeLink::RequestMove
-		void RequestMove(NodeId node, uint64 characterGuid, InstanceId target) override;
+		void RequestMove(NodeId node, uint64 characterGuid, InstanceId target, NodeId targetNode) override;
 
 		/// @copydoc IShardNodeLink::CancelMove
 		void CancelMove(NodeId node, uint64 characterGuid) override;
 
 	private:
 		WorldManager& m_worldManager;
+		PlayerManager& m_playerManager;
 	};
 }

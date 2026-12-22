@@ -4,6 +4,7 @@
 
 #include "prepared_characters.h"
 
+#include "auth_protocol/auth_protocol.h"
 #include "base/typedefs.h"
 #include "game/game.h"
 
@@ -20,7 +21,7 @@ namespace mmo
 	class ReservedCharacters final
 	{
 	public:
-		static constexpr GameTime LifetimeMs = 30000;
+		static constexpr GameTime LifetimeMs = auth::ReservationLifetimeMs;
 
 		struct Reservation
 		{

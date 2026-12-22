@@ -24,6 +24,7 @@
 
 #include "base/signal.h"
 #include "game_server/character_data.h"
+#include "game/character_transit.h"
 #include "game/chat_type.h"
 
 
@@ -43,6 +44,7 @@ namespace mmo
 		class Project;
 	}
 
+	class Player;
 	class PlayerManager;
 	class AsyncDatabase;
 	class TimeOfDayManager;
@@ -124,6 +126,29 @@ namespace mmo
 		void Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, LocaleIndex locale, uint8 gmLevel,
 			const std::optional<Ticket>& ticket, JoinWorldCallback callback);
 
+		/// Gives a character to this node that changes the shard. Its client waits here already, see
+		/// ReserveCharacter.
+		/// @param ticketId The ticket of the reservation.
+		/// @param transit What the character takes along besides its data.
+		/// @param callback Called with Joined or Failed.
+		void Adopt(const CharacterData& characterData, const std::vector<std::string>& accountFeatures, LocaleIndex locale, uint8 gmLevel,
+			uint64 ticketId, const CharacterTransit& transit, JoinWorldCallback callback);
+
+		/// Lets the client of a character that still plays elsewhere connect in advance. Answered with
+		/// Player::OnReservationStatus.
+		void ReserveCharacter(uint64 characterGuid, const InstanceId& instanceId, uint8 gmLevel, const Ticket& ticket) const;
+
+		/// Takes ReserveCharacter back.
+		void CancelReservation(uint64 characterGuid, uint64 ticketId) const;
+
+		/// Asks this node to give a character away whose client waits elsewhere. From here on it is
+		/// recorded what this node is told about the character.
+		/// @param validForMs How long it may try.
+		void OrderHandOver(uint64 characterGuid, uint64 ticketId, uint32 validForMs) const;
+
+		/// Passes on what the previous node of a character was told too late.
+		void ReplayOrders(const std::vector<CharacterOrderJournal::Order>& orders) const;
+
 		/// Tells the node the persistent game master state of a character (gm_flags).
 		void SendGmFlags(ObjectGuid characterGuid, uint8 flags) const;
 
@@ -168,7 +193,7 @@ namespace mmo
 		/// Asks the node to send a character to another shard as soon as that does not disturb it.
 		/// @param characterGuid The character.
 		/// @param target The shard, which may be on another node.
-		void RequestShardMove(uint64 characterGuid, const InstanceId& target) const;
+		void RequestShardMove(uint64 characterGuid, const InstanceId& target, auth::ShardMoveMode mode) const;
 
 		/// Takes RequestShardMove back.
 		void CancelShardMove(uint64 characterGuid) const;
@@ -288,6 +313,17 @@ namespace mmo
 
 		void SendAuthProof(auth::AuthResult result);
 
+		/// Sends a join request.
+		/// @param writeMode Writes the auth::JoinMode and what belongs to it.
+		void SendJoin(const CharacterData& characterData, const std::vector<std::string>& accountFeatures, LocaleIndex locale, uint8 gmLevel,
+			JoinWorldCallback callback, const std::function<void(io::Writer&)>& writeMode);
+
+		/// Sends one of the packets that are auth::IsCharacterOrder.
+		void SendCharacterOrder(uint64 characterGuid, uint16 opCode, const std::function<void(io::Writer&)>& write) const;
+
+		/// Gets the session of a character that is on this node.
+		[[nodiscard]] Player* FindPlayerHere(uint64 characterGuid) const;
+
 		void AnswerJoin(uint64 characterGuid, JoinAnswer answer, const InstanceId& instanceId);
 	
 	private:
@@ -327,6 +363,16 @@ namespace mmo
 
 		/// Handles that the node could not carry out RequestShard.
 		PacketParseResult OnShardCreateFailed(auth::IncomingPacket& packet);
+
+		PacketParseResult OnShardMoveReady(auth::IncomingPacket& packet);
+
+		PacketParseResult OnShardMoveRefused(auth::IncomingPacket& packet);
+
+		PacketParseResult OnReservationStatus(auth::IncomingPacket& packet);
+
+		PacketParseResult OnHandOverGivenUp(auth::IncomingPacket& packet);
+
+		PacketParseResult OnCharacterTransit(auth::IncomingPacket& packet);
 		
 		PacketParseResult OnProxyPacket(auth::IncomingPacket& packet);
 

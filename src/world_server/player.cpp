@@ -4919,6 +4919,7 @@ namespace mmo
 		state.casting = m_character->IsCasting();
 		state.airborne = movement.IsFalling() || movement.IsGliding();
 		state.movedByServer = m_character->GetMover().IsMoving();
+		state.petPending = m_character->HasPendingPetCreation();
 		state.hasTimedSummon = m_character->GetPets().HasTimedPet();
 		m_worldInstance->GetUnitFinder().FindUnits(Circle(movement.position.x, movement.position.z, escortRange), [this, &state](GameUnitS& unit)
 		{

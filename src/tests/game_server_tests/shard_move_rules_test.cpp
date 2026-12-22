@@ -64,6 +64,7 @@ TEST_CASE("Some things only a loading screen may interrupt", "[shard_move]")
 	SECTION("a jump") { state.airborne = true; }
 	SECTION("a charge") { state.movedByServer = true; }
 	SECTION("an escort") { state.escorting = true; }
+	SECTION("taming a pet") { state.petPending = true; }
 	SECTION("a summon") { state.hasTimedSummon = true; }
 	CHECK_FALSE(CanChangeShardSeamlessly(state, Now));
 	CHECK(CanChangeShard(state, Now));

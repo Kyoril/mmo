@@ -42,6 +42,9 @@ namespace mmo
 		enum class FailureAction : uint8
 		{
 			TryElsewhere,
+
+			/// The client shows the world, so it needs a loading screen before it can go elsewhere.
+			ShowLoadingScreen,
 			FinishLogout,
 			ReturnToSelection
 		};
@@ -55,6 +58,12 @@ namespace mmo
 			FinishLogout,
 			ChangeMap,
 
+			/// Give it to the node its client waits at.
+			ChangeShard,
+
+			/// The change of the shard failed after the character had left its node.
+			ShowLoadingScreen,
+
 			/// To character selection, because the connection to the world broke.
 			ReturnConnectionLost,
 
@@ -66,6 +75,9 @@ namespace mmo
 		/// A world node is asked to take the character.
 		/// @param ticketId Ticket of the client's own connection to the node, 0 if the realm forwards.
 		void BeginJoin(uint64 ticketId);
+
+		/// A world node is asked to take a character whose client waits there and still shows the world.
+		void BeginShardChange(uint64 ticketId);
 
 		/// The node has the character.
 		/// @returns Whether the client should be sent there.
@@ -101,5 +113,8 @@ namespace mmo
 		uint64 m_ticketId { 0 };
 		bool m_isLeaveOrdered { false };
 		bool m_isLoggingOut { false };
+
+		/// Whether the client shows the world while the character is Joining.
+		bool m_isShardChange { false };
 	};
 }

@@ -406,6 +406,9 @@ namespace mmo
 
 		typedef reservation_status::Type ReservationStatus;
 
+		/// How long a world node keeps a reservation, in milliseconds.
+		constexpr uint32 ReservationLifetimeMs = 30000;
+
 		/// How the client of a character that joins a world node is connected to it.
 		namespace join_mode
 		{

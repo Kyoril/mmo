@@ -34,6 +34,9 @@ namespace mmo
 		/// Whether a creature follows the character.
 		bool escorting = false;
 
+		/// Whether the realm has not answered yet whether it created a pet the character tamed.
+		bool petPending = false;
+
 		/// Whether the character has a temporary pet that only lives for a limited time.
 		bool hasTimedSummon = false;
 
@@ -68,6 +71,6 @@ namespace mmo
 	inline bool CanChangeShardSeamlessly(const ShardMoveState& state, const GameTime now)
 	{
 		return CanChangeShard(state, now) && !state.casting && !state.airborne && !state.movedByServer &&
-			!state.escorting && !state.hasTimedSummon;
+			!state.escorting && !state.petPending && !state.hasTimedSummon;
 	}
 }

@@ -690,6 +690,9 @@ namespace mmo
 		/// @param pet The created pet.
 		void OnPetCreated(const PersistentPetData& pet);
 
+		/// Whether the realm still owes an answer to petCreationRequested.
+		[[nodiscard]] bool HasPendingPetCreation() const { return !m_pendingPetCreations.empty(); }
+
 		/// Tames a creature: it leaves the world and becomes a stored pet of the active class, which
 		/// is summoned once the realm created it.
 		/// @param target The creature to tame.
