@@ -987,8 +987,14 @@ namespace mmo
 			}
 		}
 
+		const auto closing = m_closings.find(id);
+		const bool hasEnded = closing != m_closings.end() && closing->second.hasEnded;
 		EndClosing(id);
 		m_directory.Reopen(id);
+		if (hasEnded)
+		{
+			m_link.ResumeShard(m_directory.Locate(id)->node, id);
+		}
 		for (const uint64 guid : players)
 		{
 			closingNotice(guid, { ClosingNotice::Kind::Reopened });

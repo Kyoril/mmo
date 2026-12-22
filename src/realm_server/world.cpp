@@ -67,6 +67,12 @@ namespace mmo
 		// The manager holds the last reference in most cases and drops it below.
 		const std::shared_ptr<World> keepAlive = shared_from_this();
 
+		// Whoever returns to one of its dungeons gets a new instance with an id of its own.
+		for (const InstanceId& instanceId : m_hostedInstanceIds)
+		{
+			m_playerManager.OnInstanceDestroyed(instanceId);
+		}
+
 		destroyed(*this);
 
 		m_connection->resetListener();
@@ -821,12 +827,12 @@ namespace mmo
 		});
 	}
 
-	void World::EndShard(const InstanceId& instanceId) const
+	void World::EndShard(const InstanceId& instanceId, const bool hasEnded) const
 	{
-		GetConnection().sendSinglePacket([instanceId](auth::OutgoingPacket& outPacket)
+		GetConnection().sendSinglePacket([instanceId, hasEnded](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::realm_world_packet::EndShard);
-				outPacket << instanceId;
+				outPacket << instanceId << io::write<uint8>(hasEnded);
 				outPacket.Finish();
 			});
 	}

@@ -770,6 +770,11 @@ namespace mmo
 	}
 }
 
+	void WorldInstance::Resume()
+	{
+		m_hasEnded = false;
+	}
+
 	void WorldInstance::End()
 	{
 		m_hasEnded = true;

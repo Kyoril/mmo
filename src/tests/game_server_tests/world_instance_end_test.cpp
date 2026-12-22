@@ -76,4 +76,7 @@ TEST_CASE("The end of an instance decides open loot rolls", "[world_instance]")
 	world.End();
 	CHECK(world.HasEnded());
 	CHECK_FALSE(creature->GetLoot()->HasActiveRolls());
+
+	world.Resume();
+	CHECK_FALSE(world.HasEnded());
 }

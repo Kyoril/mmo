@@ -49,6 +49,9 @@ namespace mmo
 		/// The time of a closing shard is up: nobody in it may begin anything that needs time.
 		virtual void EndShard(NodeId node, InstanceId id) = 0;
 
+		/// Takes EndShard back: the shard stays open after all.
+		virtual void ResumeShard(NodeId node, InstanceId id) = 0;
+
 		/// Orders a node to close a shard and to log out whoever is still inside.
 		virtual void ForceCloseShard(NodeId node, InstanceId id) = 0;
 

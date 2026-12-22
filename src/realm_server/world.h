@@ -250,7 +250,7 @@ namespace mmo
 		void RequestInstanceReset(const InstanceId& instanceId, bool isForced = false) const;
 
 		/// Tells the node that the time of a closing shard is up.
-		void EndShard(const InstanceId& instanceId) const;
+		void EndShard(const InstanceId& instanceId, bool hasEnded) const;
 
 		/// The availability of the world-owned subsystems as last reported by this node.
 		const SubsystemStatusArray& GetSubsystemStatus() const { return m_subsystemStatus; }

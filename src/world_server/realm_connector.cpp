@@ -1607,13 +1607,19 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 	PacketParseResult RealmConnector::OnEndShard(auth::IncomingPacket& packet)
 	{
 		InstanceId instanceId;
-		if (!(packet >> instanceId))
+		uint8 hasEnded = 0;
+		if (!(packet >> instanceId >> io::read<uint8>(hasEnded)))
 		{
 			ELOG("Failed to read EndShard packet from realm");
 			return PacketParseResult::Disconnect;
 		}
 
-		if (WorldInstance* instance = m_worldInstanceManager.GetInstanceById(instanceId))
+		WorldInstance* instance = m_worldInstanceManager.GetInstanceById(instanceId);
+		if (instance && !hasEnded)
+		{
+			instance->Resume();
+		}
+		else if (instance)
 		{
 			for (const uint64 guid : GetPlayersIn(*instance))
 			{

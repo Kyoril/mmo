@@ -380,6 +380,9 @@ namespace mmo
 		/// Ends whatever the character is busy with.
 		void InterruptEverything();
 
+		/// Forgets the pending order or ticket, but not whether the character is forced to leave.
+		void StopShardMove();
+
 		/// The character stays: tells the realm that HandOver did not happen.
 		void GiveUpHandOver();
 

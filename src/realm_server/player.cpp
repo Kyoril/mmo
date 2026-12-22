@@ -3319,6 +3319,7 @@ namespace mmo
 
 		ASSERT(m_characterData);
 		m_characterData->instanceId = instanceId;
+		m_manager.GetDungeonEntrances().SetInstance(m_characterData->characterId, instanceId);
 
 		StoreDungeonBinding(instanceId);
 		if (!m_entry.IsDirect())
@@ -3409,6 +3410,7 @@ namespace mmo
 
 		ASSERT(m_characterData);
 		m_characterData->instanceId = instanceId;
+		m_manager.GetDungeonEntrances().SetInstance(m_characterData->characterId, instanceId);
 
 		// The character spawned with its group id only; the group's loot rules (loot master included)
 		// are not part of the character data, so the new instance must be told them as on login.
@@ -3675,10 +3677,12 @@ namespace mmo
 				existingNode = world->GetNodeId();
 			}
 
-			// The dungeon the character was in is gone. It would stand somewhere in the middle of a new one.
-			if (login && !existingNode && !overrideInstance && !m_worldManager.GetWorldByInstanceId(m_characterData->instanceId))
+			// The dungeon the character was in is gone. It would stand somewhere in the middle of a new one,
+			// which its group may have opened already.
+			if (login && !overrideInstance)
 			{
-				if (const std::optional<DungeonEntrance> entrance = m_manager.GetDungeonEntrances().Find(characterGuid))
+				if (const std::optional<DungeonEntrance> entrance =
+					m_manager.GetDungeonEntrances().FindIfInstanceIsGone(characterGuid, instanceId, existingNode.has_value()))
 				{
 					ILOG("Character " << log_hex_digit(characterGuid) << " logs in outside of the dungeon map " << mapId << ", its instance is gone");
 					m_manager.GetDungeonEntrances().Remove(characterGuid);

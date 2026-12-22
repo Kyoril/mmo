@@ -358,6 +358,34 @@ TEST_CASE("at zero everybody is sent out, a few per second", "[shard_closing_ser
 	}
 }
 
+TEST_CASE("a shard that loses its only target after zero goes on as before", "[shard_closing_service]")
+{
+	ClosingFixture f;
+	f.OpenTwoShards();
+	f.Put({ 1, 2 }, f.a);
+	f.Put({ 3 }, f.b);
+	REQUIRE_FALSE(f.service->CloseShard(f.a, Minute));
+
+	SECTION("after zero the node is told")
+	{
+		f.Wait(Minute);
+		REQUIRE(f.link.ended == std::vector<InstanceId>{ f.a });
+		f.service->OnNodeLost(NodeB);
+		f.Wait(Second);
+		CHECK(f.service->GetDirectory().Locate(f.a)->state == ShardState::Open);
+		CHECK(f.link.resumed == std::vector<InstanceId>{ f.a });
+		CHECK(f.link.cancelled == std::vector<uint64>{ 1, 2 });
+	}
+
+	SECTION("before zero there is nothing to take back")
+	{
+		f.service->OnNodeLost(NodeB);
+		f.Wait(Second);
+		CHECK(f.service->GetDirectory().Locate(f.a)->state == ShardState::Open);
+		CHECK(f.link.resumed.empty());
+	}
+}
+
 TEST_CASE("a lost target is replaced, even beyond the limits", "[shard_closing_service]")
 {
 	ClosingFixture f(4, 3);

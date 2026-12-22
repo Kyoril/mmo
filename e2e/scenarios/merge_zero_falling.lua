@@ -7,15 +7,13 @@
 
 COMPANION = "Crowdmgfa"
 dofile("e2e/shared/merging.lua")
+dofile("e2e/shared/falling.lua")
 
 local own, other = SetUpShards()
 local ground = GetPosY(Me())
 Close(own, 5)
 Sleep(3500)
-GM.Worldport(0, GetPosX(Me()), ground + 60, GetPosZ(Me()), 0)
-Sleep(300)
-SetLandingHeight(ground)
-Jump()
+FallFrom(60)
 Eventually(IsFalling, 3000, "a fall")
 while IsFalling() do
 	Assert(GetShardChanges() == 0, "nobody is moved in midair")

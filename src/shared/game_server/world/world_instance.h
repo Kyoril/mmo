@@ -338,6 +338,9 @@ namespace mmo
 		/// rolls. Those that start later end at once.
 		void End();
 
+		/// Takes End back: the players stay after all.
+		void Resume();
+
 		/// Whether nobody may begin anything here that takes time.
 		[[nodiscard]] bool HasEnded() const { return m_hasEnded; }
 

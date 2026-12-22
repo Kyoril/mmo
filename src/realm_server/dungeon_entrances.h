@@ -20,6 +20,9 @@ namespace mmo
 
 		/// In radians.
 		float facing = 0.0f;
+
+		/// The instance the character is in, nil until it has got there.
+		InstanceId instance;
 	};
 
 	/// Remembers where characters entered the dungeon they are in. Whoever logs in inside of a dungeon whose
@@ -29,9 +32,17 @@ namespace mmo
 	public:
 		void Set(uint64 characterGuid, const DungeonEntrance& entrance);
 
+		/// Called when the character has arrived in an instance of a dungeon.
+		void SetInstance(uint64 characterGuid, const InstanceId& instance);
+
 		void Remove(uint64 characterGuid);
 
 		[[nodiscard]] std::optional<DungeonEntrance> Find(uint64 characterGuid) const;
+
+		/// The place for a character that logs in inside of a dungeon but cannot get back to its instance.
+		/// @param instance The instance the character would get into.
+		/// @param isRunning Whether a world node runs that instance.
+		[[nodiscard]] std::optional<DungeonEntrance> FindIfInstanceIsGone(uint64 characterGuid, const InstanceId& instance, bool isRunning) const;
 
 	private:
 		std::map<uint64, DungeonEntrance> m_entrances;

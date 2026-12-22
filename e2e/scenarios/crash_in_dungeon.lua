@@ -15,7 +15,8 @@ GM.Worldport(0, x, GetPosY(Me()), z, 0)
 Assert(WaitUntil(function() return math.abs(GetPosX(Me()) - x) < 1 end, 10000, "the place outside"), "the player should stand outside")
 GM.Worldport(1, -17.0, 1.3, -32.0, 0)
 Assert(WaitUntil(function() return UnitExists(Me()) and math.abs(GetPosX(Me()) + 17) < 3 end, 30000, "the dungeon"), "the player should be in the dungeon")
-Sleep(2000)
+-- The character is saved in there.
+Sleep(12000)
 
 ExpectDisconnect()
 KillNodeAtPort(GetNodePort())

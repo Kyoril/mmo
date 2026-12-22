@@ -85,7 +85,15 @@ namespace mmo
 	{
 		if (const auto world = m_worldManager.GetWorldById(node))
 		{
-			world->EndShard(id);
+			world->EndShard(id, true);
+		}
+	}
+
+	void WorldShardLink::ResumeShard(const NodeId node, const InstanceId id)
+	{
+		if (const auto world = m_worldManager.GetWorldById(node))
+		{
+			world->EndShard(id, false);
 		}
 	}
 

@@ -4921,6 +4921,8 @@ namespace mmo
 
 	void Player::RequestShardMove(const InstanceId& target, const auth::ShardMoveMode mode)
 	{
+		// One forced order after another does not start the wait anew.
+		const GameTime forcedSince = m_forcedMoveSince;
 		CancelShardMove();
 
 		if (mode == auth::shard_move_mode::SeamlessNow)
@@ -4940,7 +4942,7 @@ namespace mmo
 		m_shardMoveMode = mode;
 		if (IsMoveForced())
 		{
-			m_forcedMoveSince = m_forcedMoveSince != 0 ? m_forcedMoveSince : GetAsyncTimeMs();
+			m_forcedMoveSince = forcedSince != 0 ? forcedSince : GetAsyncTimeMs();
 			m_shardMoveTimer.SetEnd(GetAsyncTimeMs());
 			return;
 		}
@@ -4949,7 +4951,7 @@ namespace mmo
 
 	void Player::HandOver(const uint64 ticketId, const GameTime validFor)
 	{
-		CancelShardMove();
+		StopShardMove();
 
 		m_handOverTicket = ticketId;
 		m_handOverDeadline = GetAsyncTimeMs() + validFor;
@@ -4958,6 +4960,13 @@ namespace mmo
 	}
 
 	void Player::CancelShardMove()
+	{
+		StopShardMove();
+		m_shardMoveMode = auth::shard_move_mode::LoadingScreen;
+		m_forcedMoveSince = 0;
+	}
+
+	void Player::StopShardMove()
 	{
 		if (m_handOverTicket != 0)
 		{
