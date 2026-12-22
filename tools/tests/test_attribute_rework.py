@@ -158,6 +158,7 @@ ORDINARY_KEYS = {
     # ruRU "сила" as lift, power of spells, power of ice or light, and "to take effect"
     "GLIDE_LIFT", "CHARACTER_SPELL_DAMAGE", "CHARACTER_SPELL_HEALING", "CLASS_HINT_0", "CLASS_HINT_2",
     "OPTIONS_TT_NEEDS_RESTART",
+    "TUTORIAL_REST_TITLE",  # ruRU "catch your breath" ("дух" is not the attribute here)
 }
 # Strings of the old attribute tooltip
 OLD_CLIENT_KEYS = ("STAMINA_HEALTH_BONUS", "STRENGTH_ATTACK_BONUS", "AGILITY_ATTACK_BONUS", "AGILITY_CRIT_BONUS",
