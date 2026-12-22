@@ -5,7 +5,7 @@ Two constants describe what a binary can say on the wire:
 | Constant | Defined in | Current |
 |---|---|---|
 | `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 15 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 50 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 53 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -124,6 +124,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 53 | 2026-12-22 | Critical ticks: `PeriodicAuraLog` carries a uint8 crit flag right after the uint32 aura type, for damage, heal and energize ticks (always 0 for energize). 51 and 52 belong to other branches |
 | 50 | 2026-12-22 | Direct node connection: realm->client `EnterNode`, node->client `NodeChallenge`, `NodeProof` and `NodeFarewell`, client->realm `NodeConnectionLost`, client->node `NodeProof`, client->both `KeepAlive`; `player_login_response::ConnectionLost`; every shard of `GmShardListResult` ends with a uint8 for whether its node is reached directly. Client and node speak the game protocol on a connection of their own, see [world-shards.md](world-shards.md) |
 | 49 | 2026-12-21 | World shards: `PartyMemberStats` status flag `OtherShard`, `WorldNotice`, `GmShardList`, `GmShardGoto`, `GmShardListResult`, `LoginQueueStatus`, `LoginQueueReady`, `LeaveLoginQueue`; `game::unit_flags::Elite = 128` appended to the unit flags: clients show an elite badge on nameplates |
 | 48 | 2026-12-18 | `spell_cast_result::FailedNoPath` appended after `FailedEquippedItemRequirement` (server `SpellFailure` / cast result payloads): a charge has no path to its target, or only one more than 50% longer than the spell range |

@@ -4,10 +4,12 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include "base/countdown.h"
 #include "base/typedefs.h"
 #include "game/aura.h"
+#include "spell_crit_profile.h"
 
 namespace mmo
 {
@@ -178,6 +180,12 @@ namespace mmo
 		void EndClaimFollow() const;
 
 	private:
+		/// Rolls whether a tick is critical and scales its amount if so.
+		/// @param amount The amount of the tick, multiplied on a crit.
+		/// @param critChanceTaken What the victim adds to the caster's crit chance, in percent.
+		/// @return true if the tick is critical.
+		bool RollPeriodicCrit(int32& amount, float critChanceTaken) const;
+
 		void HandlePeriodicDamage() const;
 
 		void HandlePeriodicHeal() const;
@@ -208,6 +216,9 @@ namespace mmo
 
 		float m_casterSpellPower = 0.0f;
 		float m_casterSpellHeal = 0.0f;
+		/// The caster's crit chance and multiplier at the time the effect was created, so ticks crit the
+		/// same after the caster is gone. Empty without a caster: such ticks never crit.
+		std::optional<SpellCritProfile> m_casterCrit;
 
 	private:
 

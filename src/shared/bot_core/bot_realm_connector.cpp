@@ -3264,14 +3264,15 @@ namespace mmo
 		uint64 casterGuid = 0;
 		uint32 spellId = 0;
 		uint32 auraType = 0;
+		uint8 crit = 0;
 		uint32 amount = 0;
 		if (!(packet >> io::read_packed_guid(victimGuid) >> io::read_packed_guid(casterGuid) >> io::read<uint32>(spellId)
-			>> io::read<uint32>(auraType) >> io::read<uint32>(amount)))
+			>> io::read<uint32>(auraType) >> io::read<uint8>(crit) >> io::read<uint32>(amount)))
 		{
 			return PacketParseResult::Pass;
 		}
 
-		PeriodicAuraTicked(victimGuid, casterGuid, spellId, auraType, amount);
+		PeriodicAuraTicked(victimGuid, casterGuid, spellId, auraType, amount, crit != 0);
 
 		return PacketParseResult::Pass;
 	}

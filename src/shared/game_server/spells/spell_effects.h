@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "spell_cast_context.h"
+#include "spell_crit_profile.h"
 #include "game/damage_school.h"
 #include "math/radian.h"
 #include "math/vector3.h"
@@ -78,6 +79,15 @@ namespace mmo
 		/// @param critMultiplier The unmodified crit multiplier (e.g. 1.5).
 		/// @returns The modified crit multiplier, never below 1.0.
 		float ApplyCritDamageBonus(const GameUnitS& executer, uint32 spellId, float critMultiplier);
+
+		/// Gets the crit chance and multiplier of a spell, attributes and spell modifiers (talents) included.
+		/// Melee and ranged damage classes crit like weapon techniques, all others with the spell crit
+		/// chance. Heals always use the spell crit chance and double the amount.
+		/// @param caster The unit casting the spell.
+		/// @param spell The spell that may crit.
+		/// @param isHeal Whether the amount is healing instead of damage.
+		/// @returns The caster's part of the crit roll.
+		SpellCritProfile GetSpellCritProfile(const GameUnitS& caster, const proto::SpellEntry& spell, bool isHeal);
 
 		// ------------------------------------------------------------------ //
 		// One free function per handler, named Handle<MethodSuffix>.         //

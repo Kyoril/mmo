@@ -358,6 +358,22 @@ TEST_CASE("Direct spells, heals and weapon techniques roll the attribute crit ch
 	CHECK(scenario.Technique() == 200);
 }
 
+TEST_CASE("Direct hits pick their crit chance by effect, not by the spell's damage class", "[attribute_sources]")
+{
+	AttributeEffectScenario scenario;
+	scenario.project.classes.getById(1)->clear_critdamagesources();
+	auto* spell = scenario.project.spells.getById(AttackSpellId);
+
+	scenario.project.combatSettings.set_spell_default_crit_chance(0.0f);
+	scenario.project.combatSettings.set_spell_weapon_default_crit_chance(100.0f);
+	spell->set_dmgclass(spell_dmg_class::Melee);
+	CHECK(scenario.SpellHit() == 100);
+	CHECK(scenario.Heal() == 100);
+
+	spell->set_dmgclass(spell_dmg_class::Magic);
+	CHECK(scenario.Technique() == 200);
+}
+
 TEST_CASE("Finesse raises the damage of critical hits", "[attribute_sources]")
 {
 	AttributeEffectScenario scenario;

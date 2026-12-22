@@ -91,6 +91,9 @@ namespace mmo
 			/// amount the latest one dealt, healed or energized.
 			std::map<std::pair<uint64, uint32>, std::pair<uint32, uint32>> periodicTicks;
 
+			/// How many of those ticks were critical, per victim and spell.
+			std::map<std::pair<uint64, uint32>, uint32> periodicCrits;
+
 			/// A second session on the same account, created by LoginElsewhere. Kept alive for the
 			/// rest of the scenario so its connection is not torn down while the first session is
 			/// still being observed.
@@ -890,6 +893,13 @@ namespace mmo
 		{
 			const auto it = g_runtime->periodicTicks.find({ guidFromString(guid), spellId });
 			return it == g_runtime->periodicTicks.end() ? -1 : static_cast<int32>(it->second.second);
+		}
+
+		/// How many ticks of spellId's periodic aura on guid the server reported as critical.
+		int32 luaGetPeriodicCrits(const std::string& guid, const uint32 spellId)
+		{
+			const auto it = g_runtime->periodicCrits.find({ guidFromString(guid), spellId });
+			return it == g_runtime->periodicCrits.end() ? 0 : static_cast<int32>(it->second);
 		}
 
 		/// How many channels the server has announced for guid (ChannelStart packets).
@@ -2604,6 +2614,7 @@ namespace mmo
 				luabind::def_lambda("LastCastTime", &luaLastCastTime),
 				luabind::def_lambda("PeriodicTickCount", &luaPeriodicTickCount),
 				luabind::def_lambda("LastPeriodicAmount", &luaLastPeriodicAmount),
+				luabind::def_lambda("GetPeriodicCrits", &luaGetPeriodicCrits),
 				luabind::def_lambda("GetName", &luaGetName),
 				luabind::def_lambda("GetPosX", &luaGetPosX),
 				luabind::def_lambda("GetPosY", &luaGetPosY),
@@ -2953,14 +2964,18 @@ namespace mmo
 				transcript.Event("spell_go", { { "caster", guidToString(caster) }, { "spell_id", spellId } });
 			}) };
 		const scoped_connection periodicTickRecorder { realm.PeriodicAuraTicked.connect(
-			[&transcript, &runtime](const uint64 victim, const uint64 caster, const uint32 spellId, const uint32 auraType, const uint32 amount)
+			[&transcript, &runtime](const uint64 victim, const uint64 caster, const uint32 spellId, const uint32 auraType, const uint32 amount, const bool crit)
 			{
 				auto& ticks = runtime.periodicTicks[{ victim, spellId }];
 				++ticks.first;
 				ticks.second = amount;
+				if (crit)
+				{
+					++runtime.periodicCrits[{ victim, spellId }];
+				}
 				transcript.Event("periodic_tick",
 					{ { "victim", guidToString(victim) }, { "caster", guidToString(caster) }, { "spell_id", spellId },
-					  { "aura_type", auraType }, { "amount", amount } });
+					  { "aura_type", auraType }, { "amount", amount }, { "crit", crit } });
 			}) };
 		const scoped_connection unitCastStartedRecorder { realm.UnitCastStarted.connect(
 			[&transcript, &runtime](const uint64 caster, const uint32 spellId, const GameTime castTime)
