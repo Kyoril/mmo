@@ -188,7 +188,7 @@ UiTest.data.units = {
 		activeClassLevel = 12,
 		stats = { [5] = 33, [6] = 27, [7] = 35, [8] = 24, [9] = 25 },
 		attributeEffects = {
-			[5] = { attackPower = 66, spellDamage = 10.4, healing = 10.4 },
+			[5] = { attackPower = 66 },
 			[6] = { crit = 4.67, critDamage = 7 },
 			[7] = { health = 225, armor = 70, blockValue = 7.5, healthRegen = 21.43 },
 			[8] = { rage = 6 },

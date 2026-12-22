@@ -128,10 +128,10 @@
     },
     "116": {
       "description": {
-        "enUS": "After killing an enemy, your mana regeneration is increased by 100% for 15 seconds.",
-        "deDE": "Nachdem Ihr einen Feind getötet habt, ist Eure Manaregeneration 15 Sekunden lang um 100 % erhöht.",
-        "frFR": "Après avoir tué un ennemi, votre régénération de mana est augmentée de 100% pendant 15 secondes.",
-        "ruRU": "После убийства врага ваше восстановление маны увеличивается на 100% на 15 секунд."
+        "enUS": "After killing an enemy, your mana regeneration is increased by $121s0% for 15 seconds.",
+        "deDE": "Nachdem Ihr einen Feind getötet habt, ist Eure Manaregeneration 15 Sekunden lang um $121s0 % erhöht.",
+        "frFR": "Après avoir tué un ennemi, votre régénération de mana est augmentée de $121s0% pendant 15 secondes.",
+        "ruRU": "После убийства врага ваше восстановление маны увеличивается на $121s0% на 15 секунд."
       }
     },
     "119": {

@@ -154,7 +154,7 @@ ORDINARY_USES = {
 ORDINARY_KEYS = {
     "GLIDE_AGILITY", "GLIDE_ENDURANCE",  # stats of gliders
     "DEATH_RELEASE",  # "release your spirit"
-    "ATTRIBUTE_EFFECT_ATTACK_POWER",  # ruRU "сила атаки"
+    "ATTACK_POWER", "ATTRIBUTE_EFFECT_ATTACK_POWER",  # ruRU "сила атаки"
     # ruRU "сила" as lift, power of spells, power of ice or light, and "to take effect"
     "GLIDE_LIFT", "CHARACTER_SPELL_DAMAGE", "CHARACTER_SPELL_HEALING", "CLASS_HINT_0", "CLASS_HINT_2",
     "OPTIONS_TT_NEEDS_RESTART",
@@ -459,6 +459,15 @@ class AttributeReworkDataTest(unittest.TestCase):
             with self.subTest(character_class=self.classes[class_id].name):
                 self.assertAlmostEqual(long / 3, short)
 
+    def test_single_spells(self):
+        for class_id, spell_id in balance_report.SINGLE_SPELLS:
+            rotation = balance_report.CasterRotation(filler=spell_id)
+            for seconds in (20.0, 60.0):
+                before, after = (sum(balance_report.rotation_total(fighter, rotation, seconds).values())
+                                 for fighter in (self.balance.before(class_id), self.balance.after(class_id)))
+                with self.subTest(spell=self.spells[spell_id].name, seconds=seconds):
+                    self.assertLessEqual(abs(after - before), 0.1 * before, f"{before:.0f} -> {after:.0f}")
+
     def test_might_and_finesse_are_worth_about_the_same(self):
         for class_id, entry in self.classes.items():
             without = self.fight_total(self.balance.after(class_id))
@@ -544,11 +553,34 @@ class AttributeReworkDataTest(unittest.TestCase):
 
     def test_void_resurgence_raises_mana_regeneration(self):
         self.assertEqual([121], [effect.triggerspell for effect in self.spells[116].effects])
-        for spell_id, percent in {119: 33, 120: 66, 121: 100}.items():
+        for spell_id, percent in {119: 18, 120: 36, 121: 55}.items():
             with self.subTest(spell=spell_id):
                 self.assertEqual([(MOD_POWER_REGEN_PERCENT, POWER_MANA, percent)],
                                  [(effect.aura, effect.miscvaluea, effect.basepoints)
                                   for effect in self.spells[spell_id].effects])
+        # The talent names the value of its buff
+        for locale, text in texts_of(self.spells[116], "description").items():
+            with self.subTest(locale=locale):
+                self.assertIn("$121s0", text)
+                self.assertNotIn("100", text)
+
+    def test_void_resurgence_adds_about_as_much_mana_as_before(self):
+        old, new = (balance_report.void_resurgence(self.balance, fighter)
+                    for fighter in (self.balance.before(ACOLYTE), self.balance.after(ACOLYTE)))
+        self.assertLessEqual(abs(new - old), 0.1 * old, f"{old:.1f} -> {new:.1f}")
+
+    def test_spell_power_factors(self):
+        # Direct damage of Fireball, Frostbolt and Shadowbolt, including the copies that creatures cast
+        factors = {4: 0.56, 1427: 0.56, 3: 0.48, 18: 0.61, 158: 0.48, 275: 0.32, 23: 0.57, 74: 0.57, 180: 0.57}
+        names = {"Fireball", "Frostbolt", "Shadowbolt"}
+        self.assertEqual(set(factors), {spell.id for spell in self.spells.values() if spell.name in names})
+        for spell_id, factor in factors.items():
+            with self.subTest(spell=spell_id):
+                effect = balance_report.effect_of(self.spells[spell_id], balance_report.SCHOOL_DAMAGE)
+                self.assertAlmostEqual(factor, effect.powerbonusfactor, places=5)
+        for spell_id in (4, 1427):
+            burn = balance_report.effect_of(self.spells[spell_id], balance_report.APPLY_AURA, PERIODIC_DAMAGE)
+            self.assertEqual(0, burn.powerbonusfactor)
 
     def test_renamed_spells_and_items(self):
         self.assertEqual({"enUS": "Aether Flow", "deDE": "Ätherfluss", "enGB": "Aether Flow",
@@ -599,6 +631,20 @@ class AttributeReworkDataTest(unittest.TestCase):
                 for language in {locale, "enUS"}:
                     with self.subTest(key=key, locale=locale):
                         self.assertEqual([], OLD_NAMES[language].findall(text), text)
+
+    def test_spell_stat_texts_do_not_promise_an_attribute(self):
+        # Warrior and Scout get no spell damage or healing from Might; the tooltip lists the real sources
+        names = {entry.id: texts_of(entry, "name") for entry in self.attributes.entry}
+        for locale in ("enUS", "deDE", "frFR", "ruRU"):
+            path = ROOT / f"data/client/Locales/Locale_{locale}/Localization.txt"
+            strings = dict(CLIENT_STRING.findall(path.read_text(encoding="utf-8")))
+            for key in ("CHARACTER_SPELL_DAMAGE_DESCRIPTION", "CHARACTER_SPELL_HEALING_DESCRIPTION"):
+                with self.subTest(key=key, locale=locale):
+                    for name in names.values():
+                        # Without the ending, for the Russian cases
+                        self.assertNotIn(name[locale].lower()[:-1], strings[key].lower())
+            if locale != "enUS":
+                self.assertNotEqual("Power", strings["ATTACK_POWER"])
 
     def test_client_has_the_editor_files(self):
         for name in ("attributes.data", "classes.data", "spells.data"):

@@ -138,8 +138,8 @@ CLASS_RATIOS = {
     SCOUT: {"healthRegenSources": (FORTITUDE, 1.5), "energyRegenSources": (FERVOR, 1 / 1.5),
             "meleeCritSources": (FINESSE, 2.0), "spellCritSources": (FINESSE, 2.0)},
 }
-RATIO_FIELDS = (*COMMON_RATIOS, "spellDamageSources", "healingSources", "healthRegenSources", "manaRegenSources", "rageGenerationSources",
-                "energyRegenSources")
+RATIO_FIELDS = (*COMMON_RATIOS, "spellDamageSources", "healingSources", "healthRegenSources", "manaRegenSources",
+                "rageGenerationSources", "energyRegenSources")
 
 # Creatures: new attribute -> old attribute with the same value
 CREATURE_ATTRIBUTES = {MIGHT: STRENGTH, FINESSE: AGILITY, FORTITUDE: STAMINA, FERVOR: INTELLECT, INSTINCT: AGILITY}
@@ -160,6 +160,7 @@ ITEM_ATTRIBUTES = {STAMINA: (FORTITUDE, FORTITUDE), STRENGTH: (MIGHT, MIGHT), AG
 ITEM_OVERRIDES = Path(__file__).with_name("item_overrides.json")
 
 # game/aura.h, game/spell.h
+SCHOOL_DAMAGE = 2
 MOD_STAT, MOD_STAT_PCT, MOD_POWER_REGEN_PERCENT = 11, 31, 39
 POWER_MANA = 0
 DMG_CLASS_MELEE = 2
@@ -169,8 +170,17 @@ SPELL_ATTRIBUTES = {STAMINA: FORTITUDE, STRENGTH: MIGHT, INTELLECT: FERVOR, SPIR
 # Versatility raises all attributes, so its five old ones become the five new ones
 VERSATILITY = 248
 VERSATILITY_ATTRIBUTES = dict(zip(OLD_ATTRIBUTES, (MIGHT, FINESSE, FORTITUDE, FERVOR, INSTINCT)))
-# The buffs of Void Resurgence raise mana regeneration instead of Spirit
-VOID_RESURGENCE = (119, 120, 121)
+# The buffs of Void Resurgence raise mana regeneration in percent instead of Spirit. The percentage counts for
+# all mana regeneration, not only for the part from Spirit, so it is lower than before (33, 66 and 100).
+VOID_RESURGENCE = {119: 18, 120: 36, 121: 55}
+# Share of the spell damage that the direct damage of a spell gets. Until the rework spell damage counted a second
+# time in full; these factors make up for most of it, only for characters that have spell damage. The spells of
+# creatures (158, 275, 180) are copies and keep the ratio to the player's.
+POWER_FACTORS = {
+    4: 0.56, 1427: 0.56,                       # Fireball, before 0.333
+    3: 0.48, 18: 0.61, 158: 0.48, 275: 0.32,   # Frostbolt, before 0.357, 0.45, 0.357, 0.24
+    23: 0.57, 74: 0.57, 180: 0.57,             # Shadowbolt, before 0.357
+}
 # Rend, Deep Wound, Wounded, Open Vein: the melee damage class gives their ticks the melee crit chance
 BLEEDS = (19, 148, 165, 1101)
 # {file: {entry id: {field: {locale: text}}}}. They replace the texts in the data.
@@ -362,7 +372,9 @@ def apply_texts(table, file_name):
 
 
 def convert_spell(entry):
-    """Moves the attribute effects of a spell to the new attributes. Converted effects stay as they are."""
+    """Moves the attribute effects of a spell to the new attributes and sets the balanced values.
+
+    Converted effects stay as they are."""
     attributes = VERSATILITY_ATTRIBUTES if entry.id == VERSATILITY else SPELL_ATTRIBUTES
     for effect in entry.effects:
         if effect.aura not in (MOD_STAT, MOD_STAT_PCT) or effect.miscvaluea not in OLD_ATTRIBUTES:
@@ -374,6 +386,12 @@ def convert_spell(entry):
             effect.miscvaluea = attributes[effect.miscvaluea]
         else:
             raise SystemExit(f"spell {entry.id} {entry.name}: attribute {effect.miscvaluea} - refusing to guess")
+
+    for effect in entry.effects:
+        if entry.id in VOID_RESURGENCE and effect.aura == MOD_POWER_REGEN_PERCENT:
+            effect.basepoints = VOID_RESURGENCE[entry.id]
+        elif entry.id in POWER_FACTORS and effect.type == SCHOOL_DAMAGE:
+            effect.powerbonusfactor = POWER_FACTORS[entry.id]
 
 
 def rework_spells(m):

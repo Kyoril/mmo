@@ -8,7 +8,7 @@ Damage or healing over 60 seconds per class at level 10, before and after the at
 Expected values, no random rolls. The damage of a single hit follows the server step by step
 (spell_effects.cpp, aura_effect.cpp, game_unit_s.cpp): every dice result is enumerated and every
 truncation to an integer is kept. "Before" are the rules before the rework: flat spell damage in full
-on top of the power factor for direct spells, heals and weapon techniques at a flat 5 % crit, ticks
+on top of the (lower) power factor for direct spells, heals and weapon techniques at a flat 5 % crit, ticks
 that never crit.
 
 Simplifications:
@@ -27,6 +27,7 @@ Simplifications:
 """
 
 import argparse
+import copy
 import sys
 from dataclasses import dataclass, field
 
@@ -50,6 +51,12 @@ CHARGE, BLOODRUSH, SHIELD_SLAM, REND, STRIKE = 48, 62, 142, 19, 71
 QUICK_CUT, QUICK_CUT_ENERGY, WOUNDING_STRIKE, WOUNDED, RUTHLESS_STRIKE = 163, 164, 160, 165, 77
 SMITE, HOLY_FIRE = 57, 58
 FIREBALL = 1427
+VOID_RESURGENCE = 121
+
+# Before the rework: power factors of the direct damage, and the mana regeneration of an Acolyte that did not come
+# from Spirit, which Void Resurgence doubled
+OLD_POWER_FACTORS = {FIREBALL: 0.333, FROSTBOLT: 0.45, SHADOWBOLT: 0.357}
+OLD_ACOLYTE_FLAT_MANA_REGEN = 6.0
 
 
 @dataclass(frozen=True)
@@ -415,6 +422,14 @@ def rotation_total(fighter, rotation=None, seconds=FIGHT_SECONDS):
     return caster_total(fighter, rotation or CASTER_ROTATIONS[fighter.class_id], seconds)
 
 
+def void_resurgence(balance, fighter):
+    """Mana regeneration per tick of an Acolyte while Void Resurgence lasts."""
+    regen = fighter.stats["mana_regen"]
+    if fighter.old_rules:
+        return OLD_ACOLYTE_FLAT_MANA_REGEN + 2.0 * (regen - OLD_ACOLYTE_FLAT_MANA_REGEN)
+    return regen * (1.0 + balance.spells[VOID_RESURGENCE].effects[0].basepoints / 100.0)
+
+
 class Balance:
     """Fighters of all classes, built from the live data and from the snapshot of the values before the rework."""
 
@@ -423,6 +438,10 @@ class Balance:
         self.classes = {entry.id: entry for entry in read(m["classes"], "Classes", "classes.data").entry}
         self.items = {entry.id: entry for entry in read(m["items"], "Items", "items.data").entry}
         self.spells = {entry.id: entry for entry in read(m["spells"], "Spells", "spells.data").entry}
+        self.old_spells = dict(self.spells)
+        for spell_id, factor in OLD_POWER_FACTORS.items():
+            self.old_spells[spell_id] = copy.deepcopy(self.spells[spell_id])
+            effect_of(self.old_spells[spell_id], SCHOOL_DAMAGE).powerbonusfactor = factor
         # Fields that are not in the file have their schema default, as on the server
         self.settings = read(m["combat_settings"], "CombatSettingsFile", "combat_settings").settings
         self.attributes = read(m["attributes"], "Attributes", "attributes.data").entry
@@ -441,7 +460,7 @@ class Balance:
         equipped = [self.spells[entry.spell] for item in items for entry in item.spells
                     if entry.trigger == TRIGGER_ON_EQUIP]
         effects = [effect for spell in equipped for effect in spell.effects]
-        return Fighter(class_id, stats, old_rules, self.spells, self.settings,
+        return Fighter(class_id, stats, old_rules, self.old_spells if old_rules else self.spells, self.settings,
                        item_damage=sum(e.basepoints for e in effects if e.aura == SPELL_DAMAGE_DONE),
                        item_healing=sum(e.basepoints for e in effects if e.aura == HEALING_DONE),
                        weapons=[item for item in items if item.HasField("damage")],
@@ -476,6 +495,11 @@ def print_durations(balance, name, class_id, rotation=None):
     print(f"{name:<17}" + "   ".join(cells))
 
 
+def print_mana_regen(name, old, new, casting):
+    print(f"{name:<25}{old:>5.1f} ->{new:>5.1f} {new / old - 1.0:>+6.1%}"
+          f"   while casting {old * casting:>4.1f} ->{new * casting:>4.1f}")
+
+
 def main():
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -492,6 +516,14 @@ def main():
     print("\nA single spell and nothing else:")
     for class_id, spell_id in SINGLE_SPELLS:
         print_durations(balance, balance.spells[spell_id].name, class_id, CasterRotation(filler=spell_id))
+
+    print("\nMana regeneration per tick of 2 s:")
+    casting = balance.settings.casting_mana_regen_percent / 100.0
+    for class_id in CASTER_ROTATIONS:
+        old, new = (fighter.stats["mana_regen"] for fighter in (balance.before(class_id), balance.after(class_id)))
+        print_mana_regen(balance.classes[class_id].name, old, new, casting)
+    old, new = (void_resurgence(balance, fighter) for fighter in (balance.before(ACOLYTE), balance.after(ACOLYTE)))
+    print_mana_regen("Acolyte, Void Resurgence", old, new, casting)
 
 
 if __name__ == "__main__":

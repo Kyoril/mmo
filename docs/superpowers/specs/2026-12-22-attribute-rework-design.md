@@ -82,9 +82,15 @@ level 10, 66 to 46). Spell damage, crit and dodge may differ.
 
 With gear, characters may shift, but not far: for one fixed level 10 gear set per class, maximum health and
 mana stay within 10 % and calculated damage or healing over 60 s within 15 % of today. 15 points in Might and
-in Finesse are worth about the same for every class: the gains differ by at most 25 % of the smaller one. `tools/attributes/balance_report.py`
-calculates both; the class factors above are tuned with it. A small loss of armor from converted Agility is
-accepted.
+in Finesse are worth about the same for every class: the gains differ by at most 25 % of the smaller one.
+`tools/attributes/balance_report.py` calculates both; the class factors above are tuned with it. A small loss of
+armor from converted Agility is accepted.
+
+The spell power factor of the direct damage of three spells rises: Fireball 0.333 to 0.56, Frostbolt 0.357 to 0.48
+(rank 1) and 0.45 to 0.61 (rank 2), Shadowbolt 0.357 to 0.57 (user decision, 2026-12-22). Spell damage used to count a
+second time in full for direct spells; without that, casting only one of these spells lost 19 to 27 % with gear, now
+at most about 10 %. A higher factor instead of more base damage leaves characters and creatures without spell damage as
+they are. Copies of the spells for creatures get the same ratio, which has no effect without spell damage.
 
 Damage and healing over time can crit (user request, 2026-12-22). Each tick rolls on its own. Chance and
 multiplier are those of a direct hit of the same spell, including talents: melee crit for melee and ranged damage
@@ -247,7 +253,7 @@ of the five attributes is on at least 10 % of all items that have attributes, fo
 | Divine Vitality, Abundant Vitality, Last Stand, Battle Hardened, Grave Endurance, Bloodrush, Curse of Frailty | Stamina becomes Fortitude, same value |
 | Elixir of Strength | Elixir of Might / Elixier der Macht, same value |
 | Lucid Mind, Sacred Resolve | +8 % Fervor |
-| Void Resurgence | +100 % mana regeneration instead of +100 % Spirit |
+| Void Resurgence | +55 % mana regeneration instead of +100 % Spirit (unused ranks: +18 % and +36 % instead of +33 % and +66 %) |
 | Versatility | +2 % to all five new attributes |
 
 All other spells, talents, quests, items and UI strings are searched for the old names in all four locales.
