@@ -58,10 +58,10 @@
 
 **Files:**
 - Create: `tools/tests/test_hollow_choir_quests_data.py`, `generated/hollow_choir_part1/author.py`
-- Modify: `quests.data`, `units.data`, `items.data` (editor and ClientDB)
+- Modify: `quests.data`, `units.data`, `items.data`, `objects.data` (editor and ClientDB)
 
 **Interfaces:**
-- Produces: quest ids 125, 126, 127, 133, 134; item 277; objects 52–55 named as requirements of q126 (created in Task 3). `author.py --apply` writes everything, without the flag it only validates.
+- Produces: quest ids 125, 126, 127, 133, 134; item 277; the rows of objects 52–55, which q126 requires (Task 3 places them). `author.py --apply` writes everything, without the flag it only validates.
 
 - [ ] **Step 1: Write the failing data test.** Follow the loading pattern of `test_skywright_quests_data.py` (`setUpClass`, `catalog`). Skip when quest 125 is missing is **not** allowed here: the test must fail before the data exists. Constants and assertions:
 
@@ -94,7 +94,7 @@ QUESTS = {
   - `test_osric_has_no_dungeon_quests_to_give`: Osric's `quests` contain none of 57–62.
 - [ ] **Step 2:** Run it. Expected: FAIL (quest 125 missing).
 - [ ] **Step 3:** Check with `inspect_quest_catalog.py` and the `max` ids that 125–127, 133, 134 and item 277 are free in this checkout and in `H:/mmo`'s working copy. On a collision, move up and update spec and test together.
-- [ ] **Step 4:** Write `author.py` with the tables above and the texts below. New quests start as copies of q123 (solo) or q124 (`type` 2, group), `zone` 27, `internalname` `abbey_<id>`. Item 277 is a copy of 153 without its equip spell, display 82, icon and prices from that display's row and item 154. q133 copies q122's chain fields; q59 offers q127 next the way q123 offers q124.
+- [ ] **Step 4:** Write `author.py` with the tables above and the texts below. New quests start as copies of q123 (solo) or q124 (group, `suggestedplayers` 5), `zone` 27; 59–62 keep their zone; new ones get `internalname` `abbey_<id>`. Objects 52–55 are copies of object 16. Item 277 is a copy of 153 without its equip spell, display 82, icon and prices from that display's row and item 154. q133 copies q122's chain fields; q59 offers q127 next the way q123 offers q124.
 
 English texts (German in the spec; `¶` = blank line):
 
@@ -118,7 +118,7 @@ German for 60–62 (not in the spec):
 | 61 | Oswin ist auf und schreibt. Mereth ist auf und weint. Ich weiß es, weil ich wieder Tinte an den Ärmeln habe und nicht schlafen kann.¶Bringt beide zur Ruhe. | Erschlagt Bruder Oswin und Schwester Mereth und kehrt zu Edwin Ashcombe zurück. | Einer von beiden ist noch zugange. | Danke. Ich streiche die Erde glatt. Ich werde allmählich schnell darin. |
 | 62 | Die Treppe ist nur so sicher, wie der letzte Durchgang sie gemacht hat, und der war gestern.¶Acht Wachen weniger da unten, und ich traue mich, den Besen zu holen. | Erschlagt 8 Grabwächter unter der Abtei des Hohlen Chors und kehrt zu Edwin Ashcombe zurück. | Zählt mit. Ich tue es auch. | Acht. Das hält einen Tag. |
 
-- [ ] **Step 5:** `author.py --apply`, copy the mirrored tables, run the new test, `test_clientdb_mirror.py`, `test_quest_apply.py` and `python tools/xp_audit.py`. Expected: PASS except the parts of q126 that need objects 52–55 (Task 3); audit coverage stays above 120 %.
+- [ ] **Step 5:** `author.py --apply`, copy the mirrored tables, run the new test, `test_clientdb_mirror.py`, `test_quest_apply.py` and `python tools/xp_audit.py`. Expected: PASS; audit coverage stays above 120 %.
 - [ ] **Step 6:** Commit in both submodules (`feat(data): Edwin carries the Hollow Choir quest line`), then the pointers and the test in the main repo.
 
 ### Task 3: Lamps, undead and sentinels on the grounds
@@ -139,10 +139,10 @@ NEW_REMAINS = [(56, 364), (68, 352), (80, 368), (124, 324), (136, 332), (148, 33
 
   - `test_lamps`: type 3, display 15, `data == [0, 10]`, `requiredquest == 126`, one active spawn each within 1.5 m of the position, respawn delay 15000, names in four locales.
   - `test_elites_keep_their_distance`: no spawn or waypoint of 223 or 224 within 25 m of a lamp, a register (48–50) or Edwin; both sentinels within 1.5 m of `SENTINELS`.
-  - `test_remains`: exactly 14 active spawns of 222; every pair at least 12 m apart; none within 25 m of Edwin or 12 m of the portal (139.7, 344.9); names unique and matching `^.+ - Oathbound Remains \d\d$`.
+  - `test_remains`: exactly 14 active spawns of 222; each of `NEW_REMAINS` at least 12 m from every other one (the existing pair 08/09 stands 7 m apart and stays); none within 25 m of Edwin or 12 m of the portal (139.7, 344.9); names unique and matching `^.+ - Oathbound Remains \d\d$`.
 - [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3:** Extend `author.py`: lamps cloned from object 16, spawns on the navmesh height (`worldkit.nav.NavQuery.on_mesh`), the existing six 222 spawns untouched, sentinels 04 and 05 moved and stationary. Names use *Reedbank*, *Switchback*, *North lawn*, *Nave*, *South yard*, *North transept*. The client's `maps.data` is regenerated the way `test_clientdb_mirror.py` compares it.
-- [ ] **Step 4:** Check reachability from Edwin with `NavQuery.path` for all four lamps, 14 remains and both sentinels. Expected: a length for each, none `None`.
+- [ ] **Step 3:** Extend `author.py`: lamp spawns on the navmesh height (`worldkit.nav.NavQuery.on_mesh`), the existing six 222 spawns untouched, sentinels 04 and 05 moved and stationary. Names use *Reedbank*, *Switchback*, *North lawn*, *Nave*, *South yard*, *North transept*. The client's `maps.data` is regenerated the way `test_clientdb_mirror.py` compares it.
+- [ ] **Step 4:** Check reachability from Edwin with `NavQuery.path` for all four lamps, 14 remains and both sentinels. Expected: a length for each, none `None`. Every lamp has one Remains 10–15 m away on purpose: the player clears the spot, then lights the lamp.
 - [ ] **Step 5:** Run the data test, the mirror test and `python tools/world/lint.py --map 0`. Expected: PASS, no new lint errors.
 - [ ] **Step 6:** Capture each lamp and both sentinels by day with `mmo_edit --capture-view` and look at them: no lamp in the air, in a wall or in a bush. Move by up to 3 m if needed and update test and script.
 - [ ] **Step 7:** Commit as in Task 2 (`feat(data): lamps, more undead and sentinels on the abbey grounds`).
