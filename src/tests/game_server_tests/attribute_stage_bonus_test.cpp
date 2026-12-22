@@ -53,12 +53,15 @@ namespace
 	constexpr uint32 ChargeId = 48;
 	constexpr uint32 StrikeId = 71;
 	constexpr uint32 ShieldSlamId = 142;
+	constexpr uint32 CleaveId = 209;
 	constexpr uint32 DivineVitalityId = 20;
 	constexpr uint32 SmiteId = 57;
 	constexpr uint32 HolyFireId = 58;
 	constexpr uint32 HealingLightId = 61;
+	constexpr uint32 RenewingLightId = 170;
 	constexpr uint32 CorruptingTouchId = 24;
 	constexpr uint32 ShadowboltId = 74;
+	constexpr uint32 DrainEssenceId = 1331;
 	constexpr uint32 DrainEssenceTickId = 1332;
 	constexpr uint32 WastingPlagueId = 1334;
 	constexpr uint32 RuthlessStrikeId = 77;
@@ -259,8 +262,8 @@ namespace
 			player.Set<int32>(field, value);
 		}
 
-		/// Casts without cast time, with full power, and waits for projectiles and triggered casts.
-		void Use(GamePlayerS& player, const uint32 spellId, const GameUnitS* target)
+		/// Casts with full power, without cast time by default, and waits for projectiles and triggered casts.
+		void Use(GamePlayerS& player, const uint32 spellId, const GameUnitS* target, const uint32 castTime = 0)
 		{
 			INFO("spell " << spellId);
 			switch (project.spells.getById(spellId)->powertype())
@@ -280,10 +283,10 @@ namespace
 			{
 				player.SetFacing(player.GetAngle(*target));
 			}
-			REQUIRE(CastAt(player, spellId, target) == spell_cast_result::CastOkay);
+			REQUIRE(CastAt(player, spellId, target, castTime) == spell_cast_result::CastOkay);
 			// A technique starts the auto-attack, whose swings would add damage, rage and crits of their own.
 			player.StopAttack();
-			RunFor(std::chrono::milliseconds(400));
+			RunFor(std::chrono::milliseconds(400 + castTime));
 		}
 
 		/// Direct damage of one use of an ability.
@@ -418,6 +421,28 @@ TEST_CASE_METHOD(StageBonusFixture, "Warrior Might: the weapon technique after C
 	REQUIRE(normal > 100);
 	CHECK(improved == Percent(normal, 20));
 	CHECK(DamageOf(*player, ShieldSlamId, *target) == slam);
+
+	// Every target of a Cleave takes more damage.
+	project.spells.getById(CleaveId)->clear_itemclass();
+	const auto beside = SpawnDummy(target->GetPosition() + Vector3(0.0f, 0.0f, 1.0f));
+	const auto cleave = [&]
+	{
+		const uint32 before = beside->GetHealth();
+		const uint32 first = DamageOf(*player, CleaveId, *target);
+		return std::make_pair(first, before - beside->GetHealth());
+	};
+	const auto [first, second] = cleave();
+	REQUIRE(first > 100);
+	REQUIRE(second > 0);
+	// In combat by now, so without another Charge
+	SpellTargetMap self;
+	self.SetTargetMap(spell_cast_target_flags::Self);
+	player->CastSpell(self, *project.spells.getById(effect), 0, true, 0);
+	REQUIRE(FindAura(*player, effect));
+	const auto [improvedFirst, improvedSecond] = cleave();
+	CHECK(improvedFirst == Percent(first, 20));
+	CHECK(improvedSecond == Percent(second, 20));
+	CHECK_FALSE(FindAura(*player, effect));
 }
 
 TEST_CASE_METHOD(StageBonusFixture, "Warrior Finesse: critical melee hits grant rage every 3 seconds", "[stage_bonus][warrior]")
@@ -543,7 +568,7 @@ TEST_CASE_METHOD(StageBonusFixture, "Mage Finesse: the spell after a crit is cas
 	Use(*player, FrostArmorId, player.get());
 	CHECK(FindAura(*player, effect));
 
-	Use(*player, FrostboltId, dummy.get());
+	Use(*player, FrostboltId, dummy.get(), 400);
 	CHECK_FALSE(FindAura(*player, effect));
 	CHECK(player->ModifyCastTime(FrostboltId, 1800) == 1800);
 }
@@ -631,12 +656,30 @@ TEST_CASE_METHOD(StageBonusFixture, "Cleric Might: the heal after Smite or Holy 
 	Use(*player, DivineVitalityId, player.get());
 	CHECK(FindAura(*player, effect));
 
-	// Percentages of the same kind add up: 3 % from stage 1 and 10 %.
-	CHECK(player->GetHealingDoneMultiplier() == Approx(1.13f));
 	const uint32 improved = HealingOf(*player, HealingLightId, *player);
 	CHECK_FALSE(FindAura(*player, effect));
-	CHECK(static_cast<float>(improved) == Approx(static_cast<float>(normal) * 1.13f / 1.03f).margin(1.0));
+	CHECK(static_cast<float>(improved) == Approx(static_cast<float>(normal) * 1.1f).margin(1.0));
 	CHECK(HealingOf(*player, HealingLightId, *player) == normal);
+
+	// Renewing Light uses the bonus and profits from it, also when it only refreshes a running one.
+	auto& renewing = *project.spells.getById(RenewingLightId);
+	renewing.set_spelllevel(1);
+	renewing.set_baselevel(1);
+	renewing.mutable_effects(0)->set_basepoints(200);
+	renewing.mutable_effects(0)->set_amplitude(200);
+	const auto tickOf = [&]
+	{
+		player->Set<uint32>(object_fields::Health, 1);
+		REQUIRE(RunUntil([&] { return player->GetHealth() > 100; }));
+		return static_cast<float>(player->GetHealth() - 1);
+	};
+	Use(*player, RenewingLightId, player.get());
+	const float tick = tickOf();
+	Use(*player, trigger, dummy.get());
+	REQUIRE(FindAura(*player, effect));
+	Use(*player, RenewingLightId, player.get());
+	CHECK_FALSE(FindAura(*player, effect));
+	CHECK(tickOf() == Approx(tick * 1.1f).margin(2.0));
 }
 
 TEST_CASE_METHOD(StageBonusFixture, "Cleric Finesse: critical spells and heals restore mana every 3 seconds", "[stage_bonus][cleric]")
@@ -726,7 +769,7 @@ TEST_CASE_METHOD(StageBonusFixture, "Cleric Instinct: a melee hit taken speeds u
 
 	Use(*player, SmiteId, dummy.get());
 	CHECK(FindAura(*player, effect));
-	Use(*player, HealingLightId, player.get());
+	Use(*player, HealingLightId, player.get(), 600);
 	CHECK_FALSE(FindAura(*player, effect));
 	CHECK(player->ModifyCastTime(HealingLightId, 1600) == 1600);
 
@@ -773,34 +816,53 @@ TEST_CASE_METHOD(StageBonusFixture, "Acolyte Might: Corrupting Touch ticks stren
 TEST_CASE_METHOD(StageBonusFixture, "Acolyte Finesse: a critical Shadowbolt raises periodic damage", "[stage_bonus][acolyte]")
 {
 	REQUIRE_STAGE_DATA(Acolyte);
-	project.spells.getById(CorruptingTouchId)->mutable_effects(0)->set_basepoints(100);
+	auto& touch = *project.spells.getById(CorruptingTouchId)->mutable_effects(0);
+	touch.set_basepoints(100);
+	touch.set_amplitude(200);
 	const auto player = SpawnWithPoints({ Finesse });
 	const auto dummy = SpawnDummy();
 	const auto other = SpawnDummy(Vector3(-3.0f, 0.0f, 0.0f));
 	const uint32 effect = EffectOf(Finesse);
 	const auto tickOf = [&](GameCreatureS& target)
 	{
-		Use(*player, CorruptingTouchId, &target);
-		const AuraContainer* aura = FindAura(target, CorruptingTouchId);
-		REQUIRE(aura);
-		return aura->GetMaximumBasePoints(aura_type::PeriodicDamage);
+		const uint32 before = target.GetHealth();
+		REQUIRE(RunUntil([&] { return target.GetHealth() < before; }));
+		return static_cast<float>(before - target.GetHealth());
 	};
+	const auto drain = [&]
+	{
+		const uint32 before = dummy->GetHealth();
+		SetPower(*player, object_fields::Mana, PlayerMana);
+		player->SetFacing(player->GetAngle(*dummy));
+		REQUIRE(CastAt(*player, DrainEssenceId, dummy.get(), project.spells.getById(DrainEssenceId)->duration()) == spell_cast_result::CastOkay);
+		REQUIRE(RunUntil([&] { return dummy->GetHealth() < before; }));
+		player->CancelCast(spell_interrupt_flags::Any);
+		return static_cast<float>(before - dummy->GetHealth());
+	};
+	auto& drainTick = *project.spells.getById(DrainEssenceTickId)->mutable_effects(0);
+	drainTick.set_basepoints(200);
+	drainTick.set_basedice(0);
+	drainTick.set_diesides(0);
+	drainTick.set_diceperlevel(0);
 
-	Use(*player, ShadowboltId, dummy.get());
+	const uint32 bolt = DamageOf(*player, ShadowboltId, *dummy);
 	CHECK_FALSE(FindAura(*player, effect));
-	const int32 normal = tickOf(*other);
-	REQUIRE(normal >= 100);
+	const float drained = drain();
+	Use(*player, CorruptingTouchId, other.get());
+	const float normal = tickOf(*other);
+	REQUIRE(normal >= 100.0f);
 
 	SetCrits(true);
 	Use(*player, DrainEssenceTickId, dummy.get());
 	CHECK_FALSE(FindAura(*player, effect));
-
 	Use(*player, ShadowboltId, dummy.get());
 	CheckLasts(*player, effect, 10000);
-	CHECK(tickOf(*dummy) == static_cast<int32>(static_cast<float>(normal) * 1.05f));
-	// Direct damage is not periodic damage.
-	CHECK(player->GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::Damage, ShadowboltId) == 0);
-	CHECK(player->GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::PeriodicBasePoints, WastingPlagueId) == 5);
+	SetCrits(false);
+
+	// The effect that already runs, and the ticks of a channel. Direct damage is not periodic damage.
+	CHECK(tickOf(*other) == Approx(normal * 1.05f).margin(1.0));
+	CHECK(drain() == Approx(drained * 1.05f).margin(1.0));
+	CHECK(DamageOf(*player, ShadowboltId, *dummy) == bolt);
 }
 
 TEST_CASE_METHOD(StageBonusFixture, "Acolyte Fortitude: kills heal", "[stage_bonus][acolyte]")
@@ -1036,7 +1098,7 @@ TEST_CASE_METHOD(StageBonusFixture, "Bonuses of a Cleric for the next spell keep
 	REQUIRE(FindAura(*player, EffectOf(Might)));
 	REQUIRE(FindAura(*player, EffectOf(Instinct)));
 
-	Use(*player, HealingLightId, player.get());
+	Use(*player, HealingLightId, player.get(), 600);
 	CHECK_FALSE(FindAura(*player, EffectOf(Might)));
 	CHECK_FALSE(FindAura(*player, EffectOf(Instinct)));
 	CHECK(FindAura(*player, EffectOf(Fervor)));

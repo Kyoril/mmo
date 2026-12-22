@@ -186,6 +186,11 @@ Values are "stage 2 / stage 3". Stage 3 replaces stage 2, it does not add to it.
 Tuned with `balance_report.py` against the maximal spreads (before): Warrior Fervor (10 / 20 rage), Mage Might
 (15 / 30 %), Cleric Fervor (10 / 20 %), Scout Finesse (5 / 10 %). No assignment of a maximal spread does more than 15 % over the
 average of its class, except the Cleric with 2 or 3 stages in Fervor (up to +21 %): its points and stage 1 alone reach +15 %.
+This is accepted, because mana is what limits the healing of a Cleric and Fervor is the only attribute that gives mana.
+
+"Your next ..." belongs to a cast: it notes the bonus when it starts, everything it does profits (all targets, projectiles
+and channel ticks), and it uses the bonus up when it goes off. An interrupted cast uses nothing, and a bonus gained during
+a cast is left for the next one. Periodic damage includes effects that already run and the ticks of Drain Essence.
 
 Every ability named here is granted by the class or taught by a trainer by level 8, never by a talent.
 "Weapon technique" means the same spells as in the Honed Steel talent, "melee technique" those of Vital Points.

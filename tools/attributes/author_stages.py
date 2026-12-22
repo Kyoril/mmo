@@ -47,13 +47,14 @@ INSTANT_ATTRS = [0x90, 0x80]
 # game/spell.h: effects, targets, spell modifiers, powers, schools
 APPLY_AURA, ENERGIZE, HEAL_PCT, ENERGIZE_PCT = 6, 27, 47, 62
 CASTER, TARGET_ENEMY, TARGET_ALLY, INSTIGATOR = 0, 5, 14, 18
-OP_DAMAGE, OP_CAST_TIME, OP_COST, OP_PERIODIC = 0, 9, 11, 18
+OP_DAMAGE, OP_CAST_TIME, OP_COST = 0, 9, 11
 MANA, RAGE, ENERGY = range(3)
 PHYSICAL, HOLY, FROST, SHADOW, ARCANE = 0, 1, 4, 5, 6
 # game/aura.h
 PROC_TRIGGER = 12
 ATTACK_SPEED, SPEED, ADD_FLAT, ADD_PCT, DAMAGE_DONE, DAMAGE_TAKEN = 3, 14, 18, 19, 23, 24
 ARMOR_PCT, POWER_REGEN, HEALING_DONE, CRIT_DAMAGE, MAX_HEALTH, RAGE_GENERATION = 30, 39, 50, 51, 52, 53
+PERIODIC_DAMAGE_DONE = 54
 
 # game_unit_s.h: proc events. Damage and heal effects raise their own; every other spell raises CAST_* once per target
 KILL, DONE_SWING, TAKEN_SWING, DONE_TECHNIQUE, TAKEN_TECHNIQUE = 0x2, 0x4, 0x8, 0x10, 0x20
@@ -72,7 +73,7 @@ MAGE_DAMAGE = 0x163E
 MAGE_CASTS = 0x104A
 HEALING_LIGHT, SMITE_HOLY_FIRE, RENEWING_LIGHT, DAWNBREAK = 0x1, 0x4, 0x8, 0x80
 CLERIC_PAID = 0x8F  # everything a Cleric pays mana for, so not the auras
-CORRUPTING_TOUCH, SHADOWBOLT, DRAIN_ESSENCE, WASTING_PLAGUE = 0x2, 0x10, 0x80, 0x200
+CORRUPTING_TOUCH, SHADOWBOLT, DRAIN_ESSENCE = 0x2, 0x10, 0x80
 THROWING_KNIFE, QUICK_CUT, EVASIVE_STEP = 0x20, 0x40, 0x80
 MELEE_TECHNIQUES = 0x53  # Vital Points: Ruthless Strike, Wounding Strike, Twin Slash, Quick Cut
 
@@ -95,9 +96,8 @@ class Bonus:
     duration: tuple = (0, 0)
     aura_text: tuple = ()
     stacks: int = 0
-    # "Your next ...": events and family of the abilities that use up the effect
-    used_events: int = 0
-    used_family: int = 0
+    # "Your next ...": the next cast the modifier applies to uses up the effect
+    charged: bool = False
     # Who gets the effect
     target: int = CASTER
 
@@ -178,7 +178,7 @@ BONUSES = {
                        "Your next weapon technique deals $s0% more damage.",
                        "Votre prochaine technique d'arme inflige $s0% de dégâts supplémentaires.",
                        "Ваш следующий приём с оружием наносит на $s0% больше урона."),
-            used_events=DONE_TECHNIQUE, used_family=WEAPON_TECHNIQUES),
+            charged=True),
         FINESSE: Bonus(
             ("Kampfrausch", "Taste of Battle", "Goût du combat", "Вкус битвы"), "BloodCombat_17", PHYSICAL,
             DONE_SWING | DONE_TECHNIQUE, instant(ENERGIZE, RAGE), (5, 10),
@@ -226,7 +226,7 @@ BONUSES = {
                        "Your next damaging spell deals $s0% more damage.",
                        "Votre prochain sort offensif inflige $s0% de dégâts supplémentaires.",
                        "Ваше следующее атакующее заклинание наносит на $s0% больше урона."),
-            used_events=DONE_SPELL_DAMAGE | CAST_HOSTILE, used_family=MAGE_DAMAGE),
+            charged=True),
         FINESSE: Bonus(
             ("Zauberkadenz", "Spell Cadence", "Cadence des sorts", "Ритм заклинаний"), "Arcane_89", ARCANE,
             DONE_SPELL_DAMAGE, modifier(OP_CAST_TIME, MAGE_CASTS, flat=True), (-300, -600),
@@ -239,7 +239,7 @@ BONUSES = {
                        "Your next spell with a cast time is cast {seconds} sec faster.",
                        "Votre prochain sort avec un temps d'incantation est lancé {seconds} s plus vite.",
                        "Ваше следующее заклинание с временем применения применяется на {seconds} сек. быстрее."),
-            used_events=DONE_SPELL_DAMAGE | CAST_HOSTILE, used_family=MAGE_CASTS),
+            charged=True),
         FORTITUDE: Bonus(
             ("Reifhülle", "Rime Shell", "Coque de givre", "Ледяная скорлупа"), "Frost_97", FROST,
             DONE_SPELL_DAMAGE, aura(DAMAGE_TAKEN), (-10, -20),
@@ -274,7 +274,7 @@ BONUSES = {
     CLERIC: {
         MIGHT: Bonus(
             ("Rechtschaffenes Echo", "Righteous Echo", "Écho vertueux", "Праведное эхо"), "Gold_85", HOLY,
-            DONE_SPELL_DAMAGE, aura(HEALING_DONE), (10, 20),
+            DONE_SPELL_DAMAGE, modifier(OP_DAMAGE, HEALING_LIGHT | RENEWING_LIGHT), (10, 20),
             ("Nach {ability 57} oder {ability 58} ist Euer nächster Heilzauber innerhalb von {D} um {s}% stärker.",
              "After {ability 57} or {ability 58}, your next healing spell within {D} is {s}% stronger.",
              "Après {ability 57} ou {ability 58}, votre prochain sort de soins dans les {D} est {s}% plus puissant.",
@@ -283,7 +283,7 @@ BONUSES = {
             aura_text=("Euer nächster Heilzauber ist um $s0% stärker.", "Your next healing spell is $s0% stronger.",
                        "Votre prochain sort de soins est $s0% plus puissant.",
                        "Ваше следующее исцеляющее заклинание на $s0% сильнее."),
-            used_events=DONE_HEAL | CAST_FRIENDLY, used_family=HEALING_LIGHT | RENEWING_LIGHT),
+            charged=True),
         FINESSE: Bonus(
             ("Strömende Gnade", "Flowing Grace", "Grâce fluide", "Струящаяся благодать"), "Gold_15", HOLY,
             DONE_SPELL_DAMAGE | DONE_HEAL, instant(ENERGIZE_PCT, MANA), (2, 4),
@@ -312,7 +312,7 @@ BONUSES = {
             family=HEALING_LIGHT, chance=(5, 10), duration=(10000, 10000),
             aura_text=("Euer nächster Zauber kostet kein Mana.", "Your next spell costs no mana.",
                        "Votre prochain sort ne coûte pas de mana.", "Ваше следующее заклинание не расходует ману."),
-            used_events=DONE_SPELL_DAMAGE | DONE_HEAL | CAST_FRIENDLY | CAST_HOSTILE, used_family=CLERIC_PAID),
+            charged=True),
         INSTINCT: Bonus(
             ("Hastiges Gebet", "Hurried Prayer", "Prière hâtive", "Торопливая молитва"), "Gold_105", HOLY,
             TAKEN_SWING | TAKEN_TECHNIQUE, modifier(OP_CAST_TIME, HEALING_LIGHT, flat=True), (-500, -1000),
@@ -325,7 +325,7 @@ BONUSES = {
                        "Your next {ability 12} is cast {seconds} sec faster.",
                        "Le prochain sort {ability 12} est lancé {seconds} s plus vite.",
                        "Следующее заклинание «{ability 12}» применяется на {seconds} сек. быстрее."),
-            used_events=DONE_HEAL, used_family=HEALING_LIGHT),
+            charged=True),
     },
     ACOLYTE: {
         MIGHT: Bonus(
@@ -340,19 +340,17 @@ BONUSES = {
                        "Your next {ability 74} deals $s0% more damage per stack.",
                        "Le prochain {ability 74} inflige $s0% de dégâts supplémentaires par cumul.",
                        "Следующий «{ability 74}» наносит на $s0% больше урона за каждый заряд."),
-            used_events=DONE_SPELL_DAMAGE, used_family=SHADOWBOLT),
+            charged=True),
         FINESSE: Bonus(
             ("Schwärender Schatten", "Festering Shadow", "Ombre purulente", "Гноящаяся тень"), "Shadow_21", SHADOW,
-            DONE_SPELL_DAMAGE, modifier(OP_PERIODIC, CORRUPTING_TOUCH | WASTING_PLAGUE), (5, 10),
-            ("Nach einem kritischen Treffer mit {ability 74} verursachen {ability 24} und {ability 1334}, die Ihr innerhalb von {D} wirkt, {s}% mehr regelmäßigen Schaden.",
-             "After a critical hit with {ability 74}, {ability 24} and {ability 1334} you cast within {D} deal {s}% more periodic damage.",
-             "Après un coup critique de {ability 74}, les sorts {ability 24} et {ability 1334} lancés dans les {D} infligent {s}% de dégâts périodiques supplémentaires.",
-             "После критического удара «{ability 74}» заклинания «{ability 24}» и «{ability 1334}», применённые в течение {D}, наносят на {s}% больше периодического урона."),
+            DONE_SPELL_DAMAGE, aura(PERIODIC_DAMAGE_DONE), (5, 10),
+            ("Kritische Treffer mit {ability 74} erhöhen Euren regelmäßigen Schaden für {D} um {s}%.",
+             "Critical hits with {ability 74} increase your periodic damage by {s}% for {D}.",
+             "Les coups critiques de {ability 74} augmentent vos dégâts périodiques de {s}% pendant {D}.",
+             "Критические удары «{ability 74}» увеличивают ваш периодический урон на {s}% на {D}."),
             results=CRIT, family=SHADOWBOLT, duration=(10000, 10000),
-            aura_text=("{ability 24} und {ability 1334} verursachen $s0% mehr regelmäßigen Schaden, wenn Ihr sie jetzt wirkt.",
-                       "{ability 24} and {ability 1334} you cast now deal $s0% more periodic damage.",
-                       "Les sorts {ability 24} et {ability 1334} lancés maintenant infligent $s0% de dégâts périodiques supplémentaires.",
-                       "«{ability 24}» и «{ability 1334}», применённые сейчас, наносят на $s0% больше периодического урона.")),
+            aura_text=("Regelmäßiger Schaden um $s0% erhöht.", "Periodic damage increased by $s0%.",
+                       "Dégâts périodiques augmentés de $s0%.", "Периодический урон увеличен на $s0%.")),
         FORTITUDE: Bonus(
             ("Seelenmahl", "Feast of Souls", "Festin d'âmes", "Пир душ"), "Shadow_16", SHADOW,
             KILL, instant(HEAL_PCT), (5, 10),
@@ -392,7 +390,7 @@ BONUSES = {
                        "Your next melee technique deals $s0% more damage.",
                        "Votre prochaine technique de mêlée inflige $s0% de dégâts supplémentaires.",
                        "Ваш следующий приём ближнего боя наносит на $s0% больше урона."),
-            used_events=DONE_TECHNIQUE, used_family=MELEE_TECHNIQUES),
+            charged=True),
         FINESSE: Bonus(
             ("Beschleunigende Schnitte", "Quickening Cuts", "Entailles accélérées", "Ускоряющие порезы"), "Unholy_79", PHYSICAL,
             DONE_SWING | DONE_TECHNIQUE, aura(ATTACK_SPEED), (4, 8),
@@ -532,10 +530,7 @@ def author_bonus(table, texts, class_id, attribute, stage, bonus):
     if bonus.stacks:
         triggered.stackamount = bonus.stacks
         triggered.stack_reset_policy = 1
-    if bonus.used_events:
-        triggered.procflags = bonus.used_events
-        triggered.procfamily = bonus.used_family
-        triggered.procchance = 100
+    if bonus.charged:
         triggered.proccharges = 1
 
 

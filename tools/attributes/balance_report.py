@@ -31,8 +31,11 @@ than SPREAD_LIMIT over the average of its class. The bonuses are read from the d
 - Three enemies one after the other, FIGHT_SECONDS / PULLS seconds each: that many kills, and that many Charges for the
   bonus after Charge (the rotation itself still has one). A bonus after a kill is used in full.
 - In melee somebody is hit every SECONDS_PER_HIT_TAKEN seconds.
-- "Your next ..." bonuses always meet the filler of the rotation, and the ability that triggers them (Smite, Throwing
-  Knife) costs nothing: both make the bonus better than in the game, so the limit is on the safe side.
+- "Your next ..." bonuses count for everything one cast does. They always meet the filler of the rotation, that of a
+  Mage a Fire Barrage with all of its projectiles, and the ability that triggers them (Smite, Throwing Knife) costs
+  nothing: both make the bonus better than in the game, so the limit is on the safe side. What Cleave and Twin Slash
+  gain on several enemies is not in the numbers, which are for a single target.
+- Percentages on the damage of a spell leave out the part from spell power, those on heals and on periodic damage do not.
 - A spell is never faster than the global cooldown, which starts with the cast.
 - A buff that every crit renews is up with the chance of at least one crit within its duration.
 - Bonuses on abilities that no rotation uses count nothing (Drain Essence), and neither do bonuses on speed.
@@ -67,6 +70,7 @@ QUICK_CUT, QUICK_CUT_ENERGY, WOUNDING_STRIKE, WOUNDED, RUTHLESS_STRIKE = 163, 16
 SMITE, HOLY_FIRE = 57, 58
 THROWING_KNIFE, EVASIVE_STEP = 167, 166
 FIREBALL = 1427
+FIRE_BARRAGE, FIRE_BARRAGE_PROJECTILE = 150, 152
 VOID_RESURGENCE = 121
 
 # Before the rework: power factors of the direct damage, and the mana regeneration of an Acolyte that did not come
@@ -124,7 +128,7 @@ SECONDS_PER_HIT_TAKEN = 2.0
 # game/spell.h, game/aura.h
 SCHOOL_DAMAGE, APPLY_AURA, HEAL, ENERGIZE = 2, 6, 10, 27
 WEAPON_DAMAGE_NO_SCHOOL, WEAPON_PERCENT, WEAPON_DAMAGE = 14, 28, 45
-PERIODIC_HEAL, PERIODIC_ENERGIZE, PROC_TRIGGER, PERIODIC_DAMAGE = 2, 10, 12, 13
+PERIODIC_HEAL, PERIODIC_TRIGGER, PERIODIC_ENERGIZE, PROC_TRIGGER, PERIODIC_DAMAGE = 2, 9, 10, 12, 13
 ADD_FLAT, ADD_PCT, HEALING_DONE, SPELL_DAMAGE_DONE = 18, 19, 20, 32
 DAMAGE_DONE_PCT, DAMAGE_TAKEN_PCT, CRIT_DAMAGE_BONUS, MAX_HEALTH_PCT, RAGE_GENERATION_PCT = 23, 24, 51, 52, 53
 MOD_DAMAGE, MOD_COST = 0, 11
@@ -237,11 +241,13 @@ def effect_of(spell, effect_type, aura=None):
     return next(e for e in spell.effects if e.type == effect_type and (aura is None or e.aura == aura))
 
 
-def direct_damage(fighter, spell):
-    """DealSchoolDamage on a target that can not block."""
+def direct_damage(fighter, spell, base_pct=0.0):
+    """DealSchoolDamage on a target that can not block. base_pct: spell modifier, which leaves out the part from
+    spell power."""
     effect = effect_of(spell, SCHOOL_DAMAGE)
     amounts = []
     for amount in base_points(spell, effect):
+        amount *= 1.0 + base_pct / 100.0
         if fighter.spell_damage > 0 and effect.powerbonusfactor > 0:
             amount += int(fighter.spell_damage * effect.powerbonusfactor)
         if fighter.old_rules:
@@ -256,14 +262,14 @@ def direct_heal(fighter, spell):
     return mean_with_crit(amounts, fighter.crit_of(spell, heal=True))
 
 
-def tick(fighter, spell, base_pct=0.0):
+def tick(fighter, spell, done_pct=0.0):
     """One tick of the periodic damage or healing of a spell (HandlePeriodicDamage, HandlePeriodicHeal).
-    base_pct: spell modifier, which leaves out the part from spell power."""
+    done_pct: percentage on the whole tick (ModPeriodicDamageDonePct)."""
     effect = next(e for e in spell.effects if e.type == APPLY_AURA and e.aura in (PERIODIC_DAMAGE, PERIODIC_HEAL))
     heal = effect.aura == PERIODIC_HEAL
     ticks = spell.duration // effect.amplitude
     power = fighter.healing if heal else fighter.spell_damage
-    amounts = [amount * (1.0 + base_pct / 100.0) + int(power * effect.powerbonusfactor / ticks)
+    amounts = [(amount + int(power * effect.powerbonusfactor / ticks)) * (1.0 + done_pct / 100.0)
                for amount in base_points(spell, effect)]
     return mean_with_crit(amounts, (0.0, 1.0) if fighter.old_rules else fighter.crit_of(spell, heal))
 
@@ -401,24 +407,31 @@ def bonus_mana(fighter, filler, heals, rate):
     return mana
 
 
-def boosted_casts(fighter, casts, heals, seconds):
-    """What "your next spell" bonuses on damage or healing are worth, in casts of the filler."""
+def boosted_amount(fighter, filler, casts, heals, seconds):
+    """What "your next spell" bonuses add to the damage or healing over the fight."""
     bonus = fighter.bonuses.get(MIGHT)
     if not bonus:
         return 0.0
+
+    def gain(spell, pct):
+        return direct_damage(fighter, spell, pct) - direct_damage(fighter, spell)
+
     if fighter.class_id == MAGE:
-        return PULLS * bonus.value / 100.0
+        barrage = fighter.spells[FIRE_BARRAGE]
+        waves = barrage.duration // effect_of(barrage, APPLY_AURA, PERIODIC_TRIGGER).amplitude
+        return PULLS * max(gain(filler, bonus.value),
+                           waves * gain(fighter.spells[FIRE_BARRAGE_PROJECTILE], bonus.value))
     if fighter.class_id == CLERIC and heals:
-        return min(casts, seconds / bonus.seconds) * bonus.value / 100.0
+        return min(casts, seconds / bonus.seconds) * bonus.value / 100.0 * direct_heal(fighter, filler)
     if fighter.class_id == ACOLYTE:
         ticks = seconds / tick_seconds(fighter.spells[CORRUPTING_TOUCH])
         stacks = min(ticks / casts, bonus.effect.stackamount) if casts else 0.0
-        return casts * stacks * bonus.value / 100.0
+        return casts * gain(filler, stacks * bonus.value)
     return 0.0
 
 
 def periodic_bonus(fighter, casts, seconds):
-    """Average percentage on the base damage over time of an Acolyte: spells cast while the bonus is up."""
+    """Average percentage on the periodic damage of an Acolyte, running effects included."""
     if fighter.class_id != ACOLYTE or FINESSE not in fighter.bonuses:
         return 0.0
     bonus = fighter.bonuses[FINESSE]
@@ -468,8 +481,8 @@ def caster_total(fighter, rotation, fight_seconds=FIGHT_SECONDS):
     filler_casts = full_seconds * full_rate + slow_seconds * slow_rate
     periodic_seconds = full_seconds + slow_seconds * slow_share
     direct = direct_heal if heals else direct_damage
-    result = {filler.name: (filler_casts + boosted_casts(fighter, filler_casts, heals, fight_seconds))
-              * direct(fighter, filler)}
+    result = {filler.name: filler_casts * direct(fighter, filler)
+              + boosted_amount(fighter, filler, filler_casts, heals, fight_seconds)}
     periodic_pct = periodic_bonus(fighter, filler_casts, fight_seconds)
     if any(e.type == APPLY_AURA and e.aura in (PERIODIC_DAMAGE, PERIODIC_HEAL) for e in filler.effects):
         # The next cast resets the duration and keeps the rhythm of the ticks

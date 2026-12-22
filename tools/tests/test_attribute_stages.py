@@ -32,12 +32,13 @@ PASSIVE, ONLY_ONE_STACK_TOTAL = 0x40, 0x8
 HIDDEN_AURA, SCALE_WITH_STACKS = 0x2, 0x4000
 APPLY_AURA, ENERGIZE, HEAL_PCT, TRIGGER_SPELL, ENERGIZE_PCT = 6, 27, 47, 53, 62
 CASTER, TARGET_ENEMY, TARGET_ALLY, INSTIGATOR = 0, 5, 14, 18
-OP_DAMAGE, OP_CAST_TIME, OP_COST, OP_PERIODIC = 0, 9, 11, 18
+OP_DAMAGE, OP_CAST_TIME, OP_COST = 0, 9, 11
 MANA, RAGE, ENERGY = range(3)
 # game/aura.h
 PROC_TRIGGER = 12
 ATTACK_SPEED, SPEED, ADD_FLAT, ADD_PCT, DAMAGE_DONE, DAMAGE_TAKEN = 3, 14, 18, 19, 23, 24
 ARMOR_PCT, POWER_REGEN, HEALING_DONE, CRIT_DAMAGE, MAX_HEALTH, RAGE_GENERATION = 30, 39, 50, 51, 52, 53
+PERIODIC_DAMAGE_DONE = 54
 # game_unit_s.h: proc events and their results
 KILL, DONE_SWING, TAKEN_SWING, DONE_TECHNIQUE, TAKEN_TECHNIQUE = 0x2, 0x4, 0x8, 0x10, 0x20
 CAST_FRIENDLY, CAST_HOSTILE, DONE_HEAL, DONE_SPELL_DAMAGE, DONE_TICK = 0x400, 0x1000, 0x4000, 0x10000, 0x40000
@@ -75,9 +76,8 @@ class Bonus:
     cooldown: float = 0
     duration: tuple = (0, 0)
     stacks: int = 0
-    # "Your next ...": the abilities that use the buff up, and the events of their use
-    used_by: frozenset = frozenset()
-    used_events: int = 0
+    # "Your next ...": the next of the abilities it modifies uses the buff up
+    charged: bool = False
     # Who gets it, if not the character: the unit that was healed or that attacked
     target: int = CASTER
 
@@ -85,8 +85,7 @@ class Bonus:
 BONUSES = {
     # After Charge, your next weapon technique within 8 s deals 20 / 40 % more damage
     (WARRIOR, MIGHT): Bonus(DONE_TECHNIQUE, ("mod", ADD_PCT, OP_DAMAGE, {"Strike", "Execute", "Crippling Strike", "Cleave"}),
-                            (20, 40), abilities={"Charge"}, duration=(8, 8),
-                            used_by={"Strike", "Execute", "Crippling Strike", "Cleave"}, used_events=DONE_TECHNIQUE),
+                            (20, 40), abilities={"Charge"}, duration=(8, 8), charged=True),
     # Critical melee hits grant 5 / 10 rage (ICD 3 s)
     (WARRIOR, FINESSE): Bonus(DONE_SWING | DONE_TECHNIQUE, ("effect", ENERGIZE, RAGE), (5, 10), results=CRIT, cooldown=3),
     # Battlecry restores 8 / 16 % of your maximum health (ICD 60 s)
@@ -97,13 +96,10 @@ BONUSES = {
     (WARRIOR, INSTINCT): Bonus(TAKEN_SWING, ("aura", ARMOR_PCT, 0), (10, 20), results=DODGE | PARRY | BLOCK, duration=(6, 6)),
 
     # After a kill, your next damaging spell within 10 s deals 12 / 24 % more damage
-    (MAGE, MIGHT): Bonus(KILL, ("mod", ADD_PCT, OP_DAMAGE, MAGE_DAMAGE), (12, 24), duration=(10, 10),
-                         used_by=MAGE_DAMAGE, used_events=DONE_SPELL_DAMAGE | CAST_HOSTILE),
+    (MAGE, MIGHT): Bonus(KILL, ("mod", ADD_PCT, OP_DAMAGE, MAGE_DAMAGE), (12, 24), duration=(10, 10), charged=True),
     # After a spell crit, your next spell within 10 s casts 0.3 / 0.6 s faster
     (MAGE, FINESSE): Bonus(DONE_SPELL_DAMAGE, ("mod", ADD_FLAT, OP_CAST_TIME, {"Frostbolt", "Fireball", "Frostburn", "Sleep"}),
-                           (-300, -600), results=CRIT, abilities=MAGE_DAMAGE, duration=(10, 10),
-                           used_by={"Frostbolt", "Fireball", "Frostburn", "Sleep"},
-                           used_events=DONE_SPELL_DAMAGE | CAST_HOSTILE),
+                           (-300, -600), results=CRIT, abilities=MAGE_DAMAGE, duration=(10, 10), charged=True),
     # Frost Nova lowers the damage you take by 10 / 20 % for 8 s
     (MAGE, FORTITUDE): Bonus(DONE_SPELL_DAMAGE, ("aura", DAMAGE_TAKEN, 0), (-10, -20), abilities={"Frost Nova"}, duration=(8, 8)),
     # After a kill, +50 % mana regeneration for 6 / 12 s
@@ -112,9 +108,8 @@ BONUSES = {
     (MAGE, INSTINCT): Bonus(HIT_IN_MELEE, ("aura", SPEED, 0), (20, 40), duration=(3, 3), cooldown=15),
 
     # After Smite or Holy Fire, your next heal within 10 s is 10 / 20 % stronger
-    (CLERIC, MIGHT): Bonus(DONE_SPELL_DAMAGE, ("aura", HEALING_DONE, 0), (10, 20), abilities={"Smite", "Holy Fire"},
-                           duration=(10, 10), used_by={"Healing Light", "Renewing Light"},
-                           used_events=DONE_HEAL | CAST_FRIENDLY),
+    (CLERIC, MIGHT): Bonus(DONE_SPELL_DAMAGE, ("mod", ADD_PCT, OP_DAMAGE, {"Healing Light", "Renewing Light"}), (10, 20),
+                           abilities={"Smite", "Holy Fire"}, duration=(10, 10), charged=True),
     # Critical spells and heals restore 2 / 4 % of your maximum mana (ICD 3 s)
     (CLERIC, FINESSE): Bonus(DONE_SPELL_DAMAGE | DONE_HEAL, ("effect", ENERGIZE_PCT, MANA), (2, 4), results=CRIT,
                              abilities={"Smite", "Holy Fire", "Dawnbreak", "Healing Light"}, cooldown=3),
@@ -123,19 +118,18 @@ BONUSES = {
                                duration=(6, 6), target=TARGET_ALLY),
     # Healing Light has a 5 / 10 % chance to make your next spell within 10 s free
     (CLERIC, FERVOR): Bonus(DONE_HEAL, ("mod", ADD_PCT, OP_COST, CLERIC_PAID), (-100, -100), abilities={"Healing Light"},
-                            chance=(5, 10), duration=(10, 10), used_by=CLERIC_PAID,
-                            used_events=DONE_SPELL_DAMAGE | DONE_HEAL | CAST_FRIENDLY | CAST_HOSTILE),
+                            chance=(5, 10), duration=(10, 10), charged=True),
     # When hit in melee, your next Healing Light within 8 s casts 0.5 / 1.0 s faster (ICD 10 s)
     (CLERIC, INSTINCT): Bonus(HIT_IN_MELEE, ("mod", ADD_FLAT, OP_CAST_TIME, {"Healing Light"}), (-500, -1000), cooldown=10,
-                              duration=(8, 8), used_by={"Healing Light"}, used_events=DONE_HEAL),
+                              duration=(8, 8), charged=True),
 
     # Corrupting Touch ticks increase the damage of your next Shadowbolt by 2 / 4 %, up to 5 stacks
     # (the design names no duration: 10 s, longer than the 2 s between two ticks)
     (ACOLYTE, MIGHT): Bonus(DONE_TICK, ("mod", ADD_PCT, OP_DAMAGE, {"Shadowbolt"}), (2, 4), abilities={"Corrupting Touch"},
-                            duration=(10, 10), stacks=5, used_by={"Shadowbolt"}, used_events=DONE_SPELL_DAMAGE),
+                            duration=(10, 10), stacks=5, charged=True),
     # Critical Shadowbolts: +5 / 10 % periodic damage for 10 s
-    (ACOLYTE, FINESSE): Bonus(DONE_SPELL_DAMAGE, ("mod", ADD_PCT, OP_PERIODIC, {"Corrupting Touch", "Wasting Plague"}),
-                              (5, 10), results=CRIT, abilities={"Shadowbolt"}, duration=(10, 10)),
+    (ACOLYTE, FINESSE): Bonus(DONE_SPELL_DAMAGE, ("aura", PERIODIC_DAMAGE_DONE, 0), (5, 10), results=CRIT,
+                              abilities={"Shadowbolt"}, duration=(10, 10)),
     # Kills heal you for 5 / 10 % of your maximum health
     (ACOLYTE, FORTITUDE): Bonus(KILL, ("effect", HEAL_PCT, 0), (5, 10)),
     # Drain Essence restores 1 / 2 % of your maximum mana per tick
@@ -146,9 +140,7 @@ BONUSES = {
     # After Throwing Knife, your next melee technique within 6 s deals 15 / 30 % more damage
     (SCOUT, MIGHT): Bonus(DONE_SPELL_DAMAGE,
                           ("mod", ADD_PCT, OP_DAMAGE, {"Ruthless Strike", "Wounding Strike", "Twin Slash", "Quick Cut"}),
-                          (15, 30), abilities={"Throwing Knife"}, duration=(6, 6),
-                          used_by={"Ruthless Strike", "Wounding Strike", "Twin Slash", "Quick Cut"},
-                          used_events=DONE_TECHNIQUE),
+                          (15, 30), abilities={"Throwing Knife"}, duration=(6, 6), charged=True),
     # Critical melee hits: +4 / 8 % attack speed for 6 s
     (SCOUT, FINESSE): Bonus(DONE_SWING | DONE_TECHNIQUE, ("aura", ATTACK_SPEED, 0), (4, 8), results=CRIT, duration=(6, 6)),
     # Evasive Step heals you for 5 / 10 % of your maximum health
@@ -265,10 +257,10 @@ class AttributeStageTest(unittest.TestCase):
                 if kind == "mod":
                     self.assertEqual(set(bonus.does[3]), self.matched(class_id, effect.affectmask))
 
-                self.assertEqual(1 if bonus.used_by else 0, spell.proccharges)
-                self.assertEqual(bonus.used_events, spell.procflags)
-                self.assertEqual(100 if bonus.used_by else 0, spell.procchance)
-                self.assertEqual(set(bonus.used_by), self.matched(class_id, spell.procfamily) if spell.procfamily else set())
+                # Casts use the charge of a modifier, proc events have no part in it
+                self.assertEqual(1 if bonus.charged else 0, spell.proccharges)
+                self.assertTrue(kind == "mod" or not bonus.charged)
+                self.assertEqual((0, 0), (spell.procflags, spell.procfamily))
 
                 self.assertEqual(bonus.stacks, spell.stackamount)
                 self.assertEqual(bool(bonus.stacks), bool(spell.attributes[1] & SCALE_WITH_STACKS))
