@@ -5,7 +5,7 @@
 --
 -- Two members of a new group change to its shard at the same moment.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 local SECOND = "Crowdb"
 GM.Godmode(true)

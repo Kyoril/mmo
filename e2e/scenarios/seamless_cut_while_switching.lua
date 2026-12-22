@@ -6,7 +6,7 @@
 -- The connection to the new node breaks at the moment the character is on its way there. The character may
 -- end up in character selection, as after any lost connection, but it must not get lost.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()
 for round = 1, 3 do

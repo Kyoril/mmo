@@ -518,7 +518,8 @@ namespace mmo
 		m_realmConnections += {
 			m_realmConnector.EnterWorldFailed.connect(*this, &WorldState::OnEnterWorldFailed),
 			m_realmConnector.LoginQueueStatus.connect(*this, &WorldState::OnLoginQueueStatus),
-			m_realmConnector.Disconnected.connect(*this, &WorldState::OnRealmDisconnected)};
+			m_realmConnector.Disconnected.connect(*this, &WorldState::OnRealmDisconnected),
+			m_realmConnector.NodeSwitched.connect(*this, &WorldState::OnNodeSwitched)};
 
 		const auto *selectedCharacter = m_charSelect.GetCharacterView(m_charSelect.GetSelectedCharacter());
 		ASSERT(selectedCharacter);
@@ -1427,6 +1428,7 @@ namespace mmo
 		}
 
 		UpdatePredictedResources();
+		UpdateShardChange();
 
 		{
 			PROFILE_SCOPE("OnIdle::StreamingDispatch");
@@ -2503,6 +2505,7 @@ namespace mmo
 
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::TransferPending, *this, &WorldState::OnTransferPending);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::NewWorld, *this, &WorldState::OnNewWorld);
+		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::ShardArrived, *this, &WorldState::OnShardArrived);
 
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::ItemPushResult, *this, &WorldState::OnItemPushResult);
 
@@ -3141,7 +3144,18 @@ namespace mmo
 				return PacketParseResult::Disconnect;
 			}
 
-			if (creation)
+			if (creation && typeId == ObjectTypeId::Player && m_realmConnector.IsChangingShard() && ObjectMgr::GetActivePlayer())
+			{
+				// The first object another shard sends is always the own character.
+				if (!TakeOverCharacter(packet))
+				{
+					ELOG("Failed to read the own character in another shard");
+					return PacketParseResult::Disconnect;
+				}
+
+				hasItemUpdates = true;
+			}
+			else if (creation)
 			{
 				// Create game object from deserialization
 				std::shared_ptr<GameObjectC> object;
@@ -5027,8 +5041,122 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	void WorldState::OnNodeSwitched()
+	{
+		m_shardChangeStart = GetAsyncTimeMs();
+
+		const std::shared_ptr<GameUnitC> player = m_playerController->GetControlledUnit();
+		if (!player)
+		{
+			return;
+		}
+
+		// Whatever the old world node has not answered, it never will.
+		if (const uint32 spellId = m_spellCast.IsChanneling() ? m_spellCast.GetChannelingSpellId() : m_spellCast.GetCastingSpellId(); spellId != 0)
+		{
+			m_spellCast.OnSpellFailure(spellId);
+			FrameManager::Get().TriggerLuaEvent("PLAYER_SPELL_CAST_FINISH", false);
+		}
+
+		if (player->IsGliding())
+		{
+			player->StopGlide();
+		}
+
+		player->NotifyAttackStopped();
+		m_lastAttackSwingEvent = AttackSwingEvent::Unknown;
+		CancelAttackSwingErrorTimer();
+		FrameManager::Get().TriggerLuaEvent("PLAYER_ATTACK_STOP");
+
+		m_lootClient.AbortLoot();
+		m_tradeClient.AbortTrade();
+		m_vendorClient.CloseVendor();
+		m_trainerClient.CloseTrainer();
+		m_bankClient.CloseBank();
+		m_mailClient.CloseMailbox();
+		m_questClient.CloseQuest();
+	}
+
+	bool WorldState::TakeOverCharacter(io::Reader& packet)
+	{
+		const std::shared_ptr<GamePlayerC> player = ObjectMgr::GetActivePlayer();
+		ASSERT(player);
+
+		// Before the character changes, as its new values refer to the new objects.
+		const bool isTargetingSelf = ObjectMgr::GetSelectedObjectGuid() == player->GetGuid();
+		if (!isTargetingSelf)
+		{
+			player->SetTargetUnit(nullptr);
+		}
+
+		for (const std::shared_ptr<GameObjectC>& object : ObjectMgr::RemoveSurroundings())
+		{
+			m_partyInfo.OnPlayerDespawned(object->GetGuid());
+			SpellVisualizationService::Get().EndChannel(object->GetGuid());
+		}
+
+		if (PetInfo* petInfo = GetClientContext().petInfo.get())
+		{
+			petInfo->OnWorldObjectsCleared();
+		}
+
+		SpellVisualizationService::Get().EndAllGroundZones();
+		m_projectileManager->Clear();
+		m_combatSoundPlayer.Clear();
+
+		player->TakeOver(packet);
+		if (!packet)
+		{
+			return false;
+		}
+
+		m_realmConnector.ConfirmShardArrival(player->GetMovementInfo());
+		if (isTargetingSelf)
+		{
+			m_realmConnector.SetSelection(player->GetGuid());
+		}
+
+		if (m_shardChangeHasLoadingScreen)
+		{
+			m_shardChangeHasLoadingScreen = false;
+			LoadingScreen::Hide();
+		}
+
+		ILOG("Arrived in another shard after " << (GetAsyncTimeMs() - m_shardChangeStart) << " ms");
+		return true;
+	}
+
+	PacketParseResult WorldState::OnShardArrived(game::IncomingPacket& packet)
+	{
+		if (const auto player = ObjectMgr::GetActivePlayer())
+		{
+			player->EndTakeOver();
+		}
+
+		FrameManager::Get().TriggerLuaEvent("INVENTORY_CHANGED");
+		FrameManager::Get().TriggerLuaEvent("EQUIPMENT_CHANGED");
+		FrameManager::Get().TriggerLuaEvent("PLAYER_CHANGED_SHARD");
+		return PacketParseResult::Pass;
+	}
+
+	void WorldState::UpdateShardChange()
+	{
+		// Longer than this and the player would wonder why nothing reacts.
+		constexpr GameTime maxHiddenMs = 2000;
+		if (!m_realmConnector.IsChangingShard() || m_shardChangeHasLoadingScreen || GetAsyncTimeMs() - m_shardChangeStart < maxHiddenMs)
+		{
+			return;
+		}
+
+		m_shardChangeHasLoadingScreen = true;
+		LoadingScreen::Show();
+	}
+
 	void WorldState::LeaveCurrentWorld(const uint32 newMapId)
 	{
+		m_realmConnector.CancelShardChange();
+		m_shardChangeHasLoadingScreen = false;
+
 		m_transferPending = true;
 		LoadingScreen::Show();
 
@@ -6176,6 +6304,12 @@ namespace mmo
 		}
 
 		m_playerController->ProcessMovementEvent(moveEvent);
+
+		// Between two shards nobody would hear of an area trigger. The first movement after it catches up.
+		if (m_realmConnector.IsChangingShard())
+		{
+			return;
+		}
 
 		// Check for area trigger overlaps
 		const Vector3 playerPosition = unit.GetSceneNode()->GetDerivedPosition();

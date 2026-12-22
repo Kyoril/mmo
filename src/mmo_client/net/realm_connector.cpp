@@ -369,6 +369,7 @@ namespace mmo
 	void RealmConnector::connectionLost()
 	{
 		EndPlayerSession();
+		m_isChangingShard = false;
 		m_loginQueue.Clear();
 		m_sessionActive = false;
 
@@ -424,7 +425,24 @@ namespace mmo
 
 	bool RealmConnector::HasOwnCharacter() const
 	{
-		return ObjectMgr::GetActivePlayer() != nullptr;
+		return !m_isChangingShard && ObjectMgr::GetActivePlayer() != nullptr;
+	}
+
+	void RealmConnector::OnNodeSwitched()
+	{
+		m_isChangingShard = true;
+		NodeSwitched();
+	}
+
+	void RealmConnector::ConfirmShardArrival(const MovementInfo& movement)
+	{
+		m_isChangingShard = false;
+		sendSinglePacket([&movement](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::client_realm_packet::ShardArrival);
+			packet << movement;
+			packet.Finish();
+		});
 	}
 
 	void RealmConnector::SetLoginData(const std::string & accountName, const BigNumber & sessionKey)
@@ -491,6 +509,7 @@ namespace mmo
 
 	void RealmConnector::EnterWorld(const CharacterView & character)
 	{
+		m_isChangingShard = false;
 		const uint64 guid = character.GetGuid();
 		m_loginQueue.OnEnterWorld(guid);
 

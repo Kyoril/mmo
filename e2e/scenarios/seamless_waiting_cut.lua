@@ -6,7 +6,7 @@
 -- The connection to the other node breaks while the client waits there. Nothing happens to the player, and
 -- the next attempt succeeds.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()
 SetConnectionDelay(4000, 0)

@@ -6,7 +6,7 @@
 -- A fight that begins while the change is being prepared holds it up. Nothing happens to the player, who
 -- waits at the other node all the time, and goes there as soon as the fight is over.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()
 

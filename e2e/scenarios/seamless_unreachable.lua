@@ -6,7 +6,7 @@
 -- The client cannot reach the other node. The player notices nothing and plays on; the realm tries again
 -- later, and never shows a loading screen on its own.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()
 SetWaitingNodeUnreachable(true)

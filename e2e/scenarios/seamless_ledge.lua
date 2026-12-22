@@ -6,7 +6,7 @@
 -- The character steps off a ledge while it is between two nodes. It arrives falling, lands and walks on, and
 -- the new node neither sets it back nor throws it out.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()
 local homeX, homeY, homeZ = GetPosX(Me()), GetPosY(Me()), GetPosZ(Me())

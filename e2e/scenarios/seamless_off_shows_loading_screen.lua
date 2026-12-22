@@ -5,7 +5,7 @@
 --
 -- With the seamless change switched off, a group move shows the loading screen as before.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()
 GM.SetSubsystem("SEAMLESS_SHARDS", false)

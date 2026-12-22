@@ -5,7 +5,7 @@
 --
 -- A game master changes the shard at once: without a loading screen if the character may go, with one otherwise.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()
 for round = 1, 4 do

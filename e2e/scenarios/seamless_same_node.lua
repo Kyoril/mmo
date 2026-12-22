@@ -5,7 +5,7 @@
 --
 -- Both shards run on one world node. The change works the same.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()
 JoinGroup()

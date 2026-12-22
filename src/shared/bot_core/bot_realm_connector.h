@@ -389,6 +389,7 @@ namespace mmo
 		float m_arrivalMaxVigor { 0.0f };
 		uint32 m_shardChanges { 0 };
 		uint32 m_loadingScreens { 0 };
+		bool m_isTransferPending { false };
 
 		bool m_cutNodeOnTransfer { false };
 		bool m_logoutWhileEntering { false };

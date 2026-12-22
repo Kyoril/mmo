@@ -1171,7 +1171,10 @@ namespace mmo
 		}
 
 		ILOG("Transfer pending to map " << mapId << "...");
-		++m_loadingScreens;
+		if (!std::exchange(m_isTransferPending, true))
+		{
+			++m_loadingScreens;
+		}
 		if (std::exchange(m_cutNodeOnTransfer, false))
 		{
 			CutNodeConnection();
@@ -1225,6 +1228,11 @@ namespace mmo
 		}
 
 		ILOG("Transfer to map " << mapId << " completed.");
+		if (!std::exchange(m_isTransferPending, false))
+		{
+			// The node's announcement was overtaken by the realm's packet and dropped.
+			++m_loadingScreens;
+		}
 		m_movementInfo.position = position;
 		m_movementInfo.facing = Radian(facingRadianVal);
 		m_movementInfo.timestamp = GetAsyncTimeMs();

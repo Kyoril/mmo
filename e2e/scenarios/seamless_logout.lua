@@ -5,7 +5,7 @@
 --
 -- The player logs out while the character is between two nodes. It is saved and can enter the world again.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()
 for round = 1, 3 do

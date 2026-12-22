@@ -1467,6 +1467,17 @@ namespace mmo
         BeginGroundZoneFade(*it);
     }
 
+    void SpellVisualizationService::EndAllGroundZones()
+    {
+        for (GroundZone& zone : m_groundZones)
+        {
+            if (!zone.ending)
+            {
+                BeginGroundZoneFade(zone);
+            }
+        }
+    }
+
     void SpellVisualizationService::BeginGroundZoneFade(GroundZone& zone)
     {
         zone.ending = true;

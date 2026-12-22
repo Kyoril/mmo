@@ -47,6 +47,8 @@ namespace mmo
 		signal<void()> LoginQueueReady;
 
 		signal<void(uint32, Vector3, float)> VerifyNewWorld;
+		/// The character goes on in another shard. Until it is shown there, nothing reaches the server.
+		signal<void()> NodeSwitched;
 
 	public:
 		/// Why the realm terminated this session, if it told us before closing the connection.
@@ -136,7 +138,22 @@ namespace mmo
 		// ~ Begin game::PlayerConnector
 		PacketParseResult HandlePlayerPacket(game::IncomingPacket& packet) override;
 		[[nodiscard]] bool HasOwnCharacter() const override;
+		void OnNodeSwitched() override;
 		// ~ End game::PlayerConnector
+
+	public:
+		/// Whether the character has left its shard and the next one has not shown it yet.
+		[[nodiscard]] bool IsChangingShard() const { return m_isChangingShard; }
+
+		/// The next shard has shown the character.
+		/// @param movement Where the character is by now and how it moves.
+		void ConfirmShardArrival(const MovementInfo& movement);
+
+		/// The character does not arrive in the next shard, but enters a world with a loading screen.
+		void CancelShardChange() { m_isChangingShard = false; }
+
+	private:
+		bool m_isChangingShard { false };
 
 	public:
 

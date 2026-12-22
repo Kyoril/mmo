@@ -9,7 +9,7 @@
 -- 
 -- Class 3 (acolyte), because it has a pet.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 local BANKER = 54
 local SUMMON_DUSKLING = 302

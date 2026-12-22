@@ -37,6 +37,9 @@ namespace mmo
 		/// @brief Registers Lua API functions.
 		void RegisterScriptFunctions(lua_State* lua);
 
+		/// Ends the trade without telling the server, which has ended it already.
+		void AbortTrade();
+
 	public:
 		/// Returns item info for a trade slot.  @param slot 0-5, @param isMine true for our offer.
 		const TradeSlotInfo* GetTradeSlotInfo(uint8 slot, bool isMine) const;
@@ -52,6 +55,9 @@ namespace mmo
 		PacketParseResult OnTradeRequestResult(game::IncomingPacket& packet);
 		PacketParseResult OnTradeSessionOpened(game::IncomingPacket& packet);
 		PacketParseResult OnTradeSessionClosed(game::IncomingPacket& packet);
+
+		void CloseSession(uint8 reason);
+
 		PacketParseResult OnTradeUpdate(game::IncomingPacket& packet);
 		PacketParseResult OnTradeAcceptUpdate(game::IncomingPacket& packet);
 

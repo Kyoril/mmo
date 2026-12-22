@@ -309,8 +309,8 @@ character, like godmode)
   character of the new one) tell how the player got to another shard. `IsWaitingNodeConnected()`,
   `CutWaitingNode()` and `SetWaitingNodeUnreachable(bool)` deal with the second connection, on which the client waits
   at the new node. `OnNextSwitch("logout" | "disconnect" | "leave_group" | "fall")` does something at the moment of the
-  switch, `ArrivalMaxVigor()` tells how complete the character was at first sight, and `SetConnectionDelay(realmMs, nodeMs)` stretches such moments. `e2e/lib/seamless.lua` has what the
-  `seamless_*` scenarios share; load it with `dofile("e2e/lib/seamless.lua")`.
+  switch, `ArrivalMaxVigor()` tells how complete the character was at first sight, and `SetConnectionDelay(realmMs, nodeMs)` stretches such moments. `e2e/shared/seamless.lua` has what the
+  `seamless_*` scenarios share; load it with `dofile("e2e/shared/seamless.lua")`.
 - `UseObject(guid)`, `SendMail(recipient, money)`, `RequestMails()`, `GetMailCount()` and `TakeMailMoney(index)`.
 - `e2e_run.ps1 -RealmDelay <ms>` / `-NodeDelay <ms>` hold back what the clients receive on one of the two
   connections. The suite has to be green either way: nothing may rely on an order between them.
@@ -342,7 +342,7 @@ tools/e2e/           e2e_up.ps1 / e2e_down.ps1 / e2e_run.ps1 / e2e_common.psm1
 src/e2e_client/      headless client (ported mmo_bot core) + Lua scenario engine
 e2e/scenarios/       committed test scenarios (*.lua)
 e2e/companions/      scripts of the extra players some scenarios ask for (*.lua)
-e2e/lib/             what several scenarios share
+e2e/shared/             what several scenarios share
 e2e/runtime/         generated: configs, pids, logs, transcripts (gitignored)
 ```
 

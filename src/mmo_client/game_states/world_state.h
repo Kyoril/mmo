@@ -555,6 +555,20 @@ namespace mmo
 		PacketParseResult OnTransferPending(game::IncomingPacket &packet);
 
 		/// Shows the loading screen and drops everything that belongs to the map the player leaves.
+		/// The old world node has let the character go; the next one has not shown it yet.
+		void OnNodeSwitched();
+
+		/// The next world node shows the character: it takes over the values, everything else goes.
+		/// @param packet Reads the creation block of the character.
+		/// @return False if the block is malformed.
+		bool TakeOverCharacter(io::Reader& packet);
+
+		/// The next world node has sent everything about the character and its surroundings.
+		PacketParseResult OnShardArrived(game::IncomingPacket& packet);
+
+		/// Shows the loading screen if a change to another shard takes too long.
+		void UpdateShardChange();
+
 		void LeaveCurrentWorld(uint32 newMapId);
 
 		PacketParseResult OnNewWorld(game::IncomingPacket &packet);
@@ -1033,6 +1047,12 @@ namespace mmo
 
 		/// True between TransferPending and NewWorld; later TransferPending packets for the same transfer are ignored.
 		bool m_transferPending = false;
+
+		/// When the old world node let the character go.
+		GameTime m_shardChangeStart = 0;
+
+		/// Whether the loading screen is shown because of a slow shard change.
+		bool m_shardChangeHasLoadingScreen = false;
 
 		AreaTriggerManager m_areaTriggerManager;
 

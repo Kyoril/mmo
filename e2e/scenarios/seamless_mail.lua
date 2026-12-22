@@ -6,7 +6,7 @@
 -- A player takes money out of a mail and leaves for another shard at once. The answer of the realm must not
 -- get lost between the two nodes.
 
-dofile("e2e/lib/seamless.lua")
+dofile("e2e/shared/seamless.lua")
 
 local MAILBOX = 11
 local MONEY = 4321

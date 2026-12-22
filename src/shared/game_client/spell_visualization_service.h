@@ -166,6 +166,9 @@ namespace mmo
         /// \param expired True if the zone ran its full duration (its detonation).
         void EndGroundZone(uint32 zoneId, bool expired);
 
+        /// \brief Let all spell zones fade out, as the player leaves the shard they are in.
+        void EndAllGroundZones();
+
     private:
         SpellVisualizationService() = default;
         ~SpellVisualizationService() = default;
