@@ -3,6 +3,7 @@
 
 #include "camera.h"
 #include "entity.h"
+#include "mesh_instance_data.h"
 #include "sub_mesh.h"
 #include "scene_graph/render_operation.h"
 #include "scene_graph/scene_node.h"
@@ -30,6 +31,27 @@ namespace mmo
 	bool SubEntity::GetCastsShadows() const
 	{
 		return m_parent.IsCastingShadows();
+	}
+
+	const void* SubEntity::GetInstancingGeometry() const
+	{
+		if (m_parent.HasSkeleton() || !m_subMesh.indexData)
+		{
+			return nullptr;
+		}
+
+		const MaterialPtr& material = m_material ? m_material : m_subMesh.GetMaterial();
+		if (!material || material->IsTranslucent() || material->SamplesSceneColor())
+		{
+			return nullptr;
+		}
+
+		return &m_subMesh;
+	}
+
+	void SubEntity::AppendInstances(std::vector<MeshInstanceData>& instances) const
+	{
+		instances.emplace_back().worldMatrix = GetWorldTransform();
 	}
 
 	float SubEntity::GetSquaredViewDepth(const Camera& camera) const

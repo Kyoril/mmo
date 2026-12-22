@@ -12,6 +12,21 @@ namespace mmo
 	class FontImageset;
 	class GeometryBuffer;
 
+	/// The horizontal range (in screen pixels) which geometry may cover.
+	struct HorizontalClip
+	{
+		float left = 0.0f;
+		float right = 0.0f;
+	};
+
+	/// Cuts a textured rectangle off at the borders of a horizontal range. The source area shrinks by
+	/// the same share as the target, so the visible part of the image is not distorted.
+	/// @param src The source area on the texture.
+	/// @param dst The target area on screen.
+	/// @param clip The range to keep.
+	/// @returns false if nothing of the rectangle is left to draw.
+	bool ClipHorizontally(Rect& src, Rect& dst, const HorizontalClip& clip);
+
 	/// Represents a named area on an imageset. This class is used to calculate texture coordinates
 	/// for rendering text, but it also has a Draw method to create geometry.
 	class FontImage
@@ -47,7 +62,8 @@ namespace mmo
 		/// Queues the image to be drawn.
 		/// @param position The position of the image.
 		/// @param size The size with which the image will be drawn.
-		void Draw(const Point& position, const Size& size, GeometryBuffer& buffer, argb_t color = 0xffffffff) const;
+		/// @param clip Optional horizontal range outside of which nothing is drawn.
+		void Draw(const Point& position, const Size& size, GeometryBuffer& buffer, argb_t color = 0xffffffff, const HorizontalClip* clip = nullptr) const;
 
 	private:
 		const FontImageset* m_owner;

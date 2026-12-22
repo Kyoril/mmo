@@ -13,11 +13,13 @@ namespace mmo
 	void QueuedRenderableCollection::AddRenderable(Renderable& rend)
 	{
 		m_renderables.push_back(&rend);
+		m_sorted = false;
 	}
 
 	void QueuedRenderableCollection::Clear()
 	{
 		m_renderables.clear();
+		m_sorted = false;
 	}
 
 	void QueuedRenderableCollection::AcceptVisitor(QueuedRenderableVisitor& visitor) const
@@ -31,28 +33,49 @@ namespace mmo
 	void QueuedRenderableCollection::SortByMaterial(size_t minRenderablesForSorting)
 	{
 		// Only sort if we have enough renderables to make it worthwhile
-		if (m_renderables.size() < minRenderablesForSorting)
+		if (m_sorted || m_renderables.size() < minRenderablesForSorting)
 		{
 			return;
 		}
 
-		// Sort by material pointer for fast comparison and minimal overhead
-		// Using stable_sort to preserve original order for renderables with same material
-		std::stable_sort(m_renderables.begin(), m_renderables.end(),
-			[](const Renderable* a, const Renderable* b) -> bool
+		// Looking the keys up once per renderable keeps the comparison free of virtual calls and of
+		// the reference counting of the returned material pointers.
+		m_sortEntries.resize(m_renderables.size());
+		SortEntry* entries = m_sortEntries.data();
+		const size_t count = m_renderables.size();
+		for (size_t i = 0; i < count; ++i)
+		{
+			Renderable* renderable = m_renderables[i];
+			entries[i].material = renderable->GetMaterial().get();
+			entries[i].geometry = renderable->GetInstancingGeometry();
+			entries[i].renderable = renderable;
+		}
+
+		// Equal materials next to each other save state changes, and equal geometry within a material
+		// lets InstanceBatcher merge the draws. The sort is stable to preserve the original order of
+		// everything else, and null materials go to the end.
+		std::stable_sort(entries, entries + count,
+			[](const SortEntry& a, const SortEntry& b) -> bool
 			{
-				// Compare material pointers directly for fastest possible comparison
-				const auto materialA = a->GetMaterial();
-				const auto materialB = b->GetMaterial();
-				
-				// Handle null materials (put them at the end)
-				if (!materialA && !materialB) return false;
-				if (!materialA) return false;
-				if (!materialB) return true;
-				
-				// Compare by raw pointer value for fastest sorting
-				return materialA.get() < materialB.get();
+				if (a.material != b.material)
+				{
+					if (!a.material || !b.material)
+					{
+						return a.material != nullptr;
+					}
+
+					return a.material < b.material;
+				}
+
+				return a.geometry < b.geometry;
 			});
+
+		for (size_t i = 0; i < count; ++i)
+		{
+			m_renderables[i] = entries[i].renderable;
+		}
+
+		m_sorted = true;
 	}
 
 	void RenderPriorityGroup::AddRenderable(Renderable& renderable)
