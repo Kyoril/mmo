@@ -1,6 +1,6 @@
 # Direct connection between client and world node
 
-Status: draft, waiting for the user's approval.
+Status: approved by the user on 2026-12-22.
 
 Project 2 of [world shards](2026-12-21-world-shards-design.md). That document fixes the frame **(user)**: the
 client talks to the world node directly. Everything else here is a proposal by the author, unless it is marked

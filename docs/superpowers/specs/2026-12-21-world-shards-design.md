@@ -6,8 +6,8 @@ never queue, and a merge reserves its places beforehand.
 Decisions marked **(user)** were made by the user. Everything marked **(call)** is a proposal by the
 author of this document that the user has not explicitly decided.
 
-This document has two parts: the overall architecture with its four projects, and the detailed
-design of project 1. Projects 2 to 4 get their own design document before they are built; what is
+This document has two parts: the overall architecture with its five projects, and the detailed
+design of project 1. Projects 2 to 5 get their own design document before they are built; what is
 written about them here is the frame they have to fit into.
 
 # Part A: overall architecture
@@ -39,7 +39,7 @@ grow. Persistent maps run as several parallel copies, called **shards**.
 
 - Cutting one map across several nodes with seamless borders. A shard runs whole on one node.
 - Merging the characters of existing realms.
-- Multi-threading the realm or a world node.
+- Multi-threading the realm or a world node. The realm scales by running several processes (project 5).
 - A shard list or a free choice of shard for players.
 
 ## Anti-goals
@@ -103,8 +103,19 @@ Client ---- Realm   login, characters, groups, friends, guild, chat, mail, shard
 4. **Operation.** Shards are merged (below), a node can be taken out of service in an orderly way, and
    players of a lost node land on another node instead of in character selection.
 
+5. **Several realm servers behind one realm. (user)** After project 2 the realm process is still the one part that cannot be
+   multiplied. Frame **(call)**:
+   - *Realm workers* hold the client connections and do characters, chat, mail and saving. There can be any number.
+     The login server names a worker to each client; the realm list still shows one realm.
+   - One *coordinator* per realm knows who is on which worker and decides shards, places, queue and character ownership.
+     It takes part only in logins, map changes and group changes. It needs a standby that takes over if it fails.
+   - Workers exchange messages for whispers, groups, guilds and channels instead of using each other's `Player*`.
+   - Limits that remain: the database, which can later be split by character; very large chat channels, which need a cap.
+   - It comes after project 4, or earlier if the measurement after project 2 shows that the realm gets tight.
+   - Until then, new realm code addresses other players by character id and never through a stored `Player*`.
+
 Later, not planned yet **(user)**: nodes that are started and stopped on demand, similar to a Kubernetes
-pool. Until then the operator provides a fixed pool of nodes. Nothing in projects 1 to 4 may assume that
+pool. Until then the operator provides a fixed pool of nodes. Nothing in these projects may assume that
 the pool never changes: the realm always works with the nodes connected at that moment.
 
 Until project 3 is live, production runs with one shard per map, so players never see the
