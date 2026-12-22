@@ -148,8 +148,8 @@
 		]
 	},
 	"game": {
-		"version": 51,
-		"fingerprint": "sha256:f7792c3fc3812dae439bf4fb53afaab859f7801a4a01cb3281d1727d48b59f30",
+		"version": 52,
+		"fingerprint": "sha256:3b97ea08850c33a87c6e48c670ac8ac42a1a423c5b7a4ae99ec5be4a08d25178",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -168,7 +168,7 @@
 			"src/shared/game_protocol/game_outgoing_packet.cpp": "sha256:88913638e0f40f87ce2ae660f55b276960decab26e51d958e3411553a47b602a",
 			"src/shared/game_protocol/game_outgoing_packet.h": "sha256:68d468d9ec1032ae3b5ec62b9e6866af8ff76ad7f55c52d12785f71df22f2f1d",
 			"src/shared/game_protocol/game_protocol.cpp": "sha256:dc0d41e47fbd35491fca6f5960cad376c1ba961ee8be8734a4db96cfbf03a3e3",
-			"src/shared/game_protocol/game_protocol.h": "sha256:851f5ef15f80a70b85c36ec28ee5edf8639cb66b11ca8b6a1aea46b166b9c35e"
+			"src/shared/game_protocol/game_protocol.h": "sha256:95bf823ebf4b98d2982b030376d6b7f6749739d1e8cbd799fb148a4181294bf8"
 		},
 		"symbols": [
 			"game::ObjectTypeId::Container = 2",
@@ -269,7 +269,7 @@
 			"game::client_realm_packet::CheatTurnInQuest = 156",
 			"game::client_realm_packet::CheatWorldPort = 78",
 			"game::client_realm_packet::CheckCharacterName = 197",
-			"game::client_realm_packet::Count_ = 198",
+			"game::client_realm_packet::Count_ = 201",
 			"game::client_realm_packet::CreateChar = 2",
 			"game::client_realm_packet::CreatureQuery = 34",
 			"game::client_realm_packet::CutsceneBegin = 185",
@@ -402,6 +402,9 @@
 			"game::client_realm_packet::TradeSetMoney = 128",
 			"game::client_realm_packet::TrainerBuySpell = 67",
 			"game::client_realm_packet::TrainerMenu = 70",
+			"game::client_realm_packet::TutorialLessonCompleted = 198",
+			"game::client_realm_packet::TutorialReset = 200",
+			"game::client_realm_packet::TutorialSetEnabled = 199",
 			"game::client_realm_packet::UseItem = 31",
 			"game::client_realm_packet::UseObject = 122",
 			"game::despawn_reason::Destroyed = 1",
@@ -656,7 +659,7 @@
 			"game::realm_client_packet::ChatMessage = 23",
 			"game::realm_client_packet::ClassXpUpdate = 168",
 			"game::realm_client_packet::CompressedUpdateObject = 9",
-			"game::realm_client_packet::Count_ = 206",
+			"game::realm_client_packet::Count_ = 207",
 			"game::realm_client_packet::CreatureMove = 38",
 			"game::realm_client_packet::CreatureQueryResult = 42",
 			"game::realm_client_packet::CutsceneEnd = 193",
@@ -833,6 +836,7 @@
 			"game::realm_client_packet::TrainerList = 79",
 			"game::realm_client_packet::TransferAborted = 99",
 			"game::realm_client_packet::TransferPending = 97",
+			"game::realm_client_packet::TutorialState = 206",
 			"game::realm_client_packet::UnitVisibilityList = 166",
 			"game::realm_client_packet::UnlearnedSpell = 26",
 			"game::realm_client_packet::UpdateAuraDuration = 35",
