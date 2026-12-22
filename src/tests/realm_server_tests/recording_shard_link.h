@@ -23,6 +23,7 @@ namespace mmo
 			NodeId node;
 			uint64 guid;
 			InstanceId target;
+			NodeId targetNode;
 		};
 
 		std::vector<Order> requested;
@@ -32,7 +33,7 @@ namespace mmo
 
 		void RequestShard(const NodeId node, const InstanceId id, const MapId mapId) override { requested.push_back({ node, id, mapId }); }
 		void CloseShard(NodeId, const InstanceId id) override { closed.push_back(id); }
-		void RequestMove(const NodeId node, const uint64 guid, const InstanceId target) override { moves.push_back({ node, guid, target }); }
+		void RequestMove(const NodeId node, const uint64 guid, const InstanceId target, const NodeId targetNode) override { moves.push_back({ node, guid, target, targetNode }); }
 		void CancelMove(NodeId, const uint64 guid) override { cancelled.push_back(guid); }
 	};
 }

@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x0000000F;
+		constexpr uint32 ProtocolVersion = 0x00000010;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -224,16 +224,31 @@ namespace mmo
 				CreateShard,
 
 				/// Asks the node to send a character to another shard of its map as soon as it is not
-				/// busy. The node starts an ordinary map transfer then. Replaces an earlier request.
-				/// Payload: uint64 characterGuid, InstanceId target.
+				/// busy. Replaces an earlier request. Payload: uint64 characterGuid, InstanceId target,
+				/// uint8 mode (shard_move_mode).
 				MoveToShard,
 
-				/// Takes MoveToShard back. Payload: uint64 characterGuid.
+				/// Takes MoveToShard back, and HandOverCharacter with it. Payload: uint64 characterGuid.
 				CancelMoveToShard,
 
 				/// Changes the persistent game master state of a character.
 				/// Payload: uint64 characterGuid, uint8 flags (gm_flags).
 				SetGmFlags,
+
+				/// Lets a client connect to the node ahead of its character, which still plays elsewhere.
+				/// The node neither owns the character nor knows anything else about it. Answered with
+				/// ReservationStatus. Replaces an earlier reservation of the character. Payload: uint64
+				/// characterGuid, InstanceId, uint8 gmLevel, uint64 ticketId, NodeKey.
+				ReserveCharacter,
+
+				/// Takes ReserveCharacter back. Payload: uint64 characterGuid, uint64 ticketId.
+				CancelReservation,
+
+				/// The client waits at the other node: switch it over as soon as the character may go.
+				/// The node answers with CharacterTransit and PlayerCharacterLeft (ShardChange), or with
+				/// HandOverGivenUp after the given time. Payload: uint64 characterGuid, uint64 ticketId,
+				/// uint32 validForMs.
+				HandOverCharacter,
 			};
 		}
 
@@ -319,6 +334,27 @@ namespace mmo
 				/// its client. PlayerCharacterJoined follows once the client has arrived, or
 				/// PlayerCharacterLeft if it does not. Payload: packed characterGuid, InstanceId.
 				PlayerCharacterPrepared,
+
+				/// Answer to MoveToShard with one of the seamless modes: the character may go now. It
+				/// stays until HandOverCharacter. Payload: uint64 characterGuid, InstanceId target.
+				ShardMoveReady,
+
+				/// Answer to MoveToShard with SeamlessNow: the character may not go at the moment.
+				/// Payload: uint64 characterGuid.
+				ShardMoveRefused,
+
+				/// What became of a ReserveCharacter. Payload: uint64 characterGuid, uint64 ticketId,
+				/// uint8 status (reservation_status).
+				ReservationStatus,
+
+				/// The character stays: it was not allowed to go in time, or the order was taken back.
+				/// Payload: uint64 characterGuid, uint64 ticketId.
+				HandOverGivenUp,
+
+				/// Sent right before PlayerCharacterLeft (ShardChange). Payload: uint64 characterGuid,
+				/// uint32 number of orders for the character (IsCharacterOrder) the node carried out since
+				/// HandOverCharacter, game::CharacterTransit.
+				CharacterTransit,
 			};
 		}
 
@@ -326,6 +362,89 @@ namespace mmo
 
 		////////////////////////////////////////////////////////////////////////////////
 		// Typedefs
+
+		/// How a character gets to another shard.
+		namespace shard_move_mode
+		{
+			enum Type : uint8
+			{
+				/// An ordinary map transfer, as soon as the character may go.
+				LoadingScreen,
+
+				/// Report with ShardMoveReady as soon as the character may go.
+				Seamless,
+
+				/// Answer at once with ShardMoveReady or ShardMoveRefused.
+				SeamlessNow,
+
+				Count_
+			};
+		}
+
+		typedef shard_move_mode::Type ShardMoveMode;
+
+		/// What became of the reservation of a character on a world node.
+		namespace reservation_status
+		{
+			enum Type : uint8
+			{
+				/// The node expects the client.
+				Reserved,
+
+				/// The node cannot take the character.
+				Refused,
+
+				/// The client is there and waits.
+				ClientWaiting,
+
+				/// The client is gone again, or it did not come in time.
+				Lost,
+
+				Count_
+			};
+		}
+
+		typedef reservation_status::Type ReservationStatus;
+
+		/// How the client of a character that joins a world node is connected to it.
+		namespace join_mode
+		{
+			enum Type : uint8
+			{
+				/// Through the realm.
+				Proxied,
+
+				/// It will connect with a ticket. Followed by uint64 ticketId and NodeKey.
+				Ticket,
+
+				/// It waits at the node since ReserveCharacter. Followed by uint64 ticketId and
+				/// CharacterTransit.
+				Adopt,
+
+				Count_
+			};
+		}
+
+		typedef join_mode::Type JoinMode;
+
+		/// Whether a realm packet concerns one character and changes something about it, so that it
+		/// must reach the node that has the character next if the previous one no longer has it.
+		/// Each of them starts with the uint64 characterGuid.
+		inline bool IsCharacterOrder(const uint16 opCode)
+		{
+			switch (opCode)
+			{
+			case realm_world_packet::TeleportRequest:
+			case realm_world_packet::PlayerGroupChanged:
+			case realm_world_packet::PlayerGuildChanged:
+			case realm_world_packet::PlayerGroupLootMethodChanged:
+			case realm_world_packet::PetCreated:
+			case realm_world_packet::SetGmFlags:
+				return true;
+			default:
+				return false;
+			}
+		}
 
 		/// Enumerates possible authentication result codes.
 		namespace auth_result
@@ -416,6 +535,9 @@ namespace mmo
 				/// The client's own connection to the world node is gone or was never made. The login goes
 				/// on in character selection.
 				ConnectionLost,
+
+				/// The character was handed over to another shard whose node its client waits at.
+				ShardChange,
 
 				/// Unknown reason (placeholder for more reasons...)
 				Unknown

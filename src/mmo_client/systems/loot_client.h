@@ -46,6 +46,9 @@ namespace mmo
 
 		void CloseLoot();
 
+		/// Forgets the loot without telling the server, as the looted object is out of reach.
+		void AbortLoot();
+
 		uint32 GetNumLootSlots() const;
 
 		uint32 GetNumLootItems() const;

@@ -11,6 +11,12 @@ namespace mmo
 		m_ticketId = ticketId;
 	}
 
+	void WorldEntry::BeginShardChange(const uint64 ticketId)
+	{
+		BeginJoin(ticketId);
+		m_isShardChange = true;
+	}
+
 	bool WorldEntry::OnPrepared()
 	{
 		if (m_phase != Phase::Joining)
@@ -35,11 +41,16 @@ namespace mmo
 	{
 		const bool wasLoggingOut = m_isLoggingOut;
 		const bool wasPrepared = m_phase == Phase::Prepared;
+		const bool wasShardChange = m_isShardChange && m_phase == Phase::Joining;
 		Reset();
 
 		if (wasLoggingOut)
 		{
 			return FailureAction::FinishLogout;
+		}
+		if (wasShardChange)
+		{
+			return FailureAction::ShowLoadingScreen;
 		}
 		// Once it was prepared, the client is loading already and cannot be sent elsewhere.
 		return wasPrepared ? FailureAction::ReturnToSelection : FailureAction::TryElsewhere;
@@ -76,6 +87,7 @@ namespace mmo
 	{
 		const Phase phase = m_phase;
 		const bool wasLoggingOut = m_isLoggingOut;
+		const bool wasShardChange = m_isShardChange;
 		Reset();
 
 		if (phase == Phase::Outside)
@@ -90,9 +102,13 @@ namespace mmo
 		{
 			return LeftAction::FinishLogout;
 		}
+		if (reason == auth::world_left_reason::ShardChange)
+		{
+			return LeftAction::ChangeShard;
+		}
 		if (phase != Phase::InWorld)
 		{
-			return LeftAction::ReturnUnreachable;
+			return wasShardChange ? LeftAction::ShowLoadingScreen : LeftAction::ReturnUnreachable;
 		}
 		return reason == auth::world_left_reason::Teleport ? LeftAction::ChangeMap : LeftAction::ReturnConnectionLost;
 	}

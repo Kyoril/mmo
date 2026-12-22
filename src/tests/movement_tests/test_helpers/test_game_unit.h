@@ -52,6 +52,19 @@ namespace mmo
 			m_reportsAsPlayer = reportsAsPlayer;
 		}
 
+		/// @brief Gives this unit an identity.
+		void SetGuidForTest(const uint64 guid)
+		{
+			m_fieldMap.SetFieldValue(object_fields::Guid, guid);
+		}
+
+		/// @brief Gives this unit an entity of its scene, which it destroys at its end.
+		void SetEntityForTest(Entity& entity)
+		{
+			m_entity = &entity;
+			m_sceneNode->AttachObject(entity);
+		}
+
 	private:
 		bool m_locallyControlled = true;
 		bool m_reportsAsPlayer = false;

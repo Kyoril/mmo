@@ -1173,7 +1173,18 @@ namespace mmo
 		}
 		op.pixelConstantBuffers.push_back(m_psCameraBuffer.get());
 
+		const bool isFaded = m_pixelShaderType == PixelShaderType::GBuffer && renderable.GetOpacity() < 1.0f;
+		if (isFaded)
+		{
+			gx.SetObjectOpacity(renderable.GetOpacity());
+		}
+
 		gx.Render(op);
+
+		if (isFaded)
+		{
+			gx.SetObjectOpacity(1.0f);
+		}
 		renderable.PostRender(*this, gx, *m_activeCamera);
 	}
 

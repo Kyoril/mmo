@@ -45,6 +45,9 @@ namespace mmo
 
 		virtual void Deserialize(io::Reader& reader, bool complete) override;
 
+		/// @copydoc GameUnitC::TakeOver
+		void TakeOver(io::Reader& reader) override;
+
 		virtual void Update(float deltaTime) override;
 
 		virtual void InitializeFieldMap() override;

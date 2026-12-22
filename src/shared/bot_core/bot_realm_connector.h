@@ -168,6 +168,10 @@ namespace mmo
 		/// @brief Emitted after the server teleported the bot within its map and the teleport was
 		///        acknowledged. The bot now falls at the new position (GetMovementInfo).
 		signal<void()> Teleported;
+
+		/// Emitted when the world node gave the bot's character to the node of another shard, where it
+		/// has not arrived yet. The bot stays in its world and may go on moving.
+		signal<void()> NodeSwitched;
 		/// @brief Emitted when the server ended the bot's own glide (ForceStopGlide): the glide was
 		///        refused, Vigor ran out, or the glider was taken off. The bot answers with
 		///        MoveStopGlide.
@@ -378,6 +382,15 @@ namespace mmo
 
 		/// A world node asked for the time since the bot asked to enter, so the bot has been spawned.
 		bool m_isSpawned { false };
+
+		/// The bot changes the shard and its character has not arrived there yet.
+		bool m_isChangingShard { false };
+		GameTime m_shardChangeStart { 0 };
+		GameTime m_lastShardChangeMs { 0 };
+		float m_arrivalMaxVigor { 0.0f };
+		uint32 m_shardChanges { 0 };
+		uint32 m_loadingScreens { 0 };
+		bool m_isTransferPending { false };
 
 		bool m_cutNodeOnTransfer { false };
 		bool m_logoutWhileEntering { false };
@@ -756,6 +769,18 @@ namespace mmo
 		const MovementInfo& GetMovementInfo() const { return m_movementInfo; }
 
 		uint64 GetSelectedGuid() const { return m_selectedCharacterGuid; }
+
+		/// How often the bot arrived in another shard without a loading screen.
+		[[nodiscard]] uint32 GetShardChangeCount() const { return m_shardChanges; }
+
+		/// How long the bot was without a world node at the last of these changes.
+		[[nodiscard]] GameTime GetLastShardChangeMs() const { return m_lastShardChangeMs; }
+
+		/// The maximum Vigor (it takes a glider) of the character in the very first packet of the new world node.
+		[[nodiscard]] float GetArrivalMaxVigor() const { return m_arrivalMaxVigor; }
+
+		/// How often a real client would have shown a loading screen since it entered the world.
+		[[nodiscard]] uint32 GetLoadingScreenCount() const { return m_loadingScreens; }
 
 		void AcceptPartyInvitation();
 
@@ -1182,7 +1207,14 @@ namespace mmo
 		PacketParseResult HandlePlayerPacket(game::IncomingPacket& packet) override;
 		[[nodiscard]] bool HasOwnCharacter() const override { return GetSelf() != nullptr; }
 		void OnNodeDataSent(size_t size) override { m_bytesSent += size; }
+		void OnNodeSwitched() override;
 		// ~ End game::PlayerConnector
+
+		/// Forgets everything the world node told the bot about its surroundings.
+		void ForgetSurroundings();
+
+		/// Tells the world node of the new shard where the bot is by now.
+		void ReportShardArrival();
 
 		/// The bot's character is in the world and the world node takes its packets.
 		void EnterVerifiedWorld(const Vector3& position);

@@ -268,11 +268,13 @@ namespace mmo
 		}
 		OnServiceUsed(m_activeMailboxGuid);
 
+		++m_pendingMailTakes;
 		m_connector.SendMailTakeMoney(m_characterData.characterId, mailId);
 	}
 
 	void Player::OnMailTakeMoneyResult(const uint64 mailId, const uint8 result, const uint32 money)
 	{
+		m_pendingMailTakes -= std::min(m_pendingMailTakes, 1u);
 		if (result != mail_result::Ok)
 		{
 			SendMailTakeResult(result);
@@ -303,11 +305,13 @@ namespace mmo
 		}
 		OnServiceUsed(m_activeMailboxGuid);
 
+		++m_pendingMailTakes;
 		m_connector.SendMailTakeItem(m_characterData.characterId, mailId, attachmentId);
 	}
 
 	void Player::OnMailTakeItemResult(const uint64 mailId, const uint8 result, const MailAttachment& attachment)
 	{
+		m_pendingMailTakes -= std::min(m_pendingMailTakes, 1u);
 		if (result != mail_result::Ok)
 		{
 			SendMailTakeResult(result);

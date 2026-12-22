@@ -31,6 +31,9 @@ namespace mmo
 		/// @param maxVigor The new maximum (0 if the character knows no traversal spell).
 		void Reset(GameTime now, float maxVigor);
 
+		/// Changes the current Vigor, limited to the maximum.
+		void SetCurrent(GameTime now, float vigor);
+
 		/// Changes the maximum. Going from no Vigor to some fills it up, otherwise the current value is
 		/// clamped to the new maximum.
 		/// @param now The current time.

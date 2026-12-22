@@ -67,6 +67,17 @@ namespace mmo
 		m_netDriver.GetPlayerName(GetGuid(), std::static_pointer_cast<GamePlayerC>(shared_from_this()));
 	}
 
+	void GamePlayerC::TakeOver(io::Reader& reader)
+	{
+		GameUnitC::TakeOver(reader);
+
+		// The looks chosen at creation never change, so the model stays as it is.
+		if (!(reader >> m_configuration))
+		{
+			ELOG("Failed to read player configuration");
+		}
+	}
+
 	void GamePlayerC::Update(const float deltaTime)
 	{
 		GameUnitC::Update(deltaTime);

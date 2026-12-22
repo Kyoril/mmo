@@ -102,10 +102,11 @@ function Get-ScenarioDirective([string[]]$headerLines, [string]$name, [string]$v
 }
 
 # The kind of stack a scenario needs: "" for the normal one, "shards" for two world nodes, "proxied" for
-# one that players reach through the realm.
+# one that players reach through the realm, "direct" for two that they connect to themselves, "onenode" for
+# two shards on one node.
 function Get-ScenarioStack([string]$path)
 {
-	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards|proxied')
+	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards|proxied|direct|onenode')
 }
 
 # The stack is brought up again whenever the kind changes, so scenarios of one kind run in a row.
@@ -207,7 +208,8 @@ try
 		if (-not $NoStack -and $stack -ne $currentStack)
 		{
 			Write-Host "Bringing up e2e stack$(if ($stack) { " '$stack'" })..."
-			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -eq "shards") -Proxied:($stack -eq "proxied")
+			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -in "shards", "direct", "onenode") `
+				-AllDirect:($stack -eq "direct") -OneNode:($stack -eq "onenode") -Proxied:($stack -eq "proxied")
 			$currentStack = $stack
 		}
 		$stdout = Join-Path $logDir "$name.out.log"

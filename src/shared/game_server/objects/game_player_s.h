@@ -193,6 +193,10 @@ namespace mmo
 		/// @param inUpdraft Whether the glide is inside an updraft.
 		void SetVigorGliding(bool gliding, bool inUpdraft);
 
+		/// The character enters the world with this much Vigor instead of a full pool.
+		/// @param vigor The Vigor. Limited to the pool, which may only exist once the items are there.
+		void SetVigorOnSpawn(float vigor) { m_vigorOnSpawn = vigor; }
+
 		/// Ends a glide on the server's side: stops the Vigor drain of the glide and removes the
 		/// Gliding movement flag (teleport, map change, logout). Does nothing if the character does
 		/// not glide.
@@ -690,6 +694,9 @@ namespace mmo
 		/// @param pet The created pet.
 		void OnPetCreated(const PersistentPetData& pet);
 
+		/// Whether the realm still owes an answer to petCreationRequested.
+		[[nodiscard]] bool HasPendingPetCreation() const { return !m_pendingPetCreations.empty(); }
+
 		/// Tames a creature: it leaves the world and becomes a stored pet of the active class, which
 		/// is summoned once the realm created it.
 		/// @param target The creature to tame.
@@ -876,6 +883,9 @@ namespace mmo
 		/// Starts over at full Vigor (entering a world).
 		void ResetVigor();
 
+		/// Applies SetVigorOnSpawn as soon as there is a pool.
+		void ApplyVigorOnSpawn();
+
 		/// The Vigor timer ended: Vigor ran out or regenerated to full.
 		void OnVigorTimer();
 
@@ -1037,6 +1047,9 @@ namespace mmo
 		/// Set when exhaustion was signalled, cleared once Vigor is above zero again or a new drain
 		/// starts. Keeps the timer from signalling every tick while a glide waits for its stop.
 		bool m_vigorExhaustedSignalled = false;
+
+		/// Vigor the character brought along and has not got yet (SetVigorOnSpawn).
+		std::optional<float> m_vigorOnSpawn;
 
 	private:
 		friend io::Writer &operator<<(io::Writer &w, GamePlayerS const &object);

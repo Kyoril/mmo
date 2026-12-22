@@ -46,7 +46,7 @@ namespace mmo
 		virtual void FinishChanneling() = 0;
 
 		/// @returns The spell that is currently being cast or channeled by this state,
-		///          or nullptr if no spell is active (NoCastState).
+		///          or nullptr if no spell is active. A cast that is over stays installed until the next one.
 		virtual const proto::SpellEntry* GetSpell() const = 0;
 	};
 

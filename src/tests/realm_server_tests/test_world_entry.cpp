@@ -148,3 +148,62 @@ TEST_CASE("Without a ticket the realm forwards", "[world_entry]")
 	CHECK(entry.OnJoined());
 	CHECK(entry.GetPhase() == Phase::InWorld);
 }
+
+TEST_CASE("A character that changes the shard goes on to the next node", "[world_entry]")
+{
+	SECTION("from the world")
+	{
+		WorldEntry entry = In(Phase::InWorld);
+		CHECK(entry.OnLeft(auth::world_left_reason::ShardChange) == Left::ChangeShard);
+	}
+	SECTION("although its client lost the old node already")
+	{
+		WorldEntry entry = In(Phase::InWorld);
+		REQUIRE(entry.OnClientLostNode(Ticket));
+		CHECK(entry.OnLeft(auth::world_left_reason::ShardChange) == Left::ChangeShard);
+	}
+	SECTION("unless the player logs out")
+	{
+		WorldEntry entry = In(Phase::InWorld);
+		REQUIRE(entry.OnLogoutRequested() == WorldEntry::LogoutAction::OrderLeave);
+		CHECK(entry.OnLeft(auth::world_left_reason::ShardChange) == Left::FinishLogout);
+	}
+	SECTION("or is gone already")
+	{
+		WorldEntry entry;
+		CHECK(entry.OnLeft(auth::world_left_reason::ShardChange) == Left::Ignore);
+	}
+}
+
+TEST_CASE("A change of the shard that fails at the end leads to the loading screen", "[world_entry]")
+{
+	WorldEntry entry;
+	entry.BeginShardChange(Ticket);
+	REQUIRE(entry.GetPhase() == Phase::Joining);
+	REQUIRE(entry.IsDirect());
+
+	SECTION("because the node refuses")
+	{
+		CHECK(entry.OnJoinFailed() == WorldEntry::FailureAction::ShowLoadingScreen);
+	}
+	SECTION("because the client got lost before it was there")
+	{
+		CHECK(entry.OnLeft(auth::world_left_reason::ConnectionLost) == Left::ShowLoadingScreen);
+	}
+	SECTION("but not for somebody who logs out")
+	{
+		REQUIRE(entry.OnLogoutRequested() == WorldEntry::LogoutAction::OrderLeave);
+		CHECK(entry.OnJoinFailed() == WorldEntry::FailureAction::FinishLogout);
+	}
+	SECTION("and not once the character is there")
+	{
+		REQUIRE(entry.OnJoined());
+		CHECK(entry.OnLeft(auth::world_left_reason::ConnectionLost) == Left::ReturnConnectionLost);
+	}
+	SECTION("and not for the next entry")
+	{
+		entry.OnJoinFailed();
+		entry.BeginJoin(Ticket);
+		CHECK(entry.OnJoinFailed() == WorldEntry::FailureAction::TryElsewhere);
+	}
+}

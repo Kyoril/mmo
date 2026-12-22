@@ -25,6 +25,7 @@ public:
 
 // Include after ASSERT macro definition to prevent setting this macro
 #include "game/field_map.h"
+#include "game/field_map_takeover.h"
 #include "game_server/objects/game_object_s.h"
 
 using namespace mmo;
@@ -188,4 +189,50 @@ TEST_CASE("SetFieldsMarkFieldsAsChanged", "[field_map]")
 
 	CHECK(fieldMap.IsFieldMarkedAsChanged(0));
 	CHECK(fieldMap.IsFieldMarkedAsChanged(1));
+}
+
+TEST_CASE("Taking over complete values marks exactly the fields that differ", "[field_map]")
+{
+	FieldMap<uint32> old;
+	old.Initialize(4);
+	old.SetFieldValue<uint32>(0, 1);
+	old.SetFieldValue<uint32>(1, 2);
+	old.SetFieldValue<uint32>(3, 4);
+
+	FieldMap<uint32> values;
+	values.Initialize(4);
+	values.SetFieldValue<uint32>(0, 1);
+	values.SetFieldValue<uint32>(1, 7);
+	values.SetFieldValue<uint32>(2, 8);
+
+	std::vector<char> buffer;
+	io::VectorSink sink { buffer };
+	io::Writer writer { sink };
+	values.SerializeComplete(writer);
+
+	SECTION("all values")
+	{
+		io::MemorySource source { buffer };
+		io::Reader reader { source };
+		REQUIRE(DeserializeCompleteAsChanges(old, reader));
+
+		CHECK_FALSE(old.IsFieldMarkedAsChanged(0));
+		CHECK(old.IsFieldMarkedAsChanged(1));
+		CHECK(old.IsFieldMarkedAsChanged(2));
+		CHECK(old.IsFieldMarkedAsChanged(3));
+		CHECK(old.GetFieldValue<uint32>(0) == 1);
+		CHECK(old.GetFieldValue<uint32>(1) == 7);
+		CHECK(old.GetFieldValue<uint32>(2) == 8);
+		CHECK(old.GetFieldValue<uint32>(3) == 0);
+	}
+
+	SECTION("too few values change nothing")
+	{
+		buffer.resize(6);
+		io::MemorySource source { buffer };
+		io::Reader reader { source };
+		CHECK_FALSE(DeserializeCompleteAsChanges(old, reader));
+		CHECK_FALSE(old.HasChanges());
+		CHECK(old.GetFieldValue<uint32>(1) == 2);
+	}
 }

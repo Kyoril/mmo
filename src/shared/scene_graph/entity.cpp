@@ -124,8 +124,22 @@ namespace mmo
 		Initialize();
 	}
 
+	void Entity::SetOpacity(const float opacity)
+	{
+		MovableObject::SetOpacity(opacity);
+		for (const auto& [name, child] : m_childObjects)
+		{
+			child->SetOpacity(opacity);
+		}
+	}
+
 	void Entity::PopulateRenderQueue(RenderQueue& renderQueue)
 	{
+		if (m_opacity <= 0.0f)
+		{
+			return;
+		}
+
 		for (const auto& subEntity : m_subEntities)
 		{
 			if (!subEntity->IsVisible())
@@ -137,6 +151,10 @@ namespace mmo
 			if (subEntity->GetMaterial() && subEntity->GetMaterial()->IsTranslucent())
 			{
 				renderQueueGroup += 10;
+			}
+			else if (m_opacity < 1.0f)
+			{
+				renderQueueGroup = Fading;
 			}
 
 			renderQueue.AddRenderable(*subEntity, renderQueueGroup);

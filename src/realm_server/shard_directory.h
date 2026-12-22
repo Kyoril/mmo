@@ -98,6 +98,9 @@ namespace mmo
 		/// reservation, wherever that was.
 		void Enter(uint64 characterGuid, InstanceId shard, LocaleIndex locale, GameTime now);
 
+		/// The character is in the shard it has a place in. Only this counts as a change of the shard.
+		void ConfirmArrival(uint64 characterGuid, GameTime now);
+
 		/// Gives a character a place in a dungeon instance, which counts for the node only.
 		void EnterDungeon(uint64 characterGuid, NodeId node, GameTime now);
 

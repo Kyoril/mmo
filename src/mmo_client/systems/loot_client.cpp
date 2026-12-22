@@ -338,6 +338,20 @@ namespace mmo
 		m_requestedLootObject = 0;
 	}
 
+	void LootClient::AbortLoot()
+	{
+		if (m_requestedLootObject == 0)
+		{
+			return;
+		}
+
+		m_lootMoney = 0;
+		m_lootItems.clear();
+		m_requestedLootObject = 0;
+
+		FrameManager::Get().TriggerLuaEvent("LOOT_CLOSED");
+	}
+
 	uint32 LootClient::GetNumLootSlots() const
 	{
 		uint32 count = static_cast<uint32>(m_lootItems.size());

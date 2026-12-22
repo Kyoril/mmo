@@ -40,6 +40,9 @@ namespace mmo
 			uint64 characterGuid { 0 };
 			uint8 gmLevel { 0 };
 			game::NodeKey key {};
+
+			/// The character is not here yet: its client waits until PlayerServer::Activate.
+			bool isReservation { false };
 		};
 
 	public:
@@ -56,6 +59,12 @@ namespace mmo
 
 		/// The connection of a character is gone. Not called for one that Farewell ended.
 		virtual void OnClientLost(uint64 characterGuid, ClientLossReason reason) = 0;
+
+		/// The client of a reserved character has proven that it holds the ticket, and waits.
+		virtual void OnWaitingClientReady(uint64 characterGuid, uint64 ticketId) = 0;
+
+		/// The connection of a waiting client is gone. Not called for one that DropWaiting ended.
+		virtual void OnWaitingClientLost(uint64 characterGuid, uint64 ticketId) = 0;
 	};
 
 	/// Limits that protect the node from its clients.
@@ -106,6 +115,13 @@ namespace mmo
 		/// Ends the connection of a character on purpose, after everything sent before has arrived.
 		void Farewell(uint64 characterGuid);
 
+		/// The character of a waiting client is here now: packets flow from here on.
+		/// @returns false if no client waits with that ticket.
+		bool Activate(uint64 characterGuid, uint64 ticketId);
+
+		/// Ends the connection of a waiting client.
+		void DropWaiting(uint64 ticketId);
+
 	private:
 		class Session;
 
@@ -128,5 +144,9 @@ namespace mmo
 
 		/// Proven connections by character, except those that were told farewell.
 		std::map<uint64, std::shared_ptr<Session>> m_byCharacter;
+
+		/// Proven connections of reserved characters by ticket. The same character may still play over
+		/// another connection to this node.
+		std::map<uint64, std::shared_ptr<Session>> m_waiting;
 	};
 }

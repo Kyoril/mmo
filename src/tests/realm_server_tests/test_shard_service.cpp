@@ -453,11 +453,11 @@ TEST_CASE_METHOD(ServiceFixture, "A player is told why they are not with their g
 	{
 		const InstanceId group = ShardOf(friendInA);
 		const InstanceId other = group == link.requested[0].id ? link.requested[1].id : link.requested[0].id;
-		service->PlaceInto(9, other, LocaleIndex::enUS);
-		service->PlaceInto(9, group, LocaleIndex::enUS);
-		service->PlaceInto(9, other, LocaleIndex::enUS);
-		service->PlaceInto(9, group, LocaleIndex::enUS);
-		service->PlaceInto(9, other, LocaleIndex::enUS);
+		for (const InstanceId& shard : { other, group, other, group, other })
+		{
+			service->PlaceInto(9, shard, LocaleIndex::enUS);
+			service->OnEntered(9);
+		}
 		for (const uint64 guid : { 2, 3, 4 })
 		{
 			service->OnLeft(guid, false);
@@ -515,6 +515,7 @@ TEST_CASE_METHOD(GroupFixture, "A member in another shard is sent to the leader"
 	CHECK(link.moves[0].guid == 2);
 	CHECK(link.moves[0].node == NodeA);
 	CHECK(link.moves[0].target == first);
+	CHECK(link.moves[0].targetNode == NodeA);
 	CHECK(service->GetDirectory().GetReservation(2) == first);
 
 	SECTION("only once")
@@ -644,6 +645,128 @@ TEST_CASE_METHOD(GroupFixture, "Whoever changes shards all the time does not fol
 	now += ShardDirectory::ShardChangeWindow;
 	service->Update();
 	CHECK(link.moves.size() == 1);
+}
+
+TEST_CASE_METHOD(GroupFixture, "A move that failed is tried again later", "[shard_service][group]")
+{
+	CreateShards();
+	service->ReconcileGroup(GroupId, 1, { 1, 2 });
+	REQUIRE(link.moves.size() == 1);
+
+	const auto failAndWait = [this](const GameTime pause)
+	{
+		const size_t before = link.moves.size();
+		service->OnMoveFailed(2);
+		now += pause - 1;
+		service->Update();
+		CHECK(link.moves.size() == before);
+		CHECK(service->GetDirectory().GetReservation(2) == first);
+		now += 1;
+		service->Update();
+		REQUIRE(link.moves.size() == before + 1);
+		CHECK(link.moves.back().guid == 2);
+		CHECK(link.moves.back().target == first);
+		service->Update();
+		CHECK(link.moves.size() == before + 1);
+	};
+
+	failAndWait(30 * Second);
+	failAndWait(30 * Second);
+	failAndWait(5 * Minute);
+	failAndWait(5 * Minute);
+
+	SECTION("sooner again once the way was free")
+	{
+		service->OnMoveGivenUp(2);
+		failAndWait(30 * Second);
+	}
+	SECTION("unless the member leaves the group")
+	{
+		service->OnMoveFailed(2);
+		service->OnLeftGroup(2);
+		now += 5 * Minute;
+		const size_t before = link.moves.size();
+		service->Update();
+		CHECK(link.moves.size() == before);
+	}
+}
+
+TEST_CASE_METHOD(GroupFixture, "A member that could not go in time is asked again at once", "[shard_service][group]")
+{
+	CreateShards();
+	service->ReconcileGroup(GroupId, 1, { 1, 2 });
+	service->OnMoveGivenUp(2);
+	REQUIRE(link.moves.size() == 2);
+	CHECK(link.moves[1].target == first);
+	CHECK(service->GetDirectory().GetReservation(2) == first);
+}
+
+TEST_CASE_METHOD(GroupFixture, "The end of a move nobody ordered changes nothing", "[shard_service][group]")
+{
+	CreateShards();
+	service->OnMoveFailed(2);
+	service->OnMoveGivenUp(2);
+	now += 5 * Minute;
+	service->Update();
+	CHECK(link.moves.empty());
+}
+
+TEST_CASE_METHOD(GroupFixture, "A game master is sent to any open shard", "[shard_service][group]")
+{
+	CreateShards();
+	service->ReconcileGroup(GroupId, 1, { 1, 2 });
+	Put(3, second);
+	service->ReconcileGroup(GroupId, 1, { 1, 2, 3 });
+	Put(4, first);
+
+	SECTION("in place of the move to the group")
+	{
+		link.cancelled.clear();
+		REQUIRE(service->OrderMove(2, second) == false);
+		REQUIRE(service->OrderMove(1, second));
+		CHECK(service->IsMoveOrdered(1));
+		CHECK_FALSE(service->IsMoveOrdered(3));
+		CHECK(service->GetDirectory().GetReservation(1) == second);
+
+		// The group has no say meanwhile.
+		service->Update();
+		service->ReconcileGroup(GroupId, 2, { 1, 2, 3 });
+		service->Update();
+		service->OnLeftGroup(1);
+		CHECK(service->IsMoveOrdered(1));
+		CHECK(std::count(link.cancelled.begin(), link.cancelled.end(), 1) == 0);
+		CHECK(service->GetDirectory().GetReservation(1) == second);
+	}
+	SECTION("once, however it ends")
+	{
+		const size_t before = link.moves.size();
+		REQUIRE(service->OrderMove(4, second));
+		if (GENERATE(true, false))
+		{
+			service->OnMoveFailed(4);
+		}
+		else
+		{
+			service->OnMoveGivenUp(4);
+		}
+		CHECK_FALSE(service->IsMoveOrdered(4));
+		CHECK(service->GetDirectory().GetReservation(4).is_nil());
+		now += 5 * Minute;
+		service->Update();
+		CHECK(link.moves.size() == before);
+	}
+	SECTION("until it arrives")
+	{
+		REQUIRE(service->OrderMove(4, second));
+		REQUIRE(service->PlaceInto(4, second, LocaleIndex::deDE));
+		CHECK_FALSE(service->IsMoveOrdered(4));
+		CHECK(service->GetDirectory().GetReservation(4).is_nil());
+	}
+	SECTION("but not to one that does not exist")
+	{
+		CHECK_FALSE(service->OrderMove(4, GenerateInstanceId()));
+		CHECK_FALSE(service->IsMoveOrdered(4));
+	}
 }
 
 TEST_CASE_METHOD(ServiceFixture, "Many groups cost the realm next to nothing per second", "[shard_service]")

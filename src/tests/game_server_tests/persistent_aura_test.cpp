@@ -126,3 +126,36 @@ TEST_CASE("Recasting a restored buff refreshes it to the full base duration", "[
 	CHECK(persisted[0].remainingDuration > baseDuration - 60 * 1000);
 	CHECK(persisted[0].remainingDuration <= baseDuration);
 }
+
+TEST_CASE("Sitting auras survive if the character sits before they are restored", "[persistent_aura][shard_move]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+	proto::Project project;
+	constexpr uint32 spellId = 953;
+	proto::SpellEntry* spell = AddBuffSpell(project, spellId, 60000);
+	REQUIRE(spell != nullptr);
+	spell->set_aurainterruptflags(spell_aura_interrupt_flags::NotSeated);
+
+	auto unit = MakeUnit(project, timers);
+	PersistentAuraData data;
+	data.spellId = spellId;
+	data.casterId = unit->GetGuid();
+	data.remainingDuration = 30000;
+	data.stackCount = 1;
+
+	SECTION("sitting")
+	{
+		unit->SetStandState(unit_stand_state::Sit);
+		unit->RestorePersistentAuras({ data });
+		CHECK(unit->GetPersistentAuras().size() == 1);
+		unit->SetStandState(unit_stand_state::Stand);
+		CHECK(unit->GetPersistentAuras().empty());
+	}
+
+	SECTION("standing")
+	{
+		unit->RestorePersistentAuras({ data });
+		CHECK(unit->GetPersistentAuras().empty());
+	}
+}
