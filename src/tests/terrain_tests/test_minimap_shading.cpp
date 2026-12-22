@@ -148,6 +148,40 @@ TEST_CASE("MinimapShading_Relief_Keeps_Flat_Ground_And_Lights_Northwest_Slopes",
 	CHECK(ReliefLight(0.5f, 0.7f, 0.5f) < 1.0f);
 }
 
+TEST_CASE("MinimapShading_Base_Shade_Finds_The_Fill_Of_A_Page", "[minimap_shading]")
+{
+	// A grey fill with a little painted on it.
+	std::vector<uint32> colors(1000, 0xff888888);
+	for (size_t i = 0; i < 50; ++i)
+	{
+		colors[i] = 0xff202020;
+		colors[999 - i] = 0xffffffff;
+	}
+	const Rgb grey = BaseShade(colors);
+	CHECK(grey.r == Approx(136.0f / 255.0f));
+	CHECK(grey.g == Approx(136.0f / 255.0f));
+	CHECK(grey.b == Approx(136.0f / 255.0f));
+
+	CHECK(BaseShade({}).r == Approx(1.0f));
+	CHECK(BaseShade(std::vector<uint32>(100, 0xffffffff)).r == Approx(1.0f));
+
+	// Channels keep their place, and a black page is not blown up.
+	const Rgb tinted = BaseShade(std::vector<uint32>(100, 0xffff8000));
+	CHECK(tinted.r == Approx(1.0f));
+	CHECK(tinted.g == Approx(128.0f / 255.0f));
+	CHECK(tinted.b == Approx(0.25f));
+}
+
+TEST_CASE("MinimapShading_Base_Shade_Leaves_Painted_Pages_Alone", "[minimap_shading]")
+{
+	std::vector<uint32> colors;
+	for (uint32 i = 0; i < 256; ++i)
+	{
+		colors.push_back(0xff000000u | (i << 16) | (i << 8) | i);
+	}
+	CHECK(BaseShade(colors).g == Approx(1.0f));
+}
+
 TEST_CASE("MinimapShading_Noise_Is_Deterministic_And_Bounded", "[minimap_shading]")
 {
 	for (int32 i = 0; i < 200; ++i)

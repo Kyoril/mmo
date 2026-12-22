@@ -196,3 +196,78 @@ TEST_CASE("CrossfadingSoundLoop drops an opening sound that is no longer wanted"
 	CHECK(audio.stoppedChannels.count(channelA) == 0);
 	CHECK(audio.GetChannelVolume(channelA) == Approx(1.0f));
 }
+
+TEST_CASE("CrossfadingSoundLoop leaves the fade-in to the mixer while loading", "[crossfading_sound_loop]")
+{
+	FakeAudio audio;
+	proto_client::SoundManager sounds;
+	addLoopedEntry(sounds, 1, 1000);
+
+	SoundEntryPlayer player(audio, sounds);
+	CrossfadingSoundLoop loop(player, audio);
+
+	const SoundIndex stream = audio.GetNextSoundIndex();
+	audio.loadingSounds.insert(stream);
+	loop.SetSoundWhileLoading(1, 2.0f);
+	CHECK(audio.startedChannels.empty());
+
+	audio.loadingSounds.erase(stream);
+	loop.Update(0.0f);
+	REQUIRE(audio.startedChannels.size() == 1);
+	const ChannelIndex channel = audio.startedChannels[0];
+	REQUIRE(audio.fades.size() == 1);
+	CHECK(audio.fades[0].channel == channel);
+	CHECK(audio.fades[0].from == Approx(0.0f));
+	CHECK(audio.fades[0].to == Approx(1.0f));
+	CHECK(audio.fades[0].seconds == Approx(2.0f));
+	CHECK_FALSE(audio.fades[0].stopWhenDone);
+	CHECK(audio.GetChannelVolume(channel) == Approx(1.0f));
+
+	// The zone update asks for the same sound once the world is there: it simply plays on
+	loop.SetSound(1);
+	loop.Update(0.5f);
+	CHECK(audio.startedChannels.size() == 1);
+	CHECK(audio.fades.size() == 1);
+	CHECK(audio.GetChannelVolume(channel) == Approx(1.0f));
+}
+
+TEST_CASE("SoundEntryPlayer ends a music fade early when something else is heard", "[sound_entry_player]")
+{
+	FakeAudio audio;
+	proto_client::SoundManager sounds;
+	SoundEntryPlayer player(audio, sounds);
+
+	// Nothing fades yet
+	player.FinishMusicFade(2.0f, 1000);
+	CHECK(audio.fades.empty());
+
+	player.FadeOutMusic(5, 12.0f, 1000);
+	REQUIRE(audio.fades.size() == 1);
+	CHECK(audio.fades[0].channel == 5);
+	CHECK(audio.fades[0].seconds == Approx(12.0f));
+	CHECK(audio.fades[0].stopWhenDone);
+
+	// A quarter in: goes on from three quarters of the volume, without a jump
+	player.FinishMusicFade(2.0f, 4000);
+	REQUIRE(audio.fades.size() == 2);
+	CHECK(audio.fades[1].channel == 5);
+	CHECK(audio.fades[1].from == Approx(0.75f));
+	CHECK(audio.fades[1].to == Approx(0.0f));
+	CHECK(audio.fades[1].seconds == Approx(2.0f));
+	CHECK(audio.fades[1].stopWhenDone);
+
+	// Only once
+	player.FinishMusicFade(2.0f, 4500);
+	CHECK(audio.fades.size() == 2);
+}
+
+TEST_CASE("SoundEntryPlayer leaves the channel alone once the music has faded out", "[sound_entry_player]")
+{
+	FakeAudio audio;
+	proto_client::SoundManager sounds;
+	SoundEntryPlayer player(audio, sounds);
+
+	player.FadeOutMusic(5, 12.0f, 1000);
+	player.FinishMusicFade(2.0f, 14000);
+	CHECK(audio.fades.size() == 1);
+}

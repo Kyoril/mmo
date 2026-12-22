@@ -58,11 +58,6 @@ namespace mmo
 			const uint32 a = static_cast<uint32>(std::clamp(alpha, 0.0f, 1.0f) * 255.0f + 0.5f);
 			return (a << 24) | (rgb & 0x00FFFFFF);
 		}
-
-		bool RectsOverlap(const Rect& a, const Rect& b)
-		{
-			return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-		}
 	}
 
 	WorldMap::WorldMap(const proto_client::ZoneManager& zones)
@@ -100,6 +95,7 @@ namespace mmo
 		LUABIND_MODULE(luaState,
 			luabind::def_lambda("WorldMapHasMap", [this]() { return HasMap(); }),
 			luabind::def_lambda("WorldMapGetMapName", [this]() { return m_mapName; }),
+			luabind::def_lambda("WorldMapOnOpened", [this]() { OnOpened(); }),
 			luabind::def_lambda("WorldMapCenterOnPlayer", [this]() { CenterOnPlayer(true); }),
 			luabind::def_lambda("WorldMapShowWholeMap", [this]() { ShowWholeMap(true); }),
 			luabind::def_lambda("WorldMapZoomIn", [this]() { ZoomSteps(1); }),
@@ -127,6 +123,7 @@ namespace mmo
 		m_highlightZone = 0;
 		m_hoverZone = 0;
 		m_viewInitialized = false;
+		m_zoomChosen = false;
 		m_gliding = false;
 		m_hasZoomAnchor = false;
 		m_hasMap = false;
@@ -263,27 +260,48 @@ namespace mmo
 			return;
 		}
 
-		// A regional zoom: the player's zone with its neighbourhood, in map art rather than minimap detail
-		double unitsPerPixel = 6.0;
-		const uint32 zoneId = GetRootZone(m_info.GetZoneAt(m_playerPosition.x, m_playerPosition.z));
-		if (const world_map::ZoneInfo* zone = m_rootInfo.FindZone(zoneId))
+		m_zoomChosen = false;
+
+		std::vector<world_map::MapCircle> areas;
+		areas.reserve(m_questAreas.size());
+		for (const MapQuestArea& area : m_questAreas)
 		{
-			unitsPerPixel = std::clamp(GetZoneFitZoom(*zone) * 2.0, 4.0, 12.0);
+			areas.push_back({ area.center.x, area.center.z, area.radius });
 		}
 
-		SetTarget(m_playerPosition.x, m_playerPosition.z, unitsPerPixel, animate);
+		const world_map::View local = world_map::GetLocalView(m_view, m_playerPosition.x, m_playerPosition.z, areas);
+		SetTarget(local.centerX, local.centerZ, local.unitsPerPixel, animate);
+	}
+
+	void WorldMap::OnOpened()
+	{
+		// The very first view is set up when the map is drawn, once the size of the window is known
+		if (!m_hasMap || !m_viewInitialized)
+		{
+			return;
+		}
+
+		if (m_zoomChosen)
+		{
+			SetTarget(m_playerPosition.x, m_playerPosition.z, m_target.unitsPerPixel, true);
+			return;
+		}
+
+		CenterOnPlayer(true);
 	}
 
 	void WorldMap::ShowWholeMap(const bool animate)
 	{
 		if (m_hasMap)
 		{
+			m_zoomChosen = true;
 			GlideTo(m_info.GetBounds(), animate);
 		}
 	}
 
 	void WorldMap::ZoomSteps(const int32 steps)
 	{
+		m_zoomChosen = true;
 		const double unitsPerPixel = m_target.unitsPerPixel * std::pow(1.0 / (WheelZoomFactor * WheelZoomFactor), steps);
 		SetTarget(m_target.centerX, m_target.centerZ, unitsPerPixel, true);
 	}
@@ -307,6 +325,8 @@ namespace mmo
 		{
 			return;
 		}
+
+		m_zoomChosen = true;
 
 		const double worldX = m_view.ScreenToWorldX(x);
 		const double worldZ = m_view.ScreenToWorldZ(y);
@@ -380,6 +400,8 @@ namespace mmo
 		{
 			return;
 		}
+
+		m_zoomChosen = true;
 
 		// Ease towards the new zoom, keeping the world point under the cursor in place
 		m_gliding = false;
@@ -843,8 +865,25 @@ namespace mmo
 
 		std::stable_sort(labels.begin(), labels.end(), [](const Label& a, const Label& b) { return a.priority > b.priority; });
 
+		// Names make room for the player's arrow and the quest areas. An area that covers much of the view
+		// cannot be kept clear, there only its core counts.
+		std::vector<world_map::ScreenRect> markers;
+		const auto addMarker = [&](const double x, const double z, const double half)
+		{
+			const double sx = m_view.WorldToScreenX(x);
+			const double sy = m_view.WorldToScreenZ(z);
+			markers.push_back({ sx - half, sy - half, sx + half, sy + half });
+		};
+		addMarker(m_playerPosition.x, m_playerPosition.z, s_playerArrowPixels * textScale);
+		for (const MapQuestArea& area : m_questAreas)
+		{
+			const double minRadius = s_minQuestAreaPixels * textScale;
+			const double radius = std::max(minRadius, area.radius / m_view.unitsPerPixel);
+			addMarker(area.center.x, area.center.z, radius < std::min(m_view.width, m_view.height) * 0.3 ? radius : minRadius);
+		}
+
 		// Place the most important labels first; one that would overlap a placed label is left out
-		std::vector<Rect> placed;
+		std::vector<world_map::ScreenRect> placed;
 		const float shadow = std::max(1.0f, 2.0f * textScale);
 		for (const Label& label : labels)
 		{
@@ -852,18 +891,22 @@ namespace mmo
 			const float width = font.GetTextWidth(label.text, textScale);
 			const float height = font.GetHeight(textScale);
 			const float sx = static_cast<float>(m_view.WorldToScreenX(label.x)) - width * 0.5f;
-			const float sy = static_cast<float>(m_view.WorldToScreenZ(label.z)) - height * 0.5f;
-			const Rect rect(sx - 6.0f, sy - 2.0f, sx + width + 6.0f, sy + height + 2.0f);
+			float sy = static_cast<float>(m_view.WorldToScreenZ(label.z)) - height * 0.5f;
+			world_map::ScreenRect rect{ sx - 6.0, sy - 2.0, sx + width + 6.0, sy + height + 2.0 };
 			// Only labels that fit the view entirely: a name cut off at the edge reads as a different word
-			if (rect.left < 0.0f || rect.top < 0.0f || rect.right > m_view.width || rect.bottom > m_view.height)
+			if (rect.left < 0.0 || rect.top < 0.0 || rect.right > m_view.width || rect.bottom > m_view.height)
 			{
 				continue;
 			}
 
-			if (std::any_of(placed.begin(), placed.end(), [&rect](const Rect& other) { return RectsOverlap(rect, other); }))
+			const std::optional<double> shift = world_map::FindLabelShift(rect, markers, placed, m_view.height);
+			if (!shift)
 			{
 				continue;
 			}
+			sy += static_cast<float>(*shift);
+			rect.top += *shift;
+			rect.bottom += *shift;
 			placed.push_back(rect);
 
 			// A dark rim keeps the ink readable on any part of the art
@@ -1011,7 +1054,7 @@ namespace mmo
 		// The player's arrow, rotated with the facing
 		if (m_hasMap && m_playerArrowTexture)
 		{
-			const float half = 30.0f * textScale;
+			const float half = s_playerArrowPixels * textScale;
 			m_buffer.Reset();
 			m_buffer.SetActiveTexture(m_playerArrowTexture);
 			GeometryHelper::CreateRect(m_buffer, Color::White, Rect(-half, -half, half, half), Rect(1.0f, 1.0f, 0.0f, 0.0f), 1, 1);

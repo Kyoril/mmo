@@ -41,6 +41,7 @@
 #include "luabind_lambda.h"
 #include "platform.h"
 #include "systems/quest_client.h"
+#include "systems/unit_gossip_voice.h"
 #include "systems/trainer_client.h"
 #include "systems/vendor_client.h"
 #include "systems/party_info.h"
@@ -1745,6 +1746,8 @@ namespace mmo
 					GameStateMgr::Get().SetGameState(WorldState::Name);
 				});
 
+				const CharacterView* character = m_charSelect.GetCharacterView(m_charSelect.GetSelectedCharacter());
+				LoadingScreen::SetEnteringCharacterLevel(character ? character->GetLevel() : 0);
 				LoadingScreen::Show(); }),
 
 					   luabind::def("print", &Script_Print),
@@ -2150,7 +2153,12 @@ namespace mmo
 																	   { PlaySound(sound); }),
 
 					   luabind::def<std::function<void(uint32)>>("PlaySoundEntry", [](uint32 soundId)
-																 { if (const auto& player = GetClientContext().soundEntryPlayer) { player->PlayEntry(soundId); } }),
+																 {
+																	 if (const auto& player = GetClientContext().soundEntryPlayer; player && player->PlayEntry(soundId) != InvalidChannel)
+																	 {
+																		 UnitGossipVoice::Get().HoldGoodbye(player->GetEntryLength(soundId));
+																	 }
+																 }),
 
 					   luabind::def<std::function<void(int32, int32)>>("RandomRoll", [this](int32 min, int32 max)
 																	   { m_realmConnector.RandomRoll(min, max); }),

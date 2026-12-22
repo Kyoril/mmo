@@ -75,6 +75,33 @@ namespace mmo
 			return Rgb{ c.r * g, c.g * g, c.b * g };
 		}
 
+		/// Width of the strip, in pages, over which the sea fades out at the edge of the terrain.
+		constexpr float SeaFadePages = 0.9f;
+
+		/// Distance, in pages and at most 1, of a point on a page (u, v in 0..1) to the closest page without terrain.
+		float DistanceToOpenSea(const world_map::WorldMapInfo& info, const uint32 pageX, const uint32 pageZ, const float u, const float v)
+		{
+			float closest = 1.0f;
+			for (int32 dz = -1; dz <= 1; ++dz)
+			{
+				for (int32 dx = -1; dx <= 1; ++dx)
+				{
+					const int32 x = static_cast<int32>(pageX) + dx;
+					const int32 z = static_cast<int32>(pageZ) + dz;
+					if (x >= 0 && z >= 0 && info.HasPage(static_cast<uint32>(x), static_cast<uint32>(z)))
+					{
+						continue;
+					}
+
+					const float distanceX = dx < 0 ? u : (dx > 0 ? 1.0f - u : 0.0f);
+					const float distanceZ = dz < 0 ? v : (dz > 0 ? 1.0f - v : 0.0f);
+					closest = std::min(closest, std::sqrt(distanceX * distanceX + distanceZ * distanceZ));
+				}
+			}
+
+			return closest;
+		}
+
 		uint8 ToByte(const float value)
 		{
 			return static_cast<uint8>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
@@ -280,6 +307,13 @@ namespace mmo
 			}
 		}
 
+		// Placeholder pages out at sea would be drawn as squares of dry land
+		info.RemoveOpenSeaPages();
+		minX = info.minPageX;
+		minZ = info.minPageZ;
+		maxX = info.maxPageX;
+		maxZ = info.maxPageZ;
+
 		info.RebuildZones();
 		ILOG("World map bake: " << m_worldName << " has " << pageCount << " pages and " << info.zones.size() << " zones");
 
@@ -346,6 +380,9 @@ namespace mmo
 								const double worldZ = GridOrigin() + tz * span * PageSize + (py + 0.5) * unitsPerPixel;
 								color = Grade(color, Hash(static_cast<int32>(std::floor(worldX / unitsPerPixel)), static_cast<int32>(std::floor(worldZ / unitsPerPixel))));
 
+								// Water is the only thing bluer than it is red
+								const float waterness = SmoothStep(0.0f, 0.06f, color.b - color.r);
+
 								// Zone borders: a pixel on a border has neighbours (a pixel away) in another zone.
 								// Sub pixel samples keep the line soft where it crosses cells diagonally.
 								const uint32 rootHere = roots.GetZoneAt(worldX, worldZ);
@@ -382,6 +419,12 @@ namespace mmo
 								{
 									color = Mix(color, InkColor, std::min(1.0f, subEdges / 3.0f) * 0.22f);
 								}
+
+								// The sea fades into the open sea around the map instead of ending in page-sized steps
+								const float pageU = (static_cast<float>(sx) + 0.5f) / static_cast<float>(pagePixels);
+								const float pageV = (static_cast<float>(sy) + 0.5f) / static_cast<float>(pagePixels);
+								const float openSea = 1.0f - SmoothStep(0.0f, SeaFadePages, DistanceToOpenSea(info, pageX, pageZ, pageU, pageV));
+								color = Mix(color, SeaColor, openSea * waterness);
 							}
 
 							uint8* out = &rgba[(static_cast<size_t>(py) * ArtTileSize + px) * 4];

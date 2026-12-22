@@ -62,6 +62,11 @@ namespace mmo
 		/// period, the model's goodbye voice line plays at the npc's position.
 		void OnNpcDialogClosed(npc_dialog_source::Type source, ObjectGuid guid);
 
+		/// @brief Holds a goodbye line back while a sound of the user interface plays (a quest being accepted
+		///        closes the dialog and rings a bell at the same moment). The line follows right after it.
+		/// @param seconds Length of the sound that just started.
+		void HoldGoodbye(float seconds);
+
 		/// @brief Clears all click/throttle state (called when leaving the world).
 		void Reset();
 
@@ -92,6 +97,8 @@ namespace mmo
 		ObjectGuid m_openDialogGuids[npc_dialog_source::Count_] = {};
 		/// Npc whose goodbye line is armed and waiting for the grace period.
 		ObjectGuid m_pendingGoodbyeGuid = 0;
+		/// No goodbye line starts before this time.
+		GameTime m_quietUntil = 0;
 		/// Bumped to invalidate already-scheduled goodbye timer events.
 		uint32 m_goodbyeGeneration = 0;
 	};
