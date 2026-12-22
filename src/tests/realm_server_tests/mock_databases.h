@@ -5,6 +5,7 @@
 #pragma once
 
 #include "realm_server/database.h"
+#include <algorithm>
 #include <optional>
 #include <vector>
 #include <string>
@@ -252,6 +253,52 @@ struct MockPetDatabase : IPetDatabase
     {
         deletedCharacters.push_back(characterId);
         petsByCharacter.erase(characterId);
+    }
+};
+
+// -----------------------------------------------------------------------
+// MockTutorialDatabase
+// -----------------------------------------------------------------------
+
+struct MockTutorialDatabase : ITutorialDatabase
+{
+    std::map<uint64, TutorialAccountData> accounts;
+    bool loadFails = false;
+    bool loadThrows = false;
+
+    std::optional<TutorialAccountData> LoadTutorial(uint64 accountId) override
+    {
+        if (loadThrows)
+        {
+            throw std::runtime_error("load failed");
+        }
+
+        if (loadFails)
+        {
+            return std::nullopt;
+        }
+
+        const auto it = accounts.find(accountId);
+        return it != accounts.end() ? it->second : TutorialAccountData{};
+    }
+
+    void SetTutorialEnabled(uint64 accountId, bool enabled) override
+    {
+        accounts[accountId].enabled = enabled;
+    }
+
+    void AddTutorialLesson(uint64 accountId, uint16 lessonId) override
+    {
+        auto& lessons = accounts[accountId].completedLessons;
+        if (std::find(lessons.begin(), lessons.end(), lessonId) == lessons.end())
+        {
+            lessons.push_back(lessonId);
+        }
+    }
+
+    void ResetTutorial(uint64 accountId) override
+    {
+        accounts[accountId] = TutorialAccountData{};
     }
 };
 

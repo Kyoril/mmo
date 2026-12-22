@@ -18,7 +18,7 @@ Design notes that are easy to undo by accident:
   back-link would silently add a second prerequisite. The old 10 -> 66 link is removed.
 * A plain "go to x" breadcrumb: minimum reward, rewardxp == rewardclassxp == 45 like the
   trainer breadcrumbs Emrik already hands out (quests 3, 4, 23). No money, no items.
-* Human-only (racemask 0x80000000) and class-independent, like the rest of Oakenshire.
+* Open to Humans and Elves (racemask 0x80000004), who both start here, and class-independent, like the rest of Oakenshire.
 * Wiring is authoritative for quest 66: only Emrik (u17) offers it, only Rowan Hale (u46)
   ends it.
 """
@@ -45,7 +45,7 @@ BOAR_FIRST_QUEST = 1      # The Boar Problem
 MIN_LEVEL = 2
 GUARD_EMRIK = 17
 ROWAN_HALE = 46
-HUMAN_RACEMASK = 0x80000000
+HUMAN_AND_ELF_RACEMASK = 0x80000004
 REWARD_XP = 45
 
 DE, EN, FR, RU = 1, 2, 3, 4
@@ -133,7 +133,7 @@ def quest_definition():
         "endtext": "",
         "prevquestid": BOAR_FIRST_QUEST,
         "type": 0,
-        "requiredraces": HUMAN_RACEMASK,
+        "requiredraces": HUMAN_AND_ELF_RACEMASK,
         "rewardxp": REWARD_XP,
         "internalname": "Oakenshire - Breadcrumb - Report to the Gate",
         "rewardclassxp": REWARD_XP,

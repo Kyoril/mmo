@@ -97,9 +97,9 @@ namespace mmo
 			/// amount the latest one dealt, healed or energized.
 			std::map<std::pair<uint64, uint32>, std::pair<uint32, uint32>> periodicTicks;
 
-			/// A second session on the same account, created by LoginElsewhere. Kept alive for the
-			/// rest of the scenario so its connection is not torn down while the first session is
-			/// still being observed.
+			/// A second session on the same account, created by LoginElsewhere. Kept alive until the
+			/// scenario ends or the first session has logged in again (which displaces this one), so
+			/// its connection is not torn down while the first session is still being observed.
 			std::unique_ptr<SecondaryLoginSession> secondSession;
 		};
 
@@ -564,6 +564,47 @@ namespace mmo
 			return g_runtime->session->GetRealm().GetFriendListUpdateCount();
 		}
 
+		uint32 luaTutorialStateCount()
+		{
+			return g_runtime->session->GetRealm().GetTutorialStateCount();
+		}
+
+		bool luaIsTutorialStateKnown()
+		{
+			return luaTutorialStateCount() > 0;
+		}
+
+		bool luaIsTutorialEnabled()
+		{
+			return luaIsTutorialStateKnown() && g_runtime->session->GetRealm().GetTutorialState().enabled;
+		}
+
+		bool luaIsTutorialIntroQuestRewarded()
+		{
+			return g_runtime->session->GetRealm().GetTutorialState().introQuestRewarded;
+		}
+
+		bool luaIsTutorialLessonDone(const uint32 lessonId)
+		{
+			const auto& lessons = g_runtime->session->GetRealm().GetTutorialState().completedLessons;
+			return std::find(lessons.begin(), lessons.end(), lessonId) != lessons.end();
+		}
+
+		void luaCompleteTutorialLesson(const uint32 lessonId)
+		{
+			g_runtime->session->GetRealm().CompleteTutorialLesson(static_cast<uint16>(lessonId));
+		}
+
+		void luaSetTutorialEnabled(const bool enabled)
+		{
+			g_runtime->session->GetRealm().SetTutorialEnabled(enabled);
+		}
+
+		void luaResetTutorial()
+		{
+			g_runtime->session->GetRealm().ResetTutorial();
+		}
+
 		void luaFriendInvite(const std::string& name)
 		{
 			g_runtime->session->GetRealm().FriendInvite(name);
@@ -742,6 +783,13 @@ namespace mmo
 			{
 				g_runtime->transcript->Event("reconnect", { { "result",
 					result == bot_exit_code::Success ? "in_world" : "failed" } });
+			}
+
+			// The account can only be signed in once, so this login ended the second session. Letting go
+			// of it allows a scenario to relog more than once.
+			if (result == bot_exit_code::Success)
+			{
+				g_runtime->secondSession.reset();
 			}
 
 			// Reconnecting resets the session's stop flag expectations but a genuine setup failure
@@ -2732,6 +2780,14 @@ namespace mmo
 				luabind::def_lambda("ClearLastFriendCommandResult", &luaClearLastFriendCommandResult),
 				luabind::def_lambda("FriendListUpdateCount", &luaFriendListUpdateCount),
 				luabind::def_lambda("FriendInvite", &luaFriendInvite),
+				luabind::def_lambda("TutorialStateCount", &luaTutorialStateCount),
+				luabind::def_lambda("IsTutorialStateKnown", &luaIsTutorialStateKnown),
+				luabind::def_lambda("IsTutorialEnabled", &luaIsTutorialEnabled),
+				luabind::def_lambda("IsTutorialIntroQuestRewarded", &luaIsTutorialIntroQuestRewarded),
+				luabind::def_lambda("IsTutorialLessonDone", &luaIsTutorialLessonDone),
+				luabind::def_lambda("CompleteTutorialLesson", &luaCompleteTutorialLesson),
+				luabind::def_lambda("SetTutorialEnabled", &luaSetTutorialEnabled),
+				luabind::def_lambda("ResetTutorial", &luaResetTutorial),
 				luabind::def_lambda("RequestFriendList", &luaRequestFriendList),
 				luabind::def_lambda("LastGuildCommandResult", &luaLastGuildCommandResult),
 				luabind::def_lambda("ClearLastGuildCommandResult", &luaClearLastGuildCommandResult),

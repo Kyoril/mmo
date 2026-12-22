@@ -36,6 +36,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_change.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_order_journal.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/modules/pet_module.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/modules/tutorial_module.cpp
 )
 
 # The realm sources include each other by their plain names ("database.h"), from subfolders too.

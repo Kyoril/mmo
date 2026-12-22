@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000034;
+		constexpr uint32 ProtocolVersion = 0x00000035;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -621,6 +621,15 @@ namespace mmo
 				/// except when a newer question of the same client overtakes it.
 				/// Payload: container<uint8> name (UTF-8).
 				CheckCharacterName,
+
+				/// The account has learned a tutorial lesson. Payload: uint16 lessonId (1 to MaxTutorialLessonId).
+				TutorialLessonCompleted,
+
+				/// Switches the tutorial hints of the account on or off. Payload: uint8 enabled.
+				TutorialSetEnabled,
+
+				/// Forgets every completed lesson of the account and switches its hints on. Empty.
+				TutorialReset,
 
 				/// First packet to the new world node after a change of the shard: where the character got
 				/// to and how it moves. Payload: MovementInfo.
@@ -1122,6 +1131,9 @@ namespace mmo
 
 				/// Answer to CheckCharacterName. Payload: container<uint8> name (as asked), uint8 (character_name_result).
 				CharacterNameChecked,
+
+				/// What the account has learned from the tutorial, once per login. Payload: game::TutorialState.
+				TutorialState,
 
 				/// Names a world node the character may go to soon. The client connects and waits there while
 				/// it plays on. Replaces an earlier one. Payload: EnterNodeData, always direct.

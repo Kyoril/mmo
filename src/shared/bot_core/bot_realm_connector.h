@@ -18,6 +18,7 @@
 #include "game/bug_report.h"
 #include "game/mail.h"
 #include "game/subsystem.h"
+#include "game/tutorial_state.h"
 #include "game/pet_packets.h"
 #include "game/shard_list.h"
 
@@ -428,6 +429,12 @@ namespace mmo
 		/// Number of FriendListUpdate packets received.
 		uint32 m_friendListUpdates = 0;
 
+		/// The account's tutorial progress as the realm sent it last.
+		game::TutorialState m_tutorialState;
+
+		/// Number of TutorialState packets received since the connection was established.
+		uint32 m_tutorialStates = 0;
+
 		/// Result of the last GuildCommandResult received (game::guild_command_result), or -1 for none.
 		int32 m_lastGuildCommandResult = -1;
 
@@ -643,6 +650,22 @@ namespace mmo
 
 		/// Number of friend lists received, so a scenario can wait for the next one.
 		[[nodiscard]] uint32 GetFriendListUpdateCount() const { return m_friendListUpdates; }
+
+		/// The account's tutorial progress as the realm sent it last. Own changes only show up here after
+		/// the next login, so scenarios see what the realm stored.
+		[[nodiscard]] const game::TutorialState& GetTutorialState() const { return m_tutorialState; }
+
+		/// Number of tutorial states received since the connection was established.
+		[[nodiscard]] uint32 GetTutorialStateCount() const { return m_tutorialStates; }
+
+		/// Reports a completed tutorial lesson.
+		void CompleteTutorialLesson(uint16 lessonId);
+
+		/// Switches the tutorial hints of the account on or off.
+		void SetTutorialEnabled(bool enabled);
+
+		/// Forgets the account's tutorial progress.
+		void ResetTutorial();
 
 		/// Adds a character to the friend list by name.
 		void FriendInvite(const String& name);
@@ -1225,6 +1248,8 @@ namespace mmo
 		PacketParseResult OnFriendCommandResult(game::IncomingPacket& packet);
 
 		PacketParseResult OnFriendListUpdate(game::IncomingPacket& packet);
+
+		PacketParseResult OnTutorialState(game::IncomingPacket& packet);
 
 		PacketParseResult OnGuildCommandResult(game::IncomingPacket& packet);
 
