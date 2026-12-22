@@ -7,8 +7,14 @@ Converts the game data to the five new attributes Might, Finesse, Fortitude, Fer
     py tools/attributes/rework_attributes.py --apply    # write editor data + ClientDB
 
 Idempotent. The tables below are the source of the class factors, item_overrides.json that of the
-hand-picked item attributes: change them here and apply again instead of editing the data. The flat class values are solved from the snapshot of the values before
-the rework (stat_model.py), so that a character without points and gear is about as strong as before.
+hand-picked item attributes: change them here and apply again instead of editing the data. The flat
+class values are solved from the snapshot of the values before the rework (stat_model.py), so that a
+character without points and gear is about as strong as before.
+
+Deleting an override does not revert the item, because the old attributes are gone from the data.
+Restore the unconverted items.data first, then apply:
+
+    git -C data/editor checkout 090d764 -- data/items.data
 """
 
 import argparse

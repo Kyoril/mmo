@@ -63,6 +63,12 @@ CLASS_GAIN_OF_6 = {
 # Item subclasses of the item class Armor
 ITEM_CLASS_ARMOR = 2
 ARMOR_SUBCLASSES = {"cloth": 10, "leather": 11, "mail": 12}
+# No loot, quest or vendor has these items, so they must not be the ones that carry an attribute
+UNOBTAINABLE_ITEMS = {28, 33, 49, 50, 51, 53, 54, 55, 56, 57, 58}
+
+# Old item attribute -> new ones of which the item keeps at least one
+STRENGTH, AGILITY, INTELLECT = 1, 2, 3
+MAIN_ATTRIBUTES = {STRENGTH: {MIGHT}, AGILITY: {MIGHT, FINESSE}, INTELLECT: {MIGHT, FERVOR}}
 
 
 def source(attribute, points_per, above=0.0):
@@ -215,11 +221,20 @@ class AttributeReworkDataTest(unittest.TestCase):
                 self.assertLess(len(types), 10)
                 self.assertTrue(all(stat.value > 0 for stat in item.stats))
 
+    def test_items_keep_their_main_attribute(self):
+        for item_id, before in self.baseline["items"].items():
+            for stat_type, _ in before:
+                expected = MAIN_ATTRIBUTES.get(stat_type - stat_model.ATTRIBUTE_STAT_START)
+                if expected:
+                    with self.subTest(item=item_id, name=self.items[item_id].name, old=stat_type):
+                        self.assertTrue(expected & self.attributes_of(self.items[item_id]))
+
     def assert_attributes_spread(self, items):
         self.assertGreater(len(items), 0)
         for attribute in sorted(NEW_IDS):
             with self.subTest(attribute=attribute):
-                count = sum(attribute in self.attributes_of(item) for item in items)
+                count = sum(attribute in self.attributes_of(item) for item in items
+                            if item.id not in UNOBTAINABLE_ITEMS)
                 self.assertGreaterEqual(count, math.ceil(0.1 * len(items)), f"of {len(items)} items")
 
     def test_every_attribute_is_on_a_tenth_of_the_items(self):
