@@ -9,6 +9,7 @@
 #include "math/clamp.h"
 #include "scene_graph/foliage_chunk.h"
 #include "scene_graph/render_queue.h"
+#include "scene_graph/scene.h"
 #include "ui/world_frame.h"
 #include "ui/world_renderer.h"
 
@@ -106,6 +107,10 @@ namespace mmo
 		ConsoleVar *foliageCullingVar = Add("gxFoliageInstanceCulling", "Cull grass and tree instances individually per render pass instead of drawing whole foliage cells. 1 = on (faster), 0 = off.", "1");
 		m_connections += foliageCullingVar->Changed.connect([](ConsoleVar &var, const std::string &) { FoliageChunk::SetPerInstanceCullingEnabled(var.GetBoolValue()); });
 		FoliageChunk::SetPerInstanceCullingEnabled(foliageCullingVar->GetBoolValue());
+
+		ConsoleVar *drawMergingVar = Add("gxDrawMerging", "Merge equal static meshes of a render pass (props, trees) into instanced draw calls. 1 = on (faster), 0 = off.", "1");
+		m_connections += drawMergingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetDrawMergingEnabled(var.GetBoolValue()); });
+		Scene::SetDrawMergingEnabled(drawMergingVar->GetBoolValue());
 
 		ConsoleVar *shadowAlphaTestVar = Add("gxShadowAlphaTest", "Alpha test cut-out materials (leaves, grass) in shadow maps. 0 renders them as solid shapes: much faster in forests, but leaves cast blocky shadows.", "1");
 		m_connections += shadowAlphaTestVar->Changed.connect([](ConsoleVar &var, const std::string &) { GraphicsDevice::Get().SetAlphaTestedShadows(var.GetBoolValue()); });
