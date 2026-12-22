@@ -16,8 +16,9 @@ Simplifications:
   there is no rage from damage taken and no interrupted cast. It dodges and parries auto-attacks;
   spells and weapon techniques always hit, as on the server.
 - The rage of every hit is kept until it is spent: the maximum of 100 rage is not applied.
-- Abilities of level 10 that no rotation uses: Execute, Shockwave and Crippling Strike (Warrior),
-  Twin Slash (Scout), Drain Essence, Rot Field and Gloomlings (Acolyte).
+- Abilities of level 10 that no rotation uses: Execute, Shockwave, Crippling Strike and Skullbash (Warrior),
+  Twin Slash and Throwing Knife (Scout), Fire Blast and Frost Nova (Mage), Healing Aura (Cleric), Drain Essence,
+  Rot Field and Gloomlings (Acolyte).
 - No talents, no racial abilities, no buffs. Buffs add about the same to both sides and would only
   hide differences.
 - Casts are counted as fractions: a rotation spends time and power at its average rate, so one more

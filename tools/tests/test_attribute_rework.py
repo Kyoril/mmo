@@ -43,7 +43,7 @@ LEVEL_10_ATTRIBUTES = {
 
 # What 6 more points in one attribute add (spec, "Formulas"), {attribute: {value: gain}}
 GAIN_OF_6 = {
-    MIGHT: {"spell_damage": 4.8, "healing": 4.8},
+    MIGHT: {},
     FINESSE: {"crit": 4.0, "spell_crit": 4.0, "crit_damage": 6.0},
     FORTITUDE: {"armor": 12},
     FERVOR: {},
@@ -53,13 +53,13 @@ CLASS_GAIN_OF_6 = {
     WARRIOR: {MIGHT: {"attack_power": 15}, FINESSE: {"crit": 6 / 3.5, "spell_crit": 6 / 3.5, "crit_damage": 6.0},
               FORTITUDE: {"health": 90, "health_regen": 6 / 1.75, "block_value": 3.0},
               FERVOR: {"rage_generation": 9.0}},
-    MAGE: {MIGHT: {"attack_power": 6, "spell_damage": 9.6},
+    MAGE: {MIGHT: {"attack_power": 6, "spell_damage": 9.6, "healing": 4.8},
            FINESSE: {"crit": 6.0, "spell_crit": 6.0, "crit_damage": 6.0},
            FORTITUDE: {"health": 48, "health_regen": 6 / 3.25},
            FERVOR: {"mana": 108, "mana_regen": 6 / 6.0}},
-    CLERIC: {MIGHT: {"attack_power": 6, "healing": 6.0}, FORTITUDE: {"health": 48, "health_regen": 6 / 4.0},
+    CLERIC: {MIGHT: {"attack_power": 6, "spell_damage": 4.8, "healing": 6.0}, FORTITUDE: {"health": 48, "health_regen": 6 / 4.0},
              FERVOR: {"mana": 78, "mana_regen": 6 / 5.5}},
-    ACOLYTE: {MIGHT: {"attack_power": 6, "spell_damage": 6.0},
+    ACOLYTE: {MIGHT: {"attack_power": 6, "spell_damage": 6.0, "healing": 4.8},
               FINESSE: {"crit": 4.8, "spell_crit": 4.8, "crit_damage": 6.0},
               FORTITUDE: {"health": 60, "health_regen": 6 / 5.5},
               FERVOR: {"mana": 78, "mana_regen": 6 / 7.5}},
@@ -494,6 +494,13 @@ class AttributeReworkDataTest(unittest.TestCase):
                 for name in before:
                     with self.subTest(character_class=entry.name, attribute=attribute, value=name):
                         self.assertAlmostEqual(expected.get(name, 0), after[name] - before[name], places=4)
+
+    def test_melee_and_spell_crit_have_the_same_sources(self):
+        # The attribute tooltip shows one number for both
+        for entry in self.classes.values():
+            with self.subTest(character_class=entry.name):
+                self.assertGreater(len(entry.meleeCritSources), 0)
+                self.assertEqual(list(entry.meleeCritSources), list(entry.spellCritSources))
 
     def test_new_effects_are_neutral_at_level_1(self):
         for entry in self.classes.values():

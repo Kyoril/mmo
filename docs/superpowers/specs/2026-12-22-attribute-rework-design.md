@@ -60,8 +60,8 @@ New ids instead of reusing 0-4: a forgotten old reference then points at nothing
 | Effect | Per point above 20 |
 |---|---|
 | Attack power | Warrior and Scout 2.5, casters 1 |
-| Spell damage | Mage 1.6, Acolyte 1, others 0.8 (it reaches a spell through its existing power factor) |
-| Healing | Cleric 1, others 0.8 (through the power factor of the spell) |
+| Spell damage | Mage 1.6, Acolyte 1, Cleric 0.8 (it reaches a spell through its existing power factor); none for Warrior and Scout, whose spells have no power factor |
+| Healing | Cleric 1, Mage and Acolyte 0.8 (through the power factor of the spell); none for Warrior and Scout |
 | Crit chance (auto-attacks, weapon techniques, spells, heals, damage and healing over time) | 1 % per 1 point (Mage), 1.25 (Acolyte), 1.5 (Cleric), 2 (Scout), 3.5 (Warrior) |
 | Crit damage | +1 percentage point on the crit multiplier (x2.00 becomes x2.01) |
 | Health | unchanged class factors: Warrior 15, Scout and Acolyte 10, Mage and Cleric 8 |

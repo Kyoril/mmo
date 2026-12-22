@@ -16,6 +16,8 @@ Deleting an override does not revert the item, because the old attributes are go
 Restore the unconverted items.data first, then apply:
 
     git -C data/editor checkout 090d764 -- data/items.data
+
+This also drops every item edit made after that commit: note those edits before and repeat them afterwards.
 """
 
 import argparse
@@ -114,9 +116,8 @@ FACTORS_ABOVE_20 = {"blockvaluestatsources"}
 
 # {field: (attribute, points)}: that many points above 20 add 1. A class entry replaces the common one.
 # Spell damage, healing, crit and attack power are balanced with balance_report.py.
+# Only casters have spell damage and healing: no spell of the Warrior or the Scout has a power factor.
 COMMON_RATIOS = {
-    "spellDamageSources": (MIGHT, 1 / 0.8),
-    "healingSources": (MIGHT, 1 / 0.8),
     "meleeCritSources": (FINESSE, 1.5),
     "spellCritSources": (FINESSE, 1.5),
     "critDamageSources": (FINESSE, 1.0),
@@ -127,17 +128,17 @@ CLASS_RATIOS = {
     WARRIOR: {"healthRegenSources": (FORTITUDE, 1.75), "rageGenerationSources": (FERVOR, 1 / 1.5),
               "meleeCritSources": (FINESSE, 3.5), "spellCritSources": (FINESSE, 3.5)},
     MAGE: {"healthRegenSources": (FORTITUDE, 3.25), "manaRegenSources": (FERVOR, 6.0),
-           "spellDamageSources": (MIGHT, 1 / 1.6),
+           "spellDamageSources": (MIGHT, 1 / 1.6), "healingSources": (MIGHT, 1 / 0.8),
            "meleeCritSources": (FINESSE, 1.0), "spellCritSources": (FINESSE, 1.0)},
     CLERIC: {"healthRegenSources": (FORTITUDE, 4.0), "manaRegenSources": (FERVOR, 5.5),
-             "healingSources": (MIGHT, 1.0)},
+             "spellDamageSources": (MIGHT, 1 / 0.8), "healingSources": (MIGHT, 1.0)},
     ACOLYTE: {"healthRegenSources": (FORTITUDE, 5.5), "manaRegenSources": (FERVOR, 7.5),
-              "spellDamageSources": (MIGHT, 1.0),
+              "spellDamageSources": (MIGHT, 1.0), "healingSources": (MIGHT, 1 / 0.8),
               "meleeCritSources": (FINESSE, 1.25), "spellCritSources": (FINESSE, 1.25)},
     SCOUT: {"healthRegenSources": (FORTITUDE, 1.5), "energyRegenSources": (FERVOR, 1 / 1.5),
             "meleeCritSources": (FINESSE, 2.0), "spellCritSources": (FINESSE, 2.0)},
 }
-RATIO_FIELDS = (*COMMON_RATIOS, "healthRegenSources", "manaRegenSources", "rageGenerationSources",
+RATIO_FIELDS = (*COMMON_RATIOS, "spellDamageSources", "healingSources", "healthRegenSources", "manaRegenSources", "rageGenerationSources",
                 "energyRegenSources")
 
 # Creatures: new attribute -> old attribute with the same value
