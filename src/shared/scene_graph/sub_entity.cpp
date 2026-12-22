@@ -32,6 +32,11 @@ namespace mmo
 		return m_parent.IsCastingShadows();
 	}
 
+	float SubEntity::GetOpacity() const
+	{
+		return m_parent.GetOpacity();
+	}
+
 	float SubEntity::GetSquaredViewDepth(const Camera& camera) const
 	{
         if (m_cachedCamera == &camera)

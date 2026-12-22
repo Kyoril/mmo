@@ -369,7 +369,7 @@ namespace mmo
 	void RealmConnector::connectionLost()
 	{
 		EndPlayerSession();
-		m_isChangingShard = false;
+		CancelShardChange();
 		m_loginQueue.Clear();
 		m_sessionActive = false;
 
@@ -509,7 +509,7 @@ namespace mmo
 
 	void RealmConnector::EnterWorld(const CharacterView & character)
 	{
-		m_isChangingShard = false;
+		CancelShardChange();
 		const uint64 guid = character.GetGuid();
 		m_loginQueue.OnEnterWorld(guid);
 

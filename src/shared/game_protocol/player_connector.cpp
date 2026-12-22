@@ -122,11 +122,11 @@ namespace mmo
 
 				if (m_owner->m_nodeDelay.delay.count() > 0 || !m_owner->m_nodeDelay.packets.empty())
 				{
-					m_owner->Delay(m_owner->m_nodeDelay, packet, strongThis, &PlayerConnector::ProcessNodePacket);
+					m_owner->Delay(m_owner->m_nodeDelay, packet, strongThis, &PlayerConnector::ReceiveFromNode);
 					return PacketParseResult::Pass;
 				}
 				m_owner->m_packetLink = strongThis;
-				return m_owner->ProcessNodePacket(packet);
+				return m_owner->ReceiveFromNode(packet);
 			}
 
 		private:
@@ -435,6 +435,49 @@ namespace mmo
 			OnNodeSwitched();
 		}
 
+		PacketParseResult PlayerConnector::ReceiveFromNode(IncomingPacket& packet)
+		{
+			if (!IsPacing())
+			{
+				return ProcessNodePacket(packet);
+			}
+
+			StoredPacket stored;
+			stored.data = PackPacket(packet);
+			stored.link = std::exchange(m_packetLink, nullptr);
+			m_pacedPackets.push_back(std::move(stored));
+			return PacketParseResult::Pass;
+		}
+
+		void PlayerConnector::ProcessPacedPackets(const std::chrono::microseconds budget)
+		{
+			const auto end = std::chrono::steady_clock::now() + budget;
+			while (!m_pacedPackets.empty())
+			{
+				const StoredPacket stored = std::move(m_pacedPackets.front());
+				m_pacedPackets.pop_front();
+				if (stored.isLoss)
+				{
+					HandleNodeLoss(*stored.link);
+				}
+				else
+				{
+					m_packetLink = stored.link;
+					if (Replay(stored, &PlayerConnector::ProcessNodePacket) == PacketParseResult::Disconnect)
+					{
+						m_pacedPackets.clear();
+						CutNodeConnection();
+						return;
+					}
+				}
+
+				if (std::chrono::steady_clock::now() >= end)
+				{
+					return;
+				}
+			}
+		}
+
 		PacketParseResult PlayerConnector::ProcessNodePacket(IncomingPacket& packet)
 		{
 			const std::shared_ptr<NodeLink> link = std::exchange(m_packetLink, nullptr);
@@ -500,7 +543,7 @@ namespace mmo
 		{
 			if (m_nodeDelay.packets.empty())
 			{
-				HandleNodeLoss(*link);
+				ReceiveNodeLoss(link);
 				return;
 			}
 
@@ -508,7 +551,21 @@ namespace mmo
 			StoredPacket stored;
 			stored.link = link;
 			stored.isLoss = true;
-			Append(m_nodeDelay, std::move(stored), &PlayerConnector::ProcessNodePacket);
+			Append(m_nodeDelay, std::move(stored), &PlayerConnector::ReceiveFromNode);
+		}
+
+		void PlayerConnector::ReceiveNodeLoss(const std::shared_ptr<NodeLink>& link)
+		{
+			if (!IsPacing())
+			{
+				HandleNodeLoss(*link);
+				return;
+			}
+
+			StoredPacket stored;
+			stored.link = link;
+			stored.isLoss = true;
+			m_pacedPackets.push_back(std::move(stored));
 		}
 
 		void PlayerConnector::HandleNodeLoss(const NodeLink& link)
@@ -543,6 +600,7 @@ namespace mmo
 		void PlayerConnector::CloseNodeLinks()
 		{
 			m_nodeDelay.packets.clear();
+			m_pacedPackets.clear();
 			if (const std::shared_ptr<NodeLink> node = std::exchange(m_node, nullptr))
 			{
 				node->Close();
@@ -663,7 +721,7 @@ namespace mmo
 				line.packets.pop_front();
 				if (stored.isLoss)
 				{
-					HandleNodeLoss(*stored.link);
+					ReceiveNodeLoss(stored.link);
 					continue;
 				}
 

@@ -58,6 +58,10 @@ namespace mmo
 		/// buildings and other occluders, enabling GPU occlusion culling.
 		TerrainGeometry = 55,
 
+		/// Opaque geometry that is fading in or out (see MovableObject::SetOpacity): it is mixed with
+		/// what has been drawn before.
+		Fading = 59,
+
 		/// Forward-rendered transparent objects (particles, ribbon trails, water surfaces).
 		/// Everything in this group and above is skipped during the GBuffer/ShadowMap passes
 		/// and rendered in a separate forward pass after deferred lighting.

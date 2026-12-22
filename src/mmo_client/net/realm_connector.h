@@ -150,7 +150,11 @@ namespace mmo
 		void ConfirmShardArrival(const MovementInfo& movement);
 
 		/// The character does not arrive in the next shard, but enters a world with a loading screen.
-		void CancelShardChange() { m_isChangingShard = false; }
+		void CancelShardChange()
+		{
+			m_isChangingShard = false;
+			SetPacing(false);
+		}
 
 	private:
 		bool m_isChangingShard { false };

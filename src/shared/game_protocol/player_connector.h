@@ -60,6 +60,14 @@ namespace mmo
 			/// an order between them.
 			void SetArtificialDelay(std::chrono::milliseconds realmDelay, std::chrono::milliseconds nodeDelay);
 
+			/// While it is on, packets of world nodes wait for ProcessPacedPackets, so the caller can spread
+			/// them over several frames. Turning it off lets those that already wait keep their place.
+			void SetPacing(const bool enabled) { m_isPacing = enabled; }
+
+			/// Handles waiting packets in the order they came, until the time is up or none is left. At
+			/// least one per call.
+			void ProcessPacedPackets(std::chrono::microseconds budget);
+
 			/// Length of one step of the internal clock, a second by default. Tests shorten it.
 			void SetTickInterval(const std::chrono::milliseconds interval) { m_tickInterval = interval; }
 
@@ -143,6 +151,12 @@ namespace mmo
 			/// Handles what the realm sent while the character was entering.
 			PacketParseResult ReleaseHeldPackets();
 
+			/// Whether what a node sends has to wait for ProcessPacedPackets.
+			[[nodiscard]] bool IsPacing() const { return m_isPacing || !m_pacedPackets.empty(); }
+
+			/// Handles a packet of a node, or keeps it for later.
+			PacketParseResult ReceiveFromNode(IncomingPacket& packet);
+
 			/// Copies a packet nobody has read from yet, header included.
 			static Buffer PackPacket(const IncomingPacket& packet);
 
@@ -156,7 +170,10 @@ namespace mmo
 			/// Called by the link when the connection to the node is gone.
 			void OnNodeLost(const std::shared_ptr<NodeLink>& link);
 
-			/// The same, after everything the node had sent before.
+			/// The same, after everything the node had sent before. Waits behind paced packets.
+			void ReceiveNodeLoss(const std::shared_ptr<NodeLink>& link);
+
+			/// The same, when it is its turn.
 			void HandleNodeLoss(const NodeLink& link);
 
 			/// Closes the connections to the character's node and to the one the client waits at.
@@ -185,6 +202,9 @@ namespace mmo
 			/// Packets of the realm wait until the own character has appeared.
 			bool m_isHolding { false };
 			std::deque<StoredPacket> m_heldPackets;
+
+			bool m_isPacing { false };
+			std::deque<StoredPacket> m_pacedPackets;
 
 			DelayLine m_realmDelay;
 			DelayLine m_nodeDelay;

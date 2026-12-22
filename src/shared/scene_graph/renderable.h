@@ -78,6 +78,11 @@ namespace mmo
         ///         early-Z benefit. Used for geometry whose depth-only alpha test is not guaranteed to
         ///         match its G-Buffer alpha test: any mismatch leaves depth without colour (black holes).
         [[nodiscard]] virtual bool IsExcludedFromDepthPrepass() const { return false; }
+
+        /// @brief How much of it is to be seen in the G-Buffer pass, from 0 to 1.
+        /// @remark Anything below 1 has to be drawn after the opaque geometry behind it, and must stay
+        ///         out of the depth pre-pass.
+        [[nodiscard]] virtual float GetOpacity() const { return 1.0f; }
         
         [[nodiscard]] virtual MaterialPtr GetMaterial() const = 0;
 	};

@@ -49,6 +49,9 @@ namespace mmo
 	protected:
 		virtual void SetupSceneObjects();
 
+		/// A name for a scene object of this object.
+		[[nodiscard]] String MakeSceneName(const String& prefix) const;
+
 		virtual void OnDisplayIdChanged();
 
 		virtual void OnEntryChanged();

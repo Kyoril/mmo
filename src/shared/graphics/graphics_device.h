@@ -328,6 +328,12 @@ namespace mmo
 		/// 
 		virtual void SetBlendMode(BlendMode blendMode);
 
+		/// @brief Lets opaque geometry shine through: its colour output is mixed with what is already in
+		///        the render targets. Works in the G-Buffer as well, where alpha blending would not.
+		/// @param opacity From 0 (invisible) to 1 (opaque, the default). Reset it after use.
+		/// @remark Backends that do not support it draw everything opaque.
+		virtual void SetObjectOpacity(float opacity) {}
+
 		/// Captures the current render state so that it can be restored later on.
 		virtual void CaptureState();
 

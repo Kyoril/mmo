@@ -46,6 +46,7 @@
 #include "systems/action_bar.h"
 #include "systems/quest_client.h"
 #include "systems/cooldown_manager.h"
+#include "game_client/game_object_fade_target.h"
 #include "game_client/object_mgr.h"
 #include "game_client/object_update_skip.h"
 #include "game_common/projectile_target.h"
@@ -680,6 +681,8 @@ namespace mmo
 		// dereferenced as soon as the same character's guid resolves again on re-entry.
 		SpellVisualizationService::Get().Reset();
 
+		m_shardCrossfade.Clear();
+		m_isSpawningShard = false;
 		ObjectMgr::Initialize(m_project, m_partyInfo);
 
 		m_worldInstance.reset();
@@ -1556,6 +1559,7 @@ namespace mmo
 				m_playerController->Update(deltaSeconds);
 			}
 			ObjectMgr::UpdateObjects(deltaSeconds);
+			m_shardCrossfade.Update(deltaSeconds);
 		}
 
 		// Update cooldown manager
@@ -3193,6 +3197,10 @@ namespace mmo
 				}
 
 				ObjectMgr::AddObject(object);
+				if (m_isSpawningShard && !object->IsItem())
+				{
+					m_shardCrossfade.Add(std::make_shared<GameObjectFadeTarget>(object));
+				}
 
 				// Check if this was a newly created item for the active player. AddObject already
 				// updated the cached item count, but the UI still needs to be told to refresh.
@@ -5045,6 +5053,9 @@ namespace mmo
 	{
 		m_shardChangeStart = GetAsyncTimeMs();
 
+		// Creating everything around the character in one frame would be noticed.
+		m_realmConnector.SetPacing(true);
+
 		const std::shared_ptr<GameUnitC> player = m_playerController->GetControlledUnit();
 		if (!player)
 		{
@@ -5089,11 +5100,17 @@ namespace mmo
 			player->SetTargetUnit(nullptr);
 		}
 
+		std::vector<std::shared_ptr<ShardFadeTarget>> old;
 		for (const std::shared_ptr<GameObjectC>& object : ObjectMgr::RemoveSurroundings())
 		{
 			m_partyInfo.OnPlayerDespawned(object->GetGuid());
 			SpellVisualizationService::Get().EndChannel(object->GetGuid());
+			if (!object->IsItem())
+			{
+				old.push_back(std::make_shared<GameObjectFadeTarget>(object));
+			}
 		}
+		m_shardCrossfade.Begin(std::move(old));
 
 		if (PetInfo* petInfo = GetClientContext().petInfo.get())
 		{
@@ -5110,6 +5127,7 @@ namespace mmo
 			return false;
 		}
 
+		m_isSpawningShard = true;
 		m_realmConnector.ConfirmShardArrival(player->GetMovementInfo());
 		if (isTargetingSelf)
 		{
@@ -5133,6 +5151,10 @@ namespace mmo
 			player->EndTakeOver();
 		}
 
+		m_realmConnector.SetPacing(false);
+		m_isSpawningShard = false;
+		m_shardCrossfade.SetArrived();
+
 		FrameManager::Get().TriggerLuaEvent("INVENTORY_CHANGED");
 		FrameManager::Get().TriggerLuaEvent("EQUIPMENT_CHANGED");
 		FrameManager::Get().TriggerLuaEvent("PLAYER_CHANGED_SHARD");
@@ -5143,6 +5165,11 @@ namespace mmo
 	{
 		// Longer than this and the player would wonder why nothing reacts.
 		constexpr GameTime maxHiddenMs = 2000;
+
+		// What one frame may spend on the units and objects of the new shard.
+		constexpr std::chrono::milliseconds creationBudget(4);
+
+		m_realmConnector.ProcessPacedPackets(creationBudget);
 		if (!m_realmConnector.IsChangingShard() || m_shardChangeHasLoadingScreen || GetAsyncTimeMs() - m_shardChangeStart < maxHiddenMs)
 		{
 			return;
@@ -5155,6 +5182,8 @@ namespace mmo
 	void WorldState::LeaveCurrentWorld(const uint32 newMapId)
 	{
 		m_realmConnector.CancelShardChange();
+		m_isSpawningShard = false;
+		m_shardCrossfade.Clear();
 		m_shardChangeHasLoadingScreen = false;
 
 		m_transferPending = true;

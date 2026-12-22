@@ -772,3 +772,93 @@ TEST_CASE("The waiting connection is kept alive, too", "[player_connector][shard
 	CHECK(f.Pump([&]() { return !waiting.received.empty() && !node.received.empty(); }));
 	CHECK(waiting.received.front() == client_realm_packet::KeepAlive);
 }
+
+TEST_CASE("Paced packets are handled when asked for, in their order", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node;
+	f.Enter(node);
+	f.player->SetPacing(true);
+
+	node.Send(SpawnOpCode);
+	node.Send(realm_client_packet::SpellGo);
+	node.Send(realm_client_packet::SpellStart);
+	f.Wait(Milliseconds(50));
+	CHECK(f.player->handled.empty());
+
+	// At least one packet, however small the budget.
+	f.player->ProcessPacedPackets(std::chrono::microseconds(0));
+	CHECK(f.player->handled == OpCodes{ SpawnOpCode });
+
+	// Those that already wait keep their place when the pacing ends.
+	f.player->SetPacing(false);
+	node.Send(realm_client_packet::SpellFailure);
+	f.Wait(Milliseconds(50));
+	CHECK(f.player->handled.size() == 1);
+	f.player->ProcessPacedPackets(std::chrono::seconds(1));
+	CHECK(f.player->handled == OpCodes{ SpawnOpCode, realm_client_packet::SpellGo, realm_client_packet::SpellStart, realm_client_packet::SpellFailure });
+
+	node.Send(realm_client_packet::SpellGo);
+	REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 5; }));
+}
+
+TEST_CASE("The end of a connection waits behind its paced packets", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node;
+	f.Enter(node);
+	node.Send(SpawnOpCode);
+	REQUIRE(f.Pump([&f]() { return f.player->hasCharacter; }));
+	f.player->SetPacing(true);
+
+	node.Send(realm_client_packet::NodeFarewell);
+	node.connection->close();
+	f.Wait(Milliseconds(50));
+	f.player->ProcessPacedPackets(std::chrono::seconds(1));
+	f.Wait(Milliseconds(50));
+	CHECK(f.realm.lostTicket == 0);
+	CHECK(f.realm.received.empty());
+}
+
+TEST_CASE("Pacing survives a second switch", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node, second, third;
+	const uint64 secondTicket = f.PlayAndWait(node, second);
+	node.SendTicket(realm_client_packet::SwitchNode, secondTicket);
+	REQUIRE(f.Pump([&f]() { return f.player->switches == 1; }));
+	f.player->SetPacing(true);
+	second.Send(SpawnOpCode);
+	second.Send(realm_client_packet::SpellGo);
+
+	const uint64 thirdTicket = f.Announce(third, realm_client_packet::PrepareNode);
+	REQUIRE(f.Pump([&]() { return third.isProven && f.player->IsWaitingNodeConnected(); }));
+	second.SendTicket(realm_client_packet::SwitchNode, thirdTicket);
+	second.connection->close();
+	f.Wait(Milliseconds(30));
+	third.Send(SpawnOpCode);
+	f.Wait(Milliseconds(30));
+	CHECK(f.player->switches == 1);
+	CHECK(f.player->handled.empty());
+
+	f.player->ProcessPacedPackets(std::chrono::seconds(1));
+	CHECK(f.player->switches == 2);
+	CHECK(f.player->handled == OpCodes{ SpawnOpCode, realm_client_packet::SpellGo, SpawnOpCode });
+	CHECK(f.realm.lostTicket == 0);
+}
+
+TEST_CASE("A change of the map drops the paced packets", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node;
+	f.Enter(node);
+	node.Send(SpawnOpCode);
+	REQUIRE(f.Pump([&f]() { return f.player->hasCharacter; }));
+	f.player->SetPacing(true);
+	node.Send(realm_client_packet::SpellGo);
+	f.Wait(Milliseconds(30));
+	f.realm.Send(realm_client_packet::NewWorld);
+	REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 2; }));
+	f.player->ProcessPacedPackets(std::chrono::seconds(1));
+	CHECK(f.player->handled == OpCodes{ SpawnOpCode, realm_client_packet::NewWorld });
+}

@@ -31,6 +31,7 @@
 #include "scene_graph/world_grid.h"
 #include "scene_graph/animation_notify.h"
 #include "game_client/projectile_manager.h"
+#include "game_client/shard_crossfade.h"
 
 #include "base/id_generator.h"
 #include "world_deserializer.h"
@@ -1050,6 +1051,12 @@ namespace mmo
 
 		/// When the old world node let the character go.
 		GameTime m_shardChangeStart = 0;
+
+		/// Exchanges what is around the character when it changes to another shard.
+		ShardCrossfade m_shardCrossfade;
+
+		/// Whether the new shard is still showing what is around the character.
+		bool m_isSpawningShard = false;
 
 		/// Whether the loading screen is shown because of a slow shard change.
 		bool m_shardChangeHasLoadingScreen = false;
