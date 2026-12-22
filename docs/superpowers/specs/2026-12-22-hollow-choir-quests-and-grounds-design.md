@@ -1,6 +1,6 @@
 # Hollow Choir: Questreihe, Abteigelände und das vierte Buch
 
-Stand 2026-12-22. Entwurf, noch nicht freigegeben. Branch `feature/hollow-choir-quests`.
+Stand 2026-12-22, einmal gegengelesen und korrigiert. Entwurf, noch nicht freigegeben. Branch `feature/hollow-choir-quests`.
 
 Kennzeichnung: **[N]** = vom Nutzer so gesagt, **[V]** = mein Vorschlag, **[G]** = in den Daten oder
 im Editor gemessen.
@@ -62,8 +62,8 @@ Die Questreihe ist dem Umbau nicht gefolgt:
   laufende Programme. Der Worktree hat keinen Build; für Aufnahmen läuft `H:/mmo/bin/Release/mmo_edit.exe`
   mit Arbeitsordner im Worktree.
 - Freie Ids laut `H:/mmo` (mit den offenen Gegenständen des Nutzers): Quest 125, Einheit 225, Objekt 52,
-  Gegenstand 277, Trigger 222. Dieser Entwurf plant Quests 125–132, Einheiten 225–226, Objekte 52–56 plus Tür und
-  Schloss, Gegenstände 277–290. Vor dem Schreiben erneut prüfen und bei Kollision verschieben.
+  Gegenstand 277, Trigger 222. Dieser Entwurf plant Quests 125–134, Einheiten 225–226, Objekte 52–59 (Lampen, Steinring, Tür,
+  Schloss, Buch), Gegenstände 277 und 281–290. Vor dem Schreiben erneut prüfen und bei Kollision verschieben.
 - Kein Push. Landen über `/ship` erst nach Freigabe durch den Nutzer.
 
 ## 4. Wege, die zur Wahl standen
@@ -94,10 +94,10 @@ Faden ist neu und kommt als Stand [C] in die Bibel, sobald er in den Daten ist.
 
 ```
 Rook 122 ──┐
-Osric 57 ──┴─> Edwin 123 ──┬─> 125  allein   Oathbound Remains
+Osric 133 ─┴─> Edwin 123 ──┬─> 125  allein   Oathbound Remains
  (beide freiwillig)        ├─> 126  allein   vier Grablampen
                            ├─> 124  Gruppe   Oswin
-                           ├─> 58   Gruppe   Mereth
+                           ├─> 134  Gruppe   Mereth
                            └─> 59   Gruppe   Veyr, Auswahl ──┬─> 127 zu Osric
                                                              └─> 60, 61, 62 täglich
 ```
@@ -108,30 +108,35 @@ Solo-Aufträge sperren die Gruppenaufträge nicht, damit niemand seine Gruppe wa
 | Id | Titel (de / en) | Von → bis | Ziel | Stufe, Vorquest | EP = Klassen-EP, Kupfer |
 |---|---|---|---|---|---|
 | 122 | unverändert | Rook → Edwin | hingehen | 9, – | 230, 60 |
-| 57 | Geflüster unter der Abtei / Whispers Under the Abbey | Osric → Edwin | hingehen | 10, 53 | 230, 60 |
+| 133 neu | Die Weise aus den Hügeln / The Tune from the Mounds | Osric → Edwin | hingehen | 10, 53 | 230, 60 |
 | 123 | unverändert | Edwin | drei Totenbücher | 9, – | 650, 210 |
 | 125 neu | Mit dem Gesicht zur Tür / Facing the Door | Edwin | 8 Oathbound Remains (222) | 9, 123 | 700, 230 |
 | 126 neu | Vier Lampen / Four Lamps | Edwin | vier Grablampen anzünden | 9, 123 | 650, 210 |
 | 124 | unverändert | Edwin | Oswin (86) | 10, 123 | 950, 720 |
-| 58 | Die Klage unter dem Kreuzgang / The Lament Beneath the Cloister | Edwin | Mereth (87) | 10, 123 | 1000, 1000 |
+| 134 neu | Die Klage unter dem Kreuzgang / The Lament Beneath the Cloister | Edwin | Mereth (87) | 10, 123 | 1000, 1000 |
 | 59 | Bringt den Kantor zum Schweigen / Silence the Cantor | Edwin | Veyr (88) | 10, 123 | 1500, 3000, Auswahl |
 | 127 neu | Nachricht ans Hügelgräberfeld / Word to the Barrowfront | Edwin → Osric | hingehen | 10, 59 | 230, 100 |
+| 57, 58 | auslaufend | niemand mehr → Osric | unverändert | – | wie bisher |
 | 60, 61, 62 | täglich, Titel unverändert | Edwin | wie bisher | 10, 59 | wie bisher |
 
 - **Auswahl bei q59:** Choirbinder's Sash (153, Stoff), Reliquary Bracers (154, Kette) und neu
   **Sexton's Gloves / Handschuhe des Küsters** (277, Leder, Hände, selten, Stufe 10, Gegenstandsstufe 14,
   Beweglichkeit 3, Ausdauer 2, Rüstung nach der Reihe der vorhandenen Lederteile, etwa 50). Reihenfolge
   153, 154, 277, damit die Auswahlindizes gleich bleiben.
-- **`suggestedplayers` 5** für 124, 58, 59 und die drei Dailies.
-- **Osric** behält q49, q50, q53, q94, gibt q57 und beendet q127.
-- **Keine Verkettung 57 → 122 oder umgekehrt.** Wer beide Hinweise hat, gibt beide bei Edwin ab.
+- **`suggestedplayers` 5** für 124, 134, 59 und die drei Dailies.
+- **Osric** behält q49, q50, q53, q94, gibt q133 und beendet q127, dazu q57 und q58 für alle, die sie noch im Buch haben.
+- **Keine Verkettung 133 → 122 oder umgekehrt.** Wer beide Hinweise hat, gibt beide bei Edwin ab.
 
 ### Folgen für laufende Charaktere
 
-- Wer q57 angenommen hat, kann sie sofort bei Edwin abgeben. Wer q58 mit erschlagenem Oswin im Buch hat,
-  bekommt den Zähler für Mereth angerechnet. Beides ist einmalig und zu Gunsten des Spielers; ich nehme
-  es in Kauf.
-- Wer q57–q59 schon belohnt bekam, sieht q123–q127 trotzdem und behält die Dailies.
+- **q57 und q58 werden nicht umgebaut, sondern laufen aus.** Der Queststand wird beim Laden nicht neu
+  geprüft; geänderte Ziele würden Charaktere mit diesen Quests im Buch dauerhaft festsetzen. [G] Deshalb
+  bleiben Ziele, Belohnung und Abgabe bei Osric, nur annehmen kann man sie nicht mehr. Die neuen Fassungen
+  bekommen eigene Ids (133, 134).
+- Wer q57–q59 schon belohnt bekam, kann q133 und q134 trotzdem machen (zusammen 1230 EP und 1060 Kupfer),
+  dazu q123–q127, und behält die Dailies. Das nehme ich in Kauf.
+- q59 behält Ziel und Auswahlindizes; nur Geber, Abgabe, Vorquest und Text ändern sich. Wer sie im Buch
+  hat, gibt sie bei Edwin ab.
 - Wer die Dailies ohne q59 gemacht hat, muss q59 erst abschließen.
 
 ### Texte (deutsche Fassung zur Freigabe)
@@ -139,7 +144,7 @@ Solo-Aufträge sperren die Gruppenaufträge nicht, damit niemand seine Gruppe wa
 Englisch ist die Grundfassung und wird mit demselben Inhalt geschrieben, Französisch und Russisch folgen
 bei der Umsetzung. N = Name des Spielers (`$N`).
 
-**57** – *Auftrag:* „Morthas ist gefallen, doch das Geflüster hat nur die Richtung gewechselt. Es kommt
+**133** – *Auftrag:* „Morthas ist gefallen, doch das Geflüster hat nur die Richtung gewechselt. Es kommt
 jetzt aus dem Osten, von der alten Abtei über Oakenshires Westtor. // Die Grabsprecher summten immer
 dieselbe Weise. Ich habe sie aufgeschrieben, so gut ich konnte. Bringt sie Edwin Ashcombe, dem Küster.
 Er steht noch immer am Torbogen.“ *Ziel:* „Sprecht mit Edwin Ashcombe am Torbogen der Abteiruine nördlich
@@ -162,7 +167,7 @@ kehrt zu Edwin Ashcombe zurück.“ *Zwischentext:* „Die an den Tümpeln ist d
 dem Docht.“ *Abgabe:* „Von hier aus sehe ich drei. Die vierte glaube ich Euch. // Das hätte ich vor
 zwanzig Jahren tun sollen.“
 
-**58** – *Auftrag:* „Schwester Mereth hat bei jeder Beisetzung geweint. Die Angehörigen dachten, das
+**134** – *Auftrag:* „Schwester Mereth hat bei jeder Beisetzung geweint. Die Angehörigen dachten, das
 gehöre dazu. Es gehörte nicht dazu. Sie konnte nur nicht anders. // Jetzt weint sie um Leute, die noch
 leben. Geht unter den Kreuzgang und sagt ihr, es ist genug.“ *Ziel:* „Besiegt Schwester Mereth mit einer
 Gruppe im Hohlen Chor und kehrt zu Edwin Ashcombe vor der Abtei zurück.“ *Zwischentext:* „Man hört sie bis
@@ -228,13 +233,16 @@ eingeschlossen und den Schlüssel geteilt.
 
 | Id | Titel (de / en) | Von → bis | Ziel | EP = Klassen-EP, Kupfer |
 |---|---|---|---|---|
-| 128 | Das vierte Buch / The Fourth Book | Edwin | drei Schlüsselstücke (278–280), je eines bei den drei Bossen, sicher, nur mit der Quest | 1200, 1200 |
+| 128 | Das vierte Buch / The Fourth Book | Edwin | Oswin, Mereth und Veyr besiegen (drei Zähler) | 1200, 1200 |
 | 129 | Eisen mit Gehör / Iron with an Ear | Edwin → Calloran (25), Haven | 10 Grabwachs (289) von 222–224, 5 Hügeleisen (290) von Barrow Skeleton (59) und Risen Laborer (58) | 800, 400 |
 | 130 | Der richtige Ton / The Right Note | Calloran → Edwin | Mittelstein im Old Stone Ring (−90, 1075) benutzen (Objekt 56) | 600, 300, Schlüssel (281) |
 | 131 | Der Name auf der letzten Seite / The Name on the Last Page | Edwin | Prior Wystan (225) | 1800, 3500 |
 | 132 | Eine Seite weniger / One Page Fewer | Edwin, täglich | Prior Wystan (225) | 0, 2800 |
 
-Alle Stufe 10. Questbeute bekommt jedes Gruppenmitglied, das die Quest hat. [G] Der Weg Haven → Steinring →
+Alle Stufe 10. **Die Schlüsselstücke sind Tötungszähler, keine Gegenstände.** Als Beute gingen sie heute an
+ein einziges Gruppenmitglied, und auch an Spieler ohne die Quest, die damit den zweiten Lauf überspringen
+könnten. [G] Der Zähler gilt für jeden, der die Quest hat, und nur dann. Wachs und Eisen (q129) werden allein
+gesammelt und verhalten sich wie bei allen vorhandenen Sammelquests. Der Weg Haven → Steinring →
 Abtei liegt auf den vorhandenen Straßen.
 
 ### Tür und Schlüssel
@@ -250,8 +258,16 @@ Abtei liegt auf den vorhandenen Straßen.
   Zusatzboss holen und gehen. So liegt er auf dem Rückweg zum Portal.
 - Der Schlüsselbund (281) ist ein seltener, seelengebundener Erinnerungsgegenstand. Geprüft wird die Quest,
   nicht der Gegenstand. Wer ihn wegwirft, sperrt sich nicht aus.
-- Prior und Helfer erscheinen erst beim Öffnen der Tür. Sonst zöge er Gruppen schon in der Eingangshalle auf
-  sich (Aggro-Radius 20 m und mehr [G]).
+- Das Schloss merkt sich je Instanz, dass es offen ist, und tut danach nichts mehr. Technisch ist es ein
+  Questobjekt ohne Questbedingung, das nach dem Benutzen stehen bleibt. Die Absagen sieht die ganze Gruppe als
+  Systemzeile; eine Meldung nur für einen Spieler gibt es nicht. [G]
+- **Den Kampf beginnt die Gruppe selbst.** Hinter der Tür ist der Raum zunächst leer. Am Südende
+  liegt das aufgeschlagene Buch auf einem Pult. Wer umblättert, liest den Satz zur heutigen Seite, und drei
+  Sekunden später steht Wystan am Pult. Der Raum ist nur 24 m tief, und so weit reicht auch sein Blick; stünde
+  er schon da, wäre das Öffnen der Tür der Kampfbeginn. [G]
+- Fünf Sekunden nach Kampfbeginn fällt die Tür zu und geht auf, wenn er stirbt oder die Gruppe scheitert. So
+  bleibt der Kampf im Raum. Nach einem Fehlschlag steht Wystan am Pult und wartet; dann beginnt der Kampf
+  beim Betreten. Tot erscheint er in derselben Instanz nicht noch einmal.
 
 ### Prior Wystan, Keeper of the Fourth Book (225)
 
@@ -261,11 +277,11 @@ Abteigegner, eigene Größe und Farbe; Sprechtexte als Text, ohne neue Aufnahme.
 1. **Written Name** (alle rund 14 s): ein zufälliger Spieler steht auf der Seite; nach 2 s bricht unter ihm
    Tinte auf und bleibt 12 s als Schadenszone liegen. Der Raum wird nach und nach enger.
 2. **Reading Aloud** (alle rund 20 s): 3 s, unterbrechbar, Schattenschaden an der ganzen Gruppe.
-3. **Copyists** (bei 65 % und 30 %): zwei Inkbound Scribes (226) erheben sich an den Pulten. Solange einer
-   schreibt, kommt „Written Name“ doppelt so oft.
+3. **Copyists** (bei 65 % und 30 %): zwei Inkbound Scribes (226) erscheinen an den Pulten. Sie greifen
+   nicht an und haben wenig Leben, aber solange einer schreibt, kommt „Written Name“ doppelt so oft.
 4. **Die aufgeschlagene Seite:** Beim Erstellen der Instanz wird eine von drei Seiten gewürfelt. Wystan
    benutzt dann zusätzlich eine bekannte Fähigkeit: Oswins Guttering Candle (253), Mereths Silent Place (258)
-   oder Veyrs Dissonance (260). Beim Öffnen der Tür sagt ein Satz, welche Seite aufgeschlagen ist. So
+   oder Veyrs Dissonance (260). Beim Umblättern sagt ein Satz, welche Seite aufgeschlagen ist. So
    unterscheiden sich die Läufe, ohne neue Zauber.
 
 Neu sind damit zwei Zauber mit Zonen- und Trefferteil (Muster: 253/254, 255, 258/259). Kein Engine-Code.
@@ -324,11 +340,13 @@ es vor den Mönchen jemanden gab.
   q126, vier getrennte Einträge, damit jede Lampe genau einmal zählt. Beim Benutzen gehen sie an und
   brennen, bis sie sich zurücksetzen, wie die Straßenlaternen (Objekt 16, „used display“ [G]). Mesh:
   vorhandene Laternen- und Grabteile.
-- **Glocke:** Die Abteiglocke hat kein Seil und ist nie zu hören. [G] Neu schlägt sie jede volle Stunde
-  zwischen 20 und 24 Uhr Spielzeit, **immer einen Schlag zu viel** (20 Uhr: neun, Mitternacht: dreizehn),
-  passend zu Edwins „einen Schlag mehr“. Umsetzung wie bei den Haven-Glocken (Trigger 77/78, `OnHourOfDay`,
-  `PlaySound` mit SoundEntry 263), Quelle an der Turmspitze (139.7, 49, 345), Radius 180 m, damit Rook am
-  Westtor sie hört. Die Spielzeit läuft 1:1 mit der echten Zeit. [G]
+- **Glocke:** Die Abteiglocke hat kein Seil und ist nie zu hören. [G] Neu schlägt sie zwischen 20 und 24 Uhr
+  Spielzeit, **immer eine Minute zu spät und einen Schlag zu viel** (20 Uhr: neun, Mitternacht: dreizehn),
+  passend zu Edwins „einen Schlag mehr“. Die Minute Abstand trennt sie von Oakenshires Stundenglocke, die
+  denselben Ton benutzt und bis zum Westtor reicht. [G] Umsetzung: fünf Kartentrigger nach dem Muster von 77/78
+  (`OnHourOfDay` 20–24, `Delay` 60 s, `PlaySound` mit SoundEntry 263 und festen Anzahlen 9–13), Quelle an der
+  Turmspitze (139.7, 49, 345), Radius 230 m, damit man sie am Westtor und an der Gabelung hört. Die Spielzeit
+  läuft 1:1 mit der echten Zeit. [G]
 - **Abschluss:** Nach der Abgabe von q59 schlägt die Glocke einmal (`OnQuestReward`), und Edwin sagt:
   „Einmal. Das war für ihn.“ Alle in der Nähe hören es; das ist gewollt.
 
@@ -361,7 +379,8 @@ gekippte, überlappende Klippenteile, deren Oberkante an den Hang anschließt. A
 - Zwischen den Teilen bleibt Terrain sichtbar, aber als bewachsener Absatz. Büsche, Ranken und Gras auf den
   Absätzen; Schutt am Fuß.
 - Vor dem Setzen der ganzen Wand entsteht **ein Probeabschnitt von rund 20 m** mit Aufnahmen bei Tag und
-  Nacht. Passen die Farben der Klippen nicht zum beigen Terrainfels, wird das Klippenmaterial über eine
+  Nacht. **Diese Bilder sieht der Nutzer, bevor der Rest gebaut wird**, weil er zwei frühere
+  Felslösungen abgelehnt hat. Passen die Farben der Klippen nicht zum beigen Terrainfels, wird das Klippenmaterial über eine
   eigene Instanz angeglichen, nicht das Terrainmaterial. Erst danach folgt der Rest.
 
 **Vegetation (C, D, F, G)** kommt aus dem vorhandenen PCG-Graphen `AbbeyWoodland` mit neuen oder
@@ -380,7 +399,7 @@ zurückgebaut.
 
 - `docs/world/bible.md` 3.9, 5 und der Quest-Index; `docs/hollow_choir_bosses.md` (der offene Punkt zu
   q58–q61 ist erledigt); Atlas: neuer Ort „Pilgertor“ als `placeholder` mit `ask`.
-- `e2e/scenarios/crypt_quest_chain.lua` wird auf die neue Folge umgeschrieben: 123 → 125, 126, 124, 58, 59
+- `e2e/scenarios/crypt_quest_chain.lua` wird auf die neue Folge umgeschrieben: 123 → 125, 126, 124, 134, 59
   gleichzeitig angenommen, Auswahl mit allen drei Gegenständen, danach 127 und Freischaltung der Dailies.
   `daily_quest_reset.lua` braucht q59 als Vorbedingung.
 - Neuer Prüfpunkt: Ein Charakter der Stufe 9 kann allein alle drei Totenbücher und vier Lampen benutzen,
