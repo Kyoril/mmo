@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000032;
+		constexpr uint32 ProtocolVersion = 0x00000033;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -616,6 +616,11 @@ namespace mmo
 				/// Sent to a world node only: proves that the client may play the character of the ticket.
 				/// Payload: uint64 ticketId, NodeNonce clientNonce, NodeKey proof (see node_ticket.h).
 				NodeProof,
+
+				/// Asks the realm whether a name is free for a new character. Answered by CharacterNameChecked,
+				/// except when a newer question of the same client overtakes it.
+				/// Payload: container<uint8> name (UTF-8).
+				CheckCharacterName,
 
 				/// Counter constant
 				Count_,
@@ -1111,6 +1116,9 @@ namespace mmo
 				/// The world node is about to close the connection on purpose. The realm says how it goes on. Empty.
 				NodeFarewell,
 
+				/// Answer to CheckCharacterName. Payload: container<uint8> name (as asked), uint8 (character_name_result).
+				CharacterNameChecked,
+
 				/// Counter constant
 				Count_,
 			};
@@ -1296,6 +1304,22 @@ namespace mmo
 		}
 
 		typedef char_create_result::Type CharCreateResult;
+
+		/// Enumerates the possible answers to a CheckCharacterName packet.
+		namespace character_name_result
+		{
+			enum Type : uint8
+			{
+				/// A character with that name can be created right now. The name is not reserved.
+				Available = 0,
+
+				/// The name belongs to another character.
+				InUse = 1,
+
+				/// The name breaks the naming rules.
+				Invalid = 2
+			};
+		}
 
 		namespace transfer_abort_reason
 		{

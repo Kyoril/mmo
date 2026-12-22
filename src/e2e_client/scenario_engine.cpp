@@ -500,6 +500,26 @@ namespace mmo
 			}
 		}
 
+		std::string luaMyCharacterName()
+		{
+			return g_runtime->session->GetConfig().characterName;
+		}
+
+		void luaCheckCharacterName(const std::string& name)
+		{
+			g_runtime->session->GetRealm().CheckCharacterName(name);
+		}
+
+		std::string luaCheckedCharacterName()
+		{
+			return g_runtime->session->GetRealm().GetCheckedCharacterName();
+		}
+
+		int32 luaCharacterNameResult()
+		{
+			return g_runtime->session->GetRealm().GetCharacterNameResult();
+		}
+
 		std::string luaLastBugReportResult()
 		{
 			return g_runtime->session->GetRealm().GetLastBugReportResult();
@@ -2581,6 +2601,10 @@ namespace mmo
 				luabind::def_lambda("ClearHeardSounds", &luaClearHeardSounds),
 				luabind::def_lambda("IsSubsystemAvailable", &luaIsSubsystemAvailable),
 				luabind::def_lambda("SubsystemStatusCount", &luaSubsystemStatusCount),
+				luabind::def_lambda("MyCharacterName", &luaMyCharacterName),
+				luabind::def_lambda("CheckCharacterName", &luaCheckCharacterName),
+				luabind::def_lambda("CheckedCharacterName", &luaCheckedCharacterName),
+				luabind::def_lambda("CharacterNameResult", &luaCharacterNameResult),
 				luabind::def_lambda("LastBugReportResult", &luaLastBugReportResult),
 				luabind::def_lambda("ClearLastBugReportResult", &luaClearLastBugReportResult),
 				luabind::def_lambda("SubmitBugReport", &luaSubmitBugReport),

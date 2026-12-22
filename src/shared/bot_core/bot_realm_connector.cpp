@@ -158,6 +158,7 @@ namespace mmo
 			RegisterPacketHandler(game::realm_client_packet::CutsceneEnd, *this, &BotRealmConnector::OnCutsceneEnd);
 			RegisterPacketHandler(game::realm_client_packet::SubsystemStatus, *this, &BotRealmConnector::OnSubsystemStatus);
 			RegisterPacketHandler(game::realm_client_packet::BugReportResult, *this, &BotRealmConnector::OnBugReportResult);
+			RegisterPacketHandler(game::realm_client_packet::CharacterNameChecked, *this, &BotRealmConnector::OnCharacterNameChecked);
 			RegisterPacketHandler(game::realm_client_packet::FriendCommandResult, *this, &BotRealmConnector::OnFriendCommandResult);
 			RegisterPacketHandler(game::realm_client_packet::FriendListUpdate, *this, &BotRealmConnector::OnFriendListUpdate);
 			RegisterPacketHandler(game::realm_client_packet::GuildCommandResult, *this, &BotRealmConnector::OnGuildCommandResult);
@@ -332,6 +333,29 @@ namespace mmo
 			packet << io::write<uint64>(guid);
 			packet.Finish();
 			});
+	}
+
+	void BotRealmConnector::CheckCharacterName(const std::string& name)
+	{
+		m_checkedCharacterName.clear();
+		m_characterNameResult = -1;
+		sendSinglePacket([&name](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::CheckCharacterName);
+			packet << io::write_dynamic_range<uint8>(name);
+			packet.Finish();
+			});
+	}
+
+	PacketParseResult BotRealmConnector::OnCharacterNameChecked(game::IncomingPacket& packet)
+	{
+		uint8 result = 0;
+		if (!(packet >> io::read_container<uint8>(m_checkedCharacterName) >> io::read<uint8>(result)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		m_characterNameResult = result;
+		return PacketParseResult::Pass;
 	}
 
 	void BotRealmConnector::CreateCharacter(const std::string& name, uint8 race, uint8 characterClass, uint8 characterGender, const AvatarConfiguration& customization)
