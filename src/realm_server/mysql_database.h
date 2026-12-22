@@ -231,6 +231,18 @@ namespace mmo
 		/// @copydoc IPetDatabase::DeleteCharacterPets
 		void DeleteCharacterPets(uint64 characterId) override;
 
+		/// @copydoc ITutorialDatabase::LoadTutorial
+		std::optional<TutorialAccountData> LoadTutorial(uint64 accountId) override;
+
+		/// @copydoc ITutorialDatabase::SetTutorialEnabled
+		void SetTutorialEnabled(uint64 accountId, bool enabled) override;
+
+		/// @copydoc ITutorialDatabase::AddTutorialLesson
+		void AddTutorialLesson(uint64 accountId, uint16 lessonId) override;
+
+		/// @copydoc ITutorialDatabase::ResetTutorial
+		void ResetTutorial(uint64 accountId) override;
+
 	private:
 		/// Logs the last database error to the default logger.
 		void PrintDatabaseError();
