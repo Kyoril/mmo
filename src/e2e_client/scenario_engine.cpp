@@ -2023,6 +2023,17 @@ namespace mmo
 			return guidToString(object->guid);
 		}
 
+		uint32 luaGetObjectDynamicFlags(const std::string& guidStr)
+		{
+			const BotWorldObjectState* object = g_runtime->session->GetRealm().GetObjectManager().GetWorldObject(guidFromString(guidStr));
+			if (!object)
+			{
+				abortScenario(bot_exit_code::ScenarioFailed, "GetObjectDynamicFlags: unknown object guid " + guidStr);
+			}
+
+			return object->dynamicFlags;
+		}
+
 		uint32 luaGetObjectState(const std::string& guidStr)
 		{
 			const BotWorldObjectState* object = g_runtime->session->GetRealm().GetObjectManager().GetWorldObject(guidFromString(guidStr));
@@ -2167,6 +2178,15 @@ namespace mmo
 					{ "queued", queued } });
 			}
 			return queued;
+		}
+
+		void luaUseObject(const std::string& targetGuidStr)
+		{
+			g_runtime->session->GetRealm().UseObject(guidFromString(targetGuidStr));
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("UseObject", { { "target", targetGuidStr } });
+			}
 		}
 
 		void luaGmKillTarget()
@@ -2635,6 +2655,7 @@ namespace mmo
 				luabind::def_lambda("FindObjectByEntryImpl", &luaFindObjectByEntry),
 				luabind::def_lambda("FindNearestObjectByEntryImpl", &luaFindNearestObjectByEntry),
 				luabind::def_lambda("GetObjectState", &luaGetObjectState),
+				luabind::def_lambda("GetObjectDynamicFlags", &luaGetObjectDynamicFlags),
 				luabind::def_lambda("GetUnitFlags", &luaGetUnitFlags),
 				luabind::def_lambda("GetOwner", &luaGetOwner),
 				luabind::def_lambda("GetTarget", &luaGetTarget),
@@ -2663,6 +2684,7 @@ namespace mmo
 				luabind::def_lambda("FaceUnit", &luaFaceUnit),
 				luabind::def_lambda("CastSpellImpl", &luaCastSpell),
 				luabind::def_lambda("CastSpellOnObject", &luaCastSpellOnObject),
+				luabind::def_lambda("UseObject", &luaUseObject),
 				luabind::def_lambda("CancelCast", &luaCancelCast),
 				luabind::def_lambda("StartAttack", &luaStartAttack),
 				luabind::def_lambda("StopAttack", &luaStopAttack),

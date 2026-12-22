@@ -27,6 +27,7 @@
 #include "trade_session.h"
 
 #include <algorithm>
+#include <functional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -128,6 +129,10 @@ namespace mmo
 
 		/// @copydoc TileSubscriber::IsObjectKnown
 		bool IsObjectKnown(uint64 guid) const override { return m_spawnedGuids.contains(guid); }
+
+		/// Turns godmode of the character on or off and tells the client which objects it can use now.
+		///	@param enable True to enable godmode, false to disable it.
+		void SetGodmode(bool enable);
 
 		/// @copydoc TileSubscriber::NotifyUnitVisibilityChanged
 		void NotifyUnitVisibilityChanged(GameUnitS& unit, bool visible) override;
@@ -732,6 +737,10 @@ namespace mmo
 		///	Called after accepting or completing a quest to immediately reflect interactability changes.
 		///	@param questId The quest ID that changed status.
 		void RefreshQuestObjectInteractability(uint32 questId);
+
+		/// Refreshes dynamic flags of the world objects the client knows, sending updates to this player.
+		///	@param filter Selects the objects to refresh.
+		void RefreshObjectInteractability(const std::function<bool(const GameWorldObjectS&)>& filter);
 
 		/// Accepts a quest for the character and notifies the client (QuestLogFull or QuestAccepted packet).
 		///	Questgiver-independent part shared by the regular accept handler and the accept cheat.

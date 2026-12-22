@@ -2235,6 +2235,7 @@ namespace mmo
 				objectState.type = fieldMap.GetFieldValue<uint32>(object_fields::ObjectTypeId);
 				objectState.state = fieldMap.GetFieldValue<uint32>(object_fields::State);
 				objectState.lockEntry = fieldMap.GetFieldValue<uint32>(object_fields::LockEntry);
+				objectState.dynamicFlags = fieldMap.GetFieldValue<uint32>(object_fields::DynamicObjectFlags);
 				objectState.position = movementInfo.position;
 			}
 			else
@@ -2252,6 +2253,10 @@ namespace mmo
 				if (fieldMap.IsFieldMarkedAsChanged(object_fields::LockEntry))
 				{
 					objectState.lockEntry = fieldMap.GetFieldValue<uint32>(object_fields::LockEntry);
+				}
+				if (fieldMap.IsFieldMarkedAsChanged(object_fields::DynamicObjectFlags))
+				{
+					objectState.dynamicFlags = fieldMap.GetFieldValue<uint32>(object_fields::DynamicObjectFlags);
 				}
 			}
 

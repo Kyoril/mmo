@@ -485,7 +485,28 @@ namespace mmo
 		}
 	}
 
+	void Player::SetGodmode(const bool enable)
+	{
+		if (m_character->IsGodmode() == enable)
+		{
+			return;
+		}
+
+		m_character->SetGodmode(enable);
+
+		// Godmode decides which objects can be used, so the client needs new flags for all of them
+		RefreshObjectInteractability([](const GameWorldObjectS&) { return true; });
+	}
+
 	void Player::RefreshQuestObjectInteractability(const uint32 questId)
+	{
+		RefreshObjectInteractability([questId](const GameWorldObjectS& object)
+		{
+			return object.GetRequiredQuestId() == questId;
+		});
+	}
+
+	void Player::RefreshObjectInteractability(const std::function<bool(const GameWorldObjectS&)>& filter)
 	{
 		if (!m_worldInstance)
 		{
@@ -509,8 +530,11 @@ namespace mmo
 					}
 
 					GameWorldObjectS* worldObj = dynamic_cast<GameWorldObjectS*>(obj);
-					if (worldObj && worldObj->GetRequiredQuestId() == questId)
+					if (worldObj && IsObjectKnown(worldObj->GetGuid()) && filter(*worldObj))
 					{
+						// The field holds no flags between updates, so a player who loses all flags would
+						// not count as a change and the client would keep the old ones.
+						worldObj->Invalidate(object_fields::DynamicObjectFlags);
 						affected.push_back(worldObj);
 					}
 				}

@@ -1435,22 +1435,23 @@ namespace mmo
 		}
 
 		// Only service objects like mailboxes may be used directly without a spell cast;
-		// everything else has to go through the OpenLock spell path so lock checks can't be skipped
-		if (worldObject->GetType() != GameWorldObjectType::Mailbox)
+		// everything else has to go through the OpenLock spell path so lock checks can't be skipped.
+		// Game masters in godmode are exempt: they open everything, whatever its lock.
+		ASSERT(m_character);
+		if (worldObject->GetType() != GameWorldObjectType::Mailbox && !m_character->IsGodmode())
 		{
 			WLOG("UseObject: object " << log_hex_digit(objectGuid) << " is not directly usable");
 			return;
 		}
 
-		ASSERT(m_character);
 		if (m_character->GetSquaredDistanceTo(worldObject->GetPosition(), true) >= LootDistance * LootDistance)
 		{
 			WLOG("UseObject: object " << log_hex_digit(objectGuid) << " is too far away");
 			return;
 		}
 
-		// Delegate to the world object; Use() performs IsUsable() check internally
+		// Delegate to the world object, which performs the IsUsable() check internally
 		// (checks Disabled flag, RequiresQuest flag, and active quest status)
-		worldObject->Use(*m_character);
+		worldObject->UseUnlocked(*m_character);
 	}
 }
