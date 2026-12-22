@@ -1,0 +1,6982 @@
+{
+ "worldModel": {
+  "path": "Models/HollowChoir/AbbeyCliffs_West.hwmo",
+  "name": "Abbey Cliffs West",
+  "props": [
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 001",
+    "position": [
+     -14.649,
+     -18.037,
+     -12.613
+    ],
+    "rotation": [
+     0.73053,
+     0.05807,
+     0.68013,
+     -0.0194
+    ],
+    "scale": [
+     1.629,
+     1.627,
+     1.953
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 002",
+    "position": [
+     -15.507,
+     -20.716,
+     -7.42
+    ],
+    "rotation": [
+     0.99877,
+     -0.01665,
+     0.02203,
+     -0.04113
+    ],
+    "scale": [
+     2.259,
+     2.287,
+     2.831
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 003",
+    "position": [
+     -17.008,
+     -21.494,
+     -1.258
+    ],
+    "rotation": [
+     -0.31258,
+     0.06068,
+     0.94787,
+     -0.01196
+    ],
+    "scale": [
+     3.045,
+     2.83,
+     3.127
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 004",
+    "position": [
+     -15.133,
+     -16.549,
+     5.113
+    ],
+    "rotation": [
+     0.47275,
+     0.01795,
+     0.88101,
+     0.00227
+    ],
+    "scale": [
+     2.401,
+     2.452,
+     2.224
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 005",
+    "position": [
+     -15.065,
+     -17.333,
+     10.507
+    ],
+    "rotation": [
+     -0.1328,
+     0.05289,
+     0.98908,
+     0.03577
+    ],
+    "scale": [
+     1.676,
+     1.599,
+     1.664
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_06.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi",
+    "name": "Abbey Cliffs West 006",
+    "position": [
+     -6.567,
+     -11.544,
+     -9.774
+    ],
+    "rotation": [
+     -0.4117,
+     0.03267,
+     0.9107,
+     -0.00756
+    ],
+    "scale": [
+     2.11,
+     1.889,
+     2.221
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 007",
+    "position": [
+     -7.671,
+     -8.464,
+     -3.766
+    ],
+    "rotation": [
+     -0.97458,
+     -0.00818,
+     0.22089,
+     0.03647
+    ],
+    "scale": [
+     2.608,
+     2.055,
+     2.529
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_04.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi",
+    "name": "Abbey Cliffs West 008",
+    "position": [
+     -7.462,
+     -8.159,
+     1.061
+    ],
+    "rotation": [
+     0.98232,
+     0.04981,
+     0.17758,
+     -0.03204
+    ],
+    "scale": [
+     2.019,
+     2.18,
+     1.979
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_02.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi",
+    "name": "Abbey Cliffs West 009",
+    "position": [
+     -6.153,
+     -3.229,
+     7.249
+    ],
+    "rotation": [
+     -0.94277,
+     0.06124,
+     0.32767,
+     -0.00778
+    ],
+    "scale": [
+     2.102,
+     1.656,
+     1.535
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_02.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi",
+    "name": "Abbey Cliffs West 010",
+    "position": [
+     5.536,
+     7.207,
+     -9.139
+    ],
+    "rotation": [
+     -0.57039,
+     -0.01379,
+     0.82123,
+     0.00737
+    ],
+    "scale": [
+     1.464,
+     1.634,
+     1.494
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_06.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi",
+    "name": "Abbey Cliffs West 011",
+    "position": [
+     3.511,
+     0.911,
+     -3.765
+    ],
+    "rotation": [
+     -0.27845,
+     0.01469,
+     0.95989,
+     0.02942
+    ],
+    "scale": [
+     2.621,
+     1.949,
+     2.488
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_04.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi",
+    "name": "Abbey Cliffs West 012",
+    "position": [
+     -0.457,
+     4.139,
+     3.415
+    ],
+    "rotation": [
+     0.99626,
+     -0.04716,
+     0.06157,
+     -0.03796
+    ],
+    "scale": [
+     1.641,
+     1.63,
+     2.193
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 013",
+    "position": [
+     6.451,
+     13.66,
+     -1.062
+    ],
+    "rotation": [
+     0.97373,
+     0.05115,
+     0.2218,
+     -0.00653
+    ],
+    "scale": [
+     1.039,
+     1.132,
+     1.051
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 014",
+    "position": [
+     -14.75,
+     -14.449,
+     -16.099
+    ],
+    "rotation": [
+     0.422,
+     -0.05318,
+     0.90237,
+     -0.06941
+    ],
+    "scale": [
+     0.77,
+     0.926,
+     0.93
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 015",
+    "position": [
+     -19.25,
+     -16.571,
+     -10.544
+    ],
+    "rotation": [
+     0.75447,
+     0.00888,
+     0.6515,
+     -0.07898
+    ],
+    "scale": [
+     0.859,
+     0.926,
+     0.804
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 016",
+    "position": [
+     -22.5,
+     -16.841,
+     -5.391
+    ],
+    "rotation": [
+     0.29904,
+     -0.0838,
+     0.94927,
+     -0.04941
+    ],
+    "scale": [
+     0.79,
+     0.897,
+     0.835
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 017",
+    "position": [
+     -23.5,
+     -15.972,
+     0.332
+    ],
+    "rotation": [
+     -0.98758,
+     0.06599,
+     0.14224,
+     -0.00968
+    ],
+    "scale": [
+     0.929,
+     0.918,
+     0.787
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 018",
+    "position": [
+     -22.0,
+     -14.361,
+     7.41
+    ],
+    "rotation": [
+     -0.99231,
+     -0.04872,
+     0.10426,
+     0.04563
+    ],
+    "scale": [
+     0.788,
+     0.771,
+     0.714
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 019",
+    "position": [
+     -18.5,
+     -16.103,
+     14.033
+    ],
+    "rotation": [
+     -0.20694,
+     0.02534,
+     0.97687,
+     0.04764
+    ],
+    "scale": [
+     0.935,
+     0.888,
+     0.815
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 020",
+    "position": [
+     -19.25,
+     -14.165,
+     9.313
+    ],
+    "rotation": [
+     0.04779,
+     0.02647,
+     0.9983,
+     -0.02053
+    ],
+    "scale": [
+     0.849,
+     0.797,
+     0.855
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 021",
+    "position": [
+     -23.75,
+     -15.9,
+     3.748
+    ],
+    "rotation": [
+     0.37287,
+     -0.00915,
+     0.92309,
+     0.09374
+    ],
+    "scale": [
+     0.734,
+     0.851,
+     0.792
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 022",
+    "position": [
+     -19.5,
+     -12.797,
+     8.008
+    ],
+    "rotation": [
+     -0.83546,
+     0.02361,
+     0.54833,
+     0.02803
+    ],
+    "scale": [
+     0.773,
+     0.804,
+     0.663
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 023",
+    "position": [
+     -22.0,
+     -17.675,
+     -5.691
+    ],
+    "rotation": [
+     0.76787,
+     -0.01237,
+     0.63552,
+     -0.07961
+    ],
+    "scale": [
+     0.882,
+     1.085,
+     0.942
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 024",
+    "position": [
+     -23.5,
+     -18.201,
+     -11.288
+    ],
+    "rotation": [
+     0.0389,
+     -0.00336,
+     0.99726,
+     0.06285
+    ],
+    "scale": [
+     0.562,
+     0.644,
+     0.792
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 025",
+    "position": [
+     -20.25,
+     -17.658,
+     -14.993
+    ],
+    "rotation": [
+     0.34384,
+     -0.03903,
+     0.93815,
+     0.01117
+    ],
+    "scale": [
+     0.867,
+     0.942,
+     0.999
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 026",
+    "position": [
+     -21.75,
+     -16.683,
+     -5.727
+    ],
+    "rotation": [
+     0.33253,
+     -0.03534,
+     0.94228,
+     -0.01699
+    ],
+    "scale": [
+     0.943,
+     0.965,
+     1.096
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 027",
+    "position": [
+     -11.75,
+     -7.03,
+     7.53
+    ],
+    "rotation": [
+     -0.36614,
+     0.00773,
+     0.9299,
+     -0.03416
+    ],
+    "scale": [
+     0.547,
+     0.632,
+     0.495
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 028",
+    "position": [
+     -24.0,
+     -16.183,
+     1.613
+    ],
+    "rotation": [
+     0.9969,
+     -0.0317,
+     0.05564,
+     -0.04563
+    ],
+    "scale": [
+     0.981,
+     1.021,
+     0.889
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 029",
+    "position": [
+     -21.75,
+     -16.365,
+     -5.942
+    ],
+    "rotation": [
+     0.52872,
+     -0.03,
+     0.84719,
+     0.04271
+    ],
+    "scale": [
+     0.724,
+     0.903,
+     0.81
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 030",
+    "position": [
+     -22.25,
+     -15.837,
+     3.161
+    ],
+    "rotation": [
+     0.14952,
+     0.05045,
+     0.98666,
+     0.03997
+    ],
+    "scale": [
+     1.066,
+     1.005,
+     0.927
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 031",
+    "position": [
+     -21.5,
+     -16.973,
+     -7.055
+    ],
+    "rotation": [
+     0.52576,
+     0.00905,
+     0.85046,
+     0.01474
+    ],
+    "scale": [
+     0.956,
+     0.899,
+     0.823
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 032",
+    "position": [
+     -21.75,
+     -16.121,
+     -5.929
+    ],
+    "rotation": [
+     -0.85696,
+     -0.03782,
+     0.51034,
+     -0.06116
+    ],
+    "scale": [
+     0.967,
+     0.892,
+     0.797
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 033",
+    "position": [
+     -21.5,
+     -16.534,
+     -7.07
+    ],
+    "rotation": [
+     0.09194,
+     0.03632,
+     0.99505,
+     -0.01008
+    ],
+    "scale": [
+     0.648,
+     0.795,
+     0.662
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 034",
+    "position": [
+     -21.75,
+     -16.173,
+     -5.962
+    ],
+    "rotation": [
+     0.21216,
+     -0.09695,
+     0.97004,
+     0.06791
+    ],
+    "scale": [
+     0.818,
+     0.795,
+     0.849
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 035",
+    "position": [
+     -21.75,
+     -14.524,
+     -5.128
+    ],
+    "rotation": [
+     -0.76764,
+     -0.03602,
+     0.63986,
+     -0.00432
+    ],
+    "scale": [
+     0.657,
+     0.635,
+     0.515
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 036",
+    "position": [
+     -10.263,
+     -20.022,
+     -20.964
+    ],
+    "rotation": [
+     0.73417,
+     -0.00942,
+     0.67865,
+     -0.01825
+    ],
+    "scale": [
+     1.986,
+     1.98,
+     2.285
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 037",
+    "position": [
+     -9.636,
+     -22.774,
+     -27.028
+    ],
+    "rotation": [
+     0.80527,
+     -0.01615,
+     0.59234,
+     -0.02012
+    ],
+    "scale": [
+     2.546,
+     2.272,
+     2.422
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_08.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_08.hmi",
+    "name": "Abbey Cliffs West 038",
+    "position": [
+     -8.076,
+     -8.821,
+     -26.711
+    ],
+    "rotation": [
+     -0.89241,
+     0.00154,
+     0.45118,
+     0.0056
+    ],
+    "scale": [
+     0.607,
+     1.205,
+     0.51
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_06.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi",
+    "name": "Abbey Cliffs West 039",
+    "position": [
+     -11.048,
+     -19.553,
+     8.772
+    ],
+    "rotation": [
+     -0.99915,
+     -0.00744,
+     0.03871,
+     0.0117
+    ],
+    "scale": [
+     2.048,
+     2.177,
+     2.539
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_02.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi",
+    "name": "Abbey Cliffs West 040",
+    "position": [
+     -7.783,
+     -11.607,
+     19.298
+    ],
+    "rotation": [
+     -0.86941,
+     -0.05365,
+     0.48723,
+     0.06205
+    ],
+    "scale": [
+     2.367,
+     1.846,
+     1.896
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 041",
+    "position": [
+     -12.247,
+     -15.178,
+     22.884
+    ],
+    "rotation": [
+     -0.9835,
+     -0.01377,
+     0.18028,
+     0.00576
+    ],
+    "scale": [
+     1.969,
+     2.405,
+     2.072
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 042",
+    "position": [
+     -12.43,
+     -12.792,
+     29.67
+    ],
+    "rotation": [
+     -0.51505,
+     0.04831,
+     0.85441,
+     0.04877
+    ],
+    "scale": [
+     2.379,
+     1.937,
+     2.397
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_08.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_08.hmi",
+    "name": "Abbey Cliffs West 043",
+    "position": [
+     -12.084,
+     -7.989,
+     29.469
+    ],
+    "rotation": [
+     -0.97728,
+     -0.00865,
+     0.21155,
+     -0.0095
+    ],
+    "scale": [
+     0.529,
+     0.89,
+     0.515
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 044",
+    "position": [
+     -3.935,
+     -7.454,
+     -9.5
+    ],
+    "rotation": [
+     -0.96889,
+     0.02611,
+     0.23501,
+     0.07305
+    ],
+    "scale": [
+     2.378,
+     2.238,
+     2.178
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 045",
+    "position": [
+     1.063,
+     -5.58,
+     -13.704
+    ],
+    "rotation": [
+     -0.23838,
+     -0.03222,
+     0.96973,
+     0.04192
+    ],
+    "scale": [
+     2.315,
+     2.136,
+     1.884
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_04.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi",
+    "name": "Abbey Cliffs West 046",
+    "position": [
+     -2.375,
+     -7.337,
+     8.921
+    ],
+    "rotation": [
+     -0.89192,
+     -0.0149,
+     0.45121,
+     0.02582
+    ],
+    "scale": [
+     3.061,
+     2.452,
+     2.366
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 047",
+    "position": [
+     1.349,
+     -2.816,
+     13.936
+    ],
+    "rotation": [
+     -0.89926,
+     0.06081,
+     0.43284,
+     -0.01661
+    ],
+    "scale": [
+     2.075,
+     2.245,
+     2.873
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 048",
+    "position": [
+     1.782,
+     -5.079,
+     19.367
+    ],
+    "rotation": [
+     -0.72669,
+     0.02672,
+     0.68644,
+     0.00065
+    ],
+    "scale": [
+     2.497,
+     2.337,
+     2.97
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_06.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi",
+    "name": "Abbey Cliffs West 049",
+    "position": [
+     -3.103,
+     -8.206,
+     23.06
+    ],
+    "rotation": [
+     0.92924,
+     0.03185,
+     0.366,
+     -0.03934
+    ],
+    "scale": [
+     2.213,
+     2.257,
+     2.085
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 050",
+    "position": [
+     -2.533,
+     -2.49,
+     30.016
+    ],
+    "rotation": [
+     -0.88535,
+     -0.01232,
+     0.46317,
+     0.03849
+    ],
+    "scale": [
+     2.633,
+     1.972,
+     2.593
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 051",
+    "position": [
+     9.261,
+     2.822,
+     -11.744
+    ],
+    "rotation": [
+     -0.37879,
+     -0.04499,
+     0.92421,
+     0.01809
+    ],
+    "scale": [
+     2.099,
+     2.201,
+     2.883
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 052",
+    "position": [
+     6.155,
+     10.251,
+     5.247
+    ],
+    "rotation": [
+     -0.68434,
+     0.02437,
+     0.72826,
+     0.02694
+    ],
+    "scale": [
+     1.82,
+     1.868,
+     2.479
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 053",
+    "position": [
+     8.668,
+     3.936,
+     10.92
+    ],
+    "rotation": [
+     -0.9676,
+     -0.00481,
+     0.25238,
+     0.00591
+    ],
+    "scale": [
+     2.001,
+     2.418,
+     1.923
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_07.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
+    "name": "Abbey Cliffs West 054",
+    "position": [
+     9.22,
+     0.605,
+     17.009
+    ],
+    "rotation": [
+     0.8785,
+     0.05386,
+     0.47457,
+     0.01117
+    ],
+    "scale": [
+     2.215,
+     2.389,
+     2.636
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 055",
+    "position": [
+     9.239,
+     8.046,
+     23.428
+    ],
+    "rotation": [
+     -0.54756,
+     -0.00119,
+     0.83591,
+     0.03791
+    ],
+    "scale": [
+     2.271,
+     2.021,
+     1.768
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 056",
+    "position": [
+     10.759,
+     17.369,
+     -1.103
+    ],
+    "rotation": [
+     -0.89149,
+     0.06378,
+     0.44514,
+     0.05502
+    ],
+    "scale": [
+     1.395,
+     1.376,
+     1.328
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_08.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_08.hmi",
+    "name": "Abbey Cliffs West 057",
+    "position": [
+     9.989,
+     21.219,
+     -1.432
+    ],
+    "rotation": [
+     -0.04813,
+     -0.01442,
+     0.99871,
+     -0.00701
+    ],
+    "scale": [
+     0.292,
+     0.537,
+     0.266
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_02.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi",
+    "name": "Abbey Cliffs West 058",
+    "position": [
+     14.042,
+     16.554,
+     -5.952
+    ],
+    "rotation": [
+     -0.62609,
+     -0.03238,
+     0.77751,
+     0.04943
+    ],
+    "scale": [
+     1.595,
+     1.584,
+     1.534
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 059",
+    "position": [
+     14.983,
+     16.69,
+     16.126
+    ],
+    "rotation": [
+     0.17292,
+     0.04919,
+     0.9828,
+     -0.04217
+    ],
+    "scale": [
+     1.539,
+     1.692,
+     2.069
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 060",
+    "position": [
+     -20.5,
+     -17.189,
+     26.5
+    ],
+    "rotation": [
+     0.97403,
+     0.0258,
+     0.22294,
+     -0.03002
+    ],
+    "scale": [
+     1.817,
+     1.691,
+     1.513
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 061",
+    "position": [
+     -21.0,
+     -13.313,
+     31.5
+    ],
+    "rotation": [
+     0.98257,
+     -0.02594,
+     0.18063,
+     -0.03554
+    ],
+    "scale": [
+     0.725,
+     0.845,
+     1.025
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 062",
+    "position": [
+     -19.5,
+     -15.387,
+     21.5
+    ],
+    "rotation": [
+     -0.64432,
+     -0.01661,
+     0.76456,
+     0.00374
+    ],
+    "scale": [
+     1.171,
+     1.056,
+     1.15
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 063",
+    "position": [
+     -13.0,
+     -15.49,
+     -34.0
+    ],
+    "rotation": [
+     -0.80793,
+     -0.01282,
+     0.58913,
+     -0.00316
+    ],
+    "scale": [
+     0.616,
+     0.622,
+     0.586
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 064",
+    "position": [
+     -9.0,
+     -12.169,
+     -19.0
+    ],
+    "rotation": [
+     0.48801,
+     -0.00661,
+     0.87267,
+     -0.01558
+    ],
+    "scale": [
+     0.945,
+     1.115,
+     1.207
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 065",
+    "position": [
+     -9.0,
+     -10.569,
+     -19.0
+    ],
+    "rotation": [
+     0.16612,
+     -0.1288,
+     0.97763,
+     0.00714
+    ],
+    "scale": [
+     1.25,
+     1.191,
+     1.212
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 066",
+    "position": [
+     -11.5,
+     -14.243,
+     -34.0
+    ],
+    "rotation": [
+     -0.36775,
+     -0.01064,
+     0.92959,
+     0.02259
+    ],
+    "scale": [
+     1.256,
+     1.081,
+     0.923
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 067",
+    "position": [
+     12.0,
+     15.921,
+     12.0
+    ],
+    "rotation": [
+     0.49522,
+     0.00207,
+     0.86863,
+     0.01526
+    ],
+    "scale": [
+     1.075,
+     1.118,
+     0.886
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 068",
+    "position": [
+     13.5,
+     24.016,
+     9.0
+    ],
+    "rotation": [
+     -0.95146,
+     0.02887,
+     0.29852,
+     -0.06904
+    ],
+    "scale": [
+     0.724,
+     0.802,
+     0.683
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 069",
+    "position": [
+     -9.0,
+     -6.407,
+     -16.5
+    ],
+    "rotation": [
+     0.26461,
+     -0.13242,
+     0.95441,
+     -0.03933
+    ],
+    "scale": [
+     0.692,
+     0.725,
+     0.936
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 070",
+    "position": [
+     -9.0,
+     -10.669,
+     -33.5
+    ],
+    "rotation": [
+     0.49448,
+     -0.06277,
+     0.86677,
+     0.01595
+    ],
+    "scale": [
+     0.759,
+     0.78,
+     0.688
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 071",
+    "position": [
+     -9.0,
+     -8.062,
+     -16.5
+    ],
+    "rotation": [
+     0.33035,
+     -0.08143,
+     0.93751,
+     -0.07284
+    ],
+    "scale": [
+     0.884,
+     0.961,
+     1.064
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 072",
+    "position": [
+     -9.0,
+     -13.246,
+     -33.5
+    ],
+    "rotation": [
+     0.99871,
+     -0.03654,
+     0.02225,
+     -0.02747
+    ],
+    "scale": [
+     1.239,
+     1.044,
+     1.059
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 073",
+    "position": [
+     -26.649,
+     -16.417,
+     5.356
+    ],
+    "rotation": [
+     0.46834,
+     -0.07739,
+     0.88015,
+     -0.00018
+    ],
+    "scale": [
+     0.374,
+     0.436,
+     0.391
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 074",
+    "position": [
+     -9.525,
+     -5.799,
+     -16.343
+    ],
+    "rotation": [
+     0.93979,
+     -0.01741,
+     0.33088,
+     0.08379
+    ],
+    "scale": [
+     0.333,
+     0.352,
+     0.346
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 075",
+    "position": [
+     -15.505,
+     -15.333,
+     -24.571
+    ],
+    "rotation": [
+     0.2147,
+     -0.05608,
+     0.97502,
+     0.01007
+    ],
+    "scale": [
+     0.262,
+     0.297,
+     0.344
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 076",
+    "position": [
+     -2.867,
+     -1.239,
+     -15.518
+    ],
+    "rotation": [
+     -0.44379,
+     -0.04246,
+     0.89449,
+     -0.03355
+    ],
+    "scale": [
+     0.249,
+     0.251,
+     0.228
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 077",
+    "position": [
+     -22.184,
+     -16.676,
+     13.113
+    ],
+    "rotation": [
+     0.70747,
+     -0.02963,
+     0.70608,
+     0.00789
+    ],
+    "scale": [
+     0.296,
+     0.352,
+     0.294
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 078",
+    "position": [
+     -22.009,
+     -18.58,
+     -17.095
+    ],
+    "rotation": [
+     -0.83881,
+     -0.13169,
+     0.52773,
+     -0.02352
+    ],
+    "scale": [
+     0.225,
+     0.257,
+     0.289
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 079",
+    "position": [
+     -24.012,
+     -18.214,
+     -8.391
+    ],
+    "rotation": [
+     -0.775,
+     -0.02076,
+     0.63151,
+     0.01221
+    ],
+    "scale": [
+     0.324,
+     0.359,
+     0.345
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 080",
+    "position": [
+     -13.039,
+     -13.091,
+     -15.807
+    ],
+    "rotation": [
+     -0.80115,
+     -0.03075,
+     0.59716,
+     0.02479
+    ],
+    "scale": [
+     0.519,
+     0.411,
+     0.468
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 081",
+    "position": [
+     -8.536,
+     -7.453,
+     -30.814
+    ],
+    "rotation": [
+     0.08593,
+     -0.09502,
+     0.99175,
+     0.00372
+    ],
+    "scale": [
+     0.482,
+     0.447,
+     0.434
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 082",
+    "position": [
+     -12.505,
+     -15.359,
+     -36.429
+    ],
+    "rotation": [
+     -0.98365,
+     -0.00144,
+     0.1329,
+     -0.1215
+    ],
+    "scale": [
+     0.255,
+     0.252,
+     0.222
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 083",
+    "position": [
+     -18.11,
+     -10.949,
+     31.187
+    ],
+    "rotation": [
+     -0.14742,
+     -0.03438,
+     0.98717,
+     0.05086
+    ],
+    "scale": [
+     0.465,
+     0.422,
+     0.356
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 084",
+    "position": [
+     -17.526,
+     -16.623,
+     -16.342
+    ],
+    "rotation": [
+     -0.26974,
+     0.07479,
+     0.95999,
+     -0.00864
+    ],
+    "scale": [
+     0.322,
+     0.336,
+     0.365
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 085",
+    "position": [
+     -18.664,
+     -14.688,
+     12.63
+    ],
+    "rotation": [
+     -0.51993,
+     0.00965,
+     0.85194,
+     0.06149
+    ],
+    "scale": [
+     0.323,
+     0.371,
+     0.383
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 086",
+    "position": [
+     -21.098,
+     -16.947,
+     18.798
+    ],
+    "rotation": [
+     -0.75217,
+     0.0019,
+     0.6575,
+     0.04391
+    ],
+    "scale": [
+     0.323,
+     0.317,
+     0.295
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 087",
+    "position": [
+     -16.014,
+     -14.353,
+     18.118
+    ],
+    "rotation": [
+     0.71812,
+     -0.0798,
+     0.69122,
+     -0.01266
+    ],
+    "scale": [
+     0.219,
+     0.177,
+     0.206
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 088",
+    "position": [
+     -23.518,
+     -14.949,
+     30.366
+    ],
+    "rotation": [
+     -0.33126,
+     -0.04935,
+     0.94082,
+     0.05182
+    ],
+    "scale": [
+     0.463,
+     0.384,
+     0.392
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 089",
+    "position": [
+     13.313,
+     16.611,
+     -12.11
+    ],
+    "rotation": [
+     -0.68348,
+     0.08377,
+     0.72434,
+     -0.0342
+    ],
+    "scale": [
+     0.377,
+     0.339,
+     0.426
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 090",
+    "position": [
+     -16.576,
+     -9.525,
+     27.265
+    ],
+    "rotation": [
+     -0.05677,
+     0.03847,
+     0.99662,
+     -0.0452
+    ],
+    "scale": [
+     0.536,
+     0.386,
+     0.433
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 091",
+    "position": [
+     -15.001,
+     -15.474,
+     -21.972
+    ],
+    "rotation": [
+     0.56655,
+     -0.10968,
+     0.8133,
+     0.07446
+    ],
+    "scale": [
+     0.171,
+     0.185,
+     0.205
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 092",
+    "position": [
+     -20.507,
+     -12.736,
+     4.415
+    ],
+    "rotation": [
+     -0.9979,
+     0.06346,
+     0.01224,
+     0.00383
+    ],
+    "scale": [
+     0.44,
+     0.433,
+     0.362
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 093",
+    "position": [
+     -26.525,
+     -17.402,
+     -1.344
+    ],
+    "rotation": [
+     0.97565,
+     0.01481,
+     0.19511,
+     0.09914
+    ],
+    "scale": [
+     0.234,
+     0.23,
+     0.215
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 094",
+    "position": [
+     -16.507,
+     -8.483,
+     28.918
+    ],
+    "rotation": [
+     -0.41286,
+     0.04959,
+     0.90923,
+     -0.0198
+    ],
+    "scale": [
+     0.344,
+     0.372,
+     0.424
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 095",
+    "position": [
+     -14.51,
+     -14.988,
+     -29.899
+    ],
+    "rotation": [
+     0.99531,
+     0.07936,
+     0.05403,
+     0.0121
+    ],
+    "scale": [
+     0.354,
+     0.338,
+     0.361
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 096",
+    "position": [
+     -20.532,
+     -13.589,
+     -5.324
+    ],
+    "rotation": [
+     -0.40386,
+     -0.02025,
+     0.9145,
+     0.01304
+    ],
+    "scale": [
+     0.41,
+     0.383,
+     0.465
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 097",
+    "position": [
+     -24.07,
+     -16.172,
+     8.245
+    ],
+    "rotation": [
+     -0.68068,
+     -0.01132,
+     0.7325,
+     0.00088
+    ],
+    "scale": [
+     0.502,
+     0.402,
+     0.526
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 098",
+    "position": [
+     -15.534,
+     -15.628,
+     -32.82
+    ],
+    "rotation": [
+     -0.30343,
+     -0.03989,
+     0.95156,
+     -0.02939
+    ],
+    "scale": [
+     0.357,
+     0.323,
+     0.341
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 099",
+    "position": [
+     -19.0,
+     -16.079,
+     17.017
+    ],
+    "rotation": [
+     0.99795,
+     -0.05531,
+     0.01916,
+     -0.02599
+    ],
+    "scale": [
+     0.43,
+     0.407,
+     0.506
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 100",
+    "position": [
+     -10.508,
+     -11.878,
+     -34.409
+    ],
+    "rotation": [
+     0.80684,
+     0.03707,
+     0.58914,
+     0.02363
+    ],
+    "scale": [
+     0.333,
+     0.346,
+     0.327
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 101",
+    "position": [
+     -9.008,
+     -8.426,
+     -24.91
+    ],
+    "rotation": [
+     -0.16843,
+     0.02597,
+     0.98529,
+     -0.01241
+    ],
+    "scale": [
+     0.499,
+     0.44,
+     0.512
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 102",
+    "position": [
+     -14.558,
+     -13.368,
+     15.266
+    ],
+    "rotation": [
+     -0.76081,
+     0.00667,
+     0.64761,
+     -0.04156
+    ],
+    "scale": [
+     0.468,
+     0.461,
+     0.483
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 103",
+    "position": [
+     -25.549,
+     -15.881,
+     26.215
+    ],
+    "rotation": [
+     -0.91849,
+     0.0707,
+     0.38906,
+     0.00344
+    ],
+    "scale": [
+     0.374,
+     0.354,
+     0.331
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 104",
+    "position": [
+     -8.512,
+     -6.872,
+     -28.892
+    ],
+    "rotation": [
+     0.10539,
+     -0.08361,
+     0.99077,
+     0.01687
+    ],
+    "scale": [
+     0.483,
+     0.431,
+     0.401
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 105",
+    "position": [
+     -19.012,
+     -17.485,
+     -19.611
+    ],
+    "rotation": [
+     -0.66554,
+     0.02623,
+     0.74527,
+     -0.03072
+    ],
+    "scale": [
+     0.373,
+     0.459,
+     0.525
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 106",
+    "position": [
+     -21.569,
+     -15.121,
+     9.747
+    ],
+    "rotation": [
+     -0.1691,
+     -0.0096,
+     0.98551,
+     -0.00915
+    ],
+    "scale": [
+     0.477,
+     0.433,
+     0.39
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 107",
+    "position": [
+     -23.667,
+     -16.201,
+     22.873
+    ],
+    "rotation": [
+     0.19259,
+     -0.03982,
+     0.97998,
+     -0.03095
+    ],
+    "scale": [
+     0.319,
+     0.354,
+     0.328
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 108",
+    "position": [
+     7.444,
+     14.912,
+     -4.77
+    ],
+    "rotation": [
+     0.62953,
+     -0.04254,
+     0.77388,
+     -0.05475
+    ],
+    "scale": [
+     0.302,
+     0.34,
+     0.389
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 109",
+    "position": [
+     -9.5,
+     -6.91,
+     -19.491
+    ],
+    "rotation": [
+     -0.88475,
+     -0.0611,
+     0.4619,
+     0.01143
+    ],
+    "scale": [
+     0.503,
+     0.453,
+     0.378
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 110",
+    "position": [
+     -15.001,
+     -15.554,
+     -26.524
+    ],
+    "rotation": [
+     0.93036,
+     -0.05559,
+     0.34032,
+     0.12458
+    ],
+    "scale": [
+     0.382,
+     0.383,
+     0.495
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 111",
+    "position": [
+     -23.716,
+     -18.679,
+     -13.588
+    ],
+    "rotation": [
+     0.26154,
+     -0.07867,
+     0.96008,
+     0.06043
+    ],
+    "scale": [
+     0.323,
+     0.255,
+     0.268
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 112",
+    "position": [
+     -24.502,
+     -15.305,
+     28.042
+    ],
+    "rotation": [
+     -0.61918,
+     -0.10262,
+     0.77851,
+     0.00211
+    ],
+    "scale": [
+     0.352,
+     0.358,
+     0.507
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 113",
+    "position": [
+     13.777,
+     19.238,
+     -9.084
+    ],
+    "rotation": [
+     0.96961,
+     -0.00072,
+     0.24403,
+     0.01748
+    ],
+    "scale": [
+     0.339,
+     0.36,
+     0.338
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 114",
+    "position": [
+     -17.669,
+     -13.84,
+     22.375
+    ],
+    "rotation": [
+     0.52307,
+     -0.02512,
+     0.84988,
+     0.05893
+    ],
+    "scale": [
+     0.39,
+     0.348,
+     0.284
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 115",
+    "position": [
+     0.246,
+     -1.357,
+     -17.064
+    ],
+    "rotation": [
+     0.73841,
+     0.03734,
+     0.66933,
+     -0.07311
+    ],
+    "scale": [
+     0.184,
+     0.185,
+     0.192
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 116",
+    "position": [
+     -16.011,
+     -15.621,
+     -19.395
+    ],
+    "rotation": [
+     0.18346,
+     -0.07749,
+     0.97974,
+     0.02117
+    ],
+    "scale": [
+     0.355,
+     0.306,
+     0.264
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 117",
+    "position": [
+     -25.57,
+     -18.992,
+     -4.744
+    ],
+    "rotation": [
+     -0.18365,
+     -0.06403,
+     0.98089,
+     -0.00401
+    ],
+    "scale": [
+     0.32,
+     0.243,
+     0.263
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 118",
+    "position": [
+     -22.067,
+     -16.894,
+     -9.749
+    ],
+    "rotation": [
+     0.04163,
+     0.03285,
+     0.99846,
+     0.01629
+    ],
+    "scale": [
+     0.39,
+     0.483,
+     0.512
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 119",
+    "position": [
+     -22.185,
+     -16.37,
+     20.888
+    ],
+    "rotation": [
+     -0.46473,
+     -0.03421,
+     0.88479,
+     -0.0015
+    ],
+    "scale": [
+     0.476,
+     0.415,
+     0.513
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 120",
+    "position": [
+     -7.288,
+     -2.146,
+     -14.547
+    ],
+    "rotation": [
+     0.98435,
+     -0.03316,
+     0.16328,
+     0.05737
+    ],
+    "scale": [
+     0.377,
+     0.362,
+     0.324
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 121",
+    "position": [
+     -25.501,
+     -15.816,
+     6.973
+    ],
+    "rotation": [
+     0.19472,
+     -0.10991,
+     0.97344,
+     0.04925
+    ],
+    "scale": [
+     0.151,
+     0.181,
+     0.154
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 122",
+    "position": [
+     -14.548,
+     -15.626,
+     -34.786
+    ],
+    "rotation": [
+     0.44031,
+     -0.00549,
+     0.89511,
+     0.06984
+    ],
+    "scale": [
+     0.16,
+     0.157,
+     0.165
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 123",
+    "position": [
+     -6.779,
+     -2.67,
+     -16.552
+    ],
+    "rotation": [
+     -0.98039,
+     -0.01491,
+     0.19546,
+     0.0203
+    ],
+    "scale": [
+     0.299,
+     0.293,
+     0.258
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
+    "name": "Abbey Cliffs West 124",
+    "position": [
+     -21.507,
+     -13.77,
+     2.919
+    ],
+    "rotation": [
+     0.83701,
+     0.03428,
+     0.53748,
+     0.09669
+    ],
+    "scale": [
+     0.37,
+     0.33,
+     0.404
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
+    "name": "Abbey Cliffs West 125",
+    "position": [
+     -25.09,
+     -17.641,
+     -2.713
+    ],
+    "rotation": [
+     0.54894,
+     0.0317,
+     0.83335,
+     -0.05652
+    ],
+    "scale": [
+     0.4,
+     0.389,
+     0.467
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -23.001,
+     -15.975,
+     12.612
+    ],
+    "rotation": [
+     0.60064,
+     -0.035,
+     0.78823,
+     0.12926
+    ],
+    "scale": [
+     0.13,
+     0.13,
+     0.13
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -23.797,
+     -16.591,
+     13.015
+    ],
+    "rotation": [
+     -0.88551,
+     -0.04061,
+     0.46249,
+     -0.01788
+    ],
+    "scale": [
+     0.105,
+     0.105,
+     0.105
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -27.533,
+     -17.359,
+     -1.116
+    ],
+    "rotation": [
+     -0.98469,
+     0.01746,
+     0.12519,
+     -0.12006
+    ],
+    "scale": [
+     0.117,
+     0.117,
+     0.117
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -25.703,
+     -16.784,
+     10.74
+    ],
+    "rotation": [
+     -0.20992,
+     0.04826,
+     0.9762,
+     -0.02543
+    ],
+    "scale": [
+     0.155,
+     0.155,
+     0.155
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -24.339,
+     -16.611,
+     12.225
+    ],
+    "rotation": [
+     -0.33532,
+     0.11325,
+     0.93438,
+     -0.04089
+    ],
+    "scale": [
+     0.104,
+     0.104,
+     0.104
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -27.5,
+     -16.724,
+     4.656
+    ],
+    "rotation": [
+     -0.47156,
+     -0.03634,
+     0.87993,
+     -0.04513
+    ],
+    "scale": [
+     0.177,
+     0.177,
+     0.177
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -27.39,
+     -17.284,
+     -1.283
+    ],
+    "rotation": [
+     0.61851,
+     0.09972,
+     0.77834,
+     -0.04111
+    ],
+    "scale": [
+     0.136,
+     0.136,
+     0.136
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -26.018,
+     -17.14,
+     12.039
+    ],
+    "rotation": [
+     -0.96698,
+     -0.10546,
+     0.22144,
+     -0.06928
+    ],
+    "scale": [
+     0.11,
+     0.11,
+     0.11
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -27.459,
+     -16.067,
+     8.018
+    ],
+    "rotation": [
+     0.99672,
+     -0.00154,
+     0.04663,
+     -0.06613
+    ],
+    "scale": [
+     0.098,
+     0.098,
+     0.098
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -23.689,
+     -14.98,
+     9.0
+    ],
+    "rotation": [
+     -0.98351,
+     0.086,
+     0.02877,
+     0.15647
+    ],
+    "scale": [
+     0.365,
+     0.365,
+     0.365
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -28.052,
+     -16.049,
+     7.681
+    ],
+    "rotation": [
+     0.09252,
+     0.00879,
+     0.99567,
+     0.00123
+    ],
+    "scale": [
+     0.106,
+     0.106,
+     0.106
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -17.757,
+     -16.187,
+     -18.071
+    ],
+    "rotation": [
+     -0.65204,
+     0.06913,
+     0.74857,
+     0.0985
+    ],
+    "scale": [
+     0.13,
+     0.13,
+     0.13
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -24.694,
+     -16.371,
+     11.119
+    ],
+    "rotation": [
+     -0.85646,
+     0.17244,
+     0.48182,
+     0.06772
+    ],
+    "scale": [
+     0.189,
+     0.189,
+     0.189
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -22.249,
+     -14.468,
+     10.046
+    ],
+    "rotation": [
+     -0.57919,
+     -0.09239,
+     0.80992,
+     -0.0057
+    ],
+    "scale": [
+     0.381,
+     0.381,
+     0.381
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -25.769,
+     -16.008,
+     8.484
+    ],
+    "rotation": [
+     -0.982,
+     0.06917,
+     0.03355,
+     0.17253
+    ],
+    "scale": [
+     0.213,
+     0.213,
+     0.213
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -27.507,
+     -16.889,
+     10.88
+    ],
+    "rotation": [
+     -0.98523,
+     0.13402,
+     0.06059,
+     0.08764
+    ],
+    "scale": [
+     0.101,
+     0.101,
+     0.101
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -24.459,
+     -16.296,
+     11.244
+    ],
+    "rotation": [
+     0.81048,
+     0.01566,
+     0.55391,
+     0.18993
+    ],
+    "scale": [
+     0.124,
+     0.124,
+     0.124
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -27.172,
+     -17.148,
+     0.108
+    ],
+    "rotation": [
+     -0.04345,
+     -0.06717,
+     0.9965,
+     -0.02444
+    ],
+    "scale": [
+     0.227,
+     0.227,
+     0.227
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -22.642,
+     -14.683,
+     9.892
+    ],
+    "rotation": [
+     -0.48307,
+     -0.0732,
+     0.87251,
+     0.00318
+    ],
+    "scale": [
+     0.259,
+     0.259,
+     0.259
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -27.801,
+     -17.023,
+     11.533
+    ],
+    "rotation": [
+     -0.12196,
+     -0.0664,
+     0.98636,
+     0.08841
+    ],
+    "scale": [
+     0.101,
+     0.101,
+     0.101
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -27.925,
+     -17.174,
+     4.056
+    ],
+    "rotation": [
+     0.75537,
+     0.16361,
+     0.63249,
+     -0.05111
+    ],
+    "scale": [
+     0.121,
+     0.121,
+     0.121
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -26.251,
+     -17.456,
+     -3.035
+    ],
+    "rotation": [
+     -0.47823,
+     -0.08089,
+     0.86954,
+     -0.09303
+    ],
+    "scale": [
+     0.205,
+     0.205,
+     0.205
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -23.758,
+     -15.572,
+     10.461
+    ],
+    "rotation": [
+     0.66748,
+     0.02879,
+     0.73304,
+     -0.12763
+    ],
+    "scale": [
+     0.195,
+     0.195,
+     0.195
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -22.459,
+     -15.274,
+     11.84
+    ],
+    "rotation": [
+     -0.99049,
+     -0.08287,
+     0.00114,
+     -0.1098
+    ],
+    "scale": [
+     0.332,
+     0.332,
+     0.332
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -25.47,
+     -16.169,
+     9.112
+    ],
+    "rotation": [
+     0.82203,
+     0.02115,
+     0.54469,
+     -0.16471
+    ],
+    "scale": [
+     0.111,
+     0.111,
+     0.111
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -21.801,
+     -17.023,
+     16.429
+    ],
+    "rotation": [
+     0.59891,
+     -0.08558,
+     0.78877,
+     0.10872
+    ],
+    "scale": [
+     0.098,
+     0.098,
+     0.098
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -23.142,
+     -17.241,
+     16.694
+    ],
+    "rotation": [
+     -0.96692,
+     -0.05795,
+     0.17206,
+     -0.17915
+    ],
+    "scale": [
+     0.099,
+     0.099,
+     0.099
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
+    "name": "Tree_Bush_01",
+    "position": [
+     -12.75,
+     -5.176,
+     12.0
+    ],
+    "rotation": [
+     -0.44683,
+     0.0,
+     0.89462,
+     0.0
+    ],
+    "scale": [
+     1.167,
+     1.167,
+     1.167
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
+    "name": "Tree_Bush_01",
+    "position": [
+     -7.5,
+     6.287,
+     1.5
+    ],
+    "rotation": [
+     -0.99415,
+     0.0,
+     0.10799,
+     0.0
+    ],
+    "scale": [
+     1.314,
+     1.314,
+     1.314
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Trees/Tree_01.hmsh",
+    "name": "Tree_01",
+    "position": [
+     -16.25,
+     -2.745,
+     -10.25
+    ],
+    "rotation": [
+     -0.82307,
+     0.0,
+     0.56793,
+     0.0
+    ],
+    "scale": [
+     1.312,
+     1.312,
+     1.312
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
+    "name": "Tree_Bush_01",
+    "position": [
+     6.0,
+     20.019,
+     -1.25
+    ],
+    "rotation": [
+     -0.58679,
+     0.0,
+     0.80974,
+     0.0
+    ],
+    "scale": [
+     1.003,
+     1.003,
+     1.003
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Trees/Tree_01.hmsh",
+    "name": "Tree_01",
+    "position": [
+     3.0,
+     18.425,
+     -6.0
+    ],
+    "rotation": [
+     -0.97303,
+     0.0,
+     0.23069,
+     0.0
+    ],
+    "scale": [
+     1.534,
+     1.534,
+     1.534
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     -15.5,
+     -2.845,
+     6.75
+    ],
+    "rotation": [
+     -0.16329,
+     0.0,
+     0.98658,
+     0.0
+    ],
+    "scale": [
+     0.994,
+     0.994,
+     0.994
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02",
+    "position": [
+     -5.25,
+     4.776,
+     -9.25
+    ],
+    "rotation": [
+     0.26896,
+     0.0,
+     0.96315,
+     0.0
+    ],
+    "scale": [
+     1.371,
+     1.371,
+     1.371
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02",
+    "position": [
+     -7.0,
+     7.937,
+     -6.25
+    ],
+    "rotation": [
+     -0.74776,
+     0.0,
+     0.66397,
+     0.0
+    ],
+    "scale": [
+     0.872,
+     0.872,
+     0.872
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     -13.5,
+     -2.882,
+     5.5
+    ],
+    "rotation": [
+     -0.99956,
+     0.0,
+     0.02958,
+     0.0
+    ],
+    "scale": [
+     0.959,
+     0.959,
+     0.959
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     -9.5,
+     4.283,
+     -12.25
+    ],
+    "rotation": [
+     -0.80848,
+     0.0,
+     0.58852,
+     0.0
+    ],
+    "scale": [
+     1.295,
+     1.295,
+     1.295
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02",
+    "position": [
+     -18.0,
+     -3.189,
+     6.0
+    ],
+    "rotation": [
+     0.97129,
+     0.0,
+     0.23789,
+     0.0
+    ],
+    "scale": [
+     1.395,
+     1.395,
+     1.395
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02",
+    "position": [
+     -13.5,
+     0.895,
+     0.5
+    ],
+    "rotation": [
+     -0.93297,
+     0.0,
+     0.35996,
+     0.0
+    ],
+    "scale": [
+     1.118,
+     1.118,
+     1.118
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     -0.5,
+     15.586,
+     3.0
+    ],
+    "rotation": [
+     -0.92187,
+     0.0,
+     0.38751,
+     0.0
+    ],
+    "scale": [
+     1.315,
+     1.315,
+     1.315
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     -20.0,
+     -11.067,
+     8.5
+    ],
+    "rotation": [
+     -0.789,
+     0.0,
+     0.61439,
+     0.0
+    ],
+    "scale": [
+     1.239,
+     1.239,
+     1.239
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02",
+    "position": [
+     -7.0,
+     5.469,
+     -11.75
+    ],
+    "rotation": [
+     -0.92908,
+     0.0,
+     0.36988,
+     0.0
+    ],
+    "scale": [
+     1.087,
+     1.087,
+     1.087
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02",
+    "position": [
+     -19.75,
+     -12.41,
+     11.5
+    ],
+    "rotation": [
+     0.36832,
+     0.0,
+     0.9297,
+     0.0
+    ],
+    "scale": [
+     1.295,
+     1.295,
+     1.295
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     -15.0,
+     -12.584,
+     -17.0
+    ],
+    "rotation": [
+     0.23956,
+     0.0,
+     0.97088,
+     0.0
+    ],
+    "scale": [
+     1.132,
+     1.132,
+     1.132
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02",
+    "position": [
+     -5.25,
+     11.496,
+     -2.25
+    ],
+    "rotation": [
+     -0.18476,
+     0.0,
+     0.98278,
+     0.0
+    ],
+    "scale": [
+     1.266,
+     1.266,
+     1.266
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01",
+    "position": [
+     -16.25,
+     -2.853,
+     8.25
+    ],
+    "rotation": [
+     0.70484,
+     0.0,
+     0.70937,
+     0.0
+    ],
+    "scale": [
+     0.874,
+     0.874,
+     0.874
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -17.5,
+     -2.914,
+     7.5
+    ],
+    "rotation": [
+     -0.37716,
+     0.0,
+     0.92615,
+     0.0
+    ],
+    "scale": [
+     0.825,
+     0.825,
+     0.825
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -15.5,
+     -5.588,
+     11.25
+    ],
+    "rotation": [
+     -0.46614,
+     0.0,
+     0.88471,
+     0.0
+    ],
+    "scale": [
+     0.857,
+     0.857,
+     0.857
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -23.0,
+     -12.733,
+     6.25
+    ],
+    "rotation": [
+     -0.22493,
+     0.0,
+     0.97438,
+     0.0
+    ],
+    "scale": [
+     0.753,
+     0.753,
+     0.753
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01",
+    "position": [
+     -15.0,
+     0.942,
+     1.25
+    ],
+    "rotation": [
+     -0.61568,
+     0.0,
+     0.788,
+     0.0
+    ],
+    "scale": [
+     1.002,
+     1.002,
+     1.002
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -22.0,
+     -12.754,
+     7.0
+    ],
+    "rotation": [
+     0.99996,
+     0.0,
+     0.00923,
+     0.0
+    ],
+    "scale": [
+     1.119,
+     1.119,
+     1.119
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -14.75,
+     -5.162,
+     -13.25
+    ],
+    "rotation": [
+     0.15487,
+     0.0,
+     0.98794,
+     0.0
+    ],
+    "scale": [
+     0.731,
+     0.731,
+     0.731
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -22.0,
+     -12.645,
+     5.5
+    ],
+    "rotation": [
+     -0.14208,
+     0.0,
+     0.98986,
+     0.0
+    ],
+    "scale": [
+     0.734,
+     0.734,
+     0.734
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01",
+    "position": [
+     -13.75,
+     -12.741,
+     -18.0
+    ],
+    "rotation": [
+     -0.14593,
+     0.0,
+     0.9893,
+     0.0
+    ],
+    "scale": [
+     0.97,
+     0.97,
+     0.97
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -21.25,
+     -12.143,
+     -6.75
+    ],
+    "rotation": [
+     0.91586,
+     0.0,
+     0.40151,
+     0.0
+    ],
+    "scale": [
+     0.967,
+     0.967,
+     0.967
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     8.5,
+     18.737,
+     -6.0
+    ],
+    "rotation": [
+     0.07906,
+     0.0,
+     0.99687,
+     0.0
+    ],
+    "scale": [
+     0.892,
+     0.892,
+     0.892
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01",
+    "position": [
+     -1.0,
+     16.904,
+     -5.25
+    ],
+    "rotation": [
+     0.84501,
+     0.0,
+     0.53474,
+     0.0
+    ],
+    "scale": [
+     0.699,
+     0.699,
+     0.699
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -1.25,
+     14.837,
+     1.25
+    ],
+    "rotation": [
+     0.91413,
+     0.0,
+     0.40543,
+     0.0
+    ],
+    "scale": [
+     0.989,
+     0.989,
+     0.989
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -8.75,
+     7.689,
+     -6.25
+    ],
+    "rotation": [
+     -0.83304,
+     0.0,
+     0.55321,
+     0.0
+    ],
+    "scale": [
+     0.939,
+     0.939,
+     0.939
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01",
+    "position": [
+     -22.0,
+     -12.848,
+     8.25
+    ],
+    "rotation": [
+     -0.7783,
+     0.0,
+     0.62789,
+     0.0
+    ],
+    "scale": [
+     1.072,
+     1.072,
+     1.072
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -8.75,
+     5.452,
+     -1.0
+    ],
+    "rotation": [
+     -0.01021,
+     0.0,
+     0.99995,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     0.25,
+     17.305,
+     -5.75
+    ],
+    "rotation": [
+     0.97983,
+     0.0,
+     0.19985,
+     0.0
+    ],
+    "scale": [
+     0.798,
+     0.798,
+     0.798
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -16.5,
+     -3.075,
+     5.75
+    ],
+    "rotation": [
+     0.54734,
+     0.0,
+     0.83691,
+     0.0
+    ],
+    "scale": [
+     1.222,
+     1.222,
+     1.222
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -14.0,
+     -2.892,
+     6.75
+    ],
+    "rotation": [
+     0.69299,
+     0.0,
+     0.72095,
+     0.0
+    ],
+    "scale": [
+     0.852,
+     0.852,
+     0.852
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -15.0,
+     -3.621,
+     -8.25
+    ],
+    "rotation": [
+     0.76638,
+     0.0,
+     0.64239,
+     0.0
+    ],
+    "scale": [
+     1.213,
+     1.213,
+     1.213
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -15.25,
+     -5.017,
+     12.75
+    ],
+    "rotation": [
+     0.0816,
+     0.0,
+     0.99667,
+     0.0
+    ],
+    "scale": [
+     0.923,
+     0.923,
+     0.923
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -16.0,
+     -2.809,
+     5.5
+    ],
+    "rotation": [
+     0.99372,
+     0.0,
+     0.11193,
+     0.0
+    ],
+    "scale": [
+     0.87,
+     0.87,
+     0.87
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -12.5,
+     0.726,
+     -0.5
+    ],
+    "rotation": [
+     0.99727,
+     0.0,
+     0.07379,
+     0.0
+    ],
+    "scale": [
+     0.994,
+     0.994,
+     0.994
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -13.25,
+     -2.857,
+     4.0
+    ],
+    "rotation": [
+     0.1155,
+     0.0,
+     0.99331,
+     0.0
+    ],
+    "scale": [
+     1.086,
+     1.086,
+     1.086
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     0.5,
+     15.013,
+     2.25
+    ],
+    "rotation": [
+     0.07949,
+     0.0,
+     0.99684,
+     0.0
+    ],
+    "scale": [
+     1.026,
+     1.026,
+     1.026
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -15.0,
+     -2.829,
+     5.25
+    ],
+    "rotation": [
+     -0.75823,
+     0.0,
+     0.65198,
+     0.0
+    ],
+    "scale": [
+     1.003,
+     1.003,
+     1.003
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -7.75,
+     5.611,
+     -1.0
+    ],
+    "rotation": [
+     0.28838,
+     0.0,
+     0.95752,
+     0.0
+    ],
+    "scale": [
+     0.94,
+     0.94,
+     0.94
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -22.75,
+     -12.787,
+     7.75
+    ],
+    "rotation": [
+     0.31323,
+     0.0,
+     0.94968,
+     0.0
+    ],
+    "scale": [
+     1.057,
+     1.057,
+     1.057
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -0.5,
+     15.025,
+     1.75
+    ],
+    "rotation": [
+     0.99336,
+     0.0,
+     0.11507,
+     0.0
+    ],
+    "scale": [
+     1.158,
+     1.158,
+     1.158
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -13.25,
+     0.508,
+     -0.75
+    ],
+    "rotation": [
+     0.41206,
+     0.0,
+     0.91116,
+     0.0
+    ],
+    "scale": [
+     1.041,
+     1.041,
+     1.041
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     -10.74,
+     3.797,
+     -12.569
+    ],
+    "rotation": [
+     0.14,
+     0.0,
+     0.99015,
+     0.0
+    ],
+    "scale": [
+     0.554,
+     0.554,
+     0.554
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     -2.472,
+     11.89,
+     -8.365
+    ],
+    "rotation": [
+     0.23781,
+     0.0,
+     0.97131,
+     0.0
+    ],
+    "scale": [
+     0.748,
+     0.748,
+     0.748
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     -9.74,
+     4.187,
+     6.819
+    ],
+    "rotation": [
+     0.13994,
+     0.0,
+     -0.99016,
+     0.0
+    ],
+    "scale": [
+     0.776,
+     0.776,
+     0.776
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     -20.746,
+     -6.141,
+     2.046
+    ],
+    "rotation": [
+     0.09334,
+     0.0,
+     -0.99563,
+     0.0
+    ],
+    "scale": [
+     0.732,
+     0.732,
+     0.732
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
+    "name": "SM_Vines_Large_01",
+    "position": [
+     -2.482,
+     13.144,
+     6.344
+    ],
+    "rotation": [
+     0.19159,
+     0.0,
+     -0.98147,
+     0.0
+    ],
+    "scale": [
+     0.685,
+     0.685,
+     0.685
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
+    "name": "SM_Vines_Large_01",
+    "position": [
+     1.316,
+     14.954,
+     -9.419
+    ],
+    "rotation": [
+     0.36237,
+     0.0,
+     0.93203,
+     0.0
+    ],
+    "scale": [
+     0.831,
+     0.831,
+     0.831
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
+    "name": "SM_Vines_Large_01",
+    "position": [
+     -12.482,
+     2.523,
+     -9.592
+    ],
+    "rotation": [
+     0.18721,
+     0.0,
+     0.98232,
+     0.0
+    ],
+    "scale": [
+     0.541,
+     0.541,
+     0.541
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     -6.713,
+     3.938,
+     9.38
+    ],
+    "rotation": [
+     0.27033,
+     0.0,
+     -0.96277,
+     0.0
+    ],
+    "scale": [
+     0.795,
+     0.795,
+     0.795
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     -17.72,
+     -6.726,
+     10.119
+    ],
+    "rotation": [
+     0.24484,
+     0.0,
+     -0.96956,
+     0.0
+    ],
+    "scale": [
+     0.755,
+     0.755,
+     0.755
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     -4.0,
+     10.301,
+     1.762
+    ],
+    "rotation": [
+     0.02473,
+     0.0,
+     -0.99969,
+     0.0
+    ],
+    "scale": [
+     0.606,
+     0.606,
+     0.606
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
+    "name": "SM_Vines_Tall_01",
+    "position": [
+     -20.493,
+     -2.688,
+     -4.311
+    ],
+    "rotation": [
+     0.12223,
+     0.0,
+     0.9925,
+     0.0
+    ],
+    "scale": [
+     0.738,
+     0.738,
+     0.738
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -8.687,
+     -5.511,
+     -30.351
+    ],
+    "rotation": [
+     -0.58882,
+     0.02144,
+     0.80687,
+     0.04235
+    ],
+    "scale": [
+     0.106,
+     0.106,
+     0.106
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -9.549,
+     -6.458,
+     -29.708
+    ],
+    "rotation": [
+     0.79301,
+     0.00953,
+     0.60911,
+     -0.00505
+    ],
+    "scale": [
+     0.086,
+     0.086,
+     0.086
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -27.985,
+     -15.91,
+     27.914
+    ],
+    "rotation": [
+     -0.90818,
+     0.05471,
+     0.3858,
+     0.15288
+    ],
+    "scale": [
+     0.091,
+     0.091,
+     0.091
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -9.439,
+     -5.37,
+     -25.219
+    ],
+    "rotation": [
+     -0.81839,
+     -0.03166,
+     0.56821,
+     -0.07982
+    ],
+    "scale": [
+     0.186,
+     0.186,
+     0.186
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -27.796,
+     -15.932,
+     29.046
+    ],
+    "rotation": [
+     -0.68698,
+     -0.03629,
+     0.72504,
+     -0.03266
+    ],
+    "scale": [
+     0.117,
+     0.117,
+     0.117
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     11.31,
+     24.613,
+     7.289
+    ],
+    "rotation": [
+     0.9991,
+     -0.00323,
+     0.04105,
+     -0.01028
+    ],
+    "scale": [
+     0.079,
+     0.079,
+     0.079
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -16.305,
+     -15.41,
+     -31.287
+    ],
+    "rotation": [
+     -0.96957,
+     0.00931,
+     0.2291,
+     0.08584
+    ],
+    "scale": [
+     0.079,
+     0.079,
+     0.079
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     15.271,
+     24.781,
+     11.144
+    ],
+    "rotation": [
+     0.74764,
+     6e-05,
+     0.65921,
+     0.0805
+    ],
+    "scale": [
+     0.175,
+     0.175,
+     0.175
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -8.14,
+     -5.08,
+     -28.853
+    ],
+    "rotation": [
+     -0.06629,
+     0.03148,
+     0.9971,
+     0.02019
+    ],
+    "scale": [
+     0.178,
+     0.178,
+     0.178
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -20.666,
+     -17.631,
+     -19.699
+    ],
+    "rotation": [
+     0.97418,
+     0.04951,
+     0.18816,
+     -0.11451
+    ],
+    "scale": [
+     0.085,
+     0.085,
+     0.085
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -9.145,
+     -5.949,
+     -30.779
+    ],
+    "rotation": [
+     -0.88195,
+     0.0014,
+     0.47104,
+     0.01698
+    ],
+    "scale": [
+     0.114,
+     0.114,
+     0.114
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -9.865,
+     -5.583,
+     -22.724
+    ],
+    "rotation": [
+     0.41308,
+     -0.14247,
+     0.89863,
+     0.03921
+    ],
+    "scale": [
+     0.189,
+     0.189,
+     0.189
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -8.802,
+     -3.219,
+     -22.254
+    ],
+    "rotation": [
+     -0.85295,
+     0.01923,
+     0.51903,
+     0.05205
+    ],
+    "scale": [
+     0.255,
+     0.255,
+     0.255
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     2.914,
+     11.222,
+     28.392
+    ],
+    "rotation": [
+     0.48934,
+     -0.04915,
+     0.87071,
+     9e-05
+    ],
+    "scale": [
+     0.133,
+     0.133,
+     0.133
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     3.718,
+     12.46,
+     30.317
+    ],
+    "rotation": [
+     0.92332,
+     -0.11334,
+     0.35766,
+     0.08196
+    ],
+    "scale": [
+     0.255,
+     0.255,
+     0.255
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     12.277,
+     19.73,
+     21.276
+    ],
+    "rotation": [
+     0.29629,
+     0.02364,
+     0.95462,
+     -0.01856
+    ],
+    "scale": [
+     0.205,
+     0.205,
+     0.205
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -15.024,
+     -14.833,
+     -28.527
+    ],
+    "rotation": [
+     0.49891,
+     -0.09628,
+     0.85987,
+     0.04945
+    ],
+    "scale": [
+     0.336,
+     0.336,
+     0.336
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     15.361,
+     24.561,
+     11.671
+    ],
+    "rotation": [
+     0.39013,
+     -0.05158,
+     0.90942,
+     0.13451
+    ],
+    "scale": [
+     0.095,
+     0.095,
+     0.095
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -26.933,
+     -15.642,
+     26.842
+    ],
+    "rotation": [
+     -0.99994,
+     -0.00087,
+     0.00908,
+     0.00542
+    ],
+    "scale": [
+     0.14,
+     0.14,
+     0.14
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     11.106,
+     24.429,
+     6.486
+    ],
+    "rotation": [
+     -0.41141,
+     0.18654,
+     0.8915,
+     0.03416
+    ],
+    "scale": [
+     0.094,
+     0.094,
+     0.094
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -9.246,
+     -3.617,
+     -19.656
+    ],
+    "rotation": [
+     0.86818,
+     -0.01038,
+     0.49601,
+     0.01172
+    ],
+    "scale": [
+     0.366,
+     0.366,
+     0.366
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     15.547,
+     25.046,
+     11.007
+    ],
+    "rotation": [
+     0.81743,
+     -0.02391,
+     0.56435,
+     -0.11294
+    ],
+    "scale": [
+     0.244,
+     0.244,
+     0.244
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     -27.596,
+     -16.039,
+     30.828
+    ],
+    "rotation": [
+     0.20368,
+     -0.13467,
+     0.96796,
+     0.05852
+    ],
+    "scale": [
+     0.082,
+     0.082,
+     0.082
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -8.055,
+     -3.359,
+     -23.135
+    ],
+    "rotation": [
+     -0.34527,
+     0.07048,
+     0.93465,
+     0.04748
+    ],
+    "scale": [
+     0.228,
+     0.228,
+     0.228
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "name": "SM_RockLarge_01",
+    "position": [
+     3.488,
+     11.629,
+     28.232
+    ],
+    "rotation": [
+     0.015,
+     0.15367,
+     0.98496,
+     0.07755
+    ],
+    "scale": [
+     0.36,
+     0.36,
+     0.36
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "name": "SM_RockLarge_02",
+    "position": [
+     -9.592,
+     -5.39,
+     -24.224
+    ],
+    "rotation": [
+     -0.92255,
+     -0.02585,
+     0.35051,
+     -0.15932
+    ],
+    "scale": [
+     0.147,
+     0.147,
+     0.147
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Trees/Tree_01.hmsh",
+    "name": "Tree_01",
+    "position": [
+     -10.5,
+     1.564,
+     30.5
+    ],
+    "rotation": [
+     -0.6569,
+     0.0,
+     0.75398,
+     0.0
+    ],
+    "scale": [
+     1.101,
+     1.101,
+     1.101
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
+    "name": "Tree_Bush_01",
+    "position": [
+     0.5,
+     11.562,
+     21.5
+    ],
+    "rotation": [
+     0.88881,
+     0.0,
+     0.45828,
+     0.0
+    ],
+    "scale": [
+     1.25,
+     1.25,
+     1.25
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
+    "name": "Tree_Bush_01",
+    "position": [
+     7.0,
+     24.062,
+     5.5
+    ],
+    "rotation": [
+     0.75062,
+     0.0,
+     0.66073,
+     0.0
+    ],
+    "scale": [
+     1.093,
+     1.093,
+     1.093
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     -11.0,
+     -1.981,
+     22.0
+    ],
+    "rotation": [
+     0.86261,
+     0.0,
+     0.50587,
+     0.0
+    ],
+    "scale": [
+     0.946,
+     0.946,
+     0.946
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     1.0,
+     13.329,
+     13.5
+    ],
+    "rotation": [
+     0.006,
+     0.0,
+     0.99998,
+     0.0
+    ],
+    "scale": [
+     1.278,
+     1.278,
+     1.278
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02",
+    "position": [
+     -19.5,
+     -13.274,
+     20.5
+    ],
+    "rotation": [
+     0.54003,
+     0.0,
+     0.84164,
+     0.0
+    ],
+    "scale": [
+     1.13,
+     1.13,
+     1.13
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     11.5,
+     25.067,
+     -0.5
+    ],
+    "rotation": [
+     0.94348,
+     0.0,
+     0.33142,
+     0.0
+    ],
+    "scale": [
+     1.035,
+     1.035,
+     1.035
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     -17.5,
+     -13.367,
+     19.5
+    ],
+    "rotation": [
+     0.24067,
+     0.0,
+     0.97061,
+     0.0
+    ],
+    "scale": [
+     1.001,
+     1.001,
+     1.001
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02",
+    "position": [
+     -12.0,
+     -4.885,
+     -26.0
+    ],
+    "rotation": [
+     0.99854,
+     0.0,
+     0.05404,
+     0.0
+    ],
+    "scale": [
+     1.038,
+     1.038,
+     1.038
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     1.0,
+     12.999,
+     15.5
+    ],
+    "rotation": [
+     -0.74963,
+     0.0,
+     0.66185,
+     0.0
+    ],
+    "scale": [
+     1.159,
+     1.159,
+     1.159
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01",
+    "position": [
+     0.5,
+     12.811,
+     30.5
+    ],
+    "rotation": [
+     0.99727,
+     0.0,
+     0.07389,
+     0.0
+    ],
+    "scale": [
+     1.217,
+     1.217,
+     1.217
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -12.0,
+     -4.435,
+     -20.0
+    ],
+    "rotation": [
+     0.38269,
+     0.0,
+     0.92388,
+     0.0
+    ],
+    "scale": [
+     0.763,
+     0.763,
+     0.763
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -12.0,
+     -4.372,
+     -21.5
+    ],
+    "rotation": [
+     -0.90187,
+     0.0,
+     0.43201,
+     0.0
+    ],
+    "scale": [
+     0.995,
+     0.995,
+     0.995
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -12.0,
+     -1.647,
+     20.5
+    ],
+    "rotation": [
+     -0.89792,
+     0.0,
+     0.44016,
+     0.0
+    ],
+    "scale": [
+     0.97,
+     0.97,
+     0.97
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01",
+    "position": [
+     -7.0,
+     6.909,
+     3.0
+    ],
+    "rotation": [
+     -0.96341,
+     0.0,
+     0.26804,
+     0.0
+    ],
+    "scale": [
+     0.794,
+     0.794,
+     0.794
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -0.5,
+     12.97,
+     12.0
+    ],
+    "rotation": [
+     0.57397,
+     0.0,
+     0.81888,
+     0.0
+    ],
+    "scale": [
+     1.013,
+     1.013,
+     1.013
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01",
+    "position": [
+     -14.0,
+     0.807,
+     31.5
+    ],
+    "rotation": [
+     0.04774,
+     0.0,
+     0.99886,
+     0.0
+    ],
+    "scale": [
+     0.93,
+     0.93,
+     0.93
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01",
+    "position": [
+     -2.0,
+     9.911,
+     -12.0
+    ],
+    "rotation": [
+     0.01416,
+     0.0,
+     0.9999,
+     0.0
+    ],
+    "scale": [
+     0.891,
+     0.891,
+     0.891
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     -19.5,
+     -7.785,
+     26.0
+    ],
+    "rotation": [
+     0.57059,
+     0.0,
+     0.82123,
+     0.0
+    ],
+    "scale": [
+     0.829,
+     0.829,
+     0.829
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     16.0,
+     26.059,
+     15.5
+    ],
+    "rotation": [
+     -0.9859,
+     0.0,
+     0.16731,
+     0.0
+    ],
+    "scale": [
+     1.018,
+     1.018,
+     1.018
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02",
+    "position": [
+     15.0,
+     26.06,
+     17.0
+    ],
+    "rotation": [
+     0.79946,
+     0.0,
+     0.60072,
+     0.0
+    ],
+    "scale": [
+     0.824,
+     0.824,
+     0.824
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     4.5,
+     23.195,
+     5.5
+    ],
+    "rotation": [
+     -0.77066,
+     0.0,
+     0.63725,
+     0.0
+    ],
+    "scale": [
+     1.137,
+     1.137,
+     1.137
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     2.0,
+     13.459,
+     14.5
+    ],
+    "rotation": [
+     0.85168,
+     0.0,
+     0.52406,
+     0.0
+    ],
+    "scale": [
+     1.109,
+     1.109,
+     1.109
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     1.5,
+     11.933,
+     19.0
+    ],
+    "rotation": [
+     0.68119,
+     0.0,
+     0.73211,
+     0.0
+    ],
+    "scale": [
+     1.258,
+     1.258,
+     1.258
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     2.0,
+     13.784,
+     12.5
+    ],
+    "rotation": [
+     -0.9785,
+     0.0,
+     0.20625,
+     0.0
+    ],
+    "scale": [
+     1.148,
+     1.148,
+     1.148
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -15.0,
+     -2.612,
+     -11.0
+    ],
+    "rotation": [
+     -0.68948,
+     0.0,
+     0.72431,
+     0.0
+    ],
+    "scale": [
+     1.065,
+     1.065,
+     1.065
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -10.5,
+     -5.169,
+     -20.0
+    ],
+    "rotation": [
+     0.08841,
+     0.0,
+     0.99608,
+     0.0
+    ],
+    "scale": [
+     0.927,
+     0.927,
+     0.927
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     2.5,
+     14.189,
+     10.5
+    ],
+    "rotation": [
+     -0.58084,
+     0.0,
+     0.81402,
+     0.0
+    ],
+    "scale": [
+     1.081,
+     1.081,
+     1.081
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     1.0,
+     13.643,
+     10.5
+    ],
+    "rotation": [
+     0.60951,
+     0.0,
+     0.79278,
+     0.0
+    ],
+    "scale": [
+     1.149,
+     1.149,
+     1.149
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     13.0,
+     25.514,
+     8.5
+    ],
+    "rotation": [
+     -0.19238,
+     0.0,
+     0.98132,
+     0.0
+    ],
+    "scale": [
+     1.075,
+     1.075,
+     1.075
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -13.0,
+     -1.717,
+     23.0
+    ],
+    "rotation": [
+     -0.02144,
+     0.0,
+     0.99977,
+     0.0
+    ],
+    "scale": [
+     1.006,
+     1.006,
+     1.006
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     1.0,
+     13.491,
+     12.0
+    ],
+    "rotation": [
+     0.1674,
+     0.0,
+     0.98589,
+     0.0
+    ],
+    "scale": [
+     1.294,
+     1.294,
+     1.294
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -21.0,
+     -13.198,
+     21.5
+    ],
+    "rotation": [
+     -0.98494,
+     0.0,
+     0.17292,
+     0.0
+    ],
+    "scale": [
+     0.875,
+     0.875,
+     0.875
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     11.0,
+     18.886,
+     25.5
+    ],
+    "rotation": [
+     -0.35033,
+     0.0,
+     0.93663,
+     0.0
+    ],
+    "scale": [
+     0.894,
+     0.894,
+     0.894
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -10.0,
+     -5.463,
+     -29.5
+    ],
+    "rotation": [
+     0.99941,
+     0.0,
+     0.03444,
+     0.0
+    ],
+    "scale": [
+     1.104,
+     1.104,
+     1.104
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -10.0,
+     -5.546,
+     -28.0
+    ],
+    "rotation": [
+     -0.38427,
+     0.0,
+     0.92322,
+     0.0
+    ],
+    "scale": [
+     1.127,
+     1.127,
+     1.127
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     9.0,
+     19.309,
+     24.5
+    ],
+    "rotation": [
+     -0.97097,
+     0.0,
+     0.23919,
+     0.0
+    ],
+    "scale": [
+     1.101,
+     1.101,
+     1.101
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     2.0,
+     12.103,
+     18.5
+    ],
+    "rotation": [
+     -0.56602,
+     0.0,
+     0.82439,
+     0.0
+    ],
+    "scale": [
+     0.99,
+     0.99,
+     0.99
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -0.5,
+     12.878,
+     29.5
+    ],
+    "rotation": [
+     -0.53856,
+     0.0,
+     0.84259,
+     0.0
+    ],
+    "scale": [
+     1.016,
+     1.016,
+     1.016
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -11.0,
+     -5.009,
+     -29.0
+    ],
+    "rotation": [
+     0.80527,
+     0.0,
+     0.5929,
+     0.0
+    ],
+    "scale": [
+     1.151,
+     1.151,
+     1.151
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     0.5,
+     13.418,
+     11.0
+    ],
+    "rotation": [
+     -0.97206,
+     0.0,
+     0.23474,
+     0.0
+    ],
+    "scale": [
+     0.848,
+     0.848,
+     0.848
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -24.0,
+     -13.506,
+     2.0
+    ],
+    "rotation": [
+     0.61678,
+     0.0,
+     0.78714,
+     0.0
+    ],
+    "scale": [
+     1.111,
+     1.111,
+     1.111
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -12.5,
+     -1.735,
+     23.5
+    ],
+    "rotation": [
+     -0.60712,
+     0.0,
+     0.79461,
+     0.0
+    ],
+    "scale": [
+     1.285,
+     1.285,
+     1.285
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -13.0,
+     1.091,
+     31.5
+    ],
+    "rotation": [
+     -0.91344,
+     0.0,
+     0.40698,
+     0.0
+    ],
+    "scale": [
+     0.925,
+     0.925,
+     0.925
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     10.5,
+     19.316,
+     23.5
+    ],
+    "rotation": [
+     -0.8243,
+     0.0,
+     0.56615,
+     0.0
+    ],
+    "scale": [
+     0.91,
+     0.91,
+     0.91
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     10.5,
+     20.083,
+     -10.0
+    ],
+    "rotation": [
+     -0.01036,
+     0.0,
+     0.99995,
+     0.0
+    ],
+    "scale": [
+     1.318,
+     1.318,
+     1.318
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     1.5,
+     13.716,
+     11.5
+    ],
+    "rotation": [
+     -0.33386,
+     0.0,
+     0.94262,
+     0.0
+    ],
+    "scale": [
+     1.277,
+     1.277,
+     1.277
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -2.0,
+     11.214,
+     21.5
+    ],
+    "rotation": [
+     -0.61499,
+     0.0,
+     0.78854,
+     0.0
+    ],
+    "scale": [
+     0.881,
+     0.881,
+     0.881
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     3.0,
+     13.947,
+     13.0
+    ],
+    "rotation": [
+     -0.25333,
+     0.0,
+     0.96738,
+     0.0
+    ],
+    "scale": [
+     1.127,
+     1.127,
+     1.127
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     9.0,
+     24.644,
+     7.0
+    ],
+    "rotation": [
+     0.79242,
+     0.0,
+     0.60998,
+     0.0
+    ],
+    "scale": [
+     1.18,
+     1.18,
+     1.18
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     13.5,
+     25.721,
+     9.0
+    ],
+    "rotation": [
+     -0.97801,
+     0.0,
+     0.20854,
+     0.0
+    ],
+    "scale": [
+     1.099,
+     1.099,
+     1.099
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -10.5,
+     -5.201,
+     -30.0
+    ],
+    "rotation": [
+     0.98088,
+     0.0,
+     0.19461,
+     0.0
+    ],
+    "scale": [
+     1.118,
+     1.118,
+     1.118
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -11.5,
+     -4.797,
+     -28.5
+    ],
+    "rotation": [
+     0.09666,
+     0.0,
+     0.99532,
+     0.0
+    ],
+    "scale": [
+     1.266,
+     1.266,
+     1.266
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -24.5,
+     -13.401,
+     3.0
+    ],
+    "rotation": [
+     0.99469,
+     0.0,
+     0.10292,
+     0.0
+    ],
+    "scale": [
+     0.779,
+     0.779,
+     0.779
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     16.0,
+     25.958,
+     14.0
+    ],
+    "rotation": [
+     -0.99785,
+     0.0,
+     0.06555,
+     0.0
+    ],
+    "scale": [
+     0.909,
+     0.909,
+     0.909
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -20.5,
+     -7.74,
+     27.0
+    ],
+    "rotation": [
+     0.73195,
+     0.0,
+     0.68136,
+     0.0
+    ],
+    "scale": [
+     1.097,
+     1.097,
+     1.097
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     -2.0,
+     12.926,
+     27.5
+    ],
+    "rotation": [
+     -0.60399,
+     0.0,
+     0.79699,
+     0.0
+    ],
+    "scale": [
+     0.971,
+     0.971,
+     0.971
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
+    "name": "Grass_01_Static",
+    "position": [
+     14.0,
+     25.731,
+     8.5
+    ],
+    "rotation": [
+     -0.5853,
+     0.0,
+     0.81082,
+     0.0
+    ],
+    "scale": [
+     0.943,
+     0.943,
+     0.943
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     -10.749,
+     -1.129,
+     5.027
+    ],
+    "rotation": [
+     0.05378,
+     0.0,
+     -0.99855,
+     0.0
+    ],
+    "scale": [
+     0.618,
+     0.618,
+     0.618
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     11.283,
+     23.193,
+     -5.625
+    ],
+    "rotation": [
+     0.2581,
+     0.0,
+     0.96612,
+     0.0
+    ],
+    "scale": [
+     0.711,
+     0.711,
+     0.711
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     -5.247,
+     11.499,
+     -3.535
+    ],
+    "rotation": [
+     0.07095,
+     0.0,
+     0.99748,
+     0.0
+    ],
+    "scale": [
+     0.701,
+     0.701,
+     0.701
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     -12.735,
+     -0.137,
+     26.415
+    ],
+    "rotation": [
+     0.17263,
+     0.0,
+     0.98499,
+     0.0
+    ],
+    "scale": [
+     0.68,
+     0.68,
+     0.68
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
+    "name": "SM_Vines_Tall_01",
+    "position": [
+     -1.744,
+     10.452,
+     17.447
+    ],
+    "rotation": [
+     0.10616,
+     0.0,
+     0.99435,
+     0.0
+    ],
+    "scale": [
+     0.633,
+     0.633,
+     0.633
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
+    "name": "SM_Vines_Large_01",
+    "position": [
+     0.385,
+     8.419,
+     -15.722
+    ],
+    "rotation": [
+     0.52018,
+     0.0,
+     0.85406,
+     0.0
+    ],
+    "scale": [
+     0.56,
+     0.56,
+     0.56
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     11.765,
+     23.947,
+     13.585
+    ],
+    "rotation": [
+     0.17158,
+     0.0,
+     -0.98517,
+     0.0
+    ],
+    "scale": [
+     0.762,
+     0.762,
+     0.762
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
+    "name": "SM_Vines_Tall_01",
+    "position": [
+     -11.744,
+     4.193,
+     -1.445
+    ],
+    "rotation": [
+     0.11131,
+     0.0,
+     -0.99379,
+     0.0
+    ],
+    "scale": [
+     0.835,
+     0.835,
+     0.835
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     6.759,
+     19.906,
+     13.065
+    ],
+    "rotation": [
+     0.1316,
+     0.0,
+     -0.9913,
+     0.0
+    ],
+    "scale": [
+     0.693,
+     0.693,
+     0.693
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     -15.726,
+     -6.287,
+     -15.108
+    ],
+    "rotation": [
+     0.22105,
+     0.0,
+     0.97526,
+     0.0
+    ],
+    "scale": [
+     0.663,
+     0.663,
+     0.663
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
+    "name": "SM_Vines_Tall_01",
+    "position": [
+     -17.749,
+     -0.533,
+     3.026
+    ],
+    "rotation": [
+     0.05291,
+     0.0,
+     -0.9986,
+     0.0
+    ],
+    "scale": [
+     0.681,
+     0.681,
+     0.681
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     -3.727,
+     4.791,
+     15.104
+    ],
+    "rotation": [
+     0.21259,
+     0.0,
+     -0.97714,
+     0.0
+    ],
+    "scale": [
+     0.847,
+     0.847,
+     0.847
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     -15.246,
+     -12.192,
+     -34.542
+    ],
+    "rotation": [
+     0.085,
+     0.0,
+     0.99638,
+     0.0
+    ],
+    "scale": [
+     0.706,
+     0.706,
+     0.706
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     -3.21,
+     11.241,
+     13.136
+    ],
+    "rotation": [
+     0.28414,
+     0.0,
+     -0.95878,
+     0.0
+    ],
+    "scale": [
+     0.586,
+     0.586,
+     0.586
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
+    "name": "SM_Vines_Tall_01",
+    "position": [
+     6.834,
+     17.096,
+     -15.187
+    ],
+    "rotation": [
+     0.4103,
+     0.0,
+     0.91195,
+     0.0
+    ],
+    "scale": [
+     0.838,
+     0.838,
+     0.838
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     -13.25,
+     -5.011,
+     -25.506
+    ],
+    "rotation": [
+     0.01213,
+     0.0,
+     0.99993,
+     0.0
+    ],
+    "scale": [
+     0.732,
+     0.732,
+     0.732
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     -12.702,
+     -0.942,
+     13.147
+    ],
+    "rotation": [
+     0.30975,
+     0.0,
+     -0.95082,
+     0.0
+    ],
+    "scale": [
+     0.831,
+     0.831,
+     0.831
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     -11.735,
+     -1.268,
+     -14.086
+    ],
+    "rotation": [
+     0.17525,
+     0.0,
+     0.98452,
+     0.0
+    ],
+    "scale": [
+     0.715,
+     0.715,
+     0.715
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
+    "name": "SM_Vines_Large_01",
+    "position": [
+     -11.747,
+     -8.241,
+     16.538
+    ],
+    "rotation": [
+     0.0762,
+     0.0,
+     -0.99709,
+     0.0
+    ],
+    "scale": [
+     0.876,
+     0.876,
+     0.876
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
+    "name": "SM_Vines_Tall_01",
+    "position": [
+     -23.745,
+     -9.879,
+     27.452
+    ],
+    "rotation": [
+     0.09653,
+     0.0,
+     0.99533,
+     0.0
+    ],
+    "scale": [
+     0.642,
+     0.642,
+     0.642
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     -12.246,
+     -5.726,
+     -30.543
+    ],
+    "rotation": [
+     0.08622,
+     0.0,
+     0.99628,
+     0.0
+    ],
+    "scale": [
+     0.616,
+     0.616,
+     0.616
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
+    "name": "SM_Vines_Tall_01",
+    "position": [
+     -8.25,
+     6.821,
+     27.495
+    ],
+    "rotation": [
+     0.0108,
+     0.0,
+     0.99994,
+     0.0
+    ],
+    "scale": [
+     0.706,
+     0.706,
+     0.706
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
+    "name": "SM_Vines_Tall_01",
+    "position": [
+     5.259,
+     15.856,
+     27.433
+    ],
+    "rotation": [
+     0.13433,
+     0.0,
+     0.99094,
+     0.0
+    ],
+    "scale": [
+     0.54,
+     0.54,
+     0.54
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
+    "name": "SM_Vines_Large_01",
+    "position": [
+     -2.238,
+     16.362,
+     -6.078
+    ],
+    "rotation": [
+     0.15781,
+     0.0,
+     0.98747,
+     0.0
+    ],
+    "scale": [
+     0.613,
+     0.613,
+     0.613
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
+    "name": "SM_Vines_Large_01",
+    "position": [
+     5.261,
+     16.492,
+     21.426
+    ],
+    "rotation": [
+     0.14911,
+     0.0,
+     0.98882,
+     0.0
+    ],
+    "scale": [
+     0.657,
+     0.657,
+     0.657
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     5.337,
+     11.423,
+     -15.189
+    ],
+    "rotation": [
+     0.41688,
+     0.0,
+     0.90896,
+     0.0
+    ],
+    "scale": [
+     0.629,
+     0.629,
+     0.629
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     -5.703,
+     6.553,
+     22.354
+    ],
+    "rotation": [
+     0.30736,
+     0.0,
+     0.95159,
+     0.0
+    ],
+    "scale": [
+     0.534,
+     0.534,
+     0.534
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     -9.25,
+     6.458,
+     2.496
+    ],
+    "rotation": [
+     0.00738,
+     0.0,
+     0.99997,
+     0.0
+    ],
+    "scale": [
+     0.574,
+     0.574,
+     0.574
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     -17.195,
+     -6.168,
+     24.844
+    ],
+    "rotation": [
+     0.33082,
+     0.0,
+     0.94369,
+     0.0
+    ],
+    "scale": [
+     0.633,
+     0.633,
+     0.633
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     -16.235,
+     -12.669,
+     -17.084
+    ],
+    "rotation": [
+     0.17115,
+     0.0,
+     0.98524,
+     0.0
+    ],
+    "scale": [
+     0.649,
+     0.649,
+     0.649
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     2.803,
+     22.568,
+     8.153
+    ],
+    "rotation": [
+     0.32454,
+     0.0,
+     -0.94587,
+     0.0
+    ],
+    "scale": [
+     0.565,
+     0.565,
+     0.565
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     -8.222,
+     -2.881,
+     15.114
+    ],
+    "rotation": [
+     0.23526,
+     0.0,
+     -0.97193,
+     0.0
+    ],
+    "scale": [
+     0.655,
+     0.655,
+     0.655
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
+    "name": "SM_Vines_Tall_01",
+    "position": [
+     -16.162,
+     -0.054,
+     32.19
+    ],
+    "rotation": [
+     0.41876,
+     0.0,
+     -0.9081,
+     0.0
+    ],
+    "scale": [
+     0.76,
+     0.76,
+     0.76
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
+    "name": "SM_Vines_Large_01",
+    "position": [
+     -15.7,
+     -5.336,
+     19.85
+    ],
+    "rotation": [
+     0.31603,
+     0.0,
+     0.94875,
+     0.0
+    ],
+    "scale": [
+     0.798,
+     0.798,
+     0.798
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
+    "name": "SM_Vines_Large_01",
+    "position": [
+     -5.244,
+     10.614,
+     32.056
+    ],
+    "rotation": [
+     0.11334,
+     0.0,
+     -0.99356,
+     0.0
+    ],
+    "scale": [
+     0.642,
+     0.642,
+     0.642
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     -6.241,
+     5.377,
+     32.568
+    ],
+    "rotation": [
+     0.13641,
+     0.0,
+     -0.99065,
+     0.0
+    ],
+    "scale": [
+     0.75,
+     0.75,
+     0.75
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     -2.25,
+     15.042,
+     2.011
+    ],
+    "rotation": [
+     0.02125,
+     0.0,
+     -0.99977,
+     0.0
+    ],
+    "scale": [
+     0.843,
+     0.843,
+     0.843
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     -22.706,
+     -11.761,
+     32.642
+    ],
+    "rotation": [
+     0.29688,
+     0.0,
+     -0.95492,
+     0.0
+    ],
+    "scale": [
+     0.733,
+     0.733,
+     0.733
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02",
+    "position": [
+     -4.583,
+     7.914,
+     -14.736
+    ],
+    "rotation": [
+     0.57804,
+     0.0,
+     0.81601,
+     0.0
+    ],
+    "scale": [
+     0.559,
+     0.559,
+     0.559
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01",
+    "position": [
+     14.827,
+     26.191,
+     19.68
+    ],
+    "rotation": [
+     0.39159,
+     0.0,
+     -0.92014,
+     0.0
+    ],
+    "scale": [
+     0.754,
+     0.754,
+     0.754
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     7.76,
+     22.937,
+     -2.068
+    ],
+    "rotation": [
+     0.13831,
+     0.0,
+     0.99039,
+     0.0
+    ],
+    "scale": [
+     0.73,
+     0.73,
+     0.73
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
+    "name": "SM_Vines_Large_01",
+    "position": [
+     -11.244,
+     -5.353,
+     -16.555
+    ],
+    "rotation": [
+     0.11168,
+     0.0,
+     0.99374,
+     0.0
+    ],
+    "scale": [
+     0.651,
+     0.651,
+     0.651
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
+    "name": "SM_Vines_Tall_01",
+    "position": [
+     3.76,
+     22.394,
+     3.07
+    ],
+    "rotation": [
+     0.14185,
+     0.0,
+     -0.98989,
+     0.0
+    ],
+    "scale": [
+     0.616,
+     0.616,
+     0.616
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01",
+    "position": [
+     -19.739,
+     -8.424,
+     -6.072
+    ],
+    "rotation": [
+     0.14522,
+     0.0,
+     0.9894,
+     0.0
+    ],
+    "scale": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/HollowChoir/AbbeyCliffs_West.hwmo",
+   "uniqueId": "7312084455190362117",
+   "name": "Abbey Cliffs West",
+   "category": "Cliffs",
+   "position": [
+    84.0,
+    20.0,
+    393.0
+   ],
+   "yaw": 0
+  }
+ ]
+}
