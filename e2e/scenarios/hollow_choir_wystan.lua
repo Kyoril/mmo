@@ -77,11 +77,12 @@ local function Living(entry, place)
 	return FindNearestUnitByEntry(entry, place[1], place[2], place[3])
 end
 
--- He attacks whoever he sees, so nobody has to strike first.
+-- The first hit comes from the GM command: our own swings may miss until the door is shut.
 local function Pull(wystan)
 	TargetUnit(wystan)
 	FaceUnit(wystan)
 	StartAttack(wystan)
+	GM.DamageTarget(1)
 	Assert(WaitUntil(function() return GetHealth(wystan) < GetMaxHealth(wystan) end, 15000, "Wystan fights"),
 		"the fight should begin")
 	Assert(DoorState() == 1, "the door should still be open when the fight begins")
