@@ -37,6 +37,15 @@ ROOM = ((-25.0, 11.0), (6.0, 30.0))
 HALL_SPOT, ROOM_SPOT = (-6.0, 1.1, 2.0), (-6.0, 1.1, 10.0)
 DOOR_SPAWN, LOCK_SPAWN, BOOK_SPAWN = "HollowChoir_Scriptorium_Door", "HollowChoir_Scriptorium_Lock", "HollowChoir_FourthBook"
 
+LOCALES = (1, 2, 3, 4)
+WRITTEN_NAME, WRITTEN_NAME_TICK, READING_ALOUD, COPYING = 276, 277, 278, 279
+# spell_effects, aura_type, spell_effect_targets, attributes
+SCHOOL_DAMAGE, APPLY_AURA, PERSISTENT_AREA_AURA = 2, 6, 24
+TARGET_ENEMY, SOURCE_AREA_ENEMY, CASTER = 5, 9, 0
+SHADOW, IGNORE_LOS, CANNOT_BE_INTERRUPTED, INTERRUPTIBLE = 5, 1 << 7, 1 << 11, 0x04
+# SpellVisualEvent
+CASTING, CAST_SUCCEEDED, IMPACT, AURA_IDLE, GROUND_ACTIVE = 2, 3, 4, 8, 10
+
 # Poly flag the nav builder bakes under a door (nav::DoorPolyFlag)
 NAV_DOOR = 1 << 5
 
@@ -60,7 +69,19 @@ def setUpModule():
 		"maps": catalog("maps_pb2", "Maps", "maps.data"),
 		"objects": catalog("objects_pb2", "Objects", "objects.data"),
 		"displays": catalog("object_display_pb2", "ObjectDisplayData", "object_displays.data"),
+		"spells": catalog("spells_pb2", "Spells", "spells.data"),
+		"visuals": catalog("spell_visualizations_pb2", "SpellVisualizations", "spell_visualizations.data"),
+		"sounds": catalog("sounds_pb2", "Sounds", "sounds.data"),
 	}
+
+
+def missing_languages(row, *fields):
+	"""Fields a player reads that lack text in one of the four languages."""
+	gaps = []
+	for field in fields:
+		texts = {entry.locale: entry.value.strip() for entry in getattr(row, field + "_loc")}
+		gaps += [(field, locale) for locale in LOCALES if not texts.get(locale)]
+	return gaps
 
 
 def spawn(name):
@@ -203,6 +224,63 @@ class ScriptoriumNavigationTest(unittest.TestCase):
 				self.assertIsNotNone(nav.on_mesh(at, 2.0), f"{entry.name} cannot be reached")
 		finally:
 			nav.close()
+
+
+class SpellTest(unittest.TestCase):
+	"""What Wystan and his scribes cast."""
+
+	def spell(self, spell_id):
+		self.assertIn(spell_id, CATALOGS["spells"])
+		return CATALOGS["spells"][spell_id]
+
+	def test_written_name_warns_before_it_hurts(self):
+		zone = self.spell(WRITTEN_NAME)
+		effect, = zone.effects
+		self.assertEqual((PERSISTENT_AREA_AURA, TARGET_ENEMY, 3.5, WRITTEN_NAME_TICK),
+			(effect.type, effect.targeta, effect.radius, effect.triggerspell))
+		self.assertEqual(2000, effect.amplitude, "the first tick comes 2 s after the mark")
+		self.assertEqual(12000, zone.duration - effect.amplitude, "the ink lies for 12 s")
+		self.assertTrue(zone.attributes[1] & IGNORE_LOS)
+
+	def test_written_name_tick(self):
+		tick = self.spell(WRITTEN_NAME_TICK)
+		effect, = tick.effects
+		self.assertEqual((SCHOOL_DAMAGE, TARGET_ENEMY, 30, 8, SHADOW),
+			(effect.type, effect.targeta, effect.basepoints, effect.diesides, tick.spellSchool))
+		self.assertTrue(tick.attributes[1] & IGNORE_LOS, "the page lies where the player was, often behind a pillar")
+
+	def test_reading_aloud_can_be_interrupted(self):
+		reading = self.spell(READING_ALOUD)
+		effect, = reading.effects
+		self.assertEqual((3000, INTERRUPTIBLE, SCHOOL_DAMAGE, SOURCE_AREA_ENEMY, 52, 12, 40.0),
+			(reading.casttime, reading.interruptflags, effect.type, effect.targeta, effect.basepoints, effect.diesides, effect.radius))
+		self.assertFalse(reading.attributes[1] & CANNOT_BE_INTERRUPTED)
+
+	def test_copying_is_only_a_sign(self):
+		copying = self.spell(COPYING)
+		self.assertEqual([(APPLY_AURA, CASTER)], [(e.type, e.targeta) for e in copying.effects])
+		self.assertEqual(0, copying.effects[0].basepoints)
+
+	def test_texts(self):
+		for spell_id in (WRITTEN_NAME, WRITTEN_NAME_TICK, READING_ALOUD, COPYING):
+			with self.subTest(spell=spell_id):
+				self.assertEqual([], missing_languages(self.spell(spell_id), "name", "description"))
+
+	def test_every_look_exists(self):
+		expected = {WRITTEN_NAME: {GROUND_ACTIVE}, WRITTEN_NAME_TICK: {IMPACT}, READING_ALOUD: {CASTING, CAST_SUCCEEDED}, COPYING: {AURA_IDLE}}
+		for spell_id, events in expected.items():
+			with self.subTest(spell=spell_id):
+				self.assertIn(self.spell(spell_id).visualization_id, CATALOGS["visuals"])
+				look = CATALOGS["visuals"][self.spell(spell_id).visualization_id]
+				self.assertLessEqual(events, set(look.kits_by_event))
+				for event in events:
+					self.assertTrue(any(kit.particles for kit in look.kits_by_event[event].kits), f"event {event} shows nothing")
+				for kits in look.kits_by_event.values():
+					for kit in kits.kits:
+						self.assertEqual([], [p for p in kit.particles if not (CLIENT / p).is_file()])
+						self.assertEqual([], [i for i in kit.sound_ids if i not in CATALOGS["sounds"]])
+						self.assertEqual([], [f for i in kit.sound_ids for f in CATALOGS["sounds"][i].files if not (CLIENT / f).is_file()])
+						self.assertEqual(0, kit.delay_ms if spell_id == WRITTEN_NAME else 0, "ground zones play their kits at once")
 
 
 if __name__ == "__main__":

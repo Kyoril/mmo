@@ -66,6 +66,10 @@ SOUND_ENTRIES = [
     (154, "Hollow Choir - Resonance Hum", "Veyr_ResonanceHum.wav", False, 0.80),
     # Loot proc: fires on melee hits, on top of the swing sound, so it stays well below the bosses.
     (156, "Hollow Choir - Coffin Rot Hit", "Loot_CoffinRotHit.wav", False, 0.70),
+    # Brother Wystan. Mixed from recordings that already ship (STOCK_MIXES in the sound recipe).
+    (486, "Hollow Choir - Written Name Mark", "Wystan_NameMark.wav", False, 1.00),
+    (487, "Hollow Choir - Reading Aloud Cast", "Wystan_ReadingCast.wav", False, 0.95),
+    (488, "Hollow Choir - Reading Aloud Release", "Wystan_ReadingRelease.wav", False, 1.00),
 ]
 SND = {name[len("Hollow Choir - "):]: sid for sid, name, *_ in SOUND_ENTRIES}
 
@@ -76,6 +80,7 @@ TEAL = {"r": 0.35, "g": 0.95, "b": 0.90}
 INDIGO = {"r": 0.45, "g": 0.35, "b": 1.0}
 MAGENTA = {"r": 1.0, "g": 0.30, "b": 0.85}
 VIOLET = {"r": 0.70, "g": 0.35, "b": 1.0}
+PARCHMENT = {"r": 1.0, "g": 0.86, "b": 0.62}
 
 
 def light(colour, intensity, range_, fade_in=0.15, fade_out=0.5):
@@ -192,6 +197,27 @@ VISUALIZATIONS += [
         AURA_IDLE: [fx("Loot_CoffinRotAura", scope="TARGET")],
     }),
 ]
+# Brother Wystan and his scribes. Kits of a ground zone all start at once -- the service ignores
+# delay_ms there -- so the ink that follows the mark after 2 s lies in the particle system and in
+# the sound, not in a second kit.
+VISUALIZATIONS += [
+    (185, "Hollow Choir - Written Name", [276], {
+        CAST: [anim("CastRelease")],
+        GROUND_ACTIVE: [fx("Wystan_InkGround", "Written Name Mark", flash=light(PARCHMENT, 1.4, 6.0, 0.4, 0.8))],
+    }),
+    (186, "Hollow Choir - Written Name Tick", [277], {
+        IMPACT: [fx("Wystan_InkHit", scope="TARGET")],
+    }),
+    (187, "Hollow Choir - Reading Aloud", [278], {
+        CASTING: [pose("ChannelUp"),
+                  fx("Wystan_ReadingCast", "Reading Aloud Cast", flash=light(PARCHMENT, 1.8, 9.0, 2.6, 0.3))],
+        CAST: [anim("EmoteShout"),
+               fx("Wystan_ReadingRelease", "Reading Aloud Release", flash=light(PARCHMENT, 3.2, 15.0, 0.05, 0.8))],
+    }),
+    (188, "Hollow Choir - Copying", [279], {
+        AURA_IDLE: [fx("Wystan_Copying", scope="TARGET")],
+    }),
+]
 SHARED_VISUALIZATIONS = {266: 80, 267: 84}
 
 # Spells deliberately left without a visualization: the Dirge pulse fires every second from
@@ -205,6 +231,7 @@ EXPECTED_SPELLS = {
     263: "Dirge of the Grave", 264: "The Choir Rises", 265: "Choral Resonance",
     266: "Warden's Cleave", 267: "Mournful Dirge", 268: "Spilled Wax", 269: "Spilled Wax",
     274: "Coffin Rot",
+    276: "Written Name", 277: "Written Name", 278: "Reading Aloud", 279: "Copying",
 }
 
 
