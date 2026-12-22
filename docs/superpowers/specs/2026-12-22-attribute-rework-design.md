@@ -140,14 +140,14 @@ Values are "stage 2 / stage 3". Stage 3 replaces stage 2, it does not add to it.
 | Might | After Charge, your next weapon technique within 8 s deals 20 / 40 % more damage |
 | Finesse | Critical melee hits grant 5 / 10 rage (ICD 3 s) |
 | Fortitude | Battlecry restores 8 / 16 % of your maximum health (ICD 60 s) |
-| Fervor | Kills grant 10 / 20 rage |
+| Fervor | Kills grant 8 / 16 rage |
 | Instinct | After a dodge, parry or block: +10 / 20 % armor for 6 s |
 
 **Mage**
 
 | Attribute | Bonus |
 |---|---|
-| Might | After a kill, your next damaging spell within 10 s deals 15 / 30 % more damage |
+| Might | After a kill, your next damaging spell within 10 s deals 12 / 24 % more damage |
 | Finesse | After a spell crit, your next spell within 10 s casts 0.3 / 0.6 s faster |
 | Fortitude | Frost Nova lowers the damage you take by 10 / 20 % for 8 s |
 | Fervor | After a kill, +50 % mana regeneration for 6 / 12 s |
@@ -160,7 +160,7 @@ Values are "stage 2 / stage 3". Stage 3 replaces stage 2, it does not add to it.
 | Might | After Smite or Holy Fire, your next heal within 10 s is 10 / 20 % stronger |
 | Finesse | Critical spells and heals restore 2 / 4 % of your maximum mana (ICD 3 s) |
 | Fortitude | Healing Light lowers the damage its target takes by 3 / 6 % for 6 s |
-| Fervor | Healing Light has a 10 / 20 % chance to make your next spell within 10 s free |
+| Fervor | Healing Light has a 5 / 10 % chance to make your next spell within 10 s free |
 | Instinct | When hit in melee, your next Healing Light within 8 s casts 0.5 / 1.0 s faster (ICD 10 s) |
 
 **Acolyte**
@@ -178,10 +178,14 @@ Values are "stage 2 / stage 3". Stage 3 replaces stage 2, it does not add to it.
 | Attribute | Bonus |
 |---|---|
 | Might | After Throwing Knife, your next melee technique within 6 s deals 15 / 30 % more damage |
-| Finesse | Critical melee hits: +5 / 10 % attack speed for 6 s |
+| Finesse | Critical melee hits: +4 / 8 % attack speed for 6 s |
 | Fortitude | Evasive Step heals you for 5 / 10 % of your maximum health |
 | Fervor | Quick Cut has a 15 / 30 % chance to refund 20 energy |
 | Instinct | After a dodge: +15 / 30 % movement speed for 4 s |
+
+Tuned with `balance_report.py` against the maximal spreads (before): Warrior Fervor (10 / 20 rage), Mage Might
+(15 / 30 %), Cleric Fervor (10 / 20 %), Scout Finesse (5 / 10 %). No assignment of a maximal spread does more than 15 % over the
+average of its class, except the Cleric with 2 or 3 stages in Fervor (up to +21 %): its points and stage 1 alone reach +15 %.
 
 Every ability named here is granted by the class or taught by a trainer by level 8, never by a talent.
 "Weapon technique" means the same spells as in the Honed Steel talent, "melee technique" those of Vital Points.

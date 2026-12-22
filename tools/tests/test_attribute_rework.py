@@ -158,6 +158,7 @@ ORDINARY_KEYS = {
     # ruRU "сила" as lift, power of spells, power of ice or light, and "to take effect"
     "GLIDE_LIFT", "CHARACTER_SPELL_DAMAGE", "CHARACTER_SPELL_HEALING", "CLASS_HINT_0", "CLASS_HINT_2",
     "OPTIONS_TT_NEEDS_RESTART",
+    "TUTORIAL_REST_TITLE",  # ruRU "Переведите дух", catch your breath
 }
 # Strings of the old attribute tooltip
 OLD_CLIENT_KEYS = ("STAMINA_HEALTH_BONUS", "STRENGTH_ATTACK_BONUS", "AGILITY_ATTACK_BONUS", "AGILITY_CRIT_BONUS",
@@ -450,6 +451,28 @@ class AttributeReworkDataTest(unittest.TestCase):
             after = self.fight_total(self.balance.after(class_id))
             with self.subTest(character_class=entry.name):
                 self.assertLessEqual(abs(after - before), 0.15 * before, f"{before:.0f} -> {after:.0f}")
+
+    def test_no_spread_of_stages_stands_out(self):
+        # The Cleric misses the limit: the points and stage 1 alone reach it, because mana limits healing and only Fervor
+        # gives mana. Its number is pinned so that it does not grow unnoticed.
+        limits = {CLERIC: 0.215}
+        for class_id, entry in self.classes.items():
+            results = balance_report.spread_results(self.balance, class_id)
+            average = balance_report.average(result.amount for result in results)
+            best = max(results, key=lambda result: result.amount)
+            with self.subTest(character_class=entry.name):
+                # 3/2/1/-/-: 60, 3/1/1/1/1: 5, 2/2/2/1/-: 20, 2/2/1/1/1: 10 assignments
+                self.assertEqual(95, len(results))
+                self.assertLessEqual(best.amount / average - 1.0, limits.get(class_id, balance_report.SPREAD_LIMIT),
+                                     f"best: {best.stages}")
+
+    def test_how_often_a_bonus_triggers(self):
+        bonus = balance_report.ClassBonus(SimpleNamespace(proccooldown=3000, procchance=50), SimpleNamespace(duration=2000))
+        # An event every 2 s and 3 s of cooldown: a chance every 5 s
+        self.assertAlmostEqual(6.0, bonus.times(30, 60.0))
+        self.assertEqual(0.0, bonus.times(0, 60.0))
+        # An event in half of the seconds, the effect lasts for two: 1 - 0.5 * 0.5
+        self.assertAlmostEqual(0.75, bonus.uptime(30, 60.0))
 
     def test_auto_attacks_follow_the_duration_of_the_fight(self):
         for class_id in (WARRIOR, SCOUT):

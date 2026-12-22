@@ -1719,6 +1719,7 @@ FAMILY_FLAGS = {
     # Warrior weapon path techniques: Spear Whirl, Impale, Spear Storm, Earthsplitter.
     1132: 0x4000, 1133: 0x8000, 1138: 0x10000, 1147: 0x20000,
     1152: 0x40000,           # Twin Strike
+    5: 0x1001,               # Frostburn: own bit 0x1000 (Frost Armor, Frost Nova and Ice Lance share 0x1)
 }
 
 # Rank spells of the old trees that no talent uses any more (the first --apply listed them).
