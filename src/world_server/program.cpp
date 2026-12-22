@@ -228,6 +228,11 @@ namespace mmo
 				project,
 				conditionMgr,
 				groupManager);
+		if (!config.playerPublicAddress.empty() &&
+			!realmConnector->AcceptPlayers(config.playerPort, config.playerPublicAddress, config.GetPlayerPublicPort()))
+		{
+			return 1;
+		}
 		realmConnector->Login(config.realmServerAddress, config.realmServerPort, config.realmServerAuthName, config.realmServerPassword);
 		realmConnector->SetPlayerCapacity(static_cast<uint32>(std::min<size_t>(config.maxPlayers, std::numeric_limits<uint32>::max())));
 		realmConnector->SetFallDamageConfig(config.fallDamageMinHeight, config.fallDamageLethalHeight);
@@ -282,8 +287,8 @@ namespace mmo
 			// The bug report health check re-arms a timer, and the uploader owns a thread.
 			bugReports.Stop();
 
-			// This node has no acceptor of its own; its only link is upstream to the realm. Closing
-			// it also stops the reconnect loop, which would otherwise dial back in mid-shutdown.
+			// Closes the link to the realm, the connections of the players and the port they arrive on.
+			// It also stops the reconnect loop, which would otherwise dial back in mid-shutdown.
 			if (realmConnector)
 			{
 				realmConnector->Shutdown();

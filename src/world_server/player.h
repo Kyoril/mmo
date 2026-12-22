@@ -86,6 +86,9 @@ namespace mmo
 		/// @brief Gets the player's character object.
 		[[nodiscard]] GamePlayerS& GetCharacter() const { return *m_character; }
 
+		/// Sets the GM level of the account, which decides on the commands the client may send.
+		void SetGmLevel(const uint8 gmLevel) { m_gmLevel = gmLevel; }
+
 		/// Sets the active account feature keys (entitlements) for this player's account.
 		void SetAccountFeatures(std::vector<std::string> features) { m_accountFeatures = std::move(features); }
 
@@ -921,17 +924,7 @@ namespace mmo
 		/// @param contentReader Reader object used to read the packets content bytes.
 		void OnCheatRevive(uint16 opCode, uint32 size, io::Reader& contentReader);
 
-		/// Handles the client's request to toggle damage immunity on their own character.
-		///	@param opCode The op code of the packet.
-		///	@param size The size of the packet content in bytes, excluding the packet header.
-		/// @param contentReader Reader object used to read the packets content bytes.
-		void OnCheatGodmode(uint16 opCode, uint32 size, io::Reader& contentReader);
 
-		/// Handles the client's request to toggle game master invisibility on their own character.
-		///	@param opCode The op code of the packet.
-		///	@param size The size of the packet content in bytes, excluding the packet header.
-		/// @param contentReader Reader object used to read the packets content bytes.
-		void OnCheatInvisible(uint16 opCode, uint32 size, io::Reader& contentReader);
 
 		/// Handles the client's request to deal raw damage to their current target. Routed through
 		///	the normal damage path so health-threshold triggers, threat and death handling all run.
@@ -1228,6 +1221,7 @@ namespace mmo
 		std::shared_ptr<GamePlayerS> m_character;
 		WorldInstance* m_worldInstance { nullptr };
 		CharacterData m_characterData;
+		uint8 m_gmLevel = 0;
 		std::vector<std::string> m_accountFeatures;	// Active account feature keys (entitlements) granted to the account
 		LocaleIndex m_locale = LocaleIndex::enUS;	// Client locale, used to serve localized game data
 		scoped_connection_container m_characterConnections;

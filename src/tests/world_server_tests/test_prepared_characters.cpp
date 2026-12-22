@@ -30,9 +30,9 @@ TEST_CASE("A ticket is valid for one character, for a while and once", "[prepare
 	CHECK(characters.FindByTicket(100, 14999) == 7);
 	CHECK_FALSE(characters.FindByTicket(100, 15000));
 	CHECK_FALSE(characters.FindByTicket(101, 5000));
-	REQUIRE(characters.GetTicketKey(7));
-	CHECK(*characters.GetTicketKey(7) == MakeTicket(100).key);
-	CHECK(characters.GetTicketKey(8) == nullptr);
+	REQUIRE(characters.GetTicket(7));
+	CHECK(characters.GetTicket(7)->key == MakeTicket(100).key);
+	CHECK(characters.GetTicket(8) == nullptr);
 
 	CHECK(characters.Redeem(7));
 	CHECK(spawned == 1);

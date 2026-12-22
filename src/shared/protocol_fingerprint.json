@@ -7,15 +7,15 @@
 	],
 	"_format": 3,
 	"auth": {
-		"version": 14,
-		"fingerprint": "sha256:4cc384593b48a044468ec1f291b87154af02190e3439350c4cedb26f5b54364c",
+		"version": 15,
+		"fingerprint": "sha256:3d3e228fc9a964906aea70055279188bffbdf25c5c7119431b30b3fc88f60a74",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",
 			"src/shared/auth_protocol/auth_incoming_packet.h": "sha256:324112379d24eacb03fc3f2984a5180e741ddb95978d1c91616ce43fa68a0745",
 			"src/shared/auth_protocol/auth_outgoing_packet.cpp": "sha256:7003aee85725f5955505c74037f0bcdfb89fd4ebd647257d2edc9d4b06268ca1",
 			"src/shared/auth_protocol/auth_outgoing_packet.h": "sha256:eff0a023adf8133bf02c2df220b97cb364e7b91b82b45470da2cbec34307926c",
 			"src/shared/auth_protocol/auth_protocol.cpp": "sha256:3ae02697539b108be5892fb3288d1480749c9a720e5d4545e2efbfb5601de224",
-			"src/shared/auth_protocol/auth_protocol.h": "sha256:252e921a3f83acbed530315ac2d61043ea89c42ca0b888d63c4e5bc133cdaa8d"
+			"src/shared/auth_protocol/auth_protocol.h": "sha256:5cc82ccf5a51b78f207ee7caa6a1e262c8fad9d9c45dae3ad5c19690dd596188"
 		},
 		"symbols": [
 			"auth::AuthLocale::Default = 0",
@@ -105,6 +105,7 @@
 			"auth::realm_world_packet::PlayerPetData = 20",
 			"auth::realm_world_packet::ProxyPacket = 4",
 			"auth::realm_world_packet::ResetInstance = 19",
+			"auth::realm_world_packet::SetGmFlags = 25",
 			"auth::realm_world_packet::SetSubsystemEnabled = 17",
 			"auth::realm_world_packet::Shutdown = 18",
 			"auth::realm_world_packet::TeleportRequest = 7",
@@ -113,10 +114,11 @@
 			"auth::session_kick_reason::Count_ = 3",
 			"auth::session_kick_reason::LoggedInElsewhere = 0",
 			"auth::session_kick_reason::RealmShutdown = 2",
+			"auth::world_left_reason::ConnectionLost = 3",
 			"auth::world_left_reason::Disconnect = 2",
 			"auth::world_left_reason::Logout = 0",
 			"auth::world_left_reason::Teleport = 1",
-			"auth::world_left_reason::Unknown = 3",
+			"auth::world_left_reason::Unknown = 4",
 			"auth::world_realm_packet::BugReportResult = 20",
 			"auth::world_realm_packet::CharacterData = 9",
 			"auth::world_realm_packet::CharacterLocationResponse = 12",
@@ -134,6 +136,7 @@
 			"auth::world_realm_packet::PlayerCharacterJoinFailed = 6",
 			"auth::world_realm_packet::PlayerCharacterJoined = 5",
 			"auth::world_realm_packet::PlayerCharacterLeft = 7",
+			"auth::world_realm_packet::PlayerCharacterPrepared = 25",
 			"auth::world_realm_packet::PlayerGroupUpdate = 13",
 			"auth::world_realm_packet::PropagateMapList = 2",
 			"auth::world_realm_packet::ProxyPacket = 8",
@@ -146,7 +149,7 @@
 	},
 	"game": {
 		"version": 50,
-		"fingerprint": "sha256:e09b74ea9fd226f6f6508e3e3e1392269b84f8e2d11c97397c9e5b62051a498d",
+		"fingerprint": "sha256:c1de966cb059af09be1f83d624a2fdd8af7c72042403b56dce25f9285d0b54c5",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -165,7 +168,7 @@
 			"src/shared/game_protocol/game_outgoing_packet.cpp": "sha256:88913638e0f40f87ce2ae660f55b276960decab26e51d958e3411553a47b602a",
 			"src/shared/game_protocol/game_outgoing_packet.h": "sha256:68d468d9ec1032ae3b5ec62b9e6866af8ff76ad7f55c52d12785f71df22f2f1d",
 			"src/shared/game_protocol/game_protocol.cpp": "sha256:dc0d41e47fbd35491fca6f5960cad376c1ba961ee8be8734a4db96cfbf03a3e3",
-			"src/shared/game_protocol/game_protocol.h": "sha256:3b03456ecf7bf83b3aa6b7264cd2f4a48e888bb86e4a0cd2e219ace02364af32"
+			"src/shared/game_protocol/game_protocol.h": "sha256:9f99f8626dc05237607db80404d8ff620cc7b7d625284d88f948369549c7699e"
 		},
 		"symbols": [
 			"game::ObjectTypeId::Container = 2",
@@ -621,6 +624,7 @@
 			"game::play_sound_source::None = 0",
 			"game::play_sound_source::Position = 1",
 			"game::play_sound_source::Unit = 2",
+			"game::player_login_response::ConnectionLost = 3",
 			"game::player_login_response::NoCharacter = 1",
 			"game::player_login_response::NoWorldServer = 0",
 			"game::player_login_response::RaceOrClassDisabled = 2",

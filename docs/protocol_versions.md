@@ -4,8 +4,8 @@ Two constants describe what a binary can say on the wire:
 
 | Constant | Defined in | Current |
 |---|---|---|
-| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 14 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 49 |
+| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 15 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 50 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -104,6 +104,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 15 | 2026-12-22 | Direct node connection: world->realm `PropagateMapList` ends with the public address (uint8-counted) and uint16 port of the node's player server, empty if players reach it through the realm. realm->world `PlayerCharacterJoin` ends with uint8 GM level and uint8 has-ticket, followed by uint64 ticket id and 32 bytes of key. realm->world `SetGmFlags` (uint64 character guid, uint8 flags) and world->realm `PlayerCharacterPrepared` (packed guid, instance id) appended; `world_left_reason::ConnectionLost` inserted before `Unknown` |
 | 14 | 2026-12-21 | World shards: realm->world `CreateShard` (instance id, uint32 map id), `MoveToShard` (uint64 character guid, instance id) and `CancelMoveToShard` (uint64 character guid), and world->realm `ShardCreateFailed` (instance id) appended; world->realm `PropagateMapList` ends with a uint32 player capacity. A character only joins a persistent map in an instance the realm ordered before |
 | 13 | 2026-11-01 | Persistent pets: realm->world `PlayerPetData` (uint64 character guid + uint8-counted `PersistentPetData` list, sent right after `PlayerCharacterJoin`) and `PetCreated` (character guid + the created pet), world->realm `PetData` (the same list, sent with every character save and on every stored pet change) and `CreatePet` (character guid + the pet to create, id 0). `PersistentPetData` is written by `src/shared/game_server/pets/persistent_pet.cpp` |
 | 12 | 2026-10-29 | Data-driven attributes: `CharacterClassData` (inside CharacterData and the world->realm character updates) carries `MaxAttributes` (10) spent-point counts instead of 5, followed by a uint32 `attributeLayout` |
@@ -123,6 +124,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 50 | 2026-12-22 | Direct node connection: realm->client `EnterNode`, node->client `NodeChallenge`, `NodeProof` and `NodeFarewell`, client->realm `NodeConnectionLost`, client->node `NodeProof`, client->both `KeepAlive`; `player_login_response::ConnectionLost`. Client and node speak the game protocol on a connection of their own, see [world-shards.md](world-shards.md) |
 | 49 | 2026-12-21 | World shards: `PartyMemberStats` status flag `OtherShard`, `WorldNotice`, `GmShardList`, `GmShardGoto`, `GmShardListResult`, `LoginQueueStatus`, `LoginQueueReady`, `LeaveLoginQueue`; `game::unit_flags::Elite = 128` appended to the unit flags: clients show an elite badge on nameplates |
 | 48 | 2026-12-18 | `spell_cast_result::FailedNoPath` appended after `FailedEquippedItemRequirement` (server `SpellFailure` / cast result payloads): a charge has no path to its target, or only one more than 50% longer than the spell range |
 | 47 | 2026-12-18 | Client `SortInventory` (no payload) appended, proxied to the world node: stacks up and sorts backpack and bags. The existing client `SplitItem` (uint8 source bag, source slot, target bag, target slot, count) is now handled by the world node |

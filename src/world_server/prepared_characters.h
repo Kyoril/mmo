@@ -17,6 +17,9 @@ namespace mmo
 	{
 		uint64 id { 0 };
 		game::NodeKey key {};
+
+		/// GM level of the account.
+		uint8 gmLevel { 0 };
 	};
 
 	/// Characters the realm handed to this node whose clients have not connected yet. The node owns
@@ -42,8 +45,8 @@ namespace mmo
 		/// Finds the character a valid ticket is for, without using the ticket up.
 		[[nodiscard]] std::optional<uint64> FindByTicket(uint64 ticketId, GameTime now) const;
 
-		/// Gets the key of a prepared character's ticket, nullptr if it is not prepared.
-		[[nodiscard]] const game::NodeKey* GetTicketKey(uint64 characterGuid) const;
+		/// Gets a prepared character's ticket, nullptr if it is not prepared.
+		[[nodiscard]] const NodeTicket* GetTicket(uint64 characterGuid) const;
 
 		/// Uses the ticket up: spawns the character, then runs the deferred actions in order.
 		/// @returns false if the character is not prepared.

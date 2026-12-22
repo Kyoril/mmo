@@ -1233,6 +1233,9 @@ namespace mmo
 				NoWorldServer,
 				NoCharacter,
 				RaceOrClassDisabled,
+
+				/// The connection to the world node broke while the character was in the world.
+				ConnectionLost,
 			};
 		};
 

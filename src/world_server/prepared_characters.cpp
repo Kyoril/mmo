@@ -35,10 +35,10 @@ namespace mmo
 		return std::nullopt;
 	}
 
-	const game::NodeKey* PreparedCharacters::GetTicketKey(const uint64 characterGuid) const
+	const NodeTicket* PreparedCharacters::GetTicket(const uint64 characterGuid) const
 	{
 		const auto it = m_characters.find(characterGuid);
-		return it == m_characters.end() ? nullptr : &it->second.ticket.key;
+		return it == m_characters.end() ? nullptr : &it->second.ticket;
 	}
 
 	bool PreparedCharacters::Redeem(const uint64 characterGuid)

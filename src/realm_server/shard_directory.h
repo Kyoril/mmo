@@ -49,6 +49,9 @@ namespace mmo
 	/// Places are counted from the assignments and not from what the nodes report: between a decision
 	/// and the arrival of the player, a report would show places as free which are not.
 	///
+	/// Generates the id of a new world instance.
+	InstanceId GenerateInstanceId();
+
 	/// Has no clock and no connection to anything. Used on the io thread only.
 	class ShardDirectory final : public NonCopyable
 	{
