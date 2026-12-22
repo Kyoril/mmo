@@ -30,6 +30,17 @@ REMAINS, SENTINEL, CHORISTER = 222, 223, 224
 OSWIN, MERETH, VEYR, GRAVEWARDEN = 86, 87, 88, 92
 SASH, BRACERS, GLOVES = 153, 154, 277
 
+# x, z on map 0
+PORTAL, EDWIN_SPOT = (139.7, 344.9), (104.1, 341.25)
+REGISTERS = (48, 49, 50)
+LAMPS = {52: (56.0, 370.5), 53: (93.0, 368.0), 54: (126.2, 329.0), 55: (147.5, 359.5)}
+LANTERN, LANTERN_LIT = 15, 10
+SENTINEL_SPOTS = [(163.5, 380.0), (190.0, 361.0)]
+NEW_REMAINS = [(50.0, 361.0), (68.0, 352.0), (80.0, 368.0), (122.5, 365.0), (139.5, 332.5), (154.0, 331.2),
+	(169.0, 362.0), (47.0, 377.0)]
+# A level 9 character has to work at registers and lamps without an elite noticing (20 m + 1 m per level above).
+ELITE_DISTANCE = 25.0
+
 # id: (givers, enders, minlevel, prevquestid, xp, copper, requirements)
 QUESTS = {
 	122: ({ROOK}, {EDWIN}, 9, 0, 230, 60, []),
@@ -57,6 +68,10 @@ GERMAN_DU = re.compile(r"\b([Dd]u|[Dd]ir|[Dd]ich|[Dd]ein(e[mnrs]?)?)\b")
 
 def text(loc, locale):
 	return next((entry.value for entry in loc if entry.locale == locale), "")
+
+
+def ground(spawn):
+	return (spawn.positionx, spawn.positionz)
 
 
 def requirements(quest):
@@ -144,6 +159,60 @@ class HollowChoirDataTest(unittest.TestCase):
 					self.assertTrue(all(text(loc, locale) for locale in LOCALES))
 					self.assertEqual(base, text(loc, LOCALE_EN))
 					self.assertIsNone(GERMAN_DU.search(text(loc, LOCALE_DE)), "German addresses the player with Ihr")
+
+	def spawns(self, *entries):
+		return [spawn for spawn in self.maps[0].unitspawns if spawn.unitentry in entries and spawn.isactive]
+
+	def object_spots(self, object_id):
+		return [(s.location.positionx, s.location.positionz) for s in self.maps[0].objectspawns
+			if s.objectentry == object_id and s.isactive]
+
+	def test_lamps_light_up_for_a_while(self):
+		for object_id, spot in LAMPS.items():
+			with self.subTest(lamp=object_id):
+				lamp = self.objects[object_id]
+				self.assertEqual((3, LANTERN, [0, LANTERN_LIT], 126),
+					(lamp.type, lamp.displayid, list(lamp.data), lamp.requiredquest))
+				self.assertTrue(all(text(lamp.name_loc, locale) for locale in LOCALES))
+				spawns = [s for s in self.maps[0].objectspawns if s.objectentry == object_id]
+				self.assertEqual(1, len(spawns))
+				self.assertTrue(spawns[0].isactive and spawns[0].respawn)
+				self.assertEqual(15000, spawns[0].respawndelay, "the used lamp goes out again for the next player")
+				self.assertLess(math.dist(spot, self.object_spots(object_id)[0]), 1.5)
+
+	def test_elites_keep_their_distance(self):
+		work = [EDWIN_SPOT] + [self.object_spots(i)[0] for i in (*REGISTERS, *LAMPS)]
+		elites = self.spawns(SENTINEL, CHORISTER)
+		self.assertEqual(3, len(elites))
+		for spawn in elites:
+			for spot in [ground(spawn)] + [(w.positionx, w.positionz) for w in spawn.waypoints]:
+				with self.subTest(elite=spawn.name, spot=spot):
+					self.assertGreaterEqual(min(math.dist(spot, place) for place in work), ELITE_DISTANCE)
+		placed = sorted(ground(spawn) for spawn in self.spawns(SENTINEL))
+		self.assertTrue(all(math.dist(a, b) < 1.5 for a, b in zip(placed, SENTINEL_SPOTS)), placed)
+
+	def test_remains(self):
+		remains = self.spawns(REMAINS)
+		self.assertEqual(14, len(remains))
+		self.assertEqual(14, len({spawn.name for spawn in remains}))
+		for spawn in remains:
+			with self.subTest(spawn=spawn.name):
+				self.assertRegex(spawn.name, r"^.+ - Oathbound Remains \d\d$")
+				self.assertGreaterEqual(math.dist(ground(spawn), EDWIN_SPOT), 25.0)
+				self.assertGreaterEqual(math.dist(ground(spawn), PORTAL), 12.0)
+		for spot in NEW_REMAINS:
+			with self.subTest(spot=spot):
+				distances = sorted(math.dist(spot, ground(spawn)) for spawn in remains)
+				self.assertLess(distances[0], 1.5)
+				self.assertGreaterEqual(distances[1], 12.0)
+
+	def test_new_remains_face_the_door(self):
+		"""Edwin says so in q125."""
+		for spot in NEW_REMAINS:
+			spawn = min(self.spawns(REMAINS), key=lambda s: math.dist(spot, ground(s)))
+			with self.subTest(spawn=spawn.name):
+				to_door = math.atan2(-(PORTAL[1] - spawn.positionz), PORTAL[0] - spawn.positionx)
+				self.assertAlmostEqual(0.0, math.remainder(spawn.rotation - to_door, math.tau), delta=0.1)
 
 
 if __name__ == "__main__":
