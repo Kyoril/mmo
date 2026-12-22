@@ -18,6 +18,7 @@
 #include "game_server/i_player_validator_context.h"
 #include "game_server/spells/spell_cast.h"
 #include "game/spell_target_map.h"
+#include "game_server/spells/cast_spell_mods.h"
 #include "game_server/unit_mover.h"
 #include "base/countdown.h"
 #include "game/chat_type.h"
@@ -215,20 +216,6 @@ namespace mmo
 
 	typedef unit_mods::Type UnitMods;
 
-	namespace spell_mod_type
-	{
-		enum Type
-		{
-			/// Equals aura_type::AddFlatModifier
-			Flat,
-
-			/// Equals aura_type::AddPctModifier
-			Pct
-		};
-	}
-
-	typedef spell_mod_type::Type SpellModType;
-
 	// Add procex (extra proc flags) namespace for tracking proc details
 	namespace proc_ex_flags
 	{
@@ -258,32 +245,6 @@ namespace mmo
 	}
 
 	typedef proc_ex_flags::Type ProcExFlags;
-
-	/// Represents a spell modifier which is used to modify spells for a GameCharacter.
-	/// This is only(?) used by talents, and is thus only available for characters.
-	struct SpellModifier final
-	{
-		/// The spell modifier operation (what should be changed?)
-		SpellModOp op;
-
-		/// The modifier type (flag or percentage)
-		SpellModType type;
-
-		/// Charge count of this modifier (some are like "Increases damage of the next N casts")
-		int16 charges;
-
-		/// The modifier value.
-		int32 value;
-
-		/// Mask to determine which spells are modified.
-		uint64 mask;
-
-		/// Affected spell index.
-		uint32 spellId;
-
-		/// Index of the affected spell index.
-		uint8 effectId;
-	};
 
 	/// Contains a list of spell modifiers of a unit.
 	typedef std::list<SpellModifier> SpellModList;
@@ -900,8 +861,9 @@ namespace mmo
 		/// @param ignoreKnownSpellCheck If true, skips the check whether the unit actually knows the spell.
 		///        This is meant for server-authoritative casts (e.g. triggers) where no client packet is involved.
 		///        Such casts (and procs) also go off while the unit glides; all others fail with FailedMoving then.
+		/// @param origin For procs: the cast this one is a part of, if any.
 		/// @returns The result of the spell cast.
-		SpellCastResult CastSpell(const SpellTargetMap &target, const proto::SpellEntry &spell, uint32 castTimeMs, bool isProc = false, uint64 itemGuid = 0, bool ignoreKnownSpellCheck = false);
+		SpellCastResult CastSpell(const SpellTargetMap &target, const proto::SpellEntry &spell, uint32 castTimeMs, bool isProc = false, uint64 itemGuid = 0, bool ignoreKnownSpellCheck = false, const SubSpellOrigin &origin = {});
 
 		/// Cancels the current spell cast.
 		/// @param reason The reason for the interruption.
@@ -1088,6 +1050,21 @@ namespace mmo
 			}
 		}
 
+		/// Calls the given callback for every aura container on this unit, see the const overload. The
+		/// callback must not add or remove auras.
+		/// @param callback Invoked with a reference to each aura container.
+		template<class Callback>
+		void ForEachAura(Callback &&callback)
+		{
+			for (const auto &aura : m_auras)
+			{
+				if (aura)
+				{
+					callback(*aura);
+				}
+			}
+		}
+
 		/// Collects all auras that should be persisted across world instances. Only non-passive
 		/// auras that were not granted by equipment and have not yet expired are returned.
 		/// @returns A snapshot of the persistable auras.
@@ -1176,7 +1153,8 @@ namespace mmo
 
 		void NotifyVisibilityChanged();
 
-		/// Gets the total amount of spell mods for one type and one spell.
+		/// Gets the total amount of spell mods for one type and one spell. Within a CastSpellModsScope charged
+		/// modifiers count only if that cast noted them.
 		/// @param type The spell modifier type.
 		/// @param op The spell modifier operation.
 		/// @param spellId The ID of the spell.
@@ -1234,6 +1212,19 @@ namespace mmo
 			return std::max(0.0f, GetModifierValue(unit_mods::HealingDone, unit_mod_type::BasePct)
 				* GetModifierValue(unit_mods::HealingDone, unit_mod_type::TotalPct));
 		}
+
+		/// Gets the factor on the direct heals and healing ticks of one spell: GetHealingDoneMultiplier()
+		///	and the percentages of its Damage spell modifiers.
+		///	@param spellId The healing spell.
+		[[nodiscard]] float GetSpellHealingMultiplier(const uint32 spellId) const
+		{
+			const int32 modifiers = GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::Damage, spellId);
+			return GetHealingDoneMultiplier() * std::max(0.0f, 1.0f + static_cast<float>(modifiers) * 0.01f);
+		}
+
+		/// Gets the factor on all periodic damage this unit deals (ModPeriodicDamageDonePct): 1.0 by default,
+		///	additive across auras, never below 0.
+		[[nodiscard]] float GetPeriodicDamageDoneMultiplier() const { return std::max(0.0f, 1.0f + m_periodicDamageDonePctBonus * 0.01f); }
 
 		/// Gets the healing taken multiplier from ModHealingTakenPct auras: 1.0 by default,
 		///	additive across auras, never below 0. The same spell's reduction from several casters
@@ -1369,6 +1360,37 @@ namespace mmo
 			uint64 m_previousSerial;
 		};
 
+		/// Gets the charged spell modifiers of the cast being calculated or executed right now, or null
+		/// outside of a CastSpellModsScope.
+		const std::shared_ptr<const CastSpellMods> &GetCastSpellMods() const { return m_castSpellMods; }
+
+		/// RAII scope in which the unit's spell modifiers are those of one cast: all modifiers without
+		/// charges and the charged ones the cast noted. Restores the previous state on destruction.
+		class CastSpellModsScope final
+		{
+		public:
+			/// @param unit The casting unit. Has to outlive the scope.
+			/// @param mods The modifiers the cast noted.
+			explicit CastSpellModsScope(GameUnitS &unit, std::shared_ptr<const CastSpellMods> mods)
+				: m_unit(unit)
+				, m_previousMods(std::move(unit.m_castSpellMods))
+			{
+				unit.m_castSpellMods = std::move(mods);
+			}
+
+			CastSpellModsScope(const CastSpellModsScope &) = delete;
+			CastSpellModsScope &operator=(const CastSpellModsScope &) = delete;
+
+			~CastSpellModsScope()
+			{
+				m_unit.m_castSpellMods = std::move(m_previousMods);
+			}
+
+		private:
+			GameUnitS &m_unit;
+			std::shared_ptr<const CastSpellMods> m_previousMods;
+		};
+
 		/// Checks if the character has a specific proficiency.
 		/// @param proficiencyId The ID of the proficiency to check (from proficiencies.proto).
 		/// @return true if the character has the proficiency, false otherwise.
@@ -1464,6 +1486,8 @@ namespace mmo
 		uint64 m_currentCastSerial = 0;
 		/// Last serial handed out by a CastSerialScope.
 		uint64 m_castSerialCounter = 0;
+		/// Charged spell modifiers of the current cast, see CastSpellModsScope.
+		std::shared_ptr<const CastSpellMods> m_castSpellMods;
 
 		/// Called when the current victim is killed.
 		/// @param killer The unit that killed the victim.
@@ -1708,6 +1732,12 @@ public:
 		///	@param amount The bonus in percentage points (30.0f = casts take 30% longer).
 		///	@param apply true to add the bonus, false to remove it again.
 		void ModifyCastingSpeedPctBonus(uint32 spellId, float amount, bool apply) { m_castingSpeedPctBonus.Modify(spellId, amount, apply); }
+
+		/// Adds or removes percentage points to the periodic damage this unit deals, driven by the
+		///	ModPeriodicDamageDonePct aura.
+		///	@param amount The bonus in percentage points (10.0f = +10%).
+		///	@param apply true to add the bonus, false to remove it again.
+		void ModifyPeriodicDamageDonePctBonus(float amount, bool apply) { m_periodicDamageDonePctBonus += apply ? amount : -amount; }
 
 		/// Adds or removes percentage points to the healing taken multiplier, driven by the
 		///	ModHealingTakenPct aura. Reductions of the same spell do not stack (see AuraPctBonus).
@@ -2435,6 +2465,9 @@ public:
 
 		/// Accumulated rage generation bonus in percent from auras (ModRageGenerationPct).
 		float m_rageGenerationPctBonus = 0.0f;
+
+		/// Accumulated periodic damage bonus in percent from auras (ModPeriodicDamageDonePct).
+		float m_periodicDamageDonePctBonus = 0.0f;
 
 		/// Accumulated health regeneration bonus in percent from auras (ModHealthRegenPercent).
 		float m_healthRegenPctBonus = 0.0f;

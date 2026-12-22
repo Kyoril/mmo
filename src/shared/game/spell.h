@@ -187,7 +187,7 @@ namespace mmo
 	{
 		enum Type
 		{
-			/// Spell damage modified.
+			/// Spell damage modified. Percentages also apply to direct heals and healing ticks.
 			Damage,
 
 			/// Spell aura duration modified.

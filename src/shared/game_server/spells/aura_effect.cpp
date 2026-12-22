@@ -33,7 +33,7 @@ namespace mmo
 		{
 			m_casterSpellPower = caster->GetCalculatedModifierValue(unit_mods::SpellDamage);
 			m_casterSpellHeal = caster->GetFlatHealingDone();
-			m_casterHealingMultiplier = caster->GetHealingDoneMultiplier();
+			m_casterHealingMultiplier = caster->GetSpellHealingMultiplier(m_container.GetSpellId());
 			m_casterCrit = SpellEffects::GetSpellCritProfile(*caster, m_container.GetSpell(), GetType() == aura_type::PeriodicHeal);
 		}
 
@@ -92,6 +92,7 @@ namespace mmo
 		case AuraType::ModCritDamageBonus:
 		case AuraType::ModMaxHealthPct:
 		case AuraType::ModRageGenerationPct:
+		case AuraType::ModPeriodicDamageDonePct:
 			return true;
 		default:
 			return false;
@@ -180,6 +181,7 @@ namespace mmo
 			{ AuraType::ModCritDamageBonus, [](AuraEffect& self, bool apply){ self.HandleModCritDamageBonus(apply); } },
 			{ AuraType::ModMaxHealthPct,    [](AuraEffect& self, bool apply){ self.HandleModMaxHealthPct(apply); } },
 			{ AuraType::ModRageGenerationPct, [](AuraEffect& self, bool apply){ self.HandleModRageGenerationPct(apply); } },
+			{ AuraType::ModPeriodicDamageDonePct, [](AuraEffect& self, bool apply){ self.HandleModPeriodicDamageDonePct(apply); } },
 			{ AuraType::PeriodicTriggerSpell,  [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
 			{ AuraType::PeriodicHeal,          [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
 			{ AuraType::PeriodicEnergize,      [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
@@ -393,21 +395,46 @@ namespace mmo
 			return;
 		}
 
-		SpellModifier mod;
-		mod.op = static_cast<spell_mod_op::Type>(m_effect.miscvaluea());
-		mod.value = GetBasePoints();
-		mod.type = GetType() == aura_type::AddFlatModifier ? spell_mod_type::Flat : spell_mod_type::Pct;
-		mod.spellId = m_container.GetSpellId();
-		mod.effectId = 0;	// TODO
-		mod.charges = 0;	// TODO
-		mod.mask = m_effect.affectmask();
-		if (mod.mask == 0) mod.mask = m_effect.itemtype();
+		const SpellModifier mod = GetSpellModifier();
 		if (mod.mask == 0)
 		{
 			WLOG("Invalid mod mask for spell " << m_container.GetSpellId());
 		}
 
 		m_container.GetOwner().ModifySpellMod(mod, apply);
+	}
+
+	bool AuraEffect::IsSpellModifier() const
+	{
+		return GetType() == aura_type::AddFlatModifier || GetType() == aura_type::AddPctModifier;
+	}
+
+	SpellModifier AuraEffect::GetSpellModifier() const
+	{
+		SpellModifier mod;
+		mod.op = static_cast<spell_mod_op::Type>(m_effect.miscvaluea());
+		mod.value = GetBasePoints();
+		mod.type = GetType() == aura_type::AddFlatModifier ? spell_mod_type::Flat : spell_mod_type::Pct;
+		mod.spellId = m_container.GetSpellId();
+		mod.effectId = 0;	// TODO
+		mod.charged = m_container.GetSpell().proccharges() > 0;
+		mod.mask = m_effect.affectmask();
+		if (mod.mask == 0) mod.mask = m_effect.itemtype();
+		return mod;
+	}
+
+	void AuraEffect::TakeOverPeriodicStrength(const AuraEffect& incoming)
+	{
+		if (GetType() != aura_type::PeriodicDamage && GetType() != aura_type::PeriodicHeal)
+		{
+			return;
+		}
+
+		m_basePoints = incoming.m_basePoints;
+		m_casterSpellPower = incoming.m_casterSpellPower;
+		m_casterSpellHeal = incoming.m_casterSpellHeal;
+		m_casterHealingMultiplier = incoming.m_casterHealingMultiplier;
+		m_casterCrit = incoming.m_casterCrit;
 	}
 
 	void AuraEffect::HandleModRoot(bool apply) const
@@ -708,6 +735,11 @@ namespace mmo
 		m_container.GetOwner().UpdateTotalPctPoints(unit_mods::Health, static_cast<float>(GetBasePoints()), apply);
 	}
 
+	void AuraEffect::HandleModPeriodicDamageDonePct(const bool apply) const
+	{
+		m_container.GetOwner().ModifyPeriodicDamageDonePctBonus(static_cast<float>(GetBasePoints()), apply);
+	}
+
 	void AuraEffect::HandleModRageGenerationPct(const bool apply) const
 	{
 		m_container.GetOwner().ModifyRageGenerationPctBonus(static_cast<float>(GetBasePoints()), apply);
@@ -873,7 +905,8 @@ namespace mmo
 		if (const auto* caster = strongContainer->GetCaster())
 		{
 			damage += static_cast<int32>(caster->GetModifierValue(unit_mods::Damage, unit_mod_type::TotalValue));
-			damage = static_cast<int32>(static_cast<float>(damage) * caster->GetModifierValue(unit_mods::Damage, unit_mod_type::TotalPct));
+			damage = static_cast<int32>(static_cast<float>(damage) * caster->GetModifierValue(unit_mods::Damage, unit_mod_type::TotalPct)
+				* caster->GetPeriodicDamageDoneMultiplier());
 		}
 
 		// The caster modifiers above can drive the value negative, which would wrap when passed to
@@ -1080,7 +1113,7 @@ namespace mmo
 		// Cast trigger spell if we know it
 		if (const proto::SpellEntry* triggerSpell = m_container.GetOwner().GetProject().spells.getById(m_effect.triggerspell()))
 		{
-			caster->CastSpell(targetMap, *triggerSpell, 0, true, 0);
+			caster->CastSpell(targetMap, *triggerSpell, 0, true, 0, false, { m_container.GetCastSpellMods(), true });
 		}
 		else
 		{

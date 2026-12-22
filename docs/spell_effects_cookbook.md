@@ -230,4 +230,16 @@ spell editor with `Basepoints` as the amount. Several auras of one type add up (
 | `ModCritDamageBonus` (51) | aura | percentage points | The multiplier of all critical hits, heals and ticks: 10 turns x2.0 into x2.1. |
 | `ModMaxHealthPct` (52) | aura | percent | Maximum health after all flat parts. Does not heal; removing it caps the current health. |
 | `ModRageGenerationPct` (53) | aura | percentage points | Rage from auto-attacks and damage taken, added to the bonus from attributes. |
+| `ModPeriodicDamageDonePct` (54) | aura | percent | All periodic damage the owner deals while the aura is active, also of effects already running: ticks of auras, channels, periodic triggers and spell zones, leeches included. |
 | `Energize %` (`EnergizePct`, 62) | effect | percent | Restores that share of the maximum of the power type chosen. Targets using another power are skipped. |
+
+### "Your next ..." buffs
+
+A buff with `proccharges` and an `AddFlatModifier` or `AddPctModifier` effect belongs to the casts that use it:
+
+- A cast whose family flags match `affectmask` notes the buff when it starts and uses one charge when it goes off,
+  whether it hits or not. An interrupted cast uses nothing. A buff gained during a cast is left for the next one.
+- All targets, projectiles, triggered spells and channel ticks of that cast profit.
+- A `Cost` modifier is only used by spells with a cost, a `CastTime` modifier only by spells with a cast time.
+- Procs neither profit from such a buff nor use it. `procflags` and `procfamily` do not influence its charges.
+- A `Damage` modifier in percent also strengthens direct heals and healing ticks, bonus healing included.

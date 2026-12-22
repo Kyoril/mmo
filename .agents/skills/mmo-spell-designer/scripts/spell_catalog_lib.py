@@ -133,6 +133,7 @@ AURA_TYPE_NAMES = {
     51: "ModCritDamageBonus",
     52: "ModMaxHealthPct",
     53: "ModRageGenerationPct",
+    54: "ModPeriodicDamageDonePct",
 }
 
 SPELL_ATTRIBUTE_FLAGS_0 = {

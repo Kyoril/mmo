@@ -231,6 +231,12 @@ namespace mmo
 			/// percentage points added to the bonus from attributes (x1.225 becomes x1.275 with 5).
 			ModRageGenerationPct = 53,
 
+			/// Raises all periodic damage the owner deals by a percentage while the aura is active, also of
+			/// effects which are already running: damage ticks of auras, and what channels, periodic triggers
+			/// and spell zones deal on each tick (leeches included). Basepoints are the percentage (10 = +10%).
+			/// Several auras add their percentages.
+			ModPeriodicDamageDonePct = 54,
+
 			// Add new aura types HERE (append only — never insert above an existing entry).
 
 			Count_,

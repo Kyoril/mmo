@@ -24,6 +24,7 @@ namespace mmo
 
 	class GameUnitS;
 	class AuraContainer;
+	struct SpellModifier;
 
 	class AuraEffect final : public std::enable_shared_from_this<AuraEffect>
 	{
@@ -53,6 +54,16 @@ namespace mmo
 		/// re-applied: periodic ticks read the magnitude when they fire.
 		/// @return true if the effect is re-applied on a stack change.
 		bool CachesMagnitude() const;
+
+		/// Whether the effect is a spell modifier (AddFlatModifier, AddPctModifier).
+		bool IsSpellModifier() const;
+
+		/// Gets the spell modifier the effect applies at its current magnitude. Only for spell modifiers.
+		SpellModifier GetSpellModifier() const;
+
+		/// Takes over the strength of the same effect of a new cast. Only affects periodic damage and healing.
+		/// @param incoming The effect of the new cast.
+		void TakeOverPeriodicStrength(const AuraEffect& incoming);
 
 		GameTime GetTickInterval() const
 		{
@@ -169,6 +180,8 @@ namespace mmo
 		void HandleModCritDamageBonus(bool apply) const;
 		/// Adds the base points as percentage points to the owner's maximum health.
 		void HandleModMaxHealthPct(bool apply) const;
+		/// Adds the base points as percentage points to the periodic damage the owner deals.
+		void HandleModPeriodicDamageDonePct(bool apply) const;
 		/// Adds the base points as percentage points to the owner's rage generation.
 		void HandleModRageGenerationPct(bool apply) const;
 		/// Adds the base points as percentage points to the owner's persistent pet stat in

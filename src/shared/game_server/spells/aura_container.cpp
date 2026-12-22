@@ -766,8 +766,9 @@ namespace mmo
 		// Execute the proc effects
 		ExecuteProcEffects(target);
 
-		// If we have charges, decrease them and check if we need to remove the aura
-		if (m_baseProcCharges > 0)
+		// If we have charges, decrease them and check if we need to remove the aura. Charges of spell
+		// modifiers are used by casts, not by their hits.
+		if (m_baseProcCharges > 0 && !HasChargedSpellMods())
 		{
 			if (m_procCharges > 0)
 			{
@@ -819,8 +820,60 @@ namespace mmo
 		}
 	}
 
+	bool AuraContainer::HasChargedSpellMods() const
+	{
+		return m_baseProcCharges > 0 && std::any_of(m_auras.begin(), m_auras.end(),
+			[](const std::shared_ptr<AuraEffect>& effect) { return effect->IsSpellModifier(); });
+	}
+
+	void AuraContainer::UseSpellModCharge(const uint32 notedGrantCount)
+	{
+		if (!m_applied)
+		{
+			return;
+		}
+
+		if (const uint32 gained = m_grantCount - notedGrantCount; gained > 0)
+		{
+			// Stack policy 0 fills up all stacks at once, see RefreshAura.
+			if (m_spell.stack_reset_policy() != 0u)
+			{
+				ChangeStackCount(std::min(m_stackCount, gained));
+			}
+			return;
+		}
+
+		if (m_procCharges > 0)
+		{
+			--m_procCharges;
+		}
+
+		if (m_procCharges == 0)
+		{
+			RemoveSelf();
+		}
+	}
+
+	void AuraContainer::TakeOverPeriodicStrength(const AuraContainer& incoming)
+	{
+		m_castSpellMods = incoming.m_castSpellMods;
+
+		for (const auto& effect : m_auras)
+		{
+			for (const auto& incomingEffect : incoming.m_auras)
+			{
+				if (effect->GetEffect().index() == incomingEffect->GetEffect().index())
+				{
+					effect->TakeOverPeriodicStrength(*incomingEffect);
+				}
+			}
+		}
+	}
+
 	void AuraContainer::RefreshAura(const proto::SpellEntry& incomingSpell)
 	{
+		++m_grantCount;
+
 		// Duration extension: remaining + base_duration, capped at effectiveMax
 		const GameTime now = static_cast<GameTime>(GetAsyncTimeMs());
 		const GameTime remaining = (m_expiration > now) ? (m_expiration - now) : 0;

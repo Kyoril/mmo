@@ -182,6 +182,12 @@ namespace mmo
 			}
 		}
 
+		/// The factor on damage of a cast which is the tick of a channel, a periodic aura or a spell zone.
+		static float GetPeriodicTickMultiplier(const SpellEffectContext& ctx)
+		{
+			return ctx.castContext.IsPeriodicTick() ? ctx.castContext.GetExecutor().GetPeriodicDamageDoneMultiplier() : 1.0f;
+		}
+
 		/// Deals the effect's school damage to one unit (immunity, modifiers, crit, block, threat,
 		/// combat log and procs). Shared by SchoolDamage and HealthLeech.
 		/// @returns The damage actually dealt to the target; 0 if it was immune or took nothing.
@@ -215,7 +221,8 @@ namespace mmo
 			damageAmount = executer.CalculateModifiedValue(unit_mods::Damage, damageAmount);
 			damageAmount = static_cast<uint32>(static_cast<float>(damageAmount)
 				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::BasePct)
-				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalPct));
+				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalPct)
+				* GetPeriodicTickMultiplier(ctx));
 
 			// Roll for a critical hit: the caster's part, then the victim's own vulnerability
 			// (ModCritChanceTaken), added last so the caster's percentage modifiers do not
@@ -564,7 +571,7 @@ namespace mmo
 				}
 
 				// The healer's percentage covers the rolled amount and the bonus healing together.
-				healingAmount = static_cast<uint32>(std::round(static_cast<float>(healingAmount) * executer.GetHealingDoneMultiplier()));
+				healingAmount = static_cast<uint32>(std::round(static_cast<float>(healingAmount) * executer.GetSpellHealingMultiplier(spell.id())));
 
 				const float healingTakenBonus = unitTarget.GetCalculatedModifierValue(unit_mods::HealingTaken);
 				if (healingTakenBonus > 0.0f || -healingTakenBonus < healingAmount)
@@ -1225,14 +1232,15 @@ namespace mmo
 			const bool sourceKnown = executer.HasSpell(sourceSpellId);
 
 			auto strongCaster = std::static_pointer_cast<GameUnitS>(executer.shared_from_this());
-			worldInstance->GetUniverse().Post([strongCaster, targetMap, triggerSpell, sourceSpellId, sourceKnown]()
+			const SubSpellOrigin origin{ executer.GetCastSpellMods(), ctx.castContext.IsPeriodicTick() };
+			worldInstance->GetUniverse().Post([strongCaster, targetMap, triggerSpell, sourceSpellId, sourceKnown, origin]()
 				{
 					if (sourceKnown && !strongCaster->HasSpell(sourceSpellId))
 					{
 						return;
 					}
 
-					strongCaster->CastSpell(targetMap, *triggerSpell, 0, true, 0);
+					strongCaster->CastSpell(targetMap, *triggerSpell, 0, true, 0, false, origin);
 				});
 		}
 
@@ -2047,7 +2055,8 @@ namespace mmo
 
 				// Apply damage mod
 				totalDamage = executer.CalculateModifiedValue(unit_mods::Damage, totalDamage);
-				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier());
+				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier()
+					* GetPeriodicTickMultiplier(ctx));
 
 				// Physical damage is reduced by armor
 				if (school == spell_school::Normal)

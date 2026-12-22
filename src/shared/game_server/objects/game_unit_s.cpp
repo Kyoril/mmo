@@ -955,7 +955,7 @@ namespace mmo
 		return GetCombatSettings().global_cooldown_ms();
 	}
 
-	SpellCastResult GameUnitS::CastSpell(const SpellTargetMap &target, const proto::SpellEntry &spell, const uint32 castTimeMs, bool isProc, uint64 itemGuid, bool ignoreKnownSpellCheck)
+	SpellCastResult GameUnitS::CastSpell(const SpellTargetMap &target, const proto::SpellEntry &spell, const uint32 castTimeMs, bool isProc, uint64 itemGuid, bool ignoreKnownSpellCheck, const SubSpellOrigin &origin)
 	{
 		if (!isProc && itemGuid == 0 && !ignoreKnownSpellCheck && !HasSpell(spell.id()))
 		{
@@ -971,7 +971,7 @@ namespace mmo
 			return spell_cast_result::FailedMoving;
 		}
 
-		SpellCastResult r = m_spellCast->StartCast(spell, target, castTimeMs, isProc, itemGuid);
+		SpellCastResult r = m_spellCast->StartCast(spell, target, castTimeMs, isProc, itemGuid, origin);
 
 		// A proc does not occupy the caster and never reports its end through SpellCast::ended, so
 		// it must not report a start either: creature AI would wait for an end that never comes.
@@ -1416,6 +1416,7 @@ namespace mmo
 			case AuraApplicationResult::Extend:
 				// Refresh the existing aura in-place: extend duration and update stack count.
 				// Do NOT erase the existing aura. Do NOT emplace the incoming one.
+				existingAura->TakeOverPeriodicStrength(*aura);
 				existingAura->RefreshAura(aura->GetSpell());
 				return;  // Exit ApplyAura entirely — existing aura stays, incoming dropped.
 			case AuraApplicationResult::Replace:
@@ -1425,6 +1426,7 @@ namespace mmo
 				if (aura->GetSpellId() == existingAura->GetSpellId() &&
 					aura->GetCasterId() == existingAura->GetCasterId())
 				{
+					existingAura->TakeOverPeriodicStrength(*aura);
 					existingAura->RefreshAura(aura->GetSpell());
 					return;
 				}
@@ -2030,7 +2032,8 @@ namespace mmo
 				if (it->mask == mod.mask &&
 					it->value == mod.value &&
 					it->type == mod.type &&
-					it->op == mod.op)
+					it->op == mod.op &&
+					it->charged == mod.charged)
 				{
 					it = m_spellModsByOp[mod.op].erase(it);
 					break;
@@ -2082,17 +2085,19 @@ namespace mmo
 			return 0;
 		}
 
+		int32 total = m_castSpellMods ? m_castSpellMods->GetTotal(type, op, spell->familyflags()) : 0;
+
 		// Get spell modifier by op list
 		const auto list = m_spellModsByOp.find(op);
 		if (list == m_spellModsByOp.end())
 		{
-			return 0;
+			return total;
 		}
 
-		int32 total = 0;
 		for (const auto &mod : list->second)
 		{
-			if (mod.type != type)
+			// Charged modifiers belong to the casts that noted them.
+			if (mod.type != type || (mod.charged && m_castSpellMods))
 			{
 				continue;
 			}
