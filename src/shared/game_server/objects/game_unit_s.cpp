@@ -420,7 +420,14 @@ namespace mmo
 		// (via GameObjectS::OnDespawn) which is what triggers a character save, by which point the
 		// live aura list would otherwise already be empty.
 		m_despawnAuraSnapshot = GetPersistentAuras();
+
+		// Losing the auras can lower the maximum health and mana, which caps the current values. The
+		// save has to keep what the unit had: the auras are back when it enters its next world.
+		const uint32 health = GetHealth();
+		const uint32 mana = Get<uint32>(object_fields::Mana);
 		m_auras.clear();
+		Set<uint32>(object_fields::Health, health);
+		Set<uint32>(object_fields::Mana, mana);
 
 		GameObjectS::OnDespawn();
 	}

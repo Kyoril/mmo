@@ -832,7 +832,7 @@ namespace mmo
 
 		/// Activates all passive spells known by this unit.
 		/// This should be called when the unit is fully spawned into the world.
-		void ActivatePassiveSpells();
+		virtual void ActivatePassiveSpells();
 
 		/// Removes a spell from the unit.
 		/// @param spellId The ID of the spell to remove.

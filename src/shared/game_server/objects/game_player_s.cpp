@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <ctime>
+#include <utility>
 
 #include "game_item_s.h"
 #include "quest_status_data.h"
@@ -18,6 +19,7 @@
 #include "base/utilities.h"
 #include "proto_data/project.h"
 #include "proto_data/trigger_event_filter.h"
+#include "game/attribute_stages.h"
 #include "game/character_customization/character_height.h"
 #include "game/emote_defs.h"
 #include "game/id_mask.h"
@@ -823,8 +825,69 @@ namespace mmo
 		m_attributePointEnhancements.fill(0);
 		m_attributePointsSpent.fill(0);
 		RefreshStats();
+		RefreshAttributeStages();
 
 		attributePointsReset();
+	}
+
+	void GamePlayerS::RefreshAttributeStages()
+	{
+		// Spells can only be cast in a world: at login the spending is applied before that.
+		if (!m_classEntry || !GetWorldInstance())
+		{
+			return;
+		}
+
+		std::vector<uint32> wanted = CollectAttributeStageSpells(m_project.attributes.getTemplates(), *m_classEntry, m_attributePointEnhancements);
+		wanted.erase(std::remove_if(wanted.begin(), wanted.end(), [this](const uint32 spellId)
+			{
+				if (m_project.spells.getById(spellId))
+				{
+					return false;
+				}
+
+				WLOG("Unknown attribute stage spell " << spellId << " skipped for player " << log_hex_digit(GetGuid()));
+				return true;
+			}), wanted.end());
+
+		// Stored before anything is changed: a nested call finds nothing left to do.
+		const std::vector<uint32> previous = std::exchange(m_activeStageSpells, wanted);
+		if (previous == wanted)
+		{
+			return;
+		}
+
+		const uint32 health = GetHealth();
+		const uint32 mana = Get<uint32>(object_fields::Mana);
+
+		for (const uint32 spellId : previous)
+		{
+			if (!std::binary_search(wanted.begin(), wanted.end(), spellId))
+			{
+				RemoveAllAurasFromCaster(GetGuid(), spellId);
+			}
+		}
+
+		SpellTargetMap target;
+		target.SetTargetMap(spell_cast_target_flags::Self);
+		for (const uint32 spellId : wanted)
+		{
+			if (!std::binary_search(previous.begin(), previous.end(), spellId))
+			{
+				CastSpell(target, *m_project.spells.getById(spellId), 0, true, 0);
+			}
+		}
+
+		// While a bonus is exchanged the maximum may drop for a moment and cap the current value.
+		// Only the final maximum counts.
+		Set<uint32>(object_fields::Health, std::min(health, GetMaxHealth()));
+		Set<uint32>(object_fields::Mana, std::min(mana, Get<uint32>(object_fields::MaxMana)));
+	}
+
+	void GamePlayerS::ActivatePassiveSpells()
+	{
+		GameUnitS::ActivatePassiveSpells();
+		RefreshAttributeStages();
 	}
 
 	void GamePlayerS::ResetTalents()
@@ -2653,6 +2716,17 @@ namespace mmo
 
 	bool GamePlayerS::AddAttributePoint(const uint32 attribute)
 	{
+		if (!SpendAttributePoint(attribute))
+		{
+			return false;
+		}
+
+		RefreshAttributeStages();
+		return true;
+	}
+
+	bool GamePlayerS::SpendAttributePoint(const uint32 attribute)
+	{
 		// Only attributes defined by the game data can receive points
 		if (attribute >= MaxAttributes || !m_project.attributes.getById(attribute))
 		{
@@ -3788,8 +3862,15 @@ namespace mmo
 
 	bool GamePlayerS::ApplyAttributeSpending(const CharacterClassData& classData)
 	{
+		const bool applied = ReplayAttributeSpending(classData);
+		RefreshAttributeStages();
+		return applied;
+	}
+
+	bool GamePlayerS::ReplayAttributeSpending(const CharacterClassData& classData)
+	{
 		// Start from a clean slate and re-derive the available points before replaying allocations so
-		// each AddAttributePoint validates against the correct, up-to-date budget.
+		// each SpendAttributePoint validates against the correct, up-to-date budget.
 		m_attributePointEnhancements.fill(0);
 		m_attributePointsSpent.fill(0);
 		RefreshStats();
@@ -3815,7 +3896,7 @@ namespace mmo
 		{
 			for (uint32 j = 0; j < classData.attributePointsSpent[attribute]; ++j)
 			{
-				if (!AddAttributePoint(attribute))
+				if (!SpendAttributePoint(attribute))
 				{
 					WLOG("Saved attribute spending of class " << classData.classId << " no longer fits (attribute " << attribute << ") - refunding all points");
 					ResetAttributePoints();
@@ -3962,6 +4043,7 @@ namespace mmo
 		ActivateKnownSpellsForCurrentClass();
 		GrantClassSpells();
 		InitializeTalents(newData.talentRanks);
+		RefreshAttributeStages();
 
 		// 8. Recompute proficiencies from the now-active spell set (drops the old class's proficiencies,
 		// adds the new class's), then re-apply equipped item stats: the proficiency guard in
