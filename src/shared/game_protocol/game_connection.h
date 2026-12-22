@@ -193,6 +193,30 @@ namespace mmo
 				}
 			}
 
+			/// Closes the socket at once, even while a write is running. close() waits for that write, which
+			/// never ends if the peer does not read. The listener hears connectionLost() once.
+			void Abort()
+			{
+				if (m_isParsingIncomingData)
+				{
+					m_isClosedOnParsing = true;
+				}
+
+				if (m_socket && m_socket->is_open())
+				{
+					// The aborted read or write reports the loss.
+					asio::error_code error;
+					m_socket->close(error);
+				}
+			}
+
+			/// Limits the body size of a single received packet. A packet announcing more ends the
+			/// connection as malformed as soon as its header arrived.
+			void SetMaxPacketSize(const uint32 size) { m_maxPacketSize = size; }
+
+			/// Bytes that were queued but not yet handed over to the operating system completely.
+			[[nodiscard]] std::size_t GetPendingSendSize() const { return m_sending.size() + m_sendBuffer.size(); }
+
 		public:
 			inline MySocket &getSocket() { return *m_socket; }
 
@@ -245,6 +269,7 @@ namespace mmo
 			/// Defaults to the protocol ceiling (game::MaxIncomingPacketSize, 16 MiB). Named as a
 			/// literal rather than by including the protocol header, matching Connection.
 			std::size_t m_maxReceiveBufferSize = 16 * 1024 * 1024;
+			uint32 m_maxPacketSize = 16 * 1024 * 1024;
 
 			asio::strand<asio::any_io_executor> m_strand;
 
@@ -369,9 +394,19 @@ namespace mmo
 					switch (state)
 					{
 					case receive_state::Incomplete:
-						// Do nothing here as we need to receive more data first
+						// The size is only known once the whole header is there.
+						if (availableSize >= game::Crypt::CryptedReceiveLength && packet.GetSize() > m_maxPacketSize)
+						{
+							DropPeer();
+							return;
+						}
 						break;
 					case receive_state::Complete:
+						if (packet.GetSize() > m_maxPacketSize)
+						{
+							DropPeer();
+							return;
+						}
 						{
 							if (m_listener)
 							{
