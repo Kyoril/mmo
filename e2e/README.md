@@ -170,6 +170,10 @@ mailboxes, and every object while in godmode), `CancelCast()`, `StartAttack(g)`,
 `GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GetSayCount(g)` and `GetLastSay(g)`
 for what a creature said within earshot (its say lines, e.g. from a trigger's Say action), `GuildInvite(name)`,
 `GuildLeave()`, `LastGuildCommandResult()` / `ClearLastGuildCommandResult()` (game::guild_command_result, -1 for none),
+`CompleteTutorialLesson(id)`, `SetTutorialEnabled(on)`, `ResetTutorial()` (sent to the realm only: the
+state below changes with the next login, so it shows what was stored), `TutorialStateCount()` /
+`IsTutorialStateKnown()` (states received since the connection was established), `IsTutorialEnabled()`,
+`IsTutorialLessonDone(id)`, `IsTutorialIntroQuestRewarded()`,
 `InviteToParty(name)`, `AcceptPartyInvitation()` (only once `HasPendingPartyInvitation()` is
 true: the realm disconnects a client that accepts with no invitation pending), `LeaveParty()`,
 `IsInParty()`, `GetPartyMemberCount()`, `EquipFromBackpack()` (asks the server to equip every
@@ -265,7 +269,8 @@ character, like godmode)
   invisible to any test that reconnects with a new object. A stale cipher surfaces as
   "Received a malformed packet" the instant the realm answers, never as a decryption error.
 - `Reconnect` clears any `ExpectDisconnect()` the scenario armed: the new session is a fresh
-  one, so a drop after it fails the run again unless you arm it a second time.
+  one, so a drop after it fails the run again unless you arm it a second time. It also ends the
+  session opened by `LoginElsewhere`, so the pair can be used repeatedly to relog.
 - `LoginElsewhere` stops at the login server on purpose: the duplicate-login displacement
   fires as soon as `LogonProof` succeeds, so picking a realm and a character would only make
   the scenario slower. It also means the second session never enters the world — don't reach

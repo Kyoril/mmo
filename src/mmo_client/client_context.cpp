@@ -23,6 +23,7 @@
 #include "systems/talent_client.h"
 #include "systems/trade_client.h"
 #include "systems/trainer_client.h"
+#include "systems/tutorial_client.h"
 #include "systems/vendor_client.h"
 #include "ui/minimap.h"
 #include "ui/world_map.h"

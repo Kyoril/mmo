@@ -277,6 +277,29 @@ This document provides a comprehensive reference of all Lua functions available 
 **Returns:** boolean - True if the spell is passive, false otherwise  
 **Description:** Checks if the specified spell is passive.
 
+## Tutorial Functions
+
+Registered by `TutorialClient` (`src/mmo_client/systems/tutorial_client.cpp`), used by
+`Interface/GameUI/Tutorial/`. Progress is stored per account on the realm. Without a player in the
+world the queries return `false`, `0` or, for the class, `-1`.
+
+| Function | |
+|---|---|
+| `IsTutorialStateKnown()` | the realm sent the account's progress |
+| `IsTutorialEnabled()` | the state is known and the tutorial is switched on |
+| `IsTutorialIntroQuestRewarded()` | this character finished the quest the guided start is about |
+| `IsTutorialLessonDone(id)` | |
+| `CompleteTutorialLesson(id)`, `SetTutorialEnabled(enabled)`, `ResetTutorial()` | applied at once, then sent to the realm |
+| `GetPlayerPosition()` | `x, y, z` |
+| `IsInQuestArea(questId)` | the player is inside the objective area of the quest |
+| `GetQuestKillProgress(questId)` | counted kills of the quest's first objective |
+| `GetActiveClassId()` | id of the active class |
+| `IsPlayerInCombat()`, `IsPlayerSitting()`, `IsPlayerGliding()`, `IsInInstance()` | |
+| `IsPlayerSpellKnown(spellId)` | |
+
+Events: `TUTORIAL_STATE_CHANGED` after the state arrived, was switched or reset. `QUEST_ACCEPTED` and
+`QUEST_ABANDONED` carry the quest id as second argument, `QUEST_REWARDED` as fourth.
+
 ## Frame UI Classes
 
 The following bindings are exposed by the FrameUI system (`src/shared/frame_ui/frame_mgr.cpp`).

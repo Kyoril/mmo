@@ -45,6 +45,7 @@
 #include "ui/minimap.h"
 #include "ui/world_map.h"
 #include "systems/subsystem_client.h"
+#include "systems/tutorial_client.h"
 #include "systems/bug_report_client.h"
 #include "frame_ui/frame_mgr.h"
 #include "frame_pacing.h"
@@ -281,6 +282,7 @@ namespace mmo
 		context.petInfo = std::make_unique<PetInfo>(realmConnector, context.project->spells);
 		context.subsystemClient = std::make_unique<SubsystemClient>(realmConnector);
 		context.bugReportClient = std::make_unique<BugReportClient>(realmConnector, *context.subsystemClient);
+		context.tutorialClient = std::make_unique<TutorialClient>(realmConnector, *context.questClient, *context.project);
 	}
 
 	/// @copydoc ClientApplication::InitializeStatesAndScripts
@@ -302,6 +304,7 @@ namespace mmo
 		context.mailClient->RegisterScriptFunctions(&context.gameScript->GetLuaState());
 		context.subsystemClient->RegisterScriptFunctions(&context.gameScript->GetLuaState());
 		context.bugReportClient->RegisterScriptFunctions(&context.gameScript->GetLuaState());
+		context.tutorialClient->RegisterScriptFunctions(&context.gameScript->GetLuaState());
 		context.petInfo->RegisterScriptFunctions(&context.gameScript->GetLuaState());
 
 #ifdef MMO_WITH_DEV_COMMANDS
@@ -419,6 +422,7 @@ namespace mmo
 		if (context.friendClient) context.friendClient->Shutdown();
 		if (context.bugReportClient) context.bugReportClient->Shutdown();
 		if (context.subsystemClient) context.subsystemClient->Shutdown();
+		if (context.tutorialClient) context.tutorialClient->Shutdown();
 
 		context.vendorClient.reset();
 		context.bankClient.reset();
@@ -491,6 +495,7 @@ namespace mmo
 		context.tradeClient.reset();
 		context.petInfo.reset();
 		context.bugReportClient.reset();
+		context.tutorialClient.reset();
 		context.subsystemClient.reset();
 		context.actionBar.reset();
 		context.spellCast.reset();
