@@ -19,6 +19,7 @@ target_sources(game_client_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/object_update_skip.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/character_roster.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/placement_bounds.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/door_volume.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/water_ambience_scan.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/class_name_localizer.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/vigor_predictor.cpp
