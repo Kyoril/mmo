@@ -1,5 +1,5 @@
 -- Example NPC script demonstrating event hooks.
--- Register for creature entry 1 (change to match actual NPC entry).
+-- To try it, remove the comment from the last line and enter the id of a creature.
 
 local script = {}
 
@@ -19,4 +19,4 @@ function script.OnQuestComplete(creature, player, questId)
     print("[LuaScript] Player " .. player:GetName() .. " completed quest " .. questId)
 end
 
-RegisterCreatureScript(5, script)
+-- RegisterCreatureScript(5, script)

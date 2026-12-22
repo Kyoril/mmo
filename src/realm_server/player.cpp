@@ -558,6 +558,76 @@ namespace mmo
 		m_database.asyncRequestKeyedOrFail(guid, std::move(handler), std::move(failureHandler), &IDatabase::CharacterEnterWorld, guid, m_accountId);
 	}
 
+	PacketParseResult Player::OnCheckCharacterName(game::IncomingPacket &packet)
+	{
+		std::string characterName;
+		if (!(packet >> io::read_container<uint8>(characterName)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (!IsValidCharacterName(characterName))
+		{
+			SendCharacterNameChecked(characterName, game::character_name_result::Invalid);
+			return PacketParseResult::Pass;
+		}
+
+		// However fast a client asks, it keeps the database busy with one lookup at most. Only the latest
+		// name matters, so names in between are dropped.
+		if (m_nameCheckRunning)
+		{
+			m_nextNameCheck = std::move(characterName);
+			return PacketParseResult::Pass;
+		}
+
+		CheckCharacterName(characterName);
+		return PacketParseResult::Pass;
+	}
+
+	void Player::CheckCharacterName(const std::string& name)
+	{
+		m_nameCheckRunning = true;
+
+		std::weak_ptr weakThis{shared_from_this()};
+		auto handler = [weakThis, name](const std::optional<bool>& inUse)
+		{
+			const auto strongThis = weakThis.lock();
+			if (!strongThis)
+			{
+				return;
+			}
+
+			strongThis->m_nameCheckRunning = false;
+			if (strongThis->m_nextNameCheck)
+			{
+				const std::string nextName = std::move(*strongThis->m_nextNameCheck);
+				strongThis->m_nextNameCheck.reset();
+				strongThis->CheckCharacterName(nextName);
+				return;
+			}
+
+			// Without an answer the client leaves the decision to the creation itself
+			if (inUse)
+			{
+				strongThis->SendCharacterNameChecked(name, *inUse ? game::character_name_result::InUse : game::character_name_result::Available);
+			}
+		};
+
+		m_database.asyncRequestKeyed(m_accountId, std::move(handler), &IDatabase::IsCharacterNameInUse, name, m_accountId);
+	}
+
+	void Player::SendCharacterNameChecked(const std::string& name, const game::character_name_result::Type result)
+	{
+		GetConnection().sendSinglePacket([&name, result](game::OutgoingPacket &outPacket)
+		{
+			outPacket.Start(game::realm_client_packet::CharacterNameChecked);
+			outPacket
+				<< io::write_dynamic_range<uint8>(name)
+				<< io::write<uint8>(result);
+			outPacket.Finish();
+		});
+	}
+
 	PacketParseResult Player::OnCreateChar(game::IncomingPacket &packet)
 	{
 		uint8 race = 0, characterClass = 0, gender = 0;
@@ -3012,6 +3082,7 @@ namespace mmo
 		// Enable CharEnum packets
 		RegisterPacketHandler(game::client_realm_packet::CharEnum, *this, &Player::OnCharEnum);
 		RegisterPacketHandler(game::client_realm_packet::CreateChar, *this, &Player::OnCreateChar);
+		RegisterPacketHandler(game::client_realm_packet::CheckCharacterName, *this, &Player::OnCheckCharacterName);
 		RegisterPacketHandler(game::client_realm_packet::DeleteChar, *this, &Player::OnDeleteChar);
 		// These count from the moment the client enters a world, which is before its character is there.
 		RegisterPacketHandler(game::client_realm_packet::LogoutRequest, *this, &Player::OnLogoutRequest);

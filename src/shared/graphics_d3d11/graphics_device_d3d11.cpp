@@ -1606,8 +1606,6 @@ namespace mmo
 
 	void GraphicsDeviceD3D11::Render(const RenderOperation& operation)
 	{
-		PROFILE_SCOPE("D3D11::Render");
-
 		// The immediate context is main-thread-only; worker jobs must stage CPU data
 		// and leave GPU uploads/draws to the main thread (see docs/threading.md).
 		ASSERT_MAIN_THREAD();
@@ -1776,7 +1774,7 @@ namespace mmo
 					operation.instanceCount,
 					operation.indexData->indexStart,
 					0,
-					0);
+					operation.instanceStart);
 			}
 		}
 		else

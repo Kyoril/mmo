@@ -10,7 +10,7 @@
 --
 -- Class 3 (acolyte), because it has a pet.
 
-local COMPANION = "Crowda"
+local COMPANION = "Crowdsga"
 local TRAINING_DUMMY = 40
 local BANKER = 54
 local SUMMON_DUSKLING = 302

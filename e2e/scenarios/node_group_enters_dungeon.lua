@@ -5,7 +5,7 @@
 -- Two members of a group enter a dungeon at the same moment. They have to meet in there: the instance is
 -- fixed when the first of them sets out, not when it arrives.
 
-local COMPANION = "Crowda"
+local COMPANION = "Crowdngea"
 
 GM.Godmode(true)
 Assert(WaitUntil(function() return FindUnitByName(COMPANION) ~= nil end, 60000, "the companion"), "the companion should be there")

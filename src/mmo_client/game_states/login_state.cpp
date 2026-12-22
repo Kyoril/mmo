@@ -28,6 +28,13 @@ namespace mmo
 
 	namespace
 	{
+		/// How long the login music takes to fade out at most once the world is entered. A cold start loads
+		/// for this long before anything of the world can be heard; the world ends the fade when it can.
+		constexpr float MusicFadeOutSeconds = 12.0f;
+
+		/// How long what is left of that fade may still be heard when the login music starts again.
+		constexpr float MusicRestartFadeSeconds = 0.5f;
+
 		/// Stores or forgets the account name of a login attempt, depending on the login screen's
 		/// "remember account name" setting, and persists the change.
 		/// @param accountName The account name the player just logged in with.
@@ -188,6 +195,9 @@ namespace mmo
 		s_returnReason = LoginReturnReason::NormalLogout;
 		s_kickReason.reset();
 
+		// Back from a world that never finished loading: the music of the last visit may still fade
+		m_soundEntryPlayer.FinishMusicFade(MusicRestartFadeSeconds, GetAsyncTimeMs());
+
 		// Play background music: a SoundEntry id can be configured through the LoginMusicSound
 		// cvar; if unset or unresolvable, fall back to the built-in default so the login screen
 		// is never silent.
@@ -212,7 +222,8 @@ namespace mmo
 
 	void LoginState::OnLeave()
 	{
-		m_audio.StopSound(&m_musicChannel);
+		// Faded by the mixer: entering the world blocks this thread right after
+		m_soundEntryPlayer.FadeOutMusic(m_musicChannel, MusicFadeOutSeconds, GetAsyncTimeMs());
 		m_musicChannel = InvalidChannel;
 		m_musicSound = InvalidSound;
 
@@ -221,6 +232,7 @@ namespace mmo
 		m_enterWorldRequested = false;
 
 		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharCreateResponse);
+		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharacterNameChecked);
 
 		// Disconnect all active connections
 		m_loginConnections.disconnect();
@@ -351,6 +363,19 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	PacketParseResult LoginState::OnCharacterNameChecked(game::IncomingPacket& packet)
+	{
+		std::string name;
+		uint8 result = 0;
+		if (!(packet >> io::read_container<uint8>(name) >> io::read<uint8>(result)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		FrameManager::Get().TriggerLuaEvent("CHAR_NAME_CHECKED", name, static_cast<int32>(result));
+		return PacketParseResult::Pass;
+	}
+
 	void LoginState::OnAccountKicked(const auth::SessionKickReason reason)
 	{
 		FrameManager::Get().TriggerLuaEvent("ACCOUNT_KICKED", static_cast<int32>(reason));
@@ -359,6 +384,7 @@ namespace mmo
 	void LoginState::OnRealmDisconnected()
 	{
 		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharCreateResponse);
+		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharacterNameChecked);
 
 		// The realm tells us why before closing the connection when it terminated the session
 		// deliberately. Nothing to pass on for an ordinary drop.
@@ -443,6 +469,7 @@ namespace mmo
 		else
 		{
 			m_realmConnector.RegisterPacketHandler(game::realm_client_packet::CharCreateResponse, *this, &LoginState::OnCharCreationResponse);
+			m_realmConnector.RegisterPacketHandler(game::realm_client_packet::CharacterNameChecked, *this, &LoginState::OnCharacterNameChecked);
 
 			ASSERT(s_lastRealmVar);
 			s_lastRealmVar->Set(static_cast<int32>(m_realmConnector.GetRealmId()));

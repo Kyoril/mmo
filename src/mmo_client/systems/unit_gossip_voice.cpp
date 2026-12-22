@@ -8,6 +8,8 @@
 #include "game_client/object_mgr.h"
 #include "game_client/sound_entry_player.h"
 
+#include <algorithm>
+
 namespace mmo
 {
 	namespace
@@ -22,6 +24,9 @@ namespace mmo
 		/// After a dialog closed, another dialog of the same npc may open within this
 		/// window (gossip -> vendor etc.) without counting as "closed for real".
 		constexpr GameTime goodbyeGraceMs = 500;
+
+		/// A goodbye that comes later than this no longer belongs to the conversation.
+		constexpr float maxGoodbyeHoldSeconds = 3.0f;
 	}
 
 	UnitGossipVoice& UnitGossipVoice::Get()
@@ -51,7 +56,13 @@ namespace mmo
 			openGuid = 0;
 		}
 		m_pendingGoodbyeGuid = 0;
+		m_quietUntil = 0;
 		++m_goodbyeGeneration;
+	}
+
+	void UnitGossipVoice::HoldGoodbye(const float seconds)
+	{
+		m_quietUntil = std::max(m_quietUntil, GetAsyncTimeMs() + static_cast<GameTime>(std::clamp(seconds, 0.0f, maxGoodbyeHoldSeconds) * 1000.0f));
 	}
 
 	void UnitGossipVoice::OnUnitClicked(GameUnitC& unit)
@@ -165,6 +176,13 @@ namespace mmo
 	{
 		if (generation != m_goodbyeGeneration || m_pendingGoodbyeGuid == 0)
 		{
+			return;
+		}
+
+		// Still pending while it waits, so that a new dialog cancels it as usual
+		if (GetAsyncTimeMs() < m_quietUntil)
+		{
+			m_timers->AddEvent([generation]() { UnitGossipVoice::Get().PlayPendingGoodbye(generation); }, m_quietUntil);
 			return;
 		}
 

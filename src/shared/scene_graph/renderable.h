@@ -6,11 +6,14 @@
 #include "base/typedefs.h"
 #include "graphics/graphics_device.h"
 
+#include <vector>
+
 namespace mmo
 {
 	class Camera;
 	class Scene;
 	class RenderOperation;
+	struct MeshInstanceData;
 
 	/// Interface for a renderable object in a scene.
 	class Renderable
@@ -85,5 +88,21 @@ namespace mmo
         [[nodiscard]] virtual float GetOpacity() const { return 1.0f; }
         
         [[nodiscard]] virtual MaterialPtr GetMaterial() const = 0;
+
+        /// @brief Identifies the geometry for merging this renderable with others into one instanced draw.
+        /// @return Address of the shared geometry (the SubMesh), or nullptr to always draw on its own.
+        ///         Renderables returning the same address must draw exactly the same vertices and indices,
+        ///         need no per-object shader state besides their world transform, and must not rely on
+        ///         PreRender or PostRender: neither is called for a merged draw.
+        [[nodiscard]] virtual const void* GetInstancingGeometry() const { return nullptr; }
+
+        /// @brief Appends the instances this renderable draws in the current pass, in world space.
+        /// @remark Only called if GetInstancingGeometry returns a geometry.
+        virtual void AppendInstances(std::vector<MeshInstanceData>& instances) const {}
+
+        /// @brief Sets up the geometry and material of a merged draw this renderable is the first of.
+        ///        The scene fills in the instance buffer.
+        /// @param operation The render operation to setup.
+        virtual void PrepareInstancedRenderOperation(RenderOperation& operation) { PrepareRenderOperation(operation); }
 	};
 }

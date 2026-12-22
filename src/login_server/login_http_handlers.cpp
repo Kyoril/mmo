@@ -436,6 +436,15 @@ namespace mmo
 
 		try
 		{
+			if (!m_database.GetAccountDataByName(name))
+			{
+				response.setStatus(net::http::OutgoingAnswer::NotFound);
+				jsonResponse["status"] = "ACCOUNT_DOES_NOT_EXIST";
+				jsonResponse["message"] = "An account with the name '" + name + "' does not exist!";
+				SendJsonResponse(response, jsonResponse);
+				return;
+			}
+
 			m_database.UnbanAccountByName(name, reason);
 			jsonResponse["status"] = "SUCCESS";
 			SendJsonResponse(response, jsonResponse);

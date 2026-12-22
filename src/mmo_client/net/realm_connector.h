@@ -286,6 +286,10 @@ namespace mmo
 		void LeaveLoginQueue();
 
 		/// Sends the command to create a new character to the realm.
+		/// Asks the realm whether a name is free for a new character (answered by CharacterNameChecked).
+		/// @param name The name, UTF-8 encoded.
+		void CheckCharacterName(const std::string& name);
+
 		void CreateCharacter(const std::string& name, uint8 race, uint8 characterClass, uint8 characterGender, const AvatarConfiguration& customization);
 
 		/// Sends the command to delete a character to the realm.

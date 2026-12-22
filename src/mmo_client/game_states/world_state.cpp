@@ -144,6 +144,9 @@ namespace mmo
 
 	namespace
 	{
+		/// Fade-in of the ambience that starts behind the loading screen.
+		constexpr float ArrivalAmbienceFadeSeconds = 2.0f;
+
 		/// Answers the water ambience scan from the streamed client terrain. Without terrain every
 		/// sample is empty.
 		class TerrainWaterAmbienceSource final : public IWaterAmbienceSource
@@ -257,6 +260,8 @@ namespace mmo
 			Key_NumPad9      = 0x69,
 			Key_Multiply     = 0x6A,
 			Key_Add          = 0x6B,
+			Key_OemPlus      = 0xBB,
+			Key_OemMinus     = 0xBD,
 			Key_Subtract     = 0x6D,
 			Key_Divide       = 0x6F,
 			Key_F1           = 0x70,
@@ -288,6 +293,8 @@ namespace mmo
 			case Key_Escape:      return "ESCAPE";
 			case Key_Backspace:   return "BACKSPACE";
 			case Key_Tab:         return "TAB";
+			case Key_OemPlus:     return "PLUS";
+			case Key_OemMinus:    return "MINUS";
 			case Key_Add:         return "ADD";
 			case Key_Subtract:    return "SUBTRACT";
 			case Key_Multiply:    return "MULTIPLY";
@@ -541,6 +548,9 @@ namespace mmo
 			{
 				DLOG("Map " << mapId << " verified");
 			}
+
+			// The first we hear of where the character is
+			StartArrivalAmbience(position);
 		};
 
 		// Register drawing of the game ui
@@ -1863,6 +1873,26 @@ namespace mmo
 		return 0;
 	}
 
+	void WorldState::StartArrivalAmbience(const Vector3& position)
+	{
+		const uint32 zoneId = m_worldMap.GetZoneAt(position);
+		if (const uint32 soundId = ResolveZoneSound(m_project.zones.getById(zoneId), false); soundId != 0)
+		{
+			m_zoneAmbience.SetSoundWhileLoading(soundId, ArrivalAmbienceFadeSeconds);
+		}
+
+		UpdateArrivalAudio();
+	}
+
+	void WorldState::UpdateArrivalAudio()
+	{
+		m_zoneAmbience.Update(0.0f);
+		if (m_zoneAmbience.IsPlaying())
+		{
+			m_soundEntryPlayer.FinishMusicFade(ArrivalAmbienceFadeSeconds, GetAsyncTimeMs());
+		}
+	}
+
 	void WorldState::CheckForZoneUpdate()
 	{
 		const auto unit = m_playerController->GetControlledUnit();
@@ -2613,7 +2643,7 @@ namespace mmo
 		Console::RegisterCommand("revive", [this](const std::string &cmd, const std::string &args)
 								 { Command_Revive(cmd, args); }, ConsoleCommandCategory::Gm, "Revives the selected dead unit at its current position (or yourself if nothing is selected).");
 		Console::RegisterCommand("godmode", [this](const std::string &cmd, const std::string &args)
-								 { Command_Godmode(cmd, args); }, ConsoleCommandCategory::Gm, "Toggles damage immunity on your character. 'godmode' or 'godmode 1' enables it, 'godmode 0' disables it.");
+								 { Command_Godmode(cmd, args); }, ConsoleCommandCategory::Gm, "Toggles damage immunity on your character and lets it use every object, even locked or trigger-only ones. 'godmode' or 'godmode 1' enables it, 'godmode 0' disables it.");
 		Console::RegisterCommand("invis", [this](const std::string &cmd, const std::string &args)
 								 { Command_Invisible(cmd, args); }, ConsoleCommandCategory::Gm, "Makes your character invisible to everybody except game masters. Persists across map changes and relogs. 'invis' or 'invis 1' enables it, 'invis 0' disables it.");
 		Console::RegisterCommand("ghost", [this](const std::string &cmd, const std::string &args)
@@ -2977,6 +3007,9 @@ namespace mmo
 				m_worldLoaded = true;
 				ILOG("World loading finished.");
 
+				// Nothing took over from the login music, e.g. in a place without ambience
+				m_soundEntryPlayer.FinishMusicFade(ArrivalAmbienceFadeSeconds, GetAsyncTimeMs());
+
 				// Hide loading screen - unless a cutscene is about to begin: its first picture may be
 				// somewhere else entirely, and the screen stays up until the world is loaded there.
 				if (m_cutscenePlayer && m_cutscenePlayer->HasPending())
@@ -2998,6 +3031,7 @@ namespace mmo
 		// Everything up to here (connecting, receiving the player) counts as the first 10 %, the
 		// terrain pages as the next 50 % and the entities placed on them as the rest.
 		LoadingScreen::SetProgress(0.1f);
+		UpdateArrivalAudio();
 		LoadingScreen::Present(true);
 
 		size_t pageCount = 0;
@@ -3037,6 +3071,7 @@ namespace mmo
 							// An async preparation is in flight: pump the dispatcher so its queued
 							// FinalizePrepare can run, and give the worker thread time to finish.
 							m_dispatcher.poll_one();
+							UpdateArrivalAudio();
 							LoadingScreen::Present();
 							std::this_thread::yield();
 						}
@@ -3057,6 +3092,7 @@ namespace mmo
 
 				++pagesLoaded;
 				LoadingScreen::SetProgress(0.1f + 0.5f * static_cast<float>(pagesLoaded) / static_cast<float>(pageCount));
+				UpdateArrivalAudio();
 				LoadingScreen::Present(); });
 
 		// Entity files are read on the work queue (here and on the background loader) and world models
@@ -3089,6 +3125,7 @@ namespace mmo
 			{
 				LoadingScreen::SetProgress(0.6f + 0.35f * (1.0f - static_cast<float>(pending) / static_cast<float>(peakPending)));
 			}
+			UpdateArrivalAudio();
 			LoadingScreen::Present();
 
 			// Checked on every pass: a step that keeps re-posting itself would otherwise hold the loading screen forever

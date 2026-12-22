@@ -180,3 +180,154 @@ TEST_CASE("Minimap markers outside the circle are clamped to its edge", "[world_
 	CHECK_FALSE(ClampToCircle(dx, dz, 10.0f));
 	CHECK(dx == 3.0f);
 }
+
+TEST_CASE("The local view shows the player and the closest quest area apart", "[world_map]")
+{
+	View view;
+	view.width = 1300.0;
+	view.height = 750.0;
+	view.unitsPerPixel = 20.0;
+
+	// Farmer Haldor and "The Boar Problem"
+	const double playerX = 288.0;
+	const double playerZ = 552.0;
+	const MapCircle boars{ 228.8, 659.2, 83.0 };
+	const View local = GetLocalView(view, playerX, playerZ, { boars });
+
+	const WorldRect visible = local.GetVisibleRect();
+	CHECK(visible.Contains(playerX, playerZ));
+	CHECK(visible.Contains(boars.x - boars.radius, boars.z - boars.radius));
+	CHECK(visible.Contains(boars.x + boars.radius, boars.z + boars.radius));
+	CHECK(visible.Height() >= MinLocalViewHeight - 0.01);
+
+	// The arrow (15 px at this size) stays clear of the circle
+	const double pixels = std::hypot(boars.x - playerX, boars.z - playerZ) / local.unitsPerPixel;
+	CHECK(pixels > boars.radius / local.unitsPerPixel + 15.0);
+}
+
+TEST_CASE("The local view does not depend on the resolution or the zoom before", "[world_map]")
+{
+	View small;
+	small.width = 1300.0;
+	small.height = 750.0;
+	small.unitsPerPixel = 3.0;
+	View large;
+	large.width = 2600.0;
+	large.height = 1500.0;
+	large.unitsPerPixel = 25.0;
+
+	const std::vector<MapCircle> areas{ { 500.0, 0.0, 60.0 } };
+	CHECK(GetLocalView(small, 0.0, 0.0, areas).GetVisibleRect().Height() == Approx(GetLocalView(large, 0.0, 0.0, areas).GetVisibleRect().Height()));
+	CHECK(GetLocalView(small, 0.0, 0.0, {}).GetVisibleRect().Height() == Approx(LocalViewHeight));
+	CHECK(GetLocalView(large, 7.0, 9.0, {}).centerX == Approx(7.0));
+}
+
+TEST_CASE("The local view ignores quest areas on the other side of the map", "[world_map]")
+{
+	View view;
+	view.width = 1300.0;
+	view.height = 750.0;
+
+	const View far = GetLocalView(view, 0.0, 0.0, { { 9000.0, 0.0, 50.0 } });
+	CHECK(far.centerX == Approx(0.0));
+	CHECK(far.GetVisibleRect().Height() == Approx(LocalViewHeight));
+
+	// A distant second area does not zoom the view away from the first one
+	const std::vector<MapCircle> both{ { 2000.0, 0.0, 50.0 }, { 100.0, 0.0, 50.0 } };
+	const View local = GetLocalView(view, 0.0, 0.0, both);
+	CHECK(local.GetVisibleRect().Contains(150.0, 0.0));
+	CHECK(local.GetVisibleRect().Height() <= LocalViewHeight);
+}
+
+TEST_CASE("Labels make room for markers and yield to placed labels", "[world_map]")
+{
+	const ScreenRect label{ 100.0, 100.0, 200.0, 120.0 };
+
+	CHECK(FindLabelShift(label, {}, {}, 500.0).value() == Approx(0.0));
+
+	// Just above the marker is closer than below it
+	const std::vector<ScreenRect> marker{ { 140.0, 110.0, 160.0, 150.0 } };
+	CHECK(FindLabelShift(label, marker, {}, 500.0).value() == Approx(-10.0));
+
+	// Something else is above: go below
+	const std::vector<ScreenRect> other{ { 100.0, 60.0, 200.0, 95.0 } };
+	CHECK(FindLabelShift(label, marker, other, 500.0).value() == Approx(50.0));
+
+	// No room at all
+	CHECK_FALSE(FindLabelShift(label, marker, other, 160.0).has_value());
+}
+
+TEST_CASE("Zoneless pages at the rim are open sea, those inside are land", "[world_map]")
+{
+	WorldMapInfo info;
+	info.minPageX = 10;
+	info.minPageZ = 10;
+	info.maxPageX = 14;
+	info.maxPageZ = 12;
+	info.ResetCells();
+	for (uint32 z = 10; z <= 12; ++z)
+	{
+		for (uint32 x = 10; x <= 14; ++x)
+		{
+			info.pages[z * MaxPages + x] = true;
+			// Zones on x 12..14 except the page in the middle, (13, 11)
+			if (x >= 12 && !(x == 13 && z == 11))
+			{
+				info.SetCell(x * CellsPerPage + 5, z * CellsPerPage + 5, 7);
+			}
+		}
+	}
+
+	info.RemoveOpenSeaPages();
+
+	CHECK_FALSE(info.HasPage(10, 11));
+	CHECK_FALSE(info.HasPage(11, 11));
+	CHECK(info.HasPage(12, 11));
+	CHECK(info.HasPage(13, 11));
+	CHECK(info.minPageX == 12);
+	CHECK(info.maxPageX == 14);
+	CHECK(info.GetCell(12 * CellsPerPage + 5, 10 * CellsPerPage + 5) == 7);
+	CHECK(info.GetCell(13 * CellsPerPage + 5, 11 * CellsPerPage + 5) == 0);
+}
+
+TEST_CASE("A map without zones keeps all its pages", "[world_map]")
+{
+	WorldMapInfo info;
+	info.minPageX = info.maxPageX = 20;
+	info.minPageZ = info.maxPageZ = 20;
+	info.pages[20 * MaxPages + 20] = true;
+	info.ResetCells();
+
+	info.RemoveOpenSeaPages();
+	CHECK(info.HasPage(20, 20));
+}
+
+TEST_CASE("A zoneless page which touches the outside only at a corner is open sea", "[world_map]")
+{
+	WorldMapInfo info;
+	info.minPageX = info.minPageZ = 10;
+	info.maxPageX = info.maxPageZ = 12;
+	info.ResetCells();
+	for (uint32 z = 10; z <= 12; ++z)
+	{
+		for (uint32 x = 10; x <= 12; ++x)
+		{
+			// (10, 12) does not exist, (11, 11) has no zone
+			if (x == 10 && z == 12)
+			{
+				continue;
+			}
+
+			info.pages[z * MaxPages + x] = true;
+			if (x != 11 || z != 11)
+			{
+				info.SetCell(x * CellsPerPage + 5, z * CellsPerPage + 5, 7);
+			}
+		}
+	}
+
+	info.RemoveOpenSeaPages();
+	CHECK_FALSE(info.HasPage(11, 11));
+	CHECK(info.HasPage(10, 11));
+	CHECK(info.HasPage(11, 12));
+}

@@ -7,6 +7,7 @@
 #include "frame_ui/font_mgr.h"
 #include "frame_ui/geometry_buffer.h"
 #include "frame_ui/geometry_helper.h"
+#include "game_client/loading_tips.h"
 #include "graphics/graphics_device.h"
 #include "graphics/render_window.h"
 #include "graphics/texture_mgr.h"
@@ -154,6 +155,7 @@ namespace mmo
 
 	static const proto_client::LoadingTips* s_tips = nullptr;
 	static String s_currentTip;
+	static uint32 s_enteringCharacterLevel = 0;
 	static bool s_tipDirty = true;
 	static int32 s_tipViewportWidth = 0;
 	static int32 s_tipViewportHeight = 0;
@@ -229,6 +231,11 @@ namespace mmo
 	void LoadingScreen::SetTips(const proto_client::LoadingTips* tips)
 	{
 		s_tips = tips;
+	}
+
+	void LoadingScreen::SetEnteringCharacterLevel(const uint32 level)
+	{
+		s_enteringCharacterLevel = level;
 	}
 
 	void LoadingScreen::PaintContent()
@@ -388,17 +395,7 @@ namespace mmo
 		s_tipDirty = true;
 		if (s_tips)
 		{
-			std::vector<const String*> candidates;
-			candidates.reserve(s_tips->entry_size());
-			for (const auto& tip : s_tips->entry())
-			{
-				const String& text = GetLocalizedString(tip.text(), tip.text_loc(), GetClientLocale());
-				if (!text.empty())
-				{
-					candidates.push_back(&text);
-				}
-			}
-
+			const std::vector<const String*> candidates = CollectLoadingTips(*s_tips, GetClientLocale(), s_enteringCharacterLevel);
 			if (!candidates.empty())
 			{
 				static std::mt19937 s_random{ std::random_device{}() };
@@ -406,6 +403,8 @@ namespace mmo
 				s_currentTip = *candidates[pick(s_random)];
 			}
 		}
+
+		s_enteringCharacterLevel = 0;
 	}
 
 	void LoadingScreen::Hide()

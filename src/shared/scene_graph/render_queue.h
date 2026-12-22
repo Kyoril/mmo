@@ -114,9 +114,26 @@ namespace mmo
 		/// @brief Gets the number of renderables in this collection.
 		[[nodiscard]] size_t GetRenderableCount() const { return m_renderables.size(); }
 
+		/// @brief Gets the queued renderables in draw order.
+		[[nodiscard]] const std::vector<Renderable*>& GetRenderables() const { return m_renderables; }
+
 	protected:
 		uint32 m_groupId;
 		std::vector<Renderable*> m_renderables;
+
+		/// @brief A renderable with the keys it is sorted by, looked up once instead of per comparison.
+		struct SortEntry
+		{
+			const MaterialInterface* material { nullptr };
+			const void* geometry { nullptr };
+			Renderable* renderable { nullptr };
+		};
+
+		/// @brief Scratch storage of SortByMaterial, kept to reuse its capacity.
+		std::vector<SortEntry> m_sortEntries;
+
+		/// @brief Whether m_renderables is in sorted order already. Several passes draw one queue.
+		bool m_sorted { false };
 	};
 
 	class RenderPriorityGroup

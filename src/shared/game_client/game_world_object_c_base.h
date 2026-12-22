@@ -46,6 +46,14 @@ namespace mmo
 			return (Get<uint32>(object_fields::DynamicObjectFlags) & dynamic_world_object_flags::Interactable) != 0;
 		}
 
+		/// @brief Checks if the local player may use this object directly, without an open spell that
+		///	fits its lock (game masters in godmode).
+		/// @return true if the DirectUse dynamic flag is set, false otherwise.
+		bool IsDirectlyUsable() const
+		{
+			return (Get<uint32>(object_fields::DynamicObjectFlags) & dynamic_world_object_flags::DirectUse) != 0;
+		}
+
 	protected:
 		virtual void SetupSceneObjects();
 

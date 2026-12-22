@@ -46,6 +46,14 @@ namespace mmo
 		/// @copydoc Renderable::GetOpacity
 		[[nodiscard]] float GetOpacity() const override;
 
+		/// @copydoc Renderable::GetInstancingGeometry
+		/// @remark Skinned entities need their own bone matrices and translucent ones keep their order,
+		///         so both are always drawn on their own.
+		[[nodiscard]] const void* GetInstancingGeometry() const override;
+
+		/// @copydoc Renderable::AppendInstances
+		void AppendInstances(std::vector<MeshInstanceData>& instances) const override;
+
 		/// @brief Sets the material to use when rendering this renderable.
 		/// @param material The material to use for rendering or nullptr to use a default material.
 		void SetMaterial(const MaterialPtr& material) { m_material = material; }

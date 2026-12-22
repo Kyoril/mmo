@@ -1,5 +1,5 @@
 -- Example world object script demonstrating OnUse hook.
--- Register for object entry 1 (change to match actual object entry).
+-- To try it, remove the comment from the last line and enter the id of a world object.
 
 local script = {}
 
@@ -7,4 +7,4 @@ function script.OnUse(worldObject, player)
     print("[LuaScript] Player " .. player:GetName() .. " used a world object")
 end
 
-RegisterObjectScript(1, script)
+-- RegisterObjectScript(1, script)

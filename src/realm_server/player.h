@@ -572,6 +572,10 @@ namespace mmo
 		uint32 m_seed; // Random generated seed used for packet header encryption
 		uint32 m_clientSeed;
 		uint64 m_accountId;
+		/// Whether the database is looking up a character name for this client. Only one lookup runs at a time.
+		bool m_nameCheckRunning{false};
+		/// The latest name the client asked for while a lookup was running.
+		std::optional<std::string> m_nextNameCheck;
 		SHA1Hash m_clientHash;
 		/// Session key of the game client, retrieved by login server on successful login request.
 		BigNumber m_sessionKey;
@@ -742,6 +746,10 @@ namespace mmo
 		PacketParseResult OnCharEnum(game::IncomingPacket &packet);
 		PacketParseResult OnEnterWorld(game::IncomingPacket &packet);
 		PacketParseResult OnCreateChar(game::IncomingPacket &packet);
+		PacketParseResult OnCheckCharacterName(game::IncomingPacket &packet);
+		/// Looks up in the database whether the name is free and tells the client.
+		void CheckCharacterName(const std::string& name);
+		void SendCharacterNameChecked(const std::string& name, game::character_name_result::Type result);
 		PacketParseResult OnDeleteChar(game::IncomingPacket &packet);
 		PacketParseResult OnSetCharacterOrder(game::IncomingPacket &packet);
 		PacketParseResult OnProxyPacket(game::IncomingPacket &packet);

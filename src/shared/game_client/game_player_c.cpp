@@ -1,3 +1,5 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
 #include "game_player_c.h"
 
 #include "game/glide_stats.h"
@@ -12,6 +14,7 @@
 #include "base/clock.h"
 #include "client_data/project.h"
 #include "game/emote_defs.h"
+#include "game/inventory_fields.h"
 #include "game/item.h"
 #include "game/guild_info.h"
 #include "game/spell.h"
@@ -153,16 +156,22 @@ namespace mmo
 			return;
 		}
 
+		// Check the equipped entry, since the shirt's item data can arrive before the armor's.
+		const uint32 chestEntry = Get<uint32>(GetVisibleItemField(player_equipment_slots::Chest));
+		const auto displaysItem = [this, chestEntry, itemId = static_cast<uint32>(data.id)](uint8 slot)
+		{
+			return ShouldShowEquipmentSlot(slot, chestEntry != 0) && Get<uint32>(GetVisibleItemField(slot)) == itemId;
+		};
+
 		// Guard against stale async callbacks: if this item is no longer in any visible
 		// equipment slot, a previous OnEquipmentChanged cycle already replaced the slot
 		// contents. Applying its display effects now would corrupt the current entity state
 		// (e.g. hiding hair sub-entities that were restored by a later Apply call).
 		{
-			static constexpr size_t kVisFields = object_fields::VisibleItem2_CREATOR - object_fields::VisibleItem1_CREATOR;
 			bool isEquipped = false;
-			for (uint16 i = 0; i < player_equipment_slots::Count_; ++i)
+			for (uint8 i = 0; i < player_equipment_slots::Count_; ++i)
 			{
-				if (Get<uint32>(object_fields::VisibleItem1_0 + i * kVisFields) == static_cast<uint32>(data.id))
+				if (displaysItem(i))
 				{
 					// Remember the resolved display id per slot so UI model frames can mirror the
 					// character's appearance without going through the item cache themselves.
@@ -180,9 +189,7 @@ namespace mmo
 		// weapon subclass. Non-weapon subclasses simply have no attack animation, which makes
 		// the unit fall back to the unarmed attack.
 		{
-			static constexpr size_t kVisFields = object_fields::VisibleItem2_CREATOR - object_fields::VisibleItem1_CREATOR;
-			const uint32 mainHandEntry = Get<uint32>(object_fields::VisibleItem1_0 + player_equipment_slots::Mainhand * kVisFields);
-			if (mainHandEntry == static_cast<uint32>(data.id))
+			if (displaysItem(player_equipment_slots::Mainhand))
 			{
 				std::vector<String> attackAnimations;
 				String readyAnimation;
@@ -206,8 +213,7 @@ namespace mmo
 
 			// If this item occupies the off-hand slot, derive the dedicated off-hand auto attack
 			// animations from its weapon subclass (used for dual-wield off-hand swings).
-			const uint32 offHandEntry = Get<uint32>(object_fields::VisibleItem1_0 + player_equipment_slots::Offhand * kVisFields);
-			if (offHandEntry == static_cast<uint32>(data.id))
+			if (displaysItem(player_equipment_slots::Offhand))
 			{
 				std::vector<String> offhandAttackAnimations;
 				if (const auto* subclass = m_project.itemSubclasses.getById(data.itemSubclass))
@@ -219,7 +225,6 @@ namespace mmo
 			}
 
 			// The chest slot decides what the wearer sounds like when struck.
-			const uint32 chestEntry = Get<uint32>(object_fields::VisibleItem1_0 + player_equipment_slots::Chest * kVisFields);
 			if (chestEntry == static_cast<uint32>(data.id))
 			{
 				m_chestSubclass = data.itemSubclass;
@@ -233,10 +238,9 @@ namespace mmo
 		}
 
 		// The same weapon can be worn in both hands, so apply the display once per slot it occupies.
-		static constexpr uint16 visibleItemFields = object_fields::VisibleItem2_CREATOR - object_fields::VisibleItem1_CREATOR;
-		for (uint16 i = 0; i < player_equipment_slots::Count_; ++i)
+		for (uint8 i = 0; i < player_equipment_slots::Count_; ++i)
 		{
-			if (Get<uint32>(object_fields::VisibleItem1_0 + i * visibleItemFields) == static_cast<uint32>(data.id))
+			if (displaysItem(i))
 			{
 				ApplyItemDisplay(m_scene, *m_entity, Get<uint32>(object_fields::DisplayId), data.displayId, *displayData, IsWeaponDrawn(), GetItemHandForSlot(i), m_itemAttachments);
 			}

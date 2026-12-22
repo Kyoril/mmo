@@ -2396,7 +2396,7 @@ namespace mmo
 			if (operation.indexData)
 			{
 				operation.indexData->indexBuffer->Set(0);
-				DrawIndexedInstanced(static_cast<uint32>(operation.indexData->indexCount), operation.instanceCount, static_cast<uint32>(operation.indexData->indexStart), 0, 0);
+				DrawIndexedInstanced(static_cast<uint32>(operation.indexData->indexCount), operation.instanceCount, static_cast<uint32>(operation.indexData->indexStart), 0, operation.instanceStart);
 			}
 		}
 		else

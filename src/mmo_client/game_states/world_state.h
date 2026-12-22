@@ -307,6 +307,14 @@ namespace mmo
 		/// @return The sound entry id, or 0 for none.
 		uint32 ResolveZoneSound(const proto_client::ZoneEntry *zone, bool music) const;
 
+		/// @brief Starts the ambience of the place the character is about to appear at, behind the loading
+		///        screen. The regular zone update later finds it playing and carries on with it.
+		void StartArrivalAmbience(const Vector3& position);
+
+		/// @brief Starts the arrival ambience as soon as its stream is open, and ends the login music then.
+		///	Called while the world loads, when the regular update does not run.
+		void UpdateArrivalAudio();
+
 		/// @brief Retargets the environment to the profile of a zone. Snaps on world enter and on
 		///        teleports (a move of more than 200 m within one update), fades otherwise.
 		/// @param zoneId The zone the controlled unit stands in (0 = none).

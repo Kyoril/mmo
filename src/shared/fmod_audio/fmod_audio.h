@@ -136,6 +136,8 @@ namespace mmo
 
 		void StopSound(ChannelIndex *channelIndex) override;
 
+		void FadeChannel(ChannelIndex channelIndex, float from, float to, float seconds, bool stopWhenDone) override;
+
 		void StopAllSounds() override;
 
 		SoundIndex FindSound(const String &fileName, SoundType type) override;

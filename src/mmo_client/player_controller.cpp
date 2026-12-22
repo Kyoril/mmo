@@ -1352,9 +1352,10 @@ namespace mmo
 		if (object.IsWorldObject() && object.IsUsable(m_controlledUnit->AsPlayer()))
 		{
 			GameWorldObjectC* worldObject = static_cast<GameWorldObjectC*>(&object);
-			if (worldObject->GetType() == game_world_object_type::Mailbox)
+			if (worldObject->GetType() == game_world_object_type::Mailbox || worldObject->IsDirectlyUsable())
 			{
-				// Mailboxes are service objects like npc interactions: no open spell cast involved
+				// Mailboxes are service objects like npc interactions: no open spell cast involved.
+				// Game masters in godmode use every object this way, so no lock can stop them.
 				if (m_controlledUnit->IsWithinRange(object, LootDistance))
 				{
 					m_connector.UseObject(object.GetGuid());

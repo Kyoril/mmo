@@ -418,6 +418,10 @@ namespace mmo
 		uint32 m_subsystemStatusPackets = 0;
 		std::string m_lastBugReportResult;
 
+		/// The name of the last CharacterNameChecked packet and its result (game::character_name_result), or -1 for none.
+		std::string m_checkedCharacterName;
+		int32 m_characterNameResult = -1;
+
 		/// Last FriendCommandResult received (game::friend_command_result), or -1 for none.
 		int32 m_lastFriendCommandResult = -1;
 
@@ -618,6 +622,15 @@ namespace mmo
 
 		/// Forgets the last bug report result.
 		void ClearLastBugReportResult() { m_lastBugReportResult.clear(); }
+
+		/// Asks the realm whether a name is free for a new character and forgets the last answer.
+		void CheckCharacterName(const std::string& name);
+
+		/// The name the realm answered about last, empty for none.
+		[[nodiscard]] const std::string& GetCheckedCharacterName() const { return m_checkedCharacterName; }
+
+		/// The realm's last answer about a name (game::character_name_result), or -1 for none.
+		[[nodiscard]] int32 GetCharacterNameResult() const { return m_characterNameResult; }
 
 		/// Files a bug report with the given (uncompressed) client JSON.
 		void SubmitBugReport(const game::BugReportPayload& payload);
@@ -1206,6 +1219,8 @@ namespace mmo
 		PacketParseResult OnSubsystemStatus(game::IncomingPacket& packet);
 
 		PacketParseResult OnBugReportResult(game::IncomingPacket& packet);
+
+		PacketParseResult OnCharacterNameChecked(game::IncomingPacket& packet);
 
 		PacketParseResult OnFriendCommandResult(game::IncomingPacket& packet);
 

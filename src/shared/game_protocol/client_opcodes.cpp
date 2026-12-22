@@ -213,6 +213,7 @@ namespace mmo
 				{ "KeepAlive", PacketTarget::Connection, gm_level::Player },
 				{ "NodeConnectionLost", PacketTarget::Realm, gm_level::Player },
 				{ "NodeProof", PacketTarget::Connection, gm_level::Player },
+				{ "CheckCharacterName", PacketTarget::Realm, gm_level::Player },
 				{ "ShardArrival", PacketTarget::Node, gm_level::Player },
 			};
 

@@ -253,6 +253,7 @@ namespace mmo
 		}
 
 		m_drawCulled = false;
+		m_culledUploadPending = false;
 		m_drawInstanceCount = static_cast<uint32>(m_instances.size());
 
 		// The chunk as a whole passed the frustum test, but a chunk spans a large cell: only a few of
@@ -268,8 +269,11 @@ namespace mmo
 			const AABB& bounds = GetWorldBoundingBox(true);
 			const Vector3 boundsCenter = bounds.GetCenter();
 			const Vector3 boundsHalfSize = bounds.GetExtents();
-			bool fullyInside = true;
-			for (int plane = 0; plane < 6 && fullyInside; ++plane)
+			// Only planes which cut through the chunk can reject an instance: the whole chunk is on the
+			// inner side of the others.
+			Plane cuttingPlanes[6];
+			int cuttingPlaneCount = 0;
+			for (int plane = 0; plane < 6; ++plane)
 			{
 				if (plane == FrustumPlaneFar && infiniteFar)
 				{
@@ -278,26 +282,30 @@ namespace mmo
 
 				const Vector3& normal = planes[plane].normal;
 				const float projectedRadius = std::abs(normal.x) * boundsHalfSize.x + std::abs(normal.y) * boundsHalfSize.y + std::abs(normal.z) * boundsHalfSize.z;
-				fullyInside = planes[plane].GetDistance(boundsCenter) >= projectedRadius;
+				if (planes[plane].GetDistance(boundsCenter) < projectedRadius)
+				{
+					cuttingPlanes[cuttingPlaneCount++] = planes[plane];
+				}
 			}
 
-			if (!fullyInside)
+			if (cuttingPlaneCount > 0)
 			{
-				m_visibleScratch.clear();
-				for (size_t i = 0; i < m_instances.size(); ++i)
+				// Written with plain pointers and arithmetic: this runs for every instance of every cut
+				// chunk in every pass, where the call overhead of the math types dominates a Debug build.
+				const uint32 instanceCount = static_cast<uint32>(m_instances.size());
+				m_visibleScratch.resize(instanceCount);
+				uint32* const visibleIndices = m_visibleScratch.data();
+				const Vector4* const spheres = m_instanceSpheres.data();
+				uint32 visibleCount = 0;
+				for (uint32 i = 0; i < instanceCount; ++i)
 				{
-					const Vector4& sphere = m_instanceSpheres[i];
-					const Vector3 center(sphere.x, sphere.y, sphere.z);
+					const Vector4& sphere = spheres[i];
 
 					bool visible = true;
-					for (int plane = 0; plane < 6; ++plane)
+					for (int plane = 0; plane < cuttingPlaneCount; ++plane)
 					{
-						if (plane == FrustumPlaneFar && infiniteFar)
-						{
-							continue;
-						}
-
-						if (planes[plane].GetDistance(center) < -sphere.w)
+						const Plane& p = cuttingPlanes[plane];
+						if (p.normal.x * sphere.x + p.normal.y * sphere.y + p.normal.z * sphere.z + p.d < -sphere.w)
 						{
 							visible = false;
 							break;
@@ -306,9 +314,10 @@ namespace mmo
 
 					if (visible)
 					{
-						m_visibleScratch.push_back(static_cast<uint32>(i));
+						visibleIndices[visibleCount++] = i;
 					}
 				}
+				m_visibleScratch.resize(visibleCount);
 
 				if (m_visibleScratch.empty())
 				{
@@ -317,27 +326,9 @@ namespace mmo
 
 				if (m_visibleScratch.size() < m_instances.size())
 				{
-					if (!m_culledInstanceBuffer)
-					{
-						m_culledInstanceBuffer = m_device->CreateVertexBuffer(m_instances.size(), sizeof(FoliageInstanceData), BufferUsage::DynamicWriteOnlyDiscardable, nullptr);
-					}
-
-					// Discard renames the buffer, so a draw of an earlier pass that still reads the
-					// previous contents is unaffected.
-					if (m_culledInstanceBuffer)
-					{
-						if (auto* memory = static_cast<FoliageInstanceData*>(m_culledInstanceBuffer->Map(LockOptions::Discard)))
-						{
-							for (size_t i = 0; i < m_visibleScratch.size(); ++i)
-							{
-								memory[i] = m_instances[m_visibleScratch[i]];
-							}
-							m_culledInstanceBuffer->Unmap();
-
-							m_drawCulled = true;
-							m_drawInstanceCount = static_cast<uint32>(m_visibleScratch.size());
-						}
-					}
+					m_drawCulled = true;
+					m_culledUploadPending = true;
+					m_drawInstanceCount = static_cast<uint32>(m_visibleScratch.size());
 				}
 			}
 		}
@@ -359,9 +350,80 @@ namespace mmo
 		m_cullCamera = &cam;
 	}
 
-	void FoliageChunk::PrepareRenderOperation(RenderOperation& operation)
+	void FoliageChunk::UploadCulledInstances()
 	{
-		if (!m_vertexData || !m_indexData || !m_instanceBuffer)
+		if (!m_culledUploadPending)
+		{
+			return;
+		}
+		m_culledUploadPending = false;
+
+		if (!m_culledInstanceBuffer)
+		{
+			m_culledInstanceBuffer = m_device->CreateVertexBuffer(m_instances.size(), sizeof(FoliageInstanceData), BufferUsage::DynamicWriteOnlyDiscardable, nullptr);
+		}
+
+		// Discard renames the buffer, so a draw of an earlier pass that still reads the previous
+		// contents is unaffected.
+		auto* memory = m_culledInstanceBuffer ? static_cast<FoliageInstanceData*>(m_culledInstanceBuffer->Map(LockOptions::Discard)) : nullptr;
+		if (!memory)
+		{
+			// Fall back to drawing the whole chunk
+			m_drawCulled = false;
+			m_drawInstanceCount = static_cast<uint32>(m_instances.size());
+			return;
+		}
+
+		for (size_t i = 0; i < m_visibleScratch.size(); ++i)
+		{
+			memory[i] = m_instances[m_visibleScratch[i]];
+		}
+		m_culledInstanceBuffer->Unmap();
+	}
+
+	const void* FoliageChunk::GetInstancingGeometry() const
+	{
+		if (m_parent || !m_layer)
+		{
+			return nullptr;
+		}
+
+		const MeshPtr& mesh = m_layer->GetMesh();
+		const uint16 submeshIndex = m_layer->GetSubmeshIndex();
+		if (!mesh || mesh->GetSubMeshCount() <= submeshIndex)
+		{
+			return nullptr;
+		}
+
+		const MaterialPtr material = GetMaterial();
+		if (!material || material->IsTranslucent() || material->SamplesSceneColor())
+		{
+			return nullptr;
+		}
+
+		return &mesh->GetSubMesh(submeshIndex);
+	}
+
+	void FoliageChunk::AppendInstances(std::vector<MeshInstanceData>& instances) const
+	{
+		if (!m_drawCulled)
+		{
+			instances.insert(instances.end(), m_instances.begin(), m_instances.end());
+			return;
+		}
+
+		const size_t start = instances.size();
+		instances.resize(start + m_visibleScratch.size());
+		MeshInstanceData* target = instances.data() + start;
+		for (const uint32 index : m_visibleScratch)
+		{
+			*target++ = m_instances[index];
+		}
+	}
+
+	void FoliageChunk::PrepareInstancedRenderOperation(RenderOperation& operation)
+	{
+		if (!m_vertexData || !m_indexData)
 		{
 			return;
 		}
@@ -370,6 +432,17 @@ namespace mmo
 		operation.vertexData = m_vertexData.get();
 		operation.indexData = m_indexData.get();
 		operation.material = GetMaterial();
+	}
+
+	void FoliageChunk::PrepareRenderOperation(RenderOperation& operation)
+	{
+		if (!m_vertexData || !m_indexData || !m_instanceBuffer)
+		{
+			return;
+		}
+
+		UploadCulledInstances();
+		PrepareInstancedRenderOperation(operation);
 
 		// Set up instanced rendering with the instances that survived culling for this pass
 		operation.instanceBuffer = m_drawCulled ? m_culledInstanceBuffer.get() : m_instanceBuffer.get();

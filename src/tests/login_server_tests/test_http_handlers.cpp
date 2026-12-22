@@ -305,12 +305,23 @@ TEST_CASE("HandleUnbanAccount", "[http_handlers]")
 
     SECTION("Happy path returns 200 SUCCESS")
     {
+        db.accountData = AccountData{};
         net::http::IncomingRequest req;
         makePost("/account/unban", "account_name=ACCT", req);
         std::string resp = captureResponse(
             [&](const net::http::IncomingRequest& r, web::WebResponse& w){ handlers.HandleUnbanAccount(r, w); }, req);
         REQUIRE(resp.find("HTTP/1.1 200") != std::string::npos);
         REQUIRE(resp.find("SUCCESS") != std::string::npos);
+    }
+
+    SECTION("Account not found returns 404 ACCOUNT_DOES_NOT_EXIST")
+    {
+        net::http::IncomingRequest req;
+        makePost("/account/unban", "account_name=NOBODY", req);
+        std::string resp = captureResponse(
+            [&](const net::http::IncomingRequest& r, web::WebResponse& w){ handlers.HandleUnbanAccount(r, w); }, req);
+        REQUIRE(resp.find("404") != std::string::npos);
+        REQUIRE(resp.find("ACCOUNT_DOES_NOT_EXIST") != std::string::npos);
     }
 
     SECTION("Missing account_name returns 400")
