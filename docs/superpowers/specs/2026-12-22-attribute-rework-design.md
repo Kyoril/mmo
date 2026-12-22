@@ -59,15 +59,16 @@ New ids instead of reusing 0-4: a forgotten old reference then points at nothing
 
 | Effect | Per point above 20 |
 |---|---|
-| Attack power | Warrior and Scout 2, casters 1 |
-| Spell damage and healing | 0.8 (all classes; it reaches a spell through its existing power factor) |
-| Crit chance (auto-attacks, weapon techniques, spells, heals, damage and healing over time) | 1 % per 1.5 points |
+| Attack power | Warrior and Scout 2.5, casters 1 |
+| Spell damage | Mage 1.6, Acolyte 1, others 0.8 (it reaches a spell through its existing power factor) |
+| Healing | Cleric 1, others 0.8 (through the power factor of the spell) |
+| Crit chance (auto-attacks, weapon techniques, spells, heals, damage and healing over time) | 1 % per 1 point (Mage), 1.25 (Acolyte), 1.5 (Cleric), 2 (Scout), 3 (Warrior) |
 | Crit damage | +1 percentage point on the crit multiplier (x2.00 becomes x2.01) |
 | Health | unchanged class factors: Warrior 15, Scout and Acolyte 10, Mage and Cleric 8 |
 | Armor | 2 |
 | Block value | 0.5, Warrior only |
 | Health regeneration out of combat | 1 per tick per 1.75 points (Warrior), 1.5 (Scout), 3.25 (Mage), 4 (Cleric), 5.5 (Acolyte) |
-| Mana | Mage 15, Cleric 13, Acolyte 11 |
+| Mana | Mage 18, Cleric 13, Acolyte 13 |
 | Mana regeneration | 1 per tick per 6 points (Mage), 5.5 (Cleric), 7.5 (Acolyte) |
 | Rage from auto-attacks and damage taken | +1.5 % |
 | Energy regeneration | +1.5 % |
@@ -80,8 +81,10 @@ levels 1 and 10, within 5 %; armor within 20 points, because it only comes from 
 level 10, 66 to 46). Spell damage, crit and dodge may differ.
 
 With gear, characters may shift, but not far: for one fixed level 10 gear set per class, maximum health and
-mana stay within 10 % and calculated damage or healing over 60 s within 15 % of today. A small loss of armor from
-converted Agility is accepted.
+mana stay within 10 % and calculated damage or healing over 60 s within 15 % of today. 15 points in Might and
+in Finesse are worth about the same for every class (within 25 %). `tools/attributes/balance_report.py`
+calculates both; the class factors above are tuned with it. A small loss of armor from converted Agility is
+accepted.
 
 Damage and healing over time can crit (user request, 2026-12-22). Each tick rolls on its own. Chance and
 multiplier are those of a direct hit of the same spell, including talents: melee crit for melee and ranged damage

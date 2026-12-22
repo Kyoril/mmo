@@ -23,6 +23,7 @@ try:
 except ImportError as exc:
     raise unittest.SkipTest(f"protobuf is not installed: {exc}")
 
+import balance_report  # noqa: E402
 import data_io  # noqa: E402
 import rework_attributes as rework  # noqa: E402
 import stat_model  # noqa: E402
@@ -49,15 +50,21 @@ GAIN_OF_6 = {
     INSTINCT: {"dodge": 2.4, "crit_taken": 2.0},
 }
 CLASS_GAIN_OF_6 = {
-    WARRIOR: {MIGHT: {"attack_power": 12}, FORTITUDE: {"health": 90, "health_regen": 6 / 1.75, "block_value": 3.0},
+    WARRIOR: {MIGHT: {"attack_power": 15}, FINESSE: {"crit": 2.0, "spell_crit": 2.0, "crit_damage": 6.0},
+              FORTITUDE: {"health": 90, "health_regen": 6 / 1.75, "block_value": 3.0},
               FERVOR: {"rage_generation": 9.0}},
-    MAGE: {MIGHT: {"attack_power": 6}, FORTITUDE: {"health": 48, "health_regen": 6 / 3.25},
-           FERVOR: {"mana": 90, "mana_regen": 6 / 6.0}},
-    CLERIC: {MIGHT: {"attack_power": 6}, FORTITUDE: {"health": 48, "health_regen": 6 / 4.0},
+    MAGE: {MIGHT: {"attack_power": 6, "spell_damage": 9.6},
+           FINESSE: {"crit": 6.0, "spell_crit": 6.0, "crit_damage": 6.0},
+           FORTITUDE: {"health": 48, "health_regen": 6 / 3.25},
+           FERVOR: {"mana": 108, "mana_regen": 6 / 6.0}},
+    CLERIC: {MIGHT: {"attack_power": 6, "healing": 6.0}, FORTITUDE: {"health": 48, "health_regen": 6 / 4.0},
              FERVOR: {"mana": 78, "mana_regen": 6 / 5.5}},
-    ACOLYTE: {MIGHT: {"attack_power": 6}, FORTITUDE: {"health": 60, "health_regen": 6 / 5.5},
-              FERVOR: {"mana": 66, "mana_regen": 6 / 7.5}},
-    SCOUT: {MIGHT: {"attack_power": 12}, FORTITUDE: {"health": 60, "health_regen": 6 / 1.5},
+    ACOLYTE: {MIGHT: {"attack_power": 6, "spell_damage": 6.0},
+              FINESSE: {"crit": 4.8, "spell_crit": 4.8, "crit_damage": 6.0},
+              FORTITUDE: {"health": 60, "health_regen": 6 / 5.5},
+              FERVOR: {"mana": 78, "mana_regen": 6 / 7.5}},
+    SCOUT: {MIGHT: {"attack_power": 15}, FINESSE: {"crit": 3.0, "spell_crit": 3.0, "crit_damage": 6.0},
+            FORTITUDE: {"health": 60, "health_regen": 6 / 1.5},
             FERVOR: {"energy_regen": 9.0}},
 }
 
@@ -221,6 +228,59 @@ class StatModelTest(unittest.TestCase):
         self.assertAlmostEqual(23 / 20, values["crit"], places=6)
 
 
+class BalanceModelTest(unittest.TestCase):
+    """Hand-worked examples of the hits in tools/attributes/balance_report.py."""
+
+    def fighter(self, old_rules=False, **stats):
+        settings = data_io.load_modules()["combat_settings"].CombatSettings()
+        values = {"spell_damage": 0.0, "healing": 0.0, "spell_crit": 0.0, "crit": 0.0, "crit_damage": 0.0,
+                  "attack_power": 0.0, "rage_generation": 0.0, "energy_regen": 0.0, **stats}
+        return balance_report.Fighter(MAGE, values, old_rules, {}, settings)
+
+    def spell(self, **effect):
+        effect = {"type": 2, "aura": 0, "basepoints": 100, "diesides": 0, "basedice": 0, "pointsperlevel": 0.0,
+                  "diceperlevel": 0.0, "powerbonusfactor": 0.5, "amplitude": 0, **effect}
+        return SimpleNamespace(effects=[SimpleNamespace(**effect)], maxlevel=0, baselevel=1, spelllevel=1,
+                               dmgclass=0, duration=8000)
+
+    def test_flat_spell_damage_counted_twice_before_the_rework(self):
+        old, new = self.fighter(old_rules=True), self.fighter()
+        old.item_damage = new.item_damage = 20.0
+        # 100 + 20 * 0.5, before another 20; 5 % of the hits deal 1.5 times that
+        self.assertAlmostEqual(0.95 * 130 + 0.05 * 195, balance_report.direct_damage(old, self.spell()))
+        self.assertAlmostEqual(0.95 * 110 + 0.05 * 165, balance_report.direct_damage(new, self.spell()))
+
+    def test_heals_crit_with_the_attribute_only_after_the_rework(self):
+        heal = self.spell(type=10)
+        self.assertAlmostEqual(105, balance_report.direct_heal(self.fighter(True, spell_crit=5.0), heal))
+        self.assertAlmostEqual(110, balance_report.direct_heal(self.fighter(spell_crit=5.0), heal))
+
+    def test_ticks_share_the_power_and_crit_only_after_the_rework(self):
+        dot = self.spell(type=6, aura=13, basepoints=10, amplitude=2000)
+        # 20 * 0.5 / 4 ticks = 2.5 -> 2; a crit is 12 * 1.6 = 19.2 -> 19
+        self.assertAlmostEqual(12, balance_report.tick(self.fighter(True, spell_damage=20.0), dot))
+        self.assertAlmostEqual(0.9 * 12 + 0.1 * 19, balance_report.tick(
+            self.fighter(spell_damage=20.0, spell_crit=5.0, crit_damage=10.0), dot))
+
+    def test_every_dice_result_counts_once(self):
+        spell = self.spell(basepoints=10, pointsperlevel=0.5, diesides=2, diceperlevel=0.25)
+        # 9 levels: 14 points and 0 to 4 on the dice
+        self.assertEqual([14, 15, 16, 17, 18], balance_report.base_points(spell, spell.effects[0]))
+
+    def test_armor_of_the_target(self):
+        # 651 / (651 + 400 + 850) = 34.2 %
+        self.assertEqual(66, balance_report.after_armor(self.fighter(), 100))
+
+    def test_auto_attacks(self):
+        fighter = self.fighter()
+        fighter.settings.rage_per_weapon_second = 3.5
+        fighter.weapons = [SimpleNamespace(delay=2000, damage=SimpleNamespace(mindmg=1000.0, maxdmg=1000.0))]
+        swings = balance_report.swings(fighter)
+        self.assertAlmostEqual(30 * (1 - 0.05 - 0.0635), swings.hits, places=6)
+        # 5 % of the swings crit for twice the damage and twice the rage
+        self.assertAlmostEqual(30 * 7 * (1 - 0.1135 + 0.05), swings.rage, delta=0.2)
+
+
 class ConvertItemStatsTest(unittest.TestCase):
     STAMINA, STRENGTH, AGILITY, INTELLECT, SPIRIT = range(64, 69)
     MIGHT, FINESSE, FORTITUDE, FERVOR, INSTINCT = range(69, 74)
@@ -269,6 +329,7 @@ class AttributeReworkDataTest(unittest.TestCase):
         except (FileNotFoundError, OSError) as exc:
             raise unittest.SkipTest(f"data or protoc unavailable: {exc}")
         cls.baseline = stat_model.load_baseline()
+        cls.balance = balance_report.Balance()
 
     def test_creatures_keep_their_values(self):
         self.assertGreater(len(self.baseline["units"]), 0)
@@ -365,6 +426,25 @@ class AttributeReworkDataTest(unittest.TestCase):
                 with self.subTest(character_class=entry.name, value=name):
                     self.assertLessEqual(abs(after[name] - before[name]), 0.1 * before[name],
                                          f"{before[name]} -> {after[name]}")
+
+    def fight_total(self, fighter):
+        return sum(balance_report.rotation_total(fighter).values())
+
+    def test_geared_damage_and_healing(self):
+        for class_id, entry in self.classes.items():
+            before = self.fight_total(self.balance.before(class_id))
+            after = self.fight_total(self.balance.after(class_id))
+            with self.subTest(character_class=entry.name):
+                self.assertLessEqual(abs(after - before), 0.15 * before, f"{before:.0f} -> {after:.0f}")
+
+    def test_might_and_finesse_are_worth_about_the_same(self):
+        for class_id, entry in self.classes.items():
+            without = self.fight_total(self.balance.after(class_id))
+            gains = [self.fight_total(self.balance.after(class_id, {attribute: 15})) - without
+                     for attribute in (MIGHT, FINESSE)]
+            with self.subTest(character_class=entry.name):
+                self.assertGreater(min(gains), 0)
+                self.assertLessEqual(max(gains) - min(gains), 0.25 * min(gains), f"Might, Finesse: {gains}")
 
     def test_class_growth(self):
         self.assertEqual(set(LEVEL_10_ATTRIBUTES), set(self.classes))

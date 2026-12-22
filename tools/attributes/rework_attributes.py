@@ -98,21 +98,22 @@ CLASS_GROWTH = {
 # {field: (attribute, factor)}: every point adds factor (fields in FACTORS_ABOVE_20: every point above 20)
 COMMON_FACTORS = {"armorStatSources": (FORTITUDE, 2.0)}
 CLASS_FACTORS = {
-    WARRIOR: {"attackPowerStatSources": (MIGHT, 2.0), "healthStatSources": (FORTITUDE, 15.0),
+    WARRIOR: {"attackPowerStatSources": (MIGHT, 2.5), "healthStatSources": (FORTITUDE, 15.0),
               "blockvaluestatsources": (FORTITUDE, 0.5)},
     MAGE: {"attackPowerStatSources": (MIGHT, 1.0), "healthStatSources": (FORTITUDE, 8.0),
-           "manaStatSources": (FERVOR, 15.0)},
+           "manaStatSources": (FERVOR, 18.0)},
     CLERIC: {"attackPowerStatSources": (MIGHT, 1.0), "healthStatSources": (FORTITUDE, 8.0),
              "manaStatSources": (FERVOR, 13.0)},
     ACOLYTE: {"attackPowerStatSources": (MIGHT, 1.0), "healthStatSources": (FORTITUDE, 10.0),
-              "manaStatSources": (FERVOR, 11.0)},
-    SCOUT: {"attackPowerStatSources": (MIGHT, 2.0), "healthStatSources": (FORTITUDE, 10.0)},
+              "manaStatSources": (FERVOR, 13.0)},
+    SCOUT: {"attackPowerStatSources": (MIGHT, 2.5), "healthStatSources": (FORTITUDE, 10.0)},
 }
 FACTOR_FIELDS = ("attackPowerStatSources", "armorStatSources", "healthStatSources", "manaStatSources",
                  "blockvaluestatsources")
 FACTORS_ABOVE_20 = {"blockvaluestatsources"}
 
-# {field: (attribute, points)}: that many points above 20 add 1
+# {field: (attribute, points)}: that many points above 20 add 1. A class entry replaces the common one.
+# Spell damage, healing, crit and attack power are balanced with balance_report.py.
 COMMON_RATIOS = {
     "spellDamageSources": (MIGHT, 1 / 0.8),
     "healingSources": (MIGHT, 1 / 0.8),
@@ -123,11 +124,18 @@ COMMON_RATIOS = {
     "critTakenSources": (INSTINCT, 3.0),
 }
 CLASS_RATIOS = {
-    WARRIOR: {"healthRegenSources": (FORTITUDE, 1.75), "rageGenerationSources": (FERVOR, 1 / 1.5)},
-    MAGE: {"healthRegenSources": (FORTITUDE, 3.25), "manaRegenSources": (FERVOR, 6.0)},
-    CLERIC: {"healthRegenSources": (FORTITUDE, 4.0), "manaRegenSources": (FERVOR, 5.5)},
-    ACOLYTE: {"healthRegenSources": (FORTITUDE, 5.5), "manaRegenSources": (FERVOR, 7.5)},
-    SCOUT: {"healthRegenSources": (FORTITUDE, 1.5), "energyRegenSources": (FERVOR, 1 / 1.5)},
+    WARRIOR: {"healthRegenSources": (FORTITUDE, 1.75), "rageGenerationSources": (FERVOR, 1 / 1.5),
+              "meleeCritSources": (FINESSE, 3.0), "spellCritSources": (FINESSE, 3.0)},
+    MAGE: {"healthRegenSources": (FORTITUDE, 3.25), "manaRegenSources": (FERVOR, 6.0),
+           "spellDamageSources": (MIGHT, 1 / 1.6),
+           "meleeCritSources": (FINESSE, 1.0), "spellCritSources": (FINESSE, 1.0)},
+    CLERIC: {"healthRegenSources": (FORTITUDE, 4.0), "manaRegenSources": (FERVOR, 5.5),
+             "healingSources": (MIGHT, 1.0)},
+    ACOLYTE: {"healthRegenSources": (FORTITUDE, 5.5), "manaRegenSources": (FERVOR, 7.5),
+              "spellDamageSources": (MIGHT, 1.0),
+              "meleeCritSources": (FINESSE, 1.25), "spellCritSources": (FINESSE, 1.25)},
+    SCOUT: {"healthRegenSources": (FORTITUDE, 1.5), "energyRegenSources": (FERVOR, 1 / 1.5),
+            "meleeCritSources": (FINESSE, 2.0), "spellCritSources": (FINESSE, 2.0)},
 }
 RATIO_FIELDS = (*COMMON_RATIOS, "healthRegenSources", "manaRegenSources", "rageGenerationSources",
                 "energyRegenSources")
