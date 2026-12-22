@@ -6,6 +6,7 @@
 -- The client cannot reach the other node. The player notices nothing and plays on; the realm tries again
 -- later, and never shows a loading screen on its own.
 
+COMPANION = "Crowdsuna"
 dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()

@@ -5,6 +5,7 @@
 --
 -- A game master changes the shard at once: without a loading screen if the character may go, with one otherwise.
 
+COMPANION = "Crowdssga"
 dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()

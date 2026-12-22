@@ -6,6 +6,7 @@
 -- The connection to the other node breaks while the client waits there. Nothing happens to the player, and
 -- the next attempt succeeds.
 
+COMPANION = "Crowdswca"
 dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()

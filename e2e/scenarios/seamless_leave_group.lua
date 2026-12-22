@@ -6,6 +6,7 @@
 -- The player leaves the group while the character is on its way to the group. It arrives all the same, and the
 -- node of the new shard knows that there is no group.
 
+COMPANION = "Crowdslga"
 dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()

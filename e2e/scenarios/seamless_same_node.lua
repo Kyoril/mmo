@@ -5,6 +5,7 @@
 --
 -- Both shards run on one world node. The change works the same.
 
+COMPANION = "Crowdssna"
 dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()

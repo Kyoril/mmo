@@ -5,6 +5,7 @@
 --
 -- The player logs out while the character is between two nodes. It is saved and can enter the world again.
 
+COMPANION = "Crowdsloa"
 dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()

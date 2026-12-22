@@ -5099,12 +5099,7 @@ namespace mmo
 			return;
 		}
 
-		// Whatever the old world node has not answered, it never will.
-		if (const uint32 spellId = m_spellCast.IsChanneling() ? m_spellCast.GetChannelingSpellId() : m_spellCast.GetCastingSpellId(); spellId != 0)
-		{
-			m_spellCast.OnSpellFailure(spellId);
-			FrameManager::Get().TriggerLuaEvent("PLAYER_SPELL_CAST_FINISH", false);
-		}
+		AbandonNodeRequests();
 
 		if (player->IsGliding())
 		{
@@ -5115,6 +5110,15 @@ namespace mmo
 		m_lastAttackSwingEvent = AttackSwingEvent::Unknown;
 		CancelAttackSwingErrorTimer();
 		FrameManager::Get().TriggerLuaEvent("PLAYER_ATTACK_STOP");
+	}
+
+	void WorldState::AbandonNodeRequests()
+	{
+		if (const uint32 spellId = m_spellCast.IsChanneling() ? m_spellCast.GetChannelingSpellId() : m_spellCast.GetCastingSpellId(); spellId != 0)
+		{
+			m_spellCast.OnSpellFailure(spellId);
+			FrameManager::Get().TriggerLuaEvent("PLAYER_SPELL_CAST_FINISH", false);
+		}
 
 		m_lootClient.AbortLoot();
 		m_tradeClient.AbortTrade();
@@ -5130,6 +5134,9 @@ namespace mmo
 		const std::shared_ptr<GamePlayerC> player = ObjectMgr::GetActivePlayer();
 		ASSERT(player);
 
+		// What the player tried since the old node was gone has not been sent to anybody.
+		AbandonNodeRequests();
+
 		// Before the character changes, as its new values refer to the new objects.
 		const bool isTargetingSelf = ObjectMgr::GetSelectedObjectGuid() == player->GetGuid();
 		if (!isTargetingSelf)
@@ -5141,7 +5148,10 @@ namespace mmo
 		for (const std::shared_ptr<GameObjectC>& object : ObjectMgr::RemoveSurroundings())
 		{
 			m_partyInfo.OnPlayerDespawned(object->GetGuid());
-			SpellVisualizationService::Get().EndChannel(object->GetGuid());
+			if (object->IsUnit())
+			{
+				SpellVisualizationService::Get().ForgetActor(object->AsUnit());
+			}
 			if (!object->IsItem())
 			{
 				old.push_back(std::make_shared<GameObjectFadeTarget>(object));

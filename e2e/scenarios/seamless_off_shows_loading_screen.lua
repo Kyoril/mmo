@@ -5,6 +5,7 @@
 --
 -- With the seamless change switched off, a group move shows the loading screen as before.
 
+COMPANION = "Crowdsofa"
 dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()

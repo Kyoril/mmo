@@ -563,9 +563,12 @@ namespace mmo
 
 		PacketParseResult OnTransferPending(game::IncomingPacket &packet);
 
-		/// Shows the loading screen and drops everything that belongs to the map the player leaves.
 		/// The old world node has let the character go; the next one has not shown it yet.
 		void OnNodeSwitched();
+
+		/// Treats every request to the world node that has no answer yet as failed, and closes the
+		/// windows that depend on it.
+		void AbandonNodeRequests();
 
 		/// The next world node shows the character: it takes over the values, everything else goes.
 		/// @param packet Reads the creation block of the character.
@@ -578,6 +581,7 @@ namespace mmo
 		/// Shows the loading screen if a change to another shard takes too long.
 		void UpdateShardChange();
 
+		/// Shows the loading screen and drops everything that belongs to the map the player leaves.
 		void LeaveCurrentWorld(uint32 newMapId);
 
 		PacketParseResult OnNewWorld(game::IncomingPacket &packet);

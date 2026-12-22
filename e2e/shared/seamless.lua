@@ -1,6 +1,6 @@
 -- Shared by the seamless_* scenarios.
 
-COMPANION = "Crowda"
+-- Every scenario names its companion before it loads this file: COMPANION = "Crowd<letters>a", the letters of its e2e-own-character.
 
 function Eventually(condition, timeoutMs, what)
 	Assert(WaitUntil(condition, timeoutMs, what), "expected: " .. what)

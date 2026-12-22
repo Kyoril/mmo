@@ -340,11 +340,6 @@ namespace mmo
 			}
 		}
 
-		void luaUseObject(const std::string& guid)
-		{
-			g_runtime->session->GetRealm().UseObject(guidFromString(guid));
-		}
-
 		void luaSendMail(const std::string& recipient, const uint32 money)
 		{
 			g_runtime->session->GetRealm().SendMail(recipient, "Test", "", money);
@@ -2695,7 +2690,6 @@ namespace mmo
 				luabind::def_lambda("LastShardChangeMs", &luaLastShardChangeMs),
 				luabind::def_lambda("ArrivalMaxVigor", &luaArrivalMaxVigor),
 				luabind::def_lambda("OnNextSwitch", &luaOnNextSwitch),
-				luabind::def_lambda("UseObject", &luaUseObject),
 				luabind::def_lambda("SendMail", &luaSendMail),
 				luabind::def_lambda("RequestMails", &luaRequestMails),
 				luabind::def_lambda("GetMailCount", &luaGetMailCount),

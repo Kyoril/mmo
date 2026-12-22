@@ -6,6 +6,7 @@
 -- A player takes money out of a mail and leaves for another shard at once. The answer of the realm must not
 -- get lost between the two nodes.
 
+COMPANION = "Crowdsmla"
 dofile("e2e/shared/seamless.lua")
 
 local MAILBOX = 11

@@ -5,6 +5,8 @@
 #include "base/typedefs.h"
 #include "math/vector3.h"
 
+#include <algorithm>
+
 namespace mmo
 {
 	/// Decides whether a character can be where its client says after a change of the shard. It moved
@@ -12,7 +14,8 @@ namespace mmo
 	/// @param handedOver Where the old node knew it last.
 	/// @param reported Where its client says it is.
 	/// @param speed Its speed in metres per second.
-	/// @param elapsedMs How long this node has had the character.
+	/// @param elapsedMs How long this node has had the character. Only the first seconds count, or a
+	///        client could get anywhere by reporting late.
 	/// @param falling Whether the client says it is falling, so that any depth is possible.
 	inline bool IsArrivalPlausible(const Vector3& handedOver, const Vector3& reported, const float speed, const GameTime elapsedMs, const bool falling)
 	{
@@ -21,8 +24,9 @@ namespace mmo
 		constexpr float speedTolerance = 1.35f;
 		constexpr float extraSeconds = 1.0f;
 		constexpr float extraDistance = 0.5f;
+		constexpr GameTime maxElapsedMs = 2000;
 
-		const float limit = speed * speedTolerance * (static_cast<float>(elapsedMs) / 1000.0f + extraSeconds) + extraDistance;
+		const float limit = speed * speedTolerance * (static_cast<float>(std::min(elapsedMs, maxElapsedMs)) / 1000.0f + extraSeconds) + extraDistance;
 		const float x = reported.x - handedOver.x;
 		const float z = reported.z - handedOver.z;
 		const float height = reported.y - handedOver.y;

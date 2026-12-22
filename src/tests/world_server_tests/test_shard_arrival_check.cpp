@@ -40,3 +40,15 @@ TEST_CASE("Numbers that are none are not plausible", "[shard_arrival]")
 	CHECK_FALSE(IsArrivalPlausible(Vector3(0.0f, 0.0f, 0.0f), Vector3(nan, 0.0f, 0.0f), 7.0f, 0, false));
 	CHECK_FALSE(IsArrivalPlausible(Vector3(0.0f, 0.0f, 0.0f), Vector3(0.0f, nan, 0.0f), 7.0f, 0, true));
 }
+
+TEST_CASE("Reporting the arrival late does not carry a character any further", "[shard_arrival]")
+{
+	const Vector3 start(100.0f, 20.0f, -50.0f);
+	const float speed = 7.0f;
+
+	// 7 * 1.35 * 3 s + 0.5 = 28.85 m
+	CHECK(IsArrivalPlausible(start, start + Vector3(28.8f, 0.0f, 0.0f), speed, 2000, false));
+	CHECK(IsArrivalPlausible(start, start + Vector3(28.8f, 0.0f, 0.0f), speed, 60000, false));
+	CHECK_FALSE(IsArrivalPlausible(start, start + Vector3(28.9f, 0.0f, 0.0f), speed, 60000, false));
+	CHECK_FALSE(IsArrivalPlausible(start, start + Vector3(0.0f, 28.9f, 0.0f), speed, 60000, false));
+}

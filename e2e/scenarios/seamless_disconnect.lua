@@ -6,6 +6,7 @@
 -- The player loses the connection while the character is between two nodes. It is saved and can enter the
 -- world again.
 
+COMPANION = "Crowdsdia"
 dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()

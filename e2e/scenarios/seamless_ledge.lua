@@ -6,6 +6,7 @@
 -- The character steps off a ledge while it is between two nodes. It arrives falling, lands and walks on, and
 -- the new node neither sets it back nor throws it out.
 
+COMPANION = "Crowdslea"
 dofile("e2e/shared/seamless.lua")
 
 WaitForTwoShards()

@@ -9,6 +9,7 @@
 -- 
 -- Class 3 (acolyte), because it has a pet.
 
+COMPANION = "Crowdgja"
 dofile("e2e/shared/seamless.lua")
 
 local BANKER = 54

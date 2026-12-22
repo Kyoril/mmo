@@ -5,9 +5,10 @@
 --
 -- Two members of a new group change to its shard at the same moment.
 
+COMPANION = "Crowdstma"
 dofile("e2e/shared/seamless.lua")
 
-local SECOND = "Crowdb"
+local SECOND = "Crowdstmb"
 GM.Godmode(true)
 Eventually(function()
 	local players = 0
