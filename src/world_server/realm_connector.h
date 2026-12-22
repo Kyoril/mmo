@@ -8,11 +8,13 @@
 #include "game/game.h"
 #include "game/mail.h"
 #include "game/bug_report.h"
+#include "game/character_transit.h"
 #include "base/localization.h"
 #include "game_server/character_data.h"
 #include "base/signal.h"
 #include "player_server.h"
 #include "prepared_characters.h"
+#include "reserved_characters.h"
 #include "subsystem_state.h"
 
 #include "asio/io_service.hpp"
@@ -140,6 +142,20 @@ namespace mmo
 
 		/// Sends a teleport request to the realm server.
 		void SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing);
+
+		/// Tells the realm that a character may go to another shard now.
+		void SendShardMoveReady(uint64 characterGuid, const InstanceId& target);
+
+		/// Tells the realm that a character may not go to another shard at the moment.
+		void SendShardMoveRefused(uint64 characterGuid);
+
+		/// Tells the realm that a character stays although it was to be handed over.
+		void SendHandOverGivenUp(uint64 characterGuid, uint64 ticketId);
+
+		/// Sends what a character takes along to another shard besides its data.
+		/// @param ordersSeen How many orders for the character this node carried out since it was told
+		///        to hand it over.
+		void SendCharacterTransit(uint64 characterGuid, uint32 ordersSeen, const CharacterTransit& transit);
 
 		/// Notifies the realm server that a character left the world instance.
 		void NotifyWorldInstanceLeft(uint64 characterGuid, auth::WorldLeftReason reason);
@@ -318,12 +334,23 @@ namespace mmo
 
 			/// Keeps the instance open until the character is inside.
 			std::shared_ptr<void> reservation;
+
+			/// Set if the character comes from another shard and its client waited here.
+			std::optional<CharacterTransit> transit;
 		};
 
 		/// Creates the character's player and puts it into its instance.
 		void SpawnCharacter(const JoinRequest& request);
 
 		void SendJoinFailed(ObjectGuid characterGuid);
+
+		/// Runs RemoveExpiredCharacters when a ticket given out now has run out.
+		void ScheduleExpiry(GameTime lifetime);
+
+		/// Ends a reservation and the connection that waits for it.
+		void DropReservation(uint64 characterGuid, uint64 ticketId);
+
+		void SendReservationStatus(uint64 characterGuid, uint64 ticketId, auth::ReservationStatus status);
 
 		/// Drops what is left of an earlier visit of the character, without a report to the realm.
 		void RemoveStaleCharacter(ObjectGuid characterGuid);
@@ -332,10 +359,14 @@ namespace mmo
 		void RemoveExpiredCharacters();
 
 		/// Runs an order of the realm for a character, or keeps it until the character is in the world.
+		/// @param isCounted Whether it is one the realm repeats if it comes too late (auth::IsCharacterOrder).
 		/// @returns false if this node does not have the character.
-		bool WithPlayer(ObjectGuid characterGuid, std::function<void(Player&)> order);
+		bool WithPlayer(ObjectGuid characterGuid, std::function<void(Player&)> order, bool isCounted = true);
 
 		PacketParseResult OnSetGmFlags(auth::IncomingPacket& packet);
+		PacketParseResult OnReserveCharacter(auth::IncomingPacket& packet);
+		PacketParseResult OnCancelReservation(auth::IncomingPacket& packet);
+		PacketParseResult OnHandOverCharacter(auth::IncomingPacket& packet);
 
 	public:
 		// ~ Begin IPlayerServerHost
@@ -343,6 +374,8 @@ namespace mmo
 		void OnClientReady(uint64 characterGuid) override;
 		void OnClientPacket(uint64 characterGuid, uint16 opCode, std::vector<uint8>& body) override;
 		void OnClientLost(uint64 characterGuid, ClientLossReason reason) override;
+		void OnWaitingClientReady(uint64 characterGuid, uint64 ticketId) override;
+		void OnWaitingClientLost(uint64 characterGuid, uint64 ticketId) override;
 		// ~ End IPlayerServerHost
 
 	private:
@@ -352,6 +385,7 @@ namespace mmo
 		uint16 m_publicPort = 0;
 
 		PreparedCharacters m_preparedCharacters;
+		ReservedCharacters m_reservedCharacters;
 
 		/// Characters whose clients have, or had, their own connection. What is sent to them never
 		/// goes through the realm.

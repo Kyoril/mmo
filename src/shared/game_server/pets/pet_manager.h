@@ -57,6 +57,9 @@ namespace mmo
 		/// @return The number of living temporary pets in a group.
 		[[nodiscard]] uint32 GetGroupCount(uint32 group) const;
 
+		/// @return Whether a living temporary pet leaves the world at a certain time.
+		[[nodiscard]] bool HasTimedPet() const;
+
 		/// Despawns every temporary pet of the owner. The pets leave the list at once; they leave
 		/// the world on the next timer tick, so this is safe to call from inside a world update.
 		void DespawnTemporaryPets();

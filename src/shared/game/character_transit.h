@@ -24,6 +24,7 @@ namespace mmo
 		/// Value of unit_stand_state.
 		uint8 standState { 0 };
 
+		/// Below 0 if the character has no Vigor pool.
 		float vigor { 0.0f };
 	};
 

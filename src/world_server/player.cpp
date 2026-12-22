@@ -22,12 +22,14 @@
 #include "game/loot.h"
 #include "game/vendor.h"
 #include "game_server/world/universe.h"
+#include "game_server/pets/pet_manager.h"
 #include "game_server/condition_mgr.h"
 #include "game_server/world/tile_subscriber.h"
 #include "game_server/world/remote_view.h"
 #include "binary_io/vector_sink.h"
 #include "binary_io/writer.h"
 #include "group_manager.h"
+#include "shard_arrival_check.h"
 #include "game_server/item_notify.h"
 #include "game_server/spells/aura_container.h"
 #include "game_server/shard_move_rules.h"
@@ -1268,6 +1270,10 @@ namespace mmo
 			OnMovement(opCode, buffer.size(), reader);
 			break;
 
+		case game::client_realm_packet::ShardArrival:
+			OnShardArrival(opCode, buffer.size(), reader);
+			break;
+
 		case game::client_realm_packet::ForceMoveSetWalkSpeedAck:
 		case game::client_realm_packet::ForceMoveSetRunSpeedAck:
 		case game::client_realm_packet::ForceMoveSetRunBackSpeedAck:
@@ -1747,6 +1753,9 @@ namespace mmo
 
 		m_worldInstance = &instance;
 
+		const bool isShardChange = m_transit.has_value();
+		m_arrivalTime = GetAsyncTimeMs();
+
 		// Restore persisted auras and cooldowns before the spawn packet is built so the auras are
 		// included in the initial object creation packet sent below.
 		m_character->RestorePersistentAuras(m_characterData.auras);
@@ -1760,7 +1769,7 @@ namespace mmo
 		// when it receives its character, and it has to know by then that a cutscene follows: its
 		// loading screen stays up until the world at the first picture of the cutscene is loaded
 		// too, instead of going away and coming back.
-		if (m_characterData.timePlayed == 0)
+		if (m_characterData.timePlayed == 0 && !isShardChange)
 		{
 			const proto::RaceEntry* race = m_character->GetRaceEntry();
 			if (race && race->cinematic() != 0)
@@ -1778,15 +1787,24 @@ namespace mmo
 
 		VisibilityTile &tile = m_worldInstance->GetGrid().RequireTile(GetTileIndex());
 		tile.GetWatchers().add(this);
-		
-		// Spawn tile objects
-		ForEachTileInSight(
-			m_worldInstance->GetGrid(),
-			tile.GetPosition(),
-			[this](VisibilityTile &tile)
+
+		if (isShardChange)
 		{
-			SpawnTileObjects(tile);
-		});
+			// The character goes on moving at once, which needs the time. What is around it follows
+			// when the character is complete.
+			SendTimeSyncRequest();
+		}
+		else
+		{
+			// Spawn tile objects
+			ForEachTileInSight(
+				m_worldInstance->GetGrid(),
+				tile.GetPosition(),
+				[this](VisibilityTile &tile)
+			{
+				SpawnTileObjects(tile);
+			});
+		}
 
 		if (const CharacterClassData* activeClass = m_characterData.GetActiveClass())
 		{
@@ -1871,8 +1889,11 @@ namespace mmo
 		// Send current game time to player
 		SendGameTimeInfo();
 
-		// Send initial time sync request
-		SendTimeSyncRequest();
+		if (!isShardChange)
+		{
+			// Send initial time sync request
+			SendTimeSyncRequest();
+		}
 
 		// Lets track the session start time		
     	m_sessionStartTime = std::chrono::steady_clock::now();
@@ -1887,6 +1908,22 @@ namespace mmo
 		// Allow the client to transition into falling state without a jump packet.
 		// This handles the case where the player spawns in the air (e.g., cross-map teleport).
 		m_pendingFallStart = true;
+
+		if (isShardChange)
+		{
+			// The character was sent before its items and passive spells counted. The client has to
+			// know the final values before anything is drawn. Nobody else has been sent the
+			// character yet, so nobody misses these changes.
+			NotifyObjectsUpdated({ m_character.get() });
+			m_character->ClearFieldChanges();
+
+			SpawnSurroundings();
+			SendPacket([](game::OutgoingPacket& packet)
+			{
+				packet.Start(game::realm_client_packet::ShardArrived);
+				packet.Finish();
+			});
+		}
 	}
 
 	void Player::OnDespawned(GameObjectS& object)
@@ -2021,11 +2058,42 @@ namespace mmo
 		});
 	}
 
+	void Player::SpawnSurroundings()
+	{
+		std::vector<GameObjectS*> objects;
+		ForEachTileInSight(m_worldInstance->GetGrid(), GetTileIndex(), [this, &objects](VisibilityTile& tile)
+		{
+			CollectTileObjects(tile, objects);
+		});
+
+		const Vector3 center = m_character->GetPosition();
+		std::sort(objects.begin(), objects.end(), [&center](const GameObjectS* left, const GameObjectS* right)
+		{
+			return (left->GetPosition() - center).GetSquaredLength() < (right->GetPosition() - center).GetSquaredLength();
+		});
+
+		constexpr size_t objectsPerPacket = 4;
+		for (size_t i = 0; i < objects.size(); i += objectsPerPacket)
+		{
+			NotifyObjectsSpawned(std::vector<GameObjectS*>(objects.begin() + i, objects.begin() + std::min(i + objectsPerPacket, objects.size())));
+		}
+	}
+
 	void Player::SpawnTileObjects(VisibilityTile& tile)
 	{
 		std::vector<GameObjectS*> objects;
 		objects.reserve(tile.GetGameObjects().size());
+		CollectTileObjects(tile, objects);
+		if (objects.empty())
+		{
+			return;
+		}
 
+		NotifyObjectsSpawned(objects);
+	}
+
+	void Player::CollectTileObjects(VisibilityTile& tile, std::vector<GameObjectS*>& objects) const
+	{
 		for (auto *obj : tile.GetGameObjects())
 		{
 			ASSERT(obj);
@@ -2051,13 +2119,6 @@ namespace mmo
 
 			objects.push_back(obj);
 		}
-
-		if (objects.empty())
-		{
-			return;
-		}
-
-		NotifyObjectsSpawned(objects);
 	}
 
 	void Player::SaveCharacterData() const
@@ -2491,6 +2552,12 @@ namespace mmo
 
 	void Player::OnMovement(uint16 opCode, uint32 size, io::Reader& contentReader)
 	{
+		if (m_transit)
+		{
+			// Nobody knows yet where the character got to while it changed the shard.
+			return;
+		}
+
 		if (!HasReceivedTimeSyncResponse())
 		{
 			ELOG("Failed to process movement packet: No time sync response received yet");
@@ -3110,11 +3177,16 @@ namespace mmo
 		}
 
 		m_character->ApplyMovementInfo(info);
+		BroadcastMovement(opCode, info, tile.GetPosition());
+	}
 
+	void Player::BroadcastMovement(const uint16 opCode, const MovementInfo& info, const TileIndex2D& moverTile)
+	{
+		const uint64 characterGuid = m_character->GetGuid();
 		ForEachTileInSight(
 			m_worldInstance->GetGrid(),
-			tile.GetPosition(),
-			[characterGuid, opCode, info, moverTile = tile.GetPosition()](VisibilityTile &tile)
+			moverTile,
+			[characterGuid, opCode, info, moverTile](VisibilityTile &tile)
 		{
 			MovementInfo copy = info;
 
@@ -3165,6 +3237,81 @@ namespace mmo
 				watcher->SendPacket(movementPacket, buffer);
 			}
 		});
+	}
+
+	void Player::OnShardArrival(uint16 opCode, uint32 size, io::Reader& contentReader)
+	{
+		if (!m_transit)
+		{
+			WLOG("Player " << m_character->GetName() << " reports an arrival, but did not change the shard");
+			return;
+		}
+
+		MovementInfo info;
+		if (!(contentReader >> info))
+		{
+			ELOG("Failed to read ShardArrival packet");
+			return;
+		}
+
+		if (!ValidateClientPosition(info.position, opCode))
+		{
+			return;
+		}
+
+		const MovementInfo handedOver = m_transit->movement;
+		m_transit.reset();
+
+		const MovementInfo current = m_character->GetMovementInfo();
+		if (!m_character->IsAlive() || m_character->GetMover().IsMoving() || !current.position.IsNearlyEqual(handedOver.position))
+		{
+			// It died or was moved here before the client could know. The client learns that next.
+			return;
+		}
+
+		// Only this node decides on these. A glider closes with the change.
+		constexpr uint32 serverFlags = movement_flags::Rooted | movement_flags::PendingRoot | movement_flags::Gliding |
+			movement_flags::CanFly | movement_flags::Flying | movement_flags::Levitating | movement_flags::WaterWalking | movement_flags::SlowFall;
+		info.movementFlags = (info.movementFlags & ~serverFlags) | (current.movementFlags & serverFlags);
+		info.timestamp = GetAsyncTimeMs();
+
+		const float speed = std::max(m_character->GetSpeed(movement_type::Run), m_character->GetSpeed(movement_type::Swim));
+		bool isPlausible = IsArrivalPlausible(handedOver.position, info.position, speed, info.timestamp - m_arrivalTime, info.IsFalling());
+		if ((current.movementFlags & movement_flags::Rooted) != 0 && !info.position.IsNearlyEqual(handedOver.position))
+		{
+			isPlausible = false;
+		}
+		if (MapData* mapData = m_worldInstance->GetMapData(); info.IsSwimming() && mapData && mapData->IsWaterDataAvailable())
+		{
+			float surfaceY = 0.0f;
+			isPlausible = isPlausible && mapData->GetWaterSurface(info.position, surfaceY);
+		}
+
+		if (!isPlausible)
+		{
+			WLOG("Player " << m_character->GetName() << " cannot have got from " << handedOver.position << " to " << info.position
+				<< " while changing the shard, setting it back");
+			m_pendingFallStart = true;
+			m_character->TeleportOnMap(handedOver.position, handedOver.facing);
+			return;
+		}
+
+		if (info.IsFalling())
+		{
+			// It stepped off an edge or jumped on the way, no higher than this as far as anybody knows.
+			m_fallStartHeight = std::max(handedOver.position.y, info.position.y);
+			m_trackingFall = true;
+			m_pendingFallStart = false;
+		}
+
+		if (info.IsChangingPosition() && m_character->GetStandState() != unit_stand_state::Stand)
+		{
+			m_character->SetStandState(unit_stand_state::Stand);
+		}
+
+		const TileIndex2D tileIndex = GetTileIndex();
+		m_character->ApplyMovementInfo(info);
+		BroadcastMovement(game::realm_client_packet::MoveHeartBeat, info, tileIndex);
 	}
 
 	void Player::StandUpForCast(const proto::SpellEntry& spell)
@@ -4686,27 +4833,73 @@ namespace mmo
 		}
 	}
 
-	void Player::RequestShardMove(const InstanceId& target)
+	void Player::RequestShardMove(const InstanceId& target, const auth::ShardMoveMode mode)
 	{
+		CancelShardMove();
+
+		if (mode == auth::shard_move_mode::SeamlessNow)
+		{
+			if (CanChangeShardSeamlessly(GetShardMoveState(), GetAsyncTimeMs()))
+			{
+				m_connector.SendShardMoveReady(m_character->GetGuid(), target);
+			}
+			else
+			{
+				m_connector.SendShardMoveRefused(m_character->GetGuid());
+			}
+			return;
+		}
+
 		m_shardMoveTarget = target;
+		m_shardMoveMode = mode;
 		m_shardMoveTimer.SetEnd(GetAsyncTimeMs() + constants::OneSecond);
+	}
+
+	void Player::HandOver(const uint64 ticketId, const GameTime validFor)
+	{
+		CancelShardMove();
+
+		m_handOverTicket = ticketId;
+		m_handOverDeadline = GetAsyncTimeMs() + validFor;
+		m_ordersSeen = 0;
+		m_shardMoveTimer.SetEnd(GetAsyncTimeMs());
 	}
 
 	void Player::CancelShardMove()
 	{
+		if (m_handOverTicket != 0)
+		{
+			GiveUpHandOver();
+		}
+
 		m_shardMoveTarget.reset();
 		m_shardMoveTimer.Cancel();
 	}
 
-	void Player::TryShardMove()
+	void Player::GiveUpHandOver()
 	{
-		if (!m_shardMoveTarget || !m_character || !m_worldInstance)
-		{
-			return;
-		}
+		m_connector.SendHandOverGivenUp(m_character->GetGuid(), std::exchange(m_handOverTicket, 0));
+	}
 
+	void Player::SetArrival(const CharacterTransit& transit)
+	{
+		m_transit = transit;
+
+		// Before the auras are restored: some only last as long as the character sits.
+		m_character->SetStandState(static_cast<unit_stand_state::Type>(transit.standState));
+		if (transit.vigor >= 0.0f)
+		{
+			m_character->SetVigorOnSpawn(transit.vigor);
+		}
+	}
+
+	ShardMoveState Player::GetShardMoveState() const
+	{
 		// Somewhat more than the distance at which npcs and mailboxes can be used.
 		constexpr float serviceRange = 10.0f;
+
+		// Farther than anything follows a player before it gives up.
+		constexpr float escortRange = 100.0f;
 
 		ShardMoveState state;
 		state.alive = m_character->IsAlive();
@@ -4715,22 +4908,103 @@ namespace mmo
 		state.looting = IsLooting();
 		state.inCutscene = IsInCutscene();
 		state.mailPending = m_pendingMail.active;
+		state.mailAnswerPending = m_pendingMailTakes > 0;
 		state.lastNpcInteraction = m_lastServiceTime;
 		if (const GameObjectS* service = m_lastServiceGuid != 0 ? m_worldInstance->FindObjectByGuid(m_lastServiceGuid) : nullptr)
 		{
 			state.npcInRange = m_character->GetSquaredDistanceTo(service->GetPosition(), true) <= serviceRange * serviceRange;
 		}
 
+		const MovementInfo movement = m_character->GetMovementInfo();
+		state.casting = m_character->IsCasting();
+		state.airborne = movement.IsFalling() || movement.IsGliding();
+		state.movedByServer = m_character->GetMover().IsMoving();
+		state.hasTimedSummon = m_character->GetPets().HasTimedPet();
+		m_worldInstance->GetUnitFinder().FindUnits(Circle(movement.position.x, movement.position.z, escortRange), [this, &state](GameUnitS& unit)
+		{
+			const auto* creature = dynamic_cast<const GameCreatureS*>(&unit);
+			state.escorting = creature && creature->GetFollowedUnit() == m_character;
+			return !state.escorting;
+		});
+		return state;
+	}
+
+	void Player::TryShardMove()
+	{
+		if (!m_character || !m_worldInstance)
+		{
+			return;
+		}
+
 		const GameTime now = GetAsyncTimeMs();
-		if (!CanChangeShard(state, now))
+		if (m_handOverTicket != 0)
+		{
+			constexpr GameTime handOverInterval = 100;
+			if (now >= m_handOverDeadline)
+			{
+				DLOG("Character " << log_hex_digit(m_character->GetGuid()) << " could not change the shard in time");
+				GiveUpHandOver();
+			}
+			else if (CanChangeShardSeamlessly(GetShardMoveState(), now))
+			{
+				ChangeShard(m_handOverTicket);
+			}
+			else
+			{
+				m_shardMoveTimer.SetEnd(now + handOverInterval);
+			}
+			return;
+		}
+
+		if (!m_shardMoveTarget)
+		{
+			return;
+		}
+
+		const ShardMoveState state = GetShardMoveState();
+		const bool isSeamless = m_shardMoveMode != auth::shard_move_mode::LoadingScreen;
+		if (!(isSeamless ? CanChangeShardSeamlessly(state, now) : CanChangeShard(state, now)))
 		{
 			m_shardMoveTimer.SetEnd(now + constants::OneSecond);
 			return;
 		}
 
-		DLOG("Character " << log_hex_digit(m_character->GetGuid()) << " moves to shard " << *m_shardMoveTarget);
-		m_shardMoveTarget.reset();
+		const InstanceId target = *std::exchange(m_shardMoveTarget, std::nullopt);
+		if (isSeamless)
+		{
+			m_connector.SendShardMoveReady(m_character->GetGuid(), target);
+			return;
+		}
+
+		DLOG("Character " << log_hex_digit(m_character->GetGuid()) << " moves to shard " << target);
 		BeginMapTransfer(m_worldInstance->GetMapId(), m_character->GetPosition(), m_character->GetFacing());
+	}
+
+	void Player::ChangeShard(const uint64 ticketId)
+	{
+		const uint64 guid = m_character->GetGuid();
+		DLOG("Handing character " << log_hex_digit(guid) << " over to another shard");
+
+		SaveInventoryIfDirty();
+
+		// The client ignores everything after this.
+		SendPacket([ticketId](game::OutgoingPacket& packet)
+			{
+				packet.Start(game::realm_client_packet::SwitchNode);
+				packet << io::write<uint64>(ticketId);
+				packet.Finish();
+			});
+
+		CharacterTransit transit;
+		transit.movement = m_character->GetMovementInfo();
+		transit.standState = static_cast<uint8>(m_character->GetStandState());
+		VigorTracker& vigor = m_character->GetVigor();
+		transit.vigor = vigor.GetMax() > 0.0f ? vigor.GetCurrent(GetAsyncTimeMs()) : -1.0f;
+
+		LeaveWorldInstance(auth::world_left_reason::ShardChange, [this, guid, &transit]()
+			{
+				m_connector.SendCharacterTransit(guid, m_ordersSeen, transit);
+			});
 	}
 
 	void Player::OnServiceUsed(const uint64 objectGuid)
@@ -4742,14 +5016,7 @@ namespace mmo
 	void Player::BeginMapTransfer(const uint32 mapId, const Vector3& position, const Radian& facing)
 	{
 		// Save inventory before teleporting to a different map
-		if (m_inventoryRepo)
-		{
-			auto& inventory = m_character->GetInventory();
-			if (inventory.IsDirty())
-			{
-				inventory.SaveToRepository();
-			}
-		}
+		SaveInventoryIfDirty();
 
 		// Send transfer pending state. This will show up the loading screen at the client side and will
 		// tell the realm where our character should be sent to
@@ -4761,8 +5028,23 @@ namespace mmo
 			});
 
 		// Initialize teleport request at realm
+		m_connector.SendTeleportRequest(m_character->GetGuid(), mapId, position, facing);
+
+		// Leaving commits the pending teleport request
+		LeaveWorldInstance(auth::world_left_reason::Teleport);
+	}
+
+	void Player::SaveInventoryIfDirty()
+	{
+		if (m_inventoryRepo && m_character->GetInventory().IsDirty())
+		{
+			m_character->GetInventory().SaveToRepository();
+		}
+	}
+
+	void Player::LeaveWorldInstance(const auth::WorldLeftReason reason, const std::function<void()>& beforeReport)
+	{
 		const uint64 guid = m_character->GetGuid();
-		m_connector.SendTeleportRequest(guid, mapId, position, facing);
 
 		// No longer watch tile
 		VisibilityTile& tile = m_worldInstance->GetGrid().RequireTile(GetTileIndex());
@@ -4771,8 +5053,12 @@ namespace mmo
 		// Remove the character from the world (this will save the character)
 		m_worldInstance->RemoveGameObject(*m_character);
 
-		// Notify realm that our character left this world instance (this will commit the pending teleport request)
-		m_connector.NotifyWorldInstanceLeft(guid, auth::world_left_reason::Teleport);
+		// Notify realm that our character left this world instance
+		if (beforeReport)
+		{
+			beforeReport();
+		}
+		m_connector.NotifyWorldInstanceLeft(guid, reason);
 
 		// Destroy player instance
 		m_character.reset();

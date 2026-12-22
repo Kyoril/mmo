@@ -7,6 +7,7 @@
 #include "base/typedefs.h"
 #include "game/game.h"
 
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -47,7 +48,8 @@ namespace mmo
 		/// Ends the reservations that are too old.
 		[[nodiscard]] std::vector<Reservation> TakeExpired(GameTime now);
 
-		void Clear() { m_reservations.clear(); }
+		/// Ends all reservations.
+		[[nodiscard]] std::vector<Reservation> TakeAll() { return TakeExpired(std::numeric_limits<GameTime>::max()); }
 
 	private:
 		/// By character.

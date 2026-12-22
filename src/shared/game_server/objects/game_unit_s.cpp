@@ -987,6 +987,11 @@ namespace mmo
 		m_spellCast->StopCast(reason, interruptCooldown);
 	}
 
+	bool GameUnitS::IsCasting() const
+	{
+		return m_spellCast->GetSpell() != nullptr;
+	}
+
 	void GameUnitS::InterruptCastDueToControlEffect() const
 	{
 		const proto::SpellEntry* spell = m_spellCast->GetSpell();

@@ -474,3 +474,18 @@ TEST_CASE_METHOD(PetManagerFixture, "summoned pet takes its level from the level
 
 	CHECK(PetCreaturesInWorld().front()->GetLevel() == 7);
 }
+
+TEST_CASE_METHOD(PetManagerFixture, "a temporary pet with a time limit is known", "[pets][shard_move]")
+{
+	const auto owner = SpawnPlayer();
+	const auto pet = SpawnPetCreature();
+	CHECK_FALSE(owner->GetPets().HasTimedPet());
+	owner->GetPets().AddTemporaryPet(*pet, Group, 5, pet_limit_policy::ReplaceOldest);
+	CHECK_FALSE(owner->GetPets().HasTimedPet());
+
+	pet->TriggerDespawnTimer(60000);
+	CHECK(owner->GetPets().HasTimedPet());
+
+	owner->GetPets().DespawnTemporaryPets();
+	CHECK_FALSE(owner->GetPets().HasTimedPet());
+}
