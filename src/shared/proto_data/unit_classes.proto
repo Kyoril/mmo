@@ -17,6 +17,9 @@ message UnitClassBaseValues {
 message UnitClassAttributeRatioSource {
 	required uint32 attribute = 1;
 	required float pointsPer = 2;
+
+	// Neutral value: if set, only the points above it count and fewer points add nothing.
+	optional float above = 3 [default = 0];
 }
 
 message UnitClassAttackPowerStatSource {

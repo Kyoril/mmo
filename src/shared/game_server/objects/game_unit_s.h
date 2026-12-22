@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
@@ -653,9 +654,25 @@ namespace mmo
 
 		float CalculateModifiedValue(UnitMods mod, float baseValue) const;
 
-		/// Sums (calculated attribute modifier value / pointsPer) over attribute ratio sources
-		///	(proto AttributeRatioSource / UnitClassAttributeRatioSource). Sources naming an attribute
-		///	slot out of range or a pointsPer of 0 are ignored.
+		/// Gets what one attribute ratio source adds to its derived value.
+		/// @param value The attribute value.
+		/// @param above Neutral value of the source: only the points above it count and fewer points
+		///	add nothing. 0 means there is none, so every point counts, negative values included.
+		/// @param pointsPer Attribute points per point of the derived value. Must not be 0.
+		/// @returns The contribution of the source.
+		static float AttributeSourceContribution(const float value, const float above, const float pointsPer)
+		{
+			if (above == 0.0f)
+			{
+				return value / pointsPer;
+			}
+
+			return std::max(0.0f, value - above) / pointsPer;
+		}
+
+		/// Sums the contributions of the calculated attribute modifier values over attribute ratio
+		///	sources (proto AttributeRatioSource / UnitClassAttributeRatioSource). Sources naming an
+		///	attribute slot out of range or a pointsPer of 0 are ignored.
 		template<typename TSources>
 		float SumAttributeModifierRatios(const TSources& sources) const
 		{
@@ -664,14 +681,15 @@ namespace mmo
 			{
 				if (source.attribute() < MaxAttributes && source.pointsper() != 0.0f)
 				{
-					sum += GetCalculatedModifierValue(GetUnitModByStat(static_cast<uint8>(source.attribute()))) / source.pointsper();
+					const float value = GetCalculatedModifierValue(GetUnitModByStat(static_cast<uint8>(source.attribute())));
+					sum += AttributeSourceContribution(value, source.above(), source.pointsper());
 				}
 			}
 
 			return sum;
 		}
 
-		/// Sums (replicated attribute value / pointsPer) over attribute ratio sources. Unlike
+		/// Sums the contributions of the replicated attribute values over attribute ratio sources. Unlike
 		///	SumAttributeModifierRatios this reads the whole-number attribute fields.
 		template<typename TSources>
 		float SumAttributeFieldRatios(const TSources& sources) const
@@ -681,7 +699,8 @@ namespace mmo
 			{
 				if (source.attribute() < MaxAttributes && source.pointsper() != 0.0f)
 				{
-					sum += static_cast<float>(Get<uint32>(object_fields::Stat + source.attribute())) / source.pointsper();
+					const float value = static_cast<float>(Get<uint32>(object_fields::Stat + source.attribute()));
+					sum += AttributeSourceContribution(value, source.above(), source.pointsper());
 				}
 			}
 

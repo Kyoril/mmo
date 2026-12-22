@@ -38,6 +38,15 @@ message ArmorStatSource {
 	required float factor = 2;
 }
 
+// NOTE: field numbers are shared with src/shared/proto_data/classes.proto.
+message AttributeRatioSource {
+	required uint32 attribute = 1;
+	required float pointsPer = 2;
+
+	// Neutral value: if set, only the points above it count and fewer points add nothing.
+	optional float above = 3 [default = 0];
+}
+
 // Client subset of the server schema. NOTE: Keep this message and the outfits field number
 // in sync with src/shared/proto_data/classes.proto!
 message CharacterOutfit {
@@ -70,14 +79,13 @@ message ClassEntry {
 
 	repeated AttackPowerStatSource attackPowerStatSources = 11;
 
-	// How much mana is regenerated per tick, on top of the server-side manaRegenSources.
+	// How much mana is regenerated per tick, on top of manaRegenSources.
 	optional float baseManaRegenPerTick = 12;
 
-	// How much health is regnerated per tick, on top of the server-side healthRegenSources.
+	// How much health is regnerated per tick, on top of healthRegenSources.
 	optional float healthRegenPerTick = 14;
 
-	// Fields 13 and 15 were spiritPerManaRegen / spiritPerHealthRegen. Fields 29-32 are server-side
-	// attribute sources (proto_data/classes.proto) - do not reuse them here.
+	// Fields 13 and 15 were spiritPerManaRegen / spiritPerHealthRegen.
 	reserved 13, 15;
 	
 	repeated AttackPowerStatSource armorStatSources = 16;
@@ -86,12 +94,31 @@ message ClassEntry {
 
 	repeated ManaStatSource manaStatSources = 19;
 
+	// Primary attribute sources of the shield block value: (statValue * factor) each.
+	repeated AttackPowerStatSource blockvaluestatsources = 24;
+
+	// Primary attribute sources of the critical block chance in percent: (statValue * factor) each.
+	repeated AttackPowerStatSource critblockchancestatsources = 25;
+
 	// NOTE: field 27 is used by the server-side schema (proto_data/classes.proto: classlevels).
 	// Do not reuse it here for a different field; class-level progression reaches the client via
 	// the KnownClasses packet instead of ClientDB.
 
 	// Cosmetic character creation preview outfits (see CharacterOutfit).
 	repeated CharacterOutfit outfits = 28;
+
+	// Attribute sources of the derived values, see proto_data/classes.proto for their meaning.
+	repeated AttributeRatioSource healthRegenSources = 29;
+	repeated AttributeRatioSource manaRegenSources = 30;
+	repeated AttributeRatioSource meleeCritSources = 31;
+	repeated AttributeRatioSource dodgeSources = 32;
+	repeated AttributeRatioSource spellDamageSources = 34;
+	repeated AttributeRatioSource healingSources = 35;
+	repeated AttributeRatioSource spellCritSources = 36;
+	repeated AttributeRatioSource critDamageSources = 37;
+	repeated AttributeRatioSource rageGenerationSources = 38;
+	repeated AttributeRatioSource energyRegenSources = 39;
+	repeated AttributeRatioSource critTakenSources = 40;
 }
 
 message Classes {
