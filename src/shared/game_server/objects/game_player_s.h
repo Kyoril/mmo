@@ -25,6 +25,7 @@ namespace mmo
 	struct QuestStatusData;
 	class GameItemS;
 	class GameCreatureS;
+	class GameWorldObjectS;
 		class PlayerGroup;
 
 	namespace proto
@@ -153,6 +154,9 @@ namespace mmo
 		/// Fired on every change of the stored pets that has to be saved (GetStoredPets is the new
 		/// state): summon, dismiss, death, experience, levels, learned spells, created pets.
 		signal<void()> storedPetsChanged;
+
+		/// Signal fired after this player successfully used a world object.
+		signal<void(GameWorldObjectS&)> worldObjectUsed;
 
 		/// Fired when a new stored pet has to be created (granted or tamed). The realm creates it
 		/// with a database id and answers with OnPetCreated. The request has dbId 0. A pet that is

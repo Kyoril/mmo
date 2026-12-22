@@ -271,7 +271,8 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(client_realm_packet::KeepAlive == client_realm_packet::LeaveLoginQueue + 1);
 	CHECK(client_realm_packet::NodeConnectionLost == client_realm_packet::KeepAlive + 1);
 	CHECK(client_realm_packet::NodeProof == client_realm_packet::NodeConnectionLost + 1);
-	CHECK(client_realm_packet::Count_ == client_realm_packet::NodeProof + 1);
+	CHECK(client_realm_packet::CheckCharacterName == client_realm_packet::NodeProof + 1);
+	CHECK(client_realm_packet::Count_ == client_realm_packet::CheckCharacterName + 1);
 	CHECK(realm_client_packet::CutsceneStart == realm_client_packet::GuildMemberPositions + 1);
 	CHECK(realm_client_packet::CutsceneEnd == realm_client_packet::CutsceneStart + 1);
 	CHECK(realm_client_packet::MoveStartGlide == realm_client_packet::CutsceneEnd + 1);
@@ -285,7 +286,8 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(realm_client_packet::NodeChallenge == realm_client_packet::EnterNode + 1);
 	CHECK(realm_client_packet::NodeProof == realm_client_packet::NodeChallenge + 1);
 	CHECK(realm_client_packet::NodeFarewell == realm_client_packet::NodeProof + 1);
-	CHECK(realm_client_packet::Count_ == realm_client_packet::NodeFarewell + 1);
+	CHECK(realm_client_packet::CharacterNameChecked == realm_client_packet::NodeFarewell + 1);
+	CHECK(realm_client_packet::Count_ == realm_client_packet::CharacterNameChecked + 1);
 
 	// The pet opcodes arrived with version 35; later bumps must not fail this test.
 	CHECK(ProtocolVersion >= 0x23);

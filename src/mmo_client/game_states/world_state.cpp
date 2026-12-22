@@ -259,6 +259,8 @@ namespace mmo
 			Key_NumPad9      = 0x69,
 			Key_Multiply     = 0x6A,
 			Key_Add          = 0x6B,
+			Key_OemPlus      = 0xBB,
+			Key_OemMinus     = 0xBD,
 			Key_Subtract     = 0x6D,
 			Key_Divide       = 0x6F,
 			Key_F1           = 0x70,
@@ -290,6 +292,8 @@ namespace mmo
 			case Key_Escape:      return "ESCAPE";
 			case Key_Backspace:   return "BACKSPACE";
 			case Key_Tab:         return "TAB";
+			case Key_OemPlus:     return "PLUS";
+			case Key_OemMinus:    return "MINUS";
 			case Key_Add:         return "ADD";
 			case Key_Subtract:    return "SUBTRACT";
 			case Key_Multiply:    return "MULTIPLY";
@@ -2632,7 +2636,7 @@ namespace mmo
 		Console::RegisterCommand("revive", [this](const std::string &cmd, const std::string &args)
 								 { Command_Revive(cmd, args); }, ConsoleCommandCategory::Gm, "Revives the selected dead unit at its current position (or yourself if nothing is selected).");
 		Console::RegisterCommand("godmode", [this](const std::string &cmd, const std::string &args)
-								 { Command_Godmode(cmd, args); }, ConsoleCommandCategory::Gm, "Toggles damage immunity on your character. 'godmode' or 'godmode 1' enables it, 'godmode 0' disables it.");
+								 { Command_Godmode(cmd, args); }, ConsoleCommandCategory::Gm, "Toggles damage immunity on your character and lets it use every object, even locked or trigger-only ones. 'godmode' or 'godmode 1' enables it, 'godmode 0' disables it.");
 		Console::RegisterCommand("invis", [this](const std::string &cmd, const std::string &args)
 								 { Command_Invisible(cmd, args); }, ConsoleCommandCategory::Gm, "Makes your character invisible to everybody except game masters. Persists across map changes and relogs. 'invis' or 'invis 1' enables it, 'invis 0' disables it.");
 		Console::RegisterCommand("ghost", [this](const std::string &cmd, const std::string &args)

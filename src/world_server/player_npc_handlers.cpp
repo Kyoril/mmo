@@ -3,6 +3,7 @@
 #include "player.h"
 
 #include "player_manager.h"
+#include "lua_script_mgr.h"
 #include "base/utilities.h"
 #include "game/gossip.h"
 #include "game_server/objects/game_creature_s.h"
@@ -19,6 +20,11 @@
 
 namespace mmo
 {
+	LuaScriptMgr* Player::GetScriptMgr() const
+	{
+		return m_worldInstance ? m_worldInstance->GetScriptMgr() : nullptr;
+	}
+
 	void Player::OnQuestGiverHello(uint16 opCode, uint32 size, io::Reader& contentReader)
 	{
 		uint64 questGiverGuid;
@@ -148,6 +154,11 @@ namespace mmo
 		if (questGiver && questGiver->IsUnit())
 		{
 			questGiver->AsUnit().RaiseTrigger(trigger_event::OnQuestAccept, { questId }, m_character.get());
+
+			if (LuaScriptMgr* scripts = GetScriptMgr(); scripts && questGiver->GetTypeId() == ObjectTypeId::Unit)
+			{
+				scripts->OnQuestAccept(static_cast<GameCreatureS&>(*questGiver), *m_character, questId);
+			}
 		}
 
 		// Ensure that the gossip menu is closed
@@ -310,6 +321,11 @@ namespace mmo
 			// RewardQuest already cast rewardspellcast on the player. The quest giver may react too,
 			// e.g. cast a reward spell on the player itself.
 			questGiver->RaiseTrigger(trigger_event::OnQuestReward, { questId }, m_character.get());
+
+			if (LuaScriptMgr* scripts = GetScriptMgr(); scripts && questGiver->GetTypeId() == ObjectTypeId::Unit)
+			{
+				scripts->OnQuestComplete(static_cast<GameCreatureS&>(*questGiver), *m_character, questId);
+			}
 
 			// Quality of life: keep the conversation going after a turn-in instead of just closing
 			// the dialog.
@@ -1147,7 +1163,7 @@ namespace mmo
 		}
 		OnServiceUsed(objectGuid);
 
-		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(objectGuid);
+		GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(objectGuid);
 		if (!unit)
 		{
 			return;
@@ -1160,6 +1176,11 @@ namespace mmo
 
 		// Talking to an NPC interrupts auras flagged to break on talking (gossip interaction).
 		m_character->RemoveAurasByInterrupt(spell_aura_interrupt_flags::Talk);
+
+		if (LuaScriptMgr* scripts = GetScriptMgr())
+		{
+			scripts->OnGossipHello(*unit, *m_character);
+		}
 
 		// Lets search for npc's gossip menu entries and check conditions
 		const proto::GossipMenuEntry* gossipMenuToSend = nullptr;
@@ -1361,6 +1382,11 @@ namespace mmo
 					}
 				}
 
+				if (LuaScriptMgr* scripts = GetScriptMgr())
+				{
+					scripts->OnGossipSelect(*unit, *m_character, actionId);
+				}
+
 				// Handle the gossip action
 				HandleGossipAction(*unit, gossipMenu->id(), action);
 				return;
@@ -1435,22 +1461,23 @@ namespace mmo
 		}
 
 		// Only service objects like mailboxes may be used directly without a spell cast;
-		// everything else has to go through the OpenLock spell path so lock checks can't be skipped
-		if (worldObject->GetType() != GameWorldObjectType::Mailbox)
+		// everything else has to go through the OpenLock spell path so lock checks can't be skipped.
+		// Game masters in godmode are exempt: they open everything, whatever its lock.
+		ASSERT(m_character);
+		if (worldObject->GetType() != GameWorldObjectType::Mailbox && !m_character->IsGodmode())
 		{
 			WLOG("UseObject: object " << log_hex_digit(objectGuid) << " is not directly usable");
 			return;
 		}
 
-		ASSERT(m_character);
 		if (m_character->GetSquaredDistanceTo(worldObject->GetPosition(), true) >= LootDistance * LootDistance)
 		{
 			WLOG("UseObject: object " << log_hex_digit(objectGuid) << " is too far away");
 			return;
 		}
 
-		// Delegate to the world object; Use() performs IsUsable() check internally
+		// Delegate to the world object, which performs the IsUsable() check internally
 		// (checks Disabled flag, RequiresQuest flag, and active quest status)
-		worldObject->Use(*m_character);
+		worldObject->UseUnlocked(*m_character);
 	}
 }

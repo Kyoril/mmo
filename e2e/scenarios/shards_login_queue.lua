@@ -9,7 +9,7 @@
 -- player comes back from a dungeon although others wait. A place that gets free goes to the first
 -- in the queue.
 
-local COMPANIONS = { "Crowda", "Crowdb", "Crowdc", "Crowdd", "Crowde", "Crowdf" }
+local COMPANIONS = { "Crowdslqa", "Crowdslqb", "Crowdslqc", "Crowdslqd", "Crowdslqe", "Crowdslqf" }
 
 local me = Me()
 local homeX, homeY, homeZ = GetPosX(me), GetPosY(me), GetPosZ(me)

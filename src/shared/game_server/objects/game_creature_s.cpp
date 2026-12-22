@@ -598,6 +598,17 @@ namespace mmo
 		GameUnitS::OnDespawn();
 	}
 
+	void GameCreatureS::RaiseDespawnTrigger()
+	{
+		if (m_despawnTriggerRaised)
+		{
+			return;
+		}
+
+		m_despawnTriggerRaised = true;
+		RaiseTrigger(trigger_event::OnDespawn);
+	}
+
 	void GameCreatureS::StartPeriodicTriggers()
 	{
 		StopPeriodicTriggers();

@@ -93,6 +93,9 @@ namespace mmo
 		/// 
 		PacketParseResult OnCharCreationResponse(game::IncomingPacket& packet);
 
+		/// The realm's answer whether a name is free; passed on as CHAR_NAME_CHECKED (name, result).
+		PacketParseResult OnCharacterNameChecked(game::IncomingPacket& packet);
+
 		//
 		void OnRealmDisconnected();
 

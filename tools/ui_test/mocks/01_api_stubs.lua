@@ -25,6 +25,7 @@ UiTest.StubApi({
 	"CancelTrade",
 	"CastSpell",
 	"CastSpellById",
+	"CheckCharacterName",
 	"ClearCursorItem",
 	"ClearTarget",
 	"ClearTradeItem",
