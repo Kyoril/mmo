@@ -6,6 +6,7 @@
 --   Lock    * refuses without the key quest (130), refuses while Cantor Veyr lives, then opens for good.
 --   Book    * the page is turned once; Wystan stands at the lectern three seconds later, not sooner.
 --   Wystan  * the door falls shut five seconds into the fight and opens on reset and on death,
+--           * he stays at the lectern until then: pulled from the doorway, he does not follow into the hall,
 --           * Written Name (276) comes about twice as often while a scribe writes,
 --           * the page of the instance (variable 2014) adds one ability of the boss who wrote it,
 --           * scribes rise at 65 % and 30 %, write instead of fighting, and leave with a reset.
@@ -16,7 +17,7 @@
 local Book = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "../shared/fourth_book.lua")
 local WYSTAN, SCRIBE, VEYR = 225, 226, 88
 local DOOR, LOCK, BOOK = 57, 58, 59
-local OPEN, WRITTEN_NAME, READING_ALOUD, COPYING = 39, 276, 278, 279
+local OPEN, WRITTEN_NAME, READING_ALOUD, COPYING, LAST_STROKE = 39, 276, 278, 279, 280
 local PAGE = 2014
 local PAGE_ABILITIES = { { 253, "Guttering Candle" }, { 258, "Silent Place" }, { 260, "Dissonance" } }
 
@@ -24,6 +25,7 @@ local SPAWN_MAP, SPAWN_X, SPAWN_Y, SPAWN_Z = 0, 292.267, 5.33, 552.571
 local HALL = { -4.5, 1.1, 3.0 }
 local DESK = { -7.0, 1.1, 25.2 }
 local LECTERN = { -8.2, 1.4, 28.2 }
+local DOORWAY = { -6.0, 1.1, 8.0 }
 -- the far end of the entrance hall: Wystan cannot follow through the closed door
 local AWAY = { -40.0, 1.1, 0.0 }
 
@@ -169,6 +171,34 @@ Port(HALL)
 Assert(WaitUntil(function() return DoorState() == 1 end, 40000, "door opens on reset"), "the door should open when the group fails")
 Assert(WaitUntil(function() return Scribes() == 0 end, 10000, "scribes leave"), "the scribes should leave after a reset")
 Log("the first attempt was reset")
+
+-- An attacker who vanishes at once: he gives up in the very moment he is held at the lectern, and must still
+-- answer the next one.
+GM.Invisible(true)
+Port(DOORWAY)
+Assert(WaitUntil(function() wystan = Living(WYSTAN, LECTERN); return wystan ~= nil and GetHealth(wystan) >= GetMaxHealth(wystan) end,
+	30000, "Wystan is back"), "Wystan should be back at the lectern with full health")
+local strokes = SpellGoCount(wystan, LAST_STROKE)
+TargetUnit(wystan)
+GM.DamageTarget(50)
+Assert(WaitUntil(function() return SpellGoCount(wystan, LAST_STROKE) > strokes end, 5000, "he looks up"), "the hit should start the fight")
+Sleep(7000)
+Assert(DoorState() == 1, "nobody is left to fight, the door should stay open")
+
+-- Somebody he sees in the doorway steps back into the hall: the fight stays in the room, and it ends there
+-- because he cannot come out.
+strokes = SpellGoCount(wystan, LAST_STROKE)
+GM.Invisible(false)
+-- He notices movement, not somebody who stands still.
+MoveTo(DOORWAY[1], DOORWAY[2], DOORWAY[3] + 2, 4000)
+Assert(WaitUntil(function() return SpellGoCount(wystan, LAST_STROKE) > strokes end, 5000, "he sees us"),
+	"Wystan should attack somebody who stands in the doorway")
+MoveTo(HALL[1], HALL[2], HALL[3], 5000)
+Assert(WaitUntil(function() return DoorState() == 0 end, 9000, "door shuts before him"), "the door should fall shut")
+Assert(GetPosZ(wystan) > 20, "Wystan should still be at the lectern when the door falls shut, he stands at z " .. GetPosZ(wystan))
+Assert(WaitUntil(function() return DoorState() == 1 and GetHealth(wystan) >= GetMaxHealth(wystan) end, 40000, "he gives up"),
+	"a fight against somebody outside should end, with the door open and Wystan healed")
+Log("pulled from the doorway, he stayed in the room")
 
 -- Second attempt, to the end. Unseen until we are ready: he attacks whoever enters now.
 GM.Invisible(true)

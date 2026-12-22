@@ -34,7 +34,10 @@ health carries the fight length and tank damage stays healable. These are first-
 The fight lengths in the brief (90-120 s, 120-150 s, 150-180 s) assume a group dealing about
 50-60 damage per second; tune health once a real group has played them.
 
-Authoring: `tools/hollow_choir/author_bosses.py` (idempotent).
+Authoring: spells, looks, triggers and rooms come from `author_spells.py`, `author_visuals.py`, `author_triggers.py`
+and `author_interior.py` in `tools/hollow_choir/`; all four can be run again at any time. Do **not** run
+`author_bosses.py` again: it wrote units 86-95 once, and they have been changed in the editor data since. Units 225
+and 226, their loot and the quests were written directly into the editor data as well.
 
 Each of the four loot tables drops exactly one blue per kill, never two and never none — see
 [loot_design.md](loot_design.md). Tables 28 and 67 additionally hold an epic each.
@@ -62,6 +65,7 @@ Each of the four loot tables drops exactly one blue per kill, never two and neve
 | 277 | Wystan | Written Name — pulse | shadow damage every 2 s while standing in the ink |
 | 278 | Wystan | Reading Aloud (Vorlesen) | 3 s interruptible cast, shadow damage to the whole group |
 | 279 | Scribe | Copying (Abschrift) | endless stun that holds the scribe at its desk; also its look |
+| 280 | Wystan | Last Stroke (Letzter Strich) | roots him at the lectern for the first 5.5 s, until the door is shut |
 
 The encounter rules from the brief that are *not* spells — health thresholds, cast timers,
 "Dissonance comes more often below 30 %", removing Mourning Chorus when the choristers die — are
@@ -257,7 +261,7 @@ Candlebearer (94, leaves Spilled Wax 268 where it dies), Restless Novice (95).
 | Oswin | Grave Strike every ~10 s | Guttering Candle under a random player every 14-16 s; Last Vigil at 50 %; death opens G1 |
 | Mereth | Lament every 18 s | Silent Place under a random non-tank every 15-19 s; Mourning Voices + Mourning Chorus at 65 % and 30 %; the chorus drops with the last chorister; death opens G2 |
 | Veyr | Dirge of the Grave every 25 s | Dissonance under a random player every 12 s (8 s below 30 %); The Choir Rises at 60 % and 30 %; each Hollow Chorister keeps its own Choral Resonance on him |
-| Wystan | Reading Aloud every 18-22 s | Written Name under a random player every 13-15 s, every 6.5-7.5 s while a scribe lives; two scribes at 65 % and at 30 %; one ability of the page's author every 18-22 s; the door shuts 5 s into the fight and opens on death or reset |
+| Wystan | Reading Aloud every 18-22 s | Written Name under a random player every 13-15 s, every 6.5-7.5 s while a scribe lives; two scribes at 65 % and at 30 %; one ability of the page's author every 18-22 s; he stays at the lectern until the door shuts 5 s into the fight; it opens on death or reset |
 
 Timed ground spells go out through the `ApplyAura` action, which casts as a proc: a normal
 trigger cast is refused while the boss is still casting or channeling, and the timer would simply
@@ -274,7 +278,7 @@ the Prior who keeps the fourth book. Spec: `docs/superpowers/specs/2026-12-22-ho
 
 | Thing | Ids | What it does |
 |---|---|---|
-| Door and lock | objects 57, 58; triggers 232-234 | The lock opens when the user has turned in quest 130 **and** Veyr is dead in this instance. One key serves the whole group, and the door stays open. Otherwise the lock says why not. |
+| Door and lock | objects 57, 58; triggers 232-234, 256, 257 | The lock opens when the user has turned in quest 130 **and** Veyr is dead in this instance. One key serves the whole group, and the door stays open. Otherwise the lock says why not, and once open it says that. |
 | The page | instance variable 2014; triggers 228-231 | Rolled when the instance is created: 1 Oswin, 2 Mereth, 3 Veyr. |
 | The Fourth Book | object 59; triggers 235-238 | Using it names the page in a line, and three seconds later Wystan stands at the lectern. It works once per instance (variable 2016). A failed group finds him waiting there. |
 | Key ring | item 281 | A keepsake. The lock asks for the quest, so nobody is locked out by losing or deleting it. |

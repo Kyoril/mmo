@@ -6,7 +6,7 @@
 -- even after Cantor Veyr is dead, one with it opens the door, and both walk in.
 
 local Book = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "../shared/fourth_book.lua")
-local COMPANION, OPEN = "Crowda", 39
+local COMPANION, OPEN = "Crowdhcka", 39
 local DOOR, LOCK = 57, 58
 local HALL = { -4.5, 1.1, 3.0 }
 

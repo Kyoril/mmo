@@ -215,7 +215,7 @@ VISUALIZATIONS += [
         CAST: [anim("EmoteShout"),
                fx("Wystan_ReadingRelease", "Reading Aloud Release", flash=light(PARCHMENT, 3.2, 15.0, 0.05, 0.8))],
     }),
-    (188, "Hollow Choir - Copying", [279], {
+    (188, "Hollow Choir - Copying", [279, 280], {
         AURA_IDLE: [fx("Wystan_Copying", scope="TARGET")],
     }),
 ]
@@ -232,7 +232,7 @@ EXPECTED_SPELLS = {
     263: "Dirge of the Grave", 264: "The Choir Rises", 265: "Choral Resonance",
     266: "Warden's Cleave", 267: "Mournful Dirge", 268: "Spilled Wax", 269: "Spilled Wax",
     274: "Coffin Rot",
-    276: "Written Name", 277: "Written Name", 278: "Reading Aloud", 279: "Copying",
+    276: "Written Name", 277: "Written Name", 278: "Reading Aloud", 279: "Copying", 280: "Last Stroke",
 }
 
 

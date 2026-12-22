@@ -39,7 +39,7 @@ HALL_SPOT, ROOM_SPOT = (-6.0, 1.1, 2.0), (-6.0, 1.1, 10.0)
 DOOR_SPAWN, LOCK_SPAWN, BOOK_SPAWN = "HollowChoir_Scriptorium_Door", "HollowChoir_Scriptorium_Lock", "HollowChoir_FourthBook"
 
 LOCALES = (1, 2, 3, 4)
-WRITTEN_NAME, WRITTEN_NAME_TICK, READING_ALOUD, COPYING = 276, 277, 278, 279
+WRITTEN_NAME, WRITTEN_NAME_TICK, READING_ALOUD, COPYING, LAST_STROKE = 276, 277, 278, 279, 280
 # spell_effects, aura_type, spell_effect_targets, attributes
 SCHOOL_DAMAGE, APPLY_AURA, PERSISTENT_AREA_AURA = 2, 6, 24
 TARGET_ENEMY, SOURCE_AREA_ENEMY, CASTER = 5, 9, 0
@@ -58,11 +58,12 @@ ON_SPAWN, ON_AGGRO, ON_KILLED, ON_RESET, ON_INTERACTION, ON_HEALTH_BELOW, ON_TIM
 # trigger_actions
 SAY, YELL, SET_OBJECT_STATE, SET_SPAWN_STATE, TRIGGER, DELAY = 1, 2, 3, 4, 0, 7
 DESPAWN, SET_ENCOUNTER, SUMMON, APPLY_AURA_ACTION, SET_INSTANCE_VAR, BROADCAST, RANDOM_TRIGGER = 21, 24, 25, 29, 31, 32, 39
+REMOVE_AURA = 30
 # trigger_action_target
 OWNER, NAMED_OBJECT, NAMED_CREATURE, RANDOM_PLAYER, RANDOM_PLAYER_NOT_VICTIM = 1, 4, 5, 7, 11
 ABORT_ON_DEATH, ONLY_IN_COMBAT = 1, 2
 DONE, IN_PROGRESS, NOT_STARTED = 2, 1, 0
-MOD_STUN = 27
+MOD_ROOT, MOD_STUN = 25, 27
 
 # Poly flag the nav builder bakes under a door (nav::DoorPolyFlag)
 NAV_DOOR = 1 << 5
@@ -165,6 +166,16 @@ def nav_polys(path):
 		start = data.find(b"VAND", start + 4)
 
 
+def open_nav(world):
+	"""The navigation of a map, or a skip where its program was not built (the servers' own builds leave the tools out)."""
+	from worldkit.nav import NavError, NavQuery, tool_exe
+	try:
+		tool_exe("nav_query")
+	except NavError as error:
+		raise unittest.SkipTest(f"needs the nav_query program: {error}")
+	return NavQuery(ROOT / "data" / "editor" / "nav", world, timeout=90)
+
+
 class RoomTest(unittest.TestCase):
 	"""The room is closed, can be looked into, and lock and book can be used."""
 
@@ -204,7 +215,7 @@ class RoomTest(unittest.TestCase):
 				self.assertEqual((QUEST_OBJECT, 0, 0), (template.type, template.requiredquest, template.flags & NOT_INTERACTABLE))
 				self.assertEqual(template.displayid, template.data[1], "a used object without a used look disappears")
 				self.assertTrue(entry.isactive)
-				self.assertTrue(1000 <= entry.respawndelay <= 5000, "usable again after a moment")
+				self.assertEqual(1000, entry.respawndelay, "somebody who uses it right after another gets an answer, too")
 
 	def test_lock_hangs_in_the_hall_beside_the_door(self):
 		entry = spawn(LOCK_SPAWN)
@@ -239,14 +250,9 @@ class ScriptoriumNavigationTest(unittest.TestCase):
 		self.assertTrue(corners, "no door strip under the archway, rebuild the navigation with -p")
 
 	def test_ways(self):
-		from worldkit.nav import NavError, NavQuery, tool_exe
-		try:
-			tool_exe("nav_query")
-		except NavError as error:
-			raise unittest.SkipTest(f"needs the nav_query program: {error}")
 		lock, book = spawn(LOCK_SPAWN), spawn(BOOK_SPAWN)
 		self.assertTrue(lock and book)
-		nav = NavQuery(ROOT / "data" / "editor" / "nav", "Test", timeout=90)
+		nav = open_nav("Test")
 		try:
 			length = nav.path(HALL_SPOT, ROOM_SPOT)
 			self.assertIsNotNone(length, "no way through the archway")
@@ -293,13 +299,18 @@ class SpellTest(unittest.TestCase):
 		copying = self.spell(COPYING)
 		self.assertEqual([(APPLY_AURA, CASTER, MOD_STUN)], [(e.type, e.targeta, e.aura) for e in copying.effects])
 
+	def test_last_stroke_holds_wystan_until_the_door_is_shut(self):
+		stroke = self.spell(LAST_STROKE)
+		self.assertEqual([(APPLY_AURA, CASTER, MOD_ROOT)], [(e.type, e.targeta, e.aura) for e in stroke.effects])
+		self.assertTrue(5250 <= stroke.duration <= 6000, "a little longer than the door takes, which shuts after 5 s")
+
 	def test_texts(self):
-		for spell_id in (WRITTEN_NAME, WRITTEN_NAME_TICK, READING_ALOUD, COPYING):
+		for spell_id in (WRITTEN_NAME, WRITTEN_NAME_TICK, READING_ALOUD, COPYING, LAST_STROKE):
 			with self.subTest(spell=spell_id):
 				self.assertEqual([], missing_languages(self.spell(spell_id), "name", "description"))
 
 	def test_every_look_exists(self):
-		expected = {WRITTEN_NAME: {GROUND_ACTIVE}, WRITTEN_NAME_TICK: {IMPACT}, READING_ALOUD: {CASTING, CAST_SUCCEEDED}, COPYING: {AURA_IDLE}}
+		expected = {WRITTEN_NAME: {GROUND_ACTIVE}, WRITTEN_NAME_TICK: {IMPACT}, READING_ALOUD: {CASTING, CAST_SUCCEEDED}, COPYING: {AURA_IDLE}, LAST_STROKE: {AURA_IDLE}}
 		for spell_id, events in expected.items():
 			with self.subTest(spell=spell_id):
 				self.assertIn(self.spell(spell_id).visualization_id, CATALOGS["visuals"])
@@ -399,9 +410,13 @@ class EncounterTest(unittest.TestCase):
 		opens = by_condition.pop(frozenset({**closed, **key, **silent}.items()))
 		self.assertEqual({LOCK_OPEN: 1}, self.writes(opens))
 		self.assertEqual([(NAMED_OBJECT, DOOR_SPAWN, 1)], [(a.target, a.targetname, a.data[0]) for a in self.acts(opens, SET_OBJECT_STATE)])
-		for condition in ({**closed, **no_key}, {**closed, **key, **singing}):
+		opened = {("InstanceVariable", LOCK_OPEN): ("Equal", 1)}
+		inside, quiet = {("EncounterState", ENCOUNTER_WYSTAN): ("Equal", IN_PROGRESS)}, {("EncounterState", ENCOUNTER_WYSTAN): ("NotEqual", IN_PROGRESS)}
+		for condition in ({**closed, **no_key}, {**closed, **key, **singing}, {**opened, **inside}, {**opened, **quiet}):
 			refuses = by_condition.pop(frozenset(condition.items()))
 			self.assertEqual([BROADCAST], [a.action for a in refuses.actions])
+			if opened.items() <= condition.items():
+				self.assertLess(rows.index(refuses), rows.index(opens), "checked before the lock opens, or one use gets two answers")
 		self.assertEqual({}, by_condition)
 		self.assertIn(QUEST_KEY, CATALOGS["quests"])
 
@@ -482,6 +497,20 @@ class EncounterTest(unittest.TestCase):
 		self.assertEqual((DELAY, 5000), (shuts.actions[0].action, shuts.actions[0].data[0]))
 		self.assertEqual([1], [state for _, state in door(ON_KILLED)])
 		self.assertEqual([1], [state for _, state in door(ON_RESET)])
+
+	def test_wystan_stays_at_the_lectern_until_the_door_is_shut(self):
+		"""Pulled from the doorway, he would otherwise stand in the hall before the door shuts, away from his scribes."""
+		held = [a for t in self.unit_triggers(PRIOR, ON_AGGRO) for a in self.acts(t, APPLY_AURA_ACTION) if list(a.data) == [LAST_STROKE]]
+		self.assertEqual([OWNER], [a.target for a in held])
+		trigger, = [t for t in self.unit_triggers(PRIOR, ON_AGGRO) if held[0] in t.actions]
+		before = trigger.actions[:list(trigger.actions).index(held[0])]
+		self.assertEqual([], [a for a in before if a.action == DELAY], "at once")
+
+	def test_wystan_is_let_go_when_the_fight_ends_early(self):
+		"""Held on his way back to the lectern, he would never arrive there and never answer anybody again."""
+		released = [t for t in self.unit_triggers(PRIOR, ON_RESET) for a in self.acts(t, REMOVE_AURA) if (a.target, list(a.data)) == (OWNER, [LAST_STROKE])]
+		self.assertEqual(1, len(released))
+		self.assertEqual(REMOVE_AURA, released[0].actions[0].action, "before anything else")
 
 	def test_encounter_and_scribes_follow_the_fight(self):
 		self.assertIn(ENCOUNTER_WYSTAN, [e.id for e in CATALOGS["maps"][1].encounters])
@@ -670,10 +699,8 @@ class QuestTest(unittest.TestCase):
 		self.assertTrue(all((CLIENT / f).is_file() for f in CATALOGS["sounds"][action.data[0]].files))
 
 	def test_middle_stone_can_be_reached(self):
-		from worldkit.nav import NavQuery
-		from worldkit.paths import data_dir
 		location = next(s.location for s in CATALOGS["maps"][0].objectspawns if s.objectentry == MIDDLE_STONE)
-		with NavQuery(data_dir().parent / "nav", "Development") as nav:
+		with open_nav("Development") as nav:
 			ways = [nav.path((-101.7, 10.9, 1060.4), (location.positionx + math.cos(a) * 2.5, location.positiony, location.positionz + math.sin(a) * 2.5))
 				for a in (0, math.pi / 2, math.pi, 3 * math.pi / 2)]
 		self.assertGreaterEqual(sum(way is not None and way < 45 for way in ways), 3, ways)

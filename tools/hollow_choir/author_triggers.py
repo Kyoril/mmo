@@ -1,6 +1,6 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Author the Hollow Choir encounter triggers (ids 53-76, 228-255) and link them to their creatures,
+Author the Hollow Choir encounter triggers (ids 53-76, 228-257) and link them to their creatures,
 objects and to the map.
 
     py -3 tools/hollow_choir/author_triggers.py            # validate only
@@ -33,6 +33,10 @@ The scriptorium (lock, book, Prior Wystan and his scribes) follows the same rule
   because a trigger remembers its world instance.
 * Scribes are held at their desks by the stun in Copying (279). Nothing resets a stunned creature, so
   the cleanup trigger is their only way to leave.
+* Wystan is held at the lectern by the root in Last Stroke (280) until the door is shut. A rooted creature
+  does not count its victim as out of reach, so he does not give up while he waits.
+* The triggers of an object run in the order of its list, each checked right before it runs. The answers of
+  the open lock come first: after the opening one they would answer the same use a second time.
 """
 
 import argparse
@@ -115,6 +119,18 @@ LINES = {
         "Unten singt noch jemand. Das Schloss gibt nicht nach.",
         "Quelqu’un chante encore en bas. La serrure ne cède pas.",
         "Внизу ещё кто-то поёт. Замок не поддаётся.",
+    ),
+    "lock_inside": (
+        "Inside, someone is still writing. The lock stays silent.",
+        "Drinnen schreibt noch jemand. Das Schloss schweigt.",
+        "À l’intérieur, quelqu’un écrit encore. La serrure se tait.",
+        "Внутри ещё кто-то пишет. Замок молчит.",
+    ),
+    "lock_open": (
+        "The lock has already given way. The door stands open.",
+        "Das Schloss hat schon nachgegeben. Die Tür steht offen.",
+        "La serrure a déjà cédé. La porte est ouverte.",
+        "Замок уже поддался. Дверь открыта.",
     ),
     "page_1": (
         "The open page is in Oswin's hand. The wax on it is still soft.",
@@ -387,8 +403,8 @@ TRIGGERS = {
 
     # --- Prior Wystan --------------------------------------------------------------------------
     WYSTAN: [
-        trigger(239, "Wystan - On Aggro", [ev(ON_AGGRO)], fight_start(WYSTAN)),
-        # He sees the group the moment he appears, so the first fight opens with the line about the page
+        trigger(239, "Wystan - On Aggro", [ev(ON_AGGRO)], fight_start(WYSTAN) + [act(APPLY_AURA, OWNER, data=[280])]),
+        # The first fight follows a few seconds after he appears, so it opens with the line about the page,
         # and only a group that failed and comes back hears the other one.
         trigger(253, "Wystan - First Line", [ev(ON_SPAWN)], [act(DELAY, data=[500]), yell(LINES["appears"])], flags=ABORT_ON_DEATH),
         trigger(254, "Wystan - Greets a Returning Group", [ev(ON_AGGRO)], [yell(LINES["aggro"])],
@@ -414,7 +430,8 @@ TRIGGERS = {
                                             (3, "Dissonance", RANDOM_PLAYER, 260))],
         trigger(248, "Wystan - On Killed", [ev(ON_KILLED)],
                 [yell(LINES["dies"]), scriptorium_door(1), broadcast(LINES["dies_hint"])] + fight_end(WYSTAN, DONE)),
-        trigger(249, "Wystan - On Reset", [ev(ON_RESET)], [scriptorium_door(1), act(SET_INSTANCE_VAR, data=[PAGE_TURNED, WYSTAN_WAITS])] + fight_end(WYSTAN, NOT_STARTED)),
+        # The root goes first: held on his way back to the lectern, he would never arrive and never fight again.
+        trigger(249, "Wystan - On Reset", [ev(ON_RESET)], [act(REMOVE_AURA, OWNER, data=[280]), scriptorium_door(1), act(SET_INSTANCE_VAR, data=[PAGE_TURNED, WYSTAN_WAITS])] + fight_end(WYSTAN, NOT_STARTED)),
         trigger(252, "Wystan - Player Slain", [ev(ON_KILL)], [yell(LINES["slain"])], flags=ABORT_ON_DEATH),
     ],
     SCRIBE: [
@@ -456,6 +473,10 @@ OBJECT_TRIGGERS = {
                 [act(EMOTE, TRIGGERING_UNIT, data=[KEY_ON_STONE], texts=LINES["stone_answers"])]),
     ],
     LOCK: [
+        trigger(256, "Hollow Choir - Lock During the Fight", [ev(ON_INTERACTION)], [broadcast(LINES["lock_inside"])],
+                condition=both(var_equals(LOCK_OPEN, 1), encounter(WYSTAN, "Equal", IN_PROGRESS))),
+        trigger(257, "Hollow Choir - Lock Already Open", [ev(ON_INTERACTION)], [broadcast(LINES["lock_open"])],
+                condition=both(var_equals(LOCK_OPEN, 1), encounter(WYSTAN, "NotEqual", IN_PROGRESS))),
         trigger(232, "Hollow Choir - Scriptorium Opens", [ev(ON_INTERACTION)],
                 [broadcast(LINES["lock_opens"]), scriptorium_door(1), act(SET_INSTANCE_VAR, data=[LOCK_OPEN, 1])],
                 condition=both(var_equals(LOCK_OPEN, 0), key_quest("Equal"), encounter(VEYR, "Equal", DONE))),

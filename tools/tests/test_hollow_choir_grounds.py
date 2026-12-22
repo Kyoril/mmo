@@ -56,6 +56,12 @@ YARD = [(145.0, 362.0), (155.0, 366.0), (165.0, 367.0), (175.0, 366.0), (185.0, 
         (215.0, 352.0), (216.0, 343.0)]
 
 
+def setUpModule():
+    # Only a missing submodule skips; a single missing file is still a failure.
+    if not WORLD.is_dir():
+        raise unittest.SkipTest("the data/client submodule is not checked out")
+
+
 @lru_cache(None)
 def terrain():
     return open_map(0)[2]

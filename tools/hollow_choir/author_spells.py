@@ -1,6 +1,6 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Author the Hollow Choir boss and trash spells (251-269, 276-279) in the editor dataset and the ClientDB copy.
+Author the Hollow Choir boss and trash spells (251-269, 276-280) in the editor dataset and the ClientDB copy.
 
     py -3 tools/hollow_choir/author_spells.py            # validate only
     py -3 tools/hollow_choir/author_spells.py --apply    # write both spells.data files
@@ -54,6 +54,7 @@ SCHOOL_DAMAGE, APPLY_AURA, PERSISTENT_AREA_AURA, SUMMON = 2, 6, 24, 25
 CASTER, TARGET_ENEMY, SOURCE_AREA_ENEMY, TARGET_ALLY, CONE_ENEMY = 0, 5, 9, 14, 16
 # aura_type (src/shared/game/aura.h)
 PERIODIC_TRIGGER_SPELL, MOD_DECREASE_SPEED, MOD_DAMAGE_DONE_PCT, MOD_DAMAGE_TAKEN_PCT, MOD_STUN = 9, 15, 23, 24, 27
+MOD_ROOT = 25
 # spell schools
 PHYSICAL, FIRE, SHADOW = 0, 2, 5
 # attributes
@@ -231,6 +232,13 @@ SPELLS = [
           "Interface/Icons/Spells/T_Icon_Unholy_150.htex",
           [effect(APPLY_AURA, CASTER, aura=MOD_STUN, basepoints=0)],
           aura_text="Writing down what is read."),
+    # Holds Wystan at the lectern until the scriptorium door is shut (5 s into the fight). Whoever pulls him from
+    # the doorway would otherwise fight him in the hall, with his scribes safe behind the closed door.
+    spell(280, "Last Stroke", 14, SHADOW,
+          "Finishes the line before looking up, and does not move from the spot until it is written.",
+          "Interface/Icons/Spells/T_Icon_Arcane_53.htex",
+          [effect(APPLY_AURA, CASTER, aura=MOD_ROOT, basepoints=0)],
+          duration=5500, aura_text="Finishing the line. Does not move."),
 ]
 
 # Player-visible text per locale, keyed by spell id: (name, description) and a third entry for
@@ -471,6 +479,17 @@ TRANSLATIONS = {
         "ruRU": ("Переписывание",
                  "Записывает то, что читают из книги.",
                  "Записывает то, что читают вслух."),
+    },
+    280: {
+        "deDE": ("Letzter Strich",
+                 "Schreibt die Zeile zu Ende, bevor er aufblickt, und weicht so lange nicht von der Stelle.",
+                 "Schreibt die Zeile zu Ende. Weicht nicht von der Stelle."),
+        "frFR": ("Dernier trait",
+                 "Termine sa ligne avant de lever les yeux et ne bouge pas tant qu'elle n'est pas écrite.",
+                 "Termine sa ligne. Ne bouge pas."),
+        "ruRU": ("Последний штрих",
+                 "Дописывает строку, прежде чем поднять взгляд, и до тех пор не сходит с места.",
+                 "Дописывает строку. Не сходит с места."),
     },
 }
 
