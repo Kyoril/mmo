@@ -80,6 +80,9 @@ namespace mmo
 
 		void RemoveSelf();
 
+		/// Raises OnSpellAuraRemoved on the owner on the next tick, unless the spell's aura is back by then.
+		void RaiseRemovedTrigger() const;
+
 		bool ShouldRemoveAreaAuraDueToCasterConditions(const std::shared_ptr<GameUnitS>& caster, uint64 ownerGroupId, const Vector3& position, float range) const;
 
 		void OnOwnerDamaged(GameUnitS* instigator, uint32 school, DamageType type);

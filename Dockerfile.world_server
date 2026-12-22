@@ -35,6 +35,7 @@ RUN mkdir -p /app/config
 # Release optimised, debug info stripped; same code layout as the binary in the symbols stage.
 COPY --from=builder /app/bin/world_server.stripped /app/world_server
 COPY --from=builder /app/docker/world_server/run_server.sh /app/run_server.sh
+COPY --from=builder /app/data/scripts /app/data/scripts
 
 # Copy binary from builder stage
 RUN chmod +x /app/run_server.sh
