@@ -38,12 +38,12 @@ LOCALES = {"enUS": EN_US, "deDE": DE_DE, "enGB": EN_GB, "frFR": FR_FR, "ruRU": R
 
 ATTRIBUTES = [
     # id, name, description, level up text, {locale: (name, description, level up text)}
-    (MIGHT, "Might", "Increases your attack power, spell damage and healing.", "You have gained %d might.", {
-        DE_DE: ("Macht", "Erhöht Eure Angriffskraft, Euren Zauberschaden und Eure Heilung.",
+    (MIGHT, "Might", "Increases your attack power. Also strengthens the spells and healing of casters.", "You have gained %d might.", {
+        DE_DE: ("Macht", "Erhöht Eure Angriffskraft. Stärkt bei Zauberkundigen auch Zauber und Heilung.",
                 "Eure Macht wurde um %d Punkt(e) erhöht."),
-        FR_FR: ("Puissance", "Augmente votre puissance d'attaque, les dégâts de vos sorts et vos soins.",
+        FR_FR: ("Puissance", "Augmente votre puissance d'attaque. Renforce aussi les sorts et les soins des lanceurs de sorts.",
                 "Vous avez gagné %d point(s) de puissance."),
-        RU_RU: ("Мощь", "Увеличивает силу атаки, урон от заклинаний и исцеление.",
+        RU_RU: ("Мощь", "Увеличивает силу атаки. У заклинателей также усиливает заклинания и исцеление.",
                 "Ваша мощь увеличилась на %d."),
     }),
     (FINESSE, "Finesse",

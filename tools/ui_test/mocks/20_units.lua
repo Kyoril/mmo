@@ -238,14 +238,14 @@ end
 -- Attribute definitions of the shipped data (attributes.data), in display order.
 local attributeTexts = {
 	enUS = {
-		{ "Might", "Increases your attack power, spell damage and healing." },
+		{ "Might", "Increases your attack power. Also strengthens the spells and healing of casters." },
 		{ "Finesse", "Increases your chance to critically hit with attacks, spells and heals, and your critical damage." },
 		{ "Fortitude", "Increases your health, your armor and your health regeneration while out of combat." },
 		{ "Fervor", "Increases your mana and mana regeneration, your rage generation and your energy regeneration." },
 		{ "Instinct", "Increases your chance to dodge and lowers the chance that you are critically hit." },
 	},
 	deDE = {
-		{ "Macht", "Erhöht Eure Angriffskraft, Euren Zauberschaden und Eure Heilung." },
+		{ "Macht", "Erhöht Eure Angriffskraft. Stärkt bei Zauberkundigen auch Zauber und Heilung." },
 		{ "Finesse", "Erhöht Eure Chance auf kritische Treffer mit Angriffen, Zaubern und Heilungen sowie Euren kritischen Schaden." },
 		{ "Zähigkeit", "Erhöht Eure Gesundheit, Eure Rüstung und Eure Gesundheitsregeneration außerhalb des Kampfes." },
 		{ "Eifer", "Erhöht Euer Mana und Eure Manaregeneration, Eure Wuterzeugung und Eure Energieregeneration." },

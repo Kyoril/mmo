@@ -1615,7 +1615,7 @@ SCOUT = {
                 procflags=DONE_NONE_POS, procchance=100, procfamily=0x80),
                 extra=[energize(1432, 20, ("Aalglatt", "Slippery", "Glissant", "Скользкий"), "T_Icon_Energy_51.htex")]),
             "A3": talent(208, passive(1422,
-                ("Gewandtheit", "Nimble", "Agilité", "Проворство"),
+                ("Gewandtheit", "Nimble", "Souplesse", "Проворство"),
                 ("Erhöht Eure Chance, Nahkampfangriffen auszuweichen, um $s0%.",
                  "Increases your chance to dodge melee attacks by $s0%.",
                  "Augmente de $s0% vos chances d'esquiver les attaques en mêlée.",
