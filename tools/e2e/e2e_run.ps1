@@ -113,10 +113,15 @@ $scenarios = @($scenarios | Sort-Object { Get-ScenarioStack $_.FullName }, Name)
 $currentStack = $null
 
 # Starts the extra players a scenario asks for with "-- e2e-companions: <count> <script>": clients that run
-# e2e/companions/<script>.lua, each with its own account (GM, unless "-- e2e-companions-gm: 0") and a character named Crowda, Crowdb, ...
+# e2e/companions/<script>.lua, each with its own account (GM, unless "-- e2e-companions-gm: 0") and a character
+# of this scenario alone, named "Crowd" + its own-character letters + a, b, ...: characters keep their position, so one that
+# another scenario has used would start wherever that scenario left it.
 # They are added to $companions one by one, so Stop-Companions also finds them if a later one fails.
-function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds, [int]$gmLevel)
+function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds, [int]$gmLevel, [string]$nameLetters)
 {
+	if (-not $nameLetters) { throw "A scenario with e2e-companions needs e2e-own-character, which also names its companions" }
+	if ($nameLetters.Length -gt 6) { throw "e2e-own-character '$nameLetters' is too long for a scenario with companions: names have at most 12 letters" }
+
 	$scriptPath = Join-Path $s.RepoRoot "e2e/companions/$script.lua"
 	if (-not (Test-Path $scriptPath)) { throw "Companion script not found: $scriptPath" }
 
@@ -160,7 +165,7 @@ function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds, [i
 				"--config", $configPath,
 				"--script", $scriptPath,
 				"--transcript", (Join-Path $logDir "companion_$i.jsonl"),
-				"--character", ("Crowd" + [char](96 + $i)),
+				"--character", ("Crowd" + $nameLetters + [char](96 + $i)),
 				"--timeout", "$timeoutSeconds",
 				# Those in the login queue wait as long as it takes.
 				"--connect-timeout", "$timeoutSeconds"
@@ -259,7 +264,7 @@ try
 		{
 			$companionCount, $companionScript = $companionDirective -split '\s+'
 			$companionGmLevel = if ((Get-ScenarioDirective $headerLines 'companions-gm' '[0-3]') -eq "0") { 0 } else { 3 }
-			Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60) $companionGmLevel
+			Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60) $companionGmLevel $ownCharDirective
 		}
 
 		while ($true)

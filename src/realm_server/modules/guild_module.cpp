@@ -386,10 +386,11 @@ namespace mmo
 		if (Player* targetPlayer = m_playerManager.GetPlayerByCharacterGuid(targetGuid))
 		{
 			targetPlayer->GuildChange(0);
-			targetPlayer->GetConnection().sendSinglePacket([&targetName](game::OutgoingPacket& outPacket)
+			targetPlayer->GetConnection().sendSinglePacket([remover](game::OutgoingPacket& outPacket)
 			{
+				// The client tells the removed player who removed them
 				outPacket.Start(game::realm_client_packet::GuildUninvite);
-				outPacket << io::write_dynamic_range<uint8>(targetName);
+				outPacket << io::write_dynamic_range<uint8>(remover->GetCharacterName());
 				outPacket.Finish();
 			});
 		}

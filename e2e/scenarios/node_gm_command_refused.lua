@@ -6,7 +6,7 @@
 -- commands of ordinary players. The companion has an ordinary account, sends the command for money and
 -- whispers how much it has. The same command works for this character, which is a game master.
 
-local COMPANION = "Crowda"
+local COMPANION = "Crowdngma"
 
 Assert(IsDirect() and IsNodeConnected(), "the player should be connected to the world node itself")
 

@@ -1086,6 +1086,13 @@ namespace mmo
 			instigator->doneDamage(*this, school, damageType);
 		}
 
+		// Direct hits break casts that opted in through their Damage interrupt flag. Periodic damage
+		// does not, and a killing blow stops the cast through OnKilled anyway.
+		if (damage > 0 && health > 0 && damageType != damage_type::Periodic)
+		{
+			m_spellCast->StopCast(spell_interrupt_flags::Damage);
+		}
+
 		// Notify health dropped below
 		const uint32 healthPercent = static_cast<int32>(static_cast<float>(health) / static_cast<float>(GetMaxHealth()) * 100.0f);
 		RaiseTrigger(trigger_event::OnHealthDroppedBelow, {healthPercent, prevHealthPct}, instigator);
@@ -3984,6 +3991,11 @@ namespace mmo
 		}
 
 		RaiseTrigger(trigger_event::OnKilled, killer);
+
+		if (killer && killer != this)
+		{
+			killer->RaiseTrigger(trigger_event::OnKill, this);
+		}
 	}
 
 	void GameUnitS::OnSpellCastEnded(bool succeeded)
@@ -4779,6 +4791,8 @@ namespace mmo
 					TriggerNextAutoAttack();
 				}
 			}
+
+			RaiseTrigger(trigger_event::OnAttackSwing, victim.get());
 			return;
 		}
 
@@ -5009,6 +5023,8 @@ namespace mmo
 			// Trigger victim procs
 			victim->TriggerProcEvent(spell_proc_flags::TakenMeleeAutoAttack, this, totalDamage, procEx, spell_school::Normal, false);
 		}
+
+		RaiseTrigger(trigger_event::OnAttackSwing, victim.get());
 	}
 
 	void GameUnitS::OnPvpCombatTimer()
