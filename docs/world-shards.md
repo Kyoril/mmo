@@ -121,6 +121,8 @@ Its players return to character selection and can log in again right away; the r
 
 - The node saves every character that has changed about once a minute (`characterSaveSeconds`), spread over the minute, and inventory
   and character always together. A crash costs at most that time.
+  Measured on 2026-12-22 (Debug build, 16 busy characters saved every 5 seconds, which is the rate of about 200 characters saved every
+  minute): 0.9 % of a core on the realm, 0.6 % on the node, 95 % of the database jobs waited less than 25 ms.
 - Whoever was in a dungeon comes out in front of its entrance, because the instance is gone. The realm remembers the entrances in
   memory (`DungeonEntrances`); after a restart of the realm the character stands where it was saved, as before.
 
