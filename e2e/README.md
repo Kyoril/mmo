@@ -292,9 +292,10 @@ character, like godmode)
   other scenarios of the same class (see `quest_path_1_to_10.lua`, which must start
   at level 1).
 - `-- e2e-companions: <count> <script>` gives the scenario extra players: `<count>` clients that run
-  `e2e/companions/<script>.lua` while it runs, each with its own GM account. Their characters are named
-  `Crowda`, `Crowdb`, ...; wait for them with `FindUnitByName` (see `dynamic_respawn.lua`). The runner
-  stops them afterwards; their output is in `e2e/runtime/logs/companion_<n>.*`.
+  `e2e/companions/<script>.lua` while it runs, each with its own GM account. Their characters
+  belong to this scenario alone, because characters keep their position: they are named `Crowd`, then the
+  letters of `e2e-own-character` (required here, at most 6), then `a`, `b`, ..., e.g. `Crowddra`. Wait
+  for them with `FindUnitByName` (see `dynamic_respawn.lua`). The runner stops them afterwards; their output is in `e2e/runtime/logs/companion_<n>.*`.
 - `-- e2e-companions-gm: 0` gives the companions ordinary accounts. Game masters skip the login queue.
 - `-- e2e-stack: shards` runs the scenario on a stack with two world nodes (`e2e_up.ps1 -Shards`): two
   shards per map, the second one opened for the second player, and a world that is full with four
