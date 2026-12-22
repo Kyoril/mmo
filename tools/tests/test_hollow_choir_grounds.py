@@ -308,6 +308,39 @@ class NaveTest(unittest.TestCase):
             self.assertFalse(np.any((height > 0.2) & (height < 2.5)), f"{part[0]} {part[1]} stands in the aisle")
 
 
+class NavigationTest(unittest.TestCase):
+    """The navigation the servers load leads everywhere the abbey grounds want people to go."""
+
+    @classmethod
+    def setUpClass(cls):
+        from worldkit.nav import NavError, NavQuery
+        try:
+            cls.nav = NavQuery(ROOT / "data" / "editor" / "nav", "Development")
+        except (NavError, FileNotFoundError, OSError) as error:
+            raise unittest.SkipTest(f"needs the nav_query program: {error}")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.nav.close()
+
+    def length(self, start, end):
+        points = [p if len(p) == 3 else (p[0], float(terrain().height_at(*p)), p[1]) for p in (start, end)]
+        return self.nav.path(*points)
+
+    def test_way_up(self):
+        length = self.length((57.0, 485.0), (97.5, 345.0))
+        self.assertIsNotNone(length, "no way from the pilgrims' gate to the arch")
+        self.assertLess(length, 211.0, "the way up was 200.9 m before the rocks came")
+
+    def test_lamps(self):
+        for x, z in lamp_spots():
+            self.assertIsNotNone(self.length((97.5, 345.0), (x, z)), f"no way to the lamp at {x:.0f}, {z:.0f}")
+
+    def test_way_into_the_nave(self):
+        for x, z in AISLE:
+            self.assertIsNotNone(self.length((112.0, 344.0), (x, NAVE_FLOOR + 0.1, z)), f"no way to {x}, {z} in the nave")
+
+
 class HollowTest(unittest.TestCase):
     """The hollow west of the abbey hill and the view back through the arch."""
 
