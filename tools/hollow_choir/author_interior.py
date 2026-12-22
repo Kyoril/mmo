@@ -113,7 +113,8 @@ class Interior:
 
         # Scriptorium. A few occupied desks amid the dark stacks. The fourth book lies on the lectern as a world object.
         add(2, 'Plinth_Square_01', -7, .98, 28.5, 0, (.52, .22, .42))
-        add(2, 'SM_BookStand', -7, 1.35, 28.1, 0, .85)
+        # Against the pier: with room behind it, a fighter there would be out of Wystan's sight and end the fight.
+        add(2, 'SM_BookStand', -7, 1.35, 29.0, 0, .85)
         for side in (-1, 1):
             self.vigil(2, -7+side*2.35, 1, 28.3, side)
         light(-7, 5.4, 27.4, 0x7f9bdc, 1.35, 7.5, fog=.9)

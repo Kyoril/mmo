@@ -53,7 +53,7 @@ SCHOOL_DAMAGE, APPLY_AURA, PERSISTENT_AREA_AURA, SUMMON = 2, 6, 24, 25
 # spell_effect_targets (src/shared/game/spell_target_map.h)
 CASTER, TARGET_ENEMY, SOURCE_AREA_ENEMY, TARGET_ALLY, CONE_ENEMY = 0, 5, 9, 14, 16
 # aura_type (src/shared/game/aura.h)
-DUMMY, PERIODIC_TRIGGER_SPELL, MOD_DECREASE_SPEED, MOD_DAMAGE_DONE_PCT, MOD_DAMAGE_TAKEN_PCT = 1, 9, 15, 23, 24
+PERIODIC_TRIGGER_SPELL, MOD_DECREASE_SPEED, MOD_DAMAGE_DONE_PCT, MOD_DAMAGE_TAKEN_PCT, MOD_STUN = 9, 15, 23, 24, 27
 # spell schools
 PHYSICAL, FIRE, SHADOW = 0, 2, 5
 # attributes
@@ -224,11 +224,12 @@ SPELLS = [
           "Interface/Icons/Spells/T_Icon_Arcane_79.htex",
           [effect(SCHOOL_DAMAGE, SOURCE_AREA_ENEMY, basepoints=52, diesides=12, radius=40.0)],
           cast_ms=3000, attributes=(NEGATIVE, IGNORE_LOS), interrupt=INTERRUPT),
-    # Only a sign: it shows which scribes still write. The encounter counts the scribes itself.
+    # Shows which scribes still write, and holds them there: a stunned creature neither walks nor strikes,
+    # and the creature AI knows no other peaceful state. The encounter counts the scribes itself.
     spell(279, "Copying", 13, SHADOW,
           "Writes down what is read from the book.",
           "Interface/Icons/Spells/T_Icon_Unholy_150.htex",
-          [effect(APPLY_AURA, CASTER, aura=DUMMY, basepoints=0)],
+          [effect(APPLY_AURA, CASTER, aura=MOD_STUN, basepoints=0)],
           aura_text="Writing down what is read."),
 ]
 

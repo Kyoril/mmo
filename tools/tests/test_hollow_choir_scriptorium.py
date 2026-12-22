@@ -34,6 +34,7 @@ ARCH_X, ARCH_TOP = (-7.4, -4.6), 5.5
 WINDOWS = (-18.0, -12.0, 0.0, 6.0)
 WINDOW_HALF_WIDTH, WINDOW_Y = 0.85, (2.9, 8.5)
 ROOM = ((-25.0, 11.0), (6.0, 30.0))
+PIER_Z = 29.5  # face of the pier behind the lectern
 HALL_SPOT, ROOM_SPOT = (-6.0, 1.1, 2.0), (-6.0, 1.1, 10.0)
 DOOR_SPAWN, LOCK_SPAWN, BOOK_SPAWN = "HollowChoir_Scriptorium_Door", "HollowChoir_Scriptorium_Lock", "HollowChoir_FourthBook"
 
@@ -45,6 +46,23 @@ TARGET_ENEMY, SOURCE_AREA_ENEMY, CASTER = 5, 9, 0
 SHADOW, IGNORE_LOS, CANNOT_BE_INTERRUPTED, INTERRUPTIBLE = 5, 1 << 7, 1 << 11, 0x04
 # SpellVisualEvent
 CASTING, CAST_SUCCEEDED, IMPACT, AURA_IDLE, GROUND_ACTIVE = 2, 3, 4, 8, 10
+
+PRIOR, SCRIBE, VEYR = 225, 226, 88
+WYSTAN_SPAWN = "HollowChoir_Wystan"
+QUEST_KEY = 130
+ENCOUNTER_VEYR, ENCOUNTER_WYSTAN = 3, 4
+SCRIBES_LEAVE, PAGE, LOCK_OPEN, PAGE_TURNED = 2004, 2014, 2015, 2016
+MELEE_ATTACK = 37
+# trigger_event
+ON_SPAWN, ON_AGGRO, ON_KILLED, ON_RESET, ON_INTERACTION, ON_HEALTH_BELOW, ON_TIMER, ON_INSTANCE_CREATED = 0, 2, 3, 8, 10, 11, 22, 29
+# trigger_actions
+SAY, YELL, SET_OBJECT_STATE, SET_SPAWN_STATE, TRIGGER, DELAY = 1, 2, 3, 4, 0, 7
+DESPAWN, SET_ENCOUNTER, SUMMON, APPLY_AURA_ACTION, SET_INSTANCE_VAR, BROADCAST, RANDOM_TRIGGER = 21, 24, 25, 29, 31, 32, 39
+# trigger_action_target
+OWNER, NAMED_OBJECT, NAMED_CREATURE, RANDOM_PLAYER, RANDOM_PLAYER_NOT_VICTIM = 1, 4, 5, 7, 11
+ABORT_ON_DEATH, ONLY_IN_COMBAT = 1, 2
+DONE, IN_PROGRESS, NOT_STARTED = 2, 1, 0
+MOD_STUN = 27
 
 # Poly flag the nav builder bakes under a door (nav::DoorPolyFlag)
 NAV_DOOR = 1 << 5
@@ -72,6 +90,13 @@ def setUpModule():
 		"spells": catalog("spells_pb2", "Spells", "spells.data"),
 		"visuals": catalog("spell_visualizations_pb2", "SpellVisualizations", "spell_visualizations.data"),
 		"sounds": catalog("sounds_pb2", "Sounds", "sounds.data"),
+		"triggers": catalog("triggers_pb2", "Triggers", "triggers.data"),
+		"units": catalog("units_pb2", "Units", "units.data"),
+		"models": catalog("model_data_pb2", "ModelDatas", "model_data.data"),
+		"items": catalog("items_pb2", "Items", "items.data"),
+		"loot": catalog("unit_loot_pb2", "UnitLoot", "unit_loot.data"),
+		"item_displays": catalog("item_display_pb2", "ItemDisplayData", "item_displays.data"),
+		"quests": catalog("quests_pb2", "Quests", "quests.data"),
 	}
 
 
@@ -196,6 +221,12 @@ class RoomTest(unittest.TestCase):
 		self.assertGreater(entry.location.positionz, 20.0)
 		self.assertTrue(ROOM[0][0] < entry.location.positionx < ROOM[0][1] and entry.location.positionz < ROOM[1][1])
 
+	def test_nobody_fits_behind_the_lectern(self):
+		"""The stand blocks the view: with a fighter on either side of it, Wystan would give up after a few seconds."""
+		stand, = [points for points in interior_meshes("SM_BookStand") if points[:, 2].min() > 20.0]
+		self.assertLess(PIER_Z - stand[:, 2].max(), 0.3)
+		self.assertLess(stand[:, 2].max(), PIER_Z)
+
 
 class ScriptoriumNavigationTest(unittest.TestCase):
 	"""The navigation the servers load knows the room and its door."""
@@ -256,10 +287,10 @@ class SpellTest(unittest.TestCase):
 			(reading.casttime, reading.interruptflags, effect.type, effect.targeta, effect.basepoints, effect.diesides, effect.radius))
 		self.assertFalse(reading.attributes[1] & CANNOT_BE_INTERRUPTED)
 
-	def test_copying_is_only_a_sign(self):
+	def test_copying_holds_the_scribe_at_the_desk(self):
+		"""The stun is what keeps a scribe from walking and striking; the creature AI knows no other peaceful state."""
 		copying = self.spell(COPYING)
-		self.assertEqual([(APPLY_AURA, CASTER)], [(e.type, e.targeta) for e in copying.effects])
-		self.assertEqual(0, copying.effects[0].basepoints)
+		self.assertEqual([(APPLY_AURA, CASTER, MOD_STUN)], [(e.type, e.targeta, e.aura) for e in copying.effects])
 
 	def test_texts(self):
 		for spell_id in (WRITTEN_NAME, WRITTEN_NAME_TICK, READING_ALOUD, COPYING):
@@ -281,6 +312,278 @@ class SpellTest(unittest.TestCase):
 						self.assertEqual([], [i for i in kit.sound_ids if i not in CATALOGS["sounds"]])
 						self.assertEqual([], [f for i in kit.sound_ids for f in CATALOGS["sounds"][i].files if not (CLIENT / f).is_file()])
 						self.assertEqual(0, kit.delay_ms if spell_id == WRITTEN_NAME else 0, "ground zones play their kits at once")
+
+
+def and_parts(condition):
+	"""The single comparisons of a condition: {(function, argument): (operator, value)}."""
+	from triggers_pb2 import AndCondition, TriggerComparisonOperator, TriggerFunction
+	if condition.type == AndCondition:
+		return {**and_parts(condition.leftcondition), **and_parts(condition.rightcondition)}
+	argument = condition.leftfunctiondata[0] if condition.leftfunctiondata else None
+	return {(TriggerFunction.Name(condition.leftfunction), argument): (TriggerComparisonOperator.Name(condition.operator), condition.rightlong)}
+
+
+class EncounterTest(unittest.TestCase):
+	"""Lock, page, Prior Wystan and his scribes."""
+
+	def rows(self, ids):
+		self.assertTrue(ids, "no triggers")
+		return [CATALOGS["triggers"][i] for i in ids]
+
+	def unit_triggers(self, unit, event=None, *data):
+		self.assertIn(unit, CATALOGS["units"])
+		return [t for t in self.rows(CATALOGS["units"][unit].triggers)
+			if event is None or any(e.type == event and list(e.data)[:len(data)] == list(data) for e in t.newevents)]
+
+	def object_triggers(self, spawn_name):
+		return self.rows(CATALOGS["objects"][spawn(spawn_name).objectentry].triggers)
+
+	def roll(self):
+		return next(t for t in self.rows(CATALOGS["maps"][1].instance_triggers) if any(a.action == RANDOM_TRIGGER for a in t.actions))
+
+	def everything(self):
+		"""All triggers of the scriptorium, those started by other triggers included."""
+		found = {t.id: t for t in [self.roll(), *self.object_triggers(LOCK_SPAWN), *self.object_triggers(BOOK_SPAWN),
+			*self.unit_triggers(PRIOR), *self.unit_triggers(SCRIBE)]}
+		todo = list(found.values())
+		while todo:
+			for action in todo.pop().actions:
+				for started in list(action.data) if action.action in (TRIGGER, RANDOM_TRIGGER) else []:
+					if started not in found:
+						found[started] = CATALOGS["triggers"][started]
+						todo.append(found[started])
+		return list(found.values())
+
+	@staticmethod
+	def acts(trigger, action):
+		return [a for a in trigger.actions if a.action == action]
+
+	def writes(self, trigger):
+		return {a.data[0]: a.data[1] for a in self.acts(trigger, SET_INSTANCE_VAR)}
+
+	def test_every_line_in_four_languages(self):
+		lines = [(t.name, a) for t in self.everything() for a in t.actions if len(a.texts)]
+		self.assertGreaterEqual(len(lines), 12)
+		for name, action in lines:
+			texts = {entry.locale: entry.value for entry in action.texts_loc}
+			self.assertEqual(set(LOCALES), {k for k, v in texts.items() if v.strip()}, name)
+			self.assertEqual(action.texts[0], texts[2], name)
+
+	def test_no_condition_after_own_write(self):
+		"""A condition is checked again after every delay: a trigger that wrote its own variable by then would stop."""
+		for trigger in self.everything():
+			if self.acts(trigger, DELAY) and trigger.HasField("condition"):
+				read = {argument for (function, argument) in and_parts(trigger.condition) if function == "InstanceVariable"}
+				self.assertFalse(read & set(self.writes(trigger)), trigger.name)
+
+	def test_names_and_objects_exist(self):
+		map_ = CATALOGS["maps"][1]
+		creatures, objects = {s.name for s in map_.unitspawns}, {s.name for s in map_.objectspawns}
+		for trigger in self.everything():
+			for action in trigger.actions:
+				if action.target == NAMED_CREATURE:
+					self.assertIn(action.targetname, creatures, trigger.name)
+				if action.target == NAMED_OBJECT:
+					self.assertIn(action.targetname, objects, trigger.name)
+				if action.action == APPLY_AURA_ACTION:
+					self.assertIn(action.data[0], CATALOGS["spells"], trigger.name)
+
+	def test_lock(self):
+		closed = {("InstanceVariable", LOCK_OPEN): ("Equal", 0)}
+		key, no_key = {("QuestStatus", QUEST_KEY): ("Equal", 0)}, {("QuestStatus", QUEST_KEY): ("NotEqual", 0)}
+		silent, singing = {("EncounterState", ENCOUNTER_VEYR): ("Equal", DONE)}, {("EncounterState", ENCOUNTER_VEYR): ("NotEqual", DONE)}
+		rows = self.object_triggers(LOCK_SPAWN)
+		self.assertTrue(all([e.type for e in t.newevents] == [ON_INTERACTION] for t in rows))
+		by_condition = {frozenset(and_parts(t.condition).items()): t for t in rows}
+		opens = by_condition.pop(frozenset({**closed, **key, **silent}.items()))
+		self.assertEqual({LOCK_OPEN: 1}, self.writes(opens))
+		self.assertEqual([(NAMED_OBJECT, DOOR_SPAWN, 1)], [(a.target, a.targetname, a.data[0]) for a in self.acts(opens, SET_OBJECT_STATE)])
+		for condition in ({**closed, **no_key}, {**closed, **key, **singing}):
+			refuses = by_condition.pop(frozenset(condition.items()))
+			self.assertEqual([BROADCAST], [a.action for a in refuses.actions])
+		self.assertEqual({}, by_condition)
+		self.assertIn(QUEST_KEY, CATALOGS["quests"])
+
+	def test_roll_picks_one_of_three_pages(self):
+		roll = self.roll()
+		self.assertEqual(([ON_INSTANCE_CREATED], 100), ([e.type for e in roll.newevents], roll.probability))
+		action, = roll.actions
+		self.assertEqual([{PAGE: 1}, {PAGE: 2}, {PAGE: 3}], [self.writes(CATALOGS["triggers"][i]) for i in action.data])
+
+	def test_each_page_calls_wystan_once(self):
+		rows, lines = self.object_triggers(BOOK_SPAWN), set()
+		self.assertEqual(3, len(rows))
+		for page, trigger in enumerate(rows, 1):
+			self.assertEqual({("InstanceVariable", PAGE_TURNED): ("Equal", 0), ("InstanceVariable", PAGE): ("Equal", page)}, and_parts(trigger.condition))
+			self.assertEqual({PAGE_TURNED: 1}, self.writes(trigger))
+			lines.add(self.acts(trigger, BROADCAST)[0].texts[0])
+			comes = CATALOGS["triggers"][self.acts(trigger, TRIGGER)[0].data[0]]
+			first, then = list(comes.actions)[:2]
+			self.assertEqual((DELAY, 3000), (first.action, first.data[0]))
+			self.assertEqual((SET_SPAWN_STATE, NAMED_CREATURE, WYSTAN_SPAWN, [1]), (then.action, then.target, then.targetname, list(then.data)))
+		self.assertEqual(3, len(lines), "each page reads differently")
+
+	def test_each_page_adds_its_ability(self):
+		expected = {1: (253, RANDOM_PLAYER), 2: (258, RANDOM_PLAYER_NOT_VICTIM), 3: (260, RANDOM_PLAYER)}
+		found = {}
+		for trigger in self.unit_triggers(PRIOR, ON_TIMER, 18000, 22000):
+			(_, argument), (_, page) = next(iter(and_parts(trigger.condition).items()))
+			self.assertEqual((PAGE, ABORT_ON_DEATH | ONLY_IN_COMBAT), (argument, trigger.flags))
+			action, = trigger.actions
+			found[page] = (action.data[0], action.target)
+		self.assertEqual(expected, found)
+
+	def test_written_name_is_faster_beside_a_scribe(self):
+		alone, = self.unit_triggers(PRIOR, ON_TIMER, 13000, 15000)
+		helped, = self.unit_triggers(PRIOR, ON_TIMER, 6500, 7500)
+		self.assertEqual({("LivingCreatureCount", SCRIBE): ("Equal", 0)}, and_parts(alone.condition))
+		self.assertEqual({("LivingCreatureCount", SCRIBE): ("Greater", 0)}, and_parts(helped.condition))
+		for trigger in (alone, helped):
+			self.assertEqual([(APPLY_AURA_ACTION, RANDOM_PLAYER, WRITTEN_NAME)], [(a.action, a.target, a.data[0]) for a in trigger.actions])
+
+	def test_scribes_come_twice_to_different_desks(self):
+		places = []
+		for health in (65, 30):
+			trigger, = self.unit_triggers(PRIOR, ON_HEALTH_BELOW, health)
+			summons = self.acts(trigger, SUMMON)
+			self.assertEqual([SCRIBE] * 2, [a.data[0] for a in summons])
+			self.assertTrue(all(a.data[5] == 0 for a in summons), "they do not attack")
+			places += [tuple(a.data[1:4]) for a in summons]
+		self.assertEqual(4, len(set(places)))
+		desks = [points for points in interior_meshes("Table_01") if points[:, 2].min() > WALL_Z]
+		for x, y, z in places:
+			self.assertEqual(FLOOR, y)
+			reach = min(max(points[:, 0].min() - x, 0) + max(points[:, 2].min() - z, 0, z - points[:, 2].max()) for points in desks if points[:, 0].min() > x)
+			self.assertLess(reach, 0.5, f"({x}, {z}) stands at no desk")
+
+	def test_scribes_wear_their_priors_cloth(self):
+		worn = {unit: set(CATALOGS["models"][CATALOGS["units"][unit].maleModel].item_displays) for unit in (PRIOR, SCRIBE)}
+		self.assertTrue(worn[SCRIBE])
+		self.assertLess(worn[SCRIBE], worn[PRIOR])
+
+	def test_scribes_write_and_leave(self):
+		scribe = CATALOGS["units"][SCRIBE]
+		self.assertEqual([], [s.spellid for s in scribe.creaturespells])
+		self.assertEqual((0, 0, 0), (scribe.minlevelxp, scribe.maxlevelxp, len(scribe.unitlootentries)))
+		# Called into a running fight a creature skips its spawn event: it is in combat before the event is raised.
+		writing, = self.unit_triggers(SCRIBE, ON_AGGRO)
+		self.assertEqual([writing], self.unit_triggers(SCRIBE, ON_SPAWN))
+		self.assertEqual([(APPLY_AURA_ACTION, OWNER, COPYING)], [(a.action, a.target, a.data[0]) for a in writing.actions])
+		leaving, = self.unit_triggers(SCRIBE, ON_TIMER, 3000)
+		self.assertEqual({("InstanceVariable", SCRIBES_LEAVE): ("Equal", 1)}, and_parts(leaving.condition))
+		self.assertEqual([DESPAWN], [a.action for a in leaving.actions])
+
+	def test_door_shuts_only_during_the_fight(self):
+		def door(event):
+			return [(t, a.data[0]) for t in self.unit_triggers(PRIOR, event) for a in self.acts(t, SET_OBJECT_STATE) if a.targetname == DOOR_SPAWN]
+		(shuts, state), = door(ON_AGGRO)
+		self.assertEqual((0, ABORT_ON_DEATH | ONLY_IN_COMBAT), (state, shuts.flags))
+		self.assertEqual((DELAY, 5000), (shuts.actions[0].action, shuts.actions[0].data[0]))
+		self.assertEqual([1], [state for _, state in door(ON_KILLED)])
+		self.assertEqual([1], [state for _, state in door(ON_RESET)])
+
+	def test_encounter_and_scribes_follow_the_fight(self):
+		self.assertIn(ENCOUNTER_WYSTAN, [e.id for e in CATALOGS["maps"][1].encounters])
+		for event, state, leave in ((ON_AGGRO, IN_PROGRESS, 0), (ON_KILLED, DONE, 1), (ON_RESET, NOT_STARTED, 1)):
+			rows = self.unit_triggers(PRIOR, event)
+			self.assertEqual([[ENCOUNTER_WYSTAN, state]], [list(a.data) for t in rows for a in self.acts(t, SET_ENCOUNTER)])
+			self.assertEqual([leave], [self.writes(t)[SCRIBES_LEAVE] for t in rows if SCRIBES_LEAVE in self.writes(t)])
+
+	def test_each_attempt_has_its_own_line(self):
+		"""He sees the group the moment he appears, so the first fight opens with the page and only later ones with the group."""
+		def spoken(event):
+			return [(a.texts[0], and_parts(t.condition) if t.HasField("condition") else {}) for t in self.unit_triggers(PRIOR, event) for a in self.acts(t, YELL)]
+		(first, first_condition), = spoken(ON_SPAWN)
+		(later, later_condition), = spoken(ON_AGGRO)
+		self.assertTrue(first.startswith("You turned the page"))
+		self.assertTrue(later.startswith("You are already in here"))
+		self.assertEqual(({}, {("InstanceVariable", PAGE_TURNED): ("Equal", 2)}), (first_condition, later_condition))
+		reset, = self.unit_triggers(PRIOR, ON_RESET)
+		self.assertEqual(2, self.writes(reset)[PAGE_TURNED])
+
+	def test_wystan_waits_for_the_page(self):
+		entry = next((s for s in CATALOGS["maps"][1].unitspawns if s.name == WYSTAN_SPAWN), None)
+		self.assertIsNotNone(entry)
+		self.assertEqual((PRIOR, False, False), (entry.unitentry, entry.isactive, entry.respawn))
+		book = spawn(BOOK_SPAWN).location
+		self.assertLess(math.dist((entry.positionx, entry.positionz), (book.positionx, book.positionz)), 3.0, "at the lectern")
+		stand, = [points for points in interior_meshes("SM_BookStand") if points[:, 2].min() > 20.0]
+		beside = entry.positionx < stand[:, 0].min() - 0.4 or entry.positionx > stand[:, 0].max() + 0.4
+		self.assertTrue(beside, "the stand would block his view into the room")
+
+	def test_wystan(self):
+		prior, veyr = CATALOGS["units"][PRIOR], CATALOGS["units"][VEYR]
+		self.assertEqual((14, 14, veyr.factionTemplate, veyr.unitClassId), (prior.minlevel, prior.maxlevel, prior.factionTemplate, prior.unitClassId))
+		self.assertTrue(veyr.eliteStatMultiplier < prior.eliteStatMultiplier < veyr.eliteStatMultiplier * 1.25)
+		reading = next(s for s in prior.creaturespells if s.spellid == READING_ALOUD)
+		self.assertTrue(18000 <= reading.mincooldown <= reading.maxcooldown <= 22000)
+		self.assertIn(MELEE_ATTACK, [s.spellid for s in prior.creaturespells])
+		self.assertNotEqual(veyr.maleModel, prior.maleModel)
+		for unit in (PRIOR, SCRIBE):
+			self.assertEqual([], missing_languages(CATALOGS["units"][unit], "name"))
+		self.assertEqual([], missing_languages(prior, "subname"))
+
+
+STAMINA, STRENGTH, AGILITY, INTELLECT, SPIRIT = 64, 65, 66, 67, 68
+RARE, EPIC, ON_PICKUP = 3, 4, 1
+# id: (name, class, subclass, inventory slot, quality, stats)
+WYSTAN_ITEMS = {
+	282: ("Vellum-Stitched Jerkin", 2, 11, 5, RARE, {AGILITY: 4, STAMINA: 3}),
+	283: ("Bookbinder's Leggings", 2, 11, 7, RARE, {AGILITY: 4, STAMINA: 2}),
+	284: ("Inkstained Gloves", 2, 10, 10, RARE, {INTELLECT: 3, SPIRIT: 2}),
+	285: ("Lockwarden's Gauntlets", 2, 12, 10, RARE, {STRENGTH: 3, STAMINA: 3}),
+	286: ("Ring of the Last Line", 2, 20, 11, RARE, {SPIRIT: 3, INTELLECT: 2}),
+	287: ("Prior's Pageknife", 1, 1, 21, RARE, {STRENGTH: 3, STAMINA: 2}),
+	288: ("Mantle of the Unread Name", 2, 10, 16, EPIC, {STAMINA: 4, STRENGTH: 2, AGILITY: 2, INTELLECT: 2}),
+}
+
+
+class LootTest(unittest.TestCase):
+	def setUp(self):
+		self.items = CATALOGS["items"]
+		table, = CATALOGS["units"][PRIOR].unitlootentries
+		self.table = CATALOGS["loot"][table]
+
+	def test_every_kill_yields_exactly_one_rare(self):
+		"""The rule of docs/loot_design.md: one group holds all rares of the boss at equal chance and nothing else."""
+		rare, extras = self.table.groups
+		self.assertEqual({(i, 0) for i in range(282, 288)}, {(d.item, d.dropchance) for d in rare.definitions})
+		self.assertEqual([], [d.item for d in extras.definitions if self.items[d.item].quality == RARE])
+		self.assertEqual([6], [d.dropchance for d in extras.definitions if d.item == 288])
+		self.assertTrue(all(d.isactive and d.mincount == 1 for g in (rare, extras) for d in g.definitions))
+		self.assertGreaterEqual(self.table.minmoney, CATALOGS["loot"][29].minmoney)
+		self.assertGreater(self.table.maxmoney, self.table.minmoney)
+
+	def test_items_serve_their_wearer(self):
+		for i, (name, item_class, subclass, slot, quality, stats) in WYSTAN_ITEMS.items():
+			with self.subTest(item=name):
+				item = self.items[i]
+				self.assertEqual((name, item_class, subclass, slot, quality), (item.name, item.itemclass, item.subclass, item.inventorytype, item.quality))
+				self.assertEqual(stats, {s.type: s.value for s in item.stats})
+				self.assertEqual((16, 10, ON_PICKUP), (item.itemlevel, item.requiredlevel, item.bonding))
+				self.assertGreater(item.sellprice, 0)
+				self.assertEqual([], missing_languages(item, "name"))
+				self.assertEqual(slot == 11, item.durability == 0)
+
+	def test_items_are_as_strong_as_their_level(self):
+		"""Armour and damage follow the other rares of the dungeon: never weaker than a green, never above the next slot."""
+		armor = {i: self.items[i].armor for i in WYSTAN_ITEMS}
+		self.assertTrue(80 < armor[282] < 129 and 65 < armor[283] < armor[282])
+		self.assertTrue(20 < armor[284] < 33 and 84 < armor[285] < 129)
+		knife = self.items[287]
+		self.assertAlmostEqual(8.2, (knife.damage.mindmg + knife.damage.maxdmg) / 2 / knife.delay * 1000, delta=.35)
+
+	def test_bag_icons_are_their_own(self):
+		"""None of the new things looks like another item in the bags."""
+		used = {}
+		for item in self.items.values():
+			if item.displayid in CATALOGS["item_displays"]:
+				used.setdefault(CATALOGS["item_displays"][item.displayid].icon.lower(), set()).add(item.id)
+		for i in range(281, 291):
+			with self.subTest(item=i):
+				icon = CATALOGS["item_displays"][self.items[i].displayid].icon
+				self.assertTrue((CLIENT / icon).is_file(), icon)
+				self.assertEqual({i}, used[icon.lower()])
 
 
 if __name__ == "__main__":
