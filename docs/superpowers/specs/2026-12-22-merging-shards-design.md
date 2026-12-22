@@ -1,7 +1,7 @@
 # Merging shards and retiring world nodes
 
 Date: 2026-12-22. Project 4 of [World shards: one realm, many world nodes](2026-12-21-world-shards-design.md).
-Status: draft, waiting for approval.
+Status: approved by the user on 2026-12-22.
 
 Decisions made by the user are marked **(user)**, decisions made while writing are marked **(call)**.
 
