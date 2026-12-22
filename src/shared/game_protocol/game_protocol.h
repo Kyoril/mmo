@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000032;
+		constexpr uint32 ProtocolVersion = 0x00000033;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -616,6 +616,10 @@ namespace mmo
 				/// Sent to a world node only: proves that the client may play the character of the ticket.
 				/// Payload: uint64 ticketId, NodeNonce clientNonce, NodeKey proof (see node_ticket.h).
 				NodeProof,
+
+				/// First packet to the new world node after a change of the shard: where the character got
+				/// to and how it moves. Payload: MovementInfo.
+				ShardArrival,
 
 				/// Counter constant
 				Count_,
@@ -1110,6 +1114,20 @@ namespace mmo
 
 				/// The world node is about to close the connection on purpose. The realm says how it goes on. Empty.
 				NodeFarewell,
+
+				/// Names a world node the character may go to soon. The client connects and waits there while
+				/// it plays on. Replaces an earlier one. Payload: EnterNodeData, always direct.
+				PrepareNode,
+
+				/// The character will not go there after all. Payload: uint64 ticketId of the PrepareNode.
+				CancelNode,
+
+				/// Last packet of the old world node: from now on the node the client waits at has the
+				/// character. Payload: uint64 ticketId of the PrepareNode.
+				SwitchNode,
+
+				/// The new world node has sent everything the character sees after a change of the shard. Empty.
+				ShardArrived,
 
 				/// Counter constant
 				Count_,

@@ -31,6 +31,9 @@ namespace mmo
 				/// is off.
 				Pets = 3,
 
+				/// Changing shards without a loading screen (realm-owned).
+				SeamlessShards = 4,
+
 				Count_
 			};
 		}
@@ -79,6 +82,7 @@ namespace mmo
 			{ subsystem::Friends, "FRIENDS", subsystem_owner::Realm },
 			{ subsystem::Guild, "GUILD", subsystem_owner::Realm },
 			{ subsystem::Pets, "PETS", subsystem_owner::World },
+			{ subsystem::SeamlessShards, "SEAMLESS_SHARDS", subsystem_owner::Realm },
 		}};
 
 		/// Returns the script name of a subsystem ("BUG_REPORT"), or an empty string if unknown.
