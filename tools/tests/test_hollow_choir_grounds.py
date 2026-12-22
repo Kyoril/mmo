@@ -29,7 +29,8 @@ from worldkit.geometry import quat_to_matrix  # noqa: E402
 
 CLIENT = ROOT / "data" / "client"
 WORLD = CLIENT / "Worlds" / "Development" / "Development"
-WALLS = {"west": 7312084455190362117, "gate": 7312084455190362118, "ascent": 7312084455190362119, "north": 7312084455190362120}
+WALLS = {"west": 7312084455190362117, "gate": 7312084455190362118, "ascent": 7312084455190362119, "north": 7312084455190362120,
+         "court": 7312084455190362125, "yard": 7312084455190362126, "apse": 7312084455190362127}
 
 SITES = {"pilgrim_gate": 7312084455190362121, "ponds": 7312084455190362122, "churchyard": 7312084455190362123,
          "nave": 7312084455190362124}
@@ -47,6 +48,12 @@ WAY = [(60.0, 498.0), (60.0, 494.4), (60.0, 488.9), (58.6, 482.5), (57.7, 475.3)
        (49.8, 370.5), (51.0, 366.0), (54.2, 362.4), (58.3, 359.8), (63.3, 355.1), (67.8, 349.2), (72.4, 346.5),
        (77.4, 345.8), (78.4, 349.0), (78.2, 361.0), (78.6, 368.5), (82.8, 371.9), (86.0, 370.5), (89.6, 364.2),
        (92.4, 357.8), (96.0, 351.0), (99.6, 346.5), (107.8, 344.2), (112.0, 344.0)]
+
+# Where a player stands in the courtyard and on the way through the churchyard to the nave, (x, z). The narrow lawn north
+# of the church is left out: it ends at a drop into the valley, not below a wall.
+COURT = [(115.0, 345.0), (125.0, 335.0), (125.0, 355.0), (135.0, 352.0), (120.0, 365.0)]
+YARD = [(145.0, 362.0), (155.0, 366.0), (165.0, 367.0), (175.0, 366.0), (185.0, 364.0), (195.0, 362.0), (205.0, 360.0),
+        (215.0, 352.0), (216.0, 343.0)]
 
 
 @lru_cache(None)
@@ -210,6 +217,83 @@ class RockWallsTest(unittest.TestCase):
                 close = points[distance_to_way(points[:, [0, 2]]) < 2.0]
                 standing = [p for p in close if 0.15 < p[1] - terrain().height_at(p[0], p[2]) < 3.0]
                 self.assertEqual(len(standing), 0, f"{wall}: {prop['name']} stands in the way")
+
+
+class BareSlopeTest(unittest.TestCase):
+    """No bare terrain wall in view of the way, the courtyard or the churchyard.
+
+    Seen over the ground and the rocks; trees and buildings do not count as cover, so the areas are upper bounds.
+    Slopes further away than FAR and the lone peak above HIGH are mountains of the landscape, not walls of this place."""
+
+    STEP = 1.0
+    STEEP = 40.0
+    FAR = 60.0
+    HIGH = 52.0
+    ALLOWED = 150.0  # square metres per place, in small gaps between the rocks
+
+    @classmethod
+    def setUpClass(cls):
+        cls.x, cls.z = np.arange(30, 236, cls.STEP), np.arange(282, 450, cls.STEP)
+        cls.ground = np.array([[terrain().height_at(x, z) for z in cls.z] for x in cls.x])
+        cls.top = cls.ground.copy()
+        for wall in WALLS.values():
+            for part in named(parts(wall), "SM_Cliff", "SM_RockLarge"):
+                cls.raise_top(world_points(part)[cls.triangles(part[0])])
+
+    @staticmethod
+    @lru_cache(None)
+    def triangles(mesh):
+        found, first = [], 0
+        for sub in parse_hmsh(CLIENT / mesh).submeshes:
+            found.append(np.asarray(sub.indices).reshape(-1, 3).astype(int) + first)
+            first += len(sub.positions)
+        return np.concatenate(found)
+
+    @classmethod
+    def raise_top(cls, corners):
+        """Lifts the surface to the triangles, sampled closer than the grid."""
+        longest = max(np.linalg.norm(corners[:, 1] - corners[:, 0], axis=1).max(), np.linalg.norm(corners[:, 2] - corners[:, 0], axis=1).max())
+        steps = int(np.clip(math.ceil(longest / (cls.STEP * 0.7)), 2, 14))
+        for a in range(steps + 1):
+            for b in range(steps + 1 - a):
+                points = corners[:, 0] * (1 - (a + b) / steps) + corners[:, 1] * (a / steps) + corners[:, 2] * (b / steps)
+                i, j = np.round((points[:, 0] - cls.x[0]) / cls.STEP).astype(int), np.round((points[:, 2] - cls.z[0]) / cls.STEP).astype(int)
+                on = (i >= 0) & (i < len(cls.x)) & (j >= 0) & (j < len(cls.z))
+                np.maximum.at(cls.top, (i[on], j[on]), points[on, 1])
+
+    def bare(self, eyes):
+        """Square metres of bare steep ground that is in view from the eyes, and where its cells lie."""
+        dx, dz = np.gradient(self.ground, self.STEP)
+        slope = np.degrees(np.arctan(np.hypot(dx, dz)))
+        i, j = np.nonzero((slope > self.STEEP) & (self.ground < self.HIGH) & (self.top < self.ground + 0.15))
+        x, z, y = self.x[i], self.z[j], self.ground[i, j] + 0.4
+        seen = np.zeros(len(i), bool)
+        for eye_x, eye_z in eyes:
+            eye_y = float(terrain().height_at(eye_x, eye_z)) + 2.2
+            facing = -dx[i, j] * (eye_x - x) - dz[i, j] * (eye_z - z) + (eye_y - y) > 0
+            open_view = ~seen & facing & (np.hypot(x - eye_x, z - eye_z) < self.FAR)
+            for t in np.linspace(0.02, 0.96, 60):
+                at_x = np.round((eye_x + (x - eye_x) * t - self.x[0]) / self.STEP).astype(int)
+                at_z = np.round((eye_z + (z - eye_z) * t - self.z[0]) / self.STEP).astype(int)
+                inside = (at_x >= 0) & (at_x < len(self.x)) & (at_z >= 0) & (at_z < len(self.z))
+                blocked = np.zeros(len(i), bool)
+                blocked[inside] = self.top[at_x[inside], at_z[inside]] > (eye_y + (y - eye_y) * t)[inside]
+                open_view &= ~blocked
+            seen |= open_view
+        return float(np.sum(self.STEP ** 2 / np.cos(np.radians(slope[i, j][seen])))), x[seen], z[seen]
+
+    def check(self, eyes):
+        area, x, z = self.bare(eyes)
+        self.assertLessEqual(area, self.ALLOWED, f"{area:.0f} m2, x {x.min():.0f}..{x.max():.0f}, z {z.min():.0f}..{z.max():.0f}" if len(x) else "")
+
+    def test_way(self):
+        self.check([point for a, b in zip(WAY, WAY[1:]) for point in (a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))])
+
+    def test_court(self):
+        self.check(COURT)
+
+    def test_churchyard(self):
+        self.check(YARD)
 
 
 class PilgrimGateTest(unittest.TestCase):
@@ -404,7 +488,7 @@ class CostTest(unittest.TestCase):
                 total += triangles
                 if radius * max(prop["scale"]) < 3.0:
                     self.assertLessEqual(triangles, 300, f"{wall}: {prop['name']} is small but has {triangles} triangles")
-        self.assertLess(total, 300_000)
+        self.assertLess(total, 340_000)  # 335,000 cost 5 % GPU time at most, measured at four places
 
     def test_light_stones_collide_like_the_full_ones(self):
         light = sorted((CLIENT / "Models" / "HollowChoir").glob("*/*_L[1-4].hmsh"))
@@ -414,8 +498,32 @@ class CostTest(unittest.TestCase):
             collision = [[bytes(chunk[1]) for chunk in iter_chunks(p.read_bytes(), str(p)) if chunk[0] == b"LLOC"] for p in (path, full)]
             self.assertEqual(collision[0], collision[1], path.name)
 
+    def test_light_stones_are_closed(self):
+        """A light copy must not tear the hairline slits of the full mesh open."""
+        def open_edges(path):
+            total = 0.0
+            for sub in parse_hmsh(path).submeshes:
+                corners, points = np.unique(np.round(sub.positions, 5), axis=0, return_inverse=True)
+                edges = {}
+                for face in points.reshape(-1)[np.asarray(sub.indices).reshape(-1, 3)]:
+                    if len(set(face.tolist())) == 3:
+                        for a, b in zip(face.tolist(), np.roll(face, -1).tolist()):
+                            edges[(min(a, b), max(a, b))] = edges.get((min(a, b), max(a, b)), 0) + 1
+                total += sum(float(np.linalg.norm(corners[a] - corners[b])) for (a, b), n in edges.items() if n == 1)
+            return total
+        full = {}
+        for path in sorted((CLIENT / "Models" / "HollowChoir").glob("*/*_L[1-4].hmsh")):
+            source = CLIENT / "Models" / "Dreamscape" / path.parent.name / f"{path.stem[:-3]}.hmsh"
+            full.setdefault(source, open_edges(source))
+            with self.subTest(mesh=path.stem):
+                self.assertLessEqual(open_edges(path), full[source] * 1.02 + 0.01)
+
 
 class SitesTest(unittest.TestCase):
+    def test_no_neon_leaves(self):
+        for site, unique_id in SITES.items():
+            self.assertEqual([p[0] for p in named(parts(unique_id), "LeafField")], [], f"{site}: neon green beside the abbey's grey stone")
+
     def test_sites_stand(self):
         for site, unique_id in SITES.items():
             with self.subTest(site=site):

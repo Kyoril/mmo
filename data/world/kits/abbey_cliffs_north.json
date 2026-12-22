@@ -529,7 +529,7 @@
     ]
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L4.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L3.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs North 026",
     "position": [
@@ -544,9 +544,9 @@
      0.05799
     ],
     "scale": [
-     0.236,
-     0.278,
-     0.241
+     0.281,
+     0.331,
+     0.287
     ]
    },
    {
@@ -592,7 +592,7 @@
     ]
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L4.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L3.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs North 029",
     "position": [
@@ -607,9 +607,9 @@
      0.05193
     ],
     "scale": [
-     0.317,
-     0.298,
-     0.313
+     0.331,
+     0.311,
+     0.327
     ]
    },
    {
@@ -634,7 +634,7 @@
     ]
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L4.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs North 031",
     "position": [
@@ -649,9 +649,9 @@
      0.02936
     ],
     "scale": [
-     0.202,
-     0.207,
-     0.21
+     0.24,
+     0.246,
+     0.25
     ]
    },
    {
@@ -865,7 +865,7 @@
     ]
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L4.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs North 042",
     "position": [
@@ -880,9 +880,9 @@
      0.09013
     ],
     "scale": [
-     0.232,
-     0.216,
-     0.209
+     0.25,
+     0.233,
+     0.225
     ]
    },
    {
@@ -928,7 +928,7 @@
     ]
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L4.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L3.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs North 045",
     "position": [
@@ -943,9 +943,9 @@
      0.03386
     ],
     "scale": [
-     0.319,
-     0.287,
-     0.289
+     0.331,
+     0.298,
+     0.3
     ]
    },
    {
@@ -1075,7 +1075,7 @@
     ]
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L4.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L3.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs North 052",
     "position": [
@@ -1090,9 +1090,9 @@
      -0.03311
     ],
     "scale": [
-     0.209,
-     0.258,
-     0.248
+     0.268,
+     0.331,
+     0.318
     ]
    },
    {
@@ -1201,7 +1201,7 @@
     ]
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L4.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L3.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs North 058",
     "position": [
@@ -1216,9 +1216,9 @@
      0.06684
     ],
     "scale": [
-     0.295,
-     0.247,
-     0.254
+     0.331,
+     0.277,
+     0.285
     ]
    },
    {
@@ -1327,11 +1327,11 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
      42.86,
-     -0.002,
+     -0.047,
      22.364
     ],
     "rotation": [
@@ -1341,9 +1341,9 @@
      -0.02613
     ],
     "scale": [
-     0.339,
-     0.339,
-     0.339
+     0.312,
+     0.312,
+     0.312
     ],
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
@@ -1999,11 +1999,11 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
      26.263,
-     6.771,
+     6.742,
      29.328
     ],
     "rotation": [
@@ -2013,9 +2013,9 @@
      -0.00947
     ],
     "scale": [
-     0.329,
-     0.329,
-     0.329
+     0.312,
+     0.312,
+     0.312
     ],
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
@@ -2125,11 +2125,11 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
      13.992,
-     -8.279,
+     -8.667,
      10.924
     ],
     "rotation": [
@@ -2139,9 +2139,9 @@
      0.13735
     ],
     "scale": [
-     0.544,
-     0.544,
-     0.544
+     0.312,
+     0.312,
+     0.312
     ],
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
@@ -2188,11 +2188,11 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
      26.964,
-     8.799,
+     8.297,
      31.964
     ],
     "rotation": [
@@ -2202,9 +2202,9 @@
      -0.09327
     ],
     "scale": [
-     0.612,
-     0.612,
-     0.612
+     0.312,
+     0.312,
+     0.312
     ],
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
@@ -2230,11 +2230,11 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
      32.534,
-     -10.444,
+     -10.686,
      2.6
     ],
     "rotation": [
@@ -2244,9 +2244,9 @@
      -0.04762
     ],
     "scale": [
-     0.457,
-     0.457,
-     0.457
+     0.312,
+     0.312,
+     0.312
     ],
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
@@ -2347,9 +2347,9 @@
      0.0
     ],
     "scale": [
-     0.905,
-     0.905,
-     0.905
+     1.222,
+     1.222,
+     1.222
     ]
    },
    {
@@ -2447,9 +2447,9 @@
      0.0
     ],
     "scale": [
-     1.001,
-     1.001,
-     1.001
+     1.222,
+     1.222,
+     1.222
     ]
    },
    {

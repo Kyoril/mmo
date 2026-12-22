@@ -1957,7 +1957,7 @@
     ]
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L4.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Ascent 096",
     "position": [
@@ -1972,9 +1972,9 @@
      -0.11927
     ],
     "scale": [
-     0.153,
-     0.167,
-     0.163
+     0.229,
+     0.25,
+     0.244
     ]
    },
    {
@@ -2394,27 +2394,6 @@
      0.078,
      0.078,
      0.078
-    ],
-    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
-   },
-   {
-    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
-    "name": "SM_RockLarge_01",
-    "position": [
-     19.365,
-     -0.967,
-     -0.124
-    ],
-    "rotation": [
-     0.8392,
-     -0.10007,
-     0.53448,
-     -0.00765
-    ],
-    "scale": [
-     0.087,
-     0.087,
-     0.087
     ],
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
@@ -3545,9 +3524,9 @@
      0.0
     ],
     "scale": [
-     0.525,
-     0.525,
-     0.525
+     0.534,
+     0.534,
+     0.534
     ]
    },
    {
