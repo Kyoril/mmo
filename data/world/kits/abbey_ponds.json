@@ -2744,11 +2744,11 @@
     ]
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_03_L1.hmsh",
-    "name": "SM_Cliff_03 138",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
+    "name": "SM_Cliff_05 138",
     "position": [
      23.0,
-     15.751,
+     12.687,
      -14.7
     ],
     "rotation": [
@@ -2762,10 +2762,10 @@
      0.465,
      0.465
     ],
-    "material": "Models/HollowChoir/Materials/AbbeyCliff_03.hmi"
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
     "name": "SM_Cliff_05 139",
     "position": [
      24.7,
@@ -2786,11 +2786,11 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_04_L2.hmsh",
-    "name": "SM_Cliff_04 140",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
+    "name": "SM_Cliff_05 140",
     "position": [
      22.3,
-     12.27,
+     10.71,
      -16.4
     ],
     "rotation": [
@@ -2804,14 +2804,14 @@
      0.31,
      0.31
     ],
-    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
-    "name": "SM_Cliff_06 141",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
+    "name": "SM_Cliff_05 141",
     "position": [
      26.4,
-     16.015,
+     15.202,
      -14.5
     ],
     "rotation": [
@@ -2825,10 +2825,10 @@
      0.434,
      0.434
     ],
-    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
     "name": "SM_Cliff_05 142",
     "position": [
      28.2,
@@ -2849,11 +2849,11 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
    },
    {
-    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_08_L1.hmsh",
-    "name": "SM_Cliff_08 143",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
+    "name": "SM_Cliff_05 143",
     "position": [
      30.0,
-     15.985,
+     17.1,
      -13.4
     ],
     "rotation": [
@@ -2867,7 +2867,7 @@
      0.372,
      0.372
     ],
-    "material": "Models/HollowChoir/Materials/AbbeyCliff_08.hmi"
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
    }
   ],
   "lights": [

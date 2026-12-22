@@ -318,11 +318,13 @@ class NavigationTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from worldkit.nav import NavError, NavQuery
+        from worldkit.nav import NavError, NavQuery, tool_exe
         try:
-            cls.nav = NavQuery(ROOT / "data" / "editor" / "nav", "Development")
-        except (NavError, FileNotFoundError, OSError) as error:
+            tool_exe("nav_query")
+        except NavError as error:
             raise unittest.SkipTest(f"needs the nav_query program: {error}")
+        # A busy machine needs longer to load the map; a skip would hide that nothing was checked
+        cls.nav = NavQuery(ROOT / "data" / "editor" / "nav", "Development", timeout=90)
 
     @classmethod
     def tearDownClass(cls):
@@ -380,6 +382,7 @@ class CostTest(unittest.TestCase):
         return [sub.material for sub in data.submeshes], radius, sum(len(sub.indices) // 3 for sub in data.submeshes)
 
     def test_few_draw_groups(self):
+        total = 0
         for name, data in [(wall, job(wall)) for wall in WALLS] + [(site, site_job(site)) for site in SITES]:
             groups = set()
             for prop in data["worldModel"]["props"]:
@@ -388,6 +391,8 @@ class CostTest(unittest.TestCase):
                 cell = (math.floor(prop["position"][0] / self.CELL), math.floor(prop["position"][2] / self.CELL))
                 groups.update((cell, material, detail) for material in ([prop["material"]] if prop.get("material") else materials))
             self.assertLessEqual(len(groups), 25, f"{name}: a cell border of the merged geometry runs through the site")
+            total += len(groups)
+        self.assertLessEqual(total, 142)
 
     def test_small_stones_are_light(self):
         total = 0
@@ -398,11 +403,11 @@ class CostTest(unittest.TestCase):
                 _, radius, triangles = self.mesh(prop["mesh"])
                 total += triangles
                 if radius * max(prop["scale"]) < 3.0:
-                    self.assertLessEqual(triangles, 600, f"{wall}: {prop['name']} is small but has {triangles} triangles")
-        self.assertLess(total, 600_000)
+                    self.assertLessEqual(triangles, 300, f"{wall}: {prop['name']} is small but has {triangles} triangles")
+        self.assertLess(total, 300_000)
 
     def test_light_stones_collide_like_the_full_ones(self):
-        light = sorted((CLIENT / "Models" / "HollowChoir").glob("*/*_L[12].hmsh"))
+        light = sorted((CLIENT / "Models" / "HollowChoir").glob("*/*_L[1-4].hmsh"))
         self.assertTrue(light)
         for path in light:
             full = CLIENT / "Models" / "Dreamscape" / path.parent.name / f"{path.stem[:-3]}.hmsh"
