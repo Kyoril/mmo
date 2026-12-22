@@ -9,6 +9,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 
 namespace mmo
 {
@@ -37,6 +38,11 @@ namespace mmo
 
 		/// Per-frame update driven by WorldState::OnIdle.
 		void Update(float elapsed, Camera& camera);
+
+		/// Gets the top edge (in ui units) of the nameplate currently shown for a unit, as of the
+		/// last Update.
+		/// @returns nullopt if the unit has no nameplate or it is not visible.
+		[[nodiscard]] std::optional<float> GetVisiblePlateTop(ObjectGuid unitGuid) const;
 
 		/// Releases all plate frames and the container layer. Must be called before the
 		/// frame tree is torn down (world leave / UI reload) so the shared_ptrs don't

@@ -149,6 +149,17 @@ namespace mmo
 		}
 	}
 
+	std::optional<float> NameplateManager::GetVisiblePlateTop(const ObjectGuid unitGuid) const
+	{
+		const auto it = m_nameplates.find(unitGuid);
+		if (it == m_nameplates.end() || !it->second->IsVisible())
+		{
+			return std::nullopt;
+		}
+
+		return it->second->GetPosition().y;
+	}
+
 	void NameplateManager::Clear()
 	{
 		m_nameplates.clear();

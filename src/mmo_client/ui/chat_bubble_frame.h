@@ -6,6 +6,8 @@
 #include "frame_ui/frame.h"
 #include "game/chat_type.h"
 
+#include <optional>
+
 namespace mmo
 {
 	class Camera;
@@ -36,7 +38,10 @@ namespace mmo
 		/// This is driven manually by WorldState rather than the frame tree's Update so that
 		/// the bubble keeps reacting even while it is temporarily hidden (e.g. off screen or
 		/// behind the camera).
-		void Animate(float elapsed);
+		/// @param elapsed Seconds since the last call.
+		/// @param nameplateTop Top edge (in ui units) of the speaker's nameplate, which the bubble
+		///        moves above, or nullopt if the speaker shows none.
+		void Animate(float elapsed, std::optional<float> nameplateTop);
 
 	protected:
 		void OnTextChanged() override;
