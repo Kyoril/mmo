@@ -170,6 +170,12 @@ namespace mmo
 			/// @brief Recomputes zones (bounds, label positions, cell counts) from the cell grid.
 			void RebuildZones();
 
+			/// @brief Drops the zoneless pages at the rim of the map: placeholder terrain out in the open sea,
+			///        which would show up as squares of dry land. Shrinks the page rectangle to what is left.
+			/// @details A page goes when none of its cells has a zone and it touches the outside, even at a
+			///	         corner, directly or through other such pages. Zoneless pages surrounded by zones are unpainted land and stay.
+			void RemoveOpenSeaPages();
+
 			/// @brief Replaces every cell's zone by @p remap(zone), e.g. to merge sub zones into their parents.
 			template <typename Remap>
 			void RemapCells(const Remap& remap)
@@ -225,6 +231,53 @@ namespace mmo
 		/// @brief Keeps a view's zoom and centre usable for a map: zoom between the closest zoom and
 		///        the zoom that fits the whole map, and the centre within the map (with some slack).
 		void ClampView(View& view, const WorldRect& mapBounds, double minUnitsPerPixel);
+
+		/// @brief A circular area to show on the map, such as a quest's objective area.
+		struct MapCircle
+		{
+			double x = 0.0;
+			double z = 0.0;
+			double radius = 0.0;
+		};
+
+		/// @brief World height (in metres) the local view shows around a player without a quest area nearby.
+		constexpr double LocalViewHeight = 1000.0;
+
+		/// @brief The local view never shows less than this height, however close the quest area is.
+		constexpr double MinLocalViewHeight = 600.0;
+
+		/// @brief A quest area is only framed if the view does not have to show more than this height for it.
+		constexpr double MaxLocalViewHeight = 3000.0;
+
+		/// @brief The view "find me" shows: the player's surroundings, with the closest quest area in full.
+		/// @details Zoom is chosen by the world height shown, so it looks the same on every resolution. Further
+		///	         areas join as long as the view stays local. Without an area in reach it centres the player.
+		/// @param view The current view; only its size is used.
+		/// @param playerX, playerZ The player's world position.
+		/// @param areas Areas on the player's map, in any order.
+		[[nodiscard]] View GetLocalView(const View& view, double playerX, double playerZ, const std::vector<MapCircle>& areas);
+
+		/// @brief A rectangle in screen pixels.
+		struct ScreenRect
+		{
+			double left = 0.0;
+			double top = 0.0;
+			double right = 0.0;
+			double bottom = 0.0;
+
+			[[nodiscard]] bool Overlaps(const ScreenRect& other) const
+			{
+				return left < other.right && other.left < right && top < other.bottom && other.top < bottom;
+			}
+		};
+
+		/// @brief Finds the smallest vertical shift that keeps a label clear of the markers on the map.
+		/// @param label The label where it wants to be.
+		/// @param markers Rectangles a label must not cover (it moves above or below them).
+		/// @param labels Labels already placed. They are more important: the label is dropped rather than overlap.
+		/// @param viewHeight Height of the view; the label stays inside.
+		/// @return The shift in pixels (0 if nothing is in the way), or nothing if there is no room.
+		[[nodiscard]] std::optional<double> FindLabelShift(const ScreenRect& label, const std::vector<ScreenRect>& markers, const std::vector<ScreenRect>& labels, double viewHeight);
 
 		/// @brief The closest zoom the world map allows (world units per screen pixel).
 		constexpr double MinUnitsPerPixel = 0.2;

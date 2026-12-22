@@ -48,6 +48,20 @@ namespace mmo
 			}
 
 			ImGui::TextDisabled("The name is only shown in the editor.");
+
+			int maxLevel = static_cast<int>(currentEntry.max_level());
+			if (ImGui::InputInt("Starter tip up to level", &maxLevel))
+			{
+				if (maxLevel > 0)
+				{
+					currentEntry.set_max_level(static_cast<uint32>(maxLevel));
+				}
+				else
+				{
+					currentEntry.clear_max_level();
+				}
+			}
+			ImGui::TextDisabled("Shown instead of the general tips when a character of at most this level enters the world. 0 = general tip.");
 		}
 
 		const ImVec2 textBoxSize(-FLT_MIN, ImGui::GetTextLineHeight() * 4.0f);

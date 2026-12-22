@@ -14,7 +14,7 @@ minimap tiles. The design follows the WoW addon OpenMap.
 | Left click | Glide into the zone under the cursor, then its sub zone, then closer |
 | Right click | Glide out to the zone, then to the whole map |
 | `+` / `-` buttons | Zoom about the centre |
-| Find Me / Whole Map | Centre on the player / fit the whole map |
+| Find Me / Whole Map | Local view around the player / fit the whole map |
 | `Escape`, `M` | Close |
 
 `Shift-M` now toggles the minimap; it used to be `M`.
@@ -37,6 +37,15 @@ it when it finishes (the editor's Generate Minimaps button and `--bake-minimaps`
 minimaps first, or the art has holes where minimap tiles are missing. Pages that have terrain
 but no minimap tile are drawn as open sea.
 
+Two steps keep page edges from showing up as squares in the art:
+
+- Pages which are nothing but open sea are left out (`WorldMapInfo::RemoveOpenSeaPages`), and the
+  water fades into the plain sea colour towards them, so the coast has no stepped outline.
+- The minimap bake divides the terrain by the vertex shading a whole page was filled with
+  (`minimap_shading::BaseShade`). The starting area was authored on a grey fill and used to be a
+  dark block on the map. Shading painted on top of the fill is kept, and the world itself is
+  not changed.
+
 Zones come from the pages' `.tile` files. The bake reads them with `terrain_io`, which rejects
 legacy v1 pages. Re-save such pages in the editor, or their tiles have no zone on the map.
 
@@ -52,9 +61,15 @@ A map without a `WorldMap.wmap` shows "There is no map of this place."
   are drawn into the texture with the `WorldMapTitleFont`, `WorldMapZoneFont` and
   `WorldMapSubZoneFont` font maps (`WorldMap.xml`). The most important labels are placed first,
   and a label that would overlap one already placed is skipped.
+- **Local view:** when the map opens, and on Find Me, it frames the player together with the
+  nearest quest area (`world_map::GetLocalView`), between 600 m and 3 km of height. A zoom the
+  player chose (wheel, buttons, clicks, Whole Map) is kept when the map is reopened, until Find Me
+  or a change of map.
+- Labels keep clear of the player arrow and the quest areas (`world_map::FindLabelShift`): a label
+  is shifted when there is room next to them and skipped otherwise.
 - `WorldMapFrame` is the `WorldMap` frame type: it forwards mouse input and shows the texture.
 - UI: `data/client/Interface/GameUI/WorldMap.xml` / `.lua`. Lua API: `WorldMapHasMap`,
-  `WorldMapGetMapName`, `WorldMapGetHoverInfo`, `WorldMapGetPlayerInfo`, `WorldMapCenterOnPlayer`,
+  `WorldMapGetMapName`, `WorldMapGetHoverInfo`, `WorldMapGetPlayerInfo`, `WorldMapOnOpened`, `WorldMapCenterOnPlayer`,
   `WorldMapShowWholeMap`, `WorldMapZoomIn` and `WorldMapZoomOut`.
 - Coordinates in the footer are percent of the root zone's bounding box, as players quote them.
 
