@@ -589,7 +589,8 @@ namespace mmo
 
 	void PlayerController::Jump()
 	{
-		if (!m_controlledUnit || m_inputLocked)
+		// Between two shards nobody would hear of the jump or the glider.
+		if (!m_controlledUnit || m_inputLocked || m_connector.IsChangingShard())
 		{
 			return;
 		}

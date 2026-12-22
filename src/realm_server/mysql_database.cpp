@@ -3213,6 +3213,91 @@ namespace mmo
 		});
 	}
 
+	std::optional<TutorialAccountData> MySQLDatabase::LoadTutorial(const uint64 accountId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		TutorialAccountData result;
+
+		mysql::Select accountSelect(m_connection, std::format(
+			"SELECT `enabled` FROM `account_tutorial` WHERE `account_id` = {0};"
+			, accountId
+		));
+		if (!accountSelect.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+
+		if (const mysql::Row row(accountSelect); row)
+		{
+			uint32 enabled = 1;
+			row.GetField(0, enabled);
+			result.enabled = enabled != 0;
+		}
+
+		mysql::Select lessonSelect(m_connection, std::format(
+			"SELECT `lesson_id` FROM `account_tutorial_lessons` WHERE `account_id` = {0} ORDER BY `lesson_id`;"
+			, accountId
+		));
+		if (!lessonSelect.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+
+		for (mysql::Row row(lessonSelect); row; row = mysql::Row::Next(lessonSelect))
+		{
+			uint32 lessonId = 0;
+			row.GetField(0, lessonId);
+			result.completedLessons.push_back(static_cast<uint16>(lessonId));
+		}
+
+		return result;
+	}
+
+	void MySQLDatabase::SetTutorialEnabled(const uint64 accountId, const bool enabled)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		if (!m_connection.Execute(std::format(
+			"INSERT INTO `account_tutorial` (`account_id`, `enabled`) VALUES ({0}, {1}) ON DUPLICATE KEY UPDATE `enabled` = {1};"
+			, accountId
+			, enabled ? 1 : 0
+		)))
+		{
+			PrintDatabaseError();
+			throw mysql::Exception(m_connection.GetErrorMessage());
+		}
+	}
+
+	void MySQLDatabase::AddTutorialLesson(const uint64 accountId, const uint16 lessonId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		if (!m_connection.Execute(std::format(
+			"INSERT IGNORE INTO `account_tutorial_lessons` (`account_id`, `lesson_id`) VALUES ({0}, {1});"
+			, accountId
+			, lessonId
+		)))
+		{
+			PrintDatabaseError();
+			throw mysql::Exception(m_connection.GetErrorMessage());
+		}
+	}
+
+	void MySQLDatabase::ResetTutorial(const uint64 accountId)
+	{
+		ExecuteTransactionWithLockRetry("reset tutorial", accountId, {
+			std::format(
+				"DELETE FROM `account_tutorial_lessons` WHERE `account_id` = {0};"
+				, accountId),
+			std::format(
+				"INSERT INTO `account_tutorial` (`account_id`, `enabled`) VALUES ({0}, 1) ON DUPLICATE KEY UPDATE `enabled` = 1;"
+				, accountId),
+		});
+	}
+
 	void MySQLDatabase::PrintDatabaseError()
 	{
 		ELOG("Realm database error: " << m_connection.GetErrorCode() << " - " << m_connection.GetErrorMessage());

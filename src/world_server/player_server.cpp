@@ -119,6 +119,11 @@ namespace mmo
 
 		[[nodiscard]] bool IsProven() const { return m_characterGuid != 0; }
 		[[nodiscard]] bool IsLeaving() const { return m_isLeaving; }
+		[[nodiscard]] bool IsWaiting() const { return m_isWaiting; }
+		[[nodiscard]] uint64 GetTicketId() const { return m_ticketId; }
+
+		/// The character is on this node now.
+		void Activate() { m_isWaiting = false; }
 		[[nodiscard]] uint64 GetCharacterGuid() const { return m_characterGuid; }
 		[[nodiscard]] const asio::ip::address& GetAddress() const { return m_address; }
 
@@ -160,6 +165,12 @@ namespace mmo
 				return PacketParseResult::Pass;
 			}
 
+			if (m_isWaiting)
+			{
+				WLOG("The client of character " << log_hex_digit(m_characterGuid) << " sends packets before its character is here, disconnecting it");
+				return PacketParseResult::Disconnect;
+			}
+
 			if (!game::IsAllowedOnNode(opCode, m_gmLevel))
 			{
 				const game::ClientOpcodeInfo* info = game::GetClientOpcodeInfo(opCode);
@@ -190,7 +201,7 @@ namespace mmo
 			}
 
 			const std::optional<IPlayerServerHost::TicketInfo> ticket = m_server->m_host.FindTicket(ticketId);
-			if (!ticket || !game::ConstantTimeEquals(proof, game::ComputeClientProof(ticket->key, m_nodeNonce, clientNonce)))
+			if (!ticket || m_server->m_waiting.contains(ticketId) || !game::ConstantTimeEquals(proof, game::ComputeClientProof(ticket->key, m_nodeNonce, clientNonce)))
 			{
 				WLOG("A client from " << m_address << " could not prove that it holds a valid ticket");
 				return PacketParseResult::Disconnect;
@@ -212,6 +223,15 @@ namespace mmo
 			m_ticks = 0;
 			m_gmLevel = ticket->gmLevel;
 			m_characterGuid = ticket->characterGuid;
+			m_ticketId = ticketId;
+			if (ticket->isReservation)
+			{
+				m_isWaiting = true;
+				m_server->m_waiting[ticketId] = shared_from_this();
+				m_server->m_host.OnWaitingClientReady(m_characterGuid, ticketId);
+				return PacketParseResult::Pass;
+			}
+
 			m_server->m_byCharacter[m_characterGuid] = shared_from_this();
 			m_server->m_host.OnClientReady(m_characterGuid);
 			return PacketParseResult::Pass;
@@ -227,7 +247,11 @@ namespace mmo
 			}
 
 			server->Forget(strongThis);
-			if (IsProven() && !m_isLeaving)
+			if (m_isWaiting)
+			{
+				server->m_host.OnWaitingClientLost(m_characterGuid, m_ticketId);
+			}
+			else if (IsProven() && !m_isLeaving)
 			{
 				server->m_host.OnClientLost(m_characterGuid, reason);
 			}
@@ -240,7 +264,11 @@ namespace mmo
 		PacketBudget m_budget;
 		game::NodeNonce m_nodeNonce {};
 		uint64 m_characterGuid { 0 };
+		uint64 m_ticketId { 0 };
 		uint8 m_gmLevel { 0 };
+
+		/// The character is not on this node yet.
+		bool m_isWaiting { false };
 
 		/// Ticks since the connection began, the last packet arrived or the farewell was sent.
 		uint32 m_ticks { 0 };
@@ -294,6 +322,7 @@ namespace mmo
 		m_tickTimer.cancel(error);
 
 		m_byCharacter.clear();
+		m_waiting.clear();
 		for (const std::shared_ptr<Session>& session : std::exchange(m_sessions, {}))
 		{
 			session->Drop();
@@ -318,6 +347,31 @@ namespace mmo
 		if (const auto node = m_byCharacter.extract(characterGuid))
 		{
 			node.mapped()->Farewell();
+		}
+	}
+
+	bool PlayerServer::Activate(const uint64 characterGuid, const uint64 ticketId)
+	{
+		const auto it = m_waiting.find(ticketId);
+		if (it == m_waiting.end() || it->second->GetCharacterGuid() != characterGuid)
+		{
+			return false;
+		}
+
+		const std::shared_ptr<Session> session = it->second;
+		m_waiting.erase(it);
+		session->Activate();
+		m_byCharacter[characterGuid] = session;
+		return true;
+	}
+
+	void PlayerServer::DropWaiting(const uint64 ticketId)
+	{
+		if (const auto it = m_waiting.find(ticketId); it != m_waiting.end())
+		{
+			const std::shared_ptr<Session> session = it->second;
+			Forget(session);
+			session->Drop();
 		}
 	}
 
@@ -382,7 +436,11 @@ namespace mmo
 				const bool isPlaying = session->IsProven() && !session->IsLeaving();
 				Forget(session);
 				session->Drop();
-				if (isPlaying)
+				if (session->IsWaiting())
+				{
+					m_host.OnWaitingClientLost(session->GetCharacterGuid(), session->GetTicketId());
+				}
+				else if (isPlaying)
 				{
 					WLOG("Heard nothing from the client of character " << log_hex_digit(session->GetCharacterGuid()) << " for too long");
 					m_host.OnClientLost(session->GetCharacterGuid(), ClientLossReason::ConnectionLost);
@@ -398,6 +456,10 @@ namespace mmo
 		if (const auto it = m_byCharacter.find(session->GetCharacterGuid()); it != m_byCharacter.end() && it->second == session)
 		{
 			m_byCharacter.erase(it);
+		}
+		if (const auto it = m_waiting.find(session->GetTicketId()); it != m_waiting.end() && it->second == session)
+		{
+			m_waiting.erase(it);
 		}
 	}
 }

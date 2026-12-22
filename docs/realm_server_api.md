@@ -176,6 +176,21 @@ Stops a shard from attracting players. It closes as soon as it is empty.
 - `200 OK`: The shard is draining
 - `404 Not Found`: `UNKNOWN_SHARD`
 
+### Subsystems
+
+#### POST /subsystem
+
+Switches a feature on or off for the whole realm while everything runs.
+
+**Request Parameters:**
+- `name` (required): The subsystem, for example `BUG_REPORT` or `SEAMLESS_SHARDS` (changing shards without a loading
+  screen). The names are in `src/shared/game/subsystem.h`
+- `enabled` (required): `1` or `0`
+
+**Response Status Codes:**
+- `200 OK`: The subsystem was switched
+- `400 Bad Request`: `MISSING_PARAMETER` or an unknown name
+
 ### Server Control
 
 #### GET /shutdown

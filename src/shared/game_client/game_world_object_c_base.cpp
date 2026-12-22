@@ -174,11 +174,19 @@ namespace mmo
 		return (dynamicFlags & dynamic_world_object_flags::Interactable) != 0;
 	}
 
+	String GameWorldObjectC::MakeSceneName(const String& prefix) const
+	{
+		// Besides the guid it carries a counter: an object that fades out still owns its scene objects
+		// when another shard shows the same guid, and scene names must be unique.
+		static uint64 s_counter = 0;
+		return prefix + std::to_string(GetGuid()) + "_" + std::to_string(s_counter++);
+	}
+
 	void GameWorldObjectC::SetupSceneObjects()
 	{
 		GameObjectC::SetupSceneObjects();
 
-		m_entity = m_scene.CreateEntity(std::to_string(GetGuid()), "Models/Cube/Cube.hmsh");
+		m_entity = m_scene.CreateEntity(MakeSceneName(""), "Models/Cube/Cube.hmsh");
 		m_entity->SetUserObject(this);
 		m_entity->SetQueryFlags(0x00000002);
 		m_entityOffsetNode->AttachObject(*m_entity);
@@ -204,7 +212,7 @@ namespace mmo
 		// Update or create entity
 		if (!m_entity)
 		{
-			m_entity = m_scene.CreateEntity(std::to_string(GetGuid()), meshFile);
+			m_entity = m_scene.CreateEntity(MakeSceneName(""), meshFile);
 			m_entity->SetUserObject(this);
 			m_entity->SetQueryFlags(0x00000002);
 			m_entityOffsetNode->AttachObject(*m_entity);
@@ -405,7 +413,7 @@ namespace mmo
 				return;
 			}
 
-			const String emitterName = "Spark_WO_" + std::to_string(GetGuid());
+			const String emitterName = MakeSceneName("Spark_WO_");
 			m_sparkEmitter = m_scene.CreateParticleEmitter(emitterName);
 			if (!m_sparkEmitter)
 			{

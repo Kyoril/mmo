@@ -59,6 +59,20 @@ namespace
 		{
 			lost.emplace_back(characterGuid, reason);
 		}
+
+		using Waiting = std::pair<uint64, uint64>;
+		std::vector<Waiting> waiting;
+		std::vector<Waiting> waitingLost;
+
+		void OnWaitingClientReady(const uint64 characterGuid, const uint64 ticketId) override
+		{
+			waiting.emplace_back(characterGuid, ticketId);
+		}
+
+		void OnWaitingClientLost(const uint64 characterGuid, const uint64 ticketId) override
+		{
+			waitingLost.emplace_back(characterGuid, ticketId);
+		}
 	};
 
 	/// A client that does what the test tells it.
@@ -197,6 +211,18 @@ namespace
 			AddTicket(characterGuid, characterGuid, gmLevel);
 			std::unique_ptr<TestClient> client = Connect(characterGuid);
 			REQUIRE(Pump([&client]() { return client->isReady; }));
+			return client;
+		}
+
+		/// Connects a client ahead of its character.
+		std::unique_ptr<TestClient> Reserve(const uint64 ticketId, const uint64 characterGuid)
+		{
+			AddTicket(ticketId, characterGuid);
+			host.tickets[ticketId].isReservation = true;
+			std::unique_ptr<TestClient> client = Connect(ticketId);
+			REQUIRE(Pump([&client]() { return client->isReady; }));
+			REQUIRE_FALSE(host.waiting.empty());
+			REQUIRE(host.waiting.back() == TestHost::Waiting(characterGuid, ticketId));
 			return client;
 		}
 
@@ -544,4 +570,86 @@ TEST_CASE("Random and cut-off input ends connections only", "[player_server]")
 	player->Send(game::client_realm_packet::MoveStop);
 	CHECK(f.Pump([&f]() { return f.host.packets.size() == 1; }));
 	CHECK(f.host.ready == std::vector<uint64>{ 7 });
+}
+
+TEST_CASE("A waiting client does not disturb the character that still plays on this node", "[player_server][shard_change]")
+{
+	Fixture f;
+	const auto playing = f.Enter(7);
+	const auto waiting = f.Reserve(100, 7);
+	CHECK(f.host.ready == std::vector<uint64>{ 7 });
+
+	f.SendToClient(7, game::realm_client_packet::SpellGo);
+	playing->Send(game::client_realm_packet::MoveHeartBeat);
+	waiting->Send(game::client_realm_packet::KeepAlive);
+	REQUIRE(f.Pump([&]() { return playing->received.size() == 1 && f.host.packets.size() == 1; }));
+	f.Wait(Milliseconds(30));
+	CHECK(waiting->received.empty());
+	CHECK_FALSE(waiting->isLost);
+
+	// The change: the old connection ends, the waiting one takes over.
+	f.server.Farewell(7);
+	REQUIRE(f.server.Activate(7, 100));
+	f.SendToClient(7, game::realm_client_packet::UpdateObject);
+	waiting->Send(game::client_realm_packet::MoveStop);
+	REQUIRE(f.Pump([&]() { return waiting->received.size() == 1 && f.host.packets.size() == 2 && playing->isLost; }));
+	CHECK(waiting->received[0] == game::realm_client_packet::UpdateObject);
+	CHECK(f.host.lost.empty());
+	CHECK(f.host.waitingLost.empty());
+
+	// From now on it is a connection like any other.
+	waiting->connection->Abort();
+	REQUIRE(f.Pump([&f]() { return !f.host.lost.empty(); }));
+	CHECK(f.host.waitingLost.empty());
+	CHECK_FALSE(f.server.IsConnected(7));
+}
+
+TEST_CASE("A waiting client may send nothing but keepalives", "[player_server][shard_change]")
+{
+	Fixture f;
+	const auto waiting = f.Reserve(100, 7);
+	waiting->Send(game::client_realm_packet::MoveHeartBeat);
+	REQUIRE(f.Pump([&]() { return waiting->isLost && !f.host.waitingLost.empty(); }));
+	CHECK(f.host.waitingLost == std::vector<TestHost::Waiting>{ { 7, 100 } });
+	CHECK(f.host.packets.empty());
+	CHECK(f.host.lost.empty());
+	CHECK_FALSE(f.server.Activate(7, 100));
+}
+
+TEST_CASE("Only the client with the right ticket is activated", "[player_server][shard_change]")
+{
+	Fixture f;
+	const auto waiting = f.Reserve(100, 7);
+	CHECK_FALSE(f.server.Activate(7, 101));
+	CHECK_FALSE(f.server.Activate(8, 100));
+	CHECK_FALSE(f.server.IsConnected(7));
+
+	// The same ticket is good for one connection.
+	const auto second = f.Connect(100);
+	REQUIRE(f.Pump([&second]() { return second->isLost; }));
+	CHECK(f.host.waiting.size() == 1);
+	CHECK(f.server.Activate(7, 100));
+	CHECK(f.server.IsConnected(7));
+	CHECK_FALSE(f.server.Activate(7, 100));
+}
+
+TEST_CASE("Dropping a waiting client is not reported", "[player_server][shard_change]")
+{
+	Fixture f;
+	const auto playing = f.Enter(7);
+	const auto waiting = f.Reserve(100, 7);
+	f.server.DropWaiting(100);
+	REQUIRE(f.Pump([&waiting]() { return waiting->isLost; }));
+	f.Wait(Milliseconds(30));
+	CHECK(f.host.waitingLost.empty());
+	CHECK_FALSE(playing->isLost);
+	CHECK(f.server.IsConnected(7));
+}
+
+TEST_CASE("A waiting client that falls silent is given up", "[player_server][shard_change]")
+{
+	Fixture f(FastLimits());
+	const auto waiting = f.Reserve(100, 7);
+	REQUIRE(f.Pump([&f]() { return !f.host.waitingLost.empty(); }));
+	CHECK(f.host.lost.empty());
 }

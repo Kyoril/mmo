@@ -3,6 +3,7 @@
 #include "base/typedefs.h"
 
 #include <memory>
+#include <vector>
 
 #include "game_client/game_object_c.h"
 #include "game_client/game_player_c.h"
@@ -69,6 +70,11 @@ namespace mmo
 		static void RemoveAllObjects();
 
 		static void SetActivePlayer(uint64 guid);
+
+		/// Removes everything except the active player from the world, as it changes to another shard. Units
+		/// that play their despawn effect finish it.
+		/// @return The removed objects.
+		static std::vector<std::shared_ptr<GameObjectC>> RemoveSurroundings();
 
 		static uint64 GetActivePlayerGuid();
 

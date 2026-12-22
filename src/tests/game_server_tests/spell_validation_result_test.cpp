@@ -146,3 +146,37 @@ TEST_CASE_METHOD(CastResultFixture, "A cast that passes validation still reports
 
 	CHECK(result == spell_cast_result::CastOkay);
 }
+
+TEST_CASE_METHOD(CastResultFixture, "A unit casts only until its cast is over", "[spell][cast_result]")
+{
+	auto caster = Spawn(*casterEntry, Vector3(0.0f, 0.0f, 0.0f));
+	auto victim = Spawn(*victimEntry, Vector3(5.0f, 0.0f, 0.0f));
+	CHECK_FALSE(caster->IsCasting());
+
+	SpellTargetMap targetMap;
+	targetMap.SetTargetMap(spell_cast_target_flags::Unit);
+	targetMap.SetUnitTarget(victim->GetGuid());
+
+	SECTION("an instant cast")
+	{
+		REQUIRE(caster->CastSpell(targetMap, *bolt, 0, false, 0, true) == spell_cast_result::CastOkay);
+		CHECK_FALSE(caster->IsCasting());
+	}
+
+	SECTION("a cast that takes time")
+	{
+		REQUIRE(caster->CastSpell(targetMap, *bolt, 50, false, 0, true) == spell_cast_result::CastOkay);
+		CHECK(caster->IsCasting());
+
+		io.restart();
+		io.run_for(std::chrono::milliseconds(200));
+		CHECK_FALSE(caster->IsCasting());
+	}
+
+	SECTION("a refused cast")
+	{
+		victim->Relocate(Vector3(30.0f, 0.0f, 0.0f), Radian(0.0f));
+		REQUIRE(caster->CastSpell(targetMap, *bolt, 0, false, 0, true) == spell_cast_result::FailedOutOfRange);
+		CHECK_FALSE(caster->IsCasting());
+	}
+}

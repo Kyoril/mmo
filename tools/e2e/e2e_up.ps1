@@ -4,7 +4,7 @@
 # with throwaway databases, ready for e2e_client scenario runs.
 #
 # Usage:
-#   powershell -File tools/e2e/e2e_up.ps1 [-BuildConfig Debug|RelWithDebInfo|Release] [-HostedMaps "0,1"] [-Shards] [-Proxied]
+#   powershell -File tools/e2e/e2e_up.ps1 [-BuildConfig Debug|RelWithDebInfo|Release] [-HostedMaps "0,1"] [-Shards [-AllDirect | -OneNode]] [-Proxied]
 #
 # Requirements:
 #   - Servers built with -DMMO_WITH_DEV_COMMANDS=ON (GM cheat commands)
@@ -24,7 +24,12 @@ param(
 	[switch]$Shards,
 	# Players reach the world node through the realm instead of connecting to it. For scenarios with the
 	# header "-- e2e-stack: proxied".
-	[switch]$Proxied
+	[switch]$Proxied,
+	# With -Shards: players connect to both nodes themselves, and a shard takes five players. For
+	# scenarios with the header "-- e2e-stack: direct".
+	[switch]$AllDirect,
+	# With -Shards: one node runs all shards. For scenarios with the header "-- e2e-stack: onenode".
+	[switch]$OneNode
 )
 
 $ErrorActionPreference = "Stop"
@@ -94,14 +99,17 @@ $shardCfg = ""
 if ($Shards)
 {
 	# Players connect to the first node themselves and reach the second one through the realm.
-	$worldNodes += @{ Key = "world2"; Name = $s.World2Name; Password = $s.World2Password; WebPort = $s.World2WebPort; WebSslPort = $s.World2WebSslPort; PlayerPort = $s.World2PlayerPort; IsDirect = $false }
+	if (-not $OneNode)
+	{
+		$worldNodes += @{ Key = "world2"; Name = $s.World2Name; Password = $s.World2Password; WebPort = $s.World2WebPort; WebSslPort = $s.World2WebSslPort; PlayerPort = $s.World2PlayerPort; IsDirect = [bool]$AllDirect }
+	}
 	$shardCfg = @"
 
 shards =
 (
 	maxPerMap = 2
 	softLimit = 1
-	hardLimit = 2
+	hardLimit = $(if ($AllDirect -or $OneNode) { 5 } else { 2 })
 )
 "@
 }

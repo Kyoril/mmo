@@ -28,8 +28,9 @@ namespace mmo
 		/// Orders a node to close a shard, which it refuses while players are inside.
 		virtual void CloseShard(NodeId node, InstanceId id) = 0;
 
-		/// Asks a node to send a character to another shard as soon as that does not disturb it.
-		virtual void RequestMove(NodeId node, uint64 characterGuid, InstanceId target) = 0;
+		/// Asks a node to send a character to another shard as soon as that does not disturb it. If it
+		/// cannot, OnMoveFailed or OnMoveGivenUp follows.
+		virtual void RequestMove(NodeId node, uint64 characterGuid, InstanceId target, NodeId targetNode) = 0;
 
 		/// Takes RequestMove back.
 		virtual void CancelMove(NodeId node, uint64 characterGuid) = 0;
@@ -90,6 +91,13 @@ namespace mmo
 		/// The shortest time between two rounds of queue position updates.
 		static constexpr GameTime PositionUpdateInterval = constants::OneSecond * 3;
 
+		/// How long a move that failed is not tried again.
+		static constexpr GameTime MoveRetryTime = constants::OneSecond * 30;
+
+		/// The same from the MaxMoveFailures-th failure in a row on.
+		static constexpr GameTime MovePauseTime = constants::OneMinute * 5;
+		static constexpr uint32 MaxMoveFailures = 3;
+
 	public:
 		explicit ShardService(const ShardLimits& limits, IShardNodeLink& link, RelationLookup relation, std::function<GameTime()> now);
 
@@ -106,6 +114,22 @@ namespace mmo
 		/// Places a game master in a given shard, whatever the rules and limits say.
 		/// @returns false if the shard does not exist or is not open yet.
 		bool PlaceInto(uint64 characterGuid, InstanceId shard, LocaleIndex locale);
+
+		/// Holds a place for a game master who is sent to a given shard, whatever the rules and limits
+		/// say. The caller tells the node. Its group has no say until the move ends.
+		/// @returns false if the shard does not exist, is not open yet, or the character is in it.
+		bool OrderMove(uint64 characterGuid, InstanceId shard);
+
+		/// Whether the character is being sent somewhere by OrderMove.
+		[[nodiscard]] bool IsMoveOrdered(uint64 characterGuid) const;
+
+		/// A character could not be sent to its new shard and stays where it is. A group tries again
+		/// later, an ordered move ends.
+		void OnMoveFailed(uint64 characterGuid);
+
+		/// A character was ready to go, but not for long enough. A group tries again at once, an
+		/// ordered move ends.
+		void OnMoveGivenUp(uint64 characterGuid);
 
 		/// Chooses the world node for a character that enters a dungeon.
 		/// @param existingNode The node that runs the character's instance already, if there is one.
@@ -193,12 +217,21 @@ namespace mmo
 			std::vector<uint64> members;
 		};
 
-		/// A character on its way to its group.
+		/// A character on its way to another shard.
 		struct Move
 		{
 			/// The node the character is on.
 			NodeId node = 0;
 			InstanceId target;
+
+			/// Whether OrderMove began it, and not the group.
+			bool isOrdered = false;
+
+			/// How often it failed in a row.
+			uint32 failures = 0;
+
+			/// When to ask the node again, 0 if it was asked.
+			GameTime retryAt = 0;
 		};
 
 	private:
@@ -237,6 +270,12 @@ namespace mmo
 
 		void CancelMove(uint64 characterGuid);
 
+		/// Cancels the move of a character to its group, but not an ordered one.
+		void CancelGroupMove(uint64 characterGuid);
+
+		/// Asks the node of a character to send it to its group.
+		void RequestMove(uint64 characterGuid, Move& move);
+
 		/// Gives free places to group members on their way first, then to those who wait longest.
 		void ServeQueue();
 
@@ -259,7 +298,7 @@ namespace mmo
 
 		std::map<uint64, Group> m_groups;
 
-		/// Who was asked to go to the shard of its group. A place is held there.
+		/// Who is on the way to another shard. A place is held there.
 		std::map<uint64, Move> m_moves;
 
 		/// Characters that are in the world and not between two places.

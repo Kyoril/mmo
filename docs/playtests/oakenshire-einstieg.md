@@ -49,6 +49,8 @@ Lokaler Debug-Client, 1920 × 1080, enUS, vorhandene Audioeinstellungen. Ein Dur
 
 ### [ ] OAK-05 · Die erste Ladehilfe auf den Einstieg abstimmen
 
+**Stand** · Den Einstieg erklärt jetzt das [Tutorial](../tutorial.md): Gehen, Haldor ansprechen, Suchkreis, Kampf je Klasse, Beute, Rückweg, mit den tatsächlich belegten Tasten. Ladetipps richten sich inzwischen nach der Stufe des Charakters. Offen bleibt die Abnahme mit jeder Startklasse.
+
 **Beobachtung** · Der erste Ladetipp der allein startenden Kriegerin erklärte F1 bis F5 und sprach ausdrücklich Heiler an. Direkt danach waren Rechtsklick auf Haldor und das Lesen des Suchkreises relevant.
 
 **Änderung** · Beim ersten Welteintritt einen passenden Tipp ausspielen, etwa zum gelben Ausrufezeichen und Rechtsklick. Gruppenhinweise für spätere Ladevorgänge behalten.

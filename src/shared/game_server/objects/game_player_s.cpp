@@ -227,8 +227,18 @@ namespace mmo
 	{
 		const float maxVigor = ComputeMaxVigor();
 		m_vigor.SetMax(GetAsyncTimeMs(), maxVigor);
+		ApplyVigorOnSpawn();
 		Set<float>(object_fields::MaxVigor, maxVigor);
 		OnVigorTransition();
+	}
+
+	void GamePlayerS::ApplyVigorOnSpawn()
+	{
+		if (m_vigorOnSpawn && m_vigor.GetMax() > 0.0f)
+		{
+			m_vigor.SetCurrent(GetAsyncTimeMs(), *m_vigorOnSpawn);
+			m_vigorOnSpawn.reset();
+		}
 	}
 
 	void GamePlayerS::ResetVigor()
@@ -237,6 +247,7 @@ namespace mmo
 		m_vigorExhaustedSignalled = false;
 		m_vigor.Reset(now, ComputeMaxVigor());
 		m_vigor.SetInCombat(now, IsInCombat());
+		ApplyVigorOnSpawn();
 		Set<float>(object_fields::MaxVigor, m_vigor.GetMax());
 		OnVigorTransition();
 	}

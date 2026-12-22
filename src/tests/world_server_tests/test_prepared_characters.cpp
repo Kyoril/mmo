@@ -27,8 +27,8 @@ TEST_CASE("A ticket is valid for one character, for a while and once", "[prepare
 	characters.Add(7, MakeTicket(100), [&spawned]() { ++spawned; }, 5000);
 
 	CHECK(characters.FindByTicket(100, 5000) == 7);
-	CHECK(characters.FindByTicket(100, 14999) == 7);
-	CHECK_FALSE(characters.FindByTicket(100, 15000));
+	CHECK(characters.FindByTicket(100, 64999) == 7);
+	CHECK_FALSE(characters.FindByTicket(100, 65000));
 	CHECK_FALSE(characters.FindByTicket(101, 5000));
 	REQUIRE(characters.GetTicket(7));
 	CHECK(characters.GetTicket(7)->key == MakeTicket(100).key);
@@ -85,11 +85,11 @@ TEST_CASE("Expired characters are listed until they are removed", "[prepared_cha
 	characters.Add(1, MakeTicket(1), []() {}, 0);
 	characters.Add(2, MakeTicket(2), []() {}, 3000);
 
-	CHECK(characters.GetExpired(9999).empty());
-	CHECK(characters.GetExpired(10000) == std::vector<uint64>{ 1 });
-	CHECK(characters.GetExpired(13000) == std::vector<uint64>{ 1, 2 });
+	CHECK(characters.GetExpired(59999).empty());
+	CHECK(characters.GetExpired(60000) == std::vector<uint64>{ 1 });
+	CHECK(characters.GetExpired(63000) == std::vector<uint64>{ 1, 2 });
 	characters.Remove(1);
-	CHECK(characters.GetExpired(13000) == std::vector<uint64>{ 2 });
+	CHECK(characters.GetExpired(63000) == std::vector<uint64>{ 2 });
 	CHECK(characters.GetCharacterGuids() == std::vector<uint64>{ 2 });
 }
 

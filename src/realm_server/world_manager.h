@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "character_order_journal.h"
 #include "character_ownership.h"
 #include "node_id.h"
 
@@ -43,6 +44,9 @@ namespace mmo
 
 		/// Knows which world node simulates which character.
 		CharacterOwnership& GetCharacterOwnership() { return m_characterOwnership; }
+
+		/// Knows what world nodes were told about characters they are giving away.
+		CharacterOrderJournal& GetOrderJournal() { return m_orderJournal; }
 
 		/// Hands out the id of a new world node connection.
 		NodeId GenerateNodeId() { return m_nextNodeId++; }
@@ -91,6 +95,7 @@ namespace mmo
 
 	private:
 		CharacterOwnership m_characterOwnership;
+		CharacterOrderJournal m_orderJournal;
 		NodeId m_nextNodeId = 1;
 
 		Worlds m_worlds;

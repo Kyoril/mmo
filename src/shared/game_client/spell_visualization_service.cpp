@@ -691,6 +691,47 @@ namespace mmo
         CleanupEffectsForActor(casterGuid, channelKey, EffectPhase::Any);
     }
 
+    void SpellVisualizationService::ForgetActor(GameUnitC& actor)
+    {
+        const uint64 guid = actor.GetGuid();
+        const auto isOfActor = [guid](const auto& entry) { return entry.actorGuid == guid; };
+
+        FadeOutLoopedSoundForActor(guid);
+        m_channels.erase(guid);
+        m_castLoopOwners.Forget(guid);
+        m_activeSpellAnimations.erase(guid);
+        std::erase_if(m_pendingKits, isOfActor);
+        std::erase_if(m_tintPulses, isOfActor);
+        std::erase_if(m_fadingLights, isOfActor);
+
+        Scene& scene = actor.GetScene();
+        for (const ActiveSpellEffect& effect : m_activeEffects)
+        {
+            if (!isOfActor(effect))
+            {
+                continue;
+            }
+
+            for (ParticleSystem* emitter : effect.particles)
+            {
+                scene.DestroyParticleEmitter(*emitter);
+            }
+            for (Light* light : effect.lights)
+            {
+                scene.DestroyLight(*light);
+            }
+            for (const EffectRibbon& ribbon : effect.ribbonTrails)
+            {
+                scene.DestroyRibbonTrail(*ribbon.trail);
+            }
+            for (SceneNode* node : effect.effectNodes)
+            {
+                scene.DestroySceneNode(*node);
+            }
+        }
+        std::erase_if(m_activeEffects, isOfActor);
+    }
+
     void SpellVisualizationService::FadeOutLoopedSoundForActor(uint64 actorGuid)
     {
         auto it = m_loopedSounds.find(actorGuid);
@@ -1465,6 +1506,17 @@ namespace mmo
         }
 
         BeginGroundZoneFade(*it);
+    }
+
+    void SpellVisualizationService::EndAllGroundZones()
+    {
+        for (GroundZone& zone : m_groundZones)
+        {
+            if (!zone.ending)
+            {
+                BeginGroundZoneFade(zone);
+            }
+        }
     }
 
     void SpellVisualizationService::BeginGroundZoneFade(GroundZone& zone)

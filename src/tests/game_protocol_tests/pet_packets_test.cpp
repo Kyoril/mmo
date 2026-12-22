@@ -258,7 +258,7 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(realm_client_packet::GuildMemberPositions == realm_client_packet::PetResult + 1);
 
 	// Later opcodes (version 39: guild member positions, version 42: cutscenes, version 43: glide,
-	// version 47: inventory sorting, version 49: world shards, version 50: direct node connection) follow the pet opcodes.
+	// version 47: inventory sorting, version 49: world shards, version 50: direct node connection, version 51: name check, version 52: tutorial) follow the pet opcodes.
 	CHECK(client_realm_packet::CutsceneBegin == client_realm_packet::GuildMemberPositions + 1);
 	CHECK(client_realm_packet::CutsceneEnd == client_realm_packet::CutsceneBegin + 1);
 	CHECK(client_realm_packet::CheatPlayCutscene == client_realm_packet::CutsceneEnd + 1);
@@ -272,7 +272,11 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(client_realm_packet::NodeConnectionLost == client_realm_packet::KeepAlive + 1);
 	CHECK(client_realm_packet::NodeProof == client_realm_packet::NodeConnectionLost + 1);
 	CHECK(client_realm_packet::CheckCharacterName == client_realm_packet::NodeProof + 1);
-	CHECK(client_realm_packet::Count_ == client_realm_packet::CheckCharacterName + 1);
+	CHECK(client_realm_packet::TutorialLessonCompleted == client_realm_packet::CheckCharacterName + 1);
+	CHECK(client_realm_packet::TutorialSetEnabled == client_realm_packet::TutorialLessonCompleted + 1);
+	CHECK(client_realm_packet::TutorialReset == client_realm_packet::TutorialSetEnabled + 1);
+	CHECK(client_realm_packet::ShardArrival == client_realm_packet::TutorialReset + 1);
+	CHECK(client_realm_packet::Count_ == client_realm_packet::ShardArrival + 1);
 	CHECK(realm_client_packet::CutsceneStart == realm_client_packet::GuildMemberPositions + 1);
 	CHECK(realm_client_packet::CutsceneEnd == realm_client_packet::CutsceneStart + 1);
 	CHECK(realm_client_packet::MoveStartGlide == realm_client_packet::CutsceneEnd + 1);
@@ -287,7 +291,12 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(realm_client_packet::NodeProof == realm_client_packet::NodeChallenge + 1);
 	CHECK(realm_client_packet::NodeFarewell == realm_client_packet::NodeProof + 1);
 	CHECK(realm_client_packet::CharacterNameChecked == realm_client_packet::NodeFarewell + 1);
-	CHECK(realm_client_packet::Count_ == realm_client_packet::CharacterNameChecked + 1);
+	CHECK(realm_client_packet::TutorialState == realm_client_packet::CharacterNameChecked + 1);
+	CHECK(realm_client_packet::PrepareNode == realm_client_packet::TutorialState + 1);
+	CHECK(realm_client_packet::CancelNode == realm_client_packet::PrepareNode + 1);
+	CHECK(realm_client_packet::SwitchNode == realm_client_packet::CancelNode + 1);
+	CHECK(realm_client_packet::ShardArrived == realm_client_packet::SwitchNode + 1);
+	CHECK(realm_client_packet::Count_ == realm_client_packet::ShardArrived + 1);
 
 	// The pet opcodes arrived with version 35; later bumps must not fail this test.
 	CHECK(ProtocolVersion >= 0x23);

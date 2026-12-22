@@ -16,7 +16,8 @@ local BANKER = 54
 local SUMMON_DUSKLING = 302
 local DUSKLING_PET = 1
 local CALL_OF_THE_WATCH = 250
-local ELIXIR_OF_STRENGTH = 40
+local ELIXIR_OF_MIGHT = 40
+local MIGHT = 5
 local HAPPY = 7
 local SIT = 4
 local SIT_VARIANT = 11
@@ -87,8 +88,8 @@ Eventually(function() return GetItemCount(ITEM) == ITEM_COUNT end, 10000, "items
 
 GM.PetAdd(DUSKLING_PET)
 GM.LearnSpell(SUMMON_DUSKLING)
-GM.LearnSpell(ELIXIR_OF_STRENGTH)
-Eventually(function() return HasSpell(SUMMON_DUSKLING) and HasSpell(ELIXIR_OF_STRENGTH) end, 10000, "spells learned")
+GM.LearnSpell(ELIXIR_OF_MIGHT)
+Eventually(function() return HasSpell(SUMMON_DUSKLING) and HasSpell(ELIXIR_OF_MIGHT) end, 10000, "spells learned")
 
 local function Cast(spellId)
 	-- The realm stores a new pet asynchronously, so the first tries may come too early.
@@ -108,8 +109,8 @@ Cast(SUMMON_DUSKLING)
 Eventually(function() return GetPet() ~= nil and UnitExists(GetPet()) end, 10000, "the pet")
 local petName = GetPetName()
 
-Cast(ELIXIR_OF_STRENGTH)
-Eventually(function() return HasAura(Me(), ELIXIR_OF_STRENGTH) end, 10000, "the aura")
+Cast(ELIXIR_OF_MIGHT)
+Eventually(function() return HasAura(Me(), ELIXIR_OF_MIGHT) end, 10000, "the aura")
 
 GM.LearnEmote(SIT_VARIANT)
 DoEmote(HAPPY)
@@ -130,7 +131,7 @@ local function CheckCharacter(where)
 	Assert(GetItemCount(ITEM) == ITEM_COUNT, where .. ": the items should be there, got " .. GetItemCount(ITEM))
 	Assert(GetMoney() == money, where .. ": the money should be the same, got " .. GetMoney())
 	Assert(GetBankBagSlotCount() == slotsBefore + 1, where .. ": the bank bag slot should be there")
-	Assert(HasAura(Me(), ELIXIR_OF_STRENGTH), where .. ": the aura should be there")
+	Assert(HasAura(Me(), ELIXIR_OF_MIGHT), where .. ": the aura should be there")
 	Eventually(function() return IsSpellOnCooldown(CALL_OF_THE_WATCH) end, 5000, where .. ": the cooldown still runs")
 	Assert(GetMoodEmote(Me()) == HAPPY, where .. ": the mood should be the same")
 	Assert(GetSitPoseEmote(Me()) == SIT_VARIANT, where .. ": the sit pose should be the same")

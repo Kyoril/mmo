@@ -18,6 +18,7 @@
 #include "game/bug_report.h"
 #include "game/mail.h"
 #include "game/subsystem.h"
+#include "game/tutorial_state.h"
 #include "game/pet_packets.h"
 #include "game/shard_list.h"
 
@@ -167,6 +168,10 @@ namespace mmo
 		/// @brief Emitted after the server teleported the bot within its map and the teleport was
 		///        acknowledged. The bot now falls at the new position (GetMovementInfo).
 		signal<void()> Teleported;
+
+		/// Emitted when the world node gave the bot's character to the node of another shard, where it
+		/// has not arrived yet. The bot stays in its world and may go on moving.
+		signal<void()> NodeSwitched;
 		/// @brief Emitted when the server ended the bot's own glide (ForceStopGlide): the glide was
 		///        refused, Vigor ran out, or the glider was taken off. The bot answers with
 		///        MoveStopGlide.
@@ -378,6 +383,15 @@ namespace mmo
 		/// A world node asked for the time since the bot asked to enter, so the bot has been spawned.
 		bool m_isSpawned { false };
 
+		/// The bot changes the shard and its character has not arrived there yet.
+		bool m_isChangingShard { false };
+		GameTime m_shardChangeStart { 0 };
+		GameTime m_lastShardChangeMs { 0 };
+		float m_arrivalMaxVigor { 0.0f };
+		uint32 m_shardChanges { 0 };
+		uint32 m_loadingScreens { 0 };
+		bool m_isTransferPending { false };
+
 		bool m_cutNodeOnTransfer { false };
 		bool m_logoutWhileEntering { false };
 		bool m_acceptPartyOnTransfer { false };
@@ -414,6 +428,12 @@ namespace mmo
 
 		/// Number of FriendListUpdate packets received.
 		uint32 m_friendListUpdates = 0;
+
+		/// The account's tutorial progress as the realm sent it last.
+		game::TutorialState m_tutorialState;
+
+		/// Number of TutorialState packets received since the connection was established.
+		uint32 m_tutorialStates = 0;
 
 		/// Result of the last GuildCommandResult received (game::guild_command_result), or -1 for none.
 		int32 m_lastGuildCommandResult = -1;
@@ -631,6 +651,22 @@ namespace mmo
 		/// Number of friend lists received, so a scenario can wait for the next one.
 		[[nodiscard]] uint32 GetFriendListUpdateCount() const { return m_friendListUpdates; }
 
+		/// The account's tutorial progress as the realm sent it last. Own changes only show up here after
+		/// the next login, so scenarios see what the realm stored.
+		[[nodiscard]] const game::TutorialState& GetTutorialState() const { return m_tutorialState; }
+
+		/// Number of tutorial states received since the connection was established.
+		[[nodiscard]] uint32 GetTutorialStateCount() const { return m_tutorialStates; }
+
+		/// Reports a completed tutorial lesson.
+		void CompleteTutorialLesson(uint16 lessonId);
+
+		/// Switches the tutorial hints of the account on or off.
+		void SetTutorialEnabled(bool enabled);
+
+		/// Forgets the account's tutorial progress.
+		void ResetTutorial();
+
 		/// Adds a character to the friend list by name.
 		void FriendInvite(const String& name);
 
@@ -733,6 +769,18 @@ namespace mmo
 		const MovementInfo& GetMovementInfo() const { return m_movementInfo; }
 
 		uint64 GetSelectedGuid() const { return m_selectedCharacterGuid; }
+
+		/// How often the bot arrived in another shard without a loading screen.
+		[[nodiscard]] uint32 GetShardChangeCount() const { return m_shardChanges; }
+
+		/// How long the bot was without a world node at the last of these changes.
+		[[nodiscard]] GameTime GetLastShardChangeMs() const { return m_lastShardChangeMs; }
+
+		/// The maximum Vigor (it takes a glider) of the character in the very first packet of the new world node.
+		[[nodiscard]] float GetArrivalMaxVigor() const { return m_arrivalMaxVigor; }
+
+		/// How often a real client would have shown a loading screen since it entered the world.
+		[[nodiscard]] uint32 GetLoadingScreenCount() const { return m_loadingScreens; }
 
 		void AcceptPartyInvitation();
 
@@ -1159,7 +1207,14 @@ namespace mmo
 		PacketParseResult HandlePlayerPacket(game::IncomingPacket& packet) override;
 		[[nodiscard]] bool HasOwnCharacter() const override { return GetSelf() != nullptr; }
 		void OnNodeDataSent(size_t size) override { m_bytesSent += size; }
+		void OnNodeSwitched() override;
 		// ~ End game::PlayerConnector
+
+		/// Forgets everything the world node told the bot about its surroundings.
+		void ForgetSurroundings();
+
+		/// Tells the world node of the new shard where the bot is by now.
+		void ReportShardArrival();
 
 		/// The bot's character is in the world and the world node takes its packets.
 		void EnterVerifiedWorld(const Vector3& position);
@@ -1193,6 +1248,8 @@ namespace mmo
 		PacketParseResult OnFriendCommandResult(game::IncomingPacket& packet);
 
 		PacketParseResult OnFriendListUpdate(game::IncomingPacket& packet);
+
+		PacketParseResult OnTutorialState(game::IncomingPacket& packet);
 
 		PacketParseResult OnGuildCommandResult(game::IncomingPacket& packet);
 

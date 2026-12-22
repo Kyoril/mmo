@@ -426,3 +426,24 @@ TEST_CASE("Changing the settings settles the drain at the old rate first", "[vig
 	CHECK(tracker.GetCurrent(2000) == Approx(83.0f));
 	CHECK(tracker.GetMax() == Approx(100.0f));
 }
+
+TEST_CASE("A character that changed the shard keeps its Vigor", "[vigor][shard_move]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+	proto::Project project;
+	AddProjectSpell(project, traversal_spells::Dash, "Dash");
+	auto player = MakeUnit(project, timers);
+	player->Set<uint64>(object_fields::Guid, 1);
+	player->SetVigorOnSpawn(40.0f);
+
+	// The pool may only be there once the items are (a glider). It would start full.
+	player->AddSpell(traversal_spells::Dash);
+	CHECK(player->Get<float>(object_fields::MaxVigor) == Approx(100.0f));
+	CHECK(player->Get<float>(object_fields::Vigor) == Approx(40.0f).margin(1.0f));
+
+	// It counts once.
+	player->RemoveSpell(traversal_spells::Dash);
+	player->AddSpell(traversal_spells::Dash);
+	CHECK(player->Get<float>(object_fields::Vigor) == Approx(100.0f));
+}

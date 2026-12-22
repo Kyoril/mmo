@@ -171,6 +171,10 @@ mailboxes, and every object while in godmode), `CancelCast()`, `StartAttack(g)`,
 `GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GetSayCount(g)` and `GetLastSay(g)`
 for what a creature said within earshot (its say lines, e.g. from a trigger's Say action), `GuildInvite(name)`,
 `GuildLeave()`, `LastGuildCommandResult()` / `ClearLastGuildCommandResult()` (game::guild_command_result, -1 for none),
+`CompleteTutorialLesson(id)`, `SetTutorialEnabled(on)`, `ResetTutorial()` (sent to the realm only: the
+state below changes with the next login, so it shows what was stored), `TutorialStateCount()` /
+`IsTutorialStateKnown()` (states received since the connection was established), `IsTutorialEnabled()`,
+`IsTutorialLessonDone(id)`, `IsTutorialIntroQuestRewarded()`,
 `InviteToParty(name)`, `AcceptPartyInvitation()` (only once `HasPendingPartyInvitation()` is
 true: the realm disconnects a client that accepts with no invitation pending), `LeaveParty()`,
 `IsInParty()`, `GetPartyMemberCount()`, `EquipFromBackpack()` (asks the server to equip every
@@ -266,7 +270,8 @@ character, like godmode)
   invisible to any test that reconnects with a new object. A stale cipher surfaces as
   "Received a malformed packet" the instant the realm answers, never as a decryption error.
 - `Reconnect` clears any `ExpectDisconnect()` the scenario armed: the new session is a fresh
-  one, so a drop after it fails the run again unless you arm it a second time.
+  one, so a drop after it fails the run again unless you arm it a second time. It also ends the
+  session opened by `LoginElsewhere`, so the pair can be used repeatedly to relog.
 - `LoginElsewhere` stops at the login server on purpose: the duplicate-login displacement
   fires as soon as `LogonProof` succeeds, so picking a realm and a character would only make
   the scenario slower. It also means the second session never enters the world — don't reach
@@ -302,11 +307,20 @@ character, like godmode)
   shards per map, the second one opened for the second player, and a world that is full with four
   players per map. Players connect to the first node themselves and reach the second one through the realm.
   The runner runs these after all others and brings up the other stack in between.
+- `-- e2e-stack: direct` is the same with players connecting to both nodes themselves, which a change of the
+  shard without a loading screen needs, and a limit of five players. `-- e2e-stack: onenode` runs both shards on one node.
 - `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
   through the realm. On the normal stack the client connects to the world node itself.
 - `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` and `AcceptPartyOnTransfer()` (at the next map change),
   `SetNodePort(port)` (0 = the real one), `Relogin([whileEntering])`, `TryReconnect()` (false if the login is
   refused) and `LastEnterWorldFailure()` test the connection to the world node, see the `node_*` scenarios.
+- `GetShardChanges()`, `GetLoadingScreens()` and `LastShardChangeMs()` (from the word of the old node to the own
+  character of the new one) tell how the player got to another shard. `IsWaitingNodeConnected()`,
+  `CutWaitingNode()` and `SetWaitingNodeUnreachable(bool)` deal with the second connection, on which the client waits
+  at the new node. `OnNextSwitch("logout" | "disconnect" | "leave_group" | "fall")` does something at the moment of the
+  switch, `ArrivalMaxVigor()` tells how complete the character was at first sight, and `SetConnectionDelay(realmMs, nodeMs)` stretches such moments. `e2e/shared/seamless.lua` has what the
+  `seamless_*` scenarios share; set `COMPANION` to the name of the companion and load it with `dofile("e2e/shared/seamless.lua")`.
+- `SendMail(recipient, money)`, `RequestMails()`, `GetMailCount()` and `TakeMailMoney(index)`.
 - `e2e_run.ps1 -RealmDelay <ms>` / `-NodeDelay <ms>` hold back what the clients receive on one of the two
   connections. The suite has to be green either way: nothing may rely on an order between them.
 - Where a scenario leaves the character is shared state too: the next scenario of the
@@ -337,6 +351,7 @@ tools/e2e/           e2e_up.ps1 / e2e_down.ps1 / e2e_run.ps1 / e2e_common.psm1
 src/e2e_client/      headless client (ported mmo_bot core) + Lua scenario engine
 e2e/scenarios/       committed test scenarios (*.lua)
 e2e/companions/      scripts of the extra players some scenarios ask for (*.lua)
+e2e/shared/             what several scenarios share
 e2e/runtime/         generated: configs, pids, logs, transcripts (gitignored)
 ```
 

@@ -10,12 +10,14 @@
 #include "game_server/character_data.h"
 #include "game/bank.h"
 #include "game/chat_type.h"
+#include "game/character_transit.h"
 #include "game/cutscene.h"
 #include "game/mail.h"
 #include "game/vendor.h"
 #include "game_server/objects/game_object_s.h"
 #include "game_server/objects/game_player_s.h"
 #include "game_server/movement/glide_rules.h"
+#include "game_server/shard_move_rules.h"
 #include "game_server/world/tile_index.h"
 #include "game_server/world/tile_subscriber.h"
 #include "game_protocol/game_protocol.h"
@@ -77,8 +79,7 @@ namespace mmo
 			typename game::Protocol::OutgoingPacket packet(sink);
 			generator(packet);
 
-			// Send the proxy packet to the realm server
-			m_connector.SendProxyPacket(m_character->GetGuid(), packet.GetId(), packet.GetSize(), buffer, flush);
+			DeliverPacket(packet.GetId(), packet.GetSize(), buffer, flush);
 		}
 
 	public:
@@ -120,6 +121,9 @@ namespace mmo
 
 		/// @copydoc TileSubscriber::SendPacket
 		void SendPacket(game::Protocol::OutgoingPacket& packet, const std::vector<char>& buffer, bool flush = true) override;
+
+		/// Every packet to the client passes here.
+		void DeliverPacket(uint16 packetId, uint32 packetSize, const std::vector<char>& buffer, bool flush) const;
 
 		/// @brief Sends an object update body to the client. The body (object count + update blocks)
 		///        is sent as a plain UpdateObject packet, or - if it exceeds a size threshold - as a
@@ -331,14 +335,52 @@ namespace mmo
 		/// Sends the character to another shard of its map, once it is not busy anymore.
 		/// Replaces an earlier request.
 		/// @param target The shard. The realm holds a place there and decides again on arrival.
-		void RequestShardMove(const InstanceId& target);
+		/// @param mode With one of the seamless modes the character stays, and the realm is told once
+		///        it may go.
+		void RequestShardMove(const InstanceId& target, auth::ShardMoveMode mode);
 
-		/// Takes RequestShardMove back.
+		/// Gives the character away to the node its client waits at, as soon as it may go.
+		/// @param ticketId The ticket the client connected with there.
+		/// @param validFor How long to try, in milliseconds.
+		void HandOver(uint64 ticketId, GameTime validFor);
+
+		/// Takes RequestShardMove and HandOver back.
 		void CancelShardMove();
 
+		/// The character comes from another shard without a loading screen. Call before it spawns.
+		void SetArrival(const CharacterTransit& transit);
+
+		/// Counts an order of the realm for the character (auth::IsCharacterOrder), so that the realm
+		/// can repeat those that come too late for this node.
+		void CountOrder() { ++m_ordersSeen; }
+
 	private:
-		/// Starts the requested move, or tries again in a second if the character is busy.
+		/// Goes on with a requested move, or tries again soon if the character is busy.
 		void TryShardMove();
+
+		[[nodiscard]] ShardMoveState GetShardMoveState() const;
+
+		/// The character stays: tells the realm that HandOver did not happen.
+		void GiveUpHandOver();
+
+		/// Gives the character to the node its client waits at. Destroys this object.
+		void ChangeShard(uint64 ticketId);
+
+		/// Removes the character from its world instance, which saves it. Destroys this object.
+		/// @param beforeReport Called when the character is gone, before the realm learns that.
+		void LeaveWorldInstance(auth::WorldLeftReason reason, const std::function<void()>& beforeReport = nullptr);
+
+		void SaveInventoryIfDirty();
+
+		/// Sends everything around the character, nearest first and in small packets. The client of a
+		/// character that changed the shard creates it while the game goes on.
+		void SpawnSurroundings();
+
+		/// The client's first report after a change of the shard.
+		void OnShardArrival(uint16 opCode, uint32 size, io::Reader& contentReader);
+
+		/// Tells the clients around a tile how the character moves.
+		void BroadcastMovement(uint16 opCode, const MovementInfo& info, const TileIndex2D& moverTile);
 
 		/// Notes that the character deals with an npc or a mailbox, which holds up a shard move.
 		void OnServiceUsed(uint64 objectGuid);
@@ -381,6 +423,9 @@ namespace mmo
 		void OnTileChangePending(VisibilityTile& oldTile, VisibilityTile& newTile);
 
 		void SpawnTileObjects(VisibilityTile& tile);
+
+		/// Adds everything in a tile that the client can see and does not know.
+		void CollectTileObjects(VisibilityTile& tile, std::vector<GameObjectS*>& objects) const;
 
 		void Kick();
 
@@ -1320,9 +1365,21 @@ namespace mmo
 		/// @brief Pending revive offer state — set when another player casts a revive spell on
 		/// The shard the character is to be sent to, if any.
 		std::optional<InstanceId> m_shardMoveTarget;
+		auth::ShardMoveMode m_shardMoveMode { auth::shard_move_mode::LoadingScreen };
 
-		/// Runs while m_shardMoveTarget is set.
+		/// Ticket of the node the character is to be given to, or 0, and until when.
+		uint64 m_handOverTicket{ 0 };
+		GameTime m_handOverDeadline{ 0 };
+
+		/// Orders of the realm since HandOver.
+		uint32 m_ordersSeen{ 0 };
+
+		/// Runs while m_shardMoveTarget or m_handOverTicket is set.
 		Countdown m_shardMoveTimer;
+
+		/// Set from the arrival by a change of the shard until the client reports where it is.
+		std::optional<CharacterTransit> m_transit;
+		GameTime m_arrivalTime{ 0 };
 
 		/// The npc or mailbox the character dealt with last, or 0, and when.
 		uint64 m_lastServiceGuid{ 0 };
@@ -1344,6 +1401,9 @@ namespace mmo
 			std::vector<MailAttachment> attachments;
 		};
 		PendingMail m_pendingMail;
+
+		/// How often the character took something out of a mail that the realm has not answered yet.
+		uint32 m_pendingMailTakes{ 0 };
 
 		/// this (dead) player. Cleared on accept, decline, expiry, or when the body is released.
 		bool m_hasPendingRevive{ false };
@@ -1369,6 +1429,17 @@ namespace mmo
 		/// @brief Tracks the GUIDs of all objects currently spawned at this client.
 		/// Used to ASSERT that no object is spawned twice without an intermediate despawn.
 		std::unordered_set<uint64> m_spawnedGuids;
+
+		struct HeldPacket
+		{
+			uint16 id;
+			uint32 size;
+			std::vector<char> buffer;
+		};
+
+		/// Set while the character arrives from another shard and is not complete yet. The client must see
+		/// it with its final values first, and everything else after that.
+		mutable std::optional<std::vector<HeldPacket>> m_heldPackets;
 
 		/// @brief GUIDs of units the client knows (spawned) but which are currently hidden
 		/// from it due to stealth. Kept in client memory and toggled via UnitVisibilityList

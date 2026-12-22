@@ -2,13 +2,16 @@
 
 #include "world_shard_link.h"
 
+#include "player.h"
+#include "player_manager.h"
 #include "world.h"
 #include "world_manager.h"
 
 namespace mmo
 {
-	WorldShardLink::WorldShardLink(WorldManager& worldManager)
+	WorldShardLink::WorldShardLink(WorldManager& worldManager, PlayerManager& playerManager)
 		: m_worldManager(worldManager)
+		, m_playerManager(playerManager)
 	{
 	}
 
@@ -56,12 +59,18 @@ namespace mmo
 		}
 	}
 
-	void WorldShardLink::RequestMove(const NodeId node, const uint64 characterGuid, const InstanceId target)
+	void WorldShardLink::RequestMove(const NodeId node, const uint64 characterGuid, const InstanceId target, const NodeId targetNode)
 	{
-		if (const auto world = m_worldManager.GetWorldById(node))
+		const auto world = m_worldManager.GetWorldById(node);
+		if (!world)
 		{
-			world->RequestShardMove(characterGuid, target);
+			return;
 		}
+
+		const auto targetWorld = m_worldManager.GetWorldById(targetNode);
+		const bool isSeamless = targetWorld && world->IsDirect() && targetWorld->IsDirect() &&
+			m_playerManager.GetSubsystemTable().IsAvailable(game::subsystem::SeamlessShards, nullptr);
+		world->RequestShardMove(characterGuid, target, isSeamless ? auth::shard_move_mode::Seamless : auth::shard_move_mode::LoadingScreen);
 	}
 
 	void WorldShardLink::CancelMove(const NodeId node, const uint64 characterGuid)
@@ -69,6 +78,10 @@ namespace mmo
 		if (const auto world = m_worldManager.GetWorldById(node))
 		{
 			world->CancelShardMove(characterGuid);
+		}
+		if (Player* player = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
+		{
+			player->CancelShardChange();
 		}
 	}
 }

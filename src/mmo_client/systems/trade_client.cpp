@@ -193,6 +193,17 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	void TradeClient::AbortTrade()
+	{
+		m_pendingInviterName.clear();
+		m_pendingInviterGuid = 0;
+
+		if (m_inSession)
+		{
+			CloseSession(game::trade_close_reason::Cancelled);
+		}
+	}
+
 	PacketParseResult TradeClient::OnTradeSessionClosed(game::IncomingPacket& packet)
 	{
 		uint8 reason;
@@ -201,6 +212,12 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
+		CloseSession(reason);
+		return PacketParseResult::Pass;
+	}
+
+	void TradeClient::CloseSession(const uint8 reason)
+	{
 		m_inSession = false;
 		m_otherOffer.fill({});
 		m_myOffer.fill({});
@@ -210,8 +227,6 @@ namespace mmo
 		m_otherAccepted = false;
 
 		FrameManager::Get().TriggerLuaEvent("TRADE_SESSION_CLOSED", static_cast<int32>(reason));
-
-		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult TradeClient::OnTradeUpdate(game::IncomingPacket& packet)

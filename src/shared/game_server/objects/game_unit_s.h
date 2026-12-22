@@ -1312,6 +1312,9 @@ namespace mmo
 		/// Called when a proc event occurs to check if any auras should proc
 		void TriggerProcEvent(SpellProcFlags eventFlags, GameUnitS *target = nullptr, uint32 damage = 0, uint32 procEx = 0, uint8 school = 0, bool isProc = false, uint64 familyFlags = 0);
 
+		/// Whether the unit casts or channels a spell right now.
+		[[nodiscard]] bool IsCasting() const;
+
 		/// Returns the serial of the spell cast whose effects this unit is executing right now, or 0
 		/// outside spell effect execution. Procs flagged ProcOncePerCast use it to roll once per cast.
 		uint64 GetCurrentCastSerial() const { return m_currentCastSerial; }

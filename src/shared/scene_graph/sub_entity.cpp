@@ -33,9 +33,15 @@ namespace mmo
 		return m_parent.IsCastingShadows();
 	}
 
+	float SubEntity::GetOpacity() const
+	{
+		return m_parent.GetOpacity();
+	}
+
 	const void* SubEntity::GetInstancingGeometry() const
 	{
-		if (m_parent.HasSkeleton() || !m_subMesh.indexData)
+		// Merged draws know no opacity
+		if (m_parent.HasSkeleton() || !m_subMesh.indexData || GetOpacity() < 1.0f)
 		{
 			return nullptr;
 		}

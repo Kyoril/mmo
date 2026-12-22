@@ -1,5 +1,8 @@
 #include "quest_client.h"
 
+#include "client_context.h"
+#include "tutorial_client.h"
+
 #include "frame_ui/frame_mgr.h"
 #include "game/guid_utils.h"
 #include "game/quest.h"
@@ -997,6 +1000,11 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
+		if (TutorialClient* tutorialClient = GetClientContext().tutorialClient.get())
+		{
+			tutorialClient->OnQuestRewarded(m_questDetails.questId);
+		}
+
 		const QuestInfo* quest = m_questCache.Get(m_questDetails.questId);
 		if (!quest)
 		{
@@ -1005,7 +1013,7 @@ namespace mmo
 		else
 		{
 			// Trigger event
-			FrameManager::Get().TriggerLuaEvent("QUEST_REWARDED", quest->title, rewardXp, rewardMoney);
+			FrameManager::Get().TriggerLuaEvent("QUEST_REWARDED", quest->title, rewardXp, rewardMoney, m_questDetails.questId);
 		}
 
 		// Quest done
@@ -1354,7 +1362,7 @@ namespace mmo
 		}
 
 		// Trigger UI event
-		FrameManager::Get().TriggerLuaEvent("QUEST_ACCEPTED", questTitle);
+		FrameManager::Get().TriggerLuaEvent("QUEST_ACCEPTED", questTitle, questId);
 
 		return PacketParseResult::Pass;
 	}
@@ -1370,7 +1378,7 @@ namespace mmo
 		}
 
 		// Trigger UI event
-		FrameManager::Get().TriggerLuaEvent("QUEST_ABANDONED", questTitle);
+		FrameManager::Get().TriggerLuaEvent("QUEST_ABANDONED", questTitle, questId);
 
 		return PacketParseResult::Pass;
 	}

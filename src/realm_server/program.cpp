@@ -18,6 +18,7 @@
 #include "modules/guild_module.h"
 #include "modules/pet_module.h"
 #include "modules/realm_module.h"
+#include "modules/tutorial_module.h"
 #include "chat_channel_mgr.h"
 #include "motd_manager.h"
 #include "time_of_day_manager.h"
@@ -224,6 +225,7 @@ namespace mmo
 		AsyncMOTDDatabase   asyncMotdDb{ makeWorker(InterfaceTag<IMOTDDatabase>{}), sync };
 		AsyncChatChannelDatabase asyncChatChannelDb{ makeWorker(InterfaceTag<IChatChannelDatabase>{}), sync };
 		AsyncPetDatabase    asyncPetDb{ makeWorker(InterfaceTag<IPetDatabase>{}), sync };
+		AsyncTutorialDatabase asyncTutorialDb{ makeWorker(InterfaceTag<ITutorialDatabase>{}), sync };
 
 		IdGenerator<uint64> groupIdGenerator{ 1 };
 
@@ -296,6 +298,7 @@ namespace mmo
 		modules.Add(std::make_unique<FriendModule>(friendMgr, playerManager, asyncDatabase));
 		modules.Add(std::make_unique<GuildModule>(guildMgr, playerManager, asyncDatabase));
 		modules.Add(std::move(petModuleOwner));
+		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
 
 		// Initialize chat channel manager from game data
 		ChannelMgr channelMgr{ project, asyncChatChannelDb, playerManager, timerQueue };
@@ -314,7 +317,7 @@ namespace mmo
 		}
 
 		// Places every character in a shard of its map, on one of the world nodes.
-		WorldShardLink shardLink{ worldManager };
+		WorldShardLink shardLink{ worldManager, playerManager };
 		ShardService shardService{ config.shards, shardLink,
 			[&friendMgr, &guildMgr, &playerManager](const uint64 characterGuid, const uint64 otherGuid)
 			{

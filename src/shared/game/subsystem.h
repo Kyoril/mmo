@@ -31,6 +31,13 @@ namespace mmo
 				/// is off.
 				Pets = 3,
 
+				/// The tutorial: which hints an account has seen. Owned by the realm. Without it the client
+				/// never learns the state and shows no hints.
+				Tutorial = 4,
+
+				/// Changing shards without a loading screen (realm-owned).
+				SeamlessShards = 5,
+
 				Count_
 			};
 		}
@@ -79,6 +86,8 @@ namespace mmo
 			{ subsystem::Friends, "FRIENDS", subsystem_owner::Realm },
 			{ subsystem::Guild, "GUILD", subsystem_owner::Realm },
 			{ subsystem::Pets, "PETS", subsystem_owner::World },
+			{ subsystem::Tutorial, "TUTORIAL", subsystem_owner::Realm },
+			{ subsystem::SeamlessShards, "SEAMLESS_SHARDS", subsystem_owner::Realm },
 		}};
 
 		/// Returns the script name of a subsystem ("BUG_REPORT"), or an empty string if unknown.
