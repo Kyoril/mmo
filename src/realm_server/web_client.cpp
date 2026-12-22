@@ -115,6 +115,11 @@ namespace mmo
 		{
 			handleDrainShard(req, response);
 		});
+
+		RegisterRoute(Type::Post, "/shards/close", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			handleCloseShard(req, response);
+		});
 	}
 
 	void WebClient::handleRequest(const net::http::IncomingRequest &request,
@@ -495,6 +500,10 @@ namespace mmo
 				entry["node"] = shard.node;
 				entry["state"] = GetShardStateName(shard.state);
 				entry["players"] = shard.players;
+				if (const std::optional<GameTime> remaining = shards->GetShardClosingTime(shard.id))
+				{
+					entry["closesIn"] = *remaining / constants::OneSecond;
+				}
 				WorldManager* worlds = m_service.GetWorldManager();
 				const std::shared_ptr<World> node = worlds ? worlds->GetWorldById(shard.node) : nullptr;
 				entry["direct"] = node && node->IsDirect();
@@ -533,6 +542,53 @@ namespace mmo
 		}
 
 		jsonResponse["status"] = "SUCCESS";
+		SendJsonResponse(response, jsonResponse);
+	}
+
+	void WebClient::handleCloseShard(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		json jsonResponse;
+		ShardService* shards = m_service.GetShardService();
+		if (!shards)
+		{
+			response.setStatus(net::http::OutgoingAnswer::NotFound);
+			SendJsonResponse(response, jsonResponse);
+			return;
+		}
+
+		const auto& arguments = request.getPostFormArguments();
+		const auto idIt = arguments.find("id");
+		const auto id = idIt != arguments.end() ? InstanceId::from_string(idIt->second) : std::nullopt;
+
+		GameTime countdown = shards->GetLimits().closeCountdown;
+		if (const auto it = arguments.find("countdown"); it != arguments.end())
+		{
+			uint32 seconds = 0;
+			const auto [end, error] = std::from_chars(it->second.data(), it->second.data() + it->second.size(), seconds);
+			if (error != std::errc() || end != it->second.data() + it->second.size())
+			{
+				response.setStatus(net::http::OutgoingAnswer::BadRequest);
+				jsonResponse["status"] = "INVALID_COUNTDOWN";
+				jsonResponse["message"] = "The countdown is a number of seconds";
+				SendJsonResponse(response, jsonResponse);
+				return;
+			}
+			countdown = constants::OneSecond * seconds;
+		}
+
+		const std::optional<ClosingRefusal> refusal = shards->CloseShard(id.value_or(InstanceId{}), countdown);
+		if (refusal)
+		{
+			const bool isUnknown = refusal->reason == ClosingRefusal::Reason::UnknownShard;
+			response.setStatus(isUnknown ? net::http::OutgoingAnswer::NotFound : net::http::OutgoingAnswer::Conflict);
+			jsonResponse["status"] = isUnknown ? "UNKNOWN_SHARD" : "NOT_POSSIBLE";
+			jsonResponse["message"] = DescribeRefusal(*refusal);
+			SendJsonResponse(response, jsonResponse);
+			return;
+		}
+
+		jsonResponse["status"] = "SUCCESS";
+		jsonResponse["closesIn"] = countdown / constants::OneSecond;
 		SendJsonResponse(response, jsonResponse);
 	}
 }

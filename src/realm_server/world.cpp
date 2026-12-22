@@ -535,10 +535,11 @@ namespace mmo
 	}
 
 	void World::Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale,
-		const uint8 gmLevel, const std::optional<Ticket>& ticket, JoinWorldCallback callback)
+		const uint8 gmLevel, const std::optional<Ticket>& ticket, const bool landsSafely, JoinWorldCallback callback)
 	{
-		SendJoin(characterData, accountFeatures, locale, gmLevel, std::move(callback), [&ticket](io::Writer& writer)
+		SendJoin(characterData, accountFeatures, locale, gmLevel, std::move(callback), [&ticket, landsSafely](io::Writer& writer)
 		{
+			writer << io::write<uint8>(landsSafely);
 			writer << io::write<uint8>(ticket ? auth::join_mode::Ticket : auth::join_mode::Proxied);
 			if (ticket)
 			{
@@ -552,7 +553,7 @@ namespace mmo
 	{
 		SendJoin(characterData, accountFeatures, locale, gmLevel, std::move(callback), [ticketId, &transit](io::Writer& writer)
 		{
-			writer << io::write<uint8>(auth::join_mode::Adopt) << io::write<uint64>(ticketId) << transit;
+			writer << io::write<uint8>(false) << io::write<uint8>(auth::join_mode::Adopt) << io::write<uint64>(ticketId) << transit;
 		});
 	}
 
@@ -820,12 +821,22 @@ namespace mmo
 		});
 	}
 
-	void World::RequestInstanceReset(const InstanceId& instanceId) const
+	void World::EndShard(const InstanceId& instanceId) const
 	{
 		GetConnection().sendSinglePacket([instanceId](auth::OutgoingPacket& outPacket)
 			{
-				outPacket.Start(auth::realm_world_packet::ResetInstance);
+				outPacket.Start(auth::realm_world_packet::EndShard);
 				outPacket << instanceId;
+				outPacket.Finish();
+			});
+	}
+
+	void World::RequestInstanceReset(const InstanceId& instanceId, const bool isForced) const
+	{
+		GetConnection().sendSinglePacket([instanceId, isForced](auth::OutgoingPacket& outPacket)
+			{
+				outPacket.Start(auth::realm_world_packet::ResetInstance);
+				outPacket << instanceId << io::write<uint8>(isForced);
 				outPacket.Finish();
 			});
 	}
@@ -1245,12 +1256,14 @@ namespace mmo
 		uint32 mapId;
 		Vector3 position;
 		float facingRadianVal;
+		uint8 landsSafely = 0;
 		if (!(packet >> io::read<uint64>(characterGuid)
 			>> io::read<uint32>(mapId)
 			>> io::read<float>(position.x)
 			>> io::read<float>(position.y)
 			>> io::read<float>(position.z)
 			>> io::read<float>(facingRadianVal)
+			>> io::read<uint8>(landsSafely)
 			))
 		{
 			return PacketParseResult::Disconnect;
@@ -1265,7 +1278,7 @@ namespace mmo
 		}
 
 		ILOG("Initializing transfer of player " << log_hex_digit(characterGuid) << " to: " << mapId << " - " << position);
-		player->InitializeTransfer(mapId, position, facingRadianVal);
+		player->InitializeTransfer(mapId, position, facingRadianVal, false, landsSafely != 0);
 
 		return PacketParseResult::Pass;
 	}

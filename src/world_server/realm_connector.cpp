@@ -479,9 +479,9 @@ namespace mmo
 			});
 	}
 
-	void RealmConnector::SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing)
+	void RealmConnector::SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing, const bool landsSafely)
 	{
-		sendSinglePacket([characterGuid, mapId, &position, &facing](auth::OutgoingPacket& outPacket)
+		sendSinglePacket([characterGuid, mapId, &position, &facing, landsSafely](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::world_realm_packet::TeleportRequest);
 				outPacket
@@ -490,7 +490,8 @@ namespace mmo
 					<< io::write<float>(position.x)
 					<< io::write<float>(position.y)
 					<< io::write<float>(position.z)
-					<< io::write<float>(facing.GetValueRadians());
+					<< io::write<float>(facing.GetValueRadians())
+					<< io::write<uint8>(landsSafely);
 				outPacket.Finish();
 			});
 	}
@@ -641,6 +642,7 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 				RegisterPacketHandler(auth::realm_world_packet::SetSubsystemEnabled, *this, &RealmConnector::OnSetSubsystemEnabled);
 				RegisterPacketHandler(auth::realm_world_packet::Shutdown, *this, &RealmConnector::OnShutdown);
 				RegisterPacketHandler(auth::realm_world_packet::ResetInstance, *this, &RealmConnector::OnResetInstance);
+				RegisterPacketHandler(auth::realm_world_packet::EndShard, *this, &RealmConnector::OnEndShard);
 				RegisterPacketHandler(auth::realm_world_packet::PlayerPetData, *this, &RealmConnector::OnPlayerPetData);
 				RegisterPacketHandler(auth::realm_world_packet::PetCreated, *this, &RealmConnector::OnPetCreated);
 				RegisterPacketHandler(auth::realm_world_packet::CreateShard, *this, &RealmConnector::OnCreateShard);
@@ -708,14 +710,16 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 		// Read the client locale so localized game data (gossip / quest-giver text) is served correctly.
 		uint32 localeValue = 0;
+		uint8 landsSafely = 0;
 		uint8 joinMode = auth::join_mode::Proxied;
-		if (!(packet >> io::read<uint32>(localeValue) >> io::read<uint8>(request->gmLevel) >> io::read<uint8>(joinMode)) ||
+		if (!(packet >> io::read<uint32>(localeValue) >> io::read<uint8>(request->gmLevel) >> io::read<uint8>(landsSafely) >> io::read<uint8>(joinMode)) ||
 			joinMode >= auth::join_mode::Count_)
 		{
 			ELOG("Failed to read PLAYER_CHARACTER_JOIN packet");
 			return PacketParseResult::Disconnect;
 		}
 		request->locale = LocaleIndexFromValue(localeValue);
+		request->landsSafely = landsSafely != 0;
 
 		NodeTicket ticket;
 		ticket.gmLevel = request->gmLevel;
@@ -1143,6 +1147,10 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		player->SetAccountFeatures(request.accountFeatures);
 		player->SetLocale(request.locale);
 		player->SetGmLevel(request.gmLevel);
+		if (request.landsSafely)
+		{
+			player->SetLandsSafely();
+		}
 		player->SetFallDamageConfig(m_fallDamageMinHeight, m_fallDamageLethalHeight);
 		if (request.transit)
 		{
@@ -1595,10 +1603,61 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult RealmConnector::OnResetInstance(auth::IncomingPacket& packet)
+	PacketParseResult RealmConnector::OnEndShard(auth::IncomingPacket& packet)
 	{
 		InstanceId instanceId;
 		if (!(packet >> instanceId))
+		{
+			ELOG("Failed to read EndShard packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		if (WorldInstance* instance = m_worldInstanceManager.GetInstanceById(instanceId))
+		{
+			for (const uint64 guid : GetPlayersIn(*instance))
+			{
+				if (const auto player = m_playerManager.GetPlayerByCharacterGuid(guid))
+				{
+					player->CancelTradeSession(static_cast<uint8>(game::trade_close_reason::Cancelled));
+				}
+			}
+			instance->End();
+		}
+		return PacketParseResult::Pass;
+	}
+
+	std::vector<uint64> RealmConnector::GetPlayersIn(const WorldInstance& instance)
+	{
+		std::vector<uint64> guids;
+		instance.ForEachObject([&guids](const auto& object)
+		{
+			if (object.GetTypeId() == ObjectTypeId::Player)
+			{
+				guids.push_back(object.GetGuid());
+			}
+			return true;
+		});
+		return guids;
+	}
+
+	void RealmConnector::LogOutPlayers(const WorldInstance& instance)
+	{
+		for (const uint64 guid : GetPlayersIn(instance))
+		{
+			const auto player = m_playerManager.GetPlayerByCharacterGuid(guid);
+			if (player && !player->MustStay())
+			{
+				WLOG("Character " << log_hex_digit(guid) << " is still in the closed shard " << instance.GetId() << " and is logged out");
+				RemoveCharacter(guid, auth::world_left_reason::ConnectionLost);
+			}
+		}
+	}
+
+	PacketParseResult RealmConnector::OnResetInstance(auth::IncomingPacket& packet)
+	{
+		InstanceId instanceId;
+		uint8 isForced = 0;
+		if (!(packet >> instanceId >> io::read<uint8>(isForced)))
 		{
 			ELOG("Failed to read ResetInstance packet from realm");
 			return PacketParseResult::Disconnect;
@@ -1609,6 +1668,11 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		{
 			// Already gone, which is exactly what the realm asked for.
 			return PacketParseResult::Pass;
+		}
+
+		if (isForced != 0)
+		{
+			LogOutPlayers(*instance);
 		}
 
 		// The realm decides on what it knows about its sessions; this node knows for certain.

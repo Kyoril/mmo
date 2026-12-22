@@ -2662,6 +2662,39 @@ namespace mmo
 			}
 		}
 
+		void luaGmCloseShard(const std::string& shard, const uint32 seconds)
+		{
+			g_runtime->session->GetRealm().GmShardClose(shard, seconds);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GM.CloseShard", { { "shard", shard }, { "seconds", seconds } });
+			}
+		}
+
+		void luaSwitchWorldNow()
+		{
+			g_runtime->session->GetRealm().SwitchWorldNow();
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("Player.SwitchWorldNow", {});
+			}
+		}
+
+		/// Returns the last notice about the closing of the shard: { type, seconds, name, counter }.
+		luabind::object luaGetWorldClosing(lua_State* state)
+		{
+			static constexpr const char* names[] = { "countdown", "failed", "open", "group", "ended" };
+			static_assert(std::size(names) == game::world_closing_notice::Count_);
+
+			const WorldClosingNotice& notice = g_runtime->session->GetRealm().GetWorldClosing();
+			luabind::object result = luabind::newtable(state);
+			result["type"] = std::string(names[std::min<size_t>(notice.type, std::size(names) - 1)]);
+			result["seconds"] = notice.seconds;
+			result["name"] = notice.name;
+			result["counter"] = notice.counter;
+			return result;
+		}
+
 		void luaGmSetSpeed(const float speed)
 		{
 			g_runtime->session->GetRealm().CheatSpeed(speed);
@@ -2750,6 +2783,8 @@ namespace mmo
 				luabind::def_lambda("SetWaitingNodeUnreachable", &luaSetWaitingNodeUnreachable),
 				luabind::def_lambda("SetConnectionDelay", &luaSetConnectionDelay),
 				luabind::def_lambda("GetShardChanges", &luaGetShardChanges),
+				luabind::def_lambda("GetWorldClosing", &luaGetWorldClosing),
+				luabind::def_lambda("SwitchWorldNow", &luaSwitchWorldNow),
 				luabind::def_lambda("GetLoadingScreens", &luaGetLoadingScreens),
 				luabind::def_lambda("LastShardChangeMs", &luaLastShardChangeMs),
 				luabind::def_lambda("ArrivalMaxVigor", &luaArrivalMaxVigor),
@@ -2971,6 +3006,7 @@ namespace mmo
 				luabind::def_lambda("GM_CancelShutdown", &luaGmCancelShutdown),
 				luabind::def("GM_GetShards", &luaGmGetShards),
 				luabind::def_lambda("GM_GotoShard", &luaGmGotoShard),
+				luabind::def_lambda("GM_CloseShard", &luaGmCloseShard),
 				luabind::def_lambda("GM_AcceptQuest", &luaGmAcceptQuest),
 				luabind::def_lambda("GM_TurnInQuest", &luaGmTurnInQuest),
 				luabind::def_lambda("GM_ClearInventory", &luaGmClearInventory),
@@ -3099,6 +3135,7 @@ namespace mmo
 				CancelShutdown = function() return GM_CancelShutdown() end,
 				GetShards = function() return GM_GetShards() end,
 				GotoShard = function(id) GM_GotoShard(id) end,
+				CloseShard = function(id, seconds) GM_CloseShard(id, seconds) end,
 				AcceptQuest = GM_AcceptQuest,
 				TurnInQuest = function(questId, rewardChoice) GM_TurnInQuest(questId, rewardChoice or 0) end,
 				ClearInventory = GM_ClearInventory,

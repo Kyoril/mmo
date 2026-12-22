@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000036;
+		constexpr uint32 ProtocolVersion = 0x00000037;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -634,6 +634,15 @@ namespace mmo
 				/// First packet to the new world node after a change of the shard: where the character got
 				/// to and how it moves. Payload: MovementInfo.
 				ShardArrival,
+
+				/// The player does not want to wait until its shard closes (see WorldClosing). Handled by
+				/// the realm. Empty.
+				SwitchWorldNow,
+
+				/// GAME MASTER (gm_level::SeniorGm). Closes a shard, its players move to others. Handled by
+				/// the realm; available in every build. Payload: uint8-length string with the shard id or a
+				/// unique start of it, uint32 seconds until it closes.
+				GmShardClose,
 
 				/// Counter constant
 				Count_,
@@ -1148,6 +1157,11 @@ namespace mmo
 
 				/// The new world node has sent everything the character sees after a change of the shard. Empty.
 				ShardArrived,
+
+				/// The shard of the character closes soon. Sent again whenever something changes and after
+				/// every arrival in such a shard. Payload: uint8 (world_closing_notice), uint32 seconds left,
+				/// uint8-length string with the name of the group member (GroupSwitches only).
+				WorldClosing,
 
 				/// Counter constant
 				Count_,

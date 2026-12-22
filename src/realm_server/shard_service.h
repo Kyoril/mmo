@@ -115,6 +115,9 @@ namespace mmo
 		uint32 missingPlaces = 0;
 	};
 
+	/// Says in English why a shard cannot be closed.
+	[[nodiscard]] String DescribeRefusal(const ClosingRefusal& refusal);
+
 	/// What a character in a closing shard has to know.
 	struct ClosingNotice
 	{
@@ -275,6 +278,9 @@ namespace mmo
 
 		/// Gets the time until a shard closes, or nothing if it does not.
 		[[nodiscard]] std::optional<GameTime> GetShardClosingTime(InstanceId id) const;
+
+		/// Whether a node was asked to send the character to another shard.
+		[[nodiscard]] bool IsMoving(uint64 characterGuid) const { return m_moves.contains(characterGuid); }
 
 		/// Whether the character is sent out of a closing shard whether it wants to or not.
 		[[nodiscard]] bool IsMoveForced(uint64 characterGuid) const;

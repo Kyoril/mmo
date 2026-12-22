@@ -334,6 +334,13 @@ namespace mmo
 		/// @param scriptMgr Pointer to the script manager.
 		void SetScriptMgr(LuaScriptMgr* scriptMgr) { m_scriptMgr = scriptMgr; }
 
+		/// The time of the instance is up and its players are about to be moved: decides all loot
+		/// rolls. Those that start later end at once.
+		void End();
+
+		/// Whether nobody may begin anything here that takes time.
+		[[nodiscard]] bool HasEnded() const { return m_hasEnded; }
+
 		template<class T>
 		T* FindByGuid(uint64 guid)
 		{
@@ -586,6 +593,8 @@ namespace mmo
 		const ConditionMgr& m_conditionMgr;
 
 		LuaScriptMgr* m_scriptMgr = nullptr;
+
+		bool m_hasEnded = false;
 
 		/// Per-instance encounter slot states. Key = slot id, value = encounter_state::Type value.
 		std::unordered_map<uint32, uint32> m_encounterStates;

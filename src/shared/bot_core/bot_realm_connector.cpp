@@ -738,6 +738,7 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::ShutdownCountdown, *this, &BotRealmConnector::OnShutdownCountdown);
 		RegisterPacketHandler(game::realm_client_packet::WorldNotice, *this, &BotRealmConnector::OnWorldNotice);
 		RegisterPacketHandler(game::realm_client_packet::GmShardListResult, *this, &BotRealmConnector::OnGmShardListResult);
+		RegisterPacketHandler(game::realm_client_packet::WorldClosing, *this, &BotRealmConnector::OnWorldClosing);
 
 		// Pet packets. Experience and learned-spell notices are followed by a PetSpells that carries
 		// what the bot needs.
@@ -3545,6 +3546,36 @@ namespace mmo
 			packet << io::write_dynamic_range<uint8>(shard);
 			packet.Finish();
 			});
+	}
+
+	void BotRealmConnector::GmShardClose(const std::string& shard, const uint32 seconds)
+	{
+		sendSinglePacket([&shard, seconds](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardClose);
+			packet << io::write_dynamic_range<uint8>(shard) << io::write<uint32>(seconds);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::SwitchWorldNow()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::SwitchWorldNow);
+			packet.Finish();
+			});
+	}
+
+	PacketParseResult BotRealmConnector::OnWorldClosing(game::IncomingPacket& packet)
+	{
+		if (!(packet >> io::read<uint8>(m_worldClosing.type) >> io::read<uint32>(m_worldClosing.seconds)
+			>> io::read_container<uint8>(m_worldClosing.name)))
+		{
+			ELOG("Failed to read WorldClosing packet");
+			return PacketParseResult::Disconnect;
+		}
+
+		++m_worldClosing.counter;
+		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult BotRealmConnector::OnGmShardListResult(game::IncomingPacket& packet)

@@ -372,6 +372,24 @@ namespace mmo
 		}
 	}
 
+	String DescribeRefusal(const ClosingRefusal& refusal)
+	{
+		switch (refusal.reason)
+		{
+		case ClosingRefusal::Reason::UnknownShard:
+			return "There is no such shard";
+		case ClosingRefusal::Reason::NotOpen:
+			return "The shard is still being created";
+		case ClosingRefusal::Reason::AlreadyClosing:
+			return "A shard of this map is closing already";
+		case ClosingRefusal::Reason::LastShard:
+			return "It is the last open shard of its map";
+		case ClosingRefusal::Reason::NoRoom:
+			return std::to_string(refusal.missingPlaces) + " places are missing in the other shards";
+		}
+		return {};
+	}
+
 	std::optional<ClosingRefusal> ShardService::CloseShard(const InstanceId id, const GameTime countdown)
 	{
 		using Reason = ClosingRefusal::Reason;

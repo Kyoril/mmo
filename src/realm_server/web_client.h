@@ -57,6 +57,9 @@ namespace mmo
 		/// POST /shards/drain: stops a shard ('id') from attracting players, so it closes once empty.
 		void handleDrainShard(const net::http::IncomingRequest& request, web::WebResponse& response) const;
 
+		/// Closes a shard after a countdown. Its players move to others.
+		void handleCloseShard(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+
 	private:
 		WebService& m_service;
 	};

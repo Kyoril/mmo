@@ -344,6 +344,12 @@ namespace mmo
 		/// @param validFor How long to try, in milliseconds.
 		void HandOver(uint64 ticketId, GameTime validFor);
 
+		/// Whether the character would lose something if it left now.
+		[[nodiscard]] bool MustStay() const { return MustStayInShard(GetShardMoveState()); }
+
+		/// The character was moved in midair: its first landing costs no health.
+		void SetLandsSafely() { m_landsSafely = true; }
+
 		/// Takes RequestShardMove and HandOver back.
 		void CancelShardMove();
 
@@ -359,6 +365,18 @@ namespace mmo
 		void TryShardMove();
 
 		[[nodiscard]] ShardMoveState GetShardMoveState() const;
+
+		/// Whether the last order to move came because the shard has closed.
+		[[nodiscard]] bool IsMoveForced() const
+		{
+			return m_shardMoveMode == auth::shard_move_mode::Forced || m_shardMoveMode == auth::shard_move_mode::ForcedLoadingScreen;
+		}
+
+		/// Goes on with a move out of a closed shard.
+		void TryForcedMove(GameTime now);
+
+		/// Ends whatever the character is busy with.
+		void InterruptEverything();
 
 		/// The character stays: tells the realm that HandOver did not happen.
 		void GiveUpHandOver();
@@ -1176,7 +1194,7 @@ namespace mmo
 		/// @param mapId The map to transfer to.
 		/// @param position The target position on that map.
 		/// @param facing The target facing.
-		void BeginMapTransfer(uint32 mapId, const Vector3& position, const Radian& facing);
+		void BeginMapTransfer(uint32 mapId, const Vector3& position, const Radian& facing, bool landsSafely = false);
 
 		void OnLevelUp(uint32 newLevel, int32 healthDiff, int32 manaDiff, const std::array<int32, MaxAttributes>& attributeDiffs,
 			int32 talentPoints, int32 attributePoints) override;
@@ -1299,6 +1317,9 @@ namespace mmo
 		/// Set after teleport or spawn so that air-spawned falls pass the anti-cheat check.
 		bool m_pendingFallStart{ false };
 
+		/// Whether the next landing costs no health, because the character was moved in midair.
+		bool m_landsSafely{ false };
+
 		/// @brief Minimum fall distance in meters before fall damage starts being applied.
 		float m_fallDamageMinHeight{ 5.0f };
 
@@ -1365,6 +1386,12 @@ namespace mmo
 		/// @brief Pending revive offer state — set when another player casts a revive spell on
 		/// The shard the character is to be sent to, if any.
 		std::optional<InstanceId> m_shardMoveTarget;
+
+		/// Since when the character has to leave its closed shard, or 0.
+		GameTime m_forcedMoveSince{ 0 };
+
+		/// Whether it was logged that a character cannot leave because of a missing answer.
+		bool m_isLateMoveReported{ false };
 		auth::ShardMoveMode m_shardMoveMode { auth::shard_move_mode::LoadingScreen };
 
 		/// Ticket of the node the character is to be given to, or 0, and until when.
