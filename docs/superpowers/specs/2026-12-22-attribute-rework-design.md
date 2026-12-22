@@ -1,6 +1,6 @@
 # Attribute rework: five universal attributes with stages
 
-Status: design, 2026-12-22, reviewed against the code, awaiting approval. Builds on
+Status: design, 2026-12-22, reviewed against the code and approved by the user, critical ticks added on request. Builds on
 [data-driven attributes](2026-10-29-data-driven-attributes-design.md) and touches part 1 of
 [combat stats](2026-10-30-combat-stats-and-regeneration-design.md).
 
@@ -28,6 +28,7 @@ cost; a stage bonus that merely repeats a talent.
 ## Decisions by the user
 
 - Universal attributes with stages (not a rename, not a version without stages).
+- Damage and healing over time can crit.
 - Mixed stages: stage 1 is the same for all classes, stage 2 is a class effect, stage 3 strengthens stage 2.
 - Names, thresholds, per-class points with one free refund, and progress in the character window were
   presented as defaults and not objected to.
@@ -60,7 +61,7 @@ New ids instead of reusing 0-4: a forgotten old reference then points at nothing
 |---|---|
 | Attack power | Warrior and Scout 2, casters 1 |
 | Spell damage and healing | 0.8 (all classes; it reaches a spell through its existing power factor) |
-| Crit chance (auto-attacks, weapon techniques, spells, heals) | 1 % per 1.5 points |
+| Crit chance (auto-attacks, weapon techniques, spells, heals, damage and healing over time) | 1 % per 1.5 points |
 | Crit damage | +1 percentage point on the crit multiplier (x2.00 becomes x2.01) |
 | Health | unchanged class factors: Warrior 15, Scout and Acolyte 10, Mage and Cleric 8 |
 | Armor | 2 |
@@ -81,9 +82,12 @@ With gear, characters may shift, but not far: for one fixed level 10 gear set pe
 mana stay within 10 % and calculated damage or healing over 60 s within 15 % of today. A small loss of armor from
 converted Agility is accepted.
 
-Periodic damage and healing still cannot crit; that would need new combat log and client work. Finesse is worth
-less to damage over time as a result, so the crit factor may differ per class (it is class data) to
-meet the balance check, most likely for the Acolyte.
+Damage and healing over time can crit (user request, 2026-12-22). Each tick rolls on its own. Chance and
+multiplier are those of a direct hit of the same spell, including talents: melee crit for melee and ranged damage
+classes, spell crit for the rest, x2 for heals. The caster's part is fixed when the effect is applied, like
+spell power today, so it still works if the caster is gone; the victim's part (chance to be crit) counts at each tick.
+A critical tick is **not** a crit for procs: "after a crit" talents and stages keep reacting to direct hits only,
+otherwise effects like Smoldering Wounds would feed themselves. Creature ticks can crit too, at the base chance.
 
 ### Class growth
 
@@ -135,7 +139,7 @@ Values are "stage 2 / stage 3". Stage 3 replaces stage 2, it does not add to it.
 |---|---|
 | Might | After a kill, your next damaging spell within 10 s deals 15 / 30 % more damage |
 | Finesse | After a spell crit, your next spell within 10 s casts 0.3 / 0.6 s faster |
-| Fortitude | Frost Nova shields you for 8 / 16 % of your maximum health for 8 s |
+| Fortitude | Frost Nova lowers the damage you take by 10 / 20 % for 8 s |
 | Fervor | After a kill, +50 % mana regeneration for 6 / 12 s |
 | Instinct | When hit in melee: +20 / 40 % movement speed for 3 s (ICD 15 s) |
 
@@ -190,6 +194,8 @@ That framework can absorb these lists later; waiting for it would triple the sco
   data keeps its meaning. `ClassEntry` gets source lists for spell damage, healing, spell crit, crit damage, rage
   generation, energy regeneration and crit taken. Melee crit, dodge and the pools use the existing lists.
 - Heals use the caster's spell crit chance instead of the hard-coded 5 %.
+- `PeriodicAuraLog` carries a crit flag; the combat log and the floating combat text show critical ticks like other
+  critical hits, for damage and healing. This is part of the protocol bump of merge 1.
 - Weapon techniques add the attribute crit chance. Today they roll a flat 5 % plus modifiers and ignore attributes;
   only auto-attacks read them.
 - Bug to fix first: direct spell damage adds flat spell damage twice, once through the power factor and once in full
@@ -201,10 +207,11 @@ That framework can absorb these lists later; waiting for it would triple the sco
 - One function computes the wanted set of stage spells from assigned points and class and applies the
   difference. It runs on login, class change, assigning a point and every reset. Stage spells are never stored
   and never appear in the spellbook. Temporary effects a lost stage has triggered may run out normally.
-- New player field: assigned points, one byte per attribute, so the client can show progress. This and the
-  new attribute ids need a **game protocol bump**. Client class data is exported with the same field numbers.
-- Percent-of-maximum heals, mana and shields need support if the effect system has none; it goes in as
-  general effect types, not as special cases for these spells.
+- New player field: assigned points, one byte per attribute, so the client can show progress. This needs a
+  **game protocol bump** in merge 2; merge 1 has its own for the new ids and the crit flag. Client class data is exported with the same field numbers.
+- The engine has no absorb shields, so no stage bonus uses one. `HealPct` exists; percent-of-maximum mana, healing
+  done, maximum health, crit damage and rage generation go in as general effect or aura types, not as special
+  cases for these spells.
 - Creatures: Might = old Strength, Fortitude = old Stamina, Finesse and Instinct both = old Agility, Fervor = old
   **Intellect**. Sources are remapped so that health, mana, armor, attack power, crit and dodge stay **exactly**
   the same, including elites, whose multiplier applies to the attribute before 20 is subtracted (flat mana could
@@ -260,7 +267,7 @@ A merge reaches players the next morning, so merge 1 must not mention stages any
 
 ## Verification
 
-- Unit tests: `above` handling, each new source, neutral at 20, crit taken floor, stage set for every trigger
+- Unit tests: `above` handling, each new source, neutral at 20, crit taken floor, critical ticks (chance, multiplier, log flag, caster gone, no crit proc), stage set for every trigger
   (login, class change, assign, reset), stage 3 replacing stage 2, items not counting.
 - Data test: creature values as specified before and after, for every creature in the data at its real level and
   elite multiplier; naked and geared class values within the limits above; no reference to ids 0-4 left; every class has a spell for each attribute and stage.
