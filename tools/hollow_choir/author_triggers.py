@@ -1,6 +1,6 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Author the Hollow Choir encounter triggers (ids 53-76, 228-254) and link them to their creatures,
+Author the Hollow Choir encounter triggers (ids 53-76, 228-255) and link them to their creatures,
 objects and to the map.
 
     py -3 tools/hollow_choir/author_triggers.py            # validate only
@@ -57,7 +57,7 @@ TRIGGER, YELL, SAY, SET_OBJECT_STATE, SET_SPAWN_STATE, CAST_SPELL, DELAY, CANCEL
 DESPAWN, EMOTE, SET_ENCOUNTER, SUMMON, APPLY_AURA, REMOVE_AURA = 21, 23, 24, 25, 29, 30
 SET_INSTANCE_VAR, BROADCAST, RANDOM_TRIGGER = 31, 32, 39
 # trigger_action_target
-OWNER, NAMED_OBJECT, NAMED_CREATURE, RANDOM_PLAYER, RANDOM_PLAYER_NOT_VICTIM = 1, 4, 5, 7, 11
+OWNER, NAMED_OBJECT, NAMED_CREATURE, TRIGGERING_UNIT, RANDOM_PLAYER, RANDOM_PLAYER_NOT_VICTIM = 1, 4, 5, 6, 7, 11
 # trigger_spell_cast_target
 AT_CASTER = 0
 # trigger_flags
@@ -67,7 +67,8 @@ NOT_STARTED, IN_PROGRESS, DONE = 0, 1, 2
 
 OSWIN, MERETH, VEYR, WYSTAN = 86, 87, 88, 225
 RISEN_NOVICE, MOURNING_CHORISTER, HOLLOW_CHORISTER, CANDLEBEARER, SCRIBE = 89, 90, 91, 94, 226
-LOCK, BOOK = 58, 59
+MIDDLE_STONE, LOCK, BOOK = 56, 58, 59
+KEY_ON_STONE = 489
 HOLLOW_CHOIR_MAP = 1
 ENCOUNTER = {OSWIN: 1, MERETH: 2, VEYR: 3, WYSTAN: 4}
 
@@ -91,6 +92,12 @@ LOCALES = (2, 1, 3, 4)
 
 # The lines of the scriptorium: (English, German, French, Russian).
 LINES = {
+    "stone_answers": (
+        "strikes the key against the stone. The iron takes up the note and holds it.",
+        "schlägt den Schlüssel am Stein an. Das Eisen nimmt den Ton auf und hält ihn.",
+        "frappe la clé contre la pierre. Le fer prend la note et la garde.",
+        "ударяет ключом о камень. Железо подхватывает ноту и держит её.",
+    ),
     "lock_opens": (
         "The key sings. The lock answers, and the door swings open.",
         "Der Schlüssel singt. Das Schloss antwortet, und die Tür geht auf.",
@@ -444,6 +451,10 @@ TRIGGERS = {
 
 # --- Lock and book of the scriptorium (object id: triggers) ----------------------------------------
 OBJECT_TRIGGERS = {
+    MIDDLE_STONE: [
+        trigger(255, "Hollow Choir - Key on the Middle Stone", [ev(ON_INTERACTION)],
+                [act(EMOTE, TRIGGERING_UNIT, data=[KEY_ON_STONE], texts=LINES["stone_answers"])]),
+    ],
     LOCK: [
         trigger(232, "Hollow Choir - Scriptorium Opens", [ev(ON_INTERACTION)],
                 [broadcast(LINES["lock_opens"]), scriptorium_door(1), act(SET_INSTANCE_VAR, data=[LOCK_OPEN, 1])],

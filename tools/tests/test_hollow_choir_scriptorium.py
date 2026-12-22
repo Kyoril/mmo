@@ -97,6 +97,7 @@ def setUpModule():
 		"loot": catalog("unit_loot_pb2", "UnitLoot", "unit_loot.data"),
 		"item_displays": catalog("item_display_pb2", "ItemDisplayData", "item_displays.data"),
 		"quests": catalog("quests_pb2", "Quests", "quests.data"),
+		"conditions": catalog("conditions_pb2", "Conditions", "conditions.data"),
 	}
 
 
@@ -584,6 +585,98 @@ class LootTest(unittest.TestCase):
 				icon = CATALOGS["item_displays"][self.items[i].displayid].icon
 				self.assertTrue((CLIENT / icon).is_file(), icon)
 				self.assertEqual({i}, used[icon.lower()])
+
+
+EDWIN, CALLORAN = 221, 25
+DAILY, AUTO_REWARDED = 0x40, 0x20
+QUEST_CHECK, QUEST_INCOMPLETE = 3, 3
+EMOTE, TRIGGERING_UNIT = 23, 6
+MIDDLE_STONE, KEY_RING, GRAVE_WAX, BARROW_IRON = 56, 281, 289, 290
+QUEST_FIELDS = ("name", "detailstext", "objectivestext", "requestitemstext", "offerrewardtext")
+# id: (giver, ender, previous, xp and class xp, copper, group size, flags, objectives)
+FOURTH_BOOK = {
+	128: (EDWIN, EDWIN, 59, 1200, 1200, 5, 0, [("creature", 86, 1), ("creature", 87, 1), ("creature", 88, 1)]),
+	129: (EDWIN, CALLORAN, 128, 800, 400, 0, 0, [("item", GRAVE_WAX, 10), ("item", BARROW_IRON, 5)]),
+	130: (CALLORAN, EDWIN, 129, 600, 300, 0, 0, [("object", MIDDLE_STONE, 1)]),
+	131: (EDWIN, EDWIN, 130, 1800, 3500, 5, 0, [("creature", PRIOR, 1)]),
+	132: (EDWIN, EDWIN, 131, 0, 2800, 5, DAILY, [("creature", PRIOR, 1)]),
+}
+# The six standing stones on the barrow ridge trail lie around this spot (x, z on map 0).
+STONE_RING = (-82.0, 1076.0)
+
+
+class QuestTest(unittest.TestCase):
+	def setUp(self):
+		self.quests = {i: CATALOGS["quests"].get(i) for i in FOURTH_BOOK}
+		self.assertNotIn(None, self.quests.values())
+
+	def test_chain(self):
+		for i, (giver, ender, previous, xp, copper, players, flags, objectives) in FOURTH_BOOK.items():
+			with self.subTest(quest=i):
+				quest, units = self.quests[i], CATALOGS["units"].values()
+				self.assertEqual(([giver], [ender]), ([u.id for u in units if i in u.quests], [u.id for u in units if i in u.end_quests]))
+				self.assertEqual((10, 10, previous, xp, xp, copper, players),
+					(quest.minlevel, quest.questlevel, quest.prevquestid, quest.rewardxp, quest.rewardclassxp, quest.rewardmoney, quest.suggestedplayers))
+				self.assertEqual(flags, quest.flags & (DAILY | AUTO_REWARDED))
+				self.assertEqual(objectives, [("creature", r.creatureid, r.creaturecount) if r.creatureid else ("object", r.objectid, r.objectcount)
+					if r.objectid else ("item", r.itemid, r.itemcount) for r in quest.requirements])
+
+	def test_texts(self):
+		for i, quest in self.quests.items():
+			with self.subTest(quest=i):
+				self.assertEqual([], missing_languages(quest, *QUEST_FIELDS))
+				german = " ".join(e.value for field in QUEST_FIELDS for e in getattr(quest, field + "_loc") if e.locale == 1)
+				self.assertNotRegex(german, r"\b([Dd]u|[Dd]ir|[Dd]ich|[Dd]ein(e[mnrs]?)?)\b")
+
+	def test_key_ring_is_a_keepsake(self):
+		self.assertEqual([(KEY_RING, 1)], [(r.itemid, r.count) for r in self.quests[130].rewarditems])
+		self.assertEqual([], [i for i, q in self.quests.items() if i != 130 and (q.rewarditems or q.rewarditemschoice)])
+		ring = CATALOGS["items"][KEY_RING]
+		self.assertEqual((RARE, ON_PICKUP, 0, 1), (ring.quality, ring.bonding, ring.sellprice, ring.maxcount))
+
+	def test_wax_and_iron_drop_for_the_quest_only(self):
+		for item, count, sources, most_kills in ((GRAVE_WAX, 10, {222, 223, 224}, 25), (BARROW_IRON, 5, {58, 59}, 15)):
+			with self.subTest(item=CATALOGS["items"][item].name):
+				tables = {t.id: d for t in CATALOGS["loot"].values() for g in t.groups for d in g.definitions if d.item == item}
+				self.assertEqual(sources, {u.id for u in CATALOGS["units"].values() if tables.keys() & set(u.unitlootentries)})
+				for drop in tables.values():
+					self.assertTrue(drop.isactive and drop.mincount == 1)
+					self.assertLessEqual(count / (drop.dropchance / 100), most_kills)
+					condition = CATALOGS["conditions"][drop.condition]
+					self.assertEqual((QUEST_CHECK, 129, QUEST_INCOMPLETE), (condition.conditionType, condition.param1, condition.param2))
+				self.assertGreaterEqual(CATALOGS["items"][item].quality, 1)
+
+	def test_middle_stone_stands_in_the_ring(self):
+		"""It rings for whoever carries the key and stays where it is, without hiding the hearthstone of quest 118."""
+		spots = [s.location for s in CATALOGS["maps"][0].objectspawns if s.objectentry == MIDDLE_STONE and s.isactive]
+		self.assertEqual(1, len(spots))
+		stone = CATALOGS["objects"][MIDDLE_STONE]
+		self.assertEqual((QUEST_OBJECT, 130, stone.displayid), (stone.type, stone.requiredquest, stone.data[1]))
+		self.assertEqual([], missing_languages(stone, "name"))
+		self.assertLess(math.dist(STONE_RING, (spots[0].positionx, spots[0].positionz)), 3.5)
+		hearth, = [s.location for s in CATALOGS["maps"][0].objectspawns if s.objectentry == 46]
+		self.assertGreater(math.dist((hearth.positionx, hearth.positionz), (spots[0].positionx, spots[0].positionz)), 1.8)
+		entry = next(s for s in CATALOGS["maps"][0].objectspawns if s.objectentry == MIDDLE_STONE)
+		points = object_points(entry)
+		self.assertGreater(points[:, 1].max() - spots[0].positiony, 1.8, "taller than a player")
+		self.assertTrue(1000 <= entry.respawndelay <= 15000)
+
+	def test_middle_stone_answers(self):
+		trigger, = [CATALOGS["triggers"][i] for i in CATALOGS["objects"][MIDDLE_STONE].triggers]
+		self.assertEqual([ON_INTERACTION], [e.type for e in trigger.newevents])
+		action, = trigger.actions
+		self.assertEqual((EMOTE, TRIGGERING_UNIT), (action.action, action.target))
+		self.assertEqual(sorted(LOCALES), sorted(e.locale for e in action.texts_loc if e.value))
+		self.assertTrue(all((CLIENT / f).is_file() for f in CATALOGS["sounds"][action.data[0]].files))
+
+	def test_middle_stone_can_be_reached(self):
+		from worldkit.nav import NavQuery
+		from worldkit.paths import data_dir
+		location = next(s.location for s in CATALOGS["maps"][0].objectspawns if s.objectentry == MIDDLE_STONE)
+		with NavQuery(data_dir().parent / "nav", "Development") as nav:
+			ways = [nav.path((-101.7, 10.9, 1060.4), (location.positionx + math.cos(a) * 2.5, location.positiony, location.positionz + math.sin(a) * 2.5))
+				for a in (0, math.pi / 2, math.pi, 3 * math.pi / 2)]
+		self.assertGreaterEqual(sum(way is not None and way < 45 for way in ways), 3, ways)
 
 
 if __name__ == "__main__":

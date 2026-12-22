@@ -145,6 +145,20 @@ class HollowChoirDataTest(unittest.TestCase):
 				if quest_id in GROUP_QUESTS:
 					self.assertEqual(5, quest.suggestedplayers)
 
+	def test_map_shows_where_to_look(self):
+		"""Quests with work in the open mark it on the map; the marked circle holds the targets and little else."""
+		spawns = self.maps[0]
+		for quest_id, wanted in ((123, {48, 49, 50}), (125, {REMAINS}), (126, set(LAMPS)), (129, {58, 59}), (130, {56})):
+			with self.subTest(quest=quest_id):
+				quest = self.quests[quest_id]
+				if quest_id in (125, 129):
+					spots = [(s.positionx, s.positionz) for s in spawns.unitspawns if s.unitentry in wanted]
+				else:
+					spots = [(s.location.positionx, s.location.positionz) for s in spawns.objectspawns if s.objectentry in wanted]
+				self.assertTrue(spots and quest.HasField("pointmapid") and quest.pointmapid == 0)
+				farthest = max(math.dist((quest.pointx, quest.pointy), spot) for spot in spots)
+				self.assertTrue(farthest <= quest.pointopt <= farthest + 15, f"{farthest:.0f} m to the farthest target, circle {quest.pointopt}")
+
 	def test_osric_keeps_only_his_own_quests(self):
 		self.assertEqual([49, 50, 53, 94, 133], sorted(self.units[OSRIC].quests))
 

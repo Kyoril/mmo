@@ -194,7 +194,9 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
   - Alone at level 9: the three registers in the cloister (q123); then eight Oathbound Remains, who turn to face the door (q125), and four grave lamps (q126).
   - With a group at level 10, after q123: Oswin (q124), Mereth (q134) and Veyr (q59), to be taken together for one run. q59 offers the Choirbinder's Sash, the Reliquary Bracers or the Sexton's Gloves.
   - After q59: the dailies q60, q61 and q62. Whoever brought the tune from Osric (q133) also takes his sheet back to him (q127).
+  - After q59 as well, the way to the fourth book: the three pieces of a key (q128), wax and iron for it, brought to Magister Calloran in Haven (q129), the right note from the middle stone of the Old Stone Ring (q130, given by Calloran), then Prior Wystan (q131) and the daily q132.
   - q57 and q58 have no giver any more. Whoever still carries them hands them in to Osric.
+- **The fourth book** (user decision, 2026-12-22): the abbey kept four registers, not three. The fourth belonged to **Prior Wystan** (u225), and the names in it were written down *before* the people died. Oswin, Mereth and Veyr locked him into the scriptorium with his book and divided the key among them. Its last page is torn out, and the hundred before it are in a hand Edwin does not know: "They are older than the abbey" (q131). Whose hand that was is open. [C]
 - **The grounds:** Oathbound Remains, two Abbey Sentinels and an Ashen Chorister keep the reed pools, the switchback and the lawns around the church. A few of the Remains walk a round, the others stand and look at the door (level 9–10; the Sentinels are elites and stand away from the registers and the lamps). [C]
 - The ruined bell tower overlooks a path north-west of Oakenshire. [E] The path leaves the Old King's Road at (59, 498), runs between the reed pools and climbs a switchback to the west arch. The pin (`dungeon_entrance`) stays at (103, 346) on the plateau edge. The portal lies across the court at (140, 345). [C]
 - **What a pilgrim passes**, from the road up: the **pilgrims' gate**, a broken arch over the path just past the fork (57, 486), with a lantern on each side; the **reed pools** left and right of the path (z 335–400), with a few old graves sinking at the water's edge; the switchback between walls of pale limestone; the court with the west arch. Looking back through the arch, the view stays open over the hollow to the west. [C]
@@ -372,7 +374,7 @@ The user approved it on 2026-12-08.
 | Lina Groveroot | herbalist; robbed on the trail south of town | `hub_near_lina_groveroot` | 26 | 9 / 9 | [C] |
 | Guard-Corporal Rowan Hale | Oakenshire Watch, west gate | `oakenshire_west_gate` | 46 | 24, 54 / 24, 66 | [C] |
 | Gatewarden Elias Rook | Oakenshire Watch, west gate | `briarwatch_west_gate` | 47 | 25, 122 / – | [C] |
-| Edwin Ashcombe | sexton of the ruined abbey, at its west arch | `dungeon_entrance` | 221 | 59–62, 123–127, 134 / 59–62, 122–126, 133, 134 | [C] |
+| Edwin Ashcombe | sexton of the ruined abbey, at its west arch | `dungeon_entrance` | 221 | 59–62, 123–129, 131, 132, 134 / 59–62, 122–126, 128, 130–134 | [C] |
 | Armsmaster Theobald Kerrin | runs the Westwatch Training Yard | `haven` (placeholder) | 41 | 22 / 21, 22 | [E][C] |
 | Sergeant Bram Halford | veteran; final opponent of q22 | `haven` | 43 | – | [E][C] |
 | Thalric Stonehammer | foreman and master builder of the Briarwatch camp | `briarwatch_camp` | 36 | 19, 26, 27, 110 / 19, 25, 26, 27 | [C] |
@@ -389,7 +391,8 @@ The user approved it on 2026-12-08.
 | Brother Oswin | Keeper of the Vigil; writes the names | map 1 | 86 | – | [C] |
 | Sister Mereth | The Mourning Voice; mourns them | map 1 | 87 | – | [C] |
 | Cantor Veyr | The Hollow Choir; sings them | map 1 | 88 | – | [C] |
-| Magister Calloran | Haven binder, at the summoning stone on the upper square | `haven` | 25 | 74, 93 / 73, 93 | [C] |
+| Prior Wystan | Keeper of the Fourth Book; writes the living | map 1, scriptorium | 225 | – | [C] |
+| Magister Calloran | Haven binder, at the summoning stone on the upper square | `haven` | 25 | 74, 93, 130 / 73, 93, 129 | [C] |
 | Watch-Captain Corwin Ashby | commands the Haven Watch at the north gate | `haven` | 98 | 73, 91, 92 / 90, 91, 92 | [C] |
 | Osric Penhallow | banker of the Haven Exchange | `haven` | 104 | – / 74 | [C] |
 | Road-Warden Petra Lowell | Haven Watch; keeps the Haven Road | `crossroads_inn` | 125 | 79, 81 / 78, 79 | [C] |

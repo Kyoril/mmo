@@ -1,5 +1,5 @@
 -- e2e-own-character: hcw
--- e2e-timeout: 420
+-- e2e-timeout: 540
 --
 -- The scriptorium of the Hollow Choir (map 1) and its optional boss, Prior Wystan:
 --
@@ -9,13 +9,14 @@
 --           * Written Name (276) comes about twice as often while a scribe writes,
 --           * the page of the instance (variable 2014) adds one ability of the boss who wrote it,
 --           * scribes rise at 65 % and 30 %, write instead of fighting, and leave with a reset.
+--   Loot    * exactly one of his six rare items.
 --
 -- Godmode keeps the level-1 test character alive; GM.DamageTarget walks the thresholds.
 
+local Book = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "../shared/fourth_book.lua")
 local WYSTAN, SCRIBE, VEYR = 225, 226, 88
 local DOOR, LOCK, BOOK = 57, 58, 59
 local OPEN, WRITTEN_NAME, READING_ALOUD, COPYING = 39, 276, 278, 279
-local KEY_QUEST = 130
 local PAGE = 2014
 local PAGE_ABILITIES = { { 253, "Guttering Candle" }, { 258, "Silent Place" }, { 260, "Dissonance" } }
 
@@ -102,15 +103,9 @@ GM.Godmode(true)
 Port(HALL)
 ClearHall()
 UseLock(0, "without the key quest")
--- The quest is for level 10.
-if GetLevel(Me()) < 10 then
-	GM.LevelUp(10 - GetLevel(Me()))
-	Assert(WaitUntil(function() return GetLevel(Me()) >= 10 end, 10000, "level 10"), "the character should reach level 10")
-end
-GM.AcceptQuest(KEY_QUEST)
-Sleep(500)
-GM.TurnInQuest(KEY_QUEST)
-Sleep(1000)
+Book.EarnKey()
+Port(HALL)
+ClearHall()
 UseLock(0, "while Veyr lives")
 
 -- Unseen, so that nothing from the apse follows us back to the lock.
@@ -150,8 +145,11 @@ for page, ability in ipairs(PAGE_ABILITIES) do
 		Assert(other <= page or SpellGoCount(wystan, foreign[1]) == 0, "page " .. page .. " should not add " .. foreign[2])
 	end
 end
-Assert(SpellGoCount(wystan, WRITTEN_NAME) >= 2, "Written Name should have come back")
-Assert(SpellGoCount(wystan, READING_ALOUD) >= 1, "Wystan should read aloud")
+-- The three pages can come within the first twenty seconds, his own abilities take longer.
+Assert(WaitUntil(function() FaceUnit(wystan); return SpellGoCount(wystan, WRITTEN_NAME) >= 2 end, 32000, "second name"),
+	"Written Name should come back")
+Assert(WaitUntil(function() FaceUnit(wystan); return SpellGoCount(wystan, READING_ALOUD) >= 1 end, 26000, "reads aloud"),
+	"Wystan should read aloud")
 Assert(Scribes() == 0, "no scribe should write above 65 %")
 
 DamageBelow(wystan, 65)
@@ -189,6 +187,20 @@ Assert(WaitUntil(function() return not IsAlive(wystan) end, 15000, "Wystan dies"
 StopAttack()
 Assert(WaitUntil(function() return DoorState() == 1 end, 5000, "door opens"), "Wystan's death should open the door")
 Assert(WaitUntil(function() return Scribes() == 0 end, 10000, "scribes gone"), "the scribes should not outlive Wystan")
+
+-- One rare for the kill, never two and never none.
+LootUnit(wystan)
+Sleep(800)
+for slot = 0, 5 do
+	TakeLootItem(slot)
+end
+Sleep(800)
+ReleaseLoot(wystan)
+local rares = 0
+for item = 282, 287 do
+	rares = rares + GetItemCount(item)
+end
+Assert(rares == 1, "Wystan should leave exactly one rare item, there are " .. rares)
 
 -- The page is turned for good.
 Assert(CastSpellOnObject(OPEN, Thing(BOOK, LECTERN, "fourth book")), "the book should still lie there")

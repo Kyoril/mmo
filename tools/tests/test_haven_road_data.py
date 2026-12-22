@@ -230,14 +230,15 @@ class HavenRoadDataTest(unittest.TestCase):
 					self.assertIn(17, self.data.units[unit_id].triggers)
 
 	def test_named_trigger_targets_exist(self):
-		# triggers of every map are checked, so the objects of every map count
+		# triggers of every map are checked, so the objects and creatures of every map count
 		object_names = {spawn.name for game_map in self.data.maps.values() for spawn in game_map.objectspawns}
+		creature_names = {spawn.name for game_map in self.data.maps.values() for spawn in game_map.unitspawns}
 		for trigger in self.data.triggers.values():
 			if trigger.id < 118:
 				continue
 			for action in trigger.actions:
 				if action.target == 5:
-					self.assertIn(action.targetname, self.spawn_names, f"trigger {trigger.id}")
+					self.assertIn(action.targetname, creature_names, f"trigger {trigger.id}")
 				elif action.target == 4:
 					self.assertIn(action.targetname, object_names, f"trigger {trigger.id}")
 

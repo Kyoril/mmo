@@ -70,6 +70,7 @@ SOUND_ENTRIES = [
     (486, "Hollow Choir - Written Name Mark", "Wystan_NameMark.wav", False, 1.00),
     (487, "Hollow Choir - Reading Aloud Cast", "Wystan_ReadingCast.wav", False, 0.95),
     (488, "Hollow Choir - Reading Aloud Release", "Wystan_ReadingRelease.wav", False, 1.00),
+    (489, "Hollow Choir - Key on Stone", "Key_OnStone.wav", False, 0.90),
 ]
 SND = {name[len("Hollow Choir - "):]: sid for sid, name, *_ in SOUND_ENTRIES}
 
