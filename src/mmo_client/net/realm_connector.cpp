@@ -1828,4 +1828,13 @@ namespace mmo
 			packet.Finish();
 		});
 	}
+
+	void RealmConnector::GmShardClose(const std::string& shard, const uint32 seconds)
+	{
+		sendSinglePacket([&shard, seconds](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardClose);
+			packet << io::write_dynamic_range<uint8>(shard) << io::write<uint32>(seconds);
+			packet.Finish();
+		});
+	}
 }
