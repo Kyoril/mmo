@@ -13,11 +13,15 @@ that never crit.
 
 Simplifications:
 - A single target of level 10 that is attacked from the front, never dies and never hits back, so
-  there is no rage from damage taken and no interrupted cast.
+  there is no rage from damage taken and no interrupted cast. It dodges and parries auto-attacks;
+  spells and weapon techniques always hit, as on the server.
+- The rage of every hit is kept until it is spent: the maximum of 100 rage is not applied.
+- Abilities of level 10 that no rotation uses: Execute, Shockwave and Crippling Strike (Warrior),
+  Twin Slash (Scout), Drain Essence, Rot Field and Gloomlings (Acolyte).
 - No talents, no racial abilities, no buffs. Buffs add about the same to both sides and would only
   hide differences.
 - Casts are counted as fractions: a rotation spends time and power at its average rate, so one more
-  point of an attribute never jumps to a whole extra cast.
+  point of an attribute never jumps to a whole extra cast. Short fights are therefore less exact.
 - Casters do not swing their weapon.
 """
 
@@ -29,7 +33,10 @@ from data_io import load_modules, read
 from stat_model import (ACOLYTE, CLERIC, LEVEL_10_GEAR, MAGE, SCOUT, WARRIOR, class_values, f32, gear_points,
                         load_baseline)
 
+# The limits of the design are for this duration
 FIGHT_SECONDS = 60.0
+# Shown for information
+SHORT_FIGHTS = (20.0, 40.0)
 LEVEL = 10
 POINTS = 15
 
@@ -41,6 +48,7 @@ SHADOWBOLT, CORRUPTING_TOUCH, WASTING_PLAGUE = 74, 24, 1334
 CHARGE, BLOODRUSH, SHIELD_SLAM, REND, STRIKE = 48, 62, 142, 19, 71
 QUICK_CUT, QUICK_CUT_ENERGY, WOUNDING_STRIKE, WOUNDED, RUTHLESS_STRIKE = 163, 164, 160, 165, 77
 SMITE, HOLY_FIRE = 57, 58
+FIREBALL = 1427
 
 
 @dataclass(frozen=True)
@@ -60,6 +68,8 @@ CASTER_ROTATIONS = {
 }
 # Shown in the report without a limit: the Cleric is judged as a healer
 CLERIC_DAMAGE_ROTATION = CasterRotation(filler=SMITE, periodic=(HOLY_FIRE,))
+# Also without a limit: a single spell and nothing else
+SINGLE_SPELLS = ((MAGE, FIREBALL), (MAGE, FROSTBOLT), (ACOLYTE, SHADOWBOLT))
 # Warrior: Charge and Bloodrush once, Shield Slam on cooldown, Rend kept up, Strike with the remaining rage.
 # Scout: Quick Cut on cooldown, Wounding Strike and Ruthless Strike in turns with the remaining energy.
 
@@ -67,6 +77,8 @@ CLERIC_DAMAGE_ROTATION = CasterRotation(filler=SMITE, periodic=(HOLY_FIRE,))
 TARGET_UNIT = 18
 TARGET_ARMOR = 651
 TARGET_DODGE = 6.35
+# Spell 35, GameUnitS::ParryChance
+TARGET_PARRY = 5.0
 
 # GameUnitS::GetUnitMissChance, MeleeMissChance; OffhandRageFactor and MaxDamageRatio in auto_attack_rage.cpp
 MISS_CHANCE = 5.0
@@ -224,15 +236,15 @@ class Swings:
     hits: float
 
 
-def swings(fighter):
+def swings(fighter, seconds=FIGHT_SECONDS):
     """Auto-attacks of all weapons over the fight: the combat table of RollMeleeOutcomeAgainst."""
     s = fighter.settings
     total = Swings(0.0, 0.0, 0.0)
     for hand, weapon in enumerate(fighter.weapons):
         speed = weapon.delay / 1000.0
-        count = FIGHT_SECONDS / speed
+        count = seconds / speed
         hand_factor = s.offhand_damage_multiplier if hand else 1.0
-        avoided = MISS_CHANCE + (OFFHAND_MISS_PENALTY if hand else 0.0) + TARGET_DODGE
+        avoided = MISS_CHANCE + (OFFHAND_MISS_PENALTY if hand else 0.0) + TARGET_DODGE + TARGET_PARRY
         crit = min(5.0 + fighter.stats["crit"], 100.0 - avoided - s.glancing_base_chance) / 100.0
         # A glancing blow on a target of the same level takes no damage away, it only can not crit
         normal = 1.0 - avoided / 100.0 - crit
@@ -251,15 +263,15 @@ def swings(fighter):
     return total
 
 
-def proc_damage(fighter, hits):
+def proc_damage(fighter, hits, seconds):
     """Periodic damage that worn items apply with a chance per melee hit, e.g. the Coffin Nail Dagger."""
     total = 0.0
     for proc in fighter.procs:
         applied = fighter.spells[effect_of(proc, APPLY_AURA, PROC_TRIGGER).triggerspell]
-        per_second = hits * proc.procchance / 100.0 / FIGHT_SECONDS
+        per_second = hits * proc.procchance / 100.0 / seconds
         # A new proc resets the duration: it runs whenever the last duration seconds had one
         uptime = 1.0 - (1.0 - min(per_second, 1.0)) ** (applied.duration / 1000.0)
-        total += FIGHT_SECONDS * uptime / tick_seconds(applied) * tick(fighter, applied)
+        total += seconds * uptime / tick_seconds(applied) * tick(fighter, applied)
     return total
 
 
@@ -277,7 +289,7 @@ def zero_of(falling, low, high):
     return low
 
 
-def caster_total(fighter, rotation):
+def caster_total(fighter, rotation, fight_seconds=FIGHT_SECONDS):
     """{spell name: amount}. Casts at full speed until the mana is gone, then whenever there is enough again."""
     spells = fighter.spells
     filler = spells[rotation.filler]
@@ -290,7 +302,7 @@ def caster_total(fighter, rotation):
     five_seconds = fighter.settings.five_second_rule_ms / 1000.0
 
     opener_seconds = sum(cast_seconds(fighter, spell) for spell in opener)
-    seconds = FIGHT_SECONDS - opener_seconds
+    seconds = fight_seconds - opener_seconds
     mana = fighter.stats["mana"] - sum(spell.cost for spell in opener) + opener_seconds * casting_regen
 
     periodic_rate = {spell.id: 1000.0 / spell.duration for spell in periodic}
@@ -319,6 +331,11 @@ def caster_total(fighter, rotation):
     periodic_seconds = full_seconds + slow_seconds * slow_share
     direct = direct_heal if any(e.type == HEAL for e in filler.effects) else direct_damage
     result = {filler.name: filler_casts * direct(fighter, filler)}
+    if any(e.type == APPLY_AURA and e.aura in (PERIODIC_DAMAGE, PERIODIC_HEAL) for e in filler.effects):
+        # The next cast resets the duration and keeps the rhythm of the ticks
+        duration = filler.duration / 1000.0
+        covered = full_seconds * min(1.0, duration * full_rate) + slow_seconds * min(1.0, duration * slow_rate)
+        result[f"{filler.name} over time"] = covered / tick_seconds(filler) * tick(fighter, filler)
     for spell in periodic:
         amount = periodic_seconds / tick_seconds(spell) * tick(fighter, spell)
         if any(e.type == SCHOOL_DAMAGE for e in spell.effects):
@@ -332,15 +349,15 @@ def caster_total(fighter, rotation):
     return result
 
 
-def warrior_total(fighter):
+def warrior_total(fighter, seconds=FIGHT_SECONDS):
     spells = fighter.spells
-    auto = swings(fighter)
+    auto = swings(fighter, seconds)
     charge, bloodrush, slam, rend, strike = (spells[i] for i in (CHARGE, BLOODRUSH, SHIELD_SLAM, REND, STRIKE))
     energize = effect_of(bloodrush, APPLY_AURA, PERIODIC_ENERGIZE)
     rage = (auto.rage + effect_of(charge, ENERGIZE).basepoints + effect_of(bloodrush, ENERGIZE).basepoints
             + bloodrush.duration // energize.amplitude * energize.basepoints)
     gcd = fighter.settings.global_cooldown_ms / 1000.0
-    casts = FIGHT_SECONDS / gcd - 2.0
+    casts = seconds / gcd - 2.0
 
     def use(spell, most):
         nonlocal rage, casts
@@ -349,9 +366,9 @@ def warrior_total(fighter):
         casts -= count
         return count
 
-    slams = use(slam, FIGHT_SECONDS * 1000.0 / slam.cooldown)
-    rends = use(rend, FIGHT_SECONDS * 1000.0 / rend.duration)
-    strikes = use(strike, FIGHT_SECONDS * 1000.0 / strike.cooldown)
+    slams = use(slam, seconds * 1000.0 / slam.cooldown)
+    rends = use(rend, seconds * 1000.0 / rend.duration)
+    strikes = use(strike, seconds * 1000.0 / strike.cooldown)
     rend_ticks = rends * rend.duration / 1000.0 / tick_seconds(rend)
     return {
         "Attack": auto.damage,
@@ -362,39 +379,39 @@ def warrior_total(fighter):
     }
 
 
-def scout_total(fighter):
+def scout_total(fighter, seconds=FIGHT_SECONDS):
     spells = fighter.spells
-    auto = swings(fighter)
+    auto = swings(fighter, seconds)
     quick, refund, wounding, wounded, ruthless = (spells[i] for i in (QUICK_CUT, QUICK_CUT_ENERGY, WOUNDING_STRIKE,
                                                                       WOUNDED, RUTHLESS_STRIKE))
-    energy = MAX_ENERGY + FIGHT_SECONDS * fighter.settings.energy_regen_per_second * (
+    energy = MAX_ENERGY + seconds * fighter.settings.energy_regen_per_second * (
         1.0 + fighter.stats["energy_regen"] / 100.0)
-    quicks = FIGHT_SECONDS * 1000.0 / quick.cooldown
+    quicks = seconds * 1000.0 / quick.cooldown
     energy -= quicks * (quick.cost - effect_of(refund, ENERGIZE).basepoints)
 
     # Wounding Strike makes the next Ruthless Strike cheaper and stronger
     modifiers = {(e.aura, e.miscvaluea): e.basepoints for e in wounding.effects if e.aura in (ADD_FLAT, ADD_PCT)}
     pair_cost = wounding.cost + ruthless.cost + modifiers[ADD_FLAT, MOD_COST]
-    pairs = min(energy / pair_cost, FIGHT_SECONDS * 1000.0 / fighter.settings.global_cooldown_ms / 2.0)
+    pairs = min(energy / pair_cost, seconds * 1000.0 / fighter.settings.global_cooldown_ms / 2.0)
     # Every Wounding Strike resets the wound
-    wound_seconds = min(pairs * wounded.duration / 1000.0, FIGHT_SECONDS)
+    wound_seconds = min(pairs * wounded.duration / 1000.0, seconds)
     return {
         "Attack": auto.damage,
         quick.name: quicks * technique(fighter, quick),
         wounding.name: pairs * technique(fighter, wounding),
         ruthless.name: pairs * technique(fighter, ruthless, damage_pct=modifiers[ADD_PCT, MOD_DAMAGE]),
         wounded.name: wound_seconds / tick_seconds(wounded) * tick(fighter, wounded),
-        "Item procs": proc_damage(fighter, auto.hits + quicks + 2.0 * pairs),
+        "Item procs": proc_damage(fighter, auto.hits + quicks + 2.0 * pairs, seconds),
     }
 
 
-def rotation_total(fighter, rotation=None):
+def rotation_total(fighter, rotation=None, seconds=FIGHT_SECONDS):
     """{source: damage or healing over the fight}"""
     if fighter.class_id == WARRIOR:
-        return warrior_total(fighter)
+        return warrior_total(fighter, seconds)
     if fighter.class_id == SCOUT:
-        return scout_total(fighter)
-    return caster_total(fighter, rotation or CASTER_ROTATIONS[fighter.class_id])
+        return scout_total(fighter, seconds)
+    return caster_total(fighter, rotation or CASTER_ROTATIONS[fighter.class_id], seconds)
 
 
 class Balance:
@@ -448,6 +465,16 @@ def print_rotation(balance, class_id, rotation=None):
     print(f"    with {POINTS} points: " + ", ".join(gains))
 
 
+def print_durations(balance, name, class_id, rotation=None):
+    """One line with the total before and after for every fight duration."""
+    cells = []
+    for seconds in (*SHORT_FIGHTS, FIGHT_SECONDS):
+        old, new = (sum(rotation_total(fighter, rotation, seconds).values())
+                    for fighter in (balance.before(class_id), balance.after(class_id)))
+        cells.append(f"{seconds:.0f} s {old:>5.0f} ->{new:>5.0f} {new / old - 1.0:>+6.1%}")
+    print(f"{name:<17}" + "   ".join(cells))
+
+
 def main():
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -457,6 +484,13 @@ def main():
         print_rotation(balance, class_id)
     print("\nNot limited, for information:")
     print_rotation(balance, CLERIC, CLERIC_DAMAGE_ROTATION)
+    print("\nBy duration of the fight:")
+    for class_id, entry in balance.classes.items():
+        print_durations(balance, entry.name, class_id)
+    print_durations(balance, "Cleric (damage)", CLERIC, CLERIC_DAMAGE_ROTATION)
+    print("\nA single spell and nothing else:")
+    for class_id, spell_id in SINGLE_SPELLS:
+        print_durations(balance, balance.spells[spell_id].name, class_id, CasterRotation(filler=spell_id))
 
 
 if __name__ == "__main__":

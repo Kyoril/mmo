@@ -50,7 +50,7 @@ GAIN_OF_6 = {
     INSTINCT: {"dodge": 2.4, "crit_taken": 2.0},
 }
 CLASS_GAIN_OF_6 = {
-    WARRIOR: {MIGHT: {"attack_power": 15}, FINESSE: {"crit": 2.0, "spell_crit": 2.0, "crit_damage": 6.0},
+    WARRIOR: {MIGHT: {"attack_power": 15}, FINESSE: {"crit": 6 / 3.5, "spell_crit": 6 / 3.5, "crit_damage": 6.0},
               FORTITUDE: {"health": 90, "health_regen": 6 / 1.75, "block_value": 3.0},
               FERVOR: {"rage_generation": 9.0}},
     MAGE: {MIGHT: {"attack_power": 6, "spell_damage": 9.6},
@@ -262,6 +262,19 @@ class BalanceModelTest(unittest.TestCase):
         self.assertAlmostEqual(0.9 * 12 + 0.1 * 19, balance_report.tick(
             self.fighter(spell_damage=20.0, spell_crit=5.0, crit_damage=10.0), dot))
 
+    def test_filler_with_damage_over_time(self):
+        fighter = self.fighter(mana=10000, mana_regen=0.0)
+        fighter.settings.spell_default_crit_chance = 0.0
+        spell = self.spell()
+        burn = self.spell(type=6, aura=13, basepoints=8, amplitude=2000, powerbonusfactor=0.0).effects[0]
+        spell.effects.append(burn)
+        spell.id, spell.name, spell.cost, spell.casttime, spell.duration = 1, "Fire", 1, 1500, 4000
+        fighter.spells = {1: spell}
+        total = balance_report.caster_total(fighter, balance_report.CasterRotation(filler=1), 30.0)
+        # 20 casts of 100; every cast renews the burn, so it ticks every 2 s
+        self.assertAlmostEqual(2000, total["Fire"])
+        self.assertAlmostEqual(15 * 8, total["Fire over time"])
+
     def test_every_dice_result_counts_once(self):
         spell = self.spell(basepoints=10, pointsperlevel=0.5, diesides=2, diceperlevel=0.25)
         # 9 levels: 14 points and 0 to 4 on the dice
@@ -276,9 +289,10 @@ class BalanceModelTest(unittest.TestCase):
         fighter.settings.rage_per_weapon_second = 3.5
         fighter.weapons = [SimpleNamespace(delay=2000, damage=SimpleNamespace(mindmg=1000.0, maxdmg=1000.0))]
         swings = balance_report.swings(fighter)
-        self.assertAlmostEqual(30 * (1 - 0.05 - 0.0635), swings.hits, places=6)
+        # 5 % miss, 6.35 % dodge, 5 % parry
+        self.assertAlmostEqual(30 * (1 - 0.05 - 0.0635 - 0.05), swings.hits, places=6)
         # 5 % of the swings crit for twice the damage and twice the rage
-        self.assertAlmostEqual(30 * 7 * (1 - 0.1135 + 0.05), swings.rage, delta=0.2)
+        self.assertAlmostEqual(30 * 7 * (1 - 0.1635 + 0.05), swings.rage, delta=0.2)
 
 
 class ConvertItemStatsTest(unittest.TestCase):
@@ -436,6 +450,14 @@ class AttributeReworkDataTest(unittest.TestCase):
             after = self.fight_total(self.balance.after(class_id))
             with self.subTest(character_class=entry.name):
                 self.assertLessEqual(abs(after - before), 0.15 * before, f"{before:.0f} -> {after:.0f}")
+
+    def test_auto_attacks_follow_the_duration_of_the_fight(self):
+        for class_id in (WARRIOR, SCOUT):
+            fighter = self.balance.after(class_id)
+            short, long = (balance_report.rotation_total(fighter, seconds=seconds)["Attack"]
+                           for seconds in (20.0, 60.0))
+            with self.subTest(character_class=self.classes[class_id].name):
+                self.assertAlmostEqual(long / 3, short)
 
     def test_might_and_finesse_are_worth_about_the_same(self):
         for class_id, entry in self.classes.items():

@@ -125,7 +125,7 @@ COMMON_RATIOS = {
 }
 CLASS_RATIOS = {
     WARRIOR: {"healthRegenSources": (FORTITUDE, 1.75), "rageGenerationSources": (FERVOR, 1 / 1.5),
-              "meleeCritSources": (FINESSE, 3.0), "spellCritSources": (FINESSE, 3.0)},
+              "meleeCritSources": (FINESSE, 3.5), "spellCritSources": (FINESSE, 3.5)},
     MAGE: {"healthRegenSources": (FORTITUDE, 3.25), "manaRegenSources": (FERVOR, 6.0),
            "spellDamageSources": (MIGHT, 1 / 1.6),
            "meleeCritSources": (FINESSE, 1.0), "spellCritSources": (FINESSE, 1.0)},
