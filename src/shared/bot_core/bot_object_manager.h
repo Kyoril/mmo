@@ -44,6 +44,8 @@ namespace mmo
 		uint32 state { 0 };
 		/// The lock type an open spell has to match; 0 for an unlocked object.
 		uint32 lockEntry { 0 };
+		/// The dynamic_world_object_flags the server computed for this player.
+		uint32 dynamicFlags { 0 };
 		Vector3 position;
 	};
 

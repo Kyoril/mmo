@@ -108,6 +108,7 @@ first),
 `FindNearestObjectByEntry(entry, x, y, z) -> g|nil` (the one closest to a position, for maps with
 several objects of one entry, e.g. the Hollow Choir's seals),
 `GetObjectState(g)` (the object's State field; doors: 0 = closed, 1 = open),
+`GetObjectDynamicFlags(g)` (what this player may do with it: 1 = interactable, 2 = direct use, see `dynamic_world_object_flags`),
 `GetUnitFlags(g)` (the unit's replicated Flags field),
 `DespawnReason(g)` (why the server last removed `g` from this client: `"destroyed"` = removed from
 the world, `"out_of_sight"` = left our view, `"none"` = never removed),
@@ -162,7 +163,8 @@ Actions:
 automatically), `CastSpellOnObject(spellId, g) -> bool` (world-object target, e.g.
 the Open spell on a door; chests and quest objects are used the same way, with the generic
 Open spell 39 and its 5 s cast — a chest then has its loot window open, a quest object grants
-its use credit and runs its `OnInteraction` triggers), `CancelCast()`, `StartAttack(g)`, `StopAttack()`,
+its use credit and runs its `OnInteraction` triggers), `UseObject(g)` (uses a world object without a spell:
+mailboxes, and every object while in godmode), `CancelCast()`, `StartAttack(g)`, `StopAttack()`,
 `MoveTo(x, y, z [, timeoutMs]) -> bool` (nav-mesh pathing),
 `SendChat(msg [, channel [, target]])` (channel `"say"` (default), `"party"`, `"yell"`, `"emote"`, `"guild"`, `"general"` or `"whisper"`, which needs the target name), `GetWhisperCount()` and `GetLastWhisper()` for whispers received,
 `GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GetSayCount(g)` and `GetLastSay(g)`
