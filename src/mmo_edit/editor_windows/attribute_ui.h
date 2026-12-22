@@ -16,6 +16,22 @@
 
 namespace mmo
 {
+	/// Attribute ids of the shipped data (attributes.data), for the sources new entries start with.
+	namespace default_attributes
+	{
+		enum Type : uint32
+		{
+			Might = 5,
+			Finesse = 6,
+			Fortitude = 7,
+			Fervor = 8,
+			Instinct = 9
+		};
+	}
+
+	/// Neutral value of every attribute: what new entries start with, and above which most sources count.
+	constexpr uint32 NeutralAttributeValue = 20;
+
 	/// @brief Returns the display label of an attribute id: its name, or "Unknown (#id)" if the
 	///        project defines no attribute with that id.
 	/// @param attributes The project's attribute manager.
@@ -86,6 +102,21 @@ namespace mmo
 		values.Set(static_cast<int>(attributeId), value);
 	}
 
+	/// @brief Sets every attribute the project defines to the neutral value.
+	/// @param attributes The project's attribute manager.
+	/// @param baseValues The base values of one level (a message with an `attributes` array).
+	template<typename TBaseValues>
+	void ApplyDefaultAttributeValues(const proto::AttributeManager& attributes, TBaseValues& baseValues)
+	{
+		for (const auto& attribute : attributes.getTemplates().entry())
+		{
+			if (attribute.id() < MaxAttributes)
+			{
+				SetAttributeValue(*baseValues.mutable_attributes(), attribute.id(), NeutralAttributeValue);
+			}
+		}
+	}
+
 	/// @brief Draws a combo box listing every attribute defined in the project.
 	/// @param label The ImGui label of the combo.
 	/// @param attributes The project's attribute manager.
@@ -136,6 +167,26 @@ namespace mmo
 	struct HasNeutralValue<TSource, std::void_t<decltype(std::declval<const TSource&>().above())>> : std::true_type
 	{
 	};
+
+	/// @brief Draws the table cell that edits the neutral value of a source. 0 removes the value.
+	/// @param source The source message, with an `above` field.
+	template<typename TSource>
+	void DrawNeutralValueCell(TSource& source)
+	{
+		ImGui::TableNextColumn();
+		float above = source.above();
+		if (ImGui::InputFloat("##above", &above))
+		{
+			if (above != 0.0f)
+			{
+				source.set_above(above);
+			}
+			else
+			{
+				source.clear_above();
+			}
+		}
+	}
 
 	/// @brief Draws an editable list of stat sources which add (attribute value * factor) to a
 	///        derived value. Works with every message that has `statid` and `factor` fields; an
@@ -191,19 +242,7 @@ namespace mmo
 
 				if constexpr (hasNeutralValue)
 				{
-					ImGui::TableNextColumn();
-					float above = source->above();
-					if (ImGui::InputFloat("##above", &above))
-					{
-						if (above != 0.0f)
-						{
-							source->set_above(above);
-						}
-						else
-						{
-							source->clear_above();
-						}
-					}
+					DrawNeutralValueCell(*source);
 				}
 
 				ImGui::SameLine();
@@ -223,7 +262,7 @@ namespace mmo
 	}
 
 	/// @brief Draws an editable list of attribute ratio sources which add (attribute value / pointsPer)
-	///        to a derived value. Works with every message that has `attribute` and `pointsper` fields.
+	///        to a derived value. Works with every message that has `attribute`, `pointsper` and `above` fields.
 	/// @param tableId Unique ImGui id of the list.
 	/// @param attributes The project's attribute manager.
 	/// @param sources The repeated message field to edit.
@@ -240,10 +279,11 @@ namespace mmo
 			added->set_pointsper(defaultPointsPer);
 		}
 
-		if (ImGui::BeginTable("sources", 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuterV | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_NoSavedSettings))
+		if (ImGui::BeginTable("sources", 3, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuterV | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_NoSavedSettings))
 		{
 			ImGui::TableSetupColumn("Attribute", ImGuiTableColumnFlags_DefaultSort);
 			ImGui::TableSetupColumn("Points per 1", ImGuiTableColumnFlags_WidthStretch);
+			ImGui::TableSetupColumn("Counts above", ImGuiTableColumnFlags_WidthStretch);
 			ImGui::TableHeadersRow();
 
 			for (int index = 0; index < sources.size(); ++index)
@@ -273,6 +313,8 @@ namespace mmo
 					ImGui::SameLine();
 					ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f), "(0 is ignored)");
 				}
+
+				DrawNeutralValueCell(*source);
 
 				ImGui::SameLine();
 				if (DrawDangerButton("Remove"))

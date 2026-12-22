@@ -263,6 +263,28 @@ TEST_CASE_METHOD(PeriodicCritFixture, "Ticks without crit chance stay normal", "
 	}
 }
 
+TEST_CASE_METHOD(PeriodicCritFixture, "A tick without damage or healing is no crit", "[periodic_crit]")
+{
+	SetCritChance(100.0f, 100.0f);
+
+	SECTION("Damage")
+	{
+		proto::SpellEntry& spell = AddPeriodicSpell(aura_type::PeriodicDamage);
+		spell.mutable_effects(0)->set_basepoints(0);
+		CheckDamageTick(*caster, spell, 0, false);
+	}
+
+	SECTION("Healing")
+	{
+		proto::SpellEntry& spell = AddPeriodicSpell(aura_type::PeriodicHeal);
+		spell.mutable_effects(0)->set_basepoints(0);
+		ApplyPeriodic(*observer, *caster, spell);
+		const TickLog tick = WaitForTick();
+		CHECK(tick.amount == 0);
+		CHECK(tick.crit == 0);
+	}
+}
+
 TEST_CASE_METHOD(PeriodicCritFixture, "An energizing tick never crits", "[periodic_crit]")
 {
 	SetCritChance(100.0f, 100.0f);

@@ -811,7 +811,7 @@ namespace mmo
 
 	bool AuraEffect::RollPeriodicCrit(int32& amount, const float critChanceTaken) const
 	{
-		if (!m_casterCrit)
+		if (!m_casterCrit || amount <= 0)
 		{
 			return false;
 		}

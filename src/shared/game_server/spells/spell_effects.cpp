@@ -202,15 +202,16 @@ namespace mmo
 			uint32 damageAmount = std::max<int32_t>(0, ctx.basePoints);
 			executer.ApplySpellMod(spell_mod_op::Damage, spell.id(), damageAmount);
 
-			// Add spell power to damage
-			const float spellDamage = executer.GetCalculatedModifierValue(unit_mods::SpellDamage);
-			if (spellDamage > 0.0f && ctx.effect.powerbonusfactor() > 0.0f)
+			// Add the flat spell damage through the power factor, without its percentages: those follow
+			// below for the whole damage.
+			const float flatSpellDamage = executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::BaseValue)
+				+ executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalValue);
+			if (flatSpellDamage > 0.0f && ctx.effect.powerbonusfactor() > 0.0f)
 			{
-				damageAmount += static_cast<uint32>(spellDamage * ctx.effect.powerbonusfactor());
+				damageAmount += static_cast<uint32>(flatSpellDamage * ctx.effect.powerbonusfactor());
 			}
 
-			// Apply Damage mods, then only the SpellDamage percentages: flat spell damage was
-			// already added above through the power factor.
+			// Apply Damage mods, then the SpellDamage percentages.
 			damageAmount = executer.CalculateModifiedValue(unit_mods::Damage, damageAmount);
 			damageAmount = static_cast<uint32>(static_cast<float>(damageAmount)
 				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::BasePct)

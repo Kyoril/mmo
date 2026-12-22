@@ -1,5 +1,6 @@
 -- e2e-class: 3
 -- e2e-own-character: at
+-- e2e-timeout: 240
 --
 -- Regression: data-driven attributes. Attribute points earned by levelling are spent on an
 -- attribute by id, which raises that attribute's replicated value and lowers the unspent points.
@@ -96,7 +97,9 @@ local function Cast(spellId)
 	end, 5000, "cast " .. spellId .. " resolves")
 end
 
-while GetPeriodicCrits(dummy, CORRUPTING_TOUCH) == 0 and PeriodicTickCount(dummy, CORRUPTING_TOUCH) < 15 do
+-- A spell that never ticks has to fail below and not in the timeout of the scenario.
+local deadline = os.time() + 90
+while GetPeriodicCrits(dummy, CORRUPTING_TOUCH) == 0 and PeriodicTickCount(dummy, CORRUPTING_TOUCH) < 15 and os.time() < deadline do
 	if not HasAura(dummy, CORRUPTING_TOUCH) then
 		Cast(CORRUPTING_TOUCH)
 	end
@@ -105,5 +108,6 @@ while GetPeriodicCrits(dummy, CORRUPTING_TOUCH) == 0 and PeriodicTickCount(dummy
 end
 Log("Corrupting Touch: " .. GetPeriodicCrits(dummy, CORRUPTING_TOUCH) .. " critical of "
 	.. PeriodicTickCount(dummy, CORRUPTING_TOUCH) .. " ticks")
-Assert(GetPeriodicCrits(dummy, CORRUPTING_TOUCH) > 0, "a tick of Corrupting Touch should crit")
+Assert(GetPeriodicCrits(dummy, CORRUPTING_TOUCH) > 0, "a tick of Corrupting Touch should crit, "
+	.. PeriodicTickCount(dummy, CORRUPTING_TOUCH) .. " ticks, last cast " .. LastCastResult())
 GM.DestroyMonster(dummy)

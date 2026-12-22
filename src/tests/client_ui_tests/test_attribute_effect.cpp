@@ -90,6 +90,13 @@ TEST_CASE("Attribute effects count the points above the neutral value", "[attrib
 	}
 }
 
+TEST_CASE("An attribute source with 0 points per point has no effect", "[attribute_ui]")
+{
+	auto entry = MakeClass();
+	entry.mutable_spelldamagesources(0)->set_pointsper(0.0f);
+	CHECK(GetAttributeEffect(entry, Might, 35.0f, "spellDamage") == 0.0f);
+}
+
 TEST_CASE("Attack power and armor count every attribute point", "[attribute_ui]")
 {
 	const auto entry = MakeClass();

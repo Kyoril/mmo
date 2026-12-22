@@ -3028,7 +3028,7 @@ namespace mmo
 		// Item-sourced block value (e.g. shields).
 		float blockValue = GameUnitS::GetBlockValue();
 
-		// Add per-class attribute scaling (e.g. Strength contributes to block value).
+		// Add per-class attribute scaling (e.g. Fortitude contributes to block value).
 		if (m_classEntry)
 		{
 			for (int i = 0; i < m_classEntry->blockvaluestatsources_size(); ++i)

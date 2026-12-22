@@ -221,6 +221,32 @@ TEST_CASE("Flat spell damage reaches a direct spell only through its power facto
 		ctx.Hit(100);
 		CHECK(ctx.target->GetHealth() == 880u);
 	}
+
+	SECTION("A percentage counts once for the spell and once for the flat spell damage")
+	{
+		ctx.effect.set_powerbonusfactor(0.5f);
+		ctx.caster->UpdateModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalPct, 20.0f, true);
+		ctx.caster->UpdateModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalValue, 20.0f, true);
+		ctx.Hit(100);
+
+		// (100 + 20 * 0.5) * 1.2
+		CHECK(ctx.target->GetHealth() == 868u);
+	}
+
+	SECTION("Base and total percentages apply to both kinds of flat spell damage")
+	{
+		ctx.effect.set_powerbonusfactor(0.5f);
+		ctx.caster->UpdateModifierValue(unit_mods::SpellDamage, unit_mod_type::BasePct, 50.0f, true);
+		ctx.caster->UpdateModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalPct, 20.0f, true);
+		ctx.caster->UpdateModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalValue, 20.0f, true);
+
+		// Last, because every refresh of the stats rebuilds the base value from the attributes.
+		ctx.caster->SetModifierValue(unit_mods::SpellDamage, unit_mod_type::BaseValue, 40.0f);
+		ctx.Hit(100);
+
+		// (100 + (40 + 20) * 0.5) * 1.5 * 1.2
+		CHECK(ctx.target->GetHealth() == 766u);
+	}
 }
 
 namespace

@@ -2781,7 +2781,7 @@ namespace mmo
 
 	float GameUnitS::GetBaseMeleeCritChance() const
 	{
-		// Base crit chance plus the class's attribute contribution (e.g. 20 agility = 1% crit)
+		// Base crit chance plus the class's attribute contribution (e.g. 1% per 1.5 Finesse above 20)
 		float critChance = 5.0f; // Base 5%
 		critChance += GetMeleeCritChanceFromAttributes();
 
@@ -2875,7 +2875,7 @@ namespace mmo
 		// Every unit can dodge melee attacks. The base chance is configurable via combat settings.
 		float dodgeChance = GetCombatSettings().base_dodge_chance();
 
-		// Add the class's attribute contribution (e.g. 20 agility = 1% dodge)
+		// Add the class's attribute contribution (e.g. 1% per 2.5 Instinct above 20)
 		dodgeChance += GetDodgeChanceFromAttributes();
 
 		// Add flat dodge chance bonus from auras (ModDodgeChance), treated as percent.

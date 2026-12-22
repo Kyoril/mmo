@@ -10,6 +10,8 @@ namespace mmo
 {
 	/// @brief Gets what an attribute currently adds to one of the values it feeds, as the character
 	///        window explains it. Display only, the server calculates the values themselves.
+	/// The client passes the replicated attribute, a whole number. The server may count a fraction on top,
+	/// so under percentage auras the result can differ from the server's by less than one attribute point.
 	/// Works with both the server (proto) and the client (proto_client) class schema.
 	/// @param classEntry The class whose attribute sources apply.
 	/// @param attribute Id of the attribute.

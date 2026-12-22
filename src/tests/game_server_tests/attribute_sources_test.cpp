@@ -102,6 +102,20 @@ TEST_CASE("An attribute source naming an unknown attribute slot is ignored", "[a
 	CHECK(unit->SumAttributeFieldRatios(sources) == Approx(0.0f));
 }
 
+TEST_CASE("An attribute source with 0 points per point is ignored", "[attribute_sources]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+	proto::Project project;
+	auto unit = MakeUnit(project, timers);
+	auto sources = MakeSources<proto::AttributeRatioSource>(TestAttribute, 20.0f);
+	sources.Mutable(0)->set_pointsper(0.0f);
+
+	SetTestAttribute(*unit, 26);
+	CHECK(unit->SumAttributeModifierRatios(sources) == 0.0f);
+	CHECK(unit->SumAttributeFieldRatios(sources) == 0.0f);
+}
+
 TEST_CASE("Unit class attribute sources support a neutral value too", "[attribute_sources]")
 {
 	asio::io_service io;
@@ -587,6 +601,8 @@ TEST_CASE("Creatures get no attribute effects", "[attribute_sources]")
 	CHECK(creature->Get<float>(object_fields::MeleeCritChance) == Approx(5.0f));
 	CHECK(creature->GetCritChanceTakenBonus() == Approx(0.0f));
 	CHECK(creature->GetPowerRegenPerSecond(power_type::Energy) == Approx(10.0f));
+	CHECK(creature->GetCritDamageBonusFromAttributes() == Approx(0.0f));
+	CHECK(creature->GetRageGenerationBonusPct() == Approx(0.0f));
 }
 
 TEST_CASE("Creature weapon techniques roll without the attribute crit chance", "[attribute_sources]")

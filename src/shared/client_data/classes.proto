@@ -97,10 +97,10 @@ message ClassEntry {
 
 	repeated ManaStatSource manaStatSources = 19;
 
-	// Primary attribute sources of the shield block value: (statValue * factor) each.
+	// Primary attribute sources of the shield block value: (counted points * factor) each.
 	repeated AttackPowerStatSource blockvaluestatsources = 24;
 
-	// Primary attribute sources of the critical block chance in percent: (statValue * factor) each.
+	// Primary attribute sources of the critical block chance in percent: (counted points * factor) each.
 	repeated AttackPowerStatSource critblockchancestatsources = 25;
 
 	// NOTE: field 27 is used by the server-side schema (proto_data/classes.proto: classlevels).
