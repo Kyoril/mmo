@@ -308,6 +308,25 @@ class NaveTest(unittest.TestCase):
             self.assertFalse(np.any((height > 0.2) & (height < 2.5)), f"{part[0]} {part[1]} stands in the aisle")
 
 
+class HollowTest(unittest.TestCase):
+    """The hollow west of the abbey hill and the view back through the arch."""
+
+    def test_grove_kinds(self):
+        graph = json.loads((CLIENT / "Editor/Pcg/Biomes/FalwynForest/Graphs/AbbeyWoodland.hpcgg").read_text(encoding="utf-8"))
+        meshes = {entry.split("|")[0] for node in graph["nodes"] if node["type"] == "SpawnMeshes"
+                  for entry in node["settings"]["meshes"]["value"].split(";")}
+        for mesh in meshes:
+            self.assertTrue((CLIENT / mesh).is_file(), mesh)
+        trees = {m for m in meshes if "/Trees/" in m and "Bush" not in m and "shrub" not in m}
+        self.assertGreaterEqual(len(trees), 6)
+        self.assertFalse([m for m in meshes if "/Dreamscape/" in m], "their leaves are neon green beside the abbey's woods")
+
+    def test_view_back_is_open(self):
+        in_view = [p[1] for p in props() if "ree" in p[0] and "Bush" not in p[0] and "shrub" not in p[0]
+                   and -36 < p[1][0] < 62 and abs(p[1][2] - 345) < 6]
+        self.assertEqual(in_view, [])
+
+
 class SitesTest(unittest.TestCase):
     def test_sites_stand(self):
         for site, unique_id in SITES.items():
@@ -318,6 +337,15 @@ class SitesTest(unittest.TestCase):
                 self.assertEqual(entity.asset, data["worldModel"]["path"])
                 for name in {p[k] for p in data["worldModel"]["props"] for k in ("mesh", "material") if k in p}:
                     self.assertTrue((CLIENT / name).is_file(), name)
+
+    def test_way_is_free(self):
+        for site in ("ponds", "churchyard"):
+            for part in solid(parts(SITES[site])):
+                points = world_points(part)
+                points = points[distance_to_way(points[:, [0, 2]]) < 2.0]
+                if len(points):
+                    height = points[:, 1] - ground_below(points)
+                    self.assertFalse(np.any((height > 0.15) & (height < 3.0)), f"{site}: {part[0]} {part[1]} stands in the way")
 
     def test_nothing_floats(self):
         for site, unique_id in SITES.items():

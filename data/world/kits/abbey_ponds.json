@@ -2642,6 +2642,232 @@
      0.7,
      0.7
     ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01 133",
+    "position": [
+     27.4,
+     16.269,
+     -1.0
+    ],
+    "rotation": [
+     -0.43701,
+     0.0,
+     0.89946,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02 134",
+    "position": [
+     25.8,
+     15.059,
+     -1.4
+    ],
+    "rotation": [
+     0.0176,
+     0.0,
+     0.99985,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 135",
+    "position": [
+     28.6,
+     17.251,
+     0.4
+    ],
+    "rotation": [
+     -0.92321,
+     0.0,
+     0.38429,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01 136",
+    "position": [
+     29.9,
+     18.444,
+     1.4
+    ],
+    "rotation": [
+     -0.1363,
+     0.0,
+     0.99067,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02 137",
+    "position": [
+     26.6,
+     16.638,
+     0.4
+    ],
+    "rotation": [
+     0.96195,
+     0.0,
+     0.27324,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_03.hmsh",
+    "name": "SM_Cliff_03 138",
+    "position": [
+     23.0,
+     15.751,
+     -0.7
+    ],
+    "rotation": [
+     0.9835,
+     -0.05146,
+     0.17342,
+     -0.00211
+    ],
+    "scale": [
+     0.465,
+     0.465,
+     0.465
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_03.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "name": "SM_Cliff_05 139",
+    "position": [
+     24.7,
+     14.49,
+     -1.0
+    ],
+    "rotation": [
+     0.34188,
+     0.01582,
+     0.93932,
+     0.02332
+    ],
+    "scale": [
+     0.372,
+     0.372,
+     0.372
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_04.hmsh",
+    "name": "SM_Cliff_04 140",
+    "position": [
+     22.3,
+     12.27,
+     -2.4
+    ],
+    "rotation": [
+     -0.57351,
+     0.01332,
+     0.81905,
+     0.00837
+    ],
+    "scale": [
+     0.31,
+     0.31,
+     0.31
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_06.hmsh",
+    "name": "SM_Cliff_06 141",
+    "position": [
+     26.4,
+     16.015,
+     -0.5
+    ],
+    "rotation": [
+     0.76443,
+     0.06003,
+     0.64143,
+     0.02474
+    ],
+    "scale": [
+     0.434,
+     0.434,
+     0.434
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "name": "SM_Cliff_05 142",
+    "position": [
+     28.2,
+     16.299,
+     -0.4
+    ],
+    "rotation": [
+     -0.17257,
+     0.0088,
+     0.9787,
+     0.11082
+    ],
+    "scale": [
+     0.465,
+     0.465,
+     0.465
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_08.hmsh",
+    "name": "SM_Cliff_08 143",
+    "position": [
+     30.0,
+     15.985,
+     0.6
+    ],
+    "rotation": [
+     -0.86521,
+     -0.03899,
+     0.49953,
+     0.01924
+    ],
+    "scale": [
+     0.372,
+     0.372,
+     0.372
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_08.hmi"
    }
   ],
   "lights": [
