@@ -181,7 +181,8 @@ namespace mmo
 		"Summon Persistent Pet",
 		"Grant Persistent Pet",
 		"Dismiss Pet",
-		"Revive Pet"
+		"Revive Pet",
+		"Energize %"
 	};
 
 	static_assert(std::size(s_spellEffectNames) == spell_effects::Count_, "Each spell effect must have a string representation!");
@@ -269,7 +270,11 @@ namespace mmo
 		"PreventAuraApplication",
 		"DrainVigor",
 		"ModMeleeCritChance",
-		"ModDamageDonePctAbovePower"
+		"ModDamageDonePctAbovePower",
+		"ModHealingDonePct",
+		"ModCritDamageBonus",
+		"ModMaxHealthPct",
+		"ModRageGenerationPct"
 	};
 
 	static_assert(std::size(s_auraTypeNames) == aura_type::Count_, "Each aura type must have a string representation!");
@@ -2285,9 +2290,10 @@ namespace mmo
 					break;
 				}
 			case spell_effects::Energize:
+			case spell_effects::EnergizePct:
 			case spell_effects::ApplyAura:
 			case spell_effects::ApplyAreaAura:
-				if (currentEffectType == spell_effects::Energize || effect.aura() == aura_type::PeriodicEnergize)
+				if (currentEffectType == spell_effects::Energize || currentEffectType == spell_effects::EnergizePct || effect.aura() == aura_type::PeriodicEnergize)
 				{
 					if (ImGui::BeginCombo("Power Type", s_powerTypes[effect.miscvaluea()].c_str(), ImGuiComboFlags_None))
 					{

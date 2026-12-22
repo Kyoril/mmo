@@ -2952,13 +2952,8 @@ namespace mmo
 
 		// Calculate max health from stats
 		maxHealth += levelStats->health();
-		Set<uint32>(object_fields::MaxHealth, maxHealth);
-
-		// Ensure health is properly capped by max health
-		if (GetHealth() > maxHealth)
-		{
-			Set<uint32>(object_fields::Health, maxHealth);
-		}
+		Set<uint32>(object_fields::MaxHealth, ApplyMaxHealthModifiers(maxHealth));
+		CapHealth();
 
 		maxMana += levelStats->mana();
 		Set<uint32>(object_fields::MaxMana, maxMana);
@@ -3840,7 +3835,8 @@ namespace mmo
 
 	float GamePlayerS::GetRageGenerationBonusPct() const
 	{
-		return m_classEntry ? SumAttributeModifierRatios(m_classEntry->ragegenerationsources()) : 0.0f;
+		const float fromAttributes = m_classEntry ? SumAttributeModifierRatios(m_classEntry->ragegenerationsources()) : 0.0f;
+		return GameUnitS::GetRageGenerationBonusPct() + fromAttributes;
 	}
 
 	float GamePlayerS::GetEnergyRegenBonusPct() const

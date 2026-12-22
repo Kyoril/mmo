@@ -875,6 +875,11 @@ namespace mmo
 			return;
 		}
 
+		// The maximum health may drop for a moment while the magnitude is exchanged. Only the final
+		// maximum caps the current health. Health regenerated so far has to be in the remembered value.
+		m_owner.SettleRegeneration();
+		const uint32 health = m_owner.GetHealth();
+
 		// Un-apply at the old magnitude first: spell mods are removed by matching their value.
 		for (const auto& aura : m_auras)
 		{
@@ -893,5 +898,7 @@ namespace mmo
 				aura->HandleEffect(true);
 			}
 		}
+
+		m_owner.Set<uint32>(object_fields::Health, std::min(health, m_owner.GetMaxHealth()));
 	}
 }

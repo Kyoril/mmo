@@ -715,6 +715,14 @@ namespace mmo
 		/// @param apply If true, adds the amount; if false, subtracts it.
 		void UpdateModifierValue(UnitMods mod, UnitModType type, float amount, bool apply);
 
+		/// Adds or removes percentage points on the total percentage of a unit modifier and refreshes the
+		///	stats. Unlike UpdateModifierValue, which multiplies, several bonuses add up: 5 and 15 are +20 %.
+		///	Do not mix both on one modifier, or removing a bonus no longer restores the value before it.
+		/// @param mod The unit modifier to update.
+		/// @param points The percentage points (5.0f for +5 %).
+		/// @param apply If true, adds the points; if false, removes them again.
+		void UpdateTotalPctPoints(UnitMods mod, float points, bool apply);
+
 		/// Gets the next pending movement change and removes it from the queue of pending movement changes.
 		/// @returns The pending movement change that was removed from the queue.
 		PendingMovementChange PopPendingMovementChange();
@@ -1211,6 +1219,22 @@ namespace mmo
 			return static_cast<GameTime>(std::max(0.0f, roundf(scaled)));
 		}
 
+		/// Gets the bonus healing this unit adds to its heals through their power factor, without the
+		///	percentages of GetHealingDoneMultiplier().
+		[[nodiscard]] float GetFlatHealingDone() const
+		{
+			return GetModifierValue(unit_mods::HealingDone, unit_mod_type::BaseValue)
+				+ GetModifierValue(unit_mods::HealingDone, unit_mod_type::TotalValue);
+		}
+
+		/// Gets the factor on the direct heals and healing ticks this unit casts (ModHealingDonePct),
+		///	never below 0. It covers the rolled amount and the bonus healing together.
+		[[nodiscard]] float GetHealingDoneMultiplier() const
+		{
+			return std::max(0.0f, GetModifierValue(unit_mods::HealingDone, unit_mod_type::BasePct)
+				* GetModifierValue(unit_mods::HealingDone, unit_mod_type::TotalPct));
+		}
+
 		/// Gets the healing taken multiplier from ModHealingTakenPct auras: 1.0 by default,
 		///	additive across auras, never below 0. The same spell's reduction from several casters
 		///	counts once.
@@ -1536,13 +1560,33 @@ public:
 		///	this unit.
 		[[nodiscard]] virtual float GetCritTakenReductionFromAttributes() const { return 0.0f; }
 
-		/// Gets the additional rage generation in percent granted by attributes (class data).
-		[[nodiscard]] virtual float GetRageGenerationBonusPct() const { return 0.0f; }
+		/// Gets the percentage points attributes and ModCritDamageBonus auras add to the damage
+		///	multiplier of critical hits and heals.
+		[[nodiscard]] float GetCritDamageBonus() const { return GetCritDamageBonusFromAttributes() + m_critDamageBonus; }
+
+		/// Gets the damage multiplier of critical auto-attacks: the combat setting plus GetCritDamageBonus(),
+		///	never below 1.
+		[[nodiscard]] float GetAutoAttackCritMultiplier() const;
+
+		/// Gets the additional rage generation in percent from ModRageGenerationPct auras and, for
+		///	players, from attributes (class data).
+		[[nodiscard]] virtual float GetRageGenerationBonusPct() const { return m_rageGenerationPctBonus; }
+
+		/// Gets the factor on rage gained from auto-attacks and damage taken, never below 0.
+		[[nodiscard]] float GetRageGenerationMultiplier() const { return std::max(0.0f, 1.0f + GetRageGenerationBonusPct() / 100.0f); }
 
 		/// Gets the additional energy regeneration in percent granted by attributes (class data).
 		[[nodiscard]] virtual float GetEnergyRegenBonusPct() const { return 0.0f; }
 
 	protected:
+		/// Applies the health modifiers (ModMaxHealthPct) to a maximum health made of all flat parts.
+		/// @param baseMaxHealth The maximum health without modifiers.
+		/// @returns The modified maximum health, at least 1.
+		[[nodiscard]] uint32 ApplyMaxHealthModifiers(uint32 baseMaxHealth) const;
+
+		/// Lowers the current health to the maximum if it is above.
+		void CapHealth();
+
 		/// Gets the dodge chance in percent granted by attributes (class data).
 		[[nodiscard]] virtual float GetDodgeChanceFromAttributes() const { return 0.0f; }
 
@@ -1612,6 +1656,17 @@ public:
 
 		/// Gets the accumulated melee crit chance bonus from ModMeleeCritChance auras, in percentage points.
 		[[nodiscard]] float GetMeleeCritChanceBonus() const { return m_meleeCritChanceBonus; }
+
+		/// Adds or removes percentage points on the damage multiplier of this unit's critical hits and
+		///	heals, driven by the ModCritDamageBonus aura.
+		///	@param amount The bonus in percentage points (e.g. 10.0f turns x2.0 into x2.1).
+		///	@param apply true to add the bonus, false to remove it again.
+		void ModifyCritDamageBonus(float amount, bool apply) { m_critDamageBonus += apply ? amount : -amount; }
+
+		/// Adds or removes percentage points of rage generation, driven by the ModRageGenerationPct aura.
+		///	@param amount The bonus in percentage points (e.g. 5.0f for +5%).
+		///	@param apply true to add the bonus, false to remove it again.
+		void ModifyRageGenerationPctBonus(float amount, bool apply) { m_rageGenerationPctBonus += apply ? amount : -amount; }
 
 		/// Adds or removes a percentage bonus to this unit's health regeneration per tick,
 		///	driven by the ModHealthRegenPercent aura.
@@ -2374,6 +2429,12 @@ public:
 
 		/// Accumulated flat melee crit chance bonus in percentage points from auras (ModMeleeCritChance).
 		float m_meleeCritChanceBonus = 0.0f;
+
+		/// Accumulated percentage points on the crit damage multiplier from auras (ModCritDamageBonus).
+		float m_critDamageBonus = 0.0f;
+
+		/// Accumulated rage generation bonus in percent from auras (ModRageGenerationPct).
+		float m_rageGenerationPctBonus = 0.0f;
 
 		/// Accumulated health regeneration bonus in percent from auras (ModHealthRegenPercent).
 		float m_healthRegenPctBonus = 0.0f;

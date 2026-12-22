@@ -61,6 +61,15 @@ For stat auras, `miscvaluea` is an attribute id. Attributes are game data (`data
 - `9 = Instinct`
 
 Read `attributes.data` when in doubt: designers can add, remove and rename attributes. The server routes the id through `GameUnitS::GetUnitModByStat()`; ids at or above `MaxAttributes` (10, `src/shared/game/attribute.h`) are rejected.
+
+Percentage auras that need only `basepoints` (several of one type add up; details in `src/shared/game/aura.h`):
+
+- `ModHealingDonePct` (50): direct heals and healing ticks the owner casts
+- `ModCritDamageBonus` (51): percentage points on the multiplier of all critical hits, heals and ticks
+- `ModMaxHealthPct` (52): maximum health after all flat parts
+- `ModRageGenerationPct` (53): percentage points on rage from auto-attacks and damage taken
+
+`EnergizePct` (effect 62) restores `basepoints` percent of the maximum of the power in `miscvaluea` (`0` mana, `1` rage, `2` energy) and skips targets that use another power.
 </effect_schema>
 
 <conditional_effects>

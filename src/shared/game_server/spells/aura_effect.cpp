@@ -3,6 +3,7 @@
 #include "aura_effect.h"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <unordered_map>
 
@@ -31,7 +32,8 @@ namespace mmo
 		if (const auto* caster = m_container.GetCaster())
 		{
 			m_casterSpellPower = caster->GetCalculatedModifierValue(unit_mods::SpellDamage);
-			m_casterSpellHeal = caster->GetCalculatedModifierValue(unit_mods::HealingDone);
+			m_casterSpellHeal = caster->GetFlatHealingDone();
+			m_casterHealingMultiplier = caster->GetHealingDoneMultiplier();
 			m_casterCrit = SpellEffects::GetSpellCritProfile(*caster, m_container.GetSpell(), GetType() == aura_type::PeriodicHeal);
 		}
 
@@ -86,6 +88,10 @@ namespace mmo
 		case AuraType::ModPetStatsPct:
 		case AuraType::DrainVigor:
 		case AuraType::ModMeleeCritChance:
+		case AuraType::ModHealingDonePct:
+		case AuraType::ModCritDamageBonus:
+		case AuraType::ModMaxHealthPct:
+		case AuraType::ModRageGenerationPct:
 			return true;
 		default:
 			return false;
@@ -170,6 +176,10 @@ namespace mmo
 			{ AuraType::DrainVigor,         [](AuraEffect& self, bool apply){ self.HandleDrainVigor(apply); } },
 			{ AuraType::ModMeleeCritChance, [](AuraEffect& self, bool apply){ self.HandleModMeleeCritChance(apply); } },
 			{ AuraType::ModDamageDonePctAbovePower, [](AuraEffect& self, bool apply){ self.HandleModDamageDonePctAbovePower(apply); } },
+			{ AuraType::ModHealingDonePct,  [](AuraEffect& self, bool apply){ self.HandleModHealingDonePct(apply); } },
+			{ AuraType::ModCritDamageBonus, [](AuraEffect& self, bool apply){ self.HandleModCritDamageBonus(apply); } },
+			{ AuraType::ModMaxHealthPct,    [](AuraEffect& self, bool apply){ self.HandleModMaxHealthPct(apply); } },
+			{ AuraType::ModRageGenerationPct, [](AuraEffect& self, bool apply){ self.HandleModRageGenerationPct(apply); } },
 			{ AuraType::PeriodicTriggerSpell,  [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
 			{ AuraType::PeriodicHeal,          [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
 			{ AuraType::PeriodicEnergize,      [](AuraEffect& self, bool apply){ if (apply) self.HandlePeriodicBase(); } },
@@ -683,6 +693,26 @@ namespace mmo
 		m_container.GetOwner().ModifyHealingTakenPctBonus(m_container.GetSpellId(), static_cast<float>(GetBasePoints()), apply);
 	}
 
+	void AuraEffect::HandleModHealingDonePct(const bool apply) const
+	{
+		m_container.GetOwner().UpdateTotalPctPoints(unit_mods::HealingDone, static_cast<float>(GetBasePoints()), apply);
+	}
+
+	void AuraEffect::HandleModCritDamageBonus(const bool apply) const
+	{
+		m_container.GetOwner().ModifyCritDamageBonus(static_cast<float>(GetBasePoints()), apply);
+	}
+
+	void AuraEffect::HandleModMaxHealthPct(const bool apply) const
+	{
+		m_container.GetOwner().UpdateTotalPctPoints(unit_mods::Health, static_cast<float>(GetBasePoints()), apply);
+	}
+
+	void AuraEffect::HandleModRageGenerationPct(const bool apply) const
+	{
+		m_container.GetOwner().ModifyRageGenerationPctBonus(static_cast<float>(GetBasePoints()), apply);
+	}
+
 	void AuraEffect::HandleModPetStatsPct(const bool apply) const
 	{
 		// miscvaluea picks the pet stat, base points are a percentage added to its multiplier.
@@ -928,6 +958,9 @@ namespace mmo
 		{
 			heal += static_cast<int32>(m_casterSpellHeal * m_effect.powerbonusfactor() / static_cast<float>(m_totalTicks));
 		}
+
+		// The caster's percentage covers the rolled amount and the bonus healing together.
+		heal = static_cast<int32>(std::round(static_cast<float>(heal) * m_casterHealingMultiplier));
 
 		const float healingTakenBonus = m_container.GetOwner().GetCalculatedModifierValue(unit_mods::HealingTaken);
 		if (m_totalTicks > 0)

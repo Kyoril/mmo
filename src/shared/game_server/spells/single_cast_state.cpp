@@ -731,7 +731,8 @@ namespace mmo
 					return false;
 				}
 
-				if (SpellHasEffect(m_spell, spell_effects::Energize) && target->GetPower() >= target->GetMaxPower())
+				if ((SpellHasEffect(m_spell, spell_effects::Energize) || SpellHasEffect(m_spell, spell_effects::EnergizePct)) &&
+					target->GetPower() >= target->GetMaxPower())
 				{
 					SendEndCast(spell_cast_result::FailedAlreadyAtFullPower);
 					return false;
@@ -1319,6 +1320,7 @@ namespace mmo
 			{se::WeaponDamage,           SpellEffects::HandleWeaponDamage},
 			{se::TeleportUnits,          SpellEffects::HandleTeleportUnits},
 			{se::Energize,               SpellEffects::HandleEnergize},
+			{se::EnergizePct,            SpellEffects::HandleEnergizePct},
 			{se::WeaponPercentDamage,    SpellEffects::HandleWeaponPercentDamage},
 			{se::OpenLock,               SpellEffects::HandleOpenLock},
 			{se::Dispel,                 SpellEffects::HandleDispel},

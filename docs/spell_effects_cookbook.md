@@ -216,3 +216,18 @@ texture can produce every color via the curve.
 - **Stretched/Velocity-Aligned** quads are larger — watch overdraw on big sparks.
 - Curl **Noise** and **Orbital** are cheap (CPU, no per-frame allocation) but adds up across thousands
   of particles — use where it reads, not everywhere.
+
+---
+
+## Bonuses without a visual
+
+Not every effect needs a `.hpar`. These auras and the spell effect only change numbers; author them in the
+spell editor with `Basepoints` as the amount. Several auras of one type add up (+5 % and +15 % are +20 %).
+
+| Type | Kind | Basepoints | Works on |
+|---|---|---|---|
+| `ModHealingDonePct` (50) | aura | percent | Direct heals and healing ticks the owner casts, bonus healing included. Ticks keep the value from when the effect was applied. Not `HealPct` or leech heals. |
+| `ModCritDamageBonus` (51) | aura | percentage points | The multiplier of all critical hits, heals and ticks: 10 turns x2.0 into x2.1. |
+| `ModMaxHealthPct` (52) | aura | percent | Maximum health after all flat parts. Does not heal; removing it caps the current health. |
+| `ModRageGenerationPct` (53) | aura | percentage points | Rage from auto-attacks and damage taken, added to the bonus from attributes. |
+| `Energize %` (`EnergizePct`, 62) | effect | percent | Restores that share of the maximum of the power type chosen. Targets using another power are skipped. |

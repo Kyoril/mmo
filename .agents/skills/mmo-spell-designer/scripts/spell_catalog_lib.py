@@ -70,6 +70,12 @@ SPELL_EFFECT_NAMES = {
     54: "CriticalBlock",
     55: "RevivePct",
     56: "ChangeClass",
+    57: "TeachEmote",
+    58: "SummonPersistentPet",
+    59: "GrantPersistentPet",
+    60: "DismissPet",
+    61: "RevivePet",
+    62: "EnergizePct",
 }
 
 AURA_TYPE_NAMES = {
@@ -119,6 +125,14 @@ AURA_TYPE_NAMES = {
     43: "ModHealingTakenPct",
     44: "ModPetStatsPct",
     45: "PetPassive",
+    46: "PreventAuraApplication",
+    47: "DrainVigor",
+    48: "ModMeleeCritChance",
+    49: "ModDamageDonePctAbovePower",
+    50: "ModHealingDonePct",
+    51: "ModCritDamageBonus",
+    52: "ModMaxHealthPct",
+    53: "ModRageGenerationPct",
 }
 
 SPELL_ATTRIBUTE_FLAGS_0 = {

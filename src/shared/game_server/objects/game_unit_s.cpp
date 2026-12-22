@@ -255,6 +255,31 @@ namespace mmo
 		RefreshStats();
 	}
 
+	void GameUnitS::UpdateTotalPctPoints(const UnitMods mod, const float points, const bool apply)
+	{
+		if (mod >= unit_mods::End)
+		{
+			return;
+		}
+
+		m_unitMods[mod][unit_mod_type::TotalPct] += (apply ? points : -points) / 100.0f;
+		RefreshStats();
+	}
+
+	uint32 GameUnitS::ApplyMaxHealthModifiers(const uint32 baseMaxHealth) const
+	{
+		// Rounded: adding and removing percentages leaves tiny errors that must not cost a point.
+		return static_cast<uint32>(std::max(1.0f, std::round(CalculateModifiedValue(unit_mods::Health, static_cast<float>(baseMaxHealth)))));
+	}
+
+	void GameUnitS::CapHealth()
+	{
+		if (GetHealth() > GetMaxHealth())
+		{
+			Set<uint32>(object_fields::Health, GetMaxHealth());
+		}
+	}
+
 	PendingMovementChange GameUnitS::PopPendingMovementChange()
 	{
 		ASSERT(!m_pendingMoveChanges.empty());
@@ -1114,7 +1139,7 @@ namespace mmo
 		{
 			const float rageConversion = static_cast<float>((0.0091107836 * GetLevel() * GetLevel()) + 3.225598133 * GetLevel()) + 4.2652911f;
 			const float addRage = (static_cast<float>(damage) / rageConversion) * 2.5f
-				* (1.0f + GetRageGenerationBonusPct() / 100.0f);
+				* GetRageGenerationMultiplier();
 			AddPower(power_type::Rage, static_cast<int32>(addRage));
 		}
 
@@ -2800,6 +2825,11 @@ namespace mmo
 		return critChance;
 	}
 
+	float GameUnitS::GetAutoAttackCritMultiplier() const
+	{
+		return std::max(1.0f, GetCombatSettings().melee_crit_multiplier() + GetCritDamageBonus() / 100.0f);
+	}
+
 	float GameUnitS::GetBaseSpellCritChance() const
 	{
 		// The same base chance spell effects roll against before per-spell talent modifiers.
@@ -4334,7 +4364,7 @@ namespace mmo
 		const float weaponSpeedSeconds = static_cast<float>(GetBaseAutoAttackTime(attackType)) / 1000.0f;
 		const float rage = CalculateAutoAttackRage(GetCombatSettings().rage_per_weapon_second(), weaponSpeedSeconds,
 			damageBeforeArmor, averageDamage, attackType == weapon_attack::OffhandAttack)
-			* (1.0f + GetRageGenerationBonusPct() / 100.0f) + m_autoAttackRageRemainder;
+			* GetRageGenerationMultiplier() + m_autoAttackRageRemainder;
 
 		const float wholeRage = std::floor(rage);
 		m_autoAttackRageRemainder = rage - wholeRage;
@@ -4844,7 +4874,7 @@ namespace mmo
 		{
 		case MeleeAttackOutcome::Crit:
 			hitInfo |= hit_info::CriticalHit;
-			totalDamage = static_cast<uint32>(totalDamage * (settings.melee_crit_multiplier() + GetCritDamageBonusFromAttributes() / 100.0f));
+			totalDamage = static_cast<uint32>(totalDamage * GetAutoAttackCritMultiplier());
 			break;
 
 		case MeleeAttackOutcome::Crushing:

@@ -163,6 +163,14 @@ namespace mmo
 		void HandleModCastingManaRegenPercent(bool apply) const;
 		void HandleModCastingSpeedPct(bool apply) const;
 		void HandleModHealingTakenPct(bool apply) const;
+		/// Adds the base points as percentage points to the healing the owner does.
+		void HandleModHealingDonePct(bool apply) const;
+		/// Adds the base points as percentage points to the owner's crit damage multiplier.
+		void HandleModCritDamageBonus(bool apply) const;
+		/// Adds the base points as percentage points to the owner's maximum health.
+		void HandleModMaxHealthPct(bool apply) const;
+		/// Adds the base points as percentage points to the owner's rage generation.
+		void HandleModRageGenerationPct(bool apply) const;
 		/// Adds the base points as percentage points to the owner's persistent pet stat in
 		/// miscvaluea (pet_stat_kind) and refreshes a summoned pet's stats.
 		void HandleModPetStatsPct(bool apply) const;
@@ -215,7 +223,9 @@ namespace mmo
 		bool m_isPeriodic = false;
 
 		float m_casterSpellPower = 0.0f;
+		/// The caster's bonus healing and healing percentage at the time the effect was created.
 		float m_casterSpellHeal = 0.0f;
+		float m_casterHealingMultiplier = 1.0f;
 		/// The caster's crit chance and multiplier at the time the effect was created, so ticks crit the
 		/// same after the caster is gone. Empty without a caster: such ticks never crit.
 		std::optional<SpellCritProfile> m_casterCrit;

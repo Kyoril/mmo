@@ -104,7 +104,7 @@ namespace mmo
 		{
 			float bonusPct = (critMultiplier - 1.0f) * 100.0f;
 			executer.ApplySpellMod(spell_mod_op::CritDamageBonus, spellId, bonusPct);
-			bonusPct += executer.GetCritDamageBonusFromAttributes();
+			bonusPct += executer.GetCritDamageBonus();
 			return std::max(1.0f, 1.0f + bonusPct / 100.0f);
 		}
 
@@ -557,11 +557,14 @@ namespace mmo
 				uint32 healingAmount = std::max<int32_t>(0, ctx.basePoints);
 
 				// Add spell power to heal
-				const float spellHealing = executer.GetCalculatedModifierValue(unit_mods::HealingDone);
+				const float spellHealing = executer.GetFlatHealingDone();
 				if (spellHealing > 0.0f && ctx.effect.powerbonusfactor() > 0.0f)
 				{
 					healingAmount += static_cast<uint32>(spellHealing * ctx.effect.powerbonusfactor());
 				}
+
+				// The healer's percentage covers the rolled amount and the bonus healing together.
+				healingAmount = static_cast<uint32>(std::round(static_cast<float>(healingAmount) * executer.GetHealingDoneMultiplier()));
 
 				const float healingTakenBonus = unitTarget.GetCalculatedModifierValue(unit_mods::HealingTaken);
 				if (healingTakenBonus > 0.0f || -healingTakenBonus < healingAmount)
@@ -707,6 +710,40 @@ namespace mmo
 			}
 		}
 
+		/// Adds power to a unit, up to its maximum, and logs what it gained to clients.
+		static void EnergizeUnit(SpellEffectContext& ctx, GameUnitS& unitTarget, const int32 powerType, uint32 power)
+		{
+			GameUnitS& executer = ctx.castContext.GetExecutor();
+			const uint32 spellId = ctx.castContext.GetSpell().id();
+
+			uint32 curPower = unitTarget.Get<uint32>(object_fields::Mana + powerType);
+			const uint32 maxPower = unitTarget.Get<uint32>(object_fields::MaxMana + powerType);
+			if (curPower + power > maxPower)
+			{
+				power = maxPower - curPower;
+				curPower = maxPower;
+			}
+			else
+			{
+				curPower += power;
+			}
+
+			unitTarget.Set<uint32>(object_fields::Mana + powerType, curPower);
+
+			ctx.castContext.SendPacketFromCaster(
+				[&unitTarget, &executer, spellId, powerType, power](game::OutgoingPacket& out_packet)
+				{
+					out_packet.Start(game::realm_client_packet::SpellEnergizeLog);
+					out_packet
+						<< io::write_packed_guid(unitTarget.GetGuid())
+						<< io::write_packed_guid(executer.GetGuid())
+						<< io::write<uint32>(spellId)
+						<< io::write<uint32>(powerType)
+						<< io::write<uint32>(power);
+					out_packet.Finish();
+				});
+		}
+
 		void HandleEnergize(SpellEffectContext& ctx)
 		{
 			int32_t powerType = ctx.effect.miscvaluea();
@@ -721,9 +758,6 @@ namespace mmo
 				return;
 			}
 
-			GameUnitS& executer = ctx.castContext.GetExecutor();
-			const uint32 spellId = ctx.castContext.GetSpell().id();
-
 			for (auto* targetObject : ctx.effectTargets)
 			{
 				if (!targetObject->IsUnit())
@@ -732,37 +766,43 @@ namespace mmo
 				}
 
 				ctx.markAffectedTarget(*targetObject);
+				EnergizeUnit(ctx, targetObject->AsUnit(), powerType, static_cast<uint32>(ctx.basePoints));
+			}
+		}
+
+		void HandleEnergizePct(SpellEffectContext& ctx)
+		{
+			const int32 powerType = ctx.effect.miscvaluea();
+			if (powerType < power_type::Mana || powerType > power_type::Energy)
+			{
+				return;
+			}
+
+			if (ctx.effectTargets.empty())
+			{
+				ELOG("Failed to cast spell effect: Unable to resolve effect targets");
+				return;
+			}
+
+			const uint64 percent = static_cast<uint64>(Clamp(ctx.basePoints, 0, 100));
+			for (auto* targetObject : ctx.effectTargets)
+			{
+				if (!targetObject->IsUnit())
+				{
+					continue;
+				}
+
+				ctx.markAffectedTarget(*targetObject);
+
+				// Every unit has a maximum for rage and energy, whether it uses them or not: the power
+				// type tells which one is real.
 				auto& unitTarget = targetObject->AsUnit();
-				uint32 power = static_cast<uint32>(ctx.basePoints);
-
-				uint32 curPower = unitTarget.Get<uint32>(object_fields::Mana + powerType);
-				uint32 maxPower = unitTarget.Get<uint32>(object_fields::MaxMana + powerType);
-				if (curPower + power > maxPower)
+				if (unitTarget.GetPowerType() != static_cast<uint32>(powerType) || unitTarget.GetMaxPower() == 0)
 				{
-					power = maxPower - curPower;
-					curPower = maxPower;
-				}
-				else
-				{
-					curPower += power;
+					continue;
 				}
 
-				unitTarget.Set<uint32>(object_fields::Mana + powerType, curPower);
-
-				const uint32 finalPower = power;
-				const int32_t finalPowerType = powerType;
-				ctx.castContext.SendPacketFromCaster(
-					[&unitTarget, &executer, spellId, finalPowerType, finalPower](game::OutgoingPacket& out_packet)
-					{
-						out_packet.Start(game::realm_client_packet::SpellEnergizeLog);
-						out_packet
-							<< io::write_packed_guid(unitTarget.GetGuid())
-							<< io::write_packed_guid(executer.GetGuid())
-							<< io::write<uint32>(spellId)
-							<< io::write<uint32>(finalPowerType)
-							<< io::write<uint32>(finalPower);
-						out_packet.Finish();
-					});
+				EnergizeUnit(ctx, unitTarget, powerType, static_cast<uint32>(unitTarget.GetMaxPower() * percent / 100));
 			}
 		}
 
@@ -1823,7 +1863,7 @@ namespace mmo
 				{
 				case melee_attack_outcome::Crit:
 					hitInfo |= hit_info::CriticalHit;
-					totalDamage = static_cast<uint32>(totalDamage * (combatSettings.melee_crit_multiplier() + executer.GetCritDamageBonusFromAttributes() / 100.0f));
+					totalDamage = static_cast<uint32>(totalDamage * executer.GetAutoAttackCritMultiplier());
 					break;
 
 				case melee_attack_outcome::Crushing:
