@@ -194,10 +194,11 @@ namespace
 			victim->Set<int32>(object_fields::Armor, 0);
 		}
 
-		/// Runs one effect of the given spell against the victim.
-		void Run(void (*handler)(SpellEffectContext&), const proto::SpellEntry& spell, const proto::SpellEffect& effect)
+		/// Runs one effect of the given spell against the victim, cast by the attacker unless another
+		///	caster is named.
+		void Run(void (*handler)(SpellEffectContext&), const proto::SpellEntry& spell, const proto::SpellEffect& effect, GameUnitS* caster = nullptr)
 		{
-			cast = std::make_unique<SpellCast>(timers, *attacker);
+			cast = std::make_unique<SpellCast>(timers, caster ? *caster : *attacker);
 			castCtx = std::make_unique<SpellCastContext>(*cast, spell, targetMap);
 			targets.assign(1, victim.get());
 
@@ -234,16 +235,18 @@ namespace
 			return victim->GetHealth() - 1000;
 		}
 
-		/// @returns The damage a weapon technique of 100 weapon damage deals.
-		uint32 Technique()
+		/// @returns The damage a weapon technique of 100 weapon damage deals, cast by the attacker unless
+		///	another caster is named.
+		uint32 Technique(GameUnitS* caster = nullptr)
 		{
 			ResetVictim();
-			attacker->Set<float>(object_fields::MinDamage, 100.0f);
-			attacker->Set<float>(object_fields::MaxDamage, 100.0f);
+			GameUnitS& unit = caster ? *caster : *attacker;
+			unit.Set<float>(object_fields::MinDamage, 100.0f);
+			unit.Set<float>(object_fields::MaxDamage, 100.0f);
 			proto::SpellEffect effect;
 			effect.set_type(spell_effects::WeaponPercentDamage);
 			effect.set_basepoints(100);
-			Run(&SpellEffects::HandleWeaponPercentDamage, *project.spells.getById(AttackSpellId), effect);
+			Run(&SpellEffects::HandleWeaponPercentDamage, *project.spells.getById(AttackSpellId), effect, caster);
 			return TargetHealth - victim->GetHealth();
 		}
 
@@ -510,4 +513,38 @@ TEST_CASE("Creatures get no attribute effects", "[attribute_sources]")
 	CHECK(creature->Get<float>(object_fields::MeleeCritChance) == Approx(5.0f));
 	CHECK(creature->GetCritChanceTakenBonus() == Approx(0.0f));
 	CHECK(creature->GetPowerRegenPerSecond(power_type::Energy) == Approx(10.0f));
+}
+
+TEST_CASE("Creature weapon techniques roll without the attribute crit chance", "[attribute_sources]")
+{
+	AttributeEffectScenario scenario;
+	scenario.SetBaseCritChance(0.0f);
+
+	// The creature's unit class grants 150 points above neutral at 1.5 per percent: 100 % crit.
+	auto* unitClass = scenario.project.unitClasses.add(1);
+	unitClass->set_name("Test");
+	unitClass->set_internalname("test");
+	unitClass->set_powertype(proto::StatConstants_PowerType_MANA);
+	auto* values = unitClass->add_levelbasevalues();
+	values->set_health(100);
+	values->set_mana(100);
+	AddSource(unitClass->add_meleecritsources(), Finesse, 1.5f);
+	auto* entry = scenario.project.units.add(1);
+	entry->set_name("Test Creature");
+	entry->set_minlevel(1);
+	entry->set_maxlevel(1);
+	entry->set_unitclassid(1);
+	entry->set_usestatbasedsystem(true);
+
+	const auto creature = std::make_shared<GameCreatureS>(scenario.project, scenario.timers, *entry);
+	creature->Initialize();
+	creature->SetEntry(*entry);
+	creature->Set<uint64>(object_fields::Guid, 0x6005);
+	RaiseAttribute(*creature, Finesse, 170.0f);
+	REQUIRE(static_cast<const GameUnitS&>(*creature).GetMeleeCritChanceFromAttributes() == Approx(100.0f));
+
+	for (int i = 0; i < 20; ++i)
+	{
+		REQUIRE(scenario.Technique(creature.get()) == 100);
+	}
 }

@@ -1991,7 +1991,12 @@ namespace mmo
 				executer.ApplySpellMod(spell_mod_op::Damage, spell.id(), totalDamage);
 
 				// Get configurable crit chance and multiplier from combat settings
-				float critChance = combatSettings.spell_weapon_default_crit_chance() + executer.GetMeleeCritChanceFromAttributes();
+				float critChance = combatSettings.spell_weapon_default_crit_chance();
+				// Only players add their attribute crit: a creature's technique rolls the configured chance.
+				if (executer.IsPlayer())
+				{
+					critChance += executer.GetMeleeCritChanceFromAttributes();
+				}
 				std::uniform_real_distribution critDistribution(0.0f, 100.0f);
 
 				executer.ApplySpellMod(spell_mod_op::CritChance, spell.id(), critChance);
