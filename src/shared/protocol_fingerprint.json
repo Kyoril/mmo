@@ -148,8 +148,8 @@
 		]
 	},
 	"game": {
-		"version": 50,
-		"fingerprint": "sha256:d0250ad14a72bff7c00154ae7ac30c2e4cb0d2ed78e82c1a4c3a7bee1c16b138",
+		"version": 51,
+		"fingerprint": "sha256:f7792c3fc3812dae439bf4fb53afaab859f7801a4a01cb3281d1727d48b59f30",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -168,7 +168,7 @@
 			"src/shared/game_protocol/game_outgoing_packet.cpp": "sha256:88913638e0f40f87ce2ae660f55b276960decab26e51d958e3411553a47b602a",
 			"src/shared/game_protocol/game_outgoing_packet.h": "sha256:68d468d9ec1032ae3b5ec62b9e6866af8ff76ad7f55c52d12785f71df22f2f1d",
 			"src/shared/game_protocol/game_protocol.cpp": "sha256:dc0d41e47fbd35491fca6f5960cad376c1ba961ee8be8734a4db96cfbf03a3e3",
-			"src/shared/game_protocol/game_protocol.h": "sha256:9f99f8626dc05237607db80404d8ff620cc7b7d625284d88f948369549c7699e"
+			"src/shared/game_protocol/game_protocol.h": "sha256:851f5ef15f80a70b85c36ec28ee5edf8639cb66b11ca8b6a1aea46b166b9c35e"
 		},
 		"symbols": [
 			"game::ObjectTypeId::Container = 2",
@@ -200,6 +200,9 @@
 			"game::char_create_result::OnlyExisting = 6",
 			"game::char_create_result::ServerLimit = 4",
 			"game::char_create_result::Unknown = 0",
+			"game::character_name_result::Available = 0",
+			"game::character_name_result::InUse = 1",
+			"game::character_name_result::Invalid = 2",
 			"game::character_points_reset_type::Attributes = 1",
 			"game::character_points_reset_type::Talents = 0",
 			"game::client_realm_packet::AbandonQuest = 74",
@@ -265,7 +268,8 @@
 			"game::client_realm_packet::CheatTeleportToPlayer = 82",
 			"game::client_realm_packet::CheatTurnInQuest = 156",
 			"game::client_realm_packet::CheatWorldPort = 78",
-			"game::client_realm_packet::Count_ = 197",
+			"game::client_realm_packet::CheckCharacterName = 197",
+			"game::client_realm_packet::Count_ = 198",
 			"game::client_realm_packet::CreateChar = 2",
 			"game::client_realm_packet::CreatureQuery = 34",
 			"game::client_realm_packet::CutsceneBegin = 185",
@@ -647,11 +651,12 @@
 			"game::realm_client_packet::CharCreateResponse = 3",
 			"game::realm_client_packet::CharDeleteResponse = 4",
 			"game::realm_client_packet::CharEnum = 2",
+			"game::realm_client_packet::CharacterNameChecked = 205",
 			"game::realm_client_packet::CharacterPointsReset = 157",
 			"game::realm_client_packet::ChatMessage = 23",
 			"game::realm_client_packet::ClassXpUpdate = 168",
 			"game::realm_client_packet::CompressedUpdateObject = 9",
-			"game::realm_client_packet::Count_ = 205",
+			"game::realm_client_packet::Count_ = 206",
 			"game::realm_client_packet::CreatureMove = 38",
 			"game::realm_client_packet::CreatureQueryResult = 42",
 			"game::realm_client_packet::CutsceneEnd = 193",

@@ -17,6 +17,12 @@ NEW_KEYS = ["PET", "PET_ATTACK", "PET_FOLLOW", "PET_STAY", "PET_ASSIST", "PET_PA
             "PET_RENAME", "PET_RENAME_PROMPT", "PET_TAB"]
 
 
+def setUpModule():
+    # Only a missing submodule skips; a single missing file is still a failure.
+    if not (CLIENT / "Interface").is_dir():
+        raise unittest.SkipTest("the data/client submodule is not checked out")
+
+
 def read(path):
     return path.read_text(encoding="utf-8-sig")
 

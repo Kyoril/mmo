@@ -511,6 +511,15 @@ namespace mmo
 		});
 	}
 
+	void RealmConnector::CheckCharacterName(const std::string& name)
+	{
+		sendSinglePacket([&name](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::CheckCharacterName);
+			packet << io::write_dynamic_range<uint8>(name);
+			packet.Finish();
+		});
+	}
+
 	void RealmConnector::CreateCharacter(const std::string& name, uint8 race, uint8 characterClass, uint8 characterGender, const AvatarConfiguration& customization)
 	{
 		sendSinglePacket([&name, race, characterClass, characterGender, &customization](game::OutgoingPacket& packet) {

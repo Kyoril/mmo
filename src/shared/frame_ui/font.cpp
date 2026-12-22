@@ -602,7 +602,7 @@ namespace mmo
 		return (it != m_glyphMap.end()) ? &it->second : nullptr;
 	}
 
-	void Font::DrawText(const std::string & text, const Point & position, GeometryBuffer& buffer, float scale, argb_t color)
+	void Font::DrawText(const std::string & text, const Point & position, GeometryBuffer& buffer, float scale, argb_t color, const HorizontalClip* clip)
 	{
 		const float baseline = position.y + GetBaseline(scale);
 		Point glyphPos(position);
@@ -655,10 +655,10 @@ namespace mmo
 				if (m_shadowX != 0.0f || m_shadowY != 0.0f)
 				{
 					img->Draw(drawPos + Point(m_shadowX, m_shadowY), img->GetSize() * scale, buffer,
-						Color(0.0f, 0.0f, 0.0f, Color(currentColour).GetAlpha()));
+						Color(0.0f, 0.0f, 0.0f, Color(currentColour).GetAlpha()), clip);
 				}
 
-				img->Draw(drawPos, img->GetSize() * scale, buffer, currentColour);
+				img->Draw(drawPos, img->GetSize() * scale, buffer, currentColour, clip);
 
 				glyphPos.x += glyph->GetAdvance(scale) * iterations;
 			}

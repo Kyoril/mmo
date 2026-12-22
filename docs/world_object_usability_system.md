@@ -8,6 +8,16 @@ The world object usability system provides **data-driven**, flexible control ove
 2. **Quest-based restrictions** - Objects only usable when specific quests are active (configured in editor)
 3. **Script-based restrictions** - Objects can be dynamically enabled/disabled by server scripts
 
+## Game Masters in Godmode
+
+A game master in godmode (`godmode` console command) can use every world object: trigger-only doors
+(`NotInteractable`, e.g. the Hollow Choir's boss doors), locked doors and chests, disabled objects and
+objects that need a quest. `GameWorldObjectS::IsUsable` lets godmode through, and the per-player
+`DirectUse` dynamic flag tells the client to send `UseObject` instead of casting an open spell, so no lock
+and no missing spell gets in the way. The use range (`LootDistance`) still applies, and a use has its
+normal effects: loot, quest credit and `OnInteraction` triggers. Opening a boss door does not mark the boss
+as killed. Without godmode the server refuses `UseObject` for everything but mailboxes.
+
 ## Data-Driven Configuration
 
 ### Object Editor

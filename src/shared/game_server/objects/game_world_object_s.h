@@ -76,7 +76,8 @@ namespace mmo
 		///	No-op for objects without a used display.
 		void ResetAfterUse();
 
-		/// @brief Checks if this object can be used by the given player.
+		/// @brief Checks if this object can be used by the given player. Game masters in godmode can use
+		///	every object, including trigger-only, disabled and quest-gated ones.
 		/// @param player The player attempting to use the object.
 		/// @return true if the object is usable, false otherwise.
 		bool IsUsable(const GamePlayerS& player) const;
@@ -102,6 +103,11 @@ namespace mmo
 		void ClearDynamicFields();
 
 		void Use(GamePlayerS& player);
+
+		/// @brief Uses the object after its lock was dealt with, by an open spell or by a game master in
+		///	godmode, and applies the lock type a door has after its one-time unlock.
+		/// @param player The player using the object.
+		void UseUnlocked(GamePlayerS& player);
 
 		/// Fired when one of this object's triggers should be executed. Connected to the trigger
 		/// handler by the world instance, mirroring GameUnitS::unitTrigger.

@@ -841,7 +841,7 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 		WithPlayer(characterGuid, [flags](Player& player)
 		{
-			player.GetCharacter().SetGodmode((flags & gm_flags::Godmode) != 0);
+			player.SetGodmode((flags & gm_flags::Godmode) != 0);
 			player.GetCharacter().SetGmInvisible((flags & gm_flags::Invisible) != 0);
 		});
 		return PacketParseResult::Pass;
