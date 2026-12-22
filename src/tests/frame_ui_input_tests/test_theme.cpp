@@ -76,16 +76,16 @@ namespace
 
 	/// The shipped layouts and fonts come from the data/client submodule, which a checkout may not have:
 	/// tests of that content skip then. (Catch 2 has no SKIP; WARN shows up in the output and the case
-	/// passes without assertions.)
-	bool HasClientFile(const std::string& name)
+	/// passes without assertions.) Only the missing checkout skips: a single missing file still fails.
+	bool HasClientData()
 	{
-		const std::filesystem::path path = std::filesystem::path(MMO_TEST_CLIENT_DATA_DIR) / name;
-		if (std::filesystem::is_regular_file(path))
+		const std::filesystem::path path = std::filesystem::path(MMO_TEST_CLIENT_DATA_DIR) / "Interface";
+		if (std::filesystem::is_directory(path))
 		{
 			return true;
 		}
 
-		WARN("Skipped: client data file not found at " << path.string());
+		WARN("Skipped: client data not found at " << path.string());
 		return false;
 	}
 
@@ -160,7 +160,7 @@ TEST_CASE("Progress fills stay inside their inset housing at low and full values
 
 TEST_CASE("Glue templates define the fonts and controls the screens inherit", "[theme][glue]")
 {
-	if (!HasClientFile("Interface/GlueUI/GlueTemplates.xml"))
+	if (!HasClientData())
 	{
 		return;
 	}
@@ -274,7 +274,7 @@ TEST_CASE("Visual inheritance uses the native XML loader and preserves the ownin
 
 TEST_CASE("BlueGold theme manifest loads native visual templates and font roles", "[theme]")
 {
-	if (!HasClientFile("Interface/GameUI/Themes/BlueGold/Theme.toc"))
+	if (!HasClientData())
 	{
 		return;
 	}

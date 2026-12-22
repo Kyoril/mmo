@@ -238,6 +238,7 @@ class OverlapIndexTests(unittest.TestCase):
 			self.assertEqual(near, sorted(near, key=others.index))
 
 
+@fx.requires_live_data
 class PropLintCliTests(unittest.TestCase):
 	"""The shipped world's findings change with the user's content, so these only check the CLI's structure."""
 
