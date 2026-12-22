@@ -4,6 +4,9 @@
 --   leave             leaves the party
 --   count             answers "<seamless changes> <loading screens>"
 --   mail <money>      sends money to whoever asked last for an invitation
+--   trade             accepts the next trade and offers a silver
+--   switch            leaves the closing shard now
+--   quit              leaves the game
 --   <name>            invites that character
 GM.Godmode(true)
 local handled = 0
@@ -31,6 +34,17 @@ while true do
 			SendMail(recipient, tonumber(money))
 			Sleep(500)
 			GM.DestroyObject(mailbox)
+		elseif command == "trade" then
+			WaitUntil(HasTradeInvite, 20000, "a trade")
+			AcceptTradeInvite()
+			WaitUntil(IsTrading, 5000, "the trade")
+			GM.GiveMoney(100)
+			Sleep(300)
+			OfferMoney(100)
+		elseif command == "switch" then
+			SwitchWorldNow()
+		elseif command == "quit" then
+			return
 		else
 			InviteToParty(message)
 		end

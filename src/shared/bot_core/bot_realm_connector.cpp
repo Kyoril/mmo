@@ -326,6 +326,7 @@ namespace mmo
 		const uint64 guid = character.GetGuid();
 		m_selectedCharacterGuid = guid;
 		m_worldEntryVerified = false;
+		m_worldClosing = {};
 		m_isSpawned = false;
 		m_awaitingWorldSpawn = false;
 		m_deferredCutsceneSkip.reset();

@@ -309,6 +309,11 @@ character, like godmode)
   The runner runs these after all others and brings up the other stack in between.
 - `-- e2e-stack: direct` is the same with players connecting to both nodes themselves, which a change of the
   shard without a loading screen needs, and a limit of five players. `-- e2e-stack: onenode` runs both shards on one node.
+- `-- e2e-stack: merging` is `direct` with up to three players per shard, so that a shard can be closed with `GM.CloseShard(id, seconds)`;
+  see `e2e/shared/merging.lua`. `mixedmerging` has one node that players reach through the realm, and with `automerge`
+  half-empty shards merge on their own within seconds.
+- `-- e2e-stack: retiring` has two nodes and one shard per map, as production has, to retire a node; see `e2e/shared/retiring.lua`.
+- `-- e2e-kills-server: 1` brings the stack up again after the scenario, which kills one of the servers (`e2e/shared/kill_node.lua`).
 - `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
   through the realm. On the normal stack the client connects to the world node itself.
 - `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` and `AcceptPartyOnTransfer()` (at the next map change),
