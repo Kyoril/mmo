@@ -293,7 +293,7 @@ Neu sind damit zwei Zauber mit Zonen- und Trefferteil (Muster: 253/254, 255, 258
 Eigene Tabelle nach der Regel „genau ein seltener Gegenstand je Boss“ (`docs/loot_design.md`), Stufe 10,
 Gegenstandsstufe 15–16. Sie füllt vor allem Lücken; Leder mit Beweglichkeit gibt es heute nicht:
 
-- Selten (282–287): Lederbrust und Lederbeine (Beweglichkeit), Stoffhaube (Intelligenz), Kettenhelm oder
+- Selten (282–287): Lederbrust und Lederbeine (Macht, Finesse), Stoffhandschuhe (Macht, Eifer), Kettenhelm oder
   Kettenhandschuhe (Macht), ein Ring für Heiler, ein Einhanddolch oder eine Einhandwaffe.
 - Episch, 6 %, eigene Gruppe (288): **Mantle of the Unread Name**, Umhang, Zähigkeit plus je ein kleiner Anteil
   der Hauptattribute, für jede Klasse brauchbar.
