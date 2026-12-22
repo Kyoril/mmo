@@ -751,10 +751,25 @@ namespace mmo
 		/// Adds per-class attribute scaling (critblockchancestatsources) on top of the base chance.
 		float CriticalBlockChance() const override;
 
-	protected:
 		/// Melee crit chance from the active class's meleeCritSources.
 		float GetMeleeCritChanceFromAttributes() const override;
 
+		/// Spell and heal crit chance from the active class's spellCritSources.
+		float GetSpellCritChanceFromAttributes() const override;
+
+		/// Crit damage bonus from the active class's critDamageSources.
+		float GetCritDamageBonusFromAttributes() const override;
+
+		/// Crit taken reduction from the active class's critTakenSources.
+		float GetCritTakenReductionFromAttributes() const override;
+
+		/// Rage generation bonus from the active class's rageGenerationSources.
+		float GetRageGenerationBonusPct() const override;
+
+		/// Energy regeneration bonus from the active class's energyRegenSources.
+		float GetEnergyRegenBonusPct() const override;
+
+	protected:
 		/// Dodge chance from the active class's dodgeSources.
 		float GetDodgeChanceFromAttributes() const override;
 

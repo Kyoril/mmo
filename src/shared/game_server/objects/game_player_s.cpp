@@ -2830,6 +2830,11 @@ namespace mmo
 
 		UpdateArmor();
 
+		// The attribute part of spell damage and healing is the base value of these modifiers:
+		// rebuilt on every refresh, while auras add to the total value on top.
+		SetModifierValue(unit_mods::SpellDamage, unit_mod_type::BaseValue, SumAttributeModifierRatios(m_classEntry->spelldamagesources()));
+		SetModifierValue(unit_mods::HealingDone, unit_mod_type::BaseValue, SumAttributeModifierRatios(m_classEntry->healingsources()));
+
 		// TODO: Apply item stats
 
 		uint32 maxHealth = 0;
@@ -3725,6 +3730,33 @@ namespace mmo
 	float GamePlayerS::GetMeleeCritChanceFromAttributes() const
 	{
 		return m_classEntry ? SumAttributeModifierRatios(m_classEntry->meleecritsources()) : 0.0f;
+	}
+
+	float GamePlayerS::GetSpellCritChanceFromAttributes() const
+	{
+		return m_classEntry ? SumAttributeModifierRatios(m_classEntry->spellcritsources()) : 0.0f;
+	}
+
+	float GamePlayerS::GetCritDamageBonusFromAttributes() const
+	{
+		return m_classEntry ? SumAttributeModifierRatios(m_classEntry->critdamagesources()) : 0.0f;
+	}
+
+	float GamePlayerS::GetCritTakenReductionFromAttributes() const
+	{
+		return m_classEntry ? SumAttributeModifierRatios(m_classEntry->crittakensources()) : 0.0f;
+	}
+
+	float GamePlayerS::GetRageGenerationBonusPct() const
+	{
+		return m_classEntry ? SumAttributeModifierRatios(m_classEntry->ragegenerationsources()) : 0.0f;
+	}
+
+	float GamePlayerS::GetEnergyRegenBonusPct() const
+	{
+		// Reads the stat fields, which still hold the old values while RefreshStats settles the
+		// regeneration earned so far.
+		return m_classEntry ? SumAttributeFieldRatios(m_classEntry->energyregensources()) : 0.0f;
 	}
 
 	float GamePlayerS::GetDodgeChanceFromAttributes() const

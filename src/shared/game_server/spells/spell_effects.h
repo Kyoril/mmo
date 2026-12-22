@@ -72,6 +72,7 @@ namespace mmo
 		/// Applies the executer's CritDamageBonus spell modifiers to a critical hit multiplier.
 		/// The modifiers scale only the bonus part of the crit: a +50% modifier turns a 1.5x crit
 		/// into 1.75x and a 2.0x crit into 2.5x. Flat modifiers add percentage points to the bonus.
+		/// The crit damage from the executer's attributes is added after the modifiers.
 		/// @param executer The unit dealing the critical hit.
 		/// @param spellId Id of the spell that crit, used to match the modifiers' family flags.
 		/// @param critMultiplier The unmodified crit multiplier (e.g. 1.5).

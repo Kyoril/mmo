@@ -1495,9 +1495,10 @@ public:
 		/// @returns The critical hit chance in percent, not clamped.
 		[[nodiscard]] float GetBaseMeleeCritChance() const;
 
-		/// Gets the victim-independent part of the critical hit chance of a spell, which is the
-		///	configured default spell crit chance. Per-spell talent modifiers are applied at cast time.
-		/// @returns The critical hit chance in percent.
+		/// Gets the victim-independent part of the critical hit chance of a spell or heal: the
+		///	configured default spell crit chance plus the attribute contribution. Per-spell talent
+		///	modifiers are applied at cast time.
+		/// @returns The critical hit chance in percent, not clamped.
 		[[nodiscard]] float GetBaseSpellCritChance() const;
 
 		/// Gets the amount of mana this unit regenerates every five seconds while regenerating,
@@ -1524,10 +1525,26 @@ public:
 		/// Returns the dodge chance in percent, ranging from 0 to 100.0f. If the unit can't dodge at all, this will always return 0.
 		float DodgeChance() const;
 
-	protected:
 		/// Gets the melee critical hit chance in percent granted by attributes (class data).
 		[[nodiscard]] virtual float GetMeleeCritChanceFromAttributes() const { return 0.0f; }
 
+		/// Gets the spell and heal critical hit chance in percent granted by attributes (class data).
+		[[nodiscard]] virtual float GetSpellCritChanceFromAttributes() const { return 0.0f; }
+
+		/// Gets the percentage points attributes add to the damage multiplier of critical hits and heals.
+		[[nodiscard]] virtual float GetCritDamageBonusFromAttributes() const { return 0.0f; }
+
+		/// Gets the percentage points attributes take off any attacker's chance to critically hit
+		///	this unit.
+		[[nodiscard]] virtual float GetCritTakenReductionFromAttributes() const { return 0.0f; }
+
+		/// Gets the additional rage generation in percent granted by attributes (class data).
+		[[nodiscard]] virtual float GetRageGenerationBonusPct() const { return 0.0f; }
+
+		/// Gets the additional energy regeneration in percent granted by attributes (class data).
+		[[nodiscard]] virtual float GetEnergyRegenBonusPct() const { return 0.0f; }
+
+	protected:
 		/// Gets the dodge chance in percent granted by attributes (class data).
 		[[nodiscard]] virtual float GetDodgeChanceFromAttributes() const { return 0.0f; }
 
@@ -1666,9 +1683,10 @@ public:
 		///	@param apply true to add one registration, false to remove one.
 		void ModifyPetPassiveSpell(uint32 spellId, bool apply);
 
-		/// Gets the accumulated bonus in percentage points to any attacker's chance to
-		///	critically hit this unit.
-		[[nodiscard]] float GetCritChanceTakenBonus() const { return m_critChanceTakenBonus; }
+		/// Gets the bonus in percentage points to any attacker's chance to critically hit this
+		///	unit: the accumulated aura bonus less the reduction from attributes. May be negative, so
+		///	the final crit chance has to be clamped.
+		[[nodiscard]] float GetCritChanceTakenBonus() const { return m_critChanceTakenBonus - GetCritTakenReductionFromAttributes(); }
 
 		/// Gets the health regenerated per tick after aura percentage modifiers.
 		///	@remark This exists as a public helper rather than as inline arithmetic in
