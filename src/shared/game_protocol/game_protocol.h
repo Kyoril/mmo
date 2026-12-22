@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000033;
+		constexpr uint32 ProtocolVersion = 0x00000034;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -621,6 +621,15 @@ namespace mmo
 				/// except when a newer question of the same client overtakes it.
 				/// Payload: container<uint8> name (UTF-8).
 				CheckCharacterName,
+
+				/// The account has learned a tutorial lesson. Payload: uint16 lessonId (1 to MaxTutorialLessonId).
+				TutorialLessonCompleted,
+
+				/// Switches the tutorial hints of the account on or off. Payload: uint8 enabled.
+				TutorialSetEnabled,
+
+				/// Forgets every completed lesson of the account and switches its hints on. Empty.
+				TutorialReset,
 
 				/// Counter constant
 				Count_,
@@ -1118,6 +1127,9 @@ namespace mmo
 
 				/// Answer to CheckCharacterName. Payload: container<uint8> name (as asked), uint8 (character_name_result).
 				CharacterNameChecked,
+
+				/// What the account has learned from the tutorial, once per login. Payload: game::TutorialState.
+				TutorialState,
 
 				/// Counter constant
 				Count_,

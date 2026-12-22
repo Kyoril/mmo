@@ -5,7 +5,7 @@ Rowan Hale at Oakenshire's west gate.
 
 * The authoring script finds nothing left to change: the editor data is what it writes.
 * It is an early breadcrumb: only the first boar quest (prevquestid 1) is required, no quest
-  back-links to it, and it is offered from level 2 to Humans of any class.
+  back-links to it, and it is offered from level 2 to Humans and Elves of any class.
 * Minimum "go to x" reward: 40-45 XP and the same amount of class XP, nothing else.
 * Only Emrik offers it, only Rowan Hale ends it, and every text carries all four locales.
 
@@ -47,7 +47,7 @@ class ReportToTheGateDataTest(unittest.TestCase):
     def test_level_and_availability(self):
         self.assertEqual(self.quest.minlevel, 2)
         self.assertEqual(self.quest.questlevel, 2)
-        self.assertEqual(self.quest.requiredraces, self.art.HUMAN_RACEMASK)
+        self.assertEqual(self.quest.requiredraces, self.art.HUMAN_AND_ELF_RACEMASK)
         self.assertEqual(self.quest.requiredclasses, 0)
         self.assertFalse(self.quest.HasField("unlocksclass"))
         self.assertEqual(len(self.quest.requirements), 0)

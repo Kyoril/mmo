@@ -363,7 +363,25 @@ def quest_tracker_art():
         save("Glyph" + name, glyph)
 
 
+def tutorial_outline():
+    """A bright line with a glow to both sides, drawn around what a tutorial hint is about."""
+    size, line, radius = 128, 20, 12
+    image = Image.new("RGBA", (size, size))
+    half = size / 2 - line - radius
+    for y in range(size):
+        for x in range(size):
+            dx = max(0, abs(x + 0.5 - size / 2) - half)
+            dy = max(0, abs(y + 0.5 - size / 2) - half)
+            distance = abs((dx * dx + dy * dy) ** 0.5 - radius)
+            core = max(0, min(1, 3.5 - distance))
+            alpha = max(core, 0.55 * exp(-(distance / 7) ** 2))
+            color = tuple(round(g + (i - g) * core) for g, i in zip((255, 190, 80), (255, 236, 180)))
+            image.putpixel((x, y), (*color, round(255 * alpha)))
+    save("TutorialOutline", image)
+
+
 def main():
+    tutorial_outline()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     frame("PanelRim", [(9, 10, 13, 230), (167, 140, 98, 255), (226, 194, 143, 255),
                        (85, 72, 54, 255), (16, 22, 27, 255)], 17)

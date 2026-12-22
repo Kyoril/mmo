@@ -7,6 +7,7 @@
 #include "client_context.h"
 #include "game_script.h"
 #include "systems/subsystem_client.h"
+#include "systems/tutorial_client.h"
 #include "systems/cutscene_player.h"
 #include "systems/bug_report_client.h"
 #include "client.h"
@@ -2584,6 +2585,10 @@ namespace mmo
 		{
 			petInfo->Initialize();
 		}
+		if (TutorialClient* tutorialClient = GetClientContext().tutorialClient.get())
+		{
+			tutorialClient->Initialize();
+		}
 #ifdef MMO_WITH_DEV_COMMANDS
 		Console::RegisterCommand("createmonster", [this](const std::string &cmd, const std::string &args)
 								 { Command_CreateMonster(cmd, args); }, ConsoleCommandCategory::Gm, "Spawns a monster from a specific id. The monster will not persist on server restart.");
@@ -2725,6 +2730,10 @@ namespace mmo
 		if (PetInfo* petInfo = GetClientContext().petInfo.get())
 		{
 			petInfo->Shutdown();
+		}
+		if (TutorialClient* tutorialClient = GetClientContext().tutorialClient.get())
+		{
+			tutorialClient->Shutdown();
 		}
 
 		m_worldPacketHandlers.Clear();

@@ -141,6 +141,8 @@ namespace mmo
 			m_lastBugReportResult.clear();
 			m_lastFriendCommandResult = -1;
 			m_friendListUpdates = 0;
+			m_tutorialState = {};
+			m_tutorialStates = 0;
 			m_lastGuildCommandResult = -1;
 			m_petSpells = game::PetSpellsData();
 			m_petSpellsPackets = 0;
@@ -161,6 +163,7 @@ namespace mmo
 			RegisterPacketHandler(game::realm_client_packet::CharacterNameChecked, *this, &BotRealmConnector::OnCharacterNameChecked);
 			RegisterPacketHandler(game::realm_client_packet::FriendCommandResult, *this, &BotRealmConnector::OnFriendCommandResult);
 			RegisterPacketHandler(game::realm_client_packet::FriendListUpdate, *this, &BotRealmConnector::OnFriendListUpdate);
+			RegisterPacketHandler(game::realm_client_packet::TutorialState, *this, &BotRealmConnector::OnTutorialState);
 			RegisterPacketHandler(game::realm_client_packet::GuildCommandResult, *this, &BotRealmConnector::OnGuildCommandResult);
 		}
 		else
@@ -965,6 +968,45 @@ namespace mmo
 		// Only counted: scenarios check that a list arrived, not what is on it.
 		++m_friendListUpdates;
 		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnTutorialState(game::IncomingPacket& packet)
+	{
+		game::TutorialState state;
+		if (!(packet >> state))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		m_tutorialState = std::move(state);
+		++m_tutorialStates;
+		return PacketParseResult::Pass;
+	}
+
+	void BotRealmConnector::CompleteTutorialLesson(const uint16 lessonId)
+	{
+		sendSinglePacket([lessonId](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::TutorialLessonCompleted);
+			packet << io::write<uint16>(lessonId);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::SetTutorialEnabled(const bool enabled)
+	{
+		sendSinglePacket([enabled](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::TutorialSetEnabled);
+			packet << io::write<uint8>(enabled ? 1 : 0);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::ResetTutorial()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::TutorialReset);
+			packet.Finish();
+			});
 	}
 
 	void BotRealmConnector::FriendInvite(const String& name)

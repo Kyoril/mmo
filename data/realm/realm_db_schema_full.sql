@@ -99,6 +99,24 @@ CREATE TABLE `character_pet_spells` (
   PRIMARY KEY (`pet_id`,`spell_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+/*Table structure for tables `account_tutorial` and `account_tutorial_lessons` */
+
+DROP TABLE IF EXISTS `account_tutorial`;
+
+CREATE TABLE `account_tutorial` (
+  `account_id` bigint unsigned NOT NULL,
+  `enabled` tinyint(1) NOT NULL DEFAULT '1',
+  PRIMARY KEY (`account_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `account_tutorial_lessons`;
+
+CREATE TABLE `account_tutorial_lessons` (
+  `account_id` bigint unsigned NOT NULL,
+  `lesson_id` smallint unsigned NOT NULL,
+  PRIMARY KEY (`account_id`,`lesson_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 /*Table structure for table `world` */
 
 DROP TABLE IF EXISTS `world`;
@@ -126,6 +144,7 @@ CREATE TABLE `history` (
 
 INSERT INTO `history` (`id`) VALUES ('20261101_1_character_pets');
 INSERT INTO `history` (`id`) VALUES ('20261209_1_reset_warrior_talents');
+INSERT INTO `history` (`id`) VALUES ('20261222_1_account_tutorial');
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
