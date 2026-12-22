@@ -22,12 +22,22 @@ sys.path.insert(0, str(ROOT / "tools" / "world"))
 from worldkit.cli_query import open_map  # noqa: E402
 from worldkit.formats.hfol import load_hfol  # noqa: E402
 from worldkit.formats.hmsh import parse_hmsh  # noqa: E402
+from worldkit.formats.hwmo import parse_hwmo  # noqa: E402
 from worldkit.formats.wobj import parse_wobj  # noqa: E402
 from worldkit.geometry import quat_to_matrix  # noqa: E402
 
 CLIENT = ROOT / "data" / "client"
 WORLD = CLIENT / "Worlds" / "Development" / "Development"
 WALLS = {"west": 7312084455190362117, "gate": 7312084455190362118, "ascent": 7312084455190362119, "north": 7312084455190362120}
+
+SITES = {"pilgrim_gate": 7312084455190362121, "ponds": 7312084455190362122, "churchyard": 7312084455190362123,
+         "nave": 7312084455190362124}
+CHURCH = 5206186936459625784
+PLANTS = ("Bush", "Grass", "Vine", "Shrub", "Leaf", "Weed", "Flower", "Marshtail")
+
+# The free aisle of the nave from the wall of the portal room to the altar, (x, z), and the height of its floor.
+AISLE = [(160.5, 344.5), (175.0, 346.8), (183.0, 348.6), (191.0, 346.8), (197.5, 344.8)]
+NAVE_FLOOR = 31.6
 
 # The way from the fork at the west gate to the arch of the abbey, (x, z).
 WAY = [(59.0, 498.0), (54.0, 459.3), (50.3, 432.0), (52.3, 403.9), (52.0, 400.0), (60.0, 362.0), (71.6, 352.1), (73.4, 351.6),
@@ -58,11 +68,12 @@ def near(x, z, radius, *names):
     return [p for p in props() if any(n in p[0] for n in names) and math.hypot(p[1][0] - x, p[1][2] - z) <= radius]
 
 
-def distance_to_way(points):
+def distance_to_way(points, way=None):
     """Distance in the ground plane from each (x, z) to the way."""
     points = np.asarray(points, float)
+    way = way or WAY
     best = np.full(len(points), 1e9)
-    for a, b in zip(WAY, WAY[1:]):
+    for a, b in zip(way, way[1:]):
         a, b = np.array(a), np.array(b)
         t = np.clip(((points - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
         best = np.minimum(best, np.linalg.norm(points - (a + t[:, None] * (b - a)), axis=1))
@@ -73,9 +84,84 @@ def job(wall):
     return json.loads((ROOT / "data" / "world" / "kits" / f"abbey_cliffs_{wall}.json").read_text(encoding="utf-8"))
 
 
+def site_job(site):
+    return json.loads((ROOT / "data" / "world" / "kits" / f"abbey_{site}.json").read_text(encoding="utf-8"))
+
+
+def lamp_spots():
+    """Where the four grave lamps of quest 126 stand, (x, z)."""
+    from worldkit.data import load_game_data
+    from worldkit.paths import data_dir
+    load_game_data()
+    import maps_pb2
+    maps = maps_pb2.Maps()
+    maps.ParseFromString((data_dir() / "maps.data").read_bytes())
+    world = next(m for m in maps.entry if m.id == 0)
+    return [np.array([o.location.positionx, o.location.positionz]) for o in world.objectspawns if o.objectentry in (52, 53, 54, 55)]
+
+
 @lru_cache(None)
 def mesh_points(mesh):
     return np.concatenate([s.positions for s in parse_hmsh(CLIENT / mesh).submeshes])
+
+
+def placed(unique_id):
+    found = list(WORLD.glob(f"Entities/*/{unique_id}.wobj"))
+    return parse_wobj(found[0]) if len(found) == 1 else None
+
+
+@lru_cache(None)
+def parts(unique_id):
+    """The single meshes of a placed world model in the world: (mesh path, position, rotation matrix, scale)."""
+    entity = placed(unique_id)
+    if entity is None:
+        return []
+    turn, origin = quat_to_matrix(entity.rotation), np.array(entity.position)
+
+    def walk(model, turn, origin, scale):
+        for ref in parse_hwmo(CLIENT / model).mesh_refs:
+            at, its = turn @ (np.array(ref.position) * scale) + origin, turn @ quat_to_matrix(ref.rotation)
+            if ref.mesh.endswith(".hwmo"):
+                yield from walk(ref.mesh, its, at, scale * np.array(ref.scale))
+            else:
+                yield ref.mesh, at, its, scale * np.array(ref.scale)
+    return list(walk(entity.asset, turn, origin, np.ones(3)))
+
+
+def named(found, *names):
+    return [p for p in found if any(n in p[0].split("/")[-1] for n in names)]
+
+
+def solid(found):
+    return [p for p in found if not any(n in p[0].split("/")[-1] for n in PLANTS)]
+
+
+def world_points(part):
+    mesh, at, turn, scale = part
+    return (mesh_points(mesh) * scale) @ turn.T + at
+
+
+def foot(part):
+    """Middle of the lowest metre of a part, (x, z)."""
+    points = world_points(part)
+    low = points[points[:, 1] < points[:, 1].min() + 1.0]
+    return (low[:, [0, 2]].min(0) + low[:, [0, 2]].max(0)) / 2
+
+
+def ground_below(points):
+    return np.array([terrain().height_at(x, z) for x, z in points[:, [0, 2]]])
+
+
+def grave_spots():
+    kit = json.loads((ROOT / "data" / "world" / "kits" / "hollow_choir_west_front.json").read_text(encoding="utf-8"))
+    entity = placed(CHURCH)
+    turn, origin = quat_to_matrix(entity.rotation), np.array(entity.position)
+    spots = [(turn @ np.array(p["position"], float) + origin)[[0, 2]] for p in kit["props"] if "SM_hc_Grave" in p["mesh"]]
+    spots += [p[1][[0, 2]] for p in named(parts(CHURCH), "SM_hc_Grave")]
+    spots += [np.array([p[1][0], p[1][2]]) for p in props() if "SM_hc_Grave" in p[0]]
+    for unique_id in SITES.values():
+        spots += [p[1][[0, 2]] for p in named(parts(unique_id), "SM_hc_Grave")]
+    return spots
 
 
 class RockWallsTest(unittest.TestCase):
@@ -119,6 +205,126 @@ class RockWallsTest(unittest.TestCase):
                 close = points[distance_to_way(points[:, [0, 2]]) < 2.0]
                 standing = [p for p in close if 0.15 < p[1] - terrain().height_at(p[0], p[2]) < 3.0]
                 self.assertEqual(len(standing), 0, f"{wall}: {prop['name']} stands in the way")
+
+
+class PilgrimGateTest(unittest.TestCase):
+    def test_pilgrim_gate(self):
+        gate = parts(SITES["pilgrim_gate"])
+        pillars = [foot(p) for p in named(gate, "Column_Ruined", "Archway_Ruined")]
+        self.assertEqual(len(pillars), 2)
+        left, right = sorted(pillars, key=lambda p: p[0])
+        self.assertTrue(5 <= np.linalg.norm(right - left) <= 8, np.linalg.norm(right - left))
+        (x0, z0), (x1, z1) = WAY[1], WAY[0]
+        middle = x0 + (x1 - x0) * (left[1] - z0) / (z1 - z0)
+        self.assertTrue(left[0] < middle < right[0])
+        lanterns = [p[1][[0, 2]] for p in named(gate, "WoodLantern")]
+        lights = [np.array(v["position"]) + placed(SITES["pilgrim_gate"]).position
+                  for v in site_job("pilgrim_gate")["worldModel"]["lights"]]
+        for pillar in pillars:
+            self.assertLessEqual(np.linalg.norm(pillar - (59, 498)), 15)
+            near_by = [at for at in lanterns if np.linalg.norm(at - pillar) <= 3]
+            self.assertTrue(near_by, "no lantern at a pillar")
+            self.assertTrue(any(np.linalg.norm(v[[0, 2]] - at) < 1.6 for v in lights for at in near_by), "lantern is dark")
+        self.assertGreaterEqual(len(named(gate, "SM_hc_Grave")), 3)
+        self.assertTrue(named(gate, "Cornice", "Arch_Half"), "no rest of the lintel")
+
+    def test_middle_is_free(self):
+        self.assertTrue(parts(SITES["pilgrim_gate"]))
+        for part in solid(parts(SITES["pilgrim_gate"])):
+            points = world_points(part)
+            points = points[distance_to_way(points[:, [0, 2]]) < 2.5]
+            if len(points):
+                height = points[:, 1] - ground_below(points)
+                self.assertFalse(np.any((height > 0.15) & (height < 3.0)), f"{part[0]} stands in the way")
+
+
+class PondsTest(unittest.TestCase):
+    def test_no_desert_ferns(self):
+        ferns = [p[1] for p in props() if p[0] in ("SM_Fern1.hmsh", "SM_Fern3.hmsh") and 30 < p[1][0] < 200 and 290 < p[1][2] < 510]
+        self.assertEqual(ferns, [])
+
+    def test_lamps_have_graves(self):
+        lamps = lamp_spots()
+        self.assertEqual(len(lamps), 4)
+        graves = grave_spots()
+        for lamp in lamps:
+            self.assertLessEqual(min(np.linalg.norm(lamp - g) for g in graves), 2.5, lamp)
+
+    def test_shore(self):
+        ponds = parts(SITES["ponds"])
+
+        def water_near(x, z, reach):
+            return any(terrain().water_depth_at(x + reach * math.cos(a) * r, z + reach * math.sin(a) * r) > 0
+                       for a in np.linspace(0, 2 * math.pi, 12, endpoint=False) for r in (0, 0.5, 1))
+        rushes = named(ponds, "Marshtail")
+        self.assertGreaterEqual(len(rushes), 25)
+        for part in rushes:
+            self.assertTrue(water_near(part[1][0], part[1][2], 3.0), part[1])
+        wood = named(ponds, "SM_log", "SM_branch", "SM_stump", "SM_dry_tree", "OakFallen")
+        self.assertGreaterEqual(sum(water_near(p[1][0], p[1][2], 6.0) for p in wood), 4)
+
+
+class ChurchyardTest(unittest.TestCase):
+    def test_churchyard(self):
+        yard = parts(SITES["churchyard"])
+        graves = [p for p in named(yard, "SM_hc_Grave") if 130 < p[1][0] < 170 and 310 < p[1][2] < 378]
+        standing = [p for p in graves if p[2][1, 1] > 0.7]
+        self.assertGreaterEqual(len(standing), 24)
+        self.assertTrue(any(p[1][2] < 335 for p in graves) and any(p[1][2] > 356 for p in graves), "only one side of the nave")
+        for part in graves:
+            face = part[2] @ np.array([1.0, 0.0, 0.0])
+            if part[2][1, 1] > 0.7:
+                self.assertLessEqual(math.degrees(math.atan2(abs(face[2]), face[0])), 15, part[1])
+            points = world_points(part)[:, [0, 2]]
+            in_nave = (points[:, 0] > 138.8) & (points[:, 0] < 213) & (points[:, 1] > 334.7) & (points[:, 1] < 355.4)
+            in_cloister = (points[:, 0] > 171.8) & (points[:, 0] < 197.6) & (points[:, 1] > 310.8) & (points[:, 1] < 336)
+            self.assertFalse(np.any(in_nave | in_cloister), part[1])
+        self.assertTrue(named(yard, "Wall_Ruined", "Damaged_Wall", "Damaged_Railing"), "no sunken wall")
+
+    def test_dead_trees_are_landmarks(self):
+        kit = json.loads((ROOT / "data" / "world" / "kits" / "hollow_choir_west_front.json").read_text(encoding="utf-8"))
+        entity = placed(CHURCH)
+        spots = [(quat_to_matrix(entity.rotation) @ np.array(p["position"], float) + entity.position, p["scale"])
+                 for p in kit["props"] if "SM_Knotwood" in p["mesh"]]
+        big = [at for at, scale in spots if scale >= 1.4 and 130 < at[0] < 170 and 310 < at[2] < 378]
+        self.assertGreaterEqual(len(big), 2)
+        round_trees = [p[1] for p in props() if p[0] == "Tree_01.hmsh" and 130 < p[1][0] < 200 and 310 < p[1][2] < 390]
+        self.assertEqual(round_trees, [])
+
+
+class NaveTest(unittest.TestCase):
+    def test_nave_aisle(self):
+        nave = parts(SITES["nave"])
+        inside = [p for p in nave if 158 < p[1][0] < 211.5 and 336 < p[1][2] < 354]
+        fallen = [p for p in named(inside, "Column") if abs(p[2][1, 1]) < 0.4 or "Damaged_Column_0" in p[0]]
+        self.assertGreaterEqual(len(fallen), 2)
+        self.assertGreaterEqual(len(named(inside, "Bench")), 4)
+        self.assertGreaterEqual(len(named(inside, "Bricks")), 4)
+        church = [p for p in parts(CHURCH) if 159 < p[1][0] < 209 and 338 < p[1][2] < 352 and p[1][1] < 34 and "Floor" not in p[0]]
+        for part in solid(inside) + church:
+            points = world_points(part)
+            points = points[distance_to_way(points[:, [0, 2]], AISLE) < 2.5]
+            height = points[:, 1] - NAVE_FLOOR
+            self.assertFalse(np.any((height > 0.2) & (height < 2.5)), f"{part[0]} {part[1]} stands in the aisle")
+
+
+class SitesTest(unittest.TestCase):
+    def test_sites_stand(self):
+        for site, unique_id in SITES.items():
+            with self.subTest(site=site):
+                data = site_job(site)
+                entity = placed(unique_id)
+                self.assertIsNotNone(entity)
+                self.assertEqual(entity.asset, data["worldModel"]["path"])
+                for name in {p[k] for p in data["worldModel"]["props"] for k in ("mesh", "material") if k in p}:
+                    self.assertTrue((CLIENT / name).is_file(), name)
+
+    def test_nothing_floats(self):
+        for site, unique_id in SITES.items():
+            for part in named(parts(unique_id), "Grave", "Column", "Archway", "Wall", "Bricks", "Lantern", "Bench", "stump", "Bush", "Marshtail"):
+                points = world_points(part)
+                floor = np.full(len(points), NAVE_FLOOR) if site == "nave" and 158 < part[1][0] < 211 else ground_below(points)
+                self.assertLess(float(np.min(points[:, 1] - floor)), 0.12, f"{site}: {part[0]} {part[1]}")
 
 
 if __name__ == "__main__":
