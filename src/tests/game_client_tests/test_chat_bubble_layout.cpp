@@ -23,7 +23,7 @@ TEST_CASE("Chat bubble and its tail stay above the speaker's nameplate", "[chat_
 	const float nameplateTop = 438.0f;
 	const float top = GetChatBubbleTop(500.0f, bubbleHeight, nameplateTop);
 
-	CHECK(top + bubbleHeight + ChatBubbleTailHeight == Approx(nameplateTop - ChatBubbleNameplateGap));
+	CHECK(top + bubbleHeight + ChatBubbleTailHeight == Approx(nameplateTop - ChatBubbleLabelGap));
 }
 
 TEST_CASE("A nameplate never pulls the chat bubble down", "[chat_bubble_layout]")

@@ -139,7 +139,7 @@ namespace mmo
 		SetSize(width, height);
 	}
 
-	void ChatBubbleFrame::Animate(const float elapsed, const std::optional<float> nameplateTop)
+	void ChatBubbleFrame::Animate(const float elapsed, const std::optional<float> labelTop)
 	{
 		m_lifetime += elapsed;
 		if (IsExpired())
@@ -194,7 +194,7 @@ namespace mmo
 		const float logicalHeight = static_cast<float>(viewportHeight) / uiScale.y;
 		Point position(
 			normalizedX * logicalWidth - GetWidth() * 0.5f,
-			GetChatBubbleTop(normalizedY * logicalHeight, GetHeight(), nameplateTop));
+			GetChatBubbleTop(normalizedY * logicalHeight, GetHeight(), labelTop));
 		position.x = std::clamp(position.x, ChatBubbleMargin, std::max(ChatBubbleMargin, logicalWidth - GetWidth() - ChatBubbleMargin));
 		position.y = std::clamp(position.y, ChatBubbleMargin, std::max(ChatBubbleMargin, logicalHeight - GetHeight() - ChatBubbleMargin));
 		SetPosition(position);

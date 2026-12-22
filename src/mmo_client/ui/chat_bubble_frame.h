@@ -39,9 +39,9 @@ namespace mmo
 		/// the bubble keeps reacting even while it is temporarily hidden (e.g. off screen or
 		/// behind the camera).
 		/// @param elapsed Seconds since the last call.
-		/// @param nameplateTop Top edge (in ui units) of the speaker's nameplate, which the bubble
-		///        moves above, or nullopt if the speaker shows none.
-		void Animate(float elapsed, std::optional<float> nameplateTop);
+		/// @param labelTop Top edge (in ui units) of the speaker's nameplate or name text, which the
+		///        bubble moves above, or nullopt if the speaker shows neither.
+		void Animate(float elapsed, std::optional<float> labelTop);
 
 	protected:
 		void OnTextChanged() override;
