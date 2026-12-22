@@ -6,6 +6,7 @@ design, not from the tool that writes the data.
     py -m unittest tools.tests.test_attribute_stages
 """
 
+import re
 import subprocess
 import sys
 import unittest
@@ -30,12 +31,15 @@ STAGES = (2, 3)
 # game/spell.h: attributes, effects, targets, modifiers
 PASSIVE, ONLY_ONE_STACK_TOTAL = 0x40, 0x8
 HIDDEN_AURA, SCALE_WITH_STACKS = 0x2, 0x4000
+CHANNELED = 0x1
 APPLY_AURA, ENERGIZE, HEAL_PCT, TRIGGER_SPELL, ENERGIZE_PCT = 6, 27, 47, 53, 62
+SCHOOL_DAMAGE, HEALTH_LEECH, HEAL, PERSISTENT_AREA_AURA, APPLY_AREA_AURA = 2, 9, 10, 24, 49
+WEAPON_EFFECTS = {14, 28, 45}
 CASTER, TARGET_ENEMY, TARGET_ALLY, INSTIGATOR = 0, 5, 14, 18
 OP_DAMAGE, OP_CAST_TIME, OP_COST = 0, 9, 11
 MANA, RAGE, ENERGY = range(3)
 # game/aura.h
-PROC_TRIGGER = 12
+PERIODIC_HEAL, PERIODIC_TRIGGER, PROC_TRIGGER, PERIODIC_DAMAGE = 2, 9, 12, 13
 ATTACK_SPEED, SPEED, ADD_FLAT, ADD_PCT, DAMAGE_DONE, DAMAGE_TAKEN = 3, 14, 18, 19, 23, 24
 ARMOR_PCT, POWER_REGEN, HEALING_DONE, CRIT_DAMAGE, MAX_HEALTH, RAGE_GENERATION = 30, 39, 50, 51, 52, 53
 PERIODIC_DAMAGE_DONE = 54
@@ -59,7 +63,102 @@ UNIVERSAL = {
 
 MAGE_DAMAGE = {"Frostbolt", "Fireball", "Frostburn", "Fire Blast", "Fire Barrage", "Fire Barrage Projectile",
                "Frost Nova", "Ice Lance", "Arcane Pulse"}
-CLERIC_PAID = {"Healing Light", "Divine Vitality", "Smite", "Holy Fire", "Renewing Light", "Dawnbreak"}
+CLERIC_HEALS = {"Healing Light", "Renewing Light", "Hymn of Dawn"}
+CLERIC_PAID = CLERIC_HEALS | {"Divine Vitality", "Smite", "Holy Fire", "Dawnbreak", "Sanctuary Dome", "Resurrection"}
+
+# What the generic wordings of the bonuses can mean. Every active spell of a class, its trainer and its talents is
+# listed with all that are true for it, so a new spell has to be entered here, and WORDINGS says whether a bonus
+# has to know it.
+COST, HEALS, DAMAGE, CAST_TIME, WEAPON = "cost", "heals", "damage", "cast time", "weapon damage"
+ACTIVE = {
+    MAGE: {
+        "Frostbolt": {COST, DAMAGE, CAST_TIME},
+        "Fireball": {COST, DAMAGE, CAST_TIME},
+        "Frostburn": {COST, DAMAGE, CAST_TIME},
+        "Frost Armor": {COST},
+        "Fire Blast": {COST, DAMAGE},
+        "Aether Flow": {COST},
+        "Frost Nova": {COST, DAMAGE},
+        "Sleep": {COST, CAST_TIME},
+        "Arcane Disruption": {COST},
+        "Conjure Lesser Manastone": {COST, CAST_TIME},
+        "Fire Barrage": {COST, DAMAGE},
+        "Ice Lance": {COST, DAMAGE},
+        "Arcane Pulse": {COST, DAMAGE},
+    },
+    WARRIOR: {
+        "Strike": {COST, DAMAGE, WEAPON},
+        "Battlecry": {COST},
+        "Rend": {COST, DAMAGE},
+        "Charge": {DAMAGE, WEAPON},
+        "Execute": {DAMAGE, WEAPON},
+        "Bloodrush": set(),
+        "Crippling Strike": {COST, DAMAGE, WEAPON},
+        "Skullbash": {COST, DAMAGE},
+        "Shockwave": {COST, DAMAGE},
+        "Shield Slam": {COST, DAMAGE},
+        "Last Stand": set(),
+        "Cleave": {COST, DAMAGE, WEAPON},
+        "Provoke": {COST, DAMAGE},
+        "Demoralizing Shout": {COST, DAMAGE},
+        "Hold the Line": set(),
+        "Mirrored Shield": {COST},
+        "Berserker's Oath": set(),
+        "Spear Whirl": {COST, DAMAGE, WEAPON},
+        "Impale": {COST, DAMAGE, WEAPON},
+        "Spear Storm": {COST, DAMAGE, WEAPON},
+        "Earthsplitter": {COST, DAMAGE, WEAPON},
+        "Twin Strike": {COST, DAMAGE, WEAPON},
+    },
+    CLERIC: {
+        "Healing Light": {COST, HEALS, CAST_TIME},
+        "Smite": {COST, DAMAGE, CAST_TIME},
+        "Divine Vitality": {COST},
+        "Healing Aura": set(),
+        "Holy Fire": {COST, DAMAGE, CAST_TIME},
+        "Protective Aura": set(),
+        "Renewing Light": {COST, HEALS},
+        "Resurrection": {COST, CAST_TIME},
+        "Hymn of Dawn": {COST, HEALS, CAST_TIME},
+        "Sanctuary Dome": {COST},
+        "Dawnbreak": {COST, DAMAGE},
+    },
+    ACOLYTE: {
+        "Shadowbolt": {COST, DAMAGE, CAST_TIME},
+        "Corrupting Touch": {COST, DAMAGE, CAST_TIME},
+        "Veil of Shadows": {COST},
+        "Fear": {COST, CAST_TIME},
+        "Shadow Lore: Murkbind": {CAST_TIME},
+        "Embrace of Dread": {COST},
+        "Curse of Frailty": {COST},
+        "Drain Essence": {COST, DAMAGE},
+        "Curse of the Mire": {COST},
+        "Wasting Plague": {COST, DAMAGE},
+        "Call Gloomlings": {COST},
+        "Rot Field": {COST, DAMAGE, CAST_TIME},
+        "Empower Duskling": {COST},
+        "Brood Horror": {COST},
+        "Tangled Tongue": {COST},
+        "Wail of the Lost": {COST},
+    },
+    SCOUT: {
+        "Sprint": set(),
+        "Wounding Strike": {COST, DAMAGE, WEAPON},
+        "Ruthless Strike": {COST, DAMAGE, WEAPON},
+        "Knockout": {COST},
+        "Quick Cut": {COST, DAMAGE, WEAPON},
+        "Evasive Step": {COST},
+        "Throwing Knife": {COST, DAMAGE},
+        "Twin Slash": {COST, DAMAGE, WEAPON},
+        "Mark Weakness": set(),
+        "Fever Pitch": set(),
+        "Steady Hand": set(),
+        "Smoke and Mirrors": set(),
+    },
+}
+# Every class has these, no bonus means them: opening things, the auto-attack, changing to the class
+COMMON = {39: "Open", 153: "Attack", 235: "Open Door"}
+CHANGE_CLASS = 56
 
 
 @dataclass
@@ -76,8 +175,8 @@ class Bonus:
     cooldown: float = 0
     duration: tuple = (0, 0)
     stacks: int = 0
-    # "Your next ...": the next of the abilities it modifies uses the buff up
-    charged: bool = False
+    # "Your next ...": this many of the abilities it modifies use the buff up
+    charges: tuple = (0, 0)
     # Who gets it, if not the character: the unit that was healed or that attacked
     target: int = CASTER
 
@@ -85,7 +184,7 @@ class Bonus:
 BONUSES = {
     # After Charge, your next weapon technique within 8 s deals 20 / 40 % more damage
     (WARRIOR, MIGHT): Bonus(DONE_TECHNIQUE, ("mod", ADD_PCT, OP_DAMAGE, {"Strike", "Execute", "Crippling Strike", "Cleave"}),
-                            (20, 40), abilities={"Charge"}, duration=(8, 8), charged=True),
+                            (20, 40), abilities={"Charge"}, duration=(8, 8), charges=(1, 1)),
     # Critical melee hits grant 5 / 10 rage (ICD 3 s)
     (WARRIOR, FINESSE): Bonus(DONE_SWING | DONE_TECHNIQUE, ("effect", ENERGIZE, RAGE), (5, 10), results=CRIT, cooldown=3),
     # Battlecry restores 8 / 16 % of your maximum health (ICD 60 s)
@@ -96,10 +195,11 @@ BONUSES = {
     (WARRIOR, INSTINCT): Bonus(TAKEN_SWING, ("aura", ARMOR_PCT, 0), (10, 20), results=DODGE | PARRY | BLOCK, duration=(6, 6)),
 
     # After a kill, your next damaging spell within 10 s deals 12 / 24 % more damage
-    (MAGE, MIGHT): Bonus(KILL, ("mod", ADD_PCT, OP_DAMAGE, MAGE_DAMAGE), (12, 24), duration=(10, 10), charged=True),
-    # After a spell crit, your next spell within 10 s casts 0.3 / 0.6 s faster
-    (MAGE, FINESSE): Bonus(DONE_SPELL_DAMAGE, ("mod", ADD_FLAT, OP_CAST_TIME, {"Frostbolt", "Fireball", "Frostburn", "Sleep"}),
-                           (-300, -600), results=CRIT, abilities=MAGE_DAMAGE, duration=(10, 10), charged=True),
+    (MAGE, MIGHT): Bonus(KILL, ("mod", ADD_PCT, OP_DAMAGE, MAGE_DAMAGE), (12, 24), duration=(10, 10), charges=(1, 1)),
+    # After a spell crit, your next spell / your next two spells within 10 s cast 0.3 s faster
+    (MAGE, FINESSE): Bonus(DONE_SPELL_DAMAGE, ("mod", ADD_FLAT, OP_CAST_TIME, {"Frostbolt", "Fireball", "Frostburn", "Sleep",
+                                                                                  "Conjure Lesser Manastone"}),
+                           (-300, -300), results=CRIT, abilities=MAGE_DAMAGE, duration=(10, 10), charges=(1, 2)),
     # Frost Nova lowers the damage you take by 10 / 20 % for 8 s
     (MAGE, FORTITUDE): Bonus(DONE_SPELL_DAMAGE, ("aura", DAMAGE_TAKEN, 0), (-10, -20), abilities={"Frost Nova"}, duration=(8, 8)),
     # After a kill, +50 % mana regeneration for 6 / 12 s
@@ -108,39 +208,40 @@ BONUSES = {
     (MAGE, INSTINCT): Bonus(HIT_IN_MELEE, ("aura", SPEED, 0), (20, 40), duration=(3, 3), cooldown=15),
 
     # After Smite or Holy Fire, your next heal within 10 s is 10 / 20 % stronger
-    (CLERIC, MIGHT): Bonus(DONE_SPELL_DAMAGE, ("mod", ADD_PCT, OP_DAMAGE, {"Healing Light", "Renewing Light"}), (10, 20),
-                           abilities={"Smite", "Holy Fire"}, duration=(10, 10), charged=True),
+    (CLERIC, MIGHT): Bonus(DONE_SPELL_DAMAGE, ("mod", ADD_PCT, OP_DAMAGE, CLERIC_HEALS), (10, 20),
+                           abilities={"Smite", "Holy Fire"}, duration=(10, 10), charges=(1, 1)),
     # Critical spells and heals restore 2 / 4 % of your maximum mana (ICD 3 s)
     (CLERIC, FINESSE): Bonus(DONE_SPELL_DAMAGE | DONE_HEAL, ("effect", ENERGIZE_PCT, MANA), (2, 4), results=CRIT,
-                             abilities={"Smite", "Holy Fire", "Dawnbreak", "Healing Light"}, cooldown=3),
+                             abilities={"Smite", "Holy Fire", "Dawnbreak", "Healing Light", "Hymn of Dawn"}, cooldown=3),
     # Healing Light lowers the damage its target takes by 3 / 6 % for 6 s
     (CLERIC, FORTITUDE): Bonus(DONE_HEAL, ("aura", DAMAGE_TAKEN, 0), (-3, -6), abilities={"Healing Light"},
                                duration=(6, 6), target=TARGET_ALLY),
     # Healing Light has a 5 / 10 % chance to make your next spell within 10 s free
     (CLERIC, FERVOR): Bonus(DONE_HEAL, ("mod", ADD_PCT, OP_COST, CLERIC_PAID), (-100, -100), abilities={"Healing Light"},
-                            chance=(5, 10), duration=(10, 10), charged=True),
+                            chance=(5, 10), duration=(10, 10), charges=(1, 1)),
     # When hit in melee, your next Healing Light within 8 s casts 0.5 / 1.0 s faster (ICD 10 s)
     (CLERIC, INSTINCT): Bonus(HIT_IN_MELEE, ("mod", ADD_FLAT, OP_CAST_TIME, {"Healing Light"}), (-500, -1000), cooldown=10,
-                              duration=(8, 8), charged=True),
+                              duration=(8, 8), charges=(1, 1)),
 
     # Corrupting Touch ticks increase the damage of your next Shadowbolt by 2 / 4 %, up to 5 stacks
     # (the design names no duration: 10 s, longer than the 2 s between two ticks)
     (ACOLYTE, MIGHT): Bonus(DONE_TICK, ("mod", ADD_PCT, OP_DAMAGE, {"Shadowbolt"}), (2, 4), abilities={"Corrupting Touch"},
-                            duration=(10, 10), stacks=5, charged=True),
+                            duration=(10, 10), stacks=5, charges=(1, 1)),
     # Critical Shadowbolts: +5 / 10 % periodic damage for 10 s
     (ACOLYTE, FINESSE): Bonus(DONE_SPELL_DAMAGE, ("aura", PERIODIC_DAMAGE_DONE, 0), (5, 10), results=CRIT,
                               abilities={"Shadowbolt"}, duration=(10, 10)),
     # Kills heal you for 5 / 10 % of your maximum health
     (ACOLYTE, FORTITUDE): Bonus(KILL, ("effect", HEAL_PCT, 0), (5, 10)),
-    # Drain Essence restores 1 / 2 % of your maximum mana per tick
-    (ACOLYTE, FERVOR): Bonus(DONE_SPELL_DAMAGE, ("effect", ENERGIZE_PCT, MANA), (1, 2), abilities={"Drain Essence"}),
+    # Drain Essence has a 45 % chance per tick to restore 1 / 2 % of your maximum mana
+    (ACOLYTE, FERVOR): Bonus(DONE_SPELL_DAMAGE, ("effect", ENERGIZE_PCT, MANA), (1, 2), abilities={"Drain Essence"},
+                             chance=(45, 45)),
     # Enemies hitting you in melee deal 5 / 10 % less damage for 6 s
     (ACOLYTE, INSTINCT): Bonus(HIT_IN_MELEE, ("aura", DAMAGE_DONE, 0), (-5, -10), duration=(6, 6), target=TARGET_ENEMY),
 
     # After Throwing Knife, your next melee technique within 6 s deals 15 / 30 % more damage
     (SCOUT, MIGHT): Bonus(DONE_SPELL_DAMAGE,
                           ("mod", ADD_PCT, OP_DAMAGE, {"Ruthless Strike", "Wounding Strike", "Twin Slash", "Quick Cut"}),
-                          (15, 30), abilities={"Throwing Knife"}, duration=(6, 6), charged=True),
+                          (15, 30), abilities={"Throwing Knife"}, duration=(6, 6), charges=(1, 1)),
     # Critical melee hits: +4 / 8 % attack speed for 6 s
     (SCOUT, FINESSE): Bonus(DONE_SWING | DONE_TECHNIQUE, ("aura", ATTACK_SPEED, 0), (4, 8), results=CRIT, duration=(6, 6)),
     # Evasive Step heals you for 5 / 10 % of your maximum health
@@ -149,6 +250,27 @@ BONUSES = {
     (SCOUT, FERVOR): Bonus(DONE_TECHNIQUE, ("effect", ENERGIZE, ENERGY), (20, 20), abilities={"Quick Cut"}, chance=(15, 30)),
     # After a dodge: +15 / 30 % movement speed for 4 s
     (SCOUT, INSTINCT): Bonus(TAKEN_SWING, ("aura", SPEED, 0), (15, 30), results=DODGE, duration=(4, 4)),
+}
+
+# Bonuses with a generic wording: (what makes a spell part of it, the spells it leaves out on purpose). True: the
+# spells that trigger the bonus, False: those it modifies
+WORDINGS = {
+    # "Your next weapon technique": the same ones as in the Honed Steel talent, so not Charge itself and not the
+    # techniques of the weapon paths
+    (WARRIOR, MIGHT, False): ({WEAPON}, {"Charge", "Spear Whirl", "Impale", "Spear Storm", "Earthsplitter", "Twin Strike"}),
+    # "Your next damaging spell"
+    (MAGE, MIGHT, False): ({DAMAGE}, set()),
+    # "A critical hit with a spell", "your next spell with a cast time"
+    (MAGE, FINESSE, True): ({DAMAGE}, set()),
+    (MAGE, FINESSE, False): ({CAST_TIME}, set()),
+    # "Your next healing spell"
+    (CLERIC, MIGHT, False): ({HEALS}, set()),
+    # "Your critical hits with spells and heals". Ticks do not trigger anything that needs a crit
+    (CLERIC, FINESSE, True): ({DAMAGE, HEALS}, {"Renewing Light"}),
+    # "Your next spell costs no mana"
+    (CLERIC, FERVOR, False): ({COST}, set()),
+    # "Your next melee technique"
+    (SCOUT, MIGHT, False): ({WEAPON}, set()),
 }
 
 
@@ -179,14 +301,16 @@ class AttributeStageTest(unittest.TestCase):
         yield from (self.spells[attribute.stageSpell] for attribute in self.attributes.values() if attribute.stageSpell)
         yield from (spell for *_, spell in self.bonus_spells())
 
-    def abilities_of(self, class_id):
+    def abilities_of(self, class_id, triggered=True):
         """Everything the class can cast, and what that triggers."""
         tabs = {tab.id for tab in self.tabs if tab.class_id == class_id}
         ids = {row.spell for row in self.classes[class_id].spells}
         ids |= {row.spell for trainer in self.trainers if trainer.type == 0 and trainer.classid == class_id
                 for row in trainer.spells}
         ids |= {rank for talent in self.talents if talent.tab in tabs for rank in talent.ranks}
-        ids |= {effect.triggerspell for i in ids for effect in self.spells[i].effects if effect.triggerspell in self.spells}
+        if triggered:
+            ids |= {effect.triggerspell for i in ids for effect in self.spells[i].effects
+                    if effect.triggerspell in self.spells}
         return [spell for spell in (self.spells[i] for i in ids) if spell.effects and not spell.attributes[0] & PASSIVE]
 
     def matched(self, class_id, mask):
@@ -197,6 +321,64 @@ class AttributeStageTest(unittest.TestCase):
             if spell.name in names:
                 self.assertTrue(spell.familyflags & mask, f"{spell.id} {spell.name} is missed by {mask:#x}")
         return names
+
+    def kinds_of(self, spell):
+        """What the generic wordings can mean and is true for the spell, spells it casts as a part of itself included."""
+        kinds = {kind for kind, true in ((COST, spell.cost), (CAST_TIME, spell.casttime and not spell.attributes[0] & CHANNELED))
+                 if true}
+        seen, open_spells = set(), [spell]
+        while open_spells:
+            current = open_spells.pop()
+            seen.add(current.id)
+            for effect in current.effects:
+                aura = effect.aura if effect.type in (APPLY_AURA, APPLY_AREA_AURA) else 0
+                if effect.type in WEAPON_EFFECTS:
+                    kinds |= {DAMAGE, WEAPON}
+                elif effect.type in (SCHOOL_DAMAGE, HEALTH_LEECH) or aura == PERIODIC_DAMAGE:
+                    kinds.add(DAMAGE)
+                elif effect.type == HEAL or aura == PERIODIC_HEAL:
+                    kinds.add(HEALS)
+                elif effect.type in (TRIGGER_SPELL, PERSISTENT_AREA_AURA) or aura == PERIODIC_TRIGGER:
+                    if effect.triggerspell in self.spells and effect.triggerspell not in seen:
+                        open_spells.append(self.spells[effect.triggerspell])
+        return kinds
+
+    def active_spells(self, class_id):
+        """What a player of the class can cast: spells of the class, its trainer and its talents."""
+        return [spell for spell in self.abilities_of(class_id, triggered=False)
+                if spell.id not in COMMON and spell.effects[0].type != CHANGE_CLASS]
+
+    def test_every_active_spell_is_listed_with_what_the_wordings_mean(self):
+        for class_id, listed in ACTIVE.items():
+            found = {}
+            for spell in self.active_spells(class_id):
+                kinds = self.kinds_of(spell)
+                self.assertEqual(kinds, found.setdefault(spell.name, kinds), f"ranks of {spell.name}")
+            with self.subTest(entry=self.classes[class_id].name):
+                self.assertEqual(listed, found)
+
+    def test_generic_wordings_know_every_spell_they_mean(self):
+        for (class_id, attribute, trigger), (kinds, left_out) in WORDINGS.items():
+            meant = {name for name, true in ACTIVE[class_id].items() if true & kinds}
+            self.assertLessEqual(left_out, meant)
+            for stage in STAGES:
+                passive = next(spell for *key, spell in self.bonus_spells() if key == [class_id, attribute, stage])
+                mask = passive.procfamily if trigger else self.spells[passive.effects[0].triggerspell].effects[0].affectmask
+                with self.subTest(entry=self.classes[class_id].name, attribute=attribute, stage=stage, trigger=trigger):
+                    known = {spell.name for spell in self.active_spells(class_id) if spell.familyflags & mask}
+                    self.assertEqual(meant - left_out, known)
+
+    def test_flags_of_the_spells_only_the_bonuses_name_concern_nothing_else(self):
+        for spell_id in (124, 179, 1203, 1214):
+            flags = self.spells[spell_id].familyflags
+            with self.subTest(spell=self.spells[spell_id].name):
+                self.assertTrue(flags)
+                for other in self.spells.values():
+                    if not FIRST_STAGE_SPELL <= other.id <= LAST_STAGE_SPELL:
+                        masks = [other.procfamily] + [e.affectmask for e in other.effects if e.type == APPLY_AURA]
+                        self.assertFalse(any(mask & flags for mask in masks), f"{other.id} {other.name}")
+                        if other.classmask & self.spells[spell_id].classmask and other.id != spell_id:
+                            self.assertFalse(other.familyflags & flags, f"{other.id} {other.name}")
 
     def test_every_attribute_has_three_ascending_thresholds_and_a_universal_bonus(self):
         self.assertEqual(set(ATTRIBUTES), set(self.attributes))
@@ -258,8 +440,8 @@ class AttributeStageTest(unittest.TestCase):
                     self.assertEqual(set(bonus.does[3]), self.matched(class_id, effect.affectmask))
 
                 # Casts use the charge of a modifier, proc events have no part in it
-                self.assertEqual(1 if bonus.charged else 0, spell.proccharges)
-                self.assertTrue(kind == "mod" or not bonus.charged)
+                self.assertEqual(bonus.charges[stage - 2], spell.proccharges)
+                self.assertTrue(kind == "mod" or not any(bonus.charges))
                 self.assertEqual((0, 0), (spell.procflags, spell.procfamily))
 
                 self.assertEqual(bonus.stacks, spell.stackamount)
@@ -324,6 +506,25 @@ class AttributeStageTest(unittest.TestCase):
                 for field, localized in texts.items():
                     self.assertEqual(LOCALES, {text.locale for text in localized if text.value}, field)
                     self.assertEqual(4, len({text.value for text in localized}), f"{field} is not translated")
+
+    def test_texts_write_seconds_like_the_durations_of_the_client(self):
+        """$D becomes "10 seconds" (FORMAT_DURATION_SECONDS): no other spelling beside it."""
+        units = {1: ("deDE", "Sekunden"), 2: ("enUS", "seconds"), 3: ("frFR", "secondes"), 4: ("ruRU", "сек")}
+        abbreviations = {1: r"\bSek\b", 2: r"\bsecs?\b", 3: r"\d s\b", 4: r"секунд|\bс\.|сек\. [а-я]"}
+        for locale, (folder, unit) in units.items():
+            strings = (ROOT / f"data/client/Locales/Locale_{folder}/Localization.txt").read_text(encoding="utf-8")
+            self.assertIn(f'(key = "FORMAT_DURATION_SECONDS", string = "%.0f {unit}")', strings)
+            for spell in self.spells.values():
+                if FIRST_STAGE_SPELL <= spell.id <= LAST_STAGE_SPELL:
+                    for text in (*spell.description_loc, *spell.auratext_loc):
+                        if text.locale == locale:
+                            self.assertIsNone(re.search(abbreviations[locale], text.value), text.value)
+
+    def test_russian_durations_are_translated(self):
+        strings = (ROOT / "data/client/Locales/Locale_ruRU/Localization.txt").read_text(encoding="utf-8")
+        found = dict(re.findall(r'key = "FORMAT_DURATION_(\w+)", string = "([^"]*)"', strings))
+        self.assertEqual({"HOURS": "%.0f ч", "HOURS_PRECISE": "%.2f ч", "MINUTES": "%.0f мин",
+                          "MINUTES_PRECISE": "%.2f мин", "SECONDS": "%.0f сек", "SECONDS_PRECISE": "%.2f сек"}, found)
 
     def test_names_repeat_no_other_spell(self):
         ours = [spell for spell in self.spells.values() if FIRST_STAGE_SPELL <= spell.id <= LAST_STAGE_SPELL]

@@ -59,18 +59,28 @@ namespace
 	constexpr uint32 HolyFireId = 58;
 	constexpr uint32 HealingLightId = 61;
 	constexpr uint32 RenewingLightId = 170;
+	constexpr uint32 HymnOfDawnId = 1203;
+	constexpr uint32 SanctuaryDomeId = 1214;
+	constexpr uint32 DrinkId = 59;
+	constexpr uint32 DrinkRankTwoId = 60;
 	constexpr uint32 CorruptingTouchId = 24;
 	constexpr uint32 ShadowboltId = 74;
 	constexpr uint32 DrainEssenceId = 1331;
 	constexpr uint32 DrainEssenceTickId = 1332;
 	constexpr uint32 WastingPlagueId = 1334;
+	constexpr uint32 RotFieldId = 1336;
 	constexpr uint32 RuthlessStrikeId = 77;
 	constexpr uint32 WoundingStrikeId = 160;
 	constexpr uint32 QuickCutId = 163;
 	constexpr uint32 EvasiveStepId = 166;
 	constexpr uint32 ThrowingKnifeId = 167;
+	constexpr uint32 TwinSlashId = 168;
+	constexpr uint32 SteadyHandId = 1413;
 	constexpr uint32 RiposteId = 1428;
 	constexpr uint32 RiposteBuffId = 1429;
+
+	/// A spell of the tests, behind the real ones
+	constexpr uint32 TestBuffId = 9000;
 
 	constexpr uint32 WeaponItemId = 1530;
 	constexpr uint32 ArmorItemId = 1531;
@@ -573,6 +583,34 @@ TEST_CASE_METHOD(StageBonusFixture, "Mage Finesse: the spell after a crit is cas
 	CHECK(player->ModifyCastTime(FrostboltId, 1800) == 1800);
 }
 
+TEST_CASE_METHOD(StageBonusFixture, "Mage Finesse, stage 3: the two spells after a crit are cast faster", "[stage_bonus][mage]")
+{
+	REQUIRE_STAGE_DATA(Mage);
+	const auto player = SpawnWithPoints({ Finesse }, StageThreePoints);
+	const auto dummy = SpawnDummy();
+	const uint32 effect = EffectOf(Finesse, 3);
+	const auto crit = [&]
+	{
+		SetCrits(true);
+		Use(*player, FireBlastId, dummy.get());
+		SetCrits(false);
+		CheckLasts(*player, effect, 10000);
+	};
+
+	crit();
+	CHECK(player->ModifyCastTime(FrostboltId, 1800) == 1500);
+	Use(*player, FrostboltId, dummy.get(), 400);
+	CHECK(player->ModifyCastTime(FrostboltId, 1800) == 1500);
+
+	// A new crit renews both of them
+	crit();
+	Use(*player, FrostboltId, dummy.get(), 400);
+	CHECK(player->ModifyCastTime(FireballId, 1800) == 1500);
+	Use(*player, FireballId, dummy.get(), 400);
+	CHECK_FALSE(FindAura(*player, effect));
+	CHECK(player->ModifyCastTime(FrostboltId, 1800) == 1800);
+}
+
 TEST_CASE_METHOD(StageBonusFixture, "Mage Fortitude: Frost Nova lowers the damage taken", "[stage_bonus][mage]")
 {
 	REQUIRE_STAGE_DATA(Mage);
@@ -653,8 +691,21 @@ TEST_CASE_METHOD(StageBonusFixture, "Cleric Might: the heal after Smite or Holy 
 	Use(*player, trigger, dummy.get());
 	CheckLasts(*player, effect, 10000);
 
-	Use(*player, DivineVitalityId, player.get());
-	CHECK(FindAura(*player, effect));
+	// Neither a buff nor a drink heals, although Drink has the family flag of Healing Light
+	REQUIRE(project.spells.getById(DrinkId)->familyflags() == 1);
+	for (const uint32 drink : { DrinkId, DrinkRankTwoId })
+	{
+		// The Smite started a fight, and the character is below level 5.
+		auto& entry = *project.spells.getById(drink);
+		entry.set_attributes(0, entry.attributes(0) & ~static_cast<uint32>(spell_attributes::NotInCombat));
+		entry.set_baselevel(1);
+		entry.set_spelllevel(1);
+	}
+	for (const uint32 other : { DivineVitalityId, DrinkId, DrinkRankTwoId })
+	{
+		Use(*player, other, player.get());
+		CHECK(FindAura(*player, effect));
+	}
 
 	const uint32 improved = HealingOf(*player, HealingLightId, *player);
 	CHECK_FALSE(FindAura(*player, effect));
@@ -680,6 +731,14 @@ TEST_CASE_METHOD(StageBonusFixture, "Cleric Might: the heal after Smite or Holy 
 	Use(*player, RenewingLightId, player.get());
 	CHECK_FALSE(FindAura(*player, effect));
 	CHECK(tickOf() == Approx(tick * 1.1f).margin(2.0));
+	player->RemoveAllAurasFromCaster(player->GetGuid(), RenewingLightId);
+
+	// So does Hymn of Dawn, for everybody it heals
+	const uint32 hymn = HealingOf(*player, HymnOfDawnId, *player);
+	REQUIRE(hymn > 20);
+	Use(*player, trigger, dummy.get());
+	CHECK(HealingOf(*player, HymnOfDawnId, *player) == Percent(hymn, 10));
+	CHECK_FALSE(FindAura(*player, effect));
 }
 
 TEST_CASE_METHOD(StageBonusFixture, "Cleric Finesse: critical spells and heals restore mana every 3 seconds", "[stage_bonus][cleric]")
@@ -699,7 +758,8 @@ TEST_CASE_METHOD(StageBonusFixture, "Cleric Finesse: critical spells and heals r
 	CHECK(manaAfter(SmiteId, *dummy) == PlayerMana + 20);
 	CHECK(manaAfter(SmiteId, *dummy) == PlayerMana);
 	RunFor(std::chrono::milliseconds(3000));
-	CHECK(manaAfter(HealingLightId, *player) == PlayerMana + 20);
+	const uint32 heal = GENERATE(as<uint32>{}, HealingLightId, HymnOfDawnId);
+	CHECK(manaAfter(heal, *player) == PlayerMana + 20);
 }
 
 TEST_CASE_METHOD(StageBonusFixture, "Cleric Fortitude: Healing Light protects its target", "[stage_bonus][cleric]")
@@ -745,7 +805,7 @@ TEST_CASE_METHOD(StageBonusFixture, "Cleric Fervor: Healing Light can make the n
 
 	CHECK(paidFor(HealingLightId, *player) == project.spells.getById(HealingLightId)->cost());
 	CheckLasts(*player, effect, 10000);
-	const uint32 spell = GENERATE(as<uint32>{}, SmiteId, DivineVitalityId);
+	const uint32 spell = GENERATE(as<uint32>{}, SmiteId, DivineVitalityId, HymnOfDawnId, SanctuaryDomeId);
 	const GameUnitS& target = spell == SmiteId ? static_cast<const GameUnitS&>(*dummy) : *player;
 	CHECK(paidFor(spell, target) == 0);
 	CHECK_FALSE(FindAura(*player, effect));
@@ -865,6 +925,69 @@ TEST_CASE_METHOD(StageBonusFixture, "Acolyte Finesse: a critical Shadowbolt rais
 	CHECK(DamageOf(*player, ShadowboltId, *dummy) == bolt);
 }
 
+TEST_CASE_METHOD(StageBonusFixture, "The ticks of Rot Field have the bonuses for its cast and for periodic damage", "[stage_bonus][acolyte]")
+{
+	REQUIRE_STAGE_DATA(Acolyte);
+	auto& rotField = *project.spells.getById(RotFieldId);
+	rotField.set_duration(700);
+	rotField.mutable_effects(0)->set_amplitude(200);
+	rotField.set_baselevel(1);
+	rotField.set_spelllevel(1);
+	auto* buff = project.spells.add(TestBuffId);
+	REQUIRE(buff);
+	buff->set_name("Next Rot Field");
+	buff->add_attributes(0);
+	buff->add_attributes(0);
+	buff->set_baseid(TestBuffId);
+	buff->set_duration(10000);
+	buff->set_proccharges(1);
+	auto* effect = buff->add_effects();
+	effect->set_type(spell_effects::ApplyAura);
+	effect->set_aura(aura_type::AddPctModifier);
+	effect->set_miscvaluea(spell_mod_op::Damage);
+	effect->set_affectmask(rotField.familyflags());
+	effect->set_basepoints(50);
+
+	const auto player = SpawnWithPoints({ Finesse });
+	const auto dummy = SpawnDummy();
+	const auto apply = [&](const uint32 spellId)
+	{
+		SpellTargetMap self;
+		self.SetTargetMap(spell_cast_target_flags::Self);
+		player->CastSpell(self, *project.spells.getById(spellId), 0, true, 0);
+		REQUIRE(FindAura(*player, spellId));
+	};
+	const auto cast = [&]
+	{
+		SetPower(*player, object_fields::Mana, PlayerMana);
+		player->SetFacing(player->GetAngle(*dummy));
+		REQUIRE(CastAt(*player, RotFieldId, dummy.get()) == spell_cast_result::CastOkay);
+	};
+	const auto tick = [&]
+	{
+		const uint32 before = dummy->GetHealth();
+		REQUIRE(RunUntil([&] { return dummy->GetHealth() < before; }));
+		return before - dummy->GetHealth();
+	};
+
+	cast();
+	const uint32 normal = tick();
+	REQUIRE(normal > 10);
+	apply(EffectOf(Finesse));
+	CHECK(tick() == Percent(normal, 5));
+	player->RemoveAllAurasFromCaster(player->GetGuid(), EffectOf(Finesse));
+	RunFor(std::chrono::milliseconds(700));
+
+	apply(TestBuffId);
+	cast();
+	CHECK_FALSE(FindAura(*player, TestBuffId));
+	CHECK(tick() == Percent(normal, 50));
+	// Gained while the ground rots: not for this one, and not used by it
+	apply(TestBuffId);
+	CHECK(tick() == Percent(normal, 50));
+	CHECK(FindAura(*player, TestBuffId));
+}
+
 TEST_CASE_METHOD(StageBonusFixture, "Acolyte Fortitude: kills heal", "[stage_bonus][acolyte]")
 {
 	REQUIRE_STAGE_DATA(Acolyte);
@@ -879,9 +1002,13 @@ TEST_CASE_METHOD(StageBonusFixture, "Acolyte Fortitude: kills heal", "[stage_bon
 	CHECK(player->GetHealth() == 552);
 }
 
-TEST_CASE_METHOD(StageBonusFixture, "Acolyte Fervor: Drain Essence ticks restore mana", "[stage_bonus][acolyte]")
+TEST_CASE_METHOD(StageBonusFixture, "Acolyte Fervor: Drain Essence ticks can restore mana", "[stage_bonus][acolyte]")
 {
 	REQUIRE_STAGE_DATA(Acolyte);
+	// Every tick procs instead of 45 % of them.
+	auto* passive = project.spells.getById(PassiveOf(Fervor));
+	REQUIRE(passive->procchance() == 45);
+	passive->set_procchance(100);
 	const auto player = SpawnWithPoints({ Fervor });
 	const auto dummy = SpawnDummy();
 	SetPower(*player, object_fields::Mana, 500);
@@ -944,6 +1071,33 @@ TEST_CASE_METHOD(StageBonusFixture, "Scout Might: the melee technique after Thro
 	CHECK(DamageOf(*player, RuthlessStrikeId, *dummy) == Percent(normal, 15));
 	CHECK_FALSE(FindAura(*player, effect));
 	CHECK(DamageOf(*player, RuthlessStrikeId, *dummy) == normal);
+}
+
+TEST_CASE_METHOD(StageBonusFixture, "A guaranteed crit counts for both hits of Twin Slash", "[stage_bonus][scout]")
+{
+	REQUIRE_STAGE_DATA(Scout);
+	const auto player = SpawnWithPoints({});
+	const auto dummy = SpawnDummy();
+	const auto beside = SpawnDummy(dummy->GetPosition() + Vector3(0.0f, 0.0f, 1.0f));
+	const auto slash = [&]
+	{
+		const uint32 before = beside->GetHealth();
+		const uint32 first = DamageOf(*player, TwinSlashId, *dummy);
+		return std::make_pair(first, before - beside->GetHealth());
+	};
+	const auto [first, second] = slash();
+	REQUIRE(first > 100);
+	REQUIRE(second > 100);
+
+	const float multiplier = player->GetCombatSettings().spell_weapon_crit_multiplier();
+	REQUIRE(multiplier > 1.0f);
+	Use(*player, SteadyHandId, player.get());
+	REQUIRE(FindAura(*player, SteadyHandId));
+	const auto [critFirst, critSecond] = slash();
+	CHECK(critFirst == static_cast<uint32>(static_cast<float>(first) * multiplier));
+	CHECK(critSecond == static_cast<uint32>(static_cast<float>(second) * multiplier));
+	CHECK_FALSE(FindAura(*player, SteadyHandId));
+	CHECK(slash() == std::make_pair(first, second));
 }
 
 TEST_CASE_METHOD(StageBonusFixture, "Scout Finesse: critical melee hits raise the attack speed", "[stage_bonus][scout]")

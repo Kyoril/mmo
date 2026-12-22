@@ -7,7 +7,8 @@ Damage or healing over 60 seconds per class at level 10, before and after the at
 
 Expected values, no random rolls. The damage of a single hit follows the server step by step
 (spell_effects.cpp, aura_effect.cpp, game_unit_s.cpp): every dice result is enumerated and every
-truncation to an integer is kept. "Before" are the rules before the rework: flat spell damage in full
+step to an integer is kept: ticks and heals are rounded after the percentages of the caster, direct damage is cut
+off. "Before" are the rules before the rework: flat spell damage in full
 on top of the (lower) power factor for direct spells, heals and weapon techniques at a flat 5 % crit, ticks
 that never crit.
 
@@ -17,8 +18,9 @@ Simplifications:
   spells and weapon techniques always hit, as on the server.
 - The rage of every hit is kept until it is spent: the maximum of 100 rage is not applied.
 - Abilities of level 10 that no rotation uses: Execute, Shockwave, Crippling Strike and Skullbash (Warrior),
-  Twin Slash and Throwing Knife (Scout), Fire Blast and Frost Nova (Mage), Healing Aura (Cleric), Drain Essence,
-  Rot Field and Gloomlings (Acolyte).
+  Twin Slash and Throwing Knife (Scout), Fire Blast and Frost Nova (Mage), Healing Aura (Cleric), Rot Field and
+  Gloomlings (Acolyte).
+- What Drain Essence heals is not counted.
 - No talents, no racial abilities, no buffs. Buffs add about the same to both sides and would only
   hide differences.
 - Casts are counted as fractions: a rotation spends time and power at its average rate, so one more
@@ -31,14 +33,18 @@ than SPREAD_LIMIT over the average of its class. The bonuses are read from the d
 - Three enemies one after the other, FIGHT_SECONDS / PULLS seconds each: that many kills, and that many Charges for the
   bonus after Charge (the rotation itself still has one). A bonus after a kill is used in full.
 - In melee somebody is hit every SECONDS_PER_HIT_TAKEN seconds.
+- An Acolyte uses Drain Essence as a second filler beside Shadowbolt, in the share of the casts that deals the most
+  damage. The comparison with the rules before the rework is made without it: they counted flat spell damage in full
+  on every tick of it, which made it by far the best filler.
 - "Your next ..." bonuses count for everything one cast does. They always meet the filler of the rotation, that of a
   Mage a Fire Barrage with all of its projectiles, and the ability that triggers them (Smite, Throwing Knife) costs
   nothing: both make the bonus better than in the game, so the limit is on the safe side. What Cleave and Twin Slash
   gain on several enemies is not in the numbers, which are for a single target.
 - Percentages on the damage of a spell leave out the part from spell power, those on heals and on periodic damage do not.
 - A spell is never faster than the global cooldown, which starts with the cast.
+- A crit of a Mage speeds up as many of the next spells as the bonus has charges, and a new one gives all of them back.
 - A buff that every crit renews is up with the chance of at least one crit within its duration.
-- Bonuses on abilities that no rotation uses count nothing (Drain Essence), and neither do bonuses on speed.
+- Bonuses on abilities that no rotation uses count nothing, and neither do bonuses on speed.
 - Endurance is maximum health plus what bonuses heal, divided by the share of physical damage of a level 10 attacker
   that gets through armor, dodge and bonuses. It has no limit: Fortitude is meant to raise it.
 """
@@ -47,7 +53,7 @@ import argparse
 import copy
 import itertools
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from data_io import load_modules, read
 from stat_model import (ACOLYTE, CLERIC, LEVEL_10_GEAR, MAGE, SCOUT, WARRIOR, class_values, f32, gear_points,
@@ -71,6 +77,7 @@ SMITE, HOLY_FIRE = 57, 58
 THROWING_KNIFE, EVASIVE_STEP = 167, 166
 FIREBALL = 1427
 FIRE_BARRAGE, FIRE_BARRAGE_PROJECTILE = 150, 152
+DRAIN_ESSENCE = 1331
 VOID_RESURGENCE = 121
 
 # Before the rework: power factors of the direct damage, and the mana regeneration of an Acolyte that did not come
@@ -87,6 +94,8 @@ class CasterRotation:
     # Cast once, then its duration is reset by every filler (Frostburn: "Dealing Frost damage to the target
     # resets the duration")
     refreshed_by_filler: tuple = ()
+    # A channel that takes the place of some fillers, as many as are worth it
+    second_filler: int = 0
 
 
 CASTER_ROTATIONS = {
@@ -94,6 +103,8 @@ CASTER_ROTATIONS = {
     CLERIC: CasterRotation(filler=HEALING_LIGHT, periodic=(RENEWING_LIGHT,)),
     ACOLYTE: CasterRotation(filler=SHADOWBOLT, periodic=(CORRUPTING_TOUCH, WASTING_PLAGUE)),
 }
+# The stages are compared with everything a class has to spend its mana on
+STAGE_ROTATIONS = {**CASTER_ROTATIONS, ACOLYTE: replace(CASTER_ROTATIONS[ACOLYTE], second_filler=DRAIN_ESSENCE)}
 # Shown in the report without a limit: the Cleric is judged as a healer
 CLERIC_DAMAGE_ROTATION = CasterRotation(filler=SMITE, periodic=(HOLY_FIRE,))
 # Also without a limit: a single spell and nothing else
@@ -122,11 +133,13 @@ STAGE_ATTRIBUTES = (MIGHT, FINESSE, FORTITUDE, FERVOR, INSTINCT)
 # The stages of the five attributes that a level 10 character can afford at most
 SPREADS = ((3, 2, 1, 0, 0), (3, 1, 1, 1, 1), (2, 2, 2, 1, 0), (2, 2, 1, 1, 1))
 SPREAD_LIMIT = 0.15
+# Shares of the second filler that are compared, in steps of 1 / SHARE_STEPS
+SHARE_STEPS = 100
 PULLS = 3
 SECONDS_PER_HIT_TAKEN = 2.0
 
 # game/spell.h, game/aura.h
-SCHOOL_DAMAGE, APPLY_AURA, HEAL, ENERGIZE = 2, 6, 10, 27
+SCHOOL_DAMAGE, APPLY_AURA, HEALTH_LEECH, HEAL, ENERGIZE = 2, 6, 9, 10, 27
 WEAPON_DAMAGE_NO_SCHOOL, WEAPON_PERCENT, WEAPON_DAMAGE = 14, 28, 45
 PERIODIC_HEAL, PERIODIC_TRIGGER, PERIODIC_ENERGIZE, PROC_TRIGGER, PERIODIC_DAMAGE = 2, 9, 10, 12, 13
 ADD_FLAT, ADD_PCT, HEALING_DONE, SPELL_DAMAGE_DONE = 18, 19, 20, 32
@@ -162,6 +175,11 @@ class Fighter:
     @property
     def healing(self):
         return f32(self.stats["healing"] + self.item_healing)
+
+    @property
+    def done(self):
+        """Factor on all damage and healing."""
+        return f32(1.0 + self.done_pct / 100.0)
 
     def crit_multiplier(self, base):
         return f32(base + self.stats["crit_damage"] / 100.0)
@@ -223,6 +241,16 @@ def mean_with_crit(amounts, crit):
     return sum((1.0 - share) * amount + share * int(amount * multiplier) for amount in amounts) / len(amounts)
 
 
+def rounded(amount):
+    """std::round of an amount that is not negative."""
+    return int(amount + 0.5)
+
+
+def spell_mod(amount, pct):
+    """GameUnitS::ApplySpellMod with a percentage."""
+    return amount + rounded(f32(amount * pct / 100.0))
+
+
 def base_points(spell, effect):
     """All equally likely results of SpellEffects::CalculateBasePoints."""
     level = LEVEL
@@ -241,24 +269,28 @@ def effect_of(spell, effect_type, aura=None):
     return next(e for e in spell.effects if e.type == effect_type and (aura is None or e.aura == aura))
 
 
-def direct_damage(fighter, spell, base_pct=0.0):
+def direct_damage(fighter, spell, base_pct=0.0, tick_pct=None):
     """DealSchoolDamage on a target that can not block. base_pct: spell modifier, which leaves out the part from
-    spell power."""
-    effect = effect_of(spell, SCHOOL_DAMAGE)
+    spell power. tick_pct: percentage on periodic damage if the spell is the tick of a channel."""
+    effect = next(e for e in spell.effects if e.type in (SCHOOL_DAMAGE, HEALTH_LEECH))
     amounts = []
     for amount in base_points(spell, effect):
-        amount *= 1.0 + base_pct / 100.0
+        amount = spell_mod(amount, base_pct)
         if fighter.spell_damage > 0 and effect.powerbonusfactor > 0:
             amount += int(fighter.spell_damage * effect.powerbonusfactor)
         if fighter.old_rules:
             amount = int(amount + fighter.spell_damage)
-        amounts.append(amount)
+        amount = f32(amount * fighter.done)
+        amounts.append(int(amount) if tick_pct is None else rounded(f32(amount * f32(1.0 + tick_pct / 100.0))))
     return mean_with_crit(amounts, fighter.spell_crit())
 
 
-def direct_heal(fighter, spell):
+def direct_heal(fighter, spell, pct=0.0):
+    """HandleHeal. pct: spell modifier, which covers the part from bonus healing too."""
     effect = effect_of(spell, HEAL)
-    amounts = [amount + int(fighter.healing * effect.powerbonusfactor) for amount in base_points(spell, effect)]
+    factor = f32(fighter.done * f32(1.0 + pct / 100.0))
+    amounts = [rounded(f32((amount + int(fighter.healing * effect.powerbonusfactor)) * factor))
+               for amount in base_points(spell, effect)]
     return mean_with_crit(amounts, fighter.crit_of(spell, heal=True))
 
 
@@ -269,7 +301,8 @@ def tick(fighter, spell, done_pct=0.0):
     heal = effect.aura == PERIODIC_HEAL
     ticks = spell.duration // effect.amplitude
     power = fighter.healing if heal else fighter.spell_damage
-    amounts = [(amount + int(power * effect.powerbonusfactor / ticks)) * (1.0 + done_pct / 100.0)
+    amounts = [rounded(f32(f32((amount + int(power * effect.powerbonusfactor / ticks)) * fighter.done)
+                           * f32(1.0 + done_pct / 100.0)))
                for amount in base_points(spell, effect)]
     return mean_with_crit(amounts, (0.0, 1.0) if fighter.old_rules else fighter.crit_of(spell, heal))
 
@@ -300,8 +333,8 @@ def technique(fighter, spell, damage_pct=0):
     for bonus in base_points(spell, effect):
         for roll in weapon_rolls(fighter, fighter.weapons[0]):
             amount = int(roll * bonus / 100.0 if effect.type == WEAPON_PERCENT else roll + bonus)
-            amount = after_armor(fighter, amount)
-            amounts.append(amount + int(amount * damage_pct / 100.0 + 0.5))
+            amount = after_armor(fighter, int(f32(amount * fighter.done)))
+            amounts.append(spell_mod(amount, damage_pct))
     return mean_with_crit(amounts, fighter.technique_crit())
 
 
@@ -327,9 +360,9 @@ def swings(fighter, seconds=FIGHT_SECONDS):
         normal = 1.0 - avoided / 100.0 - crit
         multiplier = fighter.crit_multiplier(s.melee_crit_multiplier)
         average = (weapon.damage.mindmg + weapon.damage.maxdmg) / 2.0
-        average = (average + fighter.stats["attack_power"] / 14.0 * speed) * hand_factor
+        average = (average + fighter.stats["attack_power"] / 14.0 * speed) * hand_factor * fighter.done
 
-        rolls = [int(roll * hand_factor) for roll in weapon_rolls(fighter, weapon)]
+        rolls = [int(roll * hand_factor * fighter.done) for roll in weapon_rolls(fighter, weapon)]
         for share, amounts in ((normal, rolls), (crit, [int(roll * multiplier) for roll in rolls])):
             total.damage += count * share * sum(after_armor(fighter, amount) for amount in amounts) / len(amounts)
             ratio = sum(min(amount / average, MAX_RAGE_DAMAGE_RATIO) for amount in amounts) / len(amounts)
@@ -383,7 +416,8 @@ def filler_seconds(fighter, filler, heals):
     bonus = None
     if fighter.class_id == MAGE and FINESSE in fighter.bonuses:
         bonus = fighter.bonuses[FINESSE]
-        share = min(fighter.spell_crit()[0], 100.0) / 100.0
+        # Any of the last casts was a crit
+        share = 1.0 - (1.0 - min(fighter.spell_crit()[0], 100.0) / 100.0) ** bonus.effect.proccharges
     elif fighter.class_id == CLERIC and INSTINCT in fighter.bonuses and heals:
         bonus = fighter.bonuses[INSTINCT]
         share = min(1.0, normal / (bonus.cooldown + SECONDS_PER_HIT_TAKEN))
@@ -394,8 +428,13 @@ def filler_seconds(fighter, filler, heals):
 
 
 def bonus_mana(fighter, filler, heals, rate):
-    """Mana per second the bonuses of a Cleric give or save at this many filler casts per second."""
-    if fighter.class_id != CLERIC or rate <= 0.0:
+    """Mana per second the bonuses give or save at this many casts of the filler or the second filler per second."""
+    if rate <= 0.0:
+        return 0.0
+    if fighter.class_id == ACOLYTE and FERVOR in fighter.bonuses and filler.id == DRAIN_ESSENCE:
+        bonus = fighter.bonuses[FERVOR]
+        return bonus.times(rate * channel_ticks(filler), 1.0) * int(fighter.stats["mana"] * bonus.value / 100.0)
+    if fighter.class_id != CLERIC:
         return 0.0
     mana = 0.0
     if FINESSE in fighter.bonuses:
@@ -417,31 +456,50 @@ def boosted_amount(fighter, filler, casts, heals, seconds):
         return direct_damage(fighter, spell, pct) - direct_damage(fighter, spell)
 
     if fighter.class_id == MAGE:
-        barrage = fighter.spells[FIRE_BARRAGE]
-        waves = barrage.duration // effect_of(barrage, APPLY_AURA, PERIODIC_TRIGGER).amplitude
+        waves = channel_ticks(fighter.spells[FIRE_BARRAGE])
         return PULLS * max(gain(filler, bonus.value),
                            waves * gain(fighter.spells[FIRE_BARRAGE_PROJECTILE], bonus.value))
     if fighter.class_id == CLERIC and heals:
-        return min(casts, seconds / bonus.seconds) * bonus.value / 100.0 * direct_heal(fighter, filler)
+        return min(casts, seconds / bonus.seconds) * (
+            direct_heal(fighter, filler, bonus.value) - direct_heal(fighter, filler))
     if fighter.class_id == ACOLYTE:
         ticks = seconds / tick_seconds(fighter.spells[CORRUPTING_TOUCH])
         stacks = min(ticks / casts, bonus.effect.stackamount) if casts else 0.0
-        return casts * gain(filler, stacks * bonus.value)
+        # Between two casts with a whole number of stacks
+        fewer = int(stacks)
+        return casts * ((1.0 - stacks + fewer) * gain(filler, fewer * bonus.value)
+                        + (stacks - fewer) * gain(filler, (fewer + 1) * bonus.value))
     return 0.0
 
 
-def periodic_bonus(fighter, casts, seconds):
-    """Average percentage on the periodic damage of an Acolyte, running effects included."""
+def periodic_average(fighter, casts, seconds, amount):
+    """Average of amount(percentage on periodic damage). An Acolyte has one for a while after a critical filler, on
+    running effects included."""
     if fighter.class_id != ACOLYTE or FINESSE not in fighter.bonuses:
-        return 0.0
+        return amount(0.0)
     bonus = fighter.bonuses[FINESSE]
-    return bonus.value * bonus.uptime(casts * min(fighter.spell_crit()[0], 100.0) / 100.0, seconds)
+    uptime = bonus.uptime(casts * min(fighter.spell_crit()[0], 100.0) / 100.0, seconds)
+    return (1.0 - uptime) * amount(0.0) + uptime * amount(bonus.value)
+
+
+def channel_ticks(spell):
+    return spell.duration // effect_of(spell, APPLY_AURA, PERIODIC_TRIGGER).amplitude
 
 
 def caster_total(fighter, rotation, fight_seconds=FIGHT_SECONDS):
-    """{spell name: amount}. Casts at full speed until the mana is gone, then whenever there is enough again."""
+    """{spell name: amount} with the best share of the second filler."""
+    if not rotation.second_filler:
+        return caster_total_at(fighter, rotation, fight_seconds, 0.0)
+    return max((caster_total_at(fighter, rotation, fight_seconds, step / SHARE_STEPS) for step in range(SHARE_STEPS + 1)),
+               key=lambda result: sum(result.values()))
+
+
+def caster_total_at(fighter, rotation, fight_seconds, second_share):
+    """{spell name: amount}. Casts at full speed until the mana is gone, then whenever there is enough again.
+    second_share: share of the second filler in the casts of both."""
     spells = fighter.spells
     filler = spells[rotation.filler]
+    second = spells[rotation.second_filler] if rotation.second_filler else None
     periodic = [spells[spell_id] for spell_id in rotation.periodic]
     opener = [spells[spell_id] for spell_id in rotation.refreshed_by_filler]
 
@@ -458,8 +516,19 @@ def caster_total(fighter, rotation, fight_seconds=FIGHT_SECONDS):
     periodic_cost = sum(periodic_rate[spell.id] * spell.cost for spell in periodic)
     busy = sum(periodic_rate[spell.id] * cast_seconds(fighter, spell) for spell in periodic)
     heals = any(e.type == HEAL for e in filler.effects)
-    full_rate = (1.0 - busy) / filler_seconds(fighter, filler, heals)
-    spending = periodic_cost + full_rate * filler.cost - bonus_mana(fighter, filler, heals, full_rate)
+    average_seconds = (1.0 - second_share) * filler_seconds(fighter, filler, heals)
+    average_cost = (1.0 - second_share) * filler.cost
+    if second:
+        average_seconds += second_share * cast_seconds(fighter, second)
+        average_cost += second_share * second.cost
+
+    def gained_mana(rate):
+        if second:
+            return bonus_mana(fighter, second, heals, rate * second_share)
+        return bonus_mana(fighter, filler, heals, rate)
+
+    full_rate = (1.0 - busy) / average_seconds
+    spending = periodic_cost + full_rate * average_cost - gained_mana(full_rate)
     full_seconds = min(seconds, mana / (spending - casting_regen)) if spending > casting_regen else seconds
 
     def balance(filler_rate, share=1.0):
@@ -467,8 +536,7 @@ def caster_total(fighter, rotation, fight_seconds=FIGHT_SECONDS):
         gap = 1.0 / (filler_rate + share * sum(periodic_rate.values()))
         income = casting_regen if gap <= five_seconds else (
             casting_regen * five_seconds + regen * (gap - five_seconds)) / gap
-        return (income + bonus_mana(fighter, filler, heals, filler_rate) - share * periodic_cost
-                - filler_rate * filler.cost)
+        return income + gained_mana(filler_rate) - share * periodic_cost - filler_rate * average_cost
 
     # Without mana in the pool the periodic spells come first; the filler gets the rest
     slow_seconds = seconds - full_seconds
@@ -478,19 +546,24 @@ def caster_total(fighter, rotation, fight_seconds=FIGHT_SECONDS):
     else:
         slow_rate = zero_of(balance, 1e-6, full_rate)
 
-    filler_casts = full_seconds * full_rate + slow_seconds * slow_rate
+    both_casts = full_seconds * full_rate + slow_seconds * slow_rate
+    filler_casts = both_casts * (1.0 - second_share)
     periodic_seconds = full_seconds + slow_seconds * slow_share
     direct = direct_heal if heals else direct_damage
     result = {filler.name: filler_casts * direct(fighter, filler)
               + boosted_amount(fighter, filler, filler_casts, heals, fight_seconds)}
-    periodic_pct = periodic_bonus(fighter, filler_casts, fight_seconds)
+    if second:
+        trigger = spells[effect_of(second, APPLY_AURA, PERIODIC_TRIGGER).triggerspell]
+        result[second.name] = both_casts * second_share * channel_ticks(second) * periodic_average(
+            fighter, filler_casts, fight_seconds, lambda pct: direct_damage(fighter, trigger, tick_pct=pct))
     if any(e.type == APPLY_AURA and e.aura in (PERIODIC_DAMAGE, PERIODIC_HEAL) for e in filler.effects):
         # The next cast resets the duration and keeps the rhythm of the ticks
         duration = filler.duration / 1000.0
         covered = full_seconds * min(1.0, duration * full_rate) + slow_seconds * min(1.0, duration * slow_rate)
         result[f"{filler.name} over time"] = covered / tick_seconds(filler) * tick(fighter, filler)
     for spell in periodic:
-        amount = periodic_seconds / tick_seconds(spell) * tick(fighter, spell, periodic_pct)
+        amount = periodic_seconds / tick_seconds(spell) * periodic_average(
+            fighter, filler_casts, fight_seconds, lambda pct: tick(fighter, spell, pct))
         if any(e.type == SCHOOL_DAMAGE for e in spell.effects):
             amount += periodic_seconds * periodic_rate[spell.id] * direct_damage(fighter, spell)
         result[spell.name] = amount
@@ -578,12 +651,10 @@ def scout_total(fighter, seconds=FIGHT_SECONDS):
 def rotation_total(fighter, rotation=None, seconds=FIGHT_SECONDS):
     """{source: damage or healing over the fight}"""
     if fighter.class_id == WARRIOR:
-        result = warrior_total(fighter, seconds)
-    elif fighter.class_id == SCOUT:
-        result = scout_total(fighter, seconds)
-    else:
-        result = caster_total(fighter, rotation or CASTER_ROTATIONS[fighter.class_id], seconds)
-    return {source: amount * (1.0 + fighter.done_pct / 100.0) for source, amount in result.items()}
+        return warrior_total(fighter, seconds)
+    if fighter.class_id == SCOUT:
+        return scout_total(fighter, seconds)
+    return caster_total(fighter, rotation or CASTER_ROTATIONS[fighter.class_id], seconds)
 
 
 def endurance(fighter, seconds=FIGHT_SECONDS):
@@ -700,6 +771,11 @@ class SpreadResult:
     endurance: float
 
 
+def stage_amount(fighter):
+    """Damage or healing over the fight in the comparison of the stages."""
+    return sum(rotation_total(fighter, STAGE_ROTATIONS.get(fighter.class_id)).values())
+
+
 def spread_results(balance, class_id):
     """Every assignment of the attributes to the maximal spreads."""
     results = []
@@ -707,7 +783,7 @@ def spread_results(balance, class_id):
         for order in sorted(set(itertools.permutations(spread)), reverse=True):
             stages = dict(zip(STAGE_ATTRIBUTES, order))
             fighter = balance.with_stages(class_id, stages)
-            results.append(SpreadResult(spread, stages, sum(rotation_total(fighter).values()), endurance(fighter)))
+            results.append(SpreadResult(spread, stages, stage_amount(fighter), endurance(fighter)))
     return results
 
 
@@ -741,15 +817,15 @@ def print_spreads(balance, class_id):
     # What the bonuses add to the points alone
     cells = []
     for attribute in STAGE_ATTRIBUTES:
-        gains = [sum(rotation_total(balance.with_stages(class_id, {attribute: stage})).values())
-                 / sum(rotation_total(balance.after(class_id, {attribute: points})).values()) - 1.0
+        gains = [stage_amount(balance.with_stages(class_id, {attribute: stage}))
+                 / stage_amount(balance.after(class_id, {attribute: points})) - 1.0
                  for stage, points in ((1, 5), (2, 10), (3, 15))]
         cells.append(f"{names[attribute]} " + "/".join(f"{gain:+.1%}" for gain in gains))
     print("  gain by the bonuses of stage 1/2/3 alone: " + ", ".join(cells))
 
 
-def print_rotation(balance, class_id, rotation=None):
-    name = balance.classes[class_id].name + (" (damage)" if rotation else "")
+def print_rotation(balance, class_id, rotation=None, label=""):
+    name = balance.classes[class_id].name + label
     before, after = balance.before(class_id), balance.after(class_id)
     old, new = rotation_total(before, rotation), rotation_total(after, rotation)
     total = sum(new.values())
@@ -789,7 +865,8 @@ def main():
     for class_id in balance.classes:
         print_rotation(balance, class_id)
     print("\nNot limited, for information:")
-    print_rotation(balance, CLERIC, CLERIC_DAMAGE_ROTATION)
+    print_rotation(balance, CLERIC, CLERIC_DAMAGE_ROTATION, " (damage)")
+    print_rotation(balance, ACOLYTE, STAGE_ROTATIONS[ACOLYTE], " (drain)")
     print("\nBy duration of the fight:")
     for class_id, entry in balance.classes.items():
         print_durations(balance, entry.name, class_id)

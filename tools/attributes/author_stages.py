@@ -69,10 +69,14 @@ WEAPON_TECHNIQUES = 0x1061  # Honed Steel: Strike, Execute, Crippling Strike, Cl
 # 0x400, Frostburn 0x1000. Not 0x1, which Frost Armor has too
 FROST_NOVA = 0x4
 MAGE_DAMAGE = 0x163E
-# Frostbolt, Fireball, Sleep 0x40, Frostburn: all with a cast time. Fire Barrage is a channel
-MAGE_CASTS = 0x104A
+# Frostbolt, Fireball, Sleep 0x40, Frostburn, Conjure Lesser Manastone 0x2000: all with a cast time. Fire Barrage is a
+# channel
+MAGE_CASTS = 0x304A
 HEALING_LIGHT, SMITE_HOLY_FIRE, RENEWING_LIGHT, DAWNBREAK = 0x1, 0x4, 0x8, 0x80
-CLERIC_PAID = 0x8F  # everything a Cleric pays mana for, so not the auras
+HYMN_OF_DAWN, SANCTUARY_DOME, RESURRECTION = 0x80000, 0x100000, 0x200000
+CLERIC_HEALS = HEALING_LIGHT | RENEWING_LIGHT | HYMN_OF_DAWN
+# Everything a Cleric pays mana for, so not the auras. 0x2: Divine Vitality
+CLERIC_PAID = CLERIC_HEALS | 0x2 | SMITE_HOLY_FIRE | DAWNBREAK | SANCTUARY_DOME | RESURRECTION
 CORRUPTING_TOUCH, SHADOWBOLT, DRAIN_ESSENCE = 0x2, 0x10, 0x80
 THROWING_KNIFE, QUICK_CUT, EVASIVE_STEP = 0x20, 0x40, 0x80
 MELEE_TECHNIQUES = 0x53  # Vital Points: Ruthless Strike, Wounding Strike, Twin Slash, Quick Cut
@@ -96,8 +100,11 @@ class Bonus:
     duration: tuple = (0, 0)
     aura_text: tuple = ()
     stacks: int = 0
-    # "Your next ...": the next cast the modifier applies to uses up the effect
-    charged: bool = False
+    # "Your next ...": how many casts the modifier applies to. They use up the effect
+    charges: tuple = (0, 0)
+    # Texts of stage 3 if they differ in more than the numbers
+    stage_3_description: tuple = ()
+    stage_3_aura_text: tuple = ()
     # Who gets the effect
     target: int = CASTER
 
@@ -163,7 +170,8 @@ UNIVERSAL = {
 }
 
 # In the texts {s} and {D} are value and duration of the triggered spell, {chance} and {cooldown} those of the bonus,
-# {seconds} is the value in seconds, {ability <id>} the name of a spell
+# {seconds} is the value; {cooldown} and {seconds} come with their unit, in the words the client uses for {D}
+# (FORMAT_DURATION_SECONDS). {ability <id>} is the name of a spell
 BONUSES = {
     WARRIOR: {
         MIGHT: Bonus(
@@ -178,22 +186,22 @@ BONUSES = {
                        "Your next weapon technique deals $s0% more damage.",
                        "Votre prochaine technique d'arme inflige $s0% de dégâts supplémentaires.",
                        "Ваш следующий приём с оружием наносит на $s0% больше урона."),
-            charged=True),
+            charges=(1, 1)),
         FINESSE: Bonus(
             ("Kampfrausch", "Taste of Battle", "Goût du combat", "Вкус битвы"), "BloodCombat_17", PHYSICAL,
             DONE_SWING | DONE_TECHNIQUE, instant(ENERGIZE, RAGE), (5, 10),
-            ("Eure kritischen Waffentreffer gewähren Euch {s} Wut. Höchstens einmal alle {cooldown} Sek.",
-             "Your critical weapon hits grant you {s} rage. At most once every {cooldown} sec.",
-             "Vos coups critiques avec une arme vous rendent {s} points de rage. Au plus une fois toutes les {cooldown} s.",
-             "Ваши критические удары оружием дают вам {s} ед. ярости. Не чаще раза в {cooldown} сек."),
+            ("Eure kritischen Waffentreffer gewähren Euch {s} Wut. Höchstens einmal alle {cooldown}.",
+             "Your critical weapon hits grant you {s} rage. At most once every {cooldown}.",
+             "Vos coups critiques avec une arme vous rendent {s} points de rage. Au plus une fois toutes les {cooldown}.",
+             "Ваши критические удары оружием дают вам {s} ед. ярости. Не чаще раза в {cooldown}."),
             results=CRIT, cooldown=3000),
         FORTITUDE: Bonus(
             ("Belebender Ruf", "Rousing Cry", "Cri revigorant", "Бодрящий клич"), "BloodCombat_114", PHYSICAL,
             CAST_FRIENDLY, instant(HEAL_PCT), (8, 16),
-            ("{ability 9} stellt {s}% Eurer maximalen Gesundheit wieder her. Höchstens einmal alle {cooldown} Sek.",
-             "{ability 9} restores {s}% of your maximum health. At most once every {cooldown} sec.",
-             "{ability 9} vous rend {s}% de votre maximum de points de vie. Au plus une fois toutes les {cooldown} s.",
-             "«{ability 9}» восстанавливает {s}% вашего максимального запаса здоровья. Не чаще раза в {cooldown} сек."),
+            ("{ability 9} stellt {s}% Eurer maximalen Gesundheit wieder her. Höchstens einmal alle {cooldown}.",
+             "{ability 9} restores {s}% of your maximum health. At most once every {cooldown}.",
+             "{ability 9} vous rend {s}% de votre maximum de points de vie. Au plus une fois toutes les {cooldown}.",
+             "«{ability 9}» восстанавливает {s}% вашего максимального запаса здоровья. Не чаще раза в {cooldown}."),
             family=BATTLECRY, cooldown=60000),
         FERVOR: Bonus(
             ("Zornesbeute", "Spoils of Rage", "Butin de rage", "Трофей ярости"), "BloodCombat_64", PHYSICAL,
@@ -226,20 +234,30 @@ BONUSES = {
                        "Your next damaging spell deals $s0% more damage.",
                        "Votre prochain sort offensif inflige $s0% de dégâts supplémentaires.",
                        "Ваше следующее атакующее заклинание наносит на $s0% больше урона."),
-            charged=True),
+            charges=(1, 1)),
         FINESSE: Bonus(
             ("Zauberkadenz", "Spell Cadence", "Cadence des sorts", "Ритм заклинаний"), "Arcane_89", ARCANE,
-            DONE_SPELL_DAMAGE, modifier(OP_CAST_TIME, MAGE_CASTS, flat=True), (-300, -600),
-            ("Nach einem kritischen Treffer mit einem Zauber wird Euer nächster Zauber mit Zauberzeit innerhalb von {D} {seconds} Sek. schneller gewirkt.",
-             "After a critical hit with a spell, your next spell with a cast time within {D} is cast {seconds} sec faster.",
-             "Après un coup critique avec un sort, votre prochain sort avec un temps d'incantation dans les {D} est lancé {seconds} s plus vite.",
-             "После критического удара заклинанием ваше следующее заклинание с временем применения в течение {D} применяется на {seconds} сек. быстрее."),
+            DONE_SPELL_DAMAGE, modifier(OP_CAST_TIME, MAGE_CASTS, flat=True), (-300, -300),
+            ("Nach einem kritischen Treffer mit einem Zauber wird Euer nächster Zauber mit Zauberzeit innerhalb von {D} um {seconds} schneller gewirkt.",
+             "After a critical hit with a spell, your next spell with a cast time within {D} is cast {seconds} faster.",
+             "Après un coup critique avec un sort, votre prochain sort avec un temps d'incantation dans les {D} est lancé {seconds} plus vite.",
+             "После критического удара заклинанием ваше следующее заклинание с временем применения в течение {D} применяется на {seconds} быстрее."),
             results=CRIT, family=MAGE_DAMAGE, duration=(10000, 10000),
-            aura_text=("Euer nächster Zauber mit Zauberzeit wird {seconds} Sek. schneller gewirkt.",
-                       "Your next spell with a cast time is cast {seconds} sec faster.",
-                       "Votre prochain sort avec un temps d'incantation est lancé {seconds} s plus vite.",
-                       "Ваше следующее заклинание с временем применения применяется на {seconds} сек. быстрее."),
-            charged=True),
+            aura_text=("Euer nächster Zauber mit Zauberzeit wird {seconds} schneller gewirkt.",
+                       "Your next spell with a cast time is cast {seconds} faster.",
+                       "Votre prochain sort avec un temps d'incantation est lancé {seconds} plus vite.",
+                       "Ваше следующее заклинание с временем применения применяется на {seconds} быстрее."),
+            charges=(1, 2),
+            stage_3_description=(
+                "Nach einem kritischen Treffer mit einem Zauber werden Eure nächsten beiden Zauber mit Zauberzeit innerhalb von {D} jeweils {seconds} schneller gewirkt.",
+                "After a critical hit with a spell, your next two spells with a cast time within {D} are each cast {seconds} faster.",
+                "Après un coup critique avec un sort, vos deux prochains sorts avec un temps d'incantation dans les {D} sont chacun lancés {seconds} plus vite.",
+                "После критического удара заклинанием каждое из двух ваших следующих заклинаний с временем применения в течение {D} применяется на {seconds} быстрее."),
+            stage_3_aura_text=(
+                "Bis zu zwei Zauber mit Zauberzeit werden {seconds} schneller gewirkt.",
+                "Up to two spells with a cast time are cast {seconds} faster.",
+                "Jusqu'à deux sorts avec un temps d'incantation sont lancés {seconds} plus vite.",
+                "До двух заклинаний с временем применения применяются на {seconds} быстрее.")),
         FORTITUDE: Bonus(
             ("Reifhülle", "Rime Shell", "Coque de givre", "Ледяная скорлупа"), "Frost_97", FROST,
             DONE_SPELL_DAMAGE, aura(DAMAGE_TAKEN), (-10, -20),
@@ -263,10 +281,10 @@ BONUSES = {
         INSTINCT: Bonus(
             ("Flackerschritt", "Flicker Step", "Pas vacillant", "Мерцающий шаг"), "Arcane_76", ARCANE,
             TAKEN_SWING | TAKEN_TECHNIQUE, aura(SPEED), (20, 40),
-            ("Wenn Ihr im Nahkampf getroffen werdet, bewegt Ihr Euch {D} lang {s}% schneller. Höchstens einmal alle {cooldown} Sek.",
-             "When you are hit in melee, you move {s}% faster for {D}. At most once every {cooldown} sec.",
-             "Quand vous êtes touché en mêlée, vous vous déplacez {s}% plus vite pendant {D}. Au plus une fois toutes les {cooldown} s.",
-             "Получив удар в ближнем бою, вы передвигаетесь на {s}% быстрее в течение {D}. Не чаще раза в {cooldown} сек."),
+            ("Wenn Ihr im Nahkampf getroffen werdet, bewegt Ihr Euch {D} lang {s}% schneller. Höchstens einmal alle {cooldown}.",
+             "When you are hit in melee, you move {s}% faster for {D}. At most once every {cooldown}.",
+             "Quand vous êtes touché en mêlée, vous vous déplacez {s}% plus vite pendant {D}. Au plus une fois toutes les {cooldown}.",
+             "Получив удар в ближнем бою, вы передвигаетесь на {s}% быстрее в течение {D}. Не чаще раза в {cooldown}."),
             cooldown=15000, duration=(3000, 3000),
             aura_text=("Bewegungstempo um $s0% erhöht.", "Movement speed increased by $s0%.",
                        "Vitesse de déplacement augmentée de $s0%.", "Скорость передвижения увеличена на $s0%.")),
@@ -274,7 +292,7 @@ BONUSES = {
     CLERIC: {
         MIGHT: Bonus(
             ("Rechtschaffenes Echo", "Righteous Echo", "Écho vertueux", "Праведное эхо"), "Gold_85", HOLY,
-            DONE_SPELL_DAMAGE, modifier(OP_DAMAGE, HEALING_LIGHT | RENEWING_LIGHT), (10, 20),
+            DONE_SPELL_DAMAGE, modifier(OP_DAMAGE, CLERIC_HEALS), (10, 20),
             ("Nach {ability 57} oder {ability 58} ist Euer nächster Heilzauber innerhalb von {D} um {s}% stärker.",
              "After {ability 57} or {ability 58}, your next healing spell within {D} is {s}% stronger.",
              "Après {ability 57} ou {ability 58}, votre prochain sort de soins dans les {D} est {s}% plus puissant.",
@@ -283,15 +301,15 @@ BONUSES = {
             aura_text=("Euer nächster Heilzauber ist um $s0% stärker.", "Your next healing spell is $s0% stronger.",
                        "Votre prochain sort de soins est $s0% plus puissant.",
                        "Ваше следующее исцеляющее заклинание на $s0% сильнее."),
-            charged=True),
+            charges=(1, 1)),
         FINESSE: Bonus(
             ("Strömende Gnade", "Flowing Grace", "Grâce fluide", "Струящаяся благодать"), "Gold_15", HOLY,
             DONE_SPELL_DAMAGE | DONE_HEAL, instant(ENERGIZE_PCT, MANA), (2, 4),
-            ("Eure kritischen Treffer mit Zaubern und Heilungen stellen {s}% Eures maximalen Manas wieder her. Höchstens einmal alle {cooldown} Sek.",
-             "Your critical hits with spells and heals restore {s}% of your maximum mana. At most once every {cooldown} sec.",
-             "Vos coups critiques avec des sorts et des soins vous rendent {s}% de votre maximum de mana. Au plus une fois toutes les {cooldown} s.",
-             "Критические удары ваших заклинаний и исцелений восстанавливают {s}% вашего максимального запаса маны. Не чаще раза в {cooldown} сек."),
-            results=CRIT, family=HEALING_LIGHT | SMITE_HOLY_FIRE | DAWNBREAK, cooldown=3000),
+            ("Eure kritischen Treffer mit Zaubern und Heilungen stellen {s}% Eures maximalen Manas wieder her. Höchstens einmal alle {cooldown}.",
+             "Your critical hits with spells and heals restore {s}% of your maximum mana. At most once every {cooldown}.",
+             "Vos coups critiques avec des sorts et des soins vous rendent {s}% de votre maximum de mana. Au plus une fois toutes les {cooldown}.",
+             "Критические удары ваших заклинаний и исцелений восстанавливают {s}% вашего максимального запаса маны. Не чаще раза в {cooldown}."),
+            results=CRIT, family=HEALING_LIGHT | HYMN_OF_DAWN | SMITE_HOLY_FIRE | DAWNBREAK, cooldown=3000),
         FORTITUDE: Bonus(
             ("Sanfter Schutz", "Gentle Ward", "Protection douce", "Мягкая защита"), "Gold_08", HOLY,
             DONE_HEAL, aura(DAMAGE_TAKEN), (-3, -6),
@@ -312,35 +330,35 @@ BONUSES = {
             family=HEALING_LIGHT, chance=(5, 10), duration=(10000, 10000),
             aura_text=("Euer nächster Zauber kostet kein Mana.", "Your next spell costs no mana.",
                        "Votre prochain sort ne coûte pas de mana.", "Ваше следующее заклинание не расходует ману."),
-            charged=True),
+            charges=(1, 1)),
         INSTINCT: Bonus(
             ("Hastiges Gebet", "Hurried Prayer", "Prière hâtive", "Торопливая молитва"), "Gold_105", HOLY,
             TAKEN_SWING | TAKEN_TECHNIQUE, modifier(OP_CAST_TIME, HEALING_LIGHT, flat=True), (-500, -1000),
-            ("Wenn Ihr im Nahkampf getroffen werdet, wird {ability 12} innerhalb von {D} einmal {seconds} Sek. schneller gewirkt. Höchstens einmal alle {cooldown} Sek.",
-             "When you are hit in melee, your next {ability 12} within {D} is cast {seconds} sec faster. At most once every {cooldown} sec.",
-             "Quand vous êtes touché en mêlée, le prochain sort {ability 12} dans les {D} est lancé {seconds} s plus vite. Au plus une fois toutes les {cooldown} s.",
-             "Когда вас бьют в ближнем бою, следующее заклинание «{ability 12}» в течение {D} применяется на {seconds} сек. быстрее. Не чаще раза в {cooldown} сек."),
+            ("Wenn Ihr im Nahkampf getroffen werdet, wird {ability 12} innerhalb von {D} einmal {seconds} schneller gewirkt. Höchstens einmal alle {cooldown}.",
+             "When you are hit in melee, your next {ability 12} within {D} is cast {seconds} faster. At most once every {cooldown}.",
+             "Quand vous êtes touché en mêlée, le prochain sort {ability 12} dans les {D} est lancé {seconds} plus vite. Au plus une fois toutes les {cooldown}.",
+             "Когда вас бьют в ближнем бою, следующее заклинание «{ability 12}» в течение {D} применяется на {seconds} быстрее. Не чаще раза в {cooldown}."),
             cooldown=10000, duration=(8000, 8000),
-            aura_text=("Die nächste Anwendung von {ability 12} wird {seconds} Sek. schneller gewirkt.",
-                       "Your next {ability 12} is cast {seconds} sec faster.",
-                       "Le prochain sort {ability 12} est lancé {seconds} s plus vite.",
-                       "Следующее заклинание «{ability 12}» применяется на {seconds} сек. быстрее."),
-            charged=True),
+            aura_text=("Die nächste Anwendung von {ability 12} wird {seconds} schneller gewirkt.",
+                       "Your next {ability 12} is cast {seconds} faster.",
+                       "Le prochain sort {ability 12} est lancé {seconds} plus vite.",
+                       "Следующее заклинание «{ability 12}» применяется на {seconds} быстрее."),
+            charges=(1, 1)),
     },
     ACOLYTE: {
         MIGHT: Bonus(
             ("Aufziehende Dunkelheit", "Gathering Dark", "Ténèbres croissantes", "Наползающая тьма"), "Shadow_79", SHADOW,
             DONE_TICK, modifier(OP_DAMAGE, SHADOWBOLT), (2, 4),
-            ("Jeder Schadenstick von {ability 24} erhöht den Schaden von {ability 74} bei der nächsten Anwendung um {s}%, bis zu {stacks}-mal stapelbar. Hält {D} an.",
+            ("Jeder Schadenstick von {ability 24} erhöht den Schaden, den Euer nächster {ability 74} verursacht, um {s}%, bis zu {stacks}-mal stapelbar. Hält {D} an.",
              "Each damage tick of {ability 24} increases the damage of your next {ability 74} by {s}%, stacking up to {stacks} times. Lasts {D}.",
              "Chaque dégât périodique de {ability 24} augmente de {s}% les dégâts du prochain {ability 74}, cumulable jusqu'à {stacks} fois. Dure {D}.",
              "Каждый периодический урон «{ability 24}» увеличивает урон следующего «{ability 74}» на {s}%, эффект складывается до {stacks} раз. Длится {D}."),
             family=CORRUPTING_TOUCH, duration=(10000, 10000), stacks=5,
-            aura_text=("Die nächste Anwendung von {ability 74} verursacht pro Stapel $s0% mehr Schaden.",
+            aura_text=("Euer nächster {ability 74} verursacht pro Stapel $s0% mehr Schaden.",
                        "Your next {ability 74} deals $s0% more damage per stack.",
                        "Le prochain {ability 74} inflige $s0% de dégâts supplémentaires par cumul.",
                        "Следующий «{ability 74}» наносит на $s0% больше урона за каждый заряд."),
-            charged=True),
+            charges=(1, 1)),
         FINESSE: Bonus(
             ("Schwärender Schatten", "Festering Shadow", "Ombre purulente", "Гноящаяся тень"), "Shadow_21", SHADOW,
             DONE_SPELL_DAMAGE, aura(PERIODIC_DAMAGE_DONE), (5, 10),
@@ -361,11 +379,11 @@ BONUSES = {
         FERVOR: Bonus(
             ("Essenzleiter", "Essence Conduit", "Conduit d'essence", "Проводник сущности"), "Shadow_27", SHADOW,
             DONE_SPELL_DAMAGE, instant(ENERGIZE_PCT, MANA), (1, 2),
-            ("Jedes Mal, wenn {ability 1331} Schaden verursacht, erhaltet Ihr {s}% Eures maximalen Manas.",
-             "Each time {ability 1331} deals damage, you gain {s}% of your maximum mana.",
-             "Chaque fois que {ability 1331} inflige des dégâts, vous récupérez {s}% de votre maximum de mana.",
-             "Каждый раз, когда «{ability 1331}» наносит урон, вы получаете {s}% вашего максимального запаса маны."),
-            family=DRAIN_ESSENCE),
+            ("Jedes Mal, wenn {ability 1331} Schaden verursacht, besteht eine Chance von {chance}%, dass Ihr {s}% Eures maximalen Manas erhaltet.",
+             "Each time {ability 1331} deals damage, you have a {chance}% chance to gain {s}% of your maximum mana.",
+             "Chaque fois que {ability 1331} inflige des dégâts, vous avez {chance}% de chances de récupérer {s}% de votre maximum de mana.",
+             "Каждый раз, когда «{ability 1331}» наносит урон, вы с вероятностью {chance}% получаете {s}% вашего максимального запаса маны."),
+            family=DRAIN_ESSENCE, chance=(45, 45)),
         INSTINCT: Bonus(
             ("Entkräftender Schleier", "Enfeebling Shroud", "Linceul affaiblissant", "Ослабляющий саван"), "Shadow_54", SHADOW,
             TAKEN_SWING | TAKEN_TECHNIQUE, aura(DAMAGE_DONE), (-5, -10),
@@ -390,7 +408,7 @@ BONUSES = {
                        "Your next melee technique deals $s0% more damage.",
                        "Votre prochaine technique de mêlée inflige $s0% de dégâts supplémentaires.",
                        "Ваш следующий приём ближнего боя наносит на $s0% больше урона."),
-            charged=True),
+            charges=(1, 1)),
         FINESSE: Bonus(
             ("Beschleunigende Schnitte", "Quickening Cuts", "Entailles accélérées", "Ускоряющие порезы"), "Unholy_79", PHYSICAL,
             DONE_SWING | DONE_TECHNIQUE, aura(ATTACK_SPEED), (4, 8),
@@ -476,10 +494,12 @@ class Texts:
 
 
 def seconds(milliseconds):
-    """0.3 or 1 as (DE, EN, FR, RU)"""
-    english = f"{milliseconds / 1000:g}"
+    """"0.3 seconds" as (DE, EN, FR, RU), in the words of the client's durations"""
+    amount = milliseconds / 1000
+    english = f"{amount:g}"
     local = english.replace(".", ",")
-    return local, english, local, local
+    return (local + (" Sekunde" if amount == 1 else " Sekunden"), english + (" second" if amount == 1 else " seconds"),
+            local + (" seconde" if amount < 2 else " secondes"), local + " сек")
 
 
 def set_localized(spell, name, texts):
@@ -503,13 +523,14 @@ def author_universal(table, attribute, bonus):
 
 def author_bonus(table, texts, class_id, attribute, stage, bonus):
     pick = stage - 2
+    stage_3 = stage == 3
     triggered_id = effect_id(class_id, attribute, stage)
     value, duration = bonus.values[pick], bonus.duration[pick]
     values = {"s": f"${triggered_id}s0", "D": f"${triggered_id}D", "chance": str(bonus.chance[pick]),
               "cooldown": seconds(bonus.cooldown), "seconds": seconds(abs(value)), "stacks": str(bonus.stacks)}
 
     passive = new_spell(table, passive_id(class_id, attribute, stage), bonus.name, bonus.icon, bonus.school, PASSIVE_ATTRS)
-    set_localized(passive, "description", texts.localized(bonus.description, values))
+    set_localized(passive, "description", texts.localized(stage_3 and bonus.stage_3_description or bonus.description, values))
     passive.procflags = bonus.events
     passive.procchance = bonus.chance[pick]
     passive.procexflags = bonus.results
@@ -526,12 +547,12 @@ def author_bonus(table, texts, class_id, attribute, stage, bonus):
         triggered.duration = duration
         # The same base spell without ranks: whichever stage triggers replaces what the other one left behind
         triggered.baseid = effect_id(class_id, attribute, STAGES[0])
-        set_localized(triggered, "auratext", texts.localized(bonus.aura_text, values))
+        set_localized(triggered, "auratext", texts.localized(stage_3 and bonus.stage_3_aura_text or bonus.aura_text, values))
     if bonus.stacks:
         triggered.stackamount = bonus.stacks
         triggered.stack_reset_policy = 1
-    if bonus.charged:
-        triggered.proccharges = 1
+    if bonus.charges[pick]:
+        triggered.proccharges = bonus.charges[pick]
 
 
 def build_spells(m):

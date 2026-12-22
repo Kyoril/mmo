@@ -148,7 +148,7 @@ Values are "stage 2 / stage 3". Stage 3 replaces stage 2, it does not add to it.
 | Attribute | Bonus |
 |---|---|
 | Might | After a kill, your next damaging spell within 10 s deals 12 / 24 % more damage |
-| Finesse | After a spell crit, your next spell within 10 s casts 0.3 / 0.6 s faster |
+| Finesse | After a spell crit, your next spell / your next two spells with a cast time within 10 s cast 0.3 s faster |
 | Fortitude | Frost Nova lowers the damage you take by 10 / 20 % for 8 s |
 | Fervor | After a kill, +50 % mana regeneration for 6 / 12 s |
 | Instinct | When hit in melee: +20 / 40 % movement speed for 3 s (ICD 15 s) |
@@ -170,7 +170,7 @@ Values are "stage 2 / stage 3". Stage 3 replaces stage 2, it does not add to it.
 | Might | Corrupting Touch ticks increase the damage of your next Shadowbolt by 2 / 4 %, up to 5 stacks |
 | Finesse | Critical Shadowbolts: +5 / 10 % periodic damage for 10 s |
 | Fortitude | Kills heal you for 5 / 10 % of your maximum health |
-| Fervor | Drain Essence restores 1 / 2 % of your maximum mana per tick |
+| Fervor | Drain Essence has a 45 % chance per tick to restore 1 / 2 % of your maximum mana |
 | Instinct | Enemies hitting you in melee deal 5 / 10 % less damage for 6 s |
 
 **Scout**
@@ -184,15 +184,24 @@ Values are "stage 2 / stage 3". Stage 3 replaces stage 2, it does not add to it.
 | Instinct | After a dodge: +15 / 30 % movement speed for 4 s |
 
 Tuned with `balance_report.py` against the maximal spreads (before): Warrior Fervor (10 / 20 rage), Mage Might
-(15 / 30 %), Cleric Fervor (10 / 20 %), Scout Finesse (5 / 10 %). No assignment of a maximal spread does more than 15 % over the
-average of its class, except the Cleric with 2 or 3 stages in Fervor (up to +21 %): its points and stage 1 alone reach +15 %.
+(15 / 30 %), Cleric Fervor (10 / 20 %), Scout Finesse (5 / 10 %), Acolyte Fervor (every tick). For an Acolyte the report
+uses Drain Essence as a second filler. No assignment of a maximal spread does more than 15 % over the average of its class, except the Cleric with 2 or 3 stages in Fervor (up to +21 %): its points and stage 1 alone reach +15 %.
 This is accepted, because mana is what limits the healing of a Cleric and Fervor is the only attribute that gives mana.
 
 "Your next ..." belongs to a cast: it notes the bonus when it starts, everything it does profits (all targets, projectiles
 and channel ticks), and it uses the bonus up when it goes off. An interrupted cast uses nothing, and a bonus gained during
-a cast is left for the next one. Periodic damage includes effects that already run and the ticks of Drain Essence.
+a cast is left for the next one. A bonus with several charges is renewed to all of them. Damage and crit bonuses count only
+for casts that deal damage or heal, cost and cast time bonuses only for spells with a cost or a cast time.
 
-Every ability named here is granted by the class or taught by a trainer by level 8, never by a talent.
+Periodic damage includes effects that already run and the ticks of Drain Essence. Percentages on it are rounded, not
+cut off, so that they matter for ticks of 15 damage.
+
+The 0.6 s that stage 3 of Mage Finesse had at first were hidden by the global cooldown of 1.5 s, hence two spells.
+
+Every ability named here is granted by the class or taught by a trainer by level 8, never by a talent. Generic wordings
+("your next spell", "your next heal") mean every active spell of the class, its trainer and its talents: a Cleric's heals
+include Hymn of Dawn, spells with a cost also Sanctuary Dome and Resurrection, a Mage's spells with a cast time Conjure
+Lesser Manastone. `test_attribute_stages.py` lists them all.
 "Weapon technique" means the same spells as in the Honed Steel talent, "melee technique" those of Vital Points.
 
 ## Approaches
