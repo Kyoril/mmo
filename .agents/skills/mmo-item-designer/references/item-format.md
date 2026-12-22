@@ -85,8 +85,8 @@ Stat type:
 | 64 + attribute id | that attribute |
 
 Attribute stats are `64 + attribute id`, with the attribute ids of `data/editor/data/attributes.data`
-(shipped: 0 Stamina, 1 Strength, 2 Agility, 3 Intellect, 4 Spirit). So Stamina is 64, Strength 65,
-Agility 66, Intellect 67 and Spirit 68.
+(shipped: 5 Might, 6 Finesse, 7 Fortitude, 8 Fervor, 9 Instinct). So Might is 69, Finesse 70,
+Fortitude 71, Fervor 72 and Instinct 73. The types 64-68 belong to the removed attributes 0-4.
 
 Item flags are a bitmask: bound `1`, conjured `2`, openable `4`, wrapped `8`, wrapper `512`, party loot `2048`, unique equipped `4096`.
 

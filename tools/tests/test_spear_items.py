@@ -22,8 +22,8 @@ SPEAR_PROFICIENCY = 15
 SPEARS_SPELL = 137
 WARRIOR_CLASS = 1
 DEDE_LOCALE = 1
-STAT_STAMINA = 64
-STAT_STRENGTH = 65
+STAT_MIGHT = 69
+STAT_FORTITUDE = 71
 SPEAR_MESHES = {
     "Spear_01": "Models/Character/Items/Weapons/Spear_01.hmsh",
     "Spear_Winged_01": "Models/Character/Items/Weapons/Spear_Winged_01.hmsh",
@@ -56,7 +56,7 @@ TARGET_CASTER = 0
 TARGET_ENEMY = 5
 TARGET_INSTIGATOR = 18
 
-# name, deDE, mesh, quality, itemlevel, requiredlevel, min, max, delay, (strength, stamina), bonding, buy, sell, durability
+# name, deDE, mesh, quality, itemlevel, requiredlevel, min, max, delay, (might, fortitude), bonding, buy, sell, durability
 SPEARS = [
     ("Worn Spear", "Abgenutzter Speer", "Spear_01", 1, 0, 0, 2, 5, 2600, (0, 0), 0, 85, 7, 25),
     ("Militia Spear", "Milizspeer", "Militia_Spear", 1, 3, 1, 3, 6, 2600, (0, 0), 0, 450, 45, 28),
@@ -157,9 +157,9 @@ class SpearItemsTest(unittest.TestCase):
                 self.assertEqual(item.delay, delay)
                 expected_stats = {}
                 if stats[0]:
-                    expected_stats[STAT_STRENGTH] = stats[0]
+                    expected_stats[STAT_MIGHT] = stats[0]
                 if stats[1]:
-                    expected_stats[STAT_STAMINA] = stats[1]
+                    expected_stats[STAT_FORTITUDE] = stats[1]
                 self.assertEqual({stat.type: stat.value for stat in item.stats}, expected_stats)
                 self.assertEqual(item.bonding, bonding)
                 self.assertEqual(item.buyprice, buy)

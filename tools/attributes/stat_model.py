@@ -23,12 +23,28 @@ BASELINE = ROOT / "tools/tests/data/attribute_rework_baseline.json"
 MAX_ATTRIBUTES = 10
 OLD_ATTRIBUTES = range(5)
 
+# item_stat::AttributeStart in game/item.h: this plus the attribute id is the item stat type
+ATTRIBUTE_STAT_START = 64
+
 # Value from which on an attribute counts for health, mana and creature stats (hard-coded in C++).
 BASE_VALUE = 20
 
 # What creature_values reads from a unit entry.
 UNIT_INPUTS = ("unitClassId", "eliteStatMultiplier", "baseArmor", "armorPerLevel", "minmeleedmg",
                "damagePerLevel", "baseDamageVariance")
+
+# A typical level 10 gear set per class: item ids by slot, all from quests or loot for level 10 or below
+MAGE, WARRIOR, CLERIC, ACOLYTE, SCOUT = range(5)
+LEVEL_10_GEAR = {
+    # head, neck, shoulders, back, chest, waist, legs, feet, wrists, hands, two rings, weapon
+    MAGE: (345, 152, 346, 149, 116, 153, 347, 150, 348, 343, 151, 32, 119),
+    CLERIC: (344, 129, 342, 107, 102, 134, 103, 106, 105, 343, 35, 32, 147),
+    ACOLYTE: (344, 176, 346, 89, 116, 175, 103, 106, 348, 343, 151, 32, 119),
+    # no neck, one-handed weapon and shield
+    WARRIOR: (316, 317, 177, 179, 315, 81, 83, 154, 314, 136, 34, 173, 91),
+    # no neck, two daggers
+    SCOUT: (336, 337, 130, 330, 333, 334, 335, 331, 332, 34, 180, 117, 178),
+}
 
 
 def f32(value):
@@ -115,6 +131,17 @@ def class_values(class_entry, level, points=None, gear=None):
     }
 
 
+def gear_points(item_ids, items):
+    """{attribute id: points} of worn items. items maps ids to item entries."""
+    points = {}
+    for item_id in item_ids:
+        for stat in items[item_id].stats:
+            if stat.type >= ATTRIBUTE_STAT_START:
+                attribute = stat.type - ATTRIBUTE_STAT_START
+                points[attribute] = points.get(attribute, 0) + stat.value
+    return points
+
+
 def creature_values(unit, unit_class, level):
     """Derived values of a creature without auras. unit needs the fields named in UNIT_INPUTS."""
     level = min(level, len(unit_class.levelbasevalues))
@@ -159,7 +186,8 @@ def attribute_references(entry):
 
 
 def load_baseline():
-    """Returns {"classes": {id: {level: values}}, "units": {id: (inputs, {level: values})}}."""
+    """Returns {"classes": {id: {level: values}}, "units": {id: (inputs, {level: values})},
+    "items": {id: [(stat type, value)]}, "gear": {class id: values at level 10 in LEVEL_10_GEAR}}."""
     data = json.loads(BASELINE.read_text(encoding="utf-8"))
     return {
         "classes": {int(class_id): {int(level): values for level, values in entry["levels"].items()}
@@ -167,6 +195,8 @@ def load_baseline():
         "units": {int(unit_id): (SimpleNamespace(**entry["inputs"]),
                                  {int(level): values for level, values in entry["levels"].items()})
                   for unit_id, entry in data["units"].items()},
+        "items": {int(item_id): [tuple(stat) for stat in entry["stats"]] for item_id, entry in data["items"].items()},
+        "gear": {int(class_id): entry["values"] for class_id, entry in data["gear"].items()},
     }
 
 
@@ -175,6 +205,7 @@ def write_baseline():
     classes = read(m["classes"], "Classes", "classes.data").entry
     unit_classes = {entry.id: entry for entry in read(m["unit_classes"], "UnitClasses", "unit_classes.data").entry}
     units = read(m["units"], "Units", "units.data").entry
+    items = {entry.id: entry for entry in read(m["items"], "Items", "items.data").entry}
 
     for entry in [*classes, *unit_classes.values()]:
         if not attribute_references(entry) <= set(OLD_ATTRIBUTES):
@@ -190,13 +221,19 @@ def write_baseline():
                             "levels": {level: creature_values(unit, unit_classes[unit.unitClassId], level)
                                        for level in sorted({unit.minlevel, unit.maxlevel})}}
                   for unit in units if unit.useStatBasedSystem},
+        "items": {item.id: {"name": item.name, "stats": [(stat.type, stat.value) for stat in item.stats]}
+                  for item in items.values() if item.stats},
+        "gear": {entry.id: {"name": entry.name,
+                            "values": class_values(entry, 10, gear=gear_points(LEVEL_10_GEAR[entry.id], items))}
+                 for entry in classes},
     }
-    # One line per class and unit
+    # One line per entry
     body = ",\n".join(f'"{name}": {{\n' + ",\n".join(f'"{key}": {json.dumps(value, ensure_ascii=False)}'
                                                      for key, value in entries.items()) + "\n}"
                       for name, entries in sections.items())
     BASELINE.write_text("{\n" + body + "\n}\n", encoding="utf-8", newline="\n")
-    print(f"wrote {BASELINE}: {len(sections['classes'])} classes, {len(sections['units'])} units")
+    print(f"wrote {BASELINE}: {len(sections['classes'])} classes, {len(sections['units'])} units, "
+          f"{len(sections['items'])} items")
 
 
 if __name__ == "__main__":

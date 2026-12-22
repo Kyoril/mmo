@@ -7,6 +7,7 @@ strong as before (docs/superpowers/specs/2026-12-22-attribute-rework-design.md).
     py -m unittest tools.tests.test_attribute_rework
 """
 
+import math
 import subprocess
 import sys
 import unittest
@@ -59,6 +60,10 @@ CLASS_GAIN_OF_6 = {
             FERVOR: {"energy_regen": 9.0}},
 }
 
+# Item subclasses of the item class Armor
+ITEM_CLASS_ARMOR = 2
+ARMOR_SUBCLASSES = {"cloth": 10, "leather": 11, "mail": 12}
+
 
 def source(attribute, points_per, above=0.0):
     return SimpleNamespace(attribute=attribute, pointsPer=points_per, above=above)
@@ -100,6 +105,40 @@ class StatModelTest(unittest.TestCase):
         self.assertAlmostEqual(23 / 20, values["crit"], places=6)
 
 
+class ConvertItemStatsTest(unittest.TestCase):
+    STAMINA, STRENGTH, AGILITY, INTELLECT, SPIRIT = range(64, 69)
+    MIGHT, FINESSE, FORTITUDE, FERVOR, INSTINCT = range(69, 74)
+    GLIDE_SPEED = 32
+
+    def test_agility_is_split_into_might_and_finesse(self):
+        self.assertEqual([(self.MIGHT, 2), (self.FINESSE, 1), (self.FORTITUDE, 2)],
+                         rework.convert_item_stats([(self.AGILITY, 3), (self.STAMINA, 2)]))
+
+    def test_intellect_and_spirit_share_one_fervor_line(self):
+        self.assertEqual([(self.MIGHT, 2), (self.FERVOR, 5)],
+                         rework.convert_item_stats([(self.INTELLECT, 4), (self.SPIRIT, 3)]))
+
+    def test_a_single_point_leaves_no_empty_line(self):
+        self.assertEqual([(self.MIGHT, 2)], rework.convert_item_stats([(self.AGILITY, 1), (self.STRENGTH, 1)]))
+
+    def test_other_stats_stay(self):
+        self.assertEqual([(self.GLIDE_SPEED, 7), (1, 4), (self.FORTITUDE, 2)],
+                         rework.convert_item_stats([(self.GLIDE_SPEED, 7), (self.STAMINA, 2), (1, 4)]))
+
+    def test_converted_stats_stay(self):
+        stats = [(self.FERVOR, 5), (self.MIGHT, 3), (self.GLIDE_SPEED, 7)]
+        self.assertEqual(stats, rework.convert_item_stats(stats))
+
+    def test_an_override_replaces_only_the_attributes(self):
+        self.assertEqual([(self.GLIDE_SPEED, 7), (self.FINESSE, 1), (self.INSTINCT, 2)],
+                         rework.override_item_stats([(self.FORTITUDE, 3), (self.GLIDE_SPEED, 7)],
+                                                    {"Instinct": 2, "Finesse": 1}, "test"))
+
+    def test_an_override_must_keep_the_sum(self):
+        with self.assertRaises(SystemExit):
+            rework.override_item_stats([(self.FORTITUDE, 3)], {"Instinct": 2}, "test")
+
+
 class AttributeReworkDataTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -109,6 +148,7 @@ class AttributeReworkDataTest(unittest.TestCase):
             cls.classes = {entry.id: entry for entry in data_io.read(m["classes"], "Classes", "classes.data").entry}
             cls.unit_classes = {entry.id: entry for entry
                                 in data_io.read(m["unit_classes"], "UnitClasses", "unit_classes.data").entry}
+            cls.items = {entry.id: entry for entry in data_io.read(m["items"], "Items", "items.data").entry}
         except (FileNotFoundError, OSError) as exc:
             raise unittest.SkipTest(f"data or protoc unavailable: {exc}")
         cls.baseline = stat_model.load_baseline()
@@ -151,6 +191,54 @@ class AttributeReworkDataTest(unittest.TestCase):
 
     def test_naked_mana_regeneration(self):
         self.assert_naked_values_close("mana_regen")
+
+    def attributes_of(self, item):
+        return {stat.type - stat_model.ATTRIBUTE_STAT_START for stat in item.stats
+                if stat.type >= stat_model.ATTRIBUTE_STAT_START}
+
+    def test_items_keep_their_attribute_points(self):
+        self.assertGreater(len(self.baseline["items"]), 0)
+        for item_id, before in self.baseline["items"].items():
+            after = [(stat.type, stat.value) for stat in self.items[item_id].stats]
+            with self.subTest(item=item_id, name=self.items[item_id].name):
+                self.assertEqual(sum(value for kind, value in before if kind >= stat_model.ATTRIBUTE_STAT_START),
+                                 sum(value for kind, value in after if kind >= stat_model.ATTRIBUTE_STAT_START))
+                self.assertEqual([stat for stat in before if stat[0] < stat_model.ATTRIBUTE_STAT_START],
+                                 [stat for stat in after if stat[0] < stat_model.ATTRIBUTE_STAT_START])
+
+    def test_items_only_have_new_attributes(self):
+        for item in self.items.values():
+            with self.subTest(item=item.id, name=item.name):
+                self.assertLessEqual(self.attributes_of(item), NEW_IDS)
+                types = [stat.type for stat in item.stats]
+                self.assertEqual(len(set(types)), len(types), "the same stat type twice")
+                self.assertLess(len(types), 10)
+                self.assertTrue(all(stat.value > 0 for stat in item.stats))
+
+    def assert_attributes_spread(self, items):
+        self.assertGreater(len(items), 0)
+        for attribute in sorted(NEW_IDS):
+            with self.subTest(attribute=attribute):
+                count = sum(attribute in self.attributes_of(item) for item in items)
+                self.assertGreaterEqual(count, math.ceil(0.1 * len(items)), f"of {len(items)} items")
+
+    def test_every_attribute_is_on_a_tenth_of_the_items(self):
+        with_attributes = [item for item in self.items.values() if self.attributes_of(item)]
+        self.assert_attributes_spread(with_attributes)
+        for name, subclass in ARMOR_SUBCLASSES.items():
+            with self.subTest(armor=name):
+                self.assert_attributes_spread([item for item in with_attributes
+                                               if (item.itemclass, item.subclass) == (ITEM_CLASS_ARMOR, subclass)])
+
+    def test_geared_health_and_mana(self):
+        for class_id, entry in self.classes.items():
+            gear = stat_model.gear_points(stat_model.LEVEL_10_GEAR[class_id], self.items)
+            after = stat_model.class_values(entry, 10, gear=gear)
+            before = self.baseline["gear"][class_id]
+            for name in ("health", "mana"):
+                with self.subTest(character_class=entry.name, value=name):
+                    self.assertLessEqual(abs(after[name] - before[name]), 0.1 * before[name],
+                                         f"{before[name]} -> {after[name]}")
 
     def test_class_growth(self):
         self.assertEqual(set(LEVEL_10_ATTRIBUTES), set(self.classes))

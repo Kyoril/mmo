@@ -6,21 +6,22 @@ Converts the game data to the five new attributes Might, Finesse, Fortitude, Fer
     py tools/attributes/rework_attributes.py            # show what would change
     py tools/attributes/rework_attributes.py --apply    # write editor data + ClientDB
 
-Idempotent. The tables below are the source of the class factors: change them here and apply again
-instead of editing the data. The flat class values are solved from the snapshot of the values before
+Idempotent. The tables below are the source of the class factors, item_overrides.json that of the
+hand-picked item attributes: change them here and apply again instead of editing the data. The flat class values are solved from the snapshot of the values before
 the rework (stat_model.py), so that a character without points and gear is about as strong as before.
 """
 
 import argparse
+import json
 import sys
+from pathlib import Path
 
 from data_io import CLIENT_DB, EDITOR, load_modules, read
-from stat_model import (BASE_VALUE, MAX_ATTRIBUTES, OLD_ATTRIBUTES, class_values, creature_values,
-                        derive_from_base, load_baseline)
+from stat_model import (ACOLYTE, ATTRIBUTE_STAT_START, BASE_VALUE, CLERIC, MAGE, MAX_ATTRIBUTES, OLD_ATTRIBUTES,
+                        SCOUT, WARRIOR, class_values, creature_values, derive_from_base, load_baseline)
 
 STAMINA, STRENGTH, AGILITY, INTELLECT, SPIRIT = OLD_ATTRIBUTES
 MIGHT, FINESSE, FORTITUDE, FERVOR, INSTINCT = range(5, 10)
-MAGE, WARRIOR, CLERIC, ACOLYTE, SCOUT = range(5)
 
 # Locale indices of base/localization.h
 DE_DE = 1
@@ -114,6 +115,12 @@ CREATURE_SOURCES = {
     "meleeCritSources": FINESSE,
     "dodgeSources": INSTINCT,
 }
+
+# Items: old attribute -> (new attribute that gets half, rounded up; new attribute that gets the rest)
+ITEM_ATTRIBUTES = {STAMINA: (FORTITUDE, FORTITUDE), STRENGTH: (MIGHT, MIGHT), AGILITY: (MIGHT, FINESSE),
+                   INTELLECT: (MIGHT, FERVOR), SPIRIT: (FERVOR, FERVOR)}
+# Hand-picked attributes, {item id: {attribute name: value}}. They replace what the table above gives.
+ITEM_OVERRIDES = Path(__file__).with_name("item_overrides.json")
 
 
 def build_attributes(m):
@@ -237,6 +244,64 @@ def rework_unit_classes(m, baseline):
     return unit_classes
 
 
+def is_attribute(stat_type):
+    return stat_type >= ATTRIBUTE_STAT_START
+
+
+def with_attributes(stats, points):
+    """The stats with their attributes replaced by points, {attribute id: value}, in the order of the ids."""
+    return ([stat for stat in stats if not is_attribute(stat[0])]
+            + [(ATTRIBUTE_STAT_START + attribute, value) for attribute, value in sorted(points.items()) if value])
+
+
+def convert_item_stats(stats):
+    """Converts the (stat type, value) pairs of an item. Items without an old attribute stay as they are."""
+    old_types = {ATTRIBUTE_STAT_START + attribute for attribute in OLD_ATTRIBUTES}
+    if not any(stat_type in old_types for stat_type, _ in stats):
+        return list(stats)
+
+    points = {}
+    for stat_type, value in stats:
+        if not is_attribute(stat_type):
+            continue
+        attribute = stat_type - ATTRIBUTE_STAT_START
+        first, second = ITEM_ATTRIBUTES.get(attribute, (attribute, attribute))
+        rest = value // 2
+        points[first] = points.get(first, 0) + value - rest
+        points[second] = points.get(second, 0) + rest
+    return with_attributes(stats, points)
+
+
+def override_item_stats(stats, override, label):
+    """Replaces the attributes of an item by hand-picked ones with the same number of points."""
+    ids = {name: attribute_id for attribute_id, name, *_ in ATTRIBUTES}
+    points = {ids[name]: value for name, value in override.items()}
+    before = sum(value for stat_type, value in stats if is_attribute(stat_type))
+    if sum(points.values()) != before:
+        raise SystemExit(f"{label}: has {before} attribute points, {ITEM_OVERRIDES.name} gives it {sum(points.values())}")
+    return with_attributes(stats, points)
+
+
+def rework_items(m):
+    items = read(m["items"], "Items", "items.data")
+    overrides = {int(item_id): override
+                 for item_id, override in json.loads(ITEM_OVERRIDES.read_text(encoding="utf-8")).items()}
+    unknown = set(overrides) - {entry.id for entry in items.entry}
+    if unknown:
+        raise SystemExit(f"{ITEM_OVERRIDES.name}: no items with the ids {sorted(unknown)}")
+
+    for entry in items.entry:
+        old = [(stat.type, stat.value) for stat in entry.stats]
+        new = convert_item_stats(old)
+        if entry.id in overrides:
+            new = override_item_stats(new, overrides[entry.id], f"item {entry.id} {entry.name}")
+        if new != old:
+            del entry.stats[:]
+            for stat_type, value in new:
+                entry.stats.add(type=stat_type, value=value)
+    return items
+
+
 def describe(value):
     if hasattr(value, "ListFields"):
         return "{" + ", ".join(f"{field.name} {describe(item)}" for field, item in value.ListFields()) + "}"
@@ -287,6 +352,7 @@ def main():
         ("attributes.data", "attributes", "Attributes", build_attributes(m), "attribute", True),
         ("classes.data", "classes", "Classes", rework_classes(m, baseline), "class", True),
         ("unit_classes.data", "unit_classes", "UnitClasses", rework_unit_classes(m, baseline), "unit class", False),
+        ("items.data", "items", "Items", rework_items(m), "item", False),
     ]
 
     log = []
