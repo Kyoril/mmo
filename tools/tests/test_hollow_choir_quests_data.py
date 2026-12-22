@@ -173,7 +173,8 @@ class HollowChoirDataTest(unittest.TestCase):
 		self.assertEqual((3, 2, 11, 10, 14, 10, 50, 1),
 			(gloves.quality, gloves.itemclass, gloves.subclass, gloves.inventorytype, gloves.itemlevel,
 			gloves.requiredlevel, gloves.armor, gloves.bonding))
-		self.assertEqual([(66, 3), (64, 2)], [(stat.type, stat.value) for stat in gloves.stats])
+		# Might 2, Finesse 1, Fortitude 2
+		self.assertEqual([(69, 2), (70, 1), (71, 2)], [(stat.type, stat.value) for stat in gloves.stats])
 		self.assertEqual("Handschuhe des Küsters", text(gloves.name_loc, LOCALE_DE))
 		self.assertTrue(all(text(gloves.name_loc, locale) for locale in LOCALES))
 		shared = [item.name for item in self.items.values() if item.displayid == gloves.displayid and item.id != GLOVES]

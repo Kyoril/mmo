@@ -16,7 +16,8 @@ local BANKER = 54
 local SUMMON_DUSKLING = 302
 local DUSKLING_PET = 1
 local CALL_OF_THE_WATCH = 250
-local ELIXIR_OF_STRENGTH = 40
+local ELIXIR_OF_MIGHT = 40
+local MIGHT = 5
 local HAPPY = 7
 local SIT = 4
 local SITTING = 1
@@ -45,8 +46,8 @@ Eventually(function() return GetItemCount(ITEM) == ITEM_COUNT end, 10000, "items
 
 GM.PetAdd(DUSKLING_PET)
 GM.LearnSpell(SUMMON_DUSKLING)
-GM.LearnSpell(ELIXIR_OF_STRENGTH)
-Eventually(function() return HasSpell(SUMMON_DUSKLING) and HasSpell(ELIXIR_OF_STRENGTH) end, 10000, "spells learned")
+GM.LearnSpell(ELIXIR_OF_MIGHT)
+Eventually(function() return HasSpell(SUMMON_DUSKLING) and HasSpell(ELIXIR_OF_MIGHT) end, 10000, "spells learned")
 
 local function Cast(spellId)
 	-- The realm stores a new pet asynchronously, so the first tries may come too early.
@@ -65,8 +66,8 @@ end
 Cast(SUMMON_DUSKLING)
 Eventually(function() return GetPet() ~= nil and UnitExists(GetPet()) end, 10000, "the pet")
 local petName = GetPetName()
-Cast(ELIXIR_OF_STRENGTH)
-Eventually(function() return HasAura(Me(), ELIXIR_OF_STRENGTH) end, 10000, "the aura")
+Cast(ELIXIR_OF_MIGHT)
+Eventually(function() return HasAura(Me(), ELIXIR_OF_MIGHT) end, 10000, "the aura")
 DoEmote(HAPPY)
 Eventually(function() return GetMoodEmote(Me()) == HAPPY end, 10000, "the mood")
 
@@ -83,15 +84,15 @@ Assert(WaitUntilLanded(30), "the character should land")
 Cast(CALL_OF_THE_WATCH)
 Eventually(function() return IsSpellOnCooldown(CALL_OF_THE_WATCH) end, 10000, "the cooldown")
 
-local money, maxHealth, strength = GetMoney(), GetMaxHealth(Me()), GetAttribute(Me(), 0)
+local money, maxHealth, might = GetMoney(), GetMaxHealth(Me()), GetAttribute(Me(), MIGHT)
 
 local function CheckCharacter(where)
 	Assert(GetItemCount(ITEM) == ITEM_COUNT, where .. ": the items should be there, got " .. GetItemCount(ITEM))
 	Assert(GetMoney() == money, where .. ": the money should be the same, got " .. GetMoney())
 	Assert(GetMaxHealth(Me()) == maxHealth, where .. ": the maximum health should be the same, got " .. GetMaxHealth(Me()))
-	Assert(GetAttribute(Me(), 0) == strength, where .. ": the strength should be the same, got " .. GetAttribute(Me(), 0))
+	Assert(GetAttribute(Me(), MIGHT) == might, where .. ": Might should be the same, got " .. GetAttribute(Me(), MIGHT))
 	Assert(GetBankBagSlotCount() == slots, where .. ": the bank bag slot should be there")
-	Assert(HasAura(Me(), ELIXIR_OF_STRENGTH), where .. ": the aura should be there")
+	Assert(HasAura(Me(), ELIXIR_OF_MIGHT), where .. ": the aura should be there")
 	Eventually(function() return IsSpellOnCooldown(CALL_OF_THE_WATCH) end, 5000, where .. ": the cooldown still runs")
 	Assert(GetMoodEmote(Me()) == HAPPY, where .. ": the mood should be the same")
 	Eventually(function() return GetPet() ~= nil and UnitExists(GetPet()) end, 10000, where .. ": the pet is there")

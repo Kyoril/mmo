@@ -14,10 +14,10 @@ Choose stats that support the intended role:
 
 | Role | Typical stats |
 |---|---|
-| Strength melee/tank | Strength, Stamina |
-| Agility melee/ranged | Agility, Stamina |
-| Caster damage | Intellect, Spirit, Stamina |
-| Healer | Intellect, Spirit, Stamina |
+| Warrior, tank | Might, Fortitude, some Finesse or Instinct |
+| Scout | Might, Finesse, Fortitude, some Instinct or Fervor |
+| Caster damage | Fervor, Might, Fortitude, some Finesse |
+| Healer | Fervor, Might, Fortitude, some Instinct |
 
 Use two or three stat types for most non-epic items. Avoid unfocused stat mixtures.
 
@@ -97,8 +97,8 @@ Item Level 12
 Binds when equipped
 Main Hand                         One-Handed Sword
 6-12 Damage                      Speed 1.5
-+3 Agility
-+1 Stamina
++3 Finesse
++1 Fortitude
 Requires Level 7
 ```
 

@@ -92,7 +92,7 @@ Queries (`g` is a guid string; numeric queries return `-1` for unknown units):
 `GetTradeSkill(skillId)` / `GetTradeSkillMax(skillId)` (own profession skill value / cap, `-1`
 when the skill is not known),
 `GetXp()`, `GetNextLevelXp()` (own character only),
-`GetAttribute(g, attributeId)` (total value of an attribute, ids from `attributes.data`), `GetAvailableAttributePoints()` (own character only),
+`GetAttribute(g, attributeId)` (total value of an attribute, ids from `attributes.data`), `GetAttackPower(g)` (melee attack power of a player), `GetAvailableAttributePoints()` (own character only),
 `LastCastResult()` (`"none" | "pending" | "started" | "ok" | "failed:<reason>"`; crafting
 failures report the numeric reason, e.g. `failed:21` = skill too low, `failed:22` = inventory full),
 `LastSwingError()` (`"none" | "out_of_range" | "wrong_facing" | "target_dead" | ...`),
@@ -138,6 +138,7 @@ cast-time modifiers on creatures),
 `PeriodicTickCount(g, spellId)` / `LastPeriodicAmount(g, spellId)` (ticks of `spellId`'s periodic
 aura on `g` the server logged — PeriodicAuraLog — and the amount the latest one dealt or healed,
 `-1` if none: exact tick values, which a health bar blurs with regeneration),
+`GetPeriodicCrits(g, spellId)` (how many of those ticks were critical),
 `GetStandState(g)` (0 = Stand, 1 = Sit, 2 = Sleep, 3 = Dead, 4 = Kneel),
 `GetSitPoseEmote(g)`, `GetMoodEmote(g)`,
 `GetRunSpeed(g)` (run speed in yards per second as the server last set it: creation or a forced

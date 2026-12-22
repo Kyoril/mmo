@@ -5,7 +5,7 @@ Two constants describe what a binary can say on the wire:
 | Constant | Defined in | Current |
 |---|---|---|
 | `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 16 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 53 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 54 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -125,6 +125,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 54 | 2026-12-22 | Critical ticks: `PeriodicAuraLog` carries a uint8 crit flag right after the uint32 aura type, for damage, heal and energize ticks (always 0 for energize) |
 | 53 | 2026-12-22 | Seamless shard change: realm->client `PrepareNode` (EnterNodeData) and `CancelNode` (uint64 ticketId), node->client `SwitchNode` (uint64 ticketId) and `ShardArrived`, client->node `ShardArrival` (MovementInfo); subsystem id 5 `SEAMLESS_SHARDS` joins `SubsystemStatus` |
 | 52 | 2026-12-22 | Tutorial progress per account: realm->client `TutorialState` (uint8 enabled, uint8 introQuestRewarded, container<uint16> uint16 lesson ids), client->realm `TutorialLessonCompleted` (uint16), `TutorialSetEnabled` (uint8) and `TutorialReset` (empty), all appended at the end; new subsystem `Tutorial` (4) |
 | 51 | 2026-12-22 | Name check on the character creation screen: client `CheckCharacterName` (container<uint8> name) and server `CharacterNameChecked` (name, uint8 `character_name_result`), both answered by the realm and appended at the end |

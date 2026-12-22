@@ -124,13 +124,18 @@ local function Remove(units)
 	end
 end
 
---- Waits for the next tick of spellId's DoT on target and returns the damage the server logged for
---- it (PeriodicAuraLog). Not read off the health bar: the creature's regeneration rides along with
---- the same health update and shrinks the drop by a varying amount.
+--- Waits for the next normal tick of spellId's DoT on target and returns the damage the server logged
+--- for it (PeriodicAuraLog). Critical ticks are skipped: they would not compare. Not read off the
+--- health bar: the creature's regeneration rides along with the same health update and shrinks the
+--- drop by a varying amount.
 local function NextTick(target, spellId)
-	local ticks = PeriodicTickCount(target, spellId)
-	Assert(WaitUntil(function() return PeriodicTickCount(target, spellId) > ticks end, 6000, "dot ticks"),
-		"the DoT " .. spellId .. " should tick on the target")
+	local ticks, crits
+	repeat
+		ticks = PeriodicTickCount(target, spellId)
+		crits = GetPeriodicCrits(target, spellId)
+		Assert(WaitUntil(function() return PeriodicTickCount(target, spellId) > ticks end, 6000, "dot ticks"),
+			"the DoT " .. spellId .. " should tick on the target")
+	until GetPeriodicCrits(target, spellId) == crits
 	return LastPeriodicAmount(target, spellId)
 end
 

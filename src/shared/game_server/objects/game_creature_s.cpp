@@ -928,7 +928,7 @@ namespace mmo
 			return static_cast<uint32>((std::max<int32>(attributeTotals[attribute], 20) - 20) * factor);
 		};
 
-		// Calculate health (base + per level + stamina modifier)
+		// Calculate health (base + attribute sources of the unit class, e.g. Fortitude)
 		uint32 baseHealth = static_cast<uint32>(base.health() * eliteMultiplier);
 		uint32 healthFromStats = 0;
 
@@ -944,7 +944,7 @@ namespace mmo
 		const uint32 finalHealth = baseHealth + healthFromStats;
 		Set<uint32>(object_fields::MaxHealth, finalHealth);
 
-		// Calculate mana (base + per level + intellect modifier)
+		// Calculate mana (base + attribute sources of the unit class, e.g. Fervor)
 		uint32 baseMana = static_cast<uint32>(base.mana() * eliteMultiplier);
 		uint32 manaFromStats = 0;
 
@@ -960,7 +960,7 @@ namespace mmo
 		const uint32 finalMana = baseMana + manaFromStats;
 		Set<uint32>(object_fields::MaxMana, finalMana);
 
-		// Calculate armor (base + per level + agility modifier)
+		// Calculate armor (base + per level + attribute sources of the unit class, e.g. Finesse)
 		uint32 baseArmor = static_cast<uint32>((m_entry->basearmor() + m_entry->armorperlevel() * (level - 1)) * eliteMultiplier);
 		uint32 armorFromStats = 0;
 

@@ -1280,9 +1280,7 @@ namespace mmo
 							   .def("IsFriendly", &UnitHandle::IsFriendly)
 							   .def("IsHostile", &UnitHandle::IsHostile)
 							   .def("IsElite", &UnitHandle::IsElite)
-							   .def("GetAttackPowerFromStat", &UnitHandle::GetAttackPowerFromStat)
-							   .def("GetHealthFromStat", &UnitHandle::GetHealthFromStat)
-							   .def("GetManaFromStat", &UnitHandle::GetManaFromStat)
+							   .def("GetAttributeEffect", &UnitHandle::GetAttributeEffect)
 							   .def("GetAttributeCost", &UnitHandle::GetAttributeCost)
 							   .def("HasProficiency", &UnitHandle::HasProficiency)
 								.def("__eq", &UnitHandle::operator==)),

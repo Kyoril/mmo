@@ -13,7 +13,7 @@ blending and no bloom.
 Class 0 (Mage) has 14 active abilities across 17 spell entries (three Frostbolt ranks, the Fire
 Barrage projectile, and the Chilled slow from Frost Armor). Before this pass:
 
-- Frostburn, Arcane Intellect, Frost Nova, Arcane Disruption and Arcane Pulse used the shared
+- Frostburn, Aether Flow, Frost Nova, Arcane Disruption and Arcane Pulse used the shared
   "Default Spell Visualization" (9): a cast animation and nothing else.
 - Fireball used "Default Projectile Spell Vis" (8): an untextured sphere mesh.
 - Sleep, Conjure Lesser Manastone, Fire Barrage and Chilled had no visualization at all.
@@ -57,7 +57,7 @@ shared default entries that clerics and creatures also use. The superseded mage-
 | Fire Blast (7) | -- | FireBlastHand at `hand_r`; FireBlastImpact eruption at the target's feet + sound + light | -- |
 | Fire Barrage (150) | CHANNELING: `Channel` loop pose + FireHandChannel + fire channel loop, held until the channel ends | -- | none (see below) |
 | Fire Barrage Projectile (152) | -- | per wave: FireBlastHand flare at `hand_r` + shot sound, three arcing FireBarrageTrail comets; FireBarrageImpact + quiet impact sound | -- |
-| Arcane Intellect (11) | -- | ArcaneIntellectBurst + sound on the target | -- |
+| Aether Flow (11, visualization "Mage - Arcane Intellect") | -- | ArcaneIntellectBurst + sound on the target | -- |
 | Sleep (72) | CastLoop + ArcaneHandChannel + arcane channel loop | SleepApply at `head` + sound | SleepAura loop above the head |
 | Arcane Disruption (75) | -- | ArcaneDisruptionCast at `hand_r` + sound; ArcaneDisruptionImpact at `head` + light | -- |
 | Arcane Pulse (198) | -- | ArcanePulse ground burst + sound + light | -- |

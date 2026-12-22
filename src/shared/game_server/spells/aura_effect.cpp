@@ -8,6 +8,7 @@
 
 #include "aura_container.h"
 #include "spell_cast.h"
+#include "spell_effects.h"
 #include "vector_sink.h"
 #include "base/utilities.h"
 #include "log/default_log_levels.h"
@@ -31,6 +32,7 @@ namespace mmo
 		{
 			m_casterSpellPower = caster->GetCalculatedModifierValue(unit_mods::SpellDamage);
 			m_casterSpellHeal = caster->GetCalculatedModifierValue(unit_mods::HealingDone);
+			m_casterCrit = SpellEffects::GetSpellCritProfile(*caster, m_container.GetSpell(), GetType() == aura_type::PeriodicHeal);
 		}
 
 		m_onTick = m_tickCountdown.ended.connect(this, &AuraEffect::OnTick);
@@ -807,6 +809,24 @@ namespace mmo
 			});
 	}
 
+	bool AuraEffect::RollPeriodicCrit(int32& amount, const float critChanceTaken) const
+	{
+		if (!m_casterCrit || amount <= 0)
+		{
+			return false;
+		}
+
+		const float critChance = Clamp(m_casterCrit->chance + critChanceTaken, 0.0f, 100.0f);
+		std::uniform_real_distribution<float> critDistribution(0.0f, 100.0f);
+		if (critDistribution(randomGenerator) >= critChance)
+		{
+			return false;
+		}
+
+		amount = static_cast<int32>(static_cast<float>(amount) * m_casterCrit->multiplier);
+		return true;
+	}
+
 	void AuraEffect::HandlePeriodicDamage() const
 	{
 		auto strongContainer = m_container.shared_from_this();
@@ -830,6 +850,8 @@ namespace mmo
 		// Damage()'s uint32 parameter and read as an instant kill. HandlePeriodicHeal clamps for
 		// the same reason.
 		damage = std::max(damage, 0);
+
+		const bool isCrit = RollPeriodicCrit(damage, strongContainer->GetOwner().GetCritChanceTakenBonus());
 
 		// Apply the victim's incoming damage taken modifiers (ModDamageTakenPct auras), using the
 		// damage class of the spell that applied this aura. This has to happen before the log
@@ -856,6 +878,7 @@ namespace mmo
 			<< io::write_packed_guid(strongContainer->GetCasterId())
 			<< io::write<uint32>(strongContainer->GetSpell().id())
 			<< io::write<uint32>(GetType())
+			<< io::write<uint8>(isCrit)
 			<< io::write<uint32>(damage)
 			<< io::write<uint32>(school)
 			<< io::write<uint32>(0) // Absorbed
@@ -886,7 +909,8 @@ namespace mmo
 			strongContainer->GetOwner().threatened(*m_container.GetCaster(), 0.0f);
 		}
 		
-		// Trigger proc events for periodic damage
+		// Trigger proc events for periodic damage. A critical tick stays a NormalHit: "after a crit"
+		// procs react to direct hits only, or effects like Smoldering Wounds would feed themselves.
 		if (strongContainer->GetCaster())
 		{
 			strongContainer->GetCaster()->TriggerProcEvent(spell_proc_flags::DonePeriodicDamage, &strongContainer->GetOwner(), damage, proc_ex_flags::NormalHit, school, false, strongContainer->GetSpell().familyflags());
@@ -913,6 +937,9 @@ namespace mmo
 
 		heal = std::max(heal, 0);
 
+		// The target's chance to be crit does not apply to heals, exactly as for direct ones.
+		const bool isCrit = RollPeriodicCrit(heal, 0.0f);
+
 		// Heal() applies the owner's healing taken percentage; the log and procs report the same
 		// scaled amount so they show what lands.
 		const uint32 scaledHeal = m_container.GetOwner().ScaleHealingTaken(static_cast<uint32>(heal));
@@ -928,6 +955,7 @@ namespace mmo
 			<< io::write_packed_guid(m_container.GetCasterId())
 			<< io::write<uint32>(m_container.GetSpell().id())
 			<< io::write<uint32>(GetType())
+			<< io::write<uint8>(isCrit)
 			<< io::write<uint32>(scaledHeal);
 		packet.Finish();
 
@@ -946,7 +974,7 @@ namespace mmo
 			m_container.GetOwner().GenerateHealingThreat(*caster, static_cast<uint32>(std::max<int32>(0, effectiveHealing)));
 		}
 
-		// Trigger proc events for periodic healing
+		// Trigger proc events for periodic healing; a critical tick stays a NormalHit, as for damage
 		if (m_container.GetCaster())
 		{
 			m_container.GetCaster()->TriggerProcEvent(spell_proc_flags::DonePeriodicHeal, &m_container.GetOwner(), scaledHeal, proc_ex_flags::NormalHit, m_container.GetSpell().spellschool(), false, m_container.GetSpell().familyflags());
@@ -989,6 +1017,7 @@ namespace mmo
 			<< io::write_packed_guid(m_container.GetCasterId())
 			<< io::write<uint32>(m_container.GetSpell().id())
 			<< io::write<uint32>(GetType())
+			<< io::write<uint8>(0) // Energizing never crits
 			<< io::write<uint32>(power);
 		packet.Finish();
 

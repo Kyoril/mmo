@@ -47,6 +47,8 @@ SOUND_ID = 135
 # Effect / aura type values (src/shared/game/spell.h, src/shared/game/aura.h).
 APPLY_AURA, APPLY_AREA_AURA = 6, 49
 MOD_DAMAGE_DONE_PCT, MOD_DAMAGE_TAKEN_PCT, MOD_STAT_PCT, MOD_HEALTH_REGEN_PCT = 23, 24, 31, 38
+# Might, Finesse, Fortitude, Fervor, Instinct (attributes.data)
+ATTRIBUTES = (5, 6, 7, 8, 9)
 
 # Attribute words (spell_attributes / spell_attributes_b).
 ONLY_ONE_STACK, ABILITY, PASSIVE = 0x08, 0x10, 0x40
@@ -82,14 +84,14 @@ def spell_definitions():
     versatility.update({
         "attributes": [PASSIVE | ONLY_ONE_STACK, IGNORE_LOS | HIDDEN_AURA],
         "effects": [{"index": i, "type": APPLY_AURA, "aura": MOD_STAT_PCT, "basepoints": 2,
-                     "miscvaluea": i} for i in range(5)],
+                     "miscvaluea": attribute} for i, attribute in enumerate(ATTRIBUTES)],
     })
     versatility.update(texts(
         ("Vielseitigkeit", "Versatility", "Polyvalence", "Разносторонность"),
-        ("Erhöht Stärke, Beweglichkeit, Ausdauer, Intelligenz und Willenskraft um $s0%.",
-         "Increases Strength, Agility, Stamina, Intellect and Spirit by $s0%.",
-         "Augmente la Force, l'Agilité, l'Endurance, l'Intelligence et l'Esprit de $s0%.",
-         "Увеличивает силу, ловкость, выносливость, интеллект и дух на $s0%."),
+        ("Erhöht Macht, Finesse, Zähigkeit, Eifer und Instinkt um $s0%.",
+         "Increases Might, Finesse, Fortitude, Fervor and Instinct by $s0%.",
+         "Augmente la Puissance, la Finesse, la Ténacité, la Ferveur et l'Instinct de $s0%.",
+         "Увеличивает мощь, искусность, стойкость, рвение и чутьё на $s0%."),
         ("Alle Werte um $s0% erhöht.", "All stats increased by $s0%.",
          "Toutes les caractéristiques augmentées de $s0%.",
          "Все характеристики увеличены на $s0%.")))

@@ -121,7 +121,7 @@ Solo-Aufträge sperren die Gruppenaufträge nicht, damit niemand seine Gruppe wa
 
 - **Auswahl bei q59:** Choirbinder's Sash (153, Stoff), Reliquary Bracers (154, Kette) und neu
   **Sexton's Gloves / Handschuhe des Küsters** (277, Leder, Hände, selten, Stufe 10, Gegenstandsstufe 14,
-  Beweglichkeit 3, Ausdauer 2, Rüstung nach der Reihe der vorhandenen Lederteile, etwa 50). Reihenfolge
+  Macht 2, Finesse 1, Zähigkeit 2, Rüstung nach der Reihe der vorhandenen Lederteile, etwa 50). Reihenfolge
   153, 154, 277, damit die Auswahlindizes gleich bleiben.
 - **`suggestedplayers` 5** für 124, 134, 59 und die drei Dailies.
 - **Osric** behält q49, q50, q53, q94, gibt q133 und beendet q127, dazu q57 und q58 für alle, die sie noch im Buch haben.
@@ -294,8 +294,8 @@ Eigene Tabelle nach der Regel „genau ein seltener Gegenstand je Boss“ (`docs
 Gegenstandsstufe 15–16. Sie füllt vor allem Lücken; Leder mit Beweglichkeit gibt es heute nicht:
 
 - Selten (282–287): Lederbrust und Lederbeine (Beweglichkeit), Stoffhaube (Intelligenz), Kettenhelm oder
-  Kettenhandschuhe (Stärke), ein Ring für Heiler, ein Einhanddolch oder eine Einhandwaffe.
-- Episch, 6 %, eigene Gruppe (288): **Mantle of the Unread Name**, Umhang, Ausdauer plus je ein kleiner Anteil
+  Kettenhandschuhe (Macht), ein Ring für Heiler, ein Einhanddolch oder eine Einhandwaffe.
+- Episch, 6 %, eigene Gruppe (288): **Mantle of the Unread Name**, Umhang, Zähigkeit plus je ein kleiner Anteil
   der Hauptattribute, für jede Klasse brauchbar.
 - Grüne und Tränke wie bei den anderen Bossen. Icons und Darstellungen aus dem Bestand.
 

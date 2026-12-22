@@ -104,7 +104,50 @@ namespace mmo
 		{
 			float bonusPct = (critMultiplier - 1.0f) * 100.0f;
 			executer.ApplySpellMod(spell_mod_op::CritDamageBonus, spellId, bonusPct);
+			bonusPct += executer.GetCritDamageBonusFromAttributes();
 			return std::max(1.0f, 1.0f + bonusPct / 100.0f);
+		}
+
+		/// Crit of spells: the caster's base chance (combat settings and attributes), then its CritChance
+		/// modifiers (talents).
+		static SpellCritProfile GetMagicCritProfile(const GameUnitS& caster, const uint32 spellId, const float critMultiplier)
+		{
+			float chance = caster.GetBaseSpellCritChance();
+			caster.ApplySpellMod(spell_mod_op::CritChance, spellId, chance);
+			return { chance, ApplyCritDamageBonus(caster, spellId, critMultiplier) };
+		}
+
+		/// Crit of weapon techniques.
+		static SpellCritProfile GetTechniqueCritProfile(const GameUnitS& caster, const uint32 spellId)
+		{
+			const auto& combatSettings = caster.GetCombatSettings();
+			float chance = combatSettings.spell_weapon_default_crit_chance();
+			// Only players add their attribute crit: a creature's technique rolls the configured chance.
+			if (caster.IsPlayer())
+			{
+				chance += caster.GetMeleeCritChanceFromAttributes();
+			}
+
+			caster.ApplySpellMod(spell_mod_op::CritChance, spellId, chance);
+
+			// Melee crit bonus from ModMeleeCritChance auras (technique hits are melee attacks)
+			chance += caster.GetMeleeCritChanceBonus();
+			return { chance, ApplyCritDamageBonus(caster, spellId, combatSettings.spell_weapon_crit_multiplier()) };
+		}
+
+		SpellCritProfile GetSpellCritProfile(const GameUnitS& caster, const proto::SpellEntry& spell, const bool isHeal)
+		{
+			if (isHeal)
+			{
+				return GetMagicCritProfile(caster, spell.id(), 2.0f);
+			}
+
+			if (spell.dmgclass() == spell_dmg_class::Melee || spell.dmgclass() == spell_dmg_class::Ranged)
+			{
+				return GetTechniqueCritProfile(caster, spell.id());
+			}
+
+			return GetMagicCritProfile(caster, spell.id(), caster.GetCombatSettings().spell_crit_multiplier());
 		}
 
 		void HandleInstantKill(SpellEffectContext& ctx)
@@ -159,25 +202,27 @@ namespace mmo
 			uint32 damageAmount = std::max<int32_t>(0, ctx.basePoints);
 			executer.ApplySpellMod(spell_mod_op::Damage, spell.id(), damageAmount);
 
-			// Add spell power to damage
-			const float spellDamage = executer.GetCalculatedModifierValue(unit_mods::SpellDamage);
-			if (spellDamage > 0.0f && ctx.effect.powerbonusfactor() > 0.0f)
+			// Add the flat spell damage through the power factor, without its percentages: those follow
+			// below for the whole damage.
+			const float flatSpellDamage = executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::BaseValue)
+				+ executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalValue);
+			if (flatSpellDamage > 0.0f && ctx.effect.powerbonusfactor() > 0.0f)
 			{
-				damageAmount += static_cast<uint32>(spellDamage * ctx.effect.powerbonusfactor());
+				damageAmount += static_cast<uint32>(flatSpellDamage * ctx.effect.powerbonusfactor());
 			}
 
-			// Apply both Damage and SpellDamage mods to the damage amount!
+			// Apply Damage mods, then the SpellDamage percentages.
 			damageAmount = executer.CalculateModifiedValue(unit_mods::Damage, damageAmount);
-			damageAmount = executer.CalculateModifiedValue(unit_mods::SpellDamage, damageAmount);
+			damageAmount = static_cast<uint32>(static_cast<float>(damageAmount)
+				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::BasePct)
+				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalPct));
 
-			// Roll for a critical hit: base chance from the combat settings, the caster's
-			// CritChance modifiers (talents), then the victim's own vulnerability
+			// Roll for a critical hit: the caster's part, then the victim's own vulnerability
 			// (ModCritChanceTaken), added last so the caster's percentage modifiers do not
-			// scale it — the same order as the weapon-damage spells below.
-			const auto& combatSettings = executer.GetCombatSettings();
-			float critChance = combatSettings.spell_default_crit_chance();
-			executer.ApplySpellMod(spell_mod_op::CritChance, spell.id(), critChance);
-			critChance += unitTarget.GetCritChanceTakenBonus();
+			// scale it — the same order as the weapon-damage spells below. School damage always
+			// uses the spell crit chance, whatever the spell's damage class.
+			const SpellCritProfile critProfile = GetMagicCritProfile(executer, spell.id(), executer.GetCombatSettings().spell_crit_multiplier());
+			const float critChance = Clamp(critProfile.chance + unitTarget.GetCritChanceTakenBonus(), 0.0f, 100.0f);
 
 			bool isCrit = false;
 			if (critChance > 0.0f)
@@ -186,7 +231,7 @@ namespace mmo
 				if (critDistribution(randomGenerator) < critChance)
 				{
 					isCrit = true;
-					damageAmount = static_cast<uint32>(static_cast<float>(damageAmount) * ApplyCritDamageBonus(executer, spell.id(), combatSettings.spell_crit_multiplier()));
+					damageAmount = static_cast<uint32>(static_cast<float>(damageAmount) * critProfile.multiplier);
 				}
 			}
 
@@ -528,9 +573,8 @@ namespace mmo
 					healingAmount = 0;
 				}
 
-				// Crit chance (TODO: Calculate crit chance)
-				float critChance = 5.0f;		// Default crit chance for healing spells
-				executer.ApplySpellMod(spell_mod_op::CritChance, spell.id(), critChance);
+				const SpellCritProfile critProfile = GetSpellCritProfile(executer, spell, true);
+				const float critChance = Clamp(critProfile.chance, 0.0f, 100.0f);
 
 				bool isCrit = false;
 				if (critChance > 0.0f)
@@ -539,7 +583,7 @@ namespace mmo
 					if (critDistribution(randomGenerator) < critChance)
 					{
 						// Crit heal (double healing amount, scaled by CritDamageBonus modifiers)
-						healingAmount = static_cast<uint32>(static_cast<float>(healingAmount) * ApplyCritDamageBonus(executer, spell.id(), 2.0f));
+						healingAmount = static_cast<uint32>(static_cast<float>(healingAmount) * critProfile.multiplier);
 						isCrit = true;
 					}
 				}
@@ -1779,7 +1823,7 @@ namespace mmo
 				{
 				case melee_attack_outcome::Crit:
 					hitInfo |= hit_info::CriticalHit;
-					totalDamage = static_cast<uint32>(totalDamage * combatSettings.melee_crit_multiplier());
+					totalDamage = static_cast<uint32>(totalDamage * (combatSettings.melee_crit_multiplier() + executer.GetCritDamageBonusFromAttributes() / 100.0f));
 					break;
 
 				case melee_attack_outcome::Crushing:
@@ -1973,24 +2017,18 @@ namespace mmo
 
 				executer.ApplySpellMod(spell_mod_op::Damage, spell.id(), totalDamage);
 
-				// Get configurable crit chance and multiplier from combat settings
-				float critChance = combatSettings.spell_weapon_default_crit_chance();
-				std::uniform_real_distribution critDistribution(0.0f, 100.0f);
-
-				executer.ApplySpellMod(spell_mod_op::CritChance, spell.id(), critChance);
-
-				// Melee crit bonus from ModMeleeCritChance auras (technique hits are melee attacks)
-				critChance += executer.GetMeleeCritChanceBonus();
-
-				// The target's own vulnerability (ModCritChanceTaken). HandleSchoolDamage and the
+				// Weapon damage always crits as a technique, whatever the spell's damage class. The
+				// target's own vulnerability (ModCritChanceTaken) comes last: HandleSchoolDamage and the
 				// melee attack table apply it the same way.
-				critChance += unitTarget.GetCritChanceTakenBonus();
+				const SpellCritProfile critProfile = GetTechniqueCritProfile(executer, spell.id());
+				const float critChance = Clamp(critProfile.chance + unitTarget.GetCritChanceTakenBonus(), 0.0f, 100.0f);
+				std::uniform_real_distribution critDistribution(0.0f, 100.0f);
 
 				bool isCrit = false;
 				if (critDistribution(randomGenerator) < critChance)
 				{
 					isCrit = true;
-					totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * ApplyCritDamageBonus(executer, spell.id(), combatSettings.spell_weapon_crit_multiplier()));
+					totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * critProfile.multiplier);
 				}
 
 				// Roll for a block (physical front attacks only) — reduces the post-crit damage by a flat amount.

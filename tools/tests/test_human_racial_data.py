@@ -57,7 +57,7 @@ class HumanRacialDataTest(unittest.TestCase):
 
     def test_versatility_raises_all_five_stats_by_two_percent(self):
         effects = self.spell(248).effects
-        self.assertEqual(sorted(e.miscvaluea for e in effects), [0, 1, 2, 3, 4])
+        self.assertEqual(sorted(e.miscvaluea for e in effects), [5, 6, 7, 8, 9])
         for effect in effects:
             self.assertEqual((effect.type, effect.aura, effect.basepoints), (6, 31, 2))
 

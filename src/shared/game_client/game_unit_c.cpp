@@ -26,6 +26,8 @@
 #include "client_data/project.h"
 #include "frame_ui/font_mgr.h"
 #include "graphics/graphics_device.h"
+#include "game/attribute.h"
+#include "game/attribute_effect.h"
 #include "game/aura.h"
 #include "game/emote_defs.h"
 #include "game/field_map_takeover.h"
@@ -2384,79 +2386,15 @@ namespace mmo
 		return Clamp(factor, 0.0f, 0.75f);
 	}
 
-	int32 GameUnitC::GetHealthFromStat(const int32 statId) const
+	float GameUnitC::GetAttributeEffect(const uint32 attributeId, const std::string& effect) const
 	{
-		int32 stat = 0;
-
-		if (IsPlayer())
+		const auto* classEntry = IsPlayer() ? AsPlayer().GetClass() : nullptr;
+		if (!classEntry)
 		{
-			// 20 is the base value
-			const int32 statValue = GetStat(statId) - 20;
-
-			const auto *classEntry = AsPlayer().GetClass();
-			if (classEntry)
-			{
-				for (const auto &source : classEntry->healthstatsources())
-				{
-					if (source.statid() == statId)
-					{
-						stat += static_cast<int32>(source.factor() * static_cast<float>(statValue));
-					}
-				}
-			}
+			return 0.0f;
 		}
 
-		return stat;
-	}
-
-	int32 GameUnitC::GetManaFromStat(int32 statId) const
-	{
-		int32 stat = 0;
-
-		if (IsPlayer())
-		{
-			// 20 is the base value
-			const int32 statValue = GetStat(statId) - 20;
-
-			const auto *classEntry = AsPlayer().GetClass();
-			if (classEntry)
-			{
-				for (const auto &source : classEntry->manastatsources())
-				{
-					if (source.statid() == statId)
-					{
-						stat += static_cast<int32>(source.factor() * static_cast<float>(statValue));
-					}
-				}
-			}
-		}
-
-		return stat;
-	}
-
-	int32 GameUnitC::GetAttackPowerFromStat(int32 statId) const
-	{
-		int32 stat = 0;
-
-		if (IsPlayer())
-		{
-			// 20 is the base value
-			const int32 statValue = GetStat(statId);
-
-			const auto *classEntry = AsPlayer().GetClass();
-			if (classEntry)
-			{
-				for (const auto &source : classEntry->attackpowerstatsources())
-				{
-					if (source.statid() == statId)
-					{
-						stat += static_cast<int32>(source.factor() * static_cast<float>(statValue));
-					}
-				}
-			}
-		}
-
-		return stat;
+		return mmo::GetAttributeEffect(*classEntry, attributeId, static_cast<float>(GetStat(static_cast<int32>(attributeId))), effect);
 	}
 
 	uint8 GameUnitC::GetAttributeCost(uint32 attribute) const

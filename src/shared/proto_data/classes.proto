@@ -31,10 +31,13 @@ message ClassLevelEntry {
 }
 
 // The stat sources below all read the attribute with the id statId (see attributes.proto) and add
-// (attribute value * factor) to the derived value.
+// (attribute value * factor) to the derived value; with a neutral value (above) only the points above it.
 message AttackPowerStatSource {
 	required uint32 statId = 1;
 	required float factor = 2;
+
+	// Neutral value: if set, only the points above it count and fewer points add nothing.
+	optional float above = 3 [default = 0];
 }
 
 message HealthStatSource {
@@ -52,13 +55,15 @@ message ArmorStatSource {
 	required float factor = 2;
 }
 
-// Adds (attribute value / pointsPer) to a derived value, e.g. 1 point of mana regeneration per
-// 5 Spirit or 1% crit chance per 20 Agility. Division (not a factor) keeps the float results
-// identical to the formulas these sources replaced.
+// Adds (counted points / pointsPer) to a derived value, e.g. 1% crit chance per 1.5 points of Finesse
+// above 20. Counted are the points above the neutral value (above), or all of them without one.
 // NOTE: field numbers are shared with the client subset schema in src/shared/client_data/classes.proto.
 message AttributeRatioSource {
 	required uint32 attribute = 1;
 	required float pointsPer = 2;
+
+	// Neutral value: if set, only the points above it count and fewer points add nothing.
+	optional float above = 3 [default = 0];
 }
 
 // A cosmetic outfit shown on the character creation preview so a freshly created character
@@ -135,11 +140,11 @@ message ClassEntry {
 	optional uint32 ranged_auto_attack_spell = 22;
 
 	// Primary attribute sources contributing to the unit's shield block value.
-	// Each source adds (statValue * factor) to the block value (e.g. Strength * 0.264).
+	// Each source adds (counted points * factor) to the block value (e.g. 0.5 per point of Fortitude above 20).
 	repeated AttackPowerStatSource blockvaluestatsources = 24;
 
 	// Primary attribute sources contributing to the unit's critical block chance (in percent).
-	// Each source adds (statValue * factor) to the critical block chance.
+	// Each source adds (counted points * factor) to the critical block chance.
 	repeated AttackPowerStatSource critblockchancestatsources = 25;
 
 	// Spell that grants/activates this class via the ChangeClass spell effect. Granted to a
@@ -155,17 +160,38 @@ message ClassEntry {
 	// Cosmetic character creation preview outfits (see CharacterOutfit).
 	repeated CharacterOutfit outfits = 28;
 
-	// Health regenerated per tick from attributes: sum of (attribute / pointsPer).
+	// Health regenerated per tick from attributes: sum of (counted points / pointsPer).
 	repeated AttributeRatioSource healthRegenSources = 29;
 
-	// Mana regenerated per tick from attributes: sum of (attribute / pointsPer).
+	// Mana regenerated per tick from attributes: sum of (counted points / pointsPer).
 	repeated AttributeRatioSource manaRegenSources = 30;
 
-	// Melee critical strike chance in percent from attributes: sum of (attribute / pointsPer).
+	// Melee critical strike chance in percent from attributes: sum of (counted points / pointsPer).
 	repeated AttributeRatioSource meleeCritSources = 31;
 
-	// Dodge chance in percent from attributes: sum of (attribute / pointsPer).
+	// Dodge chance in percent from attributes: sum of (counted points / pointsPer).
 	repeated AttributeRatioSource dodgeSources = 32;
+
+	// Spell damage from attributes: sum of the source contributions.
+	repeated AttributeRatioSource spellDamageSources = 34;
+
+	// Healing done from attributes: sum of the source contributions.
+	repeated AttributeRatioSource healingSources = 35;
+
+	// Spell critical strike chance in percent from attributes.
+	repeated AttributeRatioSource spellCritSources = 36;
+
+	// Critical strike damage bonus in percent from attributes.
+	repeated AttributeRatioSource critDamageSources = 37;
+
+	// Additional rage generation in percent from attributes.
+	repeated AttributeRatioSource rageGenerationSources = 38;
+
+	// Additional energy regeneration in percent from attributes.
+	repeated AttributeRatioSource energyRegenSources = 39;
+
+	// Reduction of the chance to be critically hit in percent from attributes.
+	repeated AttributeRatioSource critTakenSources = 40;
 }
 
 message Classes {

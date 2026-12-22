@@ -554,17 +554,17 @@ class EncounterTest(unittest.TestCase):
 		self.assertEqual([], missing_languages(prior, "subname"))
 
 
-STAMINA, STRENGTH, AGILITY, INTELLECT, SPIRIT = 64, 65, 66, 67, 68
+MIGHT, FINESSE, FORTITUDE, FERVOR, INSTINCT = 69, 70, 71, 72, 73
 RARE, EPIC, ON_PICKUP = 3, 4, 1
 # id: (name, class, subclass, inventory slot, quality, stats)
 WYSTAN_ITEMS = {
-	282: ("Vellum-Stitched Jerkin", 2, 11, 5, RARE, {AGILITY: 4, STAMINA: 3}),
-	283: ("Bookbinder's Leggings", 2, 11, 7, RARE, {AGILITY: 4, STAMINA: 2}),
-	284: ("Inkstained Gloves", 2, 10, 10, RARE, {INTELLECT: 3, SPIRIT: 2}),
-	285: ("Lockwarden's Gauntlets", 2, 12, 10, RARE, {STRENGTH: 3, STAMINA: 3}),
-	286: ("Ring of the Last Line", 2, 20, 11, RARE, {SPIRIT: 3, INTELLECT: 2}),
-	287: ("Prior's Pageknife", 1, 1, 21, RARE, {STRENGTH: 3, STAMINA: 2}),
-	288: ("Mantle of the Unread Name", 2, 10, 16, EPIC, {STAMINA: 4, STRENGTH: 2, AGILITY: 2, INTELLECT: 2}),
+	282: ("Vellum-Stitched Jerkin", 2, 11, 5, RARE, {MIGHT: 2, FINESSE: 2, FORTITUDE: 2, FERVOR: 1}),
+	283: ("Bookbinder's Leggings", 2, 11, 7, RARE, {MIGHT: 1, FINESSE: 3, INSTINCT: 2}),
+	284: ("Inkstained Gloves", 2, 10, 10, RARE, {MIGHT: 2, FERVOR: 3}),
+	285: ("Lockwarden's Gauntlets", 2, 12, 10, RARE, {MIGHT: 2, FORTITUDE: 2, FERVOR: 1, INSTINCT: 1}),
+	286: ("Ring of the Last Line", 2, 20, 11, RARE, {MIGHT: 1, FERVOR: 4}),
+	287: ("Prior's Pageknife", 1, 1, 21, RARE, {MIGHT: 2, FINESSE: 2, FORTITUDE: 1}),
+	288: ("Mantle of the Unread Name", 2, 10, 16, EPIC, {MIGHT: 2, FINESSE: 2, FORTITUDE: 3, FERVOR: 2, INSTINCT: 1}),
 }
 
 

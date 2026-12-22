@@ -137,7 +137,7 @@ VISUALIZATIONS = [
                kit(particle="RecallRelease", sound="Sanctuary Recall"),
                kit(bone="spine_03", light=(HEARTH_LIGHT, 2.4, 8.0, 0.1, 1.0))],
     }),
-    (172, "Recipe", {44: "Recipe: Elixir of Strength"}, {
+    (172, "Recipe", {44: "Recipe: Elixir of Might"}, {
         CASTING: use_cast("RecipeGather", "Scroll Cast Loop", start_sound="Parchment"),
         CAST: [kit(clip="UseEnd"),
                kit(particle="RecipeLearned", sound="Recipe Learned"),
@@ -149,7 +149,7 @@ VISUALIZATIONS = [
      potion("PotionMana", "Mana Potion", MANA_LIGHT)),
     (175, "Potion of Rejuvenation", {45: "Potion of Rejuvenation"},
      potion("PotionRejuvenation", "Health Potion", VIGOUR_LIGHT)),
-    (176, "Elixir of Strength", {40: "Elixir of Strength"},
+    (176, "Elixir of Strength", {40: "Elixir of Might"},
      potion("ElixirStrength", "Elixir", STRENGTH_LIGHT)),
     (177, "Elixir of Defense", {41: "Elixir of Minor Defense"},
      potion("ElixirDefense", "Elixir", STONE_LIGHT)),
@@ -169,7 +169,7 @@ VISUALIZATIONS = [
     (183, "Offer Turnip", {2008: "Offer Turnip"}, {
         CAST: use_instant(kit(particle="TurnipLeaves", sound="Offer Turnip", bone="hand_r",
                               delay=250))}),
-    (184, "Alchemy", {42: "Create Elixir of Strength", 43: "Create Elixir of Minor Defense",
+    (184, "Alchemy", {42: "Create Elixir of Might", 43: "Create Elixir of Minor Defense",
                       144: "Minor Potion"}, {
         CASTING: use_cast("BrewSteam", "Brew Loop", bone="hand_r"),
         CAST: [kit(clip="UseEnd", sound="Brew Done")],
