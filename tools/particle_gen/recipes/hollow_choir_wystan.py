@@ -1,6 +1,6 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Brother Wystan, the Fourth Book (Hollow Choir, the locked scriptorium). Run from the repo root::
+Prior Wystan, the Fourth Book (Hollow Choir, the locked scriptorium). Run from the repo root::
 
     py -3 tools/particle_gen/recipes/hollow_choir_wystan.py
 

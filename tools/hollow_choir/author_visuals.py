@@ -66,7 +66,7 @@ SOUND_ENTRIES = [
     (154, "Hollow Choir - Resonance Hum", "Veyr_ResonanceHum.wav", False, 0.80),
     # Loot proc: fires on melee hits, on top of the swing sound, so it stays well below the bosses.
     (156, "Hollow Choir - Coffin Rot Hit", "Loot_CoffinRotHit.wav", False, 0.70),
-    # Brother Wystan. Mixed from recordings that already ship (STOCK_MIXES in the sound recipe).
+    # Prior Wystan. Mixed from recordings that already ship (STOCK_MIXES in the sound recipe).
     (486, "Hollow Choir - Written Name Mark", "Wystan_NameMark.wav", False, 1.00),
     (487, "Hollow Choir - Reading Aloud Cast", "Wystan_ReadingCast.wav", False, 0.95),
     (488, "Hollow Choir - Reading Aloud Release", "Wystan_ReadingRelease.wav", False, 1.00),
@@ -197,7 +197,7 @@ VISUALIZATIONS += [
         AURA_IDLE: [fx("Loot_CoffinRotAura", scope="TARGET")],
     }),
 ]
-# Brother Wystan and his scribes. Kits of a ground zone all start at once -- the service ignores
+# Prior Wystan and his scribes. Kits of a ground zone all start at once -- the service ignores
 # delay_ms there -- so the ink that follows the mark after 2 s lies in the particle system and in
 # the sound, not in a second kit.
 VISUALIZATIONS += [

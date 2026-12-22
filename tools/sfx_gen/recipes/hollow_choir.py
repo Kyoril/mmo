@@ -332,7 +332,7 @@ FINAL_ORDER = [
     "Loot_CoffinRotHit",
 ]
 
-# --- Brother Wystan ---------------------------------------------------------------------------
+# --- Prior Wystan ---------------------------------------------------------------------------
 #
 # Paper, whispering and ink. Nothing was generated for him: the three sounds are mixed from
 # recordings that already ship, given here as the --layer arguments of layer.py, relative to

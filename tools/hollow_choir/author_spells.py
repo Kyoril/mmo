@@ -207,7 +207,7 @@ SPELLS = [
           [effect(SCHOOL_DAMAGE, TARGET_ENEMY, basepoints=9, diesides=4)],
           attributes=(NEGATIVE, IGNORE_LOS), range_type=RANGE_INFINITE),
 
-    # --- Brother Wystan, the Fourth Book -------------------------------------------------------
+    # --- Prior Wystan, the Fourth Book -------------------------------------------------------
     spell(276, "Written Name", 14, SHADOW,
           "Writes the target's name on the floor. After 2 sec the ink runs, dealing $277s0 shadow "
           "damage every 2 sec for 12 sec to anyone standing in it.",
