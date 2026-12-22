@@ -599,9 +599,8 @@ namespace mmo
 			// TODO: Check whether we are indoor. For now, caster is always considered to be outdoor
 		}
 
-		if (HasAttributes(0, spell_attributes::OnlyStealthed))
+		if (HasAttributes(0, spell_attributes::OnlyStealthed) && !m_cast.GetExecuter().HasAuraEffect(aura_type::ModStealth))
 		{
-			// TODO: Check whether we are stealthed. For now, caster is never stealthed
 			SendEndCast(spell_cast_result::FailedOnlyStealthed);
 			return false;
 		}

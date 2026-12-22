@@ -34,6 +34,7 @@
 namespace mmo
 {
 	class ConditionMgr;
+	class LuaScriptMgr;
 }
 
 namespace mmo
@@ -784,6 +785,9 @@ namespace mmo
 
 	private:
 		const proto::GossipMenuEntry* GetActiveGossipMenuFromNpc(const GameCreatureS& npc) const;
+
+		/// Gets the script manager of the player's world instance, or nullptr if there is none.
+		LuaScriptMgr* GetScriptMgr() const;
 
 		void HandleGossipAction(GameCreatureS& unit, uint32 menuId, const proto::GossipMenuOption& action);
 

@@ -259,6 +259,8 @@ namespace mmo
 			Key_NumPad9      = 0x69,
 			Key_Multiply     = 0x6A,
 			Key_Add          = 0x6B,
+			Key_OemPlus      = 0xBB,
+			Key_OemMinus     = 0xBD,
 			Key_Subtract     = 0x6D,
 			Key_Divide       = 0x6F,
 			Key_F1           = 0x70,
@@ -290,6 +292,8 @@ namespace mmo
 			case Key_Escape:      return "ESCAPE";
 			case Key_Backspace:   return "BACKSPACE";
 			case Key_Tab:         return "TAB";
+			case Key_OemPlus:     return "PLUS";
+			case Key_OemMinus:    return "MINUS";
 			case Key_Add:         return "ADD";
 			case Key_Subtract:    return "SUBTRACT";
 			case Key_Multiply:    return "MULTIPLY";

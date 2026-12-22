@@ -11,6 +11,9 @@
 #include "base/utilities.h"
 #include "binary_io/vector_sink.h"
 #include "proto_data/project.h"
+#include "proto_data/trigger_helper.h"
+#include "game_server/world/universe.h"
+#include "game_server/world/world_instance.h"
 
 namespace mmo
 {
@@ -228,6 +231,8 @@ namespace mmo
 					}
 				}
 			}
+
+			RaiseRemovedTrigger();
 		}
 
 		for(const auto& aura : m_auras)
@@ -294,6 +299,35 @@ namespace mmo
 		{
 			RemoveSelf();
 		}
+	}
+
+	void AuraContainer::RaiseRemovedTrigger() const
+	{
+		// Passive auras are suspended and resumed (weapon requirements), which is not a removal.
+		// Without a world instance the owner is being torn down.
+		if (!m_owner.GetWorldInstance() || (m_spell.attributes(0) & spell_attributes::Passive) != 0)
+		{
+			return;
+		}
+
+		// Raised on the next tick: auras are removed while the owner's aura list is being changed,
+		// and a trigger action may apply or remove auras itself.
+		const std::weak_ptr<GameObjectS> weakOwner = m_owner.weak_from_this();
+		m_owner.GetWorldInstance()->GetUniverse().Post([weakOwner, spellId = m_spell.id()]()
+			{
+				const auto owner = weakOwner.lock();
+				if (!owner || !owner->GetWorldInstance())
+				{
+					return;
+				}
+
+				// An aura that was only refreshed is still there.
+				auto& unit = owner->AsUnit();
+				if (!unit.HasAuraSpell(spellId))
+				{
+					unit.RaiseTrigger(trigger_event::OnSpellAuraRemoved, { spellId }, nullptr);
+				}
+			});
 	}
 
 	void AuraContainer::RemoveSelf()
