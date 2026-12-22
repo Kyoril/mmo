@@ -7,6 +7,7 @@ Guards the "first ten minutes" data (2026-11-18):
 * Quest 8's Injured Guards lie north-east of Haven, where the quest sends the player.
 * The opening quests carry an objective area for the minimap and world map, and every area sits on its
   objective.
+* Humans and Elves start at the same place, so a quest limited by race is open to both.
 * The standalone starter quests point to the next quest giver, and the first quest givers greet the
   player with their own lines.
 
@@ -37,6 +38,8 @@ FOREST_BOAR_RESPAWN_MS = 60000
 OPENING_QUESTS_WITH_AREAS = (1, 2, 5, 6, 9, 10, 24, 26)
 GENERIC_GREETING = "Greetings, $N!"
 DE = 1
+# Race masks count from race id 1; id 0 (Human) wraps around to the top bit (src/shared/game/id_mask.h).
+HUMAN_AND_ELF = 0x80000004
 
 
 def _segment_distance(p, a, b):
@@ -63,8 +66,17 @@ class FirstTenMinutesDataTest(unittest.TestCase):
 
         cls.units = {e.id: e for e in load("units", "Units", "units").entry}
         cls.quests = {e.id: e for e in load("quests", "Quests", "quests").entry}
+        cls.races = {e.id: e for e in load("races", "Races", "races").entry}
         cls.gossip = {e.id: e for e in load("gossip_menus", "GossipMenus", "gossip_menus").entry}
         cls.map0 = next(m for m in load("maps", "Maps", "maps").entry if m.id == 0)
+
+    def test_enabled_races_share_the_opening_quests(self):
+        # Elves start next to Haldor like Humans do, but every quest there was limited to Humans.
+        self.assertEqual({0, 3}, {i for i, race in self.races.items() if not race.disabled},
+                         "a new playable race needs a decision about these quests")
+        limited = {i: hex(q.requiredraces) for i, q in self.quests.items()
+                   if q.requiredraces and q.requiredraces != HUMAN_AND_ELF}
+        self.assertEqual({}, limited, f"{len(limited)} quests refuse one of the playable races")
 
     def spawns_of(self, unit_id):
         return [s for s in self.map0.unitspawns
