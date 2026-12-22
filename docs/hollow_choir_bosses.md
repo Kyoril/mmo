@@ -3,8 +3,8 @@
 Status: **spells ready for manual testing** (2026-10-08, `feature/hollow-choir-bosses`).
 
 The first roster (Sevrin Wax, Ossuar, Choirmistress Vell) is retired: their spawns are gone from
-map 1 and their triggers 29-50 are deleted. The unit rows 81-85 remain because quests 58-61 still
-name them as kill objectives; re-pointing those quests is open work (see the end).
+map 1 and their triggers 29-50 are deleted. The unit rows 81-85 remain, but nothing refers to them any
+more: the quest line at Edwin Ashcombe names Oswin, Mereth and Veyr (`docs/world/bible.md`, section 3.9).
 
 Order of work, as agreed with the user:
 
@@ -294,8 +294,5 @@ map's instance triggers. Loot: see [loot_design.md](loot_design.md).
   and is hidden once gone (`GameWorldObjectC::ApplyDoorDissolve`); colours, opacity and pulse
   are material parameters, so variants belong in an .hmi. The sketch wants the singing to stop
   audibly and the altar light to change when G2 opens; neither has a hook yet.
-- Re-point quests 58-61 (kill objectives on 81, 84, 85) at the new bosses.
 - Mourning Cantors log "validation failed" for Dirge of the Hollow Choir (242) when a pillar
   blocks their line of sight; the creature AI does not check line of sight before choosing a spell.
-- Update `docs/world/bible.md` section 3.9 and the named-characters table once the user confirms
-  the new roster's lore.
