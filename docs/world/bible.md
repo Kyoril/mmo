@@ -191,11 +191,11 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
 - **The bell:** it lost its rope, and still counted the guards at Oakenshire's gate and one more (q122). In the evening, from 20:00 to midnight, it strikes a minute late and once too often: nine strokes at eight o'clock (triggers 222–226, heard within 230 m of the tower). When Edwin is told that Veyr is silent, it strikes once: "That was for him." (trigger 227) [C]
 - **The quests**, all given and ended by Edwin unless noted: [C]
   - Two ways in: Gatewarden Elias Rook (q122, level 9) or Chaplain Osric Dawnmere after the barrow king (q133, level 10).
-  - Alone at level 9: the three registers in the cloister (q123); then eight Oathbound Remains, who all stand facing the door (q125), and four grave lamps (q126).
-  - With a group at level 10, after q123: Oswin (q124), Mereth (q134) and Veyr (q59), to be taken together for one run. q59 offers the Choirbinder's Sash, the Choirbinder's Bracers or the Sexton's Gloves.
-  - After q59: the message to Osric (q127) and the dailies q60, q61 and q62.
+  - Alone at level 9: the three registers in the cloister (q123); then eight Oathbound Remains, who turn to face the door (q125), and four grave lamps (q126).
+  - With a group at level 10, after q123: Oswin (q124), Mereth (q134) and Veyr (q59), to be taken together for one run. q59 offers the Choirbinder's Sash, the Reliquary Bracers or the Sexton's Gloves.
+  - After q59: the dailies q60, q61 and q62. Whoever brought the tune from Osric (q133) also takes his sheet back to him (q127).
   - q57 and q58 have no giver any more. Whoever still carries them hands them in to Osric.
-- **The grounds:** Oathbound Remains, Abbey Sentinels and an Ashen Chorister walk the reed pools, the switchback and the lawns around the church (level 9–10; the Sentinels are elites and stand away from the registers and the lamps). [C]
+- **The grounds:** Oathbound Remains, two Abbey Sentinels and an Ashen Chorister keep the reed pools, the switchback and the lawns around the church. A few of the Remains walk a round, the others stand and look at the door (level 9–10; the Sentinels are elites and stand away from the registers and the lamps). [C]
 - The ruined bell tower overlooks a path north-west of Oakenshire. [E] The path leaves the Old King's Road at (59, 498), runs between the reed pools and climbs a switchback to the west arch. The pin (`dungeon_entrance`) stays at (103, 346) on the plateau edge. The portal lies across the court at (140, 345). [C]
 - The name fits an abbey: a choir is the part of an abbey church where the monks sang. [?]
 - The stair lies beneath the abbey's broken choir. [C]

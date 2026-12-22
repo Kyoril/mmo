@@ -36,8 +36,8 @@ REGISTERS = (48, 49, 50)
 LAMPS = {52: (56.0, 370.5), 53: (93.0, 368.0), 54: (126.2, 329.0), 55: (147.5, 359.5)}
 LANTERN, LANTERN_LIT = 15, 10
 SENTINEL_SPOTS = [(163.5, 380.0), (190.0, 361.0)]
-NEW_REMAINS = [(50.0, 361.0), (68.0, 352.0), (80.0, 368.0), (122.5, 365.0), (139.5, 332.5), (154.0, 331.2),
-	(169.0, 362.0), (47.0, 377.0)]
+NEW_REMAINS = [(50.0, 361.0), (177.0, 306.0), (80.0, 368.0), (122.5, 365.0), (139.5, 332.5), (154.0, 331.2),
+	(169.0, 362.0), (78.0, 348.0)]
 # A level 9 character has to work at registers and lamps without an elite noticing (20 m + 1 m per level above).
 ELITE_DISTANCE = 25.0
 
@@ -51,7 +51,8 @@ QUESTS = {
 	124: ({EDWIN}, {EDWIN}, 10, 123, 950, 720, [("creature", OSWIN, 1)]),
 	134: ({EDWIN}, {EDWIN}, 10, 123, 1000, 1000, [("creature", MERETH, 1)]),
 	59: ({EDWIN}, {EDWIN}, 10, 123, 1500, 3000, [("creature", VEYR, 1)]),
-	127: ({EDWIN}, {OSRIC}, 10, 59, 230, 100, []),
+	# Also needs 59, see test_message_to_osric_needs_the_tune.
+	127: ({EDWIN}, {OSRIC}, 10, 133, 230, 100, []),
 	60: ({EDWIN}, {EDWIN}, 10, 59, 0, 2500, [("creature", VEYR, 1)]),
 	61: ({EDWIN}, {EDWIN}, 10, 59, 0, 1800, [("creature", OSWIN, 1), ("creature", MERETH, 1)]),
 	62: ({EDWIN}, {EDWIN}, 10, 59, 0, 1200, [("creature", GRAVEWARDEN, 8)]),
@@ -62,8 +63,9 @@ QUESTS = {
 # The abbey bell: sound 263 in the west front's tower. Every evening it strikes a minute late and once too often.
 LATE_BELLS = {222: 20, 223: 21, 224: 22, 225: 23, 226: 24}
 ONCE_FOR_VEYR = 227
+ONLY_ONE_INSTANCE = 4
 ON_HOUR, ON_QUEST_REWARD = 27, 28
-SAY, DELAY, PLAY_SOUND = 1, 7, 38
+SAY, DELAY, SET_STAND_STATE, PLAY_SOUND = 1, 7, 12, 38
 TARGET_NONE, TARGET_OWNER = 0, 1
 
 
@@ -120,6 +122,7 @@ class HollowChoirDataTest(unittest.TestCase):
 		cls.maps = catalog("maps_pb2", "Maps", "maps.data")
 		cls.quests = catalog("quests_pb2", "Quests", "quests.data")
 		cls.triggers = catalog("triggers_pb2", "Triggers", "triggers.data")
+		cls.displays = catalog("item_display_pb2", "ItemDisplayData", "item_displays.data")
 
 	def test_wiring(self):
 		for quest_id, (givers, enders, minlevel, prev, xp, copper, objectives) in QUESTS.items():
@@ -145,8 +148,10 @@ class HollowChoirDataTest(unittest.TestCase):
 	def test_osric_keeps_only_his_own_quests(self):
 		self.assertEqual([49, 50, 53, 94, 133], sorted(self.units[OSRIC].quests))
 
-	def test_message_to_osric_follows_the_cantor(self):
+	def test_message_to_osric_needs_the_tune(self):
+		"""127 takes Osric's sheet back to him: only for who brought it (133), once the Cantor is silent (59)."""
 		self.assertEqual(127, self.quests[59].nextchainquestid)
+		self.assertEqual([59], [quest.id for quest in self.quests.values() if quest.nextquestid == 127])
 
 	def test_choice(self):
 		self.assertEqual([SASH, BRACERS, GLOVES], [entry.itemid for entry in self.quests[59].rewarditemschoice])
@@ -159,6 +164,34 @@ class HollowChoirDataTest(unittest.TestCase):
 		self.assertTrue(all(text(gloves.name_loc, locale) for locale in LOCALES))
 		shared = [item.name for item in self.items.values() if item.displayid == gloves.displayid and item.id != GLOVES]
 		self.assertEqual([], shared, "the gloves have a look of their own")
+
+		def skins(display_id):
+			return {layer.material for variant in self.displays[display_id].variants for layer in variant.material_layers}
+
+		worn = {item.name: skins(item.displayid) for item in self.items.values()
+			if item.id != GLOVES and item.displayid in self.displays}
+		own = skins(gloves.displayid)
+		self.assertTrue(own)
+		self.assertEqual([], [name for name, materials in worn.items() if materials & own], "worn by another item")
+
+	def test_dungeon_names_are_translated(self):
+		"""The quests name them in the player's language, so the creatures have to answer to it."""
+		for unit_id in range(86, 96):
+			unit = self.units[unit_id]
+			with self.subTest(unit=unit.name):
+				self.assertTrue(all(text(unit.name_loc, locale) for locale in LOCALES))
+				self.assertEqual(unit.name, text(unit.name_loc, LOCALE_EN))
+				if unit.subname:
+					self.assertTrue(all(text(unit.subname_loc, locale) for locale in LOCALES))
+		for unit_id, name in ((OSWIN, "Bruder Oswin"), (MERETH, "Schwester Mereth"), (VEYR, "Kantor Veyr")):
+			self.assertEqual(name, text(self.units[unit_id].name_loc, LOCALE_DE))
+
+	def test_texts_agree_with_the_world(self):
+		self.assertIn("Grabredner", text(self.quests[133].detailstext_loc, LOCALE_DE), "as in quests 52 and 53")
+		# The gate lies south of the abbey, so only a north wind carries the weeping there.
+		wind = [text(self.quests[134].requestitemstext_loc, locale) for locale in LOCALES]
+		for word, value in zip(("Nordwind", "north wind", "vent du nord", "северном ветре"), wind):
+			self.assertIn(word, value)
 
 	def test_texts(self):
 		for quest_id in REWRITTEN:
@@ -218,10 +251,17 @@ class HollowChoirDataTest(unittest.TestCase):
 				self.assertLess(distances[0], 1.5)
 				self.assertGreaterEqual(distances[1], 12.0)
 
-	def test_new_remains_face_the_door(self):
+	def test_a_lamp_is_watched_by_one_at_most(self):
+		for lamp, spot in LAMPS.items():
+			with self.subTest(lamp=lamp):
+				near = [spawn.name for spawn in self.spawns(REMAINS) if math.dist(spot, ground(spawn)) < 15.0]
+				self.assertLessEqual(len(near), 1, near)
+
+	def test_standing_remains_face_the_door(self):
 		"""Edwin says so in q125."""
-		for spot in NEW_REMAINS:
-			spawn = min(self.spawns(REMAINS), key=lambda s: math.dist(spot, ground(s)))
+		standing = [spawn for spawn in self.spawns(REMAINS) if not spawn.waypoints]
+		self.assertEqual(12, len(standing))
+		for spawn in standing:
 			with self.subTest(spawn=spawn.name):
 				to_door = math.atan2(-(PORTAL[1] - spawn.positionz), PORTAL[0] - spawn.positionx)
 				self.assertAlmostEqual(0.0, math.remainder(spawn.rotation - to_door, math.tau), delta=0.1)
@@ -243,8 +283,11 @@ class HollowChoirDataTest(unittest.TestCase):
 		self.assertEqual([ONCE_FOR_VEYR], list(self.units[EDWIN].triggers))
 		trigger = self.triggers[ONCE_FOR_VEYR]
 		self.assertEqual([(ON_QUEST_REWARD, [59])], [(event.type, list(event.data)) for event in trigger.newevents])
-		self.assertEqual([(DELAY, TARGET_NONE, [2000]), bell(1), (DELAY, TARGET_NONE, [4000]), (SAY, TARGET_OWNER, [])],
-			self.actions(trigger))
+		# A group turns in together, but the bell strikes once: the trigger keeps running for a minute and does not
+		# start a second time meanwhile. The last action only ends the wait, a trailing delay would be skipped.
+		self.assertTrue(trigger.flags & ONLY_ONE_INSTANCE)
+		self.assertEqual([(DELAY, TARGET_NONE, [2000]), bell(1), (DELAY, TARGET_NONE, [4000]), (SAY, TARGET_OWNER, []),
+			(DELAY, TARGET_NONE, [60000]), (SET_STAND_STATE, TARGET_OWNER, [0])], self.actions(trigger))
 		say = trigger.actions[3]
 		self.assertEqual(["Once. That was for him."], list(say.texts))
 		self.assertEqual(say.texts[0], text(say.texts_loc, LOCALE_EN))

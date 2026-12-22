@@ -3,7 +3,10 @@
 --
 -- The dungeon part of the Hollow Choir quest line, given and ended by Edwin Ashcombe at the abbey ruin:
 -- 123 opens 124 "Brother Oswin", 134 "Sister Mereth" and 59 "Silence the Cantor", which are taken together for
--- one run through the crypt. 59 opens the message to Osric (127) and the dailies 60 to 62.
+-- one run through the crypt. 59 opens the dailies 60 to 62.
+--
+-- Osric's sheet with the tune makes a small line of its own: 53 opens 133, which brings the sheet to Edwin, and 127
+-- takes it back. 127 needs both 133 and 59, so a character who came through Gatewarden Rook is not offered it.
 --
 -- This is what actually points a capped character at the dungeon, so it needs to be more than a proto
 -- round-trip: the prerequisites come from prevquestid back-links, the objectives name creatures that only
@@ -19,6 +22,7 @@ local me = Me()
 local EDWIN, OSRIC = 221, 64
 local REMAINS, SENTINEL, CHORISTER = 222, 223, 224
 local GRAVEWARDEN, OSWIN, MERETH, VEYR = 92, 86, 87, 88
+local MORTHAS = 61
 local SASH, BRACERS, GLOVES = 153, 154, 277
 local BELL_SOUND, OPEN = 263, 39
 
@@ -168,11 +172,40 @@ Assert(SoundCount(BELL_SOUND) == 1, "the bell should strike once for Veyr, heard
 Log("Edwin and the bell answered")
 GM.ResetTimeOfDay(1)
 
--- === 127 goes to Osric, the dailies are open now ===
-Accept(edwin, 127)
+-- === The dailies are open now ===
 Accept(edwin, 60)
+Accept(edwin, 61)
+-- This character came without Osric's sheet, so there is nothing to take back yet.
+Accept(edwin, 127)
 KillFor(VEYR, 1, "Cantor Veyr")
-HandIn(AtEdwin(), 60, 2500)
+KillFor(OSWIN, 1, "Brother Oswin")
+KillFor(MERETH, 1, "Sister Mereth")
+edwin = AtEdwin()
+HandIn(edwin, 60, 2500)
+HandIn(edwin, 61, 1800)
+local osric = AtOsric()
+local beforeMessage = GetMoney()
+TurnInQuestAt(osric, 127, 0)
+Sleep(4000)
+Assert(GetMoney() == beforeMessage, "127 must not be offered to a character who never brought the tune (133)")
+Log("Message 127 refused without the tune")
+
+-- === The tune: 53 opens 133 at Osric, Edwin takes the sheet and sends it back with 127 ===
+-- 49 and 50 only stand before 53, their own way through the barrows is covered by quest_path_1_to_10.lua.
+for _, step in ipairs({ { 49, 58, "Barrowfield dead" }, { 50, 59, "Bones That Walk" } }) do
+	GM.AcceptQuest(step[1])
+	KillFor(step[2], 10, step[3])
+	GM.TurnInQuest(step[1], 0)
+	Sleep(800)
+end
+GM.AcceptQuest(53)
+KillFor(MORTHAS, 1, "Barrow-King Morthas")
+osric = AtOsric()
+HandIn(osric, 53, 500)
+Accept(osric, 133)
+edwin = AtEdwin()
+HandIn(edwin, 133, 60)
+Accept(edwin, 127)
 HandIn(AtOsric(), 127, 100)
 
 -- === A character who still carries 57 and 58 finishes them at Osric ===

@@ -115,7 +115,7 @@ Solo-Aufträge sperren die Gruppenaufträge nicht, damit niemand seine Gruppe wa
 | 124 | unverändert | Edwin | Oswin (86) | 10, 123 | 950, 720 |
 | 134 neu | Die Klage unter dem Kreuzgang / The Lament Beneath the Cloister | Edwin | Mereth (87) | 10, 123 | 1000, 1000 |
 | 59 | Bringt den Kantor zum Schweigen / Silence the Cantor | Edwin | Veyr (88) | 10, 123 | 1500, 3000, Auswahl |
-| 127 neu | Nachricht ans Hügelgräberfeld / Word to the Barrowfront | Edwin → Osric | hingehen | 10, 59 | 230, 100 |
+| 127 neu | Nachricht ans Hügelgräberfeld / Word to the Barrowfront | Edwin → Osric | hingehen | 10, 133 und 59 | 230, 100 |
 | 57, 58 | auslaufend | niemand mehr → Osric | unverändert | – | wie bisher |
 | 60, 61, 62 | täglich, Titel unverändert | Edwin | wie bisher | 10, 59 | wie bisher |
 
@@ -126,6 +126,8 @@ Solo-Aufträge sperren die Gruppenaufträge nicht, damit niemand seine Gruppe wa
 - **`suggestedplayers` 5** für 124, 134, 59 und die drei Dailies.
 - **Osric** behält q49, q50, q53, q94, gibt q133 und beendet q127, dazu q57 und q58 für alle, die sie noch im Buch haben.
 - **Keine Verkettung 133 → 122 oder umgekehrt.** Wer beide Hinweise hat, gibt beide bei Edwin ab.
+- **q127 braucht q133 und q59** (geändert nach der Prüfung am 22.12.): Die Nachricht bringt Osrics Blatt zurück.
+  Wer über Rook kam, hatte es nie. Umsetzung: `prevquestid` 133 und `nextquestid` 127 an q59.
 
 ### Folgen für laufende Charaktere
 
@@ -145,7 +147,7 @@ Englisch ist die Grundfassung und wird mit demselben Inhalt geschrieben, Franzö
 bei der Umsetzung. N = Name des Spielers (`$N`).
 
 **133** – *Auftrag:* „Morthas ist gefallen, doch das Geflüster hat nur die Richtung gewechselt. Es kommt
-jetzt aus dem Osten, von der alten Abtei über Oakenshires Westtor. // Die Grabsprecher summten immer
+jetzt aus dem Osten, von der alten Abtei über Oakenshires Westtor. // Die Grabredner summten immer
 dieselbe Weise. Ich habe sie aufgeschrieben, so gut ich konnte. Bringt sie Edwin Ashcombe, dem Küster.
 Er steht noch immer am Torbogen.“ *Ziel:* „Sprecht mit Edwin Ashcombe am Torbogen der Abteiruine nördlich
 von Oakenshires Westtor.“ *Zwischentext:* „Ihr summt da etwas. Lasst das.“ *Abgabe:* „Das ist eine von
@@ -171,7 +173,7 @@ zwanzig Jahren tun sollen.“
 gehöre dazu. Es gehörte nicht dazu. Sie konnte nur nicht anders. // Jetzt weint sie um Leute, die noch
 leben. Geht unter den Kreuzgang und sagt ihr, es ist genug.“ *Ziel:* „Besiegt Schwester Mereth mit einer
 Gruppe im Hohlen Chor und kehrt zu Edwin Ashcombe vor der Abtei zurück.“ *Zwischentext:* „Man hört sie bis
-hierher. Bei Westwind sogar am Tor.“ *Abgabe:* „Es ist still unter dem Kreuzgang. // Sie bekommt den Platz
+hierher. Bei Nordwind sogar am Tor.“ *Abgabe:* „Es ist still unter dem Kreuzgang. // Sie bekommt den Platz
 an der Mauer. Da ist es nachmittags warm.“
 
 **59** – *Auftrag:* „Oswin schreibt die Namen auf, Mereth beklagt sie. Gesungen werden sie von Veyr. Er
@@ -330,6 +332,7 @@ es vor den Mönchen jemanden gab.
 
 - **Oathbound Remains (222):** von 6 auf 14 Spawns, damit q125 ohne langes Warten geht. Verteilung: zwei
   an den Tümpeln, zwei an der Kehre, vier auf dem Nordrasen, sechs auf Ostrasen und im Kirchenschiff.
+  Höchstens einer steht näher als 15 m an einer Grablampe; wer nicht patrouilliert, sieht zur Tür.
   Abstand zu Edwin mindestens 25 m, keiner auf dem Wegstück direkt vor dem Bogen.
 - **Abbey Sentinel (223, Elite):** einer steht bei (126, 345), etwa 4 m neben dem Totenbuch der Wache (50)
   und 10 m neben dem nördlichen (48). [G] q123 ist als Soloquest gedacht, das Entzünden oder Aufheben
