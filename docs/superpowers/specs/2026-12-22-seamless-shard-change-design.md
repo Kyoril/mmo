@@ -33,13 +33,16 @@ As long as that is so, production can only run one shard per map.
 ## Today
 
 - The old node removes the character, and only then does the realm look for a place. The client has shown the loading screen and
-  removed every object, the own character included. If the new node refuses, the player ends in character selection.
-- Buffs, cooldowns, inventory, quests and the persistent pet already come along. Temporary summons do not.
+  removed every object, the own character included. If a second node refuses too, or the entry fails later, the player
+  ends in character selection.
+- Buffs, cooldowns, inventory, quests and the persistent pet already come along. Temporary summons do not. Sitting ends, and with it
+  the buffs that need it (resting, food, drink). Vigor is full again after every change.
 - The node decides when a character may go: alive, not in combat, trading, looting, in a cutscene, sending mail or
-  talking to an NPC. Casting, jumping, falling and gliding are not considered.
+  talking to an NPC. Casting, jumping, falling and gliding are not considered, nor is taking something out of a mail. The realm
+  removes that from the mail first, and if the character has left its node by then, it is lost.
 - The place in the target shard is already held while the character waits to go.
-- On every arrival the realm sends the message of the day and the shutdown notice again, tells friends and guild that the
-  player came online, and joins the chat channels again.
+- Message of the day, shutdown notice, online messages and joining chat channels already happen at login only.
+- The brake against repeated changes counts when a place is assigned, so a change that fails afterwards counts too.
 - Every node numbers its creatures and objects from 1, so the same id means different things on two nodes.
   Items get new ids on every arrival. Only the ids of players and persistent pets are the same everywhere.
 
@@ -61,7 +64,7 @@ As long as that is so, production can only run one shard per map.
 2. The realm **reserves** the character at the target node: character id, shard, GM level and a ticket as in project 2. The
    target node does not own the character and has no data of it.
 3. The realm sends the client `PrepareNode` with address and ticket. The client opens a second connection and proves itself
-   there, while it plays on over the first. Except for keepalives, both sides ignore everything on the waiting connection.
+   there, while it plays on over the first. Until the switch only keepalives are sent on the waiting connection.
 4. The target node reports to the realm that the client is there. The realm tells the old node to hand over.
 
 **Switching.**
@@ -71,17 +74,26 @@ As long as that is so, production can only run one shard per map.
 6. The realm gives the character to the target node, which now owns it and puts it into the world on the waiting connection.
 7. The client receives its own character, exchanges the surroundings, and reports its current position and movement.
 
+The two connections have no common order, so the first packet of the target node other than a keepalive may overtake `SwitchNode`. It
+then counts as the switch: the client closes the old connection and discards what still arrives there. If the old connection breaks
+while a waiting one exists, the client reports it as in project 2 but keeps the waiting one until the realm decides. The realm
+ignores the report if the handover has already happened.
+
 The final state goes from node to realm to node in memory. The change must not wait for the database, but what the old node sent
 is still saved as today.
 
+**What comes along** is everything that is saved today, and in addition what only matters here: sitting or kneeling together with the
+buffs that need it, Vigor, and the movement state. After the change the character must be exactly as before.
+
 The realm uses this way if source and target are shards of the same map, the position does not change, and both nodes are
-direct. That covers group moves and the GM command `shardgoto`; for the latter the conditions below do not count. In all other
-cases, today's change with the loading screen remains. It works the same if both shards are on one node.
+direct. That covers group moves and the GM command `shardgoto`. A game master does not wait: if the character may not go at the moment of the
+command, `shardgoto` shows the loading screen as today. In all other cases today's change with the loading screen remains. It works the same if both shards are on one node.
 
 ### When the character may go
 
-Today's conditions, and in addition: not casting or channeling, not jumping, falling or gliding, and no NPC is following the
-player on an escort. Until then the change waits. Walking, swimming, sitting and auto-run are no obstacle.
+Today's conditions, and in addition: not casting or channeling, not jumping, falling or gliding, no NPC is following the
+player on an escort, no answer about a mail is pending, and no temporary summon with a limited duration is out. Until then the change
+waits. Temporary summons without a time limit do not hold it up and vanish, as today. Walking, swimming, sitting and auto-run are no obstacle.
 
 ### Reservation
 
@@ -96,8 +108,8 @@ player on an escort. Until then the change waits. Walking, swimming, sitting and
 
 ## What the client does
 
-**Between `SwitchNode` and the arrival** the world stays as it is. The own character obeys the player as usual; other
-units finish the movement they are in. What the realm sends is held back, as when entering a node. Everything else the
+**Between `SwitchNode` and the arrival** the world stays as it is. The own character walks, turns and swims as the player wants, but it cannot jump or open the
+glider. Other units finish the movement they are in. What the realm sends is held back, as when entering a node. Everything else the
 player does in this moment and that needs the node is dropped, and requests that were not answered count as failed, so that no
 button or item stays locked.
 
@@ -119,13 +131,17 @@ There is no message to the player. Existing notices, such as the one that the gr
 
 **Position.** The character walks on while no server is watching. The new node accepts the first reported position if it is no
 farther from the handed-over one than the character could have moved in the time since then, with the usual tolerance. Otherwise it
-sets the character back to the handed-over position.
+sets the character back to the handed-over position. The character may arrive walking, swimming or, if it stepped off an edge, falling; the
+fall then counts from the handed-over height.
 
-## What the realm must not repeat
+## What the realm does on arrival
 
-For a seamless change the realm sends no message of the day and no shutdown notice, does not tell friends or guild
-anything, and leaves the chat channels alone. The character counts as in the game all the time. What depends on the node
-is sent again: subsystem status, GM flags, and the group for the party frames.
+The same as for any change of map today: subsystem status, GM flags, the group with its loot rules, notices about the group's world, and
+game masters who follow the character come along (their own change follows the rules above). The character counts as in the game all
+the time, so friends, guild and chat channels notice nothing.
+
+Whatever the realm wants to tell the node about the character between the handover and the arrival is kept and delivered in order after
+the arrival. Nothing may be dropped because no node has the character at that moment.
 
 ## When something fails
 
@@ -135,6 +151,9 @@ is sent again: subsystem status, GM flags, and the group for the party frames.
 | Waiting connection breaks before the switch | The same. |
 | Old connection breaks before the switch | As in project 2: character selection. The reservation is cancelled. |
 | Old node dies before the switch | As in project 2: character selection. |
+| Old node dies after `SwitchNode`, before its final state has reached the realm | Character selection, with the last saved state. The same happens today if a node dies during a map change. The final state and `SwitchNode` are sent directly after one another, so the window is tiny. |
+| Logout, kick or lost connection after the switch | The change is completed on the servers, then the character is removed from the target node and saved. |
+| Leaving the group after the switch | Nothing. Leaving a group moves nobody. |
 | Target node refuses or dies after the switch, before the arrival | The realm assigns a place again as for a map change, with the loading screen. Only if there is none does the player return to character selection. |
 | Waiting connection breaks after the switch, before the arrival | The node returns the character unchanged, then as in the line above. |
 | No arrival within 2 seconds after `SwitchNode` | The client shows the loading screen until the character arrives or another line applies. |
@@ -146,9 +165,10 @@ target node has taken over.
 ## Protection
 
 - The ticket rules and limits of project 2 apply to the waiting connection. It may send nothing but keepalives before the
-  character arrives; anything else closes it.
+  character arrives; anything else from the client closes it.
 - Only the realm can start a change. `PrepareNode` and `SwitchNode` are packets to the client, and no client packet triggers them.
-- The existing brake against repeated changes (3 in 30 minutes) stays. It counts completed changes, not attempts.
+- The existing brake against repeated changes (3 in 30 minutes) stays, but counts a change on arrival instead of on assignment, so
+  attempts that failed no longer count.
 
 ## Switching it off
 
@@ -169,10 +189,10 @@ Measured in E2E and with the real client, two nodes, 50 ms artificial delay on e
 ## Tests
 
 - Unit: the conditions for going, the steps of the change on the realm with every line of the failure table, reservation (expired,
-  replaced, cancelled, wrong ticket, packets before arrival), the position check, the client's waiting connection over a real local
+  replaced, cancelled, wrong ticket, packets before arrival), arrival before `SwitchNode`, the position check, the client's waiting connection over a real local
   socket, taking over the own character, and which units are exchanged without a fade.
-- E2E with two nodes: joining a group while walking; items, money, quests, buffs, cooldowns and pet are the same before and
-  after; a fight that begins during preparation delays the change; target unreachable; target lost before and after the
+- E2E with two nodes: joining a group while walking; items, money, quests, buffs, cooldowns, pet, Vigor and sitting are the same before
+  and after; taking a mail right before the change; a fight that begins during preparation delays the change; target unreachable; target lost before and after the
   switch; logout, disconnect and leaving the group in every phase; two members changing at the same moment; both shards on one node;
   a proxied node, which must show the loading screen.
 - The suite of project 2 with an artificial delay on either connection includes the new scenarios.
