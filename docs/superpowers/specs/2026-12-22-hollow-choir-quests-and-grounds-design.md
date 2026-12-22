@@ -1,6 +1,6 @@
 # Hollow Choir: Questreihe, Abteigelände und das vierte Buch
 
-Stand 2026-12-22, einmal gegengelesen und korrigiert. Entwurf, noch nicht freigegeben. Branch `feature/hollow-choir-quests`.
+Stand 2026-12-22, einmal gegengelesen und korrigiert. Vom Nutzer am 2026-12-22 freigegeben. Branch `feature/hollow-choir-quests`.
 
 Kennzeichnung: **[N]** = vom Nutzer so gesagt, **[V]** = mein Vorschlag, **[G]** = in den Daten oder
 im Editor gemessen.
