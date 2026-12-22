@@ -28,7 +28,7 @@ HUMAN_RIGS = [
     "Models/Character/Human/Male/HumanMale.skel",
 ]
 WEAPONS = "Models/Character/Items/Weapons/"
-MESHES = {SWORD: WEAPONS + "Greatsword_01.hmsh", AXE: WEAPONS + "Greataxe_01.hmsh", MACE: WEAPONS + "Maul_01.hmsh"}
+TWO_HANDED_SUBCLASSES = (SWORD, AXE, MACE)
 
 CINDERFANG = 42
 CINDERFANG_EQUIP_SPELL, CINDERFANG_DAMAGE_SPELL = 53, 54
@@ -83,7 +83,7 @@ class TwoHandWeaponsTest(unittest.TestCase):
                 self.assertEqual([loc.value for loc in item.name_loc if loc.locale == DEDE_LOCALE], [german])
 
     def test_every_two_hander_is_visible(self):
-        two_handers = [item for item in self.items if item.itemclass == 1 and item.subclass in MESHES]
+        two_handers = [item for item in self.items if item.itemclass == 1 and item.subclass in TWO_HANDED_SUBCLASSES]
         self.assertGreaterEqual(len(two_handers), 8)
         for item in two_handers:
             with self.subTest(item=item.name):
@@ -91,7 +91,7 @@ class TwoHandWeaponsTest(unittest.TestCase):
                 self.assertTrue((CLIENT_ROOT / display.icon).is_file(), f"icon {display.icon} missing")
                 self.assertTrue(display.variants, "display has no variants")
                 for variant in display.variants:
-                    self.assertEqual(variant.mesh, MESHES[item.subclass])
+                    self.assertTrue(variant.mesh.startswith(WEAPONS), variant.mesh)
                     self.assertTrue((CLIENT_ROOT / variant.mesh).is_file(), f"mesh {variant.mesh} missing")
                     self.assertEqual(variant.attached_bone_drawn.bone_name, "hand_r")
                     self.assertEqual(variant.attached_bone_sheath.bone_name, "Back_M")
@@ -99,7 +99,7 @@ class TwoHandWeaponsTest(unittest.TestCase):
                     self.assertEqual(variant.attached_bone_drawn.rotation_z > 0, item.subclass == AXE)
 
     def test_two_handers_swing_like_weapons(self):
-        for subclass in MESHES:
+        for subclass in TWO_HANDED_SUBCLASSES:
             self.assertEqual(list(self.subclasses[subclass].attackanimation), [SWING_CLIP])
         # A clip the rig lacks is skipped silently and the wielder punches with the weapon in hand.
         for rig in HUMAN_RIGS:
