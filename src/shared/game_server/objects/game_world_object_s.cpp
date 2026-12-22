@@ -227,6 +227,7 @@ namespace mmo
 		// plus the per-spawn override).
 		player.OnQuestObjectUseCredit(GetGuid(), m_entry.id());
 		RaiseTrigger(trigger_event::OnInteraction, &player);
+		player.worldObjectUsed(*this);
 
 		// Quest objects are consumed by their use — despawn so one spawn cannot be spammed for
 		// repeated credit; the spawner's respawn delay brings it back.

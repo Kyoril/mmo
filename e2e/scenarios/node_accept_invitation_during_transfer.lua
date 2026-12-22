@@ -5,7 +5,7 @@
 -- The player accepts an invitation in the middle of a map change, while no world node has the character. The
 -- realm has to survive that, and the player is a member of the group in the new world.
 
-local COMPANION = "Crowda"
+local COMPANION = "Crowdnaia"
 
 GM.Godmode(true)
 Assert(WaitUntil(function() return FindUnitByName(COMPANION) ~= nil end, 60000, "the companion"), "the companion should be there")

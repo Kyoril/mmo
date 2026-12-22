@@ -774,6 +774,19 @@ namespace mmo
 	{
 		ASSERT(!m_updating);
 
+		// Raised while the creature is still fully in the world, so that trigger actions work as usual.
+		const auto keepAlive = remove.weak_from_this().lock();
+		if (keepAlive && remove.GetTypeId() == ObjectTypeId::Unit && m_objectsByGuid.contains(remove.GetGuid()))
+		{
+			static_cast<GameCreatureS&>(remove).RaiseDespawnTrigger();
+
+			// One of the actions may have removed the creature already
+			if (!m_objectsByGuid.contains(remove.GetGuid()))
+			{
+				return;
+			}
+		}
+
 		if (const auto removedUnit = dynamic_cast<GameUnitS*>(&remove))
 		{
 			m_unitFinder->RemoveUnit(*removedUnit);

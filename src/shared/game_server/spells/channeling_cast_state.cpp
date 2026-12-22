@@ -107,6 +107,12 @@ namespace mmo
 			return;
 		}
 
+		// Being hit only breaks a channel that opted in, like a cast (see SingleCastState::StopCast).
+		if (reason == spell_interrupt_flags::Damage && (m_spell.interruptflags() & reason) == 0)
+		{
+			return;
+		}
+
 		if (reason == spell_interrupt_flags::Interrupt && IsUninterruptible(m_spell))
 		{
 			return;
