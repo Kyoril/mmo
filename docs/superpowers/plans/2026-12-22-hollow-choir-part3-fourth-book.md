@@ -48,7 +48,7 @@
 
 **Files:** Modify `tools/hollow_choir/author_interior.py` (bars, lectern light); `data/client/Models/Dungeon/HollowChoir_Interior.hwmo`; both `maps.data`, `objects.data`, both `object_displays.data`. Create `generated/hollow_choir_part3/author.py`, `tools/tests/test_hollow_choir_scriptorium.py`. Rebuild `data/editor/nav/Test`.
 
-**Facts:** archway centre (−6, 6), opening x −7.4…−4.6, straight up to y 5.6, tip 6.8. Four windows with openings 1.8 m wide, y 2.7–9.2, centres x −18, −12, 0, 6 at z 6. Room x −25…11, z 6…30, floor y 1.0. Doors span x at rotation identity. Door: display 24, type 1, flags 4, `data [3,0,0]`, state 0, no respawn, spawn name `HollowChoir_Scriptorium_Door`.
+**Facts:** archway centre (−6, 6), opening x −7.4…−4.6, straight up to y 5.6, tip 6.8. Four windows with openings 1.8 m wide, y 2.7–9.2, centres x −18, −12, 0, 6 at z 6. Room x −25…11, z 6…30, floor y 1.0. World objects get a fixed quarter turn on top of their spawn rotation, so a door spans z at rotation identity; this one needs a quarter turn in its spawn. Door: display 24, type 1, flags 4, `data [3,0,0]`, state 0, no respawn, spawn name `HollowChoir_Scriptorium_Door`.
 
 **Produces:** spawn names `HollowChoir_Scriptorium_Door`, `HollowChoir_Scriptorium_Lock`, `HollowChoir_FourthBook`.
 
