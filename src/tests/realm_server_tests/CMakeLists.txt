@@ -26,6 +26,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_snapshot.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_assignment.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_directory.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_closing.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/login_queue.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_ownership.cpp

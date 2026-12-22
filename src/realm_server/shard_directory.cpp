@@ -89,6 +89,18 @@ namespace mmo
 		return true;
 	}
 
+	bool ShardDirectory::Reopen(const InstanceId id)
+	{
+		const auto it = m_shards.find(id);
+		if (it == m_shards.end() || it->second.state != ShardState::Draining)
+		{
+			return false;
+		}
+
+		it->second.state = ShardState::Open;
+		return true;
+	}
+
 	void ShardDirectory::RemoveShard(const InstanceId id)
 	{
 		std::erase_if(m_places, [&id](const auto& entry) { return entry.second.shard == id; });
@@ -111,7 +123,7 @@ namespace mmo
 
 	}
 
-	void ShardDirectory::ConfirmArrival(const uint64 characterGuid, const GameTime now)
+	void ShardDirectory::ConfirmArrival(const uint64 characterGuid, const GameTime now, const bool isCounted)
 	{
 		std::erase_if(m_changes, [now](const auto& entry) { return entry.second.back() + ShardChangeWindow <= now; });
 
@@ -127,7 +139,10 @@ namespace mmo
 		if (!isFirst && last->second != shard)
 		{
 			last->second = shard;
-			m_changes[key].push_back(now);
+			if (isCounted)
+			{
+				m_changes[key].push_back(now);
+			}
 		}
 	}
 
@@ -187,6 +202,32 @@ namespace mmo
 			return time + ShardChangeWindow > now;
 		});
 		return static_cast<size_t>(recent) >= MaxShardChanges;
+	}
+
+	std::vector<uint64> ShardDirectory::GetPlayersIn(const InstanceId id) const
+	{
+		std::vector<uint64> players;
+		for (const auto& [characterGuid, place] : m_places)
+		{
+			if (place.shard == id)
+			{
+				players.push_back(characterGuid);
+			}
+		}
+		return players;
+	}
+
+	std::vector<uint64> ShardDirectory::GetReservedIn(const InstanceId id) const
+	{
+		std::vector<uint64> characters;
+		for (const auto& [characterGuid, reserved] : m_reservations)
+		{
+			if (reserved == id)
+			{
+				characters.push_back(characterGuid);
+			}
+		}
+		return characters;
 	}
 
 	AssignmentInput ShardDirectory::BuildInput(const uint64 characterGuid, const MapId mapId, const LocaleIndex locale,

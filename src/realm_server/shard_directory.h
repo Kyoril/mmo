@@ -91,6 +91,10 @@ namespace mmo
 		/// @returns false if there is no such shard.
 		bool SetDraining(InstanceId id);
 
+		/// Lets a draining shard attract players again.
+		/// @returns false if the shard is not draining.
+		bool Reopen(InstanceId id);
+
 		/// Forgets a shard, its places and reservations, and that anybody was in it.
 		void RemoveShard(InstanceId id);
 
@@ -99,7 +103,8 @@ namespace mmo
 		void Enter(uint64 characterGuid, InstanceId shard, LocaleIndex locale, GameTime now);
 
 		/// The character is in the shard it has a place in. Only this counts as a change of the shard.
-		void ConfirmArrival(uint64 characterGuid, GameTime now);
+		/// @param isCounted Whether the change counts for the pause of the group rule.
+		void ConfirmArrival(uint64 characterGuid, GameTime now, bool isCounted = true);
 
 		/// Gives a character a place in a dungeon instance, which counts for the node only.
 		void EnterDungeon(uint64 characterGuid, NodeId node, GameTime now);
@@ -123,6 +128,12 @@ namespace mmo
 
 		/// Whether the character changed shards on this map so often that the group rule pauses.
 		[[nodiscard]] bool IsGroupRulePaused(uint64 characterGuid, MapId mapId, GameTime now) const;
+
+		/// Gets everybody who has a place in the shard.
+		[[nodiscard]] std::vector<uint64> GetPlayersIn(InstanceId id) const;
+
+		/// Gets everybody a place is held for in the shard.
+		[[nodiscard]] std::vector<uint64> GetReservedIn(InstanceId id) const;
 
 		/// Collects what the assignment of a character depends on, except for its group.
 		/// The character's own place and reservation are left out.

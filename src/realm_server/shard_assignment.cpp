@@ -33,30 +33,6 @@ namespace mmo
 			return shard.friends * 2 + shard.guildMates;
 		}
 
-		/// Whether a is the better choice for the player than b.
-		bool isBetter(const ShardView& a, const ShardView& b)
-		{
-			if (socialScore(a) != socialScore(b))
-			{
-				return socialScore(a) > socialScore(b);
-			}
-
-			// Compares the shares sameLanguage / players without dividing. An empty shard has none.
-			const uint64 shareA = static_cast<uint64>(a.sameLanguage) * std::max<uint32>(b.players, 1);
-			const uint64 shareB = static_cast<uint64>(b.sameLanguage) * std::max<uint32>(a.players, 1);
-			if (shareA != shareB)
-			{
-				return shareA > shareB;
-			}
-
-			if (a.players != b.players)
-			{
-				return a.players > b.players;
-			}
-
-			return a.id < b.id;
-		}
-
 		bool isLessFull(const ShardView& a, const ShardView& b)
 		{
 			return a.players != b.players ? a.players < b.players : a.id < b.id;
@@ -88,7 +64,7 @@ namespace mmo
 
 			if (single)
 			{
-				if (const ShardView* shard = selectShard(input.shards, isActive, isBetter))
+				if (const ShardView* shard = selectShard(input.shards, isActive, IsBetterShard))
 				{
 					return JoinShard{ shard->id, AssignmentRule::Single };
 				}
@@ -107,7 +83,7 @@ namespace mmo
 				}
 
 				const auto hasRoom = [&](const ShardView& shard) { return isActive(shard) && isBelowLimit(shard, limits.softLimit); };
-				if (const ShardView* shard = selectShard(input.shards, hasRoom, isBetter))
+				if (const ShardView* shard = selectShard(input.shards, hasRoom, IsBetterShard))
 				{
 					return JoinShard{ shard->id, AssignmentRule::Score };
 				}
@@ -137,6 +113,29 @@ namespace mmo
 			}
 			return WorldFull{};
 		}
+	}
+
+	bool IsBetterShard(const ShardView& a, const ShardView& b)
+	{
+		if (socialScore(a) != socialScore(b))
+		{
+			return socialScore(a) > socialScore(b);
+		}
+
+		// Compares the shares sameLanguage / players without dividing. An empty shard has none.
+		const uint64 shareA = static_cast<uint64>(a.sameLanguage) * std::max<uint32>(b.players, 1);
+		const uint64 shareB = static_cast<uint64>(b.sameLanguage) * std::max<uint32>(a.players, 1);
+		if (shareA != shareB)
+		{
+			return shareA > shareB;
+		}
+
+		if (a.players != b.players)
+		{
+			return a.players > b.players;
+		}
+
+		return a.id < b.id;
 	}
 
 	InGamePlan PlanInGame(const AssignmentInput& input)
