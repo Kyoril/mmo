@@ -41,6 +41,16 @@ If the connection to the node breaks while the character is in the world, the pl
 There is **no order between the two connections**: code must not expect a packet of the realm before or after one of
 the node. The client holds back realm packets until its own character has appeared.
 
+What it saves, measured on 2026-12-22 with 18 headless clients walking about within sight of each other (Debug build,
+40 seconds, both routes at the same time on one machine), in percent of one core:
+
+| Route | Realm server | World node |
+|---|---|---|
+| through the realm | 1.81 | 3.21 |
+| direct | 0.04 | 4.64 |
+
+The realm no longer grows with what happens in the world; encrypting and sending to each client moved to the node.
+
 The connection between realm and node carries the ticket keys and is not encrypted. **It belongs in a private
 network**: never open port 6280 to the internet. Nodes in another data centre need a VPN to the realm.
 
