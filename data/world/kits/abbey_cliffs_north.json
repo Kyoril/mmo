@@ -2293,27 +2293,6 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
-    "name": "SM_RockLarge_01",
-    "position": [
-     -8.217,
-     -8.582,
-     24.492
-    ],
-    "rotation": [
-     -0.98234,
-     0.01064,
-     0.16894,
-     0.07968
-    ],
-    "scale": [
-     0.488,
-     0.488,
-     0.488
-    ],
-    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
-   },
-   {
     "mesh": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
     "name": "Tree_Bush_01",
     "position": [

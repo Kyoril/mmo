@@ -991,27 +991,6 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
-    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
-    "name": "Abbey Cliffs Ascent 048",
-    "position": [
-     -9.406,
-     -14.606,
-     0.991
-    ],
-    "rotation": [
-     0.65089,
-     0.0287,
-     0.75581,
-     0.0654
-    ],
-    "scale": [
-     0.43,
-     0.401,
-     0.343
-    ]
-   },
-   {
     "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Ascent 049",
@@ -1366,27 +1345,6 @@
      0.465,
      0.438,
      0.472
-    ]
-   },
-   {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
-    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
-    "name": "Abbey Cliffs Ascent 066",
-    "position": [
-     -9.564,
-     -12.096,
-     6.496
-    ],
-    "rotation": [
-     0.76907,
-     0.0395,
-     0.63785,
-     -0.01105
-    ],
-    "scale": [
-     0.241,
-     0.174,
-     0.248
     ]
    },
    {
@@ -2083,27 +2041,6 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
-    "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
-    "name": "Abbey Cliffs Ascent 100",
-    "position": [
-     -8.348,
-     -9.004,
-     11.476
-    ],
-    "rotation": [
-     -0.92722,
-     -0.0186,
-     0.37328,
-     -0.02404
-    ],
-    "scale": [
-     0.16,
-     0.158,
-     0.159
-    ]
-   },
-   {
     "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Ascent 101",
@@ -2143,27 +2080,6 @@
      0.377,
      0.34,
      0.478
-    ]
-   },
-   {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
-    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
-    "name": "Abbey Cliffs Ascent 103",
-    "position": [
-     -9.983,
-     -13.841,
-     3.0
-    ],
-    "rotation": [
-     -0.37107,
-     -0.05222,
-     0.92578,
-     0.05015
-    ],
-    "scale": [
-     0.396,
-     0.381,
-     0.336
     ]
    },
    {

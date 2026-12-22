@@ -2187,9 +2187,9 @@
     "mesh": "Models/Trees/SM_log_02.hmsh",
     "name": "SM_log_02 110",
     "position": [
-     4.2,
-     -0.632,
-     -8.4
+     6.0,
+     -0.893,
+     -6.0
     ],
     "rotation": [
      0.55866,
@@ -2207,9 +2207,9 @@
     "mesh": "Models/Trees/SM_branch_02.hmsh",
     "name": "SM_branch_02 111",
     "position": [
-     -2.4,
-     -0.289,
-     1.0
+     0.3,
+     -0.823,
+     2.2
     ],
     "rotation": [
      0.93969,
@@ -2247,9 +2247,9 @@
     "mesh": "Models/Trees/SM_stump_01.hmsh",
     "name": "SM_stump_01 113",
     "position": [
-     -5.8,
-     0.598,
-     0.0
+     -6.8,
+     0.718,
+     0.2
     ],
     "rotation": [
      0.98481,
@@ -2267,14 +2267,14 @@
     "mesh": "Models/Trees/SM_log_01.hmsh",
     "name": "SM_log_01 114",
     "position": [
-     -8.4,
-     0.253,
-     13.6
+     -14.0,
+     0.515,
+     13.4
     ],
     "rotation": [
-     0.95372,
+     0.87462,
      0.0,
-     -0.30071,
+     0.48481,
      0.0
     ],
     "scale": [
@@ -2327,9 +2327,9 @@
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_E.hmsh",
     "name": "SM_hc_Grave_E 117",
     "position": [
-     0.4,
-     0.383,
-     -7.2
+     1.0,
+     0.314,
+     -7.0
     ],
     "rotation": [
      0.87409,
@@ -2347,9 +2347,9 @@
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_D.hmsh",
     "name": "SM_hc_Grave_D 118",
     "position": [
-     0.2,
-     0.591,
-     -9.4
+     1.4,
+     0.642,
+     -10.0
     ],
     "rotation": [
      0.76368,
@@ -2407,15 +2407,15 @@
     "mesh": "Models/Dungeon/FP_Wall_Ruined_06.hmsh",
     "name": "FP_Wall_Ruined_06 121",
     "position": [
-     -1.4,
-     0.519,
-     -10.6
+     4.6,
+     0.647,
+     -11.7
     ],
     "rotation": [
-     0.83816,
-     0.02927,
-     0.54431,
-     0.01901
+     0.96068,
+     0.03355,
+     0.27547,
+     0.00962
     ],
     "scale": [
      0.5,
@@ -2527,9 +2527,9 @@
     "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
     "name": "Bush_01 127",
     "position": [
-     -1.0,
-     0.502,
-     -8.0
+     0.8,
+     0.064,
+     -5.4
     ],
     "rotation": [
      0.37811,
