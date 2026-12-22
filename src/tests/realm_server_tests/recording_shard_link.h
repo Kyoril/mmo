@@ -24,16 +24,21 @@ namespace mmo
 			uint64 guid;
 			InstanceId target;
 			NodeId targetNode;
+			MoveUrgency urgency;
 		};
 
 		std::vector<Order> requested;
 		std::vector<InstanceId> closed;
 		std::vector<Move> moves;
 		std::vector<uint64> cancelled;
+		std::vector<InstanceId> ended;
+		std::vector<InstanceId> forceClosed;
 
 		void RequestShard(const NodeId node, const InstanceId id, const MapId mapId) override { requested.push_back({ node, id, mapId }); }
 		void CloseShard(NodeId, const InstanceId id) override { closed.push_back(id); }
-		void RequestMove(const NodeId node, const uint64 guid, const InstanceId target, const NodeId targetNode) override { moves.push_back({ node, guid, target, targetNode }); }
+		void RequestMove(const NodeId node, const uint64 guid, const InstanceId target, const NodeId targetNode, const MoveUrgency urgency) override { moves.push_back({ node, guid, target, targetNode, urgency }); }
+		void EndShard(NodeId, const InstanceId id) override { ended.push_back(id); }
+		void ForceCloseShard(NodeId, const InstanceId id) override { forceClosed.push_back(id); }
 		void CancelMove(NodeId, const uint64 guid) override { cancelled.push_back(guid); }
 	};
 }

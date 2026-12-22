@@ -6,6 +6,7 @@
 #include "log/default_log_levels.h"
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 namespace mmo
@@ -62,6 +63,7 @@ namespace mmo
 		}
 
 		BeginPlacement(characterGuid);
+		m_heldFor.erase(characterGuid);
 		m_directory.Enter(characterGuid, shard, locale, m_now());
 		ServeQueue();
 		return true;
@@ -77,15 +79,16 @@ namespace mmo
 		}
 
 		CancelMove(characterGuid);
+		m_heldFor.erase(characterGuid);
 		m_directory.Reserve(characterGuid, shard);
-		m_moves.insert_or_assign(characterGuid, Move{ current->node, shard, true });
+		m_moves.insert_or_assign(characterGuid, Move{ current->node, shard, MoveOrigin::Ordered });
 		return true;
 	}
 
 	bool ShardService::IsMoveOrdered(const uint64 characterGuid) const
 	{
 		const auto it = m_moves.find(characterGuid);
-		return it != m_moves.end() && it->second.isOrdered;
+		return it != m_moves.end() && it->second.origin == MoveOrigin::Ordered;
 	}
 
 	void ShardService::OnMoveFailed(const uint64 characterGuid)
@@ -97,11 +100,31 @@ namespace mmo
 		}
 
 		Move& move = it->second;
-		if (move.isOrdered)
+		if (move.origin == MoveOrigin::Ordered)
 		{
 			m_moves.erase(it);
 			m_directory.ClearReservation(characterGuid);
 			ServeQueue();
+			return;
+		}
+
+		const auto closing = m_closings.find(m_directory.GetShardOf(characterGuid));
+		if (move.origin == MoveOrigin::Closing && closing != m_closings.end())
+		{
+			if (move.urgency == MoveUrgency::WhenFree)
+			{
+				// The place stays. The player may try again.
+				m_moves.erase(it);
+				closingNotice(characterGuid, { ClosingNotice::Kind::SwitchFailed, *GetClosingTime(characterGuid) });
+				return;
+			}
+
+			if (++closing->second.failures[characterGuid] >= MaxForcedFailures)
+			{
+				move.urgency = MoveUrgency::ForcedLoadingScreen;
+			}
+			move.retryAt = m_now() + constants::OneSecond;
+			WLOG("Character " << log_hex_digit(characterGuid) << " could not be sent out of the closed shard");
 			return;
 		}
 
@@ -118,7 +141,7 @@ namespace mmo
 			return;
 		}
 
-		if (it->second.isOrdered)
+		if (it->second.origin == MoveOrigin::Ordered || it->second.urgency != MoveUrgency::WhenFree)
 		{
 			OnMoveFailed(characterGuid);
 			return;
@@ -137,6 +160,7 @@ namespace mmo
 		}
 
 		BeginPlacement(characterGuid);
+		m_heldFor.erase(characterGuid);
 		m_directory.EnterDungeon(characterGuid, *node, m_now());
 		ServeQueue();
 		return node;
@@ -167,7 +191,11 @@ namespace mmo
 	void ShardService::OnEntered(const uint64 characterGuid)
 	{
 		m_arrived.insert(characterGuid);
-		m_directory.ConfirmArrival(characterGuid, m_now());
+
+		// Nobody is to blame for leaving a shard that closes.
+		const std::optional<ShardDirectory::Location> shard = m_directory.Locate(m_directory.GetShardOf(characterGuid));
+		const bool isCounted = !shard || !m_closings.contains(m_directory.GetLastShard(characterGuid, shard->mapId));
+		m_directory.ConfirmArrival(characterGuid, m_now(), isCounted);
 	}
 
 	void ShardService::ReconcileGroup(const uint64 groupId, const uint64 leader, const std::vector<uint64>& members)
@@ -239,6 +267,7 @@ namespace mmo
 		std::vector<Assignment> waiting;
 		for (const InstanceId& shard : m_directory.RemoveNode(node))
 		{
+			EndClosing(shard);
 			for (Assignment& assignment : TakeWaiting(shard))
 			{
 				waiting.push_back(std::move(assignment));
@@ -273,6 +302,7 @@ namespace mmo
 		}
 
 		ILOG("Shard " << id << " is closed");
+		EndClosing(id);
 		m_directory.RemoveShard(id);
 		Reassign(TakeWaiting(id), false);
 		ServeQueue();
@@ -320,7 +350,9 @@ namespace mmo
 			return true;
 		});
 
+		UpdateMerging();
 		ServeQueue();
+		UpdateClosings();
 
 		for (auto& [characterGuid, move] : m_moves)
 		{
@@ -336,6 +368,494 @@ namespace mmo
 			{
 				m_lastPositionUpdate = now;
 				queuePositionChanged(characterGuid, position);
+			}
+		}
+	}
+
+	std::optional<ClosingRefusal> ShardService::CloseShard(const InstanceId id, const GameTime countdown)
+	{
+		using Reason = ClosingRefusal::Reason;
+
+		const std::optional<ShardDirectory::Location> shard = m_directory.Locate(id);
+		if (!shard)
+		{
+			return ClosingRefusal{ Reason::UnknownShard };
+		}
+		if (shard->state == ShardState::Creating)
+		{
+			return ClosingRefusal{ Reason::NotOpen };
+		}
+
+		bool hasTarget = false;
+		for (const ShardInfo& other : m_directory.List())
+		{
+			if (other.mapId != shard->mapId)
+			{
+				continue;
+			}
+			if (m_closings.contains(other.id))
+			{
+				return ClosingRefusal{ Reason::AlreadyClosing };
+			}
+			hasTarget = hasTarget || (other.id != id && other.state == ShardState::Open);
+		}
+		if (!hasTarget)
+		{
+			return ClosingRefusal{ Reason::LastShard };
+		}
+
+		const ClosingPlan plan = PlanPlaces(id, m_limits.softLimit);
+		if (plan.missingPlaces > 0)
+		{
+			return ClosingRefusal{ Reason::NoRoom, plan.missingPlaces };
+		}
+
+		BeginClosing(id, plan, countdown);
+		return std::nullopt;
+	}
+
+	bool ShardService::SwitchNow(const uint64 characterGuid)
+	{
+		const InstanceId shard = m_directory.GetShardOf(characterGuid);
+		const auto closing = m_closings.find(shard);
+		if (closing == m_closings.end() || !m_arrived.contains(characterGuid) || m_moves.contains(characterGuid))
+		{
+			return false;
+		}
+
+		MaintainClosings();
+		const InstanceId target = m_directory.GetReservation(characterGuid);
+		if (!m_closings.contains(shard) || target.is_nil())
+		{
+			return false;
+		}
+
+		ILOG("Character " << log_hex_digit(characterGuid) << " leaves the closing shard " << shard << " for " << target);
+		closing->second.asked.insert(characterGuid);
+		Move move{ m_directory.Locate(shard)->node, target, MoveOrigin::Closing };
+		RequestMove(characterGuid, m_moves.insert_or_assign(characterGuid, move).first->second);
+
+		std::vector<uint64> asked;
+		for (const auto& [groupId, group] : m_groups)
+		{
+			if (std::find(group.members.begin(), group.members.end(), characterGuid) == group.members.end())
+			{
+				continue;
+			}
+			for (const uint64 member : group.members)
+			{
+				if (m_directory.GetShardOf(member) == shard && m_arrived.contains(member) && !m_moves.contains(member) &&
+					closing->second.asked.insert(member).second)
+				{
+					asked.push_back(member);
+				}
+			}
+		}
+		for (const uint64 member : asked)
+		{
+			closingNotice(member, { ClosingNotice::Kind::GroupSwitches, GetClosingTime(member).value_or(0), characterGuid });
+		}
+		return true;
+	}
+
+	std::optional<GameTime> ShardService::GetClosingTime(const uint64 characterGuid) const
+	{
+		return GetShardClosingTime(m_directory.GetShardOf(characterGuid));
+	}
+
+	std::optional<GameTime> ShardService::GetShardClosingTime(const InstanceId id) const
+	{
+		const auto it = m_closings.find(id);
+		if (it == m_closings.end())
+		{
+			return std::nullopt;
+		}
+
+		const GameTime now = m_now();
+		return it->second.endsAt > now ? it->second.endsAt - now : 0;
+	}
+
+	bool ShardService::IsMoveForced(const uint64 characterGuid) const
+	{
+		const auto it = m_moves.find(characterGuid);
+		return it != m_moves.end() && it->second.urgency != MoveUrgency::WhenFree;
+	}
+
+	InstanceId ShardService::GetFutureShard(const uint64 characterGuid) const
+	{
+		const InstanceId shard = m_directory.GetShardOf(characterGuid);
+		return m_closings.contains(shard) ? m_directory.GetReservation(characterGuid) : shard;
+	}
+
+	std::map<uint64, InstanceId> ShardService::GetFutureShards(const std::vector<uint64>& members, const MapId mapId) const
+	{
+		std::map<uint64, InstanceId> shards;
+		for (const uint64 member : members)
+		{
+			const InstanceId shardId = GetFutureShard(member);
+			if (const std::optional<ShardDirectory::Location> shard = m_directory.Locate(shardId); shard && shard->mapId == mapId)
+			{
+				shards.emplace(member, shardId);
+			}
+		}
+		return shards;
+	}
+
+	ClosingPlan ShardService::PlanPlaces(const InstanceId id, const uint32 limit) const
+	{
+		const ShardDirectory::Location shard = *m_directory.Locate(id);
+		const bool hasLimits = m_limits.maxShardsPerMap > 1;
+
+		ClosingInput input;
+		input.limit = hasLimits ? limit : std::numeric_limits<uint32>::max() / 2;
+		for (const ShardInfo& other : m_directory.List())
+		{
+			if (other.mapId == shard.mapId && other.id != id && other.state == ShardState::Open)
+			{
+				input.targets.push_back({ other.id, other.node, other.players });
+			}
+		}
+		if (hasLimits)
+		{
+			for (const NodeView& node : m_directory.BuildNodes(shard.mapId, 0))
+			{
+				// Whoever stays on the node needs no further place on it.
+				if (node.id != shard.node)
+				{
+					input.nodeRoom[node.id] = node.capacity > node.players ? node.capacity - node.players : 0;
+				}
+			}
+		}
+
+		std::set<uint64> characters;
+		for (const uint64 guid : m_directory.GetPlayersIn(id))
+		{
+			// Whoever is on the way out has a place already.
+			if (!m_moves.contains(guid))
+			{
+				characters.insert(guid);
+			}
+		}
+		for (const uint64 guid : m_directory.GetReservedIn(id))
+		{
+			// Whoever is on the way in stays where it is.
+			if (!m_moves.contains(guid))
+			{
+				characters.insert(guid);
+			}
+		}
+
+		const auto addParty = [&](ClosingParty party)
+		{
+			std::map<InstanceId, ShardView> views;
+			for (const uint64 member : party.members)
+			{
+				for (const ShardView& view : m_directory.BuildInput(member, shard.mapId, m_directory.GetLocaleOf(member), m_limits, m_relation).shards)
+				{
+					ShardView& sum = views.try_emplace(view.id).first->second;
+					sum.id = view.id;
+					sum.friends += view.friends;
+					sum.guildMates += view.guildMates;
+					sum.sameLanguage += view.sameLanguage;
+				}
+			}
+			for (const auto& [viewId, view] : views)
+			{
+				party.views.push_back(view);
+			}
+			input.parties.push_back(std::move(party));
+		};
+
+		for (const auto& [groupId, group] : m_groups)
+		{
+			ClosingParty party;
+			std::vector<uint64> others;
+			for (const uint64 member : group.members)
+			{
+				if (characters.erase(member) > 0)
+				{
+					party.members.push_back(member);
+				}
+				else if (m_directory.GetShardOf(member) != id)
+				{
+					others.push_back(member);
+				}
+			}
+			if (!party.members.empty())
+			{
+				party.preferred = FindGroupShard(group.leader, GetFutureShards(others, shard.mapId));
+				addParty(std::move(party));
+			}
+		}
+		for (const uint64 guid : characters)
+		{
+			addParty({ { guid } });
+		}
+
+		return PlanClosing(input);
+	}
+
+	void ShardService::BeginClosing(const InstanceId id, const ClosingPlan& plan, const GameTime countdown)
+	{
+		ILOG("Shard " << id << " closes in " << countdown / constants::OneSecond << " seconds, " << plan.targets.size() << " places are held elsewhere");
+		m_directory.SetDraining(id);
+		m_closings[id].endsAt = m_now() + countdown;
+
+		for (const uint64 guid : m_directory.GetReservedIn(id))
+		{
+			CancelMove(guid);
+		}
+		for (const auto& [guid, target] : plan.targets)
+		{
+			// Whoever comes from the queue simply logs in somewhere else.
+			m_directory.Reserve(guid, target);
+			if (m_directory.GetShardOf(guid) == id)
+			{
+				m_heldFor[guid] = id;
+			}
+		}
+		ServeQueue();
+
+		for (const uint64 guid : m_directory.GetPlayersIn(id))
+		{
+			if (m_arrived.contains(guid))
+			{
+				closingNotice(guid, { ClosingNotice::Kind::Countdown, countdown });
+			}
+		}
+	}
+
+	void ShardService::MaintainClosings()
+	{
+		if (m_closings.empty())
+		{
+			return;
+		}
+
+		std::vector<InstanceId> closings;
+		for (const auto& [id, closing] : m_closings)
+		{
+			closings.push_back(id);
+		}
+
+		std::vector<uint64> failed;
+		for (const InstanceId& id : closings)
+		{
+			for (const uint64 guid : m_directory.GetPlayersIn(id))
+			{
+				const auto move = m_moves.find(guid);
+				const std::optional<ShardDirectory::Location> target = m_directory.Locate(m_directory.GetReservation(guid));
+				if (target && target->state != ShardState::Draining)
+				{
+					continue;
+				}
+
+				// An order of a game master or the way to the group has lost its target.
+				if (move != m_moves.end())
+				{
+					if (move->second.origin == MoveOrigin::Closing && move->second.urgency == MoveUrgency::WhenFree)
+					{
+						failed.push_back(guid);
+					}
+					CancelMove(guid);
+				}
+
+				const InstanceId place = FindClosingTarget(guid, id);
+				if (place.is_nil())
+				{
+					Reopen(id);
+					break;
+				}
+				m_directory.Reserve(guid, place);
+				m_heldFor[guid] = id;
+			}
+		}
+
+		for (const uint64 guid : failed)
+		{
+			if (const std::optional<GameTime> remaining = GetClosingTime(guid))
+			{
+				closingNotice(guid, { ClosingNotice::Kind::SwitchFailed, *remaining });
+			}
+		}
+	}
+
+	InstanceId ShardService::FindClosingTarget(const uint64 characterGuid, const InstanceId closing)
+	{
+		const MapId mapId = m_directory.Locate(closing)->mapId;
+		AssignmentInput input = m_directory.BuildInput(characterGuid, mapId, m_directory.GetLocaleOf(characterGuid), m_limits, m_relation);
+		input.lastShard = InstanceId{};
+		for (const auto& [groupId, group] : m_groups)
+		{
+			if (std::find(group.members.begin(), group.members.end(), characterGuid) != group.members.end())
+			{
+				input.groupShard = FindGroupShard(group.leader, GetFutureShards(group.members, mapId));
+			}
+		}
+		std::erase_if(input.shards, [](const ShardView& shard) { return shard.state == ShardState::Draining; });
+
+		const InGamePlan plan = PlanInGame(input);
+		if (const auto* join = std::get_if<JoinShard>(&plan))
+		{
+			return join->id;
+		}
+		if (const auto* open = std::get_if<OpenShard>(&plan))
+		{
+			const InstanceId shard = m_directory.AddShard(mapId, open->node, m_now());
+			OrderShard(open->node, shard, mapId);
+			return shard;
+		}
+		return InstanceId{};
+	}
+
+	void ShardService::Reopen(const InstanceId id)
+	{
+		WLOG("Shard " << id << " stays open: there is no other place for its players");
+		std::vector<uint64> players;
+		for (const uint64 guid : m_directory.GetPlayersIn(id))
+		{
+			if (const auto move = m_moves.find(guid); move != m_moves.end() && move->second.origin == MoveOrigin::Closing)
+			{
+				CancelMove(guid);
+			}
+			if (m_arrived.contains(guid))
+			{
+				players.push_back(guid);
+			}
+		}
+
+		EndClosing(id);
+		m_directory.Reopen(id);
+		for (const uint64 guid : players)
+		{
+			closingNotice(guid, { ClosingNotice::Kind::Reopened });
+		}
+	}
+
+	void ShardService::EndClosing(const InstanceId id)
+	{
+		if (m_closings.erase(id) == 0)
+		{
+			return;
+		}
+
+		std::erase_if(m_heldFor, [this, &id](const auto& entry)
+		{
+			if (entry.second != id)
+			{
+				return false;
+			}
+			m_directory.ClearReservation(entry.first);
+			return true;
+		});
+	}
+
+	void ShardService::UpdateClosings()
+	{
+		const GameTime now = m_now();
+		for (auto& [id, closing] : m_closings)
+		{
+			if (now < closing.endsAt)
+			{
+				continue;
+			}
+
+			const NodeId node = m_directory.Locate(id)->node;
+			if (!std::exchange(closing.hasEnded, true))
+			{
+				ILOG("The time of shard " << id << " is up");
+				m_link.EndShard(node, id);
+			}
+
+			std::map<InstanceId, uint32> sent;
+			for (const uint64 guid : m_directory.GetPlayersIn(id))
+			{
+				const InstanceId target = m_directory.GetReservation(guid);
+				const auto move = m_moves.find(guid);
+				if (!m_arrived.contains(guid) || target.is_nil() || (move != m_moves.end() && move->second.urgency != MoveUrgency::WhenFree) ||
+					IsMoveOrdered(guid) || sent[target] >= ForcedMovesPerSecond)
+				{
+					continue;
+				}
+
+				++sent[target];
+				RequestMove(guid, m_moves.insert_or_assign(guid, Move{ node, target, MoveOrigin::Closing, MoveUrgency::Forced }).first->second);
+			}
+
+			if (now >= closing.endsAt + ClosingPatience)
+			{
+				m_link.ForceCloseShard(node, id);
+			}
+		}
+	}
+
+	void ShardService::UpdateMerging()
+	{
+		if (!m_limits.autoMerge || m_limits.maxShardsPerMap <= 1 || m_isMergingPaused)
+		{
+			m_mergeableSince.clear();
+			return;
+		}
+
+		std::map<MapId, std::vector<ShardInfo>> maps;
+		for (ShardInfo& shard : m_directory.List())
+		{
+			maps[shard.mapId].push_back(std::move(shard));
+		}
+		std::erase_if(m_mergeableSince, [&maps](const auto& entry) { return !maps.contains(entry.first); });
+
+		const GameTime now = m_now();
+		const uint32 limit = m_limits.softLimit * MergeFillPercent / 100;
+		for (const auto& [mapId, shards] : maps)
+		{
+			const auto isSettled = [this](const ShardInfo& shard)
+			{
+				return shard.state == ShardState::Open && std::none_of(m_reservedSince.begin(), m_reservedSince.end(), [this, &shard](const auto& entry)
+				{
+					return m_directory.GetReservation(entry.first) == shard.id;
+				});
+			};
+			if (shards.size() < 2 || m_queue.GetLength(mapId) > 0 || !std::all_of(shards.begin(), shards.end(), isSettled))
+			{
+				m_mergeableSince.erase(mapId);
+				continue;
+			}
+
+			// On a tie the one whose node has more to do.
+			const std::vector<NodeView> nodes = m_directory.BuildNodes(mapId, 0);
+			const auto getNodePlayers = [&nodes](const NodeId id)
+			{
+				const auto it = std::find_if(nodes.begin(), nodes.end(), [id](const NodeView& node) { return node.id == id; });
+				return it != nodes.end() ? it->players : 0;
+			};
+			const auto smallest = std::min_element(shards.begin(), shards.end(), [&](const ShardInfo& a, const ShardInfo& b)
+			{
+				return a.players != b.players ? a.players < b.players : getNodePlayers(a.node) > getNodePlayers(b.node);
+			});
+
+			// Cheap and enough to watch the time. The plan with groups and nodes follows at the end.
+			uint32 room = 0;
+			for (const ShardInfo& shard : shards)
+			{
+				room += shard.id != smallest->id && shard.players < limit ? limit - shard.players : 0;
+			}
+			if (smallest->players == 0 || smallest->players > room)
+			{
+				m_mergeableSince.erase(mapId);
+				continue;
+			}
+
+			const GameTime since = m_mergeableSince.try_emplace(mapId, now).first->second;
+			if (now < since + m_limits.mergeAfter)
+			{
+				continue;
+			}
+
+			m_mergeableSince.erase(mapId);
+			if (const ClosingPlan plan = PlanPlaces(smallest->id, limit); plan.missingPlaces == 0)
+			{
+				ILOG("The players of map " << mapId << " fit into fewer shards");
+				BeginClosing(smallest->id, plan, m_limits.closeCountdown);
 			}
 		}
 	}
@@ -360,7 +880,12 @@ namespace mmo
 				continue;
 			}
 
-			const InstanceId shardId = m_directory.GetShardOf(member);
+			// Shortly before a shard closes, the group is met where it is going.
+			InstanceId shardId = m_directory.GetShardOf(member);
+			if (const std::optional<GameTime> remaining = GetShardClosingTime(shardId); remaining && *remaining <= ClosingEntryLimit)
+			{
+				shardId = GetFutureShard(member);
+			}
 			if (const std::optional<ShardDirectory::Location> shard = m_directory.Locate(shardId); shard && shard->mapId == request.mapId)
 			{
 				memberShards.emplace(member, shardId);
@@ -386,9 +911,24 @@ namespace mmo
 	void ShardService::Assign(Assignment assignment)
 	{
 		const PlacementRequest& request = assignment.request;
+
+		// Whoever was sent somewhere goes there. A place in another shard than the closing one is
+		// used, unless the group is still inside.
+		const bool isMoving = m_moves.contains(request.characterGuid);
+		const bool hasHeldPlace = m_heldFor.contains(request.characterGuid);
+		const InstanceId held = m_directory.GetReservation(request.characterGuid);
 		BeginPlacement(request.characterGuid);
 
-		const AssignmentInput input = BuildInput(request, GetGroupInfo(request));
+		const GroupInfo group = GetGroupInfo(request);
+		if (const std::optional<ShardDirectory::Location> place = m_directory.Locate(held);
+			place && place->mapId == request.mapId && place->state != ShardState::Draining &&
+			(isMoving || (hasHeldPlace && !m_closings.contains(group.shard))))
+		{
+			Admit(std::move(assignment), held, isMoving ? "move" : "closing");
+			return;
+		}
+
+		const AssignmentInput input = BuildInput(request, group);
 		LoginPlan plan = NoNode{};
 
 		if (assignment.isLogin)
@@ -471,6 +1011,7 @@ namespace mmo
 		m_queue.Leave(request.characterGuid);
 		m_queued.erase(request.characterGuid);
 		m_lostConnections.erase(request.characterGuid);
+		m_heldFor.erase(request.characterGuid);
 		m_directory.Enter(request.characterGuid, shard, request.locale, m_now());
 
 		if (m_directory.Locate(shard)->state == ShardState::Creating)
@@ -485,7 +1026,9 @@ namespace mmo
 	void ShardService::Answer(const Assignment& assignment, const InstanceId shard) const
 	{
 		const GroupInfo group = GetGroupInfo(assignment.request);
-		const bool isApart = !group.shard.is_nil() && group.shard != shard;
+		const PlacementRequest& request = assignment.request;
+		const bool isApart = !group.shard.is_nil() && group.shard != shard &&
+			FindGroupShard(request.groupLeader, GetFutureShards(request.groupMembers, request.mapId)) != shard;
 
 		Placement placement;
 		placement.node = m_directory.Locate(shard)->node;
@@ -536,8 +1079,9 @@ namespace mmo
 		DropWaiting(characterGuid);
 		m_arrived.erase(characterGuid);
 
-		// Wherever the character goes now, it left the node that was asked to send it.
-		if (m_moves.erase(characterGuid) > 0)
+		// Wherever the character goes now, it left the node that was asked to send it. A place held
+		// because its shard closes stays.
+		if (m_moves.erase(characterGuid) > 0 && !m_heldFor.contains(characterGuid))
 		{
 			m_directory.ClearReservation(characterGuid);
 		}
@@ -553,13 +1097,16 @@ namespace mmo
 
 		const NodeId node = it->second.node;
 		m_moves.erase(it);
-		m_directory.ClearReservation(characterGuid);
+		if (!m_heldFor.contains(characterGuid))
+		{
+			m_directory.ClearReservation(characterGuid);
+		}
 		m_link.CancelMove(node, characterGuid);
 	}
 
 	void ShardService::CancelGroupMove(const uint64 characterGuid)
 	{
-		if (!IsMoveOrdered(characterGuid))
+		if (const auto it = m_moves.find(characterGuid); it != m_moves.end() && it->second.origin == MoveOrigin::Group)
 		{
 			CancelMove(characterGuid);
 		}
@@ -571,7 +1118,12 @@ namespace mmo
 		move.retryAt = 0;
 		if (const std::optional<ShardDirectory::Location> target = m_directory.Locate(move.target))
 		{
-			m_link.RequestMove(move.node, characterGuid, move.target, target->node);
+			if (target->state == ShardState::Creating)
+			{
+				move.retryAt = m_now() + constants::OneSecond;
+				return;
+			}
+			m_link.RequestMove(move.node, characterGuid, move.target, target->node, move.urgency);
 		}
 	}
 
@@ -579,36 +1131,49 @@ namespace mmo
 	{
 		const InstanceId currentId = m_directory.GetShardOf(characterGuid);
 		const std::optional<ShardDirectory::Location> current = m_directory.Locate(currentId);
-		if (!current || !m_arrived.contains(characterGuid))
+		if (!current || !m_arrived.contains(characterGuid) || m_closings.contains(currentId))
 		{
 			return InstanceId{};
 		}
 
-		std::map<uint64, InstanceId> memberShards;
-		for (const uint64 member : group.members)
-		{
-			const InstanceId shardId = m_directory.GetShardOf(member);
-			if (const std::optional<ShardDirectory::Location> shard = m_directory.Locate(shardId); shard && shard->mapId == current->mapId)
-			{
-				memberShards.emplace(member, shardId);
-			}
-		}
-
-		const InstanceId target = FindGroupShard(group.leader, memberShards);
+		const InstanceId target = FindGroupShard(group.leader, GetFutureShards(group.members, current->mapId));
 		if (target == currentId || m_directory.Locate(target)->state != ShardState::Open ||
 			m_directory.IsGroupRulePaused(characterGuid, current->mapId, m_now()))
 		{
 			return InstanceId{};
 		}
 
+		return HasRoomForGroup(characterGuid, current->mapId, target) ? target : InstanceId{};
+	}
+
+	bool ShardService::HasRoomForGroup(const uint64 characterGuid, const MapId mapId, const InstanceId target) const
+	{
 		// The same decision the character meets when it asks for a place there. Relations and
 		// language have no say in the group rule.
-		AssignmentInput input = m_directory.BuildInput(characterGuid, current->mapId, LocaleIndex::enUS, m_limits,
+		AssignmentInput input = m_directory.BuildInput(characterGuid, mapId, LocaleIndex::enUS, m_limits,
 			[](uint64, uint64) { return SocialRelation::None; });
 		input.groupShard = target;
 		const InGamePlan plan = PlanInGame(input);
 		const auto* join = std::get_if<JoinShard>(&plan);
-		return join && join->rule == AssignmentRule::Group ? target : InstanceId{};
+		return join && join->rule == AssignmentRule::Group;
+	}
+
+	void ShardService::FollowGroupInClosing(const Group& group, const uint64 characterGuid)
+	{
+		const InstanceId shard = m_directory.GetShardOf(characterGuid);
+		if (!m_closings.contains(shard) || m_moves.contains(characterGuid) || !m_heldFor.contains(characterGuid))
+		{
+			return;
+		}
+
+		const MapId mapId = m_directory.Locate(shard)->mapId;
+		const InstanceId target = FindGroupShard(group.leader, GetFutureShards(group.members, mapId));
+		const std::optional<ShardDirectory::Location> location = m_directory.Locate(target);
+		if (location && location->state == ShardState::Open && target != m_directory.GetReservation(characterGuid) &&
+			HasRoomForGroup(characterGuid, mapId, target))
+		{
+			m_directory.Reserve(characterGuid, target);
+		}
 	}
 
 	void ShardService::GatherGroups()
@@ -624,10 +1189,12 @@ namespace mmo
 			{
 				isInWorld = isInWorld || !m_directory.GetShardOf(member).is_nil();
 
+				FollowGroupInClosing(group, member);
+
 				const InstanceId target = hasTargets ? FindMoveTarget(group, member) : InstanceId{};
 				if (const auto move = m_moves.find(member); move != m_moves.end())
 				{
-					if (move->second.isOrdered || move->second.target == target)
+					if (move->second.origin != MoveOrigin::Group || move->second.target == target)
 					{
 						continue;
 					}
@@ -651,6 +1218,7 @@ namespace mmo
 	void ShardService::ServeQueue()
 	{
 		GatherGroups();
+		MaintainClosings();
 
 		std::vector<uint64> served;
 		for (const MapId mapId : m_queue.GetMaps())

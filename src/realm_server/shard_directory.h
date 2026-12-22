@@ -129,6 +129,9 @@ namespace mmo
 		/// Whether the character changed shards on this map so often that the group rule pauses.
 		[[nodiscard]] bool IsGroupRulePaused(uint64 characterGuid, MapId mapId, GameTime now) const;
 
+		/// Gets the client language of a character with a place, else enUS.
+		[[nodiscard]] LocaleIndex GetLocaleOf(uint64 characterGuid) const;
+
 		/// Gets everybody who has a place in the shard.
 		[[nodiscard]] std::vector<uint64> GetPlayersIn(InstanceId id) const;
 

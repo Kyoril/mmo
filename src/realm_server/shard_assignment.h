@@ -30,6 +30,15 @@ namespace mmo
 
 		/// How long an additional shard stays empty before it closes.
 		GameTime emptyShardTimeout = constants::OneMinute * 10;
+
+		/// Whether half-empty shards are merged without an order. Needs more than one shard per map.
+		bool autoMerge = true;
+
+		/// How long the players of a shard have to fit into the others before it is merged.
+		GameTime mergeAfter = constants::OneMinute * 10;
+
+		/// How long players are warned before their shard closes.
+		GameTime closeCountdown = constants::OneMinute * 10;
 	};
 
 	/// One shard of the requested map, as the requesting player sees it.

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "login_queue.h"
+#include "shard_closing.h"
 #include "shard_directory.h"
 
 #include "base/signal.h"
@@ -16,6 +17,19 @@
 
 namespace mmo
 {
+	/// How a character is sent to another shard.
+	enum class MoveUrgency : uint8
+	{
+		/// As soon as that does not disturb it.
+		WhenFree,
+
+		/// Whatever it is doing.
+		Forced,
+
+		/// Whatever it is doing, and with a loading screen, because the other way did not work.
+		ForcedLoadingScreen
+	};
+
 	/// The orders the shard service gives to world nodes.
 	class IShardNodeLink
 	{
@@ -28,9 +42,15 @@ namespace mmo
 		/// Orders a node to close a shard, which it refuses while players are inside.
 		virtual void CloseShard(NodeId node, InstanceId id) = 0;
 
-		/// Asks a node to send a character to another shard as soon as that does not disturb it. If it
-		/// cannot, OnMoveFailed or OnMoveGivenUp follows.
-		virtual void RequestMove(NodeId node, uint64 characterGuid, InstanceId target, NodeId targetNode) = 0;
+		/// Asks a node to send a character to another shard. If it cannot, OnMoveFailed or
+		/// OnMoveGivenUp follows.
+		virtual void RequestMove(NodeId node, uint64 characterGuid, InstanceId target, NodeId targetNode, MoveUrgency urgency) = 0;
+
+		/// The time of a closing shard is up: nobody in it may begin anything that needs time.
+		virtual void EndShard(NodeId node, InstanceId id) = 0;
+
+		/// Orders a node to close a shard and to log out whoever is still inside.
+		virtual void ForceCloseShard(NodeId node, InstanceId id) = 0;
 
 		/// Takes RequestMove back.
 		virtual void CancelMove(NodeId node, uint64 characterGuid) = 0;
@@ -69,6 +89,57 @@ namespace mmo
 		uint32 position = 0;
 	};
 
+	/// Why a shard cannot be closed.
+	struct ClosingRefusal
+	{
+		enum class Reason : uint8
+		{
+			UnknownShard,
+
+			/// The shard is still being created.
+			NotOpen,
+
+			/// This shard or another one of its map is closing.
+			AlreadyClosing,
+
+			/// The map would have no open shard left.
+			LastShard,
+
+			/// The other shards do not have enough places.
+			NoRoom
+		};
+
+		Reason reason = Reason::UnknownShard;
+
+		/// Only with NoRoom.
+		uint32 missingPlaces = 0;
+	};
+
+	/// What a character in a closing shard has to know.
+	struct ClosingNotice
+	{
+		enum class Kind : uint8
+		{
+			/// The shard closes after the remaining time.
+			Countdown,
+
+			/// The switch the player asked for did not work. The countdown goes on.
+			SwitchFailed,
+
+			/// The shard stays open after all.
+			Reopened,
+
+			/// Another member of the group switches already.
+			GroupSwitches
+		};
+
+		Kind kind = Kind::Countdown;
+		GameTime remaining = 0;
+
+		/// The group member, only with GroupSwitches.
+		uint64 other = 0;
+	};
+
 	/// Answer to a character that is in the game. Without a value, no node hosts the map.
 	typedef std::function<void(const std::optional<Placement>&)> InGameCallback;
 
@@ -97,6 +168,21 @@ namespace mmo
 		/// The same from the MaxMoveFailures-th failure in a row on.
 		static constexpr GameTime MovePauseTime = constants::OneMinute * 5;
 		static constexpr uint32 MaxMoveFailures = 3;
+
+		/// Share of the soft limit an automatic merge may fill, in percent.
+		static constexpr uint32 MergeFillPercent = 80;
+
+		/// Nobody enters a closing shard any more when less than this is left.
+		static constexpr GameTime ClosingEntryLimit = constants::OneMinute * 2;
+
+		/// Characters sent out of a closed shard per second and target.
+		static constexpr uint32 ForcedMovesPerSecond = 10;
+
+		/// How often a forced move fails before it is done with a loading screen.
+		static constexpr uint32 MaxForcedFailures = 2;
+
+		/// How long after its end a shard waits for the last characters to leave.
+		static constexpr GameTime ClosingPatience = constants::OneMinute * 2;
 
 	public:
 		explicit ShardService(const ShardLimits& limits, IShardNodeLink& link, RelationLookup relation, std::function<GameTime()> now);
@@ -174,6 +260,30 @@ namespace mmo
 		/// @returns false if there is no such shard.
 		bool Drain(InstanceId id);
 
+		/// Closes a shard with everybody inside: holds a place for each of them in another shard and
+		/// starts the countdown.
+		/// @param countdown Time until whoever is left is sent out.
+		/// @returns Why this is not possible. Nothing has changed then.
+		std::optional<ClosingRefusal> CloseShard(InstanceId id, GameTime countdown);
+
+		/// A character in a closing shard wants to go now. It does as soon as it is free.
+		/// @returns false if there is nothing to switch from, or it is on its way already.
+		bool SwitchNow(uint64 characterGuid);
+
+		/// Gets the time until the shard the character is in closes, or nothing if it does not.
+		[[nodiscard]] std::optional<GameTime> GetClosingTime(uint64 characterGuid) const;
+
+		/// Gets the time until a shard closes, or nothing if it does not.
+		[[nodiscard]] std::optional<GameTime> GetShardClosingTime(InstanceId id) const;
+
+		/// Whether the character is sent out of a closing shard whether it wants to or not.
+		[[nodiscard]] bool IsMoveForced(uint64 characterGuid) const;
+
+		/// While paused, no shard is merged without an order.
+		void SetMergingPaused(bool paused) { m_isMergingPaused = paused; }
+
+		[[nodiscard]] const ShardLimits& GetLimits() const { return m_limits; }
+
 		/// Closes empty shards, passes unused places on and reports queue positions. Once per second.
 		void Update();
 
@@ -189,6 +299,9 @@ namespace mmo
 
 		/// Fired when a place is held for a waiting character.
 		signal<void(uint64 characterGuid)> queuePlaceReady;
+
+		/// Fired for characters in a closing shard. Who enters one has to ask GetClosingTime.
+		signal<void(uint64 characterGuid, const ClosingNotice& notice)> closingNotice;
 
 	private:
 		/// A request from its arrival to its answer.
@@ -217,6 +330,18 @@ namespace mmo
 			std::vector<uint64> members;
 		};
 
+		/// Who wants a character to go to another shard.
+		enum class MoveOrigin : uint8
+		{
+			Group,
+
+			/// OrderMove
+			Ordered,
+
+			/// Its shard closes.
+			Closing
+		};
+
 		/// A character on its way to another shard.
 		struct Move
 		{
@@ -224,14 +349,29 @@ namespace mmo
 			NodeId node = 0;
 			InstanceId target;
 
-			/// Whether OrderMove began it, and not the group.
-			bool isOrdered = false;
+			MoveOrigin origin = MoveOrigin::Group;
+			MoveUrgency urgency = MoveUrgency::WhenFree;
 
 			/// How often it failed in a row.
 			uint32 failures = 0;
 
 			/// When to ask the node again, 0 if it was asked.
 			GameTime retryAt = 0;
+		};
+
+		/// A shard that is closing with players inside.
+		struct Closing
+		{
+			GameTime endsAt = 0;
+
+			/// Whether the node knows that the time is up.
+			bool hasEnded = false;
+
+			/// Who switched or was asked whether to follow the group.
+			std::set<uint64> asked;
+
+			/// How often characters could not be sent out by force.
+			std::map<uint64, uint32> failures;
 		};
 
 	private:
@@ -267,6 +407,42 @@ namespace mmo
 
 		/// Finds the shard a member should be sent to, or nil if it should stay.
 		[[nodiscard]] InstanceId FindMoveTarget(const Group& group, uint64 characterGuid) const;
+
+		/// Whether the group rule lets a character into a shard.
+		[[nodiscard]] bool HasRoomForGroup(uint64 characterGuid, MapId mapId, InstanceId target) const;
+
+		/// Gets the shard a character is in, or the one it will be in if its shard is closing.
+		[[nodiscard]] InstanceId GetFutureShard(uint64 characterGuid) const;
+
+		/// Gets the shards the members of a group are or will be in, those on other maps left out.
+		[[nodiscard]] std::map<uint64, InstanceId> GetFutureShards(const std::vector<uint64>& members, MapId mapId) const;
+
+		/// Finds places for everybody who is in a shard or on the way into it.
+		[[nodiscard]] ClosingPlan PlanPlaces(InstanceId id, uint32 limit) const;
+
+		void BeginClosing(InstanceId id, const ClosingPlan& plan, GameTime countdown);
+
+		/// Holds the place of a character in a closing shard where its group goes, if there is room.
+		void FollowGroupInClosing(const Group& group, uint64 characterGuid);
+
+		/// Makes sure that everybody in a closing shard has a place somewhere else.
+		void MaintainClosings();
+
+		/// Finds a place for one more character in a closing shard, whatever the limits say.
+		/// @returns The shard, or nil if there is no other one.
+		InstanceId FindClosingTarget(uint64 characterGuid, InstanceId closing);
+
+		/// The shard stays open because there is nowhere to go.
+		void Reopen(InstanceId id);
+
+		/// Forgets a closing and the places held for those who are offline.
+		void EndClosing(InstanceId id);
+
+		/// Sends the players of closed shards out.
+		void UpdateClosings();
+
+		/// Merges half-empty shards.
+		void UpdateMerging();
 
 		void CancelMove(uint64 characterGuid);
 
@@ -306,6 +482,16 @@ namespace mmo
 
 		/// When characters lost their connection.
 		std::map<uint64, GameTime> m_lostConnections;
+
+		std::map<InstanceId, Closing> m_closings;
+
+		/// The closing shard for whose sake a place is held for a character.
+		std::map<uint64, InstanceId> m_heldFor;
+
+		/// Since when shards of a map could be merged.
+		std::map<MapId, GameTime> m_mergeableSince;
+
+		bool m_isMergingPaused = false;
 
 		GameTime m_lastPositionUpdate = 0;
 	};

@@ -204,6 +204,12 @@ namespace mmo
 		return static_cast<size_t>(recent) >= MaxShardChanges;
 	}
 
+	LocaleIndex ShardDirectory::GetLocaleOf(const uint64 characterGuid) const
+	{
+		const auto it = m_places.find(characterGuid);
+		return it != m_places.end() ? it->second.locale : LocaleIndex::enUS;
+	}
+
 	std::vector<uint64> ShardDirectory::GetPlayersIn(const InstanceId id) const
 	{
 		std::vector<uint64> players;
