@@ -1,6 +1,6 @@
 # Changing shards without a loading screen
 
-Status: draft, not approved yet.
+Status: approved by the user on 2026-12-22.
 
 Project 3 of [world shards](2026-12-21-world-shards-design.md), built on the
 [direct node connection](2026-12-22-direct-node-connection-design.md). **(user)** marks what the user decided; the rest are
