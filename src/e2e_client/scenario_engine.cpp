@@ -264,6 +264,11 @@ namespace mmo
 			g_runtime->session->GetRealm().CutNodeOnTransfer();
 		}
 
+		void luaAcceptPartyOnTransfer()
+		{
+			g_runtime->session->GetRealm().AcceptPartyOnTransfer();
+		}
+
 		void luaSetNodePort(const uint32 port)
 		{
 			g_runtime->session->GetRealm().SetNodePortOverride(static_cast<uint16>(port));
@@ -2530,6 +2535,7 @@ namespace mmo
 				luabind::def_lambda("IsNodeConnected", &luaIsNodeConnected),
 				luabind::def_lambda("CutNodeConnection", &luaCutNodeConnection),
 				luabind::def_lambda("CutNodeOnTransfer", &luaCutNodeOnTransfer),
+				luabind::def_lambda("AcceptPartyOnTransfer", &luaAcceptPartyOnTransfer),
 				luabind::def_lambda("SetNodePort", &luaSetNodePort),
 				luabind::def_lambda("LastEnterWorldFailure", &luaLastEnterWorldFailure),
 				luabind::def_lambda("TryReconnectImpl", &luaTryReconnect),

@@ -134,15 +134,19 @@ function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds, [i
 			# Left over from an earlier scenario on this stack. If it really is missing, gm-level fails.
 			Write-Verbose "create-account ${account}: $_"
 		}
-		try
+		# The login server also reports a level the account has already as an error, and an earlier scenario on
+		# this stack may have left any. So every account goes through 0, where the error means nothing.
+		foreach ($level in @(0, $gmLevel) | Select-Object -Unique)
 		{
-			Invoke-RestForm -Url "$loginRest/gm-level" -User $s.WebUser -Password $s.WebPassword `
-				-Form @{ account_name = $account; gm_level = $gmLevel } | Out-Null
-		}
-		catch
-		{
-			# The login server also reports a level the account has already as an error: 0 is that of a new one.
-			if ($gmLevel -ne 0) { throw }
+			try
+			{
+				Invoke-RestForm -Url "$loginRest/gm-level" -User $s.WebUser -Password $s.WebPassword `
+					-Form @{ account_name = $account; gm_level = $level } | Out-Null
+			}
+			catch
+			{
+				if ($level -ne 0) { throw }
+			}
 		}
 
 		$config = Get-Content $clientConfig -Raw | ConvertFrom-Json

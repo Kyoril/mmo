@@ -12,6 +12,7 @@
 
 #include <chrono>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <memory>
 #include <random>
@@ -30,6 +31,9 @@ namespace
 		std::vector<std::pair<uint16, std::vector<uint8>>> packets;
 		std::vector<std::pair<uint64, ClientLossReason>> lost;
 
+		/// What a packet of the client leads to.
+		std::function<void()> reaction;
+
 		std::optional<TicketInfo> FindTicket(const uint64 ticketId) override
 		{
 			const auto it = tickets.find(ticketId);
@@ -45,6 +49,10 @@ namespace
 		void OnClientPacket(uint64, const uint16 opCode, std::vector<uint8>& body) override
 		{
 			packets.emplace_back(opCode, body);
+			if (reaction)
+			{
+				reaction();
+			}
 		}
 
 		void OnClientLost(const uint64 characterGuid, const ClientLossReason reason) override
@@ -234,14 +242,12 @@ TEST_CASE("Packets flow both ways after the proof", "[player_server]")
 	CHECK(client->received == std::vector<uint16>{ game::realm_client_packet::SpellGo, game::realm_client_packet::UpdateObject });
 }
 
-TEST_CASE("Packets sent without a flush arrive with the next flush", "[player_server]")
+TEST_CASE("Packets sent without a flush arrive all the same", "[player_server]")
 {
 	Fixture f;
 	const auto client = f.Enter(7);
 	f.SendToClient(7, game::realm_client_packet::SpellGo, 0, false);
 	f.SendToClient(7, game::realm_client_packet::UpdateObject, 10, false);
-	f.server.Flush(7);
-	f.server.Flush(8);
 	REQUIRE(f.Pump([&client]() { return client->received.size() == 2; }));
 }
 
@@ -465,6 +471,26 @@ TEST_CASE("A farewell arrives after everything that was sent before", "[player_s
 	REQUIRE(f.Pump([&client]() { return client->isLost; }));
 	CHECK(client->received == std::vector<uint16>{ game::realm_client_packet::UpdateObject,
 		game::realm_client_packet::TransferPending, game::realm_client_packet::NodeFarewell });
+	CHECK(f.host.lost.empty());
+}
+
+TEST_CASE("A farewell that answers a packet of the client arrives as well", "[player_server]")
+{
+	Fixture f;
+	const auto client = f.Enter(7);
+	f.host.reaction = [&f]()
+	{
+		f.SendToClient(7, game::realm_client_packet::UpdateObject, 500000);
+		f.SendToClient(7, game::realm_client_packet::TransferPending);
+		f.server.Farewell(7);
+	};
+	client->Send(game::client_realm_packet::AreaTriggerTriggered);
+	client->Send(game::client_realm_packet::MoveStop);
+
+	REQUIRE(f.Pump([&client]() { return client->isLost; }));
+	CHECK(client->received == std::vector<uint16>{ game::realm_client_packet::UpdateObject,
+		game::realm_client_packet::TransferPending, game::realm_client_packet::NodeFarewell });
+	CHECK(f.host.packets.size() == 1);
 	CHECK(f.host.lost.empty());
 }
 

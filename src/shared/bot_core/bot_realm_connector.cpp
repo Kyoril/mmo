@@ -1211,6 +1211,10 @@ namespace mmo
 		m_transferMapId = mapId;
 		m_transferPosition = position;
 		m_transferFacing = facingRadianVal;
+		if (std::exchange(m_acceptPartyOnTransfer, false))
+		{
+			AcceptPartyInvitation();
+		}
 		SendMoveWorldPortAck();
 
 		return PacketParseResult::Pass;

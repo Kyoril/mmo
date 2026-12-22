@@ -619,7 +619,7 @@ namespace mmo
 				}, false);
 		}
 
-		m_connector.FlushProxyPackets(m_character->GetGuid());
+		m_connector.flush();
 	}
 
 	void Player::NotifyObjectsSpawned(const std::vector<GameObjectS*>& requested, const game::spawn_reason::Type reason)
@@ -740,7 +740,7 @@ namespace mmo
 		}
 
 		// Flush packets
-		m_connector.FlushProxyPackets(m_character->GetGuid());
+		m_connector.flush();
 	}
 
 	void Player::NotifyObjectsDespawned(const std::vector<GameObjectS*>& requested, const game::despawn_reason::Type reason)

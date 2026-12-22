@@ -66,7 +66,9 @@ namespace mmo
 				packet.Start(game::realm_client_packet::NodeFarewell);
 				packet.Finish();
 			});
-			m_connection->close();
+
+			// Closed from within the handler of a packet, the connection would not wait for what is being sent.
+			m_connection->Post([connection = m_connection]() { connection->close(); });
 		}
 
 		void Send(const std::vector<char>& packet, const bool flush)
@@ -84,6 +86,16 @@ namespace mmo
 			{
 				m_connection->flush();
 			}
+			else if (!m_isFlushPending)
+			{
+				// Nobody else is sure to flush this connection: it carries the packets of one client only.
+				m_isFlushPending = true;
+				m_connection->Post([strongThis = shared_from_this()]()
+				{
+					strongThis->m_isFlushPending = false;
+					strongThis->m_connection->flush();
+				});
+			}
 
 			if (!m_hasViolated && m_connection->GetPendingSendSize() > m_server->m_limits.maxPendingSendSize)
 			{
@@ -92,8 +104,6 @@ namespace mmo
 				m_connection->Abort();
 			}
 		}
-
-		void Flush() { m_connection->flush(); }
 
 		/// Lets time pass.
 		/// @returns false if the connection has to be given up.
@@ -235,6 +245,7 @@ namespace mmo
 		/// Ticks since the connection began, the last packet arrived or the farewell was sent.
 		uint32 m_ticks { 0 };
 		bool m_isLeaving { false };
+		bool m_isFlushPending { false };
 		bool m_hasViolated { false };
 	};
 
@@ -299,14 +310,6 @@ namespace mmo
 		if (const auto it = m_byCharacter.find(characterGuid); it != m_byCharacter.end())
 		{
 			it->second->Send(packet, flush);
-		}
-	}
-
-	void PlayerServer::Flush(const uint64 characterGuid)
-	{
-		if (const auto it = m_byCharacter.find(characterGuid); it != m_byCharacter.end())
-		{
-			it->second->Flush();
 		}
 	}
 

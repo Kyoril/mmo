@@ -380,6 +380,7 @@ namespace mmo
 
 		bool m_cutNodeOnTransfer { false };
 		bool m_logoutWhileEntering { false };
+		bool m_acceptPartyOnTransfer { false };
 
 		/// The bot is in the world: the realm confirmed the map and the world node spawned it.
 		bool m_worldEntryVerified { false };
@@ -1086,6 +1087,9 @@ namespace mmo
 
 		/// Cuts the connection to the world node as soon as the next map change is announced.
 		void CutNodeOnTransfer() { m_cutNodeOnTransfer = true; }
+
+		/// Accepts the pending party invitation in the middle of the next map change, while no world node has the character.
+		void AcceptPartyOnTransfer() { m_acceptPartyOnTransfer = true; }
 
 		/// Asks for the logout as soon as the realm confirmed the next login, before the character is there.
 		void LogoutWhileEntering() { m_logoutWhileEntering = true; }

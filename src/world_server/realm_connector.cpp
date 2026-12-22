@@ -430,17 +430,6 @@ namespace mmo
 		}, flush);
 	}
 
-	void RealmConnector::FlushProxyPackets(const uint64 characterGuid)
-	{
-		if (m_directCharacters.contains(characterGuid))
-		{
-			m_playerServer->Flush(characterGuid);
-			return;
-		}
-
-		flush();
-	}
-
 	void RealmConnector::SendCharacterData(uint32 mapId, const InstanceId& instanceId, uint32 timePlayed, const GamePlayerS& character)
 	{
 		sendSinglePacket([&character, mapId, &instanceId, timePlayed](auth::OutgoingPacket & outPacket)

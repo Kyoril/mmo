@@ -300,7 +300,7 @@ character, like godmode)
   The runner runs these after all others and brings up the other stack in between.
 - `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
   through the realm. On the normal stack the client connects to the world node itself.
-- `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` (at the next map change),
+- `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` and `AcceptPartyOnTransfer()` (at the next map change),
   `SetNodePort(port)` (0 = the real one), `Relogin([whileEntering])`, `TryReconnect()` (false if the login is
   refused) and `LastEnterWorldFailure()` test the connection to the world node, see the `node_*` scenarios.
 - `e2e_run.ps1 -RealmDelay <ms>` / `-NodeDelay <ms>` hold back what the clients receive on one of the two

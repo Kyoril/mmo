@@ -184,6 +184,14 @@ namespace mmo
 		/// Gets the world node this player is currently on.
 		std::shared_ptr<World> GetWorld() const { return m_world.lock(); }
 
+		/// Gets the world node that has the character or was asked to take it. Changes of the character go there:
+		/// a node that waits for the client keeps them until the character enters. Null in the middle of a map change.
+		[[nodiscard]] std::shared_ptr<World> GetOwningWorld() const
+		{
+			const std::shared_ptr<World> world = m_world.lock();
+			return world ? world : m_joiningWorld.lock();
+		}
+
 		/// Builds a party member stats packet for this player.
 		void BuildPartyMemberStatsPacket(game::OutgoingPacket &packet, uint32 groupUpdateFlags, const Player& viewer) const;
 
@@ -621,9 +629,6 @@ namespace mmo
 	private:
 		/// Closes the connection if still connected.
 		void Destroy();
-
-		/// Gets the world node that has the character or was asked to take it.
-		[[nodiscard]] std::shared_ptr<World> GetOwningWorld() const;
 
 		/// The world node has the character and waits for the client to connect.
 		void OnWorldPrepared(const std::shared_ptr<World>& world, const World::Ticket& ticket, bool login);

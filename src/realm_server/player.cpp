@@ -157,12 +157,6 @@ namespace mmo
 		m_manager.PlayerDisconnected(*this);
 	}
 
-	std::shared_ptr<World> Player::GetOwningWorld() const
-	{
-		const std::shared_ptr<World> world = m_world.lock();
-		return world ? world : m_joiningWorld.lock();
-	}
-
 	void Player::DoCharEnum()
 	{
 		// RequestHandler
@@ -1457,7 +1451,7 @@ namespace mmo
 					},
 					m_database.GetResultDispatcher() }, m_timerQueue, m_shardService);
 			m_group->Create(m_characterData->characterId, m_characterData->name);
-			if (const auto world = GetWorld())
+			if (const auto world = GetOwningWorld())
 			{
 				NotifyWorldOfGroup(*world);
 			}
@@ -1552,9 +1546,11 @@ namespace mmo
 
 		m_inviterGuid = 0;
 
-		const auto world = GetWorld();
-		ASSERT(world);
-		NotifyWorldOfGroup(*world);
+		// In the middle of a map change nobody has the character. The next node gets the group with it.
+		if (const auto world = GetOwningWorld())
+		{
+			NotifyWorldOfGroup(*world);
+		}
 
 		return PacketParseResult::Pass;
 	}
@@ -1706,7 +1702,7 @@ namespace mmo
 		{
 			if (const auto memberPlayer = m_manager.GetPlayerByCharacterGuid(memberGuid))
 			{
-				if (const auto world = memberPlayer->GetWorld())
+				if (const auto world = memberPlayer->GetOwningWorld())
 				{
 					world->NotifyPlayerGroupLootMethodChanged(memberGuid, method, lootMasterGuid, lootThreshold);
 				}
@@ -2820,7 +2816,7 @@ namespace mmo
 
 		m_characterData->guildId = guildId;
 
-		const auto world = GetWorld();
+		const auto world = GetOwningWorld();
 		if (!world)
 		{
 			return;
