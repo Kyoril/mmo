@@ -522,20 +522,41 @@ TEST_CASE("without any other place the shard opens again", "[shard_closing_servi
 
 TEST_CASE("leaving a closing shard is no shard change that counts", "[shard_closing_service]")
 {
-	ClosingFixture f;
-	f.OpenTwoShards();
+	ClosingFixture f(10, 3);
+	f.OpenShards(3);
 	f.Put({ 3 }, f.b);
+
+	// Two changes that count.
 	f.Put({ 1 }, f.a);
+	f.Put({ 1 }, f.b);
+	f.Put({ 1 }, f.a);
+	const ShardDirectory& directory = f.service->GetDirectory();
+
 	REQUIRE_FALSE(f.service->CloseShard(f.a, 10 * Minute));
 	REQUIRE(f.service->SwitchNow(1));
 	f.Arrive(1);
-	f.service->OnShardClosed(f.a);
-
-	// Two more changes: with the first one they would be three.
-	f.Login(50);
-	ShardDirectory const& directory = f.service->GetDirectory();
+	const InstanceId target = f.Place(1);
+	CHECK(directory.GetLastShard(1, Alestia) == target);
 	CHECK_FALSE(directory.IsGroupRulePaused(1, Alestia, f.now));
-	CHECK(directory.GetLastShard(1, Alestia) == f.b);
+
+	// The next one is the third.
+	f.Put({ 1 }, target == f.b ? f.c : f.b);
+	CHECK(directory.IsGroupRulePaused(1, Alestia, f.now));
+}
+
+TEST_CASE("the held place survives a logout on the way", "[shard_closing_service]")
+{
+	ClosingFixture f;
+	f.OpenTwoShards();
+	f.Put({ 1, 2 }, f.a);
+	f.Put({ 3 }, f.b);
+	REQUIRE_FALSE(f.service->CloseShard(f.a, 10 * Minute));
+	REQUIRE(f.service->SwitchNow(1));
+
+	f.service->OnLeft(1, false);
+	CHECK(f.Held(1) == f.b);
+	f.Login(1);
+	CHECK(f.LoginShard(1) == f.b);
 }
 
 TEST_CASE("a place is found again after a dungeon", "[shard_closing_service]")
