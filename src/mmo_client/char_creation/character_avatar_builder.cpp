@@ -65,7 +65,7 @@ namespace mmo
 		for (uint32 slot = 0; slot < equipmentDisplayIds.size(); ++slot)
 		{
 			const uint32 displayId = equipmentDisplayIds[slot];
-			if (displayId == 0)
+			if (displayId == 0 || !ShouldShowEquipmentSlot(slot, equipmentDisplayIds[player_equipment_slots::Chest] != 0))
 			{
 				continue;
 			}

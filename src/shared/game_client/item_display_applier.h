@@ -3,6 +3,7 @@
 #pragma once
 
 #include "base/typedefs.h"
+#include "game/item.h"
 #include "item_bone_attachment.h"
 
 #include <map>
@@ -10,6 +11,12 @@
 
 namespace mmo
 {
+	/// Shirts and chest armor replace the same torso mesh. The outer garment takes precedence.
+	[[nodiscard]] constexpr bool ShouldShowEquipmentSlot(uint32 slot, bool hasChestArmor)
+	{
+		return slot != player_equipment_slots::Body || !hasChestArmor;
+	}
+
 	/// @brief Resolves the mesh file a model data entry renders (the base mesh of customizable
 	///	models). Empty for unknown models. Used to match item display variants to models.
 	String ResolveModelMeshFile(uint32 modelId);
