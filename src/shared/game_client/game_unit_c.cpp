@@ -26,6 +26,7 @@
 #include "client_data/project.h"
 #include "frame_ui/font_mgr.h"
 #include "graphics/graphics_device.h"
+#include "game/attribute.h"
 #include "game/aura.h"
 #include "game/emote_defs.h"
 #include "game/owner_chain.h"
@@ -2377,7 +2378,7 @@ namespace mmo
 				{
 					if (source.statid() == statId)
 					{
-						stat += static_cast<int32>(source.factor() * static_cast<float>(statValue));
+						stat += static_cast<int32>(GetAttributeFactorPart(source, static_cast<float>(statValue)));
 					}
 				}
 			}

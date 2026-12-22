@@ -66,7 +66,7 @@ CLASS_GROWTH = {
     SCOUT: (26, 30, 23, 23, 22),
 }
 
-# {field: (attribute, factor)}: every point adds factor
+# {field: (attribute, factor)}: every point adds factor (fields in FACTORS_ABOVE_20: every point above 20)
 COMMON_FACTORS = {"armorStatSources": (FORTITUDE, 2.0)}
 CLASS_FACTORS = {
     WARRIOR: {"attackPowerStatSources": (MIGHT, 2.0), "healthStatSources": (FORTITUDE, 15.0),
@@ -81,6 +81,7 @@ CLASS_FACTORS = {
 }
 FACTOR_FIELDS = ("attackPowerStatSources", "armorStatSources", "healthStatSources", "manaStatSources",
                  "blockvaluestatsources")
+FACTORS_ABOVE_20 = {"blockvaluestatsources"}
 
 # {field: (attribute, points)}: that many points above 20 add 1
 COMMON_RATIOS = {
@@ -92,12 +93,11 @@ COMMON_RATIOS = {
     "dodgeSources": (INSTINCT, 2.5),
     "critTakenSources": (INSTINCT, 3.0),
 }
-CASTER_RATIOS = {"healthRegenSources": (FORTITUDE, 4.0), "manaRegenSources": (FERVOR, 6.0)}
 CLASS_RATIOS = {
-    WARRIOR: {"healthRegenSources": (FORTITUDE, 1.5), "rageGenerationSources": (FERVOR, 1 / 1.5)},
-    MAGE: CASTER_RATIOS,
-    CLERIC: CASTER_RATIOS,
-    ACOLYTE: CASTER_RATIOS,
+    WARRIOR: {"healthRegenSources": (FORTITUDE, 1.75), "rageGenerationSources": (FERVOR, 1 / 1.5)},
+    MAGE: {"healthRegenSources": (FORTITUDE, 3.25), "manaRegenSources": (FERVOR, 6.0)},
+    CLERIC: {"healthRegenSources": (FORTITUDE, 4.0), "manaRegenSources": (FERVOR, 5.5)},
+    ACOLYTE: {"healthRegenSources": (FORTITUDE, 5.5), "manaRegenSources": (FERVOR, 7.5)},
     SCOUT: {"healthRegenSources": (FORTITUDE, 1.5), "energyRegenSources": (FERVOR, 1 / 1.5)},
 }
 RATIO_FIELDS = (*COMMON_RATIOS, "healthRegenSources", "manaRegenSources", "rageGenerationSources",
@@ -137,7 +137,7 @@ def growth(class_id, level):
 def solve_flat(before, from_attributes):
     """The flat value for which flat + from_attributes misses both values before by the same share."""
     (y1, y2), (a1, a2) = before, from_attributes
-    return round((2 - a1 / y1 - a2 / y2) / (1 / y1 + 1 / y2), 2)
+    return round((2 - a1 / y1 - a2 / y2) / (1 / y1 + 1 / y2), 3)
 
 
 def calibrate_class(entry, before):
@@ -179,7 +179,9 @@ def rework_classes(m, baseline):
             entry.ClearField(field)
             if field in factors:
                 attribute, factor = factors[field]
-                getattr(entry, field).add(statId=attribute, factor=factor)
+                source = getattr(entry, field).add(statId=attribute, factor=factor)
+                if field in FACTORS_ABOVE_20:
+                    source.above = BASE_VALUE
         ratios = {**COMMON_RATIOS, **CLASS_RATIOS[entry.id]}
         for field in RATIO_FIELDS:
             entry.ClearField(field)

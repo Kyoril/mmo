@@ -47,15 +47,15 @@ GAIN_OF_6 = {
     INSTINCT: {"dodge": 2.4, "crit_taken": 2.0},
 }
 CLASS_GAIN_OF_6 = {
-    WARRIOR: {MIGHT: {"attack_power": 12}, FORTITUDE: {"health": 90, "health_regen": 4.0, "block_value": 3.0},
+    WARRIOR: {MIGHT: {"attack_power": 12}, FORTITUDE: {"health": 90, "health_regen": 6 / 1.75, "block_value": 3.0},
               FERVOR: {"rage_generation": 9.0}},
-    MAGE: {MIGHT: {"attack_power": 6}, FORTITUDE: {"health": 48, "health_regen": 1.5},
-           FERVOR: {"mana": 90, "mana_regen": 1.0}},
-    CLERIC: {MIGHT: {"attack_power": 6}, FORTITUDE: {"health": 48, "health_regen": 1.5},
-             FERVOR: {"mana": 78, "mana_regen": 1.0}},
-    ACOLYTE: {MIGHT: {"attack_power": 6}, FORTITUDE: {"health": 60, "health_regen": 1.5},
-              FERVOR: {"mana": 66, "mana_regen": 1.0}},
-    SCOUT: {MIGHT: {"attack_power": 12}, FORTITUDE: {"health": 60, "health_regen": 4.0},
+    MAGE: {MIGHT: {"attack_power": 6}, FORTITUDE: {"health": 48, "health_regen": 6 / 3.25},
+           FERVOR: {"mana": 90, "mana_regen": 6 / 6.0}},
+    CLERIC: {MIGHT: {"attack_power": 6}, FORTITUDE: {"health": 48, "health_regen": 6 / 4.0},
+             FERVOR: {"mana": 78, "mana_regen": 6 / 5.5}},
+    ACOLYTE: {MIGHT: {"attack_power": 6}, FORTITUDE: {"health": 60, "health_regen": 6 / 5.5},
+              FERVOR: {"mana": 66, "mana_regen": 6 / 7.5}},
+    SCOUT: {MIGHT: {"attack_power": 12}, FORTITUDE: {"health": 60, "health_regen": 6 / 1.5},
             FERVOR: {"energy_regen": 9.0}},
 }
 
@@ -123,13 +123,15 @@ class AttributeReworkDataTest(unittest.TestCase):
                     self.assertLessEqual(abs(regen_after - regen_before), 0.1 * regen_before, "mana_regen")
                     self.assertEqual({**before, "mana_regen": None}, {**after, "mana_regen": None})
 
-    def assert_naked_values_close(self, name):
+    def assert_naked_values_close(self, name, limit=None):
+        """limit: largest absolute difference; without one the values may differ by 5 %."""
         for class_id, levels in self.baseline["classes"].items():
             for level in (1, 10):
                 before = levels[level][name]
                 after = stat_model.class_values(self.classes[class_id], level)[name]
                 with self.subTest(character_class=self.classes[class_id].name, level=level):
-                    self.assertLessEqual(abs(after - before), 0.05 * before, f"{name}: {before:.2f} -> {after:.2f}")
+                    allowed = 0.05 * before if limit is None else limit
+                    self.assertLessEqual(abs(after - before), allowed, f"{name}: {before:.2f} -> {after:.2f}")
 
     def test_naked_health(self):
         self.assert_naked_values_close("health")
@@ -141,7 +143,8 @@ class AttributeReworkDataTest(unittest.TestCase):
         self.assert_naked_values_close("attack_power")
 
     def test_naked_armor(self):
-        self.assert_naked_values_close("armor")
+        # The design fixes 2 armor per point of Fortitude and accepts the armor lost from old Agility.
+        self.assert_naked_values_close("armor", limit=20)
 
     def test_naked_health_regeneration(self):
         self.assert_naked_values_close("health_regen")
@@ -180,7 +183,7 @@ class AttributeReworkDataTest(unittest.TestCase):
         for entry in self.classes.values():
             values = stat_model.class_values(entry, 1)
             for name in ("crit", "spell_crit", "crit_damage", "crit_taken", "dodge", "spell_damage", "healing",
-                         "rage_generation", "energy_regen"):
+                         "rage_generation", "energy_regen", "block_value"):
                 with self.subTest(character_class=entry.name, value=name):
                     self.assertEqual(0.0, values[name])
 

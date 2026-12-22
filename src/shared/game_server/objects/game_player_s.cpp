@@ -2979,7 +2979,7 @@ namespace mmo
 				const auto &statSource = m_classEntry->attackpowerstatsources(i);
 				if (statSource.statid() < MaxAttributes)
 				{
-					baseValue += static_cast<float>(Get<uint32>(object_fields::Stat + statSource.statid())) * statSource.factor();
+					baseValue += GetAttributeFactorPart(statSource, static_cast<float>(Get<uint32>(object_fields::Stat + statSource.statid())));
 				}
 			}
 
@@ -3011,7 +3011,7 @@ namespace mmo
 				const auto &statSource = m_classEntry->armorstatsources(i);
 				if (statSource.statid() < MaxAttributes)
 				{
-					armor += static_cast<float>(Get<uint32>(object_fields::Stat + statSource.statid())) * statSource.factor();
+					armor += GetAttributeFactorPart(statSource, static_cast<float>(Get<uint32>(object_fields::Stat + statSource.statid())));
 				}
 			}
 		}
@@ -3036,7 +3036,7 @@ namespace mmo
 				const auto& statSource = m_classEntry->blockvaluestatsources(i);
 				if (statSource.statid() < MaxAttributes)
 				{
-					blockValue += static_cast<float>(Get<uint32>(object_fields::Stat + statSource.statid())) * statSource.factor();
+					blockValue += GetAttributeFactorPart(statSource, static_cast<float>(Get<uint32>(object_fields::Stat + statSource.statid())));
 				}
 			}
 		}
@@ -3062,7 +3062,7 @@ namespace mmo
 				const auto& statSource = m_classEntry->critblockchancestatsources(i);
 				if (statSource.statid() < MaxAttributes)
 				{
-					chance += static_cast<float>(Get<uint32>(object_fields::Stat + statSource.statid())) * statSource.factor();
+					chance += GetAttributeFactorPart(statSource, static_cast<float>(Get<uint32>(object_fields::Stat + statSource.statid())));
 				}
 			}
 		}

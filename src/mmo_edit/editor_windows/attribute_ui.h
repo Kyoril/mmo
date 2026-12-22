@@ -11,6 +11,8 @@
 #include <imgui.h>
 
 #include <array>
+#include <type_traits>
+#include <utility>
 
 namespace mmo
 {
@@ -124,14 +126,28 @@ namespace mmo
 		return changed;
 	}
 
+	/// @brief Tells whether a source message has a neutral value (`above` field).
+	template<typename TSource, typename = void>
+	struct HasNeutralValue : std::false_type
+	{
+	};
+
+	template<typename TSource>
+	struct HasNeutralValue<TSource, std::void_t<decltype(std::declval<const TSource&>().above())>> : std::true_type
+	{
+	};
+
 	/// @brief Draws an editable list of stat sources which add (attribute value * factor) to a
-	///        derived value. Works with every message that has `statid` and `factor` fields.
+	///        derived value. Works with every message that has `statid` and `factor` fields; an
+	///        `above` field gets a column of its own.
 	/// @param tableId Unique ImGui id of the list.
 	/// @param attributes The project's attribute manager.
 	/// @param sources The repeated message field to edit.
 	template<typename TRepeated>
 	void DrawAttributeFactorSourceList(const char* tableId, const proto::AttributeManager& attributes, TRepeated& sources)
 	{
+		constexpr bool hasNeutralValue = HasNeutralValue<typename TRepeated::value_type>::value;
+
 		ImGui::PushID(tableId);
 
 		if (DrawSuccessButton("Add", ImVec2(-1, 0)))
@@ -141,10 +157,14 @@ namespace mmo
 			added->set_factor(1.0f);
 		}
 
-		if (ImGui::BeginTable("sources", 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuterV | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_NoSavedSettings))
+		if (ImGui::BeginTable("sources", hasNeutralValue ? 3 : 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuterV | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_NoSavedSettings))
 		{
 			ImGui::TableSetupColumn("Attribute", ImGuiTableColumnFlags_DefaultSort);
 			ImGui::TableSetupColumn("Factor", ImGuiTableColumnFlags_WidthStretch);
+			if constexpr (hasNeutralValue)
+			{
+				ImGui::TableSetupColumn("Counts above", ImGuiTableColumnFlags_WidthStretch);
+			}
 			ImGui::TableHeadersRow();
 
 			for (int index = 0; index < sources.size(); ++index)
@@ -167,6 +187,23 @@ namespace mmo
 				if (ImGui::InputFloat("##factor", &factor))
 				{
 					source->set_factor(factor);
+				}
+
+				if constexpr (hasNeutralValue)
+				{
+					ImGui::TableNextColumn();
+					float above = source->above();
+					if (ImGui::InputFloat("##above", &above))
+					{
+						if (above != 0.0f)
+						{
+							source->set_above(above);
+						}
+						else
+						{
+							source->clear_above();
+						}
+					}
 				}
 
 				ImGui::SameLine();

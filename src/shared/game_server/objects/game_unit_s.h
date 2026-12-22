@@ -662,12 +662,7 @@ namespace mmo
 		/// @returns The contribution of the source.
 		static float AttributeSourceContribution(const float value, const float above, const float pointsPer)
 		{
-			if (above == 0.0f)
-			{
-				return value / pointsPer;
-			}
-
-			return std::max(0.0f, value - above) / pointsPer;
+			return CountedAttributePoints(value, above) / pointsPer;
 		}
 
 		/// Sums the contributions of the calculated attribute modifier values over attribute ratio

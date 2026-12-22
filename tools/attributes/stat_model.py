@@ -36,24 +36,31 @@ def f32(value):
     return struct.unpack("<f", struct.pack("<f", value))[0]
 
 
+def points_above(value, above):
+    """CountedAttributePoints in game/attribute.h: with a neutral value only the points above it count."""
+    return f32(value) if above == 0.0 else max(0.0, f32(value - above))
+
+
 def ratio_sum(sources, values):
     """GameUnitS::SumAttributeModifierRatios / SumAttributeFieldRatios."""
     total = 0.0
     for source in sources:
         if source.attribute < MAX_ATTRIBUTES and source.pointsPer != 0.0:
-            value = f32(values[source.attribute])
-            if source.above != 0.0:
-                value = max(0.0, f32(value - source.above))
-            total = f32(total + f32(value / source.pointsPer))
+            total = f32(total + f32(points_above(values[source.attribute], source.above) / source.pointsPer))
     return total
 
 
+def factor_part(source, values):
+    """GetAttributeFactorPart in game/attribute.h: the part of one AttackPowerStatSource."""
+    return f32(points_above(values[source.statId], source.above) * source.factor)
+
+
 def factor_sum(sources, values, start=0.0):
-    """Adds attribute * factor for every source to a float."""
+    """Adds the parts of all AttackPowerStatSources to a float."""
     total = start
     for source in sources:
         if source.statId < MAX_ATTRIBUTES:
-            total = f32(total + f32(values[source.statId] * source.factor))
+            total = f32(total + factor_part(source, values))
     return total
 
 
@@ -80,7 +87,7 @@ def class_values(class_entry, level, points=None, gear=None):
     armor = 0
     for source in class_entry.armorStatSources:
         if source.statId < MAX_ATTRIBUTES:
-            armor = int(f32(armor + f32(values[source.statId] * source.factor)))
+            armor = int(f32(armor + factor_part(source, values)))
 
     attack_power = factor_sum(class_entry.attackPowerStatSources, values,
                               f32(level * class_entry.attackPowerPerLevel))

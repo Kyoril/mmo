@@ -66,9 +66,9 @@ New ids instead of reusing 0-4: a forgotten old reference then points at nothing
 | Health | unchanged class factors: Warrior 15, Scout and Acolyte 10, Mage and Cleric 8 |
 | Armor | 2 |
 | Block value | 0.5, Warrior only |
-| Health regeneration out of combat | 1 per tick per 1.5 points (Warrior, Scout), per 4 points (casters) |
+| Health regeneration out of combat | 1 per tick per 1.75 points (Warrior), 1.5 (Scout), 3.25 (Mage), 4 (Cleric), 5.5 (Acolyte) |
 | Mana | Mage 15, Cleric 13, Acolyte 11 |
-| Mana regeneration | 1 per tick per 6 points |
+| Mana regeneration | 1 per tick per 6 points (Mage), 5.5 (Cleric), 7.5 (Acolyte) |
 | Rage from auto-attacks and damage taken | +1.5 % |
 | Energy regeneration | +1.5 % |
 | Dodge | 1 % per 2.5 points |

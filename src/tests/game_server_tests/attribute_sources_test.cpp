@@ -115,6 +115,64 @@ TEST_CASE("Unit class attribute sources support a neutral value too", "[attribut
 	CHECK(unit->SumAttributeFieldRatios(sources) == Approx(3.0f));
 }
 
+TEST_CASE("A block value source only counts the points above its neutral value", "[attribute_sources]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+	proto::Project project;
+	auto unit = MakeUnit(project, timers);
+	REQUIRE(unit->GetBlockValue() == Approx(0.0f));
+
+	auto* source = project.classes.getById(1)->add_blockvaluestatsources();
+	source->set_statid(TestAttribute);
+	source->set_factor(0.5f);
+	source->set_above(20.0f);
+
+	SetTestAttribute(*unit, 20);
+	CHECK(unit->GetBlockValue() == Approx(0.0f));
+	SetTestAttribute(*unit, 28);
+	CHECK(unit->GetBlockValue() == Approx(4.0f));
+	SetTestAttribute(*unit, 10);
+	CHECK(unit->GetBlockValue() == Approx(0.0f));
+
+	// Without a neutral value every point counts.
+	source->clear_above();
+	SetTestAttribute(*unit, 28);
+	CHECK(unit->GetBlockValue() == Approx(14.0f));
+	SetTestAttribute(*unit, 10);
+	CHECK(unit->GetBlockValue() == Approx(5.0f));
+}
+
+TEST_CASE("Attack power and armor sources support a neutral value too", "[attribute_sources]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+	proto::Project project;
+	auto unit = MakeUnit(project, timers);
+	auto* cls = project.classes.getById(1);
+	std::vector<proto::AttackPowerStatSource*> sources{ cls->add_attackpowerstatsources(), cls->add_armorstatsources() };
+	for (auto* source : sources)
+	{
+		source->set_statid(TestAttribute);
+		source->set_factor(2.0f);
+	}
+
+	SetTestAttribute(*unit, 28);
+	unit->UpdateDamage();
+	unit->UpdateArmor();
+	CHECK(unit->Get<float>(object_fields::AttackPower) == Approx(56.0f));
+	CHECK(unit->Get<int32>(object_fields::Armor) == 56);
+
+	for (auto* source : sources)
+	{
+		source->set_above(20.0f);
+	}
+	unit->UpdateDamage();
+	unit->UpdateArmor();
+	CHECK(unit->Get<float>(object_fields::AttackPower) == Approx(16.0f));
+	CHECK(unit->Get<int32>(object_fields::Armor) == 16);
+}
+
 // The effects attributes have on a player, with the factors of the design: only the points above 20
 // count, and only players get them.
 
