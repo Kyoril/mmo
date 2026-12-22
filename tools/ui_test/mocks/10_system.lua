@@ -151,6 +151,7 @@ function WorldMapGetPlayerInfo()
 end
 
 function WorldMapCenterOnPlayer() end
+function WorldMapOnOpened() end
 function WorldMapShowWholeMap() end
 function WorldMapZoomIn() end
 function WorldMapZoomOut() end

@@ -82,6 +82,15 @@ class WeaponLooksTest(unittest.TestCase):
                     self.assertNotIn(look, looks, f"looks like {looks.get(look)}")
                     looks[look] = item.name
 
+    def test_no_two_weapons_share_a_bag_icon(self):
+        icons = {}
+        for item in self.weapons:
+            with self.subTest(item=item.name):
+                icon = self.displays[item.displayid].icon
+                self.assertTrue((CLIENT_ROOT / icon).is_file(), f"icon {icon} missing")
+                self.assertNotIn(icon.lower(), icons, f"same icon as {icons.get(icon.lower())}")
+                icons[icon.lower()] = item.name
+
     def test_level_3_weapons_are_sold(self):
         sold = {entry.item for entry in self.vendors[WEAPON_MERCHANTS].items if entry.isactive}
         for item in LEVEL_3_WEAPONS:

@@ -379,6 +379,7 @@ UiTest.StubApi({
 	"WorldMapGetMapName",
 	"WorldMapGetPlayerInfo",
 	"WorldMapHasMap",
+	"WorldMapOnOpened",
 	"WorldMapShowWholeMap",
 	"WorldMapZoomIn",
 	"WorldMapZoomOut",

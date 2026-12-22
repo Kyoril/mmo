@@ -92,6 +92,19 @@ namespace mmo
 		/// @brief Gets the configured fade-out duration of an entry in seconds (0 if unknown).
 		float GetEntryFadeOutSeconds(uint32 soundId) const;
 
+		/// @brief Lets music fade out over a scene change. The mixer runs the fade, so the music carries on
+		///	while the next scene blocks the main thread, however long that takes.
+		/// @param channel Channel of the music. The caller gives it up.
+		/// @param seconds Length of the fade, unless FinishMusicFade ends it sooner.
+		/// @param now Current time in milliseconds.
+		void FadeOutMusic(ChannelIndex channel, float seconds, GameTime now);
+
+		/// @brief Brings a fade started by FadeOutMusic to its end, once something else can be heard.
+		///	Does nothing if there is none or it was brought to its end before.
+		/// @param seconds The music is silent after at most this time.
+		/// @param now Current time in milliseconds.
+		void FinishMusicFade(float seconds, GameTime now);
+
 	private:
 		/// @brief Resolves the playback SoundType from the entry flags.
 		static SoundType GetSoundTypeFromEntry(const proto_client::SoundEntry& entry);
@@ -127,6 +140,11 @@ namespace mmo
 		IAudio& m_audio;
 		const proto_client::SoundManager& m_sounds;
 		std::unordered_map<uint32, ShuffleState> m_shuffleStates;
+
+		/// Music which is fading out (see FadeOutMusic), or InvalidChannel.
+		ChannelIndex m_fadingMusic = InvalidChannel;
+		GameTime m_musicFadeStart = 0;
+		float m_musicFadeSeconds = 0.0f;
 	};
 
 	/// @brief Manages a long-running looped sound slot (zone music, zone ambience) which
@@ -154,8 +172,20 @@ namespace mmo
 		/// back in without restarting playback, so rapid back-and-forth changes stay smooth.
 		void SetSound(uint32 soundId);
 
+		/// @brief Like SetSound, but the audio mixer fades the new sound in instead of Update, so that it comes
+		///        up evenly while the thread is busy loading a world.
+		/// @remark Update must still be called now and then until the sound's stream has opened.
+		/// @param fadeSeconds Duration of the fade-in, instead of the entry's own.
+		void SetSoundWhileLoading(uint32 soundId, float fadeSeconds);
+
 		/// @brief Advances the running fades, if any.
 		void Update(float deltaSeconds);
+
+		/// @brief Whether the requested sound has started, as opposed to one whose stream is still opening.
+		[[nodiscard]] bool IsPlaying() const
+		{
+			return m_activeChannel != InvalidChannel;
+		}
 
 		/// @brief Immediately stops all playback (active and outgoing) without fading.
 		void Stop();
@@ -176,6 +206,10 @@ namespace mmo
 			/// Normalized fade change per second (1 / fadeOutSeconds); 0 = never (instant handled separately).
 			float fadeOutPerSec = 0.0f;
 		};
+
+		/// @brief Requests a sound. See SetSound and SetSoundWhileLoading.
+		/// @param mixerFadeSeconds Fade-in run by the audio mixer, 0 for the entry's own fade run by Update.
+		void RequestSound(uint32 soundId, float mixerFadeSeconds);
 
 		/// @brief Moves the current active sound (if any) into the fade-out list.
 		void RetireActiveSound();
@@ -201,5 +235,7 @@ namespace mmo
 		// Requested sound whose stream is still opening (0 = none).
 		uint32 m_pendingSoundId = 0;
 		SoundIndex m_pendingSound = InvalidSound;
+		/// Fade-in of the pending sound run by the mixer, in seconds (0 = the entry's fade, run by Update).
+		float m_pendingMixerFade = 0.0f;
 	};
 }

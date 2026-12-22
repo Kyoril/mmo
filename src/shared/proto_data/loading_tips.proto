@@ -19,6 +19,10 @@ message LoadingTip
 	// The tip as shown on the loading screen (base English text).
 	optional string text = 3;
 
+	// Starter tips: shown only when a character of at most this level enters the world, and then
+	// instead of the general tips. 0 = a general tip.
+	optional uint32 max_level = 4;
+
 	repeated LocalizedString text_loc = 200;
 }
 

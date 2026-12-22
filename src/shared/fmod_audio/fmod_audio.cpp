@@ -714,6 +714,41 @@ namespace mmo
 		*channelIndex = InvalidChannel;
 	}
 
+	void FMODAudio::FadeChannel(const ChannelIndex channelIndex, const float from, const float to, const float seconds, const bool stopWhenDone)
+	{
+		if (channelIndex == InvalidChannel)
+		{
+			return;
+		}
+
+		assert(channelIndex < MaximumSoundChannels);
+		FMOD::Channel* channel = m_channelArray[channelIndex].GetFMODChannel();
+		if (!channel)
+		{
+			return;
+		}
+
+		int sampleRate = 0;
+		unsigned long long clock = 0;
+		if (m_system->getSoftwareFormat(&sampleRate, nullptr, nullptr) != FMOD_OK || channel->getDSPClock(nullptr, &clock) != FMOD_OK)
+		{
+			// The channel is gone already
+			return;
+		}
+
+		const unsigned long long end = clock + static_cast<unsigned long long>(std::max(0.0f, seconds) * static_cast<float>(sampleRate));
+		channel->removeFadePoints(0, std::numeric_limits<unsigned long long>::max());
+		channel->addFadePoint(clock, from);
+		channel->addFadePoint(end, to);
+		if (stopWhenDone)
+		{
+			channel->setDelay(0, end, true);
+		}
+
+		// The caller may block for a while before the next regular update
+		m_system->update();
+	}
+
 	void FMODAudio::StopAllSounds()
 	{
 		ChannelIndex channelIndex;
