@@ -40,7 +40,8 @@ namespace mmo
 
 	const void* SubEntity::GetInstancingGeometry() const
 	{
-		if (m_parent.HasSkeleton() || !m_subMesh.indexData)
+		// Merged draws know no opacity
+		if (m_parent.HasSkeleton() || !m_subMesh.indexData || GetOpacity() < 1.0f)
 		{
 			return nullptr;
 		}
