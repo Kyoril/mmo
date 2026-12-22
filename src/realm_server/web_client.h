@@ -3,11 +3,16 @@
 #pragma once
 
 #include "web_services/web_client.h"
+#include "node_id.h"
+#include "base/typedefs.h"
+
+#include <optional>
 
 namespace mmo
 {
 	class AsyncDatabase;
 	struct IDatabase;
+	class ShardService;
 	class WebService;
 
 	class WebClient
@@ -57,8 +62,23 @@ namespace mmo
 		/// POST /shards/drain: stops a shard ('id') from attracting players, so it closes once empty.
 		void handleDrainShard(const net::http::IncomingRequest& request, web::WebResponse& response) const;
 
-		/// Closes a shard after a countdown. Its players move to others.
+		/// GET /nodes: lists the world nodes and who is in a dungeon on them.
+		void handleGetNodes(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+
+		/// POST /nodes/retire: moves everybody off a node ('name') and shuts it down ('countdown' in seconds).
+		void handleRetireNode(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+
+		/// POST /nodes/retire/cancel: takes a retiring node ('name') back into the pool.
+		void handleCancelRetiring(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+
+		/// POST /shards/close: closes a shard ('id') after a countdown ('countdown' in seconds). Its players move to others.
 		void handleCloseShard(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+
+		/// Finds the world node with the given name ('name'), or returns 0.
+		[[nodiscard]] NodeId FindNodeByName(const net::http::IncomingRequest& request) const;
+
+		/// Reads 'countdown', by default the one of the configuration. Answers the request itself if it is invalid.
+		[[nodiscard]] std::optional<GameTime> ReadCountdown(const net::http::IncomingRequest& request, web::WebResponse& response, const ShardService& shards) const;
 
 	private:
 		WebService& m_service;

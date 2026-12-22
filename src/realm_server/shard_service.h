@@ -118,6 +118,43 @@ namespace mmo
 	/// Says in English why a shard cannot be closed.
 	[[nodiscard]] String DescribeRefusal(const ClosingRefusal& refusal);
 
+	/// What retiring a node takes.
+	struct RetirePlan
+	{
+		/// Players who have to go to other nodes, those in dungeons left out.
+		uint32 players = 0;
+
+		/// Shards that open on other nodes before anybody is told.
+		uint32 newShards = 0;
+	};
+
+	/// Why a node cannot retire.
+	struct RetireRefusal
+	{
+		enum class Reason : uint8
+		{
+			UnknownNode,
+			AlreadyRetiring,
+
+			/// A map could not be entered any more.
+			NoOtherHost,
+
+			/// The other nodes do not have enough places.
+			NoRoom
+		};
+
+		Reason reason = Reason::UnknownNode;
+
+		/// Only with NoOtherHost.
+		MapId mapId = 0;
+
+		/// Only with NoRoom.
+		uint32 missingPlaces = 0;
+	};
+
+	/// Says in English why a node cannot retire.
+	[[nodiscard]] String DescribeRefusal(const RetireRefusal& refusal);
+
 	/// What a character in a closing shard has to know.
 	struct ClosingNotice
 	{
@@ -269,6 +306,16 @@ namespace mmo
 		/// @returns Why this is not possible. Nothing has changed then.
 		std::optional<ClosingRefusal> CloseShard(InstanceId id, GameTime countdown);
 
+		/// Takes a node out of the pool: opens shards on other nodes as needed, then closes all of its own.
+		/// Dungeons on it can be finished. nodeEmpty follows once nothing is left.
+		/// @param countdown Time until whoever is left in a shard is sent out.
+		/// @returns What will happen, or why this is not possible. Nothing has changed then.
+		std::variant<RetirePlan, RetireRefusal> RetireNode(NodeId node, GameTime countdown);
+
+		/// Takes a node back into the pool. Shards that are closing already do close.
+		/// @returns false if the node is not retiring or nodeEmpty was fired.
+		bool CancelRetiring(NodeId node);
+
 		/// A character in a closing shard wants to go now. It does as soon as it is free.
 		/// @returns false if there is nothing to switch from, or it is on its way already.
 		bool SwitchNow(uint64 characterGuid);
@@ -308,6 +355,9 @@ namespace mmo
 
 		/// Fired for characters in a closing shard. Who enters one has to ask GetClosingTime.
 		signal<void(uint64 characterGuid, const ClosingNotice& notice)> closingNotice;
+
+		/// Fired once when a retiring node has no players and no instances any more.
+		signal<void(NodeId node)> nodeEmpty;
 
 	private:
 		/// A request from its arrival to its answer.
@@ -380,6 +430,45 @@ namespace mmo
 			std::map<uint64, uint32> failures;
 		};
 
+		/// A node on its way out of the pool.
+		struct Retiring
+		{
+			GameTime countdown = 0;
+
+			/// Shards that open for its players before the countdown.
+			std::set<InstanceId> replacements;
+
+			bool isReported = false;
+		};
+
+		/// What a plan for closing shards may use.
+		struct PlaceOptions
+		{
+			uint32 limit = 0;
+
+			/// Whether shards that are still being created count as well.
+			bool useCreating = false;
+
+			/// Shards that do not exist yet.
+			std::vector<ClosingTarget> additional;
+
+			/// Places on nodes that are gone already.
+			std::map<NodeId, uint32> taken;
+		};
+
+		/// How the shards of a node can be closed.
+		struct RetireStep
+		{
+			/// By shard.
+			std::map<InstanceId, ClosingPlan> closings;
+
+			/// Shards that are needed first, with their maps.
+			std::vector<std::pair<MapId, NodeId>> newShards;
+
+			uint32 players = 0;
+			uint32 missingPlaces = 0;
+		};
+
 	private:
 		[[nodiscard]] GroupInfo GetGroupInfo(const PlacementRequest& request) const;
 		[[nodiscard]] AssignmentInput BuildInput(const PlacementRequest& request, const GroupInfo& group) const;
@@ -423,8 +512,17 @@ namespace mmo
 		/// Gets the shards the members of a group are or will be in, those on other maps left out.
 		[[nodiscard]] std::map<uint64, InstanceId> GetFutureShards(const std::vector<uint64>& members, MapId mapId) const;
 
-		/// Finds places for everybody who is in a shard or on the way into it.
-		[[nodiscard]] ClosingPlan PlanPlaces(InstanceId id, uint32 limit) const;
+		/// Finds places for everybody who is in one of these shards of a map or on the way into it.
+		[[nodiscard]] ClosingPlan PlanPlaces(const std::set<InstanceId>& ids, const PlaceOptions& options) const;
+
+		/// Finds places on other nodes for everybody in the shards of a node that are not closing yet.
+		[[nodiscard]] RetireStep PlanRetiring(NodeId node) const;
+
+		/// Opens what is missing, or starts the countdown if nothing is.
+		void ApplyRetiring(NodeId node, const RetireStep& step);
+
+		/// Goes on with retiring nodes.
+		void UpdateRetiring();
 
 		void BeginClosing(InstanceId id, const ClosingPlan& plan, GameTime countdown);
 
@@ -493,6 +591,8 @@ namespace mmo
 
 		/// The closing shard for whose sake a place is held for a character.
 		std::map<uint64, InstanceId> m_heldFor;
+
+		std::map<NodeId, Retiring> m_retiring;
 
 		/// Since when shards of a map could be merged.
 		std::map<MapId, GameTime> m_mergeableSince;

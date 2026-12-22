@@ -44,6 +44,24 @@ namespace mmo
 
 	typedef std::function<SocialRelation(uint64 characterGuid, uint64 otherGuid)> RelationLookup;
 
+	/// One world node as the realm knows it.
+	struct NodeInfo
+	{
+		NodeId id = 0;
+		bool isRetiring = false;
+		uint32 playerCapacity = 0;
+
+		/// Places taken, reservations included.
+		uint32 players = 0;
+		uint32 shards = 0;
+
+		/// What the node reported, dungeons included.
+		uint32 instances = 0;
+
+		/// Who is in a dungeon.
+		std::vector<uint64> dungeonPlayers;
+	};
+
 	/// Knows every world node, every shard and who holds a place where.
 	///
 	/// Places are counted from the assignments and not from what the nodes report: between a decision
@@ -77,6 +95,11 @@ namespace mmo
 
 		/// Sets how many instances, dungeons included, a node runs.
 		void SetInstanceCount(NodeId node, uint32 instances);
+
+		/// A retiring node gets no new shards and dungeons.
+		void SetRetiring(NodeId node, bool isRetiring);
+
+		[[nodiscard]] bool IsRetiring(NodeId node) const;
 
 		/// Forgets a node with its shards and everybody on it.
 		/// @returns The shards that are gone.
@@ -148,10 +171,15 @@ namespace mmo
 		[[nodiscard]] std::vector<NodeView> BuildNodes(MapId mapId, uint64 exceptCharacter) const;
 
 		/// Finds empty shards to close: draining ones at once, others after the timeout, but never
-		/// the last shard of a map.
+		/// the last shard of a map, except on a retiring node.
 		[[nodiscard]] std::vector<InstanceId> CollectClosable(GameTime now, const ShardLimits& limits) const;
 
 		[[nodiscard]] std::vector<ShardInfo> List() const;
+
+		[[nodiscard]] std::vector<NodeInfo> ListNodes() const;
+
+		/// Finds a map this node hosts and no other node that is not retiring.
+		[[nodiscard]] std::optional<MapId> FindMapWithoutOtherHost(NodeId node) const;
 
 		/// Describes a shard. Counts the players of the whole realm, so use Locate where that is enough.
 		[[nodiscard]] std::optional<ShardInfo> Find(InstanceId id) const;
@@ -170,6 +198,7 @@ namespace mmo
 			std::vector<MapId> hostedMaps;
 			uint32 playerCapacity = 0;
 			uint32 instances = 0;
+			bool isRetiring = false;
 		};
 
 		struct Shard

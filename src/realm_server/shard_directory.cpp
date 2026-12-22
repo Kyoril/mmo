@@ -36,6 +36,67 @@ namespace mmo
 		}
 	}
 
+	void ShardDirectory::SetRetiring(const NodeId node, const bool isRetiring)
+	{
+		if (const auto it = m_nodes.find(node); it != m_nodes.end())
+		{
+			it->second.isRetiring = isRetiring;
+		}
+	}
+
+	bool ShardDirectory::IsRetiring(const NodeId node) const
+	{
+		const auto it = m_nodes.find(node);
+		return it != m_nodes.end() && it->second.isRetiring;
+	}
+
+	std::vector<NodeInfo> ShardDirectory::ListNodes() const
+	{
+		std::vector<NodeInfo> nodes;
+		for (const auto& [id, node] : m_nodes)
+		{
+			NodeInfo info;
+			info.id = id;
+			info.isRetiring = node.isRetiring;
+			info.playerCapacity = node.playerCapacity;
+			info.players = CountNodePlayers(id, 0);
+			info.shards = static_cast<uint32>(std::count_if(m_shards.begin(), m_shards.end(), [&id](const auto& entry) { return entry.second.node == id; }));
+			info.instances = node.instances;
+			for (const auto& [characterGuid, place] : m_places)
+			{
+				if (place.node == id && place.shard.is_nil())
+				{
+					info.dungeonPlayers.push_back(characterGuid);
+				}
+			}
+			nodes.push_back(std::move(info));
+		}
+		return nodes;
+	}
+
+	std::optional<MapId> ShardDirectory::FindMapWithoutOtherHost(const NodeId node) const
+	{
+		const auto it = m_nodes.find(node);
+		if (it == m_nodes.end())
+		{
+			return std::nullopt;
+		}
+
+		for (const MapId mapId : it->second.hostedMaps)
+		{
+			const bool isHosted = std::any_of(m_nodes.begin(), m_nodes.end(), [node, mapId](const auto& entry)
+			{
+				const std::vector<MapId>& maps = entry.second.hostedMaps;
+				return entry.first != node && !entry.second.isRetiring && std::find(maps.begin(), maps.end(), mapId) != maps.end();
+			});
+			if (!isHosted)
+			{
+				return mapId;
+			}
+		}
+		return std::nullopt;
+	}
+
 	std::vector<InstanceId> ShardDirectory::RemoveNode(const NodeId node)
 	{
 		std::vector<InstanceId> removed;
@@ -308,7 +369,7 @@ namespace mmo
 			view.id = id;
 			view.capacity = node.playerCapacity;
 			view.players = CountNodePlayers(id, exceptCharacter);
-			view.hostsMap = std::find(node.hostedMaps.begin(), node.hostedMaps.end(), mapId) != node.hostedMaps.end();
+			view.hostsMap = !node.isRetiring && std::find(node.hostedMaps.begin(), node.hostedMaps.end(), mapId) != node.hostedMaps.end();
 
 			uint32 shards = 0;
 			for (const auto& [shardId, shard] : m_shards)
@@ -340,7 +401,8 @@ namespace mmo
 		{
 			for (const auto& [id, shard] : m_shards)
 			{
-				if (shard.state == state && remaining[shard.mapId] > 1 && now >= shard.emptySince + timeout && GetOccupants(id).empty())
+				const bool canClose = remaining[shard.mapId] > 1 || (state == ShardState::Draining && IsRetiring(shard.node));
+				if (shard.state == state && canClose && now >= shard.emptySince + timeout && GetOccupants(id).empty())
 				{
 					closable.push_back(id);
 					--remaining[shard.mapId];

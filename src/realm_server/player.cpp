@@ -1460,6 +1460,16 @@ namespace mmo
 		ASSERT(!m_newWorldAckHandler.IsEmpty());
 		m_newWorldAckHandler.Clear();
 
+		if (!IsDungeonMap(m_transferMap))
+		{
+			m_manager.GetDungeonEntrances().Remove(m_characterData->characterId);
+		}
+		else if (!IsDungeonMap(m_characterData->mapId))
+		{
+			m_manager.GetDungeonEntrances().Set(m_characterData->characterId, StepOutOfTriggers(m_project.areaTriggers,
+				{ m_characterData->mapId, m_characterData->position, m_characterData->facing.GetValueRadians() }));
+		}
+
 		m_characterData->mapId = m_transferMap;
 		m_characterData->position = m_transferPosition;
 		m_characterData->facing = m_transferFacing;
@@ -3665,6 +3675,21 @@ namespace mmo
 				existingNode = world->GetNodeId();
 			}
 
+			// The dungeon the character was in is gone. It would stand somewhere in the middle of a new one.
+			if (login && !existingNode && !overrideInstance && !m_worldManager.GetWorldByInstanceId(m_characterData->instanceId))
+			{
+				if (const std::optional<DungeonEntrance> entrance = m_manager.GetDungeonEntrances().Find(characterGuid))
+				{
+					ILOG("Character " << log_hex_digit(characterGuid) << " logs in outside of the dungeon map " << mapId << ", its instance is gone");
+					m_manager.GetDungeonEntrances().Remove(characterGuid);
+					m_characterData->mapId = entrance->mapId;
+					m_characterData->position = entrance->position;
+					m_characterData->facing = Radian(entrance->facing);
+					EnterMap(true, std::nullopt);
+					return;
+				}
+			}
+
 			const std::optional<NodeId> node = m_shardService.PlaceInDungeon(characterGuid, mapId, existingNode);
 			if (!node)
 			{
@@ -4237,7 +4262,7 @@ namespace mmo
 
 	void Player::OnWorldDestroyed(World &world)
 	{
-		ReturnToCharacterSelection(game::player_login_response::NoWorldServer);
+		ReturnToCharacterSelection(game::player_login_response::ConnectionLost);
 	}
 
 	void Player::ReturnToCharacterSelection(const game::player_login_response::Type reason)
@@ -5064,8 +5089,9 @@ namespace mmo
 		}
 
 		const InstanceId shardId = m_shardService.GetDirectory().FindByPrefix(prefix);
-		const auto refusal = m_shardService.CloseShard(shardId, constants::OneSecond * seconds);
-		SendSystemMessage(refusal ? DescribeRefusal(*refusal) + "." : "The shard closes in " + std::to_string(seconds) + " seconds.");
+		const GameTime countdown = seconds > 0 ? constants::OneSecond * seconds : m_shardService.GetLimits().closeCountdown;
+		const auto refusal = m_shardService.CloseShard(shardId, countdown);
+		SendSystemMessage(refusal ? DescribeRefusal(*refusal) + "." : "The shard closes in " + std::to_string(countdown / constants::OneSecond) + " seconds.");
 		return PacketParseResult::Pass;
 	}
 

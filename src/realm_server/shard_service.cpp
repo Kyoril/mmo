@@ -264,8 +264,26 @@ namespace mmo
 
 	void ShardService::OnNodeLost(const NodeId node)
 	{
+		m_retiring.erase(node);
 		std::vector<Assignment> waiting;
-		for (const InstanceId& shard : m_directory.RemoveNode(node))
+		const std::vector<InstanceId> lost = m_directory.RemoveNode(node);
+
+		// Without another host, the retiring node is needed again. This comes before anybody is assigned.
+		std::vector<NodeId> needed;
+		for (const auto& [id, retiring] : m_retiring)
+		{
+			if (m_directory.FindMapWithoutOtherHost(id))
+			{
+				needed.push_back(id);
+			}
+		}
+		for (const NodeId id : needed)
+		{
+			WLOG("World node " << id << " does not retire: no other node hosts its maps");
+			CancelRetiring(id);
+		}
+
+		for (const InstanceId& shard : lost)
 		{
 			EndClosing(shard);
 			for (Assignment& assignment : TakeWaiting(shard))
@@ -290,6 +308,15 @@ namespace mmo
 	void ShardService::OnShardFailed(const InstanceId id)
 	{
 		m_directory.RemoveShard(id);
+		for (const auto& [node, retiring] : m_retiring)
+		{
+			if (retiring.replacements.contains(id))
+			{
+				WLOG("World node " << node << " does not retire: shard " << id << " could not be opened for its players");
+				CancelRetiring(node);
+				break;
+			}
+		}
 		Reassign(TakeWaiting(id), true);
 		ServeQueue();
 	}
@@ -323,6 +350,7 @@ namespace mmo
 	void ShardService::Update()
 	{
 		const GameTime now = m_now();
+		UpdateRetiring();
 
 		for (const InstanceId& id : m_directory.CollectClosable(now, m_limits))
 		{
@@ -415,14 +443,14 @@ namespace mmo
 			{
 				return ClosingRefusal{ Reason::AlreadyClosing };
 			}
-			hasTarget = hasTarget || (other.id != id && other.state == ShardState::Open);
+			hasTarget = hasTarget || (other.id != id && other.state == ShardState::Open && !m_directory.IsRetiring(other.node));
 		}
 		if (!hasTarget)
 		{
 			return ClosingRefusal{ Reason::LastShard };
 		}
 
-		const ClosingPlan plan = PlanPlaces(id, m_limits.softLimit);
+		const ClosingPlan plan = PlanPlaces({ id }, { m_limits.softLimit });
 		if (plan.missingPlaces > 0)
 		{
 			return ClosingRefusal{ Reason::NoRoom, plan.missingPlaces };
@@ -519,16 +547,18 @@ namespace mmo
 		return shards;
 	}
 
-	ClosingPlan ShardService::PlanPlaces(const InstanceId id, const uint32 limit) const
+	ClosingPlan ShardService::PlanPlaces(const std::set<InstanceId>& ids, const PlaceOptions& options) const
 	{
-		const ShardDirectory::Location shard = *m_directory.Locate(id);
+		const ShardDirectory::Location shard = *m_directory.Locate(*ids.begin());
 		const bool hasLimits = m_limits.maxShardsPerMap > 1;
 
 		ClosingInput input;
-		input.limit = hasLimits ? limit : std::numeric_limits<uint32>::max() / 2;
+		input.limit = hasLimits ? options.limit : std::numeric_limits<uint32>::max() / 2;
+		input.targets = options.additional;
 		for (const ShardInfo& other : m_directory.List())
 		{
-			if (other.mapId == shard.mapId && other.id != id && other.state == ShardState::Open)
+			const bool isUsable = other.state == ShardState::Open || (options.useCreating && other.state == ShardState::Creating);
+			if (other.mapId == shard.mapId && !ids.contains(other.id) && isUsable && !m_directory.IsRetiring(other.node))
 			{
 				input.targets.push_back({ other.id, other.node, other.players });
 			}
@@ -540,26 +570,31 @@ namespace mmo
 				// Whoever stays on the node needs no further place on it.
 				if (node.id != shard.node)
 				{
-					input.nodeRoom[node.id] = node.capacity > node.players ? node.capacity - node.players : 0;
+					const auto taken = options.taken.find(node.id);
+					const uint32 players = node.players + (taken != options.taken.end() ? taken->second : 0);
+					input.nodeRoom[node.id] = node.capacity > players ? node.capacity - players : 0;
 				}
 			}
 		}
 
 		std::set<uint64> characters;
-		for (const uint64 guid : m_directory.GetPlayersIn(id))
+		for (const InstanceId& id : ids)
 		{
-			// Whoever is on the way out has a place already.
-			if (!m_moves.contains(guid))
+			for (const uint64 guid : m_directory.GetPlayersIn(id))
 			{
-				characters.insert(guid);
+				// Whoever is on the way out has a place already.
+				if (const auto move = m_moves.find(guid); move == m_moves.end() || ids.contains(move->second.target))
+				{
+					characters.insert(guid);
+				}
 			}
-		}
-		for (const uint64 guid : m_directory.GetReservedIn(id))
-		{
-			// Whoever is on the way in stays where it is.
-			if (!m_moves.contains(guid))
+			for (const uint64 guid : m_directory.GetReservedIn(id))
 			{
-				characters.insert(guid);
+				// Whoever is on the way in stays where it is.
+				if (!m_moves.contains(guid))
+				{
+					characters.insert(guid);
+				}
 			}
 		}
 
@@ -594,7 +629,7 @@ namespace mmo
 				{
 					party.members.push_back(member);
 				}
-				else if (m_directory.GetShardOf(member) != id)
+				else if (!ids.contains(m_directory.GetShardOf(member)))
 				{
 					others.push_back(member);
 				}
@@ -639,6 +674,213 @@ namespace mmo
 			if (m_arrived.contains(guid))
 			{
 				closingNotice(guid, { ClosingNotice::Kind::Countdown, countdown });
+			}
+		}
+	}
+
+	String DescribeRefusal(const RetireRefusal& refusal)
+	{
+		switch (refusal.reason)
+		{
+		case RetireRefusal::Reason::UnknownNode:
+			return "There is no such node";
+		case RetireRefusal::Reason::AlreadyRetiring:
+			return "The node is retiring already";
+		case RetireRefusal::Reason::NoOtherHost:
+			return "No other node hosts map " + std::to_string(refusal.mapId);
+		case RetireRefusal::Reason::NoRoom:
+			return std::to_string(refusal.missingPlaces) + " places are missing on the other nodes";
+		}
+		return {};
+	}
+
+	std::variant<RetirePlan, RetireRefusal> ShardService::RetireNode(const NodeId node, const GameTime countdown)
+	{
+		using Reason = RetireRefusal::Reason;
+
+		const std::vector<NodeInfo> nodes = m_directory.ListNodes();
+		if (std::none_of(nodes.begin(), nodes.end(), [node](const NodeInfo& info) { return info.id == node; }))
+		{
+			return RetireRefusal{ Reason::UnknownNode };
+		}
+		if (m_retiring.contains(node))
+		{
+			return RetireRefusal{ Reason::AlreadyRetiring };
+		}
+		if (const std::optional<MapId> mapId = m_directory.FindMapWithoutOtherHost(node))
+		{
+			return RetireRefusal{ Reason::NoOtherHost, *mapId };
+		}
+
+		m_directory.SetRetiring(node, true);
+		const RetireStep step = PlanRetiring(node);
+		if (step.missingPlaces > 0)
+		{
+			m_directory.SetRetiring(node, false);
+			return RetireRefusal{ Reason::NoRoom, 0, step.missingPlaces };
+		}
+
+		ILOG("World node " << node << " retires: " << step.players << " players leave, " << step.newShards.size() << " shards open for them");
+		m_retiring[node].countdown = countdown;
+		ApplyRetiring(node, step);
+		return RetirePlan{ step.players, static_cast<uint32>(step.newShards.size()) };
+	}
+
+	bool ShardService::CancelRetiring(const NodeId node)
+	{
+		const auto it = m_retiring.find(node);
+		if (it == m_retiring.end() || it->second.isReported)
+		{
+			return false;
+		}
+
+		ILOG("World node " << node << " stays in the pool");
+		for (const InstanceId& id : it->second.replacements)
+		{
+			m_directory.SetDraining(id);
+		}
+		m_retiring.erase(it);
+		m_directory.SetRetiring(node, false);
+		return true;
+	}
+
+	ShardService::RetireStep ShardService::PlanRetiring(const NodeId node) const
+	{
+		const bool hasLimits = m_limits.maxShardsPerMap > 1;
+		std::map<MapId, std::set<InstanceId>> leaving;
+		std::map<MapId, uint32> staying;
+		for (const ShardInfo& shard : m_directory.List())
+		{
+			if (shard.node == node && !m_closings.contains(shard.id))
+			{
+				leaving[shard.mapId].insert(shard.id);
+			}
+			else if (shard.state != ShardState::Draining && !m_directory.IsRetiring(shard.node))
+			{
+				++staying[shard.mapId];
+			}
+		}
+
+		RetireStep step;
+		PlaceOptions options{ m_limits.softLimit, true };
+		for (const auto& [mapId, ids] : leaving)
+		{
+			options.additional.clear();
+			ClosingPlan plan = PlanPlaces(ids, options);
+			while (plan.missingPlaces > 0)
+			{
+				std::vector<NodeView> nodes = m_directory.BuildNodes(mapId, 0);
+				for (NodeView& view : nodes)
+				{
+					const auto taken = options.taken.find(view.id);
+					view.players += taken != options.taken.end() ? taken->second : 0;
+					const auto added = std::count_if(options.additional.begin(), options.additional.end(), [&view](const ClosingTarget& target) { return target.node == view.id; });
+					view.instances += static_cast<uint32>(added);
+					view.hasShardOfMap = view.hasShardOfMap || added > 0;
+				}
+
+				const std::optional<NodeId> host = ChooseNode(nodes, hasLimits ? 1 : 0);
+				if (!host || staying[mapId] + options.additional.size() >= m_limits.maxShardsPerMap)
+				{
+					step.missingPlaces += plan.missingPlaces;
+					break;
+				}
+				options.additional.push_back({ GenerateInstanceId(), *host, 0 });
+				plan = PlanPlaces(ids, options);
+			}
+
+			step.players += static_cast<uint32>(plan.targets.size());
+			for (const ClosingTarget& target : options.additional)
+			{
+				step.newShards.emplace_back(mapId, target.node);
+			}
+			for (const auto& [guid, target] : plan.targets)
+			{
+				const auto added = std::find_if(options.additional.begin(), options.additional.end(), [&target](const ClosingTarget& entry) { return entry.id == target; });
+				++options.taken[added != options.additional.end() ? added->node : m_directory.Locate(target)->node];
+			}
+
+			// Everybody belongs to the shard it is in or has a place held in.
+			for (const InstanceId& id : ids)
+			{
+				ClosingPlan& own = step.closings[id];
+				for (const std::vector<uint64>& characters : { m_directory.GetPlayersIn(id), m_directory.GetReservedIn(id) })
+				{
+					for (const uint64 guid : characters)
+					{
+						if (const auto it = plan.targets.find(guid); it != plan.targets.end())
+						{
+							own.targets.insert(*it);
+						}
+					}
+				}
+			}
+		}
+		return step;
+	}
+
+	void ShardService::ApplyRetiring(const NodeId node, const RetireStep& step)
+	{
+		Retiring& retiring = m_retiring.at(node);
+		for (const auto& [mapId, host] : step.newShards)
+		{
+			const InstanceId shard = m_directory.AddShard(mapId, host, m_now());
+			retiring.replacements.insert(shard);
+			OrderShard(host, shard, mapId);
+		}
+		if (!step.newShards.empty())
+		{
+			return;
+		}
+
+		// Nobody is told before there is a place for everybody.
+		std::set<MapId> maps;
+		for (const auto& [id, plan] : step.closings)
+		{
+			maps.insert(m_directory.Locate(id)->mapId);
+		}
+		for (const ShardInfo& shard : m_directory.List())
+		{
+			if (shard.state == ShardState::Creating && (maps.contains(shard.mapId) || retiring.replacements.contains(shard.id)))
+			{
+				return;
+			}
+		}
+
+		const GameTime countdown = retiring.countdown;
+		retiring.replacements.clear();
+		for (const auto& [id, plan] : step.closings)
+		{
+			BeginClosing(id, plan, countdown);
+		}
+	}
+
+	void ShardService::UpdateRetiring()
+	{
+		std::vector<NodeId> nodes;
+		for (const auto& [id, retiring] : m_retiring)
+		{
+			nodes.push_back(id);
+		}
+
+		for (const NodeId node : nodes)
+		{
+			const std::optional<MapId> mapId = m_directory.FindMapWithoutOtherHost(node);
+			const RetireStep step = mapId ? RetireStep{} : PlanRetiring(node);
+			if (mapId || step.missingPlaces > 0)
+			{
+				WLOG("World node " << node << " does not retire: there is no room for its players any more");
+				CancelRetiring(node);
+				continue;
+			}
+			ApplyRetiring(node, step);
+
+			const std::vector<NodeInfo> infos = m_directory.ListNodes();
+			const auto info = std::find_if(infos.begin(), infos.end(), [node](const NodeInfo& entry) { return entry.id == node; });
+			if (info->players == 0 && info->shards == 0 && info->instances == 0 && !std::exchange(m_retiring.at(node).isReported, true))
+			{
+				ILOG("The retiring world node " << node << " is empty");
+				nodeEmpty(node);
 			}
 		}
 	}
@@ -700,7 +942,7 @@ namespace mmo
 
 	InstanceId ShardService::FindClosingTarget(const uint64 characterGuid, const InstanceId closing)
 	{
-		const MapId mapId = m_directory.Locate(closing)->mapId;
+		const auto [mapId, node, state] = *m_directory.Locate(closing);
 		AssignmentInput input = m_directory.BuildInput(characterGuid, mapId, m_directory.GetLocaleOf(characterGuid), m_limits, m_relation);
 		input.lastShard = InstanceId{};
 		for (const auto& [groupId, group] : m_groups)
@@ -711,6 +953,9 @@ namespace mmo
 			}
 		}
 		std::erase_if(input.shards, [](const ShardView& shard) { return shard.state == ShardState::Draining; });
+
+		// Instead of opening a new shard on the same node, the old one can stay.
+		std::erase_if(input.nodes, [node](const NodeView& view) { return view.id == node; });
 
 		const InGamePlan plan = PlanInGame(input);
 		if (const auto* join = std::get_if<JoinShard>(&plan))
@@ -870,7 +1115,7 @@ namespace mmo
 			}
 
 			m_mergeableSince.erase(mapId);
-			if (const ClosingPlan plan = PlanPlaces(smallest->id, limit); plan.missingPlaces == 0)
+			if (const ClosingPlan plan = PlanPlaces({ smallest->id }, { limit }); plan.missingPlaces == 0)
 			{
 				ILOG("The players of map " << mapId << " fit into fewer shards");
 				BeginClosing(smallest->id, plan, m_limits.closeCountdown);
@@ -923,6 +1168,7 @@ namespace mmo
 		{
 			input.groupShard = group.shard;
 		}
+
 		return input;
 	}
 

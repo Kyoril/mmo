@@ -340,6 +340,14 @@ namespace mmo
 				}
 			}) };
 
+		const scoped_connection retiredNodes{ shardService.nodeEmpty.connect([&worldManager](const NodeId node)
+			{
+				if (const std::shared_ptr<World> world = worldManager.GetWorldById(node))
+				{
+					world->SendShutdown();
+				}
+			}) };
+
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
 		updateShards = [&updateShards, &shardService, &timerQueue, &shutdownManager]()
