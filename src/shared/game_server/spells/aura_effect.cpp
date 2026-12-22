@@ -905,8 +905,9 @@ namespace mmo
 		if (const auto* caster = strongContainer->GetCaster())
 		{
 			damage += static_cast<int32>(caster->GetModifierValue(unit_mods::Damage, unit_mod_type::TotalValue));
-			damage = static_cast<int32>(static_cast<float>(damage) * caster->GetModifierValue(unit_mods::Damage, unit_mod_type::TotalPct)
-				* caster->GetPeriodicDamageDoneMultiplier());
+			// Rounded: a small tick would lose a small percentage completely otherwise.
+			damage = static_cast<int32>(std::round(static_cast<float>(damage) * caster->GetModifierValue(unit_mods::Damage, unit_mod_type::TotalPct)
+				* caster->GetPeriodicDamageDoneMultiplier()));
 		}
 
 		// The caster modifiers above can drive the value negative, which would wrap when passed to
@@ -1097,10 +1098,13 @@ namespace mmo
 	void AuraEffect::HandlePeriodicTriggerSpell() const
 	{
 		// Resolve the caster who will cast the triggered spell
+		SubSpellOrigin origin{ m_container.GetCastSpellMods(), true };
 		GameUnitS* caster = m_container.GetCaster();
 		if (!caster)
 		{
+			// The owner casts a spell of its own then: it has no part in the modifiers of the caster who is gone.
 			caster = &m_container.GetOwner();
+			origin = {};
 		}
 
 		SpellTargetMap targetMap;
@@ -1113,7 +1117,7 @@ namespace mmo
 		// Cast trigger spell if we know it
 		if (const proto::SpellEntry* triggerSpell = m_container.GetOwner().GetProject().spells.getById(m_effect.triggerspell()))
 		{
-			caster->CastSpell(targetMap, *triggerSpell, 0, true, 0, false, { m_container.GetCastSpellMods(), true });
+			caster->CastSpell(targetMap, *triggerSpell, 0, true, 0, false, origin);
 		}
 		else
 		{

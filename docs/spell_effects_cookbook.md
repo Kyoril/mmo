@@ -241,5 +241,10 @@ A buff with `proccharges` and an `AddFlatModifier` or `AddPctModifier` effect be
   whether it hits or not. An interrupted cast uses nothing. A buff gained during a cast is left for the next one.
 - All targets, projectiles, triggered spells and channel ticks of that cast profit.
 - A `Cost` modifier is only used by spells with a cost, a `CastTime` modifier only by spells with a cast time.
+  `Damage`, `CritChance` and `CritDamageBonus` modifiers are only used by spells that deal damage or heal, themselves or
+  through the spells they trigger, their ticks and their zone.
+- A buff applied again has all of its charges again.
+- Effects restored when a character enters a world neither profit from a buff nor use it. A periodic effect that was
+  strengthened by one loses that bonus with a relog or a map change.
 - Procs neither profit from such a buff nor use it. `procflags` and `procfamily` do not influence its charges.
 - A `Damage` modifier in percent also strengthens direct heals and healing ticks, bonus healing included.

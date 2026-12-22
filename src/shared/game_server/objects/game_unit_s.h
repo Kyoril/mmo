@@ -1080,6 +1080,10 @@ namespace mmo
 		/// remain seated (NotSeated in their interrupt flags) if the owner is not seated right
 		/// now - the stand state itself is never persisted, so such an aura would otherwise be
 		/// restored with no way to ever lose it.
+		///
+		/// Restoring is no cast, so charged modifiers ("your next spell ...") neither strengthen a restored
+		/// effect nor are used up by it. An effect that was strengthened by one before it was saved loses that
+		/// bonus: the strength is calculated anew from the caster's lasting modifiers.
 		/// @param auras The persisted auras to restore.
 		void RestorePersistentAuras(const std::vector<PersistentAuraData>& auras);
 

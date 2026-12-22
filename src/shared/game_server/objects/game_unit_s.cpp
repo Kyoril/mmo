@@ -1841,6 +1841,10 @@ namespace mmo
 		// part of the initial object creation packet and there is nothing for the client to ack.
 		m_restoringAuras = true;
 
+		// Restoring is no cast: charged modifiers ("your next spell ...") that are active right now belong to a
+		// later one. What an effect gained from such a modifier before the save is not persisted.
+		const auto noCastMods = std::make_shared<const CastSpellMods>();
+
 		for (const auto& data : auras)
 		{
 			const proto::SpellEntry* spell = GetProject().spells.getById(data.spellId);
@@ -1866,6 +1870,10 @@ namespace mmo
 			{
 				continue;
 			}
+
+			// The strength of the effects comes from their caster, who can be somebody else in this world.
+			GameUnitS* caster = m_worldInstance ? m_worldInstance->FindByGuid<GameUnitS>(data.casterId) : nullptr;
+			CastSpellModsScope noCastModsScope(caster ? *caster : *this, noCastMods);
 
 			// The container must keep the spell's full base duration (RefreshAura extends by and
 			// caps at it on re-cast); only the first application is shortened to the persisted

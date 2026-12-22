@@ -384,6 +384,167 @@ TEST_CASE_METHOD(ChargedModFixture, "Only casts the buff can help use its charge
 	}
 }
 
+TEST_CASE_METHOD(ChargedModFixture, "Damage and crit modifiers need a cast that deals damage or heals", "[charged_mods]")
+{
+	const uint32 op = GENERATE(as<uint32>{}, spell_mod_op::Damage, spell_mod_op::CritChance, spell_mod_op::CritDamageBonus);
+	AddBuff(op, aura_type::AddFlatModifier, 10);
+	AddBolt(SubSpellId);
+	auto& spell = AddSpell(BoltId, BoltFamily);
+	spell.set_duration(5000);
+	const auto addAura = [&spell](const uint32 auraType, const uint32 triggerSpell = 0)
+	{
+		auto& effect = AddEffect(spell, spell_effects::ApplyAura, 10, spell_effect_targets::Caster);
+		effect.set_aura(auraType);
+		effect.set_amplitude(4000);
+		effect.set_triggerspell(triggerSpell);
+		effect.set_targetb(spell_effect_targets::TargetEnemy);
+	};
+	bool helps = true;
+
+	SECTION("mana over time")
+	{
+		addAura(aura_type::PeriodicEnergize);
+		helps = false;
+	}
+
+	SECTION("a spell that repeats itself")
+	{
+		addAura(aura_type::PeriodicTriggerSpell, BoltId);
+		helps = false;
+	}
+
+	SECTION("a proc is a cast of its own")
+	{
+		addAura(aura_type::ProcTriggerSpell, SubSpellId);
+		helps = false;
+	}
+
+	SECTION("damage over time")
+	{
+		addAura(aura_type::PeriodicDamage);
+	}
+
+	SECTION("healing over time")
+	{
+		addAura(aura_type::PeriodicHeal);
+	}
+
+	SECTION("a sub spell")
+	{
+		AddEffect(spell, spell_effects::TriggerSpell, 0, spell_effect_targets::TargetEnemy).set_triggerspell(SubSpellId);
+	}
+
+	SECTION("ticks that cast a sub spell")
+	{
+		addAura(aura_type::PeriodicTriggerSpell, SubSpellId);
+	}
+
+	SECTION("a zone")
+	{
+		auto& effect = AddEffect(spell, spell_effects::PersistentAreaAura, 0, spell_effect_targets::TargetEnemy);
+		effect.set_radius(8.0f);
+		effect.set_amplitude(4000);
+		effect.set_triggerspell(SubSpellId);
+	}
+
+	Buff();
+	REQUIRE(HasBuff());
+	REQUIRE(Cast(BoltId, *target) == spell_cast_result::CastOkay);
+	CHECK(HasBuff() == !helps);
+}
+
+TEST_CASE_METHOD(ChargedModFixture, "A refreshed buff has all of its charges again", "[charged_mods]")
+{
+	AddBolt();
+	AddDamageBuff(50, 2);
+	const auto cast = [&](const uint32 castTime = 0)
+	{
+		player->SetGlobalCooldown(0);
+		REQUIRE(Cast(BoltId, *target, castTime) == spell_cast_result::CastOkay);
+		return Taken(*target);
+	};
+	Buff();
+
+	SECTION("between two casts")
+	{
+		CHECK(cast() == BaseDamage * 3 / 2);
+		REQUIRE(HasBuff());
+		Buff();
+	}
+
+	SECTION("during a cast, which uses none of the new ones")
+	{
+		cast(300);
+		Wait(100);
+		Buff();
+		Wait(400);
+		CHECK(Taken(*target) == BaseDamage * 3 / 2);
+	}
+
+	CHECK(cast() == BaseDamage * 3 / 2);
+	CHECK(HasBuff());
+	CHECK(cast() == BaseDamage * 3 / 2);
+	CHECK_FALSE(HasBuff());
+	CHECK(cast() == BaseDamage);
+}
+
+TEST_CASE_METHOD(ChargedModFixture, "A restored periodic effect leaves a charged buff alone", "[charged_mods]")
+{
+	auto& spell = AddSpell(BoltId, BoltFamily);
+	spell.set_duration(10000);
+	auto& effect = AddEffect(spell, spell_effects::ApplyAura, 100, spell_effect_targets::TargetAlly);
+	effect.set_aura(aura_type::PeriodicHeal);
+	effect.set_amplitude(300);
+	AddDamageBuff();
+	Buff();
+
+	// On the healer itself, or on somebody else who enters the world of the healer
+	const auto ally = SpawnPlayer(8);
+	GamePlayerS& owner = GENERATE(false, true) ? *ally : *player;
+	owner.Set<uint32>(object_fields::MaxHealth, 10000);
+	PersistentAuraData data;
+	data.spellId = BoltId;
+	data.casterId = player->GetGuid();
+	data.remainingDuration = 8000;
+	data.effects.push_back({ 0, 100 });
+	owner.RestorePersistentAuras({ data });
+	REQUIRE(FindAura(owner, BoltId));
+
+	owner.Set<uint32>(object_fields::Health, 1);
+	REQUIRE(RunUntil([&] { return owner.GetHealth() > 50; }));
+	CHECK(owner.GetHealth() - 1 == Approx(100).margin(3));
+	CHECK(HasBuff());
+	CHECK(player->GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::Damage, BoltId) == 50);
+}
+
+TEST_CASE_METHOD(ChargedModFixture, "A periodic trigger without its caster has no charged modifiers", "[charged_mods]")
+{
+	auto& sub = AddSpell(SubSpellId, BoltFamily);
+	AddEffect(sub, spell_effects::Heal, 100, spell_effect_targets::Caster);
+	auto& spell = AddSpell(BoltId, BoltFamily);
+	spell.set_duration(10000);
+	auto& effect = AddEffect(spell, spell_effects::ApplyAura, 0, spell_effect_targets::TargetAlly);
+	effect.set_aura(aura_type::PeriodicTriggerSpell);
+	effect.set_amplitude(300);
+	effect.set_triggerspell(SubSpellId);
+	effect.set_targetb(spell_effect_targets::Caster);
+	AddDamageBuff();
+	Buff();
+	const auto ally = SpawnPlayer(8);
+	ally->Set<uint32>(object_fields::MaxHealth, 10000);
+
+	REQUIRE(Cast(BoltId, *ally) == spell_cast_result::CastOkay);
+	REQUIRE_FALSE(HasBuff());
+	REQUIRE(FindAura(*ally, BoltId));
+	world->RemoveGameObject(*player);
+	player.reset();
+
+	// The unit that carries the effect casts the spell now
+	ally->Set<uint32>(object_fields::Health, 1);
+	REQUIRE(RunUntil([&] { return ally->GetHealth() > 50; }));
+	CHECK(ally->GetHealth() - 1 == Approx(100).margin(3));
+}
+
 TEST_CASE_METHOD(ChargedModFixture, "Damage modifiers strengthen heals, bonus healing included", "[charged_mods]")
 {
 	auto& heal = AddSpell(BoltId, BoltFamily);
@@ -437,6 +598,104 @@ TEST_CASE_METHOD(ChargedModFixture, "A refreshed periodic effect takes over the 
 	player->SetGlobalCooldown(0);
 	REQUIRE(Cast(BoltId, on) == spell_cast_result::CastOkay);
 	CHECK(tick() == Approx(100).margin(3));
+}
+
+TEST_CASE_METHOD(ChargedModFixture, "A refreshed periodic effect takes over the crit chance of the new cast", "[charged_mods]")
+{
+	auto& spell = AddSpell(BoltId, BoltFamily);
+	spell.set_duration(10000);
+	auto& effect = AddEffect(spell, spell_effects::ApplyAura, 100, spell_effect_targets::TargetEnemy);
+	effect.set_aura(aura_type::PeriodicDamage);
+	effect.set_amplitude(200);
+	AddBuff(spell_mod_op::CritChance, aura_type::AddFlatModifier, 100);
+	const uint32 crit = static_cast<uint32>(100.0f * player->GetCombatSettings().spell_crit_multiplier());
+	REQUIRE(crit > 100);
+	const auto tickAfterCast = [&]
+	{
+		player->SetGlobalCooldown(0);
+		REQUIRE(Cast(BoltId, *target) == spell_cast_result::CastOkay);
+		CHECK_FALSE(HasBuff());
+		Taken(*target);
+		REQUIRE(RunUntil([&] { return target->GetHealth() < DummyHealth; }));
+		return Taken(*target);
+	};
+
+	CHECK(tickAfterCast() == 100);
+	Buff();
+	CHECK(tickAfterCast() == crit);
+	CHECK(tickAfterCast() == 100);
+}
+
+TEST_CASE_METHOD(ChargedModFixture, "Percentages on periodic damage are rounded", "[charged_mods][periodic_damage_done]")
+{
+	const uint32 base = GENERATE(15u, 18u);
+	const uint32 atFive = base == 15 ? 16 : 19;
+	const uint32 atTen = base == 15 ? 17 : 20;
+	for (const uint32 id : { PeriodicBonusId, PeriodicBonusTwoId })
+	{
+		auto& bonus = AddSpell(id, 0);
+		AddEffect(bonus, spell_effects::ApplyAura, id == PeriodicBonusId ? 5 : 10, spell_effect_targets::Caster)
+			.set_aura(aura_type::ModPeriodicDamageDonePct);
+	}
+
+	uint32 castTime = 0;
+	SECTION("aura")
+	{
+		auto& spell = AddSpell(BoltId, BoltFamily);
+		spell.set_duration(5000);
+		auto& effect = AddEffect(spell, spell_effects::ApplyAura, static_cast<int32>(base), spell_effect_targets::TargetEnemy);
+		effect.set_aura(aura_type::PeriodicDamage);
+		effect.set_amplitude(200);
+	}
+
+	SECTION("sub spells")
+	{
+		const uint32 subEffect = GENERATE(as<uint32>{}, spell_effects::SchoolDamage, spell_effects::HealthLeech);
+		AddChannel(subEffect);
+		project.spells.getById(SubSpellId)->mutable_effects(0)->set_basepoints(static_cast<int32>(base));
+		auto& spell = *project.spells.getById(BoltId);
+		spell.set_duration(5000);
+
+		SECTION("channel")
+		{
+			castTime = 5000;
+		}
+
+		SECTION("periodic trigger")
+		{
+			spell.set_attributes(0, 0);
+		}
+
+		SECTION("zone")
+		{
+			spell.set_attributes(0, 0);
+			auto& effect = *spell.mutable_effects(0);
+			effect.set_type(spell_effects::PersistentAreaAura);
+			effect.set_targeta(spell_effect_targets::TargetEnemy);
+			effect.set_radius(8.0f);
+		}
+	}
+
+	const auto tick = [&]
+	{
+		Taken(*target);
+		REQUIRE(RunUntil([&] { return target->GetHealth() < DummyHealth; }));
+		return Taken(*target);
+	};
+	const auto apply = [&](const uint32 id)
+	{
+		SpellTargetMap self;
+		self.SetTargetMap(spell_cast_target_flags::Self);
+		player->CastSpell(self, *project.spells.getById(id), 0, true, 0);
+	};
+
+	REQUIRE(Cast(BoltId, *target, castTime) == spell_cast_result::CastOkay);
+	CHECK(tick() == base);
+	apply(PeriodicBonusId);
+	CHECK(tick() == atFive);
+	player->RemoveAllAurasFromCaster(player->GetGuid(), PeriodicBonusId);
+	apply(PeriodicBonusTwoId);
+	CHECK(tick() == atTen);
 }
 
 TEST_CASE_METHOD(ChargedModFixture, "ModPeriodicDamageDonePct works on running effects while it is active", "[charged_mods][periodic_damage_done]")

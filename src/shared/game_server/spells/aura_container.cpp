@@ -873,6 +873,7 @@ namespace mmo
 	void AuraContainer::RefreshAura(const proto::SpellEntry& incomingSpell)
 	{
 		++m_grantCount;
+		m_procCharges = m_baseProcCharges;
 
 		// Duration extension: remaining + base_duration, capped at effectiveMax
 		const GameTime now = static_cast<GameTime>(GetAsyncTimeMs());

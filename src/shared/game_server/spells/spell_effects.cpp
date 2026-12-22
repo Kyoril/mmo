@@ -182,10 +182,21 @@ namespace mmo
 			}
 		}
 
-		/// The factor on damage of a cast which is the tick of a channel, a periodic aura or a spell zone.
-		static float GetPeriodicTickMultiplier(const SpellEffectContext& ctx)
+		/// Applies the percentages of the caster to the damage of a hit, those on periodic damage included.
+		/// A tick is rounded once after all of them, like the ticks of damage auras: small ticks would lose
+		/// small percentages completely otherwise. Direct hits are cut off after every step.
+		/// @param damage The damage before unit_mods::Damage.
+		/// @param multiplier Further percentages as a factor.
+		static uint32 ApplyDamageDonePercentages(const SpellEffectContext& ctx, const uint32 damage, const float multiplier)
 		{
-			return ctx.castContext.IsPeriodicTick() ? ctx.castContext.GetExecutor().GetPeriodicDamageDoneMultiplier() : 1.0f;
+			const GameUnitS& executer = ctx.castContext.GetExecutor();
+			const float modified = executer.CalculateModifiedValue(unit_mods::Damage, static_cast<float>(damage));
+			if (ctx.castContext.IsPeriodicTick())
+			{
+				return static_cast<uint32>(std::max(0.0f, std::round(modified * multiplier * executer.GetPeriodicDamageDoneMultiplier())));
+			}
+
+			return static_cast<uint32>(static_cast<float>(static_cast<uint32>(modified)) * multiplier);
 		}
 
 		/// Deals the effect's school damage to one unit (immunity, modifiers, crit, block, threat,
@@ -218,11 +229,9 @@ namespace mmo
 			}
 
 			// Apply Damage mods, then the SpellDamage percentages.
-			damageAmount = executer.CalculateModifiedValue(unit_mods::Damage, damageAmount);
-			damageAmount = static_cast<uint32>(static_cast<float>(damageAmount)
-				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::BasePct)
-				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalPct)
-				* GetPeriodicTickMultiplier(ctx));
+			damageAmount = ApplyDamageDonePercentages(ctx, damageAmount,
+				executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::BasePct)
+				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalPct));
 
 			// Roll for a critical hit: the caster's part, then the victim's own vulnerability
 			// (ModCritChanceTaken), added last so the caster's percentage modifiers do not
@@ -2054,9 +2063,7 @@ namespace mmo
 				uint32 totalDamage = rollBaseWeaponDamage();
 
 				// Apply damage mod
-				totalDamage = executer.CalculateModifiedValue(unit_mods::Damage, totalDamage);
-				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier()
-					* GetPeriodicTickMultiplier(ctx));
+				totalDamage = ApplyDamageDonePercentages(ctx, totalDamage, executer.GetPowerThresholdDamageMultiplier());
 
 				// Physical damage is reduced by armor
 				if (school == spell_school::Normal)
