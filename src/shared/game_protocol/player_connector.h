@@ -49,6 +49,13 @@ namespace mmo
 			/// Whether the connection to the world node is up and both sides have proven themselves.
 			[[nodiscard]] bool IsNodeConnected() const;
 
+			/// Whether the client waits at a second node its character may go to (see PrepareNode).
+			[[nodiscard]] bool IsWaitingNodeConnected() const;
+
+			/// Whether the old node has given the character away and the new one has not shown it yet.
+			/// Packets for a world node are dropped meanwhile.
+			[[nodiscard]] bool IsSwitchingNode() const { return m_isSwitching; }
+
 			/// Test aid: delays what arrives on one of the two connections, to find code that relies on
 			/// an order between them.
 			void SetArtificialDelay(std::chrono::milliseconds realmDelay, std::chrono::milliseconds nodeDelay);
@@ -59,8 +66,14 @@ namespace mmo
 			/// Test aid: cuts the connection to the world node without a word to anybody.
 			void CutNodeConnection();
 
+			/// Test aid: the same for the connection to the node the client waits at.
+			void CutWaitingNodeConnection();
+
 			/// Test aid: connects to this port instead of the one the realm names. 0 turns it off.
 			void SetNodePortOverride(const uint16 port) { m_nodePortOverride = port; }
+
+			/// Test aid: the same for the next nodes the client is to wait at.
+			void SetWaitingNodePortOverride(const uint16 port) { m_waitingNodePortOverride = port; }
 
 		protected:
 			/// Handles a packet of either server.
@@ -69,6 +82,10 @@ namespace mmo
 			/// Whether the player's own character is in the world the client knows. Until then packets of
 			/// the realm wait, because they may refer to it.
 			[[nodiscard]] virtual bool HasOwnCharacter() const = 0;
+
+			/// The character changes from one node to another without leaving the world. HasOwnCharacter
+			/// has to be false from now on until the new node has shown it.
+			virtual void OnNodeSwitched() { }
 
 			/// Called with the number of bytes sent to the world node.
 			virtual void OnNodeDataSent(std::size_t size) { }
@@ -89,6 +106,9 @@ namespace mmo
 			struct StoredPacket
 			{
 				Buffer data;
+
+				/// The node it came from, if it came from one.
+				std::shared_ptr<NodeLink> link;
 				std::chrono::steady_clock::time_point due;
 			};
 
@@ -108,6 +128,14 @@ namespace mmo
 			PacketParseResult ProcessRealmPacket(IncomingPacket& packet);
 			PacketParseResult ProcessNodePacket(IncomingPacket& packet);
 			PacketParseResult OnEnterNode(IncomingPacket& packet);
+			PacketParseResult OnPrepareNode(IncomingPacket& packet);
+			PacketParseResult OnCancelNode(IncomingPacket& packet);
+
+			/// The node the client waits at becomes the one its character is on.
+			void SwitchNode();
+
+			/// Connects to a node.
+			std::shared_ptr<NodeLink> OpenNodeLink(EnterNodeData data, uint16 portOverride);
 
 			/// Handles what the realm sent while the character was entering.
 			PacketParseResult ReleaseHeldPackets();
@@ -117,13 +145,16 @@ namespace mmo
 
 			PacketParseResult Replay(const StoredPacket& stored, PacketParseResult (PlayerConnector::*process)(IncomingPacket&));
 
-			void Delay(DelayLine& line, const IncomingPacket& packet, PacketParseResult (PlayerConnector::*process)(IncomingPacket&));
+			void Delay(DelayLine& line, const IncomingPacket& packet, std::shared_ptr<NodeLink> link, PacketParseResult (PlayerConnector::*process)(IncomingPacket&));
 			void ScheduleDelayed(DelayLine& line, PacketParseResult (PlayerConnector::*process)(IncomingPacket&));
 			void DrainDelayed(DelayLine& line, bool all, PacketParseResult (PlayerConnector::*process)(IncomingPacket&));
 
 			/// Called by the link when the connection to the node is gone.
 			void OnNodeLost(const NodeLink& link);
-			void CloseNodeLink();
+
+			/// Closes the connections to the character's node and to the one the client waits at.
+			void CloseNodeLinks();
+			void CloseWaitingNode();
 
 			void ScheduleTick();
 			void OnTick();
@@ -132,8 +163,17 @@ namespace mmo
 			asio::io_service& m_playerIoService;
 			BigNumber m_ticketSessionKey;
 			std::shared_ptr<NodeLink> m_node;
+
+			/// The node the character may go to soon.
+			std::shared_ptr<NodeLink> m_waitingNode;
+
+			/// Where the packet comes from that is being handled by ProcessNodePacket.
+			std::shared_ptr<NodeLink> m_packetLink;
+
+			bool m_isSwitching { false };
 			bool m_isDirect { false };
 			uint16 m_nodePortOverride { 0 };
+			uint16 m_waitingNodePortOverride { 0 };
 
 			/// Packets of the realm wait until the own character has appeared.
 			bool m_isHolding { false };

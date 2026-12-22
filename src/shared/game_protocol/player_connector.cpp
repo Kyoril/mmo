@@ -122,9 +122,10 @@ namespace mmo
 
 				if (m_owner->m_nodeDelay.delay.count() > 0)
 				{
-					m_owner->Delay(m_owner->m_nodeDelay, packet, &PlayerConnector::ProcessNodePacket);
+					m_owner->Delay(m_owner->m_nodeDelay, packet, strongThis, &PlayerConnector::ProcessNodePacket);
 					return PacketParseResult::Pass;
 				}
+				m_owner->m_packetLink = strongThis;
 				return m_owner->ProcessNodePacket(packet);
 			}
 
@@ -210,11 +211,20 @@ namespace mmo
 			{
 				m_node->Close();
 			}
+			if (m_waitingNode)
+			{
+				m_waitingNode->Close();
+			}
 		}
 
 		bool PlayerConnector::IsNodeConnected() const
 		{
 			return m_node && m_node->IsReady();
+		}
+
+		bool PlayerConnector::IsWaitingNodeConnected() const
+		{
+			return m_waitingNode && m_waitingNode->IsReady();
 		}
 
 		void PlayerConnector::SetArtificialDelay(const std::chrono::milliseconds realmDelay, const std::chrono::milliseconds nodeDelay)
@@ -231,6 +241,14 @@ namespace mmo
 			}
 		}
 
+		void PlayerConnector::CutWaitingNodeConnection()
+		{
+			if (m_waitingNode)
+			{
+				m_waitingNode->Cut();
+			}
+		}
+
 		void PlayerConnector::StartPlayerSession(const BigNumber& sessionKey)
 		{
 			m_ticketSessionKey = sessionKey;
@@ -244,9 +262,10 @@ namespace mmo
 			// The realm may have said why right before it closed the connection.
 			DrainDelayed(m_realmDelay, true, &PlayerConnector::ProcessRealmPacket);
 
-			CloseNodeLink();
+			CloseNodeLinks();
 			m_isDirect = false;
 			m_isHolding = false;
+			m_isSwitching = false;
 			m_heldPackets.clear();
 			m_reactionTicksLeft = 0;
 			m_isSessionActive = false;
@@ -259,7 +278,7 @@ namespace mmo
 			{
 				SendToRealm(buffer);
 			}
-			else if (IsNodeConnected())
+			else if (IsNodeConnected() && (!m_isSwitching || HasOwnCharacter()))
 			{
 				m_node->Send(buffer);
 			}
@@ -278,7 +297,7 @@ namespace mmo
 			// The login itself is not delayed: it switches the cipher on between two packets.
 			if (m_isSessionActive && m_realmDelay.delay.count() > 0)
 			{
-				Delay(m_realmDelay, packet, &PlayerConnector::ProcessRealmPacket);
+				Delay(m_realmDelay, packet, nullptr, &PlayerConnector::ProcessRealmPacket);
 				return PacketParseResult::Pass;
 			}
 			return ProcessRealmPacket(packet);
@@ -291,12 +310,19 @@ namespace mmo
 			case realm_client_packet::EnterNode:
 				return OnEnterNode(packet);
 
+			case realm_client_packet::PrepareNode:
+				return OnPrepareNode(packet);
+
+			case realm_client_packet::CancelNode:
+				return OnCancelNode(packet);
+
 			case realm_client_packet::EnterWorldFailed:
 			case realm_client_packet::LogoutResponse:
 				// The character is out of the world, and what waited for it is of no use any more.
-				CloseNodeLink();
+				CloseNodeLinks();
 				m_isDirect = false;
 				m_isHolding = false;
+				m_isSwitching = false;
 				m_heldPackets.clear();
 				m_reactionTicksLeft = 0;
 				return HandlePlayerPacket(packet);
@@ -304,12 +330,19 @@ namespace mmo
 			case realm_client_packet::NewWorld:
 			case realm_client_packet::KickReason:
 				// The node's last packets may still be under way. They concern a world that is gone.
-				CloseNodeLink();
+				CloseNodeLinks();
+				m_isSwitching = false;
 				m_reactionTicksLeft = 0;
 				return HandlePlayerPacket(packet);
 
 			default:
 				break;
+			}
+
+			if (m_isSwitching && packet.GetId() == realm_client_packet::TransferPending)
+			{
+				// The new node did not take the character. It goes on with an ordinary change of the map.
+				return HandlePlayerPacket(packet);
 			}
 
 			if (m_isHolding)
@@ -331,7 +364,7 @@ namespace mmo
 				return PacketParseResult::Disconnect;
 			}
 
-			CloseNodeLink();
+			CloseNodeLinks();
 			m_reactionTicksLeft = 0;
 			m_isDirect = data.isDirect;
 			if (!data.isDirect)
@@ -340,26 +373,103 @@ namespace mmo
 				return ReleaseHeldPackets();
 			}
 
-			if (m_nodePortOverride != 0)
+			m_isHolding = true;
+			m_node = OpenNodeLink(std::move(data), m_nodePortOverride);
+			return PacketParseResult::Pass;
+		}
+
+		PacketParseResult PlayerConnector::OnPrepareNode(IncomingPacket& packet)
+		{
+			EnterNodeData data;
+			if (!(packet >> data) || !data.isDirect)
 			{
-				data.port = m_nodePortOverride;
+				ELOG("Failed to read PrepareNode packet");
+				return PacketParseResult::Disconnect;
 			}
 
-			m_isHolding = true;
-			const NodeKey ticketKey = DeriveTicketKey(m_ticketSessionKey, data.ticketId, data.characterId);
-			m_node = std::make_shared<NodeLink>(*this, std::move(data), ticketKey);
-			m_node->Connect(m_playerIoService);
+			CloseWaitingNode();
+			m_waitingNode = OpenNodeLink(std::move(data), m_waitingNodePortOverride);
 			return PacketParseResult::Pass;
+		}
+
+		PacketParseResult PlayerConnector::OnCancelNode(IncomingPacket& packet)
+		{
+			uint64 ticketId = 0;
+			if (!(packet >> io::read<uint64>(ticketId)))
+			{
+				ELOG("Failed to read CancelNode packet");
+				return PacketParseResult::Disconnect;
+			}
+
+			if (m_waitingNode && m_waitingNode->GetTicketId() == ticketId)
+			{
+				CloseWaitingNode();
+			}
+			return PacketParseResult::Pass;
+		}
+
+		std::shared_ptr<PlayerConnector::NodeLink> PlayerConnector::OpenNodeLink(EnterNodeData data, const uint16 portOverride)
+		{
+			if (portOverride != 0)
+			{
+				data.port = portOverride;
+			}
+
+			const NodeKey ticketKey = DeriveTicketKey(m_ticketSessionKey, data.ticketId, data.characterId);
+			auto link = std::make_shared<NodeLink>(*this, std::move(data), ticketKey);
+			link->Connect(m_playerIoService);
+			return link;
+		}
+
+		void PlayerConnector::SwitchNode()
+		{
+			if (m_node)
+			{
+				m_node->Close();
+			}
+
+			m_node = std::exchange(m_waitingNode, nullptr);
+			m_isSwitching = true;
+			m_isHolding = true;
+			m_reactionTicksLeft = m_node ? 0 : ReactionTicks;
+			OnNodeSwitched();
 		}
 
 		PacketParseResult PlayerConnector::ProcessNodePacket(IncomingPacket& packet)
 		{
-			if (packet.GetId() == realm_client_packet::NodeFarewell)
+			const std::shared_ptr<NodeLink> link = std::exchange(m_packetLink, nullptr);
+			const bool isFarewell = packet.GetId() == realm_client_packet::NodeFarewell;
+			if (link == m_waitingNode && link && !isFarewell)
 			{
-				if (m_node)
+				// Only the node that has the character sends anything, so the old one has given it away.
+				// Its SwitchNode is still under way, or lost.
+				SwitchNode();
+			}
+			if (!link || link != m_node)
+			{
+				return PacketParseResult::Pass;
+			}
+
+			if (isFarewell)
+			{
+				m_node->SetFarewell();
+				return PacketParseResult::Pass;
+			}
+
+			if (packet.GetId() == realm_client_packet::SwitchNode)
+			{
+				uint64 ticketId = 0;
+				if (!(packet >> io::read<uint64>(ticketId)))
 				{
-					m_node->SetFarewell();
+					ELOG("Failed to read SwitchNode packet");
+					return PacketParseResult::Disconnect;
 				}
+
+				if (m_waitingNode && m_waitingNode->GetTicketId() != ticketId)
+				{
+					CloseWaitingNode();
+				}
+				SwitchNode();
 				return PacketParseResult::Pass;
 			}
 
@@ -374,6 +484,7 @@ namespace mmo
 		PacketParseResult PlayerConnector::ReleaseHeldPackets()
 		{
 			m_isHolding = false;
+			m_isSwitching = false;
 			std::deque<StoredPacket> packets = std::exchange(m_heldPackets, {});
 			for (const StoredPacket& stored : packets)
 			{
@@ -387,13 +498,19 @@ namespace mmo
 
 		void PlayerConnector::OnNodeLost(const NodeLink& link)
 		{
-			if (m_node.get() != &link)
+			if (m_node.get() != &link && m_waitingNode.get() != &link)
 			{
 				return;
 			}
 
 			// Its last packets may still wait for their artificial delay, the farewell among them.
 			DrainDelayed(m_nodeDelay, true, &PlayerConnector::ProcessNodePacket);
+			if (m_waitingNode.get() == &link)
+			{
+				// The character is not there. That node tells the realm.
+				m_waitingNode.reset();
+				return;
+			}
 			if (m_node.get() != &link)
 			{
 				return;
@@ -415,10 +532,19 @@ namespace mmo
 			});
 		}
 
-		void PlayerConnector::CloseNodeLink()
+		void PlayerConnector::CloseNodeLinks()
 		{
 			m_nodeDelay.packets.clear();
 			if (const std::shared_ptr<NodeLink> node = std::exchange(m_node, nullptr))
+			{
+				node->Close();
+			}
+			CloseWaitingNode();
+		}
+
+		void PlayerConnector::CloseWaitingNode()
+		{
+			if (const std::shared_ptr<NodeLink> node = std::exchange(m_waitingNode, nullptr))
 			{
 				node->Close();
 			}
@@ -457,6 +583,10 @@ namespace mmo
 				{
 					m_node->SendKeepAlive();
 				}
+				if (IsWaitingNodeConnected())
+				{
+					m_waitingNode->SendKeepAlive();
+				}
 			}
 
 			ScheduleTick();
@@ -486,10 +616,11 @@ namespace mmo
 			return (this->*process)(packet);
 		}
 
-		void PlayerConnector::Delay(DelayLine& line, const IncomingPacket& packet, PacketParseResult (PlayerConnector::*process)(IncomingPacket&))
+		void PlayerConnector::Delay(DelayLine& line, const IncomingPacket& packet, std::shared_ptr<NodeLink> link, PacketParseResult (PlayerConnector::*process)(IncomingPacket&))
 		{
 			StoredPacket stored;
 			stored.data = PackPacket(packet);
+			stored.link = std::move(link);
 			stored.due = std::chrono::steady_clock::now() + line.delay;
 			line.packets.push_back(std::move(stored));
 			if (line.packets.size() == 1)
@@ -517,6 +648,7 @@ namespace mmo
 			{
 				const StoredPacket stored = std::move(line.packets.front());
 				line.packets.pop_front();
+				m_packetLink = stored.link;
 				if (Replay(stored, process) == PacketParseResult::Disconnect)
 				{
 					line.packets.clear();

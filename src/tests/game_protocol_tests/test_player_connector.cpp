@@ -37,6 +37,7 @@ namespace
 		std::vector<uint16> handled;
 		bool hasCharacter { false };
 		bool isLost { false };
+		int switches { 0 };
 
 		bool connectionEstablished(const bool success) override
 		{
@@ -77,6 +78,12 @@ namespace
 		}
 
 		bool HasOwnCharacter() const override { return hasCharacter; }
+
+		void OnNodeSwitched() override
+		{
+			++switches;
+			hasCharacter = false;
+		}
 	};
 
 	/// One accepted connection on the side of the test.
@@ -102,6 +109,16 @@ namespace
 			connection->sendSinglePacket([opCode](OutgoingPacket& packet)
 			{
 				packet.Start(opCode);
+				packet.Finish();
+			});
+		}
+
+		void SendTicket(const uint16 opCode, const uint64 ticketId) const
+		{
+			connection->sendSinglePacket([opCode, ticketId](OutgoingPacket& packet)
+			{
+				packet.Start(opCode);
+				packet << io::write<uint64>(ticketId);
 				packet.Finish();
 			});
 		}
@@ -216,18 +233,18 @@ namespace
 			Pump([]() { return false; }, time);
 		}
 
-		void SendEnterNode(const EnterNodeData& data) const
+		void SendEnterNode(const EnterNodeData& data, const uint16 opCode = realm_client_packet::EnterNode) const
 		{
-			realm.connection->sendSinglePacket([&data](OutgoingPacket& packet)
+			realm.connection->sendSinglePacket([&data, opCode](OutgoingPacket& packet)
 			{
-				packet.Start(realm_client_packet::EnterNode);
+				packet.Start(opCode);
 				packet << data;
 				packet.Finish();
 			});
 		}
 
 		/// Announces a direct route to the node played by the peer.
-		uint64 Announce(Peer& node)
+		uint64 Announce(Peer& node, const uint16 opCode = realm_client_packet::EnterNode)
 		{
 			EnterNodeData data;
 			data.isDirect = true;
@@ -237,8 +254,21 @@ namespace
 			data.characterId = characterId;
 			node.ticketKey = DeriveTicketKey(sessionKey, data.ticketId, data.characterId);
 			Accept(nodeAcceptor, node);
-			SendEnterNode(data);
+			SendEnterNode(data, opCode);
 			return data.ticketId;
+		}
+
+		/// The player is in the world of one node and waits at another.
+		uint64 PlayAndWait(Peer& node, Peer& waiting)
+		{
+			Enter(node);
+			node.Send(SpawnOpCode);
+			REQUIRE(Pump([this]() { return player->hasCharacter; }));
+			player->handled.clear();
+
+			const uint64 ticketId = Announce(waiting, realm_client_packet::PrepareNode);
+			REQUIRE(Pump([this, &waiting]() { return waiting.isProven && player->IsWaitingNodeConnected(); }));
+			return ticketId;
 		}
 
 		void Enter(Peer& node)
@@ -505,4 +535,218 @@ TEST_CASE("A delayed realm packet still arrives when the realm hangs up", "[play
 	f.realm.connection->close();
 	REQUIRE(f.Pump([&f]() { return f.player->isLost; }));
 	CHECK(f.player->handled == OpCodes{ realm_client_packet::KickReason });
+}
+
+TEST_CASE("A client that waits at a second node plays on at the first", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node;
+	Peer waiting;
+	f.PlayAndWait(node, waiting);
+
+	f.SendFromPlayer(client_realm_packet::MoveHeartBeat);
+	f.realm.Send(realm_client_packet::ChatMessage);
+	node.Send(realm_client_packet::SpellGo);
+	REQUIRE(f.Pump([&]() { return node.received.size() == 1 && f.player->handled.size() == 2; }));
+	CHECK(f.player->IsNodeConnected());
+	CHECK_FALSE(f.player->IsSwitchingNode());
+	CHECK(f.player->switches == 0);
+	CHECK(waiting.received.empty());
+	CHECK_FALSE(node.isLost);
+}
+
+TEST_CASE("SwitchNode makes the waiting node the one that counts", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node;
+	Peer waiting;
+	const uint64 ticketId = f.PlayAndWait(node, waiting);
+
+	node.SendTicket(realm_client_packet::SwitchNode, ticketId);
+	node.Send(realm_client_packet::SpellGo);
+	REQUIRE(f.Pump([&f]() { return f.player->switches == 1; }));
+	CHECK(f.player->IsSwitchingNode());
+	CHECK_FALSE(f.player->IsWaitingNodeConnected());
+	REQUIRE(f.Pump([&node]() { return node.isLost; }));
+
+	// The new node does not have the character yet.
+	f.SendFromPlayer(client_realm_packet::CastSpell);
+	f.realm.Send(realm_client_packet::GroupList);
+	f.Wait(Milliseconds(50));
+	CHECK(waiting.received.empty());
+	CHECK(f.player->handled.empty());
+
+	waiting.Send(SpawnOpCode);
+	REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 2; }));
+	CHECK(f.player->handled == OpCodes{ SpawnOpCode, realm_client_packet::GroupList });
+	CHECK_FALSE(f.player->IsSwitchingNode());
+
+	f.SendFromPlayer(client_realm_packet::MoveHeartBeat);
+	REQUIRE(f.Pump([&waiting]() { return waiting.received.size() == 1; }));
+	CHECK(waiting.received == OpCodes{ client_realm_packet::MoveHeartBeat });
+	CHECK(f.player->switches == 1);
+	CHECK(f.realm.received.empty());
+}
+
+TEST_CASE("The new node may be faster than the farewell of the old one", "[player_connector][shard_change]")
+{
+	for (const int nodeDelay : { 0, 50 })
+	{
+		Fixture f;
+		f.player->SetArtificialDelay(Milliseconds(0), Milliseconds(nodeDelay));
+		Peer node;
+		Peer waiting;
+		const uint64 ticketId = f.PlayAndWait(node, waiting);
+
+		waiting.Send(SpawnOpCode);
+		REQUIRE(f.Pump([&f]() { return f.player->hasCharacter && f.player->switches == 1; }));
+		REQUIRE(f.Pump([&node]() { return node.isLost; }));
+		CHECK(f.player->handled == OpCodes{ SpawnOpCode });
+
+		// Too late, the client no longer listens.
+		node.SendTicket(realm_client_packet::SwitchNode, ticketId);
+		waiting.Send(realm_client_packet::SpellGo);
+		REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 2; }));
+		CHECK(f.player->switches == 1);
+		CHECK(f.realm.lostTicket == 0);
+	}
+}
+
+TEST_CASE("What the old node sent before the switch is still handled with a delay", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node;
+	Peer waiting;
+	const uint64 ticketId = f.PlayAndWait(node, waiting);
+	f.player->SetArtificialDelay(Milliseconds(0), Milliseconds(60));
+
+	node.Send(realm_client_packet::SpellGo);
+	node.SendTicket(realm_client_packet::SwitchNode, ticketId);
+	node.Send(realm_client_packet::SpellStart);
+	node.connection->close();
+	f.Wait(Milliseconds(20));
+	waiting.Send(SpawnOpCode);
+	REQUIRE(f.Pump([&f]() { return f.player->handled.size() == 2; }));
+	f.Wait(Milliseconds(80));
+	CHECK(f.player->handled == OpCodes{ realm_client_packet::SpellGo, SpawnOpCode });
+	CHECK(f.player->switches == 1);
+	CHECK(f.realm.lostTicket == 0);
+}
+
+TEST_CASE("The waiting connection stays if the old one breaks", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node;
+	Peer waiting;
+	f.PlayAndWait(node, waiting);
+	node.connection->Abort();
+	REQUIRE(f.Pump([&f]() { return f.realm.lostTicket != 0; }));
+	CHECK(f.realm.lostTicket == f.nextTicket - 1);
+	CHECK(f.player->IsWaitingNodeConnected());
+
+	SECTION("and takes over if the handover had happened")
+	{
+		f.player->SetTickInterval(Milliseconds(10));
+		f.player->Begin();
+		waiting.Send(SpawnOpCode);
+		REQUIRE(f.Pump([&f]() { return f.player->hasCharacter; }));
+		f.Wait(Milliseconds(300));
+		CHECK_FALSE(f.player->isLost);
+		CHECK(f.player->IsNodeConnected());
+	}
+
+	SECTION("until the realm ends it")
+	{
+		f.realm.Send(realm_client_packet::EnterWorldFailed);
+		REQUIRE(f.Pump([&waiting]() { return waiting.isLost; }));
+		CHECK_FALSE(f.player->IsWaitingNodeConnected());
+	}
+}
+
+TEST_CASE("The realm's word ends the waiting connection as well", "[player_connector][shard_change]")
+{
+	for (const uint16 opCode : { realm_client_packet::NewWorld, realm_client_packet::LogoutResponse,
+		realm_client_packet::EnterWorldFailed, realm_client_packet::KickReason })
+	{
+		Fixture f;
+		Peer node;
+		Peer waiting;
+		f.PlayAndWait(node, waiting);
+		f.realm.Send(opCode);
+		REQUIRE(f.Pump([&]() { return node.isLost && waiting.isLost; }));
+		CHECK(f.player->switches == 0);
+		CHECK(f.realm.received.empty());
+	}
+}
+
+TEST_CASE("Losing the waiting connection disturbs nobody", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node;
+	Peer waiting;
+	const uint64 ticketId = f.PlayAndWait(node, waiting);
+
+	SECTION("it breaks")
+	{
+		waiting.connection->Abort();
+	}
+
+	SECTION("the realm cancels it")
+	{
+		f.realm.SendTicket(realm_client_packet::CancelNode, ticketId + 1);
+		f.Wait(Milliseconds(30));
+		CHECK(f.player->IsWaitingNodeConnected());
+		f.realm.SendTicket(realm_client_packet::CancelNode, ticketId);
+	}
+
+	SECTION("a second one replaces it")
+	{
+		Peer other;
+		f.Announce(other, realm_client_packet::PrepareNode);
+		REQUIRE(f.Pump([&other]() { return other.isProven; }));
+		REQUIRE(f.Pump([&waiting]() { return waiting.isLost; }));
+		CHECK(f.player->IsNodeConnected());
+		other.connection->resetListener();
+		return;
+	}
+
+	REQUIRE(f.Pump([&f]() { return !f.player->IsWaitingNodeConnected(); }));
+	f.SendFromPlayer(client_realm_packet::MoveHeartBeat);
+	REQUIRE(f.Pump([&node]() { return node.received.size() == 1; }));
+	CHECK(f.player->IsNodeConnected());
+	CHECK(f.player->switches == 0);
+	CHECK(f.realm.received.empty());
+}
+
+TEST_CASE("After a switch to nowhere the client waits for the realm", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node;
+	Peer waiting;
+	const uint64 ticketId = f.PlayAndWait(node, waiting);
+	waiting.connection->Abort();
+	REQUIRE(f.Pump([&f]() { return !f.player->IsWaitingNodeConnected(); }));
+
+	node.SendTicket(realm_client_packet::SwitchNode, ticketId);
+	REQUIRE(f.Pump([&f]() { return f.player->switches == 1; }));
+	f.SendFromPlayer(client_realm_packet::MoveHeartBeat);
+	f.Wait(Milliseconds(30));
+	CHECK_FALSE(f.player->isLost);
+
+	f.realm.Send(realm_client_packet::NewWorld);
+	REQUIRE(f.Pump([&f]() { return !f.player->handled.empty(); }));
+	CHECK(f.player->handled == OpCodes{ realm_client_packet::NewWorld });
+	CHECK_FALSE(f.player->IsSwitchingNode());
+}
+
+TEST_CASE("The waiting connection is kept alive, too", "[player_connector][shard_change]")
+{
+	Fixture f;
+	Peer node;
+	Peer waiting;
+	f.PlayAndWait(node, waiting);
+	f.player->SetTickInterval(Milliseconds(2));
+	f.player->Begin();
+	CHECK(f.Pump([&]() { return !waiting.received.empty() && !node.received.empty(); }));
+	CHECK(waiting.received.front() == client_realm_packet::KeepAlive);
 }
