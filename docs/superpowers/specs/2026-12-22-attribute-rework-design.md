@@ -76,7 +76,8 @@ New ids instead of reusing 0-4: a forgotten old reference then points at nothing
 
 Flat class values (health, mana, attack power per level and offset, regeneration) are recalibrated so that a
 naked character with no assigned points has the same health, mana, attack power, armor and regeneration as today at
-levels 1 and 10, within 5 %. Spell damage, crit and dodge may differ.
+levels 1 and 10, within 5 %; armor within 20 points, because it only comes from Fortitude now (largest shift: Scout
+level 10, 66 to 46). Spell damage, crit and dodge may differ.
 
 With gear, characters may shift, but not far: for one fixed level 10 gear set per class, maximum health and
 mana stay within 10 % and calculated damage or healing over 60 s within 15 % of today. A small loss of armor from
