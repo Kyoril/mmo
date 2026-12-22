@@ -18,6 +18,27 @@ namespace mmo
 	/// Number of 32 bit player fields that hold the attribute point costs, one byte per attribute.
 	constexpr uint32 AttributePointCostFieldCount = (MaxAttributes + 3) / 4;
 
+	/// @brief Gets the attribute points an attribute source counts.
+	/// @param value The attribute value.
+	/// @param above Neutral value of the source: only the points above it count and fewer points
+	///        add nothing. 0 means there is none, so every point counts, negative values included.
+	/// @returns The points that count.
+	inline float CountedAttributePoints(const float value, const float above)
+	{
+		return above == 0.0f ? value : std::max(0.0f, value - above);
+	}
+
+	/// @brief Gets what one attribute factor source (AttackPowerStatSource) adds to its derived value.
+	/// Works with both the server (proto) and the client (proto_client) schema.
+	/// @param source The source, with a `factor()` and an `above()`.
+	/// @param value Value of the attribute the source names.
+	/// @returns The contribution of the source.
+	template<typename TSource>
+	float GetAttributeFactorPart(const TSource& source, const float value)
+	{
+		return CountedAttributePoints(value, source.above()) * source.factor();
+	}
+
 	/// @brief Computes a hash identifying the set of defined attributes.
 	///
 	/// Attribute point spending is only meaningful for the attribute set it was made under. The

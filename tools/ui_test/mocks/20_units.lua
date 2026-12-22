@@ -67,6 +67,12 @@ function UnitMethods:GetNegStat(statId)
 	return (rawget(self, "negStats") or {})[statId] or 0
 end
 
+-- What an attribute currently adds, from unit.attributeEffects[attributeId][effect].
+function UnitMethods:GetAttributeEffect(attributeId, effect)
+	local effects = (rawget(self, "attributeEffects") or {})[attributeId] or {}
+	return effects[effect] or 0
+end
+
 function UnitMethods:GetAuraCount()
 	return #(rawget(self, "auras") or {})
 end
@@ -180,7 +186,14 @@ UiTest.data.units = {
 		availableAttributePoints = 2,
 		armorReductionFactor = 0.18,
 		activeClassLevel = 12,
-		stats = { [0] = 54, [1] = 31, [2] = 48, [3] = 18, [4] = 22 },
+		stats = { [5] = 33, [6] = 27, [7] = 35, [8] = 24, [9] = 25 },
+		attributeEffects = {
+			[5] = { attackPower = 66 },
+			[6] = { crit = 4.67, critDamage = 7 },
+			[7] = { health = 225, armor = 70, blockValue = 7.5, healthRegen = 21.43 },
+			[8] = { rage = 6 },
+			[9] = { dodge = 2, critTaken = 1.67 },
+		},
 		knownClasses = {
 			{ name = "Warrior", level = 12, maxLevel = 20, xp = 3400, xpToNext = 5200, active = true },
 		},
@@ -216,6 +229,54 @@ function UnitStat(name, statId)
 		return 0, 0
 	end
 	return unit:GetStat(statId), 0
+end
+
+function UnitAttributeCost(name, attributeId)
+	return 1
+end
+
+-- Attribute definitions of the shipped data (attributes.data), in display order.
+local attributeTexts = {
+	enUS = {
+		{ "Might", "Increases your attack power. Also strengthens the spells and healing of casters." },
+		{ "Finesse", "Increases your chance to critically hit with attacks, spells and heals, and your critical damage." },
+		{ "Fortitude", "Increases your health, your armor and your health regeneration while out of combat." },
+		{ "Fervor", "Increases your mana and mana regeneration, your rage generation and your energy regeneration." },
+		{ "Instinct", "Increases your chance to dodge and lowers the chance that you are critically hit." },
+	},
+	deDE = {
+		{ "Macht", "Erhöht Eure Angriffskraft. Stärkt bei Zauberkundigen auch Zauber und Heilung." },
+		{ "Finesse", "Erhöht Eure Chance auf kritische Treffer mit Angriffen, Zaubern und Heilungen sowie Euren kritischen Schaden." },
+		{ "Zähigkeit", "Erhöht Eure Gesundheit, Eure Rüstung und Eure Gesundheitsregeneration außerhalb des Kampfes." },
+		{ "Eifer", "Erhöht Euer Mana und Eure Manaregeneration, Eure Wuterzeugung und Eure Energieregeneration." },
+		{ "Instinkt", "Erhöht Eure Ausweichchance und verringert die Chance, dass Ihr kritisch getroffen werdet." },
+	},
+}
+
+UiTest.data.attributes = {}
+for index, texts in ipairs(attributeTexts[UiTest.locale] or attributeTexts.enUS) do
+	UiTest.data.attributes[index] = { id = index + 4, name = texts[1], description = texts[2] }
+end
+
+function GetNumAttributes()
+	return #UiTest.data.attributes
+end
+
+function GetAttributeInfo(index)
+	local attribute = UiTest.data.attributes[index + 1]
+	if not attribute then
+		return -1, "", ""
+	end
+	return attribute.id, attribute.name, attribute.description
+end
+
+function GetAttributeName(id)
+	for _, attribute in ipairs(UiTest.data.attributes) do
+		if attribute.id == id then
+			return attribute.name
+		end
+	end
+	return ""
 end
 
 function UnitArmor(name)

@@ -327,9 +327,9 @@ namespace mmo
 		/// @param spellId The spell that went off.
 		signal<void(uint64, uint32)> SpellWentOff;
 
-		/// A periodic aura ticked (PeriodicAuraLog): victim, caster, spell, aura type and the amount
-		/// the tick dealt, healed or energized.
-		signal<void(uint64, uint64, uint32, uint32, uint32)> PeriodicAuraTicked;
+		/// A periodic aura ticked (PeriodicAuraLog): victim, caster, spell, aura type, the amount
+		/// the tick dealt, healed or energized, and whether it was critical.
+		signal<void(uint64, uint64, uint32, uint32, uint32, bool)> PeriodicAuraTicked;
 
 		/// @brief Emitted on ChannelUpdate. A remaining time of 0 is the server's only signal that
 		///		a channel has ended, whether it ran out, was interrupted or never got going.

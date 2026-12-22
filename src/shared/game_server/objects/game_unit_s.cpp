@@ -1106,8 +1106,9 @@ namespace mmo
 		if (Get<uint32>(object_fields::PowerType) == power_type::Rage)
 		{
 			const float rageConversion = static_cast<float>((0.0091107836 * GetLevel() * GetLevel()) + 3.225598133 * GetLevel()) + 4.2652911f;
-			const float addRage = (static_cast<float>(damage) / rageConversion) * 2.5f;
-			AddPower(power_type::Rage, addRage);
+			const float addRage = (static_cast<float>(damage) / rageConversion) * 2.5f
+				* (1.0f + GetRageGenerationBonusPct() / 100.0f);
+			AddPower(power_type::Rage, static_cast<int32>(addRage));
 		}
 
 		// Kill event
@@ -2785,7 +2786,7 @@ namespace mmo
 
 	float GameUnitS::GetBaseMeleeCritChance() const
 	{
-		// Base crit chance plus the class's attribute contribution (e.g. 20 agility = 1% crit)
+		// Base crit chance plus the class's attribute contribution (e.g. 1% per 1.5 Finesse above 20)
 		float critChance = 5.0f; // Base 5%
 		critChance += GetMeleeCritChanceFromAttributes();
 
@@ -2795,7 +2796,7 @@ namespace mmo
 	float GameUnitS::GetBaseSpellCritChance() const
 	{
 		// The same base chance spell effects roll against before per-spell talent modifiers.
-		return GetCombatSettings().spell_default_crit_chance();
+		return GetCombatSettings().spell_default_crit_chance() + GetSpellCritChanceFromAttributes();
 	}
 
 	float GameUnitS::GetManaRegenPerFiveSeconds() const
@@ -2879,7 +2880,7 @@ namespace mmo
 		// Every unit can dodge melee attacks. The base chance is configurable via combat settings.
 		float dodgeChance = GetCombatSettings().base_dodge_chance();
 
-		// Add the class's attribute contribution (e.g. 20 agility = 1% dodge)
+		// Add the class's attribute contribution (e.g. 1% per 2.5 Instinct above 20)
 		dodgeChance += GetDodgeChanceFromAttributes();
 
 		// Add flat dodge chance bonus from auras (ModDodgeChance), treated as percent.
@@ -4147,7 +4148,8 @@ namespace mmo
 		case power_type::Mana:
 			return std::max((casting ? GetCastingManaRegenPerTick() : m_manaRegenPerTick) * auraScale / RegenTickSeconds, 0.0f);
 		case power_type::Energy:
-			return std::max(GetCombatSettings().energy_regen_per_second() * auraScale, 0.0f);
+			return std::max(GetCombatSettings().energy_regen_per_second() * auraScale
+				* (1.0f + GetEnergyRegenBonusPct() / 100.0f), 0.0f);
 		case power_type::Rage:
 			// Rage decays out of combat; regeneration bonuses must not speed up the decay
 			return IsInCombat() ? 0.0f : -GetCombatSettings().rage_decay_per_second();
@@ -4324,7 +4326,8 @@ namespace mmo
 
 		const float weaponSpeedSeconds = static_cast<float>(GetBaseAutoAttackTime(attackType)) / 1000.0f;
 		const float rage = CalculateAutoAttackRage(GetCombatSettings().rage_per_weapon_second(), weaponSpeedSeconds,
-			damageBeforeArmor, averageDamage, attackType == weapon_attack::OffhandAttack) + m_autoAttackRageRemainder;
+			damageBeforeArmor, averageDamage, attackType == weapon_attack::OffhandAttack)
+			* (1.0f + GetRageGenerationBonusPct() / 100.0f) + m_autoAttackRageRemainder;
 
 		const float wholeRage = std::floor(rage);
 		m_autoAttackRageRemainder = rage - wholeRage;
@@ -4834,7 +4837,7 @@ namespace mmo
 		{
 		case MeleeAttackOutcome::Crit:
 			hitInfo |= hit_info::CriticalHit;
-			totalDamage = static_cast<uint32>(totalDamage * settings.melee_crit_multiplier());
+			totalDamage = static_cast<uint32>(totalDamage * (settings.melee_crit_multiplier() + GetCritDamageBonusFromAttributes() / 100.0f));
 			break;
 
 		case MeleeAttackOutcome::Crushing:

@@ -18,28 +18,6 @@
 
 namespace mmo
 {
-	namespace
-	{
-		/// Fills the attribute base values of a class's first level with the editor defaults. The
-		/// numbers are the historic level 1 defaults of the five shipped attributes (ids 0..4); any
-		/// other defined attribute starts at 0.
-		void ApplyDefaultAttributeValues(const proto::AttributeManager& attributes, proto::ClassBaseValues& baseValues)
-		{
-			static constexpr std::array<uint32, 5> s_legacyDefaults = { 19, 17, 25, 22, 23 };
-
-			for (const auto& attribute : attributes.getTemplates().entry())
-			{
-				if (attribute.id() >= MaxAttributes)
-				{
-					continue;
-				}
-
-				const uint32 value = attribute.id() < s_legacyDefaults.size() ? s_legacyDefaults[attribute.id()] : 0;
-				SetAttributeValue(*baseValues.mutable_attributes(), attribute.id(), value);
-			}
-		}
-	}
-
 	static String s_powerTypes[] = {
 		"Mana",
 		"Rage",
@@ -620,7 +598,7 @@ namespace mmo
 			float baseManaRegen = currentEntry.basemanaregenpertick();
 			if (ImGui::InputFloat("Mana Regeneration per Tick", &baseManaRegen)) currentEntry.set_basemanaregenpertick(baseManaRegen);
 
-			ImGui::TextDisabled("Each source adds (attribute / points per 1) mana per tick.");
+			ImGui::TextDisabled("Each source adds (attribute points above its 'Counts above' value / points per 1) mana per tick.");
 			ImGui::Text("Mana Regeneration Sources");
 			DrawAttributeRatioSourceList("manaRegenSources", attributes, *currentEntry.mutable_manaregensources(), 5.0f);
 
@@ -629,21 +607,61 @@ namespace mmo
 			float baseHealthRegen = currentEntry.healthregenpertick();
 			if (ImGui::InputFloat("Health Regeneration per Tick", &baseHealthRegen)) currentEntry.set_healthregenpertick(baseHealthRegen);
 
-			ImGui::TextDisabled("Each source adds (attribute / points per 1) health per tick.");
+			ImGui::TextDisabled("Each source adds (attribute points above its 'Counts above' value / points per 1) health per tick.");
 			ImGui::Text("Health Regeneration Sources");
 			DrawAttributeRatioSourceList("healthRegenSources", attributes, *currentEntry.mutable_healthregensources(), 5.0f);
+
+			ImGui::Separator();
+
+			ImGui::TextDisabled("Each source adds (attribute points above its 'Counts above' value / points per 1) percent.");
+			ImGui::Text("Rage Generation Sources");
+			DrawAttributeRatioSourceList("rageGenerationSources", attributes, *currentEntry.mutable_ragegenerationsources());
+
+			ImGui::Separator();
+
+			ImGui::Text("Energy Regeneration Sources");
+			DrawAttributeRatioSourceList("energyRegenSources", attributes, *currentEntry.mutable_energyregensources());
 		}
 
 		if (const auto section = ScopedEditorSection("Critical Strike & Dodge", ImGuiTreeNodeFlags_None))
 		{
-			ImGui::TextDisabled("Each source adds (attribute / points per 1) percent, on top of the base chance.");
+			ImGui::TextDisabled("Each source adds (attribute points above its 'Counts above' value / points per 1) percent, on top of the base value.");
+			ImGui::TextDisabled("The character window shows one crit chance: keep the melee and spell sources the same.");
 			ImGui::Text("Melee Critical Strike Chance Sources");
 			DrawAttributeRatioSourceList("meleeCritSources", attributes, *currentEntry.mutable_meleecritsources());
 
 			ImGui::Separator();
 
+			ImGui::Text("Spell Critical Strike Chance Sources");
+			DrawAttributeRatioSourceList("spellCritSources", attributes, *currentEntry.mutable_spellcritsources());
+
+			ImGui::Separator();
+
+			ImGui::Text("Critical Strike Damage Sources");
+			DrawAttributeRatioSourceList("critDamageSources", attributes, *currentEntry.mutable_critdamagesources());
+
+			ImGui::Separator();
+
 			ImGui::Text("Dodge Chance Sources");
 			DrawAttributeRatioSourceList("dodgeSources", attributes, *currentEntry.mutable_dodgesources());
+
+			ImGui::Separator();
+
+			ImGui::TextDisabled("These lower the chance to be critically hit.");
+			ImGui::Text("Critical Hit Avoidance Sources");
+			DrawAttributeRatioSourceList("critTakenSources", attributes, *currentEntry.mutable_crittakensources());
+		}
+
+		if (const auto section = ScopedEditorSection("Spell Damage & Healing", ImGuiTreeNodeFlags_None))
+		{
+			ImGui::TextDisabled("Each source adds (attribute points above its 'Counts above' value / points per 1). It reaches a spell through the power factor of its effects.");
+			ImGui::Text("Spell Damage Sources");
+			DrawAttributeRatioSourceList("spellDamageSources", attributes, *currentEntry.mutable_spelldamagesources());
+
+			ImGui::Separator();
+
+			ImGui::Text("Healing Sources");
+			DrawAttributeRatioSourceList("healingSources", attributes, *currentEntry.mutable_healingsources());
 		}
 
 		static const char* s_spellNone = "<None>";
@@ -996,18 +1014,24 @@ namespace mmo
 		baseValues->set_mana(110);
 		ApplyDefaultAttributeValues(m_project.attributes, *baseValues);
 
-		// 1% melee crit and dodge per 20 points of the attribute in slot 2 (Agility in the shipped
-		// data), as every class had before these became data. Skipped if that slot is not defined.
-		constexpr uint32 critAndDodgeAttribute = 2;
-		if (m_project.attributes.getById(critAndDodgeAttribute) != nullptr)
+		// 1% crit per 1.5 Finesse and 1% dodge per 2.5 Instinct above the neutral value. Attributes the
+		// project does not define are skipped.
+		const auto initSource = [](proto::AttributeRatioSource& source, const uint32 attribute, const float pointsPer)
 		{
-			auto* crit = entry.add_meleecritsources();
-			crit->set_attribute(critAndDodgeAttribute);
-			crit->set_pointsper(20.0f);
+			source.set_attribute(attribute);
+			source.set_pointsper(pointsPer);
+			source.set_above(static_cast<float>(NeutralAttributeValue));
+		};
 
-			auto* dodge = entry.add_dodgesources();
-			dodge->set_attribute(critAndDodgeAttribute);
-			dodge->set_pointsper(20.0f);
+		if (m_project.attributes.getById(default_attributes::Finesse) != nullptr)
+		{
+			initSource(*entry.add_meleecritsources(), default_attributes::Finesse, 1.5f);
+			initSource(*entry.add_spellcritsources(), default_attributes::Finesse, 1.5f);
+		}
+
+		if (m_project.attributes.getById(default_attributes::Instinct) != nullptr)
+		{
+			initSource(*entry.add_dodgesources(), default_attributes::Instinct, 2.5f);
 		}
 	}
 }

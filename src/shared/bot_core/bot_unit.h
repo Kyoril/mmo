@@ -392,6 +392,12 @@ namespace mmo
 		/// @brief Gets the total value of an attribute, 0 for an unknown attribute id.
 		int32 GetAttribute(uint32 attributeId) const { return attributeId < MaxAttributes ? m_attributes[attributeId] : 0; }
 
+		/// @brief Sets the replicated melee attack power (players only).
+		void SetAttackPower(float attackPower) { m_attackPower = attackPower; }
+
+		/// @brief Gets the replicated melee attack power (players only).
+		float GetAttackPower() const { return m_attackPower; }
+
 		/// @brief Gets the current experience points (players only).
 		uint32 GetXp() const { return m_xp; }
 
@@ -521,6 +527,7 @@ namespace mmo
 		uint32 m_talentPoints = 0;
 		uint32 m_availableAttributePoints = 0;
 		std::array<int32, MaxAttributes> m_attributes{};
+		float m_attackPower{ 0.0f };
 		uint32 m_currentCastSpell = 0;
 		GameTime m_currentCastEndMs = 0;
 		uint32 m_nextLevelXp = 0;

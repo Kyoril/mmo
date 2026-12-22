@@ -28,8 +28,6 @@ Unit classes define:
 Each creature entry can now include:
 - `unitClassId`: Reference to a unit class template
 - Base attribute values come from the unit class's `levelbasevalues.attributes` (indexed by attribute id, see `attributes.proto`)
-- `statScaling`: How much each stat increases per level
-- `baseHealth/baseMana`: Base values before stat modifiers
 - `eliteStatMultiplier`: Multiplier for elite creatures
 - `useStatBasedSystem`: Enable/disable the new system
 
@@ -41,11 +39,11 @@ Defines consistent stat IDs and power types used across the system.
 
 ### Runtime Calculation (GameCreatureS::CalculateStatBasedStats)
 
-1. **Base Stats**: Calculate final stats using base values + level scaling + elite multiplier
-2. **Health**: Base health + health from stat sources (e.g., stamina × factor)
-3. **Mana**: Base mana + mana from stat sources (e.g., intellect × factor)
-4. **Armor**: Base armor + armor from stat sources (e.g., agility × factor)
-5. **Attack Power**: Base attack power + attack power from stat sources (e.g., strength × factor)
+1. **Attributes**: The unit class's values of the creature's level × elite multiplier
+2. **Health**: Base health + health from stat sources (e.g., Fortitude above 20 × factor)
+3. **Mana**: Base mana + mana from stat sources (e.g., Fervor above 20 × factor)
+4. **Armor**: Base armor + armor from stat sources (e.g., Finesse above 20 × factor)
+5. **Attack Power**: Base attack power + attack power from stat sources (e.g., Might above 20 × factor)
 6. **Damage**: Calculate min/max damage with variance and attack power scaling
 
 ### Editor Integration
@@ -66,22 +64,29 @@ name: "Warrior"
 internalName: "warrior"
 powertype: RAGE
 
-// Health from stamina (10 HP per stamina point)
+// One entry per level: health and mana, and one value per attribute id (0 to 4 are unused)
+levelbasevalues: {
+  health: 220
+  mana: 0
+  attributes: [0, 0, 0, 0, 0, 19, 27, 30, 23, 27]
+}
+
+// 10 health per point of Fortitude above 20
 healthStatSources: {
-  statId: 0   // attribute id of Stamina (attributes.data)
+  statId: 7   // attribute id (attributes.data)
   factor: 10.0
 }
 
-// Attack power from strength (2 AP per strength point)
+// 2 attack power per point of Might above 20
 attackPowerStatSources: {
-  statId: 1   // Strength
+  statId: 5
   factor: 2.0
 }
 
-// Armor from agility (1 armor per agility point)
+// 2 armor per point of Finesse above 20
 armorStatSources: {
-  statId: 2   // Agility
-  factor: 1.0
+  statId: 6
+  factor: 2.0
 }
 ```
 
@@ -93,34 +98,15 @@ name: "Orc Warrior"
 useStatBasedSystem: true
 unitClassId: 1
 
-// Base stats at level 1
-baseStamina: 20
-baseStrength: 15
-baseAgility: 10
-baseIntellect: 8
-baseSpirit: 8
-
-// Stat scaling per level
-staminaPerLevel: 2.0
-strengthPerLevel: 1.5
-agilityPerLevel: 1.0
-intellectPerLevel: 0.5
-spiritPerLevel: 0.5
-
-// Base health/mana before stat modifiers
-baseHealth: 50
-baseMana: 0
-
 // Elite multiplier (1.0 = normal, 1.5 = elite, 3.0 = boss)
 eliteStatMultiplier: 1.0
 ```
 
-### 3. Result at Level 10
+### 3. Result
 
-- **Final Stamina**: (20 + 2.0 × 9) × 1.0 = 38
-- **Final Strength**: (15 + 1.5 × 9) × 1.0 = 28.5 ≈ 29
-- **Final Health**: 50 + (38 × 10) = 430 HP
-- **Final Attack Power**: (29 × 2) = 58 AP
+- **Health**: 220 + (30 - 20) × 10 = 320
+- **Attack power from Might**: 0, because 19 is not above 20
+- **Armor from Finesse**: (27 - 20) × 2 = 14
 
 ## Migration Strategy
 
@@ -141,10 +127,15 @@ eliteStatMultiplier: 1.0
 
 ### Attributes are data
 
-Attributes (Stamina, Strength, ...) are defined in `attributes.data`; stat sources reference them by
-attribute id. Mana regeneration, melee crit and dodge come from the unit class's `manaRegenSources`,
+Attributes (Might 5, Finesse 6, Fortitude 7, Fervor 8, Instinct 9) are defined in `attributes.data`; stat
+sources reference them by attribute id. Ids 0 to 4 belonged to the attributes before the rework of 2026-12
+and are not used. Mana regeneration, melee crit and dodge come from the unit class's `manaRegenSources`,
 `meleeCritSources` and `dodgeSources` (attribute value / pointsPer). See
-`docs/superpowers/specs/2026-10-29-data-driven-attributes-design.md`.
+`docs/superpowers/specs/2026-10-29-data-driven-attributes-design.md` and
+`docs/superpowers/specs/2026-12-22-attribute-rework-design.md`.
+
+The rework kept the values of creatures: their unit classes have their own factors, and Finesse still gives
+them armor, which is Fortitude's job for players.
 
 ### Object Fields
 

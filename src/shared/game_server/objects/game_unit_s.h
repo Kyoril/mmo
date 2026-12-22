@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
@@ -653,9 +654,20 @@ namespace mmo
 
 		float CalculateModifiedValue(UnitMods mod, float baseValue) const;
 
-		/// Sums (calculated attribute modifier value / pointsPer) over attribute ratio sources
-		///	(proto AttributeRatioSource / UnitClassAttributeRatioSource). Sources naming an attribute
-		///	slot out of range or a pointsPer of 0 are ignored.
+		/// Gets what one attribute ratio source adds to its derived value.
+		/// @param value The attribute value.
+		/// @param above Neutral value of the source: only the points above it count and fewer points
+		///	add nothing. 0 means there is none, so every point counts, negative values included.
+		/// @param pointsPer Attribute points per point of the derived value. Must not be 0.
+		/// @returns The contribution of the source.
+		static float AttributeSourceContribution(const float value, const float above, const float pointsPer)
+		{
+			return CountedAttributePoints(value, above) / pointsPer;
+		}
+
+		/// Sums the contributions of the calculated attribute modifier values over attribute ratio
+		///	sources (proto AttributeRatioSource / UnitClassAttributeRatioSource). Sources naming an
+		///	attribute slot out of range or a pointsPer of 0 are ignored.
 		template<typename TSources>
 		float SumAttributeModifierRatios(const TSources& sources) const
 		{
@@ -664,14 +676,15 @@ namespace mmo
 			{
 				if (source.attribute() < MaxAttributes && source.pointsper() != 0.0f)
 				{
-					sum += GetCalculatedModifierValue(GetUnitModByStat(static_cast<uint8>(source.attribute()))) / source.pointsper();
+					const float value = GetCalculatedModifierValue(GetUnitModByStat(static_cast<uint8>(source.attribute())));
+					sum += AttributeSourceContribution(value, source.above(), source.pointsper());
 				}
 			}
 
 			return sum;
 		}
 
-		/// Sums (replicated attribute value / pointsPer) over attribute ratio sources. Unlike
+		/// Sums the contributions of the replicated attribute values over attribute ratio sources. Unlike
 		///	SumAttributeModifierRatios this reads the whole-number attribute fields.
 		template<typename TSources>
 		float SumAttributeFieldRatios(const TSources& sources) const
@@ -681,7 +694,8 @@ namespace mmo
 			{
 				if (source.attribute() < MaxAttributes && source.pointsper() != 0.0f)
 				{
-					sum += static_cast<float>(Get<uint32>(object_fields::Stat + source.attribute())) / source.pointsper();
+					const float value = static_cast<float>(Get<uint32>(object_fields::Stat + source.attribute()));
+					sum += AttributeSourceContribution(value, source.above(), source.pointsper());
 				}
 			}
 
@@ -1479,9 +1493,10 @@ public:
 		/// @returns The critical hit chance in percent, not clamped.
 		[[nodiscard]] float GetBaseMeleeCritChance() const;
 
-		/// Gets the victim-independent part of the critical hit chance of a spell, which is the
-		///	configured default spell crit chance. Per-spell talent modifiers are applied at cast time.
-		/// @returns The critical hit chance in percent.
+		/// Gets the victim-independent part of the critical hit chance of a spell or heal: the
+		///	configured default spell crit chance plus the attribute contribution. Per-spell talent
+		///	modifiers are applied at cast time.
+		/// @returns The critical hit chance in percent, not clamped.
 		[[nodiscard]] float GetBaseSpellCritChance() const;
 
 		/// Gets the amount of mana this unit regenerates every five seconds while regenerating,
@@ -1508,10 +1523,26 @@ public:
 		/// Returns the dodge chance in percent, ranging from 0 to 100.0f. If the unit can't dodge at all, this will always return 0.
 		float DodgeChance() const;
 
-	protected:
 		/// Gets the melee critical hit chance in percent granted by attributes (class data).
 		[[nodiscard]] virtual float GetMeleeCritChanceFromAttributes() const { return 0.0f; }
 
+		/// Gets the spell and heal critical hit chance in percent granted by attributes (class data).
+		[[nodiscard]] virtual float GetSpellCritChanceFromAttributes() const { return 0.0f; }
+
+		/// Gets the percentage points attributes add to the damage multiplier of critical hits and heals.
+		[[nodiscard]] virtual float GetCritDamageBonusFromAttributes() const { return 0.0f; }
+
+		/// Gets the percentage points attributes take off any attacker's chance to critically hit
+		///	this unit.
+		[[nodiscard]] virtual float GetCritTakenReductionFromAttributes() const { return 0.0f; }
+
+		/// Gets the additional rage generation in percent granted by attributes (class data).
+		[[nodiscard]] virtual float GetRageGenerationBonusPct() const { return 0.0f; }
+
+		/// Gets the additional energy regeneration in percent granted by attributes (class data).
+		[[nodiscard]] virtual float GetEnergyRegenBonusPct() const { return 0.0f; }
+
+	protected:
 		/// Gets the dodge chance in percent granted by attributes (class data).
 		[[nodiscard]] virtual float GetDodgeChanceFromAttributes() const { return 0.0f; }
 
@@ -1650,9 +1681,10 @@ public:
 		///	@param apply true to add one registration, false to remove one.
 		void ModifyPetPassiveSpell(uint32 spellId, bool apply);
 
-		/// Gets the accumulated bonus in percentage points to any attacker's chance to
-		///	critically hit this unit.
-		[[nodiscard]] float GetCritChanceTakenBonus() const { return m_critChanceTakenBonus; }
+		/// Gets the bonus in percentage points to any attacker's chance to critically hit this
+		///	unit: the accumulated aura bonus less the reduction from attributes. May be negative, so
+		///	the final crit chance has to be clamped.
+		[[nodiscard]] float GetCritChanceTakenBonus() const { return m_critChanceTakenBonus - GetCritTakenReductionFromAttributes(); }
 
 		/// Gets the health regenerated per tick after aura percentage modifiers.
 		///	@remark This exists as a public helper rather than as inline arithmetic in

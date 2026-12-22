@@ -13,10 +13,13 @@ message UnitClassBaseValues {
 	repeated uint32 attributes = 8;
 }
 
-// Adds (attribute value / pointsPer) to a derived value (see AttributeRatioSource in classes.proto).
+// Adds (counted points / pointsPer) to a derived value (see AttributeRatioSource in classes.proto).
 message UnitClassAttributeRatioSource {
 	required uint32 attribute = 1;
 	required float pointsPer = 2;
+
+	// Neutral value: if set, only the points above it count and fewer points add nothing.
+	optional float above = 3 [default = 0];
 }
 
 message UnitClassAttackPowerStatSource {
@@ -86,13 +89,13 @@ message UnitClassEntry {
 	optional uint32 baseMeleeAttackTime = 21 [default = 2000];
 	optional uint32 baseRangedAttackTime = 22 [default = 2000];
 
-	// Mana regenerated per tick from attributes: sum of (attribute / pointsPer).
+	// Mana regenerated per tick from attributes: sum of (counted points / pointsPer).
 	repeated UnitClassAttributeRatioSource manaRegenSources = 23;
 
-	// Melee critical strike chance in percent from attributes: sum of (attribute / pointsPer).
+	// Melee critical strike chance in percent from attributes: sum of (counted points / pointsPer).
 	repeated UnitClassAttributeRatioSource meleeCritSources = 24;
 
-	// Dodge chance in percent from attributes: sum of (attribute / pointsPer).
+	// Dodge chance in percent from attributes: sum of (counted points / pointsPer).
 	repeated UnitClassAttributeRatioSource dodgeSources = 25;
 }
 

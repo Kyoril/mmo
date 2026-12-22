@@ -1,3 +1,5 @@
+> Outdated attribute names: the attributes are now Might, Finesse, Fortitude, Fervor and Instinct, see [the attribute rework design](superpowers/specs/2026-12-22-attribute-rework-design.md).
+
 # Example Unit Class Configurations
 # This document shows how to configure different types of creature classes
 # These examples demonstrate the flexibility of the new stat-based system

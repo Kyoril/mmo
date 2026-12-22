@@ -21,7 +21,7 @@ Use this workflow when creating or editing a spell for this project. It is optim
    - visualization or category references
 
    Special case:
-   - For `ModStat` / `ModStatPct` auras, `miscvaluea` is an attribute id from `data/editor/data/attributes.data`. The shipped ids are `0=Stamina`, `1=Strength`, `2=Agility`, `3=Intellect`, `4=Spirit`.
+   - For `ModStat` / `ModStatPct` auras, `miscvaluea` is an attribute id from `data/editor/data/attributes.data`. The shipped ids are `5=Might`, `6=Finesse`, `7=Fortitude`, `8=Fervor`, `9=Instinct`.
 
 5. Validate the JSON draft.
    Use `scripts/validate_spell_json.py`.

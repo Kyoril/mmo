@@ -23,21 +23,6 @@ namespace mmo
 {
 	namespace
 	{
-		/// Default base value of every defined attribute for a new unit class level.
-		constexpr uint32 DefaultAttributeBaseValue = 10;
-
-		/// Sets every attribute defined in the project to the default base value.
-		void ApplyDefaultAttributeValues(const proto::AttributeManager& attributes, proto::UnitClassBaseValues& baseValues)
-		{
-			for (const auto& attribute : attributes.getTemplates().entry())
-			{
-				if (attribute.id() < MaxAttributes)
-				{
-					SetAttributeValue(*baseValues.mutable_attributes(), attribute.id(), DefaultAttributeBaseValue);
-				}
-			}
-		}
-
 		template<class TSourceField>
 		static uint32 CalculateStatContribution(const proto::UnitClassBaseValues& baseValues, const TSourceField& sources)
 		{
@@ -458,7 +443,7 @@ namespace mmo
 					currentEntry.set_basemanaregenpertick(baseManaRegen);
 				}
 
-				ImGui::TextDisabled("Each source adds (attribute / points per 1) mana per tick.");
+				ImGui::TextDisabled("Each source adds (attribute points above its 'Counts above' value / points per 1) mana per tick.");
 				DrawAttributeRatioSourceList("manaRegenSources", m_project.attributes, *currentEntry.mutable_manaregensources(), 5.0f);
 			}
 			ImGui::EndGroupPanel();
@@ -497,7 +482,7 @@ namespace mmo
 
 			ImGui::BeginGroupPanel("Critical Strike & Dodge");
 			{
-				ImGui::TextDisabled("Each source adds (attribute / points per 1) percent, on top of the base chance.");
+				ImGui::TextDisabled("Each source adds (attribute points above its 'Counts above' value / points per 1) percent, on top of the base chance.");
 				ImGui::TextUnformatted("Melee Critical Strike Chance Sources");
 				DrawAttributeRatioSourceList("meleeCritSources", m_project.attributes, *currentEntry.mutable_meleecritsources());
 				ImGui::TextUnformatted("Dodge Chance Sources");
@@ -587,7 +572,7 @@ namespace mmo
 			uint32 attackPower = static_cast<uint32>(currentEntry.attackpoweroffset() + currentEntry.attackpowerperlevel() * static_cast<float>(previewLevel - 1));
 			attackPower += CalculateStatContribution(base, currentEntry.attackpowerstatsources());
 
-			// Sum of (attribute / pointsPer) over a list of ratio sources, like the server does
+			// Sum of (counted attribute points / pointsPer) over a list of ratio sources, like the server does
 			auto sumRatios = [&base](const auto& sources)
 			{
 				float sum = 0.0f;
@@ -595,7 +580,8 @@ namespace mmo
 				{
 					if (source.attribute() < MaxAttributes && source.pointsper() != 0.0f)
 					{
-						sum += static_cast<float>(GetAttributeValue(base.attributes(), source.attribute())) / source.pointsper();
+						const float value = static_cast<float>(GetAttributeValue(base.attributes(), source.attribute()));
+						sum += CountedAttributePoints(value, source.above()) / source.pointsper();
 					}
 				}
 				return sum;
@@ -678,57 +664,55 @@ namespace mmo
 		baseValues->set_mana(50);
 		ApplyDefaultAttributeValues(m_project.attributes, *baseValues);
 
-		// Add default stat sources. Attribute ids of the shipped data: 0 Stamina, 1 Strength, 2 Agility,
-		// 3 Intellect, 4 Spirit. Sources for attribute ids the project does not define are skipped.
-		constexpr uint32 stamina = 0;
-		constexpr uint32 strength = 1;
-		constexpr uint32 agility = 2;
-		constexpr uint32 intellect = 3;
-		constexpr uint32 spirit = 4;
+		// Add default stat sources with the attributes the shipped unit classes use: Finesse gives armor
+		// and crit, Instinct dodge. Sources for attribute ids the project does not define are skipped.
 		const auto hasAttribute = [this](const uint32 attributeId) { return m_project.attributes.getById(attributeId) != nullptr; };
 
-		if (hasAttribute(stamina))
+		if (hasAttribute(default_attributes::Fortitude))
 		{
 			auto* healthSource = entry.add_healthstatsources();
-			healthSource->set_statid(stamina);
+			healthSource->set_statid(default_attributes::Fortitude);
 			healthSource->set_factor(10.0f);
 		}
 
-		if (hasAttribute(intellect))
+		if (hasAttribute(default_attributes::Fervor))
 		{
 			auto* manaSource = entry.add_manastatsources();
-			manaSource->set_statid(intellect);
+			manaSource->set_statid(default_attributes::Fervor);
 			manaSource->set_factor(15.0f);
 		}
 
-		if (hasAttribute(strength))
+		if (hasAttribute(default_attributes::Might))
 		{
 			auto* attackPowerSource = entry.add_attackpowerstatsources();
-			attackPowerSource->set_statid(strength);
+			attackPowerSource->set_statid(default_attributes::Might);
 			attackPowerSource->set_factor(2.0f);
 		}
 
-		if (hasAttribute(agility))
+		if (hasAttribute(default_attributes::Finesse))
 		{
 			auto* armorSource = entry.add_armorstatsources();
-			armorSource->set_statid(agility);
+			armorSource->set_statid(default_attributes::Finesse);
 			armorSource->set_factor(2.0f);
 
 			auto* critSource = entry.add_meleecritsources();
-			critSource->set_attribute(agility);
+			critSource->set_attribute(default_attributes::Finesse);
 			critSource->set_pointsper(20.0f);
+		}
 
+		if (hasAttribute(default_attributes::Instinct))
+		{
 			auto* dodgeSource = entry.add_dodgesources();
-			dodgeSource->set_attribute(agility);
+			dodgeSource->set_attribute(default_attributes::Instinct);
 			dodgeSource->set_pointsper(20.0f);
 		}
 
 		// Set default regeneration and combat values
 		entry.set_basemanaregenpertick(5.0f);
-		if (hasAttribute(spirit))
+		if (hasAttribute(default_attributes::Fervor))
 		{
 			auto* manaRegenSource = entry.add_manaregensources();
-			manaRegenSource->set_attribute(spirit);
+			manaRegenSource->set_attribute(default_attributes::Fervor);
 			manaRegenSource->set_pointsper(5.0f);
 		}
 		entry.set_healthregenpertick(1.0f);

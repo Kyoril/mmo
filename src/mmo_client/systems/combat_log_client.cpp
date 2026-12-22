@@ -471,8 +471,9 @@ namespace mmo
 		uint64 casterGuid;
 		uint32 spellId;
 		uint32 auraType;
+		uint8 crit;
 
-		if (!(packet >> io::read_packed_guid(targetGuid) >> io::read_packed_guid(casterGuid) >> io::read<uint32>(spellId) >> io::read<uint32>(auraType)))
+		if (!(packet >> io::read_packed_guid(targetGuid) >> io::read_packed_guid(casterGuid) >> io::read<uint32>(spellId) >> io::read<uint32>(auraType) >> io::read<uint8>(crit)))
 		{
 			ELOG("Failed to read PeriodicAuraLog packet!");
 			return PacketParseResult::Disconnect;
@@ -518,7 +519,9 @@ namespace mmo
 			{
 				if (const std::shared_ptr<GameObjectC> target = ObjectMgr::Get<GameObjectC>(targetGuid))
 				{
-					m_listener->AddWorldTextFrame(target->GetPosition(), std::to_string(amount), color, 2.0f);
+					const bool isCritical = crit != 0;
+					m_listener->AddWorldTextFrame(target->GetPosition(), std::to_string(amount), color, isCritical ? 4.0f : 2.0f,
+						isCritical ? WorldTextAnimation::Critical : WorldTextAnimation::Normal);
 				}
 			}
 

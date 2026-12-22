@@ -49,6 +49,11 @@ same regardless of active class. The **allocation** of those points is stored **
 - Switching class un-applies the old class's spending profile and applies the new class's profile.
 - A class you have never allocated has its full pool unspent, giving a one-time spend opportunity; the
   allocation is remembered and restored whenever you return to that class.
+- The same point can be worth a different amount for another class: the attributes (Might, Finesse,
+  Fortitude, Fervor, Instinct) are shared, but what they give comes from the `*Sources` of each
+  `ClassEntry`, e.g. attack power, crit and spell damage. The factors are kept in
+  `tools/attributes/rework_attributes.py` and checked with `tools/attributes/balance_report.py`; the table is
+  in [the attribute rework design](superpowers/specs/2026-12-22-attribute-rework-design.md).
 - No manual resets are ever required when switching.
 
 ### Spellbook (class-bound, FFXIV-like)

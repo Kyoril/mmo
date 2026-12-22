@@ -1,0 +1,262 @@
+{
+  "spells.data": {
+    "9": {
+      "description": {
+        "enUS": "Increases the Might of nearby party members by $s0 for $D.",
+        "deDE": "Erhöht die Macht von Gruppenmitgliedern in der Nähe $D lang um $s0.",
+        "frFR": "Augmente la Puissance des membres du groupe à proximité de $s0 pendant $D.",
+        "ruRU": "Увеличивает мощь ближайших участников группы на $s0. Длительность: $D."
+      },
+      "auratext": {
+        "enUS": "Might increased by $s0.",
+        "deDE": "Macht um $s0 erhöht.",
+        "frFR": "Puissance augmentée de $s0.",
+        "ruRU": "Мощь увеличена на $s0."
+      }
+    },
+    "11": {
+      "name": {
+        "enUS": "Aether Flow",
+        "deDE": "Ätherfluss",
+        "frFR": "Flux d'éther",
+        "ruRU": "Поток эфира"
+      },
+      "description": {
+        "enUS": "Increases the Fervor of the target by $s0 for $D.",
+        "deDE": "Erhöht den Eifer des Ziels $D lang um $s0.",
+        "frFR": "Augmente la Ferveur de la cible de $s0 pendant $D.",
+        "ruRU": "Увеличивает рвение цели на $s0. Длительность: $D."
+      },
+      "auratext": {
+        "enUS": "Fervor increased by $s0.",
+        "deDE": "Eifer um $s0 erhöht.",
+        "frFR": "Ferveur augmentée de $s0.",
+        "ruRU": "Рвение увеличено на $s0."
+      }
+    },
+    "20": {
+      "description": {
+        "enUS": "Blesses the target with divine vitality, increasing Fortitude by $s0 for $D.",
+        "deDE": "Segnet das Ziel mit göttlicher Vitalität und erhöht seine Zähigkeit $D lang um $s0.",
+        "frFR": "Bénit la cible d'une vitalité divine, augmentant sa Ténacité de $s0 pendant $D.",
+        "ruRU": "Наделяет цель божественной жизненной силой, увеличивая её стойкость на $s0. Длительность: $D."
+      },
+      "auratext": {
+        "enUS": "Fortitude increased by $s0.",
+        "deDE": "Zähigkeit um $s0 erhöht.",
+        "frFR": "Ténacité augmentée de $s0.",
+        "ruRU": "Стойкость увеличена на $s0."
+      }
+    },
+    "40": {
+      "name": {
+        "enUS": "Elixir of Might",
+        "deDE": "Elixier der Macht",
+        "frFR": "Élixir de puissance",
+        "ruRU": "Эликсир мощи"
+      },
+      "description": {
+        "enUS": "Increases Might by $s0 for $D.",
+        "deDE": "Erhöht Eure Macht $D lang um $s0.",
+        "frFR": "Augmente votre Puissance de $s0 pendant $D.",
+        "ruRU": "Увеличивает вашу мощь на $s0. Длительность: $D."
+      },
+      "auratext": {
+        "enUS": "Might increased by $s0.",
+        "deDE": "Macht um $s0 erhöht.",
+        "frFR": "Puissance augmentée de $s0.",
+        "ruRU": "Мощь увеличена на $s0."
+      }
+    },
+    "42": {
+      "name": {
+        "enUS": "Create Elixir of Might",
+        "deDE": "Elixier der Macht herstellen",
+        "frFR": "Créer un élixir de puissance",
+        "ruRU": "Создать эликсир мощи"
+      }
+    },
+    "43": {
+      "name": {
+        "enUS": "Create Elixir of Minor Defense",
+        "deDE": "Elixier der geringen Verteidigung herstellen",
+        "frFR": "Créer un élixir de défense mineure",
+        "ruRU": "Создать эликсир малой защиты"
+      }
+    },
+    "44": {
+      "name": {
+        "enUS": "Recipe: Elixir of Might",
+        "deDE": "Rezept: Elixier der Macht",
+        "frFR": "Recette : Élixir de puissance",
+        "ruRU": "Рецепт: эликсир мощи"
+      },
+      "description": {
+        "enUS": "Teaches you how to create Elixir of Might.",
+        "deDE": "Lehrt Euch, wie man ein Elixier der Macht herstellt.",
+        "frFR": "Vous apprend à créer un Élixir de puissance.",
+        "ruRU": "Обучает созданию эликсира мощи."
+      }
+    },
+    "62": {
+      "description": {
+        "enUS": "Enrages the warrior, granting him $s0 rage instantly and $o1 rage over $D, but reduces his Fortitude by $s2.",
+        "deDE": "Versetzt den Krieger in Raserei, verleiht ihm sofort $s0 Wut und $o1 Wut über $D, verringert jedoch seine Zähigkeit um $s2.",
+        "frFR": "Rend le guerrier enragé et lui confère immédiatement $s0 points de rage, puis $o1 points de rage en $D, mais réduit sa Ténacité de $s2.",
+        "ruRU": "Приводит воина в ярость: он сразу получает $s0 ед. ярости и ещё $o1 ед. за $D, но его стойкость снижается на $s2."
+      },
+      "auratext": {
+        "enUS": "Generates $s1 rage every $I1.\nFortitude reduced by $s2.",
+        "deDE": "Erzeugt $s1 Wut alle $I1.\nZähigkeit um $s2 verringert.",
+        "frFR": "Génère $s1 points de rage toutes les $I1.\nTénacité réduite de $s2.",
+        "ruRU": "Даёт $s1 ед. ярости каждые $I1.\nСтойкость снижена на $s2."
+      }
+    },
+    "98": {
+      "description": {
+        "enUS": "Increases the Fortitude granted by your Divine Vitality by $s0%.",
+        "deDE": "Erhöht die durch Eure Göttliche Vitalität gewährte Zähigkeit um $s0 %.",
+        "frFR": "Augmente de $s0% la Ténacité conférée par votre Vitalité divine.",
+        "ruRU": "Увеличивает стойкость, даруемую вашей «Божественной жизненной силой», на $s0%."
+      },
+      "auratext": {
+        "enUS": "Divine Vitality grants $s0% more Fortitude.",
+        "deDE": "Göttliche Vitalität verleiht $s0 % mehr Zähigkeit.",
+        "frFR": "Vitalité divine confère $s0% de Ténacité supplémentaire.",
+        "ruRU": "«Божественная жизненная сила» даёт на $s0% больше стойкости."
+      }
+    },
+    "116": {
+      "description": {
+        "enUS": "After killing an enemy, your mana regeneration is increased by $121s0% for 15 seconds.",
+        "deDE": "Nachdem Ihr einen Feind getötet habt, ist Eure Manaregeneration 15 Sekunden lang um $121s0 % erhöht.",
+        "frFR": "Après avoir tué un ennemi, votre régénération de mana est augmentée de $121s0% pendant 15 secondes.",
+        "ruRU": "После убийства врага ваше восстановление маны увеличивается на $121s0% на 15 секунд."
+      }
+    },
+    "119": {
+      "auratext": {
+        "enUS": "Mana regeneration increased by $s0%.",
+        "deDE": "Manaregeneration um $s0 % erhöht.",
+        "frFR": "Régénération de mana augmentée de $s0%.",
+        "ruRU": "Восстановление маны увеличено на $s0%."
+      }
+    },
+    "120": {
+      "auratext": {
+        "enUS": "Mana regeneration increased by $s0%.",
+        "deDE": "Manaregeneration um $s0 % erhöht.",
+        "frFR": "Régénération de mana augmentée de $s0%.",
+        "ruRU": "Восстановление маны увеличено на $s0%."
+      }
+    },
+    "121": {
+      "auratext": {
+        "enUS": "Mana regeneration increased by $s0%.",
+        "deDE": "Manaregeneration um $s0 % erhöht.",
+        "frFR": "Régénération de mana augmentée de $s0%.",
+        "ruRU": "Восстановление маны увеличено на $s0%."
+      }
+    },
+    "205": {
+      "description": {
+        "enUS": "Calls upon hidden reserves, increasing Fortitude by $s0% for $D.",
+        "deDE": "Ruft verborgene Reserven ab und erhöht Eure Zähigkeit $D lang um $s0 %.",
+        "frFR": "Fait appel à des réserves cachées, augmentant votre Ténacité de $s0% pendant $D.",
+        "ruRU": "Пробуждает скрытые резервы, увеличивая вашу стойкость на $s0%. Длительность: $D."
+      },
+      "auratext": {
+        "enUS": "Fortitude increased by $s0%.",
+        "deDE": "Zähigkeit um $s0 % erhöht.",
+        "frFR": "Ténacité augmentée de $s0%.",
+        "ruRU": "Стойкость увеличена на $s0%."
+      }
+    },
+    "211": {
+      "description": {
+        "enUS": "Increases your Fortitude by 6%.",
+        "deDE": "Erhöht Eure Zähigkeit um 6 %.",
+        "frFR": "Augmente votre Ténacité de 6%.",
+        "ruRU": "Увеличивает вашу стойкость на 6%."
+      }
+    },
+    "224": {
+      "description": {
+        "enUS": "Increases your Fervor by 8%.",
+        "deDE": "Erhöht Euren Eifer um 8 %.",
+        "frFR": "Augmente votre Ferveur de 8%.",
+        "ruRU": "Увеличивает ваше рвение на 8%."
+      }
+    },
+    "248": {
+      "description": {
+        "enUS": "Increases Might, Finesse, Fortitude, Fervor and Instinct by $s0%.",
+        "deDE": "Erhöht Macht, Finesse, Zähigkeit, Eifer und Instinkt um $s0%.",
+        "frFR": "Augmente la Puissance, la Finesse, la Ténacité, la Ferveur et l'Instinct de $s0%.",
+        "ruRU": "Увеличивает мощь, искусность, стойкость, рвение и чутьё на $s0%."
+      }
+    },
+    "1000": {
+      "description": {
+        "enUS": "Increases your Fervor by $s0%.",
+        "deDE": "Erhöht Euren Eifer um $s0%.",
+        "frFR": "Augmente votre Ferveur de $s0%.",
+        "ruRU": "Увеличивает ваше рвение на $s0%."
+      }
+    },
+    "1321": {
+      "name": {
+        "enUS": "Grave Endurance",
+        "deDE": "Grabeszähigkeit",
+        "frFR": "Ténacité sépulcrale",
+        "ruRU": "Могильная стойкость"
+      },
+      "description": {
+        "enUS": "Increases your Fortitude by $s0%.",
+        "deDE": "Erhöht Eure Zähigkeit um $s0%.",
+        "frFR": "Augmente votre Ténacité de $s0%.",
+        "ruRU": "Увеличивает вашу стойкость на $s0%."
+      }
+    },
+    "1330": {
+      "description": {
+        "enUS": "Curses the target with frailty for $D, reducing its Fortitude by 10% and the damage it deals by 5%. You can keep only one of your curses on each target.",
+        "deDE": "Verflucht das Ziel $D lang mit Gebrechlichkeit und verringert seine Zähigkeit um 10% und den Schaden, den es verursacht, um 5%. Ihr könnt auf jedem Ziel nur einen Eurer Flüche aufrechterhalten.",
+        "frFR": "Maudit la cible de fragilité pendant $D, réduisant sa Ténacité de 10% et les dégâts qu'elle inflige de 5%. Vous ne pouvez maintenir qu'une seule de vos malédictions sur chaque cible.",
+        "ruRU": "Проклинает цель немощью на $D, снижая её стойкость на 10% и наносимый ею урон на 5%. На каждой цели может действовать только одно ваше проклятие."
+      },
+      "auratext": {
+        "enUS": "Fortitude reduced by 10%.\nDamage dealt reduced by 5%.",
+        "deDE": "Zähigkeit um 10% verringert.\nVerursachter Schaden um 5% verringert.",
+        "frFR": "Ténacité réduite de 10%.\nDégâts infligés réduits de 5%.",
+        "ruRU": "Стойкость снижена на 10%.\nНаносимый урон снижен на 5%."
+      }
+    },
+    "1422": {
+      "name": {
+        "enUS": "Nimble",
+        "deDE": "Gewandtheit",
+        "frFR": "Souplesse",
+        "ruRU": "Проворство"
+      }
+    }
+  },
+  "items.data": {
+    "39": {
+      "name": {
+        "enUS": "Elixir of Might",
+        "deDE": "Elixier der Macht",
+        "frFR": "Élixir de puissance",
+        "ruRU": "Эликсир мощи"
+      }
+    },
+    "41": {
+      "name": {
+        "enUS": "Recipe: Elixir of Might",
+        "deDE": "Rezept: Elixier der Macht",
+        "frFR": "Recette : Élixir de puissance",
+        "ruRU": "Рецепт: эликсир мощи"
+      }
+    }
+  }
+}

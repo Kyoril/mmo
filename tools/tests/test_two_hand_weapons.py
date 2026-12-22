@@ -20,7 +20,7 @@ CLIENT_DB = CLIENT_ROOT / "ClientDB"
 
 SWORD, MACE, AXE = 2, 4, 6
 TWO_HANDED_WEAPON = 17
-STAT_STAMINA, STAT_STRENGTH = 64, 65
+STAT_MIGHT, STAT_FORTITUDE = 69, 71
 DEDE_LOCALE = 1
 SWING_CLIP = "Attack_1H_01"
 HUMAN_RIGS = [
@@ -34,7 +34,7 @@ CINDERFANG = 42
 CINDERFANG_EQUIP_SPELL, CINDERFANG_DAMAGE_SPELL = 53, 54
 DONE_MELEE_AUTO = 0x4
 
-# name, deDE, subclass, quality, itemlevel, requiredlevel, min, max, delay, strength, stamina, bonding, buy, sell, durability
+# name, deDE, subclass, quality, itemlevel, requiredlevel, min, max, delay, might, fortitude, bonding, buy, sell, durability
 NEW_WEAPONS = [
     ("Kingsroad Greatsword", "Königsstraßen-Großschwert", SWORD, 2, 11, 6, 14, 25, 3000, 2, 1, 2, 0, 600, 45),
     ("Poacher's Greataxe", "Wilderer-Spaltaxt", AXE, 2, 12, 7, 17, 31, 3400, 2, 2, 2, 0, 640, 45),
@@ -68,7 +68,7 @@ class TwoHandWeaponsTest(unittest.TestCase):
         return matches[0]
 
     def test_values(self):
-        for (name, german, subclass, quality, level, required, low, high, delay, strength, stamina,
+        for (name, german, subclass, quality, level, required, low, high, delay, might, fortitude,
              bonding, buy, sell, durability) in NEW_WEAPONS:
             with self.subTest(item=name):
                 item = self.item(name)
@@ -77,7 +77,7 @@ class TwoHandWeaponsTest(unittest.TestCase):
                     (1, subclass, TWO_HANDED_WEAPON, quality, level, required))
                 self.assertEqual((item.damage.mindmg, item.damage.maxdmg, item.damage.type, item.delay), (low, high, 0, delay))
                 self.assertEqual({stat.type: stat.value for stat in item.stats},
-                                 {STAT_STRENGTH: strength, STAT_STAMINA: stamina})
+                                 {STAT_MIGHT: might, STAT_FORTITUDE: fortitude})
                 self.assertEqual((item.bonding, item.buyprice, item.sellprice, item.durability), (bonding, buy, sell, durability))
                 self.assertEqual({loc.locale for loc in item.name_loc}, {1, 2, 3, 4})
                 self.assertEqual([loc.value for loc in item.name_loc if loc.locale == DEDE_LOCALE], [german])

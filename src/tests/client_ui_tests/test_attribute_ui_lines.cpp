@@ -2,6 +2,9 @@
 
 #include "catch.hpp"
 
+#include <algorithm>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 #include "lua/lua.hpp"
@@ -13,6 +16,7 @@ namespace
 {
 	const std::string g_tooltipScript = std::string(MMO_UI_SCRIPT_DIR) + "/GameTooltip.lua";
 	const std::string g_chatScript = std::string(MMO_UI_SCRIPT_DIR) + "/ChatFrame.lua";
+	const std::string g_characterScript = std::string(MMO_UI_SCRIPT_DIR) + "/CharacterWindow.lua";
 
 	/// Two attributes with non-default ids and names, so nothing can pass by matching the
 	/// shipped Stamina .. Spirit by accident.
@@ -120,4 +124,65 @@ TEST_CASE("Level up chat prints the gain of every attribute that has a level up 
 	// Luck gained 2 but has no level up line; LEVEL_UP is the untranslated key from the stub
 	CHECK(Lines(state) == "LEVEL_UP;Might +3;");
 	lua_close(state);
+}
+
+TEST_CASE("The attribute tooltip prints one line per effect the attribute has", "[attribute_ui]")
+{
+	lua_State* state = NewState(g_characterScript);
+
+	Run(state, R"lua(
+		function GetAttributeInfo(index)
+			if index == 0 then return 1, "Might", "About Might."; end
+			if index == 1 then return 7, "Luck", ""; end
+			return -1, "", "";
+		end
+		function Localize(key) return key .. " %.1f"; end
+		function GameTooltip_Clear() end
+		GameTooltip = { ClearAnchors = function() end, SetAnchor = function() end, Show = function() end };
+		AnchorPoint = {};
+
+		effects = { [1] = { attackPower = 56, critTaken = 2.5, healing = 0 }, [7] = {} };
+		local player = {
+			GetAttributeEffect = function(self, id, effect) return effects[id][effect] or 0; end,
+		};
+		function GetUnit() return player; end
+	)lua");
+
+	Run(state, "CharacterWindow_StatLabel_OnEnter({}, 1);");
+	CHECK(Lines(state) == "Might;About Might.;ATTRIBUTE_EFFECT_ATTACK_POWER 56.0;ATTRIBUTE_EFFECT_CRIT_TAKEN 2.5;");
+
+	// Neither a description nor an effect: say so instead of showing an empty tooltip
+	Run(state, "lines = \"\"; CharacterWindow_StatLabel_OnEnter({}, 7);");
+	CHECK(Lines(state) == "Luck;CHARACTER_STAT_NO_BONUS %.1f;");
+	lua_close(state);
+}
+
+TEST_CASE("Every effect line of the attribute tooltip exists in all locales with one number", "[attribute_ui]")
+{
+	const char* keys[] = {
+		"ATTACK_POWER", "SPELL_DAMAGE", "HEALING", "CRIT", "CRIT_DAMAGE", "HEALTH", "ARMOR", "BLOCK_VALUE",
+		"HEALTH_REGEN", "MANA", "MANA_REGEN", "RAGE", "ENERGY", "DODGE", "CRIT_TAKEN"
+	};
+
+	for (const char* locale : { "enUS", "deDE", "frFR", "ruRU" })
+	{
+		std::ifstream file(std::string(MMO_CLIENT_LOCALES_DIR) + "/Locale_" + locale + "/Localization.txt");
+		REQUIRE(file);
+		const std::string content{ std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
+		for (const char* key : keys)
+		{
+			INFO(locale << " " << key);
+			const std::string start = std::string("(key = \"ATTRIBUTE_EFFECT_") + key + "\", string = \"";
+			const auto begin = content.find(start);
+			REQUIRE(begin != std::string::npos);
+			CHECK(content.find(start, begin + 1) == std::string::npos);
+
+			std::string text = content.substr(begin + start.size(), content.find('\n', begin) - begin - start.size());
+			for (auto percent = text.find("%%"); percent != std::string::npos; percent = text.find("%%"))
+			{
+				text.erase(percent, 2);
+			}
+			CHECK(std::count(text.begin(), text.end(), '%') == 1);
+		}
+	}
 }
