@@ -38,6 +38,8 @@ function Get-E2eSettings
 		WorldWebSslPort   = 18095 + $offset
 		World2WebPort     = 18096 + $offset
 		World2WebSslPort  = 18097 + $offset
+		WorldPlayerPort   = 18140 + $offset   # dev: 8140
+		World2PlayerPort  = 18141 + $offset
 
 		# Throwaway databases.
 		LoginDb           = "mmo_login_e2e$suffix"

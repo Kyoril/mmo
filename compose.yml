@@ -137,6 +137,12 @@ services:
       - HOSTED_MAP_IDS=0,1
       # Capacity this node reports to the realm, see docs/world-shards.md.
       - WORLD_MAX_PLAYERS=400
+      # Address (ip or dns name) under which players reach this node. Empty: their packets go through
+      # the realm. If it is set, open the port below as well, see docs/world-shards.md.
+      - NODE_PUBLIC_ADDRESS=
+      - NODE_PLAYER_PORT=8140
+      # Only if players reach the node under another port than it listens on. 0 = the same.
+      - NODE_PUBLIC_PORT=0
       - DATA_DIR=/server-data/data
       - NAV_DIR=/server-data/nav
       - WORLD_DATA_DIR=/server-data/client
@@ -144,6 +150,9 @@ services:
       - BUG_REPORT_ENABLED=0
       - BUG_REPORT_API_URL=https://error.mmo-dev.net
       - BUG_REPORT_API_KEY=BUG_API_INGEST_KEY
+    # Needed with NODE_PUBLIC_ADDRESS:
+    # ports:
+    #   - "8140:8140"
     extra_hosts:
       host.docker.internal: "172.17.0.1"
     networks:

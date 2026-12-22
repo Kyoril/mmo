@@ -1,6 +1,10 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "player.h"
+#include "shard_directory.h"
+#include "binary_io/vector_sink.h"
+#include "game_protocol/client_opcodes.h"
+#include "game_protocol/node_ticket.h"
 #include "character_name.h"
 #include "character_order.h"
 #include "character_snapshot.h"
@@ -132,18 +136,11 @@ namespace mmo
 		// membership is unaffected so the player rejoins the same channels next login).
 		LeaveAllChatChannels();
 
-		if (const auto strongWorld = m_world.lock())
+		// A join that is on its way cannot be taken back, so the leave follows right behind it.
+		// Otherwise the character would stay in the world without a player.
+		if (const auto world = GetOwningWorld(); world && m_characterData)
 		{
-			if (HasCharacterGuid())
-			{
-				strongWorld->Leave(GetCharacterGuid(), auth::world_left_reason::Disconnect);
-			}
-		}
-		else if (const auto joiningWorld = m_joiningWorld.lock(); joiningWorld && m_characterData)
-		{
-			// The join is on its way and cannot be taken back, so the leave follows right behind it.
-			// Otherwise the character would stay in the world without a player.
-			joiningWorld->Leave(m_characterData->characterId, auth::world_left_reason::Disconnect);
+			world->Leave(m_characterData->characterId, auth::world_left_reason::Disconnect);
 		}
 
 		LeaveLoginQueue();
@@ -282,12 +279,6 @@ namespace mmo
 	{
 		ILOG("Client " << m_address << " sent malformed packet");
 
-		// Remove player character from the world node
-		if (auto strongWorld = m_world.lock(); strongWorld && m_characterData)
-		{
-			strongWorld->Leave(m_characterData->characterId, auth::world_left_reason::Disconnect);
-		}
-
 		Destroy();
 	}
 
@@ -297,7 +288,10 @@ namespace mmo
 		const CrashContextScope crashContext("client packet 0x%04x from account %llu '%s', character 0x%016llx",
 			static_cast<uint32>(packetId), static_cast<unsigned long long>(m_accountId), m_accountName.c_str(),
 			static_cast<unsigned long long>(GetCharacterGuid()));
-		bool isValid = true;
+		if (packetId == game::client_realm_packet::KeepAlive)
+		{
+			return PacketParseResult::Pass;
+		}
 
 		PacketHandler handler = nullptr;
 
@@ -309,6 +303,11 @@ namespace mmo
 			const auto handlerIt = m_packetHandlers.find(packetId);
 			if (handlerIt == m_packetHandlers.end())
 			{
+				if (HoldPacket(packet))
+				{
+					return PacketParseResult::Pass;
+				}
+
 				WLOG("Packet 0x" << std::hex << static_cast<uint32>(packetId) << " is either unhandled or simply currently not handled");
 				return PacketParseResult::Pass;
 			}
@@ -318,6 +317,53 @@ namespace mmo
 
 		// Execute the packet handler and return the result
 		return handler(packet);
+	}
+
+	bool Player::HoldPacket(const game::IncomingPacket& packet)
+	{
+		constexpr size_t maxHeldBytes = 256 * 1024;
+
+		const game::ClientOpcodeInfo* info = game::GetClientOpcodeInfo(packet.GetId());
+		if (m_entry.GetPhase() != WorldEntry::Phase::Prepared || !info || info->target != game::PacketTarget::Realm)
+		{
+			return false;
+		}
+
+		std::vector<char> data;
+		io::VectorSink sink(data);
+		io::Writer writer(sink);
+		writer << io::write<uint16>(packet.GetId()) << io::write<uint32>(packet.GetSize());
+		if (m_heldPacketBytes + data.size() + packet.GetSize() > maxHeldBytes)
+		{
+			return false;
+		}
+
+		const char* const body = static_cast<const io::MemorySource*>(packet.getSource())->getPosition();
+		data.insert(data.end(), body, body + packet.GetSize());
+		m_heldPacketBytes += data.size();
+		m_heldPackets.push_back(std::move(data));
+		return true;
+	}
+
+	void Player::ReplayHeldPackets()
+	{
+		m_heldPacketBytes = 0;
+		for (const std::vector<char>& data : std::exchange(m_heldPackets, {}))
+		{
+			if (m_destroyed)
+			{
+				return;
+			}
+
+			io::MemorySource source(data.data(), data.data() + data.size());
+			game::IncomingPacket packet;
+			if (game::IncomingPacket::Start(packet, source) != receive_state::Complete ||
+				connectionPacketReceived(packet) == PacketParseResult::Disconnect)
+			{
+				Destroy();
+				return;
+			}
+		}
 	}
 
 	PacketParseResult Player::OnAuthSession(game::IncomingPacket &packet)
@@ -979,58 +1025,17 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		// Check for GM commands that require specific GM levels
-#ifdef MMO_WITH_DEV_COMMANDS
-		// This is where we will restrict certain commands based on GM level
-		switch (packet.GetId())
+		if (m_entry.IsDirect())
 		{
-		case game::client_realm_packet::CheatFaceMe:
-		case game::client_realm_packet::CheatFollowMe:
-		case game::client_realm_packet::CheatSpeed:
-		case game::client_realm_packet::CheatWorldPort:
-		case game::client_realm_packet::CheatTeleportToPlayer:
-		case game::client_realm_packet::CheatMorph:
-		case game::client_realm_packet::CheatKill:
-		case game::client_realm_packet::CheatRevive:
-			// Require GM level 1 (basic GM)
-			if (!HasGMLevel(gm_level::Gm))
-			{
-				WLOG("Player " << m_characterData->name << " attempted to use a GM command without sufficient privileges");
-				return PacketParseResult::Pass;
-			}
-			break;
-		case game::client_realm_packet::CheatLearnSpell:
-		case game::client_realm_packet::CheatLearnEmote:
-		case game::client_realm_packet::CheatRecharge:
-		case game::client_realm_packet::CheatCreateMonster:
-		case game::client_realm_packet::CheatDestroyMonster:
-		case game::client_realm_packet::CheatLevelUp:
-		case game::client_realm_packet::CheatGiveMoney:
-		case game::client_realm_packet::CheatAddItem:
-		case game::client_realm_packet::CheatAcceptQuest:
-		case game::client_realm_packet::CheatTurnInQuest:
-		case game::client_realm_packet::CheatClearInventory:
-		case game::client_realm_packet::CheatClassLevelUp:
-		case game::client_realm_packet::CheatCreateObject:
-		case game::client_realm_packet::CheatSetInstanceVariable:
-		case game::client_realm_packet::CheatDamage:
-		case game::client_realm_packet::CheatResetCooldowns:
-		case game::client_realm_packet::CheatHeal:
-		case game::client_realm_packet::CheatRestorePower:
-		case game::client_realm_packet::CheatPetAdd:
-		case game::client_realm_packet::CheatPetRemove:
-		case game::client_realm_packet::CheatPetTame:
-		case game::client_realm_packet::CheatPetMake:
-		case game::client_realm_packet::CheatPlayCutscene:
-			// Require GM level 2
-			if (!HasGMLevel(gm_level::SeniorGm))
-			{
-				WLOG("Player " << m_characterData->name << " attempted to use a GM command without sufficient privileges");
-				return PacketParseResult::Pass;
-			}
-			break;
+			WLOG("Ignoring packet " << packet.GetId() << " of " << m_characterData->name << ": it belongs on the connection to the world node");
+			return PacketParseResult::Pass;
 		}
-#endif
+
+		if (!game::IsAllowedOnNode(packet.GetId(), m_gmLevel))
+		{
+			WLOG("Player " << m_characterData->name << " attempted to use a GM command without sufficient privileges");
+			return PacketParseResult::Pass;
+		}
 
 		const auto characterId = m_characterData->characterId;
 		strongWorld->GetConnection().sendSinglePacket([characterId, &packet](auth::OutgoingPacket &outPacket)
@@ -1446,7 +1451,10 @@ namespace mmo
 					},
 					m_database.GetResultDispatcher() }, m_timerQueue, m_shardService);
 			m_group->Create(m_characterData->characterId, m_characterData->name);
-			NotifyWorldOfGroup(*GetWorld());
+			if (const auto world = GetOwningWorld())
+			{
+				NotifyWorldOfGroup(*world);
+			}
 		}
 		else if (!m_group->IsLeaderOrAssistant(m_characterData->characterId))
 		{
@@ -1538,9 +1546,11 @@ namespace mmo
 
 		m_inviterGuid = 0;
 
-		const auto world = GetWorld();
-		ASSERT(world);
-		NotifyWorldOfGroup(*world);
+		// In the middle of a map change nobody has the character. The next node gets the group with it.
+		if (const auto world = GetOwningWorld())
+		{
+			NotifyWorldOfGroup(*world);
+		}
 
 		return PacketParseResult::Pass;
 	}
@@ -1692,7 +1702,7 @@ namespace mmo
 		{
 			if (const auto memberPlayer = m_manager.GetPlayerByCharacterGuid(memberGuid))
 			{
-				if (const auto world = memberPlayer->GetWorld())
+				if (const auto world = memberPlayer->GetOwningWorld())
 				{
 					world->NotifyPlayerGroupLootMethodChanged(memberGuid, method, lootMasterGuid, lootThreshold);
 				}
@@ -1845,23 +1855,54 @@ namespace mmo
 	{
 		if (!m_characterData)
 		{
-			ELOG("Player tried to logout without having character data");
-			return PacketParseResult::Disconnect;
+			// It was thrown out of the world in the same moment.
+			WLOG("Player tried to logout without having character data");
+			return PacketParseResult::Pass;
 		}
 
 		DLOG("Player wants to log out");
 
 		// TODO: In the future we should check if the player can logout (is in combat etc.) and implement a logout timer
 		// but for simplicity we enable instant logout everywhere for now
-		if (const auto world = GetWorld())
+		switch (m_entry.OnLogoutRequested())
 		{
-			world->Leave(m_characterData->characterId, auth::world_left_reason::Logout);
-		}
-		else
-		{
-			Destroy();
+		case WorldEntry::LogoutAction::OrderLeave:
+			// If the node was lost, the player hears of that instead.
+			if (const auto world = GetOwningWorld())
+			{
+				world->Leave(m_characterData->characterId, auth::world_left_reason::Logout);
+			}
+			break;
+
+		case WorldEntry::LogoutAction::Finish:
+			FinishLogout();
+			break;
+
+		case WorldEntry::LogoutAction::Wait:
+			break;
 		}
 
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnNodeConnectionLost(game::IncomingPacket& packet)
+	{
+		uint64 ticketId = 0;
+		if (!(packet >> io::read<uint64>(ticketId)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (!m_characterData || !m_entry.OnClientLostNode(ticketId))
+		{
+			return PacketParseResult::Pass;
+		}
+
+		WLOG("The client of character " << log_hex_digit(m_characterData->characterId) << " has no connection to its world node");
+		if (const auto world = GetOwningWorld())
+		{
+			world->Leave(m_characterData->characterId, auth::world_left_reason::ConnectionLost);
+		}
 		return PacketParseResult::Pass;
 	}
 
@@ -2464,31 +2505,6 @@ namespace mmo
 		});
 	}
 
-	void Player::ForwardProxyPayload(const uint16 opCode, const std::vector<uint8> &payload)
-	{
-		const auto strongWorld = m_world.lock();
-		if (!strongWorld || !m_characterData)
-		{
-			DLOG("Dropping proxy payload for opcode " << opCode << ": no world node or character");
-			return;
-		}
-
-		const auto characterId = m_characterData->characterId;
-		strongWorld->GetConnection().sendSinglePacket([characterId, opCode, &payload](auth::OutgoingPacket &outPacket)
-		{
-			outPacket.Start(auth::realm_world_packet::ProxyPacket);
-			outPacket
-				<< io::write<uint64>(characterId)
-				<< io::write<uint16>(opCode)
-				<< io::write<uint32>(payload.size());
-			if (!payload.empty())
-			{
-				outPacket << io::write_range(payload);
-			}
-			outPacket.Finish();
-		});
-	}
-
 	void Player::SendGmFlagStatus()
 	{
 		if (!m_characterData || m_characterData->gmFlags == gm_flags::None)
@@ -2536,20 +2552,16 @@ namespace mmo
 		m_database.asyncRequestKeyed(m_characterData->characterId, [](bool) {}, &IDatabase::SetCharacterGmFlags, m_characterData->characterId, m_characterData->gmFlags);
 
 		SendSystemMessage(std::string(isInvisible ? "GM invisibility" : "Godmode") + (enable ? " is on." : " is off."));
-		ForwardProxyPayload(static_cast<uint16>(packet.GetId()), { enable });
+		ForwardGmFlagsToWorld();
 		return PacketParseResult::Pass;
 	}
 
 	void Player::ForwardGmFlagsToWorld()
 	{
-		if (!m_characterData)
+		if (const auto world = GetOwningWorld(); world && m_characterData)
 		{
-			return;
+			world->SendGmFlags(m_characterData->characterId, m_characterData->gmFlags);
 		}
-
-		const uint8 flags = m_characterData->gmFlags;
-		ForwardProxyPayload(game::client_realm_packet::CheatGodmode, { static_cast<uint8>((flags & gm_flags::Godmode) != 0 ? 1 : 0) });
-		ForwardProxyPayload(game::client_realm_packet::CheatInvisible, { static_cast<uint8>((flags & gm_flags::Invisible) != 0 ? 1 : 0) });
 	}
 
 	PacketParseResult Player::OnCheatSummon(game::IncomingPacket &packet)
@@ -2804,7 +2816,7 @@ namespace mmo
 
 		m_characterData->guildId = guildId;
 
-		const auto world = GetWorld();
+		const auto world = GetOwningWorld();
 		if (!world)
 		{
 			return;
@@ -2994,6 +3006,9 @@ namespace mmo
 		RegisterPacketHandler(game::client_realm_packet::CharEnum, *this, &Player::OnCharEnum);
 		RegisterPacketHandler(game::client_realm_packet::CreateChar, *this, &Player::OnCreateChar);
 		RegisterPacketHandler(game::client_realm_packet::DeleteChar, *this, &Player::OnDeleteChar);
+		// These count from the moment the client enters a world, which is before its character is there.
+		RegisterPacketHandler(game::client_realm_packet::LogoutRequest, *this, &Player::OnLogoutRequest);
+		RegisterPacketHandler(game::client_realm_packet::NodeConnectionLost, *this, &Player::OnNodeConnectionLost);
 		RegisterPacketHandler(game::client_realm_packet::SetCharacterOrder, *this, &Player::OnSetCharacterOrder);
 		RegisterPacketHandler(game::client_realm_packet::EnterWorld, *this, &Player::OnEnterWorld);
 		RegisterPacketHandler(game::client_realm_packet::LeaveLoginQueue, *this, &Player::OnLeaveLoginQueue);
@@ -3046,159 +3061,32 @@ namespace mmo
 
 		if (enable)
 		{
-			// Register proxy handlers
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStartForward, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStartBackward, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStop, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStartStrafeLeft, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStartStrafeRight, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStopStrafe, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStartTurnLeft, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStartTurnRight, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStopTurn, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveHeartBeat, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveSetFacing, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveJump, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveFallLand, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStartSwim, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStopSwim, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStartGlide, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStopGlide, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStartWalk, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStopWalk, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::SetSelection, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CastSpell, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CancelCast, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CancelAura, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ChannelStart, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ChannelUpdate, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CancelChanneling, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::AttackSwing, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::AttackStop, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::UseItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::AttackSwing, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::AttackStop, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ReviveRequest, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ReviveResponse, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ForceMoveSetWalkSpeedAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ForceMoveSetRunSpeedAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ForceMoveSetRunBackSpeedAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ForceMoveSetSwimSpeedAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ForceMoveSetSwimBackSpeedAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ForceMoveSetTurnRateAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ForceSetFlightSpeedAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ForceSetFlightBackSpeedAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveTeleportAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveEnded, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveSplineDone, *this, &Player::OnProxyPacket);
-
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::AutoStoreLootItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::AutoEquipItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::SwapItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::SwapInvItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::SplitItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::SortInventory, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::DestroyItem, *this, &Player::OnProxyPacket);
-
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::Loot, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::LootMoney, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::LootRelease, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::LootRoll, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MasterLootItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::GossipHello, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::SellItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::BuyItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::BuyBackItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::AttributePoint, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TrainerBuySpell, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::QuestGiverStatusQuery, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TrainerMenu, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::ListInventory, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::BankerActivate, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::BuyBankBagSlot, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::QuestGiverHello, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::AcceptQuest, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::QuestGiverQueryQuest, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::AbandonQuest, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::QuestGiverCompleteQuest, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::QuestGiverChooseQuestReward, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::RandomRoll, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::GossipAction, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveRootAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveStunAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveSleepAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveFearAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveDisorientAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MoveChargeAck, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::LearnTalent, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TimePlayedRequest, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TimeSyncResponse, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::AreaTriggerTriggered, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::UseObject, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::Emote, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CyclePose, *this, &Player::OnProxyPacket);
-
-			// Pet packets (proxied to world node)
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::PetCommand, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::PetCastSpell, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::PetRename, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::PetNameQuery, *this, &Player::OnProxyPacket);
-
-			// Trade packet handlers (proxied to world node)
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TradeInitiate, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TradeCancelRequest, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TradeAddItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TradeRemoveItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TradeSetMoney, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TradeAccept, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TradeInviteAccept, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::TradeInviteDecline, *this, &Player::OnProxyPacket);
+			// Everything the world node handles
+			for (uint16 opCode = 0; opCode < game::client_realm_packet::Count_; ++opCode)
+			{
+				const game::ClientOpcodeInfo* info = game::GetClientOpcodeInfo(opCode);
+				if (!info || info->target != game::PacketTarget::Node)
+				{
+					continue;
+				}
+#if !MMO_WITH_DEV_COMMANDS
+				if (info->minGmLevel > 0)
+				{
+					continue;
+				}
+#endif
+				m_proxyHandlers += RegisterAutoPacketHandler(opCode, *this, &Player::OnProxyPacket);
+			}
 
 			// Mail packet handlers (list/read/delete are realm-side, send/take go to the world node for escrow)
 			RegisterPacketHandler(game::client_realm_packet::MailListRequest, *this, &Player::OnMailListRequest);
 			RegisterPacketHandler(game::client_realm_packet::MailDelete, *this, &Player::OnMailDelete);
 			RegisterPacketHandler(game::client_realm_packet::MailMarkRead, *this, &Player::OnMailMarkRead);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::SendMail, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MailTakeMoney, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::MailTakeItem, *this, &Player::OnProxyPacket);
 
 #if MMO_WITH_DEV_COMMANDS
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatLearnSpell, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatLearnEmote, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatRecharge, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatFaceMe, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatFollowMe, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatCreateMonster, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatDestroyMonster, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatLevelUp, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatGiveMoney, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatAddItem, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatWorldPort, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatSpeed, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatCheckLineOfSight, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatMorph, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatKill, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatRevive, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatAcceptQuest, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatTurnInQuest, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatClearInventory, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatClassLevelUp, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatCreateObject, *this, &Player::OnProxyPacket);
 			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatGodmode, *this, &Player::OnCheatGmFlag);
 			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatInvisible, *this, &Player::OnCheatGmFlag);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatSetInstanceVariable, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatDamage, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatResetCooldowns, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatHeal, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatRestorePower, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatPetAdd, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatPetRemove, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatPetTame, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatPetMake, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CheatPlayCutscene, *this, &Player::OnProxyPacket);
 #endif
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CutsceneBegin, *this, &Player::OnProxyPacket);
-			m_proxyHandlers += RegisterAutoPacketHandler(game::client_realm_packet::CutsceneEnd, *this, &Player::OnProxyPacket);
 
 			RegisterPacketHandler(game::client_realm_packet::ChatMessage, *this, &Player::OnChatMessage);
 			RegisterPacketHandler(game::client_realm_packet::NameQuery, *this, &Player::OnNameQuery);
@@ -3212,7 +3100,6 @@ namespace mmo
 			RegisterPacketHandler(game::client_realm_packet::GroupUninvite, *this, &Player::OnGroupUninvite);
 			RegisterPacketHandler(game::client_realm_packet::GroupAccept, *this, &Player::OnGroupAccept);
 			RegisterPacketHandler(game::client_realm_packet::GroupDecline, *this, &Player::OnGroupDecline);
-			RegisterPacketHandler(game::client_realm_packet::LogoutRequest, *this, &Player::OnLogoutRequest);
 			RegisterPacketHandler(game::client_realm_packet::GroupLeave, *this, &Player::OnGroupLeave);
 			RegisterPacketHandler(game::client_realm_packet::GroupDisband, *this, &Player::OnGroupDisband);
 			RegisterPacketHandler(game::client_realm_packet::SetLootMethod, *this, &Player::OnSetLootMethod);
@@ -3262,15 +3149,67 @@ namespace mmo
 		}
 	}
 
-	void Player::JoinWorld() const
+	void Player::OnWorldPrepared(const std::shared_ptr<World>& world, const World::Ticket& ticket, const bool login)
 	{
-		if (const auto strongWorld = m_world.lock())
+		if (login)
 		{
-			strongWorld->GetConnection().sendSinglePacket([](auth::OutgoingPacket &outPacket)
-														  {
-				outPacket.Start(auth::realm_world_packet::PlayerCharacterJoin);
-				outPacket << io::write<uint32>(0);
-				outPacket.Finish(); });
+			SendLoginVerifyWorld();
+		}
+
+		game::EnterNodeData data;
+		data.isDirect = true;
+		data.address = world->GetPublicAddress();
+		data.port = world->GetPublicPort();
+		data.ticketId = ticket.id;
+		data.characterId = m_characterData->characterId;
+		SendEnterNode(data);
+	}
+
+	void Player::SendEnterNode(const game::EnterNodeData& data)
+	{
+		SendPacket([&data](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::EnterNode);
+			packet << data;
+			packet.Finish();
+		});
+	}
+
+	void Player::SendLoginVerifyWorld()
+	{
+		SendPacket([this](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::LoginVerifyWorld);
+			packet
+				<< io::write<uint32>(m_characterData->mapId)
+				<< io::write<float>(m_characterData->position.x)
+				<< io::write<float>(m_characterData->position.y)
+				<< io::write<float>(m_characterData->position.z)
+				<< io::write<float>(m_characterData->facing.GetValueRadians());
+			packet.Finish();
+		});
+	}
+
+	void Player::StoreDungeonBinding(const InstanceId& instanceId)
+	{
+		// A GM who followed a player in is a visitor: never bind them or their group to that instance.
+		const MapId mapId = m_characterData->mapId;
+		if (!IsDungeonMap(mapId) || instanceId.is_nil() || m_joinedByInstanceOverride)
+		{
+			return;
+		}
+
+		if (m_group && m_group->IsCreated())
+		{
+			// Assign to group (ownership goes to group leader)
+			m_group->AddInstanceBinding(instanceId, mapId);
+			DLOG("Stored dungeon instance binding for group " << m_group->GetId() << " on map " << mapId);
+		}
+		else
+		{
+			// Assign to this player personally
+			SetDungeonBinding(mapId, instanceId);
+			DLOG("Stored personal dungeon instance binding on map " << mapId);
 		}
 	}
 
@@ -3289,41 +3228,11 @@ namespace mmo
 		ASSERT(m_characterData);
 		m_characterData->instanceId = instanceId;
 
-		// Login path: never joined through an instance override, and no override from an earlier
-		// session may redirect this one's transfers.
-		m_joinedByInstanceOverride = false;
-		m_pendingInstanceOverride.reset();
-		m_ghostTargetGuid = 0;
-
-		// Store dungeon instance binding if applicable
-		const proto::MapEntry* mapEntry = m_project.maps.getById(m_characterData->mapId);
-		if (mapEntry && mapEntry->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL && !instanceId.is_nil())
+		StoreDungeonBinding(instanceId);
+		if (!m_entry.IsDirect())
 		{
-			if (m_group && m_group->IsCreated())
-			{
-				// Assign to group (ownership goes to group leader)
-				m_group->AddInstanceBinding(instanceId, m_characterData->mapId);
-				DLOG("Stored dungeon instance binding for group " << m_group->GetId() << " on map " << m_characterData->mapId);
-			}
-			else
-			{
-				// Assign to this player personally
-				SetDungeonBinding(m_characterData->mapId, instanceId);
-				DLOG("Stored personal dungeon instance binding on map " << m_characterData->mapId);
-			}
+			SendLoginVerifyWorld();
 		}
-
-		m_connection->sendSinglePacket([&](game::OutgoingPacket &outPacket)
-									   {
-			outPacket.Start(game::realm_client_packet::LoginVerifyWorld);
-			outPacket
-				<< io::write<uint32>(m_characterData->mapId)	
-				<< io::write<float>(m_characterData->position.x)
-				<< io::write<float>(m_characterData->position.y)
-				<< io::write<float>(m_characterData->position.z)
-				<< io::write<float>(m_characterData->facing.GetValueRadians())
-			;
-			outPacket.Finish(); });
 
 		// Tell the client which subsystems it may use on this world node
 		SendFullSubsystemStatus();
@@ -3384,6 +3293,8 @@ namespace mmo
 		};
 
 		m_database.asyncRequestKeyed(m_characterData->characterId, std::move(handler), &IDatabase::GetActionButtons, m_characterData->characterId, m_actionButtonClassId);
+
+		ReplayHeldPackets();
 	}
 
 	void Player::OnWorldChanged(const std::shared_ptr<World> &world, const InstanceId instanceId)
@@ -3413,24 +3324,7 @@ namespace mmo
 			m_group->GatherMembers();
 		}
 
-		// Store dungeon instance binding if applicable
-		// A GM who followed a player in is a visitor: never bind them or their group to that instance.
-		const proto::MapEntry* transferMapEntry = m_project.maps.getById(m_characterData->mapId);
-		if (transferMapEntry && transferMapEntry->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL && !instanceId.is_nil() && !m_joinedByInstanceOverride)
-		{
-			if (m_group && m_group->IsCreated())
-			{
-				// Assign to group (ownership goes to group leader)
-				m_group->AddInstanceBinding(instanceId, m_characterData->mapId);
-				DLOG("Stored dungeon instance binding for group " << m_group->GetId() << " on map " << m_characterData->mapId);
-			}
-			else
-			{
-				// Assign to this player personally
-				SetDungeonBinding(m_characterData->mapId, instanceId);
-				DLOG("Stored personal dungeon instance binding on map " << m_characterData->mapId);
-			}
-		}
+		StoreDungeonBinding(instanceId);
 
 		SendWorldNotice();
 
@@ -3470,59 +3364,85 @@ namespace mmo
 
 	void Player::OnWorldLeft(const std::shared_ptr<World> &world, auth::WorldLeftReason reason)
 	{
+		const WorldEntry::LeftAction action = m_entry.OnLeft(reason);
+		if (action == WorldEntry::LeftAction::Ignore)
+		{
+			WLOG("Player left a world node that no longer had the character");
+			return;
+		}
+
 		// We no longer care about the world node
 		m_worldDestroyed.disconnect();
 		m_world.reset();
+		m_joiningWorld.reset();
 
 		// Save action bar (under the class it currently belongs to)
 		SaveActionButtonsIfPending();
 
-		switch (reason)
+		switch (action)
 		{
-		case auth::world_left_reason::Logout:
-			// A ghost link lasts until either character logs out.
-			EndGhostLinksToMe();
-			m_ghostTargetGuid = 0;
-			if (m_characterData)
-			{
-				m_modules.OnLeftWorld(*this);
-				m_shardService.OnLeft(m_characterData->characterId, false);
-			}
-			m_isInGame = false;
-			m_characterData.reset();
-			// Clear group and invite state so a fresh EnterWorld starts with no stale membership.
-			m_group.reset();
-			m_inviterGuid = 0;
-			// A pending GM instance override belongs to this session only.
-			m_pendingInstanceOverride.reset();
-			m_joinedByInstanceOverride = false;
-			EnableProxyPackets(false);
-			EnableEnterWorldPacket(true);
-			ILOG("Successfully logged out");
-
-			m_connection->sendSinglePacket([this, reason](game::OutgoingPacket &outPacket)
-										   {
-					outPacket.Start(game::realm_client_packet::LogoutResponse);
-					outPacket.Finish(); });
-
+		case WorldEntry::LeftAction::FinishLogout:
+			FinishLogout();
 			break;
 
-		case auth::world_left_reason::Teleport:
+		case WorldEntry::LeftAction::ChangeMap:
 			// We were removed from the old world node - now we can move on to the new one
 			CommitTransfer();
 			break;
 
-		case auth::world_left_reason::Disconnect:
+		case WorldEntry::LeftAction::ReturnConnectionLost:
+			ReturnToCharacterSelection(game::player_login_response::ConnectionLost);
+			break;
+
+		case WorldEntry::LeftAction::ReturnUnreachable:
+			ReturnToCharacterSelection(game::player_login_response::NoWorldServer);
+			break;
+
+		default:
 			// Finally destroy this instance
 			ILOG("Left world instance because of a disconnect");
 			Destroy();
 			break;
-
-		default:
-			// Unknown reason?
-			WLOG("Player left world instance for unknown reason...");
-			break;
 		}
+	}
+
+	void Player::FinishLogout()
+	{
+		// A transfer may be waiting for the client to acknowledge the new map.
+		m_newWorldAckHandler.Clear();
+		m_world.reset();
+		m_joiningWorld.reset();
+		NotifyWorldNodeChanged(nullptr);
+		m_entry.Reset();
+		m_heldPackets.clear();
+		m_heldPacketBytes = 0;
+		SaveActionButtonsIfPending();
+
+		// A ghost link lasts until either character logs out.
+		EndGhostLinksToMe();
+		m_ghostTargetGuid = 0;
+		if (m_characterData)
+		{
+			m_modules.OnLeftWorld(*this);
+			m_shardService.OnLeft(m_characterData->characterId, false);
+		}
+		m_isInGame = false;
+		m_characterData.reset();
+		// Clear group and invite state so a fresh EnterWorld starts with no stale membership.
+		m_group.reset();
+		m_inviterGuid = 0;
+		// A pending GM instance override belongs to this session only.
+		m_pendingInstanceOverride.reset();
+		m_joinedByInstanceOverride = false;
+		EnableProxyPackets(false);
+		EnableEnterWorldPacket(true);
+		ILOG("Successfully logged out");
+
+		SendPacket([](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::LogoutResponse);
+			packet.Finish();
+		});
 	}
 
 	void Player::OnCharacterData(const std::optional<CharacterData> characterData)
@@ -3611,6 +3531,10 @@ namespace mmo
 
 		// TODO: Persist added spells back in database
 
+		// No override or ghost link from an earlier character may redirect this one.
+		m_pendingInstanceOverride.reset();
+		m_ghostTargetGuid = 0;
+
 		m_wasJoinRefused = false;
 		EnterMap(true, std::nullopt);
 	}
@@ -3631,7 +3555,7 @@ namespace mmo
 
 		if (IsDungeonMap(mapId))
 		{
-			const InstanceId instanceId = overrideInstance ? *overrideInstance : ResolveDungeonInstanceId(mapId);
+			InstanceId instanceId = overrideInstance ? *overrideInstance : ResolveDungeonInstanceId(mapId);
 			m_joinedByInstanceOverride = overrideInstance.has_value();
 			DLOG("Resolved dungeon instance id for map " << mapId << ": " << instanceId);
 
@@ -3648,6 +3572,18 @@ namespace mmo
 				OnEnterMapFailed(login);
 				return;
 			}
+
+			// The node creates an instance it does not know. Binding the group right away makes members
+			// that enter in the same moment meet in there.
+			if (instanceId.is_nil())
+			{
+				instanceId = GenerateInstanceId();
+			}
+			if (const auto world = m_worldManager.GetWorldById(*node))
+			{
+				world->ExpectInstance(instanceId);
+			}
+			StoreDungeonBinding(instanceId);
 
 			JoinWorldNode(Placement{ *node, instanceId }, login);
 			return;
@@ -3751,23 +3687,78 @@ namespace mmo
 		SyncCharacterGroupId();
 		m_joiningWorld = world;
 
+		std::optional<World::Ticket> ticket;
+		if (world->IsDirect())
+		{
+			ticket.emplace();
+			if (!game::GenerateTicketId(ticket->id))
+			{
+				ELOG("No secure random numbers available, cannot send a character to its world node");
+				m_joiningWorld.reset();
+				OnEnterMapFailed(login);
+				return;
+			}
+			ticket->key = game::DeriveTicketKey(m_sessionKey, ticket->id, m_characterData->characterId);
+		}
+		else
+		{
+			// Ahead of everything the node sends for the character.
+			SendEnterNode({});
+		}
+		m_entry.BeginJoin(ticket ? ticket->id : 0);
+
 		std::weak_ptr weakThis = shared_from_this();
 		std::weak_ptr weakWorld = world;
-		world->Join(*m_characterData, m_accountFeatures, m_locale, [weakThis, weakWorld, login, characterGuid = m_characterData->characterId](const InstanceId instanceId, const bool success)
+		world->Join(*m_characterData, m_accountFeatures, m_locale, m_gmLevel, ticket,
+			[weakThis, weakWorld, login, ticket, characterGuid = m_characterData->characterId, target = placement.shard](const InstanceId instanceId, const JoinAnswer answer)
 		{
+			const auto strongWorld = weakWorld.lock();
+			if (answer == JoinAnswer::Failed && strongWorld)
+			{
+				strongWorld->ForgetExpectedInstance(target);
+			}
+
 			const auto strongThis = weakThis.lock();
 			if (!strongThis || strongThis->m_destroyed || strongThis->GetCharacterGuid() != characterGuid)
 			{
 				return;
 			}
-			strongThis->m_joiningWorld.reset();
 
-			const auto strongWorld = weakWorld.lock();
-			if (!success || !strongWorld)
+			if (answer == JoinAnswer::Prepared)
 			{
-				strongThis->OnJoinRefused(login);
+				if (strongThis->m_entry.OnPrepared() && strongWorld && ticket)
+				{
+					strongThis->OnWorldPrepared(strongWorld, *ticket, login);
+				}
+				return;
 			}
-			else if (login)
+
+			if (answer == JoinAnswer::Failed || !strongWorld)
+			{
+				strongThis->m_joiningWorld.reset();
+				switch (strongThis->m_entry.OnJoinFailed())
+				{
+				case WorldEntry::FailureAction::TryElsewhere:
+					strongThis->OnJoinRefused(login);
+					break;
+				case WorldEntry::FailureAction::FinishLogout:
+					strongThis->FinishLogout();
+					break;
+				case WorldEntry::FailureAction::ReturnToSelection:
+					strongThis->ReturnToCharacterSelection(game::player_login_response::NoWorldServer);
+					break;
+				}
+				return;
+			}
+
+			if (!strongThis->m_entry.OnJoined())
+			{
+				// The order to give the character back is on its way.
+				return;
+			}
+
+			strongThis->m_joiningWorld.reset();
+			if (login)
 			{
 				strongThis->OnWorldJoined(strongWorld, instanceId);
 			}
@@ -3901,7 +3892,17 @@ namespace mmo
 		// A transfer may be waiting for the client to acknowledge the new map.
 		m_newWorldAckHandler.Clear();
 		m_world.reset();
+		m_joiningWorld.reset();
 		NotifyWorldNodeChanged(nullptr);
+		m_entry.Reset();
+		m_heldPackets.clear();
+		m_heldPacketBytes = 0;
+		m_pendingInstanceOverride.reset();
+		m_joinedByInstanceOverride = false;
+
+		// Whoever follows this character must not follow it into its next login.
+		EndGhostLinksToMe();
+		m_ghostTargetGuid = 0;
 
 		// It did not leave on its own, so it need not wait in line to come back.
 		if (m_characterData)
@@ -4616,7 +4617,7 @@ namespace mmo
 		for (const ShardInfo& shard : m_shardService.GetDirectory().List())
 		{
 			const std::shared_ptr<World> node = m_worldManager.GetWorldById(shard.node);
-			list.shards.push_back({ shard.id, shard.mapId, node ? node->GetWorldName() : String(), shard.state, shard.players });
+			list.shards.push_back({ shard.id, shard.mapId, node ? node->GetWorldName() : String(), shard.state, shard.players, node && node->IsDirect() });
 		}
 		for (const auto& [mapId, length] : m_shardService.GetQueues())
 		{

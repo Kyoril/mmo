@@ -40,6 +40,8 @@ namespace mmo
 		RealmDisconnected,
 		/// Entering the game world failed (e.g. world server down).
 		EnterWorldFailed,
+		/// The connection to the world the character was in broke.
+		WorldConnectionLost,
 		/// The world is full; the character waits for a place.
 		Queued,
 	};

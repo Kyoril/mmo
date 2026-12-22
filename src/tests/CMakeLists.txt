@@ -48,6 +48,7 @@ add_subdirectory(tex_tests)
 add_subdirectory(update_compilation_tests)
 add_subdirectory(updater_tests)
 add_subdirectory(virtual_dir_tests)
+add_subdirectory(world_server_tests)
 add_subdirectory(xml_handler_tests)
 
 # Suites which need a graphics device, or a library that is only built alongside the client

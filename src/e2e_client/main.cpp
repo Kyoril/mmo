@@ -78,6 +78,8 @@ int main(int argc, char** argv)
 		("smoke", "Connect, enter world and stay online for --smoke-seconds, then exit")
 		("smoke-seconds", "Duration of the smoke test in seconds", cxxopts::value<uint32>()->default_value("60"))
 		("connect-timeout", "Timeout in seconds for reaching the world", cxxopts::value<uint32>()->default_value("60"))
+		("realm-delay", "Holds back what the realm sends by this many milliseconds", cxxopts::value<uint32>()->default_value("0"))
+		("node-delay", "Holds back what the world node sends by this many milliseconds", cxxopts::value<uint32>()->default_value("0"))
 		("h,help", "Show help");
 
 	std::string configPath;
@@ -89,6 +91,8 @@ int main(int argc, char** argv)
 	uint32 smokeSeconds = 60;
 	uint32 connectTimeout = 60;
 	uint32 scenarioTimeout = 120;
+	uint32 realmDelay = 0;
+	uint32 nodeDelay = 0;
 
 	try
 	{
@@ -104,6 +108,8 @@ int main(int argc, char** argv)
 		smokeSeconds = results["smoke-seconds"].as<uint32>();
 		connectTimeout = results["connect-timeout"].as<uint32>();
 		scenarioTimeout = results["timeout"].as<uint32>();
+		realmDelay = results["realm-delay"].as<uint32>();
+		nodeDelay = results["node-delay"].as<uint32>();
 		transcriptPath = results["transcript"].as<std::string>();
 		if (results.count("character") > 0)
 		{
@@ -170,6 +176,7 @@ int main(int argc, char** argv)
 	auto navService = std::make_shared<BotNavService>();
 
 	BotSession session(io, std::move(navService), std::move(config));
+	session.GetRealm().SetArtificialDelay(std::chrono::milliseconds(realmDelay), std::chrono::milliseconds(nodeDelay));
 	if (!session.Start())
 	{
 		return bot_exit_code::SetupFailed;

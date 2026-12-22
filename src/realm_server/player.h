@@ -2,6 +2,10 @@
 
 #pragma once
 
+#include "world.h"
+#include "world_entry.h"
+#include "game_protocol/enter_node.h"
+
 #include "player_manager.h"
 
 #include "base/non_copyable.h"
@@ -180,6 +184,14 @@ namespace mmo
 		/// Gets the world node this player is currently on.
 		std::shared_ptr<World> GetWorld() const { return m_world.lock(); }
 
+		/// Gets the world node that has the character or was asked to take it. Changes of the character go there:
+		/// a node that waits for the client keeps them until the character enters. Null in the middle of a map change.
+		[[nodiscard]] std::shared_ptr<World> GetOwningWorld() const
+		{
+			const std::shared_ptr<World> world = m_world.lock();
+			return world ? world : m_joiningWorld.lock();
+		}
+
 		/// Builds a party member stats packet for this player.
 		void BuildPartyMemberStatsPacket(game::OutgoingPacket &packet, uint32 groupUpdateFlags, const Player& viewer) const;
 
@@ -255,10 +267,6 @@ namespace mmo
 		/// @param message The message text.
 		void SendSystemMessage(const String &message);
 
-		/// Forwards an opcode and raw payload to the world node as a proxied client packet.
-		/// @param opCode The client opcode the world node should handle.
-		/// @param payload The packet payload.
-		void ForwardProxyPayload(uint16 opCode, const std::vector<uint8> &payload);
 
 		/// Informs a game master about the persistent GM flags that are active for the character.
 		void SendGmFlagStatus();
@@ -291,7 +299,6 @@ namespace mmo
 
 		void EnableProxyPackets(bool enable);
 
-		void JoinWorld() const;
 
 		void OnWorldJoined(const std::shared_ptr<World> &world, const InstanceId instanceId);
 
@@ -568,6 +575,14 @@ namespace mmo
 		/// The world node a join request is on its way to, until it is answered.
 		std::weak_ptr<World> m_joiningWorld;
 
+		/// Where the character is on its way into or out of the world.
+		WorldEntry m_entry;
+
+		/// Packets of a client that is loading the world already, although the character has not arrived
+		/// yet. They are handled when it has.
+		std::vector<std::vector<char>> m_heldPackets;
+		size_t m_heldPacketBytes = 0;
+
 		std::optional<CharacterData> m_characterData;
 		scoped_connection m_worldDestroyed;
 
@@ -614,6 +629,30 @@ namespace mmo
 	private:
 		/// Closes the connection if still connected.
 		void Destroy();
+
+		/// The world node has the character and waits for the client to connect.
+		void OnWorldPrepared(const std::shared_ptr<World>& world, const World::Ticket& ticket, bool login);
+
+		/// Tells the client how it reaches the world node its character is on.
+		void SendEnterNode(const game::EnterNodeData& data);
+
+		/// Tells the client which map its character logs in to.
+		void SendLoginVerifyWorld();
+
+		/// Binds the player or their group to the dungeon instance they are in, unless they are visiting.
+		void StoreDungeonBinding(const InstanceId& instanceId);
+
+		/// The character is out of the world on the player's wish: back to character selection.
+		void FinishLogout();
+
+		/// Keeps a packet that came too early, see m_heldPackets.
+		/// @returns false if it has to be dropped.
+		bool HoldPacket(const game::IncomingPacket& packet);
+
+		/// Handles the packets that came too early.
+		void ReplayHeldPackets();
+
+		PacketParseResult OnNodeConnectionLost(game::IncomingPacket& packet);
 		/// Requests the current character list from the database and notifies the client.
 		void DoCharEnum();
 

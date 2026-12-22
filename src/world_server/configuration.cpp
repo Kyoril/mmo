@@ -148,6 +148,13 @@ namespace mmo
 				maxPlayers = playerManager->getInteger("maxCount", maxPlayers);
 			}
 
+			if (const Table* const playerServer = global.getTable("playerServer"))
+			{
+				playerPort = playerServer->getInteger("port", playerPort);
+				playerPublicAddress = playerServer->getString("publicAddress", playerPublicAddress);
+				playerPublicPort = playerServer->getInteger("publicPort", playerPublicPort);
+			}
+
 			if (const Table* const folders = global.getTable("folders"))
 			{
 				dataFolder = folders->getString("data", dataFolder);
@@ -269,6 +276,16 @@ namespace mmo
 			sff::write::Table<Char> playerManager(global, "playerManager", sff::write::MultiLine);
 			playerManager.addKey("maxCount", maxPlayers);
 			playerManager.Finish();
+		}
+
+		global.writer.newLine();
+
+		{
+			sff::write::Table<Char> playerServer(global, "playerServer", sff::write::MultiLine);
+			playerServer.addKey("port", playerPort);
+			playerServer.addKey("publicAddress", playerPublicAddress);
+			playerServer.addKey("publicPort", playerPublicPort);
+			playerServer.Finish();
 		}
 
 		global.writer.newLine();

@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "realm_connector.h"
+#include "game_client/object_mgr.h"
 #include "version.h"
 #include "game/movement_info.h"
 
@@ -50,7 +51,7 @@ namespace mmo
 	}
 
 	RealmConnector::RealmConnector(asio::io_service & io)
-		: game::Connector(std::make_unique<asio::ip::tcp::socket>(io), nullptr)
+		: game::PlayerConnector(io)
 		, m_ioService(io)
 		, m_realmPort(0)
 		, m_serverSeed(0)
@@ -162,6 +163,7 @@ namespace mmo
 			game::Crypt& crypt = GetCrypt();
 			crypt.SetKey(cryptKey.data(), cryptKey.size());
 			crypt.Init();
+			StartPlayerSession(m_sessionKey);
 
 			// From here on, we accept CharEnum packets
 			RegisterPacketHandler(game::realm_client_packet::CharEnum, *this, &RealmConnector::OnCharEnum);
@@ -366,6 +368,7 @@ namespace mmo
 
 	void RealmConnector::connectionLost()
 	{
+		EndPlayerSession();
 		m_loginQueue.Clear();
 		m_sessionActive = false;
 
@@ -411,7 +414,17 @@ namespace mmo
 
 	PacketParseResult RealmConnector::connectionPacketReceived(game::IncomingPacket & packet)
 	{
+		return ReceiveFromRealm(packet);
+	}
+
+	PacketParseResult RealmConnector::HandlePlayerPacket(game::IncomingPacket& packet)
+	{
 		return HandleIncomingPacket(packet);
+	}
+
+	bool RealmConnector::HasOwnCharacter() const
+	{
+		return ObjectMgr::GetActivePlayer() != nullptr;
 	}
 
 	void RealmConnector::SetLoginData(const std::string & accountName, const BigNumber & sessionKey)

@@ -158,7 +158,7 @@ namespace mmo
 			}
 
 			const InstanceId id = worldInstance->GetId();
-			const bool hasPlayers = worldInstance->HasPlayers();
+			const bool hasPlayers = worldInstance->IsOccupied();
 
 			if (!hasPlayers)
 			{

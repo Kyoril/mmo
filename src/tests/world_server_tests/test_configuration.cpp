@@ -1,0 +1,47 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#include "catch.hpp"
+
+#include "world_server/configuration.h"
+
+#include <filesystem>
+#include <fstream>
+
+using namespace mmo;
+
+namespace
+{
+	/// Loads a configuration file with the given sections after the version.
+	Configuration LoadConfiguration(const std::string& sections)
+	{
+		const std::filesystem::path path = std::filesystem::temp_directory_path() / "mmo_world_server_test.cfg";
+		{
+			std::ofstream file(path);
+			file << "version = " << Configuration::WorldConfigVersion << "\nworldConfig =\n(\n\thostedMaps = {0}\n)\n" << sections;
+		}
+		Configuration configuration;
+		REQUIRE(configuration.load(path.string()));
+		std::filesystem::remove(path);
+		return configuration;
+	}
+}
+
+TEST_CASE("Without a public address players come through the realm", "[world_configuration]")
+{
+	const Configuration configuration = LoadConfiguration("");
+	CHECK(configuration.playerPublicAddress.empty());
+	CHECK(configuration.playerPort == 8140);
+	CHECK(configuration.GetPlayerPublicPort() == 8140);
+}
+
+TEST_CASE("The public port follows the port unless it is set", "[world_configuration]")
+{
+	const Configuration same = LoadConfiguration("playerServer =\n(\n\tport = 9000\n\tpublicAddress = \"node.example\"\n)\n");
+	CHECK(same.playerPort == 9000);
+	CHECK(same.playerPublicAddress == "node.example");
+	CHECK(same.GetPlayerPublicPort() == 9000);
+
+	const Configuration mapped = LoadConfiguration("playerServer =\n(\n\tport = 9000\n\tpublicAddress = \"node.example\"\n\tpublicPort = 9100\n)\n");
+	CHECK(mapped.playerPort == 9000);
+	CHECK(mapped.GetPlayerPublicPort() == 9100);
+}

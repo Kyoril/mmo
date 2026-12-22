@@ -4,7 +4,7 @@
 # with throwaway databases, ready for e2e_client scenario runs.
 #
 # Usage:
-#   powershell -File tools/e2e/e2e_up.ps1 [-BuildConfig Debug|RelWithDebInfo|Release] [-HostedMaps "0,1"] [-Shards]
+#   powershell -File tools/e2e/e2e_up.ps1 [-BuildConfig Debug|RelWithDebInfo|Release] [-HostedMaps "0,1"] [-Shards] [-Proxied]
 #
 # Requirements:
 #   - Servers built with -DMMO_WITH_DEV_COMMANDS=ON (GM cheat commands)
@@ -21,7 +21,10 @@ param(
 	[string]$HostedMaps = "0,1,2",
 	# Two world nodes and tiny shards: the second player on a map opens a second shard, and four
 	# players fill the world. For scenarios with the header "-- e2e-stack: shards".
-	[switch]$Shards
+	[switch]$Shards,
+	# Players reach the world node through the realm instead of connecting to it. For scenarios with the
+	# header "-- e2e-stack: proxied".
+	[switch]$Proxied
 )
 
 $ErrorActionPreference = "Stop"
@@ -86,11 +89,12 @@ $realmUpdates = (Join-Path $s.RepoRoot "data/realm/updates") -replace '\\', '/'
 
 $realmHash = Get-Sha1Hex "$($s.RealmName):$($s.RealmPassword)"
 
-$worldNodes = @(@{ Key = "world"; Name = $s.WorldName; Password = $s.WorldPassword; WebPort = $s.WorldWebPort; WebSslPort = $s.WorldWebSslPort })
+$worldNodes = @(@{ Key = "world"; Name = $s.WorldName; Password = $s.WorldPassword; WebPort = $s.WorldWebPort; WebSslPort = $s.WorldWebSslPort; PlayerPort = $s.WorldPlayerPort; IsDirect = -not $Proxied })
 $shardCfg = ""
 if ($Shards)
 {
-	$worldNodes += @{ Key = "world2"; Name = $s.World2Name; Password = $s.World2Password; WebPort = $s.World2WebPort; WebSslPort = $s.World2WebSslPort }
+	# Players connect to the first node themselves and reach the second one through the realm.
+	$worldNodes += @{ Key = "world2"; Name = $s.World2Name; Password = $s.World2Password; WebPort = $s.World2WebPort; WebSslPort = $s.World2WebSslPort; PlayerPort = $s.World2PlayerPort; IsDirect = $false }
 	$shardCfg = @"
 
 shards =
@@ -248,6 +252,12 @@ webServer =
 playerManager =
 (
 	maxCount = 100
+)
+
+playerServer =
+(
+	port = $($node.PlayerPort)
+	publicAddress = "$(if ($node.IsDirect) { "127.0.0.1" })"
 )
 
 folders =

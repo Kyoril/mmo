@@ -82,7 +82,7 @@ namespace mmo
 	}
 
 	BotRealmConnector::BotRealmConnector(asio::io_service& io)
-		: game::Connector(std::make_unique<asio::ip::tcp::socket>(io), nullptr)
+		: game::PlayerConnector(io)
 		, m_ioService(io)
 	{
 	}
@@ -173,6 +173,8 @@ namespace mmo
 
 	void BotRealmConnector::connectionLost()
 	{
+		EndPlayerSession();
+
 		ELOG("Lost connection to the realm server...");
 		ClearPacketHandlers();
 
@@ -192,6 +194,11 @@ namespace mmo
 	}
 
 	PacketParseResult BotRealmConnector::connectionPacketReceived(game::IncomingPacket& packet)
+	{
+		return ReceiveFromRealm(packet);
+	}
+
+	PacketParseResult BotRealmConnector::HandlePlayerPacket(game::IncomingPacket& packet)
 	{
 		++m_packetsReceived;
 		return HandleIncomingPacket(packet);
@@ -315,7 +322,10 @@ namespace mmo
 		const uint64 guid = character.GetGuid();
 		m_selectedCharacterGuid = guid;
 		m_worldEntryVerified = false;
+		m_isSpawned = false;
+		m_awaitingWorldSpawn = false;
 		m_deferredCutsceneSkip.reset();
+		m_objectManager.Clear();
 
 		sendSinglePacket([guid](game::OutgoingPacket& packet) {
 			packet.Start(game::client_realm_packet::EnterWorld);
@@ -532,7 +542,7 @@ namespace mmo
 		ClearSpellStateIssue();
 
 		BeginCastRequest(spellId);
-		if (autoFlush)
+		if (autoFlush || IsDirect())
 		{
 			sendSinglePacket([spellId, &targetMap](game::OutgoingPacket& packet)
 				{
@@ -1021,6 +1031,7 @@ namespace mmo
 			game::Crypt& crypt = GetCrypt();
 			crypt.SetKey(cryptKey.data(), cryptKey.size());
 			crypt.Init();
+			StartPlayerSession(m_sessionKey);
 
 			RegisterWorldPacketHandlers();
 			RequestCharEnum();
@@ -1062,6 +1073,26 @@ namespace mmo
 		m_movementInfo.facing = Radian(facing);
 		m_movementInfo.timestamp = GetAsyncTimeMs();
 
+		m_transferMapId = mapId;
+		m_transferFacing = facing;
+		if (std::exchange(m_logoutWhileEntering, false))
+		{
+			Logout();
+			return PacketParseResult::Pass;
+		}
+
+		// If the bot connects to the world node itself, the realm confirms the map first and the
+		// character follows. Through the realm it is the other way round.
+		m_awaitingWorldSpawn = !m_isSpawned;
+		if (m_isSpawned)
+		{
+			EnterVerifiedWorld(position);
+		}
+		return PacketParseResult::Pass;
+	}
+
+	void BotRealmConnector::EnterVerifiedWorld(const Vector3& position)
+	{
 		m_awaitingWorldSpawn = false;
 		m_worldEntryVerified = true;
 		if (m_deferredCutsceneSkip)
@@ -1071,9 +1102,7 @@ namespace mmo
 			m_deferredCutsceneSkip.reset();
 		}
 
-		VerifyNewWorld(mapId, position, facing);
-
-		return PacketParseResult::Pass;
+		VerifyNewWorld(m_transferMapId, position, m_transferFacing);
 	}
 
 	PacketParseResult BotRealmConnector::OnEnterWorldFailed(game::IncomingPacket& packet)
@@ -1122,10 +1151,10 @@ namespace mmo
 
 		// A world node asks right after it spawned the bot, and takes movement once it has the
 		// answer: after a transfer, this is the moment the bot is in the new world.
+		m_isSpawned = true;
 		if (m_awaitingWorldSpawn)
 		{
-			m_awaitingWorldSpawn = false;
-			VerifyNewWorld(m_transferMapId, m_movementInfo.position, m_transferFacing);
+			EnterVerifiedWorld(m_movementInfo.position);
 		}
 
 		return PacketParseResult::Pass;
@@ -1141,6 +1170,10 @@ namespace mmo
 		}
 
 		ILOG("Transfer pending to map " << mapId << "...");
+		if (std::exchange(m_cutNodeOnTransfer, false))
+		{
+			CutNodeConnection();
+		}
 		return PacketParseResult::Pass;
 	}
 
@@ -1178,6 +1211,10 @@ namespace mmo
 		m_transferMapId = mapId;
 		m_transferPosition = position;
 		m_transferFacing = facingRadianVal;
+		if (std::exchange(m_acceptPartyOnTransfer, false))
+		{
+			AcceptPartyInvitation();
+		}
 		SendMoveWorldPortAck();
 
 		return PacketParseResult::Pass;

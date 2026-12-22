@@ -17,6 +17,7 @@
 #include "asio/write.hpp"
 
 #include <chrono>
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -375,4 +376,99 @@ TEST_CASE("GameConnectionSurvivesOverrunWithWriteInFlight", "[game_connection]")
 	// faulting is the assertion.
 	CHECK(PumpGameUntil(ioService, []() { return false; }, std::chrono::milliseconds(500)) == false);
 	SUCCEED("teardown with a write in flight did not dereference a released socket");
+}
+
+namespace
+{
+	/// Queues a packet with a body of the given size.
+	void SendBulk(game::Connection& connection, const size_t bodySize)
+	{
+		const std::vector<char> body(bodySize, 'x');
+		connection.sendSinglePacket([&body](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::ChatMessage);
+			packet << io::write_range(body);
+			packet.Finish();
+		});
+	}
+}
+
+// close() waits for the running write, which never ends while the peer does not read. Whoever has
+// to get rid of a stalled peer needs a close that does not wait.
+TEST_CASE("GameConnectionAbortEndsAConnectionWhosePeerDoesNotRead", "[game_connection]")
+{
+	asio::io_service ioService;
+	GameRecordingListener serverListener;
+
+	// A plain socket nobody reads from.
+	asio::ip::tcp::acceptor acceptor(ioService, asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), 0));
+	asio::ip::tcp::socket client(ioService);
+	client.connect(acceptor.local_endpoint());
+	auto server = game::Connection::Create(ioService, &serverListener);
+	acceptor.accept(server->getSocket());
+	server->startReceiving();
+
+	SendBulk(*server, 32 * 1024 * 1024);
+	PumpGameUntil(ioService, []() { return false; }, std::chrono::milliseconds(200));
+	REQUIRE(server->GetPendingSendSize() > 0);
+
+	server->close();
+	PumpGameUntil(ioService, []() { return false; }, std::chrono::milliseconds(200));
+	CHECK(serverListener.lostCount == 0);
+
+	server->Abort();
+	CHECK(PumpGameUntil(ioService, [&serverListener]() { return serverListener.lostCount > 0; }, std::chrono::milliseconds(1000)));
+	PumpGameUntil(ioService, []() { return false; }, std::chrono::milliseconds(100));
+	CHECK(serverListener.lostCount == 1);
+	CHECK(serverListener.malformedCount == 0);
+	CHECK_FALSE(server->IsConnected());
+}
+
+TEST_CASE("GameConnectionReportsWhatWaitsToBeSent", "[game_connection]")
+{
+	asio::io_service ioService;
+	GameRecordingListener serverListener;
+	GameRecordingListener clientListener;
+	GameConnectedPair pair = MakeGameConnectedPair(ioService, serverListener, clientListener);
+
+	CHECK(pair.server->GetPendingSendSize() == 0);
+	SendBulk(*pair.server, 1000);
+	SendBulk(*pair.server, 1000);
+	CHECK(pair.server->GetPendingSendSize() == 2 * (1000 + 6));
+
+	CHECK(PumpGameUntil(ioService, [&pair, &clientListener]()
+	{
+		return pair.server->GetPendingSendSize() == 0 && clientListener.receivedOpCodes.size() == 2;
+	}));
+}
+
+TEST_CASE("GameConnectionRefusesPacketsAboveItsLimit", "[game_connection]")
+{
+	for (const uint32 announcedSize : { 1024u, 1025u })
+	{
+		asio::io_service ioService;
+		GameRecordingListener serverListener;
+		GameRecordingListener clientListener;
+		GameConnectedPair pair = MakeGameConnectedPair(ioService, serverListener, clientListener);
+		pair.server->SetMaxPacketSize(1024);
+
+		// Only the header: the limit must not wait for the body.
+		const uint16 opCode = static_cast<uint16>(game::client_realm_packet::ChatMessage);
+		std::vector<char> header(sizeof(opCode) + sizeof(announcedSize));
+		std::memcpy(header.data(), &opCode, sizeof(opCode));
+		std::memcpy(header.data() + sizeof(opCode), &announcedSize, sizeof(announcedSize));
+		asio::write(pair.client->getSocket(), asio::buffer(header));
+
+		const bool isRefused = PumpGameUntil(ioService, [&serverListener]()
+		{
+			return serverListener.malformedCount > 0;
+		}, std::chrono::milliseconds(300));
+		CHECK(isRefused == (announcedSize > 1024));
+
+		if (!isRefused)
+		{
+			asio::write(pair.client->getSocket(), asio::buffer(std::vector<char>(announcedSize, 'x')));
+			CHECK(PumpGameUntil(ioService, [&serverListener]() { return serverListener.receivedOpCodes.size() == 1; }));
+		}
+	}
 }
