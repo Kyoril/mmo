@@ -132,7 +132,8 @@ namespace mmo
 		/// @param buffer The geometry buffer which will receive the generated geometry.
 		/// @param scale A scaling factor. Keep in mind that upscaling will result in a loss of quality.
 		/// @param color The argbv color value.
-		void DrawText(const std::string& text, const Point& position, GeometryBuffer& buffer, float scale = 1.0f, argb_t color = 0xFFFFFFFF);
+		/// @param clip Optional horizontal range outside of which nothing is drawn.
+		void DrawText(const std::string& text, const Point& position, GeometryBuffer& buffer, float scale = 1.0f, argb_t color = 0xFFFFFFFF, const HorizontalClip* clip = nullptr);
 
 		/// Draws text with hyperlink support, updating hyperlink bounds for hit-testing
 		/// @param parsedText The parsed text containing hyperlinks and color changes

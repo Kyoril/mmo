@@ -232,6 +232,7 @@ namespace mmo
 		m_enterWorldRequested = false;
 
 		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharCreateResponse);
+		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharacterNameChecked);
 
 		// Disconnect all active connections
 		m_loginConnections.disconnect();
@@ -362,6 +363,19 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	PacketParseResult LoginState::OnCharacterNameChecked(game::IncomingPacket& packet)
+	{
+		std::string name;
+		uint8 result = 0;
+		if (!(packet >> io::read_container<uint8>(name) >> io::read<uint8>(result)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		FrameManager::Get().TriggerLuaEvent("CHAR_NAME_CHECKED", name, static_cast<int32>(result));
+		return PacketParseResult::Pass;
+	}
+
 	void LoginState::OnAccountKicked(const auth::SessionKickReason reason)
 	{
 		FrameManager::Get().TriggerLuaEvent("ACCOUNT_KICKED", static_cast<int32>(reason));
@@ -370,6 +384,7 @@ namespace mmo
 	void LoginState::OnRealmDisconnected()
 	{
 		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharCreateResponse);
+		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharacterNameChecked);
 
 		// The realm tells us why before closing the connection when it terminated the session
 		// deliberately. Nothing to pass on for an ordinary drop.
@@ -454,6 +469,7 @@ namespace mmo
 		else
 		{
 			m_realmConnector.RegisterPacketHandler(game::realm_client_packet::CharCreateResponse, *this, &LoginState::OnCharCreationResponse);
+			m_realmConnector.RegisterPacketHandler(game::realm_client_packet::CharacterNameChecked, *this, &LoginState::OnCharacterNameChecked);
 
 			ASSERT(s_lastRealmVar);
 			s_lastRealmVar->Set(static_cast<int32>(m_realmConnector.GetRealmId()));

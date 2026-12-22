@@ -149,7 +149,8 @@ namespace mmo
 
 				// Use the position-based DrawText since area-based doesn't handle horizontal scrolling well
 				Point textPos = textArea.GetPosition();
-				font->DrawText(*textToRender, textPos, m_frame->GetGeometryBuffer(), textScale, textColor);
+				const HorizontalClip clip{ frameRect.left, frameRect.right };
+				font->DrawText(*textToRender, textPos, m_frame->GetGeometryBuffer(), textScale, textColor, &clip);
 			}
 		}
 

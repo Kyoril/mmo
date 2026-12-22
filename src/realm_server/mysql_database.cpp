@@ -423,21 +423,30 @@ namespace mmo
 		transaction.Commit();
 	}
 
+	std::optional<bool> MySQLDatabase::IsCharacterNameInUse(std::string characterName, uint64 accountId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		// Character names are tied to accounts even after the account deleted that character
+		const String escapedName = m_connection.EscapeString(characterName);
+		mysql::Select select(m_connection, "SELECT 1 FROM `characters` WHERE `name` = '" + escapedName + "' OR (`deleted_name` = '" + escapedName + "' AND `deleted_account` != '" + std::to_string(accountId) + "') LIMIT 1");
+		if (!select.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+
+		mysql::Row row(select);
+		return static_cast<bool>(row);
+	}
+
 	std::optional<CharCreateResult> MySQLDatabase::CreateCharacter(std::string characterName, uint64 accountId, uint32 map, uint32 level, uint32 hp, uint32 gender, uint32 race, uint32 characterClass, const Vector3& position, const Degree& orientation, std::vector<uint32> spellIds, uint32 mana, uint32 rage, uint32 energy, std::map<uint8, ActionButton> actionButtons, const AvatarConfiguration& configuration, const std::vector<ItemData>& items)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		// We check if the character name is already in use by another account. Character names are tied to accounts even after the account deleted that character
-		const String escapedName = m_connection.EscapeString(characterName);
-		mysql::Select select(m_connection, "SELECT 1 FROM `characters` WHERE `name` = '" + escapedName + "' OR (`deleted_name` = '" + escapedName + "' AND `deleted_account` != '" + std::to_string(accountId) + "') LIMIT 1");
-		if (select.Success())
+		if (IsCharacterNameInUse(characterName, accountId).value_or(false))
 		{
-			mysql::Row row(select);
-			if (row)
-			{
-				// Character name is either already actively in use or was used by another account before
-				return CharCreateResult::NameAlreadyInUse;
-			}
+			return CharCreateResult::NameAlreadyInUse;
 		}
 
 		mysql::Transaction transaction(m_connection);
