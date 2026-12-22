@@ -7,6 +7,7 @@
 #   powershell -File tools/e2e/e2e_run.ps1                       # run all scenarios
 #   powershell -File tools/e2e/e2e_run.ps1 -Scenario item_grant  # run one scenario
 #   powershell -File tools/e2e/e2e_run.ps1 -KeepStack            # leave the stack running
+#   powershell -File tools/e2e/e2e_run.ps1 -RealmDelay 300       # late packets of the realm
 #   powershell -File tools/e2e/e2e_run.ps1 -Part 2/4             # run every fourth scenario, from the second
 #
 # To run the parts at the same time, give each its own stack with MMO_E2E_STACK (1-9).
@@ -20,6 +21,10 @@ param(
 	[string]$Scenario = "",
 	[ValidatePattern('^(\d+/\d+)?$')]
 	[string]$Part = "",
+	# Hold back what the clients receive from the realm or the world node by this many milliseconds, to
+	# find code that relies on an order between the two connections.
+	[int]$RealmDelay = 0,
+	[int]$NodeDelay = 0,
 	[switch]$KeepStack,
 	[switch]$NoStack
 )
@@ -44,6 +49,8 @@ if (-not (Test-Path $clientExe))
 {
 	throw "$(Split-Path -Leaf $clientExe) not found in $binDir. Build it first: cmake --build build -t e2e_client --config $BuildConfig"
 }
+
+$delayArgs = @("--realm-delay", "$RealmDelay", "--node-delay", "$NodeDelay")
 
 $scenarios = if ($Scenario)
 {
@@ -94,10 +101,11 @@ function Get-ScenarioDirective([string[]]$headerLines, [string]$name, [string]$v
 	return $null
 }
 
-# The kind of stack a scenario needs: "" for the normal one, "shards" for two world nodes.
+# The kind of stack a scenario needs: "" for the normal one, "shards" for two world nodes, "proxied" for
+# one that players reach through the realm.
 function Get-ScenarioStack([string]$path)
 {
-	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards')
+	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards|proxied')
 }
 
 # The stack is brought up again whenever the kind changes, so scenarios of one kind run in a row.
@@ -126,15 +134,19 @@ function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds, [i
 			# Left over from an earlier scenario on this stack. If it really is missing, gm-level fails.
 			Write-Verbose "create-account ${account}: $_"
 		}
-		try
+		# The login server also reports a level the account has already as an error, and an earlier scenario on
+		# this stack may have left any. So every account goes through 0, where the error means nothing.
+		foreach ($level in @(0, $gmLevel) | Select-Object -Unique)
 		{
-			Invoke-RestForm -Url "$loginRest/gm-level" -User $s.WebUser -Password $s.WebPassword `
-				-Form @{ account_name = $account; gm_level = $gmLevel } | Out-Null
-		}
-		catch
-		{
-			# The login server also reports a level the account has already as an error: 0 is that of a new one.
-			if ($gmLevel -ne 0) { throw }
+			try
+			{
+				Invoke-RestForm -Url "$loginRest/gm-level" -User $s.WebUser -Password $s.WebPassword `
+					-Form @{ account_name = $account; gm_level = $level } | Out-Null
+			}
+			catch
+			{
+				if ($level -ne 0) { throw }
+			}
 		}
 
 		$config = Get-Content $clientConfig -Raw | ConvertFrom-Json
@@ -152,7 +164,7 @@ function Start-Companions([int]$count, [string]$script, [int]$timeoutSeconds, [i
 				"--timeout", "$timeoutSeconds",
 				# Those in the login queue wait as long as it takes.
 				"--connect-timeout", "$timeoutSeconds"
-			)
+			) + $delayArgs
 			WorkingDirectory = $s.RepoRoot
 			PassThru = $true
 			RedirectStandardOutput = Join-Path $logDir "companion_$i.out.log"
@@ -190,7 +202,7 @@ try
 		if (-not $NoStack -and $stack -ne $currentStack)
 		{
 			Write-Host "Bringing up e2e stack$(if ($stack) { " '$stack'" })..."
-			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -eq "shards")
+			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -eq "shards") -Proxied:($stack -eq "proxied")
 			$currentStack = $stack
 		}
 		$stdout = Join-Path $logDir "$name.out.log"
@@ -263,7 +275,7 @@ try
 					"--transcript", $transcript,
 					"--character", $characterName,
 					"--timeout", "$timeoutSeconds"
-				) + $classArgs)
+				) + $classArgs + $delayArgs)
 				WorkingDirectory = $s.RepoRoot
 				PassThru = $true
 				Wait = $true

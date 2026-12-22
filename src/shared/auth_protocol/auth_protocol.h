@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x0000000E;
+		constexpr uint32 ProtocolVersion = 0x0000000F;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -230,6 +230,10 @@ namespace mmo
 
 				/// Takes MoveToShard back. Payload: uint64 characterGuid.
 				CancelMoveToShard,
+
+				/// Changes the persistent game master state of a character.
+				/// Payload: uint64 characterGuid, uint8 flags (gm_flags).
+				SetGmFlags,
 			};
 		}
 
@@ -310,6 +314,11 @@ namespace mmo
 
 				/// A shard ordered with CreateShard could not be created. Payload: InstanceId.
 				ShardCreateFailed,
+
+				/// Answer to a PlayerCharacterJoin with a ticket: the node has the character and waits for
+				/// its client. PlayerCharacterJoined follows once the client has arrived, or
+				/// PlayerCharacterLeft if it does not. Payload: packed characterGuid, InstanceId.
+				PlayerCharacterPrepared,
 			};
 		}
 
@@ -401,8 +410,12 @@ namespace mmo
 				/// The player was teleported away and thus needs to be transferred to another world instance.
 				Teleport,
 
-				/// The player disconnected.
+				/// The player disconnected, or the world node threw it out. Ends the login.
 				Disconnect,
+
+				/// The client's own connection to the world node is gone or was never made. The login goes
+				/// on in character selection.
+				ConnectionLost,
 
 				/// Unknown reason (placeholder for more reasons...)
 				Unknown

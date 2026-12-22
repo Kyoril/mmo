@@ -60,7 +60,8 @@ myName = GetName(Me())
 Assert(WaitUntil(function() return QueueLength() == 2 and PlayersOnMap0() == 5 end, 60000, "the world is full"),
 	"four companions and the game master should be in the world and two should wait, got " ..
 	PlayersOnMap0() .. " and " .. QueueLength())
-Assert(CountInWorld() == 4, "four companions should be in the world")
+-- A companion has its place a moment before its script listens to whispers.
+Assert(WaitUntil(function() return CountInWorld() == 4 end, 15000, "four answers"), "four companions should be in the world")
 
 -- One of them goes to the dungeon and makes room for the first in the queue.
 local traveller = nil

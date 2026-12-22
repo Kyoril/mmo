@@ -434,6 +434,13 @@ namespace mmo
 		/// @brief Checks for players in the world instance.
 		/// @return True if there are players in the world instance, false otherwise.
 		[[nodiscard]] bool HasPlayers() const;
+
+		/// @brief Keeps the instance from being closed for a player who is on the way.
+		/// @return The reservation, which ends when the last copy is released.
+		[[nodiscard]] std::shared_ptr<void> Reserve() const { return m_reservation; }
+
+		/// @brief Whether players are inside or on their way.
+		[[nodiscard]] bool IsOccupied() const { return m_reservation.use_count() > 1 || HasPlayers(); }
 	
 		/// @brief Broadcasts the current game time to all players in the world.
 		/// @param transitionMs How long clients should blend towards the broadcast time. 0 is a
@@ -615,6 +622,9 @@ namespace mmo
 		std::unordered_set<uint64> m_countedPlayers;
 		/// Number of players currently in this instance (tracked for wipe detection).
 		uint32 m_playerCount{ 0 };
+
+		/// Shared with everyone who holds a reservation.
+		std::shared_ptr<void> m_reservation { std::make_shared<uint8>() };
 
 		/// Snapshot of the player positions, see CountPlayersNear.
 		PlayerDensityGrid m_playerDensity{ respawn_pace::PlayerRadius };

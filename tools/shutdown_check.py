@@ -90,8 +90,7 @@ def check(name, exe, config, workdir, port, startup_grace, signal_timeout):
             return False
         print(f"{name}: listening on {port}")
     else:
-        # No listening port of its own (the world node only dials out), so fall back to a
-        # fixed grace period for startup.
+        # No listening port of its own, so fall back to a fixed grace period for startup.
         time.sleep(startup_grace)
         print(f"{name}: started")
 
@@ -182,7 +181,7 @@ def main():
     tiers = [
         ("login_server", "login_server.cfg", 13724, 8.0),
         ("realm_server", "realm_server.cfg", 18129, 12.0),
-        ("world_server", "world_server.cfg", None, 10.0),
+        ("world_server", "world_server.cfg", 18140, 10.0),
     ]
 
     # Absolute, because each server is launched with its working directory set to its own

@@ -8,11 +8,17 @@
 #include "game/game.h"
 #include "game/mail.h"
 #include "game/bug_report.h"
+#include "base/localization.h"
+#include "game_server/character_data.h"
 #include "base/signal.h"
+#include "player_server.h"
+#include "prepared_characters.h"
 #include "subsystem_state.h"
 
 #include "asio/io_service.hpp"
 
+#include <functional>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -37,11 +43,13 @@ namespace mmo
 	class TimerQueue;
 	class WorldInstanceManager;
 	class PlayerManager;
+	class Player;
 
 	/// A connector which will try to log in to a realm server.
 	class RealmConnector final
 		: public auth::Connector
 		, public auth::IConnectorListener
+		, public IPlayerServerHost
 	{
 	public:
 		/// Initializes a new instance of the TestConnector class.
@@ -91,6 +99,13 @@ namespace mmo
 		/// Updates the list of map ids that can be hosted by this world node and if connected, propagates this
 		///	list to the realm server.
 		///	@param mapIds Set of map ids that can be hosted.
+		/// Lets clients connect to this node themselves instead of through the realm. Call before Login.
+		/// @param port Port to listen on.
+		/// @param publicAddress Address (ip or dns name) under which clients reach this node.
+		/// @param publicPort Port under which clients reach this node.
+		/// @returns false if the port cannot be used.
+		bool AcceptPlayers(uint16 port, const String& publicAddress, uint16 publicPort);
+
 		void UpdateHostedMapList(const std::set<uint64>& mapIds);
 		
 		/// Notifies the realm that a world instance has been created.
@@ -293,6 +308,55 @@ namespace mmo
 		void PropagateHostedMapIds();
 
 	private:
+		/// A character the realm handed over, with everything needed to bring it into the world.
+		struct JoinRequest
+		{
+			CharacterData characterData;
+			std::vector<std::string> accountFeatures;
+			LocaleIndex locale {};
+			uint8 gmLevel { 0 };
+
+			/// Keeps the instance open until the character is inside.
+			std::shared_ptr<void> reservation;
+		};
+
+		/// Creates the character's player and puts it into its instance.
+		void SpawnCharacter(const JoinRequest& request);
+
+		void SendJoinFailed(ObjectGuid characterGuid);
+
+		/// Drops what is left of an earlier visit of the character, without a report to the realm.
+		void RemoveStaleCharacter(ObjectGuid characterGuid);
+
+		/// Gives characters back whose clients did not come in time.
+		void RemoveExpiredCharacters();
+
+		/// Runs an order of the realm for a character, or keeps it until the character is in the world.
+		/// @returns false if this node does not have the character.
+		bool WithPlayer(ObjectGuid characterGuid, std::function<void(Player&)> order);
+
+		PacketParseResult OnSetGmFlags(auth::IncomingPacket& packet);
+
+	public:
+		// ~ Begin IPlayerServerHost
+		std::optional<TicketInfo> FindTicket(uint64 ticketId) override;
+		void OnClientReady(uint64 characterGuid) override;
+		void OnClientPacket(uint64 characterGuid, uint16 opCode, std::vector<uint8>& body) override;
+		void OnClientLost(uint64 characterGuid, ClientLossReason reason) override;
+		// ~ End IPlayerServerHost
+
+	private:
+		/// Set if clients connect to this node themselves.
+		std::unique_ptr<PlayerServer> m_playerServer;
+		String m_publicAddress;
+		uint16 m_publicPort = 0;
+
+		PreparedCharacters m_preparedCharacters;
+
+		/// Characters whose clients have, or had, their own connection. What is sent to them never
+		/// goes through the realm.
+		std::set<uint64> m_directCharacters;
+
 		// Internal io service
 		asio::io_service& m_ioService;
 		TimerQueue& m_timerQueue;

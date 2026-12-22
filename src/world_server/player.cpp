@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "player.h"
+#include "game_protocol/client_opcodes.h"
 #include "math/math_utils.h"
 
 #include "player_manager.h"
@@ -949,6 +950,13 @@ namespace mmo
 			m_character->GetName().c_str(), m_character->GetMapId(),
 			m_worldInstance ? m_worldInstance->GetId().to_string().c_str() : "none");
 
+		// For packets the realm forwards, too: this node does not rely on anybody else's check.
+		if (!game::IsAllowedOnNode(opCode, m_gmLevel))
+		{
+			WLOG("Player " << m_character->GetName() << " may not send packet " << log_hex_digit(static_cast<uint16>(opCode)));
+			return;
+		}
+
 		io::MemorySource source(reinterpret_cast<char*>(buffer.data()), reinterpret_cast<char*>(buffer.data() + buffer.size()));
 		io::Reader reader(source);
 
@@ -1030,12 +1038,6 @@ namespace mmo
 			break;
 		case game::client_realm_packet::CheatRevive:
 			OnCheatRevive(opCode, buffer.size(), reader);
-			break;
-		case game::client_realm_packet::CheatGodmode:
-			OnCheatGodmode(opCode, buffer.size(), reader);
-			break;
-		case game::client_realm_packet::CheatInvisible:
-			OnCheatInvisible(opCode, buffer.size(), reader);
 			break;
 		case game::client_realm_packet::CheatSetInstanceVariable:
 			OnCheatSetInstanceVariable(opCode, buffer.size(), reader);

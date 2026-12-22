@@ -410,7 +410,10 @@ namespace mmo
 					ELOG("Taken out of the world, reason code " << static_cast<int32>(reason));
 					m_context->SetWorldReady(false);
 					m_worldReady = false;
-					Fail(bot_exit_code::Disconnected, bot_failure_stage::WorldLost);
+					if (!m_disconnectExpected)
+					{
+						Fail(bot_exit_code::Disconnected, bot_failure_stage::WorldLost);
+					}
 
 					// A reconnect logs in from the start; the realm connection this one leaves open
 					// would be in its way. Closing it is not a second failure.

@@ -8,6 +8,7 @@
 #include "shutdown_manager.h"
 #include "time_of_day_manager.h"
 #include "web_service.h"
+#include "world.h"
 #include "world_manager.h"
 #include "game/subsystem.h"
 #include "game/shutdown_countdown.h"
@@ -494,6 +495,9 @@ namespace mmo
 				entry["node"] = shard.node;
 				entry["state"] = GetShardStateName(shard.state);
 				entry["players"] = shard.players;
+				WorldManager* worlds = m_service.GetWorldManager();
+				const std::shared_ptr<World> node = worlds ? worlds->GetWorldById(shard.node) : nullptr;
+				entry["direct"] = node && node->IsDirect();
 				entry["languages"] = json::object();
 				for (const auto& [locale, players] : shard.languages)
 				{

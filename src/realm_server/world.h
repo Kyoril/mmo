@@ -2,6 +2,11 @@
 
 #pragma once
 
+#include "game_protocol/node_ticket.h"
+
+#include <optional>
+#include <set>
+
 #include "world_manager.h"
 
 #include "base/non_copyable.h"
@@ -99,8 +104,35 @@ namespace mmo
 		/// Gets the name of this world.
 		const String& GetWorldName() const { return m_worldName; }
 
+		/// What a client needs to connect to this node itself.
+		struct Ticket
+		{
+			uint64 id { 0 };
+			game::NodeKey key {};
+		};
+
+		/// Whether clients connect to this node themselves. Otherwise the realm forwards their packets.
+		[[nodiscard]] bool IsDirect() const { return !m_publicAddress.empty(); }
+
+		/// Gets the address and port under which clients reach this node.
+		[[nodiscard]] const String& GetPublicAddress() const { return m_publicAddress; }
+		[[nodiscard]] uint16 GetPublicPort() const { return m_publicPort; }
+
 		/// Requests a character to join this world node.
-		void Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, LocaleIndex locale, JoinWorldCallback callback);
+		/// @param ticket Set if the client connects to the node itself. The node prepares the character
+		///        then, and lets it into the world when the client has arrived.
+		void Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, LocaleIndex locale, uint8 gmLevel,
+			const std::optional<Ticket>& ticket, JoinWorldCallback callback);
+
+		/// Tells the node the persistent game master state of a character (gm_flags).
+		void SendGmFlags(ObjectGuid characterGuid, uint8 flags) const;
+
+		/// Treats a dungeon instance as hosted here from now on, before the node reports it. The node
+		/// creates it for the first character that joins it, and nobody may be sent elsewhere meanwhile.
+		void ExpectInstance(const InstanceId& instanceId);
+
+		/// Takes ExpectInstance back, because the join failed. Does nothing if the node has it by now.
+		void ForgetExpectedInstance(const InstanceId& instanceId);
 
 		/// Requests a character to leave this world node.
 		void Leave(ObjectGuid characterGuid, auth::WorldLeftReason reason);
@@ -221,6 +253,12 @@ namespace mmo
 		std::vector<MapId> m_hostedMapIds;
 		std::mutex m_hostedInstanceIdMutex;
 		std::vector<InstanceId> m_hostedInstanceIds;
+
+		/// Instances the node was asked to create but has not reported yet.
+		std::set<InstanceId> m_expectedInstanceIds;
+
+		String m_publicAddress;
+		uint16 m_publicPort = 0;
 		uint32 m_playerCapacity = 0;
 		std::string m_worldName;
 		uint64 m_worldId = 0;
@@ -250,7 +288,7 @@ namespace mmo
 
 		void SendAuthProof(auth::AuthResult result);
 
-		void ConsumeOnCharacterJoinedCallback(uint64 characterGuid, bool success, InstanceId instanceId);
+		void AnswerJoin(uint64 characterGuid, JoinAnswer answer, const InstanceId& instanceId);
 	
 	private:
 		/// @copydoc mmo::auth::IConnectionListener::connectionLost()
@@ -275,6 +313,8 @@ namespace mmo
 		/// @param packet The packet data.
 		PacketParseResult OnPropagateMapList(auth::IncomingPacket& packet);
 		
+		PacketParseResult OnPlayerCharacterPrepared(auth::IncomingPacket& packet);
+
 		PacketParseResult OnPlayerCharacterJoined(auth::IncomingPacket& packet);
 
 		PacketParseResult OnPlayerCharacterLeft(auth::IncomingPacket& packet);

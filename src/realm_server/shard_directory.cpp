@@ -9,19 +9,16 @@
 
 namespace mmo
 {
-	namespace
+	InstanceId GenerateInstanceId()
 	{
-		InstanceId generateShardId()
+		static std::mt19937 generator = []
 		{
-			static std::mt19937 generator = []
-			{
-				std::random_device device;
-				std::seed_seq seed{ device(), device(), device(), device(), device(), device(), device(), device() };
-				return std::mt19937(seed);
-			}();
+			std::random_device device;
+			std::seed_seq seed{ device(), device(), device(), device(), device(), device(), device(), device() };
+			return std::mt19937(seed);
+		}();
 
-			return uuids::uuid_random_generator(generator)();
-		}
+		return uuids::uuid_random_generator(generator)();
 	}
 
 	void ShardDirectory::SetNode(const NodeId node, std::vector<MapId> hostedMaps, const uint32 playerCapacity)
@@ -63,7 +60,7 @@ namespace mmo
 
 	InstanceId ShardDirectory::AddShard(const MapId mapId, const NodeId node, const GameTime now)
 	{
-		const InstanceId id = generateShardId();
+		const InstanceId id = GenerateInstanceId();
 
 		Shard& shard = m_shards[id];
 		shard.mapId = mapId;

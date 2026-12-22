@@ -2502,6 +2502,7 @@ namespace mmo
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::QuestGiverStatus, *this, &WorldState::OnQuestGiverStatus);
 
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::TransferPending, *this, &WorldState::OnTransferPending);
+		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::NewWorld, *this, &WorldState::OnNewWorld);
 
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::ItemPushResult, *this, &WorldState::OnItemPushResult);
 
@@ -2697,7 +2698,6 @@ namespace mmo
 		}
 
 		m_worldPacketHandlers.Clear();
-		m_worldChangeHandlers.Clear();
 	}
 
 	void WorldState::OnRealmDisconnected()
@@ -2726,7 +2726,9 @@ namespace mmo
 
 	void WorldState::OnEnterWorldFailed(game::player_login_response::Type error)
 	{
-		LoginState::s_returnReason = LoginReturnReason::EnterWorldFailed;
+		LoginState::s_returnReason = error == game::player_login_response::ConnectionLost
+			? LoginReturnReason::WorldConnectionLost
+			: LoginReturnReason::EnterWorldFailed;
 		GameStateMgr::Get().SetGameState(LoginState::Name);
 	}
 
@@ -5021,16 +5023,19 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
+		LeaveCurrentWorld(mapId);
+		return PacketParseResult::Pass;
+	}
+
+	void WorldState::LeaveCurrentWorld(const uint32 newMapId)
+	{
 		m_transferPending = true;
 		LoadingScreen::Show();
 
 		// A cutscene belongs to the map that is left
 		AbortCutscene();
 
-		g_mapId = mapId;
-
-		m_worldChangeHandlers.Clear();
-		m_worldChangeHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::NewWorld, *this, &WorldState::OnNewWorld);
+		g_mapId = newMapId;
 
 		// Remove all objects at once
 		m_playerController->SetControlledUnit(nullptr);
@@ -5050,8 +5055,6 @@ namespace mmo
 		{
 			m_worldPingVisualizer->Clear();
 		}
-
-		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult WorldState::OnNewWorld(game::IncomingPacket &packet)
@@ -5065,6 +5068,11 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
+		if (!m_transferPending)
+		{
+			// The announcement was lost together with the connection to the world node.
+			LeaveCurrentWorld(mapId);
+		}
 		m_transferPending = false;
 
 		ILOG("Transfer to map " << mapId << " completed! Loading map...");
@@ -5330,7 +5338,7 @@ namespace mmo
 		for (const auto& shard : list.shards)
 		{
 			ILOG((shard.id == list.own ? "* " : "  ") << shard.id << "  map " << shard.mapId << "  node '" << shard.node
-				<< "'  " << GetShardStateName(shard.state) << "  " << shard.players << " players");
+				<< "'  " << GetShardStateName(shard.state) << "  " << shard.players << " players  " << (shard.isDirect ? "direct" : "through the realm"));
 		}
 		for (const auto& queue : list.queues)
 		{

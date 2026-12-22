@@ -259,7 +259,7 @@ namespace mmo
 			{
 				if (const auto player = m_playerManager.GetPlayerByCharacterGuid(guid))
 				{
-					if (const auto node = player->GetWorld())
+					if (const auto node = player->GetOwningWorld())
 					{
 						node->NotifyPlayerGroupChanged(guid, 0);
 					}
@@ -410,7 +410,7 @@ namespace mmo
 			const auto player = m_playerManager.GetPlayerByCharacterGuid(it.first);
 			if (player)
 			{
-				auto node = player->GetWorld();
+				auto node = player->GetOwningWorld();
 				if (node)
 				{
 					node->NotifyPlayerGroupChanged(it.first, 0);

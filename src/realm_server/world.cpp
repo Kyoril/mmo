@@ -372,6 +372,7 @@ namespace mmo
 						strongThis->m_sessionKey = K;
 						strongThis->m_manager.DisconnectOlderConnections(*strongThis);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PropagateMapList, *strongThis, &World::OnPropagateMapList);
+						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterPrepared, *strongThis, &World::OnPlayerCharacterPrepared);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterJoined, *strongThis, &World::OnPlayerCharacterJoined);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterJoinFailed, *strongThis, &World::OnPlayerCharacterJoinFailed);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterLeft, *strongThis, &World::OnPlayerCharacterLeft);
@@ -476,9 +477,9 @@ namespace mmo
 		});
 	}
 
-	void World::ConsumeOnCharacterJoinedCallback(const uint64 characterGuid, const bool success, const InstanceId instanceId)
+	void World::AnswerJoin(const uint64 characterGuid, const JoinAnswer answer, const InstanceId& instanceId)
 	{
-		if (!m_joinCallbacks.Consume(characterGuid, instanceId, success))
+		if (!m_joinCallbacks.Answer(characterGuid, instanceId, answer))
 		{
 			// Expected when the client asked again while a slow instance creation was still
 			// running: the node answers both requests, only one of them is still waiting.
@@ -491,7 +492,11 @@ namespace mmo
 		std::unique_lock lock{ m_hostedMapIdMutex };
 		
 		m_hostedMapIds.clear();
-		if (!(packet >> io::read_container<uint16>(m_hostedMapIds) >> io::read<uint32>(m_playerCapacity)))
+		if (!(packet
+			>> io::read_container<uint16>(m_hostedMapIds)
+			>> io::read<uint32>(m_playerCapacity)
+			>> io::read_container<uint8>(m_publicAddress)
+			>> io::read<uint16>(m_publicPort)))
 		{
 			return PacketParseResult::Disconnect;
 		}
@@ -511,18 +516,28 @@ namespace mmo
 		}
 		lock.unlock();
 
+		if (IsDirect())
+		{
+			ILOG("Players connect to world node " << m_worldName << " at " << m_publicAddress << ":" << m_publicPort);
+		}
+		else
+		{
+			ILOG("Players reach world node " << m_worldName << " through the realm");
+		}
+
 		hostingChanged(*this);
 		return PacketParseResult::Pass;
 	}
 
-	void World::Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale, JoinWorldCallback callback)
+	void World::Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale,
+		const uint8 gmLevel, const std::optional<Ticket>& ticket, JoinWorldCallback callback)
 	{
 		m_manager.GetCharacterOwnership().Acquire(characterData.characterId, m_nodeId);
 
 		// A request still waiting for this character is replaced, see JoinCallbackRegistry.
 		m_joinCallbacks.Register(characterData.characterId, std::move(callback));
 
-		GetConnection().sendSinglePacket([characterData, accountFeatures, locale](auth::OutgoingPacket& outPacket)
+		GetConnection().sendSinglePacket([&](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::realm_world_packet::PlayerCharacterJoin);
 			outPacket << characterData;
@@ -542,8 +557,39 @@ namespace mmo
 			// Append the client locale so the world can serve localized gossip / quest-giver text.
 			outPacket << io::write<uint32>(static_cast<uint32>(locale));
 
+			outPacket << io::write<uint8>(gmLevel) << io::write<uint8>(ticket ? 1 : 0);
+			if (ticket)
+			{
+				outPacket << io::write<uint64>(ticket->id) << io::write_range(ticket->key);
+			}
+
 			outPacket.Finish();
 		});
+	}
+
+	void World::SendGmFlags(const ObjectGuid characterGuid, const uint8 flags) const
+	{
+		GetConnection().sendSinglePacket([characterGuid, flags](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::SetGmFlags);
+			outPacket << io::write<uint64>(characterGuid) << io::write<uint8>(flags);
+			outPacket.Finish();
+		});
+	}
+
+	void World::ExpectInstance(const InstanceId& instanceId)
+	{
+		if (!IsHostingInstanceId(instanceId))
+		{
+			std::scoped_lock lock{ m_hostedInstanceIdMutex };
+			m_expectedInstanceIds.insert(instanceId);
+		}
+	}
+
+	void World::ForgetExpectedInstance(const InstanceId& instanceId)
+	{
+		std::scoped_lock lock{ m_hostedInstanceIdMutex };
+		m_expectedInstanceIds.erase(instanceId);
 	}
 
 	void World::Leave(ObjectGuid characterGuid, auth::WorldLeftReason reason)
@@ -590,7 +636,8 @@ namespace mmo
 	auto World::IsHostingInstanceId(const InstanceId instanceId) -> bool
 	{
 		std::scoped_lock lock{ m_hostedInstanceIdMutex };
-		return std::find(m_hostedInstanceIds.begin(), m_hostedInstanceIds.end(), instanceId) != m_hostedInstanceIds.end();
+		return m_expectedInstanceIds.contains(instanceId) ||
+			std::find(m_hostedInstanceIds.begin(), m_hostedInstanceIds.end(), instanceId) != m_hostedInstanceIds.end();
 	}
 
 	void World::RequestShard(const InstanceId& instanceId, const MapId mapId) const
@@ -715,6 +762,20 @@ namespace mmo
 			});
 	}
 
+	PacketParseResult World::OnPlayerCharacterPrepared(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		InstanceId instanceId;
+		if (!(packet >> io::read_packed_guid(characterGuid) >> instanceId))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		DLOG("World node waits for the client of character " << log_hex_digit(characterGuid));
+		AnswerJoin(characterGuid, JoinAnswer::Prepared, instanceId);
+		return PacketParseResult::Pass;
+	}
+
 	PacketParseResult World::OnPlayerCharacterJoined(auth::IncomingPacket& packet)
 	{
 		uint64 characterGuid = 0;
@@ -725,7 +786,7 @@ namespace mmo
 		}
 		
 		DLOG("Player character " << log_hex_digit(characterGuid) << " successfully joined world instance!");
-		ConsumeOnCharacterJoinedCallback(characterGuid, true, instanceId);
+		AnswerJoin(characterGuid, JoinAnswer::Joined, instanceId);
 		
 		return PacketParseResult::Pass;
 	}
@@ -740,7 +801,7 @@ namespace mmo
 		
 		DLOG("Player character " << log_hex_digit(characterGuid) << " failed to join world instance!");
 		m_manager.GetCharacterOwnership().Release(characterGuid, m_nodeId);
-		ConsumeOnCharacterJoinedCallback(characterGuid, false, InstanceId());
+		AnswerJoin(characterGuid, JoinAnswer::Failed, InstanceId());
 		
 		return PacketParseResult::Pass;
 	}
@@ -757,6 +818,7 @@ namespace mmo
 
 		{
 			std::scoped_lock lock { m_hostedInstanceIdMutex };
+			m_expectedInstanceIds.erase(instanceId);
 			m_hostedInstanceIds.push_back(instanceId);
 		}
 
@@ -1403,6 +1465,7 @@ namespace mmo
 		// Even when the session is gone already: a new session of the same character waits for this.
 		// The node saved the character before it sent this, so a load from here on is up to date.
 		ownership.Release(playerGuid, m_nodeId);
+		m_joinCallbacks.Forget(playerGuid);
 
 		// Notify player about this
 		const auto player = m_playerManager.GetPlayerByCharacterGuid(playerGuid);
