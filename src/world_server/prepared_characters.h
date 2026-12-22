@@ -27,9 +27,10 @@ namespace mmo
 	class PreparedCharacters final
 	{
 	public:
-		/// How long a ticket is valid. Less than the 15 seconds a new login waits for a character to
-		/// be released.
-		static constexpr GameTime TicketLifetimeMs = 10000;
+		/// How long a ticket is valid. A client loads the world while its ticket waits, and the first
+		/// start on a slow disk blocks it for well over ten seconds. A client that is gone does not
+		/// hold the character that long: the realm takes it back when its own connection ends.
+		static constexpr GameTime TicketLifetimeMs = 60000;
 
 		using Action = std::function<void()>;
 

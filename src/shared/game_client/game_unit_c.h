@@ -2,9 +2,11 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <memory>
 #include <queue>
 #include <set>
+#include <unordered_map>
 #include <vector>
 
 #include "game_object_c.h"
@@ -186,6 +188,15 @@ namespace mmo
 		virtual void InitializeFieldMap() override;
 
 		bool OnAuraUpdate(io::Reader &reader);
+
+		/// The same character, sent complete by the world node of another shard. Takes over all values, but
+		/// keeps position, movement and animation. Auras that are still there do not play their effects
+		/// again: until EndTakeOver, aura updates are only stored.
+		/// @param reader Reads what Deserialize reads for a new object. Check it for errors afterwards.
+		virtual void TakeOver(io::Reader& reader);
+
+		/// Everything about the character has arrived. Shows which auras came or went.
+		void EndTakeOver();
 
 		void SetQuestGiverStatus(QuestgiverStatus status);
 		QuestgiverStatus GetQuestGiverStatus() const { return m_questGiverStatus; }
@@ -1009,6 +1020,19 @@ namespace mmo
 
 		void UpdateMovementInfo();
 
+		/// Reacts to the fields that are marked as changed.
+		void ApplyFieldChanges();
+
+		void ReadSpeeds(io::Reader& reader);
+
+		/// Caster by spell id.
+		using AuraCasters = std::unordered_map<uint32, uint64>;
+
+		[[nodiscard]] AuraCasters GetAuraCasters() const;
+
+		/// Plays the effects of auras that came or went.
+		void NotifyAuraChanges(const AuraCasters& oldAuraCasterIds, const AuraCasters& newAuraCasterIds);
+
 	public:
 		void Apply(const VisibilitySetPropertyGroup &group, const AvatarConfiguration &configuration) override;
 		void Apply(const MaterialOverridePropertyGroup &group, const AvatarConfiguration &configuration) override;
@@ -1296,5 +1320,8 @@ namespace mmo
 		/// @brief Client-side spell modifier cache. 
 		/// Key: packed (type << 16 | effectIndex << 8 | op), Value: total modifier value.
 		std::map<uint32, int32> m_spellMods;
+
+		/// The auras before TakeOver, until EndTakeOver.
+		std::optional<AuraCasters> m_auraCastersBefore;
 	};
 }

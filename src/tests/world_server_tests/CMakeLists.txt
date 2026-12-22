@@ -13,6 +13,7 @@ target_sources(world_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../world_server/configuration.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../world_server/player_server.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../world_server/prepared_characters.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../world_server/reserved_characters.cpp
 )
 
 target_include_directories(world_server_tests PRIVATE

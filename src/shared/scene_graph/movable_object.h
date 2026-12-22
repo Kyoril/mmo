@@ -90,6 +90,7 @@ namespace mmo
 		mutable bool m_worldAABBDirty{ true };
 		bool m_renderingDisabled;
 		bool m_castShadows{ true };
+		float m_opacity{ 1.0f };
 		void* m_userObject{ nullptr };
 
 		static uint32 m_defaultQueryFlags;
@@ -212,7 +213,14 @@ namespace mmo
 
 		void SetCastShadows(bool enable) { m_castShadows = enable; }
 
-		[[nodiscard]] bool IsCastingShadows() const { return m_castShadows; }
+		/// @remark Something that is mostly faded out casts none.
+		[[nodiscard]] bool IsCastingShadows() const { return m_castShadows && m_opacity >= 0.5f; }
+
+		/// @brief How much of the object is to be seen, to fade it in or out. Supported by entities only.
+		/// @param opacity From 0 (not drawn at all) to 1 (the default).
+		virtual void SetOpacity(const float opacity) { m_opacity = opacity; }
+
+		[[nodiscard]] float GetOpacity() const { return m_opacity; }
 
 		/// @brief Get collidable interface if this object supports collision
 		/// @return Pointer to collidable interface or nullptr if not supported

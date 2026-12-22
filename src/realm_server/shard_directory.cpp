@@ -109,7 +109,18 @@ namespace mmo
 		ClearReservation(characterGuid);
 		m_places[characterGuid] = Place{ shard, it->second.node, locale };
 
+	}
+
+	void ShardDirectory::ConfirmArrival(const uint64 characterGuid, const GameTime now)
+	{
 		std::erase_if(m_changes, [now](const auto& entry) { return entry.second.back() + ShardChangeWindow <= now; });
+
+		const InstanceId shard = GetShardOf(characterGuid);
+		const auto it = m_shards.find(shard);
+		if (it == m_shards.end())
+		{
+			return;
+		}
 
 		const CharacterMap key{ characterGuid, it->second.mapId };
 		const auto [last, isFirst] = m_lastShards.try_emplace(key, shard);

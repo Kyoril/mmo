@@ -32,7 +32,9 @@ TEST_CASE("Whatever a character is busy with keeps it in its shard", "[shard_mov
 	SECTION("loot") { state.looting = true; }
 	SECTION("cutscene") { state.inCutscene = true; }
 	SECTION("mail") { state.mailPending = true; }
+	SECTION("taking something out of a mail") { state.mailAnswerPending = true; }
 	CHECK_FALSE(CanChangeShard(state, Now));
+	CHECK_FALSE(CanChangeShardSeamlessly(state, Now));
 }
 
 TEST_CASE("A recent conversation keeps a character in its shard", "[shard_move]")
@@ -52,4 +54,18 @@ TEST_CASE("A recent conversation keeps a character in its shard", "[shard_move]"
 		state.lastNpcInteraction = Now - 30 * constants::OneSecond;
 		CHECK(CanChangeShard(state, Now));
 	}
+}
+
+TEST_CASE("Some things only a loading screen may interrupt", "[shard_move]")
+{
+	ShardMoveState state = Idle();
+	CHECK(CanChangeShardSeamlessly(state, Now));
+	SECTION("a spell") { state.casting = true; }
+	SECTION("a jump") { state.airborne = true; }
+	SECTION("a charge") { state.movedByServer = true; }
+	SECTION("an escort") { state.escorting = true; }
+	SECTION("taming a pet") { state.petPending = true; }
+	SECTION("a summon") { state.hasTimedSummon = true; }
+	CHECK_FALSE(CanChangeShardSeamlessly(state, Now));
+	CHECK(CanChangeShard(state, Now));
 }

@@ -317,7 +317,7 @@ namespace mmo
 		}
 
 		// Places every character in a shard of its map, on one of the world nodes.
-		WorldShardLink shardLink{ worldManager };
+		WorldShardLink shardLink{ worldManager, playerManager };
 		ShardService shardService{ config.shards, shardLink,
 			[&friendMgr, &guildMgr, &playerManager](const uint64 characterGuid, const uint64 otherGuid)
 			{

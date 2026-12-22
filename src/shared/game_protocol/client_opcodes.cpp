@@ -217,6 +217,7 @@ namespace mmo
 				{ "TutorialLessonCompleted", PacketTarget::Realm, gm_level::Player },
 				{ "TutorialSetEnabled", PacketTarget::Realm, gm_level::Player },
 				{ "TutorialReset", PacketTarget::Realm, gm_level::Player },
+				{ "ShardArrival", PacketTarget::Node, gm_level::Player },
 			};
 
 			static_assert(std::size(clientOpcodes) == client_realm_packet::Count_, "Every client opcode needs an entry here");

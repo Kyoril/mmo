@@ -89,6 +89,15 @@ namespace mmo
 			}));
 	}
 
+	bool PetManager::HasTimedPet() const
+	{
+		return std::any_of(m_temporaryPets.begin(), m_temporaryPets.end(), [](const auto& entry)
+			{
+				const std::shared_ptr<GameCreatureS> pet = entry->pet.lock();
+				return pet && pet->IsAlive() && pet->GetDespawnTimerEnd() != 0;
+			});
+	}
+
 	void PetManager::DespawnTemporaryPets()
 	{
 		// Move the list out first: despawning must not touch the list while it is iterated.

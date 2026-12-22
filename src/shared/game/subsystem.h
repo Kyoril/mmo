@@ -35,6 +35,9 @@ namespace mmo
 				/// never learns the state and shows no hints.
 				Tutorial = 4,
 
+				/// Changing shards without a loading screen (realm-owned).
+				SeamlessShards = 5,
+
 				Count_
 			};
 		}
@@ -84,6 +87,7 @@ namespace mmo
 			{ subsystem::Guild, "GUILD", subsystem_owner::Realm },
 			{ subsystem::Pets, "PETS", subsystem_owner::World },
 			{ subsystem::Tutorial, "TUTORIAL", subsystem_owner::Realm },
+			{ subsystem::SeamlessShards, "SEAMLESS_SHARDS", subsystem_owner::Realm },
 		}};
 
 		/// Returns the script name of a subsystem ("BUG_REPORT"), or an empty string if unknown.

@@ -40,6 +40,12 @@ namespace mmo
 		///         and the Entity is what the shadow-caster gather filters on.
 		[[nodiscard]] bool GetCastsShadows() const override;
 
+		/// @copydoc Renderable::IsExcludedFromDepthPrepass
+		[[nodiscard]] bool IsExcludedFromDepthPrepass() const override { return GetOpacity() < 1.0f; }
+
+		/// @copydoc Renderable::GetOpacity
+		[[nodiscard]] float GetOpacity() const override;
+
 		/// @copydoc Renderable::GetInstancingGeometry
 		/// @remark Skinned entities need their own bone matrices and translucent ones keep their order,
 		///         so both are always drawn on their own.

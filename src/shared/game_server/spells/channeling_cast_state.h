@@ -44,7 +44,7 @@ namespace mmo
 
 		void FinishChanneling() override;
 
-		const proto::SpellEntry* GetSpell() const override { return &m_spell; }
+		const proto::SpellEntry* GetSpell() const override { return m_hasFinished ? nullptr : &m_spell; }
 
 	private:
 		void EndChanneling(bool succeeded);

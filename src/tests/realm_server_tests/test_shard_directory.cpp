@@ -115,6 +115,7 @@ TEST_CASE_METHOD(DirectoryFixture, "The player's own place does not count agains
 TEST_CASE_METHOD(DirectoryFixture, "The last shard is remembered until it is gone", "[shard_directory]")
 {
 	directory.Enter(1, a, German, 0);
+	directory.ConfirmArrival(1, 0);
 	directory.Leave(1, 0);
 	CHECK(directory.GetLastShard(1, Alestia) == a);
 	CHECK(directory.GetLastShard(1, Korash).is_nil());
@@ -202,15 +203,23 @@ TEST_CASE_METHOD(DirectoryFixture, "Friends, guild mates and languages count per
 
 TEST_CASE_METHOD(DirectoryFixture, "Three shard changes within half an hour pause the group rule", "[shard_directory]")
 {
-	directory.Enter(1, a, German, 0);
-	directory.Enter(1, b, German, Minute);			// 1
-	directory.Enter(1, b, German, 2 * Minute);		// the same shard again
+	const auto arrive = [this](const InstanceId shard, const GameTime time)
+	{
+		directory.Enter(1, shard, German, time);
+		directory.ConfirmArrival(1, time);
+	};
+
+	arrive(a, 0);
+	arrive(b, Minute);								// 1
+	arrive(b, 2 * Minute);							// the same shard again
 	directory.Leave(1, 3 * Minute);
-	directory.Enter(1, a, German, 10 * Minute);		// 2
+	arrive(a, 10 * Minute);							// 2
 	CHECK_FALSE(directory.IsGroupRulePaused(1, Alestia, 10 * Minute));
 
 	directory.EnterDungeon(1, NodeA, 15 * Minute);
-	directory.Enter(1, b, German, 20 * Minute);		// 3
+	directory.Enter(1, b, German, 20 * Minute);		// never got there
+	CHECK_FALSE(directory.IsGroupRulePaused(1, Alestia, 20 * Minute));
+	arrive(b, 20 * Minute);							// 3
 	CHECK(directory.IsGroupRulePaused(1, Alestia, 20 * Minute));
 	CHECK_FALSE(directory.IsGroupRulePaused(1, Korash, 20 * Minute));
 	CHECK_FALSE(directory.IsGroupRulePaused(2, Alestia, 20 * Minute));

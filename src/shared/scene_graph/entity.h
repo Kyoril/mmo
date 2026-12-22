@@ -67,6 +67,10 @@ namespace mmo
 		
 		virtual void PopulateRenderQueue(RenderQueue& renderQueue) override;
 
+		/// @copydoc MovableObject::SetOpacity
+		/// @remark Fades whatever is attached to its bones as well.
+		void SetOpacity(float opacity) override;
+
 		void SetMaterial(const MaterialPtr& material);
 
 		TagPoint* AttachObjectToBone(const String& boneName,

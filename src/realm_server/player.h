@@ -3,6 +3,7 @@
 #pragma once
 
 #include "world.h"
+#include "shard_change.h"
 #include "world_entry.h"
 #include "game_protocol/enter_node.h"
 
@@ -284,6 +285,26 @@ namespace mmo
 		/// Notifies the player that the world node was left.
 		void OnWorldLeft(const std::shared_ptr<World> &world, auth::WorldLeftReason reason);
 
+		/// The world node says that the character may go to another shard now, without a loading screen.
+		void OnShardMoveReady(const World& world, const InstanceId& target);
+
+		/// The world node says that the character may not go at the moment. Only game masters who
+		/// want to go at once get this answer.
+		void OnShardMoveRefused();
+
+		/// The node of the new shard reports whether the client can wait there.
+		void OnReservationStatus(uint64 ticketId, auth::ReservationStatus status);
+
+		/// The world node keeps the character.
+		void OnHandOverGivenUp(uint64 ticketId);
+
+		/// What the character takes along to its new shard, right before OnWorldLeft.
+		/// @param ordersSeen How much of what the node was told about the character reached it in time.
+		void SetTransit(const CharacterTransit& transit, uint32 ordersSeen);
+
+		/// The character is not to go to the other shard after all.
+		void CancelShardChange();
+
 		/// Responds to a character location request.
 		void CharacterLocationResponseNotification(bool succeeded, uint64 ackId, uint32 mapId, const Vector3 &position, const Radian &facing);
 
@@ -320,6 +341,34 @@ namespace mmo
 
 		/// Sends the character to the world node it got a place on.
 		void JoinWorldNode(const Placement& placement, bool login);
+
+		/// Handles the answers of a world node that was asked to take the character.
+		JoinWorldCallback MakeJoinCallback(const std::shared_ptr<World>& world, const std::optional<World::Ticket>& ticket, bool login, const InstanceId& target);
+
+		/// Whether a character on this node can go to another one without a loading screen.
+		[[nodiscard]] bool CanChangeShardSeamlessly(const World* target) const;
+
+		/// Takes the next step of a change of the shard without a loading screen.
+		void RunShardChange(ShardChange::Action action);
+
+		/// The change is over for the node of the new shard and for the client.
+		void DropShardReservation();
+
+		/// The character leaves its node for another reason, so it does not change the shard.
+		void AbortShardChange();
+
+		/// Gives a character its node released to the node of its new shard.
+		void AdoptCharacter();
+
+		/// Neither the old nor the new node has the character. The client gets the loading screen
+		/// and enters its map again.
+		void ReenterMap();
+
+		/// Sends a game master to a shard of the same map, with a loading screen.
+		void GotoShardWithLoadingScreen(const InstanceId& shardId);
+
+		/// Shows the loading screen at the client.
+		void SendTransferPending(uint32 mapId);
 
 		/// The world node did not take the character. Tries another place once, then gives up.
 		void OnJoinRefused(bool login);
@@ -581,6 +630,18 @@ namespace mmo
 
 		/// Where the character is on its way into or out of the world.
 		WorldEntry m_entry;
+
+		/// The change of the shard the character is in, without a loading screen.
+		ShardChange m_shardChange;
+
+		/// Ends the change if the node of the new shard is lost.
+		scoped_connection m_shardChangeNodeLost;
+
+		/// What the character takes along, once its old node gave it away.
+		std::optional<CharacterTransit> m_transit;
+
+		/// How many of the orders in the CharacterOrderJournal the old node carried out.
+		uint32 m_ordersSeen = 0;
 
 		/// Packets of a client that is loading the world already, although the character has not arrived
 		/// yet. They are handled when it has.

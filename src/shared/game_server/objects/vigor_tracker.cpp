@@ -55,6 +55,12 @@ namespace mmo
 		m_state.current = hadNone ? newMax : std::clamp(m_state.current, 0.0f, newMax);
 	}
 
+	void VigorTracker::SetCurrent(const GameTime now, const float vigor)
+	{
+		Settle(now);
+		m_state.current = std::clamp(vigor, 0.0f, m_state.max);
+	}
+
 	void VigorTracker::SetSettings(const GameTime now, const TraversalSettings& settings)
 	{
 		Settle(now);
