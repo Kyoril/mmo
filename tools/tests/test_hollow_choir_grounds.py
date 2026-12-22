@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "world"))
 
 from worldkit.cli_query import open_map  # noqa: E402
+from worldkit.formats.chunks import iter_chunks  # noqa: E402
 from worldkit.formats.hfol import load_hfol  # noqa: E402
 from worldkit.formats.hmsh import parse_hmsh  # noqa: E402
 from worldkit.formats.hwmo import parse_hwmo  # noqa: E402
@@ -362,6 +363,51 @@ class HollowTest(unittest.TestCase):
         in_view = [p[1] for p in props() if "ree" in p[0] and "Bush" not in p[0] and "shrub" not in p[0]
                    and -36 < p[1][0] < 62 and abs(p[1][2] - 345) < 6]
         self.assertEqual(in_view, [])
+
+
+class CostTest(unittest.TestCase):
+    """What the sites cost to draw. The client merges a world model per 64 m cell around its origin, one draw per
+    material and cell in every pass (WorldModelClusterSize and WorldModelDetailRadius in world_model_merge.h)."""
+
+    CELL = 64.0
+    DETAIL_RADIUS = 1.5
+
+    @staticmethod
+    @lru_cache(maxsize=None)
+    def mesh(path):
+        data = parse_hmsh(CLIENT / path)
+        radius = max(float(np.linalg.norm(sub.positions, axis=1).max()) for sub in data.submeshes)
+        return [sub.material for sub in data.submeshes], radius, sum(len(sub.indices) // 3 for sub in data.submeshes)
+
+    def test_few_draw_groups(self):
+        for name, data in [(wall, job(wall)) for wall in WALLS] + [(site, site_job(site)) for site in SITES]:
+            groups = set()
+            for prop in data["worldModel"]["props"]:
+                materials, radius, _ = self.mesh(prop["mesh"])
+                detail = radius * max(prop["scale"]) <= self.DETAIL_RADIUS
+                cell = (math.floor(prop["position"][0] / self.CELL), math.floor(prop["position"][2] / self.CELL))
+                groups.update((cell, material, detail) for material in ([prop["material"]] if prop.get("material") else materials))
+            self.assertLessEqual(len(groups), 25, f"{name}: a cell border of the merged geometry runs through the site")
+
+    def test_small_stones_are_light(self):
+        total = 0
+        for wall in WALLS:
+            for prop in job(wall)["worldModel"]["props"]:
+                if "/Cliffs/" not in prop["mesh"] and "/Stones/" not in prop["mesh"]:
+                    continue
+                _, radius, triangles = self.mesh(prop["mesh"])
+                total += triangles
+                if radius * max(prop["scale"]) < 3.0:
+                    self.assertLessEqual(triangles, 600, f"{wall}: {prop['name']} is small but has {triangles} triangles")
+        self.assertLess(total, 600_000)
+
+    def test_light_stones_collide_like_the_full_ones(self):
+        light = sorted((CLIENT / "Models" / "HollowChoir").glob("*/*_L[12].hmsh"))
+        self.assertTrue(light)
+        for path in light:
+            full = CLIENT / "Models" / "Dreamscape" / path.parent.name / f"{path.stem[:-3]}.hmsh"
+            collision = [[bytes(chunk[1]) for chunk in iter_chunks(p.read_bytes(), str(p)) if chunk[0] == b"LLOC"] for p in (path, full)]
+            self.assertEqual(collision[0], collision[1], path.name)
 
 
 class SitesTest(unittest.TestCase):

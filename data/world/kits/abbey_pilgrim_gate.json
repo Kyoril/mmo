@@ -7,9 +7,9 @@
     "mesh": "Models/Dungeon/Archway_Ruined_02.hmsh",
     "name": "Archway_Ruined_02 001",
     "position": [
-     -2.7,
+     -17.4,
      -0.567,
-     0.7
+     -11.3
     ],
     "rotation": [
      0.99939,
@@ -27,9 +27,9 @@
     "mesh": "Models/Dungeon/Archway_Ruined_04.hmsh",
     "name": "Archway_Ruined_04 002",
     "position": [
-     6.5,
+     -8.2,
      -0.48,
-     1.0
+     -11.0
     ],
     "rotation": [
      0.99966,
@@ -47,9 +47,9 @@
     "mesh": "Models/Dungeon/Damaged_Wall_Preset_04.hmsh",
     "name": "Damaged_Wall_Preset_04 003",
     "position": [
-     -5.1,
+     -19.8,
      -0.598,
-     0.6
+     -11.4
     ],
     "rotation": [
      0.99985,
@@ -67,9 +67,9 @@
     "mesh": "Models/Dungeon/FP_Wall_Ruined_06.hmsh",
     "name": "FP_Wall_Ruined_06 004",
     "position": [
-     9.3,
+     -5.4,
      -0.381,
-     1.2
+     -10.8
     ],
     "rotation": [
      0.99905,
@@ -87,9 +87,9 @@
     "mesh": "Models/Dungeon/FP_Wall_Ruined_05.hmsh",
     "name": "FP_Wall_Ruined_05 005",
     "position": [
-     -9.7,
+     -24.4,
      -0.75,
-     -0.2
+     -12.2
     ],
     "rotation": [
      0.99255,
@@ -107,9 +107,9 @@
     "mesh": "Models/Dungeon/Arch_Half_Ruined_01.hmsh",
     "name": "Arch_Half_Ruined_01 006",
     "position": [
-     10.1,
+     -4.6,
      0.54,
-     6.1
+     -5.9
     ],
     "rotation": [
      0.71978,
@@ -127,9 +127,9 @@
     "mesh": "Models/Dungeon/Cornice_Ruined_02.hmsh",
     "name": "Cornice_Ruined_02 007",
     "position": [
-     -5.7,
+     -20.4,
      -0.039,
-     5.0
+     -7.0
     ],
     "rotation": [
      0.9673,
@@ -147,9 +147,9 @@
     "mesh": "Models/Dungeon/Arch_Half_Ruined_02.hmsh",
     "name": "Arch_Half_Ruined_02 008",
     "position": [
-     7.5,
+     -7.2,
      -0.3,
-     -2.3
+     -14.3
     ],
     "rotation": [
      0.40958,
@@ -167,9 +167,9 @@
     "mesh": "Models/Dungeon/Bricks_04.hmsh",
     "name": "Bricks_04 009",
     "position": [
-     6.8,
+     -7.9,
      -0.524,
-     2.6
+     -9.4
     ],
     "rotation": [
      0.93969,
@@ -187,9 +187,9 @@
     "mesh": "Models/Dungeon/Bricks_01.hmsh",
     "name": "Bricks_01 010",
     "position": [
-     -3.5,
+     -18.2,
      -0.645,
-     2.9
+     -9.1
     ],
     "rotation": [
      0.25882,
@@ -207,9 +207,9 @@
     "mesh": "Models/Dungeon/Bricks_03.hmsh",
     "name": "Bricks_03 011",
     "position": [
-     10.5,
+     -4.2,
      -0.484,
-     -1.0
+     -13.0
     ],
     "rotation": [
      0.81915,
@@ -227,9 +227,9 @@
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_A.hmsh",
     "name": "SM_hc_WoodLantern_A 012",
     "position": [
-     -3.4,
+     -18.1,
      -0.399,
-     2.9
+     -9.1
     ],
     "rotation": [
      0.0,
@@ -247,9 +247,9 @@
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_A.hmsh",
     "name": "SM_hc_WoodLantern_A 013",
     "position": [
-     7.2,
+     -7.5,
      -0.285,
-     3.2
+     -8.8
     ],
     "rotation": [
      1.0,
@@ -267,9 +267,9 @@
     "mesh": "Models/Dungeon/Props/Candles_03.hmsh",
     "name": "Candles_03 014",
     "position": [
-     5.5,
+     -9.2,
      -0.352,
-     2.25
+     -9.75
     ],
     "rotation": [
      0.73333,
@@ -287,9 +287,9 @@
     "mesh": "Models/Dungeon/Props/Candles_02.hmsh",
     "name": "Candles_02 015",
     "position": [
-     -1.2,
+     -15.9,
      -0.501,
-     1.95
+     -10.05
     ],
     "rotation": [
      -0.1385,
@@ -307,9 +307,9 @@
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_A.hmsh",
     "name": "SM_hc_Grave_A 016",
     "position": [
-     -7.5,
+     -22.2,
      -1.067,
-     8.3
+     -3.7
     ],
     "rotation": [
      0.74314,
@@ -327,9 +327,9 @@
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_B.hmsh",
     "name": "SM_hc_Grave_B 017",
     "position": [
-     -4.9,
+     -19.6,
      -0.945,
-     10.1
+     -1.9
     ],
     "rotation": [
      0.66821,
@@ -347,9 +347,9 @@
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_D.hmsh",
     "name": "SM_hc_Grave_D 018",
     "position": [
-     -6.5,
+     -21.2,
      -1.573,
-     11.7
+     -0.3
     ],
     "rotation": [
      0.76532,
@@ -367,9 +367,9 @@
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_C.hmsh",
     "name": "SM_hc_Grave_C 019",
     "position": [
-     11.3,
+     -3.4,
      -0.234,
-     10.3
+     -1.7
     ],
     "rotation": [
      0.69336,
@@ -387,9 +387,9 @@
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_E.hmsh",
     "name": "SM_hc_Grave_E 020",
     "position": [
-     12.9,
+     -1.8,
      -0.236,
-     8.1
+     -3.9
     ],
     "rotation": [
      0.76368,
@@ -407,9 +407,9 @@
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_B.hmsh",
     "name": "SM_hc_Grave_B 021",
     "position": [
-     12.3,
+     -2.4,
      -0.223,
-     4.3
+     -7.7
     ],
     "rotation": [
      0.66872,
@@ -427,9 +427,9 @@
     "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
     "name": "Vine_01 022",
     "position": [
-     -2.1,
+     -16.8,
      1.831,
-     1.6
+     -10.4
     ],
     "rotation": [
      0.99939,
@@ -447,9 +447,9 @@
     "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
     "name": "Vine_04 023",
     "position": [
-     -2.35,
+     -17.05,
      3.928,
-     1.65
+     -10.35
     ],
     "rotation": [
      0.99939,
@@ -467,9 +467,9 @@
     "mesh": "Models/FalwynPlains/Plants/Vine_02.hmsh",
     "name": "Vine_02 024",
     "position": [
-     -5.5,
+     -20.2,
      1.388,
-     1.7
+     -10.3
     ],
     "rotation": [
      0.99985,
@@ -487,9 +487,9 @@
     "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
     "name": "Vine_05 025",
     "position": [
-     5.4,
+     -9.3,
      3.522,
-     1.9
+     -10.1
     ],
     "rotation": [
      0.99966,
@@ -507,9 +507,9 @@
     "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
     "name": "Vine_01 026",
     "position": [
-     9.5,
+     -5.2,
      1.923,
-     1.9
+     -10.1
     ],
     "rotation": [
      0.99905,
@@ -527,9 +527,9 @@
     "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
     "name": "Vine_04 027",
     "position": [
-     6.2,
+     -8.5,
      4.024,
-     1.9
+     -10.1
     ],
     "rotation": [
      0.99966,
@@ -547,9 +547,9 @@
     "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
     "name": "Bush_01 028",
     "position": [
-     -8.1,
+     -22.8,
      -0.374,
-     2.0
+     -10.0
     ],
     "rotation": [
      0.68603,
@@ -567,9 +567,9 @@
     "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
     "name": "Bush_02 029",
     "position": [
-     11.8,
+     -2.9,
      -0.338,
-     2.6
+     -9.4
     ],
     "rotation": [
      0.74104,
@@ -587,9 +587,9 @@
     "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
     "name": "Bush_01 030",
     "position": [
-     -4.7,
+     -19.4,
      -0.346,
-     -0.9
+     -12.9
     ],
     "rotation": [
      -0.99991,
@@ -607,9 +607,9 @@
     "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
     "name": "Shrub_02 031",
     "position": [
-     8.8,
+     -5.9,
      -0.467,
-     2.3
+     -9.7
     ],
     "rotation": [
      0.09328,
@@ -627,9 +627,9 @@
     "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
     "name": "Shrub_02 032",
     "position": [
-     -4.5,
+     -19.2,
      -0.71,
-     6.7
+     -5.3
     ],
     "rotation": [
      -0.8709,
@@ -647,9 +647,9 @@
     "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
     "name": "Bush_02 033",
     "position": [
-     -9.9,
+     -24.6,
      -0.601,
-     4.1
+     -7.9
     ],
     "rotation": [
      0.07422,
@@ -667,9 +667,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 034",
     "position": [
-     -4.987,
+     -19.687,
      -1.133,
-     9.353
+     -2.647
     ],
     "rotation": [
      -0.68741,
@@ -687,9 +687,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 035",
     "position": [
-     -9.588,
+     -24.288,
      -0.654,
-     1.418
+     -10.582
     ],
     "rotation": [
      -0.85029,
@@ -707,9 +707,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 036",
     "position": [
-     13.769,
+     -0.931,
      -0.502,
-     7.198
+     -4.802
     ],
     "rotation": [
      0.32403,
@@ -727,9 +727,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
     "name": "Grass_02 037",
     "position": [
-     13.891,
+     -0.809,
      -0.386,
-     -1.436
+     -13.436
     ],
     "rotation": [
      0.01607,
@@ -747,9 +747,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 038",
     "position": [
-     12.654,
+     -2.046,
      -0.461,
-     3.096
+     -8.904
     ],
     "rotation": [
      -0.23046,
@@ -767,9 +767,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 039",
     "position": [
-     8.336,
+     -6.364,
      -0.459,
-     6.748
+     -5.252
     ],
     "rotation": [
      -0.89995,
@@ -787,9 +787,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 040",
     "position": [
-     7.788,
+     -6.912,
      -0.601,
-     10.705
+     -1.295
     ],
     "rotation": [
      -0.62234,
@@ -807,9 +807,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 041",
     "position": [
-     11.031,
+     -3.669,
      -0.409,
-     -1.058
+     -13.058
     ],
     "rotation": [
      -0.89656,
@@ -827,9 +827,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 042",
     "position": [
-     12.825,
+     -1.875,
      -0.508,
-     9.759
+     -2.241
     ],
     "rotation": [
      0.6032,
@@ -847,9 +847,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
     "name": "Grass_03 043",
     "position": [
-     -3.118,
+     -17.818,
      -0.528,
-     2.489
+     -9.511
     ],
     "rotation": [
      -0.15908,
@@ -867,9 +867,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 044",
     "position": [
-     -7.867,
+     -22.567,
      -0.626,
-     1.535
+     -10.465
     ],
     "rotation": [
      0.94287,
@@ -887,9 +887,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
     "name": "Grass_02 045",
     "position": [
-     14.174,
+     -0.526,
      -0.467,
-     5.747
+     -6.253
     ],
     "rotation": [
      -0.56139,
@@ -907,9 +907,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 046",
     "position": [
-     -7.381,
+     -22.081,
      -1.392,
-     9.753
+     -2.247
     ],
     "rotation": [
      0.37759,
@@ -927,9 +927,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
     "name": "Grass_03 047",
     "position": [
-     -7.01,
+     -21.71,
      -0.748,
-     5.882
+     -6.118
     ],
     "rotation": [
      0.21449,
@@ -947,9 +947,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
     "name": "Grass_03 048",
     "position": [
-     8.879,
+     -5.821,
      -0.418,
-     4.496
+     -7.504
     ],
     "rotation": [
      0.99935,
@@ -967,9 +967,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
     "name": "Grass_03 049",
     "position": [
-     -5.46,
+     -20.16,
      -0.507,
-     -1.959
+     -13.959
     ],
     "rotation": [
      0.10583,
@@ -987,9 +987,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 050",
     "position": [
-     12.085,
+     -2.615,
      -0.391,
-     -2.489
+     -14.489
     ],
     "rotation": [
      -0.98995,
@@ -1007,9 +1007,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
     "name": "Grass_03 051",
     "position": [
-     11.461,
+     -3.239,
      -0.387,
-     5.497
+     -6.503
     ],
     "rotation": [
      0.84864,
@@ -1027,9 +1027,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 052",
     "position": [
-     13.166,
+     -1.534,
      -0.424,
-     1.406
+     -10.594
     ],
     "rotation": [
      0.94622,
@@ -1047,9 +1047,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
     "name": "Grass_02 053",
     "position": [
-     -2.329,
+     -17.029,
      -0.541,
-     1.54
+     -10.46
     ],
     "rotation": [
      -0.46438,
@@ -1067,9 +1067,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
     "name": "Grass_03 054",
     "position": [
-     -7.478,
+     -22.178,
      -0.55,
-     -1.374
+     -13.374
     ],
     "rotation": [
      -0.98727,
@@ -1087,9 +1087,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
     "name": "Grass_02 055",
     "position": [
-     -8.304,
+     -23.004,
      -0.481,
-     -1.681
+     -13.681
     ],
     "rotation": [
      -0.93533,
@@ -1107,9 +1107,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
     "name": "Grass_02 056",
     "position": [
-     -8.3,
+     -23.0,
      -0.626,
-     1.612
+     -10.388
     ],
     "rotation": [
      -0.90975,
@@ -1127,9 +1127,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 057",
     "position": [
-     7.176,
+     -7.524,
      -0.438,
-     5.453
+     -6.547
     ],
     "rotation": [
      0.60807,
@@ -1147,9 +1147,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 058",
     "position": [
-     9.236,
+     -5.464,
      -0.445,
-     1.266
+     -10.734
     ],
     "rotation": [
      0.99377,
@@ -1167,9 +1167,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
     "name": "Grass_02 059",
     "position": [
-     10.271,
+     -4.429,
      -0.365,
-     5.024
+     -6.976
     ],
     "rotation": [
      0.99485,
@@ -1187,9 +1187,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
     "name": "Grass_02 060",
     "position": [
-     12.409,
+     -2.291,
      -0.429,
-     4.814
+     -7.186
     ],
     "rotation": [
      -0.90686,
@@ -1207,9 +1207,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
     "name": "Grass_02 061",
     "position": [
-     -2.332,
+     -17.032,
      -0.456,
-     -2.169
+     -14.169
     ],
     "rotation": [
      -0.94767,
@@ -1227,9 +1227,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
     "name": "Grass_03 062",
     "position": [
-     -5.484,
+     -20.184,
      -0.444,
-     -0.394
+     -12.394
     ],
     "rotation": [
      0.73102,
@@ -1247,9 +1247,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
     "name": "Grass_03 063",
     "position": [
-     -5.804,
+     -20.504,
      -0.559,
-     1.979
+     -10.021
     ],
     "rotation": [
      -0.99613,
@@ -1267,9 +1267,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 064",
     "position": [
-     -3.608,
+     -18.308,
      -0.517,
-     -0.037
+     -12.037
     ],
     "rotation": [
      0.85865,
@@ -1287,9 +1287,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 065",
     "position": [
-     -2.726,
+     -17.426,
      -0.585,
-     4.025
+     -7.975
     ],
     "rotation": [
      0.98772,
@@ -1307,9 +1307,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
     "name": "Grass_03 066",
     "position": [
-     10.665,
+     -4.035,
      -0.278,
-     -2.086
+     -14.086
     ],
     "rotation": [
      -0.76345,
@@ -1327,9 +1327,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static 067",
     "position": [
-     -9.661,
+     -24.361,
      -0.557,
-     -2.102
+     -14.102
     ],
     "rotation": [
      -0.99684,
@@ -1349,9 +1349,9 @@
     "type": "omni",
     "color": "ffff9439",
     "position": [
-     -2.409,
+     -17.109,
      2.205,
-     2.902
+     -9.098
     ],
     "intensity": 2.0,
     "range": 9,
@@ -1362,9 +1362,9 @@
     "type": "omni",
     "color": "ffff9439",
     "position": [
-     6.2090000000000005,
+     -8.491,
      2.32,
-     3.1980000000000004
+     -8.802
     ],
     "intensity": 2.0,
     "range": 9,
@@ -1375,9 +1375,9 @@
     "type": "omni",
     "color": "ffff9439",
     "position": [
-     5.5,
+     -9.2,
      0.363,
-     2.25
+     -9.75
     ],
     "intensity": 1.2,
     "range": 4.2,
@@ -1388,9 +1388,9 @@
     "type": "omni",
     "color": "ffff9439",
     "position": [
-     -1.1999999999999997,
+     -15.9,
      0.214,
-     1.95
+     -10.05
     ],
     "intensity": 1.2,
     "range": 4.2,
@@ -1407,9 +1407,9 @@
    "name": "Abbey Pilgrim Gate",
    "category": "Abbey",
    "position": [
-    57.3,
+    72.0,
     3.9,
-    484.0
+    496.0
    ],
    "yaw": 0
   }

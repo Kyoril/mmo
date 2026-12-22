@@ -8,9 +8,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi",
     "name": "Abbey Cliffs Gate 001",
     "position": [
-     36.373,
+     58.373,
      -8.145,
-     0.483
+     -19.517
     ],
     "rotation": [
      -0.9795,
@@ -29,9 +29,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 002",
     "position": [
-     41.314,
+     63.314,
      -6.961,
-     -2.267
+     -22.267
     ],
     "rotation": [
      0.85159,
@@ -50,9 +50,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi",
     "name": "Abbey Cliffs Gate 003",
     "position": [
-     30.684,
+     52.684,
      -13.835,
-     2.363
+     -17.637
     ],
     "rotation": [
      0.57463,
@@ -71,9 +71,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi",
     "name": "Abbey Cliffs Gate 004",
     "position": [
-     25.478,
+     47.478,
      -7.905,
-     4.868
+     -15.132
     ],
     "rotation": [
      0.23295,
@@ -92,9 +92,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 005",
     "position": [
-     -16.463,
+     5.537,
      -11.627,
-     2.461
+     -17.539
     ],
     "rotation": [
      -0.99935,
@@ -113,9 +113,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi",
     "name": "Abbey Cliffs Gate 006",
     "position": [
-     -17.003,
+     4.997,
      -12.706,
-     -3.962
+     -23.962
     ],
     "rotation": [
      -0.99712,
@@ -134,9 +134,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_08.hmi",
     "name": "Abbey Cliffs Gate 007",
     "position": [
-     -15.851,
+     6.149,
      -2.744,
-     -4.049
+     -24.049
     ],
     "rotation": [
      0.79546,
@@ -155,9 +155,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi",
     "name": "Abbey Cliffs Gate 008",
     "position": [
-     -17.557,
+     4.443,
      -9.89,
-     -10.496
+     -30.496
     ],
     "rotation": [
      0.08299,
@@ -176,9 +176,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi",
     "name": "Abbey Cliffs Gate 009",
     "position": [
-     -20.794,
+     1.206,
      -9.416,
-     -17.661
+     -37.661
     ],
     "rotation": [
      -0.15529,
@@ -197,9 +197,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi",
     "name": "Abbey Cliffs Gate 010",
     "position": [
-     16.712,
+     38.712,
      0.935,
-     2.691
+     -17.309
     ],
     "rotation": [
      0.45281,
@@ -218,9 +218,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
     "name": "Abbey Cliffs Gate 011",
     "position": [
-     21.01,
+     43.01,
      -3.187,
-     -1.156
+     -21.156
     ],
     "rotation": [
      -0.58125,
@@ -239,9 +239,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi",
     "name": "Abbey Cliffs Gate 012",
     "position": [
-     -7.497,
+     14.503,
      -0.446,
-     1.494
+     -18.506
     ],
     "rotation": [
      -0.99205,
@@ -260,9 +260,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi",
     "name": "Abbey Cliffs Gate 013",
     "position": [
-     -13.381,
+     8.619,
      -4.124,
-     -2.819
+     -22.819
     ],
     "rotation": [
      0.97223,
@@ -281,9 +281,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
     "name": "Abbey Cliffs Gate 014",
     "position": [
-     -15.108,
+     6.892,
      -9.998,
-     -9.147
+     -29.147
     ],
     "rotation": [
      0.75484,
@@ -302,9 +302,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
     "name": "Abbey Cliffs Gate 015",
     "position": [
-     -12.901,
+     9.099,
      -3.685,
-     -15.058
+     -35.058
     ],
     "rotation": [
      0.77306,
@@ -323,9 +323,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_08.hmi",
     "name": "Abbey Cliffs Gate 016",
     "position": [
-     -11.615,
+     10.385,
      7.087,
-     -14.873
+     -34.873
     ],
     "rotation": [
      -0.91067,
@@ -344,9 +344,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
     "name": "Abbey Cliffs Gate 017",
     "position": [
-     -12.921,
+     9.079,
      -0.843,
-     -20.95
+     -40.95
     ],
     "rotation": [
      0.97681,
@@ -365,9 +365,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
     "name": "Abbey Cliffs Gate 018",
     "position": [
-     13.387,
+     35.387,
      6.679,
-     -0.273
+     -20.273
     ],
     "rotation": [
      0.90187,
@@ -386,9 +386,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi",
     "name": "Abbey Cliffs Gate 019",
     "position": [
-     7.487,
+     29.487,
      10.496,
-     1.367
+     -18.633
     ],
     "rotation": [
      -0.99777,
@@ -407,9 +407,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
     "name": "Abbey Cliffs Gate 020",
     "position": [
-     1.791,
+     23.791,
      4.009,
-     1.756
+     -18.244
     ],
     "rotation": [
      0.19484,
@@ -428,9 +428,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi",
     "name": "Abbey Cliffs Gate 021",
     "position": [
-     -3.201,
+     18.799,
      7.059,
-     -0.967
+     -20.967
     ],
     "rotation": [
      -0.8806,
@@ -449,9 +449,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
     "name": "Abbey Cliffs Gate 022",
     "position": [
-     -10.156,
+     11.844,
      0.69,
-     -3.472
+     -23.472
     ],
     "rotation": [
      0.38622,
@@ -470,9 +470,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
     "name": "Abbey Cliffs Gate 023",
     "position": [
-     -10.092,
+     11.908,
      4.892,
-     -9.45
+     -29.45
     ],
     "rotation": [
      0.81681,
@@ -491,9 +491,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
     "name": "Abbey Cliffs Gate 024",
     "position": [
-     -10.588,
+     11.412,
      3.887,
-     -15.162
+     -35.162
     ],
     "rotation": [
      0.79248,
@@ -512,9 +512,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_08.hmi",
     "name": "Abbey Cliffs Gate 025",
     "position": [
-     -9.537,
+     12.463,
      15.243,
-     -14.873
+     -34.873
     ],
     "rotation": [
      -0.61467,
@@ -533,9 +533,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi",
     "name": "Abbey Cliffs Gate 026",
     "position": [
-     -7.103,
+     14.897,
      5.922,
-     -20.048
+     -40.048
     ],
     "rotation": [
      0.92456,
@@ -550,13 +550,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 027",
     "position": [
-     -5.5,
+     16.5,
      18.72,
-     -6.0
+     -26.0
     ],
     "rotation": [
      -0.29022,
@@ -571,13 +571,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 028",
     "position": [
-     -29.5,
+     -7.5,
      -7.97,
-     -19.0
+     -39.0
     ],
     "rotation": [
      0.99413,
@@ -592,13 +592,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 029",
     "position": [
-     -10.5,
+     11.5,
      11.598,
-     -6.0
+     -26.0
     ],
     "rotation": [
      -0.64979,
@@ -613,13 +613,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 030",
     "position": [
-     20.0,
+     42.0,
      -5.819,
-     5.0
+     -15.0
     ],
     "rotation": [
      -0.9985,
@@ -634,13 +634,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 031",
     "position": [
-     -0.5,
+     21.5,
      16.196,
-     -2.5
+     -22.5
     ],
     "rotation": [
      -0.06373,
@@ -655,13 +655,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 032",
     "position": [
-     29.0,
+     51.0,
      4.415,
-     -1.0
+     -21.0
     ],
     "rotation": [
      -0.74851,
@@ -676,13 +676,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 033",
     "position": [
-     -13.0,
+     9.0,
      -3.6,
-     4.5
+     -15.5
     ],
     "rotation": [
      -0.9989,
@@ -697,13 +697,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 034",
     "position": [
-     -5.5,
+     16.5,
      16.681,
-     -20.0
+     -40.0
     ],
     "rotation": [
      -0.85644,
@@ -718,13 +718,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 035",
     "position": [
-     -23.5,
+     -1.5,
      -1.915,
-     -22.0
+     -42.0
     ],
     "rotation": [
      -0.98039,
@@ -743,9 +743,9 @@
     "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi",
     "name": "Abbey Cliffs Gate 036",
     "position": [
-     -1.0,
+     21.0,
      1.767,
-     6.5
+     -13.5
     ],
     "rotation": [
      0.73416,
@@ -760,13 +760,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 037",
     "position": [
-     5.5,
+     27.5,
      -7.626,
-     7.5
+     -12.5
     ],
     "rotation": [
      -0.59232,
@@ -781,13 +781,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 038",
     "position": [
-     -29.0,
+     -7.0,
      -7.686,
-     -19.0
+     -39.0
     ],
     "rotation": [
      -0.9537,
@@ -802,13 +802,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 039",
     "position": [
-     -5.5,
+     16.5,
      18.916,
-     -6.0
+     -26.0
     ],
     "rotation": [
      -0.419,
@@ -823,13 +823,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 040",
     "position": [
-     20.0,
+     42.0,
      -5.102,
-     5.0
+     -15.0
     ],
     "rotation": [
      0.95976,
@@ -844,13 +844,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 041",
     "position": [
-     -10.5,
+     11.5,
      12.99,
-     -6.0
+     -26.0
     ],
     "rotation": [
      0.9977,
@@ -865,13 +865,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 042",
     "position": [
-     0.5,
+     22.5,
      16.637,
-     -2.0
+     -22.0
     ],
     "rotation": [
      -0.38984,
@@ -886,13 +886,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 043",
     "position": [
-     -5.0,
+     17.0,
      16.924,
-     -18.5
+     -38.5
     ],
     "rotation": [
      0.33198,
@@ -907,13 +907,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 044",
     "position": [
-     -13.0,
+     9.0,
      -3.574,
-     4.5
+     -15.5
     ],
     "rotation": [
      -0.5278,
@@ -928,13 +928,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 045",
     "position": [
-     -26.0,
+     -4.0,
      -6.424,
-     -19.0
+     -39.0
     ],
     "rotation": [
      -0.92979,
@@ -949,13 +949,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 046",
     "position": [
-     -6.0,
+     16.0,
      14.368,
-     -3.0
+     -23.0
     ],
     "rotation": [
      -0.46305,
@@ -970,13 +970,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 047",
     "position": [
-     -6.5,
+     15.5,
      16.245,
-     -15.5
+     -35.5
     ],
     "rotation": [
      0.62124,
@@ -991,13 +991,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 048",
     "position": [
-     -14.5,
+     7.5,
      -7.612,
-     8.5
+     -11.5
     ],
     "rotation": [
      0.33499,
@@ -1012,13 +1012,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 049",
     "position": [
-     -9.0,
+     13.0,
      14.749,
-     -8.5
+     -28.5
     ],
     "rotation": [
      0.25248,
@@ -1033,13 +1033,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 050",
     "position": [
-     -31.0,
+     -9.0,
      -9.524,
-     -17.0
+     -37.0
     ],
     "rotation": [
      0.31789,
@@ -1054,13 +1054,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 051",
     "position": [
-     -3.0,
+     19.0,
      5.739,
-     3.5
+     -16.5
     ],
     "rotation": [
      -0.96727,
@@ -1075,13 +1075,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 052",
     "position": [
-     3.0,
+     25.0,
      -3.517,
-     6.5
+     -13.5
     ],
     "rotation": [
      0.99051,
@@ -1096,13 +1096,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 053",
     "position": [
-     -6.0,
+     16.0,
      13.347,
-     -3.0
+     -23.0
     ],
     "rotation": [
      -0.33405,
@@ -1117,13 +1117,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 054",
     "position": [
-     -6.5,
+     15.5,
      17.622,
-     -15.5
+     -35.5
     ],
     "rotation": [
      0.69222,
@@ -1138,13 +1138,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 055",
     "position": [
-     -26.0,
+     -4.0,
      -5.494,
-     -19.0
+     -39.0
     ],
     "rotation": [
      -0.99627,
@@ -1159,13 +1159,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 056",
     "position": [
-     -9.0,
+     13.0,
      12.239,
-     -8.5
+     -28.5
     ],
     "rotation": [
      0.71246,
@@ -1180,13 +1180,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 057",
     "position": [
-     -7.5,
+     14.5,
      -2.278,
-     7.0
+     -13.0
     ],
     "rotation": [
      0.969,
@@ -1201,13 +1201,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 058",
     "position": [
-     6.0,
+     28.0,
      -8.193,
-     7.5
+     -12.5
     ],
     "rotation": [
      -0.67767,
@@ -1222,13 +1222,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 059",
     "position": [
-     -3.0,
+     19.0,
      18.589,
-     -5.5
+     -25.5
     ],
     "rotation": [
      -0.41383,
@@ -1243,13 +1243,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 060",
     "position": [
-     -5.0,
+     17.0,
      -2.415,
-     7.0
+     -13.0
     ],
     "rotation": [
      -0.5401,
@@ -1264,13 +1264,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 061",
     "position": [
-     -10.0,
+     12.0,
      -4.426,
-     7.0
+     -13.0
     ],
     "rotation": [
      -0.20652,
@@ -1285,13 +1285,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 062",
     "position": [
-     -10.0,
+     12.0,
      -4.04,
-     7.0
+     -13.0
     ],
     "rotation": [
      -0.11018,
@@ -1306,13 +1306,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 063",
     "position": [
-     18.5,
+     40.5,
      -7.458,
-     7.5
+     -12.5
     ],
     "rotation": [
      -0.94575,
@@ -1327,13 +1327,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 064",
     "position": [
-     7.0,
+     29.0,
      3.434,
-     5.0
+     -15.0
     ],
     "rotation": [
      0.98979,
@@ -1348,13 +1348,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 065",
     "position": [
-     -0.5,
+     21.5,
      -0.754,
-     5.0
+     -15.0
     ],
     "rotation": [
      0.64947,
@@ -1369,13 +1369,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 066",
     "position": [
-     7.0,
+     29.0,
      1.828,
-     5.0
+     -15.0
     ],
     "rotation": [
      -0.92426,
@@ -1390,13 +1390,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 067",
     "position": [
-     -32.114,
+     -10.114,
      -10.421,
-     -13.817
+     -33.817
     ],
     "rotation": [
      -0.84251,
@@ -1411,13 +1411,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 068",
     "position": [
-     -27.512,
+     -5.512,
      -5.695,
-     -21.609
+     -41.609
     ],
     "rotation": [
      -0.8707,
@@ -1432,13 +1432,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 069",
     "position": [
-     -22.001,
+     -0.001,
      -10.054,
-     -8.527
+     -28.527
     ],
     "rotation": [
      -0.95276,
@@ -1453,13 +1453,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 070",
     "position": [
-     -26.764,
+     -4.764,
      -8.673,
-     -16.441
+     -36.441
     ],
     "rotation": [
      -0.71505,
@@ -1474,13 +1474,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 071",
     "position": [
-     -24.001,
+     -2.001,
      -10.258,
-     -5.47
+     -25.47
     ],
     "rotation": [
      0.99946,
@@ -1495,13 +1495,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 072",
     "position": [
-     -33.65,
+     -11.65,
      -10.719,
-     -16.357
+     -36.357
     ],
     "rotation": [
      -0.99896,
@@ -1516,13 +1516,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 073",
     "position": [
-     -32.019,
+     -10.019,
      -9.076,
-     -20.637
+     -40.637
     ],
     "rotation": [
      -0.61519,
@@ -1537,13 +1537,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 074",
     "position": [
-     -21.001,
+     0.999,
      -7.402,
-     3.523
+     -16.477
     ],
     "rotation": [
      -0.99051,
@@ -1558,13 +1558,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 075",
     "position": [
-     -21.548,
+     0.452,
      -0.439,
-     -21.713
+     -41.713
     ],
     "rotation": [
      0.59493,
@@ -1579,13 +1579,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 076",
     "position": [
-     -23.04,
+     -1.04,
      -9.685,
-     -2.804
+     -22.804
     ],
     "rotation": [
      0.35472,
@@ -1600,13 +1600,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 077",
     "position": [
-     -24.248,
+     -2.248,
      -9.554,
-     -11.932
+     -31.932
     ],
     "rotation": [
      -0.99461,
@@ -1621,13 +1621,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 078",
     "position": [
-     -23.063,
+     -1.063,
      -9.546,
-     -0.256
+     -20.256
     ],
     "rotation": [
      0.99553,
@@ -1642,13 +1642,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 079",
     "position": [
-     -25.738,
+     -3.738,
      -9.241,
-     -13.926
+     -33.926
     ],
     "rotation": [
      -0.41434,
@@ -1663,13 +1663,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 080",
     "position": [
-     -28.062,
+     -6.062,
      -6.038,
-     -20.242
+     -40.242
     ],
     "rotation": [
      0.9773,
@@ -1684,13 +1684,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 081",
     "position": [
-     -26.06,
+     -4.06,
      -4.615,
-     -20.737
+     -40.737
     ],
     "rotation": [
      0.15914,
@@ -1705,13 +1705,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L3.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 082",
     "position": [
-     -29.201,
+     -7.201,
      -10.019,
-     -14.401
+     -34.401
     ],
     "rotation": [
      -0.74774,
@@ -1726,13 +1726,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 083",
     "position": [
-     -22.69,
+     -0.69,
      -9.6,
-     -10.892
+     -30.892
     ],
     "rotation": [
      -0.17316,
@@ -1747,13 +1747,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_01.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_01_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_01.hmi",
     "name": "Abbey Cliffs Gate 084",
     "position": [
-     -21.019,
+     0.981,
      -7.82,
-     1.638
+     -18.362
     ],
     "rotation": [
      0.99866,
@@ -1768,13 +1768,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 085",
     "position": [
-     -30.502,
+     -8.502,
      -7.754,
-     -22.041
+     -42.041
     ],
     "rotation": [
      0.88527,
@@ -1789,13 +1789,13 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L2.hmsh",
     "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi",
     "name": "Abbey Cliffs Gate 086",
     "position": [
-     -33.57,
+     -11.57,
      -10.172,
-     -18.255
+     -38.255
     ],
     "rotation": [
      0.31767,
@@ -1810,12 +1810,12 @@
     ]
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -2.833,
+     19.167,
      -9.384,
-     12.934
+     -7.066
     ],
     "rotation": [
      0.98258,
@@ -1831,12 +1831,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     37.191,
+     59.191,
      -7.643,
-     7.322
+     -12.678
     ],
     "rotation": [
      0.75285,
@@ -1852,12 +1852,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     -27.811,
+     -5.811,
      -9.718,
-     -12.954
+     -32.954
     ],
     "rotation": [
      -0.88517,
@@ -1873,12 +1873,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L2.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -0.905,
+     21.095,
      -9.285,
-     12.206
+     -7.794
     ],
     "rotation": [
      -0.42265,
@@ -1894,12 +1894,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -7.985,
+     14.015,
      20.523,
-     -6.694
+     -26.694
     ],
     "rotation": [
      0.26684,
@@ -1915,12 +1915,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     -9.82,
+     12.18,
      18.748,
-     -6.697
+     -26.697
     ],
     "rotation": [
      0.31068,
@@ -1936,12 +1936,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     10.297,
+     32.297,
      -9.581,
-     12.928
+     -7.072
     ],
     "rotation": [
      -0.99399,
@@ -1957,12 +1957,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     -37.01,
+     -15.01,
      -10.313,
-     -21.955
+     -41.955
     ],
     "rotation": [
      0.28326,
@@ -1978,12 +1978,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     4.112,
+     26.112,
      -9.96,
-     13.8
+     -6.2
     ],
     "rotation": [
      -0.12526,
@@ -1999,12 +1999,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     4.825,
+     26.825,
      21.295,
-     -2.319
+     -22.319
     ],
     "rotation": [
      0.68099,
@@ -2020,12 +2020,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -29.543,
+     -7.543,
      -10.151,
-     -12.72
+     -32.72
     ],
     "rotation": [
      0.61622,
@@ -2041,12 +2041,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -34.39,
+     -12.39,
      -9.728,
-     -19.895
+     -39.895
     ],
     "rotation": [
      0.87274,
@@ -2062,12 +2062,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     23.446,
+     45.446,
      -9.608,
-     11.52
+     -8.48
     ],
     "rotation": [
      -0.76368,
@@ -2083,12 +2083,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     2.139,
+     24.139,
      -9.771,
-     13.204
+     -6.796
     ],
     "rotation": [
      -0.51934,
@@ -2104,12 +2104,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     13.218,
+     35.218,
      18.299,
-     -18.003
+     -38.003
     ],
     "rotation": [
      -0.9222,
@@ -2125,12 +2125,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     32.219,
+     54.219,
      8.124,
-     -6.899
+     -26.899
     ],
     "rotation": [
      -0.98292,
@@ -2146,12 +2146,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     9.973,
+     31.973,
      -9.047,
-     11.087
+     -8.913
     ],
     "rotation": [
      -0.98664,
@@ -2167,12 +2167,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     8.767,
+     30.767,
      -9.709,
-     12.816
+     -7.184
     ],
     "rotation": [
      0.75599,
@@ -2188,12 +2188,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -7.329,
+     14.671,
      -9.923,
-     16.581
+     -3.419
     ],
     "rotation": [
      0.53509,
@@ -2209,12 +2209,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     9.616,
+     31.616,
      -9.661,
-     13.279
+     -6.721
     ],
     "rotation": [
      0.11014,
@@ -2230,12 +2230,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     24.904,
+     46.904,
      -9.552,
-     12.041
+     -7.959
     ],
     "rotation": [
      -0.14448,
@@ -2251,12 +2251,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L1.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     -12.504,
+     9.496,
      -8.164,
-     12.021
+     -7.979
     ],
     "rotation": [
      -0.07653,
@@ -2272,12 +2272,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     -34.91,
+     -12.91,
      -9.789,
-     -20.411
+     -40.411
     ],
     "rotation": [
      -0.99104,
@@ -2293,12 +2293,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     -8.042,
+     13.958,
      20.804,
-     -11.002
+     -31.002
     ],
     "rotation": [
      0.23402,
@@ -2314,12 +2314,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     26.816,
+     48.816,
      10.789,
-     -9.897
+     -29.897
     ],
     "rotation": [
      0.92929,
@@ -2335,12 +2335,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     21.294,
+     43.294,
      -9.681,
-     13.894
+     -6.106
     ],
     "rotation": [
      0.02717,
@@ -2356,12 +2356,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     21.098,
+     43.098,
      -9.75,
-     15.571
+     -4.429
     ],
     "rotation": [
      0.62563,
@@ -2377,12 +2377,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     1.14,
+     23.14,
      -9.588,
-     12.323
+     -7.677
     ],
     "rotation": [
      -0.94583,
@@ -2398,12 +2398,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     16.445,
+     38.445,
      -9.82,
-     18.162
+     -1.838
     ],
     "rotation": [
      -0.46354,
@@ -2419,12 +2419,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     -10.023,
+     11.977,
      17.733,
-     -9.91
+     -29.91
     ],
     "rotation": [
      0.98468,
@@ -2440,12 +2440,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     28.586,
+     50.586,
      8.739,
-     -2.334
+     -22.334
     ],
     "rotation": [
      0.42334,
@@ -2461,12 +2461,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     37.444,
+     59.444,
      -8.114,
-     8.766
+     -11.234
     ],
     "rotation": [
      0.49774,
@@ -2482,12 +2482,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -9.315,
+     12.685,
      -9.933,
-     17.045
+     -2.955
     ],
     "rotation": [
      0.88094,
@@ -2503,12 +2503,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     27.516,
+     49.516,
      10.512,
-     -9.873
+     -29.873
     ],
     "rotation": [
      0.9926,
@@ -2524,12 +2524,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L2.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -8.986,
+     13.014,
      -9.699,
-     14.686
+     -5.314
     ],
     "rotation": [
      -0.17926,
@@ -2545,12 +2545,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     24.019,
+     46.019,
      -9.644,
-     11.15
+     -8.85
     ],
     "rotation": [
      0.00779,
@@ -2566,12 +2566,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     3.545,
+     25.545,
      -9.734,
-     11.843
+     -8.157
     ],
     "rotation": [
      0.49405,
@@ -2587,12 +2587,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L2.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -7.764,
+     14.236,
      20.495,
-     -13.584
+     -33.584
     ],
     "rotation": [
      0.96536,
@@ -2608,12 +2608,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     12.586,
+     34.586,
      19.339,
-     -4.329
+     -24.329
     ],
     "rotation": [
      0.36706,
@@ -2629,12 +2629,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     14.22,
+     36.22,
      17.862,
-     -17.89
+     -37.89
     ],
     "rotation": [
      -0.76687,
@@ -2650,12 +2650,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     21.729,
+     43.729,
      -9.664,
-     13.65
+     -6.35
     ],
     "rotation": [
      0.03755,
@@ -2671,12 +2671,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     12.935,
+     34.935,
      18.397,
-     -17.512
+     -37.512
     ],
     "rotation": [
      -0.99953,
@@ -2692,12 +2692,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L1.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     10.986,
+     32.986,
      -8.655,
-     11.03
+     -8.97
     ],
     "rotation": [
      0.08027,
@@ -2713,12 +2713,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     2.532,
+     24.532,
      20.886,
-     -2.71
+     -22.71
     ],
     "rotation": [
      0.97789,
@@ -2734,12 +2734,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     23.786,
+     45.786,
      -9.587,
-     11.762
+     -8.238
     ],
     "rotation": [
      0.7515,
@@ -2755,12 +2755,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L3.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     21.64,
+     43.64,
      10.978,
-     -4.77
+     -24.77
     ],
     "rotation": [
      0.12354,
@@ -2776,12 +2776,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     25.916,
+     47.916,
      11.202,
-     -10.149
+     -30.149
     ],
     "rotation": [
      0.99914,
@@ -2797,12 +2797,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     7.994,
+     29.994,
      -9.619,
-     11.064
+     -8.936
     ],
     "rotation": [
      0.58681,
@@ -2818,12 +2818,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L2.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     27.478,
+     49.478,
      -9.289,
-     11.655
+     -8.345
     ],
     "rotation": [
      -0.90426,
@@ -2839,12 +2839,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_02.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L2.hmsh",
     "name": "SM_RockLarge_02",
     "position": [
-     -16.594,
+     5.406,
      -7.818,
-     10.79
+     -9.21
     ],
     "rotation": [
      -0.19093,
@@ -2860,12 +2860,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     29.012,
+     51.012,
      -9.32,
-     11.749
+     -8.251
     ],
     "rotation": [
      0.96798,
@@ -2881,12 +2881,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -0.445,
+     21.555,
      -9.289,
-     11.939
+     -8.061
     ],
     "rotation": [
      -0.21971,
@@ -2902,12 +2902,12 @@
     "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
    },
    {
-    "mesh": "Models/Dreamscape/Stones/SM_RockLarge_01.hmsh",
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L2.hmsh",
     "name": "SM_RockLarge_01",
     "position": [
-     -8.231,
+     13.769,
      20.542,
-     -12.115
+     -32.115
     ],
     "rotation": [
      -0.66134,
@@ -2926,9 +2926,9 @@
     "mesh": "Models/FalwynPlains/Trees/Tree_Bush_01.hmsh",
     "name": "Tree_Bush_01",
     "position": [
-     41.0,
+     63.0,
      2.711,
-     -2.5
+     -22.5
     ],
     "rotation": [
      0.99994,
@@ -2946,9 +2946,9 @@
     "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
     "name": "Bush_02",
     "position": [
-     -12.5,
+     9.5,
      17.008,
-     -15.0
+     -35.0
     ],
     "rotation": [
      0.29193,
@@ -2966,9 +2966,9 @@
     "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
     "name": "Bush_02",
     "position": [
-     -6.0,
+     16.0,
      18.607,
-     -21.0
+     -41.0
     ],
     "rotation": [
      0.07126,
@@ -2986,9 +2986,9 @@
     "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
     "name": "Shrub_02",
     "position": [
-     -7.0,
+     15.0,
      20.505,
-     -6.0
+     -26.0
     ],
     "rotation": [
      0.6109,
@@ -3006,9 +3006,9 @@
     "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
     "name": "Shrub_02",
     "position": [
-     -4.5,
+     17.5,
      20.774,
-     -5.0
+     -25.0
     ],
     "rotation": [
      -0.87945,
@@ -3026,9 +3026,9 @@
     "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
     "name": "Shrub_02",
     "position": [
-     33.5,
+     55.5,
      -2.489,
-     6.5
+     -13.5
     ],
     "rotation": [
      -0.84017,
@@ -3046,9 +3046,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static",
     "position": [
-     -1.5,
+     20.5,
      20.816,
-     -4.0
+     -24.0
     ],
     "rotation": [
      0.10694,
@@ -3066,9 +3066,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static",
     "position": [
-     -2.5,
+     19.5,
      20.79,
-     -4.0
+     -24.0
     ],
     "rotation": [
      -0.68781,
@@ -3086,9 +3086,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static",
     "position": [
-     -14.5,
+     7.5,
      7.573,
-     1.5
+     -18.5
     ],
     "rotation": [
      -0.98877,
@@ -3106,9 +3106,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static",
     "position": [
-     -4.0,
+     18.0,
      20.786,
-     -4.0
+     -24.0
     ],
     "rotation": [
      0.92296,
@@ -3126,9 +3126,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static",
     "position": [
-     32.5,
+     54.5,
      -2.758,
-     6.5
+     -13.5
     ],
     "rotation": [
      -0.9859,
@@ -3146,9 +3146,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static",
     "position": [
-     -4.5,
+     17.5,
      18.71,
-     -21.5
+     -41.5
     ],
     "rotation": [
      0.79946,
@@ -3166,9 +3166,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static",
     "position": [
-     20.5,
+     42.5,
      14.085,
-     0.0
+     -20.0
     ],
     "rotation": [
      -0.77066,
@@ -3186,9 +3186,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static",
     "position": [
-     -32.0,
+     -10.0,
      -7.624,
-     -15.5
+     -35.5
     ],
     "rotation": [
      0.85168,
@@ -3206,9 +3206,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static",
     "position": [
-     32.0,
+     54.0,
      6.433,
-     -0.5
+     -20.5
     ],
     "rotation": [
      0.68119,
@@ -3226,9 +3226,9 @@
     "mesh": "Models/FalwynPlains/Plants/Grass_01_Static.hmsh",
     "name": "Grass_01_Static",
     "position": [
-     -6.5,
+     15.5,
      19.023,
-     -19.0
+     -39.0
     ],
     "rotation": [
      -0.9785,
@@ -3246,9 +3246,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
     "name": "SM_Vines_Bent_01",
     "position": [
-     -13.21,
+     8.79,
      14.33,
-     -0.364
+     -20.364
     ],
     "rotation": [
      0.28424,
@@ -3266,9 +3266,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
     "name": "SM_Vines_Bent_01",
     "position": [
-     33.114,
+     55.114,
      6.364,
-     3.723
+     -16.277
     ],
     "rotation": [
      0.85312,
@@ -3286,9 +3286,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
     "name": "SM_Vines_Bent_01",
     "position": [
-     -20.205,
+     1.795,
      -0.755,
-     6.142
+     -13.858
     ],
     "rotation": [
      0.29852,
@@ -3306,9 +3306,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     -22.746,
+     -0.746,
      -3.939,
-     -5.046
+     -25.046
     ],
     "rotation": [
      0.09203,
@@ -3326,9 +3326,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     40.069,
+     62.069,
      0.602,
-     0.74
+     -19.26
     ],
     "rotation": [
      0.79905,
@@ -3346,9 +3346,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     -15.249,
+     6.751,
      13.459,
-     -9.523
+     -29.523
     ],
     "rotation": [
      0.04519,
@@ -3366,9 +3366,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     29.578,
+     51.578,
      -2.432,
-     7.737
+     -12.263
     ],
     "rotation": [
      0.81033,
@@ -3386,9 +3386,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
     "name": "SM_Vines_Bent_01",
     "position": [
-     19.577,
+     41.577,
      12.784,
-     3.238
+     -16.762
     ],
     "rotation": [
      0.80879,
@@ -3406,9 +3406,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
     "name": "SM_Vines_Bent_01",
     "position": [
-     -0.981,
+     21.019,
      8.195,
-     7.249
+     -12.751
     ],
     "rotation": [
      0.73397,
@@ -3426,9 +3426,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
     "name": "SM_Vines_Bent_01",
     "position": [
-     -21.693,
+     0.307,
      -0.066,
-     -12.342
+     -32.342
     ],
     "rotation": [
      0.33619,
@@ -3446,9 +3446,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
     "name": "SM_Vines_Bent_01",
     "position": [
-     8.015,
+     30.015,
      19.341,
-     3.25
+     -16.75
     ],
     "rotation": [
      0.7286,
@@ -3466,9 +3466,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
     "name": "SM_Vines_Wide_01",
     "position": [
-     12.019,
+     34.019,
      12.509,
-     5.749
+     -14.251
     ],
     "rotation": [
      0.73297,
@@ -3486,9 +3486,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     -9.242,
+     12.758,
      19.326,
-     -21.063
+     -41.063
     ],
     "rotation": [
      0.12686,
@@ -3506,9 +3506,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     -17.75,
+     4.25,
      7.664,
-     -6.487
+     -26.487
     ],
     "rotation": [
      0.02598,
@@ -3526,9 +3526,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
     "name": "SM_Vines_Tall_01",
     "position": [
-     -12.75,
+     9.25,
      19.471,
-     -7.503
+     -27.503
     ],
     "rotation": [
      0.00542,
@@ -3546,9 +3546,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     -18.75,
+     3.25,
      5.121,
-     0.503
+     -19.497
     ],
     "rotation": [
      0.00601,
@@ -3566,9 +3566,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
     "name": "SM_Vines_Wide_01",
     "position": [
-     21.115,
+     43.115,
      2.656,
-     7.722
+     -12.278
     ],
     "rotation": [
      0.85464,
@@ -3586,9 +3586,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
     "name": "SM_Vines_Bent_01",
     "position": [
-     25.502,
+     47.502,
      0.506,
-     9.75
+     -10.25
     ],
     "rotation": [
      0.7104,
@@ -3606,9 +3606,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
     "name": "SM_Vines_Bent_01",
     "position": [
-     -26.643,
+     -4.643,
      -4.75,
-     -15.795
+     -35.795
     ],
     "rotation": [
      0.46327,
@@ -3626,9 +3626,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     -7.614,
+     14.386,
      9.009,
-     5.223
+     -14.777
     ],
     "rotation": [
      0.52246,
@@ -3646,9 +3646,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     7.492,
+     29.492,
      4.618,
-     7.25
+     -12.75
     ],
     "rotation": [
      0.6951,
@@ -3666,9 +3666,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
     "name": "SM_Vines_Wide_01",
     "position": [
-     -17.244,
+     4.756,
      12.136,
-     -21.944
+     -41.944
     ],
     "rotation": [
      0.11283,
@@ -3686,9 +3686,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
     "name": "SM_Vines_Tall_01",
     "position": [
-     -21.25,
+     0.75,
      1.0,
-     -7.014
+     -27.014
     ],
     "rotation": [
      0.02786,
@@ -3706,9 +3706,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     34.501,
+     56.501,
      -2.433,
-     7.25
+     -12.75
     ],
     "rotation": [
      0.70906,
@@ -3726,9 +3726,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
     "name": "SM_Vines_Bent_01",
     "position": [
-     27.576,
+     49.576,
      5.455,
-     4.238
+     -15.762
     ],
     "rotation": [
      0.80794,
@@ -3746,9 +3746,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     0.915,
+     22.915,
      20.935,
-     1.735
+     -18.265
     ],
     "rotation": [
      0.57474,
@@ -3766,9 +3766,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
     "name": "SM_Vines_Wide_01",
     "position": [
-     13.62,
+     35.62,
      18.122,
-     2.719
+     -17.281
     ],
     "rotation": [
      0.85987,
@@ -3786,9 +3786,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
     "name": "SM_Vines_Tall_01",
     "position": [
-     -14.702,
+     7.298,
      6.964,
-     2.648
+     -17.352
     ],
     "rotation": [
      0.31112,
@@ -3806,9 +3806,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     -14.249,
+     7.751,
      16.159,
-     -14.021
+     -34.021
     ],
     "rotation": [
      0.04193,
@@ -3826,9 +3826,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     -22.737,
+     -0.737,
      -2.134,
-     -0.58
+     -20.58
     ],
     "rotation": [
      0.16317,
@@ -3846,9 +3846,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
     "name": "SM_Vines_Wide_02",
     "position": [
-     -9.08,
+     12.92,
      -1.466,
-     8.237
+     -11.763
     ],
     "rotation": [
      0.58353,
@@ -3866,9 +3866,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
     "name": "SM_Vines_Tall_01",
     "position": [
-     20.131,
+     42.131,
      -3.511,
-     7.713
+     -12.287
     ],
     "rotation": [
      0.87288,
@@ -3886,9 +3886,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
     "name": "SM_Vines_Large_01",
     "position": [
-     16.138,
+     38.138,
      9.547,
-     6.708
+     -13.292
     ],
     "rotation": [
      0.88136,
@@ -3906,9 +3906,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Large_01.hmsh",
     "name": "SM_Vines_Large_01",
     "position": [
-     3.498,
+     25.498,
      -0.095,
-     7.75
+     -12.25
     ],
     "rotation": [
      0.7041,
@@ -3926,9 +3926,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Tall_01.hmsh",
     "name": "SM_Vines_Tall_01",
     "position": [
-     -25.166,
+     -3.166,
      0.425,
-     -18.813
+     -38.813
     ],
     "rotation": [
      0.41095,
@@ -3946,9 +3946,9 @@
     "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
     "name": "SM_Vines_Wide_01",
     "position": [
-     -15.096,
+     6.904,
      -4.878,
-     9.731
+     -10.269
     ],
     "rotation": [
      0.55472,
@@ -3973,9 +3973,9 @@
    "name": "Abbey Cliffs Gate",
    "category": "Cliffs",
    "position": [
-    92.0,
+    70.0,
     14.0,
-    444.0
+    464.0
    ],
    "yaw": 0
   }
