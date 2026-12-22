@@ -645,17 +645,22 @@ namespace mmo
 
 	void GamePlayerS::SetAttributeCost(const uint32 attribute, const uint8 cost)
 	{
+		SetAttributeByte(object_fields::AttributePointCost, attribute, cost);
+	}
+
+	void GamePlayerS::SetAttributeByte(const uint32 firstField, const uint32 attribute, const uint8 value)
+	{
 		ASSERT(attribute < MaxAttributes);
 
-		// Four 8-bit costs per 32 bit field
-		const uint32 field = object_fields::AttributePointCost + attribute / 4;
+		// Four 8-bit values per 32 bit field
+		const uint32 field = firstField + attribute / 4;
 		const uint32 shift = (attribute % 4) * 8;
 
-		uint32 attributeCostPacked = Get<uint32>(field);
-		attributeCostPacked &= ~(static_cast<uint32>(0xFF) << shift); // Clear the 8-bit slot
-		attributeCostPacked |= static_cast<uint32>(cost) << shift;	  // Set the 8-bit value
+		uint32 packed = Get<uint32>(field);
+		packed &= ~(static_cast<uint32>(0xFF) << shift); // Clear the 8-bit slot
+		packed |= static_cast<uint32>(value) << shift;	 // Set the 8-bit value
 
-		Set<uint32>(field, attributeCostPacked);
+		Set<uint32>(field, packed);
 	}
 
 	uint8 GamePlayerS::GetAttributeCost(uint32 attribute) const
@@ -3104,11 +3109,12 @@ namespace mmo
 		// Update available attribute points
 		Set<uint32>(object_fields::AvailableAttributePoints, availableAttributePoints);
 
-		// Update attribute point costs
+		// Update attribute point costs and the assigned points
 		for (uint32 i = 0; i < m_attributePointEnhancements.size(); ++i)
 		{
 			const uint8 cost = CalculateAttributeCost(m_attributePointEnhancements[i]);
 			SetAttributeCost(i, cost);
+			SetAttributeByte(object_fields::AttributePointsAssigned, i, static_cast<uint8>(std::min<uint32>(m_attributePointEnhancements[i], 0xFF)));
 		}
 	}
 

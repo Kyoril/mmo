@@ -390,6 +390,7 @@ namespace mmo
 				LoadCombatSettings(realmDataPath);
 
 				RebuildPlayerTriggerIndex();
+				ValidateAttributeStageSpells();
 
 				auto loadEnd = GetAsyncTimeMs();
 				ILOG("Loading finished in " << (loadEnd - loadStart) << "ms");
@@ -488,6 +489,29 @@ namespace mmo
 			}
 
 		private:
+
+			/// @brief Logs an error for every attribute stage spell which does not exist.
+			void ValidateAttributeStageSpells()
+			{
+				for (const auto& attribute : attributes.getTemplates().entry())
+				{
+					if (attribute.has_stagespell() && !spells.getById(attribute.stagespell()))
+					{
+						ELOG("Attribute " << attribute.id() << " has unknown stage spell " << attribute.stagespell());
+					}
+				}
+
+				for (const auto& cls : classes.getTemplates().entry())
+				{
+					for (const auto& stage : cls.attributestages())
+					{
+						if (!spells.getById(stage.spell()))
+						{
+							ELOG("Class " << cls.id() << " has unknown spell " << stage.spell() << " for stage " << stage.stage() << " of attribute " << stage.attribute());
+						}
+					}
+				}
+			}
 
 			/// @brief Loads combat settings from a file. If the file does not exist, defaults are used.
 			/// @param dataPath The path to the data directory.

@@ -870,6 +870,13 @@ namespace mmo
 		}
 
 	private:
+		/// @brief Writes one attribute's byte into a block of player fields which holds four
+		///	attributes per field, like AttributePointCost.
+		/// @param firstField First field of the block.
+		/// @param attribute Attribute id, smaller than MaxAttributes.
+		/// @param value The value to store.
+		void SetAttributeByte(uint32 firstField, uint32 attribute, uint8 value);
+
 		/// Gets the proficiency an item requires: its own, or else its subclass's.
 		/// @param itemEntry The item to inspect.
 		/// @return The proficiency id, or 0 if none is required.

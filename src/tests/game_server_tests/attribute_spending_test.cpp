@@ -251,6 +251,33 @@ TEST_CASE("Attribute point costs are replicated per attribute id", "[attributes]
 	}
 }
 
+TEST_CASE("Assigned attribute points are replicated per attribute id", "[attributes]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+	proto::Project project;
+	auto unit = MakeSpender(project, timers);
+
+	const auto assigned = [&unit](const uint32 attribute)
+	{
+		return (unit->Get<uint32>(object_fields::AttributePointsAssigned + attribute / 4) >> ((attribute % 4) * 8)) & 0xFF;
+	};
+
+	REQUIRE(unit->AddAttributePoint(AgilityId));
+	REQUIRE(unit->AddAttributePoint(AgilityId));
+	REQUIRE(unit->AddAttributePoint(SpiritId));
+
+	CHECK(assigned(AgilityId) == 2);
+	CHECK(assigned(SpiritId) == 1);
+	CHECK(assigned(0) == 0);
+	CHECK(assigned(3) == 0);
+
+	unit->ResetAttributePoints();
+
+	CHECK(assigned(AgilityId) == 0);
+	CHECK(assigned(SpiritId) == 0);
+}
+
 TEST_CASE("Item stat types map attribute ids into their own range", "[attributes]")
 {
 	CHECK(item_stat::FromAttribute(3) == item_stat::AttributeStart + 3);
