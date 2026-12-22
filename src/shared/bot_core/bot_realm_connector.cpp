@@ -2468,6 +2468,10 @@ namespace mmo
 					unit.SetAttribute(attribute, fieldMap.GetFieldValue<int32>(field));
 				}
 			}
+			if (creation || fieldMap.IsFieldMarkedAsChanged(object_fields::AttackPower))
+			{
+				unit.SetAttackPower(fieldMap.GetFieldValue<float>(object_fields::AttackPower));
+			}
 			if (creation || fieldMap.IsFieldMarkedAsChanged(object_fields::Class))
 			{
 				unit.SetClassId(fieldMap.GetFieldValue<uint32>(object_fields::Class));

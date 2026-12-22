@@ -92,7 +92,7 @@ Queries (`g` is a guid string; numeric queries return `-1` for unknown units):
 `GetTradeSkill(skillId)` / `GetTradeSkillMax(skillId)` (own profession skill value / cap, `-1`
 when the skill is not known),
 `GetXp()`, `GetNextLevelXp()` (own character only),
-`GetAttribute(g, attributeId)` (total value of an attribute, ids from `attributes.data`), `GetAvailableAttributePoints()` (own character only),
+`GetAttribute(g, attributeId)` (total value of an attribute, ids from `attributes.data`), `GetAttackPower(g)` (melee attack power of a player), `GetAvailableAttributePoints()` (own character only),
 `LastCastResult()` (`"none" | "pending" | "started" | "ok" | "failed:<reason>"`; crafting
 failures report the numeric reason, e.g. `failed:21` = skill too low, `failed:22` = inventory full),
 `LastSwingError()` (`"none" | "out_of_range" | "wrong_facing" | "target_dead" | ...`),

@@ -588,11 +588,11 @@ namespace mmo
 		/// This function is only used for UI display. All calculation is done on the server!
 		float GetArmorReductionFactor() const;
 
-		int32 GetHealthFromStat(int32 statId) const;
-
-		int32 GetManaFromStat(int32 statId) const;
-
-		int32 GetAttackPowerFromStat(int32 statId) const;
+		/// Gets what an attribute currently adds to one of the values it feeds, for UI display.
+		/// @param attributeId Id of the attribute.
+		/// @param effect Name of the effect, see mmo::GetAttributeEffect.
+		/// @returns The contribution, 0 if the unit is no player or its class has no such source.
+		float GetAttributeEffect(uint32 attributeId, const std::string& effect) const;
 
 		virtual uint8 GetAttributeCost(uint32 attribute) const;
 

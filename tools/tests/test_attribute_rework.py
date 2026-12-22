@@ -140,20 +140,21 @@ ORDINARY_USES = {
         1211: {"strength", "силу"},  # the strength of auras
         1212: {"spirit", "geist", "esprit", "дух", "силой"},  # Kindle the Spirit
         1415: {"сил"},  # nature damage, "силы природы"
-        1422: {"agilité"},  # Nimble: the name of a dodge talent
     },
 }
 
-# Client strings: the character window still reads these keys, it replaces them together with its Lua.
-WINDOW_KEYS = ("STAMINA_", "STRENGTH_", "AGILITY_", "INTELLECT_", "SPIRIT_")
+# Client strings that use these words in their ordinary sense
 ORDINARY_KEYS = {
     "GLIDE_AGILITY", "GLIDE_ENDURANCE",  # stats of gliders
     "DEATH_RELEASE",  # "release your spirit"
-    "ATTACK_POWER",  # frFR "Force" is the label of attack power
+    "ATTRIBUTE_EFFECT_ATTACK_POWER",  # ruRU "сила атаки"
     # ruRU "сила" as lift, power of spells, power of ice or light, and "to take effect"
     "GLIDE_LIFT", "CHARACTER_SPELL_DAMAGE", "CHARACTER_SPELL_HEALING", "CLASS_HINT_0", "CLASS_HINT_2",
     "OPTIONS_TT_NEEDS_RESTART",
 }
+# Strings of the old attribute tooltip
+OLD_CLIENT_KEYS = ("STAMINA_HEALTH_BONUS", "STRENGTH_ATTACK_BONUS", "AGILITY_ATTACK_BONUS", "AGILITY_CRIT_BONUS",
+                   "INTELLECT_MANA_BONUS", "STAT_HEALTH_INCREASE", "STAT_MANA_INCREASE", "STAT_ATTACKPOWER_INCREASE")
 GLIDE_AGILITY = {"enUS": "% Agility in Flight", "deDE": "% Wendigkeit", "frFR": "% agilité en vol",
                  "ruRU": "% манёвренность в полёте"}
 CLIENT_STRING = re.compile(r'\(key = "([^"]+)", string = "(.*)"\)')
@@ -447,6 +448,14 @@ class AttributeReworkDataTest(unittest.TestCase):
             self.assertEqual({"enUS": "Elixir of Might", "deDE": "Elixier der Macht", "enGB": "Elixir of Might",
                               "frFR": "Élixir de puissance", "ruRU": "Эликсир мощи"}, texts_of(entry, "name"))
 
+    def test_corrected_spell_texts(self):
+        self.assertEqual("Elixier der Macht herstellen", texts_of(self.spells[42], "name")["deDE"])
+        self.assertEqual("Elixier der geringen Verteidigung herstellen", texts_of(self.spells[43], "name")["deDE"])
+        self.assertEqual("Souplesse", texts_of(self.spells[1422], "name")["frFR"])
+        bloodrush = texts_of(self.spells[62], "auratext")
+        self.assertEqual("Génère $s1 points de rage toutes les $I1.", bloodrush["frFR"].split("\n")[0])
+        self.assertEqual("Даёт $s1 ед. ярости каждые $I1.", bloodrush["ruRU"].split("\n")[0])
+
     def test_bleeds_crit_like_melee_attacks(self):
         bleeds = {spell.id for spell in self.spells.values() if spell.spellSchool == SCHOOL_PHYSICAL
                   and any(effect.aura == PERIODIC_DAMAGE for effect in spell.effects)}
@@ -472,8 +481,10 @@ class AttributeReworkDataTest(unittest.TestCase):
             path = ROOT / f"data/client/Locales/Locale_{locale}/Localization.txt"
             strings = dict(CLIENT_STRING.findall(path.read_text(encoding="utf-8")))
             self.assertEqual(GLIDE_AGILITY[locale], strings["GLIDE_AGILITY"])
+            for old_key in OLD_CLIENT_KEYS:
+                self.assertNotIn(old_key, strings)
             for key, text in strings.items():
-                if key in ORDINARY_KEYS or key.startswith(WINDOW_KEYS):
+                if key in ORDINARY_KEYS:
                     continue
                 # ruRU translations are still partly English
                 for language in {locale, "enUS"}:

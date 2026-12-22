@@ -71,9 +71,17 @@
     "42": {
       "name": {
         "enUS": "Create Elixir of Might",
-        "deDE": "Erstelle ein Elixier der Macht",
+        "deDE": "Elixier der Macht herstellen",
         "frFR": "Créer un élixir de puissance",
         "ruRU": "Создать эликсир мощи"
+      }
+    },
+    "43": {
+      "name": {
+        "enUS": "Create Elixir of Minor Defense",
+        "deDE": "Elixier der geringen Verteidigung herstellen",
+        "frFR": "Créer un élixir de défense mineure",
+        "ruRU": "Создать эликсир малой защиты"
       }
     },
     "44": {
@@ -100,8 +108,8 @@
       "auratext": {
         "enUS": "Generates $s1 rage every $I1.\nFortitude reduced by $s2.",
         "deDE": "Erzeugt $s1 Wut alle $I1.\nZähigkeit um $s2 verringert.",
-        "frFR": "Génère de la rage $s1 à chaque $I1.\nTénacité réduite de $s2.",
-        "ruRU": "Генерирует ярость $s1 каждый $I1.\nСтойкость снижена на $s2."
+        "frFR": "Génère $s1 points de rage toutes les $I1.\nTénacité réduite de $s2.",
+        "ruRU": "Даёт $s1 ед. ярости каждые $I1.\nСтойкость снижена на $s2."
       }
     },
     "98": {
@@ -222,6 +230,14 @@
         "deDE": "Zähigkeit um 10% verringert.\nVerursachter Schaden um 5% verringert.",
         "frFR": "Ténacité réduite de 10%.\nDégâts infligés réduits de 5%.",
         "ruRU": "Стойкость снижена на 10%.\nНаносимый урон снижен на 5%."
+      }
+    },
+    "1422": {
+      "name": {
+        "enUS": "Nimble",
+        "deDE": "Gewandtheit",
+        "frFR": "Souplesse",
+        "ruRU": "Проворство"
       }
     }
   },

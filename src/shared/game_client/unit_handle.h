@@ -142,9 +142,8 @@ namespace mmo
 		[[nodiscard]] bool IsElite() const;
 		[[nodiscard]] virtual const char* GetType() const;
 
-		[[nodiscard]] virtual int32 GetHealthFromStat(int32 statId) const;
-		[[nodiscard]] virtual int32 GetManaFromStat(int32 statId) const;
-		[[nodiscard]] virtual int32 GetAttackPowerFromStat(int32 statId) const;
+		/// Gets what an attribute currently adds to one of the values it feeds, see GameUnitC::GetAttributeEffect.
+		[[nodiscard]] virtual float GetAttributeEffect(uint32 attributeId, const std::string& effect) const;
 		[[nodiscard]] virtual uint8 GetAttributeCost(uint32 attribute) const;
 
 		/**

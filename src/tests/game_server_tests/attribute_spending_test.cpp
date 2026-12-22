@@ -161,6 +161,61 @@ TEST_CASE("Saved attribute spending is refunded when attributes were added or re
 	CHECK(unit->Get<uint32>(object_fields::AvailableAttributePoints) == availableBefore);
 }
 
+TEST_CASE("Points spent on the five old attributes are refunded once under the new ones", "[attributes]")
+{
+	constexpr uint32 FirstNewAttribute = 5;
+	constexpr uint32 FortitudeId = 7;
+
+	asio::io_service io;
+	TimerQueue timers{ io };
+	proto::Project project;
+	auto unit = MakeSpender(project, timers);
+
+	// What the character saved while the attributes were 0 to 4
+	CharacterClassData oldSpending;
+	oldSpending.classId = 1;
+	oldSpending.attributePointsSpent[AgilityId] = 2;
+	oldSpending.attributeLayout = unit->GetAttributeLayout();
+
+	project.attributes.clear();
+	for (uint32 id = FirstNewAttribute; id < MaxAttributes; ++id)
+	{
+		project.attributes.add(id)->set_name("New attribute");
+	}
+	const uint32 unspent = unit->Get<uint32>(object_fields::AvailableAttributePoints);
+
+	uint32 resets = 0;
+	unit->attributePointsReset.connect([&resets]() { ++resets; });
+
+	CHECK_FALSE(unit->ApplyAttributeSpending(oldSpending));
+	CHECK(resets == 1);
+	CHECK(unit->GetAttributePointsByAttribute(AgilityId) == 0);
+	CHECK(unit->Get<uint32>(object_fields::AvailableAttributePoints) == unspent);
+
+	// The refunded points are spent again and saved under the new layout
+	REQUIRE(unit->AddAttributePoint(FortitudeId));
+	REQUIRE(unit->AddAttributePoint(FortitudeId));
+	const uint32 unspentAfter = unit->Get<uint32>(object_fields::AvailableAttributePoints);
+	CHECK(unspentAfter < unspent);
+
+	CharacterClassData newSpending;
+	newSpending.classId = 1;
+	for (uint32 id = 0; id < MaxAttributes; ++id)
+	{
+		if (const uint32 points = unit->GetAttributePointsByAttribute(id); points > 0)
+		{
+			newSpending.attributePointsSpent[id] = points;
+		}
+	}
+	newSpending.attributeLayout = unit->GetAttributeLayout();
+	CHECK(newSpending.attributeLayout != oldSpending.attributeLayout);
+
+	CHECK(unit->ApplyAttributeSpending(newSpending));
+	CHECK(resets == 1);
+	CHECK(unit->GetAttributePointsByAttribute(FortitudeId) == 2);
+	CHECK(unit->Get<uint32>(object_fields::AvailableAttributePoints) == unspentAfter);
+}
+
 TEST_CASE("Saved attribute spending that no longer fits the budget is refunded entirely", "[attributes]")
 {
 	asio::io_service io;

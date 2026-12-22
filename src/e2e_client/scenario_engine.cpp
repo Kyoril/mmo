@@ -774,6 +774,12 @@ namespace mmo
 			return unit ? unit->GetAttribute(attributeId) : -1;
 		}
 
+		float luaGetAttackPower(const std::string& guid)
+		{
+			const BotUnit* unit = findUnit(guid);
+			return unit ? unit->GetAttackPower() : -1.0f;
+		}
+
 		int32 luaGetAvailableAttributePoints()
 		{
 			const BotUnit* selfUnit = self();
@@ -2637,6 +2643,7 @@ namespace mmo
 				luabind::def_lambda("GetHealth", &luaGetHealth),
 				luabind::def_lambda("GetMaxHealth", &luaGetMaxHealth),
 				luabind::def_lambda("GetAttribute", &luaGetAttribute),
+				luabind::def_lambda("GetAttackPower", &luaGetAttackPower),
 				luabind::def_lambda("GetAvailableAttributePoints", &luaGetAvailableAttributePoints),
 				luabind::def_lambda("AddAttributePoint", &luaAddAttributePoint),
 				luabind::def_lambda("GetLevel", &luaGetLevel),
