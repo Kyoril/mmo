@@ -123,6 +123,8 @@ intermediate state with the loading screen. **(call)**
 
 ### Merging shards (project 4)
 
+Detailed design: [merging shards and retiring nodes](2026-12-22-merging-shards-design.md).
+
 **(user):** a player in a shard that is about to be dissolved is told so in the UI, with a countdown of
 about 10 minutes, and can switch right away. They decide the moment, for example after finishing a
 quest step.

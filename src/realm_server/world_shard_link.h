@@ -30,7 +30,10 @@ namespace mmo
 		void CloseShard(NodeId node, InstanceId id) override;
 
 		/// @copydoc IShardNodeLink::RequestMove
-		void RequestMove(NodeId node, uint64 characterGuid, InstanceId target, NodeId targetNode) override;
+		void RequestMove(NodeId node, uint64 characterGuid, InstanceId target, NodeId targetNode, MoveUrgency urgency) override;
+		void EndShard(NodeId node, InstanceId id) override;
+		void ResumeShard(NodeId node, InstanceId id) override;
+		void ForceCloseShard(NodeId node, InstanceId id) override;
 
 		/// @copydoc IShardNodeLink::CancelMove
 		void CancelMove(NodeId node, uint64 characterGuid) override;

@@ -8,6 +8,7 @@
 #include "game_script.h"
 #include "systems/subsystem_client.h"
 #include "systems/tutorial_client.h"
+#include "systems/world_merge_client.h"
 #include "systems/cutscene_player.h"
 #include "systems/bug_report_client.h"
 #include "client.h"
@@ -2597,6 +2598,10 @@ namespace mmo
 		{
 			tutorialClient->Initialize();
 		}
+		if (WorldMergeClient* worldMergeClient = GetClientContext().worldMergeClient.get())
+		{
+			worldMergeClient->Initialize();
+		}
 #ifdef MMO_WITH_DEV_COMMANDS
 		Console::RegisterCommand("createmonster", [this](const std::string &cmd, const std::string &args)
 								 { Command_CreateMonster(cmd, args); }, ConsoleCommandCategory::Gm, "Spawns a monster from a specific id. The monster will not persist on server restart.");
@@ -2673,6 +2678,8 @@ namespace mmo
 								 { Command_Shards(cmd, args); }, ConsoleCommandCategory::Gm, "Lists the parallel worlds (shards) of the realm with their world node, state and players, and the login queues.");
 		Console::RegisterCommand("shardgoto", [this](const std::string &cmd, const std::string &args)
 								 { Command_ShardGoto(cmd, args); }, ConsoleCommandCategory::Gm, "Moves you into another shard of your map, at your position: 'shardgoto <id>'. The start of the id is enough if it is unique.");
+		Console::RegisterCommand("shardclose", [this](const std::string &cmd, const std::string &args)
+								 { Command_ShardClose(cmd, args); }, ConsoleCommandCategory::Gm, "Closes a shard, its players move to the others: 'shardclose <id> [seconds]'. Without a time the realm's setting counts.");
 	}
 
 	void WorldState::RemovePacketHandler()
@@ -2715,6 +2722,7 @@ namespace mmo
 		Console::UnregisterCommand("shutdown");
 		Console::UnregisterCommand("shards");
 		Console::UnregisterCommand("shardgoto");
+		Console::UnregisterCommand("shardclose");
 
 		m_combatLogClient.Shutdown();
 		m_movementClient.Shutdown();
@@ -2742,6 +2750,10 @@ namespace mmo
 		if (TutorialClient* tutorialClient = GetClientContext().tutorialClient.get())
 		{
 			tutorialClient->Shutdown();
+		}
+		if (WorldMergeClient* worldMergeClient = GetClientContext().worldMergeClient.get())
+		{
+			worldMergeClient->Shutdown();
 		}
 
 		m_worldPacketHandlers.Clear();

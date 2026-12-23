@@ -30,6 +30,7 @@
 #include "binary_io/vector_sink.h"
 #include "binary_io/writer.h"
 #include "group_manager.h"
+#include "save_schedule.h"
 #include "shard_arrival_check.h"
 #include "game_server/item_notify.h"
 #include "game_server/spells/aura_container.h"
@@ -49,7 +50,7 @@ namespace mmo
 		, m_groupUpdate(instance.GetUniverse().GetTimers())
 		, m_conditionMgr(conditionMgr)
 		, m_timeSyncTimer(instance.GetUniverse().GetTimers())
-		, m_inventoryAutoSaveTimer(instance.GetUniverse().GetTimers())
+		, m_saveTimer(instance.GetUniverse().GetTimers())
 		, m_tradeDistanceCheckTimer(instance.GetUniverse().GetTimers())
 		, m_shardMoveTimer(instance.GetUniverse().GetTimers())
 		, m_pendingReviveTimeout(instance.GetUniverse().GetTimers())
@@ -292,25 +293,10 @@ namespace mmo
 				ClearPendingRevive();
 			});
 
-		// Setup inventory auto-save timer
-		m_inventoryAutoSaveTimer.ended.connect([this]()
+		m_saveTimer.ended.connect([this]()
 			{
-				DLOG("Inventory auto-save timer triggered");
-				if (m_character)
-				{
-					auto& inventory = m_character->GetInventory();
-					if (inventory.IsDirty())
-					{
-						ILOG("Saving dirty inventory for character " << log_hex_digit(m_character->GetGuid()));
-						inventory.SaveToRepository();
-					}
-					else
-					{
-						DLOG("Inventory is not dirty, skipping save");
-					}
-				}
-				// Reschedule next auto-save (every 5 minutes)
-				m_inventoryAutoSaveTimer.SetEnd(GetAsyncTimeMs() + constants::OneMinute * 5);
+				SaveIfChanged();
+				m_saveTimer.SetEnd(GetAsyncTimeMs() + m_saveInterval);
 			});
 	}
 
@@ -361,9 +347,10 @@ namespace mmo
 			DLOG("Setting inventory repository for character " << log_hex_digit(m_character->GetGuid()));
 			m_character->GetInventory().SetRepository(m_inventoryRepo.get());
 
-			// Start the auto-save timer (save every 5 minutes)
-			DLOG("Starting inventory auto-save timer (5 minute interval)");
-			m_inventoryAutoSaveTimer.SetEnd(GetAsyncTimeMs() + constants::OneMinute * 5);
+			if (m_saveInterval > 0)
+			{
+				m_saveTimer.SetEnd(GetFirstSaveTime(m_character->GetGuid(), GetAsyncTimeMs(), m_saveInterval));
+			}
 		}
 		else
 		{
@@ -2198,6 +2185,27 @@ namespace mmo
 		SaveStoredPets();
 	}
 
+	void Player::SaveIfChanged()
+	{
+		if (!m_character || !m_spawned)
+		{
+			return;
+		}
+
+		// The inventory first: a crash in between must not leave the character without the money for an item it
+		// does not have either.
+		SaveInventoryIfDirty();
+
+		std::vector<char> state;
+		io::VectorSink sink(state);
+		io::Writer writer(sink);
+		writer << *m_character;
+		if (m_saveFilter.IsChanged(std::string_view(state.data(), state.size())))
+		{
+			SaveCharacterData();
+		}
+	}
+
 	void Player::SaveStoredPets() const
 	{
 		if (!m_character || !m_storedPetsReceived)
@@ -2889,7 +2897,7 @@ namespace mmo
 			}
 
 			// Calculate and apply fall damage on landing
-			if (m_trackingFall && m_character->IsAlive())
+			if (m_trackingFall && m_character->IsAlive() && !m_landsSafely)
 			{
 				// Percentage of max HP, scaling linearly from 0% at minHeight to 100% at lethalHeight
 				const float damagePct = ComputeFallDamagePercent(m_fallStartHeight, info.position.y, m_fallDamageMinHeight, m_fallDamageLethalHeight);
@@ -2907,6 +2915,7 @@ namespace mmo
 			}
 
 			m_trackingFall = false;
+			m_landsSafely = false;
 
 			// Airborne heartbeats (falls, glides at glideForwardSpeed) move the speed-check baseline
 			// without being checked: reset it so the first grounded packet after the landing is not
@@ -4685,6 +4694,11 @@ namespace mmo
 			});
 	}
 
+	void Player::SetSaveInterval(const GameTime interval)
+	{
+		m_saveInterval = interval;
+	}
+
 	void Player::SetFallDamageConfig(float minHeight, float lethalHeight)
 	{
 		m_fallDamageMinHeight = minHeight;
@@ -4900,6 +4914,8 @@ namespace mmo
 
 	void Player::RequestShardMove(const InstanceId& target, const auth::ShardMoveMode mode)
 	{
+		// One forced order after another does not start the wait anew.
+		const GameTime forcedSince = m_forcedMoveSince;
 		CancelShardMove();
 
 		if (mode == auth::shard_move_mode::SeamlessNow)
@@ -4917,12 +4933,18 @@ namespace mmo
 
 		m_shardMoveTarget = target;
 		m_shardMoveMode = mode;
+		if (IsMoveForced())
+		{
+			m_forcedMoveSince = forcedSince != 0 ? forcedSince : GetAsyncTimeMs();
+			m_shardMoveTimer.SetEnd(GetAsyncTimeMs());
+			return;
+		}
 		m_shardMoveTimer.SetEnd(GetAsyncTimeMs() + constants::OneSecond);
 	}
 
 	void Player::HandOver(const uint64 ticketId, const GameTime validFor)
 	{
-		CancelShardMove();
+		StopShardMove();
 
 		m_handOverTicket = ticketId;
 		m_handOverDeadline = GetAsyncTimeMs() + validFor;
@@ -4931,6 +4953,13 @@ namespace mmo
 	}
 
 	void Player::CancelShardMove()
+	{
+		StopShardMove();
+		m_shardMoveMode = auth::shard_move_mode::LoadingScreen;
+		m_forcedMoveSince = 0;
+	}
+
+	void Player::StopShardMove()
 	{
 		if (m_handOverTicket != 0)
 		{
@@ -5004,6 +5033,12 @@ namespace mmo
 		}
 
 		const GameTime now = GetAsyncTimeMs();
+		if (IsMoveForced())
+		{
+			TryForcedMove(now);
+			return;
+		}
+
 		if (m_handOverTicket != 0)
 		{
 			constexpr GameTime handOverInterval = 100;
@@ -5047,6 +5082,68 @@ namespace mmo
 		BeginMapTransfer(m_worldInstance->GetMapId(), m_character->GetPosition(), m_character->GetFacing());
 	}
 
+	void Player::TryForcedMove(const GameTime now)
+	{
+		constexpr GameTime interval = 100;
+
+		if (m_handOverTicket == 0 && !m_shardMoveTarget)
+		{
+			return;
+		}
+
+		const ShardMoveState state = GetShardMoveState();
+		const GameTime waited = now - m_forcedMoveSince;
+		if (waited >= ForcedMoveLandingTime && MustStayInShard(state) && !std::exchange(m_isLateMoveReported, true))
+		{
+			ELOG("Character " << log_hex_digit(m_character->GetGuid()) << " cannot leave its closed shard: the realm has not answered about a mail or a pet");
+		}
+
+		const ForcedMove decision = DecideForcedMove(state, waited);
+		if (m_handOverTicket != 0)
+		{
+			if (decision == ForcedMove::Go)
+			{
+				InterruptEverything();
+				ChangeShard(m_handOverTicket);
+			}
+			else if (now >= m_handOverDeadline)
+			{
+				GiveUpHandOver();
+			}
+			else
+			{
+				m_shardMoveTimer.SetEnd(now + interval);
+			}
+			return;
+		}
+
+		if (decision == ForcedMove::Wait)
+		{
+			m_shardMoveTimer.SetEnd(now + interval);
+			return;
+		}
+
+		const InstanceId target = *std::exchange(m_shardMoveTarget, std::nullopt);
+		if (decision == ForcedMove::Go && m_shardMoveMode == auth::shard_move_mode::Forced)
+		{
+			m_connector.SendShardMoveReady(m_character->GetGuid(), target);
+			return;
+		}
+
+		ILOG("Character " << log_hex_digit(m_character->GetGuid()) << " leaves its closed shard with a loading screen");
+		InterruptEverything();
+		BeginMapTransfer(m_worldInstance->GetMapId(), m_character->GetPosition(), m_character->GetFacing(), true);
+	}
+
+	void Player::InterruptEverything()
+	{
+		EndCutscene(cutscene_end_reason::Cancelled);
+		CancelTradeSession(static_cast<uint8>(game::trade_close_reason::Cancelled));
+		CloseLootDialog();
+		m_character->CancelCast(spell_interrupt_flags::Any);
+		m_character->StopAttack();
+	}
+
 	void Player::ChangeShard(const uint64 ticketId)
 	{
 		const uint64 guid = m_character->GetGuid();
@@ -5080,7 +5177,7 @@ namespace mmo
 		m_lastServiceTime = GetAsyncTimeMs();
 	}
 
-	void Player::BeginMapTransfer(const uint32 mapId, const Vector3& position, const Radian& facing)
+	void Player::BeginMapTransfer(const uint32 mapId, const Vector3& position, const Radian& facing, const bool landsSafely)
 	{
 		// Save inventory before teleporting to a different map
 		SaveInventoryIfDirty();
@@ -5095,7 +5192,7 @@ namespace mmo
 			});
 
 		// Initialize teleport request at realm
-		m_connector.SendTeleportRequest(m_character->GetGuid(), mapId, position, facing);
+		m_connector.SendTeleportRequest(m_character->GetGuid(), mapId, position, facing, landsSafely);
 
 		// Leaving commits the pending teleport request
 		LeaveWorldInstance(auth::world_left_reason::Teleport);

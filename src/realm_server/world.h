@@ -123,8 +123,9 @@ namespace mmo
 		/// Requests a character to join this world node.
 		/// @param ticket Set if the client connects to the node itself. The node prepares the character
 		///        then, and lets it into the world when the client has arrived.
+		/// @param landsSafely Whether the first landing costs no health, because the character was moved in midair.
 		void Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, LocaleIndex locale, uint8 gmLevel,
-			const std::optional<Ticket>& ticket, JoinWorldCallback callback);
+			const std::optional<Ticket>& ticket, bool landsSafely, JoinWorldCallback callback);
 
 		/// Gives a character to this node that changes the shard. Its client waits here already, see
 		/// ReserveCharacter.
@@ -245,7 +246,11 @@ namespace mmo
 		/// Tells the world node to destroy a dungeon instance, so the next group entering its map
 		/// gets a fresh one. The node refuses while the instance still holds players.
 		/// @param instanceId The instance to destroy.
-		void RequestInstanceReset(const InstanceId& instanceId) const;
+		/// @param isForced Whether players inside are logged out.
+		void RequestInstanceReset(const InstanceId& instanceId, bool isForced = false) const;
+
+		/// Tells the node that the time of a closing shard is up.
+		void EndShard(const InstanceId& instanceId, bool hasEnded) const;
 
 		/// The availability of the world-owned subsystems as last reported by this node.
 		const SubsystemStatusArray& GetSubsystemStatus() const { return m_subsystemStatus; }

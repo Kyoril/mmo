@@ -95,6 +95,7 @@ services:
       - SHARDS_MAX_PER_MAP=1
       - SHARDS_SOFT_LIMIT=150
       - SHARDS_HARD_LIMIT=200
+      - SHARDS_AUTO_MERGE=1
     expose:
       - 6280
       - 8092

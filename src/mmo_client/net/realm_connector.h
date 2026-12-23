@@ -755,6 +755,11 @@ namespace mmo
 		/// @param shard The shard id or a unique start of it.
 		void GmShardGoto(const std::string& shard);
 
+		/// GAME MASTER (gm_level::SeniorGm) only. Closes a shard after a countdown.
+		/// @param shard The shard id or a unique start of it.
+		/// @param seconds The countdown, 0 for the realm's setting.
+		void GmShardClose(const std::string& shard, uint32 seconds);
+
 	public:
 		/// Gets a constant list of character views.
 		const std::vector<CharacterView>& GetCharacterViews() const { return m_characterViews; }

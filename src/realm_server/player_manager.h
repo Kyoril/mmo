@@ -7,6 +7,7 @@
 #include "base/signal.h"
 #include "game/game.h"
 #include "auth_protocol/auth_protocol.h"
+#include "dungeon_entrances.h"
 #include "realm_subsystem_table.h"
 #include <memory>
 #include <mutex>
@@ -114,6 +115,9 @@ namespace mmo
 		/// Gets the realm's subsystem availability table.
 		const RealmSubsystemTable& GetSubsystemTable() const { return m_subsystemTable; }
 
+		/// Gets where characters entered the dungeons they are in.
+		DungeonEntrances& GetDungeonEntrances() { return m_dungeonEntrances; }
+
 		/// Sets the name of this realm (reported with bug reports).
 		void SetRealmName(String name) { m_realmName = std::move(name); }
 
@@ -138,6 +142,7 @@ namespace mmo
 		MOTDManager& m_motdManager;
 		scoped_connection m_motdChangedConnection;
 		RealmSubsystemTable m_subsystemTable;
+		DungeonEntrances m_dungeonEntrances;
 		String m_realmName;
 		ShutdownManager* m_shutdownManager = nullptr;
 	};
