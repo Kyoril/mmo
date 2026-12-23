@@ -41,7 +41,7 @@ class Interior:
         self.groups = [[] for _ in range(8)]
         self.lights = []
         self.meshes = {p.stem: p for p in (CLIENT / 'Models/Dungeon').rglob('*.hmsh')}
-        for folder in ('Models/FalwynPlains/Props/Furniture', 'Models/Flag_Banner_02'):
+        for folder in ('Models/FalwynPlains/Props/Furniture', 'Models/Flag_Banner_02', 'Models/Dreamscape/Props'):
             self.meshes.update({p.stem: p for p in (CLIENT / folder).glob('*.hmsh')})
 
     def add(self, group, name, x, y, z, yaw=0, size=1):
@@ -86,6 +86,12 @@ class Interior:
         add(0, 'Bench_01', -13.1, 1, 4.77, -5, 1.28)
         add(0, 'Books_Preset_03', -11.45, 1, 4.6, 25, 1.25)
         add(0, 'SM_hc_Vase_B', -14.95, 1, 4.55)
+        # The scriptorium is locked: bars in its four windows, the door and its lock are world objects.
+        for x in (-18, -12, 0, 6):
+            add(0, 'Bars_01', x, 2.6, 6, 0, (.66, 1.2, 1))
+        add(0, 'Candles_02', -3.45, 1, 5.05, 20, 1.25)
+        add(0, 'Candles_03', -2.75, 1, 4.95, -30)
+        light(-3.2, 2.35, 4.55, 0xff8a26, 1.9, 3.6, .2, .3)
 
         # Oswin. An interrupted funeral vigil, ending at the empty reliquary.
         light(-6, 9, -18, 0x547ac6, 2.8, 16, fog=.65)
@@ -105,7 +111,13 @@ class Interior:
         add(1, 'Bricks_03', 6.7, 1, -31, 40, .84)
         add(1, 'Column_Ruined_02', 7, 1, -32)
 
-        # Scriptorium. A few occupied desks amid the dark stacks.
+        # Scriptorium. A few occupied desks amid the dark stacks. The fourth book lies on the lectern as a world object.
+        add(2, 'Plinth_Square_01', -7, .98, 28.5, 0, (.52, .22, .42))
+        # Against the pier: with room behind it, a fighter there would be out of Wystan's sight and end the fight.
+        add(2, 'SM_BookStand', -7, 1.35, 29.0, 0, .85)
+        for side in (-1, 1):
+            self.vigil(2, -7+side*2.35, 1, 28.3, side)
+        light(-7, 5.4, 27.4, 0x7f9bdc, 1.35, 7.5, fog=.9)
         for x, z in ((-19, 12), (-7, 24), (5, 12)):
             light(x, 3.4, z, GOLD, 2.4, 8, .2)
         light(-6, 7, 11, COLD, 1.6, 11)

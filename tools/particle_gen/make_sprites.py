@@ -615,6 +615,74 @@ def void_sigil(size=512):
     return rgba
 
 
+def script_circle(size=512, seed=41):
+    """Two lines of handwriting written round in a circle (`RENDER_HORIZONTAL`), with a flourish
+    in the middle: a name written on the floor. The outer ruling sits at 0.92 of the half size.
+
+    Drawn as pen strokes at four times the size, so the hairlines and the shades of a quill
+    survive the reduction. No letter is a real one: the line reads as writing, not as a word.
+    """
+    from PIL import ImageDraw
+
+    rng = np.random.default_rng(seed)
+    scale = 4
+    big = size * scale
+    image = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(image)
+
+    def point(theta, radius):
+        return (0.5 + 0.5 * radius * np.cos(theta)) * big, (0.5 + 0.5 * radius * np.sin(theta)) * big
+
+    def stroke(points, thin, thick):
+        """A quill stroke: broad on the way down, a hairline on the way up."""
+        for (x0, y0, d0), (x1, y1, _) in zip(points, points[1:]):
+            width = (thin + (thick - thin) * d0) * big * 0.5
+            draw.line((x0, y0, x1, y1), fill=255, width=max(1, int(round(width))))
+            r = width * 0.5
+            draw.ellipse((x1 - r, y1 - r, x1 + r, y1 + r), fill=255)
+
+    def writing(base, height, letters):
+        """One line of joined letters round the circle, with gaps between the words."""
+        step = 2.0 * np.pi / letters
+        word = 0
+        for i in range(letters):
+            if word == 0:
+                word = int(rng.integers(3, 8))
+                continue
+            word -= 1
+            tall = 1.0 if rng.random() < 0.24 else 0.52
+            drop = 0.45 if rng.random() < 0.16 else 0.0
+            lean = 0.35 * step
+            points = []
+            for t in np.linspace(0.0, 1.0, 26):
+                # Up the hairline, round, and down the shade: one loop per letter.
+                turn = 2.0 * np.pi * t
+                along = (t + 0.24 * np.sin(turn)) * step
+                up = 0.5 - 0.5 * np.cos(turn)
+                lift = up * tall - (drop * np.sin(turn) ** 2 if t > 0.5 else 0.0)
+                x, y = point(i * step + along + lean * up, base + height * lift)
+                points.append((x, y, max(0.0, -np.sin(turn))))
+            stroke(points, 0.007, 0.022)
+
+    writing(0.745, 0.130, 58)
+    writing(0.560, 0.115, 42)
+    for radius, width in ((0.92, 0.014), (0.89, 0.005), (0.50, 0.007)):
+        inset = (1.0 - radius) * 0.5 * big
+        draw.ellipse((inset, inset, big - inset, big - inset), outline=255, width=int(width * big * 0.5))
+    # The flourish under a signature: a lying figure that narrows to both ends.
+    points = []
+    for t in np.linspace(0.0, 1.0, 160):
+        turn = t * 3.0 * 2.0 * np.pi
+        reach = np.sin(np.pi * t)
+        points.append(((0.5 + 0.5 * (-0.36 + 0.72 * t + 0.10 * reach * np.sin(turn))) * big,
+                       (0.5 + 0.5 * (0.17 * reach * np.cos(turn))) * big, max(0.0, np.sin(turn)) * reach))
+    stroke(points, 0.009, 0.034)
+
+    rgba = np.ones((size, size, 4))
+    rgba[..., 3] = np.asarray(image.resize((size, size), Image.LANCZOS), dtype=np.float32) / 255.0
+    return rgba
+
+
 SPRITES = {
     "T_Particle_Glow": glow,
     "T_Particle_Beam": beam,
@@ -630,6 +698,7 @@ SPRITES = {
     "T_Particle_Wisp": wisp,
     "T_Particle_Comet": comet,
     "T_Particle_VoidSigil": void_sigil,
+    "T_Particle_Script": script_circle,
     "T_Particle_FireLick": fire_lick,
     "T_Particle_Sweep": sweep,
     "T_Particle_Campfire": campfire,
@@ -652,6 +721,7 @@ MATERIALS = {
     "Particle_Wisp": "T_Particle_Wisp",
     "Particle_Comet": "T_Particle_Comet",
     "Particle_VoidSigil": "T_Particle_VoidSigil",
+    "Particle_Script": "T_Particle_Script",
     "Particle_FireLick": "T_Particle_FireLick",
     "Particle_Sweep": "T_Particle_Sweep",
     "Particle_Campfire": "T_Particle_Campfire",

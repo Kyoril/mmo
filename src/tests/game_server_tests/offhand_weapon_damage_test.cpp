@@ -41,11 +41,13 @@ namespace
 
 		OffhandDamageFixture()
 		{
-			// Deterministic: no weapon crit roll.
+			// Deterministic: no weapon crit roll, neither the base chance nor the 0.5 % of the test class's Agility.
 			project.combatSettings.set_spell_weapon_default_crit_chance(0.0f);
 
 			attacker = test::MakeUnit(project, timers);
 			victim = test::MakeUnit(project, timers);
+			project.classes.getById(1)->clear_meleecritsources();
+			REQUIRE(attacker->GetMeleeCritChanceFromAttributes() == 0.0f);
 			attacker->Set<uint64>(object_fields::Guid, 0x4001);
 			victim->Set<uint64>(object_fields::Guid, 0x4002);
 			victim->Set<uint32>(object_fields::MaxHealth, VictimHealth);

@@ -1,6 +1,6 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Author the Hollow Choir boss spells (251-265) in the editor dataset and the ClientDB copy.
+Author the Hollow Choir boss and trash spells (251-269, 276-280) in the editor dataset and the ClientDB copy.
 
     py -3 tools/hollow_choir/author_spells.py            # validate only
     py -3 tools/hollow_choir/author_spells.py --apply    # write both spells.data files
@@ -22,6 +22,9 @@ Rules that are easy to break by accident:
   Grave are the interruptible ones.
 * Dirge of the Grave is channeled: its channel length is `casttime`, its caster aura lasts
   `duration`, and the periodic trigger on that aura deals the damage. The two must match.
+* Written Name has no separate flare: its zone ticks every 2 sec, so the first tick is the end
+  of the warning. The duration is therefore warning plus ink time, and the wet ink of
+  Wystan_InkGround.hpar starts at the first tick.
 * Every player-visible string needs its TRANSLATIONS entry, like every other spell in the
   dataset: a spell without them shows English in a German, French or Russian client.
 """
@@ -50,7 +53,8 @@ SCHOOL_DAMAGE, APPLY_AURA, PERSISTENT_AREA_AURA, SUMMON = 2, 6, 24, 25
 # spell_effect_targets (src/shared/game/spell_target_map.h)
 CASTER, TARGET_ENEMY, SOURCE_AREA_ENEMY, TARGET_ALLY, CONE_ENEMY = 0, 5, 9, 14, 16
 # aura_type (src/shared/game/aura.h)
-PERIODIC_TRIGGER_SPELL, MOD_DECREASE_SPEED, MOD_DAMAGE_DONE_PCT, MOD_DAMAGE_TAKEN_PCT = 9, 15, 23, 24
+PERIODIC_TRIGGER_SPELL, MOD_DECREASE_SPEED, MOD_DAMAGE_DONE_PCT, MOD_DAMAGE_TAKEN_PCT, MOD_STUN = 9, 15, 23, 24, 27
+MOD_ROOT = 25
 # spell schools
 PHYSICAL, FIRE, SHADOW = 0, 2, 5
 # attributes
@@ -203,6 +207,38 @@ SPELLS = [
           "Interface/Icons/Spells/T_Icon_Fire_40.htex",
           [effect(SCHOOL_DAMAGE, TARGET_ENEMY, basepoints=9, diesides=4)],
           attributes=(NEGATIVE, IGNORE_LOS), range_type=RANGE_INFINITE),
+
+    # --- Prior Wystan, the Fourth Book -------------------------------------------------------
+    spell(276, "Written Name", 14, SHADOW,
+          "Writes the target's name on the floor. After 2 sec the ink runs, dealing $277s0 shadow "
+          "damage every 2 sec for 12 sec to anyone standing in it.",
+          "Interface/Icons/Spells/T_Icon_Arcane_53.htex",
+          [effect(PERSISTENT_AREA_AURA, TARGET_ENEMY, radius=3.5, amplitude=2000, triggerspell=277)],
+          duration=14000, attributes=(NEGATIVE, IGNORE_LOS), range_type=RANGE_35),
+    spell(277, "Written Name", 14, SHADOW,
+          "The ink deals $s0 shadow damage.",
+          "Interface/Icons/Spells/T_Icon_Arcane_53.htex",
+          [effect(SCHOOL_DAMAGE, TARGET_ENEMY, basepoints=30, diesides=8)],
+          attributes=(NEGATIVE, IGNORE_LOS), range_type=RANGE_INFINITE),
+    spell(278, "Reading Aloud", 14, SHADOW,
+          "Reads from the fourth book, dealing $s0 shadow damage to every enemy within 40 yards.",
+          "Interface/Icons/Spells/T_Icon_Arcane_79.htex",
+          [effect(SCHOOL_DAMAGE, SOURCE_AREA_ENEMY, basepoints=52, diesides=12, radius=40.0)],
+          cast_ms=3000, attributes=(NEGATIVE, IGNORE_LOS), interrupt=INTERRUPT),
+    # Shows which scribes still write, and holds them there: a stunned creature neither walks nor strikes,
+    # and the creature AI knows no other peaceful state. The encounter counts the scribes itself.
+    spell(279, "Copying", 13, SHADOW,
+          "Writes down what is read from the book.",
+          "Interface/Icons/Spells/T_Icon_Unholy_150.htex",
+          [effect(APPLY_AURA, CASTER, aura=MOD_STUN, basepoints=0)],
+          aura_text="Writing down what is read."),
+    # Holds Wystan at the lectern until the scriptorium door is shut (5 s into the fight). Whoever pulls him from
+    # the doorway would otherwise fight him in the hall, with his scribes safe behind the closed door.
+    spell(280, "Last Stroke", 14, SHADOW,
+          "Finishes the line before looking up, and does not move from the spot until it is written.",
+          "Interface/Icons/Spells/T_Icon_Arcane_53.htex",
+          [effect(APPLY_AURA, CASTER, aura=MOD_ROOT, basepoints=0)],
+          duration=5500, aura_text="Finishing the line. Does not move."),
 ]
 
 # Player-visible text per locale, keyed by spell id: (name, description) and a third entry for
@@ -401,6 +437,59 @@ TRANSLATIONS = {
                  "La cire brûlante inflige $s0 points de dégâts de feu."),
         "ruRU": ("Разлитый воск",
                  "Горящий воск наносит $s0 ед. урона от огня."),
+    },
+    276: {
+        "deDE": ("Geschriebener Name",
+                 "Schreibt den Namen des Ziels auf den Boden. Nach 2 Sek. verläuft die Tinte und "
+                 "verursacht 12 Sek. lang alle 2 Sek. $277s0 Schattenschaden bei allen, die darin "
+                 "stehen."),
+        "frFR": ("Nom écrit",
+                 "Écrit le nom de la cible sur le sol. Après 2 s, l'encre coule et inflige $277s0 "
+                 "points de dégâts d'ombre toutes les 2 s pendant 12 s à quiconque s'y tient."),
+        "ruRU": ("Написанное имя",
+                 "Пишет имя цели на полу. Через 2 сек. чернила растекаются, нанося $277s0 ед. урона "
+                 "от тьмы каждые 2 сек. в течение 12 сек. всем, кто стоит в них."),
+    },
+    277: {
+        "deDE": ("Geschriebener Name",
+                 "Die Tinte verursacht $s0 Schattenschaden."),
+        "frFR": ("Nom écrit",
+                 "L'encre inflige $s0 points de dégâts d'ombre."),
+        "ruRU": ("Написанное имя",
+                 "Чернила наносят $s0 ед. урона от тьмы."),
+    },
+    278: {
+        "deDE": ("Vorlesen",
+                 "Liest aus dem vierten Buch vor und verursacht $s0 Schattenschaden bei allen Gegnern "
+                 "im Umkreis von 40 Metern."),
+        "frFR": ("Lecture à voix haute",
+                 "Lit le quatrième livre à voix haute, infligeant $s0 points de dégâts d'ombre à tous "
+                 "les ennemis dans un rayon de 40 mètres."),
+        "ruRU": ("Чтение вслух",
+                 "Читает вслух четвёртую книгу, нанося $s0 ед. урона от тьмы всем врагам в радиусе "
+                 "40 метров."),
+    },
+    279: {
+        "deDE": ("Abschrift",
+                 "Schreibt mit, was aus dem Buch vorgelesen wird.",
+                 "Schreibt mit, was vorgelesen wird."),
+        "frFR": ("Copie",
+                 "Prend note de ce qui est lu dans le livre.",
+                 "Prend note de ce qui est lu."),
+        "ruRU": ("Переписывание",
+                 "Записывает то, что читают из книги.",
+                 "Записывает то, что читают вслух."),
+    },
+    280: {
+        "deDE": ("Letzter Strich",
+                 "Schreibt die Zeile zu Ende, bevor er aufblickt, und weicht so lange nicht von der Stelle.",
+                 "Schreibt die Zeile zu Ende. Weicht nicht von der Stelle."),
+        "frFR": ("Dernier trait",
+                 "Termine sa ligne avant de lever les yeux et ne bouge pas tant qu'elle n'est pas écrite.",
+                 "Termine sa ligne. Ne bouge pas."),
+        "ruRU": ("Последний штрих",
+                 "Дописывает строку, прежде чем поднять взгляд, и до тех пор не сходит с места.",
+                 "Дописывает строку. Не сходит с места."),
     },
 }
 
