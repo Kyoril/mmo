@@ -124,6 +124,22 @@ class DefaultBaseTests(unittest.TestCase):
 
 
 class ChangedFilesTests(unittest.TestCase):
+	def test_a_moved_submodule_counts_although_the_checkout_ignores_submodules(self):
+		with tempfile.TemporaryDirectory() as repo:
+			def git(*args):
+				subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True, capture_output=True)
+
+			def point_data_at(digit):
+				git("update-index", "--add", "--cacheinfo", "160000," + digit * 40 + ",data/editor")
+				git("commit", "-q", "-m", digit)
+
+			git("init", "-q", "-b", "develop")
+			git("config", "diff.ignoreSubmodules", "all")
+			point_data_at("1")
+			git("switch", "-q", "-c", "feature/x")
+			point_data_at("2")
+			self.assertIn("data/editor", select_steps.changed_files("develop", repo))
+
 	def test_unknown_base_means_no_answer(self):
 		self.assertIsNone(select_steps.changed_files("refs/heads/does-not-exist-anywhere"))
 
