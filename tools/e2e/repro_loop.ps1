@@ -3,7 +3,7 @@
 # Runs one E2E scenario repeatedly against an already-running stack and keeps every transcript,
 # so an intermittent failure can be measured instead of argued about.
 #
-# A single red run says nothing on its own: crypt_wing_bosses and instant_cast_swing_timer both
+# A single red run says nothing on its own: two scenarios both
 # failed at rates (roughly 1 in 5 and 1 in 6) where "machine load" and "real bug" look identical
 # from one sample. Twelve runs with their transcripts side by side tell them apart.
 #

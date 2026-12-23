@@ -66,7 +66,7 @@ git clone https://github.com/Kyoril/mmo.git
 cd mmo
 git submodule update --init
 cmake -S . -B build -DMMO_BUILD_CLIENT=ON -DMMO_BUILD_EDITOR=ON -DMMO_BUILD_TOOLS=ON
-cmake --build build --config Release
+cmake --build build --config Release -j
 ```
 
 You can also open the generated solution in `build/` with Visual Studio. The programs are written to `bin/`.

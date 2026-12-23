@@ -19,7 +19,7 @@
 #include "game/chat_type.h"
 #include "game_server/objects/game_player_s.h"
 #include "game_protocol/game_protocol.h"
-#include "game_server/world_server_inventory_repository.h"
+#include "world_server_inventory_repository.h"
 #include "group_manager.h"
 #include "bug_report_service.h"
 #include "log/default_log_levels.h"

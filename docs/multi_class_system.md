@@ -101,7 +101,7 @@ thresholds, names and texts from its copies of the same tables. The table of all
 7. Copy new texts to `tools/ui_test/mocks/21_attribute_stages.lua` and look at the tooltip with the `character_attributes`
    scenario of `ui_test`.
 
-End to end, `e2e/scenarios/attribute_points.lua` covers stage 1, relog and reset, `attribute_stages.lua` a class bonus and
+End to end, `e2e/scenarios/attribute_points.lua` covers stage 1, relog and reset, `relog_keeps_aura_health.lua`
 health across a logout, and `seamless_group_join.lua` the shard change.
 
 ### Spellbook (class-bound, FFXIV-like)

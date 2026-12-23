@@ -110,6 +110,14 @@ class BanditCampsDataTest(unittest.TestCase):
             self.assertGreater(mages, 0.0, camp)
             self.assertLess(mages * 3.0, bandits, f"{camp}: expected {bandits:.1f} bandits and {mages:.1f} mages")
 
+    def test_camps_have_mixed_spawn_points_which_are_up(self):
+        # Without mixed points only the fixed mages stand there, and a camp never changes between respawns.
+        for camp in CAMPS:
+            spawns = self.camp_spawns(camp)
+            mixed = [s for s in spawns if {FOREST_BANDIT, BANDIT_MAGE} <= {e.unitentry for e in s.unitentries if e.weight > 0}]
+            self.assertGreaterEqual(len(mixed), 5, camp)
+            self.assertEqual([], [s.name for s in spawns if not (s.isactive and s.respawn)], camp)
+
     def test_packs_are_spaced_beyond_the_assist_radius(self):
         # Spawn names end in NN; a pack is a set of points closer than the assist radius.
         # Every point must be either inside one pack or farther than the assist radius from all others,

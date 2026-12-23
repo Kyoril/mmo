@@ -26,14 +26,14 @@ local startX = GetPosX(me)
 local startY = GetPosY(me)
 local startZ = GetPosZ(me)
 
--- Half speed: the walk takes twice as long, and the speed check must not mind.
-GM.SetSpeed(0.5)
+-- Half the normal 7 yards per second: the walk takes twice as long, and the speed check must not mind.
+GM.SetSpeed(3.5)
 Sleep(500)
 Assert(MoveTo(startX + 15, startY, startZ, 60000), "should walk 15 yards at half speed")
 Assert(not IsDisconnected(), "the server should still accept the slowed client")
 assertServerAgrees("half speed")
 
-GM.SetSpeed(1.0)
+GM.SetSpeed(7.0)
 Sleep(500)
 Assert(MoveTo(startX, startY, startZ, 30000), "should walk back at full speed")
 Assert(not IsDisconnected(), "the server should still accept the client back at full speed")

@@ -116,6 +116,12 @@ WHAT PLAYERS NEVER SEE (leave it out completely, do not translate it into metaph
 - Editor and tooling changes, level-building and authoring work (rooms, portals, collision, navigation meshes, imported art kits, terrain copy/paste tools), build, test, deployment, backup and server operations, the bug-reporting helpers, the launcher's internals, data migrations, anything about "the night watch", "record keepers" or other stand-ins for infrastructure. No "Behind the Scenes" section. If a change has no effect a player could notice, it does not appear. If the dungeon's rooms were only rebuilt, say at most that the dungeon is now more complete, and only if the input shows it is playable.
 - Never mention commit hashes, file names, ids, command-line flags, code identifiers, or programming and tooling terms (thread, packet, cache, API, CI, tests, refactor, branch, merge, Docker, database, server, editor, navmesh, collision shape, gizmo, submodule, import, script). Spell and item ids in the input are for your understanding only; never print them.
 
+CHANGED VALUES
+- The section "Changed values in the game data" is read from the game itself. It is the authority on numbers: when a commit message disagrees with it, the values win. "old -> new" is what players had before and have now.
+- Use it for what players feel: spells and talents stronger, weaker, cheaper or faster, new and changed items, rewards, drops, creatures. Say it like patch notes do ("Rend's cooldown reduced from 8 to 6 seconds"). You need not mention everything: choose what matters and merge the rest ("Many quests now offer more rewards to choose from").
+- Translate it. "Effect School Damage: 17 to 22" is direct damage, "bonus factor" is how strongly the spell grows with the caster's power (say it grows more or less, not the factor), "[Mage]" is whose spell it is, "$s0" and "$D" are placeholders for a number and a duration that you must never print. The names of loot tables and the words "[OBSOLETE]" are internal: never print them, and leave out anything obsolete.
+- A creature's spell is not a class change. Do not spoil: name new bosses and rewards, but not how a quest or a boss fight ends.
+
 TRUTH
 - Only describe what the input supports. Do not invent features, numbers, names, zones, classes or lore. If the input does not give a number, give no number.
 - When a fix is described from the developer's side, rewrite it from the player's side: what used to go wrong, what happens now.
@@ -238,6 +244,8 @@ def build_context(commits, data, budget=CONTEXT_BUDGET):
 			for old, new in diff["renamed"]:
 				lines.append("- Renamed {}: {} -> {}".format(key, old, new))
 		parts.append("\n".join(lines))
+	if data.get("details"):
+		parts.append("## Changed values in the game data\n" + data["details"])
 	for key, title in (("editor_commits", "Game data changes"), ("client_commits", "Art, sound and interface changes")):
 		if data.get(key):
 			parts.append("## {}\n{}".format(title, "\n".join(_format_commit(c, True) for c in data[key])))

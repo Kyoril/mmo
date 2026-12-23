@@ -238,7 +238,7 @@ character first, so the kill grants real kill xp and quest kill credit),
 `GM.PlayCutscene(cutsceneId)` (plays a cutscene for this character, see "Cutscenes" below),
 `GM.Summon(playerName)` (teleports that player to this character, across maps and into instances),
 `GM.Revive()` (revives the current target, or the character itself without one),
-`GM.SetSpeed(multiplier)`, `GM.AcceptQuest(questId)` (no questgiver needed),
+`GM.SetSpeed(yardsPerSecond)` (7 is normal), `GM.AcceptQuest(questId)` (no questgiver needed),
 `GM.SetTimeOfDay("HH:MM[:SS]" [, transitionSeconds]) -> "HH:MM:SS"` and
 `GM.ResetTimeOfDay([transitionSeconds]) -> "HH:MM:SS"` (change the realm-wide time of day,
 default transition 8s; wait for the resulting GameTimeInfo and return the time it carries —
@@ -303,13 +303,13 @@ character, like godmode)
   character class (each class gets its own character), `-- e2e-timeout: <seconds>`
   extends the 120s default for long scenarios, and `-- e2e-own-character: <letters>`
   gives the scenario a dedicated character so it does not share progression state with
-  other scenarios of the same class (see `quest_path_1_to_10.lua`, which must start
-  at level 1).
+  other scenarios of the same class (see `escort_cut_short.lua`, whose quest chain state
+  must be clean).
 - `-- e2e-companions: <count> <script>` gives the scenario extra players: `<count>` clients that run
   `e2e/companions/<script>.lua` while it runs, each with its own GM account. Their characters
   belong to this scenario alone, because characters keep their position: they are named `Crowd`, then the
-  letters of `e2e-own-character` (required here, at most 6), then `a`, `b`, ..., e.g. `Crowddra`. Wait
-  for them with `FindUnitByName` (see `dynamic_respawn.lua`). The runner stops them afterwards; their output is in `e2e/runtime/logs/companion_<n>.*`.
+  letters of `e2e-own-character` (required here, at most 6), then `a`, `b`, ..., e.g. `Crowdcrga`. Wait
+  for them with `FindUnitByName` (see `crash_in_group_dungeon.lua`). The runner stops them afterwards; their output is in `e2e/runtime/logs/companion_<n>.*`.
 - `-- e2e-companions-gm: 0` gives the companions ordinary accounts. Game masters skip the login queue.
 - `-- e2e-stack: shards` runs the scenario on a stack with two world nodes (`e2e_up.ps1 -Shards`): two
   shards per map, the second one opened for the second player, and a world that is full with four
@@ -318,8 +318,7 @@ character, like godmode)
 - `-- e2e-stack: direct` is the same with players connecting to both nodes themselves, which a change of the
   shard without a loading screen needs, and a limit of five players. `-- e2e-stack: onenode` runs both shards on one node.
 - `-- e2e-stack: merging` is `direct` with up to three players per shard, so that a shard can be closed with `GM.CloseShard(id, seconds)`;
-  see `e2e/shared/merging.lua`. `mixedmerging` has one node that players reach through the realm, and with `automerge`
-  half-empty shards merge on their own within seconds.
+  see `e2e/shared/merging.lua`. `mixedmerging` has one node that players reach through the realm.
 - `-- e2e-stack: retiring` has two nodes and one shard per map, as production has, to retire a node; see `e2e/shared/retiring.lua`.
 - `-- e2e-kills-server: 1` brings the stack up again after the scenario, which kills one of the servers (`e2e/shared/kill_node.lua`).
 - `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
@@ -340,7 +339,7 @@ character, like godmode)
   same class starts there, and most scenarios port only relative to where they stand
   (`GM.Worldport(0, GetPosX(me) + 3, ...)`). A scenario that travels to another
   settlement or into a dungeon must therefore take its own character, or every later
-  scenario of that class runs from there (see `haven_day_night.lua`, `hollow_choir_*`).
+  scenario of that class runs from there (see `haven_road_mechanics.lua`, `hollow_choir_*`).
 - The runner retries a scenario **once** on infrastructure failures (exit 2/3/4 —
   connect, timeout, disconnect) because a reconnect within ~1s of the previous
   session can race server-side session cleanup. Assertion failures (exit 1) are

@@ -9,16 +9,12 @@
 // What is covered here is GameUnitS::OnSpellCastEnded, which is where a finished cast decides
 // whether to touch the swing timer at all.
 //
-// SCAFFOLDING LIMIT: no cast can actually be started from this suite. SpellCast::StartCast returns
-// FailedError before doing anything when the caster has no WorldInstance, and no test in
-// game_server_tests constructs one -- cc_movement_test and cc_ai_test deliberately test the
-// *no*-WorldInstance paths. So the hook is driven directly here, with the swing countdown put into
-// the state each kind of cast leaves behind, and the wiring that delivers `ended` to it exactly
-// once per cast is covered only by the shape of the code (a single lifetime-scoped subscription
-// taken in the constructor). Building a WorldInstance fixture would let both move down to unit
-// level; the primitive underneath is pinned by src/tests/base_tests/test_countdown.cpp.
+// Most cases drive the hook directly, with the swing countdown put into the state each kind of cast
+// leaves behind. The last one casts real spells in a world, which covers the wiring in between. The
+// primitive underneath is pinned by src/tests/base_tests/test_countdown.cpp.
 
 #include "catch.hpp"
+#include "persistent_pet_fixture.h"
 
 #include "game_server/objects/game_unit_s.h"
 #include "base/timer_queue.h"
@@ -204,4 +200,28 @@ TEST_CASE_METHOD(SwingTimerFixture, "A swing by a dead attacker clears both halv
 
 	CHECK(attacker->GetVictim() == nullptr);
 	CHECK((attacker->Get<uint32>(object_fields::Flags) & unit_flags::Attacking) == 0);
+}
+
+TEST_CASE_METHOD(pet_tests::PersistentPetFixture, "Casting an instant spell in a fight leaves the next swing alone, a cast with a cast time delays it", "[swing_timer]")
+{
+	const auto player = SpawnPlayer(4);
+	const auto creature = SpawnCreature(*rockUnit, Vector3(1.0f, 0.0f, 0.0f));
+	player->StartAttack(creature);
+	REQUIRE(player->IsAttackSwingArmed());
+
+	// Past the opening swing, so that a whole interval lies ahead
+	const GameTime opening = player->GetNextAttackSwingTime();
+	REQUIRE(RunUntil([&] { return player->IsAttackSwingArmed() && player->GetNextAttackSwingTime() > opening; }));
+
+	const GameTime scheduled = player->GetNextAttackSwingTime();
+	// A swing armed again now would be later than the scheduled one
+	RunFor(std::chrono::milliseconds(50));
+	REQUIRE(CastAt(*player, pet_tests::BiteSpellId, creature.get()) == spell_cast_result::CastOkay);
+	CHECK(player->IsAttackSwingArmed());
+	CHECK(player->GetNextAttackSwingTime() == scheduled);
+
+	REQUIRE(CastAt(*player, pet_tests::BiteSpellId, creature.get(), 50) == spell_cast_result::CastOkay);
+	CHECK_FALSE(player->IsAttackSwingArmed());
+	REQUIRE(RunUntil([&] { return player->IsAttackSwingArmed(); }));
+	CHECK(player->GetNextAttackSwingTime() > scheduled);
 }

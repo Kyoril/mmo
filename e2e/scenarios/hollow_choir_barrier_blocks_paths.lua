@@ -47,7 +47,8 @@ GM.Worldport(1, APSE_X, STAIR_Y, 0.0, 0)
 Sleep(2000)
 GM.Godmode(true)
 local crossed = false
-local deadline = 40
+-- A mob that finds a way is through within three seconds.
+local deadline = 12
 for i = 1, deadline do
 	Sleep(1000)
 	if i % 4 == 0 then
