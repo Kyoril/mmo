@@ -252,6 +252,27 @@ during a run. G (passage to the cloister) and L (gallery) wait for the geometry.
 **Trash.** Gravewarden (92, Warden's Cleave 266), Mourning Cantor (93, Mournful Dirge 267),
 Candlebearer (94, leaves Spilled Wax 268 where it dies), Restless Novice (95).
 
+**Clothes.** Models 36 and 37 are the undead body without clothes; no creature uses them directly.
+Every undead unit has a model row of its own, a copy of 36 (male) or 37 (female) with the outfit in
+`item_displays`, put on in list order. Item displays 425-442 are existing garments in another cloth
+of the stock, so there is no new art. The same rows dress the undead of the abbey ruin and the
+Barrowfront. `tools/tests/test_hollow_choir_clothing.py` keeps them dressed and tells them apart.
+
+| Unit | Model | Look |
+|---|---|---|
+| 58 Risen Laborer | 107 (108 woman, unused while `random_gender` is off) | leather jerkin, patched trousers, stone hammer |
+| 82 Wax-Sealed Husk | 109 | wax-coloured wrappings, closed pointed hood |
+| 83 Choirbound Acolyte | 110 | violet habit |
+| 89 Risen Novice | 111 | blue tunic, grey trousers, boots |
+| 90 Mourning Chorister | 112 | grey mourning habit, veil |
+| 91 Hollow Chorister | 113 | white surplice over Veyr's violet skirt |
+| 92 Gravewarden | 114 | grave-grey mail over a brown habit, mace, shield |
+| 93 Mourning Cantor | 115 | teal habit over Mereth's skirt, bracers, cape, veil |
+| 94 Candlebearer | 116 | white surplice over Oswin's skirt, his candles on the shoulders |
+| 95 Restless Novice | 117 | plain brown habit, hood |
+| 223 Abbey Sentinel | 118 | blue-grey watch mail, violet tabard and cape, halberd |
+| 224 Ashen Chorister | 119 | ash-striped habit, hood, veil, staff |
+
 ## Encounters
 
 `tools/hollow_choir/author_triggers.py`, triggers 53-76 and 228-255.
