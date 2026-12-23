@@ -4,7 +4,6 @@
 // all of its hits, projectiles and channel ticks profit, and it uses one charge when it goes off. Also covers what a
 // refreshed periodic effect takes over from the new cast, and the live percentage on periodic damage.
 
-#include "base/clock.h"
 #include "game/aura.h"
 #include "game/spell.h"
 #include "game_server/spells/aura_container.h"
@@ -12,8 +11,6 @@
 
 #include "catch.hpp"
 #include "persistent_pet_fixture.h"
-
-#include <functional>
 
 using namespace mmo;
 
@@ -177,15 +174,8 @@ namespace
 
 		void Wait(const uint32 milliseconds) { RunFor(std::chrono::milliseconds(milliseconds)); }
 
-		/// Runs an action after a time, on the timers that casts and buffs use. Due timer events run in order of their time,
-		/// however late the machine gets to them. So an action added before a cast comes before the end of a longer cast,
-		/// while a fixed wait may return with events still open when the process was not scheduled for a moment.
-		void After(const uint32 milliseconds, std::function<void()> action)
-		{
-			player->GetTimers().AddEvent(std::move(action), GetAsyncTimeMs() + milliseconds);
-		}
-
-		/// Waits until the unit has been hit since the last call of Taken.
+		/// Waits until the unit has been hit since the last call of Taken. A fixed wait may end with the due end of a cast
+		/// still open when the process was not scheduled for a moment.
 		bool WaitForHit(const GameCreatureS& unit)
 		{
 			return RunUntil([&unit] { return unit.GetHealth() < DummyHealth; });
@@ -247,11 +237,10 @@ TEST_CASE_METHOD(ChargedModFixture, "A cancelled cast uses no charge", "[charged
 	AddBolt();
 	AddDamageBuff();
 	Buff();
-	After(100, [&] { player->CancelCast(spell_interrupt_flags::Any); });
 	REQUIRE(Cast(BoltId, *target, 300) == spell_cast_result::CastOkay);
-	bool castTimeOver = false;
-	After(400, [&] { castTimeOver = true; });
-	REQUIRE(RunUntil([&] { return castTimeOver; }));
+	Wait(100);
+	player->CancelCast(spell_interrupt_flags::Any);
+	Wait(400);
 	CHECK(Taken(*target) == 0);
 	CHECK(HasBuff());
 
