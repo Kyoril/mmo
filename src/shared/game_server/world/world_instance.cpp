@@ -808,16 +808,6 @@ namespace mmo
 		const bool isPlayer = remove.GetTypeId() == ObjectTypeId::Player;
 		m_objectsByGuid.erase(it);
 
-		// Clear update
-		if (m_queuedObjectUpdates.contains(strong.get()))
-		{
-			m_queuedObjectUpdates.erase(strong.get());
-		}
-		if (m_objectUpdates.contains(strong.get()))
-		{
-			m_objectUpdates.erase(strong.get());
-		}
-
 		// No need for visibility updates for item objects
 		if (!remove.IsItem() && !remove.IsContainer())
 		{
@@ -876,6 +866,12 @@ namespace mmo
 				}
 			}
 		}
+
+		// Only now: OnDespawn drops the auras while the object still points at this world, and each of
+		// them queues an update for its owner. Afterwards the object has no world to queue itself in,
+		// so no raw pointer outlives it.
+		m_objectUpdates.erase(strong.get());
+		m_queuedObjectUpdates.erase(strong.get());
 
 		if (remove.destroy)
 		{
@@ -960,6 +956,12 @@ namespace mmo
 		{
 			m_objectUpdates.erase(&object);
 		}
+	}
+
+	bool WorldInstance::IsObjectUpdateQueued(const GameObjectS& object) const
+	{
+		auto* key = const_cast<GameObjectS*>(&object);
+		return m_objectUpdates.contains(key) || m_queuedObjectUpdates.contains(key);
 	}
 
 	void WorldInstance::FlushObjectUpdate(const uint64 guid)
