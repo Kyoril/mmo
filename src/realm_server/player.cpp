@@ -3201,6 +3201,10 @@ namespace mmo
 			RegisterPacketHandler(game::client_realm_packet::GmShardList, *this, &Player::OnGmShardList);
 			RegisterPacketHandler(game::client_realm_packet::GmShardGoto, *this, &Player::OnGmShardGoto);
 			RegisterPacketHandler(game::client_realm_packet::GmShardClose, *this, &Player::OnGmShardClose);
+			RegisterPacketHandler(game::client_realm_packet::GmShardDrain, *this, &Player::OnGmShardDrain);
+			RegisterPacketHandler(game::client_realm_packet::GmNodeList, *this, &Player::OnGmNodeList);
+			RegisterPacketHandler(game::client_realm_packet::GmNodeRetire, *this, &Player::OnGmNodeRetire);
+			RegisterPacketHandler(game::client_realm_packet::GmNodeRetireCancel, *this, &Player::OnGmNodeRetireCancel);
 			RegisterPacketHandler(game::client_realm_packet::SwitchWorldNow, *this, &Player::OnSwitchWorldNow);
 
 #if MMO_WITH_DEV_COMMANDS
@@ -5106,6 +5110,122 @@ namespace mmo
 		const GameTime countdown = seconds > 0 ? constants::OneSecond * seconds : m_shardService.GetLimits().closeCountdown;
 		const auto refusal = m_shardService.CloseShard(shardId, countdown);
 		SendSystemMessage(refusal ? DescribeRefusal(*refusal) + "." : "The shard closes in " + std::to_string(countdown / constants::OneSecond) + " seconds.");
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmShardDrain(game::IncomingPacket &packet)
+	{
+		String prefix;
+		if (!(packet >> io::read_container<uint8>(prefix)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " tried to drain a shard without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		const InstanceId shardId = m_shardService.GetDirectory().FindByPrefix(prefix);
+		if (shardId.is_nil() || !m_shardService.Drain(shardId))
+		{
+			SendSystemMessage("No shard, or more than one, has an id that starts with '" + prefix + "'.");
+			return PacketParseResult::Pass;
+		}
+
+		ILOG("Account " << GetAccountName() << " drains shard " << shardId);
+		SendSystemMessage("The shard takes no new players and closes once it is empty.");
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmNodeList(game::IncomingPacket &packet)
+	{
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " requested the node list without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		const ClusterInfo cluster = m_shardService.GetDirectory().Describe();
+		game::NodeListData list;
+		for (const NodeInfo& info : cluster.nodes)
+		{
+			const std::shared_ptr<World> world = m_worldManager.GetWorldById(info.id);
+			game::NodeListData::Node node{ world ? world->GetWorldName() : String(), info.isRetiring, info.players, info.playerCapacity, info.shards };
+			for (const DungeonInfo& dungeon : cluster.dungeons)
+			{
+				if (dungeon.node == info.id)
+				{
+					node.dungeons.push_back({ dungeon.id, dungeon.mapId, dungeon.players });
+				}
+			}
+			list.nodes.push_back(std::move(node));
+		}
+
+		SendPacket([&list](game::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(game::realm_client_packet::GmNodeListResult);
+			outPacket << list;
+			outPacket.Finish();
+		});
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmNodeRetire(game::IncomingPacket &packet)
+	{
+		String name;
+		uint32 seconds = 0;
+		if (!(packet >> io::read_container<uint8>(name) >> io::read<uint32>(seconds)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " tried to retire a world node without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		const std::shared_ptr<World> world = m_worldManager.GetWorldByName(name);
+		const GameTime countdown = seconds > 0 ? constants::OneSecond * seconds : m_shardService.GetLimits().closeCountdown;
+		const auto result = m_shardService.RetireNode(world ? world->GetNodeId() : 0, countdown);
+		if (const auto* refusal = std::get_if<RetireRefusal>(&result))
+		{
+			SendSystemMessage(DescribeRefusal(*refusal) + ".");
+			return PacketParseResult::Pass;
+		}
+
+		ILOG("Account " << GetAccountName() << " retires world node " << name);
+		const RetirePlan& plan = std::get<RetirePlan>(result);
+		SendSystemMessage("The node retires: " + std::to_string(plan.players) + " players leave within " + std::to_string(countdown / constants::OneSecond) +
+			" seconds, " + std::to_string(plan.newShards) + " new shards open for them.");
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmNodeRetireCancel(game::IncomingPacket &packet)
+	{
+		String name;
+		if (!(packet >> io::read_container<uint8>(name)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " tried to keep a world node without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		const std::shared_ptr<World> world = m_worldManager.GetWorldByName(name);
+		if (!world || !m_shardService.CancelRetiring(world->GetNodeId()))
+		{
+			SendSystemMessage("No such node is retiring, or it is shutting down already.");
+			return PacketParseResult::Pass;
+		}
+
+		ILOG("Account " << GetAccountName() << " keeps world node " << name);
+		SendSystemMessage("The node stays. Shards that are closing already do close.");
 		return PacketParseResult::Pass;
 	}
 

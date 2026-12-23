@@ -760,6 +760,22 @@ namespace mmo
 		/// @param seconds The countdown, 0 for the realm's setting.
 		void GmShardClose(const std::string& shard, uint32 seconds);
 
+		/// GAME MASTER (gm_level::SeniorGm) only. Stops a shard from attracting players, it closes once it is empty.
+		/// @param shard The shard id or a unique start of it.
+		void GmShardDrain(const std::string& shard);
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Requests the world nodes of the realm.
+		void GmNodeList();
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Moves the players of a world node to others and shuts it down.
+		/// @param name The name of the node.
+		/// @param seconds The countdown, 0 for the realm's setting.
+		void GmNodeRetire(const std::string& name, uint32 seconds);
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Takes a retiring world node back into the pool.
+		/// @param name The name of the node.
+		void GmNodeRetireCancel(const std::string& name);
+
 	public:
 		/// Gets a constant list of character views.
 		const std::vector<CharacterView>& GetCharacterViews() const { return m_characterViews; }

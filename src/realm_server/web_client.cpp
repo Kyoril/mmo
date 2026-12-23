@@ -734,21 +734,9 @@ namespace mmo
 	{
 		const auto& arguments = request.getPostFormArguments();
 		const auto name = arguments.find("name");
-		const ShardService* shards = m_service.GetShardService();
 		WorldManager* worlds = m_service.GetWorldManager();
-		if (name == arguments.end() || !shards || !worlds)
-		{
-			return 0;
-		}
-
-		for (const NodeInfo& node : shards->GetDirectory().ListNodes())
-		{
-			if (const std::shared_ptr<World> world = worlds->GetWorldById(node.id); world && world->GetWorldName() == name->second)
-			{
-				return node.id;
-			}
-		}
-		return 0;
+		const std::shared_ptr<World> world = name != arguments.end() && worlds ? worlds->GetWorldByName(name->second) : nullptr;
+		return world ? world->GetNodeId() : 0;
 	}
 
 	std::optional<GameTime> WebClient::ReadCountdown(const net::http::IncomingRequest& request, web::WebResponse& response, const ShardService& shards) const

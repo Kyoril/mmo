@@ -63,6 +63,18 @@ namespace mmo
 		return it != m_worlds.end() ? *it : nullptr;
 	}
 
+	std::shared_ptr<World> WorldManager::GetWorldByName(const String& name)
+	{
+		std::scoped_lock lock{ m_worldsMutex };
+
+		// Connections that have not logged in yet have no name.
+		const auto it = std::find_if(m_worlds.begin(), m_worlds.end(), [&name](const std::shared_ptr<World>& world)
+		{
+			return !name.empty() && world->GetWorldName() == name;
+		});
+		return it != m_worlds.end() ? *it : nullptr;
+	}
+
 	void WorldManager::DisconnectOlderConnections(const World& world)
 	{
 		// Copied out for the same reason as in DisconnectAll.
