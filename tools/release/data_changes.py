@@ -23,6 +23,8 @@ CATALOGS = {
 	"zones": ("zones_pb2", "Zones", "zones.data"),
 }
 MAX_NAMES = 25
+# Characters of the model input the changed values may take (patch_notes.CONTEXT_BUDGET is the whole).
+DETAILS_BUDGET = 20000
 GIT_TIMEOUT_S = 900
 
 
@@ -113,15 +115,31 @@ def catalog_changes(repo, old, new, modules):
 	return changes
 
 
+def value_changes(repo, old, new, budget=DETAILS_BUDGET):
+	"""The changed values between two data repo commits as text, with names for ids: what
+	`tools/data_diff/gamedata.py diff` shows, cut to `budget` characters."""
+	folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data_diff")
+	if folder not in sys.path:
+		sys.path.insert(0, folder)
+	import gamedata
+	import gamedata_diff
+	import gamedata_schema
+
+	stems = gamedata.changed_stems(repo, old, new)
+	decoder, enums = gamedata_schema.open_decoder(), gamedata_schema.Enums()
+	worlds = [gamedata.world_at(decoder, enums, repo, revision) for revision in (old, new)]
+	return gamedata_diff.render(gamedata_diff.compare(*worlds, stems), budget=budget, internal=False)
+
+
 def collect(repo_root, previous, commit, workdir, log=print):
 	"""Data-repo commit messages and catalog changes between two main-repo commits.
 
-	Returns {"editor_commits": [...], "client_commits": [...], "catalogs": {...}}; any part that
-	cannot be read is left empty and logged.
+	Returns {"editor_commits": [...], "client_commits": [...], "catalogs": {...}, "details": str};
+	any part that cannot be read is left empty and logged.
 	"""
 	from make_release_manifest import submodule_commit
 
-	result = {"editor_commits": [], "client_commits": [], "catalogs": {}}
+	result = {"editor_commits": [], "client_commits": [], "catalogs": {}, "details": ""}
 	urls = _submodule_urls(repo_root)
 	for path, key in (("data/editor", "editor_commits"), ("data/client", "client_commits")):
 		try:
@@ -140,6 +158,8 @@ def collect(repo_root, previous, commit, workdir, log=print):
 					log("data_changes: grpc_tools unavailable, skipping data names")
 				else:
 					result["catalogs"] = catalog_changes(repo, old, new, modules)
+				if old:
+					result["details"] = value_changes(repo, old, new)
 		except Exception as error:  # Best-effort by contract: notes fall back to commit text.
 			log("data_changes: {} skipped: {}".format(path, error))
 	return result

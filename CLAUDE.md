@@ -314,6 +314,10 @@ Text property values in XML are automatically localized. In lua, you should use 
 
 All static game data (spells, items, creatures, quests, maps, etc.) is defined in Protobuf schemas at `src/shared/proto_data/*.proto`. The compiled data is loaded by the realm and world servers at startup from `data/editor/`.
 
+The files are binary. `python tools/data_diff/gamedata.py diff [OLD [NEW]]` shows what changed in them
+in readable form (default: newest nightly against the files on disk), and `gamedata.py setup` teaches
+`git diff` and `git merge` to handle them in a checkout; see [tools/data_diff/README.md](tools/data_diff/README.md).
+
 ### Docker / Server Deployment
 
 Three Dockerfiles: `Dockerfile.login_server`, `Dockerfile.realm_server`, `Dockerfile.world_server`. Orchestrated via `compose.yml`. Environment variables for MySQL connection, REST API credentials, realm/world registration hashes.
