@@ -19,7 +19,7 @@
 #include "game/chat_type.h"
 #include "game_server/objects/game_player_s.h"
 #include "game_protocol/game_protocol.h"
-#include "game_server/world_server_inventory_repository.h"
+#include "world_server_inventory_repository.h"
 #include "group_manager.h"
 #include "bug_report_service.h"
 #include "log/default_log_levels.h"
@@ -56,116 +56,13 @@ namespace mmo
 
 	void RealmConnector::Reset()
 	{
-		// Reset srp6a values
-		m_B = 0;
-		m_s = 0;
-		m_unk = 0;
-		m_a = 0;
-		m_x = 0;
-		m_v = 0;
-		m_u = 0;
-		m_A = 0;
-		m_S = 0;
-
-		// Reset session key
-		m_sessionKey = 0;
-
-		// Reset calculated hash values
-		M1hash.fill(0);
-		M2hash.fill(0);
+		// Forget the last login
+		m_login.reset();
 
 		// Clear all packet handlers just to be sure
 		m_packetHandlers.clear();
 	}
 	
-	void RealmConnector::DoSRP6ACalculation()
-	{
-		// Generate a
-		m_a.setRand(19 * 8);
-		assert(m_a.asUInt32() > 0);
-
-		// Hash generator
-		HashGeneratorSha1 gen;
-
-		// Calculate x
-		gen.update(reinterpret_cast<const char*>(m_s.asByteArray().data()), m_s.getNumBytes());
-		gen.update(reinterpret_cast<const char*>(m_authHash.data()), m_authHash.size());
-		SHA1Hash xHash = gen.finalize();
-		m_x.setBinary(xHash.data(), xHash.size());
-
-		// Calculate v
-		m_v = constants::srp::g.modExp(m_x, constants::srp::N);
-
-		// Calculate A
-		m_A = constants::srp::g.modExp(m_a, constants::srp::N);
-
-		// Calculate u
-		SHA1Hash uHash = Sha1_BigNumbers({ m_A, m_B });
-		m_u.setBinary(uHash.data(), uHash.size());
-
-		// Calculate S
-		BigNumber k{ 3 };
-		m_S = (m_B - k * constants::srp::g.modExp(m_x, constants::srp::N)).modExp((m_a + m_u * m_x), constants::srp::N);
-		assert(m_S.asUInt32() > 0);
-
-		// Calculate proof hashes M1 (client) and M2 (server)
-
-		// Split it into 2 separate strings, interleaved
-		// Leave space for terminating 0
-		char S1[16 + 1], S2[16 + 1];
-		auto arrS = m_S.asByteArray(32);
-		for (uint32 i = 0; i < 16; i++)
-		{
-			S1[i] = arrS[i * 2];
-			S2[i] = arrS[i * 2 + 1];
-		}
-
-		// Calculate the hash for each string
-		gen.update(static_cast<const char*>(S1), 16);
-		SHA1Hash S1hash = gen.finalize();
-		gen.update(static_cast<const char*>(S2), 16);
-		SHA1Hash S2hash = gen.finalize();
-
-		// Re-combine them to form the session key
-		uint8 S_hash[40];
-		for (uint32 i = 0; i < 20; i++)
-		{
-			S_hash[i * 2] = S1hash[i];
-			S_hash[i * 2 + 1] = S2hash[i];
-		}
-
-		// Store the session key as BigNumber so that we can use it for 
-		// calculations later on.
-		m_sessionKey.setBinary(static_cast<uint8*>(S_hash), 40);
-
-		// Generate hash of plain username
-		gen.update(static_cast<const char*>(m_authName.c_str()), m_authName.size());
-		const auto userhash2 = gen.finalize();
-
-		// Generate N and g hashes
-		const auto Nhash = Sha1_BigNumbers({ constants::srp::N });
-		const auto ghash = Sha1_BigNumbers({ constants::srp::g });
-
-		// Combine N and g hash like this: (N ^ g)
-		uint8 Ng_hash[20];
-		for (uint32 i = 0; i < 20; i++) Ng_hash[i] = Nhash[i] ^ ghash[i];
-
-		// Convert hashes into big numbers so we can calculate easier
-		BigNumber t_acc{ userhash2.data(), userhash2.size() };
-		BigNumber t_Ng_hash{ Ng_hash, 20 };
-
-		// Caluclate M1 hash sent to the server
-		Sha1_Add_BigNumbers(gen, { t_Ng_hash, t_acc, m_s, m_A, m_B });
-		gen.update(reinterpret_cast<const char*>(S_hash), 40);
-		M1hash = gen.finalize();
-
-		// Calculate M2 hash to store for later comparison on server answer
-		Sha1_Add_BigNumbers(gen, { m_A });
-		gen.update(reinterpret_cast<const char*>(M1hash.data()), M1hash.size());
-		gen.update(reinterpret_cast<const char*>(S_hash), 40);
-		M2hash = gen.finalize();
-	}
-
 	bool RealmConnector::Login(const std::string& serverAddress, uint16 port, const std::string& worldName, std::string password)
 	{
 		// Reset authentication status
@@ -209,7 +106,6 @@ namespace mmo
 			// Read B number
 			std::array<uint8, 32> B{};
 			packet >> io::read_range(B);
-			m_B.setBinary(B.data(), B.size());
 
 			// Read and verify g
 			uint8 g = 0;
@@ -225,10 +121,10 @@ namespace mmo
 			// Read s (salt)
 			std::array<uint8, 32> s{};
 			packet >> io::read_range(s);
-			m_s.setBinary(s.data(), s.size());
 
 			// Do srp6a calculations
-			DoSRP6ACalculation();
+			m_login.emplace(m_authName, m_authHash);
+			m_login->Calculate(BigNumber{ B.data(), B.size() }, BigNumber{ s.data(), s.size() });
 
 			// Accept LogonProof packets from the login server from here on
 			RegisterPacketHandler(auth::realm_world_packet::LogonProof, *this, &RealmConnector::OnLogonProof);
@@ -241,8 +137,8 @@ namespace mmo
 				// A must be sent as a fixed 32-byte value. asByteArray() without a minimum
 				// size strips leading zero bytes (~1/256 logins), which would shorten the
 				// payload and misalign the realm server's fixed-size read of A and M1.
-				outPacket << io::write_range(m_A.asByteArray(32));
-				outPacket << io::write_range(M1hash);
+				outPacket << io::write_range(m_login->GetA().asByteArray(32));
+				outPacket << io::write_range(m_login->GetProof());
 				outPacket.Finish();
 			});
 		}
@@ -384,7 +280,7 @@ namespace mmo
 		m_hostedMapIds.clear();
 		std::copy(mapIds.begin(), mapIds.end(), std::back_inserter(m_hostedMapIds));
 
-		if (!m_sessionKey.isZero())
+		if (m_login)
 		{
 			PropagateHostedMapIds();
 		}
@@ -620,7 +516,7 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 			packet >> io::read_range(serverM2);
 
 			// Check that both match
-			if (std::equal(M2hash.begin(), M2hash.end(), serverM2.begin()))
+			if (m_login && serverM2 == m_login->GetExpectedAnswer())
 			{
 				ILOG("Successfully authenticated at the realm server! Players should now be ready to play on this world node!");
 				RegisterPacketHandler(auth::realm_world_packet::PlayerCharacterJoin, *this, &RealmConnector::OnPlayerCharacterJoin);

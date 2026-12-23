@@ -6,9 +6,11 @@
 #include "database.h"
 #include "base/non_copyable.h"
 #include "auth_protocol/auth_protocol.h"
+#include "auth_protocol/srp_server.h"
 #include "auth_protocol/auth_connection.h"
 #include "base/signal.h"
 #include "base/big_number.h"
+#include <optional>
 #include <atomic>
 #include <memory>
 #include <functional>
@@ -138,9 +140,7 @@ namespace mmo
 
 	private:
 		BigNumber m_sessionKey;
-		BigNumber m_s, m_v;
-		BigNumber m_b, m_B;
-		BigNumber m_unk3;
+		std::optional<SrpServer> m_srp;
 		BigNumber m_reconnectProof;
 		BigNumber m_reconnectKey;
 		SHA1Hash m_m2;

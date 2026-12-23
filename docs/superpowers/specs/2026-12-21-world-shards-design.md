@@ -6,8 +6,8 @@ never queue, and a merge reserves its places beforehand.
 Decisions marked **(user)** were made by the user. Everything marked **(call)** is a proposal by the
 author of this document that the user has not explicitly decided.
 
-This document has two parts: the overall architecture with its five projects, and the detailed
-design of project 1. Projects 2 to 5 get their own design document before they are built; what is
+This document has two parts: the overall architecture with its projects, and the detailed
+design of project 1. Projects 2 to 7 get their own design document before they are built; what is
 written about them here is the frame they have to fit into.
 
 # Part A: overall architecture
@@ -103,16 +103,14 @@ Client ---- Realm   login, characters, groups, friends, guild, chat, mail, shard
 4. **Operation.** Shards are merged (below), a node can be taken out of service in an orderly way, and
    players of a lost node land on another node instead of in character selection.
 
-5. **Several realm servers behind one realm. (user)** After project 2 the realm process is still the one part that cannot be
-   multiplied. Frame **(call)**:
-   - *Realm workers* hold the client connections and do characters, chat, mail and saving. There can be any number.
-     The login server names a worker to each client; the realm list still shows one realm.
-   - One *coordinator* per realm knows who is on which worker and decides shards, places, queue and character ownership.
-     It takes part only in logins, map changes and group changes. It needs a standby that takes over if it fails.
-   - Workers exchange messages for whispers, groups, guilds and channels instead of using each other's `Player*`.
-   - Limits that remain: the database, which can later be split by character; very large chat channels, which need a cap.
-   - It comes after project 4, or earlier if the measurement after project 2 shows that the realm gets tight.
-   - Until then, new realm code addresses other players by character id and never through a stored `Player*`.
+5. **Several realm servers behind one realm. (user)** *Realm workers* hold the client connections and do characters, chat, mail and
+   saving; there can be any number. Everything shared (who is where, shards, queue, groups, guilds, channels) sits in services that run
+   together in one process, the *hub*. Target **(user)**: the architecture can serve about 100,000 players on one realm.
+   See [the design](2026-12-23-realm-workers-design.md).
+6. **Services in processes of their own. (user)** Groups, guilds, chat and placement leave the hub and each run for themselves. Long term,
+   built separately after project 5, which already separates them by messages. Needs its own design.
+7. **Splitting the database. (call)** At 100,000 players about 1,700 characters are saved per second. When the measurement of project 5
+   shows that one database is not enough, characters are divided among several. Needs its own design.
 
 Later, not planned yet **(user)**: nodes that are started and stopped on demand, similar to a Kubernetes
 pool. Until then the operator provides a fixed pool of nodes. Nothing in these projects may assume that

@@ -338,6 +338,9 @@ namespace mmo
 
 		void OnCharacterData(std::optional<CharacterData> characterData);
 
+		/// Sets or resets the character of this session. The only place that may do so: others find the session by it.
+		void SetCharacterData(std::optional<CharacterData> characterData);
+
 		/// Finds a place on the map in the character data and joins the world node that has it.
 		/// @param login Whether the character enters the game, as opposed to changing maps.
 		/// @param overrideInstance The instance to join whatever the rules say, for game masters.

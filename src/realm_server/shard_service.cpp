@@ -129,7 +129,7 @@ namespace mmo
 		}
 
 		++move.failures;
-		move.retryAt = m_now() + (move.failures < MaxMoveFailures ? MoveRetryTime : MovePauseTime);
+		move.retryAt = m_now() + (move.failures < MaxMoveFailures ? m_limits.moveRetryTime : MovePauseTime);
 		WLOG("Character " << log_hex_digit(characterGuid) << " could not be sent to shard " << move.target << " (" << move.failures << " times in a row)");
 	}
 
@@ -1421,8 +1421,7 @@ namespace mmo
 	{
 		// The same decision the character meets when it asks for a place there. Relations and
 		// language have no say in the group rule.
-		AssignmentInput input = m_directory.BuildInput(characterGuid, mapId, LocaleIndex::enUS, m_limits,
-			[](uint64, uint64) { return SocialRelation::None; });
+		AssignmentInput input = m_directory.BuildInput(characterGuid, mapId, LocaleIndex::enUS, m_limits, RelationLookup{});
 		input.groupShard = target;
 		const InGamePlan plan = PlanInGame(input);
 		const auto* join = std::get_if<JoinShard>(&plan);

@@ -34,5 +34,6 @@ jobs:
           mkdir -p dist
           python3 tools/release/patch_notes.py --repo . --commit "$commit" --previous "$previous" \
             --version check --out dist/patch_notes.json --markdown notes.md
-          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          # The summary page needs a GitHub login; the log can also be read with `gh run view --log`.
+          tee -a "$GITHUB_STEP_SUMMARY" < notes.md
           python3 -c "import json,sys; s=json.load(open('dist/patch_notes.json'))['source']; print('source:', s); sys.exit(s != 'ai')"

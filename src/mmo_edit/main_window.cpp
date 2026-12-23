@@ -31,6 +31,7 @@
 #	include "graphics_d3d11/render_texture_d3d11.h"
 
 #include <dwmapi.h>
+#include <shellapi.h>
 
 #pragma comment(lib, "Dwmapi.lib")
 

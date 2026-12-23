@@ -9,11 +9,13 @@
 #include "auth_protocol/auth_protocol.h"
 #include "dungeon_entrances.h"
 #include "realm_subsystem_table.h"
+#include "session_index.h"
 #include <memory>
 #include <mutex>
 #include <list>
 #include <optional>
 #include <functional>
+#include <unordered_map>
 
 namespace mmo
 {
@@ -52,6 +54,12 @@ namespace mmo
 		/// Notifies the manager that a player has been disconnected which will
 		/// delete the player instance.
 		void PlayerDisconnected(Player &player);
+
+		/// Has to be called once a player is authenticated, so that it is found by its account.
+		void OnAuthenticated(Player& player);
+
+		/// Has to be called whenever a player got a character or lost it, so that it is found by it.
+		void OnCharacterChanged(Player& player);
 
 		/// Determines whether the player capacity limit has been reached.
 		bool HasPlayerCapacityBeenReached();
@@ -137,6 +145,9 @@ namespace mmo
 	private:
 
 		Players m_players;
+		/// Where each player is in m_players.
+		std::unordered_map<const Player*, Players::iterator> m_positions;
+		SessionIndex<Player> m_index;
 		size_t m_playerCapacity;
 		mutable std::mutex m_playerMutex;
 		MOTDManager& m_motdManager;

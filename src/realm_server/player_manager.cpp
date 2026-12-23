@@ -7,6 +7,7 @@
 #include "player_group.h"
 #include "motd_manager.h"
 
+#include "base/macros.h"
 #include "binary_io/string_sink.h"
 #include "log/default_log_levels.h"
 
@@ -33,17 +34,33 @@ namespace mmo
 	{
 		std::scoped_lock playerLock{ m_playerMutex };
 
-		const auto p = std::find_if(
-		                   m_players.begin(),
-		                   m_players.end(),
-		                   [&player](const std::shared_ptr<Player> &p)
-		{
-			return (&player == p.get());
-		});
-		assert(p != m_players.end());
-		m_players.erase(p);
+		const auto position = m_positions.find(&player);
+		ASSERT(position != m_positions.end());
+
+		m_index.Remove(player);
+		m_players.erase(position->second);
+		m_positions.erase(position);
 	}
-	
+
+	void PlayerManager::OnAuthenticated(Player& player)
+	{
+		std::scoped_lock playerLock{ m_playerMutex };
+		m_index.SetAccount(player, player.GetAccountId(), player.GetAccountName());
+	}
+
+	void PlayerManager::OnCharacterChanged(Player& player)
+	{
+		std::scoped_lock playerLock{ m_playerMutex };
+		if (player.HasCharacterGuid())
+		{
+			m_index.SetCharacter(player, player.GetCharacterGuid(), player.GetCharacterName());
+		}
+		else
+		{
+			m_index.ClearCharacter(player);
+		}
+	}
+
 	bool PlayerManager::HasPlayerCapacityBeenReached()
 	{
 		std::scoped_lock playerLock{ m_playerMutex };
@@ -61,7 +78,7 @@ namespace mmo
 		std::scoped_lock playerLock{ m_playerMutex };
 
 		assert(added);
-		m_players.push_back(added);
+		m_positions[added.get()] = m_players.insert(m_players.end(), added);
 
 		// Challenge the newly connected client for authentication
 		added->SendAuthChallenge();
@@ -80,12 +97,9 @@ namespace mmo
 		{
 			std::scoped_lock playerLock{ m_playerMutex };
 
-			for (const auto& player : m_players)
+			for (Player* player : m_index.GetByAccount(accountId))
 			{
-				if (player->IsAuthenticated() && accountId == player->GetAccountId())
-				{
-					players.push_back(player);
-				}
+				players.push_back(player->shared_from_this());
 			}
 		}
 
@@ -101,16 +115,12 @@ namespace mmo
 		{
 			std::scoped_lock playerLock{ m_playerMutex };
 
-			for (const auto& player : m_players)
+			for (Player* player : m_index.GetByAccount(accountId))
 			{
-				if (player.get() == &except ||
-					!player->IsAuthenticated() ||
-					player->GetAccountId() != accountId)
+				if (player != &except)
 				{
-					continue;
+					displaced.push_back(player->shared_from_this());
 				}
-
-				displaced.push_back(player);
 			}
 		}
 
@@ -122,65 +132,25 @@ namespace mmo
 		}
 	}
 
-	Player * PlayerManager::GetPlayerByAccountName(const String &accountName)
+	Player* PlayerManager::GetPlayerByAccountName(const String& accountName)
 	{
 		std::scoped_lock playerLock{ m_playerMutex };
-
-		const auto p = std::find_if(
-			m_players.begin(),
-			m_players.end(),
-			[&accountName](const std::shared_ptr<Player> &p)
-		{
-			return (p->IsAuthenticated() &&
-				accountName == p->GetAccountName());
-		});
-
-		if (p != m_players.end())
-		{
-			return (*p).get();
-		}
-
-		return nullptr;
+		return m_index.FindByAccountName(accountName);
 	}
 
-	Player* PlayerManager::GetPlayerByCharacterGuid(uint64 characterGuid)
+	Player* PlayerManager::GetPlayerByCharacterGuid(const uint64 characterGuid)
 	{
 		std::scoped_lock playerLock{ m_playerMutex };
 
-		const auto p = std::find_if(
-			m_players.begin(),
-			m_players.end(),
-			[characterGuid](const std::shared_ptr<Player> &p)
-		{
-			return (p->HasCharacterGuid() && characterGuid == p->GetCharacterGuid());
-		});
-
-		if (p != m_players.end())
-		{
-			return (*p).get();
-		}
-
-		return nullptr;
+		Player* player = m_index.FindByCharacter(characterGuid);
+		ASSERT(!player || player->GetCharacterGuid() == characterGuid);
+		return player;
 	}
 
 	Player* PlayerManager::GetPlayerByCharacterName(const String& characterName)
 	{
 		std::scoped_lock playerLock{ m_playerMutex };
-
-		const auto p = std::find_if(
-			m_players.begin(),
-			m_players.end(),
-			[&characterName](const std::shared_ptr<Player>& p)
-			{
-				return (p->HasCharacterGuid() && characterName == p->GetCharacterName());
-			});
-
-		if (p != m_players.end())
-		{
-			return (*p).get();
-		}
-
-		return nullptr;
+		return m_index.FindByCharacterName(characterName);
 	}
 
 	const String& PlayerManager::GetMessageOfTheDay() const

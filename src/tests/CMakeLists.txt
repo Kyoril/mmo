@@ -12,6 +12,7 @@ add_subdirectory(binary_io_tests)
 # bot_core is only part of the build when the bots are.
 if (MMO_BUILD_BOTS)
 	add_subdirectory(bot_core_tests)
+	add_subdirectory(realm_load_tests)
 endif()
 add_subdirectory(bot_movement_tests)
 # client_ui_tests runs the shipped UI scripts from the data/client submodule. The Linux gate

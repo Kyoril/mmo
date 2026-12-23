@@ -6,7 +6,7 @@ message(STATUS "Adding module path: ${CMAKE_CURRENT_SOURCE_DIR}/mmo_dependencies
 # ===============================================================================
 # ASIO (standalone)
 # ===============================================================================
-add_definitions("-DASIO_STANDALONE -D_SILENCE_CXX17_ALLOCATOR_VOID_DEPRECATION_WARNING")
+add_definitions(-DASIO_STANDALONE -D_SILENCE_CXX17_ALLOCATOR_VOID_DEPRECATION_WARNING)
 include_directories("${CMAKE_CURRENT_SOURCE_DIR}/deps/asio/asio")
 include_directories("${CMAKE_CURRENT_SOURCE_DIR}/deps/asio/asio/include")
 

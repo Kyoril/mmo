@@ -8,14 +8,15 @@
 # If enabled, assertions are enabled even in release builds
 option(MMO_WITH_RELEASE_ASSERTS "Enables assertions in release builds." OFF)
 
-# If enabled, multiple c++ files are batched together for building. This might reduce build times but should not be used for developing
-# but rather for distribution builds.
-option(MMO_UNITY_BUILD "combine cpp files to accelerate compilation" OFF)
-mark_as_advanced(MMO_UNITY_BUILD)
-
-# The number of c++ files to be batched together when unity build is enabled.
-set(MMO_UNITY_FILES_PER_UNIT "50" CACHE STRING "Number of files per compilation unit in Unity build.")
-mark_as_advanced(MMO_UNITY_FILES_PER_UNIT)
+# Precompiled headers for the heavy targets, see mmo_precompiled_headers.cmake. Needs CMake 3.18.
+# On for MSVC only: gcc 13 needs longer with them (loading a 420 MB header for every file costs more than
+# parsing what the file includes), and nobody has tried them with clang on macOS. See docs/build-performance.md.
+if (MSVC)
+	set(MMO_PRECOMPILED_HEADERS_DEFAULT ON)
+else()
+	set(MMO_PRECOMPILED_HEADERS_DEFAULT OFF)
+endif()
+option(MMO_PRECOMPILED_HEADERS "Use precompiled headers for the targets with the longest build times." ${MMO_PRECOMPILED_HEADERS_DEFAULT})
 
 # Whether developer commands will be available for the servers (things like create item for players, which you don't want
 # on a public server to avoid GM power abuse, but which you might need on development servers to test certain things quickly).
@@ -125,6 +126,16 @@ endif()
 # Apply MSVC iterator debug settings
 if (MSVC AND MMO_DISABLE_ITERATOR_DEBUG)
 	add_definitions("-D_ITERATOR_DEBUG_LEVEL=0")
+endif()
+
+# MSBuild builds projects one after another by default, so a compiler per core is only busy in the
+# few large ones. With these two, "cmake --build build -j" (or MSBuild /m) builds projects in
+# parallel while all of them together share one limit of compiler processes (CL_MPCount, one per
+# core by default). Without the shared limit every project starts its own set, which has already
+# run a 64 GB machine out of memory (C1060). Set here because every target has to see it,
+# including the ones of protobuf, which are added right after this file.
+if (CMAKE_GENERATOR MATCHES "Visual Studio")
+	list(APPEND CMAKE_VS_GLOBALS "UseMultiToolTask=true" "EnforceProcessCountAcrossBuilds=true")
 endif()
 
 # Function to apply iterator debug settings to a target

@@ -1,0 +1,46 @@
+# Realm load test
+
+Answers one question: how many players does one realm server carry, and what does it spend its time on?
+
+`run.ps1` starts a login server and a realm server of its own and plays everything around them with one program, `realm_load`:
+the world nodes and the clients. No world is simulated, so the realm is the only thing under load. The realm is the real
+program with a real database.
+
+```powershell
+$env:MMO_E2E_MYSQL_PASSWORD = "<mysql password>"
+cmake --build build --config Release -t login_server realm_server realm_load
+powershell -File tools/realm_load/run.ps1 -Clients 1000
+```
+
+`realm_load` is built together with the bots (`MMO_BUILD_BOTS`).
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `-Clients` | 1000 | Players in the world at the same time |
+| `-Nodes` | 4 | Played world nodes |
+| `-Seconds` | 60 | Length of the measurement, after everybody is in the world |
+| `-LoginsPerSecond` | 50 | How fast the clients come in |
+| `-BufferedLog` | off | Buffers the servers' log files. They write line by line in production, and that has a price |
+| `-RealmExe` | the built one | Another realm server, to compare two builds |
+| `-KeepStack` | off | Leaves the servers running, for a profiler |
+| `-ToolArguments` | | Text passed on to `realm_load`, for example `"--whisper-seconds 10"`; its options are in `src/realm_load/load_options.h` |
+
+## Results
+
+In `artifacts/realm-load/`: `<name>.json` with the counts and the delays the clients saw, `<name>-usage.json` with the processor
+time of the realm, `<name>.log` with the output of the tool. `realmBusiestThreadPercent` is the number that matters: the realm does
+its work on one thread, so it is full at 100, however many cores the machine has.
+
+The exit code is 0 if the run counts, 2 if it does not (the tool could not keep its own schedule, or players were missing), and 1
+if something failed.
+
+The results so far are in [docs/realm-load.md](../../docs/realm-load.md).
+
+## Rules for a number worth writing down
+
+- Release build, nothing else running on the machine. Tool, realm and database share it.
+- Look at `toolCpuPercentOfOneCore` too. A tool close to 100 measures itself.
+- Compare runs of the same day on the same machine only.
+
+The databases `mmo_login_load` and `mmo_realm_load` are deleted and made anew by every run. Accounts, passwords and session keys in
+here are made up and only work there.

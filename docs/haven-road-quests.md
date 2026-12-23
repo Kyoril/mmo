@@ -11,8 +11,8 @@ now the northern branch, and the Haven Road is the western one.
 
 - Authoring guide for the mechanics used here: the quest skill
   (`.agents/skills/mmo-quest-creator/references/quest-authoring-patterns.md`).
-- Regression test: `e2e/scenarios/haven_road_quests.lua` plays every mechanic below against a real
-  server stack.
+- On-demand playtest: `e2e/playtests/haven_road_quests.lua` plays every mechanic below against a real
+  server stack (about 6 minutes; no gate runs it).
 - World facts added by this content: `docs/world/bible.md`, sections 3.11, 3.13, 4, 5 and 6.
 
 ## The story
@@ -225,7 +225,8 @@ model), so that stretch is darker at night than it was — the glow on the lit m
 
 - Unit tests: `game_server_tests "[faction]"` (the override, and that it ends on reset) and
   `"[gossip]"` (which pages of a dialogue are reachable).
-- E2E: `haven_road_quests.lua`. It also checks the negatives: no thugs and no ambush without the
+- E2E: `haven_road_mechanics.lua` runs three of the quests in every nightly. The playtest
+  `e2e/playtests/haven_road_quests.lua` runs all of them and the negatives: no thugs and no ambush without the
   quest, no credit through another trader's page, no reward before the last objective.
 - `tools/world/lint.py` and `tools/world/report.py`: no new errors from this content. The six
   sunken crates are baselined as "in water" — that is where they belong. The report learned that a
