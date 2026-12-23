@@ -1,0 +1,63 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#pragma once
+
+#include "base/typedefs.h"
+
+#include <compare>
+#include <ostream>
+
+namespace mmo
+{
+	/// The services of a realm. There is one of each.
+	enum class ServiceId : uint8
+	{
+		/// Knows who is online, and where.
+		Directory,
+
+		/// Owns the chat channels.
+		Channels
+	};
+
+	/// Identifies a part of the realm that holds client connections.
+	using WorkerId = uint16;
+
+	/// The worker in a realm that is one process.
+	constexpr WorkerId LocalWorker = 1;
+
+	/// Where a message comes from or goes to: a service or a worker.
+	class Endpoint final
+	{
+	public:
+		/// Gets the endpoint of a service.
+		[[nodiscard]] static constexpr Endpoint Service(const ServiceId service) { return Endpoint(Kind::Service, static_cast<uint16>(service)); }
+
+		/// Gets the endpoint of a worker.
+		[[nodiscard]] static constexpr Endpoint Worker(const WorkerId worker) { return Endpoint(Kind::Worker, worker); }
+
+		constexpr auto operator<=>(const Endpoint&) const = default;
+
+		/// Writes the endpoint in readable form for the log.
+		friend std::ostream& operator<<(std::ostream& stream, const Endpoint& endpoint)
+		{
+			return stream << (endpoint.m_kind == Kind::Service ? "service " : "worker ") << endpoint.m_id;
+		}
+
+	private:
+		enum class Kind : uint8
+		{
+			Service,
+			Worker
+		};
+
+		constexpr Endpoint(const Kind kind, const uint16 id)
+			: m_kind(kind)
+			, m_id(id)
+		{
+		}
+
+	private:
+		Kind m_kind;
+		uint16 m_id;
+	};
+}
