@@ -7,16 +7,20 @@ function Companion(letter)
 	return COMPANION:sub(1, -2) .. letter
 end
 
--- The players in every shard of map 0.
+-- The players in every shard of map 0, the number of these shards, how many are open and how many players they have.
 function PlayersPerShard()
-	local players, count = {}, 0
+	local players, count, open, sum = {}, 0, 0, 0
 	for _, shard in ipairs(GM.GetShards().shards) do
 		if shard.map == 0 then
 			players[shard.id] = shard.players
 			count = count + 1
+			sum = sum + shard.players
+			if shard.state == "open" then
+				open = open + 1
+			end
 		end
 	end
-	return players, count
+	return players, count, open, sum
 end
 
 function ShardState(id)
@@ -44,18 +48,17 @@ function SetUpShards(stays)
 	stays = stays or ""
 	GM.Godmode(true)
 	OwnName()
+	-- A shard that is still being created has players already, but whoever is sent there comes back.
 	Eventually(function()
-		local players, count = PlayersPerShard()
-		local sum = 0
-		for _, number in pairs(players) do
-			sum = sum + number
-		end
-		return sum == 4 and count == 2
-	end, 60000, "four players in two shards")
+		local _, _, open, sum = PlayersPerShard()
+		return sum == 4 and open == 2
+	end, 60000, "four players in two open shards")
 
 	local others, own = OtherShards()
 	local other = others[1]
 	Repeatedly(function() Tell(COMPANION, "goto " .. other) end, function() return not Sees(COMPANION) end, "the companion in the other shard")
+	-- Somebody on the way is counted in neither shard for a moment.
+	Eventually(function() return select(4, PlayersPerShard()) == 4 end, 10000, "the companion's arrival")
 	local remaining = 4
 	for _, letter in ipairs({ "b", "c" }) do
 		local isStaying = stays:find(letter) ~= nil
@@ -70,7 +73,6 @@ function SetUpShards(stays)
 			return players[own] + players[other] == remaining
 		end, "companion " .. letter .. " in its place")
 	end
-	-- Somebody on the way is counted in neither shard for a moment.
 	Eventually(function()
 		local players = PlayersPerShard()
 		return players[own] == 1 + #stays and players[other] == 1
