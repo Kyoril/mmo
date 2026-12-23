@@ -44,6 +44,14 @@ powershell -File tools/e2e/e2e_run.ps1 -Scenario e2e/playtests/first_quests_no_g
 
 ## Writing a scenario
 
+**First ask whether it has to be a scenario.** Every one is paid for in each nightly and release
+check. Rules (spells, procs, combat, AI, loot) belong in a unit test, authored content (quest chains,
+encounters, spawns) in a data test under `tools/tests/`. A scenario is for what needs the real stack:
+login, relog and persistence, node and shard changes, the packet exchange. Prefer one more assert in an
+existing scenario. A new one stays under 20 seconds, waits for conditions instead of sleeping, and
+names in its header what a unit test could not have covered. See "Which Test to Write" in
+[CLAUDE.md](../CLAUDE.md).
+
 Scenarios are Lua files in `e2e/scenarios/`. Each runs in a fresh client process with a
 fresh character (GM level 3), spawned into map 0. A scenario passes when it reaches the
 end of the script; it fails on the first failed `Assert`/`Fail` (exit 1), watchdog
