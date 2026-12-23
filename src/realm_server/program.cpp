@@ -4,6 +4,7 @@
 #include "login_connector.h"
 #include "player_manager.h"
 #include "messaging/message_bus.h"
+#include "services/channels/channel_service.h"
 #include "services/directory/directory_service.h"
 #include "player.h"
 #include "world_manager.h"
@@ -21,7 +22,7 @@
 #include "modules/pet_module.h"
 #include "modules/realm_module.h"
 #include "modules/tutorial_module.h"
-#include "chat_channel_mgr.h"
+#include "modules/channel_module.h"
 #include "motd_manager.h"
 #include "time_of_day_manager.h"
 #include "shutdown_manager.h"
@@ -247,6 +248,14 @@ namespace mmo
 		PlayerManager playerManager{ config.maxPlayers, *motdManager, messageBus };
 		playerManager.SetRealmName(config.realmName);
 
+		messageBus.Handle<DeliverWhisper>(Endpoint::Worker(LocalWorker), [&playerManager](Endpoint, const DeliverWhisper& whisper)
+		{
+			if (Player* player = playerManager.GetPlayerByCharacterGuid(whisper.recipient))
+			{
+				player->SendWhisperPacket(whisper.sender, ChatType::Whisper, whisper.text);
+			}
+		});
+
 		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
 		ShutdownManager shutdownManager{
 			[&timerQueue]() { return timerQueue.GetNow(); },
@@ -306,12 +315,26 @@ namespace mmo
 		modules.Add(std::make_unique<GuildModule>(guildMgr, playerManager, asyncDatabase));
 		modules.Add(std::move(petModuleOwner));
 		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
+		modules.Add(std::make_unique<ChannelModule>(messageBus, playerManager));
 
-		// Initialize chat channel manager from game data
-		ChannelMgr channelMgr{ project, asyncChatChannelDb, playerManager, timerQueue };
-		channelMgr.Initialize();
+		std::vector<ChannelDefinition> channelDefinitions;
+		for (const auto& entry : project.chatChannels.getTemplates().entry())
+		{
+			channelDefinitions.push_back({ entry.id(), entry.name(), entry.has_flags() ? entry.flags() : 0 });
+		}
+		ILOG("Loaded " << channelDefinitions.size() << " chat channel(s)");
+		ChannelService channelService{ messageBus, asyncChatChannelDb, channelDefinitions, config.channelRoomSize };
 
-		
+		// Channels are not real time: what is written is collected and delivered together.
+		constexpr GameTime channelFlushInterval = 1500;
+		std::function<void()> flushChannels;
+		flushChannels = [&flushChannels, &channelService, &timerQueue]()
+		{
+			channelService.Flush();
+			timerQueue.AddEvent([&flushChannels]() { flushChannels(); }, timerQueue.GetNow() + channelFlushInterval);
+		};
+		flushChannels();
+
 
 		// Wait for all guilds to load.
 		//
@@ -457,7 +480,7 @@ namespace mmo
 		}
 
 		// Careful: Called by multiple threads!
-		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &groupIdGenerator, &guildMgr, &modules, &channelMgr, &config, &timeOfDayManager, &shardService](std::shared_ptr<Player::Client> connection)
+		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &groupIdGenerator, &guildMgr, &modules, &config, &timeOfDayManager, &shardService, &messageBus](std::shared_ptr<Player::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -483,7 +506,7 @@ namespace mmo
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
 
-			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, groupIdGenerator, guildMgr, modules, channelMgr, timeOfDayManager, shardService);
+			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, groupIdGenerator, guildMgr, modules, timeOfDayManager, shardService, messageBus);
 			ILOG("Incoming player connection from " << address);
 			playerManager.AddPlayer(std::move(player));
 

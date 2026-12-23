@@ -101,4 +101,24 @@ namespace mmo
 		void Write(io::Writer& writer) const { writer << io::write_dynamic_range<uint8>(name); }
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read_container<uint8>(name); }
 	};
+
+	/// Worker to worker: show this whisper to one of your players. Ignored if the player is gone.
+	struct DeliverWhisper
+	{
+		static constexpr MessageId Id = MessageId::DeliverWhisper;
+
+		uint64 recipient = 0;
+		uint64 sender = 0;
+		String text;
+
+		void Write(io::Writer& writer) const
+		{
+			writer << io::write<uint64>(recipient) << io::write<uint64>(sender) << io::write_dynamic_range<uint16>(text);
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return reader >> io::read<uint64>(recipient) >> io::read<uint64>(sender) >> io::read_container<uint16>(text);
+		}
+	};
 }
