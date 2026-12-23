@@ -39,8 +39,6 @@ namespace mmo
 {
 	class GuildMgr;
 	class RealmModules;
-	class ChannelMgr;
-	class ChatChannel;
 	class TimeOfDayManager;
 }
 
@@ -59,6 +57,8 @@ namespace mmo
 	class ShardService;
 	struct ClosingNotice;
 	struct Placement;
+	class MessageBus;
+	enum class WhisperResult : uint8;
 
 	/// This class represents a player connction on the login server.
 	class Player final
@@ -83,9 +83,9 @@ namespace mmo
 			IdGenerator<uint64> &groupIdGenerator,
 			GuildMgr &guildMgr,
 			RealmModules &modules,
-			ChannelMgr &channelMgr,
 			TimeOfDayManager &timeOfDayManager,
-			ShardService &shardService);
+			ShardService &shardService,
+			MessageBus &messageBus);
 		/// Disconnects the player if still connected.
 		///
 		/// @param reason Sent to the client before the connection closes so it can tell the player
@@ -131,6 +131,15 @@ namespace mmo
 
 		/// Gets the account id the player is logged in with.
 		uint64 GetAccountId() const { return m_accountId; }
+
+		/// Gets the language of the client.
+		[[nodiscard]] LocaleIndex GetLocale() const { return m_locale; }
+
+		/// Gets the number that identifies this session among all sessions of the worker.
+		[[nodiscard]] uint64 GetSessionId() const { return m_sessionId; }
+
+		/// Set once by the player manager, when it takes the session.
+		void SetSessionId(const uint64 sessionId) { m_sessionId = sessionId; }
 
 		/// Gets the GM level of the player.
 		uint8 GetGMLevel() const { return m_gmLevel; }
@@ -271,6 +280,10 @@ namespace mmo
 		/// Sends a plain system chat message to the client.
 		/// @param message The message text.
 		void SendSystemMessage(const String &message);
+
+		/// Sends a whisper, or a system message about one, to the client.
+		/// @param sender The character that whispers, 0 for a system message.
+		void SendWhisperPacket(uint64 sender, ChatType type, const String& text);
 
 
 		/// Informs a game master about the persistent GM flags that are active for the character.
@@ -543,6 +556,25 @@ namespace mmo
 		template <class F>
 		void SendPacket(F generator)
 		{
+			WritePacket(generator);
+			m_connection->flush();
+		}
+
+		/// Sends several packets to the game client at once, which costs little more than one.
+		/// @param writeAll Called with a function that takes a packet writer like the one of SendPacket, and is
+		///        to be called once per packet.
+		template <class F>
+		void SendPackets(F writeAll)
+		{
+			writeAll([this](const auto& generator) { WritePacket(generator); });
+			m_connection->flush();
+		}
+
+	private:
+		/// Appends an encrypted packet to the send buffer, without sending it.
+		template <class F>
+		void WritePacket(F& generator)
+		{
 			// Write native packet
 			Buffer &sendBuffer = m_connection->getSendBuffer();
 			io::StringSink sink(sendBuffer);
@@ -556,9 +588,6 @@ namespace mmo
 			// Crypt packet header
 			game::Connection *cryptCon = m_connection.get();
 			cryptCon->GetCrypt().EncryptSend(reinterpret_cast<uint8 *>(&sendBuffer[bufferPos]), game::Crypt::CryptedSendLength);
-
-			// Flush buffers
-			m_connection->flush();
 		}
 
 	private:
@@ -579,6 +608,7 @@ namespace mmo
 		uint32 m_seed; // Random generated seed used for packet header encryption
 		uint32 m_clientSeed;
 		uint64 m_accountId;
+		uint64 m_sessionId = 0;
 		/// Whether the database is looking up a character name for this client. Only one lookup runs at a time.
 		bool m_nameCheckRunning{false};
 		/// The latest name the client asked for while a lookup was running.
@@ -683,12 +713,11 @@ namespace mmo
 
 		RealmModules &m_modules;
 
-		// Chat channels
-		ChannelMgr &m_channelMgr;
 		TimeOfDayManager &m_timeOfDayManager;
 
 		/// Decides which world node and which shard the character plays on.
 		ShardService &m_shardService;
+		MessageBus &m_messageBus;
 
 		/// Whether the character entered the world and did not leave it since. Stays set while it
 		/// changes maps.
@@ -696,9 +725,6 @@ namespace mmo
 
 		/// Whether a world node refused the current join already.
 		bool m_wasJoinRefused = false;
-
-		/// Global ids of the chat channels this player is currently a member of.
-		std::set<uint32> m_chatChannels;
 
 		/// Dungeon instance bindings of the character currently logged in on this session
 		/// (mapId -> instanceId). Used when the player is solo (not in a group).
@@ -767,6 +793,9 @@ namespace mmo
 		PacketParseResult OnSetCharacterOrder(game::IncomingPacket &packet);
 		PacketParseResult OnProxyPacket(game::IncomingPacket &packet);
 		PacketParseResult OnChatMessage(game::IncomingPacket &packet);
+		/// Tells the client that a whisper reached nobody.
+		void OnWhisperFailed(WhisperResult result, const String& targetName);
+
 		PacketParseResult OnNameQuery(game::IncomingPacket &packet);
 		PacketParseResult OnGuildQuery(game::IncomingPacket &packet);
 		PacketParseResult OnDbQuery(game::IncomingPacket &packet);
@@ -825,28 +854,7 @@ namespace mmo
 
 		PacketParseResult OnLeaveLoginQueue(game::IncomingPacket &packet);
 
-		// Chat channel packet handlers
-		PacketParseResult OnChannelJoin(game::IncomingPacket &packet);
-		PacketParseResult OnChannelLeave(game::IncomingPacket &packet);
-
 	private:
-		// Chat channel helpers
-		/// Joins the character into the given channel (in-memory + persistence) and notifies the client.
-		/// @param persist When true, the membership change is written to the database.
-		void JoinChatChannel(ChatChannel& channel, bool persist);
-
-		/// Removes the character from the given channel and notifies the client.
-		void LeaveChatChannel(ChatChannel& channel, bool persist);
-
-		/// Sends the full list of currently joined channels to the client.
-		void SendChannelList();
-
-		/// Loads the character's persisted channel memberships and joins the effective set.
-		void LoadAndJoinChatChannels();
-
-		/// Removes the character from all channels it is in (e.g. on logout). Does not persist.
-		void LeaveAllChatChannels();
-
 		// Helper methods for character deletion
 		void HandleCharacterGroupOnDelete(uint64 charGuid);
 

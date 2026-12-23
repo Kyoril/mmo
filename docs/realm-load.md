@@ -23,7 +23,8 @@ A run is valid if every client stayed in the world and the tool kept its own sch
 ## Results
 
 "Before" is commit 8707080eb. "Indexes" finds players by id, name and account through indexes. "Places" also keeps lists of who has a
-place in which shard and on which node. Main thread is its share of one core: the realm does its work on one thread and is full at 100 %.
+place in which shard and on which node. "Channels" also sends whispers and channels through messages
+([the realm's services](realm-services.md)), divides channels into rooms of 2,000 and sends all texts of a room to a client at once. Main thread is its share of one core: the realm does its work on one thread and is full at 100 %.
 The delays are what 99 % of the whispers and saves stay below.
 
 | Players | Version | Valid | Main thread | Whisper | Save | Memory |
@@ -45,6 +46,8 @@ The delays are what 99 % of the whispers and saves stay below.
 | 10,000 | before | **no**, 4,462 got in | | | | |
 | 10,000 | indexes | **no** | 98.4 % | 63 s | lost | 405 MB |
 | 10,000 | places, two runs | yes | 51.6 / 51.9 % | 300 / 313 ms | 391 / 448 ms | 433 MB |
+| 5,000 | channels | yes | 18.2 % | 80 ms | 79 ms | 236 MB |
+| 10,000 | channels, three runs | yes | 41.7 / 43.5 % (first run not kept) | 168 / 163 / 167 ms | 193 / 204 / 200 ms | 427 MB |
 
 The three equal runs with 5,000 players differ by more than half, so a difference of ten points between two single runs means nothing.
 Buffering the log brought nothing measurable on an SSD. More than 10,000 players were not tried.
@@ -56,12 +59,13 @@ Samples of the main thread, share of its busy time:
 - **10,000 players, indexes:** 99 % in `ShardService::GatherGroups`. Every member who joined a group made the realm count the players of
   all shards again for every member of every group. This is what "places" removed.
 - **10,000 players, places** (busy half of the time): about 40 % sending to sockets, one system call per packet. About 25 % is
-  `ChannelMgr::Flush`, mostly sending as well, and about 25 % `ShardService::GatherGroups`. These overlap.
+  the distribution of channel messages (then `ChannelMgr::Flush`), mostly sending as well, and about 25 % `ShardService::GatherGroups`. These overlap.
 
 What still grows faster than the number of players, as input for the next steps:
 
-- `ChannelMgr::Flush` sends every channel message to every member, and everybody is in the default channels. Twice the players are four
-  times the packets. It also delays everything else for as long as it takes, every 1.5 s, which is a likely reason for the slowest whispers.
+- Channel messages went to every member, and everybody is in the default channels: twice the players were four times the packets. Rooms
+  end this growth, because nobody reads more than 1,999 others. "Channels" shows it: about ten points less of the main thread with 10,000
+  players, and half the delay for the slowest whispers and saves. The main thread was not sampled again.
 - `ShardService::GatherGroups` still looks at every member of every group whenever anybody moves or a group changes, as soon as one map
   has more than one shard.
 

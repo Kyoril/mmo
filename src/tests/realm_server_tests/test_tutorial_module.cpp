@@ -4,6 +4,7 @@
 
 #include "catch.hpp"
 #include "mock_databases.h"
+#include "message_bus_fixture.h"
 
 #include "realm_server/modules/tutorial_module.h"
 #include "realm_server/motd_manager.h"
@@ -41,7 +42,8 @@ namespace
 			[this](uint64, std::function<void(IMOTDDatabase&)> work) { work(motdDatabase); },
 			[](std::function<void()> action) { action(); } };
 		MOTDManager motdManager{ asyncMotdDatabase };
-		PlayerManager playerManager{ 10, motdManager };
+		MessageBusFixture messages;
+		PlayerManager playerManager{ 10, motdManager, messages.bus };
 		TutorialModule module{ asyncDatabase, playerManager };
 
 		void RunQueuedWork()

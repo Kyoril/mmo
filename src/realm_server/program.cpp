@@ -3,6 +3,9 @@
 #include "program.h"
 #include "login_connector.h"
 #include "player_manager.h"
+#include "messaging/message_bus.h"
+#include "services/channels/channel_service.h"
+#include "services/directory/directory_service.h"
 #include "player.h"
 #include "world_manager.h"
 #include "cluster_report.h"
@@ -20,7 +23,7 @@
 #include "modules/pet_module.h"
 #include "modules/realm_module.h"
 #include "modules/tutorial_module.h"
-#include "chat_channel_mgr.h"
+#include "modules/channel_module.h"
 #include "motd_manager.h"
 #include "time_of_day_manager.h"
 #include "shutdown_manager.h"
@@ -238,8 +241,21 @@ namespace mmo
 		// Create the MOTD manager
 		auto motdManager = std::make_unique<MOTDManager>(asyncMotdDb);
 
-		PlayerManager playerManager{ config.maxPlayers, *motdManager };
+		// Carries messages between the services and the sessions. Declared before all of them, because they
+		// register their handlers here and send until the end.
+		MessageBus messageBus{ sync, [&timerQueue]() { return timerQueue.GetNow(); }, false };
+		DirectoryService directoryService{ messageBus };
+
+		PlayerManager playerManager{ config.maxPlayers, *motdManager, messageBus };
 		playerManager.SetRealmName(config.realmName);
+
+		messageBus.Handle<DeliverWhisper>(Endpoint::Worker(LocalWorker), [&playerManager](Endpoint, const DeliverWhisper& whisper)
+		{
+			if (Player* player = playerManager.GetPlayerByCharacterGuid(whisper.recipient))
+			{
+				player->SendWhisperPacket(whisper.sender, ChatType::Whisper, whisper.text);
+			}
+		});
 
 		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
 		ShutdownManager shutdownManager{
@@ -300,12 +316,26 @@ namespace mmo
 		modules.Add(std::make_unique<GuildModule>(guildMgr, playerManager, asyncDatabase));
 		modules.Add(std::move(petModuleOwner));
 		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
+		modules.Add(std::make_unique<ChannelModule>(messageBus, playerManager));
 
-		// Initialize chat channel manager from game data
-		ChannelMgr channelMgr{ project, asyncChatChannelDb, playerManager, timerQueue };
-		channelMgr.Initialize();
+		std::vector<ChannelDefinition> channelDefinitions;
+		for (const auto& entry : project.chatChannels.getTemplates().entry())
+		{
+			channelDefinitions.push_back({ entry.id(), entry.name(), entry.has_flags() ? entry.flags() : 0 });
+		}
+		ILOG("Loaded " << channelDefinitions.size() << " chat channel(s)");
+		ChannelService channelService{ messageBus, asyncChatChannelDb, channelDefinitions, config.channelRoomSize };
 
-		
+		// Channels are not real time: what is written is collected and delivered together.
+		constexpr GameTime channelFlushInterval = 1500;
+		std::function<void()> flushChannels;
+		flushChannels = [&flushChannels, &channelService, &timerQueue]()
+		{
+			channelService.Flush();
+			timerQueue.AddEvent([&flushChannels]() { flushChannels(); }, timerQueue.GetNow() + channelFlushInterval);
+		};
+		flushChannels();
+
 
 		// Wait for all guilds to load.
 		//
@@ -372,8 +402,9 @@ namespace mmo
 
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
-		updateShards = [&updateShards, &shardService, &timerQueue, &shutdownManager]()
+		updateShards = [&updateShards, &shardService, &timerQueue, &shutdownManager, &messageBus]()
 		{
+			messageBus.Update();
 			shardService.SetMergingPaused(shutdownManager.IsPending());
 			shardService.Update();
 			timerQueue.AddEvent([&updateShards]() { updateShards(); }, timerQueue.GetNow() + constants::OneSecond);
@@ -471,7 +502,7 @@ namespace mmo
 		}
 
 		// Careful: Called by multiple threads!
-		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &groupIdGenerator, &guildMgr, &modules, &channelMgr, &config, &timeOfDayManager, &shardService](std::shared_ptr<Player::Client> connection)
+		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &groupIdGenerator, &guildMgr, &modules, &config, &timeOfDayManager, &shardService, &messageBus](std::shared_ptr<Player::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -497,7 +528,7 @@ namespace mmo
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
 
-			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, groupIdGenerator, guildMgr, modules, channelMgr, timeOfDayManager, shardService);
+			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, groupIdGenerator, guildMgr, modules, timeOfDayManager, shardService, messageBus);
 			ILOG("Incoming player connection from " << address);
 			playerManager.AddPlayer(std::move(player));
 
@@ -543,7 +574,7 @@ namespace mmo
 		// a SIGTERM arriving while a scheduled shutdown is winding down must not stop things again.
 		bool realmStopped = false;
 		const std::function<void()> stopRealm = [&worldServer, &playerServer, &webService, &playerManager, &worldManager,
-			 &shutdownSignals, &timerQueue, &ioWork, &databasePool, &realmStopped, &loginConnector]()
+			 &shutdownSignals, &timerQueue, &ioWork, &databasePool, &realmStopped, &loginConnector, &messageBus]()
 		{
 			if (realmStopped)
 			{
@@ -570,6 +601,9 @@ namespace mmo
 			// Then close what is already connected.
 			playerManager.DisconnectAll();
 			worldManager.DisconnectAll();
+
+			// Nobody is left who could do something with a message.
+			messageBus.Stop();
 
 			// The link to the login server is an open socket with a pending read, so it is outstanding
 			// io work like any other. tools/shutdown_check.py cannot see it: it runs the realm without
@@ -653,7 +687,7 @@ namespace mmo
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 
 		// Single-threaded on purpose. Cross-session access throughout this server (player groups,
-		// guilds, chat channels, friends) goes through raw Player pointers taken from the
+		// guilds, friends) goes through raw Player pointers taken from the
 		// managers, which is only sound while one thread runs all of it. See the threading note
 		// on PlayerManager before changing this.
 		const auto maxNetworkThreads = 0u;

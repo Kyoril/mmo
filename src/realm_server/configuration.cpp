@@ -145,6 +145,11 @@ namespace mmo
 				maxWorlds = worldManager->getInteger("maxCount", maxWorlds);
 			}
 
+			if (const Table* const chatTable = global.getTable("chat"))
+			{
+				channelRoomSize = chatTable->getInteger("channelRoomSize", channelRoomSize);
+			}
+
 			if (const Table* const shardTable = global.getTable("shards"))
 			{
 				shards.maxShardsPerMap = shardTable->getInteger("maxPerMap", shards.maxShardsPerMap);
@@ -288,6 +293,14 @@ namespace mmo
 			shardTable.addKey("closeCountdownSeconds", static_cast<uint32>(shards.closeCountdown / constants::OneSecond));
 			shardTable.addKey("moveRetrySeconds", static_cast<uint32>(shards.moveRetryTime / constants::OneSecond));
 			shardTable.Finish();
+		}
+
+		global.writer.newLine();
+
+		{
+			sff::write::Table<Char> chatTable(global, "chat", sff::write::MultiLine);
+			chatTable.addKey("channelRoomSize", channelRoomSize);
+			chatTable.Finish();
 		}
 
 		global.writer.newLine();
