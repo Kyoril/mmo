@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 #
-# The Linux half of the merge gate. verify.ps1 runs it inside WSL on Windows so that a change
-# which only breaks gcc/libstdc++ (the servers ship on Linux) is caught at /ship time and not
-# by the nightly. It builds the gate targets with the CI toolchain (gcc-13, Ninja Multi-Config),
+# The Linux half of the full gate. verify.ps1 runs it inside WSL on Windows (-Tier full or -Linux) so
+# that a change which only breaks gcc/libstdc++ (the servers ship on Linux) is caught before the
+# nightly. It builds the gate targets with the CI toolchain (gcc-13, Ninja Multi-Config),
 # runs every CTest suite and the deployer tests, whose symlink tests only run on Linux.
 #
 # The source is copied into WSL's own filesystem first: building across /mnt is several times
@@ -66,7 +66,7 @@ step "build ${targets[*]}"
 cmake --build "$work/build" --config Debug -t "${targets[@]}" || exit 1
 
 step "tests"
-(cd "$work/build" && ctest -C Debug --output-on-failure) || exit 1
+(cd "$work/build" && ctest -C Debug --output-on-failure --parallel 8) || exit 1
 
 step "deployer tests"
 (cd "$work/src" && python3 -m unittest discover -s deploy/deployer/tests -t deploy/deployer -p 'test_*.py') || exit 1

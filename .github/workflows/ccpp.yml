@@ -36,5 +36,5 @@ jobs:
     # edit here. This also starts running the server suites, which were built but never
     # executed on Linux before.
     - name: tests
-      run: cd build && ctest --output-on-failure
+      run: cd build && ctest --output-on-failure --parallel 2
       

@@ -4,13 +4,18 @@ description: Run the local quality gate. Fast tier by default (build + unit test
 
 Run the local quality gate for the current branch. Argument: `full` (optional).
 
+Once per branch, on the final commit before /ship. While working, run the suite you touch
+instead. One gate runs at a time on the machine; "another gate is running" means wait, not
+start a second one.
+
 ## Steps
 
 1. Run the gate:
    - Default: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/gate/verify.ps1 -Tier fast`
-     (protocol check, build, unit tests, tool tests — ~1.5 min incremental).
+     (protocol check, build, unit tests, tool tests, only what the change can affect). Add
+     `-Linux` only if the change is likely to upset gcc; the nightly checks Linux anyway.
    - `/gate full`: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/gate/verify.ps1 -Tier full`
-     (adds E2E, ~8.5 min). Set `$env:MMO_E2E_MYSQL_PASSWORD` first, or the e2e step fails
+     (every step, the Linux check and E2E; close to an hour, so only when the user asks for it). Set `$env:MMO_E2E_MYSQL_PASSWORD` first, or the e2e step fails
      with `"log": null`.
 2. **If the gate is RED** (non-zero exit): read `tools/gate/last_report.json`, identify
    the failing step, and quote the relevant lines from its log under `tools/gate/logs/`.
