@@ -1771,6 +1771,13 @@ namespace mmo
 			CheckForZoneUpdate();
 		}
 
+		// Before the chat bubbles, which move above the nameplate or name of their speaker
+		if (m_playerController)
+		{
+			PROFILE_SCOPE("OnIdle::Nameplates");
+			m_nameplateManager.Update(deltaSeconds, m_playerController->GetCamera());
+		}
+
 		{
 			PROFILE_SCOPE("OnIdle::WorldTextChatBubbles");
 
@@ -1786,7 +1793,7 @@ namespace mmo
 
 			for (auto& frame : m_chatBubbleFrames)
 			{
-				frame->Animate(deltaSeconds);
+				frame->Animate(deltaSeconds, m_nameplateManager.GetVisibleLabelTop(frame->GetSpeakerGuid()));
 			}
 
 			const size_t chatBubblesBefore = m_chatBubbleFrames.size();
@@ -1808,12 +1815,6 @@ namespace mmo
 					m_chatBubbleLayer->AddChild(frame);
 				}
 			}
-		}
-
-		if (m_playerController)
-		{
-			PROFILE_SCOPE("OnIdle::Nameplates");
-			m_nameplateManager.Update(deltaSeconds, m_playerController->GetCamera());
 		}
 
 		// Advance render-independent simulation (particles, ribbon trails) here instead of
@@ -5979,7 +5980,7 @@ namespace mmo
 		}
 
 		// Position the new bubble right away so it doesn't flash at the screen origin for a frame.
-		m_chatBubbleFrames.back()->Animate(0.0f);
+		m_chatBubbleFrames.back()->Animate(0.0f, m_nameplateManager.GetVisibleLabelTop(speakerGuid));
 	}
 
 	void WorldState::EnsureChatBubbleLayer()
