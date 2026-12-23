@@ -4,6 +4,7 @@
 // all of its hits, projectiles and channel ticks profit, and it uses one charge when it goes off. Also covers what a
 // refreshed periodic effect takes over from the new cast, and the live percentage on periodic damage.
 
+#include "base/clock.h"
 #include "game/aura.h"
 #include "game/spell.h"
 #include "game_server/spells/aura_container.h"
@@ -11,6 +12,8 @@
 
 #include "catch.hpp"
 #include "persistent_pet_fixture.h"
+
+#include <functional>
 
 using namespace mmo;
 
@@ -174,6 +177,14 @@ namespace
 
 		void Wait(const uint32 milliseconds) { RunFor(std::chrono::milliseconds(milliseconds)); }
 
+		/// Runs an action after a time, on the timers that casts and buffs use. Due timer events run in order of their time,
+		/// but all of them in one go when the computer is late. So an action added before a longer cast sees the time before
+		/// the end of the cast, which a look from outside of the timers may miss.
+		void After(const uint32 milliseconds, std::function<void()> action)
+		{
+			player->GetTimers().AddEvent(std::move(action), GetAsyncTimeMs() + milliseconds);
+		}
+
 		/// Waits until the unit has been hit since the last call of Taken. A fixed wait may end with the due end of a cast
 		/// still open when the process was not scheduled for a moment.
 		bool WaitForHit(const GameCreatureS& unit)
@@ -224,10 +235,21 @@ TEST_CASE_METHOD(ChargedModFixture, "A buff that runs out during the cast still 
 	AddBolt();
 	AddDamageBuff().set_duration(150);
 	Buff();
-	REQUIRE(Cast(BoltId, *target, 1000) == spell_cast_result::CastOkay);
-	// The timers follow the real clock, which a busy computer does not keep up with.
-	REQUIRE(RunUntil([&] { return !HasBuff(); }));
-	REQUIRE(Taken(*target) == 0);
+	// Between the end of the buff and the end of the cast
+	bool looked = false;
+	bool hadBuff = true;
+	uint32 takenBefore = 0;
+	After(250, [&]
+		{
+			looked = true;
+			hadBuff = HasBuff();
+			takenBefore = Taken(*target);
+		});
+	REQUIRE(Cast(BoltId, *target, 400) == spell_cast_result::CastOkay);
+	REQUIRE(HasBuff());
+	REQUIRE(RunUntil([&] { return looked; }));
+	REQUIRE_FALSE(hadBuff);
+	REQUIRE(takenBefore == 0);
 	REQUIRE(WaitForHit(*target));
 	CHECK(Taken(*target) == BaseDamage * 3 / 2);
 }
