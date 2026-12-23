@@ -1,0 +1,56 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#include "catch.hpp"
+
+#include "realm_load/load_options.h"
+
+#include <vector>
+
+using namespace mmo;
+
+namespace
+{
+	std::optional<LoadOptions> Parse(std::vector<const char*> arguments, String& error)
+	{
+		arguments.insert(arguments.begin(), "realm_load");
+		return ParseOptions(static_cast<int>(arguments.size()), arguments.data(), error);
+	}
+}
+
+TEST_CASE("The options of a load run are read", "[load_options]")
+{
+	String error;
+	const auto options = Parse({ "--clients", "250", "--realm", "localhost:18129", "--data", "some folder", "--save-seconds", "5",
+		"--relog-seconds", "0", "--group-size", "3" }, error);
+	REQUIRE(options);
+	CHECK(options->mode == LoadOptions::Mode::Measure);
+	CHECK(options->clients == 250);
+	CHECK(options->realm.host == "localhost");
+	CHECK(options->realm.port == 18129);
+	CHECK(options->dataFolder == "some folder");
+	CHECK(options->profile[LoadAction::Save] == 5000);
+	CHECK(options->profile[LoadAction::Relog] == 0);
+	CHECK(options->profile[LoadAction::GroupUpdate] == 3000);
+	CHECK(options->profile.groupSize == 3);
+
+	const auto check = Parse({ "--check-node", "--nodes", "1" }, error);
+	REQUIRE(check);
+	CHECK(check->mode == LoadOptions::Mode::CheckNode);
+	CHECK(check->nodes == 1);
+}
+
+TEST_CASE("Unknown and malformed options are refused with a reason", "[load_options]")
+{
+	const std::vector<std::vector<const char*>> wrong {
+		{ "--client", "5" }, { "--clients" }, { "--clients", "0" }, { "--clients", "5x" }, { "--clients", "-5" },
+		{ "--realm", "localhost" }, { "--realm", "localhost:0" }, { "--realm", "localhost:70000" }, { "--realm", ":80" },
+		{ "--save-seconds", "often" }, { "--dance-seconds", "5" }, { "--group-size", "6" }, { "--grouped-percent", "101" }, { "--data" } };
+
+	for (const auto& arguments : wrong)
+	{
+		String error;
+		CAPTURE(arguments[0], arguments.size() > 1 ? arguments[1] : "");
+		CHECK_FALSE(Parse(arguments, error));
+		CHECK(error.find(arguments[0]) != String::npos);
+	}
+}
