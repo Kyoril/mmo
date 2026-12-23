@@ -119,6 +119,7 @@ namespace
 		WorldInstance* world = nullptr;
 		proto::ClassEntry* classEntry = nullptr;
 		proto::RaceEntry* raceEntry = nullptr;
+		/// The world only points to its objects, so the fixture has to keep them alive.
 		std::vector<std::shared_ptr<GameObjectS>> objects;
 
 		explicit ObstacleFixture(test_nav::TileBuilder tiles = {})
@@ -239,6 +240,7 @@ namespace
 		{
 			auto creature = world->CreateCreature(*project.units.getById(MonsterEntryId), position, 0.0f, 0.0f);
 			world->AddGameObject(*creature);
+			objects.push_back(creature);
 			return creature;
 		}
 
@@ -256,6 +258,7 @@ namespace
 
 			auto door = world->SpawnWorldObject(*entry, Vector3(Middle, 0.0f, Middle));
 			world->AddGameObject(*door);
+			objects.push_back(door);
 			return door;
 		}
 

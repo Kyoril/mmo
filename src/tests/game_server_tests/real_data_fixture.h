@@ -232,7 +232,7 @@ namespace mmo::real_data
 			player->SetPlayerWatcher(&watcher);
 			world->AddGameObject(*player);
 			player->Set<uint32>(object_fields::Health, player->GetMaxHealth());
-			characters.push_back(player);
+			objects.push_back(player);
 			return player;
 		}
 
@@ -240,7 +240,9 @@ namespace mmo::real_data
 		{
 			const auto* entry = project.units.getById(unitId);
 			REQUIRE(entry);
-			return SpawnCreature(*entry, position);
+			auto creature = SpawnCreature(*entry, position);
+			objects.push_back(creature);
+			return creature;
 		}
 
 		static void RestorePower(GamePlayerS& player)
@@ -312,8 +314,9 @@ namespace mmo::real_data
 		}
 
 	private:
-		/// Keeps the characters alive until the queued casts have run.
-		std::vector<std::shared_ptr<GamePlayerS>> characters;
+		/// Keeps the characters and creatures alive until the last poll of the destructor: the world only
+		/// points to its objects, and it is still updated there.
+		std::vector<std::shared_ptr<GameObjectS>> objects;
 	};
 }
 
