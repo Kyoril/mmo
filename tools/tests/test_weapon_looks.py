@@ -21,6 +21,7 @@ CLIENT_ROOT = ROOT / "data/client"
 WEAPON_CLASS = 1
 SHIELD_TYPE = 14
 PLAYER_MODELS = (7, 8, 101, 102)
+RIGHT_HAND_BONES = ("hand_r", "Weapon_R")
 WEAPON_MERCHANTS = 4
 # The plain weapons for level 3: they are sold, nothing drops them.
 LEVEL_3_WEAPONS = range(108, 116)
@@ -35,6 +36,7 @@ class WeaponLooksTest(unittest.TestCase):
             cls.items = {entry.id: entry for entry in cls.load("items", "Items")}
             cls.displays = {entry.id: entry for entry in cls.load("item_displays", "ItemDisplayData", "item_display")}
             cls.vendors = {entry.id: entry for entry in cls.load("vendors", "Vendors")}
+            cls.models = cls.load("model_data", "ModelDatas")
         except (FileNotFoundError, OSError, SystemExit, ImportError, subprocess.CalledProcessError) as exc:
             raise unittest.SkipTest(f"data or protoc unavailable: {exc}")
         cls.weapons = [item for item in cls.items.values()
@@ -71,6 +73,21 @@ class WeaponLooksTest(unittest.TestCase):
                     variant = self.variant(item, model)
                     self.assertTrue(variant.HasField("attached_bone_drawn"))
                     self.assertNotEqual(variant.attached_bone_drawn.bone_name, "Back_M")
+
+    def test_displays_name_the_weapon_a_creature_fights_with(self):
+        # A creature has no item, the display of its weapon is all the client knows. Without the
+        # subclass it punches with the weapon in its hand.
+        for item in self.weapons:
+            with self.subTest(item=item.name):
+                expected = item.subclass if item.itemclass == WEAPON_CLASS else 0
+                self.assertEqual(self.displays[item.displayid].weapon_subclass, expected)
+
+        for model in self.models:
+            for display in (self.displays[i] for i in model.item_displays):
+                if any(v.attached_bone_drawn.bone_name in RIGHT_HAND_BONES for v in display.variants
+                       if v.HasField("attached_bone_drawn")):
+                    with self.subTest(model=model.name, display=display.name):
+                        self.assertNotEqual(display.weapon_subclass, 0)
 
     def test_no_two_weapons_look_the_same(self):
         for model in PLAYER_MODELS:

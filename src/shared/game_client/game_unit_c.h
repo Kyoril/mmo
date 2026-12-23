@@ -989,7 +989,8 @@ namespace mmo
 		virtual void OnDeferredDisplayApplied() {}
 
 		/// Applies the item displays of the unit's model data entry (the outfit an NPC model
-		/// wears) to the entity. Players are skipped: their look comes from their equipment.
+		/// wears) to the entity. The first weapon among them gives the unit its fighting stance and
+		/// its swings. Players are skipped: their look comes from their equipment.
 		/// @param model The model data entry the entity was just set up from.
 		void ApplyModelItemDisplays(const proto_client::ModelDataEntry& model);
 

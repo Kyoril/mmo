@@ -1,7 +1,8 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 //
 // Creatures get their weapons from the item displays of their model, not from equipment. They hold
-// them in the hand while they fight and wear them on the back or the belt otherwise.
+// them in the hand while they fight, in the stance of that weapon, and wear them on the back or the
+// belt otherwise.
 
 #include "catch.hpp"
 
@@ -17,6 +18,7 @@
 #include "game/field_map.h"
 #include "game/movement_type.h"
 #include "game/object_type_id.h"
+#include "scene_graph/animation_state.h"
 #include "scene_graph/mesh.h"
 #include "scene_graph/mesh_manager.h"
 #include "scene_graph/skeleton.h"
@@ -34,6 +36,7 @@ namespace
 	constexpr uint32 ShieldDisplay = 99;
 	constexpr uint32 StaffDisplay = 76;
 	constexpr uint32 HelmetDisplay = 84;
+	constexpr uint32 SwordSubclass = 1;
 
 	/// The skeleton of a humanoid, reduced to the bones items are attached to.
 	std::shared_ptr<Mesh> MakeHumanoidMesh()
@@ -46,6 +49,10 @@ namespace
 			root->AddChild(*skeleton->CreateBone(name, handle++));
 		}
 		skeleton->SetBindingPose();
+		for (const char* clip : { "Idle", "UnarmedReady", "UnarmedAttack01", "1HReady", "Attack_1H_01" })
+		{
+			skeleton->CreateAnimation(clip, 1.0f);
+		}
 
 		auto mesh = std::make_shared<Mesh>("CreatureWeaponDraw");
 		mesh->SetSkeleton(skeleton);
@@ -82,6 +89,14 @@ namespace
 			AddWeapon(project, SwordDisplay, "hand_r", "Hip_L");
 			AddWeapon(project, ShieldDisplay, "lowerarm_l", "Back_M");
 			AddWeapon(project, StaffDisplay, "Weapon_R", "Back_M");
+
+			auto* swords = project.itemSubclasses.add(SwordSubclass);
+			REQUIRE(swords);
+			swords->set_name("One-Handed Sword");
+			swords->set_itemclass(1);
+			swords->set_readyanimation("1HReady");
+			swords->add_attackanimation("Attack_1H_01");
+			project.itemDisplays.getById(SwordDisplay)->set_weapon_subclass(SwordSubclass);
 
 			auto* helmet = project.itemDisplays.add(HelmetDisplay);
 			REQUIRE(helmet);
@@ -152,6 +167,14 @@ namespace
 			REQUIRE(tagPoint->GetParent());
 			return tagPoint->GetParent()->GetName();
 		}
+
+		/// Whether the creature plays a clip after it had time to blend into it.
+		[[nodiscard]] bool Plays(const char* clip) const
+		{
+			unit->UpdateAnimation(0.5f, false);
+			unit->UpdateAnimation(0.5f, false);
+			return unit->GetEntity()->GetAnimationState(clip)->IsEnabled();
+		}
 	};
 }
 
@@ -204,4 +227,26 @@ TEST_CASE("Other unit flags leave a creature's weapons where they are", "[creatu
 	// Still the same attachment: the sword is not taken off and put back on.
 	creature.SendFlags(unit_flags::Attacking);
 	CHECK(creature.GetItem(SwordDisplay)->GetParentNode() == drawn);
+}
+
+TEST_CASE("A creature fights in the stance of its weapon", "[creature_weapon_draw]")
+{
+	ArmedCreature creature;
+	CHECK(creature.Plays("Idle"));
+
+	creature.SendFlags(unit_flags::Attacking);
+	CHECK(creature.Plays("1HReady"));
+	CHECK_FALSE(creature.Plays("UnarmedReady"));
+	CHECK(creature.unit->NotifyAttackSwingEvent());
+	CHECK(creature.Plays("Attack_1H_01"));
+	CHECK_FALSE(creature.Plays("UnarmedAttack01"));
+
+	// Turned into something without a weapon, it fights with its fists again.
+	creature.unit->CancelOneShotAnimation();
+	proto_client::ModelDataEntry unarmed;
+	creature.unit->ApplyModelItemDisplays(unarmed);
+	CHECK(creature.Plays("UnarmedReady"));
+	CHECK_FALSE(creature.Plays("1HReady"));
+	CHECK(creature.unit->NotifyAttackSwingEvent());
+	CHECK(creature.Plays("UnarmedAttack01"));
 }

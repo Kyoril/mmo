@@ -130,6 +130,10 @@ Socket:
 
 Class and subclass IDs are project data, not hardcoded enums. Always inspect them.
 
+## Weapon Displays
+
+The display of a weapon needs `weapon_subclass`, the same ID as the item's `subclass` (none for shields). Creatures wear displays without an item, so this field gives them the stance and the swings; without it they punch. `tools/tests/test_weapon_looks.py` checks this.
+
 ## Shield Displays
 
 Every shield display needs its own variant per playable model (8 human male, 7 human female, 102 elf male, 101 elf female), because arms, backs and hair differ. Copy the variants of an existing shield with the same mesh:

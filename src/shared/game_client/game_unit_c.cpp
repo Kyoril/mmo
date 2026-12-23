@@ -3120,6 +3120,7 @@ namespace mmo
 		const uint32 modelDisplayId = Get<uint32>(object_fields::DisplayId);
 		m_modelWeaponsDrawn = IsWeaponDrawn();
 
+		const proto_client::ItemSubclassEntry* weapon = nullptr;
 		for (const uint32 itemDisplayId : model.item_displays())
 		{
 			const proto_client::ItemDisplayEntry* display = m_project.itemDisplays.getById(itemDisplayId);
@@ -3130,7 +3131,23 @@ namespace mmo
 			}
 
 			ApplyItemDisplay(m_scene, *m_entity, modelDisplayId, itemDisplayId, *display, m_modelWeaponsDrawn, item_hand::Main, m_modelItemAttachments);
+
+			if (!weapon)
+			{
+				weapon = m_project.itemSubclasses.getById(display->weapon_subclass());
+			}
 		}
+
+		// Without a weapon this takes the stance of the previous model back.
+		std::vector<String> attackAnimations;
+		String readyAnimation;
+		if (weapon)
+		{
+			attackAnimations.assign(weapon->attackanimation().begin(), weapon->attackanimation().end());
+			readyAnimation = weapon->readyanimation();
+		}
+		SetWeaponAttackAnimations(attackAnimations);
+		SetWeaponReadyAnimation(readyAnimation);
 	}
 
 	void GameUnitC::UpdateModelWeaponDrawState()
