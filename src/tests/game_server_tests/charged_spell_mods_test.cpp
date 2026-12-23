@@ -4,6 +4,7 @@
 // all of its hits, projectiles and channel ticks profit, and it uses one charge when it goes off. Also covers what a
 // refreshed periodic effect takes over from the new cast, and the live percentage on periodic damage.
 
+#include "base/clock.h"
 #include "game/aura.h"
 #include "game/spell.h"
 #include "game_server/spells/aura_container.h"
@@ -11,6 +12,8 @@
 
 #include "catch.hpp"
 #include "persistent_pet_fixture.h"
+
+#include <functional>
 
 using namespace mmo;
 
@@ -174,6 +177,20 @@ namespace
 
 		void Wait(const uint32 milliseconds) { RunFor(std::chrono::milliseconds(milliseconds)); }
 
+		/// Runs an action after a time, on the timers that casts and buffs use. Due timer events run in order of their time,
+		/// however late the machine gets to them. So an action added before a cast comes before the end of a longer cast,
+		/// while a fixed wait may return with events still open when the process was not scheduled for a moment.
+		void After(const uint32 milliseconds, std::function<void()> action)
+		{
+			player->GetTimers().AddEvent(std::move(action), GetAsyncTimeMs() + milliseconds);
+		}
+
+		/// Waits until the unit has been hit since the last call of Taken.
+		bool WaitForHit(const GameCreatureS& unit)
+		{
+			return RunUntil([&unit] { return unit.GetHealth() < DummyHealth; });
+		}
+
 		proto::UnitEntry* dummyUnit = nullptr;
 		std::shared_ptr<GamePlayerS> player;
 		std::shared_ptr<GameCreatureS> target;
@@ -190,7 +207,7 @@ TEST_CASE_METHOD(ChargedModFixture, "A buff gained during a cast is left for the
 		REQUIRE(Cast(BoltId, *target, 300) == spell_cast_result::CastOkay);
 		Wait(100);
 		Buff();
-		Wait(400);
+		REQUIRE(WaitForHit(*target));
 		CHECK(Taken(*target) == BaseDamage);
 		CHECK(HasBuff());
 
@@ -206,7 +223,7 @@ TEST_CASE_METHOD(ChargedModFixture, "A buff gained during a cast is left for the
 		REQUIRE(Cast(BoltId, *target, 300) == spell_cast_result::CastOkay);
 		Wait(100);
 		Buff();
-		Wait(400);
+		REQUIRE(WaitForHit(*target));
 		CHECK(Taken(*target) == BaseDamage);
 		CHECK(HasBuff());
 	}
@@ -217,10 +234,22 @@ TEST_CASE_METHOD(ChargedModFixture, "A buff that runs out during the cast still 
 	AddBolt();
 	AddDamageBuff().set_duration(150);
 	Buff();
+	// Between the end of the buff and the end of the cast
+	bool looked = false;
+	bool hadBuff = true;
+	uint32 takenBefore = 0;
+	After(250, [&]
+		{
+			looked = true;
+			hadBuff = HasBuff();
+			takenBefore = Taken(*target);
+		});
 	REQUIRE(Cast(BoltId, *target, 400) == spell_cast_result::CastOkay);
-	Wait(250);
-	REQUIRE_FALSE(HasBuff());
-	Wait(300);
+	REQUIRE(HasBuff());
+	REQUIRE(RunUntil([&] { return looked; }));
+	REQUIRE_FALSE(hadBuff);
+	REQUIRE(takenBefore == 0);
+	REQUIRE(WaitForHit(*target));
 	CHECK(Taken(*target) == BaseDamage * 3 / 2);
 }
 
@@ -229,10 +258,11 @@ TEST_CASE_METHOD(ChargedModFixture, "A cancelled cast uses no charge", "[charged
 	AddBolt();
 	AddDamageBuff();
 	Buff();
+	After(100, [&] { player->CancelCast(spell_interrupt_flags::Any); });
 	REQUIRE(Cast(BoltId, *target, 300) == spell_cast_result::CastOkay);
-	Wait(100);
-	player->CancelCast(spell_interrupt_flags::Any);
-	Wait(400);
+	bool castTimeOver = false;
+	After(400, [&] { castTimeOver = true; });
+	REQUIRE(RunUntil([&] { return castTimeOver; }));
 	CHECK(Taken(*target) == 0);
 	CHECK(HasBuff());
 
@@ -326,7 +356,7 @@ TEST_CASE_METHOD(ChargedModFixture, "Stacks gained during the cast are left for 
 	REQUIRE(Cast(BoltId, *target, 300) == spell_cast_result::CastOkay);
 	Wait(100);
 	Buff();
-	Wait(400);
+	REQUIRE(WaitForHit(*target));
 	CHECK(Taken(*target) == BaseDamage * 13 / 10);
 	REQUIRE(HasBuff());
 	CHECK(FindAura(*player, BuffId)->GetStackCount() == 1);
@@ -477,7 +507,7 @@ TEST_CASE_METHOD(ChargedModFixture, "A refreshed buff has all of its charges aga
 		cast(300);
 		Wait(100);
 		Buff();
-		Wait(400);
+		REQUIRE(WaitForHit(*target));
 		CHECK(Taken(*target) == BaseDamage * 3 / 2);
 	}
 
