@@ -67,10 +67,10 @@ namespace mmo
 	{
 		std::scoped_lock lock{ m_worldsMutex };
 
-		// Connections that have not logged in yet have no name.
+		// Whoever fails to log in has a name as well.
 		const auto it = std::find_if(m_worlds.begin(), m_worlds.end(), [&name](const std::shared_ptr<World>& world)
 		{
-			return !name.empty() && world->GetWorldName() == name;
+			return world->IsAuthenticated() && world->GetWorldName() == name;
 		});
 		return it != m_worlds.end() ? *it : nullptr;
 	}
