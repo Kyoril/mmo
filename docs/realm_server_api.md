@@ -176,6 +176,60 @@ Stops a shard from attracting players. It closes as soon as it is empty.
 - `200 OK`: The shard is draining
 - `404 Not Found`: `UNKNOWN_SHARD`
 
+#### POST /shards/close
+
+Closes a shard with everybody inside. They get places in other shards, see a countdown and are sent there at its end.
+`GET /shards` shows the remaining seconds as `closesIn`.
+
+**Request Parameters:**
+- `id` (required): The id of the shard
+- `countdown` (optional): Seconds until whoever is left is sent out. Default: `closeCountdownSeconds` of the configuration
+
+**Response Status Codes:**
+- `200 OK`: The countdown runs, `closesIn` seconds
+- `400 Bad Request`: `INVALID_COUNTDOWN`
+- `404 Not Found`: `UNKNOWN_SHARD`
+- `409 Conflict`: `NOT_POSSIBLE`, `message` says why, for example `12 places are missing in the other shards`
+
+### World nodes
+
+What retiring a node does is described in [world-shards.md](world-shards.md).
+
+#### GET /nodes
+
+Lists the connected world nodes. `state` is `active` or `retiring`, `players` includes held places, `dungeonPlayers` names
+who is in a dungeon there.
+
+```json
+{
+  "nodes": [
+    { "id": 1, "name": "WORLD01", "state": "retiring", "players": 5, "capacity": 400, "shards": 0, "dungeons": 1, "dungeonPlayers": ["Arin", "Belt"] }
+  ]
+}
+```
+
+#### POST /nodes/retire
+
+Moves everybody off a node and shuts it down once it is empty.
+
+**Request Parameters:**
+- `name` (required): The name the node was registered with
+- `countdown` (optional): As for `POST /shards/close`
+
+**Response Status Codes:**
+- `200 OK`: The node retires. `players` have to move, `newShards` open first
+- `400 Bad Request`: `INVALID_COUNTDOWN`
+- `404 Not Found`: `UNKNOWN_NODE`
+- `409 Conflict`: `NOT_POSSIBLE`, `message` says why, for example `No other node hosts map 1`
+
+#### POST /nodes/retire/cancel
+
+Puts a retiring node (`name`) back into the pool. Countdowns that are running are finished.
+
+**Response Status Codes:**
+- `200 OK`: The node stays
+- `404 Not Found`: `NOT_RETIRING`, also if the node was ordered to shut down already
+
 ### Subsystems
 
 #### POST /subsystem

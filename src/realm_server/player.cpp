@@ -42,6 +42,7 @@
 #include "game/gm_flags.h"
 #include "game/shutdown_countdown.h"
 #include "game/shard_list.h"
+#include "game/world_closing_notice.h"
 #include "base/utilities.h"
 #include "game/chat_type.h"
 #include "game/guild_info.h"
@@ -1459,6 +1460,16 @@ namespace mmo
 		ASSERT(!m_newWorldAckHandler.IsEmpty());
 		m_newWorldAckHandler.Clear();
 
+		if (!IsDungeonMap(m_transferMap))
+		{
+			m_manager.GetDungeonEntrances().Remove(m_characterData->characterId);
+		}
+		else if (!IsDungeonMap(m_characterData->mapId))
+		{
+			m_manager.GetDungeonEntrances().Set(m_characterData->characterId, StepOutOfTriggers(m_project.areaTriggers,
+				{ m_characterData->mapId, m_characterData->position, m_characterData->facing.GetValueRadians() }));
+		}
+
 		m_characterData->mapId = m_transferMap;
 		m_characterData->position = m_transferPosition;
 		m_characterData->facing = m_transferFacing;
@@ -2689,7 +2700,7 @@ namespace mmo
 	}
 #endif
 
-	bool Player::InitializeTransfer(uint32 map, const Vector3 &location, const float o, bool shouldLeaveNode)
+	bool Player::InitializeTransfer(uint32 map, const Vector3 &location, const float o, bool shouldLeaveNode, const bool landsSafely)
 	{
 		const std::shared_ptr<World> world = m_worldManager.GetWorldByInstanceId(m_instanceId);
 		if (shouldLeaveNode && !world)
@@ -2700,6 +2711,7 @@ namespace mmo
 		m_transferMap = map;
 		m_transferPosition = location;
 		m_transferFacing = o;
+		m_landsSafely = landsSafely;
 
 		if (shouldLeaveNode)
 		{
@@ -3188,6 +3200,8 @@ namespace mmo
 			RegisterPacketHandler(game::client_realm_packet::GmShutdown, *this, &Player::OnGmShutdown);
 			RegisterPacketHandler(game::client_realm_packet::GmShardList, *this, &Player::OnGmShardList);
 			RegisterPacketHandler(game::client_realm_packet::GmShardGoto, *this, &Player::OnGmShardGoto);
+			RegisterPacketHandler(game::client_realm_packet::GmShardClose, *this, &Player::OnGmShardClose);
+			RegisterPacketHandler(game::client_realm_packet::SwitchWorldNow, *this, &Player::OnSwitchWorldNow);
 
 #if MMO_WITH_DEV_COMMANDS
 			RegisterPacketHandler(game::client_realm_packet::CheatSetSubsystem, *this, &Player::OnCheatSetSubsystem);
@@ -3305,6 +3319,7 @@ namespace mmo
 
 		ASSERT(m_characterData);
 		m_characterData->instanceId = instanceId;
+		m_manager.GetDungeonEntrances().SetInstance(m_characterData->characterId, m_joinedByInstanceOverride ? InstanceId{} : instanceId);
 
 		StoreDungeonBinding(instanceId);
 		if (!m_entry.IsDirect())
@@ -3333,6 +3348,8 @@ namespace mmo
 		}
 
 		SendWorldNotice();
+		m_isClosingShown = false;
+		SendClosingState();
 
 		// Modules set up their per-character state (friend list, friend and guild online notification)
 		m_modules.OnEnteredWorld(*this);
@@ -3393,6 +3410,7 @@ namespace mmo
 
 		ASSERT(m_characterData);
 		m_characterData->instanceId = instanceId;
+		m_manager.GetDungeonEntrances().SetInstance(m_characterData->characterId, m_joinedByInstanceOverride ? InstanceId{} : instanceId);
 
 		// The character spawned with its group id only; the group's loot rules (loot master included)
 		// are not part of the character data, so the new instance must be told them as on login.
@@ -3405,6 +3423,7 @@ namespace mmo
 		StoreDungeonBinding(instanceId);
 
 		SendWorldNotice();
+		SendClosingState();
 
 		// GMs ghosting this character follow it into its new instance.
 		PullGhostsAlong();
@@ -3650,12 +3669,38 @@ namespace mmo
 		{
 			InstanceId instanceId = overrideInstance ? *overrideInstance : ResolveDungeonInstanceId(mapId);
 			m_joinedByInstanceOverride = overrideInstance.has_value();
+			if (login && instanceId.is_nil())
+			{
+				// A new session knows nothing about the dungeon, but the instance may still run.
+				const std::optional<DungeonEntrance> entrance = m_manager.GetDungeonEntrances().Find(characterGuid);
+				if (entrance && !entrance->instance.is_nil() && m_worldManager.GetWorldByInstanceId(entrance->instance))
+				{
+					instanceId = entrance->instance;
+				}
+			}
 			DLOG("Resolved dungeon instance id for map " << mapId << ": " << instanceId);
 
 			std::optional<NodeId> existingNode;
 			if (const auto world = m_worldManager.GetWorldByInstanceId(instanceId))
 			{
 				existingNode = world->GetNodeId();
+			}
+
+			// The dungeon the character was in is gone. It would stand somewhere in the middle of a new one,
+			// which its group may have opened already.
+			if (login && !overrideInstance)
+			{
+				if (const std::optional<DungeonEntrance> entrance =
+					m_manager.GetDungeonEntrances().FindIfInstanceIsGone(characterGuid, instanceId, existingNode.has_value()))
+				{
+					ILOG("Character " << log_hex_digit(characterGuid) << " logs in outside of the dungeon map " << mapId << ", its instance is gone");
+					m_manager.GetDungeonEntrances().Remove(characterGuid);
+					m_characterData->mapId = entrance->mapId;
+					m_characterData->position = entrance->position;
+					m_characterData->facing = Radian(entrance->facing);
+					EnterMap(true, std::nullopt);
+					return;
+				}
 			}
 
 			const std::optional<NodeId> node = m_shardService.PlaceInDungeon(characterGuid, mapId, existingNode);
@@ -3800,7 +3845,7 @@ namespace mmo
 		}
 		m_entry.BeginJoin(ticket ? ticket->id : 0);
 
-		world->Join(*m_characterData, m_accountFeatures, m_locale, m_gmLevel, ticket, MakeJoinCallback(world, ticket, login, placement.shard));
+		world->Join(*m_characterData, m_accountFeatures, m_locale, m_gmLevel, ticket, std::exchange(m_landsSafely, false), MakeJoinCallback(world, ticket, login, placement.shard));
 
 		// Right behind the join request, so the node has it before it saves anything of the character.
 		m_modules.OnJoiningWorld(*this, *world);
@@ -3904,7 +3949,9 @@ namespace mmo
 				GotoShardWithLoadingScreen(target);
 				return;
 			}
-			world.RequestShardMove(characterGuid, target, auth::shard_move_mode::LoadingScreen);
+			world.RequestShardMove(characterGuid, target, m_shardService.IsMoveForced(characterGuid)
+				? auth::shard_move_mode::ForcedLoadingScreen
+				: auth::shard_move_mode::LoadingScreen);
 			return;
 		}
 
@@ -4228,7 +4275,7 @@ namespace mmo
 
 	void Player::OnWorldDestroyed(World &world)
 	{
-		ReturnToCharacterSelection(game::player_login_response::NoWorldServer);
+		ReturnToCharacterSelection(game::player_login_response::ConnectionLost);
 	}
 
 	void Player::ReturnToCharacterSelection(const game::player_login_response::Type reason)
@@ -4976,6 +5023,88 @@ namespace mmo
 			outPacket << list;
 			outPacket.Finish();
 		});
+		return PacketParseResult::Pass;
+	}
+
+	void Player::SendClosingNotice(const ClosingNotice& notice)
+	{
+		using Kind = ClosingNotice::Kind;
+
+		game::world_closing_notice::Type type = game::world_closing_notice::Countdown;
+		String name;
+		switch (notice.kind)
+		{
+		case Kind::Countdown:
+			break;
+		case Kind::SwitchFailed:
+			type = game::world_closing_notice::SwitchFailed;
+			break;
+		case Kind::Reopened:
+			type = game::world_closing_notice::StaysOpen;
+			break;
+		case Kind::GroupSwitches:
+			type = game::world_closing_notice::GroupSwitches;
+			if (const Player* other = m_manager.GetPlayerByCharacterGuid(notice.other))
+			{
+				name = other->GetCharacterName();
+			}
+			break;
+		}
+		SendWorldClosing(type, static_cast<uint32>(notice.remaining / constants::OneSecond), name);
+	}
+
+	void Player::SendWorldClosing(const uint8 type, const uint32 seconds, const String& name)
+	{
+		m_isClosingShown = type != game::world_closing_notice::StaysOpen && type != game::world_closing_notice::Ended;
+		SendPacket([type, seconds, &name](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::WorldClosing);
+			packet << io::write<uint8>(type) << io::write<uint32>(seconds) << io::write_dynamic_range<uint8>(name);
+			packet.Finish();
+		});
+	}
+
+	void Player::SendClosingState()
+	{
+		if (const std::optional<GameTime> remaining = m_shardService.GetClosingTime(m_characterData->characterId))
+		{
+			SendWorldClosing(game::world_closing_notice::Countdown, static_cast<uint32>(*remaining / constants::OneSecond), {});
+		}
+		else if (m_isClosingShown)
+		{
+			SendWorldClosing(game::world_closing_notice::Ended, 0, {});
+		}
+	}
+
+	PacketParseResult Player::OnSwitchWorldNow(game::IncomingPacket&)
+	{
+		if (m_characterData && m_isInGame && !m_shardService.SwitchNow(m_characterData->characterId) &&
+			!m_shardService.IsMoving(m_characterData->characterId))
+		{
+			SendClosingState();
+		}
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmShardClose(game::IncomingPacket &packet)
+	{
+		String prefix;
+		uint32 seconds = 0;
+		if (!(packet >> io::read_container<uint8>(prefix) >> io::read<uint32>(seconds)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " tried to close a shard without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		const InstanceId shardId = m_shardService.GetDirectory().FindByPrefix(prefix);
+		const GameTime countdown = seconds > 0 ? constants::OneSecond * seconds : m_shardService.GetLimits().closeCountdown;
+		const auto refusal = m_shardService.CloseShard(shardId, countdown);
+		SendSystemMessage(refusal ? DescribeRefusal(*refusal) + "." : "The shard closes in " + std::to_string(countdown / constants::OneSecond) + " seconds.");
 		return PacketParseResult::Pass;
 	}
 

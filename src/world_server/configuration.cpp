@@ -146,6 +146,7 @@ namespace mmo
 			if (const Table *const playerManager = global.getTable("playerManager"))
 			{
 				maxPlayers = playerManager->getInteger("maxCount", maxPlayers);
+				characterSaveSeconds = playerManager->getInteger("characterSaveSeconds", characterSaveSeconds);
 			}
 
 			if (const Table* const playerServer = global.getTable("playerServer"))
@@ -275,6 +276,7 @@ namespace mmo
 		{
 			sff::write::Table<Char> playerManager(global, "playerManager", sff::write::MultiLine);
 			playerManager.addKey("maxCount", maxPlayers);
+			playerManager.addKey("characterSaveSeconds", characterSaveSeconds);
 			playerManager.Finish();
 		}
 

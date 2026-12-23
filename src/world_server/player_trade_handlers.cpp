@@ -102,6 +102,13 @@ namespace mmo
 			return;
 		}
 
+		// Everybody is about to be moved elsewhere.
+		if (m_worldInstance->HasEnded())
+		{
+			SendTradeRequestResult(*this, game::trade_result::PlayerNotFound);
+			return;
+		}
+
 		const auto targetPtr = m_manager.GetPlayerByCharacterGuid(targetGuid);
 		Player* target = targetPtr.get();
 		if (!target || target == this)

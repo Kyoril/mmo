@@ -77,6 +77,55 @@ Things to know when writing code:
 The subsystem `SEAMLESS_SHARDS` switches it off while everything runs (`subsystem SEAMLESS_SHARDS off` or
 `POST /subsystem`). Then every change shows the loading screen again, as it does for nodes without a public address.
 
+## Closing a shard with players inside
+
+Design: [the design document](superpowers/specs/2026-12-22-merging-shards-design.md). A shard closes on an order, by an automatic
+merge, or because its node retires. The same happens every time:
+
+1. **Places first.** The realm finds a place in another shard for everybody inside, groups together (`PlanClosing`,
+   `shard_closing.h`), and holds it. If somebody does not fit below the soft limits, nothing happens.
+2. **Countdown**, ten minutes by default. The players see a notice with the time and a button to switch at once. When a member of a
+   group switches, the others are asked. The shard attracts nobody any more.
+3. **At zero** everybody left is sent out, ten per second and target, whatever they are doing: in combat, dead, falling. Trades and casts end, and
+   nothing new can be begun (`CharacterMoves`). It works like any change of the shard; only after two failures, or without a
+   direct connection, it takes a loading screen. Nobody is logged out unless even that fails for two minutes.
+
+If a target is lost during the countdown, the realm chooses another one and may exceed the limits. If there is none, the shard
+stays open and the notice goes away.
+
+**Automatic merge** (`autoMerge`, only with more than one shard per map): when the players of the emptiest shard have fitted into
+the others for ten minutes without filling them above 80 % of the soft limit, it closes. Not while somebody waits in the login queue or a
+shutdown of the realm is scheduled.
+
+## Retiring a node
+
+`POST /nodes/retire` takes a node out of the pool without anybody losing the connection:
+
+1. The realm checks that other nodes host all its maps and have room. If not, it says what is missing and nothing happens.
+2. It opens the shards that are needed on other nodes, with one shard per map as well, and waits until they run. If one
+   does not open, the retiring ends and nobody has noticed.
+3. All shards of the node close with a countdown, as above.
+4. **Dungeons may be finished**, and their groups can go back in. New ones open on other nodes. An empty dungeon closes after
+   15 minutes. There is no deadline; `GET /nodes` names who is still inside.
+5. The empty node is ordered to shut down. It ends with exit code 0, so its container does not start again.
+
+`POST /nodes/retire/cancel` puts the node back into the pool; running countdowns are finished. A restart of the realm forgets
+the retiring.
+
+**It lasts until the next nightly deployment**, which starts every container of the stack. To remove a node for good, take it out of
+`compose.yml` and out of `WAIT_SERVICES` of the deployer.
+
+## When a node crashes
+
+Its players return to character selection and can log in again right away; the realm puts them on another node.
+
+- The node saves every character that has changed about once a minute (`characterSaveSeconds`), spread over the minute, and inventory
+  and character always together. A crash costs at most that time.
+  Measured on 2026-12-22 (Debug build, 16 busy characters saved every 5 seconds, which is the rate of about 200 characters saved every
+  minute): 0.9 % of a core on the realm, 0.6 % on the node, 95 % of the database jobs waited less than 25 ms.
+- Whoever was in a dungeon comes out in front of its entrance, because the instance is gone. The realm remembers the entrances in
+  memory (`DungeonEntrances`); after a restart of the realm the character stands where it was saved, as before.
+
 ## What direct connections save
 
 Measured on 2026-12-22 with 18 headless clients walking about within sight of each other (Debug build,
@@ -102,9 +151,13 @@ Realm server, table `shards` in `realm_server.cfg`:
 | `softLimit` | `SHARDS_SOFT_LIMIT` | 150 | Players in a shard from which on newcomers go elsewhere |
 | `hardLimit` | `SHARDS_HARD_LIMIT` | 200 | Players in a shard from which on nobody logs in there |
 | `emptyTimeoutSeconds` | | 600 (server default) | How long an empty shard stays open |
+| `autoMerge` | `SHARDS_AUTO_MERGE` | 1 | Whether half-empty shards merge on their own |
+| `mergeAfterSeconds` | | 600 (server default) | How long the players have to fit into fewer shards before that |
+| `closeCountdownSeconds` | | 600 (server default) | How long players are warned before their shard closes |
 
 World node: `playerManager.maxCount` (`WORLD_MAX_PLAYERS`, 400) is the capacity the node reports to the realm,
-`worldConfig.hostedMaps` (`HOSTED_MAP_IDS`) are the maps it can run.
+`worldConfig.hostedMaps` (`HOSTED_MAP_IDS`) are the maps it can run. `playerManager.characterSaveSeconds`
+(`CHARACTER_SAVE_SECONDS`, 60) is the time between two saves of a character, 0 turns the regular save off.
 
 World node, table `playerServer` in `world_server.cfg`:
 
@@ -137,21 +190,19 @@ World node, table `playerServer` in `world_server.cfg`:
 
 To go back, empty `NODE_PUBLIC_ADDRESS` and restart the node.
 
-If a node is lost, its players lose the connection and log in again to the remaining nodes without waiting.
-
 ## Watching and steering
 
 - `GET /shards` lists shards, players and queues; `POST /shards/drain` stops a shard from attracting players, and
-  it closes once it is empty. Both are described in [realm_server_api.md](realm_server_api.md).
-- Game masters use the client commands `shards` and `shardgoto <id>` (the first characters of the id are enough).
+  it closes once it is empty. `POST /shards/close` closes it with its players, `GET /nodes` and `POST /nodes/retire` are for
+  whole nodes. All are described in [realm_server_api.md](realm_server_api.md).
+- Game masters use the client commands `shards`, `shardgoto <id>` and `shardclose <id> [seconds]` (the first characters of the id
+  are enough).
 - The realm log names the shard and the rule for every placement.
 
 ## Before `SHARDS_MAX_PER_MAP` is raised in production
 
 - `bot_swarm` has to measure how many players a shard and a node carry. The limits above are estimates.
 - Every node needs a public address, else group invitations cost a loading screen.
-- Closing a shard with players inside (countdown and forced move) is project 4. Until then a shard with players
-  stays open while it drains.
 
 ## Tests
 
@@ -159,4 +210,5 @@ The rules are covered by `realm_server_tests`. The scenarios `shards_group_joins
 two real nodes (`-- e2e-stack: shards`, see [e2e/README.md](../e2e/README.md)). The connection to the node is covered by
 `game_protocol_tests` (`[player_connector]`), `world_server_tests` and the scenarios `node_*` and `proxied_*`.
 The change without a loading screen is covered by the scenarios `seamless_*`, by `[shard_change]` in `realm_server_tests` and by
-`[shard_match]` and `[shard_crossfade]` in `game_client_tests`. `e2e_run.ps1 -RealmDelay` and `-NodeDelay` stretch the moments in between.
+`[shard_match]` and `[shard_crossfade]` in `game_client_tests`. Closing is covered by `[shard_closing]`, `[shard_closing_service]` and `[node_retiring]` in `realm_server_tests` and by the scenarios
+`merge_*`, `retire_*` and `crash_*`. `e2e_run.ps1 -RealmDelay` and `-NodeDelay` stretch the moments in between.

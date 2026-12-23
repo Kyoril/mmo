@@ -69,3 +69,41 @@ TEST_CASE("Some things only a loading screen may interrupt", "[shard_move]")
 	CHECK_FALSE(CanChangeShardSeamlessly(state, Now));
 	CHECK(CanChangeShard(state, Now));
 }
+
+TEST_CASE("A forced move interrupts whatever a character is busy with", "[shard_move]")
+{
+	ShardMoveState state;
+	state.inCombat = true;
+	state.trading = true;
+	state.looting = true;
+	state.inCutscene = true;
+	state.casting = true;
+	state.escorting = true;
+	state.hasTimedSummon = true;
+	state.npcInRange = true;
+	state.lastNpcInteraction = Now;
+	CHECK(DecideForcedMove(state, 0) == ForcedMove::Go);
+	CHECK_FALSE(MustStayInShard(state));
+}
+
+TEST_CASE("A forced move lets a character land first, but not forever", "[shard_move]")
+{
+	ShardMoveState state = Idle();
+	SECTION("falling or gliding") { state.airborne = true; }
+	SECTION("charging or being knocked back") { state.movedByServer = true; }
+	CHECK(DecideForcedMove(state, 0) == ForcedMove::Wait);
+	CHECK(DecideForcedMove(state, 30 * constants::OneSecond - 1) == ForcedMove::Wait);
+	CHECK(DecideForcedMove(state, 30 * constants::OneSecond) == ForcedMove::ShowLoadingScreen);
+	CHECK_FALSE(MustStayInShard(state));
+}
+
+TEST_CASE("Nothing moves a character whose items or pet are on their way", "[shard_move]")
+{
+	ShardMoveState state = Idle();
+	SECTION("a mail") { state.mailPending = true; }
+	SECTION("something out of a mail") { state.mailAnswerPending = true; }
+	SECTION("a tamed pet") { state.petPending = true; }
+	state.airborne = true;
+	CHECK(DecideForcedMove(state, constants::OneHour) == ForcedMove::Wait);
+	CHECK(MustStayInShard(state));
+}

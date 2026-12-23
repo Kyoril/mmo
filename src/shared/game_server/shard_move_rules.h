@@ -73,4 +73,41 @@ namespace mmo
 		return CanChangeShard(state, now) && !state.casting && !state.airborne && !state.movedByServer &&
 			!state.escorting && !state.petPending && !state.hasTimedSummon;
 	}
+
+	/// What to do with a character whose shard has closed.
+	enum class ForcedMove : uint8
+	{
+		Wait,
+
+		/// Interrupt it and send it on.
+		Go,
+
+		/// It has been in the air for too long. A loading screen gets it out.
+		ShowLoadingScreen
+	};
+
+	/// How long a character may take to land before a loading screen moves it.
+	constexpr GameTime ForcedMoveLandingTime = constants::OneSecond * 30;
+
+	/// Whether something of the character is on its way to the realm or back and would get lost.
+	inline bool MustStayInShard(const ShardMoveState& state)
+	{
+		return state.mailPending || state.mailAnswerPending || state.petPending;
+	}
+
+	/// Decides how a character leaves a shard that has closed.
+	/// @param state What the character is doing.
+	/// @param waited How long it was supposed to go already.
+	inline ForcedMove DecideForcedMove(const ShardMoveState& state, const GameTime waited)
+	{
+		if (MustStayInShard(state))
+		{
+			return ForcedMove::Wait;
+		}
+		if (state.airborne || state.movedByServer)
+		{
+			return waited < ForcedMoveLandingTime ? ForcedMove::Wait : ForcedMove::ShowLoadingScreen;
+		}
+		return ForcedMove::Go;
+	}
 }

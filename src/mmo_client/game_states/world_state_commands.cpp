@@ -738,4 +738,21 @@ namespace mmo
 
 		m_realmConnector.GmShardGoto(shard);
 	}
+
+	void WorldState::Command_ShardClose(const std::string &cmd, const std::string &args) const
+	{
+		std::istringstream stream(args);
+		std::string shard;
+		stream >> shard;
+
+		uint32 seconds = 0;
+		const bool hasTime = static_cast<bool>(stream >> seconds);
+		if (shard.empty() || shard.size() > 36 || (!hasTime && !stream.eof()))
+		{
+			ELOG("Usage: shardclose <id or start of the id, see 'shards'> [seconds]");
+			return;
+		}
+
+		m_realmConnector.GmShardClose(shard, hasTime ? seconds : 0);
+	}
 }

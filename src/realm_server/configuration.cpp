@@ -152,6 +152,11 @@ namespace mmo
 				shards.hardLimit = shardTable->getInteger("hardLimit", shards.hardLimit);
 				shards.emptyShardTimeout = constants::OneSecond * shardTable->getInteger("emptyTimeoutSeconds",
 					static_cast<uint32>(shards.emptyShardTimeout / constants::OneSecond));
+				shards.autoMerge = shardTable->getInteger("autoMerge", static_cast<uint32>(shards.autoMerge)) != 0;
+				shards.mergeAfter = constants::OneSecond * shardTable->getInteger("mergeAfterSeconds",
+					static_cast<uint32>(shards.mergeAfter / constants::OneSecond));
+				shards.closeCountdown = constants::OneSecond * shardTable->getInteger("closeCountdownSeconds",
+					static_cast<uint32>(shards.closeCountdown / constants::OneSecond));
 			}
 
 			if (const Table* const folders = global.getTable("folders"))
@@ -276,6 +281,9 @@ namespace mmo
 			shardTable.addKey("softLimit", shards.softLimit);
 			shardTable.addKey("hardLimit", shards.hardLimit);
 			shardTable.addKey("emptyTimeoutSeconds", static_cast<uint32>(shards.emptyShardTimeout / constants::OneSecond));
+			shardTable.addKey("autoMerge", static_cast<uint32>(shards.autoMerge));
+			shardTable.addKey("mergeAfterSeconds", static_cast<uint32>(shards.mergeAfter / constants::OneSecond));
+			shardTable.addKey("closeCountdownSeconds", static_cast<uint32>(shards.closeCountdown / constants::OneSecond));
 			shardTable.Finish();
 		}
 

@@ -636,6 +636,8 @@ namespace mmo
 		/// Moves the own character into another shard of its map.
 		void Command_ShardGoto(const std::string &cmd, const std::string &args) const;
 
+		void Command_ShardClose(const std::string &cmd, const std::string &args) const;
+
 #ifdef MMO_WITH_DEV_COMMANDS
 		void Command_CheckLineOfSight(const std::string &cmd, const std::string &args) const;
 
