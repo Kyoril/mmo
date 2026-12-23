@@ -32,7 +32,7 @@ namespace mmo
 	{
 	}
 
-	SpellCastResult SpellCast::StartCast(const proto::SpellEntry& spell, const SpellTargetMap& target, const GameTime castTime, bool isProc, uint64 itemGuid)
+	SpellCastResult SpellCast::StartCast(const proto::SpellEntry& spell, const SpellTargetMap& target, const GameTime castTime, bool isProc, uint64 itemGuid, const SubSpellOrigin& origin)
 	{
 		ASSERT(m_castState);
 
@@ -78,7 +78,7 @@ namespace mmo
 		// Check if we have enough resources for that spell
 		if (isProc)
 		{
-			StartProcCast(spell, target, castTime, itemGuid);
+			StartProcCast(spell, target, castTime, itemGuid, origin);
 			return spell_cast_result::CastOkay;
 		}
 
@@ -130,13 +130,13 @@ namespace mmo
 		m_detachedCasts.push_back(castState);
 	}
 
-	void SpellCast::StartProcCast(const proto::SpellEntry& spell, const SpellTargetMap& target, const GameTime castTime, const uint64 itemGuid)
+	void SpellCast::StartProcCast(const proto::SpellEntry& spell, const SpellTargetMap& target, const GameTime castTime, const uint64 itemGuid, const SubSpellOrigin& origin)
 	{
 		// A proc never becomes the current state. Triggered spells go off while the caster is
 		// casting or channeling something else - a channel's own periodic trigger does so on every
 		// tick - and installing the proc there swapped that cast out: it kept running on its own
 		// timer, but movement, interrupts and control effects reached the finished proc instead.
-		auto procCast = std::make_shared<SingleCastState>(*this, spell, target, castTime, true, itemGuid);
+		auto procCast = std::make_shared<SingleCastState>(*this, spell, target, castTime, true, itemGuid, origin);
 		TrackDetachedCast(procCast);
 
 		// The state holds itself from here until it has resolved.

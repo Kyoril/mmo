@@ -113,6 +113,8 @@ namespace mmo
 		void HandleWeaponDamageNoSchool(SpellEffectContext& ctx);
 		void HandleCreateItem(SpellEffectContext& ctx);
 		void HandleEnergize(SpellEffectContext& ctx);
+		/// Restores basepoints percent of the maximum of the power in miscvaluea to targets using that power.
+		void HandleEnergizePct(SpellEffectContext& ctx);
 		void HandleWeaponPercentDamage(SpellEffectContext& ctx);
 		void HandleOpenLock(SpellEffectContext& ctx);
 		void HandleApplyAreaAuraParty(SpellEffectContext& ctx);

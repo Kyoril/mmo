@@ -189,12 +189,18 @@ TEXTS = Path(__file__).with_name("attribute_texts.json")
 
 def build_attributes(m):
     attributes = m["attributes"].Attributes()
+    previous = {entry.id: entry for entry in read(m["attributes"], "Attributes", "attributes.data").entry}
     for attribute_id, name, description, level_up_text, localized in ATTRIBUTES:
         entry = attributes.entry.add(id=attribute_id, name=name, description=description, levelUpText=level_up_text)
         for locale, (loc_name, loc_description, loc_level_up) in sorted(localized.items()):
             entry.name_loc.add(locale=locale, value=loc_name)
             entry.description_loc.add(locale=locale, value=loc_description)
             entry.levelUpText_loc.add(locale=locale, value=loc_level_up)
+        # The stages belong to author_stages.py
+        if attribute_id in previous:
+            entry.stageThresholds.extend(previous[attribute_id].stageThresholds)
+            if previous[attribute_id].HasField("stageSpell"):
+                entry.stageSpell = previous[attribute_id].stageSpell
     return attributes
 
 

@@ -146,6 +146,9 @@ namespace mmo
 		[[nodiscard]] virtual float GetAttributeEffect(uint32 attributeId, const std::string& effect) const;
 		[[nodiscard]] virtual uint8 GetAttributeCost(uint32 attribute) const;
 
+		/// Gets the points the player assigned to an attribute, see GameUnitC::GetAssignedAttributePoints.
+		[[nodiscard]] virtual int32 GetAssignedAttributePoints(uint32 attribute) const;
+
 		/**
 		 * @brief Checks if the unit has a specific proficiency.
 		 * @param proficiency The proficiency ID to check for.

@@ -73,6 +73,15 @@ function UnitMethods:GetAttributeEffect(attributeId, effect)
 	return effects[effect] or 0
 end
 
+-- Points the player assigned, from unit.assignedPoints[attributeId]. They decide the attribute stages.
+function UnitMethods:GetAssignedAttributePoints(attributeId)
+	return (rawget(self, "assignedPoints") or {})[attributeId] or 0
+end
+
+function UnitMethods:GetAttributeCost(attributeId)
+	return 1
+end
+
 function UnitMethods:GetAuraCount()
 	return #(rawget(self, "auras") or {})
 end
@@ -187,6 +196,7 @@ UiTest.data.units = {
 		armorReductionFactor = 0.18,
 		activeClassLevel = 12,
 		stats = { [5] = 33, [6] = 27, [7] = 35, [8] = 24, [9] = 25 },
+		assignedPoints = { [5] = 0, [6] = 3, [7] = 5, [8] = 12, [9] = 15 },
 		attributeEffects = {
 			[5] = { attackPower = 66 },
 			[6] = { crit = 4.67, critDamage = 7 },

@@ -392,6 +392,12 @@ namespace mmo
 		/// @brief Gets the total value of an attribute, 0 for an unknown attribute id.
 		int32 GetAttribute(uint32 attributeId) const { return attributeId < MaxAttributes ? m_attributes[attributeId] : 0; }
 
+		/// @brief Sets how many points the player assigned to an attribute (attribute id < MaxAttributes).
+		void SetAssignedAttributePoints(uint32 attributeId, uint8 points) { if (attributeId < MaxAttributes) { m_assignedAttributePoints[attributeId] = points; } }
+
+		/// @brief Gets how many points the player assigned to an attribute, 0 for an unknown attribute id.
+		uint8 GetAssignedAttributePoints(uint32 attributeId) const { return attributeId < MaxAttributes ? m_assignedAttributePoints[attributeId] : 0; }
+
 		/// @brief Sets the replicated melee attack power (players only).
 		void SetAttackPower(float attackPower) { m_attackPower = attackPower; }
 
@@ -527,6 +533,7 @@ namespace mmo
 		uint32 m_talentPoints = 0;
 		uint32 m_availableAttributePoints = 0;
 		std::array<int32, MaxAttributes> m_attributes{};
+		std::array<uint8, MaxAttributes> m_assignedAttributePoints{};
 		float m_attackPower{ 0.0f };
 		uint32 m_currentCastSpell = 0;
 		GameTime m_currentCastEndMs = 0;

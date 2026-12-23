@@ -123,14 +123,24 @@ namespace mmo
 
 	uint8 GamePlayerC::GetAttributeCost(const uint32 attribute) const
 	{
+		return GetAttributeByte(object_fields::AttributePointCost, attribute);
+	}
+
+	uint8 GamePlayerC::GetAssignedAttributePoints(const uint32 attribute) const
+	{
+		return GetAttributeByte(object_fields::AttributePointsAssigned, attribute);
+	}
+
+	uint8 GamePlayerC::GetAttributeByte(const uint32 firstField, const uint32 attribute) const
+	{
 		if (attribute >= MaxAttributes)
 		{
 			return 0;
 		}
 
-		// Four 8-bit costs per 32 bit field
-		const uint32 attributeCostPacked = Get<uint32>(object_fields::AttributePointCost + attribute / 4);
-		return (attributeCostPacked >> ((attribute % 4) * 8)) & 0xFF;
+		// Four 8-bit values per 32 bit field
+		const uint32 packed = Get<uint32>(firstField + attribute / 4);
+		return (packed >> ((attribute % 4) * 8)) & 0xFF;
 	}
 
 	void GamePlayerC::NotifyItemData(const ItemInfo& data)

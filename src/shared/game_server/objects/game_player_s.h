@@ -327,6 +327,19 @@ namespace mmo
 
 		void ResetAttributePoints();
 
+		/// Grants the passive bonuses of the attribute stages reached with the assigned points and takes
+		///	back those no longer reached. The bonuses are derived from the points: they are no known
+		///	spells and never saved. Does nothing outside a world, where no spell can be cast;
+		///	ActivatePassiveSpells catches up on that.
+		void RefreshAttributeStages();
+
+		/// Gets the attribute stage spells currently in effect.
+		/// @returns The spell ids, ascending and without duplicates. Empty outside a world.
+		[[nodiscard]] const std::vector<uint32>& GetActiveStageSpells() const { return m_activeStageSpells; }
+
+		/// Activates the known passive spells and the attribute stage bonuses.
+		void ActivatePassiveSpells() override;
+
 		/// Applies a known class's saved attribute-point spending by replaying point allocations from a
 		///	clean slate. Spending made under a different attribute layout (see GetAttributeLayout), or
 		///	that no longer fits the point budget, is discarded entirely via ResetAttributePoints.
@@ -870,6 +883,13 @@ namespace mmo
 		}
 
 	private:
+		/// @brief Writes one attribute's byte into a block of player fields which holds four
+		///	attributes per field, like AttributePointCost.
+		/// @param firstField First field of the block.
+		/// @param attribute Attribute id, smaller than MaxAttributes.
+		/// @param value The value to store.
+		void SetAttributeByte(uint32 firstField, uint32 attribute, uint8 value);
+
 		/// Gets the proficiency an item requires: its own, or else its subclass's.
 		/// @param itemEntry The item to inspect.
 		/// @return The proficiency id, or 0 if none is required.
@@ -964,6 +984,13 @@ namespace mmo
 		/// Tells the client that a pet action failed, and returns the result.
 		pet_result::Type PetActionFailed(pet_result::Type result);
 
+		/// Spends one attribute point without refreshing the attribute stages.
+		/// @returns false if the attribute does not exist or the points do not suffice.
+		bool SpendAttributePoint(uint32 attribute);
+
+		/// Does the work of ApplyAttributeSpending except for refreshing the attribute stages.
+		bool ReplayAttributeSpending(const CharacterClassData& classData);
+
 	private:
 		String m_name;
 		Inventory m_inventory;
@@ -986,6 +1013,8 @@ namespace mmo
 		const proto::RaceEntry *m_raceEntry{ nullptr };
 		std::array<uint32, MaxAttributes> m_attributePointEnhancements;
 		std::array<uint32, MaxAttributes> m_attributePointsSpent;
+		/// Attribute stage spells currently in effect (see RefreshAttributeStages).
+		std::vector<uint32> m_activeStageSpells;
 		uint32 m_totalAvailablePointsAtLevel;
 		uint32 m_totalTalentPointsAtLevel;
 		std::map<uint32, QuestStatusData> m_quests;

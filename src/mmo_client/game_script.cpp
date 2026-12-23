@@ -47,6 +47,7 @@
 #include "systems/party_info.h"
 #include "systems/talent_client.h"
 #include "systems/trade_client.h"
+#include "game/attribute_stages.h"
 #include "game/aura.h"
 #include "game/item.h"
 #include "game/spell.h"
@@ -395,6 +396,34 @@ namespace mmo
 
 			const auto* attribute = g_scriptAttributes->getById(static_cast<uint32>(attributeId));
 			return attribute ? GetLocalizedString(attribute->leveluptext(), attribute->leveluptext_loc(), GetClientLocale()) : std::string();
+		}
+
+		/// GetAttributeStageInfo(id, stage) -> assigned points needed for the stage (1 and up), id of the
+		/// spell it grants to the player's class. The threshold is 0 if there is no such stage.
+		void Script_GetAttributeStageInfo(const int32 attributeId, const int32 stage, int32& outThreshold, int32& outSpellId)
+		{
+			outThreshold = 0;
+			outSpellId = 0;
+
+			if (g_scriptAttributes == nullptr || attributeId < 0 || stage < 1)
+			{
+				return;
+			}
+
+			const auto* attribute = g_scriptAttributes->getById(static_cast<uint32>(attributeId));
+			if (attribute == nullptr)
+			{
+				return;
+			}
+
+			outThreshold = static_cast<int32>(GetAttributeStageThreshold(*attribute, static_cast<uint32>(stage)));
+
+			const auto player = ObjectMgr::GetActivePlayer();
+			const proto_client::ClassEntry* classEntry = player ? player->GetClass() : nullptr;
+			if (outThreshold > 0 && classEntry != nullptr)
+			{
+				outSpellId = static_cast<int32>(GetAttributeStageSpell(*attribute, *classEntry, static_cast<uint32>(stage)));
+			}
 		}
 
 		/// GetLevelUpAttributeGain(id) -> amount the attribute increased by with the most recent level up.
@@ -1282,6 +1311,7 @@ namespace mmo
 							   .def("IsElite", &UnitHandle::IsElite)
 							   .def("GetAttributeEffect", &UnitHandle::GetAttributeEffect)
 							   .def("GetAttributeCost", &UnitHandle::GetAttributeCost)
+							   .def("GetAssignedAttributePoints", &UnitHandle::GetAssignedAttributePoints)
 							   .def("HasProficiency", &UnitHandle::HasProficiency)
 								.def("__eq", &UnitHandle::operator==)),
 
@@ -1765,6 +1795,7 @@ namespace mmo
 					   luabind::def("GetAttributeInfo", &Script_GetAttributeInfo, luabind::joined<luabind::pure_out_value<2>, luabind::pure_out_value<3>, luabind::pure_out_value<4>>()),
 					   luabind::def("GetAttributeName", &Script_GetAttributeName),
 					   luabind::def("GetAttributeLevelUpText", &Script_GetAttributeLevelUpText),
+					   luabind::def("GetAttributeStageInfo", &Script_GetAttributeStageInfo, luabind::joined<luabind::pure_out_value<3>, luabind::pure_out_value<4>>()),
 					   luabind::def("GetLevelUpAttributeGain", &Script_GetLevelUpAttributeGain),
 					   luabind::def("UnitArmor", &Script_UnitArmor, luabind::joined<luabind::pure_out_value<2>, luabind::pure_out_value<3>>()),
 					   luabind::def("UnitMoney", &Script_UnitMoney),

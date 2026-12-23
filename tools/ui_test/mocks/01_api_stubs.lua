@@ -58,6 +58,7 @@ UiTest.StubApi({
 	"GetAttributeInfo",
 	"GetAttributeLevelUpText",
 	"GetAttributeName",
+	"GetAttributeStageInfo",
 	"GetAvailableQuest",
 	"GetBackpackSlot",
 	"GetBagSlot",

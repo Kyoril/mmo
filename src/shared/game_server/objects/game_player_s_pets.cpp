@@ -958,6 +958,9 @@ namespace mmo
 		// own despawn signal triggers the save, and comes back when the character enters a world.
 		DismissPersistentPet(true);
 
+		// The stage bonuses go with all other auras; the next world grants them again.
+		m_activeStageSpells.clear();
+
 		GameUnitS::OnDespawn();
 
 		// Vigor starts over in the next world; no timer for it runs outside one.

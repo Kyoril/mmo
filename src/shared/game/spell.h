@@ -187,7 +187,7 @@ namespace mmo
 	{
 		enum Type
 		{
-			/// Spell damage modified.
+			/// Spell damage modified. Percentages also apply to direct heals and healing ticks.
 			Damage,
 
 			/// Spell aura duration modified.
@@ -781,6 +781,9 @@ namespace mmo
 			DismissPet              = 60,
 			/// Revives a dead stored pet of the caster at basepoints % health.
 			RevivePet               = 61,
+			/// Restores basepoints % of the target's maximum of the power in miscvaluea (power_type::Type).
+			/// Does nothing to a target that uses another power.
+			EnergizePct             = 62,
 
 			// Add new spell effect types HERE (append only — never insert above an existing entry).
 

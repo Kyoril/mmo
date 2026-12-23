@@ -12,6 +12,7 @@
 #include "virtual_dir/file_system_reader.h"
 #include "base/clock.h"
 #include "base/filesystem.h"
+#include "game/attribute_stages.h"
 #include "game/spell.h"
 #include "shared/proto_data/creature_types.pb.h"
 #include "shared/proto_data/units.pb.h"
@@ -390,6 +391,7 @@ namespace mmo
 				LoadCombatSettings(realmDataPath);
 
 				RebuildPlayerTriggerIndex();
+				ValidateAttributeStageSpells();
 
 				auto loadEnd = GetAsyncTimeMs();
 				ILOG("Loading finished in " << (loadEnd - loadStart) << "ms");
@@ -488,6 +490,16 @@ namespace mmo
 			}
 
 		private:
+
+			/// @brief Logs an error for every mistake in the attribute stage data (see FindAttributeStageErrors).
+			void ValidateAttributeStageSpells()
+			{
+				const auto spellExists = [this](const uint32 spellId) { return spells.getById(spellId) != nullptr; };
+				for (const auto& error : FindAttributeStageErrors(attributes.getTemplates(), classes.getTemplates(), spellExists))
+				{
+					ELOG(error);
+				}
+			}
 
 			/// @brief Loads combat settings from a file. If the file does not exist, defaults are used.
 			/// @param dataPath The path to the data directory.

@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 
 #include "lua/lua.hpp"
 
@@ -140,10 +141,13 @@ TEST_CASE("The attribute tooltip prints one line per effect the attribute has", 
 		function GameTooltip_Clear() end
 		GameTooltip = { ClearAnchors = function() end, SetAnchor = function() end, Show = function() end };
 		AnchorPoint = {};
+		function GameTooltip_AnchorToFrame() end
+		function GetAttributeStageInfo() return 0, 0; end
 
 		effects = { [1] = { attackPower = 56, critTaken = 2.5, healing = 0 }, [7] = {} };
 		local player = {
 			GetAttributeEffect = function(self, id, effect) return effects[id][effect] or 0; end,
+			GetAssignedAttributePoints = function() return 20; end,
 		};
 		function GetUnit() return player; end
 	)lua");
@@ -155,6 +159,259 @@ TEST_CASE("The attribute tooltip prints one line per effect the attribute has", 
 	Run(state, "lines = \"\"; CharacterWindow_StatLabel_OnEnter({}, 7);");
 	CHECK(Lines(state) == "Luck;CHARACTER_STAT_NO_BONUS %.1f;");
 	lua_close(state);
+}
+
+namespace
+{
+	/// A player with assigned points for the two attributes of g_stubs. Might has four stages with uneven
+	/// thresholds and Luck one, so neither the shipped thresholds nor their number can be hard-coded.
+	const char* g_stageStubs = R"lua(
+		local stages = {
+			[1] = { { 2, 11 }, { 3, 12 }, { 6, 13 }, { 7, 14 } },
+			[7] = { { 4, 21 } },
+		};
+		function GetAttributeStageInfo(id, stage)
+			local info = stages[id] and stages[id][stage];
+			if not info then return 0, 0; end
+			return info[1], info[2];
+		end
+		gameData = { spells = { GetById = function(self, id) return { id = id, name = "Bonus" .. id }; end } };
+		function GetSpellDescription(spell) return "Text" .. spell.id; end
+
+		local formats = {
+			ATTRIBUTE_STAGE_TITLE = "Stage %d: %s",
+			ATTRIBUTE_STAGE_POINTS = "%d points",
+			ATTRIBUTE_STAGE_PROGRESS = "%d of %d",
+			ATTRIBUTE_STAGE_REACHED = "%s reached %d",
+		};
+		function Localize(key) return formats[key] or key; end
+
+		function GameTooltip_Clear() lines = ""; end
+		function GameTooltip_AddSpacer() end
+		function GameTooltip_AddDualLine(left, right) lines = lines .. left .. "|" .. right .. ";"; end
+		function GameTooltip_AnchorToFrame() end
+		GameTooltip = { Show = function() end, IsVisible = function() return false; end };
+		CharacterFrameModel = { SetUnit = function() end };
+		function MenuBarButton_SetBadge() end
+		function CharacterWindow_RefreshStats() end
+
+		sounds = 0;
+		function PlaySoundEntry() sounds = sounds + 1; end
+
+		points = { [1] = 0, [7] = 0 };
+		class = "Warrior";
+		local player = {
+			GetClass = function() return class; end,
+			GetAvailableAttributePoints = function() return 9; end,
+			GetAttributeCost = function() return 1; end,
+			GetAttributeEffect = function() return 0; end,
+			GetAssignedAttributePoints = function(self, id) return points[id]; end,
+		};
+		function GetUnit() return player; end
+
+		-- What the add button does. The points only rise once the server answers.
+		function AddAttributePoint() end
+		CharacterWindow_AddAttributeButton_OnEnter = function() end;
+		function Click(id) CharacterWindow_AddAttributeClicked({ id = id }); end
+		function Update() CharacterWindow_OnAttributeChanged({}); end
+		function Assign(id, value) points[id] = value; Update(); end
+		function EnterWorld() CharacterWindow_OnEnterWorld({}); end
+	)lua";
+
+	std::string StageTooltip(lua_State* state, const int points)
+	{
+		Run(state, ("points[1] = " + std::to_string(points) + "; CharacterWindow_StatLabel_OnEnter({}, 1);").c_str());
+		return Lines(state);
+	}
+
+	int Sounds(lua_State* state)
+	{
+		lua_getglobal(state, "sounds");
+		const int result = static_cast<int>(lua_tointeger(state, -1));
+		lua_pop(state, 1);
+		return result;
+	}
+
+	/// The character window with the stage stubs. The chat lines are recorded in `lines`.
+	lua_State* NewStageState()
+	{
+		lua_State* state = NewState(g_characterScript);
+		Run(state, g_stageStubs);
+		return state;
+	}
+}
+
+TEST_CASE("The attribute tooltip shows every stage, the active bonuses and the progress", "[attribute_ui][attribute_stages]")
+{
+	lua_State* state = NewStageState();
+
+	CHECK(StageTooltip(state, 0) == "Might;CHARACTER_STAT_NO_BONUS;"
+		"Stage 1: Bonus11|2 points;Text11;Stage 2: Bonus12|3 points;Text12;"
+		"Stage 3: Bonus13|6 points;Text13;Stage 4: Bonus14|7 points;Text14;0 of 2;");
+
+	// Exactly on a threshold: the stage is reached and the next one is the goal
+	CHECK(StageTooltip(state, 3) == "Might;CHARACTER_STAT_NO_BONUS;"
+		"Stage 1: Bonus11|ATTRIBUTE_STAGE_ACTIVE;Text11;Stage 2: Bonus12|ATTRIBUTE_STAGE_ACTIVE;Text12;"
+		"Stage 3: Bonus13|6 points;Text13;Stage 4: Bonus14|7 points;Text14;3 of 6;");
+
+	// A later class bonus replaces the one before, the bonus of the first stage stays
+	CHECK(StageTooltip(state, 9) == "Might;CHARACTER_STAT_NO_BONUS;"
+		"Stage 1: Bonus11|ATTRIBUTE_STAGE_ACTIVE;Text11;Stage 2: Bonus12|ATTRIBUTE_STAGE_REPLACED;"
+		"Stage 3: Bonus13|ATTRIBUTE_STAGE_REPLACED;Stage 4: Bonus14|ATTRIBUTE_STAGE_ACTIVE;Text14;ATTRIBUTE_STAGE_MAX;");
+	lua_close(state);
+}
+
+TEST_CASE("The marks of an attribute row are lit for the reached stages", "[attribute_ui][attribute_stages]")
+{
+	lua_State* state = NewStageState();
+	Run(state, R"lua(
+		lit = {};
+		local function Mark(index)
+			return { Enable = function() lit[index] = "x"; end, Disable = function() lit[index] = "-"; end };
+		end
+		attributeRows = { { id = 1, stageMarks = { Mark(1), Mark(2), Mark(3), Mark(4) } } };
+		function Show(value)
+			points[1] = value;
+			CharacterWindow_RefreshStageMarks(GetUnit("player"));
+			lines = lines .. table.concat(lit) .. ";";
+		end
+		Show(0); Show(2); Show(5); Show(7); Show(1);
+	)lua");
+	CHECK(Lines(state) == "----;x---;xx--;xxxx;----;");
+	lua_close(state);
+}
+
+TEST_CASE("The add buttons pulse in step while a point can be spent on them", "[attribute_ui]")
+{
+	lua_State* state = NewStageState();
+	Run(state, R"lua(
+		local costs = { [1] = 1, [7] = 3 };
+		function UnitAttributeCost(unit, id) return costs[id]; end
+
+		local function Row(id)
+			local row = { id = id };
+			row.add = { Enable = function() lines = lines .. "+" .. id; end, Disable = function() lines = lines .. "-" .. id; end };
+			row.addGlow = {
+				Show = function() lines = lines .. " show" .. id; end,
+				Hide = function() lines = lines .. " hide" .. id; end,
+				PlayAnimation = function(self, name) lines = lines .. " " .. name .. id; end,
+			};
+			return row;
+		end
+		attributeRows = { Row(1), Row(7) };
+		function Points(available)
+			lines = "";
+			CharacterWindow_RefreshAttributeButtons(available);
+		end
+	)lua");
+
+	Run(state, "Points(0);");
+	CHECK(Lines(state) == "-1 hide1-7 hide7");
+
+	Run(state, "Points(1);");
+	CHECK(Lines(state) == "+1 show1-7 hide7 Pulse1");
+
+	// A refresh without a change must not start the pulse over
+	Run(state, "Points(2);");
+	CHECK(Lines(state) == "+1 show1-7 hide7");
+
+	// A button that joins starts together with the others
+	Run(state, "Points(3);");
+	CHECK(Lines(state) == "+1 show1+7 show7 Pulse1 Pulse7");
+
+	Run(state, "Points(0);");
+	CHECK(Lines(state) == "-1 hide1-7 hide7");
+	lua_close(state);
+}
+
+TEST_CASE("Reaching a stage with an own click is announced exactly once", "[attribute_ui][attribute_stages]")
+{
+	lua_State* state = NewStageState();
+	Run(state, "EnterWorld(); Click(1); Assign(1, 1);");
+	CHECK(Lines(state).empty());
+
+	// Several events follow one change of the points
+	Run(state, "Click(1); Update(); Assign(1, 2); Update(); Update();");
+	CHECK(Lines(state) == "Might reached 1;");
+	CHECK(Sounds(state) == 1);
+
+	// Two quick clicks answered at once
+	Run(state, "lines = \"\"; Click(1); Click(1); Assign(1, 4); Click(1); Assign(1, 5);");
+	CHECK(Lines(state) == "Might reached 2;");
+	CHECK(Sounds(state) == 2);
+
+	// Another attribute counts its own points
+	Run(state, "lines = \"\"; points[7] = 3; EnterWorld(); Click(7); Assign(7, 4);");
+	CHECK(Lines(state) == "Luck reached 1;");
+	lua_close(state);
+}
+
+TEST_CASE("Points that do not come from an own click announce no stage", "[attribute_ui][attribute_stages]")
+{
+	lua_State* state = NewStageState();
+
+	SECTION("login, also when the points arrive before or after entering the world")
+	{
+		Run(state, "Assign(1, 7); EnterWorld(); Update(); Assign(7, 4);");
+	}
+
+	SECTION("class change, even with an unanswered click")
+	{
+		Run(state, "points[1] = 1; EnterWorld(); Click(1); class = \"Mage\"; Assign(1, 7);");
+		// The class it changes back to does not inherit the click either
+		Run(state, "class = \"Warrior\"; Assign(1, 1); Assign(1, 2);");
+	}
+
+	SECTION("reset, even with an unanswered click")
+	{
+		Run(state, "points[1] = 7; EnterWorld(); Click(1); Assign(1, 0); Assign(1, 2);");
+	}
+
+	SECTION("entering another world")
+	{
+		Run(state, "points[1] = 1; EnterWorld(); Click(1); points[1] = 0; EnterWorld(); Assign(1, 2);");
+	}
+
+	CHECK(Lines(state).empty());
+	CHECK(Sounds(state) == 0);
+
+	// An own click counts again afterwards, also for a stage that was reached before a reset
+	Run(state, "points[1] = 1; EnterWorld(); Click(1); Assign(1, 2);");
+	CHECK(Lines(state) == "Might reached 1;");
+	lua_close(state);
+}
+
+TEST_CASE("The stage texts exist in all locales with the right placeholders", "[attribute_ui][attribute_stages]")
+{
+	const std::pair<const char*, const char*> keys[] = {
+		{ "TITLE", "ds" }, { "POINTS", "d" }, { "ACTIVE", "" }, { "REPLACED", "" }, { "PROGRESS", "dd" },
+		{ "MAX", "" }, { "REACHED", "sd" }
+	};
+
+	for (const char* locale : { "enUS", "deDE", "frFR", "ruRU" })
+	{
+		std::ifstream file(std::string(MMO_CLIENT_LOCALES_DIR) + "/Locale_" + locale + "/Localization.txt");
+		REQUIRE(file);
+		const std::string content{ std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
+		for (const auto& [key, placeholders] : keys)
+		{
+			INFO(locale << " " << key);
+			const std::string start = std::string("(key = \"ATTRIBUTE_STAGE_") + key + "\", string = \"";
+			const auto begin = content.find(start);
+			REQUIRE(begin != std::string::npos);
+			CHECK(content.find(start, begin + 1) == std::string::npos);
+
+			std::string found;
+			for (auto i = begin + start.size(); content[i] != '\n'; ++i)
+			{
+				if (content[i] == '%')
+				{
+					found += content[i + 1];
+				}
+			}
+			CHECK(found == placeholders);
+		}
+	}
 }
 
 TEST_CASE("Every effect line of the attribute tooltip exists in all locales with one number", "[attribute_ui]")

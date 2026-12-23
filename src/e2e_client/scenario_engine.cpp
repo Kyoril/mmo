@@ -309,6 +309,16 @@ namespace mmo
 			return g_runtime->session->GetRealm().GetArrivalMaxVigor();
 		}
 
+		uint32 luaArrivalHealth()
+		{
+			return g_runtime->session->GetRealm().GetArrivalHealth();
+		}
+
+		uint32 luaArrivalMaxHealth()
+		{
+			return g_runtime->session->GetRealm().GetArrivalMaxHealth();
+		}
+
 		/// Chooses what the character does the next time it is between two shards.
 		void luaOnNextSwitch(const std::string& action)
 		{
@@ -938,6 +948,12 @@ namespace mmo
 		{
 			const BotUnit* selfUnit = self();
 			return selfUnit ? static_cast<int32>(selfUnit->GetAvailableAttributePoints()) : -1;
+		}
+
+		int32 luaGetAssignedAttributePoints(const uint32 attributeId)
+		{
+			const BotUnit* selfUnit = self();
+			return selfUnit ? static_cast<int32>(selfUnit->GetAssignedAttributePoints(attributeId)) : -1;
 		}
 
 		void luaAddAttributePoint(const uint32 attributeId)
@@ -2753,6 +2769,8 @@ namespace mmo
 				luabind::def_lambda("GetLoadingScreens", &luaGetLoadingScreens),
 				luabind::def_lambda("LastShardChangeMs", &luaLastShardChangeMs),
 				luabind::def_lambda("ArrivalMaxVigor", &luaArrivalMaxVigor),
+				luabind::def_lambda("ArrivalHealth", &luaArrivalHealth),
+				luabind::def_lambda("ArrivalMaxHealth", &luaArrivalMaxHealth),
 				luabind::def_lambda("OnNextSwitch", &luaOnNextSwitch),
 				luabind::def_lambda("SendMail", &luaSendMail),
 				luabind::def_lambda("RequestMails", &luaRequestMails),
@@ -2820,6 +2838,7 @@ namespace mmo
 				luabind::def_lambda("GetAttribute", &luaGetAttribute),
 				luabind::def_lambda("GetAttackPower", &luaGetAttackPower),
 				luabind::def_lambda("GetAvailableAttributePoints", &luaGetAvailableAttributePoints),
+				luabind::def_lambda("GetAssignedAttributePoints", &luaGetAssignedAttributePoints),
 				luabind::def_lambda("AddAttributePoint", &luaAddAttributePoint),
 				luabind::def_lambda("GetLevel", &luaGetLevel),
 				luabind::def_lambda("GetPower", &luaGetPower),

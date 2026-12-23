@@ -824,11 +824,13 @@ namespace mmo
 			Set<float>(object_fields::MinDamage, m_entry->minmeleedmg());
 			Set<float>(object_fields::MaxDamage, m_entry->maxmeleedmg());
 
-			// SetEntry sets a legacy creature's max health and mana once. A pet scales them, so it
-			// recomputes them from the entry on every refresh instead of compounding its multipliers.
+			// Auras and pets scale the max health, so every refresh starts from the entry again instead
+			// of compounding their multipliers.
+			Set<uint32>(object_fields::MaxHealth, ApplyMaxHealthModifiers(m_entry->minlevelhealth()));
+
+			// SetEntry sets a legacy creature's max mana once; only a pet scales it.
 			if (m_isPet)
 			{
-				Set<uint32>(object_fields::MaxHealth, m_entry->minlevelhealth());
 				Set<uint32>(object_fields::MaxMana, m_entry->minlevelmana());
 			}
 		}
@@ -837,6 +839,8 @@ namespace mmo
 		{
 			ApplyPetStats();
 		}
+
+		CapHealth();
 	}
 
 	uint32 GameCreatureS::ApplyArmorModifiers(const uint32 baseArmor) const
@@ -942,7 +946,7 @@ namespace mmo
 		}
 
 		const uint32 finalHealth = baseHealth + healthFromStats;
-		Set<uint32>(object_fields::MaxHealth, finalHealth);
+		Set<uint32>(object_fields::MaxHealth, ApplyMaxHealthModifiers(finalHealth));
 
 		// Calculate mana (base + attribute sources of the unit class, e.g. Fervor)
 		uint32 baseMana = static_cast<uint32>(base.mana() * eliteMultiplier);

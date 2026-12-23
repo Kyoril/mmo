@@ -3,9 +3,12 @@
 #include "test_unit_factory.h"
 
 #include "game_server/objects/game_creature_s.h"
+#include "game_server/spells/aura_container.h"
+#include "game_server/spells/aura_effect.h"
 #include "game_server/spells/spell_cast.h"
 #include "game_server/spells/spell_cast_context.h"
 #include "game_server/spells/spell_effects.h"
+#include "game/aura.h"
 #include "game/object_type_id.h"
 #include "game/spell_target_map.h"
 #include "shared/proto_data/unit_classes.pb.h"
@@ -375,6 +378,34 @@ namespace
 	private:
 		String m_name = "SwingingUnit";
 	};
+
+	/// An aura effect that is on the unit as long as this object lives.
+	class UnitAura final
+	{
+	public:
+		UnitAura(GameUnitS& owner, TimerQueue& timers, const aura_type::Type type, const int32 basePoints)
+			: m_container(owner, 0, m_spell, 0, 0)
+			, m_effectEntry(MakeEffect(type))
+			, m_effect(m_container, m_effectEntry, timers, basePoints)
+		{
+			m_effect.HandleEffect(true);
+		}
+
+		~UnitAura() { m_effect.HandleEffect(false); }
+
+	private:
+		static proto::SpellEffect MakeEffect(const aura_type::Type type)
+		{
+			proto::SpellEffect effect;
+			effect.set_aura(static_cast<uint32>(type));
+			return effect;
+		}
+
+		proto::SpellEntry m_spell = MakeSpell();
+		AuraContainer m_container;
+		proto::SpellEffect m_effectEntry;
+		AuraEffect m_effect;
+	};
 }
 
 TEST_CASE("Might adds spell damage and healing", "[attribute_sources]")
@@ -459,7 +490,21 @@ TEST_CASE("Finesse raises the damage of critical hits", "[attribute_sources]")
 	CHECK(scenario.AutoAttackCrit() == 215);
 }
 
-TEST_CASE("The auto-attack without a spell adds the attribute crit damage", "[attribute_sources]")
+TEST_CASE("ModCritDamageBonus adds to the attribute crit damage of every critical hit", "[attribute_sources]")
+{
+	AttributeEffectScenario scenario;
+	scenario.SetBaseCritChance(100.0f);
+	RaiseAttribute(*scenario.attacker, Finesse, 35.0f);
+	scenario.attacker->ModifyMeleeCritChanceBonus(100.0f, true);
+
+	const UnitAura aura(*scenario.attacker, scenario.timers, aura_type::ModCritDamageBonus, 10);
+	CHECK(scenario.SpellHit() == 175);
+	CHECK(scenario.Heal() == 225);
+	CHECK(scenario.Technique() == 225);
+	CHECK(scenario.AutoAttackCrit() == 225);
+}
+
+TEST_CASE("The auto-attack without a spell adds the crit damage of attributes and auras", "[attribute_sources]")
 {
 	asio::io_service io;
 	TimerQueue timers{ io };
@@ -480,6 +525,9 @@ TEST_CASE("The auto-attack without a spell adds the attribute crit damage", "[at
 	victim->Relocate(Vector3(0.5f, 0.0f, 0.0f), Radian(0.0f));
 	attacker->Attack(victim);
 
+	const int32 auraBonus = GENERATE(0, 10);
+	const UnitAura aura(*attacker, timers, aura_type::ModCritDamageBonus, auraBonus);
+
 	uint32 dealt = 0;
 	for (int i = 0; i < 500 && dealt <= 101; ++i)
 	{
@@ -490,8 +538,8 @@ TEST_CASE("The auto-attack without a spell adds the attribute crit damage", "[at
 	}
 
 	// The swing rolls between 100 and 101 damage.
-	CHECK(dealt >= 215);
-	CHECK(dealt <= 217);
+	CHECK(dealt >= 215u + auraBonus);
+	CHECK(dealt <= 217u + auraBonus);
 }
 
 TEST_CASE("Fervor raises rage generation and energy regeneration", "[attribute_sources]")
@@ -525,6 +573,37 @@ TEST_CASE("Fervor raises rage generation and energy regeneration", "[attribute_s
 	unit.Set<int32>(object_fields::Rage, 0);
 	unit.Damage(600, spell_school::Normal, nullptr, damage_type::AttackSwing);
 	CHECK(unit.Get<int32>(object_fields::Rage) == static_cast<int32>(baseRage * 1.225f));
+}
+
+TEST_CASE("ModRageGenerationPct adds to the rage bonus of Fervor", "[attribute_sources]")
+{
+	AttributeEffectScenario scenario;
+	GamePlayerS& unit = *scenario.attacker;
+	RaiseAttribute(unit, Fervor, 35.0f);
+	const UnitAura aura(unit, scenario.timers, aura_type::ModRageGenerationPct, 5);
+	CHECK(unit.GetRageGenerationBonusPct() == Approx(27.5f));
+
+	unit.Set<uint32>(object_fields::PowerType, power_type::Rage);
+	unit.Set<uint32>(object_fields::MaxRage, 1000);
+	unit.Set<int32>(object_fields::Rage, 0);
+	unit.SetBaseAttackTime(4000);
+
+	// 14 rage per swing x 1.275 = 17.85
+	for (int i = 0; i < 10; ++i)
+	{
+		unit.GainAutoAttackRage(weapon_attack::BaseAttack, 100.0f, 100.0f);
+	}
+	CHECK(unit.Get<int32>(object_fields::Rage) == 178);
+
+	const float conversion = static_cast<float>((0.0091107836 * 10 * 10) + 3.225598133 * 10) + 4.2652911f;
+	const float baseRage = 1200.0f / conversion * 2.5f;
+	REQUIRE(static_cast<int32>(baseRage * 1.275f) > static_cast<int32>(baseRage * 1.225f));
+
+	unit.Set<uint32>(object_fields::MaxHealth, TargetHealth);
+	unit.Set<uint32>(object_fields::Health, TargetHealth);
+	unit.Set<int32>(object_fields::Rage, 0);
+	unit.Damage(1200, spell_school::Normal, nullptr, damage_type::AttackSwing);
+	CHECK(unit.Get<int32>(object_fields::Rage) == static_cast<int32>(baseRage * 1.275f));
 }
 
 TEST_CASE("Instinct lowers the chance to be critically hit", "[attribute_sources]")
