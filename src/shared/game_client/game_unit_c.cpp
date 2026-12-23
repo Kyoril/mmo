@@ -443,6 +443,7 @@ namespace mmo
 		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::Flags))
 		{
 			UpdateSparkEmitter(CanBeLooted());
+			UpdateModelWeaponDrawState();
 		}
 
 		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::StandState) ||
@@ -3117,7 +3118,7 @@ namespace mmo
 		}
 
 		const uint32 modelDisplayId = Get<uint32>(object_fields::DisplayId);
-		const bool weaponsDrawn = IsWeaponDrawn();
+		m_modelWeaponsDrawn = IsWeaponDrawn();
 
 		for (const uint32 itemDisplayId : model.item_displays())
 		{
@@ -3128,8 +3129,20 @@ namespace mmo
 				continue;
 			}
 
-			ApplyItemDisplay(m_scene, *m_entity, modelDisplayId, itemDisplayId, *display, weaponsDrawn, item_hand::Main, m_modelItemAttachments);
+			ApplyItemDisplay(m_scene, *m_entity, modelDisplayId, itemDisplayId, *display, m_modelWeaponsDrawn, item_hand::Main, m_modelItemAttachments);
 		}
+	}
+
+	void GameUnitC::UpdateModelWeaponDrawState()
+	{
+		const bool drawn = IsWeaponDrawn();
+		if (!m_entity || drawn == m_modelWeaponsDrawn)
+		{
+			return;
+		}
+
+		m_modelWeaponsDrawn = drawn;
+		RefreshItemDisplayAttachmentBones(*m_entity, m_modelItemAttachments, drawn);
 	}
 
 	void GameUnitC::ClearModelItemAttachments()
