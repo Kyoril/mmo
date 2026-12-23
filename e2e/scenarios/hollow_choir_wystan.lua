@@ -170,12 +170,14 @@ StopAttack()
 Port(AWAY)
 Port(HALL)
 Assert(WaitUntil(function() return DoorState() == 1 end, 40000, "door opens on reset"), "the door should open when the group fails")
+-- Unseen before he is back at the lectern: the door is open, and he would attack us again. The scribes look only every
+-- three seconds whether the fight is over, so a new one that soon would keep them.
+GM.Invisible(true)
 Assert(WaitUntil(function() return Scribes() == 0 end, 10000, "scribes leave"), "the scribes should leave after a reset")
 Log("the first attempt was reset")
 
 -- An attacker who vanishes at once: he gives up in the very moment he is held at the lectern, and must still
--- answer the next one.
-GM.Invisible(true)
+-- answer the next one. We are still unseen.
 Port(DOORWAY)
 Assert(WaitUntil(function() wystan = Living(WYSTAN, LECTERN); return wystan ~= nil and GetHealth(wystan) >= GetMaxHealth(wystan) end,
 	30000, "Wystan is back"), "Wystan should be back at the lectern with full health")

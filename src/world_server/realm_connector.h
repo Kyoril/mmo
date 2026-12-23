@@ -3,6 +3,7 @@
 #pragma once
 
 #include "auth_protocol/auth_connector.h"
+#include "base/clock.h"
 #include "base/big_number.h"
 #include "base/sha1.h"
 #include "game/game.h"
@@ -46,6 +47,7 @@ namespace mmo
 	class WorldInstanceManager;
 	class PlayerManager;
 	class Player;
+	class WorldInstance;
 
 	/// A connector which will try to log in to a realm server.
 	class RealmConnector final
@@ -141,7 +143,7 @@ namespace mmo
 		void SendCreatePet(uint64 characterGuid, const PersistentPetData& request);
 
 		/// Sends a teleport request to the realm server.
-		void SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing);
+		void SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing, bool landsSafely);
 
 		/// Tells the realm that a character may go to another shard now.
 		void SendShardMoveReady(uint64 characterGuid, const InstanceId& target);
@@ -186,6 +188,9 @@ namespace mmo
 
 		/// Asks the realm to re-attach an item to a mail after a failed delivery.
 		void SendMailRestoreItem(uint64 mailId, const MailAttachment& attachment);
+
+		/// Sets the time between two regular saves of a character, 0 for none.
+		void SetCharacterSaveInterval(GameTime interval) { m_characterSaveInterval = interval; }
 
 		/// @brief Sets the fall damage configuration values.
 		/// @param minHeight Minimum fall distance in meters before fall damage starts.
@@ -277,6 +282,14 @@ namespace mmo
 		/// Handles the realm's request to destroy an empty instance (dungeon reset, shard closing).
 		PacketParseResult OnResetInstance(auth::IncomingPacket& packet);
 
+		PacketParseResult OnEndShard(auth::IncomingPacket& packet);
+
+		/// Gets the characters inside an instance.
+		[[nodiscard]] static std::vector<uint64> GetPlayersIn(const WorldInstance& instance);
+
+		/// Saves and logs out whoever is still in an instance, unless it would lose something.
+		void LogOutPlayers(const WorldInstance& instance);
+
 		/// Handles a bug report forwarded by the realm.
 		PacketParseResult OnBugReport(auth::IncomingPacket& packet);
 
@@ -331,6 +344,9 @@ namespace mmo
 			std::vector<std::string> accountFeatures;
 			LocaleIndex locale {};
 			uint8 gmLevel { 0 };
+
+			/// Whether the first landing costs no health.
+			bool landsSafely { false };
 
 			/// Keeps the instance open until the character is inside.
 			std::shared_ptr<void> reservation;
@@ -446,6 +462,8 @@ namespace mmo
 
 		/// @brief Fall distance in meters at which fall damage becomes lethal (100% of max HP).
 		float m_fallDamageLethalHeight{ 40.0f };
+
+		GameTime m_characterSaveInterval{ constants::OneMinute };
 
 		WorldSubsystemState* m_subsystems = nullptr;
 		BugReportService* m_bugReports = nullptr;

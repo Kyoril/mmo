@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000010;
+		constexpr uint32 ProtocolVersion = 0x00000011;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -204,7 +204,8 @@ namespace mmo
 
 				/// Tells the world node to destroy a dungeon instance so the next group entering
 				/// its map gets a fresh one. The node refuses while the instance still holds
-				/// players. Payload: InstanceId.
+				/// players. If forced, it logs them out first, except for those whose items are on
+				/// their way. Payload: InstanceId, uint8 isForced.
 				ResetInstance,
 
 				/// The stored (persistent) pets of a character, sent right after PlayerCharacterJoin
@@ -249,6 +250,10 @@ namespace mmo
 				/// HandOverGivenUp after the given time. Payload: uint64 characterGuid, uint64 ticketId,
 				/// uint32 validForMs.
 				HandOverCharacter,
+
+				/// The time of a closing shard is up: trades are cancelled, loot rolls are decided, and
+				/// nothing of that kind begins any more. Payload: InstanceId.
+				EndShard,
 			};
 		}
 
@@ -376,6 +381,13 @@ namespace mmo
 
 				/// Answer at once with ShardMoveReady or ShardMoveRefused.
 				SeamlessNow,
+
+				/// The shard has closed: like Seamless, but whatever the character does is
+				/// interrupted. HandOverCharacter then interrupts it as well.
+				Forced,
+
+				/// The same with a map transfer.
+				ForcedLoadingScreen,
 
 				Count_
 			};

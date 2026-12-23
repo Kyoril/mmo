@@ -57,6 +57,7 @@ namespace mmo
 	class World;
 	class PlayerGroup;
 	class ShardService;
+	struct ClosingNotice;
 	struct Placement;
 
 	/// This class represents a player connction on the login server.
@@ -159,7 +160,7 @@ namespace mmo
 		[[nodiscard]] uint32 GetCharacterClass() const { return m_characterData->classId; }
 
 		/// Initializes a character transfer to a new map.
-		bool InitializeTransfer(uint32 map, const Vector3 &location, float o, bool shouldLeaveNode = false);
+		bool InitializeTransfer(uint32 map, const Vector3 &location, float o, bool shouldLeaveNode = false, bool landsSafely = false);
 
 		/// Commits an initialized transfer (if any).
 		void CommitTransfer();
@@ -253,6 +254,9 @@ namespace mmo
 
 		/// Sends a pending shutdown's remaining seconds (or ShutdownCountdownCancelled) to the client.
 		void SendShutdownCountdown(uint32 seconds);
+
+		/// Tells the client about the closing of its shard.
+		void SendClosingNotice(const ClosingNotice& notice);
 
 		/// Sends subsystem availability entries to the client.
 		void SendSubsystemStatus(const SubsystemStatusList& entries);
@@ -592,6 +596,12 @@ namespace mmo
 		InstanceId m_instanceId{};
 		uint32 m_transferMap = 0;
 
+		/// Whether the first landing after the next map transfer costs no health.
+		bool m_landsSafely = false;
+
+		/// Whether the client shows that its shard closes.
+		bool m_isClosingShown = false;
+
 		/// Instance the next transfer must join (GM port to a player), consumed by OnMoveWorldPortAck.
 		std::optional<InstanceOverride> m_pendingInstanceOverride;
 
@@ -790,6 +800,17 @@ namespace mmo
 		PacketParseResult OnGmShardList(game::IncomingPacket &packet);
 
 		PacketParseResult OnGmShardGoto(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmShardClose(game::IncomingPacket &packet);
+
+		/// The player does not want to wait until its shard closes.
+		PacketParseResult OnSwitchWorldNow(game::IncomingPacket &packet);
+
+		/// @param type Value of game::world_closing_notice.
+		void SendWorldClosing(uint8 type, uint32 seconds, const String& name);
+
+		/// Tells the client after an arrival whether the new shard closes.
+		void SendClosingState();
 
 		PacketParseResult OnLeaveLoginQueue(game::IncomingPacket &packet);
 

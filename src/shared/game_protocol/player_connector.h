@@ -77,6 +77,9 @@ namespace mmo
 			/// Test aid: the same for the connection to the node the client waits at.
 			void CutWaitingNodeConnection();
 
+			/// The port of the world node the client is connected to, 0 without such a connection.
+			[[nodiscard]] uint16 GetNodePort() const;
+
 			/// Test aid: connects to this port instead of the one the realm names. 0 turns it off.
 			void SetNodePortOverride(const uint16 port) { m_nodePortOverride = port; }
 

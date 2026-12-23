@@ -110,6 +110,6 @@ TEST_CASE("A chunk draws exactly the instances whose bounding sphere touches the
 
 	SECTION("authored chunks of one mesh share their geometry")
 	{
-		CHECK(chunk->GetInstancingGeometry() == &chunk->GetLayer()->GetMesh()->GetSubMesh(0));
+		CHECK(chunk->GetInstancingGeometry() == &chunk->GetLayer()->GetMesh()->GetSubMesh(uint16{ 0 }));
 	}
 }

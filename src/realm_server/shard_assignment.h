@@ -30,6 +30,15 @@ namespace mmo
 
 		/// How long an additional shard stays empty before it closes.
 		GameTime emptyShardTimeout = constants::OneMinute * 10;
+
+		/// Whether half-empty shards are merged without an order. Needs more than one shard per map.
+		bool autoMerge = true;
+
+		/// How long the players of a shard have to fit into the others before it is merged.
+		GameTime mergeAfter = constants::OneMinute * 10;
+
+		/// How long players are warned before their shard closes.
+		GameTime closeCountdown = constants::OneMinute * 10;
 	};
 
 	/// One shard of the requested map, as the requesting player sees it.
@@ -123,6 +132,10 @@ namespace mmo
 	/// @param nodes The pool.
 	/// @param minFreePlaces Skips nodes with fewer free places. 0 ignores the capacity.
 	[[nodiscard]] std::optional<NodeId> ChooseNode(const std::vector<NodeView>& nodes, uint32 minFreePlaces);
+
+	/// Whether a player is better off in a than in b: friends and guild first, then the share of the
+	/// same language, then the fuller shard.
+	[[nodiscard]] bool IsBetterShard(const ShardView& a, const ShardView& b);
 
 	/// Finds the shard a group belongs to on one map.
 	/// @param leader The group leader.

@@ -45,6 +45,8 @@ namespace mmo
 			bot_exit_code::Type abortCode { bot_exit_code::ScenarioFailed };
 			bool aborted { false };
 			uint64 selectedTarget { 0 };
+			bool hasTradeInvite { false };
+			bool isTrading { false };
 
 			/// Resolved auto-attack swings by our character, keyed by victim guid. A swing counts
 			/// whether or not it dealt damage: the server resolves a dodge or a miss into the same
@@ -261,6 +263,11 @@ namespace mmo
 		bool luaIsNodeConnected()
 		{
 			return g_runtime->session->GetRealm().IsNodeConnected();
+		}
+
+		int32 luaGetNodePort()
+		{
+			return g_runtime->session->GetRealm().GetNodePort();
 		}
 
 		void luaCutNodeConnection()
@@ -2678,6 +2685,64 @@ namespace mmo
 			}
 		}
 
+		void luaGmCloseShard(const std::string& shard, const uint32 seconds)
+		{
+			g_runtime->session->GetRealm().GmShardClose(shard, seconds);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GM.CloseShard", { { "shard", shard }, { "seconds", seconds } });
+			}
+		}
+
+		void luaSwitchWorldNow()
+		{
+			g_runtime->session->GetRealm().SwitchWorldNow();
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("Player.SwitchWorldNow", {});
+			}
+		}
+
+		void luaTradeWith(const std::string& guid)
+		{
+			g_runtime->session->GetRealm().InitiateTrade(guidFromString(guid));
+		}
+
+		void luaAcceptTradeInvite()
+		{
+			g_runtime->session->GetRealm().AcceptTradeInvite();
+		}
+
+		void luaOfferMoney(const uint32 money)
+		{
+			g_runtime->session->GetRealm().TradeSetMoney(money);
+		}
+
+		bool luaHasTradeInvite()
+		{
+			return g_runtime->hasTradeInvite;
+		}
+
+		bool luaIsTrading()
+		{
+			return g_runtime->isTrading;
+		}
+
+		/// Returns the last notice about the closing of the shard: { type, seconds, name, counter }.
+		luabind::object luaGetWorldClosing(lua_State* state)
+		{
+			static constexpr const char* names[] = { "countdown", "failed", "open", "group", "ended" };
+			static_assert(std::size(names) == game::world_closing_notice::Count_);
+
+			const WorldClosingNotice& notice = g_runtime->session->GetRealm().GetWorldClosing();
+			luabind::object result = luabind::newtable(state);
+			result["type"] = std::string(names[std::min<size_t>(notice.type, std::size(names) - 1)]);
+			result["seconds"] = notice.seconds;
+			result["name"] = notice.name;
+			result["counter"] = notice.counter;
+			return result;
+		}
+
 		void luaGmSetSpeed(const float speed)
 		{
 			g_runtime->session->GetRealm().CheatSpeed(speed);
@@ -2759,6 +2824,7 @@ namespace mmo
 				luabind::def_lambda("WaitUntilImpl", &luaWaitUntil),
 				luabind::def_lambda("IsDirect", &luaIsDirect),
 				luabind::def_lambda("IsNodeConnected", &luaIsNodeConnected),
+				luabind::def_lambda("GetNodePort", &luaGetNodePort),
 				luabind::def_lambda("CutNodeConnection", &luaCutNodeConnection),
 				luabind::def_lambda("CutNodeOnTransfer", &luaCutNodeOnTransfer),
 				luabind::def_lambda("IsWaitingNodeConnected", &luaIsWaitingNodeConnected),
@@ -2766,6 +2832,13 @@ namespace mmo
 				luabind::def_lambda("SetWaitingNodeUnreachable", &luaSetWaitingNodeUnreachable),
 				luabind::def_lambda("SetConnectionDelay", &luaSetConnectionDelay),
 				luabind::def_lambda("GetShardChanges", &luaGetShardChanges),
+				luabind::def_lambda("GetWorldClosing", &luaGetWorldClosing),
+				luabind::def_lambda("SwitchWorldNow", &luaSwitchWorldNow),
+				luabind::def_lambda("TradeWith", &luaTradeWith),
+				luabind::def_lambda("HasTradeInvite", &luaHasTradeInvite),
+				luabind::def_lambda("AcceptTradeInvite", &luaAcceptTradeInvite),
+				luabind::def_lambda("OfferMoney", &luaOfferMoney),
+				luabind::def_lambda("IsTrading", &luaIsTrading),
 				luabind::def_lambda("GetLoadingScreens", &luaGetLoadingScreens),
 				luabind::def_lambda("LastShardChangeMs", &luaLastShardChangeMs),
 				luabind::def_lambda("ArrivalMaxVigor", &luaArrivalMaxVigor),
@@ -2990,6 +3063,7 @@ namespace mmo
 				luabind::def_lambda("GM_CancelShutdown", &luaGmCancelShutdown),
 				luabind::def("GM_GetShards", &luaGmGetShards),
 				luabind::def_lambda("GM_GotoShard", &luaGmGotoShard),
+				luabind::def_lambda("GM_CloseShard", &luaGmCloseShard),
 				luabind::def_lambda("GM_AcceptQuest", &luaGmAcceptQuest),
 				luabind::def_lambda("GM_TurnInQuest", &luaGmTurnInQuest),
 				luabind::def_lambda("GM_ClearInventory", &luaGmClearInventory),
@@ -3118,6 +3192,7 @@ namespace mmo
 				CancelShutdown = function() return GM_CancelShutdown() end,
 				GetShards = function() return GM_GetShards() end,
 				GotoShard = function(id) GM_GotoShard(id) end,
+				CloseShard = function(id, seconds) GM_CloseShard(id, seconds) end,
 				AcceptQuest = GM_AcceptQuest,
 				TurnInQuest = function(questId, rewardChoice) GM_TurnInQuest(questId, rewardChoice or 0) end,
 				ClearInventory = GM_ClearInventory,
@@ -3172,6 +3247,12 @@ namespace mmo
 		const scoped_connection nodeSwitchRecorder { realm.NodeSwitched.connect([&runtime]() { runSwitchAction(runtime); }) };
 		const scoped_connection mailListRecorder { realm.MailListReceived.connect(
 			[&runtime](const std::vector<MailInfo>& mails) { runtime.mails = mails; }) };
+		const scoped_connection tradeInviteRecorder { realm.TradeInviteReceived.connect(
+			[&runtime](const std::string&, uint64) { runtime.hasTradeInvite = true; }) };
+		const scoped_connection tradeOpenedRecorder { realm.TradeOpened.connect(
+			[&runtime](const std::string&, uint64) { runtime.hasTradeInvite = false; runtime.isTrading = true; }) };
+		const scoped_connection tradeClosedRecorder { realm.TradeClosed.connect(
+			[&runtime](uint8) { runtime.isTrading = false; }) };
 		const scoped_connection worldNoticeRecorder { realm.WorldNotice.connect(
 			[&transcript](const uint8 notice)
 			{

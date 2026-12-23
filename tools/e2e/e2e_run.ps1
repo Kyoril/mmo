@@ -106,7 +106,7 @@ function Get-ScenarioDirective([string[]]$headerLines, [string]$name, [string]$v
 # two shards on one node.
 function Get-ScenarioStack([string]$path)
 {
-	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards|proxied|direct|onenode')
+	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards|proxied|direct|onenode|merging|mixedmerging|automerge|retiring')
 }
 
 # The stack is brought up again whenever the kind changes, so scenarios of one kind run in a row.
@@ -208,8 +208,10 @@ try
 		if (-not $NoStack -and $stack -ne $currentStack)
 		{
 			Write-Host "Bringing up e2e stack$(if ($stack) { " '$stack'" })..."
-			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -in "shards", "direct", "onenode") `
-				-AllDirect:($stack -eq "direct") -OneNode:($stack -eq "onenode") -Proxied:($stack -eq "proxied")
+			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -in "shards", "direct", "onenode", "merging", "mixedmerging", "automerge", "retiring") `
+				-AllDirect:($stack -in "direct", "merging", "automerge", "retiring") -OneNode:($stack -eq "onenode") -Proxied:($stack -eq "proxied") `
+				-Merging:($stack -in "merging", "mixedmerging", "automerge") -AutoMerge:($stack -eq "automerge") `
+				-SingleShard:($stack -eq "retiring")
 			$currentStack = $stack
 		}
 		$stdout = Join-Path $logDir "$name.out.log"
@@ -306,6 +308,14 @@ try
 			if ($exitCode -in 2, 3, 4)
 			{
 				Write-Host " retry (exit $exitCode)..." -NoNewline
+				# The second attempt overwrites the logs, and only those of the first show what went wrong.
+				foreach ($log in $stdout, $transcript)
+				{
+					if (Test-Path $log)
+					{
+						Copy-Item $log ($log -replace '(\.out\.log|\.jsonl)$', '.attempt1$1') -Force
+					}
+				}
 				Start-Sleep -Seconds 3
 			}
 			else
@@ -317,6 +327,9 @@ try
 		$sw.Stop()
 
 		Stop-Companions
+
+		# A scenario that kills a server leaves the stack unusable for the next one.
+		if (Get-ScenarioDirective $headerLines 'kills-server' '1') { $currentStack = $null }
 
 		$ok = ($exitCode -eq $expected)
 		if (-not $ok) { $allGood = $false }

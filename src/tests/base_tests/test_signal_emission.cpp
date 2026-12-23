@@ -8,15 +8,15 @@ using namespace mmo;
 
 TEST_CASE("Emitting a signal without connections returns the collector's default", "[signal]")
 {
-	signal<bool(int), any_or<bool, true>> onByDefault;
-	signal<bool(int), any_or<bool, false>> offByDefault;
+	mmo::signal<bool(int), any_or<bool, true>> onByDefault;
+	mmo::signal<bool(int), any_or<bool, false>> offByDefault;
 	CHECK(onByDefault(1));
 	CHECK_FALSE(offByDefault(1));
 }
 
 TEST_CASE("A signal calls connections made after an empty emission, until they disconnect", "[signal]")
 {
-	signal<bool(int), any_or<bool, true>> changed;
+	mmo::signal<bool(int), any_or<bool, true>> changed;
 	CHECK(changed(1));
 
 	int received = 0;

@@ -39,6 +39,8 @@ Sleep(1500)
 Assert(FindUnitByEntry(FARMER_HALDOR) ~= nil, "Farmer Haldor should stand next to the starting point")
 Assert(FindUnitByEntry(HARBOURMASTER) == nil, "the Haven harbourmaster must not be visible from Oakenshire")
 Assert(not InCutscene(), "the character should not start out in a cutscene")
+-- Whoever fights gets no cutscene, and an earlier scenario may have left the character in a fight.
+Assert(WaitUntil(function() return (GetUnitFlags(Me()) & 1) == 0 end, 15000, "out of combat"), "the character should not be fighting")
 
 -- 1) The server announces the cutscene and flags the character
 local starts = CutsceneStartCount()
