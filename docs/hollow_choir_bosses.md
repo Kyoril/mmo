@@ -254,24 +254,28 @@ Candlebearer (94, leaves Spilled Wax 268 where it dies), Restless Novice (95).
 
 **Clothes.** Models 36 and 37 are the undead body without clothes; no creature uses them directly.
 Every undead unit has a model row of its own, a copy of 36 (male) or 37 (female) with the outfit in
-`item_displays`, put on in list order. Item displays 425-442 are existing garments in another cloth
-of the stock, so there is no new art. The same rows dress the undead of the abbey ruin and the
-Barrowfront. `tools/tests/test_hollow_choir_clothing.py` keeps them dressed and tells them apart.
+`item_displays`, put on in list order. The abbey has one costume of its own: sub meshes `Abbey_*` of
+the two human bodies, hidden by default, with pictures and materials in `Items/Abbey/`. An outfit is
+the dead skin (item display 442, or 441 under wax), one display with all garments (425-437) and what
+it carries: the shield, mace and halberd of the watch (438-440) or a stock weapon. The same rows dress
+the undead of the abbey ruin and the Barrowfront. How the costume is built is in
+[the design](superpowers/specs/2026-12-23-abbey-habit-design.md);
+`tools/tests/test_hollow_choir_clothing.py` keeps them dressed and tells them apart.
 
 | Unit | Model | Look |
 |---|---|---|
-| 58 Risen Laborer | 107 (108 woman, unused while `random_gender` is off) | leather jerkin, patched trousers, stone hammer |
-| 82 Wax-Sealed Husk | 109 | wax-coloured wrappings, closed pointed hood |
-| 83 Choirbound Acolyte | 110 | violet habit |
-| 89 Risen Novice | 111 | blue tunic, grey trousers, boots |
-| 90 Mourning Chorister | 112 | grey mourning habit, veil |
-| 91 Hollow Chorister | 113 | white surplice over Veyr's violet skirt |
-| 92 Gravewarden | 114 | grave-grey mail over a brown habit, mace, shield |
-| 93 Mourning Cantor | 115 | teal habit over Mereth's skirt, bracers, cape, veil |
-| 94 Candlebearer | 116 | white surplice over Oswin's skirt, his candles on the shoulders |
-| 95 Restless Novice | 117 | plain brown habit, hood |
-| 223 Abbey Sentinel | 118 | blue-grey watch mail, violet tabard and cape, halberd |
-| 224 Ashen Chorister | 119 | ash-striped habit, hood, veil, staff |
+| 58 Risen Laborer | 107 (108 woman, unused while `random_gender` is off) | patched linen tunic, leather apron, red neckerchief, stone hammer |
+| 82 Wax-Sealed Husk | 109 | violet habit under a crust of wax, face and hands of wax |
+| 83 Choirbound Acolyte | 110 | charcoal habit, violet hood and tabard |
+| 89 Risen Novice | 111 | charcoal tunic with emblem and narrow violet stole, bare head |
+| 90 Mourning Chorister | 112 | black habit, black veil over the face |
+| 91 Hollow Chorister | 113 | bone-white habit, violet emblem |
+| 92 Gravewarden | 114 | blackened iron with brass edges, open helmet, violet skirt, mace, kite shield |
+| 93 Mourning Cantor | 115 | tiered collar, split violet skirt, cloth over the mouth, pale head veil |
+| 94 Candlebearer | 116 | violet hood, bone-white tabard, burning candles on the shoulders |
+| 95 Restless Novice | 117 | the novice's tunic, darker and torn, charcoal hood |
+| 223 Abbey Sentinel | 118 | the gravewarden's iron with closed visor, violet cape, halberd |
+| 224 Ashen Chorister | 119 | ash-grey habit, hem burnt black, staff |
 
 ## Encounters
 
