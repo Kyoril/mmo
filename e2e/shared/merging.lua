@@ -56,10 +56,12 @@ function SetUpShards(stays)
 	local others, own = OtherShards()
 	local other = others[1]
 	Repeatedly(function() Tell(COMPANION, "goto " .. other) end, function() return not Sees(COMPANION) end, "the companion in the other shard")
+	local remaining = 4
 	for _, letter in ipairs({ "b", "c" }) do
 		local isStaying = stays:find(letter) ~= nil
-		local before = PlayersPerShard()
-		local remaining = before[own] + before[other] - 1
+		if not isStaying then
+			remaining = remaining - 1
+		end
 		Repeatedly(function() Tell(Companion(letter), isStaying and "goto " .. own or "quit") end, function()
 			local players = PlayersPerShard()
 			if isStaying then
@@ -68,8 +70,11 @@ function SetUpShards(stays)
 			return players[own] + players[other] == remaining
 		end, "companion " .. letter .. " in its place")
 	end
-	local players = PlayersPerShard()
-	Assert(players[own] == 1 + #stays and players[other] == 1, "the players should be in their shards")
+	-- Somebody on the way is counted in neither shard for a moment.
+	Eventually(function()
+		local players = PlayersPerShard()
+		return players[own] == 1 + #stays and players[other] == 1
+	end, 10000, "the players in their shards")
 	return own, other
 end
 
