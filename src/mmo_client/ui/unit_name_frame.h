@@ -7,6 +7,7 @@
 #include "frame_ui/frame.h"
 #include "base/color.h"
 
+#include <optional>
 #include <vector>
 
 namespace mmo
@@ -36,12 +37,19 @@ namespace mmo
 		/// is null, has no visible name or its name anchor is off screen.
 		void Animate(GameUnitC* unit);
 
+		/// Gets the top edge of the drawn name in ui units, relative to this frame.
+		/// @returns nullopt if no name is shown.
+		[[nodiscard]] std::optional<float> GetVisibleTextTop();
+
 	protected:
 		void PopulateGeometryBuffer() override;
 
 	private:
 		/// Makes sure m_unitFont is rasterized at the given pixel size.
 		void EnsureFont(float pixelSize);
+
+		/// Gets the screen pixel position of the top of the text block. Needs a font.
+		[[nodiscard]] float GetTextTopPixel() const;
 
 	private:
 		Camera* m_camera = nullptr;

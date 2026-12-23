@@ -37,7 +37,8 @@ namespace mmo
 			const SpellTargetMap& target,
 			GameTime castTime,
 			bool isProc = false,
-			uint64 itemGuid = 0);
+			uint64 itemGuid = 0,
+			const SubSpellOrigin& origin = {});
 
 		void Activate() override;
 
@@ -196,6 +197,8 @@ namespace mmo
 
 		std::unordered_map<uint64, std::unique_ptr<AuraContainer>> m_targetAuraContainers;
 		uint64 m_itemGuid;
+		/// The charged spell modifiers this cast is calculated with. Procs have those of the cast they belong to.
+		std::shared_ptr<const CastSpellMods> m_spellMods;
 		SpellCastContext m_context;
 		SpellTargetResolver m_targetResolver;
 

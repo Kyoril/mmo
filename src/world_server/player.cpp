@@ -1907,15 +1907,8 @@ namespace mmo
 		}
 
 		// Cast passive spells after spawn, so that SpellMods are sent AFTER the spawn packet
-		SpellTargetMap target;
-		target.SetTargetMap(spell_cast_target_flags::Self);
-		for (const auto& spell : m_character->GetSpells())
-		{
-			if (spell->attributes(0) & spell_attributes::Passive)
-			{
-				m_character->CastSpell(target, *spell, 0, true, 0);
-			}
-		}
+		// and BEFORE health is set below, because they may raise its maximum
+		m_character->ActivatePassiveSpells();
 
 		// Sent after the passives so the list is final
 		SendTradeSkills();

@@ -193,6 +193,23 @@ namespace mmo
 		SetVisible(true);
 	}
 
+	float UnitNameFrame::GetTextTopPixel() const
+	{
+		const float lineHeight = m_unitFont->GetHeight(m_drawScale);
+		const float margin = std::round(AnchorMargin * FrameManager::Get().GetTextScale());
+		return m_anchorPixel.y - margin - lineHeight * static_cast<float>(m_lines.size());
+	}
+
+	std::optional<float> UnitNameFrame::GetVisibleTextTop()
+	{
+		if (!IsVisible() || !m_unitFont || m_lines.empty())
+		{
+			return std::nullopt;
+		}
+
+		return (GetTextTopPixel() - GetAbsoluteFrameRect().top) / FrameManager::Get().GetUIScale().y;
+	}
+
 	void UnitNameFrame::PopulateGeometryBuffer()
 	{
 		if (!m_unitFont || m_lines.empty())
@@ -201,12 +218,11 @@ namespace mmo
 		}
 
 		const float lineHeight = m_unitFont->GetHeight(m_drawScale);
-		const float margin = std::round(AnchorMargin * FrameManager::Get().GetTextScale());
 		const argb_t color = Color(m_textColor.GetRed(), m_textColor.GetGreen(), m_textColor.GetBlue(), m_textColor.GetAlpha() * GetOpacity(true)).GetARGB();
 
 		// Lines stack upwards from the anchor, every line centered on it. Line starts are whole
 		// pixels; at full size the glyphs map 1:1 onto screen pixels.
-		float top = m_anchorPixel.y - margin - lineHeight * static_cast<float>(m_lines.size());
+		float top = GetTextTopPixel();
 		for (const String& line : m_lines)
 		{
 			const float lineWidth = m_unitFont->GetTextWidth(line, m_drawScale);

@@ -263,6 +263,48 @@ class BalanceModelTest(unittest.TestCase):
         self.assertAlmostEqual(0.9 * 12 + 0.1 * 19, balance_report.tick(
             self.fighter(spell_damage=20.0, spell_crit=5.0, crit_damage=10.0), dot))
 
+    def test_percentages_on_ticks_are_rounded(self):
+        fighter = self.fighter()
+        fighter.settings.spell_default_crit_chance = 0.0
+        for base, at_five, at_ten in ((15, 16, 17), (18, 19, 20)):
+            dot = self.spell(type=6, aura=13, basepoints=base, amplitude=2000)
+            leech = self.spell(type=9, basepoints=base)
+            for pct, expected in ((0, base), (5, at_five), (10, at_ten)):
+                with self.subTest(base=base, pct=pct):
+                    self.assertEqual(expected, balance_report.tick(fighter, dot, pct))
+                    self.assertEqual(expected, balance_report.direct_damage(fighter, leech, tick_pct=pct))
+        # Percentages of different kinds are rounded once: 15 * 1.03 * 1.05 = 16.2. Direct damage is cut off
+        fighter.done_pct = 3.0
+        self.assertEqual(16, balance_report.tick(fighter, self.spell(type=6, aura=13, basepoints=15, amplitude=2000), 5))
+        self.assertEqual(18, balance_report.direct_damage(fighter, self.spell(basepoints=18)))
+        self.assertEqual(19, balance_report.direct_damage(fighter, self.spell(basepoints=18), tick_pct=0))
+
+    def test_every_charge_of_a_cast_time_bonus_speeds_up_a_cast(self):
+        fighter = self.fighter()
+        fighter.settings.spell_default_crit_chance = 20.0
+        filler = SimpleNamespace(casttime=1800)
+        for charges, share in ((1, 0.2), (2, 0.36)):
+            effect = SimpleNamespace(proccharges=charges, effects=[SimpleNamespace(basepoints=-300)])
+            fighter.bonuses = {balance_report.FINESSE: balance_report.ClassBonus(None, effect)}
+            self.assertAlmostEqual(1.8 - 0.3 * share, balance_report.filler_seconds(fighter, filler, False))
+
+    def test_drain_essence_takes_the_place_of_some_shadowbolts(self):
+        rotation = balance_report.STAGE_ROTATIONS[ACOLYTE]
+        fighter = self.balance_of_stages({balance_report.FERVOR: 2})
+        best = sum(balance_report.caster_total(fighter, rotation).values())
+        for share in (0.0, 0.5, 1.0):
+            total = balance_report.caster_total_at(fighter, rotation, 60.0, share)
+            self.assertLessEqual(sum(total.values()), best)
+        self.assertGreater(best, sum(balance_report.rotation_total(fighter).values()))
+        # 3 ticks of 45 % * 1 % of the maximum mana
+        fighter.stats["mana"] = 750
+        drain = fighter.spells[balance_report.DRAIN_ESSENCE]
+        self.assertAlmostEqual(3 * 0.45 * 7, balance_report.bonus_mana(fighter, drain, False, 1.0))
+
+    @staticmethod
+    def balance_of_stages(stages):
+        return balance_report.Balance().with_stages(ACOLYTE, stages)
+
     def test_filler_with_damage_over_time(self):
         fighter = self.fighter(mana=10000, mana_regen=0.0)
         fighter.settings.spell_default_crit_chance = 0.0
@@ -451,6 +493,28 @@ class AttributeReworkDataTest(unittest.TestCase):
             after = self.fight_total(self.balance.after(class_id))
             with self.subTest(character_class=entry.name):
                 self.assertLessEqual(abs(after - before), 0.15 * before, f"{before:.0f} -> {after:.0f}")
+
+    def test_no_spread_of_stages_stands_out(self):
+        # The Cleric misses the limit: the points and stage 1 alone reach it, because mana limits healing and only Fervor
+        # gives mana. Its number is pinned so that it does not grow unnoticed.
+        limits = {CLERIC: 0.215}
+        for class_id, entry in self.classes.items():
+            results = balance_report.spread_results(self.balance, class_id)
+            average = balance_report.average(result.amount for result in results)
+            best = max(results, key=lambda result: result.amount)
+            with self.subTest(character_class=entry.name):
+                # 3/2/1/-/-: 60, 3/1/1/1/1: 5, 2/2/2/1/-: 20, 2/2/1/1/1: 10 assignments
+                self.assertEqual(95, len(results))
+                self.assertLessEqual(best.amount / average - 1.0, limits.get(class_id, balance_report.SPREAD_LIMIT),
+                                     f"best: {best.stages}")
+
+    def test_how_often_a_bonus_triggers(self):
+        bonus = balance_report.ClassBonus(SimpleNamespace(proccooldown=3000, procchance=50), SimpleNamespace(duration=2000))
+        # An event every 2 s and 3 s of cooldown: a chance every 5 s
+        self.assertAlmostEqual(6.0, bonus.times(30, 60.0))
+        self.assertEqual(0.0, bonus.times(0, 60.0))
+        # An event in half of the seconds, the effect lasts for two: 1 - 0.5 * 0.5
+        self.assertAlmostEqual(0.75, bonus.uptime(30, 60.0))
 
     def test_auto_attacks_follow_the_duration_of_the_fight(self):
         for class_id in (WARRIOR, SCOUT):

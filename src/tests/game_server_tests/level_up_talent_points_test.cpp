@@ -1,6 +1,8 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
+#include "game/aura.h"
 #include "game_server/objects/game_player_s.h"
+#include "game_server/spells/aura_container.h"
 #include "test_unit_factory.h"
 #include "base/timer_queue.h"
 #include "shared/proto_data/project.h"
@@ -24,11 +26,34 @@ namespace
 	/// Records the talent point counts the character level-up notification carries.
 	struct LevelUpWatcher final : NetUnitWatcherS
 	{
-		std::vector<int32> talentPoints;
+		/// What a level up reported, and what a save made at that moment would hold.
+		struct LevelUp
+		{
+			uint32 newLevel;
+			int32 health;
+			int32 mana;
+			std::array<int32, MaxAttributes> attributes;
+			int32 attributePoints;
+			uint32 savedLevel;
+			uint32 savedXp;
+			uint32 savedHealth;
+		};
 
-		void OnLevelUp(uint32, int32, int32, const std::array<int32, MaxAttributes>&, const int32 talentPointsGained, int32) override
+		std::vector<int32> talentPoints;
+		std::vector<LevelUp> levelUps;
+
+		/// The player whose state is recorded with every level up, if any.
+		const GamePlayerS* player = nullptr;
+
+		void OnLevelUp(const uint32 newLevel, const int32 healthDiff, const int32 manaDiff, const std::array<int32, MaxAttributes>& attributeDiffs,
+			const int32 talentPointsGained, const int32 attributePoints) override
 		{
 			talentPoints.push_back(talentPointsGained);
+			if (player)
+			{
+				levelUps.push_back(LevelUp{ newLevel, healthDiff, manaDiff, attributeDiffs, attributePoints,
+					player->GetLevel(), player->Get<uint32>(object_fields::Xp), player->GetHealth() });
+			}
 		}
 
 		// Pure virtuals from NetUnitWatcherS we don't need — stub them out.
@@ -174,4 +199,121 @@ TEST_CASE("Without a class level curve the character level keeps granting talent
 	REQUIRE(player->GetLevel() == 2);
 	REQUIRE(watcher.talentPoints.size() == 1);
 	CHECK(watcher.talentPoints.front() == 1);
+}
+
+namespace
+{
+	constexpr uint32 GrowingAttribute = 0;
+
+	/// Three levels whose base health and mana fall while the attribute both grow with rises: the
+	/// maximums are 220 / 220, 235 / 229 and 250 / 238.
+	proto::ClassEntry* MakeFallingBaseClass(proto::Project& project)
+	{
+		proto::ClassEntry* cls = MakeTalentPointClass(project);
+		for (int i = 0; i < cls->levelbasevalues_size(); ++i)
+		{
+			auto* levelValues = cls->mutable_levelbasevalues(i);
+			levelValues->set_health(100 - i * 5);
+			levelValues->set_mana(100 - i * 11);
+			levelValues->set_attributes(GrowingAttribute, 30 + i * 2);
+		}
+
+		auto* healthSource = cls->add_healthstatsources();
+		healthSource->set_statid(GrowingAttribute);
+		healthSource->set_factor(10.0f);
+		auto* manaSource = cls->add_manastatsources();
+		manaSource->set_statid(GrowingAttribute);
+		manaSource->set_factor(10.0f);
+		return cls;
+	}
+}
+
+TEST_CASE("A level up reports how much the maximum health and mana really rose", "[level_up]")
+{
+	asio::io_service io;
+	TimerQueue timers(io);
+	proto::Project project;
+	MakeFallingBaseClass(project);
+
+	const auto player = test::MakeUnit(project, timers);
+	REQUIRE(player->GetMaxHealth() == 220);
+
+	int32 expectedHealth = 15;
+	SECTION("Without auras")
+	{
+	}
+
+	SECTION("With a percentage on maximum health")
+	{
+		auto* spell = project.spells.add(1700);
+		spell->set_name("More Health");
+		spell->add_attributes(0);
+		spell->add_attributes(0);
+		auto* effect = spell->add_effects();
+		effect->set_index(0);
+		effect->set_type(spell_effects::ApplyAura);
+		effect->set_aura(aura_type::ModMaxHealthPct);
+		effect->set_basepoints(20);
+		auto container = std::make_shared<AuraContainer>(*player, player->GetGuid(), *spell, 0, 0);
+		container->AddAuraEffect(spell->effects(0), 20);
+		player->ApplyAura(std::move(container));
+		REQUIRE(player->GetMaxHealth() == 264);
+		expectedHealth = 18;
+	}
+
+	LevelUpWatcher watcher;
+	watcher.player = player.get();
+	player->SetNetUnitWatcher(&watcher);
+	player->RewardExperience(100);
+
+	REQUIRE(watcher.levelUps.size() == 1);
+	const auto& levelUp = watcher.levelUps.front();
+	CHECK(levelUp.newLevel == 2);
+	CHECK(levelUp.health == expectedHealth);
+	CHECK(levelUp.mana == 9);
+	CHECK(levelUp.attributes[GrowingAttribute] == 2);
+	CHECK(levelUp.attributes[1] == 0);
+	CHECK(levelUp.attributePoints == 5);
+	CHECK(levelUp.savedHealth == player->GetMaxHealth());
+}
+
+TEST_CASE("Every level of a grant that crosses two is reported with a consistent level and experience", "[level_up]")
+{
+	asio::io_service io;
+	TimerQueue timers(io);
+	proto::Project project;
+	MakeFallingBaseClass(project);
+
+	const auto player = test::MakeUnit(project, timers);
+	LevelUpWatcher watcher;
+	watcher.player = player.get();
+	player->SetNetUnitWatcher(&watcher);
+
+	SECTION("Below the maximum level")
+	{
+		player->Set<uint32>(object_fields::MaxLevel, 10);
+		player->RewardExperience(230);
+		CHECK(player->Get<uint32>(object_fields::Xp) == 30);
+	}
+
+	SECTION("Up to the maximum level")
+	{
+		// What is left over stays below the requirement of the next level, also in the save.
+		player->Set<uint32>(object_fields::MaxLevel, 3);
+		player->RewardExperience(500);
+		CHECK(player->Get<uint32>(object_fields::Xp) == 99);
+	}
+
+	CHECK(player->GetLevel() == 3);
+	REQUIRE(watcher.levelUps.size() == 2);
+	for (uint32 i = 0; i < 2; ++i)
+	{
+		CHECK(watcher.levelUps[i].newLevel == i + 2);
+		CHECK(watcher.levelUps[i].savedLevel == i + 2);
+		CHECK(watcher.levelUps[i].health == 15);
+		CHECK(watcher.levelUps[i].mana == 9);
+	}
+
+	// The last save holds what the character has
+	CHECK(watcher.levelUps.back().savedXp == player->Get<uint32>(object_fields::Xp));
 }

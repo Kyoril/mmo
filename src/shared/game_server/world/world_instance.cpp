@@ -544,6 +544,7 @@ namespace mmo
 		zone.expiresAt = now + duration;
 		zone.tickInterval = tickInterval;
 		zone.nextTickAt = now + tickInterval;
+		zone.castMods = caster.GetCastSpellMods();
 		zone.id = m_spellZones.Add(zone);
 
 		std::vector<char> buffer;
@@ -624,7 +625,7 @@ namespace mmo
 			SpellTargetMap targetMap;
 			targetMap.SetTargetMap(spell_cast_target_flags::Unit);
 			targetMap.SetUnitTarget(targetGuid);
-			caster->CastSpell(targetMap, *triggerSpell, 0, true);
+			caster->CastSpell(targetMap, *triggerSpell, 0, true, 0, false, { zone.castMods, true });
 		}
 	}
 

@@ -6,10 +6,13 @@
 #include "math/vector3.h"
 
 #include <functional>
+#include <memory>
 #include <vector>
 
 namespace mmo
 {
+	class CastSpellMods;
+
 	/// A circular area on the ground created by a PersistentAreaAura spell effect. While it exists
 	/// it periodically casts its trigger spell on every enemy of its caster standing inside.
 	struct SpellZone
@@ -42,6 +45,9 @@ namespace mmo
 
 		/// Time between ticks. 0 means the zone never ticks.
 		GameTime tickInterval = 0;
+
+		/// Charged spell modifiers of the cast that created the zone, for its ticks.
+		std::shared_ptr<const CastSpellMods> castMods;
 	};
 
 	/// The live spell zones of one world instance. Pure bookkeeping: what a tick or an expiry

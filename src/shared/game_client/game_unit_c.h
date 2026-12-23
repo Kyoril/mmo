@@ -607,6 +607,11 @@ namespace mmo
 
 		virtual uint8 GetAttributeCost(uint32 attribute) const;
 
+		/// Gets the points the player assigned to an attribute, which decide its stage.
+		/// @param attribute Id of the attribute.
+		/// @returns The assigned points, 0 for units that are no players.
+		virtual uint8 GetAssignedAttributePoints(uint32 attribute) const;
+
 		GameAuraC *GetAura(uint32 index) const;
 
 		/// @brief Checks whether this unit currently has an (unexpired) aura from a given spell.

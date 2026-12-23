@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <ctime>
+#include <utility>
 
 #include "game_item_s.h"
 #include "quest_status_data.h"
@@ -18,6 +19,7 @@
 #include "base/utilities.h"
 #include "proto_data/project.h"
 #include "proto_data/trigger_event_filter.h"
+#include "game/attribute_stages.h"
 #include "game/character_customization/character_height.h"
 #include "game/emote_defs.h"
 #include "game/id_mask.h"
@@ -645,17 +647,22 @@ namespace mmo
 
 	void GamePlayerS::SetAttributeCost(const uint32 attribute, const uint8 cost)
 	{
+		SetAttributeByte(object_fields::AttributePointCost, attribute, cost);
+	}
+
+	void GamePlayerS::SetAttributeByte(const uint32 firstField, const uint32 attribute, const uint8 value)
+	{
 		ASSERT(attribute < MaxAttributes);
 
-		// Four 8-bit costs per 32 bit field
-		const uint32 field = object_fields::AttributePointCost + attribute / 4;
+		// Four 8-bit values per 32 bit field
+		const uint32 field = firstField + attribute / 4;
 		const uint32 shift = (attribute % 4) * 8;
 
-		uint32 attributeCostPacked = Get<uint32>(field);
-		attributeCostPacked &= ~(static_cast<uint32>(0xFF) << shift); // Clear the 8-bit slot
-		attributeCostPacked |= static_cast<uint32>(cost) << shift;	  // Set the 8-bit value
+		uint32 packed = Get<uint32>(field);
+		packed &= ~(static_cast<uint32>(0xFF) << shift); // Clear the 8-bit slot
+		packed |= static_cast<uint32>(value) << shift;	 // Set the 8-bit value
 
-		Set<uint32>(field, attributeCostPacked);
+		Set<uint32>(field, packed);
 	}
 
 	uint8 GamePlayerS::GetAttributeCost(uint32 attribute) const
@@ -818,8 +825,71 @@ namespace mmo
 		m_attributePointEnhancements.fill(0);
 		m_attributePointsSpent.fill(0);
 		RefreshStats();
+		RefreshAttributeStages();
 
 		attributePointsReset();
+	}
+
+	void GamePlayerS::RefreshAttributeStages()
+	{
+		// Spells can only be cast in a world: at login the spending is applied before that.
+		if (!m_classEntry || !GetWorldInstance())
+		{
+			return;
+		}
+
+		std::vector<uint32> wanted = CollectAttributeStageSpells(m_project.attributes.getTemplates(), *m_classEntry, m_attributePointEnhancements);
+		wanted.erase(std::remove_if(wanted.begin(), wanted.end(), [this](const uint32 spellId)
+			{
+				if (m_project.spells.getById(spellId))
+				{
+					return false;
+				}
+
+				WLOG("Unknown attribute stage spell " << spellId << " skipped for player " << log_hex_digit(GetGuid()));
+				return true;
+			}), wanted.end());
+
+		// Stored before anything is changed: a nested call finds nothing left to do.
+		const std::vector<uint32> previous = std::exchange(m_activeStageSpells, wanted);
+		if (previous == wanted)
+		{
+			return;
+		}
+
+		// Settled first: exchanging the auras does it as well, and what it adds then would be overwritten below.
+		SettleRegeneration();
+		const uint32 health = GetHealth();
+		const uint32 mana = Get<uint32>(object_fields::Mana);
+
+		for (const uint32 spellId : previous)
+		{
+			if (!std::binary_search(wanted.begin(), wanted.end(), spellId))
+			{
+				RemoveAllAurasFromCaster(GetGuid(), spellId);
+			}
+		}
+
+		SpellTargetMap target;
+		target.SetTargetMap(spell_cast_target_flags::Self);
+		for (const uint32 spellId : wanted)
+		{
+			if (!std::binary_search(previous.begin(), previous.end(), spellId))
+			{
+				CastSpell(target, *m_project.spells.getById(spellId), 0, true, 0);
+			}
+		}
+
+		// While a bonus is exchanged the maximum may drop for a moment and cap the current value.
+		// Only the final maximum counts.
+		Set<uint32>(object_fields::Health, std::min(health, GetMaxHealth()));
+		Set<uint32>(object_fields::Mana, std::min(mana, Get<uint32>(object_fields::MaxMana)));
+	}
+
+	void GamePlayerS::ActivatePassiveSpells()
+	{
+		GameUnitS::ActivatePassiveSpells();
+		RefreshAttributeStages();
 	}
 
 	void GamePlayerS::ResetTalents()
@@ -2648,6 +2718,17 @@ namespace mmo
 
 	bool GamePlayerS::AddAttributePoint(const uint32 attribute)
 	{
+		if (!SpendAttributePoint(attribute))
+		{
+			return false;
+		}
+
+		RefreshAttributeStages();
+		return true;
+	}
+
+	bool GamePlayerS::SpendAttributePoint(const uint32 attribute)
+	{
 		// Only attributes defined by the game data can receive points
 		if (attribute >= MaxAttributes || !m_project.attributes.getById(attribute))
 		{
@@ -2685,17 +2766,32 @@ namespace mmo
 			return;
 		}
 
-		uint32 currentXp = Get<uint32>(object_fields::Xp);
-		currentXp += xp;
+		Set<uint32>(object_fields::Xp, Get<uint32>(object_fields::Xp) + xp);
 
 		// Levelup as often as required
-		while (GetLevel() < GetMaxLevel() && currentXp >= Get<uint32>(object_fields::NextLevelXp))
+		while (GetLevel() < GetMaxLevel() && Get<uint32>(object_fields::Xp) >= Get<uint32>(object_fields::NextLevelXp))
 		{
+			const auto &levelStats = m_classEntry->levelbasevalues(GetLevel() - 1);
+			const auto &nextLevelStats = m_classEntry->levelbasevalues(GetLevel());
+
+			// The base values may even fall while the maximums rise with the attributes, so the
+			// notification compares the maximums themselves.
+			const int32 previousMaxHealth = static_cast<int32>(GetMaxHealth());
+			const int32 previousMaxMana = static_cast<int32>(Get<uint32>(object_fields::MaxMana));
+
+			uint32 remainingXp = Get<uint32>(object_fields::Xp) - GetNextLevelXp();
+			SetLevel(GetLevel() + 1);
+
+			// A single grant can overshoot the last level up; cap the leftover below the next-level requirement.
+			if (GetLevel() >= GetMaxLevel())
+			{
+				remainingXp = std::min(remainingXp, Get<uint32>(object_fields::NextLevelXp) - 1);
+			}
+			Set<uint32>(object_fields::Xp, remainingXp);
+
+			// Notified after the level and the experience have changed: the watcher saves the character.
 			if (m_netUnitWatcher)
 			{
-				const auto &levelStats = m_classEntry->levelbasevalues(GetLevel() - 1);
-				const auto &nextLevelStats = m_classEntry->levelbasevalues(GetLevel());
-
 				// Once a class-level curve is configured, talent points come from class levels
 				// only (see UpdateTotalTalentPoints), so a character level grants none and the
 				// notification must not claim otherwise. The levelbasevalues talentPoints are
@@ -2711,16 +2807,13 @@ namespace mmo
 					attributeDiffs[attribute] = next - current;
 				}
 
-				m_netUnitWatcher->OnLevelUp(GetLevel() + 1,
-											static_cast<int32>(nextLevelStats.health()) - static_cast<int32>(levelStats.health()),
-											static_cast<int32>(nextLevelStats.mana()) - static_cast<int32>(levelStats.mana()),
+				m_netUnitWatcher->OnLevelUp(GetLevel(),
+											static_cast<int32>(GetMaxHealth()) - previousMaxHealth,
+											static_cast<int32>(Get<uint32>(object_fields::MaxMana)) - previousMaxMana,
 											attributeDiffs,
 											talentPointsGained,
 											nextLevelStats.attributepoints());
 			}
-
-			currentXp -= GetNextLevelXp();
-			SetLevel(GetLevel() + 1);
 
 			// Raised here rather than inside SetLevel: SetLevel is also how a character's stored
 			// level is restored when it enters the world, and firing there would replay the
@@ -2728,15 +2821,6 @@ namespace mmo
 			// post-level-up state.
 			RaiseTrigger(trigger_event::OnPlayerLevelUp, { GetLevel() }, this);
 		}
-
-		// A single grant can overshoot the last level up; cap the leftover below the next-level requirement.
-		if (GetLevel() >= GetMaxLevel() && currentXp >= Get<uint32>(object_fields::NextLevelXp))
-		{
-			currentXp = Get<uint32>(object_fields::NextLevelXp) - 1;
-		}
-
-		// Store remaining xp after potential level ups
-		Set<uint32>(object_fields::Xp, currentXp);
 
 		// Send packet
 		if (m_netUnitWatcher)
@@ -2873,13 +2957,8 @@ namespace mmo
 
 		// Calculate max health from stats
 		maxHealth += levelStats->health();
-		Set<uint32>(object_fields::MaxHealth, maxHealth);
-
-		// Ensure health is properly capped by max health
-		if (GetHealth() > maxHealth)
-		{
-			Set<uint32>(object_fields::Health, maxHealth);
-		}
+		Set<uint32>(object_fields::MaxHealth, ApplyMaxHealthModifiers(maxHealth));
+		CapHealth();
 
 		maxMana += levelStats->mana();
 		Set<uint32>(object_fields::MaxMana, maxMana);
@@ -3104,11 +3183,12 @@ namespace mmo
 		// Update available attribute points
 		Set<uint32>(object_fields::AvailableAttributePoints, availableAttributePoints);
 
-		// Update attribute point costs
+		// Update attribute point costs and the assigned points
 		for (uint32 i = 0; i < m_attributePointEnhancements.size(); ++i)
 		{
 			const uint8 cost = CalculateAttributeCost(m_attributePointEnhancements[i]);
 			SetAttributeCost(i, cost);
+			SetAttributeByte(object_fields::AttributePointsAssigned, i, static_cast<uint8>(std::min<uint32>(m_attributePointEnhancements[i], 0xFF)));
 		}
 	}
 
@@ -3760,7 +3840,8 @@ namespace mmo
 
 	float GamePlayerS::GetRageGenerationBonusPct() const
 	{
-		return m_classEntry ? SumAttributeModifierRatios(m_classEntry->ragegenerationsources()) : 0.0f;
+		const float fromAttributes = m_classEntry ? SumAttributeModifierRatios(m_classEntry->ragegenerationsources()) : 0.0f;
+		return GameUnitS::GetRageGenerationBonusPct() + fromAttributes;
 	}
 
 	float GamePlayerS::GetEnergyRegenBonusPct() const
@@ -3782,8 +3863,15 @@ namespace mmo
 
 	bool GamePlayerS::ApplyAttributeSpending(const CharacterClassData& classData)
 	{
+		const bool applied = ReplayAttributeSpending(classData);
+		RefreshAttributeStages();
+		return applied;
+	}
+
+	bool GamePlayerS::ReplayAttributeSpending(const CharacterClassData& classData)
+	{
 		// Start from a clean slate and re-derive the available points before replaying allocations so
-		// each AddAttributePoint validates against the correct, up-to-date budget.
+		// each SpendAttributePoint validates against the correct, up-to-date budget.
 		m_attributePointEnhancements.fill(0);
 		m_attributePointsSpent.fill(0);
 		RefreshStats();
@@ -3809,7 +3897,7 @@ namespace mmo
 		{
 			for (uint32 j = 0; j < classData.attributePointsSpent[attribute]; ++j)
 			{
-				if (!AddAttributePoint(attribute))
+				if (!SpendAttributePoint(attribute))
 				{
 					WLOG("Saved attribute spending of class " << classData.classId << " no longer fits (attribute " << attribute << ") - refunding all points");
 					ResetAttributePoints();
@@ -3956,6 +4044,7 @@ namespace mmo
 		ActivateKnownSpellsForCurrentClass();
 		GrantClassSpells();
 		InitializeTalents(newData.talentRanks);
+		RefreshAttributeStages();
 
 		// 8. Recompute proficiencies from the now-active spell set (drops the old class's proficiencies,
 		// adds the new class's), then re-apply equipped item stats: the proficiency guard in
