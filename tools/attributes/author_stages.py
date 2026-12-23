@@ -171,13 +171,14 @@ UNIVERSAL = {
 
 # In the texts {s} and {D} are value and duration of the triggered spell, {chance} and {cooldown} those of the bonus,
 # {seconds} is the value; {cooldown} and {seconds} come with their unit, in the words the client uses for {D}
-# (FORMAT_DURATION_SECONDS). {ability <id>} is the name of a spell
+# (FORMAT_DURATION_SECONDS). {ability <id>} is the name of a spell. German and Russian put it in quotation marks, because
+# it is not declined
 BONUSES = {
     WARRIOR: {
         MIGHT: Bonus(
             ("Durchschlag", "Carry Through", "Élan destructeur", "Сокрушительный разбег"), "Gold_50", PHYSICAL,
             DONE_TECHNIQUE, modifier(OP_DAMAGE, WEAPON_TECHNIQUES), (20, 40),
-            ("Nach {ability 48} verursacht Eure nächste Waffentechnik innerhalb von {D} {s}% mehr Schaden.",
+            ("Nach „{ability 48}“ verursacht Eure nächste Waffentechnik innerhalb von {D} {s}% mehr Schaden.",
              "After {ability 48}, your next weapon technique within {D} deals {s}% more damage.",
              "Après {ability 48}, votre prochaine technique d'arme dans les {D} inflige {s}% de dégâts supplémentaires.",
              "После применения «{ability 48}» ваш следующий приём с оружием в течение {D} наносит на {s}% больше урона."),
@@ -198,7 +199,7 @@ BONUSES = {
         FORTITUDE: Bonus(
             ("Belebender Ruf", "Rousing Cry", "Cri revigorant", "Бодрящий клич"), "BloodCombat_114", PHYSICAL,
             CAST_FRIENDLY, instant(HEAL_PCT), (8, 16),
-            ("{ability 9} stellt {s}% Eurer maximalen Gesundheit wieder her. Höchstens einmal alle {cooldown}.",
+            ("„{ability 9}“ stellt {s}% Eurer maximalen Gesundheit wieder her. Höchstens einmal alle {cooldown}.",
              "{ability 9} restores {s}% of your maximum health. At most once every {cooldown}.",
              "{ability 9} vous rend {s}% de votre maximum de points de vie. Au plus une fois toutes les {cooldown}.",
              "«{ability 9}» восстанавливает {s}% вашего максимального запаса здоровья. Не чаще раза в {cooldown}."),
@@ -261,7 +262,7 @@ BONUSES = {
         FORTITUDE: Bonus(
             ("Reifhülle", "Rime Shell", "Coque de givre", "Ледяная скорлупа"), "Frost_97", FROST,
             DONE_SPELL_DAMAGE, aura(DAMAGE_TAKEN), (-10, -20),
-            ("Wenn {ability 68} einen Feind trifft, erleidet Ihr {D} lang {s}% weniger Schaden.",
+            ("Wenn „{ability 68}“ einen Feind trifft, erleidet Ihr {D} lang {s}% weniger Schaden.",
              "When {ability 68} hits an enemy, you take {s}% less damage for {D}.",
              "Quand {ability 68} touche un ennemi, vous subissez {s}% de dégâts en moins pendant {D}.",
              "Когда «{ability 68}» поражает врага, вы получаете на {s}% меньше урона в течение {D}."),
@@ -293,7 +294,7 @@ BONUSES = {
         MIGHT: Bonus(
             ("Rechtschaffenes Echo", "Righteous Echo", "Écho vertueux", "Праведное эхо"), "Gold_85", HOLY,
             DONE_SPELL_DAMAGE, modifier(OP_DAMAGE, CLERIC_HEALS), (10, 20),
-            ("Nach {ability 57} oder {ability 58} ist Euer nächster Heilzauber innerhalb von {D} um {s}% stärker.",
+            ("Nach „{ability 57}“ oder „{ability 58}“ ist Euer nächster Heilzauber innerhalb von {D} um {s}% stärker.",
              "After {ability 57} or {ability 58}, your next healing spell within {D} is {s}% stronger.",
              "Après {ability 57} ou {ability 58}, votre prochain sort de soins dans les {D} est {s}% plus puissant.",
              "После применения «{ability 57}» или «{ability 58}» ваше следующее исцеляющее заклинание в течение {D} на {s}% сильнее."),
@@ -313,7 +314,7 @@ BONUSES = {
         FORTITUDE: Bonus(
             ("Sanfter Schutz", "Gentle Ward", "Protection douce", "Мягкая защита"), "Gold_08", HOLY,
             DONE_HEAL, aura(DAMAGE_TAKEN), (-3, -6),
-            ("Das Ziel von {ability 12} erleidet {D} lang {s}% weniger Schaden.",
+            ("Das Ziel von „{ability 12}“ erleidet {D} lang {s}% weniger Schaden.",
              "The target of your {ability 12} takes {s}% less damage for {D}.",
              "La cible de {ability 12} subit {s}% de dégâts en moins pendant {D}.",
              "Цель заклинания «{ability 12}» получает на {s}% меньше урона в течение {D}."),
@@ -323,7 +324,7 @@ BONUSES = {
         FERVOR: Bonus(
             ("Erhörtes Gebet", "Answered Prayer", "Prière exaucée", "Услышанная молитва"), "Gold_52", HOLY,
             DONE_HEAL, modifier(OP_COST, CLERIC_PAID), (-100, -100),
-            ("{ability 12} hat eine Chance von {chance}%, dass Euer nächster Zauber innerhalb von {D} kein Mana kostet.",
+            ("Mit einer Chance von {chance}% bewirkt „{ability 12}“, dass Euer nächster Zauber innerhalb von {D} kein Mana kostet.",
              "{ability 12} has a {chance}% chance to make your next spell within {D} cost no mana.",
              "{ability 12} a {chance}% de chances de rendre votre prochain sort dans les {D} gratuit en mana.",
              "«{ability 12}» с вероятностью {chance}% делает ваше следующее заклинание в течение {D} бесплатным."),
@@ -334,12 +335,12 @@ BONUSES = {
         INSTINCT: Bonus(
             ("Hastiges Gebet", "Hurried Prayer", "Prière hâtive", "Торопливая молитва"), "Gold_105", HOLY,
             TAKEN_SWING | TAKEN_TECHNIQUE, modifier(OP_CAST_TIME, HEALING_LIGHT, flat=True), (-500, -1000),
-            ("Wenn Ihr im Nahkampf getroffen werdet, wird {ability 12} innerhalb von {D} einmal {seconds} schneller gewirkt. Höchstens einmal alle {cooldown}.",
+            ("Wenn Ihr im Nahkampf getroffen werdet, wird „{ability 12}“ innerhalb von {D} einmal um {seconds} schneller gewirkt. Höchstens einmal alle {cooldown}.",
              "When you are hit in melee, your next {ability 12} within {D} is cast {seconds} faster. At most once every {cooldown}.",
              "Quand vous êtes touché en mêlée, le prochain sort {ability 12} dans les {D} est lancé {seconds} plus vite. Au plus une fois toutes les {cooldown}.",
              "Когда вас бьют в ближнем бою, следующее заклинание «{ability 12}» в течение {D} применяется на {seconds} быстрее. Не чаще раза в {cooldown}."),
             cooldown=10000, duration=(8000, 8000),
-            aura_text=("Die nächste Anwendung von {ability 12} wird {seconds} schneller gewirkt.",
+            aura_text=("Die nächste Anwendung von „{ability 12}“ wird {seconds} schneller gewirkt.",
                        "Your next {ability 12} is cast {seconds} faster.",
                        "Le prochain sort {ability 12} est lancé {seconds} plus vite.",
                        "Следующее заклинание «{ability 12}» применяется на {seconds} быстрее."),
@@ -349,12 +350,12 @@ BONUSES = {
         MIGHT: Bonus(
             ("Aufziehende Dunkelheit", "Gathering Dark", "Ténèbres croissantes", "Наползающая тьма"), "Shadow_79", SHADOW,
             DONE_TICK, modifier(OP_DAMAGE, SHADOWBOLT), (2, 4),
-            ("Jeder Schadenstick von {ability 24} erhöht den Schaden, den Euer nächster {ability 74} verursacht, um {s}%, bis zu {stacks}-mal stapelbar. Hält {D} an.",
+            ("Jedes Mal, wenn „{ability 24}“ Schaden verursacht, richtet Euer nächster „{ability 74}“ {s}% mehr Schaden an. Bis zu {stacks}-mal stapelbar. Hält {D} an.",
              "Each damage tick of {ability 24} increases the damage of your next {ability 74} by {s}%, stacking up to {stacks} times. Lasts {D}.",
              "Chaque dégât périodique de {ability 24} augmente de {s}% les dégâts du prochain {ability 74}, cumulable jusqu'à {stacks} fois. Dure {D}.",
              "Каждый периодический урон «{ability 24}» увеличивает урон следующего «{ability 74}» на {s}%, эффект складывается до {stacks} раз. Длится {D}."),
             family=CORRUPTING_TOUCH, duration=(10000, 10000), stacks=5,
-            aura_text=("Euer nächster {ability 74} verursacht pro Stapel $s0% mehr Schaden.",
+            aura_text=("Euer nächster „{ability 74}“ verursacht pro Stapel $s0% mehr Schaden.",
                        "Your next {ability 74} deals $s0% more damage per stack.",
                        "Le prochain {ability 74} inflige $s0% de dégâts supplémentaires par cumul.",
                        "Следующий «{ability 74}» наносит на $s0% больше урона за каждый заряд."),
@@ -362,7 +363,7 @@ BONUSES = {
         FINESSE: Bonus(
             ("Schwärender Schatten", "Festering Shadow", "Ombre purulente", "Гноящаяся тень"), "Shadow_21", SHADOW,
             DONE_SPELL_DAMAGE, aura(PERIODIC_DAMAGE_DONE), (5, 10),
-            ("Kritische Treffer mit {ability 74} erhöhen Euren regelmäßigen Schaden für {D} um {s}%.",
+            ("Kritische Treffer mit „{ability 74}“ erhöhen Euren regelmäßigen Schaden {D} lang um {s}%.",
              "Critical hits with {ability 74} increase your periodic damage by {s}% for {D}.",
              "Les coups critiques de {ability 74} augmentent vos dégâts périodiques de {s}% pendant {D}.",
              "Критические удары «{ability 74}» увеличивают ваш периодический урон на {s}% на {D}."),
@@ -379,7 +380,7 @@ BONUSES = {
         FERVOR: Bonus(
             ("Essenzleiter", "Essence Conduit", "Conduit d'essence", "Проводник сущности"), "Shadow_27", SHADOW,
             DONE_SPELL_DAMAGE, instant(ENERGIZE_PCT, MANA), (1, 2),
-            ("Jedes Mal, wenn {ability 1331} Schaden verursacht, besteht eine Chance von {chance}%, dass Ihr {s}% Eures maximalen Manas erhaltet.",
+            ("Jedes Mal, wenn „{ability 1331}“ Schaden verursacht, besteht eine Chance von {chance}%, dass Ihr {s}% Eures maximalen Manas erhaltet.",
              "Each time {ability 1331} deals damage, you have a {chance}% chance to gain {s}% of your maximum mana.",
              "Chaque fois que {ability 1331} inflige des dégâts, vous avez {chance}% de chances de récupérer {s}% de votre maximum de mana.",
              "Каждый раз, когда «{ability 1331}» наносит урон, вы с вероятностью {chance}% получаете {s}% вашего максимального запаса маны."),
@@ -399,7 +400,7 @@ BONUSES = {
         MIGHT: Bonus(
             ("Auftaktwurf", "Opening Throw", "Lancer d'ouverture", "Первый бросок"), "Unholy_70", PHYSICAL,
             DONE_SPELL_DAMAGE, modifier(OP_DAMAGE, MELEE_TECHNIQUES), (15, 30),
-            ("Nach {ability 167} verursacht Eure nächste Nahkampftechnik innerhalb von {D} {s}% mehr Schaden.",
+            ("Nach „{ability 167}“ verursacht Eure nächste Nahkampftechnik innerhalb von {D} {s}% mehr Schaden.",
              "After {ability 167}, your next melee technique within {D} deals {s}% more damage.",
              "Après {ability 167}, votre prochaine technique de mêlée dans les {D} inflige {s}% de dégâts supplémentaires.",
              "После применения «{ability 167}» ваш следующий приём ближнего боя в течение {D} наносит на {s}% больше урона."),
@@ -422,7 +423,7 @@ BONUSES = {
         FORTITUDE: Bonus(
             ("Durchatmen", "Catch Your Breath", "Reprendre son souffle", "Перевести дыхание"), "Unholy_08", PHYSICAL,
             CAST_FRIENDLY, instant(HEAL_PCT), (5, 10),
-            ("{ability 166} heilt Euch um {s}% Eurer maximalen Gesundheit.",
+            ("„{ability 166}“ heilt Euch um {s}% Eurer maximalen Gesundheit.",
              "{ability 166} heals you for {s}% of your maximum health.",
              "{ability 166} vous rend {s}% de votre maximum de points de vie.",
              "«{ability 166}» восстанавливает {s}% вашего максимального запаса здоровья."),
@@ -430,7 +431,7 @@ BONUSES = {
         FERVOR: Bonus(
             ("Fließende Bewegung", "Fluid Motion", "Mouvement fluide", "Плавное движение"), "Energy_20", PHYSICAL,
             DONE_TECHNIQUE, instant(ENERGIZE, ENERGY), (20, 20),
-            ("{ability 163} hat eine Chance von {chance}%, Euch {s} Energie zurückzugeben.",
+            ("„{ability 163}“ hat eine Chance von {chance}%, Euch {s} Energie zurückzugeben.",
              "{ability 163} has a {chance}% chance to refund {s} energy.",
              "{ability 163} a {chance}% de chances de vous rendre {s} points d'énergie.",
              "«{ability 163}» с вероятностью {chance}% возвращает вам {s} ед. энергии."),

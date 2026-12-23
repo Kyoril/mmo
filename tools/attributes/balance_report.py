@@ -8,7 +8,7 @@ Damage or healing over 60 seconds per class at level 10, before and after the at
 Expected values, no random rolls. The damage of a single hit follows the server step by step
 (spell_effects.cpp, aura_effect.cpp, game_unit_s.cpp): every dice result is enumerated and every
 step to an integer is kept: ticks and heals are rounded after the percentages of the caster, direct damage is cut
-off. "Before" are the rules before the rework: flat spell damage in full
+off, a weapon roll only once after all of them. "Before" are the rules before the rework: flat spell damage in full
 on top of the (lower) power factor for direct spells, heals and weapon techniques at a flat 5 % crit, ticks
 that never crit.
 
@@ -332,7 +332,7 @@ def technique(fighter, spell, damage_pct=0):
     amounts = []
     for bonus in base_points(spell, effect):
         for roll in weapon_rolls(fighter, fighter.weapons[0]):
-            amount = int(roll * bonus / 100.0 if effect.type == WEAPON_PERCENT else roll + bonus)
+            amount = roll * bonus / 100.0 if effect.type == WEAPON_PERCENT else roll + bonus
             amount = after_armor(fighter, int(f32(amount * fighter.done)))
             amounts.append(spell_mod(amount, damage_pct))
     return mean_with_crit(amounts, fighter.technique_crit())
@@ -362,7 +362,7 @@ def swings(fighter, seconds=FIGHT_SECONDS):
         average = (weapon.damage.mindmg + weapon.damage.maxdmg) / 2.0
         average = (average + fighter.stats["attack_power"] / 14.0 * speed) * hand_factor * fighter.done
 
-        rolls = [int(roll * hand_factor * fighter.done) for roll in weapon_rolls(fighter, weapon)]
+        rolls = [int(f32(roll * hand_factor * fighter.done)) for roll in weapon_rolls(fighter, weapon)]
         for share, amounts in ((normal, rolls), (crit, [int(roll * multiplier) for roll in rolls])):
             total.damage += count * share * sum(after_armor(fighter, amount) for amount in amounts) / len(amounts)
             ratio = sum(min(amount / average, MAX_RAGE_DAMAGE_RATIO) for amount in amounts) / len(amounts)
