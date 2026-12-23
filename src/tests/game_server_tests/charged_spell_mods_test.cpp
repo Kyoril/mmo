@@ -217,10 +217,11 @@ TEST_CASE_METHOD(ChargedModFixture, "A buff that runs out during the cast still 
 	AddBolt();
 	AddDamageBuff().set_duration(150);
 	Buff();
-	REQUIRE(Cast(BoltId, *target, 400) == spell_cast_result::CastOkay);
-	Wait(250);
-	REQUIRE_FALSE(HasBuff());
-	Wait(300);
+	REQUIRE(Cast(BoltId, *target, 1000) == spell_cast_result::CastOkay);
+	// The timers follow the real clock, which a busy computer does not keep up with.
+	REQUIRE(RunUntil([&] { return !HasBuff(); }));
+	REQUIRE(Taken(*target) == 0);
+	REQUIRE(RunUntil([&] { return target->GetHealth() < DummyHealth; }));
 	CHECK(Taken(*target) == BaseDamage * 3 / 2);
 }
 

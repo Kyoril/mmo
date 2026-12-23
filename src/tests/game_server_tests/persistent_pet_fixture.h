@@ -376,8 +376,9 @@ namespace mmo::pet_tests
 			const auto deadline = std::chrono::steady_clock::now() + timeout;
 			while (!condition() && std::chrono::steady_clock::now() < deadline)
 			{
+				// One event at a time, so that nothing else happens after the condition has come true.
 				io.restart();
-				io.run_for(std::chrono::milliseconds(10));
+				io.run_one_for(std::chrono::milliseconds(10));
 			}
 
 			return condition();
