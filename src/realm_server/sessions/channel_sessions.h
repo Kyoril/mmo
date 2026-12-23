@@ -16,8 +16,7 @@ namespace mmo
 	{
 	public:
 		/// A session plays a character from now on. It has no channels until Enter.
-		/// @returns False if it did already, for example because the character only changed maps. Nothing
-		///          changes then.
+		/// @returns False if it did already. Nothing changes then.
 		bool Begin(uint64 character, uint64 session);
 
 		/// A character is in these channels and in no others. Ignored if no session plays it.

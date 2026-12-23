@@ -1211,13 +1211,20 @@ namespace mmo
 			}
 
 			SendWhisper(m_messageBus, Endpoint::Worker(LocalWorker), m_characterData->characterId, targetName, message,
-				[weakThis = weak_from_this(), sender = m_characterData->characterId, targetName, message](const WhisperResult result)
+				[weakThis = weak_from_this(), &database = m_database, sender = m_characterData->characterId, targetName, message](const WhisperResult result)
 				{
+					// What reached somebody is stored, even if the sender is gone by now.
+					if (result == WhisperResult::Sent)
+					{
+						database.asyncRequestKeyed(sender, [](bool) {}, &IDatabase::ChatMessage, sender, static_cast<uint16>(ChatType::Whisper), message);
+						return;
+					}
+
 					// The session may be gone, or play another character by now.
 					const auto strongThis = weakThis.lock();
 					if (strongThis && strongThis->GetCharacterGuid() == sender)
 					{
-						strongThis->OnWhisperSent(result, targetName, message);
+						strongThis->OnWhisperFailed(result, targetName);
 					}
 				});
 			return PacketParseResult::Pass;
@@ -1271,15 +1278,8 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
-	void Player::OnWhisperSent(const WhisperResult result, const String& targetName, const String& message)
+	void Player::OnWhisperFailed(const WhisperResult result, const String& targetName)
 	{
-		// Only whispers that reached somebody are stored
-		if (result == WhisperResult::Sent)
-		{
-			m_database.asyncRequestKeyed(m_characterData->characterId, [](bool) {}, &IDatabase::ChatMessage, m_characterData->characterId, static_cast<uint16>(ChatType::Whisper), message);
-			return;
-		}
-
 		SendWhisperPacket(0, ChatType::System, result == WhisperResult::NotOnline
 			? "No player named '" + targetName + "' is currently online."
 			: String("Whispers are currently unavailable."));

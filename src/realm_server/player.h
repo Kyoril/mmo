@@ -793,8 +793,8 @@ namespace mmo
 		PacketParseResult OnSetCharacterOrder(game::IncomingPacket &packet);
 		PacketParseResult OnProxyPacket(game::IncomingPacket &packet);
 		PacketParseResult OnChatMessage(game::IncomingPacket &packet);
-		/// Called when it is known what became of a whisper of this session's character.
-		void OnWhisperSent(WhisperResult result, const String& targetName, const String& message);
+		/// Tells the client that a whisper reached nobody.
+		void OnWhisperFailed(WhisperResult result, const String& targetName);
 
 		PacketParseResult OnNameQuery(game::IncomingPacket &packet);
 		PacketParseResult OnGuildQuery(game::IncomingPacket &packet);

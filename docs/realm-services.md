@@ -50,3 +50,10 @@ While a login replaces an older one, a character can have two sessions for a mom
 A channel with more than `channelRoomSize` members (section `chat` of the realm's configuration, 2000 by default, 0 for no limit) is divided into
 rooms that cannot read each other. Whoever enters gets the room with most members of their group, then of their language, then the fullest
 one. A character keeps its room until it leaves the channel or logs out. Players are not told about rooms.
+
+Known limits:
+
+- The texts of 1.5 seconds are delivered together, channel by channel. Within a channel they keep their order; between channels they may not.
+- When a full channel shrinks, newcomers go to the fuller rooms. Whoever is left in a small room talks to few people until the next login.
+- The Directory's `CharacterOffline` and a worker's `EnterChannels` take different ways. Within one process the first always arrives first.
+  Before the services move into processes of their own, every login needs its own number instead of one per connection.

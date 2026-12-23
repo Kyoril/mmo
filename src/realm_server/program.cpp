@@ -664,7 +664,7 @@ namespace mmo
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 
 		// Single-threaded on purpose. Cross-session access throughout this server (player groups,
-		// guilds, chat channels, friends) goes through raw Player pointers taken from the
+		// guilds, friends) goes through raw Player pointers taken from the
 		// managers, which is only sound while one thread runs all of it. See the threading note
 		// on PlayerManager before changing this.
 		const auto maxNetworkThreads = 0u;

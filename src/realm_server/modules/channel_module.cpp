@@ -33,7 +33,7 @@ namespace mmo
 
 	void ChannelModule::OnEnteredWorld(Player& player)
 	{
-		// This is also called after every change of the map.
+		// Once per login is enough: entering again would give the character another room.
 		if (!m_sessions.Begin(player.GetCharacterGuid(), player.GetSessionId()))
 		{
 			return;

@@ -88,7 +88,7 @@ TEST_CASE("An older session that ends keeps the rooms of the newer one", "[chann
 	CHECK(sessions.GetMembers(1, 0).empty());
 }
 
-TEST_CASE("A session that changes maps does not enter its channels again", "[channels]")
+TEST_CASE("A session begins to play a character only once", "[channels]")
 {
 	ChannelSessions sessions;
 	CHECK(sessions.Begin(10, 1));
