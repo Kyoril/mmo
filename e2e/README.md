@@ -356,7 +356,7 @@ tools/e2e/           e2e_up.ps1 / e2e_down.ps1 / e2e_run.ps1 / e2e_common.psm1
 src/e2e_client/      headless client (ported mmo_bot core) + Lua scenario engine
 e2e/scenarios/       committed test scenarios (*.lua)
 e2e/companions/      scripts of the extra players some scenarios ask for (*.lua)
-e2e/shared/             what several scenarios share
+e2e/shared/          Lua helpers several scenarios load with dofile (the way to a key, for example)
 e2e/runtime/         generated: configs, pids, logs, transcripts (gitignored)
 ```
 

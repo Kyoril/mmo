@@ -154,11 +154,11 @@ ORDINARY_USES = {
 ORDINARY_KEYS = {
     "GLIDE_AGILITY", "GLIDE_ENDURANCE",  # stats of gliders
     "DEATH_RELEASE",  # "release your spirit"
+    "TUTORIAL_REST_TITLE",  # ruRU "catch your breath"
     "ATTACK_POWER", "ATTRIBUTE_EFFECT_ATTACK_POWER",  # ruRU "сила атаки"
     # ruRU "сила" as lift, power of spells, power of ice or light, and "to take effect"
     "GLIDE_LIFT", "CHARACTER_SPELL_DAMAGE", "CHARACTER_SPELL_HEALING", "CLASS_HINT_0", "CLASS_HINT_2",
     "OPTIONS_TT_NEEDS_RESTART",
-    "TUTORIAL_REST_TITLE",  # ruRU "Переведите дух", catch your breath
 }
 # Strings of the old attribute tooltip
 OLD_CLIENT_KEYS = ("STAMINA_HEALTH_BONUS", "STRENGTH_ATTACK_BONUS", "AGILITY_ATTACK_BONUS", "AGILITY_CRIT_BONUS",
@@ -635,17 +635,26 @@ class AttributeReworkDataTest(unittest.TestCase):
         self.assertLessEqual(abs(new - old), 0.1 * old, f"{old:.1f} -> {new:.1f}")
 
     def test_spell_power_factors(self):
-        # Direct damage of Fireball, Frostbolt and Shadowbolt, including the copies that creatures cast
-        factors = {4: 0.56, 1427: 0.56, 3: 0.48, 18: 0.61, 158: 0.48, 275: 0.32, 23: 0.57, 74: 0.57, 180: 0.57}
+        # Direct damage of Fireball, Frostbolt and Shadowbolt, including the copies that creatures cast, and the tick
+        # of Drain Essence
+        factors = {4: 0.56, 1427: 0.56, 3: 0.48, 18: 0.61, 158: 0.48, 275: 0.32, 23: 0.57, 74: 0.57, 180: 0.57,
+                   1332: 0.4}
         names = {"Fireball", "Frostbolt", "Shadowbolt"}
-        self.assertEqual(set(factors), {spell.id for spell in self.spells.values() if spell.name in names})
+        self.assertEqual(set(factors), {spell.id for spell in self.spells.values() if spell.name in names} | {1332})
         for spell_id, factor in factors.items():
             with self.subTest(spell=spell_id):
-                effect = balance_report.effect_of(self.spells[spell_id], balance_report.SCHOOL_DAMAGE)
+                effect = balance_report.direct_effect(self.spells[spell_id])
                 self.assertAlmostEqual(factor, effect.powerbonusfactor, places=5)
         for spell_id in (4, 1427):
             burn = balance_report.effect_of(self.spells[spell_id], balance_report.APPLY_AURA, PERIODIC_DAMAGE)
             self.assertEqual(0, burn.powerbonusfactor)
+
+    def test_drain_essence_keeps_most_of_its_damage(self):
+        rotation = balance_report.STAGE_ROTATIONS[ACOLYTE]
+        old, new = (sum(balance_report.caster_total(fighter, rotation).values())
+                    for fighter in (self.balance.before(ACOLYTE), self.balance.after(ACOLYTE)))
+        self.assertGreater(new, 0.88 * old)
+        self.assertLessEqual(new, old)
 
     def test_renamed_spells_and_items(self):
         self.assertEqual({"enUS": "Aether Flow", "deDE": "Ätherfluss", "enGB": "Aether Flow",

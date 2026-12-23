@@ -332,6 +332,25 @@ FINAL_ORDER = [
     "Loot_CoffinRotHit",
 ]
 
+# --- Prior Wystan ---------------------------------------------------------------------------
+#
+# Paper, whispering and ink. Nothing was generated for him: the sounds are mixed from
+# recordings that already ship, given here as the --layer arguments of layer.py, relative to
+# data/client/Sound (path@offset:gain_db[:length]). The name is written for two seconds before the
+# ink hits, so the splash sits at 1.95 s, on the zone's first tick.
+STOCK_MIXES = {
+    "Wystan_NameMark": (-3.0, ["Interface/Papers_02.wav@0:-2", "Spells/Acolyte/TangledTongue.wav@0.1:-9:1.6",
+                               "Spells/Acolyte/CurseMire.wav@1.95:0"]),
+    "Wystan_ReadingCast": (-4.0, ["Interface/Papers_01.wav@0:-4", "Spells/Acolyte/TangledTongue.wav@0:-4",
+                                  "Spells/Acolyte/TangledTongue.wav@0.95:-2", "Interface/Papers_02.wav@1.4:-6",
+                                  "Spells/Acolyte/TangledTongue.wav@1.75:0:1.25"]),
+    "Wystan_ReadingRelease": (-3.0, ["Interface/Papers_02.wav@0:0", "Spells/Acolyte/WailOfTheLost.wav@0:-4",
+                                     "Spells/Acolyte/UmbralBloom.wav@0:-6"]),
+    # The key struck against the middle stone (quest 130): iron, then the abbey's own bell and hum.
+    "Key_OnStone": (-4.0, ["Combat/Melee/BladeMetal02.wav@0:-6", "Ambience/TownBell_Toll.wav@0.04:-3:3.6",
+                           "Spells/HollowChoir/Veyr_ResonanceHum.wav@0.5:-9"]),
+}
+
 # --- Boss yells -------------------------------------------------------------------------------
 #
 # Voice lines for the encounter yells (triggers 53-73, SoundEntry 157-168, see

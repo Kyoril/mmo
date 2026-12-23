@@ -181,17 +181,29 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
   - **Barrow Skeletons**: honed into weapons (q50);
   - **Gravebound Cultists** ("gravespeakers"): they sing the dead up with bone fetishes (q51, q52, q64).
 - They serve **Barrow-King Morthas**, a warlord buried under the greatest mound four centuries ago (q53). [C]
-- The whispering under the mounds comes from **The Hollow Choir** (map 1), whose stair lies beneath the ruined abbey east of here (q57, section 3.9). [C]
+- The whispering under the mounds comes from **The Hollow Choir** (map 1), whose stair lies beneath the ruined abbey east of here (q133, section 3.9). [C]
 
 ### 3.9 The Hollow Choir (map 1, group dungeon)
 
-- A crypt beneath a ruined abbey (q57, q58). [C] It is the "dungeon beyond the forest line" planned for the opening slice. [E]
-- Chaplain Osric Dawnmere at the Barrowfront Camp gives the whole chain (q57–q62) and sends the player east to the abbey: "under the old abbey on the high ground north of Oakenshire's west gate … The Hollow Choir, the old folk call it." (q57, "Whispers Under the Abbey") [C]
-- **Brother Oswin** guards the Hall of Vigil. **Sister Mereth** sings beneath the cloister. Their seals bar the way to **Cantor Veyr** in the apse (map 1 spawns, q58–q61). [C]
+- A crypt beneath a ruined abbey. [C] It is the "dungeon beyond the forest line" planned for the opening slice. [E]
+- **The people:** the sexton **Edwin Ashcombe** (u221) stands at the west arch and buried every brother of the house. **Brother Oswin** writes the names down in the Hall of Vigil, **Sister Mereth** mourns them beneath the cloister, **Cantor Veyr** sings them in the apse. Their seals bar the way to Veyr. [C]
+- **The red thread** (user decision, 2026-12-22: Edwin is the centre): the brothers once sang each name in the burial registers, for the dead. Since the abbey fell, they sing the names of people who are still alive. Veyr was buried before he had finished his last tune. The gravespeakers in the Barrowfield hum that tune, and its last four bars are heard at night (q133). Edwin finds his own name in Oswin's handwriting (q123). [C]
+- **The bell:** it lost its rope, and still counted the guards at Oakenshire's gate and one more (q122). In the evening, from 20:00 to midnight, it strikes a minute late and once too often: nine strokes at eight o'clock (triggers 222–226, heard within 230 m of the tower). When Edwin is told that Veyr is silent, it strikes once: "That was for him." (trigger 227) [C]
+- **The quests**, all given and ended by Edwin unless noted: [C]
+  - Two ways in: Gatewarden Elias Rook (q122, level 9) or Chaplain Osric Dawnmere after the barrow king (q133, level 10).
+  - Alone at level 9: the three registers in the cloister (q123); then eight Oathbound Remains, who turn to face the door (q125), and four grave lamps (q126).
+  - With a group at level 10, after q123: Oswin (q124), Mereth (q134) and Veyr (q59), to be taken together for one run. q59 offers the Choirbinder's Sash, the Reliquary Bracers or the Sexton's Gloves.
+  - After q59: the dailies q60, q61 and q62. Whoever brought the tune from Osric (q133) also takes his sheet back to him (q127).
+  - After q59 as well, the way to the fourth book: the three pieces of a key (q128), wax and iron for it, brought to Magister Calloran in Haven (q129), the right note from the middle stone of the Old Stone Ring (q130, given by Calloran), then Prior Wystan (q131) and the daily q132.
+  - q57 and q58 have no giver any more. Whoever still carries them hands them in to Osric.
+- **The fourth book** (user decision, 2026-12-22): the abbey kept four registers, not three. The fourth belonged to **Prior Wystan** (u225), and the names in it were written down *before* the people died. Oswin, Mereth and Veyr locked him into the scriptorium with his book and divided the key among them. Its last page is torn out, and the hundred before it are in a hand Edwin does not know: "They are older than the abbey" (q131). Whose hand that was is open. [C]
+- **The grounds:** Oathbound Remains, two Abbey Sentinels and an Ashen Chorister keep the reed pools, the switchback and the lawns around the church. A few of the Remains walk a round, the others stand and look at the door (level 9–10; the Sentinels are elites and stand away from the registers and the lamps). [C]
 - The ruined bell tower overlooks a path north-west of Oakenshire. [E] The path leaves the Old King's Road at (59, 498), runs between the reed pools and climbs a switchback to the west arch. The pin (`dungeon_entrance`) stays at (103, 346) on the plateau edge. The portal lies across the court at (140, 345). [C]
-- Gatewarden Elias Rook heard the abbey bell count his guards after its rope was cut. The sexton, **Edwin Ashcombe**, heard one more stroke (q122). The brothers once sang each name in the burial registers. Now Edwin finds his own name in Oswin's handwriting (q123–q124). The three registers can be recovered without visiting the gate first. This story runs independently of Osric's chain. [C]
+- **What a pilgrim passes**, from the road up: the **pilgrims' gate**, a broken arch over the path just past the fork (57, 486), with a lantern on each side; the **reed pools** left and right of the path (z 335–400), with a few old graves sinking at the water's edge; the switchback between walls of pale limestone; the court with the west arch. Looking back through the arch, the view stays open over the hollow to the west. [C]
+- **The churchyard** lies around the church: a few rows on the narrow north lawn, most of the graves on the south lawn, with a low broken wall. The stones face east, as the brothers were laid. An alley between the rows leads to a taller monument with candles. [C]
+- **The nave** has lost its roof, and the portal building closes its west end. The way in is through a fallen window of the apse, over two slabs; inside, an aisle bends around a fallen arch to a small altar where candles still burn. Nobody says who lights them. [C]
 - The name fits an abbey: a choir is the part of an abbey church where the monks sang. [?]
-- q57 and q62 were reworded to match on 2026-10-01: the stair lies beneath the abbey's broken choir. [C]
+- The stair lies beneath the abbey's broken choir. [C]
 - Who first cut the stair beneath the choir is still unknown. [?]
 
 ### 3.10 The wider world: Alestia, the Known Lands (continent sketch)
@@ -361,7 +373,8 @@ The user approved it on 2026-12-08.
 | Old Harbin | innkeeper of the Oakenshire Inn | `hub_near_old_harbin` | 27 | 10, 76 / 10, 75 | [C] |
 | Lina Groveroot | herbalist; robbed on the trail south of town | `hub_near_lina_groveroot` | 26 | 9 / 9 | [C] |
 | Guard-Corporal Rowan Hale | Oakenshire Watch, west gate | `oakenshire_west_gate` | 46 | 24, 54 / 24, 66 | [C] |
-| Gatewarden Elias Rook | Oakenshire Watch, west gate | `briarwatch_west_gate` | 47 | 25 / – | [C] |
+| Gatewarden Elias Rook | Oakenshire Watch, west gate | `briarwatch_west_gate` | 47 | 25, 122 / – | [C] |
+| Edwin Ashcombe | sexton of the ruined abbey, at its west arch | `dungeon_entrance` | 221 | 59–62, 123–129, 131, 132, 134 / 59–62, 122–126, 128, 130–134 | [C] |
 | Armsmaster Theobald Kerrin | runs the Westwatch Training Yard | `haven` (placeholder) | 41 | 22 / 21, 22 | [E][C] |
 | Sergeant Bram Halford | veteran; final opponent of q22 | `haven` | 43 | – | [E][C] |
 | Thalric Stonehammer | foreman and master builder of the Briarwatch camp | `briarwatch_camp` | 36 | 19, 26, 27, 110 / 19, 25, 26, 27 | [C] |
@@ -371,14 +384,15 @@ The user approved it on 2026-12-08.
 | Wayfarer Captain Aldric Vane | holds the Kingsroad Waypost | `kingsroad_waypost` | 62 | 42, 43, 44 / 41, 42, 43 | [C] |
 | Expedition Leader Maren Duskvale | leads the Mirewater expedition | `mirewater_camp` | 63 | 45–48 / 44–47 | [C] |
 | Surveyor Wick Farrow | expedition surveyor; escort in the Barrowfield | `barrowfield` | 80 | 56 / 56 | [C] |
-| Chaplain Osric Dawnmere | holds the Barrowfront Camp | `barrowfront_camp` | 64 | 49, 50, 53, 57–62 / 48–50, 53, 57–62 | [C] |
+| Chaplain Osric Dawnmere | holds the Barrowfront Camp | `barrowfront_camp` | 64 | 49, 50, 53, 94, 133 / 48–50, 53, 57, 58, 127 | [C] |
 | Scout Brialla Fenn | Barrowfront scout | `barrowfront_camp` | 65 | 51, 52, 63–65 / same | [C] |
 | Lanternkeeper Edran Mosswick | soul binder | `barrowfront_camp` | 69 | – | [C] |
 | Barrow-King Morthas | buried warlord; "Lord of the Sunken Barrow" | `barrowfield` | 61 | – | [C] |
-| Sevrin Wax, the Coffinwright | Warden of the Hollow Choir | map 1 | 81 | – | [C] |
-| Ossuar, the Bonebinder | Keeper of the North Ossuary | map 1 | 84 | – | [C] |
-| Choirmistress Vell | Voice of the Second Verse | map 1 | 85 | – | [C] |
-| Magister Calloran | Haven binder, at the summoning stone on the upper square | `haven` | 25 | 74, 93 / 73, 93 | [C] |
+| Brother Oswin | Keeper of the Vigil; writes the names | map 1 | 86 | – | [C] |
+| Sister Mereth | The Mourning Voice; mourns them | map 1 | 87 | – | [C] |
+| Cantor Veyr | The Hollow Choir; sings them | map 1 | 88 | – | [C] |
+| Prior Wystan | Keeper of the Fourth Book; writes the living | map 1, scriptorium | 225 | – | [C] |
+| Magister Calloran | Haven binder, at the summoning stone on the upper square | `haven` | 25 | 74, 93, 130 / 73, 93, 129 | [C] |
 | Watch-Captain Corwin Ashby | commands the Haven Watch at the north gate | `haven` | 98 | 73, 91, 92 / 90, 91, 92 | [C] |
 | Osric Penhallow | banker of the Haven Exchange | `haven` | 104 | – / 74 | [C] |
 | Road-Warden Petra Lowell | Haven Watch; keeps the Haven Road | `crossroads_inn` | 125 | 79, 81 / 78, 79 | [C] |
@@ -425,7 +439,8 @@ Class trainers also stand at the Briarwatch camp and the Barrowfront camp:
 | Bog Rat / Mire Prowler | Mirewater | 7–8 | Marsh beasts preying on the expedition | [C] |
 | Mirewater Poacher | Mirewater | 7–8 | Fences for the road bandits | [C] |
 | Risen Laborer / Barrow Skeleton / Gravebound Cultist / Barrow-King Morthas | Barrowfield | 8–10 | The raised dead and those who sing them up | [C] |
-| Hollow Choir (husks, acolytes, bosses) | Map 1 | 11–12 | The crypt beneath the Barrowfield | [C] |
+| Oathbound Remains / Abbey Sentinel (elite) / Ashen Chorister (elite) | The abbey ruin and its pools | 9–10 | The abbey's own dead, risen and facing the door (q125) | [C] |
+| Hollow Choir (husks, acolytes, bosses) | Map 1 | 11–12 | The crypt beneath the ruined abbey | [C] |
 | Stubble Boar / **Old Rootsnout** | Fields of the valley farms | 7–8 | Root up turnips; Rootsnout "looks at you" (q89) | [C] |
 | Valley Wolf | River Valley, east of the Haven Road | 7–8 | Why the lamplighter's apprentice will not walk the road (q80) | [C] |
 | Furrow Duskling / **Harrow, the Field-Haunt** | Wainbrook fields, by night | 7–8 | Dusklings drawn by buried lures (q83–q85) | [C] |
@@ -579,7 +594,7 @@ Derived from the names already in the game. [C]
 
 12. **Haven, Market, Mage Tower and Greystone Pass** are zone rows without terrain. About 95% of map 0's terrain has no zone at all.
 13. **The Haven vendors, the Westwatch Training Yard NPCs and the Injured Guards** around the origin stand 3–7 m below the terrain (`tools/world/lint.py`, baselined). They look like leftovers of a removed or never-placed Haven.
-14. **Ossuar's spawn** on map 1 is set inactive in the uncommitted `data/editor` working copy (active in the committed data). Nothing else spawns him, so q58 and q61 cannot be completed with the working copy.
+14. **Ossuar's spawn.** Settled: the first roster (u81–u85) is retired, nothing spawns or asks for it any more. q58 and q61 name Oswin and Mereth.
 
 ### From the two sketches (2026-09-28)
 
@@ -593,7 +608,7 @@ Derived from the names already in the game. [C]
     - Sketch and the user's pin: a ruined abbey on the plateau edge north-west of Oakenshire, at (103, 346).
     - q57: "a stair under the third mound" of the Barrowfield, at about (−474, 227), 600 m west. The Barrowfront chaplain gives the whole dungeon chain (q57–q62).
 
-    **Resolved 2026-10-01:** the abbey is the only entrance. q57 ("Whispers Under the Abbey") and q62 were reworded in all four locales; the Barrowfront chaplain still gives the chain.
+    **Resolved 2026-10-01:** the abbey is the only entrance. q57 ("Whispers Under the Abbey") and q62 were reworded in all four locales; the Barrowfront chaplain still gives the chain. Since 2026-12-22 Edwin Ashcombe gives it at the abbey, and the chaplain only sends the player there (q133, section 3.9).
 17. **Which way is dangerous.**
     - The sketch calls the west "civilized lands" and the east, beyond the ring, the "wilder, more dangerous areas".
     - In the game, the west beyond the gate is a frontier being reclaimed (Briarwatch March, q25), and it holds the level 8–10 raised dead.

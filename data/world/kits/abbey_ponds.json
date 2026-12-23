@@ -1,0 +1,2917 @@
+{
+ "worldModel": {
+  "path": "Models/HollowChoir/AbbeyPonds.hwmo",
+  "name": "Abbey Ponds",
+  "props": [
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 001",
+    "position": [
+     -18.623,
+     0.073,
+     -26.368
+    ],
+    "rotation": [
+     0.04679,
+     0.0,
+     0.9989,
+     0.0
+    ],
+    "scale": [
+     1.217,
+     1.217,
+     1.217
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 002",
+    "position": [
+     -18.42,
+     -0.004,
+     -25.992
+    ],
+    "rotation": [
+     -0.95304,
+     0.0,
+     0.30284,
+     0.0
+    ],
+    "scale": [
+     1.008,
+     1.008,
+     1.008
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 003",
+    "position": [
+     -18.155,
+     -0.377,
+     -23.597
+    ],
+    "rotation": [
+     0.34945,
+     0.0,
+     0.93696,
+     0.0
+    ],
+    "scale": [
+     1.256,
+     1.256,
+     1.256
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 004",
+    "position": [
+     -19.157,
+     -0.377,
+     -24.677
+    ],
+    "rotation": [
+     -0.56546,
+     0.0,
+     0.82478,
+     0.0
+    ],
+    "scale": [
+     1.074,
+     1.074,
+     1.074
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 005",
+    "position": [
+     -17.94,
+     -0.274,
+     -23.839
+    ],
+    "rotation": [
+     -0.32901,
+     0.0,
+     0.94432,
+     0.0
+    ],
+    "scale": [
+     1.097,
+     1.097,
+     1.097
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 006",
+    "position": [
+     -18.685,
+     -0.364,
+     -24.419
+    ],
+    "rotation": [
+     -0.98567,
+     0.0,
+     0.1687,
+     0.0
+    ],
+    "scale": [
+     1.118,
+     1.118,
+     1.118
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 007",
+    "position": [
+     -5.057,
+     0.021,
+     -0.942
+    ],
+    "rotation": [
+     -0.01138,
+     0.0,
+     0.99994,
+     0.0
+    ],
+    "scale": [
+     0.909,
+     0.909,
+     0.909
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 008",
+    "position": [
+     -4.64,
+     -0.093,
+     -0.989
+    ],
+    "rotation": [
+     -0.82375,
+     0.0,
+     0.56695,
+     0.0
+    ],
+    "scale": [
+     1.271,
+     1.271,
+     1.271
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 009",
+    "position": [
+     -4.835,
+     -0.07,
+     -0.482
+    ],
+    "rotation": [
+     0.72056,
+     0.0,
+     0.6934,
+     0.0
+    ],
+    "scale": [
+     0.807,
+     0.807,
+     0.807
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 010",
+    "position": [
+     -5.063,
+     0.082,
+     -0.093
+    ],
+    "rotation": [
+     0.69643,
+     0.0,
+     0.71763,
+     0.0
+    ],
+    "scale": [
+     0.964,
+     0.964,
+     0.964
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 011",
+    "position": [
+     -4.918,
+     0.042,
+     -2.033
+    ],
+    "rotation": [
+     0.93404,
+     0.0,
+     0.35718,
+     0.0
+    ],
+    "scale": [
+     1.313,
+     1.313,
+     1.313
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 012",
+    "position": [
+     -4.359,
+     -0.138,
+     -0.19
+    ],
+    "rotation": [
+     0.58767,
+     0.0,
+     0.8091,
+     0.0
+    ],
+    "scale": [
+     0.807,
+     0.807,
+     0.807
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 013",
+    "position": [
+     -5.394,
+     0.089,
+     -0.563
+    ],
+    "rotation": [
+     -0.21546,
+     0.0,
+     0.97651,
+     0.0
+    ],
+    "scale": [
+     1.298,
+     1.298,
+     1.298
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 014",
+    "position": [
+     -4.144,
+     -0.234,
+     -0.974
+    ],
+    "rotation": [
+     0.25489,
+     0.0,
+     0.96697,
+     0.0
+    ],
+    "scale": [
+     1.124,
+     1.124,
+     1.124
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 015",
+    "position": [
+     -4.585,
+     -0.061,
+     -1.662
+    ],
+    "rotation": [
+     -0.49057,
+     0.0,
+     0.8714,
+     0.0
+    ],
+    "scale": [
+     1.22,
+     1.22,
+     1.22
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 016",
+    "position": [
+     -4.5,
+     -0.122,
+     -1.0
+    ],
+    "rotation": [
+     0.42531,
+     0.0,
+     0.90505,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 017",
+    "position": [
+     -3.437,
+     -0.223,
+     -3.152
+    ],
+    "rotation": [
+     0.44994,
+     0.0,
+     0.89306,
+     0.0
+    ],
+    "scale": [
+     1.331,
+     1.331,
+     1.331
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 018",
+    "position": [
+     -4.699,
+     0.133,
+     -4.866
+    ],
+    "rotation": [
+     0.98189,
+     0.0,
+     0.18944,
+     0.0
+    ],
+    "scale": [
+     1.139,
+     1.139,
+     1.139
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 019",
+    "position": [
+     -3.347,
+     -0.152,
+     -4.352
+    ],
+    "rotation": [
+     0.84801,
+     0.0,
+     0.52997,
+     0.0
+    ],
+    "scale": [
+     1.333,
+     1.333,
+     1.333
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 020",
+    "position": [
+     -4.523,
+     0.118,
+     -6.167
+    ],
+    "rotation": [
+     0.00877,
+     0.0,
+     0.99996,
+     0.0
+    ],
+    "scale": [
+     1.06,
+     1.06,
+     1.06
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 021",
+    "position": [
+     -4.638,
+     0.089,
+     -4.151
+    ],
+    "rotation": [
+     -0.44814,
+     0.0,
+     0.89396,
+     0.0
+    ],
+    "scale": [
+     1.196,
+     1.196,
+     1.196
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 022",
+    "position": [
+     -4.994,
+     0.161,
+     -4.164
+    ],
+    "rotation": [
+     -0.19928,
+     0.0,
+     0.97994,
+     0.0
+    ],
+    "scale": [
+     1.249,
+     1.249,
+     1.249
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 023",
+    "position": [
+     -2.518,
+     -0.303,
+     -4.68
+    ],
+    "rotation": [
+     0.16815,
+     0.0,
+     0.98576,
+     0.0
+    ],
+    "scale": [
+     0.86,
+     0.86,
+     0.86
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 024",
+    "position": [
+     -3.91,
+     -0.015,
+     -5.417
+    ],
+    "rotation": [
+     -0.46852,
+     0.0,
+     0.88345,
+     0.0
+    ],
+    "scale": [
+     1.256,
+     1.256,
+     1.256
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 025",
+    "position": [
+     -3.989,
+     -0.028,
+     -4.309
+    ],
+    "rotation": [
+     -0.0048,
+     0.0,
+     0.99999,
+     0.0
+    ],
+    "scale": [
+     0.978,
+     0.978,
+     0.978
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 026",
+    "position": [
+     -4.0,
+     -0.002,
+     -4.5
+    ],
+    "rotation": [
+     -0.69354,
+     0.0,
+     0.72042,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 027",
+    "position": [
+     -24.111,
+     -0.132,
+     -26.081
+    ],
+    "rotation": [
+     -0.99735,
+     0.0,
+     0.07281,
+     0.0
+    ],
+    "scale": [
+     1.003,
+     1.003,
+     1.003
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 028",
+    "position": [
+     -23.823,
+     -0.349,
+     -23.86
+    ],
+    "rotation": [
+     -0.38301,
+     0.0,
+     0.92374,
+     0.0
+    ],
+    "scale": [
+     1.326,
+     1.326,
+     1.326
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 029",
+    "position": [
+     -23.387,
+     -0.534,
+     -25.082
+    ],
+    "rotation": [
+     0.81681,
+     0.0,
+     0.57691,
+     0.0
+    ],
+    "scale": [
+     1.003,
+     1.003,
+     1.003
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 030",
+    "position": [
+     -23.317,
+     -0.593,
+     -23.861
+    ],
+    "rotation": [
+     0.79921,
+     0.0,
+     0.60105,
+     0.0
+    ],
+    "scale": [
+     1.018,
+     1.018,
+     1.018
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 031",
+    "position": [
+     -24.047,
+     -0.168,
+     -25.332
+    ],
+    "rotation": [
+     -0.84588,
+     0.0,
+     0.53338,
+     0.0
+    ],
+    "scale": [
+     1.133,
+     1.133,
+     1.133
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 032",
+    "position": [
+     -24.055,
+     -0.24,
+     -23.529
+    ],
+    "rotation": [
+     -0.84883,
+     0.0,
+     0.52867,
+     0.0
+    ],
+    "scale": [
+     1.079,
+     1.079,
+     1.079
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 033",
+    "position": [
+     -24.167,
+     -0.145,
+     -24.635
+    ],
+    "rotation": [
+     -0.66865,
+     0.0,
+     0.74357,
+     0.0
+    ],
+    "scale": [
+     0.949,
+     0.949,
+     0.949
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 034",
+    "position": [
+     -24.0,
+     -0.183,
+     -25.5
+    ],
+    "rotation": [
+     -0.38139,
+     0.0,
+     0.92441,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 035",
+    "position": [
+     -21.602,
+     -0.394,
+     -37.102
+    ],
+    "rotation": [
+     -0.79047,
+     0.0,
+     0.6125,
+     0.0
+    ],
+    "scale": [
+     1.211,
+     1.211,
+     1.211
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 036",
+    "position": [
+     -21.6,
+     -0.413,
+     -37.375
+    ],
+    "rotation": [
+     0.40308,
+     0.0,
+     0.91517,
+     0.0
+    ],
+    "scale": [
+     1.229,
+     1.229,
+     1.229
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 037",
+    "position": [
+     -20.383,
+     0.011,
+     -35.545
+    ],
+    "rotation": [
+     -0.77099,
+     0.0,
+     0.63684,
+     0.0
+    ],
+    "scale": [
+     1.346,
+     1.346,
+     1.346
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 038",
+    "position": [
+     -20.832,
+     -0.211,
+     -36.886
+    ],
+    "rotation": [
+     0.99759,
+     0.0,
+     0.06934,
+     0.0
+    ],
+    "scale": [
+     0.905,
+     0.905,
+     0.905
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 039",
+    "position": [
+     -20.094,
+     -0.034,
+     -36.662
+    ],
+    "rotation": [
+     -0.91614,
+     0.0,
+     0.40086,
+     0.0
+    ],
+    "scale": [
+     1.298,
+     1.298,
+     1.298
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 040",
+    "position": [
+     -20.33,
+     -0.045,
+     -36.163
+    ],
+    "rotation": [
+     -0.91142,
+     0.0,
+     0.41148,
+     0.0
+    ],
+    "scale": [
+     1.159,
+     1.159,
+     1.159
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 041",
+    "position": [
+     -21.072,
+     -0.177,
+     -35.185
+    ],
+    "rotation": [
+     -0.90358,
+     0.0,
+     0.42843,
+     0.0
+    ],
+    "scale": [
+     1.16,
+     1.16,
+     1.16
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 042",
+    "position": [
+     -21.554,
+     -0.31,
+     -34.869
+    ],
+    "rotation": [
+     -0.64877,
+     0.0,
+     0.76099,
+     0.0
+    ],
+    "scale": [
+     1.13,
+     1.13,
+     1.13
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 043",
+    "position": [
+     -21.5,
+     -0.355,
+     -37.0
+    ],
+    "rotation": [
+     -0.69378,
+     0.0,
+     0.72019,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 044",
+    "position": [
+     -24.137,
+     -0.079,
+     -29.343
+    ],
+    "rotation": [
+     0.21438,
+     0.0,
+     0.97675,
+     0.0
+    ],
+    "scale": [
+     1.23,
+     1.23,
+     1.23
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 045",
+    "position": [
+     -23.66,
+     -0.322,
+     -29.611
+    ],
+    "rotation": [
+     -0.97239,
+     0.0,
+     0.23335,
+     0.0
+    ],
+    "scale": [
+     0.985,
+     0.985,
+     0.985
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 046",
+    "position": [
+     -22.12,
+     -0.535,
+     -28.822
+    ],
+    "rotation": [
+     -0.17457,
+     0.0,
+     0.98464,
+     0.0
+    ],
+    "scale": [
+     1.205,
+     1.205,
+     1.205
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 047",
+    "position": [
+     -23.37,
+     -0.482,
+     -27.976
+    ],
+    "rotation": [
+     0.59941,
+     0.0,
+     0.80044,
+     0.0
+    ],
+    "scale": [
+     0.933,
+     0.933,
+     0.933
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 048",
+    "position": [
+     -23.5,
+     -0.396,
+     -29.156
+    ],
+    "rotation": [
+     -0.99997,
+     0.0,
+     0.0083,
+     0.0
+    ],
+    "scale": [
+     1.312,
+     1.312,
+     1.312
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 049",
+    "position": [
+     -24.147,
+     -0.091,
+     -27.569
+    ],
+    "rotation": [
+     0.85445,
+     0.0,
+     0.51954,
+     0.0
+    ],
+    "scale": [
+     0.874,
+     0.874,
+     0.874
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 050",
+    "position": [
+     -23.524,
+     -0.416,
+     -30.422
+    ],
+    "rotation": [
+     -0.26557,
+     0.0,
+     0.96409,
+     0.0
+    ],
+    "scale": [
+     1.138,
+     1.138,
+     1.138
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 051",
+    "position": [
+     -24.034,
+     -0.132,
+     -28.825
+    ],
+    "rotation": [
+     -0.56758,
+     0.0,
+     0.82332,
+     0.0
+    ],
+    "scale": [
+     1.341,
+     1.341,
+     1.341
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 052",
+    "position": [
+     -24.0,
+     -0.158,
+     -27.5
+    ],
+    "rotation": [
+     -0.67186,
+     0.0,
+     0.74068,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 053",
+    "position": [
+     -14.987,
+     -0.088,
+     -45.325
+    ],
+    "rotation": [
+     -0.82158,
+     0.0,
+     0.57009,
+     0.0
+    ],
+    "scale": [
+     1.113,
+     1.113,
+     1.113
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 054",
+    "position": [
+     -15.044,
+     -0.089,
+     -46.146
+    ],
+    "rotation": [
+     -0.4468,
+     0.0,
+     0.89463,
+     0.0
+    ],
+    "scale": [
+     0.868,
+     0.868,
+     0.868
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 055",
+    "position": [
+     -14.542,
+     -0.119,
+     -45.186
+    ],
+    "rotation": [
+     -0.02075,
+     0.0,
+     0.99978,
+     0.0
+    ],
+    "scale": [
+     0.963,
+     0.963,
+     0.963
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 056",
+    "position": [
+     -15.55,
+     -0.033,
+     -45.689
+    ],
+    "rotation": [
+     -0.86116,
+     0.0,
+     0.50833,
+     0.0
+    ],
+    "scale": [
+     0.808,
+     0.808,
+     0.808
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 057",
+    "position": [
+     -13.369,
+     -0.171,
+     -46.52
+    ],
+    "rotation": [
+     -0.74555,
+     0.0,
+     0.66645,
+     0.0
+    ],
+    "scale": [
+     1.263,
+     1.263,
+     1.263
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 058",
+    "position": [
+     -13.474,
+     -0.164,
+     -46.969
+    ],
+    "rotation": [
+     0.3893,
+     0.0,
+     0.92111,
+     0.0
+    ],
+    "scale": [
+     1.076,
+     1.076,
+     1.076
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 059",
+    "position": [
+     -13.805,
+     -0.156,
+     -46.914
+    ],
+    "rotation": [
+     -0.99901,
+     0.0,
+     0.04445,
+     0.0
+    ],
+    "scale": [
+     0.997,
+     0.997,
+     0.997
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 060",
+    "position": [
+     -12.561,
+     -0.043,
+     -41.051
+    ],
+    "rotation": [
+     0.38293,
+     0.0,
+     0.92378,
+     0.0
+    ],
+    "scale": [
+     1.146,
+     1.146,
+     1.146
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 061",
+    "position": [
+     -14.185,
+     -0.041,
+     -42.644
+    ],
+    "rotation": [
+     0.98173,
+     0.0,
+     0.1903,
+     0.0
+    ],
+    "scale": [
+     1.328,
+     1.328,
+     1.328
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 062",
+    "position": [
+     -13.496,
+     -0.07,
+     -43.007
+    ],
+    "rotation": [
+     -0.192,
+     0.0,
+     0.9814,
+     0.0
+    ],
+    "scale": [
+     0.966,
+     0.966,
+     0.966
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 063",
+    "position": [
+     -11.941,
+     -0.107,
+     -42.386
+    ],
+    "rotation": [
+     -0.68783,
+     0.0,
+     0.72588,
+     0.0
+    ],
+    "scale": [
+     1.121,
+     1.121,
+     1.121
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 064",
+    "position": [
+     -14.096,
+     -0.019,
+     -41.863
+    ],
+    "rotation": [
+     0.29979,
+     0.0,
+     0.95401,
+     0.0
+    ],
+    "scale": [
+     1.073,
+     1.073,
+     1.073
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 065",
+    "position": [
+     -13.437,
+     -0.034,
+     -41.664
+    ],
+    "rotation": [
+     0.47893,
+     0.0,
+     0.87785,
+     0.0
+    ],
+    "scale": [
+     1.118,
+     1.118,
+     1.118
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 066",
+    "position": [
+     -14.5,
+     0.018,
+     -41.5
+    ],
+    "rotation": [
+     0.42188,
+     0.0,
+     0.90665,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 067",
+    "position": [
+     -1.387,
+     -0.32,
+     -8.998
+    ],
+    "rotation": [
+     0.9616,
+     0.0,
+     0.27444,
+     0.0
+    ],
+    "scale": [
+     1.236,
+     1.236,
+     1.236
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 068",
+    "position": [
+     -0.896,
+     -0.396,
+     -8.613
+    ],
+    "rotation": [
+     0.69947,
+     0.0,
+     0.71466,
+     0.0
+    ],
+    "scale": [
+     1.285,
+     1.285,
+     1.285
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 069",
+    "position": [
+     -1.621,
+     -0.317,
+     -8.654
+    ],
+    "rotation": [
+     0.1778,
+     0.0,
+     0.98407,
+     0.0
+    ],
+    "scale": [
+     1.256,
+     1.256,
+     1.256
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 070",
+    "position": [
+     -2.573,
+     0.072,
+     -10.689
+    ],
+    "rotation": [
+     -0.67552,
+     0.0,
+     0.73735,
+     0.0
+    ],
+    "scale": [
+     1.206,
+     1.206,
+     1.206
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 071",
+    "position": [
+     -1.97,
+     -0.293,
+     -8.444
+    ],
+    "rotation": [
+     0.99038,
+     0.0,
+     0.13839,
+     0.0
+    ],
+    "scale": [
+     0.917,
+     0.917,
+     0.917
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 072",
+    "position": [
+     -2.073,
+     -0.204,
+     -9.163
+    ],
+    "rotation": [
+     -0.96141,
+     0.0,
+     0.27512,
+     0.0
+    ],
+    "scale": [
+     0.817,
+     0.817,
+     0.817
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 073",
+    "position": [
+     -1.308,
+     -0.256,
+     -9.662
+    ],
+    "rotation": [
+     0.05798,
+     0.0,
+     0.99832,
+     0.0
+    ],
+    "scale": [
+     1.342,
+     1.342,
+     1.342
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 074",
+    "position": [
+     -1.913,
+     -0.319,
+     -7.807
+    ],
+    "rotation": [
+     0.23308,
+     0.0,
+     0.97246,
+     0.0
+    ],
+    "scale": [
+     0.881,
+     0.881,
+     0.881
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 075",
+    "position": [
+     -2.642,
+     0.113,
+     -10.916
+    ],
+    "rotation": [
+     -0.97998,
+     0.0,
+     0.19909,
+     0.0
+    ],
+    "scale": [
+     1.04,
+     1.04,
+     1.04
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 076",
+    "position": [
+     -1.0,
+     -0.183,
+     -10.5
+    ],
+    "rotation": [
+     -0.57241,
+     0.0,
+     0.81997,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 077",
+    "position": [
+     0.322,
+     -0.162,
+     -13.869
+    ],
+    "rotation": [
+     0.67738,
+     0.0,
+     0.73563,
+     0.0
+    ],
+    "scale": [
+     1.087,
+     1.087,
+     1.087
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 078",
+    "position": [
+     1.041,
+     -0.197,
+     -15.538
+    ],
+    "rotation": [
+     -0.59604,
+     0.0,
+     0.80295,
+     0.0
+    ],
+    "scale": [
+     1.182,
+     1.182,
+     1.182
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 079",
+    "position": [
+     0.884,
+     -0.058,
+     -17.155
+    ],
+    "rotation": [
+     0.88244,
+     0.0,
+     0.47042,
+     0.0
+    ],
+    "scale": [
+     1.254,
+     1.254,
+     1.254
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 080",
+    "position": [
+     0.896,
+     -0.292,
+     -13.837
+    ],
+    "rotation": [
+     0.46543,
+     0.0,
+     0.88508,
+     0.0
+    ],
+    "scale": [
+     1.078,
+     1.078,
+     1.078
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 081",
+    "position": [
+     1.154,
+     -0.267,
+     -14.926
+    ],
+    "rotation": [
+     -0.91687,
+     0.0,
+     0.3992,
+     0.0
+    ],
+    "scale": [
+     1.334,
+     1.334,
+     1.334
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 082",
+    "position": [
+     1.047,
+     -0.138,
+     -16.453
+    ],
+    "rotation": [
+     0.95414,
+     0.0,
+     0.29935,
+     0.0
+    ],
+    "scale": [
+     1.085,
+     1.085,
+     1.085
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 083",
+    "position": [
+     1.435,
+     -0.258,
+     -15.822
+    ],
+    "rotation": [
+     -0.98341,
+     0.0,
+     0.1814,
+     0.0
+    ],
+    "scale": [
+     1.034,
+     1.034,
+     1.034
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 084",
+    "position": [
+     -24.144,
+     -0.301,
+     -35.105
+    ],
+    "rotation": [
+     -0.8762,
+     0.0,
+     0.48195,
+     0.0
+    ],
+    "scale": [
+     1.307,
+     1.307,
+     1.307
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 085",
+    "position": [
+     -25.04,
+     0.167,
+     -32.892
+    ],
+    "rotation": [
+     0.93195,
+     0.0,
+     0.36259,
+     0.0
+    ],
+    "scale": [
+     1.173,
+     1.173,
+     1.173
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 086",
+    "position": [
+     -24.33,
+     -0.106,
+     -33.357
+    ],
+    "rotation": [
+     -0.30477,
+     0.0,
+     0.95243,
+     0.0
+    ],
+    "scale": [
+     1.068,
+     1.068,
+     1.068
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 087",
+    "position": [
+     -24.981,
+     0.089,
+     -33.846
+    ],
+    "rotation": [
+     0.99868,
+     0.0,
+     0.05133,
+     0.0
+    ],
+    "scale": [
+     0.808,
+     0.808,
+     0.808
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 088",
+    "position": [
+     -24.418,
+     -0.114,
+     -33.925
+    ],
+    "rotation": [
+     0.38986,
+     0.0,
+     0.92088,
+     0.0
+    ],
+    "scale": [
+     1.066,
+     1.066,
+     1.066
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 089",
+    "position": [
+     -24.468,
+     -0.184,
+     -34.955
+    ],
+    "rotation": [
+     0.98533,
+     0.0,
+     0.17069,
+     0.0
+    ],
+    "scale": [
+     1.045,
+     1.045,
+     1.045
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 090",
+    "position": [
+     -24.667,
+     0.021,
+     -33.189
+    ],
+    "rotation": [
+     -0.40108,
+     0.0,
+     0.91604,
+     0.0
+    ],
+    "scale": [
+     0.841,
+     0.841,
+     0.841
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 091",
+    "position": [
+     -24.0,
+     -0.329,
+     -35.0
+    ],
+    "rotation": [
+     0.4689,
+     0.0,
+     0.88325,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 092",
+    "position": [
+     -9.009,
+     -0.197,
+     -44.513
+    ],
+    "rotation": [
+     -0.92951,
+     0.0,
+     0.3688,
+     0.0
+    ],
+    "scale": [
+     1.098,
+     1.098,
+     1.098
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 093",
+    "position": [
+     -10.433,
+     -0.199,
+     -44.924
+    ],
+    "rotation": [
+     -0.98213,
+     0.0,
+     0.18819,
+     0.0
+    ],
+    "scale": [
+     1.088,
+     1.088,
+     1.088
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 094",
+    "position": [
+     -8.849,
+     -0.186,
+     -43.433
+    ],
+    "rotation": [
+     -0.22949,
+     0.0,
+     0.97331,
+     0.0
+    ],
+    "scale": [
+     1.138,
+     1.138,
+     1.138
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 095",
+    "position": [
+     -9.377,
+     -0.197,
+     -45.632
+    ],
+    "rotation": [
+     -0.67591,
+     0.0,
+     0.73699,
+     0.0
+    ],
+    "scale": [
+     1.112,
+     1.112,
+     1.112
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 096",
+    "position": [
+     -9.319,
+     -0.196,
+     -44.45
+    ],
+    "rotation": [
+     -0.16982,
+     0.0,
+     0.98547,
+     0.0
+    ],
+    "scale": [
+     0.964,
+     0.964,
+     0.964
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 097",
+    "position": [
+     -10.401,
+     -0.215,
+     -45.846
+    ],
+    "rotation": [
+     0.44524,
+     0.0,
+     0.89541,
+     0.0
+    ],
+    "scale": [
+     0.831,
+     0.831,
+     0.831
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 098",
+    "position": [
+     -10.04,
+     -0.174,
+     -43.318
+    ],
+    "rotation": [
+     -0.96147,
+     0.0,
+     0.27491,
+     0.0
+    ],
+    "scale": [
+     1.104,
+     1.104,
+     1.104
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 099",
+    "position": [
+     -11.414,
+     -0.167,
+     -44.425
+    ],
+    "rotation": [
+     0.62519,
+     0.0,
+     0.78047,
+     0.0
+    ],
+    "scale": [
+     1.319,
+     1.319,
+     1.319
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 100",
+    "position": [
+     -11.0,
+     -0.177,
+     -45.0
+    ],
+    "rotation": [
+     -0.4582,
+     0.0,
+     0.88885,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 101",
+    "position": [
+     9.087,
+     -0.19,
+     -18.571
+    ],
+    "rotation": [
+     -0.60297,
+     0.0,
+     0.79777,
+     0.0
+    ],
+    "scale": [
+     1.041,
+     1.041,
+     1.041
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail03.hmsh",
+    "name": "SM_Marshtail03 102",
+    "position": [
+     9.107,
+     -0.286,
+     -18.188
+    ],
+    "rotation": [
+     0.57534,
+     0.0,
+     0.81791,
+     0.0
+    ],
+    "scale": [
+     1.09,
+     1.09,
+     1.09
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail01.hmsh",
+    "name": "SM_Marshtail01 103",
+    "position": [
+     9.496,
+     0.071,
+     -19.184
+    ],
+    "rotation": [
+     0.1764,
+     0.0,
+     0.98432,
+     0.0
+    ],
+    "scale": [
+     1.002,
+     1.002,
+     1.002
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 104",
+    "position": [
+     8.931,
+     -0.027,
+     -19.158
+    ],
+    "rotation": [
+     -0.92029,
+     0.0,
+     0.39124,
+     0.0
+    ],
+    "scale": [
+     1.033,
+     1.033,
+     1.033
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 105",
+    "position": [
+     9.48,
+     -0.176,
+     -18.424
+    ],
+    "rotation": [
+     0.99621,
+     0.0,
+     0.08703,
+     0.0
+    ],
+    "scale": [
+     0.869,
+     0.869,
+     0.869
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 106",
+    "position": [
+     9.479,
+     -0.29,
+     -18.067
+    ],
+    "rotation": [
+     -0.29308,
+     0.0,
+     0.95609,
+     0.0
+    ],
+    "scale": [
+     1.232,
+     1.232,
+     1.232
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail04.hmsh",
+    "name": "SM_Marshtail04 107",
+    "position": [
+     9.988,
+     0.065,
+     -18.929
+    ],
+    "rotation": [
+     -0.86552,
+     0.0,
+     0.50087,
+     0.0
+    ],
+    "scale": [
+     1.227,
+     1.227,
+     1.227
+    ]
+   },
+   {
+    "mesh": "Models/Desert/Foliage/SM_Marshtail02.hmsh",
+    "name": "SM_Marshtail02 108",
+    "position": [
+     10.088,
+     -0.023,
+     -18.606
+    ],
+    "rotation": [
+     0.64678,
+     0.0,
+     0.76268,
+     0.0
+    ],
+    "scale": [
+     1.108,
+     1.108,
+     1.108
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 109",
+    "position": [
+     9.0,
+     -0.329,
+     -18.0
+    ],
+    "rotation": [
+     0.78657,
+     0.0,
+     0.6175,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/Trees/SM_log_02.hmsh",
+    "name": "SM_log_02 110",
+    "position": [
+     6.0,
+     -0.893,
+     -20.0
+    ],
+    "rotation": [
+     0.55866,
+     0.01055,
+     0.82825,
+     0.04232
+    ],
+    "scale": [
+     0.62,
+     0.62,
+     0.62
+    ]
+   },
+   {
+    "mesh": "Models/Trees/SM_branch_02.hmsh",
+    "name": "SM_branch_02 111",
+    "position": [
+     0.3,
+     -0.823,
+     -11.8
+    ],
+    "rotation": [
+     0.93969,
+     0.0,
+     0.34202,
+     0.0
+    ],
+    "scale": [
+     0.62,
+     0.62,
+     0.62
+    ]
+   },
+   {
+    "mesh": "Models/Trees/SM_branch_01.hmsh",
+    "name": "SM_branch_01 112",
+    "position": [
+     8.6,
+     -1.097,
+     -10.4
+    ],
+    "rotation": [
+     0.25882,
+     0.0,
+     0.96593,
+     0.0
+    ],
+    "scale": [
+     0.6,
+     0.6,
+     0.6
+    ]
+   },
+   {
+    "mesh": "Models/Trees/SM_stump_01.hmsh",
+    "name": "SM_stump_01 113",
+    "position": [
+     -6.8,
+     0.718,
+     -13.8
+    ],
+    "rotation": [
+     0.98481,
+     0.0,
+     0.17365,
+     0.0
+    ],
+    "scale": [
+     0.58,
+     0.58,
+     0.58
+    ]
+   },
+   {
+    "mesh": "Models/Trees/SM_log_01.hmsh",
+    "name": "SM_log_01 114",
+    "position": [
+     -14.0,
+     0.515,
+     -0.6
+    ],
+    "rotation": [
+     0.87462,
+     0.0,
+     0.48481,
+     0.0
+    ],
+    "scale": [
+     0.8,
+     0.8,
+     0.8
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_B.hmsh",
+    "name": "SM_hc_Grave_B 115",
+    "position": [
+     2.2,
+     0.028,
+     -20.4
+    ],
+    "rotation": [
+     0.85635,
+     -0.02496,
+     0.51455,
+     0.03578
+    ],
+    "scale": [
+     1.15,
+     1.15,
+     1.15
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_C.hmsh",
+    "name": "SM_hc_Grave_C 116",
+    "position": [
+     2.0,
+     0.468,
+     -22.4
+    ],
+    "rotation": [
+     0.79715,
+     0.06092,
+     0.60069,
+     0.00396
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_E.hmsh",
+    "name": "SM_hc_Grave_E 117",
+    "position": [
+     1.0,
+     0.314,
+     -21.0
+    ],
+    "rotation": [
+     0.87409,
+     0.00058,
+     0.48451,
+     0.03489
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_D.hmsh",
+    "name": "SM_hc_Grave_D 118",
+    "position": [
+     1.4,
+     0.642,
+     -24.0
+    ],
+    "rotation": [
+     0.76368,
+     -0.07074,
+     0.64081,
+     -0.03393
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_C.hmsh",
+    "name": "SM_hc_Grave_C 119",
+    "position": [
+     42.55,
+     19.447,
+     -25.0
+    ],
+    "rotation": [
+     0.25857,
+     0.02218,
+     -0.96501,
+     -0.03756
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Grave_D.hmsh",
+    "name": "SM_hc_Grave_D 120",
+    "position": [
+     42.2,
+     19.821,
+     -26.4
+    ],
+    "rotation": [
+     0.34119,
+     -0.05319,
+     -0.9374,
+     0.04514
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1.05
+    ]
+   },
+   {
+    "mesh": "Models/Dungeon/FP_Wall_Ruined_06.hmsh",
+    "name": "FP_Wall_Ruined_06 121",
+    "position": [
+     4.6,
+     0.647,
+     -25.7
+    ],
+    "rotation": [
+     0.96068,
+     0.03355,
+     0.27547,
+     0.00962
+    ],
+    "scale": [
+     0.5,
+     0.5,
+     0.5
+    ]
+   },
+   {
+    "mesh": "Models/Dungeon/Props/Candles_02.hmsh",
+    "name": "Candles_02 122",
+    "position": [
+     2.75,
+     -0.092,
+     -20.65
+    ],
+    "rotation": [
+     0.53751,
+     0.0,
+     0.84326,
+     0.0
+    ],
+    "scale": [
+     1.3,
+     1.3,
+     1.3
+    ]
+   },
+   {
+    "mesh": "Models/Dungeon/Props/Candles_03.hmsh",
+    "name": "Candles_03 123",
+    "position": [
+     42.1,
+     19.343,
+     -25.1
+    ],
+    "rotation": [
+     -0.86052,
+     0.0,
+     0.50942,
+     0.0
+    ],
+    "scale": [
+     1.3,
+     1.3,
+     1.3
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 124",
+    "position": [
+     12.7,
+     1.163,
+     -22.7
+    ],
+    "rotation": [
+     0.25864,
+     0.0,
+     0.96597,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02 125",
+    "position": [
+     20.1,
+     0.78,
+     -55.0
+    ],
+    "rotation": [
+     -0.64785,
+     0.0,
+     0.76177,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 126",
+    "position": [
+     1.2,
+     -0.206,
+     -19.4
+    ],
+    "rotation": [
+     0.90963,
+     0.0,
+     0.41542,
+     0.0
+    ],
+    "scale": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01 127",
+    "position": [
+     0.8,
+     0.064,
+     -19.4
+    ],
+    "rotation": [
+     0.37811,
+     0.0,
+     0.92576,
+     0.0
+    ],
+    "scale": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+    "name": "Grass_03 128",
+    "position": [
+     2.9,
+     0.265,
+     -23.0
+    ],
+    "rotation": [
+     0.99918,
+     0.0,
+     0.04051,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 129",
+    "position": [
+     1.2,
+     0.21,
+     -21.8
+    ],
+    "rotation": [
+     0.94374,
+     0.0,
+     0.33069,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_03.hmsh",
+    "name": "Grass_03 130",
+    "position": [
+     41.8,
+     19.424,
+     -25.8
+    ],
+    "rotation": [
+     0.88526,
+     0.0,
+     0.46509,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
+    "name": "Grass_02 131",
+    "position": [
+     43.0,
+     19.257,
+     -25.6
+    ],
+    "rotation": [
+     0.97944,
+     0.0,
+     0.20173,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 132",
+    "position": [
+     7.4,
+     -0.091,
+     -22.4
+    ],
+    "rotation": [
+     -0.74594,
+     0.0,
+     0.66602,
+     0.0
+    ],
+    "scale": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01 133",
+    "position": [
+     27.4,
+     16.269,
+     -15.0
+    ],
+    "rotation": [
+     -0.43701,
+     0.0,
+     0.89946,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02 134",
+    "position": [
+     25.8,
+     15.059,
+     -15.4
+    ],
+    "rotation": [
+     0.0176,
+     0.0,
+     0.99985,
+     0.0
+    ],
+    "scale": [
+     0.903,
+     0.903,
+     0.903
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 135",
+    "position": [
+     28.6,
+     17.251,
+     -13.6
+    ],
+    "rotation": [
+     -0.92321,
+     0.0,
+     0.38429,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01 136",
+    "position": [
+     29.9,
+     18.444,
+     -12.6
+    ],
+    "rotation": [
+     -0.1363,
+     0.0,
+     0.99067,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02 137",
+    "position": [
+     26.6,
+     16.638,
+     -13.6
+    ],
+    "rotation": [
+     0.96195,
+     0.0,
+     0.27324,
+     0.0
+    ],
+    "scale": [
+     0.903,
+     0.903,
+     0.903
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
+    "name": "SM_Cliff_05 138",
+    "position": [
+     23.0,
+     12.687,
+     -14.7
+    ],
+    "rotation": [
+     0.9835,
+     -0.05146,
+     0.17342,
+     -0.00211
+    ],
+    "scale": [
+     0.465,
+     0.465,
+     0.465
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
+    "name": "SM_Cliff_05 139",
+    "position": [
+     24.7,
+     14.49,
+     -15.0
+    ],
+    "rotation": [
+     0.34188,
+     0.01582,
+     0.93932,
+     0.02332
+    ],
+    "scale": [
+     0.372,
+     0.372,
+     0.372
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
+    "name": "SM_Cliff_05 140",
+    "position": [
+     22.3,
+     10.71,
+     -16.4
+    ],
+    "rotation": [
+     -0.57351,
+     0.01332,
+     0.81905,
+     0.00837
+    ],
+    "scale": [
+     0.31,
+     0.31,
+     0.31
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
+    "name": "SM_Cliff_05 141",
+    "position": [
+     26.4,
+     15.202,
+     -14.5
+    ],
+    "rotation": [
+     0.76443,
+     0.06003,
+     0.64143,
+     0.02474
+    ],
+    "scale": [
+     0.434,
+     0.434,
+     0.434
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
+    "name": "SM_Cliff_05 142",
+    "position": [
+     28.2,
+     16.299,
+     -14.4
+    ],
+    "rotation": [
+     -0.17257,
+     0.0088,
+     0.9787,
+     0.11082
+    ],
+    "scale": [
+     0.465,
+     0.465,
+     0.465
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L3.hmsh",
+    "name": "SM_Cliff_05 143",
+    "position": [
+     30.0,
+     17.1,
+     -13.4
+    ],
+    "rotation": [
+     -0.86521,
+     -0.03899,
+     0.49953,
+     0.01924
+    ],
+    "scale": [
+     0.372,
+     0.372,
+     0.372
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     2.75,
+     0.623,
+     -20.65
+    ],
+    "intensity": 1.2,
+    "range": 4.2,
+    "fogScattering": 0.3,
+    "flicker": 0.26
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     42.1,
+     20.058,
+     -25.1
+    ],
+    "intensity": 1.2,
+    "range": 4.2,
+    "fogScattering": 0.3,
+    "flicker": 0.26
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/HollowChoir/AbbeyPonds.hwmo",
+   "uniqueId": "7312084455190362122",
+   "name": "Abbey Ponds",
+   "category": "Abbey",
+   "position": [
+    52.0,
+    1.84,
+    392.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

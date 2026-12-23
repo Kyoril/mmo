@@ -426,16 +426,17 @@ namespace mmo
 		const CrashContextScope crashContext("world instance update: map %u, instance %s",
 			static_cast<uint32>(m_mapId), m_id.to_string().c_str());
 
+		// Update game time. A full hour raises triggers which may add objects to this instance (day and
+		// night routines activate spawners), so this has to happen before the instance counts as updating.
+		m_gameTime.Update(update.GetTimestamp());
+		CheckHourOfDay();
+
 		m_updating = true;
 
 		if (m_mapData)
 		{
 			m_mapData->Update();
 		}
-
-		// Update game time
-		m_gameTime.Update(update.GetTimestamp());
-		CheckHourOfDay();
 
 		// Check if we need to broadcast game time (every 5 minutes of real time)
 		constexpr GameTime TimeUpdateInterval = 5 * constants::OneMinute; // Every 5 minutes
@@ -832,16 +833,6 @@ namespace mmo
 		const bool isPlayer = remove.GetTypeId() == ObjectTypeId::Player;
 		m_objectsByGuid.erase(it);
 
-		// Clear update
-		if (m_queuedObjectUpdates.contains(strong.get()))
-		{
-			m_queuedObjectUpdates.erase(strong.get());
-		}
-		if (m_objectUpdates.contains(strong.get()))
-		{
-			m_objectUpdates.erase(strong.get());
-		}
-
 		// No need for visibility updates for item objects
 		if (!remove.IsItem() && !remove.IsContainer())
 		{
@@ -900,6 +891,12 @@ namespace mmo
 				}
 			}
 		}
+
+		// Only now: OnDespawn drops the auras while the object still points at this world, and each of
+		// them queues an update for its owner. Afterwards the object has no world to queue itself in,
+		// so no raw pointer outlives it.
+		m_objectUpdates.erase(strong.get());
+		m_queuedObjectUpdates.erase(strong.get());
 
 		if (remove.destroy)
 		{
@@ -984,6 +981,12 @@ namespace mmo
 		{
 			m_objectUpdates.erase(&object);
 		}
+	}
+
+	bool WorldInstance::IsObjectUpdateQueued(const GameObjectS& object) const
+	{
+		auto* key = const_cast<GameObjectS*>(&object);
+		return m_objectUpdates.contains(key) || m_queuedObjectUpdates.contains(key);
 	}
 
 	void WorldInstance::FlushObjectUpdate(const uint64 guid)
