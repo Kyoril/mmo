@@ -14,7 +14,7 @@ test, and auto-ships low-risk fixes to `origin/develop`. Everything else is park
 | Review | `claude -p --tools Read,Grep,Glob` | read the branch; never sees the report |
 | Guard | `bugloop/guard.py` | protected paths, suspicious patterns, data field rules |
 | Proof | orchestrator | test fails on base, passes on the fix (E2E scenarios run here, under the gate lock) |
-| Gate | `verify.ps1 -Tier fast` | build, unit, tool tests, Linux check (WSL); E2E runs in the nightly before deploy |
+| Gate | `verify.ps1 -Tier fast` | build, unit, tool tests; Linux and E2E run in the nightly before deploy |
 | Merge | `claude -p` in the loop worktree, then a read-only review | resolve conflicts with develop at ship and refix time; never stage, commit or push (see "Merge conflicts with develop") |
 
 Every Claude stage runs with `--strict-mcp-config` (no MCP servers) and a scrubbed environment:

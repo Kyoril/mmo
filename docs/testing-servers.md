@@ -13,7 +13,7 @@ were invisible to every layer that existed at the time.
 | Unit (per tier) | `bin/Debug/login_server_tests.exe`, `game_server_tests.exe`, `realm_server_tests.exe` | Session lifecycle, HTTP handlers, groups, friends, MOTD, game-server logic |
 | E2E | `powershell -File tools/e2e/e2e_run.ps1` | Real login → realm → world stack driven by a scripted client |
 | Shutdown | `python tools/shutdown_check.py` | Each tier exits cleanly on a stop signal |
-| Gate | `powershell -File tools/gate/verify.ps1` | Build + all unit suites + E2E |
+| Gate | `powershell -File tools/gate/verify.ps1` | Build + all unit suites + Linux (WSL) + E2E; `-Tier fast` without the last two |
 
 The gate does **not** run the shutdown check — it needs `e2e/runtime/config`, which only
 exists once the E2E stack has been brought up. Run it by hand after touching anything that
