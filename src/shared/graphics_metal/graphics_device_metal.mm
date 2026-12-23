@@ -272,6 +272,9 @@ namespace mmo
 			}
 		}
 
+		// Render targets call back into this device when they are released, so none may outlive it.
+		m_renderTarget.reset();
+		m_restoreRenderTarget.reset();
 		m_autoCreatedWindow.reset();
 		m_formatVertexShaders.clear();
 		m_formatPixelShaders.clear();
@@ -2540,7 +2543,9 @@ namespace mmo
 
 	void GraphicsDeviceMetal::ClearComputeBindings()
 	{
-		m_stages[2].Clear();
+		// Constant buffers and samplers survive, as on D3D11: passes such as the ocean simulation bind
+		// theirs once and clear between the steps that follow.
+		m_stages[2].ClearResources();
 		m_computeShader = nullptr;
 	}
 
