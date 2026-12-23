@@ -203,7 +203,9 @@ try
 
 	if ($ok -and $selection.cpp)
 	{
-		$ok = Invoke-GateStep -Name "build" -Exe "cmake" -Arguments (@("--build", "build", "--config", "Debug", "-t") + $Targets)
+		# Without --parallel MSBuild builds one project after another. Always with a number: a bare -j means
+		# "no limit" to make. The compiler limit across projects comes from cmake/mmo_options.cmake.
+		$ok = Invoke-GateStep -Name "build" -Exe "cmake" -Arguments (@("--build", "build", "--config", "Debug", "--parallel", "$([Environment]::ProcessorCount)", "-t") + $Targets)
 	}
 
 	if ($ok -and $selection.cpp)

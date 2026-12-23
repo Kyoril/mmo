@@ -448,7 +448,7 @@ Implement using existing `asyncRequest` pattern (see line 700 for reference).
 
 ### Phase F: Connect WorldServerInventoryRepository
 
-**File:** `src/shared/game_server/world_server_inventory_repository.cpp`
+**File:** `src/world_server/world_server_inventory_repository.cpp`
 
 Complete the TODO stubs:
 

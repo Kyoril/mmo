@@ -34,7 +34,7 @@ A custom MMO game engine and server ecosystem built in C++17, featuring distribu
 - **Version:** `cmake/mmo_version.cmake` — generates `version.h` from git metadata
 - **Config gen:** `config.h.in` → `build/config.h` (SRP6 constants), `version.h.in` → `build/version.h` (git branch/commit/revision)
 - **Output dirs:** Binaries → `bin/`, Libraries → `lib/`
-- **Unity build:** Optional batching of .cpp files via `MMO_UNITY_BUILD` option
+- **Precompiled headers:** On by default with MSVC for the heavy targets (`MMO_PRECOMPILED_HEADERS`), see `docs/build-performance.md`
 ## Core Dependencies
 | Dependency | Version | Purpose |
 |-----------|---------|---------|
