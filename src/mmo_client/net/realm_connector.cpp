@@ -1837,4 +1837,39 @@ namespace mmo
 			packet.Finish();
 		});
 	}
+
+	void RealmConnector::GmShardDrain(const std::string& shard)
+	{
+		sendSinglePacket([&shard](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardDrain);
+			packet << io::write_dynamic_range<uint8>(shard);
+			packet.Finish();
+		});
+	}
+
+	void RealmConnector::GmNodeList()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmNodeList);
+			packet.Finish();
+		});
+	}
+
+	void RealmConnector::GmNodeRetire(const std::string& name, const uint32 seconds)
+	{
+		sendSinglePacket([&name, seconds](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmNodeRetire);
+			packet << io::write_dynamic_range<uint8>(name) << io::write<uint32>(seconds);
+			packet.Finish();
+		});
+	}
+
+	void RealmConnector::GmNodeRetireCancel(const std::string& name)
+	{
+		sendSinglePacket([&name](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmNodeRetireCancel);
+			packet << io::write_dynamic_range<uint8>(name);
+			packet.Finish();
+		});
+	}
 }

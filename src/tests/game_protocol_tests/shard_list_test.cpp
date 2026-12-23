@@ -27,7 +27,16 @@ namespace
 		return data;
 	}
 
-	std::vector<char> Serialize(const game::ShardListData& data)
+	game::NodeListData SampleNodes()
+	{
+		game::NodeListData data;
+		data.nodes.push_back({ "World 1", false, 12, 400, 2, { { Id("22222222-9c4b-42d1-b1df-8bbf37e7e50c"), 1, 5 } } });
+		data.nodes.push_back({ "World 2", true, 3, 200, 0, {} });
+		return data;
+	}
+
+	template <class T>
+	std::vector<char> Serialize(const T& data)
 	{
 		std::vector<char> buffer;
 		io::VectorSink sink{ buffer };
@@ -36,7 +45,8 @@ namespace
 		return buffer;
 	}
 
-	bool Deserialize(const std::vector<char>& buffer, game::ShardListData& data)
+	template <class T>
+	bool Deserialize(const std::vector<char>& buffer, T& data)
 	{
 		io::MemorySource source{ buffer.data(), buffer.data() + buffer.size() };
 		io::Reader reader{ source };
@@ -68,6 +78,36 @@ TEST_CASE("A shard list that is cut off is refused", "[shard_list]")
 	{
 		CAPTURE(size);
 		game::ShardListData received;
+		CHECK_FALSE(Deserialize(std::vector<char>(buffer.begin(), buffer.begin() + size), received));
+	}
+}
+
+TEST_CASE("The node list arrives as it was sent", "[shard_list]")
+{
+	game::NodeListData received;
+	received.nodes.resize(3);
+	REQUIRE(Deserialize(Serialize(SampleNodes()), received));
+	REQUIRE(received.nodes.size() == 2);
+	CHECK(received.nodes[0].name == "World 1");
+	CHECK_FALSE(received.nodes[0].isRetiring);
+	CHECK(received.nodes[0].players == 12);
+	CHECK(received.nodes[0].capacity == 400);
+	CHECK(received.nodes[0].shards == 2);
+	REQUIRE(received.nodes[0].dungeons.size() == 1);
+	CHECK(received.nodes[0].dungeons[0].id == SampleNodes().nodes[0].dungeons[0].id);
+	CHECK(received.nodes[0].dungeons[0].mapId == 1);
+	CHECK(received.nodes[0].dungeons[0].players == 5);
+	CHECK(received.nodes[1].isRetiring);
+	CHECK(received.nodes[1].dungeons.empty());
+}
+
+TEST_CASE("A node list that is cut off is refused", "[shard_list]")
+{
+	const std::vector<char> buffer = Serialize(SampleNodes());
+	for (size_t size = 0; size < buffer.size(); ++size)
+	{
+		CAPTURE(size);
+		game::NodeListData received;
 		CHECK_FALSE(Deserialize(std::vector<char>(buffer.begin(), buffer.begin() + size), received));
 	}
 }

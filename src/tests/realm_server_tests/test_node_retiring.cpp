@@ -141,14 +141,14 @@ TEST_CASE("dungeons on a retiring node are finished, new ones open elsewhere", "
 {
 	RetireFixture f;
 	f.SetNodes(NodeA);
-	REQUIRE(f.service->PlaceInDungeon(1, Crypt, NodeA) == NodeA);
+	REQUIRE(f.service->PlaceInDungeon(1, Crypt, GenerateInstanceId(), NodeA) == NodeA);
 	f.service->OnInstanceCountChanged(NodeA, 1);
 	f.Retire();
 
-	CHECK(f.service->PlaceInDungeon(2, Crypt, NodeA) == NodeA);
+	CHECK(f.service->PlaceInDungeon(2, Crypt, GenerateInstanceId(), NodeA) == NodeA);
 	for (uint64 guid = 10; guid < 20; ++guid)
 	{
-		CHECK(f.service->PlaceInDungeon(guid, Crypt, std::nullopt) == NodeB);
+		CHECK(f.service->PlaceInDungeon(guid, Crypt, GenerateInstanceId(), std::nullopt) == NodeB);
 	}
 	f.Wait(Second);
 	CHECK(f.empty.empty());

@@ -8,6 +8,7 @@
 #include "services/directory/directory_service.h"
 #include "player.h"
 #include "world_manager.h"
+#include "cluster_report.h"
 #include "world_shard_link.h"
 #include "world.h"
 #include "mysql_database.h"
@@ -378,6 +379,27 @@ namespace mmo
 				}
 			}) };
 
+		// What the admin panel shows. Costs nothing unless somebody asks for it.
+		ClusterReport clusterReport{ shardService,
+			[&worldManager](const NodeId node)
+			{
+				const std::shared_ptr<World> world = worldManager.GetWorldById(node);
+				return world ? ClusterNode{ world->GetWorldName(), world->IsDirect() } : ClusterNode{};
+			},
+			[&project](const uint32 mapId)
+			{
+				const proto::MapEntry* map = project.maps.getById(mapId);
+				return map ? ClusterMap{ map->name(), map->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL } : ClusterMap{};
+			},
+			[&timerQueue]() { return timerQueue.GetNow(); } };
+		if (auto names = databasePool->Primary().ListWorldNames())
+		{
+			for (String& name : *names)
+			{
+				clusterReport.AddRegisteredNode(std::move(name));
+			}
+		}
+
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
 		updateShards = [&updateShards, &shardService, &timerQueue, &shutdownManager, &messageBus]()
@@ -538,6 +560,7 @@ namespace mmo
 		);
 		webService->SetWorldManager(worldManager);
 		webService->SetShardService(shardService);
+		webService->SetClusterReport(clusterReport);
 		webService->SetShutdownManager(shutdownManager);
 
 

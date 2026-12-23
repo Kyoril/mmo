@@ -258,6 +258,9 @@ namespace mmo
 
 		/// Creates a new world node entry with SRP credentials.
 		virtual std::optional<WorldCreationResult> CreateWorld(const String& name, const String& s, const String& v) = 0;
+
+		/// Lists the names of all registered world nodes.
+		virtual std::optional<std::vector<String>> ListWorldNames() = 0;
 	};
 
 	/// Group management operations.

@@ -173,8 +173,8 @@
 		]
 	},
 	"game": {
-		"version": 56,
-		"fingerprint": "sha256:a319ddb2fdd7c964a9665fe7ba4a4ef249f0f2c4a8e97732165b9f76db8b693d",
+		"version": 57,
+		"fingerprint": "sha256:6aff0f13cb3d64693843c2d285aa762a66ebe232c00a6ee42c63b35e5ff9fe6d",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -184,7 +184,7 @@
 			"src/shared/game/movement_info.h": "sha256:559d3f97c539faeab789ea34b72e55a1414ddadb5283658d3e4fe8c9317e9736",
 			"src/shared/game/object_type_id.h": "sha256:3ccdf420488e4d4d939819324311a002e2d476389ac7546a79fc34232ae4a559",
 			"src/shared/game/pet_packets.h": "sha256:a615388196af85650ece73ad03a6c94a502643c0804acc767a1a486be38f49b4",
-			"src/shared/game/shard_list.h": "sha256:4b14b9607ddf80708fdfbefacd11df719ab6eb0b04f83154e3324df39cad46a9",
+			"src/shared/game/shard_list.h": "sha256:2856d826e5da6f14677987d0ed144ce5cede0a6a28af77cb6b2d4f83b3d51d2c",
 			"src/shared/game/trade_skill_data.h": "sha256:1bff308d1252a2e0a04b9ca4e54607fbcf381bb287497bdc71738bd93364afc5",
 			"src/shared/game_protocol/game_crypt.cpp": "sha256:0e29c28c573ee10abb08b313a9beaf1d1afd0f1064af07ad313ae69e6f32d9db",
 			"src/shared/game_protocol/game_crypt.h": "sha256:278f155eab32b2afb4bdbf5f2f1907c286458b355f86fa2e2c0563923c7a0e17",
@@ -193,7 +193,7 @@
 			"src/shared/game_protocol/game_outgoing_packet.cpp": "sha256:88913638e0f40f87ce2ae660f55b276960decab26e51d958e3411553a47b602a",
 			"src/shared/game_protocol/game_outgoing_packet.h": "sha256:68d468d9ec1032ae3b5ec62b9e6866af8ff76ad7f55c52d12785f71df22f2f1d",
 			"src/shared/game_protocol/game_protocol.cpp": "sha256:dc0d41e47fbd35491fca6f5960cad376c1ba961ee8be8734a4db96cfbf03a3e3",
-			"src/shared/game_protocol/game_protocol.h": "sha256:10b10609c6e404e46317eacc5506b9b8520ca5c138a7e2f715d344921cfd1535"
+			"src/shared/game_protocol/game_protocol.h": "sha256:06feaf39ce5d23cb036a79b2c48f2a69ab6321baccfa7d6988ee31b4966b0ca9"
 		},
 		"symbols": [
 			"game::ObjectTypeId::Container = 2",
@@ -294,7 +294,7 @@
 			"game::client_realm_packet::CheatTurnInQuest = 156",
 			"game::client_realm_packet::CheatWorldPort = 78",
 			"game::client_realm_packet::CheckCharacterName = 197",
-			"game::client_realm_packet::Count_ = 204",
+			"game::client_realm_packet::Count_ = 208",
 			"game::client_realm_packet::CreateChar = 2",
 			"game::client_realm_packet::CreatureQuery = 34",
 			"game::client_realm_packet::CutsceneBegin = 185",
@@ -317,7 +317,11 @@
 			"game::client_realm_packet::FriendInvite = 112",
 			"game::client_realm_packet::FriendListRequest = 116",
 			"game::client_realm_packet::FriendRemove = 115",
+			"game::client_realm_packet::GmNodeList = 205",
+			"game::client_realm_packet::GmNodeRetire = 206",
+			"game::client_realm_packet::GmNodeRetireCancel = 207",
 			"game::client_realm_packet::GmShardClose = 203",
+			"game::client_realm_packet::GmShardDrain = 204",
 			"game::client_realm_packet::GmShardGoto = 192",
 			"game::client_realm_packet::GmShardList = 191",
 			"game::client_realm_packet::GmShutdown = 169",
@@ -689,7 +693,7 @@
 			"game::realm_client_packet::ChatMessage = 23",
 			"game::realm_client_packet::ClassXpUpdate = 168",
 			"game::realm_client_packet::CompressedUpdateObject = 9",
-			"game::realm_client_packet::Count_ = 212",
+			"game::realm_client_packet::Count_ = 213",
 			"game::realm_client_packet::CreatureMove = 38",
 			"game::realm_client_packet::CreatureQueryResult = 42",
 			"game::realm_client_packet::CutsceneEnd = 193",
@@ -715,6 +719,7 @@
 			"game::realm_client_packet::FriendListUpdate = 139",
 			"game::realm_client_packet::FriendStatusChange = 140",
 			"game::realm_client_packet::GameTimeInfo = 131",
+			"game::realm_client_packet::GmNodeListResult = 212",
 			"game::realm_client_packet::GmShardListResult = 198",
 			"game::realm_client_packet::GossipComplete = 92",
 			"game::realm_client_packet::GossipMenu = 113",

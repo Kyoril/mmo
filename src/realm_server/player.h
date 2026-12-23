@@ -835,6 +835,14 @@ namespace mmo
 
 		PacketParseResult OnGmShardClose(game::IncomingPacket &packet);
 
+		PacketParseResult OnGmShardDrain(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmNodeList(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmNodeRetire(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmNodeRetireCancel(game::IncomingPacket &packet);
+
 		/// The player does not want to wait until its shard closes.
 		PacketParseResult OnSwitchWorldNow(game::IncomingPacket &packet);
 

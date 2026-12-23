@@ -16,6 +16,7 @@ namespace mmo
 	class WorldManager;
 	class ShutdownManager;
 	class ShardService;
+	class ClusterReport;
 
 	class WebService
 		: public web::WebService
@@ -61,6 +62,11 @@ namespace mmo
 		/// Gets the shard service, or nullptr if none was set.
 		ShardService *GetShardService() const { return m_shardService; }
 
+		/// Sets the report that /cluster answers with.
+		void SetClusterReport(ClusterReport &clusterReport) { m_clusterReport = &clusterReport; }
+		/// Gets the cluster report, or nullptr if none was set.
+		ClusterReport *GetClusterReport() const { return m_clusterReport; }
+
 		/// Creates a web client instance for a new connection.
 		virtual web::WebService::WebClientPtr createClient(std::shared_ptr<Client> connection) override;
 
@@ -75,5 +81,6 @@ namespace mmo
 		WorldManager *m_worldManager = nullptr;
 		ShutdownManager *m_shutdownManager = nullptr;
 		ShardService *m_shardService = nullptr;
+		ClusterReport *m_clusterReport = nullptr;
 	};
 }
