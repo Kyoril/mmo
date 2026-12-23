@@ -11,8 +11,14 @@ GM.Godmode(true)
 Assert(WaitUntil(function() return FindUnitByName(COMPANION) ~= nil end, 60000, "the companion"), "the companion should be there")
 FindUnitByName("")
 Assert(WaitUntil(function() return GetName(Me()) ~= "" end, 10000, "own name"), "the own name should be known")
-SendChat(GetName(Me()), "whisper", COMPANION)
-Assert(WaitUntil(HasPendingPartyInvitation, 15000, "invitation"), "the companion should invite")
+-- A companion that has only just appeared can miss the first whisper.
+local invited = false
+for _ = 1, 5 do
+	SendChat(GetName(Me()), "whisper", COMPANION)
+	invited = WaitUntil(HasPendingPartyInvitation, 4000, "invitation")
+	if invited then break end
+end
+Assert(invited, "the companion should invite")
 
 AcceptPartyOnTransfer()
 GM.Worldport(1, -17.0, 1.3, -32.0, 0)
