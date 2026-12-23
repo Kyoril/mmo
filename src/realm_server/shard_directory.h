@@ -163,6 +163,7 @@ namespace mmo
 
 		/// Collects what the assignment of a character depends on, except for its group.
 		/// The character's own place and reservation are left out.
+		/// @param relation May be empty. Relations and languages are not counted then, which spares a look at every player.
 		[[nodiscard]] AssignmentInput BuildInput(uint64 characterGuid, MapId mapId, LocaleIndex locale,
 			const ShardLimits& limits, const RelationLookup& relation) const;
 
@@ -181,7 +182,7 @@ namespace mmo
 		/// Finds a map this node hosts and no other node that is not retiring.
 		[[nodiscard]] std::optional<MapId> FindMapWithoutOtherHost(NodeId node) const;
 
-		/// Describes a shard. Counts the players of the whole realm, so use Locate where that is enough.
+		/// Describes a shard. Counts the languages of its players, so use Locate where that is enough.
 		[[nodiscard]] std::optional<ShardInfo> Find(InstanceId id) const;
 
 		[[nodiscard]] std::optional<Location> Locate(InstanceId id) const;
@@ -221,7 +222,22 @@ namespace mmo
 
 	private:
 		/// Characters with a place or a reservation in the shard, each once.
-		[[nodiscard]] std::set<uint64> GetOccupants(const InstanceId& shard) const;
+		[[nodiscard]] const std::set<uint64>& GetOccupants(const InstanceId& shard) const;
+
+		/// Carries out a change to the place or the reservation of a character. Both may only be changed in here, so that
+		/// m_occupants and m_nodePlayers stay right.
+		void Change(uint64 characterGuid, const std::function<void()>& change);
+
+		/// Adds the character to the lists its place and its reservation belong to, or takes it out of them.
+		void SetListed(uint64 characterGuid, bool isListed);
+
+		template<typename Key>
+		[[nodiscard]] static const std::set<uint64>& GetListed(const std::map<Key, std::set<uint64>>& lists, const Key& key)
+		{
+			static const std::set<uint64> nobody;
+			const auto it = lists.find(key);
+			return it != lists.end() ? it->second : nobody;
+		}
 
 		/// Takes the character's place away and notes the time if its shard is empty now.
 		void FreePlace(uint64 characterGuid, GameTime now);
@@ -235,6 +251,13 @@ namespace mmo
 		std::map<InstanceId, Shard> m_shards;
 		std::map<uint64, Place> m_places;
 		std::map<uint64, InstanceId> m_reservations;
+
+		/// Who has a place or a reservation in a shard, and under nil who is in a dungeon.
+		std::map<InstanceId, std::set<uint64>> m_occupants;
+
+		/// Who has a place or a reservation on a node.
+		std::map<NodeId, std::set<uint64>> m_nodePlayers;
+
 		std::map<CharacterMap, InstanceId> m_lastShards;
 		std::map<CharacterMap, std::vector<GameTime>> m_changes;
 	};

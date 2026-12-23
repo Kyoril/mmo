@@ -1,0 +1,57 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#include "load_options.h"
+#include "load_run.h"
+
+#include "base/timer_queue.h"
+#include "log/default_log_levels.h"
+#include "log/log_std_stream.h"
+#include "proto_data/project.h"
+
+#include "asio/io_service.hpp"
+
+#include <iostream>
+
+/// Measures how much one realm carries: plays world nodes and clients over the real protocol. See tools/realm_load/README.md.
+int main(const int argc, char** argv)
+{
+	using namespace mmo;
+
+	auto logOptions = g_DefaultConsoleLogOptions;
+	logOptions.alwaysFlush = true;
+	g_DefaultLog.signal().connect([&logOptions](const LogEntry& entry)
+		{
+			// Per-character details of the game objects are noise here.
+			if (entry.level && entry.level->importance >= InfoLevel.importance)
+			{
+				printLogEntry(std::cout, entry, logOptions);
+			}
+		});
+
+	String error;
+	const std::optional<LoadOptions> options = ParseOptions(argc, argv, error);
+	if (!options)
+	{
+		ELOG(error);
+		return 1;
+	}
+	if (options->dataFolder.empty())
+	{
+		ELOG("--data <folder with the game data> is missing");
+		return 1;
+	}
+
+	proto::Project project;
+	if (!project.load(options->dataFolder))
+	{
+		ELOG("Could not load the game data from " << options->dataFolder);
+		return 1;
+	}
+
+	asio::io_service ioService;
+	TimerQueue timerQueue(ioService);
+	LoadRun run(ioService, timerQueue, project, *options);
+	run.Start();
+	ioService.run();
+	return run.GetExitCode();
+}

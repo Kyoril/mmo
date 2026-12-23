@@ -5,6 +5,9 @@
 #include "realm_server/shard_directory.h"
 
 #include <algorithm>
+#include <map>
+#include <random>
+#include <set>
 
 using namespace mmo;
 
@@ -290,4 +293,149 @@ TEST_CASE_METHOD(DirectoryFixture, "A shard is found by the start of its id if o
 	std::string upper = idA;
 	std::transform(upper.begin(), upper.end(), upper.begin(), [](const unsigned char c) { return static_cast<char>(std::toupper(c)); });
 	CHECK(directory.FindByPrefix(upper) == a);
+}
+
+TEST_CASE("Places are counted right whatever happens to them", "[shard_directory]")
+{
+	// Plays a random life of a realm next to a plain model that counts everything anew each time.
+	struct Model
+	{
+		std::map<uint64, std::pair<InstanceId, NodeId>> places;
+		std::map<uint64, InstanceId> reservations;
+	};
+
+	std::mt19937 random(20261223);
+	const auto roll = [&random](const uint32 count) { return static_cast<uint32>(random() % count); };
+
+	constexpr uint32 Characters = 30;
+	ShardDirectory directory;
+	Model model;
+	std::map<InstanceId, NodeId> shards;
+	for (NodeId node = 1; node <= 3; ++node)
+	{
+		directory.SetNode(node, { 0 }, 100);
+	}
+
+	const auto forgetShard = [&](const InstanceId& id)
+	{
+		std::erase_if(model.places, [&id](const auto& entry) { return entry.second.first == id; });
+		std::erase_if(model.reservations, [&id](const auto& entry) { return entry.second == id; });
+		shards.erase(id);
+	};
+
+	for (int step = 0; step < 3000; ++step)
+	{
+		const uint64 character = 1 + roll(Characters);
+		const InstanceId shard = shards.empty() ? InstanceId{} : std::next(shards.begin(), roll(static_cast<uint32>(shards.size())))->first;
+		switch (const uint32 action = roll(100))
+		{
+		default:
+			if (action < 45 && !shard.is_nil())
+			{
+				directory.Enter(character, shard, LocaleIndex::enUS, step);
+				model.places[character] = { shard, shards[shard] };
+				model.reservations.erase(character);
+			}
+			else if (action < 65 && !shard.is_nil())
+			{
+				directory.Reserve(character, shard);
+				model.reservations[character] = shard;
+			}
+			else if (action < 75)
+			{
+				directory.Leave(character, step);
+				model.places.erase(character);
+			}
+			else if (action < 82)
+			{
+				directory.ClearReservation(character);
+				model.reservations.erase(character);
+			}
+			else if (action < 90)
+			{
+				const NodeId node = 1 + roll(3);
+				directory.EnterDungeon(character, node, step);
+				model.places[character] = { InstanceId{}, node };
+				model.reservations.erase(character);
+			}
+			else if (action < 96 && shards.size() < 6)
+			{
+				const NodeId node = 1 + roll(3);
+				shards[directory.AddShard(0, node, step)] = node;
+			}
+			break;
+
+		case 97:
+			if (!shard.is_nil())
+			{
+				directory.RemoveShard(shard);
+				forgetShard(shard);
+			}
+			break;
+
+		case 98:
+		{
+			const NodeId node = 1 + roll(3);
+			for (const InstanceId& id : directory.RemoveNode(node))
+			{
+				forgetShard(id);
+			}
+			std::erase_if(model.places, [node](const auto& entry) { return entry.second.second == node; });
+			directory.SetNode(node, { 0 }, 100);
+			break;
+		}
+		}
+
+		for (const auto& [id, node] : shards)
+		{
+			std::set<uint64> occupants;
+			std::vector<uint64> inside;
+			std::vector<uint64> reserved;
+			for (const auto& [guid, place] : model.places)
+			{
+				if (place.first == id)
+				{
+					occupants.insert(guid);
+					inside.push_back(guid);
+				}
+			}
+			for (const auto& [guid, target] : model.reservations)
+			{
+				if (target == id)
+				{
+					occupants.insert(guid);
+					reserved.push_back(guid);
+				}
+			}
+			REQUIRE(directory.Find(id)->players == occupants.size());
+			REQUIRE(directory.GetPlayersIn(id) == inside);
+			REQUIRE(directory.GetReservedIn(id) == reserved);
+		}
+
+		for (const NodeInfo& info : directory.ListNodes())
+		{
+			std::set<uint64> players;
+			std::vector<uint64> inDungeon;
+			for (const auto& [guid, place] : model.places)
+			{
+				if (place.second == info.id)
+				{
+					players.insert(guid);
+					if (place.first.is_nil())
+					{
+						inDungeon.push_back(guid);
+					}
+				}
+			}
+			for (const auto& [guid, target] : model.reservations)
+			{
+				if (shards[target] == info.id)
+				{
+					players.insert(guid);
+				}
+			}
+			REQUIRE(info.players == players.size());
+			REQUIRE(info.dungeonPlayers == inDungeon);
+		}
+	}
 }
