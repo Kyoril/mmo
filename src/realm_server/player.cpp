@@ -3036,6 +3036,7 @@ namespace mmo
 	void Player::InitializeSession(const BigNumber &sessionKey)
 	{
 		m_sessionKey = sessionKey;
+		m_manager.OnAuthenticated(*this);
 
 		// Notify about success
 		DLOG("CLIENT_AUTH_SESSION: Success!");
@@ -3438,7 +3439,7 @@ namespace mmo
 			m_shardService.CancelQueue(m_characterData->characterId);
 			m_shardService.OnJoinFailed(m_characterData->characterId);
 		}
-		m_characterData.reset();
+		SetCharacterData(std::nullopt);
 
 		// The client returns to the character list, so it must be able to try again.
 		EnableEnterWorldPacket(true);
@@ -3539,7 +3540,7 @@ namespace mmo
 			m_shardService.OnLeft(m_characterData->characterId, false);
 		}
 		m_isInGame = false;
-		m_characterData.reset();
+		SetCharacterData(std::nullopt);
 		// Clear group and invite state so a fresh EnterWorld starts with no stale membership.
 		m_group.reset();
 		m_inviterGuid = 0;
@@ -3557,6 +3558,12 @@ namespace mmo
 		});
 	}
 
+	void Player::SetCharacterData(std::optional<CharacterData> characterData)
+	{
+		m_characterData = std::move(characterData);
+		m_manager.OnCharacterChanged(*this);
+	}
+
 	void Player::OnCharacterData(const std::optional<CharacterData> characterData)
 	{
 		if (!characterData)
@@ -3565,7 +3572,7 @@ namespace mmo
 			return;
 		}
 
-		m_characterData = characterData;
+		SetCharacterData(characterData);
 		m_characterData->isGameMaster = (m_gmLevel > 0);
 		m_characterData->gmFlags = SanitizeGmFlags(m_characterData->gmFlags, m_gmLevel);
 
@@ -3580,7 +3587,7 @@ namespace mmo
 		if (raceEntry && raceEntry->has_disabled() && raceEntry->disabled())
 		{
 			WLOG("Blocked enter-world for character 0x" << std::hex << m_characterData->characterId << ": race " << m_characterData->raceId << " is disabled");
-			m_characterData.reset();
+			SetCharacterData(std::nullopt);
 			OnWorldJoinFailed(game::player_login_response::RaceOrClassDisabled);
 			return;
 		}
@@ -3589,7 +3596,7 @@ namespace mmo
 		if (classEntry && classEntry->has_disabled() && classEntry->disabled())
 		{
 			WLOG("Blocked enter-world for character 0x" << std::hex << m_characterData->characterId << ": class " << m_characterData->classId << " is disabled");
-			m_characterData.reset();
+			SetCharacterData(std::nullopt);
 			OnWorldJoinFailed(game::player_login_response::RaceOrClassDisabled);
 			return;
 		}
@@ -4190,7 +4197,7 @@ namespace mmo
 		// The character is loaded again when it enters: other parts of the realm may change it while
 		// it waits, as they do with every character that is offline.
 		m_queuedCharacterGuid = m_characterData->characterId;
-		m_characterData.reset();
+		SetCharacterData(std::nullopt);
 		m_group.reset();
 		EnableEnterWorldPacket(true);
 
@@ -4321,7 +4328,7 @@ namespace mmo
 		}
 
 		// Clear in-world state so the client can re-enter char select
-		m_characterData.reset();
+		SetCharacterData(std::nullopt);
 		m_group.reset();
 		m_inviterGuid = 0;
 
