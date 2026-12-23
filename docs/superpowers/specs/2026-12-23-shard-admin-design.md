@@ -1,7 +1,7 @@
 # Shards and world nodes in the admin panel
 
 Date: 2026-12-23. Builds on [World shards](../../world-shards.md).
-Status: waiting for approval.
+Status: approved by the user on 2026-12-23.
 
 Decisions made by the user are marked **(user)**, decisions made while writing are marked **(call)**.
 
@@ -57,12 +57,12 @@ read, and a way to step in.
 
 **Dungeon instances.** `ShardDirectory` remembers for each player in a dungeon the instance and its map, and for each dungeon instance its map
 and node. `PlaceInDungeon` receives the instance id for that; `Player::EnterMap` therefore generates a new id before the call instead of after it.
-An entry goes when the node reports the instance gone, when a join that would have created it fails, or when the node is lost. Nothing changes
-on the wire, so there is no new auth protocol version. An instance that a node reports without the realm having ordered it is listed
-without a map.
+An entry goes when the node reports the instance gone, when the node is lost, or when the last player leaves before the node has reported the
+instance, as after a failed join. Nothing changes on the wire, so there is no new auth protocol version. Instances that a node counts but the
+realm cannot name are shown as a number (`unknownInstances`).
 
-**Overview.** `ClusterOverview` is plain data, built by a function of the directory in one pass over places and one over reservations. It counts as the
-existing functions do: a player with a place and a reservation on the same node counts once there.
+**Overview.** `ShardDirectory::Describe` returns nodes, shards and dungeon instances in one pass over places and one over reservations. `List` and
+`ListNodes` use it too, so all endpoints and the rules see the same numbers and become cheaper as well.
 
 **Cache.** The realm keeps the finished JSON text for 5 seconds. Within that time a request costs one comparison and a copy. Nothing is
 calculated without a request. Every order that changes shards or nodes over REST drops the text, so its result shows at once.
@@ -71,10 +71,9 @@ calculated without a request. Every order that changes shards or nodes over REST
 
 ```json
 {
-  "ageMs": 1200,
   "limits": { "maxShardsPerMap": 4, "softLimit": 150, "hardLimit": 200, "autoMerge": true, "closeCountdown": 600 },
   "nodes": [
-    { "id": 1, "name": "WORLD01", "state": "active", "direct": true, "players": 210, "capacity": 400, "maps": [0, 1],
+    { "id": 1, "name": "WORLD01", "state": "active", "direct": true, "players": 210, "capacity": 400, "maps": [0, 1], "unknownInstances": 0,
       "instances": [ { "id": "5d0c…", "map": 1, "players": 5 } ] }
   ],
   "shards": [
@@ -85,7 +84,7 @@ calculated without a request. Every order that changes shards or nodes over REST
 }
 ```
 
-- `softLimit` and `hardLimit` are `null` while they do not apply. `closesIn` is there only while a shard closes.
+- `limits.softLimit` and `limits.hardLimit` are `null` while they do not apply. `closesIn` is there only while a shard closes.
 - `state` of a node is `active`, `retiring` or `offline`. Offline are nodes that are registered in the database but not connected. **(call)** The
   names are read once at startup and after `POST /create-world`, never for a request.
 - `players` includes held places, as in `GET /shards`.
@@ -137,7 +136,7 @@ They need the same GM level as `shards` (senior game master) and use the same fu
 
 ## Testing
 
-- `realm_server_tests`: the overview gives the same numbers as `List` and `ListNodes`; dungeon instances appear and go with join,
+- `realm_server_tests`: a player with a place and a reservation counts once per shard and node; dungeon instances appear and go with join,
   failed join, destroyed instance and lost node; limits are `null` with one shard per map; the cache recalculates after its time and after an order.
 - `game_protocol_tests`: the payloads of part 3.
 - No new E2E scenario. An existing shard scenario gets one more check on `GET /cluster` if its harness can ask the REST API.
