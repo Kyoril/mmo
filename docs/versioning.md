@@ -34,9 +34,12 @@ The nightly `publish` job runs `tools/release/patch_notes.py`. It builds a conte
 
 1. New and renamed quests, items, spells, units and zones, decoded from the `data/editor`
    protobuf data at both submodule commits (this needs `grpcio-tools`).
-2. Commit messages from the `data/editor` and `data/client` repositories.
-3. Changed files per area.
-4. Player-facing commit subjects and bodies.
+2. The changed values themselves (cooldowns, damage, item stats, rewards, drops ...) with names in
+   place of ids, at most 20,000 characters: what `tools/data_diff/gamedata.py diff` shows, see
+   [tools/data_diff/README.md](../tools/data_diff/README.md).
+3. Commit messages from the `data/editor` and `data/client` repositories.
+4. Changed files per area.
+5. Player-facing commit subjects and bodies.
 
 Internal commits (`ci`, `test`, `docs`, `chore`, `build`, `refactor` and `style` commits, scopes
 such as `gate`, `deployer`, `e2e` and `bug-loop`, and commits that only touch `tools/`,
