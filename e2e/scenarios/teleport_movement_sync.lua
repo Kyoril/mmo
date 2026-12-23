@@ -30,7 +30,17 @@ local startY = GetPosY(me)
 local startZ = GetPosZ(me)
 
 GM.Worldport(0, startX + 5, startY, startZ, 0)
-Assert(MoveTo(startX + 15, startY, startZ, 30000), "should walk away from the same-map teleport spot")
+-- The path can be refused ("no_path") for a moment after the teleport, until the nav pages around the new spot
+-- have been installed, so the walk is tried until it works.
+local walked = false
+for _ = 1, 20 do
+	walked = MoveTo(startX + 15, startY, startZ, 30000)
+	if walked then
+		break
+	end
+	Sleep(1000)
+end
+Assert(walked, "should walk away from the same-map teleport spot")
 assertServerAgrees("same map")
 
 -- Across maps: into the Hollow Choir, a transfer to another world instance, then a walk.
