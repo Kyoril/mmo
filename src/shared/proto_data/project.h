@@ -12,6 +12,7 @@
 #include "virtual_dir/file_system_reader.h"
 #include "base/clock.h"
 #include "base/filesystem.h"
+#include "game/attribute_stages.h"
 #include "game/spell.h"
 #include "shared/proto_data/creature_types.pb.h"
 #include "shared/proto_data/units.pb.h"
@@ -490,26 +491,13 @@ namespace mmo
 
 		private:
 
-			/// @brief Logs an error for every attribute stage spell which does not exist.
+			/// @brief Logs an error for every mistake in the attribute stage data (see FindAttributeStageErrors).
 			void ValidateAttributeStageSpells()
 			{
-				for (const auto& attribute : attributes.getTemplates().entry())
+				const auto spellExists = [this](const uint32 spellId) { return spells.getById(spellId) != nullptr; };
+				for (const auto& error : FindAttributeStageErrors(attributes.getTemplates(), classes.getTemplates(), spellExists))
 				{
-					if (attribute.has_stagespell() && !spells.getById(attribute.stagespell()))
-					{
-						ELOG("Attribute " << attribute.id() << " has unknown stage spell " << attribute.stagespell());
-					}
-				}
-
-				for (const auto& cls : classes.getTemplates().entry())
-				{
-					for (const auto& stage : cls.attributestages())
-					{
-						if (!spells.getById(stage.spell()))
-						{
-							ELOG("Class " << cls.id() << " has unknown spell " << stage.spell() << " for stage " << stage.stage() << " of attribute " << stage.attribute());
-						}
-					}
+					ELOG(error);
 				}
 			}
 

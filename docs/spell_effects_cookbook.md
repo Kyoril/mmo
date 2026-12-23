@@ -231,7 +231,7 @@ spell editor with `Basepoints` as the amount. Several auras of one type add up (
 | `ModMaxHealthPct` (52) | aura | percent | Maximum health after all flat parts. Does not heal; removing it caps the current health. |
 | `ModRageGenerationPct` (53) | aura | percentage points | Rage from auto-attacks and damage taken, added to the bonus from attributes. |
 | `ModPeriodicDamageDonePct` (54) | aura | percent | All periodic damage the owner deals while the aura is active, also of effects already running: ticks of auras, channels, periodic triggers and spell zones, leeches included. |
-| `Energize %` (`EnergizePct`, 62) | effect | percent | Restores that share of the maximum of the power type chosen. Targets using another power are skipped. |
+| `Energize %` (`EnergizePct`, 62) | effect | percent | Restores that share of the maximum of the power type chosen, at least 1 point. Targets using another power are skipped. |
 
 ### "Your next ..." buffs
 
@@ -244,7 +244,10 @@ A buff with `proccharges` and an `AddFlatModifier` or `AddPctModifier` effect be
   `Damage`, `CritChance` and `CritDamageBonus` modifiers are only used by spells that deal damage or heal, themselves or
   through the spells they trigger, their ticks and their zone.
 - A buff applied again has all of its charges again.
-- Effects restored when a character enters a world neither profit from a buff nor use it. A periodic effect that was
-  strengthened by one loses that bonus with a relog or a map change.
+- Effects restored when a character enters a world neither profit from a buff nor use it. Periodic damage that was
+  strengthened by one keeps the bonus over a relog or a map change, because it is part of the saved base points;
+  healing over time and the critical chance of the ticks lose it.
+- Restored effects are calculated before the passives of the character are active, so what those add to healing or the
+  critical chance is missing until the effect is applied again.
 - Procs neither profit from such a buff nor use it. `procflags` and `procfamily` do not influence its charges.
 - A `Damage` modifier in percent also strengthens direct heals and healing ticks, bonus healing included.

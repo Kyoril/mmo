@@ -214,8 +214,10 @@ namespace
 			}
 			Settle();
 
+			// Damage is rolled up to one point above the maximum and the fraction of the roll counts as soon as
+			// a percentage applies. This maximum leaves a single possible roll, so uses can be compared exactly.
 			player->Set<float>(object_fields::MinDamage, WeaponDamage);
-			player->Set<float>(object_fields::MaxDamage, WeaponDamage);
+			player->Set<float>(object_fields::MaxDamage, WeaponDamage - 1.0f);
 			player->Set<float>(object_fields::AttackPower, 0.0f);
 			return player;
 		}

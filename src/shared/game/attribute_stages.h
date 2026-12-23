@@ -6,6 +6,10 @@
 
 #include <algorithm>
 #include <array>
+#include <set>
+#include <sstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace mmo
@@ -119,5 +123,75 @@ namespace mmo
 		std::sort(spells.begin(), spells.end());
 		spells.erase(std::unique(spells.begin(), spells.end()), spells.end());
 		return spells;
+	}
+
+	/// @brief Checks the attribute stage data for mistakes: unknown spells and attributes, stages a class can
+	/// not have, several spells of a class for one stage, and thresholds that do not ascend.
+	/// @param attributes Attribute list message.
+	/// @param classes Class list message.
+	/// @param spellExists Callable that returns whether a spell id is known.
+	/// @returns One message per mistake, empty if everything is fine.
+	template<typename TAttributes, typename TClasses, typename TSpellExists>
+	std::vector<std::string> FindAttributeStageErrors(const TAttributes& attributes, const TClasses& classes, const TSpellExists& spellExists)
+	{
+		std::vector<std::string> errors;
+		const auto report = [&errors](const auto&... parts)
+		{
+			std::ostringstream message;
+			(message << ... << parts);
+			errors.push_back(message.str());
+		};
+
+		std::set<uint32> attributeIds;
+		for (const auto& attribute : attributes.entry())
+		{
+			attributeIds.insert(attribute.id());
+
+			if (attribute.has_stagespell() && !spellExists(attribute.stagespell()))
+			{
+				report("Attribute ", attribute.id(), " has unknown stage spell ", attribute.stagespell());
+			}
+
+			// The first one has to be above 0 as well: a stage takes at least one point
+			uint32 previous = 0;
+			for (const uint32 threshold : attribute.stagethresholds())
+			{
+				if (threshold <= previous)
+				{
+					report("Attribute ", attribute.id(), " has stage thresholds that do not ascend");
+					break;
+				}
+				previous = threshold;
+			}
+		}
+
+		for (const auto& cls : classes.entry())
+		{
+			std::set<std::pair<uint32, uint32>> rows;
+			for (const auto& row : cls.attributestages())
+			{
+				if (!spellExists(row.spell()))
+				{
+					report("Class ", cls.id(), " has unknown spell ", row.spell(), " for stage ", row.stage(), " of attribute ", row.attribute());
+				}
+
+				if (attributeIds.count(row.attribute()) == 0)
+				{
+					report("Class ", cls.id(), " has a spell for stage ", row.stage(), " of unknown attribute ", row.attribute());
+				}
+
+				if (row.stage() < 2 || row.stage() > MaxAttributeStage)
+				{
+					report("Class ", cls.id(), " has a spell for invalid stage ", row.stage(), " of attribute ", row.attribute());
+				}
+
+				if (!rows.emplace(row.attribute(), row.stage()).second)
+				{
+					report("Class ", cls.id(), " has more than one spell for stage ", row.stage(), " of attribute ", row.attribute());
+				}
+			}
+		}
+
+		return errors;
 	}
 }

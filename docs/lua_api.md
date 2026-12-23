@@ -124,7 +124,7 @@ This document provides a comprehensive reference of all Lua functions available 
 
 ### GetAttributeStageInfo
 **Parameters:** `attributeId` (number) - The attribute id, `stage` (number) - The stage, counted from 1  
-**Returns:** number, number - Assigned points needed to reach the stage and the id of the spell it grants to the player's active class (0, 0 if there is no such stage)  
+**Returns:** number, number - Assigned points needed to reach the stage and the id of the spell it grants to the player's active class (0, 0 if there is no such stage). While the player has no class the threshold is still returned, with spell 0  
 **Description:** The stages an attribute reaches with assigned points (`unit:GetAssignedAttributePoints`). Count up from 1 until the threshold is 0. The spell of stage 1 stays active, every later stage replaces the spell of the stage before. Get the bonus text with `GetSpellDescription(gameData.spells:GetById(spellId))`.
 
 ### GetLevelUpAttributeGain

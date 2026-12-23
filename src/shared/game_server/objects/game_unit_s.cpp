@@ -448,6 +448,7 @@ namespace mmo
 
 		// Losing the auras can lower the maximum health and mana, which caps the current values. The
 		// save has to keep what the unit had: the auras are back when it enters its next world.
+		SettleRegeneration();
 		const uint32 health = GetHealth();
 		const uint32 mana = Get<uint32>(object_fields::Mana);
 		m_auras.clear();

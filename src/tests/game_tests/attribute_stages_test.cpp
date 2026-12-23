@@ -7,6 +7,8 @@
 
 #include "catch.hpp"
 
+#include <string>
+
 using namespace mmo;
 
 // Attributes have three stages which are reached by assigned attribute points. Stage 1 grants the
@@ -173,4 +175,101 @@ TEST_CASE("Invalid attribute stage data is ignored", "[attribute_stages]")
 	AddClassStage(cls, MaxAttributes, 2, 998);
 
 	CHECK(CollectForMight(attributes, cls, 40) == std::vector<uint32>{ UniversalSpell });
+}
+
+TEST_CASE("Mistakes in the attribute stage data are found", "[attribute_stages]")
+{
+	proto::Attributes attributes;
+	auto* might = attributes.add_entry();
+	might->set_id(MightId);
+	SetStages(*might, UniversalSpell);
+
+	proto::Classes classes;
+	auto* cls = classes.add_entry();
+	cls->set_id(1);
+	AddClassStage(*cls, MightId, 2, StageTwoSpell);
+	AddClassStage(*cls, MightId, 3, StageThreeSpell);
+
+	const auto findErrors = [&]
+	{
+		return FindAttributeStageErrors(attributes, classes, [](const uint32 spell)
+			{
+				return spell == UniversalSpell || spell == StageTwoSpell || spell == StageThreeSpell;
+			});
+	};
+	REQUIRE(findErrors().empty());
+
+	std::string expected;
+	SECTION("Unknown spell of an attribute")
+	{
+		might->set_stagespell(999);
+		expected = "Attribute 5 has unknown stage spell 999";
+	}
+
+	SECTION("Unknown spell of a class")
+	{
+		cls->mutable_attributestages(0)->set_spell(999);
+		expected = "Class 1 has unknown spell 999 for stage 2 of attribute 5";
+	}
+
+	SECTION("Unknown attribute")
+	{
+		AddClassStage(*cls, FinesseId, 2, StageTwoSpell);
+		expected = "Class 1 has a spell for stage 2 of unknown attribute 6";
+	}
+
+	SECTION("Invalid stage")
+	{
+		// Stage 1 belongs to the attribute itself
+		const uint32 stage = GENERATE(0u, 1u, 4u);
+		AddClassStage(*cls, MightId, stage, StageTwoSpell);
+		expected = "Class 1 has a spell for invalid stage " + std::to_string(stage) + " of attribute 5";
+	}
+
+	SECTION("Duplicate row")
+	{
+		AddClassStage(*cls, MightId, 3, StageTwoSpell);
+		expected = "Class 1 has more than one spell for stage 3 of attribute 5";
+	}
+
+	SECTION("Equal thresholds")
+	{
+		might->set_stagethresholds(1, 5);
+		expected = "Attribute 5 has stage thresholds that do not ascend";
+	}
+
+	SECTION("Falling thresholds")
+	{
+		might->set_stagethresholds(2, 7);
+		expected = "Attribute 5 has stage thresholds that do not ascend";
+	}
+
+	SECTION("A stage reached without points")
+	{
+		might->set_stagethresholds(0, 0);
+		expected = "Attribute 5 has stage thresholds that do not ascend";
+	}
+
+	CHECK(findErrors() == std::vector<std::string>{ expected });
+}
+
+TEST_CASE("The same stage of another attribute or class is no duplicate", "[attribute_stages]")
+{
+	proto::Attributes attributes;
+	proto::Classes classes;
+	for (const uint32 id : { MightId, FinesseId })
+	{
+		auto* attribute = attributes.add_entry();
+		attribute->set_id(id);
+		SetStages(*attribute, UniversalSpell);
+	}
+	for (const uint32 id : { 1u, 2u })
+	{
+		auto* cls = classes.add_entry();
+		cls->set_id(id);
+		AddClassStage(*cls, MightId, 2, StageTwoSpell);
+		AddClassStage(*cls, FinesseId, 2, StageTwoSpell);
+	}
+
+	CHECK(FindAttributeStageErrors(attributes, classes, [](uint32) { return true; }).empty());
 }

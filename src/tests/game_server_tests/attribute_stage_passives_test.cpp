@@ -13,6 +13,8 @@
 #include "persistent_pet_fixture.h"
 
 #include <algorithm>
+#include <chrono>
+#include <thread>
 
 using namespace mmo;
 
@@ -68,6 +70,11 @@ namespace
 				auto* healthSource = entry->add_healthstatsources();
 				healthSource->set_statid(FortitudeId);
 				healthSource->set_factor(1.0f);
+
+				// And one mana, so losing the bonuses lowers both maximums
+				auto* manaSource = entry->add_manastatsources();
+				manaSource->set_statid(FortitudeId);
+				manaSource->set_factor(1.0f);
 
 				for (auto& levelValues : *entry->mutable_levelbasevalues())
 				{
@@ -471,6 +478,7 @@ TEST_CASE_METHOD(AttributeStageFixture, "Another world node grants the stage bon
 	const uint32 maxHealth = player->GetMaxHealth();
 	const uint32 maxMana = player->Get<uint32>(object_fields::MaxMana);
 	player->Set<uint32>(object_fields::Health, maxHealth);
+	player->Set<uint32>(object_fields::Mana, maxMana);
 
 	// The character is saved and handed over when it leaves, as Player::OnDespawned does it
 	uint32 savedHealth = 0;
@@ -486,6 +494,9 @@ TEST_CASE_METHOD(AttributeStageFixture, "Another world node grants the stage bon
 	CHECK(savedMana == maxMana);
 	CheckStages(*player, {});
 
+	// Without its bonuses the character has room for less than what was saved
+	REQUIRE(player->Get<uint32>(object_fields::MaxMana) < maxMana);
+
 	WorldInstance& otherShard = manager->CreateInstance(0);
 	const auto arrived = EnterWorld(otherShard, MakeSpending(*player, FortitudeId, 15), savedHealth, { KnownPassive });
 	CheckStages(*arrived, { FortitudeStageOne, MainFortitudeThree });
@@ -493,4 +504,42 @@ TEST_CASE_METHOD(AttributeStageFixture, "Another world node grants the stage bon
 	CHECK(GetAttribute(*arrived, FortitudeId) == BaseValue + 15 + StageOneBonus + StageThreeBonus + KnownPassiveBonus);
 	CHECK(arrived->GetMaxHealth() == maxHealth);
 	CHECK(arrived->GetHealth() == maxHealth);
+	CHECK(arrived->Get<uint32>(object_fields::MaxMana) == maxMana);
+}
+
+TEST_CASE_METHOD(AttributeStageFixture, "What regenerated since the last settlement survives a despawn and a change of the bonuses", "[attribute_stages]")
+{
+	// 100 mana per second
+	mainClass->set_basemanaregenpertick(200.0f);
+	const auto player = SpawnPlayer();
+	Assign(*player, FortitudeId, 4);
+	player->StartRegeneration();
+
+	player->SettleRegeneration();
+	player->Set<uint32>(object_fields::Mana, 0);
+	std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+	SECTION("Despawn")
+	{
+		// An aura on an attribute, whose removal changes the maximum
+		project.attributes.getById(FortitudeId)->set_stagethresholds(0, 4);
+		player->RefreshAttributeStages();
+		REQUIRE(player->GetActiveStageSpells() == Spells{ FortitudeStageOne });
+		player->SettleRegeneration();
+		player->Set<uint32>(object_fields::Mana, 0);
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+		uint32 savedMana = 0;
+		const scoped_connection onDespawned{ player->despawned.connect([&](GameObjectS&) { savedMana = player->Get<uint32>(object_fields::Mana); }) };
+		world->RemoveGameObject(*player);
+		CHECK(savedMana >= 19);
+	}
+
+	SECTION("Change of the bonuses")
+	{
+		project.attributes.getById(FortitudeId)->set_stagethresholds(0, 4);
+		player->RefreshAttributeStages();
+		REQUIRE(player->GetActiveStageSpells() == Spells{ FortitudeStageOne });
+		CHECK(player->Get<uint32>(object_fields::Mana) >= 19);
+	}
 }

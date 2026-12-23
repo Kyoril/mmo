@@ -857,6 +857,8 @@ namespace mmo
 			return;
 		}
 
+		// Settled first: exchanging the auras does it as well, and what it adds then would be overwritten below.
+		SettleRegeneration();
 		const uint32 health = GetHealth();
 		const uint32 mana = Get<uint32>(object_fields::Mana);
 
@@ -2764,17 +2766,32 @@ namespace mmo
 			return;
 		}
 
-		uint32 currentXp = Get<uint32>(object_fields::Xp);
-		currentXp += xp;
+		Set<uint32>(object_fields::Xp, Get<uint32>(object_fields::Xp) + xp);
 
 		// Levelup as often as required
-		while (GetLevel() < GetMaxLevel() && currentXp >= Get<uint32>(object_fields::NextLevelXp))
+		while (GetLevel() < GetMaxLevel() && Get<uint32>(object_fields::Xp) >= Get<uint32>(object_fields::NextLevelXp))
 		{
+			const auto &levelStats = m_classEntry->levelbasevalues(GetLevel() - 1);
+			const auto &nextLevelStats = m_classEntry->levelbasevalues(GetLevel());
+
+			// The base values may even fall while the maximums rise with the attributes, so the
+			// notification compares the maximums themselves.
+			const int32 previousMaxHealth = static_cast<int32>(GetMaxHealth());
+			const int32 previousMaxMana = static_cast<int32>(Get<uint32>(object_fields::MaxMana));
+
+			uint32 remainingXp = Get<uint32>(object_fields::Xp) - GetNextLevelXp();
+			SetLevel(GetLevel() + 1);
+
+			// A single grant can overshoot the last level up; cap the leftover below the next-level requirement.
+			if (GetLevel() >= GetMaxLevel())
+			{
+				remainingXp = std::min(remainingXp, Get<uint32>(object_fields::NextLevelXp) - 1);
+			}
+			Set<uint32>(object_fields::Xp, remainingXp);
+
+			// Notified after the level and the experience have changed: the watcher saves the character.
 			if (m_netUnitWatcher)
 			{
-				const auto &levelStats = m_classEntry->levelbasevalues(GetLevel() - 1);
-				const auto &nextLevelStats = m_classEntry->levelbasevalues(GetLevel());
-
 				// Once a class-level curve is configured, talent points come from class levels
 				// only (see UpdateTotalTalentPoints), so a character level grants none and the
 				// notification must not claim otherwise. The levelbasevalues talentPoints are
@@ -2790,16 +2807,13 @@ namespace mmo
 					attributeDiffs[attribute] = next - current;
 				}
 
-				m_netUnitWatcher->OnLevelUp(GetLevel() + 1,
-											static_cast<int32>(nextLevelStats.health()) - static_cast<int32>(levelStats.health()),
-											static_cast<int32>(nextLevelStats.mana()) - static_cast<int32>(levelStats.mana()),
+				m_netUnitWatcher->OnLevelUp(GetLevel(),
+											static_cast<int32>(GetMaxHealth()) - previousMaxHealth,
+											static_cast<int32>(Get<uint32>(object_fields::MaxMana)) - previousMaxMana,
 											attributeDiffs,
 											talentPointsGained,
 											nextLevelStats.attributepoints());
 			}
-
-			currentXp -= GetNextLevelXp();
-			SetLevel(GetLevel() + 1);
 
 			// Raised here rather than inside SetLevel: SetLevel is also how a character's stored
 			// level is restored when it enters the world, and firing there would replay the
@@ -2807,15 +2821,6 @@ namespace mmo
 			// post-level-up state.
 			RaiseTrigger(trigger_event::OnPlayerLevelUp, { GetLevel() }, this);
 		}
-
-		// A single grant can overshoot the last level up; cap the leftover below the next-level requirement.
-		if (GetLevel() >= GetMaxLevel() && currentXp >= Get<uint32>(object_fields::NextLevelXp))
-		{
-			currentXp = Get<uint32>(object_fields::NextLevelXp) - 1;
-		}
-
-		// Store remaining xp after potential level ups
-		Set<uint32>(object_fields::Xp, currentXp);
 
 		// Send packet
 		if (m_netUnitWatcher)

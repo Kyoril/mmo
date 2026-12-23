@@ -505,6 +505,42 @@ TEST_CASE_METHOD(StageEffectFixture, "EnergizePct restores a share of the maximu
 	CHECK(clientWatcher->energizes.back().amount == 4);
 }
 
+TEST_CASE_METHOD(StageEffectFixture, "EnergizePct restores at least one point of a small pool", "[stage_effects]")
+{
+	AddEffectSpell(ActionSpellId, spell_effects::EnergizePct, 1).mutable_effects(0)->set_miscvaluea(power_type::Mana);
+
+	SECTION("Cast directly")
+	{
+		SetMana(10, 60);
+		CastEnergize();
+	}
+
+	SECTION("Cast by a tick")
+	{
+		proto::SpellEntry& periodic = AddAuraSpell(OtherBonusSpellId, aura_type::PeriodicTriggerSpell, 0);
+		periodic.mutable_effects(0)->set_triggerspell(ActionSpellId);
+		periodic.mutable_effects(0)->set_amplitude(20);
+		periodic.mutable_effects(0)->set_targetb(spell_effect_targets::Caster);
+		project.spells.getById(ActionSpellId)->mutable_effects(0)->set_targeta(spell_effect_targets::Caster);
+		SetMana(10, 60);
+		Apply(*target, *target, periodic, 20);
+		REQUIRE(RunUntil([this] { return !clientWatcher->energizes.empty(); }));
+	}
+
+	REQUIRE(clientWatcher->energizes.size() == 1);
+	CHECK(clientWatcher->energizes.front().amount == 1);
+	CHECK(target->Get<uint32>(object_fields::Mana) == 11);
+}
+
+TEST_CASE_METHOD(StageEffectFixture, "EnergizePct with zero percent restores nothing", "[stage_effects]")
+{
+	AddEffectSpell(ActionSpellId, spell_effects::EnergizePct, 0).mutable_effects(0)->set_miscvaluea(power_type::Mana);
+
+	SetMana(10, 60);
+	CastEnergize();
+	CHECK(target->Get<uint32>(object_fields::Mana) == 10);
+}
+
 TEST_CASE_METHOD(StageEffectFixture, "EnergizePct restores rage and energy", "[stage_effects]")
 {
 	const auto power = GENERATE(power_type::Rage, power_type::Energy);

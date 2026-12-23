@@ -309,7 +309,9 @@ namespace mmo
 		/// character. The client has to acknowledge before the movement is started.
 		virtual void OnPendingCharge(float speed, uint32 ackId) = 0;
 
-		/// Called when the player gained a level.
+		/// Called when the player gained a level, after level, experience and all values have changed.
+		/// @param healthDiff Change of the maximum health, with everything that adds to it.
+		/// @param manaDiff Change of the maximum mana, with everything that adds to it.
 		/// @param attributeDiffs Base value gained per attribute, indexed by attribute id.
 		virtual void OnLevelUp(uint32 newLevel, int32 healthDiff, int32 manaDiff, const std::array<int32, MaxAttributes>& attributeDiffs, int32 talentPoints, int32 attributePoints) = 0;
 
@@ -1082,8 +1084,10 @@ namespace mmo
 		/// restored with no way to ever lose it.
 		///
 		/// Restoring is no cast, so charged modifiers ("your next spell ...") neither strengthen a restored
-		/// effect nor are used up by it. An effect that was strengthened by one before it was saved loses that
-		/// bonus: the strength is calculated anew from the caster's lasting modifiers.
+		/// effect nor are used up by it. Of an effect that was strengthened by one before it was saved, periodic
+		/// damage keeps the bonus, because it is part of the saved base points. Heals and the critical chance
+		/// lose it: they are calculated anew from the caster's modifiers, before the passive spells of an
+		/// entering character are active.
 		/// @param auras The persisted auras to restore.
 		void RestorePersistentAuras(const std::vector<PersistentAuraData>& auras);
 

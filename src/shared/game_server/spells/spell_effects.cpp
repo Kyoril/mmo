@@ -182,7 +182,7 @@ namespace mmo
 			}
 		}
 
-		/// Applies the percentages of the caster to the damage of a hit, those on periodic damage included.
+		/// Applies the percentages of the caster to the damage of a spell hit, those on periodic damage included.
 		/// A tick is rounded once after all of them, like the ticks of damage auras: small ticks would lose
 		/// small percentages completely otherwise. Direct hits are cut off after every step.
 		/// @param damage The damage before unit_mods::Damage.
@@ -197,6 +197,21 @@ namespace mmo
 			}
 
 			return static_cast<uint32>(static_cast<float>(static_cast<uint32>(modified)) * multiplier);
+		}
+
+		/// Applies the percentages of the caster to a weapon damage roll, those on periodic damage included, and cuts
+		/// it off once after all of them. Cutting off the roll itself would lose small percentages on weak weapons.
+		/// @param rolledDamage The roll before unit_mods::Damage, with its fraction.
+		static uint32 ApplyWeaponDamageDonePercentages(const SpellEffectContext& ctx, const float rolledDamage)
+		{
+			const GameUnitS& executer = ctx.castContext.GetExecutor();
+			float damage = executer.CalculateModifiedValue(unit_mods::Damage, rolledDamage) * executer.GetPowerThresholdDamageMultiplier();
+			if (ctx.castContext.IsPeriodicTick())
+			{
+				damage *= executer.GetPeriodicDamageDoneMultiplier();
+			}
+
+			return static_cast<uint32>(std::max(0.0f, damage));
 		}
 
 		/// Deals the effect's school damage to one unit (immunity, modifiers, crit, block, threat,
@@ -818,7 +833,9 @@ namespace mmo
 					continue;
 				}
 
-				EnergizeUnit(ctx, unitTarget, powerType, static_cast<uint32>(unitTarget.GetMaxPower() * percent / 100));
+				// A small pool gets at least one point
+				const uint64 power = percent > 0 ? std::max<uint64>(1, unitTarget.GetMaxPower() * percent / 100) : 0;
+				EnergizeUnit(ctx, unitTarget, powerType, static_cast<uint32>(power));
 			}
 		}
 
@@ -1849,22 +1866,18 @@ namespace mmo
 
 				return (weaponDamage + static_cast<float>(bonus)) * offhandMultiplier;
 			};
-			auto rollBaseWeaponDamage = [&]() -> uint32
+			auto rollBaseWeaponDamage = [&]() -> float
 			{
 				std::uniform_real_distribution<float> distribution(minDamage, maxDamage + 1.0f);
-				return static_cast<uint32>(scaleWeaponDamage(distribution(randomGenerator)));
+				return scaleWeaponDamage(distribution(randomGenerator));
 			};
 			if (isAutoAttack)
 			{
 				// Roll the full melee combat table for the swinging hand
 				const MeleeAttackOutcome outcome = executer.RollMeleeOutcomeAgainst(unitTarget, swingHand);
 
-				// Calculate base weapon damage
-				uint32 totalDamage = rollBaseWeaponDamage();
-
-				// Apply damage mod
-				totalDamage = executer.CalculateModifiedValue(unit_mods::Damage, totalDamage);
-				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier());
+				// Calculate base weapon damage with the damage mods
+				uint32 totalDamage = ApplyWeaponDamageDonePercentages(ctx, rollBaseWeaponDamage());
 
 				// An average normal hit of this hand, through the same multipliers: the reference the
 				// swing's rage is measured against.
@@ -2059,11 +2072,8 @@ namespace mmo
 					return;
 				}
 
-				// Calculate damage between minimum and maximum damage
-				uint32 totalDamage = rollBaseWeaponDamage();
-
-				// Apply damage mod
-				totalDamage = ApplyDamageDonePercentages(ctx, totalDamage, executer.GetPowerThresholdDamageMultiplier());
+				// Calculate damage between minimum and maximum damage with the damage mods
+				uint32 totalDamage = ApplyWeaponDamageDonePercentages(ctx, rollBaseWeaponDamage());
 
 				// Physical damage is reduced by armor
 				if (school == spell_school::Normal)
