@@ -9,7 +9,8 @@
 --           * he stays at the lectern until then: pulled from the doorway, he does not follow into the hall,
 --           * Written Name (276) comes about twice as often while a scribe writes,
 --           * the page of the instance (variable 2014) adds one ability of the boss who wrote it,
---           * scribes rise at 65 % and 30 %, write instead of fighting, and leave with a reset.
+--           * scribes rise at 65 % and 30 %, write instead of fighting, and leave with a reset,
+--             even if the next fight begins at once.
 --   Loot    * exactly one of his six rare items.
 --
 -- Godmode keeps the level-1 test character alive; GM.DamageTarget walks the thresholds.
@@ -171,7 +172,7 @@ Port(AWAY)
 Port(HALL)
 Assert(WaitUntil(function() return DoorState() == 1 end, 40000, "door opens on reset"), "the door should open when the group fails")
 -- Unseen before he is back at the lectern: the door is open, and he would attack us again. The scribes look only every
--- three seconds whether the fight is over, so a new one that soon would keep them.
+-- three seconds whether the fight is over; what a new one that soon does to them has its own step below.
 GM.Invisible(true)
 Assert(WaitUntil(function() return Scribes() == 0 end, 10000, "scribes leave"), "the scribes should leave after a reset")
 Log("the first attempt was reset")
@@ -208,6 +209,29 @@ GM.Invisible(true)
 Port(DESK)
 Assert(WaitUntil(function() wystan = Living(WYSTAN, LECTERN); return wystan ~= nil and GetHealth(wystan) >= GetMaxHealth(wystan) end,
 	30000, "Wystan waits"), "Wystan should wait at the lectern with full health")
+
+-- A group that pulls again the moment he is back: the scribes of the attempt before must still leave. No group has
+-- them out within the first seconds: a fight takes back the signal for the old ones after three and a half.
+GM.Invisible(false)
+TargetUnit(wystan)
+GM.DamageTarget(50)
+Sleep(4500)
+DamageBelow(wystan, 65)
+Assert(WaitUntil(function() return Scribes() == 2 end, 10000, "scribes of a short fight"), "two scribes should rise, there are " .. Scribes())
+GM.Invisible(true)
+Assert(WaitUntil(function() return GetHealth(wystan) >= GetMaxHealth(wystan) end, 30000, "a short fight ends"), "Wystan should give up")
+strokes = SpellGoCount(wystan, LAST_STROKE)
+Log("scribes left when the next fight begins: " .. Scribes())
+GM.Invisible(false)
+TargetUnit(wystan)
+GM.DamageTarget(50)
+Assert(WaitUntil(function() return SpellGoCount(wystan, LAST_STROKE) > strokes end, 5000, "the next fight"), "the hit should start the next fight")
+Assert(WaitUntil(function() return Scribes() == 0 end, 5000, "old scribes leave"), "a new fight should not keep the scribes of the last one")
+Assert(GetHealth(wystan) < GetMaxHealth(wystan), "the new fight should still go on")
+GM.Invisible(true)
+Assert(WaitUntil(function() return DoorState() == 1 and GetHealth(wystan) >= GetMaxHealth(wystan) end, 30000, "Wystan waits again"),
+	"Wystan should wait at the lectern once more")
+
 GM.Invisible(false)
 Pull(wystan)
 DamageBelow(wystan, 65)
