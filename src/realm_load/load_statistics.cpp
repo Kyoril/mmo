@@ -66,10 +66,28 @@ namespace mmo
 
 	bool IsValid(const LoadReport& report, String& reason)
 	{
+		const auto isTooMany = [&report](const uint32 count) { return count * 100ull > report.clients; };
+
 		std::ostringstream out;
-		if (report.fewestInWorld * 100ull < report.clients * 99ull || report.clients == 0)
+		if (report.clients == 0 || isTooMany(report.clients - std::min(report.fewestInWorld, report.clients)))
 		{
 			out << "only " << report.fewestInWorld << " of " << report.clients << " clients stayed in the world";
+		}
+		else if (report.duration == 0)
+		{
+			out << "nothing was measured";
+		}
+		else if (isTooMany(report.lostClients))
+		{
+			out << report.lostClients << " of " << report.clients << " clients lost their connection";
+		}
+		else if (isTooMany(report.withoutGroup))
+		{
+			out << report.withoutGroup << " clients were not in the group they should have";
+		}
+		else if (report.failedSaves > 0)
+		{
+			out << "the realm could not save " << report.failedSaves << " times";
 		}
 		else if (report.lostWhispers > 0)
 		{
@@ -99,10 +117,14 @@ namespace mmo
 			<< "\t\"reason\": \"" << Escape(reason) << "\",\n"
 			<< "\t\"clients\": " << report.clients << ",\n"
 			<< "\t\"fewestInWorld\": " << report.fewestInWorld << ",\n"
+			<< "\t\"lostClients\": " << report.lostClients << ",\n"
+			<< "\t\"withoutGroup\": " << report.withoutGroup << ",\n"
 			<< "\t\"durationMs\": " << report.duration << ",\n"
 			<< "\t\"loginsPerSecond\": " << report.loginsPerSecond << ",\n"
 			<< "\t\"lostWhispers\": " << report.lostWhispers << ",\n"
-			<< "\t\"lostSaves\": " << report.lostSaves << ",\n";
+			<< "\t\"lostSaves\": " << report.lostSaves << ",\n"
+			<< "\t\"failedSaves\": " << report.failedSaves << ",\n"
+			<< "\t\"skippedActions\": " << report.skippedActions << ",\n";
 
 		WriteLatency(out, "whisperMs", report.whisper);
 		WriteLatency(out, "saveMs", report.save);

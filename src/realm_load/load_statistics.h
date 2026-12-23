@@ -40,7 +40,11 @@ namespace mmo
 		uint32 clients = 0;
 		/// The fewest that were in the world during the measurement, not counting those that log in again on purpose.
 		uint32 fewestInWorld = 0;
-		/// How long was measured.
+		/// Different clients whose connection was lost during the measurement, even if they came back.
+		uint32 lostClients = 0;
+		/// Clients that should have been in a group when the measurement began, but were not.
+		uint32 withoutGroup = 0;
+		/// How long was measured, 0 if it never came to that.
 		GameTime duration = 0;
 		/// Logins per second reached while everybody logged in.
 		double loginsPerSecond = 0.0;
@@ -53,6 +57,10 @@ namespace mmo
 		uint64 lostWhispers = 0;
 		/// Saves the realm did not confirm within LoadReport::AnswerLimit.
 		uint64 lostSaves = 0;
+		/// Saves the realm answered with an error.
+		uint64 failedSaves = 0;
+		/// Actions that were due but not possible, for example because the other client was away.
+		uint64 skippedActions = 0;
 
 		LatencyStatistics whisper;
 		LatencyStatistics save;

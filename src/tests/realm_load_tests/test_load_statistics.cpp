@@ -13,6 +13,9 @@ namespace
 		LoadReport report;
 		report.clients = 1000;
 		report.fewestInWorld = 990;
+		report.lostClients = 10;
+		report.withoutGroup = 10;
+		report.duration = 60000;
 		report.scheduleDelay.Add(100);
 		return report;
 	}
@@ -47,6 +50,22 @@ TEST_CASE("A run counts only if realm and tool kept up", "[load_statistics]")
 	SECTION("clients got lost")
 	{
 		report.fewestInWorld = 989;
+	}
+	SECTION("different clients were dropped one after the other and came back")
+	{
+		report.lostClients = 11;
+	}
+	SECTION("groups are missing")
+	{
+		report.withoutGroup = 11;
+	}
+	SECTION("nothing was measured")
+	{
+		report.duration = 0;
+	}
+	SECTION("the realm could not save")
+	{
+		report.failedSaves = 1;
 	}
 	SECTION("whispers got lost")
 	{

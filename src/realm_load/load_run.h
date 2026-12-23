@@ -52,6 +52,9 @@ namespace mmo
 			bool isExpected = false;
 			bool isRelog = false;
 
+			/// The connection was lost during the measurement.
+			bool wasLost = false;
+
 			/// When to connect again, 0 for never.
 			GameTime reconnectAt = 0;
 		};
@@ -112,6 +115,9 @@ namespace mmo
 		uint32 m_nodesReady { 0 };
 		uint32 m_loginsStarted { 0 };
 		uint32 m_inviteRound { 0 };
+
+		/// The first clients are in groups, up to this one.
+		uint32 m_grouped { 0 };
 		uint64 m_nextStamp { 1 };
 		int m_exitCode { 1 };
 	};

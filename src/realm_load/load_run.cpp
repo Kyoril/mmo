@@ -27,6 +27,9 @@ namespace mmo
 
 		constexpr GameTime NodeTimeout = 60 * constants::OneSecond;
 
+		/// run.ps1 reads the processor time of the tool after the measurement, so the tool has to live on for a moment.
+		constexpr GameTime MinFinishTime = 2 * constants::OneSecond;
+
 		SHA1Hash GetNodePasswordHash(const String& name)
 		{
 			const String text = name + ":" + load_identity::NodePassword;
@@ -67,7 +70,7 @@ namespace mmo
 							++m_report.lostSaves;
 						}
 					});
-				node->saveFailed.connect([this]() { ++m_report.failures["the realm could not save a character"]; });
+				node->saveFailed.connect([this]() { ++m_report.failedSaves; });
 				m_nodes.push_back(std::move(node));
 			}
 		}
@@ -252,10 +255,8 @@ namespace mmo
 			return;
 		}
 
-		if (count < grouped)
-		{
-			m_report.failures["clients without the group they should have"] += grouped - count;
-		}
+		m_grouped = grouped;
+		m_report.withoutGroup = grouped - std::min(count, grouped);
 		ILOG(count << " clients are in groups, measuring for " << m_options.seconds << " seconds");
 
 		m_report.fewestInWorld = CountInWorld(now);
@@ -291,6 +292,10 @@ namespace mmo
 				++m_report.actions[static_cast<size_t>(due.action)];
 				m_report.scheduleDelay.Add(started - due.time);
 			}
+			else if (due.client < m_grouped || (due.action != LoadAction::GroupUpdate && due.action != LoadAction::GroupChat))
+			{
+				++m_report.skippedActions;
+			}
 		}
 
 		if (now - m_lastSample >= 100)
@@ -303,7 +308,7 @@ namespace mmo
 	void LoadRun::TickFinish(const GameTime now)
 	{
 		const bool isAnswered = m_whispers.empty() && GetPendingSaves() == 0;
-		if (!isAnswered && now - m_phaseStart <= LoadReport::AnswerLimit)
+		if (now - m_phaseStart <= (isAnswered ? MinFinishTime : LoadReport::AnswerLimit))
 		{
 			return;
 		}
@@ -457,6 +462,10 @@ namespace mmo
 
 		++m_report.failures["client: " + reason];
 		Player& player = m_players[index];
+		if (m_phase == Phase::Measuring && !std::exchange(player.wasLost, true))
+		{
+			++m_report.lostClients;
+		}
 		player.isExpected = false;
 		player.isRelog = false;
 		player.travelsSince = 0;

@@ -276,7 +276,8 @@ folders =
 
 	Write-Host "Playing $Clients clients on $Nodes nodes..."
 	$report = Join-Path $runtime "$Name.json"
-	Remove-Item $report -ErrorAction SilentlyContinue
+	$usageFile = Join-Path $runtime "$Name-usage.json"
+	Remove-Item $report, $usageFile -ErrorAction SilentlyContinue
 	$toolLog = Join-Path $runtime "$Name.log"
 	$tool = Invoke-Tool ($common + @("--clients", $Clients, "--nodes", $Nodes, "--seconds", $Seconds, "--logins-per-second", $LoginsPerSecond, "--report", "`"$report`"") + @($ToolArguments | Where-Object { $_ })) $toolLog
 	$before = $null
@@ -311,10 +312,15 @@ folders =
 			toolCpuPercentOfOneCore      = [math]::Round(($toolAfter.Total - $toolBefore.Total) / $span * 100, 1)
 			machineCores                 = [Environment]::ProcessorCount
 		}
-		$usage | ConvertTo-Json | Set-Content (Join-Path $runtime "$Name-usage.json") -Encoding UTF8
+		$usage | ConvertTo-Json | Set-Content $usageFile -Encoding UTF8
 		$usage | Format-Table -HideTableHeaders | Out-String | Write-Host
 	}
 	Get-Content $report -ErrorAction SilentlyContinue | Write-Host
+	if ($exitCode -eq 0 -and -not $after)
+	{
+		Write-Host "The processor time was not read, so the run does not count"
+		$exitCode = 1
+	}
 	Write-Host "Exit code $exitCode, files in $runtime ($Name.*)"
 }
 finally
