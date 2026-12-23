@@ -40,15 +40,21 @@ TEST_CASE_METHOD(RealDataFixture, "Running stops every class spell with a cast t
 	CHECK(log.failures == 1);
 	CHECK(log.CountGone(HymnOfDawnId) == 0);
 
-	// Channels are always stopped by running. Resurrection is shipped without the flag.
+	// Channels are always stopped by running.
 	for (const auto& spell : project.spells.getTemplates().entry())
 	{
-		if (spell.id() != ResurrectionId && spell.classmask() != 0 && spell.casttime() > 0 && (spell.attributes(0) & spell_attributes::Channeled) == 0)
+		if (spell.classmask() != 0 && spell.casttime() > 0 && (spell.attributes(0) & spell_attributes::Channeled) == 0)
 		{
 			INFO("spell " << spell.id() << " " << spell.name());
 			CHECK((spell.interruptflags() & spell_interrupt_flags::Movement) != 0);
 		}
 	}
+}
+
+TEST_CASE_METHOD(RealDataFixture, "A hit stops a resurrection", "[shipped_spells]")
+{
+	REQUIRE_REAL_DATA();
+	CHECK((Spell(ResurrectionId).interruptflags() & spell_interrupt_flags::Damage) != 0);
 }
 
 TEST_CASE_METHOD(RealDataFixture, "Resting and drinking end when the character stands up or runs", "[shipped_spells]")
