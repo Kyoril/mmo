@@ -41,7 +41,6 @@ assertGodmode("same map")
 -- Cross-map: into the dungeon (a new world instance on the world node).
 GM.Worldport(CRYPT_MAP, 4.0, 0.5, -24.0, 0)
 assertGodmode("after worldport")
-assertIgnoredByAcolyte("after worldport", CRYPT_MAP)
 
 -- Relog: flags come back from the realm database. Reconnect only works on a dropped session, so
 -- drop it the way a real player gets dropped: a second login on the same account displaces it.

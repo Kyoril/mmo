@@ -205,10 +205,8 @@ namespace mmo
 		/// The shortest time between two rounds of queue position updates.
 		static constexpr GameTime PositionUpdateInterval = constants::OneSecond * 3;
 
-		/// How long a move that failed is not tried again.
-		static constexpr GameTime MoveRetryTime = constants::OneSecond * 30;
-
-		/// The same from the MaxMoveFailures-th failure in a row on.
+		/// How long a move is not tried again from the MaxMoveFailures-th failure in a row on; before that it is
+		/// ShardLimits::moveRetryTime.
 		static constexpr GameTime MovePauseTime = constants::OneMinute * 5;
 		static constexpr uint32 MaxMoveFailures = 3;
 

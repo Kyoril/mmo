@@ -29,6 +29,7 @@ namespace
 {
 	constexpr uint32 CasterTemplate = 1;
 	constexpr uint32 VictimTemplate = 2;
+	constexpr uint32 FriendTemplate = 3;
 	constexpr uint32 ShortRange = 1;
 	constexpr uint32 BoltSpell = 1;
 
@@ -60,6 +61,10 @@ namespace
 
 			casterEntry = AddUnitEntry(1, "Caster", CasterTemplate);
 			victimEntry = AddUnitEntry(2, "Victim", VictimTemplate);
+
+			// Another faction, a friend only because the caster's template lists it.
+			AddFactionTemplate(FriendTemplate, 3, 2);
+			project.factionTemplates.getById(CasterTemplate)->add_friends(3);
 
 			auto* range = project.ranges.add(ShortRange);
 			range->set_range(10.0f);
@@ -178,5 +183,52 @@ TEST_CASE_METHOD(CastResultFixture, "A unit casts only until its cast is over", 
 		victim->Relocate(Vector3(30.0f, 0.0f, 0.0f), Radian(0.0f));
 		REQUIRE(caster->CastSpell(targetMap, *bolt, 0, false, 0, true) == spell_cast_result::FailedOutOfRange);
 		CHECK_FALSE(caster->IsCasting());
+	}
+}
+
+TEST_CASE_METHOD(CastResultFixture, "A harmful spell can not be aimed at a friendly unit", "[spell][cast_result]")
+{
+	auto caster = Spawn(*casterEntry, Vector3(0.0f, 0.0f, 0.0f));
+	auto victim = Spawn(*victimEntry, Vector3(5.0f, 0.0f, 0.0f));
+	auto friendly = Spawn(*AddUnitEntry(3, "Friend", FriendTemplate), Vector3(-5.0f, 0.0f, 0.0f));
+
+	auto* effect = bolt->add_effects();
+	effect->set_index(0);
+	effect->set_basepoints(5);
+	effect->set_targeta(spell_effect_targets::TargetAny);
+
+	const auto castAt = [&](const GameCreatureS& target)
+	{
+		SpellTargetMap targetMap;
+		targetMap.SetTargetMap(spell_cast_target_flags::Unit);
+		targetMap.SetUnitTarget(target.GetGuid());
+		caster->ResetCooldowns();
+		return caster->CastSpell(targetMap, *bolt, 0, false, 0, true);
+	};
+
+	SECTION("Direct damage")
+	{
+		effect->set_type(spell_effects::SchoolDamage);
+		CHECK(castAt(*friendly) == spell_cast_result::FailedBadTargets);
+		CHECK(friendly->GetHealth() == friendly->GetMaxHealth());
+		CHECK(castAt(*victim) == spell_cast_result::CastOkay);
+		CHECK(victim->GetHealth() < victim->GetMaxHealth());
+	}
+
+	SECTION("Damage over time")
+	{
+		bolt->set_duration(10000);
+		effect->set_type(spell_effects::ApplyAura);
+		effect->set_aura(aura_type::PeriodicDamage);
+		effect->set_amplitude(1000);
+		CHECK(castAt(*friendly) == spell_cast_result::FailedBadTargets);
+		CHECK_FALSE(friendly->HasAuraSpell(BoltSpell));
+		CHECK(castAt(*victim) == spell_cast_result::CastOkay);
+	}
+
+	SECTION("A heal")
+	{
+		effect->set_type(spell_effects::Heal);
+		CHECK(castAt(*friendly) == spell_cast_result::CastOkay);
 	}
 }

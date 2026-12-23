@@ -6,6 +6,7 @@
 --   mail <money>      sends money to whoever asked last for an invitation
 --   trade             accepts the next trade and offers a silver
 --   fall <height>     falls from that height
+--   die               dies
 --   switch            leaves the closing shard now
 --   quit              leaves the game
 --   <name>            invites that character
@@ -45,6 +46,10 @@ while true do
 			OfferMoney(100)
 		elseif command == "fall" then
 			FallFrom(tonumber(argument))
+		elseif command == "die" then
+			GM.Godmode(false)
+			TargetUnit(Me())
+			GM.DamageTarget(100000)
 		elseif command == "switch" then
 			SwitchWorldNow()
 		elseif command == "quit" then
