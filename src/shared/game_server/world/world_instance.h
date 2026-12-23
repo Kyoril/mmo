@@ -308,6 +308,10 @@ namespace mmo
 		// Not thread safe
 		void RemoveObjectUpdate(GameObjectS& object);
 
+		/// @brief Whether an object is queued for an update, for inspection.
+		/// @details The object is only compared by address, so it may already have left this world.
+		[[nodiscard]] bool IsObjectUpdateQueued(const GameObjectS& object) const;
+
 		void FlushObjectUpdate(uint64 guid);
 
 		UnitFinder& GetUnitFinder() { return *m_unitFinder; }
