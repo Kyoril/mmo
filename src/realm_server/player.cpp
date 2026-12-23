@@ -1007,6 +1007,7 @@ namespace mmo
 
 		// Let the modules clean up data that refers to the character (friend lists, guild membership)
 		m_modules.OnCharacterDeleting(*this, charGuid);
+		m_manager.OnCharacterDeleting(charGuid);
 
 		// Database callback handler
 		std::weak_ptr weakThis{shared_from_this()};
@@ -2738,6 +2739,7 @@ namespace mmo
 
 		m_characterData->isGameMaster = (m_gmLevel > 0);
 
+		m_manager.OnLevelChanged(*this);
 		if (previousLevel != m_characterData->level)
 		{
 			m_modules.OnLevelChanged(*this, previousLevel);
@@ -3137,6 +3139,8 @@ namespace mmo
 		SendWorldNotice();
 		m_isClosingShown = false;
 		SendClosingState();
+
+		m_manager.OnReachedWorld(*this);
 
 		// Modules set up their per-character state (friend list, friend and guild online notification)
 		m_modules.OnEnteredWorld(*this);
@@ -4659,6 +4663,7 @@ namespace mmo
 		}
 
 		m_characterData->level = level;
+		m_manager.OnLevelChanged(*this);
 		m_characterData->position = location;
 		m_characterData->mapId = mapId;
 

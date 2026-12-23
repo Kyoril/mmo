@@ -28,7 +28,19 @@ namespace
 			const Endpoint listener = Endpoint::Service(ServiceId::Channels);
 			bus.Subscribe<CharacterOnline>(listener, [this](const CharacterOnline& event)
 			{
-				events.push_back("online " + event.name + " " + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
+				events.push_back("online " + event.profile.name + (event.profile.level != 1 ? "(" + std::to_string(event.profile.level) + ")" : "") + " " + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
+			});
+			bus.Subscribe<CharacterInWorld>(listener, [this](const CharacterInWorld& event)
+			{
+				events.push_back("world " + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
+			});
+			bus.Subscribe<CharacterLevelChanged>(listener, [this](const CharacterLevelChanged& event)
+			{
+				events.push_back("level " + std::to_string(event.character) + " " + std::to_string(event.level));
+			});
+			bus.Subscribe<CharacterDeleted>(listener, [this](const CharacterDeleted& event)
+			{
+				events.push_back("deleted " + std::to_string(event.character));
 			});
 			bus.Subscribe<CharacterOffline>(listener, [this](const CharacterOffline& event)
 			{
@@ -38,7 +50,13 @@ namespace
 
 		void Enter(const uint64 character, const uint64 session, const String& name, const WorkerId worker = LocalWorker)
 		{
-			bus.Send(Endpoint::Worker(worker), Endpoint::Service(ServiceId::Directory), CharacterEntered{ character, session, name });
+			Tell(CharacterEntered{ character, session, { name, 1, 2, 3 } }, worker);
+		}
+
+		template<class T>
+		void Tell(T message, const WorkerId worker = LocalWorker)
+		{
+			bus.Send(Endpoint::Worker(worker), Endpoint::Service(ServiceId::Directory), std::move(message));
 			Deliver();
 		}
 
@@ -148,6 +166,95 @@ TEST_CASE("Leaving twice is harmless", "[directory]")
 	CHECK(f.Find("Anna") == "10@1");
 }
 
+TEST_CASE("The profile of a character arrives with it", "[directory]")
+{
+	DirectoryFixture f;
+	CharacterProfile profile;
+	f.bus.Subscribe<CharacterOnline>(Endpoint::Service(ServiceId::Channels), [&profile](const CharacterOnline& event) { profile = event.profile; });
+	f.Tell(CharacterEntered{ 10, 1, { "Anna", 7, 300, 400 } });
+
+	CHECK(profile.name == "Anna");
+	CHECK(profile.level == 7);
+	CHECK(profile.raceId == 300);
+	CHECK(profile.classId == 400);
+}
+
+TEST_CASE("Reaching the world is announced once", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Tell(CharacterReachedWorld{ 10, 1 });
+	f.Tell(CharacterReachedWorld{ 10, 1 });
+
+	CHECK(f.events == std::vector<std::string>{ "online Anna 10 1/1", "world 10 1/1" });
+}
+
+TEST_CASE("Only the newest session reaches the world", "[directory]")
+{
+	DirectoryFixture f;
+	f.Tell(CharacterReachedWorld{ 10, 1 });
+	f.Enter(10, 1, "Anna");
+	f.Enter(10, 2, "Anna");
+	f.events.clear();
+
+	f.Tell(CharacterReachedWorld{ 10, 1 });
+	f.Tell(CharacterReachedWorld{ 10, 2 }, OtherWorker);
+	CHECK(f.events.empty());
+
+	// It was in the world all the time, and now it counts again.
+	f.Leave(10, 2);
+	CHECK(f.events == std::vector<std::string>{ "offline 10 1/2", "online Anna 10 1/1", "world 10 1/1" });
+}
+
+TEST_CASE("A new level is announced and kept", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Tell(CharacterLeveled{ 10, 1, 7 });
+	f.Enter(10, 2, "Anna");
+	f.Leave(10, 2);
+
+	CHECK(f.events == std::vector<std::string>{ "online Anna 10 1/1", "level 10 7", "online Anna 10 1/2", "offline 10 1/2", "online Anna(7) 10 1/1" });
+}
+
+TEST_CASE("The level of a session that does not count is not announced", "[directory]")
+{
+	DirectoryFixture f;
+	f.Tell(CharacterLeveled{ 10, 1, 7 });
+	f.Enter(10, 1, "Anna");
+	f.Enter(10, 2, "Anna");
+	f.events.clear();
+	f.Tell(CharacterLeveled{ 10, 1, 7 });
+	f.Tell(CharacterLeveled{ 10, 3, 7 });
+
+	CHECK(f.events.empty());
+}
+
+TEST_CASE("A deleted character is announced", "[directory]")
+{
+	DirectoryFixture f;
+	f.Tell(DeleteCharacter{ 10 });
+	CHECK(f.events == std::vector<std::string>{ "deleted 10" });
+}
+
+TEST_CASE("A session without a character reports nothing", "[directory]")
+{
+	DirectoryFixture f;
+	SessionPresence presence{ f.bus, LocalWorker };
+	const uint64 session = presence.AddSession();
+	presence.ReachWorld(session);
+	presence.SetLevel(session, 5);
+	CHECK(f.queue.empty());
+
+	presence.SetCharacter(session, 10, { "Anna", 4 });
+	presence.ReachWorld(session);
+	presence.SetLevel(session, 4);
+	presence.SetLevel(session, 5);
+	presence.SetLevel(session, 5);
+	f.Deliver();
+	CHECK(f.events == std::vector<std::string>{ "online Anna(4) 10 1/1", "world 10 1/1", "level 10 5" });
+}
+
 TEST_CASE("A session tells the directory only what changes", "[directory]")
 {
 	DirectoryFixture f;
@@ -157,14 +264,14 @@ TEST_CASE("A session tells the directory only what changes", "[directory]")
 	CHECK(first != 0);
 	CHECK(first != second);
 
-	presence.SetCharacter(first, 10, "Anna");
-	presence.SetCharacter(first, 10, "Anna");
+	presence.SetCharacter(first, 10, { "Anna" });
+	presence.SetCharacter(first, 10, { "Anna" });
 	f.Deliver();
 	CHECK(f.events.size() == 1);
 
 	SECTION("Another character replaces the first")
 	{
-		presence.SetCharacter(first, 11, "Alma");
+		presence.SetCharacter(first, 11, { "Alma" });
 		f.Deliver();
 		CHECK(f.Find("Anna").empty());
 		CHECK(f.Find("Alma") == "11@1");

@@ -20,7 +20,8 @@ namespace mmo
 	    size_t playerCapacity,
 		MOTDManager& motdManager,
 		MessageBus& bus)
-		: m_presence(bus, LocalWorker)
+		: m_bus(bus)
+		, m_presence(bus, LocalWorker)
 		, m_playerCapacity(playerCapacity)
 		, m_motdManager(motdManager)
 	{
@@ -57,13 +58,29 @@ namespace mmo
 		if (player.HasCharacterGuid())
 		{
 			m_index.SetCharacter(player, player.GetCharacterGuid(), player.GetCharacterName());
-			m_presence.SetCharacter(player.GetSessionId(), player.GetCharacterGuid(), player.GetCharacterName());
+			m_presence.SetCharacter(player.GetSessionId(), player.GetCharacterGuid(),
+				{ player.GetCharacterName(), static_cast<uint8>(player.GetCharacterLevel()), player.GetCharacterRace(), player.GetCharacterClass() });
 		}
 		else
 		{
 			m_index.ClearCharacter(player);
 			m_presence.ClearCharacter(player.GetSessionId());
 		}
+	}
+
+	void PlayerManager::OnReachedWorld(const Player& player)
+	{
+		m_presence.ReachWorld(player.GetSessionId());
+	}
+
+	void PlayerManager::OnLevelChanged(const Player& player)
+	{
+		m_presence.SetLevel(player.GetSessionId(), static_cast<uint8>(player.GetCharacterLevel()));
+	}
+
+	void PlayerManager::OnCharacterDeleting(const uint64 characterGuid)
+	{
+		m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), DeleteCharacter{ characterGuid });
 	}
 
 	bool PlayerManager::HasPlayerCapacityBeenReached()

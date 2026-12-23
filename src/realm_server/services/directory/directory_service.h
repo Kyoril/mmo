@@ -22,6 +22,8 @@ namespace mmo
 		{
 			WorkerId worker = 0;
 			uint64 session = 0;
+			CharacterProfile profile;
+			bool isInWorld = false;
 		};
 
 		struct Character
@@ -35,8 +37,11 @@ namespace mmo
 	private:
 		void OnEntered(WorkerId worker, const CharacterEntered& message);
 		void OnLeft(WorkerId worker, const CharacterLeft& message);
+		void OnReachedWorld(WorkerId worker, const CharacterReachedWorld& message);
+		void OnLeveled(WorkerId worker, const CharacterLeveled& message);
 		[[nodiscard]] CharacterFound Find(const String& name) const;
 		void PublishOnline(uint64 characterId, const Character& character);
+		[[nodiscard]] static std::vector<Session>::iterator FindSession(Character& character, WorkerId worker, uint64 session);
 
 	private:
 		MessageBus& m_bus;

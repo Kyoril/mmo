@@ -33,6 +33,12 @@ namespace mmo
 		FindCharacter,
 		CharacterFound,
 		DeliverWhisper,
+		CharacterReachedWorld,
+		CharacterInWorld,
+		CharacterLeveled,
+		CharacterLevelChanged,
+		DeleteCharacter,
+		CharacterDeleted,
 
 		EnterChannels = 200,
 		JoinChannel,
