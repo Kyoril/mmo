@@ -56,6 +56,9 @@ namespace mmo
 		/// @copydoc IDatabase::WorldLogin
 		void WorldLogin(uint64 worldId, const std::string& sessionKey, const std::string& ip, const std::string& build) final override;
 
+		/// @copydoc IWorldNodeDatabase::ListWorldNames
+		std::optional<std::vector<String>> ListWorldNames() final override;
+
 		/// @copydoc IDatabase::LoadGuilds
 		std::optional<std::vector<GuildData>> LoadGuilds() final override;
 

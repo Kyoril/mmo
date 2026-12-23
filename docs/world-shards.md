@@ -193,11 +193,13 @@ To go back, empty `NODE_PUBLIC_ADDRESS` and restart the node.
 
 ## Watching and steering
 
+- The admin panel (`mmo-admin`) shows all of this on the page *Shards and nodes* of a realm and can drain, close and retire. It reads
+  `GET /cluster`.
 - `GET /shards` lists shards, players and queues; `POST /shards/drain` stops a shard from attracting players, and
   it closes once it is empty. `POST /shards/close` closes it with its players, `GET /nodes` and `POST /nodes/retire` are for
   whole nodes. All are described in [realm_server_api.md](realm_server_api.md).
-- Game masters use the client commands `shards`, `shardgoto <id>` and `shardclose <id> [seconds]` (the first characters of the id
-  are enough).
+- Game masters use the client commands `shards`, `shardgoto <id>`, `shardclose <id> [seconds]` and `sharddrain <id>` (the first
+  characters of the id are enough), and for nodes `nodes`, `noderetire <name> [seconds]` and `noderetirecancel <name>`.
 - The realm log names the shard and the rule for every placement.
 
 ## Before `SHARDS_MAX_PER_MAP` is raised in production

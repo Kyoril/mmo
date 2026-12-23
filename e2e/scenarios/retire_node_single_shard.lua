@@ -16,7 +16,18 @@ local own, other = NodeNames()
 local port, shard = GetNodePort(), GM.GetShards().own
 
 Assert(Rest("/nodes/retire", "name=Nowhere"):find("UNKNOWN_NODE"), "an unknown node should be refused")
-Assert(Rest("/nodes/retire", "name=" .. own .. "&countdown=8"):find("SUCCESS"), "the node should retire")
+
+local function IsRetiring(name)
+	for _, node in ipairs(GM.GetNodes()) do
+		if node.name == name then
+			return node.retiring
+		end
+	end
+	return nil
+end
+
+GM.RetireNode(own, 8)
+Eventually(function() return IsRetiring(own) end, 10000, "the node retires by the command of a game master")
 Assert(Rest("/nodes/retire", "name=" .. other):find("No other node hosts map"), "the last node should stay")
 Assert(NodeInfo(own).state == "retiring", "the node should be listed as retiring")
 

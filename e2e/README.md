@@ -248,6 +248,8 @@ cancel the realm's scheduled shutdown, needs gm_level 3; wait for the realm's
 ShutdownCountdown announcement and return its seconds, `GM.CancelShutdown` returns whether it
 announced the cancellation — a shutdown that runs out stops the shared test stack, so always
 cancel it within the scenario, and never pass 0 seconds),
+`GM.GetNodes() -> { { name, retiring, players, capacity, shards, dungeons = { { id, map, players } } } }`,
+`GM.RetireNode(name [, seconds])`, `GM.KeepNode(name)` and `GM.DrainShard(id)` (the pool of world nodes, see docs/world-shards.md),
 `GM.CreateGuild(name)` (founds a guild led by the character; it persists, so leave it again
 with `GuildLeave()`, which disbands a guild the character leads),
 `GM.TurnInQuest(questId [, rewardChoice])` (quest must be objective-complete; no

@@ -30,6 +30,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/login_queue.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/dungeon_entrances.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_service.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/cluster_report.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_ownership.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_name.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_order.cpp

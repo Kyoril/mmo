@@ -485,7 +485,7 @@ TEST_CASE("a place is found again after a dungeon", "[shard_closing_service]")
 	f.Put({ 1 }, f.a);
 	f.Put({ 3 }, f.b);
 	REQUIRE_FALSE(f.service->CloseShard(f.a, 10 * Minute));
-	REQUIRE(f.service->PlaceInDungeon(1, Crypt, std::nullopt));
+	REQUIRE(f.service->PlaceInDungeon(1, Crypt, GenerateInstanceId(), std::nullopt));
 	CHECK(f.Held(1).is_nil());
 
 	std::optional<Placement> placement;

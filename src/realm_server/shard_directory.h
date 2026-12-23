@@ -50,6 +50,7 @@ namespace mmo
 		NodeId id = 0;
 		bool isRetiring = false;
 		uint32 playerCapacity = 0;
+		std::vector<MapId> hostedMaps;
 
 		/// Places taken, reservations included.
 		uint32 players = 0;
@@ -60,6 +61,23 @@ namespace mmo
 
 		/// Who is in a dungeon.
 		std::vector<uint64> dungeonPlayers;
+	};
+
+	/// One dungeon instance as the realm knows it.
+	struct DungeonInfo
+	{
+		InstanceId id;
+		MapId mapId = 0;
+		NodeId node = 0;
+		uint32 players = 0;
+	};
+
+	/// The whole pool at one moment.
+	struct ClusterInfo
+	{
+		std::vector<NodeInfo> nodes;
+		std::vector<ShardInfo> shards;
+		std::vector<DungeonInfo> dungeons;
 	};
 
 	/// Knows every world node, every shard and who holds a place where.
@@ -108,7 +126,11 @@ namespace mmo
 		/// Adds a shard with a new random id in state Creating.
 		InstanceId AddShard(MapId mapId, NodeId node, GameTime now);
 
+		/// The node reported a shard or a dungeon instance.
 		void MarkOpen(InstanceId id);
+
+		/// Forgets a dungeon instance. Whoever has a place in it still counts for the node.
+		void RemoveDungeon(InstanceId id);
 
 		/// Stops a shard from attracting players, so that it closes once it is empty.
 		/// @returns false if there is no such shard.
@@ -129,8 +151,10 @@ namespace mmo
 		/// @param isCounted Whether the change counts for the pause of the group rule.
 		void ConfirmArrival(uint64 characterGuid, GameTime now, bool isCounted = true);
 
-		/// Gives a character a place in a dungeon instance, which counts for the node only.
-		void EnterDungeon(uint64 characterGuid, NodeId node, GameTime now);
+		/// Gives a character a place in a dungeon instance, which counts for the node only. The instance is
+		/// remembered until RemoveDungeon, or until its last player leaves if the node has not reported it by then.
+		/// @param isRunning Whether the node has reported the instance already. It does so only once.
+		void EnterDungeon(uint64 characterGuid, NodeId node, MapId mapId, InstanceId instance, GameTime now, bool isRunning = false);
 
 		/// Frees the place of a character. The shard is remembered as its last one.
 		void Leave(uint64 characterGuid, GameTime now);
@@ -175,9 +199,13 @@ namespace mmo
 		/// the last shard of a map, except on a retiring node.
 		[[nodiscard]] std::vector<InstanceId> CollectClosable(GameTime now, const ShardLimits& limits) const;
 
-		[[nodiscard]] std::vector<ShardInfo> List() const;
+		/// Describes the whole pool. Goes through the players of the realm once, whatever the number of
+		/// nodes and shards.
+		[[nodiscard]] ClusterInfo Describe() const;
 
-		[[nodiscard]] std::vector<NodeInfo> ListNodes() const;
+		[[nodiscard]] std::vector<ShardInfo> List() const { return Describe().shards; }
+
+		[[nodiscard]] std::vector<NodeInfo> ListNodes() const { return Describe().nodes; }
 
 		/// Finds a map this node hosts and no other node that is not retiring.
 		[[nodiscard]] std::optional<MapId> FindMapWithoutOtherHost(NodeId node) const;
@@ -210,10 +238,22 @@ namespace mmo
 			GameTime emptySince = 0;
 		};
 
+		struct Dungeon
+		{
+			MapId mapId = 0;
+			NodeId node = 0;
+
+			/// Whether the node has reported the instance.
+			bool isReported = false;
+		};
+
 		struct Place
 		{
 			/// Nil in a dungeon.
 			InstanceId shard;
+
+			/// Nil in a shard.
+			InstanceId dungeon;
 			NodeId node = 0;
 			LocaleIndex locale{};
 		};
@@ -244,11 +284,13 @@ namespace mmo
 
 		[[nodiscard]] uint32 CountNodePlayers(NodeId node, uint64 exceptCharacter) const;
 
-		[[nodiscard]] ShardInfo Describe(const InstanceId& id, const Shard& shard) const;
+		/// Describes a shard without its players.
+		[[nodiscard]] static ShardInfo MakeInfo(const InstanceId& id, const Shard& shard);
 
 	private:
 		std::map<NodeId, Node> m_nodes;
 		std::map<InstanceId, Shard> m_shards;
+		std::map<InstanceId, Dungeon> m_dungeons;
 		std::map<uint64, Place> m_places;
 		std::map<uint64, InstanceId> m_reservations;
 

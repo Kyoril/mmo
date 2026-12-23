@@ -17,6 +17,7 @@
 #include <cerrno>
 #include <charconv>
 #include <cstdlib>
+#include <iomanip>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -754,5 +755,55 @@ namespace mmo
 		}
 
 		m_realmConnector.GmShardClose(shard, hasTime ? seconds : 0);
+	}
+
+	void WorldState::Command_ShardDrain(const std::string &cmd, const std::string &args) const
+	{
+		std::istringstream stream(args);
+		std::string shard;
+		stream >> shard;
+		if (shard.empty() || shard.size() > 36)
+		{
+			ELOG("Usage: sharddrain <id or start of the id, see 'shards'>");
+			return;
+		}
+
+		m_realmConnector.GmShardDrain(shard);
+	}
+
+	void WorldState::Command_Nodes(const std::string &cmd, const std::string &args) const
+	{
+		m_realmConnector.GmNodeList();
+	}
+
+	void WorldState::Command_NodeRetire(const std::string &cmd, const std::string &args) const
+	{
+		std::istringstream stream(args);
+		std::string name;
+		stream >> std::quoted(name);
+
+		uint32 seconds = 0;
+		const bool hasTime = static_cast<bool>(stream >> seconds);
+		if (name.empty() || name.size() > 255 || (!hasTime && !stream.eof()))
+		{
+			ELOG("Usage: noderetire <name, see 'nodes'> [seconds]");
+			return;
+		}
+
+		m_realmConnector.GmNodeRetire(name, hasTime ? seconds : 0);
+	}
+
+	void WorldState::Command_NodeRetireCancel(const std::string &cmd, const std::string &args) const
+	{
+		std::istringstream stream(args);
+		std::string name;
+		stream >> std::quoted(name);
+		if (name.empty() || name.size() > 255)
+		{
+			ELOG("Usage: noderetirecancel <name, see 'nodes'>");
+			return;
+		}
+
+		m_realmConnector.GmNodeRetireCancel(name);
 	}
 }

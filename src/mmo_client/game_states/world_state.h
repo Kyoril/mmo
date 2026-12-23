@@ -611,6 +611,8 @@ namespace mmo
 
 		PacketParseResult OnGmShardListResult(game::IncomingPacket &packet);
 
+		PacketParseResult OnGmNodeListResult(game::IncomingPacket &packet);
+
 		/// @brief Handles the GameTimeInfo packet.
 		/// @param packet The incoming packet.
 		/// @return The packet parse result.
@@ -637,6 +639,15 @@ namespace mmo
 		void Command_ShardGoto(const std::string &cmd, const std::string &args) const;
 
 		void Command_ShardClose(const std::string &cmd, const std::string &args) const;
+
+		void Command_ShardDrain(const std::string &cmd, const std::string &args) const;
+
+		/// Requests the list of world nodes; the answer is printed to the console.
+		void Command_Nodes(const std::string &cmd, const std::string &args) const;
+
+		void Command_NodeRetire(const std::string &cmd, const std::string &args) const;
+
+		void Command_NodeRetireCancel(const std::string &cmd, const std::string &args) const;
 
 #ifdef MMO_WITH_DEV_COMMANDS
 		void Command_CheckLineOfSight(const std::string &cmd, const std::string &args) const;

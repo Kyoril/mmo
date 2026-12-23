@@ -114,6 +114,10 @@ TEST_CASE("GM opcodes of the realm have the level the realm checks", "[client_op
 		{ client_realm_packet::CheatSummon, gm_level::SeniorGm },
 		{ client_realm_packet::GmShardList, gm_level::SeniorGm },
 		{ client_realm_packet::GmShardGoto, gm_level::SeniorGm },
+		{ client_realm_packet::GmShardDrain, gm_level::SeniorGm },
+		{ client_realm_packet::GmNodeList, gm_level::SeniorGm },
+		{ client_realm_packet::GmNodeRetire, gm_level::SeniorGm },
+		{ client_realm_packet::GmNodeRetireCancel, gm_level::SeniorGm },
 		{ client_realm_packet::GmShutdown, gm_level::Operator }
 	};
 	for (const auto& [opCode, level] : expected)
