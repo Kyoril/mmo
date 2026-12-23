@@ -59,7 +59,29 @@ namespace mmo
 		FriendStatus,
 		FriendsKnown,
 
-		GuildChanged = 400
+		GuildChanged = 400,
+		InviteToGuild,
+		AcceptGuildInvitation,
+		DeclineGuildInvitation,
+		RemoveFromGuild,
+		ChangeGuildRank,
+		LeaveGuild,
+		DisbandGuild,
+		SetGuildMotd,
+		SayInGuild,
+		CreateGuild,
+		AskGuildRoster,
+		GuildFound,
+		FindGuild,
+		GuildMembership,
+		GuildWorkers,
+		GuildResult,
+		GuildInvitation,
+		GuildInvitationDeclined,
+		GuildEventOccurred,
+		GuildText,
+		RemovedFromGuild,
+		GuildRoster
 	};
 
 	/// A message: a plain struct that can be written to a packet and read back.

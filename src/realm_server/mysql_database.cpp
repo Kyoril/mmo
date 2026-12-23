@@ -352,7 +352,7 @@ namespace mmo
                     "FROM `guild_members` gm "
                     "JOIN `characters` c ON c.`id` = gm.`guid` "
 					"WHERE gm.`guild_id` = '" + std::to_string(info.id) + "' "
-					"ORDER BY gm.`rank` DESC LIMIT 100");
+					"ORDER BY gm.`rank` DESC");
 				if (memberSelect.Success())
 				{
 					mysql::Row memberRow(memberSelect);
