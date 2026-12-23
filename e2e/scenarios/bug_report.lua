@@ -25,11 +25,21 @@ Assert(WaitUntil(function() return IsSubsystemAvailable("BUG_REPORT") end, 10000
 	"the realm should announce BUG_REPORT as available after entering the world")
 
 -- 1. An item report is accepted and uploaded with the server snapshot.
-ClearLastBugReportResult()
-SubmitBugReport("item", BOAR_MEAT, "0", "Chunk of Boar Meat", COMMENT,
-	'{"version":"e2e","os":"e2e-os","evil":"dropped","logTail":"e2e log line"}')
-Assert(WaitUntil(function() return LastBugReportResult() ~= "" end, 10000, "bug report result"),
-	"the server should answer the bug report")
+local function SubmitItemReport()
+	ClearLastBugReportResult()
+	SubmitBugReport("item", BOAR_MEAT, "0", "Chunk of Boar Meat", COMMENT,
+		'{"version":"e2e","os":"e2e-os","evil":"dropped","logTail":"e2e log line"}')
+	Assert(WaitUntil(function() return LastBugReportResult() ~= "" end, 10000, "bug report result"),
+		"the server should answer the bug report")
+end
+SubmitItemReport()
+if LastBugReportResult() == "RATE_LIMITED" then
+	-- The runner repeats a scenario that lost its connection, with the same character: the report of the
+	-- first attempt still counts for 30 seconds.
+	Log("Rate limited by an earlier attempt, waiting for the limit to pass")
+	Sleep(31000)
+	SubmitItemReport()
+end
 Assert(LastBugReportResult() == "ACCEPTED", "the report should be accepted, got " .. LastBugReportResult())
 
 local document = ""
