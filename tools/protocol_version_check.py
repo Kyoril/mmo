@@ -100,6 +100,7 @@ PROTOCOLS = {
 			"src/shared/game/mail.h",
 			"src/shared/game/trade_skill_data.h",
 			"src/shared/game/pet_packets.h",
+			"src/shared/game/shard_list.h",
 			"src/shared/game/game.h",
 
 			"src/shared/game_protocol/game_protocol.h",

@@ -4,6 +4,7 @@
 
 #include "base/utilities.h"
 #include "proto_data/project.h"
+#include "shared/proto_data/stat_constants.pb.h"
 #include "game_server/world/world_instance.h"
 #include "game_server/ai/creature_ai.h"
 #include "ai/creature_ai_combat_state.h"
@@ -153,6 +154,20 @@ namespace mmo
 		for (const auto& spell : m_entry->creaturespells())
 		{
 			AddSpell(spell.spellid(), false);
+		}
+
+		// Existing stat-based creatures use the editor's elite preset (1.5x) without a rank.
+		const auto rank = entry.rank();
+		const bool elite = rank == proto::StatConstants::ELITE || rank == proto::StatConstants::RARE_ELITE ||
+			rank == proto::StatConstants::BOSS || (rank == proto::StatConstants::NORMAL &&
+				entry.usestatbasedsystem() && entry.elitestatmultiplier() >= 1.5f);
+		if (elite)
+		{
+			AddFlag<uint32>(object_fields::Flags, unit_flags::Elite);
+		}
+		else
+		{
+			RemoveFlag<uint32>(object_fields::Flags, unit_flags::Elite);
 		}
 
 		// Use base npc flags from entry
@@ -583,6 +598,17 @@ namespace mmo
 		GameUnitS::OnDespawn();
 	}
 
+	void GameCreatureS::RaiseDespawnTrigger()
+	{
+		if (m_despawnTriggerRaised)
+		{
+			return;
+		}
+
+		m_despawnTriggerRaised = true;
+		RaiseTrigger(trigger_event::OnDespawn);
+	}
+
 	void GameCreatureS::StartPeriodicTriggers()
 	{
 		StopPeriodicTriggers();
@@ -798,11 +824,13 @@ namespace mmo
 			Set<float>(object_fields::MinDamage, m_entry->minmeleedmg());
 			Set<float>(object_fields::MaxDamage, m_entry->maxmeleedmg());
 
-			// SetEntry sets a legacy creature's max health and mana once. A pet scales them, so it
-			// recomputes them from the entry on every refresh instead of compounding its multipliers.
+			// Auras and pets scale the max health, so every refresh starts from the entry again instead
+			// of compounding their multipliers.
+			Set<uint32>(object_fields::MaxHealth, ApplyMaxHealthModifiers(m_entry->minlevelhealth()));
+
+			// SetEntry sets a legacy creature's max mana once; only a pet scales it.
 			if (m_isPet)
 			{
-				Set<uint32>(object_fields::MaxHealth, m_entry->minlevelhealth());
 				Set<uint32>(object_fields::MaxMana, m_entry->minlevelmana());
 			}
 		}
@@ -811,6 +839,8 @@ namespace mmo
 		{
 			ApplyPetStats();
 		}
+
+		CapHealth();
 	}
 
 	uint32 GameCreatureS::ApplyArmorModifiers(const uint32 baseArmor) const
@@ -902,7 +932,7 @@ namespace mmo
 			return static_cast<uint32>((std::max<int32>(attributeTotals[attribute], 20) - 20) * factor);
 		};
 
-		// Calculate health (base + per level + stamina modifier)
+		// Calculate health (base + attribute sources of the unit class, e.g. Fortitude)
 		uint32 baseHealth = static_cast<uint32>(base.health() * eliteMultiplier);
 		uint32 healthFromStats = 0;
 
@@ -916,9 +946,9 @@ namespace mmo
 		}
 
 		const uint32 finalHealth = baseHealth + healthFromStats;
-		Set<uint32>(object_fields::MaxHealth, finalHealth);
+		Set<uint32>(object_fields::MaxHealth, ApplyMaxHealthModifiers(finalHealth));
 
-		// Calculate mana (base + per level + intellect modifier)
+		// Calculate mana (base + attribute sources of the unit class, e.g. Fervor)
 		uint32 baseMana = static_cast<uint32>(base.mana() * eliteMultiplier);
 		uint32 manaFromStats = 0;
 
@@ -934,7 +964,7 @@ namespace mmo
 		const uint32 finalMana = baseMana + manaFromStats;
 		Set<uint32>(object_fields::MaxMana, finalMana);
 
-		// Calculate armor (base + per level + agility modifier)
+		// Calculate armor (base + per level + attribute sources of the unit class, e.g. Finesse)
 		uint32 baseArmor = static_cast<uint32>((m_entry->basearmor() + m_entry->armorperlevel() * (level - 1)) * eliteMultiplier);
 		uint32 armorFromStats = 0;
 

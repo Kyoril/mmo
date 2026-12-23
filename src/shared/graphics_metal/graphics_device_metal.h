@@ -316,6 +316,15 @@ namespace mmo
 				*this = StageBindings{};
 				MarkAllDirty();
 			}
+
+			/// Drops textures and structured buffers only. Constant buffers and samplers stay bound.
+			void ClearResources()
+			{
+				std::fill(std::begin(textures), std::end(textures), nil);
+				std::fill(std::begin(buffers), std::end(buffers), nullptr);
+				dirtyTextures = 0xFFFFFFFF;
+				dirtyBuffers = 0xFFFFFFFF;
+			}
 		};
 
 		/// A resource a pipeline's shaders use, from the pipeline reflection. Used to bind

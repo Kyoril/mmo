@@ -3,6 +3,7 @@
 #include "scene.h"
 
 #include <algorithm>
+#include <cstring>
 #include <ranges>
 
 #include "camera.h"
@@ -15,6 +16,7 @@
 #include "world_model_instance.h"
 
 #include "light.h"
+#include "base/clock.h"
 #include "base/macros.h"
 #include "base/profiler.h"
 #include "base/task_system.h"
@@ -25,6 +27,8 @@
 
 namespace mmo
 {
+	bool Scene::s_drawMerging = true;
+
 	void SceneQueuedRenderableVisitor::Visit(RenderablePass& rp)
 	{
 	}
@@ -518,6 +522,12 @@ namespace mmo
 		return lights;
 	}
 
+	float Scene::GetFlickerTime()
+	{
+		// Wrapped before the conversion: a float cannot hold an absolute time stamp in milliseconds
+		return static_cast<float>(GetAsyncTimeMs() % 3600000) / 1000.0f;
+	}
+
 	void Scene::GatherVisibleLights(const Camera& camera, uint32 maxLights, std::vector<VisibleLightInfo>& visibleLights)
 	{
 		// Reset statistics
@@ -528,6 +538,7 @@ namespace mmo
 		visibleLights.reserve(m_lights.size());
 
 		const Vector3 cameraPosition = camera.GetDerivedPosition();
+		const float flickerTime = GetFlickerTime();
 
 		// Gather all visible lights
 		for (const auto& [name, light] : m_lights)
@@ -541,7 +552,7 @@ namespace mmo
 			info.light = light.get();
 			info.type = light->GetType();
 			info.color = Vector3(light->GetColor().x, light->GetColor().y, light->GetColor().z);
-			info.intensity = light->GetIntensity();
+			info.intensity = light->GetFlickeredIntensity(flickerTime);
 			info.range = light->GetRange();
 			info.castsShadows = light->IsCastingShadows();
 			info.fogScattering = light->GetFogScattering();
@@ -795,7 +806,108 @@ namespace mmo
 
 	void Scene::RenderObjects(const QueuedRenderableCollection& objects)
 	{
-		objects.AcceptVisitor(m_renderableVisitor);
+		if (objects.GetRenderableCount() == 0)
+		{
+			return;
+		}
+
+		// One scope per collection, not per draw: thousands of scopes per frame cost more than a
+		// millisecond in Debug and distorted the very numbers they were measuring.
+		PROFILE_SCOPE("RenderObjects");
+
+		if (!s_drawMerging)
+		{
+			objects.AcceptVisitor(m_renderableVisitor);
+			return;
+		}
+
+		const std::vector<Renderable*>& renderables = objects.GetRenderables();
+		m_instanceBatcher.Build(renderables);
+		if (!UploadMergedInstances())
+		{
+			objects.AcceptVisitor(m_renderableVisitor);
+			return;
+		}
+
+		for (const InstancedDrawRun& run : m_instanceBatcher.GetRuns())
+		{
+			Renderable& first = *renderables[run.first];
+			if (run.IsInstanced())
+			{
+				RenderMergedObjects(first, run, objects.GetGroupId());
+			}
+			else
+			{
+				RenderSingleObject(first, objects.GetGroupId());
+			}
+		}
+	}
+
+	bool Scene::UploadMergedInstances()
+	{
+		const std::vector<MeshInstanceData>& instances = m_instanceBatcher.GetInstances();
+		if (instances.empty())
+		{
+			return true;
+		}
+
+		if (!m_mergedInstanceBuffer || m_mergedInstanceBuffer->GetVertexCount() < instances.size())
+		{
+			// Grow in powers of two, so a slowly growing scene does not recreate the buffer every frame
+			size_t capacity = 256;
+			while (capacity < instances.size())
+			{
+				capacity *= 2;
+			}
+
+			m_mergedInstanceBuffer = GraphicsDevice::Get().CreateVertexBuffer(capacity, sizeof(MeshInstanceData), BufferUsage::DynamicWriteOnlyDiscardable, nullptr);
+		}
+
+		// Discard renames the buffer, so draws of earlier passes keep reading their own contents
+		void* memory = m_mergedInstanceBuffer ? m_mergedInstanceBuffer->Map(LockOptions::Discard) : nullptr;
+		if (!memory)
+		{
+			return false;
+		}
+
+		std::memcpy(memory, instances.data(), instances.size() * sizeof(MeshInstanceData));
+		m_mergedInstanceBuffer->Unmap();
+		return true;
+	}
+
+	void Scene::RenderMergedObjects(Renderable& first, const InstancedDrawRun& run, const uint32 groupId)
+	{
+		if (m_depthPrepass && m_pixelShaderType == PixelShaderType::ShadowMap && first.IsExcludedFromDepthPrepass())
+		{
+			return;
+		}
+
+		auto& gx = GraphicsDevice::Get();
+
+		RenderOperation& op = m_renderOp;
+		op.Reset(groupId);
+		first.PrepareInstancedRenderOperation(op);
+		if (op.vertexData == nullptr || op.vertexData->vertexCount == 0 || !op.material)
+		{
+			return;
+		}
+
+		op.pixelShaderType = m_pixelShaderType;
+		op.instanceBuffer = m_mergedInstanceBuffer.get();
+		op.instanceStart = run.instanceStart;
+		op.instanceCount = run.instanceCount;
+		op.mirrored = run.mirrored;
+
+		// See RenderSingleObject
+		if (m_pixelShaderType == PixelShaderType::GBuffer)
+		{
+			gx.SetStencilRef(first.GetCastsShadows() ? 0 : kStencilNonShadowCaster);
+		}
+
+		ASSERT(m_psCameraBuffer);
+		op.pixelConstantBuffers.push_back(m_psCameraBuffer.get());
+
+		gx.Render(op);
 	}
 	
 	void Scene::RenderQueueGroupObjects(RenderQueueGroup& group)
@@ -996,8 +1108,6 @@ namespace mmo
 
 	void Scene::RenderSingleObject(Renderable& renderable, uint32 groupId)
 	{
-		PROFILE_SCOPE("RenderSingleObject");
-
 		if (m_depthPrepass && m_pixelShaderType == PixelShaderType::ShadowMap && renderable.IsExcludedFromDepthPrepass())
 		{
 			return;
@@ -1063,7 +1173,18 @@ namespace mmo
 		}
 		op.pixelConstantBuffers.push_back(m_psCameraBuffer.get());
 
+		const bool isFaded = m_pixelShaderType == PixelShaderType::GBuffer && renderable.GetOpacity() < 1.0f;
+		if (isFaded)
+		{
+			gx.SetObjectOpacity(renderable.GetOpacity());
+		}
+
 		gx.Render(op);
+
+		if (isFaded)
+		{
+			gx.SetObjectOpacity(1.0f);
+		}
 		renderable.PostRender(*this, gx, *m_activeCamera);
 	}
 

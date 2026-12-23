@@ -19,6 +19,7 @@ This document provides a comprehensive reference of all Lua functions available 
 - [Character Creation Functions](#character-creation-functions)
 - [Character Selection Functions](#character-selection-functions)
 - [Loot Functions](#loot-functions)
+- [Tutorial Functions](#tutorial-functions)
 - [Utility Functions](#utility-functions)
 - [Global Objects](#global-objects)
 
@@ -106,7 +107,7 @@ This document provides a comprehensive reference of all Lua functions available 
 ### GetNumAttributes
 **Parameters:** None  
 **Returns:** number - The number of attributes defined by the game data  
-**Description:** Attributes (Stamina, Strength, ...) are game data (`attributes.proto`), not code. Iterate them with `GetAttributeInfo(0 .. GetNumAttributes() - 1)`.
+**Description:** Attributes (Might, Finesse, ...) are game data (`attributes.proto`), not code. Iterate them with `GetAttributeInfo(0 .. GetNumAttributes() - 1)`.
 
 ### GetAttributeInfo
 **Parameters:** `index` (number) - 0-based display index (attributes are shown in ascending id order)  
@@ -120,6 +121,11 @@ This document provides a comprehensive reference of all Lua functions available 
 ### GetAttributeLevelUpText
 **Parameters:** `attributeId` (number) - The attribute id  
 **Returns:** string - The localized level up chat line of the attribute with `%d` for the gained amount, "" if none  
+
+### GetAttributeStageInfo
+**Parameters:** `attributeId` (number) - The attribute id, `stage` (number) - The stage, counted from 1  
+**Returns:** number, number - Assigned points needed to reach the stage and the id of the spell it grants to the player's active class (0, 0 if there is no such stage). While the player has no class the threshold is still returned, with spell 0  
+**Description:** The stages an attribute reaches with assigned points (`unit:GetAssignedAttributePoints`). Count up from 1 until the threshold is 0. The spell of stage 1 stays active, every later stage replaces the spell of the stage before. Get the bonus text with `GetSpellDescription(gameData.spells:GetById(spellId))`.
 
 ### GetLevelUpAttributeGain
 **Parameters:** `attributeId` (number) - The attribute id  
@@ -276,6 +282,29 @@ This document provides a comprehensive reference of all Lua functions available 
 **Parameters:** `spell` (Spell) - The spell entry to check  
 **Returns:** boolean - True if the spell is passive, false otherwise  
 **Description:** Checks if the specified spell is passive.
+
+## Tutorial Functions
+
+Registered by `TutorialClient` (`src/mmo_client/systems/tutorial_client.cpp`), used by
+`Interface/GameUI/Tutorial/`. Progress is stored per account on the realm. Without a player in the
+world the queries return `false`, `0` or, for the class, `-1`.
+
+| Function | |
+|---|---|
+| `IsTutorialStateKnown()` | the realm sent the account's progress |
+| `IsTutorialEnabled()` | the state is known and the tutorial is switched on |
+| `IsTutorialIntroQuestRewarded()` | this character finished the quest the guided start is about |
+| `IsTutorialLessonDone(id)` | |
+| `CompleteTutorialLesson(id)`, `SetTutorialEnabled(enabled)`, `ResetTutorial()` | applied at once, then sent to the realm |
+| `GetPlayerPosition()` | `x, y, z` |
+| `IsInQuestArea(questId)` | the player is inside the objective area of the quest |
+| `GetQuestKillProgress(questId)` | counted kills of the quest's first objective |
+| `GetActiveClassId()` | id of the active class |
+| `IsPlayerInCombat()`, `IsPlayerSitting()`, `IsPlayerGliding()`, `IsInInstance()` | |
+| `IsPlayerSpellKnown(spellId)` | |
+
+Events: `TUTORIAL_STATE_CHANGED` after the state arrived, was switched or reset. `QUEST_ACCEPTED` and
+`QUEST_ABANDONED` carry the quest id as second argument, `QUEST_REWARDED` as fourth.
 
 ## Frame UI Classes
 
@@ -1001,6 +1030,7 @@ Several global objects are available for use in Lua scripts:
 - **GetAttackPower()**: Returns the unit's attack power
 - **GetArmor()**: Returns the unit's armor
 - **GetAvailableAttributePoints()**: Returns the number of attribute points available
+- **GetAssignedAttributePoints(attributeId)**: Returns the points the player assigned to the attribute with the active class (0 for units that are no players)
 - **GetArmorReductionFactor()**: Returns the unit's armor reduction factor
 - **GetStat(index)**: Returns the value of the specified stat
 - **GetPosStat(index)**: Returns the positive modifier of the specified stat

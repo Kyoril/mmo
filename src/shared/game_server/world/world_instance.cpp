@@ -310,7 +310,7 @@ namespace mmo
 		return m_staticData->GetWaterMap() != nullptr;
 	}
 
-	WorldInstance::WorldInstance(WorldInstanceManager& manager, Universe& universe, IdGenerator<uint64>& objectIdGenerator, const proto::Project& project, const MapId mapId, std::unique_ptr<VisibilityGrid> visibilityGrid, std::unique_ptr<UnitFinder> unitFinder, ITriggerHandler& triggerHandler, const ConditionMgr& conditionMgr)
+	WorldInstance::WorldInstance(WorldInstanceManager& manager, Universe& universe, IdGenerator<uint64>& objectIdGenerator, const proto::Project& project, const MapId mapId, std::unique_ptr<VisibilityGrid> visibilityGrid, std::unique_ptr<UnitFinder> unitFinder, ITriggerHandler& triggerHandler, const ConditionMgr& conditionMgr, const InstanceId id)
 		: m_universe(universe)
 		, m_objectIdGenerator(objectIdGenerator)
 		, m_manager(manager)
@@ -322,8 +322,7 @@ namespace mmo
 		, m_triggerHandler(triggerHandler)
 		, m_conditionMgr(conditionMgr) // Initialize with default time (midnight) and normal speed
 	{
-		uuids::uuid_system_generator generator;
-		m_id = generator();
+		m_id = id.is_nil() ? uuids::uuid_system_generator{}() : id;
 
 		m_mapEntry = m_project.maps.getById(m_mapId);
 		if (!m_mapEntry)
@@ -351,6 +350,8 @@ namespace mmo
 
 		// Updrafts are area triggers with an updraft strength; the glide validation reads them.
 		m_updrafts = BuildUpdraftVolumes(m_project.areaTriggers.getTemplates(), m_mapId);
+
+		m_hazards.Build(m_project.areaTriggers.getTemplates(), m_mapId);
 
 		m_mapData = std::make_unique<NavMapData>(m_manager.GetMapStaticData().Acquire(m_mapEntry->directory()));
 
@@ -425,16 +426,17 @@ namespace mmo
 		const CrashContextScope crashContext("world instance update: map %u, instance %s",
 			static_cast<uint32>(m_mapId), m_id.to_string().c_str());
 
+		// Update game time. A full hour raises triggers which may add objects to this instance (day and
+		// night routines activate spawners), so this has to happen before the instance counts as updating.
+		m_gameTime.Update(update.GetTimestamp());
+		CheckHourOfDay();
+
 		m_updating = true;
 
 		if (m_mapData)
 		{
 			m_mapData->Update();
 		}
-
-		// Update game time
-		m_gameTime.Update(update.GetTimestamp());
-		CheckHourOfDay();
 
 		// Check if we need to broadcast game time (every 5 minutes of real time)
 		constexpr GameTime TimeUpdateInterval = 5 * constants::OneMinute; // Every 5 minutes
@@ -480,6 +482,53 @@ namespace mmo
 		// After the object pass: zone ticks cast spells, and those must not run while objects
 		// are being updated.
 		UpdateSpellZones(update.GetTimestamp());
+		UpdateHazards(update.GetTimestamp());
+	}
+
+	void WorldInstance::UpdateHazards(const GameTime now)
+	{
+		if (m_hazards.IsEmpty() || m_countedPlayers.empty() || now < m_nextHazardCheck)
+		{
+			return;
+		}
+
+		m_nextHazardCheck = now + HazardField::CheckInterval;
+
+		// Collect first: a cast can kill or move a player, which must not disturb the loop.
+		// Invisible game masters are observers and never burn.
+		std::vector<std::pair<uint64, uint32>> casts;
+		for (const Hazard& hazard : m_hazards.GetHazards())
+		{
+			const Vector3& center = hazard.volume.center;
+			m_unitFinder->FindUnits(Circle(center.x, center.z, hazard.reach), [this, &hazard, &casts, now](GameUnitS& unit)
+			{
+				if (unit.IsPlayer() && unit.IsAlive() && !unit.IsGmInvisible() &&
+					IsInsideVolume(hazard.volume, unit.GetPosition()) &&
+					m_hazards.Touch(unit.GetGuid(), hazard, now))
+				{
+					casts.emplace_back(unit.GetGuid(), hazard.spellId);
+				}
+
+				return true;
+			});
+		}
+
+		m_hazards.ForgetExpired(now);
+
+		for (const auto& [guid, spellId] : casts)
+		{
+			GameUnitS* player = FindByGuid<GameUnitS>(guid);
+			const proto::SpellEntry* spell = m_project.spells.getById(spellId);
+			if (!player || !spell)
+			{
+				continue;
+			}
+
+			SpellTargetMap targetMap;
+			targetMap.SetTargetMap(spell_cast_target_flags::Unit);
+			targetMap.SetUnitTarget(guid);
+			player->CastSpell(targetMap, *spell, 0, true);
+		}
 	}
 
 	uint32 WorldInstance::CreateSpellZone(const GameUnitS& caster, const uint32 spellId, const uint32 triggerSpellId, const Vector3& position, const float radius, const GameTime duration, const GameTime tickInterval)
@@ -495,6 +544,7 @@ namespace mmo
 		zone.expiresAt = now + duration;
 		zone.tickInterval = tickInterval;
 		zone.nextTickAt = now + tickInterval;
+		zone.castMods = caster.GetCastSpellMods();
 		zone.id = m_spellZones.Add(zone);
 
 		std::vector<char> buffer;
@@ -575,7 +625,7 @@ namespace mmo
 			SpellTargetMap targetMap;
 			targetMap.SetTargetMap(spell_cast_target_flags::Unit);
 			targetMap.SetUnitTarget(targetGuid);
-			caster->CastSpell(targetMap, *triggerSpell, 0, true);
+			caster->CastSpell(targetMap, *triggerSpell, 0, true, 0, false, { zone.castMods, true });
 		}
 	}
 
@@ -722,9 +772,46 @@ namespace mmo
 	}
 }
 
+	void WorldInstance::Resume()
+	{
+		m_hasEnded = false;
+	}
+
+	void WorldInstance::End()
+	{
+		m_hasEnded = true;
+
+		// Handing out an item may change the objects of the instance.
+		std::vector<std::shared_ptr<LootInstance>> rolling;
+		for (const auto& [guid, object] : m_objectsByGuid)
+		{
+			if (const std::shared_ptr<LootInstance>& loot = object->GetLoot(); loot && loot->HasActiveRolls())
+			{
+				rolling.push_back(loot);
+			}
+		}
+		for (const std::shared_ptr<LootInstance>& loot : rolling)
+		{
+			loot->ExpireRolls();
+		}
+	}
+
 	void WorldInstance::RemoveGameObject(GameObjectS& remove)
 	{
 		ASSERT(!m_updating);
+
+		// Raised while the creature is still fully in the world, so that trigger actions work as usual.
+		const auto keepAlive = remove.weak_from_this().lock();
+		if (keepAlive && remove.GetTypeId() == ObjectTypeId::Unit && m_objectsByGuid.contains(remove.GetGuid()))
+		{
+			static_cast<GameCreatureS&>(remove).RaiseDespawnTrigger();
+
+			// One of the actions may have removed the creature already
+			if (!m_objectsByGuid.contains(remove.GetGuid()))
+			{
+				return;
+			}
+		}
 
 		if (const auto removedUnit = dynamic_cast<GameUnitS*>(&remove))
 		{
@@ -745,16 +832,6 @@ namespace mmo
 		const uint64 removedGuid = remove.GetGuid();
 		const bool isPlayer = remove.GetTypeId() == ObjectTypeId::Player;
 		m_objectsByGuid.erase(it);
-
-		// Clear update
-		if (m_queuedObjectUpdates.contains(strong.get()))
-		{
-			m_queuedObjectUpdates.erase(strong.get());
-		}
-		if (m_objectUpdates.contains(strong.get()))
-		{
-			m_objectUpdates.erase(strong.get());
-		}
 
 		// No need for visibility updates for item objects
 		if (!remove.IsItem() && !remove.IsContainer())
@@ -815,6 +892,12 @@ namespace mmo
 			}
 		}
 
+		// Only now: OnDespawn drops the auras while the object still points at this world, and each of
+		// them queues an update for its owner. Afterwards the object has no world to queue itself in,
+		// so no raw pointer outlives it.
+		m_objectUpdates.erase(strong.get());
+		m_queuedObjectUpdates.erase(strong.get());
+
 		if (remove.destroy)
 		{
 			remove.destroy(remove);
@@ -822,6 +905,8 @@ namespace mmo
 
 		if (isPlayer)
 		{
+			m_hazards.Forget(removedGuid);
+
 			if (m_countedPlayers.erase(removedGuid) == 0)
 			{
 				return;
@@ -898,6 +983,12 @@ namespace mmo
 		}
 	}
 
+	bool WorldInstance::IsObjectUpdateQueued(const GameObjectS& object) const
+	{
+		auto* key = const_cast<GameObjectS*>(&object);
+		return m_objectUpdates.contains(key) || m_queuedObjectUpdates.contains(key);
+	}
+
 	void WorldInstance::FlushObjectUpdate(const uint64 guid)
 	{
 		if (auto* object = FindObjectByGuid(guid))
@@ -915,6 +1006,38 @@ namespace mmo
 		}
 
 		return it->second;
+	}
+
+	uint32 WorldInstance::CountPlayersNear(const Vector3& position)
+	{
+		if (m_playerCount < respawn_pace::MinCrowd)
+		{
+			return 0;
+		}
+
+		constexpr GameTime snapshotLifetime = 2 * constants::OneSecond;
+		const GameTime now = GetAsyncTimeMs();
+		if (now >= m_playerDensityExpires)
+		{
+			m_playerDensityExpires = now + snapshotLifetime;
+			m_playerDensity.Clear();
+			for (const uint64 guid : m_countedPlayers)
+			{
+				const GameObjectS* object = FindObjectByGuid(guid);
+				if (!object || !object->IsUnit())
+				{
+					continue;
+				}
+
+				const GameUnitS& player = object->AsUnit();
+				if (player.IsAlive() && !player.IsGmInvisible())
+				{
+					m_playerDensity.Add(player.GetPosition());
+				}
+			}
+		}
+
+		return m_playerDensity.CountNear(position, respawn_pace::MaxCrowd);
 	}
 
 	CreatureSpawner* WorldInstance::FindCreatureSpawner(const String& name)

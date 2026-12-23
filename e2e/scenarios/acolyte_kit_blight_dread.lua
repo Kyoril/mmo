@@ -124,13 +124,18 @@ local function Remove(units)
 	end
 end
 
---- Waits for the next tick of spellId's DoT on target and returns the damage the server logged for
---- it (PeriodicAuraLog). Not read off the health bar: the creature's regeneration rides along with
---- the same health update and shrinks the drop by a varying amount.
+--- Waits for the next normal tick of spellId's DoT on target and returns the damage the server logged
+--- for it (PeriodicAuraLog). Critical ticks are skipped: they would not compare. Not read off the
+--- health bar: the creature's regeneration rides along with the same health update and shrinks the
+--- drop by a varying amount.
 local function NextTick(target, spellId)
-	local ticks = PeriodicTickCount(target, spellId)
-	Assert(WaitUntil(function() return PeriodicTickCount(target, spellId) > ticks end, 6000, "dot ticks"),
-		"the DoT " .. spellId .. " should tick on the target")
+	local ticks, crits
+	repeat
+		ticks = PeriodicTickCount(target, spellId)
+		crits = GetPeriodicCrits(target, spellId)
+		Assert(WaitUntil(function() return PeriodicTickCount(target, spellId) > ticks end, 6000, "dot ticks"),
+			"the DoT " .. spellId .. " should tick on the target")
+	until GetPeriodicCrits(target, spellId) == crits
 	return LastPeriodicAmount(target, spellId)
 end
 
@@ -343,6 +348,9 @@ HealSelf()
 local mage = SpawnAt(BANDIT_MAGE, 0, 0)
 -- Stand off, so the mage casts at range rather than meleeing.
 GM.Worldport(0, GetPosX(me) + 15, GetPosY(me), GetPosZ(me), 0)
+-- At this level the mage does not notice the acolyte from here. Open the fight, rather than rely on
+-- a villager to do it: a bandit may have killed the villager while the plague took long to spread.
+Afflict(CURSE_OF_FRAILTY, mage)
 Assert(WaitUntil(function()
 	if GetHealth(me) < GetMaxHealth(me) * 0.5 then
 		HealSelf()

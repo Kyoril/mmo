@@ -182,6 +182,21 @@ namespace mmo
 		/// @copydoc Renderable::GetMaterial
 		[[nodiscard]] MaterialPtr GetMaterial() const override;
 
+		/// @copydoc Renderable::GetInstancingGeometry
+		/// @remark Only authored chunks (trees), which place the same few meshes in every cell. Ground
+		///         cover has one large instance list per cell already.
+		[[nodiscard]] const void* GetInstancingGeometry() const override;
+
+		/// @copydoc Renderable::AppendInstances
+		void AppendInstances(std::vector<MeshInstanceData>& instances) const override;
+
+		/// @copydoc Renderable::PrepareInstancedRenderOperation
+		void PrepareInstancedRenderOperation(RenderOperation& operation) override;
+
+	private:
+		/// @brief Uploads the instances that survived culling, if this pass's draw still needs them.
+		void UploadCulledInstances();
+
 	private:
 		Foliage* m_parent;
 		FoliageLayerPtr m_layer;
@@ -210,8 +225,12 @@ namespace mmo
 		/// @brief Camera of the pass currently building its render queue (see SetCurrentCamera).
 		Camera* m_cullCamera = nullptr;
 
-		/// @brief Whether the next draw uses m_culledInstanceBuffer instead of m_instanceBuffer.
+		/// @brief Whether the next draw uses only the instances in m_visibleScratch.
 		bool m_drawCulled = false;
+
+		/// @brief Whether m_culledInstanceBuffer still has to receive the instances of m_visibleScratch.
+		///        Uploading waits for the draw: a chunk merged into an instanced run never needs it.
+		bool m_culledUploadPending = false;
 
 		/// @brief Instance count of the next draw.
 		uint32 m_drawInstanceCount = 0;

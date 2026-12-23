@@ -168,7 +168,15 @@ namespace mmo
 		uint64 guid = 0;
 		if (tokens.empty())
 		{
-			guid = m_playerController->GetControlledUnit()->Get<uint64>(object_fields::TargetUnit);
+			// There is no controlled unit while a map change is loading.
+			const auto unit = m_playerController->GetControlledUnit();
+			if (!unit)
+			{
+				ELOG("No player character available");
+				return;
+			}
+
+			guid = unit->Get<uint64>(object_fields::TargetUnit);
 		}
 		else
 		{
@@ -190,7 +198,15 @@ namespace mmo
 
 	void WorldState::Command_FaceMe(const std::string &cmd, const std::string &args) const
 	{
-		const uint64 guid = m_playerController->GetControlledUnit()->Get<uint64>(object_fields::TargetUnit);
+		// There is no controlled unit while a map change is loading.
+		const auto unit = m_playerController->GetControlledUnit();
+		if (!unit)
+		{
+			ELOG("No player character available");
+			return;
+		}
+
+		const uint64 guid = unit->Get<uint64>(object_fields::TargetUnit);
 		if (guid == 0)
 		{
 			ELOG("No target selected!");
@@ -202,7 +218,15 @@ namespace mmo
 
 	void WorldState::Command_FollowMe(const std::string &cmd, const std::string &args) const
 	{
-		const uint64 guid = m_playerController->GetControlledUnit()->Get<uint64>(object_fields::TargetUnit);
+		// There is no controlled unit while a map change is loading.
+		const auto unit = m_playerController->GetControlledUnit();
+		if (!unit)
+		{
+			ELOG("No player character available");
+			return;
+		}
+
+		const uint64 guid = unit->Get<uint64>(object_fields::TargetUnit);
 		if (guid == 0)
 		{
 			ELOG("No target selected!");
@@ -302,8 +326,16 @@ namespace mmo
 			return;
 		}
 
-		Vector3 position = m_playerController->GetControlledUnit()->GetPosition();
-		Radian facing = m_playerController->GetControlledUnit()->GetFacing();
+		// There is no controlled unit while a map change is loading.
+		const auto unit = m_playerController->GetControlledUnit();
+		if (!unit)
+		{
+			ELOG("No player character available");
+			return;
+		}
+
+		Vector3 position = unit->GetPosition();
+		Radian facing = unit->GetFacing();
 
 		uint32 mapId = 0;
 		if (!ParseUInt(tokens[0], mapId))
@@ -684,5 +716,43 @@ namespace mmo
 
 		m_realmConnector.GmShutdown(game::gm_shutdown_action::Start, delaySeconds);
 		ILOG("Requested a realm shutdown in " << FormatShutdownTime(delaySeconds).time);
+	}
+
+	void WorldState::Command_Shards(const std::string &cmd, const std::string &args) const
+	{
+		m_realmConnector.GmShardList();
+	}
+
+	void WorldState::Command_ShardGoto(const std::string &cmd, const std::string &args) const
+	{
+		std::istringstream stream(args);
+		std::string shard;
+		stream >> shard;
+
+		// No id is longer than its text form of 36 characters.
+		if (shard.empty() || shard.size() > 36)
+		{
+			ELOG("Usage: shardgoto <id or start of the id, see 'shards'>");
+			return;
+		}
+
+		m_realmConnector.GmShardGoto(shard);
+	}
+
+	void WorldState::Command_ShardClose(const std::string &cmd, const std::string &args) const
+	{
+		std::istringstream stream(args);
+		std::string shard;
+		stream >> shard;
+
+		uint32 seconds = 0;
+		const bool hasTime = static_cast<bool>(stream >> seconds);
+		if (shard.empty() || shard.size() > 36 || (!hasTime && !stream.eof()))
+		{
+			ELOG("Usage: shardclose <id or start of the id, see 'shards'> [seconds]");
+			return;
+		}
+
+		m_realmConnector.GmShardClose(shard, hasTime ? seconds : 0);
 	}
 }

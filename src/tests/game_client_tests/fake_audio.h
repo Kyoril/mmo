@@ -150,6 +150,24 @@ namespace mmo
 			}
 		}
 
+		/// @brief A fade requested from the mixer.
+		struct Fade
+		{
+			ChannelIndex channel;
+			float from;
+			float to;
+			float seconds;
+			bool stopWhenDone;
+		};
+
+		/// Fades requested by FadeChannel, in order.
+		std::vector<Fade> fades;
+
+		void FadeChannel(const ChannelIndex channel, const float from, const float to, const float seconds, const bool stopWhenDone) override
+		{
+			fades.push_back({ channel, from, to, seconds, stopWhenDone });
+		}
+
 		void StopAllSounds() override
 		{
 		}

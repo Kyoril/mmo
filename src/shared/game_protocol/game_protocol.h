@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000030;
+		constexpr uint32 ProtocolVersion = 0x00000038;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -592,6 +592,57 @@ namespace mmo
 				/// Stacks up and sorts the items in the sender's backpack and bags. Proxied to the world
 				/// node. Requests closer together than half a second are dropped. No payload.
 				SortInventory,
+
+				/// GAME MASTER (gm_level::SeniorGm). Requests the shards of the realm. Handled by the
+				/// realm; available in every build. No payload.
+				GmShardList,
+
+				/// GAME MASTER (gm_level::SeniorGm). Moves the sender into another shard of its map,
+				/// at its current position. Handled by the realm; available in every build.
+				/// Payload: uint8-length string with the shard id or a unique start of it.
+				GmShardGoto,
+
+				/// The player no longer wants to wait for a place in the world (see LoginQueueStatus).
+				/// Handled by the realm. No payload.
+				LeaveLoginQueue,
+
+				/// Sent on both connections while the player is logged in, so that neither looks dead. Empty.
+				KeepAlive,
+
+				/// Tells the realm that the connection to the world node is gone or was never possible.
+				/// Payload: uint64 ticketId of the EnterNode it belongs to.
+				NodeConnectionLost,
+
+				/// Sent to a world node only: proves that the client may play the character of the ticket.
+				/// Payload: uint64 ticketId, NodeNonce clientNonce, NodeKey proof (see node_ticket.h).
+				NodeProof,
+
+				/// Asks the realm whether a name is free for a new character. Answered by CharacterNameChecked,
+				/// except when a newer question of the same client overtakes it.
+				/// Payload: container<uint8> name (UTF-8).
+				CheckCharacterName,
+
+				/// The account has learned a tutorial lesson. Payload: uint16 lessonId (1 to MaxTutorialLessonId).
+				TutorialLessonCompleted,
+
+				/// Switches the tutorial hints of the account on or off. Payload: uint8 enabled.
+				TutorialSetEnabled,
+
+				/// Forgets every completed lesson of the account and switches its hints on. Empty.
+				TutorialReset,
+
+				/// First packet to the new world node after a change of the shard: where the character got
+				/// to and how it moves. Payload: MovementInfo.
+				ShardArrival,
+
+				/// The player does not want to wait until its shard closes (see WorldClosing). Handled by
+				/// the realm. Empty.
+				SwitchWorldNow,
+
+				/// GAME MASTER (gm_level::SeniorGm). Closes a shard, its players move to others. Handled by
+				/// the realm; available in every build. Payload: uint8-length string with the shard id or a
+				/// unique start of it, uint32 seconds until it closes.
+				GmShardClose,
 
 				/// Counter constant
 				Count_,
@@ -1059,6 +1110,59 @@ namespace mmo
 				/// Sent to the client when the server ends its gliding (e.g. out of vigor). Payload: uint64 guid.
 				ForceStopGlide,
 
+				/// Tells the player why it is not in the world of its group. Sent once per entered world.
+				/// Payload: uint8 (world_notice).
+				WorldNotice,
+
+				/// Answer to GmShardList. Payload: see game/shard_list.h.
+				GmShardListResult,
+
+				/// Answer to EnterWorld if the world is full, and sent again when the position changes.
+				/// The character is not in the world; the client may enter with any character meanwhile,
+				/// which gives up the position of this one. Payload: uint32 position, starting at 1.
+				LoginQueueStatus,
+
+				/// A place is held for the waiting character. The client answers with EnterWorld for the
+				/// same character. No payload.
+				LoginQueueReady,
+
+				/// Names the way to the world node the character is on. Payload: EnterNodeData.
+				EnterNode,
+
+				/// First packet of a world node to a client that connects to it. Payload: NodeNonce.
+				NodeChallenge,
+
+				/// The world node's proof. Everything after it is encrypted. Payload: NodeKey.
+				NodeProof,
+
+				/// The world node is about to close the connection on purpose. The realm says how it goes on. Empty.
+				NodeFarewell,
+
+				/// Answer to CheckCharacterName. Payload: container<uint8> name (as asked), uint8 (character_name_result).
+				CharacterNameChecked,
+
+				/// What the account has learned from the tutorial, once per login. Payload: game::TutorialState.
+				TutorialState,
+
+				/// Names a world node the character may go to soon. The client connects and waits there while
+				/// it plays on. Replaces an earlier one. Payload: EnterNodeData, always direct.
+				PrepareNode,
+
+				/// The character will not go there after all. Payload: uint64 ticketId of the PrepareNode.
+				CancelNode,
+
+				/// Last packet of the old world node: from now on the node the client waits at has the
+				/// character. Payload: uint64 ticketId of the PrepareNode.
+				SwitchNode,
+
+				/// The new world node has sent everything the character sees after a change of the shard. Empty.
+				ShardArrived,
+
+				/// The shard of the character closes soon. Sent again whenever something changes and after
+				/// every arrival in such a shard. Payload: uint8 (world_closing_notice), uint32 seconds left,
+				/// uint8-length string with the name of the group member (GroupSwitches only).
+				WorldClosing,
+
 				/// Counter constant
 				Count_,
 			};
@@ -1081,6 +1185,21 @@ namespace mmo
 				NotGroupLeader = 3,
 				/// The character is not bound to any dungeon instance.
 				NothingToReset = 4,
+			};
+		}
+
+		/// What a WorldNotice packet says.
+		namespace world_notice
+		{
+			enum Type : uint8
+			{
+				/// The world of the group has no room. The player follows as soon as it has.
+				GroupWorldFull = 0,
+
+				/// The player changed worlds too often to follow its group now.
+				GroupMovePaused = 1,
+
+				Count_
 			};
 		}
 
@@ -1166,6 +1285,9 @@ namespace mmo
 				NoWorldServer,
 				NoCharacter,
 				RaceOrClassDisabled,
+
+				/// The connection to the world node broke while the character was in the world.
+				ConnectionLost,
 			};
 		};
 
@@ -1226,6 +1348,22 @@ namespace mmo
 		}
 
 		typedef char_create_result::Type CharCreateResult;
+
+		/// Enumerates the possible answers to a CheckCharacterName packet.
+		namespace character_name_result
+		{
+			enum Type : uint8
+			{
+				/// A character with that name can be created right now. The name is not reserved.
+				Available = 0,
+
+				/// The name belongs to another character.
+				InUse = 1,
+
+				/// The name breaks the naming rules.
+				Invalid = 2
+			};
+		}
 
 		namespace transfer_abort_reason
 		{

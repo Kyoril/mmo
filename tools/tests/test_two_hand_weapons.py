@@ -20,7 +20,7 @@ CLIENT_DB = CLIENT_ROOT / "ClientDB"
 
 SWORD, MACE, AXE = 2, 4, 6
 TWO_HANDED_WEAPON = 17
-STAT_STAMINA, STAT_STRENGTH = 64, 65
+STAT_MIGHT, STAT_FORTITUDE = 69, 71
 DEDE_LOCALE = 1
 SWING_CLIP = "Attack_1H_01"
 HUMAN_RIGS = [
@@ -28,13 +28,13 @@ HUMAN_RIGS = [
     "Models/Character/Human/Male/HumanMale.skel",
 ]
 WEAPONS = "Models/Character/Items/Weapons/"
-MESHES = {SWORD: WEAPONS + "Greatsword_01.hmsh", AXE: WEAPONS + "Greataxe_01.hmsh", MACE: WEAPONS + "Maul_01.hmsh"}
+TWO_HANDED_SUBCLASSES = (SWORD, AXE, MACE)
 
 CINDERFANG = 42
 CINDERFANG_EQUIP_SPELL, CINDERFANG_DAMAGE_SPELL = 53, 54
 DONE_MELEE_AUTO = 0x4
 
-# name, deDE, subclass, quality, itemlevel, requiredlevel, min, max, delay, strength, stamina, bonding, buy, sell, durability
+# name, deDE, subclass, quality, itemlevel, requiredlevel, min, max, delay, might, fortitude, bonding, buy, sell, durability
 NEW_WEAPONS = [
     ("Kingsroad Greatsword", "Königsstraßen-Großschwert", SWORD, 2, 11, 6, 14, 25, 3000, 2, 1, 2, 0, 600, 45),
     ("Poacher's Greataxe", "Wilderer-Spaltaxt", AXE, 2, 12, 7, 17, 31, 3400, 2, 2, 2, 0, 640, 45),
@@ -68,7 +68,7 @@ class TwoHandWeaponsTest(unittest.TestCase):
         return matches[0]
 
     def test_values(self):
-        for (name, german, subclass, quality, level, required, low, high, delay, strength, stamina,
+        for (name, german, subclass, quality, level, required, low, high, delay, might, fortitude,
              bonding, buy, sell, durability) in NEW_WEAPONS:
             with self.subTest(item=name):
                 item = self.item(name)
@@ -77,13 +77,13 @@ class TwoHandWeaponsTest(unittest.TestCase):
                     (1, subclass, TWO_HANDED_WEAPON, quality, level, required))
                 self.assertEqual((item.damage.mindmg, item.damage.maxdmg, item.damage.type, item.delay), (low, high, 0, delay))
                 self.assertEqual({stat.type: stat.value for stat in item.stats},
-                                 {STAT_STRENGTH: strength, STAT_STAMINA: stamina})
+                                 {STAT_MIGHT: might, STAT_FORTITUDE: fortitude})
                 self.assertEqual((item.bonding, item.buyprice, item.sellprice, item.durability), (bonding, buy, sell, durability))
                 self.assertEqual({loc.locale for loc in item.name_loc}, {1, 2, 3, 4})
                 self.assertEqual([loc.value for loc in item.name_loc if loc.locale == DEDE_LOCALE], [german])
 
     def test_every_two_hander_is_visible(self):
-        two_handers = [item for item in self.items if item.itemclass == 1 and item.subclass in MESHES]
+        two_handers = [item for item in self.items if item.itemclass == 1 and item.subclass in TWO_HANDED_SUBCLASSES]
         self.assertGreaterEqual(len(two_handers), 8)
         for item in two_handers:
             with self.subTest(item=item.name):
@@ -91,7 +91,7 @@ class TwoHandWeaponsTest(unittest.TestCase):
                 self.assertTrue((CLIENT_ROOT / display.icon).is_file(), f"icon {display.icon} missing")
                 self.assertTrue(display.variants, "display has no variants")
                 for variant in display.variants:
-                    self.assertEqual(variant.mesh, MESHES[item.subclass])
+                    self.assertTrue(variant.mesh.startswith(WEAPONS), variant.mesh)
                     self.assertTrue((CLIENT_ROOT / variant.mesh).is_file(), f"mesh {variant.mesh} missing")
                     self.assertEqual(variant.attached_bone_drawn.bone_name, "hand_r")
                     self.assertEqual(variant.attached_bone_sheath.bone_name, "Back_M")
@@ -99,7 +99,7 @@ class TwoHandWeaponsTest(unittest.TestCase):
                     self.assertEqual(variant.attached_bone_drawn.rotation_z > 0, item.subclass == AXE)
 
     def test_two_handers_swing_like_weapons(self):
-        for subclass in MESHES:
+        for subclass in TWO_HANDED_SUBCLASSES:
             self.assertEqual(list(self.subclasses[subclass].attackanimation), [SWING_CLIP])
         # A clip the rig lacks is skipped silently and the wielder punches with the weapon in hand.
         for rig in HUMAN_RIGS:

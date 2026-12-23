@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "ocean_pass.h"
+#include "ocean_settings.h"
 #include "ocean_shore_distance.h"
 
 #include "math/vector3.h"
@@ -43,11 +43,14 @@ namespace mmo
 
 		/// @brief Updates the ocean for this frame. Hands ocean water to the pass (terrain stops
 		///        meshing it) only while the pass is supported; otherwise the terrain keeps drawing it.
-		/// @param ocean The renderer's ocean pass.
+		/// @tparam TOceanPass OceanPass. A template only so the feed can be tested without a graphics device.
+		/// @param ocean The renderer's ocean pass. It may be a different one than last frame (a ui
+		///        reload recreates the renderer); a pass without a mask gets one right away.
 		/// @param terrain The terrain, or nullptr when no world is loaded (the ocean is switched off).
 		/// @param cameraPosition The camera's world position.
 		/// @param settings Ocean settings for this frame (from the Ocean water profile).
-		void Update(OceanPass& ocean, TTerrain* terrain, const Vector3& cameraPosition, const OceanSettings& settings)
+		template<typename TOceanPass>
+		void Update(TOceanPass& ocean, TTerrain* terrain, const Vector3& cameraPosition, const OceanSettings& settings)
 		{
 			OceanSurfaceState state = ocean.GetSurfaceState();
 			if (!terrain || !ocean.IsSupported())
@@ -76,7 +79,8 @@ namespace mmo
 
 			const float texelSize = m_maskTexelSize;
 			const float windowSize = texelSize * static_cast<float>(MaskTexelsPerSide);
-			const bool moved = !m_hasWindow
+			const bool needsWindow = !m_hasWindow
+				|| !ocean.HasMask()
 				|| std::abs(cameraPosition.x - m_windowCentreX) > windowSize * RecentreFraction
 				|| std::abs(cameraPosition.z - m_windowCentreZ) > windowSize * RecentreFraction;
 
@@ -84,7 +88,7 @@ namespace mmo
 			const auto now = std::chrono::steady_clock::now();
 			const bool terrainChanged = revision != m_revision && now - m_lastRebuild >= MinRebuildInterval;
 
-			if (moved || terrainChanged)
+			if (needsWindow || terrainChanged)
 			{
 				float originX = 0.0f;
 				float originZ = 0.0f;

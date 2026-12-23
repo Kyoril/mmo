@@ -2,6 +2,7 @@
 #include "player_group.h"
 
 #include "database.h"
+#include "shard_service.h"
 #include "world.h"
 #include "log/log_exception.h"
 
@@ -10,11 +11,12 @@ namespace mmo
 	// Implementation. Will store all available player group instances by their id.
 	std::map<uint64, std::shared_ptr<PlayerGroup>> PlayerGroup::ms_groupsById;
 
-	PlayerGroup::PlayerGroup(const uint64 id, PlayerManager& playerManager, AsyncGroupDatabase database, TimerQueue& timers)
+	PlayerGroup::PlayerGroup(const uint64 id, PlayerManager& playerManager, AsyncGroupDatabase database, TimerQueue& timers, ShardService& shardService)
 		: m_id(id)
 		, m_playerManager(playerManager)
 		, m_database(std::move(database))
 		, m_timers(timers)
+		, m_shardService(shardService)
 		, m_leaderGUID(0)
 		, m_type(group_type::Normal)
 		, m_lootMethod(loot_method::GroupLoot)
@@ -152,6 +154,8 @@ namespace mmo
 
 		auto handler = [](bool success) {};
 		m_database.asyncRequestKeyed(m_id, std::move(handler), &IGroupDatabase::SetGroupLeader, m_id, m_leaderGUID);
+
+		GatherMembers();
 	}
 
 	PartyResult PlayerGroup::AddMember(const uint64 memberGuid, const String& memberName)
@@ -216,6 +220,8 @@ namespace mmo
 		auto handler = [](bool success) {};
 		m_database.asyncRequestKeyed(m_id, std::move(handler), &IGroupDatabase::AddGroupMember, m_id, memberGuid);
 
+		GatherMembers();
+
 		return party_result::Ok;
 	}
 
@@ -253,7 +259,7 @@ namespace mmo
 			{
 				if (const auto player = m_playerManager.GetPlayerByCharacterGuid(guid))
 				{
-					if (const auto node = player->GetWorld())
+					if (const auto node = player->GetOwningWorld())
 					{
 						node->NotifyPlayerGroupChanged(guid, 0);
 					}
@@ -273,6 +279,7 @@ namespace mmo
 				}
 
 				m_members.erase(it);
+				m_shardService.OnLeftGroup(guid);
 
 				if (m_leaderGUID == guid && !m_members.empty())
 				{
@@ -395,13 +402,15 @@ namespace mmo
 				});
 		}
 
+		m_shardService.ForgetGroup(m_id);
+
 		const auto memberList = m_members;
 		for (auto& it : memberList)
 		{
 			const auto player = m_playerManager.GetPlayerByCharacterGuid(it.first);
 			if (player)
 			{
-				auto node = player->GetWorld();
+				auto node = player->GetOwningWorld();
 				if (node)
 				{
 					node->NotifyPlayerGroupChanged(it.first, 0);
@@ -570,6 +579,20 @@ namespace mmo
 		}
 
 		loaded(*this);
+		GatherMembers();
+	}
+
+	void PlayerGroup::GatherMembers()
+	{
+		ASSERT(m_leaderGUID != 0);
+
+		std::vector<uint64> members;
+		members.reserve(m_members.size());
+		for (const auto& [guid, member] : m_members)
+		{
+			members.push_back(guid);
+		}
+		m_shardService.ReconcileGroup(m_id, m_leaderGUID, members);
 	}
 
 	void PlayerGroup::OnLeaderDisconnectedCallback()

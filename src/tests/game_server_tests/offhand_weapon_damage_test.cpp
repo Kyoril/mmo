@@ -41,11 +41,13 @@ namespace
 
 		OffhandDamageFixture()
 		{
-			// Deterministic: no weapon crit roll.
+			// Deterministic: no weapon crit roll, neither the base chance nor the 0.5 % of the test class's Agility.
 			project.combatSettings.set_spell_weapon_default_crit_chance(0.0f);
 
 			attacker = test::MakeUnit(project, timers);
 			victim = test::MakeUnit(project, timers);
+			project.classes.getById(1)->clear_meleecritsources();
+			REQUIRE(attacker->GetMeleeCritChanceFromAttributes() == 0.0f);
 			attacker->Set<uint64>(object_fields::Guid, 0x4001);
 			victim->Set<uint64>(object_fields::Guid, 0x4002);
 			victim->Set<uint32>(object_fields::MaxHealth, VictimHealth);
@@ -158,4 +160,44 @@ TEST_CASE_METHOD(OffhandDamageFixture, "A broken off hand weapon counts as not e
 
 	Apply(MakeEffect(0));
 	CHECK(DamageTaken() == MainhandDamage);
+}
+
+TEST_CASE_METHOD(OffhandDamageFixture, "A technique cuts its damage off once, after all percentages", "[weapon_damage_rounding]")
+{
+	uint32 expected = 17;
+	SECTION("Without a percentage")
+	{
+	}
+
+	SECTION("With 3 % more damage")
+	{
+		attacker->UpdateTotalPctPoints(unit_mods::Damage, 3.0f, true);
+		expected = 18;
+	}
+
+	// The roll is drawn from [min, max + 1): this one always gives 17.5
+	attacker->Set<float>(object_fields::MinDamage, 17.5f);
+	attacker->Set<float>(object_fields::MaxDamage, 16.5f);
+	Apply(MakeEffect(0));
+	CHECK(DamageTaken() == expected);
+}
+
+TEST_CASE_METHOD(OffhandDamageFixture, "A small percentage raises the average damage of a technique with a weak weapon", "[weapon_damage_rounding]")
+{
+	attacker->UpdateTotalPctPoints(unit_mods::Damage, 3.0f, true);
+	attacker->Set<float>(object_fields::MinDamage, 17.0f);
+	attacker->Set<float>(object_fields::MaxDamage, 17.0f);
+
+	constexpr uint32 Hits = 2000;
+	victim->Set<uint32>(object_fields::MaxHealth, 100000);
+	victim->Set<uint32>(object_fields::Health, 100000);
+	for (uint32 i = 0; i < Hits; ++i)
+	{
+		Apply(MakeEffect(0));
+	}
+
+	// 17.51 to 18.54 before the cut: 17 or 18, on average 17.52
+	const uint32 total = 100000 - victim->Get<uint32>(object_fields::Health);
+	CHECK(total > Hits * 17 + Hits / 3);
+	CHECK(total < Hits * 17 + Hits * 2 / 3);
 }

@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / ".agents/skills/mmo-npc-designer/scripts"))
 EDITOR = ROOT / "data/editor/data"
 
 LINEN = 68
-SCARCE, COMMON = 32, 67
+SCARCE, COMMON = 32, 70
 CLOTH = {SCARCE, COMMON}
 MAX_LEVEL = 10
 

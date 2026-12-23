@@ -2,6 +2,8 @@
 
 #include "chat_bubble_frame.h"
 
+#include "chat_bubble_layout.h"
+
 #include "frame_ui/frame_mgr.h"
 #include "frame_ui/property.h"
 #include "game_client/game_unit_c.h"
@@ -24,9 +26,6 @@ namespace mmo
 		// defined in ChatBubble.xml (left + right and top + bottom respectively).
 		constexpr float BubbleHorizontalPadding = 48.0f;
 		constexpr float BubbleVerticalPadding = 28.0f;
-		constexpr float BubbleScreenMargin = 10.0f;
-		// Vertical room reserved below the bubble body for the tail so its tip points at the speaker.
-		constexpr float BubbleTailHeight = 20.0f;
 		constexpr float BubbleWorldOffset = 0.2f;
 		constexpr float BubbleFadeDuration = 0.75f;
 
@@ -140,7 +139,7 @@ namespace mmo
 		SetSize(width, height);
 	}
 
-	void ChatBubbleFrame::Animate(const float elapsed)
+	void ChatBubbleFrame::Animate(const float elapsed, const std::optional<float> labelTop)
 	{
 		m_lifetime += elapsed;
 		if (IsExpired())
@@ -195,9 +194,9 @@ namespace mmo
 		const float logicalHeight = static_cast<float>(viewportHeight) / uiScale.y;
 		Point position(
 			normalizedX * logicalWidth - GetWidth() * 0.5f,
-			normalizedY * logicalHeight - GetHeight() - BubbleScreenMargin - BubbleTailHeight);
-		position.x = std::clamp(position.x, BubbleScreenMargin, std::max(BubbleScreenMargin, logicalWidth - GetWidth() - BubbleScreenMargin));
-		position.y = std::clamp(position.y, BubbleScreenMargin, std::max(BubbleScreenMargin, logicalHeight - GetHeight() - BubbleScreenMargin));
+			GetChatBubbleTop(normalizedY * logicalHeight, GetHeight(), labelTop));
+		position.x = std::clamp(position.x, ChatBubbleMargin, std::max(ChatBubbleMargin, logicalWidth - GetWidth() - ChatBubbleMargin));
+		position.y = std::clamp(position.y, ChatBubbleMargin, std::max(ChatBubbleMargin, logicalHeight - GetHeight() - ChatBubbleMargin));
 		SetPosition(position);
 
 		// Re-layout the bubble subtree (including the anchored tail) for the new position.

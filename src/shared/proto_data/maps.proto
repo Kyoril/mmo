@@ -66,6 +66,10 @@ message UnitSpawnEntry {
 	// rolls one of these entries by weight instead of using unitentry. unitentry stays required:
 	// it is the fallback and the editor preview, by convention the first list entry.
 	repeated UnitSpawnWeightedEntry unitentries = 19;
+
+	// Whether many players around the spawn point shorten respawndelay and let the next creature
+	// spawn before the corpse of the last one is gone. Has no effect in dungeons and raids.
+	optional bool dynamic_respawn = 20 [default = true];
 }
 
 message ObjectSpawnEntry {

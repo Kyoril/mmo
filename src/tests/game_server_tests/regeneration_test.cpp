@@ -2,6 +2,7 @@
 
 #include "test_unit_factory.h"
 
+#include "base/clock.h"
 #include "game/object_type_id.h"
 #include "asio/io_service.hpp"
 
@@ -135,4 +136,33 @@ TEST_CASE("A stopped unit regenerates nothing, and nothing is owed once it start
 	unit->SettleRegeneration(unit->GetRegenSettledAt() + 10000);
 	CHECK(unit->Get<int32>(object_fields::Mana) == 0);
 	CHECK_FALSE(unit->IsRegenerationMoving());
+}
+
+TEST_CASE("Health regeneration pauses while power keeps flowing", "[regeneration]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+	proto::Project project;
+	auto unit = MakeRegeneratingUnit(project, timers);
+	unit->Set<uint32>(object_fields::Health, 50);
+	unit->Set<int32>(object_fields::Mana, 0);
+	unit->PauseHealthRegeneration(GetAsyncTimeMs() + 3000);
+
+	// The owning client extrapolates with the replicated rate
+	CHECK(unit->Get<float>(object_fields::HealthRegen) == Approx(0.0f));
+
+	// A shorter pause does not cut the running one
+	unit->PauseHealthRegeneration(GetAsyncTimeMs() + 10);
+
+	const uint32 health = unit->Get<uint32>(object_fields::Health);
+	const GameTime start = unit->GetRegenSettledAt();
+	unit->SettleRegeneration(start + 2500);
+	CHECK(unit->Get<uint32>(object_fields::Health) == health);
+	CHECK(unit->Get<int32>(object_fields::Mana) >= 25);
+
+	// The pause ends inside this interval: about two seconds at 5 per second count
+	unit->SettleRegeneration(start + 5000);
+	const uint32 regenerated = unit->Get<uint32>(object_fields::Health) - health;
+	CHECK(regenerated >= 9);
+	CHECK(regenerated <= 11);
 }

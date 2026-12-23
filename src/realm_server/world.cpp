@@ -50,6 +50,7 @@ namespace mmo
 		, m_project(project)
 		, m_timeOfDayManager(timeOfDayManager)
 		, m_petModule(petModule)
+		, m_nodeId(worldManager.GenerateNodeId())
 	{
 		m_connection->setListener(*this);
 
@@ -63,6 +64,15 @@ namespace mmo
 
 	void World::Destroy()
 	{
+		// The manager holds the last reference in most cases and drops it below.
+		const std::shared_ptr<World> keepAlive = shared_from_this();
+
+		// Whoever returns to one of its dungeons gets a new instance with an id of its own.
+		for (const InstanceId& instanceId : m_hostedInstanceIds)
+		{
+			m_playerManager.OnInstanceDestroyed(instanceId);
+		}
+
 		destroyed(*this);
 
 		m_connection->resetListener();
@@ -73,6 +83,14 @@ namespace mmo
 		m_connection->close();
 
 		m_manager.WorldDisconnected(*this);
+		m_manager.GetCharacterOwnership().ReleaseNode(m_nodeId);
+
+		// Characters on their way to this node would wait on the loading screen forever. Last, so a
+		// retry cannot pick this node again.
+		if (const size_t failed = m_joinCallbacks.FailAll(); failed > 0)
+		{
+			WLOG("World node " << m_worldName << " was lost while " << failed << " characters were joining it");
+		}
 	}
 
 	void World::connectionLost()
@@ -358,12 +376,20 @@ namespace mmo
 						// Store the calculated session key value internally for later use, also store it in the 
 						// database maybe.
 						strongThis->m_sessionKey = K;
+						strongThis->m_manager.DisconnectOlderConnections(*strongThis);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PropagateMapList, *strongThis, &World::OnPropagateMapList);
+						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterPrepared, *strongThis, &World::OnPlayerCharacterPrepared);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterJoined, *strongThis, &World::OnPlayerCharacterJoined);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterJoinFailed, *strongThis, &World::OnPlayerCharacterJoinFailed);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterLeft, *strongThis, &World::OnPlayerCharacterLeft);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::InstanceCreated, *strongThis, &World::OnInstanceCreated);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::InstanceDestroyed, *strongThis, &World::OnInstanceDestroyed);
+						strongThis->RegisterPacketHandler(auth::world_realm_packet::ShardCreateFailed, *strongThis, &World::OnShardCreateFailed);
+						strongThis->RegisterPacketHandler(auth::world_realm_packet::ShardMoveReady, *strongThis, &World::OnShardMoveReady);
+						strongThis->RegisterPacketHandler(auth::world_realm_packet::ShardMoveRefused, *strongThis, &World::OnShardMoveRefused);
+						strongThis->RegisterPacketHandler(auth::world_realm_packet::ReservationStatus, *strongThis, &World::OnReservationStatus);
+						strongThis->RegisterPacketHandler(auth::world_realm_packet::HandOverGivenUp, *strongThis, &World::OnHandOverGivenUp);
+						strongThis->RegisterPacketHandler(auth::world_realm_packet::CharacterTransit, *strongThis, &World::OnCharacterTransit);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::ProxyPacket, *strongThis, &World::OnProxyPacket);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::CharacterData, *strongThis, &World::OnCharacterData);
 						strongThis->RegisterPacketHandler(auth::world_realm_packet::QuestData, *strongThis, &World::OnQuestData);
@@ -462,9 +488,9 @@ namespace mmo
 		});
 	}
 
-	void World::ConsumeOnCharacterJoinedCallback(const uint64 characterGuid, const bool success, const InstanceId instanceId)
+	void World::AnswerJoin(const uint64 characterGuid, const JoinAnswer answer, const InstanceId& instanceId)
 	{
-		if (!m_joinCallbacks.Consume(characterGuid, instanceId, success))
+		if (!m_joinCallbacks.Answer(characterGuid, instanceId, answer))
 		{
 			// Expected when the client asked again while a slow instance creation was still
 			// running: the node answers both requests, only one of them is still waiting.
@@ -474,10 +500,14 @@ namespace mmo
 
 	PacketParseResult World::OnPropagateMapList(auth::IncomingPacket& packet)
 	{
-		std::scoped_lock lock{ m_hostedMapIdMutex };
+		std::unique_lock lock{ m_hostedMapIdMutex };
 		
 		m_hostedMapIds.clear();
-		if (!(packet >> io::read_container<uint16>(m_hostedMapIds)))
+		if (!(packet
+			>> io::read_container<uint16>(m_hostedMapIds)
+			>> io::read<uint32>(m_playerCapacity)
+			>> io::read_container<uint8>(m_publicAddress)
+			>> io::read<uint16>(m_publicPort)))
 		{
 			return PacketParseResult::Disconnect;
 		}
@@ -495,16 +525,53 @@ namespace mmo
 			}
 			
 		}
-		
+		lock.unlock();
+
+		if (IsDirect())
+		{
+			ILOG("Players connect to world node " << m_worldName << " at " << m_publicAddress << ":" << m_publicPort);
+		}
+		else
+		{
+			ILOG("Players reach world node " << m_worldName << " through the realm");
+		}
+
+		hostingChanged(*this);
 		return PacketParseResult::Pass;
 	}
 
-	void World::Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale, JoinWorldCallback callback)
+	void World::Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale,
+		const uint8 gmLevel, const std::optional<Ticket>& ticket, const bool landsSafely, JoinWorldCallback callback)
 	{
+		SendJoin(characterData, accountFeatures, locale, gmLevel, std::move(callback), [&ticket, landsSafely](io::Writer& writer)
+		{
+			writer << io::write<uint8>(landsSafely);
+			writer << io::write<uint8>(ticket ? auth::join_mode::Ticket : auth::join_mode::Proxied);
+			if (ticket)
+			{
+				writer << io::write<uint64>(ticket->id) << io::write_range(ticket->key);
+			}
+		});
+	}
+
+	void World::Adopt(const CharacterData& characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale,
+		const uint8 gmLevel, const uint64 ticketId, const CharacterTransit& transit, JoinWorldCallback callback)
+	{
+		SendJoin(characterData, accountFeatures, locale, gmLevel, std::move(callback), [ticketId, &transit](io::Writer& writer)
+		{
+			writer << io::write<uint8>(false) << io::write<uint8>(auth::join_mode::Adopt) << io::write<uint64>(ticketId) << transit;
+		});
+	}
+
+	void World::SendJoin(const CharacterData& characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale,
+		const uint8 gmLevel, JoinWorldCallback callback, const std::function<void(io::Writer&)>& writeMode)
+	{
+		m_manager.GetCharacterOwnership().Acquire(characterData.characterId, m_nodeId);
+
 		// A request still waiting for this character is replaced, see JoinCallbackRegistry.
 		m_joinCallbacks.Register(characterData.characterId, std::move(callback));
 
-		GetConnection().sendSinglePacket([characterData, accountFeatures, locale](auth::OutgoingPacket& outPacket)
+		GetConnection().sendSinglePacket([&](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::realm_world_packet::PlayerCharacterJoin);
 			outPacket << characterData;
@@ -524,8 +591,93 @@ namespace mmo
 			// Append the client locale so the world can serve localized gossip / quest-giver text.
 			outPacket << io::write<uint32>(static_cast<uint32>(locale));
 
+			outPacket << io::write<uint8>(gmLevel);
+			writeMode(outPacket);
 			outPacket.Finish();
 		});
+	}
+
+	void World::ReserveCharacter(const uint64 characterGuid, const InstanceId& instanceId, const uint8 gmLevel, const Ticket& ticket) const
+	{
+		GetConnection().sendSinglePacket([&](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::ReserveCharacter);
+			outPacket << io::write<uint64>(characterGuid) << instanceId << io::write<uint8>(gmLevel)
+				<< io::write<uint64>(ticket.id) << io::write_range(ticket.key);
+			outPacket.Finish();
+		});
+	}
+
+	void World::CancelReservation(const uint64 characterGuid, const uint64 ticketId) const
+	{
+		GetConnection().sendSinglePacket([characterGuid, ticketId](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::CancelReservation);
+			outPacket << io::write<uint64>(characterGuid) << io::write<uint64>(ticketId);
+			outPacket.Finish();
+		});
+	}
+
+	void World::OrderHandOver(const uint64 characterGuid, const uint64 ticketId, const uint32 validForMs) const
+	{
+		m_manager.GetOrderJournal().Begin(characterGuid);
+		GetConnection().sendSinglePacket([characterGuid, ticketId, validForMs](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::HandOverCharacter);
+			outPacket << io::write<uint64>(characterGuid) << io::write<uint64>(ticketId) << io::write<uint32>(validForMs);
+			outPacket.Finish();
+		});
+	}
+
+	void World::SendCharacterOrder(const uint64 characterGuid, const uint16 opCode, const std::function<void(io::Writer&)>& write) const
+	{
+		ASSERT(auth::IsCharacterOrder(opCode));
+
+		CharacterOrderJournal::Order order;
+		order.opCode = opCode;
+		io::VectorSink sink(order.payload);
+		io::Writer writer(sink);
+		writer << io::write<uint64>(characterGuid);
+		write(writer);
+
+		ReplayOrders({ order });
+		m_manager.GetOrderJournal().Record(characterGuid, opCode, std::move(order.payload));
+	}
+
+	void World::ReplayOrders(const std::vector<CharacterOrderJournal::Order>& orders) const
+	{
+		for (const CharacterOrderJournal::Order& order : orders)
+		{
+			GetConnection().sendSinglePacket([&order](auth::OutgoingPacket& outPacket)
+			{
+				outPacket.Start(static_cast<uint8>(order.opCode));
+				outPacket << io::write_range(order.payload);
+				outPacket.Finish();
+			});
+		}
+	}
+
+	void World::SendGmFlags(const ObjectGuid characterGuid, const uint8 flags) const
+	{
+		SendCharacterOrder(characterGuid, auth::realm_world_packet::SetGmFlags, [flags](io::Writer& writer)
+		{
+			writer << io::write<uint8>(flags);
+		});
+	}
+
+	void World::ExpectInstance(const InstanceId& instanceId)
+	{
+		if (!IsHostingInstanceId(instanceId))
+		{
+			std::scoped_lock lock{ m_hostedInstanceIdMutex };
+			m_expectedInstanceIds.insert(instanceId);
+		}
+	}
+
+	void World::ForgetExpectedInstance(const InstanceId& instanceId)
+	{
+		std::scoped_lock lock{ m_hostedInstanceIdMutex };
+		m_expectedInstanceIds.erase(instanceId);
 	}
 
 	void World::Leave(ObjectGuid characterGuid, auth::WorldLeftReason reason)
@@ -572,16 +724,38 @@ namespace mmo
 	auto World::IsHostingInstanceId(const InstanceId instanceId) -> bool
 	{
 		std::scoped_lock lock{ m_hostedInstanceIdMutex };
-		return std::find(m_hostedInstanceIds.begin(), m_hostedInstanceIds.end(), instanceId) != m_hostedInstanceIds.end();
+		return m_expectedInstanceIds.contains(instanceId) ||
+			std::find(m_hostedInstanceIds.begin(), m_hostedInstanceIds.end(), instanceId) != m_hostedInstanceIds.end();
 	}
 
-	void World::RequestMapInstanceCreation(MapId mapId)
+	void World::RequestShard(const InstanceId& instanceId, const MapId mapId) const
 	{
-		// TODO: Implement this method. This should notify the connected world node that it should
-		// create an instance for a given map id for us and notify us as soon as this has happened.
-		// Instance creation might fail, in which case we also want to be notified about failure and
-		// the reason of failure!
+		GetConnection().sendSinglePacket([&instanceId, mapId](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::CreateShard);
+			outPacket << instanceId << io::write<uint32>(mapId);
+			outPacket.Finish();
+		});
+	}
 
+	void World::RequestShardMove(const uint64 characterGuid, const InstanceId& target, const auth::ShardMoveMode mode) const
+	{
+		GetConnection().sendSinglePacket([characterGuid, &target, mode](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::MoveToShard);
+			outPacket << io::write<uint64>(characterGuid) << target << io::write<uint8>(mode);
+			outPacket.Finish();
+		});
+	}
+
+	void World::CancelShardMove(const uint64 characterGuid) const
+	{
+		GetConnection().sendSinglePacket([characterGuid](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::CancelMoveToShard);
+			outPacket << io::write<uint64>(characterGuid);
+			outPacket.Finish();
+		});
 	}
 
 	void World::LocalChatMessage(const uint64 playerGuid, const ChatType chatType, const std::string& message) const
@@ -611,69 +785,80 @@ namespace mmo
 
 	void World::SendTeleportRequest(uint64 characterId, uint32 mapId, const Vector3& position, const Radian& facing, const InstanceId& instanceId)
 	{
-		GetConnection().sendSinglePacket([characterId, mapId, &position, &facing, instanceId](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::realm_world_packet::TeleportRequest);
-				outPacket
-					<< io::write<uint64>(characterId)
-					<< io::write<uint32>(mapId)
-					<< io::write<float>(position.x)
-					<< io::write<float>(position.y)
-					<< io::write<float>(position.z)
-					<< io::write<float>(facing.GetValueRadians())
-					<< instanceId;
-				outPacket.Finish();
-			});
+		SendCharacterOrder(characterId, auth::realm_world_packet::TeleportRequest, [mapId, &position, &facing, &instanceId](io::Writer& writer)
+		{
+			writer
+				<< io::write<uint32>(mapId)
+				<< io::write<float>(position.x)
+				<< io::write<float>(position.y)
+				<< io::write<float>(position.z)
+				<< io::write<float>(facing.GetValueRadians())
+				<< instanceId;
+		});
 	}
 
 	void World::NotifyPlayerGroupChanged(uint64 characterId, uint64 groupId, uint8 lootMethod, uint8 lootThreshold)
 	{
-		GetConnection().sendSinglePacket([characterId, groupId, lootMethod, lootThreshold](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::realm_world_packet::PlayerGroupChanged);
-				outPacket
-					<< io::write<uint64>(characterId)
-					<< io::write<uint64>(groupId)
-					<< io::write<uint8>(lootMethod)
-					<< io::write<uint8>(lootThreshold);
-				outPacket.Finish();
-			});
+		SendCharacterOrder(characterId, auth::realm_world_packet::PlayerGroupChanged, [groupId, lootMethod, lootThreshold](io::Writer& writer)
+		{
+			writer
+				<< io::write<uint64>(groupId)
+				<< io::write<uint8>(lootMethod)
+				<< io::write<uint8>(lootThreshold);
+		});
 	}
 
 	void World::NotifyPlayerGuildChanged(uint64 characterId, uint64 guildId)
 	{
-		GetConnection().sendSinglePacket([characterId, guildId](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::realm_world_packet::PlayerGuildChanged);
-				outPacket
-					<< io::write<uint64>(characterId)
-					<< io::write<uint64>(guildId);
-				outPacket.Finish();
-			});
+		SendCharacterOrder(characterId, auth::realm_world_packet::PlayerGuildChanged, [guildId](io::Writer& writer)
+		{
+			writer << io::write<uint64>(guildId);
+		});
 	}
 
 	void World::NotifyPlayerGroupLootMethodChanged(const uint64 characterId, const uint8 lootMethod, const uint64 lootMasterGuid, const uint8 lootThreshold)
 	{
-		GetConnection().sendSinglePacket([characterId, lootMethod, lootMasterGuid, lootThreshold](auth::OutgoingPacket& outPacket)
+		SendCharacterOrder(characterId, auth::realm_world_packet::PlayerGroupLootMethodChanged, [lootMethod, lootMasterGuid, lootThreshold](io::Writer& writer)
+		{
+			writer
+				<< io::write<uint8>(lootMethod)
+				<< io::write<uint64>(lootMasterGuid)
+				<< io::write<uint8>(lootThreshold);
+		});
+	}
+
+	void World::EndShard(const InstanceId& instanceId, const bool hasEnded) const
+	{
+		GetConnection().sendSinglePacket([instanceId, hasEnded](auth::OutgoingPacket& outPacket)
 			{
-				outPacket.Start(auth::realm_world_packet::PlayerGroupLootMethodChanged);
-				outPacket
-					<< io::write<uint64>(characterId)
-					<< io::write<uint8>(lootMethod)
-					<< io::write<uint64>(lootMasterGuid)
-					<< io::write<uint8>(lootThreshold);
+				outPacket.Start(auth::realm_world_packet::EndShard);
+				outPacket << instanceId << io::write<uint8>(hasEnded);
 				outPacket.Finish();
 			});
 	}
 
-	void World::RequestInstanceReset(const InstanceId& instanceId) const
+	void World::RequestInstanceReset(const InstanceId& instanceId, const bool isForced) const
 	{
-		GetConnection().sendSinglePacket([instanceId](auth::OutgoingPacket& outPacket)
+		GetConnection().sendSinglePacket([instanceId, isForced](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::realm_world_packet::ResetInstance);
-				outPacket << instanceId;
+				outPacket << instanceId << io::write<uint8>(isForced);
 				outPacket.Finish();
 			});
+	}
+
+	PacketParseResult World::OnPlayerCharacterPrepared(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		InstanceId instanceId;
+		if (!(packet >> io::read_packed_guid(characterGuid) >> instanceId))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		DLOG("World node waits for the client of character " << log_hex_digit(characterGuid));
+		AnswerJoin(characterGuid, JoinAnswer::Prepared, instanceId);
+		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult World::OnPlayerCharacterJoined(auth::IncomingPacket& packet)
@@ -686,7 +871,7 @@ namespace mmo
 		}
 		
 		DLOG("Player character " << log_hex_digit(characterGuid) << " successfully joined world instance!");
-		ConsumeOnCharacterJoinedCallback(characterGuid, true, instanceId);
+		AnswerJoin(characterGuid, JoinAnswer::Joined, instanceId);
 		
 		return PacketParseResult::Pass;
 	}
@@ -700,7 +885,8 @@ namespace mmo
 		}
 		
 		DLOG("Player character " << log_hex_digit(characterGuid) << " failed to join world instance!");
-		ConsumeOnCharacterJoinedCallback(characterGuid, false, InstanceId());
+		m_manager.GetCharacterOwnership().Release(characterGuid, m_nodeId);
+		AnswerJoin(characterGuid, JoinAnswer::Failed, InstanceId());
 		
 		return PacketParseResult::Pass;
 	}
@@ -715,9 +901,120 @@ namespace mmo
 		
 		ILOG("New world instance hosted: " << instanceId.to_string());
 
-		std::scoped_lock lock { m_hostedInstanceIdMutex };
-		m_hostedInstanceIds.emplace_back(std::move(instanceId));
+		{
+			std::scoped_lock lock { m_hostedInstanceIdMutex };
+			m_expectedInstanceIds.erase(instanceId);
+			m_hostedInstanceIds.push_back(instanceId);
+		}
 
+		instanceCreated(*this, instanceId);
+
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult World::OnShardCreateFailed(auth::IncomingPacket& packet)
+	{
+		InstanceId instanceId;
+		if (!(packet >> instanceId))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		ELOG("World node " << m_worldName << " could not create shard " << instanceId.to_string());
+		shardCreateFailed(*this, instanceId);
+
+		return PacketParseResult::Pass;
+	}
+
+	Player* World::FindPlayerHere(const uint64 characterGuid) const
+	{
+		if (m_manager.GetCharacterOwnership().GetOwner(characterGuid) != m_nodeId)
+		{
+			return nullptr;
+		}
+		return m_playerManager.GetPlayerByCharacterGuid(characterGuid);
+	}
+
+	PacketParseResult World::OnShardMoveReady(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		InstanceId target;
+		if (!(packet >> io::read<uint64>(characterGuid) >> target))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (Player* player = FindPlayerHere(characterGuid))
+		{
+			player->OnShardMoveReady(*this, target);
+		}
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult World::OnShardMoveRefused(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		if (!(packet >> io::read<uint64>(characterGuid)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (Player* player = FindPlayerHere(characterGuid))
+		{
+			player->OnShardMoveRefused();
+		}
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult World::OnReservationStatus(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		uint64 ticketId = 0;
+		uint8 status = 0;
+		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint64>(ticketId) >> io::read<uint8>(status)) ||
+			status >= auth::reservation_status::Count_)
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		// This node does not own the character. The ticket tells whether the answer still matters.
+		if (Player* player = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
+		{
+			player->OnReservationStatus(ticketId, static_cast<auth::ReservationStatus>(status));
+		}
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult World::OnHandOverGivenUp(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		uint64 ticketId = 0;
+		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint64>(ticketId)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (Player* player = FindPlayerHere(characterGuid))
+		{
+			player->OnHandOverGivenUp(ticketId);
+		}
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult World::OnCharacterTransit(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		uint32 ordersSeen = 0;
+		CharacterTransit transit;
+		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint32>(ordersSeen) >> transit))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (Player* player = FindPlayerHere(characterGuid))
+		{
+			player->SetTransit(transit, ordersSeen);
+		}
 		return PacketParseResult::Pass;
 	}
 
@@ -742,6 +1039,8 @@ namespace mmo
 
 		// Notify player manager to clear any dungeon bindings for this instance
 		m_playerManager.OnInstanceDestroyed(instanceId);
+
+		instanceDestroyed(*this, instanceId);
 
 		return PacketParseResult::Pass;
 	}
@@ -816,7 +1115,7 @@ namespace mmo
 		Player* playerConnection = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
 		if (playerConnection)
 		{
-			playerConnection->NotifyCharacterUpdate(mapId, instanceId, player);
+			playerConnection->NotifyCharacterUpdate(mapId, instanceId, player, timePlayed);
 		}
 
 		// Build the per-class data set to persist. NotifyCharacterUpdate (above) has merged the live
@@ -963,12 +1262,14 @@ namespace mmo
 		uint32 mapId;
 		Vector3 position;
 		float facingRadianVal;
+		uint8 landsSafely = 0;
 		if (!(packet >> io::read<uint64>(characterGuid)
 			>> io::read<uint32>(mapId)
 			>> io::read<float>(position.x)
 			>> io::read<float>(position.y)
 			>> io::read<float>(position.z)
 			>> io::read<float>(facingRadianVal)
+			>> io::read<uint8>(landsSafely)
 			))
 		{
 			return PacketParseResult::Disconnect;
@@ -983,7 +1284,7 @@ namespace mmo
 		}
 
 		ILOG("Initializing transfer of player " << log_hex_digit(characterGuid) << " to: " << mapId << " - " << position);
-		player->InitializeTransfer(mapId, position, facingRadianVal);
+		player->InitializeTransfer(mapId, position, facingRadianVal, false, landsSafely != 0);
 
 		return PacketParseResult::Pass;
 	}
@@ -1333,6 +1634,18 @@ namespace mmo
 		
 		DLOG("Player character " << log_hex_digit(playerGuid) << " left world instance!");
 
+		CharacterOwnership& ownership = m_manager.GetCharacterOwnership();
+		if (ownership.GetOwner(playerGuid) != m_nodeId)
+		{
+			WLOG("World node " << m_worldName << " reported that character " << log_hex_digit(playerGuid) << " left, but it no longer owned it");
+			return PacketParseResult::Pass;
+		}
+
+		// Even when the session is gone already: a new session of the same character waits for this.
+		// The node saved the character before it sent this, so a load from here on is up to date.
+		ownership.Release(playerGuid, m_nodeId);
+		m_joinCallbacks.Forget(playerGuid);
+
 		// Notify player about this
 		const auto player = m_playerManager.GetPlayerByCharacterGuid(playerGuid);
 		if (!player)
@@ -1384,11 +1697,9 @@ namespace mmo
 
 	void World::SendPetCreated(const uint64 characterGuid, const PersistentPetData& pet) const
 	{
-		m_connection->sendSinglePacket([characterGuid, &pet](auth::OutgoingPacket& packet)
+		SendCharacterOrder(characterGuid, auth::realm_world_packet::PetCreated, [&pet](io::Writer& writer)
 		{
-			packet.Start(auth::realm_world_packet::PetCreated);
-			packet << io::write<uint64>(characterGuid) << pet;
-			packet.Finish();
+			writer << pet;
 		});
 	}
 
@@ -1427,7 +1738,7 @@ namespace mmo
 				return;
 			}
 
-			if (const auto world = player->GetWorld())
+			if (const auto world = player->GetOwningWorld())
 			{
 				world->SendPetCreated(characterGuid, created);
 			}

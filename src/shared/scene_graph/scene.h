@@ -4,6 +4,7 @@
 
 #include <chrono>
 
+#include "instance_batcher.h"
 #include "queued_renderable_visitor.h"
 #include "render_queue.h"
 #include "render_operation.h"
@@ -480,6 +481,13 @@ namespace mmo
 	public:
 		void RenderSingleObject(Renderable& renderable, uint32 groupId);
 
+		/// @brief Enables or disables merging equal static meshes of a pass into instanced draws.
+		/// @remark On by default, see InstanceBatcher. The switch exists for A/B measurements.
+		static void SetDrawMergingEnabled(const bool enabled) { s_drawMerging = enabled; }
+
+		/// @brief Returns whether equal static meshes of a pass are merged into instanced draws.
+		[[nodiscard]] static bool IsDrawMergingEnabled() { return s_drawMerging; }
+
 		/// @brief Gathers every shadow-casting movable object whose world bounding box intersects the
 		///        given world-space region, in a single traversal. The cascaded shadow renderer calls
 		///        this once per frame (region = union of all cascade frusta) and then reuses the
@@ -640,6 +648,9 @@ namespace mmo
 			uint32 shadowCastingLights = 0;      // Lights that cast shadows
 		};
 
+		/// @brief Gets the clock flickering lights run on, in seconds, wrapped once an hour.
+		[[nodiscard]] static float GetFlickerTime();
+
 		/// @brief Gathers all visible lights for rendering with frustum culling and priority sorting.
 		/// @param camera The camera to use for frustum culling.
 		/// @param maxLights Maximum number of lights to return (0 = no limit).
@@ -680,6 +691,16 @@ namespace mmo
 		virtual void FindVisibleObjects(Camera& camera, VisibleObjectsBoundsInfo& visibleObjectBounds, bool onlyShadowCasters);
 
 		void RenderObjects(const QueuedRenderableCollection& objects);
+
+		/// @brief Copies the instances of the merged draws in m_instanceBatcher into m_mergedInstanceBuffer.
+		/// @return false if there is no buffer to draw them from.
+		bool UploadMergedInstances();
+
+		/// @brief Draws several renderables of the same geometry and material with one instanced draw.
+		/// @param first The first of the merged renderables, which provides geometry and material.
+		/// @param run The run to draw.
+		/// @param groupId The render queue group being drawn.
+		void RenderMergedObjects(Renderable& first, const InstancedDrawRun& run, uint32 groupId);
 
 		void RenderQueueGroupObjects(RenderQueueGroup& group);
 
@@ -732,6 +753,15 @@ namespace mmo
 		/// Reused across draw calls by RenderSingleObject so its constant-buffer vectors keep their
 		/// capacity instead of reallocating every draw. Single-threaded submission only.
 		RenderOperation m_renderOp{ 0u };
+
+		/// Finds the merged draws of the collection being rendered.
+		InstanceBatcher m_instanceBatcher;
+
+		/// Receives the instances of the collection being rendered. Discarded on every upload.
+		VertexBufferPtr m_mergedInstanceBuffer;
+
+		/// Global switch, see SetDrawMergingEnabled.
+		static bool s_drawMerging;
 
 		typedef std::map<const Camera*, VisibleObjectsBoundsInfo> CamVisibleObjectsMap;
 		CamVisibleObjectsMap m_camVisibleObjectsMap;

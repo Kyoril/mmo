@@ -22,12 +22,17 @@ SPEAR_PROFICIENCY = 15
 SPEARS_SPELL = 137
 WARRIOR_CLASS = 1
 DEDE_LOCALE = 1
-STAT_STAMINA = 64
-STAT_STRENGTH = 65
+STAT_MIGHT = 69
+STAT_FORTITUDE = 71
 SPEAR_MESHES = {
     "Spear_01": "Models/Character/Items/Weapons/Spear_01.hmsh",
     "Spear_Winged_01": "Models/Character/Items/Weapons/Spear_Winged_01.hmsh",
     "Glaive_01": "Models/Character/Items/Weapons/Glaive_01.hmsh",
+    "Militia_Spear": "Models/Character/Items/Weapons/Militia_Spear.hmsh",
+    "Pikemans_Spear": "Models/Character/Items/Weapons/Pikemans_Spear.hmsh",
+    "Kingsroad_Pike": "Models/Character/Items/Weapons/Kingsroad_Pike.hmsh",
+    "Westwatch_Halberd": "Models/Character/Items/Weapons/Westwatch_Halberd.hmsh",
+    "Marrowpiercer": "Models/Character/Items/Weapons/Marrowpiercer.hmsh",
 }
 CLIENT_ROOT = ROOT / "data/client"
 SPEAR_ATTACK_CLIPS = ["Attack_2HSpear_01", "Attack_2HSpear_02"]
@@ -51,16 +56,16 @@ TARGET_CASTER = 0
 TARGET_ENEMY = 5
 TARGET_INSTIGATOR = 18
 
-# name, deDE, mesh, quality, itemlevel, requiredlevel, min, max, delay, (strength, stamina), bonding, buy, sell, durability
+# name, deDE, mesh, quality, itemlevel, requiredlevel, min, max, delay, (might, fortitude), bonding, buy, sell, durability
 SPEARS = [
     ("Worn Spear", "Abgenutzter Speer", "Spear_01", 1, 0, 0, 2, 5, 2600, (0, 0), 0, 85, 7, 25),
-    ("Militia Spear", "Milizspeer", "Spear_01", 1, 3, 1, 3, 6, 2600, (0, 0), 0, 450, 45, 28),
-    ("Pikeman's Spear", "Pikenierspeer", "Spear_01", 1, 6, 3, 4, 8, 2600, (0, 0), 0, 520, 52, 30),
+    ("Militia Spear", "Milizspeer", "Militia_Spear", 1, 3, 1, 3, 6, 2600, (0, 0), 0, 450, 45, 28),
+    ("Pikeman's Spear", "Pikenierspeer", "Pikemans_Spear", 1, 6, 3, 4, 8, 2600, (0, 0), 0, 520, 52, 30),
     ("Ashwood Glaive", "Eschenholzglefe", "Glaive_01", 1, 6, 3, 5, 9, 2800, (0, 0), 0, 560, 56, 32),
-    ("Kingsroad Pike", "Königsstraßenpike", "Spear_01", 2, 11, 6, 12, 22, 2600, (2, 1), 2, 0, 600, 45),
+    ("Kingsroad Pike", "Königsstraßenpike", "Kingsroad_Pike", 2, 11, 6, 12, 22, 2600, (2, 1), 2, 0, 600, 45),
     ("Wingblade Spear", "Flügelklingenspeer", "Spear_Winged_01", 2, 12, 7, 13, 25, 2700, (2, 2), 2, 0, 640, 45),
-    ("Westwatch Halberd", "Westwacht-Hellebarde", "Glaive_01", 2, 13, 8, 15, 27, 2900, (3, 1), 2, 0, 680, 50),
-    ("Marrowpiercer", "Markdurchbohrer", "Spear_Winged_01", 3, 15, 10, 19, 35, 2800, (4, 3), 1, 3800, 760, 65),
+    ("Westwatch Halberd", "Westwacht-Hellebarde", "Westwatch_Halberd", 2, 13, 8, 15, 27, 2900, (3, 1), 2, 0, 680, 50),
+    ("Marrowpiercer", "Markdurchbohrer", "Marrowpiercer", 3, 15, 10, 19, 35, 2800, (4, 3), 1, 3800, 760, 65),
 ]
 
 
@@ -152,9 +157,9 @@ class SpearItemsTest(unittest.TestCase):
                 self.assertEqual(item.delay, delay)
                 expected_stats = {}
                 if stats[0]:
-                    expected_stats[STAT_STRENGTH] = stats[0]
+                    expected_stats[STAT_MIGHT] = stats[0]
                 if stats[1]:
-                    expected_stats[STAT_STAMINA] = stats[1]
+                    expected_stats[STAT_FORTITUDE] = stats[1]
                 self.assertEqual({stat.type: stat.value for stat in item.stats}, expected_stats)
                 self.assertEqual(item.bonding, bonding)
                 self.assertEqual(item.buyprice, buy)

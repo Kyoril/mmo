@@ -40,6 +40,10 @@ namespace mmo
 		RealmDisconnected,
 		/// Entering the game world failed (e.g. world server down).
 		EnterWorldFailed,
+		/// The connection to the world the character was in broke.
+		WorldConnectionLost,
+		/// The world is full; the character waits for a place.
+		Queued,
 	};
 
 	/// This class represents the initial game state where the player is asked to enter
@@ -81,7 +85,6 @@ namespace mmo
 		/// 
 		void OnRealmListUpdated();
 
-
 		void OnRealmAuthenticationResult(uint8 result);
 
 		/// 
@@ -90,16 +93,20 @@ namespace mmo
 		/// 
 		PacketParseResult OnCharCreationResponse(game::IncomingPacket& packet);
 
+		/// The realm's answer whether a name is free; passed on as CHAR_NAME_CHECKED (name, result).
+		PacketParseResult OnCharacterNameChecked(game::IncomingPacket& packet);
+
 		//
 		void OnRealmDisconnected();
+
+		/// Shows the login queue, or enters the world if there is a place by now. Needs the character list.
+		void ProcessLoginQueue();
 
 		/// Called when the login server terminated this session, telling the player why before the
 		/// connection drops.
 		void OnAccountKicked(auth::SessionKickReason reason);
 
-
 		void QueueRealmListRequestTimer();
-
 
 		void OnRealmListTimer();
 		

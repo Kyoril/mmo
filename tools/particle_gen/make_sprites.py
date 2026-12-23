@@ -343,6 +343,122 @@ def fire_lick(width=128, height=256, variants=4, seed=11):
     return rgba
 
 
+def _advect(field, u, v, dt, xs, ys):
+    """Moves a field along a velocity field (MacCormack, which keeps the fine curls a plain lookup blurs away)."""
+    height, width = field.shape
+
+    def sample(values, px, py):
+        px = np.clip(px, 0.0, width - 1.001)
+        py = np.clip(py, 0.0, height - 1.001)
+        x0, y0 = px.astype(int), py.astype(int)
+        fx, fy = px - x0, py - y0
+        corners = (values[y0, x0], values[y0, x0 + 1], values[y0 + 1, x0], values[y0 + 1, x0 + 1])
+        mixed = (corners[0] * (1 - fx) + corners[1] * fx) * (1 - fy) + (corners[2] * (1 - fx) + corners[3] * fx) * fy
+        return mixed, np.minimum.reduce(corners), np.maximum.reduce(corners)
+
+    moved, low, high = sample(field, xs - u * dt, ys - v * dt)
+    back, _, _ = sample(moved, xs + u * dt, ys + v * dt)
+    return np.clip(moved + 0.5 * (field - back), low, high)
+
+
+def campfire(width=128, height=256, columns=8, rows=8, seed=5):
+    """A burning log fire as an 8x8 flipbook of 1:2 frames (use SPRITE_ANIMATE_OVER_LIFE over 2.7 s).
+
+    A small 2D gas simulation: a flickering row of hot spots heats the gas, buoyancy lifts it, swirls
+    tear it apart and it cools on the way up. That is where the holes, curls and torn-off tips come
+    from that a drawn lick lacks. The colour is baked in (pale core, orange body, red rim), so use it
+    with a near-white particle colour. Deterministic (fixed seed).
+    """
+    rng = np.random.default_rng(seed)
+    ys, xs = np.mgrid[0:height, 0:width].astype(float)   # y grows upwards here
+    u = np.zeros((height, width))
+    v = np.zeros((height, width))
+    heat = np.zeros((height, width))
+
+    # What the central differences below amount to, so that the projection removes exactly their divergence.
+    laplace = -(np.sin(2.0 * np.pi * np.fft.fftfreq(width))[None, :] ** 2
+                + np.sin(2.0 * np.pi * np.fft.fftfreq(height))[:, None] ** 2)
+    laplace[laplace > -1e-9] = -np.inf
+
+    # Hot spots between the logs: hotter in the middle, each one pulsing in its own rhythm.
+    spots = [(x, rng.uniform(8.0, 13.0), rng.uniform(0.9, 2.6), rng.uniform(0.0, 6.28))
+             for x in np.linspace(-34.0, 34.0, 7)]
+    dt, steps_per_frame, warmup = 1.0 / 72.0, 3, 220
+    frames = []
+    for step in range(warmup + columns * rows * steps_per_frame):
+        time = step * dt
+        for x, radius, speed, phase in spots:
+            power = (1.0 - (abs(x) / 52.0) ** 2) * (0.62 + 0.38 * np.sin(6.28 * speed * time + phase))
+            cx = width / 2 + x + 4.0 * np.sin(2.1 * time + phase)
+            blob = np.exp(-(((xs - cx) / radius) ** 2 + ((ys - 14.0 - 5.0 * np.sin(3.7 * time + x)) / 13.0) ** 2))
+            heat = np.maximum(heat, blob * power * 1.25)
+
+        # Buoyancy, a pull towards the middle (the fire draws in air) and swirl reinforcement.
+        v += dt * 520.0 * heat
+        u -= dt * 3.2 * (xs - width / 2) * np.clip(ys / height, 0.1, 0.6)
+        curl = np.gradient(v, axis=1) - np.gradient(u, axis=0)
+        gy, gx = np.gradient(np.abs(curl))
+        length = np.sqrt(gx * gx + gy * gy) + 1e-3
+        u += dt * 4.5 * (gy / length) * curl
+        v -= dt * 4.5 * (gx / length) * curl
+        u *= 0.97
+        v *= 0.97
+
+        divergence = 0.5 * (np.roll(u, -1, 1) - np.roll(u, 1, 1) + np.roll(v, -1, 0) - np.roll(v, 1, 0))
+        pressure = np.real(np.fft.ifft2(np.fft.fft2(divergence) / laplace))
+        u -= 0.5 * (np.roll(pressure, -1, 1) - np.roll(pressure, 1, 1))
+        v -= 0.5 * (np.roll(pressure, -1, 0) - np.roll(pressure, 1, 0))
+        v[0:2] = 0.0
+
+        # The draught carries everything upwards, which keeps the tongues upright instead of letting
+        # them curl into mushrooms; the gusts make them flicker sideways.
+        draught = v + 150.0
+        sway = u + 26.0 * np.sin(ys / 17.0 - 9.0 * time) * (ys / height) + 16.0 * np.sin(ys / 8.0 - 15.0 * time + xs / 21.0)
+        u, v, heat = (_advect(f, sway, draught, dt, xs, ys) for f in (u, v, heat))
+        heat = np.clip(heat - dt * (0.66 + 1.2 * (ys / height) + 1.2 * (np.abs(xs - width / 2) / (width / 2)) ** 2), 0.0, None)
+        heat[-6:] = 0.0
+
+        if step >= warmup and (step - warmup) % steps_per_frame == steps_per_frame - 1:
+            frames.append(heat[::-1].copy())
+
+    sheet = np.concatenate([np.concatenate(frames[r * columns:(r + 1) * columns], axis=1) for r in range(rows)], axis=0)
+    margin_x = np.abs((np.arange(width * columns) % width + 0.5) / width * 2.0 - 1.0)
+    margin_y = (np.arange(height * rows) % height + 0.5) / height
+    fade = (1.0 - _smooth(0.82, 0.98, margin_x))[None, :] \
+        * (_smooth(0.0, 0.12, margin_y) * (1.0 - _smooth(0.86, 0.97, margin_y)))[:, None]
+
+    stops = np.array([0.0, 0.16, 0.34, 0.58, 0.85])
+    ramp = np.array([(0.80, 0.16, 0.03), (0.96, 0.32, 0.05), (1.0, 0.56, 0.12), (1.0, 0.82, 0.36), (1.0, 0.97, 0.78)])
+    rgba = np.empty(sheet.shape + (4,))
+    for channel in range(3):
+        # Particles come out darker and redder in game than their texture; lift the colour to match.
+        rgba[..., channel] = np.interp(sheet, stops, ramp[:, channel]) ** 0.55
+    rgba[..., 3] = _smooth(0.02, 0.48, sheet) * fade
+    return rgba
+
+
+def smoke_stream(width=128, height=384, variants=4, seed=23):
+    """Four long, fibrous smoke wisps in a 4x1 sheet of 1:3 frames (use SPRITE_RANDOM_STATIC, STRETCHED).
+
+    Meant to overlap heavily along their length: the ends fade over a third of the frame, so a chain
+    of them reads as one flowing stream, where round puffs would stay visible as separate balls.
+    """
+    rng = np.random.default_rng(seed)
+    frames = []
+    for _ in range(variants):
+        xx, yy = _axes(width, height)
+        bend = _fbm(rng, width, height, 1, 3) - 0.5
+        strands = _fbm(rng, width, height, 6, 2)
+        fine = _fbm(rng, width, height, 12, 3)
+        x = xx + 0.55 * bend
+        body = np.exp(-(x / 0.40) ** 2)
+        alpha = body * np.clip(0.15 + 1.1 * strands + 0.5 * (fine - 0.5), 0.0, 1.0)
+        alpha *= (1.0 - _smooth(0.30, 0.98, np.abs(yy))) * (1.0 - _smooth(0.70, 0.96, np.abs(xx)))
+        shade = np.clip(0.78 + 0.35 * (strands - 0.5), 0.0, 1.0) ** 0.5
+        frames.append(np.dstack([shade, shade, shade, alpha]))
+    return np.concatenate(frames, axis=1)
+
+
 def crosshair(size=256):
     """Hunter's mark: a broken ring with four inward-pointing ticks and a centre dot.
 
@@ -499,6 +615,74 @@ def void_sigil(size=512):
     return rgba
 
 
+def script_circle(size=512, seed=41):
+    """Two lines of handwriting written round in a circle (`RENDER_HORIZONTAL`), with a flourish
+    in the middle: a name written on the floor. The outer ruling sits at 0.92 of the half size.
+
+    Drawn as pen strokes at four times the size, so the hairlines and the shades of a quill
+    survive the reduction. No letter is a real one: the line reads as writing, not as a word.
+    """
+    from PIL import ImageDraw
+
+    rng = np.random.default_rng(seed)
+    scale = 4
+    big = size * scale
+    image = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(image)
+
+    def point(theta, radius):
+        return (0.5 + 0.5 * radius * np.cos(theta)) * big, (0.5 + 0.5 * radius * np.sin(theta)) * big
+
+    def stroke(points, thin, thick):
+        """A quill stroke: broad on the way down, a hairline on the way up."""
+        for (x0, y0, d0), (x1, y1, _) in zip(points, points[1:]):
+            width = (thin + (thick - thin) * d0) * big * 0.5
+            draw.line((x0, y0, x1, y1), fill=255, width=max(1, int(round(width))))
+            r = width * 0.5
+            draw.ellipse((x1 - r, y1 - r, x1 + r, y1 + r), fill=255)
+
+    def writing(base, height, letters):
+        """One line of joined letters round the circle, with gaps between the words."""
+        step = 2.0 * np.pi / letters
+        word = 0
+        for i in range(letters):
+            if word == 0:
+                word = int(rng.integers(3, 8))
+                continue
+            word -= 1
+            tall = 1.0 if rng.random() < 0.24 else 0.52
+            drop = 0.45 if rng.random() < 0.16 else 0.0
+            lean = 0.35 * step
+            points = []
+            for t in np.linspace(0.0, 1.0, 26):
+                # Up the hairline, round, and down the shade: one loop per letter.
+                turn = 2.0 * np.pi * t
+                along = (t + 0.24 * np.sin(turn)) * step
+                up = 0.5 - 0.5 * np.cos(turn)
+                lift = up * tall - (drop * np.sin(turn) ** 2 if t > 0.5 else 0.0)
+                x, y = point(i * step + along + lean * up, base + height * lift)
+                points.append((x, y, max(0.0, -np.sin(turn))))
+            stroke(points, 0.007, 0.022)
+
+    writing(0.745, 0.130, 58)
+    writing(0.560, 0.115, 42)
+    for radius, width in ((0.92, 0.014), (0.89, 0.005), (0.50, 0.007)):
+        inset = (1.0 - radius) * 0.5 * big
+        draw.ellipse((inset, inset, big - inset, big - inset), outline=255, width=int(width * big * 0.5))
+    # The flourish under a signature: a lying figure that narrows to both ends.
+    points = []
+    for t in np.linspace(0.0, 1.0, 160):
+        turn = t * 3.0 * 2.0 * np.pi
+        reach = np.sin(np.pi * t)
+        points.append(((0.5 + 0.5 * (-0.36 + 0.72 * t + 0.10 * reach * np.sin(turn))) * big,
+                       (0.5 + 0.5 * (0.17 * reach * np.cos(turn))) * big, max(0.0, np.sin(turn)) * reach))
+    stroke(points, 0.009, 0.034)
+
+    rgba = np.ones((size, size, 4))
+    rgba[..., 3] = np.asarray(image.resize((size, size), Image.LANCZOS), dtype=np.float32) / 255.0
+    return rgba
+
+
 SPRITES = {
     "T_Particle_Glow": glow,
     "T_Particle_Beam": beam,
@@ -514,8 +698,11 @@ SPRITES = {
     "T_Particle_Wisp": wisp,
     "T_Particle_Comet": comet,
     "T_Particle_VoidSigil": void_sigil,
+    "T_Particle_Script": script_circle,
     "T_Particle_FireLick": fire_lick,
     "T_Particle_Sweep": sweep,
+    "T_Particle_Campfire": campfire,
+    "T_Particle_SmokeStream": smoke_stream,
 }
 
 
@@ -534,8 +721,11 @@ MATERIALS = {
     "Particle_Wisp": "T_Particle_Wisp",
     "Particle_Comet": "T_Particle_Comet",
     "Particle_VoidSigil": "T_Particle_VoidSigil",
+    "Particle_Script": "T_Particle_Script",
     "Particle_FireLick": "T_Particle_FireLick",
     "Particle_Sweep": "T_Particle_Sweep",
+    "Particle_Campfire": "T_Particle_Campfire",
+    "Particle_SmokeStream": "T_Particle_SmokeStream",
 }
 
 

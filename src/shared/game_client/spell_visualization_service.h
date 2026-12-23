@@ -146,6 +146,13 @@ namespace mmo
         /// \brief End the running channel of a caster, if any (call when the channel ends).
         void EndChannel(uint64 casterGuid);
 
+        /// \brief Ends everything that runs on a unit at once: sounds, effects and kits still to come.
+        ///
+        /// For units that are left behind in another shard. The events that would end these effects
+        /// are never received, and the guid may mean another unit from now on.
+        /// \param actor The unit. It does not have to be known to the ObjectMgr any more.
+        void ForgetActor(GameUnitC& actor);
+
         /// \brief Show a spell zone on the ground (call on SpellZoneStart).
         ///
         /// Plays the GROUND_ACTIVE kits of the spell's visualization at the position: particles
@@ -165,6 +172,9 @@ namespace mmo
         /// \param zoneId Id the server gave the zone.
         /// \param expired True if the zone ran its full duration (its detonation).
         void EndGroundZone(uint32 zoneId, bool expired);
+
+        /// \brief Let all spell zones fade out, as the player leaves the shard they are in.
+        void EndAllGroundZones();
 
     private:
         SpellVisualizationService() = default;

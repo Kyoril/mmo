@@ -423,21 +423,30 @@ namespace mmo
 		transaction.Commit();
 	}
 
+	std::optional<bool> MySQLDatabase::IsCharacterNameInUse(std::string characterName, uint64 accountId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		// Character names are tied to accounts even after the account deleted that character
+		const String escapedName = m_connection.EscapeString(characterName);
+		mysql::Select select(m_connection, "SELECT 1 FROM `characters` WHERE `name` = '" + escapedName + "' OR (`deleted_name` = '" + escapedName + "' AND `deleted_account` != '" + std::to_string(accountId) + "') LIMIT 1");
+		if (!select.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+
+		mysql::Row row(select);
+		return static_cast<bool>(row);
+	}
+
 	std::optional<CharCreateResult> MySQLDatabase::CreateCharacter(std::string characterName, uint64 accountId, uint32 map, uint32 level, uint32 hp, uint32 gender, uint32 race, uint32 characterClass, const Vector3& position, const Degree& orientation, std::vector<uint32> spellIds, uint32 mana, uint32 rage, uint32 energy, std::map<uint8, ActionButton> actionButtons, const AvatarConfiguration& configuration, const std::vector<ItemData>& items)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		// We check if the character name is already in use by another account. Character names are tied to accounts even after the account deleted that character
-		const String escapedName = m_connection.EscapeString(characterName);
-		mysql::Select select(m_connection, "SELECT 1 FROM `characters` WHERE `name` = '" + escapedName + "' OR (`deleted_name` = '" + escapedName + "' AND `deleted_account` != '" + std::to_string(accountId) + "') LIMIT 1");
-		if (select.Success())
+		if (IsCharacterNameInUse(characterName, accountId).value_or(false))
 		{
-			mysql::Row row(select);
-			if (row)
-			{
-				// Character name is either already actively in use or was used by another account before
-				return CharCreateResult::NameAlreadyInUse;
-			}
+			return CharCreateResult::NameAlreadyInUse;
 		}
 
 		mysql::Transaction transaction(m_connection);
@@ -3201,6 +3210,91 @@ namespace mmo
 			std::format(
 				"DELETE FROM `character_pets` WHERE `character_id` = {0};"
 				, characterId),
+		});
+	}
+
+	std::optional<TutorialAccountData> MySQLDatabase::LoadTutorial(const uint64 accountId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		TutorialAccountData result;
+
+		mysql::Select accountSelect(m_connection, std::format(
+			"SELECT `enabled` FROM `account_tutorial` WHERE `account_id` = {0};"
+			, accountId
+		));
+		if (!accountSelect.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+
+		if (const mysql::Row row(accountSelect); row)
+		{
+			uint32 enabled = 1;
+			row.GetField(0, enabled);
+			result.enabled = enabled != 0;
+		}
+
+		mysql::Select lessonSelect(m_connection, std::format(
+			"SELECT `lesson_id` FROM `account_tutorial_lessons` WHERE `account_id` = {0} ORDER BY `lesson_id`;"
+			, accountId
+		));
+		if (!lessonSelect.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+
+		for (mysql::Row row(lessonSelect); row; row = mysql::Row::Next(lessonSelect))
+		{
+			uint32 lessonId = 0;
+			row.GetField(0, lessonId);
+			result.completedLessons.push_back(static_cast<uint16>(lessonId));
+		}
+
+		return result;
+	}
+
+	void MySQLDatabase::SetTutorialEnabled(const uint64 accountId, const bool enabled)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		if (!m_connection.Execute(std::format(
+			"INSERT INTO `account_tutorial` (`account_id`, `enabled`) VALUES ({0}, {1}) ON DUPLICATE KEY UPDATE `enabled` = {1};"
+			, accountId
+			, enabled ? 1 : 0
+		)))
+		{
+			PrintDatabaseError();
+			throw mysql::Exception(m_connection.GetErrorMessage());
+		}
+	}
+
+	void MySQLDatabase::AddTutorialLesson(const uint64 accountId, const uint16 lessonId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		if (!m_connection.Execute(std::format(
+			"INSERT IGNORE INTO `account_tutorial_lessons` (`account_id`, `lesson_id`) VALUES ({0}, {1});"
+			, accountId
+			, lessonId
+		)))
+		{
+			PrintDatabaseError();
+			throw mysql::Exception(m_connection.GetErrorMessage());
+		}
+	}
+
+	void MySQLDatabase::ResetTutorial(const uint64 accountId)
+	{
+		ExecuteTransactionWithLockRetry("reset tutorial", accountId, {
+			std::format(
+				"DELETE FROM `account_tutorial_lessons` WHERE `account_id` = {0};"
+				, accountId),
+			std::format(
+				"INSERT INTO `account_tutorial` (`account_id`, `enabled`) VALUES ({0}, 1) ON DUPLICATE KEY UPDATE `enabled` = 1;"
+				, accountId),
 		});
 	}
 

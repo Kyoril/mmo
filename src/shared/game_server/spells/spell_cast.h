@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "game_server/spells/cast_spell_mods.h"
 #include "game/spell_target_map.h"
 #include "base/signal.h"
 #include "base/timer_queue.h"
@@ -46,7 +47,7 @@ namespace mmo
 		virtual void FinishChanneling() = 0;
 
 		/// @returns The spell that is currently being cast or channeled by this state,
-		///          or nullptr if no spell is active (NoCastState).
+		///          or nullptr if no spell is active. A cast that is over stays installed until the next one.
 		virtual const proto::SpellEntry* GetSpell() const = 0;
 	};
 
@@ -78,7 +79,8 @@ namespace mmo
 			const SpellTargetMap& target,
 			GameTime castTime,
 			bool isProc, 
-			uint64 itemGuid);
+			uint64 itemGuid,
+			const SubSpellOrigin& origin = {});
 
 		void StopCast(SpellInterruptFlags reason, GameTime interruptCooldown = 0) const;
 
@@ -108,7 +110,7 @@ namespace mmo
 
 	private:
 		/// Resolves a proc or triggered cast beside the current state instead of in place of it.
-		void StartProcCast(const proto::SpellEntry& spell, const SpellTargetMap& target, GameTime castTime, uint64 itemGuid);
+		void StartProcCast(const proto::SpellEntry& spell, const SpellTargetMap& target, GameTime castTime, uint64 itemGuid, const SubSpellOrigin& origin);
 
 	private:
 

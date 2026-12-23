@@ -26,8 +26,11 @@
 #include "client_data/project.h"
 #include "frame_ui/font_mgr.h"
 #include "graphics/graphics_device.h"
+#include "game/attribute.h"
+#include "game/attribute_effect.h"
 #include "game/aura.h"
 #include "game/emote_defs.h"
+#include "game/field_map_takeover.h"
 #include "game/owner_chain.h"
 #include "game/spell.h"
 #include "game/traversal.h"
@@ -375,57 +378,18 @@ namespace mmo
 				ASSERT(false);
 			}
 
-			if (!complete && m_fieldMap.IsFieldMarkedAsChanged(object_fields::DisplayId))
-			{
-				RequestDisplayUpdate();
-			}
-
-			if (!complete && m_fieldMap.IsFieldMarkedAsChanged(object_fields::Scale))
-			{
-				OnScaleChanged();
-			}
-
-			HandleFieldMapChanges();
+			ApplyFieldChanges();
 		}
 
-		if (complete || m_fieldMap.IsFieldMarkedAsChanged(object_fields::FactionTemplate))
+		if (complete)
 		{
 			OnFactionTemplateChanged();
-		}
-
-		if (complete || m_fieldMap.IsFieldMarkedAsChanged(object_fields::Entry))
-		{
 			OnEntryChanged();
-		}
-
-		if (!complete && m_fieldMap.IsFieldMarkedAsChanged(object_fields::Flags))
-		{
-			UpdateSparkEmitter(CanBeLooted());
-		}
-
-		if (!complete && (m_fieldMap.IsFieldMarkedAsChanged(object_fields::StandState) ||
-			m_fieldMap.IsFieldMarkedAsChanged(object_fields::SitPoseEmote) ||
-			m_fieldMap.IsFieldMarkedAsChanged(object_fields::SleepPoseEmote)))
-		{
-			RefreshPoseAnimation();
-		}
-
-		if (!complete && m_fieldMap.IsFieldMarkedAsChanged(object_fields::MoodEmote))
-		{
-			RefreshMoodAnimation();
-		}
-
-		if (!complete && m_fieldMap.IsFieldMarkedAsChanged(object_fields::IdlePoseEmote))
-		{
-			// Rebind the special idle clip and restart the idle timer so the new pose eases
-			// in after the regular delay.
-			UpdateSpecialIdleClip();
-			m_animationController->ResetIdleTimer();
 		}
 
 		m_fieldMap.MarkAllAsUnchanged();
 
-		reader >> io::read<float>(m_unitSpeed[movement_type::Walk]) >> io::read<float>(m_unitSpeed[movement_type::Run]) >> io::read<float>(m_unitSpeed[movement_type::Backwards]) >> io::read<float>(m_unitSpeed[movement_type::Swim]) >> io::read<float>(m_unitSpeed[movement_type::SwimBackwards]) >> io::read<float>(m_unitSpeed[movement_type::Flight]) >> io::read<float>(m_unitSpeed[movement_type::FlightBackwards]) >> io::read<float>(m_unitSpeed[movement_type::Turn]);
+		ReadSpeeds(reader);
 
 		ASSERT(GetGuid() > 0);
 		if (complete)
@@ -450,6 +414,103 @@ namespace mmo
 				EnqueueRemoteMovement(m_movementInfo);
 			}
 		}
+	}
+
+	void GameUnitC::ApplyFieldChanges()
+	{
+		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::DisplayId))
+		{
+			RequestDisplayUpdate();
+		}
+
+		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::Scale))
+		{
+			OnScaleChanged();
+		}
+
+		HandleFieldMapChanges();
+
+		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::FactionTemplate))
+		{
+			OnFactionTemplateChanged();
+		}
+
+		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::Entry))
+		{
+			OnEntryChanged();
+		}
+
+		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::Flags))
+		{
+			UpdateSparkEmitter(CanBeLooted());
+		}
+
+		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::StandState) ||
+			m_fieldMap.IsFieldMarkedAsChanged(object_fields::SitPoseEmote) ||
+			m_fieldMap.IsFieldMarkedAsChanged(object_fields::SleepPoseEmote))
+		{
+			RefreshPoseAnimation();
+		}
+
+		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::MoodEmote))
+		{
+			RefreshMoodAnimation();
+		}
+
+		if (m_fieldMap.IsFieldMarkedAsChanged(object_fields::IdlePoseEmote))
+		{
+			// Rebind the special idle clip and restart the idle timer so the new pose eases
+			// in after the regular delay.
+			UpdateSpecialIdleClip();
+			m_animationController->ResetIdleTimer();
+		}
+	}
+
+	void GameUnitC::TakeOver(io::Reader& reader)
+	{
+		uint32 updateFlags = 0;
+		MovementInfo ignored;
+		if (!(reader >> io::read<uint32>(updateFlags)) ||
+			((updateFlags & object_update_flags::HasMovementInfo) != 0 && !(reader >> ignored)) ||
+			!DeserializeCompleteAsChanges(m_fieldMap, reader))
+		{
+			return;
+		}
+
+		// The new world node tells about auras and spell modifiers one after the other.
+		m_auraCastersBefore = GetAuraCasters();
+		m_spellMods.clear();
+
+		ApplyFieldChanges();
+		m_fieldMap.MarkAllAsUnchanged();
+		ReadSpeeds(reader);
+
+		UpdateMovementInfo();
+	}
+
+	void GameUnitC::EndTakeOver()
+	{
+		if (!m_auraCastersBefore)
+		{
+			return;
+		}
+
+		const AuraCasters before = std::move(*m_auraCastersBefore);
+		m_auraCastersBefore.reset();
+		NotifyAuraChanges(before, GetAuraCasters());
+	}
+
+	void GameUnitC::ReadSpeeds(io::Reader& reader)
+	{
+		reader
+			>> io::read<float>(m_unitSpeed[movement_type::Walk])
+			>> io::read<float>(m_unitSpeed[movement_type::Run])
+			>> io::read<float>(m_unitSpeed[movement_type::Backwards])
+			>> io::read<float>(m_unitSpeed[movement_type::Swim])
+			>> io::read<float>(m_unitSpeed[movement_type::SwimBackwards])
+			>> io::read<float>(m_unitSpeed[movement_type::Flight])
+			>> io::read<float>(m_unitSpeed[movement_type::FlightBackwards])
+			>> io::read<float>(m_unitSpeed[movement_type::Turn]);
 	}
 
 	void GameUnitC::Update(const float deltaTime)
@@ -997,18 +1058,10 @@ namespace mmo
 		}
 
 		// Track old auras for diffing (one entry per spell id).
-		std::unordered_map<uint32, uint64> oldAuraCasterIds;
-		for (const auto &aura : m_auras)
-		{
-			if (const auto *spell = aura->GetSpell())
-			{
-				oldAuraCasterIds.try_emplace(spell->id(), aura->GetCasterId());
-			}
-		}
+		const AuraCasters oldAuraCasterIds = GetAuraCasters();
 
 		m_auras.clear();
 
-		std::unordered_map<uint32, uint64> newAuraCasterIds;
 		for (uint32 i = 0; i < visibleAuraCount; ++i)
 		{
 			uint32 spellId, duration;
@@ -1045,9 +1098,33 @@ namespace mmo
 
 			// Add aura
 			m_auras.push_back(std::make_unique<GameAuraC>(*this, *spell, casterId, duration, stackCount));
-			newAuraCasterIds.try_emplace(spellId, casterId);
 		}
 
+		// While the unit is taken over, only the complete list counts, see EndTakeOver.
+		if (!m_auraCastersBefore)
+		{
+			NotifyAuraChanges(oldAuraCasterIds, GetAuraCasters());
+		}
+
+		return reader;
+	}
+
+	GameUnitC::AuraCasters GameUnitC::GetAuraCasters() const
+	{
+		AuraCasters casters;
+		for (const auto &aura : m_auras)
+		{
+			if (const auto *spell = aura->GetSpell())
+			{
+				casters.try_emplace(spell->id(), aura->GetCasterId());
+			}
+		}
+
+		return casters;
+	}
+
+	void GameUnitC::NotifyAuraChanges(const AuraCasters& oldAuraCasterIds, const AuraCasters& newAuraCasterIds)
+	{
 		// Trigger visualization events for added/removed auras
 		for (const auto &[spellId, casterId] : newAuraCasterIds)
 		{
@@ -1087,8 +1164,6 @@ namespace mmo
 				NotifyAuraVisualizationRemoved(*spell, caster, this);
 			}
 		}
-
-		return reader;
 	}
 
 	const proto_client::ModelDataEntry *GameUnitC::GetDisplayModel() const
@@ -2311,82 +2386,23 @@ namespace mmo
 		return Clamp(factor, 0.0f, 0.75f);
 	}
 
-	int32 GameUnitC::GetHealthFromStat(const int32 statId) const
+	float GameUnitC::GetAttributeEffect(const uint32 attributeId, const std::string& effect) const
 	{
-		int32 stat = 0;
-
-		if (IsPlayer())
+		const auto* classEntry = IsPlayer() ? AsPlayer().GetClass() : nullptr;
+		if (!classEntry)
 		{
-			// 20 is the base value
-			const int32 statValue = GetStat(statId) - 20;
-
-			const auto *classEntry = AsPlayer().GetClass();
-			if (classEntry)
-			{
-				for (const auto &source : classEntry->healthstatsources())
-				{
-					if (source.statid() == statId)
-					{
-						stat += static_cast<int32>(source.factor() * static_cast<float>(statValue));
-					}
-				}
-			}
+			return 0.0f;
 		}
 
-		return stat;
-	}
-
-	int32 GameUnitC::GetManaFromStat(int32 statId) const
-	{
-		int32 stat = 0;
-
-		if (IsPlayer())
-		{
-			// 20 is the base value
-			const int32 statValue = GetStat(statId) - 20;
-
-			const auto *classEntry = AsPlayer().GetClass();
-			if (classEntry)
-			{
-				for (const auto &source : classEntry->manastatsources())
-				{
-					if (source.statid() == statId)
-					{
-						stat += static_cast<int32>(source.factor() * static_cast<float>(statValue));
-					}
-				}
-			}
-		}
-
-		return stat;
-	}
-
-	int32 GameUnitC::GetAttackPowerFromStat(int32 statId) const
-	{
-		int32 stat = 0;
-
-		if (IsPlayer())
-		{
-			// 20 is the base value
-			const int32 statValue = GetStat(statId);
-
-			const auto *classEntry = AsPlayer().GetClass();
-			if (classEntry)
-			{
-				for (const auto &source : classEntry->attackpowerstatsources())
-				{
-					if (source.statid() == statId)
-					{
-						stat += static_cast<int32>(source.factor() * static_cast<float>(statValue));
-					}
-				}
-			}
-		}
-
-		return stat;
+		return mmo::GetAttributeEffect(*classEntry, attributeId, static_cast<float>(GetStat(static_cast<int32>(attributeId))), effect);
 	}
 
 	uint8 GameUnitC::GetAttributeCost(uint32 attribute) const
+	{
+		return 0;
+	}
+
+	uint8 GameUnitC::GetAssignedAttributePoints(uint32 attribute) const
 	{
 		return 0;
 	}

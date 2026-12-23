@@ -31,6 +31,7 @@
 #include "scene_graph/world_grid.h"
 #include "scene_graph/animation_notify.h"
 #include "game_client/projectile_manager.h"
+#include "game_client/shard_crossfade.h"
 
 #include "base/id_generator.h"
 #include "world_deserializer.h"
@@ -306,6 +307,14 @@ namespace mmo
 		/// @return The sound entry id, or 0 for none.
 		uint32 ResolveZoneSound(const proto_client::ZoneEntry *zone, bool music) const;
 
+		/// @brief Starts the ambience of the place the character is about to appear at, behind the loading
+		///        screen. The regular zone update later finds it playing and carries on with it.
+		void StartArrivalAmbience(const Vector3& position);
+
+		/// @brief Starts the arrival ambience as soon as its stream is open, and ends the login music then.
+		///	Called while the world loads, when the regular update does not run.
+		void UpdateArrivalAudio();
+
 		/// @brief Retargets the environment to the profile of a zone. Snaps on world enter and on
 		///        teleports (a move of more than 200 m within one update), fades otherwise.
 		/// @param zoneId The zone the controlled unit stands in (0 = none).
@@ -327,6 +336,10 @@ namespace mmo
 
 		void SetupFoliage();
 
+		/// Key identifying a distinct procedural foliage layer derived from terrain material data:
+		/// the painted terrain material (base or instance), the bound layer index and the mesh asset.
+		using FoliageLayerKey = std::tuple<const MaterialInterface*, uint8, String>;
+
 		/// @brief Registers procedural foliage layers from the tile materials of a loaded terrain page.
 		/// @param pageX The terrain page X index.
 		/// @param pageY The terrain page Y index.
@@ -336,6 +349,10 @@ namespace mmo
 		/// @param pageX The terrain page X index.
 		/// @param pageY The terrain page Y index.
 		void UnregisterPageFoliage(uint32 pageX, uint32 pageY);
+
+		/// @brief Ref-decrements foliage layers and removes the ones no page uses anymore.
+		/// @param keys The layers to release, one reference each.
+		void ReleaseFoliageLayers(const std::vector<FoliageLayerKey>& keys);
 
 		void SetupPacketHandler();
 
@@ -347,6 +364,9 @@ namespace mmo
 		void OnRealmDisconnected();
 
 		void OnEnterWorldFailed(game::player_login_response::Type error);
+
+		/// The world is full: the player waits on the character screen.
+		void OnLoginQueueStatus(uint32 position);
 
 		void RegisterGameplayCommands();
 
@@ -543,6 +563,27 @@ namespace mmo
 
 		PacketParseResult OnTransferPending(game::IncomingPacket &packet);
 
+		/// The old world node has let the character go; the next one has not shown it yet.
+		void OnNodeSwitched();
+
+		/// Treats every request to the world node that has no answer yet as failed, and closes the
+		/// windows that depend on it.
+		void AbandonNodeRequests();
+
+		/// The next world node shows the character: it takes over the values, everything else goes.
+		/// @param packet Reads the creation block of the character.
+		/// @return False if the block is malformed.
+		bool TakeOverCharacter(io::Reader& packet);
+
+		/// The next world node has sent everything about the character and its surroundings.
+		PacketParseResult OnShardArrived(game::IncomingPacket& packet);
+
+		/// Shows the loading screen if a change to another shard takes too long.
+		void UpdateShardChange();
+
+		/// Shows the loading screen and drops everything that belongs to the map the player leaves.
+		void LeaveCurrentWorld(uint32 newMapId);
+
 		PacketParseResult OnNewWorld(game::IncomingPacket &packet);
 
 		PacketParseResult OnGroupInvite(game::IncomingPacket &packet);
@@ -566,6 +607,10 @@ namespace mmo
 
 		PacketParseResult OnShutdownCountdown(game::IncomingPacket &packet);
 
+		PacketParseResult OnWorldNotice(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmShardListResult(game::IncomingPacket &packet);
+
 		/// @brief Handles the GameTimeInfo packet.
 		/// @param packet The incoming packet.
 		/// @return The packet parse result.
@@ -584,6 +629,14 @@ namespace mmo
 	private:
 		/// Console 'shutdown <seconds | m:ss | h:mm:ss>' / 'shutdown cancel' (operators only; the realm checks).
 		void Command_Shutdown(const std::string &cmd, const std::string &args) const;
+
+		/// Requests the list of shards; the answer is printed to the console.
+		void Command_Shards(const std::string &cmd, const std::string &args) const;
+
+		/// Moves the own character into another shard of its map.
+		void Command_ShardGoto(const std::string &cmd, const std::string &args) const;
+
+		void Command_ShardClose(const std::string &cmd, const std::string &args) const;
 
 #ifdef MMO_WITH_DEV_COMMANDS
 		void Command_CheckLineOfSight(const std::string &cmd, const std::string &args) const;
@@ -880,7 +933,6 @@ namespace mmo
 		std::unique_ptr<RaySceneQuery> m_rayQuery;
 
 		RealmConnector::PacketHandlerHandleContainer m_worldPacketHandlers;
-		RealmConnector::PacketHandlerHandleContainer m_worldChangeHandlers;
 
 		ActionBar &m_actionBar;
 		SpellCast &m_spellCast;
@@ -937,10 +989,6 @@ namespace mmo
 
 		/// Baked low-resolution stand-ins for the terrain pages beyond the streamed full-resolution ones.
 		std::unique_ptr<terrain::FarTerrain> m_farTerrain;
-
-		/// Key identifying a distinct procedural foliage layer derived from terrain material data:
-		/// the painted terrain material (base or instance), the bound layer index and the mesh asset.
-		using FoliageLayerKey = std::tuple<const MaterialInterface*, uint8, String>;
 
 		/// A runtime foliage layer registered from terrain material data, ref-counted by the number
 		/// of loaded terrain pages whose tiles reference it.
@@ -1014,6 +1062,18 @@ namespace mmo
 
 		/// True between TransferPending and NewWorld; later TransferPending packets for the same transfer are ignored.
 		bool m_transferPending = false;
+
+		/// When the old world node let the character go.
+		GameTime m_shardChangeStart = 0;
+
+		/// Exchanges what is around the character when it changes to another shard.
+		ShardCrossfade m_shardCrossfade;
+
+		/// Whether the new shard is still showing what is around the character.
+		bool m_isSpawningShard = false;
+
+		/// Whether the loading screen is shown because of a slow shard change.
+		bool m_shardChangeHasLoadingScreen = false;
 
 		AreaTriggerManager m_areaTriggerManager;
 

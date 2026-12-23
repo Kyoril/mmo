@@ -4557,6 +4557,16 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 				selectable.GetEntry().set_respawndelay(respawnDelay);
 			}
 
+			bool dynamicRespawn = selectable.GetEntry().dynamic_respawn();
+			if (ImGui::Checkbox("Dynamic Respawn", &dynamicRespawn))
+			{
+				selectable.GetEntry().set_dynamic_respawn(dynamicRespawn);
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Respawn faster while many players are around.\nSwitch off for rare creatures. No effect in dungeons and raids.");
+			}
+
 			static const char *s_movementModeStrings[] = {
 				"Stationary",
 				"Random Movement",
@@ -4979,6 +4989,40 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 			if (ImGui::IsItemHovered())
 			{
 				ImGui::SetTooltip("Upward speed (units per second) for gliding players inside this trigger. 0 = no updraft.");
+			}
+
+			ImGui::Separator();
+
+			// Hazard: hurts players standing inside the volume (0 = no hazard)
+			uint32 hazardSpell = selectable.GetEntry().hazard_spell();
+			if (ImGui::InputScalar("Hazard Spell", ImGuiDataType_U32, &hazardSpell))
+			{
+				if (hazardSpell != 0)
+				{
+					selectable.GetEntry().set_hazard_spell(hazardSpell);
+				}
+				else
+				{
+					selectable.GetEntry().clear_hazard_spell();
+					selectable.GetEntry().clear_hazard_interval();
+				}
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Spell cast again and again on every player standing inside this trigger, e.g. a burn. 0 = no hazard.");
+			}
+
+			if (hazardSpell != 0)
+			{
+				uint32 hazardInterval = selectable.GetEntry().hazard_interval();
+				if (ImGui::InputScalar("Hazard Interval (ms)", ImGuiDataType_U32, &hazardInterval))
+				{
+					selectable.GetEntry().set_hazard_interval(hazardInterval);
+				}
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("Time between two casts on the same player. 0 = 1000 ms. The server checks twice a second.");
+				}
 			}
 		}
 	}

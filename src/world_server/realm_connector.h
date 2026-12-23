@@ -3,16 +3,25 @@
 #pragma once
 
 #include "auth_protocol/auth_connector.h"
+#include "base/clock.h"
 #include "base/big_number.h"
 #include "base/sha1.h"
 #include "game/game.h"
 #include "game/mail.h"
 #include "game/bug_report.h"
+#include "game/character_transit.h"
+#include "base/localization.h"
+#include "game_server/character_data.h"
 #include "base/signal.h"
+#include "player_server.h"
+#include "prepared_characters.h"
+#include "reserved_characters.h"
 #include "subsystem_state.h"
 
 #include "asio/io_service.hpp"
 
+#include <functional>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -37,11 +46,14 @@ namespace mmo
 	class TimerQueue;
 	class WorldInstanceManager;
 	class PlayerManager;
+	class Player;
+	class WorldInstance;
 
 	/// A connector which will try to log in to a realm server.
 	class RealmConnector final
 		: public auth::Connector
 		, public auth::IConnectorListener
+		, public IPlayerServerHost
 	{
 	public:
 		/// Initializes a new instance of the TestConnector class.
@@ -66,6 +78,21 @@ namespace mmo
 		/// to vanish.
 		void Shutdown();
 
+		/// Saves and removes a character, then tells the realm that it left. In this order: the realm
+		/// may hand the character to another world node as soon as it hears that it left here.
+		/// @param characterGuid The character. Nothing happens if it is not on this node.
+		/// @param reason Why it leaves, passed on to the realm.
+		void RemoveCharacter(ObjectGuid characterGuid, auth::WorldLeftReason reason);
+
+		/// Removes all players and instances without telling anybody. Without its realm this node
+		/// cannot save anything, and the realm gives the characters to other nodes.
+		void DiscardWorld();
+
+		/// Removes a character on the next turn of the io loop, for callers which are still inside
+		/// one of the player's own functions.
+		/// @param characterGuid The character to remove.
+		void QueueKick(ObjectGuid characterGuid);
+
 		/// Removes every player from this node the way PlayerCharacterLeave does, which sends each
 		/// character's data to the realm. Used before shutting down, so progress is saved.
 		void RemoveAllPlayers();
@@ -76,6 +103,13 @@ namespace mmo
 		/// Updates the list of map ids that can be hosted by this world node and if connected, propagates this
 		///	list to the realm server.
 		///	@param mapIds Set of map ids that can be hosted.
+		/// Lets clients connect to this node themselves instead of through the realm. Call before Login.
+		/// @param port Port to listen on.
+		/// @param publicAddress Address (ip or dns name) under which clients reach this node.
+		/// @param publicPort Port under which clients reach this node.
+		/// @returns false if the port cannot be used.
+		bool AcceptPlayers(uint16 port, const String& publicAddress, uint16 publicPort);
+
 		void UpdateHostedMapList(const std::set<uint64>& mapIds);
 		
 		/// Notifies the realm that a world instance has been created.
@@ -85,6 +119,9 @@ namespace mmo
 		/// Notifies the realm that a world instance has been destroyed.
 		///	@param instanceId The id of the instance that has been destroyed.
 		void NotifyInstanceDestroyed(InstanceId instanceId);
+
+		/// Sets how many players this node is meant to carry, which it reports to the realm.
+		void SetPlayerCapacity(const uint32 capacity) { m_playerCapacity = capacity; }
 
 		/// @brief Sends a proxy packet directly to the client with the given character guid.
 		/// @param characterGuid The guid of the character to send to.
@@ -106,7 +143,21 @@ namespace mmo
 		void SendCreatePet(uint64 characterGuid, const PersistentPetData& request);
 
 		/// Sends a teleport request to the realm server.
-		void SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing);
+		void SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing, bool landsSafely);
+
+		/// Tells the realm that a character may go to another shard now.
+		void SendShardMoveReady(uint64 characterGuid, const InstanceId& target);
+
+		/// Tells the realm that a character may not go to another shard at the moment.
+		void SendShardMoveRefused(uint64 characterGuid);
+
+		/// Tells the realm that a character stays although it was to be handed over.
+		void SendHandOverGivenUp(uint64 characterGuid, uint64 ticketId);
+
+		/// Sends what a character takes along to another shard besides its data.
+		/// @param ordersSeen How many orders for the character this node carried out since it was told
+		///        to hand it over.
+		void SendCharacterTransit(uint64 characterGuid, uint32 ordersSeen, const CharacterTransit& transit);
 
 		/// Notifies the realm server that a character left the world instance.
 		void NotifyWorldInstanceLeft(uint64 characterGuid, auth::WorldLeftReason reason);
@@ -137,6 +188,9 @@ namespace mmo
 
 		/// Asks the realm to re-attach an item to a mail after a failed delivery.
 		void SendMailRestoreItem(uint64 mailId, const MailAttachment& attachment);
+
+		/// Sets the time between two regular saves of a character, 0 for none.
+		void SetCharacterSaveInterval(GameTime interval) { m_characterSaveInterval = interval; }
 
 		/// @brief Sets the fall damage configuration values.
 		/// @param minHeight Minimum fall distance in meters before fall damage starts.
@@ -216,8 +270,25 @@ namespace mmo
 		/// Handles the realm-wide time of day sent by the realm after login and on every change.
 		PacketParseResult OnTimeOfDay(auth::IncomingPacket& packet);
 
-		/// Handles the realm's request to destroy an empty dungeon instance (instance reset).
+		/// Handles the realm's order to open a shard of a persistent map.
+		PacketParseResult OnCreateShard(auth::IncomingPacket& packet);
+
+		/// The realm wants a character in another shard as soon as it is not busy.
+		PacketParseResult OnMoveToShard(auth::IncomingPacket& packet);
+
+		/// The realm no longer wants a character in another shard.
+		PacketParseResult OnCancelMoveToShard(auth::IncomingPacket& packet);
+
+		/// Handles the realm's request to destroy an empty instance (dungeon reset, shard closing).
 		PacketParseResult OnResetInstance(auth::IncomingPacket& packet);
+
+		PacketParseResult OnEndShard(auth::IncomingPacket& packet);
+
+		/// Gets the characters inside an instance.
+		[[nodiscard]] static std::vector<uint64> GetPlayersIn(const WorldInstance& instance);
+
+		/// Saves and logs out whoever is still in an instance, unless it would lose something.
+		void LogOutPlayers(const WorldInstance& instance);
 
 		/// Handles a bug report forwarded by the realm.
 		PacketParseResult OnBugReport(auth::IncomingPacket& packet);
@@ -249,10 +320,93 @@ namespace mmo
 		/// Adds a termination event to the global queue to terminate the server after a certain amount of time.
 		void QueueReconnect();
 
+		/// Reacts to a lost realm link, whatever the reason.
+		void OnLinkDown();
+
+		/// Hides the base function: drops everything while the realm link is down.
+		template <class F>
+		void sendSinglePacket(F generator, const bool autoFlush = true)
+		{
+			if (m_linkUp)
+			{
+				auth::Connector::sendSinglePacket(std::move(generator), autoFlush);
+			}
+		}
+
 		/// Sends the set of map ids that can be hosted to the realm server.
 		void PropagateHostedMapIds();
 
 	private:
+		/// A character the realm handed over, with everything needed to bring it into the world.
+		struct JoinRequest
+		{
+			CharacterData characterData;
+			std::vector<std::string> accountFeatures;
+			LocaleIndex locale {};
+			uint8 gmLevel { 0 };
+
+			/// Whether the first landing costs no health.
+			bool landsSafely { false };
+
+			/// Keeps the instance open until the character is inside.
+			std::shared_ptr<void> reservation;
+
+			/// Set if the character comes from another shard and its client waited here.
+			std::optional<CharacterTransit> transit;
+		};
+
+		/// Creates the character's player and puts it into its instance.
+		void SpawnCharacter(const JoinRequest& request);
+
+		void SendJoinFailed(ObjectGuid characterGuid);
+
+		/// Runs RemoveExpiredCharacters when a ticket given out now has run out.
+		void ScheduleExpiry(GameTime lifetime);
+
+		/// Ends a reservation and the connection that waits for it.
+		void DropReservation(uint64 characterGuid, uint64 ticketId);
+
+		void SendReservationStatus(uint64 characterGuid, uint64 ticketId, auth::ReservationStatus status);
+
+		/// Drops what is left of an earlier visit of the character, without a report to the realm.
+		void RemoveStaleCharacter(ObjectGuid characterGuid);
+
+		/// Gives characters back whose clients did not come in time.
+		void RemoveExpiredCharacters();
+
+		/// Runs an order of the realm for a character, or keeps it until the character is in the world.
+		/// @param isCounted Whether it is one the realm repeats if it comes too late (auth::IsCharacterOrder).
+		/// @returns false if this node does not have the character.
+		bool WithPlayer(ObjectGuid characterGuid, std::function<void(Player&)> order, bool isCounted = true);
+
+		PacketParseResult OnSetGmFlags(auth::IncomingPacket& packet);
+		PacketParseResult OnReserveCharacter(auth::IncomingPacket& packet);
+		PacketParseResult OnCancelReservation(auth::IncomingPacket& packet);
+		PacketParseResult OnHandOverCharacter(auth::IncomingPacket& packet);
+
+	public:
+		// ~ Begin IPlayerServerHost
+		std::optional<TicketInfo> FindTicket(uint64 ticketId) override;
+		void OnClientReady(uint64 characterGuid) override;
+		void OnClientPacket(uint64 characterGuid, uint16 opCode, std::vector<uint8>& body) override;
+		void OnClientLost(uint64 characterGuid, ClientLossReason reason) override;
+		void OnWaitingClientReady(uint64 characterGuid, uint64 ticketId) override;
+		void OnWaitingClientLost(uint64 characterGuid, uint64 ticketId) override;
+		// ~ End IPlayerServerHost
+
+	private:
+		/// Set if clients connect to this node themselves.
+		std::unique_ptr<PlayerServer> m_playerServer;
+		String m_publicAddress;
+		uint16 m_publicPort = 0;
+
+		PreparedCharacters m_preparedCharacters;
+		ReservedCharacters m_reservedCharacters;
+
+		/// Characters whose clients have, or had, their own connection. What is sent to them never
+		/// goes through the realm.
+		std::set<uint64> m_directCharacters;
+
 		// Internal io service
 		asio::io_service& m_ioService;
 		TimerQueue& m_timerQueue;
@@ -309,12 +463,19 @@ namespace mmo
 		/// @brief Fall distance in meters at which fall damage becomes lethal (100% of max HP).
 		float m_fallDamageLethalHeight{ 40.0f };
 
+		GameTime m_characterSaveInterval{ constants::OneMinute };
+
 		WorldSubsystemState* m_subsystems = nullptr;
 		BugReportService* m_bugReports = nullptr;
 		scoped_connection m_subsystemStatusChanged;
 
 		/// True between a successful logon proof and the loss of the connection.
 		bool m_loggedIn = false;
+
+		/// Whether the realm link is up. Nothing is sent while it is down.
+		bool m_linkUp = false;
+
+		uint32 m_playerCapacity = 0;
 
 	public:
 		/// Gets the synchronized world-side group manager.

@@ -144,6 +144,107 @@ Creates a new world node with authentication credentials.
 }
 ```
 
+### Shards
+
+Every persistent map runs in one or more shards. See [world-shards.md](world-shards.md).
+
+#### GET /shards
+
+Lists the shards of all persistent maps and the login queues. `state` is `creating`, `open` or
+`draining`, `players` counts the places taken, those held for players from the queue included.
+`direct` tells whether clients connect to the world node themselves or reach it through the realm.
+
+```json
+{
+  "shards": [
+    { "id": "0b9b1f3a-6a7e-4a52-9d3c-6f0e0d4b2a11", "map": 0, "node": 1, "state": "open", "players": 3, "direct": true, "languages": { "deDE": 3 } }
+  ],
+  "queues": [
+    { "map": 0, "length": 12 }
+  ]
+}
+```
+
+#### POST /shards/drain
+
+Stops a shard from attracting players. It closes as soon as it is empty.
+
+**Request Parameters:**
+- `id` (required): The id of the shard
+
+**Response Status Codes:**
+- `200 OK`: The shard is draining
+- `404 Not Found`: `UNKNOWN_SHARD`
+
+#### POST /shards/close
+
+Closes a shard with everybody inside. They get places in other shards, see a countdown and are sent there at its end.
+`GET /shards` shows the remaining seconds as `closesIn`.
+
+**Request Parameters:**
+- `id` (required): The id of the shard
+- `countdown` (optional): Seconds until whoever is left is sent out. Default: `closeCountdownSeconds` of the configuration
+
+**Response Status Codes:**
+- `200 OK`: The countdown runs, `closesIn` seconds
+- `400 Bad Request`: `INVALID_COUNTDOWN`
+- `404 Not Found`: `UNKNOWN_SHARD`
+- `409 Conflict`: `NOT_POSSIBLE`, `message` says why, for example `12 places are missing in the other shards`
+
+### World nodes
+
+What retiring a node does is described in [world-shards.md](world-shards.md).
+
+#### GET /nodes
+
+Lists the connected world nodes. `state` is `active` or `retiring`, `players` includes held places, `dungeonPlayers` names
+who is in a dungeon there.
+
+```json
+{
+  "nodes": [
+    { "id": 1, "name": "WORLD01", "state": "retiring", "players": 5, "capacity": 400, "shards": 0, "dungeons": 1, "dungeonPlayers": ["Arin", "Belt"] }
+  ]
+}
+```
+
+#### POST /nodes/retire
+
+Moves everybody off a node and shuts it down once it is empty.
+
+**Request Parameters:**
+- `name` (required): The name the node was registered with
+- `countdown` (optional): As for `POST /shards/close`
+
+**Response Status Codes:**
+- `200 OK`: The node retires. `players` have to move, `newShards` open first
+- `400 Bad Request`: `INVALID_COUNTDOWN`
+- `404 Not Found`: `UNKNOWN_NODE`
+- `409 Conflict`: `NOT_POSSIBLE`, `message` says why, for example `No other node hosts map 1`
+
+#### POST /nodes/retire/cancel
+
+Puts a retiring node (`name`) back into the pool. Countdowns that are running are finished.
+
+**Response Status Codes:**
+- `200 OK`: The node stays
+- `404 Not Found`: `NOT_RETIRING`, also if the node was ordered to shut down already
+
+### Subsystems
+
+#### POST /subsystem
+
+Switches a feature on or off for the whole realm while everything runs.
+
+**Request Parameters:**
+- `name` (required): The subsystem, for example `BUG_REPORT` or `SEAMLESS_SHARDS` (changing shards without a loading
+  screen). The names are in `src/shared/game/subsystem.h`
+- `enabled` (required): `1` or `0`
+
+**Response Status Codes:**
+- `200 OK`: The subsystem was switched
+- `400 Bad Request`: `MISSING_PARAMETER` or an unknown name
+
 ### Server Control
 
 #### GET /shutdown
@@ -213,7 +314,7 @@ SIGTERM (`docker stop`) and Ctrl+C run the same sequence without the countdown, 
 The Realm Server is part of the MMO's distributed architecture where:
 
 1. **Login Server** handles account authentication
-2. **Realm Server** manages character data, realm status, and acts as a proxy for world servers
+2. **Realm Server** manages character data, realm status, and hands players over to the world servers (or forwards their packets to nodes without a public address)
 3. **World Server** connects to the realm server to host actual gameplay and map instances
 
 This API allows administrators to monitor and control the realm server, which serves as a central hub for player characters and world server communication within the MMO infrastructure.

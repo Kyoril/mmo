@@ -4,7 +4,9 @@
 #include "game/movement_info.h"
 #include "scene_graph/scene.h"
 
+#include "door_volume.h"
 #include "net_client.h"
+#include "object_mgr.h"
 #include "client_data/project.h"
 #include "game/object_info.h"
 #include "scene_graph/mesh_manager.h"
@@ -174,11 +176,19 @@ namespace mmo
 		return (dynamicFlags & dynamic_world_object_flags::Interactable) != 0;
 	}
 
+	String GameWorldObjectC::MakeSceneName(const String& prefix) const
+	{
+		// Besides the guid it carries a counter: an object that fades out still owns its scene objects
+		// when another shard shows the same guid, and scene names must be unique.
+		static uint64 s_counter = 0;
+		return prefix + std::to_string(GetGuid()) + "_" + std::to_string(s_counter++);
+	}
+
 	void GameWorldObjectC::SetupSceneObjects()
 	{
 		GameObjectC::SetupSceneObjects();
 
-		m_entity = m_scene.CreateEntity(std::to_string(GetGuid()), "Models/Cube/Cube.hmsh");
+		m_entity = m_scene.CreateEntity(MakeSceneName(""), "Models/Cube/Cube.hmsh");
 		m_entity->SetUserObject(this);
 		m_entity->SetQueryFlags(0x00000002);
 		m_entityOffsetNode->AttachObject(*m_entity);
@@ -204,7 +214,7 @@ namespace mmo
 		// Update or create entity
 		if (!m_entity)
 		{
-			m_entity = m_scene.CreateEntity(std::to_string(GetGuid()), meshFile);
+			m_entity = m_scene.CreateEntity(MakeSceneName(""), meshFile);
 			m_entity->SetUserObject(this);
 			m_entity->SetQueryFlags(0x00000002);
 			m_entityOffsetNode->AttachObject(*m_entity);
@@ -226,6 +236,8 @@ namespace mmo
 	void GameWorldObjectC::Update(const float deltaTime)
 	{
 		GameObjectC::Update(deltaTime);
+
+		UpdateDoorCollision();
 
 		if (m_openAnimState)
 		{
@@ -259,11 +271,14 @@ namespace mmo
 		const bool open = Get<uint32>(object_fields::State) != 0;
 
 		// Collision is edge-triggered on the state change: off the instant opening starts (so
-		// players never bump into an opening door), back on the instant closing starts. This
-		// matches the server's line of sight blocking convention. A chest stays solid when opened.
+		// players never bump into an opening door), back on when closing starts. This matches the
+		// server's line of sight blocking convention. Closing leaves the last step to the next
+		// update: only then the object is placed, and the player may stand in the doorway. A chest
+		// stays solid when opened.
 		if (isDoor)
 		{
-			m_entity->SetCollisionEnabled(!open);
+			m_entity->SetCollisionEnabled(false);
+			m_doorCollisionPending = !open;
 		}
 
 		// Doors drawn by a dissolving material (magic barriers) fade instead of moving.
@@ -324,6 +339,34 @@ namespace mmo
 			// Snap to the settled pose (end of the clip).
 			targetState->SetTimePosition(targetState->GetLength());
 		}
+	}
+
+	void GameWorldObjectC::UpdateDoorCollision()
+	{
+		if (!m_doorCollisionPending || !m_entity)
+		{
+			return;
+		}
+
+		const std::shared_ptr<GamePlayerC> player = ObjectMgr::GetActivePlayer();
+		const auto& mesh = m_entity->GetMesh();
+		if (player && mesh)
+		{
+			// The player's collider is not moved with every step, so place it where the player stands.
+			const Capsule& collider = player->GetCollider();
+			const Vector3 offset = player->GetPosition() + Vector3(0.0f, collider.GetRadius(), 0.0f) - collider.GetPointA();
+			const Capsule capsule(collider.GetPointA() + offset, collider.GetPointB() + offset, collider.GetRadius());
+
+			// The root of the collision tree encloses exactly what would block.
+			const auto& nodes = mesh->GetCollisionTree().GetNodes();
+			if (!nodes.empty() && IsCapsuleInsideDoor(capsule, nodes.front().bounds, m_entity->GetParentNodeFullTransform()))
+			{
+				return;
+			}
+		}
+
+		m_doorCollisionPending = false;
+		m_entity->SetCollisionEnabled(true);
 	}
 
 	void GameWorldObjectC::SetupDoorDissolveMaterials()
@@ -405,7 +448,7 @@ namespace mmo
 				return;
 			}
 
-			const String emitterName = "Spark_WO_" + std::to_string(GetGuid());
+			const String emitterName = MakeSceneName("Spark_WO_");
 			m_sparkEmitter = m_scene.CreateParticleEmitter(emitterName);
 			if (!m_sparkEmitter)
 			{

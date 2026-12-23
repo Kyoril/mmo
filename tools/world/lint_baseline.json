@@ -1341,7 +1341,7 @@
     {
       "map": 0,
       "key": "prop_on_road|wobj:1727746655",
-      "message": "SM_hc_CampFire_A.hmsh at (-93.4, 141.6): stands on or next to a road"
+      "message": "Campfire.hwmo at (-93.4, 141.6): stands on or next to a road"
     },
     {
       "map": 0,
@@ -1371,7 +1371,7 @@
     {
       "map": 0,
       "key": "prop_on_road|wobj:2012548175",
-      "message": "SM_hc_CampFire_A.hmsh at (-123.7, 106.1): stands on or next to a road"
+      "message": "Campfire.hwmo at (-123.7, 106.1): stands on or next to a road"
     },
     {
       "map": 0,
@@ -1386,7 +1386,7 @@
     {
       "map": 0,
       "key": "prop_on_road|wobj:2225635037",
-      "message": "SM_hc_CampFire_A.hmsh at (-125.2, 145.9): stands on or next to a road"
+      "message": "Campfire.hwmo at (-125.2, 145.9): stands on or next to a road"
     },
     {
       "map": 0,
@@ -1716,7 +1716,7 @@
     {
       "map": 0,
       "key": "prop_on_road|wobj:7754561438370621472",
-      "message": "SM_hc_CampFire_A.hmsh at (231.0, 759.2): stands on or next to a road"
+      "message": "Campfire.hwmo at (231.0, 759.2): stands on or next to a road"
     },
     {
       "map": 0,
@@ -1761,7 +1761,7 @@
     {
       "map": 0,
       "key": "prop_on_road|wobj:9658200298078390010",
-      "message": "SM_hc_CampFire_A.hmsh at (258.2, 762.7): stands on or next to a road"
+      "message": "Campfire.hwmo at (258.2, 762.7): stands on or next to a road"
     },
     {
       "map": 0,

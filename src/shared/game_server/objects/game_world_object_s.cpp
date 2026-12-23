@@ -41,6 +41,12 @@ namespace mmo
 
 	bool GameWorldObjectS::IsUsable(const GamePlayerS& player) const
 	{
+		// Game masters in godmode can use everything, even what gameplay keeps shut
+		if (player.IsGodmode())
+		{
+			return true;
+		}
+
 		// Check if object is disabled by server
 		const uint32 flags = Get<uint32>(object_fields::ObjectFlags);
 		if (flags & world_object_flags::Disabled)
@@ -221,6 +227,7 @@ namespace mmo
 		// plus the per-spawn override).
 		player.OnQuestObjectUseCredit(GetGuid(), m_entry.id());
 		RaiseTrigger(trigger_event::OnInteraction, &player);
+		player.worldObjectUsed(*this);
 
 		// Quest objects are consumed by their use — despawn so one spawn cannot be spammed for
 		// repeated credit; the spawner's respawn delay brings it back.
@@ -256,6 +263,22 @@ namespace mmo
 						}
 					});
 			}
+		}
+	}
+
+	void GameWorldObjectS::UseUnlocked(GamePlayerS& player)
+	{
+		// Using an object may take it out of the world (a quest object is consumed by its use), so it
+		// is kept alive across the call.
+		const std::shared_ptr<GameObjectS> keepAlive = shared_from_this();
+
+		Use(player);
+
+		// One-time door unlock: if data[1] is set, change the active lock type
+		const uint32 postUnlockLockType = GetPostUnlockLockType();
+		if (postUnlockLockType != 0 && GetWorldInstance() != nullptr)
+		{
+			Set<uint32>(object_fields::LockEntry, postUnlockLockType);
 		}
 	}
 
@@ -456,6 +479,11 @@ namespace mmo
 		if (IsUsable(player))
 		{
 			dynamicFlags |= dynamic_world_object_flags::Interactable;
+		}
+
+		if (player.IsGodmode())
+		{
+			dynamicFlags |= dynamic_world_object_flags::DirectUse;
 		}
 
 		return dynamicFlags;

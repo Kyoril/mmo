@@ -288,6 +288,12 @@ namespace mmo
 		bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
 		bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
 		VERIFY(SUCCEEDED(m_device->CreateBlendState(&bd, &m_alphaBlendState)));
+
+		bd.RenderTarget[0].SrcBlend = D3D11_BLEND_BLEND_FACTOR;
+		bd.RenderTarget[0].DestBlend = D3D11_BLEND_INV_BLEND_FACTOR;
+		bd.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_BLEND_FACTOR;
+		bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_BLEND_FACTOR;
+		VERIFY(SUCCEEDED(m_device->CreateBlendState(&bd, &m_fadeBlendState)));
 	}
 
 	void GraphicsDeviceD3D11::CreateConstantBuffers()
@@ -606,6 +612,7 @@ namespace mmo
 		m_samplerStates.clear();
 		m_depthStencilStates.clear();
 
+		m_fadeBlendState.Reset();
 		m_alphaBlendState.Reset();
 		m_opaqueBlendState.Reset();
 		m_immContext.Reset();
@@ -999,6 +1006,12 @@ namespace mmo
 		switch (blendMode)
 		{
 		case BlendMode::Opaque:
+			if (m_objectOpacity < 1.0f)
+			{
+				const float factor[4] = { m_objectOpacity, m_objectOpacity, m_objectOpacity, m_objectOpacity };
+				m_immContext->OMSetBlendState(m_fadeBlendState.Get(), factor, 0xFFFFFFFF);
+				return;
+			}
 			blendState = m_opaqueBlendState.Get();
 			break;
 		case BlendMode::Alpha:
@@ -1008,6 +1021,22 @@ namespace mmo
 
 		ASSERT(blendState);
 		m_immContext->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
+	}
+
+	void GraphicsDeviceD3D11::SetObjectOpacity(const float opacity)
+	{
+		if (m_objectOpacity == opacity)
+		{
+			return;
+		}
+
+		m_objectOpacity = opacity;
+		if (m_blendMode == BlendMode::Opaque)
+		{
+			// The blend state in use belongs to the opacity before.
+			m_blendMode = BlendMode::Undefined;
+			SetBlendMode(BlendMode::Opaque);
+		}
 	}
 
 	void GraphicsDeviceD3D11::CaptureState()
@@ -1577,8 +1606,6 @@ namespace mmo
 
 	void GraphicsDeviceD3D11::Render(const RenderOperation& operation)
 	{
-		PROFILE_SCOPE("D3D11::Render");
-
 		// The immediate context is main-thread-only; worker jobs must stage CPU data
 		// and leave GPU uploads/draws to the main thread (see docs/threading.md).
 		ASSERT_MAIN_THREAD();
@@ -1747,7 +1774,7 @@ namespace mmo
 					operation.instanceCount,
 					operation.indexData->indexStart,
 					0,
-					0);
+					operation.instanceStart);
 			}
 		}
 		else

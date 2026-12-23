@@ -23,6 +23,7 @@ namespace mmo
 		class SpellEffect;
 	}
 
+	class CastSpellMods;
 	class GameUnitS;
 
 	/// Defines how multiple instances of a spell's aura interact when applied to the same target.
@@ -79,6 +80,9 @@ namespace mmo
 		void HandleAreaAuraTick();
 
 		void RemoveSelf();
+
+		/// Raises OnSpellAuraRemoved on the owner on the next tick, unless the spell's aura is back by then.
+		void RaiseRemovedTrigger() const;
 
 		bool ShouldRemoveAreaAuraDueToCasterConditions(const std::shared_ptr<GameUnitS>& caster, uint64 ownerGroupId, const Vector3& position, float range) const;
 
@@ -187,6 +191,31 @@ namespace mmo
 		/// Updates m_stackCount per the spell's stack_reset_policy.
 		void RefreshAura(const proto::SpellEntry& incomingSpell);
 
+		/// Makes the periodic damage and healing of this aura as strong as that of a new cast of the same
+		/// spell which refreshes it. Ticks and duration are not touched.
+		/// @param incoming The aura of the new cast, which is not going to be applied.
+		void TakeOverPeriodicStrength(const AuraContainer& incoming);
+
+		/// Whether the aura carries spell modifiers with charges ("your next N casts ..."). Casts use these
+		/// charges (UseSpellModCharge), proc events do not.
+		bool HasChargedSpellMods() const;
+
+		/// How often the aura was gained: 1 plus the number of refreshes.
+		uint32 GetGrantCount() const { return m_grantCount; }
+
+		/// Uses one charge of the aura's spell modifiers for a cast and removes the aura with its last one.
+		/// If the aura was gained again during the cast, only what the cast noted is taken: the new
+		/// application stays, with the stacks gained since then.
+		/// @param notedGrantCount The grant count when the cast started.
+		void UseSpellModCharge(uint32 notedGrantCount);
+
+		/// Remembers the charged spell modifiers of the cast that applied this aura, for the spells its
+		/// ticks trigger.
+		void SetCastSpellMods(std::shared_ptr<const CastSpellMods> mods) { m_castSpellMods = std::move(mods); }
+
+		/// Gets the charged spell modifiers of the cast that applied this aura. Null if there was no cast.
+		const std::shared_ptr<const CastSpellMods>& GetCastSpellMods() const { return m_castSpellMods; }
+
 		/// Gets the maximum number of base points for a specific aura type.
 		int32 GetMaximumBasePoints(AuraType type) const;
 
@@ -271,6 +300,8 @@ namespace mmo
 		uint32 m_procChance = 0;
 
 		uint32 m_stackingCategoryId { 0 };          // Cached from m_spell.stacking_category_id() at construction
+		uint32 m_grantCount { 1 };                  // Applications so far, see GetGrantCount
+		std::shared_ptr<const CastSpellMods> m_castSpellMods; // Of the cast that applied this aura
 		uint32 m_stackCount { 1 };                  // Current stack count; incremented or reset by RefreshAura
 	};
 

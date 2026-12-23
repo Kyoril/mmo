@@ -2,9 +2,11 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <memory>
 #include <queue>
 #include <set>
+#include <unordered_map>
 #include <vector>
 
 #include "game_object_c.h"
@@ -186,6 +188,15 @@ namespace mmo
 		virtual void InitializeFieldMap() override;
 
 		bool OnAuraUpdate(io::Reader &reader);
+
+		/// The same character, sent complete by the world node of another shard. Takes over all values, but
+		/// keeps position, movement and animation. Auras that are still there do not play their effects
+		/// again: until EndTakeOver, aura updates are only stored.
+		/// @param reader Reads what Deserialize reads for a new object. Check it for errors afterwards.
+		virtual void TakeOver(io::Reader& reader);
+
+		/// Everything about the character has arrived. Shows which auras came or went.
+		void EndTakeOver();
 
 		void SetQuestGiverStatus(QuestgiverStatus status);
 		QuestgiverStatus GetQuestGiverStatus() const { return m_questGiverStatus; }
@@ -588,13 +599,18 @@ namespace mmo
 		/// This function is only used for UI display. All calculation is done on the server!
 		float GetArmorReductionFactor() const;
 
-		int32 GetHealthFromStat(int32 statId) const;
-
-		int32 GetManaFromStat(int32 statId) const;
-
-		int32 GetAttackPowerFromStat(int32 statId) const;
+		/// Gets what an attribute currently adds to one of the values it feeds, for UI display.
+		/// @param attributeId Id of the attribute.
+		/// @param effect Name of the effect, see mmo::GetAttributeEffect.
+		/// @returns The contribution, 0 if the unit is no player or its class has no such source.
+		float GetAttributeEffect(uint32 attributeId, const std::string& effect) const;
 
 		virtual uint8 GetAttributeCost(uint32 attribute) const;
+
+		/// Gets the points the player assigned to an attribute, which decide its stage.
+		/// @param attribute Id of the attribute.
+		/// @returns The assigned points, 0 for units that are no players.
+		virtual uint8 GetAssignedAttributePoints(uint32 attribute) const;
 
 		GameAuraC *GetAura(uint32 index) const;
 
@@ -684,6 +700,12 @@ namespace mmo
 		void StopAttack();
 
 		void NotifyAttackStopped();
+
+		/// Whether the server classifies the creature as elite or a boss.
+		[[nodiscard]] bool IsElite() const
+		{
+			return (Get<uint32>(object_fields::Flags) & unit_flags::Elite) != 0;
+		}
 
 		bool IsInCombat() const { return (Get<uint32>(object_fields::Flags) & unit_flags::InCombat) != 0; }
 
@@ -1003,6 +1025,19 @@ namespace mmo
 
 		void UpdateMovementInfo();
 
+		/// Reacts to the fields that are marked as changed.
+		void ApplyFieldChanges();
+
+		void ReadSpeeds(io::Reader& reader);
+
+		/// Caster by spell id.
+		using AuraCasters = std::unordered_map<uint32, uint64>;
+
+		[[nodiscard]] AuraCasters GetAuraCasters() const;
+
+		/// Plays the effects of auras that came or went.
+		void NotifyAuraChanges(const AuraCasters& oldAuraCasterIds, const AuraCasters& newAuraCasterIds);
+
 	public:
 		void Apply(const VisibilitySetPropertyGroup &group, const AvatarConfiguration &configuration) override;
 		void Apply(const MaterialOverridePropertyGroup &group, const AvatarConfiguration &configuration) override;
@@ -1290,5 +1325,8 @@ namespace mmo
 		/// @brief Client-side spell modifier cache. 
 		/// Key: packed (type << 16 | effectIndex << 8 | op), Value: total modifier value.
 		std::map<uint32, int32> m_spellMods;
+
+		/// The auras before TakeOver, until EndTakeOver.
+		std::optional<AuraCasters> m_auraCastersBefore;
 	};
 }

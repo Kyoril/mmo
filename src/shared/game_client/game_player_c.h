@@ -45,6 +45,9 @@ namespace mmo
 
 		virtual void Deserialize(io::Reader& reader, bool complete) override;
 
+		/// @copydoc GameUnitC::TakeOver
+		void TakeOver(io::Reader& reader) override;
+
 		virtual void Update(float deltaTime) override;
 
 		virtual void InitializeFieldMap() override;
@@ -54,6 +57,9 @@ namespace mmo
 		void SetName(const String& name);
 
 		uint8 GetAttributeCost(uint32 attribute) const override;
+
+		/// @copydoc GameUnitC::GetAssignedAttributePoints
+		uint8 GetAssignedAttributePoints(uint32 attribute) const override;
 
 		void NotifyItemData(const ItemInfo& data);
 
@@ -213,9 +219,10 @@ namespace mmo
 
 		virtual void SetupSceneObjects() override;
 
+		/// Changes the model and puts the worn equipment on the new one.
 		void OnDisplayIdChanged() override;
 
-		/// Re-applies equipment and the collider once a model whose loading was deferred is in place.
+		/// Sets up the collider once a model whose loading was deferred is in place.
 		void OnDeferredDisplayApplied() override;
 
 		void OnEquipmentChanged(uint64);
@@ -258,6 +265,12 @@ namespace mmo
 		void PlayLegacyFootstepSound(const Vector3& soundPosition);
 
 	private:
+		/// Reads one byte of a field block that holds one byte per attribute, see object_fields::AttributePointCost.
+		/// @param firstField First field of the block.
+		/// @param attribute Id of the attribute.
+		/// @returns The value, 0 for an id beyond the attribute slots.
+		[[nodiscard]] uint8 GetAttributeByte(uint32 firstField, uint32 attribute) const;
+
 		/// Item subclass of the equipped main hand weapon. 0 = unarmed.
 		uint32 m_mainHandSubclass = 0;
 

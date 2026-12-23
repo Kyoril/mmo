@@ -49,7 +49,60 @@ same regardless of active class. The **allocation** of those points is stored **
 - Switching class un-applies the old class's spending profile and applies the new class's profile.
 - A class you have never allocated has its full pool unspent, giving a one-time spend opportunity; the
   allocation is remembered and restored whenever you return to that class.
+- The same point can be worth a different amount for another class: the attributes (Might, Finesse,
+  Fortitude, Fervor, Instinct) are shared, but what they give comes from the `*Sources` of each
+  `ClassEntry`, e.g. attack power, crit and spell damage. The factors are kept in
+  `tools/attributes/rework_attributes.py` and checked with `tools/attributes/balance_report.py`; the table is
+  in [the attribute rework design](superpowers/specs/2026-12-22-attribute-rework-design.md).
 - No manual resets are ever required when switching.
+
+### Attribute stages
+
+5, 10 and 15 **assigned** points in an attribute unlock its stages. Points that come with the level, from items or from
+buffs do not count, so the bonuses follow the active class like the spending profile does.
+
+- **Stage 1** is the same for every class (e.g. Fortitude: +5 % maximum health) and stays active beside the others.
+- **Stage 2 and 3** are a bonus of the class. Stage 3 *replaces* stage 2: their values do not add up.
+- All of them are given and taken by `GamePlayerS::RefreshAttributeStages()`, after a point is assigned, after a reset
+  (the Tome of Rebirth or a refund), after a class change and when the character enters a world. It compares the
+  wanted spells (`CollectAttributeStageSpells`, `src/shared/game/attribute_stages.h`) with the active ones, so it may be
+  called at any time. Nothing is stored: login and shard change work the bonuses out again from the assigned points,
+  before current health and mana are set.
+- A stage spell is a hidden passive, not a learned spell: it is not in the spellbook, the buff bar or the database. What
+  it triggers is a normal buff. If the stage is lost, a running buff is not cut short.
+- "Your next ..." bonuses belong to a cast: it notes them when it starts and uses them up when it goes off.
+
+| Data | Field | Meaning |
+|---|---|---|
+| `attributes.data` | `stageThresholds` | assigned points for stage 1, 2 and 3, ascending; empty = no stages |
+| `attributes.data` | `stageSpell` | the stage 1 passive |
+| `classes.data` | `attributeStages { attribute, stage, spell }` | the passive of a class for stage 2 or 3 |
+| `spells.data` | 2100-2104, 2110-2159, 2160-2209 | stage 1 passives, class passives, the spells these trigger |
+
+The client reads the assigned points from the player field `AttributePointsAssigned` (one byte per attribute) and takes
+thresholds, names and texts from its copies of the same tables. The table of all bonuses is in
+[the attribute rework design](superpowers/specs/2026-12-22-attribute-rework-design.md), section "Stages".
+
+**Adding or changing a bonus.** The spells are written by a tool. Do not edit them in the editor, the next run would undo it.
+
+1. Change the bonus in the design, then in `BONUSES` (or `UNIVERSAL`) of `tools/attributes/author_stages.py`: name, icon,
+   the event that triggers it (`KILL`, `DONE_TECHNIQUE`, ...), what it does (`aura`, `modifier` or `instant`), the values of
+   stage 2 and 3 and the texts in deDE, enUS, frFR and ruRU. Numbers in the texts come from placeholders.
+2. The passive must carry its auras itself and must not have a `TriggerSpell` effect: only the auras of the stage spell are
+   removed with the stage. An effect the engine lacks is a new aura or effect type, not a special case for one spell.
+3. `py tools/attributes/author_stages.py` shows what would change, `--apply` writes the editor data and the ClientDB. Both
+   are submodules. The tool is idempotent.
+4. Update the expected bonus in `tools/tests/test_attribute_stages.py`, which repeats the numbers of the design on purpose,
+   and run `py -m unittest tools.tests.test_attribute_stages`.
+5. Test what it does in `src/tests/game_server_tests/attribute_stage_bonus_test.cpp`
+   (`game_server_tests "[stage_bonus]"`, one case per bonus, with the real data).
+6. `py tools/attributes/balance_report.py`: no way to put stages into the attributes may do more than 15 % over the
+   average of its class (the Cleric has an exception, see the design). `test_attribute_rework.py` checks it.
+7. Copy new texts to `tools/ui_test/mocks/21_attribute_stages.lua` and look at the tooltip with the `character_attributes`
+   scenario of `ui_test`.
+
+End to end, `e2e/scenarios/attribute_points.lua` covers stage 1, relog and reset, `attribute_stages.lua` a class bonus and
+health across a logout, and `seamless_group_join.lua` the shard change.
 
 ### Spellbook (class-bound, FFXIV-like)
 

@@ -41,6 +41,14 @@ worldManager =
 	maxCount = 255
 )
 
+shards = 
+(
+	maxPerMap = ${SHARDS_MAX_PER_MAP:-1}
+	softLimit = ${SHARDS_SOFT_LIMIT:-150}
+	hardLimit = ${SHARDS_HARD_LIMIT:-200}
+	autoMerge = ${SHARDS_AUTO_MERGE:-1}
+)
+
 folders = 
 (
 	data = "${DATA_DIR}"

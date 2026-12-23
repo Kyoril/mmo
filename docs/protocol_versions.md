@@ -4,8 +4,8 @@ Two constants describe what a binary can say on the wire:
 
 | Constant | Defined in | Current |
 |---|---|---|
-| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 13 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 48 |
+| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 17 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 56 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -104,6 +104,10 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 17 | 2026-12-22 | Merging shards: realm->world `EndShard` (instance id, uint8 hasEnded: 0 if the shard stays open after all); `ResetInstance` ends with uint8 isForced; `MoveToShard` modes `Forced` and `ForcedLoadingScreen`; `PlayerCharacterJoin` has uint8 landsSafely before the join mode; world->realm `TeleportRequest` ends with uint8 landsSafely |
+| 16 | 2026-12-22 | Seamless shard change: realm->world `ReserveCharacter`, `CancelReservation`, `HandOverCharacter`; world->realm `ShardMoveReady`, `ShardMoveRefused`, `ReservationStatus`, `HandOverGivenUp`, `CharacterTransit`; `world_left_reason::ShardChange` (before `Unknown`); `MoveToShard` ends with uint8 `shard_move_mode`; the ticket flag of `PlayerCharacterJoin` is a `join_mode`, and `Adopt` is followed by uint64 ticketId and a `CharacterTransit`. Subsystem id 4 `SEAMLESS_SHARDS` (realm-owned) |
+| 15 | 2026-12-22 | Direct node connection: world->realm `PropagateMapList` ends with the public address (uint8-counted) and uint16 port of the node's player server, empty if players reach it through the realm. realm->world `PlayerCharacterJoin` ends with uint8 GM level and uint8 has-ticket, followed by uint64 ticket id and 32 bytes of key. realm->world `SetGmFlags` (uint64 character guid, uint8 flags) and world->realm `PlayerCharacterPrepared` (packed guid, instance id) appended; `world_left_reason::ConnectionLost` inserted before `Unknown` |
+| 14 | 2026-12-21 | World shards: realm->world `CreateShard` (instance id, uint32 map id), `MoveToShard` (uint64 character guid, instance id) and `CancelMoveToShard` (uint64 character guid), and world->realm `ShardCreateFailed` (instance id) appended; world->realm `PropagateMapList` ends with a uint32 player capacity. A character only joins a persistent map in an instance the realm ordered before |
 | 13 | 2026-11-01 | Persistent pets: realm->world `PlayerPetData` (uint64 character guid + uint8-counted `PersistentPetData` list, sent right after `PlayerCharacterJoin`) and `PetCreated` (character guid + the created pet), world->realm `PetData` (the same list, sent with every character save and on every stored pet change) and `CreatePet` (character guid + the pet to create, id 0). `PersistentPetData` is written by `src/shared/game_server/pets/persistent_pet.cpp` |
 | 12 | 2026-10-29 | Data-driven attributes: `CharacterClassData` (inside CharacterData and the world->realm character updates) carries `MaxAttributes` (10) spent-point counts instead of 5, followed by a uint32 `attributeLayout` |
 | 11 | 2026-10-20 | Realm selection redesign: every `RealmList` entry carries a trailing uint8 `realm_population` band and a uint32 player count, which is exact only for GM accounts and `HiddenRealmPlayerCount` (0xFFFFFFFF) for everyone else |
@@ -122,6 +126,14 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 56 | 2026-12-22 | Merging shards: realm->client `WorldClosing` (uint8 world_closing_notice, uint32 seconds, uint8-counted name), client->realm `SwitchWorldNow` (empty) and `GmShardClose` (uint8-counted shard id, uint32 seconds) |
+| 55 | 2026-12-22 | Attribute stages: new player field block `AttributePointsAssigned` (assigned points, one byte per attribute id, capped at 255) after `AttributePointCost`, which shifts `TalentPoints` and every later player field by 3 |
+| 54 | 2026-12-22 | Critical ticks: `PeriodicAuraLog` carries a uint8 crit flag right after the uint32 aura type, for damage, heal and energize ticks (always 0 for energize) |
+| 53 | 2026-12-22 | Seamless shard change: realm->client `PrepareNode` (EnterNodeData) and `CancelNode` (uint64 ticketId), node->client `SwitchNode` (uint64 ticketId) and `ShardArrived`, client->node `ShardArrival` (MovementInfo); subsystem id 5 `SEAMLESS_SHARDS` joins `SubsystemStatus` |
+| 52 | 2026-12-22 | Tutorial progress per account: realm->client `TutorialState` (uint8 enabled, uint8 introQuestRewarded, container<uint16> uint16 lesson ids), client->realm `TutorialLessonCompleted` (uint16), `TutorialSetEnabled` (uint8) and `TutorialReset` (empty), all appended at the end; new subsystem `Tutorial` (4) |
+| 51 | 2026-12-22 | Name check on the character creation screen: client `CheckCharacterName` (container<uint8> name) and server `CharacterNameChecked` (name, uint8 `character_name_result`), both answered by the realm and appended at the end |
+| 50 | 2026-12-22 | Direct node connection: realm->client `EnterNode`, node->client `NodeChallenge`, `NodeProof` and `NodeFarewell`, client->realm `NodeConnectionLost`, client->node `NodeProof`, client->both `KeepAlive`; `player_login_response::ConnectionLost`; every shard of `GmShardListResult` ends with a uint8 for whether its node is reached directly. Client and node speak the game protocol on a connection of their own, see [world-shards.md](world-shards.md) |
+| 49 | 2026-12-21 | World shards: `PartyMemberStats` status flag `OtherShard`, `WorldNotice`, `GmShardList`, `GmShardGoto`, `GmShardListResult`, `LoginQueueStatus`, `LoginQueueReady`, `LeaveLoginQueue`; `game::unit_flags::Elite = 128` appended to the unit flags: clients show an elite badge on nameplates |
 | 48 | 2026-12-18 | `spell_cast_result::FailedNoPath` appended after `FailedEquippedItemRequirement` (server `SpellFailure` / cast result payloads): a charge has no path to its target, or only one more than 50% longer than the spell range |
 | 47 | 2026-12-18 | Client `SortInventory` (no payload) appended, proxied to the world node: stacks up and sorts backpack and bags. The existing client `SplitItem` (uint8 source bag, source slot, target bag, target slot, count) is now handled by the world node |
 | 46 | 2026-12-10 | Unit field `AttackSpeedMultiplier` (float) appended after `PowerRegen`; every player field moves up by one. Clients play attack swing animations at this speed |

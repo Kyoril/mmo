@@ -1,0 +1,115 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#include "catch.hpp"
+
+#include "null_device.h"
+
+#include "graphics/graphics_device.h"
+#include "graphics/material.h"
+#include "math/degree.h"
+#include "math/sphere.h"
+#include "scene_graph/camera.h"
+#include "scene_graph/foliage_chunk.h"
+#include "scene_graph/foliage_layer.h"
+#include "scene_graph/mesh.h"
+#include "scene_graph/render_queue.h"
+#include "scene_graph/sub_mesh.h"
+
+#include <cmath>
+
+using namespace mmo;
+
+namespace
+{
+	/// A 40 x 40 grid of small trees around the origin, as one authored chunk.
+	std::shared_ptr<FoliageChunk> MakeTreeChunk()
+	{
+		GraphicsDevice& device = test::EnsureNullDevice();
+
+		auto mesh = std::make_shared<Mesh>("ChunkCullingTree");
+		mesh->SetBounds(AABB(Vector3(-0.5f, 0.0f, -0.5f), Vector3(0.5f, 2.0f, 0.5f)));
+		SubMesh& subMesh = mesh->CreateSubMesh();
+		subMesh.SetMaterial(std::make_shared<Material>("ChunkCullingBark"));
+		subMesh.useSharedVertices = false;
+		subMesh.vertexData = std::make_unique<VertexData>(&device);
+		subMesh.vertexData->vertexCount = 3;
+		subMesh.indexData = std::make_unique<IndexData>();
+		subMesh.indexData->indexCount = 3;
+
+		auto chunk = std::make_shared<FoliageChunk>(std::make_shared<FoliageLayer>("Trees", mesh), 0, 0, 80.0f);
+		for (int x = 0; x < 40; ++x)
+		{
+			for (int z = 0; z < 40; ++z)
+			{
+				FoliageInstanceData instance;
+				instance.worldMatrix.MakeTransform(Vector3(x * 2.0f - 40.0f, 0.0f, z * 2.0f - 40.0f), Vector3::UnitScale, Quaternion::Identity);
+				chunk->AddInstance(instance);
+			}
+		}
+		chunk->BuildBuffers(device);
+		return chunk;
+	}
+}
+
+TEST_CASE("A chunk draws exactly the instances whose bounding sphere touches the frustum", "[foliage_chunk]")
+{
+	const std::shared_ptr<FoliageChunk> chunk = MakeTreeChunk();
+	REQUIRE(chunk->GetInstanceCount() == 1600);
+
+	Camera camera("ChunkCullingCamera");
+	camera.SetAspectRatio(1.0f);
+	camera.SetNearClipDistance(0.5f);
+
+	const auto drawnInstances = [&chunk, &camera](RenderQueue& queue)
+	{
+		std::vector<MeshInstanceData> instances;
+		chunk->SetCurrentCamera(camera);
+		chunk->PopulateRenderQueue(queue);
+		chunk->AppendInstances(instances);
+		return instances;
+	};
+
+	SECTION("cut by some planes only")
+	{
+		camera.SetFOVy(Radian(Degree(40.0f)));
+		camera.SetFarClipDistance(25.0f);
+
+		RenderQueue queue;
+		const std::vector<MeshInstanceData> drawn = drawnInstances(queue);
+
+		// The mesh bounds' centre and half diagonal give the bounding sphere of every instance
+		const float radius = std::sqrt(0.5f * 0.5f + 1.0f + 0.5f * 0.5f);
+		size_t expected = 0;
+		for (int x = 0; x < 40; ++x)
+		{
+			for (int z = 0; z < 40; ++z)
+			{
+				if (camera.IsVisible(Sphere(Vector3(x * 2.0f - 40.0f, 1.0f, z * 2.0f - 40.0f), radius)))
+				{
+					++expected;
+				}
+			}
+		}
+
+		CHECK(expected > 0);
+		CHECK(expected < 1600);
+		CHECK(drawn.size() == expected);
+	}
+
+	SECTION("a later pass that sees everything is not limited by an earlier one")
+	{
+		camera.SetFOVy(Radian(Degree(40.0f)));
+		camera.SetFarClipDistance(25.0f);
+		RenderQueue queue;
+		CHECK(drawnInstances(queue).size() < 1600);
+
+		FoliageChunk::SetPerInstanceCullingEnabled(false);
+		CHECK(drawnInstances(queue).size() == 1600);
+		FoliageChunk::SetPerInstanceCullingEnabled(true);
+	}
+
+	SECTION("authored chunks of one mesh share their geometry")
+	{
+		CHECK(chunk->GetInstancingGeometry() == &chunk->GetLayer()->GetMesh()->GetSubMesh(uint16{ 0 }));
+	}
+}

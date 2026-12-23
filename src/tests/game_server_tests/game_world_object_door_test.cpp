@@ -132,6 +132,54 @@ TEST_CASE("GameWorldObjectS - NotInteractable doors are never usable by players"
 	REQUIRE(bossDoor->IsOpen());
 }
 
+TEST_CASE("GameWorldObjectS - godmode makes every object usable", "[world_object][door][godmode]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+
+	proto::Project project;
+	auto* entry = MakeDoorEntry(project, world_object_flags::NotInteractable);
+	entry->set_data(0, 3);	// Locked
+	entry->set_requiredquest(1234);
+
+	const auto player = MakePlayer(project, timers);
+	auto door = std::make_shared<GameWorldObjectS>(project, *entry);
+	door->Initialize();
+	door->SetEnabled(false);
+
+	CHECK_FALSE(door->IsUsable(*player));
+	CHECK(door->GetDynamicFlags(*player) == dynamic_world_object_flags::None);
+	door->UseUnlocked(*player);
+	CHECK_FALSE(door->IsOpen());
+
+	player->SetGodmode(true);
+	CHECK(door->IsUsable(*player));
+	CHECK(door->GetDynamicFlags(*player) ==
+		(dynamic_world_object_flags::Interactable | dynamic_world_object_flags::DirectUse));
+	door->UseUnlocked(*player);
+	CHECK(door->IsOpen());
+	door->UseUnlocked(*player);
+	CHECK_FALSE(door->IsOpen());
+
+	player->SetGodmode(false);
+	CHECK_FALSE(door->IsUsable(*player));
+	CHECK(door->GetDynamicFlags(*player) == dynamic_world_object_flags::None);
+}
+
+TEST_CASE("GameWorldObjectS - direct use is for godmode only", "[world_object][door][godmode]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+
+	proto::Project project;
+	const auto* entry = MakeDoorEntry(project);
+	const auto player = MakePlayer(project, timers);
+
+	auto door = std::make_shared<GameWorldObjectS>(project, *entry);
+	door->Initialize();
+	CHECK(door->GetDynamicFlags(*player) == dynamic_world_object_flags::Interactable);
+}
+
 TEST_CASE("GameWorldObjectS - auto close time is read from data[2] for doors only", "[world_object][door]")
 {
 	proto::Project project;

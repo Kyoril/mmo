@@ -5,7 +5,7 @@
 #include "bot_object_manager.h"
 #include "mmo_client/realm_data.h"
 
-#include "game_protocol/game_connector.h"
+#include "game_protocol/player_connector.h"
 #include "auth_protocol/auth_protocol.h"
 #include "base/big_number.h"
 #include "base/signal.h"
@@ -18,7 +18,10 @@
 #include "game/bug_report.h"
 #include "game/mail.h"
 #include "game/subsystem.h"
+#include "game/tutorial_state.h"
 #include "game/pet_packets.h"
+#include "game/shard_list.h"
+#include "game/world_closing_notice.h"
 
 #include "binary_io/reader.h"
 
@@ -143,9 +146,18 @@ namespace mmo
 	/// A short name for a timed request kind.
 	const char* GetBotRequestName(bot_request::Type type);
 
+	/// The last notice about the closing of the shard.
+	struct WorldClosingNotice
+	{
+		uint8 type { game::world_closing_notice::Ended };
+		uint32 seconds { 0 };
+		std::string name;
+		uint32 counter { 0 };
+	};
+
 	/// Minimal realm connector variant that tolerates unknown packets and exposes the hooks needed for the bot.
 	class BotRealmConnector final
-		: public game::Connector
+		: public game::PlayerConnector
 		, public game::IConnectorListener
 	{
 	public:
@@ -156,10 +168,20 @@ namespace mmo
 		/// @brief Emitted when the connection to the realm server could not be established.
 		signal<void()> ConnectFailed;
 		signal<void(game::player_login_response::Type)> EnterWorldFailed;
+
+		/// Fired when the world is full and the character waits, and when it moved up in the queue.
+		signal<void(uint32 position)> LoginQueueStatus;
+
+		/// Fired when a place is held for the waiting character. EnterWorld takes it.
+		signal<void()> LoginQueueReady;
 		signal<void(uint32, Vector3, float)> VerifyNewWorld;
 		/// @brief Emitted after the server teleported the bot within its map and the teleport was
 		///        acknowledged. The bot now falls at the new position (GetMovementInfo).
 		signal<void()> Teleported;
+
+		/// Emitted when the world node gave the bot's character to the node of another shard, where it
+		/// has not arrived yet. The bot stays in its world and may go on moving.
+		signal<void()> NodeSwitched;
 		/// @brief Emitted when the server ended the bot's own glide (ForceStopGlide): the glide was
 		///        refused, Vigor ran out, or the glider was taken off. The bot answers with
 		///        MoveStopGlide.
@@ -315,9 +337,9 @@ namespace mmo
 		/// @param spellId The spell that went off.
 		signal<void(uint64, uint32)> SpellWentOff;
 
-		/// A periodic aura ticked (PeriodicAuraLog): victim, caster, spell, aura type and the amount
-		/// the tick dealt, healed or energized.
-		signal<void(uint64, uint64, uint32, uint32, uint32)> PeriodicAuraTicked;
+		/// A periodic aura ticked (PeriodicAuraLog): victim, caster, spell, aura type, the amount
+		/// the tick dealt, healed or energized, and whether it was critical.
+		signal<void(uint64, uint64, uint32, uint32, uint32, bool)> PeriodicAuraTicked;
 
 		/// @brief Emitted on ChannelUpdate. A remaining time of 0 is the server's only signal that
 		///		a channel has ended, whether it ran out, was interrupted or never got going.
@@ -333,6 +355,9 @@ namespace mmo
 		/// @brief Emitted when swings start landing again after an AttackSwingError. The server
 		///		reports swing outcomes as transitions, so this arrives exactly once per recovery.
 		signal<void()> AttackSwingRecovered;
+
+		/// Fired when the realm tells why this character is not in the world of its group (world_notice).
+		signal<void(uint8 notice)> WorldNotice;
 
 		/// @brief Emitted when an attack hit occurs (attacker state update).
 		/// @param attackerGuid The GUID of the attacker.
@@ -365,7 +390,25 @@ namespace mmo
 		/// bot's movement yet; VerifyNewWorld waits for that, with where the transfer goes.
 		bool m_awaitingWorldSpawn { false };
 
-		/// LoginVerifyWorld arrived, so the realm forwards the bot's packets to the world node.
+		/// A world node asked for the time since the bot asked to enter, so the bot has been spawned.
+		bool m_isSpawned { false };
+
+		/// The bot changes the shard and its character has not arrived there yet.
+		bool m_isChangingShard { false };
+		GameTime m_shardChangeStart { 0 };
+		GameTime m_lastShardChangeMs { 0 };
+		float m_arrivalMaxVigor { 0.0f };
+		uint32 m_arrivalHealth { 0 };
+		uint32 m_arrivalMaxHealth { 0 };
+		uint32 m_shardChanges { 0 };
+		uint32 m_loadingScreens { 0 };
+		bool m_isTransferPending { false };
+
+		bool m_cutNodeOnTransfer { false };
+		bool m_logoutWhileEntering { false };
+		bool m_acceptPartyOnTransfer { false };
+
+		/// The bot is in the world: the realm confirmed the map and the world node spawned it.
 		bool m_worldEntryVerified { false };
 
 		/// A cutscene to skip once the world entry is verified; the intro of a new character is
@@ -388,11 +431,21 @@ namespace mmo
 		uint32 m_subsystemStatusPackets = 0;
 		std::string m_lastBugReportResult;
 
+		/// The name of the last CharacterNameChecked packet and its result (game::character_name_result), or -1 for none.
+		std::string m_checkedCharacterName;
+		int32 m_characterNameResult = -1;
+
 		/// Last FriendCommandResult received (game::friend_command_result), or -1 for none.
 		int32 m_lastFriendCommandResult = -1;
 
 		/// Number of FriendListUpdate packets received.
 		uint32 m_friendListUpdates = 0;
+
+		/// The account's tutorial progress as the realm sent it last.
+		game::TutorialState m_tutorialState;
+
+		/// Number of TutorialState packets received since the connection was established.
+		uint32 m_tutorialStates = 0;
 
 		/// Result of the last GuildCommandResult received (game::guild_command_result), or -1 for none.
 		int32 m_lastGuildCommandResult = -1;
@@ -475,6 +528,9 @@ namespace mmo
 		uint32 m_gameTimeInfoCounter { 0 };
 		uint32 m_shutdownCountdownCounter { 0 };
 		uint32 m_lastShutdownCountdown { 0 };
+		game::ShardListData m_lastShardList;
+		WorldClosingNotice m_worldClosing;
+		uint32 m_shardListCounter { 0 };
 		GameTime m_lastGameTime { 0 };
 		uint32 m_lastGameTimeTransitionMs { 0 };
 
@@ -587,6 +643,15 @@ namespace mmo
 		/// Forgets the last bug report result.
 		void ClearLastBugReportResult() { m_lastBugReportResult.clear(); }
 
+		/// Asks the realm whether a name is free for a new character and forgets the last answer.
+		void CheckCharacterName(const std::string& name);
+
+		/// The name the realm answered about last, empty for none.
+		[[nodiscard]] const std::string& GetCheckedCharacterName() const { return m_checkedCharacterName; }
+
+		/// The realm's last answer about a name (game::character_name_result), or -1 for none.
+		[[nodiscard]] int32 GetCharacterNameResult() const { return m_characterNameResult; }
+
 		/// Files a bug report with the given (uncompressed) client JSON.
 		void SubmitBugReport(const game::BugReportPayload& payload);
 
@@ -598,6 +663,22 @@ namespace mmo
 
 		/// Number of friend lists received, so a scenario can wait for the next one.
 		[[nodiscard]] uint32 GetFriendListUpdateCount() const { return m_friendListUpdates; }
+
+		/// The account's tutorial progress as the realm sent it last. Own changes only show up here after
+		/// the next login, so scenarios see what the realm stored.
+		[[nodiscard]] const game::TutorialState& GetTutorialState() const { return m_tutorialState; }
+
+		/// Number of tutorial states received since the connection was established.
+		[[nodiscard]] uint32 GetTutorialStateCount() const { return m_tutorialStates; }
+
+		/// Reports a completed tutorial lesson.
+		void CompleteTutorialLesson(uint16 lessonId);
+
+		/// Switches the tutorial hints of the account on or off.
+		void SetTutorialEnabled(bool enabled);
+
+		/// Forgets the account's tutorial progress.
+		void ResetTutorial();
 
 		/// Adds a character to the friend list by name.
 		void FriendInvite(const String& name);
@@ -701,6 +782,24 @@ namespace mmo
 		const MovementInfo& GetMovementInfo() const { return m_movementInfo; }
 
 		uint64 GetSelectedGuid() const { return m_selectedCharacterGuid; }
+
+		/// How often the bot arrived in another shard without a loading screen.
+		[[nodiscard]] uint32 GetShardChangeCount() const { return m_shardChanges; }
+
+		/// How long the bot was without a world node at the last of these changes.
+		[[nodiscard]] GameTime GetLastShardChangeMs() const { return m_lastShardChangeMs; }
+
+		/// The maximum Vigor (it takes a glider) of the character in the very first packet of the new world node.
+		[[nodiscard]] float GetArrivalMaxVigor() const { return m_arrivalMaxVigor; }
+
+		/// The health of the character in that packet, before regeneration can hide a loss.
+		[[nodiscard]] uint32 GetArrivalHealth() const { return m_arrivalHealth; }
+
+		/// The maximum health of the character in that packet.
+		[[nodiscard]] uint32 GetArrivalMaxHealth() const { return m_arrivalMaxHealth; }
+
+		/// How often a real client would have shown a loading screen since it entered the world.
+		[[nodiscard]] uint32 GetLoadingScreenCount() const { return m_loadingScreens; }
 
 		void AcceptPartyInvitation();
 
@@ -899,6 +998,26 @@ namespace mmo
 		/// Seconds of the last ShutdownCountdown (ShutdownCountdownCancelled after a cancel).
 		uint32 GetLastShutdownCountdown() const { return m_lastShutdownCountdown; }
 
+		/// Requests the shards of the realm. Needs gm_level 2.
+		void GmShardList();
+
+		/// Moves this character into another shard of its map. Needs gm_level 2.
+		void GmShardGoto(const std::string& shard);
+
+		/// Closes a shard after a countdown (senior game master).
+		void GmShardClose(const std::string& shard, uint32 seconds);
+
+		/// Asks to leave the closing shard now.
+		void SwitchWorldNow();
+
+		[[nodiscard]] const WorldClosingNotice& GetWorldClosing() const { return m_worldClosing; }
+
+		/// Incremented for every shard list received.
+		uint32 GetShardListCounter() const { return m_shardListCounter; }
+
+		/// The most recent shard list.
+		const game::ShardListData& GetLastShardList() const { return m_lastShardList; }
+
 		/// GAME MASTER only. Learns the given spell.
 		void CheatLearnSpell(uint32 spellId);
 
@@ -1005,6 +1124,9 @@ namespace mmo
 		///	@param amount The amount of damage to deal.
 		void CheatDamage(uint32 amount);
 
+		/// Opens the bank at a banker within reach and buys the next bank bag slot there.
+		void BuyBankBagSlot(uint64 bankerGuid);
+
 		/// GAME MASTER only. Clears every cooldown of the current target (or of the character).
 		void CheatResetCooldowns();
 
@@ -1050,6 +1172,15 @@ namespace mmo
 
 		/// @brief Asks the realm to take the character out of the world, back to the character list.
 		void Logout();
+
+		/// Cuts the connection to the world node as soon as the next map change is announced.
+		void CutNodeOnTransfer() { m_cutNodeOnTransfer = true; }
+
+		/// Accepts the pending party invitation in the middle of the next map change, while no world node has the character.
+		void AcceptPartyOnTransfer() { m_acceptPartyOnTransfer = true; }
+
+		/// Asks for the logout as soon as the realm confirmed the next login, before the character is there.
+		void LogoutWhileEntering() { m_logoutWhileEntering = true; }
 
 		/// @brief Sets the party's loot rules; the leader only.
 		/// @param method loot_method value.
@@ -1099,6 +1230,22 @@ namespace mmo
 
 		void connectionDataSent(size_t size) override;
 
+		// ~ Begin game::PlayerConnector
+		PacketParseResult HandlePlayerPacket(game::IncomingPacket& packet) override;
+		[[nodiscard]] bool HasOwnCharacter() const override { return GetSelf() != nullptr; }
+		void OnNodeDataSent(size_t size) override { m_bytesSent += size; }
+		void OnNodeSwitched() override;
+		// ~ End game::PlayerConnector
+
+		/// Forgets everything the world node told the bot about its surroundings.
+		void ForgetSurroundings();
+
+		/// Tells the world node of the new shard where the bot is by now.
+		void ReportShardArrival();
+
+		/// The bot's character is in the world and the world node takes its packets.
+		void EnterVerifiedWorld(const Vector3& position);
+
 		void RegisterWorldPacketHandlers();
 		BotUnit* GetSelfMutable();
 		const BotUnit* GetSelf() const;
@@ -1123,9 +1270,13 @@ namespace mmo
 
 		PacketParseResult OnBugReportResult(game::IncomingPacket& packet);
 
+		PacketParseResult OnCharacterNameChecked(game::IncomingPacket& packet);
+
 		PacketParseResult OnFriendCommandResult(game::IncomingPacket& packet);
 
 		PacketParseResult OnFriendListUpdate(game::IncomingPacket& packet);
+
+		PacketParseResult OnTutorialState(game::IncomingPacket& packet);
 
 		PacketParseResult OnGuildCommandResult(game::IncomingPacket& packet);
 
@@ -1134,6 +1285,8 @@ namespace mmo
 		PacketParseResult OnLoginVerifyWorld(game::IncomingPacket& packet);
 
 		PacketParseResult OnEnterWorldFailed(game::IncomingPacket& packet);
+		PacketParseResult OnLoginQueueStatus(game::IncomingPacket& packet);
+		PacketParseResult OnLoginQueueReady(game::IncomingPacket& packet);
 
 		PacketParseResult OnTimeSyncRequest(game::IncomingPacket& packet);
 
@@ -1176,6 +1329,10 @@ namespace mmo
 		PacketParseResult OnGameTimeInfo(game::IncomingPacket& packet);
 
 		PacketParseResult OnShutdownCountdown(game::IncomingPacket& packet);
+		PacketParseResult OnGmShardListResult(game::IncomingPacket& packet);
+
+		PacketParseResult OnWorldClosing(game::IncomingPacket& packet);
+		PacketParseResult OnWorldNotice(game::IncomingPacket& packet);
 
 		PacketParseResult OnPetSpells(game::IncomingPacket& packet);
 		PacketParseResult OnPetResult(game::IncomingPacket& packet);

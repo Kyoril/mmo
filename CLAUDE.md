@@ -24,6 +24,8 @@ The following systems are fully implemented and should not be suggested as futur
 - **Asset browser** — visual thumbnails, text search, drag & drop from browser into viewport
 - **World map** — OpenMap-style continuous zoomable map (baked art pyramid crossfading into minimap tiles, zone labels/hover), party and guild members on world map and minimap (edge-clamped when out of range); see [docs/world-map.md](docs/world-map.md)
 - **Cutscenes** — camera flights through the world as data (shots, keyframes, sounds, subtitles), intro on a new character's first world entry, `PlayCutscene` trigger action, server point of view that follows the camera; see [docs/cutscenes.md](docs/cutscenes.md)
+- **World shards** — persistent maps run in one or more parallel shards on the world nodes; the realm assigns players (group, last shard, company, language), moves group members together and runs the login queue; between nodes with a public address characters change shards without a loading screen; shards with players close after a countdown, half-empty ones merge on their own and nodes can be retired; production still runs one shard per map; see [docs/world-shards.md](docs/world-shards.md)
+- **Tutorial** — guided first quest plus one-time hints when something new comes up, progress per account, off switch and reset in the options; hints are Lua data; see [docs/tutorial.md](docs/tutorial.md)
 - **Pet system** — temporary swarms and persistent (stored, nameable, class-locked) pets, taming, pet AI, pet frame/bar, GM pet commands; authoring guide in [docs/pets.md](docs/pets.md)
 
 ## Agentic Workflow
@@ -33,13 +35,17 @@ The following systems are fully implemented and should not be suggested as futur
   data/docs tweaks the user explicitly requests.
 - The quality gate has three tiers (`tools/gate/verify.ps1 -Tier fast|full`):
   - **Merge (fast):** `/ship` merges a feature branch into `develop` after a green fast
-    gate for HEAD — protocol check, build, unit tests, tool tests, then the same server
-    targets built and tested on Linux in WSL (`tools/gate/linux_gate.sh`; gcc catches what
-    MSVC does not, and the servers ship on Linux). The fast gate runs only the steps the
-    branch's changes can affect (`tools/gate/select_steps.py`): a Python tool change skips
-    both C++ builds and runs that tool's tests, a docs change runs the protocol check alone;
-    anything under `src/`, `deps/`, `cmake/` or unknown runs everything (`-All` forces it).
-    Tool tests run in parallel (`tools/gate/run_tool_tests.py`).
+    gate for HEAD — protocol check, build, unit tests, tool tests, on Windows only. Linux is
+    checked by GitHub (after every push to `develop` and in the nightly); a red nightly is
+    fixed by a session of its own. `-Linux` adds the WSL check for a change that is likely to
+    upset gcc. The gate runs only the steps the branch's changes against the local `develop`
+    can affect (`tools/gate/select_steps.py`): a Python tool or E2E change skips the C++ build
+    and runs that tool's tests, a change under `src/` skips the tests of tools that do not
+    read `src/`, a docs change runs the protocol check alone; `deps/`, `cmake/` or unknown
+    files run everything (`-All` forces it). C++ suites and tool tests run in parallel.
+  - **Run the gate once per branch**, right before merging, on the final commit. Not after
+    every step, not again because `develop` moved, not to be sure: while working, run the
+    suite you touch. One gate runs at a time on the machine, the others wait for it.
     It runs the gate itself when needed. `/gate` runs the same check on demand;
     `/gate full` adds E2E and a code review for risky changes.
   - **Nightly (full):** the GitHub "Nightly Release" workflow (below) runs the full gate
@@ -161,17 +167,43 @@ cd build && ctest -C Debug --output-on-failure
 Individual suites are still ordinary executables in `bin/` (`bin/Debug/` on Windows), so
 `./bin/math_tests "[aabb_tree]"` works for narrowing down a single failure.
 
+### Which Test to Write
+
+Tests guard against regressions in what matters. They are not proof of work, and every slow one is
+paid for again by every later session. Pick the cheapest level that can catch the mistake:
+
+1. **Unit test** (`src/tests/<library>_tests/`), the default for rules: spells, auras, procs, combat
+   formulas, AI decisions, loot, quest state, session logic. If the code is hard to reach from a unit
+   test, move the rule into a class that is not.
+2. **Data test** (`tools/tests/test_*.py`) for authored content: quest chains, encounter triggers,
+   spawns, rewards. Check the data; do not play it.
+3. **E2E scenario** (`e2e/scenarios/`) only for what needs real servers: login, relog and
+   persistence, transfers between nodes and shards, the packet exchange of client and server. Before
+   adding one, look for an existing scenario that can take one more assert. A new one runs under 20
+   seconds and says in its header why a unit test cannot cover it. Longer playthroughs go to
+   `e2e/playtests/`, which no gate runs.
+
+- Test the behaviour that would hurt if it broke, once, at one level. No test per getter, no second
+  test of a rule another suite already covers, no scenario for a talent, a proc or a single quest.
+- No fixed waits. Drive the clock or call the update directly; where real time is unavoidable, wait
+  for the condition with a generous limit, never for an exact duration. The suites run in parallel.
+- While working, run the suite you touch (`bin/Debug/game_server_tests.exe "[tag]"`), not the gate.
+
+### Adding a Suite
+
 **Adding a suite** costs one folder. Create `src/tests/<library>_tests/`, add a
 `CMakeLists.txt` whose only content is `mmo_add_test(<library>_tests <libs...>)`, and add
 one `add_subdirectory` line to `src/tests/CMakeLists.txt`. The macro globs the directory
 recursively, links Catch2's shared main, and registers the suite with CTest and with
-`all_tests` — the gate and CI pick it up with no further edits. Suites needing a graphics
+`all_tests` — the gate and CI pick it up with no further edits. A suite that has to wait for real
+time takes `SHARDS <n>` and runs as `n` parallel processes. Suites needing a graphics
 device go inside the `MMO_BUILD_CLIENT OR MMO_BUILD_EDITOR` guard; everything else must
 keep building on the headless Linux server build.
 
 ### End-to-End Gameplay Tests (Windows)
 
-The E2E harness verifies gameplay changes against a real, isolated server stack with a
+For what only a real server stack can show; see "Which Test to Write" first. The E2E harness runs
+against a real, isolated server stack with a
 headless Lua-scripted client — see [e2e/README.md](e2e/README.md) for the scenario API.
 
 ```powershell

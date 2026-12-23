@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "login_state.h"
+#include "mmo_client/realm_choice.h"
 
 #include "discord.h"
 #include "game_state_mgr.h"
@@ -27,6 +28,13 @@ namespace mmo
 
 	namespace
 	{
+		/// How long the login music takes to fade out at most once the world is entered. A cold start loads
+		/// for this long before anything of the world can be heard; the world ends the fade when it can.
+		constexpr float MusicFadeOutSeconds = 12.0f;
+
+		/// How long what is left of that fade may still be heard when the login music starts again.
+		constexpr float MusicRestartFadeSeconds = 0.5f;
+
 		/// Stores or forgets the account name of a login attempt, depending on the login screen's
 		/// "remember account name" setting, and persists the change.
 		/// @param accountName The account name the player just logged in with.
@@ -129,6 +137,9 @@ namespace mmo
 		m_loginConnections += m_realmConnector.CharListUpdated.connect(*this, &LoginState::OnCharListUpdated);
 
 		m_loginConnections += m_realmConnector.Disconnected.connect(*this, &LoginState::OnRealmDisconnected);
+		m_loginConnections += m_realmConnector.LoginQueueStatus.connect([this](uint32) { ProcessLoginQueue(); });
+		m_loginConnections += m_realmConnector.LoginQueueReady.connect([this]() { ProcessLoginQueue(); });
+
 
 		// Lets setup a test command
 		Console::RegisterCommand("login", [&](const String& command, const String& args)
@@ -155,6 +166,10 @@ namespace mmo
 			case LoginReturnReason::EnterWorldFailed:
 				FrameManager::Get().TriggerLuaEvent("REQUEST_CHAR_LIST", "WORLD_SERVER_DOWN");
 				break;
+			case LoginReturnReason::WorldConnectionLost:
+				FrameManager::Get().TriggerLuaEvent("REQUEST_CHAR_LIST", "WORLD_CONNECTION_LOST");
+				break;
+			case LoginReturnReason::Queued:
 			case LoginReturnReason::NormalLogout:
 			default:
 				FrameManager::Get().TriggerLuaEvent("REQUEST_CHAR_LIST");
@@ -180,6 +195,9 @@ namespace mmo
 		s_returnReason = LoginReturnReason::NormalLogout;
 		s_kickReason.reset();
 
+		// Back from a world that never finished loading: the music of the last visit may still fade
+		m_soundEntryPlayer.FinishMusicFade(MusicRestartFadeSeconds, GetAsyncTimeMs());
+
 		// Play background music: a SoundEntry id can be configured through the LoginMusicSound
 		// cvar; if unset or unresolvable, fall back to the built-in default so the login screen
 		// is never silent.
@@ -204,7 +222,8 @@ namespace mmo
 
 	void LoginState::OnLeave()
 	{
-		m_audio.StopSound(&m_musicChannel);
+		// Faded by the mixer: entering the world blocks this thread right after
+		m_soundEntryPlayer.FadeOutMusic(m_musicChannel, MusicFadeOutSeconds, GetAsyncTimeMs());
 		m_musicChannel = InvalidChannel;
 		m_musicSound = InvalidSound;
 
@@ -213,6 +232,7 @@ namespace mmo
 		m_enterWorldRequested = false;
 
 		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharCreateResponse);
+		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharacterNameChecked);
 
 		// Disconnect all active connections
 		m_loginConnections.disconnect();
@@ -268,7 +288,34 @@ namespace mmo
 		FrameManager::Get().TriggerLuaEvent("CHAR_LIST");
 
 		m_charListReceived = true;
+		ProcessLoginQueue();
 		TryEnterWorld();
+	}
+
+	void LoginState::ProcessLoginQueue()
+	{
+		LoginQueueState& queue = m_realmConnector.GetLoginQueue();
+		if (!m_charListReceived || queue.GetPosition() == 0)
+		{
+			return;
+		}
+
+		if (!queue.IsPlaceReady())
+		{
+			FrameManager::Get().TriggerLuaEvent("LOGIN_QUEUE_STATUS", static_cast<int32>(queue.GetPosition()));
+			return;
+		}
+
+		// The place is held for the character that waited, whichever is selected by now.
+		if (!m_charSelect.SelectCharacterByGuid(queue.TakePlace()))
+		{
+			WLOG("The character that waited for a place is not in the character list any more");
+			m_realmConnector.LeaveLoginQueue();
+			FrameManager::Get().TriggerLuaEvent("CHAR_LIST");
+			return;
+		}
+
+		FrameManager::Get().TriggerLuaEvent("LOGIN_QUEUE_READY");
 	}
 
 	void LoginState::ConsoleCommand_EnterWorld(const std::string& cmd, const std::string& arguments)
@@ -316,6 +363,19 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	PacketParseResult LoginState::OnCharacterNameChecked(game::IncomingPacket& packet)
+	{
+		std::string name;
+		uint8 result = 0;
+		if (!(packet >> io::read_container<uint8>(name) >> io::read<uint8>(result)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		FrameManager::Get().TriggerLuaEvent("CHAR_NAME_CHECKED", name, static_cast<int32>(result));
+		return PacketParseResult::Pass;
+	}
+
 	void LoginState::OnAccountKicked(const auth::SessionKickReason reason)
 	{
 		FrameManager::Get().TriggerLuaEvent("ACCOUNT_KICKED", static_cast<int32>(reason));
@@ -324,6 +384,7 @@ namespace mmo
 	void LoginState::OnRealmDisconnected()
 	{
 		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharCreateResponse);
+		m_realmConnector.ClearPacketHandler(game::realm_client_packet::CharacterNameChecked);
 
 		// The realm tells us why before closing the connection when it terminated the session
 		// deliberately. Nothing to pass on for an ordinary drop.
@@ -366,18 +427,24 @@ namespace mmo
 		const bool autoConnect = m_autoConnectToLastRealm;
 		m_autoConnectToLastRealm = false;
 
-		const int32 lastRealmId = s_lastRealmVar == nullptr ? -1 : s_lastRealmVar->GetIntValue();
-		if (autoConnect && lastRealmId >= 0)
+		if (autoConnect)
 		{
 			const auto& realms = m_loginConnector.GetRealms();
-			const auto it = std::find_if(realms.begin(), realms.end(), [lastRealmId](const RealmData& realm)
+			std::vector<uint32> realmIds;
+			for (const RealmData& realm : realms)
 			{
-				return realm.id == static_cast<uint32>(lastRealmId);
-			});
+				realmIds.push_back(realm.id);
+			}
 
-			if (it != realms.end())
+			const int32 lastRealmId = s_lastRealmVar == nullptr ? -1 : s_lastRealmVar->GetIntValue();
+			if (const std::optional<uint32> realmId = ChooseAutoConnectRealm(realmIds, lastRealmId))
 			{
-				ILOG("Connecting to last connected realm " << it->name << "...");
+				const auto it = std::find_if(realms.begin(), realms.end(), [&realmId](const RealmData& realm)
+				{
+					return realm.id == *realmId;
+				});
+
+				ILOG("Connecting to realm " << it->name << "...");
 				m_realmConnector.ConnectToRealm(*it);
 
 				FrameManager::Get().TriggerLuaEvent("CONNECTING_TO_REALM");
@@ -402,6 +469,7 @@ namespace mmo
 		else
 		{
 			m_realmConnector.RegisterPacketHandler(game::realm_client_packet::CharCreateResponse, *this, &LoginState::OnCharCreationResponse);
+			m_realmConnector.RegisterPacketHandler(game::realm_client_packet::CharacterNameChecked, *this, &LoginState::OnCharacterNameChecked);
 
 			ASSERT(s_lastRealmVar);
 			s_lastRealmVar->Set(static_cast<int32>(m_realmConnector.GetRealmId()));

@@ -4,7 +4,8 @@
 
 #include "mmo_client/realm_data.h"
 
-#include "game_protocol/game_connector.h"
+#include "login_queue_state.h"
+#include "game_protocol/player_connector.h"
 #include "auth_protocol/auth_protocol.h"
 #include "base/big_number.h"
 #include "base/signal.h"
@@ -28,7 +29,7 @@ namespace mmo
 
 	/// This class manages the connection to the current realm server if there is any.
 	class RealmConnector final
-		: public game::Connector
+		: public game::PlayerConnector
 		, public game::IConnectorListener
 	{
 	public:
@@ -40,8 +41,14 @@ namespace mmo
 		signal<void()> Disconnected;
 		/// Signal that is fired when the client failed to enter a world with a specific error reason.
 		signal<void(game::player_login_response::Type)> EnterWorldFailed;
+		/// Signal that is fired when the world is full and the character waits, and when it moved up.
+		signal<void(uint32 position)> LoginQueueStatus;
+		/// Signal that is fired when a place is held for the waiting character.
+		signal<void()> LoginQueueReady;
 
 		signal<void(uint32, Vector3, float)> VerifyNewWorld;
+		/// The character goes on in another shard. Until it is shown there, nothing reaches the server.
+		signal<void()> NodeSwitched;
 
 	public:
 		/// Why the realm terminated this session, if it told us before closing the connection.
@@ -74,6 +81,8 @@ namespace mmo
 		/// Realm to connect to once the current session has finished closing (realm switch from the
 		/// character screen). While set, the closing session does not fire Disconnected.
 		std::optional<RealmData> m_pendingRealm;
+
+		LoginQueueState m_loginQueue;
 
 		/// Reason the realm gave for terminating this session, if any. Cleared on each new connect.
 		std::optional<auth::SessionKickReason> m_kickReason;
@@ -109,6 +118,10 @@ namespace mmo
 		///	@param packet The packet to parse.
 		PacketParseResult OnEnterWorldFailed(game::IncomingPacket& packet);
 
+		PacketParseResult OnLoginQueueStatus(game::IncomingPacket& packet);
+
+		PacketParseResult OnLoginQueueReady(game::IncomingPacket& packet);
+
 		/// Handles the RealmConfig packet that carries disabled race and class IDs.
 		///	@param packet The packet to parse.
 		PacketParseResult OnRealmConfig(game::IncomingPacket& packet);
@@ -120,6 +133,33 @@ namespace mmo
 		void connectionMalformedPacket() override;
 		PacketParseResult connectionPacketReceived(game::IncomingPacket &packet) override;
 		// ~ End IConnectorListener
+
+	protected:
+		// ~ Begin game::PlayerConnector
+		PacketParseResult HandlePlayerPacket(game::IncomingPacket& packet) override;
+		[[nodiscard]] bool HasOwnCharacter() const override;
+		void OnNodeSwitched() override;
+		// ~ End game::PlayerConnector
+
+	public:
+		/// Whether the character has left its shard and the next one has not shown it yet.
+		[[nodiscard]] bool IsChangingShard() const { return m_isChangingShard; }
+
+		/// The next shard has shown the character.
+		/// @param movement Where the character is by now and how it moves.
+		void ConfirmShardArrival(const MovementInfo& movement);
+
+		/// The character does not arrive in the next shard, but enters a world with a loading screen.
+		void CancelShardChange()
+		{
+			m_isChangingShard = false;
+			SetPacing(false);
+		}
+
+	private:
+		bool m_isChangingShard { false };
+
+	public:
 
 		/// Represents a smart-pointer like struct which manages a packet handler registration and automatically unregisters the packet handler when it goes out of scope.
 		///	This type can also be managed by a PacketHandlerHandleContainer to manage multiple packet handler registrations at once, which can be useful if you need to
@@ -239,7 +279,17 @@ namespace mmo
 		/// Sends an enter world request using the given character.
 		void EnterWorld(const CharacterView& character);
 
+		/// Gets what is known about the place in the login queue.
+		[[nodiscard]] LoginQueueState& GetLoginQueue() { return m_loginQueue; }
+
+		/// Gives up the position in the login queue.
+		void LeaveLoginQueue();
+
 		/// Sends the command to create a new character to the realm.
+		/// Asks the realm whether a name is free for a new character (answered by CharacterNameChecked).
+		/// @param name The name, UTF-8 encoded.
+		void CheckCharacterName(const std::string& name);
+
 		void CreateCharacter(const std::string& name, uint8 race, uint8 characterClass, uint8 characterGender, const AvatarConfiguration& customization);
 
 		/// Sends the command to delete a character to the realm.
@@ -697,6 +747,18 @@ namespace mmo
 		/// @param action A game::gm_shutdown_action value.
 		/// @param delaySeconds Seconds until the shutdown; ignored for Cancel.
 		void GmShutdown(uint8 action, uint32 delaySeconds);
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Requests the shards of the realm.
+		void GmShardList();
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Moves the own character into another shard of its map.
+		/// @param shard The shard id or a unique start of it.
+		void GmShardGoto(const std::string& shard);
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Closes a shard after a countdown.
+		/// @param shard The shard id or a unique start of it.
+		/// @param seconds The countdown, 0 for the realm's setting.
+		void GmShardClose(const std::string& shard, uint32 seconds);
 
 	public:
 		/// Gets a constant list of character views.

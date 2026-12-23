@@ -22,19 +22,10 @@ fields and are decoded from there:
 """
 
 import argparse
-import importlib
 import shutil
 import struct
-import subprocess
-import sys
-import tempfile
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-EDITOR = ROOT / "data/editor/data"
-CLIENT_DB = ROOT / "data/client/ClientDB"
-sys.path.insert(0, str(ROOT / ".agents/skills/mmo-spell-designer/scripts"))
-from proto_runtime import find_protoc  # noqa: E402
+from data_io import CLIENT_DB, EDITOR, load_modules, read
 
 STAMINA, STRENGTH, AGILITY, INTELLECT, SPIRIT = range(5)
 
@@ -82,30 +73,6 @@ LEGACY_ITEM_STATS = {2: AGILITY, 3: STRENGTH, 4: INTELLECT, 5: SPIRIT, 6: STAMIN
 # The formerly hard-coded crit/dodge rule: 20 agility = 1 %
 AGILITY_PER_PERCENT = 20.0
 
-_MODULES = {}
-
-
-def find_any_protoc():
-    try:
-        return find_protoc(ROOT)
-    except FileNotFoundError:
-        common = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute",
-                                 "--git-common-dir"], capture_output=True, text=True, check=True)
-        return find_protoc(Path(common.stdout.strip()).parent)
-
-
-def load_modules():
-    if not _MODULES:
-        out = Path(tempfile.mkdtemp(prefix="attributes_proto_"))
-        proto_dir = ROOT / "src/shared/proto_data"
-        subprocess.run([str(find_any_protoc()), f"-I{proto_dir}", f"--python_out={out}",
-                        *sorted(p.name for p in proto_dir.glob("*.proto"))], check=True, cwd=proto_dir)
-        sys.path.insert(0, str(out))
-        for name in ("attributes", "classes", "unit_classes", "items"):
-            _MODULES[name] = importlib.import_module(f"{name}_pb2")
-    return _MODULES
-
-
 def unknown_fields(message):
     """Returns {field number: [raw values]} of the unknown fields of a message."""
     from google.protobuf.unknown_fields import UnknownFieldSet
@@ -118,12 +85,6 @@ def unknown_fields(message):
 def as_float(raw):
     """Decodes a fixed32 unknown field value as float."""
     return struct.unpack("<f", struct.pack("<I", raw))[0]
-
-
-def read(module, container, file_name):
-    message = getattr(module, container)()
-    message.ParseFromString((EDITOR / file_name).read_bytes())
-    return message
 
 
 def build_attributes(m):

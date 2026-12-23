@@ -88,7 +88,7 @@ Adventurers, the bell beneath Emberfall Chapel has been ringing for three nights
 - Old Marta the innkeeper has been given a new apron. She says it changes nothing.
 
 ## Items
-- Ashen Cloak of the Watch now grants +4 Spirit instead of +2 Stamina.
+- Ashen Cloak of the Watch now grants +4 Fervor instead of +2 Fortitude.
 - Wolfhide Gloves can now be sold to vendors. Previously they could only be admired.
 
 ## Quests

@@ -304,6 +304,17 @@ namespace mmo
 		std::vector<terrain::WaterType> types(pixelCount, terrain::WaterType::None);
 		std::vector<uint8> hole(pixelCount, 0);
 
+		std::vector<uint32> vertexColors;
+		vertexColors.reserve(static_cast<size_t>(terrain::constants::OuterVerticesPerPageSide) * terrain::constants::OuterVerticesPerPageSide);
+		for (uint32 vz = 0; vz < terrain::constants::OuterVerticesPerPageSide; ++vz)
+		{
+			for (uint32 vx = 0; vx < terrain::constants::OuterVerticesPerPageSide; ++vx)
+			{
+				vertexColors.push_back(page.GetColorAt(vx, vz));
+			}
+		}
+		const Rgb baseShade = BaseShade(std::move(vertexColors));
+
 		const auto half = [](const std::vector<uint16>& data, const size_t texel, const size_t channel)
 		{
 			return page_bake::HalfToFloat(data[texel * 4 + channel]);
@@ -332,6 +343,12 @@ namespace mmo
 					half(withModels.albedo, i, 1) * light + half(withModels.emissive, i, 1),
 					half(withModels.albedo, i, 2) * light + half(withModels.emissive, i, 2) };
 
+				const bool isModel = Differs(withModels.albedo, terrainOnly.albedo, i) || Differs(withModels.normal, terrainOnly.normal, i);
+				if (!isModel)
+				{
+					land[i] = Rgb{ land[i].r / baseShade.r, land[i].g / baseShade.g, land[i].b / baseShade.b };
+				}
+
 				if (water.quadMasks == nullptr)
 				{
 					continue;
@@ -347,7 +364,7 @@ namespace mmo
 				}
 
 				// World models (bridges, docks, ships) sit on top of the water.
-				if (Differs(withModels.albedo, terrainOnly.albedo, i) || Differs(withModels.normal, terrainOnly.normal, i))
+				if (isModel)
 				{
 					continue;
 				}

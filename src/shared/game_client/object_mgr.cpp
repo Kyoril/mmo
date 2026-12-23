@@ -368,6 +368,27 @@ namespace mmo
 		ms_activePlayerGuid = 0;
 	}
 
+	std::vector<std::shared_ptr<GameObjectC>> ObjectMgr::RemoveSurroundings()
+	{
+		std::vector<std::shared_ptr<GameObjectC>> removed;
+		for (auto it = ms_objectyByGuid.begin(); it != ms_objectyByGuid.end(); )
+		{
+			if (it->first == ms_activePlayerGuid)
+			{
+				++it;
+				continue;
+			}
+
+			removed.push_back(std::move(it->second));
+			it = ms_objectyByGuid.erase(it);
+		}
+
+		ms_itemCount.clear();
+		ms_itemConnections.clear();
+		ms_hoveredObjectGuid = 0;
+		return removed;
+	}
+
 	void ObjectMgr::SetActivePlayer(uint64 guid)
 	{
 		ms_activePlayerGuid = guid;

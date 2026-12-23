@@ -3,9 +3,29 @@
 #include "font_image.h"
 #include "font_imageset.h"
 
+#include <algorithm>
+
 
 namespace mmo
 {
+	bool ClipHorizontally(Rect& src, Rect& dst, const HorizontalClip& clip)
+	{
+		const float width = dst.GetWidth();
+		const float left = std::max(dst.left, clip.left);
+		const float right = std::min(dst.right, clip.right);
+		if (width <= 0.0f || left >= right)
+		{
+			return false;
+		}
+
+		const float texelsPerPixel = src.GetWidth() / width;
+		src.right -= (dst.right - right) * texelsPerPixel;
+		src.left += (left - dst.left) * texelsPerPixel;
+		dst.left = left;
+		dst.right = right;
+		return true;
+	}
+
 	FontImage::FontImage()
 		: m_owner(nullptr)
 	{
@@ -29,11 +49,18 @@ namespace mmo
 		return m_area;
 	}
 
-	void FontImage::Draw(const Point & position, const Size & size, GeometryBuffer & buffer, argb_t color) const
+	void FontImage::Draw(const Point & position, const Size & size, GeometryBuffer & buffer, argb_t color, const HorizontalClip* clip) const
 	{
 		if (!m_owner)
 			return;
 
-		m_owner->Draw(m_area, Rect(Point(position.x + m_scaledOffset.x, position.y + m_scaledOffset.y), size), buffer, color);
+		Rect source = m_area;
+		Rect target(Point(position.x + m_scaledOffset.x, position.y + m_scaledOffset.y), size);
+		if (clip && !ClipHorizontally(source, target, *clip))
+		{
+			return;
+		}
+
+		m_owner->Draw(source, target, buffer, color);
 	}
 }

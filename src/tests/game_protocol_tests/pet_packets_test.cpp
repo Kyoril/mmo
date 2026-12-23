@@ -258,20 +258,48 @@ TEST_CASE("pet opcodes are appended at the end of the opcode lists", "[pets][pro
 	CHECK(realm_client_packet::GuildMemberPositions == realm_client_packet::PetResult + 1);
 
 	// Later opcodes (version 39: guild member positions, version 42: cutscenes, version 43: glide,
-	// version 47: inventory sorting) follow the pet opcodes.
+	// version 47: inventory sorting, version 49: world shards, version 50: direct node connection, version 51: name check, version 52: tutorial) follow the pet opcodes.
 	CHECK(client_realm_packet::CutsceneBegin == client_realm_packet::GuildMemberPositions + 1);
 	CHECK(client_realm_packet::CutsceneEnd == client_realm_packet::CutsceneBegin + 1);
 	CHECK(client_realm_packet::CheatPlayCutscene == client_realm_packet::CutsceneEnd + 1);
 	CHECK(client_realm_packet::MoveStartGlide == client_realm_packet::CheatPlayCutscene + 1);
 	CHECK(client_realm_packet::MoveStopGlide == client_realm_packet::MoveStartGlide + 1);
 	CHECK(client_realm_packet::SortInventory == client_realm_packet::MoveStopGlide + 1);
-	CHECK(client_realm_packet::Count_ == client_realm_packet::SortInventory + 1);
+	CHECK(client_realm_packet::GmShardList == client_realm_packet::SortInventory + 1);
+	CHECK(client_realm_packet::GmShardGoto == client_realm_packet::GmShardList + 1);
+	CHECK(client_realm_packet::LeaveLoginQueue == client_realm_packet::GmShardGoto + 1);
+	CHECK(client_realm_packet::KeepAlive == client_realm_packet::LeaveLoginQueue + 1);
+	CHECK(client_realm_packet::NodeConnectionLost == client_realm_packet::KeepAlive + 1);
+	CHECK(client_realm_packet::NodeProof == client_realm_packet::NodeConnectionLost + 1);
+	CHECK(client_realm_packet::CheckCharacterName == client_realm_packet::NodeProof + 1);
+	CHECK(client_realm_packet::TutorialLessonCompleted == client_realm_packet::CheckCharacterName + 1);
+	CHECK(client_realm_packet::TutorialSetEnabled == client_realm_packet::TutorialLessonCompleted + 1);
+	CHECK(client_realm_packet::TutorialReset == client_realm_packet::TutorialSetEnabled + 1);
+	CHECK(client_realm_packet::ShardArrival == client_realm_packet::TutorialReset + 1);
+	CHECK(client_realm_packet::SwitchWorldNow == client_realm_packet::ShardArrival + 1);
+	CHECK(client_realm_packet::GmShardClose == client_realm_packet::SwitchWorldNow + 1);
+	CHECK(client_realm_packet::Count_ == client_realm_packet::GmShardClose + 1);
 	CHECK(realm_client_packet::CutsceneStart == realm_client_packet::GuildMemberPositions + 1);
 	CHECK(realm_client_packet::CutsceneEnd == realm_client_packet::CutsceneStart + 1);
 	CHECK(realm_client_packet::MoveStartGlide == realm_client_packet::CutsceneEnd + 1);
 	CHECK(realm_client_packet::MoveStopGlide == realm_client_packet::MoveStartGlide + 1);
 	CHECK(realm_client_packet::ForceStopGlide == realm_client_packet::MoveStopGlide + 1);
-	CHECK(realm_client_packet::Count_ == realm_client_packet::ForceStopGlide + 1);
+	CHECK(realm_client_packet::WorldNotice == realm_client_packet::ForceStopGlide + 1);
+	CHECK(realm_client_packet::GmShardListResult == realm_client_packet::WorldNotice + 1);
+	CHECK(realm_client_packet::LoginQueueStatus == realm_client_packet::GmShardListResult + 1);
+	CHECK(realm_client_packet::LoginQueueReady == realm_client_packet::LoginQueueStatus + 1);
+	CHECK(realm_client_packet::EnterNode == realm_client_packet::LoginQueueReady + 1);
+	CHECK(realm_client_packet::NodeChallenge == realm_client_packet::EnterNode + 1);
+	CHECK(realm_client_packet::NodeProof == realm_client_packet::NodeChallenge + 1);
+	CHECK(realm_client_packet::NodeFarewell == realm_client_packet::NodeProof + 1);
+	CHECK(realm_client_packet::CharacterNameChecked == realm_client_packet::NodeFarewell + 1);
+	CHECK(realm_client_packet::TutorialState == realm_client_packet::CharacterNameChecked + 1);
+	CHECK(realm_client_packet::PrepareNode == realm_client_packet::TutorialState + 1);
+	CHECK(realm_client_packet::CancelNode == realm_client_packet::PrepareNode + 1);
+	CHECK(realm_client_packet::SwitchNode == realm_client_packet::CancelNode + 1);
+	CHECK(realm_client_packet::ShardArrived == realm_client_packet::SwitchNode + 1);
+	CHECK(realm_client_packet::WorldClosing == realm_client_packet::ShardArrived + 1);
+	CHECK(realm_client_packet::Count_ == realm_client_packet::WorldClosing + 1);
 
 	// The pet opcodes arrived with version 35; later bumps must not fail this test.
 	CHECK(ProtocolVersion >= 0x23);

@@ -11,8 +11,21 @@
 
 namespace mmo
 {
-	/// Called once a world node answered a character join request.
-	typedef std::function<void(InstanceId instanceId, bool success)> JoinWorldCallback;
+	/// How a world node answered a character join request.
+	enum class JoinAnswer : uint8
+	{
+		Failed,
+
+		/// The node has the character and waits for its client. Another answer follows.
+		Prepared,
+
+		/// The character is in the world.
+		Joined
+	};
+
+	/// Called when a world node answered a character join request. The instance is only valid if the
+	/// request did not fail.
+	typedef std::function<void(InstanceId instanceId, JoinAnswer answer)> JoinWorldCallback;
 
 	/// Keeps the pending join request per character until the world node answers it.
 	///
@@ -28,12 +41,18 @@ namespace mmo
 		/// @param callback Called with the world node's answer. An empty callback is not stored.
 		void Register(uint64 characterGuid, JoinWorldCallback callback);
 
-		/// Hands the world node's answer to the character's pending request and forgets it.
-		/// @param characterGuid The character the answer is for.
-		/// @param instanceId The instance the character joined (only valid on success).
-		/// @param success Whether the character joined.
+		/// Hands the world node's answer to the character's pending request. The request is forgotten
+		/// unless the character was only prepared.
 		/// @returns true if a pending request received the answer, false if there was none.
-		bool Consume(uint64 characterGuid, const InstanceId& instanceId, bool success);
+		bool Answer(uint64 characterGuid, const InstanceId& instanceId, JoinAnswer answer);
+
+		/// Drops the character's pending request without an answer: the node gave the character back.
+		void Forget(uint64 characterGuid);
+
+		/// Answers every pending request with a failure, because the world node is gone and will
+		/// never answer. Requests registered by the callbacks themselves stay pending.
+		/// @returns The number of requests that were answered.
+		size_t FailAll();
 
 	private:
 		std::mutex m_mutex;

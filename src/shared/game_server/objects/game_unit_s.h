@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
@@ -17,6 +18,7 @@
 #include "game_server/i_player_validator_context.h"
 #include "game_server/spells/spell_cast.h"
 #include "game/spell_target_map.h"
+#include "game_server/spells/cast_spell_mods.h"
 #include "game_server/unit_mover.h"
 #include "base/countdown.h"
 #include "game/chat_type.h"
@@ -214,20 +216,6 @@ namespace mmo
 
 	typedef unit_mods::Type UnitMods;
 
-	namespace spell_mod_type
-	{
-		enum Type
-		{
-			/// Equals aura_type::AddFlatModifier
-			Flat,
-
-			/// Equals aura_type::AddPctModifier
-			Pct
-		};
-	}
-
-	typedef spell_mod_type::Type SpellModType;
-
 	// Add procex (extra proc flags) namespace for tracking proc details
 	namespace proc_ex_flags
 	{
@@ -257,32 +245,6 @@ namespace mmo
 	}
 
 	typedef proc_ex_flags::Type ProcExFlags;
-
-	/// Represents a spell modifier which is used to modify spells for a GameCharacter.
-	/// This is only(?) used by talents, and is thus only available for characters.
-	struct SpellModifier final
-	{
-		/// The spell modifier operation (what should be changed?)
-		SpellModOp op;
-
-		/// The modifier type (flag or percentage)
-		SpellModType type;
-
-		/// Charge count of this modifier (some are like "Increases damage of the next N casts")
-		int16 charges;
-
-		/// The modifier value.
-		int32 value;
-
-		/// Mask to determine which spells are modified.
-		uint64 mask;
-
-		/// Affected spell index.
-		uint32 spellId;
-
-		/// Index of the affected spell index.
-		uint8 effectId;
-	};
 
 	/// Contains a list of spell modifiers of a unit.
 	typedef std::list<SpellModifier> SpellModList;
@@ -347,7 +309,9 @@ namespace mmo
 		/// character. The client has to acknowledge before the movement is started.
 		virtual void OnPendingCharge(float speed, uint32 ackId) = 0;
 
-		/// Called when the player gained a level.
+		/// Called when the player gained a level, after level, experience and all values have changed.
+		/// @param healthDiff Change of the maximum health, with everything that adds to it.
+		/// @param manaDiff Change of the maximum mana, with everything that adds to it.
 		/// @param attributeDiffs Base value gained per attribute, indexed by attribute id.
 		virtual void OnLevelUp(uint32 newLevel, int32 healthDiff, int32 manaDiff, const std::array<int32, MaxAttributes>& attributeDiffs, int32 talentPoints, int32 attributePoints) = 0;
 
@@ -653,9 +617,20 @@ namespace mmo
 
 		float CalculateModifiedValue(UnitMods mod, float baseValue) const;
 
-		/// Sums (calculated attribute modifier value / pointsPer) over attribute ratio sources
-		///	(proto AttributeRatioSource / UnitClassAttributeRatioSource). Sources naming an attribute
-		///	slot out of range or a pointsPer of 0 are ignored.
+		/// Gets what one attribute ratio source adds to its derived value.
+		/// @param value The attribute value.
+		/// @param above Neutral value of the source: only the points above it count and fewer points
+		///	add nothing. 0 means there is none, so every point counts, negative values included.
+		/// @param pointsPer Attribute points per point of the derived value. Must not be 0.
+		/// @returns The contribution of the source.
+		static float AttributeSourceContribution(const float value, const float above, const float pointsPer)
+		{
+			return CountedAttributePoints(value, above) / pointsPer;
+		}
+
+		/// Sums the contributions of the calculated attribute modifier values over attribute ratio
+		///	sources (proto AttributeRatioSource / UnitClassAttributeRatioSource). Sources naming an
+		///	attribute slot out of range or a pointsPer of 0 are ignored.
 		template<typename TSources>
 		float SumAttributeModifierRatios(const TSources& sources) const
 		{
@@ -664,14 +639,15 @@ namespace mmo
 			{
 				if (source.attribute() < MaxAttributes && source.pointsper() != 0.0f)
 				{
-					sum += GetCalculatedModifierValue(GetUnitModByStat(static_cast<uint8>(source.attribute()))) / source.pointsper();
+					const float value = GetCalculatedModifierValue(GetUnitModByStat(static_cast<uint8>(source.attribute())));
+					sum += AttributeSourceContribution(value, source.above(), source.pointsper());
 				}
 			}
 
 			return sum;
 		}
 
-		/// Sums (replicated attribute value / pointsPer) over attribute ratio sources. Unlike
+		/// Sums the contributions of the replicated attribute values over attribute ratio sources. Unlike
 		///	SumAttributeModifierRatios this reads the whole-number attribute fields.
 		template<typename TSources>
 		float SumAttributeFieldRatios(const TSources& sources) const
@@ -681,7 +657,8 @@ namespace mmo
 			{
 				if (source.attribute() < MaxAttributes && source.pointsper() != 0.0f)
 				{
-					sum += static_cast<float>(Get<uint32>(object_fields::Stat + source.attribute())) / source.pointsper();
+					const float value = static_cast<float>(Get<uint32>(object_fields::Stat + source.attribute()));
+					sum += AttributeSourceContribution(value, source.above(), source.pointsper());
 				}
 			}
 
@@ -700,6 +677,14 @@ namespace mmo
 		/// @param amount The amount to add or subtract.
 		/// @param apply If true, adds the amount; if false, subtracts it.
 		void UpdateModifierValue(UnitMods mod, UnitModType type, float amount, bool apply);
+
+		/// Adds or removes percentage points on the total percentage of a unit modifier and refreshes the
+		///	stats. Unlike UpdateModifierValue, which multiplies, several bonuses add up: 5 and 15 are +20 %.
+		///	Do not mix both on one modifier, or removing a bonus no longer restores the value before it.
+		/// @param mod The unit modifier to update.
+		/// @param points The percentage points (5.0f for +5 %).
+		/// @param apply If true, adds the points; if false, removes them again.
+		void UpdateTotalPctPoints(UnitMods mod, float points, bool apply);
 
 		/// Gets the next pending movement change and removes it from the queue of pending movement changes.
 		/// @returns The pending movement change that was removed from the queue.
@@ -818,7 +803,7 @@ namespace mmo
 
 		/// Activates all passive spells known by this unit.
 		/// This should be called when the unit is fully spawned into the world.
-		void ActivatePassiveSpells();
+		virtual void ActivatePassiveSpells();
 
 		/// Removes a spell from the unit.
 		/// @param spellId The ID of the spell to remove.
@@ -878,8 +863,9 @@ namespace mmo
 		/// @param ignoreKnownSpellCheck If true, skips the check whether the unit actually knows the spell.
 		///        This is meant for server-authoritative casts (e.g. triggers) where no client packet is involved.
 		///        Such casts (and procs) also go off while the unit glides; all others fail with FailedMoving then.
+		/// @param origin For procs: the cast this one is a part of, if any.
 		/// @returns The result of the spell cast.
-		SpellCastResult CastSpell(const SpellTargetMap &target, const proto::SpellEntry &spell, uint32 castTimeMs, bool isProc = false, uint64 itemGuid = 0, bool ignoreKnownSpellCheck = false);
+		SpellCastResult CastSpell(const SpellTargetMap &target, const proto::SpellEntry &spell, uint32 castTimeMs, bool isProc = false, uint64 itemGuid = 0, bool ignoreKnownSpellCheck = false, const SubSpellOrigin &origin = {});
 
 		/// Cancels the current spell cast.
 		/// @param reason The reason for the interruption.
@@ -1066,6 +1052,21 @@ namespace mmo
 			}
 		}
 
+		/// Calls the given callback for every aura container on this unit, see the const overload. The
+		/// callback must not add or remove auras.
+		/// @param callback Invoked with a reference to each aura container.
+		template<class Callback>
+		void ForEachAura(Callback &&callback)
+		{
+			for (const auto &aura : m_auras)
+			{
+				if (aura)
+				{
+					callback(*aura);
+				}
+			}
+		}
+
 		/// Collects all auras that should be persisted across world instances. Only non-passive
 		/// auras that were not granted by equipment and have not yet expired are returned.
 		/// @returns A snapshot of the persistable auras.
@@ -1081,6 +1082,12 @@ namespace mmo
 		/// remain seated (NotSeated in their interrupt flags) if the owner is not seated right
 		/// now - the stand state itself is never persisted, so such an aura would otherwise be
 		/// restored with no way to ever lose it.
+		///
+		/// Restoring is no cast, so charged modifiers ("your next spell ...") neither strengthen a restored
+		/// effect nor are used up by it. Of an effect that was strengthened by one before it was saved, periodic
+		/// damage keeps the bonus, because it is part of the saved base points. Heals and the critical chance
+		/// lose it: they are calculated anew from the caster's modifiers, before the passive spells of an
+		/// entering character are active.
 		/// @param auras The persisted auras to restore.
 		void RestorePersistentAuras(const std::vector<PersistentAuraData>& auras);
 
@@ -1154,7 +1161,8 @@ namespace mmo
 
 		void NotifyVisibilityChanged();
 
-		/// Gets the total amount of spell mods for one type and one spell.
+		/// Gets the total amount of spell mods for one type and one spell. Within a CastSpellModsScope charged
+		/// modifiers count only if that cast noted them.
 		/// @param type The spell modifier type.
 		/// @param op The spell modifier operation.
 		/// @param spellId The ID of the spell.
@@ -1196,6 +1204,35 @@ namespace mmo
 			const float scaled = static_cast<float>(std::max(0, castTimeMod)) * GetCastingSpeedMultiplier();
 			return static_cast<GameTime>(std::max(0.0f, roundf(scaled)));
 		}
+
+		/// Gets the bonus healing this unit adds to its heals through their power factor, without the
+		///	percentages of GetHealingDoneMultiplier().
+		[[nodiscard]] float GetFlatHealingDone() const
+		{
+			return GetModifierValue(unit_mods::HealingDone, unit_mod_type::BaseValue)
+				+ GetModifierValue(unit_mods::HealingDone, unit_mod_type::TotalValue);
+		}
+
+		/// Gets the factor on the direct heals and healing ticks this unit casts (ModHealingDonePct),
+		///	never below 0. It covers the rolled amount and the bonus healing together.
+		[[nodiscard]] float GetHealingDoneMultiplier() const
+		{
+			return std::max(0.0f, GetModifierValue(unit_mods::HealingDone, unit_mod_type::BasePct)
+				* GetModifierValue(unit_mods::HealingDone, unit_mod_type::TotalPct));
+		}
+
+		/// Gets the factor on the direct heals and healing ticks of one spell: GetHealingDoneMultiplier()
+		///	and the percentages of its Damage spell modifiers.
+		///	@param spellId The healing spell.
+		[[nodiscard]] float GetSpellHealingMultiplier(const uint32 spellId) const
+		{
+			const int32 modifiers = GetTotalSpellMods(spell_mod_type::Pct, spell_mod_op::Damage, spellId);
+			return GetHealingDoneMultiplier() * std::max(0.0f, 1.0f + static_cast<float>(modifiers) * 0.01f);
+		}
+
+		/// Gets the factor on all periodic damage this unit deals (ModPeriodicDamageDonePct): 1.0 by default,
+		///	additive across auras, never below 0.
+		[[nodiscard]] float GetPeriodicDamageDoneMultiplier() const { return std::max(0.0f, 1.0f + m_periodicDamageDonePctBonus * 0.01f); }
 
 		/// Gets the healing taken multiplier from ModHealingTakenPct auras: 1.0 by default,
 		///	additive across auras, never below 0. The same spell's reduction from several casters
@@ -1298,6 +1335,9 @@ namespace mmo
 		/// Called when a proc event occurs to check if any auras should proc
 		void TriggerProcEvent(SpellProcFlags eventFlags, GameUnitS *target = nullptr, uint32 damage = 0, uint32 procEx = 0, uint8 school = 0, bool isProc = false, uint64 familyFlags = 0);
 
+		/// Whether the unit casts or channels a spell right now.
+		[[nodiscard]] bool IsCasting() const;
+
 		/// Returns the serial of the spell cast whose effects this unit is executing right now, or 0
 		/// outside spell effect execution. Procs flagged ProcOncePerCast use it to roll once per cast.
 		uint64 GetCurrentCastSerial() const { return m_currentCastSerial; }
@@ -1326,6 +1366,37 @@ namespace mmo
 		private:
 			GameUnitS &m_unit;
 			uint64 m_previousSerial;
+		};
+
+		/// Gets the charged spell modifiers of the cast being calculated or executed right now, or null
+		/// outside of a CastSpellModsScope.
+		const std::shared_ptr<const CastSpellMods> &GetCastSpellMods() const { return m_castSpellMods; }
+
+		/// RAII scope in which the unit's spell modifiers are those of one cast: all modifiers without
+		/// charges and the charged ones the cast noted. Restores the previous state on destruction.
+		class CastSpellModsScope final
+		{
+		public:
+			/// @param unit The casting unit. Has to outlive the scope.
+			/// @param mods The modifiers the cast noted.
+			explicit CastSpellModsScope(GameUnitS &unit, std::shared_ptr<const CastSpellMods> mods)
+				: m_unit(unit)
+				, m_previousMods(std::move(unit.m_castSpellMods))
+			{
+				unit.m_castSpellMods = std::move(mods);
+			}
+
+			CastSpellModsScope(const CastSpellModsScope &) = delete;
+			CastSpellModsScope &operator=(const CastSpellModsScope &) = delete;
+
+			~CastSpellModsScope()
+			{
+				m_unit.m_castSpellMods = std::move(m_previousMods);
+			}
+
+		private:
+			GameUnitS &m_unit;
+			std::shared_ptr<const CastSpellMods> m_previousMods;
 		};
 
 		/// Checks if the character has a specific proficiency.
@@ -1423,6 +1494,8 @@ namespace mmo
 		uint64 m_currentCastSerial = 0;
 		/// Last serial handed out by a CastSerialScope.
 		uint64 m_castSerialCounter = 0;
+		/// Charged spell modifiers of the current cast, see CastSpellModsScope.
+		std::shared_ptr<const CastSpellMods> m_castSpellMods;
 
 		/// Called when the current victim is killed.
 		/// @param killer The unit that killed the victim.
@@ -1476,9 +1549,10 @@ public:
 		/// @returns The critical hit chance in percent, not clamped.
 		[[nodiscard]] float GetBaseMeleeCritChance() const;
 
-		/// Gets the victim-independent part of the critical hit chance of a spell, which is the
-		///	configured default spell crit chance. Per-spell talent modifiers are applied at cast time.
-		/// @returns The critical hit chance in percent.
+		/// Gets the victim-independent part of the critical hit chance of a spell or heal: the
+		///	configured default spell crit chance plus the attribute contribution. Per-spell talent
+		///	modifiers are applied at cast time.
+		/// @returns The critical hit chance in percent, not clamped.
 		[[nodiscard]] float GetBaseSpellCritChance() const;
 
 		/// Gets the amount of mana this unit regenerates every five seconds while regenerating,
@@ -1505,9 +1579,45 @@ public:
 		/// Returns the dodge chance in percent, ranging from 0 to 100.0f. If the unit can't dodge at all, this will always return 0.
 		float DodgeChance() const;
 
-	protected:
 		/// Gets the melee critical hit chance in percent granted by attributes (class data).
 		[[nodiscard]] virtual float GetMeleeCritChanceFromAttributes() const { return 0.0f; }
+
+		/// Gets the spell and heal critical hit chance in percent granted by attributes (class data).
+		[[nodiscard]] virtual float GetSpellCritChanceFromAttributes() const { return 0.0f; }
+
+		/// Gets the percentage points attributes add to the damage multiplier of critical hits and heals.
+		[[nodiscard]] virtual float GetCritDamageBonusFromAttributes() const { return 0.0f; }
+
+		/// Gets the percentage points attributes take off any attacker's chance to critically hit
+		///	this unit.
+		[[nodiscard]] virtual float GetCritTakenReductionFromAttributes() const { return 0.0f; }
+
+		/// Gets the percentage points attributes and ModCritDamageBonus auras add to the damage
+		///	multiplier of critical hits and heals.
+		[[nodiscard]] float GetCritDamageBonus() const { return GetCritDamageBonusFromAttributes() + m_critDamageBonus; }
+
+		/// Gets the damage multiplier of critical auto-attacks: the combat setting plus GetCritDamageBonus(),
+		///	never below 1.
+		[[nodiscard]] float GetAutoAttackCritMultiplier() const;
+
+		/// Gets the additional rage generation in percent from ModRageGenerationPct auras and, for
+		///	players, from attributes (class data).
+		[[nodiscard]] virtual float GetRageGenerationBonusPct() const { return m_rageGenerationPctBonus; }
+
+		/// Gets the factor on rage gained from auto-attacks and damage taken, never below 0.
+		[[nodiscard]] float GetRageGenerationMultiplier() const { return std::max(0.0f, 1.0f + GetRageGenerationBonusPct() / 100.0f); }
+
+		/// Gets the additional energy regeneration in percent granted by attributes (class data).
+		[[nodiscard]] virtual float GetEnergyRegenBonusPct() const { return 0.0f; }
+
+	protected:
+		/// Applies the health modifiers (ModMaxHealthPct) to a maximum health made of all flat parts.
+		/// @param baseMaxHealth The maximum health without modifiers.
+		/// @returns The modified maximum health, at least 1.
+		[[nodiscard]] uint32 ApplyMaxHealthModifiers(uint32 baseMaxHealth) const;
+
+		/// Lowers the current health to the maximum if it is above.
+		void CapHealth();
 
 		/// Gets the dodge chance in percent granted by attributes (class data).
 		[[nodiscard]] virtual float GetDodgeChanceFromAttributes() const { return 0.0f; }
@@ -1579,6 +1689,17 @@ public:
 		/// Gets the accumulated melee crit chance bonus from ModMeleeCritChance auras, in percentage points.
 		[[nodiscard]] float GetMeleeCritChanceBonus() const { return m_meleeCritChanceBonus; }
 
+		/// Adds or removes percentage points on the damage multiplier of this unit's critical hits and
+		///	heals, driven by the ModCritDamageBonus aura.
+		///	@param amount The bonus in percentage points (e.g. 10.0f turns x2.0 into x2.1).
+		///	@param apply true to add the bonus, false to remove it again.
+		void ModifyCritDamageBonus(float amount, bool apply) { m_critDamageBonus += apply ? amount : -amount; }
+
+		/// Adds or removes percentage points of rage generation, driven by the ModRageGenerationPct aura.
+		///	@param amount The bonus in percentage points (e.g. 5.0f for +5%).
+		///	@param apply true to add the bonus, false to remove it again.
+		void ModifyRageGenerationPctBonus(float amount, bool apply) { m_rageGenerationPctBonus += apply ? amount : -amount; }
+
 		/// Adds or removes a percentage bonus to this unit's health regeneration per tick,
 		///	driven by the ModHealthRegenPercent aura.
 		///	@param amount The bonus in percent (e.g. 50.0f for +50%).
@@ -1620,6 +1741,12 @@ public:
 		///	@param apply true to add the bonus, false to remove it again.
 		void ModifyCastingSpeedPctBonus(uint32 spellId, float amount, bool apply) { m_castingSpeedPctBonus.Modify(spellId, amount, apply); }
 
+		/// Adds or removes percentage points to the periodic damage this unit deals, driven by the
+		///	ModPeriodicDamageDonePct aura.
+		///	@param amount The bonus in percentage points (10.0f = +10%).
+		///	@param apply true to add the bonus, false to remove it again.
+		void ModifyPeriodicDamageDonePctBonus(float amount, bool apply) { m_periodicDamageDonePctBonus += apply ? amount : -amount; }
+
 		/// Adds or removes percentage points to the healing taken multiplier, driven by the
 		///	ModHealingTakenPct aura. Reductions of the same spell do not stack (see AuraPctBonus).
 		///	@param spellId The spell of the aura.
@@ -1647,9 +1774,10 @@ public:
 		///	@param apply true to add one registration, false to remove one.
 		void ModifyPetPassiveSpell(uint32 spellId, bool apply);
 
-		/// Gets the accumulated bonus in percentage points to any attacker's chance to
-		///	critically hit this unit.
-		[[nodiscard]] float GetCritChanceTakenBonus() const { return m_critChanceTakenBonus; }
+		/// Gets the bonus in percentage points to any attacker's chance to critically hit this
+		///	unit: the accumulated aura bonus less the reduction from attributes. May be negative, so
+		///	the final crit chance has to be clamped.
+		[[nodiscard]] float GetCritChanceTakenBonus() const { return m_critChanceTakenBonus - GetCritTakenReductionFromAttributes(); }
 
 		/// Gets the health regenerated per tick after aura percentage modifiers.
 		///	@remark This exists as a public helper rather than as inline arithmetic in
@@ -2058,6 +2186,11 @@ public:
 		/// @param now The time to settle up to. Times before the last settle are ignored.
 		void SettleRegeneration(GameTime now);
 
+		/// Stops health from regenerating until the given time, e.g. while the unit burns. Power is not
+		///	affected, and a later call never shortens a pause that already runs longer.
+		/// @param until The time at which health starts to regenerate again.
+		void PauseHealthRegeneration(GameTime until);
+
 		/// Checks whether settled health or power values are still waiting to be sent.
 		[[nodiscard]] bool HasUnsentRegeneration() const;
 
@@ -2248,6 +2381,9 @@ public:
 		mutable Countdown m_regenCountdown;
 		GameTime m_lastManaUse = 0;
 
+		/// Time until which health does not regenerate (see PauseHealthRegeneration).
+		GameTime m_healthRegenPausedUntil = 0;
+
 		/// Whether regeneration runs (StartRegeneration / StopRegeneration): always for living
 		///	players, only in combat for creatures.
 		mutable bool m_regenActive = false;
@@ -2331,6 +2467,15 @@ public:
 
 		/// Accumulated flat melee crit chance bonus in percentage points from auras (ModMeleeCritChance).
 		float m_meleeCritChanceBonus = 0.0f;
+
+		/// Accumulated percentage points on the crit damage multiplier from auras (ModCritDamageBonus).
+		float m_critDamageBonus = 0.0f;
+
+		/// Accumulated rage generation bonus in percent from auras (ModRageGenerationPct).
+		float m_rageGenerationPctBonus = 0.0f;
+
+		/// Accumulated periodic damage bonus in percent from auras (ModPeriodicDamageDonePct).
+		float m_periodicDamageDonePctBonus = 0.0f;
 
 		/// Accumulated health regeneration bonus in percent from auras (ModHealthRegenPercent).
 		float m_healthRegenPctBonus = 0.0f;

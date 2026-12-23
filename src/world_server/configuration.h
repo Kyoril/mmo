@@ -63,6 +63,21 @@ namespace mmo
 		/// Password of the world node at the realm server.
 		String realmServerPassword;
 
+		/// Seconds between two regular saves of a character, 0 for none. What happened since the last save is
+		/// lost when the node crashes.
+		uint32 characterSaveSeconds{ 60 };
+
+		/// Port on which this node listens for players that connect to it directly.
+		uint16 playerPort{ 8140 };
+		/// Address (ip or dns name) under which players reach this node. Empty: the node opens no port
+		/// and its players' packets go through the realm.
+		String playerPublicAddress;
+		/// Port under which players reach this node, if it differs from playerPort. 0: the same.
+		uint16 playerPublicPort{ 0 };
+
+		/// Gets the port players connect to.
+		uint16 GetPlayerPublicPort() const { return playerPublicPort != 0 ? playerPublicPort : playerPort; }
+
 		/// Root data folder used by the world server.
 		String dataFolder;
 		/// Root map data folder used by the world server (nav mesh / .map / .nav files).

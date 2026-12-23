@@ -16,7 +16,11 @@ mmo_add_test(game_server_tests
 	game_server
 	http_client
 	https_client
-	${OPENSSL_LIBRARIES})
+	${OPENSSL_LIBRARIES}
+	# The pet, projectile and periodic-aura tests drive the io service in real time (RunFor/RunUntil):
+	# in one process the suite waits for 4 to 8 minutes, in eight for about one.
+	SHARDS 8
+	TIMEOUT 600)
 
 # The world server is an executable; its self-contained bug report pieces are compiled in here.
 target_sources(game_server_tests PRIVATE
@@ -25,11 +29,6 @@ target_sources(game_server_tests PRIVATE
 	${CMAKE_SOURCE_DIR}/src/world_server/bug_report_document.cpp
 )
 
-# The pet, projectile and periodic-aura tests drive the io service in real time (RunFor/RunUntil),
-# so this suite takes about 80 s on an idle Windows Debug build and over 250 s in the Linux gate
-# under WSL. The default 120 s limit cut it off on both whenever the machine was busy.
-set_tests_properties(game_server_tests PROPERTIES TIMEOUT 600)
-
-# warrior_paths_test reads the real talent and spell data; it skips where data/editor is absent
+# warrior_paths_test and attribute_stage_bonus_test read the real talent and spell data; they skip where data/editor is absent
 # (the Linux gate copies the source tree without data/).
 target_compile_definitions(game_server_tests PRIVATE MMO_TEST_EDITOR_DATA_DIR="${CMAKE_SOURCE_DIR}/data/editor/data")

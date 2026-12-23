@@ -155,3 +155,24 @@ TEST_CASE_METHOD(StatFixture, "Stat-based creature without attribute sources get
 	CHECK(creature->GetBaseMeleeCritChance() == Approx(5.0f));
 	CHECK(creature->DodgeChance() == Approx(project.combatSettings.base_dodge_chance()));
 }
+
+TEST_CASE_METHOD(StatFixture, "Elite status follows the creature template and preserves other flags", "[creature_stats][elite]")
+{
+	const auto creature = MakeCreature();
+	CHECK((creature->Get<uint32>(object_fields::Flags) & unit_flags::Elite) == 0);
+	creature->Set<uint32>(object_fields::Flags, unit_flags::Immune);
+
+	auto boosted = *entry;
+	boosted.set_elitestatmultiplier(1.5f);
+	creature->SetEntry(boosted);
+	CHECK((creature->Get<uint32>(object_fields::Flags) & unit_flags::Elite) != 0);
+
+	auto ranked = *entry;
+	ranked.set_rank(proto::StatConstants::ELITE);
+	creature->SetEntry(ranked);
+	CHECK((creature->Get<uint32>(object_fields::Flags) & unit_flags::Elite) != 0);
+
+	creature->SetEntry(*entry);
+	CHECK((creature->Get<uint32>(object_fields::Flags) & unit_flags::Elite) == 0);
+	CHECK((creature->Get<uint32>(object_fields::Flags) & unit_flags::Immune) != 0);
+}

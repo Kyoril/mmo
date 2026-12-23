@@ -279,8 +279,27 @@ namespace mmo
 		m_shuttingDown = true;
 		m_willReconnect = false;
 
+		if (m_playerServer)
+		{
+			m_playerServer->Stop();
+		}
+
 		resetListener();
 		close();
+	}
+
+	bool RealmConnector::AcceptPlayers(const uint16 port, const String& publicAddress, const uint16 publicPort)
+	{
+		m_playerServer = std::make_unique<PlayerServer>(m_ioService, *this);
+		if (!m_playerServer->Start(port))
+		{
+			return false;
+		}
+
+		m_publicAddress = publicAddress;
+		m_publicPort = publicPort;
+		ILOG("Accepting players on port " << port << ", they reach this node at " << publicAddress << ":" << publicPort);
+		return true;
 	}
 
 	void RealmConnector::QueueReconnect()
@@ -328,7 +347,8 @@ namespace mmo
 		{
 			// Proof packet contains only A and M1 hash value
 			outPacket.Start(auth::world_realm_packet::PropagateMapList);
-			outPacket << io::write_dynamic_range<uint16>(m_hostedMapIds);
+			outPacket << io::write_dynamic_range<uint16>(m_hostedMapIds) << io::write<uint32>(m_playerCapacity)
+				<< io::write_dynamic_range<uint8>(m_publicAddress) << io::write<uint16>(m_publicPort);
 			outPacket.Finish();
 		});
 	}
@@ -392,6 +412,12 @@ namespace mmo
 
 	void RealmConnector::SendProxyPacket(uint64 characterGuid, uint16 packetId, uint32 packetSize, const std::vector<char>& packetContent, bool flush)
 	{
+		if (m_directCharacters.contains(characterGuid))
+		{
+			m_playerServer->Send(characterGuid, packetContent, flush);
+			return;
+		}
+
 		sendSinglePacket([characterGuid, packetId, packetSize, &packetContent](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::world_realm_packet::ProxyPacket);
@@ -453,9 +479,9 @@ namespace mmo
 			});
 	}
 
-	void RealmConnector::SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing)
+	void RealmConnector::SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing, const bool landsSafely)
 	{
-		sendSinglePacket([characterGuid, mapId, &position, &facing](auth::OutgoingPacket& outPacket)
+		sendSinglePacket([characterGuid, mapId, &position, &facing, landsSafely](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::world_realm_packet::TeleportRequest);
 				outPacket
@@ -464,13 +490,70 @@ namespace mmo
 					<< io::write<float>(position.x)
 					<< io::write<float>(position.y)
 					<< io::write<float>(position.z)
-					<< io::write<float>(facing.GetValueRadians());
+					<< io::write<float>(facing.GetValueRadians())
+					<< io::write<uint8>(landsSafely);
+				outPacket.Finish();
+			});
+	}
+
+	void RealmConnector::SendShardMoveReady(const uint64 characterGuid, const InstanceId& target)
+	{
+		sendSinglePacket([characterGuid, &target](auth::OutgoingPacket& outPacket)
+			{
+				outPacket.Start(auth::world_realm_packet::ShardMoveReady);
+				outPacket << io::write<uint64>(characterGuid) << target;
+				outPacket.Finish();
+			});
+	}
+
+	void RealmConnector::SendShardMoveRefused(const uint64 characterGuid)
+	{
+		sendSinglePacket([characterGuid](auth::OutgoingPacket& outPacket)
+			{
+				outPacket.Start(auth::world_realm_packet::ShardMoveRefused);
+				outPacket << io::write<uint64>(characterGuid);
+				outPacket.Finish();
+			});
+	}
+
+	void RealmConnector::SendHandOverGivenUp(const uint64 characterGuid, const uint64 ticketId)
+	{
+		sendSinglePacket([characterGuid, ticketId](auth::OutgoingPacket& outPacket)
+			{
+				outPacket.Start(auth::world_realm_packet::HandOverGivenUp);
+				outPacket << io::write<uint64>(characterGuid) << io::write<uint64>(ticketId);
+				outPacket.Finish();
+			});
+	}
+
+	void RealmConnector::SendCharacterTransit(const uint64 characterGuid, const uint32 ordersSeen, const CharacterTransit& transit)
+	{
+		sendSinglePacket([characterGuid, ordersSeen, &transit](auth::OutgoingPacket& outPacket)
+			{
+				outPacket.Start(auth::world_realm_packet::CharacterTransit);
+				outPacket << io::write<uint64>(characterGuid) << io::write<uint32>(ordersSeen) << transit;
+				outPacket.Finish();
+			});
+	}
+
+	void RealmConnector::SendReservationStatus(const uint64 characterGuid, const uint64 ticketId, const auth::ReservationStatus status)
+	{
+		sendSinglePacket([characterGuid, ticketId, status](auth::OutgoingPacket& outPacket)
+			{
+				outPacket.Start(auth::world_realm_packet::ReservationStatus);
+				outPacket << io::write<uint64>(characterGuid) << io::write<uint64>(ticketId) << io::write<uint8>(status);
 				outPacket.Finish();
 			});
 	}
 
 	void RealmConnector::NotifyWorldInstanceLeft(uint64 characterGuid, auth::WorldLeftReason reason)
 	{
+		// Everything the client still has to know is sent by now.
+		if (m_directCharacters.erase(characterGuid) > 0)
+		{
+			m_playerServer->Farewell(characterGuid);
+		}
+
 		sendSinglePacket([characterGuid, reason](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::world_realm_packet::PlayerCharacterLeft);
@@ -541,6 +624,7 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 			{
 				ILOG("Successfully authenticated at the realm server! Players should now be ready to play on this world node!");
 				RegisterPacketHandler(auth::realm_world_packet::PlayerCharacterJoin, *this, &RealmConnector::OnPlayerCharacterJoin);
+				RegisterPacketHandler(auth::realm_world_packet::SetGmFlags, *this, &RealmConnector::OnSetGmFlags);
 				RegisterPacketHandler(auth::realm_world_packet::PlayerCharacterLeave, *this, &RealmConnector::OnPlayerCharacterLeave);
 				RegisterPacketHandler(auth::realm_world_packet::ProxyPacket, *this, &RealmConnector::OnProxyPacket);
 				RegisterPacketHandler(auth::realm_world_packet::LocalChatMessage, *this, &RealmConnector::OnLocalChatMessage);
@@ -558,8 +642,15 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 				RegisterPacketHandler(auth::realm_world_packet::SetSubsystemEnabled, *this, &RealmConnector::OnSetSubsystemEnabled);
 				RegisterPacketHandler(auth::realm_world_packet::Shutdown, *this, &RealmConnector::OnShutdown);
 				RegisterPacketHandler(auth::realm_world_packet::ResetInstance, *this, &RealmConnector::OnResetInstance);
+				RegisterPacketHandler(auth::realm_world_packet::EndShard, *this, &RealmConnector::OnEndShard);
 				RegisterPacketHandler(auth::realm_world_packet::PlayerPetData, *this, &RealmConnector::OnPlayerPetData);
 				RegisterPacketHandler(auth::realm_world_packet::PetCreated, *this, &RealmConnector::OnPetCreated);
+				RegisterPacketHandler(auth::realm_world_packet::CreateShard, *this, &RealmConnector::OnCreateShard);
+				RegisterPacketHandler(auth::realm_world_packet::MoveToShard, *this, &RealmConnector::OnMoveToShard);
+				RegisterPacketHandler(auth::realm_world_packet::CancelMoveToShard, *this, &RealmConnector::OnCancelMoveToShard);
+				RegisterPacketHandler(auth::realm_world_packet::ReserveCharacter, *this, &RealmConnector::OnReserveCharacter);
+				RegisterPacketHandler(auth::realm_world_packet::CancelReservation, *this, &RealmConnector::OnCancelReservation);
+				RegisterPacketHandler(auth::realm_world_packet::HandOverCharacter, *this, &RealmConnector::OnHandOverCharacter);
 
 				m_loggedIn = true;
 				if (m_subsystems)
@@ -589,7 +680,8 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 	PacketParseResult RealmConnector::OnPlayerCharacterJoin(auth::IncomingPacket& packet)
 	{
 		// Read packet data
-		CharacterData characterData;
+		const auto request = std::make_shared<JoinRequest>();
+		CharacterData& characterData = request->characterData;
 		if (!(packet >> characterData))
 		{
 			ELOG("Failed to read PLAYER_CHARACTER_JOIN packet");
@@ -597,7 +689,7 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		}
 
 		// Read the account's active feature keys (entitlements).
-		std::vector<std::string> accountFeatures;
+		std::vector<std::string>& accountFeatures = request->accountFeatures;
 		uint8 featureCount = 0;
 		if (!(packet >> io::read<uint8>(featureCount)))
 		{
@@ -618,94 +710,341 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 		// Read the client locale so localized game data (gossip / quest-giver text) is served correctly.
 		uint32 localeValue = 0;
-		if (!(packet >> io::read<uint32>(localeValue)))
+		uint8 landsSafely = 0;
+		uint8 joinMode = auth::join_mode::Proxied;
+		if (!(packet >> io::read<uint32>(localeValue) >> io::read<uint8>(request->gmLevel) >> io::read<uint8>(landsSafely) >> io::read<uint8>(joinMode)) ||
+			joinMode >= auth::join_mode::Count_)
 		{
 			ELOG("Failed to read PLAYER_CHARACTER_JOIN packet");
 			return PacketParseResult::Disconnect;
 		}
-		const LocaleIndex playerLocale = LocaleIndexFromValue(localeValue);
+		request->locale = LocaleIndexFromValue(localeValue);
+		request->landsSafely = landsSafely != 0;
+
+		NodeTicket ticket;
+		ticket.gmLevel = request->gmLevel;
+		if (joinMode == auth::join_mode::Ticket && !(packet >> io::read<uint64>(ticket.id) >> io::read_range(ticket.key)))
+		{
+			ELOG("Failed to read PLAYER_CHARACTER_JOIN packet");
+			return PacketParseResult::Disconnect;
+		}
+		if (joinMode == auth::join_mode::Adopt && !(packet >> io::read<uint64>(ticket.id) >> request->transit.emplace()))
+		{
+			ELOG("Failed to read PLAYER_CHARACTER_JOIN packet");
+			return PacketParseResult::Disconnect;
+		}
 
 		DLOG("Player character " << log_hex_digit(characterData.characterId) << " wants to join world...");
 
-		// Determine if this is a dungeon/instanced map
-		const proto::MapEntry* mapEntry = m_project.maps.getById(characterData.mapId);
-		const bool isDungeonMap = mapEntry && mapEntry->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL;
-		
-		WorldInstance* instance = nullptr;
-		if (characterData.instanceId.is_nil())
-		{
-			if (isDungeonMap)
-			{
-				// Dungeon maps with no instance id always get a new instance
-				DLOG("Creating new dungeon instance for map " << characterData.mapId);
-			}
-			else
-			{
-				// Global maps try to reuse existing instance
-				instance = m_worldInstanceManager.GetInstanceByMap(characterData.mapId);
-			}
-		}
-		else
-		{
-			instance = m_worldInstanceManager.GetInstanceById(characterData.instanceId);
-			if (!instance)
-			{
-				WLOG("Unable to find world instance by id " << characterData.instanceId);
+		// A join can arrive for a character that is still registered here. The realm kicks the old
+		// session and admits the new one, and the leave and join packets that result are not
+		// ordered against each other - a player who reconnects quickly enough overtakes their own
+		// logout. The new session wins, so the stale one is torn down rather than asserted on.
+		//
+		// Letting it through was fatal both ways round. PlayerManager::AddPlayer asserts the guid
+		// is absent, so a debug server aborted outright; without the assert its emplace keeps the
+		// existing entry and silently drops the new player, which then dies unregistered - taking
+		// with it the WorldInstance registration that GameUnitS::OnDespawn needs in order to
+		// abandon an in-flight cast, and the cast-time countdown later fires into freed memory.
+		// Both crashes were found by the bot swarm within minutes of it running.
+		RemoveStaleCharacter(characterData.characterId);
 
-				if (!isDungeonMap)
-				{
-					// For global maps, fall back to finding any instance by map
-					instance = m_worldInstanceManager.GetInstanceByMap(characterData.mapId);
-				}
-				// For dungeon maps, don't fall back - create a new instance below
-			}
+		if (!m_project.classes.getById(characterData.classId) || !m_project.races.getById(characterData.raceId))
+		{
+			ELOG("Character data contains unknown class id " << characterData.classId << " or race id " << characterData.raceId
+				<< " - ensure data project is up to date with the realm!");
+			DropReservation(characterData.characterId, ticket.id);
+			SendJoinFailed(characterData.characterId);
+			return PacketParseResult::Pass;
 		}
 
+		WorldInstance* instance = characterData.instanceId.is_nil() ? nullptr : m_worldInstanceManager.GetInstanceById(characterData.instanceId);
 		if (!instance)
 		{
-			DLOG("Unable to find any world instance for map id " << log_hex_digit(characterData.mapId) << ": Creating new one");
-			instance = &m_worldInstanceManager.CreateInstance(characterData.mapId);
+			const proto::MapEntry* mapEntry = m_project.maps.getById(characterData.mapId);
+			if (mapEntry && mapEntry->instancetype() == proto::MapEntry_MapInstanceType_GLOBAL)
+			{
+				// Shards of persistent maps exist only on the realm's order. It chose one that is gone.
+				WLOG("Character " << log_hex_digit(characterData.characterId) << " cannot join map " << characterData.mapId
+					<< ": there is no shard " << characterData.instanceId);
+				DropReservation(characterData.characterId, ticket.id);
+				SendJoinFailed(characterData.characterId);
+				return PacketParseResult::Pass;
+			}
+
+			// The realm chooses the ids of dungeon instances, so that a group that enters together
+			// ends up in the same one.
+			DLOG("Creating new dungeon instance for map " << characterData.mapId);
+			instance = m_worldInstanceManager.CreateInstanceWithId(characterData.mapId, characterData.instanceId);
 			if (!instance)
 			{
-				ELOG("Failed to create world instance for map " << characterData.mapId);
-				sendSinglePacket([&characterData](auth::OutgoingPacket& outPacket)
-					{
-						outPacket.Start(auth::world_realm_packet::PlayerCharacterJoinFailed);
-						outPacket << io::write_packed_guid(characterData.characterId);
-						outPacket.Finish();
-					});
+				ELOG("Could not create instance " << characterData.instanceId << " of map " << characterData.mapId);
+				SendJoinFailed(characterData.characterId);
 				return PacketParseResult::Pass;
 			}
 		}
+		request->reservation = instance->Reserve();
 
-		const auto* classEntry = m_project.classes.getById(characterData.classId);
-		if (!classEntry)
+		if (joinMode == auth::join_mode::Proxied)
 		{
-			ELOG("Character data contains unknown class id " << characterData.classId << " - ensure data project is up to date with the realm!");
-			sendSinglePacket([&characterData](auth::OutgoingPacket& outPacket)
-				{
-					outPacket.Start(auth::world_realm_packet::PlayerCharacterJoinFailed);
-					outPacket << io::write_packed_guid(characterData.characterId);
-					outPacket.Finish();
-				});
+			SpawnCharacter(*request);
 			return PacketParseResult::Pass;
 		}
 
-		const auto* raceEntry = m_project.races.getById(characterData.raceId);
-		if (!raceEntry)
+		if (joinMode == auth::join_mode::Adopt)
 		{
-			ELOG("Character data contains unknown race id " << characterData.raceId << " - ensure data project is up to date with the realm!");
-			sendSinglePacket([&characterData](auth::OutgoingPacket& outPacket)
-				{
-					outPacket.Start(auth::world_realm_packet::PlayerCharacterJoinFailed);
-					outPacket << io::write_packed_guid(characterData.characterId);
-					outPacket.Finish();
-				});
+			const auto reservation = m_reservedCharacters.Take(characterData.characterId, ticket.id);
+			if (!reservation || !m_playerServer->Activate(characterData.characterId, ticket.id))
+			{
+				WLOG("The client of character " << log_hex_digit(characterData.characterId) << " does not wait here any more");
+				SendJoinFailed(characterData.characterId);
+				return PacketParseResult::Pass;
+			}
+
+			m_directCharacters.insert(characterData.characterId);
+			SpawnCharacter(*request);
 			return PacketParseResult::Pass;
 		}
 
-		// Apply instance id before sending
-		characterData.instanceId = instance->GetId();
+		m_preparedCharacters.Add(characterData.characterId, ticket, [this, request]() { SpawnCharacter(*request); }, GetAsyncTimeMs());
+		ScheduleExpiry(PreparedCharacters::TicketLifetimeMs);
+
+		sendSinglePacket([&characterData](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::world_realm_packet::PlayerCharacterPrepared);
+			outPacket << io::write_packed_guid(characterData.characterId) << characterData.instanceId;
+			outPacket.Finish();
+		});
+		return PacketParseResult::Pass;
+	}
+
+	void RealmConnector::ScheduleExpiry(const GameTime lifetime)
+	{
+		m_timerQueue.AddEvent([weakThis = weak_from_this()]()
+		{
+			if (const auto strongThis = std::static_pointer_cast<RealmConnector>(weakThis.lock()))
+			{
+				strongThis->RemoveExpiredCharacters();
+			}
+		}, m_timerQueue.GetNow() + lifetime + 100);
+	}
+
+	void RealmConnector::DropReservation(const uint64 characterGuid, const uint64 ticketId)
+	{
+		if (m_reservedCharacters.Take(characterGuid, ticketId))
+		{
+			m_playerServer->DropWaiting(ticketId);
+		}
+	}
+
+	void RealmConnector::SendJoinFailed(const ObjectGuid characterGuid)
+	{
+		sendSinglePacket([characterGuid](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::world_realm_packet::PlayerCharacterJoinFailed);
+			outPacket << io::write_packed_guid(characterGuid);
+			outPacket.Finish();
+		});
+	}
+
+	void RealmConnector::RemoveStaleCharacter(const ObjectGuid characterGuid)
+	{
+		m_preparedCharacters.Remove(characterGuid);
+		if (const auto stale = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
+		{
+			WLOG("Character " << log_hex_digit(characterGuid) << " joined while a previous "
+				"session was still registered; removing the stale session first");
+			m_playerManager.RemovePlayer(stale);
+		}
+		if (m_directCharacters.erase(characterGuid) > 0)
+		{
+			m_playerServer->Farewell(characterGuid);
+		}
+	}
+
+	void RealmConnector::RemoveExpiredCharacters()
+	{
+		for (const uint64 characterGuid : m_preparedCharacters.GetExpired(GetAsyncTimeMs()))
+		{
+			WLOG("The client of character " << log_hex_digit(characterGuid) << " did not connect in time");
+			RemoveCharacter(characterGuid, auth::world_left_reason::ConnectionLost);
+		}
+
+		for (const ReservedCharacters::Reservation& reservation : m_reservedCharacters.TakeExpired(GetAsyncTimeMs()))
+		{
+			m_playerServer->DropWaiting(reservation.ticket.id);
+			SendReservationStatus(reservation.characterGuid, reservation.ticket.id, auth::reservation_status::Lost);
+		}
+	}
+
+	PacketParseResult RealmConnector::OnReserveCharacter(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		InstanceId instanceId;
+		NodeTicket ticket;
+		if (!(packet >> io::read<uint64>(characterGuid) >> instanceId >> io::read<uint8>(ticket.gmLevel)
+			>> io::read<uint64>(ticket.id) >> io::read_range(ticket.key)))
+		{
+			ELOG("Failed to read ReserveCharacter packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		const WorldInstance* instance = m_worldInstanceManager.GetInstanceById(instanceId);
+		if (!instance || !m_playerServer)
+		{
+			WLOG("Cannot reserve a place for character " << log_hex_digit(characterGuid) << " in instance " << instanceId);
+			SendReservationStatus(characterGuid, ticket.id, auth::reservation_status::Refused);
+			return PacketParseResult::Pass;
+		}
+
+		if (const auto replaced = m_reservedCharacters.Add(characterGuid, ticket, instanceId, instance->Reserve(), GetAsyncTimeMs()))
+		{
+			m_playerServer->DropWaiting(replaced->ticket.id);
+		}
+		ScheduleExpiry(ReservedCharacters::LifetimeMs);
+		SendReservationStatus(characterGuid, ticket.id, auth::reservation_status::Reserved);
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnCancelReservation(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		uint64 ticketId = 0;
+		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint64>(ticketId)))
+		{
+			ELOG("Failed to read CancelReservation packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		DropReservation(characterGuid, ticketId);
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnHandOverCharacter(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		uint64 ticketId = 0;
+		uint32 validForMs = 0;
+		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint64>(ticketId) >> io::read<uint32>(validForMs)))
+		{
+			ELOG("Failed to read HandOverCharacter packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
+		if (!player || !m_directCharacters.contains(characterGuid))
+		{
+			SendHandOverGivenUp(characterGuid, ticketId);
+			return PacketParseResult::Pass;
+		}
+
+		player->HandOver(ticketId, validForMs);
+		return PacketParseResult::Pass;
+	}
+
+	bool RealmConnector::WithPlayer(const ObjectGuid characterGuid, std::function<void(Player&)> order, const bool isCounted)
+	{
+		if (const auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
+		{
+			if (isCounted)
+			{
+				player->CountOrder();
+			}
+			order(*player);
+			return true;
+		}
+
+		return m_preparedCharacters.Defer(characterGuid, [this, characterGuid, order = std::move(order)]()
+		{
+			if (const auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
+			{
+				order(*player);
+			}
+		});
+	}
+
+	std::optional<IPlayerServerHost::TicketInfo> RealmConnector::FindTicket(const uint64 ticketId)
+	{
+		const std::optional<uint64> characterGuid = m_preparedCharacters.FindByTicket(ticketId, GetAsyncTimeMs());
+		if (!characterGuid)
+		{
+			if (const ReservedCharacters::Reservation* reservation = m_reservedCharacters.FindByTicket(ticketId, GetAsyncTimeMs()))
+			{
+				return TicketInfo{ reservation->characterGuid, reservation->ticket.gmLevel, reservation->ticket.key, true };
+			}
+			return std::nullopt;
+		}
+
+		const NodeTicket& ticket = *m_preparedCharacters.GetTicket(*characterGuid);
+		return TicketInfo{ *characterGuid, ticket.gmLevel, ticket.key };
+	}
+
+	void RealmConnector::OnClientReady(const uint64 characterGuid)
+	{
+		m_directCharacters.insert(characterGuid);
+		m_preparedCharacters.Redeem(characterGuid);
+	}
+
+	void RealmConnector::OnClientPacket(const uint64 characterGuid, const uint16 opCode, std::vector<uint8>& body)
+	{
+		if (const auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
+		{
+			player->HandleProxyPacket(static_cast<game::client_realm_packet::Type>(opCode), body);
+		}
+	}
+
+	void RealmConnector::OnClientLost(const uint64 characterGuid, const ClientLossReason reason)
+	{
+		ILOG("Lost the connection to the client of character " << log_hex_digit(characterGuid));
+		RemoveCharacter(characterGuid, reason == ClientLossReason::Violation
+			? auth::world_left_reason::Disconnect
+			: auth::world_left_reason::ConnectionLost);
+	}
+
+	void RealmConnector::OnWaitingClientReady(const uint64 characterGuid, const uint64 ticketId)
+	{
+		SendReservationStatus(characterGuid, ticketId, auth::reservation_status::ClientWaiting);
+	}
+
+	void RealmConnector::OnWaitingClientLost(const uint64 characterGuid, const uint64 ticketId)
+	{
+		if (m_reservedCharacters.Take(characterGuid, ticketId))
+		{
+			SendReservationStatus(characterGuid, ticketId, auth::reservation_status::Lost);
+		}
+	}
+
+	PacketParseResult RealmConnector::OnSetGmFlags(auth::IncomingPacket& packet)
+	{
+		uint64 characterGuid = 0;
+		uint8 flags = 0;
+		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint8>(flags)))
+		{
+			ELOG("Failed to read SetGmFlags packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		WithPlayer(characterGuid, [flags](Player& player)
+		{
+			player.SetGodmode((flags & gm_flags::Godmode) != 0);
+			player.GetCharacter().SetGmInvisible((flags & gm_flags::Invisible) != 0);
+		});
+		return PacketParseResult::Pass;
+	}
+
+	void RealmConnector::SpawnCharacter(const JoinRequest& request)
+	{
+		const CharacterData& characterData = request.characterData;
+		WorldInstance* const instance = m_worldInstanceManager.GetInstanceById(characterData.instanceId);
+		const proto::ClassEntry* const classEntry = m_project.classes.getById(characterData.classId);
+		const proto::RaceEntry* const raceEntry = m_project.races.getById(characterData.raceId);
+		if (!instance || !classEntry || !raceEntry)
+		{
+			// Checked when the character was handed over, and the reservation keeps the instance open.
+			ELOG("Character " << log_hex_digit(characterData.characterId) << " cannot enter its world instance any more");
+			NotifyWorldInstanceLeft(characterData.characterId, auth::world_left_reason::ConnectionLost);
+			return;
+		}
 
 		// Create the character object
 		auto characterObject = std::make_shared<GamePlayerS>(m_project, m_timerQueue);
@@ -715,9 +1054,20 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		characterObject->Set(object_fields::Guid, characterData.characterId);
 		characterObject->Relocate(characterData.position, characterData.facing);
 
-		// Make character fall on login
 		MovementInfo info = characterObject->GetMovementInfo();
-		info.movementFlags |= movement_flags::Falling;
+		if (request.transit)
+		{
+			// It goes on as it was. Auras that root it do so again when they are restored.
+			info = request.transit->movement;
+			info.timestamp = GetAsyncTimeMs();
+			info.movementFlags &= ~(movement_flags::Rooted | movement_flags::PendingRoot | movement_flags::Falling |
+				movement_flags::FallingFar | movement_flags::Gliding);
+		}
+		else
+		{
+			// Make character fall on login
+			info.movementFlags |= movement_flags::Falling;
+		}
 		characterObject->ApplyMovementInfo(info);
 
 		// Load all known classes before applying the active class so per-class budgets (e.g. talent
@@ -794,30 +1144,22 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 		// Create a new player object
 		auto player = std::make_shared<Player>(m_playerManager, *this, characterObject, characterData, m_project, *instance, m_conditionMgr);
-		player->SetAccountFeatures(std::move(accountFeatures));
-		player->SetLocale(playerLocale);
+		player->SetAccountFeatures(request.accountFeatures);
+		player->SetLocale(request.locale);
+		player->SetGmLevel(request.gmLevel);
+		if (request.landsSafely)
+		{
+			player->SetLandsSafely();
+		}
+		player->SetSaveInterval(m_characterSaveInterval);
 		player->SetFallDamageConfig(m_fallDamageMinHeight, m_fallDamageLethalHeight);
+		if (request.transit)
+		{
+			player->SetArrival(*request.transit);
+		}
 		if (attributePointsRefunded)
 		{
 			player->NotifyAttributePointsRefundedOnSpawn();
-		}
-
-		// A join can arrive for a character that is still registered here. The realm kicks the old
-		// session and admits the new one, and the leave and join packets that result are not
-		// ordered against each other - a player who reconnects quickly enough overtakes their own
-		// logout. The new session wins, so the stale one is torn down rather than asserted on.
-		//
-		// Letting it through was fatal both ways round. PlayerManager::AddPlayer asserts the guid
-		// is absent, so a debug server aborted outright; without the assert its emplace keeps the
-		// existing entry and silently drops the new player, which then dies unregistered - taking
-		// with it the WorldInstance registration that GameUnitS::OnDespawn needs in order to
-		// abandon an in-flight cast, and the cast-time countdown later fires into freed memory.
-		// Both crashes were found by the bot swarm within minutes of it running.
-		if (const auto stale = m_playerManager.GetPlayerByCharacterGuid(characterData.characterId))
-		{
-			WLOG("Character " << log_hex_digit(characterData.characterId) << " joined while a previous "
-				"session was still registered; removing the stale session first");
-			m_playerManager.RemovePlayer(stale);
 		}
 
 		m_playerManager.AddPlayer(player);
@@ -838,8 +1180,6 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 			outPacket << io::write_packed_guid(characterData.characterId) << characterData.instanceId;
 			outPacket.Finish();
 		});
-		
-		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult RealmConnector::OnPlayerCharacterLeave(auth::IncomingPacket& packet)
@@ -854,16 +1194,42 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 		DLOG("Received PLAYER_CHARACTER_LEAVE packet for character " << log_hex_digit(characterGuid) << " from realm due to reason " << reason);
 
-		const auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
+		RemoveCharacter(characterGuid, reason);
+		return PacketParseResult::Pass;
+	}
+
+	void RealmConnector::RemoveCharacter(const ObjectGuid characterGuid, const auth::WorldLeftReason reason)
+	{
+		// A prepared character was never in the world, so there is nothing to save.
+		if (m_preparedCharacters.Remove(characterGuid))
+		{
+			NotifyWorldInstanceLeft(characterGuid, reason);
+			return;
+		}
+
+		auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
 		if (!player)
 		{
-			return PacketParseResult::Pass;
+			return;
 		}
 
 		m_playerManager.RemovePlayer(player);
-		NotifyWorldInstanceLeft(characterGuid, reason);
 
-		return PacketParseResult::Pass;
+		// Destroying the player despawns its character, which sends the character data to the realm.
+		player.reset();
+
+		NotifyWorldInstanceLeft(characterGuid, reason);
+	}
+
+	void RealmConnector::QueueKick(const ObjectGuid characterGuid)
+	{
+		asio::post(m_ioService, [weakThis = weak_from_this(), characterGuid]()
+		{
+			if (const auto strongThis = std::static_pointer_cast<RealmConnector>(weakThis.lock()))
+			{
+				strongThis->RemoveCharacter(characterGuid, auth::world_left_reason::Disconnect);
+			}
+		});
 	}
 
 	PacketParseResult RealmConnector::OnProxyPacket(auth::IncomingPacket& packet)
@@ -1017,6 +1383,8 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 			return PacketParseResult::Pass;
 		}
 
+		player->CountOrder();
+
 		// A GM following a player into another copy of the same dungeon map: the in-instance
 		// relocation would keep them in their own copy, so force a real transfer.
 		const WorldInstance* current = player->GetGameUnit().GetWorldInstance();
@@ -1045,15 +1413,13 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 		DLOG("Player " << log_hex_digit(characterId) << " is now a member of group " << log_hex_digit(groupId));
 
-		// Try to find character
-		const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterId);
-		if (!player)
+		if (!WithPlayer(characterId, [groupId, lootMethod, lootThreshold](Player& player)
+			{
+				player.UpdateCharacterGroup(groupId, std::make_pair(static_cast<LootMethod>(lootMethod), lootThreshold));
+			}))
 		{
 			WLOG("Could not find character by guid " << log_hex_digit(characterId));
-			return PacketParseResult::Pass;
 		}
-
-		player->UpdateCharacterGroup(groupId, std::make_pair(static_cast<LootMethod>(lootMethod), lootThreshold));
 		return PacketParseResult::Pass;
 	}
 
@@ -1176,10 +1542,129 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		return PacketParseResult::Pass;
 	}
 
+	PacketParseResult RealmConnector::OnCreateShard(auth::IncomingPacket& packet)
+	{
+		InstanceId instanceId;
+		uint32 mapId = 0;
+		if (!(packet >> instanceId >> io::read<uint32>(mapId)))
+		{
+			ELOG("Failed to read CreateShard packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		const bool hosted = std::find(m_hostedMapIds.begin(), m_hostedMapIds.end(), mapId) != m_hostedMapIds.end();
+		if (hosted && m_worldInstanceManager.CreateInstanceWithId(mapId, instanceId))
+		{
+			// The manager's signal has told the realm already.
+			ILOG("Opened shard " << instanceId << " of map " << mapId);
+			return PacketParseResult::Pass;
+		}
+
+		ELOG("Could not open shard " << instanceId << " of map " << mapId << (hosted ? "" : ": this node does not host the map"));
+		sendSinglePacket([&instanceId](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::world_realm_packet::ShardCreateFailed);
+			outPacket << instanceId;
+			outPacket.Finish();
+		});
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnMoveToShard(auth::IncomingPacket& packet)
+	{
+		uint64 characterId = 0;
+		InstanceId target;
+		uint8 mode = 0;
+		if (!(packet >> io::read<uint64>(characterId) >> target >> io::read<uint8>(mode)) || mode >= auth::shard_move_mode::Count_)
+		{
+			ELOG("Failed to read MoveToShard packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		if (const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterId))
+		{
+			player->RequestShardMove(target, static_cast<auth::ShardMoveMode>(mode));
+		}
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnCancelMoveToShard(auth::IncomingPacket& packet)
+	{
+		uint64 characterId = 0;
+		if (!(packet >> io::read<uint64>(characterId)))
+		{
+			ELOG("Failed to read CancelMoveToShard packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		if (const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterId))
+		{
+			player->CancelShardMove();
+		}
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnEndShard(auth::IncomingPacket& packet)
+	{
+		InstanceId instanceId;
+		uint8 hasEnded = 0;
+		if (!(packet >> instanceId >> io::read<uint8>(hasEnded)))
+		{
+			ELOG("Failed to read EndShard packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		WorldInstance* instance = m_worldInstanceManager.GetInstanceById(instanceId);
+		if (instance && !hasEnded)
+		{
+			instance->Resume();
+		}
+		else if (instance)
+		{
+			for (const uint64 guid : GetPlayersIn(*instance))
+			{
+				if (const auto player = m_playerManager.GetPlayerByCharacterGuid(guid))
+				{
+					player->CancelTradeSession(static_cast<uint8>(game::trade_close_reason::Cancelled));
+				}
+			}
+			instance->End();
+		}
+		return PacketParseResult::Pass;
+	}
+
+	std::vector<uint64> RealmConnector::GetPlayersIn(const WorldInstance& instance)
+	{
+		std::vector<uint64> guids;
+		instance.ForEachObject([&guids](const auto& object)
+		{
+			if (object.GetTypeId() == ObjectTypeId::Player)
+			{
+				guids.push_back(object.GetGuid());
+			}
+			return true;
+		});
+		return guids;
+	}
+
+	void RealmConnector::LogOutPlayers(const WorldInstance& instance)
+	{
+		for (const uint64 guid : GetPlayersIn(instance))
+		{
+			const auto player = m_playerManager.GetPlayerByCharacterGuid(guid);
+			if (player && !player->MustStay())
+			{
+				WLOG("Character " << log_hex_digit(guid) << " is still in the closed shard " << instance.GetId() << " and is logged out");
+				RemoveCharacter(guid, auth::world_left_reason::ConnectionLost);
+			}
+		}
+	}
+
 	PacketParseResult RealmConnector::OnResetInstance(auth::IncomingPacket& packet)
 	{
 		InstanceId instanceId;
-		if (!(packet >> instanceId))
+		uint8 isForced = 0;
+		if (!(packet >> instanceId >> io::read<uint8>(isForced)))
 		{
 			ELOG("Failed to read ResetInstance packet from realm");
 			return PacketParseResult::Disconnect;
@@ -1192,8 +1677,13 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 			return PacketParseResult::Pass;
 		}
 
+		if (isForced != 0)
+		{
+			LogOutPlayers(*instance);
+		}
+
 		// The realm decides on what it knows about its sessions; this node knows for certain.
-		if (instance->HasPlayers())
+		if (instance->IsOccupied())
 		{
 			WLOG("Refusing to reset instance " << instanceId << ": players are still inside");
 			return PacketParseResult::Pass;
@@ -1216,15 +1706,10 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 		DLOG("Player " << log_hex_digit(characterId) << " is now a member of guild " << log_hex_digit(guildId));
 
-		// Try to find character
-		const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterId);
-		if (!player)
+		if (!WithPlayer(characterId, [guildId](Player& player) { player.UpdateCharacterGuild(guildId); }))
 		{
 			WLOG("Could not find character by guid " << log_hex_digit(characterId));
-			return PacketParseResult::Pass;
 		}
-
-		player->UpdateCharacterGuild(guildId);
 		return PacketParseResult::Pass;
 	}
 
@@ -1242,11 +1727,10 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 		DLOG("Player " << log_hex_digit(characterId) << " loot method changed to " << static_cast<uint32>(lootMethod));
 
-		const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterId);
-		if (player)
+		WithPlayer(characterId, [lootMethod, lootMasterGuid, lootThreshold](Player& player)
 		{
-			player->UpdateCharacterGroupLootMethod(static_cast<LootMethod>(lootMethod), lootMasterGuid, lootThreshold);
-		}
+			player.UpdateCharacterGroupLootMethod(static_cast<LootMethod>(lootMethod), lootMasterGuid, lootThreshold);
+		});
 
 		return PacketParseResult::Pass;
 	}
@@ -1313,6 +1797,8 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 	{
 		if (success)
 		{
+			m_linkUp = true;
+
 			// Register for default packet handlers
 			RegisterPacketHandler(auth::world_realm_packet::LogonChallenge, *this, &RealmConnector::OnLogonChallenge);
 
@@ -1358,16 +1844,60 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 	void RealmConnector::connectionLost()
 	{
 		ELOG("Lost connection to the realm server");
-		m_loggedIn = false;
+		OnLinkDown();
 
 		// Clear packet handlers
 		ClearPacketHandlers();
 		QueueReconnect();
 	}
 
+	void RealmConnector::OnLinkDown()
+	{
+		m_loggedIn = false;
+		m_linkUp = false;
+
+		// Not right here: this can be called from inside a packet handler of a player who is about
+		// to be removed. The reconnect only starts seconds later.
+		asio::post(m_ioService, [weakThis = weak_from_this()]()
+		{
+			if (const auto strongThis = std::static_pointer_cast<RealmConnector>(weakThis.lock()))
+			{
+				strongThis->DiscardWorld();
+			}
+		});
+	}
+
+	void RealmConnector::DiscardWorld()
+	{
+		const std::vector<ObjectGuid> characterGuids = m_playerManager.GetCharacterGuids();
+		WLOG("Discarding the world of this node with " << characterGuids.size() << " players: the realm link is down");
+
+		for (const uint64 characterGuid : m_preparedCharacters.GetCharacterGuids())
+		{
+			RemoveCharacter(characterGuid, auth::world_left_reason::Disconnect);
+		}
+
+		for (const ObjectGuid characterGuid : characterGuids)
+		{
+			RemoveCharacter(characterGuid, auth::world_left_reason::Disconnect);
+		}
+
+		if (m_playerServer)
+		{
+			// The realm forgets its reservations as well.
+			for (const ReservedCharacters::Reservation& reservation : m_reservedCharacters.TakeAll())
+			{
+				m_playerServer->DropWaiting(reservation.ticket.id);
+			}
+		}
+
+		m_worldInstanceManager.DestroyAllInstances();
+	}
+
 	void RealmConnector::connectionMalformedPacket()
 	{
 		ELOG("Received a malformed packet");
+		OnLinkDown();
 		QueueReconnect();
 	}
 
@@ -1484,15 +2014,16 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 	void RealmConnector::RemoveAllPlayers()
 	{
-		// The same path as PlayerCharacterLeave: removing a player despawns its character, which
-		// sends the character data to the realm right away, ahead of anything the caller does next.
+		// The same path as PlayerCharacterLeave: the character data is sent to the realm right away,
+		// ahead of anything the caller does next.
+		for (const uint64 characterGuid : m_preparedCharacters.GetCharacterGuids())
+		{
+			RemoveCharacter(characterGuid, auth::world_left_reason::Disconnect);
+		}
+
 		for (const ObjectGuid characterGuid : m_playerManager.GetCharacterGuids())
 		{
-			if (const auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
-			{
-				m_playerManager.RemovePlayer(player);
-				NotifyWorldInstanceLeft(characterGuid, auth::world_left_reason::Disconnect);
-			}
+			RemoveCharacter(characterGuid, auth::world_left_reason::Disconnect);
 		}
 	}
 
@@ -1511,14 +2042,10 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 			return PacketParseResult::Disconnect;
 		}
 
-		const auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
-		if (!player)
+		if (!WithPlayer(characterGuid, [pets = std::move(pets)](Player& player) { player.ApplyStoredPets(pets); }, false))
 		{
 			WLOG("Received stored pets for unknown player character " << log_hex_digit(characterGuid));
-			return PacketParseResult::Pass;
 		}
-
-		player->ApplyStoredPets(std::move(pets));
 		return PacketParseResult::Pass;
 	}
 
@@ -1532,15 +2059,11 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 			return PacketParseResult::Disconnect;
 		}
 
-		const auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
-		if (!player)
+		if (!WithPlayer(characterGuid, [pet](Player& player) { player.GetCharacter().OnPetCreated(pet); }))
 		{
 			// The realm keeps the pet; the character gets it with its next join.
 			WLOG("Received a created pet for unknown player character " << log_hex_digit(characterGuid));
-			return PacketParseResult::Pass;
 		}
-
-		player->GetCharacter().OnPetCreated(pet);
 		return PacketParseResult::Pass;
 	}
 

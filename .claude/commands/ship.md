@@ -3,8 +3,8 @@ description: Merge the current feature branch into develop after a green fast ga
 ---
 
 Merge the current feature branch into develop. The merge tier is the fast gate (protocol
-check, build, unit tests, tool tests). E2E runs nightly on develop and before releases
-(/release), not here.
+check, build, unit tests, tool tests; Windows only). Linux and E2E run nightly on develop
+and before releases (/release), not here.
 
 ## Step 0
 
@@ -20,6 +20,7 @@ Record the current branch name — every `<branch>` below means that name.
 
 1. Read `tools/gate/last_report.json`. It satisfies the merge if it exists, `passed` is
    `true`, `commit` equals `git rev-parse HEAD`, and `dirty` is `false` — fast or full tier.
+   That `develop` has moved on since is no reason to run it again unless the merge conflicts.
    A report without the `dirty` field (written before it existed) does not satisfy this;
    rerun the fast gate.
 2. Otherwise run `powershell -NoProfile -ExecutionPolicy Bypass -File tools/gate/verify.ps1 -Tier fast`.
@@ -53,7 +54,7 @@ Record the current branch name — every `<branch>` below means that name.
    `data/editor` on `master`).
 3. `git branch -d <branch>` only after the current checkout is no longer on `<branch>`
    (it was detached or switched to develop above).
-4. Report the merge commit hash, and remind the user that E2E for it runs in tonight's
+4. Report the merge commit hash, and remind the user that Linux and E2E for it run in tonight's
    nightly gate (or now via /release if they intend to publish).
 
 ## Hard rules

@@ -5,6 +5,7 @@
 #include "player_manager.h"
 #include "player.h"
 #include "world_manager.h"
+#include "world_shard_link.h"
 #include "world.h"
 #include "mysql_database.h"
 #include "configuration.h"
@@ -17,6 +18,7 @@
 #include "modules/guild_module.h"
 #include "modules/pet_module.h"
 #include "modules/realm_module.h"
+#include "modules/tutorial_module.h"
 #include "chat_channel_mgr.h"
 #include "motd_manager.h"
 #include "time_of_day_manager.h"
@@ -223,6 +225,7 @@ namespace mmo
 		AsyncMOTDDatabase   asyncMotdDb{ makeWorker(InterfaceTag<IMOTDDatabase>{}), sync };
 		AsyncChatChannelDatabase asyncChatChannelDb{ makeWorker(InterfaceTag<IChatChannelDatabase>{}), sync };
 		AsyncPetDatabase    asyncPetDb{ makeWorker(InterfaceTag<IPetDatabase>{}), sync };
+		AsyncTutorialDatabase asyncTutorialDb{ makeWorker(InterfaceTag<ITutorialDatabase>{}), sync };
 
 		IdGenerator<uint64> groupIdGenerator{ 1 };
 
@@ -250,30 +253,6 @@ namespace mmo
 		// Initialize asset registry
 		AssetRegistry::Initialize(config.dataFolder, {});
 
-		// Restore groups
-		const auto startTime = GetAsyncTimeMs();
-		ILOG("Loading player groups...");
-		if (auto groupIds = databasePool->Primary().ListGroups())
-		{
-			for (auto& groupId : *groupIds)
-			{
-				// Create a new group
-				auto group = std::make_shared<PlayerGroup>(groupId, playerManager, AsyncGroupDatabase{ makeWorker(InterfaceTag<IGroupDatabase>{}), sync }, timerQueue);
-				group->Preload();
-
-				// Notify the generator about the new group id to avoid overlaps
-				groupIdGenerator.NotifyId(groupId);
-			}
-
-			const auto endTime = GetAsyncTimeMs();
-			ILOG("Successfully loaded " << groupIds->size() << " player groups in " << (endTime - startTime) << " ms");
-		}
-		else
-		{
-			ELOG("Could not restore group ids!");
-			return 1;
-		}
-
 		WorldManager worldManager{ config.maxWorlds };
 
 		// Realm-wide time of day. Lives only in memory: a restart returns to the system time.
@@ -300,8 +279,111 @@ namespace mmo
 		auto petModuleOwner = std::make_unique<PetModule>(asyncPetDb);
 		PetModule& petModule = *petModuleOwner;
 
+		// Keeps the io_service alive while the realm has no outstanding io of its own. Held by
+		// pointer so the shutdown handler can release it -- a stack object could not be.
+		auto ioWork = std::make_shared<asio::io_context::work>(ioService);
+
+		// Load all guilds
+		GuildMgr guildMgr{ asyncGuildDb, playerManager };
+		guildMgr.LoadGuilds();
+
+		// Initialize friend manager
+		FriendMgr friendMgr{ asyncFriendDb, playerManager };
+		friendMgr.LoadAllFriendships();
+
+		// Gameplay modules. Each owns its client packet handlers and reacts to player sessions;
+		// see modules/realm_module.h for adding one.
+		RealmModules modules;
+		modules.Add(std::make_unique<BugReportModule>());
+		modules.Add(std::make_unique<FriendModule>(friendMgr, playerManager, asyncDatabase));
+		modules.Add(std::make_unique<GuildModule>(guildMgr, playerManager, asyncDatabase));
+		modules.Add(std::move(petModuleOwner));
+		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
+
+		// Initialize chat channel manager from game data
+		ChannelMgr channelMgr{ project, asyncChatChannelDb, playerManager, timerQueue };
+		channelMgr.Initialize();
+
+		
+
+		// Wait for all guilds to load.
+		//
+		// Only the io service is pumped now: the query itself runs on a pool thread, and its
+		// result comes back through the sync dispatcher, which posts here. run_one() blocks until
+		// that arrives rather than spinning.
+		while (!guildMgr.GuildsLoaded())
+		{
+			ioService.run_one();
+		}
+
+		// Places every character in a shard of its map, on one of the world nodes.
+		WorldShardLink shardLink{ worldManager, playerManager };
+		ShardService shardService{ config.shards, shardLink,
+			[&friendMgr, &guildMgr, &playerManager](const uint64 characterGuid, const uint64 otherGuid)
+			{
+				if (friendMgr.AreFriends(characterGuid, otherGuid))
+				{
+					return SocialRelation::Friend;
+				}
+
+				const Player* player = playerManager.GetPlayerByCharacterGuid(characterGuid);
+				const Guild* guild = player ? guildMgr.GetGuild(player->GetCharacterData().guildId) : nullptr;
+				return guild && guild->IsMember(otherGuid) ? SocialRelation::GuildMate : SocialRelation::None;
+			},
+			[&timerQueue]() { return timerQueue.GetNow(); } };
+
+		const scoped_connection shardClosing{ shardService.closingNotice.connect([&playerManager](const uint64 characterGuid, const ClosingNotice& notice)
+			{
+				if (Player* player = playerManager.GetPlayerByCharacterGuid(characterGuid))
+				{
+					player->SendClosingNotice(notice);
+				}
+			}) };
+
+		const scoped_connection retiredNodes{ shardService.nodeEmpty.connect([&worldManager](const NodeId node)
+			{
+				if (const std::shared_ptr<World> world = worldManager.GetWorldById(node))
+				{
+					world->SendShutdown();
+				}
+			}) };
+
+		// Stops with the timer queue at shutdown.
+		std::function<void()> updateShards;
+		updateShards = [&updateShards, &shardService, &timerQueue, &shutdownManager]()
+		{
+			shardService.SetMergingPaused(shutdownManager.IsPending());
+			shardService.Update();
+			timerQueue.AddEvent([&updateShards]() { updateShards(); }, timerQueue.GetNow() + constants::OneSecond);
+		};
+		updateShards();
+
+		// Restore groups
+		const auto startTime = GetAsyncTimeMs();
+		ILOG("Loading player groups...");
+		if (auto groupIds = databasePool->Primary().ListGroups())
+		{
+			for (auto& groupId : *groupIds)
+			{
+				// Create a new group
+				auto group = std::make_shared<PlayerGroup>(groupId, playerManager, AsyncGroupDatabase{ makeWorker(InterfaceTag<IGroupDatabase>{}), sync }, timerQueue, shardService);
+				group->Preload();
+
+				// Notify the generator about the new group id to avoid overlaps
+				groupIdGenerator.NotifyId(groupId);
+			}
+
+			const auto endTime = GetAsyncTimeMs();
+			ILOG("Successfully loaded " << groupIds->size() << " player groups in " << (endTime - startTime) << " ms");
+		}
+		else
+		{
+			ELOG("Could not restore group ids!");
+			return 1;
+		}
+
 		// Careful: Called by multiple threads!
-		const auto createWorld = [&worldManager, &playerManager, &asyncDatabase, &project, &timerQueue, &config, &timeOfDayManager, &petModule](std::shared_ptr<World::Client> connection)
+		const auto createWorld = [&worldManager, &playerManager, &asyncDatabase, &project, &timerQueue, &config, &timeOfDayManager, &petModule, &shardLink, &shardService](std::shared_ptr<World::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -325,47 +407,12 @@ namespace mmo
 
 			auto world = std::make_shared<World>(timerQueue, worldManager, playerManager, asyncDatabase, connection, address.to_string(), project, timeOfDayManager, petModule);
 			ILOG("Incoming world node connection from " << address);
+			shardLink.Connect(*world, shardService);
 			worldManager.AddWorld(std::move(world));
 
 			// Now we can start receiving data
 			connection->startReceiving();
 		};
-
-		// Keeps the io_service alive while the realm has no outstanding io of its own. Held by
-		// pointer so the shutdown handler can release it -- a stack object could not be.
-		auto ioWork = std::make_shared<asio::io_context::work>(ioService);
-
-		// Load all guilds
-		GuildMgr guildMgr{ asyncGuildDb, playerManager };
-		guildMgr.LoadGuilds();
-
-		// Initialize friend manager
-		FriendMgr friendMgr{ asyncFriendDb, playerManager };
-		friendMgr.LoadAllFriendships();
-
-		// Gameplay modules. Each owns its client packet handlers and reacts to player sessions;
-		// see modules/realm_module.h for adding one.
-		RealmModules modules;
-		modules.Add(std::make_unique<BugReportModule>());
-		modules.Add(std::make_unique<FriendModule>(friendMgr, playerManager, asyncDatabase));
-		modules.Add(std::make_unique<GuildModule>(guildMgr, playerManager, asyncDatabase));
-		modules.Add(std::move(petModuleOwner));
-
-		// Initialize chat channel manager from game data
-		ChannelMgr channelMgr{ project, asyncChatChannelDb, playerManager, timerQueue };
-		channelMgr.Initialize();
-
-		
-
-		// Wait for all guilds to load.
-		//
-		// Only the io service is pumped now: the query itself runs on a pool thread, and its
-		// result comes back through the sync dispatcher, which posts here. run_one() blocks until
-		// that arrives rather than spinning.
-		while (!guildMgr.GuildsLoaded())
-		{
-			ioService.run_one();
-		}
 
 		// Start accepting incoming world node connections
 		const scoped_connection worldNodeConnected{ worldServer->connected().connect(createWorld) };
@@ -402,7 +449,7 @@ namespace mmo
 		}
 
 		// Careful: Called by multiple threads!
-		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &groupIdGenerator, &guildMgr, &modules, &channelMgr, &config, &timeOfDayManager](std::shared_ptr<Player::Client> connection)
+		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &groupIdGenerator, &guildMgr, &modules, &channelMgr, &config, &timeOfDayManager, &shardService](std::shared_ptr<Player::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -428,7 +475,7 @@ namespace mmo
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
 
-			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, groupIdGenerator, guildMgr, modules, channelMgr, timeOfDayManager);
+			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, groupIdGenerator, guildMgr, modules, channelMgr, timeOfDayManager, shardService);
 			ILOG("Incoming player connection from " << address);
 			playerManager.AddPlayer(std::move(player));
 
@@ -459,6 +506,7 @@ namespace mmo
 			timeOfDayManager
 		);
 		webService->SetWorldManager(worldManager);
+		webService->SetShardService(shardService);
 		webService->SetShutdownManager(shutdownManager);
 
 

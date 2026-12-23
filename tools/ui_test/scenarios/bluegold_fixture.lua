@@ -1,11 +1,6 @@
 -- Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 -- Shared populated fixtures for the BlueGold visual review scenarios, loaded after the UI.
 -- Keep these overrides scoped to scenarios, never to production Lua or the default mocks.
-local names = { "Stamina", "Strength", "Agility", "Intellect", "Spirit" }
-function GetNumAttributes() return #names end
-function GetAttributeInfo(index) return index, names[index + 1], "Attribute " .. tostring(index) end
-function GetAttributeName(id) return names[id + 1] or "" end
-function UnitAttributeCost() return 1 end
 function IsInGuild() return false end
 function GetPartyLeaderIndex() return -1 end
 function HasPartyMember() return false end
@@ -23,7 +18,14 @@ UiTest.data.units.player.minDamage = 28
 UiTest.data.units.player.maxDamage = 44
 UiTest.data.units.player.attackTime = 3000
 UiTest.data.units.player.availableAttributePoints = 1
-UiTest.data.units.player.stats = { [0] = 38, 21, 22, 55, 45 }
+UiTest.data.units.player.stats = { [5] = 33, [6] = 27, [7] = 24, [8] = 38, [9] = 21 }
+UiTest.data.units.player.attributeEffects = {
+	[5] = { attackPower = 33, spellDamage = 10.4, healing = 10.4 },
+	[6] = { crit = 4.67, critDamage = 7 },
+	[7] = { health = 32, armor = 48, healthRegen = 3.08 },
+	[8] = { mana = 270, manaRegen = 7.5 },
+	[9] = { dodge = 0.4, critTaken = 0.33 },
+}
 UiTest.data.units.player.knownClasses = { { name = "Mage", level = 10, maxLevel = 20, xp = 271, xpToNext = 400, active = true } }
 UiTest.data.xp = { current = 480, nextLevel = 2800 }
 UiTest.data.money = 1284735
@@ -83,7 +85,6 @@ local values =
 }
 for k, v in pairs(values) do UiTest.data.cvars[k] = v end
 
-CharacterWindow_CreateAttributeRows()
 dofile(UiTest.scenarioDir .. "world.lua")
 UiTest.FireEvent("PLAYER_TARGET_CHANGED")
 ActionBar_UpdateShortcutLabels(1)

@@ -5,6 +5,7 @@
 
 #include "spell_effects.h"
 
+#include "base/clock.h"
 #include "game_server/objects/game_item_s.h"
 #include "game_server/objects/game_player_s.h"
 #include "game_server/item_notify.h"
@@ -23,6 +24,7 @@
 #include "proto_data/project.h"
 #include "world/universe.h"
 
+#include <cmath>
 #include <algorithm>
 #include <limits>
 
@@ -102,7 +104,50 @@ namespace mmo
 		{
 			float bonusPct = (critMultiplier - 1.0f) * 100.0f;
 			executer.ApplySpellMod(spell_mod_op::CritDamageBonus, spellId, bonusPct);
+			bonusPct += executer.GetCritDamageBonus();
 			return std::max(1.0f, 1.0f + bonusPct / 100.0f);
+		}
+
+		/// Crit of spells: the caster's base chance (combat settings and attributes), then its CritChance
+		/// modifiers (talents).
+		static SpellCritProfile GetMagicCritProfile(const GameUnitS& caster, const uint32 spellId, const float critMultiplier)
+		{
+			float chance = caster.GetBaseSpellCritChance();
+			caster.ApplySpellMod(spell_mod_op::CritChance, spellId, chance);
+			return { chance, ApplyCritDamageBonus(caster, spellId, critMultiplier) };
+		}
+
+		/// Crit of weapon techniques.
+		static SpellCritProfile GetTechniqueCritProfile(const GameUnitS& caster, const uint32 spellId)
+		{
+			const auto& combatSettings = caster.GetCombatSettings();
+			float chance = combatSettings.spell_weapon_default_crit_chance();
+			// Only players add their attribute crit: a creature's technique rolls the configured chance.
+			if (caster.IsPlayer())
+			{
+				chance += caster.GetMeleeCritChanceFromAttributes();
+			}
+
+			caster.ApplySpellMod(spell_mod_op::CritChance, spellId, chance);
+
+			// Melee crit bonus from ModMeleeCritChance auras (technique hits are melee attacks)
+			chance += caster.GetMeleeCritChanceBonus();
+			return { chance, ApplyCritDamageBonus(caster, spellId, combatSettings.spell_weapon_crit_multiplier()) };
+		}
+
+		SpellCritProfile GetSpellCritProfile(const GameUnitS& caster, const proto::SpellEntry& spell, const bool isHeal)
+		{
+			if (isHeal)
+			{
+				return GetMagicCritProfile(caster, spell.id(), 2.0f);
+			}
+
+			if (spell.dmgclass() == spell_dmg_class::Melee || spell.dmgclass() == spell_dmg_class::Ranged)
+			{
+				return GetTechniqueCritProfile(caster, spell.id());
+			}
+
+			return GetMagicCritProfile(caster, spell.id(), caster.GetCombatSettings().spell_crit_multiplier());
 		}
 
 		void HandleInstantKill(SpellEffectContext& ctx)
@@ -137,6 +182,38 @@ namespace mmo
 			}
 		}
 
+		/// Applies the percentages of the caster to the damage of a spell hit, those on periodic damage included.
+		/// A tick is rounded once after all of them, like the ticks of damage auras: small ticks would lose
+		/// small percentages completely otherwise. Direct hits are cut off after every step.
+		/// @param damage The damage before unit_mods::Damage.
+		/// @param multiplier Further percentages as a factor.
+		static uint32 ApplyDamageDonePercentages(const SpellEffectContext& ctx, const uint32 damage, const float multiplier)
+		{
+			const GameUnitS& executer = ctx.castContext.GetExecutor();
+			const float modified = executer.CalculateModifiedValue(unit_mods::Damage, static_cast<float>(damage));
+			if (ctx.castContext.IsPeriodicTick())
+			{
+				return static_cast<uint32>(std::max(0.0f, std::round(modified * multiplier * executer.GetPeriodicDamageDoneMultiplier())));
+			}
+
+			return static_cast<uint32>(static_cast<float>(static_cast<uint32>(modified)) * multiplier);
+		}
+
+		/// Applies the percentages of the caster to a weapon damage roll, those on periodic damage included, and cuts
+		/// it off once after all of them. Cutting off the roll itself would lose small percentages on weak weapons.
+		/// @param rolledDamage The roll before unit_mods::Damage, with its fraction.
+		static uint32 ApplyWeaponDamageDonePercentages(const SpellEffectContext& ctx, const float rolledDamage)
+		{
+			const GameUnitS& executer = ctx.castContext.GetExecutor();
+			float damage = executer.CalculateModifiedValue(unit_mods::Damage, rolledDamage) * executer.GetPowerThresholdDamageMultiplier();
+			if (ctx.castContext.IsPeriodicTick())
+			{
+				damage *= executer.GetPeriodicDamageDoneMultiplier();
+			}
+
+			return static_cast<uint32>(std::max(0.0f, damage));
+		}
+
 		/// Deals the effect's school damage to one unit (immunity, modifiers, crit, block, threat,
 		/// combat log and procs). Shared by SchoolDamage and HealthLeech.
 		/// @returns The damage actually dealt to the target; 0 if it was immune or took nothing.
@@ -157,25 +234,26 @@ namespace mmo
 			uint32 damageAmount = std::max<int32_t>(0, ctx.basePoints);
 			executer.ApplySpellMod(spell_mod_op::Damage, spell.id(), damageAmount);
 
-			// Add spell power to damage
-			const float spellDamage = executer.GetCalculatedModifierValue(unit_mods::SpellDamage);
-			if (spellDamage > 0.0f && ctx.effect.powerbonusfactor() > 0.0f)
+			// Add the flat spell damage through the power factor, without its percentages: those follow
+			// below for the whole damage.
+			const float flatSpellDamage = executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::BaseValue)
+				+ executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalValue);
+			if (flatSpellDamage > 0.0f && ctx.effect.powerbonusfactor() > 0.0f)
 			{
-				damageAmount += static_cast<uint32>(spellDamage * ctx.effect.powerbonusfactor());
+				damageAmount += static_cast<uint32>(flatSpellDamage * ctx.effect.powerbonusfactor());
 			}
 
-			// Apply both Damage and SpellDamage mods to the damage amount!
-			damageAmount = executer.CalculateModifiedValue(unit_mods::Damage, damageAmount);
-			damageAmount = executer.CalculateModifiedValue(unit_mods::SpellDamage, damageAmount);
+			// Apply Damage mods, then the SpellDamage percentages.
+			damageAmount = ApplyDamageDonePercentages(ctx, damageAmount,
+				executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::BasePct)
+				* executer.GetModifierValue(unit_mods::SpellDamage, unit_mod_type::TotalPct));
 
-			// Roll for a critical hit: base chance from the combat settings, the caster's
-			// CritChance modifiers (talents), then the victim's own vulnerability
+			// Roll for a critical hit: the caster's part, then the victim's own vulnerability
 			// (ModCritChanceTaken), added last so the caster's percentage modifiers do not
-			// scale it — the same order as the weapon-damage spells below.
-			const auto& combatSettings = executer.GetCombatSettings();
-			float critChance = combatSettings.spell_default_crit_chance();
-			executer.ApplySpellMod(spell_mod_op::CritChance, spell.id(), critChance);
-			critChance += unitTarget.GetCritChanceTakenBonus();
+			// scale it — the same order as the weapon-damage spells below. School damage always
+			// uses the spell crit chance, whatever the spell's damage class.
+			const SpellCritProfile critProfile = GetMagicCritProfile(executer, spell.id(), executer.GetCombatSettings().spell_crit_multiplier());
+			const float critChance = Clamp(critProfile.chance + unitTarget.GetCritChanceTakenBonus(), 0.0f, 100.0f);
 
 			bool isCrit = false;
 			if (critChance > 0.0f)
@@ -184,7 +262,7 @@ namespace mmo
 				if (critDistribution(randomGenerator) < critChance)
 				{
 					isCrit = true;
-					damageAmount = static_cast<uint32>(static_cast<float>(damageAmount) * ApplyCritDamageBonus(executer, spell.id(), combatSettings.spell_crit_multiplier()));
+					damageAmount = static_cast<uint32>(static_cast<float>(damageAmount) * critProfile.multiplier);
 				}
 			}
 
@@ -322,14 +400,25 @@ namespace mmo
 
 				// Environmental damage uses base points as a percentage of max HP
 				const uint32 maxHealth = unitTarget.GetMaxHealth();
-				uint32 damageAmount = static_cast<uint32>(static_cast<float>(maxHealth) * static_cast<float>(ctx.basePoints) / 100.0f);
+				uint32 damageAmount = static_cast<uint32>(std::ceil(static_cast<float>(maxHealth) * static_cast<float>(ctx.basePoints) / 100.0f));
 				if (damageAmount < 1)
 				{
 					damageAmount = 1;
 				}
 
-				// Apply as physical damage (school from spell)
-				const uint32 actualDamage = unitTarget.Damage(damageAmount, spell.spellschool(), &executer, damage_type::PhysicalAbility);
+				// Apply as physical damage (school from spell). Damage a unit takes from its surroundings
+				// is cast by the unit itself; it is no attack, so it names no instigator (a player would
+				// otherwise fight themselves).
+				GameUnitS* instigator = &unitTarget != &executer ? &executer : nullptr;
+				const uint32 actualDamage = unitTarget.Damage(damageAmount, spell.spellschool(), instigator, damage_type::PhysicalAbility);
+
+				// Out of combat a unit regenerates about as fast as a hazard hurts it, which would make
+				// standing in a fire harmless.
+				if (actualDamage > 0)
+				{
+					constexpr GameTime regenPause = 3000;
+					unitTarget.PauseHealthRegeneration(GetAsyncTimeMs() + regenPause);
+				}
 
 				// Determine environmental damage type from miscvaluea (0=Fall, 1=Drowning, 2=Lava, 3=Fire)
 				const auto envDamageType = static_cast<EnvironmentalDamageType>(ctx.effect.miscvaluea());
@@ -499,11 +588,14 @@ namespace mmo
 				uint32 healingAmount = std::max<int32_t>(0, ctx.basePoints);
 
 				// Add spell power to heal
-				const float spellHealing = executer.GetCalculatedModifierValue(unit_mods::HealingDone);
+				const float spellHealing = executer.GetFlatHealingDone();
 				if (spellHealing > 0.0f && ctx.effect.powerbonusfactor() > 0.0f)
 				{
 					healingAmount += static_cast<uint32>(spellHealing * ctx.effect.powerbonusfactor());
 				}
+
+				// The healer's percentage covers the rolled amount and the bonus healing together.
+				healingAmount = static_cast<uint32>(std::round(static_cast<float>(healingAmount) * executer.GetSpellHealingMultiplier(spell.id())));
 
 				const float healingTakenBonus = unitTarget.GetCalculatedModifierValue(unit_mods::HealingTaken);
 				if (healingTakenBonus > 0.0f || -healingTakenBonus < healingAmount)
@@ -515,9 +607,8 @@ namespace mmo
 					healingAmount = 0;
 				}
 
-				// Crit chance (TODO: Calculate crit chance)
-				float critChance = 5.0f;		// Default crit chance for healing spells
-				executer.ApplySpellMod(spell_mod_op::CritChance, spell.id(), critChance);
+				const SpellCritProfile critProfile = GetSpellCritProfile(executer, spell, true);
+				const float critChance = Clamp(critProfile.chance, 0.0f, 100.0f);
 
 				bool isCrit = false;
 				if (critChance > 0.0f)
@@ -526,7 +617,7 @@ namespace mmo
 					if (critDistribution(randomGenerator) < critChance)
 					{
 						// Crit heal (double healing amount, scaled by CritDamageBonus modifiers)
-						healingAmount = static_cast<uint32>(static_cast<float>(healingAmount) * ApplyCritDamageBonus(executer, spell.id(), 2.0f));
+						healingAmount = static_cast<uint32>(static_cast<float>(healingAmount) * critProfile.multiplier);
 						isCrit = true;
 					}
 				}
@@ -650,6 +741,40 @@ namespace mmo
 			}
 		}
 
+		/// Adds power to a unit, up to its maximum, and logs what it gained to clients.
+		static void EnergizeUnit(SpellEffectContext& ctx, GameUnitS& unitTarget, const int32 powerType, uint32 power)
+		{
+			GameUnitS& executer = ctx.castContext.GetExecutor();
+			const uint32 spellId = ctx.castContext.GetSpell().id();
+
+			uint32 curPower = unitTarget.Get<uint32>(object_fields::Mana + powerType);
+			const uint32 maxPower = unitTarget.Get<uint32>(object_fields::MaxMana + powerType);
+			if (curPower + power > maxPower)
+			{
+				power = maxPower - curPower;
+				curPower = maxPower;
+			}
+			else
+			{
+				curPower += power;
+			}
+
+			unitTarget.Set<uint32>(object_fields::Mana + powerType, curPower);
+
+			ctx.castContext.SendPacketFromCaster(
+				[&unitTarget, &executer, spellId, powerType, power](game::OutgoingPacket& out_packet)
+				{
+					out_packet.Start(game::realm_client_packet::SpellEnergizeLog);
+					out_packet
+						<< io::write_packed_guid(unitTarget.GetGuid())
+						<< io::write_packed_guid(executer.GetGuid())
+						<< io::write<uint32>(spellId)
+						<< io::write<uint32>(powerType)
+						<< io::write<uint32>(power);
+					out_packet.Finish();
+				});
+		}
+
 		void HandleEnergize(SpellEffectContext& ctx)
 		{
 			int32_t powerType = ctx.effect.miscvaluea();
@@ -664,9 +789,6 @@ namespace mmo
 				return;
 			}
 
-			GameUnitS& executer = ctx.castContext.GetExecutor();
-			const uint32 spellId = ctx.castContext.GetSpell().id();
-
 			for (auto* targetObject : ctx.effectTargets)
 			{
 				if (!targetObject->IsUnit())
@@ -675,37 +797,45 @@ namespace mmo
 				}
 
 				ctx.markAffectedTarget(*targetObject);
+				EnergizeUnit(ctx, targetObject->AsUnit(), powerType, static_cast<uint32>(ctx.basePoints));
+			}
+		}
+
+		void HandleEnergizePct(SpellEffectContext& ctx)
+		{
+			const int32 powerType = ctx.effect.miscvaluea();
+			if (powerType < power_type::Mana || powerType > power_type::Energy)
+			{
+				return;
+			}
+
+			if (ctx.effectTargets.empty())
+			{
+				ELOG("Failed to cast spell effect: Unable to resolve effect targets");
+				return;
+			}
+
+			const uint64 percent = static_cast<uint64>(Clamp(ctx.basePoints, 0, 100));
+			for (auto* targetObject : ctx.effectTargets)
+			{
+				if (!targetObject->IsUnit())
+				{
+					continue;
+				}
+
+				ctx.markAffectedTarget(*targetObject);
+
+				// Every unit has a maximum for rage and energy, whether it uses them or not: the power
+				// type tells which one is real.
 				auto& unitTarget = targetObject->AsUnit();
-				uint32 power = static_cast<uint32>(ctx.basePoints);
-
-				uint32 curPower = unitTarget.Get<uint32>(object_fields::Mana + powerType);
-				uint32 maxPower = unitTarget.Get<uint32>(object_fields::MaxMana + powerType);
-				if (curPower + power > maxPower)
+				if (unitTarget.GetPowerType() != static_cast<uint32>(powerType) || unitTarget.GetMaxPower() == 0)
 				{
-					power = maxPower - curPower;
-					curPower = maxPower;
-				}
-				else
-				{
-					curPower += power;
+					continue;
 				}
 
-				unitTarget.Set<uint32>(object_fields::Mana + powerType, curPower);
-
-				const uint32 finalPower = power;
-				const int32_t finalPowerType = powerType;
-				ctx.castContext.SendPacketFromCaster(
-					[&unitTarget, &executer, spellId, finalPowerType, finalPower](game::OutgoingPacket& out_packet)
-					{
-						out_packet.Start(game::realm_client_packet::SpellEnergizeLog);
-						out_packet
-							<< io::write_packed_guid(unitTarget.GetGuid())
-							<< io::write_packed_guid(executer.GetGuid())
-							<< io::write<uint32>(spellId)
-							<< io::write<uint32>(finalPowerType)
-							<< io::write<uint32>(finalPower);
-						out_packet.Finish();
-					});
+				// A small pool gets at least one point
+				const uint64 power = percent > 0 ? std::max<uint64>(1, unitTarget.GetMaxPower() * percent / 100) : 0;
+				EnergizeUnit(ctx, unitTarget, powerType, static_cast<uint32>(power));
 			}
 		}
 
@@ -745,19 +875,7 @@ namespace mmo
 						continue;
 					}
 
-					// Using an object may take it out of the world (a quest object is consumed by its
-					// use), so it is kept alive across the call and asked beforehand what it needs.
-					const std::shared_ptr<GameObjectS> keepAlive = targetObject->shared_from_this();
-					auto* worldObj = static_cast<GameWorldObjectS*>(targetObject);
-					const uint32 postUnlockLockType = worldObj->GetPostUnlockLockType();
-
-					worldObj->Use(*playerCaster);
-
-					// One-time door unlock: if data[1] is set, change the active lock type
-					if (postUnlockLockType != 0 && worldObj->GetWorldInstance() != nullptr)
-					{
-						worldObj->Set<uint32>(object_fields::LockEntry, postUnlockLockType);
-					}
+					targetObject->AsObject().UseUnlocked(*playerCaster);
 				}
 			}
 		}
@@ -1140,14 +1258,15 @@ namespace mmo
 			const bool sourceKnown = executer.HasSpell(sourceSpellId);
 
 			auto strongCaster = std::static_pointer_cast<GameUnitS>(executer.shared_from_this());
-			worldInstance->GetUniverse().Post([strongCaster, targetMap, triggerSpell, sourceSpellId, sourceKnown]()
+			const SubSpellOrigin origin{ executer.GetCastSpellMods(), ctx.castContext.IsPeriodicTick() };
+			worldInstance->GetUniverse().Post([strongCaster, targetMap, triggerSpell, sourceSpellId, sourceKnown, origin]()
 				{
 					if (sourceKnown && !strongCaster->HasSpell(sourceSpellId))
 					{
 						return;
 					}
 
-					strongCaster->CastSpell(targetMap, *triggerSpell, 0, true, 0);
+					strongCaster->CastSpell(targetMap, *triggerSpell, 0, true, 0, false, origin);
 				});
 		}
 
@@ -1747,22 +1866,18 @@ namespace mmo
 
 				return (weaponDamage + static_cast<float>(bonus)) * offhandMultiplier;
 			};
-			auto rollBaseWeaponDamage = [&]() -> uint32
+			auto rollBaseWeaponDamage = [&]() -> float
 			{
 				std::uniform_real_distribution<float> distribution(minDamage, maxDamage + 1.0f);
-				return static_cast<uint32>(scaleWeaponDamage(distribution(randomGenerator)));
+				return scaleWeaponDamage(distribution(randomGenerator));
 			};
 			if (isAutoAttack)
 			{
 				// Roll the full melee combat table for the swinging hand
 				const MeleeAttackOutcome outcome = executer.RollMeleeOutcomeAgainst(unitTarget, swingHand);
 
-				// Calculate base weapon damage
-				uint32 totalDamage = rollBaseWeaponDamage();
-
-				// Apply damage mod
-				totalDamage = executer.CalculateModifiedValue(unit_mods::Damage, totalDamage);
-				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier());
+				// Calculate base weapon damage with the damage mods
+				uint32 totalDamage = ApplyWeaponDamageDonePercentages(ctx, rollBaseWeaponDamage());
 
 				// An average normal hit of this hand, through the same multipliers: the reference the
 				// swing's rage is measured against.
@@ -1778,7 +1893,7 @@ namespace mmo
 				{
 				case melee_attack_outcome::Crit:
 					hitInfo |= hit_info::CriticalHit;
-					totalDamage = static_cast<uint32>(totalDamage * combatSettings.melee_crit_multiplier());
+					totalDamage = static_cast<uint32>(totalDamage * executer.GetAutoAttackCritMultiplier());
 					break;
 
 				case melee_attack_outcome::Crushing:
@@ -1957,12 +2072,8 @@ namespace mmo
 					return;
 				}
 
-				// Calculate damage between minimum and maximum damage
-				uint32 totalDamage = rollBaseWeaponDamage();
-
-				// Apply damage mod
-				totalDamage = executer.CalculateModifiedValue(unit_mods::Damage, totalDamage);
-				totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * executer.GetPowerThresholdDamageMultiplier());
+				// Calculate damage between minimum and maximum damage with the damage mods
+				uint32 totalDamage = ApplyWeaponDamageDonePercentages(ctx, rollBaseWeaponDamage());
 
 				// Physical damage is reduced by armor
 				if (school == spell_school::Normal)
@@ -1972,24 +2083,18 @@ namespace mmo
 
 				executer.ApplySpellMod(spell_mod_op::Damage, spell.id(), totalDamage);
 
-				// Get configurable crit chance and multiplier from combat settings
-				float critChance = combatSettings.spell_weapon_default_crit_chance();
-				std::uniform_real_distribution critDistribution(0.0f, 100.0f);
-
-				executer.ApplySpellMod(spell_mod_op::CritChance, spell.id(), critChance);
-
-				// Melee crit bonus from ModMeleeCritChance auras (technique hits are melee attacks)
-				critChance += executer.GetMeleeCritChanceBonus();
-
-				// The target's own vulnerability (ModCritChanceTaken). HandleSchoolDamage and the
+				// Weapon damage always crits as a technique, whatever the spell's damage class. The
+				// target's own vulnerability (ModCritChanceTaken) comes last: HandleSchoolDamage and the
 				// melee attack table apply it the same way.
-				critChance += unitTarget.GetCritChanceTakenBonus();
+				const SpellCritProfile critProfile = GetTechniqueCritProfile(executer, spell.id());
+				const float critChance = Clamp(critProfile.chance + unitTarget.GetCritChanceTakenBonus(), 0.0f, 100.0f);
+				std::uniform_real_distribution critDistribution(0.0f, 100.0f);
 
 				bool isCrit = false;
 				if (critDistribution(randomGenerator) < critChance)
 				{
 					isCrit = true;
-					totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * ApplyCritDamageBonus(executer, spell.id(), combatSettings.spell_weapon_crit_multiplier()));
+					totalDamage = static_cast<uint32>(static_cast<float>(totalDamage) * critProfile.multiplier);
 				}
 
 				// Roll for a block (physical front attacks only) — reduces the post-crit damage by a flat amount.

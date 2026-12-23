@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "creature_spawner.h"
+#include "player_density_grid.h"
 #include "unit_finder.h"
 #include "game/game.h"
 #include "game/game_time_component.h"
@@ -16,6 +17,7 @@
 #include "visibility_grid.h"
 #include "world_object_spawner.h"
 #include "spell_zone_set.h"
+#include "hazard_field.h"
 #include "base/id_generator.h"
 #include "base/countdown.h"
 #include "math/matrix4.h"
@@ -270,7 +272,7 @@ namespace mmo
 	class WorldInstance
 	{
 	public:
-		explicit WorldInstance(WorldInstanceManager& manager, Universe& universe, IdGenerator<uint64>& objectIdGenerator, const proto::Project& project, MapId mapId, std::unique_ptr<VisibilityGrid> visibilityGrid, std::unique_ptr<UnitFinder> unitFinder, ITriggerHandler& triggerHandler, const ConditionMgr& conditionMgr);
+		explicit WorldInstance(WorldInstanceManager& manager, Universe& universe, IdGenerator<uint64>& objectIdGenerator, const proto::Project& project, MapId mapId, std::unique_ptr<VisibilityGrid> visibilityGrid, std::unique_ptr<UnitFinder> unitFinder, ITriggerHandler& triggerHandler, const ConditionMgr& conditionMgr, InstanceId id = {});
 	
 	public:
 		
@@ -287,6 +289,9 @@ namespace mmo
 		/// gliders. Built once with the instance.
 		[[nodiscard]] const std::vector<UpdraftVolume>& GetUpdrafts() const { return m_updrafts; }
 
+		/// Gets the hazards of this map (area triggers with a hazard spell), such as burning campfires.
+		[[nodiscard]] const HazardField& GetHazards() const { return m_hazards; }
+
 		Universe& GetUniverse() const { return m_universe; }
 
 		WorldInstanceManager& GetManager() const { return m_manager; }
@@ -302,6 +307,10 @@ namespace mmo
 		
 		// Not thread safe
 		void RemoveObjectUpdate(GameObjectS& object);
+
+		/// @brief Whether an object is queued for an update, for inspection.
+		/// @details The object is only compared by address, so it may already have left this world.
+		[[nodiscard]] bool IsObjectUpdateQueued(const GameObjectS& object) const;
 
 		void FlushObjectUpdate(uint64 guid);
 
@@ -328,6 +337,16 @@ namespace mmo
 		/// @brief Sets the Lua script manager for this world instance.
 		/// @param scriptMgr Pointer to the script manager.
 		void SetScriptMgr(LuaScriptMgr* scriptMgr) { m_scriptMgr = scriptMgr; }
+
+		/// The time of the instance is up and its players are about to be moved: decides all loot
+		/// rolls. Those that start later end at once.
+		void End();
+
+		/// Takes End back: the players stay after all.
+		void Resume();
+
+		/// Whether nobody may begin anything here that takes time.
+		[[nodiscard]] bool HasEnded() const { return m_hasEnded; }
 
 		template<class T>
 		T* FindByGuid(uint64 guid)
@@ -429,6 +448,13 @@ namespace mmo
 		/// @brief Checks for players in the world instance.
 		/// @return True if there are players in the world instance, false otherwise.
 		[[nodiscard]] bool HasPlayers() const;
+
+		/// @brief Keeps the instance from being closed for a player who is on the way.
+		/// @return The reservation, which ends when the last copy is released.
+		[[nodiscard]] std::shared_ptr<void> Reserve() const { return m_reservation; }
+
+		/// @brief Whether players are inside or on their way.
+		[[nodiscard]] bool IsOccupied() const { return m_reservation.use_count() > 1 || HasPlayers(); }
 	
 		/// @brief Broadcasts the current game time to all players in the world.
 		/// @param transitionMs How long clients should blend towards the broadcast time. 0 is a
@@ -461,6 +487,16 @@ namespace mmo
 
 		/// @brief Gets the number of players currently in this instance.
 		uint32 GetPlayerCount() const { return m_playerCount; }
+
+		/// @brief Counts the living players around a position to find out how crowded it is. Game
+		///        masters observing invisibly do not count.
+		///
+		/// Cheap enough for every spawn point to ask: all queries share one snapshot of the player
+		/// positions, which is up to two seconds old and only taken when somebody asks.
+		/// @param position The center, usually a spawn point.
+		/// @return The number of players within respawn_pace::PlayerRadius, at most
+		///         respawn_pace::MaxCrowd. 0 if the whole instance has no crowd (respawn_pace::MinCrowd).
+		uint32 CountPlayersNear(const Vector3& position);
 
 		/// Raises an instance-owned (map-global) trigger event. Used for events that originate outside
 		/// of the standard player enter/leave flow, such as a summoned creature death for an
@@ -565,6 +601,8 @@ namespace mmo
 
 		LuaScriptMgr* m_scriptMgr = nullptr;
 
+		bool m_hasEnded = false;
+
 		/// Per-instance encounter slot states. Key = slot id, value = encounter_state::Type value.
 		std::unordered_map<uint32, uint32> m_encounterStates;
 
@@ -573,6 +611,9 @@ namespace mmo
 
 		/// Ticks, expires and prunes the spell zones. Runs after the object update pass.
 		void UpdateSpellZones(GameTime now);
+
+		/// Casts the spells of the hazards players are standing in. Runs after the object update pass.
+		void UpdateHazards(GameTime now);
 
 		/// Casts a zone's trigger spell on every enemy of its caster standing inside it.
 		void TickSpellZone(const SpellZone& zone);
@@ -583,6 +624,12 @@ namespace mmo
 		/// Ground zones created by PersistentAreaAura spell effects.
 		SpellZoneSet m_spellZones;
 
+		/// Hazards of the map, see GetHazards.
+		HazardField m_hazards;
+
+		/// Time of the next check whether players stand in a hazard.
+		GameTime m_nextHazardCheck { 0 };
+
 		/// Active repeating OnTimer timers for instance-owned (map) triggers.
 		std::vector<std::unique_ptr<Countdown>> m_instanceTimers;
 
@@ -591,6 +638,14 @@ namespace mmo
 		std::unordered_set<uint64> m_countedPlayers;
 		/// Number of players currently in this instance (tracked for wipe detection).
 		uint32 m_playerCount{ 0 };
+
+		/// Shared with everyone who holds a reservation.
+		std::shared_ptr<void> m_reservation { std::make_shared<uint8>() };
+
+		/// Snapshot of the player positions, see CountPlayersNear.
+		PlayerDensityGrid m_playerDensity{ respawn_pace::PlayerRadius };
+		/// When m_playerDensity is too old to be used any more.
+		GameTime m_playerDensityExpires{ 0 };
 
 		/// Dynamic collision bookkeeping for spawned doors (key = object guid).
 		struct DoorCollision

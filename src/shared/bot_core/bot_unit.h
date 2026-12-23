@@ -352,6 +352,12 @@ namespace mmo
 		/// @brief Gets the money amount in copper (players only).
 		uint32 GetMoney() const { return m_money; }
 
+		/// @brief Sets the number of purchased bank bag slots (players only).
+		void SetBankBagSlotCount(uint32 count) { m_bankBagSlotCount = count; }
+
+		/// @brief Gets the number of purchased bank bag slots (players only).
+		uint32 GetBankBagSlotCount() const { return m_bankBagSlotCount; }
+
 		/// @brief Sets the current experience points (players only).
 		void SetXp(uint32 xp) { m_xp = xp; }
 
@@ -385,6 +391,18 @@ namespace mmo
 
 		/// @brief Gets the total value of an attribute, 0 for an unknown attribute id.
 		int32 GetAttribute(uint32 attributeId) const { return attributeId < MaxAttributes ? m_attributes[attributeId] : 0; }
+
+		/// @brief Sets how many points the player assigned to an attribute (attribute id < MaxAttributes).
+		void SetAssignedAttributePoints(uint32 attributeId, uint8 points) { if (attributeId < MaxAttributes) { m_assignedAttributePoints[attributeId] = points; } }
+
+		/// @brief Gets how many points the player assigned to an attribute, 0 for an unknown attribute id.
+		uint8 GetAssignedAttributePoints(uint32 attributeId) const { return attributeId < MaxAttributes ? m_assignedAttributePoints[attributeId] : 0; }
+
+		/// @brief Sets the replicated melee attack power (players only).
+		void SetAttackPower(float attackPower) { m_attackPower = attackPower; }
+
+		/// @brief Gets the replicated melee attack power (players only).
+		float GetAttackPower() const { return m_attackPower; }
 
 		/// @brief Gets the current experience points (players only).
 		uint32 GetXp() const { return m_xp; }
@@ -509,11 +527,14 @@ namespace mmo
 		uint32 m_level = 1;
 		uint32 m_health = 0;
 		uint32 m_money = 0;
+		uint32 m_bankBagSlotCount = 0;
 		uint32 m_xp = 0;
 		uint32 m_classId = 0;
 		uint32 m_talentPoints = 0;
 		uint32 m_availableAttributePoints = 0;
 		std::array<int32, MaxAttributes> m_attributes{};
+		std::array<uint8, MaxAttributes> m_assignedAttributePoints{};
+		float m_attackPower{ 0.0f };
 		uint32 m_currentCastSpell = 0;
 		GameTime m_currentCastEndMs = 0;
 		uint32 m_nextLevelXp = 0;

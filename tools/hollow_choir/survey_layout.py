@@ -1,6 +1,6 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Top-down survey of the Hollow Choir (map 1, Monastery_001 world model) for placing spawns.
+Top-down survey of the Hollow Choir (map 1) for placing spawns.
 
     py -3 tools/hollow_choir/survey_layout.py [--spawns] [--out generated/hollow_choir/layout.png]
 
@@ -72,12 +72,15 @@ def piece_colour(name):
 
 
 def world_meshes():
-    entity = next(parse_wobj(p) for p in (CLIENT / "Worlds" / WORLD_DIR / WORLD_DIR / "Entities").glob("*/*.wobj"))
+    # The portal and exterior vista share this page. File order does not identify the interior.
+    placements = (CLIENT / "Worlds" / WORLD_DIR / WORLD_DIR / "Entities").glob("*/*.wobj")
+    entity, = (e for e in map(parse_wobj, placements) if e.asset in (
+        "Models/Dungeon/Monastery_001.hwmo", "Models/Dungeon/HollowChoir_Interior.hwmo"))
     root = transform(entity.position, entity.rotation, entity.scale)
     model = parse_hwmo(CLIENT / entity.asset)
     meshes, cache = [], {}
     for ref in model.mesh_refs:
-        if not ref.visible or "ceiling" in ref.mesh.lower():
+        if not ref.visible or not ref.mesh.endswith(".hmsh") or "ceiling" in ref.mesh.lower():
             continue
         if ref.mesh not in cache:
             try:

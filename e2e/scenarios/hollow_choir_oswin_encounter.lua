@@ -14,7 +14,7 @@
 
 local OSWIN = 86
 local RISEN_NOVICE = 89
-local SEAL = 14
+local SEAL = 51
 local VOICE_AGGRO, VOICE_LAST_VIGIL, VOICE_DEATH = 157, 158, 159
 local G1_X, G1_Y, G1_Z = -27.0, 1.2, 0.0
 

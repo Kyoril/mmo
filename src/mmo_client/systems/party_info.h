@@ -6,31 +6,10 @@
 #include "game/spell.h"
 #include "game_client/game_player_c.h"
 #include "mmo_client/net/realm_connector.h"
+#include "mmo_client/systems/party_member.h"
 
 namespace mmo
 {
-	struct PartyMember
-	{
-		uint64 guid;
-		String name;
-		uint8 group;
-		bool assistant;
-		uint32 status;
-
-		uint32 level = 1;
-		uint32 health = 0;
-		uint32 maxHealth = 1;
-		uint32 powerType = power_type::Mana;
-		uint32 power = 0;
-		uint32 maxPower = 1;
-
-		/// Map and position last reported by the realm (sent while the member is not near us).
-		/// Only meaningful if hasPosition is set; a spawned member's unit has the live position.
-		uint32 mapId = 0;
-		Vector3 position;
-		bool hasPosition = false;
-	};
-
 	class PartyInfo final : public NonCopyable
 	{
 	public:

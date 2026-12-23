@@ -82,7 +82,7 @@ namespace mmo
 	}
 
 	BotRealmConnector::BotRealmConnector(asio::io_service& io)
-		: game::Connector(std::make_unique<asio::ip::tcp::socket>(io), nullptr)
+		: game::PlayerConnector(io)
 		, m_ioService(io)
 	{
 	}
@@ -141,6 +141,8 @@ namespace mmo
 			m_lastBugReportResult.clear();
 			m_lastFriendCommandResult = -1;
 			m_friendListUpdates = 0;
+			m_tutorialState = {};
+			m_tutorialStates = 0;
 			m_lastGuildCommandResult = -1;
 			m_petSpells = game::PetSpellsData();
 			m_petSpellsPackets = 0;
@@ -158,8 +160,10 @@ namespace mmo
 			RegisterPacketHandler(game::realm_client_packet::CutsceneEnd, *this, &BotRealmConnector::OnCutsceneEnd);
 			RegisterPacketHandler(game::realm_client_packet::SubsystemStatus, *this, &BotRealmConnector::OnSubsystemStatus);
 			RegisterPacketHandler(game::realm_client_packet::BugReportResult, *this, &BotRealmConnector::OnBugReportResult);
+			RegisterPacketHandler(game::realm_client_packet::CharacterNameChecked, *this, &BotRealmConnector::OnCharacterNameChecked);
 			RegisterPacketHandler(game::realm_client_packet::FriendCommandResult, *this, &BotRealmConnector::OnFriendCommandResult);
 			RegisterPacketHandler(game::realm_client_packet::FriendListUpdate, *this, &BotRealmConnector::OnFriendListUpdate);
+			RegisterPacketHandler(game::realm_client_packet::TutorialState, *this, &BotRealmConnector::OnTutorialState);
 			RegisterPacketHandler(game::realm_client_packet::GuildCommandResult, *this, &BotRealmConnector::OnGuildCommandResult);
 		}
 		else
@@ -173,6 +177,8 @@ namespace mmo
 
 	void BotRealmConnector::connectionLost()
 	{
+		EndPlayerSession();
+
 		ELOG("Lost connection to the realm server...");
 		ClearPacketHandlers();
 
@@ -192,6 +198,11 @@ namespace mmo
 	}
 
 	PacketParseResult BotRealmConnector::connectionPacketReceived(game::IncomingPacket& packet)
+	{
+		return ReceiveFromRealm(packet);
+	}
+
+	PacketParseResult BotRealmConnector::HandlePlayerPacket(game::IncomingPacket& packet)
 	{
 		++m_packetsReceived;
 		return HandleIncomingPacket(packet);
@@ -315,13 +326,40 @@ namespace mmo
 		const uint64 guid = character.GetGuid();
 		m_selectedCharacterGuid = guid;
 		m_worldEntryVerified = false;
+		m_worldClosing = {};
+		m_isSpawned = false;
+		m_awaitingWorldSpawn = false;
 		m_deferredCutsceneSkip.reset();
+		m_objectManager.Clear();
 
 		sendSinglePacket([guid](game::OutgoingPacket& packet) {
 			packet.Start(game::client_realm_packet::EnterWorld);
 			packet << io::write<uint64>(guid);
 			packet.Finish();
 			});
+	}
+
+	void BotRealmConnector::CheckCharacterName(const std::string& name)
+	{
+		m_checkedCharacterName.clear();
+		m_characterNameResult = -1;
+		sendSinglePacket([&name](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::CheckCharacterName);
+			packet << io::write_dynamic_range<uint8>(name);
+			packet.Finish();
+			});
+	}
+
+	PacketParseResult BotRealmConnector::OnCharacterNameChecked(game::IncomingPacket& packet)
+	{
+		uint8 result = 0;
+		if (!(packet >> io::read_container<uint8>(m_checkedCharacterName) >> io::read<uint8>(result)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		m_characterNameResult = result;
+		return PacketParseResult::Pass;
 	}
 
 	void BotRealmConnector::CreateCharacter(const std::string& name, uint8 race, uint8 characterClass, uint8 characterGender, const AvatarConfiguration& customization)
@@ -532,7 +570,7 @@ namespace mmo
 		ClearSpellStateIssue();
 
 		BeginCastRequest(spellId);
-		if (autoFlush)
+		if (autoFlush || IsDirect())
 		{
 			sendSinglePacket([spellId, &targetMap](game::OutgoingPacket& packet)
 				{
@@ -589,6 +627,8 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::CharEnum, *this, &BotRealmConnector::OnCharEnum);
 		RegisterPacketHandler(game::realm_client_packet::LoginVerifyWorld, *this, &BotRealmConnector::OnLoginVerifyWorld);
 		RegisterPacketHandler(game::realm_client_packet::EnterWorldFailed, *this, &BotRealmConnector::OnEnterWorldFailed);
+		RegisterPacketHandler(game::realm_client_packet::LoginQueueStatus, *this, &BotRealmConnector::OnLoginQueueStatus);
+		RegisterPacketHandler(game::realm_client_packet::LoginQueueReady, *this, &BotRealmConnector::OnLoginQueueReady);
 		RegisterPacketHandler(game::realm_client_packet::TimeSyncRequest, *this, &BotRealmConnector::OnTimeSyncRequest);
 		RegisterPacketHandler(game::realm_client_packet::TransferPending, *this, &BotRealmConnector::OnTransferPending);
 		RegisterPacketHandler(game::realm_client_packet::NewWorld, *this, &BotRealmConnector::OnNewWorld);
@@ -617,6 +657,7 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::UpdateObject, *this, &BotRealmConnector::OnUpdateObject);
 		RegisterPacketHandler(game::realm_client_packet::CompressedUpdateObject, *this, &BotRealmConnector::OnCompressedUpdateObject);
 		RegisterPacketHandler(game::realm_client_packet::DestroyObjects, *this, &BotRealmConnector::OnDestroyObjects);
+		RegisterPacketHandler(game::realm_client_packet::ShardArrived, *this, &BotRealmConnector::OnIgnoredPacket);
 		RegisterPacketHandler(game::realm_client_packet::DebugLineOfSightResult, *this, &BotRealmConnector::OnDebugLineOfSightResult);
 		RegisterPacketHandler(game::realm_client_packet::NameQueryResult, *this, &BotRealmConnector::OnNameQueryResult);
 		RegisterPacketHandler(game::realm_client_packet::ChatMessage, *this, &BotRealmConnector::OnChatMessage);
@@ -696,6 +737,9 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::SetFlightBackSpeed, *this, &BotRealmConnector::OnIgnoredPacket);
 		RegisterPacketHandler(game::realm_client_packet::GameTimeInfo, *this, &BotRealmConnector::OnGameTimeInfo);
 		RegisterPacketHandler(game::realm_client_packet::ShutdownCountdown, *this, &BotRealmConnector::OnShutdownCountdown);
+		RegisterPacketHandler(game::realm_client_packet::WorldNotice, *this, &BotRealmConnector::OnWorldNotice);
+		RegisterPacketHandler(game::realm_client_packet::GmShardListResult, *this, &BotRealmConnector::OnGmShardListResult);
+		RegisterPacketHandler(game::realm_client_packet::WorldClosing, *this, &BotRealmConnector::OnWorldClosing);
 
 		// Pet packets. Experience and learned-spell notices are followed by a PetSpells that carries
 		// what the bot needs.
@@ -929,6 +973,45 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	PacketParseResult BotRealmConnector::OnTutorialState(game::IncomingPacket& packet)
+	{
+		game::TutorialState state;
+		if (!(packet >> state))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		m_tutorialState = std::move(state);
+		++m_tutorialStates;
+		return PacketParseResult::Pass;
+	}
+
+	void BotRealmConnector::CompleteTutorialLesson(const uint16 lessonId)
+	{
+		sendSinglePacket([lessonId](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::TutorialLessonCompleted);
+			packet << io::write<uint16>(lessonId);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::SetTutorialEnabled(const bool enabled)
+	{
+		sendSinglePacket([enabled](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::TutorialSetEnabled);
+			packet << io::write<uint8>(enabled ? 1 : 0);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::ResetTutorial()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::TutorialReset);
+			packet.Finish();
+			});
+	}
+
 	void BotRealmConnector::FriendInvite(const String& name)
 	{
 		sendSinglePacket([&name](game::OutgoingPacket& packet) {
@@ -1017,6 +1100,7 @@ namespace mmo
 			game::Crypt& crypt = GetCrypt();
 			crypt.SetKey(cryptKey.data(), cryptKey.size());
 			crypt.Init();
+			StartPlayerSession(m_sessionKey);
 
 			RegisterWorldPacketHandlers();
 			RequestCharEnum();
@@ -1058,6 +1142,26 @@ namespace mmo
 		m_movementInfo.facing = Radian(facing);
 		m_movementInfo.timestamp = GetAsyncTimeMs();
 
+		m_transferMapId = mapId;
+		m_transferFacing = facing;
+		if (std::exchange(m_logoutWhileEntering, false))
+		{
+			Logout();
+			return PacketParseResult::Pass;
+		}
+
+		// If the bot connects to the world node itself, the realm confirms the map first and the
+		// character follows. Through the realm it is the other way round.
+		m_awaitingWorldSpawn = !m_isSpawned;
+		if (m_isSpawned)
+		{
+			EnterVerifiedWorld(position);
+		}
+		return PacketParseResult::Pass;
+	}
+
+	void BotRealmConnector::EnterVerifiedWorld(const Vector3& position)
+	{
 		m_awaitingWorldSpawn = false;
 		m_worldEntryVerified = true;
 		if (m_deferredCutsceneSkip)
@@ -1067,9 +1171,7 @@ namespace mmo
 			m_deferredCutsceneSkip.reset();
 		}
 
-		VerifyNewWorld(mapId, position, facing);
-
-		return PacketParseResult::Pass;
+		VerifyNewWorld(m_transferMapId, position, m_transferFacing);
 	}
 
 	PacketParseResult BotRealmConnector::OnEnterWorldFailed(game::IncomingPacket& packet)
@@ -1083,6 +1185,24 @@ namespace mmo
 		ELOG("Failed to enter world: " << response);
 		EnterWorldFailed(response);
 
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnLoginQueueStatus(game::IncomingPacket& packet)
+	{
+		uint32 position = 0;
+		if (!(packet >> io::read<uint32>(position)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		LoginQueueStatus(position);
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnLoginQueueReady(game::IncomingPacket& packet)
+	{
+		LoginQueueReady();
 		return PacketParseResult::Pass;
 	}
 
@@ -1100,10 +1220,10 @@ namespace mmo
 
 		// A world node asks right after it spawned the bot, and takes movement once it has the
 		// answer: after a transfer, this is the moment the bot is in the new world.
+		m_isSpawned = true;
 		if (m_awaitingWorldSpawn)
 		{
-			m_awaitingWorldSpawn = false;
-			VerifyNewWorld(m_transferMapId, m_movementInfo.position, m_transferFacing);
+			EnterVerifiedWorld(m_movementInfo.position);
 		}
 
 		return PacketParseResult::Pass;
@@ -1119,7 +1239,51 @@ namespace mmo
 		}
 
 		ILOG("Transfer pending to map " << mapId << "...");
+		if (!std::exchange(m_isTransferPending, true))
+		{
+			++m_loadingScreens;
+		}
+		if (std::exchange(m_cutNodeOnTransfer, false))
+		{
+			CutNodeConnection();
+		}
 		return PacketParseResult::Pass;
+	}
+
+	void BotRealmConnector::ForgetSurroundings()
+	{
+		m_objectManager.Clear();
+		m_spellZones.clear();
+		m_isAutoAttacking = false;
+		m_autoAttackTargetGuid = 0;
+	}
+
+	void BotRealmConnector::OnNodeSwitched()
+	{
+		ForgetSurroundings();
+		m_isChangingShard = true;
+		m_shardChangeStart = GetAsyncTimeMs();
+		NodeSwitched();
+	}
+
+	void BotRealmConnector::ReportShardArrival()
+	{
+		m_isChangingShard = false;
+		m_lastShardChangeMs = GetAsyncTimeMs() - m_shardChangeStart;
+		m_arrivalMaxVigor = GetSelf()->GetMaxVigor();
+		m_arrivalHealth = GetSelf()->GetHealth();
+		m_arrivalMaxHealth = GetSelf()->GetMaxHealth();
+		++m_shardChanges;
+		ILOG("Arrived in another shard after " << m_lastShardChangeMs << " ms");
+
+		MovementInfo info = m_liveMovement ? m_liveMovement() : m_movementInfo;
+		info.timestamp = GetAsyncTimeMs();
+		sendSinglePacket([&info](game::OutgoingPacket& packet)
+			{
+				packet.Start(game::client_realm_packet::ShardArrival);
+				packet << info;
+				packet.Finish();
+			});
 	}
 
 	PacketParseResult BotRealmConnector::OnNewWorld(game::IncomingPacket& packet)
@@ -1134,6 +1298,11 @@ namespace mmo
 		}
 
 		ILOG("Transfer to map " << mapId << " completed.");
+		if (!std::exchange(m_isTransferPending, false))
+		{
+			// The node's announcement was overtaken by the realm's packet and dropped.
+			++m_loadingScreens;
+		}
 		m_movementInfo.position = position;
 		m_movementInfo.facing = Radian(facingRadianVal);
 		m_movementInfo.timestamp = GetAsyncTimeMs();
@@ -1147,15 +1316,17 @@ namespace mmo
 		// Nothing the bot saw on the old map exists on the new one, and the new node spawns all of
 		// it afresh. Kept, the old units are targets the bot goes on swinging at, and the server
 		// answers each swing with "Failed to find target object".
-		m_objectManager.Clear();
-		m_spellZones.clear();
-		m_isAutoAttacking = false;
-		m_autoAttackTargetGuid = 0;
+		ForgetSurroundings();
+		m_isChangingShard = false;
 
 		m_awaitingWorldSpawn = true;
 		m_transferMapId = mapId;
 		m_transferPosition = position;
 		m_transferFacing = facingRadianVal;
+		if (std::exchange(m_acceptPartyOnTransfer, false))
+		{
+			AcceptPartyInvitation();
+		}
 		SendMoveWorldPortAck();
 
 		return PacketParseResult::Pass;
@@ -1799,6 +1970,11 @@ namespace mmo
 			}
 		}
 
+		if (m_isChangingShard && GetSelf())
+		{
+			ReportShardArrival();
+		}
+
 		return PacketParseResult::Pass;
 	}
 
@@ -2176,6 +2352,7 @@ namespace mmo
 				objectState.type = fieldMap.GetFieldValue<uint32>(object_fields::ObjectTypeId);
 				objectState.state = fieldMap.GetFieldValue<uint32>(object_fields::State);
 				objectState.lockEntry = fieldMap.GetFieldValue<uint32>(object_fields::LockEntry);
+				objectState.dynamicFlags = fieldMap.GetFieldValue<uint32>(object_fields::DynamicObjectFlags);
 				objectState.position = movementInfo.position;
 			}
 			else
@@ -2193,6 +2370,10 @@ namespace mmo
 				if (fieldMap.IsFieldMarkedAsChanged(object_fields::LockEntry))
 				{
 					objectState.lockEntry = fieldMap.GetFieldValue<uint32>(object_fields::LockEntry);
+				}
+				if (fieldMap.IsFieldMarkedAsChanged(object_fields::DynamicObjectFlags))
+				{
+					objectState.dynamicFlags = fieldMap.GetFieldValue<uint32>(object_fields::DynamicObjectFlags);
 				}
 			}
 
@@ -2355,6 +2536,11 @@ namespace mmo
 		{
 			unit.SetMoney(fieldMap.GetFieldValue<uint32>(object_fields::Money));
 		}
+		if (typeId == ObjectTypeId::Player &&
+			(creation || fieldMap.IsFieldMarkedAsChanged(object_fields::BankBagSlotCount)))
+		{
+			unit.SetBankBagSlotCount(fieldMap.GetFieldValue<uint32>(object_fields::BankBagSlotCount));
+		}
 
 		// Experience fields are player-only and used by scenario assertions.
 		if (typeId == ObjectTypeId::Player)
@@ -2374,6 +2560,18 @@ namespace mmo
 				{
 					unit.SetAttribute(attribute, fieldMap.GetFieldValue<int32>(field));
 				}
+
+				// Four 8-bit values per 32 bit field
+				const auto assignedField = static_cast<FieldMap<uint32>::FieldIndexType>(object_fields::AttributePointsAssigned + attribute / 4);
+				if (creation || fieldMap.IsFieldMarkedAsChanged(assignedField))
+				{
+					const uint32 packed = fieldMap.GetFieldValue<uint32>(assignedField);
+					unit.SetAssignedAttributePoints(attribute, static_cast<uint8>(packed >> ((attribute % 4) * 8)));
+				}
+			}
+			if (creation || fieldMap.IsFieldMarkedAsChanged(object_fields::AttackPower))
+			{
+				unit.SetAttackPower(fieldMap.GetFieldValue<float>(object_fields::AttackPower));
 			}
 			if (creation || fieldMap.IsFieldMarkedAsChanged(object_fields::Class))
 			{
@@ -3200,14 +3398,15 @@ namespace mmo
 		uint64 casterGuid = 0;
 		uint32 spellId = 0;
 		uint32 auraType = 0;
+		uint8 crit = 0;
 		uint32 amount = 0;
 		if (!(packet >> io::read_packed_guid(victimGuid) >> io::read_packed_guid(casterGuid) >> io::read<uint32>(spellId)
-			>> io::read<uint32>(auraType) >> io::read<uint32>(amount)))
+			>> io::read<uint32>(auraType) >> io::read<uint8>(crit) >> io::read<uint32>(amount)))
 		{
 			return PacketParseResult::Pass;
 		}
 
-		PeriodicAuraTicked(victimGuid, casterGuid, spellId, auraType, amount);
+		PeriodicAuraTicked(victimGuid, casterGuid, spellId, auraType, amount, crit != 0);
 
 		return PacketParseResult::Pass;
 	}
@@ -3341,6 +3540,78 @@ namespace mmo
 			packet << io::write<uint8>(action) << io::write<uint32>(delaySeconds);
 			packet.Finish();
 			});
+	}
+
+	void BotRealmConnector::GmShardList()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardList);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::GmShardGoto(const std::string& shard)
+	{
+		sendSinglePacket([&shard](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardGoto);
+			packet << io::write_dynamic_range<uint8>(shard);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::GmShardClose(const std::string& shard, const uint32 seconds)
+	{
+		sendSinglePacket([&shard, seconds](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardClose);
+			packet << io::write_dynamic_range<uint8>(shard) << io::write<uint32>(seconds);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::SwitchWorldNow()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::SwitchWorldNow);
+			packet.Finish();
+			});
+	}
+
+	PacketParseResult BotRealmConnector::OnWorldClosing(game::IncomingPacket& packet)
+	{
+		if (!(packet >> io::read<uint8>(m_worldClosing.type) >> io::read<uint32>(m_worldClosing.seconds)
+			>> io::read_container<uint8>(m_worldClosing.name)))
+		{
+			ELOG("Failed to read WorldClosing packet");
+			return PacketParseResult::Disconnect;
+		}
+
+		++m_worldClosing.counter;
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnGmShardListResult(game::IncomingPacket& packet)
+	{
+		if (!(packet >> m_lastShardList))
+		{
+			ELOG("Failed to read GmShardListResult packet");
+			return PacketParseResult::Disconnect;
+		}
+
+		++m_shardListCounter;
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnWorldNotice(game::IncomingPacket& packet)
+	{
+		uint8 notice = 0;
+		if (!(packet >> io::read<uint8>(notice)))
+		{
+			ELOG("Failed to read WorldNotice packet");
+			return PacketParseResult::Disconnect;
+		}
+
+		WorldNotice(notice);
+		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult BotRealmConnector::OnShutdownCountdown(game::IncomingPacket& packet)
@@ -4125,6 +4396,18 @@ namespace mmo
 			packet << io::write<uint32>(amount);
 			packet.Finish();
 			});
+	}
+
+	void BotRealmConnector::BuyBankBagSlot(const uint64 bankerGuid)
+	{
+		for (const uint16 opCode : { game::client_realm_packet::BankerActivate, game::client_realm_packet::BuyBankBagSlot })
+		{
+			sendSinglePacket([opCode, bankerGuid](game::OutgoingPacket& packet) {
+				packet.Start(opCode);
+				packet << io::write<uint64>(bankerGuid);
+				packet.Finish();
+				});
+		}
 	}
 
 	void BotRealmConnector::CheatResetCooldowns()

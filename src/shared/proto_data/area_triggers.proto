@@ -23,6 +23,11 @@ message AreaTriggerEntry {
 	optional uint32 quest_marker_quest = 15;
 	/// Requirement index of the objective the marker credits (the quest log's counter index).
 	optional uint32 quest_marker_objective = 16;
+	/// Spell cast on every player standing inside the trigger, e.g. the burn of a campfire. The world
+	/// server checks this itself, clients are not asked. 0 (or unset) means it is no hazard.
+	optional uint32 hazard_spell = 17;
+	/// Milliseconds between two casts of the hazard spell on the same player. 0 (or unset) means 1000.
+	optional uint32 hazard_interval = 18;
 }
 
 message AreaTriggers {

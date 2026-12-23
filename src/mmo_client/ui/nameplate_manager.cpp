@@ -149,6 +149,24 @@ namespace mmo
 		}
 	}
 
+	std::optional<float> NameplateManager::GetVisibleLabelTop(const ObjectGuid unitGuid) const
+	{
+		const auto it = m_nameplates.find(unitGuid);
+		if (it != m_nameplates.end() && it->second->IsVisible())
+		{
+			return it->second->GetPosition().y;
+		}
+
+		// Without a plate, the selected unit shows its floating name text
+		const auto selected = ObjectMgr::GetSelectedObject();
+		if (m_unitName && selected && selected->GetGuid() == unitGuid)
+		{
+			return m_unitName->GetVisibleTextTop();
+		}
+
+		return std::nullopt;
+	}
+
 	void NameplateManager::Clear()
 	{
 		m_nameplates.clear();

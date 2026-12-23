@@ -18,7 +18,7 @@ namespace mmo
 	const uint32 Configuration::WorldConfigVersion = 0x01;
 
 	Configuration::Configuration()
-		: maxPlayers((std::numeric_limits<decltype(maxPlayers)>::max)())
+		: maxPlayers(400)
 		, mysqlPort(mmo::constants::DefaultMySQLPort)
 		, mysqlHost("127.0.0.1")
 		, mysqlUser("mmo")
@@ -146,6 +146,14 @@ namespace mmo
 			if (const Table *const playerManager = global.getTable("playerManager"))
 			{
 				maxPlayers = playerManager->getInteger("maxCount", maxPlayers);
+				characterSaveSeconds = playerManager->getInteger("characterSaveSeconds", characterSaveSeconds);
+			}
+
+			if (const Table* const playerServer = global.getTable("playerServer"))
+			{
+				playerPort = playerServer->getInteger("port", playerPort);
+				playerPublicAddress = playerServer->getString("publicAddress", playerPublicAddress);
+				playerPublicPort = playerServer->getInteger("publicPort", playerPublicPort);
 			}
 
 			if (const Table* const folders = global.getTable("folders"))
@@ -268,7 +276,18 @@ namespace mmo
 		{
 			sff::write::Table<Char> playerManager(global, "playerManager", sff::write::MultiLine);
 			playerManager.addKey("maxCount", maxPlayers);
+			playerManager.addKey("characterSaveSeconds", characterSaveSeconds);
 			playerManager.Finish();
+		}
+
+		global.writer.newLine();
+
+		{
+			sff::write::Table<Char> playerServer(global, "playerServer", sff::write::MultiLine);
+			playerServer.addKey("port", playerPort);
+			playerServer.addKey("publicAddress", playerPublicAddress);
+			playerServer.addKey("publicPort", playerPublicPort);
+			playerServer.Finish();
 		}
 
 		global.writer.newLine();

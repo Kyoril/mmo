@@ -5,7 +5,7 @@
 #include "catch.hpp"
 
 #include "game/item.h"
-#include "game_client/item_bone_attachment.h"
+#include "game_client/item_display_applier.h"
 #include "shared/client_data/proto_client/item_display.pb.h"
 
 using namespace mmo;
@@ -46,6 +46,15 @@ namespace
 	Vector3 MirrorX(const Vector3& v)
 	{
 		return Vector3(-v.x, v.y, v.z);
+	}
+}
+
+TEST_CASE("chest armor covers only the shirt and removing it reveals the shirt", "[item_display]")
+{
+	for (uint32 slot = 0; slot < player_equipment_slots::Count_; ++slot)
+	{
+		CHECK(ShouldShowEquipmentSlot(slot, true) == (slot != player_equipment_slots::Body));
+		CHECK(ShouldShowEquipmentSlot(slot, false));
 	}
 }
 

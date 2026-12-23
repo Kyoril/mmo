@@ -15,7 +15,7 @@ namespace mmo
 		m_callbacks.insert_or_assign(characterGuid, std::move(callback));
 	}
 
-	bool JoinCallbackRegistry::Consume(const uint64 characterGuid, const InstanceId& instanceId, const bool success)
+	bool JoinCallbackRegistry::Answer(const uint64 characterGuid, const InstanceId& instanceId, const JoinAnswer answer)
 	{
 		JoinWorldCallback callback;
 
@@ -28,12 +28,38 @@ namespace mmo
 				return false;
 			}
 
-			callback = std::move(it->second);
-			m_callbacks.erase(it);
+			callback = it->second;
+			if (answer != JoinAnswer::Prepared)
+			{
+				m_callbacks.erase(it);
+			}
 		}
 
 		// Invoked outside the lock: the callback may start another join for the same character.
-		callback(instanceId, success);
+		callback(instanceId, answer);
 		return true;
+	}
+
+	void JoinCallbackRegistry::Forget(const uint64 characterGuid)
+	{
+		std::scoped_lock lock{ m_mutex };
+		m_callbacks.erase(characterGuid);
+	}
+
+	size_t JoinCallbackRegistry::FailAll()
+	{
+		std::map<uint64, JoinWorldCallback> callbacks;
+
+		{
+			std::scoped_lock lock{ m_mutex };
+			callbacks.swap(m_callbacks);
+		}
+
+		for (const auto& [characterGuid, callback] : callbacks)
+		{
+			callback(InstanceId(), JoinAnswer::Failed);
+		}
+
+		return callbacks.size();
 	}
 }

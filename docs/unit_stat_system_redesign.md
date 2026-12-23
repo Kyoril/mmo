@@ -1,3 +1,5 @@
+> Outdated attribute names: the attributes are now Might, Finesse, Fortitude, Fervor and Instinct, see [the attribute rework design](superpowers/specs/2026-12-22-attribute-rework-design.md).
+
 # Unit Stat System Redesign
 
 ## Overview

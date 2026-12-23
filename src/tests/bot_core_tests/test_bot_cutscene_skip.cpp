@@ -43,6 +43,17 @@ namespace
 			});
 	}
 
+	/// What a world node sends right after it spawned the character.
+	void ReceiveTimeSyncRequest(BotRealmConnector& connector)
+	{
+		Receive(connector, [](game::OutgoingPacket& packet)
+			{
+				packet.Start(game::realm_client_packet::TimeSyncRequest);
+				packet << io::write<uint32>(0);
+				packet.Finish();
+			});
+	}
+
 	void ReceiveLoginVerifyWorld(BotRealmConnector& connector)
 	{
 		Receive(connector, [](game::OutgoingPacket& packet)
@@ -66,6 +77,7 @@ TEST_CASE("A bot skips an intro cutscene only after the world entry is verified"
 	REQUIRE(connector->connectionEstablished(true));
 	connector->PrimeWorldSessionForTesting(1);
 
+	ReceiveTimeSyncRequest(*connector);
 	ReceiveCutsceneStart(*connector);
 
 	// Anything sent now would be dropped by the realm
@@ -83,8 +95,40 @@ TEST_CASE("A bot in the world skips a cutscene at once", "[bot_cutscene]")
 	REQUIRE(connector->connectionEstablished(true));
 	connector->PrimeWorldSessionForTesting(1);
 
+	ReceiveTimeSyncRequest(*connector);
 	ReceiveLoginVerifyWorld(*connector);
 	ReceiveCutsceneStart(*connector);
 
 	CHECK_FALSE(connector->getSendBuffer().empty());
+}
+
+TEST_CASE("A bot is in the world once the realm confirmed the map and the node spawned it", "[bot_cutscene]")
+{
+	asio::io_service io;
+	const auto connector = std::make_shared<BotRealmConnector>(io);
+	REQUIRE(connector->connectionEstablished(true));
+	connector->PrimeWorldSessionForTesting(1);
+
+	uint32 entered = 0;
+	connector->VerifyNewWorld.connect([&entered](uint32, Vector3, float) { ++entered; });
+
+	SECTION("through the realm the node's packets come first")
+	{
+		ReceiveTimeSyncRequest(*connector);
+		CHECK(entered == 0);
+		ReceiveLoginVerifyWorld(*connector);
+		CHECK(entered == 1);
+	}
+
+	SECTION("over its own connection the realm's packet comes first")
+	{
+		ReceiveLoginVerifyWorld(*connector);
+		CHECK(entered == 0);
+		ReceiveTimeSyncRequest(*connector);
+		CHECK(entered == 1);
+	}
+
+	// Later time syncs change nothing.
+	ReceiveTimeSyncRequest(*connector);
+	CHECK(entered == 1);
 }

@@ -2,6 +2,11 @@
 
 #pragma once
 
+#include "world.h"
+#include "shard_change.h"
+#include "world_entry.h"
+#include "game_protocol/enter_node.h"
+
 #include "player_manager.h"
 
 #include "base/non_copyable.h"
@@ -51,6 +56,9 @@ namespace mmo
 	class WorldManager;
 	class World;
 	class PlayerGroup;
+	class ShardService;
+	struct ClosingNotice;
+	struct Placement;
 
 	/// This class represents a player connction on the login server.
 	class Player final
@@ -76,7 +84,8 @@ namespace mmo
 			GuildMgr &guildMgr,
 			RealmModules &modules,
 			ChannelMgr &channelMgr,
-			TimeOfDayManager &timeOfDayManager);
+			TimeOfDayManager &timeOfDayManager,
+			ShardService &shardService);
 		/// Disconnects the player if still connected.
 		///
 		/// @param reason Sent to the client before the connection closes so it can tell the player
@@ -151,7 +160,7 @@ namespace mmo
 		[[nodiscard]] uint32 GetCharacterClass() const { return m_characterData->classId; }
 
 		/// Initializes a character transfer to a new map.
-		bool InitializeTransfer(uint32 map, const Vector3 &location, float o, bool shouldLeaveNode = false);
+		bool InitializeTransfer(uint32 map, const Vector3 &location, float o, bool shouldLeaveNode = false, bool landsSafely = false);
 
 		/// Commits an initialized transfer (if any).
 		void CommitTransfer();
@@ -177,8 +186,16 @@ namespace mmo
 		/// Gets the world node this player is currently on.
 		std::shared_ptr<World> GetWorld() const { return m_world.lock(); }
 
+		/// Gets the world node that has the character or was asked to take it. Changes of the character go there:
+		/// a node that waits for the client keeps them until the character enters. Null in the middle of a map change.
+		[[nodiscard]] std::shared_ptr<World> GetOwningWorld() const
+		{
+			const std::shared_ptr<World> world = m_world.lock();
+			return world ? world : m_joiningWorld.lock();
+		}
+
 		/// Builds a party member stats packet for this player.
-		void BuildPartyMemberStatsPacket(game::OutgoingPacket &packet, uint32 groupUpdateFlags) const;
+		void BuildPartyMemberStatsPacket(game::OutgoingPacket &packet, uint32 groupUpdateFlags, const Player& viewer) const;
 
 		/// Notifies the player that their guild membership has changed.
 		void GuildChange(uint64 guildId);
@@ -190,7 +207,7 @@ namespace mmo
 		void SendMailNotify();
 
 		/// Notifies the client about a character update from a world node.
-		void NotifyCharacterUpdate(uint32 mapId, InstanceId instanceId, const GamePlayerS &character);
+		void NotifyCharacterUpdate(uint32 mapId, InstanceId instanceId, const GamePlayerS &character, uint32 timePlayed);
 
 		/// Resolves the correct instance id for a given map, considering dungeon bindings and group state.
 		/// @param mapId The target map id.
@@ -238,6 +255,9 @@ namespace mmo
 		/// Sends a pending shutdown's remaining seconds (or ShutdownCountdownCancelled) to the client.
 		void SendShutdownCountdown(uint32 seconds);
 
+		/// Tells the client about the closing of its shard.
+		void SendClosingNotice(const ClosingNotice& notice);
+
 		/// Sends subsystem availability entries to the client.
 		void SendSubsystemStatus(const SubsystemStatusList& entries);
 
@@ -252,10 +272,6 @@ namespace mmo
 		/// @param message The message text.
 		void SendSystemMessage(const String &message);
 
-		/// Forwards an opcode and raw payload to the world node as a proxied client packet.
-		/// @param opCode The client opcode the world node should handle.
-		/// @param payload The packet payload.
-		void ForwardProxyPayload(uint16 opCode, const std::vector<uint8> &payload);
 
 		/// Informs a game master about the persistent GM flags that are active for the character.
 		void SendGmFlagStatus();
@@ -273,6 +289,26 @@ namespace mmo
 		/// Notifies the player that the world node was left.
 		void OnWorldLeft(const std::shared_ptr<World> &world, auth::WorldLeftReason reason);
 
+		/// The world node says that the character may go to another shard now, without a loading screen.
+		void OnShardMoveReady(const World& world, const InstanceId& target);
+
+		/// The world node says that the character may not go at the moment. Only game masters who
+		/// want to go at once get this answer.
+		void OnShardMoveRefused();
+
+		/// The node of the new shard reports whether the client can wait there.
+		void OnReservationStatus(uint64 ticketId, auth::ReservationStatus status);
+
+		/// The world node keeps the character.
+		void OnHandOverGivenUp(uint64 ticketId);
+
+		/// What the character takes along to its new shard, right before OnWorldLeft.
+		/// @param ordersSeen How much of what the node was told about the character reached it in time.
+		void SetTransit(const CharacterTransit& transit, uint32 ordersSeen);
+
+		/// The character is not to go to the other shard after all.
+		void CancelShardChange();
+
 		/// Responds to a character location request.
 		void CharacterLocationResponseNotification(bool succeeded, uint64 ackId, uint32 mapId, const Vector3 &position, const Radian &facing);
 
@@ -288,7 +324,6 @@ namespace mmo
 
 		void EnableProxyPackets(bool enable);
 
-		void JoinWorld() const;
 
 		void OnWorldJoined(const std::shared_ptr<World> &world, const InstanceId instanceId);
 
@@ -298,9 +333,76 @@ namespace mmo
 
 		void OnWorldTransferAborted(const game::TransferAbortReason reason);
 
+		/// Loads the character the client wants to play, once no world node simulates it any more.
+		void LoadCharacter(uint64 characterGuid);
+
 		void OnCharacterData(std::optional<CharacterData> characterData);
 
+		/// Finds a place on the map in the character data and joins the world node that has it.
+		/// @param login Whether the character enters the game, as opposed to changing maps.
+		/// @param overrideInstance The instance to join whatever the rules say, for game masters.
+		void EnterMap(bool login, const std::optional<InstanceId>& overrideInstance);
+
+		/// Sends the character to the world node it got a place on.
+		void JoinWorldNode(const Placement& placement, bool login);
+
+		/// Handles the answers of a world node that was asked to take the character.
+		JoinWorldCallback MakeJoinCallback(const std::shared_ptr<World>& world, const std::optional<World::Ticket>& ticket, bool login, const InstanceId& target);
+
+		/// Whether a character on this node can go to another one without a loading screen.
+		[[nodiscard]] bool CanChangeShardSeamlessly(const World* target) const;
+
+		/// Takes the next step of a change of the shard without a loading screen.
+		void RunShardChange(ShardChange::Action action);
+
+		/// The change is over for the node of the new shard and for the client.
+		void DropShardReservation();
+
+		/// The character leaves its node for another reason, so it does not change the shard.
+		void AbortShardChange();
+
+		/// Gives a character its node released to the node of its new shard.
+		void AdoptCharacter();
+
+		/// Neither the old nor the new node has the character. The client gets the loading screen
+		/// and enters its map again.
+		void ReenterMap();
+
+		/// Sends a game master to a shard of the same map, with a loading screen.
+		void GotoShardWithLoadingScreen(const InstanceId& shardId);
+
+		/// Shows the loading screen at the client.
+		void SendTransferPending(uint32 mapId);
+
+		/// The world node did not take the character. Tries another place once, then gives up.
+		void OnJoinRefused(bool login);
+
+		/// The world is full: forgets the character until there is a place and tells the client to wait.
+		void WaitInLoginQueue(uint32 position);
+
+		void SendLoginQueueStatus(uint32 position);
+
+		/// Gives up the position in the login queue or the place held for the waiting character.
+		void LeaveLoginQueue();
+
+		/// Tells the client once why it was not placed with its group, if that is so.
+		void SendWorldNotice();
+
+		/// There is no way into the world: sends the client back to its character list.
+		void OnEnterMapFailed(bool login);
+
+		/// Whether every group or character has its own instance of the map.
+		[[nodiscard]] bool IsDungeonMap(MapId mapId) const;
+
+		/// Teleports the character, into a given instance if it is not nil.
+		void TeleportIntoInstance(uint32 mapId, const Vector3& position, const Radian& facing, const InstanceId& instanceId);
+
 		void OnWorldDestroyed(World &world);
+
+		/// Takes the character out of the game on the realm side and sends the client back to its
+		/// character list. For a character that is on no world node any more and cannot get onto one.
+		/// @param reason Tells the client why.
+		void ReturnToCharacterSelection(game::player_login_response::Type reason);
 
 		void NotifyWorldNodeChanged(World *worldNode);
 
@@ -474,6 +576,10 @@ namespace mmo
 		uint32 m_seed; // Random generated seed used for packet header encryption
 		uint32 m_clientSeed;
 		uint64 m_accountId;
+		/// Whether the database is looking up a character name for this client. Only one lookup runs at a time.
+		bool m_nameCheckRunning{false};
+		/// The latest name the client asked for while a lookup was running.
+		std::optional<std::string> m_nextNameCheck;
 		SHA1Hash m_clientHash;
 		/// Session key of the game client, retrieved by login server on successful login request.
 		BigNumber m_sessionKey;
@@ -490,12 +596,21 @@ namespace mmo
 		InstanceId m_instanceId{};
 		uint32 m_transferMap = 0;
 
+		/// Whether the first landing after the next map transfer costs no health.
+		bool m_landsSafely = false;
+
+		/// Whether the client shows that its shard closes.
+		bool m_isClosingShown = false;
+
 		/// Instance the next transfer must join (GM port to a player), consumed by OnMoveWorldPortAck.
 		std::optional<InstanceOverride> m_pendingInstanceOverride;
 
 		/// True while the character is in an instance it joined through an override: no dungeon
 		/// binding is stored for it, so a visiting GM never rebinds their own group or themselves.
 		bool m_joinedByInstanceOverride = false;
+
+		/// What to tell the client about the current placement once it is in the world.
+		std::optional<game::world_notice::Type> m_worldNotice;
 
 		/// Character guid of the player this game master is ghosting, or 0. While set, every transfer
 		/// onto the target's map joins the target's instance, and the target's own instance changes
@@ -520,8 +635,38 @@ namespace mmo
 
 		std::weak_ptr<World> m_world;
 
+		/// The world node a join request is on its way to, until it is answered.
+		std::weak_ptr<World> m_joiningWorld;
+
+		/// Where the character is on its way into or out of the world.
+		WorldEntry m_entry;
+
+		/// The change of the shard the character is in, without a loading screen.
+		ShardChange m_shardChange;
+
+		/// Ends the change if the node of the new shard is lost.
+		scoped_connection m_shardChangeNodeLost;
+
+		/// What the character takes along, once its old node gave it away.
+		std::optional<CharacterTransit> m_transit;
+
+		/// How many of the orders in the CharacterOrderJournal the old node carried out.
+		uint32 m_ordersSeen = 0;
+
+		/// Packets of a client that is loading the world already, although the character has not arrived
+		/// yet. They are handled when it has.
+		std::vector<std::vector<char>> m_heldPackets;
+		size_t m_heldPacketBytes = 0;
+
 		std::optional<CharacterData> m_characterData;
 		scoped_connection m_worldDestroyed;
+
+		/// The character that waits in the login queue, or 0.
+		uint64 m_queuedCharacterGuid = 0;
+
+		scoped_connection m_queuePositionChanged;
+
+		scoped_connection m_queuePlaceReady;
 		PacketHandlerHandleContainer m_newWorldAckHandler;
 
 		IdGenerator<uint64> m_callbackIdGenerator;
@@ -538,6 +683,17 @@ namespace mmo
 		// Chat channels
 		ChannelMgr &m_channelMgr;
 		TimeOfDayManager &m_timeOfDayManager;
+
+		/// Decides which world node and which shard the character plays on.
+		ShardService &m_shardService;
+
+		/// Whether the character entered the world and did not leave it since. Stays set while it
+		/// changes maps.
+		bool m_isInGame = false;
+
+		/// Whether a world node refused the current join already.
+		bool m_wasJoinRefused = false;
+
 		/// Global ids of the chat channels this player is currently a member of.
 		std::set<uint32> m_chatChannels;
 
@@ -548,6 +704,30 @@ namespace mmo
 	private:
 		/// Closes the connection if still connected.
 		void Destroy();
+
+		/// The world node has the character and waits for the client to connect.
+		void OnWorldPrepared(const std::shared_ptr<World>& world, const World::Ticket& ticket, bool login);
+
+		/// Tells the client how it reaches the world node its character is on.
+		void SendEnterNode(const game::EnterNodeData& data);
+
+		/// Tells the client which map its character logs in to.
+		void SendLoginVerifyWorld();
+
+		/// Binds the player or their group to the dungeon instance they are in, unless they are visiting.
+		void StoreDungeonBinding(const InstanceId& instanceId);
+
+		/// The character is out of the world on the player's wish: back to character selection.
+		void FinishLogout();
+
+		/// Keeps a packet that came too early, see m_heldPackets.
+		/// @returns false if it has to be dropped.
+		bool HoldPacket(const game::IncomingPacket& packet);
+
+		/// Handles the packets that came too early.
+		void ReplayHeldPackets();
+
+		PacketParseResult OnNodeConnectionLost(game::IncomingPacket& packet);
 		/// Requests the current character list from the database and notifies the client.
 		void DoCharEnum();
 
@@ -576,6 +756,10 @@ namespace mmo
 		PacketParseResult OnCharEnum(game::IncomingPacket &packet);
 		PacketParseResult OnEnterWorld(game::IncomingPacket &packet);
 		PacketParseResult OnCreateChar(game::IncomingPacket &packet);
+		PacketParseResult OnCheckCharacterName(game::IncomingPacket &packet);
+		/// Looks up in the database whether the name is free and tells the client.
+		void CheckCharacterName(const std::string& name);
+		void SendCharacterNameChecked(const std::string& name, game::character_name_result::Type result);
 		PacketParseResult OnDeleteChar(game::IncomingPacket &packet);
 		PacketParseResult OnSetCharacterOrder(game::IncomingPacket &packet);
 		PacketParseResult OnProxyPacket(game::IncomingPacket &packet);
@@ -612,6 +796,23 @@ namespace mmo
 
 		/// Operator-only GM command that schedules or cancels a realm shutdown; available in every build.
 		PacketParseResult OnGmShutdown(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmShardList(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmShardGoto(game::IncomingPacket &packet);
+
+		PacketParseResult OnGmShardClose(game::IncomingPacket &packet);
+
+		/// The player does not want to wait until its shard closes.
+		PacketParseResult OnSwitchWorldNow(game::IncomingPacket &packet);
+
+		/// @param type Value of game::world_closing_notice.
+		void SendWorldClosing(uint8 type, uint32 seconds, const String& name);
+
+		/// Tells the client after an arrival whether the new shard closes.
+		void SendClosingState();
+
+		PacketParseResult OnLeaveLoginQueue(game::IncomingPacket &packet);
 
 		// Chat channel packet handlers
 		PacketParseResult OnChannelJoin(game::IncomingPacket &packet);

@@ -11,6 +11,9 @@
 #include "base/utilities.h"
 #include "binary_io/vector_sink.h"
 #include "proto_data/project.h"
+#include "proto_data/trigger_helper.h"
+#include "game_server/world/universe.h"
+#include "game_server/world/world_instance.h"
 
 namespace mmo
 {
@@ -228,6 +231,8 @@ namespace mmo
 					}
 				}
 			}
+
+			RaiseRemovedTrigger();
 		}
 
 		for(const auto& aura : m_auras)
@@ -294,6 +299,35 @@ namespace mmo
 		{
 			RemoveSelf();
 		}
+	}
+
+	void AuraContainer::RaiseRemovedTrigger() const
+	{
+		// Passive auras are suspended and resumed (weapon requirements), which is not a removal.
+		// Without a world instance the owner is being torn down.
+		if (!m_owner.GetWorldInstance() || (m_spell.attributes(0) & spell_attributes::Passive) != 0)
+		{
+			return;
+		}
+
+		// Raised on the next tick: auras are removed while the owner's aura list is being changed,
+		// and a trigger action may apply or remove auras itself.
+		const std::weak_ptr<GameObjectS> weakOwner = m_owner.weak_from_this();
+		m_owner.GetWorldInstance()->GetUniverse().Post([weakOwner, spellId = m_spell.id()]()
+			{
+				const auto owner = weakOwner.lock();
+				if (!owner || !owner->GetWorldInstance())
+				{
+					return;
+				}
+
+				// An aura that was only refreshed is still there.
+				auto& unit = owner->AsUnit();
+				if (!unit.HasAuraSpell(spellId))
+				{
+					unit.RaiseTrigger(trigger_event::OnSpellAuraRemoved, { spellId }, nullptr);
+				}
+			});
 	}
 
 	void AuraContainer::RemoveSelf()
@@ -732,8 +766,9 @@ namespace mmo
 		// Execute the proc effects
 		ExecuteProcEffects(target);
 
-		// If we have charges, decrease them and check if we need to remove the aura
-		if (m_baseProcCharges > 0)
+		// If we have charges, decrease them and check if we need to remove the aura. Charges of spell
+		// modifiers are used by casts, not by their hits.
+		if (m_baseProcCharges > 0 && !HasChargedSpellMods())
 		{
 			if (m_procCharges > 0)
 			{
@@ -785,8 +820,61 @@ namespace mmo
 		}
 	}
 
+	bool AuraContainer::HasChargedSpellMods() const
+	{
+		return m_baseProcCharges > 0 && std::any_of(m_auras.begin(), m_auras.end(),
+			[](const std::shared_ptr<AuraEffect>& effect) { return effect->IsSpellModifier(); });
+	}
+
+	void AuraContainer::UseSpellModCharge(const uint32 notedGrantCount)
+	{
+		if (!m_applied)
+		{
+			return;
+		}
+
+		if (const uint32 gained = m_grantCount - notedGrantCount; gained > 0)
+		{
+			// Stack policy 0 fills up all stacks at once, see RefreshAura.
+			if (m_spell.stack_reset_policy() != 0u)
+			{
+				ChangeStackCount(std::min(m_stackCount, gained));
+			}
+			return;
+		}
+
+		if (m_procCharges > 0)
+		{
+			--m_procCharges;
+		}
+
+		if (m_procCharges == 0)
+		{
+			RemoveSelf();
+		}
+	}
+
+	void AuraContainer::TakeOverPeriodicStrength(const AuraContainer& incoming)
+	{
+		m_castSpellMods = incoming.m_castSpellMods;
+
+		for (const auto& effect : m_auras)
+		{
+			for (const auto& incomingEffect : incoming.m_auras)
+			{
+				if (effect->GetEffect().index() == incomingEffect->GetEffect().index())
+				{
+					effect->TakeOverPeriodicStrength(*incomingEffect);
+				}
+			}
+		}
+	}
+
 	void AuraContainer::RefreshAura(const proto::SpellEntry& incomingSpell)
 	{
+		++m_grantCount;
+		m_procCharges = m_baseProcCharges;
+
 		// Duration extension: remaining + base_duration, capped at effectiveMax
 		const GameTime now = static_cast<GameTime>(GetAsyncTimeMs());
 		const GameTime remaining = (m_expiration > now) ? (m_expiration - now) : 0;
@@ -841,6 +929,11 @@ namespace mmo
 			return;
 		}
 
+		// The maximum health may drop for a moment while the magnitude is exchanged. Only the final
+		// maximum caps the current health. Health regenerated so far has to be in the remembered value.
+		m_owner.SettleRegeneration();
+		const uint32 health = m_owner.GetHealth();
+
 		// Un-apply at the old magnitude first: spell mods are removed by matching their value.
 		for (const auto& aura : m_auras)
 		{
@@ -859,5 +952,7 @@ namespace mmo
 				aura->HandleEffect(true);
 			}
 		}
+
+		m_owner.Set<uint32>(object_fields::Health, std::min(health, m_owner.GetMaxHealth()));
 	}
 }

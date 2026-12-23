@@ -276,7 +276,8 @@ namespace mmo
 				!readFloat(entry, "range", range) ||
 				!readFloat(entry, "innerCone", light.innerConeAngle) ||
 				!readFloat(entry, "outerCone", light.outerConeAngle) ||
-				!readFloat(entry, "fogScattering", light.fogScattering))
+				!readFloat(entry, "fogScattering", light.fogScattering) ||
+				!readFloat(entry, "flicker", light.flicker))
 			{
 				return false;
 			}

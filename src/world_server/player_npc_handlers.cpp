@@ -3,6 +3,7 @@
 #include "player.h"
 
 #include "player_manager.h"
+#include "lua_script_mgr.h"
 #include "base/utilities.h"
 #include "game/gossip.h"
 #include "game_server/objects/game_creature_s.h"
@@ -19,6 +20,11 @@
 
 namespace mmo
 {
+	LuaScriptMgr* Player::GetScriptMgr() const
+	{
+		return m_worldInstance ? m_worldInstance->GetScriptMgr() : nullptr;
+	}
+
 	void Player::OnQuestGiverHello(uint16 opCode, uint32 size, io::Reader& contentReader)
 	{
 		uint64 questGiverGuid;
@@ -27,6 +33,7 @@ namespace mmo
 			ELOG("Failed to read QuestGiverHello packet!");
 			return;
 		}
+		OnServiceUsed(questGiverGuid);
 
 		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(questGiverGuid);
 		if (!unit)
@@ -106,6 +113,7 @@ namespace mmo
 			ELOG("Failed to read AcceptQuest packet!");
 			return;
 		}
+		OnServiceUsed(questGiverGuid);
 
 		// Check if the quest exists
 		const proto::QuestEntry* quest = m_project.quests.getById(questId);
@@ -146,6 +154,11 @@ namespace mmo
 		if (questGiver && questGiver->IsUnit())
 		{
 			questGiver->AsUnit().RaiseTrigger(trigger_event::OnQuestAccept, { questId }, m_character.get());
+
+			if (LuaScriptMgr* scripts = GetScriptMgr(); scripts && questGiver->GetTypeId() == ObjectTypeId::Unit)
+			{
+				scripts->OnQuestAccept(static_cast<GameCreatureS&>(*questGiver), *m_character, questId);
+			}
 		}
 
 		// Ensure that the gossip menu is closed
@@ -198,6 +211,7 @@ namespace mmo
 			ELOG("Failed to read AcceptQuest packet!");
 			return;
 		}
+		OnServiceUsed(questGiverGuid);
 
 		const auto* quest = m_project.quests.getById(questId);
 		if (!quest)
@@ -264,6 +278,7 @@ namespace mmo
 			ELOG("Failed to read QuestGiverChooseQuestReward packet!");
 			return;
 		}
+		OnServiceUsed(questGiverGuid);
 
 		// Find quest giver
 		GameCreatureS* questGiver = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(questGiverGuid);
@@ -306,6 +321,11 @@ namespace mmo
 			// RewardQuest already cast rewardspellcast on the player. The quest giver may react too,
 			// e.g. cast a reward spell on the player itself.
 			questGiver->RaiseTrigger(trigger_event::OnQuestReward, { questId }, m_character.get());
+
+			if (LuaScriptMgr* scripts = GetScriptMgr(); scripts && questGiver->GetTypeId() == ObjectTypeId::Unit)
+			{
+				scripts->OnQuestComplete(static_cast<GameCreatureS&>(*questGiver), *m_character, questId);
+			}
 
 			// Quality of life: keep the conversation going after a turn-in instead of just closing
 			// the dialog.
@@ -426,6 +446,7 @@ namespace mmo
 			ELOG("Failed to read AcceptQuest packet!");
 			return;
 		}
+		OnServiceUsed(questGiverGuid);
 
 		const auto* quest = m_project.quests.getById(questId);
 		if (!quest)
@@ -512,6 +533,7 @@ namespace mmo
 			ELOG("Failed to read TrainerBuySpell packet!");
 			return;
 		}
+		OnServiceUsed(trainerGuid);
 
 		DLOG("Player wants to buy trainer spell " << spellId << " from trainer " << log_hex_digit(trainerGuid));
 
@@ -612,6 +634,7 @@ namespace mmo
 			ELOG("Failed to read TrainerMenu packet!");
 			return;
 		}
+		OnServiceUsed(trainerGuid);
 
 		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(trainerGuid);
 		if (!unit)
@@ -645,6 +668,7 @@ namespace mmo
 			ELOG("Failed to read ListInventory packet!");
 			return;
 		}
+		OnServiceUsed(vendorGuid);
 
 		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(vendorGuid);
 		if (!unit)
@@ -678,6 +702,7 @@ namespace mmo
 			ELOG("Failed to read BankerActivate packet!");
 			return;
 		}
+		OnServiceUsed(bankerGuid);
 
 		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(bankerGuid);
 		if (!unit)
@@ -752,6 +777,7 @@ namespace mmo
 			return false;
 		}
 
+		OnServiceUsed(m_activeBankerGuid);
 		return true;
 	}
 
@@ -763,6 +789,7 @@ namespace mmo
 			ELOG("Failed to read BuyBankBagSlot packet!");
 			return;
 		}
+		OnServiceUsed(bankerGuid);
 
 		if (bankerGuid != m_activeBankerGuid || !IsBankAccessible())
 		{
@@ -821,6 +848,7 @@ namespace mmo
 		{
 			return;
 		}
+		OnServiceUsed(vendorGuid);
 
 		// Find vendor
 		GameCreatureS* vendor = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(vendorGuid);
@@ -918,6 +946,7 @@ namespace mmo
 			ELOG("Failed to read BuyBackItem packet!");
 			return;
 		}
+		OnServiceUsed(vendorGuid);
 
 		if (!m_character->IsAlive())
 		{
@@ -1026,6 +1055,7 @@ namespace mmo
 			WLOG("Failed to read BuyItem packet!");
 			return;
 		}
+		OnServiceUsed(vendorGuid);
 
 		if (count == 0) count = 1;
 
@@ -1131,8 +1161,9 @@ namespace mmo
 			WLOG("Failed to read object guid");
 			return;
 		}
+		OnServiceUsed(objectGuid);
 
-		const GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(objectGuid);
+		GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(objectGuid);
 		if (!unit)
 		{
 			return;
@@ -1145,6 +1176,11 @@ namespace mmo
 
 		// Talking to an NPC interrupts auras flagged to break on talking (gossip interaction).
 		m_character->RemoveAurasByInterrupt(spell_aura_interrupt_flags::Talk);
+
+		if (LuaScriptMgr* scripts = GetScriptMgr())
+		{
+			scripts->OnGossipHello(*unit, *m_character);
+		}
 
 		// Lets search for npc's gossip menu entries and check conditions
 		const proto::GossipMenuEntry* gossipMenuToSend = nullptr;
@@ -1300,6 +1336,7 @@ namespace mmo
 			WLOG("Failed to read object guid");
 			return;
 		}
+		OnServiceUsed(objectGuid);
 
 		GameCreatureS* unit = m_character->GetWorldInstance()->FindByGuid<GameCreatureS>(objectGuid);
 		if (!unit)
@@ -1343,6 +1380,11 @@ namespace mmo
 						ELOG("Player tried to interact with npc with gossip action " << actionId << "  in menu " << menuId << " but condition is not met");
 						return;
 					}
+				}
+
+				if (LuaScriptMgr* scripts = GetScriptMgr())
+				{
+					scripts->OnGossipSelect(*unit, *m_character, actionId);
 				}
 
 				// Handle the gossip action
@@ -1419,22 +1461,23 @@ namespace mmo
 		}
 
 		// Only service objects like mailboxes may be used directly without a spell cast;
-		// everything else has to go through the OpenLock spell path so lock checks can't be skipped
-		if (worldObject->GetType() != GameWorldObjectType::Mailbox)
+		// everything else has to go through the OpenLock spell path so lock checks can't be skipped.
+		// Game masters in godmode are exempt: they open everything, whatever its lock.
+		ASSERT(m_character);
+		if (worldObject->GetType() != GameWorldObjectType::Mailbox && !m_character->IsGodmode())
 		{
 			WLOG("UseObject: object " << log_hex_digit(objectGuid) << " is not directly usable");
 			return;
 		}
 
-		ASSERT(m_character);
 		if (m_character->GetSquaredDistanceTo(worldObject->GetPosition(), true) >= LootDistance * LootDistance)
 		{
 			WLOG("UseObject: object " << log_hex_digit(objectGuid) << " is too far away");
 			return;
 		}
 
-		// Delegate to the world object; Use() performs IsUsable() check internally
+		// Delegate to the world object, which performs the IsUsable() check internally
 		// (checks Disabled flag, RequiresQuest flag, and active quest status)
-		worldObject->Use(*m_character);
+		worldObject->UseUnlocked(*m_character);
 	}
 }

@@ -47,6 +47,20 @@ namespace mmo
 		/// Sets whether the text field edits multiple lines with word wrap.
 		void SetMultiLine(bool value);
 
+		/// Sets how many characters (not bytes) the user can enter. Text set by SetText is not cut.
+		/// @param value The maximum number of characters, 0 for no limit.
+		void SetMaxLength(uint32 value) { m_maxLength = value; }
+
+		/// Gets how many characters the user can enter, 0 if there is no limit.
+		uint32 GetMaxLength() const { return m_maxLength; }
+
+		/// Sets the characters the user can enter. Any other typed or pasted character is dropped.
+		/// @param value The accepted characters as one UTF-8 string, empty to accept everything.
+		void SetAllowedCharacters(std::string value) { m_allowedCharacters = std::move(value); }
+
+		/// Gets the characters the user can enter, empty if everything is accepted.
+		const std::string& GetAllowedCharacters() const { return m_allowedCharacters; }
+
 		/// Sets the mask code point to use when rendering the text masked.
 		void SetMaskCodePoint(std::string::value_type value);
 
@@ -132,11 +146,16 @@ namespace mmo
 		void CutToClipboard();
 		void PasteFromClipboard();
 		void InsertTextAtCursor(const std::string& utf8Text);
+		/// Gets the part of the entered text the field takes: only allowed characters, and only as many
+		/// as still fit into the maximum length.
+		std::string FilterInput(const std::string& utf8Text);
 
 		///
 		void OnMaskedPropChanged(const Property& property);
 		void OnAcceptTabChanged(const Property& property);
 		void OnMultiLinePropChanged(const Property& property);
+		void OnMaxLengthPropChanged(const Property& property);
+		void OnAllowedCharactersPropChanged(const Property& property);
 		void OnEnabledTextColorChanged(const Property& property);
 		void OnDisabledTextColorChanged(const Property& property);
 
@@ -190,6 +209,11 @@ namespace mmo
 		ParsedText m_parsedText;
 		/// Whether the parsed text needs updating
 		mutable bool m_parsedTextDirty;
+
+		/// Maximum number of characters the user can enter, 0 for no limit.
+		uint32 m_maxLength{ 0 };
+		/// The characters the user can enter (UTF-8), empty for all.
+		std::string m_allowedCharacters;
 
 		/// Whether the text field edits multiple lines with word wrap.
 		bool m_multiLine{ false };

@@ -359,6 +359,10 @@ namespace mmo
 
 		void OnDespawn() override;
 
+		/// Raises OnDespawn right before the creature is removed from its world. Raised once at most,
+		/// even if one of the trigger's actions removes the creature as well.
+		void RaiseDespawnTrigger();
+
 		void OnCooldownsReset() override;
 
 	protected:
@@ -399,6 +403,9 @@ namespace mmo
 
 		/// Stops and clears all repeating OnTimer trigger timers.
 		void StopPeriodicTriggers();
+
+		/// Whether OnDespawn was already raised, see RaiseDespawnTrigger.
+		bool m_despawnTriggerRaised = false;
 
 		/// (Re)schedules the next firing of a periodic trigger timer based on its OnTimer interval data.
 		/// @param countdown The countdown to schedule.

@@ -65,6 +65,9 @@ namespace mmo
 		/// @copydoc IDatabase::SetCharacterOrder
 		void SetCharacterOrder(uint64 accountId, std::vector<uint64> orderedGuids) final override;
 		
+		/// @copydoc IDatabase::IsCharacterNameInUse
+		std::optional<bool> IsCharacterNameInUse(std::string characterName, uint64 accountId) final override;
+
 		/// @copydoc IDatabase::CreateCharacter
 		std::optional<CharCreateResult> CreateCharacter(std::string characterName, uint64 accountId, uint32 map, uint32 level, uint32 hp, uint32 gender, uint32 race, uint32 characterClass, const Vector3& position, const Degree& orientation, std::vector<uint32> spellIds, uint32 mana, uint32 rage, uint32 energy, std::map<uint8, ActionButton> actionButtons, const AvatarConfiguration& configuration, const std::vector<ItemData>& items) final override;
 		
@@ -227,6 +230,18 @@ namespace mmo
 
 		/// @copydoc IPetDatabase::DeleteCharacterPets
 		void DeleteCharacterPets(uint64 characterId) override;
+
+		/// @copydoc ITutorialDatabase::LoadTutorial
+		std::optional<TutorialAccountData> LoadTutorial(uint64 accountId) override;
+
+		/// @copydoc ITutorialDatabase::SetTutorialEnabled
+		void SetTutorialEnabled(uint64 accountId, bool enabled) override;
+
+		/// @copydoc ITutorialDatabase::AddTutorialLesson
+		void AddTutorialLesson(uint64 accountId, uint16 lessonId) override;
+
+		/// @copydoc ITutorialDatabase::ResetTutorial
+		void ResetTutorial(uint64 accountId) override;
 
 	private:
 		/// Logs the last database error to the default logger.

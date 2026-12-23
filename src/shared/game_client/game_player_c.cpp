@@ -1,3 +1,5 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
 #include "game_player_c.h"
 
 #include "game/glide_stats.h"
@@ -12,6 +14,7 @@
 #include "base/clock.h"
 #include "client_data/project.h"
 #include "game/emote_defs.h"
+#include "game/inventory_fields.h"
 #include "game/item.h"
 #include "game/guild_info.h"
 #include "game/spell.h"
@@ -47,10 +50,10 @@ namespace mmo
 				ELOG("Failed to read player configuration");
 			}
 
+			// Also puts on the equipment, as soon as the model is there.
 			RequestDisplayUpdate();
 
 			m_equipmentChangedHandler = RegisterMirrorHandler(object_fields::InvSlotHead, player_inventory_pack_slots::Start * 2, *this, &GamePlayerC::OnEquipmentChanged);
-			OnEquipmentChanged(GetGuid());
 
 			m_gliderChangedHandler = RegisterMirrorHandler(object_fields::VisibleGlider_0, 1, *this, &GamePlayerC::OnGliderChanged);
 			OnGliderChanged(GetGuid());
@@ -62,6 +65,17 @@ namespace mmo
 		}
 
 		m_netDriver.GetPlayerName(GetGuid(), std::static_pointer_cast<GamePlayerC>(shared_from_this()));
+	}
+
+	void GamePlayerC::TakeOver(io::Reader& reader)
+	{
+		GameUnitC::TakeOver(reader);
+
+		// The looks chosen at creation never change, so the model stays as it is.
+		if (!(reader >> m_configuration))
+		{
+			ELOG("Failed to read player configuration");
+		}
 	}
 
 	void GamePlayerC::Update(const float deltaTime)
@@ -109,14 +123,24 @@ namespace mmo
 
 	uint8 GamePlayerC::GetAttributeCost(const uint32 attribute) const
 	{
+		return GetAttributeByte(object_fields::AttributePointCost, attribute);
+	}
+
+	uint8 GamePlayerC::GetAssignedAttributePoints(const uint32 attribute) const
+	{
+		return GetAttributeByte(object_fields::AttributePointsAssigned, attribute);
+	}
+
+	uint8 GamePlayerC::GetAttributeByte(const uint32 firstField, const uint32 attribute) const
+	{
 		if (attribute >= MaxAttributes)
 		{
 			return 0;
 		}
 
-		// Four 8-bit costs per 32 bit field
-		const uint32 attributeCostPacked = Get<uint32>(object_fields::AttributePointCost + attribute / 4);
-		return (attributeCostPacked >> ((attribute % 4) * 8)) & 0xFF;
+		// Four 8-bit values per 32 bit field
+		const uint32 packed = Get<uint32>(firstField + attribute / 4);
+		return (packed >> ((attribute % 4) * 8)) & 0xFF;
 	}
 
 	void GamePlayerC::NotifyItemData(const ItemInfo& data)
@@ -142,16 +166,22 @@ namespace mmo
 			return;
 		}
 
+		// Check the equipped entry, since the shirt's item data can arrive before the armor's.
+		const uint32 chestEntry = Get<uint32>(GetVisibleItemField(player_equipment_slots::Chest));
+		const auto displaysItem = [this, chestEntry, itemId = static_cast<uint32>(data.id)](uint8 slot)
+		{
+			return ShouldShowEquipmentSlot(slot, chestEntry != 0) && Get<uint32>(GetVisibleItemField(slot)) == itemId;
+		};
+
 		// Guard against stale async callbacks: if this item is no longer in any visible
 		// equipment slot, a previous OnEquipmentChanged cycle already replaced the slot
 		// contents. Applying its display effects now would corrupt the current entity state
 		// (e.g. hiding hair sub-entities that were restored by a later Apply call).
 		{
-			static constexpr size_t kVisFields = object_fields::VisibleItem2_CREATOR - object_fields::VisibleItem1_CREATOR;
 			bool isEquipped = false;
-			for (uint16 i = 0; i < player_equipment_slots::Count_; ++i)
+			for (uint8 i = 0; i < player_equipment_slots::Count_; ++i)
 			{
-				if (Get<uint32>(object_fields::VisibleItem1_0 + i * kVisFields) == static_cast<uint32>(data.id))
+				if (displaysItem(i))
 				{
 					// Remember the resolved display id per slot so UI model frames can mirror the
 					// character's appearance without going through the item cache themselves.
@@ -169,9 +199,7 @@ namespace mmo
 		// weapon subclass. Non-weapon subclasses simply have no attack animation, which makes
 		// the unit fall back to the unarmed attack.
 		{
-			static constexpr size_t kVisFields = object_fields::VisibleItem2_CREATOR - object_fields::VisibleItem1_CREATOR;
-			const uint32 mainHandEntry = Get<uint32>(object_fields::VisibleItem1_0 + player_equipment_slots::Mainhand * kVisFields);
-			if (mainHandEntry == static_cast<uint32>(data.id))
+			if (displaysItem(player_equipment_slots::Mainhand))
 			{
 				std::vector<String> attackAnimations;
 				String readyAnimation;
@@ -195,8 +223,7 @@ namespace mmo
 
 			// If this item occupies the off-hand slot, derive the dedicated off-hand auto attack
 			// animations from its weapon subclass (used for dual-wield off-hand swings).
-			const uint32 offHandEntry = Get<uint32>(object_fields::VisibleItem1_0 + player_equipment_slots::Offhand * kVisFields);
-			if (offHandEntry == static_cast<uint32>(data.id))
+			if (displaysItem(player_equipment_slots::Offhand))
 			{
 				std::vector<String> offhandAttackAnimations;
 				if (const auto* subclass = m_project.itemSubclasses.getById(data.itemSubclass))
@@ -208,7 +235,6 @@ namespace mmo
 			}
 
 			// The chest slot decides what the wearer sounds like when struck.
-			const uint32 chestEntry = Get<uint32>(object_fields::VisibleItem1_0 + player_equipment_slots::Chest * kVisFields);
 			if (chestEntry == static_cast<uint32>(data.id))
 			{
 				m_chestSubclass = data.itemSubclass;
@@ -222,10 +248,9 @@ namespace mmo
 		}
 
 		// The same weapon can be worn in both hands, so apply the display once per slot it occupies.
-		static constexpr uint16 visibleItemFields = object_fields::VisibleItem2_CREATOR - object_fields::VisibleItem1_CREATOR;
-		for (uint16 i = 0; i < player_equipment_slots::Count_; ++i)
+		for (uint8 i = 0; i < player_equipment_slots::Count_; ++i)
 		{
-			if (Get<uint32>(object_fields::VisibleItem1_0 + i * visibleItemFields) == static_cast<uint32>(data.id))
+			if (displaysItem(i))
 			{
 				ApplyItemDisplay(m_scene, *m_entity, Get<uint32>(object_fields::DisplayId), data.displayId, *displayData, IsWeaponDrawn(), GetItemHandForSlot(i), m_itemAttachments);
 			}
@@ -296,16 +321,21 @@ namespace mmo
 
 	void GamePlayerC::OnDisplayIdChanged()
 	{
+		// Worn items hang off the bones of the previous model, which do not survive a mesh change.
+		ClearAllAttachments();
+
 		GameUnitC::OnDisplayIdChanged();
 
 		// We need to ensure our footstep handlers are registered for the new model
 		RegisterFootstepHandlers();
+
+		// The new model starts undressed.
+		OnEquipmentChanged(GetGuid());
 	}
 
 	void GamePlayerC::OnDeferredDisplayApplied()
 	{
-		// Equipment and collider were set up against no model while it was read; redo both on it.
-		OnEquipmentChanged(GetGuid());
+		// The collider was set up against no model while it was read.
 		UpdateCollider();
 	}
 

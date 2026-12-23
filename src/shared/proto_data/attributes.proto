@@ -22,6 +22,13 @@ message AttributeEntry {
 	// Empty means no line is printed for this attribute.
 	optional string levelUpText = 4;
 
+	// Assigned points needed to reach stage 1, 2 and 3, ascending. Only points the player assigned
+	// count, never growth, items or buffs. Without thresholds the attribute has no stages.
+	repeated uint32 stageThresholds = 5;
+
+	// Spell every class has from stage 1 on. It stays active beside the class spells of stage 2 and 3.
+	optional uint32 stageSpell = 6;
+
 	repeated LocalizedString name_loc = 200;
 	repeated LocalizedString description_loc = 201;
 	repeated LocalizedString levelUpText_loc = 202;

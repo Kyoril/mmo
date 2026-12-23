@@ -4,10 +4,14 @@
 
 #include "database.h"
 #include "motd_manager.h"
+#include "shard_service.h"
 #include "shutdown_manager.h"
 #include "time_of_day_manager.h"
 #include "web_service.h"
+#include "world.h"
 #include "world_manager.h"
+#include "player.h"
+#include "player_manager.h"
 #include "game/subsystem.h"
 #include "game/shutdown_countdown.h"
 #include "base/clock.h"
@@ -102,6 +106,36 @@ namespace mmo
 		RegisterRoute(Type::Post, "/time-of-day", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
 		{
 			handleSetTimeOfDay(req, response);
+		});
+
+		RegisterRoute(Type::Get, "/shards", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			handleGetShards(req, response);
+		});
+
+		RegisterRoute(Type::Post, "/shards/drain", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			handleDrainShard(req, response);
+		});
+
+		RegisterRoute(Type::Get, "/nodes", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			handleGetNodes(req, response);
+		});
+
+		RegisterRoute(Type::Post, "/nodes/retire/cancel", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			handleCancelRetiring(req, response);
+		});
+
+		RegisterRoute(Type::Post, "/nodes/retire", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			handleRetireNode(req, response);
+		});
+
+		RegisterRoute(Type::Post, "/shards/close", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			handleCloseShard(req, response);
 		});
 	}
 
@@ -465,5 +499,235 @@ namespace mmo
 		jsonResponse["subsystem"] = nameIt->second;
 		jsonResponse["enabled"] = enabled;
 		SendJsonResponse(response, jsonResponse);
+	}
+
+	void WebClient::handleGetShards(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		json jsonResponse;
+		jsonResponse["shards"] = json::array();
+		jsonResponse["queues"] = json::array();
+
+		if (const ShardService* shards = m_service.GetShardService())
+		{
+			for (const ShardInfo& shard : shards->GetDirectory().List())
+			{
+				json entry;
+				entry["id"] = shard.id.to_string();
+				entry["map"] = shard.mapId;
+				entry["node"] = shard.node;
+				entry["state"] = GetShardStateName(shard.state);
+				entry["players"] = shard.players;
+				if (const std::optional<GameTime> remaining = shards->GetShardClosingTime(shard.id))
+				{
+					entry["closesIn"] = *remaining / constants::OneSecond;
+				}
+				WorldManager* worlds = m_service.GetWorldManager();
+				const std::shared_ptr<World> node = worlds ? worlds->GetWorldById(shard.node) : nullptr;
+				entry["direct"] = node && node->IsDirect();
+				entry["languages"] = json::object();
+				for (const auto& [locale, players] : shard.languages)
+				{
+					entry["languages"][LocaleCode(locale)] = players;
+				}
+				jsonResponse["shards"].push_back(std::move(entry));
+			}
+
+			for (const auto& [mapId, length] : shards->GetQueues())
+			{
+				jsonResponse["queues"].push_back({ { "map", mapId }, { "length", length } });
+			}
+		}
+
+		SendJsonResponse(response, jsonResponse);
+	}
+
+	void WebClient::handleDrainShard(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		const auto& arguments = request.getPostFormArguments();
+		const auto idIt = arguments.find("id");
+		const auto id = idIt != arguments.end() ? InstanceId::from_string(idIt->second) : std::nullopt;
+
+		json jsonResponse;
+		ShardService* shards = m_service.GetShardService();
+		if (!shards || !id || !shards->Drain(*id))
+		{
+			response.setStatus(net::http::OutgoingAnswer::NotFound);
+			jsonResponse["status"] = "UNKNOWN_SHARD";
+			jsonResponse["message"] = "There is no such shard";
+			SendJsonResponse(response, jsonResponse);
+			return;
+		}
+
+		jsonResponse["status"] = "SUCCESS";
+		SendJsonResponse(response, jsonResponse);
+	}
+
+	void WebClient::handleCloseShard(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		json jsonResponse;
+		ShardService* shards = m_service.GetShardService();
+		if (!shards)
+		{
+			response.setStatus(net::http::OutgoingAnswer::NotFound);
+			SendJsonResponse(response, jsonResponse);
+			return;
+		}
+
+		const auto& arguments = request.getPostFormArguments();
+		const auto idIt = arguments.find("id");
+		const auto id = idIt != arguments.end() ? InstanceId::from_string(idIt->second) : std::nullopt;
+
+		const std::optional<GameTime> countdown = ReadCountdown(request, response, *shards);
+		if (!countdown)
+		{
+			return;
+		}
+
+		const std::optional<ClosingRefusal> refusal = shards->CloseShard(id.value_or(InstanceId{}), *countdown);
+		if (refusal)
+		{
+			const bool isUnknown = refusal->reason == ClosingRefusal::Reason::UnknownShard;
+			response.setStatus(isUnknown ? net::http::OutgoingAnswer::NotFound : net::http::OutgoingAnswer::Conflict);
+			jsonResponse["status"] = isUnknown ? "UNKNOWN_SHARD" : "NOT_POSSIBLE";
+			jsonResponse["message"] = DescribeRefusal(*refusal);
+			SendJsonResponse(response, jsonResponse);
+			return;
+		}
+
+		jsonResponse["status"] = "SUCCESS";
+		jsonResponse["closesIn"] = *countdown / constants::OneSecond;
+		SendJsonResponse(response, jsonResponse);
+	}
+
+	void WebClient::handleGetNodes(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		json jsonResponse;
+		jsonResponse["nodes"] = json::array();
+
+		const ShardService* shards = m_service.GetShardService();
+		WorldManager* worlds = m_service.GetWorldManager();
+		if (shards && worlds)
+		{
+			for (const NodeInfo& node : shards->GetDirectory().ListNodes())
+			{
+				const std::shared_ptr<World> world = worlds->GetWorldById(node.id);
+				json entry;
+				entry["id"] = node.id;
+				entry["name"] = world ? world->GetWorldName() : "";
+				entry["state"] = node.isRetiring ? "retiring" : "active";
+				entry["players"] = node.players;
+				entry["capacity"] = node.playerCapacity;
+				entry["shards"] = node.shards;
+				entry["dungeons"] = node.instances > node.shards ? node.instances - node.shards : 0;
+				entry["dungeonPlayers"] = json::array();
+				for (const uint64 characterGuid : node.dungeonPlayers)
+				{
+					if (const Player* player = m_service.GetPlayerManager().GetPlayerByCharacterGuid(characterGuid))
+					{
+						entry["dungeonPlayers"].push_back(player->GetCharacterName());
+					}
+				}
+				jsonResponse["nodes"].push_back(std::move(entry));
+			}
+		}
+
+		SendJsonResponse(response, jsonResponse);
+	}
+
+	void WebClient::handleRetireNode(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		json jsonResponse;
+		ShardService* shards = m_service.GetShardService();
+		if (!shards)
+		{
+			response.setStatus(net::http::OutgoingAnswer::NotFound);
+			SendJsonResponse(response, jsonResponse);
+			return;
+		}
+
+		const std::optional<GameTime> countdown = ReadCountdown(request, response, *shards);
+		if (!countdown)
+		{
+			return;
+		}
+
+		const auto result = shards->RetireNode(FindNodeByName(request), *countdown);
+		if (const auto* refusal = std::get_if<RetireRefusal>(&result))
+		{
+			const bool isUnknown = refusal->reason == RetireRefusal::Reason::UnknownNode;
+			response.setStatus(isUnknown ? net::http::OutgoingAnswer::NotFound : net::http::OutgoingAnswer::Conflict);
+			jsonResponse["status"] = isUnknown ? "UNKNOWN_NODE" : "NOT_POSSIBLE";
+			jsonResponse["message"] = DescribeRefusal(*refusal);
+			SendJsonResponse(response, jsonResponse);
+			return;
+		}
+
+		const RetirePlan& plan = std::get<RetirePlan>(result);
+		jsonResponse["status"] = "SUCCESS";
+		jsonResponse["players"] = plan.players;
+		jsonResponse["newShards"] = plan.newShards;
+		jsonResponse["countdown"] = *countdown / constants::OneSecond;
+		SendJsonResponse(response, jsonResponse);
+	}
+
+	void WebClient::handleCancelRetiring(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		json jsonResponse;
+		ShardService* shards = m_service.GetShardService();
+		if (!shards || !shards->CancelRetiring(FindNodeByName(request)))
+		{
+			response.setStatus(net::http::OutgoingAnswer::NotFound);
+			jsonResponse["status"] = "NOT_RETIRING";
+			jsonResponse["message"] = "No such node is retiring, or it is shutting down already";
+			SendJsonResponse(response, jsonResponse);
+			return;
+		}
+
+		jsonResponse["status"] = "SUCCESS";
+		SendJsonResponse(response, jsonResponse);
+	}
+
+	NodeId WebClient::FindNodeByName(const net::http::IncomingRequest& request) const
+	{
+		const auto& arguments = request.getPostFormArguments();
+		const auto name = arguments.find("name");
+		const ShardService* shards = m_service.GetShardService();
+		WorldManager* worlds = m_service.GetWorldManager();
+		if (name == arguments.end() || !shards || !worlds)
+		{
+			return 0;
+		}
+
+		for (const NodeInfo& node : shards->GetDirectory().ListNodes())
+		{
+			if (const std::shared_ptr<World> world = worlds->GetWorldById(node.id); world && world->GetWorldName() == name->second)
+			{
+				return node.id;
+			}
+		}
+		return 0;
+	}
+
+	std::optional<GameTime> WebClient::ReadCountdown(const net::http::IncomingRequest& request, web::WebResponse& response, const ShardService& shards) const
+	{
+		const auto& arguments = request.getPostFormArguments();
+		const auto it = arguments.find("countdown");
+		if (it == arguments.end())
+		{
+			return shards.GetLimits().closeCountdown;
+		}
+
+		uint32 seconds = 0;
+		const auto [end, error] = std::from_chars(it->second.data(), it->second.data() + it->second.size(), seconds);
+		if (error != std::errc() || end != it->second.data() + it->second.size())
+		{
+			response.setStatus(net::http::OutgoingAnswer::BadRequest);
+			json jsonResponse;
+			jsonResponse["status"] = "INVALID_COUNTDOWN";
+			jsonResponse["message"] = "The countdown is a number of seconds";
+			SendJsonResponse(response, jsonResponse);
+			return std::nullopt;
+		}
+		return constants::OneSecond * seconds;
 	}
 }

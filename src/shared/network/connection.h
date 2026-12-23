@@ -284,6 +284,16 @@ namespace mmo
 			return std::make_shared<Connection<P, MySocket> >(std::unique_ptr<MySocket>(new MySocket(service)), listener);
 		}
 
+	protected:
+
+		/// Forgets everything that was queued or half sent on a previous link of this object.
+		/// Only for a socket that just connected again, when no write is in flight.
+		void DiscardUnsentData()
+		{
+			m_sending.clear();
+			m_sendBuffer.clear();
+		}
+
 	private:
 
 		typedef std::array<char, 4096> ReceiveBuffer;

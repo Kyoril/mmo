@@ -3,8 +3,8 @@
 Status: **spells ready for manual testing** (2026-10-08, `feature/hollow-choir-bosses`).
 
 The first roster (Sevrin Wax, Ossuar, Choirmistress Vell) is retired: their spawns are gone from
-map 1 and their triggers 29-50 are deleted. The unit rows 81-85 remain because quests 58-61 still
-name them as kill objectives; re-pointing those quests is open work (see the end).
+map 1 and their triggers 29-50 are deleted. The unit rows 81-85 remain, but nothing refers to them any
+more: the quest line at Edwin Ashcombe names Oswin, Mereth and Veyr (`docs/world/bible.md`, section 3.9).
 
 Order of work, as agreed with the user:
 
@@ -25,6 +25,8 @@ Target players are level 10-13, in a five-person group.
 | 89 | Risen Novice | Oswin's add | 11 | 504 | 13 every 2.0 s | none |
 | 90 | Mourning Chorister | Mereth's add | 12 | 179 | 10 every 2.4 s | none |
 | 91 | Hollow Chorister | Veyr's add | 12 | 266 | 12 every 2.4 s | none |
+| 225 | Prior Wystan | Keeper of the Fourth Book | 14 | 8012 | 74 every 3.0 s | 67 |
+| 226 | Inkbound Scribe | Wystan's add | 12 | 504 | does not fight | none |
 
 All are faction template 4 (hostile undead) and use the stat-based unit classes. On this system one
 knob, `eliteStatMultiplier`, scales health and melee damage together, so the bosses swing slowly:
@@ -32,10 +34,13 @@ health carries the fight length and tank damage stays healable. These are first-
 The fight lengths in the brief (90-120 s, 120-150 s, 150-180 s) assume a group dealing about
 50-60 damage per second; tune health once a real group has played them.
 
-Authoring: `tools/hollow_choir/author_bosses.py` (idempotent).
+Authoring: spells, looks, triggers and rooms come from `author_spells.py`, `author_visuals.py`, `author_triggers.py`
+and `author_interior.py` in `tools/hollow_choir/`; all four can be run again at any time. Do **not** run
+`author_bosses.py` again: it wrote units 86-95 once, and they have been changed in the editor data since. Units 225
+and 226, their loot and the quests were written directly into the editor data as well.
 
-Each of the three loot tables drops exactly one blue per kill, never two and never none — see
-[loot_design.md](loot_design.md). Table 28 additionally holds the dungeon's epic.
+Each of the four loot tables drops exactly one blue per kill, never two and never none — see
+[loot_design.md](loot_design.md). Tables 28 and 67 additionally hold an epic each.
 
 ## Spells
 
@@ -56,6 +61,11 @@ Each of the three loot tables drops exactly one blue per kill, never two and nev
 | 263 | Veyr | Dirge of the Grave — pulse | shadow damage to the whole group, once per second |
 | 264 | Veyr | The Choir Rises (Der Chor erhebt sich) | 2 s cast, two Hollow Choristers |
 | 265 | Veyr | Choral Resonance | +12 % damage for 6 s; each living chorister keeps its own copy on Veyr refreshed |
+| 276 | Wystan | Written Name (Geschriebener Name) | writes a ring under a player (radius 3.5); the ink bursts after 2 s and stays for 12 s |
+| 277 | Wystan | Written Name — pulse | shadow damage every 2 s while standing in the ink |
+| 278 | Wystan | Reading Aloud (Vorlesen) | 3 s interruptible cast, shadow damage to the whole group |
+| 279 | Scribe | Copying (Abschrift) | endless stun that holds the scribe at its desk; also its look |
+| 280 | Wystan | Last Stroke (Letzter Strich) | roots him at the lectern for the first 5.5 s, until the door is shut |
 
 The encounter rules from the brief that are *not* spells — health thresholds, cast timers,
 "Dissonance comes more often below 30 %", removing Mourning Chorus when the choristers die — are
@@ -75,6 +85,7 @@ Each boss has its own palette, so a player can tell from a glance whose mechanic
 | Brother Oswin | warm candle amber and gold, grey incense smoke, bone dust | censer, candle flames, wax, the vigil |
 | Sister Mereth | spectral pale teal and cyan, mourning silver | wails, tears, sound rings, ghostly veils, hush |
 | Cantor Veyr | discordant magenta and violet, with a sickly gold accent | jittering sound rings, notes, choir columns |
+| Prior Wystan | ink black and blue, with pale parchment | handwriting, ink drops, loose pages |
 
 Ground telegraphs are built from a bright rim (the ring sprite) plus a low, dense fill, and they
 build up over their warning time. They have to tell the player where the edge is, not just
@@ -241,23 +252,70 @@ during a run. G (passage to the cloister) and L (gallery) wait for the geometry.
 **Trash.** Gravewarden (92, Warden's Cleave 266), Mourning Cantor (93, Mournful Dirge 267),
 Candlebearer (94, leaves Spilled Wax 268 where it dies), Restless Novice (95).
 
+**Clothes.** Models 36 and 37 are the undead body without clothes; no creature uses them directly.
+Every undead unit has a model row of its own, a copy of 36 (male) or 37 (female) with the outfit in
+`item_displays`, put on in list order. Item displays 425-442 are existing garments in another cloth
+of the stock, so there is no new art. The same rows dress the undead of the abbey ruin and the
+Barrowfront. `tools/tests/test_hollow_choir_clothing.py` keeps them dressed and tells them apart.
+
+| Unit | Model | Look |
+|---|---|---|
+| 58 Risen Laborer | 107 (108 woman, unused while `random_gender` is off) | leather jerkin, patched trousers, stone hammer |
+| 82 Wax-Sealed Husk | 109 | wax-coloured wrappings, closed pointed hood |
+| 83 Choirbound Acolyte | 110 | violet habit |
+| 89 Risen Novice | 111 | blue tunic, grey trousers, boots |
+| 90 Mourning Chorister | 112 | grey mourning habit, veil |
+| 91 Hollow Chorister | 113 | white surplice over Veyr's violet skirt |
+| 92 Gravewarden | 114 | grave-grey mail over a brown habit, mace, shield |
+| 93 Mourning Cantor | 115 | teal habit over Mereth's skirt, bracers, cape, veil |
+| 94 Candlebearer | 116 | white surplice over Oswin's skirt, his candles on the shoulders |
+| 95 Restless Novice | 117 | plain brown habit, hood |
+| 223 Abbey Sentinel | 118 | blue-grey watch mail, violet tabard and cape, halberd |
+| 224 Ashen Chorister | 119 | ash-striped habit, hood, veil, staff |
+
 ## Encounters
 
-`tools/hollow_choir/author_triggers.py`, triggers 53-76.
+`tools/hollow_choir/author_triggers.py`, triggers 53-76 and 228-255.
 
 | Boss | AI (creature spells, at the victim) | Triggers |
 |---|---|---|
 | Oswin | Grave Strike every ~10 s | Guttering Candle under a random player every 14-16 s; Last Vigil at 50 %; death opens G1 |
 | Mereth | Lament every 18 s | Silent Place under a random non-tank every 15-19 s; Mourning Voices + Mourning Chorus at 65 % and 30 %; the chorus drops with the last chorister; death opens G2 |
 | Veyr | Dirge of the Grave every 25 s | Dissonance under a random player every 12 s (8 s below 30 %); The Choir Rises at 60 % and 30 %; each Hollow Chorister keeps its own Choral Resonance on him |
+| Wystan | Reading Aloud every 18-22 s | Written Name under a random player every 13-15 s, every 6.5-7.5 s while a scribe lives; two scribes at 65 % and at 30 %; one ability of the page's author every 18-22 s; he stays at the lectern until the door shuts 5 s into the fight; it opens on death or reset |
 
 Timed ground spells go out through the `ApplyAura` action, which casts as a proc: a normal
 trigger cast is refused while the boss is still casting or channeling, and the timer would simply
 be lost. Phase changes cancel the boss's current cast before they cast. Adds despawn when their
-boss resets or dies (instance variables 2001-2003). Summoned creatures never reward their killers.
+boss resets or dies (instance variables 2001-2004). Summoned creatures never reward their killers.
 
 Covered by the E2E scenarios `hollow_choir_oswin_encounter.lua`, `hollow_choir_boss_abilities.lua` (every recurring ability goes off and its zone hits) and
 `hollow_choir_mereth_veyr_encounter.lua`.
+
+## The scriptorium and Prior Wystan
+
+The optional part of the dungeon: the scriptorium south of the entrance hall behind a locked door, and in it
+the Prior who keeps the fourth book. Spec: `docs/superpowers/specs/2026-12-22-hollow-choir-quests-and-grounds-design.md`.
+
+| Thing | Ids | What it does |
+|---|---|---|
+| Door and lock | objects 57, 58; triggers 232-234, 256, 257 | The lock opens when the user has turned in quest 130 **and** Veyr is dead in this instance. One key serves the whole group, and the door stays open. Otherwise the lock says why not, and once open it says that. |
+| The page | instance variable 2014; triggers 228-231 | Rolled when the instance is created: 1 Oswin, 2 Mereth, 3 Veyr. |
+| The Fourth Book | object 59; triggers 235-238 | Using it names the page in a line, and three seconds later Wystan stands at the lectern. It works once per instance (variable 2016). A failed group finds him waiting there. |
+| Key ring | item 281 | A keepsake. The lock asks for the quest, so nobody is locked out by losing or deleting it. |
+
+The page decides one more ability, so the fight differs from run to run: Guttering Candle (253) from Oswin,
+Silent Place (258) from Mereth or Dissonance (260) from Veyr.
+
+**The way to the key** (quests 128-132, all from level 10): a key in three pieces from the three bosses (128),
+then ten Grave Wax from the abbey's dead and five Barrow Iron from the barrows, to Magister Calloran in Haven
+(129). He sends the key to the Old Stone Ring, where it is struck against the middle stone (130, object 56).
+Edwin hands back the key ring and asks for Wystan (131), later once a day (132). Wax and iron (loot tables 68
+and 69) only drop for a character with 129 (condition 51).
+
+Covered by `fourth_book_quests.lua` (the quests), `hollow_choir_wystan.lua` (lock, book, fight, loot) and
+`hollow_choir_one_key.lua` (one key, two players). The three load the way to the key from
+`e2e/shared/fourth_book.lua`. The data is held by `tools/tests/test_hollow_choir_scriptorium.py`.
 
 ## Treasure chests
 
@@ -282,7 +340,9 @@ map's instance triggers. Loot: see [loot_design.md](loot_design.md).
   the galleries.
 - **Cramped rooms:** the apse is small for a 20-unit player aggro radius; anything in it pulls
   Veyr.
-- **Gate art:** G1 and the G2 corridor seal are Door_01 doors (object 14). The stair seals
+- **Gate art:** G1 uses the animated bronze nave gate (object 51, display 24). The recipe in
+  `tools/hollow_choir/author_nave_gate.py` retains the Door_01 skeleton and collision mesh.
+  The G2 corridor seal still uses Door_01 (object 14). The stair seals
   G2_North/South and the arch seals beside the stair (G2_NorthArch/SouthArch, which players
   otherwise reach by hopping the stair railing) are magic barriers (object 15, display 9:
   `Models/Dungeon/MagicBarrier_01.hmsh`, a single-sided 6 x 7 plane with the two-sided
@@ -292,8 +352,5 @@ map's instance triggers. Loot: see [loot_design.md](loot_design.md).
   and is hidden once gone (`GameWorldObjectC::ApplyDoorDissolve`); colours, opacity and pulse
   are material parameters, so variants belong in an .hmi. The sketch wants the singing to stop
   audibly and the altar light to change when G2 opens; neither has a hook yet.
-- Re-point quests 58-61 (kill objectives on 81, 84, 85) at the new bosses.
 - Mourning Cantors log "validation failed" for Dirge of the Hollow Choir (242) when a pillar
   blocks their line of sight; the creature AI does not check line of sight before choosing a spell.
-- Update `docs/world/bible.md` section 3.9 and the named-characters table once the user confirms
-  the new roster's lore.

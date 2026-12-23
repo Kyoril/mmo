@@ -118,20 +118,24 @@ namespace
 			{
 				const auto item = At(slot);
 				const uint64 guid = item ? item->GetGuid() : 0;
-				CAPTURE(slot.GetAbsolute());
 
-				// What the client is told must match what the server has.
+				// What the client is told must match what the server has. A slot outside of any bag holds nothing.
+				uint64 shownGuid = 0;
 				if (slot.GetBag() == Main)
 				{
-					REQUIRE(player->Get<uint64>(GetInventorySlotField(slot.GetSlot())) == guid);
+					shownGuid = player->Get<uint64>(GetInventorySlotField(slot.GetSlot()));
 				}
 				else if (const auto bag = inventory->GetBagAtSlot(Slot(Main, slot.GetBag()).GetAbsolute()); bag && slot.GetSlot() < bag->GetSlotCount())
 				{
-					REQUIRE(bag->Get<uint64>(object_fields::Slot_1 + slot.GetSlot() * 2) == guid);
+					shownGuid = bag->Get<uint64>(object_fields::Slot_1 + slot.GetSlot() * 2);
 				}
-				else
+
+				// The random tests get here millions of times. In Debug the macros of Catch took most of their minutes,
+				// so they only run for a slot that is wrong or holds an item.
+				if (shownGuid != guid)
 				{
-					REQUIRE_FALSE(item);
+					CAPTURE(slot.GetAbsolute());
+					REQUIRE(shownGuid == guid);
 				}
 
 				if (!item)
@@ -139,6 +143,7 @@ namespace
 					continue;
 				}
 
+				CAPTURE(slot.GetAbsolute());
 				REQUIRE(guids.insert(guid).second);
 				REQUIRE(item->GetStackCount() >= 1);
 				REQUIRE(item->GetStackCount() <= item->GetEntry().maxstack());
@@ -413,52 +418,86 @@ TEST_CASE("Split and sorted items survive saving and loading", "[inventory_sort]
 	CHECK(f.CountAndVerify() == expected);
 }
 
-TEST_CASE("Random inventory requests never create or lose items", "[inventory_sort][inventory_split]")
+namespace
 {
-	const uint32 seed = GENERATE(1u, 2u, 3u, 4u, 5u, 6u);
-	CAPTURE(seed);
-
-	SortSplitFixture f;
-	f.player->Set<uint32>(object_fields::BankBagSlotCount, 3);
-	f.Give(ClothId, 47);
-	f.Give(PotionId, 13);
-	f.Give(SwordId, 2);
-	f.Give(TwoHanderId, 1);
-	f.Give(BagId, 3);
-	f.Give(QuiverId, 1);
-	const auto expected = f.CountAndVerify();
-
-	std::mt19937 random(seed);
-	const auto roll = [&random](const uint32 count) { return static_cast<uint32>(random() % count); };
-
-	const auto randomSlot = [&]() -> InventorySlot
+	/// Fires random sort, split and swap requests at an inventory and checks after each that no item was created or lost.
+	void CheckRandomInventoryRequests(const uint32 seed)
 	{
-		switch (roll(8))
+		CAPTURE(seed);
+
+		SortSplitFixture f;
+		f.player->Set<uint32>(object_fields::BankBagSlotCount, 3);
+		f.Give(ClothId, 47);
+		f.Give(PotionId, 13);
+		f.Give(SwordId, 2);
+		f.Give(TwoHanderId, 1);
+		f.Give(BagId, 3);
+		f.Give(QuiverId, 1);
+		const auto expected = f.CountAndVerify();
+
+		std::mt19937 random(seed);
+		const auto roll = [&random](const uint32 count) { return static_cast<uint32>(random() % count); };
+
+		const auto randomSlot = [&]() -> InventorySlot
 		{
-		case 0: return Slot(static_cast<uint8>(FirstBagBar + roll(4)), static_cast<uint8>(roll(8)));
-		case 1: return Slot(static_cast<uint8>(player_bank_bag_slots::Start + roll(3)), static_cast<uint8>(roll(8)));
-		case 2: return Slot(Main, static_cast<uint8>(roll(90)));
-		case 3: return Slot(static_cast<uint8>(roll(256)), static_cast<uint8>(roll(256)));
-		case 4: return Slot(Main, static_cast<uint8>(FirstBagBar + roll(4)));
-		default: return Slot(Main, static_cast<uint8>(Pack + roll(16)));
+			switch (roll(8))
+			{
+			case 0: return Slot(static_cast<uint8>(FirstBagBar + roll(4)), static_cast<uint8>(roll(8)));
+			case 1: return Slot(static_cast<uint8>(player_bank_bag_slots::Start + roll(3)), static_cast<uint8>(roll(8)));
+			case 2: return Slot(Main, static_cast<uint8>(roll(90)));
+			case 3: return Slot(static_cast<uint8>(roll(256)), static_cast<uint8>(roll(256)));
+			case 4: return Slot(Main, static_cast<uint8>(FirstBagBar + roll(4)));
+			default: return Slot(Main, static_cast<uint8>(Pack + roll(16)));
+			}
+		};
+
+		uint32 succeeded = 0;
+		for (uint32 step = 0; step < 2500; ++step)
+		{
+			CAPTURE(step);
+			const InventorySlot from = randomSlot();
+			const InventorySlot to = randomSlot();
+			const uint32 action = roll(20);
+			CAPTURE(from.GetAbsolute(), to.GetAbsolute(), action);
+			const auto result = action == 0 ? f.Sort() : (action < 9 ? f.Split(from, to, static_cast<uint16>(roll(12))) : f.Swap(from, to));
+			succeeded += result.IsSuccess() ? 1 : 0;
+
+			// CountAndVerify adds entries with a count of 0, which there are none of here.
+			REQUIRE(f.CountAndVerify() == expected);
 		}
-	};
 
-	uint32 succeeded = 0;
-	for (uint32 step = 0; step < 2500; ++step)
-	{
-		CAPTURE(step);
-		const InventorySlot from = randomSlot();
-		const InventorySlot to = randomSlot();
-		const uint32 action = roll(20);
-		CAPTURE(from.GetAbsolute(), to.GetAbsolute(), action);
-		const auto result = action == 0 ? f.Sort() : (action < 9 ? f.Split(from, to, static_cast<uint16>(roll(12))) : f.Swap(from, to));
-		succeeded += result.IsSuccess() ? 1 : 0;
-
-		// CountAndVerify adds entries with a count of 0, which there are none of here.
-		REQUIRE(f.CountAndVerify() == expected);
+		// Guards against a test that only ever gets refused.
+		CHECK(succeeded > 100);
 	}
+}
 
-	// Guards against a test that only ever gets refused.
-	CHECK(succeeded > 100);
+// One test case per seed, so the seeds can run in parallel processes: together they take minutes in Debug.
+TEST_CASE("Random inventory requests never create or lose items (seed 1)", "[inventory_sort][inventory_split]")
+{
+	CheckRandomInventoryRequests(1);
+}
+
+TEST_CASE("Random inventory requests never create or lose items (seed 2)", "[inventory_sort][inventory_split]")
+{
+	CheckRandomInventoryRequests(2);
+}
+
+TEST_CASE("Random inventory requests never create or lose items (seed 3)", "[inventory_sort][inventory_split]")
+{
+	CheckRandomInventoryRequests(3);
+}
+
+TEST_CASE("Random inventory requests never create or lose items (seed 4)", "[inventory_sort][inventory_split]")
+{
+	CheckRandomInventoryRequests(4);
+}
+
+TEST_CASE("Random inventory requests never create or lose items (seed 5)", "[inventory_sort][inventory_split]")
+{
+	CheckRandomInventoryRequests(5);
+}
+
+TEST_CASE("Random inventory requests never create or lose items (seed 6)", "[inventory_sort][inventory_split]")
+{
+	CheckRandomInventoryRequests(6);
 }

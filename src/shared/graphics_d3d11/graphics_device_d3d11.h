@@ -87,6 +87,9 @@ namespace mmo
 
 		void SetBlendMode(BlendMode blendMode) override;
 
+		/// @copydoc GraphicsDevice::SetObjectOpacity
+		void SetObjectOpacity(float opacity) override;
+
 		void CaptureState() override;
 
 		void RestoreState() override;
@@ -311,6 +314,10 @@ namespace mmo
 		ComPtr<ID3D11BlendState> m_opaqueBlendState;
 		/// Blend state with alpha blending enabled.
 		ComPtr<ID3D11BlendState> m_alphaBlendState;
+		/// Mixes opaque geometry with the render target by a constant factor.
+		ComPtr<ID3D11BlendState> m_fadeBlendState;
+		/// The factor for m_fadeBlendState, see SetObjectOpacity.
+		float m_objectOpacity { 1.0f };
 		/// Rasterizer states.
 		std::map<size_t, ComPtr<ID3D11RasterizerState>> m_rasterizerStates;
 		/// Sampler states.

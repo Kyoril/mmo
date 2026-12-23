@@ -66,7 +66,7 @@ namespace mmo
 		}
 	}
 
-	SingleCastState::SingleCastState(SpellCast& cast, const proto::SpellEntry& spell, const SpellTargetMap& target, const GameTime castTime, const bool isProc, uint64 itemGuid)
+	SingleCastState::SingleCastState(SpellCast& cast, const proto::SpellEntry& spell, const SpellTargetMap& target, const GameTime castTime, const bool isProc, uint64 itemGuid, const SubSpellOrigin& origin)
 		: m_cast(cast)
 		, m_spell(spell)
 		, m_target(target)
@@ -80,7 +80,7 @@ namespace mmo
 		, m_projectileEnd(0)
 		, m_delayedCast(false)
 		, m_itemGuid(itemGuid)
-		, m_context(cast, spell, m_target)
+		, m_context(cast, spell, m_target, origin.periodicTick)
 		, m_targetResolver(m_context)
 	{
 		m_effectTargetsScratch.reserve(8);
@@ -92,9 +92,13 @@ namespace mmo
 			// so nothing could interrupt it, and a channeled one would hand itself over in place of
 			// whatever the caster is actually doing.
 			m_castTime = 0;
+			m_spellMods = origin.mods ? origin.mods : std::make_shared<const CastSpellMods>();
 		}
 		else
 		{
+			m_spellMods = CastSpellMods::Note(executor, spell, m_castTime);
+			GameUnitS::CastSpellModsScope spellModsScope(executor, m_spellMods);
+
 			// Spell mods and the ModCastingSpeedPct multiplier.
 			m_castTime = executor.ModifyCastTime(spell.id(), m_castTime);
 		}
@@ -113,6 +117,9 @@ namespace mmo
 	void SingleCastState::Activate()
 	{
 		m_selfHold = shared_from_this();
+
+		const auto strongCaster = std::static_pointer_cast<GameUnitS>(m_cast.GetExecuter().shared_from_this());
+		GameUnitS::CastSpellModsScope spellModsScope(*strongCaster, m_spellMods);
 
 		if (!Validate())
 		{
@@ -284,6 +291,7 @@ namespace mmo
 				if (!m_isProc)
 				{
 					m_cast.GetExecuter().RemoveCastInterruptAuras(m_spell);
+					m_spellMods->UseCharges();
 				}
 
 				ApplyAllEffects();
@@ -599,9 +607,8 @@ namespace mmo
 			// TODO: Check whether we are indoor. For now, caster is always considered to be outdoor
 		}
 
-		if (HasAttributes(0, spell_attributes::OnlyStealthed))
+		if (HasAttributes(0, spell_attributes::OnlyStealthed) && !m_cast.GetExecuter().HasAuraEffect(aura_type::ModStealth))
 		{
-			// TODO: Check whether we are stealthed. For now, caster is never stealthed
 			SendEndCast(spell_cast_result::FailedOnlyStealthed);
 			return false;
 		}
@@ -732,7 +739,8 @@ namespace mmo
 					return false;
 				}
 
-				if (SpellHasEffect(m_spell, spell_effects::Energize) && target->GetPower() >= target->GetMaxPower())
+				if ((SpellHasEffect(m_spell, spell_effects::Energize) || SpellHasEffect(m_spell, spell_effects::EnergizePct)) &&
+					target->GetPower() >= target->GetMaxPower())
 				{
 					SendEndCast(spell_cast_result::FailedAlreadyAtFullPower);
 					return false;
@@ -1205,6 +1213,9 @@ namespace mmo
 		// Make sure that the executer exists after all effects have been executed
 		auto strongCaster = std::static_pointer_cast<GameUnitS>(m_cast.GetExecuter().shared_from_this());
 
+		// A projectile lands outside of the scope of its cast.
+		GameUnitS::CastSpellModsScope spellModsScope(*strongCaster, m_spellMods);
+
 		// Procs flagged ProcOncePerCast roll once per cast rather than once per target hit.
 		GameUnitS::CastSerialScope castSerialScope(*strongCaster);
 
@@ -1320,6 +1331,7 @@ namespace mmo
 			{se::WeaponDamage,           SpellEffects::HandleWeaponDamage},
 			{se::TeleportUnits,          SpellEffects::HandleTeleportUnits},
 			{se::Energize,               SpellEffects::HandleEnergize},
+			{se::EnergizePct,            SpellEffects::HandleEnergizePct},
 			{se::WeaponPercentDamage,    SpellEffects::HandleWeaponPercentDamage},
 			{se::OpenLock,               SpellEffects::HandleOpenLock},
 			{se::Dispel,                 SpellEffects::HandleDispel},
@@ -1474,6 +1486,7 @@ namespace mmo
 		{
 			container->SetSpellTargetGuid(m_target.GetUnitTarget());
 		}
+		container->SetCastSpellMods(m_spellMods);
 		return *container;
 	}
 
@@ -1598,6 +1611,9 @@ namespace mmo
 	{
 		auto strongThis = shared_from_this();
 
+		const auto strongCaster = std::static_pointer_cast<GameUnitS>(m_cast.GetExecuter().shared_from_this());
+		GameUnitS::CastSpellModsScope spellModsScope(*strongCaster, m_spellMods);
+
 		if (m_castTime > 0)
 		{
 			if (!m_context.GetWorldInstance())
@@ -1653,6 +1669,12 @@ namespace mmo
 		}
 
 		SendEndCast(spell_cast_result::CastOkay);
+
+		// The spell has gone off. Before its effects, so that they can not lose what they grant themselves.
+		if (!m_isProc)
+		{
+			m_spellMods->UseCharges();
+		}
 
 		if (GamePlayerS* playerCaster = m_context.GetPlayerExecutor(); playerCaster && m_spell.skill() != 0)
 		{

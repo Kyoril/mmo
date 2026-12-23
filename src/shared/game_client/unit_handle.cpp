@@ -504,6 +504,11 @@ namespace mmo
 		return Get()->IsFriendly();
 	}
 
+	bool UnitHandle::IsElite() const
+	{
+		return CheckNonNull() && Get()->IsElite();
+	}
+
 	bool UnitHandle::IsHostile() const
 	{
 		if (!CheckNonNull()) return false;
@@ -527,28 +532,22 @@ namespace mmo
 		return s_unitTypeStrings[0];
 	}
 
-	int32 UnitHandle::GetHealthFromStat(int32 statId) const
+	float UnitHandle::GetAttributeEffect(const uint32 attributeId, const std::string& effect) const
 	{
-		if (!CheckNonNull()) return 0;
-		return Get()->GetHealthFromStat(statId);
-	}
-
-	int32 UnitHandle::GetManaFromStat(int32 statId) const
-	{
-		if (!CheckNonNull()) return 0;
-		return Get()->GetManaFromStat(statId);
-	}
-
-	int32 UnitHandle::GetAttackPowerFromStat(int32 statId) const
-	{
-		if (!CheckNonNull()) return 0;
-		return Get()->GetAttackPowerFromStat(statId);
+		if (!CheckNonNull()) return 0.0f;
+		return Get()->GetAttributeEffect(attributeId, effect);
 	}
 
 	uint8 UnitHandle::GetAttributeCost(uint32 attribute) const
 	{
 		if (!CheckNonNull()) return 0;
 		return Get()->GetAttributeCost(attribute);
+	}
+
+	int32 UnitHandle::GetAssignedAttributePoints(uint32 attribute) const
+	{
+		if (!CheckNonNull()) return 0;
+		return Get()->GetAssignedAttributePoints(attribute);
 	}
 
 	bool UnitHandle::HasProficiency(const uint32 proficiency) const

@@ -187,6 +187,11 @@ namespace mmo
 		/// @param orderedGuids The account's character guids in the desired order.
 		virtual void SetCharacterOrder(uint64 accountId, std::vector<uint64> orderedGuids) = 0;
 
+		/// Checks whether a new character of an account could not get a name because it is taken. The name of
+		/// a deleted character stays reserved for its former account.
+		/// @returns nullopt if the database could not be asked.
+		virtual std::optional<bool> IsCharacterNameInUse(std::string characterName, uint64 accountId) = 0;
+
 		/// Creates a new character.
 		virtual std::optional<CharCreateResult> CreateCharacter(std::string characterName, uint64 accountId, uint32 map, uint32 level, uint32 hp, uint32 gender, uint32 race, uint32 characterClass, const Vector3& position, const Degree& orientation, std::vector<uint32> spellIds, uint32 mana, uint32 rage, uint32 energy, std::map<uint8, ActionButton> actionButtons, const AvatarConfiguration& configuration,
 			const std::vector<ItemData>& items) = 0;
@@ -388,6 +393,37 @@ namespace mmo
 		virtual void DeleteCharacterPets(uint64 characterId) = 0;
 	};
 
+	/// What an account has learned from the tutorial.
+	struct TutorialAccountData
+	{
+		/// Whether hints are shown.
+		bool enabled = true;
+
+		/// Ids of the completed lessons.
+		std::vector<uint16> completedLessons;
+	};
+
+	/// Tutorial progress: the account_tutorial and account_tutorial_lessons tables. Every operation is
+	/// scoped to one account, so callers key them by its id.
+	struct ITutorialDatabase
+	{
+		virtual ~ITutorialDatabase() = default;
+
+		/// Loads the tutorial progress of an account. An account without any has the tutorial on and
+		/// nothing completed.
+		/// @returns Empty optional on error.
+		virtual std::optional<TutorialAccountData> LoadTutorial(uint64 accountId) = 0;
+
+		/// Switches the hints of an account on or off.
+		virtual void SetTutorialEnabled(uint64 accountId, bool enabled) = 0;
+
+		/// Stores that an account has completed a lesson. Harmless if it already has.
+		virtual void AddTutorialLesson(uint64 accountId, uint16 lessonId) = 0;
+
+		/// Forgets every completed lesson of an account and switches its hints on.
+		virtual void ResetTutorial(uint64 accountId) = 0;
+	};
+
 	// -------------------------------------------------------------------------
 	// Composite interface — still used by MySQLDatabase and legacy call sites
 	// that depend on a single database reference.
@@ -407,6 +443,7 @@ namespace mmo
 		, public IChatChannelDatabase
 		, public IMailDatabase
 		, public IPetDatabase
+		, public ITutorialDatabase
 	{
 		virtual ~IDatabase() override;
 	};
@@ -431,6 +468,7 @@ namespace mmo
 	using AsyncChatDatabase     = AsyncDatabaseT<IChatDatabase>;
 	using AsyncChatChannelDatabase = AsyncDatabaseT<IChatChannelDatabase>;
 	using AsyncPetDatabase      = AsyncDatabaseT<IPetDatabase>;
+	using AsyncTutorialDatabase = AsyncDatabaseT<ITutorialDatabase>;
 
 	typedef std::function<void()> Action;
 }

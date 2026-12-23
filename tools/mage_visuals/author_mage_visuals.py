@@ -367,7 +367,7 @@ def link_spells(dataset, links, expected_names):
 EXPECTED_SPELLS = {
     3: "Frostbolt", 18: "Frostbolt", 158: "Frostbolt", 187: "Ice Lance", 5: "Frostburn",
     68: "Frost Nova", 6: "Frost Armor", 22: "Chilled", 4: "Fireball", 7: "Fire Blast",
-    150: "Fire Barrage", 152: "Fire Barrage Projectile", 11: "Arcane Intellect", 72: "Sleep",
+    150: "Fire Barrage", 152: "Fire Barrage Projectile", 11: "Aether Flow", 72: "Sleep",
     75: "Arcane Disruption", 198: "Arcane Pulse", 124: "Conjure Lesser Manastone",
 }
 

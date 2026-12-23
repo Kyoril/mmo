@@ -7,6 +7,8 @@
 #include "client_context.h"
 #include "game_script.h"
 #include "systems/subsystem_client.h"
+#include "systems/tutorial_client.h"
+#include "systems/world_merge_client.h"
 #include "systems/cutscene_player.h"
 #include "systems/bug_report_client.h"
 #include "client.h"
@@ -46,6 +48,7 @@
 #include "systems/action_bar.h"
 #include "systems/quest_client.h"
 #include "systems/cooldown_manager.h"
+#include "game_client/game_object_fade_target.h"
 #include "game_client/object_mgr.h"
 #include "game_client/object_update_skip.h"
 #include "game_common/projectile_target.h"
@@ -67,6 +70,7 @@
 #include "game/auto_attack.h"
 #include "game/chat_type.h"
 #include "game/shutdown_countdown.h"
+#include "game/shard_list.h"
 #include "game/damage_school.h"
 #include "game_client/game_player_c.h"
 #include "game_client/game_aura_c.h"
@@ -142,6 +146,9 @@ namespace mmo
 
 	namespace
 	{
+		/// Fade-in of the ambience that starts behind the loading screen.
+		constexpr float ArrivalAmbienceFadeSeconds = 2.0f;
+
 		/// Answers the water ambience scan from the streamed client terrain. Without terrain every
 		/// sample is empty.
 		class TerrainWaterAmbienceSource final : public IWaterAmbienceSource
@@ -255,6 +262,8 @@ namespace mmo
 			Key_NumPad9      = 0x69,
 			Key_Multiply     = 0x6A,
 			Key_Add          = 0x6B,
+			Key_OemPlus      = 0xBB,
+			Key_OemMinus     = 0xBD,
 			Key_Subtract     = 0x6D,
 			Key_Divide       = 0x6F,
 			Key_F1           = 0x70,
@@ -286,6 +295,8 @@ namespace mmo
 			case Key_Escape:      return "ESCAPE";
 			case Key_Backspace:   return "BACKSPACE";
 			case Key_Tab:         return "TAB";
+			case Key_OemPlus:     return "PLUS";
+			case Key_OemMinus:    return "MINUS";
 			case Key_Add:         return "ADD";
 			case Key_Subtract:    return "SUBTRACT";
 			case Key_Multiply:    return "MULTIPLY";
@@ -516,7 +527,9 @@ namespace mmo
 
 		m_realmConnections += {
 			m_realmConnector.EnterWorldFailed.connect(*this, &WorldState::OnEnterWorldFailed),
-			m_realmConnector.Disconnected.connect(*this, &WorldState::OnRealmDisconnected)};
+			m_realmConnector.LoginQueueStatus.connect(*this, &WorldState::OnLoginQueueStatus),
+			m_realmConnector.Disconnected.connect(*this, &WorldState::OnRealmDisconnected),
+			m_realmConnector.NodeSwitched.connect(*this, &WorldState::OnNodeSwitched)};
 
 		const auto *selectedCharacter = m_charSelect.GetCharacterView(m_charSelect.GetSelectedCharacter());
 		ASSERT(selectedCharacter);
@@ -537,6 +550,9 @@ namespace mmo
 			{
 				DLOG("Map " << mapId << " verified");
 			}
+
+			// The first we hear of where the character is
+			StartArrivalAmbience(position);
 		};
 
 		// Register drawing of the game ui
@@ -677,6 +693,8 @@ namespace mmo
 		// dereferenced as soon as the same character's guid resolves again on re-entry.
 		SpellVisualizationService::Get().Reset();
 
+		m_shardCrossfade.Clear();
+		m_isSpawningShard = false;
 		ObjectMgr::Initialize(m_project, m_partyInfo);
 
 		m_worldInstance.reset();
@@ -1425,6 +1443,7 @@ namespace mmo
 		}
 
 		UpdatePredictedResources();
+		UpdateShardChange();
 
 		{
 			PROFILE_SCOPE("OnIdle::StreamingDispatch");
@@ -1552,6 +1571,7 @@ namespace mmo
 				m_playerController->Update(deltaSeconds);
 			}
 			ObjectMgr::UpdateObjects(deltaSeconds);
+			m_shardCrossfade.Update(deltaSeconds);
 		}
 
 		// Update cooldown manager
@@ -1585,7 +1605,7 @@ namespace mmo
 				{
 					memberDots.push_back({ memberUnit->GetPosition(), member->name, false });
 				}
-				else if (member->hasPosition && member->mapId == g_mapId)
+				else if (member->IsOnMap(g_mapId))
 				{
 					memberDots.push_back({ member->position, member->name, false });
 				}
@@ -1751,6 +1771,13 @@ namespace mmo
 			CheckForZoneUpdate();
 		}
 
+		// Before the chat bubbles, which move above the nameplate or name of their speaker
+		if (m_playerController)
+		{
+			PROFILE_SCOPE("OnIdle::Nameplates");
+			m_nameplateManager.Update(deltaSeconds, m_playerController->GetCamera());
+		}
+
 		{
 			PROFILE_SCOPE("OnIdle::WorldTextChatBubbles");
 
@@ -1766,7 +1793,7 @@ namespace mmo
 
 			for (auto& frame : m_chatBubbleFrames)
 			{
-				frame->Animate(deltaSeconds);
+				frame->Animate(deltaSeconds, m_nameplateManager.GetVisibleLabelTop(frame->GetSpeakerGuid()));
 			}
 
 			const size_t chatBubblesBefore = m_chatBubbleFrames.size();
@@ -1788,12 +1815,6 @@ namespace mmo
 					m_chatBubbleLayer->AddChild(frame);
 				}
 			}
-		}
-
-		if (m_playerController)
-		{
-			PROFILE_SCOPE("OnIdle::Nameplates");
-			m_nameplateManager.Update(deltaSeconds, m_playerController->GetCamera());
 		}
 
 		// Advance render-independent simulation (particles, ribbon trails) here instead of
@@ -1853,6 +1874,26 @@ namespace mmo
 		}
 
 		return 0;
+	}
+
+	void WorldState::StartArrivalAmbience(const Vector3& position)
+	{
+		const uint32 zoneId = m_worldMap.GetZoneAt(position);
+		if (const uint32 soundId = ResolveZoneSound(m_project.zones.getById(zoneId), false); soundId != 0)
+		{
+			m_zoneAmbience.SetSoundWhileLoading(soundId, ArrivalAmbienceFadeSeconds);
+		}
+
+		UpdateArrivalAudio();
+	}
+
+	void WorldState::UpdateArrivalAudio()
+	{
+		m_zoneAmbience.Update(0.0f);
+		if (m_zoneAmbience.IsPlaying())
+		{
+			m_soundEntryPlayer.FinishMusicFade(ArrivalAmbienceFadeSeconds, GetAsyncTimeMs());
+		}
 	}
 
 	void WorldState::CheckForZoneUpdate()
@@ -2292,8 +2333,14 @@ namespace mmo
 
 		const uint16 pageIndex = static_cast<uint16>(pageX + pageY * 64);
 
-		// A page may be reported available more than once; rebuild its contribution from scratch.
-		UnregisterPageFoliage(pageX, pageY);
+		// A page may be registered more than once. Its previous contribution is released only after the new
+		// one is counted, so that layers used by this page alone are kept instead of being regrown.
+		std::vector<FoliageLayerKey> previous;
+		if (const auto pageIt = m_pageFoliageKeys.find(pageIndex); pageIt != m_pageFoliageKeys.end())
+		{
+			previous = std::move(pageIt->second);
+			m_pageFoliageKeys.erase(pageIt);
+		}
 
 		std::vector<FoliageLayerKey> contributed;
 		bool addedAnyLayer = false;
@@ -2383,6 +2430,8 @@ namespace mmo
 			m_pageFoliageKeys[pageIndex] = std::move(contributed);
 		}
 
+		ReleaseFoliageLayers(previous);
+
 		if (addedAnyLayer)
 		{
 			// Make sure new layers get chunks created near the camera right away.
@@ -2400,9 +2449,17 @@ namespace mmo
 			return;
 		}
 
+		const std::vector<FoliageLayerKey> keys = std::move(pageIt->second);
+		m_pageFoliageKeys.erase(pageIt);
+
+		ReleaseFoliageLayers(keys);
+	}
+
+	void WorldState::ReleaseFoliageLayers(const std::vector<FoliageLayerKey>& keys)
+	{
 		bool removedAnyLayer = false;
 
-		for (const FoliageLayerKey& key : pageIt->second)
+		for (const FoliageLayerKey& key : keys)
 		{
 			auto it = m_foliageRegistry.find(key);
 			if (it == m_foliageRegistry.end())
@@ -2425,8 +2482,6 @@ namespace mmo
 				m_foliageRegistry.erase(it);
 			}
 		}
-
-		m_pageFoliageKeys.erase(pageIt);
 
 		if (removedAnyLayer && m_foliage)
 		{
@@ -2486,6 +2541,8 @@ namespace mmo
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::QuestGiverStatus, *this, &WorldState::OnQuestGiverStatus);
 
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::TransferPending, *this, &WorldState::OnTransferPending);
+		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::NewWorld, *this, &WorldState::OnNewWorld);
+		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::ShardArrived, *this, &WorldState::OnShardArrived);
 
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::ItemPushResult, *this, &WorldState::OnItemPushResult);
 
@@ -2500,6 +2557,8 @@ namespace mmo
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::LogoutResponse, *this, &WorldState::OnLogoutResponse);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::MessageOfTheDay, *this, &WorldState::OnMessageOfTheDay);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::ShutdownCountdown, *this, &WorldState::OnShutdownCountdown);
+		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::WorldNotice, *this, &WorldState::OnWorldNotice);
+		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::GmShardListResult, *this, &WorldState::OnGmShardListResult);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::GameTimeInfo, *this, &WorldState::OnGameTimeInfo);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::SetProficiency, *this, &WorldState::OnSetProficiency);
 
@@ -2534,6 +2593,14 @@ namespace mmo
 		if (PetInfo* petInfo = GetClientContext().petInfo.get())
 		{
 			petInfo->Initialize();
+		}
+		if (TutorialClient* tutorialClient = GetClientContext().tutorialClient.get())
+		{
+			tutorialClient->Initialize();
+		}
+		if (WorldMergeClient* worldMergeClient = GetClientContext().worldMergeClient.get())
+		{
+			worldMergeClient->Initialize();
 		}
 #ifdef MMO_WITH_DEV_COMMANDS
 		Console::RegisterCommand("createmonster", [this](const std::string &cmd, const std::string &args)
@@ -2587,7 +2654,7 @@ namespace mmo
 		Console::RegisterCommand("revive", [this](const std::string &cmd, const std::string &args)
 								 { Command_Revive(cmd, args); }, ConsoleCommandCategory::Gm, "Revives the selected dead unit at its current position (or yourself if nothing is selected).");
 		Console::RegisterCommand("godmode", [this](const std::string &cmd, const std::string &args)
-								 { Command_Godmode(cmd, args); }, ConsoleCommandCategory::Gm, "Toggles damage immunity on your character. 'godmode' or 'godmode 1' enables it, 'godmode 0' disables it.");
+								 { Command_Godmode(cmd, args); }, ConsoleCommandCategory::Gm, "Toggles damage immunity on your character and lets it use every object, even locked or trigger-only ones. 'godmode' or 'godmode 1' enables it, 'godmode 0' disables it.");
 		Console::RegisterCommand("invis", [this](const std::string &cmd, const std::string &args)
 								 { Command_Invisible(cmd, args); }, ConsoleCommandCategory::Gm, "Makes your character invisible to everybody except game masters. Persists across map changes and relogs. 'invis' or 'invis 1' enables it, 'invis 0' disables it.");
 		Console::RegisterCommand("ghost", [this](const std::string &cmd, const std::string &args)
@@ -2607,6 +2674,12 @@ namespace mmo
 #endif
 		Console::RegisterCommand("shutdown", [this](const std::string &cmd, const std::string &args)
 								 { Command_Shutdown(cmd, args); }, ConsoleCommandCategory::Gm, "Schedules a realm shutdown for all players: 'shutdown <seconds | m:ss | h:mm:ss>', or 'shutdown cancel'. Operators only.");
+		Console::RegisterCommand("shards", [this](const std::string &cmd, const std::string &args)
+								 { Command_Shards(cmd, args); }, ConsoleCommandCategory::Gm, "Lists the parallel worlds (shards) of the realm with their world node, state and players, and the login queues.");
+		Console::RegisterCommand("shardgoto", [this](const std::string &cmd, const std::string &args)
+								 { Command_ShardGoto(cmd, args); }, ConsoleCommandCategory::Gm, "Moves you into another shard of your map, at your position: 'shardgoto <id>'. The start of the id is enough if it is unique.");
+		Console::RegisterCommand("shardclose", [this](const std::string &cmd, const std::string &args)
+								 { Command_ShardClose(cmd, args); }, ConsoleCommandCategory::Gm, "Closes a shard, its players move to the others: 'shardclose <id> [seconds]'. Without a time the realm's setting counts.");
 	}
 
 	void WorldState::RemovePacketHandler()
@@ -2647,6 +2720,9 @@ namespace mmo
 		Console::UnregisterCommand("settime");
 #endif
 		Console::UnregisterCommand("shutdown");
+		Console::UnregisterCommand("shards");
+		Console::UnregisterCommand("shardgoto");
+		Console::UnregisterCommand("shardclose");
 
 		m_combatLogClient.Shutdown();
 		m_movementClient.Shutdown();
@@ -2671,9 +2747,16 @@ namespace mmo
 		{
 			petInfo->Shutdown();
 		}
+		if (TutorialClient* tutorialClient = GetClientContext().tutorialClient.get())
+		{
+			tutorialClient->Shutdown();
+		}
+		if (WorldMergeClient* worldMergeClient = GetClientContext().worldMergeClient.get())
+		{
+			worldMergeClient->Shutdown();
+		}
 
 		m_worldPacketHandlers.Clear();
-		m_worldChangeHandlers.Clear();
 	}
 
 	void WorldState::OnRealmDisconnected()
@@ -2702,7 +2785,15 @@ namespace mmo
 
 	void WorldState::OnEnterWorldFailed(game::player_login_response::Type error)
 	{
-		LoginState::s_returnReason = LoginReturnReason::EnterWorldFailed;
+		LoginState::s_returnReason = error == game::player_login_response::ConnectionLost
+			? LoginReturnReason::WorldConnectionLost
+			: LoginReturnReason::EnterWorldFailed;
+		GameStateMgr::Get().SetGameState(LoginState::Name);
+	}
+
+	void WorldState::OnLoginQueueStatus(uint32)
+	{
+		LoginState::s_returnReason = LoginReturnReason::Queued;
 		GameStateMgr::Get().SetGameState(LoginState::Name);
 	}
 
@@ -2938,6 +3029,9 @@ namespace mmo
 				m_worldLoaded = true;
 				ILOG("World loading finished.");
 
+				// Nothing took over from the login music, e.g. in a place without ambience
+				m_soundEntryPlayer.FinishMusicFade(ArrivalAmbienceFadeSeconds, GetAsyncTimeMs());
+
 				// Hide loading screen - unless a cutscene is about to begin: its first picture may be
 				// somewhere else entirely, and the screen stays up until the world is loaded there.
 				if (m_cutscenePlayer && m_cutscenePlayer->HasPending())
@@ -2959,6 +3053,7 @@ namespace mmo
 		// Everything up to here (connecting, receiving the player) counts as the first 10 %, the
 		// terrain pages as the next 50 % and the entities placed on them as the rest.
 		LoadingScreen::SetProgress(0.1f);
+		UpdateArrivalAudio();
 		LoadingScreen::Present(true);
 
 		size_t pageCount = 0;
@@ -2998,6 +3093,7 @@ namespace mmo
 							// An async preparation is in flight: pump the dispatcher so its queued
 							// FinalizePrepare can run, and give the worker thread time to finish.
 							m_dispatcher.poll_one();
+							UpdateArrivalAudio();
 							LoadingScreen::Present();
 							std::this_thread::yield();
 						}
@@ -3005,6 +3101,11 @@ namespace mmo
 						if (terrainPage->IsPrepared())
 						{
 							while (!terrainPage->Load());
+
+							// The streaming path registers a page's foliage once it has loaded the last tile
+							// itself, which it never does for a page finished here. Left out, the page does not
+							// count as a user of its layers: they vanish when the pages that do stream out.
+							RegisterPageFoliage(page.x(), page.y());
 						}
 					}
 				}
@@ -3013,6 +3114,7 @@ namespace mmo
 
 				++pagesLoaded;
 				LoadingScreen::SetProgress(0.1f + 0.5f * static_cast<float>(pagesLoaded) / static_cast<float>(pageCount));
+				UpdateArrivalAudio();
 				LoadingScreen::Present(); });
 
 		// Entity files are read on the work queue (here and on the background loader) and world models
@@ -3045,6 +3147,7 @@ namespace mmo
 			{
 				LoadingScreen::SetProgress(0.6f + 0.35f * (1.0f - static_cast<float>(pending) / static_cast<float>(peakPending)));
 			}
+			UpdateArrivalAudio();
 			LoadingScreen::Present();
 
 			// Checked on every pass: a step that keeps re-posting itself would otherwise hold the loading screen forever
@@ -3104,7 +3207,18 @@ namespace mmo
 				return PacketParseResult::Disconnect;
 			}
 
-			if (creation)
+			if (creation && typeId == ObjectTypeId::Player && m_realmConnector.IsChangingShard() && ObjectMgr::GetActivePlayer())
+			{
+				// The first object another shard sends is always the own character.
+				if (!TakeOverCharacter(packet))
+				{
+					ELOG("Failed to read the own character in another shard");
+					return PacketParseResult::Disconnect;
+				}
+
+				hasItemUpdates = true;
+			}
+			else if (creation)
 			{
 				// Create game object from deserialization
 				std::shared_ptr<GameObjectC> object;
@@ -3142,6 +3256,10 @@ namespace mmo
 				}
 
 				ObjectMgr::AddObject(object);
+				if (m_isSpawningShard && !object->IsItem())
+				{
+					m_shardCrossfade.Add(std::make_shared<GameObjectFadeTarget>(object));
+				}
 
 				// Check if this was a newly created item for the active player. AddObject already
 				// updated the cached item count, but the UI still needs to be told to refresh.
@@ -3214,6 +3332,7 @@ namespace mmo
 					// Health and power flow continuously between the server's regeneration syncs
 					std::static_pointer_cast<GameUnitC>(object)->SetRegenerationPrediction(true);
 					m_playerObservers += object->RegisterMirrorHandler(object_fields::AvailableAttributePoints, 1, *this, &WorldState::OnPlayerAttributePointsChanged);
+					m_playerObservers += object->RegisterMirrorHandler(object_fields::AttributePointsAssigned, AttributePointCostFieldCount, *this, &WorldState::OnPlayerAttributePointsChanged);
 					m_playerObservers += object->RegisterMirrorHandler(object_fields::TalentPoints, 1, *this, &WorldState::OnPlayerTalentPointsChanged);
 					m_playerObservers += object->RegisterMirrorHandler(object_fields::Class, 1, *this, &WorldState::OnPlayerClassChanged);
 					m_playerObservers += object->RegisterMirrorHandler(object_fields::DisplayId, 1, *this, &WorldState::OnDisplayIdChanged);
@@ -4986,16 +5105,164 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
+		LeaveCurrentWorld(mapId);
+		return PacketParseResult::Pass;
+	}
+
+	void WorldState::OnNodeSwitched()
+	{
+		m_shardChangeStart = GetAsyncTimeMs();
+
+		// Creating everything around the character in one frame would be noticed.
+		m_realmConnector.SetPacing(true);
+
+		const std::shared_ptr<GameUnitC> player = m_playerController->GetControlledUnit();
+		if (!player)
+		{
+			return;
+		}
+
+		AbandonNodeRequests();
+
+		if (player->IsGliding())
+		{
+			player->StopGlide();
+		}
+
+		player->NotifyAttackStopped();
+		m_lastAttackSwingEvent = AttackSwingEvent::Unknown;
+		CancelAttackSwingErrorTimer();
+		FrameManager::Get().TriggerLuaEvent("PLAYER_ATTACK_STOP");
+	}
+
+	void WorldState::AbandonNodeRequests()
+	{
+		if (const uint32 spellId = m_spellCast.IsChanneling() ? m_spellCast.GetChannelingSpellId() : m_spellCast.GetCastingSpellId(); spellId != 0)
+		{
+			m_spellCast.OnSpellFailure(spellId);
+			FrameManager::Get().TriggerLuaEvent("PLAYER_SPELL_CAST_FINISH", false);
+		}
+
+		m_lootClient.AbortLoot();
+		m_tradeClient.AbortTrade();
+		m_vendorClient.CloseVendor();
+		m_trainerClient.CloseTrainer();
+		m_bankClient.CloseBank();
+		m_mailClient.CloseMailbox();
+		m_questClient.CloseQuest();
+	}
+
+	bool WorldState::TakeOverCharacter(io::Reader& packet)
+	{
+		const std::shared_ptr<GamePlayerC> player = ObjectMgr::GetActivePlayer();
+		ASSERT(player);
+
+		// What the player tried since the old node was gone has not been sent to anybody.
+		AbandonNodeRequests();
+
+		// Before the character changes, as its new values refer to the new objects.
+		const bool isTargetingSelf = ObjectMgr::GetSelectedObjectGuid() == player->GetGuid();
+		if (!isTargetingSelf)
+		{
+			player->SetTargetUnit(nullptr);
+		}
+
+		std::vector<std::shared_ptr<ShardFadeTarget>> old;
+		for (const std::shared_ptr<GameObjectC>& object : ObjectMgr::RemoveSurroundings())
+		{
+			m_partyInfo.OnPlayerDespawned(object->GetGuid());
+			if (object->IsUnit())
+			{
+				SpellVisualizationService::Get().ForgetActor(object->AsUnit());
+			}
+			if (!object->IsItem())
+			{
+				old.push_back(std::make_shared<GameObjectFadeTarget>(object));
+			}
+		}
+		m_shardCrossfade.Begin(std::move(old));
+
+		if (PetInfo* petInfo = GetClientContext().petInfo.get())
+		{
+			petInfo->OnWorldObjectsCleared();
+		}
+
+		SpellVisualizationService::Get().EndAllGroundZones();
+		m_projectileManager->Clear();
+		m_combatSoundPlayer.Clear();
+
+		player->TakeOver(packet);
+		if (!packet)
+		{
+			return false;
+		}
+
+		m_isSpawningShard = true;
+		m_realmConnector.ConfirmShardArrival(player->GetMovementInfo());
+		if (isTargetingSelf)
+		{
+			m_realmConnector.SetSelection(player->GetGuid());
+		}
+
+		if (m_shardChangeHasLoadingScreen)
+		{
+			m_shardChangeHasLoadingScreen = false;
+			LoadingScreen::Hide();
+		}
+
+		ILOG("Arrived in another shard after " << (GetAsyncTimeMs() - m_shardChangeStart) << " ms");
+		return true;
+	}
+
+	PacketParseResult WorldState::OnShardArrived(game::IncomingPacket& packet)
+	{
+		if (const auto player = ObjectMgr::GetActivePlayer())
+		{
+			player->EndTakeOver();
+		}
+
+		m_realmConnector.SetPacing(false);
+		m_isSpawningShard = false;
+		m_shardCrossfade.SetArrived();
+
+		FrameManager::Get().TriggerLuaEvent("INVENTORY_CHANGED");
+		FrameManager::Get().TriggerLuaEvent("EQUIPMENT_CHANGED");
+		FrameManager::Get().TriggerLuaEvent("PLAYER_CHANGED_SHARD");
+		return PacketParseResult::Pass;
+	}
+
+	void WorldState::UpdateShardChange()
+	{
+		// Longer than this and the player would wonder why nothing reacts.
+		constexpr GameTime maxHiddenMs = 2000;
+
+		// What one frame may spend on the units and objects of the new shard.
+		constexpr std::chrono::milliseconds creationBudget(4);
+
+		m_realmConnector.ProcessPacedPackets(creationBudget);
+		if (!m_realmConnector.IsChangingShard() || m_shardChangeHasLoadingScreen || GetAsyncTimeMs() - m_shardChangeStart < maxHiddenMs)
+		{
+			return;
+		}
+
+		m_shardChangeHasLoadingScreen = true;
+		LoadingScreen::Show();
+	}
+
+	void WorldState::LeaveCurrentWorld(const uint32 newMapId)
+	{
+		m_realmConnector.CancelShardChange();
+		m_isSpawningShard = false;
+		m_shardCrossfade.Clear();
+		m_shardChangeHasLoadingScreen = false;
+
 		m_transferPending = true;
 		LoadingScreen::Show();
 
 		// A cutscene belongs to the map that is left
 		AbortCutscene();
 
-		g_mapId = mapId;
-
-		m_worldChangeHandlers.Clear();
-		m_worldChangeHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::NewWorld, *this, &WorldState::OnNewWorld);
+		g_mapId = newMapId;
 
 		// Remove all objects at once
 		m_playerController->SetControlledUnit(nullptr);
@@ -5015,8 +5282,6 @@ namespace mmo
 		{
 			m_worldPingVisualizer->Clear();
 		}
-
-		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult WorldState::OnNewWorld(game::IncomingPacket &packet)
@@ -5030,6 +5295,11 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
+		if (!m_transferPending)
+		{
+			// The announcement was lost together with the connection to the world node.
+			LeaveCurrentWorld(mapId);
+		}
 		m_transferPending = false;
 
 		ILOG("Transfer to map " << mapId << " completed! Loading map...");
@@ -5270,6 +5540,41 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	PacketParseResult WorldState::OnWorldNotice(game::IncomingPacket &packet)
+	{
+		uint8 notice = 0;
+		if (!(packet >> io::read<uint8>(notice)))
+		{
+			ELOG("Failed to read WorldNotice packet!");
+			return PacketParseResult::Disconnect;
+		}
+
+		FrameManager::Get().TriggerLuaEvent("WORLD_NOTICE", static_cast<uint32>(notice));
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult WorldState::OnGmShardListResult(game::IncomingPacket &packet)
+	{
+		game::ShardListData list;
+		if (!(packet >> list))
+		{
+			ELOG("Failed to read GmShardListResult packet!");
+			return PacketParseResult::Disconnect;
+		}
+
+		for (const auto& shard : list.shards)
+		{
+			ILOG((shard.id == list.own ? "* " : "  ") << shard.id << "  map " << shard.mapId << "  node '" << shard.node
+				<< "'  " << GetShardStateName(shard.state) << "  " << shard.players << " players  " << (shard.isDirect ? "direct" : "through the realm"));
+		}
+		for (const auto& queue : list.queues)
+		{
+			ILOG("  Queue for map " << queue.mapId << ": " << queue.length << " waiting");
+		}
+		ILOG(list.shards.size() << " shards. You are in instance " << list.own);
+		return PacketParseResult::Pass;
+	}
+
 	PacketParseResult WorldState::OnShutdownCountdown(game::IncomingPacket &packet)
 	{
 		uint32 seconds = 0;
@@ -5354,6 +5659,16 @@ namespace mmo
 		// The old world's placements do not remove their mesh sounds when it is destroyed
 		m_ambientSounds.Clear();
 		m_waterAmbience.Stop();
+
+		// The ground cover stands on the old terrain, and pages of the old map which
+		// still count as users of a layer would drop it from under the new map once they stream out.
+		if (m_foliage)
+		{
+			m_foliage->Clear();
+		}
+		m_foliageRegistry.clear();
+		m_pageFoliageKeys.clear();
+
 		m_worldInstance.reset();
 
 		m_worldLoaded = false;
@@ -5665,7 +5980,7 @@ namespace mmo
 		}
 
 		// Position the new bubble right away so it doesn't flash at the screen origin for a frame.
-		m_chatBubbleFrames.back()->Animate(0.0f);
+		m_chatBubbleFrames.back()->Animate(0.0f, m_nameplateManager.GetVisibleLabelTop(speakerGuid));
 	}
 
 	void WorldState::EnsureChatBubbleLayer()
@@ -6089,6 +6404,12 @@ namespace mmo
 
 		m_playerController->ProcessMovementEvent(moveEvent);
 
+		// Between two shards nobody would hear of an area trigger. The first movement after it catches up.
+		if (m_realmConnector.IsChangingShard())
+		{
+			return;
+		}
+
 		// Check for area trigger overlaps
 		const Vector3 playerPosition = unit.GetSceneNode()->GetDerivedPosition();
 		std::vector<uint32> newlyEnteredTriggers;
@@ -6140,6 +6461,8 @@ namespace mmo
 				m_targetObservers += targetUnit->RegisterMirrorHandler(object_fields::MaxHealth, 2, *this, &WorldState::OnTargetHealthChanged);
 				m_targetObservers += targetUnit->RegisterMirrorHandler(object_fields::Mana, 7, *this, &WorldState::OnTargetPowerChanged);
 				m_targetObservers += targetUnit->RegisterMirrorHandler(object_fields::Level, 2, *this, &WorldState::OnTargetLevelChanged);
+				// Changing a creature template can change its elite rank without changing its level.
+				m_targetObservers += targetUnit->RegisterMirrorHandler(object_fields::Entry, 1, *this, &WorldState::OnTargetLevelChanged);
 			}
 		}
 

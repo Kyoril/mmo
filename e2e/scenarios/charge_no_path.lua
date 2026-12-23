@@ -23,6 +23,11 @@ GM.LearnSpell(CHARGE)
 Assert(WaitUntil(function() return HasSpell(CHARGE) end, 10000, "Charge learned"),
 	"player should know Charge after GM.LearnSpell")
 
+-- Stubble Boars wander near the field. One that attacks puts us in combat, and Charge then fails
+-- with FailedAffectingCombat before any path is looked at, so stay unseen while we are out here.
+local startX, startY, startZ = GetPosX(me), GetPosY(me), GetPosZ(me)
+GM.Invisible(true)
+
 -- The monster spawns at the player's position: behind the fence first, then step across.
 GM.Worldport(0, -764.4, 17.8, 729.6, 0)
 local dummy = GM.CreateMonster(TRAINING_DUMMY)
@@ -41,3 +46,7 @@ end, 10000, "Charge cast finished"), "cast should finish within 10s")
 Assert(LastCastResult() == FAILED_NO_PATH, "Charge should fail without a short path, got: " .. LastCastResult())
 
 GM.DestroyMonster(dummy)
+
+-- The next scenario reuses this character: leave it visible and away from the boars.
+GM.Worldport(0, startX, startY, startZ, 0)
+GM.Invisible(false)

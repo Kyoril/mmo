@@ -11,7 +11,7 @@ target_sources(graphics_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/graphics/display_settings.cpp
 )
 
-# The material compiler tests need the graphics library, which only exists in client and editor
+# The material compiler and Metal device tests need the graphics library, which only exists in client and editor
 # builds. The server build keeps the rest of this suite and leaves them out.
 if (MMO_BUILD_CLIENT OR MMO_BUILD_EDITOR)
 	target_link_libraries(graphics_tests graphics graphics_null assets tex tex_v1_0 binary_io_hdrs ${OPENSSL_LIBRARIES})
@@ -22,6 +22,6 @@ if (MMO_BUILD_CLIENT OR MMO_BUILD_EDITOR)
 	endif()
 else()
 	get_target_property(graphicsTestSources graphics_tests SOURCES)
-	list(FILTER graphicsTestSources EXCLUDE REGEX "material_compiler_platform_tests\.cpp$")
+	list(FILTER graphicsTestSources EXCLUDE REGEX "(material_compiler_platform|metal_compute_bindings)_tests\.cpp$")
 	set_property(TARGET graphics_tests PROPERTY SOURCES ${graphicsTestSources})
 endif()

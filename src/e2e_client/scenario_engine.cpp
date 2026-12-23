@@ -45,6 +45,8 @@ namespace mmo
 			bot_exit_code::Type abortCode { bot_exit_code::ScenarioFailed };
 			bool aborted { false };
 			uint64 selectedTarget { 0 };
+			bool hasTradeInvite { false };
+			bool isTrading { false };
 
 			/// Resolved auto-attack swings by our character, keyed by victim guid. A swing counts
 			/// whether or not it dealt damage: the server resolves a dodge or a miss into the same
@@ -70,6 +72,12 @@ namespace mmo
 			std::map<uint64, uint32> channelStarts;
 			std::set<uint64> channeling;
 
+			/// What to do when the character is between two shards, see OnNextSwitch.
+			std::string nextSwitchAction;
+
+			/// The answer to RequestMails.
+			std::vector<MailInfo> mails;
+
 			/// Whispers received, oldest first.
 			std::vector<std::string> whispers;
 
@@ -91,9 +99,12 @@ namespace mmo
 			/// amount the latest one dealt, healed or energized.
 			std::map<std::pair<uint64, uint32>, std::pair<uint32, uint32>> periodicTicks;
 
-			/// A second session on the same account, created by LoginElsewhere. Kept alive for the
-			/// rest of the scenario so its connection is not torn down while the first session is
-			/// still being observed.
+			/// How many of those ticks were critical, per victim and spell.
+			std::map<std::pair<uint64, uint32>, uint32> periodicCrits;
+
+			/// A second session on the same account, created by LoginElsewhere. Kept alive until the
+			/// scenario ends or the first session has logged in again (which displaces this one), so
+			/// its connection is not torn down while the first session is still being observed.
 			std::unique_ptr<SecondaryLoginSession> secondSession;
 		};
 
@@ -244,6 +255,201 @@ namespace mmo
 			}
 		}
 
+		bool luaIsDirect()
+		{
+			return g_runtime->session->GetRealm().IsDirect();
+		}
+
+		bool luaIsNodeConnected()
+		{
+			return g_runtime->session->GetRealm().IsNodeConnected();
+		}
+
+		int32 luaGetNodePort()
+		{
+			return g_runtime->session->GetRealm().GetNodePort();
+		}
+
+		void luaCutNodeConnection()
+		{
+			g_runtime->session->GetRealm().CutNodeConnection();
+		}
+
+		bool luaIsWaitingNodeConnected()
+		{
+			return g_runtime->session->GetRealm().IsWaitingNodeConnected();
+		}
+
+		void luaCutWaitingNode()
+		{
+			g_runtime->session->GetRealm().CutWaitingNodeConnection();
+		}
+
+		void luaSetWaitingNodeUnreachable(const bool isUnreachable)
+		{
+			constexpr uint16 closedPort = 1;
+			g_runtime->session->GetRealm().SetWaitingNodePortOverride(isUnreachable ? closedPort : 0);
+		}
+
+		void luaSetConnectionDelay(const uint32 realmMs, const uint32 nodeMs)
+		{
+			g_runtime->session->GetRealm().SetArtificialDelay(std::chrono::milliseconds(realmMs), std::chrono::milliseconds(nodeMs));
+		}
+
+		uint32 luaGetShardChanges()
+		{
+			return g_runtime->session->GetRealm().GetShardChangeCount();
+		}
+
+		uint32 luaGetLoadingScreens()
+		{
+			return g_runtime->session->GetRealm().GetLoadingScreenCount();
+		}
+
+		uint32 luaLastShardChangeMs()
+		{
+			return static_cast<uint32>(g_runtime->session->GetRealm().GetLastShardChangeMs());
+		}
+
+		float luaArrivalMaxVigor()
+		{
+			return g_runtime->session->GetRealm().GetArrivalMaxVigor();
+		}
+
+		uint32 luaArrivalHealth()
+		{
+			return g_runtime->session->GetRealm().GetArrivalHealth();
+		}
+
+		uint32 luaArrivalMaxHealth()
+		{
+			return g_runtime->session->GetRealm().GetArrivalMaxHealth();
+		}
+
+		/// Chooses what the character does the next time it is between two shards.
+		void luaOnNextSwitch(const std::string& action)
+		{
+			if (action != "logout" && action != "disconnect" && action != "leave_group" && action != "fall")
+			{
+				abortScenario(bot_exit_code::ScenarioFailed, "OnNextSwitch: unknown action " + action);
+			}
+			g_runtime->nextSwitchAction = action;
+		}
+
+		void runSwitchAction(ScenarioRuntime& runtime)
+		{
+			const std::string action = std::exchange(runtime.nextSwitchAction, {});
+			BotSession& session = *runtime.session;
+			runtime.transcript->Event("node_switched", { { "action", action } });
+			if (action == "logout")
+			{
+				session.GetRealm().Logout();
+			}
+			else if (action == "disconnect")
+			{
+				session.GetRealm().close();
+			}
+			else if (action == "leave_group")
+			{
+				session.GetRealm().LeaveParty();
+			}
+			else if (action == "fall")
+			{
+				const float height = session.GetContext().GetMovementInfo().position.y;
+				session.GetContext().Jump(height - 1.0f);
+			}
+		}
+
+		void luaSendMail(const std::string& recipient, const uint32 money)
+		{
+			g_runtime->session->GetRealm().SendMail(recipient, "Test", "", money);
+		}
+
+		void luaRequestMails()
+		{
+			g_runtime->mails.clear();
+			g_runtime->session->GetRealm().RequestMailList();
+		}
+
+		uint32 luaGetMailCount()
+		{
+			return static_cast<uint32>(g_runtime->mails.size());
+		}
+
+		void luaTakeMailMoney(const uint32 index)
+		{
+			if (index >= g_runtime->mails.size())
+			{
+				abortScenario(bot_exit_code::ScenarioFailed, "TakeMailMoney: there is no such mail");
+			}
+			g_runtime->session->GetRealm().MailTakeMoney(g_runtime->mails[index].mailId);
+		}
+
+		void luaCutNodeOnTransfer()
+		{
+			g_runtime->session->GetRealm().CutNodeOnTransfer();
+		}
+
+		void luaAcceptPartyOnTransfer()
+		{
+			g_runtime->session->GetRealm().AcceptPartyOnTransfer();
+		}
+
+		void luaSetNodePort(const uint32 port)
+		{
+			g_runtime->session->GetRealm().SetNodePortOverride(static_cast<uint16>(port));
+		}
+
+		int32 luaLastEnterWorldFailure()
+		{
+			return g_runtime->session->GetEnterWorldFailure();
+		}
+
+		/// Logs in again and returns whether the character got into the world. A refusal does not end
+		/// the scenario, and the session can reconnect afterwards.
+		bool luaTryReconnect(const uint32 timeoutMs)
+		{
+			BotSession& session = *g_runtime->session;
+			const bool isInWorld = session.Reconnect((timeoutMs + 999) / 1000) == bot_exit_code::Success;
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Event("reconnect", { { "result", isInWorld ? "in_world" : "refused" } });
+			}
+
+			if (!isInWorld)
+			{
+				session.ExpectDisconnect();
+				session.GetRealm().close();
+				const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+				while (!session.IsDisconnected() && std::chrono::steady_clock::now() < until)
+				{
+					session.Pump();
+				}
+			}
+			return isInWorld;
+		}
+
+		/// Logs out to the character list, from where the session enters the world again by itself.
+		/// @param whileEntering Logs out a second time while the character is on its way in.
+		bool luaRelogin(const bool whileEntering, const uint32 timeoutMs)
+		{
+			BotSession& session = *g_runtime->session;
+			uint32 entries = 0;
+			const scoped_connection entered { session.GetRealm().VerifyNewWorld.connect([&entries](uint32, Vector3, float) { ++entries; }) };
+			if (whileEntering)
+			{
+				session.GetRealm().LogoutWhileEntering();
+			}
+			session.BeginLogoutCycle();
+
+			const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+			while (entries == 0 && std::chrono::steady_clock::now() < until)
+			{
+				pumpChecked();
+			}
+			return entries > 0;
+		}
+
 		void luaExpectDisconnect()
 		{
 			g_runtime->session->ExpectDisconnect();
@@ -378,6 +584,47 @@ namespace mmo
 			return g_runtime->session->GetRealm().GetFriendListUpdateCount();
 		}
 
+		uint32 luaTutorialStateCount()
+		{
+			return g_runtime->session->GetRealm().GetTutorialStateCount();
+		}
+
+		bool luaIsTutorialStateKnown()
+		{
+			return luaTutorialStateCount() > 0;
+		}
+
+		bool luaIsTutorialEnabled()
+		{
+			return luaIsTutorialStateKnown() && g_runtime->session->GetRealm().GetTutorialState().enabled;
+		}
+
+		bool luaIsTutorialIntroQuestRewarded()
+		{
+			return g_runtime->session->GetRealm().GetTutorialState().introQuestRewarded;
+		}
+
+		bool luaIsTutorialLessonDone(const uint32 lessonId)
+		{
+			const auto& lessons = g_runtime->session->GetRealm().GetTutorialState().completedLessons;
+			return std::find(lessons.begin(), lessons.end(), lessonId) != lessons.end();
+		}
+
+		void luaCompleteTutorialLesson(const uint32 lessonId)
+		{
+			g_runtime->session->GetRealm().CompleteTutorialLesson(static_cast<uint16>(lessonId));
+		}
+
+		void luaSetTutorialEnabled(const bool enabled)
+		{
+			g_runtime->session->GetRealm().SetTutorialEnabled(enabled);
+		}
+
+		void luaResetTutorial()
+		{
+			g_runtime->session->GetRealm().ResetTutorial();
+		}
+
 		void luaFriendInvite(const std::string& name)
 		{
 			g_runtime->session->GetRealm().FriendInvite(name);
@@ -418,6 +665,26 @@ namespace mmo
 			{
 				g_runtime->transcript->Action("GuildInvite", { { "name", name } });
 			}
+		}
+
+		std::string luaMyCharacterName()
+		{
+			return g_runtime->session->GetConfig().characterName;
+		}
+
+		void luaCheckCharacterName(const std::string& name)
+		{
+			g_runtime->session->GetRealm().CheckCharacterName(name);
+		}
+
+		std::string luaCheckedCharacterName()
+		{
+			return g_runtime->session->GetRealm().GetCheckedCharacterName();
+		}
+
+		int32 luaCharacterNameResult()
+		{
+			return g_runtime->session->GetRealm().GetCharacterNameResult();
 		}
 
 		std::string luaLastBugReportResult()
@@ -536,6 +803,13 @@ namespace mmo
 			{
 				g_runtime->transcript->Event("reconnect", { { "result",
 					result == bot_exit_code::Success ? "in_world" : "failed" } });
+			}
+
+			// The account can only be signed in once, so this login ended the second session. Letting go
+			// of it allows a scenario to relog more than once.
+			if (result == bot_exit_code::Success)
+			{
+				g_runtime->secondSession.reset();
 			}
 
 			// Reconnecting resets the session's stop flag expectations but a genuine setup failure
@@ -671,10 +945,22 @@ namespace mmo
 			return unit ? unit->GetAttribute(attributeId) : -1;
 		}
 
+		float luaGetAttackPower(const std::string& guid)
+		{
+			const BotUnit* unit = findUnit(guid);
+			return unit ? unit->GetAttackPower() : -1.0f;
+		}
+
 		int32 luaGetAvailableAttributePoints()
 		{
 			const BotUnit* selfUnit = self();
 			return selfUnit ? static_cast<int32>(selfUnit->GetAvailableAttributePoints()) : -1;
+		}
+
+		int32 luaGetAssignedAttributePoints(const uint32 attributeId)
+		{
+			const BotUnit* selfUnit = self();
+			return selfUnit ? static_cast<int32>(selfUnit->GetAssignedAttributePoints(attributeId)) : -1;
 		}
 
 		void luaAddAttributePoint(const uint32 attributeId)
@@ -812,6 +1098,13 @@ namespace mmo
 			return it == g_runtime->periodicTicks.end() ? -1 : static_cast<int32>(it->second.second);
 		}
 
+		/// How many ticks of spellId's periodic aura on guid the server reported as critical.
+		int32 luaGetPeriodicCrits(const std::string& guid, const uint32 spellId)
+		{
+			const auto it = g_runtime->periodicCrits.find({ guidFromString(guid), spellId });
+			return it == g_runtime->periodicCrits.end() ? 0 : static_cast<int32>(it->second);
+		}
+
 		/// How many channels the server has announced for guid (ChannelStart packets).
 		int32 luaChannelStartCount(const std::string& guid)
 		{
@@ -932,6 +1225,21 @@ namespace mmo
 		{
 			const BotUnit* selfUnit = self();
 			return selfUnit ? static_cast<int32>(selfUnit->GetMoney()) : -1;
+		}
+
+		int32 luaGetBankBagSlotCount()
+		{
+			const BotUnit* selfUnit = self();
+			return selfUnit ? static_cast<int32>(selfUnit->GetBankBagSlotCount()) : -1;
+		}
+
+		void luaBuyBankBagSlot(const std::string& banker)
+		{
+			g_runtime->session->GetRealm().BuyBankBagSlot(guidFromString(banker));
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("BuyBankBagSlot", { { "banker", banker } });
+			}
 		}
 
 		int32 luaGetXp()
@@ -1204,13 +1512,28 @@ namespace mmo
 		std::string luaFindUnitByName(const std::string& name)
 		{
 			std::string result;
-			g_runtime->session->GetContext().GetObjectManager().ForEachUnit([&result, &name](const BotUnit& unit)
+			std::vector<uint64> unnamedPlayers;
+			auto& realm = g_runtime->session->GetRealm();
+			g_runtime->session->GetContext().GetObjectManager().ForEachUnit([&](const BotUnit& unit)
 				{
-					if (result.empty() && unit.GetName() == name)
+					// The name cache outlives the unit, which loses its name when it leaves our view
+					const std::string* cachedName = unit.IsPlayer() ? realm.GetCachedName(unit.GetGuid()) : nullptr;
+					if (result.empty() && (cachedName ? *cachedName : unit.GetName()) == name)
 					{
 						result = guidToString(unit.GetGuid());
 					}
+
+					if (unit.IsPlayer() && !cachedName)
+					{
+						unnamedPlayers.push_back(unit.GetGuid());
+					}
 				});
+
+			// Player names are not part of the spawn packet: ask for them, so a later call finds the player
+			for (const uint64 guid : unnamedPlayers)
+			{
+				realm.QueryName(guid);
+			}
 			return result;
 		}
 
@@ -1913,6 +2236,17 @@ namespace mmo
 			return guidToString(object->guid);
 		}
 
+		uint32 luaGetObjectDynamicFlags(const std::string& guidStr)
+		{
+			const BotWorldObjectState* object = g_runtime->session->GetRealm().GetObjectManager().GetWorldObject(guidFromString(guidStr));
+			if (!object)
+			{
+				abortScenario(bot_exit_code::ScenarioFailed, "GetObjectDynamicFlags: unknown object guid " + guidStr);
+			}
+
+			return object->dynamicFlags;
+		}
+
 		uint32 luaGetObjectState(const std::string& guidStr)
 		{
 			const BotWorldObjectState* object = g_runtime->session->GetRealm().GetObjectManager().GetWorldObject(guidFromString(guidStr));
@@ -2059,6 +2393,15 @@ namespace mmo
 			return queued;
 		}
 
+		void luaUseObject(const std::string& targetGuidStr)
+		{
+			g_runtime->session->GetRealm().UseObject(guidFromString(targetGuidStr));
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("UseObject", { { "target", targetGuidStr } });
+			}
+		}
+
 		void luaGmKillTarget()
 		{
 			g_runtime->session->GetRealm().CheatKill();
@@ -2086,6 +2429,16 @@ namespace mmo
 			}
 		}
 
+		/// The realm hands GM flags to the world node. On a direct connection nothing keeps the packets that go to the
+		/// node afterwards from overtaking them.
+		void waitForGmFlags()
+		{
+			if (g_runtime->session->GetRealm().IsDirect())
+			{
+				luaSleep(250);
+			}
+		}
+
 		void luaGmInvisible(const bool enable)
 		{
 			g_runtime->session->GetRealm().CheatInvisible(enable);
@@ -2093,6 +2446,7 @@ namespace mmo
 			{
 				g_runtime->transcript->Action(enable ? "GM.Invisible(true)" : "GM.Invisible(false)");
 			}
+			waitForGmFlags();
 		}
 
 		void luaGmGodmode(const bool enable)
@@ -2102,6 +2456,7 @@ namespace mmo
 			{
 				g_runtime->transcript->Action(enable ? "GM.Godmode(true)" : "GM.Godmode(false)");
 			}
+			waitForGmFlags();
 		}
 
 		void luaGmResetCooldowns()
@@ -2275,6 +2630,119 @@ namespace mmo
 			return waitForShutdownCountdown("GM.CancelShutdown", previousCounter) == ShutdownCountdownCancelled;
 		}
 
+		/// Requests the shard list and returns { own = id, shards = { { id, map, node, state, players } },
+		/// queues = { [map] = length } }.
+		luabind::object luaGmGetShards(lua_State* state)
+		{
+			BotRealmConnector& realm = g_runtime->session->GetRealm();
+			const uint32 previousCounter = realm.GetShardListCounter();
+			realm.GmShardList();
+
+			const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+			while (realm.GetShardListCounter() == previousCounter)
+			{
+				if (std::chrono::steady_clock::now() >= until)
+				{
+					abortScenario(bot_exit_code::ScenarioFailed, "GM.GetShards: no shard list received within 10s");
+				}
+				pumpChecked();
+			}
+
+			const game::ShardListData& list = realm.GetLastShardList();
+			luabind::object shards = luabind::newtable(state);
+			int index = 0;
+			for (const game::ShardListData::Shard& shard : list.shards)
+			{
+				luabind::object entry = luabind::newtable(state);
+				entry["id"] = shard.id.to_string();
+				entry["map"] = shard.mapId;
+				entry["node"] = shard.node;
+				entry["state"] = std::string(GetShardStateName(shard.state));
+				entry["players"] = shard.players;
+				entry["direct"] = shard.isDirect;
+				shards[++index] = entry;
+			}
+
+			luabind::object queues = luabind::newtable(state);
+			for (const game::ShardListData::Queue& queue : list.queues)
+			{
+				queues[queue.mapId] = queue.length;
+			}
+
+			luabind::object result = luabind::newtable(state);
+			result["own"] = list.own.to_string();
+			result["shards"] = shards;
+			result["queues"] = queues;
+			return result;
+		}
+
+		void luaGmGotoShard(const std::string& shard)
+		{
+			g_runtime->session->GetRealm().GmShardGoto(shard);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GM.GotoShard", { { "shard", shard } });
+			}
+		}
+
+		void luaGmCloseShard(const std::string& shard, const uint32 seconds)
+		{
+			g_runtime->session->GetRealm().GmShardClose(shard, seconds);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GM.CloseShard", { { "shard", shard }, { "seconds", seconds } });
+			}
+		}
+
+		void luaSwitchWorldNow()
+		{
+			g_runtime->session->GetRealm().SwitchWorldNow();
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("Player.SwitchWorldNow", {});
+			}
+		}
+
+		void luaTradeWith(const std::string& guid)
+		{
+			g_runtime->session->GetRealm().InitiateTrade(guidFromString(guid));
+		}
+
+		void luaAcceptTradeInvite()
+		{
+			g_runtime->session->GetRealm().AcceptTradeInvite();
+		}
+
+		void luaOfferMoney(const uint32 money)
+		{
+			g_runtime->session->GetRealm().TradeSetMoney(money);
+		}
+
+		bool luaHasTradeInvite()
+		{
+			return g_runtime->hasTradeInvite;
+		}
+
+		bool luaIsTrading()
+		{
+			return g_runtime->isTrading;
+		}
+
+		/// Returns the last notice about the closing of the shard: { type, seconds, name, counter }.
+		luabind::object luaGetWorldClosing(lua_State* state)
+		{
+			static constexpr const char* names[] = { "countdown", "failed", "open", "group", "ended" };
+			static_assert(std::size(names) == game::world_closing_notice::Count_);
+
+			const WorldClosingNotice& notice = g_runtime->session->GetRealm().GetWorldClosing();
+			luabind::object result = luabind::newtable(state);
+			result["type"] = std::string(names[std::min<size_t>(notice.type, std::size(names) - 1)]);
+			result["seconds"] = notice.seconds;
+			result["name"] = notice.name;
+			result["counter"] = notice.counter;
+			return result;
+		}
+
 		void luaGmSetSpeed(const float speed)
 		{
 			g_runtime->session->GetRealm().CheatSpeed(speed);
@@ -2354,6 +2822,38 @@ namespace mmo
 				luabind::def_lambda("AssertImpl", &luaAssert),
 				luabind::def_lambda("Fail", &luaFail),
 				luabind::def_lambda("WaitUntilImpl", &luaWaitUntil),
+				luabind::def_lambda("IsDirect", &luaIsDirect),
+				luabind::def_lambda("IsNodeConnected", &luaIsNodeConnected),
+				luabind::def_lambda("GetNodePort", &luaGetNodePort),
+				luabind::def_lambda("CutNodeConnection", &luaCutNodeConnection),
+				luabind::def_lambda("CutNodeOnTransfer", &luaCutNodeOnTransfer),
+				luabind::def_lambda("IsWaitingNodeConnected", &luaIsWaitingNodeConnected),
+				luabind::def_lambda("CutWaitingNode", &luaCutWaitingNode),
+				luabind::def_lambda("SetWaitingNodeUnreachable", &luaSetWaitingNodeUnreachable),
+				luabind::def_lambda("SetConnectionDelay", &luaSetConnectionDelay),
+				luabind::def_lambda("GetShardChanges", &luaGetShardChanges),
+				luabind::def_lambda("GetWorldClosing", &luaGetWorldClosing),
+				luabind::def_lambda("SwitchWorldNow", &luaSwitchWorldNow),
+				luabind::def_lambda("TradeWith", &luaTradeWith),
+				luabind::def_lambda("HasTradeInvite", &luaHasTradeInvite),
+				luabind::def_lambda("AcceptTradeInvite", &luaAcceptTradeInvite),
+				luabind::def_lambda("OfferMoney", &luaOfferMoney),
+				luabind::def_lambda("IsTrading", &luaIsTrading),
+				luabind::def_lambda("GetLoadingScreens", &luaGetLoadingScreens),
+				luabind::def_lambda("LastShardChangeMs", &luaLastShardChangeMs),
+				luabind::def_lambda("ArrivalMaxVigor", &luaArrivalMaxVigor),
+				luabind::def_lambda("ArrivalHealth", &luaArrivalHealth),
+				luabind::def_lambda("ArrivalMaxHealth", &luaArrivalMaxHealth),
+				luabind::def_lambda("OnNextSwitch", &luaOnNextSwitch),
+				luabind::def_lambda("SendMail", &luaSendMail),
+				luabind::def_lambda("RequestMails", &luaRequestMails),
+				luabind::def_lambda("GetMailCount", &luaGetMailCount),
+				luabind::def_lambda("TakeMailMoney", &luaTakeMailMoney),
+				luabind::def_lambda("AcceptPartyOnTransfer", &luaAcceptPartyOnTransfer),
+				luabind::def_lambda("SetNodePort", &luaSetNodePort),
+				luabind::def_lambda("LastEnterWorldFailure", &luaLastEnterWorldFailure),
+				luabind::def_lambda("TryReconnectImpl", &luaTryReconnect),
+				luabind::def_lambda("ReloginImpl", &luaRelogin),
 				luabind::def_lambda("ExpectDisconnect", &luaExpectDisconnect),
 				luabind::def_lambda("IsDisconnected", &luaIsDisconnected),
 				luabind::def_lambda("LastKickReason", &luaLastKickReason),
@@ -2375,6 +2875,10 @@ namespace mmo
 				luabind::def_lambda("ClearHeardSounds", &luaClearHeardSounds),
 				luabind::def_lambda("IsSubsystemAvailable", &luaIsSubsystemAvailable),
 				luabind::def_lambda("SubsystemStatusCount", &luaSubsystemStatusCount),
+				luabind::def_lambda("MyCharacterName", &luaMyCharacterName),
+				luabind::def_lambda("CheckCharacterName", &luaCheckCharacterName),
+				luabind::def_lambda("CheckedCharacterName", &luaCheckedCharacterName),
+				luabind::def_lambda("CharacterNameResult", &luaCharacterNameResult),
 				luabind::def_lambda("LastBugReportResult", &luaLastBugReportResult),
 				luabind::def_lambda("ClearLastBugReportResult", &luaClearLastBugReportResult),
 				luabind::def_lambda("SubmitBugReport", &luaSubmitBugReport),
@@ -2383,6 +2887,14 @@ namespace mmo
 				luabind::def_lambda("ClearLastFriendCommandResult", &luaClearLastFriendCommandResult),
 				luabind::def_lambda("FriendListUpdateCount", &luaFriendListUpdateCount),
 				luabind::def_lambda("FriendInvite", &luaFriendInvite),
+				luabind::def_lambda("TutorialStateCount", &luaTutorialStateCount),
+				luabind::def_lambda("IsTutorialStateKnown", &luaIsTutorialStateKnown),
+				luabind::def_lambda("IsTutorialEnabled", &luaIsTutorialEnabled),
+				luabind::def_lambda("IsTutorialIntroQuestRewarded", &luaIsTutorialIntroQuestRewarded),
+				luabind::def_lambda("IsTutorialLessonDone", &luaIsTutorialLessonDone),
+				luabind::def_lambda("CompleteTutorialLesson", &luaCompleteTutorialLesson),
+				luabind::def_lambda("SetTutorialEnabled", &luaSetTutorialEnabled),
+				luabind::def_lambda("ResetTutorial", &luaResetTutorial),
 				luabind::def_lambda("RequestFriendList", &luaRequestFriendList),
 				luabind::def_lambda("LastGuildCommandResult", &luaLastGuildCommandResult),
 				luabind::def_lambda("ClearLastGuildCommandResult", &luaClearLastGuildCommandResult),
@@ -2397,7 +2909,9 @@ namespace mmo
 				luabind::def_lambda("GetHealth", &luaGetHealth),
 				luabind::def_lambda("GetMaxHealth", &luaGetMaxHealth),
 				luabind::def_lambda("GetAttribute", &luaGetAttribute),
+				luabind::def_lambda("GetAttackPower", &luaGetAttackPower),
 				luabind::def_lambda("GetAvailableAttributePoints", &luaGetAvailableAttributePoints),
+				luabind::def_lambda("GetAssignedAttributePoints", &luaGetAssignedAttributePoints),
 				luabind::def_lambda("AddAttributePoint", &luaAddAttributePoint),
 				luabind::def_lambda("GetLevel", &luaGetLevel),
 				luabind::def_lambda("GetPower", &luaGetPower),
@@ -2418,6 +2932,7 @@ namespace mmo
 				luabind::def_lambda("LastCastTime", &luaLastCastTime),
 				luabind::def_lambda("PeriodicTickCount", &luaPeriodicTickCount),
 				luabind::def_lambda("LastPeriodicAmount", &luaLastPeriodicAmount),
+				luabind::def_lambda("GetPeriodicCrits", &luaGetPeriodicCrits),
 				luabind::def_lambda("GetName", &luaGetName),
 				luabind::def_lambda("GetPosX", &luaGetPosX),
 				luabind::def_lambda("GetPosY", &luaGetPosY),
@@ -2429,6 +2944,8 @@ namespace mmo
 				luabind::def_lambda("GetTradeSkillMax", &luaGetTradeSkillMax),
 				luabind::def_lambda("GetItemCount", &luaGetItemCount),
 				luabind::def_lambda("GetMoney", &luaGetMoney),
+				luabind::def_lambda("GetBankBagSlotCount", &luaGetBankBagSlotCount),
+				luabind::def_lambda("BuyBankBagSlot", &luaBuyBankBagSlot),
 				luabind::def_lambda("GetXp", &luaGetXp),
 				luabind::def_lambda("GetNextLevelXp", &luaGetNextLevelXp),
 				luabind::def_lambda("GetStandState", &luaGetStandState),
@@ -2447,6 +2964,7 @@ namespace mmo
 				luabind::def_lambda("FindObjectByEntryImpl", &luaFindObjectByEntry),
 				luabind::def_lambda("FindNearestObjectByEntryImpl", &luaFindNearestObjectByEntry),
 				luabind::def_lambda("GetObjectState", &luaGetObjectState),
+				luabind::def_lambda("GetObjectDynamicFlags", &luaGetObjectDynamicFlags),
 				luabind::def_lambda("GetUnitFlags", &luaGetUnitFlags),
 				luabind::def_lambda("GetOwner", &luaGetOwner),
 				luabind::def_lambda("GetTarget", &luaGetTarget),
@@ -2475,6 +2993,7 @@ namespace mmo
 				luabind::def_lambda("FaceUnit", &luaFaceUnit),
 				luabind::def_lambda("CastSpellImpl", &luaCastSpell),
 				luabind::def_lambda("CastSpellOnObject", &luaCastSpellOnObject),
+				luabind::def_lambda("UseObject", &luaUseObject),
 				luabind::def_lambda("CancelCast", &luaCancelCast),
 				luabind::def_lambda("StartAttack", &luaStartAttack),
 				luabind::def_lambda("StopAttack", &luaStopAttack),
@@ -2542,6 +3061,9 @@ namespace mmo
 				luabind::def_lambda("GM_ResetTimeOfDay", &luaGmResetTimeOfDay),
 				luabind::def_lambda("GM_ScheduleShutdown", &luaGmScheduleShutdown),
 				luabind::def_lambda("GM_CancelShutdown", &luaGmCancelShutdown),
+				luabind::def("GM_GetShards", &luaGmGetShards),
+				luabind::def_lambda("GM_GotoShard", &luaGmGotoShard),
+				luabind::def_lambda("GM_CloseShard", &luaGmCloseShard),
 				luabind::def_lambda("GM_AcceptQuest", &luaGmAcceptQuest),
 				luabind::def_lambda("GM_TurnInQuest", &luaGmTurnInQuest),
 				luabind::def_lambda("GM_ClearInventory", &luaGmClearInventory),
@@ -2562,6 +3084,8 @@ namespace mmo
 			function SendChat(message, channel, target) SendChatImpl(message, channel or "say", target or "") end
 			function MoveTo(x, y, z, timeoutMs) return MoveToImpl(x, y, z, timeoutMs or 30000) end
 			function LoginElsewhere(timeoutMs) return LoginElsewhereImpl(timeoutMs or 15000) end
+			function TryReconnect(timeoutMs) return TryReconnectImpl(timeoutMs or 30000) end
+			function Relogin(whileEntering, timeoutMs) return ReloginImpl(whileEntering or false, timeoutMs or 30000) end
 			function Reconnect(timeoutMs) return ReconnectImpl(timeoutMs or 30000) end
 
 			function FindUnitByEntry(entry)
@@ -2666,6 +3190,9 @@ namespace mmo
 				ResetTimeOfDay = function(transitionSeconds) return GM_ResetTimeOfDay(transitionSeconds or 8) end,
 				ScheduleShutdown = function(seconds) return GM_ScheduleShutdown(seconds) end,
 				CancelShutdown = function() return GM_CancelShutdown() end,
+				GetShards = function() return GM_GetShards() end,
+				GotoShard = function(id) GM_GotoShard(id) end,
+				CloseShard = function(id, seconds) GM_CloseShard(id, seconds) end,
 				AcceptQuest = GM_AcceptQuest,
 				TurnInQuest = function(questId, rewardChoice) GM_TurnInQuest(questId, rewardChoice or 0) end,
 				ClearInventory = GM_ClearInventory,
@@ -2717,6 +3244,20 @@ namespace mmo
 				// never cleared and is simply still being repeated".
 				transcript.Event("attack_swing_recovered", {});
 			}) };
+		const scoped_connection nodeSwitchRecorder { realm.NodeSwitched.connect([&runtime]() { runSwitchAction(runtime); }) };
+		const scoped_connection mailListRecorder { realm.MailListReceived.connect(
+			[&runtime](const std::vector<MailInfo>& mails) { runtime.mails = mails; }) };
+		const scoped_connection tradeInviteRecorder { realm.TradeInviteReceived.connect(
+			[&runtime](const std::string&, uint64) { runtime.hasTradeInvite = true; }) };
+		const scoped_connection tradeOpenedRecorder { realm.TradeOpened.connect(
+			[&runtime](const std::string&, uint64) { runtime.hasTradeInvite = false; runtime.isTrading = true; }) };
+		const scoped_connection tradeClosedRecorder { realm.TradeClosed.connect(
+			[&runtime](uint8) { runtime.isTrading = false; }) };
+		const scoped_connection worldNoticeRecorder { realm.WorldNotice.connect(
+			[&transcript](const uint8 notice)
+			{
+				transcript.Event("world_notice", { { "notice", static_cast<uint32>(notice) } });
+			}) };
 		const scoped_connection attackStartedRecorder { realm.AttackStarted.connect(
 			[&transcript](const uint64 attacker, const uint64 victim)
 			{
@@ -2754,14 +3295,18 @@ namespace mmo
 				transcript.Event("spell_go", { { "caster", guidToString(caster) }, { "spell_id", spellId } });
 			}) };
 		const scoped_connection periodicTickRecorder { realm.PeriodicAuraTicked.connect(
-			[&transcript, &runtime](const uint64 victim, const uint64 caster, const uint32 spellId, const uint32 auraType, const uint32 amount)
+			[&transcript, &runtime](const uint64 victim, const uint64 caster, const uint32 spellId, const uint32 auraType, const uint32 amount, const bool crit)
 			{
 				auto& ticks = runtime.periodicTicks[{ victim, spellId }];
 				++ticks.first;
 				ticks.second = amount;
+				if (crit)
+				{
+					++runtime.periodicCrits[{ victim, spellId }];
+				}
 				transcript.Event("periodic_tick",
 					{ { "victim", guidToString(victim) }, { "caster", guidToString(caster) }, { "spell_id", spellId },
-					  { "aura_type", auraType }, { "amount", amount } });
+					  { "aura_type", auraType }, { "amount", amount }, { "crit", crit } });
 			}) };
 		const scoped_connection unitCastStartedRecorder { realm.UnitCastStarted.connect(
 			[&transcript, &runtime](const uint64 caster, const uint32 spellId, const GameTime castTime)

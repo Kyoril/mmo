@@ -53,6 +53,9 @@ namespace mmo
 			/// The player behind this unit watches a cutscene: the character stands where it is, takes
 			/// no damage and is ignored by creatures until the cutscene is over.
 			InCutscene = 0x00000040,
+
+			/// The creature's level is displayed with an elite crest.
+			Elite = 0x00000080,
 		};
 	}
 
@@ -341,7 +344,11 @@ namespace mmo
 			///	one byte per attribute id (attribute i lives in field i / 4 at bit (i % 4) * 8).
 			AttributePointCost,
 
-			TalentPoints = AttributePointCost + AttributePointCostFieldCount,
+			/// @brief AttributePointCostFieldCount 32 bit fields: points the player assigned to every
+			///	attribute, packed like AttributePointCost and capped at 255.
+			AttributePointsAssigned = AttributePointCost + AttributePointCostFieldCount,
+
+			TalentPoints = AttributePointsAssigned + AttributePointCostFieldCount,
 
 			// Visible item fields
 			VISIBLE_ITEM_FIELDS(1, TalentPoints),

@@ -35,12 +35,13 @@ The boss tables as of this rule:
 | Loot entry | Boss(es) | Rare group |
 |---|---|---|
 | 2 | Thaldrik Flamegnash (1) | items 32, 34, 35; item 32 at `dropchance = 100` |
-| 28 | Sevrin Wax (81), Cantor Veyr (88) | items 116-119, all equal-chance |
-| 29 | Ossuar (84), Brother Oswin (86) | items 146-148, all equal-chance |
-| 30 | Choirmistress Vell (85), Sister Mereth (87) | items 149-151, all equal-chance |
+| 28 | Cantor Veyr (88) | items 116, 117, 118, 119, 42, 336, 337, all equal-chance |
+| 29 | Brother Oswin (86) | items 146, 147, 148, 196, 316, 317, all equal-chance |
+| 30 | Sister Mereth (87) | items 149, 150, 151, 345, 346, all equal-chance |
+| 67 | Prior Wystan (225) | items 282, 283, 284, 285, 286, 287, all equal-chance |
 
-Epics are not covered by this rule: loot entry 28 additionally holds the dungeon's epic
-(item 152, `dropchance = 6`) in its extras group, so a lucky kill is one blue *plus* a purple.
+Epics are not covered by this rule: loot entries 28 and 67 each hold one epic (items 152 and 288,
+`dropchance = 6`) in their extras group, so a lucky kill is one blue *plus* a purple.
 
 Entry 28 used to list item 136 (*Seal of the Barrow-King*) among its extras as well, which is how a
 kill could drop two blues. It was removed; the ring is the reward of quest 53 *The Barrow-King* and
@@ -69,7 +70,7 @@ Linen cloth (item 68) comes from two tables and no others, so its supply is tune
 | Loot entry | Content | Linked by |
 |---|---|---|
 | 32 *Humanoid Cloth - Scarce - Level 1-10* | 1-2 linen at 20 % | kobolds, skeletons and other humanoid undead |
-| 67 *Humanoid Cloth - Common - Level 1-10* | 1-3 linen at 40 % | living humans: bandits, poachers, smugglers, cultists |
+| 70 *Humanoid Cloth - Common - Level 1-10* | 1-3 linen at 40 % | living humans: bandits, poachers, smugglers, cultists |
 
 Every hostile humanoid up to level 10 links exactly one of them, bosses included; beasts and demons link
 neither. Some level 11 undead of the Hollow Choir link entry 32 as well. Never add linen to another table.

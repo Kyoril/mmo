@@ -20,6 +20,9 @@ powershell -File tools/e2e/e2e_run.ps1
 
 - Exit code `0` = every scenario had its expected result, `1` otherwise.
 - Per-scenario JSONL transcripts and a `summary.json` land in `e2e/runtime/logs/`.
+- To run the suite in parallel, start `e2e_run.ps1 -Part 1/3`, `-Part 2/3`, ... in separate shells, each
+  with its own `MMO_E2E_STACK` (1-9): every stack has its own ports, databases and runtime directory
+  (`e2e/runtime/stack<n>`).
 - `-Scenario <name>` runs a single scenario, `-KeepStack` leaves the servers running
   (then use `-NoStack` on subsequent runs for a fast inner loop, and
   `tools/e2e/e2e_down.ps1` when done).
@@ -40,6 +43,14 @@ powershell -File tools/e2e/e2e_run.ps1 -Scenario e2e/playtests/first_quests_no_g
 ```
 
 ## Writing a scenario
+
+**First ask whether it has to be a scenario.** Every one is paid for in each nightly and release
+check. Rules (spells, procs, combat, AI, loot) belong in a unit test, authored content (quest chains,
+encounters, spawns) in a data test under `tools/tests/`. A scenario is for what needs the real stack:
+login, relog and persistence, node and shard changes, the packet exchange. Prefer one more assert in an
+existing scenario. A new one stays under 20 seconds, waits for conditions instead of sleeping, and
+names in its header what a unit test could not have covered. See "Which Test to Write" in
+[CLAUDE.md](../CLAUDE.md).
 
 Scenarios are Lua files in `e2e/scenarios/`. Each runs in a fresh client process with a
 fresh character (GM level 3), spawned into map 0. A scenario passes when it reaches the
@@ -89,14 +100,15 @@ Queries (`g` is a guid string; numeric queries return `-1` for unknown units):
 `GetTradeSkill(skillId)` / `GetTradeSkillMax(skillId)` (own profession skill value / cap, `-1`
 when the skill is not known),
 `GetXp()`, `GetNextLevelXp()` (own character only),
-`GetAttribute(g, attributeId)` (total value of an attribute, ids from `attributes.data`), `GetAvailableAttributePoints()` (own character only),
+`GetAttribute(g, attributeId)` (total value of an attribute, ids from `attributes.data`), `GetAttackPower(g)` (melee attack power of a player), `GetAvailableAttributePoints()` and `GetAssignedAttributePoints(attributeId)` (points spent on it, which decide its stages; own character only),
 `LastCastResult()` (`"none" | "pending" | "started" | "ok" | "failed:<reason>"`; crafting
 failures report the numeric reason, e.g. `failed:21` = skill too low, `failed:22` = inventory full),
 `LastSwingError()` (`"none" | "out_of_range" | "wrong_facing" | "target_dead" | ...`),
 `SwingErrorCount()`, `SwingRecoveryCount()` (swing outcomes are reported by the server as
 *transitions*, so these count changes, not swings: an attack that stays out of range reports
 one error, and the swing that lands again reports one recovery),
-`FindUnitByEntry(entry) -> g|nil`, `FindUnitByName(name) -> g|nil`,
+`FindUnitByEntry(entry) -> g|nil`, `FindUnitByName(name) -> g|nil` (the first call that
+meets an unknown player only asks the realm for the name, so poll it with `WaitUntil`),
 `FindNearestUnitByEntry(entry, x, y, z) -> g|nil` (the living creature of that entry closest to a
 position, for places with several of one entry — `FindUnitByEntry` yields whichever the client met
 first),
@@ -104,6 +116,7 @@ first),
 `FindNearestObjectByEntry(entry, x, y, z) -> g|nil` (the one closest to a position, for maps with
 several objects of one entry, e.g. the Hollow Choir's seals),
 `GetObjectState(g)` (the object's State field; doors: 0 = closed, 1 = open),
+`GetObjectDynamicFlags(g)` (what this player may do with it: 1 = interactable, 2 = direct use, see `dynamic_world_object_flags`),
 `GetUnitFlags(g)` (the unit's replicated Flags field),
 `DespawnReason(g)` (why the server last removed `g` from this client: `"destroyed"` = removed from
 the world, `"out_of_sight"` = left our view, `"none"` = never removed),
@@ -133,6 +146,7 @@ cast-time modifiers on creatures),
 `PeriodicTickCount(g, spellId)` / `LastPeriodicAmount(g, spellId)` (ticks of `spellId`'s periodic
 aura on `g` the server logged — PeriodicAuraLog — and the amount the latest one dealt or healed,
 `-1` if none: exact tick values, which a health bar blurs with regeneration),
+`GetPeriodicCrits(g, spellId)` (how many of those ticks were critical),
 `GetStandState(g)` (0 = Stand, 1 = Sit, 2 = Sleep, 3 = Dead, 4 = Kneel),
 `GetSitPoseEmote(g)`, `GetMoodEmote(g)`,
 `GetRunSpeed(g)` (run speed in yards per second as the server last set it: creation or a forced
@@ -158,12 +172,17 @@ Actions:
 automatically), `CastSpellOnObject(spellId, g) -> bool` (world-object target, e.g.
 the Open spell on a door; chests and quest objects are used the same way, with the generic
 Open spell 39 and its 5 s cast — a chest then has its loot window open, a quest object grants
-its use credit and runs its `OnInteraction` triggers), `CancelCast()`, `StartAttack(g)`, `StopAttack()`,
+its use credit and runs its `OnInteraction` triggers), `UseObject(g)` (uses a world object without a spell:
+mailboxes, and every object while in godmode), `CancelCast()`, `StartAttack(g)`, `StopAttack()`,
 `MoveTo(x, y, z [, timeoutMs]) -> bool` (nav-mesh pathing),
 `SendChat(msg [, channel [, target]])` (channel `"say"` (default), `"party"`, `"yell"`, `"emote"`, `"guild"`, `"general"` or `"whisper"`, which needs the target name), `GetWhisperCount()` and `GetLastWhisper()` for whispers received,
 `GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GetSayCount(g)` and `GetLastSay(g)`
 for what a creature said within earshot (its say lines, e.g. from a trigger's Say action), `GuildInvite(name)`,
 `GuildLeave()`, `LastGuildCommandResult()` / `ClearLastGuildCommandResult()` (game::guild_command_result, -1 for none),
+`CompleteTutorialLesson(id)`, `SetTutorialEnabled(on)`, `ResetTutorial()` (sent to the realm only: the
+state below changes with the next login, so it shows what was stored), `TutorialStateCount()` /
+`IsTutorialStateKnown()` (states received since the connection was established), `IsTutorialEnabled()`,
+`IsTutorialLessonDone(id)`, `IsTutorialIntroQuestRewarded()`,
 `InviteToParty(name)`, `AcceptPartyInvitation()` (only once `HasPendingPartyInvitation()` is
 true: the realm disconnects a client that accepts with no invitation pending), `LeaveParty()`,
 `IsInParty()`, `GetPartyMemberCount()`, `EquipFromBackpack()` (asks the server to equip every
@@ -190,6 +209,7 @@ slots count from 0), `ReleaseLoot(g)` (closes it),
 accepts it only on a page the npc offers this character — the root menu or a page reachable from it
 through `GossipMenu` options — and only if the option's condition is met, so a refused option simply
 has no effect),
+`BuyBankBagSlot(g)` (opens the bank at the banker `g` and buys the next bag slot) and `GetBankBagSlotCount()`,
 `UseItem(itemId [, g]) -> bool` (uses an item from the backpack, optionally on a unit, e.g. a quest
 item whose spell targets a creature; false if the backpack holds no such item),
 `DoEmote(emoteId)` (emote 4 = Sit, a pose emote that toggles: performing it again
@@ -258,7 +278,8 @@ character, like godmode)
   invisible to any test that reconnects with a new object. A stale cipher surfaces as
   "Received a malformed packet" the instant the realm answers, never as a decryption error.
 - `Reconnect` clears any `ExpectDisconnect()` the scenario armed: the new session is a fresh
-  one, so a drop after it fails the run again unless you arm it a second time.
+  one, so a drop after it fails the run again unless you arm it a second time. It also ends the
+  session opened by `LoginElsewhere`, so the pair can be used repeatedly to relog.
 - `LoginElsewhere` stops at the login server on purpose: the duplicate-login displacement
   fires as soon as `LogonProof` succeeds, so picking a realm and a character would only make
   the scenario slower. It also means the second session never enters the world — don't reach
@@ -284,6 +305,37 @@ character, like godmode)
   gives the scenario a dedicated character so it does not share progression state with
   other scenarios of the same class (see `quest_path_1_to_10.lua`, which must start
   at level 1).
+- `-- e2e-companions: <count> <script>` gives the scenario extra players: `<count>` clients that run
+  `e2e/companions/<script>.lua` while it runs, each with its own GM account. Their characters
+  belong to this scenario alone, because characters keep their position: they are named `Crowd`, then the
+  letters of `e2e-own-character` (required here, at most 6), then `a`, `b`, ..., e.g. `Crowddra`. Wait
+  for them with `FindUnitByName` (see `dynamic_respawn.lua`). The runner stops them afterwards; their output is in `e2e/runtime/logs/companion_<n>.*`.
+- `-- e2e-companions-gm: 0` gives the companions ordinary accounts. Game masters skip the login queue.
+- `-- e2e-stack: shards` runs the scenario on a stack with two world nodes (`e2e_up.ps1 -Shards`): two
+  shards per map, the second one opened for the second player, and a world that is full with four
+  players per map. Players connect to the first node themselves and reach the second one through the realm.
+  The runner runs these after all others and brings up the other stack in between.
+- `-- e2e-stack: direct` is the same with players connecting to both nodes themselves, which a change of the
+  shard without a loading screen needs, and a limit of five players. `-- e2e-stack: onenode` runs both shards on one node.
+- `-- e2e-stack: merging` is `direct` with up to three players per shard, so that a shard can be closed with `GM.CloseShard(id, seconds)`;
+  see `e2e/shared/merging.lua`. `mixedmerging` has one node that players reach through the realm, and with `automerge`
+  half-empty shards merge on their own within seconds.
+- `-- e2e-stack: retiring` has two nodes and one shard per map, as production has, to retire a node; see `e2e/shared/retiring.lua`.
+- `-- e2e-kills-server: 1` brings the stack up again after the scenario, which kills one of the servers (`e2e/shared/kill_node.lua`).
+- `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
+  through the realm. On the normal stack the client connects to the world node itself.
+- `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` and `AcceptPartyOnTransfer()` (at the next map change),
+  `SetNodePort(port)` (0 = the real one), `Relogin([whileEntering])`, `TryReconnect()` (false if the login is
+  refused) and `LastEnterWorldFailure()` test the connection to the world node, see the `node_*` scenarios.
+- `GetShardChanges()`, `GetLoadingScreens()` and `LastShardChangeMs()` (from the word of the old node to the own
+  character of the new one) tell how the player got to another shard. `IsWaitingNodeConnected()`,
+  `CutWaitingNode()` and `SetWaitingNodeUnreachable(bool)` deal with the second connection, on which the client waits
+  at the new node. `OnNextSwitch("logout" | "disconnect" | "leave_group" | "fall")` does something at the moment of the
+  switch, `ArrivalMaxVigor()`, `ArrivalHealth()` and `ArrivalMaxHealth()` tell how complete the character was at first sight, and `SetConnectionDelay(realmMs, nodeMs)` stretches such moments. `e2e/shared/seamless.lua` has what the
+  `seamless_*` scenarios share; set `COMPANION` to the name of the companion and load it with `dofile("e2e/shared/seamless.lua")`.
+- `SendMail(recipient, money)`, `RequestMails()`, `GetMailCount()` and `TakeMailMoney(index)`.
+- `e2e_run.ps1 -RealmDelay <ms>` / `-NodeDelay <ms>` hold back what the clients receive on one of the two
+  connections. The suite has to be green either way: nothing may rely on an order between them.
 - Where a scenario leaves the character is shared state too: the next scenario of the
   same class starts there, and most scenarios port only relative to where they stand
   (`GM.Worldport(0, GetPosX(me) + 3, ...)`). A scenario that travels to another
@@ -311,6 +363,8 @@ character, like godmode)
 tools/e2e/           e2e_up.ps1 / e2e_down.ps1 / e2e_run.ps1 / e2e_common.psm1
 src/e2e_client/      headless client (ported mmo_bot core) + Lua scenario engine
 e2e/scenarios/       committed test scenarios (*.lua)
+e2e/companions/      scripts of the extra players some scenarios ask for (*.lua)
+e2e/shared/          Lua helpers several scenarios load with dofile (the way to a key, for example)
 e2e/runtime/         generated: configs, pids, logs, transcripts (gitignored)
 ```
 

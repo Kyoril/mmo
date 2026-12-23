@@ -30,6 +30,7 @@ namespace
 		light.innerConeAngle = 20.0f;
 		light.outerConeAngle = 70.0f;
 		light.fogScattering = 3.0f;
+		light.flicker = 0.4f;
 		return light;
 	}
 
@@ -67,6 +68,7 @@ TEST_CASE("World model lights round-trip cone angles and fog scattering", "[worl
 	CHECK(light.innerConeAngle == Approx(20.0f));
 	CHECK(light.outerConeAngle == Approx(70.0f));
 	CHECK(light.fogScattering == Approx(3.0f));
+	CHECK(light.flicker == Approx(0.4f));
 }
 
 TEST_CASE("Version 2.0 world model lights load with default cone and fog values", "[world_model]")

@@ -32,7 +32,15 @@ webServer =
 
 playerManager = 
 (
-	maxCount = 100
+	maxCount = ${WORLD_MAX_PLAYERS:-400}
+	characterSaveSeconds = ${CHARACTER_SAVE_SECONDS:-60}
+)
+
+playerServer =
+(
+	port = ${NODE_PLAYER_PORT:-8140}
+	publicAddress = "${NODE_PUBLIC_ADDRESS}"
+	publicPort = ${NODE_PUBLIC_PORT:-0}
 )
 
 folders =

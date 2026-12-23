@@ -95,6 +95,18 @@ namespace mmo
 		/// @param value Clamped to [0, light_math::MaxFogScattering].
 		void SetFogScattering(float value);
 
+		/// @brief Gets how much of the light's strength flickers like a fire (0 = steady, 1 = all of it).
+		[[nodiscard]] float GetFlicker() const { return m_flicker; }
+
+		/// @brief Sets how much of the light's strength flickers like a fire.
+		/// @param value Clamped to [0, 1].
+		void SetFlicker(float value);
+
+		/// @brief Gets the intensity of the light at a moment, with its flicker applied.
+		/// @remark Lights at different positions flicker out of step with each other.
+		/// @param timeSeconds Any running clock. Keep it small (wrapped) so float precision holds.
+		[[nodiscard]] float GetFlickeredIntensity(float timeSeconds) const;
+
 		const Vector3& GetPosition() const { return m_position; }
 
 		void SetPosition(const Vector3& position) { m_position = position; m_derivedTransformDirty = true; }
@@ -173,6 +185,7 @@ namespace mmo
 		float m_innerConeAngle { light_math::DefaultInnerConeAngle };
 		float m_outerConeAngle { light_math::DefaultOuterConeAngle };
 		float m_fogScattering { 1.0f };
+		float m_flicker { 0.0f };
 
 		Vector3 m_position{ Vector3::Zero };
 		Vector3 m_direction{ Vector3::UnitZ };

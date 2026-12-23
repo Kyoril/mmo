@@ -41,11 +41,13 @@
 #include "luabind_lambda.h"
 #include "platform.h"
 #include "systems/quest_client.h"
+#include "systems/unit_gossip_voice.h"
 #include "systems/trainer_client.h"
 #include "systems/vendor_client.h"
 #include "systems/party_info.h"
 #include "systems/talent_client.h"
 #include "systems/trade_client.h"
+#include "game/attribute_stages.h"
 #include "game/aura.h"
 #include "game/item.h"
 #include "game/spell.h"
@@ -394,6 +396,34 @@ namespace mmo
 
 			const auto* attribute = g_scriptAttributes->getById(static_cast<uint32>(attributeId));
 			return attribute ? GetLocalizedString(attribute->leveluptext(), attribute->leveluptext_loc(), GetClientLocale()) : std::string();
+		}
+
+		/// GetAttributeStageInfo(id, stage) -> assigned points needed for the stage (1 and up), id of the
+		/// spell it grants to the player's class. The threshold is 0 if there is no such stage.
+		void Script_GetAttributeStageInfo(const int32 attributeId, const int32 stage, int32& outThreshold, int32& outSpellId)
+		{
+			outThreshold = 0;
+			outSpellId = 0;
+
+			if (g_scriptAttributes == nullptr || attributeId < 0 || stage < 1)
+			{
+				return;
+			}
+
+			const auto* attribute = g_scriptAttributes->getById(static_cast<uint32>(attributeId));
+			if (attribute == nullptr)
+			{
+				return;
+			}
+
+			outThreshold = static_cast<int32>(GetAttributeStageThreshold(*attribute, static_cast<uint32>(stage)));
+
+			const auto player = ObjectMgr::GetActivePlayer();
+			const proto_client::ClassEntry* classEntry = player ? player->GetClass() : nullptr;
+			if (outThreshold > 0 && classEntry != nullptr)
+			{
+				outSpellId = static_cast<int32>(GetAttributeStageSpell(*attribute, *classEntry, static_cast<uint32>(stage)));
+			}
 		}
 
 		/// GetLevelUpAttributeGain(id) -> amount the attribute increased by with the most recent level up.
@@ -1192,7 +1222,8 @@ namespace mmo
 							   .def("IsConnected", &RealmConnector::IsConnected)
 							   .def("GetRealmName", &RealmConnector::GetRealmName)
 							   .def("DeleteCharacter", &RealmConnector::DeleteCharacter)
-							   .def("CancelConnect", &RealmConnector::CancelConnect)),
+							   .def("CancelConnect", &RealmConnector::CancelConnect)
+							   .def("LeaveLoginQueue", &RealmConnector::LeaveLoginQueue)),
 
 					   luabind::scope(
 						   luabind::class_<ItemInfo>("Item")
@@ -1277,10 +1308,10 @@ namespace mmo
 							   .def("GetType", &UnitHandle::GetType)
 							   .def("IsFriendly", &UnitHandle::IsFriendly)
 							   .def("IsHostile", &UnitHandle::IsHostile)
-							   .def("GetAttackPowerFromStat", &UnitHandle::GetAttackPowerFromStat)
-							   .def("GetHealthFromStat", &UnitHandle::GetHealthFromStat)
-							   .def("GetManaFromStat", &UnitHandle::GetManaFromStat)
+							   .def("IsElite", &UnitHandle::IsElite)
+							   .def("GetAttributeEffect", &UnitHandle::GetAttributeEffect)
 							   .def("GetAttributeCost", &UnitHandle::GetAttributeCost)
+							   .def("GetAssignedAttributePoints", &UnitHandle::GetAssignedAttributePoints)
 							   .def("HasProficiency", &UnitHandle::HasProficiency)
 								.def("__eq", &UnitHandle::operator==)),
 
@@ -1743,6 +1774,8 @@ namespace mmo
 					GameStateMgr::Get().SetGameState(WorldState::Name);
 				});
 
+				const CharacterView* character = m_charSelect.GetCharacterView(m_charSelect.GetSelectedCharacter());
+				LoadingScreen::SetEnteringCharacterLevel(character ? character->GetLevel() : 0);
 				LoadingScreen::Show(); }),
 
 					   luabind::def("print", &Script_Print),
@@ -1762,6 +1795,7 @@ namespace mmo
 					   luabind::def("GetAttributeInfo", &Script_GetAttributeInfo, luabind::joined<luabind::pure_out_value<2>, luabind::pure_out_value<3>, luabind::pure_out_value<4>>()),
 					   luabind::def("GetAttributeName", &Script_GetAttributeName),
 					   luabind::def("GetAttributeLevelUpText", &Script_GetAttributeLevelUpText),
+					   luabind::def("GetAttributeStageInfo", &Script_GetAttributeStageInfo, luabind::joined<luabind::pure_out_value<3>, luabind::pure_out_value<4>>()),
 					   luabind::def("GetLevelUpAttributeGain", &Script_GetLevelUpAttributeGain),
 					   luabind::def("UnitArmor", &Script_UnitArmor, luabind::joined<luabind::pure_out_value<2>, luabind::pure_out_value<3>>()),
 					   luabind::def("UnitMoney", &Script_UnitMoney),
@@ -2148,7 +2182,12 @@ namespace mmo
 																	   { PlaySound(sound); }),
 
 					   luabind::def<std::function<void(uint32)>>("PlaySoundEntry", [](uint32 soundId)
-																 { if (const auto& player = GetClientContext().soundEntryPlayer) { player->PlayEntry(soundId); } }),
+																 {
+																	 if (const auto& player = GetClientContext().soundEntryPlayer; player && player->PlayEntry(soundId) != InvalidChannel)
+																	 {
+																		 UnitGossipVoice::Get().HoldGoodbye(player->GetEntryLength(soundId));
+																	 }
+																 }),
 
 					   luabind::def<std::function<void(int32, int32)>>("RandomRoll", [this](int32 min, int32 max)
 																	   { m_realmConnector.RandomRoll(min, max); }),

@@ -26,6 +26,37 @@ namespace mmo
 	{
 	}
 
+	void SoundEntryPlayer::FadeOutMusic(const ChannelIndex channel, const float seconds, const GameTime now)
+	{
+		if (channel == InvalidChannel)
+		{
+			return;
+		}
+
+		m_audio.FadeChannel(channel, 1.0f, 0.0f, seconds, true);
+		m_fadingMusic = channel;
+		m_musicFadeStart = now;
+		m_musicFadeSeconds = seconds;
+	}
+
+	void SoundEntryPlayer::FinishMusicFade(const float seconds, const GameTime now)
+	{
+		if (m_fadingMusic == InvalidChannel)
+		{
+			return;
+		}
+
+		const ChannelIndex channel = m_fadingMusic;
+		m_fadingMusic = InvalidChannel;
+
+		// Once the fade is through, the channel may belong to another sound already
+		const float remaining = m_musicFadeSeconds - static_cast<float>(now - m_musicFadeStart) / 1000.0f;
+		if (remaining > seconds)
+		{
+			m_audio.FadeChannel(channel, remaining / m_musicFadeSeconds, 0.0f, seconds, true);
+		}
+	}
+
 	ChannelIndex SoundEntryPlayer::PlayEntry(const uint32 soundId, const float priority)
 	{
 		return PlayLoadedEntry(soundId, LoadEntry(soundId), priority);
@@ -311,6 +342,16 @@ namespace mmo
 
 	void CrossfadingSoundLoop::SetSound(const uint32 soundId)
 	{
+		RequestSound(soundId, 0.0f);
+	}
+
+	void CrossfadingSoundLoop::SetSoundWhileLoading(const uint32 soundId, const float fadeSeconds)
+	{
+		RequestSound(soundId, fadeSeconds);
+	}
+
+	void CrossfadingSoundLoop::RequestSound(const uint32 soundId, const float mixerFadeSeconds)
+	{
 		// Already waiting for exactly this sound to open: nothing to do.
 		if (soundId != 0 && soundId == m_pendingSoundId)
 		{
@@ -386,6 +427,7 @@ namespace mmo
 
 		m_pendingSoundId = soundId;
 		m_pendingSound = sound;
+		m_pendingMixerFade = mixerFadeSeconds;
 		StartPendingSoundIfReady();
 	}
 
@@ -415,7 +457,14 @@ namespace mmo
 		m_activeBaseVolume = m_player.GetEntryVolume(soundId);
 
 		const float fadeInSeconds = m_player.GetEntryFadeInSeconds(soundId);
-		if (fadeInSeconds > 0.0f)
+		if (m_pendingMixerFade > 0.0f)
+		{
+			// The mixer fades on top of the volume, which is at its final value for Update already.
+			m_audio.FadeChannel(m_activeChannel, 0.0f, 1.0f, m_pendingMixerFade, false);
+			m_activeFade = 1.0f;
+			m_activeFadeInPerSec = 0.0f;
+		}
+		else if (fadeInSeconds > 0.0f)
 		{
 			m_activeFade = 0.0f;
 			m_activeFadeInPerSec = 1.0f / fadeInSeconds;

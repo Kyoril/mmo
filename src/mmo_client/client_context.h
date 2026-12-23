@@ -37,6 +37,8 @@ namespace mmo
 	class PartyInfo;
 	class GuildClient;
 	class FriendClient;
+	class TutorialClient;
+	class WorldMergeClient;
 	class ChannelClient;
 	class CharCreateInfo;
 	class CharSelect;
@@ -113,6 +115,9 @@ namespace mmo
 		std::unique_ptr<PetInfo> petInfo;
 		/// @brief Availability of server subsystems announced by the realm.
 		std::unique_ptr<SubsystemClient> subsystemClient;
+		/// @brief The account's tutorial progress. Depends on questClient.
+		std::unique_ptr<TutorialClient> tutorialClient;
+		std::unique_ptr<WorldMergeClient> worldMergeClient;
 		/// @brief Files in-game bug reports. Depends on subsystemClient.
 		std::unique_ptr<BugReportClient> bugReportClient;
 		std::unique_ptr<Discord> discord;

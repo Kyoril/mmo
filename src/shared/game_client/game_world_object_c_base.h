@@ -24,7 +24,8 @@ namespace mmo
 
 		void Deserialize(io::Reader& reader, bool complete) override;
 
-		/// @brief Advances the door open/close animation, if one is playing.
+		/// @brief Advances the door open/close animation, if one is playing, and lets a closed door
+		/// block once the local player is out of it.
 		void Update(float deltaTime) override;
 
 		/// @copydoc GameObjectC::GetName
@@ -46,8 +47,19 @@ namespace mmo
 			return (Get<uint32>(object_fields::DynamicObjectFlags) & dynamic_world_object_flags::Interactable) != 0;
 		}
 
+		/// @brief Checks if the local player may use this object directly, without an open spell that
+		///	fits its lock (game masters in godmode).
+		/// @return true if the DirectUse dynamic flag is set, false otherwise.
+		bool IsDirectlyUsable() const
+		{
+			return (Get<uint32>(object_fields::DynamicObjectFlags) & dynamic_world_object_flags::DirectUse) != 0;
+		}
+
 	protected:
 		virtual void SetupSceneObjects();
+
+		/// A name for a scene object of this object.
+		[[nodiscard]] String MakeSceneName(const String& prefix) const;
 
 		virtual void OnDisplayIdChanged();
 
@@ -69,12 +81,17 @@ namespace mmo
 		void UpdateSparkEmitter(bool active);
 
 		/// @brief Applies the open or closed state of a door or chest from the State field. No-op for
-		/// other objects. A door's collision is disabled the instant opening starts and re-enabled the
-		/// instant closing starts, matching the server's edge-triggered line of sight blocking; a
-		/// chest only moves its lid.
+		/// other objects. A door's collision is disabled the instant opening starts and re-enabled
+		/// with the first update after closing starts, matching the server's edge-triggered line of
+		/// sight blocking (see UpdateDoorCollision); a chest only moves its lid.
 		/// @param animate true to play the Open/Close clip, false to snap to the settled pose
 		/// (initial spawn, mesh swap).
 		void ApplyOpenState(bool animate);
+
+		/// @brief Turns the collision of a closed door on as soon as the local player is out of it.
+		/// A door which closes on the player would otherwise hold them until it opens again. No-op
+		/// unless a door is waiting to block.
+		void UpdateDoorCollision();
 
 		/// @brief Gives every sub entity whose material exposes the "Dissolve" scalar parameter its
 		/// own material instance, so doors drawn as e.g. magic barriers can fade per object instead
@@ -96,6 +113,9 @@ namespace mmo
 
 		/// @brief Currently advancing open/close animation state (owned by the entity), if any.
 		AnimationState* m_openAnimState = nullptr;
+
+		/// @brief True while a closed door does not block yet, see UpdateDoorCollision.
+		bool m_doorCollisionPending = false;
 
 		/// @brief Per-object instances of the door materials that expose the "Dissolve" parameter.
 		std::vector<std::shared_ptr<MaterialInstance>> m_doorDissolveMaterials;

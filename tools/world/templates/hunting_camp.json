@@ -6,7 +6,7 @@
   "clear": [],
   "notes": [],
   "roles": [
-    {"name": "fire", "query": {"assets": ["Models/FalwynPlains/Props/Camp/SM_hc_CampFire_A.hmsh"]}, "count": [1, 1], "spacing": 0, "store": "wobj", "rule": {"type": "at_anchor"}},
+    {"name": "fire", "query": {"assets": ["Models/FalwynPlains/Props/Camp/Campfire.hwmo"]}, "count": [1, 1], "spacing": 0, "store": "wobj", "rule": {"type": "at_anchor"}},
     {"name": "tents", "query": {"tags": ["tent"]}, "count": [1, 2], "spacing": 6.0, "store": "wobj", "rule": {"type": "near_role", "role": "fire", "distance": [4.0, 7.0]}},
     {"name": "seats", "query": {"assets": ["Models/Swamp/SM_log_01.hmsh"]}, "count": [1, 2], "spacing": 2.5, "store": "wobj", "rule": {"type": "near_role", "role": "fire", "distance": [2.2, 3.5]}},
     {"name": "supplies", "query": {"assets": ["Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh", "Models/FalwynPlains/Buildings/SM_Crate.hmsh"]}, "count": [1, 3], "spacing": 1.5, "store": "wobj", "rule": {"type": "near_role", "role": "tents", "distance": [2.0, 4.0]}},

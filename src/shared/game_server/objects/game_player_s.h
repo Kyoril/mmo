@@ -25,6 +25,7 @@ namespace mmo
 	struct QuestStatusData;
 	class GameItemS;
 	class GameCreatureS;
+	class GameWorldObjectS;
 		class PlayerGroup;
 
 	namespace proto
@@ -154,6 +155,9 @@ namespace mmo
 		/// state): summon, dismiss, death, experience, levels, learned spells, created pets.
 		signal<void()> storedPetsChanged;
 
+		/// Signal fired after this player successfully used a world object.
+		signal<void(GameWorldObjectS&)> worldObjectUsed;
+
 		/// Fired when a new stored pet has to be created (granted or tamed). The realm creates it
 		/// with a database id and answers with OnPetCreated. The request has dbId 0. A pet that is
 		/// to be summoned as soon as it exists (a tamed pet) has wasSummoned set.
@@ -188,6 +192,10 @@ namespace mmo
 		/// @param gliding Whether the character glides.
 		/// @param inUpdraft Whether the glide is inside an updraft.
 		void SetVigorGliding(bool gliding, bool inUpdraft);
+
+		/// The character enters the world with this much Vigor instead of a full pool.
+		/// @param vigor The Vigor. Limited to the pool, which may only exist once the items are there.
+		void SetVigorOnSpawn(float vigor) { m_vigorOnSpawn = vigor; }
 
 		/// Ends a glide on the server's side: stops the Vigor drain of the glide and removes the
 		/// Gliding movement flag (teleport, map change, logout). Does nothing if the character does
@@ -318,6 +326,19 @@ namespace mmo
 		bool AddAttributePoint(uint32 attribute);
 
 		void ResetAttributePoints();
+
+		/// Grants the passive bonuses of the attribute stages reached with the assigned points and takes
+		///	back those no longer reached. The bonuses are derived from the points: they are no known
+		///	spells and never saved. Does nothing outside a world, where no spell can be cast;
+		///	ActivatePassiveSpells catches up on that.
+		void RefreshAttributeStages();
+
+		/// Gets the attribute stage spells currently in effect.
+		/// @returns The spell ids, ascending and without duplicates. Empty outside a world.
+		[[nodiscard]] const std::vector<uint32>& GetActiveStageSpells() const { return m_activeStageSpells; }
+
+		/// Activates the known passive spells and the attribute stage bonuses.
+		void ActivatePassiveSpells() override;
 
 		/// Applies a known class's saved attribute-point spending by replaying point allocations from a
 		///	clean slate. Spending made under a different attribute layout (see GetAttributeLayout), or
@@ -686,6 +707,9 @@ namespace mmo
 		/// @param pet The created pet.
 		void OnPetCreated(const PersistentPetData& pet);
 
+		/// Whether the realm still owes an answer to petCreationRequested.
+		[[nodiscard]] bool HasPendingPetCreation() const { return !m_pendingPetCreations.empty(); }
+
 		/// Tames a creature: it leaves the world and becomes a stored pet of the active class, which
 		/// is summoned once the realm created it.
 		/// @param target The creature to tame.
@@ -751,10 +775,25 @@ namespace mmo
 		/// Adds per-class attribute scaling (critblockchancestatsources) on top of the base chance.
 		float CriticalBlockChance() const override;
 
-	protected:
 		/// Melee crit chance from the active class's meleeCritSources.
 		float GetMeleeCritChanceFromAttributes() const override;
 
+		/// Spell and heal crit chance from the active class's spellCritSources.
+		float GetSpellCritChanceFromAttributes() const override;
+
+		/// Crit damage bonus from the active class's critDamageSources.
+		float GetCritDamageBonusFromAttributes() const override;
+
+		/// Crit taken reduction from the active class's critTakenSources.
+		float GetCritTakenReductionFromAttributes() const override;
+
+		/// Rage generation bonus from the active class's rageGenerationSources.
+		float GetRageGenerationBonusPct() const override;
+
+		/// Energy regeneration bonus from the active class's energyRegenSources.
+		float GetEnergyRegenBonusPct() const override;
+
+	protected:
 		/// Dodge chance from the active class's dodgeSources.
 		float GetDodgeChanceFromAttributes() const override;
 
@@ -844,6 +883,13 @@ namespace mmo
 		}
 
 	private:
+		/// @brief Writes one attribute's byte into a block of player fields which holds four
+		///	attributes per field, like AttributePointCost.
+		/// @param firstField First field of the block.
+		/// @param attribute Attribute id, smaller than MaxAttributes.
+		/// @param value The value to store.
+		void SetAttributeByte(uint32 firstField, uint32 attribute, uint8 value);
+
 		/// Gets the proficiency an item requires: its own, or else its subclass's.
 		/// @param itemEntry The item to inspect.
 		/// @return The proficiency id, or 0 if none is required.
@@ -871,6 +917,9 @@ namespace mmo
 
 		/// Starts over at full Vigor (entering a world).
 		void ResetVigor();
+
+		/// Applies SetVigorOnSpawn as soon as there is a pool.
+		void ApplyVigorOnSpawn();
 
 		/// The Vigor timer ended: Vigor ran out or regenerated to full.
 		void OnVigorTimer();
@@ -935,6 +984,13 @@ namespace mmo
 		/// Tells the client that a pet action failed, and returns the result.
 		pet_result::Type PetActionFailed(pet_result::Type result);
 
+		/// Spends one attribute point without refreshing the attribute stages.
+		/// @returns false if the attribute does not exist or the points do not suffice.
+		bool SpendAttributePoint(uint32 attribute);
+
+		/// Does the work of ApplyAttributeSpending except for refreshing the attribute stages.
+		bool ReplayAttributeSpending(const CharacterClassData& classData);
+
 	private:
 		String m_name;
 		Inventory m_inventory;
@@ -957,6 +1013,8 @@ namespace mmo
 		const proto::RaceEntry *m_raceEntry{ nullptr };
 		std::array<uint32, MaxAttributes> m_attributePointEnhancements;
 		std::array<uint32, MaxAttributes> m_attributePointsSpent;
+		/// Attribute stage spells currently in effect (see RefreshAttributeStages).
+		std::vector<uint32> m_activeStageSpells;
 		uint32 m_totalAvailablePointsAtLevel;
 		uint32 m_totalTalentPointsAtLevel;
 		std::map<uint32, QuestStatusData> m_quests;
@@ -1033,6 +1091,9 @@ namespace mmo
 		/// Set when exhaustion was signalled, cleared once Vigor is above zero again or a new drain
 		/// starts. Keeps the timer from signalling every tick while a glide waits for its stop.
 		bool m_vigorExhaustedSignalled = false;
+
+		/// Vigor the character brought along and has not got yet (SetVigorOnSpawn).
+		std::optional<float> m_vigorOnSpawn;
 
 	private:
 		friend io::Writer &operator<<(io::Writer &w, GamePlayerS const &object);
