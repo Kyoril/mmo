@@ -18,8 +18,10 @@ namespace mmo
 {
 	PlayerManager::PlayerManager(
 	    size_t playerCapacity,
-		MOTDManager& motdManager)
-		: m_playerCapacity(playerCapacity)
+		MOTDManager& motdManager,
+		MessageBus& bus)
+		: m_presence(bus, LocalWorker)
+		, m_playerCapacity(playerCapacity)
 		, m_motdManager(motdManager)
 	{
 		// Subscribe to MOTD changes
@@ -38,6 +40,7 @@ namespace mmo
 		ASSERT(position != m_positions.end());
 
 		m_index.Remove(player);
+		m_presence.RemoveSession(player.GetSessionId());
 		m_players.erase(position->second);
 		m_positions.erase(position);
 	}
@@ -54,10 +57,12 @@ namespace mmo
 		if (player.HasCharacterGuid())
 		{
 			m_index.SetCharacter(player, player.GetCharacterGuid(), player.GetCharacterName());
+			m_presence.SetCharacter(player.GetSessionId(), player.GetCharacterGuid(), player.GetCharacterName());
 		}
 		else
 		{
 			m_index.ClearCharacter(player);
+			m_presence.ClearCharacter(player.GetSessionId());
 		}
 	}
 
@@ -78,6 +83,7 @@ namespace mmo
 		std::scoped_lock playerLock{ m_playerMutex };
 
 		assert(added);
+		added->SetSessionId(m_presence.AddSession());
 		m_positions[added.get()] = m_players.insert(m_players.end(), added);
 
 		// Challenge the newly connected client for authentication

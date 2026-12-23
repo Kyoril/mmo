@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "base/macros.h"
 #include "base/typedefs.h"
 
 #include <compare>
@@ -34,6 +35,16 @@ namespace mmo
 
 		/// Gets the endpoint of a worker.
 		[[nodiscard]] static constexpr Endpoint Worker(const WorkerId worker) { return Endpoint(Kind::Worker, worker); }
+
+		/// Whether this is a worker.
+		[[nodiscard]] constexpr bool IsWorker() const { return m_kind == Kind::Worker; }
+
+		/// Gets the id of the worker. Only for a worker.
+		[[nodiscard]] constexpr WorkerId GetWorker() const
+		{
+			ASSERT(IsWorker());
+			return m_id;
+		}
 
 		constexpr auto operator<=>(const Endpoint&) const = default;
 

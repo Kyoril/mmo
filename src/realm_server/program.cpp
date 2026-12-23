@@ -3,6 +3,8 @@
 #include "program.h"
 #include "login_connector.h"
 #include "player_manager.h"
+#include "messaging/message_bus.h"
+#include "services/directory/directory_service.h"
 #include "player.h"
 #include "world_manager.h"
 #include "world_shard_link.h"
@@ -237,7 +239,12 @@ namespace mmo
 		// Create the MOTD manager
 		auto motdManager = std::make_unique<MOTDManager>(asyncMotdDb);
 
-		PlayerManager playerManager{ config.maxPlayers, *motdManager };
+		// Carries messages between the services and the sessions. Declared before all of them, because they
+		// register their handlers here and send until the end.
+		MessageBus messageBus{ sync, [&timerQueue]() { return timerQueue.GetNow(); }, false };
+		DirectoryService directoryService{ messageBus };
+
+		PlayerManager playerManager{ config.maxPlayers, *motdManager, messageBus };
 		playerManager.SetRealmName(config.realmName);
 
 		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
@@ -350,8 +357,9 @@ namespace mmo
 
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
-		updateShards = [&updateShards, &shardService, &timerQueue, &shutdownManager]()
+		updateShards = [&updateShards, &shardService, &timerQueue, &shutdownManager, &messageBus]()
 		{
+			messageBus.Update();
 			shardService.SetMergingPaused(shutdownManager.IsPending());
 			shardService.Update();
 			timerQueue.AddEvent([&updateShards]() { updateShards(); }, timerQueue.GetNow() + constants::OneSecond);
@@ -520,7 +528,7 @@ namespace mmo
 		// a SIGTERM arriving while a scheduled shutdown is winding down must not stop things again.
 		bool realmStopped = false;
 		const std::function<void()> stopRealm = [&worldServer, &playerServer, &webService, &playerManager, &worldManager,
-			 &shutdownSignals, &timerQueue, &ioWork, &databasePool, &realmStopped, &loginConnector]()
+			 &shutdownSignals, &timerQueue, &ioWork, &databasePool, &realmStopped, &loginConnector, &messageBus]()
 		{
 			if (realmStopped)
 			{
@@ -547,6 +555,9 @@ namespace mmo
 			// Then close what is already connected.
 			playerManager.DisconnectAll();
 			worldManager.DisconnectAll();
+
+			// Nobody is left who could do something with a message.
+			messageBus.Stop();
 
 			// The link to the login server is an open socket with a pending read, so it is outstanding
 			// io work like any other. tools/shutdown_check.py cannot see it: it runs the realm without

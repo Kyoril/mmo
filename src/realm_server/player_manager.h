@@ -10,6 +10,7 @@
 #include "dungeon_entrances.h"
 #include "realm_subsystem_table.h"
 #include "session_index.h"
+#include "sessions/session_presence.h"
 #include <memory>
 #include <mutex>
 #include <list>
@@ -47,7 +48,8 @@ namespace mmo
 		/// @param playerCapacity The maximum number of connections that can be connected at the same time.
 		explicit PlayerManager(
 		    size_t playerCapacity,
-			MOTDManager& motdManager
+			MOTDManager& motdManager,
+			MessageBus& bus
 		);
 		~PlayerManager();
 
@@ -148,6 +150,9 @@ namespace mmo
 		/// Where each player is in m_players.
 		std::unordered_map<const Player*, Players::iterator> m_positions;
 		SessionIndex<Player> m_index;
+
+		/// Tells the directory who is online here.
+		SessionPresence m_presence;
 		size_t m_playerCapacity;
 		mutable std::mutex m_playerMutex;
 		MOTDManager& m_motdManager;

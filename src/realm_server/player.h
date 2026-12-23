@@ -132,6 +132,12 @@ namespace mmo
 		/// Gets the account id the player is logged in with.
 		uint64 GetAccountId() const { return m_accountId; }
 
+		/// Gets the number that identifies this session among all sessions of the worker.
+		[[nodiscard]] uint64 GetSessionId() const { return m_sessionId; }
+
+		/// Set once by the player manager, when it takes the session.
+		void SetSessionId(const uint64 sessionId) { m_sessionId = sessionId; }
+
 		/// Gets the GM level of the player.
 		uint8 GetGMLevel() const { return m_gmLevel; }
 
@@ -579,6 +585,7 @@ namespace mmo
 		uint32 m_seed; // Random generated seed used for packet header encryption
 		uint32 m_clientSeed;
 		uint64 m_accountId;
+		uint64 m_sessionId = 0;
 		/// Whether the database is looking up a character name for this client. Only one lookup runs at a time.
 		bool m_nameCheckRunning{false};
 		/// The latest name the client asked for while a lookup was running.

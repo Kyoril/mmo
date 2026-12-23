@@ -2,6 +2,7 @@
 
 #include "catch.hpp"
 #include "mock_databases.h"
+#include "message_bus_fixture.h"
 
 #include "realm_server/friend_mgr.h"
 #include "realm_server/player_manager.h"
@@ -29,7 +30,8 @@ namespace
         MockMOTDDatabase motdDb;
         AsyncMOTDDatabase asyncMotdDb{ inlineWorker<IMOTDDatabase>(motdDb), syncResult };
         MOTDManager motdMgr{ asyncMotdDb };
-        PlayerManager playerMgr{ 100, motdMgr };
+        MessageBusFixture messages;
+        PlayerManager playerMgr{ 100, motdMgr, messages.bus };
 
         MockFriendDatabase mockDb;
         AsyncFriendDatabase asyncFriendDb{ inlineWorker<IFriendDatabase>(mockDb), syncResult };
@@ -47,7 +49,8 @@ TEST_CASE("FriendMgr IsLoaded is false before LoadAllFriendships completes", "[f
     MockMOTDDatabase motdDb;
     AsyncMOTDDatabase asyncMotdDb{ inlineWorker<IMOTDDatabase>(motdDb), syncResult };
     MOTDManager motdMgr{ asyncMotdDb };
-    PlayerManager playerMgr{ 100, motdMgr };
+    MessageBusFixture messages;
+    PlayerManager playerMgr{ 100, motdMgr, messages.bus };
 
     FriendMgr mgr{ asyncDb, playerMgr };
 
