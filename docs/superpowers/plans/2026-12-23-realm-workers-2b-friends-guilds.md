@@ -251,7 +251,7 @@ void GatherGuildPositions(MessageBus& bus, Endpoint worker, const std::vector<Wo
 
 ### Task 7: Measure, document, review
 
-- [ ] **Step 1:** `realm_load` in Release with 10,000 clients, once. Expected: valid, main thread not above 43.5 % by more than ten points. The tool has no friends and guilds; the run shows that logins did not get
+- [ ] **Step 1:** `realm_load` in Release with 10,000 clients, once. Expected: valid, main thread at most 48 % (41.7 and 43.5 % before). The tool has no friends and guilds; the run shows that logins did not get
   slower and that nothing else suffers.
 - [ ] **Step 2:** `docs/realm-services.md`: the two services, the profile and events of the Directory, "one message per worker with recipients", worker-to-worker requests. `docs/realm-load.md`: one row. **Commit**
   `docs: friends and guilds as services`.
