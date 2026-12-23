@@ -3,109 +3,55 @@
 #include "catch.hpp"
 
 #include "auth_protocol/srp_client.h"
+#include "auth_protocol/srp_server.h"
 #include "base/constants.h"
 
+#include <algorithm>
 #include <array>
 
 using namespace mmo;
 
 namespace
 {
-	/// The server side, as the realm calculates it for a world node (World::OnLogonProof).
-	class SrpServer final
-	{
-	public:
-		SrpServer(const String& authName, const SHA1Hash& authHash, const BigNumber& salt)
-			: m_authName(authName)
-			, m_salt(salt)
-		{
-			const std::vector<uint8> saltBytes = salt.asByteArray();
-			HashGeneratorSha1 gen;
-			gen.update(reinterpret_cast<const char*>(saltBytes.data()), saltBytes.size());
-			gen.update(reinterpret_cast<const char*>(authHash.data()), authHash.size());
-			const SHA1Hash hash = gen.finalize();
-			m_v = constants::srp::g.modExp(BigNumber{ hash.data(), hash.size() }, constants::srp::N);
-
-			m_b.setRand(19 * 8);
-			m_B = ((m_v * 3) + constants::srp::g.modExp(m_b, constants::srp::N)) % constants::srp::N;
-		}
-
-		[[nodiscard]] const BigNumber& GetB() const { return m_B; }
-
-		void Finish(const BigNumber& A)
-		{
-			const SHA1Hash uHash = Sha1_BigNumbers({ A, m_B });
-			BigNumber product = A;
-			product = product * m_v.modExp(BigNumber{ uHash.data(), uHash.size() }, constants::srp::N);
-			const BigNumber S = product.modExp(m_b, constants::srp::N);
-
-			const std::vector<uint8> bytes = S.asByteArray(32);
-			std::array<uint8, 40> key{};
-			for (size_t half = 0; half < 2; ++half)
-			{
-				std::array<uint8, 16> part{};
-				for (size_t i = 0; i < part.size(); ++i)
-				{
-					part[i] = bytes[i * 2 + half];
-				}
-				const SHA1Hash hash = sha1(reinterpret_cast<const char*>(part.data()), part.size());
-				for (size_t i = 0; i < hash.size(); ++i)
-				{
-					key[i * 2 + half] = hash[i];
-				}
-			}
-			sessionKey.setBinary(key.data(), key.size());
-
-			const SHA1Hash NHash = Sha1_BigNumbers({ constants::srp::N });
-			const SHA1Hash gHash = Sha1_BigNumbers({ constants::srp::g });
-			std::array<uint8, 20> combined{};
-			for (size_t i = 0; i < combined.size(); ++i)
-			{
-				combined[i] = NHash[i] ^ gHash[i];
-			}
-			const SHA1Hash nameHash = sha1(m_authName.data(), m_authName.size());
-
-			HashGeneratorSha1 gen;
-			Sha1_Add_BigNumbers(gen, { BigNumber{ combined.data(), combined.size() }, BigNumber{ nameHash.data(), nameHash.size() }, m_salt, A, m_B });
-			gen.update(reinterpret_cast<const char*>(key.data()), key.size());
-			proof = gen.finalize();
-
-			Sha1_Add_BigNumbers(gen, { A });
-			gen.update(reinterpret_cast<const char*>(proof.data()), proof.size());
-			gen.update(reinterpret_cast<const char*>(key.data()), key.size());
-			answer = gen.finalize();
-		}
-
-	public:
-		BigNumber sessionKey;
-		SHA1Hash proof {};
-		SHA1Hash answer {};
-
-	private:
-		String m_authName;
-		BigNumber m_salt;
-		BigNumber m_v;
-		BigNumber m_b;
-		BigNumber m_B;
-	};
-
 	SHA1Hash HashOf(const String& text)
 	{
 		return sha1(text.data(), text.size());
 	}
 
-	void CheckLogin(const BigNumber& salt)
+	/// The verifier that is stored for a name and its password.
+	BigNumber GetVerifier(const SHA1Hash& authHash, const BigNumber& salt)
 	{
-		const SHA1Hash authHash = HashOf("NODE:SECRET");
-		SrpServer server("NODE", authHash, salt);
-		auth::SrpClient client("NODE", authHash);
+		const std::vector<uint8> saltBytes = salt.asByteArray();
+		HashGeneratorSha1 gen;
+		gen.update(reinterpret_cast<const char*>(saltBytes.data()), saltBytes.size());
+		gen.update(reinterpret_cast<const char*>(authHash.data()), authHash.size());
+		const SHA1Hash hash = gen.finalize();
+		return constants::srp::g.modExp(BigNumber{ hash.data(), hash.size() }, constants::srp::N);
+	}
 
-		client.Calculate(server.GetB(), salt);
-		server.Finish(client.GetA());
+	/// Logs in the way it goes over the network.
+	std::optional<SrpResult> LogIn(auth::SrpClient& client, const SHA1Hash& storedHash, const BigNumber& salt)
+	{
+		SrpServer server(salt, GetVerifier(storedHash, salt));
+		client.Calculate(server.GenerateChallenge().B, salt);
 
-		REQUIRE(client.GetSessionKey() == server.sessionKey);
-		REQUIRE(client.GetProof() == server.proof);
-		REQUIRE(client.GetExpectedAnswer() == server.answer);
+		std::array<uint8, 32> A{};
+		std::ranges::copy(client.GetA().asByteArray(32), A.begin());
+		std::array<uint8, 20> proof{};
+		std::ranges::copy(client.GetProof(), proof.begin());
+		return server.VerifyProof(A, proof, "NODE");
+	}
+
+	/// Logs in with the right password and returns the session key.
+	BigNumber CheckLogin(const BigNumber& salt)
+	{
+		auth::SrpClient client("NODE", HashOf("NODE:SECRET"));
+		const std::optional<SrpResult> result = LogIn(client, HashOf("NODE:SECRET"), salt);
+
+		REQUIRE(result);
+		REQUIRE(client.GetSessionKey() == result->K);
+		REQUIRE(client.GetExpectedAnswer() == result->m2);
+		return result->K;
 	}
 }
 
@@ -117,6 +63,20 @@ TEST_CASE("Client and server calculate the same session key", "[srp]")
 		salt.setRand(32 * 8);
 		CheckLogin(salt);
 	}
+}
+
+TEST_CASE("A session key with a leading zero byte works", "[srp]")
+{
+	// One login in 256 has such a key. World nodes and realms were refused with the right password then.
+	BigNumber salt;
+	salt.setRand(32 * 8);
+
+	bool wasShort = false;
+	for (int i = 0; i < 10000 && !wasShort; ++i)
+	{
+		wasShort = CheckLogin(salt).getNumBytes() < 40;
+	}
+	CHECK(wasShort);
 }
 
 TEST_CASE("A salt with a leading zero byte works", "[srp]")
@@ -131,15 +91,10 @@ TEST_CASE("A salt with a leading zero byte works", "[srp]")
 	CheckLogin(BigNumber{ sent.data(), sent.size() });
 }
 
-TEST_CASE("A wrong password gives another proof", "[srp]")
+TEST_CASE("A wrong password is refused", "[srp]")
 {
 	BigNumber salt;
 	salt.setRand(32 * 8);
-	SrpServer server("NODE", HashOf("NODE:SECRET"), salt);
 	auth::SrpClient client("NODE", HashOf("NODE:GUESS"));
-
-	client.Calculate(server.GetB(), salt);
-	server.Finish(client.GetA());
-
-	CHECK(client.GetProof() != server.proof);
+	CHECK_FALSE(LogIn(client, HashOf("NODE:SECRET"), salt));
 }
