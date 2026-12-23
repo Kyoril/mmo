@@ -197,6 +197,34 @@ TEST_CASE_METHOD(DirectoryFixture, "A dungeon instance that was never created is
 	CHECK(directory.Describe().dungeons.empty());
 }
 
+TEST_CASE_METHOD(DirectoryFixture, "A dungeon instance follows its group to another node", "[shard_directory]")
+{
+	const InstanceId dungeon = GenerateInstanceId();
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0);
+	directory.EnterDungeon(2, NodeA, Crypt, dungeon, 0);
+	directory.Leave(1, 0);
+	directory.EnterDungeon(1, NodeB, Crypt, dungeon, 0);
+	directory.MarkOpen(dungeon);
+	REQUIRE(directory.Describe().dungeons.size() == 1);
+	CHECK(directory.Describe().dungeons[0].node == NodeB);
+
+	directory.RemoveNode(NodeB);
+	CHECK(directory.Describe().dungeons.empty());
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "A dungeon instance that runs already stays when its last player leaves", "[shard_directory]")
+{
+	const InstanceId dungeon = GenerateInstanceId();
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0);
+	directory.Leave(1, 0);
+	directory.MarkOpen(dungeon);
+
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0, true);
+	directory.Leave(1, 0);
+	REQUIRE(directory.Describe().dungeons.size() == 1);
+	CHECK(directory.Describe().dungeons[0].mapId == Crypt);
+}
+
 TEST_CASE_METHOD(DirectoryFixture, "A held place counts once for the node and once for each shard", "[shard_directory]")
 {
 	const InstanceId second = directory.AddShard(Alestia, NodeA, 0);

@@ -153,7 +153,8 @@ namespace mmo
 
 		/// Gives a character a place in a dungeon instance, which counts for the node only. The instance is
 		/// remembered until RemoveDungeon, or until its last player leaves if the node has not reported it by then.
-		void EnterDungeon(uint64 characterGuid, NodeId node, MapId mapId, InstanceId instance, GameTime now);
+		/// @param isRunning Whether the node has reported the instance already. It does so only once.
+		void EnterDungeon(uint64 characterGuid, NodeId node, MapId mapId, InstanceId instance, GameTime now, bool isRunning = false);
 
 		/// Frees the place of a character. The shard is remembered as its last one.
 		void Leave(uint64 characterGuid, GameTime now);

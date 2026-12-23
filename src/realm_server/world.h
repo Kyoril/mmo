@@ -186,6 +186,9 @@ namespace mmo
 		/// Determines whether a given instance id is hosted by this world node.
 		bool IsHostingInstanceId(InstanceId instanceId);
 
+		/// Determines whether the node has confirmed that the instance runs, not only been told to expect players for it.
+		bool HasReportedInstance(const InstanceId& instanceId);
+
 		/// Orders a new shard of a persistent map. Answered by instanceCreated or shardCreateFailed.
 		/// @param instanceId The id of the new shard.
 		/// @param mapId The map.

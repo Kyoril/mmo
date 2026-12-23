@@ -264,7 +264,8 @@ namespace mmo
 		/// @param instance The instance the character enters. It does not have to exist yet.
 		/// @param existingNode The node that runs the character's instance already, if there is one.
 		/// @returns The node, or nothing if no node hosts the map.
-		std::optional<NodeId> PlaceInDungeon(uint64 characterGuid, MapId mapId, InstanceId instance, std::optional<NodeId> existingNode);
+		/// @param isRunning Whether existingNode has reported the instance already.
+		std::optional<NodeId> PlaceInDungeon(uint64 characterGuid, MapId mapId, InstanceId instance, std::optional<NodeId> existingNode, bool isRunning = false);
 
 		/// A character is gone from the world.
 		/// @param connectionLost Whether it did not log out by itself.
