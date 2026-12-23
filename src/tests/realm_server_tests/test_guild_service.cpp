@@ -425,14 +425,14 @@ TEST_CASE("An invitation to a guild", "[guild]")
 		SECTION("After it is stored") {}
 
 		f.ReleaseAnswers();
-		f.Send(AcceptGuildInvitation{ Sven });
-		CHECK(f.known[Sven] == 8);
-		CHECK(f.database.writes.size() == 1);
-
 		// It is not pending any more either.
 		f.TakeLog();
 		f.Send(InviteToGuild{ Otto, "Sven" });
 		CHECK(f.TakeLog() == Lines{ "2: 2 invite: in other guild 'Sven'" });
+
+		f.Send(AcceptGuildInvitation{ Sven });
+		CHECK(f.known[Sven] == 8);
+		CHECK(f.database.writes.size() == 1);
 	}
 
 	SECTION("Is dropped if the inviter may not invite any more")
