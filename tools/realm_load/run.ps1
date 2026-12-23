@@ -1,0 +1,334 @@
+# Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+#
+# Measures how much one realm server carries: starts a login and a realm server of their own, fills their throwaway databases
+# with accounts and characters, and lets realm_load play the world nodes and the clients. See README.md.
+#
+# Usage:
+#   powershell -File tools/realm_load/run.ps1 -Clients 1000 [-Nodes 4] [-Seconds 60] [-BufferedLog] [-ToolArguments ...]
+#
+# Exit code: 0 if the run counts, 2 if realm or tool did not keep up, 1 for everything else.
+
+[CmdletBinding()]
+param(
+	[int]$Clients = 1000,
+	[int]$Nodes = 4,
+	[int]$Seconds = 60,
+	[int]$LoginsPerSecond = 50,
+	[ValidateSet("Debug", "RelWithDebInfo", "Release")]
+	[string]$BuildConfig = "Release",
+	# Servers write their log line by line in production. This buffers it, to see what that costs.
+	[switch]$BufferedLog,
+	# Name of the result files, by default made of the number of clients.
+	[string]$Name = "",
+	# Leaves servers and databases as they are afterwards, for a profiler or a look into the database.
+	[switch]$KeepStack,
+	# Another realm server than the one just built, to compare two builds.
+	[string]$RealmExe = "",
+	# Passed on to realm_load, for example --whisper-seconds 10.
+	[string[]]$ToolArguments = @()
+)
+
+$ErrorActionPreference = "Stop"
+Import-Module (Join-Path $PSScriptRoot "../e2e/e2e_common.psm1") -Force
+
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
+$binDir = Join-Path $repoRoot "bin/$BuildConfig"
+$runtime = Join-Path $repoRoot "artifacts/realm-load"
+if (-not $Name) { $Name = "$Clients$(if ($BufferedLog) { '-buffered' })" }
+
+# Away from the ports of the development stack and of all E2E stacks.
+$loginPlayerPort = 23724
+$loginRealmPort = 26279
+$loginWebPort = 28090
+$realmPlayerPort = 28129
+$realmWorldPort = 26280
+$realmWebPort = 28092
+
+$loginDb = "mmo_login_load"
+$realmDb = "mmo_realm_load"
+$webUser = "mmo-load"
+$webPassword = "load-secret"
+$realmName = "LOADREALM"
+$realmPassword = "LOADREALMPASS"
+
+# Has to match src/realm_load/load_identity.h.
+$sessionKey = "4C4F4144" * 10
+$nodePassword = "LOADNODEPASS"
+
+$loginExe = Join-Path $binDir (Get-ExeName "login_server")
+$realmExe = if ($RealmExe) { (Resolve-Path $RealmExe).Path } else { Join-Path $binDir (Get-ExeName "realm_server") }
+$toolExe = Join-Path $binDir (Get-ExeName "realm_load")
+foreach ($exe in @($loginExe, $realmExe, $toolExe))
+{
+	if (-not (Test-Path $exe)) { throw "$exe is missing. Build it first: cmake --build build --config $BuildConfig -t login_server realm_server realm_load" }
+}
+
+New-Item -ItemType Directory -Force $runtime | Out-Null
+$dataDir = (Join-Path $repoRoot "data/editor/data") -replace '\\', '/'
+$logBuffering = [int][bool]$BufferedLog
+$cred = Get-MysqlCredentials
+$started = @()
+
+function Get-DatabaseConfig([string]$Database, [string]$Updates)
+{
+	return @"
+mysqlDatabase =
+(
+	port = 3306
+	host = "127.0.0.1"
+	user = "$($cred.User)"
+	password = "$($cred.Password)"
+	database = "$Database"
+	updatePath = "$((Join-Path $repoRoot $Updates) -replace '\\', '/')"
+	poolSize = 4
+)
+"@
+}
+
+function Get-CommonConfig([string]$Log, [int]$WebPort)
+{
+	return @"
+webServer =
+(
+	port = $WebPort
+	ssl_port = $($WebPort + 1)
+	user = "$webUser"
+	password = "$webPassword"
+)
+
+log =
+(
+	active = 1
+	fileName = "logs/$Log"
+	buffering = $logBuffering
+)
+
+crashReport =
+(
+	enabled = 0
+	apiUrl = ""
+)
+"@
+}
+
+# Copies the rows of the template character to all others, in every table that belongs to a character.
+function Get-CloneStatements([int]$Template)
+{
+	$columns = Invoke-Mysql -Sql @"
+SELECT c.TABLE_NAME, c.COLUMN_NAME, c.EXTRA FROM information_schema.COLUMNS c
+WHERE c.TABLE_SCHEMA = '$realmDb' AND c.TABLE_NAME LIKE 'character\_%' ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION;
+"@ | Select-Object -Skip 1 | ForEach-Object { $f = "$_" -split "`t"; [pscustomobject]@{ Table = $f[0]; Column = $f[1]; Extra = $f[2] } }
+
+	foreach ($table in ($columns | Group-Object Table))
+	{
+		$owner = $table.Group | Where-Object { $_.Column -in @("character", "character_id", "owner", "guid") } | Select-Object -First 1
+		if (-not $owner) { continue }
+
+		$copied = @($table.Group | Where-Object { $_.Extra -notmatch "auto_increment" })
+		$names = ($copied | ForEach-Object { "``$($_.Column)``" }) -join ", "
+		$values = ($copied | ForEach-Object { if ($_.Column -eq $owner.Column) { "c.id" } else { "t.``$($_.Column)``" } }) -join ", "
+		"INSERT INTO ``$realmDb``.``$($table.Name)`` ($names) SELECT $values FROM ``$realmDb``.``$($table.Name)`` t JOIN ``$realmDb``.``characters`` c ON c.id > $Template WHERE t.``$($owner.Column)`` = $Template;"
+	}
+}
+
+function Invoke-Tool([string[]]$Arguments, [string]$Log)
+{
+	$process = Start-Process -FilePath $toolExe -ArgumentList $Arguments -WorkingDirectory $runtime -PassThru -WindowStyle Hidden `
+		-RedirectStandardOutput $Log -RedirectStandardError "$Log.err"
+	# Without this the exit code is lost when the process ends.
+	$null = $process.Handle
+	return $process
+}
+
+function Get-Usage([System.Diagnostics.Process]$Process)
+{
+	$Process.Refresh()
+	$threads = @{}
+	foreach ($thread in $Process.Threads)
+	{
+		try { $threads[$thread.Id] = $thread.TotalProcessorTime.TotalSeconds } catch {}
+	}
+	return @{ Time = Get-Date; Total = $Process.TotalProcessorTime.TotalSeconds; Threads = $threads; Memory = $Process.WorkingSet64 }
+}
+
+$exitCode = 1
+try
+{
+	Write-Host "Resetting $loginDb and $realmDb..."
+	Invoke-Mysql -Sql "DROP DATABASE IF EXISTS ``$loginDb``; CREATE DATABASE ``$loginDb``; DROP DATABASE IF EXISTS ``$realmDb``; CREATE DATABASE ``$realmDb``;" | Out-Null
+	Invoke-MysqlScriptFile -Path (Join-Path $repoRoot "data/login/login_db_schema_full.sql") -Database $loginDb -StripUse
+	Invoke-MysqlScriptFile -Path (Join-Path $repoRoot "data/realm/realm_db_schema_full.sql") -Database $realmDb -StripUse
+
+	Set-Content (Join-Path $runtime "login.cfg") -Encoding UTF8 -Value @"
+version = 1
+
+$(Get-DatabaseConfig $loginDb "data/login/updates")
+
+$(Get-CommonConfig "login" $loginWebPort)
+
+playerManager =
+(
+	port = $loginPlayerPort
+	maxCount = 100
+)
+
+realmManager =
+(
+	port = $loginRealmPort
+	maxCount = 16
+)
+"@
+	Set-Content (Join-Path $runtime "realm.cfg") -Encoding UTF8 -Value @"
+version = 1
+
+$(Get-DatabaseConfig $realmDb "data/realm/updates")
+
+$(Get-CommonConfig "realm" $realmWebPort)
+
+realmConfig =
+(
+	loginServerAddress = "127.0.0.1"
+	loginServerPort = $loginRealmPort
+	realmName = "$realmName"
+	realmPasswordHash = "$(Get-Sha1Hex "${realmName}:${realmPassword}")"
+)
+
+playerManager =
+(
+	port = $realmPlayerPort
+	maxCount = $($Clients * 2 + 10)
+)
+
+worldManager =
+(
+	port = $realmWorldPort
+	maxCount = 255
+)
+
+shards =
+(
+	maxPerMap = 64
+)
+
+folders =
+(
+	data = "$dataDir"
+)
+"@
+
+	Write-Host "Starting login and realm server..."
+	$login = Start-E2eServer -ExePath $loginExe -Arguments @("-c", "`"$runtime/login.cfg`"") -WorkingDirectory (Join-Path $runtime "login") -StdoutPath (Join-Path $runtime "login.out.log")
+	$started += $login
+	Wait-HttpReady -Url "http://127.0.0.1:$loginWebPort/uptime" -User $webUser -Password $webPassword -TimeoutSec 60 -Description "login server"
+	Invoke-RestForm -Url "http://127.0.0.1:$loginWebPort/create-realm" -User $webUser -Password $webPassword -Form @{ id = $realmName; password = $realmPassword; address = "127.0.0.1"; port = $realmPlayerPort } | Out-Null
+
+	$realm = Start-E2eServer -ExePath $realmExe -Arguments @("-c", "`"$runtime/realm.cfg`"") -WorkingDirectory (Join-Path $runtime "realm") -StdoutPath (Join-Path $runtime "realm.out.log")
+	$started += $realm
+	Wait-HttpReady -Url "http://127.0.0.1:$realmWebPort/uptime" -User $webUser -Password $webPassword -TimeoutSec 60 -Description "realm server"
+	Wait-RealmOnline -LoginRestUrl "http://127.0.0.1:$loginWebPort" -User $webUser -Password $webPassword -RealmName $realmName -TimeoutSec 30
+	foreach ($i in 1..$Nodes)
+	{
+		Invoke-RestForm -Url "http://127.0.0.1:$realmWebPort/create-world" -User $webUser -Password $webPassword -Form @{ id = "LOADNODE$i"; password = $nodePassword } | Out-Null
+	}
+
+	$common = @("--data", "`"$dataDir`"", "--realm", "127.0.0.1:$realmPlayerPort", "--world", "127.0.0.1:$realmWorldPort")
+
+	Write-Host "Creating $Clients accounts and characters..."
+	$seed = (Get-Content (Join-Path $PSScriptRoot "seed.sql") -Raw).Replace("{login}", $loginDb).Replace("{clients}", "$Clients").Replace("{sessionKey}", $sessionKey)
+	Invoke-Mysql -Sql $seed | Out-Null
+
+	# The realm itself makes the template, so it is a character as players have it.
+	$prepareLog = Join-Path $runtime "prepare.log"
+	$prepare = Invoke-Tool ($common + "--prepare") $prepareLog
+	if (-not $prepare.WaitForExit(90000)) { $prepare.Kill() }
+	if ($prepare.ExitCode -ne 0) { throw "The template character was not created: $(Get-Content $prepareLog -Tail 3)" }
+
+	$template = [int](Invoke-Mysql -Database $realmDb -Sql "SELECT MAX(id) FROM characters;" | Select-Object -Last 1)
+	$columns = Invoke-Mysql -Sql "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '$realmDb' AND TABLE_NAME = 'characters' ORDER BY ORDINAL_POSITION;" | Select-Object -Skip 1
+	$letters = (3, 2, 1, 0 | ForEach-Object { "CHAR(97 + FLOOR((n - 1) / $([math]::Pow(26, $_))) % 26)" }) -join ", "
+	$values = ($columns | ForEach-Object {
+		switch ("$_")
+		{
+			"id" { "$template + n - 1" }
+			"account_id" { "a.id" }
+			"name" { "CONCAT('Load', $letters)" }
+			default { "t.``$_``" }
+		} }) -join ", "
+	$names = ($columns | ForEach-Object { "``$_``" }) -join ", "
+	$clone = @("SET SESSION cte_max_recursion_depth = 1000000; SET SESSION foreign_key_checks = 0;")
+	if ($Clients -gt 1)
+	{
+		$clone += "INSERT INTO ``$realmDb``.``characters`` ($names) WITH RECURSIVE numbers AS (SELECT 2 AS n UNION ALL SELECT n + 1 FROM numbers WHERE n < $Clients) SELECT $values FROM numbers JOIN ``$loginDb``.``account`` a ON a.username = CONCAT('LOAD', LPAD(n, GREATEST(5, LENGTH(n)), '0')) JOIN ``$realmDb``.``characters`` t ON t.id = $template;"
+		$clone += Get-CloneStatements $template
+	}
+	Invoke-Mysql -Sql ($clone -join "`n") | Out-Null
+
+	# Self-test: does the realm take a played node?
+	$check = Invoke-Tool ($common + @("--check-node", "--seconds", "3")) (Join-Path $runtime "check.log")
+	$isListed = $false
+	while (-not $check.HasExited)
+	{
+		$list = (Invoke-WebRequest -Uri "http://127.0.0.1:$realmWebPort/nodes" -Headers (Get-BasicAuthHeader $webUser $webPassword) -UseBasicParsing -TimeoutSec 5).Content
+		$isListed = $isListed -or $list -match "LOADNODE1"
+		Start-Sleep -Milliseconds 300
+	}
+	if ($check.ExitCode -ne 0 -or -not $isListed) { throw "The realm does not take the played world node, see $runtime/check.log" }
+
+	Write-Host "Playing $Clients clients on $Nodes nodes..."
+	$report = Join-Path $runtime "$Name.json"
+	Remove-Item $report -ErrorAction SilentlyContinue
+	$toolLog = Join-Path $runtime "$Name.log"
+	$tool = Invoke-Tool ($common + @("--clients", $Clients, "--nodes", $Nodes, "--seconds", $Seconds, "--logins-per-second", $LoginsPerSecond, "--report", "`"$report`"") + $ToolArguments) $toolLog
+	$before = $null
+	$after = $null
+	while (-not $tool.HasExited)
+	{
+		Start-Sleep -Milliseconds 200
+		if ($realm.HasExited) { throw "The realm server has ended on its own" }
+		if (-not $before -and (Select-String -Path $toolLog -Pattern "^MEASURING" -Quiet))
+		{
+			$before = Get-Usage $realm
+			$toolBefore = Get-Usage $tool
+		}
+		if ($before -and -not $after -and (Select-String -Path $toolLog -Pattern "^MEASURED" -Quiet))
+		{
+			$after = Get-Usage $realm
+			$toolAfter = Get-Usage $tool
+		}
+	}
+	$tool.WaitForExit()
+	$exitCode = $tool.ExitCode
+
+	if ($after)
+	{
+		$span = ($after.Time - $before.Time).TotalSeconds
+		$threads = @($after.Threads.Keys | Where-Object { $before.Threads.ContainsKey($_) } | ForEach-Object { ($after.Threads[$_] - $before.Threads[$_]) / $span * 100 } | Sort-Object -Descending)
+		$usage = [ordered]@{
+			realmCpuPercentOfOneCore     = [math]::Round(($after.Total - $before.Total) / $span * 100, 1)
+			realmBusiestThreadPercent    = [math]::Round($threads[0], 1)
+			realmOtherThreadsPercent     = @($threads | Select-Object -Skip 1 -First 5 | ForEach-Object { [math]::Round($_, 1) })
+			realmMemoryMB                = [math]::Round($after.Memory / 1MB)
+			toolCpuPercentOfOneCore      = [math]::Round(($toolAfter.Total - $toolBefore.Total) / $span * 100, 1)
+			machineCores                 = [Environment]::ProcessorCount
+		}
+		$usage | ConvertTo-Json | Set-Content (Join-Path $runtime "$Name-usage.json") -Encoding UTF8
+		$usage | Format-Table -HideTableHeaders | Out-String | Write-Host
+	}
+	Get-Content $report -ErrorAction SilentlyContinue | Write-Host
+	Write-Host "Exit code $exitCode, files in $runtime ($Name.*)"
+}
+finally
+{
+	if ($KeepStack)
+	{
+		Write-Host "Left running: $(($started | ForEach-Object { "$($_.ProcessName) $($_.Id)" }) -join ', ')"
+	}
+	else
+	{
+		foreach ($process in $started)
+		{
+			if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+		}
+	}
+}
+exit $exitCode
