@@ -78,11 +78,12 @@ THROWING_KNIFE, EVASIVE_STEP = 167, 166
 FIREBALL = 1427
 FIRE_BARRAGE, FIRE_BARRAGE_PROJECTILE = 150, 152
 DRAIN_ESSENCE = 1331
+DRAIN_ESSENCE_TICK = 1332
 VOID_RESURGENCE = 121
 
 # Before the rework: power factors of the direct damage, and the mana regeneration of an Acolyte that did not come
 # from Spirit, which Void Resurgence doubled
-OLD_POWER_FACTORS = {FIREBALL: 0.333, FROSTBOLT: 0.45, SHADOWBOLT: 0.357}
+OLD_POWER_FACTORS = {FIREBALL: 0.333, FROSTBOLT: 0.45, SHADOWBOLT: 0.357, DRAIN_ESSENCE_TICK: 0.15}
 OLD_ACOLYTE_FLAT_MANA_REGEN = 6.0
 
 
@@ -269,10 +270,15 @@ def effect_of(spell, effect_type, aura=None):
     return next(e for e in spell.effects if e.type == effect_type and (aura is None or e.aura == aura))
 
 
+def direct_effect(spell):
+    """The effect that deals the direct damage of a spell."""
+    return next(e for e in spell.effects if e.type in (SCHOOL_DAMAGE, HEALTH_LEECH))
+
+
 def direct_damage(fighter, spell, base_pct=0.0, tick_pct=None):
     """DealSchoolDamage on a target that can not block. base_pct: spell modifier, which leaves out the part from
     spell power. tick_pct: percentage on periodic damage if the spell is the tick of a channel."""
-    effect = next(e for e in spell.effects if e.type in (SCHOOL_DAMAGE, HEALTH_LEECH))
+    effect = direct_effect(spell)
     amounts = []
     for amount in base_points(spell, effect):
         amount = spell_mod(amount, base_pct)
@@ -705,7 +711,7 @@ class Balance:
         self.old_spells = dict(self.spells)
         for spell_id, factor in OLD_POWER_FACTORS.items():
             self.old_spells[spell_id] = copy.deepcopy(self.spells[spell_id])
-            effect_of(self.old_spells[spell_id], SCHOOL_DAMAGE).powerbonusfactor = factor
+            direct_effect(self.old_spells[spell_id]).powerbonusfactor = factor
         # Fields that are not in the file have their schema default, as on the server
         self.settings = read(m["combat_settings"], "CombatSettingsFile", "combat_settings").settings
         self.attributes = read(m["attributes"], "Attributes", "attributes.data").entry

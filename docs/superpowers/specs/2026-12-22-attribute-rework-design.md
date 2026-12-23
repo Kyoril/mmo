@@ -92,6 +92,9 @@ second time in full for direct spells; without that, casting only one of these s
 at most about 10 %. A higher factor instead of more base damage leaves characters and creatures without spell damage as
 they are. Copies of the spells for creatures get the same ratio, which has no effect without spell damage.
 
+The tick of Drain Essence follows with 0.15 to 0.4 (user decision, 2026-12-23): it got the full spell damage on each of
+its three ticks, so an Acolyte that uses it as filler lost 28 %. Now it is about 10 %, as for the other spells.
+
 Damage and healing over time can crit (user request, 2026-12-22). Each tick rolls on its own. Chance and
 multiplier are those of a direct hit of the same spell, including talents: melee crit for melee and ranged damage
 classes, spell crit for the rest, x2 for heals. The caster's part is fixed when the effect is applied, like
