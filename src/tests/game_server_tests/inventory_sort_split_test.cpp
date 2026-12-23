@@ -118,20 +118,24 @@ namespace
 			{
 				const auto item = At(slot);
 				const uint64 guid = item ? item->GetGuid() : 0;
-				CAPTURE(slot.GetAbsolute());
 
-				// What the client is told must match what the server has.
+				// What the client is told must match what the server has. A slot outside of any bag holds nothing.
+				uint64 shownGuid = 0;
 				if (slot.GetBag() == Main)
 				{
-					REQUIRE(player->Get<uint64>(GetInventorySlotField(slot.GetSlot())) == guid);
+					shownGuid = player->Get<uint64>(GetInventorySlotField(slot.GetSlot()));
 				}
 				else if (const auto bag = inventory->GetBagAtSlot(Slot(Main, slot.GetBag()).GetAbsolute()); bag && slot.GetSlot() < bag->GetSlotCount())
 				{
-					REQUIRE(bag->Get<uint64>(object_fields::Slot_1 + slot.GetSlot() * 2) == guid);
+					shownGuid = bag->Get<uint64>(object_fields::Slot_1 + slot.GetSlot() * 2);
 				}
-				else
+
+				// The random tests get here millions of times. In Debug the macros of Catch took most of their minutes,
+				// so they only run for a slot that is wrong or holds an item.
+				if (shownGuid != guid)
 				{
-					REQUIRE_FALSE(item);
+					CAPTURE(slot.GetAbsolute());
+					REQUIRE(shownGuid == guid);
 				}
 
 				if (!item)
@@ -139,6 +143,7 @@ namespace
 					continue;
 				}
 
+				CAPTURE(slot.GetAbsolute());
 				REQUIRE(guids.insert(guid).second);
 				REQUIRE(item->GetStackCount() >= 1);
 				REQUIRE(item->GetStackCount() <= item->GetEntry().maxstack());
