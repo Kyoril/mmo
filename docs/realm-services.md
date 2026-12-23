@@ -65,8 +65,9 @@ at once and are taken back if the database refuses them.
 All guilds are in memory from the start; the realm does not start without them. A request names only the character that asks. The service
 knows its guild and rank and decides, so what a client or a worker believes does not matter.
 
-Changes count at once and are written behind, in order per guild. If a write fails, the realm logs an error and the change is lost with the
-next restart. Only founding a guild waits for the database.
+Changes count at once and are written behind, in the order they were made. If a write fails, the realm logs an error and the change is lost with the
+next restart. If that leaves a character in two guilds, the next start keeps it in the one it leads, else in the first one, and logs an
+error. Only founding a guild waits for the database.
 
 A login reads the guild of the character from the database, which may be a moment behind. The service sends the right one with every
 login (`GuildMembership`), and the worker corrects it.

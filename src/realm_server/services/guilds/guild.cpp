@@ -34,7 +34,12 @@ namespace mmo
 	bool Guild::HasPermission(const uint64 character, const uint32 permission) const
 	{
 		const GuildMember* const member = FindMember(character);
-		return member && member->rank < m_data.ranks.size() && (m_data.ranks[member->rank].permissions & permission) != 0;
+		return member && RankHasPermission(member->rank, permission);
+	}
+
+	bool Guild::RankHasPermission(const uint32 rank, const uint32 permission) const
+	{
+		return rank < m_data.ranks.size() && (m_data.ranks[rank].permissions & permission) != 0;
 	}
 
 	uint32 Guild::GetLowestRank() const

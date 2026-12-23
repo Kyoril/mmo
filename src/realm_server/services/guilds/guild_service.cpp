@@ -12,6 +12,9 @@ namespace mmo
 	{
 		constexpr Endpoint Self = Endpoint::Service(ServiceId::Guilds);
 
+		/// The key of all database work, so that it keeps its order. Guilds rarely change.
+		constexpr uint64 DatabaseKey = database_key::Global;
+
 		namespace command = game::guild_command;
 		namespace result = game::guild_command_result;
 	}
@@ -53,7 +56,13 @@ namespace mmo
 				throw std::runtime_error("Failed to load guilds!");
 			}
 
+			std::unordered_map<uint64, uint64> guildOfLeader;
 			for (const GuildData& data : *guilds)
+			{
+				guildOfLeader[data.leaderGuid] = data.id;
+			}
+
+			for (GuildData data : *guilds)
 			{
 				if (m_guilds.contains(data.id) || !m_names.insert(data.name).second)
 				{
@@ -61,14 +70,27 @@ namespace mmo
 					throw std::runtime_error("Guild exists twice: " + data.name);
 				}
 
+				// A write that failed can leave a character in two guilds. It stays in the one it leads, else in
+				// the first one.
+				std::erase_if(data.members, [this, &data, &guildOfLeader](const GuildMember& member)
+				{
+					const auto led = guildOfLeader.find(member.guid);
+					const bool isElsewhere = led != guildOfLeader.end() ? led->second != data.id : m_guildOf.contains(member.guid);
+					if (isElsewhere)
+					{
+						ELOG("Character " << member.guid << " is stored in guild " << data.id << " and in another one: ignored in this one");
+					}
+					return isElsewhere;
+				});
+
 				m_guildIds.NotifyId(data.id);
-				AddGuild(data);
+				AddGuild(std::move(data));
 			}
 
 			ILOG("Loaded " << guilds->size() << " guilds in " << (GetAsyncTimeMs() - startTime) << " ms");
 			m_isLoaded = true;
 		};
-		m_database.asyncRequestKeyedOrFail(database_key::Global, loaded, [loaded]() { loaded(std::nullopt); }, &IGuildDatabase::LoadGuilds);
+		m_database.asyncRequestKeyedOrFail(DatabaseKey, loaded, [loaded]() { loaded(std::nullopt); }, &IGuildDatabase::LoadGuilds);
 	}
 
 	void GuildService::OnInvite(const InviteToGuild& message)
@@ -305,7 +327,7 @@ namespace mmo
 		const CharacterProfile& profile = online->second.profile;
 		const GuildData data{ m_guildIds.GenerateId(), message.name, message.character, String(), GetDefaultGuildRanks(),
 			{ { message.character, 0, profile.name, profile.level, profile.raceId, profile.classId } } };
-		m_database.asyncRequestKeyed(data.id, [this, data](const bool success) { OnCreated(data, success); },
+		m_database.asyncRequestKeyed(DatabaseKey, [this, data](const bool success) { OnCreated(data, success); },
 			&IGuildDatabase::CreateGuild, data.id, data.name, data.leaderGuid, data.ranks, data.members);
 	}
 
@@ -592,7 +614,7 @@ namespace mmo
 		for (const GuildMember& member : owned.guild.GetMembers())
 		{
 			const auto online = m_online.find(member.guid);
-			if (online != m_online.end() && member.guid != except && (permission == 0 || owned.guild.HasPermission(member.guid, permission)))
+			if (online != m_online.end() && member.guid != except && (permission == 0 || owned.guild.RankHasPermission(member.rank, permission)))
 			{
 				recipients[online->second.worker].push_back(member.guid);
 			}
@@ -603,7 +625,7 @@ namespace mmo
 	template<class... Parameters, class... Arguments>
 	void GuildService::Store(const uint64 guildId, void(IGuildDatabase::*method)(Parameters...), Arguments&&... arguments)
 	{
-		m_database.asyncRequestKeyed(guildId, [guildId](const bool success)
+		m_database.asyncRequestKeyed(DatabaseKey, [guildId](const bool success)
 		{
 			if (!success)
 			{

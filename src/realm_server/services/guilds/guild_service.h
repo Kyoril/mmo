@@ -79,6 +79,7 @@ namespace mmo
 		void OnLevelChanged(const CharacterLevelChanged& event);
 		void OnDeleted(uint64 character);
 
+		/// Takes over a guild whose members are in no other one.
 		void AddGuild(GuildData data);
 		void Disband(uint64 guildId);
 
@@ -118,7 +119,8 @@ namespace mmo
 			}
 		}
 
-		/// Writes a change of a guild to the database.
+		/// Writes a change of a guild to the database. The changes of all guilds are written in the order they were
+		/// made: who leaves one guild and joins or founds another must not be stored in both.
 		template<class... Parameters, class... Arguments>
 		void Store(uint64 guildId, void(IGuildDatabase::*method)(Parameters...), Arguments&&... arguments);
 

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -88,8 +89,11 @@ namespace
 		std::vector<std::function<void()>> held;
 		bool holdsAnswers = false;
 
+		/// What the work was ordered by. Only work with the same key keeps its order.
+		std::set<uint64> databaseKeys;
+
 		AsyncGuildDatabase asyncDatabase{
-			[this](uint64, std::function<void(IGuildDatabase&)> work) { work(database); },
+			[this](const uint64 key, std::function<void(IGuildDatabase&)> work) { databaseKeys.insert(key); work(database); },
 			[this](std::function<void()> result) { holdsAnswers ? held.push_back(std::move(result)) : queue.push_back(std::move(result)); } };
 
 		/// The real one, because it is what the service asks and hears.
@@ -102,8 +106,9 @@ namespace
 		/// The guild of every character, as published.
 		std::map<uint64, uint64> known;
 
-		GuildFixture()
+		explicit GuildFixture(const std::vector<GuildData>& moreGuilds = {})
 		{
+			database.guilds->insert(database.guilds->end(), moreGuilds.begin(), moreGuilds.end());
 			for (const WorkerId worker : { LocalWorker, OtherWorker })
 			{
 				Listen(worker, std::to_string(worker) + ": ");
@@ -701,6 +706,39 @@ TEST_CASE("A change of a guild that cannot be stored counts until the restart", 
 	CHECK(f.GetRoster() == "1: 1 roster 'Hello' 5 ranks Ina#3+3(1,5,6) Lea#1+0(11,5,6)");
 	f.Send(DisbandGuild{ Lea });
 	CHECK(f.known[Lea] == 0);
+}
+
+TEST_CASE("A character that is stored in two guilds is in one of them", "[guild]")
+{
+	// What a refused write can leave behind. Ina is in both, and Otto leads the second one.
+	GuildFixture f({ { 8, "Bears", Otto, "", GetDefaultGuildRanks(), { { Otto, 0, "Otto", 9, 5, 6 }, { Ina, 4, "Ina", 1, 5, 6 } } } });
+	CHECK(f.known == std::map<uint64, uint64>{ { Lea, Owls }, { Otto, 8 }, { Ina, Owls } });
+
+	f.LogInAll();
+	CHECK(f.GetRoster() == "1: 1 roster 'Hello' 5 ranks Ina#3+4(1,5,6) Lea#1+0(11,5,6)");
+	f.Send(RemoveFromGuild{ Otto, "Ina" });
+	CHECK(f.TakeLog() == Lines{ "2: 2 remove: not found 'Ina'" });
+
+	f.Send(RemoveFromGuild{ Lea, "Ina" });
+	f.LogOut(Ina);
+	f.LogOut(Lea);
+	f.LogOut(Otto, OtherWorker);
+	CHECK(f.known[Ina] == 0);
+	CHECK(f.known[Otto] == 8);
+}
+
+TEST_CASE("Changes of all guilds are written in the order they were made", "[guild]")
+{
+	// Leaving one guild and founding or joining another one must not overtake each other.
+	GuildFixture f;
+	f.LogInAll();
+	f.databaseKeys.clear();
+	f.Send(DisbandGuild{ Lea });
+	f.Send(CreateGuild{ Lea, "Owls" });
+	f.Send(InviteToGuild{ Lea, "Ina" });
+	f.Send(AcceptGuildInvitation{ Ina });
+	CHECK(f.database.writes.size() == 3);
+	CHECK(f.databaseKeys.size() == 1);
 }
 
 TEST_CASE("The name of a guild can be asked for", "[guild]")

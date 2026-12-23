@@ -35,6 +35,9 @@ namespace mmo
 		/// Whether a character is a member whose rank has one of these guild_rank_permissions.
 		[[nodiscard]] bool HasPermission(uint64 character, uint32 permission) const;
 
+		/// Whether members of a rank have one of these guild_rank_permissions.
+		[[nodiscard]] bool RankHasPermission(uint32 rank, uint32 permission) const;
+
 		[[nodiscard]] uint32 GetLowestRank() const;
 
 		/// Whether @p actor may remove @p target. Only members of a lower rank can be removed.
