@@ -380,6 +380,10 @@ namespace mmo
 			{
 				AddToWorker(*owned, event.worker);
 			}
+			else
+			{
+				SendWorkers(*owned, event.worker);
+			}
 		}
 	}
 
@@ -527,7 +531,12 @@ namespace mmo
 	{
 		if (++owned.workers[worker] == 1)
 		{
-			SendWorkers(owned);
+			SendWorkersToAll(owned);
+		}
+		else
+		{
+			// The worker forgets them with its last member, who may have left while this one came.
+			SendWorkers(owned, worker);
 		}
 	}
 
@@ -536,21 +545,25 @@ namespace mmo
 		if (--owned.workers.at(worker) == 0)
 		{
 			owned.workers.erase(worker);
-			SendWorkers(owned);
+			SendWorkersToAll(owned);
 		}
 	}
 
-	void GuildService::SendWorkers(const OwnedGuild& owned)
+	void GuildService::SendWorkers(const OwnedGuild& owned, const WorkerId receiver)
 	{
 		GuildWorkers message{ owned.guild.GetId(), {} };
 		for (const auto& [worker, members] : owned.workers)
 		{
 			message.workers.push_back(worker);
 		}
+		m_bus.Send(Self, Endpoint::Worker(receiver), std::move(message));
+	}
 
+	void GuildService::SendWorkersToAll(const OwnedGuild& owned)
+	{
 		for (const auto& [worker, members] : owned.workers)
 		{
-			m_bus.Send(Self, Endpoint::Worker(worker), message);
+			SendWorkers(owned, worker);
 		}
 	}
 

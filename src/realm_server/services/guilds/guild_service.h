@@ -93,7 +93,10 @@ namespace mmo
 
 		void AddToWorker(OwnedGuild& owned, WorkerId worker);
 		void RemoveFromWorker(OwnedGuild& owned, WorkerId worker);
-		void SendWorkers(const OwnedGuild& owned);
+
+		/// Tells a worker which workers have members of the guild online.
+		void SendWorkers(const OwnedGuild& owned, WorkerId receiver);
+		void SendWorkersToAll(const OwnedGuild& owned);
 
 		void SendMembership(uint64 character, const OnlineCharacter& online);
 		void SendResult(uint64 character, game::guild_command::Type command, game::guild_command_result::Type result, const String& name = String());

@@ -25,6 +25,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/social_relations.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/channels/channel_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/channel_sessions.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/guild_sessions.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/session_presence.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/whisper.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/player_manager.cpp

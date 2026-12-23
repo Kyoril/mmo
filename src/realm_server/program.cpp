@@ -7,6 +7,7 @@
 #include "services/channels/channel_service.h"
 #include "services/directory/directory_service.h"
 #include "services/friends/friend_service.h"
+#include "services/guilds/guild_service.h"
 #include "services/placement/social_relations.h"
 #include "player.h"
 #include "world_manager.h"
@@ -17,7 +18,6 @@
 #include "configuration.h"
 #include "version.h"
 #include "web_service.h"
-#include "guild_mgr.h"
 #include "modules/bug_report_module.h"
 #include "modules/friend_module.h"
 #include "modules/guild_module.h"
@@ -301,19 +301,19 @@ namespace mmo
 		// pointer so the shutdown handler can release it -- a stack object could not be.
 		auto ioWork = std::make_shared<asio::io_context::work>(ioService);
 
-		// Load all guilds
-		GuildMgr guildMgr{ asyncGuildDb, playerManager };
-		guildMgr.LoadGuilds();
-
 		FriendService friendService{ messageBus, asyncFriendDb };
+
+		// Has to exist before the guilds are loaded, which it hears about.
 		SocialRelations socialRelations{ messageBus };
+		GuildService guildService{ messageBus, asyncGuildDb };
+		guildService.Load();
 
 		// Gameplay modules. Each owns its client packet handlers and reacts to player sessions;
 		// see modules/realm_module.h for adding one.
 		RealmModules modules;
 		modules.Add(std::make_unique<BugReportModule>());
 		modules.Add(std::make_unique<FriendModule>(messageBus, playerManager));
-		modules.Add(std::make_unique<GuildModule>(guildMgr, playerManager, asyncDatabase));
+		modules.Add(std::make_unique<GuildModule>(messageBus, playerManager));
 		modules.Add(std::move(petModuleOwner));
 		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
 		modules.Add(std::make_unique<ChannelModule>(messageBus, playerManager));
@@ -342,7 +342,7 @@ namespace mmo
 		// Only the io service is pumped now: the query itself runs on a pool thread, and its
 		// result comes back through the sync dispatcher, which posts here. run_one() blocks until
 		// that arrives rather than spinning.
-		while (!guildMgr.GuildsLoaded())
+		while (!guildService.IsLoaded())
 		{
 			ioService.run_one();
 		}
@@ -350,17 +350,7 @@ namespace mmo
 		// Places every character in a shard of its map, on one of the world nodes.
 		WorldShardLink shardLink{ worldManager, playerManager };
 		ShardService shardService{ config.shards, shardLink,
-			[&socialRelations, &guildMgr, &playerManager](const uint64 characterGuid, const uint64 otherGuid)
-			{
-				if (socialRelations.Get(characterGuid, otherGuid) == SocialRelation::Friend)
-				{
-					return SocialRelation::Friend;
-				}
-
-				const Player* player = playerManager.GetPlayerByCharacterGuid(characterGuid);
-				const Guild* guild = player ? guildMgr.GetGuild(player->GetCharacterData().guildId) : nullptr;
-				return guild && guild->IsMember(otherGuid) ? SocialRelation::GuildMate : SocialRelation::None;
-			},
+			[&socialRelations](const uint64 characterGuid, const uint64 otherGuid) { return socialRelations.Get(characterGuid, otherGuid); },
 			[&timerQueue]() { return timerQueue.GetNow(); } };
 
 		const scoped_connection shardClosing{ shardService.closingNotice.connect([&playerManager](const uint64 characterGuid, const ClosingNotice& notice)
@@ -502,7 +492,7 @@ namespace mmo
 		}
 
 		// Careful: Called by multiple threads!
-		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &groupIdGenerator, &guildMgr, &modules, &config, &timeOfDayManager, &shardService, &messageBus](std::shared_ptr<Player::Client> connection)
+		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &groupIdGenerator, &modules, &config, &timeOfDayManager, &shardService, &messageBus](std::shared_ptr<Player::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -528,7 +518,7 @@ namespace mmo
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
 
-			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, groupIdGenerator, guildMgr, modules, timeOfDayManager, shardService, messageBus);
+			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, groupIdGenerator, modules, timeOfDayManager, shardService, messageBus);
 			ILOG("Incoming player connection from " << address);
 			playerManager.AddPlayer(std::move(player));
 

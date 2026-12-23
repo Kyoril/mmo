@@ -61,8 +61,9 @@ namespace mmo
 		/// @param loaded Continues the login.
 		virtual void OnCharacterLoading(Player& player, uint64 characterGuid, std::function<void()> loaded) { loaded(); }
 
-		/// The player disconnected after OnCharacterLoading, before its character was there: none of the
-		/// other hooks will be called for it. Runs even while the module is unavailable.
+		/// The character does not enter the world after OnCharacterLoading: the player disconnected, was
+		/// refused or waits in the login queue. When it tries again, OnCharacterLoading comes again. Runs even
+		/// while the module is unavailable.
 		virtual void OnLoadingAborted(Player& player, uint64 characterGuid) {}
 
 		/// The player's character was just asked to join a world node (login or map transfer).

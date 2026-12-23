@@ -266,7 +266,7 @@ TEST_CASE("Logging in tells the worker the guild and the others about it", "[gui
 	CHECK(f.TakeLog() == Lines{ "1: logged in 'Otto' for 1" });
 
 	f.LogIn(Ina);
-	CHECK(f.TakeLog() == Lines{ "1: 3 /1 in 7", "1: logged in 'Ina' for 1", "2: logged in 'Ina' for 2" });
+	CHECK(f.TakeLog() == Lines{ "1: 3 /1 in 7", "1: workers of 7: 1 2", "1: logged in 'Ina' for 1", "2: logged in 'Ina' for 2" });
 	f.LogIn(Sven);
 	CHECK(f.TakeLog() == Lines{ "1: 9 /1 in 0" });
 }
@@ -295,7 +295,7 @@ TEST_CASE("A newer session of a guild member takes over quietly", "[guild]")
 	SECTION("On another worker")
 	{
 		f.LogIn(Otto, LocalWorker);
-		CHECK(f.TakeLog() == Lines{ "1: 2 /1 in 7", "1: workers of 7: 1" });
+		CHECK(f.TakeLog() == Lines{ "1: 2 /1 in 7", "1: workers of 7: 1", "1: workers of 7: 1" });
 		f.LogOut(Otto, OtherWorker);
 		CHECK(f.log.empty());
 	}
@@ -303,7 +303,7 @@ TEST_CASE("A newer session of a guild member takes over quietly", "[guild]")
 	SECTION("On the same worker")
 	{
 		f.LogIn(Otto, OtherWorker, 2);
-		CHECK(f.TakeLog() == Lines{ "2: 2 /2 in 7" });
+		CHECK(f.TakeLog() == Lines{ "2: 2 /2 in 7", "2: workers of 7: 1 2" });
 		f.LogOut(Otto, OtherWorker, 1);
 		CHECK(f.log.empty());
 	}
@@ -347,7 +347,7 @@ TEST_CASE("An invitation to a guild", "[guild]")
 		f.Send(InviteToGuild{ Lea, "Sven" });
 		CHECK(f.TakeLog() == Lines{ "2: 9 invited by Lea to Owls", "1: 1 invite: ok 'Sven'" });
 		f.Send(AcceptGuildInvitation{ Sven });
-		CHECK(f.TakeLog() == Lines{ "2: 9 /1 in 7", "1: joined 'Sven' for 3 1", "2: joined 'Sven' for 2" });
+		CHECK(f.TakeLog() == Lines{ "2: 9 /1 in 7", "2: workers of 7: 1 2", "1: joined 'Sven' for 3 1", "2: joined 'Sven' for 2" });
 		CHECK(f.known[Sven] == Owls);
 		CHECK(f.database.writes == Lines{ "add 7 9 rank 4" });
 		CHECK(f.GetRoster() == "1: 1 roster 'Hello' 5 ranks Ina#3+4(1,5,6) Otto#2+1(9,5,6) Lea#1+0(11,5,6) Sven#9+4(4,5,6)");

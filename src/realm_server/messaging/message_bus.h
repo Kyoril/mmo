@@ -81,7 +81,11 @@ namespace mmo
 		GuildEventOccurred,
 		GuildText,
 		RemovedFromGuild,
-		GuildRoster
+		GuildRoster,
+
+		// Between workers
+		FindGuildPositions = 900,
+		GuildPositions
 	};
 
 	/// A message: a plain struct that can be written to a packet and read back.

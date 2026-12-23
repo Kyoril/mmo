@@ -32,7 +32,6 @@
 #include <algorithm>
 #include <cctype>
 
-#include "guild_mgr.h"
 #include "modules/realm_module.h"
 #include "player_group.h"
 #include "services/channels/channel_messages.h"
@@ -66,12 +65,11 @@ namespace mmo
 		String address,
 		const proto::Project &project,
 		IdGenerator<uint64> &groupIdGenerator,
-		GuildMgr &guildMgr,
 		RealmModules &modules,
 		TimeOfDayManager &timeOfDayManager,
 		ShardService &shardService,
 		MessageBus &messageBus)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_groupIdGenerator(groupIdGenerator), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_guildMgr(guildMgr), m_modules(modules), m_timeOfDayManager(timeOfDayManager), m_shardService(shardService), m_messageBus(messageBus)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_groupIdGenerator(groupIdGenerator), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_timeOfDayManager(timeOfDayManager), m_shardService(shardService), m_messageBus(messageBus)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -1354,47 +1352,6 @@ namespace mmo
 			};
 			m_database.asyncRequestKeyed(guid, std::move(handler), &IDatabase::GetCharacterNameById, guid);
 		}
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGuildQuery(game::IncomingPacket &packet)
-	{
-		uint64 guid;
-		if (!(packet >> io::read_packed_guid(guid)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		DLOG("Received CMSG_GUILD_QUERY for unit " << log_hex_digit(guid) << "...");
-
-		Guild *guild = m_guildMgr.GetGuild(guid);
-		if (!guild)
-		{
-			WLOG("Queried guild " << log_hex_digit(guid) << " does not exist!");
-
-			m_connection->sendSinglePacket([guid](game::OutgoingPacket &packet)
-										   {
-					packet.Start(game::realm_client_packet::GuildQueryResponse);
-					packet
-						<< io::write_packed_guid(guid)
-						<< io::write<uint8>(false);
-					packet.Finish(); });
-			return PacketParseResult::Pass;
-		}
-
-		GuildInfo info;
-		info.id = guild->GetId();
-		info.name = guild->GetName();
-
-		m_connection->sendSinglePacket([&info](game::OutgoingPacket &packet)
-									   {
-				packet.Start(game::realm_client_packet::GuildQueryResponse);
-				packet
-					<< io::write_packed_guid(info.id)
-					<< io::write<uint8>(true)
-					<< info;
-				packet.Finish(); });
 
 		return PacketParseResult::Pass;
 	}
@@ -2969,7 +2926,6 @@ namespace mmo
 
 			RegisterPacketHandler(game::client_realm_packet::ChatMessage, *this, &Player::OnChatMessage);
 			RegisterPacketHandler(game::client_realm_packet::NameQuery, *this, &Player::OnNameQuery);
-			RegisterPacketHandler(game::client_realm_packet::GuildQuery, *this, &Player::OnGuildQuery);
 			RegisterPacketHandler(game::client_realm_packet::CreatureQuery, *this, &Player::OnDbQuery);
 			RegisterPacketHandler(game::client_realm_packet::ItemQuery, *this, &Player::OnDbQuery);
 			RegisterPacketHandler(game::client_realm_packet::QuestQuery, *this, &Player::OnDbQuery);
@@ -3008,7 +2964,6 @@ namespace mmo
 		{
 			ClearPacketHandler(game::client_realm_packet::ChatMessage);
 			ClearPacketHandler(game::client_realm_packet::NameQuery);
-			ClearPacketHandler(game::client_realm_packet::GuildQuery);
 			ClearPacketHandler(game::client_realm_packet::CreatureQuery);
 			ClearPacketHandler(game::client_realm_packet::ItemQuery);
 			ClearPacketHandler(game::client_realm_packet::QuestQuery);
@@ -3226,7 +3181,7 @@ namespace mmo
 			m_shardService.CancelQueue(m_characterData->characterId);
 			m_shardService.OnJoinFailed(m_characterData->characterId);
 		}
-		SetCharacterData(std::nullopt);
+		AbandonCharacter();
 
 		// The client returns to the character list, so it must be able to try again.
 		EnableEnterWorldPacket(true);
@@ -3351,6 +3306,15 @@ namespace mmo
 		m_manager.OnCharacterChanged(*this);
 	}
 
+	void Player::AbandonCharacter()
+	{
+		if (m_characterData)
+		{
+			m_modules.OnLoadingAborted(*this, m_characterData->characterId);
+			SetCharacterData(std::nullopt);
+		}
+	}
+
 	void Player::OnCharacterData(const std::optional<CharacterData> characterData)
 	{
 		if (!characterData)
@@ -3374,7 +3338,7 @@ namespace mmo
 		if (raceEntry && raceEntry->has_disabled() && raceEntry->disabled())
 		{
 			WLOG("Blocked enter-world for character 0x" << std::hex << m_characterData->characterId << ": race " << m_characterData->raceId << " is disabled");
-			SetCharacterData(std::nullopt);
+			AbandonCharacter();
 			OnWorldJoinFailed(game::player_login_response::RaceOrClassDisabled);
 			return;
 		}
@@ -3383,7 +3347,7 @@ namespace mmo
 		if (classEntry && classEntry->has_disabled() && classEntry->disabled())
 		{
 			WLOG("Blocked enter-world for character 0x" << std::hex << m_characterData->characterId << ": class " << m_characterData->classId << " is disabled");
-			SetCharacterData(std::nullopt);
+			AbandonCharacter();
 			OnWorldJoinFailed(game::player_login_response::RaceOrClassDisabled);
 			return;
 		}
@@ -3987,7 +3951,7 @@ namespace mmo
 		// The character is loaded again when it enters: other parts of the realm may change it while
 		// it waits, as they do with every character that is offline.
 		m_queuedCharacterGuid = m_characterData->characterId;
-		SetCharacterData(std::nullopt);
+		AbandonCharacter();
 		m_group.reset();
 		EnableEnterWorldPacket(true);
 
