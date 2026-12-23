@@ -3331,6 +3331,7 @@ namespace mmo
 					// Health and power flow continuously between the server's regeneration syncs
 					std::static_pointer_cast<GameUnitC>(object)->SetRegenerationPrediction(true);
 					m_playerObservers += object->RegisterMirrorHandler(object_fields::AvailableAttributePoints, 1, *this, &WorldState::OnPlayerAttributePointsChanged);
+					m_playerObservers += object->RegisterMirrorHandler(object_fields::AttributePointsAssigned, AttributePointCostFieldCount, *this, &WorldState::OnPlayerAttributePointsChanged);
 					m_playerObservers += object->RegisterMirrorHandler(object_fields::TalentPoints, 1, *this, &WorldState::OnPlayerTalentPointsChanged);
 					m_playerObservers += object->RegisterMirrorHandler(object_fields::Class, 1, *this, &WorldState::OnPlayerClassChanged);
 					m_playerObservers += object->RegisterMirrorHandler(object_fields::DisplayId, 1, *this, &WorldState::OnDisplayIdChanged);

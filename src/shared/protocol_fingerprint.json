@@ -173,8 +173,8 @@
 		]
 	},
 	"game": {
-		"version": 55,
-		"fingerprint": "sha256:89db7396f8a63ffda7a20206430bb733c927f86be7deff45e43e5fe6ad674e0d",
+		"version": 56,
+		"fingerprint": "sha256:a319ddb2fdd7c964a9665fe7ba4a4ef249f0f2c4a8e97732165b9f76db8b693d",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -182,7 +182,7 @@
 			"src/shared/game/game.h": "sha256:701905ce17b3c5650c9e82cd50555cba21271b2a1c6a95efda9ad9ebe752e8a5",
 			"src/shared/game/mail.h": "sha256:665ffaee5b569667ca8c8a264de39f333a3475b6779175b8223bc7eeab2e2c54",
 			"src/shared/game/movement_info.h": "sha256:559d3f97c539faeab789ea34b72e55a1414ddadb5283658d3e4fe8c9317e9736",
-			"src/shared/game/object_type_id.h": "sha256:df835a54a4e24472f60bf5d383bd31682ed6ab25bb2f6c45f759838c4d121faa",
+			"src/shared/game/object_type_id.h": "sha256:3ccdf420488e4d4d939819324311a002e2d476389ac7546a79fc34232ae4a559",
 			"src/shared/game/pet_packets.h": "sha256:a615388196af85650ece73ad03a6c94a502643c0804acc767a1a486be38f49b4",
 			"src/shared/game/shard_list.h": "sha256:4b14b9607ddf80708fdfbefacd11df719ab6eb0b04f83154e3324df39cad46a9",
 			"src/shared/game/trade_skill_data.h": "sha256:1bff308d1252a2e0a04b9ca4e54607fbcf381bb287497bdc71738bd93364afc5",
@@ -569,6 +569,7 @@
 			"game::object_fields::PlayerFields::<expands VISIBLE_ITEM_FIELDS_NEXT(8, 7)> = ?",
 			"game::object_fields::PlayerFields::<expands VISIBLE_ITEM_FIELDS_NEXT(9, 8)> = ?",
 			"game::object_fields::PlayerFields::AttributePointCost = Guild + 2+1",
+			"game::object_fields::PlayerFields::AttributePointsAssigned = AttributePointCost + AttributePointCostFieldCount",
 			"game::object_fields::PlayerFields::AvailableAttributePoints = Guild + 2",
 			"game::object_fields::PlayerFields::BankBagSlotCount = QuestLogSlot_1 + (sizeof(QuestField) / sizeof(uint32)) * MaxQuestLogSize",
 			"game::object_fields::PlayerFields::BankBagSlot_1 = BankSlot_1 + 56",
@@ -588,7 +589,7 @@
 			"game::object_fields::PlayerFields::PlayerFieldCount = VisibleGlider_PROPERTIES + 1",
 			"game::object_fields::PlayerFields::QuestLogSlot_1 = BuybackTimestamp_1 + 12",
 			"game::object_fields::PlayerFields::Race = UnitFieldCount+4",
-			"game::object_fields::PlayerFields::TalentPoints = AttributePointCost + AttributePointCostFieldCount",
+			"game::object_fields::PlayerFields::TalentPoints = AttributePointsAssigned + AttributePointCostFieldCount",
 			"game::object_fields::PlayerFields::VendorBuybackSlot_1 = BankBagSlot_1 + 14",
 			"game::object_fields::PlayerFields::Vigor = QuestLogSlot_1 + (sizeof(QuestField) / sizeof(uint32)) * MaxQuestLogSize+1",
 			"game::object_fields::PlayerFields::VisibleGlider_0 = VisibleGlider_CREATOR + 2",

@@ -5,7 +5,7 @@ Two constants describe what a binary can say on the wire:
 | Constant | Defined in | Current |
 |---|---|---|
 | `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 17 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 55 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 56 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -126,7 +126,8 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
-| 55 | 2026-12-22 | Merging shards: realm->client `WorldClosing` (uint8 world_closing_notice, uint32 seconds, uint8-counted name), client->realm `SwitchWorldNow` (empty) and `GmShardClose` (uint8-counted shard id, uint32 seconds) |
+| 56 | 2026-12-22 | Merging shards: realm->client `WorldClosing` (uint8 world_closing_notice, uint32 seconds, uint8-counted name), client->realm `SwitchWorldNow` (empty) and `GmShardClose` (uint8-counted shard id, uint32 seconds) |
+| 55 | 2026-12-22 | Attribute stages: new player field block `AttributePointsAssigned` (assigned points, one byte per attribute id, capped at 255) after `AttributePointCost`, which shifts `TalentPoints` and every later player field by 3 |
 | 54 | 2026-12-22 | Critical ticks: `PeriodicAuraLog` carries a uint8 crit flag right after the uint32 aura type, for damage, heal and energize ticks (always 0 for energize) |
 | 53 | 2026-12-22 | Seamless shard change: realm->client `PrepareNode` (EnterNodeData) and `CancelNode` (uint64 ticketId), node->client `SwitchNode` (uint64 ticketId) and `ShardArrived`, client->node `ShardArrival` (MovementInfo); subsystem id 5 `SEAMLESS_SHARDS` joins `SubsystemStatus` |
 | 52 | 2026-12-22 | Tutorial progress per account: realm->client `TutorialState` (uint8 enabled, uint8 introQuestRewarded, container<uint16> uint16 lesson ids), client->realm `TutorialLessonCompleted` (uint16), `TutorialSetEnabled` (uint8) and `TutorialReset` (empty), all appended at the end; new subsystem `Tutorial` (4) |

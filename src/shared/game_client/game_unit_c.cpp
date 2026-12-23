@@ -2402,6 +2402,11 @@ namespace mmo
 		return 0;
 	}
 
+	uint8 GameUnitC::GetAssignedAttributePoints(uint32 attribute) const
+	{
+		return 0;
+	}
+
 	GameAuraC *GameUnitC::GetAura(uint32 index) const
 	{
 		if (index < m_auras.size())

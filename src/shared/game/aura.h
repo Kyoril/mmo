@@ -210,6 +210,33 @@ namespace mmo
 			/// threshold. Evaluated when damage is dealt, so it follows the power with no state.
 			ModDamageDonePctAbovePower = 49,
 
+			/// Raises the direct heals and healing ticks the owner casts by a percentage: the rolled
+			/// amount together with the bonus healing that reaches it through the power factor.
+			/// Basepoints are the percentage (3 = +3%). Several auras add their percentages. Ticks keep
+			/// the value the caster had when the effect was applied. HealPct and leech heals are not
+			/// affected: they are shares of maximum health and of damage dealt.
+			ModHealingDonePct = 50,
+
+			/// Adds percentage points to the multiplier of all the owner's critical hits: auto-attacks,
+			/// weapon techniques, spells, heals and ticks (10 = x2.0 becomes x2.1, x1.5 becomes x1.6).
+			/// Added to the crit damage from attributes; several auras add up.
+			ModCritDamageBonus = 51,
+
+			/// Raises the owner's maximum health by a percentage, after all flat parts. Basepoints are
+			/// the percentage (5 = +5%). Several auras add their percentages. Current health does not
+			/// rise with it and is capped when the aura goes.
+			ModMaxHealthPct = 52,
+
+			/// Raises the rage the owner gains from auto-attacks and from damage taken. Basepoints are
+			/// percentage points added to the bonus from attributes (x1.225 becomes x1.275 with 5).
+			ModRageGenerationPct = 53,
+
+			/// Raises all periodic damage the owner deals by a percentage while the aura is active, also of
+			/// effects which are already running: damage ticks of auras, and what channels, periodic triggers
+			/// and spell zones deal on each tick (leeches included). Basepoints are the percentage (10 = +10%).
+			/// Several auras add their percentages.
+			ModPeriodicDamageDonePct = 54,
+
 			// Add new aura types HERE (append only — never insert above an existing entry).
 
 			Count_,

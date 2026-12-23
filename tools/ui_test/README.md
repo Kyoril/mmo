@@ -44,6 +44,7 @@ before the TOC is loaded:
 |---|---|
 | `00_core.lua` | helpers: `UiTest.StubApi`, `UiTest.data`, `UiTest.Returns` |
 | `01_api_stubs.lua` | **generated**: a stub for every client API function. Stubs return nil (`GetNum*` → 0, `Is*`/`Has*`/`Can*` → false) and are listed under `unmockedCalls` when called |
+| `21_attribute_stages.lua` | attribute stages of all classes, copied from the shipped data (enUS, deDE) |
 | `10_system.lua`, `20_units.lua`, `30_inventory.lua`, `40_friends.lua`, `70_options.lua` | hand-written mocks with fixture data (`70_options.lua`: monitors, resolutions, graphics hardware, key bindings and cvars for the options dialog) |
 
 To make a window show data, mock the functions listed under `unmockedCalls` in a new or existing

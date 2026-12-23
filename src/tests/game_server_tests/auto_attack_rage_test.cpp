@@ -15,6 +15,7 @@
 #include "game/spell_target_map.h"
 #include "asio/io_service.hpp"
 
+#include <array>
 #include <cstdlib>
 #include <memory>
 #include <vector>
@@ -163,4 +164,56 @@ TEST_CASE("Auto-attack rage is independent of the attacker's level", "[auto_atta
 
 	CHECK(low.RageFromNormalHit() == 14);
 	CHECK(high.RageFromNormalHit() == 14);
+}
+
+namespace
+{
+	/// Swings with a weapon of 17 damage and counts the damage of the hits that are neither critical nor blocked.
+	/// @returns The hits for 17, for 18 and for any other amount.
+	std::array<uint32, 3> SwingWeakWeapon(AutoAttackRageScenario& scenario)
+	{
+		scenario.attacker->Set<float>(object_fields::MinDamage, 17.0f);
+		scenario.attacker->Set<float>(object_fields::MaxDamage, 17.0f);
+
+		std::array<uint32, 3> hits{};
+		for (uint32 i = 0; i < 2000; ++i)
+		{
+			const uint32 healthBefore = scenario.victim->Get<uint32>(object_fields::Health);
+			scenario.Swing();
+			const uint32 dealt = healthBefore - scenario.victim->Get<uint32>(object_fields::Health);
+			if (dealt == 17 || dealt == 18)
+			{
+				++hits[dealt - 17];
+			}
+			else if (dealt != 0 && dealt < 25)
+			{
+				++hits[2];
+			}
+		}
+		return hits;
+	}
+}
+
+TEST_CASE("White hits are cut off once, after all percentages", "[weapon_damage_rounding]")
+{
+	// The victim is one level below the attacker, so there are no glancing blows
+	AutoAttackRageScenario scenario(10, 0);
+
+	SECTION("Without a percentage")
+	{
+		const auto [seventeen, eighteen, other] = SwingWeakWeapon(scenario);
+		CHECK(seventeen > 0);
+		CHECK(eighteen == 0);
+		CHECK(other == 0);
+	}
+
+	SECTION("With 3 % more damage")
+	{
+		// 17.51 to 18.54 before the cut
+		scenario.attacker->UpdateTotalPctPoints(unit_mods::Damage, 3.0f, true);
+		const auto [seventeen, eighteen, other] = SwingWeakWeapon(scenario);
+		CHECK(eighteen > seventeen / 2);
+		CHECK(seventeen > eighteen / 2);
+		CHECK(other == 0);
+	}
 }

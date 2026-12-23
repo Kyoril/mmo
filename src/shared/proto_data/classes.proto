@@ -91,6 +91,16 @@ message CharacterOutfit {
 	optional string animation = 4;
 }
 
+// Spell a class gets when the assigned points of an attribute reach stage 2 or 3. Stage 3 replaces
+// stage 2. Stage 1 is the spell of the attribute itself, so entries of any other stage are ignored.
+// NOTE: field numbers are shared between src/shared/proto_data/classes.proto and
+// src/shared/client_data/classes.proto - keep them in sync.
+message ClassAttributeStage {
+	required uint32 attribute = 1;
+	required uint32 stage = 2;
+	required uint32 spell = 3;
+}
+
 message ClassEntry {
 	required uint32 id = 1;
 	required string name = 2;
@@ -192,6 +202,9 @@ message ClassEntry {
 
 	// Reduction of the chance to be critically hit in percent from attributes.
 	repeated AttributeRatioSource critTakenSources = 40;
+
+	// Class spells of the attribute stages (see ClassAttributeStage).
+	repeated ClassAttributeStage attributeStages = 41;
 }
 
 message Classes {

@@ -27,7 +27,7 @@ TEST_CASE("Pet names are normalized to a capitalized first letter", "[pets]")
 
 TEST_CASE("Pet spell effect ids are appended", "[pets]")
 {
-	CHECK(static_cast<int>(spell_effects::Count_) == 62);
+	CHECK(static_cast<int>(spell_effects::Count_) == 63);
 	CHECK(MaxStoredPets == 5);
 }
 

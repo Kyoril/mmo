@@ -17,10 +17,11 @@ namespace mmo
 	class SpellCastContext final
 	{
 	public:
-		SpellCastContext(SpellCast& cast, const proto::SpellEntry& spell, const SpellTargetMap& target)
+		SpellCastContext(SpellCast& cast, const proto::SpellEntry& spell, const SpellTargetMap& target, const bool periodicTick = false)
 			: m_cast(cast)
 			, m_spell(spell)
 			, m_target(target)
+			, m_periodicTick(periodicTick)
 		{
 		}
 
@@ -28,6 +29,9 @@ namespace mmo
 		GameUnitS& GetExecutor() const { return m_cast.GetExecuter(); }
 		const proto::SpellEntry& GetSpell() const { return m_spell; }
 		const SpellTargetMap& GetTarget() const { return m_target; }
+
+		/// Whether this cast is the tick of a channel, a periodic aura or a spell zone.
+		bool IsPeriodicTick() const { return m_periodicTick; }
 
 		WorldInstance* GetWorldInstance() const { return m_cast.GetExecuter().GetWorldInstance(); }
 
@@ -122,5 +126,6 @@ namespace mmo
 		SpellCast& m_cast;
 		const proto::SpellEntry& m_spell;
 		const SpellTargetMap& m_target;
+		bool m_periodicTick;
 	};
 }

@@ -344,7 +344,11 @@ namespace mmo
 			///	one byte per attribute id (attribute i lives in field i / 4 at bit (i % 4) * 8).
 			AttributePointCost,
 
-			TalentPoints = AttributePointCost + AttributePointCostFieldCount,
+			/// @brief AttributePointCostFieldCount 32 bit fields: points the player assigned to every
+			///	attribute, packed like AttributePointCost and capped at 255.
+			AttributePointsAssigned = AttributePointCost + AttributePointCostFieldCount,
+
+			TalentPoints = AttributePointsAssigned + AttributePointCostFieldCount,
 
 			// Visible item fields
 			VISIBLE_ITEM_FIELDS(1, TalentPoints),

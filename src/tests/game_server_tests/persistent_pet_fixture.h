@@ -403,7 +403,7 @@ namespace mmo::pet_tests
 		}
 
 		/// Casts a spell at a unit target, ignoring cooldowns.
-		SpellCastResult CastAt(GamePlayerS& caster, const uint32 spellId, const GameUnitS* target)
+		SpellCastResult CastAt(GamePlayerS& caster, const uint32 spellId, const GameUnitS* target, const uint32 castTime = 0)
 		{
 			SpellTargetMap targetMap;
 			if (target)
@@ -417,7 +417,7 @@ namespace mmo::pet_tests
 			}
 
 			caster.ResetCooldowns();
-			return caster.CastSpell(targetMap, *project.spells.getById(spellId), 0, false, 0, true);
+			return caster.CastSpell(targetMap, *project.spells.getById(spellId), castTime, false, 0, true);
 		}
 
 		~PersistentPetFixture()
