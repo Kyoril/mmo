@@ -58,8 +58,10 @@ def changed_files(base: str, cwd: str = ".") -> list[str] | None:
 
 	try:
 		merge_base = git("merge-base", "HEAD", base).strip()
-		files = set(git("diff", "--name-only", merge_base, "HEAD").splitlines())
-		for line in git("status", "--porcelain", "--untracked-files=all").splitlines():
+		# A checkout may set diff.ignoreSubmodules=all, which would hide a new data/client or data/editor
+		# commit. "dirty" still reports a moved pointer, only not loose files inside the submodule.
+		files = set(git("diff", "--ignore-submodules=none", "--name-only", merge_base, "HEAD").splitlines())
+		for line in git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=dirty").splitlines():
 			path = line[3:].strip().strip('"')
 			if " -> " in path:
 				path = path.split(" -> ", 1)[1]

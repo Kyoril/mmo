@@ -519,6 +519,20 @@ class EncounterTest(unittest.TestCase):
 			self.assertEqual([[ENCOUNTER_WYSTAN, state]], [list(a.data) for t in rows for a in self.acts(t, SET_ENCOUNTER)])
 			self.assertEqual([leave], [self.writes(t)[SCRIBES_LEAVE] for t in rows if SCRIBES_LEAVE in self.writes(t)])
 
+	def test_a_quick_second_pull_does_not_keep_the_adds(self):
+		"""The adds ask every few seconds whether the fight is over. A new one must leave each of them time to ask."""
+		for boss, add, leave in ((86, 89, 2001), (87, 90, 2002), (88, 91, 2003), (PRIOR, SCRIBE, SCRIBES_LEAVE)):
+			with self.subTest(boss=boss):
+				cleanup, = [t for t in self.unit_triggers(add, ON_TIMER) if self.acts(t, DESPAWN)]
+				interval, = [e.data[0] for e in cleanup.newevents if e.type == ON_TIMER]
+				start, = [t for t in self.unit_triggers(boss, ON_AGGRO) if leave in self.writes(t)]
+				actions = list(start.actions)
+				clears, = [i for i, a in enumerate(actions) if a.action == SET_INSTANCE_VAR and a.data[0] == leave]
+				self.assertGreater(sum(a.data[0] for a in actions[:clears] if a.action == DELAY), interval)
+				self.assertEqual(ABORT_ON_DEATH | ONLY_IN_COMBAT, start.flags, "a fight that ends first leaves the signal alone")
+				encounter, = [i for i, a in enumerate(actions) if a.action == SET_ENCOUNTER]
+				self.assertEqual([], [a for a in actions[:encounter] if a.action == DELAY], "the encounter starts at once")
+
 	def test_each_attempt_has_its_own_line(self):
 		"""He sees the group the moment he appears, so the first fight opens with the page and only later ones with the group."""
 		def spoken(event):

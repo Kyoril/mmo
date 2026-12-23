@@ -129,7 +129,7 @@ namespace mmo
 		}
 
 		++move.failures;
-		move.retryAt = m_now() + (move.failures < MaxMoveFailures ? MoveRetryTime : MovePauseTime);
+		move.retryAt = m_now() + (move.failures < MaxMoveFailures ? m_limits.moveRetryTime : MovePauseTime);
 		WLOG("Character " << log_hex_digit(characterGuid) << " could not be sent to shard " << move.target << " (" << move.failures << " times in a row)");
 	}
 

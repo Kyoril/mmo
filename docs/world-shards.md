@@ -154,6 +154,7 @@ Realm server, table `shards` in `realm_server.cfg`:
 | `autoMerge` | `SHARDS_AUTO_MERGE` | 1 | Whether half-empty shards merge on their own |
 | `mergeAfterSeconds` | | 600 (server default) | How long the players have to fit into fewer shards before that |
 | `closeCountdownSeconds` | | 600 (server default) | How long players are warned before their shard closes |
+| `moveRetrySeconds` | | 30 (server default) | How long a change of shard that failed is not tried again |
 
 World node: `playerManager.maxCount` (`WORLD_MAX_PLAYERS`, 400) is the capacity the node reports to the realm,
 `worldConfig.hostedMaps` (`HOSTED_MAP_IDS`) are the maps it can run. `playerManager.characterSaveSeconds`

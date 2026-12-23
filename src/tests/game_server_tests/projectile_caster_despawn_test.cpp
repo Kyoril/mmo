@@ -257,3 +257,37 @@ TEST_CASE_METHOD(ProjectileFixture, "A projectile spell's cooldown is measured f
 
 	CHECK(caster->CastSpell(targetMap, *bolt, 0, false, 0, true) == spell_cast_result::CastOkay);
 }
+
+// A cast that is still running subscribes to its target as well. When the caster left the world in the
+// middle of it, the cast stayed behind: it crashed when its cast time was over, or when the target left.
+TEST_CASE_METHOD(ProjectileFixture, "A running cast ends when its caster leaves the world", "[spell][projectile]")
+{
+	auto caster = Spawn(*casterEntry, Vector3(0.0f, 0.0f, 0.0f));
+	auto victim = Spawn(*victimEntry, Vector3(5.0f, 0.0f, 0.0f));
+	bolt->set_speed(0.0f);
+
+	SpellTargetMap targetMap;
+	targetMap.SetTargetMap(spell_cast_target_flags::Unit);
+	targetMap.SetUnitTarget(victim->GetGuid());
+	REQUIRE(caster->CastSpell(targetMap, *bolt, 200, false, 0, true) == spell_cast_result::CastOkay);
+	REQUIRE(caster->IsCasting());
+
+	const uint32 healthBefore = victim->GetHealth();
+	world->RemoveGameObject(*caster);
+	const std::weak_ptr<GameCreatureS> weakCaster = caster;
+	caster.reset();
+	REQUIRE(weakCaster.expired());
+
+	SECTION("The cast time runs out")
+	{
+		RunFor(std::chrono::milliseconds(400));
+	}
+
+	SECTION("The target leaves first")
+	{
+		world->RemoveGameObject(*victim);
+		RunFor(std::chrono::milliseconds(400));
+	}
+
+	CHECK(victim->GetHealth() == healthBefore);
+}

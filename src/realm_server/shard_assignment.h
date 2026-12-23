@@ -39,6 +39,9 @@ namespace mmo
 
 		/// How long players are warned before their shard closes.
 		GameTime closeCountdown = constants::OneMinute * 10;
+
+		/// How long a move that failed is not tried again.
+		GameTime moveRetryTime = constants::OneSecond * 30;
 	};
 
 	/// One shard of the requested map, as the requesting player sees it.

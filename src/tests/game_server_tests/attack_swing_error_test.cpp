@@ -10,13 +10,10 @@
 // three properties the client relies on: transitions are reported, repeats are not, and starting
 // or stopping an attack forgets the previous state.
 //
-// SCAFFOLDING LIMIT: the hook is driven directly rather than by resolving real swings, and the
-// rule that only the main hand reports (the isOffhand guards in ExecuteAutoAttackSwing) is
-// therefore not covered here. Reaching it needs a WorldInstance no suite in game_server_tests
-// builds -- the same limit auto_attack_swing_timer_test.cpp documents. The E2E scenario
-// melee_swing_error_recovery.lua covers the path end to end against a real server.
+// Most cases drive the hook directly; the last one lets a player swing in a world.
 
 #include "catch.hpp"
+#include "persistent_pet_fixture.h"
 
 #include "game_server/objects/game_unit_s.h"
 #include "base/timer_queue.h"
@@ -192,4 +189,30 @@ TEST_CASE_METHOD(SwingErrorFixture, "Switching victim forgets the last swing out
 
 	REQUIRE(watcher.events.size() == 2);
 	CHECK(watcher.events[1] == attack_swing_event::OutOfRange);
+}
+
+TEST_CASE_METHOD(pet_tests::PersistentPetFixture, "A player that walks into range is told once that its swings land", "[swing_error]")
+{
+	RecordingWatcher recorder;
+	const auto player = SpawnPlayer(4);
+	player->SetNetUnitWatcher(&recorder);
+	const auto creature = SpawnCreature(*rockUnit, Vector3(25.0f, 0.0f, 0.0f));
+	creature->Set<uint32>(object_fields::MaxHealth, 100000);
+	creature->Set<uint32>(object_fields::Health, 100000);
+
+	player->StartAttack(creature);
+	REQUIRE(RunUntil([&] { return !recorder.events.empty(); }));
+	CHECK(recorder.events.back() == attack_swing_event::OutOfRange);
+	// Several retries, 200 ms apart
+	RunFor(std::chrono::milliseconds(700));
+	CHECK(recorder.events.size() == 1);
+
+	player->Relocate(Vector3(24.0f, 0.0f, 0.0f), Radian(0.0f));
+	REQUIRE(RunUntil([&] { return recorder.events.size() > 1; }));
+	CHECK(recorder.events.back() == attack_swing_event::Success);
+
+	const uint32 health = creature->GetHealth();
+	REQUIRE(RunUntil([&] { return creature->GetHealth() < health; }));
+	CHECK(recorder.events.size() == 2);
+	player->SetNetUnitWatcher(nullptr);
 }
