@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+from unittest import mock
 
 sys.dont_write_bytecode = True
 
@@ -94,6 +95,10 @@ class Context(unittest.TestCase):
 		self.assertNotIn("vcpkg", context.lower())
 		self.assertIn("Sentinel item displays", context)
 		self.assertIn("Gameplay (server): 1", context)
+
+	def test_changed_values_reach_the_model_before_the_commits(self):
+		context = patch_notes.build_context([_commit_dict("feat: new mount")], {"details": "### Spells\n- Rend: Cooldown: 8 s -> 6 s"})
+		self.assertLess(context.index("Cooldown: 8 s -> 6 s"), context.index("New mount"))
 
 	def test_internal_commits_never_reach_the_model(self):
 		context = patch_notes.build_context([_commit_dict("fix(deployer): retry", files=["deploy/a.py"], body="secret detail")], {})
@@ -248,8 +253,26 @@ class DataChanges(unittest.TestCase):
 			_commit(repo, "a.txt", "only")
 			logs = []
 			result = data_changes.collect(repo, "", "HEAD", work, log=logs.append)
-			self.assertEqual(result, {"editor_commits": [], "client_commits": [], "catalogs": {}})
+			self.assertEqual(result, {"editor_commits": [], "client_commits": [], "catalogs": {}, "details": ""})
 			self.assertTrue(logs)
+
+	def test_failing_value_changes_keep_the_rest(self):
+		def git(repo, *args, **kwargs):
+			return ""
+		logs = []
+		with mock.patch.object(data_changes, "_submodule_urls", return_value={"data/editor": "e", "data/client": "c"}), \
+				mock.patch.dict(sys.modules, {"make_release_manifest": mock.Mock(submodule_commit=lambda root, commit, path: commit)}), \
+				mock.patch.object(data_changes, "open_repo", return_value="repo"), mock.patch.object(data_changes, "_git", git), \
+				mock.patch.object(data_changes, "commit_messages", return_value=[{"subject": "s", "body": ""}]), \
+				mock.patch.object(data_changes, "compile_schemas", return_value={}), \
+				mock.patch.object(data_changes, "catalog_changes", return_value={"quests": 1}), \
+				mock.patch.object(data_changes, "value_changes", side_effect=RuntimeError("broken")), \
+				tempfile.TemporaryDirectory() as work:
+			result = data_changes.collect(REPO_ROOT, "a", "b", work, log=logs.append)
+		self.assertEqual(result["catalogs"], {"quests": 1})
+		self.assertEqual(result["details"], "")
+		self.assertEqual(len(result["client_commits"]), 1)
+		self.assertIn("broken", logs[0])
 
 	@unittest.skipUnless(importlib.util.find_spec("grpc_tools"), "grpcio-tools not installed")
 	def test_real_schemas_compile_and_decode(self):
