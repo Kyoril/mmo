@@ -728,6 +728,12 @@ namespace mmo
 			std::find(m_hostedInstanceIds.begin(), m_hostedInstanceIds.end(), instanceId) != m_hostedInstanceIds.end();
 	}
 
+	bool World::HasReportedInstance(const InstanceId& instanceId)
+	{
+		std::scoped_lock lock{ m_hostedInstanceIdMutex };
+		return std::find(m_hostedInstanceIds.begin(), m_hostedInstanceIds.end(), instanceId) != m_hostedInstanceIds.end();
+	}
+
 	void World::RequestShard(const InstanceId& instanceId, const MapId mapId) const
 	{
 		GetConnection().sendSinglePacket([&instanceId, mapId](auth::OutgoingPacket& outPacket)

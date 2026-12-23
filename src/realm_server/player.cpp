@@ -3681,9 +3681,11 @@ namespace mmo
 			DLOG("Resolved dungeon instance id for map " << mapId << ": " << instanceId);
 
 			std::optional<NodeId> existingNode;
+			bool isRunning = false;
 			if (const auto world = m_worldManager.GetWorldByInstanceId(instanceId))
 			{
 				existingNode = world->GetNodeId();
+				isRunning = world->HasReportedInstance(instanceId);
 			}
 
 			// The dungeon the character was in is gone. It would stand somewhere in the middle of a new one,
@@ -3708,7 +3710,7 @@ namespace mmo
 				instanceId = GenerateInstanceId();
 			}
 
-			const std::optional<NodeId> node = m_shardService.PlaceInDungeon(characterGuid, mapId, instanceId, existingNode);
+			const std::optional<NodeId> node = m_shardService.PlaceInDungeon(characterGuid, mapId, instanceId, existingNode, isRunning);
 			if (!node)
 			{
 				WLOG("No world node hosts the dungeon map " << mapId);

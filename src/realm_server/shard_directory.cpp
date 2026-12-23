@@ -271,11 +271,18 @@ namespace mmo
 		}
 	}
 
-	void ShardDirectory::EnterDungeon(const uint64 characterGuid, const NodeId node, const MapId mapId, const InstanceId instance, const GameTime now)
+	void ShardDirectory::EnterDungeon(const uint64 characterGuid, const NodeId node, const MapId mapId, const InstanceId instance, const GameTime now, const bool isRunning)
 	{
 		FreePlace(characterGuid, now);
 		ClearReservation(characterGuid);
-		m_dungeons.try_emplace(instance, Dungeon{ mapId, node });
+
+		// A group may get its instance on another node after the first one refused it.
+		Dungeon& dungeon = m_dungeons.try_emplace(instance, Dungeon{ mapId, node }).first->second;
+		if (dungeon.node != node)
+		{
+			dungeon = Dungeon{ mapId, node };
+		}
+		dungeon.isReported |= isRunning;
 		m_places[characterGuid] = Place{ InstanceId{}, instance, node, LocaleIndex{} };
 	}
 
