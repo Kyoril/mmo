@@ -308,6 +308,14 @@ try
 			if ($exitCode -in 2, 3, 4)
 			{
 				Write-Host " retry (exit $exitCode)..." -NoNewline
+				# The second attempt overwrites the logs, and only those of the first show what went wrong.
+				foreach ($log in $stdout, $transcript)
+				{
+					if (Test-Path $log)
+					{
+						Copy-Item $log ($log -replace '(\.out\.log|\.jsonl)$', '.attempt1$1') -Force
+					}
+				}
 				Start-Sleep -Seconds 3
 			}
 			else

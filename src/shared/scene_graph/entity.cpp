@@ -111,6 +111,10 @@ namespace mmo
 	{
 		m_initialized = false;
 
+		// The tag points die with the skeleton instance: let go of everything on the bones first, or it
+		// keeps a dangling parent node. The owners decide what goes back on the new skeleton.
+		DetachAllObjectsImpl();
+
 		m_animationStates.reset();
 		m_skeleton.reset();
 		m_boneMatrices.clear();
