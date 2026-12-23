@@ -161,6 +161,7 @@ ITEM_OVERRIDES = Path(__file__).with_name("item_overrides.json")
 
 # game/aura.h, game/spell.h
 SCHOOL_DAMAGE = 2
+HEALTH_LEECH = 9
 MOD_STAT, MOD_STAT_PCT, MOD_POWER_REGEN_PERCENT = 11, 31, 39
 POWER_MANA = 0
 DMG_CLASS_MELEE = 2
@@ -180,6 +181,7 @@ POWER_FACTORS = {
     4: 0.56, 1427: 0.56,                       # Fireball, before 0.333
     3: 0.48, 18: 0.61, 158: 0.48, 275: 0.32,   # Frostbolt, before 0.357, 0.45, 0.357, 0.24
     23: 0.57, 74: 0.57, 180: 0.57,             # Shadowbolt, before 0.357
+    1332: 0.4,                                 # Drain Essence (one tick), before 0.15
 }
 # Rend, Deep Wound, Wounded, Open Vein: the melee damage class gives their ticks the melee crit chance
 BLEEDS = (19, 148, 165, 1101)
@@ -396,7 +398,7 @@ def convert_spell(entry):
     for effect in entry.effects:
         if entry.id in VOID_RESURGENCE and effect.aura == MOD_POWER_REGEN_PERCENT:
             effect.basepoints = VOID_RESURGENCE[entry.id]
-        elif entry.id in POWER_FACTORS and effect.type == SCHOOL_DAMAGE:
+        elif entry.id in POWER_FACTORS and effect.type in (SCHOOL_DAMAGE, HEALTH_LEECH):
             effect.powerbonusfactor = POWER_FACTORS[entry.id]
 
 
