@@ -34,6 +34,8 @@ its work on one thread, so it is full at 100, however many cores the machine has
 The exit code is 0 if the run counts, 2 if it does not (the tool could not keep its own schedule, or players were missing), and 1
 if something failed.
 
+The results so far are in [docs/realm-load.md](../../docs/realm-load.md).
+
 ## Rules for a number worth writing down
 
 - Release build, nothing else running on the machine. Tool, realm and database share it.
