@@ -219,9 +219,10 @@ namespace mmo
 
 		virtual void SetupSceneObjects() override;
 
+		/// Changes the model and puts the worn equipment on the new one.
 		void OnDisplayIdChanged() override;
 
-		/// Re-applies equipment and the collider once a model whose loading was deferred is in place.
+		/// Sets up the collider once a model whose loading was deferred is in place.
 		void OnDeferredDisplayApplied() override;
 
 		void OnEquipmentChanged(uint64);
