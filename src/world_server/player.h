@@ -28,6 +28,8 @@
 #include "combat_event_log.h"
 #include "trade_session.h"
 
+#include "save_schedule.h"
+
 #include <algorithm>
 #include <functional>
 #include <string>
@@ -344,6 +346,12 @@ namespace mmo
 		/// @param validFor How long to try, in milliseconds.
 		void HandOver(uint64 ticketId, GameTime validFor);
 
+		/// Whether the character would lose something if it left now.
+		[[nodiscard]] bool MustStay() const { return MustStayInShard(GetShardMoveState()); }
+
+		/// The character was moved in midair: its first landing costs no health.
+		void SetLandsSafely() { m_landsSafely = true; }
+
 		/// Takes RequestShardMove and HandOver back.
 		void CancelShardMove();
 
@@ -360,6 +368,21 @@ namespace mmo
 
 		[[nodiscard]] ShardMoveState GetShardMoveState() const;
 
+		/// Whether the last order to move came because the shard has closed.
+		[[nodiscard]] bool IsMoveForced() const
+		{
+			return m_shardMoveMode == auth::shard_move_mode::Forced || m_shardMoveMode == auth::shard_move_mode::ForcedLoadingScreen;
+		}
+
+		/// Goes on with a move out of a closed shard.
+		void TryForcedMove(GameTime now);
+
+		/// Ends whatever the character is busy with.
+		void InterruptEverything();
+
+		/// Forgets the pending order or ticket, but not whether the character is forced to leave.
+		void StopShardMove();
+
 		/// The character stays: tells the realm that HandOver did not happen.
 		void GiveUpHandOver();
 
@@ -371,6 +394,9 @@ namespace mmo
 		void LeaveWorldInstance(auth::WorldLeftReason reason, const std::function<void()>& beforeReport = nullptr);
 
 		void SaveInventoryIfDirty();
+
+		/// The regular save: inventory, character and pets, unless nothing has changed since the last one.
+		void SaveIfChanged();
 
 		/// Sends everything around the character, nearest first and in small packets. The client of a
 		/// character that changed the shard creates it while the game goes on.
@@ -461,6 +487,10 @@ namespace mmo
 		/// @brief Sets the inventory repository for persistence.
 		/// @param repo The inventory repository instance.
 		void SetInventoryRepository(std::shared_ptr<IInventoryRepository> repo);
+
+		/// Sets the time between two regular saves of the character, 0 for none. Takes effect when the inventory
+		/// repository is set.
+		void SetSaveInterval(GameTime interval);
 
 		/// @brief Sets the fall damage configuration values.
 		/// @param minHeight Minimum fall distance in meters before fall damage starts.
@@ -1176,7 +1206,7 @@ namespace mmo
 		/// @param mapId The map to transfer to.
 		/// @param position The target position on that map.
 		/// @param facing The target facing.
-		void BeginMapTransfer(uint32 mapId, const Vector3& position, const Radian& facing);
+		void BeginMapTransfer(uint32 mapId, const Vector3& position, const Radian& facing, bool landsSafely = false);
 
 		void OnLevelUp(uint32 newLevel, int32 healthDiff, int32 manaDiff, const std::array<int32, MaxAttributes>& attributeDiffs,
 			int32 talentPoints, int32 attributePoints) override;
@@ -1299,6 +1329,9 @@ namespace mmo
 		/// Set after teleport or spawn so that air-spawned falls pass the anti-cheat check.
 		bool m_pendingFallStart{ false };
 
+		/// Whether the next landing costs no health, because the character was moved in midair.
+		bool m_landsSafely{ false };
+
 		/// @brief Minimum fall distance in meters before fall damage starts being applied.
 		float m_fallDamageMinHeight{ 5.0f };
 
@@ -1356,8 +1389,13 @@ namespace mmo
 		/// When the player last sorted the inventory, to drop requests that come too fast.
 		GameTime m_lastInventorySort{ 0 };
 
-		// Inventory auto-save timer (every 5 minutes)
-		Countdown m_inventoryAutoSaveTimer;
+		/// Saves the character regularly, so that a crash of the node costs little.
+		Countdown m_saveTimer;
+
+		/// Time between two regular saves, 0 for none.
+		GameTime m_saveInterval{ constants::OneMinute };
+
+		SaveFilter m_saveFilter;
 
 		// Periodic trade distance check (fires every 2 s while trading)
 		Countdown m_tradeDistanceCheckTimer;
@@ -1365,6 +1403,12 @@ namespace mmo
 		/// @brief Pending revive offer state — set when another player casts a revive spell on
 		/// The shard the character is to be sent to, if any.
 		std::optional<InstanceId> m_shardMoveTarget;
+
+		/// Since when the character has to leave its closed shard, or 0.
+		GameTime m_forcedMoveSince{ 0 };
+
+		/// Whether it was logged that a character cannot leave because of a missing answer.
+		bool m_isLateMoveReported{ false };
 		auth::ShardMoveMode m_shardMoveMode { auth::shard_move_mode::LoadingScreen };
 
 		/// Ticket of the node the character is to be given to, or 0, and until when.

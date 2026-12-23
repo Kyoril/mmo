@@ -44,6 +44,14 @@ powershell -File tools/e2e/e2e_run.ps1 -Scenario e2e/playtests/first_quests_no_g
 
 ## Writing a scenario
 
+**First ask whether it has to be a scenario.** Every one is paid for in each nightly and release
+check. Rules (spells, procs, combat, AI, loot) belong in a unit test, authored content (quest chains,
+encounters, spawns) in a data test under `tools/tests/`. A scenario is for what needs the real stack:
+login, relog and persistence, node and shard changes, the packet exchange. Prefer one more assert in an
+existing scenario. A new one stays under 20 seconds, waits for conditions instead of sleeping, and
+names in its header what a unit test could not have covered. See "Which Test to Write" in
+[CLAUDE.md](../CLAUDE.md).
+
 Scenarios are Lua files in `e2e/scenarios/`. Each runs in a fresh client process with a
 fresh character (GM level 3), spawned into map 0. A scenario passes when it reaches the
 end of the script; it fails on the first failed `Assert`/`Fail` (exit 1), watchdog
@@ -309,6 +317,11 @@ character, like godmode)
   The runner runs these after all others and brings up the other stack in between.
 - `-- e2e-stack: direct` is the same with players connecting to both nodes themselves, which a change of the
   shard without a loading screen needs, and a limit of five players. `-- e2e-stack: onenode` runs both shards on one node.
+- `-- e2e-stack: merging` is `direct` with up to three players per shard, so that a shard can be closed with `GM.CloseShard(id, seconds)`;
+  see `e2e/shared/merging.lua`. `mixedmerging` has one node that players reach through the realm, and with `automerge`
+  half-empty shards merge on their own within seconds.
+- `-- e2e-stack: retiring` has two nodes and one shard per map, as production has, to retire a node; see `e2e/shared/retiring.lua`.
+- `-- e2e-kills-server: 1` brings the stack up again after the scenario, which kills one of the servers (`e2e/shared/kill_node.lua`).
 - `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
   through the realm. On the normal stack the client connects to the world node itself.
 - `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` and `AcceptPartyOnTransfer()` (at the next map change),

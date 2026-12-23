@@ -589,9 +589,10 @@ namespace mmo
 
 				// Once the party was asked to roll, the vote ends after RollDuration whether or not
 				// everybody answered.
-				m_onRollsStarted = loot->rollsStarted.connect([this]()
+				m_onRollsStarted = loot->rollsStarted.connect([this, &controlled]()
 					{
-						m_rollTimeout.SetEnd(GetAsyncTimeMs() + LootInstance::RollDuration);
+						const WorldInstance* instance = controlled.GetWorldInstance();
+						m_rollTimeout.SetEnd(GetAsyncTimeMs() + (instance && instance->HasEnded() ? 0 : LootInstance::RollDuration));
 					});
 				m_onRollTimeout = m_rollTimeout.ended.connect([&controlled]()
 					{

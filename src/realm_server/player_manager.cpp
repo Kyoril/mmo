@@ -242,11 +242,12 @@ namespace mmo
 		// Clear dungeon bindings for all players and their groups
 		ForEachPlayer([&instanceId](Player& player) {
 			player.ClearDungeonBindingByInstanceId(instanceId);
-
-			if (auto group = player.GetGroup())
-			{
-				group->RemoveInstanceBindingByInstanceId(instanceId);
-			}
 		});
+
+		// Nobody of the group has to be online.
+		for (const auto& [id, group] : PlayerGroup::ms_groupsById)
+		{
+			group->RemoveInstanceBindingByInstanceId(instanceId);
+		}
 	}
 }

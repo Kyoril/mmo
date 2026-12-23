@@ -7,15 +7,15 @@
 	],
 	"_format": 3,
 	"auth": {
-		"version": 16,
-		"fingerprint": "sha256:e39d1dc09aec7ac0da4f3a29836964352f156186537cb7b58e8455555bbb9139",
+		"version": 17,
+		"fingerprint": "sha256:5aa85aeaed001f948ab04049fa1eca4e25161ab6b2cfd7d165d65355eb24604d",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",
 			"src/shared/auth_protocol/auth_incoming_packet.h": "sha256:324112379d24eacb03fc3f2984a5180e741ddb95978d1c91616ce43fa68a0745",
 			"src/shared/auth_protocol/auth_outgoing_packet.cpp": "sha256:7003aee85725f5955505c74037f0bcdfb89fd4ebd647257d2edc9d4b06268ca1",
 			"src/shared/auth_protocol/auth_outgoing_packet.h": "sha256:eff0a023adf8133bf02c2df220b97cb364e7b91b82b45470da2cbec34307926c",
 			"src/shared/auth_protocol/auth_protocol.cpp": "sha256:3ae02697539b108be5892fb3288d1480749c9a720e5d4545e2efbfb5601de224",
-			"src/shared/auth_protocol/auth_protocol.h": "sha256:a4842f09ae1dfdc63af40276a3909acdfb8bf49e6078875e0ba8386e574ec7ea"
+			"src/shared/auth_protocol/auth_protocol.h": "sha256:35c27ee19c390f723935a2d53d4f60e6e405fd40d9ddf3b66d8ceaef6dd313f7"
 		},
 		"symbols": [
 			"auth::AuthLocale::Default = 0",
@@ -92,6 +92,7 @@
 			"auth::realm_world_packet::CancelMoveToShard = 24",
 			"auth::realm_world_packet::CancelReservation = 27",
 			"auth::realm_world_packet::CreateShard = 22",
+			"auth::realm_world_packet::EndShard = 29",
 			"auth::realm_world_packet::FetchCharacterLocation = 6",
 			"auth::realm_world_packet::HandOverCharacter = 28",
 			"auth::realm_world_packet::InventoryOperationResult = 11",
@@ -126,7 +127,9 @@
 			"auth::session_kick_reason::Count_ = 3",
 			"auth::session_kick_reason::LoggedInElsewhere = 0",
 			"auth::session_kick_reason::RealmShutdown = 2",
-			"auth::shard_move_mode::Count_ = 3",
+			"auth::shard_move_mode::Count_ = 5",
+			"auth::shard_move_mode::Forced = 3",
+			"auth::shard_move_mode::ForcedLoadingScreen = 4",
 			"auth::shard_move_mode::LoadingScreen = 0",
 			"auth::shard_move_mode::Seamless = 1",
 			"auth::shard_move_mode::SeamlessNow = 2",
@@ -170,8 +173,8 @@
 		]
 	},
 	"game": {
-		"version": 55,
-		"fingerprint": "sha256:a53e06956a77b35bfec70cfe367eb1c20619fa5a3b21c7483b9910c71864cf1e",
+		"version": 56,
+		"fingerprint": "sha256:a319ddb2fdd7c964a9665fe7ba4a4ef249f0f2c4a8e97732165b9f76db8b693d",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
@@ -190,7 +193,7 @@
 			"src/shared/game_protocol/game_outgoing_packet.cpp": "sha256:88913638e0f40f87ce2ae660f55b276960decab26e51d958e3411553a47b602a",
 			"src/shared/game_protocol/game_outgoing_packet.h": "sha256:68d468d9ec1032ae3b5ec62b9e6866af8ff76ad7f55c52d12785f71df22f2f1d",
 			"src/shared/game_protocol/game_protocol.cpp": "sha256:dc0d41e47fbd35491fca6f5960cad376c1ba961ee8be8734a4db96cfbf03a3e3",
-			"src/shared/game_protocol/game_protocol.h": "sha256:08c98095e7f08a5081931b52a00cbe74cb25bde314ab05ce42f55ac6e871452f"
+			"src/shared/game_protocol/game_protocol.h": "sha256:10b10609c6e404e46317eacc5506b9b8520ca5c138a7e2f715d344921cfd1535"
 		},
 		"symbols": [
 			"game::ObjectTypeId::Container = 2",
@@ -291,7 +294,7 @@
 			"game::client_realm_packet::CheatTurnInQuest = 156",
 			"game::client_realm_packet::CheatWorldPort = 78",
 			"game::client_realm_packet::CheckCharacterName = 197",
-			"game::client_realm_packet::Count_ = 202",
+			"game::client_realm_packet::Count_ = 204",
 			"game::client_realm_packet::CreateChar = 2",
 			"game::client_realm_packet::CreatureQuery = 34",
 			"game::client_realm_packet::CutsceneBegin = 185",
@@ -314,6 +317,7 @@
 			"game::client_realm_packet::FriendInvite = 112",
 			"game::client_realm_packet::FriendListRequest = 116",
 			"game::client_realm_packet::FriendRemove = 115",
+			"game::client_realm_packet::GmShardClose = 203",
 			"game::client_realm_packet::GmShardGoto = 192",
 			"game::client_realm_packet::GmShardList = 191",
 			"game::client_realm_packet::GmShutdown = 169",
@@ -413,6 +417,7 @@
 			"game::client_realm_packet::SplitItem = 51",
 			"game::client_realm_packet::SwapInvItem = 50",
 			"game::client_realm_packet::SwapItem = 49",
+			"game::client_realm_packet::SwitchWorldNow = 202",
 			"game::client_realm_packet::TimePlayedRequest = 110",
 			"game::client_realm_packet::TimeSyncResponse = 111",
 			"game::client_realm_packet::TradeAccept = 129",
@@ -684,7 +689,7 @@
 			"game::realm_client_packet::ChatMessage = 23",
 			"game::realm_client_packet::ClassXpUpdate = 168",
 			"game::realm_client_packet::CompressedUpdateObject = 9",
-			"game::realm_client_packet::Count_ = 211",
+			"game::realm_client_packet::Count_ = 212",
 			"game::realm_client_packet::CreatureMove = 38",
 			"game::realm_client_packet::CreatureQueryResult = 42",
 			"game::realm_client_packet::CutsceneEnd = 193",
@@ -869,6 +874,7 @@
 			"game::realm_client_packet::UnlearnedSpell = 26",
 			"game::realm_client_packet::UpdateAuraDuration = 35",
 			"game::realm_client_packet::UpdateObject = 8",
+			"game::realm_client_packet::WorldClosing = 211",
 			"game::realm_client_packet::WorldNotice = 197",
 			"game::realm_client_packet::XpLog = 41",
 			"game::spawn_reason::CameIntoSight = 0",

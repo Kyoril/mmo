@@ -44,6 +44,24 @@ namespace mmo
 
 	typedef std::function<SocialRelation(uint64 characterGuid, uint64 otherGuid)> RelationLookup;
 
+	/// One world node as the realm knows it.
+	struct NodeInfo
+	{
+		NodeId id = 0;
+		bool isRetiring = false;
+		uint32 playerCapacity = 0;
+
+		/// Places taken, reservations included.
+		uint32 players = 0;
+		uint32 shards = 0;
+
+		/// What the node reported, dungeons included.
+		uint32 instances = 0;
+
+		/// Who is in a dungeon.
+		std::vector<uint64> dungeonPlayers;
+	};
+
 	/// Knows every world node, every shard and who holds a place where.
 	///
 	/// Places are counted from the assignments and not from what the nodes report: between a decision
@@ -78,6 +96,11 @@ namespace mmo
 		/// Sets how many instances, dungeons included, a node runs.
 		void SetInstanceCount(NodeId node, uint32 instances);
 
+		/// A retiring node gets no new shards and dungeons.
+		void SetRetiring(NodeId node, bool isRetiring);
+
+		[[nodiscard]] bool IsRetiring(NodeId node) const;
+
 		/// Forgets a node with its shards and everybody on it.
 		/// @returns The shards that are gone.
 		std::vector<InstanceId> RemoveNode(NodeId node);
@@ -91,6 +114,10 @@ namespace mmo
 		/// @returns false if there is no such shard.
 		bool SetDraining(InstanceId id);
 
+		/// Lets a draining shard attract players again.
+		/// @returns false if the shard is not draining.
+		bool Reopen(InstanceId id);
+
 		/// Forgets a shard, its places and reservations, and that anybody was in it.
 		void RemoveShard(InstanceId id);
 
@@ -99,7 +126,8 @@ namespace mmo
 		void Enter(uint64 characterGuid, InstanceId shard, LocaleIndex locale, GameTime now);
 
 		/// The character is in the shard it has a place in. Only this counts as a change of the shard.
-		void ConfirmArrival(uint64 characterGuid, GameTime now);
+		/// @param isCounted Whether the change counts for the pause of the group rule.
+		void ConfirmArrival(uint64 characterGuid, GameTime now, bool isCounted = true);
 
 		/// Gives a character a place in a dungeon instance, which counts for the node only.
 		void EnterDungeon(uint64 characterGuid, NodeId node, GameTime now);
@@ -124,6 +152,15 @@ namespace mmo
 		/// Whether the character changed shards on this map so often that the group rule pauses.
 		[[nodiscard]] bool IsGroupRulePaused(uint64 characterGuid, MapId mapId, GameTime now) const;
 
+		/// Gets the client language of a character with a place, else enUS.
+		[[nodiscard]] LocaleIndex GetLocaleOf(uint64 characterGuid) const;
+
+		/// Gets everybody who has a place in the shard.
+		[[nodiscard]] std::vector<uint64> GetPlayersIn(InstanceId id) const;
+
+		/// Gets everybody a place is held for in the shard.
+		[[nodiscard]] std::vector<uint64> GetReservedIn(InstanceId id) const;
+
 		/// Collects what the assignment of a character depends on, except for its group.
 		/// The character's own place and reservation are left out.
 		[[nodiscard]] AssignmentInput BuildInput(uint64 characterGuid, MapId mapId, LocaleIndex locale,
@@ -134,10 +171,15 @@ namespace mmo
 		[[nodiscard]] std::vector<NodeView> BuildNodes(MapId mapId, uint64 exceptCharacter) const;
 
 		/// Finds empty shards to close: draining ones at once, others after the timeout, but never
-		/// the last shard of a map.
+		/// the last shard of a map, except on a retiring node.
 		[[nodiscard]] std::vector<InstanceId> CollectClosable(GameTime now, const ShardLimits& limits) const;
 
 		[[nodiscard]] std::vector<ShardInfo> List() const;
+
+		[[nodiscard]] std::vector<NodeInfo> ListNodes() const;
+
+		/// Finds a map this node hosts and no other node that is not retiring.
+		[[nodiscard]] std::optional<MapId> FindMapWithoutOtherHost(NodeId node) const;
 
 		/// Describes a shard. Counts the players of the whole realm, so use Locate where that is enough.
 		[[nodiscard]] std::optional<ShardInfo> Find(InstanceId id) const;
@@ -156,6 +198,7 @@ namespace mmo
 			std::vector<MapId> hostedMaps;
 			uint32 playerCapacity = 0;
 			uint32 instances = 0;
+			bool isRetiring = false;
 		};
 
 		struct Shard

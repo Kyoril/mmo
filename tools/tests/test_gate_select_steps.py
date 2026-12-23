@@ -5,6 +5,7 @@
 "skip" lets a change merge untested, so the cases that must run everything are pinned down."""
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,7 +19,14 @@ class SelectTests(unittest.TestCase):
 	def setUp(self):
 		folder = tempfile.TemporaryDirectory()
 		self.addCleanup(folder.cleanup)
-		self.tests = folder.name
+		self.tests = os.path.join(folder.name, "tests")
+		self.tools = folder.name
+		os.makedirs(self.tests)
+		# The bugs area reads src/, the world area does not.
+		for area, text in (("bugs", 'SUITES = os.path.join(ROOT, "src", "tests")\n'), ("world", "import json\n")):
+			os.makedirs(os.path.join(self.tools, area))
+			with open(os.path.join(self.tools, area, "tool.py"), "w", encoding="utf-8") as handle:
+				handle.write(text)
 		self.write("test_bug_loop_x.py", 'sys.path.insert(0, os.path.join(ROOT, "tools", "bugs"))\n')
 		self.write("test_world_y.py", "import world_fixtures as fx\n")
 		self.write("world_fixtures.py", 'sys.path.insert(0, str(REPO / "tools" / "world"))\n')
@@ -30,11 +38,26 @@ class SelectTests(unittest.TestCase):
 			handle.write(text)
 
 	def select(self, *files):
-		return select_steps.select(list(files), self.tests)
+		return select_steps.select(list(files), self.tests, self.tools)
 
-	def test_cpp_and_unknown_files_run_every_step(self):
-		for path in ("src/shared/game/spell.cpp", "CMakeLists.txt", "cmake/mmo_macros.cmake", "deps/json",
-				".github/workflows/ccpp.yml", "e2e/scenarios/a.lua", "bruno/x.bru"):
+	def test_a_source_change_builds_and_runs_the_tests_of_tools_that_read_sources(self):
+		self.write("test_reads_sources.py", 'HEADER = os.path.join(ROOT, "src", "shared", "x.h")\n')
+		result = self.select("src/shared/game/spell.cpp")
+		self.assertTrue(result["cpp"])
+		self.assertEqual(result["tool_tests"], ["test_bug_loop_x", "test_reads_sources"])
+
+	def test_a_source_change_does_not_hide_a_build_file(self):
+		result = self.select("src/shared/game/spell.cpp", "deps/catch/catch_main.cpp")
+		self.assertEqual((result["cpp"], result["tool_tests"], result["deployer"]), (True, "all", True))
+
+	def test_a_scenario_needs_no_cpp_build(self):
+		self.write("test_harness.py", 'RUN = os.path.join(ROOT, "tools", "e2e", "e2e_run.ps1")\n')
+		result = self.select("e2e/scenarios/a.lua")
+		self.assertEqual((result["cpp"], result["tool_tests"]), (False, ["test_harness"]))
+
+	def test_build_files_and_unknown_files_run_every_step(self):
+		for path in ("CMakeLists.txt", "cmake/mmo_macros.cmake", "deps/json", ".github/workflows/ccpp.yml",
+				"bruno/x.bru"):
 			result = self.select("tools/bugs/bugloop/loop.py", path)
 			self.assertTrue(result["cpp"], path)
 			self.assertEqual(result["tool_tests"], "all", path)
@@ -71,6 +94,33 @@ class SelectTests(unittest.TestCase):
 	def test_deploy_runs_the_deployer_tests(self):
 		result = self.select("deploy/deployer/mmo_deployer/app.py")
 		self.assertEqual((result["cpp"], result["tool_tests"], result["deployer"]), (False, "none", True))
+
+
+class DefaultBaseTests(unittest.TestCase):
+	def setUp(self):
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		self.repo = folder.name
+		self.git("init", "-q", "-b", "develop")
+		self.commit("first")
+
+	def git(self, *args):
+		subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.repo, check=True, capture_output=True)
+
+	def commit(self, message):
+		self.git("commit", "-q", "--allow-empty", "-m", message)
+
+	def test_a_branch_is_compared_with_the_local_develop(self):
+		self.git("switch", "-q", "-c", "feature/x")
+		self.commit("second")
+		self.assertEqual(select_steps.default_base(self.repo), "develop")
+
+	def test_develop_itself_is_compared_with_the_pushed_one(self):
+		self.assertEqual(select_steps.default_base(self.repo), "origin/develop")
+
+	def test_without_a_local_develop_the_pushed_one_counts(self):
+		self.git("branch", "-q", "-m", "main")
+		self.assertEqual(select_steps.default_base(self.repo), "origin/develop")
 
 
 class ChangedFilesTests(unittest.TestCase):

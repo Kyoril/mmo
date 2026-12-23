@@ -772,6 +772,30 @@ namespace mmo
 	}
 }
 
+	void WorldInstance::Resume()
+	{
+		m_hasEnded = false;
+	}
+
+	void WorldInstance::End()
+	{
+		m_hasEnded = true;
+
+		// Handing out an item may change the objects of the instance.
+		std::vector<std::shared_ptr<LootInstance>> rolling;
+		for (const auto& [guid, object] : m_objectsByGuid)
+		{
+			if (const std::shared_ptr<LootInstance>& loot = object->GetLoot(); loot && loot->HasActiveRolls())
+			{
+				rolling.push_back(loot);
+			}
+		}
+		for (const std::shared_ptr<LootInstance>& loot : rolling)
+		{
+			loot->ExpireRolls();
+		}
+	}
+
 	void WorldInstance::RemoveGameObject(GameObjectS& remove)
 	{
 		ASSERT(!m_updating);

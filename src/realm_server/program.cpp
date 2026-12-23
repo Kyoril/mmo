@@ -332,10 +332,27 @@ namespace mmo
 			},
 			[&timerQueue]() { return timerQueue.GetNow(); } };
 
+		const scoped_connection shardClosing{ shardService.closingNotice.connect([&playerManager](const uint64 characterGuid, const ClosingNotice& notice)
+			{
+				if (Player* player = playerManager.GetPlayerByCharacterGuid(characterGuid))
+				{
+					player->SendClosingNotice(notice);
+				}
+			}) };
+
+		const scoped_connection retiredNodes{ shardService.nodeEmpty.connect([&worldManager](const NodeId node)
+			{
+				if (const std::shared_ptr<World> world = worldManager.GetWorldById(node))
+				{
+					world->SendShutdown();
+				}
+			}) };
+
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
-		updateShards = [&updateShards, &shardService, &timerQueue]()
+		updateShards = [&updateShards, &shardService, &timerQueue, &shutdownManager]()
 		{
+			shardService.SetMergingPaused(shutdownManager.IsPending());
 			shardService.Update();
 			timerQueue.AddEvent([&updateShards]() { updateShards(); }, timerQueue.GetNow() + constants::OneSecond);
 		};

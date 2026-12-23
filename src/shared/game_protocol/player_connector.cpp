@@ -72,6 +72,7 @@ namespace mmo
 			}
 
 			[[nodiscard]] bool IsReady() const { return m_isReady; }
+			[[nodiscard]] uint16 GetPort() const { return m_data.port; }
 			[[nodiscard]] bool HasSaidFarewell() const { return m_hasSaidFarewell; }
 			void SetFarewell() { m_hasSaidFarewell = true; }
 			[[nodiscard]] uint64 GetTicketId() const { return m_data.ticketId; }
@@ -215,6 +216,11 @@ namespace mmo
 			{
 				m_waitingNode->Close();
 			}
+		}
+
+		uint16 PlayerConnector::GetNodePort() const
+		{
+			return IsNodeConnected() ? m_node->GetPort() : 0;
 		}
 
 		bool PlayerConnector::IsNodeConnected() const

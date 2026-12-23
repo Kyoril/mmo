@@ -1,13 +1,18 @@
 ﻿# Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 #
 # Local quality gate: protocol version check -> build -> unit tests -> tool tests -> Linux build and tests (WSL, Windows
-# only) -> E2E. Writes tools/gate/last_report.json and exits 0 only if every step passed.
+# only, full tier) -> E2E. Writes tools/gate/last_report.json and exits 0 only if every step passed.
 #
 # Tiers:
-#   fast  protocol check, build, unit tests, tool tests, Linux check. What /ship requires. Runs only the
-#         steps the change can affect (tools/gate/select_steps.py): a Python tool change skips the
-#         C++ builds, a documentation change runs the protocol check alone. -All runs every step.
-#   full  fast + E2E (~8.5 min). Run by the GitHub nightly (on Linux), /gate full and release_check.ps1.
+#   fast  protocol check, build, unit tests, tool tests. What /ship requires. Runs only the steps the
+#         change can affect (tools/gate/select_steps.py): a Python tool or E2E change skips the C++
+#         build, a documentation change runs the protocol check alone. -All runs every step, -Linux
+#         adds the Linux check (for a change that is likely to upset gcc or Linux).
+#   full  every step + the Linux check + E2E. Run by the GitHub nightly (on Linux), /gate full and
+#         release_check.ps1.
+#
+# One gate runs at a time on a Windows machine; the others wait for their turn (up to 20 minutes).
+# Four at once slowed each other down by half and ran WSL and the compiler out of memory.
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/gate/verify.ps1 -Tier fast
@@ -26,7 +31,9 @@ param(
 	# test suite never needs an edit here.
 	[string[]]$Targets = @("login_server", "realm_server", "world_server", "e2e_client", "all_tests"),
 	# The fast tier without the selection by changed files: every step runs.
-	[switch]$All
+	[switch]$All,
+	# The fast tier with the Linux check, which the full tier always has.
+	[switch]$Linux
 )
 
 if ($SkipE2E)
@@ -41,6 +48,10 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $onWindows = ($PSVersionTable.PSEdition -eq "Desktop") -or [bool]$IsWindows
 $logDir = Join-Path $PSScriptRoot "logs"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+
+# How many processes ctest may use. The suites that take long wait for real time, they do not compute.
+$testJobs = [math]::Max(2, [math]::Min(8, [int]([Environment]::ProcessorCount / 2)))
+$runLinux = $onWindows -and ($Linux -or $Tier -eq "full")
 
 $steps = @()
 $allPassed = $true
@@ -120,6 +131,31 @@ function Invoke-GateStep
 	}
 }
 
+# A mutex, because Windows releases it when a gate is killed. Waiting has an end: a gate that hangs must
+# not stop every other session, and the bug loop allows its gate an hour in total.
+$queue = $null
+$queueHeld = $false
+if ($onWindows)
+{
+	$queue = New-Object System.Threading.Mutex($false, "Local\MMOGateQueue")
+	try
+	{
+		$queueHeld = $queue.WaitOne(0)
+		if (-not $queueHeld)
+		{
+			Write-Host "== another gate is running on this machine, waiting for it =="
+			$waited = [System.Diagnostics.Stopwatch]::StartNew()
+			$queueHeld = $queue.WaitOne([TimeSpan]::FromMinutes(20))
+			Write-Host ("== {0} after {1:N0} s ==" -f $(if ($queueHeld) { "this gate's turn" } else { "gave up waiting, running anyway" }), $waited.Elapsed.TotalSeconds)
+		}
+	}
+	catch [System.Threading.AbandonedMutexException]
+	{
+		# The gate before this one was killed; the mutex is ours all the same.
+		$queueHeld = $true
+	}
+}
+
 $branch = (& git -C $repoRoot rev-parse --abbrev-ref HEAD)
 $commit = (& git -C $repoRoot rev-parse HEAD)
 # A report from a dirty tree describes more than the commit it names; /ship refuses those.
@@ -135,7 +171,7 @@ try
 	{
 		try
 		{
-			$selected = (& $python (Join-Path $repoRoot "tools/gate/select_steps.py") --base origin/develop) | ConvertFrom-Json
+			$selected = (& $python (Join-Path $repoRoot "tools/gate/select_steps.py")) | ConvertFrom-Json
 			if ($LASTEXITCODE -eq 0 -and $selected) { $selection = $selected }
 		}
 		catch
@@ -175,9 +211,10 @@ try
 		# One ctest run covers every suite mmo_add_test() registered, so a new suite needs no
 		# edit here. --output-on-failure names the failing suite and prints its output into
 		# tools/gate/logs/tests.log.
-		# Not --parallel: game_server_tests alone is most of the step, and its real-time tests
-		# (aura ticks, pet timers) failed on time under the extra load on 2026-11-26.
-		$ok = Invoke-GateStep -Name "tests" -Exe "ctest" -Arguments @("-C", "Debug", "--output-on-failure") -WorkingDirectory (Join-Path $repoRoot "build")
+		# Parallel since 2026-12-23: game_server_tests waits for real time and is split into shards
+		# (mmo_add_test SHARDS). A test that fails only under load has a fixed waiting time that is
+		# too short; fix the test, do not take the parallelism away.
+		$ok = Invoke-GateStep -Name "tests" -Exe "ctest" -Arguments @("-C", "Debug", "--output-on-failure", "--parallel", "$testJobs") -WorkingDirectory (Join-Path $repoRoot "build")
 	}
 
 	# Discovery rather than a list of filenames: a tool test that nobody runs rots silently,
@@ -207,16 +244,17 @@ try
 
 	# The servers ship on Linux, and MSVC is not gcc: a double free libstdc++ aborts on, or a
 	# test that only runs where symlinks work, passes here and turns the nightly red. On Windows
-	# the same targets therefore build and test once more in WSL (Ubuntu 24.04, like CI); on
-	# Linux the steps above already were that check.
-	if ($ok -and $selection.cpp -and $onWindows -and -not (Get-Command wsl.exe -ErrorAction SilentlyContinue))
+	# the full tier and -Linux therefore build and test the same targets once more in WSL (Ubuntu
+	# 24.04, like CI); on Linux the steps above already were that check. The fast tier leaves it to
+	# GitHub, which builds and tests develop on Linux after every push and again in the nightly.
+	if ($ok -and $selection.cpp -and $runLinux -and -not (Get-Command wsl.exe -ErrorAction SilentlyContinue))
 	{
 		Write-Host "WSL is not installed - the Linux check cannot run (see tools/gate/linux_gate.sh)." -ForegroundColor Red
 		$steps += [ordered]@{ name = "linux"; passed = $false; exit_code = -1; log = $null; duration_s = 0 }
 		$allPassed = $false
 		$ok = $false
 	}
-	elseif ($ok -and $selection.cpp -and $onWindows)
+	elseif ($ok -and $selection.cpp -and $runLinux)
 	{
 		$checkout = (& wsl.exe -e wslpath -a ($repoRoot -replace '\\', '/'))
 		$script = "$checkout/tools/gate/linux_gate.sh"
@@ -243,6 +281,10 @@ try
 finally
 {
 	Pop-Location
+	if ($queueHeld)
+	{
+		$queue.ReleaseMutex()
+	}
 
 	# Belt-and-suspenders: any crash that skips the rest of the try block leaves
 	# $gateCompleted false, so the report is red even if $allPassed never flipped.
@@ -257,6 +299,7 @@ finally
 		config = "Debug"
 		tier = $Tier
 		e2e_skipped = ($Tier -ne "full")
+		linux_skipped = ($onWindows -and -not $runLinux)
 		# What the change needed (fast tier): the steps not listed in `steps` were not affected.
 		selection = $(if ($selection) { $selection.reason } else { "every step runs" })
 		steps = $steps

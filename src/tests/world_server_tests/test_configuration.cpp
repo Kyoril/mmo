@@ -45,3 +45,9 @@ TEST_CASE("The public port follows the port unless it is set", "[world_configura
 	CHECK(mapped.playerPort == 9000);
 	CHECK(mapped.GetPlayerPublicPort() == 9100);
 }
+
+TEST_CASE("Characters are saved every minute unless set otherwise", "[world_configuration]")
+{
+	CHECK(LoadConfiguration("").characterSaveSeconds == 60);
+	CHECK(LoadConfiguration("playerManager =\n(\n\tmaxCount = 100\n\tcharacterSaveSeconds = 120\n)\n").characterSaveSeconds == 120);
+}

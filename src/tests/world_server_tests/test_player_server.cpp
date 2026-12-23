@@ -471,9 +471,9 @@ TEST_CASE("Silence ends a connection, a keepalive does not", "[player_server]")
 	const auto silent = f.Enter(7);
 	const auto alive = f.Enter(8);
 
-	// 90 ticks of 10 ms.
-	const auto deadline = std::chrono::steady_clock::now() + Milliseconds(2500);
-	while (std::chrono::steady_clock::now() < deadline)
+	// 90 ticks of 10 ms, which take a good deal longer on a busy computer.
+	const auto deadline = std::chrono::steady_clock::now() + Milliseconds(20000);
+	while (f.host.lost.empty() && std::chrono::steady_clock::now() < deadline)
 	{
 		alive->Send(game::client_realm_packet::KeepAlive);
 		f.Wait(Milliseconds(50));

@@ -91,6 +91,28 @@ recursively, links Catch2's shared main, and registers the suite with CTest and 
 device go inside the `MMO_BUILD_CLIENT OR MMO_BUILD_EDITOR` guard; everything else must
 keep building on the headless Linux server build.
 
+### Which Test to Write
+
+Tests guard against regressions in what matters. They are not proof of work, and every slow one is
+paid for again by every later session. Pick the cheapest level that can catch the mistake:
+
+1. **Unit test** (`src/tests/<library>_tests/`), the default for rules: spells, auras, procs, combat
+   formulas, AI decisions, loot, quest state, session logic. If the code is hard to reach from a unit
+   test, move the rule into a class that is not.
+2. **Data test** (`tools/tests/test_*.py`) for authored content: quest chains, encounter triggers,
+   spawns, rewards. Check the data; do not play it.
+3. **E2E scenario** (`e2e/scenarios/`) only for what needs real servers: login, relog and
+   persistence, transfers between nodes and shards, the packet exchange of client and server. Before
+   adding one, look for an existing scenario that can take one more assert. A new one runs under 20
+   seconds and says in its header why a unit test cannot cover it. Longer playthroughs go to
+   `e2e/playtests/`, which no gate runs.
+
+- Test the behaviour that would hurt if it broke, once, at one level. No test per getter, no second
+  test of a rule another suite already covers, no scenario for a talent, a proc or a single quest.
+- No fixed waits. Drive the clock or call the update directly; where real time is unavoidable, wait
+  for the condition with a generous limit, never for an exact duration. The suites run in parallel.
+- While working, run the suite you touch (`bin/Debug/game_server_tests.exe "[tag]"`), not the gate.
+
 ## Architecture
 
 ### Server Tiers

@@ -324,7 +324,7 @@ macro(add_gui_exe_recurse name)
     endif()
 endmacro()
 
-# mmo_add_test(<name> [<library>...])
+# mmo_add_test(<name> [<library>...] [SHARDS <count>] [TIMEOUT <seconds>])
 #
 # Declares a test executable built from every source file in the current directory, linked
 # against Catch2's shared main plus the given libraries. Registers it with CTest and with
@@ -334,7 +334,19 @@ endmacro()
 # test_helpers/ subdirectory. That also means one folder is one suite: do not nest a
 # suite inside another. Note also that, unlike add_exe_recurse, this does not filter
 # win/ or macos/ subdirectories -- no suite has needed platform-specific sources yet.
+#
+# SHARDS registers the suite as that many CTest tests (<name>_1, <name>_2, ...), each running its
+# share of the test cases (deps/catch/catch_main.cpp), so `ctest --parallel` can run them side by
+# side. For suites that spend their time waiting. TIMEOUT is per CTest test, 120 s by default.
 function(mmo_add_test name)
+	cmake_parse_arguments(TEST "" "SHARDS;TIMEOUT" "" ${ARGN})
+	if (NOT TEST_SHARDS)
+		set(TEST_SHARDS 1)
+	endif()
+	if (NOT TEST_TIMEOUT)
+		set(TEST_TIMEOUT 120)
+	endif()
+
 	file(GLOB_RECURSE sources
 		CONFIGURE_DEPENDS
 		"${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
@@ -356,7 +368,7 @@ function(mmo_add_test name)
 	mmo_deploy_runtime_dependencies(${name})
 
 	target_include_directories(${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-	target_link_libraries(${name} catch_main ${ARGN})
+	target_link_libraries(${name} catch_main ${TEST_UNPARSED_ARGUMENTS})
 
 	source_group(
 		TREE "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -369,10 +381,17 @@ function(mmo_add_test name)
 		target_link_libraries(${name} stdc++fs)
 	endif()
 
-	add_test(NAME ${name} COMMAND ${name})
-
-	# A hung test has to fail the run rather than block it forever.
-	set_tests_properties(${name} PROPERTIES TIMEOUT 120)
+	# A hung test has to fail the run rather than block it forever, hence the timeouts.
+	if (TEST_SHARDS GREATER 1)
+		foreach(shard RANGE 1 ${TEST_SHARDS})
+			math(EXPR shard_index "${shard} - 1")
+			add_test(NAME ${name}_${shard} COMMAND ${name} --shard-count ${TEST_SHARDS} --shard-index ${shard_index})
+			set_tests_properties(${name}_${shard} PROPERTIES TIMEOUT ${TEST_TIMEOUT})
+		endforeach()
+	else()
+		add_test(NAME ${name} COMMAND ${name})
+		set_tests_properties(${name} PROPERTIES TIMEOUT ${TEST_TIMEOUT})
+	endif()
 
 	if (TARGET all_tests)
 		add_dependencies(all_tests ${name})

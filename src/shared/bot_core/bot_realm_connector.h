@@ -21,6 +21,7 @@
 #include "game/tutorial_state.h"
 #include "game/pet_packets.h"
 #include "game/shard_list.h"
+#include "game/world_closing_notice.h"
 
 #include "binary_io/reader.h"
 
@@ -144,6 +145,15 @@ namespace mmo
 
 	/// A short name for a timed request kind.
 	const char* GetBotRequestName(bot_request::Type type);
+
+	/// The last notice about the closing of the shard.
+	struct WorldClosingNotice
+	{
+		uint8 type { game::world_closing_notice::Ended };
+		uint32 seconds { 0 };
+		std::string name;
+		uint32 counter { 0 };
+	};
 
 	/// Minimal realm connector variant that tolerates unknown packets and exposes the hooks needed for the bot.
 	class BotRealmConnector final
@@ -519,6 +529,7 @@ namespace mmo
 		uint32 m_shutdownCountdownCounter { 0 };
 		uint32 m_lastShutdownCountdown { 0 };
 		game::ShardListData m_lastShardList;
+		WorldClosingNotice m_worldClosing;
 		uint32 m_shardListCounter { 0 };
 		GameTime m_lastGameTime { 0 };
 		uint32 m_lastGameTimeTransitionMs { 0 };
@@ -993,6 +1004,14 @@ namespace mmo
 		/// Moves this character into another shard of its map. Needs gm_level 2.
 		void GmShardGoto(const std::string& shard);
 
+		/// Closes a shard after a countdown (senior game master).
+		void GmShardClose(const std::string& shard, uint32 seconds);
+
+		/// Asks to leave the closing shard now.
+		void SwitchWorldNow();
+
+		[[nodiscard]] const WorldClosingNotice& GetWorldClosing() const { return m_worldClosing; }
+
 		/// Incremented for every shard list received.
 		uint32 GetShardListCounter() const { return m_shardListCounter; }
 
@@ -1311,6 +1330,8 @@ namespace mmo
 
 		PacketParseResult OnShutdownCountdown(game::IncomingPacket& packet);
 		PacketParseResult OnGmShardListResult(game::IncomingPacket& packet);
+
+		PacketParseResult OnWorldClosing(game::IncomingPacket& packet);
 		PacketParseResult OnWorldNotice(game::IncomingPacket& packet);
 
 		PacketParseResult OnPetSpells(game::IncomingPacket& packet);

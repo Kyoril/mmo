@@ -29,7 +29,15 @@ param(
 	# scenarios with the header "-- e2e-stack: direct".
 	[switch]$AllDirect,
 	# With -Shards: one node runs all shards. For scenarios with the header "-- e2e-stack: onenode".
-	[switch]$OneNode
+	[switch]$OneNode,
+	# With -Shards: up to three players per shard, so that one shard can take the players of the other when
+	# it closes. For scenarios with the header "-- e2e-stack: merging", with -AutoMerge for "automerge" and
+	# with only the first node reachable for "mixedmerging".
+	[switch]$Merging,
+	# With -Merging: half-empty shards merge on their own, within seconds.
+	[switch]$AutoMerge,
+	# With -Shards: two nodes, but one shard per map. For scenarios with the header "-- e2e-stack: retiring".
+	[switch]$SingleShard
 )
 
 $ErrorActionPreference = "Stop"
@@ -107,9 +115,12 @@ if ($Shards)
 
 shards =
 (
-	maxPerMap = 2
-	softLimit = 1
-	hardLimit = $(if ($AllDirect -or $OneNode) { 5 } else { 2 })
+	maxPerMap = $(if ($SingleShard) { 1 } else { 2 })
+	softLimit = $(if ($Merging) { 3 } else { 1 })
+	hardLimit = $(if ($AllDirect -or $OneNode -or $Merging) { 5 } else { 2 })
+	autoMerge = $([int][bool]$AutoMerge)
+	mergeAfterSeconds = 5
+	closeCountdownSeconds = 15
 )
 "@
 }
@@ -260,6 +271,7 @@ webServer =
 playerManager =
 (
 	maxCount = 100
+	characterSaveSeconds = 10
 )
 
 playerServer =
