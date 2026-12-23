@@ -192,6 +192,8 @@ To go back, empty `NODE_PUBLIC_ADDRESS` and restart the node.
 
 ## Watching and steering
 
+- The admin panel (`mmo-admin`) shows all of this on the page *Shards and nodes* of a realm and can drain, close and retire. It reads
+  `GET /cluster`.
 - `GET /shards` lists shards, players and queues; `POST /shards/drain` stops a shard from attracting players, and
   it closes once it is empty. `POST /shards/close` closes it with its players, `GET /nodes` and `POST /nodes/retire` are for
   whole nodes. All are described in [realm_server_api.md](realm_server_api.md).

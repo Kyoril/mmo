@@ -261,9 +261,10 @@ namespace mmo
 		void OnMoveGivenUp(uint64 characterGuid);
 
 		/// Chooses the world node for a character that enters a dungeon.
+		/// @param instance The instance the character enters. It does not have to exist yet.
 		/// @param existingNode The node that runs the character's instance already, if there is one.
 		/// @returns The node, or nothing if no node hosts the map.
-		std::optional<NodeId> PlaceInDungeon(uint64 characterGuid, MapId mapId, std::optional<NodeId> existingNode);
+		std::optional<NodeId> PlaceInDungeon(uint64 characterGuid, MapId mapId, InstanceId instance, std::optional<NodeId> existingNode);
 
 		/// A character is gone from the world.
 		/// @param connectionLost Whether it did not log out by itself.
@@ -296,7 +297,7 @@ namespace mmo
 		void OnShardOpened(InstanceId id);
 		void OnShardFailed(InstanceId id);
 
-		/// An instance is gone. Ignored if it was no shard.
+		/// An instance is gone, a shard or a dungeon.
 		void OnShardClosed(InstanceId id);
 
 		/// Stops a shard from attracting players, so that it closes once it is empty.

@@ -50,28 +50,82 @@ namespace mmo
 		return it != m_nodes.end() && it->second.isRetiring;
 	}
 
-	std::vector<NodeInfo> ShardDirectory::ListNodes() const
+	ClusterInfo ShardDirectory::Describe() const
 	{
-		std::vector<NodeInfo> nodes;
+		ClusterInfo cluster;
+		std::map<NodeId, size_t> nodeIndex;
+		std::map<InstanceId, size_t> shardIndex;
+		std::map<InstanceId, size_t> dungeonIndex;
+
 		for (const auto& [id, node] : m_nodes)
 		{
-			NodeInfo info;
+			nodeIndex[id] = cluster.nodes.size();
+			NodeInfo& info = cluster.nodes.emplace_back();
 			info.id = id;
 			info.isRetiring = node.isRetiring;
 			info.playerCapacity = node.playerCapacity;
-			info.players = CountNodePlayers(id, 0);
-			info.shards = static_cast<uint32>(std::count_if(m_shards.begin(), m_shards.end(), [&id](const auto& entry) { return entry.second.node == id; }));
+			info.hostedMaps = node.hostedMaps;
 			info.instances = node.instances;
-			for (const auto& [characterGuid, place] : m_places)
+		}
+		for (const auto& [id, shard] : m_shards)
+		{
+			shardIndex[id] = cluster.shards.size();
+			cluster.shards.push_back(MakeInfo(id, shard));
+			if (const auto node = nodeIndex.find(shard.node); node != nodeIndex.end())
 			{
-				if (place.node == id && place.shard.is_nil())
+				++cluster.nodes[node->second].shards;
+			}
+		}
+		for (const auto& [id, dungeon] : m_dungeons)
+		{
+			dungeonIndex[id] = cluster.dungeons.size();
+			cluster.dungeons.push_back({ id, dungeon.mapId, dungeon.node, 0 });
+		}
+
+		for (const auto& [characterGuid, place] : m_places)
+		{
+			if (const auto shard = shardIndex.find(place.shard); shard != shardIndex.end())
+			{
+				ShardInfo& info = cluster.shards[shard->second];
+				++info.players;
+				++info.languages[place.locale];
+			}
+			if (const auto dungeon = dungeonIndex.find(place.dungeon); dungeon != dungeonIndex.end())
+			{
+				++cluster.dungeons[dungeon->second].players;
+			}
+			if (const auto node = nodeIndex.find(place.node); node != nodeIndex.end())
+			{
+				NodeInfo& info = cluster.nodes[node->second];
+				++info.players;
+				if (place.shard.is_nil())
 				{
 					info.dungeonPlayers.push_back(characterGuid);
 				}
 			}
-			nodes.push_back(std::move(info));
 		}
-		return nodes;
+
+		// A character counts once per shard and once per node, even with a place and a reservation there.
+		for (const auto& [characterGuid, reserved] : m_reservations)
+		{
+			const auto shard = shardIndex.find(reserved);
+			if (shard == shardIndex.end())
+			{
+				continue;
+			}
+
+			ShardInfo& info = cluster.shards[shard->second];
+			const auto place = m_places.find(characterGuid);
+			if (place == m_places.end() || place->second.shard != reserved)
+			{
+				++info.players;
+			}
+			if (const auto node = nodeIndex.find(info.node); node != nodeIndex.end() && (place == m_places.end() || place->second.node != info.node))
+			{
+				++cluster.nodes[node->second].players;
+			}
+		}
+		return cluster;
 	}
 
 	std::optional<MapId> ShardDirectory::FindMapWithoutOtherHost(const NodeId node) const
@@ -115,6 +169,7 @@ namespace mmo
 
 		// What is left are the players in dungeons.
 		std::erase_if(m_places, [node](const auto& entry) { return entry.second.node == node; });
+		std::erase_if(m_dungeons, [node](const auto& entry) { return entry.second.node == node; });
 		m_nodes.erase(node);
 		return removed;
 	}
@@ -136,6 +191,15 @@ namespace mmo
 		{
 			it->second.state = ShardState::Open;
 		}
+		if (const auto it = m_dungeons.find(id); it != m_dungeons.end())
+		{
+			it->second.isReported = true;
+		}
+	}
+
+	void ShardDirectory::RemoveDungeon(const InstanceId id)
+	{
+		m_dungeons.erase(id);
 	}
 
 	bool ShardDirectory::SetDraining(const InstanceId id)
@@ -180,7 +244,7 @@ namespace mmo
 
 		FreePlace(characterGuid, now);
 		ClearReservation(characterGuid);
-		m_places[characterGuid] = Place{ shard, it->second.node, locale };
+		m_places[characterGuid] = Place{ shard, InstanceId{}, it->second.node, locale };
 
 	}
 
@@ -207,11 +271,12 @@ namespace mmo
 		}
 	}
 
-	void ShardDirectory::EnterDungeon(const uint64 characterGuid, const NodeId node, const GameTime now)
+	void ShardDirectory::EnterDungeon(const uint64 characterGuid, const NodeId node, const MapId mapId, const InstanceId instance, const GameTime now)
 	{
 		FreePlace(characterGuid, now);
 		ClearReservation(characterGuid);
-		m_places[characterGuid] = Place{ InstanceId{}, node, LocaleIndex{} };
+		m_dungeons.try_emplace(instance, Dungeon{ mapId, node });
+		m_places[characterGuid] = Place{ InstanceId{}, instance, node, LocaleIndex{} };
 	}
 
 	void ShardDirectory::Leave(const uint64 characterGuid, const GameTime now)
@@ -416,16 +481,6 @@ namespace mmo
 		return closable;
 	}
 
-	std::vector<ShardInfo> ShardDirectory::List() const
-	{
-		std::vector<ShardInfo> shards;
-		for (const auto& [id, shard] : m_shards)
-		{
-			shards.push_back(Describe(id, shard));
-		}
-		return shards;
-	}
-
 	InstanceId ShardDirectory::FindByPrefix(const std::string_view prefix) const
 	{
 		if (prefix.empty())
@@ -463,7 +518,16 @@ namespace mmo
 			return std::nullopt;
 		}
 
-		return Describe(id, it->second);
+		ShardInfo info = MakeInfo(id, it->second);
+		info.players = static_cast<uint32>(GetOccupants(id).size());
+		for (const auto& [characterGuid, place] : m_places)
+		{
+			if (place.shard == id)
+			{
+				++info.languages[place.locale];
+			}
+		}
+		return info;
 	}
 
 	std::optional<ShardDirectory::Location> ShardDirectory::Locate(const InstanceId id) const
@@ -507,7 +571,15 @@ namespace mmo
 		}
 
 		const InstanceId shardId = it->second.shard;
+		const InstanceId dungeonId = it->second.dungeon;
 		m_places.erase(it);
+
+		// Nobody would ever take back an instance that the node did not create.
+		if (const auto dungeon = m_dungeons.find(dungeonId); dungeon != m_dungeons.end() && !dungeon->second.isReported &&
+			std::none_of(m_places.begin(), m_places.end(), [&dungeonId](const auto& entry) { return entry.second.dungeon == dungeonId; }))
+		{
+			m_dungeons.erase(dungeon);
+		}
 
 		if (const auto shard = m_shards.find(shardId); shard != m_shards.end() && GetOccupants(shardId).empty())
 		{
@@ -536,7 +608,7 @@ namespace mmo
 		return static_cast<uint32>(players.size());
 	}
 
-	ShardInfo ShardDirectory::Describe(const InstanceId& id, const Shard& shard) const
+	ShardInfo ShardDirectory::MakeInfo(const InstanceId& id, const Shard& shard)
 	{
 		ShardInfo info;
 		info.id = id;
@@ -544,14 +616,6 @@ namespace mmo
 		info.node = shard.node;
 		info.state = shard.state;
 		info.emptySince = shard.emptySince;
-		info.players = static_cast<uint32>(GetOccupants(id).size());
-		for (const auto& [characterGuid, place] : m_places)
-		{
-			if (place.shard == id)
-			{
-				++info.languages[place.locale];
-			}
-		}
 		return info;
 	}
 }

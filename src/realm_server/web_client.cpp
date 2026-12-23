@@ -2,6 +2,7 @@
 
 #include "web_client.h"
 
+#include "cluster_report.h"
 #include "database.h"
 #include "motd_manager.h"
 #include "shard_service.h"
@@ -106,6 +107,11 @@ namespace mmo
 		RegisterRoute(Type::Post, "/time-of-day", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
 		{
 			handleSetTimeOfDay(req, response);
+		});
+
+		RegisterRoute(Type::Get, "/cluster", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			handleGetCluster(req, response);
 		});
 
 		RegisterRoute(Type::Get, "/shards", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
@@ -323,6 +329,10 @@ namespace mmo
 
 			if (*result == WorldCreationResult::Success)
 			{
+				if (ClusterReport* report = m_service.GetClusterReport())
+				{
+					report->AddRegisteredNode(id);
+				}
 				SendJsonResponse(response, jsonResponse);
 				return;
 			}
@@ -501,6 +511,31 @@ namespace mmo
 		SendJsonResponse(response, jsonResponse);
 	}
 
+	void WebClient::handleGetCluster(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		ClusterReport* report = m_service.GetClusterReport();
+		if (!report)
+		{
+			response.setStatus(net::http::OutgoingAnswer::ServiceUnavailable);
+
+			json jsonResponse;
+			jsonResponse["status"] = "UNAVAILABLE";
+			SendJsonResponse(response, jsonResponse);
+			return;
+		}
+
+		const String& text = report->Get();
+		response.finishWithContent("application/json", text.data(), text.size());
+	}
+
+	void WebClient::InvalidateClusterReport() const
+	{
+		if (ClusterReport* report = m_service.GetClusterReport())
+		{
+			report->Invalidate();
+		}
+	}
+
 	void WebClient::handleGetShards(const net::http::IncomingRequest& request, web::WebResponse& response) const
 	{
 		json jsonResponse;
@@ -558,6 +593,8 @@ namespace mmo
 			return;
 		}
 
+		InvalidateClusterReport();
+
 		jsonResponse["status"] = "SUCCESS";
 		SendJsonResponse(response, jsonResponse);
 	}
@@ -593,6 +630,8 @@ namespace mmo
 			SendJsonResponse(response, jsonResponse);
 			return;
 		}
+
+		InvalidateClusterReport();
 
 		jsonResponse["status"] = "SUCCESS";
 		jsonResponse["closesIn"] = *countdown / constants::OneSecond;
@@ -662,6 +701,8 @@ namespace mmo
 			return;
 		}
 
+		InvalidateClusterReport();
+
 		const RetirePlan& plan = std::get<RetirePlan>(result);
 		jsonResponse["status"] = "SUCCESS";
 		jsonResponse["players"] = plan.players;
@@ -682,6 +723,8 @@ namespace mmo
 			SendJsonResponse(response, jsonResponse);
 			return;
 		}
+
+		InvalidateClusterReport();
 
 		jsonResponse["status"] = "SUCCESS";
 		SendJsonResponse(response, jsonResponse);

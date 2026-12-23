@@ -56,6 +56,9 @@ namespace mmo
 		/// ('reset=1'), with an optional client transition length in seconds ('transition').
 		void handleSetTimeOfDay(const net::http::IncomingRequest& request, web::WebResponse& response) const;
 
+		/// GET /cluster: describes nodes, shards, dungeon instances, limits and queues, a few seconds old at most.
+		void handleGetCluster(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+
 		/// GET /shards: lists the shards of all persistent maps and the login queues.
 		void handleGetShards(const net::http::IncomingRequest& request, web::WebResponse& response) const;
 
@@ -73,6 +76,9 @@ namespace mmo
 
 		/// POST /shards/close: closes a shard ('id') after a countdown ('countdown' in seconds). Its players move to others.
 		void handleCloseShard(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+
+		/// The next GET /cluster has to show what an order has just changed.
+		void InvalidateClusterReport() const;
 
 		/// Finds the world node with the given name ('name'), or returns 0.
 		[[nodiscard]] NodeId FindNodeByName(const net::http::IncomingRequest& request) const;

@@ -1134,6 +1134,29 @@ namespace mmo
 		return WorldCreationResult::Success;
 	}
 
+	std::optional<std::vector<String>> MySQLDatabase::ListWorldNames()
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		mysql::Select select(m_connection, "SELECT `name` FROM `world`");
+		if (!select.Success())
+		{
+			PrintDatabaseError();
+			return {};
+		}
+
+		std::vector<String> names;
+		mysql::Row row(select);
+		while (row)
+		{
+			String name;
+			row.GetField(0, name);
+			names.push_back(std::move(name));
+			row = mysql::Row::Next(select);
+		}
+		return names;
+	}
+
 	void MySQLDatabase::ChatMessage(const uint64 characterId, const uint16 type, const String message)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);

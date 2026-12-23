@@ -3703,7 +3703,12 @@ namespace mmo
 				}
 			}
 
-			const std::optional<NodeId> node = m_shardService.PlaceInDungeon(characterGuid, mapId, existingNode);
+			if (instanceId.is_nil())
+			{
+				instanceId = GenerateInstanceId();
+			}
+
+			const std::optional<NodeId> node = m_shardService.PlaceInDungeon(characterGuid, mapId, instanceId, existingNode);
 			if (!node)
 			{
 				WLOG("No world node hosts the dungeon map " << mapId);
@@ -3713,10 +3718,6 @@ namespace mmo
 
 			// The node creates an instance it does not know. Binding the group right away makes members
 			// that enter in the same moment meet in there.
-			if (instanceId.is_nil())
-			{
-				instanceId = GenerateInstanceId();
-			}
 			if (const auto world = m_worldManager.GetWorldById(*node))
 			{
 				world->ExpectInstance(instanceId);
