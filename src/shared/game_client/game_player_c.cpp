@@ -50,10 +50,10 @@ namespace mmo
 				ELOG("Failed to read player configuration");
 			}
 
+			// Also puts on the equipment, as soon as the model is there.
 			RequestDisplayUpdate();
 
 			m_equipmentChangedHandler = RegisterMirrorHandler(object_fields::InvSlotHead, player_inventory_pack_slots::Start * 2, *this, &GamePlayerC::OnEquipmentChanged);
-			OnEquipmentChanged(GetGuid());
 
 			m_gliderChangedHandler = RegisterMirrorHandler(object_fields::VisibleGlider_0, 1, *this, &GamePlayerC::OnGliderChanged);
 			OnGliderChanged(GetGuid());
@@ -321,16 +321,21 @@ namespace mmo
 
 	void GamePlayerC::OnDisplayIdChanged()
 	{
+		// Worn items hang off the bones of the previous model, which do not survive a mesh change.
+		ClearAllAttachments();
+
 		GameUnitC::OnDisplayIdChanged();
 
 		// We need to ensure our footstep handlers are registered for the new model
 		RegisterFootstepHandlers();
+
+		// The new model starts undressed.
+		OnEquipmentChanged(GetGuid());
 	}
 
 	void GamePlayerC::OnDeferredDisplayApplied()
 	{
-		// Equipment and collider were set up against no model while it was read; redo both on it.
-		OnEquipmentChanged(GetGuid());
+		// The collider was set up against no model while it was read.
 		UpdateCollider();
 	}
 
