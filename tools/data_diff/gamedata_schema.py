@@ -6,8 +6,10 @@ The decoding itself is the bug loop's (tools/bugs/bugloop/data_diff.py); this mo
 protobuf compiler for it and reads enum names out of the C++ headers, so that no table here has
 to be kept in step with the game."""
 
+import atexit
 import os
 import re
+import shutil
 import sys
 import tempfile
 
@@ -37,7 +39,12 @@ def open_decoder(repo_root=REPO_ROOT):
 	"""A DataDecoder for the schemas of `repo_root`; DecoderUnavailable without a compiler."""
 	protoc = data_diff.find_protoc(repo_root)
 	proto_dir = os.path.join(repo_root, "src", "shared", "proto_data")
-	return data_diff.DataDecoder(repo_root, protoc, None if protoc else lambda: _compile_with_grpc_tools(proto_dir))
+	decoder = data_diff.DataDecoder(repo_root, protoc, None if protoc else lambda: _compile_with_grpc_tools(proto_dir))
+	# Both compilers put their output folder first on the path. git starts this once per file
+	# version, so the folders would pile up.
+	if os.path.basename(sys.path[0]).startswith("mmo_"):
+		atexit.register(shutil.rmtree, sys.path[0], ignore_errors=True)
+	return decoder
 
 
 def data_stem(path, known):
