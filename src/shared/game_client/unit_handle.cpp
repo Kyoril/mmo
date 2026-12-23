@@ -544,6 +544,12 @@ namespace mmo
 		return Get()->GetAttributeCost(attribute);
 	}
 
+	int32 UnitHandle::GetAssignedAttributePoints(uint32 attribute) const
+	{
+		if (!CheckNonNull()) return 0;
+		return Get()->GetAssignedAttributePoints(attribute);
+	}
+
 	bool UnitHandle::HasProficiency(const uint32 proficiency) const
 	{
 		// No requirement?

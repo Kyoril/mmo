@@ -102,6 +102,33 @@ TEST_CASE("Stage three replaces stage two while the universal spell stays", "[at
 	CHECK(CollectForMight(attributes, cls, 15) == std::vector<uint32>{ StageThreeSpell, UniversalSpell });
 }
 
+TEST_CASE("Every attribute stage names its threshold and the spell of the class", "[attribute_stages]")
+{
+	proto::AttributeEntry might;
+	might.set_id(MightId);
+	SetStages(might, UniversalSpell);
+
+	proto::ClassEntry cls;
+	AddClassStage(cls, FinesseId, 2, 999);
+	AddClassStage(cls, MightId, 2, StageTwoSpell);
+	AddClassStage(cls, MightId, 3, StageThreeSpell);
+
+	CHECK(GetAttributeStageThreshold(might, 1) == 5);
+	CHECK(GetAttributeStageThreshold(might, 3) == 15);
+	CHECK(GetAttributeStageSpell(might, cls, 1) == UniversalSpell);
+	CHECK(GetAttributeStageSpell(might, cls, 2) == StageTwoSpell);
+	CHECK(GetAttributeStageSpell(might, cls, 3) == StageThreeSpell);
+
+	// There is no stage 0 and none beyond the last one, even if the data lists more thresholds
+	might.add_stagethresholds(20);
+	AddClassStage(cls, MightId, 4, 904);
+	for (const uint32 stage : { 0u, 4u, 5u })
+	{
+		CHECK(GetAttributeStageThreshold(might, stage) == 0);
+		CHECK(GetAttributeStageSpell(might, cls, stage) == 0);
+	}
+}
+
 TEST_CASE("Attribute stage spells are collected per attribute, ascending and only once", "[attribute_stages]")
 {
 	proto::Attributes attributes;

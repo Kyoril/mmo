@@ -58,6 +58,9 @@ namespace mmo
 
 		uint8 GetAttributeCost(uint32 attribute) const override;
 
+		/// @copydoc GameUnitC::GetAssignedAttributePoints
+		uint8 GetAssignedAttributePoints(uint32 attribute) const override;
+
 		void NotifyItemData(const ItemInfo& data);
 
 		void NotifyGuildInfo(const GuildInfo* guild);
@@ -261,6 +264,12 @@ namespace mmo
 		void PlayLegacyFootstepSound(const Vector3& soundPosition);
 
 	private:
+		/// Reads one byte of a field block that holds one byte per attribute, see object_fields::AttributePointCost.
+		/// @param firstField First field of the block.
+		/// @param attribute Id of the attribute.
+		/// @returns The value, 0 for an id beyond the attribute slots.
+		[[nodiscard]] uint8 GetAttributeByte(uint32 firstField, uint32 attribute) const;
+
 		/// Item subclass of the equipped main hand weapon. 0 = unarmed.
 		uint32 m_mainHandSubclass = 0;
 
