@@ -78,7 +78,9 @@ end, 15000, "a skeleton attacks the player"), "the Gravecaller's skeletons shoul
 -- Hostile to the server's friendliness check too: a damaging spell at one is not refused as a
 -- spell at a friend. Step aside first - a target at zero distance fails the in-front check.
 GM.Worldport(0, homeX + 8, homeY, homeZ, 0)
-Assert(WaitUntil(function() return GetDistance(me, enemySkeletons[1]) > 3 end, 10000, "stepped aside"),
+-- It follows at once, and a moving creature counts as being at its destination already: not being at zero
+-- distance is all there is to wait for.
+Assert(WaitUntil(function() return GetDistance(me, enemySkeletons[1]) > 0.5 end, 10000, "stepped aside"),
 	"the character should step away from the skeleton")
 GM.ResetCooldowns()
 local enemyCast = CastResult(FIREBALL, enemySkeletons[1])
@@ -137,7 +139,8 @@ Assert(GetHealth(me) >= health, "the player's skeletons should not damage their 
 
 -- ...and the server refuses a damaging spell at one as a spell at a friend.
 GM.Worldport(0, homeX + 8, homeY, homeZ, 0)
-Assert(WaitUntil(function() return GetDistance(me, ownSkeletons[1]) > 3 end, 10000, "stepped away"),
+-- The skeletons follow at once, to 2 m from their owner.
+Assert(WaitUntil(function() return GetDistance(me, ownSkeletons[1]) > 0.5 end, 10000, "stepped away"),
 	"the character should step away from its skeletons")
 GM.ResetCooldowns()
 local friendlyCast = CastResult(FIREBALL, ownSkeletons[1])
