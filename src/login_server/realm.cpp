@@ -387,11 +387,13 @@ namespace mmo
 			{
 				// The temporary result
 				auth::AuthResult authResult = auth::auth_result::FailWrongCredentials;
+				SrpChallenge challenge;
 				if (result)
 				{
-					// Generate s and v bignumber values to calculate with
-					strongThis->m_s.setHexStr(result->s);
-					strongThis->m_v.setHexStr(result->v);
+					BigNumber s;
+					s.setHexStr(result->s);
+					BigNumber v;
+					v.setHexStr(result->v);
 
 					// Store realm infos
 					strongThis->m_realmId = result->id;
@@ -403,12 +405,8 @@ namespace mmo
 					// We are NOT banned so continue
 					authResult = auth::auth_result::Success;
 
-					strongThis->m_b.setRand(19 * 8);
-					BigNumber gmod = constants::srp::g.modExp(strongThis->m_b, constants::srp::N);
-					strongThis->m_B = ((strongThis->m_v * 3) + gmod) % constants::srp::N;
-
-					assert(gmod.getNumBytes() <= 32);
-					strongThis->m_unk3.setRand(16 * 8);
+					strongThis->m_srp.emplace(std::move(s), std::move(v));
+					challenge = strongThis->m_srp->GenerateChallenge();
 
 					// Allow handling the logon proof packet now
 					strongThis->RegisterPacketHandler(auth::realm_login_packet::LogonProof, *strongThis.get(), &Realm::HandleLogonProof);
@@ -420,7 +418,7 @@ namespace mmo
 				}
 
 				// Send packet with result
-				strongThis->m_connection->sendSinglePacket([authResult, &strongThis](auth::OutgoingPacket& outPacket) {
+				strongThis->m_connection->sendSinglePacket([authResult, &challenge](auth::OutgoingPacket& outPacket) {
 					outPacket.Start(auth::login_realm_packet::LogonChallenge);
 					outPacket << io::write<uint8>(authResult);
 
@@ -428,7 +426,7 @@ namespace mmo
 					if (authResult == auth::auth_result::Success)
 					{
 						// Write B with 32 byte length and g
-						std::vector<uint8> B_ = strongThis->m_B.asByteArray(32);
+						std::vector<uint8> B_ = challenge.B.asByteArray(32);
 						outPacket
 							<< io::write_range(B_.begin(), B_.end())
 							<< io::write<uint8>(constants::srp::g.asUInt32());
@@ -441,7 +439,7 @@ namespace mmo
 						// fixed 32-byte buffer, so a variable-length salt (asByteArray()
 						// strips leading zero bytes) would break authentication for any
 						// realm whose salt happens to have a high zero byte.
-						const std::vector<uint8> s_ = strongThis->m_s.asByteArray(32);
+						const std::vector<uint8> s_ = challenge.s.asByteArray(32);
 						outPacket << io::write_range(s_.begin(), s_.end());
 					}
 
@@ -471,79 +469,15 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		// Continue the SRP6 calculation based on data received from the client
-		BigNumber A{ rec_A.data(), rec_A.size() };
-
-		// SRP safeguard: abort if A % N == 0
-		if ((A % constants::srp::N).isZero())
-		{
-			ELOG("[Logon Proof] SRP safeguard failed");
-			return PacketParseResult::Disconnect;
-		}
-		
-		// Build hash
-		SHA1Hash hash = Sha1_BigNumbers({ A, m_B });
-
-		// Calculate u and S
-		BigNumber u{ hash.data(), hash.size() };
-		BigNumber S = (A * (m_v.modExp(u, constants::srp::N))).modExp(m_b, constants::srp::N);
-
-		// Build t
-		const std::vector<uint8> t = S.asByteArray(32);
-		std::array<uint8, 16> t1;
-		for (size_t i = 0; i < t1.size(); ++i)
-		{
-			t1[i] = t[i * 2];
-		}
-		hash = sha1(reinterpret_cast<const char*>(t1.data()), t1.size());
-
-		std::array<uint8, 40> vK;
-		for (size_t i = 0; i < 20; ++i)
-		{
-			vK[i * 2] = hash[i];
-		}
-		for (size_t i = 0; i < 16; ++i)
-		{
-			t1[i] = t[i * 2 + 1];
-		}
-
-		hash = sha1(reinterpret_cast<const char*>(t1.data()), t1.size());
-		for (size_t i = 0; i < 20; ++i)
-		{
-			vK[i * 2 + 1] = hash[i];
-		}
-
-		BigNumber K{ vK.data(), vK.size() };
-
-		SHA1Hash h;
-		h = Sha1_BigNumbers({ constants::srp::N });
-		hash = Sha1_BigNumbers({ constants::srp::g });
-		for (size_t i = 0; i < h.size(); ++i)
-		{
-			h[i] ^= hash[i];
-		}
-
-		BigNumber t3{ h.data(), h.size() };
-
-		HashGeneratorSha1 sha;
-		Sha1_Add_BigNumbers(sha, { t3 });
-		const auto t4 = sha1(reinterpret_cast<const char*>(m_realmName.data()), m_realmName.size());
-		sha.update(reinterpret_cast<const char*>(t4.data()), t4.size());
-		Sha1_Add_BigNumbers(sha, { m_s, A, m_B, K });
-		hash = sha.finalize();
+		const std::optional<SrpResult> login = m_srp ? m_srp->VerifyProof(rec_A, rec_M1, m_realmName) : std::nullopt;
 
 		// Proof result which will be sent to the client
 		auth::AuthResult proofResult = auth::auth_result::FailWrongCredentials;
 
-		// Calculate M1 hash on server using values sent by the client and compare it against
-		// the M1 hash sent by the client to see if the passwords do match.
-		const BigNumber M1{ hash.data(), hash.size() };
-		auto sArr = M1.asByteArray(20);
-		if (std::equal(sArr.begin(), sArr.end(), rec_M1.begin()))
+		if (login)
 		{
-			// Finish SRP6 by calculating the M2 hash value that is sent back to the client for
-			// verification as well.
-			m_m2 = Sha1_BigNumbers({ A, M1, K});
+			const BigNumber& K = login->K;
+			m_m2 = login->m2;
 
 			// Store the caluclated session key value internally for later use, also store it in the 
 			// database maybe.

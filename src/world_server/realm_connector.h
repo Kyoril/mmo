@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "auth_protocol/srp_client.h"
 #include "auth_protocol/auth_connector.h"
 #include "base/clock.h"
 #include "base/big_number.h"
@@ -20,6 +21,7 @@
 
 #include "asio/io_service.hpp"
 
+#include <optional>
 #include <functional>
 #include <memory>
 #include <set>
@@ -217,9 +219,6 @@ namespace mmo
 		[[nodiscard]] bool IsSubsystemAvailable(game::Subsystem subsystem) const;
 
 	private:
-		/// Perform client-side srp6-a calculations after we received server values
-		void DoSRP6ACalculation();
-
 		/// Handles the LogonChallenge packet from the server.
 		///	@param packet Incoming packet which contains the data sent by the realm.
 		///	@returns Enum value which decides whether to continue the connection or destroy it.
@@ -415,25 +414,8 @@ namespace mmo
 		
 		std::string m_authName;
 
-		// Server srp6 numbers
-		BigNumber m_B;
-		BigNumber m_s;
-		BigNumber m_unk;
-
-		// Client srp6 numbers
-		BigNumber m_a;
-		BigNumber m_x;
-		BigNumber m_v;
-		BigNumber m_u;
-		BigNumber m_A;
-		BigNumber m_S;
-
-		// Session key
-		BigNumber m_sessionKey;
-
-		// Used for check
-		SHA1Hash M1hash;
-		SHA1Hash M2hash;
+		/// The login at the realm, from its challenge until the link is lost.
+		std::optional<auth::SrpClient> m_login;
 
 		/// A hash that is built by the salted password provided to the Connect method.
 		SHA1Hash m_authHash;
