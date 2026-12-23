@@ -27,7 +27,7 @@ namespace mmo
 	///
 	/// A module that names a subsystem can be switched off at runtime (GM `subsystem` command, realm
 	/// REST `/subsystem`). Its packet handlers then answer "disabled" instead of acting, but the
-	/// data hooks (OnCharacterLoading, OnJoiningWorld, OnCharacterDeleting, OnLevelChanged) keep
+	/// data hooks (OnCharacterLoading, OnLoadingAborted, OnJoiningWorld, OnCharacterDeleting) keep
 	/// running so switching a feature off never leaves its data inconsistent.
 	class RealmModule : public NonCopyable
 	{
@@ -61,6 +61,10 @@ namespace mmo
 		/// @param loaded Continues the login.
 		virtual void OnCharacterLoading(Player& player, uint64 characterGuid, std::function<void()> loaded) { loaded(); }
 
+		/// The player disconnected after OnCharacterLoading, before its character was there: none of the
+		/// other hooks will be called for it. Runs even while the module is unavailable.
+		virtual void OnLoadingAborted(Player& player, uint64 characterGuid) {}
+
 		/// The player's character was just asked to join a world node (login or map transfer).
 		/// Packets sent to @p world now arrive there right after the join request, before anything
 		/// of the character is saved. Runs even while the module is unavailable.
@@ -72,9 +76,6 @@ namespace mmo
 		/// The player's character left the world (logout to character selection or disconnect).
 		/// Character data is still available.
 		virtual void OnLeftWorld(Player& player) {}
-
-		/// The player's character changed its level. Runs even while the module is unavailable.
-		virtual void OnLevelChanged(Player& player, uint32 previousLevel) {}
 
 		/// A character of the player's account is about to be deleted. Runs even while the module
 		/// is unavailable, so the module can clean up data that refers to the character.
@@ -134,6 +135,14 @@ namespace mmo
 			}
 		}
 
+		void OnLoadingAborted(Player& player, const uint64 characterGuid) const
+		{
+			for (const auto& module : m_modules)
+			{
+				module->OnLoadingAborted(player, characterGuid);
+			}
+		}
+
 		void OnJoiningWorld(Player& player, World& world) const
 		{
 			for (const auto& module : m_modules)
@@ -155,14 +164,6 @@ namespace mmo
 			for (const auto& module : m_modules)
 			{
 				module->OnLeftWorld(player);
-			}
-		}
-
-		void OnLevelChanged(Player& player, const uint32 previousLevel) const
-		{
-			for (const auto& module : m_modules)
-			{
-				module->OnLevelChanged(player, previousLevel);
 			}
 		}
 

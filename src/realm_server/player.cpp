@@ -135,6 +135,10 @@ namespace mmo
 		{
 			m_modules.OnLeftWorld(*this);
 		}
+		else if (m_loadingCharacter != 0)
+		{
+			m_modules.OnLoadingAborted(*this, m_loadingCharacter);
+		}
 
 		// A join that is on its way cannot be taken back, so the leave follows right behind it.
 		// Otherwise the character would stay in the world without a player.
@@ -518,7 +522,7 @@ namespace mmo
 		auto handler = [weakThis](const std::optional<CharacterData> &characterData)
 		{
 			const auto strongThis = weakThis.lock();
-			if (!strongThis)
+			if (!strongThis || strongThis->m_destroyed)
 			{
 				return;
 			}
@@ -530,10 +534,12 @@ namespace mmo
 			}
 
 			// The modules load what they hand to the world node with the join (stored pets) first.
+			strongThis->m_loadingCharacter = characterData->characterId;
 			strongThis->m_modules.OnCharacterLoading(*strongThis, characterData->characterId, [weakThis, characterData]()
 			{
-				if (const auto loadedThis = weakThis.lock())
+				if (const auto loadedThis = weakThis.lock(); loadedThis && !loadedThis->m_destroyed)
 				{
+					loadedThis->m_loadingCharacter = 0;
 					loadedThis->OnCharacterData(characterData);
 				}
 			});
@@ -2703,8 +2709,6 @@ namespace mmo
 
 	void Player::NotifyCharacterUpdate(uint32 mapId, InstanceId instanceId, const GamePlayerS &character, const uint32 timePlayed)
 	{
-		const uint8 previousLevel = m_characterData->level;
-
 		m_characterData->mapId = mapId;
 		m_characterData->instanceId = instanceId;
 		// Sync the active class id and the full per-class data set (levels, talents, attribute
@@ -2740,10 +2744,6 @@ namespace mmo
 		m_characterData->isGameMaster = (m_gmLevel > 0);
 
 		m_manager.OnLevelChanged(*this);
-		if (previousLevel != m_characterData->level)
-		{
-			m_modules.OnLevelChanged(*this, previousLevel);
-		}
 	}
 
 	InstanceId Player::ResolveDungeonInstanceId(const MapId mapId) const

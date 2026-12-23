@@ -2320,60 +2320,42 @@ namespace mmo
 		return result;
 	}
 
-	std::vector<uint64> MySQLDatabase::GetCharactersWithFriend(uint64 characterId)
+	std::optional<FriendData> MySQLDatabase::FindCharacterByName(String name)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		std::vector<uint64> result;
-
-		// Find all characters who have added characterId as a friend
-		mysql::Select select(m_connection, std::format(
-			"SELECT `character_id` FROM `friend_list` WHERE `friend_id` = '{0}'"
-			, characterId
-		));
-
-		if (select.Success())
-		{
-			mysql::Row row(select);
-			while (row)
-			{
-				uint64 admirerId;
-				row.GetField(0, admirerId);
-				result.push_back(admirerId);
-
-				row = mysql::Row::Next(select);
-			}
-		}
-		else
+		mysql::Select select(m_connection, std::format("SELECT `id`, `name`, `level`, `race`, `class` FROM `characters` WHERE `name` = '{0}' LIMIT 1",
+			m_connection.EscapeString(name)));
+		if (!select.Success())
 		{
 			PrintDatabaseError();
+			throw mysql::Exception("Could not look up a character by its name");
 		}
 
+		mysql::Row row(select);
+		if (!row)
+		{
+			return std::nullopt;
+		}
+
+		FriendData result;
+		row.GetField(0, result.guid);
+		row.GetField(1, result.name);
+		row.GetField(2, result.level);
+		row.GetField(3, result.raceId);
+		row.GetField(4, result.classId);
 		return result;
 	}
 
-	bool MySQLDatabase::AreFriends(uint64 characterId, uint64 friendId)
+	void MySQLDatabase::RemoveFromFriendLists(const uint64 characterId)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		// One-sided friendship: check if characterId has friendId in their list
-		mysql::Select select(m_connection, std::format(
-			"SELECT 1 FROM `friend_list` WHERE `character_id` = '{0}' AND `friend_id` = '{1}' LIMIT 1"
-			, characterId
-			, friendId
-		));
-
-		if (select.Success())
-		{
-			mysql::Row row(select);
-			return row ? true : false;
-		}
-		else
+		if (!m_connection.Execute(std::format("DELETE FROM `friend_list` WHERE `friend_id` = '{0}'", characterId)))
 		{
 			PrintDatabaseError();
+			throw mysql::Exception("Could not remove a character from the friend lists");
 		}
-
-		return false;
 	}
 
 	std::optional<std::vector<CharacterChannelState>> MySQLDatabase::LoadCharacterChannelStates(uint64 characterId)

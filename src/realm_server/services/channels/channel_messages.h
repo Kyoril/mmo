@@ -3,6 +3,7 @@
 #pragma once
 
 #include "messaging/message_bus.h"
+#include "messaging/message_lists.h"
 
 #include <vector>
 
@@ -40,39 +41,6 @@ namespace mmo
 		void Write(io::Writer& writer) const { writer << io::write<uint64>(sender) << io::write_dynamic_range<uint16>(text); }
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(sender) >> io::read_container<uint16>(text); }
 	};
-
-	/// Writes a list whose elements can write themselves.
-	template<class T>
-	void WriteList(io::Writer& writer, const std::vector<T>& list)
-	{
-		writer << io::write<uint32>(list.size());
-		for (const T& element : list)
-		{
-			element.Write(writer);
-		}
-	}
-
-	/// Reads what WriteList wrote. Stops at the first element that is not there, whatever the length says.
-	template<class T>
-	[[nodiscard]] bool ReadList(io::Reader& reader, std::vector<T>& list)
-	{
-		uint32 size = 0;
-		if (!(reader >> io::read<uint32>(size)))
-		{
-			return false;
-		}
-
-		list.clear();
-		for (uint32 i = 0; i < size; ++i)
-		{
-			if (!list.emplace_back().Read(reader))
-			{
-				return false;
-			}
-		}
-
-		return true;
-	}
 
 	/// Worker to channels: a character entered the world and joins its channels. Answered with ChannelsEntered.
 	struct EnterChannels

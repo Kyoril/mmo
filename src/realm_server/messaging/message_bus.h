@@ -46,7 +46,20 @@ namespace mmo
 		SayInChannel,
 		ChannelsEntered,
 		ChannelChanged,
-		ChannelTexts
+		ChannelTexts,
+
+		OpenFriendList = 300,
+		FriendListOpened,
+		CloseFriendList,
+		AddFriend,
+		RemoveFriend,
+		AskFriendList,
+		FriendList,
+		FriendResult,
+		FriendStatus,
+		FriendsKnown,
+
+		GuildChanged = 400
 	};
 
 	/// A message: a plain struct that can be written to a packet and read back.

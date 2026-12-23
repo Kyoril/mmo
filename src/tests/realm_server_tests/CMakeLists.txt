@@ -19,13 +19,14 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/message_bus.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/directory_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/channels/channel_rooms.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/friends/friend_service.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/social_relations.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/channels/channel_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/channel_sessions.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/session_presence.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/whisper.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/player_manager.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/motd_manager.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/friend_mgr.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/player_group.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/time_of_day_manager.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shutdown_manager.cpp

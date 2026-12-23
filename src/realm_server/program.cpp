@@ -6,6 +6,8 @@
 #include "messaging/message_bus.h"
 #include "services/channels/channel_service.h"
 #include "services/directory/directory_service.h"
+#include "services/friends/friend_service.h"
+#include "services/placement/social_relations.h"
 #include "player.h"
 #include "world_manager.h"
 #include "cluster_report.h"
@@ -16,7 +18,6 @@
 #include "version.h"
 #include "web_service.h"
 #include "guild_mgr.h"
-#include "friend_mgr.h"
 #include "modules/bug_report_module.h"
 #include "modules/friend_module.h"
 #include "modules/guild_module.h"
@@ -304,15 +305,14 @@ namespace mmo
 		GuildMgr guildMgr{ asyncGuildDb, playerManager };
 		guildMgr.LoadGuilds();
 
-		// Initialize friend manager
-		FriendMgr friendMgr{ asyncFriendDb, playerManager };
-		friendMgr.LoadAllFriendships();
+		FriendService friendService{ messageBus, asyncFriendDb };
+		SocialRelations socialRelations{ messageBus };
 
 		// Gameplay modules. Each owns its client packet handlers and reacts to player sessions;
 		// see modules/realm_module.h for adding one.
 		RealmModules modules;
 		modules.Add(std::make_unique<BugReportModule>());
-		modules.Add(std::make_unique<FriendModule>(friendMgr, playerManager, asyncDatabase));
+		modules.Add(std::make_unique<FriendModule>(messageBus, playerManager));
 		modules.Add(std::make_unique<GuildModule>(guildMgr, playerManager, asyncDatabase));
 		modules.Add(std::move(petModuleOwner));
 		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
@@ -350,9 +350,9 @@ namespace mmo
 		// Places every character in a shard of its map, on one of the world nodes.
 		WorldShardLink shardLink{ worldManager, playerManager };
 		ShardService shardService{ config.shards, shardLink,
-			[&friendMgr, &guildMgr, &playerManager](const uint64 characterGuid, const uint64 otherGuid)
+			[&socialRelations, &guildMgr, &playerManager](const uint64 characterGuid, const uint64 otherGuid)
 			{
-				if (friendMgr.AreFriends(characterGuid, otherGuid))
+				if (socialRelations.Get(characterGuid, otherGuid) == SocialRelation::Friend)
 				{
 					return SocialRelation::Friend;
 				}

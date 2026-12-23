@@ -619,6 +619,9 @@ namespace mmo
 		uint8 m_gmLevel = 0; // GM level of the player account (0: normal player, 1+: GM levels)
 		/// Whether this session has already been torn down. See Destroy().
 		bool m_destroyed = false;
+
+		/// The character the modules are loading for a login, 0 if there is none.
+		uint64 m_loadingCharacter = 0;
 		std::vector<std::string> m_accountFeatures; // Active account feature keys (entitlements) granted to the account
 		ActionButtons m_actionButtons;
 		bool m_pendingButtons = false;
