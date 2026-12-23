@@ -388,6 +388,8 @@ namespace mmo
 		GameTime m_shardChangeStart { 0 };
 		GameTime m_lastShardChangeMs { 0 };
 		float m_arrivalMaxVigor { 0.0f };
+		uint32 m_arrivalHealth { 0 };
+		uint32 m_arrivalMaxHealth { 0 };
 		uint32 m_shardChanges { 0 };
 		uint32 m_loadingScreens { 0 };
 		bool m_isTransferPending { false };
@@ -778,6 +780,12 @@ namespace mmo
 
 		/// The maximum Vigor (it takes a glider) of the character in the very first packet of the new world node.
 		[[nodiscard]] float GetArrivalMaxVigor() const { return m_arrivalMaxVigor; }
+
+		/// The health of the character in that packet, before regeneration can hide a loss.
+		[[nodiscard]] uint32 GetArrivalHealth() const { return m_arrivalHealth; }
+
+		/// The maximum health of the character in that packet.
+		[[nodiscard]] uint32 GetArrivalMaxHealth() const { return m_arrivalMaxHealth; }
 
 		/// How often a real client would have shown a loading screen since it entered the world.
 		[[nodiscard]] uint32 GetLoadingScreenCount() const { return m_loadingScreens; }

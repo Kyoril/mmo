@@ -216,3 +216,38 @@ texture can produce every color via the curve.
 - **Stretched/Velocity-Aligned** quads are larger — watch overdraw on big sparks.
 - Curl **Noise** and **Orbital** are cheap (CPU, no per-frame allocation) but adds up across thousands
   of particles — use where it reads, not everywhere.
+
+---
+
+## Bonuses without a visual
+
+Not every effect needs a `.hpar`. These auras and the spell effect only change numbers; author them in the
+spell editor with `Basepoints` as the amount. Several auras of one type add up (+5 % and +15 % are +20 %).
+
+| Type | Kind | Basepoints | Works on |
+|---|---|---|---|
+| `ModHealingDonePct` (50) | aura | percent | Direct heals and healing ticks the owner casts, bonus healing included. Ticks keep the value from when the effect was applied. Not `HealPct` or leech heals. |
+| `ModCritDamageBonus` (51) | aura | percentage points | The multiplier of all critical hits, heals and ticks: 10 turns x2.0 into x2.1. |
+| `ModMaxHealthPct` (52) | aura | percent | Maximum health after all flat parts. Does not heal; removing it caps the current health. |
+| `ModRageGenerationPct` (53) | aura | percentage points | Rage from auto-attacks and damage taken, added to the bonus from attributes. |
+| `ModPeriodicDamageDonePct` (54) | aura | percent | All periodic damage the owner deals while the aura is active, also of effects already running: ticks of auras, channels, periodic triggers and spell zones, leeches included. |
+| `Energize %` (`EnergizePct`, 62) | effect | percent | Restores that share of the maximum of the power type chosen, at least 1 point. Targets using another power are skipped. |
+
+### "Your next ..." buffs
+
+A buff with `proccharges` and an `AddFlatModifier` or `AddPctModifier` effect belongs to the casts that use it:
+
+- A cast whose family flags match `affectmask` notes the buff when it starts and uses one charge when it goes off,
+  whether it hits or not. An interrupted cast uses nothing. A buff gained during a cast is left for the next one.
+- All targets, projectiles, triggered spells and channel ticks of that cast profit.
+- A `Cost` modifier is only used by spells with a cost, a `CastTime` modifier only by spells with a cast time.
+  `Damage`, `CritChance` and `CritDamageBonus` modifiers are only used by spells that deal damage or heal, themselves or
+  through the spells they trigger, their ticks and their zone.
+- A buff applied again has all of its charges again.
+- Effects restored when a character enters a world neither profit from a buff nor use it. Periodic damage that was
+  strengthened by one keeps the bonus over a relog or a map change, because it is part of the saved base points;
+  healing over time and the critical chance of the ticks lose it.
+- Restored effects are calculated before the passives of the character are active, so what those add to healing or the
+  critical chance is missing until the effect is applied again.
+- Procs neither profit from such a buff nor use it. `procflags` and `procfamily` do not influence its charges.
+- A `Damage` modifier in percent also strengthens direct heals and healing ticks, bonus healing included.

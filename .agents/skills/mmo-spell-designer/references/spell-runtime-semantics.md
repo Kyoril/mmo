@@ -40,7 +40,7 @@ Important supported effects in this repository include:
 - weapon-based damage
 - `ApplyAura`
 - `CreateItem`
-- `Energize`
+- `Energize`, `EnergizePct` (percent of the maximum of the power in `miscvaluea`)
 - `OpenLock`
 - `Charge`
 - `LearnSpell`

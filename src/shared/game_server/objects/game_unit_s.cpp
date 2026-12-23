@@ -255,6 +255,31 @@ namespace mmo
 		RefreshStats();
 	}
 
+	void GameUnitS::UpdateTotalPctPoints(const UnitMods mod, const float points, const bool apply)
+	{
+		if (mod >= unit_mods::End)
+		{
+			return;
+		}
+
+		m_unitMods[mod][unit_mod_type::TotalPct] += (apply ? points : -points) / 100.0f;
+		RefreshStats();
+	}
+
+	uint32 GameUnitS::ApplyMaxHealthModifiers(const uint32 baseMaxHealth) const
+	{
+		// Rounded: adding and removing percentages leaves tiny errors that must not cost a point.
+		return static_cast<uint32>(std::max(1.0f, std::round(CalculateModifiedValue(unit_mods::Health, static_cast<float>(baseMaxHealth)))));
+	}
+
+	void GameUnitS::CapHealth()
+	{
+		if (GetHealth() > GetMaxHealth())
+		{
+			Set<uint32>(object_fields::Health, GetMaxHealth());
+		}
+	}
+
 	PendingMovementChange GameUnitS::PopPendingMovementChange()
 	{
 		ASSERT(!m_pendingMoveChanges.empty());
@@ -420,7 +445,15 @@ namespace mmo
 		// (via GameObjectS::OnDespawn) which is what triggers a character save, by which point the
 		// live aura list would otherwise already be empty.
 		m_despawnAuraSnapshot = GetPersistentAuras();
+
+		// Losing the auras can lower the maximum health and mana, which caps the current values. The
+		// save has to keep what the unit had: the auras are back when it enters its next world.
+		SettleRegeneration();
+		const uint32 health = GetHealth();
+		const uint32 mana = Get<uint32>(object_fields::Mana);
 		m_auras.clear();
+		Set<uint32>(object_fields::Health, health);
+		Set<uint32>(object_fields::Mana, mana);
 
 		GameObjectS::OnDespawn();
 	}
@@ -923,7 +956,7 @@ namespace mmo
 		return GetCombatSettings().global_cooldown_ms();
 	}
 
-	SpellCastResult GameUnitS::CastSpell(const SpellTargetMap &target, const proto::SpellEntry &spell, const uint32 castTimeMs, bool isProc, uint64 itemGuid, bool ignoreKnownSpellCheck)
+	SpellCastResult GameUnitS::CastSpell(const SpellTargetMap &target, const proto::SpellEntry &spell, const uint32 castTimeMs, bool isProc, uint64 itemGuid, bool ignoreKnownSpellCheck, const SubSpellOrigin &origin)
 	{
 		if (!isProc && itemGuid == 0 && !ignoreKnownSpellCheck && !HasSpell(spell.id()))
 		{
@@ -939,7 +972,7 @@ namespace mmo
 			return spell_cast_result::FailedMoving;
 		}
 
-		SpellCastResult r = m_spellCast->StartCast(spell, target, castTimeMs, isProc, itemGuid);
+		SpellCastResult r = m_spellCast->StartCast(spell, target, castTimeMs, isProc, itemGuid, origin);
 
 		// A proc does not occupy the caster and never reports its end through SpellCast::ended, so
 		// it must not report a start either: creature AI would wait for an end that never comes.
@@ -1107,7 +1140,7 @@ namespace mmo
 		{
 			const float rageConversion = static_cast<float>((0.0091107836 * GetLevel() * GetLevel()) + 3.225598133 * GetLevel()) + 4.2652911f;
 			const float addRage = (static_cast<float>(damage) / rageConversion) * 2.5f
-				* (1.0f + GetRageGenerationBonusPct() / 100.0f);
+				* GetRageGenerationMultiplier();
 			AddPower(power_type::Rage, static_cast<int32>(addRage));
 		}
 
@@ -1384,6 +1417,7 @@ namespace mmo
 			case AuraApplicationResult::Extend:
 				// Refresh the existing aura in-place: extend duration and update stack count.
 				// Do NOT erase the existing aura. Do NOT emplace the incoming one.
+				existingAura->TakeOverPeriodicStrength(*aura);
 				existingAura->RefreshAura(aura->GetSpell());
 				return;  // Exit ApplyAura entirely — existing aura stays, incoming dropped.
 			case AuraApplicationResult::Replace:
@@ -1393,6 +1427,7 @@ namespace mmo
 				if (aura->GetSpellId() == existingAura->GetSpellId() &&
 					aura->GetCasterId() == existingAura->GetCasterId())
 				{
+					existingAura->TakeOverPeriodicStrength(*aura);
 					existingAura->RefreshAura(aura->GetSpell());
 					return;
 				}
@@ -1807,6 +1842,10 @@ namespace mmo
 		// part of the initial object creation packet and there is nothing for the client to ack.
 		m_restoringAuras = true;
 
+		// Restoring is no cast: charged modifiers ("your next spell ...") that are active right now belong to a
+		// later one. What an effect gained from such a modifier before the save is not persisted.
+		const auto noCastMods = std::make_shared<const CastSpellMods>();
+
 		for (const auto& data : auras)
 		{
 			const proto::SpellEntry* spell = GetProject().spells.getById(data.spellId);
@@ -1832,6 +1871,10 @@ namespace mmo
 			{
 				continue;
 			}
+
+			// The strength of the effects comes from their caster, who can be somebody else in this world.
+			GameUnitS* caster = m_worldInstance ? m_worldInstance->FindByGuid<GameUnitS>(data.casterId) : nullptr;
+			CastSpellModsScope noCastModsScope(caster ? *caster : *this, noCastMods);
 
 			// The container must keep the spell's full base duration (RefreshAura extends by and
 			// caps at it on re-cast); only the first application is shortened to the persisted
@@ -1998,7 +2041,8 @@ namespace mmo
 				if (it->mask == mod.mask &&
 					it->value == mod.value &&
 					it->type == mod.type &&
-					it->op == mod.op)
+					it->op == mod.op &&
+					it->charged == mod.charged)
 				{
 					it = m_spellModsByOp[mod.op].erase(it);
 					break;
@@ -2050,17 +2094,19 @@ namespace mmo
 			return 0;
 		}
 
+		int32 total = m_castSpellMods ? m_castSpellMods->GetTotal(type, op, spell->familyflags()) : 0;
+
 		// Get spell modifier by op list
 		const auto list = m_spellModsByOp.find(op);
 		if (list == m_spellModsByOp.end())
 		{
-			return 0;
+			return total;
 		}
 
-		int32 total = 0;
 		for (const auto &mod : list->second)
 		{
-			if (mod.type != type)
+			// Charged modifiers belong to the casts that noted them.
+			if (mod.type != type || (mod.charged && m_castSpellMods))
 			{
 				continue;
 			}
@@ -2791,6 +2837,11 @@ namespace mmo
 		critChance += GetMeleeCritChanceFromAttributes();
 
 		return critChance;
+	}
+
+	float GameUnitS::GetAutoAttackCritMultiplier() const
+	{
+		return std::max(1.0f, GetCombatSettings().melee_crit_multiplier() + GetCritDamageBonus() / 100.0f);
 	}
 
 	float GameUnitS::GetBaseSpellCritChance() const
@@ -4327,7 +4378,7 @@ namespace mmo
 		const float weaponSpeedSeconds = static_cast<float>(GetBaseAutoAttackTime(attackType)) / 1000.0f;
 		const float rage = CalculateAutoAttackRage(GetCombatSettings().rage_per_weapon_second(), weaponSpeedSeconds,
 			damageBeforeArmor, averageDamage, attackType == weapon_attack::OffhandAttack)
-			* (1.0f + GetRageGenerationBonusPct() / 100.0f) + m_autoAttackRageRemainder;
+			* GetRageGenerationMultiplier() + m_autoAttackRageRemainder;
 
 		const float wholeRage = std::floor(rage);
 		m_autoAttackRageRemainder = rage - wholeRage;
@@ -4837,7 +4888,7 @@ namespace mmo
 		{
 		case MeleeAttackOutcome::Crit:
 			hitInfo |= hit_info::CriticalHit;
-			totalDamage = static_cast<uint32>(totalDamage * (settings.melee_crit_multiplier() + GetCritDamageBonusFromAttributes() / 100.0f));
+			totalDamage = static_cast<uint32>(totalDamage * GetAutoAttackCritMultiplier());
 			break;
 
 		case MeleeAttackOutcome::Crushing:
