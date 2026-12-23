@@ -151,7 +151,7 @@ once, limit it: `-j 12 -- /p:CL_MPCount=12`. More in [docs/build-performance.md]
 | `MMO_BUILD_TOOLS` | OFF | Build hpak_tool, nav_builder, update_compiler |
 | `MMO_BUILD_TESTS` | ON | Build Catch2 unit tests |
 | `MMO_WITH_DEV_COMMANDS` | OFF | Enable GM dev commands in servers |
-| `MMO_PRECOMPILED_HEADERS` | ON | Shared precompiled headers for the heavy targets, see [docs/build-performance.md](docs/build-performance.md) |
+| `MMO_PRECOMPILED_HEADERS` | ON (MSVC), OFF (other) | Shared precompiled headers for the heavy targets, see [docs/build-performance.md](docs/build-performance.md) |
 | `MMO_DISABLE_ITERATOR_DEBUG` | ON | Disable MSVC iterator debugging (faster debug builds) |
 
 Binaries go to `bin/`, libraries to `lib/`.

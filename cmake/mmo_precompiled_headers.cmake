@@ -1,7 +1,7 @@
 # Precompiled headers for the targets that spend most of their build time parsing the same headers.
 #
 # One place for the whole tree, applied after every target exists. Each header set is compiled once,
-# by a small host target, and shared by every target of its group: a set costs up to 450 MB of disk
+# by a small host target, and shared by every target of its group: a set costs up to 520 MB of disk
 # in a Debug build, so there are few sets with many users instead of one per target.
 #
 # Only headers that rarely change belong here: touching one rebuilds every target of its group.

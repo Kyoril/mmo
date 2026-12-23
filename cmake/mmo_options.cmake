@@ -9,7 +9,14 @@
 option(MMO_WITH_RELEASE_ASSERTS "Enables assertions in release builds." OFF)
 
 # Precompiled headers for the heavy targets, see mmo_precompiled_headers.cmake. Needs CMake 3.18.
-option(MMO_PRECOMPILED_HEADERS "Use precompiled headers for the targets with the longest build times." ON)
+# On for MSVC only: gcc 13 needs longer with them (loading a 420 MB header for every file costs more than
+# parsing what the file includes), and nobody has tried them with clang on macOS. See docs/build-performance.md.
+if (MSVC)
+	set(MMO_PRECOMPILED_HEADERS_DEFAULT ON)
+else()
+	set(MMO_PRECOMPILED_HEADERS_DEFAULT OFF)
+endif()
+option(MMO_PRECOMPILED_HEADERS "Use precompiled headers for the targets with the longest build times." ${MMO_PRECOMPILED_HEADERS_DEFAULT})
 
 # Whether developer commands will be available for the servers (things like create item for players, which you don't want
 # on a public server to avoid GM power abuse, but which you might need on development servers to test certain things quickly).
