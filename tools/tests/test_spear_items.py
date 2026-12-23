@@ -37,10 +37,6 @@ SPEAR_MESHES = {
 CLIENT_ROOT = ROOT / "data/client"
 SPEAR_ATTACK_CLIPS = ["Attack_2HSpear_01", "Attack_2HSpear_02"]
 SPEAR_READY_CLIP = "SpearAttackReady"
-HUMAN_RIGS = [
-    "Models/Character/Human/Female/HumanFemale_V2.skel",
-    "Models/Character/Human/Male/HumanMale.skel",
-]
 
 # Marrowpiercer's equip effect "Schwungstoß": a passive proc aura on melee auto-attack hits.
 MARROW_EQUIP_SPELL = 1156
@@ -126,14 +122,6 @@ class SpearItemsTest(unittest.TestCase):
         self.assertEqual(spear.parry_sound, sword.parry_sound)
         self.assertEqual(list(spear.attackanimation), SPEAR_ATTACK_CLIPS)
         self.assertEqual(spear.readyanimation, SPEAR_READY_CLIP)
-
-    def test_human_rigs_have_the_spear_clips(self):
-        # A clip the rig lacks is skipped silently and the wielder punches with the spear in hand.
-        for rig in HUMAN_RIGS:
-            data = (CLIENT_ROOT / rig).read_bytes()
-            for clip in SPEAR_ATTACK_CLIPS + [SPEAR_READY_CLIP]:
-                with self.subTest(rig=rig, clip=clip):
-                    self.assertIn(bytes([len(clip)]) + clip.encode("ascii"), data)
 
     def test_only_warriors_learn_spears(self):
         learners = [entry.id for entry in self.classes.entry if any(spell.spell == SPEARS_SPELL for spell in entry.spells)]

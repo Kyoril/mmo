@@ -29,7 +29,6 @@ VISIBLE_SLOTS = {
     "tabard": (19,),
 }
 TWO_HANDED = 17
-MALE = 0
 
 
 def load_catalogs():
@@ -100,15 +99,10 @@ def sync_outfits(classes, races, items, display_ids):
                 if entry.outfits[index].race == race.id:
                     del entry.outfits[index]
 
-            # The male skeletons use the one-handed ready pose even for the staff.
-            two_handed = "main" in gear and gear["main"].inventorytype == TWO_HANDED
             outfit = entry.outfits.add(race=race.id)
             outfit.item_displays.extend(displays)
             if "main" in gear:
-                outfit.animation = "2HLReady" if two_handed else "1HReady"
-            if two_handed:
-                male = entry.outfits.add(race=race.id, gender=MALE, animation="1HReady")
-                male.item_displays.extend(displays)
+                outfit.animation = "2HLReady" if gear["main"].inventorytype == TWO_HANDED else "1HReady"
 
             print(f"{race.name} {entry.name}: {displays}")
 

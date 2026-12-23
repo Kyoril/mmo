@@ -989,9 +989,14 @@ namespace mmo
 		virtual void OnDeferredDisplayApplied() {}
 
 		/// Applies the item displays of the unit's model data entry (the outfit an NPC model
-		/// wears) to the entity. Players are skipped: their look comes from their equipment.
+		/// wears) to the entity. The first weapon among them gives the unit its fighting stance and
+		/// its swings. Players are skipped: their look comes from their equipment.
 		/// @param model The model data entry the entity was just set up from.
 		void ApplyModelItemDisplays(const proto_client::ModelDataEntry& model);
+
+		/// Moves the weapons of the model's outfit into the hands when the unit starts to attack and
+		/// back to where they are carried when it stops, like GamePlayerC does for equipped weapons.
+		void UpdateModelWeaponDrawState();
 
 		/// Destroys every mesh attached by ApplyModelItemDisplays.
 		void ClearModelItemAttachments();
@@ -1189,6 +1194,9 @@ namespace mmo
 
 		/// Meshes attached to the entity by the model's own item displays (NPC outfits).
 		ItemDisplayAttachmentMap m_modelItemAttachments;
+
+		/// Whether the weapons in m_modelItemAttachments are attached to their drawn bones.
+		bool m_modelWeaponsDrawn = false;
 
 		Vector3 m_questOffset = Vector3::Zero;
 

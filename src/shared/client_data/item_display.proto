@@ -71,6 +71,11 @@ message ItemDisplayEntry {
 	optional string icon = 3;
 
 	repeated ItemDisplayVariant variants = 4;
+
+	// Item subclass of the weapon this display shows, 0 for anything else. A creature which wears the
+	// display as part of its model fights with the stance and the swings of that subclass; it has no
+	// item to read them from.
+	optional uint32 weapon_subclass = 5;
 }
 
 message ItemDisplayData {

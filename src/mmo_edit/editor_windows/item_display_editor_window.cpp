@@ -715,6 +715,34 @@ namespace mmo
 				}
 				ImGui::EndTable();
 			}
+
+			const auto* weaponSubclass = m_project.itemSubclasses.getById(currentEntry.weapon_subclass());
+			if (ImGui::BeginCombo("Weapon Subclass", weaponSubclass ? weaponSubclass->name().c_str() : "(None)"))
+			{
+				if (ImGui::Selectable("(None)", weaponSubclass == nullptr))
+				{
+					currentEntry.clear_weapon_subclass();
+				}
+				for (const auto& subclass : m_project.itemSubclasses.getTemplates().entry())
+				{
+					// Only what can be swung: armor and shields have no stance.
+					if (subclass.attackanimation().empty() && subclass.readyanimation().empty())
+					{
+						continue;
+					}
+
+					ImGui::PushID(static_cast<int>(subclass.id()));
+					if (ImGui::Selectable(subclass.name().c_str(), &subclass == weaponSubclass))
+					{
+						currentEntry.set_weapon_subclass(subclass.id());
+					}
+					ImGui::PopID();
+				}
+				ImGui::EndCombo();
+			}
+			ImGui::SameLine();
+			DrawHelpMarker("Creatures whose model wears this display fight in the stance of this weapon.");
+
 			DrawSectionHeader("Icon");
 			static const auto& iconExtensions = asset_extensions::Textures;
 			String icon = currentEntry.icon();
