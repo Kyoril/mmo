@@ -24,6 +24,8 @@ What the triggers do and what the creature AI does on its own:
 * Summoned adds despawn when their boss resets or dies. The cleanup flag is an instance
   variable that is 1 outside a fight and 0 during it, so adds summoned by a GM testing the
   spells by hand (variable never written, so 0) are left alone.
+* The adds look at the flag every three seconds. A new fight therefore clears it only after a longer
+  wait: a group that pulls again at once would otherwise keep the adds of the attempt before.
 
 The scriptorium (lock, book, Prior Wystan and his scribes) follows the same rules, plus these:
 
@@ -78,6 +80,7 @@ ENCOUNTER = {OSWIN: 1, MERETH: 2, VEYR: 3, WYSTAN: 4}
 
 # Instance variables. Cleanup flags: 1 = the boss is out of combat, its adds should leave.
 CLEANUP = {OSWIN: 2001, MERETH: 2002, VEYR: 2003, WYSTAN: 2004}
+CLEANUP_INTERVAL = 3000  # ms
 VEYR_FINALE = 2013
 # The page of this instance (1 Oswin, 2 Mereth, 3 Veyr), rolled when it is created; the lock is open; the page is turned.
 PAGE, LOCK_OPEN, PAGE_TURNED = 2014, 2015, 2016
@@ -296,9 +299,16 @@ def ev(type_, *data):
     return entry
 
 
-def fight_start(boss):
-    return [act(SET_ENCOUNTER, data=[ENCOUNTER[boss], IN_PROGRESS]),
-            act(SET_INSTANCE_VAR, data=[CLEANUP[boss], 0])]
+def fight_start(id_, name, boss, *actions):
+    """The trigger's flags drop its last step if the fight ends first, so the adds still see that it is over."""
+    return trigger(id_, name, [ev(ON_AGGRO)],
+                   [*actions, act(SET_ENCOUNTER, data=[ENCOUNTER[boss], IN_PROGRESS]),
+                    act(DELAY, data=[CLEANUP_INTERVAL + 500]), act(SET_INSTANCE_VAR, data=[CLEANUP[boss], 0])],
+                   flags=ABORT_ON_DEATH | ONLY_IN_COMBAT)
+
+
+def cleanup(id_, name, boss):
+    return trigger(id_, name, [ev(ON_TIMER, CLEANUP_INTERVAL)], [act(DESPAWN, OWNER)], condition=var_equals(CLEANUP[boss], 1))
 
 
 def fight_end(boss, state):
@@ -309,9 +319,8 @@ def fight_end(boss, state):
 TRIGGERS = {
     # --- Brother Oswin -------------------------------------------------------------------------
     OSWIN: [
-        trigger(53, "Oswin - On Aggro", [ev(ON_AGGRO)],
-                [yell("Who disturbs the vigil? The dead are resting. You will rest with them.", "Oswin_Aggro")]
-                + fight_start(OSWIN)),
+        fight_start(53, "Oswin - On Aggro", OSWIN,
+                    yell("Who disturbs the vigil? The dead are resting. You will rest with them.", "Oswin_Aggro")),
         trigger(54, "Oswin - Guttering Candle", [ev(ON_TIMER, 14000, 16000)],
                 [act(APPLY_AURA, RANDOM_PLAYER, data=[253])],
                 flags=ABORT_ON_DEATH | ONLY_IN_COMBAT),
@@ -331,8 +340,7 @@ TRIGGERS = {
 
     # --- Sister Mereth -------------------------------------------------------------------------
     MERETH: [
-        trigger(61, "Mereth - On Aggro", [ev(ON_AGGRO)],
-                [yell("Hush. Can you not hear them weeping?", "Mereth_Aggro")] + fight_start(MERETH)),
+        fight_start(61, "Mereth - On Aggro", MERETH, yell("Hush. Can you not hear them weeping?", "Mereth_Aggro")),
         trigger(62, "Mereth - Silent Place", [ev(ON_TIMER, 15000, 19000)],
                 [act(APPLY_AURA, RANDOM_PLAYER_NOT_VICTIM, data=[258])],
                 flags=ABORT_ON_DEATH | ONLY_IN_COMBAT),
@@ -370,9 +378,9 @@ TRIGGERS = {
 
     # --- Cantor Veyr ---------------------------------------------------------------------------
     VEYR: [
-        trigger(68, "Veyr - On Aggro", [ev(ON_AGGRO)],
-                [yell("You are late for the service. The hymn has already begun.", "Veyr_Aggro"),
-                 act(SET_INSTANCE_VAR, data=[VEYR_FINALE, 0])] + fight_start(VEYR)),
+        fight_start(68, "Veyr - On Aggro", VEYR,
+                    yell("You are late for the service. The hymn has already begun.", "Veyr_Aggro"),
+                    act(SET_INSTANCE_VAR, data=[VEYR_FINALE, 0])),
         trigger(69, "Veyr - Dissonance", [ev(ON_TIMER, 12000)],
                 [act(APPLY_AURA, RANDOM_PLAYER, data=[260])],
                 flags=ABORT_ON_DEATH | ONLY_IN_COMBAT, condition=var_equals(VEYR_FINALE, 0)),
@@ -403,7 +411,7 @@ TRIGGERS = {
 
     # --- Prior Wystan --------------------------------------------------------------------------
     WYSTAN: [
-        trigger(239, "Wystan - On Aggro", [ev(ON_AGGRO)], fight_start(WYSTAN) + [act(APPLY_AURA, OWNER, data=[280])]),
+        fight_start(239, "Wystan - On Aggro", WYSTAN, act(APPLY_AURA, OWNER, data=[280])),
         # The first fight follows a few seconds after he appears, so it opens with the line about the page,
         # and only a group that failed and comes back hears the other one.
         trigger(253, "Wystan - First Line", [ev(ON_SPAWN)], [act(DELAY, data=[500]), yell(LINES["appears"])], flags=ABORT_ON_DEATH),
@@ -437,22 +445,18 @@ TRIGGERS = {
     SCRIBE: [
         # Wystan calls them into a running fight, where they are in combat before the spawn event would be raised.
         trigger(250, "Hollow Choir - Scribe Writes", [ev(ON_SPAWN), ev(ON_AGGRO)], [act(APPLY_AURA, OWNER, data=[279])]),
-        trigger(251, "Hollow Choir - Scribe Cleanup", [ev(ON_TIMER, 3000)],
-                [act(DESPAWN, OWNER)], condition=var_equals(CLEANUP[WYSTAN], 1)),
+        cleanup(251, "Hollow Choir - Scribe Cleanup", WYSTAN),
     ],
 
     # --- Adds and trash ------------------------------------------------------------------------
     RISEN_NOVICE: [
-        trigger(58, "Hollow Choir - Novice Cleanup", [ev(ON_TIMER, 3000)],
-                [act(DESPAWN, OWNER)], condition=var_equals(CLEANUP[OSWIN], 1)),
+        cleanup(58, "Hollow Choir - Novice Cleanup", OSWIN),
     ],
     MOURNING_CHORISTER: [
-        trigger(59, "Hollow Choir - Mourning Chorister Cleanup", [ev(ON_TIMER, 3000)],
-                [act(DESPAWN, OWNER)], condition=var_equals(CLEANUP[MERETH], 1)),
+        cleanup(59, "Hollow Choir - Mourning Chorister Cleanup", MERETH),
     ],
     HOLLOW_CHORISTER: [
-        trigger(60, "Hollow Choir - Hollow Chorister Cleanup", [ev(ON_TIMER, 3000)],
-                [act(DESPAWN, OWNER)], condition=var_equals(CLEANUP[VEYR], 1)),
+        cleanup(60, "Hollow Choir - Hollow Chorister Cleanup", VEYR),
         # Each chorister keeps its own 6 s copy of Choral Resonance on Veyr fresh; when it dies
         # its copy runs out.
         trigger(75, "Hollow Chorister - Resonance", [ev(ON_SPAWN), ev(ON_TIMER, 4000)],
