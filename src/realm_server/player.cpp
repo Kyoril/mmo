@@ -3319,7 +3319,7 @@ namespace mmo
 
 		ASSERT(m_characterData);
 		m_characterData->instanceId = instanceId;
-		m_manager.GetDungeonEntrances().SetInstance(m_characterData->characterId, instanceId);
+		m_manager.GetDungeonEntrances().SetInstance(m_characterData->characterId, m_joinedByInstanceOverride ? InstanceId{} : instanceId);
 
 		StoreDungeonBinding(instanceId);
 		if (!m_entry.IsDirect())
@@ -3410,7 +3410,7 @@ namespace mmo
 
 		ASSERT(m_characterData);
 		m_characterData->instanceId = instanceId;
-		m_manager.GetDungeonEntrances().SetInstance(m_characterData->characterId, instanceId);
+		m_manager.GetDungeonEntrances().SetInstance(m_characterData->characterId, m_joinedByInstanceOverride ? InstanceId{} : instanceId);
 
 		// The character spawned with its group id only; the group's loot rules (loot master included)
 		// are not part of the character data, so the new instance must be told them as on login.
@@ -3669,6 +3669,15 @@ namespace mmo
 		{
 			InstanceId instanceId = overrideInstance ? *overrideInstance : ResolveDungeonInstanceId(mapId);
 			m_joinedByInstanceOverride = overrideInstance.has_value();
+			if (login && instanceId.is_nil())
+			{
+				// A new session knows nothing about the dungeon, but the instance may still run.
+				const std::optional<DungeonEntrance> entrance = m_manager.GetDungeonEntrances().Find(characterGuid);
+				if (entrance && !entrance->instance.is_nil() && m_worldManager.GetWorldByInstanceId(entrance->instance))
+				{
+					instanceId = entrance->instance;
+				}
+			}
 			DLOG("Resolved dungeon instance id for map " << mapId << ": " << instanceId);
 
 			std::optional<NodeId> existingNode;

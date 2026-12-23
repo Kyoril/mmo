@@ -21,7 +21,7 @@ namespace mmo
 		/// In radians.
 		float facing = 0.0f;
 
-		/// The instance the character is in, nil until it has got there.
+		/// The instance the character is in, nil until it has got there or if it only visits somebody.
 		InstanceId instance;
 	};
 
