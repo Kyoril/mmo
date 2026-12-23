@@ -27,6 +27,9 @@ local struck = WaitUntil(function() return SoundCount(BELL_SOUND) >= STRIKES end
 Sleep(8000)
 local heardInTheEnd = SoundCount(BELL_SOUND)
 GM.ResetTimeOfDay(1)
+-- Back to Oakenshire: whoever enters the world among the undead of the abbey is in a fight for the next scenario.
+GM.Worldport(0, 288.3, 5.3, 552.6, 0)
+Sleep(1000)
 
 Assert(heardOnTheHour == 0, "the abbey bell should be late, 40 s after the hour it had struck " .. heardOnTheHour)
 Assert(struck and heardInTheEnd == STRIKES, "20:00 should be nine strikes at the abbey, heard " .. heardInTheEnd)
