@@ -8,15 +8,6 @@
 # If enabled, assertions are enabled even in release builds
 option(MMO_WITH_RELEASE_ASSERTS "Enables assertions in release builds." OFF)
 
-# If enabled, CMake compiles several c++ files of a target as one (its built-in unity build). Meant for one-off
-# full builds: a change to one file recompiles its whole batch, so leave it off for development.
-option(MMO_UNITY_BUILD "combine cpp files to accelerate compilation" OFF)
-mark_as_advanced(MMO_UNITY_BUILD)
-
-# The number of c++ files to be batched together when unity build is enabled.
-set(MMO_UNITY_FILES_PER_UNIT "8" CACHE STRING "Number of files per compilation unit in Unity build.")
-mark_as_advanced(MMO_UNITY_FILES_PER_UNIT)
-
 # Precompiled headers for the heavy targets, see mmo_precompiled_headers.cmake. Needs CMake 3.18.
 option(MMO_PRECOMPILED_HEADERS "Use precompiled headers for the targets with the longest build times." ON)
 

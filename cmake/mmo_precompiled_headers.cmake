@@ -68,6 +68,10 @@ set(MMO_PCH_CATCH "${CMAKE_SOURCE_DIR}/deps/catch/catch.hpp")
 mmo_pch_host(pch_game_data LINK proto_data HEADERS ${MMO_PCH_STD} ${MMO_PCH_GAME_DATA})
 mmo_use_pch(pch_game_data
 	game_server world_server realm_server login_server bot_core e2e_client)
+# Not on macOS: there the editor also contains Objective-C++, which cannot share a C++ header.
+if (WIN32)
+	mmo_use_pch(pch_game_data mmo_edit)
+endif()
 
 if (MMO_BUILD_TESTS)
 	mmo_pch_host(pch_game_data_tests LINK proto_data HEADERS ${MMO_PCH_STD} ${MMO_PCH_GAME_DATA} ${MMO_PCH_CATCH})
