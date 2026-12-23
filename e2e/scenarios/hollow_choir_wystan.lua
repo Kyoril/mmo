@@ -171,7 +171,7 @@ Port(AWAY)
 Port(HALL)
 Assert(WaitUntil(function() return DoorState() == 1 end, 40000, "door opens on reset"), "the door should open when the group fails")
 -- Unseen before he is back at the lectern: the door is open, and he would attack us again. The scribes look only every
--- three seconds whether the fight is over, so a new one that soon would keep them.
+-- three seconds whether the fight is over, and this waits for the ones of a fight that ended for good.
 GM.Invisible(true)
 Assert(WaitUntil(function() return Scribes() == 0 end, 10000, "scribes leave"), "the scribes should leave after a reset")
 Log("the first attempt was reset")
