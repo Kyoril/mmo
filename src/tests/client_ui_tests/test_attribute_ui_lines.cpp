@@ -281,6 +281,49 @@ TEST_CASE("The marks of an attribute row are lit for the reached stages", "[attr
 	lua_close(state);
 }
 
+TEST_CASE("The add buttons pulse in step while a point can be spent on them", "[attribute_ui]")
+{
+	lua_State* state = NewStageState();
+	Run(state, R"lua(
+		local costs = { [1] = 1, [7] = 3 };
+		function UnitAttributeCost(unit, id) return costs[id]; end
+
+		local function Row(id)
+			local row = { id = id };
+			row.add = { Enable = function() lines = lines .. "+" .. id; end, Disable = function() lines = lines .. "-" .. id; end };
+			row.addGlow = {
+				Show = function() lines = lines .. " show" .. id; end,
+				Hide = function() lines = lines .. " hide" .. id; end,
+				PlayAnimation = function(self, name) lines = lines .. " " .. name .. id; end,
+			};
+			return row;
+		end
+		attributeRows = { Row(1), Row(7) };
+		function Points(available)
+			lines = "";
+			CharacterWindow_RefreshAttributeButtons(available);
+		end
+	)lua");
+
+	Run(state, "Points(0);");
+	CHECK(Lines(state) == "-1 hide1-7 hide7");
+
+	Run(state, "Points(1);");
+	CHECK(Lines(state) == "+1 show1-7 hide7 Pulse1");
+
+	// A refresh without a change must not start the pulse over
+	Run(state, "Points(2);");
+	CHECK(Lines(state) == "+1 show1-7 hide7");
+
+	// A button that joins starts together with the others
+	Run(state, "Points(3);");
+	CHECK(Lines(state) == "+1 show1+7 show7 Pulse1 Pulse7");
+
+	Run(state, "Points(0);");
+	CHECK(Lines(state) == "-1 hide1-7 hide7");
+	lua_close(state);
+}
+
 TEST_CASE("Reaching a stage with an own click is announced exactly once", "[attribute_ui][attribute_stages]")
 {
 	lua_State* state = NewStageState();
