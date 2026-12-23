@@ -121,6 +121,7 @@ shards =
 	autoMerge = $([int][bool]$AutoMerge)
 	mergeAfterSeconds = 5
 	closeCountdownSeconds = 15
+	moveRetrySeconds = 6
 )
 "@
 }

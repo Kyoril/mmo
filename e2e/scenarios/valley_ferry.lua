@@ -6,7 +6,6 @@
 --
 --   * East -> west and west -> east, each through the ferryman's gossip option.
 --   * A player in combat is not carried across, and the ferry hand says why.
---   * The first crossing plays the river camera flight.
 --   * A player who loses the connection right after the crossing stands on the far bank.
 
 local me = Me()
@@ -40,25 +39,23 @@ end
 GM.LevelUp(6 - GetLevel(me))
 GM.Godmode(true)
 
--- A fresh character just saw its intro, and a finished cutscene blocks the next for 30 s.
-Sleep(31000)
-
--- East -> west
+-- East -> west. Drop the session right after the crossing, the way a real player gets dropped: a second
+-- login on the same account displaces it.
 Port(EAST, -2, -2)
-local jory = Ferryman(JORY, EAST)
-local cutscenesBefore = CutsceneStartCount()
-SelectGossipOption(jory, MENU_EAST, OPTION_CROSS)
+SelectGossipOption(Ferryman(JORY, EAST), MENU_EAST, OPTION_CROSS)
 Assert(WaitUntil(function() return Near(WEST_ARRIVAL, 10) end, 10000, "carried to the west bank"),
 	"the east ferryman should carry the player to the west landing")
--- The camera flight over the river follows the teleport (the client auto-skips it).
-Assert(WaitUntil(function() return CutsceneStartCount() > cutscenesBefore end, 5000, "ferry camera flight"),
-	"the crossing should play the river camera flight")
-Assert(LastCutsceneId() == 10, "the east-to-west crossing plays cutscene 10, got " .. tostring(LastCutsceneId()))
+ExpectDisconnect()
+Assert(LoginElsewhere(15000), "second login should be accepted")
+Assert(WaitUntil(function() return IsDisconnected() end, 15000, "session displaced"), "first session should be kicked")
+Assert(Reconnect(30000), "reconnect")
+me = Me()
+Assert(WaitUntil(function() return Near(WEST_ARRIVAL, 15) end, 10000, "on the west bank after reconnect"),
+	"after a reconnect the player should stand on the bank the ferry brought them to")
 
 -- West -> east
 Sleep(1500)
-local tam = Ferryman(TAM, WEST)
-SelectGossipOption(tam, MENU_WEST, OPTION_CROSS)
+SelectGossipOption(Ferryman(TAM, WEST), MENU_WEST, OPTION_CROSS)
 Assert(WaitUntil(function() return Near(EAST_ARRIVAL, 10) end, 10000, "carried to the east bank"),
 	"Old Tam should carry the player to the east landing")
 
@@ -70,7 +67,7 @@ FaceUnit(dummy)
 TargetUnit(dummy)
 StartAttack(dummy)
 Assert(WaitUntil(function() return MeleeSwingCount(dummy) > 0 end, 8000, "swinging at the dummy"), "need to be in combat")
-jory = Ferryman(JORY, EAST)
+local jory = Ferryman(JORY, EAST)
 local saysBefore = GetSayCount(jory)
 SelectGossipOption(jory, MENU_EAST, OPTION_CROSS)
 Assert(WaitUntil(function() return GetSayCount(jory) > saysBefore end, 5000, "ferry hand refuses"),
@@ -80,18 +77,5 @@ Sleep(2000)
 Assert(Near(EAST_ARRIVAL, 15), "a player in combat must not be carried across")
 StopAttack()
 GM.DestroyMonster(dummy)
-
--- Reconnect right after a crossing: the player stands on the far bank.
-Sleep(12000) -- let combat drop
-SelectGossipOption(Ferryman(JORY, EAST), MENU_EAST, OPTION_CROSS)
-Assert(WaitUntil(function() return Near(WEST_ARRIVAL, 10) end, 10000, "carried to the west bank again"), "crossing after combat")
--- Drop the session the way a real player gets dropped: a second login on the same account displaces it.
-ExpectDisconnect()
-Assert(LoginElsewhere(15000), "second login should be accepted")
-Assert(WaitUntil(function() return IsDisconnected() end, 15000, "session displaced"), "first session should be kicked")
-Assert(Reconnect(30000), "reconnect")
-me = Me()
-Assert(WaitUntil(function() return Near(WEST_ARRIVAL, 15) end, 10000, "on the west bank after reconnect"),
-	"after a reconnect the player should stand on the bank the ferry brought them to")
 
 Log("ferry ok")

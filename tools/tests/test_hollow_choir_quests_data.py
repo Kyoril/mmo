@@ -167,6 +167,23 @@ class HollowChoirDataTest(unittest.TestCase):
 		self.assertEqual(127, self.quests[59].nextchainquestid)
 		self.assertEqual([59], [quest.id for quest in self.quests.values() if quest.nextquestid == 127])
 
+	def test_everybody_is_in_the_world(self):
+		"""A quest is only worth its wiring when giver, ender and targets are spawned."""
+		creatures = {s.unitentry for map_id in (0, 1) for s in self.maps[map_id].unitspawns if s.isactive}
+		for quest_id, (givers, enders, _, _, _, _, objectives) in QUESTS.items():
+			with self.subTest(quest=quest_id):
+				self.assertTrue(givers | enders <= creatures, "giver or ender missing")
+				for kind, target, _ in objectives:
+					if kind == "creature":
+						self.assertIn(target, creatures)
+					else:
+						self.assertTrue(self.object_spots(target), f"object {target} is not spawned")
+
+	def test_registers_can_be_read_by_who_has_the_quest(self):
+		for object_id in REGISTERS:
+			register = self.objects[object_id]
+			self.assertEqual((3, 123, 0), (register.type, register.requiredquest, register.flags & 4), register.name)
+
 	def test_choice(self):
 		self.assertEqual([SASH, BRACERS, GLOVES], [entry.itemid for entry in self.quests[59].rewarditemschoice])
 		gloves = self.items[GLOVES]
