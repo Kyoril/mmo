@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "inventory_repository.h"
+#include "game_server/inventory_repository.h"
 
 #include <vector>
 #include <functional>

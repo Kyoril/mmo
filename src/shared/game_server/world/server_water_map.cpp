@@ -22,10 +22,10 @@ namespace mmo
 		const uint32 s_waterQuadMagic = *MakeChunkMagic('QWCM');
 
 		// Terrain is always a 64x64 page grid with the world origin centered at page (32, 32).
-		constexpr int32 PageGridSize = static_cast<int32>(constants::MaxPages);
+		constexpr int32 PageGridSize = static_cast<int32>(terrain::constants::MaxPages);
 		constexpr int32 PageCenter = PageGridSize / 2;
 
-		constexpr uint32 OuterVertsPerPage = constants::OuterVerticesPerPageSide; // 129
+		constexpr uint32 OuterVertsPerPage = terrain::constants::OuterVerticesPerPageSide; // 129
 
 		// World terrain chunk magic — must match the 'RRET' chunk the world editor writes.
 		const uint32 s_worldTerrainMagic = *MakeChunkMagic('RRET');
@@ -37,13 +37,13 @@ namespace mmo
 			const std::string worldFile = "Worlds/" + mapName + "/" + mapName + ".hwld";
 			if (!AssetRegistry::HasFile(worldFile))
 			{
-				return constants::DefaultSeaLevel;
+				return terrain::constants::DefaultSeaLevel;
 			}
 
 			auto file = AssetRegistry::OpenFile(worldFile);
 			if (!file)
 			{
-				return constants::DefaultSeaLevel;
+				return terrain::constants::DefaultSeaLevel;
 			}
 
 			io::StreamSource source{ *file };
@@ -69,26 +69,26 @@ namespace mmo
 					break;
 				}
 
-				float seaLevel = constants::DefaultSeaLevel;
+				float seaLevel = terrain::constants::DefaultSeaLevel;
 				if (chunkSize >= sizeof(uint8) + sizeof(uint16) + defaultMaterial.size() + sizeof(float))
 				{
 					reader >> io::read<float>(seaLevel);
 				}
-				return std::isfinite(seaLevel) ? seaLevel : constants::DefaultSeaLevel;
+				return std::isfinite(seaLevel) ? seaLevel : terrain::constants::DefaultSeaLevel;
 			}
 
-			return constants::DefaultSeaLevel;
+			return terrain::constants::DefaultSeaLevel;
 		}
 	}
 
 	ServerWaterMap::ServerWaterMap(const std::string& mapName)
-		: m_pageFileExists(constants::MaxPagesSquared, false)
+		: m_pageFileExists(terrain::constants::MaxPagesSquared, false)
 		, m_seaLevel(ReadWorldSeaLevel(mapName))
 	{
 		uint32 pagesWithWater = 0;
-		for (uint32 z = 0; z < constants::MaxPages; ++z)
+		for (uint32 z = 0; z < terrain::constants::MaxPages; ++z)
 		{
-			for (uint32 x = 0; x < constants::MaxPages; ++x)
+			for (uint32 x = 0; x < terrain::constants::MaxPages; ++x)
 			{
 				if (LoadPage(x, z, mapName))
 				{
@@ -120,7 +120,7 @@ namespace mmo
 			return false;
 		}
 
-		m_pageFileExists[pageX + pageZ * constants::MaxPages] = true;
+		m_pageFileExists[pageX + pageZ * terrain::constants::MaxPages] = true;
 		m_hasTerrain = true;
 
 		auto file = AssetRegistry::OpenFile(pageFile);
@@ -198,7 +198,7 @@ namespace mmo
 				return false;
 			}
 
-			m_pages.emplace(pageX + pageZ * constants::MaxPages, std::move(pageWater));
+			m_pages.emplace(pageX + pageZ * terrain::constants::MaxPages, std::move(pageWater));
 			return true;
 		}
 
@@ -207,7 +207,7 @@ namespace mmo
 
 	const ServerWaterMap::PageWater* ServerWaterMap::GetPage(const uint32 pageX, const uint32 pageZ) const
 	{
-		const auto it = m_pages.find(pageX + pageZ * constants::MaxPages);
+		const auto it = m_pages.find(pageX + pageZ * terrain::constants::MaxPages);
 		return (it != m_pages.end()) ? &it->second : nullptr;
 	}
 
@@ -223,14 +223,14 @@ namespace mmo
 			return true;
 		}
 
-		return !m_pageFileExists[static_cast<size_t>(pageX) + static_cast<size_t>(pageZ) * constants::MaxPages];
+		return !m_pageFileExists[static_cast<size_t>(pageX) + static_cast<size_t>(pageZ) * terrain::constants::MaxPages];
 	}
 
 	bool ServerWaterMap::HasWater(const float x, const float z) const
 	{
-		const float halfW = static_cast<float>(PageGridSize * constants::PageSize) * 0.5f;
-		const int32 pageX = static_cast<int32>(std::floor((x + halfW) / constants::PageSize));
-		const int32 pageZ = static_cast<int32>(std::floor((z + halfW) / constants::PageSize));
+		const float halfW = static_cast<float>(PageGridSize * terrain::constants::PageSize) * 0.5f;
+		const int32 pageX = static_cast<int32>(std::floor((x + halfW) / terrain::constants::PageSize));
+		const int32 pageZ = static_cast<int32>(std::floor((z + halfW) / terrain::constants::PageSize));
 		if (IsOpenOcean(pageX, pageZ))
 		{
 			return true;
@@ -247,14 +247,14 @@ namespace mmo
 			return false;
 		}
 
-		const float pageOriginX = static_cast<float>((pageX - PageCenter) * constants::PageSize);
-		const float pageOriginZ = static_cast<float>((pageZ - PageCenter) * constants::PageSize);
-		const float tileSizeF = static_cast<float>(constants::TileSize);
+		const float pageOriginX = static_cast<float>((pageX - PageCenter) * terrain::constants::PageSize);
+		const float pageOriginZ = static_cast<float>((pageZ - PageCenter) * terrain::constants::PageSize);
+		const float tileSizeF = static_cast<float>(terrain::constants::TileSize);
 		const float quadSizeF = tileSizeF / 8.0f;
 
 		const auto tileX = static_cast<uint32>((x - pageOriginX) / tileSizeF);
 		const auto tileZ = static_cast<uint32>((z - pageOriginZ) / tileSizeF);
-		if (tileX >= constants::TilesPerPage || tileZ >= constants::TilesPerPage)
+		if (tileX >= terrain::constants::TilesPerPage || tileZ >= terrain::constants::TilesPerPage)
 		{
 			return false;
 		}
@@ -264,7 +264,7 @@ namespace mmo
 		const uint32 qx = std::min(static_cast<uint32>(tileLocalX / quadSizeF), 7u);
 		const uint32 qz = std::min(static_cast<uint32>(tileLocalZ / quadSizeF), 7u);
 
-		const auto maskIt = page->quadMasks.find(static_cast<uint16>(tileX + tileZ * constants::TilesPerPage));
+		const auto maskIt = page->quadMasks.find(static_cast<uint16>(tileX + tileZ * terrain::constants::TilesPerPage));
 		if (maskIt == page->quadMasks.end())
 		{
 			return false;
@@ -280,9 +280,9 @@ namespace mmo
 			return false;
 		}
 
-		const float halfW = static_cast<float>(PageGridSize * constants::PageSize) * 0.5f;
-		const int32 pageX = static_cast<int32>(std::floor((x + halfW) / constants::PageSize));
-		const int32 pageZ = static_cast<int32>(std::floor((z + halfW) / constants::PageSize));
+		const float halfW = static_cast<float>(PageGridSize * terrain::constants::PageSize) * 0.5f;
+		const int32 pageX = static_cast<int32>(std::floor((x + halfW) / terrain::constants::PageSize));
+		const int32 pageZ = static_cast<int32>(std::floor((z + halfW) / terrain::constants::PageSize));
 		if (IsOpenOcean(pageX, pageZ))
 		{
 			outSurfaceY = m_seaLevel;
@@ -295,9 +295,9 @@ namespace mmo
 			return false;
 		}
 
-		const float pageOriginX = static_cast<float>((pageX - PageCenter) * constants::PageSize);
-		const float pageOriginZ = static_cast<float>((pageZ - PageCenter) * constants::PageSize);
-		const float spacing = static_cast<float>(constants::TileSize) / 8.0f;
+		const float pageOriginX = static_cast<float>((pageX - PageCenter) * terrain::constants::PageSize);
+		const float pageOriginZ = static_cast<float>((pageZ - PageCenter) * terrain::constants::PageSize);
+		const float spacing = static_cast<float>(terrain::constants::TileSize) / 8.0f;
 
 		// Bilinear interpolation over the page's water vertex height grid.
 		const float localX = (x - pageOriginX) / spacing;

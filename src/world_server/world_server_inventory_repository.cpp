@@ -1,8 +1,8 @@
 ﻿// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "world_server_inventory_repository.h"
-#include "world_server/realm_connector.h"
-#include "inventory.h"  // For ItemData
+#include "realm_connector.h"
+#include "game_server/inventory.h"  // For ItemData
 
 namespace mmo
 {
