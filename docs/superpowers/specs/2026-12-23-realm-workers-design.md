@@ -24,7 +24,7 @@ What 100,000 players mean, by calculation:
 
 - A realm runs on any number of *workers*. Adding one needs no change to the others.
 - Players notice nothing: one realm in the list, and whispers, groups, guilds, friends and channels work across workers.
-- A lost worker costs only its own players their connection, and nobody any progress.
+- A lost worker costs only its own players their connection. Whatever a node knows about a character is saved nevertheless.
 - A restart of the shared part throws nobody out of the world.
 - A small installation still runs one realm process, configured as today.
 - **(user)** Groups, guilds, chat and shard placement become separate services with processes of their own in the long run. This project
@@ -92,6 +92,9 @@ login server ---- hub ------------- world nodes
 
 - Every worker connects to the hub. The hub tells it the addresses of the others, and workers connect to each other.
 - Every node connects to the hub. The hub tells it the workers, and the node connects to each of them.
+- The links of the hub and of the nodes survive a short interruption: messages are numbered and confirmed, and what was not confirmed is sent
+  again after reconnecting. This holds for 30 seconds and as long as both processes live; after that the other side counts as lost.
+  Links between workers do without it.
 - Workers authenticate at the hub the way nodes authenticate at the realm today: name and password hash, registered over REST
   (`/create-worker`). A worker or node that comes from the hub's list is accepted by its peers with a secret the hub hands out per link.
   These ports must not be reachable from the internet.
@@ -148,34 +151,47 @@ room, as today.
 Ownership moves from `WorldManager` to the Directory. In addition the database protects itself, because a process that lost its connection
 may still be writing:
 
-- `characters` gets a column `session_number`. The Directory increases it whenever it grants ownership for a new login and gives the number to
-  the worker and the node.
-- Every write of character data checks the number inside its transaction. A write with an older number changes nothing and is logged as an
-  error.
-- A worker reports a character as released only after its writes are done.
+- `characters` gets the columns `session_number` and `session_node`. The Directory increases the number whenever it grants ownership for a new
+  login *and whenever another worker takes over a character*, and gives it to the worker and the node. `session_node` names the node that
+  has the character; it is cleared on release, so ownership survives a restart of the hub.
+- Every write that comes from playing checks the number inside its transaction: character row, inventory, quests, spells, auras, cooldowns,
+  skills, talents, action bar, pets. A write with an older number changes nothing and is logged as an error.
+- A worker confirms a character's save to the node once the database has it. A node keeps the last state of a character that left until then,
+  also when the character went to another node. Only then is the character released.
+- Changes to the action bar are written after a few seconds, no longer only when the character leaves.
+- Edits of a character nobody plays (deletion, GM teleport of an offline character) take a short ownership like a login.
 
 Changes between nodes keep the number: they run through one worker, in order, as today.
 
-Mail to an offline character, guild and group membership do not belong to the character's session. They are written by the service or
-worker that handles them and are not subject to the number.
+Not subject to the number, because they do not belong to the character's session: mail, guild and group membership, the character's last
+group, GM flags, channels and the order of the character list.
 
 ## When something fails
 
 **A worker is lost.** Its clients return to the login screen and are given another worker. The nodes keep its characters until they are saved:
-the hub names another worker, the node sends the final save there with the session number, removes the character and reports it. Only then
-can it log in again. Groups treat the members like any lost connection.
+the characters leave the world at once, the hub names another worker and raises the session number, and the node sends the final save there.
+Only when that is written can the character log in again. Groups treat the members like any lost connection. If the hub is away as well, the
+node keeps the states until it returns. One gap stays as it is today when the realm crashes: money or an item taken from a mail in
+the very moment the worker dies can be lost.
 
 **The hub is lost.** Workers and nodes keep running and try to reconnect every second. Players go on playing; characters are saved.
 What needs the hub is refused with a message that it is currently unavailable: whispers, channels, guild chat, changes to groups, guilds and
-friends. Logins and map changes wait up to 30 seconds and then fail like today when no node is available; the player stays where it is.
-The realm is shown as offline in the meantime.
+friends. A login waits up to 30 seconds and then fails like today when no node is available. The realm is missing from the realm list
+meanwhile, as today when it is not running.
 
-**The hub returns.** Groups, guilds and friends come from the database. Workers report their sessions, nodes their shards and characters. Until
-all registered workers and nodes known to be online have reported, but at most 30 seconds, nobody is placed. A session that was replaced
-meanwhile is kicked. Forgotten are open invitations, the order of the login queue, running countdowns of closing shards (the shards open
-again and are closed anew by the rules) and the retiring of a node, the last one as today.
+For a map change the place is reserved first, and only then does the character leave its map; today it is the other way round. Without a place
+(hub away, no room, no node) the player gets a message and stays where it is. This applies to dungeon entrances, releasing the spirit
+and GM teleports as well. If the reserved place is lost during the loading screen, the player lands in character selection, as today.
 
-**A link between two workers or from a node to a worker is lost** while both are alive: it is rebuilt; until then group updates are missing.
+**The hub returns.** Its services store what nobody else can report: groups, guilds and friends as today, and new in the database dungeon
+bindings, dungeon entrances, an announced shutdown, a changed time of day and the subsystem switches. A binding to an instance that no
+node reports is dropped. Workers report their sessions, nodes their shards and characters. Until all registered workers and all nodes have
+reported, but at most 30 seconds, nobody is placed. A character whose `session_node` has not reported yet cannot log in until it does, at
+most two minutes; then the node counts as lost. A session that was replaced meanwhile is kicked. Forgotten are open invitations, the order of
+the login queue, running countdowns of closing shards (the shards open again and are closed anew by the rules) and the retiring of a node,
+the last one as today.
+
+**A link between two workers or from a node to a worker is lost** while both are alive: it is rebuilt. Between workers the group updates of that time are missing, everything else is sent again.
 A node that cannot reach a worker for 30 seconds treats it as lost for its characters, and tells the hub, which tells the worker to
 drop these players.
 
@@ -185,6 +201,7 @@ the overall design: the hub can rebuild everything it knows, so a second one tha
 ## Operation
 
 - The REST API stays at the hub, with the same paths. `/nodes` and `/shards` are unchanged, `/workers` lists workers with players and state.
+- If no worker has room, the realm stays in the list and the connection is refused, as today when `maxCount` is reached.
 - `POST /worker/drain` gives a worker no new clients. It can be stopped when it is empty; whoever is left is saved and disconnected.
 - A scheduled shutdown counts down at the hub. At zero the workers log out their players, then the nodes stop, then the workers, then the hub.
 - An update still restarts everything together. Client, workers, hub and nodes have to run the same protocol version, which is checked on
@@ -192,17 +209,19 @@ the overall design: the hub can rebuild everything it knows, so a second one tha
 
 ## Load
 
-A new tool `realm_load` plays clients and nodes against a realm: logins, saves, group updates, whispers, channels, map changes, in the
+A new tool `realm_load` plays clients and nodes against a realm, and workers against a hub: logins, saves, group updates, whispers, channels, map changes, in the
 proportions of real play. It runs without game data and without a real world. It is the first thing to be built, because it shows what
 one process carries today.
 
-The project is complete when, in a release build on one machine per role:
+Measured is the processor time of each process in a release build on the development machine, with players connected directly to the nodes,
+because traffic through the realm would cover everything else. Targets:
 
 - a worker carries 5,000 players at no more than half a core,
 - the hub carries 100,000 simulated sessions on 20 simulated workers with 170 logins per second at no more than half a core, and
   99 % of its answers arrive within 50 ms.
 
-If the hub misses this, the heaviest service goes first in project 6. The tool also records how many logins the login server and how many saves
+The hub's target decides about the project: if it misses it, the heaviest service goes first in project 6. If a worker carries fewer players,
+more workers are needed; that is written down and is no reason to go on, as long as it is at least 2,000. The tool also records how many logins the login server and how many saves
 the database manage. These numbers decide about project 7; they are not a condition for this one.
 
 ## Structure

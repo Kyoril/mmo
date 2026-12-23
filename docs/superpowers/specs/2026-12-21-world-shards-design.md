@@ -6,8 +6,8 @@ never queue, and a merge reserves its places beforehand.
 Decisions marked **(user)** were made by the user. Everything marked **(call)** is a proposal by the
 author of this document that the user has not explicitly decided.
 
-This document has two parts: the overall architecture with its five projects, and the detailed
-design of project 1. Projects 2 to 5 get their own design document before they are built; what is
+This document has two parts: the overall architecture with its projects, and the detailed
+design of project 1. Projects 2 to 7 get their own design document before they are built; what is
 written about them here is the frame they have to fit into.
 
 # Part A: overall architecture
