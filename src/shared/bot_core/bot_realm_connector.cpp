@@ -1269,6 +1269,8 @@ namespace mmo
 		m_isChangingShard = false;
 		m_lastShardChangeMs = GetAsyncTimeMs() - m_shardChangeStart;
 		m_arrivalMaxVigor = GetSelf()->GetMaxVigor();
+		m_arrivalHealth = GetSelf()->GetHealth();
+		m_arrivalMaxHealth = GetSelf()->GetMaxHealth();
 		++m_shardChanges;
 		ILOG("Arrived in another shard after " << m_lastShardChangeMs << " ms");
 
@@ -2555,6 +2557,14 @@ namespace mmo
 				if (creation || fieldMap.IsFieldMarkedAsChanged(field))
 				{
 					unit.SetAttribute(attribute, fieldMap.GetFieldValue<int32>(field));
+				}
+
+				// Four 8-bit values per 32 bit field
+				const auto assignedField = static_cast<FieldMap<uint32>::FieldIndexType>(object_fields::AttributePointsAssigned + attribute / 4);
+				if (creation || fieldMap.IsFieldMarkedAsChanged(assignedField))
+				{
+					const uint32 packed = fieldMap.GetFieldValue<uint32>(assignedField);
+					unit.SetAssignedAttributePoints(attribute, static_cast<uint8>(packed >> ((attribute % 4) * 8)));
 				}
 			}
 			if (creation || fieldMap.IsFieldMarkedAsChanged(object_fields::AttackPower))

@@ -1,16 +1,19 @@
 -- e2e-class: 3
 -- e2e-own-character: at
--- e2e-timeout: 240
+-- e2e-timeout: 300
 --
 -- Regression: data-driven attributes. Attribute points earned by levelling are spent on an
 -- attribute by id, which raises that attribute's replicated value and lowers the unspent points.
 -- Attribute ids are game data (data/editor/data/attributes.data). Also: a point in Might raises
 -- attack power, and damage over time can crit (an acolyte, for Corrupting Touch).
+-- At the end the stage bonus of 5 points in Fortitude: +5 % maximum health, the same after a relog and gone
+-- after a reset.
 
 local MIGHT, FORTITUDE = 5, 7
 local UNDEFINED_ATTRIBUTE = 0	-- one of the free slots of the former attributes
 local TRAINING_DUMMY = 40
 local CORRUPTING_TOUCH = 24
+local TOME_OF_REBIRTH = 21		-- gives all attribute points back, 10 s cast
 local BRITTLE = 1015			-- the target is 50 percentage points more likely to be critically hit, 5 s
 
 local me = Me()
@@ -111,3 +114,74 @@ Log("Corrupting Touch: " .. GetPeriodicCrits(dummy, CORRUPTING_TOUCH) .. " criti
 Assert(GetPeriodicCrits(dummy, CORRUPTING_TOUCH) > 0, "a tick of Corrupting Touch should crit, "
 	.. PeriodicTickCount(dummy, CORRUPTING_TOUCH) .. " ticks, last cast " .. LastCastResult())
 GM.DestroyMonster(dummy)
+
+-- ---------------------------------------------------------------------------------------------
+-- The stage bonus of Fortitude
+-- ---------------------------------------------------------------------------------------------
+
+local STAGE_POINTS = 5
+local MAX_LEVEL = 10
+local ALL_POINTS = 120			-- of level 10
+
+TargetUnit("0x0")
+GM.LevelUp(MAX_LEVEL - GetLevel(me))
+Assert(WaitUntil(function() return GetLevel(me) == MAX_LEVEL end, 10000, "level 10"),
+	"the character should be level 10, is " .. GetLevel(me))
+Sleep(500)
+
+--- Assigns a point to Fortitude and returns the maximum health after it.
+local function AddFortitude()
+	local assigned = GetAssignedAttributePoints(FORTITUDE)
+	AddAttributePoint(FORTITUDE)
+	Assert(WaitUntil(function() return GetAssignedAttributePoints(FORTITUDE) == assigned + 1 end, 10000, "a point assigned"),
+		"Fortitude should have " .. (assigned + 1) .. " assigned points, has " .. GetAssignedAttributePoints(FORTITUDE))
+	Sleep(300)
+	return GetMaxHealth(me)
+end
+
+--- Heals the character, which must have no target selected for that.
+local function HealToFull()
+	TargetUnit("0x0")
+	GM.Heal()
+	Assert(WaitUntil(function() return GetHealth(me) == GetMaxHealth(me) end, 10000, "full health"),
+		"health should be full, is " .. GetHealth(me) .. " of " .. GetMaxHealth(me))
+end
+
+Assert(GetAssignedAttributePoints(FORTITUDE) == 1, "one point was assigned above, got " .. GetAssignedAttributePoints(FORTITUDE))
+AddFortitude()
+local withThree = AddFortitude()
+local withFour = AddFortitude()
+local perPoint = withFour - withThree
+Assert(perPoint > 0, "a point in Fortitude should raise maximum health, " .. withThree .. " -> " .. withFour)
+
+local withFive = AddFortitude()
+Assert(GetAssignedAttributePoints(FORTITUDE) == STAGE_POINTS, "Fortitude should be at its first stage")
+local expected = math.floor((withFour + perPoint) * 1.05 + 0.5)
+Assert(withFive > withFour + perPoint, "the fifth point should give more than the " .. perPoint .. " of a point, got " .. (withFive - withFour))
+Assert(math.abs(withFive - expected) <= 1, "the first stage should give 5 % once: " .. expected .. " expected, got " .. withFive)
+
+HealToFull()
+Assert(Relogin(), "the character should come back after a logout")
+me = Me()
+-- Checked in the moment the maximum is there: a second later regeneration could have filled up lost health.
+Assert(WaitUntil(function() return GetMaxHealth(me) == withFive end, 5000, "the maximum health after a relog"),
+	"the maximum health should be the same after a relog: " .. withFive .. ", got " .. GetMaxHealth(me))
+Assert(GetHealth(me) == withFive, "health was full and should still be: " .. withFive .. ", got " .. GetHealth(me))
+Assert(GetAssignedAttributePoints(FORTITUDE) == STAGE_POINTS, "the assigned points should survive a relog, got " .. GetAssignedAttributePoints(FORTITUDE))
+Sleep(1000)
+Assert(GetMaxHealth(me) == withFive, "the maximum health should stay at " .. withFive .. ", got " .. GetMaxHealth(me))
+
+-- The reset takes the points and their bonus
+GM.LearnSpell(TOME_OF_REBIRTH)
+Assert(WaitUntil(function() return HasSpell(TOME_OF_REBIRTH) end, 10000, "the reset spell"), "the character should know the reset spell")
+GM.ResetCooldowns()
+CastSpell(TOME_OF_REBIRTH, me)
+Assert(WaitUntil(function() return GetAssignedAttributePoints(FORTITUDE) == 0 end, 20000, "the reset"),
+	"the reset should take the points, Fortitude has " .. GetAssignedAttributePoints(FORTITUDE) .. ", cast " .. LastCastResult())
+Sleep(500)
+Assert(GetAssignedAttributePoints(MIGHT) == 0, "the reset should take all points, Might has " .. GetAssignedAttributePoints(MIGHT))
+Assert(GetAvailableAttributePoints() == ALL_POINTS, "all " .. ALL_POINTS .. " points should be back, got " .. GetAvailableAttributePoints())
+local withoutPoints = withFour - 4 * perPoint
+Assert(GetMaxHealth(me) == withoutPoints, "the bonus should be gone: " .. withoutPoints .. " expected, got " .. GetMaxHealth(me))
+
+Log("Fortitude stage verified: maximum health " .. withoutPoints .. " without points, " .. withFour .. " with 4, " .. withFive .. " with 5")
