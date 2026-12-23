@@ -84,6 +84,7 @@ namespace mmo
 			case game::realm_client_packet::EnterWorldFailed: return OnEnterWorldFailed(packet);
 			case game::realm_client_packet::TransferPending: return OnTransferPending();
 			case game::realm_client_packet::NewWorld: return OnNewWorld();
+			case game::realm_client_packet::SubsystemStatus: return OnSubsystemStatus();
 			case game::realm_client_packet::ChatMessage: return OnChatMessage(packet);
 			case game::realm_client_packet::ChannelList: return OnChannelList(packet);
 			case game::realm_client_packet::GroupInvite: return OnGroupInvite();
@@ -250,8 +251,15 @@ namespace mmo
 		PacketParseResult OnNewWorld()
 		{
 			m_client->m_state = State::ChangingMap;
+			m_awaitsArrival = true;
 			SendEmpty(game::client_realm_packet::MoveWorldPortAck);
 			return PacketParseResult::Pass;
+		}
+
+		/// The first the realm sends once the node of the new map has the character.
+		PacketParseResult OnSubsystemStatus()
+		{
+			return std::exchange(m_awaitsArrival, false) ? OnWorldVerified() : PacketParseResult::Pass;
 		}
 
 		PacketParseResult OnChatMessage(game::IncomingPacket& packet)
@@ -315,6 +323,9 @@ namespace mmo
 	private:
 		LoadClient* m_client;
 		String m_kickReason;
+
+		/// The realm is told that the client has loaded the new map, but the character is not there yet.
+		bool m_awaitsArrival = false;
 	};
 
 	LoadClient::LoadClient(asio::io_service& ioService, const uint32 index, const BigNumber& sessionKey)

@@ -4,7 +4,7 @@
 # with accounts and characters, and lets realm_load play the world nodes and the clients. See README.md.
 #
 # Usage:
-#   powershell -File tools/realm_load/run.ps1 -Clients 1000 [-Nodes 4] [-Seconds 60] [-BufferedLog] [-ToolArguments ...]
+#   powershell -File tools/realm_load/run.ps1 -Clients 1000 [-Nodes 4] [-Seconds 60] [-BufferedLog] [-ToolArguments "..."]
 #
 # Exit code: 0 if the run counts, 2 if realm or tool did not keep up, 1 for everything else.
 
@@ -24,8 +24,8 @@ param(
 	[switch]$KeepStack,
 	# Another realm server than the one just built, to compare two builds.
 	[string]$RealmExe = "",
-	# Passed on to realm_load, for example --whisper-seconds 10.
-	[string[]]$ToolArguments = @()
+	# Passed on to realm_load, for example "--whisper-seconds 10 --map-change-seconds 60".
+	[string]$ToolArguments = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -278,7 +278,7 @@ folders =
 	$report = Join-Path $runtime "$Name.json"
 	Remove-Item $report -ErrorAction SilentlyContinue
 	$toolLog = Join-Path $runtime "$Name.log"
-	$tool = Invoke-Tool ($common + @("--clients", $Clients, "--nodes", $Nodes, "--seconds", $Seconds, "--logins-per-second", $LoginsPerSecond, "--report", "`"$report`"") + $ToolArguments) $toolLog
+	$tool = Invoke-Tool ($common + @("--clients", $Clients, "--nodes", $Nodes, "--seconds", $Seconds, "--logins-per-second", $LoginsPerSecond, "--report", "`"$report`"") + @($ToolArguments | Where-Object { $_ })) $toolLog
 	$before = $null
 	$after = $null
 	while (-not $tool.HasExited)

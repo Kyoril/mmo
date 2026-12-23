@@ -23,7 +23,7 @@ powershell -File tools/realm_load/run.ps1 -Clients 1000
 | `-BufferedLog` | off | Buffers the servers' log files. They write line by line in production, and that has a price |
 | `-RealmExe` | the built one | Another realm server, to compare two builds |
 | `-KeepStack` | off | Leaves the servers running, for a profiler |
-| `-ToolArguments` | | Passed on to `realm_load`; its options are in `src/realm_load/load_options.h` |
+| `-ToolArguments` | | Text passed on to `realm_load`, for example `"--whisper-seconds 10"`; its options are in `src/realm_load/load_options.h` |
 
 ## Results
 
