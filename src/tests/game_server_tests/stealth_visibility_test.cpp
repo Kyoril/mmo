@@ -7,6 +7,7 @@
 #include "asio/io_service.hpp"
 
 #include "catch.hpp"
+#include "persistent_pet_fixture.h"
 
 #include <memory>
 
@@ -211,4 +212,23 @@ TEST_CASE("Invisibility (Off) still hides from everyone except GMs", "[stealth]"
 
 	observer->SetIsGameMaster(true);
 	CHECK(invisible->CanBeSeenBy(*observer));
+}
+
+// The victim is the only one on the threat list, so dropping it ends the fight in the middle of the
+// creature choosing its next action. That once freed the combat state under its own feet.
+TEST_CASE_METHOD(pet_tests::PersistentPetFixture, "A creature leaves combat when its only victim goes into stealth", "[stealth][creature_ai]")
+{
+	const auto player = SpawnPlayer(4);
+	const auto creature = SpawnCreature(*rockUnit, Vector3(5.0f, 0.0f, 0.0f));
+	creature->Damage(1, spell_school::Normal, player.get(), damage_type::MagicalAbility);
+	REQUIRE(RunUntil([&] { return creature->IsInCombat() && creature->GetVictim() == player.get(); }));
+
+	// Out of its detection range, but not so far that it would give up the chase anyway
+	player->SetVisibility(unit_visibility::GroupStealth);
+	player->Relocate(Vector3(-10.0f, 0.0f, 0.0f), Radian(0.0f));
+	REQUIRE_FALSE(player->CanBeSeenBy(*creature));
+
+	CHECK(RunUntil([&] { return !creature->IsInCombat(); }));
+	CHECK(creature->GetVictim() == nullptr);
+	CHECK(creature->IsAlive());
 }
