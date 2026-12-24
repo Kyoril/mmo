@@ -2133,7 +2133,7 @@ namespace mmo
 			const auto connection = m_playerManager.GetPlayerByCharacterGuid(player->GetGuid());
 			if (connection)
 			{
-				connection->LocalChatMessage(ChatType::System, GetLocalizedString(message, action.texts_loc(), connection->GetLocale()));
+				connection->SendSystemMessage(GetLocalizedString(message, action.texts_loc(), connection->GetLocale()));
 			}
 		}
 	}

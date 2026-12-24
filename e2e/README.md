@@ -177,6 +177,7 @@ its use credit and runs its `OnInteraction` triggers), `UseObject(g)` (uses a wo
 mailboxes, and every object while in godmode), `CancelCast()`, `StartAttack(g)`, `StopAttack()`,
 `MoveTo(x, y, z [, timeoutMs]) -> bool` (nav-mesh pathing),
 `SendChat(msg [, channel [, target]])` (channel `"say"` (default), `"party"`, `"yell"`, `"emote"`, `"guild"`, `"general"` or `"whisper"`, which needs the target name), `GetWhisperCount()` and `GetLastWhisper()` for whispers received,
+`GetLastSystemMessage()` for the last line without a speaker (e.g. from a trigger's BroadcastMessage action, `""` if none came yet),
 `GetPartyChatCount()` and `GetLastPartyChat()` for party chat received (the own messages too),
 `GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GetSayCount(g)` and `GetLastSay(g)`
 for what a creature said within earshot (its say lines, e.g. from a trigger's Say action), `GuildInvite(name)`,
