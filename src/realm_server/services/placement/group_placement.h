@@ -56,9 +56,6 @@ namespace mmo
 		/// Forgets the dungeons that are closed.
 		void RemoveBindings(const std::function<bool(const InstanceId& instance)>& isClosed);
 
-		/// Forgets a dungeon that does not exist any more.
-		void RemoveInstance(const InstanceId& instance);
-
 	private:
 		void OnGroupChanged(const GroupChanged& event);
 

@@ -11,13 +11,9 @@ that talk through messages, so that nothing has to be rewritten then.
 | Friends | the friend lists of who is online, and who hears when somebody comes or goes | `src/realm_server/services/friends` |
 | Guilds | guilds: members, ranks, invitations, guild chat, events | `src/realm_server/services/guilds` |
 | Groups | groups: members, leader, loot rules, invitations | `src/realm_server/services/groups` |
+| Placement | which world node, shard and dungeon instance every character is in, the login queue, the dungeons that groups and characters have open, shards that close | `src/realm_server/services/placement` |
 
-Placement is not a service yet, but two parts of it (`src/realm_server/services/placement`) already live on events: `SocialRelations`
-hears who is a friend or guild mate of whom, for the choice of a shard, and `GroupPlacement` which characters are to meet in one shard. It
-also holds the dungeons a group has open.
-
-Still direct, until placement is a service: sessions call `ShardService` and `GroupPlacement`, a member who enters a dungeon first looks up
-where its leader is (`Player::ResolveDungeonInstanceId`), and resetting dungeons looks at all players (`Player::OnResetInstances`).
+Still direct: the REST API and `ClusterReport` read `ShardService`, and the timer in `program.cpp` tells it about a realm that shuts down.
 
 ## Rules
 
@@ -111,6 +107,39 @@ until the session ends. A member who is missing in the next roster was removed; 
   the saves of characters. If the database holds a character in two groups, the next start keeps it in the one it
   leads, else in the first one, and removes it from the other. A group with fewer than two members left is deleted.
 - The world node of a character learns its group with the character, when a member joins or leaves, and again after every arrival.
+
+## Placement
+
+`PlacementService` decides where characters play, by the rules in [world-shards.md](world-shards.md). It gives orders about shards to the
+world nodes (`IShardNodeLink`) and orders about characters to their workers, which have the link to the node of each character.
+
+- **Entering a map** is one request, `PlaceCharacter`, for a login as for a map change. The answer names the node and the instance, says that the
+  character waits in the login queue, or that no node hosts the map. If there is no answer after 30 seconds, a login fails and a map change ends
+  in the character selection.
+- **Afterwards** the worker sends `CharacterArrived` when the node has the character in the world, `PlacementFailed` when the node refused it, and
+  `LeavePlacement` once at the end of the stay.
+- **Sessions:** every `PlaceCharacter` has a new number (`Player::GetPlacementSession`), which all messages about the stay carry. It is not the
+  number of the claim: a character in the login queue is not claimed. Placement ignores messages with another number than the last one, or from
+  another worker, and the worker does the same in the other direction. So a login that takes over needs no goodbye of the old one.
+- **Login queue:** `QueueMoved` tells the position, 0 when a place is held. The client then enters again and gets it. `LeaveQueue` gives it up.
+- **Groups and friends:** placement hears of both itself (`GroupPlacement`, `SocialRelations`). Sessions do not send them along.
+- **Dungeons:** `DungeonPlaces` knows which instance a group or a character has open, where a character came from, and who only visits. An open
+  dungeon stays known after a logout or a lost connection, as long as the instance runs. A reset counts who is on the way into a dungeon as inside.
+
+### Going to another shard
+
+1. Placement sends `MoveCharacter` with the target, its node, how urgent it is, and a number that is new for every attempt.
+2. The worker decides between seamless and loading screen, because it knows both nodes and the switch of the subsystem, and asks the node of the
+   character.
+3. Seamless: as soon as the old node gave the character away, the worker gives it to the new one and sends `TakeReservedPlace`. It does not wait
+   for an answer, because the character is on no node meanwhile. If the shard is gone, its node refuses, and the character enters the map again.
+   With a loading screen, it is a map change like any other.
+4. If it does not work, `MoveEnded` says whether there was no time or an error. Placement tries again at once, later, or not at all.
+
+`CancelMove` takes the order back. Both it and `MoveEnded` name the attempt, so late news of an older one do no harm.
+
+`PlacementModule` is the side of the worker: it hands orders to the sessions and has the commands of game masters, the reset of dungeons and
+"switch now". It adds the names of the nodes, which placement does not know.
 
 ## Rooms of a channel
 

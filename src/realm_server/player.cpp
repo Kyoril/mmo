@@ -1,7 +1,6 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "player.h"
-#include "services/placement/shard_directory.h"
 #include "binary_io/vector_sink.h"
 #include "game_protocol/client_opcodes.h"
 #include "game_protocol/node_ticket.h"
@@ -11,13 +10,11 @@
 #include "character_start.h"
 #include "player_manager.h"
 #include "world_manager.h"
-#include "services/placement/shard_service.h"
 #include "world.h"
 #include "login_connector.h"
 #include "database.h"
 #include "version.h"
 #include "shutdown_manager.h"
-#include "services/placement/instance_reset.h"
 
 #include "base/chat_text.h"
 #include "base/crash_context.h"
@@ -33,7 +30,7 @@
 #include <cctype>
 
 #include "modules/realm_module.h"
-#include "services/placement/group_placement.h"
+#include "services/placement/dungeon_entrances.h"
 #include "sessions/group_sessions.h"
 #include "services/channels/channel_messages.h"
 #include "sessions/follow_links.h"
@@ -43,7 +40,6 @@
 #include "game/gm_level.h"
 #include "game/gm_flags.h"
 #include "game/shutdown_countdown.h"
-#include "game/shard_list.h"
 #include "game/world_closing_notice.h"
 #include "base/utilities.h"
 #include "game/chat_type.h"
@@ -68,12 +64,10 @@ namespace mmo
 		const proto::Project &project,
 		RealmModules &modules,
 		TimeOfDayManager &timeOfDayManager,
-		ShardService &shardService,
 		MessageBus &messageBus,
 		const GroupSessions &groupSessions,
-		const FollowLinks &followLinks,
-		GroupPlacement &groupPlacement)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_timeOfDayManager(timeOfDayManager), m_shardService(shardService), m_messageBus(messageBus), m_groupSessions(groupSessions), m_followLinks(followLinks), m_groupPlacement(groupPlacement)
+		const FollowLinks &followLinks)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_timeOfDayManager(timeOfDayManager), m_messageBus(messageBus), m_groupSessions(groupSessions), m_followLinks(followLinks)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -135,11 +129,7 @@ namespace mmo
 		}
 
 		LeaveLoginQueue();
-		if (m_characterData)
-		{
-			m_shardService.CancelQueue(m_characterData->characterId);
-			m_shardService.OnLeft(m_characterData->characterId, m_isInGame);
-		}
+		LeavePlacement(m_isInGame);
 
 		m_connection->resetListener();
 		m_connection->close();
@@ -428,7 +418,7 @@ namespace mmo
 		ILOG("Client wants to enter the world with character 0x" << std::hex << guid << "...");
 
 		// The waiting character keeps its position and uses the place held for it.
-		if (guid != m_queuedCharacterGuid)
+		if (guid != m_queued.character)
 		{
 			LeaveLoginQueue();
 		}
@@ -1362,14 +1352,12 @@ namespace mmo
 		ASSERT(!m_newWorldAckHandler.IsEmpty());
 		m_newWorldAckHandler.Clear();
 
-		if (!IsDungeonMap(m_transferMap))
+		std::optional<MapPlace> dungeonEntrance;
+		if (IsDungeonMap(m_transferMap) && !IsDungeonMap(m_characterData->mapId))
 		{
-			m_manager.GetDungeonEntrances().Remove(m_characterData->characterId);
-		}
-		else if (!IsDungeonMap(m_characterData->mapId))
-		{
-			m_manager.GetDungeonEntrances().Set(m_characterData->characterId, StepOutOfTriggers(m_project.areaTriggers,
-				{ m_characterData->mapId, m_characterData->position, m_characterData->facing.GetValueRadians() }));
+			const DungeonEntrance entrance = StepOutOfTriggers(m_project.areaTriggers,
+				{ m_characterData->mapId, m_characterData->position, m_characterData->facing.GetValueRadians() });
+			dungeonEntrance = MapPlace{ entrance.mapId, entrance.position.x, entrance.position.y, entrance.position.z, entrance.facing };
 		}
 
 		m_characterData->mapId = m_transferMap;
@@ -1384,133 +1372,9 @@ namespace mmo
 		}
 
 		m_wasJoinRefused = false;
-		EnterMap(false, overrideInstance);
+		EnterMap(false, overrideInstance, dungeonEntrance);
 
 		return PacketParseResult::Pass;
-	}
-
-	String Player::GetMapName(const MapId mapId) const
-	{
-		const proto::MapEntry* mapEntry = m_project.maps.getById(mapId);
-		return mapEntry ? mapEntry->name() : String();
-	}
-
-	PacketParseResult Player::OnResetInstances(game::IncomingPacket& packet)
-	{
-		if (!m_characterData)
-		{
-			ELOG("Player tried to reset instances without having character data");
-			return PacketParseResult::Disconnect;
-		}
-
-		const GroupRoster* const group = m_groupSessions.GetRoster(m_characterData->characterId);
-		const bool isGroupLeader = !group || group->leader == m_characterData->characterId;
-
-		// A character standing on a non-global map is inside the very instance it would release.
-		bool requesterInsideInstance = false;
-		if (!m_instanceId.is_nil())
-		{
-			const proto::MapEntry* currentMap = m_project.maps.getById(m_characterData->mapId);
-			requesterInsideInstance = currentMap && currentMap->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL;
-		}
-
-		// A group shares one set of bindings; a character outside of a group has its own.
-		const std::map<MapId, InstanceId> bindings = group ? m_groupPlacement.GetBindings(m_characterData->characterId) : m_dungeonBindings.GetAll();
-
-		const InstanceResetPlan plan = PlanInstanceReset(bindings, requesterInsideInstance, isGroupLeader,
-			[this](const InstanceId instanceId)
-			{
-				std::vector<uint64> occupants;
-				m_manager.ForEachPlayer([&instanceId, &occupants](Player& player)
-					{
-						if (player.HasCharacterGuid() && player.GetWorldInstanceId() == instanceId)
-						{
-							occupants.push_back(player.GetCharacterGuid());
-						}
-					});
-
-				return occupants;
-			});
-
-		switch (plan.rejection)
-		{
-		case instance_reset_rejection::NotGroupLeader:
-			SendInstanceResetResult(game::instance_reset_result::NotGroupLeader, String());
-			return PacketParseResult::Pass;
-		case instance_reset_rejection::InsideInstance:
-			SendInstanceResetResult(game::instance_reset_result::PlayersInside, GetMapName(m_characterData->mapId));
-			return PacketParseResult::Pass;
-		case instance_reset_rejection::NothingBound:
-			SendInstanceResetResult(game::instance_reset_result::NothingToReset, String());
-			return PacketParseResult::Pass;
-		default:
-			break;
-		}
-
-		for (const auto& entry : plan.blocked)
-		{
-			const String mapName = GetMapName(entry.mapId);
-
-			// The leader is told why nothing happened, everyone still inside is told to leave.
-			SendInstanceResetResult(game::instance_reset_result::PlayersInside, mapName);
-
-			for (const uint64 occupantGuid : entry.occupants)
-			{
-				if (Player* occupant = m_manager.GetPlayerByCharacterGuid(occupantGuid))
-				{
-					occupant->SendInstanceResetResult(game::instance_reset_result::BlockedByYou, mapName);
-				}
-			}
-		}
-
-		for (const auto& entry : plan.reset)
-		{
-			const String mapName = GetMapName(entry.mapId);
-
-			// Everyone bound to the instance has to learn about it before the bindings go away.
-			m_manager.ForEachPlayer([&entry, &mapName](Player& player)
-				{
-					if (player.HasCharacterGuid() && player.IsBoundToInstance(entry.instanceId))
-					{
-						player.SendInstanceResetResult(game::instance_reset_result::Success, mapName);
-					}
-				});
-
-			// Ask the hosting node to drop the instance. It is empty, so this only frees it
-			// earlier than the node's own idle timeout would; the binding is what actually makes
-			// the next entry create a fresh instance.
-			if (const std::shared_ptr<World> world = m_worldManager.GetWorldByInstanceId(entry.instanceId))
-			{
-				world->RequestInstanceReset(entry.instanceId);
-			}
-
-			m_manager.OnInstanceDestroyed(entry.instanceId);
-
-			ILOG("Character " << m_characterData->name << " reset instance " << entry.instanceId << " of map " << entry.mapId);
-		}
-
-		return PacketParseResult::Pass;
-	}
-
-	bool Player::IsBoundToInstance(const InstanceId& instanceId) const
-	{
-		for (const auto& [mapId, boundInstance] : m_groupPlacement.GetBindings(GetCharacterGuid()))
-		{
-			if (boundInstance == instanceId)
-			{
-				return true;
-			}
-		}
-
-		for (const auto& [mapId, boundInstance] : m_dungeonBindings.GetAll())
-		{
-			if (boundInstance == instanceId)
-			{
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	void Player::SendInstanceResetResult(const uint8 result, const String& mapName)
@@ -1827,7 +1691,7 @@ namespace mmo
 
 	bool Player::InitializeTransfer(uint32 map, const Vector3 &location, const float o, bool shouldLeaveNode, const bool landsSafely)
 	{
-		const std::shared_ptr<World> world = m_worldManager.GetWorldByInstanceId(m_instanceId);
+		const std::shared_ptr<World> world = m_world.lock();
 		if (shouldLeaveNode && !world)
 		{
 			return false;
@@ -1937,68 +1801,6 @@ namespace mmo
 		m_characterData->isGameMaster = (m_gmLevel > 0);
 
 		m_manager.OnLevelChanged(*this);
-	}
-
-	InstanceId Player::ResolveDungeonInstanceId(const MapId mapId) const
-	{
-		const proto::MapEntry* mapEntry = m_project.maps.getById(mapId);
-		if (!mapEntry)
-		{
-			return {};
-		}
-
-		// Global maps don't need special instance resolution
-		if (mapEntry->instancetype() == proto::MapEntry_MapInstanceType_GLOBAL)
-		{
-			return {};
-		}
-
-		// For dungeon/raid maps, check group binding first, then personal binding
-		if (const GroupRoster* const group = m_groupSessions.GetRoster(GetCharacterGuid()))
-		{
-			const InstanceId groupInstance = m_groupPlacement.FindBinding(GetCharacterGuid(), mapId);
-			if (!groupInstance.is_nil())
-			{
-				return groupInstance;
-			}
-
-			// No group binding yet - check if the leader is currently inside that
-			// dungeon.  If so, adopt the leader's instance as the group binding so
-			// that other members entering the dungeon join the same instance. A leader
-			// who is only visiting (GM port into someone else's run) never binds the group.
-			const uint64 leaderGuid = group->leader;
-			if (leaderGuid != GetCharacterGuid())
-			{
-				Player* leader = m_manager.GetPlayerByCharacterGuid(leaderGuid);
-				if (leader && leader->HasCharacterGuid() && !leader->IsVisitingInstance())
-				{
-					const auto& leaderData = leader->GetCharacterData();
-					if (leaderData.mapId == mapId && !leaderData.instanceId.is_nil())
-					{
-						m_groupPlacement.Bind(GetCharacterGuid(), mapId, leaderData.instanceId);
-						return leaderData.instanceId;
-					}
-				}
-			}
-		}
-
-		// Check personal dungeon binding
-		return m_dungeonBindings.Find(mapId);
-	}
-
-	void Player::SetDungeonBinding(const MapId mapId, const InstanceId instanceId)
-	{
-		m_dungeonBindings.Set(mapId, instanceId);
-	}
-
-	void Player::ClearDungeonBinding(const MapId mapId)
-	{
-		m_dungeonBindings.Remove(mapId);
-	}
-
-	void Player::ClearDungeonBindingByInstanceId(const InstanceId instanceId)
-	{
-		m_dungeonBindings.RemoveByInstanceId(instanceId);
 	}
 
 	void Player::SendAuthChallenge()
@@ -2166,16 +1968,7 @@ namespace mmo
 			RegisterPacketHandler(game::client_realm_packet::QuestQuery, *this, &Player::OnDbQuery);
 			RegisterPacketHandler(game::client_realm_packet::ObjectQuery, *this, &Player::OnDbQuery);
 			RegisterPacketHandler(game::client_realm_packet::SetActionBarButton, *this, &Player::OnSetActionBarButton);
-			RegisterPacketHandler(game::client_realm_packet::ResetInstances, *this, &Player::OnResetInstances);
 			RegisterPacketHandler(game::client_realm_packet::GmShutdown, *this, &Player::OnGmShutdown);
-			RegisterPacketHandler(game::client_realm_packet::GmShardList, *this, &Player::OnGmShardList);
-			RegisterPacketHandler(game::client_realm_packet::GmShardGoto, *this, &Player::OnGmShardGoto);
-			RegisterPacketHandler(game::client_realm_packet::GmShardClose, *this, &Player::OnGmShardClose);
-			RegisterPacketHandler(game::client_realm_packet::GmShardDrain, *this, &Player::OnGmShardDrain);
-			RegisterPacketHandler(game::client_realm_packet::GmNodeList, *this, &Player::OnGmNodeList);
-			RegisterPacketHandler(game::client_realm_packet::GmNodeRetire, *this, &Player::OnGmNodeRetire);
-			RegisterPacketHandler(game::client_realm_packet::GmNodeRetireCancel, *this, &Player::OnGmNodeRetireCancel);
-			RegisterPacketHandler(game::client_realm_packet::SwitchWorldNow, *this, &Player::OnSwitchWorldNow);
 
 #if MMO_WITH_DEV_COMMANDS
 			RegisterPacketHandler(game::client_realm_packet::CheatSetSubsystem, *this, &Player::OnCheatSetSubsystem);
@@ -2243,33 +2036,11 @@ namespace mmo
 		});
 	}
 
-	void Player::StoreDungeonBinding(const InstanceId& instanceId)
-	{
-		// A GM who followed a player in is a visitor: never bind them or their group to that instance.
-		const MapId mapId = m_characterData->mapId;
-		if (!IsDungeonMap(mapId) || instanceId.is_nil() || m_joinedByInstanceOverride)
-		{
-			return;
-		}
-
-		if (m_groupPlacement.Bind(m_characterData->characterId, mapId, instanceId))
-		{
-			DLOG("Stored dungeon instance binding for group " << m_groupPlacement.GetGroup(m_characterData->characterId) << " on map " << mapId);
-		}
-		else
-		{
-			// Assign to this player personally
-			SetDungeonBinding(mapId, instanceId);
-			DLOG("Stored personal dungeon instance binding on map " << mapId);
-		}
-	}
-
 	void Player::OnWorldJoined(const std::shared_ptr<World> &world, const InstanceId instanceId)
 	{
 		DLOG("World join succeeded on instance id " << instanceId);
 
 		m_isInGame = true;
-		m_shardService.OnEntered(m_characterData->characterId);
 		m_world = world;
 		m_instanceId = instanceId;
 		NotifyWorldNodeChanged(world.get());
@@ -2278,9 +2049,7 @@ namespace mmo
 
 		ASSERT(m_characterData);
 		m_characterData->instanceId = instanceId;
-		m_manager.GetDungeonEntrances().SetInstance(m_characterData->characterId, m_joinedByInstanceOverride ? InstanceId{} : instanceId);
 
-		StoreDungeonBinding(instanceId);
 		if (!m_entry.IsDirect())
 		{
 			SendLoginVerifyWorld();
@@ -2308,14 +2077,13 @@ namespace mmo
 
 		SendWorldNotice();
 		m_isClosingShown = false;
-		SendClosingState();
 
 		m_manager.OnReachedWorld(*this);
 
 		// Modules set up their per-character state (friend list, friend and guild online notification)
 		m_modules.OnEnteredWorld(*this);
 
-		m_groupPlacement.OnArrived(m_characterData->characterId);
+		SendToPlacement(CharacterArrived{ m_placement.character, m_placement.session });
 
 		// Action bars are stored per known class; load the bar for the character's active class.
 		m_actionButtonClassId = m_characterData->classId;
@@ -2337,7 +2105,6 @@ namespace mmo
 	void Player::OnWorldChanged(const std::shared_ptr<World> &world, const InstanceId instanceId)
 	{
 		DLOG("World change succeeded on instance id " << instanceId);
-		m_shardService.OnEntered(m_characterData->characterId);
 
 		m_world = world;
 		m_instanceId = instanceId;
@@ -2352,28 +2119,22 @@ namespace mmo
 
 		ASSERT(m_characterData);
 		m_characterData->instanceId = instanceId;
-		m_manager.GetDungeonEntrances().SetInstance(m_characterData->characterId, m_joinedByInstanceOverride ? InstanceId{} : instanceId);
 
 		// The character spawned with its group id only; the group's loot rules (loot master included)
 		// are not part of the character data, so the new instance must be told them as on login.
 		m_modules.OnWorldChanged(*this, *world);
-		m_groupPlacement.OnArrived(m_characterData->characterId);
-
-		StoreDungeonBinding(instanceId);
 
 		SendWorldNotice();
-		SendClosingState();
+
+		// If the new shard closes as well, placement says so right after this.
+		SendWorldClosing(game::world_closing_notice::Ended, 0, {});
+		SendToPlacement(CharacterArrived{ m_placement.character, m_placement.session });
 	}
 
 	void Player::OnWorldJoinFailed(const game::player_login_response::Type response)
 	{
 		ELOG("World join failed");
 		LeaveLoginQueue();
-		if (m_characterData)
-		{
-			m_shardService.CancelQueue(m_characterData->characterId);
-			m_shardService.OnJoinFailed(m_characterData->characterId);
-		}
 		AbandonCharacter();
 
 		// The client returns to the character list, so it must be able to try again.
@@ -2469,8 +2230,8 @@ namespace mmo
 		if (m_characterData)
 		{
 			m_modules.OnLeftWorld(*this);
-			m_shardService.OnLeft(m_characterData->characterId, false);
 		}
+		LeavePlacement(false);
 		m_isInGame = false;
 		SetCharacterData(std::nullopt);
 		ReleaseCharacter();
@@ -2496,6 +2257,7 @@ namespace mmo
 
 	void Player::AbandonCharacter()
 	{
+		LeavePlacement(false);
 		if (m_characterData)
 		{
 			m_modules.OnLoadingAborted(*this, m_characterData->characterId);
@@ -2521,12 +2283,6 @@ namespace mmo
 		SetCharacterData(characterData);
 		m_characterData->isGameMaster = (m_gmLevel > 0);
 		m_characterData->gmFlags = SanitizeGmFlags(m_characterData->gmFlags, m_gmLevel);
-
-		// This session may have hosted another character before (logging out returns the client to
-		// character selection without dropping the session). Dungeon bindings belong to a single
-		// character, so hand them over to the character entering the world now - otherwise it would
-		// be sent into the dungeon instance the previous character left behind.
-		m_dungeonBindings.SetOwner(m_characterData->characterId);
 
 		// Server-side guard: reject enter-world if the character's race or class is disabled
 		const auto* raceEntry = m_project.races.getById(m_characterData->raceId);
@@ -2594,147 +2350,77 @@ namespace mmo
 		return map && map->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL;
 	}
 
-	void Player::EnterMap(const bool login, const std::optional<InstanceId>& overrideInstance)
+	void Player::EnterMap(const bool login, const std::optional<InstanceId>& overrideInstance, const std::optional<MapPlace>& dungeonEntrance)
 	{
 		ASSERT(m_characterData);
 
-		const uint64 characterGuid = m_characterData->characterId;
-		const MapId mapId = m_characterData->mapId;
+		// Placement forgets everything it knew of the character's older sessions, its position in the queue excepted.
+		StopWaiting();
+		m_move.reset();
 		m_joinedByInstanceOverride = false;
+		m_placement = { m_characterData->characterId, m_manager.GenerateId() };
 
-		if (IsDungeonMap(mapId))
-		{
-			InstanceId instanceId = overrideInstance ? *overrideInstance : ResolveDungeonInstanceId(mapId);
-			m_joinedByInstanceOverride = overrideInstance.has_value();
-			if (login && instanceId.is_nil())
-			{
-				// A new session knows nothing about the dungeon, but the instance may still run.
-				const std::optional<DungeonEntrance> entrance = m_manager.GetDungeonEntrances().Find(characterGuid);
-				if (entrance && !entrance->instance.is_nil() && m_worldManager.GetWorldByInstanceId(entrance->instance))
-				{
-					instanceId = entrance->instance;
-				}
-			}
-			DLOG("Resolved dungeon instance id for map " << mapId << ": " << instanceId);
-
-			std::optional<NodeId> existingNode;
-			if (const auto world = m_worldManager.GetWorldByInstanceId(instanceId))
-			{
-				existingNode = world->GetNodeId();
-			}
-
-			// The dungeon the character was in is gone. It would stand somewhere in the middle of a new one,
-			// which its group may have opened already.
-			if (login && !overrideInstance)
-			{
-				if (const std::optional<DungeonEntrance> entrance =
-					m_manager.GetDungeonEntrances().FindIfInstanceIsGone(characterGuid, instanceId, existingNode.has_value()))
-				{
-					ILOG("Character " << log_hex_digit(characterGuid) << " logs in outside of the dungeon map " << mapId << ", its instance is gone");
-					m_manager.GetDungeonEntrances().Remove(characterGuid);
-					m_characterData->mapId = entrance->mapId;
-					m_characterData->position = entrance->position;
-					m_characterData->facing = Radian(entrance->facing);
-					EnterMap(true, std::nullopt);
-					return;
-				}
-			}
-
-			if (instanceId.is_nil())
-			{
-				instanceId = GenerateInstanceId();
-			}
-
-			const std::optional<NodeId> node = m_shardService.PlaceInDungeon(characterGuid, mapId, instanceId, existingNode);
-			if (!node)
-			{
-				WLOG("No world node hosts the dungeon map " << mapId);
-				OnEnterMapFailed(login);
-				return;
-			}
-
-			// The node creates an instance it does not know. Binding the group right away makes members
-			// that enter in the same moment meet in there.
-			if (const auto world = m_worldManager.GetWorldById(*node))
-			{
-				world->ExpectInstance(instanceId);
-			}
-			StoreDungeonBinding(instanceId);
-
-			JoinWorldNode(Placement{ *node, instanceId }, login);
-			return;
-		}
-
-		if (overrideInstance && m_shardService.PlaceInto(characterGuid, *overrideInstance, m_locale))
-		{
-			m_joinedByInstanceOverride = true;
-			JoinWorldNode(Placement{ m_shardService.GetDirectory().Find(*overrideInstance)->node, *overrideInstance }, login);
-			return;
-		}
-
-		PlacementRequest request;
-		request.characterGuid = characterGuid;
-		request.mapId = mapId;
-		request.locale = m_locale;
+		PlaceCharacter request;
+		request.character = m_placement.character;
+		request.session = m_placement.session;
+		request.map = m_characterData->mapId;
+		request.locale = static_cast<uint8>(m_locale);
+		request.isLogin = login;
 		request.isGameMaster = m_gmLevel > 0;
-		if (const GroupRoster* const group = m_groupSessions.GetRoster(characterGuid))
-		{
-			request.groupLeader = group->leader;
-			for (const GroupMember& member : group->members)
-			{
-				request.groupMembers.push_back(member.character);
-			}
-		}
+		request.wanted = overrideInstance.value_or(InstanceId());
+		request.hasEntrance = dungeonEntrance.has_value();
+		request.entrance = dungeonEntrance.value_or(MapPlace());
 
 		// The answer comes later if the shard has to be created first. By then the session may be
 		// gone, or play another character.
-		const auto getSession = [weakThis = weak_from_this(), characterGuid]() -> std::shared_ptr<Player>
-		{
-			const auto strongThis = weakThis.lock();
-			return strongThis && !strongThis->m_destroyed && strongThis->GetCharacterGuid() == characterGuid ? strongThis : nullptr;
-		};
-
-		if (!login)
-		{
-			m_shardService.PlaceInGame(request, [getSession](const std::optional<Placement>& placement)
+		m_messageBus.Request<PlaceCharacter>(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Placement), request,
+			[weakThis = weak_from_this(), session = request.session, login](const std::optional<CharacterPlaced>& placed)
 			{
-				if (const auto strongThis = getSession(); strongThis && placement)
+				if (const auto strongThis = weakThis.lock(); strongThis && strongThis->m_placement.session == session)
 				{
-					strongThis->JoinWorldNode(*placement, false);
+					strongThis->OnPlaced(placed, login);
 				}
-				else if (strongThis)
-				{
-					strongThis->OnEnterMapFailed(false);
-				}
-			});
+			}, PlacementLimit);
+	}
+
+	void Player::OnPlaced(const std::optional<CharacterPlaced>& placed, const bool login)
+	{
+		if (!placed)
+		{
+			ELOG("After " << PlacementLimit / constants::OneSecond << " seconds there is no place yet for character " << log_hex_digit(m_placement.character));
+			OnEnterMapFailed(login);
 			return;
 		}
 
-		m_shardService.PlaceAtLogin(request, [getSession](const LoginResult& result)
+		switch (placed->result)
 		{
-			const auto strongThis = getSession();
-			if (!strongThis)
+		case PlacementResult::Placed:
+			if (placed->isMoved != 0)
 			{
-				return;
+				m_characterData->mapId = placed->place.map;
+				m_characterData->position = Vector3(placed->place.x, placed->place.y, placed->place.z);
+				m_characterData->facing = Radian(placed->place.facing);
 			}
+			JoinWorldNode(*placed, login);
+			break;
 
-			if (const auto* placement = std::get_if<Placement>(&result))
-			{
-				strongThis->JoinWorldNode(*placement, true);
-			}
-			else if (const auto* queued = std::get_if<Queued>(&result))
-			{
-				strongThis->WaitInLoginQueue(queued->position);
-			}
-			else
-			{
-				strongThis->OnEnterMapFailed(true);
-			}
-		});
+		case PlacementResult::Queued:
+			WaitInLoginQueue(placed->position);
+			break;
+
+		case PlacementResult::NoNode:
+			WLOG("No world node hosts the map " << m_characterData->mapId);
+			OnEnterMapFailed(login);
+			break;
+		}
 	}
 
-	void Player::JoinWorldNode(const Placement& placement, const bool login)
+	void Player::JoinWorldNode(const CharacterPlaced& placement, const bool login)
 	{
+		// The world node puts the character into this instance.
+		m_characterData->instanceId = placement.instance;
+		m_joinedByInstanceOverride = placement.isVisitor != 0;
+
 		const std::shared_ptr<World> world = m_worldManager.GetWorldById(placement.node);
 		if (!world)
 		{
@@ -2742,23 +2428,15 @@ namespace mmo
 			return;
 		}
 
-		// It has its place now, so it no longer waits.
-		m_queuedCharacterGuid = 0;
-		m_queuePositionChanged.disconnect();
-		m_queuePlaceReady.disconnect();
-
 		m_worldNotice.reset();
-		if (placement.groupRulePaused)
+		if (placement.isGroupRulePaused != 0)
 		{
 			m_worldNotice = game::world_notice::GroupMovePaused;
 		}
-		else if (placement.groupShardFull)
+		else if (placement.isGroupFull != 0)
 		{
 			m_worldNotice = game::world_notice::GroupWorldFull;
 		}
-
-		// The world node puts the character into this instance.
-		m_characterData->instanceId = placement.shard;
 
 		SyncCharacterGroupId();
 		m_joiningWorld = world;
@@ -2783,24 +2461,19 @@ namespace mmo
 		}
 		m_entry.BeginJoin(ticket ? ticket->id : 0);
 
-		world->Join(*m_characterData, m_accountFeatures, m_locale, m_gmLevel, ticket, std::exchange(m_landsSafely, false), MakeJoinCallback(world, ticket, login, placement.shard));
+		world->Join(*m_characterData, m_accountFeatures, m_locale, m_gmLevel, ticket, std::exchange(m_landsSafely, false), MakeJoinCallback(world, ticket, login));
 
 		// Right behind the join request, so the node has it before it saves anything of the character.
 		m_modules.OnJoiningWorld(*this, *world);
 	}
 
-	JoinWorldCallback Player::MakeJoinCallback(const std::shared_ptr<World>& world, const std::optional<World::Ticket>& ticket, const bool login, const InstanceId& target)
+	JoinWorldCallback Player::MakeJoinCallback(const std::shared_ptr<World>& world, const std::optional<World::Ticket>& ticket, const bool login)
 	{
 		std::weak_ptr weakThis = shared_from_this();
 		std::weak_ptr weakWorld = world;
-		return [weakThis, weakWorld, login, ticket, characterGuid = m_characterData->characterId, target](const InstanceId instanceId, const JoinAnswer answer)
+		return [weakThis, weakWorld, login, ticket, characterGuid = m_characterData->characterId](const InstanceId instanceId, const JoinAnswer answer)
 		{
 			const auto strongWorld = weakWorld.lock();
-			if (answer == JoinAnswer::Failed && strongWorld)
-			{
-				strongWorld->ForgetExpectedInstance(target);
-			}
-
 			const auto strongThis = weakThis.lock();
 			if (!strongThis || strongThis->m_destroyed || strongThis->GetCharacterGuid() != characterGuid)
 			{
@@ -2861,6 +2534,74 @@ namespace mmo
 		return target && target->IsDirect() && m_entry.IsDirect() && IsSubsystemAvailable(game::subsystem::SeamlessShards);
 	}
 
+	void Player::OnMoveOrdered(const MoveCharacter& move)
+	{
+		m_move = move;
+
+		// Without a node the character is on its way to another place, which ends the move.
+		const std::shared_ptr<World> world = m_world.lock();
+		if (!world)
+		{
+			return;
+		}
+
+		namespace mode = auth::shard_move_mode;
+		const bool isSeamless = CanChangeShardSeamlessly(m_worldManager.GetWorldById(move.node).get());
+		switch (move.kind)
+		{
+		case MoveKind::WhenFree:
+			world->RequestShardMove(move.character, move.target, isSeamless ? mode::Seamless : mode::LoadingScreen);
+			break;
+		case MoveKind::Forced:
+			world->RequestShardMove(move.character, move.target, isSeamless ? mode::Forced : mode::ForcedLoadingScreen);
+			break;
+		case MoveKind::ForcedLoadingScreen:
+			world->RequestShardMove(move.character, move.target, mode::ForcedLoadingScreen);
+			break;
+		case MoveKind::Now:
+			if (isSeamless)
+			{
+				world->RequestShardMove(move.character, move.target, mode::SeamlessNow);
+			}
+			else
+			{
+				FinishMoveWithLoadingScreen();
+			}
+			break;
+		}
+	}
+
+	void Player::OnMoveCancelled(const uint64 move)
+	{
+		if (!m_move || m_move->move != move)
+		{
+			return;
+		}
+
+		m_move.reset();
+		if (const auto world = m_world.lock())
+		{
+			world->CancelShardMove(m_characterData->characterId);
+		}
+		RunShardChange(m_shardChange.Cancel());
+	}
+
+	void Player::EndMove(const uint64 move, const bool isGivenUp)
+	{
+		if (m_move && m_move->move == move)
+		{
+			m_move.reset();
+			SendToPlacement(MoveEnded{ m_placement.character, m_placement.session, move, isGivenUp });
+		}
+	}
+
+	void Player::FinishMoveWithLoadingScreen()
+	{
+		const InstanceId target = m_move->target;
+		EndMove(m_move->move, true);
+		GotoShardWithLoadingScreen(target);
+	}
+
 	void Player::OnShardMoveReady(const World& world, const InstanceId& target)
 	{
 		if (!m_characterData || m_entry.GetPhase() != WorldEntry::Phase::InWorld || m_world.lock().get() != &world)
@@ -2869,27 +2610,24 @@ namespace mmo
 		}
 
 		const uint64 characterGuid = m_characterData->characterId;
-		const ShardDirectory& directory = m_shardService.GetDirectory();
-		const std::optional<ShardDirectory::Location> location = directory.Locate(target);
-		if (!location || directory.GetReservation(characterGuid) != target)
+		if (!m_move || m_move->target != target)
 		{
 			DLOG("Character " << log_hex_digit(characterGuid) << " no longer has to go to shard " << target);
 			return;
 		}
 
-		const std::shared_ptr<World> targetWorld = m_worldManager.GetWorldById(location->node);
+		const std::shared_ptr<World> targetWorld = m_worldManager.GetWorldById(m_move->node);
 		if (!CanChangeShardSeamlessly(targetWorld.get()))
 		{
 			// Switched off since the node was asked.
-			if (m_shardService.IsMoveOrdered(characterGuid))
+			if (m_move->kind == MoveKind::Now)
 			{
-				m_shardService.OnMoveGivenUp(characterGuid);
-				GotoShardWithLoadingScreen(target);
+				FinishMoveWithLoadingScreen();
 				return;
 			}
-			world.RequestShardMove(characterGuid, target, m_shardService.IsMoveForced(characterGuid)
-				? auth::shard_move_mode::ForcedLoadingScreen
-				: auth::shard_move_mode::LoadingScreen);
+			world.RequestShardMove(characterGuid, target, m_move->kind == MoveKind::WhenFree
+				? auth::shard_move_mode::LoadingScreen
+				: auth::shard_move_mode::ForcedLoadingScreen);
 			return;
 		}
 
@@ -2899,12 +2637,13 @@ namespace mmo
 		if (!game::GenerateTicketId(ticket.id))
 		{
 			ELOG("No secure random numbers available, cannot send a character to another world node");
-			m_shardService.OnMoveFailed(characterGuid);
+			EndMove(m_move->move, false);
 			return;
 		}
 		ticket.key = game::DeriveTicketKey(m_sessionKey, ticket.id, characterGuid);
 
-		m_shardChange.Begin(target, location->node, ticket.id, GetAsyncTimeMs());
+		m_changingMove = m_move->move;
+		m_shardChange.Begin(target, m_move->node, ticket.id, GetAsyncTimeMs());
 		m_shardChangeNodeLost = targetWorld->destroyed.connect([this, ticketId = ticket.id](World&)
 		{
 			RunShardChange(m_shardChange.OnReservation(ticketId, auth::reservation_status::Lost));
@@ -2914,14 +2653,10 @@ namespace mmo
 
 	void Player::OnShardMoveRefused()
 	{
-		if (!m_characterData || !m_shardService.IsMoveOrdered(m_characterData->characterId))
+		if (m_characterData && m_move && m_move->kind == MoveKind::Now)
 		{
-			return;
+			FinishMoveWithLoadingScreen();
 		}
-
-		const InstanceId target = m_shardService.GetDirectory().GetReservation(m_characterData->characterId);
-		m_shardService.OnMoveGivenUp(m_characterData->characterId);
-		GotoShardWithLoadingScreen(target);
 	}
 
 	void Player::OnReservationStatus(const uint64 ticketId, const auth::ReservationStatus status)
@@ -2940,11 +2675,6 @@ namespace mmo
 		m_ordersSeen = ordersSeen;
 	}
 
-	void Player::CancelShardChange()
-	{
-		RunShardChange(m_shardChange.Cancel());
-	}
-
 	void Player::RunShardChange(const ShardChange::Action action)
 	{
 		if (action == ShardChange::Action::Nothing || !m_characterData)
@@ -2954,7 +2684,8 @@ namespace mmo
 
 		const uint64 characterGuid = m_characterData->characterId;
 		const InstanceId target = m_shardChange.GetTarget();
-		const bool isOrdered = m_shardService.IsMoveOrdered(characterGuid);
+		const uint64 move = m_changingMove;
+		const bool isOrdered = IsChangeOrdered();
 
 		switch (action)
 		{
@@ -2998,7 +2729,7 @@ namespace mmo
 
 		case ShardChange::Action::Fail:
 			DropShardReservation();
-			m_shardService.OnMoveFailed(characterGuid);
+			EndMove(move, false);
 			if (isOrdered)
 			{
 				SendSystemMessage("Changing the shard failed.");
@@ -3007,7 +2738,7 @@ namespace mmo
 
 		case ShardChange::Action::StartOver:
 			DropShardReservation();
-			m_shardService.OnMoveGivenUp(characterGuid);
+			EndMove(move, true);
 			if (isOrdered)
 			{
 				GotoShardWithLoadingScreen(target);
@@ -3025,6 +2756,11 @@ namespace mmo
 		case ShardChange::Action::Nothing:
 			break;
 		}
+	}
+
+	bool Player::IsChangeOrdered() const
+	{
+		return m_move && m_move->move == m_changingMove && m_move->kind == MoveKind::Now;
 	}
 
 	void Player::DropShardReservation()
@@ -3064,15 +2800,17 @@ namespace mmo
 
 		const uint64 characterGuid = m_characterData->characterId;
 		const InstanceId target = m_shardChange.GetTarget();
-		const bool isOrdered = m_shardService.IsMoveOrdered(characterGuid);
+		const bool isOrdered = IsChangeOrdered();
+		m_move.reset();
 		const auto unseenOrders = m_worldManager.GetOrderJournal().Take(characterGuid, m_ordersSeen);
 
 		const std::shared_ptr<World> world = m_worldManager.GetWorldById(m_shardChange.GetNode());
-		if (!world || !m_transit || !m_shardService.PlaceInto(characterGuid, target, m_locale))
+		if (!world || !m_transit)
 		{
 			RunShardChange(m_shardChange.OnAdoptionFailed());
 			return;
 		}
+		SendToPlacement(TakeReservedPlace{ m_placement.character, m_placement.session, target });
 
 		ILOG("Character " << log_hex_digit(characterGuid) << " changes to shard " << target << " on world node " << world->GetWorldName());
 		m_joinedByInstanceOverride = isOrdered;
@@ -3083,7 +2821,7 @@ namespace mmo
 		m_entry.BeginShardChange(m_shardChange.GetTicketId());
 
 		world->Adopt(*m_characterData, m_accountFeatures, m_locale, m_gmLevel, m_shardChange.GetTicketId(), *m_transit,
-			MakeJoinCallback(world, std::nullopt, false, target));
+			MakeJoinCallback(world, std::nullopt, false));
 		m_modules.OnJoiningWorld(*this, *world);
 		world->ReplayOrders(unseenOrders);
 	}
@@ -3097,7 +2835,7 @@ namespace mmo
 		}
 
 		DropShardReservation();
-		m_shardService.OnJoinFailed(m_characterData->characterId);
+		SendToPlacement(PlacementFailed{ m_placement.character, m_placement.session });
 		SendTransferPending(m_characterData->mapId);
 		InitializeTransfer(m_characterData->mapId, m_characterData->position, m_characterData->facing.GetValueRadians());
 		CommitTransfer();
@@ -3105,7 +2843,7 @@ namespace mmo
 
 	void Player::OnJoinRefused(const bool login)
 	{
-		m_shardService.OnJoinFailed(m_characterData->characterId);
+		SendToPlacement(PlacementFailed{ m_placement.character, m_placement.session });
 
 		if (m_wasJoinRefused)
 		{
@@ -3127,28 +2865,10 @@ namespace mmo
 
 		// The character is loaded again when it enters: other parts of the realm may change it while
 		// it waits, as they do with every character that is offline.
-		m_queuedCharacterGuid = m_characterData->characterId;
+		m_queued = std::exchange(m_placement, {});
+		m_manager.SetWaiting(m_queued.character, *this);
 		AbandonCharacter();
 		EnableEnterWorldPacket(true);
-
-		m_queuePositionChanged = m_shardService.queuePositionChanged.connect([this](const uint64 characterGuid, const uint32 newPosition)
-		{
-			if (characterGuid == m_queuedCharacterGuid)
-			{
-				SendLoginQueueStatus(newPosition);
-			}
-		});
-		m_queuePlaceReady = m_shardService.queuePlaceReady.connect([this](const uint64 characterGuid)
-		{
-			if (characterGuid == m_queuedCharacterGuid)
-			{
-				SendPacket([](game::OutgoingPacket& packet)
-				{
-					packet.Start(game::realm_client_packet::LoginQueueReady);
-					packet.Finish();
-				});
-			}
-		});
 
 		SendLoginQueueStatus(position);
 	}
@@ -3163,17 +2883,57 @@ namespace mmo
 		});
 	}
 
-	void Player::LeaveLoginQueue()
+	void Player::OnQueueMoved(const QueueMoved& moved)
 	{
-		if (m_queuedCharacterGuid == 0)
+		if (moved.session != m_queued.session)
 		{
 			return;
 		}
 
-		const uint64 characterGuid = std::exchange(m_queuedCharacterGuid, 0);
-		m_queuePositionChanged.disconnect();
-		m_queuePlaceReady.disconnect();
-		m_shardService.CancelQueue(characterGuid);
+		if (moved.position > 0)
+		{
+			SendLoginQueueStatus(moved.position);
+			return;
+		}
+		SendPacket([](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::LoginQueueReady);
+			packet.Finish();
+		});
+	}
+
+	void Player::StopWaiting()
+	{
+		if (m_queued.session != 0)
+		{
+			m_manager.ClearWaiting(m_queued.character, *this);
+			m_queued = {};
+		}
+	}
+
+	void Player::LeaveLoginQueue()
+	{
+		if (m_queued.session != 0)
+		{
+			SendToPlacement(LeaveQueue{ m_queued.character, m_queued.session });
+			StopWaiting();
+		}
+	}
+
+	void Player::LeavePlacement(const bool isConnectionLost)
+	{
+		m_move.reset();
+		if (m_placement.session != 0)
+		{
+			SendToPlacement(mmo::LeavePlacement{ m_placement.character, m_placement.session, isConnectionLost });
+			m_placement = {};
+		}
+	}
+
+	template<class T>
+	void Player::SendToPlacement(T message) const
+	{
+		m_messageBus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Placement), std::move(message));
 	}
 
 	PacketParseResult Player::OnLeaveLoginQueue(game::IncomingPacket &packet)
@@ -3232,10 +2992,7 @@ namespace mmo
 		m_joinedByInstanceOverride = false;
 
 		// It did not leave on its own, so it need not wait in line to come back.
-		if (m_characterData)
-		{
-			m_shardService.OnLeft(m_characterData->characterId, true);
-		}
+		LeavePlacement(true);
 		m_isInGame = false;
 
 		// Save action bar before clearing character data (under the class it currently belongs to)
@@ -3902,64 +3659,13 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult Player::OnGmShardList(game::IncomingPacket &packet)
-	{
-		if (!HasGMLevel(gm_level::SeniorGm))
-		{
-			WLOG("Account " << GetAccountName() << " requested the shard list without sufficient rights");
-			return PacketParseResult::Pass;
-		}
-
-		game::ShardListData list;
-		list.own = m_instanceId;
-		for (const ShardInfo& shard : m_shardService.GetDirectory().List())
-		{
-			const std::shared_ptr<World> node = m_worldManager.GetWorldById(shard.node);
-			list.shards.push_back({ shard.id, shard.mapId, node ? node->GetWorldName() : String(), shard.state, shard.players, node && node->IsDirect() });
-		}
-		for (const auto& [mapId, length] : m_shardService.GetQueues())
-		{
-			list.queues.push_back({ mapId, length });
-		}
-
-		SendPacket([&list](game::OutgoingPacket& outPacket)
-		{
-			outPacket.Start(game::realm_client_packet::GmShardListResult);
-			outPacket << list;
-			outPacket.Finish();
-		});
-		return PacketParseResult::Pass;
-	}
-
-	void Player::SendClosingNotice(const ClosingNotice& notice)
-	{
-		using Kind = ClosingNotice::Kind;
-
-		game::world_closing_notice::Type type = game::world_closing_notice::Countdown;
-		String name;
-		switch (notice.kind)
-		{
-		case Kind::Countdown:
-			break;
-		case Kind::SwitchFailed:
-			type = game::world_closing_notice::SwitchFailed;
-			break;
-		case Kind::Reopened:
-			type = game::world_closing_notice::StaysOpen;
-			break;
-		case Kind::GroupSwitches:
-			type = game::world_closing_notice::GroupSwitches;
-			if (const Player* other = m_manager.GetPlayerByCharacterGuid(notice.other))
-			{
-				name = other->GetCharacterName();
-			}
-			break;
-		}
-		SendWorldClosing(type, static_cast<uint32>(notice.remaining / constants::OneSecond), name);
-	}
-
 	void Player::SendWorldClosing(const uint8 type, const uint32 seconds, const String& name)
 	{
+		if (type == game::world_closing_notice::Ended && !m_isClosingShown)
+		{
+			return;
+		}
+
 		m_isClosingShown = type != game::world_closing_notice::StaysOpen && type != game::world_closing_notice::Ended;
 		SendPacket([type, seconds, &name](game::OutgoingPacket& packet)
 		{
@@ -3969,211 +3675,24 @@ namespace mmo
 		});
 	}
 
-	void Player::SendClosingState()
+	void Player::GotoShard(const ShardFound& shard)
 	{
-		if (const std::optional<GameTime> remaining = m_shardService.GetClosingTime(m_characterData->characterId))
+		if (!m_world.lock() || shard.map != m_characterData->mapId || !CanChangeShardSeamlessly(m_worldManager.GetWorldById(shard.node).get()))
 		{
-			SendWorldClosing(game::world_closing_notice::Countdown, static_cast<uint32>(*remaining / constants::OneSecond), {});
-		}
-		else if (m_isClosingShown)
-		{
-			SendWorldClosing(game::world_closing_notice::Ended, 0, {});
-		}
-	}
-
-	PacketParseResult Player::OnSwitchWorldNow(game::IncomingPacket&)
-	{
-		if (m_characterData && m_isInGame && !m_shardService.SwitchNow(m_characterData->characterId) &&
-			!m_shardService.IsMoving(m_characterData->characterId))
-		{
-			SendClosingState();
-		}
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGmShardClose(game::IncomingPacket &packet)
-	{
-		String prefix;
-		uint32 seconds = 0;
-		if (!(packet >> io::read_container<uint8>(prefix) >> io::read<uint32>(seconds)))
-		{
-			return PacketParseResult::Disconnect;
+			GotoShardWithLoadingScreen(shard.id);
+			return;
 		}
 
-		if (!HasGMLevel(gm_level::SeniorGm))
-		{
-			WLOG("Account " << GetAccountName() << " tried to close a shard without sufficient rights");
-			return PacketParseResult::Pass;
-		}
-
-		const InstanceId shardId = m_shardService.GetDirectory().FindByPrefix(prefix);
-		const GameTime countdown = seconds > 0 ? constants::OneSecond * seconds : m_shardService.GetLimits().closeCountdown;
-		const auto refusal = m_shardService.CloseShard(shardId, countdown);
-		SendSystemMessage(refusal ? DescribeRefusal(*refusal) + "." : "The shard closes in " + std::to_string(countdown / constants::OneSecond) + " seconds.");
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGmShardDrain(game::IncomingPacket &packet)
-	{
-		String prefix;
-		if (!(packet >> io::read_container<uint8>(prefix)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		if (!HasGMLevel(gm_level::SeniorGm))
-		{
-			WLOG("Account " << GetAccountName() << " tried to drain a shard without sufficient rights");
-			return PacketParseResult::Pass;
-		}
-
-		const InstanceId shardId = m_shardService.GetDirectory().FindByPrefix(prefix);
-		if (shardId.is_nil() || !m_shardService.Drain(shardId))
-		{
-			SendSystemMessage("No shard, or more than one, has an id that starts with '" + prefix + "'.");
-			return PacketParseResult::Pass;
-		}
-
-		ILOG("Account " << GetAccountName() << " drains shard " << shardId);
-		SendSystemMessage("The shard takes no new players and closes once it is empty.");
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGmNodeList(game::IncomingPacket &packet)
-	{
-		if (!HasGMLevel(gm_level::SeniorGm))
-		{
-			WLOG("Account " << GetAccountName() << " requested the node list without sufficient rights");
-			return PacketParseResult::Pass;
-		}
-
-		const ClusterInfo cluster = m_shardService.GetDirectory().Describe();
-		game::NodeListData list;
-		for (const NodeInfo& info : cluster.nodes)
-		{
-			const std::shared_ptr<World> world = m_worldManager.GetWorldById(info.id);
-			game::NodeListData::Node node{ world ? world->GetWorldName() : String(), info.isRetiring, info.players, info.playerCapacity, info.shards };
-			for (const DungeonInfo& dungeon : cluster.dungeons)
+		m_messageBus.Request<OrderMove>(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Placement), { m_placement.character, m_placement.session, shard.id },
+			[weakThis = weak_from_this(), session = m_placement.session, target = shard.id](const std::optional<MoveOrdered>& ordered)
 			{
-				if (dungeon.node == info.id)
+				// If it works, the order to go was here already.
+				const auto strongThis = weakThis.lock();
+				if (strongThis && strongThis->m_placement.session == session && (!ordered || ordered->isMoving == 0))
 				{
-					node.dungeons.push_back({ dungeon.id, dungeon.mapId, dungeon.players });
+					strongThis->GotoShardWithLoadingScreen(target);
 				}
-			}
-			list.nodes.push_back(std::move(node));
-		}
-
-		SendPacket([&list](game::OutgoingPacket& outPacket)
-		{
-			outPacket.Start(game::realm_client_packet::GmNodeListResult);
-			outPacket << list;
-			outPacket.Finish();
-		});
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGmNodeRetire(game::IncomingPacket &packet)
-	{
-		String name;
-		uint32 seconds = 0;
-		if (!(packet >> io::read_container<uint8>(name) >> io::read<uint32>(seconds)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		if (!HasGMLevel(gm_level::SeniorGm))
-		{
-			WLOG("Account " << GetAccountName() << " tried to retire a world node without sufficient rights");
-			return PacketParseResult::Pass;
-		}
-
-		const std::shared_ptr<World> world = m_worldManager.GetWorldByName(name);
-		const GameTime countdown = seconds > 0 ? constants::OneSecond * seconds : m_shardService.GetLimits().closeCountdown;
-		const auto result = m_shardService.RetireNode(world ? world->GetNodeId() : 0, countdown);
-		if (const auto* refusal = std::get_if<RetireRefusal>(&result))
-		{
-			SendSystemMessage(DescribeRefusal(*refusal) + ".");
-			return PacketParseResult::Pass;
-		}
-
-		ILOG("Account " << GetAccountName() << " retires world node " << name);
-		const RetirePlan& plan = std::get<RetirePlan>(result);
-		SendSystemMessage("The node retires: " + std::to_string(plan.players) + " players leave within " + std::to_string(countdown / constants::OneSecond) +
-			" seconds, " + std::to_string(plan.newShards) + " new shards open for them.");
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGmNodeRetireCancel(game::IncomingPacket &packet)
-	{
-		String name;
-		if (!(packet >> io::read_container<uint8>(name)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		if (!HasGMLevel(gm_level::SeniorGm))
-		{
-			WLOG("Account " << GetAccountName() << " tried to keep a world node without sufficient rights");
-			return PacketParseResult::Pass;
-		}
-
-		const std::shared_ptr<World> world = m_worldManager.GetWorldByName(name);
-		if (!world || !m_shardService.CancelRetiring(world->GetNodeId()))
-		{
-			SendSystemMessage("No such node is retiring, or it is shutting down already.");
-			return PacketParseResult::Pass;
-		}
-
-		ILOG("Account " << GetAccountName() << " keeps world node " << name);
-		SendSystemMessage("The node stays. Shards that are closing already do close.");
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGmShardGoto(game::IncomingPacket &packet)
-	{
-		String prefix;
-		if (!(packet >> io::read_container<uint8>(prefix)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		if (!HasGMLevel(gm_level::SeniorGm))
-		{
-			WLOG("Account " << GetAccountName() << " tried to change the shard without sufficient rights");
-			return PacketParseResult::Pass;
-		}
-
-		if (!m_characterData || !m_isInGame)
-		{
-			return PacketParseResult::Pass;
-		}
-
-		const InstanceId shardId = m_shardService.GetDirectory().FindByPrefix(prefix);
-		if (shardId.is_nil())
-		{
-			SendSystemMessage("No shard, or more than one, has an id that starts with '" + prefix + "'.");
-			return PacketParseResult::Pass;
-		}
-
-		if (shardId == m_instanceId)
-		{
-			SendSystemMessage("You are already in this shard.");
-			return PacketParseResult::Pass;
-		}
-
-		const uint64 characterGuid = m_characterData->characterId;
-		const std::optional<ShardDirectory::Location> location = m_shardService.GetDirectory().Locate(shardId);
-		const std::shared_ptr<World> world = m_world.lock();
-		if (world && location->mapId == m_characterData->mapId &&
-			CanChangeShardSeamlessly(m_worldManager.GetWorldById(location->node).get()) &&
-			m_shardService.OrderMove(characterGuid, shardId))
-		{
-			world->RequestShardMove(characterGuid, shardId, auth::shard_move_mode::SeamlessNow);
-			return PacketParseResult::Pass;
-		}
-
-		GotoShardWithLoadingScreen(shardId);
-		return PacketParseResult::Pass;
+			});
 	}
 
 	void Player::GotoShardWithLoadingScreen(const InstanceId& shardId)
@@ -4187,21 +3706,36 @@ namespace mmo
 				return;
 			}
 
-			const std::optional<ShardInfo> shard = strongThis->m_shardService.GetDirectory().Find(shardId);
-			if (!succeeded || !shard)
+			if (!succeeded)
 			{
 				strongThis->SendSystemMessage("Changing the shard failed.");
 				return;
 			}
 
-			// A position is only good for the map it is on.
-			if (shard->mapId != mapId)
-			{
-				strongThis->SendSystemMessage("This shard belongs to map " + std::to_string(shard->mapId) + ". Go to that map first.");
-				return;
-			}
+			strongThis->m_messageBus.Request<FindShard>(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Placement), { shardId.to_string() },
+				[weakThis, mapId, position, facing](const std::optional<ShardFound>& shard)
+				{
+					const auto strongThis = weakThis.lock();
+					if (!strongThis || !strongThis->HasCharacterGuid())
+					{
+						return;
+					}
 
-			strongThis->TeleportIntoInstance(mapId, position, facing, shardId);
+					if (!shard || shard->id.is_nil())
+					{
+						strongThis->SendSystemMessage("Changing the shard failed.");
+						return;
+					}
+
+					// A position is only good for the map it is on.
+					if (shard->map != mapId)
+					{
+						strongThis->SendSystemMessage("This shard belongs to map " + std::to_string(shard->map) + ". Go to that map first.");
+						return;
+					}
+
+					strongThis->TeleportIntoInstance(mapId, position, facing, shard->id);
+				});
 		});
 	}
 

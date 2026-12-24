@@ -77,11 +77,6 @@ namespace mmo
 		}
 	}
 
-	void GroupPlacement::RemoveInstance(const InstanceId& instance)
-	{
-		RemoveBindings([&instance](const InstanceId& bound) { return bound == instance; });
-	}
-
 	void GroupPlacement::OnGroupChanged(const GroupChanged& event)
 	{
 		KnownGroup& group = m_groups[event.group];

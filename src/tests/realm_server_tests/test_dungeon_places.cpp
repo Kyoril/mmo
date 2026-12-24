@@ -12,7 +12,7 @@ namespace
 	struct DungeonPlacesFixture : MessageBusFixture
 	{
 		RecordingShardLink link;
-		ShardService shards{ ShardLimits(), link, [](uint64, uint64) { return SocialRelation::None; }, [this]() { return now; } };
+		ShardService shards{ ShardLimits(), link, link, [](uint64, uint64) { return SocialRelation::None; }, [this]() { return now; } };
 		GroupPlacement groups{ bus, shards };
 		DungeonPlaces places{ shards.GetDirectory(), groups };
 

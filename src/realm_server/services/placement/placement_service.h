@@ -19,7 +19,7 @@ namespace mmo
 	///
 	/// The rules for shards are those of ShardService. This class adds who asks, and with which session: whatever an
 	/// older session says about a character is ignored.
-	class PlacementService final : public NonCopyable
+	class PlacementService final : public NonCopyable, ICharacterMover
 	{
 	public:
 		/// Whether every group or character has its own instance of a map.
@@ -46,6 +46,7 @@ namespace mmo
 		};
 
 		using PlacedAnswer = std::function<void(CharacterPlaced)>;
+		using ResultAnswer = std::function<void(OrderResult)>;
 
 	private:
 		void OnPlace(WorkerId worker, const PlaceCharacter& request, const PlacedAnswer& answer);
@@ -55,6 +56,31 @@ namespace mmo
 		void OnResetInstances(uint64 character);
 		void SendInstancesReset(MapId map, uint8 result, const std::vector<uint64>& characters);
 		void SendQueueMoved(uint64 character, uint32 position);
+
+		/// @copydoc ICharacterMover::RequestMove
+		void RequestMove(uint64 character, uint64 move, const InstanceId& target, NodeId targetNode, MoveKind kind) override;
+
+		/// @copydoc ICharacterMover::CancelMove
+		void CancelMove(uint64 character, uint64 move) override;
+
+		void OnSwitchNow(uint64 character);
+		void SendClosingNotice(uint64 character, const ClosingNotice& notice);
+
+		/// Tells a character how long its shard stays open, if it closes.
+		/// @returns Whether it does.
+		bool SendCountdown(uint64 character);
+		void SendShardClosing(uint64 character, uint8 notice, GameTime remaining, uint64 other = 0);
+
+		/// Registers who answers the questions and orders of game masters.
+		void HandleCommands();
+		[[nodiscard]] ShardList MakeShardList() const;
+		[[nodiscard]] NodeList MakeNodeList() const;
+
+		/// Gets the time players have when a game master closes something.
+		[[nodiscard]] GameTime GetCountdown(uint32 seconds) const;
+
+		/// Gets the session of a character, or nullptr if another one asks.
+		[[nodiscard]] const Session* FindSession(uint64 character, uint64 session, WorkerId worker) const;
 
 		/// Registers who takes the orders of type T that name a session. Those of an older one are dropped.
 		template<class T, class Handler>
@@ -77,5 +103,6 @@ namespace mmo
 
 		scoped_connection m_queuePositionChanged;
 		scoped_connection m_queuePlaceReady;
+		scoped_connection m_closingNotice;
 	};
 }

@@ -231,4 +231,368 @@ namespace mmo
 
 		[[nodiscard]] bool Read(io::Reader& reader) { return (reader >> io::read<uint32>(map) >> io::read<uint8>(result)) && ReadList(reader, recipients); }
 	};
+
+	/// How a character is sent to another shard.
+	enum class MoveKind : uint8
+	{
+		/// As soon as that does not disturb it.
+		WhenFree,
+
+		/// Whatever it is doing.
+		Forced,
+
+		/// Whatever it is doing, and with a loading screen, because the other way did not work.
+		ForcedLoadingScreen,
+
+		/// At once, because a game master wants to go there.
+		Now
+	};
+
+	/// Placement to the worker of a character: send it to another shard, instead of any other it was to go to.
+	struct MoveCharacter
+	{
+		static constexpr MessageId Id = MessageId::MoveCharacter;
+
+		uint64 character = 0;
+		uint64 session = 0;
+
+		/// Number of the attempt. MoveEnded and CancelMove name it.
+		uint64 move = 0;
+
+		InstanceId target;
+
+		/// The world node of the target.
+		NodeId node = 0;
+
+		MoveKind kind = MoveKind::WhenFree;
+
+		void Write(io::Writer& writer) const
+		{
+			writer << io::write<uint64>(character) << io::write<uint64>(session) << io::write<uint64>(move) << target << io::write<uint64>(node) << io::write<uint8>(static_cast<uint8>(kind));
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			uint8 value = 0;
+			if (!(reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> io::read<uint64>(move) >> target >> io::read<uint64>(node) >> io::read<uint8>(value)) || value > static_cast<uint8>(MoveKind::Now))
+			{
+				return false;
+			}
+
+			kind = static_cast<MoveKind>(value);
+			return true;
+		}
+	};
+
+	/// Placement to the worker of a character: it is to stay after all. Means nothing if the worker knows a newer move.
+	struct CancelMove
+	{
+		static constexpr MessageId Id = MessageId::CancelMove;
+
+		uint64 character = 0;
+		uint64 session = 0;
+		uint64 move = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(session) << io::write<uint64>(move); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> io::read<uint64>(move); }
+	};
+
+	/// Worker to placement: a character did not get to the shard it was to go to, and is still where it was.
+	struct MoveEnded
+	{
+		static constexpr MessageId Id = MessageId::MoveEnded;
+
+		uint64 character = 0;
+		uint64 session = 0;
+		uint64 move = 0;
+
+		/// Whether it could have gone, but not in time. Otherwise something went wrong.
+		uint8 isGivenUp = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(session) << io::write<uint64>(move) << io::write<uint8>(isGivenUp); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> io::read<uint64>(move) >> io::read<uint8>(isGivenUp); }
+	};
+
+	/// Worker to placement: a character has left its world node to go to another shard without a loading screen. It has its
+	/// place there from now on. If the shard is gone, its node will say so.
+	struct TakeReservedPlace
+	{
+		static constexpr MessageId Id = MessageId::TakeReservedPlace;
+
+		uint64 character = 0;
+		uint64 session = 0;
+		InstanceId instance;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(session) << instance; }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> instance; }
+	};
+
+	/// Answer to OrderMove.
+	struct MoveOrdered
+	{
+		static constexpr MessageId Id = MessageId::MoveOrdered;
+
+		/// Whether MoveCharacter was sent. It arrives before this answer.
+		uint8 isMoving = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(isMoving); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint8>(isMoving); }
+	};
+
+	/// Request to placement: a game master wants to go to another shard of the map it is on.
+	struct OrderMove
+	{
+		static constexpr MessageId Id = MessageId::OrderMove;
+		using Answer = MoveOrdered;
+
+		uint64 character = 0;
+		uint64 session = 0;
+		InstanceId target;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(session) << target; }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> target; }
+	};
+
+	/// Worker to placement: a player does not want to wait for the end of a closing shard.
+	struct SwitchNow
+	{
+		static constexpr MessageId Id = MessageId::SwitchNow;
+
+		uint64 character = 0;
+		uint64 session = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(session); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(session); }
+	};
+
+	/// Placement to the worker of a character: what a player in a closing shard has to know. Comes after every arrival in one.
+	struct ShardClosing
+	{
+		static constexpr MessageId Id = MessageId::ShardClosing;
+
+		uint64 character = 0;
+		uint64 session = 0;
+
+		/// See game::world_closing_notice.
+		uint8 notice = 0;
+
+		/// Time that is left.
+		uint32 seconds = 0;
+
+		/// Who switches already, if the notice is GroupSwitches.
+		uint64 other = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(session) << io::write<uint8>(notice) << io::write<uint32>(seconds) << io::write<uint64>(other); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> io::read<uint8>(notice) >> io::read<uint32>(seconds) >> io::read<uint64>(other); }
+	};
+
+	/// Answer to FindShard.
+	struct ShardFound
+	{
+		static constexpr MessageId Id = MessageId::ShardFound;
+
+		/// Nil if there is none, or more than one.
+		InstanceId id;
+
+		uint32 map = 0;
+		NodeId node = 0;
+
+		void Write(io::Writer& writer) const { writer << id << io::write<uint32>(map) << io::write<uint64>(node); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> id >> io::read<uint32>(map) >> io::read<uint64>(node); }
+	};
+
+	/// Request to placement: which shard has an id that starts like this?
+	struct FindShard
+	{
+		static constexpr MessageId Id = MessageId::FindShard;
+		using Answer = ShardFound;
+
+		String prefix;
+
+		void Write(io::Writer& writer) const { writer << io::write_dynamic_range<uint16>(prefix); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read_container<uint16>(prefix); }
+	};
+
+	/// A shard as a list shows it.
+	struct ListedShard
+	{
+		InstanceId id;
+		uint32 map = 0;
+		NodeId node = 0;
+
+		/// See ShardState.
+		uint8 state = 0;
+
+		uint32 players = 0;
+
+		void Write(io::Writer& writer) const { writer << id << io::write<uint32>(map) << io::write<uint64>(node) << io::write<uint8>(state) << io::write<uint32>(players); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> id >> io::read<uint32>(map) >> io::read<uint64>(node) >> io::read<uint8>(state) >> io::read<uint32>(players); }
+	};
+
+	/// How many wait for a place on a map.
+	struct ListedQueue
+	{
+		uint32 map = 0;
+		uint32 length = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint32>(map) << io::write<uint32>(length); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint32>(map) >> io::read<uint32>(length); }
+	};
+
+	/// Answer to ListShards.
+	struct ShardList
+	{
+		static constexpr MessageId Id = MessageId::ShardList;
+
+		std::vector<ListedShard> shards;
+		std::vector<ListedQueue> queues;
+
+		void Write(io::Writer& writer) const
+		{
+			WriteList(writer, shards);
+			WriteList(writer, queues);
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader) { return ReadList(reader, shards) && ReadList(reader, queues); }
+	};
+
+	/// Request to placement: all shards and login queues.
+	struct ListShards
+	{
+		static constexpr MessageId Id = MessageId::ListShards;
+		using Answer = ShardList;
+
+		void Write(io::Writer&) const {}
+		[[nodiscard]] bool Read(io::Reader&) { return true; }
+	};
+
+	/// A world node as a list shows it.
+	struct ListedNode
+	{
+		NodeId id = 0;
+		uint8 isRetiring = 0;
+		uint32 players = 0;
+		uint32 capacity = 0;
+		uint32 shards = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(id) << io::write<uint8>(isRetiring) << io::write<uint32>(players) << io::write<uint32>(capacity) << io::write<uint32>(shards); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(id) >> io::read<uint8>(isRetiring) >> io::read<uint32>(players) >> io::read<uint32>(capacity) >> io::read<uint32>(shards); }
+	};
+
+	/// A dungeon instance as a list shows it.
+	struct ListedDungeon
+	{
+		InstanceId id;
+		uint32 map = 0;
+		NodeId node = 0;
+		uint32 players = 0;
+
+		void Write(io::Writer& writer) const { writer << id << io::write<uint32>(map) << io::write<uint64>(node) << io::write<uint32>(players); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> id >> io::read<uint32>(map) >> io::read<uint64>(node) >> io::read<uint32>(players); }
+	};
+
+	/// Answer to ListNodes.
+	struct NodeList
+	{
+		static constexpr MessageId Id = MessageId::NodeList;
+
+		std::vector<ListedNode> nodes;
+		std::vector<ListedDungeon> dungeons;
+
+		void Write(io::Writer& writer) const
+		{
+			WriteList(writer, nodes);
+			WriteList(writer, dungeons);
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader) { return ReadList(reader, nodes) && ReadList(reader, dungeons); }
+	};
+
+	/// Request to placement: all world nodes and dungeon instances.
+	struct ListNodes
+	{
+		static constexpr MessageId Id = MessageId::ListNodes;
+		using Answer = NodeList;
+
+		void Write(io::Writer&) const {}
+		[[nodiscard]] bool Read(io::Reader&) { return true; }
+	};
+
+	/// Answer to the orders of game masters below.
+	struct OrderResult
+	{
+		static constexpr MessageId Id = MessageId::OrderResult;
+
+		uint8 isDone = 0;
+
+		/// Why it was not done, in English, if there is more to say about it.
+		String refusal;
+
+		/// How long the players have.
+		uint32 seconds = 0;
+
+		/// Only for RetireNode: how many players have to leave, and how many shards open for them.
+		uint32 players = 0;
+
+		uint32 newShards = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(isDone) << io::write_dynamic_range<uint16>(refusal) << io::write<uint32>(seconds) << io::write<uint32>(players) << io::write<uint32>(newShards); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint8>(isDone) >> io::read_container<uint16>(refusal) >> io::read<uint32>(seconds) >> io::read<uint32>(players) >> io::read<uint32>(newShards); }
+	};
+
+	/// Request to placement: close a shard with everybody inside.
+	struct CloseShard
+	{
+		static constexpr MessageId Id = MessageId::CloseShard;
+		using Answer = OrderResult;
+
+		/// How the id of the shard starts.
+		String prefix;
+
+		/// Time for the players, 0 for the one from the configuration.
+		uint32 seconds = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write_dynamic_range<uint16>(prefix) << io::write<uint32>(seconds); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read_container<uint16>(prefix) >> io::read<uint32>(seconds); }
+	};
+
+	/// Request to placement: a shard is to take no new players, and to close once it is empty.
+	struct DrainShard
+	{
+		static constexpr MessageId Id = MessageId::DrainShard;
+		using Answer = OrderResult;
+
+		/// How the id of the shard starts.
+		String prefix;
+
+		void Write(io::Writer& writer) const { writer << io::write_dynamic_range<uint16>(prefix); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read_container<uint16>(prefix); }
+	};
+
+	/// Request to placement: take a world node out of the pool.
+	struct RetireNode
+	{
+		static constexpr MessageId Id = MessageId::RetireNode;
+		using Answer = OrderResult;
+
+		NodeId node = 0;
+
+		/// Time for the players, 0 for the one from the configuration.
+		uint32 seconds = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(node) << io::write<uint32>(seconds); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(node) >> io::read<uint32>(seconds); }
+	};
+
+	/// Request to placement: a retiring world node is to stay.
+	struct KeepNode
+	{
+		static constexpr MessageId Id = MessageId::KeepNode;
+		using Answer = OrderResult;
+
+		NodeId node = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(node); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(node); }
+	};
 }

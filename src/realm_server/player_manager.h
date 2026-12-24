@@ -7,7 +7,6 @@
 #include "base/signal.h"
 #include "game/game.h"
 #include "auth_protocol/auth_protocol.h"
-#include "services/placement/dungeon_entrances.h"
 #include "realm_subsystem_table.h"
 #include "session_index.h"
 #include "sessions/session_presence.h"
@@ -41,9 +40,6 @@ namespace mmo
 	public:
 
 		typedef std::list<std::shared_ptr<Player>> Players;
-
-		/// Emitted when a world instance does not exist any more.
-		signal<void(const InstanceId&)> instanceDestroyed;
 
 	public:
 
@@ -113,18 +109,23 @@ namespace mmo
 		/// Broadcasts the Message of the Day to all connected players.
 		void BroadcastMessageOfTheDay(const String& motd);
 
-		/// Called when a world instance has been destroyed. Clears the dungeon bindings of all players for that instance.
-		/// @param instanceId The instance id that was destroyed.
-		void OnInstanceDestroyed(InstanceId instanceId);
-
 		/// Gets the realm's subsystem availability table.
 		RealmSubsystemTable& GetSubsystemTable() { return m_subsystemTable; }
 
 		/// Gets the realm's subsystem availability table.
 		const RealmSubsystemTable& GetSubsystemTable() const { return m_subsystemTable; }
 
-		/// Gets where characters entered the dungeons they are in.
-		DungeonEntrances& GetDungeonEntrances() { return m_dungeonEntrances; }
+		/// Gets a number that nothing else on this worker has.
+		[[nodiscard]] uint64 GenerateId() { return ++m_lastId; }
+
+		/// A character waits in the login queue. It is not loaded meanwhile, so it cannot be found as usual.
+		void SetWaiting(uint64 characterGuid, Player& player);
+
+		/// Has to be called when a character no longer waits, or its player is gone.
+		void ClearWaiting(uint64 characterGuid, const Player& player);
+
+		/// Gets the player whose character waits in the login queue, or nullptr.
+		[[nodiscard]] Player* FindWaiting(uint64 characterGuid) const;
 
 		/// Sets the name of this realm (reported with bug reports).
 		void SetRealmName(String name) { m_realmName = std::move(name); }
@@ -165,7 +166,10 @@ namespace mmo
 		MOTDManager& m_motdManager;
 		scoped_connection m_motdChangedConnection;
 		RealmSubsystemTable m_subsystemTable;
-		DungeonEntrances m_dungeonEntrances;
+		uint64 m_lastId = 0;
+
+		/// By character.
+		std::unordered_map<uint64, Player*> m_waiting;
 		String m_realmName;
 		ShutdownManager* m_shutdownManager = nullptr;
 	};

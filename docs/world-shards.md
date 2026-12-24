@@ -8,8 +8,8 @@ Design and what comes next: [the design document](superpowers/specs/2026-12-21-w
 
 ## How a player gets a place
 
-`ShardService` (`src/realm_server/services/placement/shard_service.h`) runs on the realm's io thread and knows neither sessions nor
-connections. The rules themselves are pure functions in `services/placement/shard_assignment.h`, the book of who is where is
+`ShardService` (`src/realm_server/services/placement/shard_service.h`) knows neither sessions nor connections. It belongs to the placement
+service, which sessions reach by messages only ([realm-services.md](realm-services.md#placement)). The rules themselves are pure functions in `services/placement/shard_assignment.h`, the book of who is where is
 `ShardDirectory`.
 
 - Whoever is in the game already always gets a place and never waits, not even when the world is full. The same

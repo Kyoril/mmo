@@ -154,13 +154,6 @@ namespace mmo
 		/// Tells the node the persistent game master state of a character (gm_flags).
 		void SendGmFlags(ObjectGuid characterGuid, uint8 flags) const;
 
-		/// Treats a dungeon instance as hosted here from now on, before the node reports it. The node
-		/// creates it for the first character that joins it, and nobody may be sent elsewhere meanwhile.
-		void ExpectInstance(const InstanceId& instanceId);
-
-		/// Takes ExpectInstance back, because the join failed. Does nothing if the node has it by now.
-		void ForgetExpectedInstance(const InstanceId& instanceId);
-
 		/// Requests a character to leave this world node.
 		void Leave(ObjectGuid characterGuid, auth::WorldLeftReason reason);
 
@@ -183,12 +176,6 @@ namespace mmo
 	public:
 		/// Determines whether a given map id is hosted by this world node.
 		bool IsHostingMapId(MapId mapId);
-
-		/// Determines whether a given instance id is hosted by this world node.
-		bool IsHostingInstanceId(InstanceId instanceId);
-
-		/// Determines whether the node has confirmed that the instance runs, not only been told to expect players for it.
-		bool HasReportedInstance(const InstanceId& instanceId);
 
 		/// Orders a new shard of a persistent map. Answered by instanceCreated or shardCreateFailed.
 		/// @param instanceId The id of the new shard.
@@ -287,9 +274,6 @@ namespace mmo
 		std::vector<MapId> m_hostedMapIds;
 		std::mutex m_hostedInstanceIdMutex;
 		std::vector<InstanceId> m_hostedInstanceIds;
-
-		/// Instances the node was asked to create but has not reported yet.
-		std::set<InstanceId> m_expectedInstanceIds;
 
 		String m_publicAddress;
 		uint16 m_publicPort = 0;

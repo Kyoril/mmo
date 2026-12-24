@@ -18,8 +18,6 @@ namespace mmo
 
     void Player::SendShutdownCountdown(uint32) {}
 
-    void Player::ClearDungeonBindingByInstanceId(InstanceId) {}
-
     void Player::RegisterPacketHandler(uint16, PacketHandler&&) {}
 
     void Player::ClearPacketHandler(uint16) {}

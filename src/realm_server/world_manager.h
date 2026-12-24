@@ -79,9 +79,6 @@ namespace mmo
 		/// PlayerManager::DisconnectAll for why this is a direct call.
 		void DisconnectAll();
 
-		/// Gets a world node by instance id.
-		std::shared_ptr<World> GetWorldByInstanceId(InstanceId instanceId);
-
 		/// Sends the realm-wide time of day to every authenticated world node.
 		/// @param timeOfDay Time of day in milliseconds since midnight.
 		/// @param transitionMs How long clients should blend towards the new time, 0 = instantly.
