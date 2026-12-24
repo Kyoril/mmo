@@ -98,6 +98,16 @@ TEST_CASE_METHOD(ReportFixture, "The report shows nodes, shards and dungeons", "
 			CHECK(shard["closesIn"] == 300);
 		}
 	}
+	// Not in the report, but GET /nodes names them.
+	std::vector<uint64> inDungeon;
+	messages.bus.Request(Endpoint::Rest(), Endpoint::Service(ServiceId::Placement), DescribeCluster(), [&inDungeon](const std::optional<ClusterDescription>& answer)
+	{
+		REQUIRE(answer);
+		inDungeon = answer->nodes[0].dungeonPlayers;
+	});
+	messages.Deliver();
+	CHECK(inDungeon == std::vector<uint64>{ 1 });
+
 	CHECK(cluster["queues"] == json::array());
 	CHECK(cluster["maps"] == json::array({
 		{ { "id", Alestia }, { "name", "Alestia" }, { "dungeon", false } },
@@ -171,9 +181,15 @@ TEST_CASE_METHOD(ReportFixture, "An answer that an order has overtaken is not gi
 	REQUIRE(service->PlaceInDungeon(1, Crypt, GenerateInstanceId(), NodeA));
 	report.Invalidate();
 	get();
+
+	// The old answer arrives. Whoever asks now waits for the new one.
+	messages.queue.front()();
+	messages.queue.pop_front();
+	REQUIRE(players == std::vector<uint32>{ 0 });
+	get();
 	messages.Deliver();
 	CHECK(asked == 2);
-	CHECK(players == std::vector<uint32>{ 0, 1 });
+	CHECK(players == std::vector<uint32>{ 0, 1, 1 });
 	CHECK(Read()["nodes"][0]["players"] == 1);
 	CHECK(asked == 2);
 }

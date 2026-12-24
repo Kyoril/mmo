@@ -23,12 +23,16 @@ namespace
 	using Status = net::http::OutgoingAnswer::Status;
 	using Answers = std::vector<std::shared_ptr<web::PendingAnswer>>;
 
+	/// How many clients exist.
+	int g_clients = 0;
+
 	class DeferringClient final : public web::WebClient
 	{
 	public:
 		explicit DeferringClient(web::WebService& service, std::shared_ptr<Client> connection, Answers& waiting)
 			: web::WebClient(service, std::move(connection))
 		{
+			++g_clients;
 			RegisterDeferredRoute(Type::Get, "/later", [&waiting](const net::http::IncomingRequest&, std::shared_ptr<web::PendingAnswer> answer)
 			{
 				waiting.push_back(std::move(answer));
@@ -42,6 +46,8 @@ namespace
 				response.finishWithContent("text/plain", "direct", 6);
 			});
 		}
+
+		~DeferringClient() override { --g_clients; }
 
 		void handleRequest(const net::http::IncomingRequest& request, web::WebResponse& response) override { DispatchRoute(request, response); }
 	};
@@ -182,6 +188,8 @@ TEST_CASE_METHOD(WebFixture, "Nothing happens to an answer whose caller is gone"
 		service.Stop();
 	}
 
+	// The answer that nobody has given yet does not keep the client.
+	CHECK(g_clients == 0);
 	service.waiting.front()->Send(Status::OK, "text/plain", "late");
 	RunReady();
 	CHECK(received.empty());

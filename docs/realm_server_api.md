@@ -32,6 +32,8 @@ For error conditions, the server returns an appropriate HTTP status code along w
 Every endpoint except `/uptime` and `/create-world` can answer `503 Service Unavailable` with the status `UNAVAILABLE`: the part of the realm that knows
 the answer did not reply within five seconds. An order may still have been carried out.
 
+Keep the connection open until the answer arrives. A caller that closes its sending side after the request (`nc -N`) gets none.
+
 ## Endpoints
 
 ### Server Status
