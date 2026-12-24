@@ -80,6 +80,7 @@ namespace mmo
 
 			/// Whispers received, oldest first.
 			std::vector<std::string> whispers;
+			std::vector<std::string> partyChats;
 
 			/// Guild chat lines received, oldest first.
 			std::vector<std::string> guildChats;
@@ -3087,6 +3088,8 @@ namespace mmo
 				luabind::def_lambda("WaitUntilLanded", &luaWaitUntilLanded),
 				luabind::def_lambda("SendAreaTrigger", &luaSendAreaTrigger),
 				luabind::def_lambda("SendChatImpl", &luaSendChat),
+				luabind::def_lambda("GetPartyChatCount", []() { return static_cast<uint32>(g_runtime->partyChats.size()); }),
+				luabind::def_lambda("GetLastPartyChat", []() { return g_runtime->partyChats.empty() ? std::string() : g_runtime->partyChats.back(); }),
 				luabind::def_lambda("GetWhisperCount", []() { return static_cast<uint32>(g_runtime->whispers.size()); }),
 				luabind::def_lambda("GetLastWhisper", []() { return g_runtime->whispers.empty() ? std::string() : g_runtime->whispers.back(); }),
 				luabind::def_lambda("GetGuildChatCount", []() { return static_cast<uint32>(g_runtime->guildChats.size()); }),
@@ -3411,6 +3414,10 @@ namespace mmo
 				if (message.type == ChatType::Whisper)
 				{
 					runtime.whispers.push_back(message.message);
+				}
+				else if (message.type == ChatType::Group)
+				{
+					runtime.partyChats.push_back(message.message);
 				}
 				else if (message.type == ChatType::Guild)
 				{

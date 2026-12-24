@@ -281,9 +281,6 @@ namespace mmo
 		/// The group does not exist anymore. Everybody stays where they are.
 		void ForgetGroup(uint64 groupId);
 
-		/// A character is no longer in its group and stays where it is.
-		void OnLeftGroup(uint64 characterGuid);
-
 		/// The world node refused the character. Its place is free again.
 		void OnJoinFailed(uint64 characterGuid);
 

@@ -50,8 +50,15 @@ The delays are what 99 % of the whispers and saves stay below.
 | 5,000 | channels | yes | 18.2 % | 80 ms | 79 ms | 236 MB |
 | 10,000 | channels, three runs | yes | 41.7 / 43.5 % (first run not kept) | 168 / 163 / 167 ms | 193 / 204 / 200 ms | 427 MB |
 | 10,000 | friends and guilds as services | yes | 43.3 % | 153 ms | 183 ms | 437 MB |
+| 10,000 | the same on 2026-12-24, two runs | yes | 45.7 / 44.7 % | 174 / 170 ms | 219 / 227 ms | 447 / 436 MB |
+| 10,000 | groups as a service, three runs | yes | 42.4 / 43.0 / 41.3 % | 155 / 157 / 155 ms | 177 / 173 / 173 ms | 444 MB |
 
 The three equal runs with 5,000 players differ by more than half, so a difference of ten points between two single runs means nothing.
+
+Group messages take the way over the message bus now, also to players of the same process, and that does not show. While all groups were
+written to the database in one order, one of three runs was not valid: the 6,000 members joining at once held up the saves of
+characters for up to 14 seconds. Every group is written on its own since.
+
 Buffering the log brought nothing measurable on an SSD. More than 10,000 players were not tried.
 
 ## Where the time goes

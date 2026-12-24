@@ -25,6 +25,9 @@ namespace mmo
 		/// Owns the guilds.
 		Guilds,
 
+		/// Owns the groups.
+		Groups,
+
 		/// Decides on which world node and in which shard a character plays.
 		Placement
 	};

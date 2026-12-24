@@ -542,7 +542,7 @@ TEST_CASE_METHOD(GroupFixture, "A member in another shard is sent to the leader"
 	}
 	SECTION("until the member leaves the group")
 	{
-		service->OnLeftGroup(2);
+		service->ReconcileGroup(GroupId, 1, { 1 });
 		CHECK(link.cancelled == std::vector<uint64>{ 2 });
 		CHECK(service->GetDirectory().GetReservation(2).is_nil());
 	}
@@ -683,7 +683,7 @@ TEST_CASE_METHOD(GroupFixture, "A move that failed is tried again later", "[shar
 	SECTION("unless the member leaves the group")
 	{
 		service->OnMoveFailed(2);
-		service->OnLeftGroup(2);
+		service->ReconcileGroup(GroupId, 1, { 1 });
 		now += 5 * Minute;
 		const size_t before = link.moves.size();
 		service->Update();
@@ -732,7 +732,7 @@ TEST_CASE_METHOD(GroupFixture, "A game master is sent to any open shard", "[shar
 		service->Update();
 		service->ReconcileGroup(GroupId, 2, { 1, 2, 3 });
 		service->Update();
-		service->OnLeftGroup(1);
+		service->ReconcileGroup(GroupId, 2, { 2, 3 });
 		CHECK(service->IsMoveOrdered(1));
 		CHECK(std::count(link.cancelled.begin(), link.cancelled.end(), 1) == 0);
 		CHECK(service->GetDirectory().GetReservation(1) == second);

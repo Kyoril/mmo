@@ -177,6 +177,7 @@ its use credit and runs its `OnInteraction` triggers), `UseObject(g)` (uses a wo
 mailboxes, and every object while in godmode), `CancelCast()`, `StartAttack(g)`, `StopAttack()`,
 `MoveTo(x, y, z [, timeoutMs]) -> bool` (nav-mesh pathing),
 `SendChat(msg [, channel [, target]])` (channel `"say"` (default), `"party"`, `"yell"`, `"emote"`, `"guild"`, `"general"` or `"whisper"`, which needs the target name), `GetWhisperCount()` and `GetLastWhisper()` for whispers received,
+`GetPartyChatCount()` and `GetLastPartyChat()` for party chat received (the own messages too),
 `GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GetSayCount(g)` and `GetLastSay(g)`
 for what a creature said within earshot (its say lines, e.g. from a trigger's Say action), `GuildInvite(name)`,
 `GuildLeave()`, `LastGuildCommandResult()` / `ClearLastGuildCommandResult()` (game::guild_command_result, -1 for none),
@@ -184,8 +185,8 @@ for what a creature said within earshot (its say lines, e.g. from a trigger's Sa
 state below changes with the next login, so it shows what was stored), `TutorialStateCount()` /
 `IsTutorialStateKnown()` (states received since the connection was established), `IsTutorialEnabled()`,
 `IsTutorialLessonDone(id)`, `IsTutorialIntroQuestRewarded()`,
-`InviteToParty(name)`, `AcceptPartyInvitation()` (only once `HasPendingPartyInvitation()` is
-true: the realm disconnects a client that accepts with no invitation pending), `LeaveParty()`,
+`InviteToParty(name)`, `AcceptPartyInvitation()` (once `HasPendingPartyInvitation()` is true; without an
+invitation the realm only answers that there is none), `LeaveParty()`,
 `IsInParty()`, `GetPartyMemberCount()`, `EquipFromBackpack()` (asks the server to equip every
 backpack item; empty slots and unwearable items are rejected harmlessly),
 `SortInventory()` (stacks up and sorts backpack and bags; the server drops requests closer together than

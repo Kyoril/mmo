@@ -83,9 +83,28 @@ namespace mmo
 		RemovedFromGuild,
 		GuildRoster,
 
+		OpenGroup = 500,
+		GroupRoster,
+		CloseGroup,
+		InviteToGroup,
+		AcceptGroupInvitation,
+		DeclineGroupInvitation,
+		RemoveFromGroup,
+		LeaveGroup,
+		DisbandGroup,
+		SetGroupLoot,
+		GroupInvitation,
+		GroupInvitationDeclined,
+		GroupResult,
+		GroupDisbanded,
+		GroupChanged,
+
 		// Between workers
 		FindGuildPositions = 900,
-		GuildPositions
+		GuildPositions,
+		GroupMemberStats,
+		GroupText,
+		GroupPing
 	};
 
 	/// A message: a plain struct that can be written to a packet and read back.
