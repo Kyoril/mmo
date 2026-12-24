@@ -3,6 +3,8 @@
 #include "game_server/ai/creature_ai_state.h"
 #include "game_server/ai/creature_ai.h"
 #include "game_server/objects/game_creature_s.h"
+#include "game_server/world/universe.h"
+#include "game_server/world/world_instance.h"
 #include "base/macros.h"
 
 namespace mmo
@@ -37,6 +39,28 @@ namespace mmo
 	{
 		ASSERT(m_isActive);
 		m_isActive = false;
+	}
+
+	void CreatureAIState::PostTransition(std::function<void(CreatureAI&)> transition)
+	{
+		WorldInstance* world = GetControlled().GetWorldInstance();
+		if (!world)
+		{
+			return;
+		}
+
+		// Weak on purpose: the state refers to its AI and creature by reference, so keeping the state
+		// alive would not keep them alive.
+		world->GetUniverse().Post([weakThis = weak_from_this(), transition = std::move(transition)]()
+			{
+				const auto strongThis = weakThis.lock();
+				if (!strongThis || !strongThis->IsActive())
+				{
+					return;
+				}
+
+				transition(strongThis->GetAI());
+			});
 	}
 
 	void CreatureAIState::OnDamage(GameUnitS& attacker)

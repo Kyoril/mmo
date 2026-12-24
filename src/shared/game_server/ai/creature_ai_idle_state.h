@@ -67,6 +67,14 @@ namespace mmo
 
 		void OnWaitCountdownExpired();
 
+		/// Posts a combat state transition against the given unit to the universe.
+		/// @param victim The unit to attack.
+		void PostEnterCombat(GameUnitS& victim);
+
+		/// Posts an alert state transition for the given stealthed unit to the universe.
+		/// @param target The unit that was noticed.
+		void PostEnterAlert(GameUnitS& target);
+
 		void OnTargetReached();
 
 		void MoveToRandomPointInRange();

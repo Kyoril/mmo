@@ -37,15 +37,7 @@ namespace mmo
 
 		// Enter idle mode when home point was reached
 		m_onHomeReached = controlled.GetMover().targetReached.connect([this]() {
-			auto& ai = GetAI();
-			auto* world = ai.GetControlled().GetWorldInstance();
-			if (world)
-			{
-				auto& universe = world->GetUniverse();
-				universe.Post([&ai]() {
-					ai.Idle();
-					});
-			}
+			PostTransition([](CreatureAI& ai) { ai.Idle(); });
 			});
 
 		// Return to where the creature was on its patrol route when combat started rather than
@@ -66,12 +58,7 @@ namespace mmo
 		{
 			WLOG("Creature 0x" << std::hex << controlled.GetGuid() << std::dec << " cannot walk home, teleporting it there");
 			mover.Teleport(destination, facing);
-
-			auto& ai = GetAI();
-			if (auto* world = controlled.GetWorldInstance())
-			{
-				world->GetUniverse().Post([&ai]() { ai.Idle(); });
-			}
+			PostTransition([](CreatureAI& ai) { ai.Idle(); });
 		}
 	}
 
