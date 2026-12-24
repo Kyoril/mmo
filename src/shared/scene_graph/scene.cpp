@@ -28,6 +28,7 @@
 namespace mmo
 {
 	bool Scene::s_drawMerging = true;
+	bool Scene::s_figureShadowMerging = true;
 
 	void SceneQueuedRenderableVisitor::Visit(RenderablePass& rp)
 	{
@@ -1033,6 +1034,7 @@ namespace mmo
 			// Queue population mutates the shared render queue (and defers skinned entities to
 			// the batched animation pass) — main thread only.
 			const std::vector<String>& hidden = RenderDebugFilter::hiddenInShadows;
+			queue.SetMergingFigureParts(s_figureShadowMerging);
 			for (size_t i = 0; i < casters.size(); ++i)
 			{
 				if (casterVisible[i] && (hidden.empty() || !RenderDebugFilter::Contains(hidden, casters[i]->GetMovableType())))
@@ -1040,6 +1042,9 @@ namespace mmo
 					casters[i]->PopulateRenderQueue(queue);
 				}
 			}
+
+			// The view passes share the queue and need every part with its own material
+			queue.SetMergingFigureParts(false);
 		}
 
 		// Shadow passes write depth with the cascade camera; match the state Scene::Render sets for a

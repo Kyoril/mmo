@@ -488,6 +488,13 @@ namespace mmo
 		/// @brief Returns whether equal static meshes of a pass are merged into instanced draws.
 		[[nodiscard]] static bool IsDrawMergingEnabled() { return s_drawMerging; }
 
+		/// @brief Enables or disables drawing the opaque parts of a figure into shadow maps in one call.
+		/// @remark On by default, see SkinnedShadowCaster. The switch exists for A/B measurements.
+		static void SetFigureShadowMergingEnabled(const bool enabled) { s_figureShadowMerging = enabled; }
+
+		/// @brief Returns whether the opaque parts of a figure are drawn into shadow maps in one call.
+		[[nodiscard]] static bool IsFigureShadowMergingEnabled() { return s_figureShadowMerging; }
+
 		/// @brief Gathers every shadow-casting movable object whose world bounding box intersects the
 		///        given world-space region, in a single traversal. The cascaded shadow renderer calls
 		///        this once per frame (region = union of all cascade frusta) and then reuses the
@@ -762,6 +769,7 @@ namespace mmo
 
 		/// Global switch, see SetDrawMergingEnabled.
 		static bool s_drawMerging;
+		static bool s_figureShadowMerging;
 
 		typedef std::map<const Camera*, VisibleObjectsBoundsInfo> CamVisibleObjectsMap;
 		CamVisibleObjectsMap m_camVisibleObjectsMap;

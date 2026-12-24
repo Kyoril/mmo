@@ -250,12 +250,20 @@ namespace mmo
 		RenderQueueGroupMap m_groups;
 		uint8 m_defaultGroup;
 		uint16 m_defaultRenderablePriority;
-		
+		bool m_mergingFigureParts { false };
+
 	public:
 		RenderQueue();
 		virtual ~RenderQueue();
 
 		void Clear();
+
+		/// @brief Tells figures to queue their opaque parts as one draw instead of one per part.
+		/// @details Only for shadow maps, which know no materials. See SkinnedShadowCaster.
+		void SetMergingFigureParts(const bool enable) { m_mergingFigureParts = enable; }
+
+		/// @brief Whether figures queue their opaque parts as one draw.
+		[[nodiscard]] bool IsMergingFigureParts() const { return m_mergingFigureParts; }
 
 		void AddRenderable(Renderable& renderable, uint8 groupId, uint16 priority);
 

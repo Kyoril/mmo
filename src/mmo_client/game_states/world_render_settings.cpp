@@ -112,6 +112,10 @@ namespace mmo
 		m_connections += drawMergingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetDrawMergingEnabled(var.GetBoolValue()); });
 		Scene::SetDrawMergingEnabled(drawMergingVar->GetBoolValue());
 
+		ConsoleVar *figureShadowMergingVar = Add("gxFigureShadowMerging", "Draw the opaque parts of a figure (body, clothes, armour) into shadow maps in one call. 1 = on (faster), 0 = off.", "1");
+		m_connections += figureShadowMergingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetFigureShadowMergingEnabled(var.GetBoolValue()); });
+		Scene::SetFigureShadowMergingEnabled(figureShadowMergingVar->GetBoolValue());
+
 		ConsoleVar *shadowAlphaTestVar = Add("gxShadowAlphaTest", "Alpha test cut-out materials (leaves, grass) in shadow maps. 0 renders them as solid shapes: much faster in forests, but leaves cast blocky shadows.", "1");
 		m_connections += shadowAlphaTestVar->Changed.connect([](ConsoleVar &var, const std::string &) { GraphicsDevice::Get().SetAlphaTestedShadows(var.GetBoolValue()); });
 		GraphicsDevice::Get().SetAlphaTestedShadows(shadowAlphaTestVar->GetBoolValue());

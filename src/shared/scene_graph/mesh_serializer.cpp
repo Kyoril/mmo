@@ -588,6 +588,18 @@ namespace mmo
 
 	bool MeshDeserializer::ReadSubMeshChunkV3(io::Reader& reader, uint32 chunkHeader, uint32 chunkSize)
 	{
+		// File layout per vertex: position, color, uvw, normal, binormal, tangent.
+		struct FileVertex
+		{
+			float position[3];
+			uint32 color;
+			float uvw[3];
+			float normal[3];
+			float binormal[3];
+			float tangent[3];
+		};
+		static_assert(sizeof(FileVertex) == 64);
+
 		AABB bounds = m_mesh.GetBounds();
 
 		String name;
@@ -637,6 +649,10 @@ namespace mmo
 			subMesh.SetVisibleByDefault(visibleByDefault);
 		}
 
+		SkinnedPartSource source;
+		source.part = static_cast<uint16>(m_mesh.GetSubMeshCount() - 1);
+
+		std::vector<FileVertex> fileVertices;
 		if (!useSharedVertices)
 		{
 			// Read vertex data
@@ -671,25 +687,13 @@ namespace mmo
 				float u, v;
 			};
 
-			// File layout per vertex: position, color, uvw, normal, binormal, tangent.
-			struct FileVertex
-			{
-				float position[3];
-				uint32 color;
-				float uvw[3];
-				float normal[3];
-				float binormal[3];
-				float tangent[3];
-			};
-			static_assert(sizeof(FileVertex) == 64);
-
 			if (!HasBytes(reader, static_cast<size_t>(vertexCount) * sizeof(FileVertex)))
 			{
 				ELOG("Failed to read submesh vertex data");
 				return false;
 			}
 
-			std::vector<FileVertex> fileVertices(vertexCount);
+			fileVertices.resize(vertexCount);
 			if (!ReadBlock(reader, fileVertices.data(), fileVertices.size() * sizeof(FileVertex)))
 			{
 				ELOG("Failed to read submesh vertex data");
@@ -757,6 +761,7 @@ namespace mmo
 				}
 
 				subMesh.indexData->indexBuffer = GraphicsDevice::Get().CreateIndexBuffer(indexCount, IndexBufferSize::Index_16, BufferUsage::StaticWriteOnly, indices.data());
+				source.indices.assign(indices.begin(), indices.end());
 			}
 			else
 			{
@@ -768,6 +773,7 @@ namespace mmo
 				}
 
 				subMesh.indexData->indexBuffer = GraphicsDevice::Get().CreateIndexBuffer(indexCount, IndexBufferSize::Index_32, BufferUsage::StaticWriteOnly, indices.data());
+				source.indices = std::move(indices);
 			}
 		}
 
@@ -809,6 +815,16 @@ namespace mmo
 			}
 
 			subMesh.AddBoneAssignment(assign);
+		}
+
+		if (vertexBoneAssignmentCount > 0 && !fileVertices.empty() && !source.indices.empty())
+		{
+			source.positions.reserve(fileVertices.size());
+			for (const FileVertex& vertex : fileVertices)
+			{
+				source.positions.emplace_back(vertex.position[0], vertex.position[1], vertex.position[2]);
+			}
+			m_skinnedParts.push_back(std::move(source));
 		}
 
 		// Update bounding box
@@ -1012,6 +1028,11 @@ namespace mmo
 		if (m_mesh.HasSkeleton())
 		{
 			m_mesh.UpdateCompiledBoneAssignments();
+
+			if (m_skinnedParts.size() > 1)
+			{
+				m_mesh.SetSkinnedShadowGeometry(std::make_unique<SkinnedShadowGeometry>(m_mesh, m_skinnedParts));
+			}
 		}
 	}
 
