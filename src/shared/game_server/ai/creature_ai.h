@@ -119,6 +119,11 @@ namespace mmo
 		/// Enters the idle state.
 		void Idle();
 
+		/// Tells whether a unit can be engaged at all: alive and in the same world as the creature.
+		/// A posted state change has to ask again, the unit may have died or left since it was noticed.
+		/// @param unit The unit to check.
+		bool IsPresent(GameUnitS& unit) const;
+
 		/// Enters the combat state. This is usually called from the creatures idle state.
 		void EnterCombat(GameUnitS& victim);
 

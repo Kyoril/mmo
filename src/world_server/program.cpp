@@ -237,7 +237,8 @@ namespace mmo
 				conditionMgr,
 				groupManager);
 		if (!config.playerPublicAddress.empty() &&
-			!realmConnector->AcceptPlayers(config.playerPort, *bindAddress, config.playerPublicAddress, config.GetPlayerPublicPort()))
+			!realmConnector->AcceptPlayers(config.playerPort, *bindAddress, config.playerPublicAddress, config.GetPlayerPublicPort(),
+				std::chrono::milliseconds(config.playerSendIntervalMs)))
 		{
 			return 1;
 		}

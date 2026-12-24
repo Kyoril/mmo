@@ -2,13 +2,16 @@
 
 #pragma once
 
+#include "account_registry.h"
+#include "character_registry.h"
 #include "directory_messages.h"
 
 #include <unordered_map>
 
 namespace mmo
 {
-	/// Knows which characters are online, and on which worker.
+	/// Knows which characters are online, and on which worker. Decides which session an account belongs to, and who may use a
+	/// character.
 	///
 	/// A character can have two sessions for a moment, while a login replaces an older one. The session that
 	/// entered last counts.
@@ -40,11 +43,14 @@ namespace mmo
 		void OnReachedWorld(WorkerId worker, const CharacterReachedWorld& message);
 		void OnLeveled(WorkerId worker, const CharacterLeveled& message);
 		[[nodiscard]] CharacterFound Find(const String& name) const;
+		[[nodiscard]] CharacterFound Find(uint64 characterId) const;
 		void PublishOnline(uint64 characterId, const Character& character);
 		[[nodiscard]] static std::vector<Session>::iterator FindSession(Character& character, WorkerId worker, uint64 session);
 
 	private:
 		MessageBus& m_bus;
+		AccountRegistry m_accounts;
+		CharacterRegistry m_claims;
 		std::unordered_map<uint64, Character> m_characters;
 		std::unordered_map<String, uint64> m_byName;
 	};

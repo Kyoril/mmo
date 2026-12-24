@@ -3,6 +3,7 @@
 #include "login_connector.h"
 
 #include "player_manager.h"
+#include "services/directory/directory_messages.h"
 #include "version.h"
 
 #include "base/constants.h"
@@ -13,11 +14,12 @@
 
 namespace mmo
 {
-	LoginConnector::LoginConnector(asio::io_service & io, TimerQueue& queue, PlayerManager& playerManager)
+	LoginConnector::LoginConnector(asio::io_service & io, TimerQueue& queue, PlayerManager& playerManager, MessageBus& messageBus)
 		: auth::Connector(std::make_unique<asio::ip::tcp::socket>(io), nullptr)
 		, m_ioService(io)
 		, m_timerQueue(queue)
 		, m_playerManager(playerManager)
+		, m_messageBus(messageBus)
 		, m_willTerminate(false)
 		, m_pingCountdown(queue)
 	{
@@ -494,11 +496,11 @@ namespace mmo
 			// only the explanation is dropped, and the client falls back to its generic message.
 			WLOG("Login server sent unknown session kick reason " << static_cast<uint16>(reason)
 				<< " for account " << accountId << "; kicking without a reason");
-			m_playerManager.KickPlayerByAccountId(accountId);
+			m_messageBus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), KickAccount{ accountId });
 			return PacketParseResult::Pass;
 		}
 
-		m_playerManager.KickPlayerByAccountId(accountId, static_cast<auth::SessionKickReason>(reason));
+		m_messageBus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), KickAccount{ accountId, true, reason });
 
 		return PacketParseResult::Pass;
 	}

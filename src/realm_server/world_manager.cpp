@@ -16,8 +16,10 @@
 namespace mmo
 {
 	WorldManager::WorldManager(
+	    MessageBus& bus,
 	    size_t capacity)
-		: m_capacity(capacity)
+		: m_characterClaims(bus, LocalWorker)
+		, m_capacity(capacity)
 	{
 	}
 
