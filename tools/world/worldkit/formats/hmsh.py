@@ -31,6 +31,7 @@ class Submesh:
     positions: np.ndarray   # (n, 3) float32, model space
     uvs: np.ndarray         # (n, 2) float32
     indices: np.ndarray     # (m,) uint32 triangle list into positions
+    visible: bool = True    # drawn unless an item display hides it
 
 
 @dataclass
@@ -69,8 +70,7 @@ def _submesh_v3(cur: Cursor, version: int, stride: int, shared: tuple[np.ndarray
     name = cur.str8()
     material = cur.str16()
     uses_shared = cur.u8() != 0
-    if version >= 0x301:
-        cur.u8()   # visible by default
+    visible = version < 0x301 or cur.u8() != 0
     positions, uvs = shared if uses_shared else _vertices(cur, stride)
     indices = np.zeros(0, np.uint32)
     if cur.u8():
@@ -82,7 +82,7 @@ def _submesh_v3(cur: Cursor, version: int, stride: int, shared: tuple[np.ndarray
     cur.raw(cur.u32() * 10)   # bone assignments: u32 vertex, u16 bone, f32 weight
     if not cur.done():
         raise FormatError(f"{source}: {cur.remaining()} trailing bytes in submesh {name!r}")
-    return _check_indices(source, Submesh(name, material, positions, uvs, indices))
+    return _check_indices(source, Submesh(name, material, positions, uvs, indices, visible))
 
 
 def parse_hmsh(path: Path) -> MeshData:

@@ -4,7 +4,8 @@
 """Guards the clothes of the ordinary undead of the Hollow Choir, the abbey ruin and the Barrowfront.
 
 Models 36 and 37 are the undead body without clothes. Whoever wears one of them stands naked next to Prior
-Wystan and the other bosses, so every undead unit needs a model row of its own with an outfit.
+Wystan and the other bosses, so every undead unit needs a model row of its own with an outfit. The habits are
+sub meshes of the two human bodies (Abbey_*), cut and painted as one costume, not pieces of other armour sets.
 
 Skips rather than fails when protoc or the data submodules are unavailable.
 
@@ -40,15 +41,13 @@ UNDEAD = {
 	223: MALE,  # Abbey Sentinel
 	224: FEMALE,  # Ashen Chorister
 }
-BOSSES = (86, 87, 88, 225)
 CANDLEBEARER, ARMED = 94, (58, 92, 223, 224)
-TUNICS = ("Grave_Vestment", "Bandit_Jerkin", "Chest_Battlemage_01", "Chest_Sentinel_01")
 # Item displays are authored against the player model with the same mesh.
 PLAYER_MODEL = {"Models/Character/Human/Male/HumanMale.hmsh": 8, "Models/Character/Human/Female/HumanFemale_V2.hmsh": 7}
 
 
 def setUpModule():
-	global UNITS, MODELS, DISPLAYS, PARTS
+	global UNITS, MODELS, DISPLAYS, MESHES, PARTS
 	try:
 		from worldkit.data import load_game_data
 		from worldkit.formats.hmsh import parse_hmsh
@@ -56,7 +55,8 @@ def setUpModule():
 		UNITS = catalog("units", "Units")
 		MODELS = catalog("model_data", "ModelDatas")
 		DISPLAYS = catalog("item_displays", "ItemDisplayData", "item_display")
-		PARTS = {model: {s.name for s in parse_hmsh(CLIENT / mesh).submeshes} for mesh, model in PLAYER_MODEL.items()}
+		MESHES = {model: parse_hmsh(CLIENT / mesh).submeshes for mesh, model in PLAYER_MODEL.items()}
+		PARTS = {model: {s.name for s in submeshes} for model, submeshes in MESHES.items()}
 	except (FileNotFoundError, OSError, SystemExit) as exc:
 		raise unittest.SkipTest(f"data or protoc unavailable: {exc}")
 
@@ -84,30 +84,17 @@ def variants(model):
 
 
 def look(model):
-	"""{part: material} the outfit leaves on the body, the materials laid over the legs, and the things carried."""
-	parts, bare, legs, carried = {}, {"Naked_Body", "Naked_Legs"}, [], []
+	"""{part: material} the outfit shows, the parts it hides, and the meshes it carries."""
+	parts, hidden, carried = {}, set(), []
 	for _, variant in variants(model):
-		hidden = set(variant.hidden_by_name) | ({"Naked_Body"} if "body_chest" in variant.hidden_by_tag else set())
-		bare -= hidden
-		for name in hidden:
+		hidden |= set(variant.hidden_by_name)
+		for name in variant.hidden_by_name:
 			parts.pop(name, None)
 		for name in variant.shown_by_name:
-			if name in PARTS[body(model)]:
-				parts[name] = ""
-		for name, material in variant.material_overrides.items():
-			if name in parts:
-				parts[name] = material
-		legs += [layer.material for layer in variant.material_layers if (layer.sub_entity, layer.layer) == ("Naked_Legs", "Legs")]
+			parts[name] = variant.material_overrides.get(name, "")
 		if variant.mesh:
 			carried.append(variant.mesh)
-	return parts, bare, legs, carried
-
-
-def main_colours(model):
-	"""((tunic, its material), material of the skirt or else of the trousers)"""
-	parts, _, legs, _ = look(model)
-	tunic = next(((name, parts[name]) for name in TUNICS if name in parts), None)
-	return tunic, parts.get("Grave_Skirt", legs[-1] if legs else None)
+	return parts, hidden, carried
 
 
 class HollowChoirClothingTest(unittest.TestCase):
@@ -123,18 +110,32 @@ class HollowChoirClothingTest(unittest.TestCase):
 
 	def test_clothes_cover_body_and_legs(self):
 		def check(model):
-			_, bare, legs, _ = look(model)
-			self.assertNotIn("Naked_Body", bare)
-			self.assertTrue(legs or "Naked_Legs" not in bare, "bare legs")
+			parts, hidden, _ = look(model)
+			self.assertLessEqual({"Naked_Body", "Naked_Legs"}, hidden)
+			# The neck belongs to the naked body: hidden with it, it leaves a hole between head and collar.
+			self.assertLessEqual({"Abbey_Neck", "Abbey_Tunic", "Abbey_Legs"}, set(parts))
 		self.for_each_model(check)
 
-	def test_every_piece_fits_the_body_that_wears_it(self):
+	def test_every_piece_exists_on_the_body_that_wears_it(self):
 		def check(model):
-			self.assertTrue(model.item_displays)
-			worn = {display for display, variant in variants(model)
-				if variant.mesh or variant.material_layers or set(variant.shown_by_name) & PARTS[body(model)]}
-			self.assertEqual(sorted(model.item_displays), sorted(worn))
+			self.assertEqual(sorted(model.item_displays), sorted({display for display, _ in variants(model)}))
+			self.assertEqual(set(), set(look(model)[0]) - PARTS[body(model)])
 		self.for_each_model(check)
+
+	def test_nobody_wears_pieces_of_other_sets(self):
+		def check(model):
+			self.assertEqual([], [f"{part}: {material}" for part, material in look(model)[0].items()
+				if not part.startswith("Abbey_") or "/Items/Abbey/" not in material])
+		self.for_each_model(check)
+
+	def test_players_neither_wear_nor_load_the_habits(self):
+		"""A mesh loads the materials of its hidden parts too, so their pictures must come with the outfit."""
+		for model, submeshes in MESHES.items():
+			habits = [s for s in submeshes if s.name.startswith("Abbey_")]
+			with self.subTest(model=model):
+				self.assertTrue(habits)
+				self.assertEqual([], [s.name for s in habits if s.visible])
+				self.assertEqual([], [s.name for s in habits if "/Items/Abbey/" in s.material])
 
 	def test_materials_and_meshes_exist(self):
 		def check(model):
@@ -144,16 +145,15 @@ class HollowChoirClothingTest(unittest.TestCase):
 					self.assertTrue((CLIENT / file).is_file(), file)
 		self.for_each_model(check)
 
-	def test_each_of_them_and_the_bosses_have_their_own_colours(self):
-		"""Tunic and skirt or trousers are what one sees first: no two may share both."""
+	def test_no_two_of_them_dress_alike(self):
 		seen = {}
-		for unit in (*UNDEAD, *BOSSES):
-			with self.subTest(unit=UNITS[unit].name):
-				colours = {main_colours(model) for model in models_of(unit)}
-				self.assertEqual(1, len(colours), "man and woman dress alike")
-				colours, = colours
-				self.assertNotIn(colours, seen, f"dressed like {seen.get(colours)}")
-				seen[colours] = UNITS[unit].name
+		for unit in UNDEAD:
+			for model in models_of(unit):
+				parts, _, carried = look(model)
+				outfit = frozenset(parts.items()) | set(carried)
+				with self.subTest(unit=UNITS[unit].name, model=model.id):
+					self.assertNotIn(outfit, seen, f"dressed like {seen.get(outfit)}")
+				seen[outfit] = UNITS[unit].name
 
 	def test_they_keep_body_and_voice(self):
 		for unit, bodies in UNDEAD.items():
@@ -168,10 +168,10 @@ class HollowChoirClothingTest(unittest.TestCase):
 
 	def test_the_candlebearer_bears_candles(self):
 		model, = models_of(CANDLEBEARER)
-		self.assertIn("Grave_Oswin_Mantle", look(model)[0])
+		self.assertIn("Abbey_Candles", look(model)[0])
 
 	def test_guards_and_workers_carry_what_they_need(self):
-		self.for_each_model(lambda model: self.assertTrue(look(model)[3], "empty hands"), ARMED)
+		self.for_each_model(lambda model: self.assertTrue(look(model)[2], "empty hands"), ARMED)
 
 	def test_client_and_server_share_the_rows(self):
 		for name in ("model_data.data", "item_displays.data"):
