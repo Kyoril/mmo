@@ -1,0 +1,35 @@
+name: Nightly Retry
+
+# When GitHub had no machine for a nightly job (macOS on busy days), only the jobs that did not run
+# are repeated on the same run. Real failures are left alone, see tools/release/retry_lost_runners.py.
+on:
+  workflow_run:
+    workflows: ["Nightly Release"]
+    types: [completed]
+    branches: [develop]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+# The script follows the run until it is through, so the events of its own repeats wait here and
+# then find nothing left to do.
+concurrency:
+  group: nightly-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release
+
+      - name: Repeat the jobs that got no machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/release/retry_lost_runners.py --repo "$GITHUB_REPOSITORY" --run "${{ github.event.workflow_run.id }}"
