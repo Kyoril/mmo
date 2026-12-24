@@ -29,6 +29,8 @@ used object without a display in `data[1]` despawns until it respawns.
 - Three signal lanterns use the same two displays the other way round: 10 while they burn, 15 when out.
 - The beacon (object 66) runs trigger 330: Captain Vane calls out from the waypost, then three small groups
   come up the hill. They are summons, so they give no experience.
+  A wave only attacks whoever lit the beacon if that player is still within 100 m of it
+  (`CanSummonEngage`, all summons of triggers on persistent maps); otherwise it goes for what it meets.
 - Quest 42 is retired. Vane still ends it for players who carry it; its id stays taken.
 
 ## Murrow, Queen of the Gale
@@ -44,7 +46,7 @@ Unit 232, a rare boss for five players around level 12.
 - **Storm-Called Crows**: three at 70 % and three at 40 %. Below 25 % she enrages.
 - Loot: entry 73, one of five rares, a small chance for the epic glider.
 
-She is a crow at scale 8.5. Effects attached to a unit inherit its scale; `murrow.py` in
+She is a crow at scale 13. Effects attached to a unit inherit its scale; `murrow.py` in
 `tools/particle_gen/recipes` divides it out again (`BOSS_SCALE`). Change both together.
 
 Boss actions with the target "random player" only pick players who take part in the fight when the map is

@@ -7,6 +7,7 @@
 #include "game_server/chat_text_tokens.h"
 #include "game_server/objects/game_creature_s.h"
 #include "game_server/objects/game_world_object_s.h"
+#include "game_server/world/summon_targeting.h"
 #include "game_server/world/universe.h"
 #include "log/default_log_levels.h"
 #include "proto_data/project.h"
@@ -1829,7 +1830,7 @@ namespace mmo
 					}
 				}
 
-				if (aggroTarget && aggroTarget->IsAlive())
+				if (aggroTarget && CanSummonEngage(*world, position, *aggroTarget))
 				{
 					// Generating threat causes the AI to enter combat with the target.
 					summon->threatened(*aggroTarget, 1.0f);
