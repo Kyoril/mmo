@@ -15,6 +15,8 @@ campfire burns. This page is the common style. The class pages say what each spe
   flames, spirits), detail (sparks, embers, chips), and air that lingers (mist, dust, halo). Not everything at t = 0.
 - **Two related hues per effect.** Colours are authored as they look on screen. Pure primaries look like plastic.
 - **Magic is light, matter is lit.** Blood, dust, stone, wax, ink and smoke take the light of the scene and give none.
+- **Violet spells carry a cool light.** Grass reflects no blue, so a violet light with much red paints it orange. Keep the
+  red of the light below half of its blue and near its green: `(0.46, 0.38, 1.0)`.
 - **Readable in a fight.** Hits last 0.3 to 0.8 s, nothing hides a face for long, auras that last for minutes are sparse.
 
 ## Palettes

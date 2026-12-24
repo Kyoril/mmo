@@ -174,14 +174,14 @@ def holy_fire_impact():
 
 
 def holy_fire_burn():
-    """While it burns, 6 s: small white-gold tongues climb the body here and there, embers rise. Steady state ~28."""
+    """While it burns, 6 s: small white-gold tongues climb close to the body, embers rise. Steady state ~42."""
     # Single flames show their shape, so they start less hot than the ones that overlap in a pyre.
     hot = (1.00, 0.80, 0.46)
     body = dict(shape=hpar.SHAPE_CYLINDER, min_velocity=(-0.05, 0.8, -0.05), max_velocity=(0.05, 1.7, 0.05),
-                render_mode=hpar.RENDER_STRETCHED, length_scale=1.6)
+                render_mode=hpar.RENDER_STRETCHED, length_scale=1.6, noise_amplitude=0.7)
     return cc.warm(ParticleSystem(emitters=[
-        fx.flames("Burn Flames", 0.30, 20.0, holy_ramp(0.75, hot), 0.65, shape_extents=(0.27, 1.1, 0.1), **body),
-        fx.flames("Burn Licks", 0.16, 18.0, holy_ramp(0.9, hot), 0.5, shape_extents=(0.30, 1.3, 0.1), **body),
+        fx.flames("Burn Flames", 0.34, 30.0, holy_ramp(0.75, hot), 0.65, shape_extents=(0.235, 1.1, 0.06), **body),
+        fx.flames("Burn Licks", 0.18, 28.0, holy_ramp(0.9, hot), 0.5, shape_extents=(0.25, 1.25, 0.06), **body),
         fx.embers("Burn Embers", 0.018, FIRE_WHITE, 1.0, rate=8.0, lifetime=1.1, speed=0.4, trail=0.14,
                   end_colour=FIRE_AMBER, shape=hpar.SHAPE_CYLINDER, shape_extents=(0.36, 1.4, 0.2),
                   gravity=(0.0, 2.0, 0.0), noise_amplitude=3.5),

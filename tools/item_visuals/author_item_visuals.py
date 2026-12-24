@@ -58,7 +58,7 @@ SOUND_ENTRIES = [
 ]
 SND = {name: sid for sid, name, *_ in SOUND_ENTRIES}
 
-XP_LIGHT = {"r": 0.80, "g": 0.35, "b": 1.0}
+XP_LIGHT = {"r": 0.54, "g": 0.48, "b": 1.0}
 HEARTH_LIGHT = {"r": 1.0, "g": 0.75, "b": 0.35}
 INK_LIGHT = {"r": 1.0, "g": 0.86, "b": 0.5}
 HEALTH_LIGHT = {"r": 1.0, "g": 0.30, "b": 0.32}

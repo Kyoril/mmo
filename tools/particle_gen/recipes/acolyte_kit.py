@@ -346,14 +346,14 @@ def root_tendrils():
 
 def healing_blight():
     """Lingering Dread, a curse on healing: stale rose threads sink around the chest and grains trickle down. Sparse,
-    ~15 live particles."""
+    ~30 live particles."""
     return warm(ParticleSystem(emitters=[
-        fx.mist("Stale Haze", 0.65, 2.0, DREAD_HAZE, 0.3, lifetime=1.9, shape_extents=(0.3, 0.6, 0.2),
+        fx.mist("Stale Haze", 0.75, 3.2, DREAD_HAZE, 0.42, lifetime=1.9, shape_extents=(0.3, 0.6, 0.2),
                 offset=(0.0, 0.8, 0.0), min_velocity=(0.0, -0.25, 0.0), max_velocity=(0.0, -0.05, 0.0), **AROUND),
-        fx.threads("Stale Threads", 0.022, 2.6, SOUR, 0.9, lifetime=1.8, radius=0.38, height=0.4, orbital_speed=2.0,
+        fx.threads("Stale Threads", 0.028, 5.0, SOUR, 1.0, lifetime=1.8, radius=0.38, height=0.4, orbital_speed=2.0,
                    trail=0.6, end_colour=DREAD_DEEP, offset=(0.0, 1.0, 0.0), min_velocity=(0.0, -0.3, 0.0),
                    max_velocity=(0.0, -0.1, 0.0)),
-        fx.sparks("Stale Grains", 0.017, SOUR, 0.9, rate=6.0, lifetime=1.6, radius=0.4, height=0.9,
+        fx.sparks("Stale Grains", 0.022, SOUR, 1.0, rate=9.0, lifetime=1.6, radius=0.4, height=0.9,
                   offset=(0.0, 0.5, 0.0), min_velocity=(-0.05, -0.4, -0.05), max_velocity=(0.05, -0.1, 0.05)),
     ]), 1.9)
 

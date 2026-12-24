@@ -123,7 +123,7 @@ def pulse(r, g, b, a, ms):
     return {"r": r, "g": g, "b": b, "a": a, "duration_ms": ms}
 
 
-def blade(bone="hand_r", delay=120, emit=0.45, width=0.30, alpha=0.55):
+def blade(bone="hand_r", delay=120, emit=0.45, width=0.16, alpha=0.34):
     """A blade arc: a ribbon on the weapon hand for one swing. Timed (``emit_duration``), so it
     stops emitting after the swing and retires once its segments have faded. The sprite
     draws hairlines along the ribbon that thin out at both ends, so each arc reads as a crescent."""
@@ -131,7 +131,7 @@ def blade(bone="hand_r", delay=120, emit=0.45, width=0.30, alpha=0.55):
             "ribbon_trail": {
                 "material_name": "Particles/FX/FX_Blade.hmi",
                 "initial_width": width, "final_width": 0.0,
-                "initial_r": 0.96, "initial_g": 0.98, "initial_b": 1.0, "initial_a": alpha,
+                "initial_r": 0.80, "initial_g": 0.91, "initial_b": 1.0, "initial_a": alpha,
                 "final_r": 0.68, "final_g": 0.82, "final_b": 0.98, "final_a": 0.0,
                 "segment_lifetime": 0.18, "max_segments": 64,
                 "segment_interval": 0.012, "emit_duration": emit}}
@@ -166,11 +166,11 @@ def definitions():
          strike("Attack_1H_01", "Wounding Strike", "WoundingStrikeImpact", tint=wound_tint), []),
         ("Ruthless Strike", [77],
          strike("Attack_1H_02", "Ruthless Strike", "RuthlessStrikeImpact",
-                blades=[blade(width=0.36, alpha=0.62)],
+                blades=[blade(width=0.20, alpha=0.40)],
                 flash=light(STEEL_LIGHT, 1.6, 4.0), tint=wound_tint), []),
         ("Quick Cut", [163],
          strike("UnarmedAttack01", "Quick Cut", "QuickCutImpact", contact=JAB_CONTACT_MS,
-                blades=[blade(delay=60, emit=0.3, width=0.22, alpha=0.5)]), []),
+                blades=[blade(delay=60, emit=0.3, width=0.12, alpha=0.30)]), []),
         ("Twin Slash", [168],
          strike("Attack_1H_01", "Twin Slash", "TwinSlashImpact",
                 blades=[blade(), blade("hand_l", delay=240, emit=0.4)], tint=wound_tint), []),
@@ -182,7 +182,7 @@ def definitions():
         }, []),
         ("Knockout", [161], {
             CAST: [anim("UnarmedAttack01", "Knockout"),
-                   blade(delay=60, emit=0.3, width=0.24)],
+                   blade(delay=60, emit=0.3, width=0.13)],
             IMPACT: [fx("KnockoutImpact", scope="TARGET", bone="head", delay=JAB_CONTACT_MS,
                         flash=light(STUN_LIGHT, 2.0, 5.0, 0.05, 0.5))],
             AURA_IDLE: [fx("StunStars", scope="TARGET")],
@@ -227,7 +227,7 @@ def definitions():
         }, []),
         ("Counterstrike", [1435],
          strike("Attack_1H_02", "Counterstrike", "CounterstrikeImpact",
-                blades=[blade(width=0.32, alpha=0.6)],
+                blades=[blade(width=0.18, alpha=0.38)],
                 flash=light(TRICK_LIGHT, 1.4, 3.5)), []),
     ]
 

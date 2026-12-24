@@ -77,17 +77,17 @@ def smoke_bomb():
     around = dict(orbital_speed=0.9, radial_acceleration=-0.1, drag=1.5, noise_amplitude=0.6, **LEFT_BEHIND)
     return ParticleSystem(emitters=[
         fx.glare("Bomb Glare", 0.8, STEEL_HOT, 0.9, 0.11, offset=(0.0, 0.25, 0.0)),
-        fx.once(fx.smoke("Bomb Ground Smoke", 2.3, 1.0, SMOKE, 0.95, 1.8, shape_extents=(0.35, 0.25, 0.3),
+        fx.once(fx.smoke("Bomb Ground Smoke", 2.1, 1.0, SMOKE, 0.60, 1.8, shape_extents=(0.35, 0.25, 0.3),
                          min_start_speed=1.8, max_start_speed=8.5, drag=3.0, radial_acceleration=-1.4,
                          orbital_speed=0.5, noise_amplitude=0.7, min_velocity=FLAT, max_velocity=(0.0, 0.7, 0.0),
                          **LEFT_BEHIND), 30, spread=0.08),
-        fx.once(fx.smoke("Bomb Rising Body", 2.7, 1.0, SMOKE_DARK, 1.0, 1.6, shape_extents=(0.70, 1.1, 0.2),
+        fx.once(fx.smoke("Bomb Rising Body", 1.7, 1.0, SMOKE_DARK, 0.55, 1.4, shape_extents=(0.70, 1.1, 0.2),
                          min_velocity=(0.0, 0.3, 0.0), max_velocity=(0.0, 1.8, 0.0),
-                         **around), 40, delay=0.05, spread=0.20),
+                         **around), 22, delay=0.05, spread=0.20),
         # Seen from above, as in the game, only smoke that is higher than the head closes over the body.
-        fx.once(fx.smoke("Bomb Closing Smoke", 2.6, 1.0, SMOKE, 1.0, 1.5, shape_extents=(0.68, 1.1, 0.2),
+        fx.once(fx.smoke("Bomb Closing Smoke", 1.5, 1.0, SMOKE, 0.45, 1.3, shape_extents=(0.68, 1.1, 0.2),
                          offset=(0.0, 1.0, 0.0), min_velocity=(0.0, 0.1, 0.0), max_velocity=(0.0, 1.1, 0.0),
-                         **around), 42, delay=0.16, spread=0.22),
+                         **around), 20, delay=0.16, spread=0.22),
         fx.once(fx.mist("Bomb Shadow", 1.7, 1.0, SHADOW_DIM, 0.22, 1.4, shape_extents=(0.9, 1.6, 0.3),
                         min_start_rotation=0.0, max_start_rotation=6.28, min_velocity=FLAT,
                         max_velocity=(0.0, 0.8, 0.0), **around), 9, delay=0.15, spread=0.30),
