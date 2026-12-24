@@ -5,7 +5,7 @@
 
 Checked against the editor data:
 
-* every trainer wears an outfit of their own and carries a weapon;
+* every trainer wears an outfit of their own that covers body, legs and feet, and carries a weapon;
 * players of the trainer's class can train, reset their talents and read on, everybody else gets a
   menu of their own, and no sub page is a dead end;
 * a trainer greets approaching players of the own class only, now and then, one greeting at a time,
@@ -17,6 +17,7 @@ Skips rather than fails when protoc or the data submodules are unavailable.
 	python -m unittest tools.tests.test_briarwatch_trainers_data -v
 """
 
+import importlib
 import sys
 import unittest
 import wave
@@ -31,6 +32,8 @@ import world_fixtures  # noqa: F401,E402
 # unit -> (class condition, folder of the voice files)
 TRAINERS = {70: (2, "SerahWren"), 71: (1, "CorenAshfield"), 72: (3, "AlmiraDeene"), 73: (4, "VeslinMarr"),
 	74: (11, "JorenSlate")}
+# the bodies the item displays name: human woman and human man
+HUMAN_MODEL = {70: 7, 71: 8, 72: 7, 73: 8, 74: 8}
 LOCALES = {1: "deDE", 2: "enUS", 3: "frFR", 4: "ruRU"}
 OPTION_TRAINER, OPTION_MENU, OPTION_TRIGGER = 2, 3, 4
 EVENT_GOSSIP_ACTION, EVENT_PLAYER_APPROACH = 17, 30
@@ -68,12 +71,23 @@ class BriarwatchTrainersDataTest(unittest.TestCase):
 		return greetings[0]
 
 	def test_trainers_are_dressed_and_told_apart(self):
+		displays_module = importlib.import_module("item_display_pb2")
+		table = {entry.id: entry for entry in displays_module.ItemDisplayData.FromString(
+			(ROOT / "data/editor/data/item_displays.data").read_bytes()).entry}
 		outfits = set()
 		for unit_id in TRAINERS:
 			unit = self.units[unit_id]
 			self.assertEqual(unit.maleModel, unit.femaleModel)
 			displays = tuple(self.model_data[unit.maleModel].item_displays)
-			self.assertGreaterEqual(len(displays), 5, unit.name)
+			self.assertGreaterEqual(len(displays), 2, unit.name)
+			# Body, legs and feet are covered: the bare part is hidden or wears the cloth itself
+			covered = set()
+			for display in displays:
+				for variant in table[display].variants:
+					if variant.model in (0, HUMAN_MODEL[unit_id]):
+						covered.update(variant.hidden_by_name, variant.material_overrides, (layer.sub_entity for layer in variant.material_layers))
+			self.assertLessEqual({"Naked_Body", "Naked_Legs"}, covered, unit.name)
+			self.assertTrue({"Naked_Feet", "Naked_Boots"} & covered, unit.name)
 			outfits.add(displays)
 		self.assertEqual(len(TRAINERS), len(outfits))
 

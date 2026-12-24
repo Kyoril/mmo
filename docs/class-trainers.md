@@ -8,12 +8,17 @@ than a training window. Data only; `tools/tests/test_briarwatch_trainers_data.py
 | Part | Where | Briarwatch |
 |---|---|---|
 | Look | `model_data` with `item_displays` | 140–144 |
+| Belts and habit | `item_displays` (443 Coren, 444 Almira, 445 Serah, 446 Veslin) | 443–446 |
 | Class menu: train, reset talents (level 3), advice, a word on the place | `gossip_menus`, condition = own class | 60, 64, 68, 72, 76 |
 | Menu for every other class | next id, no condition, listed second on the unit | 61, 65, 69, 73, 77 |
 | Sub pages with a way back | the two ids after that | |
 | Talent reset | trigger 21, one `OnGossipAction` event `[menu id, option id]` per class menu | |
 | Greeting | one trigger `OnPlayerApproach` and one per line | 300–314 |
 | Voice | `sounds` 600–609, one file per client language | `Voice/Npc/<Trainer>/` |
+
+The belts of the armour sets stand 5 to 7 cm off the body so that they fit over any jerkin. The trainers
+wear `Slim_Belt` instead, a hidden part of both human bodies that lies close on the clothes; its materials
+are in `Models/Character/Items/Trainer/`. Use it for other people who wear fitted clothes.
 
 Veslin Marr teaches the shadow in the open camp, so his menu for other classes only talks about old
 land registers.
