@@ -11,6 +11,7 @@
 #include <span>
 
 #include "mesh.h"
+#include "skinned_shadow_geometry.h"
 
 namespace io
 {
@@ -211,6 +212,9 @@ namespace mmo
 		MeshVersion m_version;
 		MeshEntry m_entry;
 		Mesh& m_mesh;
+
+		/// The skinned parts, kept until their bone weights are compiled.
+		std::vector<SkinnedPartSource> m_skinnedParts;
 	};
 
 	namespace collision_recipe_read

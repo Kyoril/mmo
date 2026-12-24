@@ -4,7 +4,8 @@
 -- The marauder quests of the Kingsroad Waypost (135-138), the carpenter's quest (139) and the
 -- optional glider quests on the Gale Eyrie (140, 141). See docs/kingsroad.md.
 --
---   * Clues, signal lanterns and trunks: object-use credit on quest objects.
+--   * Clues at the wagon and ash billets: chests that hold a quest item.
+--   * Signal lanterns: object-use credit on quest objects.
 --   * The tally book: quest loot of a named enemy on the lookout of the tower.
 --   * The beacon on the platform: credit, then the rest of the gang comes up the hill.
 --   * Storm feathers: quest objects with loot.
@@ -13,16 +14,17 @@
 local me = Me()
 local MARAUDER, VETCH, MURROW = 66, 229, 232
 local TALLY_BOOK, FEATHER, GLIDER = 349, 350, 357
+local CLUE_ITEMS, ASH_BILLET = { [60] = 358, [61] = 359, [62] = 360 }, 361
 local OPEN = 39
 
 local VANE = { -206.5, 4.1, 458.2 }
 local WILMOT = { -36.5, 1.4, 556.5 }
 local ISBEL = { 38.6, 65.6, 690.2 }
 local CLUES = { [60] = { -140.2, 1.9, 468.4 }, [61] = { -131.4, 2.7, 475.6 }, [62] = { -135.2, 3.1, 476.0 } }
-local SIGNALS = { [63] = { -246.0, -0.7, 434.0 }, [64] = { -272.0, -0.6, 384.0 }, [65] = { -320.0, -2.1, 402.0 } }
+local SIGNALS = { [63] = { -270.7, 3.1, 465.2 }, [64] = { -293.6, -2.0, 377.2 }, [65] = { -337.6, 0.6, 399.3 } }
 local PLATFORM = { -283.0, 9.8, 403.0 }
 local BEACON = { -280.9, 9.7, 401.3 }
-local TRUNKS = { { -50.0, 0.6, 440.0 }, { 18.0, 3.7, 458.0 }, { -46.0, 1.7, 600.0 } }
+local TRUNKS = { { -48.75, 0.3, 440.1 }, { 19.1, 3.3, 457.4 }, { -46.0, 1.3, 601.25 } }
 local FEATHERS = { { 22.0, 53.3, 644.0 }, { 48.0, 63.3, 660.0 }, { 14.0, 62.2, 690.0 }, { 26.0, 66.4, 730.0 }, { 34.0, 68.0, 770.0 } }
 
 local function Port(p, dx, dz)
@@ -81,6 +83,12 @@ local function Take(itemId, count, what)
 	Assert(WaitUntil(function() return GetItemCount(itemId) >= count end, 6000, what), what .. " should be lootable")
 end
 
+local function Collect(entry, p, itemId, count, what)
+	local chest = Use(entry, p, what)
+	Take(itemId, count, what)
+	ReleaseLoot(chest)
+end
+
 local function Accept(questId, entry, p)
 	Port(p, 1.5, 1.0)
 	AcceptQuestFrom(Find(FindNearestUnitByEntry, entry, p, "giver of " .. questId), questId)
@@ -102,7 +110,7 @@ GM.Godmode(true)
 Sleep(500)
 
 Accept(135, 62, VANE)
-for entry, p in pairs(CLUES) do Use(entry, p, "clue " .. entry) end
+for entry, p in pairs(CLUES) do Collect(entry, p, CLUE_ITEMS[entry], 1, "clue " .. entry) end
 TurnIn(135, 62, VANE)
 
 Accept(136, 62, VANE)
@@ -137,17 +145,13 @@ KillAround({ MARAUDER, 48, 49 }, 45)
 TurnIn(138, 62, VANE, 1)
 
 Accept(139, 227, WILMOT)
-for n, p in ipairs(TRUNKS) do Use(67, p, "trunk " .. n) end
+for n, p in ipairs(TRUNKS) do Collect(67, p, ASH_BILLET, n, "billet " .. n) end
 TurnIn(139, 227, WILMOT)
 
 GM.LevelUp(10 - GetLevel(me))
 Sleep(500)
 Accept(140, 230, ISBEL)
-for n, p in ipairs(FEATHERS) do
-	local feather = Use(68, p, "storm feather " .. n)
-	Take(FEATHER, n, "storm feather " .. n)
-	ReleaseLoot(feather)
-end
+for n, p in ipairs(FEATHERS) do Collect(68, p, FEATHER, n, "storm feather " .. n) end
 TurnIn(140, 230, ISBEL)
 
 Accept(141, 230, ISBEL)

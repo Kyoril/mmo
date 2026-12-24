@@ -6,12 +6,24 @@ Why it was built and where everything is: [the plan](superpowers/plans/2026-12-2
 ## Places are world models
 
 Each place is one world model written by a job file in `data/world/kits/`
-(`briarwatch_village`, `kingsroad_waypost`, `kingsroad_plundered_wagon`, `kingsroad_watchtower`,
-`gale_eyrie`, `falconers_ledge`) and placed with `mmo_edit --apply-prop-kit <file>`. Change the job file,
+(`briarwatch_village`, `briarwatch_felled_ash`, `kingsroad_waypost`, `kingsroad_plundered_wagon`,
+`kingsroad_watchtower`, `kingsroad_lookout_east`, `kingsroad_lookout_west`, `kingsroad_tarn_landing`, `gale_eyrie`,
+`falconers_ledge`) and placed with `mmo_edit --apply-prop-kit <file>`. Change the job file,
 not the model. The ruined tower, its rubble, the felled logs and the clue props are own meshes under
 `Models/FalwynPlains/Ruins` and `Models/FalwynPlains/Props`.
 
 After moving anything with collision, rebuild the nav pages of the area.
+
+## Traders in Briarwatch
+
+| Unit | Vendor list | Goods |
+|---|---|---|
+| 53 Quartermaster Harlan Pike | 8 | bags, scrolls, potions, thread, leather armour |
+| 234 Osbert Fenwright, smith | 9 | weapons, bucklers, chain armour |
+| 235 Tilda Marsh, cook | 10 | food and drink |
+
+Each has a gossip menu (52 to 54) with the option that opens the shop. A trader without one opens the shop on the first
+click, and his quests cannot be reached.
 
 ## Light and effects on world objects
 
@@ -26,7 +38,12 @@ used object without a display in `data[1]` despawns until it respawns.
 
 ## The marauder quests (135 to 138)
 
-- Three signal lanterns use the same two displays the other way round: 10 while they burn, 15 when out.
+- What 135 and 139 ask for lies in chests (objects of type 0 with a loot entry and `requiredquest`): 60, 61, 62 at the
+  wagon, 67 beside the trunks. Use a `QuestObject` only where something changes for good, like a lantern that goes out.
+- The gang watches the road from two hides (east 268/466, west 340/398) and moves the loot by boat from the landing on
+  the tarn below the tower. Each has a signal lantern; that is why Vane wants them out (136).
+- The gang stands at least 20 m apart, so that a pull brings one or two. Only the pair at the tower's fire is closer.
+- The signal lanterns use the same two displays the other way round: 10 while they burn, 15 when out.
 - The beacon (object 66) runs trigger 330: Captain Vane calls out from the waypost, then three small groups
   come up the hill. They are summons, so they give no experience.
   A wave only attacks whoever lit the beacon if that player is still within 100 m of it
@@ -55,5 +72,7 @@ a persistent one. In an instance they still pick anyone inside.
 ## Rules checked by tests
 
 `tools/tests/test_kingsroad_data.py`: townsfolk stay 24 m away from enemies, lit lanterns have a light,
+the gang stands spread out,
+quest items lie in chests that hold them, Briarwatch has traders whose quests stay reachable,
 no quest below level 10 needs a glider place, every glider place has an updraft, Murrow's spawner and
 her loot.

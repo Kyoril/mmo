@@ -38,6 +38,11 @@ namespace mmo
 		return m_parent.GetOpacity();
 	}
 
+	bool SubEntity::IsExcludedFromDepthPrepass() const
+	{
+		return m_parent.HasSkeleton() || GetOpacity() < 1.0f;
+	}
+
 	const void* SubEntity::GetInstancingGeometry() const
 	{
 		// Merged draws know no opacity

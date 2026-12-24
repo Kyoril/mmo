@@ -122,6 +122,7 @@
 #include "editors/color_curve_editor/color_curve_editor.h"
 #include "editors/particle_system_editor/particle_system_editor.h"
 #include "editors/global_shader_parameters_editor/global_shader_parameters_editor.h"
+#include "editors/mesh_editor/foliage_lod_job.h"
 #include "editors/mesh_editor/mesh_collision_geometry.h"
 #include "log/default_log_levels.h"
 #include "proto_data/project.h"
@@ -503,6 +504,8 @@ int main(int argc, char* arg[])
 	// from their stored collision recipes (editor-only CSRC chunk), saves them and exits.
 	// `--build-collision <asset.hmsh> [--build-collision ...]` does the same, but gives meshes without a
 	// recipe the default one (all render triangles) first, like Collision > Build for a fresh import.
+	// `--build-foliage-lods <asset.hmsh> [--build-foliage-lods ...]` writes the simplified versions of plant
+	// meshes that the client draws in the distance (<name>_LOD1.hmsh, <name>_LOD2.hmsh) and exits.
 	// `--resave-mesh <asset.hmsh> [--resave-mesh ...]` loads the meshes and saves them again with
 	// their collision recipes, which bakes the load-time trim to four bone weights into the file.
 	// `--set-submesh-material <asset.hmsh> <submesh> <material> [...]` assigns a material to a
@@ -604,6 +607,34 @@ int main(int argc, char* arg[])
 				}
 
 				PostQuitMessage(allRebaked ? 0 : 1);
+				break;
+			}
+
+			if (std::string(args[i]) == "--build-foliage-lods")
+			{
+				static std::ofstream lodLog("foliage_lods.log", std::ios::out | std::ios::trunc);
+				static std::mutex lodLogMutex;
+				mmo::g_DefaultLog.signal().connect([](const mmo::LogEntry& entry)
+				{
+					std::scoped_lock lock{ lodLogMutex };
+					lodLog << entry.message << std::endl;
+				});
+
+				if (missingArgs(i, 1, "--build-foliage-lods <asset.hmsh> [--build-foliage-lods ...]"))
+				{
+					break;
+				}
+
+				bool allBuilt = true;
+				for (int j = 1; j + 1 < argCount; ++j)
+				{
+					if (std::string(args[j]) == "--build-foliage-lods")
+					{
+						allBuilt = mmo::BuildFoliageLodFiles(args[j + 1]) && allBuilt;
+					}
+				}
+
+				PostQuitMessage(allBuilt ? 0 : 1);
 				break;
 			}
 

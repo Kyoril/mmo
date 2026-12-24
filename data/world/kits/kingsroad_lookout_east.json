@@ -1,0 +1,324 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynPlains/Places/LookoutEastoftheTower.hwmo",
+  "name": "Lookout East of the Tower",
+  "props": [
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
+    "name": "Felled_Log_01 001",
+    "position": [
+     -0.726,
+     0.079,
+     -2.911
+    ],
+    "rotation": [
+     0.99194,
+     -0.03486,
+     0.1218,
+     -0.00111
+    ],
+    "scale": [
+     0.957,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
+    "name": "Felled_Log_01 002",
+    "position": [
+     -0.585,
+     0.693,
+     -2.967
+    ],
+    "rotation": [
+     0.99027,
+     0.0,
+     0.13917,
+     0.0
+    ],
+    "scale": [
+     0.823,
+     0.86,
+     0.86
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 003",
+    "position": [
+     -2.278,
+     -0.446,
+     -2.112
+    ],
+    "rotation": [
+     0.99992,
+     0.0,
+     -0.0,
+     0.01288
+    ],
+    "scale": [
+     0.22,
+     0.325,
+     0.22
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 004",
+    "position": [
+     -2.484,
+     -0.52,
+     -2.936
+    ],
+    "rotation": [
+     0.99997,
+     0.0,
+     0.0,
+     -0.0073
+    ],
+    "scale": [
+     0.22,
+     0.325,
+     0.22
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 005",
+    "position": [
+     1.069,
+     -0.49,
+     -2.946
+    ],
+    "rotation": [
+     0.99999,
+     0.0,
+     0.0,
+     -0.00519
+    ],
+    "scale": [
+     0.22,
+     0.325,
+     0.22
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 006",
+    "position": [
+     0.863,
+     -0.539,
+     -3.771
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     -0.0,
+     0.0008
+    ],
+    "scale": [
+     0.22,
+     0.325,
+     0.22
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Camp/SM_hc_Camptent_A.hmsh",
+    "name": "SM_hc_Camptent_A 007",
+    "position": [
+     0.144,
+     0.169,
+     2.256
+    ],
+    "rotation": [
+     0.99196,
+     -0.03309,
+     0.1218,
+     -0.00948
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_Seat.hmsh",
+    "name": "Felled_Log_Seat 008",
+    "position": [
+     0.268,
+     0.002,
+     -1.407
+    ],
+    "rotation": [
+     0.98109,
+     -0.03156,
+     0.1907,
+     -0.00984
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+    "name": "SM_hc_WoodBarrel 009",
+    "position": [
+     2.135,
+     -0.143,
+     -1.769
+    ],
+    "rotation": [
+     0.7781,
+     -0.02172,
+     0.62745,
+     -0.01996
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1.05
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
+    "name": "SM_hc_WoodCrate 010",
+    "position": [
+     2.207,
+     -0.089,
+     -0.653
+    ],
+    "rotation": [
+     0.94228,
+     -0.02439,
+     0.33368,
+     -0.0129
+    ],
+    "scale": [
+     0.8,
+     0.8,
+     0.8
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01 011",
+    "position": [
+     -3.709,
+     0.055,
+     -2.064
+    ],
+    "rotation": [
+     -0.7952,
+     0.0,
+     0.60635,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02 012",
+    "position": [
+     2.282,
+     -0.156,
+     -4.073
+    ],
+    "rotation": [
+     -0.82327,
+     0.0,
+     0.56765,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 013",
+    "position": [
+     -2.18,
+     -0.309,
+     -3.785
+    ],
+    "rotation": [
+     -0.03912,
+     0.0,
+     0.99923,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 014",
+    "position": [
+     0.221,
+     -0.308,
+     -4.487
+    ],
+    "rotation": [
+     -0.01597,
+     0.0,
+     0.99987,
+     0.0
+    ],
+    "scale": [
+     0.8,
+     0.8,
+     0.8
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 015",
+    "position": [
+     -3.396,
+     0.081,
+     0.434
+    ],
+    "rotation": [
+     0.73739,
+     0.0,
+     0.67546,
+     0.0
+    ],
+    "scale": [
+     0.8,
+     0.8,
+     0.8
+    ]
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynPlains/Places/LookoutEastoftheTower.hwmo",
+   "uniqueId": "8120455190362007",
+   "name": "Lookout East of the Tower",
+   "category": "Places",
+   "position": [
+    -268.0,
+    3.1586390592537805,
+    466.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

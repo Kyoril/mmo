@@ -7,6 +7,8 @@
 #include "scene_graph/render_queue.h"
 #include "scene_graph/scene_node.h"
 #include "skeleton_instance.h"
+#include "skinned_shadow_caster.h"
+#include "skinned_shadow_geometry.h"
 #include "tag_point.h"
 #include "base/profiler.h"
 #include "math/capsule.h"
@@ -118,6 +120,7 @@ namespace mmo
 		m_animationStates.reset();
 		m_skeleton.reset();
 		m_boneMatrices.clear();
+		m_shadowCaster.reset();
 		m_subEntities.clear();
 
 		m_mesh = mesh;
@@ -144,9 +147,26 @@ namespace mmo
 			return;
 		}
 
+		SkinnedShadowGeometry* shadowGeometry = nullptr;
+		if (renderQueue.IsMergingFigureParts() && HasSkeleton() && m_opacity >= 1.0f)
+		{
+			shadowGeometry = m_mesh->GetSkinnedShadowGeometry();
+		}
+
+		if (shadowGeometry)
+		{
+			if (!m_shadowCaster)
+			{
+				m_shadowCaster = std::make_unique<SkinnedShadowCaster>();
+			}
+			m_shadowCaster->Begin(*shadowGeometry);
+		}
+
+		uint16 part = 0;
 		for (const auto& subEntity : m_subEntities)
 		{
-			if (!subEntity->IsVisible())
+			const uint16 index = part++;
+			if (!subEntity->IsVisible() || (shadowGeometry && m_shadowCaster->Add(*subEntity, index)))
 			{
 				continue;
 			}
@@ -162,6 +182,11 @@ namespace mmo
 			}
 
 			renderQueue.AddRenderable(*subEntity, renderQueueGroup);
+		}
+
+		if (shadowGeometry)
+		{
+			m_shadowCaster->Queue(renderQueue, GetRenderQueueGroup());
 		}
 
 		if (HasSkeleton())

@@ -20,6 +20,7 @@
 
 namespace mmo
 {
+	class SkinnedShadowGeometry;
 	class VertexData;
 
 	struct VertexBoneAssignment
@@ -78,10 +79,9 @@ namespace mmo
 		typedef std::vector<uint16> IndexMap;
 
 	public:
-        explicit Mesh(String name)
-			: m_name(std::move(name))
-		{
-		}
+        explicit Mesh(String name);
+
+		~Mesh();
 
 	public: 
 		SubMesh& CreateSubMesh();
@@ -145,6 +145,13 @@ namespace mmo
 
         void InitAnimationState(AnimationStateSet& animationState);
 
+		/// @brief Gets the geometry from which figures with this mesh are drawn into shadow maps in one call.
+		/// @return Null for meshes without skeleton or with a single part, and for meshes changed since loading.
+		[[nodiscard]] SkinnedShadowGeometry* GetSkinnedShadowGeometry() const { return m_skinnedShadowGeometry.get(); }
+
+		/// @brief Sets the geometry for shadow maps. Adding or removing a sub mesh drops it again.
+		void SetSkinnedShadowGeometry(std::unique_ptr<SkinnedShadowGeometry> geometry);
+
 		AABBTree& GetCollisionTree() { return m_collisionTree; }
 
 		/// @brief Gets the looping positional sounds every placement of this mesh plays.
@@ -177,6 +184,7 @@ namespace mmo
 		std::vector<Matrix4> m_boneMatrices;
 		AABBTree m_collisionTree {};
 		std::vector<MeshSoundEmitter> m_soundEmitters;
+		std::unique_ptr<SkinnedShadowGeometry> m_skinnedShadowGeometry;
 	};
 
 	typedef std::shared_ptr<Mesh> MeshPtr;
