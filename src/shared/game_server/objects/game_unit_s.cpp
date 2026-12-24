@@ -143,9 +143,9 @@ namespace mmo
 		m_despawnCountdown.SetEnd(GetAsyncTimeMs() + despawnDelay);
 	}
 
-	void GameUnitS::WriteObjectUpdateBlock(io::Writer &writer, bool creation, bool spawned) const
+	void GameUnitS::WriteObjectUpdateBlock(io::Writer &writer, const FieldFilter& filter, bool creation, bool spawned) const
 	{
-		GameObjectS::WriteObjectUpdateBlock(writer, creation, spawned);
+		GameObjectS::WriteObjectUpdateBlock(writer, filter, creation, spawned);
 
 		// Speeds — if there is a pending forced speed change (ack not yet received),
 		// write the pending target speed so the object update does not overwrite the
@@ -173,9 +173,39 @@ namespace mmo
 			<< io::write<float>(getWriteSpeed(movement_type::Turn,           MovementChangeType::SpeedChangeTurnRate));
 	}
 
-	void GameUnitS::WriteValueUpdateBlock(io::Writer &writer, bool creation) const
+	uint8 GameUnitS::GetFieldAudience(const GameUnitS& viewer) const
 	{
-		GameObjectS::WriteValueUpdateBlock(writer, creation);
+		// A pet is as open to its owner as the owner's own character.
+		const GameUnitS& owner = GetTopOwner();
+		if (&owner == &viewer)
+		{
+			return field_audience::All;
+		}
+
+		// Relations no field is declared for are not worked out: this runs per viewer and update.
+		uint8 audience = field_audience::Everyone;
+		if constexpr ((UsedFieldAudiences & field_audience::Group) != 0)
+		{
+			if (owner.IsPlayer() && viewer.IsPlayer() && owner.AsPlayer().GetGroupId() != 0 &&
+				owner.AsPlayer().GetGroupId() == viewer.AsPlayer().GetGroupId())
+			{
+				audience |= field_audience::Group;
+			}
+		}
+
+		if constexpr ((UsedFieldAudiences & (field_audience::Friendly | field_audience::Hostile)) != 0)
+		{
+			if (UnitIsFriendly(viewer))
+			{
+				audience |= field_audience::Friendly;
+			}
+			else if (UnitIsEnemy(viewer))
+			{
+				audience |= field_audience::Hostile;
+			}
+		}
+
+		return audience;
 	}
 
 	void GameUnitS::RefreshStats()

@@ -30,14 +30,6 @@
 
 namespace mmo
 {
-	namespace update_type
-	{
-		enum Type
-		{
-			UpdateValues,
-		};
-	}
-
 	/// The tile the visibility grid files an object under: always the tile of its stored movement
 	/// snapshot, never of GetPosition. For a unit GetPosition is the mover's interpolated location,
 	/// which runs ahead of the snapshot while the unit walks. OnObjectMoved takes the old tile from
@@ -49,29 +41,6 @@ namespace mmo
 		grid.GetTilePosition(object.GetMovementInfo().position, gridIndex[0], gridIndex[1]);
 
 		return gridIndex;
-	}
-
-	static void CreateValueUpdateBlock(GameObjectS& object, std::vector<std::vector<char>>& out_blocks)
-	{
-		// Write create object packet
-		std::vector<char> createBlock;
-		{
-			io::VectorSink sink(createBlock);
-			io::Writer writer(sink);
-			constexpr uint8 updateType = update_type::UpdateValues;
-
-			// Header with object guid and type
-			const uint64 guid = object.GetGuid();
-			writer
-				<< io::write<uint8>(updateType)
-				<< io::write_packed_guid(guid);
-
-			// Write values update
-			object.WriteValueUpdateBlock(writer, false);
-		}
-
-		// Add block
-		out_blocks.push_back(createBlock);
 	}
 
 	bool SimpleMapData::IsInLineOfSight(const Vector3& posA, const Vector3& posB)
@@ -1288,14 +1257,26 @@ namespace mmo
 	{
 		const std::vector objects{ &object };
 
+		// Most changes of a player are its own business: money, quest progress, the bags. Leave out
+		// everybody who may see none of them, unless there are new auras to tell about.
+		const uint8 changedAudiences = object.GetChangedFieldAudiences();
+		const bool haveAurasChanged = object.IsUnit() && object.AsUnit().HaveAurasChanged();
+		const bool concernsEveryone = haveAurasChanged || changedAudiences == field_audience::None ||
+			(changedAudiences & field_audience::Everyone) != 0;
+
 		// Send updates to all subscribers in sight
 		const TileIndex2D center = GetObjectTile(object, *m_visibilityGrid);
 		ForEachSubscriberInSight(
 			*m_visibilityGrid,
 			center,
-			[&objects, &object](TileSubscriber& subscriber)
+			[&objects, &object, concernsEveryone, changedAudiences](TileSubscriber& subscriber)
 			{
 				auto& character = subscriber.GetGameUnit();
+
+				if (!concernsEveryone && (object.GetFieldAudience(character) & changedAudiences) == 0)
+				{
+					return;
+				}
 
 				if (object.IsUnit() &&
 					(!object.AsUnit().CanBeSeenBy(character) || subscriber.IsObjectHiddenForClient(object.GetGuid())))
@@ -1313,6 +1294,11 @@ namespace mmo
 
 				subscriber.NotifyObjectsUpdated(objects);
 			});
+
+		if (haveAurasChanged)
+		{
+			object.AsUnit().MarkAurasSent();
+		}
 
 		object.ClearFieldChanges();
 	}

@@ -205,6 +205,11 @@ namespace mmo
 		///        sends the rules separately, and the defaults must not overwrite the other members' rules).
 		void UpdateCharacterGroup(uint64 groupId, std::optional<std::pair<LootMethod, uint8>> lootRules = std::nullopt);
 
+		/// Sends the client the fields it may see now but could not before, after this player's relation
+		/// to other units has changed (it joined their group, or changed its faction). Does nothing as
+		/// long as no field depends on such a relation.
+		void RefreshFieldAudiences();
+
 		/// Sends a guild update to the realm server for this character.
 		void UpdateCharacterGuild(uint64 guildId);
 
@@ -1476,9 +1481,10 @@ namespace mmo
 		/// @brief GUID of the player who sent us a pending trade invitation, or 0 if none.
 		ObjectGuid m_tradeInviterGuid{ 0 };
 
-		/// @brief Tracks the GUIDs of all objects currently spawned at this client.
+		/// @brief Tracks the GUIDs of all objects currently spawned at this client, each with the
+		/// audiences (field_audience::Type) this player belonged to when it was last sent the object.
 		/// Used to ASSERT that no object is spawned twice without an intermediate despawn.
-		std::unordered_set<uint64> m_spawnedGuids;
+		std::unordered_map<uint64, uint8> m_spawnedGuids;
 
 		struct HeldPacket
 		{

@@ -130,6 +130,7 @@ namespace mmo
 		}
 
 		m_applied = apply;
+		m_owner.MarkAurasChanged();
 		m_owner.auraApplyChanged(*this, apply);
 
 		if (notify && m_owner.GetWorldInstance())
@@ -874,6 +875,7 @@ namespace mmo
 	{
 		++m_grantCount;
 		m_procCharges = m_baseProcCharges;
+		m_owner.MarkAurasChanged();
 
 		// Duration extension: remaining + base_duration, capped at effectiveMax
 		const GameTime now = static_cast<GameTime>(GetAsyncTimeMs());
@@ -920,6 +922,8 @@ namespace mmo
 		{
 			return;
 		}
+
+		m_owner.MarkAurasChanged();
 
 		// Not applied yet (restore, propagation) or one stack's magnitude regardless of count:
 		// nothing on the owner caches the old magnitude.

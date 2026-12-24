@@ -426,7 +426,7 @@ namespace mmo
 			ForEachSubscriberInSight(
 				m_character->GetWorldInstance()->GetGrid(),
 				tileIndex,
-				[oldGroup, groupId](TileSubscriber& subscriber)
+				[this, oldGroup, groupId](TileSubscriber& subscriber)
 				{
 					if (auto* player = dynamic_cast<GamePlayerS*>(&subscriber.GetGameUnit()))
 					{
@@ -435,12 +435,49 @@ namespace mmo
 						{
 							player->Invalidate(object_fields::Health);
 							player->Invalidate(object_fields::MaxHealth);
+
+							if (auto* member = dynamic_cast<Player*>(&subscriber); member && member != this)
+							{
+								member->RefreshFieldAudiences();
+							}
 						}
 					}
 				});
+
+			RefreshFieldAudiences();
 		}
 
 		RefreshMemberReports();
+	}
+
+	void Player::RefreshFieldAudiences()
+	{
+		constexpr uint8 relations = field_audience::Group | field_audience::Friendly | field_audience::Hostile;
+		if constexpr ((UsedFieldAudiences & relations) != 0)
+		{
+			if (!m_worldInstance)
+			{
+				return;
+			}
+
+			std::vector<GameObjectS*> affected;
+			for (const auto& [guid, audience] : m_spawnedGuids)
+			{
+				// A hidden unit receives no updates. It keeps its old audience, so the first update
+				// after it has become visible again catches up.
+				GameObjectS* object = m_worldInstance->FindObjectByGuid(guid);
+				if (object && object->IsUnit() && !IsObjectHiddenForClient(guid) &&
+					object->GetFieldAudience(*m_character) != audience)
+				{
+					affected.push_back(object);
+				}
+			}
+
+			if (!affected.empty())
+			{
+				NotifyObjectsUpdated(affected);
+			}
+		}
 	}
 
 	void Player::UpdateCharacterGuild(uint64 guildId)
@@ -582,13 +619,23 @@ namespace mmo
 			uint16 objectUpdateCount = objects.size();
 			for (const auto& object : objects)
 			{
-				if (!object->HasFieldChanges())
+				// A field this player could not see before counts as an update as well. The own
+				// character may not be on the list yet, but was sent in full.
+				const uint8 audience = object->GetFieldAudience(*m_character);
+				uint8 previousAudience = audience;
+				if (const auto known = m_spawnedGuids.find(object->GetGuid()); known != m_spawnedGuids.end())
+				{
+					previousAudience = std::exchange(known->second, audience);
+				}
+
+				const FieldFilter filter = object->GetFieldFilter(audience, previousAudience);
+				if (!object->HasFieldUpdateFor(filter))
 				{
 					objectUpdateCount--;
 					continue;
 				}
 
-				object->WriteObjectUpdateBlock(writer, false);
+				object->WriteObjectUpdateBlock(writer, filter, false);
 			}
 
 			sink.Overwrite(countPosition, reinterpret_cast<const char*>(&objectUpdateCount), sizeof(uint16));
@@ -643,6 +690,13 @@ namespace mmo
 		}
 
 		m_connector.flush();
+
+		// Being friend or foe to others depends on the own faction, too.
+		if (m_character->IsFieldChanged(object_fields::FactionTemplate) &&
+			std::find(objects.begin(), objects.end(), m_character.get()) != objects.end())
+		{
+			RefreshFieldAudiences();
+		}
 	}
 
 	void Player::NotifyObjectsSpawned(const std::vector<GameObjectS*>& requested, const game::spawn_reason::Type reason)
@@ -657,7 +711,7 @@ namespace mmo
 		for (auto* object : requested)
 		{
 			const uint64 guid = object->GetGuid();
-			if (!m_spawnedGuids.insert(guid).second)
+			if (!m_spawnedGuids.try_emplace(guid, object->GetFieldAudience(*m_character)).second)
 			{
 				ELOG("Double-spawn detected: GUID " << log_hex_digit(guid)
 					<< " (type=" << static_cast<int>(object->GetTypeId()) << ", at " << object->GetPosition() << ")"
@@ -705,7 +759,8 @@ namespace mmo
 			writer << io::write<uint16>(objects.size());
 			for (const auto& object : objects)
 			{
-				object->WriteObjectUpdateBlock(writer, true, reason == game::spawn_reason::Spawned);
+				const uint8 audience = object->GetFieldAudience(*m_character);
+				object->WriteObjectUpdateBlock(writer, object->GetFieldFilter(audience, audience), true, reason == game::spawn_reason::Spawned);
 			}
 
 			SendObjectUpdate(body, true);
