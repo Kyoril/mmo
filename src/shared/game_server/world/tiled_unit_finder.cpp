@@ -34,16 +34,11 @@ namespace mmo
 	{
 		ASSERT(m_units.count(&findable) == 0);
 		const Vector3& unitPos = findable.GetPosition();
-		const auto position = GetTilePosition(planar(unitPos));
-		auto& tile = m_grid(position[0], position[1]);
-
-		if (!tile) {
-			tile.reset(new Tile());
-		}
-		tile->AddUnit(findable);
+		Tile& tile = GetTile(GetTilePosition(planar(unitPos)));
+		tile.AddUnit(findable);
 
 		UnitRecord& record = *m_units.insert(std::make_pair(&findable, std::make_unique<UnitRecord>())).first->second;
-		record.lastTile = tile.get();
+		record.lastTile = &tile;
 	}
 
 	void TiledUnitFinder::RemoveUnit(GameUnitS& findable)
@@ -80,18 +75,24 @@ namespace mmo
 		if (topLeft[1] < 0) {
 			topLeft[1] = 0;
 		}
-		if (bottomRight[0] >= m_grid.width()) {
-			bottomRight[0] = m_grid.width() - 1;
+		if (bottomRight[0] >= m_grid.GetWidth()) {
+			bottomRight[0] = m_grid.GetWidth() - 1;
 		}
-		if (bottomRight[1] >= m_grid.height()) {
-			bottomRight[1] = m_grid.height() - 1;
+		if (bottomRight[1] >= m_grid.GetHeight()) {
+			bottomRight[1] = m_grid.GetHeight() - 1;
 		}
 
 		for (auto x = topLeft[0]; x <= bottomRight[0]; ++x)
 		{
 			for (auto y = topLeft[1]; y <= bottomRight[1]; ++y)
 			{
-				iterationCopyTile = GetTile(TileIndex2D(x, y)).GetUnits();
+				const Tile* tile = m_grid.Find(x, y);
+				if (!tile)
+				{
+					continue;
+				}
+
+				iterationCopyTile = tile->GetUnits();
 
 				for (GameUnitS* const element : iterationCopyTile.getElements())
 				{
@@ -116,12 +117,7 @@ namespace mmo
 
 	TiledUnitFinder::Tile& TiledUnitFinder::GetTile(const TileIndex2D& position)
 	{
-		auto& tile = m_grid(position[0], position[1]);
-		if (!tile) {
-			tile.reset(new Tile());
-		}
-
-		return *tile;
+		return m_grid.GetOrCreate(position[0], position[1]);
 	}
 
 	bool TiledUnitFinder::ToTileIndex(const float coordinate, const size_t gridLength, TileIndex& outIndex) const
@@ -151,15 +147,15 @@ namespace mmo
 		// would otherwise be filed into memory past the tile storage in release builds. Such a unit
 		// lands on an edge tile instead, and every lookup clamps the same way so it stays findable.
 		TileIndex2D output;
-		ToTileIndex(point[0], m_grid.width(), output[0]);
-		ToTileIndex(point[1], m_grid.height(), output[1]);
+		ToTileIndex(point[0], m_grid.GetWidth(), output[0]);
+		ToTileIndex(point[1], m_grid.GetHeight(), output[1]);
 		return output;
 	}
 
 	bool TiledUnitFinder::IsInBounds(const Vector3& position) const
 	{
 		TileIndex index;
-		return ToTileIndex(position.x, m_grid.width(), index) && ToTileIndex(position.z, m_grid.height(), index);
+		return ToTileIndex(position.x, m_grid.GetWidth(), index) && ToTileIndex(position.z, m_grid.GetHeight(), index);
 	}
 
 	TiledUnitFinder::Tile& TiledUnitFinder::GetUnitsTile(const GameUnitS& findable)

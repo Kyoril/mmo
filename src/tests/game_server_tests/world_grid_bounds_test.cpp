@@ -102,3 +102,56 @@ TEST_CASE("TiledUnitFinder keeps a unit moved far outside the map without corrup
 	finder.RemoveUnit(*outsider);
 	finder.RemoveUnit(*insider);
 }
+
+TEST_CASE("Searching for units creates no tiles", "[world_grid]")
+{
+	TiledUnitFinder finder(FinderTileWidth);
+
+	size_t found = 0;
+	finder.FindUnits(Circle(0.0f, 0.0f, 100.0f), [&found](GameUnitS&) { ++found; return true; });
+
+	CHECK(found == 0);
+	CHECK(finder.GetTileCount() == 0);
+}
+
+TEST_CASE("A unit may move into an unused part of the map during a search", "[world_grid]")
+{
+	asio::io_service io;
+	TimerQueue timers{ io };
+	proto::Project project;
+
+	TiledUnitFinder finder(FinderTileWidth);
+
+	std::vector<std::shared_ptr<GameUnitS>> units;
+	for (int i = 0; i < 3; ++i)
+	{
+		units.push_back(test::MakeUnit(project, timers));
+		units.back()->Relocate(Vector3(static_cast<float>(i), 0.0f, 0.0f), Radian(0.0f));
+		finder.AddUnit(*units.back());
+	}
+
+	size_t found = 0;
+	finder.FindUnits(Circle(0.0f, 0.0f, 50.0f), [&](GameUnitS&)
+		{
+			if (++found == 1)
+			{
+				const Vector3 before = units[2]->GetPosition();
+				units[2]->Relocate(Vector3(5000.0f, 0.0f, -5000.0f), Radian(0.0f));
+				finder.UpdatePosition(*units[2], before);
+			}
+			return true;
+		});
+
+	// The one that left is no longer inside the circle, or was the one reported first.
+	CHECK(found >= 2);
+	CHECK(found <= 3);
+
+	size_t foundFarAway = 0;
+	finder.FindUnits(Circle(5000.0f, -5000.0f, 50.0f), [&foundFarAway](GameUnitS&) { ++foundFarAway; return true; });
+	CHECK(foundFarAway == 1);
+
+	for (const auto& unit : units)
+	{
+		finder.RemoveUnit(*unit);
+	}
+}
