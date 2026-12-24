@@ -84,7 +84,7 @@ SND = {name[len("Mage - "):]: sid for sid, name, *_ in SOUND_ENTRIES}
 
 FROST_LIGHT = {"r": 0.35, "g": 0.75, "b": 1.0}
 FIRE_LIGHT = {"r": 1.0, "g": 0.55, "b": 0.18}
-ARCANE_LIGHT = {"r": 0.80, "g": 0.45, "b": 1.0}
+ARCANE_LIGHT = {"r": 0.54, "g": 0.48, "b": 1.0}
 
 
 def light(colour, intensity, range_, fade_in=0.15, fade_out=0.5):

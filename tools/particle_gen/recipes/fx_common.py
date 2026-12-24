@@ -38,11 +38,42 @@ SMOKE = FX + "FX_Smoke.hmi"
 HALO = FX + "FX_Halo.hmi"
 SPIKE = FX + "FX_Spike.hmi"
 SIGIL = FX + "FX_Sigil.hmi"
+# Motifs
+SLASH = FX + "FX_Slash.hmi"
+SWEEP = FX + "FX_Sweep.hmi"
+HOLY_CIRCLE = FX + "FX_HolyCircle.hmi"
+VOID_CIRCLE = FX + "FX_VoidCircle.hmi"
+MARK = FX + "FX_Mark.hmi"
+SCRIPT = FX + "FX_Script.hmi"
+INK = FX + "FX_Ink.hmi"
+SHAFT = FX + "FX_Shaft.hmi"
+GLARE = FX + "FX_Glare.hmi"
+FEATHER = FX + "FX_Feather.hmi"
+SKULL = FX + "FX_Skull.hmi"
+DROP = FX + "FX_Drop.hmi"
+BUBBLE = FX + "FX_Bubble.hmi"
+# Matter: lit by the scene, gives no light
+BLOOD = FX + "FX_Blood.hmi"
+BLOOD_DROP = FX + "FX_BloodDrop.hmi"
+BLOOD_MIST = FX + "FX_BloodMist.hmi"
+DUST = FX + "FX_Dust.hmi"
+CHIP = FX + "FX_Chip.hmi"
+LEAF = FX + "FX_Leaf.hmi"
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 
 STILL = (0.0, 0.0, 0.0)
 
 
-def _rgba(colour, alpha):
+def write(system, folder, filename):
+    """Writes an effect to ``data/client/Particles/<folder>/<filename>``."""
+    path = os.path.join(ROOT, "data", "client", "Particles", folder, filename)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    hpar.save(system, path)
+    print("wrote %s (%d emitters, %d bytes)" % (path, len(system.emitters), os.path.getsize(path)))
+
+
+def rgba(colour, alpha):
     return (colour[0], colour[1], colour[2], alpha)
 
 
@@ -54,8 +85,8 @@ def _loop(name, rate, lifetime, colour, alpha, end_colour, fade_in, fade_out, ov
         shape=hpar.SHAPE_CYLINDER, min_velocity=STILL, max_velocity=STILL, gravity=STILL,
         size_over_life=float_curve((0.0, 1.0), (1.0, 1.0)),
         color_over_lifetime=color_curve(
-            (0.0, _rgba(colour, 0.0)), (fade_in, _rgba(colour, alpha)),
-            (fade_out, _rgba(end_colour or colour, alpha * 0.85)), (1.0, _rgba(end_colour or colour, 0.0))))
+            (0.0, rgba(colour, 0.0)), (fade_in, rgba(colour, alpha)),
+            (fade_out, rgba(end_colour or colour, alpha * 0.85)), (1.0, rgba(end_colour or colour, 0.0))))
     params.update(defaults)
     params.update(overrides)
     return Emitter(**params)
@@ -89,8 +120,8 @@ def splinters(name, size, colour, alpha, lifetime, radius, height, rate=1.0, thi
 def sparks(name, size, colour, alpha, lifetime, radius, height, rate=1.0, **overrides):
     """Points of light that drift and twinkle."""
     twinkle = color_curve(
-        (0.0, _rgba(colour, 0.0)), (0.15, _rgba(colour, alpha)), (0.35, _rgba(colour, alpha * 0.35)),
-        (0.55, _rgba(colour, alpha)), (0.75, _rgba(colour, alpha * 0.3)), (1.0, _rgba(colour, 0.0)))
+        (0.0, rgba(colour, 0.0)), (0.15, rgba(colour, alpha)), (0.35, rgba(colour, alpha * 0.35)),
+        (0.55, rgba(colour, alpha)), (0.75, rgba(colour, alpha * 0.3)), (1.0, rgba(colour, 0.0)))
     overrides.setdefault("color_over_lifetime", twinkle)
     return _loop(name, rate, lifetime, colour, alpha, None, 0.2, 0.6, overrides,
                  shape_extents=(radius, height, 0.3),
@@ -183,17 +214,18 @@ def mist(name, size, rate, colour, alpha, lifetime, **overrides):
                  render_mode=hpar.RENDER_BILLBOARD, material_name=MIST)
 
 
-def sigil(name, size, colour, alpha, lifetime, delay=0.0, spin=0.5, grow=0.85):
-    """An arcane circle of hairlines on the ground that draws itself, turns and dissolves."""
+def sigil(name, size, colour, alpha, lifetime, delay=0.0, spin=0.5, grow=0.85, material=SIGIL):
+    """A circle of hairlines on the ground that draws itself, turns and dissolves. ``material``: SIGIL (arcane),
+    HOLY_CIRCLE, VOID_CIRCLE, MARK, SCRIPT or INK. Its outer ring lies at about 0.45 times ``size``."""
     return Emitter(
         name=name, simulation_space=hpar.SIM_LOCAL, loop=False, duration=0.05, start_delay=delay,
         spawn_rate=0.0, max_particles=2, bursts=[Burst(0.0, 1)], shape=hpar.SHAPE_POINT, offset=(0.0, 0.05, 0.0),
         min_lifetime=lifetime, max_lifetime=lifetime, min_velocity=STILL, max_velocity=STILL, gravity=STILL,
         min_start_size=size, max_start_size=size, min_angular_velocity=spin, max_angular_velocity=spin,
-        render_mode=hpar.RENDER_HORIZONTAL, material_name=SIGIL,
+        render_mode=hpar.RENDER_HORIZONTAL, material_name=material,
         size_over_life=float_curve((0.0, grow), (0.3, 1.0), (1.0, 1.03)),
-        color_over_lifetime=color_curve((0.0, _rgba(colour, 0.0)), (0.25, _rgba(colour, alpha)),
-                                        (0.55, _rgba(colour, alpha * 0.8)), (1.0, _rgba(colour, 0.0))))
+        color_over_lifetime=color_curve((0.0, rgba(colour, 0.0)), (0.25, rgba(colour, alpha)),
+                                        (0.55, rgba(colour, alpha * 0.8)), (1.0, rgba(colour, 0.0))))
 
 
 def flash(name, size, colour, alpha, lifetime, lift=0.0, delay=0.0, material=HALO, offset=None):
@@ -205,8 +237,8 @@ def flash(name, size, colour, alpha, lifetime, lift=0.0, delay=0.0, material=HAL
         offset=offset or (0.0, lift, 0.0), min_start_size=size, max_start_size=size,
         render_mode=hpar.RENDER_BILLBOARD, material_name=material,
         size_over_life=float_curve((0.0, 0.5), (0.25, 1.0), (1.0, 1.2)),
-        color_over_lifetime=color_curve((0.0, _rgba(colour, alpha)), (0.3, _rgba(colour, alpha * 0.6)),
-                                        (1.0, _rgba(colour, 0.0))))
+        color_over_lifetime=color_curve((0.0, rgba(colour, alpha)), (0.3, rgba(colour, alpha * 0.6)),
+                                        (1.0, rgba(colour, 0.0))))
 
 
 def front(name, start, end, colour, alpha, lifetime, delay=0.0):
@@ -227,8 +259,119 @@ def ground_front(name, start, end, colour, alpha, lifetime, delay=0.0):
         gravity=STILL, min_start_size=start, max_start_size=start, min_start_rotation=0.0, max_start_rotation=6.28,
         render_mode=hpar.RENDER_HORIZONTAL, material_name=RING,
         size_over_life=float_curve((0.0, 1.0), (0.35, 1.0 + (ratio - 1.0) * 0.72), (1.0, ratio)),
-        color_over_lifetime=color_curve((0.0, _rgba(colour, 0.0)), (0.08, _rgba(colour, alpha)),
-                                        (0.45, _rgba(colour, alpha * 0.7)), (1.0, _rgba(colour, 0.0))))
+        color_over_lifetime=color_curve((0.0, rgba(colour, 0.0)), (0.08, rgba(colour, alpha)),
+                                        (0.45, rgba(colour, alpha * 0.7)), (1.0, rgba(colour, 0.0))))
+
+
+def lasting_sigil(name, size, colour, alpha, spin=0.12, material=SIGIL, period=4.0):
+    """The same circle for as long as the effect runs: two of them overlap, so that it breathes instead of blinking."""
+    return _loop(name, 2.0 / period, period, colour, alpha, None, 0.35, 0.65, {}, max_particles=4,
+                 min_lifetime=period, shape=hpar.SHAPE_POINT, offset=(0.0, 0.05, 0.0),
+                 min_start_size=size, max_start_size=size, min_angular_velocity=spin, max_angular_velocity=spin,
+                 render_mode=hpar.RENDER_HORIZONTAL, material_name=material)
+
+
+def slash(name, size, colour, alpha, lifetime=0.24, roll=(0.0, 6.28), count=1, delay=0.0, offset=(0.0, 0.0, 0.0)):
+    """A blade cut that faces the camera: there at once, then it breaks up along its lines while it still grows."""
+    emitter = flash(name, size, colour, alpha, lifetime, delay=delay, material=SLASH, offset=offset)
+    emitter.bursts = [Burst(0.0, count)]
+    emitter.max_particles = count + 1
+    emitter.min_start_rotation, emitter.max_start_rotation = roll
+    emitter.sprite_sheet_columns = emitter.sprite_sheet_rows = 2
+    emitter.sprite_animation = hpar.SPRITE_RANDOM_STATIC
+    emitter.size_over_life = float_curve((0.0, 0.82), (0.2, 1.0), (1.0, 1.14))
+    emitter.color_over_lifetime = color_curve((0.0, rgba(colour, alpha)), (0.35, rgba(colour, alpha * 0.8)),
+                                              (1.0, rgba(colour, 0.0)))
+    return emitter
+
+
+def sweep(name, reach, colour, alpha, lifetime, turns=1.0, height=1.0, delay=0.0, count=1):
+    """The arc of a weapon swung around the body at ``height``. ``reach`` is the world radius of its edge."""
+    emitter = sigil(name, reach * 2.5, colour, alpha, lifetime, delay, -6.283 * turns / lifetime, 0.94, SWEEP)
+    emitter.offset = (0.0, height, 0.0)
+    emitter.bursts = [Burst(0.0, count)]
+    emitter.max_particles = count + 1
+    emitter.max_start_rotation = 6.28 if count > 1 else 0.0
+    emitter.color_over_lifetime = color_curve((0.0, rgba(colour, 0.0)), (0.12, rgba(colour, alpha)),
+                                              (0.6, rgba(colour, alpha * 0.8)), (1.0, rgba(colour, 0.0)))
+    return emitter
+
+
+def glare(name, size, colour, alpha, lifetime, delay=0.0, offset=(0.0, 0.0, 0.0)):
+    """The moment of a hard hit or a holy flash: uneven hairline rays, rolled at random. At most 0.2 s."""
+    emitter = flash(name, size, colour, alpha, lifetime, delay=delay, material=GLARE, offset=offset)
+    emitter.max_start_rotation = 6.28
+    return emitter
+
+
+def shafts(name, width, height, rate, colour, alpha, lifetime, radius=0.3, base=0.0, **overrides):
+    """Shafts of light that stand on the ground around the emitter, ``height`` units high."""
+    return _loop(name, rate, lifetime, colour, alpha, None, 0.35, 0.6, overrides,
+                 shape_extents=(radius, 0.0, radius), offset=(0.0, base + height * 0.5, 0.0),
+                 # Too slow to see, it only keeps the stretched picture upright.
+                 min_velocity=(0.0, 0.001, 0.0), max_velocity=(0.0, 0.0012, 0.0),
+                 min_start_size=width * 0.6, max_start_size=width, length_scale=height / width,
+                 render_mode=hpar.RENDER_STRETCHED, material_name=SHAFT)
+
+
+def feathers(name, size, colour, alpha, lifetime, radius, height, rate=1.0, **overrides):
+    """Feathers that sink and turn in the air."""
+    defaults = dict(min_velocity=(-0.15, -0.5, -0.15), max_velocity=(0.15, -0.2, 0.15), noise_amplitude=1.1,
+                    noise_frequency=0.7, length_scale=1.0, material_name=FEATHER)
+    defaults.update(overrides)
+    return splinters(name, size, colour, alpha, lifetime, radius, height, rate, radius, 0.0, 1.3, **defaults)
+
+
+def skull(name, size, colour, alpha, lifetime, offset=(0.0, 0.0, 0.0), rise=0.35, delay=0.0):
+    """A face of vapour that looms up, rises and dissolves. Never rolled."""
+    emitter = flash(name, size, colour, alpha, lifetime, delay=delay, material=SKULL, offset=offset)
+    emitter.min_velocity = emitter.max_velocity = (0.0, rise, 0.0)
+    emitter.size_over_life = float_curve((0.0, 0.62), (0.3, 1.0), (1.0, 1.3))
+    emitter.color_over_lifetime = color_curve((0.0, rgba(colour, 0.0)), (0.2, rgba(colour, alpha)),
+                                              (0.5, rgba(colour, alpha * 0.85)), (1.0, rgba(colour, 0.0)))
+    return emitter
+
+
+def bubbles(name, size, colour, alpha, lifetime, radius, height, rate=1.0, **overrides):
+    """Thin-skinned bubbles that rise, wobble and grow until they are gone."""
+    defaults = dict(min_velocity=(-0.05, 0.15, -0.05), max_velocity=(0.05, 0.45, 0.05), noise_amplitude=0.6,
+                    size_over_life=float_curve((0.0, 0.35), (0.8, 1.0), (1.0, 1.25)), material_name=BUBBLE,
+                    color_over_lifetime=color_curve((0.0, rgba(colour, 0.0)), (0.15, rgba(colour, alpha)),
+                                                    (0.9, rgba(colour, alpha)), (1.0, rgba(colour, 0.0))))
+    defaults.update(overrides)
+    return sparks(name, size, colour, alpha, lifetime, radius, height, rate, **defaults)
+
+
+def spirits(name, width, rate, colour, alpha, lifetime, radius, height, rise=0.9, end_colour=None, **overrides):
+    """Restless spirits: wide veils that wind upwards on paths of their own. Pair them with ``threads`` of the same
+    colour, which give the veil its bright line."""
+    defaults = dict(shape_extents=(radius, height, radius), min_velocity=(-0.1, rise * 0.6, -0.1),
+                    max_velocity=(0.1, rise, 0.1), noise_amplitude=2.6, noise_frequency=1.1, drag=0.6, material_name=VEIL)
+    defaults.update(overrides)
+    return threads(name, width, rate, colour, alpha, lifetime, radius, height, 0.6, 0.9, end_colour, **defaults)
+
+
+def blood(name, count, speed, width=0.09, lifetime=0.5, colour=(0.72, 0.04, 0.06), delay=0.0, **overrides):
+    """Strings of blood, thrown and pulled down. They take the light of the scene."""
+    defaults = dict(gravity=(0.0, -9.0, 0.0), noise_amplitude=1.0, trail=0.10, material_name=BLOOD)
+    defaults.update(overrides)
+    return once(embers(name, width, colour, 1.0, lifetime, speed, **defaults), count, delay)
+
+
+def dust(name, size, rate, colour, alpha, lifetime, **overrides):
+    """Dust that is whirled up. Takes the light of the scene."""
+    overrides.setdefault("material_name", DUST)
+    return smoke(name, size, rate, colour, alpha, lifetime, **overrides)
+
+
+def chips(name, size, count, colour, speed, lifetime=0.7, delay=0.0, **overrides):
+    """Chips of stone, bone, wax or metal that are knocked off, tumble and fall."""
+    defaults = dict(simulation_space=hpar.SIM_WORLD, shape=hpar.SHAPE_SPHERE, shape_extents=(0.1, 0.0, 0.0),
+                    min_velocity=(-0.4, 0.4, -0.4), max_velocity=(0.4, speed * 0.6, 0.4),
+                    min_start_speed=speed * 0.25, max_start_speed=speed, gravity=(0.0, -9.0, 0.0), drag=0.5,
+                    noise_amplitude=0.0, length_scale=1.2, material_name=CHIP)
+    defaults.update(overrides)
+    return once(splinters(name, size, colour, 1.0, lifetime, 0.1, 0.0, glint=0.25, spin=12.0, **defaults), count, delay)
 
 
 def once(emitter, count, delay=0.0, spread=0.0):

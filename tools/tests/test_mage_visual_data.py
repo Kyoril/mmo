@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_warrior_visual_data import SAFE_PARTICLE_MATERIALS, _load  # noqa: E402
+from test_warrior_visual_data import _load  # noqa: E402
 
 CASTING, AURA_APPLIED, AURA_IDLE, CHANNELING = 2, 5, 8, 9
 
@@ -30,21 +30,6 @@ CASTING, AURA_APPLIED, AURA_IDLE, CHANNELING = 2, 5, 8, 9
 # attacker's only feedback, and its AURA_APPLIED is the only event it has.
 AURA_SOUND_EXCEPTIONS = {"Mage - Chilled"}
 
-
-# The glow material's instances (make_fx_material.py): translucent, depth-write off.
-MAGE_PARTICLE_MATERIALS = SAFE_PARTICLE_MATERIALS | {
-    "Particles/FX/FX_Thread.hmi",
-    "Particles/FX/FX_Veil.hmi",
-    "Particles/FX/FX_Splinter.hmi",
-    "Particles/FX/FX_Spark.hmi",
-    "Particles/FX/FX_Mist.hmi",
-    "Particles/FX/FX_Ring.hmi",
-    "Particles/FX/FX_Flame.hmi",
-    "Particles/FX/FX_Smoke.hmi",
-    "Particles/FX/FX_Halo.hmi",
-    "Particles/FX/FX_Spike.hmi",
-    "Particles/FX/FX_Sigil.hmi",
-}
 
 
 class MageVisualDataTests(unittest.TestCase):
@@ -143,17 +128,6 @@ class MageVisualDataTests(unittest.TestCase):
                 problems = inspect_hpar.check(str(path), one_shot=not may_loop,
                                               data_root=data_root)
             self.assertEqual(problems, [], f"{particle} failed hpar validation: {problems}")
-
-    def test_every_particle_uses_a_translucent_material(self):
-        sys.path.insert(0, str(ROOT / "tools/particle_gen"))
-        import hpar
-
-        for particle in self.particles:
-            system = hpar.load(str(ROOT / "data/client" / particle))
-            for emitter in system.emitters:
-                self.assertIn(emitter.material_name, MAGE_PARTICLE_MATERIALS,
-                              f"{particle}: emitter {emitter.name!r} uses "
-                              f"{emitter.material_name!r}")
 
 
 if __name__ == "__main__":

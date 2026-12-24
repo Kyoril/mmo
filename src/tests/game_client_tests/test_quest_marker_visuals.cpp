@@ -44,12 +44,12 @@ TEST_CASE("A box quest marker is drawn as a gate across its shorter horizontal a
 	CHECK(edges[0].offset.z == Approx(-10.0f));
 	CHECK(edges[1].offset.z == Approx(10.0f));
 	CHECK(edges[0].extents.y == Approx(17.0f));
-	CHECK(edges[0].velocity.y > 0.0f);
+	CHECK(edges[0].direction.y > 0.0f);
 
 	// The lintel along the top, streaming across.
 	CHECK(edges[2].offset.y == Approx(8.5f));
 	CHECK(edges[2].extents.z == Approx(20.0f));
-	CHECK(edges[2].velocity.z != 0.0f);
+	CHECK(edges[2].direction.z != 0.0f);
 	CHECK(edges[2].extents.x < 1.0f);
 }
 

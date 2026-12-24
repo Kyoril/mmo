@@ -615,12 +615,13 @@ def void_sigil(size=512):
     return rgba
 
 
-def script_circle(size=512, seed=41):
+def script_circle(size=512, seed=41, weight=1.0):
     """Two lines of handwriting written round in a circle (`RENDER_HORIZONTAL`), with a flourish
     in the middle: a name written on the floor. The outer ruling sits at 0.92 of the half size.
 
     Drawn as pen strokes at four times the size, so the hairlines and the shades of a quill
     survive the reduction. No letter is a real one: the line reads as writing, not as a word.
+    ``weight`` scales the breadth of the pen.
     """
     from PIL import ImageDraw
 
@@ -636,7 +637,7 @@ def script_circle(size=512, seed=41):
     def stroke(points, thin, thick):
         """A quill stroke: broad on the way down, a hairline on the way up."""
         for (x0, y0, d0), (x1, y1, _) in zip(points, points[1:]):
-            width = (thin + (thick - thin) * d0) * big * 0.5
+            width = (thin + (thick - thin) * d0) * big * 0.5 * weight
             draw.line((x0, y0, x1, y1), fill=255, width=max(1, int(round(width))))
             r = width * 0.5
             draw.ellipse((x1 - r, y1 - r, x1 + r, y1 + r), fill=255)
@@ -668,7 +669,7 @@ def script_circle(size=512, seed=41):
     writing(0.560, 0.115, 42)
     for radius, width in ((0.92, 0.014), (0.89, 0.005), (0.50, 0.007)):
         inset = (1.0 - radius) * 0.5 * big
-        draw.ellipse((inset, inset, big - inset, big - inset), outline=255, width=int(width * big * 0.5))
+        draw.ellipse((inset, inset, big - inset, big - inset), outline=255, width=int(width * big * 0.5 * weight))
     # The flourish under a signature: a lying figure that narrows to both ends.
     points = []
     for t in np.linspace(0.0, 1.0, 160):

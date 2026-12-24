@@ -1,13 +1,11 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Particle effects for the Hollow Choir's trash, built on the Oswin recipe's helpers and palette
-so the Candlebearers read as part of Brother Oswin's vigil.
+Effects of the lesser enemies of the Hollow Choir. Run from the repo root::
 
-    py -3 tools/particle_gen/recipes/hollow_choir_trash.py
+    python tools/particle_gen/recipes/hollow_choir_trash.py
 
-Candlebearer_WaxPool.hpar -- GROUND_ACTIVE of Spilled Wax (spell 268): the flame a Candlebearer
-leaves where it falls. A small looping pool of burning wax, radius 2.2, held for the zone's
-6 s; the engine stops its emitters when the zone ends and lets them burn out (max 4 s).
+``Candlebearer_WaxPool.hpar``: Spilled Wax GROUND_ACTIVE (6 s, radius 2.2), the pool of burning wax a candle bearer
+leaves where it falls. Same wax and same flames as Brother Oswin's.
 """
 
 import os
@@ -15,85 +13,34 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import hollow_choir_oswin as oswin  # noqa: E402
-from hollow_choir_oswin import (AMBER, CANDLE_GOLD, CANDLE_HOT, EMBER, FLAME, INCENSE, RING_BAND,  # noqa: E402
-                                _e, _fade, write)
-from warrior_common import BEAM, RING, color_curve, float_curve, hpar, rgba  # noqa: E402
+import fx_common as fx
+import hollow_choir_common as hc
+from hollow_choir_common import FLAT, SOOT, WAX, WAX_GOLD, WAX_HOT, WICK_SMOKE, ParticleSystem, candles, hpar
 
+MOLTEN = (0.94, 0.70, 0.36)
 POOL_RADIUS = 2.2
 
 
 def wax_pool():
-    ring_size = 2.0 * POOL_RADIUS / RING_BAND
-    rim = _e(name="Pool Rim", loop=True, duration=1.0, spawn_rate=1.6, max_particles=6,
-             min_lifetime=2.4, max_lifetime=2.4,
-             min_velocity=(0.0, 0.03, 0.0), max_velocity=(0.0, 0.03, 0.0),
-             min_start_size=ring_size, max_start_size=ring_size,
-             min_angular_velocity=-0.3, max_angular_velocity=0.3,
-             render_mode=hpar.RENDER_HORIZONTAL, material_name=RING,
-             size_over_life=float_curve((0.0, 0.97), (1.0, 1.02)),
-             color_over_lifetime=color_curve(
-                 (0.00, rgba(AMBER, 0.0)),
-                 (0.30, rgba(CANDLE_GOLD, 0.40)),
-                 (0.70, rgba(AMBER, 0.40)),
-                 (1.00, rgba(AMBER, 0.0))))
-    # Molten wax on the floor: soft amber discs overlapping into a glowing puddle.
-    puddle = _e(name="Molten Wax", loop=True, duration=1.0, spawn_rate=7.0,
-                shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, POOL_RADIUS * 0.55),
-                min_lifetime=1.6, max_lifetime=2.0,
-                min_velocity=(0.0, 0.02, 0.0), max_velocity=(0.0, 0.03, 0.0),
-                min_start_size=1.6, max_start_size=2.4,
-                min_angular_velocity=-0.25, max_angular_velocity=0.25,
-                render_mode=hpar.RENDER_HORIZONTAL,
-                size_over_life=float_curve((0.0, 0.8), (1.0, 1.1)),
-                color_over_lifetime=color_curve(
-                    (0.00, rgba(AMBER, 0.0)),
-                    (0.30, rgba(CANDLE_GOLD, 0.26)),
-                    (0.80, rgba(AMBER, 0.22)),
-                    (1.00, rgba(AMBER, 0.0))))
-    # Flames licking up across the pool, out of sync.
-    flames = _e(name="Wax Flames", loop=True, duration=1.0, spawn_rate=26.0,
-                shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, POOL_RADIUS * 0.85),
-                min_lifetime=0.55, max_lifetime=0.85,
-                min_velocity=(0.0, 0.35, 0.0), max_velocity=(0.0, 0.8, 0.0),
-                min_start_size=0.35, max_start_size=0.65,
-                min_start_rotation=-0.2, max_start_rotation=0.2,
-                material_name=FLAME,
-                size_over_life=float_curve((0.0, 0.3), (0.25, 1.0), (0.7, 0.85), (1.0, 0.3)),
-                color_over_lifetime=color_curve(
-                    (0.00, rgba(CANDLE_HOT, 0.0)),
-                    (0.15, rgba(CANDLE_HOT, 0.9)),
-                    (0.55, rgba(CANDLE_GOLD, 0.8)),
-                    (1.00, rgba(AMBER, 0.0))))
-    embers = _e(name="Wax Embers", loop=True, duration=1.0, spawn_rate=10.0,
-                shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, POOL_RADIUS),
-                min_lifetime=0.8, max_lifetime=1.2,
-                min_velocity=(-0.15, 0.7, -0.15), max_velocity=(0.15, 1.5, 0.15),
-                min_start_size=0.05, max_start_size=0.09,
-                gravity=(0.0, 0.3, 0.0), noise_amplitude=1.2, noise_frequency=1.5,
-                render_mode=hpar.RENDER_STRETCHED, length_scale=2.5,
-                material_name=BEAM,
-                size_over_life=float_curve((0.0, 1.0), (1.0, 0.5)),
-                color_over_lifetime=_fade(EMBER, 0.95, peak=0.12, hold=0.6, end=AMBER))
-    smoke = _e(name="Wax Smoke", loop=True, duration=1.0, spawn_rate=4.0,
-               shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, POOL_RADIUS * 0.6),
-               min_lifetime=1.4, max_lifetime=1.8,
-               min_start_size=0.6, max_start_size=0.9,
-               min_angular_velocity=-0.6, max_angular_velocity=0.6,
-               gravity=(0.0, 1.2, 0.0), noise_amplitude=0.8, noise_frequency=1.0,
-               size_over_life=float_curve((0.0, 0.5), (1.0, 1.7)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(INCENSE, 0.0)),
-                   (0.30, rgba(INCENSE, 0.16)),
-                   (1.00, rgba(INCENSE, 0.0))))
-    return oswin.ParticleSystem(emitters=[puddle, rim, smoke, flames, embers])
-
-
-EFFECTS = [
-    (wax_pool, "Candlebearer_WaxPool.hpar"),
-]
+    """Radius 2.2: strings of molten wax creep over the floor, small flames dance on it and stand along its edge, embers
+    rise, thin smoke drifts off."""
+    r = POOL_RADIUS
+    wax = hc.strings("Molten Wax", 0.30, 14.0, MOLTEN, 1.0, 3.0, r, 0.02, 0.45, trail=2.4, end_colour=WAX,
+                     shape_extents=(r * 0.5, 0.02, r * 0.88), offset=(0.0, 0.08, 0.0), min_velocity=FLAT,
+                     max_velocity=FLAT, noise_amplitude=0.3, noise_frequency=1.6, drag=1.5, trail_segments=48)
+    return ParticleSystem(emitters=[
+        hc.at_once(hc.groove("Pool Soot", r, SOOT, 7.0, lifetime=2.2, speed=2.0, trail=1.6), 13),
+        hc.at_once(wax, 30),
+        hc.lasting_ring("Pool Rim", r, WAX_GOLD, 0.75),
+        hc.at_once(candles("Rim Flames", 0.34, 26.0, r, thickness=0.10), 9),
+        hc.at_once(candles("Pool Flames", 0.42, 32.0, r * 0.5, lifetime=0.6, thickness=r * 0.85), 12),
+        hc.smoke_strands("Pool Smoke", 0.11, 5.0, WICK_SMOKE, 0.40, 1.6, r * 0.5, 0.2, rise=1.0,
+                         shape_extents=(r * 0.5, 0.2, r * 0.8)),
+        fx.embers("Pool Embers", 0.030, WAX_HOT, 1.0, 1.1, 0.3, rate=11.0, trail=0.14, end_colour=WAX_GOLD,
+                  shape=hpar.SHAPE_CYLINDER, shape_extents=(r * 0.5, 0.1, r), gravity=(0.0, 1.8, 0.0),
+                  noise_amplitude=4.0),
+    ])
 
 
 if __name__ == "__main__":
-    for build, filename in EFFECTS:
-        write(build(), filename)
+    hc.main([(wax_pool, "Candlebearer_WaxPool.hpar")])

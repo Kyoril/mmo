@@ -229,6 +229,15 @@ namespace mmo
 		ParticleSystemParameters() = default;
 	};
 
+	/// @brief Gets the normal that the light of the scene uses for a particle.
+	/// @details A particle can be seen from both sides, so its normal always lies on the side of the viewer. One that
+	///          points away gets neither sun nor ambient light, and dust or blood turns black.
+	/// @param right Direction across the particle.
+	/// @param up Direction along the particle.
+	/// @param toCamera Vector from the particle to the camera.
+	/// @return The unit normal.
+	Vector3 GetParticleNormal(const Vector3& right, const Vector3& up, const Vector3& toCamera);
+
 	/**
 	 * @class ParticleRenderable
 	 * @brief Renders the particles of one @ref EmitterInstance as quads.
@@ -399,6 +408,10 @@ namespace mmo
 		[[nodiscard]] const Matrix4& GetWorldTransform() const { return m_renderTransform; }
 		[[nodiscard]] Vector3 GetEmitterWorldPosition() const { return m_emitterWorldPos; }
 
+		/// @brief Gets the position of the whole effect. All emitters of a system share it, whatever their offset, so that
+		///        sorting by depth keeps them in the order in which they were authored.
+		[[nodiscard]] const Vector3& GetSystemWorldPosition() const { return m_systemWorldPos; }
+
 		[[nodiscard]] ParticleRenderable* GetRenderable() const { return m_renderable.get(); }
 		[[nodiscard]] const AABB& GetBoundingBox() const { return m_boundingBox; }
 
@@ -454,6 +467,7 @@ namespace mmo
 		Matrix4 m_lastTrailTransform { Matrix4::Identity };
 		bool m_hasLastTrailTransform { false };
 		Vector3 m_emitterWorldPos { Vector3::Zero };
+		Vector3 m_systemWorldPos { Vector3::Zero };
 		mutable AABB m_boundingBox;
 
 		// --- Mesh rendering resources (renderMode == Mesh) ---

@@ -124,6 +124,19 @@ namespace mmo
 		}
 	}
 
+	Vector3 GetParticleNormal(const Vector3& right, const Vector3& up, const Vector3& toCamera)
+	{
+		Vector3 normal = right.Cross(up);
+		if (normal.GetSquaredLength() < 1e-6f)
+		{
+			// A particle without size, or a line. Any side will do as long as the viewer sees it.
+			normal = toCamera.GetSquaredLength() > 1e-6f ? toCamera : Vector3::UnitY;
+		}
+
+		normal.Normalize();
+		return normal.Dot(toCamera) < 0.0f ? -normal : normal;
+	}
+
 	// ========================================================================
 	// ParticleRenderable
 	// ========================================================================
@@ -168,8 +181,7 @@ namespace mmo
 
 	float ParticleRenderable::GetSquaredViewDepth(const Camera& camera) const
 	{
-		const Vector3 emitterPos = m_parent.GetEmitterWorldPosition();
-		const Vector3 diff = emitterPos - camera.GetDerivedPosition();
+		const Vector3 diff = m_parent.GetSystemWorldPosition() - camera.GetDerivedPosition();
 		return diff.GetSquaredLength();
 	}
 
@@ -212,8 +224,6 @@ namespace mmo
 		EnsureVertexBuffer(vertexCount);
 
 		auto* vertices = static_cast<POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX*>(m_vertexBuffer->Map(LockOptions::Discard));
-
-		const Vector3 normal = camForward;
 
 		for (size_t i = 0; i < particleCount; ++i)
 		{
@@ -334,6 +344,7 @@ namespace mmo
 
 			const Vector3 tangent = rightOffset.NormalizedCopy();
 			const Vector3 binormal = upOffset.NormalizedCopy();
+			const Vector3 normal = GetParticleNormal(tangent, binormal, camera.GetDerivedPosition() - worldPos);
 
 			const size_t baseIndex = i * 4;
 
@@ -406,7 +417,8 @@ namespace mmo
 		const Matrix4& bake = m_parent.IsTrailInWorld() ? Matrix4::Identity : m_parent.GetWorldTransform();
 		const Vector3 cameraPos = camera.GetDerivedPosition();
 		const Vector3 camRight = camera.GetDerivedOrientation() * Vector3::UnitX;
-		const Vector3 normal = camera.GetDerivedOrientation() * (-Vector3::UnitZ);
+		// Towards the viewer, like the normal of every other particle.
+		const Vector3 normal = camera.GetDerivedOrientation() * Vector3::UnitZ;
 
 		auto* vertices = static_cast<POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX*>(m_vertexBuffer->Map(LockOptions::Discard));
 
@@ -636,7 +648,7 @@ namespace mmo
 
 	float ParticleMeshRenderable::GetSquaredViewDepth(const Camera& camera) const
 	{
-		const Vector3 diff = m_parent.GetEmitterWorldPosition() - camera.GetDerivedPosition();
+		const Vector3 diff = m_parent.GetSystemWorldPosition() - camera.GetDerivedPosition();
 		return diff.GetSquaredLength();
 	}
 
@@ -1276,6 +1288,7 @@ namespace mmo
 		// Cache transforms used by the simulation and renderable.
 		m_renderTransform = (m_parameters.simulationSpace == SimulationSpace::Local) ? systemWorld : Matrix4::Identity;
 		m_emitterWorldPos = systemWorld.TransformAffine(m_parameters.offset);
+		m_systemWorldPos = systemWorld.GetTrans();
 
 		if (!m_warmedUp && m_parameters.warmupTime > 0.0f)
 		{

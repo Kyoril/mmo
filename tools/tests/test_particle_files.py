@@ -13,6 +13,12 @@ import inspect_hpar  # noqa: E402
 
 PARTICLES = os.path.join(ROOT, "data", "client", "Particles")
 
+# Materials outside Particles/FX/ that effects may use: the simulated fire of campfires and braziers, and its smoke.
+FIRE_MATERIALS = {"Particles/Particle_Campfire.hmi", "Particles/Particle_FireLick.hmi", "Particles/Particle_SmokeStream.hmi"}
+
+# Leftovers that no spell and no model plays.
+UNUSED_EFFECTS = {"FierySmoke.hpar", "FireBlast_Impact.hpar", "FrostImpact.hpar", "IceSmoke.hpar"}
+
 
 class ParticleFileTests(unittest.TestCase):
     def test_new_render_modes_round_trip(self):
@@ -50,6 +56,33 @@ class ParticleFileTests(unittest.TestCase):
                 recipe = {"__file__": os.path.join(ROOT, "tools", "particle_gen", "recipes", "generated.py"), "__name__": "generated"}
                 exec(inspect_hpar.dump_recipe(system, name), recipe)
                 self.assertEqual(hpar.dumps(recipe["build"]()), hpar.dumps(system))
+
+    @unittest.skipUnless(os.path.isdir(PARTICLES), "data/client is not checked out")
+    def test_all_effects_share_one_set_of_materials(self):
+        for folder, _, names in os.walk(PARTICLES):
+            for name in names:
+                if not name.endswith(".hpar") or name in UNUSED_EFFECTS:
+                    continue
+                path = os.path.join(folder, name)
+                for emitter in hpar.load(path).emitters:
+                    material = emitter.material_name
+                    with self.subTest(effect=os.path.relpath(path, PARTICLES), emitter=emitter.name):
+                        self.assertTrue(material.startswith("Particles/FX/") or material in FIRE_MATERIALS,
+                                        f"{material} does not belong to the common look (docs/particle_style.md)")
+                        self.assertTrue(os.path.isfile(os.path.join(ROOT, "data", "client", material)), f"{material} is missing")
+
+    @unittest.skipUnless(os.path.isdir(PARTICLES), "data/client is not checked out")
+    def test_shared_materials_are_translucent_without_depth_write(self):
+        # Rendered opaque, or with depth write, every particle becomes a hard rectangle.
+        folder = os.path.join(PARTICLES, "FX")
+        materials = [name for name in os.listdir(folder) if name.endswith(".hmi")]
+        self.assertGreater(len(materials), 20)
+        for name in materials:
+            with self.subTest(material=name), open(os.path.join(folder, name), "rb") as file:
+                data = file.read()
+                attributes = data[data.index(b"ATTR") + 8:]
+                self.assertEqual(attributes[3], 3, "not translucent")
+                self.assertEqual(attributes[4], 0, "writes depth")
 
     @staticmethod
     def _has_mesh_field(data, system):

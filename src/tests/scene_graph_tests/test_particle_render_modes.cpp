@@ -315,3 +315,19 @@ TEST_CASE("Trails stay within 16 bit indices", "[particle_render_modes]")
 	}
 	CHECK(ParticleRenderable::GetMaxTrails(ParticleTrailPool::MaxSegments) >= 500);
 }
+
+TEST_CASE("The normal of a particle points towards the viewer", "[particle_render_modes]")
+{
+	// The axes of a sprite that faces the camera, which looks along -Z.
+	const Vector3 toCamera(0.0f, 0.0f, 5.0f);
+	CHECK(GetParticleNormal(Vector3::UnitX, Vector3::UnitY, toCamera).IsNearlyEqual(Vector3::UnitZ));
+
+	// A mirrored sprite has the same light on it.
+	CHECK(GetParticleNormal(Vector3::UnitX, -Vector3::UnitY, toCamera).IsNearlyEqual(Vector3::UnitZ));
+
+	// A sprite on the ground is lit from above.
+	CHECK(GetParticleNormal(Vector3::UnitX, Vector3::UnitZ, Vector3(4.0f, 3.0f, 0.0f)).IsNearlyEqual(Vector3::UnitY));
+
+	// A collapsed sprite still has a usable normal.
+	CHECK(GetParticleNormal(Vector3::Zero, Vector3::Zero, toCamera).IsNearlyEqual(Vector3::UnitZ));
+}

@@ -10,9 +10,10 @@ Python tooling for the client's `.hpar` particle systems
 | `preview.py` | CPU-simulate an effect and render a contact sheet PNG |
 | `make_fx_sprites.py` | generate the fine sprites of the glow material (`Particles/FX/T_FX_*.htex`); all shape is in the alpha |
 | `make_fx_material.py` | generate the glow material `Particles/FX/FX_Glow.hmat` and its instances (`--instances` writes only these, which needs no shader compile) |
-| `make_sprites.py` | generate the soft glow/beam/ring sprites and import them as DXT5 `.htex` |
-| `recipes/fx_common.py` | building blocks of the fine effects: threads, splinters, embers, flames, mist, halos, fronts |
-| `recipes/` | mostly one script per authored effect, each writing its own `.hpar`; some scripts write several related effects (e.g. `warrior_abilities.py` writes seven), and shared helper modules such as `warrior_common.py` write nothing themselves |
+| `fx_shapes.py` | the drawn motifs among them: cuts, circles, light shafts, feathers, skull, drops, leaves |
+| `make_sprites.py` | generate the coarser sprites `Particles/T_Particle_*.htex`, among them the fire simulation of the campfires |
+| `recipes/fx_common.py` | building blocks of all effects: threads, splinters, embers, flames, mist, cuts, fronts, blood, dust |
+| `recipes/` | mostly one script per authored effect, each writing its own `.hpar`; some scripts write several related effects (e.g. `warrior_abilities.py` writes seven), and shared helper modules such as `scout_common.py` write nothing themselves |
 
 Requires `numpy` and `Pillow` (already needed by `tools/terrain_gen`).
 
@@ -35,7 +36,10 @@ that files written before the trailing `mesh_name` field grow by the 2 bytes of 
 string. Legacy v1.0 files are read and upgraded to v2.0 on write.
 
 `preview.py` is a rough CPU preview. `mmo_edit --capture-particles job.json` renders effects with the engine
-(HDR, bloom, trails) next to a character; the keys are listed in `src/mmo_edit/particle_capture_job.h`.
+(HDR, bloom, trails) next to a character; the keys are listed in `src/mmo_edit/particle_capture_job.h`. It writes its
+log next to the job file, so several captures can run at the same time.
+
+What effects should look like: `docs/particle_style.md`.
 
 See the `particle-author` skill (`.agents/skills/particle-author/`) for the authoring
 workflow, the field reference, effect recipes, and how effects get triggered in game.

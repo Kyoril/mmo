@@ -1,21 +1,19 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Human racial effects. Run from the repo root::
+The human racial, *Call of the Watch*. Run from the repo root::
 
-    py -3 tools/particle_gen/recipes/human_racials.py
+    python tools/particle_gen/recipes/human_racials.py
 
-Writes into ``data/client/Particles/Human/``.
+Writes two systems into ``data/client/Particles/Human/``, both one-shots. It is a call to duty, not a miracle: a horn is
+blown and the sound itself runs over the ground. Warm gold with an edge of cold steel, for the Watch and the Crown. No
+circles of signs, no shafts of light, those belong to the cleric.
 
-Art direction
--------------
-*Call of the Watch* is a call to duty, not a miracle. Warm gold with a steel-blue accent
-(the Watch and the Crown); no sigils or holy rays, which belong to the cleric. The activation
-is a horn-blast shockwave: a bright onset flash at the caster's feet, a gold ring and a steel
-ring racing outward over the 30 yd party radius, and banner-like gold sparks rising around
-the caster. The apply effect plays on every party member in range: a small gold ring at the
-feet and a few rising motes, low alpha.
-
-Both effects are one-shot; nothing here loops (``LOOPING_EFFECTS`` is empty).
+===============================  ======================  ========================================
+File                             Attach                  Notes
+===============================  ======================  ========================================
+CallOfTheWatchActivate.hpar      caster                  party radius 30, 1.6 s
+CallOfTheWatchApply.hpar         every ally in range     small and quiet, 1.1 s
+===============================  ======================  ========================================
 """
 
 import os
@@ -23,54 +21,49 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import cleric_common as cc  # noqa: E402
-from cleric_auras import column_flash, fast_ring, ground_motes  # noqa: E402
-from cleric_common import ParticleSystem, hpar  # noqa: E402
-
-WATCH_GOLD = (1.00, 0.78, 0.30)
-BANNER_GOLD = (1.00, 0.88, 0.52)
-STEEL_BLUE = (0.55, 0.70, 0.95)
-HOT = (1.00, 0.96, 0.82)
-
-OUT_DIR = os.path.join(cc.ROOT, "data", "client", "Particles", "Human")
-LOOPING_EFFECTS = set()
-
-
-def write(system, filename):
-    path = os.path.join(OUT_DIR, filename)
-    os.makedirs(OUT_DIR, exist_ok=True)
-    hpar.save(system, path)
-    print("wrote %s (%d emitters, %d bytes)"
-          % (path, len(system.emitters), os.path.getsize(path)))
+import fx_common as fx
+import warrior_common as wc
+from warrior_common import ParticleSystem
 
 
 def call_of_the_watch_activate():
-    """Caster ROOT. Horn-blast shockwave plus rising banner sparks."""
+    """The horn is blown: two fronts of sound run out one after the other, gold and steel, and drag streaks and dust
+    along. Around the caster wide bands of warm light rise like banners, with embers between them."""
     return ParticleSystem(emitters=[
-        cc.soft_flash("Onset Flash", size=1.6, colour=HOT, alpha=0.85, lifetime=0.22),
-        fast_ring("Gold Shockwave", start_size=0.8, end_size=12.0, colour=WATCH_GOLD,
-                  alpha=0.6, lifetime=0.9),
-        fast_ring("Steel Shockwave", start_size=0.6, end_size=8.0, colour=STEEL_BLUE,
-                  alpha=0.45, lifetime=0.8, delay=0.12),
-        column_flash("Rally Column", colour=BANNER_GOLD, hot=HOT, count=22, alpha=0.30),
-        ground_motes("Banner Sparks", colour=WATCH_GOLD, hot=HOT, count=40, radius=2.2,
-                     rise=2.6, alpha=0.75),
-        cc.spark_burst("Steel Sparks", count=18, speed=3.5, colour=STEEL_BLUE, size=0.08,
-                       lifetime=0.5, gravity=-3.0, drag=2.0),
+        wc.pressed_dust("Watch Dust", 30, 3.6, 6.5, alpha=0.15, lifetime=1.3, radius=0.8, material_name=fx.MIST),
+        fx.ground_front("Watch Front", 1.6, 30.0, wc.GOLD, 0.75, 0.85),
+        fx.ground_front("Watch Steel Front", 1.4, 20.0, wc.STEEL_SHADE, 0.65, 0.95, delay=0.18),
+        wc.racing_threads("Watch Streaks", 34, 0.05, 9.0, wc.GOLD, wc.GOLD_DEEP, lifetime=0.8, turn=0.6, trail=0.2),
+        wc.rising_veils("Watch Banners", 11, 0.13, wc.GOLD, wc.GOLD, 0.85, 1.4, 0.75, 2.8, 2.6, trail=0.7,
+                        spread=0.4),
+        wc.rising_embers("Watch Embers", 44, 0.028, wc.GOLD, wc.GOLD_DEEP, 1.3, 0.9, 1.0, 3.6, spread=0.5),
+        fx.flash("Watch Light", 4.6, wc.GOLD, 0.6, 0.6, lift=1.2),
     ])
 
 
 def call_of_the_watch_apply():
-    """Recipient ROOT, every party member in range. Small, low alpha."""
+    """The call arrives: a narrow gold front at the feet, a few warm threads that wind up once around the body, embers
+    that pass the face and go out."""
     return ParticleSystem(emitters=[
-        fast_ring("Apply Ring", start_size=0.4, end_size=1.9, colour=WATCH_GOLD,
-                  alpha=0.7, lifetime=0.55),
-        cc.rising_motes("Apply Motes", colour=BANNER_GOLD, hot=HOT, count=12, radius=0.4,
-                        rise=1.7, size=0.20, lifetime=0.7, alpha=0.65, orbital=1.0,
-                        duration=0.15),
+        fx.ground_front("Heard Front", 0.6, 3.6, wc.GOLD, 0.6, 0.5),
+        wc.rising_threads("Heard Threads", 5, 0.028, wc.GOLD, wc.GOLD_DEEP, 0.9, 0.52, 5.0, 2.7, trail=0.36, spread=0.2),
+        wc.rising_threads("Heard Counter Threads", 5, 0.02, wc.GOLD, wc.GOLD_DEEP, 0.85, 0.42, -6.0, 3.0, trail=0.3,
+                          spread=0.25),
+        wc.rising_embers("Heard Embers", 16, 0.02, wc.GOLD, wc.GOLD_DEEP, 0.95, 0.45, 0.9, 2.4, spread=0.3),
+        fx.flash("Heard Light", 2.2, wc.GOLD, 0.25, 0.5, lift=1.0),
     ])
 
 
+EFFECTS = [
+    (call_of_the_watch_activate, "CallOfTheWatchActivate.hpar"),
+    (call_of_the_watch_apply, "CallOfTheWatchApply.hpar"),
+]
+
+
+def main():
+    for build, filename in EFFECTS:
+        fx.write(build(), "Human", filename)
+
+
 if __name__ == "__main__":
-    write(call_of_the_watch_activate(), "CallOfTheWatchActivate.hpar")
-    write(call_of_the_watch_apply(), "CallOfTheWatchApply.hpar")
+    main()
