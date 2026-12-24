@@ -357,7 +357,8 @@ namespace mmo
 			NamedCreature = 5,
 			/// Unit which raised this trigger by causing an event.
 			TriggeringUnit = 6,
-			/// A random player currently in the world instance.
+			/// A random living player in the world instance. On persistent maps a creature in combat
+			/// picks from the players it is fighting.
 			RandomPlayer = 7,
 			/// The player nearest to the trigger owner.
 			NearestPlayer = 8,

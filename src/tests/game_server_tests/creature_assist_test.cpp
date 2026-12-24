@@ -195,3 +195,23 @@ TEST_CASE_METHOD(AssistFixture, "A called ally does not call for help again", "[
 	REQUIRE(campMate->IsInCombat());
 	CHECK_FALSE(secondWave->IsInCombat());
 }
+
+TEST_CASE_METHOD(AssistFixture, "Only units in the fight count as combat participants", "[creature_ai][participants]")
+{
+	// Random target selection of world bosses relies on this: a bystander on the same map must
+	// never be struck by a mechanic of a fight it is not part of.
+	auto boss = SpawnStationary(*banditEntry, Vector3(0.0f, 0.0f, 0.0f));
+	auto attacker = SpawnStationary(*intruderEntry, Vector3(0.0f, 0.0f, 35.0f));
+	auto bystander = SpawnStationary(*intruderEntry, Vector3(0.0f, 0.0f, 90.0f));
+
+	boss->GetAI()->Idle();
+	RunPosted();
+	CHECK_FALSE(boss->IsCombatParticipant(attacker->GetGuid()));
+
+	boss->Damage(10, 0, attacker.get(), damage_type::MagicalAbility);
+	RunPosted();
+
+	REQUIRE(boss->IsInCombat());
+	CHECK(boss->IsCombatParticipant(attacker->GetGuid()));
+	CHECK_FALSE(boss->IsCombatParticipant(bystander->GetGuid()));
+}

@@ -1578,7 +1578,7 @@ namespace mmo
 		}
 		case trigger_action_target::RandomPlayer:
 		{
-			auto players = GetPlayersInWorld(GetWorldInstance(context));
+			auto players = GetPlayersForRandomTarget(context);
 			if (players.empty()) return nullptr;
 			std::uniform_int_distribution<size_t> dist(0, players.size() - 1);
 			return players[dist(randomGenerator)];
@@ -1613,7 +1613,7 @@ namespace mmo
 		}
 		case trigger_action_target::RandomPlayerNotVictim:
 		{
-			auto players = GetPlayersInWorld(GetWorldInstance(context));
+			auto players = GetPlayersForRandomTarget(context);
 			const GameUnitS* victim = (context.owner && context.owner->IsUnit()) ? context.owner->AsUnit().GetVictim() : nullptr;
 			if (players.size() > 1)
 			{
@@ -1654,6 +1654,23 @@ namespace mmo
 				}
 				return true;
 			});
+
+		return players;
+	}
+
+	std::vector<GameUnitS*> TriggerHandler::GetPlayersForRandomTarget(TriggerContext& context) const
+	{
+		WorldInstance* world = GetWorldInstance(context);
+		std::vector<GameUnitS*> players = GetPlayersInWorld(world);
+
+		const auto* creature = dynamic_cast<const GameCreatureS*>(context.owner);
+		if (world && world->IsPersistent() && creature && creature->IsInCombat())
+		{
+			std::erase_if(players, [creature](const GameUnitS* player)
+				{
+					return !creature->IsCombatParticipant(player->GetGuid());
+				});
+		}
 
 		return players;
 	}
