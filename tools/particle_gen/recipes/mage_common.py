@@ -3,8 +3,7 @@
 Shared palette and helpers for the mage spell effects (``data/client/Particles/Mage/``).
 
 The effects are built from the blocks in ``fx_common``, which draw with the glow material: linear light that blooms.
-Read its module docstring first. The sprites and constants of ``warrior_common`` are still exported for recipes of
-other classes that build on them; the mage does not use them any more.
+Read its module docstring first.
 
 Mage effects come in two lifetimes, and they follow different rules:
 
@@ -20,10 +19,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import warrior_common as wc
-from warrior_common import (  # noqa: F401  (re-exported for the school recipes)
-    BEAM, GLOW, RING, STAR, HOT, Burst, Emitter, ParticleSystem, color_curve, float_curve,
-    hpar, rgba, spark_burst, ground_ring, dust_cloud, soft_flash, energy_swirl)
+import fx_common as fx
+import hpar
+from fx_common import rgba  # noqa: F401  (re-exported for the school recipes)
+from hpar import ParticleSystem, color_curve, float_curve  # noqa: F401  (re-exported for the school recipes)
 
 # --- Palette -----------------------------------------------------------------------------
 # Frost: white-hot core -> pale cyan -> saturated azure.
@@ -35,11 +34,6 @@ FROST_MIST = (0.70, 0.85, 0.98)
 FROST_LIGHT = (0.64, 0.84, 1.00)
 FROST_LINE = (0.42, 0.72, 1.00)
 
-# Fire: yellow-white core -> orange -> crimson; smoke stays a lifted warm grey.
-FIRE_HOT = (1.00, 0.95, 0.70)
-FIRE_ORANGE = (1.00, 0.55, 0.12)
-FIRE_RED = (0.95, 0.22, 0.06)
-FIRE_SMOKE = (0.32, 0.26, 0.24)
 # Light of fire: the hottest part, the body of a flame, its dying edge.
 FIRE_LIGHT_HOT = (1.00, 0.80, 0.42)
 FIRE_LIGHT_BODY = (1.00, 0.50, 0.14)
@@ -47,16 +41,13 @@ FIRE_LIGHT_EDGE = (0.92, 0.22, 0.05)
 
 # Arcane: pink-white core -> violet -> magenta accent.
 ARCANE_HOT = (0.98, 0.90, 1.00)
-ARCANE_VIOLET = (0.66, 0.40, 1.00)
-ARCANE_MAGENTA = (0.95, 0.40, 0.90)
-ARCANE_BLUE = (0.45, 0.55, 1.00)
 # Light of arcane magic: pale violet lines, a pink accent, a deeper violet for what fades.
 ARCANE_LIGHT = (0.80, 0.66, 1.00)
 ARCANE_LIGHT_PINK = (1.00, 0.62, 0.96)
 ARCANE_LINE = (0.60, 0.42, 1.00)
 ARCANE_MIST = (0.62, 0.50, 0.95)
 
-ROOT = wc.ROOT
+ROOT = fx.ROOT
 OUT_DIR = os.path.join(ROOT, "data", "client", "Particles", "Mage")
 
 

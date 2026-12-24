@@ -188,10 +188,13 @@ def void_circle(size=1024, seed=109):
             cut = rng.uniform(0.0, 0.16)
             tip = (start[0] + (end[0] - start[0]) * (1.0 - cut), start[1] + (end[1] - start[1]) * (1.0 - cut))
             c.line([start, tip], rng.uniform(40, 135), 0.0012)
-    for i in range(63):
-        angle = FULL * i / 63 + rng.uniform(-0.02, 0.02)
-        reach = rng.uniform(0.10, 0.20) if i % 9 == 0 else rng.uniform(0.02, 0.07)
-        half = 0.012 if i % 9 == 0 else 0.005
+    # Thorns grow in thickets with bare stretches between them. Even spacing would look like a clock face.
+    thickets = [(FULL * i / 9 + rng.uniform(-0.2, 0.2), rng.uniform(0.05, 0.16)) for i in range(9)]
+    for i in range(72):
+        middle, width = thickets[i % 9]
+        angle = middle + rng.normal(0.0, width)
+        reach = rng.uniform(0.10, 0.20) if i < 9 else rng.uniform(0.02, 0.08)
+        half = 0.012 if i < 9 else rng.uniform(0.003, 0.007)
         c.draw.polygon([c.point(0.873, angle - half), c.point(0.873, angle + half),
                         c.point(0.873 - reach, angle + rng.uniform(-0.05, 0.05))], fill=int(rng.uniform(110, 230)))
     # Scratched signs between the star and the thorns.
@@ -295,8 +298,8 @@ def feather(size=128, seed=137):
 
 
 def skull(size=256, seed=139):
-    """A skull made of vapour. It is modelled as a relief and lit from above and behind, so that the light sits on the
-    brow, the cheekbones and the outline while sockets and temples stay dark. The jaw frays into wisps."""
+    """A skull made of vapour: an even haze in which sockets, nose and teeth stay dark. A relief gives it a little shape,
+    without highlights that would make it shine like plastic. Outline and jaw fray into wisps."""
     rng = np.random.default_rng(seed)
     big = size * 2
     xx, yy = _axes(big, big)
@@ -323,16 +326,19 @@ def skull(size=256, seed=139):
     relief += teeth * (0.035 * np.abs(np.cos(x * 44.0)) - 0.05 * np.exp(-((y + 0.455) / 0.010) ** 2))
     relief = _blur(relief, big * 0.004)
 
-    dy, dx = np.gradient(relief, 2.0 / big)
+    dy, dx = np.gradient(_blur(relief, big * 0.012), 2.0 / big)
     steep = 1.0 / np.sqrt(1.0 + dx * dx + dy * dy)
-    from_above = np.clip((0.75 * dy + 0.35 * steep) * steep ** 0.4, 0.0, 1.0)
-    outline = np.clip(1.0 - steep, 0.0, 1.0) ** 1.6
-    light = (0.10 + 0.55 * from_above + 0.55 * outline) * (1.0 - 0.94 * np.clip(socket * 1.3, 0.0, 1.0)) * (1.0 - 0.9 * nose)
+    from_above = np.clip(0.5 + 0.5 * dy * steep, 0.0, 1.0)
+    rim = np.clip(1.0 - steep, 0.0, 1.0) ** 1.2
+    light = (0.20 + 0.42 * from_above + 0.22 * rim) * (1.0 - 0.97 * np.clip(socket * 1.4, 0.0, 1.0)) * (1.0 - 0.92 * nose)
+    light *= 1.0 - 0.55 * teeth * np.abs(np.sin(x * 44.0)) ** 6 - 0.6 * teeth * np.exp(-((y + 0.455) / 0.012) ** 2)
 
-    strands = _smooth(0.28, 0.75, _fbm(rng, big, big, 13, 4, 4))
+    # Vapour: holes and strands in the haze, more of them towards the outline.
+    strands = _smooth(0.25, 0.78, _fbm(rng, big, big, 9, 4, 4))
+    torn = _smooth(0.30, 0.62, _fbm(rng, big, big, 5, 5, 4) + 0.75 * _smooth(0.24, 0.62, relief))
     fray = _smooth(0.42, 0.80, yy)
     tails = np.exp(-(xx / 0.24) ** 2) * strands ** 2 * _smooth(0.50, 0.72, yy) * 0.30
-    alpha = solid * light * (0.45 + 0.75 * strands) * (1.0 - 0.9 * fray) + tails
+    alpha = _blur(solid * light * torn, big * 0.0045) * (0.55 + 0.6 * strands) * (1.0 - 0.9 * fray) + tails
     alpha = np.clip(alpha * _border(xx, yy, 0.72) * 1.15, 0.0, 1.0)
     return _white(np.asarray(Image.fromarray(alpha.astype(np.float32)).resize((size, size), Image.LANCZOS)))
 
@@ -355,6 +361,27 @@ def bubble(size=128, seed=149):
     inside = 0.10 * (r < 0.70) * (r / 0.70) ** 4
     reflection = 0.85 * np.exp(-((r - 0.50) / 0.035) ** 2) * np.exp(-((theta + 2.2) / 0.38) ** 2)
     return _white((skin + inside + reflection) * (0.75 + 0.4 * _fbm(rng, size, size, 4, 4, 2)) * (1.0 - _smooth(0.85, 0.98, r)))
+
+
+def smoke(size=256, seed=167):
+    """Four clouds of smoke or dust, 2 x 2: broad and soft, combed along the x axis and frayed at the ends. The strands of the mist
+    are too thin for something dark, they look like feathers against a bright ground."""
+    rng = np.random.default_rng(seed)
+    frames = []
+    for _ in range(4):
+        xx, yy = _axes(size, size)
+        bend = _fbm(rng, size, size, 2, 2, 2) - 0.5
+        warp = _fbm(rng, size, size, 4, 4, 3) - 0.5
+        rows = (np.arange(size)[:, None] + (bend * 0.6 + warp * 0.2) * size) % size
+        lower = np.floor(rows).astype(int)
+        part = rows - lower
+        columns = np.arange(size)[None, :].repeat(size, axis=0)
+        strands = _fbm(rng, size, size, 2, 6, 4)
+        drawn = _smooth(0.2, 0.8, strands[lower, columns] * (1.0 - part) + strands[(lower + 1) % size, columns] * part)
+        r = np.sqrt((xx * 1.02 + warp * 0.55) ** 2 + (yy * 1.25 + bend * 0.8 + warp * 0.6) ** 2)
+        body = np.exp(-(r / 0.50) ** 2.6)
+        frames.append(_white(body * _border(xx, yy, 0.6) * (0.30 + 0.46 * drawn)))
+    return _sheet(frames, 2)
 
 
 def leaf(size=128, seed=151):
@@ -404,4 +431,5 @@ SPRITES = {
     "T_FX_Drop": drop,
     "T_FX_Bubble": bubble,
     "T_FX_Leaf": leaf,
+    "T_FX_Smoke": smoke,
 }

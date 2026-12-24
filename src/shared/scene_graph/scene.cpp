@@ -762,6 +762,12 @@ namespace mmo
 				continue;
 			}
 
+			// Only here, in the pass that draws them: the shadow and G-buffer passes have left already.
+			if (groupId == RenderQueueGroupId::Transparent)
+			{
+				group->SortByDepth(*m_activeCamera);
+			}
+
 			// GPU timing per queue group of the camera view (only recorded while profiling).
 			const char* gpuScope = nullptr;
 			if (m_pixelShaderType == PixelShaderType::GBuffer)

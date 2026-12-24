@@ -18,27 +18,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Instances the engine actually renders translucent. Particles/Additive.hmat above all is
-# typed Unlit, which the engine renders opaque -- that single mistake turned every particle
-# in the original warrior pass into a hard occluding rectangle.
-SAFE_PARTICLE_MATERIALS = {
-    "Particles/Particle_Beam.hmi",
-    "Particles/Particle_Glow.hmi",
-    "Particles/Particle_Ring.hmi",
-    "Particles/Particle_Star.hmi",
-    # The Spear path's sweep arc, gust smoke, torn leaves and Momentum wisps
-    # (make_sprites.py instances: translucent, depth-write off).
-    "Particles/Particle_Sweep.hmi",
-    "Particles/Particle_Smoke.hmi",
-    "Particles/Particle_Feather.hmi",
-    "Particles/Particle_Wisp.hmi",
-    # The item-use effects' flying points with their tail, the glare behind their flash and
-    # the recall circle.
-    "Particles/Particle_Comet.hmi",
-    "Particles/Particle_Rays.hmi",
-    "Particles/Particle_Sigil.hmi",
-}
-
 # Catalog ids of the Spear path sounds (tools/sfx_gen/recipes/spear.py).
 SPEAR_SOUNDS = {
     "Warrior - Spear Whirl": 454,
@@ -218,25 +197,6 @@ class WarriorVisualDataTests(unittest.TestCase):
                                                   data_root=data_root)
                 self.assertEqual(problems, [],
                                  f"{name}: {particle} failed hpar validation: {problems}")
-
-    def test_every_particle_uses_a_translucent_material(self):
-        # Particles/Additive.hmat is typed Unlit, so the engine renders it opaque and every
-        # particle becomes a hard occluding rectangle -- the mistake that broke all ten
-        # original warrior effects. Every emitter in every particle a warrior kit references
-        # must use one of the known-translucent material instances.
-        sys.path.insert(0, str(ROOT / "tools/particle_gen"))
-        import hpar
-
-        for name, kit in self.kits:
-            for particle in kit.particles:
-                path = ROOT / "data/client" / particle
-                system = hpar.load(str(path))
-                for emitter in system.emitters:
-                    self.assertIn(
-                        emitter.material_name, SAFE_PARTICLE_MATERIALS,
-                        f"{name}: emitter {emitter.name!r} in {particle} uses "
-                        f"{emitter.material_name!r}, which is not a known-translucent "
-                        f"particle material")
 
 
 if __name__ == "__main__":

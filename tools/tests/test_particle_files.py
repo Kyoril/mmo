@@ -71,6 +71,19 @@ class ParticleFileTests(unittest.TestCase):
                                         f"{material} does not belong to the common look (docs/particle_style.md)")
                         self.assertTrue(os.path.isfile(os.path.join(ROOT, "data", "client", material)), f"{material} is missing")
 
+    @unittest.skipUnless(os.path.isdir(PARTICLES), "data/client is not checked out")
+    def test_shared_materials_are_translucent_without_depth_write(self):
+        # Rendered opaque, or with depth write, every particle becomes a hard rectangle.
+        folder = os.path.join(PARTICLES, "FX")
+        materials = [name for name in os.listdir(folder) if name.endswith(".hmi")]
+        self.assertGreater(len(materials), 20)
+        for name in materials:
+            with self.subTest(material=name), open(os.path.join(folder, name), "rb") as file:
+                data = file.read()
+                attributes = data[data.index(b"ATTR") + 8:]
+                self.assertEqual(attributes[3], 3, "not translucent")
+                self.assertEqual(attributes[4], 0, "writes depth")
+
     @staticmethod
     def _has_mesh_field(data, system):
         return len(hpar.dumps(system)) == len(data)

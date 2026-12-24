@@ -73,7 +73,7 @@ def write(system, folder, filename):
     print("wrote %s (%d emitters, %d bytes)" % (path, len(system.emitters), os.path.getsize(path)))
 
 
-def _rgba(colour, alpha):
+def rgba(colour, alpha):
     return (colour[0], colour[1], colour[2], alpha)
 
 
@@ -85,8 +85,8 @@ def _loop(name, rate, lifetime, colour, alpha, end_colour, fade_in, fade_out, ov
         shape=hpar.SHAPE_CYLINDER, min_velocity=STILL, max_velocity=STILL, gravity=STILL,
         size_over_life=float_curve((0.0, 1.0), (1.0, 1.0)),
         color_over_lifetime=color_curve(
-            (0.0, _rgba(colour, 0.0)), (fade_in, _rgba(colour, alpha)),
-            (fade_out, _rgba(end_colour or colour, alpha * 0.85)), (1.0, _rgba(end_colour or colour, 0.0))))
+            (0.0, rgba(colour, 0.0)), (fade_in, rgba(colour, alpha)),
+            (fade_out, rgba(end_colour or colour, alpha * 0.85)), (1.0, rgba(end_colour or colour, 0.0))))
     params.update(defaults)
     params.update(overrides)
     return Emitter(**params)
@@ -120,8 +120,8 @@ def splinters(name, size, colour, alpha, lifetime, radius, height, rate=1.0, thi
 def sparks(name, size, colour, alpha, lifetime, radius, height, rate=1.0, **overrides):
     """Points of light that drift and twinkle."""
     twinkle = color_curve(
-        (0.0, _rgba(colour, 0.0)), (0.15, _rgba(colour, alpha)), (0.35, _rgba(colour, alpha * 0.35)),
-        (0.55, _rgba(colour, alpha)), (0.75, _rgba(colour, alpha * 0.3)), (1.0, _rgba(colour, 0.0)))
+        (0.0, rgba(colour, 0.0)), (0.15, rgba(colour, alpha)), (0.35, rgba(colour, alpha * 0.35)),
+        (0.55, rgba(colour, alpha)), (0.75, rgba(colour, alpha * 0.3)), (1.0, rgba(colour, 0.0)))
     overrides.setdefault("color_over_lifetime", twinkle)
     return _loop(name, rate, lifetime, colour, alpha, None, 0.2, 0.6, overrides,
                  shape_extents=(radius, height, 0.3),
@@ -224,8 +224,8 @@ def sigil(name, size, colour, alpha, lifetime, delay=0.0, spin=0.5, grow=0.85, m
         min_start_size=size, max_start_size=size, min_angular_velocity=spin, max_angular_velocity=spin,
         render_mode=hpar.RENDER_HORIZONTAL, material_name=material,
         size_over_life=float_curve((0.0, grow), (0.3, 1.0), (1.0, 1.03)),
-        color_over_lifetime=color_curve((0.0, _rgba(colour, 0.0)), (0.25, _rgba(colour, alpha)),
-                                        (0.55, _rgba(colour, alpha * 0.8)), (1.0, _rgba(colour, 0.0))))
+        color_over_lifetime=color_curve((0.0, rgba(colour, 0.0)), (0.25, rgba(colour, alpha)),
+                                        (0.55, rgba(colour, alpha * 0.8)), (1.0, rgba(colour, 0.0))))
 
 
 def flash(name, size, colour, alpha, lifetime, lift=0.0, delay=0.0, material=HALO, offset=None):
@@ -237,8 +237,8 @@ def flash(name, size, colour, alpha, lifetime, lift=0.0, delay=0.0, material=HAL
         offset=offset or (0.0, lift, 0.0), min_start_size=size, max_start_size=size,
         render_mode=hpar.RENDER_BILLBOARD, material_name=material,
         size_over_life=float_curve((0.0, 0.5), (0.25, 1.0), (1.0, 1.2)),
-        color_over_lifetime=color_curve((0.0, _rgba(colour, alpha)), (0.3, _rgba(colour, alpha * 0.6)),
-                                        (1.0, _rgba(colour, 0.0))))
+        color_over_lifetime=color_curve((0.0, rgba(colour, alpha)), (0.3, rgba(colour, alpha * 0.6)),
+                                        (1.0, rgba(colour, 0.0))))
 
 
 def front(name, start, end, colour, alpha, lifetime, delay=0.0):
@@ -259,8 +259,8 @@ def ground_front(name, start, end, colour, alpha, lifetime, delay=0.0):
         gravity=STILL, min_start_size=start, max_start_size=start, min_start_rotation=0.0, max_start_rotation=6.28,
         render_mode=hpar.RENDER_HORIZONTAL, material_name=RING,
         size_over_life=float_curve((0.0, 1.0), (0.35, 1.0 + (ratio - 1.0) * 0.72), (1.0, ratio)),
-        color_over_lifetime=color_curve((0.0, _rgba(colour, 0.0)), (0.08, _rgba(colour, alpha)),
-                                        (0.45, _rgba(colour, alpha * 0.7)), (1.0, _rgba(colour, 0.0))))
+        color_over_lifetime=color_curve((0.0, rgba(colour, 0.0)), (0.08, rgba(colour, alpha)),
+                                        (0.45, rgba(colour, alpha * 0.7)), (1.0, rgba(colour, 0.0))))
 
 
 def lasting_sigil(name, size, colour, alpha, spin=0.12, material=SIGIL, period=4.0):
@@ -280,8 +280,8 @@ def slash(name, size, colour, alpha, lifetime=0.24, roll=(0.0, 6.28), count=1, d
     emitter.sprite_sheet_columns = emitter.sprite_sheet_rows = 2
     emitter.sprite_animation = hpar.SPRITE_RANDOM_STATIC
     emitter.size_over_life = float_curve((0.0, 0.82), (0.2, 1.0), (1.0, 1.14))
-    emitter.color_over_lifetime = color_curve((0.0, _rgba(colour, alpha)), (0.35, _rgba(colour, alpha * 0.8)),
-                                              (1.0, _rgba(colour, 0.0)))
+    emitter.color_over_lifetime = color_curve((0.0, rgba(colour, alpha)), (0.35, rgba(colour, alpha * 0.8)),
+                                              (1.0, rgba(colour, 0.0)))
     return emitter
 
 
@@ -292,8 +292,8 @@ def sweep(name, reach, colour, alpha, lifetime, turns=1.0, height=1.0, delay=0.0
     emitter.bursts = [Burst(0.0, count)]
     emitter.max_particles = count + 1
     emitter.max_start_rotation = 6.28 if count > 1 else 0.0
-    emitter.color_over_lifetime = color_curve((0.0, _rgba(colour, 0.0)), (0.12, _rgba(colour, alpha)),
-                                              (0.6, _rgba(colour, alpha * 0.8)), (1.0, _rgba(colour, 0.0)))
+    emitter.color_over_lifetime = color_curve((0.0, rgba(colour, 0.0)), (0.12, rgba(colour, alpha)),
+                                              (0.6, rgba(colour, alpha * 0.8)), (1.0, rgba(colour, 0.0)))
     return emitter
 
 
@@ -327,8 +327,8 @@ def skull(name, size, colour, alpha, lifetime, offset=(0.0, 0.0, 0.0), rise=0.35
     emitter = flash(name, size, colour, alpha, lifetime, delay=delay, material=SKULL, offset=offset)
     emitter.min_velocity = emitter.max_velocity = (0.0, rise, 0.0)
     emitter.size_over_life = float_curve((0.0, 0.62), (0.3, 1.0), (1.0, 1.3))
-    emitter.color_over_lifetime = color_curve((0.0, _rgba(colour, 0.0)), (0.2, _rgba(colour, alpha)),
-                                              (0.5, _rgba(colour, alpha * 0.85)), (1.0, _rgba(colour, 0.0)))
+    emitter.color_over_lifetime = color_curve((0.0, rgba(colour, 0.0)), (0.2, rgba(colour, alpha)),
+                                              (0.5, rgba(colour, alpha * 0.85)), (1.0, rgba(colour, 0.0)))
     return emitter
 
 
@@ -336,8 +336,8 @@ def bubbles(name, size, colour, alpha, lifetime, radius, height, rate=1.0, **ove
     """Thin-skinned bubbles that rise, wobble and grow until they are gone."""
     defaults = dict(min_velocity=(-0.05, 0.15, -0.05), max_velocity=(0.05, 0.45, 0.05), noise_amplitude=0.6,
                     size_over_life=float_curve((0.0, 0.35), (0.8, 1.0), (1.0, 1.25)), material_name=BUBBLE,
-                    color_over_lifetime=color_curve((0.0, _rgba(colour, 0.0)), (0.15, _rgba(colour, alpha)),
-                                                    (0.9, _rgba(colour, alpha)), (1.0, _rgba(colour, 0.0))))
+                    color_over_lifetime=color_curve((0.0, rgba(colour, 0.0)), (0.15, rgba(colour, alpha)),
+                                                    (0.9, rgba(colour, alpha)), (1.0, rgba(colour, 0.0))))
     defaults.update(overrides)
     return sparks(name, size, colour, alpha, lifetime, radius, height, rate, **defaults)
 

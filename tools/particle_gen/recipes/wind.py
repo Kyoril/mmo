@@ -34,11 +34,11 @@ GOLD_PALE = (1.00, 0.92, 0.66)
 
 
 def glider_open():
-    """Air bursts out sideways under the canopy, lint and dust hang behind. About 60 particles, 1 s."""
+    """Air bursts out sideways under the canopy, lint hangs behind. About 60 particles, 1 s."""
     return ParticleSystem(emitters=[
         fx.once(fx.threads("Air", 0.030, 1.0, AIR, 0.8, 0.55, 0.5, 0.15, 1.5, trail=0.22, end_colour=AIR_DEEP,
                            min_start_speed=3.0, max_start_speed=6.5, drag=3.0, noise_amplitude=2.0), 16),
-        fx.once(fx.dust("Dust", 0.8, 1.0, LINEN, 0.30, 0.9, shape_extents=(1.1, 0.2, 0.4), min_start_speed=0.5,
+        fx.once(fx.mist("Pressed air", 1.1, 1.0, AIR, 0.16, 0.7, shape_extents=(1.1, 0.2, 0.4), min_start_speed=0.5,
                         max_start_speed=1.6, drag=2.0), 9, spread=0.08),
         fx.once(fx.splinters("Lint", 0.030, LINEN, 0.9, 1.0, 1.3, 0.2, thickness=0.4, spin=6.0,
                              min_velocity=(-0.6, 0.1, -0.6), max_velocity=(0.6, 1.0, 0.6), gravity=(0.0, -0.7, 0.0),

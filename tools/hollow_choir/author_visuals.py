@@ -77,9 +77,9 @@ SND = {name[len("Hollow Choir - "):]: sid for sid, name, *_ in SOUND_ENTRIES}
 # --- Kit helpers -----------------------------------------------------------------------------
 
 CANDLE = {"r": 1.0, "g": 0.62, "b": 0.22}
-TEAL = {"r": 0.35, "g": 0.95, "b": 0.90}
+LILAC = {"r": 0.60, "g": 0.68, "b": 0.95}
 INDIGO = {"r": 0.45, "g": 0.35, "b": 1.0}
-MAGENTA = {"r": 1.0, "g": 0.30, "b": 0.85}
+AMETHYST = {"r": 0.66, "g": 0.54, "b": 1.0}
 VIOLET = {"r": 0.70, "g": 0.35, "b": 1.0}
 PARCHMENT = {"r": 1.0, "g": 0.86, "b": 0.62}
 
@@ -136,9 +136,9 @@ VISUALIZATIONS = [
     # --- Sister Mereth ---------------------------------------------------------------------
     (84, "Hollow Choir - Lament", [255], {
         CASTING: [pose("CastLoop"),
-                  fx("Mereth_LamentCast", "Lament Cast", flash=light(TEAL, 1.6, 8.0, 1.5, 0.3))],
+                  fx("Mereth_LamentCast", "Lament Cast", flash=light(LILAC, 1.6, 8.0, 1.5, 0.3))],
         CAST: [anim("CastRelease"),
-               fx("Mereth_LamentRelease", "Lament Release", flash=light(TEAL, 3.0, 14.0, 0.05, 0.9))],
+               fx("Mereth_LamentRelease", "Lament Release", flash=light(LILAC, 3.0, 14.0, 0.05, 0.9))],
     }),
     (85, "Hollow Choir - Mourning Voices", [256], {
         CASTING: [pose("ChannelUp"), fx("Mereth_VoicesCast", "Mourning Voices Cast")],
@@ -159,8 +159,8 @@ VISUALIZATIONS = [
     # --- Cantor Veyr -----------------------------------------------------------------------
     (89, "Hollow Choir - Dissonance", [260], {
         CAST: [anim("CastRelease")],
-        GROUND_ACTIVE: [fx("Veyr_DissonanceGround", "Dissonance Mark", flash=light(MAGENTA, 1.8, 7.0, 1.8, 0.2))],
-        GROUND_EXPIRED: [fx("Veyr_DissonanceWave", "Dissonance Wave", flash=light(MAGENTA, 2.6, 10.0, 0.08, 0.6))],
+        GROUND_ACTIVE: [fx("Veyr_DissonanceGround", "Dissonance Mark", flash=light(AMETHYST, 1.8, 7.0, 1.8, 0.2))],
+        GROUND_EXPIRED: [fx("Veyr_DissonanceWave", "Dissonance Wave", flash=light(AMETHYST, 2.6, 10.0, 0.08, 0.6))],
     }),
     (90, "Hollow Choir - Dissonance Hit", [261], {
         IMPACT: [fx("Veyr_DissonanceHit", scope="TARGET")],
@@ -172,7 +172,7 @@ VISUALIZATIONS = [
     }),
     (93, "Hollow Choir - The Choir Rises", [264], {
         CASTING: [pose("ChannelUp"), fx("Veyr_ChoirRisesCast", "Choir Rises Cast")],
-        CAST: [anim("EmoteShout"), fx("Veyr_ChoirRisesRelease", flash=light(MAGENTA, 2.5, 9.0, 0.05, 0.6))],
+        CAST: [anim("EmoteShout"), fx("Veyr_ChoirRisesRelease", flash=light(AMETHYST, 2.5, 9.0, 0.05, 0.6))],
     }),
     # No sound: every living chorister re-casts this on Veyr every few seconds.
     (94, "Hollow Choir - Choral Resonance", [265], {

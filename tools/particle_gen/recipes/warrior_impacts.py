@@ -1,14 +1,21 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Weapon impact effects. Run from the repo root::
+What a warrior's weapon does to its target. Run from the repo root::
 
     python tools/particle_gen/recipes/warrior_impacts.py
 
-These spawn on the *target*, attached to a bone, at the moment the server reports a hit.
-Scale reference: a player capsule is ~1.8 units tall, so a 0.10 particle is a fist-sized
-spark. The ground rings here settle around 1.35-1.4 units at full expansion -- wider than a
-torso, because a ring that only covers the body reads as a smudge rather than as an impact
-spreading outward. Tune against the ``--figure`` silhouette, not against this number.
+Writes three systems into ``data/client/Particles/Warrior/``. They play on a bone of the target in the moment of the
+hit, some of them every second, so they are short: a cut of light that is there at once, a glare of one or two frames,
+then debris that is thrown fast and slowed down. How hard a hit was shows in how much flies away and how far, not in
+the size of the flash.
+
+====================  ==================  ==================================================
+File                  Attach              Notes
+====================  ==================  ==================================================
+SteelImpact.hpar      spine_03, head      every ordinary hit, 0.5 s
+HeavyImpact.hpar      spine_03            Execute and Shield Slam, 0.9 s
+BloodImpact.hpar      spine_03, foot_l    Rend and Crippling Strike, 0.7 s
+====================  ==================  ==================================================
 """
 
 import os
@@ -16,58 +23,68 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import fx_common as fx
 import warrior_common as wc
-from warrior_common import ParticleSystem
+from warrior_common import FRONT, ParticleSystem, hpar
 
 
 def steel_impact():
-    """Enchanted blade on armour. The cheapest effect in the set by design -- it fires on
-    every warrior swing and on eight creature types -- so the arcane read has to come from
-    three cheap emitters, not from volume."""
+    """A blade on armour: one cold cut, a glare where the metal gives, sparks that fly off in arcs, a few chips."""
     return ParticleSystem(emitters=[
-        wc.spark_burst("Arc Sparks", count=22, speed=5.5, colour=wc.ARC_STEEL,
-                       size=0.13, lifetime=0.42, gravity=-8.0, drag=1.8, spread=1.1),
-        wc.soft_flash("Arc Flash", size=0.55, colour=wc.HOT, alpha=0.55, lifetime=0.12),
-        wc.ground_ring("Arc Pulse", start_size=0.40, end_size=1.35, colour=wc.ARC_STEEL,
-                       alpha=0.42, lifetime=0.35),
+        fx.flash("Steel Light", 1.7, wc.STEEL_SHADE, 0.7, 0.16, offset=FRONT),
+        fx.slash("Steel Cut", 1.4, wc.STEEL, 1.0, 0.22, offset=FRONT),
+        fx.glare("Steel Glare", 0.85, wc.SPARK_HOT, 0.9, 0.09, offset=FRONT),
+        wc.struck_sparks("Steel Sparks", 24, 7.5, offset=FRONT),
+        wc.knocked_chips("Steel Chips", 6, 0.035, 3.2, offset=FRONT),
     ])
 
 
 def heavy_impact():
-    """Execute and Shield Slam. The same language with real force behind it: a wider spark
-    fan, an energy swirl thrown off the hit, kicked-up dust for ground contact, and a fast
-    expanding ring."""
+    """The full weight of a body behind the steel: two cuts in the same breath, a fan of sparks that fly far, metal
+    that breaks off glowing, dents and dust that are beaten out of the armour."""
     return ParticleSystem(emitters=[
-        wc.spark_burst("Heavy Sparks", count=30, speed=7.0, colour=wc.ARC_EMBER,
-                       size=0.10, lifetime=0.42, gravity=-9.0, drag=1.4, spread=1.4),
-        wc.soft_flash("Heavy Flash", size=0.55, colour=wc.HOT, alpha=0.55, lifetime=0.14),
-        wc.energy_swirl("Heavy Arc", count=20, radius=0.32, colour=wc.ARC_GOLD,
-                        alpha=0.34, size=0.13, lifetime=0.50, orbital=4.0, rise=0.7),
-        wc.dust_cloud("Heavy Dust", count=12, spread=0.7, colour=wc.DUST,
-                      alpha=0.24, size=0.35, lifetime=0.60, rise=0.35),
-        wc.ground_ring("Heavy Ring", start_size=0.30, end_size=1.4, colour=wc.ARC_GOLD,
-                       alpha=0.34, lifetime=0.40),
+        fx.flash("Heavy Light", 3.4, wc.GOLD_DEEP, 0.8, 0.26, offset=FRONT),
+        wc.pressed_dust("Heavy Dust", 9, 0.8, 0.6, alpha=0.4, lifetime=1.0, delay=0.03, offset=FRONT,
+                        shape=hpar.SHAPE_SPHERE, shape_extents=(0.25, 0.0, 0.0), **wc.EVEN),
+        fx.slash("Heavy Cut", 2.0, wc.SPARK_HOT, 1.0, 0.26, offset=FRONT),
+        fx.slash("Heavy Second Cut", 1.45, wc.STEEL, 0.9, 0.22, delay=0.05, offset=FRONT),
+        fx.glare("Heavy Glare", 1.4, wc.SPARK_HOT, 1.0, 0.11, offset=FRONT),
+        wc.struck_sparks("Heavy Sparks", 46, 12.5, width=0.032, lifetime=0.75, trail=0.07, drag=2.6, offset=FRONT),
+        wc.hot_shards("Heavy Shards", 20, 0.06, 7.0, lifetime=0.9, offset=FRONT),
     ])
 
 
 def blood_impact():
-    """Rend and Crippling Strike. Stylized wound energy rather than gore: bright crimson
-    motes arc down under gravity while a darker energy haze lingers where the cut was. The
-    previous version used a smoke material and read as a dark cloud."""
+    """A wound: a thin red line that opens, strings of blood pulled out of it that bend and fall, drops, and a fine
+    spray that stays in the air for a moment."""
     return ParticleSystem(emitters=[
-        wc.spark_burst("Wound Spray", count=28, speed=4.0, colour=wc.ARC_CRIMSON,
-                       size=0.13, lifetime=0.65, gravity=-13.0, drag=0.4, spread=1.0),
-        wc.soft_flash("Wound Flash", size=0.50, colour=wc.ARC_CRIMSON, alpha=0.45,
-                      lifetime=0.12),
-        wc.energy_swirl("Wound Arc", count=15, radius=0.25, colour=wc.ARC_BLOOD,
-                        hot=wc.ARC_CRIMSON, alpha=0.36, size=0.13, lifetime=0.60,
-                        orbital=2.4, rise=0.3),
-        wc.dust_cloud("Wound Haze", count=10, spread=0.36, colour=wc.ARC_BLOOD,
-                      alpha=0.32, size=0.40, lifetime=0.55, rise=0.12),
+        fx.once(fx.dust("Wound Spray", 0.65, 1.0, wc.WOUND, 0.7, lifetime=0.6, material_name=fx.BLOOD_MIST,
+                        shape=hpar.SHAPE_SPHERE, shape_extents=(0.1, 0.0, 0.0), min_start_speed=0.3,
+                        max_start_speed=1.6, drag=3.0, offset=FRONT), 9),
+        fx.slash("Wound Cut", 1.15, (1.0, 0.36, 0.30), 0.95, 0.18, offset=FRONT),
+        fx.blood("Wound Strings", 30, 6.5, width=0.062, lifetime=0.6, colour=wc.WOUND, trail=0.11, trail_segments=10,
+                 noise_amplitude=6.0, noise_frequency=2.0, drag=2.2, offset=FRONT),
+        fx.once(fx.sparks("Wound Drops", 0.055, wc.WOUND, 1.0, lifetime=0.7, radius=0.0, height=0.0,
+                          simulation_space=hpar.SIM_WORLD, shape=hpar.SHAPE_SPHERE, shape_extents=(0.08, 0.0, 0.0),
+                          min_start_speed=1.0, max_start_speed=4.5, gravity=(0.0, -9.0, 0.0), drag=0.8,
+                          noise_amplitude=0.0, material_name=fx.BLOOD_DROP, offset=FRONT,
+                          color_over_lifetime=wc.color_curve((0.0, wc.rgba(wc.WOUND, 1.0)),
+                                                             (0.7, wc.rgba(wc.WOUND, 1.0)),
+                                                             (1.0, wc.rgba(wc.WOUND, 0.0))), **wc.EVEN), 20),
     ])
 
 
+EFFECTS = [
+    (steel_impact, "SteelImpact.hpar"),
+    (heavy_impact, "HeavyImpact.hpar"),
+    (blood_impact, "BloodImpact.hpar"),
+]
+
+
+def main():
+    for build, filename in EFFECTS:
+        wc.write(build(), filename)
+
+
 if __name__ == "__main__":
-    wc.write(steel_impact(), "SteelImpact.hpar")
-    wc.write(heavy_impact(), "HeavyImpact.hpar")
-    wc.write(blood_impact(), "BloodImpact.hpar")
+    main()

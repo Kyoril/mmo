@@ -78,6 +78,23 @@ namespace mmo
 		m_sorted = true;
 	}
 
+	void QueuedRenderableCollection::SortByDepth(const Camera& camera)
+	{
+		m_depthEntries.clear();
+		for (Renderable* renderable : m_renderables)
+		{
+			m_depthEntries.emplace_back(renderable->GetSquaredViewDepth(camera), renderable);
+		}
+
+		std::stable_sort(m_depthEntries.begin(), m_depthEntries.end(),
+			[](const auto& a, const auto& b) { return a.first > b.first; });
+
+		for (size_t i = 0; i < m_renderables.size(); ++i)
+		{
+			m_renderables[i] = m_depthEntries[i].second;
+		}
+	}
+
 	void RenderPriorityGroup::AddRenderable(Renderable& renderable)
 	{
 		// TODO: Implement non-solid renderables based on material settings
@@ -98,6 +115,11 @@ namespace mmo
 	void RenderPriorityGroup::SortSolidsByMaterial(size_t minRenderablesForSorting)
 	{
 		m_solidCollection.SortByMaterial(minRenderablesForSorting);
+	}
+
+	void RenderPriorityGroup::SortSolidsByDepth(const Camera& camera)
+	{
+		m_solidCollection.SortByDepth(camera);
 	}
 
 	VisibleObjectsBoundsInfo::VisibleObjectsBoundsInfo()
@@ -142,6 +164,14 @@ namespace mmo
 	void RenderQueueGroup::AddSceneColorSampler(Renderable& renderable)
 	{
 		m_sceneColorSamplers.AddRenderable(renderable);
+	}
+
+	void RenderQueueGroup::SortByDepth(const Camera& camera)
+	{
+		for (const auto& [priority, group] : m_priorityGroups)
+		{
+			group->SortSolidsByDepth(camera);
+		}
 	}
 
 	void RenderQueueGroup::Clear()
@@ -196,8 +226,8 @@ namespace mmo
 			//return;
 		}
 
-		// The Transparent group is not depth sorted. The one order that matters is kept here:
-		// surfaces that sample the scene colour copy are drawn before everything else in it.
+		// The Transparent group is sorted by depth, with one exception: surfaces that sample the scene colour
+		// copy are drawn before everything else in it.
 		if (groupId == RenderQueueGroupId::Transparent)
 		{
 			const MaterialPtr material = renderable.GetMaterial();
@@ -308,6 +338,11 @@ namespace mmo
 		std::vector<RenderPriorityGroup*> priorityGroups;
 		for (const auto& [groupId, group] : m_groups)
 		{
+			if (groupId == RenderQueueGroupId::Transparent)
+			{
+				continue;
+			}
+
 			for (const auto& [priority, priorityGroup] : *group)
 			{
 				priorityGroups.push_back(priorityGroup.get());

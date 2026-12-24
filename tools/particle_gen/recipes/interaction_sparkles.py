@@ -26,17 +26,17 @@ RADIUS, HEIGHT = 0.5, 0.6
 
 
 def sparkles():
-    dust = fx.sparks("Glitter", 0.050, PALE, 1.0, 1.9, RADIUS, HEIGHT, rate=16.0, noise_amplitude=0.5,
+    dust = fx.sparks("Glitter", 0.062, PALE, 1.0, 1.9, RADIUS, HEIGHT, rate=18.0, noise_amplitude=0.5,
                      min_velocity=(-0.04, 0.05, -0.04), max_velocity=(0.04, 0.32, 0.04))
     # A glint opens and closes once.
-    glint = fx.halo("Glints", 0.17, 6.0, GOLD, 0.0, 0.7, min_start_size=0.09,
+    glint = fx.halo("Glints", 0.34, 7.0, GOLD, 0.0, 0.8, min_start_size=0.16,
                     shape=fx.hpar.SHAPE_CYLINDER, shape_extents=(RADIUS, HEIGHT, 0.2), material_name=fx.SPARK,
                     size_over_life=float_curve((0.0, 0.1), (0.35, 1.0), (1.0, 0.1)),
-                    color_over_lifetime=color_curve((0.0, PALE + (0.0,)), (0.35, PALE + (0.8,)), (1.0, GOLD + (0.0,))))
-    rising = fx.threads("Rising threads", 0.034, 3.0, GOLD, 0.9, 2.2, RADIUS, 0.1, 1.5, trail=0.8,
+                    color_over_lifetime=color_curve((0.0, PALE + (0.0,)), (0.35, PALE + (1.0,)), (1.0, GOLD + (0.0,))))
+    rising = fx.threads("Rising threads", 0.044, 4.0, GOLD, 0.9, 2.2, RADIUS, 0.1, 1.5, trail=0.8,
                         min_velocity=(0.0, 0.25, 0.0), max_velocity=(0.0, 0.50, 0.0), noise_amplitude=1.1)
     # Hardly visible close by, but from a distance it is the light that shows where to go.
-    glow = fx.halo("Glow", 2.2, 1.4, GOLD, 0.05, 1.6, offset=(0.0, HEIGHT * 0.5, 0.0))
+    glow = fx.halo("Glow", 2.2, 1.4, GOLD, 0.07, 1.6, offset=(0.0, HEIGHT * 0.5, 0.0))
     return ParticleSystem(emitters=[glow, rising, dust, glint])
 
 

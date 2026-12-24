@@ -72,10 +72,11 @@ SND_FAITHWARD = 133
 SND_RESURRECTION = 134
 
 # Colours (linear RGB) shared by lights, ribbons and tints.
-GOLD = (1.00, 0.84, 0.48)
+GOLD = (1.00, 0.87, 0.64)
 WHITE_GOLD = (1.00, 0.95, 0.78)
 AMBER = (1.00, 0.66, 0.28)
 LIFE = (0.82, 1.00, 0.62)
+HONEY = (1.00, 0.92, 0.66)
 WARD = (0.70, 0.84, 1.00)
 
 # New cleric visualizations are numbered from here (unless one with the same name already
@@ -188,7 +189,7 @@ def definitions():
                     light=light(GOLD, 2.4, 6.0, fade_in=0.2, fade_out=1.2),
                     tint=tint(GOLD, 0.7, 1200))]}}),
         ("Cleric - Renewing Light", None, [170], {
-            CAST: release(LIFE),
+            CAST: release(HONEY),
             IMPACT: {"kits": [
                 kit("TARGET", particles=[particle("RenewingLightImpact")],
                     sound_ids=[SND_RENEWING_LIGHT]),

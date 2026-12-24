@@ -77,8 +77,8 @@ INSTANCES = {
     # Fibrous mist, 2 x 2 different wisps, dissolving instead of fading.
     "FX_Mist": ("T_FX_Mist", {"Intensity": 0.2, "Occlusion": 0.45, "Erosion": 0.12, "SoftDistance": 0.5,
                               "LitAmount": 1.0}),
-    # Dark smoke: the wisps of the mist without light of their own.
-    "FX_Smoke": ("T_FX_Mist", {"Intensity": 0.0, "Occlusion": 0.75, "Erosion": 0.3, "SoftDistance": 0.4,
+    # Dark smoke, 2 x 2 different clouds, without light of its own.
+    "FX_Smoke": ("T_FX_Smoke", {"Intensity": 0.0, "Occlusion": 0.75, "Erosion": 0.3, "SoftDistance": 0.4,
                                "LitAmount": 1.0}),
     # Tongues of flame, 2 x 2 different ones, eaten away from their thin parts.
     "FX_Flame": ("T_FX_Flame", {"Intensity": 1.7, "Occlusion": 0.3, "CoreHeat": 1.0, "CoreWhite": 0.0, "Erosion": 0.7,
@@ -120,7 +120,7 @@ INSTANCES = {
     # Feathers, 2 x 2, half lit by the scene and half by themselves.
     "FX_Feather": ("T_FX_Feather", {"Intensity": 0.9, "Occlusion": 0.6, "LitAmount": 0.5}),
     # A face of vapour that dissolves.
-    "FX_Skull": ("T_FX_Skull", {"Intensity": 0.45, "Occlusion": 0.45, "CoreHeat": 0.5, "Erosion": 0.4,
+    "FX_Skull": ("T_FX_Skull", {"Intensity": 0.8, "Occlusion": 0.6, "CoreHeat": 0.0, "Erosion": 0.45,
                                 "SoftDistance": 0.2}),
     # Drops of something that glows (potions, blight), and bubbles.
     "FX_Drop": ("T_FX_Drop", {"Intensity": 0.8, "Occlusion": 0.6, "LitAmount": 0.4, "SoftDistance": 0.03}),
@@ -132,9 +132,10 @@ INSTANCES = {
     "FX_BloodDrop": ("T_FX_Drop", {"Intensity": 0.25, "Occlusion": 0.95, "SoftDistance": 0.03, "LitAmount": 1.0}),
     "FX_BloodMist": ("T_FX_Mist", {"Intensity": 0.15, "Occlusion": 0.7, "Erosion": 0.35, "SoftDistance": 0.3,
                                    "LitAmount": 1.0}),
-    # Dust that is whirled up (with a trace of light, or it is darker than the ground at night), and chips of stone, bone, wax or metal, 2 x 2.
-    "FX_Dust": ("T_FX_Mist", {"Intensity": 0.04, "Occlusion": 0.55, "Erosion": 0.2, "SoftDistance": 0.4,
+    # Clouds of dust, 2 x 2, with a trace of light, or they are darker than the ground at night.
+    "FX_Dust": ("T_FX_Smoke", {"Intensity": 0.03, "Occlusion": 0.6, "Erosion": 0.3, "SoftDistance": 0.4,
                               "LitAmount": 1.0}),
+    # Chips of stone, bone, wax or metal, 2 x 2.
     "FX_Chip": ("T_FX_Splinter", {"Intensity": 0.0, "Occlusion": 0.95, "SoftDistance": 0.03, "LitAmount": 1.0}),
     "FX_Leaf": ("T_FX_Leaf", {"Intensity": 0.03, "Occlusion": 0.95, "SoftDistance": 0.03, "LitAmount": 1.0}),
 }

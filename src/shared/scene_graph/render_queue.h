@@ -107,6 +107,12 @@ namespace mmo
 		/// @param minRenderablesForSorting The minimum number of renderables before sorting is applied
 		void SortByMaterial(size_t minRenderablesForSorting = 8);
 
+		/// @brief Sorts renderables from far to near, as blending needs it.
+		/// @details Renderables at the same distance keep the order in which they were added: the emitters of an effect
+		///          lie on top of each other the way they were authored.
+		/// @param camera The camera that views them.
+		void SortByDepth(const Camera& camera);
+
 		void AcceptVisitor(QueuedRenderableVisitor& visitor) const;
 
 		[[nodiscard]] uint32 GetGroupId() const { return m_groupId; }
@@ -132,6 +138,9 @@ namespace mmo
 		/// @brief Scratch storage of SortByMaterial, kept to reuse its capacity.
 		std::vector<SortEntry> m_sortEntries;
 
+		/// @brief Scratch storage of SortByDepth, kept to reuse its capacity.
+		std::vector<std::pair<float, Renderable*>> m_depthEntries;
+
 		/// @brief Whether m_renderables is in sorted order already. Several passes draw one queue.
 		bool m_sorted { false };
 	};
@@ -154,6 +163,9 @@ namespace mmo
 		/// Only sorts if the collection has more than minRenderablesForSorting items.
 		/// @param minRenderablesForSorting The minimum number of renderables before sorting is applied (default: 8)
 		void SortSolidsByMaterial(size_t minRenderablesForSorting = 8);
+
+		/// @copydoc QueuedRenderableCollection::SortByDepth
+		void SortSolidsByDepth(const Camera& camera);
 
 		[[nodiscard]] const QueuedRenderableCollection& GetSolids() const { return m_solidCollection; }
 
@@ -210,6 +222,10 @@ namespace mmo
 		///        priority groups.
 		[[nodiscard]] const QueuedRenderableCollection& GetSceneColorSamplers() const { return m_sceneColorSamplers; }
 
+		/// @brief Sorts every priority group of transparent objects from far to near. Main thread only.
+		/// @param camera The camera that views them.
+		void SortByDepth(const Camera& camera);
+
 		uint32 GetGroupId() const { return m_groupId; }
 
 		PriorityMap::iterator begin() { return m_priorityGroups.begin(); }
@@ -247,7 +263,8 @@ namespace mmo
 
 		void AddRenderable(Renderable& renderable);
 
-		/// @brief Sorts all renderables in all groups by material to reduce GPU state changes.
+		/// @brief Sorts all renderables by material to reduce GPU state changes, except in the Transparent group.
+		/// What is blended needs the right order instead, see RenderQueueGroup::SortByDepth.
 		/// Only sorts collections that have more than minRenderablesForSorting items.
 		/// Call this method after adding all renderables but before rendering.
 		/// @param minRenderablesForSorting The minimum number of renderables before sorting is applied (default: 8)

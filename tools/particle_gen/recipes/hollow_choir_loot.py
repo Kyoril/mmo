@@ -1,23 +1,18 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Effects of the Hollow Choir's loot procs. Run from the repo root::
+Effects of the Hollow Choir's loot. Run from the repo root::
 
-    py -3 tools/particle_gen/recipes/hollow_choir_loot.py
+    python tools/particle_gen/recipes/hollow_choir_loot.py [name ...]
 
-Writes two systems into ``data/client/Particles/HollowChoir/``:
+Art direction: the rot of a grave, driven in by a coffin nail. Dull bone green over shadow violet. The rot itself is
+matter, strings and drops that creep and drip; only a faint light goes with it.
 
-==========================  ==========  ==========  ==========================================
-File                        Attach      Lifetime    Kit
-==========================  ==========  ==========  ==========================================
-Loot_CoffinRotHit.hpar      node        one-shot    Coffin Rot IMPACT (Coffin Nail Dagger proc)
-Loot_CoffinRotAura.hpar     node        looping     Coffin Rot AURA_IDLE on the victim (9 s DoT)
-==========================  ==========  ==========  ==========================================
-
-Art direction: grave rot driven in by a coffin nail. Sickly bone-green over a deep shadow
-violet, so it reads as shadow damage yet stays apart from Mereth's spectral teal and Veyr's
-magenta. The hit is a small dark burst at the waist with a few green splinters; the aura is
-quiet (it sits on an enemy for 9 s, often on several at once): a thin rot haze curling up the
-legs and a handful of sinking spores. Helpers and placement tricks come from the Mereth recipe.
+==========================  ==========  ==================================================
+File                        Lifetime    Kit
+==========================  ==========  ==================================================
+Loot_CoffinRotHit.hpar      one-shot    Coffin Rot IMPACT (Coffin Nail Dagger)
+Loot_CoffinRotAura.hpar     looping     Coffin Rot AURA_IDLE on the victim (9 s)
+==========================  ==========  ==================================================
 """
 
 import os
@@ -25,93 +20,48 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from hollow_choir_mereth import _e, _fade, _loop, write  # noqa: E402
-from mage_common import RING, STAR, Burst, ParticleSystem, color_curve, float_curve, hpar, rgba  # noqa: E402
+import fx_common as fx
+import hollow_choir_common as hc
+from hollow_choir_common import ParticleSystem, hpar
 
-ROT_HOT = (0.80, 1.00, 0.62)     # splinter heads
-ROT_GREEN = (0.46, 0.78, 0.30)   # body of the rot
-BILE = (0.30, 0.48, 0.16)
-SHADOW = (0.24, 0.12, 0.38)      # shadow violet under the green
-DARK = (0.05, 0.03, 0.08)
+ROT_LIGHT = (0.78, 0.92, 0.50)
+ROT_GREEN = (0.50, 0.55, 0.36)
+ROT_DARK = (0.24, 0.30, 0.11)
+SHADOW_VIOLET = (0.52, 0.36, 0.74)
 
-WAIST = 1.0
+WAIST = (0.0, 1.0, 0.0)
 
 
 def coffin_rot_hit():
-    """~0.7 s: a dark puff at the waist, green splinters thrown out of it, a small ring."""
-    puff = _e(name="Rot Puff", bursts=[Burst(0.0, 6)],
-              shape=hpar.SHAPE_CONE, shape_extents=(0.0, 1.3, 0.25),
-              min_velocity=(0.0, 0.2, 0.0), max_velocity=(0.0, 0.6, 0.0),
-              min_start_speed=0.6, max_start_speed=1.2, drag=2.5,
-              min_lifetime=0.55, max_lifetime=0.7,
-              min_start_size=0.55, max_start_size=0.85,
-              min_angular_velocity=-1.0, max_angular_velocity=1.0,
-              size_over_life=float_curve((0.0, 0.6), (1.0, 1.3)),
-              color_over_lifetime=_fade(SHADOW, 0.6, peak=0.12, end=ROT_GREEN))
-    splinters = _e(name="Rot Splinters", bursts=[Burst(0.0, 9)],
-                   shape=hpar.SHAPE_CONE, shape_extents=(0.0, 1.3, 0.15),
-                   min_velocity=(-2.2, 0.4, -2.2), max_velocity=(2.2, 1.8, 2.2),
-                   gravity=(0.0, -3.0, 0.0), drag=1.5,
-                   min_lifetime=0.4, max_lifetime=0.6,
-                   min_start_size=0.10, max_start_size=0.18,
-                   render_mode=hpar.RENDER_STRETCHED, length_scale=4.0, material_name=STAR,
-                   size_over_life=float_curve((0.0, 1.0), (1.0, 0.4)),
-                   color_over_lifetime=_fade(ROT_HOT, 0.9, peak=0.1, end=ROT_GREEN))
-    ring = _e(name="Rot Ring", bursts=[Burst(0.0, 1)],
-              min_lifetime=0.5, max_lifetime=0.5,
-              min_velocity=(0.0, 0.05, 0.0), max_velocity=(0.0, 0.05, 0.0),
-              min_start_size=0.6, max_start_size=0.6,
-              render_mode=hpar.RENDER_HORIZONTAL, material_name=RING,
-              size_over_life=float_curve((0.0, 1.0), (1.0, 2.6)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(ROT_GREEN, 0.0)),
-                  (0.12, rgba(ROT_GREEN, 0.6)),
-                  (1.00, rgba(SHADOW, 0.0))))
-    return ParticleSystem(emitters=[ring, puff, splinters])
+    """0.7 s at the waist: a short pale glare where the nail went in, strings and drops of rot burst out and fall,
+    violet threads curl away, a green haze stays for a moment."""
+    return ParticleSystem(emitters=[
+        fx.once(fx.mist("Rot Haze", 0.75, 1.0, ROT_GREEN, 0.26, 0.65, offset=WAIST, max_velocity=(0.0, 0.5, 0.0)), 7,
+                delay=0.05),
+        fx.flash("Rot Light", 1.6, SHADOW_VIOLET, 0.8, 0.25, offset=WAIST),
+        fx.glare("Rot Glare", 1.3, ROT_LIGHT, 0.8, 0.12, offset=WAIST),
+        fx.once(fx.threads("Rot Threads", 0.034, 1.0, SHADOW_VIOLET, 1.0, 0.6, 0.0, 0.0, 0.0, 0.26,
+                           end_colour=ROT_GREEN, shape=hpar.SHAPE_SPHERE, shape_extents=(0.28, 0.0, 0.0),
+                           offset=WAIST, min_start_speed=1.5, max_start_speed=4.2, drag=3.5, noise_amplitude=16.0,
+                           noise_frequency=2.2), 20),
+        fx.blood("Rot Strings", 22, 3.6, width=0.075, lifetime=0.6, colour=ROT_DARK, offset=WAIST),
+        fx.once(fx.embers("Rot Splinters", 0.024, ROT_LIGHT, 1.0, 0.55, 4.0, end_colour=ROT_GREEN, offset=WAIST), 14),
+    ])
 
 
 def coffin_rot_aura():
-    """Quiet loop: rot haze curling up the legs and a few sinking green spores. ~20 live."""
-    haze = _loop(_e(name="Rot Haze",
-                    shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.2, 0.4),
-                    min_velocity=(0.0, 0.5, 0.0), max_velocity=(0.0, 0.9, 0.0),
-                    gravity=(0.0, 0.4, 0.0), orbital_speed=1.1, drag=0.5,
-                    min_lifetime=1.8, max_lifetime=2.2,
-                    min_start_size=0.55, max_start_size=0.85,
-                    min_angular_velocity=-0.6, max_angular_velocity=0.6,
-                    size_over_life=float_curve((0.0, 0.6), (1.0, 1.3)),
-                    color_over_lifetime=color_curve(
-                        (0.00, rgba(BILE, 0.0)),
-                        (0.25, rgba(ROT_GREEN, 0.30)),
-                        (0.65, rgba(SHADOW, 0.24)),
-                        (1.00, rgba(DARK, 0.0)))), rate=7.0)
-    spores = _loop(_e(name="Rot Spores",
-                      shape=hpar.SHAPE_CONE, shape_extents=(0.0, 1.5, 0.4),
-                      min_velocity=(0.0, -0.5, 0.0), max_velocity=(0.0, -0.2, 0.0),
-                      min_lifetime=1.2, max_lifetime=1.6,
-                      min_start_size=0.08, max_start_size=0.14,
-                      min_angular_velocity=-2.0, max_angular_velocity=2.0,
-                      material_name=STAR,
-                      size_over_life=float_curve((0.0, 0.6), (0.5, 1.0), (1.0, 0.5)),
-                      color_over_lifetime=_fade(ROT_HOT, 0.85, peak=0.3, end=ROT_GREEN)), rate=6.0)
-    system = ParticleSystem(emitters=[haze, spores])
-    for e in system.emitters:
-        e.warmup_time = 1.5
-    return system
-
-
-EFFECTS = [
-    (coffin_rot_hit, "Loot_CoffinRotHit.hpar"),
-    (coffin_rot_aura, "Loot_CoffinRotAura.hpar"),
-]
-
-
-def main():
-    only = set(sys.argv[1:])
-    for build, filename in EFFECTS:
-        if not only or filename in only or filename.split(".")[0] in only:
-            write(build(), filename)
+    """9 s on the victim, quiet: strings of rot creep up the legs, violet threads wind against them, a few spores
+    sink, a trace of haze."""
+    return hc.warm(ParticleSystem(emitters=[
+        fx.mist("Rot Haze", 0.55, 1.6, ROT_GREEN, 0.14, 1.7, offset=(0.0, 0.55, 0.0), max_velocity=(0.0, 0.25, 0.0)),
+        hc.strings("Creeping Rot", 0.045, 4.5, ROT_DARK, 1.0, 1.5, 0.33, 0.3, 1.7, trail=0.55, end_colour=ROT_GREEN,
+                   offset=(0.0, 0.3, 0.0), min_velocity=(0.0, 0.35, 0.0), max_velocity=(0.0, 0.8, 0.0)),
+        fx.threads("Rot Threads", 0.026, 3.0, SHADOW_VIOLET, 0.9, 1.3, 0.38, 0.5, -1.5, 0.45, end_colour=ROT_GREEN,
+                   offset=(0.0, 0.7, 0.0), max_velocity=(0.0, 0.5, 0.0)),
+        fx.sparks("Spores", 0.026, ROT_LIGHT, 0.9, 1.7, 0.45, 1.0, rate=3.5, offset=(0.0, 0.9, 0.0),
+                  min_velocity=(-0.05, -0.35, -0.05), max_velocity=(0.05, -0.08, 0.05)),
+    ]), 1.5)
 
 
 if __name__ == "__main__":
-    main()
+    hc.main([(coffin_rot_hit, "Loot_CoffinRotHit.hpar"), (coffin_rot_aura, "Loot_CoffinRotAura.hpar")])
