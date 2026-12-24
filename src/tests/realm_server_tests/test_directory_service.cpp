@@ -67,10 +67,14 @@ namespace
 		}
 
 		/// Gets "<character>@<worker>", or an empty text if nobody is found.
-		std::string Find(const String& name)
+		std::string Find(const String& name) { return Ask(FindCharacter{ name }); }
+		std::string Find(const uint64 character) { return Ask(FindCharacterById{ character }); }
+
+		template<class T>
+		std::string Ask(T request)
 		{
 			std::string found = "no answer";
-			bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), FindCharacter{ name },
+			bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), std::move(request),
 				[&found](const std::optional<CharacterFound>& answer)
 				{
 					REQUIRE(answer);
@@ -80,6 +84,21 @@ namespace
 			return found;
 		}
 	};
+}
+
+TEST_CASE("A character is found by its id with the worker of its newest session", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	CHECK(f.Find(10) == "10@1");
+	CHECK(f.Find(20).empty());
+
+	f.Enter(10, 5, "Anna", OtherWorker);
+	CHECK(f.Find(10) == "10@2");
+	f.Leave(10, 5, OtherWorker);
+	CHECK(f.Find(10) == "10@1");
+	f.Leave(10, 1);
+	CHECK(f.Find(10).empty());
 }
 
 TEST_CASE("A character is found by name with its worker", "[directory]")

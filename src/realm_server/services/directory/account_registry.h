@@ -1,0 +1,63 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#pragma once
+
+#include "auth_protocol/auth_protocol.h"
+#include "base/non_copyable.h"
+#include "messaging/endpoint.h"
+
+#include <functional>
+#include <optional>
+#include <unordered_map>
+#include <vector>
+
+namespace mmo
+{
+	/// Allows one session per account. A newer session makes all older ones go and has to wait until they are gone.
+	class AccountRegistry final : public NonCopyable
+	{
+	public:
+		using Reason = std::optional<auth::SessionKickReason>;
+
+		/// Asks a worker to end a session. Close has to follow.
+		using Kick = std::function<void(WorkerId worker, uint64 connection, const Reason& reason)>;
+
+		/// @param isOpen false if the session has to go itself.
+		using Answer = std::function<void(bool isOpen)>;
+
+		explicit AccountRegistry(Kick kick);
+
+	public:
+		/// A verified client wants to use an account.
+		/// @param answer Called once, as soon as the session is the only one of the account or will never be.
+		void Open(uint64 account, WorkerId worker, uint64 connection, Answer answer);
+
+		/// A session is over, whether it was open or still waiting. Ignored if it is not known.
+		void Close(uint64 account, WorkerId worker, uint64 connection);
+
+		/// Makes every session of an account go.
+		void KickAll(uint64 account, const Reason& reason);
+
+	private:
+		struct Session
+		{
+			WorkerId worker = 0;
+			uint64 connection = 0;
+
+			/// Empty once it was called.
+			Answer answer;
+			bool isKicked = false;
+		};
+
+	private:
+		void KickSession(Session& session, const Reason& reason) const;
+
+		static void Complete(Session& session, bool isOpen);
+
+	private:
+		Kick m_kick;
+
+		/// By account, oldest first. Only the last one can be waiting without having been kicked.
+		std::unordered_map<uint64, std::vector<Session>> m_accounts;
+	};
+}
