@@ -123,8 +123,14 @@ shards =
 "@
 }
 
-$loginCfg = @"
+# Loopback only: a server that listens on all interfaces makes Windows Firewall ask for every new worktree.
+$versionAndBind = @"
 version = 1
+bindAddress = "127.0.0.1"
+"@
+
+$loginCfg = @"
+$versionAndBind
 
 mysqlDatabase =
 (
@@ -172,7 +178,7 @@ crashReport =
 "@
 
 $realmCfg = @"
-version = 1
+$versionAndBind
 
 mysqlDatabase =
 (
@@ -238,7 +244,7 @@ crashReport =
 foreach ($node in $worldNodes)
 {
 $worldCfg = @"
-version = 1
+$versionAndBind
 
 mysqlDatabase =
 (

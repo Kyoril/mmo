@@ -101,6 +101,8 @@ namespace mmo
 				return false;
 			}
 
+			bindAddress = global.getString("bindAddress", bindAddress);
+
 			if (const Table *const mysqlDatabaseTable = global.getTable("mysqlDatabase"))
 			{
 				mysqlPort = mysqlDatabaseTable->getInteger("port", mysqlPort);
@@ -220,6 +222,8 @@ namespace mmo
 
 		// Save file version
 		global.addKey("version", WorldConfigVersion);
+		global.writer.newLine();
+		global.addKey("bindAddress", bindAddress);
 		global.writer.newLine();
 
 		{

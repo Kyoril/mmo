@@ -51,3 +51,9 @@ TEST_CASE("Characters are saved every minute unless set otherwise", "[world_conf
 	CHECK(LoadConfiguration("").characterSaveSeconds == 60);
 	CHECK(LoadConfiguration("playerManager =\n(\n\tmaxCount = 100\n\tcharacterSaveSeconds = 120\n)\n").characterSaveSeconds == 120);
 }
+
+TEST_CASE("The server listens on every interface unless set otherwise", "[world_configuration]")
+{
+	CHECK(LoadConfiguration("").bindAddress == "0.0.0.0");
+	CHECK(LoadConfiguration("bindAddress = \"127.0.0.1\"\n").bindAddress == "127.0.0.1");
+}

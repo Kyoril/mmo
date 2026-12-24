@@ -30,6 +30,13 @@ would only assert that the code calls what the mock expects.
 Each file opens with a test that asserts positive delivery. Without one, a later
 "nothing was received" assertion cannot be told apart from a broken fixture.
 
+## Test stacks listen on loopback only
+
+Every config of a test stack sets `bindAddress = "127.0.0.1"` right after `version`; all ports of the server are then
+opened on that address. Windows Firewall asks about every new executable that listens on all interfaces, so without the
+key each new worktree raises a modal prompt, and nightly runs pile them up. Scripts that write their own server configs
+must set it too. The default is `0.0.0.0` (every interface), which the live servers and a stack for the local network need.
+
 ## Shutdown testing
 
 `tools/shutdown_check.py` launches each server in its own process group and sends
