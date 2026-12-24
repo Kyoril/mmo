@@ -124,6 +124,7 @@ namespace
 
 		~StageEffectFixture()
 		{
+			RunQueuedWork();
 			TargetTile().GetWatchers().remove(clientWatcher.get());
 		}
 

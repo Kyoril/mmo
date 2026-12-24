@@ -395,6 +395,15 @@ namespace mmo::pet_tests
 			}
 		}
 
+		/// Runs what is still queued. A triggered cast in the queue shares ownership of its caster and would free
+		/// it after the world: a fixture whose characters cast procs calls this in its destructor, while its
+		/// characters are still alive.
+		void RunQueuedWork()
+		{
+			io.restart();
+			io.poll();
+		}
+
 		/// Summons a stored pet and waits until it is in the world.
 		GameCreatureS* Summon(GamePlayerS& player, const uint32 petEntry)
 		{

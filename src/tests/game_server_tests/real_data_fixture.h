@@ -140,8 +140,7 @@ namespace mmo::real_data
 		{
 			// A triggered cast that is still queued shares ownership of its caster. Left in the queue it
 			// would free the caster after the project it refers to.
-			io.restart();
-			io.poll();
+			RunQueuedWork();
 		}
 
 		/// Replaces the test data by the shipped data.
