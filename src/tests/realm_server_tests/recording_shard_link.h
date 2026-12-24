@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "realm_server/shard_service.h"
+#include "realm_server/services/placement/shard_service.h"
 
 #include <vector>
 

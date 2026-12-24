@@ -7,7 +7,7 @@
 #include "base/signal.h"
 #include "game/game.h"
 #include "auth_protocol/auth_protocol.h"
-#include "dungeon_entrances.h"
+#include "services/placement/dungeon_entrances.h"
 #include "realm_subsystem_table.h"
 #include "session_index.h"
 #include "sessions/session_presence.h"

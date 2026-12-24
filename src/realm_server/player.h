@@ -27,7 +27,7 @@
 
 #include "login_connector.h"
 #include "instance_override.h"
-#include "dungeon_bindings.h"
+#include "services/placement/dungeon_bindings.h"
 #include "game/action_button.h"
 #include "game/mail.h"
 #include "realm_subsystem_table.h"

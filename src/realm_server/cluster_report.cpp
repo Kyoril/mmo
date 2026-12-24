@@ -2,7 +2,7 @@
 
 #include "cluster_report.h"
 
-#include "shard_service.h"
+#include "services/placement/shard_service.h"
 
 #include "game/shard_list.h"
 

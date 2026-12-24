@@ -1,7 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "player.h"
-#include "shard_directory.h"
+#include "services/placement/shard_directory.h"
 #include "binary_io/vector_sink.h"
 #include "game_protocol/client_opcodes.h"
 #include "game_protocol/node_ticket.h"
@@ -11,13 +11,13 @@
 #include "character_start.h"
 #include "player_manager.h"
 #include "world_manager.h"
-#include "shard_service.h"
+#include "services/placement/shard_service.h"
 #include "world.h"
 #include "login_connector.h"
 #include "database.h"
 #include "version.h"
 #include "shutdown_manager.h"
-#include "instance_reset.h"
+#include "services/placement/instance_reset.h"
 
 #include "base/chat_text.h"
 #include "base/crash_context.h"

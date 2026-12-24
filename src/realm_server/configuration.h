@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "shard_assignment.h"
+#include "services/placement/shard_assignment.h"
 
 #include "simple_file_format/sff_write_table.h"
 #include "base/typedefs.h"

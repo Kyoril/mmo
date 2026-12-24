@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/shard_directory.h"
+#include "realm_server/services/placement/shard_directory.h"
 
 #include <algorithm>
 #include <map>

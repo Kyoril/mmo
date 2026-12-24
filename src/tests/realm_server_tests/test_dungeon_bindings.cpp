@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/dungeon_bindings.h"
+#include "realm_server/services/placement/dungeon_bindings.h"
 
 using namespace mmo;
 

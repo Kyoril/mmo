@@ -28,6 +28,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/guilds/guild_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/social_relations.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/group_placement.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/placement_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/channels/channel_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/channel_sessions.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/guild_sessions.cpp
@@ -42,12 +43,12 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shutdown_manager.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_spell_cache.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_snapshot.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_assignment.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_directory.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_closing.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/login_queue.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/dungeon_entrances.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_service.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_assignment.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_directory.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_closing.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/login_queue.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/dungeon_entrances.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/cluster_report.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_name.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_order.cpp

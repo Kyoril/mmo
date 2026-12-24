@@ -8,8 +8,8 @@ Design and what comes next: [the design document](superpowers/specs/2026-12-21-w
 
 ## How a player gets a place
 
-`ShardService` (`src/realm_server/shard_service.h`) runs on the realm's io thread and knows neither sessions nor
-connections. The rules themselves are pure functions in `shard_assignment.h`, the book of who is where is
+`ShardService` (`src/realm_server/services/placement/shard_service.h`) runs on the realm's io thread and knows neither sessions nor
+connections. The rules themselves are pure functions in `services/placement/shard_assignment.h`, the book of who is where is
 `ShardDirectory`.
 
 - Whoever is in the game already always gets a place and never waits, not even when the world is full. The same
@@ -83,7 +83,7 @@ Design: [the design document](superpowers/specs/2026-12-22-merging-shards-design
 merge, or because its node retires. The same happens every time:
 
 1. **Places first.** The realm finds a place in another shard for everybody inside, groups together (`PlanClosing`,
-   `shard_closing.h`), and holds it. If somebody does not fit below the soft limits, nothing happens.
+   `services/placement/shard_closing.h`), and holds it. If somebody does not fit below the soft limits, nothing happens.
 2. **Countdown**, ten minutes by default. The players see a notice with the time and a button to switch at once. When a member of a
    group switches, the others are asked. The shard attracts nobody any more.
 3. **At zero** everybody left is sent out, ten per second and target, whatever they are doing: in combat, dead, falling. Trades and casts end, and

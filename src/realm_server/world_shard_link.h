@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "shard_service.h"
+#include "services/placement/shard_service.h"
 
 namespace mmo
 {

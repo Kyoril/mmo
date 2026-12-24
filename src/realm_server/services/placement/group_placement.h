@@ -17,11 +17,24 @@ namespace mmo
 	class GroupPlacement final : public NonCopyable
 	{
 	public:
+		struct KnownGroup
+		{
+			uint64 leader = 0;
+			std::vector<uint64> members;
+
+			/// The dungeons the group has open.
+			std::map<MapId, InstanceId> bindings;
+		};
+
+	public:
 		explicit GroupPlacement(MessageBus& bus, ShardService& shards);
 
 	public:
 		/// A character arrived on a map. Its group gathers, also if nobody of it was in the world before.
 		void OnArrived(uint64 character);
+
+		/// Gets the group of a character, or nullptr if it is in none.
+		[[nodiscard]] const KnownGroup* FindGroupOf(uint64 character) const;
 
 		/// Gets the group of a character, 0 if it is in none.
 		[[nodiscard]] uint64 GetGroup(uint64 character) const;
@@ -40,18 +53,7 @@ namespace mmo
 		void RemoveInstance(const InstanceId& instance);
 
 	private:
-		struct KnownGroup
-		{
-			uint64 leader = 0;
-			std::vector<uint64> members;
-			std::map<MapId, InstanceId> bindings;
-		};
-
-	private:
 		void OnGroupChanged(const GroupChanged& event);
-
-		/// Gets the group of a character, or nullptr if it is in none.
-		[[nodiscard]] const KnownGroup* FindGroupOf(uint64 character) const;
 
 	private:
 		ShardService& m_shards;

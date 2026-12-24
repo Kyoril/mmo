@@ -108,6 +108,14 @@ namespace mmo
 		GroupDisbanded,
 		GroupChanged,
 
+		PlaceCharacter = 600,
+		CharacterPlaced,
+		CharacterArrived,
+		PlacementFailed,
+		LeavePlacement,
+		LeaveQueue,
+		QueueMoved,
+
 		// Between workers
 		FindGuildPositions = 900,
 		GuildPositions,
