@@ -17,7 +17,16 @@ namespace mmo
 		Directory,
 
 		/// Owns the chat channels.
-		Channels
+		Channels,
+
+		/// Owns the friend lists.
+		Friends,
+
+		/// Owns the guilds.
+		Guilds,
+
+		/// Decides on which world node and in which shard a character plays.
+		Placement
 	};
 
 	/// Identifies a part of the realm that holds client connections.

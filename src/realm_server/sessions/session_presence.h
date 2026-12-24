@@ -3,6 +3,7 @@
 #pragma once
 
 #include "messaging/message_bus.h"
+#include "services/directory/directory_messages.h"
 
 #include <unordered_map>
 
@@ -20,7 +21,13 @@ namespace mmo
 		[[nodiscard]] uint64 AddSession() { return m_nextSession++; }
 
 		/// The session plays this character now, instead of any other.
-		void SetCharacter(uint64 session, uint64 character, const String& name);
+		void SetCharacter(uint64 session, uint64 character, const CharacterProfile& profile);
+
+		/// The character of the session entered the world.
+		void ReachWorld(uint64 session);
+
+		/// The character of the session has this level now.
+		void SetLevel(uint64 session, uint8 level);
 
 		/// The session plays no character now.
 		void ClearCharacter(uint64 session);
@@ -29,11 +36,18 @@ namespace mmo
 		void RemoveSession(const uint64 session) { ClearCharacter(session); }
 
 	private:
+		struct PlayedCharacter
+		{
+			uint64 character = 0;
+			uint8 level = 0;
+		};
+
+	private:
 		MessageBus& m_bus;
 		Endpoint m_worker;
 		uint64 m_nextSession = 1;
 
-		/// The character the directory knows, by session.
-		std::unordered_map<uint64, uint64> m_characters;
+		/// What the directory knows, by session.
+		std::unordered_map<uint64, PlayedCharacter> m_characters;
 	};
 }

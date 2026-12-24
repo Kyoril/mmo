@@ -33,6 +33,12 @@ namespace mmo
 		FindCharacter,
 		CharacterFound,
 		DeliverWhisper,
+		CharacterReachedWorld,
+		CharacterInWorld,
+		CharacterLeveled,
+		CharacterLevelChanged,
+		DeleteCharacter,
+		CharacterDeleted,
 
 		EnterChannels = 200,
 		JoinChannel,
@@ -40,7 +46,46 @@ namespace mmo
 		SayInChannel,
 		ChannelsEntered,
 		ChannelChanged,
-		ChannelTexts
+		ChannelTexts,
+
+		OpenFriendList = 300,
+		FriendListOpened,
+		CloseFriendList,
+		AddFriend,
+		RemoveFriend,
+		AskFriendList,
+		FriendList,
+		FriendResult,
+		FriendStatus,
+		FriendsKnown,
+
+		GuildChanged = 400,
+		InviteToGuild,
+		AcceptGuildInvitation,
+		DeclineGuildInvitation,
+		RemoveFromGuild,
+		ChangeGuildRank,
+		LeaveGuild,
+		DisbandGuild,
+		SetGuildMotd,
+		SayInGuild,
+		CreateGuild,
+		AskGuildRoster,
+		GuildFound,
+		FindGuild,
+		GuildMembership,
+		GuildWorkers,
+		GuildResult,
+		GuildInvitation,
+		GuildInvitationDeclined,
+		GuildEventOccurred,
+		GuildText,
+		RemovedFromGuild,
+		GuildRoster,
+
+		// Between workers
+		FindGuildPositions = 900,
+		GuildPositions
 	};
 
 	/// A message: a plain struct that can be written to a packet and read back.
