@@ -53,6 +53,7 @@ namespace mmo
 	class WorldManager;
 	class World;
 	class GroupPlacement;
+	class FollowLinks;
 	class GroupSessions;
 	class ShardService;
 	struct ClosingNotice;
@@ -85,6 +86,7 @@ namespace mmo
 			ShardService &shardService,
 			MessageBus &messageBus,
 			const GroupSessions &groupSessions,
+			const FollowLinks &followLinks,
 			GroupPlacement &groupPlacement);
 
 		/// Disconnects the player if still connected.
@@ -120,9 +122,6 @@ namespace mmo
 		/// (observing someone else's run). Such an instance must never become a group binding.
 		[[nodiscard]] bool IsVisitingInstance() const { return m_joinedByInstanceOverride; }
 
-		/// Gets the character guid of the player this game master is ghosting, or 0 if none.
-		[[nodiscard]] uint64 GetGhostTargetGuid() const { return m_ghostTargetGuid; }
-
 		/// Gets the active character guid, or 0 if not set.
 		[[nodiscard]] uint64 GetCharacterGuid() const { return m_characterData.has_value() ? m_characterData.value().characterId : 0; }
 
@@ -139,11 +138,15 @@ namespace mmo
 		/// Gets the language of the client.
 		[[nodiscard]] LocaleIndex GetLocale() const { return m_locale; }
 
-		/// Gets the number that identifies this session among all sessions of the worker.
+		/// Gets the number that identifies this login of a character among all logins at the worker, 0 without one. It is the
+		/// number of the claim on the character.
 		[[nodiscard]] uint64 GetSessionId() const { return m_sessionId; }
 
-		/// Set once by the player manager, when it takes the session.
-		void SetSessionId(const uint64 sessionId) { m_sessionId = sessionId; }
+		/// Gets the number that identifies this connection among all the worker ever had.
+		[[nodiscard]] uint64 GetConnectionId() const { return m_connectionId; }
+
+		/// Set once by the player manager, when it takes the player.
+		void SetConnectionId(const uint64 connectionId) { m_connectionId = connectionId; }
 
 		/// Gets the GM level of the player.
 		uint8 GetGMLevel() const { return m_gmLevel; }
@@ -275,15 +278,13 @@ namespace mmo
 		/// Informs a game master about the persistent GM flags that are active for the character.
 		void SendGmFlagStatus();
 
-		/// Ends the ghost link of every game master ghosting this character (it is logging out).
-		void EndGhostLinksToMe();
+		/// Teleports the character, into a given instance if it is not nil. Dropped if it is on no world node.
+		void TeleportIntoInstance(uint32 mapId, const Vector3& position, const Radian& facing, const InstanceId& instanceId);
 
-		/// Takes every game master ghosting this character along into its current instance.
-		void PullGhostsAlong();
+		typedef std::function<void(bool succeeded, uint32 mapId, Vector3 position, Radian facing)> CharacterLocationAsyncCallback;
 
-		/// Teleports the character next to an online player, into that player's instance.
-		/// @param targetName Name of the online player to follow.
-		void TeleportIntoPlayerInstance(const String &targetName);
+		/// Asks the world node where the character is.
+		void FetchCharacterLocationAsync(CharacterLocationAsyncCallback &&callback);
 
 		/// Notifies the player that the world node was left.
 		void OnWorldLeft(const std::shared_ptr<World> &world, auth::WorldLeftReason reason);
@@ -343,6 +344,13 @@ namespace mmo
 		/// Gives up a character that was loaded but does not enter the world (now).
 		void AbandonCharacter();
 
+		/// This session no longer uses its character. Others get it as soon as no world node has it either.
+		void ReleaseCharacter();
+
+		/// Deletes a character of the account.
+		/// @param claim The claim on it, which ends when it is deleted.
+		void DeleteCharacter(uint64 charGuid, uint64 claim);
+
 		/// Finds a place on the map in the character data and joins the world node that has it.
 		/// @param login Whether the character enters the game, as opposed to changing maps.
 		/// @param overrideInstance The instance to join whatever the rules say, for game masters.
@@ -399,9 +407,6 @@ namespace mmo
 		/// Whether every group or character has its own instance of the map.
 		[[nodiscard]] bool IsDungeonMap(MapId mapId) const;
 
-		/// Teleports the character, into a given instance if it is not nil.
-		void TeleportIntoInstance(uint32 mapId, const Vector3& position, const Radian& facing, const InstanceId& instanceId);
-
 		void OnWorldDestroyed(World &world);
 
 		/// Takes the character out of the game on the realm side and sends the client back to its
@@ -436,10 +441,6 @@ namespace mmo
 		/// Persists a default action bar for a freshly-acquired class so switching to it later loads a
 		/// populated bar instead of an empty one.
 		void SeedDefaultActionButtons(uint32 classId);
-
-		typedef std::function<void(bool succeeded, uint32 mapId, Vector3 position, Radian facing)> CharacterLocationAsyncCallback;
-
-		void FetchCharacterLocationAsync(CharacterLocationAsyncCallback &&callback);
 
 		/// Asks the current world node to teleport the character.
 		/// @param instanceId Instance the character should end up in, or nil to let the world node decide.
@@ -594,7 +595,11 @@ namespace mmo
 		uint32 m_seed; // Random generated seed used for packet header encryption
 		uint32 m_clientSeed;
 		uint64 m_accountId;
+		uint64 m_connectionId = 0;
 		uint64 m_sessionId = 0;
+
+		/// The character m_sessionId stands for, also before it is loaded.
+		uint64 m_claimedCharacter = 0;
 		/// Whether the database is looking up a character name for this client. Only one lookup runs at a time.
 		bool m_nameCheckRunning{false};
 		/// The latest name the client asked for while a lookup was running.
@@ -633,11 +638,6 @@ namespace mmo
 
 		/// What to tell the client about the current placement once it is in the world.
 		std::optional<game::world_notice::Type> m_worldNotice;
-
-		/// Character guid of the player this game master is ghosting, or 0. While set, every transfer
-		/// onto the target's map joins the target's instance, and the target's own instance changes
-		/// take the GM along. Session state only: ends when either character logs out.
-		uint64 m_ghostTargetGuid = 0;
 
 		Vector3 m_transferPosition{};
 		float m_transferFacing = 0.0f;
@@ -703,6 +703,7 @@ namespace mmo
 
 		/// The groups of the characters this worker plays.
 		const GroupSessions &m_groupSessions;
+		const FollowLinks &m_followLinks;
 
 		/// Gathers groups in one shard, and knows the dungeons they have open.
 		GroupPlacement &m_groupPlacement;
@@ -824,10 +825,7 @@ namespace mmo
 		PacketParseResult OnLeaveLoginQueue(game::IncomingPacket &packet);
 
 #ifdef MMO_WITH_DEV_COMMANDS
-		PacketParseResult OnCheatTeleportToPlayer(game::IncomingPacket &packet);
-		PacketParseResult OnCheatSummon(game::IncomingPacket &packet);
 		PacketParseResult OnCheatGmFlag(game::IncomingPacket &packet);
-		PacketParseResult OnCheatGhost(game::IncomingPacket &packet);
 
 		/// Sends the character's current godmode and invisibility flags to the world node it just
 		/// joined. A toggle made while the join was in flight was persisted but could not be

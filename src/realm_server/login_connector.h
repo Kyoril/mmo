@@ -20,6 +20,7 @@
 
 namespace mmo
 {
+	class MessageBus;
 	class PlayerManager;
 }
 
@@ -60,6 +61,7 @@ namespace mmo
 		asio::io_service& m_ioService;
 		TimerQueue& m_timerQueue;
 		PlayerManager& m_playerManager;
+		MessageBus& m_messageBus;
 
 		// Server srp6 numbers
 		BigNumber m_B;
@@ -112,7 +114,7 @@ namespace mmo
 	public:
 		/// Initializes a new instance of the TestConnector class.
 		/// @param io The io service to be used in order to create the internal socket.
-		explicit LoginConnector(asio::io_service &io, TimerQueue& queue, PlayerManager& playerManager);
+		explicit LoginConnector(asio::io_service &io, TimerQueue& queue, PlayerManager& playerManager, MessageBus& messageBus);
 
 	public:
 		// ~ Begin IConnectorListener

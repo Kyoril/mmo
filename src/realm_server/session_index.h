@@ -12,25 +12,13 @@
 
 namespace mmo
 {
-	/// Finds sessions by account and character without searching. Several sessions can have the same key for a moment,
-	/// when somebody logs in again; they are kept in the order in which they got it. Names compare exactly.
+	/// Finds sessions by character without searching. Several sessions can have the same character for a moment, when
+	/// somebody logs in again; the newest one is found. Names compare exactly.
 	/// @tparam T The session. The index does not own it: it has to be removed before it goes.
 	template<typename T>
 	class SessionIndex final : public NonCopyable
 	{
 	public:
-		/// Sets the account of a session. Replaces an earlier one.
-		void SetAccount(T& session, const uint64 id, const String& name)
-		{
-			Keys& keys = m_keys[&session];
-			ForgetAccount(session, keys);
-			keys.hasAccount = true;
-			keys.accountId = id;
-			keys.accountName = name;
-			m_byAccount[id].push_back(&session);
-			m_byAccountName[name].push_back(&session);
-		}
-
 		/// Sets the character of a session. Replaces an earlier one.
 		void SetCharacter(T& session, const uint64 guid, const String& name)
 		{
@@ -61,26 +49,15 @@ namespace mmo
 				return;
 			}
 
-			ForgetAccount(session, it->second);
 			ForgetCharacter(session, it->second);
 			m_keys.erase(it);
 		}
 
-		/// Finds the first session with a character, or nullptr.
-		[[nodiscard]] T* FindByCharacter(const uint64 guid) const { return First(m_byCharacter, guid); }
+		/// Finds the newest session with a character, or nullptr.
+		[[nodiscard]] T* FindByCharacter(const uint64 guid) const { return Newest(m_byCharacter, guid); }
 
-		/// Finds the first session with a character, or nullptr.
-		[[nodiscard]] T* FindByCharacterName(const String& name) const { return First(m_byCharacterName, name); }
-
-		/// Finds the first session of an account, or nullptr.
-		[[nodiscard]] T* FindByAccountName(const String& name) const { return First(m_byAccountName, name); }
-
-		/// Gets all sessions of an account.
-		[[nodiscard]] std::vector<T*> GetByAccount(const uint64 id) const
-		{
-			const auto it = m_byAccount.find(id);
-			return it != m_byAccount.end() ? it->second : std::vector<T*>();
-		}
+		/// Finds the newest session with a character, or nullptr.
+		[[nodiscard]] T* FindByCharacterName(const String& name) const { return Newest(m_byCharacterName, name); }
 
 	private:
 		template<typename Key>
@@ -89,9 +66,6 @@ namespace mmo
 		/// What a session is listed under.
 		struct Keys
 		{
-			bool hasAccount = false;
-			uint64 accountId = 0;
-			String accountName;
 			bool hasCharacter = false;
 			uint64 characterGuid = 0;
 			String characterName;
@@ -99,10 +73,10 @@ namespace mmo
 
 	private:
 		template<typename Key>
-		static T* First(const Map<Key>& map, const Key& key)
+		static T* Newest(const Map<Key>& map, const Key& key)
 		{
 			const auto it = map.find(key);
-			return it != map.end() ? it->second.front() : nullptr;
+			return it != map.end() ? it->second.back() : nullptr;
 		}
 
 		template<typename Key>
@@ -113,15 +87,6 @@ namespace mmo
 			if (it->second.empty())
 			{
 				map.erase(it);
-			}
-		}
-
-		void ForgetAccount(T& session, Keys& keys)
-		{
-			if (std::exchange(keys.hasAccount, false))
-			{
-				Erase(m_byAccount, keys.accountId, session);
-				Erase(m_byAccountName, keys.accountName, session);
 			}
 		}
 
@@ -136,8 +101,6 @@ namespace mmo
 
 	private:
 		std::unordered_map<T*, Keys> m_keys;
-		Map<uint64> m_byAccount;
-		Map<String> m_byAccountName;
 		Map<uint64> m_byCharacter;
 		Map<String> m_byCharacterName;
 	};

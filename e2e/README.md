@@ -240,6 +240,8 @@ character first, so the kill grants real kill xp and quest kill credit),
 `GM.Worldport(map, x, y, z, facing)` (waits for the teleport),
 `GM.PlayCutscene(cutsceneId)` (plays a cutscene for this character, see "Cutscenes" below),
 `GM.Summon(playerName)` (teleports that player to this character, across maps and into instances),
+`GM.GotoPlayer(playerName)` (the other way round), `GM.Follow(playerName)` (follows that player into every instance until
+one of the two logs out; `GM.Follow("")` stops it),
 `GM.Revive()` (revives the current target, or the character itself without one),
 `GM.SetSpeed(yardsPerSecond)` (7 is normal), `GM.AcceptQuest(questId)` (no questgiver needed),
 `GM.SetTimeOfDay("HH:MM[:SS]" [, transitionSeconds]) -> "HH:MM:SS"` and

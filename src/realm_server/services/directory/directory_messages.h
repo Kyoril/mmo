@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "auth_protocol/auth_protocol.h"
 #include "messaging/message_bus.h"
 
 namespace mmo
@@ -193,6 +194,144 @@ namespace mmo
 
 		void Write(io::Writer& writer) const { writer << io::write_dynamic_range<uint8>(name); }
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read_container<uint8>(name); }
+	};
+
+	/// Directory to worker: a character got mail.
+	struct MailArrived
+	{
+		static constexpr MessageId Id = MessageId::MailArrived;
+
+		uint64 character = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character)); }
+	};
+
+	/// Worker to directory: a character got mail. If it is online, its worker hears of it.
+	struct NotifyMail
+	{
+		static constexpr MessageId Id = MessageId::NotifyMail;
+
+		uint64 character = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character)); }
+	};
+
+	/// Answer of the directory to OpenSession.
+	struct SessionOpened
+	{
+		static constexpr MessageId Id = MessageId::SessionOpened;
+
+		/// If not set, a newer session of the account came meanwhile, and this one has to go.
+		bool isOpen = false;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(isOpen); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint8>(isOpen)); }
+	};
+
+	/// Request to the directory: a verified client wants to use its account. Older sessions of the account are kicked, and
+	/// the answer comes when they are gone. CloseSession has to follow in any case.
+	struct OpenSession
+	{
+		static constexpr MessageId Id = MessageId::OpenSession;
+		using Answer = SessionOpened;
+
+		uint64 account = 0;
+
+		/// Identifies the connection among all its worker ever had.
+		uint64 connection = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(account) << io::write<uint64>(connection); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(account) >> io::read<uint64>(connection); }
+	};
+
+	/// Worker to directory: a connection that asked for an account is gone.
+	struct CloseSession
+	{
+		static constexpr MessageId Id = MessageId::CloseSession;
+
+		uint64 account = 0;
+		uint64 connection = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(account) << io::write<uint64>(connection); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(account) >> io::read<uint64>(connection); }
+	};
+
+	/// Order to the directory: all sessions of an account have to go.
+	struct KickAccount
+	{
+		static constexpr MessageId Id = MessageId::KickAccount;
+
+		uint64 account = 0;
+
+		/// Whether the client is told the reason.
+		bool hasReason = false;
+		uint8 reason = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(account) << io::write<uint8>(hasReason) << io::write<uint8>(reason); }
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return (reader >> io::read<uint64>(account) >> io::read<uint8>(hasReason) >> io::read<uint8>(reason)) && (!hasReason || reason < auth::session_kick_reason::Count_);
+		}
+	};
+
+	/// Directory to worker: this connection has to go. Ignored if it is gone.
+	struct KickSession
+	{
+		static constexpr MessageId Id = MessageId::KickSession;
+
+		uint64 connection = 0;
+
+		/// Whether the client is told the reason.
+		bool hasReason = false;
+		uint8 reason = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(connection) << io::write<uint8>(hasReason) << io::write<uint8>(reason); }
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return (reader >> io::read<uint64>(connection) >> io::read<uint8>(hasReason) >> io::read<uint8>(reason)) && (!hasReason || reason < auth::session_kick_reason::Count_);
+		}
+	};
+
+	/// Answer of the directory to ClaimCharacter.
+	struct CharacterClaimed
+	{
+		static constexpr MessageId Id = MessageId::CharacterClaimed;
+
+		/// If not set, the claim was released while it waited.
+		bool isGranted = false;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(isGranted); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint8>(isGranted)); }
+	};
+
+	/// Request to the directory for a character, to play it or to change it while it is offline. The answer comes when nobody
+	/// else has the character. ReleaseCharacter has to follow in any case, also without an answer.
+	struct ClaimCharacter
+	{
+		static constexpr MessageId Id = MessageId::ClaimCharacter;
+		using Answer = CharacterClaimed;
+
+		uint64 character = 0;
+
+		/// Number of the claim. Its worker never uses it again.
+		uint64 claim = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(claim); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(claim); }
+	};
+
+	/// Worker to directory: a claim is over. The character is saved.
+	struct ReleaseCharacter
+	{
+		static constexpr MessageId Id = MessageId::ReleaseCharacter;
+
+		uint64 character = 0;
+		uint64 claim = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(claim); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(claim); }
 	};
 
 	/// Worker to worker: show this whisper to one of your players. Ignored if the player is gone.

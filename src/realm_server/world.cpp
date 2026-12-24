@@ -83,7 +83,7 @@ namespace mmo
 		m_connection->close();
 
 		m_manager.WorldDisconnected(*this);
-		m_manager.GetCharacterOwnership().ReleaseNode(m_nodeId);
+		m_manager.GetCharacterClaims().RemoveNode(m_nodeId);
 
 		// Characters on their way to this node would wait on the loading screen forever. Last, so a
 		// retry cannot pick this node again.
@@ -502,7 +502,7 @@ namespace mmo
 	void World::SendJoin(const CharacterData& characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale,
 		const uint8 gmLevel, JoinWorldCallback callback, const std::function<void(io::Writer&)>& writeMode)
 	{
-		m_manager.GetCharacterOwnership().Acquire(characterData.characterId, m_nodeId);
+		m_manager.GetCharacterClaims().SetNode(characterData.characterId, m_nodeId);
 
 		// A request still waiting for this character is replaced, see JoinCallbackRegistry.
 		m_joinCallbacks.Register(characterData.characterId, std::move(callback));
@@ -827,7 +827,7 @@ namespace mmo
 		}
 		
 		DLOG("Player character " << log_hex_digit(characterGuid) << " failed to join world instance!");
-		m_manager.GetCharacterOwnership().Release(characterGuid, m_nodeId);
+		m_manager.GetCharacterClaims().RemoveNode(characterGuid, m_nodeId);
 		AnswerJoin(characterGuid, JoinAnswer::Failed, InstanceId());
 		
 		return PacketParseResult::Pass;
@@ -870,7 +870,7 @@ namespace mmo
 
 	Player* World::FindPlayerHere(const uint64 characterGuid) const
 	{
-		if (m_manager.GetCharacterOwnership().GetOwner(characterGuid) != m_nodeId)
+		if (m_manager.GetCharacterClaims().GetNode(characterGuid) != m_nodeId)
 		{
 			return nullptr;
 		}
@@ -1373,10 +1373,7 @@ namespace mmo
 			// Notify the recipient about the new mail if they are online
 			if (result.result == mail_result::Ok)
 			{
-				if (Player* recipient = playerManager.GetPlayerByCharacterGuid(result.recipientId))
-				{
-					recipient->SendMailNotify();
-				}
+				playerManager.NotifyMail(result.recipientId);
 			}
 
 			const auto strongThis = weakThis.lock();
@@ -1576,16 +1573,14 @@ namespace mmo
 		
 		DLOG("Player character " << log_hex_digit(playerGuid) << " left world instance!");
 
-		CharacterOwnership& ownership = m_manager.GetCharacterOwnership();
-		if (ownership.GetOwner(playerGuid) != m_nodeId)
+		// Even when the session is gone already: a new session of the same character waits for this.
+		// The node saved the character before it sent this, so a load from here on is up to date.
+		if (!m_manager.GetCharacterClaims().RemoveNode(playerGuid, m_nodeId))
 		{
 			WLOG("World node " << m_worldName << " reported that character " << log_hex_digit(playerGuid) << " left, but it no longer owned it");
 			return PacketParseResult::Pass;
 		}
 
-		// Even when the session is gone already: a new session of the same character waits for this.
-		// The node saved the character before it sent this, so a load from here on is up to date.
-		ownership.Release(playerGuid, m_nodeId);
 		m_joinCallbacks.Forget(playerGuid);
 
 		// Notify player about this

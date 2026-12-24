@@ -3887,6 +3887,24 @@ namespace mmo
 			});
 	}
 
+	void BotRealmConnector::CheatTeleportToPlayer(const std::string& playerName)
+	{
+		sendSinglePacket([&playerName](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::CheatTeleportToPlayer);
+			packet << io::write_dynamic_range<uint8>(playerName);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::CheatGhost(const std::string& playerName)
+	{
+		sendSinglePacket([&playerName](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::CheatGhost);
+			packet << io::write_dynamic_range<uint8>(playerName);
+			packet.Finish();
+			});
+	}
+
 	void BotRealmConnector::CheatWorldPort(const uint32 mapId, const Vector3& position, const float facing)
 	{
 		sendSinglePacket([mapId, &position, facing](game::OutgoingPacket& packet) {

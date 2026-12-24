@@ -39,6 +39,15 @@ namespace mmo
 		CharacterLevelChanged,
 		DeleteCharacter,
 		CharacterDeleted,
+		OpenSession,
+		SessionOpened,
+		CloseSession,
+		KickAccount,
+		KickSession,
+		ClaimCharacter,
+		CharacterClaimed,
+		ReleaseCharacter,
+		NotifyMail,
 
 		EnterChannels = 200,
 		JoinChannel,
@@ -104,7 +113,14 @@ namespace mmo
 		GuildPositions,
 		GroupMemberStats,
 		GroupText,
-		GroupPing
+		GroupPing,
+		MailArrived,
+		AskWhereabouts,
+		Whereabouts,
+		SummonCharacter,
+		FollowCharacter,
+		FollowedPlace,
+		FollowedLeft
 	};
 
 	/// A message: a plain struct that can be written to a packet and read back.

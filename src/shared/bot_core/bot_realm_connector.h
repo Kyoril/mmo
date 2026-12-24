@@ -1087,6 +1087,12 @@ namespace mmo
 		/// Teleports the named player to this character (GM).
 		void CheatSummon(const std::string& playerName);
 
+		/// Teleports this character to the named player (GM).
+		void CheatTeleportToPlayer(const std::string& playerName);
+
+		/// Follows the named player into every instance from now on, or nobody without a name (GM).
+		void CheatGhost(const std::string& playerName);
+
 		/// GAME MASTER only. Changes the player movement speed.
 		void CheatSpeed(float speed);
 

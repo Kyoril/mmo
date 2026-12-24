@@ -36,6 +36,7 @@
 #include "services/placement/group_placement.h"
 #include "sessions/group_sessions.h"
 #include "services/channels/channel_messages.h"
+#include "sessions/follow_links.h"
 #include "sessions/whisper.h"
 #include "time_of_day_manager.h"
 #include "game/time_of_day.h"
@@ -70,8 +71,9 @@ namespace mmo
 		ShardService &shardService,
 		MessageBus &messageBus,
 		const GroupSessions &groupSessions,
+		const FollowLinks &followLinks,
 		GroupPlacement &groupPlacement)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_timeOfDayManager(timeOfDayManager), m_shardService(shardService), m_messageBus(messageBus), m_groupSessions(groupSessions), m_groupPlacement(groupPlacement)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_timeOfDayManager(timeOfDayManager), m_shardService(shardService), m_messageBus(messageBus), m_groupSessions(groupSessions), m_followLinks(followLinks), m_groupPlacement(groupPlacement)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -115,9 +117,6 @@ namespace mmo
 		// Save action bar (under the class it currently belongs to)
 		SaveActionButtonsIfPending();
 
-		// GMs ghosting this character lose their link with it
-		EndGhostLinksToMe();
-
 		// Let the modules know the character is leaving (friends and guild see it go offline)
 		if (m_characterData)
 		{
@@ -146,7 +145,12 @@ namespace mmo
 		m_connection->close();
 		m_connection.reset();
 
+		// May be the end of this object.
+		CharacterClaims& claims = m_worldManager.GetCharacterClaims();
+		const uint64 character = m_claimedCharacter;
+		const uint64 session = m_sessionId;
 		m_manager.PlayerDisconnected(*this);
+		claims.EndUse(character, session);
 	}
 
 	void Player::DoCharEnum()
@@ -349,7 +353,7 @@ namespace mmo
 		auto callbackHandler = [weakThis](const bool succeeded, const uint64 accountId, const uint8 gmLevel, const BigNumber &sessionKey, const std::vector<std::string>& features)
 		{
 			// Obtain strong reference to see if the client connection is still valid
-			if (const auto strongThis = weakThis.lock())
+			if (const auto strongThis = weakThis.lock(); strongThis && !strongThis->m_destroyed)
 			{
 				// Handle success cases
 				if (succeeded)
@@ -360,15 +364,18 @@ namespace mmo
 					strongThis->m_accountFeatures = features;
 
 					// An account may hold only one session on this realm. The login server
-					// broadcasts a kick when an account logs in again, but this local check is
+					// broadcasts a kick when an account logs in again, but this check is
 					// what covers the two cases the broadcast cannot: this realm having been
 					// disconnected from the login server when it went out, and this session
-					// arriving before it does. Done before InitializeSession so the displaced
-					// session is gone by the time this one is usable.
-					strongThis->m_manager.KickOtherSessionsForAccount(accountId, *strongThis,
-						auth::session_kick_reason::LoggedInElsewhere);
-
-					strongThis->InitializeSession(sessionKey);
+					// arriving before it does. The displaced session is gone by the time this
+					// one is usable.
+					strongThis->m_manager.OpenSession(*strongThis, [weakThis, sessionKey]()
+					{
+						if (const auto openedThis = weakThis.lock(); openedThis && !openedThis->m_destroyed)
+						{
+							openedThis->InitializeSession(sessionKey);
+						}
+					});
 				}
 				else
 				{
@@ -427,38 +434,32 @@ namespace mmo
 		}
 
 		// A player who comes back quickly can be here before their previous world node saved the
-		// character. If that node hangs, give up at some point instead of waiting forever.
-		constexpr GameTime ReleaseTimeout = constants::OneSecond * 15;
-
+		// character. If that node hangs, the directory does not give us the character in time.
 		std::weak_ptr weakThis = shared_from_this();
-		const auto answered = std::make_shared<bool>(false);
-		m_worldManager.GetCharacterOwnership().WhenReleased(guid, [weakThis, answered, guid]()
+		CharacterClaims& claims = m_worldManager.GetCharacterClaims();
+		claims.Claim(guid, [weakThis, &claims, guid](const std::optional<uint64> claim)
 		{
 			const auto strongThis = weakThis.lock();
-			if (*answered || !strongThis || strongThis->m_destroyed)
+			if (!strongThis || strongThis->m_destroyed)
 			{
+				if (claim)
+				{
+					claims.EndUse(guid, *claim);
+				}
 				return;
 			}
 
-			*answered = true;
-			strongThis->LoadCharacter(guid);
-		});
-
-		if (!*answered)
-		{
-			m_timerQueue.AddEvent([weakThis, answered, guid]()
+			if (!claim)
 			{
-				const auto strongThis = weakThis.lock();
-				if (*answered || !strongThis || strongThis->m_destroyed)
-				{
-					return;
-				}
-
-				*answered = true;
 				ELOG("Character " << log_hex_digit(guid) << " was not released by its previous world node in time");
 				strongThis->OnWorldJoinFailed(game::player_login_response::NoWorldServer);
-			}, m_timerQueue.GetNow() + ReleaseTimeout);
-		}
+				return;
+			}
+
+			strongThis->m_claimedCharacter = guid;
+			strongThis->m_sessionId = *claim;
+			strongThis->LoadCharacter(guid);
+		});
 
 		return PacketParseResult::Pass;
 	}
@@ -955,21 +956,51 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
+		// A world node that still saves the character would write rows of a character that is gone.
+		CharacterClaims& claims = m_worldManager.GetCharacterClaims();
+		claims.Claim(charGuid, [weakThis = weak_from_this(), &claims, charGuid](const std::optional<uint64> claim)
+		{
+			const auto strongThis = weakThis.lock();
+			if (!claim)
+			{
+				WLOG("Character " << log_hex_digit(charGuid) << " is not deleted: somebody else still has it");
+				if (strongThis && !strongThis->m_destroyed)
+				{
+					strongThis->DoCharEnum();
+				}
+				return;
+			}
+
+			if (!strongThis || strongThis->m_destroyed)
+			{
+				claims.EndUse(charGuid, *claim);
+				return;
+			}
+
+			strongThis->DeleteCharacter(charGuid, *claim);
+		});
+
+		return PacketParseResult::Pass;
+	}
+
+	void Player::DeleteCharacter(const uint64 charGuid, const uint64 claim)
+	{
 		// Let the modules clean up data that refers to the character (friend lists, guild and group membership)
 		m_modules.OnCharacterDeleting(*this, charGuid);
 		m_manager.OnCharacterDeleting(charGuid);
 
 		// Database callback handler
-		std::weak_ptr weakThis{shared_from_this()};
-		auto handler = [weakThis](const bool success)
+		auto handler = [weakThis = weak_from_this(), &claims = m_worldManager.GetCharacterClaims(), charGuid, claim](const bool success)
 		{
-			if (const auto strongThis = weakThis.lock())
-			{
-				if (!success)
-				{
-					ELOG("Failed to delete character!");
-				}
+			claims.EndUse(charGuid, claim);
 
+			if (!success)
+			{
+				ELOG("Failed to delete character!");
+			}
+
+			if (const auto strongThis = weakThis.lock(); strongThis && !strongThis->m_destroyed)
+			{
 				strongThis->DoCharEnum();
 			}
 		};
@@ -977,8 +1008,6 @@ namespace mmo
 		DLOG("Deleting character 0x" << std::hex << charGuid << " from account 0x" << std::hex << m_accountId << "...");
 		m_database.asyncRequestKeyed<void>(charGuid, [charGuid](auto &&database)
 									  { database->DeleteCharacter(charGuid); }, std::move(handler));
-
-		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult Player::OnSetCharacterOrder(game::IncomingPacket &packet)
@@ -1348,13 +1377,10 @@ namespace mmo
 		m_characterData->facing = m_transferFacing;
 
 		std::optional<InstanceId> overrideInstance = ConsumeInstanceOverride(m_pendingInstanceOverride, m_transferMap);
-		if (!overrideInstance && m_ghostTargetGuid != 0)
+		if (const FollowLinks::Followed* const followed = m_followLinks.GetFollowed(m_characterData->characterId); followed && !overrideInstance)
 		{
 			// A ghosting GM entering the target's map joins the target's instance, whatever way they got there.
-			if (Player* target = m_manager.GetPlayerByCharacterGuid(m_ghostTargetGuid); target && target->HasCharacterGuid())
-			{
-				overrideInstance = GhostInstanceFor(target->GetCharacterData().mapId, target->GetWorldInstanceId(), m_transferMap);
-			}
+			overrideInstance = GhostInstanceFor(followed->map, followed->instance, m_transferMap);
 		}
 
 		m_wasJoinRefused = false;
@@ -1645,55 +1671,6 @@ namespace mmo
 		m_database.asyncRequestKeyed(GetCharacterGuid(), std::move(handler), &IDatabase::GetUnreadMailCount, GetCharacterGuid());
 	}
 
-	void Player::TeleportIntoPlayerInstance(const String &targetName)
-	{
-		Player *player = m_manager.GetPlayerByCharacterName(targetName);
-		if (!player || !player->HasCharacterGuid())
-		{
-			return;
-		}
-
-		const String playerName = targetName;
-
-		// The player is connected, so ask its world node for its current location first
-		std::weak_ptr weakThis{shared_from_this()};
-		player->FetchCharacterLocationAsync([weakThis, playerName](bool succeeded, uint32 mapId, Vector3 position, Radian facing)
-											{
-				auto strongThis = weakThis.lock();
-				if (!strongThis)
-				{
-					return;
-				}
-
-				if (!succeeded)
-				{
-					ELOG("Failed to fetch player position from world node, world node reported an error");
-					return;
-				}
-
-				// The GM may have logged out while the location was fetched: without a world node the
-				// teleport is dropped, so no override may be set for it either.
-				if (!strongThis->GetOwningWorld())
-				{
-					WLOG("Dropping teleport to player '" << playerName << "': not connected to a world node");
-					return;
-				}
-
-				// Follow the target into its instance, even across copies of the same dungeon map. The
-				// target may have changed maps since its location was fetched; its instance id is only
-				// valid for the fetched map, so it is used only while both still agree.
-				InstanceId targetInstance{};
-				if (Player* target = strongThis->m_manager.GetPlayerByCharacterName(playerName))
-				{
-					if (target->HasCharacterGuid() && target->GetCharacterData().mapId == mapId)
-					{
-						targetInstance = target->GetWorldInstanceId();
-					}
-				}
-
-				strongThis->TeleportIntoInstance(mapId, position, facing, targetInstance); });
-	}
-
 	void Player::TeleportIntoInstance(const uint32 mapId, const Vector3& position, const Radian& facing, const InstanceId& instanceId)
 	{
 		// Without a world node the teleport is dropped, so no override may be set for it either.
@@ -1713,158 +1690,6 @@ namespace mmo
 		DLOG("Teleporting player to map " << mapId << ", instance " << instanceId << ", location " << position << "...");
 		SendTeleportRequest(mapId, position, facing, instanceId);
 	}
-
-	void Player::EndGhostLinksToMe()
-	{
-		if (!m_characterData)
-		{
-			return;
-		}
-
-		const uint64 myGuid = m_characterData->characterId;
-		const String myName = m_characterData->name;
-		m_manager.ForEachPlayer([this, myGuid, &myName](Player &ghost)
-		{
-			if (&ghost == this || ghost.m_ghostTargetGuid != myGuid)
-			{
-				return;
-			}
-
-			ghost.m_ghostTargetGuid = 0;
-			ghost.SendSystemMessage(myName + " logged out. You are no longer ghosting them.");
-		});
-	}
-
-	void Player::PullGhostsAlong()
-	{
-		if (!m_characterData || m_instanceId.is_nil())
-		{
-			return;
-		}
-
-		const uint64 myGuid = m_characterData->characterId;
-		const String myName = m_characterData->name;
-		const InstanceId myInstance = m_instanceId;
-
-		// Collect first: the teleport looks players up by name, which takes the manager's lock again.
-		std::vector<Player*> ghosts;
-		m_manager.ForEachPlayer([this, myGuid, &myInstance, &ghosts](Player &ghost)
-		{
-			// Already there (ghosting each other, or followed in by hand): nothing to do.
-			if (&ghost != this && ghost.m_ghostTargetGuid == myGuid && ghost.HasCharacterGuid() && ghost.m_instanceId != myInstance)
-			{
-				ghosts.push_back(&ghost);
-			}
-		});
-
-		for (Player *ghost : ghosts)
-		{
-			ghost->TeleportIntoPlayerInstance(myName);
-		}
-	}
-
-#ifdef MMO_WITH_DEV_COMMANDS
-	PacketParseResult Player::OnCheatGhost(game::IncomingPacket &packet)
-	{
-		if (!HasGMLevel(gm_level::Gm))
-		{
-			WLOG("Player " << m_characterData->name << " attempted to use ghost command without sufficient privileges");
-			return PacketParseResult::Pass;
-		}
-
-		String playerName;
-		if (!(packet >> io::read_container<uint8>(playerName)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		// No name: cancel the current ghost link.
-		if (playerName.empty())
-		{
-			if (m_ghostTargetGuid == 0)
-			{
-				SendSystemMessage("You are not ghosting anyone.");
-				return PacketParseResult::Pass;
-			}
-
-			const Player *target = m_manager.GetPlayerByCharacterGuid(m_ghostTargetGuid);
-			const String targetName = (target && target->HasCharacterGuid()) ? target->GetCharacterData().name : String("your target");
-			m_ghostTargetGuid = 0;
-			SendSystemMessage("You are no longer ghosting " + targetName + ".");
-			return PacketParseResult::Pass;
-		}
-
-		Player *target = m_manager.GetPlayerByCharacterName(playerName);
-		if (!target || !target->HasCharacterGuid())
-		{
-			SendSystemMessage("No player named " + playerName + " is online.");
-			return PacketParseResult::Pass;
-		}
-
-		if (target == this)
-		{
-			SendSystemMessage("You cannot ghost yourself.");
-			return PacketParseResult::Pass;
-		}
-
-		m_ghostTargetGuid = target->GetCharacterGuid();
-		SendSystemMessage("You are now ghosting " + target->GetCharacterData().name + ". You follow them into every instance they enter until one of you logs out or you type 'ghost'.");
-
-		// Join them right away, unless we already share their instance.
-		if (target->GetWorldInstanceId() != m_instanceId)
-		{
-			TeleportIntoPlayerInstance(target->GetCharacterData().name);
-		}
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnCheatTeleportToPlayer(game::IncomingPacket &packet)
-	{
-		// Require GM level 1 for teleport commands
-		if (!HasGMLevel(gm_level::Gm))
-		{
-			WLOG("Player " << m_characterData->name << " attempted to use teleport command without sufficient privileges");
-			return PacketParseResult::Pass;
-		}
-
-		String playerName;
-		if (!(packet >> io::read_container<uint8>(playerName)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		// Resolve player by name
-		Player *player = m_manager.GetPlayerByCharacterName(playerName);
-		if (!player)
-		{
-			// We could not find a player currently online with the given name, so we ask the database and teleport to the location the character logged out
-			std::weak_ptr weakThis{shared_from_this()};
-			auto handler = [weakThis, playerName](const std::optional<CharacterLocationData> &result)
-			{
-				if (auto strongThis = weakThis.lock())
-				{
-					if (!result)
-					{
-						WLOG("Failed to teleport to player because no character named '" << playerName << "' exists!");
-						return;
-					}
-
-					strongThis->SendTeleportRequest(result->map, result->position, result->facing);
-				}
-			};
-
-			// Execute
-			m_database.asyncRequest(std::move(handler), &IDatabase::GetCharacterLocationDataByName, playerName);
-			return PacketParseResult::Pass;
-		}
-
-		// Player is currently connected: follow it into its instance
-		TeleportIntoPlayerInstance(playerName);
-
-		return PacketParseResult::Pass;
-	}
-#endif
 
 #ifdef MMO_WITH_DEV_COMMANDS
 	PacketParseResult Player::OnCheatSetSubsystem(game::IncomingPacket &packet)
@@ -1997,58 +1822,6 @@ namespace mmo
 		{
 			world->SendGmFlags(m_characterData->characterId, m_characterData->gmFlags);
 		}
-	}
-
-	PacketParseResult Player::OnCheatSummon(game::IncomingPacket &packet)
-	{
-		// Require GM level 2 for teleport commands
-		if (!HasGMLevel(gm_level::SeniorGm))
-		{
-			WLOG("Player " << m_characterData->name << " attempted to use summon command without sufficient privileges");
-			return PacketParseResult::Pass;
-		}
-
-		String playerName;
-		if (!(packet >> io::read_container<uint8>(playerName)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		std::weak_ptr weakThis{shared_from_this()};
-		FetchCharacterLocationAsync([weakThis, playerName](bool succeeded, uint32 mapId, Vector3 position, Radian facing)
-									{
-				std::shared_ptr<Player> strongThis = weakThis.lock();
-				if (!strongThis)
-				{
-					return;
-				}
-
-				// Resolve player by name
-				Player* player = strongThis->m_manager.GetPlayerByCharacterName(playerName);
-				if (!player)
-				{
-					// We could not find a player currently online with the given name, so we just teleport him in the database so that when he logs back in, he will be at the new location
-					auto handler = [weakThis, playerName](bool succeeded) {
-						if (auto strongThis = weakThis.lock())
-						{
-							if (!succeeded)
-							{
-								WLOG("Failed to summon player '" << playerName << "' in database because no such character exists");
-							}
-						}
-						};
-
-					// Execute
-					strongThis->m_database.asyncRequest(std::move(handler), &IDatabase::TeleportCharacterByName, playerName, mapId, position, facing);
-					return;
-				}
-
-				// Into our own instance: with several shards, the same place on the same map is not
-				// enough to meet. Our instance is only valid for the map the location was taken on.
-				const bool isStillThere = strongThis->HasCharacterGuid() && strongThis->GetCharacterData().mapId == mapId;
-				player->TeleportIntoInstance(mapId, position, facing, isStillThere ? strongThis->m_instanceId : InstanceId{}); });
-
-		return PacketParseResult::Pass;
 	}
 #endif
 
@@ -2244,7 +2017,6 @@ namespace mmo
 	void Player::InitializeSession(const BigNumber &sessionKey)
 	{
 		m_sessionKey = sessionKey;
-		m_manager.OnAuthenticated(*this);
 
 		// Notify about success
 		DLOG("CLIENT_AUTH_SESSION: Success!");
@@ -2407,9 +2179,6 @@ namespace mmo
 
 #if MMO_WITH_DEV_COMMANDS
 			RegisterPacketHandler(game::client_realm_packet::CheatSetSubsystem, *this, &Player::OnCheatSetSubsystem);
-			RegisterPacketHandler(game::client_realm_packet::CheatTeleportToPlayer, *this, &Player::OnCheatTeleportToPlayer);
-			RegisterPacketHandler(game::client_realm_packet::CheatGhost, *this, &Player::OnCheatGhost);
-			RegisterPacketHandler(game::client_realm_packet::CheatSummon, *this, &Player::OnCheatSummon);
 			RegisterPacketHandler(game::client_realm_packet::CheatSetTimeOfDay, *this, &Player::OnCheatSetTimeOfDay);
 #endif
 
@@ -2428,9 +2197,6 @@ namespace mmo
 
 #if MMO_WITH_DEV_COMMANDS
 			ClearPacketHandler(game::client_realm_packet::CheatSetSubsystem);
-			ClearPacketHandler(game::client_realm_packet::CheatTeleportToPlayer);
-			ClearPacketHandler(game::client_realm_packet::CheatGhost);
-			ClearPacketHandler(game::client_realm_packet::CheatSummon);
 			ClearPacketHandler(game::client_realm_packet::CheatSetTimeOfDay);
 #endif
 		}
@@ -2597,9 +2363,6 @@ namespace mmo
 
 		SendWorldNotice();
 		SendClosingState();
-
-		// GMs ghosting this character follow it into its new instance.
-		PullGhostsAlong();
 	}
 
 	void Player::OnWorldJoinFailed(const game::player_login_response::Type response)
@@ -2703,9 +2466,6 @@ namespace mmo
 		m_heldPacketBytes = 0;
 		SaveActionButtonsIfPending();
 
-		// A ghost link lasts until either character logs out.
-		EndGhostLinksToMe();
-		m_ghostTargetGuid = 0;
 		if (m_characterData)
 		{
 			m_modules.OnLeftWorld(*this);
@@ -2713,6 +2473,7 @@ namespace mmo
 		}
 		m_isInGame = false;
 		SetCharacterData(std::nullopt);
+		ReleaseCharacter();
 		// A pending GM instance override belongs to this session only.
 		m_pendingInstanceOverride.reset();
 		m_joinedByInstanceOverride = false;
@@ -2740,6 +2501,13 @@ namespace mmo
 			m_modules.OnLoadingAborted(*this, m_characterData->characterId);
 			SetCharacterData(std::nullopt);
 		}
+
+		ReleaseCharacter();
+	}
+
+	void Player::ReleaseCharacter()
+	{
+		m_worldManager.GetCharacterClaims().EndUse(std::exchange(m_claimedCharacter, 0), std::exchange(m_sessionId, 0));
 	}
 
 	void Player::OnCharacterData(const std::optional<CharacterData> characterData)
@@ -2813,9 +2581,8 @@ namespace mmo
 
 		// TODO: Persist added spells back in database
 
-		// No override or ghost link from an earlier character may redirect this one.
+		// No override from an earlier character may redirect this one.
 		m_pendingInstanceOverride.reset();
-		m_ghostTargetGuid = 0;
 
 		m_wasJoinRefused = false;
 		EnterMap(true, std::nullopt);
@@ -3466,10 +3233,6 @@ namespace mmo
 		m_pendingInstanceOverride.reset();
 		m_joinedByInstanceOverride = false;
 
-		// Whoever follows this character must not follow it into its next login.
-		EndGhostLinksToMe();
-		m_ghostTargetGuid = 0;
-
 		// It did not leave on its own, so it need not wait in line to come back.
 		if (m_characterData)
 		{
@@ -3488,6 +3251,7 @@ namespace mmo
 
 		// Clear in-world state so the client can re-enter char select
 		SetCharacterData(std::nullopt);
+		ReleaseCharacter();
 
 		EnableEnterWorldPacket(true);
 
