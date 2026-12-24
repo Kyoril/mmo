@@ -312,6 +312,10 @@ namespace mmo
 	class AvatarConfiguration final
 	{
 	public:
+		/// Most option groups, and most scalar values, that are read. Far more than any avatar has.
+		static constexpr uint16 MaxEntries = 64;
+
+	public:
 		explicit AvatarConfiguration() = default;
 
 		explicit AvatarConfiguration(const AvatarConfiguration& other)

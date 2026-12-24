@@ -4123,6 +4123,7 @@ namespace mmo
 			// and going through the re-seed keeps the two hands off the same tick, which stamping
 			// both to the same instant would undo.
 			m_offhandSwingCountdown.Cancel();
+			m_lastOffHand = 0;
 
 			TriggerNextAutoAttack();
 		}
@@ -4659,7 +4660,10 @@ namespace mmo
 		// same attack speed, so they never swing on the same tick.
 		const GameTime now = GetAsyncTimeMs();
 		const uint32 offhandTime = GetAutoAttackTime(weapon_attack::OffhandAttack);
-		m_lastOffHand = now - offhandTime + (offhandTime / 2);
+
+		// A swing that has just happened still counts. Otherwise stopping and starting the attack
+		// again would bring the next one forward each time.
+		m_lastOffHand = std::max<GameTime>(m_lastOffHand, now - offhandTime + (offhandTime / 2));
 		TriggerNextOffhandAttack();
 	}
 

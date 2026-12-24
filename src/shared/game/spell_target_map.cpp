@@ -33,6 +33,16 @@ namespace mmo
 	SpellTargetMap& SpellTargetMap::operator=(const SpellTargetMap& other)
 	= default;
 
+	void SpellTargetMap::KeepObjectTargetsOnly()
+	{
+		m_targetMap &= spell_cast_target_flags::Unit | spell_cast_target_flags::Object;
+		m_itemTarget = 0;
+		m_corpseTarget = 0;
+		m_srcX = m_srcY = m_srcZ = 0.0f;
+		m_dstX = m_dstY = m_dstZ = 0.0f;
+		m_stringTarget.clear();
+	}
+
 	io::Reader& operator>>(io::Reader& r, SpellTargetMap& targetMap)
 	{
 		if (!(r >> io::read<uint32>(targetMap.m_targetMap)))

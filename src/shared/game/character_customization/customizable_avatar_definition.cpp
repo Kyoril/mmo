@@ -5,6 +5,8 @@
 #include "binary_io/writer.h"
 #include "log/default_log_levels.h"
 
+#include <cmath>
+
 namespace mmo
 {
 	static const ChunkMagic VersionChunk = MakeChunkMagic('MVER');
@@ -391,6 +393,13 @@ namespace mmo
 			return reader;
 		}
 
+		// Clients choose this, and it is stored and sent to everybody who sees the character
+		if (numGroups > AvatarConfiguration::MaxEntries)
+		{
+			reader.setFailure();
+			return reader;
+		}
+
 		for (uint16 i = 0; i < numGroups; ++i)
 		{
 			uint32 groupId;
@@ -409,6 +418,12 @@ namespace mmo
 			return reader;
 		}
 
+		if (numScalars > AvatarConfiguration::MaxEntries)
+		{
+			reader.setFailure();
+			return reader;
+		}
+
 		for (uint16 i = 0; i < numScalars; ++i)
 		{
 			uint32 groupId;
@@ -416,6 +431,12 @@ namespace mmo
 			if (!(reader >> io::read<uint32>(groupId)) ||
 				!(reader >> io::read<float>(scalarValue)))
 			{
+				return reader;
+			}
+
+			if (!std::isfinite(scalarValue))
+			{
+				reader.setFailure();
 				return reader;
 			}
 			configuration.scalarValues[groupId] = scalarValue;

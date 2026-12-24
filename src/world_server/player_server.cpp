@@ -1,7 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "player_server.h"
-#include "packet_budget.h"
+#include "base/packet_budget.h"
 
 #include "base/clock.h"
 #include "game_protocol/client_opcodes.h"

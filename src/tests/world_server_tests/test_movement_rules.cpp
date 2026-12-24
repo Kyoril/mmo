@@ -1,0 +1,147 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#include "world_server/movement_rules.h"
+
+#include "catch.hpp"
+
+#include <limits>
+
+using namespace mmo;
+
+TEST_CASE("A client cannot give itself movement flags of the server", "[movement_rules]")
+{
+	MovementInfo known;
+	known.movementFlags = movement_flags::SlowFall;
+
+	MovementInfo info;
+	info.movementFlags = movement_flags::Forward | movement_flags::Flying | movement_flags::CanFly | movement_flags::WaterWalking;
+	SanitizeClientMovement(info, known);
+	CHECK(info.movementFlags == (movement_flags::Forward | movement_flags::SlowFall));
+
+	// What a client may set stays
+	info.movementFlags = movement_flags::Swimming | movement_flags::Ascending | movement_flags::Rooted | movement_flags::SlowFall;
+	const uint32 allowed = info.movementFlags;
+	SanitizeClientMovement(info, known);
+	CHECK(info.movementFlags == allowed);
+}
+
+TEST_CASE("Numbers that are none do not get into the movement", "[movement_rules]")
+{
+	MovementInfo known;
+	known.facing = Radian(1.5f);
+
+	MovementInfo info;
+	info.facing = Radian(std::numeric_limits<float>::quiet_NaN());
+	info.pitch = Radian(std::numeric_limits<float>::infinity());
+	info.jumpVelocity = Vector3(0.0f, std::numeric_limits<float>::infinity(), 0.0f);
+	SanitizeClientMovement(info, known);
+
+	CHECK(info.facing.GetValueRadians() == 1.5f);
+	CHECK(info.pitch.GetValueRadians() == 0.0f);
+	CHECK(info.jumpVelocity.y == 0.0f);
+}
+
+TEST_CASE("The travel budget never complains about an honest player", "[movement_rules]")
+{
+	constexpr float speed = 7.0f;
+	TravelBudget budget;
+	GameTime now = 100'000;
+	budget.Refill(now);
+
+	SECTION("Running for minutes")
+	{
+		for (int i = 0; i < 600; ++i)
+		{
+			now += 500;
+			REQUIRE(budget.Spend(speed * 0.5f, speed, now));
+		}
+	}
+
+	SECTION("A connection that hangs for seconds and then delivers everything at once")
+	{
+		for (int round = 0; round < 10; ++round)
+		{
+			now += 9'000;
+			for (int i = 0; i < 18; ++i)
+			{
+				REQUIRE(budget.Spend(speed * 0.5f, speed, now));
+			}
+		}
+	}
+
+	SECTION("A sprint ends while its last packets are still on their way")
+	{
+		for (int i = 0; i < 20; ++i)
+		{
+			now += 500;
+			REQUIRE(budget.Spend(speed * 0.5f * 1.6f, speed * 1.6f, now));
+		}
+		for (int i = 0; i < 6; ++i)
+		{
+			REQUIRE(budget.Spend(speed * 0.5f * 1.6f, speed, now));
+		}
+	}
+
+	SECTION("Even the longest outage counts once at most")
+	{
+		now += 40'000;
+		int violations = 0;
+		for (int i = 0; i < 80; ++i)
+		{
+			violations += budget.Spend(speed * 0.5f, speed, now) ? 0 : 1;
+		}
+		CHECK(violations == 1);
+
+		for (int i = 0; i < 100; ++i)
+		{
+			now += 500;
+			violations += budget.Spend(speed * 0.5f, speed, now) ? 0 : 1;
+		}
+		CHECK(violations == 1);
+	}
+}
+
+TEST_CASE("The travel budget finds whoever is too fast for long", "[movement_rules]")
+{
+	constexpr float speed = 7.0f;
+	TravelBudget budget;
+	GameTime now = 100'000;
+	budget.Refill(now);
+
+	// Twice the speed, for a minute. The kick needs five violations within ten seconds.
+	int violations = 0;
+	for (int i = 0; i < 120; ++i)
+	{
+		now += 500;
+		violations += budget.Spend(speed * 2.0f * 0.5f, speed, now) ? 0 : 1;
+	}
+	CHECK(violations >= 20);
+}
+
+TEST_CASE("The travel budget counts a jump across the map", "[movement_rules]")
+{
+	TravelBudget budget;
+	budget.Refill(1'000);
+	CHECK_FALSE(budget.Spend(500.0f, 7.0f, 1'500));
+
+	// After the server has moved the character everything is fine again
+	budget.Refill(1'600);
+	CHECK(budget.Spend(3.0f, 7.0f, 1'700));
+}
+
+TEST_CASE("An area trigger fires once per visit", "[movement_rules]")
+{
+	AreaTriggerPresence presence;
+	CHECK(presence.Enter(4));
+	CHECK_FALSE(presence.Enter(4));
+	CHECK(presence.Enter(5));
+
+	CHECK(presence.Leave(4));
+	CHECK_FALSE(presence.Leave(4));
+	CHECK(presence.Enter(4));
+
+	// Loading a map puts the client outside of everything
+	presence.Clear();
+	CHECK(presence.Enter(4));
+	CHECK(presence.Enter(5));
+}

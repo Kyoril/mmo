@@ -5,12 +5,17 @@
 #include "game/object_type_id.h"
 #include "game_server/inventory.h"
 #include "game_server/inventory_types.h"
+#include "game_server/objects/game_item_s.h"
 #include "game_server/objects/game_player_s.h"
+#include "game/inventory_fields.h"
 #include "base/timer_queue.h"
 #include "shared/proto_data/project.h"
 #include "asio/io_service.hpp"
 
 #include "catch.hpp"
+#include "persistent_pet_fixture.h"
+
+#include <vector>
 
 using namespace mmo;
 
@@ -116,4 +121,96 @@ TEST_CASE("Bank - GetBankBagSlotPrice", "[bank]")
 		REQUIRE(GetBankBagSlotPrice(player_bank_bag_slots::Count_) == 0);
 		REQUIRE(GetBankBagSlotPrice(0xFF) == 0);
 	}
+}
+
+namespace
+{
+	/// A player in a world, which generates the item ids, with one stackable item entry.
+	struct ItemRemovalFixture : pet_tests::PersistentPetFixture
+	{
+		ItemRemovalFixture()
+		{
+			entry = project.items.add(50);
+			entry->set_name("Linen");
+			entry->set_maxstack(20);
+			player = SpawnPlayer();
+		}
+
+		static uint16 Slot(const uint8 slot)
+		{
+			return InventorySlot::FromRelative(player_inventory_slots::Bag_0, slot).GetAbsolute();
+		}
+
+		/// Puts a stack into a slot.
+		void Store(const uint8 slot, const uint16 count)
+		{
+			// As if the character had just logged in with it
+			ItemData data;
+			data.entry = entry->id();
+			data.slot = Slot(slot);
+			data.stackCount = count;
+			Items().AddRealmData(data);
+
+			std::vector<GameObjectS*> items;
+			Items().ConstructFromRealmData(items);
+			REQUIRE(items.size() == 1);
+		}
+
+		Inventory& Items() { return player->GetInventory(); }
+
+		proto::ItemEntry* entry = nullptr;
+		std::shared_ptr<GamePlayerS> player;
+	};
+}
+
+TEST_CASE_METHOD(ItemRemovalFixture, "Items in the bank are really taken when they pay for something", "[bank]")
+{
+	Store(player_bank_item_slots::Start, 10);
+	REQUIRE(Items().GetItemCount(entry->id()) == 10);
+
+	// They count as owned, so a craft or a quest accepts them. They used to stay in the bank then.
+	REQUIRE(Items().RemoveItems(*entry, 4) == inventory_change_failure::Okay);
+	CHECK(Items().GetItemCount(entry->id()) == 6);
+	REQUIRE(Items().GetItemAtSlot(Slot(player_bank_item_slots::Start)));
+	CHECK(Items().GetItemAtSlot(Slot(player_bank_item_slots::Start))->GetStackCount() == 6);
+
+	SECTION("More than there is takes nothing")
+	{
+		CHECK(Items().RemoveItems(*entry, 7) != inventory_change_failure::Okay);
+		CHECK(Items().GetItemCount(entry->id()) == 6);
+	}
+
+	SECTION("What is carried goes first")
+	{
+		Store(player_inventory_pack_slots::Start, 5);
+		REQUIRE(Items().RemoveItems(*entry, 5) == inventory_change_failure::Okay);
+		CHECK_FALSE(Items().GetItemAtSlot(Slot(player_inventory_pack_slots::Start)));
+		CHECK(Items().GetItemAtSlot(Slot(player_bank_item_slots::Start))->GetStackCount() == 6);
+	}
+
+	SECTION("Removing all of them leaves none in the bank")
+	{
+		Store(player_inventory_pack_slots::Start, 5);
+		REQUIRE(Items().RemoveItems(*entry, 0) == inventory_change_failure::Okay);
+		CHECK(Items().GetItemCount(entry->id()) == 0);
+		CHECK_FALSE(Items().GetItemAtSlot(Slot(player_bank_item_slots::Start)));
+	}
+
+	SECTION("Sold items are not taken again")
+	{
+		REQUIRE(Items().RemoveItem(Slot(player_bank_item_slots::Start), 0, true) == inventory_change_failure::Okay);
+		REQUIRE(Items().GetItemCount(entry->id()) == 0);
+		CHECK(Items().RemoveItems(*entry, 1) != inventory_change_failure::Okay);
+		CHECK(Items().GetBuyBackItem(0));
+	}
+}
+
+TEST_CASE_METHOD(ItemRemovalFixture, "A worn item that is removed is not shown any longer", "[bank]")
+{
+	const uint8 slot = player_equipment_slots::Chest;
+	Store(slot, 1);
+	player->Set<uint32>(GetVisibleItemField(slot), entry->id());
+
+	REQUIRE(Items().RemoveItem(Slot(slot)) == inventory_change_failure::Okay);
+	CHECK(player->Get<uint32>(GetVisibleItemField(slot)) == 0);
 }
