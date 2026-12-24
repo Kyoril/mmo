@@ -29,6 +29,9 @@ For error conditions, the server returns an appropriate HTTP status code along w
 - `status`: An error code that identifies the type of error
 - `message`: A human-readable description of the error
 
+Every endpoint except `/uptime` and `/create-world` can answer `503 Service Unavailable` with the status `UNAVAILABLE`: the part of the realm that knows
+the answer did not reply within five seconds. An order may still have been carried out.
+
 ## Endpoints
 
 ### Server Status
@@ -67,7 +70,7 @@ Updates the Message of the Day (MOTD) that will be broadcasted to all players.
 **Response Status Codes:**
 - `200 OK`: MOTD successfully updated
 - `400 Bad Request`: Missing required parameter
-- `500 Internal Server Error`: Failed to update MOTD
+- `500 Internal Server Error`: The text could not be stored, for example because it is too long. The old one stays
 
 **Success Response Example:**
 ```json
@@ -260,7 +263,8 @@ Puts a retiring node (`name`) back into the pool. Countdowns that are running ar
 
 #### POST /subsystem
 
-Switches a feature on or off for the whole realm while everything runs.
+Switches a feature on or off for the whole realm while everything runs. It stays that way until the realm restarts, also for world nodes that
+connect later.
 
 **Request Parameters:**
 - `name` (required): The subsystem, for example `BUG_REPORT` or `SEAMLESS_SHARDS` (changing shards without a loading
@@ -305,7 +309,6 @@ Schedules a graceful realm shutdown. Scheduling again while one is pending repla
 | `200 OK` | `{ "status": "SUCCESS", "delay": 600 }` |
 | `400 Bad Request` | `{ "status": "INVALID_PARAMETER", "message": "..." }` when `delay` is not a whole number or exceeds the maximum |
 | `409 Conflict` | `{ "status": "SHUTTING_DOWN", "message": "The realm is already shutting down" }` once the shutdown is due |
-| `503 Service Unavailable` | `{ "status": "UNAVAILABLE", "message": "..." }` if shutdown is not available |
 
 #### POST /shutdown/cancel
 
@@ -331,7 +334,7 @@ SIGTERM (`docker stop`) and Ctrl+C run the same sequence without the countdown, 
 - `INVALID_PARAMETER`: A parameter has an invalid value
 - `NOT_PENDING`: There is no pending shutdown to cancel
 - `SHUTTING_DOWN`: The realm's shutdown is already due; it can no longer be scheduled or cancelled
-- `UNAVAILABLE`: The requested feature is not available
+- `UNAVAILABLE`: The realm did not answer in time
 - `WORLD_NAME_ALREADY_IN_USE`: The world name provided already exists
 - `INTERNAL_SERVER_ERROR`: An unexpected server error occurred
 
@@ -348,5 +351,5 @@ This API allows administrators to monitor and control the realm server, which se
 ## Implementation Notes
 
 - All API endpoints validate required parameters and respond with appropriate error messages
-- The MOTD update mechanism uses a signal/slot pattern to notify players when the message changes
+- The endpoints ask the services of the realm by messages, see [realm-services.md](realm-services.md#the-rest-api)
 - World node creation includes secure SRP6 authentication credential generation
