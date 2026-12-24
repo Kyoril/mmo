@@ -775,10 +775,26 @@ namespace mmo
 				gpuScope = groupId == RenderQueueGroupId::Main ? "GPU: GBuffer main group"
 					: groupId == RenderQueueGroupId::TerrainGeometry ? "GPU: GBuffer terrain group"
 					: "GPU: GBuffer other groups";
+			}
+			else if (groupId == RenderQueueGroupId::Transparent)
+			{
+				gpuScope = "GPU: Transparent group";
+			}
+
+			if (gpuScope)
+			{
 				GraphicsDevice::Get().BeginGpuScope(gpuScope);
 			}
 
-			RenderQueueGroupObjects(*group);
+			if (groupId == RenderQueueGroupId::Transparent)
+			{
+				PROFILE_SCOPE("Transparent group");
+				RenderQueueGroupObjects(*group);
+			}
+			else
+			{
+				RenderQueueGroupObjects(*group);
+			}
 
 			if (gpuScope)
 			{
