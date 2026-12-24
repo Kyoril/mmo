@@ -157,6 +157,15 @@
       "category": "dressing/backwater_jetty",
       "position": [-174.0, 0.27, 955.0],
       "rotation": [-0.8698395, 0.0, 0.4933347, 0.0]
+    },
+    {
+      "world": "Development",
+      "worldModel": "Models/FalwynPlains/Props/Camp/Campfire.hwmo",
+      "uniqueId": "5916737597103498630",
+      "name": "Campfire",
+      "category": "dressing/kingsroad_watchtower",
+      "position": [-285.2, 2.121822, 414.6],
+      "rotation": [0.953717, 0.0, 0.3007058, 0.0]
     }
   ]
 }

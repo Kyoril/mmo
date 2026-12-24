@@ -28,7 +28,7 @@
     "name": "Fortress_Rubble_01 002",
     "position": [
      1.934,
-     0.041,
+     0.103,
      1.284
     ],
     "rotation": [
@@ -48,14 +48,14 @@
     "name": "Fortress_Rubble_02 003",
     "position": [
      -4.881,
-     -0.158,
+     -0.1,
      1.335
     ],
     "rotation": [
-     0.76411,
-     -0.04544,
-     0.64117,
-     0.05447
+     0.76427,
+     -0.04334,
+     0.6413,
+     0.05233
     ],
     "scale": [
      1.0,
@@ -68,14 +68,14 @@
     "name": "Fortress_Rubble_02 004",
     "position": [
      -5.816,
-     -0.001,
+     0.04,
      -7.563
     ],
     "rotation": [
-     0.99602,
-     -0.01163,
+     0.99604,
+     -0.01094,
      0.08714,
-     0.0145
+     0.01376
     ],
     "scale": [
      0.8,
@@ -447,9 +447,9 @@
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
     "name": "SM_hc_WoodCrate 023",
     "position": [
-     -0.209,
-     8.346,
-     -1.955
+     0.16,
+     7.181,
+     -1.266
     ],
     "rotation": [
      0.96593,
@@ -467,9 +467,9 @@
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh",
     "name": "SM_hc_Bucket 024",
     "position": [
-     0.398,
-     8.35,
-     -2.788
+     0.59,
+     7.185,
+     -2.063
     ],
     "rotation": [
      1.0,
@@ -768,14 +768,14 @@
     "name": "Fortress_Rubble_02 039",
     "position": [
      -12.43,
-     -0.868,
+     -0.834,
      -1.068
     ],
     "rotation": [
      0.98472,
-     0.01296,
+     0.01294,
      0.17363,
-     0.00359
+     0.00365
     ],
     "scale": [
      0.6,
@@ -788,14 +788,14 @@
     "name": "Fortress_Rubble_02 040",
     "position": [
      7.012,
-     -0.084,
+     -0.058,
      4.198
     ],
     "rotation": [
-     0.64245,
-     0.03246,
-     0.76564,
-     -0.00061
+     0.64247,
+     0.03151,
+     0.76566,
+     -0.00124
     ],
     "scale": [
      0.7,
