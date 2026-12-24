@@ -117,6 +117,10 @@ namespace mmo
 		m_connections += drawMergingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetDrawMergingEnabled(var.GetBoolValue()); });
 		Scene::SetDrawMergingEnabled(drawMergingVar->GetBoolValue());
 
+		ConsoleVar *figureShadowMergingVar = Add("gxFigureShadowMerging", "Draw the opaque parts of a figure (body, clothes, armour) into shadow maps in one call. 1 = on (faster), 0 = off.", "1");
+		m_connections += figureShadowMergingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetFigureShadowMergingEnabled(var.GetBoolValue()); });
+		Scene::SetFigureShadowMergingEnabled(figureShadowMergingVar->GetBoolValue());
+
 		ConsoleVar *particleComputeVar = Add("gxParticleCompute", "Build the vertices of particles on the graphics card. 1 = on (faster), 0 = on the processor.", "1");
 		m_connections += particleComputeVar->Changed.connect([](ConsoleVar &var, const std::string &) { ParticleGeometry::SetComputeEnabled(var.GetBoolValue()); });
 		ParticleGeometry::SetComputeEnabled(particleComputeVar->GetBoolValue());

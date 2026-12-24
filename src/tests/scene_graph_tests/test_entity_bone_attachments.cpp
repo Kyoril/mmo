@@ -105,3 +105,18 @@ TEST_CASE("An object can go back on a bone after the entity's mesh changed", "[e
 	CHECK(weapon.GetParentNode() == tagPoint);
 	CHECK(entity.DetachObjectFromBone("Weapon") == &weapon);
 }
+
+// A figure is a dozen parts, each with a draw of its own in every pass, and hides too few pixels to win
+// back the pre-pass draws.
+TEST_CASE("Only entities without a skeleton take part in the depth pre-pass", "[entity]")
+{
+	EnsureNullDevice();
+
+	const auto wall = std::make_shared<Mesh>("test/depth_prepass/Wall.hmsh");
+	wall->CreateSubMesh();
+	const Entity prop("Prop", wall);
+	const Entity figure("Figure", MeshWithBone("test/depth_prepass/Human.hmsh", "back"));
+
+	CHECK_FALSE(prop.GetSubEntity(0)->IsExcludedFromDepthPrepass());
+	CHECK(figure.GetSubEntity(0)->IsExcludedFromDepthPrepass());
+}

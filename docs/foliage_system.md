@@ -132,6 +132,18 @@ Smaller chunks provide better culling but more draw calls:
 - Small scenes: 16 - 32 units
 - Large scenes: 32 - 64 units
 
+### Simplified Models in the Distance
+
+Trees, bushes and flowers placed in the editor (`InstancedFoliage`, not the scattered grass) can have two simplified
+versions next to the mesh: `<name>_LOD1.hmsh` and `<name>_LOD2.hmsh`. The client loads them on its own and picks one for
+each plant, by its distance from the viewer and its size (`FoliageLodGroup`). The choice is the same in the picture and
+in the shadow maps, so a shadow always fits its tree. Only the shadow map of the fog always uses the coarsest version.
+
+- Write them with `mmo_edit --build-foliage-lods <asset.hmsh> [...]` (from `bin/<config>`). Leaf cards are thinned out and enlarged, trunks are
+  simplified. Run it again after changing the mesh.
+- It pays for plants with 500 triangles and more. Rocks and small plants have no such files and are always drawn in full.
+- The console variable `gxFoliageLodDistance` scales the distances: 2 keeps the detail twice as long, 0 turns it off.
+
 ### View Distance
 
 Balance between visual quality and performance:

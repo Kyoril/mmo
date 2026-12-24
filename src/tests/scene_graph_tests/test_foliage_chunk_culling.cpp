@@ -11,6 +11,7 @@
 #include "scene_graph/camera.h"
 #include "scene_graph/foliage_chunk.h"
 #include "scene_graph/foliage_layer.h"
+#include "scene_graph/foliage_lod_group.h"
 #include "scene_graph/mesh.h"
 #include "scene_graph/render_queue.h"
 #include "scene_graph/sub_mesh.h"
@@ -106,6 +107,31 @@ TEST_CASE("A chunk draws exactly the instances whose bounding sphere touches the
 		FoliageChunk::SetPerInstanceCullingEnabled(false);
 		CHECK(drawnInstances(queue).size() == 1600);
 		FoliageChunk::SetPerInstanceCullingEnabled(true);
+	}
+
+	SECTION("a chunk of one level draws the visible instances of its level")
+	{
+		auto group = std::make_shared<FoliageLodGroup>(chunk->GetInstanceSpheres(), uint8{ 2 });
+		group->Update({ Vector3(0.0f, 0.0f, 12.0f) }, 1.0f);
+		REQUIRE(!group->GetInstances(0).empty());
+		REQUIRE(!group->GetInstances(1).empty());
+
+		camera.SetFOVy(Radian(Degree(40.0f)));
+		camera.SetFarClipDistance(25.0f);
+		RenderQueue queue;
+		const size_t visible = drawnInstances(queue).size();
+
+		chunk->SetLodGroup(group, 0);
+		const size_t fine = drawnInstances(queue).size();
+		chunk->SetLodGroup(group, 1);
+		const size_t coarse = drawnInstances(queue).size();
+		CHECK(fine > 0);
+		CHECK(coarse > 0);
+		CHECK(fine + coarse == visible);
+
+		// The coarse shadow map of the fog takes the coarsest level for all of them
+		camera.SetUsesCoarsestDetail(true);
+		CHECK(drawnInstances(queue).size() == visible);
 	}
 
 	SECTION("authored chunks of one mesh share their geometry")
