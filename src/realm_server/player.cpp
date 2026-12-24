@@ -2356,7 +2356,7 @@ namespace mmo
 
 		// Placement forgets everything it knew of the character's older sessions, its position in the queue excepted.
 		StopWaiting();
-		m_move.reset();
+		m_move.Reset();
 		m_joinedByInstanceOverride = false;
 		m_placement = { m_characterData->characterId, m_manager.GenerateId() };
 
@@ -2536,7 +2536,7 @@ namespace mmo
 
 	void Player::OnMoveOrdered(const MoveCharacter& move)
 	{
-		m_move = move;
+		m_move.Order(move);
 
 		// Without a node the character is on its way to another place, which ends the move.
 		const std::shared_ptr<World> world = m_world.lock();
@@ -2573,12 +2573,11 @@ namespace mmo
 
 	void Player::OnMoveCancelled(const uint64 move)
 	{
-		if (!m_move || m_move->move != move)
+		if (!m_move.End(move))
 		{
 			return;
 		}
 
-		m_move.reset();
 		if (const auto world = m_world.lock())
 		{
 			world->CancelShardMove(m_characterData->characterId);
@@ -2588,17 +2587,16 @@ namespace mmo
 
 	void Player::EndMove(const uint64 move, const bool isGivenUp)
 	{
-		if (m_move && m_move->move == move)
+		if (m_move.End(move))
 		{
-			m_move.reset();
 			SendToPlacement(MoveEnded{ m_placement.character, m_placement.session, move, isGivenUp });
 		}
 	}
 
 	void Player::FinishMoveWithLoadingScreen()
 	{
-		const InstanceId target = m_move->target;
-		EndMove(m_move->move, true);
+		const InstanceId target = m_move.Get()->target;
+		EndMove(m_move.Get()->move, true);
 		GotoShardWithLoadingScreen(target);
 	}
 
@@ -2610,22 +2608,22 @@ namespace mmo
 		}
 
 		const uint64 characterGuid = m_characterData->characterId;
-		if (!m_move || m_move->target != target)
+		if (!m_move.IsTo(target))
 		{
 			DLOG("Character " << log_hex_digit(characterGuid) << " no longer has to go to shard " << target);
 			return;
 		}
 
-		const std::shared_ptr<World> targetWorld = m_worldManager.GetWorldById(m_move->node);
+		const std::shared_ptr<World> targetWorld = m_worldManager.GetWorldById(m_move.Get()->node);
 		if (!CanChangeShardSeamlessly(targetWorld.get()))
 		{
 			// Switched off since the node was asked.
-			if (m_move->kind == MoveKind::Now)
+			if (m_move.IsOrdered())
 			{
 				FinishMoveWithLoadingScreen();
 				return;
 			}
-			world.RequestShardMove(characterGuid, target, m_move->kind == MoveKind::WhenFree
+			world.RequestShardMove(characterGuid, target, m_move.Get()->kind == MoveKind::WhenFree
 				? auth::shard_move_mode::LoadingScreen
 				: auth::shard_move_mode::ForcedLoadingScreen);
 			return;
@@ -2637,13 +2635,13 @@ namespace mmo
 		if (!game::GenerateTicketId(ticket.id))
 		{
 			ELOG("No secure random numbers available, cannot send a character to another world node");
-			EndMove(m_move->move, false);
+			EndMove(m_move.Get()->move, false);
 			return;
 		}
 		ticket.key = game::DeriveTicketKey(m_sessionKey, ticket.id, characterGuid);
 
-		m_changingMove = m_move->move;
-		m_shardChange.Begin(target, m_move->node, ticket.id, GetAsyncTimeMs());
+		m_move.BeginChange();
+		m_shardChange.Begin(target, m_move.Get()->node, ticket.id, GetAsyncTimeMs());
 		m_shardChangeNodeLost = targetWorld->destroyed.connect([this, ticketId = ticket.id](World&)
 		{
 			RunShardChange(m_shardChange.OnReservation(ticketId, auth::reservation_status::Lost));
@@ -2653,7 +2651,7 @@ namespace mmo
 
 	void Player::OnShardMoveRefused()
 	{
-		if (m_characterData && m_move && m_move->kind == MoveKind::Now)
+		if (m_characterData && m_move.IsOrdered())
 		{
 			FinishMoveWithLoadingScreen();
 		}
@@ -2684,8 +2682,8 @@ namespace mmo
 
 		const uint64 characterGuid = m_characterData->characterId;
 		const InstanceId target = m_shardChange.GetTarget();
-		const uint64 move = m_changingMove;
-		const bool isOrdered = IsChangeOrdered();
+		const uint64 move = m_move.GetChanging();
+		const bool isOrdered = m_move.IsChangeOrdered();
 
 		switch (action)
 		{
@@ -2758,11 +2756,6 @@ namespace mmo
 		}
 	}
 
-	bool Player::IsChangeOrdered() const
-	{
-		return m_move && m_move->move == m_changingMove && m_move->kind == MoveKind::Now;
-	}
-
 	void Player::DropShardReservation()
 	{
 		m_shardChangeNodeLost.disconnect();
@@ -2800,8 +2793,8 @@ namespace mmo
 
 		const uint64 characterGuid = m_characterData->characterId;
 		const InstanceId target = m_shardChange.GetTarget();
-		const bool isOrdered = IsChangeOrdered();
-		m_move.reset();
+		const bool isOrdered = m_move.IsChangeOrdered();
+		m_move.Reset();
 		const auto unseenOrders = m_worldManager.GetOrderJournal().Take(characterGuid, m_ordersSeen);
 
 		const std::shared_ptr<World> world = m_worldManager.GetWorldById(m_shardChange.GetNode());
@@ -2922,7 +2915,7 @@ namespace mmo
 
 	void Player::LeavePlacement(const bool isConnectionLost)
 	{
-		m_move.reset();
+		m_move.Reset();
 		if (m_placement.session != 0)
 		{
 			SendToPlacement(mmo::LeavePlacement{ m_placement.character, m_placement.session, isConnectionLost });

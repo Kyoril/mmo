@@ -42,6 +42,42 @@ TEST_CASE_METHOD(PlacementServiceFixture, "Only the newest session of a characte
 	CHECK(Directory().GetShardOf(1).is_nil());
 }
 
+TEST_CASE_METHOD(FullWorldFixture, "Who lost the connection need not wait in line, also after a failed attempt to come back", "[placement_service]")
+{
+	Enter(Login(1, 11));
+	Tell(LeavePlacement{ 1, 11, 1 });
+
+	SECTION("because no node was there")
+	{
+		service->GetShards().OnNodeLost(NodeA);
+		Ask(Login(1, 21));
+		REQUIRE(answers.contains(21));
+		CHECK(answers[21].result == PlacementResult::NoNode);
+		Tell(LeavePlacement{ 1, 21 });
+		service->GetShards().OnNodeChanged(NodeA, { Alestia, Crypt, Tower }, 1000);
+	}
+	SECTION("because it took too long")
+	{
+		Ask(Login(1, 21));
+		Tell(LeavePlacement{ 1, 21 });
+	}
+
+	Enter(Login(2, 12));
+	Enter(Login(3, 13));
+	Ask(Login(4, 14));
+	REQUIRE(answers[14].result == PlacementResult::Queued);
+
+	Ask(Login(1, 31));
+	OpenShards();
+	REQUIRE(answers[31].result == PlacementResult::Placed);
+	Tell(CharacterArrived{ 1, 31 });
+
+	// Once it is back, it is like everybody else.
+	Tell(LeavePlacement{ 1, 31 });
+	Ask(Login(1, 41));
+	CHECK(answers[41].result == PlacementResult::Queued);
+}
+
 TEST_CASE_METHOD(TwoShardsFixture, "Nothing stays of a session that ends while its shard is created", "[placement_service]")
 {
 	const InstanceId first = Enter(Login(1, 11));

@@ -182,10 +182,6 @@ namespace mmo
 		{
 			m_lostConnections.insert_or_assign(characterGuid, m_now());
 		}
-		else
-		{
-			m_lostConnections.erase(characterGuid);
-		}
 
 		OnJoinFailed(characterGuid);
 	}
@@ -201,6 +197,7 @@ namespace mmo
 	void ShardService::OnEntered(const uint64 characterGuid)
 	{
 		m_arrived.insert(characterGuid);
+		m_lostConnections.erase(characterGuid);
 
 		// Nobody is to blame for leaving a shard that closes.
 		const std::optional<ShardDirectory::Location> shard = m_directory.Locate(m_directory.GetShardOf(characterGuid));
@@ -1275,7 +1272,6 @@ namespace mmo
 
 		m_queue.Leave(request.characterGuid);
 		m_queued.erase(request.characterGuid);
-		m_lostConnections.erase(request.characterGuid);
 		m_heldFor.erase(request.characterGuid);
 		m_directory.Enter(request.characterGuid, shard, request.locale, m_now());
 

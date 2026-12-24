@@ -4,6 +4,7 @@
 
 #include "world.h"
 #include "shard_change.h"
+#include "shard_move.h"
 #include "world_entry.h"
 #include "game_protocol/enter_node.h"
 
@@ -358,9 +359,6 @@ namespace mmo
 		/// Takes the next step of a change of the shard without a loading screen.
 		void RunShardChange(ShardChange::Action action);
 
-		/// Whether the change under way was ordered by the game master who plays the character.
-		[[nodiscard]] bool IsChangeOrdered() const;
-
 		/// Tells placement that the character does not go to the shard it was to go to. Does nothing if it is to go
 		/// somewhere else by now.
 		/// @param move Number of the order.
@@ -710,10 +708,7 @@ namespace mmo
 		PlacementSession m_queued;
 
 		/// The shard the character is to go to.
-		std::optional<MoveCharacter> m_move;
-
-		/// Number of the move m_shardChange carries out.
-		uint64 m_changingMove = 0;
+		ShardMove m_move;
 
 		PacketHandlerHandleContainer m_newWorldAckHandler;
 

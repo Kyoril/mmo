@@ -583,7 +583,7 @@ namespace mmo
 		/// Characters that are in the world and not between two places.
 		std::set<uint64> m_arrived;
 
-		/// When characters lost their connection.
+		/// When characters lost their connection. Kept until they are in the world again, however many attempts that takes.
 		std::map<uint64, GameTime> m_lostConnections;
 
 		std::map<InstanceId, Closing> m_closings;
