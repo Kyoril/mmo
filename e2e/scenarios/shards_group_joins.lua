@@ -156,6 +156,9 @@ Eventually(HasPendingPartyInvitation, 10000, "an invitation from the other shard
 AcceptPartyInvitation()
 Eventually(IsInParty, 10000, "the party")
 
+SendChat("you there", "party")
+Eventually(function() return GetLastPartyChat() == "I hear you there" end, 10000, "party chat between the shards")
+
 for _ = 1, 10 do
 	Sleep(500)
 	Assert(InCombat(), "the fight should still be going on")

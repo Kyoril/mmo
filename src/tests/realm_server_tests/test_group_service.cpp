@@ -75,8 +75,6 @@ namespace
 		void AddGroupMember(const uint64 id, const uint64 member) override { Write("add", { id, member }); }
 		void RemoveGroupMember(const uint64 id, const uint64 member) override { Write("remove", { id, member }); }
 		void DisbandGroup(const uint64 id) override { Write("disband", { id }); }
-		std::optional<std::vector<uint64>> ListGroups() override { return {}; }
-		std::optional<GroupData> LoadGroup(uint64) override { return {}; }
 	};
 
 	struct GroupFixture : MessageBusFixture

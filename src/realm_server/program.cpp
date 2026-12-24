@@ -7,7 +7,9 @@
 #include "services/channels/channel_service.h"
 #include "services/directory/directory_service.h"
 #include "services/friends/friend_service.h"
+#include "services/groups/group_service.h"
 #include "services/guilds/guild_service.h"
+#include "services/placement/group_placement.h"
 #include "services/placement/social_relations.h"
 #include "player.h"
 #include "world_manager.h"
@@ -20,6 +22,7 @@
 #include "web_service.h"
 #include "modules/bug_report_module.h"
 #include "modules/friend_module.h"
+#include "modules/group_module.h"
 #include "modules/guild_module.h"
 #include "modules/pet_module.h"
 #include "modules/realm_module.h"
@@ -57,7 +60,6 @@
 #include <mutex>
 #include <thread>
 
-#include "player_group.h"
 #include "assets/asset_registry.h"
 #include "proto_data/project.h"
 
@@ -226,13 +228,12 @@ namespace mmo
 
 		// Narrow async wrappers — each subsystem gets only the interface it needs.
 		AsyncGuildDatabase  asyncGuildDb{ makeWorker(InterfaceTag<IGuildDatabase>{}), sync };
+		AsyncGroupDatabase  asyncGroupDb{ makeWorker(InterfaceTag<IGroupDatabase>{}), sync };
 		AsyncFriendDatabase asyncFriendDb{ makeWorker(InterfaceTag<IFriendDatabase>{}), sync };
 		AsyncMOTDDatabase   asyncMotdDb{ makeWorker(InterfaceTag<IMOTDDatabase>{}), sync };
 		AsyncChatChannelDatabase asyncChatChannelDb{ makeWorker(InterfaceTag<IChatChannelDatabase>{}), sync };
 		AsyncPetDatabase    asyncPetDb{ makeWorker(InterfaceTag<IPetDatabase>{}), sync };
 		AsyncTutorialDatabase asyncTutorialDb{ makeWorker(InterfaceTag<ITutorialDatabase>{}), sync };
-
-		IdGenerator<uint64> groupIdGenerator{ 1 };
 
 
 		/////////////////////////////////////////////////////////////////////////////////////////////////
@@ -310,10 +311,12 @@ namespace mmo
 
 		// Gameplay modules. Each owns its client packet handlers and reacts to player sessions;
 		// see modules/realm_module.h for adding one.
+		GroupSessions groupSessions;
 		RealmModules modules;
 		modules.Add(std::make_unique<BugReportModule>());
 		modules.Add(std::make_unique<FriendModule>(messageBus, playerManager));
 		modules.Add(std::make_unique<GuildModule>(messageBus, playerManager));
+		modules.Add(std::make_unique<GroupModule>(messageBus, playerManager, groupSessions));
 		modules.Add(std::move(petModuleOwner));
 		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
 		modules.Add(std::make_unique<ChannelModule>(messageBus, playerManager));
@@ -352,6 +355,16 @@ namespace mmo
 		ShardService shardService{ config.shards, shardLink,
 			[&socialRelations](const uint64 characterGuid, const uint64 otherGuid) { return socialRelations.Get(characterGuid, otherGuid); },
 			[&timerQueue]() { return timerQueue.GetNow(); } };
+
+		// Placement has to exist before the groups are loaded, which it hears about.
+		GroupPlacement groupPlacement{ messageBus, shardService };
+		const scoped_connection instanceDestroyed{ playerManager.instanceDestroyed.connect([&groupPlacement](const InstanceId& instance) { groupPlacement.RemoveInstance(instance); }) };
+		GroupService groupService{ messageBus, asyncGroupDb };
+		groupService.Load();
+		while (!groupService.IsLoaded())
+		{
+			ioService.run_one();
+		}
 
 		const scoped_connection shardClosing{ shardService.closingNotice.connect([&playerManager](const uint64 characterGuid, const ClosingNotice& notice)
 			{
@@ -392,38 +405,15 @@ namespace mmo
 
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
-		updateShards = [&updateShards, &shardService, &timerQueue, &shutdownManager, &messageBus]()
+		updateShards = [&updateShards, &shardService, &groupService, &timerQueue, &shutdownManager, &messageBus]()
 		{
 			messageBus.Update();
+			groupService.Update(timerQueue.GetNow());
 			shardService.SetMergingPaused(shutdownManager.IsPending());
 			shardService.Update();
 			timerQueue.AddEvent([&updateShards]() { updateShards(); }, timerQueue.GetNow() + constants::OneSecond);
 		};
 		updateShards();
-
-		// Restore groups
-		const auto startTime = GetAsyncTimeMs();
-		ILOG("Loading player groups...");
-		if (auto groupIds = databasePool->Primary().ListGroups())
-		{
-			for (auto& groupId : *groupIds)
-			{
-				// Create a new group
-				auto group = std::make_shared<PlayerGroup>(groupId, playerManager, AsyncGroupDatabase{ makeWorker(InterfaceTag<IGroupDatabase>{}), sync }, timerQueue, shardService);
-				group->Preload();
-
-				// Notify the generator about the new group id to avoid overlaps
-				groupIdGenerator.NotifyId(groupId);
-			}
-
-			const auto endTime = GetAsyncTimeMs();
-			ILOG("Successfully loaded " << groupIds->size() << " player groups in " << (endTime - startTime) << " ms");
-		}
-		else
-		{
-			ELOG("Could not restore group ids!");
-			return 1;
-		}
 
 		// Careful: Called by multiple threads!
 		const auto createWorld = [&worldManager, &playerManager, &asyncDatabase, &project, &timerQueue, &config, &timeOfDayManager, &petModule, &shardLink, &shardService](std::shared_ptr<World::Client> connection)
@@ -492,7 +482,7 @@ namespace mmo
 		}
 
 		// Careful: Called by multiple threads!
-		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &groupIdGenerator, &modules, &config, &timeOfDayManager, &shardService, &messageBus](std::shared_ptr<Player::Client> connection)
+		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &modules, &config, &timeOfDayManager, &shardService, &messageBus, &groupSessions, &groupPlacement](std::shared_ptr<Player::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -518,7 +508,7 @@ namespace mmo
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
 
-			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, groupIdGenerator, modules, timeOfDayManager, shardService, messageBus);
+			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, modules, timeOfDayManager, shardService, messageBus, groupSessions, groupPlacement);
 			ILOG("Incoming player connection from " << address);
 			playerManager.AddPlayer(std::move(player));
 

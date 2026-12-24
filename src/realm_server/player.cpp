@@ -33,7 +33,8 @@
 #include <cctype>
 
 #include "modules/realm_module.h"
-#include "player_group.h"
+#include "services/placement/group_placement.h"
+#include "sessions/group_sessions.h"
 #include "services/channels/channel_messages.h"
 #include "sessions/whisper.h"
 #include "time_of_day_manager.h"
@@ -64,12 +65,13 @@ namespace mmo
 		std::shared_ptr<Client> connection,
 		String address,
 		const proto::Project &project,
-		IdGenerator<uint64> &groupIdGenerator,
 		RealmModules &modules,
 		TimeOfDayManager &timeOfDayManager,
 		ShardService &shardService,
-		MessageBus &messageBus)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_groupIdGenerator(groupIdGenerator), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_timeOfDayManager(timeOfDayManager), m_shardService(shardService), m_messageBus(messageBus)
+		MessageBus &messageBus,
+		const GroupSessions &groupSessions,
+		GroupPlacement &groupPlacement)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_timeOfDayManager(timeOfDayManager), m_shardService(shardService), m_messageBus(messageBus), m_groupSessions(groupSessions), m_groupPlacement(groupPlacement)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -113,20 +115,8 @@ namespace mmo
 		// Save action bar (under the class it currently belongs to)
 		SaveActionButtonsIfPending();
 
-		// Decline group invite if any
-		if (m_inviterGuid != 0)
-		{
-			DeclineGroupInvite();
-		}
-
 		// GMs ghosting this character lose their link with it
 		EndGhostLinksToMe();
-
-		// Notify the group that the player is leaving
-		if (m_group && m_characterData)
-		{
-			m_group->NotifyMemberDisconnected(m_characterData->characterId);
-		}
 
 		// Let the modules know the character is leaving (friends and guild see it go offline)
 		if (m_characterData)
@@ -220,55 +210,14 @@ namespace mmo
 		m_database.asyncRequestKeyed(m_accountId, std::move(handler), &IDatabase::GetCharacterViewsByAccountId, m_accountId);
 	}
 
-	void Player::OnGroupLoaded(PlayerGroup &group)
-	{
-		m_onGroupLoaded.disconnect();
-
-		ASSERT(group.IsLoaded());
-		group.SendUpdate();
-
-		if (auto world = GetWorld())
-		{
-			NotifyWorldOfGroup(*world);
-		}
-	}
-
 	void Player::SyncCharacterGroupId()
 	{
 		ASSERT(m_characterData);
 
-		// groupId is only read from the database at login; joining, leaving or creating a group during
-		// the session never updates it. The world node spawns the character into that group, so a stale
-		// 0 after a map transfer left party members groupless in the new instance - solo loot rules.
-		// m_group is also set while an invitation is pending, so membership is checked explicitly.
-		if (!m_group)
-		{
-			m_characterData->groupId = 0;
-			return;
-		}
-
-		// A group still loading from the database at login has no leader yet; the id read from the
-		// database is right then, and OnGroupLoaded tells the world node the rest.
-		if (!m_group->IsCreated())
-		{
-			return;
-		}
-
-		m_characterData->groupId = m_group->IsMember(m_characterData->characterId) ? m_group->GetId() : 0;
-	}
-
-	void Player::NotifyWorldOfGroup(World& world) const
-	{
-		ASSERT(m_group);
-
-		const uint64 characterId = m_characterData->characterId;
-		const auto lootMethod = static_cast<uint8>(m_group->GetLootMethod());
-		const uint8 lootThreshold = m_group->GetLootThreshold();
-		world.NotifyPlayerGroupChanged(characterId, m_group->GetId(), lootMethod, lootThreshold);
-
-		// The group change carries no loot master. Without this, the world node of a member who joined
-		// or logged in knows master loot is on but not who the master is - and nobody could loot.
-		world.NotifyPlayerGroupLootMethodChanged(characterId, lootMethod, m_group->GetLootMasterGuid(), lootThreshold);
+		// The database knows the group of the last login. The world node spawns the character into the group it is
+		// told here: a stale one means solo loot rules, or none at all.
+		const GroupRoster* const roster = m_groupSessions.GetRoster(m_characterData->characterId);
+		m_characterData->groupId = roster ? roster->group : 0;
 	}
 
 	void Player::connectionLost()
@@ -1006,10 +955,7 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		// Handle group membership before deletion
-		HandleCharacterGroupOnDelete(charGuid);
-
-		// Let the modules clean up data that refers to the character (friend lists, guild membership)
+		// Let the modules clean up data that refers to the character (friend lists, guild and group membership)
 		m_modules.OnCharacterDeleting(*this, charGuid);
 		m_manager.OnCharacterDeleting(charGuid);
 
@@ -1164,7 +1110,7 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		// Chat types owned by a module (guild chat)
+		// Chat types owned by a module (group and guild chat)
 		if (m_modules.OnChatMessage(*this, static_cast<ChatType>(chatType), message))
 		{
 			return PacketParseResult::Pass;
@@ -1181,24 +1127,6 @@ namespace mmo
 			{
 				strongWorld->LocalChatMessage(GetCharacterGuid(), static_cast<ChatType>(chatType), message);
 			}
-			break;
-
-		case ChatType::Group:
-			if (!m_group || !m_group->IsMember(m_characterData->characterId))
-			{
-				WLOG("Player tried to send group chat message without being in a group!");
-				break;
-			}
-			m_group->BroadcastPacket([this, &message, chatType](game::OutgoingPacket &outPacket)
-									 {
-					outPacket.Start(game::realm_client_packet::ChatMessage);
-					outPacket
-						<< io::write_packed_guid(m_characterData->characterId)
-						<< io::write<uint8>(chatType)
-						<< io::write_range(message)
-						<< io::write<uint8>(0)
-						<< io::write<uint8>(0);
-					outPacket.Finish(); });
 			break;
 
 		case ChatType::Whisper:
@@ -1234,24 +1162,6 @@ namespace mmo
 				});
 			return PacketParseResult::Pass;
 		}
-
-		case ChatType::Raid:
-			if (!m_group || !m_group->IsMember(m_characterData->characterId))
-			{
-				WLOG("Player tried to send raid chat message without being in a group!");
-				break;
-			}
-			m_group->BroadcastPacket([this, &message, chatType](game::OutgoingPacket &outPacket)
-									 {
-					outPacket.Start(game::realm_client_packet::ChatMessage);
-					outPacket
-						<< io::write_packed_guid(m_characterData->characterId)
-						<< io::write<uint8>(chatType)
-						<< io::write_range(message)
-						<< io::write<uint8>(0)
-						<< io::write<uint8>(0);
-					outPacket.Finish(); });
-			break;
 
 		case ChatType::Channel:
 		{
@@ -1453,311 +1363,6 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult Player::OnGroupInvite(game::IncomingPacket &packet)
-	{
-		String playerName;
-		if (!(packet >> io::read_container<uint8>(playerName)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		// Try to find that player
-		auto player = m_manager.GetPlayerByCharacterName(playerName);
-		if (!player)
-		{
-			WLOG("Unable to invite player: Player " << playerName << " not found (may be offline)");
-			SendPartyOperationResult(party_operation::Invite, party_result::CantFindTarget, playerName);
-			return PacketParseResult::Pass;
-		}
-
-		if (player == this)
-		{
-			WLOG("Player wants to invite himself");
-			SendPartyOperationResult(party_operation::Invite, party_result::CantInviteYourself, playerName);
-			return PacketParseResult::Pass;
-		}
-
-		if (player->GetGroup() != nullptr)
-		{
-			WLOG("Unable to invite player: Player " << playerName << " is already a member of a group");
-			SendPartyOperationResult(party_operation::Invite, party_result::AlreadyInGroup, playerName);
-			return PacketParseResult::Pass;
-		}
-
-		// Are we already in a group?
-		if (!m_group)
-		{
-			// Not yet in a group - create a new one!
-			m_group = std::make_shared<PlayerGroup>(m_groupIdGenerator.GenerateId(), m_manager, AsyncGroupDatabase{
-					// Adapts the full-interface dispatcher to the narrow one. IDatabase derives
-					// from IGroupDatabase, so this is a static upcast on the pool thread.
-					[worker = m_database.GetAsyncWorker()](uint64 key, std::function<void(IGroupDatabase&)> work)
-					{
-						worker(key, [work = std::move(work)](IDatabase& database) { work(database); });
-					},
-					m_database.GetResultDispatcher() }, m_timerQueue, m_shardService);
-			m_group->Create(m_characterData->characterId, m_characterData->name);
-			if (const auto world = GetOwningWorld())
-			{
-				NotifyWorldOfGroup(*world);
-			}
-		}
-		else if (!m_group->IsLeaderOrAssistant(m_characterData->characterId))
-		{
-			WLOG("Unable to invite player: Player has no right to invite other players");
-			SendPartyOperationResult(party_operation::Invite, party_result::YouNotLeader, playerName);
-			return PacketParseResult::Pass;
-		}
-
-		const auto result = m_group->AddInvite(player->GetCharacterGuid());
-		if (result != party_result::Ok)
-		{
-			SendPartyOperationResult(party_operation::Invite, result, playerName);
-			return PacketParseResult::Pass;
-		}
-
-		player->SetGroup(m_group);
-		player->SetInviterGuid(m_characterData->characterId);
-		player->SendPartyInvite(m_characterData->name);
-
-		SendPartyOperationResult(party_operation::Invite, party_result::Ok, playerName);
-		m_group->SendUpdate();
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGroupUninvite(game::IncomingPacket &packet)
-	{
-		String playerName;
-		if (!(packet >> io::read_container<uint8>(playerName)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		if (!m_group)
-		{
-			WLOG("Player tried to uninvite player from group without being in a group");
-			SendPartyOperationResult(party_operation::Leave, party_result::YouNotInGroup, playerName);
-			return PacketParseResult::Pass;
-		}
-
-		ASSERT(m_characterData);
-		if (!m_group->IsLeaderOrAssistant(m_characterData->characterId))
-		{
-			WLOG("Player tried to uninvite player from group without being the leader or assistant");
-			SendPartyOperationResult(party_operation::Leave, party_result::YouNotLeader, playerName);
-			return PacketParseResult::Pass;
-		}
-
-		const uint64 guid = m_group->GetMemberGuid(playerName);
-		if (guid == 0)
-		{
-			WLOG("Player tried to uninvite player " << playerName << " from group who is not in the group");
-			SendPartyOperationResult(party_operation::Leave, party_result::NotInYourParty, playerName);
-			return PacketParseResult::Pass;
-		}
-
-		// Assistants may not kick the leader
-		if (m_group->GetLeader() != m_characterData->characterId &&
-			m_group->GetLeader() == guid)
-		{
-			WLOG("Player tried to uninvite player " << playerName << " from group who is the leader");
-			SendPartyOperationResult(party_operation::Leave, party_result::YouNotLeader, playerName);
-			return PacketParseResult::Pass;
-		}
-
-		DLOG("Player wants to kick player " << playerName << " from group");
-		m_group->RemoveMember(guid);
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGroupAccept(game::IncomingPacket &packet)
-	{
-		if (!m_group || m_inviterGuid == 0)
-		{
-			ELOG("Player tried to accept group invite with no pending group invite");
-			return PacketParseResult::Disconnect;
-		}
-
-		DLOG("Player accepted group invite");
-
-		auto result = m_group->AddMember(m_characterData->characterId, m_characterData->name);
-		if (result != party_result::Ok)
-		{
-			ELOG("Failed to add player to group: " << result);
-			DeclineGroupInvite();
-			return PacketParseResult::Pass;
-		}
-
-		m_inviterGuid = 0;
-
-		// In the middle of a map change nobody has the character. The next node gets the group with it.
-		if (const auto world = GetOwningWorld())
-		{
-			NotifyWorldOfGroup(*world);
-		}
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGroupDecline(game::IncomingPacket &packet)
-	{
-		DeclineGroupInvite();
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGroupLeave(game::IncomingPacket& packet)
-	{
-		if (!m_group)
-		{
-			SendPartyOperationResult(party_operation::Leave, party_result::YouNotInGroup, "");
-			WLOG("Player tried to leave group without being in a group");
-			return PacketParseResult::Pass;
-		}
-
-		DLOG("Player wants to leave group");
-		m_group->RemoveMember(m_characterData->characterId);
-		m_group.reset();
-		
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGroupDisband(game::IncomingPacket& packet)
-	{
-		if (!m_group)
-		{
-			SendPartyOperationResult(party_operation::Disband, party_result::YouNotInGroup, "");
-			WLOG("Player tried to disband group without being in a group");
-			return PacketParseResult::Pass;
-		}
-
-		if (m_group->GetLeader() != m_characterData->characterId)
-		{
-			SendPartyOperationResult(party_operation::Disband, party_result::YouNotLeader, "");
-			WLOG("Player tried to disband group without being the leader");
-			return PacketParseResult::Pass;
-		}
-
-		m_group->Disband(false);
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnPartyPing(game::IncomingPacket& packet)
-	{
-		uint8 pingType = 0;
-		if (!(packet >> io::read<uint8>(pingType)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		const uint64 senderGuid = m_characterData->characterId;
-
-		if (pingType == 0)
-		{
-			// Position ping
-			float x = 0.0f, y = 0.0f, z = 0.0f;
-			if (!(packet >> io::read<float>(x) >> io::read<float>(y) >> io::read<float>(z)))
-			{
-				return PacketParseResult::Disconnect;
-			}
-
-			auto broadcast = [senderGuid, x, y, z](game::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(game::realm_client_packet::PartyPing);
-				outPacket << io::write_packed_guid(senderGuid)
-						  << io::write<uint8>(0)
-						  << io::write<float>(x)
-						  << io::write<float>(y)
-						  << io::write<float>(z);
-				outPacket.Finish();
-			};
-
-			if (m_group) { m_group->BroadcastPacket(broadcast); }
-			else { GetConnection().sendSinglePacket(broadcast); }
-		}
-		else
-		{
-			// Unit ping
-			uint64 targetGuid = 0;
-			if (!(packet >> io::read_packed_guid(targetGuid)))
-			{
-				return PacketParseResult::Disconnect;
-			}
-
-			auto broadcast = [senderGuid, targetGuid](game::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(game::realm_client_packet::PartyPing);
-				outPacket << io::write_packed_guid(senderGuid)
-						  << io::write<uint8>(1)
-						  << io::write_packed_guid(targetGuid);
-				outPacket.Finish();
-			};
-
-			if (m_group) { m_group->BroadcastPacket(broadcast); }
-			else { GetConnection().sendSinglePacket(broadcast); }
-		}
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnSetLootMethod(game::IncomingPacket& packet)
-	{
-		uint8 method = 0;
-		uint64 lootMasterGuid = 0;
-		uint8 lootThreshold = 2;
-		if (!(packet >> io::read<uint8>(method) >> io::read<uint64>(lootMasterGuid) >> io::read<uint8>(lootThreshold)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		// Only the group leader may change loot method
-		if (!m_group || m_group->GetLeader() != m_characterData->characterId)
-		{
-			return PacketParseResult::Pass;
-		}
-
-		if (method > loot_method::GroupLoot || lootThreshold > item_quality::Legendary)
-		{
-			WLOG("Player " << log_hex_digit(m_characterData->characterId) << " sent an invalid loot method " << static_cast<uint32>(method) << " / threshold " << static_cast<uint32>(lootThreshold));
-			return PacketParseResult::Pass;
-		}
-
-		const auto lootMethod = static_cast<LootMethod>(method);
-
-		// MasterLoot sentinel: GUID 0 means "leader self-assigns as loot master" (client sends 0 by design).
-		// A loot master who is not in the group could never hand anything out, so the leader takes over.
-		if (lootMethod == loot_method::MasterLoot && (lootMasterGuid == 0 || !m_group->IsMember(lootMasterGuid)))
-		{
-			lootMasterGuid = m_characterData->characterId;
-		}
-		else if (lootMethod != loot_method::MasterLoot)
-		{
-			lootMasterGuid = 0;
-		}
-
-		m_group->SetLootMethod(lootMethod, lootMasterGuid, lootThreshold);
-
-		// CRITICAL: SendUpdate() must be called so all clients receive the updated GroupList packet
-		m_group->SendUpdate();
-
-		// Sync loot method to world server for every group member so creature_ai_death_state can read it
-		for (const auto& [memberGuid, memberSlot] : m_group->GetMembers())
-		{
-			if (const auto memberPlayer = m_manager.GetPlayerByCharacterGuid(memberGuid))
-			{
-				if (const auto world = memberPlayer->GetOwningWorld())
-				{
-					world->NotifyPlayerGroupLootMethodChanged(memberGuid, method, lootMasterGuid, lootThreshold);
-				}
-			}
-		}
-
-		return PacketParseResult::Pass;
-	}
-
 	String Player::GetMapName(const MapId mapId) const
 	{
 		const proto::MapEntry* mapEntry = m_project.maps.getById(mapId);
@@ -1772,8 +1377,8 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		const bool inGroup = m_group && m_group->IsCreated();
-		const bool isGroupLeader = !inGroup || m_group->GetLeader() == m_characterData->characterId;
+		const GroupRoster* const group = m_groupSessions.GetRoster(m_characterData->characterId);
+		const bool isGroupLeader = !group || group->leader == m_characterData->characterId;
 
 		// A character standing on a non-global map is inside the very instance it would release.
 		bool requesterInsideInstance = false;
@@ -1784,7 +1389,7 @@ namespace mmo
 		}
 
 		// A group shares one set of bindings; a character outside of a group has its own.
-		const std::map<MapId, InstanceId> bindings = inGroup ? m_group->GetInstanceBindings() : m_dungeonBindings.GetAll();
+		const std::map<MapId, InstanceId> bindings = group ? m_groupPlacement.GetBindings(m_characterData->characterId) : m_dungeonBindings.GetAll();
 
 		const InstanceResetPlan plan = PlanInstanceReset(bindings, requesterInsideInstance, isGroupLeader,
 			[this](const InstanceId instanceId)
@@ -1863,14 +1468,11 @@ namespace mmo
 
 	bool Player::IsBoundToInstance(const InstanceId& instanceId) const
 	{
-		if (m_group && m_group->IsCreated())
+		for (const auto& [mapId, boundInstance] : m_groupPlacement.GetBindings(GetCharacterGuid()))
 		{
-			for (const auto& [mapId, boundInstance] : m_group->GetInstanceBindings())
+			if (boundInstance == instanceId)
 			{
-				if (boundInstance == instanceId)
-				{
-					return true;
-				}
+				return true;
 			}
 		}
 
@@ -2506,145 +2108,6 @@ namespace mmo
 		m_newWorldAckHandler += RegisterAutoPacketHandler(game::client_realm_packet::MoveWorldPortAck, *this, &Player::OnMoveWorldPortAck);
 	}
 
-	void Player::SetInviterGuid(uint64 inviter)
-	{
-		m_inviterGuid = inviter;
-	}
-
-	void Player::SendPartyInvite(const String &inviterName)
-	{
-		m_connection->sendSinglePacket([&inviterName](game::OutgoingPacket &packet)
-									   {
-				packet.Start(game::realm_client_packet::GroupInvite);
-				packet << io::write_dynamic_range<uint8>(inviterName);
-				packet.Finish(); });
-	}
-
-	void Player::DeclineGroupInvite()
-	{
-		if (m_inviterGuid == 0)
-		{
-			return;
-		}
-
-		ASSERT(m_characterData);
-		ASSERT(m_group);
-
-		DLOG("Pending group invite from " << log_hex_digit(m_inviterGuid) << " declined by player " << log_hex_digit(m_characterData->characterId));
-
-		// Find the group leader
-		if (!m_group->RemoveInvite(m_characterData->characterId))
-		{
-			return;
-		}
-
-		// We are no longer a member of this group
-		m_group.reset();
-
-		// Notify the inviter if possible
-		const auto player = m_manager.GetPlayerByCharacterGuid(m_inviterGuid);
-		m_inviterGuid = 0;
-		if (player)
-		{
-			const String &inviterName = GetCharacterName();
-			player->SendPacket(
-				[&inviterName](game::OutgoingPacket &packet)
-				{
-					packet.Start(game::realm_client_packet::GroupDecline);
-					packet << io::write_dynamic_range<uint8>(inviterName);
-					packet.Finish();
-				});
-		}
-	}
-
-	void Player::BuildPartyMemberStatsPacket(game::OutgoingPacket &packet, const uint32 groupUpdateFlags, const Player& viewer) const
-	{
-		packet.Start(game::realm_client_packet::PartyMemberStats);
-		packet
-			<< io::write_packed_guid(m_characterData->characterId)
-			<< io::write<uint32>(groupUpdateFlags);
-
-		if (groupUpdateFlags & group_update_flags::Status)
-		{
-			const uint16 flags = viewer.HasCharacterGuid()
-				? GetReportedMemberStatus(m_characterData->mapId, m_instanceId, viewer.m_characterData->mapId, viewer.m_instanceId)
-				: static_cast<uint16>(group_member_status::Online);
-			packet << io::write<uint16>(flags);
-		}
-
-		if (groupUpdateFlags & group_update_flags::CurrentHP)
-		{
-			packet << io::write<uint16>(m_characterData->hp);
-		}
-
-		if (groupUpdateFlags & group_update_flags::MaxHP)
-		{
-			packet << io::write<uint16>(m_characterData->maxHp);
-		}
-
-		const uint32 powerType = m_characterData->powerType;
-		if (groupUpdateFlags & group_update_flags::PowerType)
-		{
-			packet << io::write<uint8>(powerType);
-		}
-
-		if (groupUpdateFlags & group_update_flags::CurrentPower)
-		{
-			switch (powerType)
-			{
-			case power_type::Mana:
-				packet << io::write<uint16>(m_characterData->mana);
-				break;
-			case power_type::Rage:
-				packet << io::write<uint16>(m_characterData->rage);
-				break;
-			case power_type::Energy:
-				packet << io::write<uint16>(m_characterData->energy);
-				break;
-			default:
-				packet << io::write<uint16>(0);
-				break;
-			}
-		}
-
-		if (groupUpdateFlags & group_update_flags::MaxPower)
-		{
-			switch (powerType)
-			{
-			case power_type::Mana:
-				packet << io::write<uint16>(m_characterData->maxMana);
-				break;
-			case power_type::Rage:
-				packet << io::write<uint16>(m_characterData->maxRage);
-				break;
-			case power_type::Energy:
-				packet << io::write<uint16>(m_characterData->maxEnergy);
-				break;
-			default:
-				packet << io::write<uint16>(0);
-				break;
-			}
-		}
-
-		if (groupUpdateFlags & group_update_flags::Level)
-		{
-			packet << io::write<uint16>(m_characterData->level);
-		}
-
-		if (groupUpdateFlags & group_update_flags::Map)
-		{
-			packet << io::write<uint32>(m_characterData->mapId);
-		}
-
-		if (groupUpdateFlags & group_update_flags::Position)
-		{
-			const Vector3 location(m_characterData->position);
-			packet << io::write<float>(location.x) << io::write<float>(location.y) << io::write<float>(location.z);
-		}
-
-		packet.Finish();
-	}
-
 	void Player::GuildChange(const uint64 guildId)
 	{
 		if (!m_characterData)
@@ -2718,9 +2181,9 @@ namespace mmo
 		}
 
 		// For dungeon/raid maps, check group binding first, then personal binding
-		if (m_group && m_group->IsCreated())
+		if (const GroupRoster* const group = m_groupSessions.GetRoster(GetCharacterGuid()))
 		{
-			const InstanceId groupInstance = m_group->InstanceBindingForMap(mapId);
+			const InstanceId groupInstance = m_groupPlacement.FindBinding(GetCharacterGuid(), mapId);
 			if (!groupInstance.is_nil())
 			{
 				return groupInstance;
@@ -2730,8 +2193,8 @@ namespace mmo
 			// dungeon.  If so, adopt the leader's instance as the group binding so
 			// that other members entering the dungeon join the same instance. A leader
 			// who is only visiting (GM port into someone else's run) never binds the group.
-			const uint64 leaderGuid = m_group->GetLeader();
-			if (leaderGuid != 0 && leaderGuid != GetCharacterGuid())
+			const uint64 leaderGuid = group->leader;
+			if (leaderGuid != GetCharacterGuid())
 			{
 				Player* leader = m_manager.GetPlayerByCharacterGuid(leaderGuid);
 				if (leader && leader->HasCharacterGuid() && !leader->IsVisitingInstance())
@@ -2739,7 +2202,7 @@ namespace mmo
 					const auto& leaderData = leader->GetCharacterData();
 					if (leaderData.mapId == mapId && !leaderData.instanceId.is_nil())
 					{
-						m_group->AddInstanceBinding(leaderData.instanceId, mapId);
+						m_groupPlacement.Bind(GetCharacterGuid(), mapId, leaderData.instanceId);
 						return leaderData.instanceId;
 					}
 				}
@@ -2931,15 +2394,7 @@ namespace mmo
 			RegisterPacketHandler(game::client_realm_packet::QuestQuery, *this, &Player::OnDbQuery);
 			RegisterPacketHandler(game::client_realm_packet::ObjectQuery, *this, &Player::OnDbQuery);
 			RegisterPacketHandler(game::client_realm_packet::SetActionBarButton, *this, &Player::OnSetActionBarButton);
-			RegisterPacketHandler(game::client_realm_packet::GroupInvite, *this, &Player::OnGroupInvite);
-			RegisterPacketHandler(game::client_realm_packet::GroupUninvite, *this, &Player::OnGroupUninvite);
-			RegisterPacketHandler(game::client_realm_packet::GroupAccept, *this, &Player::OnGroupAccept);
-			RegisterPacketHandler(game::client_realm_packet::GroupDecline, *this, &Player::OnGroupDecline);
-			RegisterPacketHandler(game::client_realm_packet::GroupLeave, *this, &Player::OnGroupLeave);
-			RegisterPacketHandler(game::client_realm_packet::GroupDisband, *this, &Player::OnGroupDisband);
-			RegisterPacketHandler(game::client_realm_packet::SetLootMethod, *this, &Player::OnSetLootMethod);
 			RegisterPacketHandler(game::client_realm_packet::ResetInstances, *this, &Player::OnResetInstances);
-			RegisterPacketHandler(game::client_realm_packet::PartyPing, *this, &Player::OnPartyPing);
 			RegisterPacketHandler(game::client_realm_packet::GmShutdown, *this, &Player::OnGmShutdown);
 			RegisterPacketHandler(game::client_realm_packet::GmShardList, *this, &Player::OnGmShardList);
 			RegisterPacketHandler(game::client_realm_packet::GmShardGoto, *this, &Player::OnGmShardGoto);
@@ -2968,10 +2423,6 @@ namespace mmo
 			ClearPacketHandler(game::client_realm_packet::ItemQuery);
 			ClearPacketHandler(game::client_realm_packet::QuestQuery);
 			ClearPacketHandler(game::client_realm_packet::SetActionBarButton);
-			ClearPacketHandler(game::client_realm_packet::GroupInvite);
-			ClearPacketHandler(game::client_realm_packet::GroupUninvite);
-			ClearPacketHandler(game::client_realm_packet::GroupAccept);
-			ClearPacketHandler(game::client_realm_packet::GroupDecline);
 
 			ClearPacketHandler(game::client_realm_packet::GmShutdown);
 
@@ -3035,11 +2486,9 @@ namespace mmo
 			return;
 		}
 
-		if (m_group && m_group->IsCreated())
+		if (m_groupPlacement.Bind(m_characterData->characterId, mapId, instanceId))
 		{
-			// Assign to group (ownership goes to group leader)
-			m_group->AddInstanceBinding(instanceId, mapId);
-			DLOG("Stored dungeon instance binding for group " << m_group->GetId() << " on map " << mapId);
+			DLOG("Stored dungeon instance binding for group " << m_groupPlacement.GetGroup(m_characterData->characterId) << " on map " << mapId);
 		}
 		else
 		{
@@ -3100,23 +2549,7 @@ namespace mmo
 		// Modules set up their per-character state (friend list, friend and guild online notification)
 		m_modules.OnEnteredWorld(*this);
 
-		// If we have a group, either it is already loaded (in which case we just send the group data to all members) or we wait for it to load
-		if (m_group)
-		{
-			if (m_group->IsLoaded())
-			{
-				m_group->SendUpdate();
-
-				if (auto world = GetWorld())
-				{
-					NotifyWorldOfGroup(*world);
-				}
-			}
-			else
-			{
-				m_onGroupLoaded = m_group->loaded.connect(this, &Player::OnGroupLoaded);
-			}
-		}
+		m_groupPlacement.OnArrived(m_characterData->characterId);
 
 		// Action bars are stored per known class; load the bar for the character's active class.
 		m_actionButtonClassId = m_characterData->classId;
@@ -3157,11 +2590,8 @@ namespace mmo
 
 		// The character spawned with its group id only; the group's loot rules (loot master included)
 		// are not part of the character data, so the new instance must be told them as on login.
-		if (m_group && m_group->IsCreated() && m_characterData->groupId == m_group->GetId())
-		{
-			NotifyWorldOfGroup(*world);
-			m_group->GatherMembers();
-		}
+		m_modules.OnWorldChanged(*this, *world);
+		m_groupPlacement.OnArrived(m_characterData->characterId);
 
 		StoreDungeonBinding(instanceId);
 
@@ -3283,9 +2713,6 @@ namespace mmo
 		}
 		m_isInGame = false;
 		SetCharacterData(std::nullopt);
-		// Clear group and invite state so a fresh EnterWorld starts with no stale membership.
-		m_group.reset();
-		m_inviterGuid = 0;
 		// A pending GM instance override belongs to this session only.
 		m_pendingInstanceOverride.reset();
 		m_joinedByInstanceOverride = false;
@@ -3350,21 +2777,6 @@ namespace mmo
 			AbandonCharacter();
 			OnWorldJoinFailed(game::player_login_response::RaceOrClassDisabled);
 			return;
-		}
-
-		if (m_characterData->groupId != 0)
-		{
-			auto groupIt = PlayerGroup::ms_groupsById.find(m_characterData->groupId);
-			if (groupIt != PlayerGroup::ms_groupsById.end())
-			{
-				m_group = groupIt->second;
-				m_group->CreateFromDatabase();
-			}
-			else
-			{
-				ELOG("Failed to restore character group: Group does not seem to exist!");
-				m_characterData->groupId = 0;
-			}
 		}
 
 		// Add potentially missing default spells from class data
@@ -3500,12 +2912,12 @@ namespace mmo
 		request.mapId = mapId;
 		request.locale = m_locale;
 		request.isGameMaster = m_gmLevel > 0;
-		if (m_group && m_group->IsCreated() && m_group->IsMember(characterGuid))
+		if (const GroupRoster* const group = m_groupSessions.GetRoster(characterGuid))
 		{
-			request.groupLeader = m_group->GetLeader();
-			for (const auto& [memberGuid, member] : m_group->GetMembers())
+			request.groupLeader = group->leader;
+			for (const GroupMember& member : group->members)
 			{
-				request.groupMembers.push_back(memberGuid);
+				request.groupMembers.push_back(member.character);
 			}
 		}
 
@@ -3952,7 +3364,6 @@ namespace mmo
 		// it waits, as they do with every character that is offline.
 		m_queuedCharacterGuid = m_characterData->characterId;
 		AbandonCharacter();
-		m_group.reset();
 		EnableEnterWorldPacket(true);
 
 		m_queuePositionChanged = m_shardService.queuePositionChanged.connect([this](const uint64 characterGuid, const uint32 newPosition)
@@ -4069,12 +3480,6 @@ namespace mmo
 		// Save action bar before clearing character data (under the class it currently belongs to)
 		SaveActionButtonsIfPending();
 
-		// Notify group that the player has disconnected from the world
-		if (m_group && m_characterData)
-		{
-			m_group->NotifyMemberDisconnected(m_characterData->characterId);
-		}
-
 		// The character leaves the world with its node (friends and guild see it go offline)
 		if (m_characterData)
 		{
@@ -4083,8 +3488,6 @@ namespace mmo
 
 		// Clear in-world state so the client can re-enter char select
 		SetCharacterData(std::nullopt);
-		m_group.reset();
-		m_inviterGuid = 0;
 
 		EnableEnterWorldPacket(true);
 
@@ -4631,17 +4034,7 @@ namespace mmo
 		m_characterData->position = location;
 		m_characterData->mapId = mapId;
 
-		if (!m_group)
-		{
-			return PacketParseResult::Pass;
-		}
-
-		nearbyMembers.push_back(m_characterData->characterId);
-
-		// Broadcast to far members
-		m_group->BroadcastPacket([this](game::OutgoingPacket &packet, const Player& viewer)
-								 { BuildPartyMemberStatsPacket(packet, group_update_flags::Full, viewer); }, &nearbyMembers, m_characterData->characterId);
-
+		m_modules.OnStatsReported(*this, nearbyMembers);
 		return PacketParseResult::Pass;
 	}
 
@@ -4655,18 +4048,6 @@ namespace mmo
 
 		// Send a request to the world node to teleport the character
 		world->SendTeleportRequest(m_characterData->characterId, mapId, position, facing, instanceId);
-	}
-
-	void Player::SendPartyOperationResult(PartyOperation operation, PartyResult result, const String &playerName)
-	{
-		m_connection->sendSinglePacket([operation, result, playerName](game::OutgoingPacket &packet)
-									   {
-				packet.Start(game::realm_client_packet::PartyCommandResult);
-				packet
-					<< io::write<uint8>(operation)
-					<< io::write_dynamic_range<uint8>(playerName)
-					<< io::write<uint8>(result);
-				packet.Finish(); });
 	}
 
 	void Player::RegisterPacketHandler(uint16 opCode, PacketHandler &&handler)
@@ -5071,94 +4452,6 @@ namespace mmo
 				packet.Start(game::realm_client_packet::MessageOfTheDay);
 				packet << io::write_dynamic_range<uint16>(motd);
 				packet.Finish(); });
-	}
-
-	void Player::HandleCharacterGroupOnDelete(uint64 charGuid)
-	{
-		// Load character data to find their groupId, then clean up directly in the DB.
-		// We cannot rely on ms_groupsById because the group may not be in memory if all
-		// members are currently offline.
-		std::weak_ptr weakThis{shared_from_this()};
-		auto handler = [weakThis, charGuid](const std::optional<CharacterData> &characterData)
-		{
-			const auto strongThis = weakThis.lock();
-			if (!strongThis)
-			{
-				return;
-			}
-
-			if (!characterData || characterData->groupId == 0)
-			{
-				// Character is not in a group, nothing to do
-				return;
-			}
-
-			const uint64 groupId = characterData->groupId;
-
-			// If the group is live in memory AND fully loaded, use the group object so
-			// members get notified. A group can be present in ms_groupsById while its
-			// data is still being loaded asynchronously (Preload/CreateFromDatabase), in
-			// which case m_leaderGUID is still 0 and the group operations would assert.
-			// In that case we fall through to the DB-based path below.
-			auto groupIt = PlayerGroup::ms_groupsById.find(groupId);
-			if (groupIt != PlayerGroup::ms_groupsById.end() && groupIt->second->IsLoaded())
-			{
-				std::shared_ptr<PlayerGroup> group = groupIt->second;
-				if (group->GetLeader() == charGuid)
-				{
-					DLOG("Deleting leader " << charGuid << " of live group " << groupId << " — disbanding.");
-					group->Disband(false);
-				}
-				else
-				{
-					DLOG("Removing deleted character " << charGuid << " from live group " << groupId);
-					group->RemoveMember(charGuid);
-				}
-				return;
-			}
-
-			// Group is not in memory (all members offline). Load from DB to determine
-			// whether the deleted character was the leader, then update the DB directly.
-			strongThis->m_database.asyncRequestKeyed(groupId, 
-				[weakThis2 = std::weak_ptr(strongThis), charGuid, groupId](const std::optional<GroupData> &groupData)
-				{
-					const auto s = weakThis2.lock();
-					if (!s) return;
-
-					if (!groupData)
-					{
-						WLOG("Could not load group " << groupId << " from DB while cleaning up deleted character " << charGuid);
-						return;
-					}
-
-					if (groupData->leaderGuid == charGuid)
-					{
-						// The deleted character was the leader — disband the whole group.
-						DLOG("Deleted character " << charGuid << " was leader of offline group " << groupId << " — disbanding.");
-						s->m_database.asyncRequestKeyed<void>(groupId, 
-							[groupId](auto &&db) { db->DisbandGroup(groupId); },
-							[groupId](bool ok)
-							{
-								if (!ok) ELOG("Failed to disband group " << groupId << " after leader deletion");
-							});
-					}
-					else
-					{
-						// Regular member — just remove from group.
-						DLOG("Removing deleted character " << charGuid << " from offline group " << groupId);
-						s->m_database.asyncRequestKeyed<void>(groupId, 
-							[groupId, charGuid](auto &&db) { db->RemoveGroupMember(groupId, charGuid); },
-							[groupId, charGuid](bool ok)
-							{
-								if (!ok) ELOG("Failed to remove character " << charGuid << " from group " << groupId << " after deletion");
-							});
-					}
-				},
-				&IDatabase::LoadGroup, groupId);
-		};
-
-		// Request character data to get their groupId
-		m_database.asyncRequestKeyed(charGuid, std::move(handler), &IDatabase::CharacterEnterWorld, charGuid, m_accountId);
 	}
 
 	void Player::SendSubsystemStatus(const SubsystemStatusList& entries)

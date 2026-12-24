@@ -1976,32 +1976,6 @@ namespace mmo
 		}
 	}
 
-	std::optional<std::vector<uint64>> MySQLDatabase::ListGroups()
-	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
-
-		mysql::Select select(m_connection, "SELECT `id` FROM `group`");
-		if (select.Success())
-		{
-			std::vector<uint64> result;
-			mysql::Row row(select);
-			while (row)
-			{
-				uint64 groupId = 0;
-				row.GetField(0, groupId);
-				result.push_back(groupId);
-				// Next row
-				row = mysql::Row::Next(select);
-			}
-
-			return result;
-		}
-
-		// There was an error
-		PrintDatabaseError();
-		return {};
-	}
-
 	std::optional<std::vector<GroupData>> MySQLDatabase::LoadGroups()
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
@@ -2047,64 +2021,6 @@ namespace mmo
 		}
 
 		return groups;
-	}
-
-	std::optional<GroupData> MySQLDatabase::LoadGroup(uint64 groupId)
-	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
-
-		// Load group data
-		mysql::Select groupSelect(m_connection, std::format(
-			"SELECT `leader`, `name`, `loot_method`, `loot_treshold`, `loot_master` FROM `group` g LEFT JOIN `characters` c ON `c`.`id` = `g`.`leader` WHERE `g`.`id` = '{0}' LIMIT 1"
-			, groupId
-		));
-		if (groupSelect.Success())
-		{
-			mysql::Row groupRow(groupSelect);
-			if (groupRow)
-			{
-				GroupData groupData;
-				groupRow.GetField(0, groupData.leaderGuid);
-				groupRow.GetField(1, groupData.leaderName);
-				groupRow.GetField<uint8, uint16>(2, groupData.lootMethod);
-				groupRow.GetField<uint8, uint16>(3, groupData.lootThreshold);
-				groupRow.GetField(4, groupData.lootMaster);
-
-				// Load group members
-				mysql::Select memberSelect(m_connection, std::format(
-					"SELECT `guid`, `name` FROM `group_members` g LEFT JOIN `characters` c ON `c`.`id` = `g`.`guid` WHERE `g`.`group` = '{0}' LIMIT 40"
-					, groupId
-				));
-
-				if (memberSelect.Success())
-				{
-					mysql::Row memberRow(memberSelect);
-					while (memberRow)
-					{
-						uint64 memberGuid = 0;
-						String name;
-						memberRow.GetField(0, memberGuid);
-						memberRow.GetField(1, name);
-						groupData.members.emplace_back(memberGuid, name);
-
-						// Next row
-						memberRow = mysql::Row::Next(memberSelect);
-					}
-				}
-				else
-				{
-					PrintDatabaseError();
-					throw mysql::Exception("Could not load group members");
-				}
-				return groupData;
-			}
-		}
-		else
-		{
-			PrintDatabaseError();
-		}
-
-		return {};
 	}
 
 	std::optional<String> MySQLDatabase::GetCharacterNameById(uint64 characterId)
