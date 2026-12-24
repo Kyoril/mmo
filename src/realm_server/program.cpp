@@ -512,6 +512,13 @@ namespace mmo
 				return;
 			}
 
+			if (!playerManager.CanAcceptFrom(address))
+			{
+				WLOG("Too many connections without a login, refusing a client from " << address);
+				connection->close();
+				return;
+			}
+
 			// See the login server: the largest client->realm packet is a chat message, so
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
@@ -523,6 +530,15 @@ namespace mmo
 			// Now we can start receiving data
 			connection->startReceiving();
 		};
+
+		// Closes connections that never sign in or do not read
+		Countdown connectionCheckCountdown(timerQueue);
+		const scoped_connection connectionCheck{ connectionCheckCountdown.ended.connect([&playerManager, &connectionCheckCountdown]()
+		{
+			playerManager.CheckConnections(GetAsyncTimeMs());
+			connectionCheckCountdown.SetEnd(GetAsyncTimeMs() + constants::OneSecond * 5);
+		}) };
+		connectionCheckCountdown.SetEnd(GetAsyncTimeMs() + constants::OneSecond * 5);
 
 		// Start accepting incoming player connections
 		const scoped_connection playerConnected{ playerServer->connected().connect(createPlayer) };

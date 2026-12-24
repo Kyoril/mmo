@@ -6,10 +6,13 @@
 #include "base/non_copyable.h"
 #include "base/signal.h"
 #include "game/game.h"
+#include "game_protocol/game_connection.h"
+#include "network/peer_address.h"
 #include "auth_protocol/auth_protocol.h"
 #include "dungeon_entrances.h"
 #include "realm_subsystem_table.h"
 #include "session_index.h"
+#include "session_limits.h"
 #include "sessions/session_presence.h"
 #include <memory>
 #include <mutex>
@@ -41,6 +44,10 @@ namespace mmo
 	public:
 
 		typedef std::list<std::shared_ptr<Player>> Players;
+		typedef game::EncryptedConnection<game::Protocol> Client;
+
+		/// Bytes that may wait to be sent to one client, as on the world nodes.
+		static constexpr size_t MaxPendingSendSize = 8 * 1024 * 1024;
 
 		/// Emitted when a world instance does not exist any more.
 		signal<void(const InstanceId&)> instanceDestroyed;
@@ -77,6 +84,17 @@ namespace mmo
 
 		/// Determines whether the player capacity limit has been reached.
 		bool HasPlayerCapacityBeenReached();
+
+		/// Determines whether one more connection from an address is accepted, going by the connections
+		/// that have not signed in yet.
+		bool CanAcceptFrom(const asio::ip::address& address) const;
+
+		/// Has to be called when the server has closed the connection of a player.
+		void OnConnectionClosing(const std::shared_ptr<Client>& connection);
+
+		/// Disconnects clients that never sign in or do not read what they are sent. Call this regularly.
+		/// @param now Time of the server.
+		void CheckConnections(GameTime now);
 
 		/// Gets the number of players currently connected to this realm.
 		size_t GetPlayerCount() const;
@@ -168,6 +186,8 @@ namespace mmo
 		/// Tells the directory who is online here.
 		SessionPresence m_presence;
 		size_t m_playerCapacity;
+		UnauthenticatedLimits m_unauthenticatedLimits;
+		ClosingConnections<Client> m_closingConnections;
 		mutable std::mutex m_playerMutex;
 		MOTDManager& m_motdManager;
 		scoped_connection m_motdChangedConnection;
