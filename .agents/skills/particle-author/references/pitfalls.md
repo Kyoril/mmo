@@ -86,11 +86,10 @@ smooth, but sharp value changes over short time spans can push the Hermite segme
 both endpoints. If a size curve looks like it pops, add an intermediate key rather than
 fighting the tangents.
 
-**Sorting is per-emitter, not global.** Particles are sorted back-to-front within an
-emitter, but emitters are drawn as whole renderables ordered by their own depth. Two
-emitters that interpenetrate can therefore pop as the camera moves. Keep interpenetrating
-layers in one emitter where it matters, and keep depth-write off so the artifact stays a
-blend-order issue rather than a hard cull.
+**Sorting is per emitter, not global.** Particles are sorted back-to-front within an emitter. Whole effects are
+drawn from far to near by the position of the system, and the emitters of one effect in the order of its list: what
+belongs on top comes last. Keep layers that interpenetrate in one emitter where it matters, and keep depth-write off so
+the artifact stays a blend-order issue rather than a hard cull.
 
 **Re-saving an old file grows it by 2 bytes.** Files written before `mesh_name` existed
 (e.g. `FrostImpact.hpar`, 400 bytes) come back as 402 after a round-trip. That is the empty

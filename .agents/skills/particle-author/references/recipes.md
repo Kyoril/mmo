@@ -43,7 +43,7 @@ def fireball_impact():
 Order the layers by how long they last: onset, body, detail, air. The effect then dissolves from the inside out and never
 visibly stops. A long core with a short tail is the most common reason why an effect "just ends".
 
-Emitters are sorted as a whole by depth, not particle by particle. Layers that have to interpenetrate cleanly should have a
+The emitters of an effect are drawn in the order of its list, not particle by particle: what belongs on top comes last. Layers that have to interpenetrate cleanly should have a
 similar extent and a low alpha.
 
 Worked examples: `mage_frost.py` (one school with casts, projectile, impact, aura), `interaction_sparkles.py` (fitted to

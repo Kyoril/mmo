@@ -82,13 +82,13 @@ Each boss has its own palette, so a player can tell from a glance whose mechanic
 
 | Boss | Palette | Motifs |
 |---|---|---|
-| Brother Oswin | warm candle amber and gold, grey incense smoke, bone dust | censer, candle flames, wax, the vigil |
-| Sister Mereth | spectral pale teal and cyan, mourning silver | wails, tears, sound rings, ghostly veils, hush |
-| Cantor Veyr | discordant magenta and violet, with a sickly gold accent | jittering sound rings, notes, choir columns |
-| Prior Wystan | ink black and blue, with pale parchment | handwriting, ink drops, loose pages |
+| Brother Oswin | beeswax gold, cold grave light, grey smoke | candle flames, wax, the vigil |
+| Sister Mereth | grey-blue, pale lilac, mourning silver | sung threads, ghostly veils, hush |
+| Cantor Veyr | cold violet, chalk white | close wave fronts, voices, choir columns |
+| Prior Wystan | black ink, pale gold | handwriting, ink drops |
 
-Ground telegraphs are built from a bright rim (the ring sprite) plus a low, dense fill, and they
-build up over their warning time. They have to tell the player where the edge is, not just
+Ground telegraphs are built from a rim of light with a thin dark line inside it, so that it also reads on
+pale stone, and from faint movement on the area. They build up over their warning time. They have to tell the player where the edge is, not just
 where the danger is roughly.
 
 | Spell | Cast (caster) | Release / success | Ground / impact | Sound |
@@ -96,14 +96,14 @@ where the danger is roughly.
 | Grave Strike | 1.5 s wind-up: CastLoop, incense smoke at the censer hand, amber embers fanning forward over the ground in a 100° cone of 8 units | Attack_1H_02, forward dust and ash shockwave, bone shards | — | censer chain swing + rising groan; crushing slam |
 | Last Vigil | ChannelUp loop, pale soul wisps rising around Oswin | EmoteRoar, ghost burst | — | stone lids grinding + low monk chant |
 | Guttering Candle | instant: CastRelease | — | GROUND_ACTIVE 2 s: ring of guttering candle flames on the 3.5 rim, amber floor glow growing; GROUND_EXPIRED: flame pillar and embers | flame ignite + small bell (the warning); fire flare |
-| Lament | 3 s CastLoop, teal wail rings pulsing from the chest, rising tears | CastRelease, teal sound ring sweeping outward | small teal shiver on each player hit | wordless ghostly female wail; spectral shockwave |
+| Lament | 3 s CastLoop, lilac wail rings pulsing from the chest, rising tears | CastRelease, lilac sound ring sweeping outward | small lilac shiver on each player hit | wordless ghostly female wail; spectral shockwave |
 | Mourning Voices | ChannelUp, choir wisps | EmoteCry | — | eerie choir swell |
 | Mourning Chorus | — | — | AURA_IDLE: veil of ghostly ribbons around Mereth while the choristers live | — |
 | Silent Place | instant: CastRelease | — | GROUND_ACTIVE 12 s loop: dark indigo pool, 4.5 rim, motes sinking into it, ripples running inward | muffled sub thump + whisper; low hush loop |
-| Dissonance | instant: CastRelease | — | GROUND_ACTIVE 2 s: concentric magenta rings contracting and jittering on the 4.0 rim; GROUND_EXPIRED: sonic ring burst and column | discordant bell cluster rising; discordant choir blast |
+| Dissonance | instant: CastRelease | — | GROUND_ACTIVE 2 s: concentric violet rings contracting on the 4.0 rim; GROUND_EXPIRED: sonic ring burst and column | discordant bell cluster rising; discordant choir blast |
 | Dirge of the Grave | CHANNELING 5 s: ChannelUp (conducting), violet voices spiralling up, a ring pulse every second | — | small violet hit on each player per pulse | dark male choir drone loop |
-| The Choir Rises | ChannelUp, magenta motes | EmoteShout, burst | — | choir crescendo |
-| Choral Resonance | — | — | AURA_IDLE: magenta harmonic rings orbiting Veyr | none (refreshed every few seconds) |
+| The Choir Rises | ChannelUp, violet voices | EmoteShout, burst | — | choir crescendo |
+| Choral Resonance | — | — | AURA_IDLE: violet voices orbiting Veyr | none (refreshed every few seconds) |
 
 ## Engine work the spells need
 

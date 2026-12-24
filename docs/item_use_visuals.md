@@ -24,7 +24,7 @@ Link its spell to a fitting visualization (a new health potion uses 173), or add
 
 The attribute points come back to the player. During the cast, points in experience violet collect on
 a sphere around the caster. On release the sphere hangs for a moment, then every point rushes
-into the chest with a comet tail, and a violet flash answers. The first wave arrives 1.15 s after the
+into the chest as a fine streak, and a violet glow answers. The first wave arrives 1.15 s after the
 release (`RETURN_LIFE`); the sound's swell ends and its chord strikes at the same time (`ABSORB`
 in the sound recipe), and the light and body tint follow (`ABSORB_MS`). Change the three together.
 
@@ -33,7 +33,5 @@ out to the sphere, so "Held Points" stand in for them.
 
 ## Colours
 
-The particle material is emissive and goes through the tone curve: a plain gold
-`(1.0, 0.84, 0.46)` comes out orange-red in the client. `shown()` in the recipe turns the colour
-you want to *see* into the emitter value. `preview.py` draws the raw value, so these effects look
-paler there than in the game. Judge colours in the client.
+The effects follow the [common particle style](particle_style.md): colours are authored as they look on screen, strength
+comes from the material and the alpha. Judge them with `mmo_edit --capture-particles`, at night and by day.

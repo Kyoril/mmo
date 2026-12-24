@@ -46,8 +46,8 @@ Unit 232, a rare boss for five players around level 12.
 - **Storm-Called Crows**: three at 70 % and three at 40 %. Below 25 % she enrages.
 - Loot: entry 73, one of five rares, a small chance for the epic glider.
 
-She is a crow at scale 13. Effects attached to a unit inherit its scale; `murrow.py` in
-`tools/particle_gen/recipes` divides it out again (`BOSS_SCALE`). Change both together.
+She is a crow at scale 13. Positions and speeds of effects attached to a unit inherit its scale, sprite sizes and ribbon
+widths do not; `murrow.py` in `tools/particle_gen/recipes` divides it out of the former (`BOSS_SCALE`). Change both together.
 
 Boss actions with the target "random player" only pick players who take part in the fight when the map is
 a persistent one. In an instance they still pick anyone inside.
