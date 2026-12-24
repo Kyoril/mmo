@@ -16,7 +16,11 @@ namespace mmo
         uint64 guid = 0;
         String name;
         uint32 level = 0;
+        /// Id of the class. Unlike the name it does not depend on the locale, so the UI picks icons by it.
+        uint32 classId = 0;
+        /// Class name in the client's language.
         String className;
+        /// Race name in the client's language.
         String raceName;
         bool online = false;
     };

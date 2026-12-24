@@ -4,6 +4,7 @@
 #include "client_data/project.h"
 #include "scene_graph/material_manager.h"
 #include "game/character_customization/avatar_definition_mgr.h"
+#include "game_client/localized_names.h"
 #include "luabind/function.hpp"
 #include "luabind/scope.hpp"
 #include "net/realm_connector.h"
@@ -736,7 +737,7 @@ namespace mmo
 			return nullptr;
 		}
 
-		return m_project.races.getTemplates().entry(index).name().c_str();
+		return LocalizeRaceDisplayName(m_project.races.getTemplates().entry(index).name()).c_str();
 	}
 
 	int32 CharCreateInfo::GetNumClasses() const
@@ -761,7 +762,7 @@ namespace mmo
 			return nullptr;
 		}
 
-		return m_project.classes.getTemplates().entry(index).name().c_str();
+		return LocalizeClassDisplayName(m_project.classes.getTemplates().entry(index).name()).c_str();
 	}
 
 	const char* CharCreateInfo::GetClassNameById(int32 classId) const
@@ -772,7 +773,7 @@ namespace mmo
 			return nullptr;
 		}
 
-		return entry->name().c_str();
+		return LocalizeClassDisplayName(entry->name()).c_str();
 	}
 
 	const char* CharCreateInfo::GetRaceNameById(int32 raceId) const
@@ -783,6 +784,6 @@ namespace mmo
 			return nullptr;
 		}
 
-		return entry->name().c_str();
+		return LocalizeRaceDisplayName(entry->name()).c_str();
 	}
 }
