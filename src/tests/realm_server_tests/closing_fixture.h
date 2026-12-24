@@ -43,7 +43,7 @@ namespace mmo
 				limits.softLimit = softLimit;
 				limits.hardLimit = softLimit * 2;
 				limits.autoMerge = autoMerge;
-				service = std::make_unique<ShardService>(limits, link, [](uint64, uint64) { return SocialRelation::None; }, [this]() { return now; });
+				service = std::make_unique<ShardService>(limits, link, link, [](uint64, uint64) { return SocialRelation::None; }, [this]() { return now; });
 				service->closingNotice.connect([this](const uint64 guid, const ClosingNotice& notice) { notices.emplace_back(guid, notice); });
 				service->queuePlaceReady.connect([this](const uint64 guid) { ready.push_back(guid); });
 				service->OnNodeChanged(NodeA, { Alestia, Crypt }, 1000);

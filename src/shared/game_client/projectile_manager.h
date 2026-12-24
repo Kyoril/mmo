@@ -59,6 +59,15 @@ namespace mmo
         /// @return True if projectile has hit target
         bool Update(float deltaTime);
 
+        /// @brief Sets the unit that launched the projectile.
+        void SetCaster(const GameUnitC &caster);
+
+        /// @brief Gets the guid of the unit that launched the projectile, or 0 if there is none.
+        uint64 GetCasterGuid() const
+        {
+            return m_casterGuid;
+        }
+
         /// @brief Get the spell driving this projectile
         const proto_client::SpellEntry &GetSpell() const
         {
@@ -97,6 +106,7 @@ namespace mmo
         const proto_client::SpellEntry &m_spell;
         const proto_client::ProjectileVisual *m_projectileVisual;
         std::shared_ptr<IProjectileTarget> m_target;
+        uint64 m_casterGuid{ 0 };
 
         // Scene objects
         SceneNode *m_node;
@@ -171,7 +181,8 @@ namespace mmo
         /// @brief Signal emitted when a projectile hits its target
         /// @param spell The spell entry
         /// @param target The target that was hit (may be null if target died)
-        signal<void(const proto_client::SpellEntry &, IProjectileTarget *)> projectileImpact;
+        /// @param casterGuid Guid of the unit that launched it, or 0
+        signal<void(const proto_client::SpellEntry &, IProjectileTarget *, uint64)> projectileImpact;
 
         /// @brief Simple signal emitted when any projectile hits its target.
         /// This version has no proto dependencies and can be used by the editor.

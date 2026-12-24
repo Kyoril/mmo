@@ -181,22 +181,4 @@ namespace mmo
 		}
 		return true;
 	}
-
-	std::shared_ptr<World> WorldManager::GetWorldByInstanceId(InstanceId instanceId)
-	{
-		const auto w = std::find_if(
-			m_worlds.begin(),
-			m_worlds.end(),
-			[instanceId](const std::shared_ptr<World>& w)
-			{
-				return w->IsHostingInstanceId(instanceId);
-			});
-
-		if (w != m_worlds.end())
-		{
-			return *w;
-		}
-
-		return nullptr;
-	}
 }

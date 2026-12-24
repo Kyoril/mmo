@@ -250,7 +250,7 @@ TEST_CASE("switching moves one player and asks the group once", "[shard_closing_
 	REQUIRE(f.link.moves.size() == 1);
 	CHECK(f.link.moves[0].guid == 2);
 	CHECK(f.link.moves[0].target == f.b);
-	CHECK(f.link.moves[0].urgency == MoveUrgency::WhenFree);
+	CHECK(f.link.moves[0].kind == MoveKind::WhenFree);
 	CHECK(f.Count(1, Kind::GroupSwitches) == 1);
 	CHECK(f.Count(2, Kind::GroupSwitches) == 0);
 	CHECK(f.Count(4, Kind::GroupSwitches) == 1);
@@ -273,11 +273,11 @@ TEST_CASE("a failed switch keeps the place and can be repeated", "[shard_closing
 	REQUIRE_FALSE(f.service->CloseShard(f.a, 10 * Minute));
 	REQUIRE(f.service->SwitchNow(1));
 
-	f.service->OnMoveGivenUp(1);
+	f.service->OnMoveGivenUp(1, f.link.GetAttempt(1));
 	CHECK(f.link.moves.size() == 2);
 	CHECK(f.Count(1, Kind::SwitchFailed) == 0);
 
-	f.service->OnMoveFailed(1);
+	f.service->OnMoveFailed(1, f.link.GetAttempt(1));
 	CHECK(f.Count(1, Kind::SwitchFailed) == 1);
 	CHECK(f.Held(1) == f.b);
 	CHECK(f.service->SwitchNow(1));
@@ -326,17 +326,17 @@ TEST_CASE("at zero everybody is sent out, a few per second", "[shard_closing_ser
 	CHECK(f.link.moves.size() == 11);
 	f.Wait(Second);
 	REQUIRE(f.link.moves.size() == 16);
-	CHECK(std::all_of(f.link.moves.begin() + 1, f.link.moves.end(), [](const auto& move) { return move.urgency == MoveUrgency::Forced; }));
+	CHECK(std::all_of(f.link.moves.begin() + 1, f.link.moves.end(), [](const auto& move) { return move.kind == MoveKind::Forced; }));
 
 	SECTION("the second failure leads to a loading screen")
 	{
-		f.service->OnMoveFailed(1);
+		f.service->OnMoveFailed(1, f.link.GetAttempt(1));
 		f.Wait(Second);
 		CHECK(f.link.moves.back().guid == 1);
-		CHECK(f.link.moves.back().urgency == MoveUrgency::Forced);
-		f.service->OnMoveFailed(1);
+		CHECK(f.link.moves.back().kind == MoveKind::Forced);
+		f.service->OnMoveFailed(1, f.link.GetAttempt(1));
 		f.Wait(Second);
-		CHECK(f.link.moves.back().urgency == MoveUrgency::ForcedLoadingScreen);
+		CHECK(f.link.moves.back().kind == MoveKind::ForcedLoadingScreen);
 		CHECK(f.Count(1, Kind::SwitchFailed) == 0);
 	}
 	SECTION("the rest is logged out after two minutes")

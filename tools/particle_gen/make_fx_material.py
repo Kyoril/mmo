@@ -215,7 +215,11 @@ def build_graph(b):
     b.link(b.const(0.0), b.root, "Specular")
     b.link(b.const(1.0), b.root, "Roughness")
     b.link(light, b.root, "Emissive Color")
-    b.link(b.sat(b.mul(opacity, parameters["Occlusion"])), b.root, "Opacity")
+
+    # The effects were authored while the engine drew every particle twice. What shines through is squared, which is the
+    # same picture with one draw.
+    through = b.add("OneMinusNode", ins={"m_input": b.sat(b.mul(opacity, parameters["Occlusion"]))})
+    b.link(b.add("OneMinusNode", ins={"m_input": b.mul(through, through)}), b.root, "Opacity")
 
 
 def write_material():

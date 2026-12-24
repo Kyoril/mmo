@@ -170,6 +170,12 @@ namespace mmo
 					return false;
 				}
 
+				if (tileIdx >= pageWater.quadMasks.size())
+				{
+					WLOG("ServerWaterMap: the water of " << pageFile << " names tile " << tileIdx << ", which a page does not have, ignoring the page's water");
+					return false;
+				}
+
 				if (mask != 0)
 				{
 					pageWater.quadMasks[tileIdx] = mask;
@@ -190,6 +196,14 @@ namespace mmo
 			if (std::any_of(pageWater.vertexHeights.begin(), pageWater.vertexHeights.end(), [](const float h) { return !std::isfinite(h); }))
 			{
 				return false;
+			}
+
+			// Same height everywhere? Then one value says it all. Compared exactly: a page that is
+			// only almost flat keeps its heights.
+			pageWater.flatHeight = pageWater.vertexHeights.front();
+			if (std::all_of(pageWater.vertexHeights.begin(), pageWater.vertexHeights.end(), [&pageWater](const float h) { return h == pageWater.flatHeight; }))
+			{
+				pageWater.vertexHeights = std::vector<float>();
 			}
 
 			// Material name and any remaining bytes of this chunk are not needed server-side.
@@ -264,13 +278,7 @@ namespace mmo
 		const uint32 qx = std::min(static_cast<uint32>(tileLocalX / quadSizeF), 7u);
 		const uint32 qz = std::min(static_cast<uint32>(tileLocalZ / quadSizeF), 7u);
 
-		const auto maskIt = page->quadMasks.find(static_cast<uint16>(tileX + tileZ * terrain::constants::TilesPerPage));
-		if (maskIt == page->quadMasks.end())
-		{
-			return false;
-		}
-
-		return (maskIt->second & (1ULL << (qx + qz * 8))) != 0;
+		return (page->quadMasks[tileX + tileZ * terrain::constants::TilesPerPage] & (1ULL << (qx + qz * 8))) != 0;
 	}
 
 	bool ServerWaterMap::GetWaterSurface(const float x, const float z, float& outSurfaceY) const
@@ -290,9 +298,15 @@ namespace mmo
 		}
 
 		const PageWater* page = GetPage(static_cast<uint32>(pageX), static_cast<uint32>(pageZ));
-		if (!page || page->vertexHeights.empty())
+		if (!page)
 		{
 			return false;
+		}
+
+		if (page->vertexHeights.empty())
+		{
+			outSurfaceY = page->flatHeight;
+			return true;
 		}
 
 		const float pageOriginX = static_cast<float>((pageX - PageCenter) * terrain::constants::PageSize);

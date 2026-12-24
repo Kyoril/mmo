@@ -8,6 +8,7 @@
 #include "log/default_log_levels.h"
 #include "math/clamp.h"
 #include "scene_graph/foliage_chunk.h"
+#include "scene_graph/particle_geometry.h"
 #include "scene_graph/render_queue.h"
 #include "scene_graph/scene.h"
 #include "ui/world_frame.h"
@@ -95,6 +96,10 @@ namespace mmo
 		// Read every frame by WorldState::ApplyEnvironmentToRenderer through GetExposure.
 		m_exposure = Add("gxExposure", "Player brightness: multiplies the zone's environment exposure before tone mapping (0.5 to 2 in Options).", "1.0");
 
+		// Read every frame by WorldState through GetParticleQuality.
+		m_particleDensity = Add("gxParticleDensity", "Share of the particles that effects spawn (0.1 to 1). Effects of enemies and on the ground always spawn all of them.", "1.0");
+		m_particleDensityOthers = Add("gxParticleDensityOthers", "Applied on top of gxParticleDensity to effects of other players (0.1 to 1), except for those on the player.", "1.0");
+
 		// Profiling aids: hide whole kinds of objects from the camera view or from the shadow maps to
 		// measure what they cost (compare benchmark runs with and without).
 		ConsoleVar *hideViewTypesVar = Add("gxDebugHideViewTypes", "Debug: comma separated movable types not rendered in the camera view (Tile, TerrainBatch, FarPage, FoliageChunk, InstancedFoliageChunk, Entity, WorldModelInstance, WorldModelBatch).", "");
@@ -116,6 +121,10 @@ namespace mmo
 		m_connections += figureShadowMergingVar->Changed.connect([](ConsoleVar &var, const std::string &) { Scene::SetFigureShadowMergingEnabled(var.GetBoolValue()); });
 		Scene::SetFigureShadowMergingEnabled(figureShadowMergingVar->GetBoolValue());
 
+		ConsoleVar *particleComputeVar = Add("gxParticleCompute", "Build the vertices of particles on the graphics card. 1 = on (faster), 0 = on the processor.", "1");
+		m_connections += particleComputeVar->Changed.connect([](ConsoleVar &var, const std::string &) { ParticleGeometry::SetComputeEnabled(var.GetBoolValue()); });
+		ParticleGeometry::SetComputeEnabled(particleComputeVar->GetBoolValue());
+
 		ConsoleVar *shadowAlphaTestVar = Add("gxShadowAlphaTest", "Alpha test cut-out materials (leaves, grass) in shadow maps. 0 renders them as solid shapes: much faster in forests, but leaves cast blocky shadows.", "1");
 		m_connections += shadowAlphaTestVar->Changed.connect([](ConsoleVar &var, const std::string &) { GraphicsDevice::Get().SetAlphaTestedShadows(var.GetBoolValue()); });
 		GraphicsDevice::Get().SetAlphaTestedShadows(shadowAlphaTestVar->GetBoolValue());
@@ -135,6 +144,8 @@ namespace mmo
 		m_names.clear();
 		m_applyFunctions.clear();
 		m_exposure = nullptr;
+		m_particleDensity = nullptr;
+		m_particleDensityOthers = nullptr;
 	}
 
 	void WorldRenderSettings::ApplyAll() const
@@ -154,6 +165,17 @@ namespace mmo
 	float WorldRenderSettings::GetExposure() const
 	{
 		return m_exposure ? m_exposure->GetFloatValue() : 1.0f;
+	}
+
+	ParticleQuality WorldRenderSettings::GetParticleQuality() const
+	{
+		ParticleQuality quality;
+		if (m_particleDensity)
+		{
+			quality.density = Clamp(m_particleDensity->GetFloatValue(), 0.1f, 1.0f);
+			quality.foreignDensity = Clamp(m_particleDensityOthers->GetFloatValue(), 0.1f, 1.0f);
+		}
+		return quality;
 	}
 
 	ConsoleVar *WorldRenderSettings::Add(const char *name, const char *description, const char *defaultValue, const ApplyFunction apply)

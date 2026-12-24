@@ -4,7 +4,7 @@
 
 #include "tile_index.h"
 #include "unit_finder.h"
-#include "base/grid.h"
+#include "base/sparse_grid.h"
 #include "base/signal.h"
 
 namespace mmo
@@ -22,6 +22,9 @@ namespace mmo
 		std::unique_ptr<UnitWatcher> WatchUnits(const Circle& shape, std::function<bool(GameUnitS&, bool)> visibilityChanged) override;
 		bool IsInBounds(const Vector3& position) const override;
 
+		/// @brief Number of tiles that exist, which is what the memory of the finder depends on.
+		[[nodiscard]] size_t GetTileCount() const { return m_grid.GetCount(); }
+
 	private:
 
 		class TiledUnitWatcher;
@@ -34,12 +37,13 @@ namespace mmo
 		};
 
 		typedef std::unordered_map<GameUnitS*, std::unique_ptr<UnitRecord>> UnitRecordsByIdentity;
-		typedef Grid<std::unique_ptr<Tile>> TileGrid;
 
-		TileGrid m_grid;
+		/// Tiles exist where a unit is or was, or where someone watches for units.
+		SparseGrid<Tile> m_grid;
 		UnitRecordsByIdentity m_units;
 		const float m_tileWidth;
 
+		/// @brief Gets the tile at a position inside the grid and creates it if it does not exist.
 		Tile& GetTile(const TileIndex2D& position);
 
 		//const Tile &getTile(const TileIndex2D &position) const;

@@ -474,6 +474,9 @@ namespace mmo
 		///        the scene keeps falling back until the owner actually drives simulation itself.
 		void UpdateSimulationImpl(bool externallyDriven);
 
+		/// @brief Adds the effects and ribbons in view to the render queue.
+		void QueueEffects(const Camera& camera);
+
 		/// @brief Fork-join processing of the entities queued via QueueAnimationUpdate:
 		///        prime caches (main) → compute bone matrices (workers) → upload (main).
 		void ProcessPendingAnimationUpdates();
@@ -583,6 +586,17 @@ namespace mmo
 		/// Destroys a particle emitter using a specific name.
 		/// @param name Name of the emitter to remove.
 		void DestroyParticleEmitter(const String& name);
+
+		/// @brief Sets the graphics options for effects. They apply to everything that is spawned from now on.
+		void SetParticleQuality(const ParticleQuality& quality) { m_particleQuality = quality; }
+
+		[[nodiscard]] const ParticleQuality& GetParticleQuality() const { return m_particleQuality; }
+
+		/// @brief Advances the effects of the scene by a given time and builds the vertices of those in view.
+		/// @details UpdateSimulation does this with the time since the last frame. Effects out of view, or too small to be
+		///          seen, are only simulated now and then.
+		/// @param deltaTime Time in seconds.
+		void UpdateParticles(float deltaTime);
 
 		/// @brief Gets all particle emitters in the scene.
 		/// @return A vector of all particle emitters in the scene.
@@ -784,6 +798,14 @@ namespace mmo
 
 		typedef std::map<String, std::unique_ptr<ParticleEmitter>> ParticleEmitterMap;
 		ParticleEmitterMap m_particleEmitters;
+
+		/// @brief Time in seconds between two steps of an effect that is not in view.
+		static constexpr float UnseenParticleInterval = 0.1f;
+
+		ParticleQuality m_particleQuality;
+		std::unique_ptr<ParticleGeometry> m_particleGeometry;
+		std::vector<ParticleSystem*> m_simulatedParticles;	///< Scratch list of UpdateParticles
+		std::vector<ParticleSystem*> m_seenParticles;		///< Scratch list of UpdateParticles
 
 		/// Skinned entities whose bone matrices are stale, queued during the current render
 		/// pass's queue build and processed as one parallel batch before the pass renders.

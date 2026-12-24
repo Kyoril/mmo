@@ -6,7 +6,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/instance_reset.h"
+#include "realm_server/services/placement/instance_reset.h"
 
 using namespace mmo;
 

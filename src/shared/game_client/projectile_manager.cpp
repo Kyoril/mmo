@@ -1,8 +1,10 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "projectile_manager.h"
+#include "effect_audience.h"
 #include "game_unit_c.h"
 #include "object_mgr.h"
+#include "particle_params_cache.h"
 
 #include <algorithm>
 
@@ -13,16 +15,12 @@
 #include "scene_graph/skeleton_instance.h"
 #include "scene_graph/bone.h"
 #include "scene_graph/particle_emitter.h"
-#include "scene_graph/particle_emitter_serializer.h"
 #include "scene_graph/light.h"
 #include "scene_graph/ribbon_trail.h"
 #include "scene_graph/material_manager.h"
 #include "shared/client_data/proto_client/spells.pb.h"
 #include "shared/client_data/proto_client/spell_visualizations.pb.h"
 #include "shared/audio/audio.h"
-#include "assets/asset_registry.h"
-#include "binary_io/stream_source.h"
-#include "binary_io/reader.h"
 #include "base/macros.h"
 
 namespace mmo
@@ -85,20 +83,9 @@ namespace mmo
 
 				if (m_trailEmitter)
 				{
-					// Load the particle system (one or more emitters) from the .hpar file.
-					// Without this the emitter renders nothing, so no trail would appear.
-					const auto file = AssetRegistry::OpenFile(projVis.trail_particle());
-					if (file)
+					if (const ParticleSystemParameters *params = LoadCachedParticleSystem(projVis.trail_particle()))
 					{
-						io::StreamSource source(*file);
-						io::Reader reader(source);
-
-						ParticleSystemSerializer serializer;
-						ParticleSystemParameters params;
-						if (serializer.Deserialize(params, reader))
-						{
-							m_trailEmitter->SetSystemParameters(params);
-						}
+						m_trailEmitter->SetSystemParameters(*params);
 					}
 
 					m_node->AttachObject(*m_trailEmitter);
@@ -213,6 +200,17 @@ namespace mmo
 				// Apply multiplier to initial velocity
 				m_velocity *= m_speedMultiplier;
 			}
+		}
+	}
+
+	void Projectile::SetCaster(const GameUnitC &caster)
+	{
+		m_casterGuid = caster.GetGuid();
+
+		if (m_trailEmitter)
+		{
+			const auto target = m_target ? ObjectMgr::Get<GameUnitC>(m_target->GetGuid()) : nullptr;
+			m_trailEmitter->SetAudience(GetEffectAudience(&caster, target.get()));
 		}
 	}
 
@@ -759,6 +757,7 @@ namespace mmo
 		{
 			// No projectile config — spawn a single default projectile
 			auto projectile = std::make_unique<Projectile>(m_scene, m_audio, spell, nullptr, baseStartPosition, targetWrapper, animationDelay);
+			projectile->SetCaster(*caster);
 			m_projectiles.push_back(std::move(projectile));
 		}
 		else
@@ -776,6 +775,7 @@ namespace mmo
 				const Vector3 startPos = ApplySpawnOffset(boneStart, targetPosition, offsetRight, offsetUp);
 
 				auto projectile = std::make_unique<Projectile>(m_scene, m_audio, spell, projVis, startPos, targetWrapper, animationDelay);
+				projectile->SetCaster(*caster);
 				m_projectiles.push_back(std::move(projectile));
 			}
 		}
@@ -925,7 +925,7 @@ namespace mmo
 			{
 				// Projectile hit - trigger impact events
 				auto target = projectile->GetTarget();
-				projectileImpact(projectile->GetSpell(), target.get());
+				projectileImpact(projectile->GetSpell(), target.get(), projectile->GetCasterGuid());
 				projectileImpactSimple(target.get());
 
 				// Let the trail's particles fade out at the impact point instead of popping.

@@ -141,6 +141,31 @@ namespace mmo
 			}
 		}
 
+		/// @brief Gets a trail with fewer points than it has, spread evenly over its length.
+		/// @param slot The trail.
+		/// @param out Receives the points.
+		/// @param count Number of points, from 2 to GetSegments.
+		void GetPoints(const uint32 slot, Vector3* out, const uint32 count) const
+		{
+			if (count >= m_segments)
+			{
+				GetPoints(slot, out);
+				return;
+			}
+
+			Vector3 points[MaxSegments];
+			GetPoints(slot, points);
+
+			const float step = static_cast<float>(m_segments - 1) / static_cast<float>(count - 1);
+			for (uint32 i = 0; i < count; ++i)
+			{
+				const float at = static_cast<float>(i) * step;
+				const uint32 before = std::min(static_cast<uint32>(at), m_segments - 1);
+				const uint32 after = std::min(before + 1, m_segments - 1);
+				out[i] = points[before] + (points[after] - points[before]) * (at - static_cast<float>(before));
+			}
+		}
+
 		/// @brief Gets how much of its full length a trail has reached, from 0 right after the spawn to 1.
 		[[nodiscard]] float GetFill(const uint32 slot) const
 		{

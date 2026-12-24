@@ -16,6 +16,7 @@
 #include "game_server/objects/game_object_s.h"
 #include "game_server/objects/game_player_s.h"
 #include "game/spell_target_map.h"
+#include "game/update_compressor.h"
 #include "game_server/objects/game_bag_s.h"
 #include "proto_data/project.h"
 #include "game/emote_defs.h"
@@ -945,20 +946,17 @@ namespace mmo
 
 		if (updateBody.size() > compressionThreshold)
 		{
-			// Compress the update body using zlib.
-			uLongf compressedSize = compressBound(static_cast<uLong>(updateBody.size()));
-			std::vector<Bytef> compressed(compressedSize);
+			// One for all players: updates are only sent from the world thread.
+			static game::UpdateCompressor compressor;
+			static std::vector<char> compressed;
 
-			const int result = compress2(compressed.data(), &compressedSize,
-				reinterpret_cast<const Bytef*>(updateBody.data()), static_cast<uLong>(updateBody.size()),
-				Z_BEST_SPEED);
-
+			const int result = compressor.Compress(updateBody, compressed);
 			if (result == Z_OK)
 			{
 				// CompressedUpdateObject body: uint32 uncompressed size followed by the zlib stream.
 				packet.Start(game::realm_client_packet::CompressedUpdateObject);
 				packet << io::write<uint32>(static_cast<uint32>(updateBody.size()));
-				packet.Sink().Write(reinterpret_cast<const char*>(compressed.data()), compressedSize);
+				packet.Sink().Write(compressed.data(), compressed.size());
 				packet.Finish();
 
 				DeliverPacket(packet.GetId(), packet.GetSize(), buffer, flush);

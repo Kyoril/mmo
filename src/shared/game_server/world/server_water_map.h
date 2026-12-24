@@ -4,7 +4,9 @@
 
 #include "base/non_copyable.h"
 #include "base/typedefs.h"
+#include "terrain/constants.h"
 
+#include <array>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -48,10 +50,14 @@ namespace mmo
 		/// @brief Water data for a single terrain page.
 		struct PageWater
 		{
-			/// Quad presence masks keyed by local tile index (tx + tz*TilesPerPage). Bit (qx + qz*8)
+			/// Quad presence masks by local tile index (tx + tz*TilesPerPage). Bit (qx + qz*8)
 			/// set means that 8×8 sub-quad has water.
-			std::unordered_map<uint16, uint64> quadMasks;
+			std::array<uint64, terrain::constants::TilesPerPage * terrain::constants::TilesPerPage> quadMasks{};
+			/// The surface height of the whole page if vertexHeights is empty.
+			float flatHeight = 0.0f;
 			/// Water surface heights for the page's outer vertex grid (OuterVerticesPerPageSide^2).
+			/// Empty when all of them are the same, as on almost every page of a sea or lake: the
+			/// heights of one page take 65 KB.
 			std::vector<float> vertexHeights;
 		};
 

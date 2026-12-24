@@ -142,6 +142,19 @@ it.
   addressed by an ordering key. The world server has no database at all. See "Database ordering"
   above before adding a call.
 
+## Measuring the memory of a world node
+
+- Look at `anon` in the container's `/sys/fs/cgroup/memory.stat`, or at `RssAnon` in `/proc/<pid>/status`.
+  Portainer's number contains the file cache, which can be several hundred MB after a map was loaded and
+  which the system takes back whenever it needs it.
+- The hidden test `game_server_tests "[.world_memory_benchmark]"` prints the memory after every step: game
+  data, map 0, one dungeon instance after the other, everything closed. It needs `MMO_NAV_BENCH_DIR`,
+  `MMO_WORLD_BENCH_DIR` and `MMO_PROJECT_BENCH_DIR`, see the head of the file. Only Linux tells how much
+  memory really went back to the system.
+- Always measure CPU use and the log line "World ticks of the last minute" along with it, with bots and
+  against the build before. Memory settings show up there: with an mmap threshold of 64 KB every buffer of
+  that size costs system calls, so code that runs per packet or tick must keep its large buffers.
+
 ## Verifying a fix actually fixes something
 
 For any bug fix, confirm the test fails *without* the fix before trusting it. Revert the

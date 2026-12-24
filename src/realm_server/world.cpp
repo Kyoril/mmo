@@ -67,12 +67,6 @@ namespace mmo
 		// The manager holds the last reference in most cases and drops it below.
 		const std::shared_ptr<World> keepAlive = shared_from_this();
 
-		// Whoever returns to one of its dungeons gets a new instance with an id of its own.
-		for (const InstanceId& instanceId : m_hostedInstanceIds)
-		{
-			m_playerManager.OnInstanceDestroyed(instanceId);
-		}
-
 		destroyed(*this);
 
 		m_connection->resetListener();
@@ -601,21 +595,6 @@ namespace mmo
 		});
 	}
 
-	void World::ExpectInstance(const InstanceId& instanceId)
-	{
-		if (!IsHostingInstanceId(instanceId))
-		{
-			std::scoped_lock lock{ m_hostedInstanceIdMutex };
-			m_expectedInstanceIds.insert(instanceId);
-		}
-	}
-
-	void World::ForgetExpectedInstance(const InstanceId& instanceId)
-	{
-		std::scoped_lock lock{ m_hostedInstanceIdMutex };
-		m_expectedInstanceIds.erase(instanceId);
-	}
-
 	void World::Leave(ObjectGuid characterGuid, auth::WorldLeftReason reason)
 	{
 		GetConnection().sendSinglePacket([characterGuid, reason](auth::OutgoingPacket& outPacket)
@@ -655,19 +634,6 @@ namespace mmo
 	{
 		std::scoped_lock lock{ m_hostedMapIdMutex };
 		return std::find(m_hostedMapIds.begin(), m_hostedMapIds.end(), mapId) != m_hostedMapIds.end();
-	}
-
-	auto World::IsHostingInstanceId(const InstanceId instanceId) -> bool
-	{
-		std::scoped_lock lock{ m_hostedInstanceIdMutex };
-		return m_expectedInstanceIds.contains(instanceId) ||
-			std::find(m_hostedInstanceIds.begin(), m_hostedInstanceIds.end(), instanceId) != m_hostedInstanceIds.end();
-	}
-
-	bool World::HasReportedInstance(const InstanceId& instanceId)
-	{
-		std::scoped_lock lock{ m_hostedInstanceIdMutex };
-		return std::find(m_hostedInstanceIds.begin(), m_hostedInstanceIds.end(), instanceId) != m_hostedInstanceIds.end();
 	}
 
 	void World::RequestShard(const InstanceId& instanceId, const MapId mapId) const
@@ -845,7 +811,6 @@ namespace mmo
 
 		{
 			std::scoped_lock lock { m_hostedInstanceIdMutex };
-			m_expectedInstanceIds.erase(instanceId);
 			m_hostedInstanceIds.push_back(instanceId);
 		}
 
@@ -978,9 +943,6 @@ namespace mmo
 				m_hostedInstanceIds.erase(it);
 			}
 		}
-
-		// Notify player manager to clear any dungeon bindings for this instance
-		m_playerManager.OnInstanceDestroyed(instanceId);
 
 		instanceDestroyed(*this, instanceId);
 

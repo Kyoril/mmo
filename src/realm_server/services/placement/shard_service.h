@@ -3,6 +3,7 @@
 #pragma once
 
 #include "login_queue.h"
+#include "placement_messages.h"
 #include "shard_closing.h"
 #include "shard_directory.h"
 
@@ -17,19 +18,6 @@
 
 namespace mmo
 {
-	/// How a character is sent to another shard.
-	enum class MoveUrgency : uint8
-	{
-		/// As soon as that does not disturb it.
-		WhenFree,
-
-		/// Whatever it is doing.
-		Forced,
-
-		/// Whatever it is doing, and with a loading screen, because the other way did not work.
-		ForcedLoadingScreen
-	};
-
 	/// The orders the shard service gives to world nodes.
 	class IShardNodeLink
 	{
@@ -42,10 +30,6 @@ namespace mmo
 		/// Orders a node to close a shard, which it refuses while players are inside.
 		virtual void CloseShard(NodeId node, InstanceId id) = 0;
 
-		/// Asks a node to send a character to another shard. If it cannot, OnMoveFailed or
-		/// OnMoveGivenUp follows.
-		virtual void RequestMove(NodeId node, uint64 characterGuid, InstanceId target, NodeId targetNode, MoveUrgency urgency) = 0;
-
 		/// The time of a closing shard is up: nobody in it may begin anything that needs time.
 		virtual void EndShard(NodeId node, InstanceId id) = 0;
 
@@ -54,9 +38,21 @@ namespace mmo
 
 		/// Orders a node to close a shard and to log out whoever is still inside.
 		virtual void ForceCloseShard(NodeId node, InstanceId id) = 0;
+	};
+
+	/// Sends characters from one shard to another. Every attempt has a number of its own, so that news of an older one
+	/// can be told from those of the current one.
+	class ICharacterMover
+	{
+	public:
+		virtual ~ICharacterMover() = default;
+
+		/// Sends a character to another shard. If that does not work, OnMoveFailed or OnMoveGivenUp follows.
+		/// @param move Number of the attempt.
+		virtual void RequestMove(uint64 characterGuid, uint64 move, const InstanceId& target, NodeId targetNode, MoveKind kind) = 0;
 
 		/// Takes RequestMove back.
-		virtual void CancelMove(NodeId node, uint64 characterGuid) = 0;
+		virtual void CancelMove(uint64 characterGuid, uint64 move) = 0;
 	};
 
 	/// Who needs a place on a persistent map.
@@ -226,7 +222,7 @@ namespace mmo
 		static constexpr GameTime ClosingPatience = constants::OneMinute * 2;
 
 	public:
-		explicit ShardService(const ShardLimits& limits, IShardNodeLink& link, RelationLookup relation, std::function<GameTime()> now);
+		explicit ShardService(const ShardLimits& limits, IShardNodeLink& link, ICharacterMover& mover, RelationLookup relation, std::function<GameTime()> now);
 
 		/// Places a character that is already in the game. Never queued.
 		/// @param callback Called once, at once or when the shard is open. Not called if the
@@ -242,28 +238,28 @@ namespace mmo
 		/// @returns false if the shard does not exist or is not open yet.
 		bool PlaceInto(uint64 characterGuid, InstanceId shard, LocaleIndex locale);
 
-		/// Holds a place for a game master who is sent to a given shard, whatever the rules and limits
-		/// say. The caller tells the node. Its group has no say until the move ends.
+		/// Sends a game master to a given shard, whatever the rules and limits say. Its group has no say until the move ends.
 		/// @returns false if the shard does not exist, is not open yet, or the character is in it.
 		bool OrderMove(uint64 characterGuid, InstanceId shard);
 
-		/// Whether the character is being sent somewhere by OrderMove.
-		[[nodiscard]] bool IsMoveOrdered(uint64 characterGuid) const;
-
 		/// A character could not be sent to its new shard and stays where it is. A group tries again
 		/// later, an ordered move ends.
-		void OnMoveFailed(uint64 characterGuid);
+		/// @param move Number of the attempt. News of an older one are ignored.
+		void OnMoveFailed(uint64 characterGuid, uint64 move);
 
 		/// A character was ready to go, but not for long enough. A group tries again at once, an
 		/// ordered move ends.
-		void OnMoveGivenUp(uint64 characterGuid);
+		/// @param move Number of the attempt. News of an older one are ignored.
+		void OnMoveGivenUp(uint64 characterGuid, uint64 move);
 
 		/// Chooses the world node for a character that enters a dungeon.
 		/// @param instance The instance the character enters. It does not have to exist yet.
 		/// @param existingNode The node that runs the character's instance already, if there is one.
 		/// @returns The node, or nothing if no node hosts the map.
-		/// @param isRunning Whether existingNode has reported the instance already.
-		std::optional<NodeId> PlaceInDungeon(uint64 characterGuid, MapId mapId, InstanceId instance, std::optional<NodeId> existingNode, bool isRunning = false);
+		std::optional<NodeId> PlaceInDungeon(uint64 characterGuid, MapId mapId, InstanceId instance, std::optional<NodeId> existingNode);
+
+		/// Has a dungeon instance closed that nobody is in. It counts as gone at once.
+		void CloseDungeon(const InstanceId& instance);
 
 		/// A character is gone from the world.
 		/// @param connectionLost Whether it did not log out by itself.
@@ -326,11 +322,8 @@ namespace mmo
 		/// Gets the time until a shard closes, or nothing if it does not.
 		[[nodiscard]] std::optional<GameTime> GetShardClosingTime(InstanceId id) const;
 
-		/// Whether a node was asked to send the character to another shard.
+		/// Whether the character is being sent to another shard.
 		[[nodiscard]] bool IsMoving(uint64 characterGuid) const { return m_moves.contains(characterGuid); }
-
-		/// Whether the character is sent out of a closing shard whether it wants to or not.
-		[[nodiscard]] bool IsMoveForced(uint64 characterGuid) const;
 
 		/// While paused, no shard is merged without an order.
 		void SetMergingPaused(bool paused) { m_isMergingPaused = paused; }
@@ -401,12 +394,13 @@ namespace mmo
 		/// A character on its way to another shard.
 		struct Move
 		{
-			/// The node the character is on.
-			NodeId node = 0;
 			InstanceId target;
 
 			MoveOrigin origin = MoveOrigin::Group;
-			MoveUrgency urgency = MoveUrgency::WhenFree;
+			MoveKind kind = MoveKind::WhenFree;
+
+			/// Number of the current attempt, 0 before the first one.
+			uint64 number = 0;
 
 			/// How often it failed in a row.
 			uint32 failures = 0;
@@ -497,8 +491,15 @@ namespace mmo
 		/// The character is about to get another place or none.
 		void BeginPlacement(uint64 characterGuid);
 
-		/// Sends whoever can go to the shard of its group.
+		/// Sends whoever can go to the shard of its group. Looks at every member of every group.
 		void GatherGroups();
+
+		/// Sends the members of one group who can go to its shard.
+		/// @returns Whether any member is in the world.
+		bool GatherGroup(const Group& group);
+
+		/// Holds free places for those who wait in the login queues.
+		void ServeLogins();
 
 		/// Finds the shard a member should be sent to, or nil if it should stay.
 		[[nodiscard]] InstanceId FindMoveTarget(const Group& group, uint64 characterGuid) const;
@@ -548,12 +549,15 @@ namespace mmo
 		/// Merges half-empty shards.
 		void UpdateMerging();
 
+		/// Finds the move of a character if this is its current attempt, or nullptr.
+		[[nodiscard]] Move* FindMove(uint64 characterGuid, uint64 number);
+
 		void CancelMove(uint64 characterGuid);
 
 		/// Cancels the move of a character to its group, but not an ordered one.
 		void CancelGroupMove(uint64 characterGuid);
 
-		/// Asks the node of a character to send it to its group.
+		/// Sends a character on its way, or tries again, as soon as the shard is open.
 		void RequestMove(uint64 characterGuid, Move& move);
 
 		/// Gives free places to group members on their way first, then to those who wait longest.
@@ -562,6 +566,8 @@ namespace mmo
 	private:
 		ShardLimits m_limits;
 		IShardNodeLink& m_link;
+		ICharacterMover& m_mover;
+		uint64 m_lastMove = 0;
 		RelationLookup m_relation;
 		std::function<GameTime()> m_now;
 		ShardDirectory m_directory;
@@ -584,7 +590,7 @@ namespace mmo
 		/// Characters that are in the world and not between two places.
 		std::set<uint64> m_arrived;
 
-		/// When characters lost their connection.
+		/// When characters lost their connection. Kept until they are in the world again, however many attempts that takes.
 		std::map<uint64, GameTime> m_lostConnections;
 
 		std::map<InstanceId, Closing> m_closings;

@@ -9,8 +9,7 @@
 #include "services/friends/friend_service.h"
 #include "services/groups/group_service.h"
 #include "services/guilds/guild_service.h"
-#include "services/placement/group_placement.h"
-#include "services/placement/social_relations.h"
+#include "services/placement/placement_service.h"
 #include "player.h"
 #include "world_manager.h"
 #include "cluster_report.h"
@@ -26,6 +25,7 @@
 #include "modules/observer_module.h"
 #include "modules/guild_module.h"
 #include "modules/pet_module.h"
+#include "modules/placement_module.h"
 #include "modules/realm_module.h"
 #include "modules/tutorial_module.h"
 #include "modules/channel_module.h"
@@ -321,8 +321,18 @@ namespace mmo
 
 		FriendService friendService{ messageBus, asyncFriendDb };
 
-		// Has to exist before the guilds are loaded, which it hears about.
-		SocialRelations socialRelations{ messageBus };
+		// Places every character in a shard of its map, on one of the world nodes. Has to exist before the guilds and
+		// groups are loaded, which it hears about.
+		WorldShardLink shardLink{ worldManager };
+		PlacementService placementService{ messageBus, config.shards, shardLink,
+			[&project](const MapId mapId)
+			{
+				const proto::MapEntry* const map = project.maps.getById(mapId);
+				return map && map->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL;
+			},
+			[&timerQueue]() { return timerQueue.GetNow(); } };
+		ShardService& shardService = placementService.GetShards();
+
 		GuildService guildService{ messageBus, asyncGuildDb };
 		guildService.Load();
 
@@ -339,6 +349,7 @@ namespace mmo
 		modules.Add(std::move(petModuleOwner));
 		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
 		modules.Add(std::make_unique<ChannelModule>(messageBus, playerManager));
+		modules.Add(std::make_unique<PlacementModule>(messageBus, playerManager, worldManager, groupSessions, project));
 
 		std::vector<ChannelDefinition> channelDefinitions;
 		for (const auto& entry : project.chatChannels.getTemplates().entry())
@@ -369,29 +380,12 @@ namespace mmo
 			ioService.run_one();
 		}
 
-		// Places every character in a shard of its map, on one of the world nodes.
-		WorldShardLink shardLink{ worldManager, playerManager };
-		ShardService shardService{ config.shards, shardLink,
-			[&socialRelations](const uint64 characterGuid, const uint64 otherGuid) { return socialRelations.Get(characterGuid, otherGuid); },
-			[&timerQueue]() { return timerQueue.GetNow(); } };
-
-		// Placement has to exist before the groups are loaded, which it hears about.
-		GroupPlacement groupPlacement{ messageBus, shardService };
-		const scoped_connection instanceDestroyed{ playerManager.instanceDestroyed.connect([&groupPlacement](const InstanceId& instance) { groupPlacement.RemoveInstance(instance); }) };
 		GroupService groupService{ messageBus, asyncGroupDb };
 		groupService.Load();
 		while (!groupService.IsLoaded())
 		{
 			ioService.run_one();
 		}
-
-		const scoped_connection shardClosing{ shardService.closingNotice.connect([&playerManager](const uint64 characterGuid, const ClosingNotice& notice)
-			{
-				if (Player* player = playerManager.GetPlayerByCharacterGuid(characterGuid))
-				{
-					player->SendClosingNotice(notice);
-				}
-			}) };
 
 		const scoped_connection retiredNodes{ shardService.nodeEmpty.connect([&worldManager](const NodeId node)
 			{
@@ -424,12 +418,12 @@ namespace mmo
 
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
-		updateShards = [&updateShards, &shardService, &groupService, &timerQueue, &shutdownManager, &messageBus]()
+		updateShards = [&updateShards, &shardService, &placementService, &groupService, &timerQueue, &shutdownManager, &messageBus]()
 		{
 			messageBus.Update();
 			groupService.Update(timerQueue.GetNow());
 			shardService.SetMergingPaused(shutdownManager.IsPending());
-			shardService.Update();
+			placementService.Update();
 			timerQueue.AddEvent([&updateShards]() { updateShards(); }, timerQueue.GetNow() + constants::OneSecond);
 		};
 		updateShards();
@@ -501,7 +495,7 @@ namespace mmo
 		}
 
 		// Careful: Called by multiple threads!
-		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &modules, &config, &timeOfDayManager, &shardService, &messageBus, &groupSessions, &followLinks, &groupPlacement](std::shared_ptr<Player::Client> connection)
+		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &modules, &config, &timeOfDayManager, &messageBus, &groupSessions, &followLinks](std::shared_ptr<Player::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -527,7 +521,7 @@ namespace mmo
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
 
-			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, modules, timeOfDayManager, shardService, messageBus, groupSessions, followLinks, groupPlacement);
+			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, modules, timeOfDayManager, messageBus, groupSessions, followLinks);
 			ILOG("Incoming player connection from " << address);
 			playerManager.AddPlayer(std::move(player));
 

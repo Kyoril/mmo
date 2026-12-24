@@ -6,6 +6,7 @@
 #include "services/groups/group_messages.h"
 #include "shard_service.h"
 
+#include <functional>
 #include <map>
 #include <unordered_map>
 #include <vector>
@@ -17,11 +18,24 @@ namespace mmo
 	class GroupPlacement final : public NonCopyable
 	{
 	public:
+		struct KnownGroup
+		{
+			uint64 leader = 0;
+			std::vector<uint64> members;
+
+			/// The dungeons the group has open.
+			std::map<MapId, InstanceId> bindings;
+		};
+
+	public:
 		explicit GroupPlacement(MessageBus& bus, ShardService& shards);
 
 	public:
 		/// A character arrived on a map. Its group gathers, also if nobody of it was in the world before.
 		void OnArrived(uint64 character);
+
+		/// Gets the group of a character, or nullptr if it is in none.
+		[[nodiscard]] const KnownGroup* FindGroupOf(uint64 character) const;
 
 		/// Gets the group of a character, 0 if it is in none.
 		[[nodiscard]] uint64 GetGroup(uint64 character) const;
@@ -36,22 +50,14 @@ namespace mmo
 		/// Gets all dungeons the group of a character has open.
 		[[nodiscard]] std::map<MapId, InstanceId> GetBindings(uint64 character) const;
 
-		/// Forgets a dungeon that does not exist any more.
-		void RemoveInstance(const InstanceId& instance);
+		/// Gets the members of every group that has a dungeon open.
+		[[nodiscard]] std::vector<uint64> GetBound(const InstanceId& instance) const;
 
-	private:
-		struct KnownGroup
-		{
-			uint64 leader = 0;
-			std::vector<uint64> members;
-			std::map<MapId, InstanceId> bindings;
-		};
+		/// Forgets the dungeons that are closed.
+		void RemoveBindings(const std::function<bool(const InstanceId& instance)>& isClosed);
 
 	private:
 		void OnGroupChanged(const GroupChanged& event);
-
-		/// Gets the group of a character, or nullptr if it is in none.
-		[[nodiscard]] const KnownGroup* FindGroupOf(uint64 character) const;
 
 	private:
 		ShardService& m_shards;

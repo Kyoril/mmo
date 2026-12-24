@@ -194,6 +194,12 @@ namespace mmo
 				}
 			}
 
+			ParticleGeometry::SetComputeEnabled(shot.value("compute", true));
+			if (shot.contains("seed"))
+			{
+				SeedParticleRandomness(shot.value("seed", 0u));
+			}
+
 			// Effects
 			std::vector<CapturedEffect> effects;
 			for (const json& effectConfig : shot.value("effects", json::array()))
@@ -221,6 +227,10 @@ namespace mmo
 				effect.system = scene.CreateParticleEmitter(name);
 				effect.system->SetAutoUpdate(false);
 				effect.system->SetSystemParameters(parameters);
+				ParticleDetail detail;
+				detail.density = shot.value("density", 1.0f);
+				detail.trailDetail = shot.value("trail_detail", 1.0f);
+				effect.system->SetDetail(detail);
 				effect.velocity = ReadVector(effectConfig, "velocity", Vector3::Zero);
 
 				const String bone = effectConfig.value("bone", String());

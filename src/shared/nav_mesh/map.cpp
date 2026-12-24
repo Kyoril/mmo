@@ -113,18 +113,22 @@ namespace mmo::nav
 
 		// Size the tile table for the whole map up front: rehashing it as pages arrive moves
 		// every tile loaded so far, a multi-millisecond stall once a large map is half loaded.
-		m_tiles.reserve(pageCount * terrain::constants::TilesPerPage * terrain::constants::TilesPerPage);
+		const size_t tileCount = pageCount * terrain::constants::TilesPerPage * terrain::constants::TilesPerPage;
+		m_tiles.reserve(tileCount);
 
 		dtNavMeshParams params;
 
 		constexpr float mapOrigin = -32.f * terrain::constants::PageSize;
-		constexpr int maxTiles = terrain::constants::MaxPages * terrain::constants::TilesPerPage * terrain::constants::MaxPages * terrain::constants::TilesPerPage;
 
 		params.orig[0] = mapOrigin;
 		params.orig[1] = 0.f;
 		params.orig[2] = mapOrigin;
 		params.tileHeight = params.tileWidth = terrain::constants::TileSize;
-		params.maxTiles = maxTiles;
+
+		// Detour keeps about 100 bytes for every possible tile. Only the pages the map really has get
+		// room (ReadPage rejects a page with more tiles than fit into one), at least one tile's worth
+		// because Detour can not manage an empty table.
+		params.maxTiles = static_cast<int>(std::max<size_t>(1, tileCount));
 		params.maxPolys = 1 << DT_POLY_BITS;
 
 		if (const dtStatus result = m_navMesh.init(&params); dtStatusFailed(result))

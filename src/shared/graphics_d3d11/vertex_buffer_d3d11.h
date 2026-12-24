@@ -14,7 +14,15 @@ namespace mmo
 	public:
 		VertexBufferD3D11(GraphicsDeviceD3D11& device, uint32 vertexCount, uint32 vertexSize, BufferUsage usage, const void* initialData = nullptr);
 
+		/// @brief Creates a buffer that compute shaders write through a raw view. It cannot be mapped.
+		VertexBufferD3D11(GraphicsDeviceD3D11& device, uint32 vertexCount, uint32 vertexSize);
+
 	public:
+		/// @brief Whether the device accepted the buffer.
+		[[nodiscard]] bool IsValid() const { return m_buffer != nullptr; }
+
+		void BindWritable(uint32 slot) override;
+
 		//~Begin CGxBufferBase
 		void* Map(LockOptions lock) override;
 		void Unmap() override;
@@ -29,5 +37,6 @@ namespace mmo
 		GraphicsDeviceD3D11& m_device;
 		ComPtr<ID3D11Buffer> m_buffer;
 		ComPtr<ID3D11Buffer> m_tempStagingBuffer;
+		ComPtr<ID3D11UnorderedAccessView> m_writeView;
 	};
 }

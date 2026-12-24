@@ -19,7 +19,9 @@ namespace mmo
 	///          "ground": { "material", "size" },
 	///          "camera": { "eye", "target", "fov" (degrees) },
 	///          "sun": { "direction", "color", "intensity" }, "ambient" [r, g, b], "exposure",
-	///          "bloom": { "threshold", "intensity" }.
+	///          "bloom": { "threshold", "intensity" }, "seed" (equal seeds show the same particles, to compare pictures),
+	///          "density" and "trail_detail" (share of the authored particles and trail points, default 1),
+	///          "compute" (false = the processor builds the vertices).
 	/// @param jsonPath Path of the job description on disk.
 	/// @return false if the job could not be read, an asset could not be loaded or a picture not be written.
 	bool CaptureParticlesJob(const String& jsonPath);

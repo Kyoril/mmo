@@ -55,6 +55,8 @@ namespace mmo
 
 		VertexBufferPtr CreateVertexBuffer(size_t vertexCount, size_t vertexSize, BufferUsage usage, const void* initialData = nullptr) override;
 
+		VertexBufferPtr CreateWritableVertexBuffer(size_t vertexCount, size_t vertexSize) override;
+
 		IndexBufferPtr CreateIndexBuffer(size_t indexCount, IndexBufferSize indexSize, BufferUsage usage, const void* initialData = nullptr) override;
 
 		ConstantBufferPtr CreateConstantBuffer(size_t size, const void* initialData) override;
@@ -77,7 +79,7 @@ namespace mmo
 
 		void Draw(uint32 vertexCount, uint32 start = 0) override;
 
-		void DrawIndexed(uint32 startIndex = 0, uint32 endIndex = 0) override;
+		void DrawIndexed(uint32 startIndex = 0, uint32 endIndex = 0, int32 baseVertex = 0) override;
 
 		void DrawIndexedInstanced(uint32 indexCount, uint32 instanceCount, uint32 startIndex = 0, int32 baseVertex = 0, uint32 startInstance = 0) override;
 

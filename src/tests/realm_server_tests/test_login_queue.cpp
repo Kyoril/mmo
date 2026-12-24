@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/login_queue.h"
+#include "realm_server/services/placement/login_queue.h"
 
 using namespace mmo;
 
