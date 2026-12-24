@@ -213,13 +213,15 @@
       "name": "Briarwatch Camp",
       "kind": "hub",
       "center": [
-        -60.8,
-        540.0
+        -66.0,
+        542.0
       ],
-      "radius": 39.5,
+      "radius": 52.0,
       "areaId": 9,
       "status": "canon",
-      "source": "user"
+      "source": "user",
+      "description": "The camp grown into a village: two finished houses, the gate house, the frame of the next house, a store, a well, a paddock with a stable, the sawyer's yard and the class trainers' practice yard around a common table.",
+      "notes": "Built 2026-12-24, see docs/superpowers/plans/2026-12-24-kingsroad-briarwatch.md."
     },
     {
       "id": "briarwatch_west_gate",
@@ -236,33 +238,88 @@
     },
     {
       "id": "kingsroad",
-      "name": "Kingsroad",
-      "kind": "camp",
+      "name": "Kingsroad - Old Watchtower",
+      "kind": "ruin",
       "center": [
-        -278.2,
-        412.8
+        -283.0,
+        405.0
       ],
-      "radius": 45.0,
+      "radius": 52.0,
       "areaId": 8,
       "levelMin": 6,
       "levelMax": 7,
       "status": "placeholder",
-      "ask": "Name this place, check its kind (hub/camp/ruin/lair/landmark/resource), level band and radius, then confirm.",
-      "source": "agent-bootstrap"
+      "ask": "Confirm the name and the level band.",
+      "source": "agent",
+      "description": "A broken watchtower with a stair to its lookout, once the harvest beacon of the road. Lorcan Vetch's marauders camp at its foot; three signal lanterns stand around it. Quest 138 lights the beacon again.",
+      "notes": "Built 2026-12-24, see docs/superpowers/plans/2026-12-24-kingsroad-briarwatch.md."
+    },
+    {
+      "id": "plundered_wagon",
+      "name": "Plundered Wagon",
+      "kind": "landmark",
+      "center": [
+        -133.0,
+        471.0
+      ],
+      "radius": 12.0,
+      "levelMin": 5,
+      "levelMax": 7,
+      "description": "The seed wagon that never reached the waypost: cut harness, scattered cargo, three clues of quest 135.",
+      "status": "placeholder",
+      "ask": "Confirm the name.",
+      "source": "agent",
+      "notes": "Built 2026-12-24, see docs/superpowers/plans/2026-12-24-kingsroad-briarwatch.md."
+    },
+    {
+      "id": "gale_eyrie",
+      "name": "Gale Eyrie",
+      "kind": "lair",
+      "center": [
+        45.0,
+        730.0
+      ],
+      "radius": 100.0,
+      "levelMin": 10,
+      "levelMax": 12,
+      "description": "High plateau south-east of Briarwatch without a way up on foot. A thermal at its south foot (8, 618) carries gliders to the rim. Isbel Rowan's camp in the north, the nest of Murrow, Queen of the Gale (rare world boss for five players), in the south. Nothing below level 10 leads here.",
+      "status": "placeholder",
+      "ask": "Confirm the name.",
+      "source": "agent",
+      "notes": "Built 2026-12-24, see docs/superpowers/plans/2026-12-24-kingsroad-briarwatch.md."
+    },
+    {
+      "id": "falconers_ledge",
+      "name": "Falconer's Ledge",
+      "kind": "landmark",
+      "center": [
+        -125.0,
+        204.0
+      ],
+      "radius": 14.0,
+      "levelMin": 10,
+      "levelMax": 12,
+      "description": "Glider-only ledge in the cliffs north of the road with an abandoned falconer's camp and a locked-away coffer. Thermal at its north foot (-130, 227).",
+      "status": "placeholder",
+      "ask": "Confirm the name.",
+      "source": "agent",
+      "notes": "Built 2026-12-24, see docs/superpowers/plans/2026-12-24-kingsroad-briarwatch.md."
     },
     {
       "id": "kingsroad_waypost",
       "name": "Kingsroad Waypost",
       "kind": "hub",
       "center": [
-        -262.0,
-        405.0
+        -202.0,
+        455.0
       ],
-      "radius": 20.0,
+      "radius": 22.0,
       "areaId": 10,
       "status": "placeholder",
-      "ask": "Name this place, check its kind (hub/camp/ruin/lair/landmark/resource), level band and radius, then confirm.",
-      "source": "agent-bootstrap"
+      "ask": "Confirm the new place of the waypost.",
+      "source": "agent",
+      "description": "Captain Vane's post on the King's Road: a house with an open stable, a wagon and a notice board. He used to stand among the marauders at (-262, 405).",
+      "notes": "Built 2026-12-24, see docs/superpowers/plans/2026-12-24-kingsroad-briarwatch.md."
     },
     {
       "id": "mirewater",

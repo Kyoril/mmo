@@ -7,6 +7,7 @@
 #include "game_server/chat_text_tokens.h"
 #include "game_server/objects/game_creature_s.h"
 #include "game_server/objects/game_world_object_s.h"
+#include "game_server/world/summon_targeting.h"
 #include "game_server/world/universe.h"
 #include "log/default_log_levels.h"
 #include "proto_data/project.h"
@@ -1578,7 +1579,7 @@ namespace mmo
 		}
 		case trigger_action_target::RandomPlayer:
 		{
-			auto players = GetPlayersInWorld(GetWorldInstance(context));
+			auto players = GetPlayersForRandomTarget(context);
 			if (players.empty()) return nullptr;
 			std::uniform_int_distribution<size_t> dist(0, players.size() - 1);
 			return players[dist(randomGenerator)];
@@ -1613,7 +1614,7 @@ namespace mmo
 		}
 		case trigger_action_target::RandomPlayerNotVictim:
 		{
-			auto players = GetPlayersInWorld(GetWorldInstance(context));
+			auto players = GetPlayersForRandomTarget(context);
 			const GameUnitS* victim = (context.owner && context.owner->IsUnit()) ? context.owner->AsUnit().GetVictim() : nullptr;
 			if (players.size() > 1)
 			{
@@ -1654,6 +1655,23 @@ namespace mmo
 				}
 				return true;
 			});
+
+		return players;
+	}
+
+	std::vector<GameUnitS*> TriggerHandler::GetPlayersForRandomTarget(TriggerContext& context) const
+	{
+		WorldInstance* world = GetWorldInstance(context);
+		std::vector<GameUnitS*> players = GetPlayersInWorld(world);
+
+		const auto* creature = dynamic_cast<const GameCreatureS*>(context.owner);
+		if (world && world->IsPersistent() && creature && creature->IsInCombat())
+		{
+			std::erase_if(players, [creature](const GameUnitS* player)
+				{
+					return !creature->IsCombatParticipant(player->GetGuid());
+				});
+		}
 
 		return players;
 	}
@@ -1812,7 +1830,7 @@ namespace mmo
 					}
 				}
 
-				if (aggroTarget && aggroTarget->IsAlive())
+				if (aggroTarget && CanSummonEngage(*world, position, *aggroTarget))
 				{
 					// Generating threat causes the AI to enter combat with the target.
 					summon->threatened(*aggroTarget, 1.0f);

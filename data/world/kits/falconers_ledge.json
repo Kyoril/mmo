@@ -1,0 +1,224 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynPlains/Places/FalconersLedge.hwmo",
+  "name": "Falconers Ledge",
+  "props": [
+   {
+    "mesh": "Models/FalwynPlains/Props/Camp/SM_hc_Camptent_A.hmsh",
+    "name": "SM_hc_Camptent_A 001",
+    "position": [
+     -0.6,
+     -3.46,
+     0.6
+    ],
+    "rotation": [
+     0.81915,
+     0.0,
+     0.57358,
+     0.0
+    ],
+    "scale": [
+     0.85,
+     0.85,
+     0.85
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_Seat.hmsh",
+    "name": "Felled_Log_Seat 002",
+    "position": [
+     4.4,
+     -3.305,
+     2.4
+    ],
+    "rotation": [
+     0.86603,
+     0.0,
+     0.5,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 003",
+    "position": [
+     0.7,
+     -3.8,
+     0.5
+    ],
+    "rotation": [
+     0.99994,
+     0.0,
+     0.0,
+     -0.01064
+    ],
+    "scale": [
+     0.42,
+     1.175,
+     0.42
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Flag_Banner_01.hmsh",
+    "name": "Flag_Banner_01 004",
+    "position": [
+     0.75,
+     0.3,
+     0.5
+    ],
+    "rotation": [
+     0.08716,
+     0.0,
+     0.99619,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 005",
+    "position": [
+     -5.1,
+     -3.8,
+     -0.3
+    ],
+    "rotation": [
+     0.99992,
+     0.0,
+     0.0,
+     -0.01282
+    ],
+    "scale": [
+     0.42,
+     0.975,
+     0.42
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Flag_Banner_01.hmsh",
+    "name": "Flag_Banner_01 006",
+    "position": [
+     -5.05,
+     -0.5,
+     -0.3
+    ],
+    "rotation": [
+     0.08716,
+     0.0,
+     0.99619,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 007",
+    "position": [
+     -0.3,
+     -3.701,
+     -3.6
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.425,
+     0.3
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 008",
+    "position": [
+     1.5,
+     -3.701,
+     -3.6
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.425,
+     0.3
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 009",
+    "position": [
+     -0.6,
+     -2.001,
+     -3.6
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     0.0,
+     -0.70711
+    ],
+    "scale": [
+     0.25,
+     0.6,
+     0.25
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Basket_01.hmsh",
+    "name": "Basket_01 010",
+    "position": [
+     2.3,
+     -3.5,
+     -2.7
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.8,
+     0.8,
+     0.8
+    ]
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynPlains/Places/FalconersLedge.hwmo",
+   "uniqueId": "8120455190362006",
+   "name": "Falconers Ledge",
+   "category": "Places",
+   "position": [
+    -126.0,
+    46.0,
+    203.0
+   ],
+   "yaw": 0
+  }
+ ]
+}
