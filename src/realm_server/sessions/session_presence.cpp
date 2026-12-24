@@ -2,8 +2,6 @@
 
 #include "session_presence.h"
 
-#include "services/directory/directory_messages.h"
-
 namespace mmo
 {
 	SessionPresence::SessionPresence(MessageBus& bus, const WorkerId worker)
@@ -12,11 +10,11 @@ namespace mmo
 	{
 	}
 
-	void SessionPresence::SetCharacter(const uint64 session, const uint64 character, const String& name)
+	void SessionPresence::SetCharacter(const uint64 session, const uint64 character, const CharacterProfile& profile)
 	{
 		if (const auto it = m_characters.find(session); it != m_characters.end())
 		{
-			if (it->second == character)
+			if (it->second.character == character)
 			{
 				return;
 			}
@@ -24,8 +22,28 @@ namespace mmo
 			ClearCharacter(session);
 		}
 
-		m_characters[session] = character;
-		m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), CharacterEntered{ character, session, name });
+		m_characters[session] = { character, profile.level };
+		m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), CharacterEntered{ character, session, profile });
+	}
+
+	void SessionPresence::ReachWorld(const uint64 session)
+	{
+		if (const auto it = m_characters.find(session); it != m_characters.end())
+		{
+			m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), CharacterReachedWorld{ it->second.character, session });
+		}
+	}
+
+	void SessionPresence::SetLevel(const uint64 session, const uint8 level)
+	{
+		const auto it = m_characters.find(session);
+		if (it == m_characters.end() || it->second.level == level)
+		{
+			return;
+		}
+
+		it->second.level = level;
+		m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), CharacterLeveled{ it->second.character, session, level });
 	}
 
 	void SessionPresence::ClearCharacter(const uint64 session)
@@ -36,7 +54,7 @@ namespace mmo
 			return;
 		}
 
-		m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), CharacterLeft{ it->second, session });
+		m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), CharacterLeft{ it->second.character, session });
 		m_characters.erase(it);
 	}
 }

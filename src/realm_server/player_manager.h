@@ -63,6 +63,15 @@ namespace mmo
 		/// Has to be called whenever a player got a character or lost it, so that it is found by it.
 		void OnCharacterChanged(Player& player);
 
+		/// Has to be called when the character of a player entered the world after logging in.
+		void OnReachedWorld(const Player& player);
+
+		/// Has to be called whenever the level of a player's character may have changed.
+		void OnLevelChanged(const Player& player);
+
+		/// Has to be called when a character is about to be deleted. The services forget it then.
+		void OnCharacterDeleting(uint64 characterGuid);
+
 		/// Determines whether the player capacity limit has been reached.
 		bool HasPlayerCapacityBeenReached();
 
@@ -150,6 +159,8 @@ namespace mmo
 		/// Where each player is in m_players.
 		std::unordered_map<const Player*, Players::iterator> m_positions;
 		SessionIndex<Player> m_index;
+
+		MessageBus& m_bus;
 
 		/// Tells the directory who is online here.
 		SessionPresence m_presence;

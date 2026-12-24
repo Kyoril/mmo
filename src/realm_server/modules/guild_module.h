@@ -4,30 +4,28 @@
 
 #include "realm_module.h"
 
+#include "messaging/message_bus.h"
+#include "services/guilds/guild_messages.h"
+#include "sessions/guild_sessions.h"
+
 #include <map>
 
 namespace mmo
 {
-	class AsyncDatabase;
-	class Guild;
-	class GuildMgr;
 	class PlayerManager;
 
-	/// Guilds: invites, removal, promotion and demotion, leaving and disbanding, the message of the
-	/// day, the roster, guild and officer chat, and the online/offline events members see.
+	/// The sessions' side of the guilds. The guild service owns the guilds and decides who may do what; this module
+	/// passes on what the clients want and shows them what the service says.
 	///
-	/// Guilds and their rosters are owned by GuildMgr; the only per-player state here is the pending
-	/// invite, keyed by the invited character's guid. Asynchronous callbacks look players up by guid
-	/// again rather than keeping a Player pointer, since the player may have logged out (or switched
-	/// characters) by the time they run.
+	/// Only the positions of guild mates come from the workers themselves, because they change all the time.
 	///
 	/// While the GUILD subsystem is off, guild requests and guild chat are answered with
-	/// guild_command_result::Disabled and no online/offline events are sent. Guild queries (names
-	/// above heads) keep working, and deleted characters still leave their guild.
+	/// guild_command_result::Disabled and no events are sent. Guild queries (names above heads) keep working, and
+	/// deleted characters still leave their guild.
 	class GuildModule final : public RealmModule
 	{
 	public:
-		explicit GuildModule(GuildMgr& guildMgr, PlayerManager& playerManager, AsyncDatabase& database);
+		explicit GuildModule(MessageBus& bus, PlayerManager& playerManager);
 
 	public:
 		[[nodiscard]] const char* GetName() const override { return "Guild"; }
@@ -36,70 +34,55 @@ namespace mmo
 
 		void RegisterPacketHandlers(Player& player, Player::PacketHandlerHandleContainer& handlers) override;
 
+		void OnCharacterLoading(Player& player, uint64 characterGuid, std::function<void()> loaded) override;
+
+		void OnLoadingAborted(Player& player, uint64 characterGuid) override;
+
 		void OnEnteredWorld(Player& player) override;
 
 		void OnLeftWorld(Player& player) override;
 
-		void OnCharacterDeleting(Player& player, uint64 characterGuid) override;
-
 		bool OnChatMessage(Player& player, ChatType type, const String& message) override;
 
 	private:
-		/// An invite waiting for the invited character to accept or decline it.
-		struct PendingInvite
-		{
-			uint64 guildId = 0;
-			uint64 inviterGuid = 0;
-		};
+		/// Reads a name from a packet and sends the request that @p makeRequest makes of it.
+		template<class F>
+		PacketParseResult OnNamed(const Player& player, game::IncomingPacket& packet, F makeRequest);
 
-	private:
-		PacketParseResult OnGuildInvite(Player& player, game::IncomingPacket& packet);
-
-		PacketParseResult OnGuildRemove(Player& player, game::IncomingPacket& packet);
-
-		/// Handles both promotion and demotion; @p command is guild_command::Promote or Demote.
-		PacketParseResult OnGuildRankChange(Player& player, game::IncomingPacket& packet, game::guild_command::Type command);
-
-		PacketParseResult OnGuildLeave(Player& player, game::IncomingPacket& packet);
-
-		PacketParseResult OnGuildDisband(Player& player, game::IncomingPacket& packet);
-
-		PacketParseResult OnGuildMotd(Player& player, game::IncomingPacket& packet);
-
-		PacketParseResult OnGuildAccept(Player& player, game::IncomingPacket& packet);
-
-		PacketParseResult OnGuildDecline(Player& player, game::IncomingPacket& packet);
-
-		PacketParseResult OnGuildRoster(Player& player, game::IncomingPacket& packet);
+		PacketParseResult OnMotd(const Player& player, game::IncomingPacket& packet);
+		PacketParseResult OnRoster(const Player& player);
 
 		/// Sends the player the last known positions of its online guild mates in its world instance.
-		PacketParseResult OnGuildMemberPositions(Player& player, game::IncomingPacket& packet);
+		PacketParseResult OnMemberPositions(Player& player);
 
-#if MMO_WITH_DEV_COMMANDS
-		PacketParseResult OnGuildCreate(Player& player, game::IncomingPacket& packet);
-#endif
+		/// Tells the player the name of a guild.
+		PacketParseResult OnQuery(Player& player, game::IncomingPacket& packet);
 
-		/// Returns the guild the player's character is in, or nullptr if it is in none (or its
-		/// guild is missing). If @p command is given, the player is told NotInGuild in that case.
-		Guild* GetPlayerGuild(Player& player, std::optional<game::guild_command::Type> command = std::nullopt) const;
+		void OnMembership(const GuildMembership& message);
+		void OnResult(const GuildResult& message);
+		void OnInvitation(const GuildInvitation& message);
+		void OnInvitationDeclined(const GuildInvitationDeclined& message);
+		void OnEvent(const GuildEventOccurred& message);
+		void OnText(const GuildText& message);
+		void OnRemoved(const RemovedFromGuild& message);
+		void OnRosterReceived(const GuildRoster& message);
+		[[nodiscard]] GuildPositions FindPositions(const FindGuildPositions& request) const;
 
-		/// Removes the character with the given guid from the remover's guild, after its name has
-		/// been resolved. The remover is looked up again, as they may have logged out meanwhile.
-		void RemoveMember(uint64 removerGuid, uint64 targetGuid, const String& targetName);
+		/// Gets the player of a character who may be told about guilds now, or nullptr.
+		[[nodiscard]] Player* FindPlayer(uint64 characterGuid) const;
 
-		/// Promotes or demotes the given member of the actor's guild, after its name has been
-		/// resolved. The actor is looked up again, as they may have logged out meanwhile.
-		void ChangeMemberRank(uint64 actorGuid, uint64 targetGuid, const String& targetName, game::guild_command::Type command);
+		template<class T>
+		void SendToService(T message)
+		{
+			m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Guilds), std::move(message));
+		}
 
 	private:
-		GuildMgr& m_guildMgr;
+		MessageBus& m_bus;
 		PlayerManager& m_playerManager;
-		AsyncDatabase& m_database;
+		GuildSessions m_sessions;
 
-		/// Pending invites by invited character guid.
-		std::map<uint64, PendingInvite> m_pendingInvites;
-
-		/// Time of the last answered member position request, by character guid.
+		/// Time of the last answered member position request, by session.
 		std::map<uint64, GameTime> m_lastPositionRequest;
 	};
 

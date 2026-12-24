@@ -37,7 +37,6 @@
 
 namespace mmo
 {
-	class GuildMgr;
 	class RealmModules;
 	class TimeOfDayManager;
 }
@@ -81,7 +80,6 @@ namespace mmo
 			std::string address,
 			const proto::Project &project,
 			IdGenerator<uint64> &groupIdGenerator,
-			GuildMgr &guildMgr,
 			RealmModules &modules,
 			TimeOfDayManager &timeOfDayManager,
 			ShardService &shardService,
@@ -108,6 +106,9 @@ namespace mmo
 
 		/// Returns true if character data has been loaded for this player.
 		[[nodiscard]] bool HasCharacterGuid() const { return m_characterData.has_value(); }
+
+		/// Whether the connection is over. Nothing can be sent then.
+		[[nodiscard]] bool IsDestroyed() const { return m_destroyed; }
 
 		/// Gets the character data for the active character.
 		[[nodiscard]] const CharacterData& GetCharacterData() const { return m_characterData.value(); }
@@ -353,6 +354,9 @@ namespace mmo
 
 		/// Sets or resets the character of this session. The only place that may do so: others find the session by it.
 		void SetCharacterData(std::optional<CharacterData> characterData);
+
+		/// Gives up a character that was loaded but does not enter the world (now).
+		void AbandonCharacter();
 
 		/// Finds a place on the map in the character data and joins the world node that has it.
 		/// @param login Whether the character enters the game, as opposed to changing maps.
@@ -619,6 +623,9 @@ namespace mmo
 		uint8 m_gmLevel = 0; // GM level of the player account (0: normal player, 1+: GM levels)
 		/// Whether this session has already been torn down. See Destroy().
 		bool m_destroyed = false;
+
+		/// The character the modules are loading for a login, 0 if there is none.
+		uint64 m_loadingCharacter = 0;
 		std::vector<std::string> m_accountFeatures; // Active account feature keys (entitlements) granted to the account
 		ActionButtons m_actionButtons;
 		bool m_pendingButtons = false;
@@ -708,9 +715,6 @@ namespace mmo
 
 		scoped_connection m_onGroupLoaded;
 
-		/// Only for guild queries (names above heads); everything else about guilds lives in GuildModule.
-		GuildMgr &m_guildMgr;
-
 		RealmModules &m_modules;
 
 		TimeOfDayManager &m_timeOfDayManager;
@@ -797,7 +801,6 @@ namespace mmo
 		void OnWhisperFailed(WhisperResult result, const String& targetName);
 
 		PacketParseResult OnNameQuery(game::IncomingPacket &packet);
-		PacketParseResult OnGuildQuery(game::IncomingPacket &packet);
 		PacketParseResult OnDbQuery(game::IncomingPacket &packet);
 		PacketParseResult OnSetActionBarButton(game::IncomingPacket &packet);
 		PacketParseResult OnMoveWorldPortAck(game::IncomingPacket &packet);

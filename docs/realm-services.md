@@ -6,10 +6,15 @@ that talk through messages, so that nothing has to be rewritten then.
 
 | Service | Owns | Folder |
 |---|---|---|
-| Directory | who is online, under which name, on which worker | `src/realm_server/services/directory` |
+| Directory | who is online and in the world, with name, level, race and class, and on which worker | `src/realm_server/services/directory` |
 | Channels | chat channels: members, rooms, distribution | `src/realm_server/services/channels` |
+| Friends | the friend lists of who is online, and who hears when somebody comes or goes | `src/realm_server/services/friends` |
+| Guilds | guilds: members, ranks, invitations, guild chat, events | `src/realm_server/services/guilds` |
 
-Groups, guilds, friends and shards still work the old way, with direct access to `Player`.
+Placement is not a service yet, but `SocialRelations` (`src/realm_server/services/placement`) already hears from the events above who is a
+friend or guild mate of whom, for the choice of a shard.
+
+Groups and shards still work the old way, with direct access to `Player`.
 
 ## Rules
 
@@ -17,6 +22,10 @@ Groups, guilds, friends and shards still work the old way, with direct access to
   other services. `tools/tests/test_realm_service_boundaries.py` checks this.
 - A service has its own database interface and its own tables.
 - Workers name other players by character id. What a service needs to know about players, it learns from the events of the Directory.
+- What several players of one worker are to see goes to the worker once, with the list of its characters that are meant (`recipients`). The
+  worker writes the packets.
+- What changes all the time stays on the workers. The positions of guild mates are asked from every worker that has members online
+  (`GuildSessions`, `GatherGuildPositions`). One that does not answer is left out after five seconds.
 
 ## What the message bus promises
 
@@ -44,6 +53,24 @@ These messages are not part of the auth or game protocol while the realm is one 
 
 While a login replaces an older one, a character can have two sessions for a moment. The Directory counts the one that entered last.
 `CharacterOffline` names the session that ended; a receiver has to compare it with the one it knows and ignore it if they differ.
+
+## Friends
+
+A friend list is loaded when a character logs in and forgotten when it logs out. The login waits for it, because friends count when the
+character gets its shard. A name that is added is looked up in the database, so friends can be added while they are offline. Changes show
+at once and are taken back if the database refuses them.
+
+## Guilds
+
+All guilds are in memory from the start; the realm does not start without them. A request names only the character that asks. The service
+knows its guild and rank and decides, so what a client or a worker believes does not matter.
+
+Changes count at once and are written behind, in the order they were made. If a write fails, the realm logs an error and the change is lost with the
+next restart. If that leaves a character in two guilds, the next start keeps it in the one it leads, else in the first one, and logs an
+error. Only founding a guild waits for the database.
+
+A login reads the guild of the character from the database, which may be a moment behind. The service sends the right one with every
+login (`GuildMembership`), and the worker corrects it.
 
 ## Rooms of a channel
 

@@ -4,26 +4,22 @@
 
 #include "realm_module.h"
 
+#include "messaging/message_bus.h"
+#include "services/friends/friend_messages.h"
+
 namespace mmo
 {
-	class AsyncDatabase;
-	class FriendMgr;
 	class PlayerManager;
 
-	/// The friend list: one-sided friendships (adding someone needs no acceptance), online/offline
-	/// notifications and level updates for everyone who befriended a character.
-	///
-	/// The friend lists themselves are cached by FriendMgr, keyed by character guid; this module
-	/// holds no per-player state. Asynchronous callbacks look players up by guid again rather than
-	/// keeping a Player pointer, since the player may have logged out by the time they run.
+	/// The sessions' side of the friend lists. The friend service owns the lists; this module passes on what the
+	/// clients want and shows them what the service says.
 	///
 	/// While the FRIENDS subsystem is off, every friend request is answered with
-	/// friend_command_result::Disabled and no lists or online notifications are sent; friend data
-	/// of deleted characters is still cleaned up.
+	/// friend_command_result::Disabled and no lists or online notifications are sent.
 	class FriendModule final : public RealmModule
 	{
 	public:
-		explicit FriendModule(FriendMgr& friendMgr, PlayerManager& playerManager, AsyncDatabase& database);
+		explicit FriendModule(MessageBus& bus, PlayerManager& playerManager);
 
 	public:
 		[[nodiscard]] const char* GetName() const override { return "Friends"; }
@@ -32,36 +28,33 @@ namespace mmo
 
 		void RegisterPacketHandlers(Player& player, Player::PacketHandlerHandleContainer& handlers) override;
 
-		void OnEnteredWorld(Player& player) override;
+		void OnCharacterLoading(Player& player, uint64 characterGuid, std::function<void()> loaded) override;
 
-		void OnLeftWorld(Player& player) override;
-
-		void OnLevelChanged(Player& player, uint32 previousLevel) override;
-
-		void OnCharacterDeleting(Player& player, uint64 characterGuid) override;
+		void OnLoadingAborted(Player& player, uint64 characterGuid) override;
 
 	private:
 		PacketParseResult OnFriendInvite(Player& player, game::IncomingPacket& packet);
 
 		PacketParseResult OnFriendRemove(Player& player, game::IncomingPacket& packet);
 
-		PacketParseResult OnFriendListRequest(Player& player, game::IncomingPacket& packet);
+		PacketParseResult OnFriendListRequest(Player& player);
 
-		/// Adds the character with the given guid to the player's friend list, after the checks
-		/// that need the target's guid (self, already friends, list full).
-		void AddFriend(Player& player, uint64 targetGuid, const String& targetName);
+		void OnFriendList(const FriendList& message);
+		void OnFriendResult(const FriendResult& message);
+		void OnFriendStatus(const FriendStatus& message);
 
-		/// Reloads a character's friend list from the database and sends it to the character's
-		/// client, if they are online and the module is available to them.
-		void ReloadFriendList(uint64 characterGuid);
+		/// Gets the player of a character who may be told about friends now, or nullptr.
+		[[nodiscard]] Player* FindPlayer(uint64 characterGuid) const;
 
-		/// Sends the character's cached friend list to the player's client.
-		void SendFriendList(Player& player);
+		template<class T>
+		void SendToService(T message)
+		{
+			m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Friends), std::move(message));
+		}
 
 	private:
-		FriendMgr& m_friendMgr;
+		MessageBus& m_bus;
 		PlayerManager& m_playerManager;
-		AsyncDatabase& m_database;
 	};
 
 	/// Sends a friend command result to the player's client.

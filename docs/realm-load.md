@@ -24,7 +24,8 @@ A run is valid if every client stayed in the world and the tool kept its own sch
 
 "Before" is commit 8707080eb. "Indexes" finds players by id, name and account through indexes. "Places" also keeps lists of who has a
 place in which shard and on which node. "Channels" also sends whispers and channels through messages
-([the realm's services](realm-services.md)), divides channels into rooms of 2,000 and sends all texts of a room to a client at once. Main thread is its share of one core: the realm does its work on one thread and is full at 100 %.
+([the realm's services](realm-services.md)), divides channels into rooms of 2,000 and sends all texts of a room to a client at once. The
+played clients have neither friends nor a guild, so the last row only shows that logins and everything else did not get more expensive. Main thread is its share of one core: the realm does its work on one thread and is full at 100 %.
 The delays are what 99 % of the whispers and saves stay below.
 
 | Players | Version | Valid | Main thread | Whisper | Save | Memory |
@@ -48,6 +49,7 @@ The delays are what 99 % of the whispers and saves stay below.
 | 10,000 | places, two runs | yes | 51.6 / 51.9 % | 300 / 313 ms | 391 / 448 ms | 433 MB |
 | 5,000 | channels | yes | 18.2 % | 80 ms | 79 ms | 236 MB |
 | 10,000 | channels, three runs | yes | 41.7 / 43.5 % (first run not kept) | 168 / 163 / 167 ms | 193 / 204 / 200 ms | 427 MB |
+| 10,000 | friends and guilds as services | yes | 43.3 % | 153 ms | 183 ms | 437 MB |
 
 The three equal runs with 5,000 players differ by more than half, so a difference of ten points between two single runs means nothing.
 Buffering the log brought nothing measurable on an SSD. More than 10,000 players were not tried.
