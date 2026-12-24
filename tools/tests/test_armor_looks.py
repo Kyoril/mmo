@@ -118,13 +118,22 @@ class ArmorLooksTest(unittest.TestCase):
                     with self.subTest(item=item.name):
                         self.assertLessEqual({"Boots_Peasant_02", "Boots_Battlemage_02", "Boots_Sentinel_02"}, legs)
 
+    def test_a_robe_leaves_no_hole_at_the_neck(self):
+        """Hiding the body for a robe takes the neckline with it, so the robe's own skin piece must come back."""
+        for display in self.displays.values():
+            for variant in display.variants:
+                if "Garb_Robe" in variant.shown_by_name:
+                    with self.subTest(display=display.id, model=variant.model):
+                        self.assertIn("Garb_Skin", variant.shown_by_name)
+                        self.assertIn("Naked_Body", variant.hidden_by_name)
+
     def test_client_and_server_share_the_displays(self):
         self.assertEqual((EDITOR_DATA / "item_displays.data").read_bytes(),
                          (CLIENT_ROOT / "ClientDB/item_displays.data").read_bytes())
 
     def test_belts_replace_the_belt_of_the_top(self):
         """A worn belt must not overlap the belt that belongs to a shirt or chest."""
-        belts_of_tops = {"Bandit_Belt", "Bandit_Sash", "Haven_Citizen_Belt"}
+        belts_of_tops = {"Bandit_Belt", "Bandit_Sash", "Haven_Citizen_Belt", "Garb_Cord"}
         for name in belts_of_tops:
             for model, parts in self.parts.items():
                 self.assertIn(name, parts, f"player model {model} lacks {name}")
