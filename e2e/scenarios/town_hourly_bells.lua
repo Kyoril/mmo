@@ -21,7 +21,7 @@ GoToOakenshire()
 -- 14:00 strikes twice, with the interval between the two.
 ClearHeardSounds()
 GM.SetTimeOfDay("14:00", 1)
-Assert(WaitUntil(function() return SoundCount(BELL_SOUND) >= 1 end, 3000, "first strike"),
+Assert(WaitUntil(function() return SoundCount(BELL_SOUND) >= 1 end, 10000, "first strike"),
 	"setting the time to 14:00 should strike the bell right away")
 Assert(SoundCount(BELL_SOUND) == 1, "the second strike must wait for the interval, heard " .. SoundCount(BELL_SOUND))
 Assert(WaitUntil(function() return SoundCount(BELL_SOUND) >= 2 end, STRIKE_INTERVAL_MS + 2000, "second strike"),

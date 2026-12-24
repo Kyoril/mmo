@@ -190,3 +190,24 @@ TEST_CASE_METHOD(TileCleanupFixture, "Adding an object twice files it once", "[w
 
 	CHECK(CountTilesHolding(*unit) == 1);
 }
+
+// Sending the time of day used to walk the grid with GetTile, which creates the tiles it is asked for:
+// a million per instance, empty dungeons included. That held up the world server for seconds.
+TEST_CASE_METHOD(TileCleanupFixture, "Sending the time of day creates no tiles", "[world][visibility]")
+{
+	auto unit = Spawn(Vector3(0.0f, 0.0f, 0.0f));
+
+	const auto countTiles = [this]()
+	{
+		size_t count = 0;
+		world->GetGrid().ForEachExistingTile([&count](VisibilityTile&) { ++count; });
+		return count;
+	};
+
+	const size_t before = countTiles();
+	REQUIRE(before > 0);
+
+	world->BroadcastGameTime();
+
+	CHECK(countTiles() == before);
+}
