@@ -1,3 +1,6 @@
+-- e2e-own-character: srb
+-- The walks start where a new character stands: east of there the ground rises above their targets.
+--
 -- Verifies the sitting rest buff end-to-end: the stand-state trigger casts it, and every
 -- documented break condition removes it. Also covers the eat/drink seated rule through the
 -- spell path.
