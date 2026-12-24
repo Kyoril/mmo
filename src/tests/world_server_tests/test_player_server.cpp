@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <random>
+#include <thread>
 
 using namespace mmo;
 
@@ -532,6 +533,19 @@ TEST_CASE("Stopping closes everything without a report", "[player_server]")
 
 	// Nothing of the server keeps the io service busy.
 	f.ioService.restart();
+	f.ioService.run_for(Milliseconds(2000));
+	CHECK(f.ioService.stopped());
+}
+
+TEST_CASE("Stopping ends the tick even if it is due already", "[player_server]")
+{
+	Fixture f(FastLimits());
+	asio::steady_timer stop(f.ioService, Milliseconds(1));
+	stop.async_wait([&f](const asio::error_code&) { f.server.Stop(); });
+
+	// Both timers run out while this handler works, so the tick can no longer be cancelled when the server stops.
+	asio::post(f.ioService, []() { std::this_thread::sleep_for(Milliseconds(50)); });
+
 	f.ioService.run_for(Milliseconds(2000));
 	CHECK(f.ioService.stopped());
 }

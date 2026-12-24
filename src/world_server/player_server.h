@@ -139,6 +139,9 @@ namespace mmo
 		std::unique_ptr<game::Server> m_server;
 		asio::steady_timer m_tickTimer;
 
+		/// Set by Stop(). A tick that is due already cannot be cancelled and must not schedule the next one, or the node never exits.
+		bool m_isStopped { false };
+
 		/// Every open connection.
 		std::set<std::shared_ptr<Session>> m_sessions;
 
