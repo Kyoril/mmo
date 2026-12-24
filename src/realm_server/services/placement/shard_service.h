@@ -491,8 +491,15 @@ namespace mmo
 		/// The character is about to get another place or none.
 		void BeginPlacement(uint64 characterGuid);
 
-		/// Sends whoever can go to the shard of its group.
+		/// Sends whoever can go to the shard of its group. Looks at every member of every group.
 		void GatherGroups();
+
+		/// Sends the members of one group who can go to its shard.
+		/// @returns Whether any member is in the world.
+		bool GatherGroup(const Group& group);
+
+		/// Holds free places for those who wait in the login queues.
+		void ServeLogins();
 
 		/// Finds the shard a member should be sent to, or nil if it should stay.
 		[[nodiscard]] InstanceId FindMoveTarget(const Group& group, uint64 characterGuid) const;

@@ -208,6 +208,10 @@ namespace mmo
 	void ShardService::ReconcileGroup(const uint64 groupId, const uint64 leader, const std::vector<uint64>& members)
 	{
 		Group& group = m_groups[groupId];
+		const bool hasLostMembers = std::any_of(group.members.begin(), group.members.end(), [&members](const uint64 member)
+		{
+			return std::find(members.begin(), members.end(), member) == members.end();
+		});
 		for (const uint64 member : group.members)
 		{
 			if (std::find(members.begin(), members.end(), member) == members.end())
@@ -218,7 +222,16 @@ namespace mmo
 
 		group.leader = leader;
 		group.members = members;
-		ServeQueue();
+		if (hasLostMembers)
+		{
+			ServeQueue();
+			return;
+		}
+
+		// No place became free, so nothing changes for the other groups. There may be thousands.
+		GatherGroup(group);
+		MaintainClosings();
+		ServeLogins();
 	}
 
 	void ShardService::ForgetGroup(const uint64 groupId)
@@ -1439,47 +1452,54 @@ namespace mmo
 
 	void ShardService::GatherGroups()
 	{
+		for (auto it = m_groups.begin(); it != m_groups.end();)
+		{
+			// Whoever comes back reports the group again.
+			it = GatherGroup(it->second) ? std::next(it) : m_groups.erase(it);
+		}
+	}
+
+	bool ShardService::GatherGroup(const Group& group)
+	{
 		// Runs with every change, so it must cost nothing as long as there is nowhere to go.
 		const bool hasTargets = m_directory.HasParallelShards();
 
-		for (auto it = m_groups.begin(); it != m_groups.end();)
+		bool isInWorld = false;
+		for (const uint64 member : group.members)
 		{
-			const Group& group = it->second;
-			bool isInWorld = false;
-			for (const uint64 member : group.members)
+			isInWorld = isInWorld || !m_directory.GetShardOf(member).is_nil();
+
+			FollowGroupInClosing(group, member);
+
+			const InstanceId target = hasTargets ? FindMoveTarget(group, member) : InstanceId{};
+			if (const auto move = m_moves.find(member); move != m_moves.end())
 			{
-				isInWorld = isInWorld || !m_directory.GetShardOf(member).is_nil();
-
-				FollowGroupInClosing(group, member);
-
-				const InstanceId target = hasTargets ? FindMoveTarget(group, member) : InstanceId{};
-				if (const auto move = m_moves.find(member); move != m_moves.end())
+				if (move->second.origin != MoveOrigin::Group || move->second.target == target)
 				{
-					if (move->second.origin != MoveOrigin::Group || move->second.target == target)
-					{
-						continue;
-					}
-					CancelMove(member);
+					continue;
 				}
-
-				if (!target.is_nil())
-				{
-					ILOG("Character " << log_hex_digit(member) << " is sent to its group in shard " << target);
-					m_directory.Reserve(member, target);
-					RequestMove(member, m_moves.insert_or_assign(member, Move{ target }).first->second);
-				}
+				CancelMove(member);
 			}
 
-			// Whoever comes back reports the group again.
-			it = isInWorld ? std::next(it) : m_groups.erase(it);
+			if (!target.is_nil())
+			{
+				ILOG("Character " << log_hex_digit(member) << " is sent to its group in shard " << target);
+				m_directory.Reserve(member, target);
+				RequestMove(member, m_moves.insert_or_assign(member, Move{ target }).first->second);
+			}
 		}
+		return isInWorld;
 	}
 
 	void ShardService::ServeQueue()
 	{
 		GatherGroups();
 		MaintainClosings();
+		ServeLogins();
+	}
 
+	void ShardService::ServeLogins()
+	{
 		std::vector<uint64> served;
 		for (const MapId mapId : m_queue.GetMaps())
 		{
