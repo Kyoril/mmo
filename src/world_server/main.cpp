@@ -1,5 +1,6 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
+#include "base/heap_memory.h"
 #include "base/typedefs.h"
 #include "base/service.h"
 #include "log/default_log_levels.h"
@@ -15,6 +16,9 @@
 /// Procedural entry point of the application.
 int main(int argc, char* argv[])
 {
+	// Maps are loaded and freed again all day: their memory has to go back to the system.
+	mmo::MapLargeBlocksSeparately();
+
 	// Whether the server application should be started as service
 	bool runAsService = false;
 

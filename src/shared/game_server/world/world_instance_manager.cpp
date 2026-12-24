@@ -4,9 +4,12 @@
 #include "regular_update.h"
 
 #include "base/clock.h"
+#include "base/heap_memory.h"
 #include "base/timer_queue.h"
 
 #include <algorithm>
+#include <iomanip>
+#include <sstream>
 
 #include "solid_visibility_grid.h"
 #include "tiled_unit_finder.h"
@@ -28,6 +31,12 @@ namespace mmo
 		, m_lastTick(GetAsyncTimeMs())
 		, m_triggerHandler(triggerHandler)
 	{
+		// Every way an instance can end fires this signal.
+		instanceDestroyed.connect([this](const InstanceId&)
+			{
+				m_heapRelease.OnMemoryFreed(GetAsyncTimeMs());
+			});
+
 		ScheduleNextUpdate();
 	}
 
@@ -210,8 +219,16 @@ namespace mmo
 		m_lastTick = timestamp;
 		
 		const RegularUpdate update{ timestamp, deltaSeconds };
+
+		const auto tickBegin = TickStatistics::Clock::now();
 		Update(update);
-		
+		if (const auto summary = m_tickStatistics.Add(tickBegin, TickStatistics::Clock::now()))
+		{
+			std::ostringstream figures;
+			figures << std::fixed << std::setprecision(1) << "average " << summary->averageMs << " ms, longest " << summary->longestMs << " ms";
+			ILOG("World ticks of the last minute: " << summary->ticks << ", " << figures.str() << ", " << summary->slowTicks << " over 30 ms");
+		}
+
 		ScheduleNextUpdate();
 	}
 
@@ -229,6 +246,11 @@ namespace mmo
 
 		// Check for empty dungeon instances that should be cleaned up
 		CheckEmptyDungeonInstances();
+
+		if (m_heapRelease.IsDue(update.GetTimestamp()))
+		{
+			ReleaseUnusedHeap();
+		}
 	}
 
 	void WorldInstanceManager::ScheduleNextUpdate()

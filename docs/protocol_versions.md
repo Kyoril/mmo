@@ -5,7 +5,7 @@ Two constants describe what a binary can say on the wire:
 | Constant | Defined in | Current |
 |---|---|---|
 | `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 17 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 57 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 58 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -126,6 +126,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 58 | 2026-12-24 | No change on the wire: `FieldMap` keeps its change marks in as many words as the object has fields. The bump is only there because `field_map.h` belongs to the fingerprinted files; the tests in `test_field_map.cpp` compare the bytes with ones built by hand |
 | 57 | 2026-12-23 | Game master commands for the pool: client->realm `GmShardDrain` (uint8-counted shard id), `GmNodeList` (empty), `GmNodeRetire` (uint8-counted node name, uint32 seconds) and `GmNodeRetireCancel` (uint8-counted node name), realm->client `GmNodeListResult` (see `game/shard_list.h`) |
 | 56 | 2026-12-22 | Merging shards: realm->client `WorldClosing` (uint8 world_closing_notice, uint32 seconds, uint8-counted name), client->realm `SwitchWorldNow` (empty) and `GmShardClose` (uint8-counted shard id, uint32 seconds) |
 | 55 | 2026-12-22 | Attribute stages: new player field block `AttributePointsAssigned` (assigned points, one byte per attribute id, capped at 255) after `AttributePointCost`, which shifts `TalentPoints` and every later player field by 3 |
