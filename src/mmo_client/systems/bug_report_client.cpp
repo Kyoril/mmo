@@ -39,7 +39,7 @@ namespace mmo
 			"gxResolution", "gxWindow", "gxMonitor", "gxVSync", "gxMaxFpsEnabled", "gxMaxFps", "gxTargetFpsEnabled", "gxTargetFps", "gxQuality", "gxApi", "gxRenderScale", "gxUpscaleFilter", "gxBloomQuality", "gxSsao", "gxSsaoQuality",
 			"gxAtmosphereQuality", "gxContactShadows", "gxContactShadowQuality", "gxDepthPrepass", "gxTerrainBatching",
 			"gxWorldModelBatching", "gxWorldModelMerging", "RenderShadows", "ShadowQuality", "ShadowTextureSize", "ViewDistance",
-			"TerrainFarRadius", "TerrainLodEnabled", "FoliageEnabled", "FoliageDensity", "SoundEnabled", "MasterVolume"
+			"TerrainFarRadius", "TerrainLodEnabled", "FoliageEnabled", "FoliageDensity", "gxFoliageLodDistance", "SoundEnabled", "MasterVolume"
 		};
 
 		std::string GetOsDescription()

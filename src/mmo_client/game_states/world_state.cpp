@@ -200,6 +200,7 @@ namespace mmo
 		static ConsoleVar *s_underwaterGodRaysVar = nullptr;
 
 		static ConsoleVar *s_viewDistanceVar = nullptr;
+		static ConsoleVar *s_foliageLodVar = nullptr;
 
 		static ConsoleVar *s_foliageEnabledVar = nullptr;
 		static ConsoleVar *s_foliageDensityVar = nullptr;
@@ -1727,6 +1728,7 @@ namespace mmo
 			if (InstancedFoliage* trees = m_worldInstance->GetInstancedFoliage())
 			{
 				float viewDistance = s_viewDistanceVar ? s_viewDistanceVar->GetFloatValue() : 0.0f;
+				trees->SetLodDistanceScale(s_foliageLodVar ? s_foliageLodVar->GetFloatValue() : 1.0f);
 				if (m_cutsceneViewpoints.empty())
 				{
 					trees->SetViewDistance(viewDistance);
@@ -2822,6 +2824,7 @@ namespace mmo
 		// culled. Lower values cut the overdraw from dense forests. Read each frame in OnIdle, so no
 		// change handler is required. A very large value = unlimited (render everything).
 		s_viewDistanceVar = ConsoleVarMgr::RegisterConsoleVar("ViewDistance", "Maximum render distance for environment objects like trees (world units). Lower values improve performance in dense forests.", "600");
+		s_foliageLodVar = ConsoleVarMgr::RegisterConsoleVar("gxFoliageLodDistance", "Factor on the distances from which on trees and bushes are drawn with simplified models. Larger keeps the detail longer, 0 = always full detail.", "1");
 
 		s_terrainLodEnabledVar = ConsoleVarMgr::RegisterConsoleVar("TerrainLodEnabled", "Enable or disable terrain level of detail", "1");
 		m_cvarChangedSignals += s_terrainLodEnabledVar->Changed.connect(this, &WorldState::OnTerrainLodEnabledChanged);
@@ -2948,6 +2951,8 @@ namespace mmo
 		ConsoleVarMgr::UnregisterConsoleVar("RenderShadows");
 		m_renderSettings.Unregister();
 		ConsoleVarMgr::UnregisterConsoleVar("ViewDistance");
+		ConsoleVarMgr::UnregisterConsoleVar("gxFoliageLodDistance");
+		s_foliageLodVar = nullptr;
 		ConsoleVarMgr::UnregisterConsoleVar("TerrainFarRadius");
 		ConsoleVarMgr::UnregisterConsoleVar("StreamingBudgetMs");
 		s_streamingBudgetVar = nullptr;

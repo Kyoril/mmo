@@ -13,6 +13,7 @@
 #include "math/matrix4.h"
 #include "math/vector4.h"
 
+#include <memory>
 #include <vector>
 
 namespace mmo
@@ -21,6 +22,7 @@ namespace mmo
 	class Camera;
 	class GraphicsDevice;
 	class RenderQueue;
+	class FoliageLodGroup;
 
 	/// @brief Per-instance transform data for a foliage instance.
 	/// @details Foliage uses the engine-wide instance layout unchanged; see MeshInstanceData for what
@@ -98,6 +100,15 @@ namespace mmo
 		/// @brief Adds a foliage instance to this chunk.
 		/// @param instanceData The instance transform data to add.
 		void AddInstance(const FoliageInstanceData& instanceData);
+
+		/// @brief Makes this chunk one detail level of its instances: it draws only those the group lists for it.
+		/// @param group Decides which instance is drawn with which level. Counts the instances in the order
+		///        they were added here. Null draws all of them.
+		/// @param level The level this chunk's mesh stands for.
+		void SetLodGroup(std::shared_ptr<const FoliageLodGroup> group, uint8 level);
+
+		/// @brief Gets the bounding spheres (centre and radius) of all instances, available after BuildBuffers.
+		[[nodiscard]] const std::vector<Vector4>& GetInstanceSpheres() const { return m_instanceSpheres; }
 
 		/// @brief Builds GPU buffers from the current instance data.
 		/// @param device The graphics device to create buffers with.
@@ -237,6 +248,12 @@ namespace mmo
 
 		/// @brief Indices of the instances that survived culling, reused between passes.
 		std::vector<uint32> m_visibleScratch;
+
+		/// @brief Decides which instances are drawn with this chunk's level of detail. Null = all of them.
+		std::shared_ptr<const FoliageLodGroup> m_lodGroup;
+
+		/// @brief The level of detail this chunk's mesh stands for.
+		uint8 m_lodLevel = 0;
 
 		/// @brief Global per-instance culling switch.
 		static bool s_perInstanceCulling;

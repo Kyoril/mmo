@@ -10,6 +10,7 @@
 #include "math/ray.h"
 #include "math/aabb.h"
 #include "log/default_log_levels.h"
+#include "assets/asset_registry.h"
 #include "base/profiler.h"
 
 #include <algorithm>
@@ -201,6 +202,7 @@ namespace mmo
 		m_dirtyCells.clear();
 		m_layers.clear();
 		m_meshCache.clear();
+		m_lodMeshes.clear();
 	}
 
 	InstancedFoliage::Cell& InstancedFoliage::GetOrCreateCell(const CellCoord& coord)
@@ -230,6 +232,7 @@ namespace mmo
 			}
 		}
 		cell.chunks.clear();
+		cell.lodGroups.clear();
 
 		for (auto& entry : cell.collisions)
 		{
@@ -311,42 +314,62 @@ namespace mmo
 				continue;
 			}
 
-			const uint16 submeshCount = static_cast<uint16>(mesh->GetSubMeshCount());
-			for (uint16 submeshIndex = 0; submeshIndex < submeshCount; ++submeshIndex)
+			// The same instances once per level of detail. Each frame the group decides which level draws
+			// which of them.
+			std::vector<std::pair<String, MeshPtr>> levels = GetLodMeshes(meshName);
+			levels.emplace(levels.begin(), meshName, mesh);
+			std::shared_ptr<FoliageLodGroup> lodGroup;
+
+			for (uint8 level = 0; level < levels.size(); ++level)
 			{
-				const FoliageLayerPtr layer = GetOrCreateLayer(meshName, mesh, submeshIndex);
-
-				auto chunk = std::make_shared<FoliageChunk>(layer, coord.x, coord.z, m_chunkSize);
-
-				for (const uint64 id : ids)
+				const auto& [levelMeshName, levelMesh] = levels[level];
+				for (uint16 submeshIndex = 0; submeshIndex < levelMesh->GetSubMeshCount(); ++submeshIndex)
 				{
-					const auto recordIt = m_instances.find(id);
-					if (recordIt == m_instances.end())
+					const FoliageLayerPtr layer = GetOrCreateLayer(levelMeshName, levelMesh, submeshIndex);
+
+					auto chunk = std::make_shared<FoliageChunk>(layer, coord.x, coord.z, m_chunkSize);
+
+					for (const uint64 id : ids)
 					{
-						continue;
+						const auto recordIt = m_instances.find(id);
+						if (recordIt == m_instances.end())
+						{
+							continue;
+						}
+
+						const InstancedFoliageInstance& instance = recordIt->second.instance;
+						FoliageInstanceData data;
+						data.worldMatrix = BuildTransform(instance.position, instance.rotation, instance.scale);
+						chunk->AddInstance(data);
 					}
 
-					const InstancedFoliageInstance& instance = recordIt->second.instance;
-					FoliageInstanceData data;
-					data.worldMatrix = BuildTransform(instance.position, instance.rotation, instance.scale);
-					chunk->AddInstance(data);
+					chunk->BuildBuffers(m_device);
+
+					if (levels.size() > 1)
+					{
+						if (!lodGroup)
+						{
+							lodGroup = std::make_shared<FoliageLodGroup>(chunk->GetInstanceSpheres(), static_cast<uint8>(levels.size()));
+							lodGroup->Update(m_lodViewpoints, m_lodDistanceScale);
+							cell.lodGroups.push_back(lodGroup);
+						}
+						chunk->SetLodGroup(lodGroup, level);
+					}
+
+					SceneNode* chunkNode = cell.node->CreateChildSceneNode();
+					chunkNode->AttachObject(*chunk);
+					chunk->SetScene(&m_scene);
+					// Respect both the global visibility flag and the cell's current distance-cull state,
+					// so rebuilding a cell that is currently culled does not pop it back into view.
+					chunk->SetVisible(m_visible && cell.visibleByDistance);
+
+					// Render chunks carry no collision geometry of their own - collision is provided by a
+					// dedicated InstancedMeshCollision proxy (built below). Exclude render chunks from
+					// scene queries entirely so movement/camera queries don't waste time on them.
+					chunk->SetQueryFlags(0);
+
+					cell.chunks.push_back(ChunkEntry{ chunk, chunkNode });
 				}
-
-				chunk->BuildBuffers(m_device);
-
-				SceneNode* chunkNode = cell.node->CreateChildSceneNode();
-				chunkNode->AttachObject(*chunk);
-				chunk->SetScene(&m_scene);
-				// Respect both the global visibility flag and the cell's current distance-cull state,
-				// so rebuilding a cell that is currently culled does not pop it back into view.
-				chunk->SetVisible(m_visible && cell.visibleByDistance);
-
-				// Render chunks carry no collision geometry of their own - collision is provided by a
-				// dedicated InstancedMeshCollision proxy (built below). Exclude render chunks from
-				// scene queries entirely so movement/camera queries don't waste time on them.
-				chunk->SetQueryFlags(0);
-
-				cell.chunks.push_back(ChunkEntry{ chunk, chunkNode });
 			}
 
 			// Build a single collision proxy per mesh covering every collidable instance of that mesh.
@@ -428,6 +451,33 @@ namespace mmo
 
 		m_meshCache.emplace(meshName, mesh);
 		return mesh;
+	}
+
+	String InstancedFoliage::GetLodMeshName(const String& meshName, const uint8 level)
+	{
+		const size_t extension = meshName.rfind('.');
+		String name = meshName;
+		name.insert(extension == String::npos ? name.size() : extension, "_LOD" + std::to_string(level));
+		return name;
+	}
+
+	const std::vector<std::pair<String, MeshPtr>>& InstancedFoliage::GetLodMeshes(const String& meshName)
+	{
+		const auto [it, isNew] = m_lodMeshes.try_emplace(meshName);
+		if (isNew)
+		{
+			for (uint8 level = 1; level < FoliageLodGroup::MaxLevels; ++level)
+			{
+				const String lodName = GetLodMeshName(meshName, level);
+				const MeshPtr lodMesh = AssetRegistry::HasFile(lodName) ? GetMesh(lodName) : nullptr;
+				if (!lodMesh || lodMesh->GetSubMeshCount() == 0)
+				{
+					break;
+				}
+				it->second.emplace_back(lodName, lodMesh);
+			}
+		}
+		return it->second;
 	}
 
 	Matrix4 InstancedFoliage::BuildTransform(const Vector3& position, const Quaternion& rotation, const Vector3& scale)
@@ -545,6 +595,8 @@ namespace mmo
 			return;
 		}
 
+		m_lodViewpoints = viewpoints;
+
 		const bool unlimited = (m_viewDistance <= 0.0f);
 
 		// Conservative cell radius (half-diagonal of a square cell) so a cell stays visible until it
@@ -566,6 +618,14 @@ namespace mmo
 					const float dz = centerZ - viewpoint.z;
 					return (dx * dx + dz * dz) <= maxDistSq;
 				});
+			}
+
+			if (visible)
+			{
+				for (const auto& lodGroup : cell.lodGroups)
+				{
+					lodGroup->Update(viewpoints, m_lodDistanceScale);
+				}
 			}
 
 			// Only touch the chunks when the cell's visibility actually changed.

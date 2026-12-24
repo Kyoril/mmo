@@ -191,6 +191,7 @@ namespace mmo
         m_fogShadowCameraNode = m_scene.GetRootSceneNode().CreateChildSceneNode("__FogShadowCameraNode_" + instanceTag + "__");
         m_fogShadowCamera = m_scene.CreateCamera("__FogShadowCamera_" + instanceTag + "__");
         m_fogShadowCameraNode->AttachObject(*m_fogShadowCamera);
+        m_fogShadowCamera->SetUsesCoarsestDetail(true);
 
         // Bilinear comparison with a white border: shadow edges fade to lit instead of darkening. The
         // lighting shader's tent filter is built from bilinear taps and relies on exactly 2x2 texel
@@ -1076,7 +1077,10 @@ namespace mmo
             m_device.BeginGpuScope("GPU: Fog shadow map");
             m_fogShadowMap->Activate();
             m_fogShadowMap->Clear(ClearFlags::Depth);
-            scene.RenderShadowCasters(*m_fogShadowCamera, m_shadowCasterCache, fogShadowTexelSize * 0.5f);
+
+            // Two texels instead of the cascades' one: the fog samples a blurred shaft of light, in which a caster of
+            // two metres or less does not show. It keeps the many parts of every figure out of this map.
+            scene.RenderShadowCasters(*m_fogShadowCamera, m_shadowCasterCache, fogShadowTexelSize);
             m_fogShadowMap->Update();
             m_device.EndGpuScope();
 
