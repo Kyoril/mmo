@@ -21,6 +21,7 @@
 
 #include "asio/io_service.hpp"
 
+#include <chrono>
 #include <optional>
 #include <functional>
 #include <memory>
@@ -110,8 +111,10 @@ namespace mmo
 		/// @param bindAddress Address to listen on.
 		/// @param publicAddress Address (ip or dns name) under which clients reach this node.
 		/// @param publicPort Port under which clients reach this node.
+		/// @param sendInterval How long packets to a client are collected, see PlayerServerLimits.
 		/// @returns false if the port cannot be used.
-		bool AcceptPlayers(uint16 port, const asio::ip::address& bindAddress, const String& publicAddress, uint16 publicPort);
+		bool AcceptPlayers(uint16 port, const asio::ip::address& bindAddress, const String& publicAddress, uint16 publicPort,
+			std::chrono::milliseconds sendInterval);
 
 		void UpdateHostedMapList(const std::set<uint64>& mapIds);
 		

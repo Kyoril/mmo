@@ -41,6 +41,7 @@ playerServer =
 	port = ${NODE_PLAYER_PORT:-8140}
 	publicAddress = "${NODE_PUBLIC_ADDRESS}"
 	publicPort = ${NODE_PUBLIC_PORT:-0}
+	sendIntervalMs = ${NODE_SEND_INTERVAL_MS:-10}
 )
 
 folders =
