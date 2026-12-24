@@ -147,7 +147,7 @@ public:
 
 ### Task 7: Measure, review, merge
 
-**Files:** create `src/tests/game_server_tests/test_world_memory_benchmark.cpp` (hidden, `[.world_memory_benchmark]`, same environment variables as `test_map_data_load_benchmark.cpp` plus `MMO_WORLD_BENCH_DATA` for the project data); update the spec's goals table with measured values, the memory notes.
+**Files:** create `src/tests/game_server_tests/test_world_memory_benchmark.cpp` (hidden, `[.world_memory_benchmark]`, same environment variables as `test_map_data_load_benchmark.cpp` plus `MMO_PROJECT_BENCH_DIR` for the project data); update the spec's goals table with measured values, the memory notes.
 
 - [ ] **Step 1:** The benchmark prints the private memory (`RssAnon`, `PrivateUsage` on Windows) after: project data, map 0, first, second and third Hollow Choir, closing the dungeons, closing map 0.
 - [ ] **Step 2:** Linux Release build in WSL of task 1's commit and of the branch; benchmark on both, then 200 bots on both, one after the other.

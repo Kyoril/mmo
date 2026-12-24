@@ -22,6 +22,17 @@ instance, and most of it is empty tables or data for places where nobody is.
 | First instance of a dungeon map | 129 MB | at most 12 MB | at most 12 MB |
 | Every further instance of it | 17 MB | at most 2 MB | at most 2 MB |
 
+Measured after stage 1 (2026-12-24, Linux release build, both builds at the same time on one machine):
+
+| | Before | After stage 1 |
+|---|---|---|
+| Map 0 with 200 bots, `anon` | 584 MB | 438 MB |
+| First instance of the Hollow Choir | 128 MB | 5.8 MB |
+| Every further instance of it | 17 MB | 0.8 MB |
+| All instances closed | 482 MB stay | 19 MB stay |
+| CPU use with 200 bots, 150 s | 12.4 to 9.0 % | 12.2 to 9.0 % |
+| Ticks after the login phase | 0.1 to 0.2 ms, longest 3.0 ms | 0.1 ms, longest 2.9 ms |
+
 - Memory of closed instances and maps goes back to the system.
 - The game plays as before: same doors, same swimming, same bytes on the wire, and the same paths. The
   one accepted difference is very long detours on large maps, see "Detours" in stage 2.
@@ -117,8 +128,13 @@ the client and the bots, and the wire format must not change:
 
 - At start the world server sets glibc's mmap threshold to a fixed 64 KB (`mallopt`) **(call)**. Without
   that, glibc raises it after the first large free, and large blocks then stay in the heap for good. A
-  nav page has about 100 KB or more, so in stage 2 every page is a mapping of its own, no matter which
-  thread read it, and goes back to the system when it is unloaded.
+  nav page has about 100 KB or more, so in stage 2 a page is usually a mapping of its own, no matter which
+  thread read it, and goes back to the system when it is unloaded. If the heap has a free piece that is
+  big enough, the page lands there; so stage 2 also has to ask for a trim after it unloaded pages.
+- The price of the threshold: a block of 64 KB or more costs system calls and fresh pages every time.
+  zlib took four of them for every compressed object update, which raised the CPU use of a node with 200
+  bots from about 12 to 15 percent. So the server keeps one zlib stream for all updates
+  (`game::UpdateCompressor`); the bytes on the wire stay the same.
 - After instances were destroyed, `WorldInstanceManager` calls `malloc_trim(0)` once, 10 seconds later,
   so that several closing instances cost one call. This has to cover both places that destroy instances:
   `DestroyInstance`, and `CheckEmptyDungeonInstances`, which erases them itself. Measured: 1 to 2 ms with
