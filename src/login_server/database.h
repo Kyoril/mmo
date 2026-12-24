@@ -181,9 +181,12 @@ namespace mmo
 	struct AccountAuthData
 	{
 		uint64 id = 0;
+		/// Key of the last login. Empty if the account never logged in or was banned since.
 		std::string sessionKey;
 		uint8 gmLevel = 0;
 		std::vector<AccountFeature> features;
+		/// Whether the account is banned right now.
+		BanState banned = BanState::None;
 	};
 
 	/// Single row returned by GetRealmList.

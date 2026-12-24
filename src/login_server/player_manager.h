@@ -5,6 +5,8 @@
 #include "base/typedefs.h"
 #include "base/non_copyable.h"
 #include "auth_protocol/auth_protocol.h"
+#include "login_attempt_limiter.h"
+#include "network/peer_address.h"
 #include <memory>
 #include <mutex>
 #include <list>
@@ -38,6 +40,17 @@ namespace mmo
 
 		/// Determines whether the player capacity limit has been reached.
 		bool HasPlayerCapacityBeenReached();
+
+		/// Determines whether one more connection from an address is accepted, or too many are open
+		/// already which did not log in.
+		bool CanAcceptFrom(const asio::ip::address& address);
+
+		/// Disconnects everybody who did not log in within the time given for it. Safe to call from
+		/// any thread.
+		void DropUnauthenticated(GameTime now);
+
+		/// Gets the failed logins per address.
+		LoginAttemptLimiter& GetLoginAttempts() { return m_loginAttempts; }
 
 		/// Adds a new player instance to the manager.
 		void AddPlayer(std::shared_ptr<Player> added);
@@ -85,5 +98,7 @@ namespace mmo
 		Players m_players;
 		size_t m_playerCapacity;
 		std::mutex m_playerMutex;
+		const UnauthenticatedLimits m_unauthenticatedLimits;
+		LoginAttemptLimiter m_loginAttempts;
 	};
 }

@@ -279,6 +279,13 @@ namespace mmo
 				return;
 			}
 
+			if (!playerManager.CanAcceptFrom(address))
+			{
+				WLOG("Too many connections without a login, refusing a client from " << address);
+				connection->close();
+				return;
+			}
+
 			// Client connections are anonymous and reachable from the internet, so they get a far
 			// tighter bound than the 16 MiB protocol ceiling. The largest packet a login client
 			// sends is the logon proof at ~52 bytes; 64 KiB leaves several orders of magnitude of
@@ -346,6 +353,16 @@ namespace mmo
 			playerCountSampleCountdown.SetEnd(GetAsyncTimeMs() + constants::OneMinute);
 		});
 		playerCountSampleCountdown.SetEnd(GetAsyncTimeMs() + constants::OneMinute);
+
+		// Closes connections that never log in.
+		Countdown unauthenticatedCountdown(timerQueue);
+		scoped_connection unauthenticatedConnection;
+		unauthenticatedConnection = unauthenticatedCountdown.ended.connect([&playerManager, &unauthenticatedCountdown]()
+		{
+			playerManager.DropUnauthenticated(GetAsyncTimeMs());
+			unauthenticatedCountdown.SetEnd(GetAsyncTimeMs() + constants::OneSecond * 10);
+		});
+		unauthenticatedCountdown.SetEnd(GetAsyncTimeMs() + constants::OneSecond * 10);
 
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 		// Graceful shutdown

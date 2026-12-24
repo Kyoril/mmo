@@ -3,6 +3,7 @@
 #include "realm.h"
 #include "base/crash_context.h"
 #include "database.h"
+#include "session_check.h"
 #include "strand_bound_database.h"
 
 #include "base/constants.h"
@@ -596,9 +597,13 @@ namespace mmo
 					Sha1_Add_BigNumbers(gen, { BigNumber(result->sessionKey) });
 					SHA1Hash checkHash = gen.finalize();
 
-					// Verify that both hashes match
-					if (checkHash != clientHash)
+					if (const SessionCheck check = CheckSession(*result, checkHash, clientHash); check != SessionCheck::Valid)
 					{
+						if (check != SessionCheck::WrongProof)
+						{
+							WLOG("Account " << accountName << (check == SessionCheck::Banned ? " is banned" : " has no session")
+								<< " and can not sign in on realm " << strongThis->m_realmName);
+						}
 						authResult = auth::auth_result::FailNoAccess;
 					}
 					else

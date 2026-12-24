@@ -41,6 +41,44 @@ namespace mmo
 		return m_players.size() >= m_playerCapacity;
 	}
 
+	bool PlayerManager::CanAcceptFrom(const asio::ip::address& address)
+	{
+		UnauthenticatedCounter counter(address);
+
+		std::scoped_lock playerLock{ m_playerMutex };
+		for (const auto& player : m_players)
+		{
+			if (!player->IsAuthenticated())
+			{
+				asio::error_code error;
+				counter.Add(asio::ip::make_address(player->GetAddress(), error));
+			}
+		}
+
+		return counter.Allows(m_unauthenticatedLimits);
+	}
+
+	void PlayerManager::DropUnauthenticated(const GameTime now)
+	{
+		// Collected under the lock and kicked outside it, see CollectSessionsForAccount.
+		std::vector<std::shared_ptr<Player>> late;
+		{
+			std::scoped_lock playerLock{ m_playerMutex };
+			for (const auto& player : m_players)
+			{
+				if (!player->IsAuthenticated() && now >= player->GetConnectedAt() + m_unauthenticatedLimits.timeout)
+				{
+					late.push_back(player);
+				}
+			}
+		}
+
+		for (const auto& player : late)
+		{
+			player->PostKick();
+		}
+	}
+
 	void PlayerManager::AddPlayer(
 		std::shared_ptr<Player> added)
 	{
