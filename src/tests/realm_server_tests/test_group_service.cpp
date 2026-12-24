@@ -352,11 +352,21 @@ TEST_CASE_METHOD(EmptyFixture, "The first invitation founds a group", "[groups]"
 	CHECK(TakeLog() == Lines{ "1: group 1 loot 3/0/2: Anna*@1 Emil@2", "2: group 1 loot 3/0/2: Anna*@1 Emil@2" });
 	CHECK(TakeWrites() == Lines{ "add 1 5" });
 	CHECK(published == Lines{ "1 led by 1: 1 5" });
-	CHECK(databaseKeys == std::set<uint64>{ database_key::Global });
 
 	// Clicked twice.
 	Send(AcceptGroupInvitation{ Emil }, ServiceId::Groups, OtherWorker);
 	CHECK(TakeLog().empty());
+}
+
+TEST_CASE_METHOD(EmptyFixture, "The writes of one group do not wait for those of another", "[groups]")
+{
+	LogInAll();
+	databaseKeys.clear();
+	Send(InviteToGroup{ Anna, "Bert" });
+	Send(AcceptGroupInvitation{ Bert }, ServiceId::Groups, OtherWorker);
+	CHECK(databaseKeys == std::set<uint64>{ 1 });
+	Send(InviteToGroup{ Carl, "Dora" });
+	CHECK(databaseKeys == std::set<uint64>{ 1, 2 });
 }
 
 TEST_CASE_METHOD(GroupFixture, "Who cannot be invited", "[groups]")

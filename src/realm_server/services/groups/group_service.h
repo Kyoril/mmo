@@ -134,8 +134,9 @@ namespace mmo
 			}
 		}
 
-		/// Writes a change of a group to the database. The changes of all groups are written in the order they were
-		/// made: who leaves one group and joins another must not be stored in both.
+		/// Writes a change of a group to the database. Changes of one group are written in the order they were made. Those
+		/// of different groups are not, so a write must not touch what another group stored, not even for the same
+		/// character. In one order for all, many new groups at once would hold up the saves of characters.
 		template<class... Parameters, class... Arguments>
 		void Store(uint64 groupId, void(IGroupDatabase::*method)(Parameters...), Arguments&&... arguments);
 

@@ -10,11 +10,14 @@ that talk through messages, so that nothing has to be rewritten then.
 | Channels | chat channels: members, rooms, distribution | `src/realm_server/services/channels` |
 | Friends | the friend lists of who is online, and who hears when somebody comes or goes | `src/realm_server/services/friends` |
 | Guilds | guilds: members, ranks, invitations, guild chat, events | `src/realm_server/services/guilds` |
+| Groups | groups: members, leader, loot rules, invitations | `src/realm_server/services/groups` |
 
-Placement is not a service yet, but `SocialRelations` (`src/realm_server/services/placement`) already hears from the events above who is a
-friend or guild mate of whom, for the choice of a shard.
+Placement is not a service yet, but two parts of it (`src/realm_server/services/placement`) already live on events: `SocialRelations`
+hears who is a friend or guild mate of whom, for the choice of a shard, and `GroupPlacement` which characters are to meet in one shard. It
+also holds the dungeons a group has open.
 
-Groups and shards still work the old way, with direct access to `Player`.
+Still direct, until placement is a service: sessions call `ShardService` and `GroupPlacement`, a member who enters a dungeon first looks up
+where its leader is (`Player::ResolveDungeonInstanceId`), and resetting dungeons looks at all players (`Player::OnResetInstances`).
 
 ## Rules
 
@@ -25,7 +28,8 @@ Groups and shards still work the old way, with direct access to `Player`.
 - What several players of one worker are to see goes to the worker once, with the list of its characters that are meant (`recipients`). The
   worker writes the packets.
 - What changes all the time stays on the workers. The positions of guild mates are asked from every worker that has members online
-  (`GuildSessions`, `GatherGuildPositions`). One that does not answer is left out after five seconds.
+  (`GuildSessions`, `GatherGuildPositions`). One that does not answer is left out after five seconds. Group chat, pings and the health of
+  members go from worker to worker (`GroupSessions`), without the service.
 
 ## What the message bus promises
 
@@ -71,6 +75,22 @@ error. Only founding a guild waits for the database.
 
 A login reads the guild of the character from the database, which may be a moment behind. The service sends the right one with every
 login (`GuildMembership`), and the worker corrects it.
+
+## Groups
+
+All groups are in memory from the start; the realm does not start without them. A login asks for the group of its character (`OpenGroup`)
+before it gets a shard, because a group belongs together. From then on the worker gets the whole group (`GroupRoster`) after every change,
+until the session ends. A member who is missing in the next roster was removed; the end of a group is a message of its own.
+
+- Only a character that is in the world can be invited, and it counts as online for its group. An invitation ends with the session that
+  shows it.
+- The first invitation founds the group. If nobody accepts one, the group ends again without a message.
+- If the leader is away for a minute and somebody else is there, the member with the lowest id who is online leads the group. While nobody
+  is there, the minute does not run.
+- Changes are written behind, in the order they were made within a group. In one order for all groups, many new groups at once would hold up
+  the saves of characters. If the database holds a character in two groups, the next start keeps it in the one it
+  leads, else in the first one, and removes it from the other. A group with fewer than two members left is deleted.
+- The world node of a character learns its group with the character, when a member joins or leaves, and again after every arrival.
 
 ## Rooms of a channel
 

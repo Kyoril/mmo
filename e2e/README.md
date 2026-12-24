@@ -184,8 +184,8 @@ for what a creature said within earshot (its say lines, e.g. from a trigger's Sa
 state below changes with the next login, so it shows what was stored), `TutorialStateCount()` /
 `IsTutorialStateKnown()` (states received since the connection was established), `IsTutorialEnabled()`,
 `IsTutorialLessonDone(id)`, `IsTutorialIntroQuestRewarded()`,
-`InviteToParty(name)`, `AcceptPartyInvitation()` (only once `HasPendingPartyInvitation()` is
-true: the realm disconnects a client that accepts with no invitation pending), `LeaveParty()`,
+`InviteToParty(name)`, `AcceptPartyInvitation()` (once `HasPendingPartyInvitation()` is true; without an
+invitation the realm only answers that there is none), `LeaveParty()`,
 `IsInParty()`, `GetPartyMemberCount()`, `EquipFromBackpack()` (asks the server to equip every
 backpack item; empty slots and unwearable items are rejected harmlessly),
 `SortInventory()` (stacks up and sorts backpack and bags; the server drops requests closer together than

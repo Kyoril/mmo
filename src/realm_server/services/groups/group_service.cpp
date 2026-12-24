@@ -15,9 +15,6 @@ namespace mmo
 	namespace
 	{
 		constexpr Endpoint Self = Endpoint::Service(ServiceId::Groups);
-
-		/// One key for all groups keeps the order of all changes.
-		constexpr uint64 DatabaseKey = database_key::Global;
 	}
 
 	GroupService::GroupService(MessageBus& bus, AsyncGroupDatabase& database)
@@ -55,7 +52,7 @@ namespace mmo
 			ILOG("Loaded " << m_groups.size() << " groups in " << (GetAsyncTimeMs() - startTime) << " ms");
 			m_isLoaded = true;
 		};
-		m_database.asyncRequestKeyedOrFail(DatabaseKey, loaded, [loaded]() { loaded(std::nullopt); }, &IGroupDatabase::LoadGroups);
+		m_database.asyncRequestKeyedOrFail(database_key::Global, loaded, [loaded]() { loaded(std::nullopt); }, &IGroupDatabase::LoadGroups);
 	}
 
 	void GroupService::Update(const GameTime now)
@@ -601,7 +598,7 @@ namespace mmo
 	template<class... Parameters, class... Arguments>
 	void GroupService::Store(const uint64 groupId, void(IGroupDatabase::*method)(Parameters...), Arguments&&... arguments)
 	{
-		m_database.asyncRequestKeyed(DatabaseKey, [groupId](const bool success)
+		m_database.asyncRequestKeyed(groupId, [groupId](const bool success)
 		{
 			if (!success)
 			{
