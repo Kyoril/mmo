@@ -31,6 +31,22 @@ CASTING, AURA_APPLIED, AURA_IDLE, CHANNELING = 2, 5, 8, 9
 AURA_SOUND_EXCEPTIONS = {"Mage - Chilled"}
 
 
+# The glow material's instances (make_fx_material.py): translucent, depth-write off.
+MAGE_PARTICLE_MATERIALS = SAFE_PARTICLE_MATERIALS | {
+    "Particles/FX/FX_Thread.hmi",
+    "Particles/FX/FX_Veil.hmi",
+    "Particles/FX/FX_Splinter.hmi",
+    "Particles/FX/FX_Spark.hmi",
+    "Particles/FX/FX_Mist.hmi",
+    "Particles/FX/FX_Ring.hmi",
+    "Particles/FX/FX_Flame.hmi",
+    "Particles/FX/FX_Smoke.hmi",
+    "Particles/FX/FX_Halo.hmi",
+    "Particles/FX/FX_Spike.hmi",
+    "Particles/FX/FX_Sigil.hmi",
+}
+
+
 class MageVisualDataTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -135,7 +151,7 @@ class MageVisualDataTests(unittest.TestCase):
         for particle in self.particles:
             system = hpar.load(str(ROOT / "data/client" / particle))
             for emitter in system.emitters:
-                self.assertIn(emitter.material_name, SAFE_PARTICLE_MATERIALS,
+                self.assertIn(emitter.material_name, MAGE_PARTICLE_MATERIALS,
                               f"{particle}: emitter {emitter.name!r} uses "
                               f"{emitter.material_name!r}")
 

@@ -13,6 +13,8 @@
 #include "assets/asset_registry.h"
 #include "log/default_log_levels.h"
 #include "scene_graph/camera.h"
+#include "scene_graph/entity.h"
+#include "scene_graph/light.h"
 #include "scene_graph/material_manager.h"
 #include "scene_graph/scene_node.h"
 #include "graphics/graphics_device.h"
@@ -25,9 +27,26 @@ namespace mmo
 {
 	namespace
 	{
-		const char* s_shapeNames[] = { "Point", "Sphere", "Box", "Cone" };
+		const char* s_shapeNames[] = { "Point", "Sphere", "Box", "Cone", "Cylinder" };
 		const char* s_simSpaceNames[] = { "World", "Local" };
-		const char* s_renderModeNames[] = { "Billboard (Face Camera)", "Velocity Aligned", "Stretched", "Horizontal Billboard", "Mesh (3D Instanced)" };
+		const char* s_renderModeNames[] = { "Billboard (Face Camera)", "Velocity Aligned", "Stretched", "Horizontal Billboard", "Mesh (3D Instanced)", "Trail", "Tumbling" };
+
+		/// @brief What the effect is judged against. The same effect looks very different at night and by day.
+		struct Surroundings
+		{
+			float sunIntensity;
+			Vector3 sunColor;
+			Vector3 ambient;
+		};
+
+		const char* s_surroundingsNames = "Dark\0Night\0Day\0";
+		const Surroundings s_surroundings[] =
+		{
+			{ 0.05f, Vector3(0.55f, 0.65f, 1.0f), Vector3(0.008f, 0.009f, 0.012f) },
+			{ 0.4f, Vector3(0.55f, 0.65f, 1.0f), Vector3(0.05f, 0.065f, 0.1f) },
+			{ 2.2f, Vector3(1.0f, 0.95f, 0.88f), Vector3(0.35f, 0.4f, 0.48f) }
+		};
+
 		const char* s_spriteAnimNames[] = { "None", "Animate Over Life", "Random Static" };
 
 		// Template ids
@@ -70,6 +89,18 @@ namespace mmo
 		m_axisDisplay = std::make_unique<AxisDisplay>(m_scene, "DebugAxis");
 		m_scene.GetRootSceneNode().AddChild(m_axisDisplay->GetSceneNode());
 
+		m_sun = &m_scene.CreateLight("Sun", LightType::Directional);
+		m_scene.GetRootSceneNode().CreateChildSceneNode("SunNode")->AttachObject(*m_sun);
+		m_sun->SetDirection(Vector3(-0.5f, -1.0f, -0.4f).NormalizedCopy());
+		m_scene.SetPrimaryDirectionalLight(m_sun);
+		m_scene.SetFogEnabled(false);
+
+		// The ground lies just below the grid. The backdrop moves with the camera and faces it: soft particles
+		// fade out in front of what is behind them, so they would be invisible in front of nothing at all.
+		CreateSurface("Ground", m_scene.GetRootSceneNode(), 60.0f, Vector3(0.0f, -0.01f, 0.0f), Quaternion::Identity);
+		CreateSurface("Backdrop", *m_cameraNode, 600.0f, Vector3(0.0f, 0.0f, -150.0f), Quaternion(Degree(90.0f), Vector3::UnitX));
+		ApplySurroundings();
+
 		// Load the particle system definition (or start with a default).
 		if (!LoadParticleSystem())
 		{
@@ -96,6 +127,9 @@ namespace mmo
 
 	ParticleSystemEditorInstance::~ParticleSystemEditorInstance()
 	{
+		m_renderConnection.disconnect();
+		m_deferredRenderer.reset();
+
 		if (m_system)
 		{
 			m_scene.DestroyParticleEmitter(*m_system);
@@ -104,6 +138,38 @@ namespace mmo
 		m_worldGrid.reset();
 		m_axisDisplay.reset();
 		m_scene.Clear();
+	}
+
+	void ParticleSystemEditorInstance::ApplySurroundings()
+	{
+		const Surroundings& surroundings = s_surroundings[m_surroundings];
+		m_sun->SetIntensity(surroundings.sunIntensity);
+		m_sun->SetColor(Vector4(surroundings.sunColor.x, surroundings.sunColor.y, surroundings.sunColor.z, 1.0f));
+		m_scene.SetAmbientColor(surroundings.ambient);
+	}
+
+	void ParticleSystemEditorInstance::CreateSurface(const String& name, SceneNode& parent, const float size, const Vector3& position, const Quaternion& orientation)
+	{
+		Entity* surface = m_scene.CreateEntity(name, "Editor/Plane.hmsh");
+		if (!surface)
+		{
+			WLOG("Could not load the plane mesh for the particle preview");
+			return;
+		}
+
+		if (const MaterialPtr material = MaterialManager::Get().Load("Models/Default.hmat"))
+		{
+			surface->SetMaterial(material);
+		}
+		surface->SetCastShadows(false);
+
+		// The mesh is a slab, and it is its top that has to be at the position.
+		const AABB bounds = surface->GetMesh()->GetBounds();
+		SceneNode* node = parent.CreateChildSceneNode(name + "Node");
+		node->SetScale(Vector3(size / (bounds.max.x - bounds.min.x), 1.0f, size / (bounds.max.z - bounds.min.z)));
+		node->SetOrientation(orientation);
+		node->SetPosition(position - orientation * Vector3(0.0f, bounds.max.y, 0.0f));
+		node->AttachObject(*surface);
 	}
 
 	EmitterParameters* ParticleSystemEditorInstance::SelectedEmitter()
@@ -208,7 +274,7 @@ namespace mmo
 
 	void ParticleSystemEditorInstance::Render()
 	{
-		if (!m_viewportRT) return;
+		if (!m_deferredRenderer) return;
 		if (m_lastAvailViewportSize.x <= 0.0f || m_lastAvailViewportSize.y <= 0.0f) return;
 
 		// Frame timing
@@ -260,21 +326,12 @@ namespace mmo
 
 		auto& gx = GraphicsDevice::Get();
 
-		Color clearColor(0.1f, 0.1f, 0.15f, 1.0f);
-		if (m_backgroundPreset == 1) clearColor = Color(0.0f, 0.0f, 0.0f, 1.0f);
-		else if (m_backgroundPreset == 2) clearColor = Color(0.55f, 0.55f, 0.6f, 1.0f);
-
 		gx.Reset();
-		gx.SetClearColor(clearColor);
-		m_viewportRT->Activate();
-		m_viewportRT->Clear(mmo::ClearFlags::All);
-		gx.SetViewport(0, 0, m_lastAvailViewportSize.x, m_lastAvailViewportSize.y, 0.0f, 1.0f);
 		m_camera->SetAspectRatio(m_lastAvailViewportSize.x / m_lastAvailViewportSize.y);
-		gx.SetFillMode(m_wireFrame ? FillMode::Wireframe : FillMode::Solid);
+		m_camera->SetFillMode(m_wireFrame ? FillMode::Wireframe : FillMode::Solid);
 
-		m_scene.Render(*m_camera, PixelShaderType::Forward);
-
-		m_viewportRT->Update();
+		// Drawn like in the game. Without HDR and bloom a glowing material would look wrong here.
+		m_deferredRenderer->Render(m_scene, *m_camera);
 	}
 
 	void ParticleSystemEditorInstance::Draw()
@@ -320,23 +377,24 @@ namespace mmo
 		{
 			DrawPreviewToolbar();
 
-			const auto availableSpace = ImGui::GetContentRegionAvail();
+			const ImVec2 availableSpace(std::max(1.0f, ImGui::GetContentRegionAvail().x), std::max(1.0f, ImGui::GetContentRegionAvail().y));
 
-			if (m_viewportRT == nullptr)
+			if (!m_deferredRenderer)
 			{
-				m_viewportRT = GraphicsDevice::Get().CreateRenderTexture("ParticleViewport",
-					std::max(1.0f, availableSpace.x),
-					std::max(1.0f, availableSpace.y),
-					RenderTextureFlags::HasColorBuffer | RenderTextureFlags::HasDepthBuffer | RenderTextureFlags::ShaderResourceView);
+				m_deferredRenderer = std::make_unique<DeferredRenderer>(GraphicsDevice::Get(), m_scene,
+					static_cast<uint32>(availableSpace.x), static_cast<uint32>(availableSpace.y));
+				m_deferredRenderer->SetBloomQuality(2);
+				m_deferredRenderer->SetBloomThreshold(0.8f);
+				m_deferredRenderer->SetBloomIntensity(0.08f);
 				m_lastAvailViewportSize = availableSpace;
 			}
 			else if (m_lastAvailViewportSize.x != availableSpace.x || m_lastAvailViewportSize.y != availableSpace.y)
 			{
-				m_viewportRT->Resize(std::max(1.0f, availableSpace.x), std::max(1.0f, availableSpace.y));
+				m_deferredRenderer->Resize(static_cast<uint32>(availableSpace.x), static_cast<uint32>(availableSpace.y));
 				m_lastAvailViewportSize = availableSpace;
 			}
 
-			ImGui::Image(m_viewportRT->GetTextureObject(), availableSpace);
+			ImGui::Image(m_deferredRenderer->GetFinalRenderTarget()->GetTextureObject(), availableSpace);
 			ImGui::SetItemUsingMouseWheel();
 
 			m_hovering = ImGui::IsItemHovered();
@@ -376,7 +434,10 @@ namespace mmo
 
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(120.0f);
-		ImGui::Combo("BG", &m_backgroundPreset, "Dark\0Black\0Light\0");
+		if (ImGui::Combo("Surroundings", &m_surroundings, s_surroundingsNames))
+		{
+			ApplySurroundings();
+		}
 
 		ImGui::SameLine();
 		ImGui::Checkbox("Wireframe", &m_wireFrame);
@@ -657,6 +718,7 @@ namespace mmo
 	void ParticleSystemEditorInstance::DrawSpawnModule(EmitterParameters& e)
 	{
 		int shape = static_cast<int>(e.shape);
+		if (ImGui::DragFloat3("Offset", &e.offset.x, 0.02f)) MarkDirty();
 		if (ImGui::Combo("Shape", &shape, s_shapeNames, IM_ARRAYSIZE(s_shapeNames)))
 		{
 			e.shape = static_cast<EmitterShape>(shape);
@@ -683,6 +745,11 @@ namespace mmo
 			if (ImGui::DragFloat("Base Radius", &e.shapeExtents.z, 0.05f, 0.0f, 100.0f)) MarkDirty();
 			break;
 		}
+		case EmitterShape::Cylinder:
+			if (ImGui::DragFloat("Radius", &e.shapeExtents.x, 0.05f, 0.0f, 100.0f)) MarkDirty();
+			if (ImGui::DragFloat("Height", &e.shapeExtents.y, 0.05f, 0.0f, 100.0f)) MarkDirty();
+			if (ImGui::DragFloat("Thickness", &e.shapeExtents.z, 0.05f, 0.0f, 100.0f)) MarkDirty();
+			break;
 		default:
 			ImGui::TextDisabled("Point emitter has no shape parameters.");
 			break;
@@ -726,6 +793,13 @@ namespace mmo
 			e.orbitalSpeed = orbitalDeg * Pi / 180.0f;
 			MarkDirty();
 		}
+
+		int orbitAxis = static_cast<int>(e.orbitAxis);
+		if (ImGui::Combo("Orbit Axis", &orbitAxis, "Up (Y)\0Forward (Z)\0Per Particle\0"))
+		{
+			e.orbitAxis = static_cast<OrbitAxis>(orbitAxis);
+			MarkDirty();
+		}
 		if (ImGui::DragFloat("Radial Accel", &e.radialAcceleration, 0.05f, -200.0f, 200.0f)) MarkDirty();
 
 		if (ImGui::DragFloat3("Attractor Pos", &e.attractorPosition.x, 0.05f)) MarkDirty();
@@ -767,7 +841,32 @@ namespace mmo
 			return;
 		}
 
-		if (e.renderMode == ParticleRenderMode::Stretched)
+		if (e.renderMode == ParticleRenderMode::Trail)
+		{
+			if (ImGui::DragFloat("Trail Duration", &e.trailDuration, 0.01f, 0.01f, 10.0f, "%.2f s")) MarkDirty();
+			int segments = static_cast<int>(e.trailSegments);
+			if (ImGui::SliderInt("Trail Segments", &segments, static_cast<int>(ParticleTrailPool::MinSegments),
+				static_cast<int>(ParticleTrailPool::MaxSegments)))
+			{
+				e.trailSegments = static_cast<uint32>(segments);
+				MarkDirty();
+			}
+			if (e.simulationSpace == SimulationSpace::Local)
+			{
+				if (ImGui::Checkbox("Trail Stays In World", &e.trailInWorld)) MarkDirty();
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("On: the ribbon marks the way the emitter took (projectiles).\nOff: it moves along with the emitter (auras).");
+				}
+			}
+		}
+
+		if (e.renderMode == ParticleRenderMode::Tumbling)
+		{
+			if (ImGui::SliderFloat("Glint", &e.glint, 0.0f, 1.0f)) MarkDirty();
+		}
+
+		if (e.renderMode == ParticleRenderMode::Stretched || e.renderMode == ParticleRenderMode::Tumbling)
 		{
 			if (ImGui::DragFloat("Length Scale", &e.lengthScale, 0.05f, 1.0f, 50.0f)) MarkDirty();
 		}

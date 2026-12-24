@@ -10,7 +10,7 @@
 #include <memory>
 
 #include "editors/editor_instance.h"
-#include "graphics/render_texture.h"
+#include "deferred_shading/deferred_renderer.h"
 #include "scene_graph/scene.h"
 #include "scene_graph/axis_display.h"
 #include "scene_graph/world_grid.h"
@@ -23,6 +23,7 @@ namespace mmo
 {
 	class ParticleSystemEditor;
 	class Camera;
+	class Light;
 	class SceneNode;
 
 	/// @brief Niagara-inspired multi-emitter particle system editor instance.
@@ -69,6 +70,17 @@ namespace mmo
 		void RestartPreview();
 		void ScrubTo(float targetTime);
 		void RebuildCurveEditors();
+
+		/// @brief Applies the chosen surroundings (light and ground) to the preview scene.
+		void ApplySurroundings();
+
+		/// @brief Adds a plain square surface to the preview scene.
+		/// @param name Unique name of the surface.
+		/// @param parent The scene node it moves with.
+		/// @param size Edge length in world units.
+		/// @param position Centre of the surface, relative to the parent.
+		/// @param orientation Turns the upward facing surface.
+		void CreateSurface(const String& name, SceneNode& parent, float size, const Vector3& position, const Quaternion& orientation);
 		EmitterParameters MakeTemplate(int templateId, const char* name) const;
 
 		// Preset library helpers
@@ -82,13 +94,14 @@ namespace mmo
 		ParticleSystemEditor& m_editor;
 		scoped_connection m_renderConnection;
 		ImVec2 m_lastAvailViewportSize;
-		RenderTexturePtr m_viewportRT;
 		Scene m_scene;
+		std::unique_ptr<DeferredRenderer> m_deferredRenderer;
 		SceneNode* m_cameraAnchor { nullptr };
 		SceneNode* m_cameraNode { nullptr };
 		Camera* m_camera { nullptr };
 		SceneNode* m_systemNode { nullptr };
 		ParticleSystem* m_system { nullptr };
+		Light* m_sun { nullptr };
 		std::unique_ptr<AxisDisplay> m_axisDisplay;
 		std::unique_ptr<WorldGrid> m_worldGrid;
 
@@ -111,7 +124,7 @@ namespace mmo
 		float m_simSpeed { 1.0f };
 		float m_previewTime { 0.0f };
 		bool m_wireFrame { false };
-		int m_backgroundPreset { 0 };
+		int m_surroundings { 1 };
 		bool m_showGrid { true };
 		bool m_animateEmitter { false };
 		float m_animTime { 0.0f };
