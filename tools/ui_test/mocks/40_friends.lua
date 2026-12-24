@@ -1,14 +1,14 @@
 -- Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 --
 -- Friends list (FriendClient). GetFriendInfo is 0-based like the client and returns a table with
--- the FriendInfo fields. Change UiTest.data.friends and fire FRIEND_LIST_UPDATE to refresh the UI.
+-- the FriendInfo fields; class and race names are localized like in the client. Change UiTest.data.friends and fire FRIEND_LIST_UPDATE to refresh the UI.
 
 UiTest.data.friends = {
-	{ name = "Brynja", level = 14, className = "Cleric", raceName = "Human", online = true },
-	{ name = "Corwin", level = 9, className = "Scout", raceName = "Human", online = true },
-	{ name = "Elowen", level = 20, className = "Mage", raceName = "Human", online = false },
-	{ name = "Thorgar", level = 11, className = "Warrior", raceName = "Human", online = false },
-	{ name = "Isolde", level = 17, className = "Acolyte", raceName = "Human", online = true },
+	{ name = "Brynja", level = 14, classId = 2, className = Localize("CLASS_CLERIC"), raceName = Localize("RACE_HUMAN"), online = true },
+	{ name = "Corwin", level = 9, classId = 4, className = Localize("CLASS_SCOUT"), raceName = Localize("RACE_HUMAN"), online = true },
+	{ name = "Elowen", level = 20, classId = 0, className = Localize("CLASS_MAGE"), raceName = Localize("RACE_HUMAN"), online = false },
+	{ name = "Thorgar", level = 11, classId = 1, className = Localize("CLASS_WARRIOR"), raceName = Localize("RACE_HUMAN"), online = false },
+	{ name = "Isolde", level = 17, classId = 3, className = Localize("CLASS_ACOLYTE"), raceName = Localize("RACE_HUMAN"), online = true },
 }
 
 UiTest.data.pendingFriendInviter = ""

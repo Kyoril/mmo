@@ -282,6 +282,11 @@ namespace mmo
 		return m_project.classes.getById(classId);
 	}
 
+	const proto_client::RaceEntry* GamePlayerC::GetRace() const
+	{
+		return m_project.races.getById(Get<uint32>(object_fields::Race));
+	}
+
 	const proto_client::ClassEntry* GamePlayerC::GetKnownClassEntry(const size_t index) const
 	{
 		if (index >= m_knownClasses.size())

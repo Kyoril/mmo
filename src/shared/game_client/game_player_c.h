@@ -17,6 +17,7 @@ namespace mmo
 	namespace proto_client
 	{
 		class ClassEntry;
+		class RaceEntry;
 	}
 
 	struct GuildInfo;
@@ -102,6 +103,9 @@ namespace mmo
 		[[nodiscard]] VigorPredictor& GetVigorPredictor() { return m_vigorPredictor; }
 
 		const proto_client::ClassEntry* GetClass() const;
+
+		/// Gets the race of this player, or nullptr if the client data does not know it.
+		[[nodiscard]] const proto_client::RaceEntry* GetRace() const;
 
 		/// One entry of the character's known-class list, replicated from the server (see the
 		/// KnownClasses packet). The active class is the one in object_fields::Class.

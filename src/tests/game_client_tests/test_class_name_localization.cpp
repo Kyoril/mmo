@@ -63,6 +63,17 @@ TEST_CASE("Class names without a translation keep the base name", "[class_name_l
 	CHECK(LocalizeClassName(scout, LocalizationLookup()) == "Scout");
 }
 
+TEST_CASE("Race names are translated through Localization.txt", "[class_name_localization]")
+{
+	const std::map<std::string, std::string> deDE{ { "RACE_UNDEAD_HUMAN", "Untoter" } };
+
+	const std::string undead = "Undead Human";
+	CHECK(LocalizeRaceName(undead, MakeLookup(deDE)) == "Untoter");
+
+	const std::string elf = "Elf";
+	CHECK(LocalizeRaceName(elf, MakeLookup(deDE)) == "Elf");
+}
+
 TEST_CASE("Localized class name stays valid for the caller", "[class_name_localization]")
 {
 	// UnitHandle returns a const char* into the string this helper hands back, so the
