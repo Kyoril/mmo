@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
 
 namespace mmo
@@ -57,6 +58,14 @@ namespace mmo
 
 		/// Determines if this ai state is currently active.
 		bool IsActive() const { return m_isActive; }
+
+	protected:
+		/// Posts a state change to the universe. Signal handlers must not change the state directly, as
+		/// that destroys the state they are running in.
+		/// The change is dropped if this state is no longer the active one by then: the creature may have
+		/// died, despawned or been freed in between, or another posted change came first.
+		/// @param transition Performs the state change. Must not capture the state or its creature.
+		void PostTransition(std::function<void(CreatureAI&)> transition);
 
 	private:
 

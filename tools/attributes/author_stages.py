@@ -558,10 +558,11 @@ def author_bonus(table, texts, class_id, attribute, stage, bonus):
 
 def build_spells(m):
     spells = read(m["spells"], "Spells", "spells.data")
+    ours = [index for index, entry in enumerate(spells.entry) if FIRST_SPELL <= entry.id <= LAST_SPELL]
     kept = [entry for entry in spells.entry if not FIRST_SPELL <= entry.id <= LAST_SPELL]
     texts = Texts({entry.id: entry for entry in kept})
 
-    # In the order of the ids, behind the spells before them
+    # In the order of the ids, where they stood before: spells added later stay behind them
     authored = m["spells"].Spells()
     for attribute in ATTRIBUTES:
         author_universal(authored, attribute, UNIVERSAL[attribute])
@@ -571,8 +572,10 @@ def build_spells(m):
                 author_bonus(authored, texts, class_id, attribute, stage, bonuses[attribute])
 
     result = m["spells"].Spells()
-    result.entry.extend(kept)
+    first = ours[0] if ours else len(kept)
+    result.entry.extend(kept[:first])
     result.entry.extend(sorted(authored.entry, key=lambda entry: entry.id))
+    result.entry.extend(kept[first:])
     return result
 
 

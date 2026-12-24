@@ -227,7 +227,7 @@ namespace
 			return client;
 		}
 
-		void SendToClient(const uint64 characterGuid, const uint16 opCode, const size_t bodySize = 0, const bool flush = true)
+		void SendToClient(const uint64 characterGuid, const uint16 opCode, const size_t bodySize = 0)
 		{
 			std::vector<char> buffer;
 			io::VectorSink sink(buffer);
@@ -235,7 +235,7 @@ namespace
 			packet.Start(opCode);
 			packet << io::write_range(std::vector<char>(bodySize, 'y'));
 			packet.Finish();
-			server.Send(characterGuid, buffer, flush);
+			server.Send(characterGuid, buffer);
 		}
 	};
 
@@ -269,13 +269,46 @@ TEST_CASE("Packets flow both ways after the proof", "[player_server]")
 	CHECK(client->received == std::vector<uint16>{ game::realm_client_packet::SpellGo, game::realm_client_packet::UpdateObject });
 }
 
-TEST_CASE("Packets sent without a flush arrive all the same", "[player_server]")
+TEST_CASE("Packets to a client are collected and go out together", "[player_server]")
+{
+	PlayerServerLimits limits;
+	limits.sendInterval = std::chrono::hours(1);
+	Fixture f(limits);
+	const auto client = f.Enter(7);
+	f.SendToClient(7, game::realm_client_packet::SpellGo);
+	f.SendToClient(7, game::realm_client_packet::UpdateObject, 10);
+	f.Wait(Milliseconds(50));
+	CHECK(client->received.empty());
+
+	// Whoever is sent away does not wait for the rest of the hour, and gets everything in order.
+	f.server.Farewell(7);
+	REQUIRE(f.Pump([&client]() { return client->isLost; }));
+	CHECK(client->received == std::vector<uint16>{ game::realm_client_packet::SpellGo,
+		game::realm_client_packet::UpdateObject, game::realm_client_packet::NodeFarewell });
+}
+
+TEST_CASE("Every client gets its packets, round after round", "[player_server]")
 {
 	Fixture f;
-	const auto client = f.Enter(7);
-	f.SendToClient(7, game::realm_client_packet::SpellGo, 0, false);
-	f.SendToClient(7, game::realm_client_packet::UpdateObject, 10, false);
-	REQUIRE(f.Pump([&client]() { return client->received.size() == 2; }));
+	const auto first = f.Enter(7);
+	const auto second = f.Enter(8);
+	for (size_t round = 1; round <= 3; ++round)
+	{
+		f.SendToClient(7, game::realm_client_packet::SpellGo);
+		f.SendToClient(8, game::realm_client_packet::SpellGo);
+		REQUIRE(f.Pump([&]() { return first->received.size() == round && second->received.size() == round; }));
+	}
+}
+
+TEST_CASE("A client that leaves with packets waiting for it does not hold up the others", "[player_server]")
+{
+	Fixture f;
+	const auto leaving = f.Enter(7);
+	const auto staying = f.Enter(8);
+	f.SendToClient(7, game::realm_client_packet::SpellGo);
+	f.SendToClient(8, game::realm_client_packet::SpellGo);
+	leaving->connection->Abort();
+	REQUIRE(f.Pump([&]() { return f.host.lost.size() == 1 && staying->received.size() == 1; }));
 }
 
 TEST_CASE("A wrong proof ends the connection but not the ticket", "[player_server]")
@@ -523,10 +556,13 @@ TEST_CASE("A farewell that answers a packet of the client arrives as well", "[pl
 
 TEST_CASE("Stopping closes everything without a report", "[player_server]")
 {
-	Fixture f;
+	PlayerServerLimits limits;
+	limits.sendInterval = std::chrono::hours(1);
+	Fixture f(limits);
 	const auto client = f.Enter(7);
 	const auto unfinished = f.Connect(5, false);
 	f.Wait(Milliseconds(30));
+	f.SendToClient(7, game::realm_client_packet::SpellGo);
 	f.server.Stop();
 	CHECK(f.Pump([&]() { return client->isLost && unfinished->isLost; }));
 	CHECK(f.host.lost.empty());

@@ -9,6 +9,7 @@
 #   powershell -File tools/e2e/e2e_run.ps1 -KeepStack            # leave the stack running
 #   powershell -File tools/e2e/e2e_run.ps1 -RealmDelay 300       # late packets of the realm
 #   powershell -File tools/e2e/e2e_run.ps1 -Part 2/4             # run every fourth scenario, from the second
+#   powershell -File tools/e2e/e2e_run.ps1 -Parallel             # all scenarios on two stacks at once (the gate)
 #
 # To run the parts at the same time, give each its own stack with MMO_E2E_STACK (1-9).
 #
@@ -21,6 +22,12 @@ param(
 	[string]$Scenario = "",
 	[ValidatePattern('^(\d+/\d+)?$')]
 	[string]$Part = "",
+	# Runs the scenarios of the normal stack and those that need a special one ("-- e2e-stack: ...") at the
+	# same time, on two stacks: the one MMO_E2E_STACK names and stack 9 (8 if that is the one named).
+	[switch]$Parallel,
+	# Only the scenarios of the normal stack, or only those that need a special one.
+	[ValidateSet("all", "normal", "special")]
+	[string]$StackKind = "all",
 	# Hold back what the clients receive from the realm or the world node by this many milliseconds, to
 	# find code that relies on an order between the two connections.
 	[int]$RealmDelay = 0,
@@ -38,6 +45,15 @@ $clientExe = Join-Path $binDir (Get-ExeName "e2e_client")
 $scenarioDir = Join-Path $s.RepoRoot "e2e/scenarios"
 $logDir = Join-Path $s.RuntimeDir "logs"
 $clientConfig = Join-Path $s.RuntimeDir "e2e_client.json"
+
+if ($Parallel)
+{
+	if ($Scenario -or $Part -or $StackKind -ne "all" -or $KeepStack -or $NoStack)
+	{
+		throw "-Parallel runs the whole suite and cannot be combined with -Scenario, -Part, -StackKind, -KeepStack or -NoStack"
+	}
+	exit (Invoke-E2eLanes -RunScript $PSCommandPath -LaneArguments @("-BuildConfig", $BuildConfig, "-RealmDelay", "$RealmDelay", "-NodeDelay", "$NodeDelay"))
+}
 
 # Where the test world node writes bug reports (see e2e_up.ps1); inherited by e2e_client.
 $env:MMO_E2E_BUG_DIR = Join-Path $s.RuntimeDir "bugs"
@@ -107,6 +123,12 @@ function Get-ScenarioDirective([string[]]$headerLines, [string]$name, [string]$v
 function Get-ScenarioStack([string]$path)
 {
 	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards|proxied|direct|onenode|merging|mixedmerging|retiring')
+}
+
+if ($StackKind -ne "all")
+{
+	$scenarios = @($scenarios | Where-Object { [bool](Get-ScenarioStack $_.FullName) -eq ($StackKind -eq "special") })
+	if ($scenarios.Count -eq 0) { throw "No scenarios for -StackKind $StackKind" }
 }
 
 # The stack is brought up again whenever the kind changes, so scenarios of one kind run in a row.

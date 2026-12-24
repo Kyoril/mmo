@@ -78,6 +78,8 @@ namespace mmo
 		String playerPublicAddress;
 		/// Port under which players reach this node, if it differs from playerPort. 0: the same.
 		uint16 playerPublicPort{ 0 };
+		/// Milliseconds for which packets to a player who is connected directly are collected, to be sent together.
+		uint32 playerSendIntervalMs{ 10 };
 
 		/// Gets the port players connect to.
 		uint16 GetPlayerPublicPort() const { return playerPublicPort != 0 ? playerPublicPort : playerPort; }

@@ -23,6 +23,9 @@ powershell -File tools/e2e/e2e_run.ps1
 - To run the suite in parallel, start `e2e_run.ps1 -Part 1/3`, `-Part 2/3`, ... in separate shells, each
   with its own `MMO_E2E_STACK` (1-9): every stack has its own ports, databases and runtime directory
   (`e2e/runtime/stack<n>`).
+- `-Parallel` runs the whole suite on two stacks at once, as the full gate does: the scenarios of the normal
+  stack on the usual one, those with an `e2e-stack` header on stack 9 (logs in `e2e/runtime/stack9/logs`).
+  `e2e/runtime/logs/summary.json` then has the results of both.
 - `-Scenario <name>` runs a single scenario, `-KeepStack` leaves the servers running
   (then use `-NoStack` on subsequent runs for a fast inner loop, and
   `tools/e2e/e2e_down.ps1` when done).

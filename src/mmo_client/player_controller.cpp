@@ -9,6 +9,7 @@
 #include "vector_sink.h"
 #include "net/realm_connector.h"
 #include "console/console_var.h"
+#include "game_client/camera_collision.h"
 #include "game_client/movement_log.h"
 #include "scene_graph/camera.h"
 #include "scene_graph/scene.h"
@@ -52,6 +53,9 @@ namespace mmo
 	/// 100 m and ~0.5 m at 300 m: overlapping rock meshes and distant terrain z-fought. At 20 cm
 	/// that error is 20 times smaller, and nothing of the world gets that close to the camera.
 	static constexpr float s_cameraNearClip = 0.2f;
+
+	// Query flag of the world geometry that blocks the camera (not units or usable objects)
+	static constexpr uint32 s_cameraBlockerMask = 1 << 6;
 
 	extern Cursor g_cursor;
 
@@ -395,50 +399,14 @@ namespace mmo
 		m_desiredCameraLocation = m_cameraNode->GetOrientation() * (Vector3::UnitZ * zoom);
 		m_cameraNode->SetPosition(m_desiredCameraLocation);
 
-		// Camera raycast
-		m_selectionSceneQuery->ClearResult();
-		m_selectionSceneQuery->SetSortByDistance(true);
-		m_selectionSceneQuery->SetQueryMask(1 << 6);
-		const Ray cameraRay(m_cameraAnchorNode->GetDerivedPosition(), m_cameraNode->GetDerivedPosition());
-		m_selectionSceneQuery->SetRay(cameraRay);
-		m_selectionSceneQuery->Execute();
-
-		const auto& cameraHitResult = m_selectionSceneQuery->GetLastResult();
-
-		// Find the closest world-space hit across all candidate objects.
-		// penetrationDepth from TestRayCollision is in the entity's local space, so we cannot
-		// compare it directly against the world-space zoom distance.  Instead we use the
-		// world-space contactPoint that TestRayCollision already converts for us.
-		const Vector3 rayOrigin = cameraRay.origin;
-		float closestWorldHitDistance = std::numeric_limits<float>::max();
-
-		for (auto& result : cameraHitResult)
+		// Sweep a sphere from the view point back to the camera, so the near plane stays in front of walls,
+		// ceilings and the ground even when the camera looks along them.
+		const Vector3 anchor = m_cameraAnchorNode->GetDerivedPosition();
+		Vector3 direction = m_cameraNode->GetDerivedPosition() - anchor;
+		if (direction.Normalize() > 0.0f)
 		{
-			// Check if the movable object is collidable
-			const ICollidable* collidable = result.movable->GetCollidable();
-			if (!collidable || !collidable->IsCollidable())
-			{
-				continue;
-			}
-
-			CollisionResult collisionResult;
-			if (collidable->TestRayCollision(cameraRay, collisionResult))
-			{
-				// Compute world-space distance from the ray origin to the contact point.
-				// This is correct regardless of the entity's scale or orientation.
-				const float worldHitDistance = (collisionResult.contactPoint - rayOrigin).GetLength();
-				if (worldHitDistance < closestWorldHitDistance)
-				{
-					closestWorldHitDistance = worldHitDistance;
-				}
-			}
-		}
-
-		if (closestWorldHitDistance < zoom)
-		{
-			// Keep the near plane (and its corners, which reach a little further out) in front of the wall
-			const float safetyOffset = s_cameraNearClip + 0.1f;
-			zoom = std::max(0.0f, closestWorldHitDistance - safetyOffset);
+			const float probeRadius = GetCameraProbeRadius(s_cameraNearClip, m_defaultCamera->GetFOVy(), m_defaultCamera->GetAspectRatio());
+			zoom = FindCameraDistance(m_scene, anchor, direction, zoom, probeRadius, s_cameraBlockerMask);
 		}
 
 		m_desiredCameraLocation = m_cameraNode->GetOrientation() * (Vector3::UnitZ * zoom);
