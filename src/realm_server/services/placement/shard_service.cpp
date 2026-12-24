@@ -22,9 +22,10 @@ namespace mmo
 		}
 	}
 
-	ShardService::ShardService(const ShardLimits& limits, IShardNodeLink& link, RelationLookup relation, std::function<GameTime()> now)
+	ShardService::ShardService(const ShardLimits& limits, IShardNodeLink& link, ICharacterMover& mover, RelationLookup relation, std::function<GameTime()> now)
 		: m_limits(sanitizeLimits(limits))
 		, m_link(link)
+		, m_mover(mover)
 		, m_relation(std::move(relation))
 		, m_now(std::move(now))
 	{
@@ -81,28 +82,28 @@ namespace mmo
 		CancelMove(characterGuid);
 		m_heldFor.erase(characterGuid);
 		m_directory.Reserve(characterGuid, shard);
-		m_moves.insert_or_assign(characterGuid, Move{ current->node, shard, MoveOrigin::Ordered });
+		RequestMove(characterGuid, m_moves.insert_or_assign(characterGuid, Move{ shard, MoveOrigin::Ordered, MoveKind::Now }).first->second);
 		return true;
 	}
 
-	bool ShardService::IsMoveOrdered(const uint64 characterGuid) const
+	ShardService::Move* ShardService::FindMove(const uint64 characterGuid, const uint64 number)
 	{
 		const auto it = m_moves.find(characterGuid);
-		return it != m_moves.end() && it->second.origin == MoveOrigin::Ordered;
+		return it != m_moves.end() && it->second.number == number ? &it->second : nullptr;
 	}
 
-	void ShardService::OnMoveFailed(const uint64 characterGuid)
+	void ShardService::OnMoveFailed(const uint64 characterGuid, const uint64 number)
 	{
-		const auto it = m_moves.find(characterGuid);
-		if (it == m_moves.end())
+		Move* const current = FindMove(characterGuid, number);
+		if (!current)
 		{
 			return;
 		}
 
-		Move& move = it->second;
+		Move& move = *current;
 		if (move.origin == MoveOrigin::Ordered)
 		{
-			m_moves.erase(it);
+			m_moves.erase(characterGuid);
 			m_directory.ClearReservation(characterGuid);
 			ServeQueue();
 			return;
@@ -111,17 +112,17 @@ namespace mmo
 		const auto closing = m_closings.find(m_directory.GetShardOf(characterGuid));
 		if (move.origin == MoveOrigin::Closing && closing != m_closings.end())
 		{
-			if (move.urgency == MoveUrgency::WhenFree)
+			if (move.kind == MoveKind::WhenFree)
 			{
 				// The place stays. The player may try again.
-				m_moves.erase(it);
+				m_moves.erase(characterGuid);
 				closingNotice(characterGuid, { ClosingNotice::Kind::SwitchFailed, *GetClosingTime(characterGuid) });
 				return;
 			}
 
 			if (++closing->second.failures[characterGuid] >= MaxForcedFailures)
 			{
-				move.urgency = MoveUrgency::ForcedLoadingScreen;
+				move.kind = MoveKind::ForcedLoadingScreen;
 			}
 			move.retryAt = m_now() + constants::OneSecond;
 			WLOG("Character " << log_hex_digit(characterGuid) << " could not be sent out of the closed shard");
@@ -133,25 +134,25 @@ namespace mmo
 		WLOG("Character " << log_hex_digit(characterGuid) << " could not be sent to shard " << move.target << " (" << move.failures << " times in a row)");
 	}
 
-	void ShardService::OnMoveGivenUp(const uint64 characterGuid)
+	void ShardService::OnMoveGivenUp(const uint64 characterGuid, const uint64 number)
 	{
-		const auto it = m_moves.find(characterGuid);
-		if (it == m_moves.end())
+		Move* const move = FindMove(characterGuid, number);
+		if (!move)
 		{
 			return;
 		}
 
-		if (it->second.origin == MoveOrigin::Ordered || it->second.urgency != MoveUrgency::WhenFree)
+		if (move->kind != MoveKind::WhenFree)
 		{
-			OnMoveFailed(characterGuid);
+			OnMoveFailed(characterGuid, number);
 			return;
 		}
 
-		it->second.failures = 0;
-		RequestMove(characterGuid, it->second);
+		move->failures = 0;
+		RequestMove(characterGuid, *move);
 	}
 
-	std::optional<NodeId> ShardService::PlaceInDungeon(const uint64 characterGuid, const MapId mapId, const InstanceId instance, const std::optional<NodeId> existingNode, const bool isRunning)
+	std::optional<NodeId> ShardService::PlaceInDungeon(const uint64 characterGuid, const MapId mapId, const InstanceId instance, const std::optional<NodeId> existingNode)
 	{
 		const std::optional<NodeId> node = existingNode ? existingNode : ChooseNode(m_directory.BuildNodes(mapId, characterGuid), 0);
 		if (!node)
@@ -161,9 +162,18 @@ namespace mmo
 
 		BeginPlacement(characterGuid);
 		m_heldFor.erase(characterGuid);
-		m_directory.EnterDungeon(characterGuid, *node, mapId, instance, m_now(), isRunning);
+		m_directory.EnterDungeon(characterGuid, *node, mapId, instance, m_now());
 		ServeQueue();
 		return node;
+	}
+
+	void ShardService::CloseDungeon(const InstanceId& instance)
+	{
+		if (const std::optional<ShardDirectory::Location> dungeon = m_directory.LocateDungeon(instance))
+		{
+			m_link.CloseShard(dungeon->node, instance);
+			m_directory.RemoveDungeon(instance);
+		}
 	}
 
 	void ShardService::OnLeft(const uint64 characterGuid, const bool connectionLost)
@@ -171,10 +181,6 @@ namespace mmo
 		if (connectionLost)
 		{
 			m_lostConnections.insert_or_assign(characterGuid, m_now());
-		}
-		else
-		{
-			m_lostConnections.erase(characterGuid);
 		}
 
 		OnJoinFailed(characterGuid);
@@ -191,6 +197,7 @@ namespace mmo
 	void ShardService::OnEntered(const uint64 characterGuid)
 	{
 		m_arrived.insert(characterGuid);
+		m_lostConnections.erase(characterGuid);
 
 		// Nobody is to blame for leaving a shard that closes.
 		const std::optional<ShardDirectory::Location> shard = m_directory.Locate(m_directory.GetShardOf(characterGuid));
@@ -201,6 +208,10 @@ namespace mmo
 	void ShardService::ReconcileGroup(const uint64 groupId, const uint64 leader, const std::vector<uint64>& members)
 	{
 		Group& group = m_groups[groupId];
+		const bool hasLostMembers = std::any_of(group.members.begin(), group.members.end(), [&members](const uint64 member)
+		{
+			return std::find(members.begin(), members.end(), member) == members.end();
+		});
 		for (const uint64 member : group.members)
 		{
 			if (std::find(members.begin(), members.end(), member) == members.end())
@@ -211,7 +222,16 @@ namespace mmo
 
 		group.leader = leader;
 		group.members = members;
-		ServeQueue();
+		if (hasLostMembers)
+		{
+			ServeQueue();
+			return;
+		}
+
+		// No place became free, so nothing changes for the other groups. There may be thousands.
+		GatherGroup(group);
+		MaintainClosings();
+		ServeLogins();
 	}
 
 	void ShardService::ForgetGroup(const uint64 groupId)
@@ -469,7 +489,7 @@ namespace mmo
 
 		ILOG("Character " << log_hex_digit(characterGuid) << " leaves the closing shard " << shard << " for " << target);
 		closing->second.asked.insert(characterGuid);
-		Move move{ m_directory.Locate(shard)->node, target, MoveOrigin::Closing };
+		Move move{ target, MoveOrigin::Closing };
 		RequestMove(characterGuid, m_moves.insert_or_assign(characterGuid, move).first->second);
 
 		std::vector<uint64> asked;
@@ -510,12 +530,6 @@ namespace mmo
 
 		const GameTime now = m_now();
 		return it->second.endsAt > now ? it->second.endsAt - now : 0;
-	}
-
-	bool ShardService::IsMoveForced(const uint64 characterGuid) const
-	{
-		const auto it = m_moves.find(characterGuid);
-		return it != m_moves.end() && it->second.urgency != MoveUrgency::WhenFree;
 	}
 
 	InstanceId ShardService::GetFutureShard(const uint64 characterGuid) const
@@ -904,7 +918,7 @@ namespace mmo
 				// An order of a game master or the way to the group has lost its target.
 				if (move != m_moves.end())
 				{
-					if (move->second.origin == MoveOrigin::Closing && move->second.urgency == MoveUrgency::WhenFree)
+					if (move->second.origin == MoveOrigin::Closing && move->second.kind == MoveKind::WhenFree)
 					{
 						failed.push_back(guid);
 					}
@@ -1032,14 +1046,14 @@ namespace mmo
 			{
 				const InstanceId target = m_directory.GetReservation(guid);
 				const auto move = m_moves.find(guid);
-				if (!m_arrived.contains(guid) || target.is_nil() || (move != m_moves.end() && move->second.urgency != MoveUrgency::WhenFree) ||
-					IsMoveOrdered(guid) || sent[target] >= ForcedMovesPerSecond)
+				if (!m_arrived.contains(guid) || target.is_nil() || (move != m_moves.end() && move->second.kind != MoveKind::WhenFree) ||
+					sent[target] >= ForcedMovesPerSecond)
 				{
 					continue;
 				}
 
 				++sent[target];
-				RequestMove(guid, m_moves.insert_or_assign(guid, Move{ node, target, MoveOrigin::Closing, MoveUrgency::Forced }).first->second);
+				RequestMove(guid, m_moves.insert_or_assign(guid, Move{ target, MoveOrigin::Closing, MoveKind::Forced }).first->second);
 			}
 
 			if (now >= closing.endsAt + ClosingPatience)
@@ -1271,7 +1285,6 @@ namespace mmo
 
 		m_queue.Leave(request.characterGuid);
 		m_queued.erase(request.characterGuid);
-		m_lostConnections.erase(request.characterGuid);
 		m_heldFor.erase(request.characterGuid);
 		m_directory.Enter(request.characterGuid, shard, request.locale, m_now());
 
@@ -1356,13 +1369,13 @@ namespace mmo
 			return;
 		}
 
-		const NodeId node = it->second.node;
+		const uint64 number = it->second.number;
 		m_moves.erase(it);
 		if (!m_heldFor.contains(characterGuid))
 		{
 			m_directory.ClearReservation(characterGuid);
 		}
-		m_link.CancelMove(node, characterGuid);
+		m_mover.CancelMove(characterGuid, number);
 	}
 
 	void ShardService::CancelGroupMove(const uint64 characterGuid)
@@ -1384,7 +1397,8 @@ namespace mmo
 				move.retryAt = m_now() + constants::OneSecond;
 				return;
 			}
-			m_link.RequestMove(move.node, characterGuid, move.target, target->node, move.urgency);
+			move.number = ++m_lastMove;
+			m_mover.RequestMove(characterGuid, move.number, move.target, target->node, move.kind);
 		}
 	}
 
@@ -1438,48 +1452,54 @@ namespace mmo
 
 	void ShardService::GatherGroups()
 	{
+		for (auto it = m_groups.begin(); it != m_groups.end();)
+		{
+			// Whoever comes back reports the group again.
+			it = GatherGroup(it->second) ? std::next(it) : m_groups.erase(it);
+		}
+	}
+
+	bool ShardService::GatherGroup(const Group& group)
+	{
 		// Runs with every change, so it must cost nothing as long as there is nowhere to go.
 		const bool hasTargets = m_directory.HasParallelShards();
 
-		for (auto it = m_groups.begin(); it != m_groups.end();)
+		bool isInWorld = false;
+		for (const uint64 member : group.members)
 		{
-			const Group& group = it->second;
-			bool isInWorld = false;
-			for (const uint64 member : group.members)
+			isInWorld = isInWorld || !m_directory.GetShardOf(member).is_nil();
+
+			FollowGroupInClosing(group, member);
+
+			const InstanceId target = hasTargets ? FindMoveTarget(group, member) : InstanceId{};
+			if (const auto move = m_moves.find(member); move != m_moves.end())
 			{
-				isInWorld = isInWorld || !m_directory.GetShardOf(member).is_nil();
-
-				FollowGroupInClosing(group, member);
-
-				const InstanceId target = hasTargets ? FindMoveTarget(group, member) : InstanceId{};
-				if (const auto move = m_moves.find(member); move != m_moves.end())
+				if (move->second.origin != MoveOrigin::Group || move->second.target == target)
 				{
-					if (move->second.origin != MoveOrigin::Group || move->second.target == target)
-					{
-						continue;
-					}
-					CancelMove(member);
+					continue;
 				}
-
-				if (!target.is_nil())
-				{
-					const NodeId node = m_directory.Locate(m_directory.GetShardOf(member))->node;
-					ILOG("Character " << log_hex_digit(member) << " is sent to its group in shard " << target);
-					m_directory.Reserve(member, target);
-					RequestMove(member, m_moves.insert_or_assign(member, Move{ node, target }).first->second);
-				}
+				CancelMove(member);
 			}
 
-			// Whoever comes back reports the group again.
-			it = isInWorld ? std::next(it) : m_groups.erase(it);
+			if (!target.is_nil())
+			{
+				ILOG("Character " << log_hex_digit(member) << " is sent to its group in shard " << target);
+				m_directory.Reserve(member, target);
+				RequestMove(member, m_moves.insert_or_assign(member, Move{ target }).first->second);
+			}
 		}
+		return isInWorld;
 	}
 
 	void ShardService::ServeQueue()
 	{
 		GatherGroups();
 		MaintainClosings();
+		ServeLogins();
+	}
 
+	void ShardService::ServeLogins()
+	{
 		std::vector<uint64> served;
 		for (const MapId mapId : m_queue.GetMaps())
 		{

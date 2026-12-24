@@ -17,7 +17,7 @@ namespace
 	struct PlacementFixture : MessageBusFixture
 	{
 		RecordingShardLink link;
-		ShardService shards{ TwoShards(), link, [](uint64, uint64) { return SocialRelation::None; }, []() { return GameTime(constants::OneHour); } };
+		ShardService shards{ TwoShards(), link, link, [](uint64, uint64) { return SocialRelation::None; }, []() { return GameTime(constants::OneHour); } };
 		GroupPlacement groups{ bus, shards };
 		InstanceId first;
 		InstanceId second;
@@ -135,9 +135,9 @@ TEST_CASE_METHOD(PlacementFixture, "Members share their dungeons", "[group_place
 
 	SECTION("until the dungeon is gone")
 	{
-		groups.RemoveInstance(first);
+		groups.RemoveBindings([this](const InstanceId& instance) { return instance == first; });
 		CHECK(groups.FindBinding(100, Dungeon) == dungeon);
-		groups.RemoveInstance(dungeon);
+		groups.RemoveBindings([this](const InstanceId& instance) { return instance == dungeon; });
 		CHECK(groups.FindBinding(100, Dungeon).is_nil());
 	}
 	SECTION("until the group ends")

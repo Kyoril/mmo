@@ -98,6 +98,9 @@ namespace mmo
 		/// The time these changes have to happen in.
 		static constexpr GameTime ShardChangeWindow = constants::OneMinute * 30;
 
+		/// How long a node has to report a dungeon instance after its last player left.
+		static constexpr GameTime AbandonedDungeonTime = constants::OneMinute;
+
 	public:
 		/// Where a shard is, which is cheap to look up in contrast to who is in it.
 		struct Location
@@ -153,8 +156,7 @@ namespace mmo
 
 		/// Gives a character a place in a dungeon instance, which counts for the node only. The instance is
 		/// remembered until RemoveDungeon, or until its last player leaves if the node has not reported it by then.
-		/// @param isRunning Whether the node has reported the instance already. It does so only once.
-		void EnterDungeon(uint64 characterGuid, NodeId node, MapId mapId, InstanceId instance, GameTime now, bool isRunning = false);
+		void EnterDungeon(uint64 characterGuid, NodeId node, MapId mapId, InstanceId instance, GameTime now);
 
 		/// Frees the place of a character. The shard is remembered as its last one.
 		void Leave(uint64 characterGuid, GameTime now);
@@ -215,6 +217,16 @@ namespace mmo
 
 		[[nodiscard]] std::optional<Location> Locate(InstanceId id) const;
 
+		/// Finds a dungeon instance somebody has a place in or that runs on a node. It is in state Creating until the node
+		/// has reported it.
+		[[nodiscard]] std::optional<Location> LocateDungeon(const InstanceId& instance) const;
+
+		/// Gets the dungeon instance the character has a place in, or nil.
+		[[nodiscard]] InstanceId GetDungeonOf(uint64 characterGuid) const;
+
+		/// Gets everybody who has a place in the dungeon instance, those on their way there included.
+		[[nodiscard]] std::vector<uint64> GetPlayersInDungeon(const InstanceId& instance) const;
+
 		/// Whether any map has more than one shard.
 		[[nodiscard]] bool HasParallelShards() const;
 
@@ -245,6 +257,13 @@ namespace mmo
 
 			/// Whether the node has reported the instance.
 			bool isReported = false;
+		};
+
+		/// A dungeon instance whose last player left before the node reported it. The node may still do so.
+		struct AbandonedDungeon
+		{
+			Dungeon dungeon;
+			GameTime since = 0;
 		};
 
 		struct Place
@@ -291,6 +310,7 @@ namespace mmo
 		std::map<NodeId, Node> m_nodes;
 		std::map<InstanceId, Shard> m_shards;
 		std::map<InstanceId, Dungeon> m_dungeons;
+		std::map<InstanceId, AbandonedDungeon> m_abandonedDungeons;
 		std::map<uint64, Place> m_places;
 		std::map<uint64, InstanceId> m_reservations;
 

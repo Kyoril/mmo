@@ -177,6 +177,7 @@ namespace mmo
 			}
 		}
 		std::erase_if(m_dungeons, [node](const auto& entry) { return entry.second.node == node; });
+		std::erase_if(m_abandonedDungeons, [node](const auto& entry) { return entry.second.dungeon.node == node; });
 		m_nodes.erase(node);
 		return removed;
 	}
@@ -198,6 +199,11 @@ namespace mmo
 		{
 			it->second.state = ShardState::Open;
 		}
+		if (const auto it = m_abandonedDungeons.find(id); it != m_abandonedDungeons.end())
+		{
+			m_dungeons.try_emplace(id, it->second.dungeon);
+			m_abandonedDungeons.erase(it);
+		}
 		if (const auto it = m_dungeons.find(id); it != m_dungeons.end())
 		{
 			it->second.isReported = true;
@@ -207,6 +213,7 @@ namespace mmo
 	void ShardDirectory::RemoveDungeon(const InstanceId id)
 	{
 		m_dungeons.erase(id);
+		m_abandonedDungeons.erase(id);
 	}
 
 	bool ShardDirectory::SetDraining(const InstanceId id)
@@ -290,7 +297,7 @@ namespace mmo
 		}
 	}
 
-	void ShardDirectory::EnterDungeon(const uint64 characterGuid, const NodeId node, const MapId mapId, const InstanceId instance, const GameTime now, const bool isRunning)
+	void ShardDirectory::EnterDungeon(const uint64 characterGuid, const NodeId node, const MapId mapId, const InstanceId instance, const GameTime now)
 	{
 		FreePlace(characterGuid, now);
 		ClearReservation(characterGuid);
@@ -301,7 +308,6 @@ namespace mmo
 		{
 			dungeon = Dungeon{ mapId, node };
 		}
-		dungeon.isReported |= isRunning;
 		Change(characterGuid, [&] { m_places[characterGuid] = Place{ InstanceId{}, instance, node, LocaleIndex{} }; });
 	}
 
@@ -336,6 +342,35 @@ namespace mmo
 	{
 		const auto it = m_places.find(characterGuid);
 		return it != m_places.end() ? it->second.shard : InstanceId{};
+	}
+
+	std::optional<ShardDirectory::Location> ShardDirectory::LocateDungeon(const InstanceId& instance) const
+	{
+		const auto it = m_dungeons.find(instance);
+		if (it == m_dungeons.end())
+		{
+			return std::nullopt;
+		}
+		return Location{ it->second.mapId, it->second.node, it->second.isReported ? ShardState::Open : ShardState::Creating };
+	}
+
+	InstanceId ShardDirectory::GetDungeonOf(const uint64 characterGuid) const
+	{
+		const auto it = m_places.find(characterGuid);
+		return it != m_places.end() ? it->second.dungeon : InstanceId{};
+	}
+
+	std::vector<uint64> ShardDirectory::GetPlayersInDungeon(const InstanceId& instance) const
+	{
+		std::vector<uint64> players;
+		for (const uint64 characterGuid : GetOccupants(InstanceId{}))
+		{
+			if (GetDungeonOf(characterGuid) == instance)
+			{
+				players.push_back(characterGuid);
+			}
+		}
+		return players;
 	}
 
 	InstanceId ShardDirectory::GetLastShard(const uint64 characterGuid, const MapId mapId) const
@@ -629,6 +664,8 @@ namespace mmo
 		if (const auto dungeon = m_dungeons.find(dungeonId); dungeon != m_dungeons.end() && !dungeon->second.isReported &&
 			std::none_of(m_places.begin(), m_places.end(), [&dungeonId](const auto& entry) { return entry.second.dungeon == dungeonId; }))
 		{
+			std::erase_if(m_abandonedDungeons, [now](const auto& entry) { return now >= entry.second.since + AbandonedDungeonTime; });
+			m_abandonedDungeons.insert_or_assign(dungeonId, AbandonedDungeon{ dungeon->second, now });
 			m_dungeons.erase(dungeon);
 		}
 

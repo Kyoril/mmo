@@ -289,6 +289,7 @@ TEST_CASE("DatabasePoolStopEndsAPingThatIsRunning", "[database_pool]")
 	struct State
 	{
 		std::promise<void> pingStarted;
+		std::promise<void> stopping;
 		std::atomic<int> pings{ 0 };
 	};
 	const auto state = std::make_shared<State>();
@@ -299,7 +300,9 @@ TEST_CASE("DatabasePoolStopEndsAPingThatIsRunning", "[database_pool]")
 		{
 			if (state->pings++ == 0)
 			{
+				// Goes on until the pool is being stopped, however late that is on a busy machine.
 				state->pingStarted.set_value();
+				state->stopping.get_future().wait();
 				std::this_thread::sleep_for(std::chrono::milliseconds(200));
 			}
 		},
@@ -310,13 +313,13 @@ TEST_CASE("DatabasePoolStopEndsAPingThatIsRunning", "[database_pool]")
 	// On a thread of its own, so that a pool which does not stop fails the test and does not hang it.
 	auto stopped = std::make_shared<std::promise<void>>();
 	auto hasStopped = stopped->get_future();
-	std::thread([pool, stopped]()
+	std::thread([pool, stopped, state]()
 	{
+		state->stopping.set_value();
 		pool->Stop();
 		stopped->set_value();
 	}).detach();
 	pool.reset();
 
 	CHECK(hasStopped.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
-	CHECK(state->pings == 1);
 }

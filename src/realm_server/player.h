@@ -4,6 +4,7 @@
 
 #include "world.h"
 #include "shard_change.h"
+#include "shard_move.h"
 #include "world_entry.h"
 #include "game_protocol/enter_node.h"
 
@@ -27,7 +28,7 @@
 
 #include "login_connector.h"
 #include "instance_override.h"
-#include "dungeon_bindings.h"
+#include "services/placement/placement_messages.h"
 #include "game/action_button.h"
 #include "game/mail.h"
 #include "realm_subsystem_table.h"
@@ -52,12 +53,8 @@ namespace mmo
 	class LoginConnector;
 	class WorldManager;
 	class World;
-	class GroupPlacement;
 	class FollowLinks;
 	class GroupSessions;
-	class ShardService;
-	struct ClosingNotice;
-	struct Placement;
 	class MessageBus;
 	enum class WhisperResult : uint8;
 
@@ -83,11 +80,9 @@ namespace mmo
 			const proto::Project &project,
 			RealmModules &modules,
 			TimeOfDayManager &timeOfDayManager,
-			ShardService &shardService,
 			MessageBus &messageBus,
 			const GroupSessions &groupSessions,
-			const FollowLinks &followLinks,
-			GroupPlacement &groupPlacement);
+			const FollowLinks &followLinks);
 
 		/// Disconnects the player if still connected.
 		///
@@ -117,10 +112,6 @@ namespace mmo
 
 		/// Gets the character data for the active character.
 		[[nodiscard]] const CharacterData& GetCharacterData() const { return m_characterData.value(); }
-
-		/// Returns true while the character is in an instance it joined through a GM port override
-		/// (observing someone else's run). Such an instance must never become a group binding.
-		[[nodiscard]] bool IsVisitingInstance() const { return m_joinedByInstanceOverride; }
 
 		/// Gets the active character guid, or 0 if not set.
 		[[nodiscard]] uint64 GetCharacterGuid() const { return m_characterData.has_value() ? m_characterData.value().characterId : 0; }
@@ -207,29 +198,6 @@ namespace mmo
 		/// Notifies the client about a character update from a world node.
 		void NotifyCharacterUpdate(uint32 mapId, InstanceId instanceId, const GamePlayerS &character, uint32 timePlayed);
 
-		/// Resolves the correct instance id for a given map, considering dungeon bindings and group state.
-		/// @param mapId The target map id.
-		/// @return The resolved instance id, or nil if no binding exists (new instance should be created).
-		InstanceId ResolveDungeonInstanceId(MapId mapId) const;
-
-		/// Stores a dungeon instance binding for this player.
-		/// @param mapId The dungeon map id.
-		/// @param instanceId The instance id to bind to.
-		void SetDungeonBinding(MapId mapId, InstanceId instanceId);
-
-		/// Clears the dungeon instance binding for a specific map.
-		/// @param mapId The map id to clear.
-		void ClearDungeonBinding(MapId mapId);
-
-		/// Clears any dungeon instance binding matching a specific instance id.
-		/// @param instanceId The instance id to clear.
-		void ClearDungeonBindingByInstanceId(InstanceId instanceId);
-
-		/// Determines whether this character is bound to a dungeon instance, either personally
-		/// or through its group.
-		/// @param instanceId The instance id to look for.
-		[[nodiscard]] bool IsBoundToInstance(const InstanceId& instanceId) const;
-
 		/// Sends the result of an instance reset request (or a notification about someone
 		/// else's) to the client, which turns it into a localized chat message.
 		/// @param result One of game::instance_reset_result.
@@ -254,7 +222,9 @@ namespace mmo
 		void SendShutdownCountdown(uint32 seconds);
 
 		/// Tells the client about the closing of its shard.
-		void SendClosingNotice(const ClosingNotice& notice);
+		/// @param type Value of game::world_closing_notice.
+		/// @param name Name of the group member who switches, empty for every other type.
+		void SendWorldClosing(uint8 type, uint32 seconds, const String& name);
 
 		/// Sends subsystem availability entries to the client.
 		void SendSubsystemStatus(const SubsystemStatusList& entries);
@@ -306,8 +276,24 @@ namespace mmo
 		/// @param ordersSeen How much of what the node was told about the character reached it in time.
 		void SetTransit(const CharacterTransit& transit, uint32 ordersSeen);
 
-		/// The character is not to go to the other shard after all.
-		void CancelShardChange();
+		/// Placement wants the character to go to another shard, instead of any other one.
+		void OnMoveOrdered(const MoveCharacter& move);
+
+		/// Placement wants the character to stay after all.
+		/// @param move Number of the order. An older one means nothing any more.
+		void OnMoveCancelled(uint64 move);
+
+		/// The character moved up in the login queue, or has a place.
+		void OnQueueMoved(const QueueMoved& moved);
+
+		/// Sends a game master to another shard, without a loading screen if possible.
+		void GotoShard(const ShardFound& shard);
+
+		/// Gets the number placement knows the stay of the character under, 0 if it is nowhere.
+		[[nodiscard]] uint64 GetPlacementSession() const { return m_placement.session; }
+
+		/// Whether the character entered the world and did not leave it since, also while it changes maps.
+		[[nodiscard]] bool IsInGame() const { return m_isInGame; }
 
 		/// Responds to a character location request.
 		void CharacterLocationResponseNotification(bool succeeded, uint64 ackId, uint32 mapId, const Vector3 &position, const Radian &facing);
@@ -354,19 +340,33 @@ namespace mmo
 		/// Finds a place on the map in the character data and joins the world node that has it.
 		/// @param login Whether the character enters the game, as opposed to changing maps.
 		/// @param overrideInstance The instance to join whatever the rules say, for game masters.
-		void EnterMap(bool login, const std::optional<InstanceId>& overrideInstance);
+		/// @param dungeonEntrance Where the character comes from, if it enters a dungeon from outside.
+		void EnterMap(bool login, const std::optional<InstanceId>& overrideInstance, const std::optional<MapPlace>& dungeonEntrance = std::nullopt);
+
+		/// Placement answered.
+		/// @param placed Empty if it did not.
+		void OnPlaced(const std::optional<CharacterPlaced>& placed, bool login);
 
 		/// Sends the character to the world node it got a place on.
-		void JoinWorldNode(const Placement& placement, bool login);
+		void JoinWorldNode(const CharacterPlaced& placement, bool login);
 
 		/// Handles the answers of a world node that was asked to take the character.
-		JoinWorldCallback MakeJoinCallback(const std::shared_ptr<World>& world, const std::optional<World::Ticket>& ticket, bool login, const InstanceId& target);
+		JoinWorldCallback MakeJoinCallback(const std::shared_ptr<World>& world, const std::optional<World::Ticket>& ticket, bool login);
 
 		/// Whether a character on this node can go to another one without a loading screen.
 		[[nodiscard]] bool CanChangeShardSeamlessly(const World* target) const;
 
 		/// Takes the next step of a change of the shard without a loading screen.
 		void RunShardChange(ShardChange::Action action);
+
+		/// Tells placement that the character does not go to the shard it was to go to. Does nothing if it is to go
+		/// somewhere else by now.
+		/// @param move Number of the order.
+		/// @param isGivenUp Whether it could have gone, but not in time. Otherwise something went wrong.
+		void EndMove(uint64 move, bool isGivenUp);
+
+		/// The current move does not work without a loading screen, so the game master gets one.
+		void FinishMoveWithLoadingScreen();
 
 		/// The change is over for the node of the new shard and for the client.
 		void DropShardReservation();
@@ -397,6 +397,16 @@ namespace mmo
 
 		/// Gives up the position in the login queue or the place held for the waiting character.
 		void LeaveLoginQueue();
+
+		/// The character no longer waits in the login queue.
+		void StopWaiting();
+
+		/// The character is out of the world, or does not come. Its place is free.
+		/// @param isConnectionLost Whether it was in the world and did not leave by itself.
+		void LeavePlacement(bool isConnectionLost);
+
+		template<class T>
+		void SendToPlacement(T message) const;
 
 		/// Tells the client once why it was not placed with its group, if that is so.
 		void SendWorldNotice();
@@ -682,12 +692,24 @@ namespace mmo
 		std::optional<CharacterData> m_characterData;
 		scoped_connection m_worldDestroyed;
 
-		/// The character that waits in the login queue, or 0.
-		uint64 m_queuedCharacterGuid = 0;
+		/// How placement knows a character of this session.
+		struct PlacementSession
+		{
+			uint64 character = 0;
 
-		scoped_connection m_queuePositionChanged;
+			/// A new number for every map the character enters, 0 if there is none.
+			uint64 session = 0;
+		};
 
-		scoped_connection m_queuePlaceReady;
+		/// The character that has a place, or asked for one.
+		PlacementSession m_placement;
+
+		/// The character that waits in the login queue.
+		PlacementSession m_queued;
+
+		/// The shard the character is to go to.
+		ShardMove m_move;
+
 		PacketHandlerHandleContainer m_newWorldAckHandler;
 
 		IdGenerator<uint64> m_callbackIdGenerator;
@@ -697,16 +719,11 @@ namespace mmo
 
 		TimeOfDayManager &m_timeOfDayManager;
 
-		/// Decides which world node and which shard the character plays on.
-		ShardService &m_shardService;
 		MessageBus &m_messageBus;
 
 		/// The groups of the characters this worker plays.
 		const GroupSessions &m_groupSessions;
 		const FollowLinks &m_followLinks;
-
-		/// Gathers groups in one shard, and knows the dungeons they have open.
-		GroupPlacement &m_groupPlacement;
 
 		/// Whether the character entered the world and did not leave it since. Stays set while it
 		/// changes maps.
@@ -714,10 +731,6 @@ namespace mmo
 
 		/// Whether a world node refused the current join already.
 		bool m_wasJoinRefused = false;
-
-		/// Dungeon instance bindings of the character currently logged in on this session
-		/// (mapId -> instanceId). Used when the player is solo (not in a group).
-		DungeonBindings m_dungeonBindings;
 
 	private:
 		/// Closes the connection if still connected.
@@ -731,9 +744,6 @@ namespace mmo
 
 		/// Tells the client which map its character logs in to.
 		void SendLoginVerifyWorld();
-
-		/// Binds the player or their group to the dungeon instance they are in, unless they are visiting.
-		void StoreDungeonBinding(const InstanceId& instanceId);
 
 		/// The character is out of the world on the player's wish: back to character selection.
 		void FinishLogout();
@@ -784,11 +794,6 @@ namespace mmo
 		PacketParseResult OnSetActionBarButton(game::IncomingPacket &packet);
 		PacketParseResult OnMoveWorldPortAck(game::IncomingPacket &packet);
 
-		/// Handles a client request to reset the dungeon instances this character is bound to.
-		PacketParseResult OnResetInstances(game::IncomingPacket& packet);
-
-		/// Gets the name of a map as defined in the game data, or an empty string if unknown.
-		[[nodiscard]] String GetMapName(MapId mapId) const;
 		PacketParseResult OnLogoutRequest(game::IncomingPacket &packet);
 
 		// Mail packet handlers
@@ -798,29 +803,6 @@ namespace mmo
 
 		/// Operator-only GM command that schedules or cancels a realm shutdown; available in every build.
 		PacketParseResult OnGmShutdown(game::IncomingPacket &packet);
-
-		PacketParseResult OnGmShardList(game::IncomingPacket &packet);
-
-		PacketParseResult OnGmShardGoto(game::IncomingPacket &packet);
-
-		PacketParseResult OnGmShardClose(game::IncomingPacket &packet);
-
-		PacketParseResult OnGmShardDrain(game::IncomingPacket &packet);
-
-		PacketParseResult OnGmNodeList(game::IncomingPacket &packet);
-
-		PacketParseResult OnGmNodeRetire(game::IncomingPacket &packet);
-
-		PacketParseResult OnGmNodeRetireCancel(game::IncomingPacket &packet);
-
-		/// The player does not want to wait until its shard closes.
-		PacketParseResult OnSwitchWorldNow(game::IncomingPacket &packet);
-
-		/// @param type Value of game::world_closing_notice.
-		void SendWorldClosing(uint8 type, uint32 seconds, const String& name);
-
-		/// Tells the client after an arrival whether the new shard closes.
-		void SendClosingState();
 
 		PacketParseResult OnLeaveLoginQueue(game::IncomingPacket &packet);
 

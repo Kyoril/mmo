@@ -226,12 +226,22 @@ namespace mmo
 		});
 	}
 
-	void PlayerManager::OnInstanceDestroyed(InstanceId instanceId)
+	void PlayerManager::SetWaiting(const uint64 characterGuid, Player& player)
 	{
-		ForEachPlayer([&instanceId](Player& player) {
-			player.ClearDungeonBindingByInstanceId(instanceId);
-		});
+		m_waiting[characterGuid] = &player;
+	}
 
-		instanceDestroyed(instanceId);
+	void PlayerManager::ClearWaiting(const uint64 characterGuid, const Player& player)
+	{
+		if (const auto it = m_waiting.find(characterGuid); it != m_waiting.end() && it->second == &player)
+		{
+			m_waiting.erase(it);
+		}
+	}
+
+	Player* PlayerManager::FindWaiting(const uint64 characterGuid) const
+	{
+		const auto it = m_waiting.find(characterGuid);
+		return it != m_waiting.end() ? it->second : nullptr;
 	}
 }

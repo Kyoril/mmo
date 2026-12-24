@@ -5,7 +5,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/shard_assignment.h"
+#include "realm_server/services/placement/shard_assignment.h"
 
 using namespace mmo;
 
