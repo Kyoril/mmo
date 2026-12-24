@@ -24,8 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import world_fixtures  # noqa: F401,E402
 
 VANE, WILMOT, SETTLER, ISBEL, MURROW = 62, 227, 228, 230, 232
-ENEMIES = {48, 49, 66, 67, 229}   # cutthroats, hexers, marauders, wolves, Lorcan Vetch
+ENEMIES = {44, 48, 49, 66, 67, 229}   # wolves, cutthroats, hexers, marauders, Lorcan Vetch
 SAFE_DISTANCE = 24.0              # aggro range of an equal level enemy plus room to pull
+ROAMING, ROAM_RADIUS = 1, 7.5     # CreatureAIIdleState walks this far around the home position
 LANTERN_LIT, LANTERN_DARK, QUEST_OBJECT = 10, 15, 3
 GLIDER_LEVEL = 10
 # Centre x, z and radius of the places without a way up on foot
@@ -66,7 +67,8 @@ class KingsroadDataTest(unittest.TestCase):
 		self.assertEqual({VANE, WILMOT, SETTLER, ISBEL}, {s.unitentry for s in people})
 		for person in people:
 			for enemy in spawns(*ENEMIES):
-				distance = math.hypot(person.positionx - enemy.positionx, person.positionz - enemy.positionz) - enemy.radius
+				distance = math.hypot(person.positionx - enemy.positionx, person.positionz - enemy.positionz)
+				distance -= ROAM_RADIUS if enemy.movement == ROAMING else 0.0
 				self.assertGreaterEqual(distance, SAFE_DISTANCE, f"{person.name} next to {enemy.name}")
 
 	def test_lanterns_give_light_while_they_burn(self):

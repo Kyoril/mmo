@@ -13,7 +13,7 @@ Murrow, Queen of the Gale (unit 232): the rare world boss on the Gale Eyrie abov
 Look: pale sky blue, white and slate feathers. Wind is drawn as dust, streaks and feathers that
 turn, never as a solid coloured disc.
 
-The boss is a crow at scale 8.5, and an effect on a unit inherits the scale of its scene node.
+The boss is a crow at scale 13, and an effect on a unit inherits the scale of its scene node.
 Everything here is authored at real size; ``fit`` divides what the engine multiplies again.
 """
 
@@ -27,7 +27,7 @@ import hollow_choir_oswin as ho
 import hpar
 from warrior_common import BEAM, GLOW, RING, ROOT, Burst, ParticleSystem, color_curve, float_curve, rgba
 
-BOSS_SCALE = 8.5
+BOSS_SCALE = 13.0
 CONE_HALF = math.radians(50.0)
 CONE_REACH = 12.0
 NOVA_RADIUS = 12.0
@@ -36,8 +36,8 @@ RING_BAND = 0.62          # visible band of the ring sprite as a share of its qu
 
 FEATHER = "Particles/Particle_Feather.hmi"
 WHITE = (0.96, 0.99, 1.00)
-SKY = (0.62, 0.83, 1.00)
-DEEP = (0.30, 0.50, 0.78)
+SKY = (0.78, 0.87, 0.95)
+DEEP = (0.45, 0.56, 0.70)
 SLATE = (0.24, 0.27, 0.34)
 DUST = (0.66, 0.64, 0.58)
 
@@ -242,8 +242,8 @@ def downdraft_ground():
     ring = _e(name="Rim", bursts=[Burst(0.0, 1)], max_particles=2, min_lifetime=life, max_lifetime=life,
               min_velocity=(0.0, 0.03, 0.0), max_velocity=(0.0, 0.03, 0.0), min_start_size=r / 0.31, max_start_size=r / 0.31,
               min_angular_velocity=0.8, max_angular_velocity=0.8, render_mode=hpar.RENDER_HORIZONTAL, material_name=RING,
-              color_over_lifetime=color_curve((0.0, rgba(SKY, 0.0)), (0.08, rgba(SKY, 0.45)),
-                                              (0.92, rgba(WHITE, 0.75)), (1.0, rgba(WHITE, 0.0))))
+              color_over_lifetime=color_curve((0.0, rgba(SKY, 0.0)), (0.08, rgba(SKY, 0.26)),
+                                              (0.92, rgba(WHITE, 0.42)), (1.0, rgba(WHITE, 0.0))))
     # Turning air: streaks and dust on an orbit inside the rim.
     swirl = _e(name="Turning Air", duration=1.6, spawn_rate=95.0, shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, r * 0.95),
                min_velocity=(0.0, 0.2, 0.0), max_velocity=(0.0, 1.4, 0.0), orbital_speed=4.6, radial_acceleration=-1.0,
@@ -254,20 +254,20 @@ def downdraft_ground():
               min_velocity=(0.0, 0.1, 0.0), max_velocity=(0.0, 0.5, 0.0), orbital_speed=2.8,
               min_lifetime=0.6, max_lifetime=0.9, min_start_size=0.8, max_start_size=1.5,
               color_over_lifetime=_fade(DUST, 0.28, peak=0.3, hold=0.65))
-    return ParticleSystem(emitters=[shade, ring, dust, swirl, _rim("Rim Beads", r, 120, life, 0.42, 1.0)])
+    return ParticleSystem(emitters=[shade, ring, dust, swirl, _rim("Rim Beads", r, 120, life, 0.34, 0.6)])
 
 
 def downdraft_burst():
     r = DOWNDRAFT_RADIUS
-    column = _streaks("Falling Air", 90, SKY, 0.95, length=10.0, shape=hpar.SHAPE_BOX, shape_extents=(r * 0.6, 0.0, r * 0.6),
+    column = _streaks("Falling Air", 46, SKY, 0.38, length=10.0, shape=hpar.SHAPE_BOX, shape_extents=(r * 0.6, 0.0, r * 0.6),
                       min_velocity=(0.0, 26.0, 0.0), max_velocity=(0.0, 40.0, 0.0), gravity=(0.0, -20.0, 0.0),
                       drag=5.0, min_lifetime=0.22, max_lifetime=0.4, min_start_size=0.2, max_start_size=0.36)
     ring = _e(name="Slam Ring", bursts=[Burst(0.0, 1)], max_particles=2, min_lifetime=0.5, max_lifetime=0.5,
               min_velocity=(0.0, 0.05, 0.0), max_velocity=(0.0, 0.05, 0.0), min_start_size=r / 0.31, max_start_size=r / 0.31,
               render_mode=hpar.RENDER_HORIZONTAL, material_name=RING,
               size_over_life=float_curve((0.0, 0.3), (0.35, 1.0), (1.0, 1.35)),
-              color_over_lifetime=color_curve((0.0, rgba(WHITE, 0.0)), (0.08, rgba(WHITE, 0.95)),
-                                              (0.5, rgba(SKY, 0.6)), (1.0, rgba(SKY, 0.0))))
+              color_over_lifetime=color_curve((0.0, rgba(WHITE, 0.0)), (0.08, rgba(WHITE, 0.5)),
+                                              (0.5, rgba(SKY, 0.3)), (1.0, rgba(SKY, 0.0))))
     v = _park(r * 1.25, 3.4)
     dust = _e(name="Slam Dust", simulation_space=hpar.SIM_WORLD, bursts=[Burst(0.0, 54)], shape=hpar.SHAPE_CONE,
               shape_extents=(0.0, 0.0, 0.8), min_start_speed=v * 0.4, max_start_speed=v, drag=3.4,
