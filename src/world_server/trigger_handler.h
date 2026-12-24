@@ -258,6 +258,12 @@ namespace mmo
 		/// Plays a cutscene for a player.
 		void HandlePlayCutscene(const proto::TriggerAction& action, TriggerContext& context);
 
+		/// Plays the animation of a one-shot emote on a unit.
+		void HandlePlayEmote(const proto::TriggerAction& action, TriggerContext& context);
+
+		/// Turns a creature towards the triggering unit or back to its spawn facing.
+		void HandleTurn(const proto::TriggerAction& action, TriggerContext& context);
+
 		/// Sends a positional sound entry to every player of a world instance within a radius.
 		/// @returns Number of players the sound was sent to.
 		uint32 PlaySoundAtPosition(WorldInstance& world, uint32 sound, const Vector3& position, float radius);

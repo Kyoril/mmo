@@ -22,7 +22,7 @@ CLIENT_ROOT = ROOT / "data/client"
 
 ARMOR_CLASS = 2
 CLOTH, LEATHER, MAIL = 10, 11, 12
-HEAD, SHOULDERS, CLOAK = 1, 3, 16
+HEAD, SHOULDERS, CHEST, WAIST, CLOAK, ROBE = 1, 3, 5, 6, 16, 20
 BODY_SLOTS = (1, 3, 5, 6, 7, 8, 9, 10)
 MAX_LEVEL = 10
 PLAYER_MESHES = {
@@ -31,6 +31,15 @@ PLAYER_MESHES = {
     101: "Models/Character/Elf/Female/ElfFemale.hmsh",
     102: "Models/Character/Elf/Male/ElfMale.hmsh",
 }
+AVATARS = ("Human/Male/HumanMale", "Human/Female/HumanFemale", "Elf/Male/ElfMale", "Elf/Female/ElfFemale")
+
+# Tops cut close to the body: they replace the body mesh and bring their own piece of skin.
+CLOSE_TOPS = {"Garb_Robe", "Garb_Habit", "Garb_Coat", "Garb_Gown", "Garb_Mail"}
+SKIN_OF_TOPS = {"Garb_Skin", "Garb_SkinArms"}
+SHIRT_PARTS = {"Chest_Haven_Skin", "Chest_Haven_Citizen", "Chest_Haven_Kerchief", "Haven_Citizen_Belt",
+               "Bandit_Jerkin", "Bandit_Belt", "Bandit_Sash", "Bandit_Harness"}
+BELTS_OF_TOPS = {"Bandit_Belt", "Bandit_Sash", "Haven_Citizen_Belt", "Garb_Cord", "Garb_Sash", "Garb_SashClasp",
+                 "Garb_SashKnot", "Garb_MailBelt"}
 
 
 class ArmorLooksTest(unittest.TestCase):
@@ -44,12 +53,13 @@ class ArmorLooksTest(unittest.TestCase):
             cls.displays = {entry.id: entry for entry in cls.load("item_displays", "ItemDisplayData", "item_display")}
             cls.parts = {model: {s.name for s in parse_hmsh(CLIENT_ROOT / path).submeshes}
                          for model, path in PLAYER_MESHES.items()}
+            cls.models = cls.load("model_data", "ModelDatas")
             obtainable = cls.obtainable()
         except (FileNotFoundError, OSError, SystemExit, ImportError, subprocess.CalledProcessError) as exc:
             raise unittest.SkipTest(f"data or protoc unavailable: {exc}")
         cls.armor = [item for item in cls.items.values()
                      if item.id in obtainable and item.itemclass == ARMOR_CLASS
-                     and item.inventorytype in BODY_SLOTS + (CLOAK,) and item.requiredlevel <= MAX_LEVEL]
+                     and item.inventorytype in BODY_SLOTS + (CLOAK, ROBE) and item.requiredlevel <= MAX_LEVEL]
 
     @staticmethod
     def load(name, holder, module=None):
@@ -118,24 +128,88 @@ class ArmorLooksTest(unittest.TestCase):
                     with self.subTest(item=item.name):
                         self.assertLessEqual({"Boots_Peasant_02", "Boots_Battlemage_02", "Boots_Sentinel_02"}, legs)
 
+    def test_a_close_top_leaves_no_hole_at_the_neck(self):
+        """Hiding the body for a robe or hauberk takes the neckline with it, so its own skin piece must come back."""
+        for display in self.displays.values():
+            for variant in display.variants:
+                if CLOSE_TOPS & set(variant.shown_by_name):
+                    with self.subTest(display=display.id, model=variant.model):
+                        self.assertEqual(len(SKIN_OF_TOPS & set(variant.shown_by_name)), 1)
+                        self.assertIn("Naked_Body", variant.hidden_by_name)
+
+    def test_a_close_top_hides_the_shirt(self):
+        """A shirt lies further out than these tops and would show through them."""
+        for display in self.displays.values():
+            for variant in display.variants:
+                if CLOSE_TOPS & set(variant.shown_by_name):
+                    with self.subTest(display=display.id, model=variant.model):
+                        self.assertLessEqual(SHIRT_PARTS, set(variant.hidden_by_name))
+
+    def test_the_skin_of_a_close_top_has_the_tone_of_the_player(self):
+        for avatar in AVATARS:
+            data = (CLIENT_ROOT / f"Models/Character/{avatar}.char").read_bytes()
+            entries = {name: data.count(bytes([len(name)]) + name.encode()) for name in (*SKIN_OF_TOPS, "Chest_Haven_Skin")}
+            for name in SKIN_OF_TOPS:
+                with self.subTest(avatar=avatar, part=name):
+                    self.assertEqual(entries[name], entries["Chest_Haven_Skin"])
+
+    def test_boots_of_their_own_keep_the_calf(self):
+        """These boots end below or around the calf, which is a part of its own and carries the trousers."""
+        for display in self.displays.values():
+            for variant in display.variants:
+                if {"Garb_BootHigh", "Garb_BootShort"} & set(variant.shown_by_name):
+                    with self.subTest(display=display.id):
+                        self.assertIn("Naked_Feet", variant.hidden_by_name)
+                        self.assertNotIn("Naked_Boots", variant.hidden_by_name)
+
     def test_client_and_server_share_the_displays(self):
         self.assertEqual((EDITOR_DATA / "item_displays.data").read_bytes(),
                          (CLIENT_ROOT / "ClientDB/item_displays.data").read_bytes())
 
     def test_belts_replace_the_belt_of_the_top(self):
         """A worn belt must not overlap the belt that belongs to a shirt or chest."""
-        belts_of_tops = {"Bandit_Belt", "Bandit_Sash", "Haven_Citizen_Belt"}
-        for name in belts_of_tops:
+        for name in BELTS_OF_TOPS:
             for model, parts in self.parts.items():
                 self.assertIn(name, parts, f"player model {model} lacks {name}")
-        waist = 6
         for item in self.items.values():
-            if item.inventorytype != waist or item.displayid not in self.displays:
+            if item.inventorytype != WAIST or item.displayid not in self.displays:
                 continue
             for variant in self.displays[item.displayid].variants:
                 handled = set(variant.hidden_by_name) | set(variant.shown_by_name)
-                self.assertLessEqual(belts_of_tops, handled,
+                self.assertLessEqual(BELTS_OF_TOPS, handled,
                                      f"{item.name} (display {item.displayid}) leaves the belt of the top visible")
+
+    def test_no_piece_makes_another_slot_invisible(self):
+        """Shoulder mantles, for instance, have to stay visible over every robe and hauberk."""
+        slot = lambda item: CHEST if item.inventorytype == ROBE else item.inventorytype
+        for model in PLAYER_MESHES:
+            hidden = {item.id: {name for variant in self.displays[item.displayid].variants
+                                if variant.model in (0, model) for name in variant.hidden_by_name}
+                      for item in self.armor}
+            for item in self.armor:
+                shown, layers = self.look(item, model)
+                names = {name for name, _ in shown}
+                if layers or not names:
+                    continue
+                culprits = [other.name for other in self.armor
+                            if slot(other) != slot(item) and names <= hidden[other.id]]
+                with self.subTest(item=item.name, model=model):
+                    self.assertEqual(culprits, [])
+
+    def test_nobody_wears_two_belts(self):
+        """People get their looks from displays: a belt over a top that has a belt of its own must replace it."""
+        belts = {name for parts in self.parts.values() for name in parts
+                 if "Belt" in name or "Girdle" in name} - BELTS_OF_TOPS
+        for person in self.models:
+            worn = [self.displays[i] for i in person.item_displays if i in self.displays]
+            for model in PLAYER_MESHES:
+                variants = [(d.id, v) for d in worn for v in d.variants if v.model in (0, model)]
+                for top, variant in variants:
+                    own = BELTS_OF_TOPS & set(variant.shown_by_name)
+                    for belt, other in variants:
+                        if own and belt != top and belts & set(other.shown_by_name):
+                            with self.subTest(person=person.name, model=model, top=top, belt=belt):
+                                self.assertLessEqual(own, set(other.hidden_by_name) | set(other.shown_by_name))
 
 
 if __name__ == "__main__":

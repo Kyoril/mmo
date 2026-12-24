@@ -1082,6 +1082,13 @@ namespace mmo
 		/// if the path ended for another reason (e.g. a stop packet interrupted it).
 		void CompleteMovementPath(bool reachedDestination);
 
+		/// Applies the facing a movement path ends with. A creature that turned without going
+		/// anywhere turns visibly, everything else faces there at once.
+		void ApplyPathFacing(const Radian& facing);
+
+		/// Advances a running turn on the spot, see ApplyPathFacing.
+		void UpdateTurnInPlace(float deltaTime);
+
 		/// Returns true if the unit is currently following a movement path
 		bool IsFollowingPath() const { return !m_movementPath.empty() && !m_pathCompleted; }
 
@@ -1107,6 +1114,8 @@ namespace mmo
 		Vector3 m_pathStartPosition; // Where the unit was when path started
 		size_t m_currentPathIndex = 0;
 		std::optional<Radian> m_targetRotation;
+		/// Facing a creature is turning to on the spot, empty while it is not turning.
+		std::optional<Radian> m_turnInPlaceTarget;
 		bool m_pathCompleted = false;
 		GameTime m_pathStartTime = 0;			 // When the path movement started
 
