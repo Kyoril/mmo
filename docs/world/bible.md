@@ -119,7 +119,7 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
   - The **Haven Watch** under Watch-Captain Corwin Ashby (u98, gives q73) at the north gate; Haven Guards (u97) at the gate and the Keep stairs, and two patrols.
   - Lower-court market: Tobias Wainwright (General Goods), Hilda Brandt (Weapons), Corin Hale (Mail & Plate), Wenna Thistle (Leather Armor). By day they call out their wares, with voice lines.
   - Upper square: Magister Calloran, the binder, at the summoning stone (u25; ends q73, gives q74); Rosalind Tull, innkeeper (food and drink); bankers Osric Penhallow (ends q74) and Ysolde Marrow at the Haven Exchange; Mariana Silkspun (Clothier), moved here from the buried old-Haven site.
-  - Class trainers on the Keep terrace: Swordmaster Gareth Lowe, Magistra Ilyana Crest, Mother Agatha Brightwell, Duskmaster Edwin Sorrel, Ranger Tamsin Reed (u111–u115).
+  - Class trainers on the Keep terrace: Swordmaster Gareth Lowe, Magistra Ilyana Crest, Mother Agatha Brightwell, Duskmaster Edwin Sorrel, Ranger Tamsin Reed (u111–u115). Lowe won his post in a bet with Captain Ashby. Crest put out the inn's chimney fire on her first evening and has taught since. Mother Agatha was sent forty years ago to found a chapel that never got a roof. Sorrel passes for a teacher of astronomy. Reed was hired because she got through Ashby's gate unseen.
 - **Day and night** (`Haven - Day/Night Routine`, trigger 116, on map 0's hour event): [C]
   - 06:00–21:00: Herald Aldous Penn, the town crier, at the fountain, and citizens about the courts.
   - 19:00–22:00: Ned Wickham, the lamplighter, walks the main street.
@@ -427,8 +427,8 @@ The user approved it on 2026-12-08.
 
 Class trainers also stand at the Briarwatch camp and the Barrowfront camp:
 
-- Briarwatch camp: Battlemage Serah Wren, Drillmaster Coren Ashfield, Sister Almira Deene, Duskscholar Veslin Marr, Trailmaster Joren Slate (u70–u74). [C]
-- Barrowfront camp: War-Adept Ilsa Corvain, Veteran Hargen Dray, Field-Chaplain Rosalind Merek, Duskcaller Nerith Vael, Pathfinder Quinn Aldery (u75–u79). [C]
+- Briarwatch camp: Battlemage Serah Wren, Drillmaster Coren Ashfield, Sister Almira Deene, Duskscholar Veslin Marr, Trailmaster Joren Slate (u70–u74). [C] Wren warms the mortar and lights the ditches, Ashfield drills farmhands into guards, Deene bandages the builders, Slate slept under the oak before the camp came. Marr passes for a harmless old man with damp books and writes down the echoes of the dead. [C]
+- Barrowfront camp: War-Adept Ilsa Corvain, Veteran Hargen Dray, Field-Chaplain Rosalind Merek, Duskcaller Nerith Vael, Pathfinder Quinn Aldery (u75–u79). [C] Corvain cracks bones with frost and then fire. Dray was on his way home with his discharge papers and stayed for nine bad recruits. Merek buries the causeway workers and crosses their names off the old wage list. Aldery marks a safe path between the mounds with white pebbles, and every morning some of them lie closer to the big mound. Vael passes for the camp's mourner and listens to the gravespeakers' song; she takes only what the dying have let go, and that is the difference she insists on. [C]
 - The Haven vendors, trainers and townsfolk are listed in section 3.3. [C]
 
 ## 6. Creatures and threats
