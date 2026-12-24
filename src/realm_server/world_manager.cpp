@@ -2,8 +2,6 @@
 
 #include "world_manager.h"
 #include "world.h"
-#include "player.h"
-#include "player_manager.h"
 #include "log/default_log_levels.h"
 
 #include <vector>

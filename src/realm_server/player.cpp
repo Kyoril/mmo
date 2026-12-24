@@ -30,7 +30,7 @@
 #include <cctype>
 
 #include "modules/realm_module.h"
-#include "services/placement/dungeon_entrances.h"
+#include "sessions/dungeon_exit.h"
 #include "sessions/group_sessions.h"
 #include "services/channels/channel_messages.h"
 #include "sessions/follow_links.h"
@@ -1351,9 +1351,9 @@ namespace mmo
 		std::optional<MapPlace> dungeonEntrance;
 		if (IsDungeonMap(m_transferMap) && !IsDungeonMap(m_characterData->mapId))
 		{
-			const DungeonEntrance entrance = StepOutOfTriggers(m_project.areaTriggers,
+			const DungeonExit exit = StepOutOfTriggers(m_project.areaTriggers,
 				{ m_characterData->mapId, m_characterData->position, m_characterData->facing.GetValueRadians() });
-			dungeonEntrance = MapPlace{ entrance.mapId, entrance.position.x, entrance.position.y, entrance.position.z, entrance.facing };
+			dungeonEntrance = MapPlace{ exit.mapId, exit.position.x, exit.position.y, exit.position.z, exit.facing };
 		}
 
 		m_characterData->mapId = m_transferMap;

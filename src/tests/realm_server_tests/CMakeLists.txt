@@ -38,6 +38,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/follow_links.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/whisper.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/realm_state.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/dungeon_exit.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/player_manager.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/operations/motd_manager.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/operations/time_of_day_manager.cpp

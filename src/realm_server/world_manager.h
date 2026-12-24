@@ -83,7 +83,6 @@ namespace mmo
 		/// Number of currently connected world nodes.
 		size_t GetWorldCount();
 
-
 	private:
 		CharacterClaims m_characterClaims;
 		CharacterOrderJournal m_orderJournal;

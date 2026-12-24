@@ -5,7 +5,6 @@
 #include "base/typedefs.h"
 #include "game/game.h"
 #include "math/vector3.h"
-#include "shared/proto_data/project.h"
 
 #include <map>
 #include <optional>
@@ -47,9 +46,4 @@ namespace mmo
 	private:
 		std::map<uint64, DungeonEntrance> m_entrances;
 	};
-
-	/// Characters enter a dungeon by walking into an area trigger. Put back to the place where that happened,
-	/// they would be in there again at once. This moves the place back against the walking direction until it
-	/// is outside of every trigger that does something. A place deep inside a big trigger is left alone.
-	[[nodiscard]] DungeonEntrance StepOutOfTriggers(const proto::AreaTriggerManager& triggers, const DungeonEntrance& entrance);
 }
