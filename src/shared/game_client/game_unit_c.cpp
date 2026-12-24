@@ -5,6 +5,7 @@
 #include "spell_visualization_service.h"
 #include "movement_log.h"
 #include "path_movement_utils.h"
+#include "turn_in_place.h"
 #include "animation/animation_controller.h"
 #include "animation/attack_animation_rate.h"
 
@@ -690,6 +691,8 @@ namespace mmo
 		// A corpse neither tracks a target nor walks its remaining path any further.
 		if (!isDead)
 		{
+			UpdateTurnInPlace(deltaTime);
+
 			// Update target tracking for NPCs
 			UpdateTargetTracking();
 
@@ -1857,6 +1860,7 @@ namespace mmo
 		m_movementPath.clear();
 		m_currentPathIndex = 0;
 		m_targetRotation.reset();
+		m_turnInPlaceTarget.reset();
 		m_pathCompleted = false;
 
 		if (points.empty())
@@ -1932,7 +1936,7 @@ namespace mmo
 		// Apply target rotation if specified (but don't teleport to exact position)
 		if (reachedDestination && m_targetRotation.has_value())
 		{
-			SetFacing(m_targetRotation.value());
+			ApplyPathFacing(m_targetRotation.value());
 		}
 
 		// Clear movement flags to stop animations
@@ -1971,6 +1975,37 @@ namespace mmo
 		}
 	}
 
+	void GameUnitC::ApplyPathFacing(const Radian& facing)
+	{
+		// Server and client disagree a little about the ground height, so a turn on the spot comes
+		// as a path of a few centimetres at most
+		constexpr float turnInPlaceDistance = 0.25f;
+		if (!m_sceneNode || IsPlayer() || m_movementPath.empty() ||
+			(m_movementPath.back() - m_pathStartPosition).IsNearlyEqual(Vector3::Zero, turnInPlaceDistance) == false)
+		{
+			SetFacing(facing);
+			return;
+		}
+
+		m_turnInPlaceTarget = facing;
+	}
+
+	void GameUnitC::UpdateTurnInPlace(const float deltaTime)
+	{
+		if (!m_turnInPlaceTarget.has_value())
+		{
+			return;
+		}
+
+		bool finished = false;
+		const Radian next = AdvanceTurnInPlace(m_sceneNode->GetOrientation().GetYaw(), *m_turnInPlaceTarget, deltaTime, finished);
+		SetFacing(next);
+		if (finished)
+		{
+			m_turnInPlaceTarget.reset();
+		}
+	}
+
 	void GameUnitC::UpdatePathMovement(const float deltaTime)
 	{
 		if (m_movementPath.empty() || m_pathCompleted)
@@ -1987,7 +2022,7 @@ namespace mmo
 			// evading home from its own spawn spot (stationary guards) or teleported home sends one.
 			if (m_targetRotation.has_value())
 			{
-				SetFacing(m_targetRotation.value());
+				ApplyPathFacing(m_targetRotation.value());
 			}
 
 			m_serverGroundPosition = m_movementPath.back();

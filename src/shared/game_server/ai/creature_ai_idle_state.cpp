@@ -3,6 +3,7 @@
 #include "game_server/ai/creature_ai_idle_state.h"
 #include "game_server/ai/creature_ai.h"
 #include "objects/game_creature_s.h"
+#include "objects/game_player_s.h"
 #include "game_server/world/universe.h"
 #include "game_server/world/world_instance.h"
 #include <limits>
@@ -29,6 +30,12 @@ namespace mmo
 		{
 			ai->OnThreatened(std::forward<T0>(instigator), std::forward<T1>(threat));
 		});
+
+		m_approachTrackers.clear();
+		for (const uint32 radius : GetControlled().GetPlayerApproachRadii())
+		{
+			m_approachTrackers.emplace_back(radius);
+		}
 
 		const auto& location = GetControlled().GetPosition();
 
@@ -63,6 +70,11 @@ namespace mmo
 				}
 
 				const float dist = sqrtf(controlled.GetSquaredDistanceTo(unit.GetPosition(), true));
+
+				if (!m_approachTrackers.empty() && unit.IsPlayer())
+				{
+					UpdatePlayerApproach(unit.AsPlayer(), dist);
+				}
 
 				// TODO: Check if we are hostile against target unit. For now we will only attack player characters
 				if (controlled.UnitIsEnemy(unit))
@@ -189,7 +201,9 @@ namespace mmo
 
 		OnCreatureMovementChanged();
 
+		m_reportApproaches = false;
 		m_unitWatcher->Start();
+		m_reportApproaches = true;
 
 		// Periodic stealth scan: catches stationary stealthed units the unit watcher
 		// (which only fires on unit movement) would miss, e.g. when the creature patrols
@@ -374,6 +388,47 @@ namespace mmo
 		}
 
 		m_stealthScanCountdown.SetEnd(GetAsyncTimeMs() + StealthScanInterval);
+	}
+
+	void CreatureAIIdleState::UpdatePlayerApproach(GamePlayerS& player, const float distance)
+	{
+		auto& controlled = GetControlled();
+		auto* world = controlled.GetWorldInstance();
+		if (!world)
+		{
+			return;
+		}
+
+		for (auto& tracker : m_approachTrackers)
+		{
+			if (!tracker.Update(player.GetGuid(), distance, [&controlled, &player]() { return controlled.IsInLineOfSightOf(player); }))
+			{
+				continue;
+			}
+
+			tracker.Prune([world](const uint64 guid) { return world->FindObjectByGuid(guid) != nullptr; });
+
+			if (!m_reportApproaches)
+			{
+				continue;
+			}
+
+			// Posted, because a trigger may turn or move the creature and this runs while the unit
+			// finder iterates its units
+			const std::weak_ptr<GameObjectS> weakCreature = controlled.weak_from_this();
+			const std::weak_ptr<GameObjectS> weakPlayer = player.weak_from_this();
+			world->GetUniverse().Post([weakCreature, weakPlayer, radius = tracker.GetRadius()]()
+				{
+					const auto creature = std::dynamic_pointer_cast<GameCreatureS>(weakCreature.lock());
+					const auto approaching = std::dynamic_pointer_cast<GameUnitS>(weakPlayer.lock());
+					if (!creature || !approaching || !creature->GetWorldInstance() || !creature->IsAlive() || creature->IsInCombat())
+					{
+						return;
+					}
+
+					creature->RaiseTrigger(trigger_event::OnPlayerApproach, { radius }, approaching.get());
+				});
+		}
 	}
 
 	void CreatureAIIdleState::OnTargetReached()

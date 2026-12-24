@@ -324,11 +324,27 @@ namespace mmo
 		/// @brief Stops following a unit and resumes the configured idle movement.
 		void ClearFollowedUnit();
 
+		/// @brief Turns the creature on the spot to look at something. Does nothing while the creature
+		/// is dead, fighting, moving or unable to act.
+		/// @param object What to look at.
+		void TurnTowards(const GameObjectS& object);
+
+		/// @brief Turns a stationary creature back to the direction it was spawned with. Does nothing
+		/// while the creature is dead, fighting, moving or unable to act.
+		void TurnToHomeFacing();
+
+		/// @brief Gets the distinct radii of the OnPlayerApproach events this creature reacts to.
+		/// @return The radii in world units, empty for a creature without such a trigger.
+		[[nodiscard]] std::vector<uint32> GetPlayerApproachRadii() const;
+
 	private:
 		/// @brief The followed unit left the world (a player who logged out or took a portal):
 		/// ends the escort. A creature that stands still when idle would stay wherever the escort
 		/// ended, so it walks home, where the next player has to find a quest giver who escorts.
 		void OnFollowedUnitLost();
+
+		/// @brief Whether the creature stands still, is out of combat and in control of itself.
+		[[nodiscard]] bool CanTurnOnTheSpot() const;
 
 	public:
 
