@@ -3,7 +3,8 @@
 -- e2e-timeout: 420
 --
 -- One key opens the scriptorium for the whole group: a player without the key quest (130) gets nowhere at the lock
--- even after Cantor Veyr is dead, one with it opens the door, and both walk in.
+-- even after Cantor Veyr is dead, one with it opens the door, and both walk in. Each use of the lock is answered
+-- by a line in the chat of everybody in the instance.
 
 local Book = dofile(debug.getinfo(1, "S").source:match("^@(.*[/\\])") .. "../shared/fourth_book.lua")
 local COMPANION, OPEN = "Crowdhcka", 39
@@ -64,10 +65,13 @@ local friend
 Assert(WaitUntil(function() friend = FindUnitByName(COMPANION); return friend ~= nil end, 30000, "together"), "both should be in the same instance")
 Sleep(5000)
 Tell("lock")
-Sleep(8000)
+Assert(WaitUntil(function() return GetLastSystemMessage() == "The lock is out of tune." end, 15000, "the lock refuses"),
+	"the lock should say that it refuses, the last line was '" .. GetLastSystemMessage() .. "'")
 Assert(DoorState() == 0, "the lock should refuse a player without the key")
 Assert(CastSpellOnObject(OPEN, FindNearestObjectByEntry(LOCK, HALL[1], HALL[2], HALL[3])), "the lock should be usable")
 Assert(WaitUntil(function() return DoorState() == 1 end, 9000, "door opens"), "the key should open the door")
+Assert(WaitUntil(function() return GetLastSystemMessage() == "The key sings. The lock answers, and the door swings open." end, 5000, "the lock answers"),
+	"the lock should say that it opens, the last line was '" .. GetLastSystemMessage() .. "'")
 Tell("room")
 Assert(WaitUntil(function() return GetPosZ(friend) > 8.5 end, 20000, "the companion walks in"),
 	"the player without a key should walk through the open door, stands at z " .. GetPosZ(friend))

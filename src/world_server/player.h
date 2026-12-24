@@ -156,8 +156,14 @@ namespace mmo
 		/// Handles a proxy packet received from the realm server.
 		void HandleProxyPacket(game::client_realm_packet::Type opCode, std::vector<uint8>& buffer);
 
-		/// Sends a local chat message to the client.
+		/// Lets the character say, yell or emote something to everybody in range.
+		/// @param type Say, Yell or Emote. Every other type is ignored.
+		/// @param message The text of the message.
 		void LocalChatMessage(ChatType type, const std::string& message);
+
+		/// Shows a line without a speaker in the chat window of this player only.
+		/// @param message The text, already in the language of this player.
+		void SendSystemMessage(const std::string& message) const;
 
 		/// Persists current character data to the database.
 		void SaveCharacterData() const;
