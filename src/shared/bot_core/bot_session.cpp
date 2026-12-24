@@ -48,6 +48,7 @@ namespace mmo
 		, m_context(std::make_shared<BotContext>(m_realm, m_config, m_navService))
 	{
 		ASSERT(m_navService);
+		m_realm->SetLocale(m_config.locale);
 		BindSignals();
 	}
 

@@ -8,6 +8,7 @@
 #include "game_protocol/player_connector.h"
 #include "auth_protocol/auth_protocol.h"
 #include "base/big_number.h"
+#include "base/localization.h"
 #include "base/signal.h"
 #include "game/character_view.h"
 #include "game/movement_type.h"
@@ -382,6 +383,7 @@ namespace mmo
 		BigNumber m_sessionKey;
 		uint32 m_serverSeed { 0 };
 		uint32 m_clientSeed { 0 };
+		LocaleIndex m_locale { LocaleIndex::enUS };
 		uint32 m_realmId { 0 };
 
 		uint64 m_selectedCharacterGuid { 0 };
@@ -733,6 +735,11 @@ namespace mmo
 		// ~ End IConnectorListener
 
 		void SetLoginData(const std::string& accountName, const BigNumber& sessionKey);
+
+		/// Sets the language to log in with. Takes effect with the next connection to a realm.
+		void SetLocale(const LocaleIndex locale) { m_locale = locale; }
+
+		[[nodiscard]] LocaleIndex GetLocale() const { return m_locale; }
 
 		void ConnectToRealm(const RealmData& data);
 
