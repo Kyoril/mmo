@@ -1,6 +1,6 @@
 # World node memory: host more maps and instances per node
 
-Status: draft, waiting for approval by the user.
+Status: approved by the user on 2026-12-24.
 
 Decisions marked **(user)** were made by the user. Everything marked **(call)** is a proposal by the
 author of this document that the user has not explicitly decided.
