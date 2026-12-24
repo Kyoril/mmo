@@ -2,7 +2,7 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 """Guards the class trainers of the Briarwatch camp (u70-u74), the Barrowfront camp (u75-u79) and Haven
-(u111-u115), and the clothes of the people they share the camps with.
+(u111-u115), and the clothes of the people of Alestia who used to stand around in their skin.
 
 Checked against the editor data:
 
@@ -41,7 +41,11 @@ WOMAN, MAN = 7, 8
 HUMAN_MODEL = {70: WOMAN, 71: MAN, 72: WOMAN, 73: MAN, 74: MAN,
 	52: WOMAN, 53: MAN, 68: WOMAN,
 	64: MAN, 65: WOMAN, 69: MAN, 75: WOMAN, 76: MAN, 77: WOMAN, 78: WOMAN, 79: MAN,
-	111: MAN, 112: WOMAN, 113: WOMAN, 114: MAN, 115: WOMAN}
+	111: MAN, 112: WOMAN, 113: WOMAN, 114: MAN, 115: WOMAN,
+	9: WOMAN, 12: WOMAN, 22: MAN, 25: MAN, 38: WOMAN, 42: MAN, 57: MAN, 60: MAN, 62: MAN, 63: WOMAN, 80: WOMAN,
+	121: WOMAN, 129: MAN, 141: MAN, 145: MAN, 215: MAN}
+# units that come as men and women, each with a look of the own body
+MIXED_UNITS = (130, 140, 146, 210)
 # the values of "Hair Style" (option 1) in HumanFemale.char and HumanMale.char; an unknown one leaves the head bald
 HAIR_STYLES = {WOMAN: {1, 2, 6, 8, 11, 12, 13}, MAN: {1, 2, 5, 6, 7}}
 LOCALES = {1: "deDE", 2: "enUS", 3: "frFR", 4: "ruRU"}
@@ -84,23 +88,34 @@ class BriarwatchTrainersDataTest(unittest.TestCase):
 		displays_module = importlib.import_module("item_display_pb2")
 		table = {entry.id: entry for entry in displays_module.ItemDisplayData.FromString(
 			(ROOT / "data/editor/data/item_displays.data").read_bytes()).entry}
-		outfits = set()
-		for unit_id in HUMAN_MODEL:
+		looks = []
+		for unit_id, body in HUMAN_MODEL.items():
 			unit = self.units[unit_id]
-			self.assertEqual(unit.maleModel, unit.femaleModel)
-			displays = tuple(self.model_data[unit.maleModel].item_displays)
+			self.assertEqual(unit.maleModel, unit.femaleModel, unit.name)
+			looks.append((unit, unit.maleModel, body))
+		for unit_id in MIXED_UNITS:
+			unit = self.units[unit_id]
+			self.assertTrue(unit.random_gender, unit.name)
+			looks += [(unit, unit.maleModel, MAN), (unit, unit.femaleModel, WOMAN)]
+		outfits = set()
+		for unit, model_id, body in looks:
+			model = self.model_data[model_id]
+			self.assertEqual(body == WOMAN, "HumanFemale" in model.filename, unit.name)
+			displays = tuple(model.item_displays)
 			self.assertTrue(displays, unit.name)
-			self.assertIn(self.model_data[unit.maleModel].customizationProperties[1], HAIR_STYLES[HUMAN_MODEL[unit_id]], unit.name)
+			self.assertIn(model.customizationProperties[1], HAIR_STYLES[body], unit.name)
 			# Body, legs and feet are covered: the bare part is hidden or wears the cloth itself
 			covered = set()
 			for display in displays:
 				for variant in table[display].variants:
-					if variant.model in (0, HUMAN_MODEL[unit_id]):
+					if variant.model in (0, body):
 						covered.update(variant.hidden_by_name, variant.material_overrides, (layer.sub_entity for layer in variant.material_layers))
 			self.assertLessEqual({"Naked_Body", "Naked_Legs"}, covered, unit.name)
 			self.assertTrue({"Naked_Feet", "Naked_Boots"} & covered, unit.name)
 			outfits.add(displays)
-		self.assertEqual(len(HUMAN_MODEL), len(outfits))
+		self.assertEqual(len(HUMAN_MODEL) + len(MIXED_UNITS), len(outfits))
+		# The chandler at his stall and the one on the quay are the same man
+		self.assertEqual(self.units[144].maleModel, self.units[145].maleModel)
 
 	def test_dialogue(self):
 		for unit_id, condition in CLASS_CONDITIONS.items():

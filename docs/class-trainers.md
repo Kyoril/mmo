@@ -26,6 +26,12 @@ and hide the bare body, legs and feet. 448, 449, 450 and 453 dress the quarterma
 hearthkeeper (68) of Briarwatch and the chaplain (64) and the lanternkeeper (69) of the Barrowfront;
 their looks are `model_data` 145–147 and 153–155.
 
+The same clothes dress people who do not teach (`model_data` 156–179, displays 459–464): the clothier (9),
+Clarissa Whiteshield (12), Magister Calloran (25) and Elira Hawke (38), the captain at the waypost (62), the
+Mirewater expedition (63 and 80, violet mantles), the gravespeakers (60 and 121), the poachers (57, 210 and 215)
+and the Thorn's people along the river (129, 130, 140, 141, 144–146). The rough leather jerkin (display 80)
+has the colour of skin from behind: put a cloak over it.
+
 `customizationProperties` name the options of `HumanFemale.char` and `HumanMale.char`, and the numbers
 differ between the two:
 
