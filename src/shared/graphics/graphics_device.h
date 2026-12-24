@@ -235,6 +235,10 @@ namespace mmo
 		/// Creates a new vertex buffer.
 		virtual VertexBufferPtr CreateVertexBuffer(size_t vertexCount, size_t vertexSize, BufferUsage usage, const void* initialData = nullptr) = 0;
 
+		/// @brief Creates a vertex buffer that a compute shader fills, see VertexBuffer::BindWritable.
+		/// @return The buffer, or null if the device cannot do this.
+		virtual VertexBufferPtr CreateWritableVertexBuffer(size_t vertexCount, size_t vertexSize) { return nullptr; }
+
 		/// Creates a new index buffer.
 		virtual IndexBufferPtr CreateIndexBuffer(size_t indexCount, IndexBufferSize indexSize, BufferUsage usage, const void* initialData = nullptr) = 0;
 
@@ -309,7 +313,8 @@ namespace mmo
 		/// @brief Draws indexed primitives.
 		/// @param startIndex Starting index offset.
 		/// @param endIndex Ending index (exclusive). If 0, draws all indices.
-		virtual void DrawIndexed(uint32 startIndex = 0, uint32 endIndex = 0) = 0;
+		/// @param baseVertex Vertex offset added to each index.
+		virtual void DrawIndexed(uint32 startIndex = 0, uint32 endIndex = 0, int32 baseVertex = 0) = 0;
 
 		/// @brief Draws indexed primitives using GPU instancing.
 		/// @param indexCount Number of indices per instance.

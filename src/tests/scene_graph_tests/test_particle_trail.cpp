@@ -133,3 +133,23 @@ TEST_CASE("A full trail pool refuses another trail until one is released", "[par
 	pool.Clear();
 	CHECK(pool.GetActiveCount() == 0);
 }
+
+TEST_CASE("A trail with fewer points runs along the same path", "[particle_trail]")
+{
+	ParticleTrailPool pool;
+	pool.Configure(1, 17, 0.5f);
+
+	const uint32 slot = pool.Acquire(Vector3::Zero);
+	float time = 0.0f;
+	MoveStraight(pool, slot, time, 0.013f, 100);
+
+	const auto all = Points(pool, slot);
+	std::vector<Vector3> some(5);
+	pool.GetPoints(slot, some.data(), 5);
+	CHECK(some.front() == all.front());
+	CHECK(some.back().IsNearlyEqual(all.back()));
+	for (size_t i = 0; i < some.size(); ++i)
+	{
+		CHECK(some[i].IsNearlyEqual(all[i * 4]));
+	}
+}

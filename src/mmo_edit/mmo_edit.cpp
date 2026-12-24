@@ -116,6 +116,7 @@
 #include "editors/pcg_control_type_editor/pcg_control_type_editor.h"
 #include "prop_kit_job.h"
 #include "entities_to_world_model_job.h"
+#include "particle_benchmark_job.h"
 #include "particle_capture_job.h"
 #include "editors/mesh_editor/mesh_editor_instance.h"
 #include "editors/color_curve_editor/color_curve_editor.h"
@@ -784,6 +785,28 @@ int main(int argc, char* arg[])
 				}
 
 				PostQuitMessage(mmo::CaptureParticlesJob(args[i + 1]) ? 0 : 1);
+				break;
+			}
+
+			if (std::string(args[i]) == "--benchmark-particles")
+			{
+				// `--benchmark-particles <job.json>` measures what particle effects cost per frame
+				// (see particle_benchmark_job.h; log in <job>.log, exit code 1 on failure).
+				static std::ofstream benchmarkLog(i + 1 < argCount ? std::string(args[i + 1]) + ".log" : "benchmark_particles.log",
+					std::ios::out | std::ios::trunc);
+				static std::mutex benchmarkLogMutex;
+				mmo::g_DefaultLog.signal().connect([](const mmo::LogEntry& entry)
+				{
+					std::scoped_lock lock{ benchmarkLogMutex };
+					benchmarkLog << entry.message << std::endl;
+				});
+
+				if (missingArgs(i, 1, "--benchmark-particles <job.json>"))
+				{
+					break;
+				}
+
+				PostQuitMessage(mmo::BenchmarkParticlesJob(args[i + 1]) ? 0 : 1);
 				break;
 			}
 

@@ -311,9 +311,9 @@ TEST_CASE("Trails stay within 16 bit indices", "[particle_render_modes]")
 {
 	for (const uint32 segments : { ParticleTrailPool::MinSegments, 16u, ParticleTrailPool::MaxSegments })
 	{
-		CHECK(ParticleRenderable::GetMaxTrails(segments) * segments * 2 <= 65536);
+		CHECK(ParticleGeometry::GetMaxTrails(segments) * segments * 2 <= 65536);
 	}
-	CHECK(ParticleRenderable::GetMaxTrails(ParticleTrailPool::MaxSegments) >= 500);
+	CHECK(ParticleGeometry::GetMaxTrails(ParticleTrailPool::MaxSegments) >= 500);
 }
 
 TEST_CASE("The normal of a particle points towards the viewer", "[particle_render_modes]")

@@ -92,36 +92,11 @@ namespace mmo
 			return Vector3(std::cos(turn) * width, height, std::sin(turn) * width);
 		}
 
-		/// @brief Orients a tumbling splinter: it spins around its long axis while that axis slowly turns.
-		/// @param particle The particle.
-		/// @param right Receives the unit vector across the splinter.
-		/// @param up Receives the unit vector along the splinter.
-		void GetTumblingAxes(const Particle& particle, Vector3& right, Vector3& up)
-		{
-			constexpr float twoPi = 6.28318531f;
+	}
 
-			// Evenly spread directions, so that a cloud of splinters has no common grain.
-			const float height = Fraction(particle.randomPhase * 13.7f) * 2.0f - 1.0f;
-			const float turn = Fraction(particle.randomPhase * 7.31f) * twoPi + particle.rotation * 0.37f;
-			const float radius = std::sqrt(std::max(0.0f, 1.0f - height * height));
-			up = Vector3(radius * std::cos(turn), height, radius * std::sin(turn));
-
-			Vector3 side = up.Cross(std::abs(height) > 0.95f ? Vector3::UnitX : Vector3::UnitY);
-			side.Normalize();
-			const Vector3 front = side.Cross(up);
-
-			right = side * std::cos(particle.rotation) + front * std::sin(particle.rotation);
-		}
-
-		uint32 PackColorAbgr(const Vector4& color)
-		{
-			const auto clamp01 = [](float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); };
-			return
-				(static_cast<uint32>(clamp01(color.w) * 255.0f) << 24) |
-				(static_cast<uint32>(clamp01(color.z) * 255.0f) << 16) |
-				(static_cast<uint32>(clamp01(color.y) * 255.0f) << 8) |
-				(static_cast<uint32>(clamp01(color.x) * 255.0f));
-		}
+	void SeedParticleRandomness(const uint32 seed)
+	{
+		ParticleRng().seed(seed);
 	}
 
 	Vector3 GetParticleNormal(const Vector3& right, const Vector3& up, const Vector3& toCamera)
@@ -141,41 +116,23 @@ namespace mmo
 	// ParticleRenderable
 	// ========================================================================
 
-	ParticleRenderable::ParticleRenderable(GraphicsDevice& device, EmitterInstance& parent)
-		: m_device(device)
-		, m_parent(parent)
+	ParticleRenderable::ParticleRenderable(EmitterInstance& parent)
+		: m_parent(parent)
 	{
-		m_vertexData = std::make_unique<VertexData>(&m_device);
-
-		size_t offset = 0;
-		offset += m_vertexData->vertexDeclaration->AddElement(
-			0, offset, VertexElementType::Float3, VertexElementSemantic::Position).GetSize();
-		offset += m_vertexData->vertexDeclaration->AddElement(
-			0, offset, VertexElementType::ColorArgb, VertexElementSemantic::Diffuse).GetSize();
-		offset += m_vertexData->vertexDeclaration->AddElement(
-			0, offset, VertexElementType::Float3, VertexElementSemantic::Normal).GetSize();
-		offset += m_vertexData->vertexDeclaration->AddElement(
-			0, offset, VertexElementType::Float3, VertexElementSemantic::Binormal).GetSize();
-		offset += m_vertexData->vertexDeclaration->AddElement(
-			0, offset, VertexElementType::Float3, VertexElementSemantic::Tangent).GetSize();
-		offset += m_vertexData->vertexDeclaration->AddElement(
-			0, offset, VertexElementType::Float2, VertexElementSemantic::TextureCoordinate).GetSize();
-
-		m_indexData = std::make_unique<IndexData>();
 	}
 
 	void ParticleRenderable::PrepareRenderOperation(RenderOperation& operation)
 	{
 		operation.topology = TopologyType::TriangleList;
 		operation.vertexFormat = VertexFormat::PosColorNormalBinormalTangentTex1;
-		operation.vertexData = m_vertexData.get();
-		operation.indexData = m_indexData.get();
+		operation.vertexData = m_geometry->GetVertexData();
+		operation.indexData = &m_draw.indexData;
+		operation.baseVertex = m_draw.baseVertex;
 	}
 
 	const Matrix4& ParticleRenderable::GetWorldTransform() const
 	{
-		// Particle positions are baked into world space inside RebuildBuffers, so the world
-		// transform is always identity.
+		// The vertices are in world space already.
 		return Matrix4::Identity;
 	}
 
@@ -188,366 +145,6 @@ namespace mmo
 	MaterialPtr ParticleRenderable::GetMaterial() const
 	{
 		return m_parent.GetMaterial();
-	}
-
-	void ParticleRenderable::RebuildBuffers(const std::vector<Particle>& particles, const Camera& camera)
-	{
-		const size_t particleCount = particles.size();
-		if (particleCount == 0)
-		{
-			m_vertexData->vertexCount = 0;
-			if (m_indexData->indexBuffer)
-			{
-				m_indexData->indexCount = 0;
-			}
-			return;
-		}
-
-		const size_t vertexCount = particleCount * 4;
-		const size_t indexCount = particleCount * 6;
-
-		const EmitterParameters& params = m_parent.GetParameters();
-		const Matrix4& bake = m_parent.GetWorldTransform();
-
-		const Quaternion& camOrientation = camera.GetDerivedOrientation();
-		const Vector3 camRight = camOrientation * Vector3::UnitX;
-		const Vector3 camUp = camOrientation * Vector3::UnitY;
-		const Vector3 camForward = camOrientation * (-Vector3::UnitZ);
-
-		const uint32 spriteCols = std::max<uint32>(1, params.spriteSheetColumns);
-		const uint32 spriteRows = std::max<uint32>(1, params.spriteSheetRows);
-		const uint32 spriteTotal = spriteCols * spriteRows;
-		const float du = 1.0f / static_cast<float>(spriteCols);
-		const float dv = 1.0f / static_cast<float>(spriteRows);
-
-		EnsureIndexBuffer(particleCount);
-		EnsureVertexBuffer(vertexCount);
-
-		auto* vertices = static_cast<POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX*>(m_vertexBuffer->Map(LockOptions::Discard));
-
-		for (size_t i = 0; i < particleCount; ++i)
-		{
-			const Particle& particle = particles[i];
-
-			const Vector3 worldPos = bake.TransformAffine(particle.position);
-			const Vector3 worldVel = bake.TransformDirectionAffine(particle.velocity);
-			const float halfSize = particle.size * 0.5f;
-
-			Vector3 rightOffset;
-			Vector3 upOffset;
-			Vector4 particleColor = particle.color;
-
-			switch (params.renderMode)
-			{
-			case ParticleRenderMode::Tumbling:
-			{
-				Vector3 right;
-				Vector3 up;
-				GetTumblingAxes(particle, right, up);
-
-				// A splinter flashes in the moment it faces the camera, like a flake that catches the light.
-				Vector3 toCamera = camera.GetDerivedPosition() - worldPos;
-				if (toCamera.GetSquaredLength() > 1e-6f)
-				{
-					toCamera.Normalize();
-				}
-				const float facing = std::abs(right.Cross(up).Dot(toCamera));
-				const float flash = std::pow(facing, 8.0f);
-				const float glint = std::clamp(params.glint, 0.0f, 1.0f);
-				particleColor.w *= (1.0f - glint) + glint * flash;
-
-				rightOffset = right * halfSize;
-				upOffset = up * (halfSize * std::max(1.0f, params.lengthScale));
-				break;
-			}
-
-			case ParticleRenderMode::VelocityAligned:
-			case ParticleRenderMode::Stretched:
-			{
-				Vector3 upDir = worldVel;
-				const float speed = upDir.GetLength();
-				if (speed > 1e-4f)
-				{
-					upDir /= speed;
-				}
-				else
-				{
-					upDir = camUp;
-				}
-
-				Vector3 rightDir = upDir.Cross(camForward);
-				if (rightDir.GetSquaredLength() < 1e-6f)
-				{
-					rightDir = camRight;
-				}
-				else
-				{
-					rightDir.Normalize();
-				}
-
-				const float lengthHalf = (params.renderMode == ParticleRenderMode::Stretched)
-					? halfSize * std::max(1.0f, params.lengthScale)
-					: halfSize;
-
-				rightOffset = rightDir * halfSize;
-				upOffset = upDir * lengthHalf;
-				break;
-			}
-
-			case ParticleRenderMode::HorizontalBillboard:
-			{
-				Vector3 right = Vector3::UnitX;
-				Vector3 up = Vector3::UnitZ;
-				if (particle.rotation != 0.0f)
-				{
-					const float c = std::cos(particle.rotation);
-					const float s = std::sin(particle.rotation);
-					const Vector3 r2 = right * c + up * s;
-					const Vector3 u2 = right * (-s) + up * c;
-					right = r2;
-					up = u2;
-				}
-				rightOffset = right * halfSize;
-				upOffset = up * halfSize;
-				break;
-			}
-
-			case ParticleRenderMode::BillboardFacing:
-			default:
-			{
-				Vector3 right = camRight;
-				Vector3 up = camUp;
-				if (particle.rotation != 0.0f)
-				{
-					const float c = std::cos(particle.rotation);
-					const float s = std::sin(particle.rotation);
-					const Vector3 r2 = right * c + up * s;
-					const Vector3 u2 = right * (-s) + up * c;
-					right = r2;
-					up = u2;
-				}
-				rightOffset = right * halfSize;
-				upOffset = up * halfSize;
-				break;
-			}
-			}
-
-			const uint32 color = PackColorAbgr(particleColor);
-
-			const uint32 frame = (spriteTotal > 0) ? (particle.spriteIndex % spriteTotal) : 0;
-			const uint32 col = frame % spriteCols;
-			const uint32 row = frame / spriteCols;
-			const float uMin = col * du;
-			const float uMax = uMin + du;
-			const float vMin = row * dv;
-			const float vMax = vMin + dv;
-
-			const Vector3 tangent = rightOffset.NormalizedCopy();
-			const Vector3 binormal = upOffset.NormalizedCopy();
-			const Vector3 normal = GetParticleNormal(tangent, binormal, camera.GetDerivedPosition() - worldPos);
-
-			const size_t baseIndex = i * 4;
-
-			// Bottom-left
-			vertices[baseIndex + 0].pos = worldPos - rightOffset - upOffset;
-			vertices[baseIndex + 0].color = color;
-			vertices[baseIndex + 0].normal = normal;
-			vertices[baseIndex + 0].binormal = binormal;
-			vertices[baseIndex + 0].tangent = tangent;
-			vertices[baseIndex + 0].uv[0] = uMin;
-			vertices[baseIndex + 0].uv[1] = vMax;
-
-			// Bottom-right
-			vertices[baseIndex + 1].pos = worldPos + rightOffset - upOffset;
-			vertices[baseIndex + 1].color = color;
-			vertices[baseIndex + 1].normal = normal;
-			vertices[baseIndex + 1].binormal = binormal;
-			vertices[baseIndex + 1].tangent = tangent;
-			vertices[baseIndex + 1].uv[0] = uMax;
-			vertices[baseIndex + 1].uv[1] = vMax;
-
-			// Top-right
-			vertices[baseIndex + 2].pos = worldPos + rightOffset + upOffset;
-			vertices[baseIndex + 2].color = color;
-			vertices[baseIndex + 2].normal = normal;
-			vertices[baseIndex + 2].binormal = binormal;
-			vertices[baseIndex + 2].tangent = tangent;
-			vertices[baseIndex + 2].uv[0] = uMax;
-			vertices[baseIndex + 2].uv[1] = vMin;
-
-			// Top-left
-			vertices[baseIndex + 3].pos = worldPos - rightOffset + upOffset;
-			vertices[baseIndex + 3].color = color;
-			vertices[baseIndex + 3].normal = normal;
-			vertices[baseIndex + 3].binormal = binormal;
-			vertices[baseIndex + 3].tangent = tangent;
-			vertices[baseIndex + 3].uv[0] = uMin;
-			vertices[baseIndex + 3].uv[1] = vMin;
-		}
-
-		m_vertexBuffer->Unmap();
-
-		m_vertexData->vertexCount = static_cast<uint32>(vertexCount);
-		m_vertexData->vertexStart = 0;
-		m_indexData->indexCount = indexCount;
-		m_indexData->indexStart = 0;
-	}
-
-	/// Half the width of the thinnest ribbon as seen from the camera, in radians. About two pixels on a 1080p screen:
-	/// the bright line in the middle of a thread is a quarter of its width.
-	static constexpr float MinTrailAngle = 0.0015f;
-
-	void ParticleRenderable::RebuildTrailBuffers(const std::vector<Particle>& particles, const ParticleTrailPool& trails,
-		const Camera& camera)
-	{
-		const uint32 segments = trails.GetSegments();
-		const size_t trailCount = std::min(particles.size(), GetMaxTrails(segments));
-		if (trailCount == 0)
-		{
-			m_vertexData->vertexCount = 0;
-			m_indexData->indexCount = 0;
-			return;
-		}
-
-		const size_t vertexCount = trailCount * segments * 2;
-		EnsureTrailIndexBuffer(trailCount, segments);
-		EnsureVertexBuffer(vertexCount);
-		m_trailPoints.resize(segments);
-
-		const Matrix4& bake = m_parent.IsTrailInWorld() ? Matrix4::Identity : m_parent.GetWorldTransform();
-		const Vector3 cameraPos = camera.GetDerivedPosition();
-		const Vector3 camRight = camera.GetDerivedOrientation() * Vector3::UnitX;
-		// Towards the viewer, like the normal of every other particle.
-		const Vector3 normal = camera.GetDerivedOrientation() * Vector3::UnitZ;
-
-		auto* vertices = static_cast<POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX*>(m_vertexBuffer->Map(LockOptions::Discard));
-
-		for (size_t i = 0; i < trailCount; ++i)
-		{
-			const Particle& particle = particles[i];
-			const float halfSize = particle.size * 0.5f;
-
-			trails.GetPoints(particle.trailSlot, m_trailPoints.data());
-			for (Vector3& point : m_trailPoints)
-			{
-				point = bake.TransformAffine(point);
-			}
-
-			// A trail that is still growing ends at its spawn point, and has to taper off there.
-			const float fill = std::max(trails.GetFill(particle.trailSlot), 0.001f);
-
-			Vector3 across = camRight;
-			for (uint32 s = 0; s < segments; ++s)
-			{
-				const Vector3& point = m_trailPoints[s];
-				const Vector3 along = m_trailPoints[s > 0 ? s - 1 : 0] - m_trailPoints[s + 1 < segments ? s + 1 : s];
-
-				// Where the ribbon runs straight at the camera or has no length yet, the last side is kept,
-				// which avoids a twist.
-				const Vector3 toCamera = cameraPos - point;
-				Vector3 side = along.Cross(toCamera);
-				float slant = 1.0f;
-				if (side.GetSquaredLength() > 1e-10f)
-				{
-					// The sine of the angle between ribbon and line of sight. A ribbon seen almost end-on has no
-					// length on the screen, and at full width its points would fan out into a star.
-					slant = side.GetLength() / (along.GetLength() * toCamera.GetLength());
-					side.Normalize();
-					across = side;
-				}
-
-				const float t = std::min(1.0f, static_cast<float>(s) / (static_cast<float>(segments - 1) * fill));
-				// Pointed at both ends and widest in the front third: a ribbon that starts at full width looks cut off.
-				const float profile = std::max(0.0f, std::sin(3.14159265f * std::pow(t, 0.6f)));
-				const float halfWidth = halfSize * profile * (0.15f + 0.85f * slant);
-
-				// A line thinner than a pixel breaks up into dots. From where that starts it keeps its width on the
-				// screen and gets fainter instead.
-				const float minHalfWidth = std::max(toCamera.GetLength() * MinTrailAngle, 1e-5f);
-				const Vector3 offset = across * std::max(halfWidth, minHalfWidth);
-
-				Vector4 fadedColor = particle.color;
-				fadedColor.w *= (1.0f - t) * std::min(1.0f, halfWidth / minHalfWidth);
-				const uint32 color = PackColorAbgr(fadedColor);
-
-				for (uint32 edge = 0; edge < 2; ++edge)
-				{
-					auto& vertex = vertices[(i * segments + s) * 2 + edge];
-					vertex.pos = edge == 0 ? point - offset : point + offset;
-					vertex.color = color;
-					vertex.normal = normal;
-					vertex.binormal = Vector3::UnitY;
-					vertex.tangent = across;
-					vertex.uv[0] = static_cast<float>(edge);
-					vertex.uv[1] = t;
-				}
-			}
-		}
-
-		m_vertexBuffer->Unmap();
-
-		m_vertexData->vertexCount = static_cast<uint32>(vertexCount);
-		m_vertexData->vertexStart = 0;
-		m_indexData->indexCount = trailCount * (segments - 1) * 6;
-		m_indexData->indexStart = 0;
-	}
-
-	void ParticleRenderable::EnsureVertexBuffer(const size_t vertexCount)
-	{
-		if (m_vertexBuffer && m_vertexBuffer->GetVertexCount() >= vertexCount)
-		{
-			return;
-		}
-
-		const size_t grown = m_vertexBuffer ? static_cast<size_t>(m_vertexBuffer->GetVertexCount()) * 2 : 0;
-		m_vertexBuffer = m_device.CreateVertexBuffer(
-			std::max(vertexCount, grown),
-			sizeof(POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX),
-			BufferUsage::DynamicWriteOnlyDiscardable,
-			nullptr);
-
-		m_vertexData->vertexBufferBinding->SetBinding(0, m_vertexBuffer);
-	}
-
-	void ParticleRenderable::EnsureTrailIndexBuffer(const size_t trailCount, const uint32 segments)
-	{
-		const size_t indicesPerTrail = static_cast<size_t>(segments - 1) * 6;
-		if (m_indexBuffer && m_indexBufferSegments == segments && m_indexBufferCapacity >= trailCount * indicesPerTrail)
-		{
-			return;
-		}
-
-		// Sized for every trail the emitter can have: trails come and go all the time.
-		const size_t maxTrails = std::max(trailCount,
-			std::min<size_t>(m_parent.GetParameters().maxParticles, GetMaxTrails(segments)));
-
-		m_indexBuffer = m_device.CreateIndexBuffer(maxTrails * indicesPerTrail, IndexBufferSize::Index_16,
-			BufferUsage::StaticWriteOnly);
-
-		auto* indices = static_cast<uint16*>(m_indexBuffer->Map(LockOptions::Normal));
-		for (size_t trail = 0; trail < maxTrails; ++trail)
-		{
-			for (uint32 s = 0; s + 1 < segments; ++s)
-			{
-				const uint16 base = static_cast<uint16>((trail * segments + s) * 2);
-				*indices++ = base + 0;
-				*indices++ = base + 1;
-				*indices++ = base + 2;
-				*indices++ = base + 1;
-				*indices++ = base + 3;
-				*indices++ = base + 2;
-			}
-		}
-		m_indexBuffer->Unmap();
-
-		m_indexBufferCapacity = maxTrails * indicesPerTrail;
-		m_indexBufferSegments = segments;
-		m_indexData->indexBuffer = m_indexBuffer;
-	}
-
-	void ParticleRenderable::SortParticles(std::vector<Particle>& particles, const Camera& camera) const
-	{
-		SortParticles(particles, camera.GetDerivedPosition());
 	}
 
 	void ParticleRenderable::SortParticles(std::vector<Particle>& particles, const Vector3& cameraPos) const
@@ -566,52 +163,6 @@ namespace mmo
 				const float distB = (bake.TransformAffine(b.position) - cameraPos).GetSquaredLength();
 				return distA > distB;
 			});
-	}
-
-	void ParticleRenderable::EnsureIndexBuffer(size_t particleCount)
-	{
-		const size_t requiredIndexCount = particleCount * 6;
-
-		// Indices laid out for trails do not fit quads, whatever their number.
-		const bool hasQuadIndices = m_indexBuffer && m_indexBufferSegments == 0;
-		if (!hasQuadIndices || m_indexBufferCapacity < requiredIndexCount)
-		{
-			size_t newCapacity = requiredIndexCount;
-			if (hasQuadIndices)
-			{
-				newCapacity = m_indexBufferCapacity * 2;
-				if (newCapacity < requiredIndexCount)
-				{
-					newCapacity = requiredIndexCount;
-				}
-			}
-
-			m_indexBuffer = m_device.CreateIndexBuffer(
-				newCapacity,
-				IndexBufferSize::Index_16,
-				BufferUsage::StaticWriteOnly);
-
-			auto* indices = static_cast<uint16*>(m_indexBuffer->Map(LockOptions::Normal));
-
-			for (size_t i = 0; i < newCapacity / 6; ++i)
-			{
-				const uint16 baseVertex = static_cast<uint16>(i * 4);
-				const size_t baseIndex = i * 6;
-
-				indices[baseIndex + 0] = baseVertex + 0;
-				indices[baseIndex + 1] = baseVertex + 1;
-				indices[baseIndex + 2] = baseVertex + 2;
-				indices[baseIndex + 3] = baseVertex + 2;
-				indices[baseIndex + 4] = baseVertex + 3;
-				indices[baseIndex + 5] = baseVertex + 0;
-			}
-
-			m_indexBuffer->Unmap();
-
-			m_indexBufferCapacity = newCapacity;
-			m_indexBufferSegments = 0;
-			m_indexData->indexBuffer = m_indexBuffer;
-		}
 	}
 
 	// ========================================================================
@@ -671,7 +222,7 @@ namespace mmo
 		: m_device(device)
 		, m_system(system)
 	{
-		m_renderable = std::make_unique<ParticleRenderable>(m_device, *this);
+		m_renderable = std::make_unique<ParticleRenderable>(*this);
 		m_boundingBox.min = Vector3::Zero;
 		m_boundingBox.max = Vector3::Zero;
 		m_particles.reserve(m_parameters.maxParticles);
@@ -693,7 +244,7 @@ namespace mmo
 			if (params.renderMode == ParticleRenderMode::Trail)
 			{
 				const uint32 segments = std::clamp(params.trailSegments, ParticleTrailPool::MinSegments, ParticleTrailPool::MaxSegments);
-				const size_t maxTrails = std::min<size_t>(params.maxParticles, ParticleRenderable::GetMaxTrails(segments));
+				const size_t maxTrails = std::min<size_t>(params.maxParticles, ParticleGeometry::GetMaxTrails(segments));
 				m_trails.Configure(maxTrails, segments, params.trailDuration);
 			}
 			else
@@ -710,6 +261,7 @@ namespace mmo
 		}
 
 		m_burstFired.assign(params.bursts.size(), 0);
+		m_density = particle_lod::GetEmitterDensity(m_parameters, m_detail.density);
 
 		if (!params.materialName.empty())
 		{
@@ -828,7 +380,7 @@ namespace mmo
 		const MaterialPtr firstMaterial = m_meshRenderables.empty() ? nullptr : m_meshRenderables.front()->GetMaterial();
 		if (firstMaterial && firstMaterial->IsTranslucent())
 		{
-			m_renderable->SortParticles(m_particles, camera);
+			m_renderable->SortParticles(m_particles, camera.GetDerivedPosition());
 		}
 
 		if (!m_instanceBuffer || m_instanceBufferCapacity < particleCount)
@@ -1192,6 +744,10 @@ namespace mmo
 			return;
 		}
 
+		// Half the length of a particle per size. Flames and sparks are drawn several times as long as wide.
+		const bool isLong = m_parameters.renderMode == ParticleRenderMode::Stretched || m_parameters.renderMode == ParticleRenderMode::Tumbling;
+		const float extent = 0.5f * (isLong ? std::max(1.0f, m_parameters.lengthScale) : 1.0f);
+
 		const Matrix4& bake = m_renderTransform;
 		Vector3 minPos = bake.TransformAffine(m_particles[0].position);
 		Vector3 maxPos = minPos;
@@ -1199,7 +755,7 @@ namespace mmo
 		for (const auto& particle : m_particles)
 		{
 			const Vector3 world = bake.TransformAffine(particle.position);
-			const Vector3 halfSize(particle.size * 0.5f, particle.size * 0.5f, particle.size * 0.5f);
+			const Vector3 halfSize = Vector3::UnitScale * (particle.size * extent);
 			const Vector3 pMin = world - halfSize;
 			const Vector3 pMax = world + halfSize;
 
@@ -1253,27 +809,18 @@ namespace mmo
 		{
 			const float dt = std::min(step, remaining);
 			remaining -= dt;
-			Update(dt, systemWorld, systemWorldPos, systemVelocity, nullptr);
+			UpdateSimulation(dt, systemWorld, systemWorldPos, systemVelocity, nullptr);
 		}
 	}
 
-	void EmitterInstance::Update(float deltaTime, const Matrix4& systemWorld, const Vector3& systemWorldPos,
-		const Vector3& systemVelocity, const Camera* camera)
+	void EmitterInstance::SetDetail(const ParticleDetail& detail)
 	{
-		Vector3 sortCameraPos;
-		const Vector3* sortCameraPosPtr = nullptr;
-		if (camera)
+		m_trailDetail = detail.trailDetail;
+		if (m_detail.density != detail.density)
 		{
-			sortCameraPos = camera->GetDerivedPosition();
-			sortCameraPosPtr = &sortCameraPos;
+			m_density = particle_lod::GetEmitterDensity(m_parameters, detail.density);
 		}
-
-		UpdateSimulation(deltaTime, systemWorld, systemWorldPos, systemVelocity, sortCameraPosPtr);
-
-		if (camera)
-		{
-			UploadGpuBuffers(*camera);
-		}
+		m_detail = detail;
 	}
 
 	void EmitterInstance::UpdateSimulation(float deltaTime, const Matrix4& systemWorld, const Vector3& systemWorldPos,
@@ -1296,36 +843,22 @@ namespace mmo
 		}
 		m_warmedUp = true;
 
+		const float lastAge = m_age;
 		m_age += deltaTime;
 		m_cycleTime += deltaTime;
 		m_noiseTime += deltaTime;
 
-		// Looping handling: wrap the cycle and re-arm bursts.
-		if (m_parameters.loop && m_parameters.duration > 0.0f)
+		if (m_emitting && m_age >= m_parameters.startDelay)
 		{
-			while (m_cycleTime >= m_parameters.duration)
-			{
-				m_cycleTime -= m_parameters.duration;
-				std::fill(m_burstFired.begin(), m_burstFired.end(), static_cast<uint8>(0));
-			}
-		}
+			// The part of this step in which the emitter was active. Effects out of view take long steps, and a flash that
+			// is active for a twentieth of a second lies between two of them.
+			const float end = m_parameters.loop ? m_age : std::min(m_age, m_parameters.startDelay + m_parameters.duration);
+			const float activeTime = end - std::max(lastAge, m_parameters.startDelay);
 
-		const bool pastDelay = m_age >= m_parameters.startDelay;
-		const float cycleTimeForBurst = m_cycleTime - (m_parameters.loop ? 0.0f : m_parameters.startDelay);
-
-		// Determine whether the emitter is still actively emitting.
-		bool emittingNow = m_emitting && pastDelay;
-		if (!m_parameters.loop && m_age >= (m_parameters.startDelay + m_parameters.duration))
-		{
-			emittingNow = false;
-		}
-
-		if (emittingNow)
-		{
 			// Continuous emission
-			if (m_parameters.spawnRate > 0.0f)
+			if (m_parameters.spawnRate > 0.0f && activeTime > 0.0f)
 			{
-				m_spawnAccumulator += deltaTime * m_parameters.spawnRate;
+				m_spawnAccumulator += activeTime * m_parameters.spawnRate * m_density;
 				while (m_spawnAccumulator >= 1.0f && m_particles.size() < m_parameters.maxParticles)
 				{
 					SpawnOne(systemWorld, systemWorldPos, systemVelocity);
@@ -1338,11 +871,14 @@ namespace mmo
 			{
 				m_burstFired.assign(m_parameters.bursts.size(), 0);
 			}
+			const bool endless = m_parameters.loop && m_parameters.duration <= 0.0f;
+			const float cycleTime = m_cycleTime - (m_parameters.loop ? 0.0f : m_parameters.startDelay);
 			for (size_t i = 0; i < m_parameters.bursts.size(); ++i)
 			{
-				if (!m_burstFired[i] && cycleTimeForBurst >= m_parameters.bursts[i].time)
+				const EmitterBurst& burst = m_parameters.bursts[i];
+				if (!m_burstFired[i] && cycleTime >= burst.time && (endless || burst.time < m_parameters.duration))
 				{
-					const uint32 count = m_parameters.bursts[i].count;
+					const uint32 count = particle_lod::GetBurstCount(burst.count, m_density);
 					for (uint32 c = 0; c < count && m_particles.size() < m_parameters.maxParticles; ++c)
 					{
 						SpawnOne(systemWorld, systemWorldPos, systemVelocity);
@@ -1352,13 +888,21 @@ namespace mmo
 			}
 		}
 
+		// Looping handling: wrap the cycle and re-arm bursts. The next step fires those at the start of the cycle.
+		if (m_parameters.loop && m_parameters.duration > 0.0f)
+		{
+			while (m_cycleTime >= m_parameters.duration)
+			{
+				m_cycleTime -= m_parameters.duration;
+				std::fill(m_burstFired.begin(), m_burstFired.end(), static_cast<uint8>(0));
+			}
+		}
+
 		UpdateParticles(deltaTime);
 		UpdateBoundingBox();
 
-		// Sorting only needs the camera position, so it can run here on a worker; the GPU
-		// buffer rebuild needs the full camera and the immediate context and therefore lives
-		// in UploadGpuBuffers (main thread, after the join). Skipped without a camera
-		// (head-less warm-up).
+		// Sorting only needs the camera position, so it can run here on a worker. Skipped without
+		// a camera (head-less warm-up).
 		if (sortCameraPos && !IsMeshMode())
 		{
 			if (!m_particles.empty() && m_material && m_material->IsTranslucent())
@@ -1368,25 +912,47 @@ namespace mmo
 		}
 	}
 
-	void EmitterInstance::UploadGpuBuffers(const Camera& camera)
+	void EmitterInstance::DescribeQuads(ParticleQuad* quads, const uint32 count, const uint32 style) const
 	{
-		if (!m_parameters.enabled)
+		const Matrix4& bake = m_renderTransform;
+		for (uint32 i = 0; i < count; ++i)
 		{
-			return;
+			const Particle& particle = m_particles[i];
+			ParticleQuad& quad = quads[i];
+			quad.position = bake.TransformAffine(particle.position);
+			quad.halfSize = particle.size * 0.5f;
+			quad.velocity = bake.TransformDirectionAffine(particle.velocity);
+			quad.rotation = particle.rotation;
+			quad.color = PackParticleColor(particle.color);
+			quad.style = style;
+			quad.randomPhase = particle.randomPhase;
+			quad.sprite = particle.spriteIndex;
 		}
+	}
 
-		// RebuildBuffers safely clears the buffers when the particle list is empty.
-		if (IsMeshMode())
+	void EmitterInstance::DescribeTrails(ParticleTrail* trails, ParticleTrailPoint* points, const uint32 count, const uint32 pointsPerTrail,
+		const uint32 firstTrail, const uint32 firstPoint) const
+	{
+		const Matrix4& bake = IsTrailInWorld() ? Matrix4::Identity : m_renderTransform;
+		Vector3 positions[ParticleTrailPool::MaxSegments];
+
+		for (uint32 i = 0; i < count; ++i)
 		{
-			RebuildInstanceBuffer(camera);
-		}
-		else if (IsTrailMode())
-		{
-			m_renderable->RebuildTrailBuffers(m_particles, m_trails, camera);
-		}
-		else
-		{
-			m_renderable->RebuildBuffers(m_particles, camera);
+			const Particle& particle = m_particles[i];
+			ParticleTrail& trail = trails[i];
+			trail.color = PackParticleColor(particle.color);
+			trail.alpha = particle.color.w;
+			trail.halfSize = particle.size * 0.5f;
+			// A trail that is still growing ends at its spawn point, and has to taper off there.
+			trail.fill = std::max(m_trails.GetFill(particle.trailSlot), 0.001f);
+			trail.firstPoint = firstPoint + i * pointsPerTrail;
+			trail.pointCount = pointsPerTrail;
+
+			m_trails.GetPoints(particle.trailSlot, positions, pointsPerTrail);
+			for (uint32 point = 0; point < pointsPerTrail; ++point)
+			{
+				*points++ = { bake.TransformAffine(positions[point]), firstTrail + i };
+			}
 		}
 	}
 
@@ -1471,6 +1037,7 @@ namespace mmo
 
 	void ParticleSystem::SetSystemParameters(const ParticleSystemParameters& params)
 	{
+		m_reach = -1.0f;
 		m_emitters.clear();
 		if (params.emitters.empty())
 		{
@@ -1498,6 +1065,7 @@ namespace mmo
 
 	void ParticleSystem::SetParameters(const EmitterParameters& params)
 	{
+		m_reach = -1.0f;
 		if (m_emitters.empty())
 		{
 			AddEmitter(params);
@@ -1561,6 +1129,7 @@ namespace mmo
 		}
 		m_lastUpdateTime = std::chrono::high_resolution_clock::now();
 		m_hasLastWorldPos = false;
+		m_deferredTime = 0.0f;
 	}
 
 	bool ParticleSystem::IsFinished() const
@@ -1598,13 +1167,57 @@ namespace mmo
 	{
 		PrepareSimulation(deltaTime);
 		RunSimulation();
-		UploadGpuBuffers();
+
+		if (m_cachedCamera)
+		{
+			if (!m_ownGeometry)
+			{
+				m_ownGeometry = std::make_unique<ParticleGeometry>(m_device);
+			}
+			m_ownGeometry->Begin(*m_cachedCamera);
+			AddTo(*m_ownGeometry);
+			m_ownGeometry->Build();
+		}
+	}
+
+	void ParticleSystem::SetDetail(const ParticleDetail& detail)
+	{
+		for (const auto& emitter : m_emitters)
+		{
+			emitter->SetDetail(detail);
+		}
+	}
+
+	float ParticleSystem::GetReach()
+	{
+		if (m_reach < 0.0f)
+		{
+			m_reach = particle_lod::EstimateReach(GetSystemParameters());
+		}
+		return m_reach;
+	}
+
+	AABB ParticleSystem::GetGenerousBounds() const
+	{
+		// Particles that started since, at the speed of a burst.
+		constexpr float growth = 2.0f;
+
+		AABB bounds = m_boundingBox;
+		if (m_parentNode && m_hasLastWorldPos)
+		{
+			const Vector3 moved = m_parentNode->GetDerivedPosition() - m_lastWorldPos;
+			bounds.Combine(AABB(m_boundingBox.min + moved, m_boundingBox.max + moved));
+		}
+		bounds.min -= Vector3::UnitScale * growth;
+		bounds.max += Vector3::UnitScale * growth;
+		return bounds;
 	}
 
 	void ParticleSystem::PrepareSimulation(float deltaTime)
 	{
-		// Clamp to avoid huge jumps (debugger pauses, hitches).
-		m_cachedDelta = std::min(std::max(deltaTime, 0.0f), 0.1f);
+		// Clamp to avoid huge jumps (debugger pauses, hitches). Time that was put off on purpose is not lost.
+		m_cachedDelta = std::clamp(deltaTime, 0.0f, 0.1f) + m_deferredTime;
+		m_deferredTime = 0.0f;
 
 		m_cachedWorldMatrix = Matrix4::Identity;
 		m_cachedWorldPos = Vector3::Zero;
@@ -1641,16 +1254,24 @@ namespace mmo
 		UpdateBoundingBox();
 	}
 
-	void ParticleSystem::UploadGpuBuffers()
+	void ParticleSystem::AddTo(ParticleGeometry& geometry)
 	{
-		if (!m_cachedCamera)
-		{
-			return;
-		}
+		m_shownIn = &geometry;
+		m_shownFrame = geometry.GetFrame();
 
-		for (auto& emitter : m_emitters)
+		for (const auto& emitter : m_emitters)
 		{
-			emitter->UploadGpuBuffers(*m_cachedCamera);
+			if (emitter->IsMeshMode())
+			{
+				if (m_cachedCamera && emitter->GetParameters().enabled)
+				{
+					emitter->RebuildInstanceBuffer(*m_cachedCamera);
+				}
+			}
+			else
+			{
+				geometry.Add(*emitter);
+			}
 		}
 	}
 
@@ -1664,8 +1285,18 @@ namespace mmo
 		Update(deltaTime);
 	}
 
-	void ParticleSystem::PopulateRenderQueue(RenderQueue& queue)
+	void ParticleSystem::PopulateRenderQueue(RenderQueue&)
 	{
+	}
+
+	void ParticleSystem::Queue(RenderQueue& queue)
+	{
+		// Left out of this frame because it is hidden, out of view or too far away. What it holds is from an earlier one.
+		if (!m_shownIn || m_shownFrame != m_shownIn->GetFrame())
+		{
+			return;
+		}
+
 		for (auto& emitter : m_emitters)
 		{
 			if (!emitter->GetParameters().enabled)

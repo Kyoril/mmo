@@ -231,10 +231,17 @@ namespace mmo
 		[[nodiscard]] const String& GetMovableType() const override;
 
 		/**
-		 * @brief Gets the local bounding box containing all segments.
-		 * @return The bounding box in local space.
+		 * @brief Gets the bounding box containing all segments.
+		 * @return The bounding box in world space.
 		 */
 		[[nodiscard]] const AABB& GetBoundingBox() const override;
+
+		/**
+		 * @brief Gets the bounding box, which is in world space already because the segments are.
+		 * @remark The base class would apply the placement of the node a second time. See ParticleSystem, which overrides
+		 *         it for the same reason.
+		 */
+		[[nodiscard]] const AABB& GetWorldBoundingBox(bool derive = false) const override;
 
 		/**
 		 * @brief Gets the bounding radius of all segments.
@@ -246,7 +253,12 @@ namespace mmo
 		 * @brief Adds this trail's renderables to the render queue.
 		 * @param queue The render queue to populate.
 		 */
+		/// @brief Does nothing: the scene draws its ribbons itself, see ParticleSystem::PopulateRenderQueue.
 		void PopulateRenderQueue(RenderQueue& queue) override;
+
+		/// @brief Adds the ribbon to the render queue if there is something to draw. Called by the scene.
+		void Queue(RenderQueue& queue);
+
 
 		/**
 		 * @brief Visits all renderables owned by this trail.

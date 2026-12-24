@@ -491,7 +491,7 @@ namespace mmo
 		m_projectileManager = std::make_unique<ProjectileManager>(*m_scene, &m_audio);
 
 		// Connect projectile impact signal to visualization service
-		m_projectileManager->projectileImpact.connect([](const proto_client::SpellEntry &spell, IProjectileTarget *target)
+		m_projectileManager->projectileImpact.connect([](const proto_client::SpellEntry &spell, IProjectileTarget *target, const uint64 casterGuid)
 													  {
 				std::vector<GameUnitC*> targets;
 				if (target)
@@ -502,7 +502,7 @@ namespace mmo
 						targets.push_back(unit.get());
 					}
 				}
-				SpellVisualizationService::Get().Apply(SpellVisualizationService::Event::Impact, spell, nullptr, targets); });
+				SpellVisualizationService::Get().Apply(SpellVisualizationService::Event::Impact, spell, nullptr, targets, ObjectMgr::Get<GameUnitC>(casterGuid).get()); });
 
 		m_debugPathVisualizer = std::make_unique<DebugPathVisualizer>(*m_scene);
 		m_worldPingVisualizer = std::make_unique<WorldPingVisualizer>(*m_scene);
@@ -1824,6 +1824,7 @@ namespace mmo
 		if (m_scene)
 		{
 			PROFILE_SCOPE("OnIdle::SceneSimulation");
+			m_scene->SetParticleQuality(m_renderSettings.GetParticleQuality());
 			m_scene->UpdateSimulation();
 		}
 	}
@@ -4601,7 +4602,7 @@ namespace mmo
 				{
 					targets.push_back(targetUnit.get());
 				}
-				SpellVisualizationService::Get().Apply(SpellVisualizationService::Event::Impact, *spell, nullptr, targets);
+				SpellVisualizationService::Get().Apply(SpellVisualizationService::Event::Impact, *spell, nullptr, targets, ObjectMgr::Get<GameUnitC>(casterId).get());
 			}
 		}
 
