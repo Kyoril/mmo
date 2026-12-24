@@ -418,16 +418,16 @@ TEST_CASE_METHOD(ServiceFixture, "Dungeon players count for the node of the inst
 {
 	Create(Limits(3));
 	service->OnNodeChanged(NodeB, { Alestia, Crypt }, 10000);
-	CHECK(service->PlaceInDungeon(1, Crypt, NodeB) == NodeB);
-	CHECK(service->PlaceInDungeon(2, Crypt, std::nullopt) == NodeA);
-	CHECK_FALSE(service->PlaceInDungeon(3, 77, std::nullopt).has_value());
+	CHECK(service->PlaceInDungeon(1, Crypt, GenerateInstanceId(), NodeB) == NodeB);
+	CHECK(service->PlaceInDungeon(2, Crypt, GenerateInstanceId(), std::nullopt) == NodeA);
+	CHECK_FALSE(service->PlaceInDungeon(3, 77, GenerateInstanceId(), std::nullopt).has_value());
 }
 
 TEST_CASE_METHOD(ServiceFixture, "Entering a dungeon frees a place for the queue", "[shard_service]")
 {
 	FillWorld();
 	Login(5);
-	service->PlaceInDungeon(1, Crypt, std::nullopt);
+	service->PlaceInDungeon(1, Crypt, GenerateInstanceId(), std::nullopt);
 	CHECK(ready == std::vector<uint64>{ 5 });
 }
 
@@ -584,7 +584,7 @@ TEST_CASE_METHOD(GroupFixture, "A member in another shard is sent to the leader"
 TEST_CASE_METHOD(GroupFixture, "Members on other maps and in dungeons stay where they are", "[shard_service][group]")
 {
 	CreateShards();
-	service->PlaceInDungeon(2, Crypt, std::nullopt);
+	service->PlaceInDungeon(2, Crypt, GenerateInstanceId(), std::nullopt);
 	service->OnEntered(2);
 	service->ReconcileGroup(GroupId, 1, { 1, 2, 99 });
 	CHECK(link.moves.empty());
@@ -594,7 +594,7 @@ TEST_CASE_METHOD(GroupFixture, "Without the leader on the map the members meet w
 {
 	CreateShards();
 	Put(3, second);
-	service->PlaceInDungeon(5, Crypt, std::nullopt);
+	service->PlaceInDungeon(5, Crypt, GenerateInstanceId(), std::nullopt);
 	service->ReconcileGroup(GroupId, 5, { 1, 2, 3, 5 });
 	REQUIRE(link.moves.size() == 1);
 	CHECK(link.moves[0].guid == 1);

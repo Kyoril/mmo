@@ -76,47 +76,6 @@ struct MockGuildDatabase : IGuildDatabase
 };
 
 // -----------------------------------------------------------------------
-// MockFriendDatabase
-// -----------------------------------------------------------------------
-
-struct MockFriendDatabase : IFriendDatabase
-{
-    std::vector<FriendData> friendListToReturn;
-    std::vector<uint64> admirersToReturn;
-    bool areFriendsResult = false;
-
-    std::optional<std::pair<uint64, uint64>> lastAddFriend;
-    std::optional<std::pair<uint64, uint64>> lastRemoveFriend;
-    std::optional<uint64> lastLoadFriendListCharId;
-
-    void AddFriend(uint64 characterId, uint64 friendId) override
-    {
-        lastAddFriend = { characterId, friendId };
-    }
-
-    void RemoveFriend(uint64 characterId, uint64 friendId) override
-    {
-        lastRemoveFriend = { characterId, friendId };
-    }
-
-    std::optional<std::vector<FriendData>> LoadFriendList(uint64 characterId) override
-    {
-        lastLoadFriendListCharId = characterId;
-        return friendListToReturn;
-    }
-
-    std::vector<uint64> GetCharactersWithFriend(uint64) override
-    {
-        return admirersToReturn;
-    }
-
-    bool AreFriends(uint64, uint64) override
-    {
-        return areFriendsResult;
-    }
-};
-
-// -----------------------------------------------------------------------
 // MockMOTDDatabase
 // -----------------------------------------------------------------------
 

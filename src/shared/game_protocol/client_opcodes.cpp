@@ -220,6 +220,10 @@ namespace mmo
 				{ "ShardArrival", PacketTarget::Node, gm_level::Player },
 				{ "SwitchWorldNow", PacketTarget::Realm, gm_level::Player },
 				{ "GmShardClose", PacketTarget::Realm, gm_level::SeniorGm },
+				{ "GmShardDrain", PacketTarget::Realm, gm_level::SeniorGm },
+				{ "GmNodeList", PacketTarget::Realm, gm_level::SeniorGm },
+				{ "GmNodeRetire", PacketTarget::Realm, gm_level::SeniorGm },
+				{ "GmNodeRetireCancel", PacketTarget::Realm, gm_level::SeniorGm },
 			};
 
 			static_assert(std::size(clientOpcodes) == client_realm_packet::Count_, "Every client opcode needs an entry here");

@@ -65,6 +65,10 @@ namespace mmo
 		/// @returns nullptr if the node is gone.
 		std::shared_ptr<World> GetWorldById(NodeId nodeId);
 
+		/// Gets a logged in world node by the name it is registered with.
+		/// @returns nullptr if there is none.
+		std::shared_ptr<World> GetWorldByName(const String& name);
+
 		/// Drops the connections a world node left behind. When a node lost its connection without the
 		/// realm noticing, the old one would keep attracting players until it times out.
 		/// @param world The connection that just logged in.

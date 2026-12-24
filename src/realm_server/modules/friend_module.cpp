@@ -2,19 +2,20 @@
 
 #include "friend_module.h"
 
-#include "database.h"
-#include "friend_mgr.h"
 #include "player_manager.h"
 
 #include "log/default_log_levels.h"
 
 namespace mmo
 {
-	FriendModule::FriendModule(FriendMgr& friendMgr, PlayerManager& playerManager, AsyncDatabase& database)
-		: m_friendMgr(friendMgr)
+	FriendModule::FriendModule(MessageBus& bus, PlayerManager& playerManager)
+		: m_bus(bus)
 		, m_playerManager(playerManager)
-		, m_database(database)
 	{
+		const Endpoint self = Endpoint::Worker(LocalWorker);
+		bus.Handle<FriendList>(self, [this](Endpoint, const FriendList& message) { OnFriendList(message); });
+		bus.Handle<FriendResult>(self, [this](Endpoint, const FriendResult& message) { OnFriendResult(message); });
+		bus.Handle<FriendStatus>(self, [this](Endpoint, const FriendStatus& message) { OnFriendStatus(message); });
 	}
 
 	void FriendModule::RegisterPacketHandlers(Player& player, Player::PacketHandlerHandleContainer& handlers)
@@ -27,9 +28,9 @@ namespace mmo
 		{
 			return OnFriendRemove(player, packet);
 		});
-		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::FriendListRequest, [this, &player](game::IncomingPacket& packet)
+		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::FriendListRequest, [this, &player](game::IncomingPacket&)
 		{
-			return OnFriendListRequest(player, packet);
+			return OnFriendListRequest(player);
 		});
 
 		// Friendships are one-sided and take effect immediately, so there is never an invite to
@@ -40,77 +41,24 @@ namespace mmo
 		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::FriendDecline, ignore);
 	}
 
-	void FriendModule::OnEnteredWorld(Player& player)
+	void FriendModule::OnCharacterLoading(Player& player, const uint64 characterGuid, std::function<void()> loaded)
 	{
-		// The cached list is loaded even while the module is off: level updates and the
-		// already-friends check work on it, and it is ready when the module comes back.
-		ReloadFriendList(player.GetCharacterGuid());
-
-		if (IsAvailableTo(player))
-		{
-			m_friendMgr.NotifyFriendStatusChange(player.GetCharacterGuid(), true);
-		}
-	}
-
-	void FriendModule::OnLeftWorld(Player& player)
-	{
-		if (IsAvailableTo(player))
-		{
-			m_friendMgr.NotifyFriendStatusChange(player.GetCharacterGuid(), false);
-		}
-	}
-
-	void FriendModule::OnLevelChanged(Player& player, uint32 /*previousLevel*/)
-	{
-		// Friend lists are database snapshots taken when a player logged in, so a level up only
-		// reaches everyone who befriended this character if their cached entry is refreshed and
-		// their list is sent again.
-		const std::vector<uint64> changedCharacters = m_friendMgr.UpdateCachedFriendLevel(player.GetCharacterGuid(), player.GetCharacterLevel());
-
-		for (const uint64 characterGuid : changedCharacters)
-		{
-			Player* friendOfMine = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
-			if (friendOfMine && IsAvailableTo(*friendOfMine))
+		// The login waits for the list because friends count when the character gets its shard. The answer
+		// itself is not needed: placement hears about the friends before it comes.
+		m_bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Friends), OpenFriendList{ characterGuid, player.GetSessionId() },
+			[characterGuid, loaded = std::move(loaded)](const std::optional<FriendListOpened>& answer)
 			{
-				SendFriendList(*friendOfMine);
-			}
-		}
-	}
-
-	void FriendModule::OnCharacterDeleting(Player& /*player*/, const uint64 characterGuid)
-	{
-		// Remove the character from every friend list it is on
-		auto handler = [this, characterGuid](const std::vector<uint64>& friendIds)
-		{
-			if (friendIds.empty())
-			{
-				return;
-			}
-
-			DLOG("Removing character " << characterGuid << " from " << friendIds.size() << " friend lists");
-
-			for (const uint64 friendId : friendIds)
-			{
-				m_database.asyncRequestKeyed<void>(characterGuid, [characterGuid, friendId](auto&& database)
-					{
-						database->RemoveFriend(friendId, characterGuid);
-					},
-					[characterGuid, friendId](const bool success)
-					{
-						if (!success)
-						{
-							ELOG("Failed to remove friendship between " << friendId << " and deleted character " << characterGuid);
-						}
-					});
-
-				if (m_playerManager.GetPlayerByCharacterGuid(friendId))
+				if (!answer)
 				{
-					ReloadFriendList(friendId);
+					WLOG("Character " << characterGuid << " logs in without its friend list: no answer");
 				}
-			}
-		};
+				loaded();
+			});
+	}
 
-		m_database.asyncRequestKeyed(characterGuid, std::move(handler), &IDatabase::GetCharactersWithFriend, characterGuid);
+	void FriendModule::OnLoadingAborted(Player& player, const uint64 characterGuid)
+	{
+		SendToService(CloseFriendList{ characterGuid, player.GetSessionId() });
 	}
 
 	PacketParseResult FriendModule::OnFriendInvite(Player& player, game::IncomingPacket& packet)
@@ -132,76 +80,8 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		if (const Player* targetPlayer = m_playerManager.GetPlayerByCharacterName(targetName))
-		{
-			AddFriend(player, targetPlayer->GetCharacterGuid(), targetName);
-			return PacketParseResult::Pass;
-		}
-
-		// The target is offline: look the name up in the database
-		const uint64 myGuid = player.GetCharacterGuid();
-		auto handler = [this, myGuid, targetName](const std::optional<DatabaseId> targetGuid)
-		{
-			Player* me = m_playerManager.GetPlayerByCharacterGuid(myGuid);
-			if (!me)
-			{
-				return;
-			}
-
-			if (!targetGuid)
-			{
-				SendFriendCommandResult(*me, game::friend_command_result::PlayerNotFound, targetName);
-				return;
-			}
-
-			AddFriend(*me, *targetGuid, targetName);
-		};
-
-		m_database.asyncRequest(std::move(handler), &IDatabase::GetCharacterIdByName, targetName);
+		SendToService(AddFriend{ player.GetCharacterGuid(), std::move(targetName) });
 		return PacketParseResult::Pass;
-	}
-
-	void FriendModule::AddFriend(Player& player, const uint64 targetGuid, const String& targetName)
-	{
-		const uint64 myGuid = player.GetCharacterGuid();
-
-		if (targetGuid == myGuid)
-		{
-			SendFriendCommandResult(player, game::friend_command_result::CannotAddSelf, targetName);
-			return;
-		}
-
-		if (m_friendMgr.AreFriends(myGuid, targetGuid))
-		{
-			SendFriendCommandResult(player, game::friend_command_result::AlreadyFriends, targetName);
-			return;
-		}
-
-		if (!m_friendMgr.CanAddFriend(myGuid))
-		{
-			SendFriendCommandResult(player, game::friend_command_result::FriendListFull, targetName);
-			return;
-		}
-
-		// One-sided friendship: directly add the target to the player's list
-		auto handler = [this, myGuid, targetGuid, targetName](const bool success)
-		{
-			if (!success)
-			{
-				ELOG("Failed to add friendship between " << myGuid << " and " << targetGuid);
-				return;
-			}
-
-			ILOG("Friendship established (one-sided) between " << myGuid << " and " << targetGuid);
-			ReloadFriendList(myGuid);
-
-			if (Player* me = m_playerManager.GetPlayerByCharacterGuid(myGuid))
-			{
-				SendFriendCommandResult(*me, game::friend_command_result::Success, targetName);
-			}
-		};
-
-		m_database.asyncRequestKeyed(myGuid, std::move(handler), &IDatabase::AddFriend, myGuid, targetGuid);
 	}
 
 	PacketParseResult FriendModule::OnFriendRemove(Player& player, game::IncomingPacket& packet)
@@ -223,46 +103,11 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		const uint64 myGuid = player.GetCharacterGuid();
-
-		uint64 friendGuid = 0;
-		for (const auto& friendData : m_friendMgr.GetCachedFriends(myGuid))
-		{
-			if (friendData.name == friendName)
-			{
-				friendGuid = friendData.guid;
-				break;
-			}
-		}
-
-		if (friendGuid == 0)
-		{
-			SendFriendCommandResult(player, game::friend_command_result::NotFriends, friendName);
-			return PacketParseResult::Pass;
-		}
-
-		auto handler = [this, myGuid, friendGuid, friendName](const bool success)
-		{
-			if (!success)
-			{
-				ELOG("Failed to remove friendship between " << myGuid << " and " << friendGuid);
-				return;
-			}
-
-			ILOG("Friendship removed between " << myGuid << " and " << friendGuid);
-			ReloadFriendList(myGuid);
-
-			if (Player* me = m_playerManager.GetPlayerByCharacterGuid(myGuid))
-			{
-				SendFriendCommandResult(*me, game::friend_command_result::Success, friendName);
-			}
-		};
-
-		m_database.asyncRequestKeyed(myGuid, std::move(handler), &IDatabase::RemoveFriend, myGuid, friendGuid);
+		SendToService(RemoveFriend{ player.GetCharacterGuid(), std::move(friendName) });
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult FriendModule::OnFriendListRequest(Player& player, game::IncomingPacket& /*packet*/)
+	PacketParseResult FriendModule::OnFriendListRequest(Player& player)
 	{
 		if (!player.HasCharacterGuid())
 		{
@@ -275,45 +120,64 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		SendFriendList(player);
+		SendToService(AskFriendList{ player.GetCharacterGuid() });
 		return PacketParseResult::Pass;
 	}
 
-	void FriendModule::ReloadFriendList(const uint64 characterGuid)
+	void FriendModule::OnFriendList(const FriendList& message)
 	{
-		m_friendMgr.LoadCharacterFriends(characterGuid, [this, characterGuid](const std::vector<FriendData>&)
+		Player* const player = FindPlayer(message.character);
+		if (!player)
 		{
-			Player* player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
-			if (player && IsAvailableTo(*player))
+			return;
+		}
+
+		player->SendPacket([&message](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::FriendListUpdate);
+			packet << io::write<uint16>(message.friends.size());
+			for (const FriendEntry& entry : message.friends)
 			{
-				SendFriendList(*player);
+				packet
+					<< io::write<uint64>(entry.character)
+					<< io::write_dynamic_range<uint8>(entry.name)
+					<< io::write<uint32>(entry.level)
+					<< io::write<uint32>(entry.raceId)
+					<< io::write<uint32>(entry.classId)
+					<< io::write<uint8>(entry.isOnline);
 			}
+			packet.Finish();
 		});
 	}
 
-	void FriendModule::SendFriendList(Player& player)
+	void FriendModule::OnFriendResult(const FriendResult& message)
 	{
-		const std::vector<FriendData>& friends = m_friendMgr.GetCachedFriends(player.GetCharacterGuid());
-
-		player.SendPacket([this, &friends](game::OutgoingPacket& packet)
+		if (Player* const player = FindPlayer(message.character))
 		{
-			packet.Start(game::realm_client_packet::FriendListUpdate);
-			packet << io::write<uint16>(static_cast<uint16>(friends.size()));
+			SendFriendCommandResult(*player, message.result, message.name);
+		}
+	}
 
-			for (const auto& friendData : friends)
+	void FriendModule::OnFriendStatus(const FriendStatus& message)
+	{
+		for (const uint64 recipient : message.recipients)
+		{
+			if (Player* const player = FindPlayer(recipient))
 			{
-				packet << io::write<uint64>(friendData.guid);
-				packet << io::write_dynamic_range<uint8>(friendData.name);
-				packet << io::write<uint32>(friendData.level);
-				packet << io::write<uint32>(friendData.raceId);
-				packet << io::write<uint32>(friendData.classId);
-
-				const bool online = m_playerManager.GetPlayerByCharacterGuid(friendData.guid) != nullptr;
-				packet << io::write<uint8>(online ? 1 : 0);
+				player->SendPacket([&message](game::OutgoingPacket& packet)
+				{
+					packet.Start(game::realm_client_packet::FriendStatusChange);
+					packet << io::write<uint64>(message.character) << io::write<uint8>(message.isOnline);
+					packet.Finish();
+				});
 			}
+		}
+	}
 
-			packet.Finish();
-		});
+	Player* FriendModule::FindPlayer(const uint64 characterGuid) const
+	{
+		Player* const player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
+		return player && IsAvailableTo(*player) ? player : nullptr;
 	}
 
 	void SendFriendCommandResult(Player& player, const uint8 result, const String& playerName)

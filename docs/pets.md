@@ -163,7 +163,7 @@ state with `GetPet`, `GetPetName`, `GetOwner`, `CountUnitsOwnedBy` and friends (
   channel, `DusklingSummonCircle.hpar`, ritual loop 430; release burst `DusklingSummonBurst.hpar`,
   sound 431 and the summon line 424); Dismiss Duskling's visualization 139 plays line 425. Hit lines
   react to melee hits only (`CombatLogClient`), not to spell damage.
-- E2E: `e2e/scenarios/pet_temporary_swarm.lua`, `pet_persistent.lua`, `gm_pet_commands.lua`,
+- E2E: `e2e/scenarios/pet_persistent.lua`, `merge_zero_busy.lua` (temporary pets),
   `acolyte_shadow_binding.lua`.
 - Unit tests: the `[pets]` tag in `game_server_tests`, `realm_server_tests`, `game_protocol_tests`,
   `game_client_tests` and `client_ui_tests`.

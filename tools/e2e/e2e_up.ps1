@@ -31,11 +31,9 @@ param(
 	# With -Shards: one node runs all shards. For scenarios with the header "-- e2e-stack: onenode".
 	[switch]$OneNode,
 	# With -Shards: up to three players per shard, so that one shard can take the players of the other when
-	# it closes. For scenarios with the header "-- e2e-stack: merging", with -AutoMerge for "automerge" and
+	# it closes. For scenarios with the header "-- e2e-stack: merging" and
 	# with only the first node reachable for "mixedmerging".
 	[switch]$Merging,
-	# With -Merging: half-empty shards merge on their own, within seconds.
-	[switch]$AutoMerge,
 	# With -Shards: two nodes, but one shard per map. For scenarios with the header "-- e2e-stack: retiring".
 	[switch]$SingleShard
 )
@@ -118,9 +116,9 @@ shards =
 	maxPerMap = $(if ($SingleShard) { 1 } else { 2 })
 	softLimit = $(if ($Merging) { 3 } else { 1 })
 	hardLimit = $(if ($AllDirect -or $OneNode -or $Merging) { 5 } else { 2 })
-	autoMerge = $([int][bool]$AutoMerge)
-	mergeAfterSeconds = 5
+	autoMerge = 0
 	closeCountdownSeconds = 15
+	moveRetrySeconds = 6
 )
 "@
 }

@@ -1,0 +1,341 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#include "catch.hpp"
+#include "message_bus_fixture.h"
+
+#include "realm_server/services/directory/directory_service.h"
+#include "realm_server/sessions/session_presence.h"
+#include "realm_server/sessions/whisper.h"
+
+#include <string>
+#include <vector>
+
+using namespace mmo;
+
+namespace
+{
+	constexpr WorkerId OtherWorker = 2;
+
+	struct DirectoryFixture : MessageBusFixture
+	{
+		DirectoryService directory{ bus };
+
+		/// What the directory published, in readable form.
+		std::vector<std::string> events;
+
+		DirectoryFixture()
+		{
+			const Endpoint listener = Endpoint::Service(ServiceId::Channels);
+			bus.Subscribe<CharacterOnline>(listener, [this](const CharacterOnline& event)
+			{
+				events.push_back("online " + event.profile.name + (event.profile.level != 1 ? "(" + std::to_string(event.profile.level) + ")" : "") + " " + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
+			});
+			bus.Subscribe<CharacterInWorld>(listener, [this](const CharacterInWorld& event)
+			{
+				events.push_back("world " + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
+			});
+			bus.Subscribe<CharacterLevelChanged>(listener, [this](const CharacterLevelChanged& event)
+			{
+				events.push_back("level " + std::to_string(event.character) + " " + std::to_string(event.level));
+			});
+			bus.Subscribe<CharacterDeleted>(listener, [this](const CharacterDeleted& event)
+			{
+				events.push_back("deleted " + std::to_string(event.character));
+			});
+			bus.Subscribe<CharacterOffline>(listener, [this](const CharacterOffline& event)
+			{
+				events.push_back("offline " + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
+			});
+		}
+
+		void Enter(const uint64 character, const uint64 session, const String& name, const WorkerId worker = LocalWorker)
+		{
+			Tell(CharacterEntered{ character, session, { name, 1, 2, 3 } }, worker);
+		}
+
+		template<class T>
+		void Tell(T message, const WorkerId worker = LocalWorker)
+		{
+			bus.Send(Endpoint::Worker(worker), Endpoint::Service(ServiceId::Directory), std::move(message));
+			Deliver();
+		}
+
+		void Leave(const uint64 character, const uint64 session, const WorkerId worker = LocalWorker)
+		{
+			bus.Send(Endpoint::Worker(worker), Endpoint::Service(ServiceId::Directory), CharacterLeft{ character, session });
+			Deliver();
+		}
+
+		/// Gets "<character>@<worker>", or an empty text if nobody is found.
+		std::string Find(const String& name)
+		{
+			std::string found = "no answer";
+			bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), FindCharacter{ name },
+				[&found](const std::optional<CharacterFound>& answer)
+				{
+					REQUIRE(answer);
+					found = answer->isOnline ? std::to_string(answer->character) + "@" + std::to_string(answer->worker) : std::string();
+				});
+			Deliver();
+			return found;
+		}
+	};
+}
+
+TEST_CASE("A character is found by name with its worker", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Enter(20, 1, "Berta", OtherWorker);
+
+	CHECK(f.Find("Anna") == "10@1");
+	CHECK(f.Find("Berta") == "20@2");
+}
+
+TEST_CASE("Nobody is found under an unknown name", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+
+	CHECK(f.Find("Berta").empty());
+	CHECK(f.Find("anna").empty());
+	CHECK(f.Find("").empty());
+}
+
+TEST_CASE("A character that left is not found", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Leave(10, 1);
+
+	CHECK(f.Find("Anna").empty());
+}
+
+TEST_CASE("The older session leaving does not take the newer one offline", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Enter(10, 1, "Anna", OtherWorker);
+	CHECK(f.Find("Anna") == "10@2");
+
+	f.Leave(10, 1);
+	CHECK(f.Find("Anna") == "10@2");
+	CHECK(f.events == std::vector<std::string>{ "online Anna 10 1/1", "online Anna 10 2/1", "offline 10 1/1" });
+}
+
+TEST_CASE("The newer session leaving brings the older one back", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Enter(10, 2, "Anna", OtherWorker);
+	f.Leave(10, 2, OtherWorker);
+
+	CHECK(f.Find("Anna") == "10@1");
+	CHECK(f.events == std::vector<std::string>{ "online Anna 10 1/1", "online Anna 10 2/2", "offline 10 2/2", "online Anna 10 1/1" });
+}
+
+TEST_CASE("Only the session that left goes offline", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Leave(10, 2);
+	f.Leave(10, 1, OtherWorker);
+	CHECK(f.Find("Anna") == "10@1");
+	CHECK(f.events == std::vector<std::string>{ "online Anna 10 1/1" });
+}
+
+TEST_CASE("A renamed character is not found under its old name", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Enter(10, 2, "Berta");
+	CHECK(f.Find("Anna").empty());
+	CHECK(f.Find("Berta") == "10@1");
+}
+
+TEST_CASE("Leaving twice is harmless", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Leave(10, 1);
+	f.Leave(10, 1);
+	f.Leave(99, 5);
+
+	CHECK(f.events == std::vector<std::string>{ "online Anna 10 1/1", "offline 10 1/1" });
+	f.Enter(10, 2, "Anna");
+	CHECK(f.Find("Anna") == "10@1");
+}
+
+TEST_CASE("The profile of a character arrives with it", "[directory]")
+{
+	DirectoryFixture f;
+	CharacterProfile profile;
+	f.bus.Subscribe<CharacterOnline>(Endpoint::Service(ServiceId::Channels), [&profile](const CharacterOnline& event) { profile = event.profile; });
+	f.Tell(CharacterEntered{ 10, 1, { "Anna", 7, 300, 400 } });
+
+	CHECK(profile.name == "Anna");
+	CHECK(profile.level == 7);
+	CHECK(profile.raceId == 300);
+	CHECK(profile.classId == 400);
+}
+
+TEST_CASE("Reaching the world is announced once", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Tell(CharacterReachedWorld{ 10, 1 });
+	f.Tell(CharacterReachedWorld{ 10, 1 });
+
+	CHECK(f.events == std::vector<std::string>{ "online Anna 10 1/1", "world 10 1/1" });
+}
+
+TEST_CASE("Only the newest session reaches the world", "[directory]")
+{
+	DirectoryFixture f;
+	f.Tell(CharacterReachedWorld{ 10, 1 });
+	f.Enter(10, 1, "Anna");
+	f.Enter(10, 2, "Anna");
+	f.events.clear();
+
+	f.Tell(CharacterReachedWorld{ 10, 1 });
+	f.Tell(CharacterReachedWorld{ 10, 2 }, OtherWorker);
+	CHECK(f.events.empty());
+
+	// It was in the world all the time, and now it counts again.
+	f.Leave(10, 2);
+	CHECK(f.events == std::vector<std::string>{ "offline 10 1/2", "online Anna 10 1/1", "world 10 1/1" });
+}
+
+TEST_CASE("A new level is announced and kept", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Tell(CharacterLeveled{ 10, 1, 7 });
+	f.Enter(10, 2, "Anna");
+	f.Leave(10, 2);
+
+	CHECK(f.events == std::vector<std::string>{ "online Anna 10 1/1", "level 10 7", "online Anna 10 1/2", "offline 10 1/2", "online Anna(7) 10 1/1" });
+}
+
+TEST_CASE("The level of a session that does not count is not announced", "[directory]")
+{
+	DirectoryFixture f;
+	f.Tell(CharacterLeveled{ 10, 1, 7 });
+	f.Enter(10, 1, "Anna");
+	f.Enter(10, 2, "Anna");
+	f.events.clear();
+	f.Tell(CharacterLeveled{ 10, 1, 7 });
+	f.Tell(CharacterLeveled{ 10, 3, 7 });
+
+	CHECK(f.events.empty());
+}
+
+TEST_CASE("A deleted character is announced", "[directory]")
+{
+	DirectoryFixture f;
+	f.Tell(DeleteCharacter{ 10 });
+	CHECK(f.events == std::vector<std::string>{ "deleted 10" });
+}
+
+TEST_CASE("A session without a character reports nothing", "[directory]")
+{
+	DirectoryFixture f;
+	SessionPresence presence{ f.bus, LocalWorker };
+	const uint64 session = presence.AddSession();
+	presence.ReachWorld(session);
+	presence.SetLevel(session, 5);
+	CHECK(f.queue.empty());
+
+	presence.SetCharacter(session, 10, { "Anna", 4 });
+	presence.ReachWorld(session);
+	presence.SetLevel(session, 4);
+	presence.SetLevel(session, 5);
+	presence.SetLevel(session, 5);
+	f.Deliver();
+	CHECK(f.events == std::vector<std::string>{ "online Anna(4) 10 1/1", "world 10 1/1", "level 10 5" });
+}
+
+TEST_CASE("A session tells the directory only what changes", "[directory]")
+{
+	DirectoryFixture f;
+	SessionPresence presence{ f.bus, LocalWorker };
+	const uint64 first = presence.AddSession();
+	const uint64 second = presence.AddSession();
+	CHECK(first != 0);
+	CHECK(first != second);
+
+	presence.SetCharacter(first, 10, { "Anna" });
+	presence.SetCharacter(first, 10, { "Anna" });
+	f.Deliver();
+	CHECK(f.events.size() == 1);
+
+	SECTION("Another character replaces the first")
+	{
+		presence.SetCharacter(first, 11, { "Alma" });
+		f.Deliver();
+		CHECK(f.Find("Anna").empty());
+		CHECK(f.Find("Alma") == "11@1");
+	}
+
+	SECTION("Without a character the session is offline")
+	{
+		presence.ClearCharacter(first);
+		presence.ClearCharacter(first);
+		presence.RemoveSession(first);
+		f.Deliver();
+		CHECK(f.events.size() == 2);
+		CHECK(f.Find("Anna").empty());
+	}
+
+	SECTION("A session that ends takes its character offline")
+	{
+		presence.RemoveSession(first);
+		presence.RemoveSession(second);
+		f.Deliver();
+		CHECK(f.events.size() == 2);
+		CHECK(f.Find("Anna").empty());
+	}
+}
+
+TEST_CASE("Two whispers to one player arrive in the order they were written", "[directory]")
+{
+	DirectoryFixture f;
+	std::vector<std::string> received;
+	f.bus.Handle<DeliverWhisper>(Endpoint::Worker(OtherWorker), [&received](Endpoint, const DeliverWhisper& whisper)
+	{
+		received.push_back(std::to_string(whisper.sender) + ">" + std::to_string(whisper.recipient) + " " + whisper.text);
+	});
+	f.Enter(20, 1, "Berta", OtherWorker);
+
+	std::vector<WhisperResult> results;
+	const auto collect = [&results](const WhisperResult result) { results.push_back(result); };
+	const String longText(512, 'x');
+	SendWhisper(f.bus, Endpoint::Worker(LocalWorker), 10, "Berta", "first", collect);
+	SendWhisper(f.bus, Endpoint::Worker(LocalWorker), 10, "Berta", longText, collect);
+	CHECK(received.empty());
+	f.Deliver();
+
+	CHECK(received == std::vector<std::string>{ "10>20 first", "10>20 " + longText });
+	CHECK(results == std::vector<WhisperResult>{ WhisperResult::Sent, WhisperResult::Sent });
+}
+
+TEST_CASE("A whisper to nobody reports NotOnline", "[directory]")
+{
+	DirectoryFixture f;
+	std::vector<WhisperResult> results;
+	SendWhisper(f.bus, Endpoint::Worker(LocalWorker), 10, "Berta", "hello", [&results](const WhisperResult result) { results.push_back(result); });
+	f.Deliver();
+
+	CHECK(results == std::vector<WhisperResult>{ WhisperResult::NotOnline });
+}
+
+TEST_CASE("A whisper without an answer reports Unavailable", "[directory]")
+{
+	// No directory here.
+	MessageBusFixture f;
+	std::vector<WhisperResult> results;
+	SendWhisper(f.bus, Endpoint::Worker(LocalWorker), 10, "Berta", "hello", [&results](const WhisperResult result) { results.push_back(result); });
+	f.Deliver();
+
+	CHECK(results == std::vector<WhisperResult>{ WhisperResult::Unavailable });
+}

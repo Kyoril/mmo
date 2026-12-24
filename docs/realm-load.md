@@ -1,0 +1,97 @@
+# What one realm process carries
+
+Measured on 2026-12-23 with [tools/realm_load](../tools/realm_load/README.md), as the first step of
+[several realm processes behind one realm](superpowers/specs/2026-12-23-realm-workers-design.md).
+
+**One realm process carries 10,000 simultaneous players at about half a core of its main thread, 5,000 at about a quarter.** Before this
+step no run with 5,000 was valid. With every character saved once a minute, the database is the next limit: see [Database](#database).
+
+## What was measured
+
+- Machine: Intel Core i9-13900K (32 threads), 64 GB, Windows 11. Realm, login server, MySQL 8.0.33 and the tool share it, servers and
+  database on an SSD. Release build. The log is written line by line, as in production.
+- 4 played world nodes with 60 s of measurement after everybody is in the world, coming in at 150 logins per second.
+- What a player does: a save per minute, a health and position report to the group every 3 s, a whisper every 2 min, a group message
+  every minute, a channel message and a change of the map every 10 min, a relogin every 30 min. 60 % are in groups of five. These are
+  estimates, not recorded play.
+- Not included: movement, combat and everything else that players connected directly to the world nodes do not send through the realm.
+  Players that are proxied through the realm cost much more.
+- The clients have a session key already. The login server only confirms it, so the password login of the login server is **not** measured.
+
+A run is valid if every client stayed in the world and the tool kept its own schedule.
+
+## Results
+
+"Before" is commit 8707080eb. "Indexes" finds players by id, name and account through indexes. "Places" also keeps lists of who has a
+place in which shard and on which node. "Channels" also sends whispers and channels through messages
+([the realm's services](realm-services.md)), divides channels into rooms of 2,000 and sends all texts of a room to a client at once. The
+played clients have neither friends nor a guild, so the last row only shows that logins and everything else did not get more expensive. Main thread is its share of one core: the realm does its work on one thread and is full at 100 %.
+The delays are what 99 % of the whispers and saves stay below.
+
+| Players | Version | Valid | Main thread | Whisper | Save | Memory |
+|---|---|---|---|---|---|---|
+| 250 | before | yes | 1.0 % | 1 ms | 13 ms | 37 MB |
+| 250 | indexes | yes | 0.6 % | 1 ms | 11 ms | 27 MB |
+| 500 | before | yes | 1.6 % | 1 ms | 10 ms | 28 MB |
+| 500 | indexes | yes | 1.5 % | 1 ms | 11 ms | 28 MB |
+| 1,000 | before | yes | 4.6 % | 14 ms | 20 ms | 65 MB |
+| 1,000 | indexes | yes | 3.7 % | 8 ms | 22 ms | 57 MB |
+| 2,000 | before | yes | 14.3 % | 70 ms | 94 ms | 103 MB |
+| 2,000 | indexes | yes | 8.2 % | 37 ms | 47 ms | 105 MB |
+| 5,000 | before | **no**, 4,055 got in | | | | |
+| 5,000 | before, 40 logins/s | **no**, 4,682 got in | | | | |
+| 5,000 | indexes, three runs | yes | 23.5 / 37.5 / 22.7 % | 119 / 127 / 124 ms | 155 / 175 / 158 ms | 224 MB |
+| 5,000 | indexes, buffered log | yes | 38.4 % | 126 ms | 175 ms | 225 MB |
+| 5,000 | places | yes | 21.7 % | 120 ms | 159 ms | 224 MB |
+| 7,000 | indexes | yes | 35.2 % | 187 ms | 240 ms | 305 MB |
+| 10,000 | before | **no**, 4,462 got in | | | | |
+| 10,000 | indexes | **no** | 98.4 % | 63 s | lost | 405 MB |
+| 10,000 | places, two runs | yes | 51.6 / 51.9 % | 300 / 313 ms | 391 / 448 ms | 433 MB |
+| 5,000 | channels | yes | 18.2 % | 80 ms | 79 ms | 236 MB |
+| 10,000 | channels, three runs | yes | 41.7 / 43.5 % (first run not kept) | 168 / 163 / 167 ms | 193 / 204 / 200 ms | 427 MB |
+| 10,000 | friends and guilds as services | yes | 43.3 % | 153 ms | 183 ms | 437 MB |
+
+The three equal runs with 5,000 players differ by more than half, so a difference of ten points between two single runs means nothing.
+Buffering the log brought nothing measurable on an SSD. More than 10,000 players were not tried.
+
+## Where the time goes
+
+Samples of the main thread, share of its busy time:
+
+- **10,000 players, indexes:** 99 % in `ShardService::GatherGroups`. Every member who joined a group made the realm count the players of
+  all shards again for every member of every group. This is what "places" removed.
+- **10,000 players, places** (busy half of the time): about 40 % sending to sockets, one system call per packet. About 25 % is
+  the distribution of channel messages (then `ChannelMgr::Flush`), mostly sending as well, and about 25 % `ShardService::GatherGroups`. These overlap.
+
+What still grows faster than the number of players, as input for the next steps:
+
+- Channel messages went to every member, and everybody is in the default channels: twice the players were four times the packets. Rooms
+  end this growth, because nobody reads more than 1,999 others. "Channels" shows it: about ten points less of the main thread with 10,000
+  players, and half the delay for the slowest whispers and saves. The main thread was not sampled again.
+- `ShardService::GatherGroups` still looks at every member of every group whenever anybody moves or a group changes, as soon as one map
+  has more than one shard.
+
+## Database
+
+The realm writes with four connections. MySQL ran with its defaults: every commit is flushed to the disk, 128 MB of buffer.
+
+| Saves asked for | Connections | Saves done | Valid |
+|---|---|---|---|
+| 167 per second (10,000 players, once a minute) | 4 | all, 99 % within 450 ms | yes |
+| 1,640 per second (10,000 players, every 6 s) | 4 | about 480 per second, the queue grew to 47 s | **no** |
+| 1,650 per second (10,000 players, every 6 s) | 16 | about 1,240 per second, the queue grew to 20 s | **no** |
+
+100,000 players that are saved once a minute are about 1,700 saves per second. Four connections do less than a third of that, sixteen about
+three quarters. More connections (`poolSize` in the realm's configuration) are the first thing to try, the settings of MySQL the second.
+Both were single runs on a desktop machine, so they show the order of size and not what a database server can do. Whether one database is
+enough for 100,000 players is open.
+
+## The assumptions of the design
+
+| Assumption | Result |
+|---|---|
+| A worker carries 5,000 players at no more than half a core | holds, with room: 10,000 were valid at about half a core |
+| 100,000 players on 20 workers | holds for the work of the clients. The hub does not exist yet and is measured in step 5 |
+| Hub: 170 logins per second | not measured. One realm process took 150 per second |
+| Database: about 1,700 saves per second | does not hold on this machine: about 480 with 4 connections, 1,240 with 16 |
+| Password logins of the login server | not measured |

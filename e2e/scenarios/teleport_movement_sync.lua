@@ -1,3 +1,6 @@
+-- e2e-own-character: tms
+-- The walks start where a new character stands: east of there the ground rises above their targets.
+--
 -- Regression: after a teleport - within the map and across maps - the server goes on accepting
 -- the client's movement.
 --

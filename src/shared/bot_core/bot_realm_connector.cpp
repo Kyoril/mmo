@@ -739,6 +739,7 @@ namespace mmo
 		RegisterPacketHandler(game::realm_client_packet::ShutdownCountdown, *this, &BotRealmConnector::OnShutdownCountdown);
 		RegisterPacketHandler(game::realm_client_packet::WorldNotice, *this, &BotRealmConnector::OnWorldNotice);
 		RegisterPacketHandler(game::realm_client_packet::GmShardListResult, *this, &BotRealmConnector::OnGmShardListResult);
+		RegisterPacketHandler(game::realm_client_packet::GmNodeListResult, *this, &BotRealmConnector::OnGmNodeListResult);
 		RegisterPacketHandler(game::realm_client_packet::WorldClosing, *this, &BotRealmConnector::OnWorldClosing);
 
 		// Pet packets. Experience and learned-spell notices are followed by a PetSpells that carries
@@ -3568,6 +3569,41 @@ namespace mmo
 			});
 	}
 
+	void BotRealmConnector::GmShardDrain(const std::string& shard)
+	{
+		sendSinglePacket([&shard](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmShardDrain);
+			packet << io::write_dynamic_range<uint8>(shard);
+			packet.Finish();
+		});
+	}
+
+	void BotRealmConnector::GmNodeList()
+	{
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmNodeList);
+			packet.Finish();
+		});
+	}
+
+	void BotRealmConnector::GmNodeRetire(const std::string& name, const uint32 seconds)
+	{
+		sendSinglePacket([&name, seconds](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmNodeRetire);
+			packet << io::write_dynamic_range<uint8>(name) << io::write<uint32>(seconds);
+			packet.Finish();
+		});
+	}
+
+	void BotRealmConnector::GmNodeRetireCancel(const std::string& name)
+	{
+		sendSinglePacket([&name](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GmNodeRetireCancel);
+			packet << io::write_dynamic_range<uint8>(name);
+			packet.Finish();
+		});
+	}
+
 	void BotRealmConnector::SwitchWorldNow()
 	{
 		sendSinglePacket([](game::OutgoingPacket& packet) {
@@ -3598,6 +3634,18 @@ namespace mmo
 		}
 
 		++m_shardListCounter;
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnGmNodeListResult(game::IncomingPacket& packet)
+	{
+		if (!(packet >> m_lastNodeList))
+		{
+			ELOG("Failed to read GmNodeListResult packet");
+			return PacketParseResult::Disconnect;
+		}
+
+		++m_nodeListCounter;
 		return PacketParseResult::Pass;
 	}
 

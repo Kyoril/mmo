@@ -1,3 +1,6 @@
+-- e2e-own-character: mvt
+-- The walks start where a new character stands: east of there the ground rises above their targets.
+--
 -- Regression: client movement pipeline — nav-mesh pathing, movement packets
 -- passing server-side anti-cheat validation, position replication.
 

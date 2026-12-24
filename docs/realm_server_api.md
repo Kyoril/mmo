@@ -148,6 +148,32 @@ Creates a new world node with authentication credentials.
 
 Every persistent map runs in one or more shards. See [world-shards.md](world-shards.md).
 
+#### GET /cluster
+
+Describes world nodes, shards, dungeon instances, limits and login queues in one answer. The realm calculates it at most every
+5 seconds, however many ask, and not at all if nobody does. An order from this API shows in the next answer.
+
+```json
+{
+  "limits": { "maxShardsPerMap": 4, "softLimit": 150, "hardLimit": 200, "autoMerge": true, "closeCountdown": 600 },
+  "nodes": [
+    { "id": 1, "name": "WORLD01", "state": "active", "direct": true, "players": 210, "capacity": 400, "maps": [0, 1],
+      "instances": [ { "id": "5d0c1f22-0b6e-4f0e-8a55-2f6c1f6f9d10", "map": 1, "players": 5 } ], "unknownInstances": 0 },
+    { "name": "WORLD02", "state": "offline" }
+  ],
+  "shards": [
+    { "id": "0b9b1f3a-6a7e-4a52-9d3c-6f0e0d4b2a11", "map": 0, "node": 1, "state": "draining", "players": 140, "closesIn": 492, "languages": { "deDE": 140 } }
+  ],
+  "queues": [ { "map": 0, "length": 12 } ],
+  "maps": [ { "id": 0, "name": "Alestia", "dungeon": false }, { "id": 1, "name": "Hollow Choir", "dungeon": true } ]
+}
+```
+
+- `softLimit` and `hardLimit` are `null` with one shard per map, because they do not apply then.
+- `state` of a node is `active`, `retiring` or `offline`. An offline node is registered but not connected and has only a name.
+- `instances` are the dungeons on the node, `unknownInstances` those that run there without the realm knowing their map.
+- `closesIn` (seconds) is there only while a shard closes with a countdown.
+
 #### GET /shards
 
 Lists the shards of all persistent maps and the login queues. `state` is `creating`, `open` or

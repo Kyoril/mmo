@@ -54,13 +54,14 @@ namespace
 	/// Rite of Rising (spell 240): a self-buff on the caster with no damage class
 	/// restriction. Pass targetA = TargetEnemy for the Mark Weakness shape (spell 169),
 	/// which makes the aura caster-scoped via AuraContainer::IsHostileTargetAura().
-	proto::SpellEntry MakeDamageTakenSpell(uint32 id, int32 percent, uint32 dmgClass,
+	///
+	/// The entry belongs to the project: an aura refers to it, so it has to outlive the units.
+	const proto::SpellEntry& MakeDamageTakenSpell(proto::Project& project, uint32 id, int32 percent, uint32 dmgClass,
 		uint32 targetA = spell_effect_targets::Caster)
 	{
-		proto::SpellEntry spell;
+		proto::SpellEntry& spell = *project.spells.add(id);
 		spell.add_attributes(0);
 		spell.add_attributes(0);
-		spell.set_id(id);
 		spell.set_baseid(id);
 		spell.set_rank(1);
 		spell.set_dmgclass(dmgClass);
@@ -153,7 +154,7 @@ TEST_CASE("GetIncomingDamageTakenMultiplier applies an unrestricted ModDamageTak
 	auto victim = MakeDamageTakenUnit(project, timers);
 
 	// -90% damage taken, no dmgclass set → applies to every damage class.
-	const proto::SpellEntry spell = MakeDamageTakenSpell(240, /*percent=*/-90, spell_dmg_class::None);
+	const proto::SpellEntry& spell = MakeDamageTakenSpell(project, 240, /*percent=*/-90, spell_dmg_class::None);
 	auto container = ApplyDamageTakenAura(*victim, spell, /*casterId=*/victim->GetGuid());
 	REQUIRE(victim->HasAuraSpellFromCaster(240, victim->GetGuid()));
 
@@ -170,7 +171,7 @@ TEST_CASE("GetIncomingDamageTakenMultiplier ignores a ModDamageTakenPct aura res
 	auto victim = MakeDamageTakenUnit(project, timers);
 
 	// dmgclass = Magic → the aura must not touch melee damage.
-	const proto::SpellEntry spell = MakeDamageTakenSpell(241, /*percent=*/-90, spell_dmg_class::Magic);
+	const proto::SpellEntry& spell = MakeDamageTakenSpell(project, 241, /*percent=*/-90, spell_dmg_class::Magic);
 	auto container = ApplyDamageTakenAura(*victim, spell, /*casterId=*/victim->GetGuid());
 	REQUIRE(victim->HasAuraSpellFromCaster(241, victim->GetGuid()));
 
@@ -187,7 +188,7 @@ TEST_CASE("GetIncomingDamageTakenMultiplier clamps at zero and never inverts dam
 	auto victim = MakeDamageTakenUnit(project, timers);
 
 	// A basepoints value beyond -100 must clamp to 0, not produce healing.
-	const proto::SpellEntry spell = MakeDamageTakenSpell(242, /*percent=*/-150, spell_dmg_class::None);
+	const proto::SpellEntry& spell = MakeDamageTakenSpell(project, 242, /*percent=*/-150, spell_dmg_class::None);
 	auto container = ApplyDamageTakenAura(*victim, spell, /*casterId=*/victim->GetGuid());
 	REQUIRE(victim->HasAuraSpellFromCaster(242, victim->GetGuid()));
 
@@ -202,7 +203,7 @@ TEST_CASE("GetIncomingDamageTakenMultiplier applies a positive ModDamageTakenPct
 
 	auto victim = MakeDamageTakenUnit(project, timers);
 
-	const proto::SpellEntry spell = MakeDamageTakenSpell(243, /*percent=*/+50, spell_dmg_class::None);
+	const proto::SpellEntry& spell = MakeDamageTakenSpell(project, 243, /*percent=*/+50, spell_dmg_class::None);
 	auto container = ApplyDamageTakenAura(*victim, spell, /*casterId=*/victim->GetGuid());
 	REQUIRE(victim->HasAuraSpellFromCaster(243, victim->GetGuid()));
 
@@ -225,7 +226,7 @@ TEST_CASE("Periodic damage ticks are reduced by a ModDamageTakenPct aura", "[dam
 
 	// Shield of Faith's shape: -50% damage taken, every damage class. Kept just long enough to
 	// outlive the single tick below — see ApplyDamageTakenAura's note on io.run() and duration.
-	const proto::SpellEntry shield = MakeDamageTakenSpell(56, /*percent=*/-50, spell_dmg_class::None);
+	const proto::SpellEntry& shield = MakeDamageTakenSpell(project, 56, /*percent=*/-50, spell_dmg_class::None);
 	auto shieldContainer = ApplyDamageTakenAura(*victim, shield, /*casterId=*/victim->GetGuid(), /*duration=*/300);
 	REQUIRE(victim->HasAuraSpellFromCaster(56, victim->GetGuid()));
 
@@ -248,7 +249,7 @@ TEST_CASE("Periodic damage honours a ModDamageTakenPct aura matching the DoT's d
 	victim->Set<uint32>(object_fields::Health, 1000, false);
 
 	// Aura restricted to Magic, DoT is Magic → applies.
-	const proto::SpellEntry shield = MakeDamageTakenSpell(57, /*percent=*/-50, spell_dmg_class::Magic);
+	const proto::SpellEntry& shield = MakeDamageTakenSpell(project, 57, /*percent=*/-50, spell_dmg_class::Magic);
 	ApplyDamageTakenAura(*victim, shield, /*casterId=*/victim->GetGuid(), /*duration=*/300);
 	REQUIRE(victim->HasAuraSpellFromCaster(57, victim->GetGuid()));
 
@@ -269,7 +270,7 @@ TEST_CASE("Periodic damage ignores a ModDamageTakenPct aura restricted to anothe
 
 	// Mark Weakness's damage class: Melee. The DoT is Magic, so the aura must not touch it —
 	// this is what fails if the call site hardcodes Melee instead of reading the DoT's dmgclass.
-	const proto::SpellEntry mark = MakeDamageTakenSpell(169, /*percent=*/-50, spell_dmg_class::Melee);
+	const proto::SpellEntry& mark = MakeDamageTakenSpell(project, 169, /*percent=*/-50, spell_dmg_class::Melee);
 	ApplyDamageTakenAura(*victim, mark, /*casterId=*/victim->GetGuid(), /*duration=*/300);
 	REQUIRE(victim->HasAuraSpellFromCaster(169, victim->GetGuid()));
 
@@ -298,7 +299,7 @@ TEST_CASE("GetIncomingDamageTakenMultiplier applies a hostile-target aura only t
 	REQUIRE(caster->GetGuid() != bystander->GetGuid());
 
 	// +10% melee damage taken, applied by an enemy — the Mark Weakness shape.
-	const proto::SpellEntry spell = MakeDamageTakenSpell(169, /*percent=*/+10, spell_dmg_class::Melee,
+	const proto::SpellEntry& spell = MakeDamageTakenSpell(project, 169, /*percent=*/+10, spell_dmg_class::Melee,
 		spell_effect_targets::TargetEnemy);
 	auto container = ApplyDamageTakenAura(*victim, spell, /*casterId=*/caster->GetGuid());
 	REQUIRE(victim->HasAuraSpellFromCaster(169, caster->GetGuid()));

@@ -41,6 +41,8 @@ class CharacterOutfitTests(unittest.TestCase):
                         self.assertTrue(matches, "Missing race-specific preview")
                         selected = max(matches, key=lambda o: o.gender == gender)
                         self.assertCountEqual(expected, selected.item_displays)
+                        if any(item.inventorytype == outfits.TWO_HANDED for item in items):
+                            self.assertEqual("2HLReady", selected.animation)
 
     def test_regenerating_previews_keeps_both_catalogs_identical(self):
         updated = type(self.classes)()

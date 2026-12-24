@@ -1,7 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 //
-// Payload of realm_client_packet::GmShardListResult. It is defined together with its serializer, so
-// this file is on the protocol fingerprint watch list.
+// Payloads of realm_client_packet::GmShardListResult and GmNodeListResult. They are defined together with
+// their serializers, so this file is on the protocol fingerprint watch list.
 
 #pragma once
 
@@ -143,6 +143,97 @@ namespace mmo
 					return reader;
 				}
 				data.queues.push_back(queue);
+			}
+			return reader;
+		}
+
+		/// The connected world nodes of a realm, as shown to a game master.
+		struct NodeListData
+		{
+			struct Dungeon
+			{
+				InstanceId id;
+				MapId mapId = 0;
+				uint32 players = 0;
+			};
+
+			struct Node
+			{
+				String name;
+				bool isRetiring = false;
+				uint32 players = 0;
+				uint32 capacity = 0;
+				uint32 shards = 0;
+				/// The dungeon instances whose map the realm knows.
+				std::vector<Dungeon> dungeons;
+			};
+
+			std::vector<Node> nodes;
+		};
+
+		/// Writes a GmNodeListResult payload: uint16 count, then per node its uint8-length name, uint8 isRetiring,
+		/// uint32 players, uint32 capacity, uint32 shards and uint16 count of dungeons, each with its
+		/// instance id, uint32 map and uint32 players.
+		inline io::Writer& operator<<(io::Writer& writer, const NodeListData& data)
+		{
+			using mmo::operator<<;
+			writer << io::write<uint16>(static_cast<uint16>(data.nodes.size()));
+			for (const NodeListData::Node& node : data.nodes)
+			{
+				writer
+					<< io::write_dynamic_range<uint8>(node.name)
+					<< io::write<uint8>(node.isRetiring ? 1 : 0)
+					<< io::write<uint32>(node.players)
+					<< io::write<uint32>(node.capacity)
+					<< io::write<uint32>(node.shards)
+					<< io::write<uint16>(static_cast<uint16>(node.dungeons.size()));
+				for (const NodeListData::Dungeon& dungeon : node.dungeons)
+				{
+					writer << dungeon.id << io::write<uint32>(dungeon.mapId) << io::write<uint32>(dungeon.players);
+				}
+			}
+			return writer;
+		}
+
+		/// Reads a GmNodeListResult payload, replacing the content of @p data.
+		inline io::Reader& operator>>(io::Reader& reader, NodeListData& data)
+		{
+			using mmo::operator>>;
+			data.nodes.clear();
+
+			uint16 count = 0;
+			if (!(reader >> io::read<uint16>(count)))
+			{
+				return reader;
+			}
+
+			for (uint16 i = 0; i < count; ++i)
+			{
+				NodeListData::Node node;
+				uint8 isRetiring = 0;
+				uint16 dungeonCount = 0;
+				if (!(reader
+					>> io::read_container<uint8>(node.name)
+					>> io::read<uint8>(isRetiring)
+					>> io::read<uint32>(node.players)
+					>> io::read<uint32>(node.capacity)
+					>> io::read<uint32>(node.shards)
+					>> io::read<uint16>(dungeonCount)))
+				{
+					return reader;
+				}
+				node.isRetiring = isRetiring != 0;
+
+				for (uint16 j = 0; j < dungeonCount; ++j)
+				{
+					NodeListData::Dungeon dungeon;
+					if (!(reader >> dungeon.id >> io::read<uint32>(dungeon.mapId) >> io::read<uint32>(dungeon.players)))
+					{
+						return reader;
+					}
+					node.dungeons.push_back(dungeon);
+				}
+				data.nodes.push_back(std::move(node));
 			}
 			return reader;
 		}

@@ -103,6 +103,7 @@ namespace
 
 		~PeriodicCritFixture()
 		{
+			RunQueuedWork();
 			ObserverTile().GetWatchers().remove(tickWatcher.get());
 		}
 

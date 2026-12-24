@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000038;
+		constexpr uint32 ProtocolVersion = 0x00000039;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -643,6 +643,24 @@ namespace mmo
 				/// the realm; available in every build. Payload: uint8-length string with the shard id or a
 				/// unique start of it, uint32 seconds until it closes.
 				GmShardClose,
+
+				/// GAME MASTER (gm_level::SeniorGm). Stops a shard from attracting players, it closes once it is
+				/// empty. Handled by the realm; available in every build. Payload: uint8-length string with the
+				/// shard id or a unique start of it.
+				GmShardDrain,
+
+				/// GAME MASTER (gm_level::SeniorGm). Requests the world nodes of the realm. Handled by the
+				/// realm; available in every build. No payload.
+				GmNodeList,
+
+				/// GAME MASTER (gm_level::SeniorGm). Takes a world node out of the pool: its players move to other
+				/// nodes and it shuts down once it is empty. Handled by the realm; available in every build.
+				/// Payload: uint8-length node name, uint32 seconds until its shards close, 0 for the realm's setting.
+				GmNodeRetire,
+
+				/// GAME MASTER (gm_level::SeniorGm). Takes a retiring world node back into the pool. Handled by
+				/// the realm; available in every build. Payload: uint8-length node name.
+				GmNodeRetireCancel,
 
 				/// Counter constant
 				Count_,
@@ -1162,6 +1180,9 @@ namespace mmo
 				/// every arrival in such a shard. Payload: uint8 (world_closing_notice), uint32 seconds left,
 				/// uint8-length string with the name of the group member (GroupSwitches only).
 				WorldClosing,
+
+				/// Answer to GmNodeList. Payload: see game/shard_list.h.
+				GmNodeListResult,
 
 				/// Counter constant
 				Count_,

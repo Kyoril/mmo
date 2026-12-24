@@ -19,9 +19,11 @@ namespace mmo
 			typedef std::shared_ptr<WebClient> WebClientPtr;
 			typedef net::http::Client Client;
 
+			/// Starts to accept requests at once. Tests pass the loopback address, see mmo::Server.
 			explicit WebService(
 			    asio::io_service &service,
-			    uint16 port
+			    uint16 port,
+			    const asio::ip::address &bindAddress = asio::ip::address_v4::any()
 			);
 			~WebService();
 

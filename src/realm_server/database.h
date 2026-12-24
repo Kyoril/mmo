@@ -258,6 +258,9 @@ namespace mmo
 
 		/// Creates a new world node entry with SRP credentials.
 		virtual std::optional<WorldCreationResult> CreateWorld(const String& name, const String& s, const String& v) = 0;
+
+		/// Lists the names of all registered world nodes.
+		virtual std::optional<std::vector<String>> ListWorldNames() = 0;
 	};
 
 	/// Group management operations.
@@ -297,8 +300,11 @@ namespace mmo
 		virtual void AddFriend(uint64 characterId, uint64 friendId) = 0;
 		virtual void RemoveFriend(uint64 characterId, uint64 friendId) = 0;
 		virtual std::optional<std::vector<FriendData>> LoadFriendList(uint64 characterId) = 0;
-		virtual std::vector<uint64> GetCharactersWithFriend(uint64 characterId) = 0;
-		virtual bool AreFriends(uint64 characterId, uint64 friendId) = 0;
+		/// Finds a character that can be added as a friend, whether it is online or not.
+		virtual std::optional<FriendData> FindCharacterByName(String name) = 0;
+
+		/// Removes a character from the friend lists of all others.
+		virtual void RemoveFromFriendLists(uint64 characterId) = 0;
 	};
 
 	/// Message of the Day operations.

@@ -2559,6 +2559,7 @@ namespace mmo
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::ShutdownCountdown, *this, &WorldState::OnShutdownCountdown);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::WorldNotice, *this, &WorldState::OnWorldNotice);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::GmShardListResult, *this, &WorldState::OnGmShardListResult);
+		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::GmNodeListResult, *this, &WorldState::OnGmNodeListResult);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::GameTimeInfo, *this, &WorldState::OnGameTimeInfo);
 		m_worldPacketHandlers += m_realmConnector.RegisterAutoPacketHandler(game::realm_client_packet::SetProficiency, *this, &WorldState::OnSetProficiency);
 
@@ -2680,6 +2681,14 @@ namespace mmo
 								 { Command_ShardGoto(cmd, args); }, ConsoleCommandCategory::Gm, "Moves you into another shard of your map, at your position: 'shardgoto <id>'. The start of the id is enough if it is unique.");
 		Console::RegisterCommand("shardclose", [this](const std::string &cmd, const std::string &args)
 								 { Command_ShardClose(cmd, args); }, ConsoleCommandCategory::Gm, "Closes a shard, its players move to the others: 'shardclose <id> [seconds]'. Without a time the realm's setting counts.");
+		Console::RegisterCommand("sharddrain", [this](const std::string &cmd, const std::string &args)
+								 { Command_ShardDrain(cmd, args); }, ConsoleCommandCategory::Gm, "Stops a shard from attracting players, it closes once it is empty: 'sharddrain <id>'.");
+		Console::RegisterCommand("nodes", [this](const std::string &cmd, const std::string &args)
+								 { Command_Nodes(cmd, args); }, ConsoleCommandCategory::Gm, "Lists the connected world nodes of the realm with their players, shards and dungeons.");
+		Console::RegisterCommand("noderetire", [this](const std::string &cmd, const std::string &args)
+								 { Command_NodeRetire(cmd, args); }, ConsoleCommandCategory::Gm, "Moves the players of a world node to the others and shuts it down: 'noderetire <name> [seconds]'. Names with spaces need quotes. Without a time the realm's setting counts.");
+		Console::RegisterCommand("noderetirecancel", [this](const std::string &cmd, const std::string &args)
+								 { Command_NodeRetireCancel(cmd, args); }, ConsoleCommandCategory::Gm, "Takes a retiring world node back into the pool: 'noderetirecancel <name>'.");
 	}
 
 	void WorldState::RemovePacketHandler()
@@ -5572,6 +5581,28 @@ namespace mmo
 			ILOG("  Queue for map " << queue.mapId << ": " << queue.length << " waiting");
 		}
 		ILOG(list.shards.size() << " shards. You are in instance " << list.own);
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult WorldState::OnGmNodeListResult(game::IncomingPacket &packet)
+	{
+		game::NodeListData list;
+		if (!(packet >> list))
+		{
+			ELOG("Failed to read GmNodeListResult packet!");
+			return PacketParseResult::Disconnect;
+		}
+
+		for (const auto& node : list.nodes)
+		{
+			ILOG("  '" << node.name << "'  " << (node.isRetiring ? "retiring" : "active") << "  " << node.players << " of " << node.capacity
+				<< " players  " << node.shards << " shards  " << node.dungeons.size() << " dungeons");
+			for (const auto& dungeon : node.dungeons)
+			{
+				ILOG("      dungeon " << dungeon.id << "  map " << dungeon.mapId << "  " << dungeon.players << " players");
+			}
+		}
+		ILOG(list.nodes.size() << " world nodes");
 		return PacketParseResult::Pass;
 	}
 

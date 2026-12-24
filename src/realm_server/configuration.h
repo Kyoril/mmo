@@ -27,6 +27,10 @@ namespace mmo
 		/// How many shards a persistent map may have and how full they get.
 		ShardLimits shards;
 
+		/// How many characters share a room of a chat channel. A channel with more members has several rooms,
+		/// which cannot read each other. 0 puts everybody into one room.
+		uint32 channelRoomSize = 2000;
+
 		/// The port to be used for a mysql connection.
 		uint16 mysqlPort;
 		/// The mysql server host address (ip or dns).

@@ -293,8 +293,9 @@ trigger cast is refused while the boss is still casting or channeling, and the t
 be lost. Phase changes cancel the boss's current cast before they cast. Adds despawn when their
 boss resets or dies (instance variables 2001-2004). Summoned creatures never reward their killers.
 
-Covered by the E2E scenarios `hollow_choir_oswin_encounter.lua`, `hollow_choir_boss_abilities.lua` (every recurring ability goes off and its zone hits) and
-`hollow_choir_mereth_veyr_encounter.lua`.
+The data (abilities, adds, seals, voices, treasure chests) is held by `tools/tests/test_hollow_choir_encounters_data.py`.
+The E2E scenarios `hollow_choir_oswin_encounter.lua` (one encounter played through) and `hollow_choir_boss_abilities.lua`
+(Mereth's melee ability and her chorus shield) cover what only a running server shows.
 
 ## The scriptorium and Prior Wystan
 
@@ -317,8 +318,8 @@ then ten Grave Wax from the abbey's dead and five Barrow Iron from the barrows, 
 Edwin hands back the key ring and asks for Wystan (131), later once a day (132). Wax and iron (loot tables 68
 and 69) only drop for a character with 129 (condition 51).
 
-Covered by `fourth_book_quests.lua` (the quests), `hollow_choir_wystan.lua` (lock, book, fight, loot) and
-`hollow_choir_one_key.lua` (one key, two players). The three load the way to the key from
+Covered by `hollow_choir_wystan.lua` (book, fight, loot; the full version with lock and resets is in `e2e/playtests/`) and
+`hollow_choir_one_key.lua` (one key, two players). `hollow_choir_one_key.lua` and the playtest load the way to the key from
 `e2e/shared/fourth_book.lua`. The data is held by `tools/tests/test_hollow_choir_scriptorium.py`.
 
 ## Treasure chests

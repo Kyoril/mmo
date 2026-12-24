@@ -32,10 +32,10 @@
 #include <algorithm>
 #include <cctype>
 
-#include "guild_mgr.h"
 #include "modules/realm_module.h"
-#include "chat_channel_mgr.h"
 #include "player_group.h"
+#include "services/channels/channel_messages.h"
+#include "sessions/whisper.h"
 #include "time_of_day_manager.h"
 #include "game/time_of_day.h"
 #include "game/gm_level.h"
@@ -65,12 +65,11 @@ namespace mmo
 		String address,
 		const proto::Project &project,
 		IdGenerator<uint64> &groupIdGenerator,
-		GuildMgr &guildMgr,
 		RealmModules &modules,
-		ChannelMgr &channelMgr,
 		TimeOfDayManager &timeOfDayManager,
-		ShardService &shardService)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_groupIdGenerator(groupIdGenerator), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_guildMgr(guildMgr), m_modules(modules), m_channelMgr(channelMgr), m_timeOfDayManager(timeOfDayManager), m_shardService(shardService)
+		ShardService &shardService,
+		MessageBus &messageBus)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_groupIdGenerator(groupIdGenerator), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_timeOfDayManager(timeOfDayManager), m_shardService(shardService), m_messageBus(messageBus)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -134,10 +133,10 @@ namespace mmo
 		{
 			m_modules.OnLeftWorld(*this);
 		}
-
-		// Remove the player from any chat channels it is in (in-memory only; persisted
-		// membership is unaffected so the player rejoins the same channels next login).
-		LeaveAllChatChannels();
+		else if (m_loadingCharacter != 0)
+		{
+			m_modules.OnLoadingAborted(*this, m_loadingCharacter);
+		}
 
 		// A join that is on its way cannot be taken back, so the leave follows right behind it.
 		// Otherwise the character would stay in the world without a player.
@@ -521,7 +520,7 @@ namespace mmo
 		auto handler = [weakThis](const std::optional<CharacterData> &characterData)
 		{
 			const auto strongThis = weakThis.lock();
-			if (!strongThis)
+			if (!strongThis || strongThis->m_destroyed)
 			{
 				return;
 			}
@@ -533,10 +532,12 @@ namespace mmo
 			}
 
 			// The modules load what they hand to the world node with the join (stored pets) first.
+			strongThis->m_loadingCharacter = characterData->characterId;
 			strongThis->m_modules.OnCharacterLoading(*strongThis, characterData->characterId, [weakThis, characterData]()
 			{
-				if (const auto loadedThis = weakThis.lock())
+				if (const auto loadedThis = weakThis.lock(); loadedThis && !loadedThis->m_destroyed)
 				{
+					loadedThis->m_loadingCharacter = 0;
 					loadedThis->OnCharacterData(characterData);
 				}
 			});
@@ -1010,6 +1011,7 @@ namespace mmo
 
 		// Let the modules clean up data that refers to the character (friend lists, guild membership)
 		m_modules.OnCharacterDeleting(*this, charGuid);
+		m_manager.OnCharacterDeleting(charGuid);
 
 		// Database callback handler
 		std::weak_ptr weakThis{shared_from_this()};
@@ -1213,38 +1215,25 @@ namespace mmo
 				return PacketParseResult::Pass;
 			}
 
-			Player* target = m_manager.GetPlayerByCharacterName(targetName);
-			if (target == nullptr)
-			{
-				// Target not found — send system error back to sender; skip DB log for failed whispers
-				const std::string errorMsg = "No player named '" + targetName + "' is currently online.";
-				SendPacket([this, &errorMsg](game::OutgoingPacket &outPacket)
+			SendWhisper(m_messageBus, Endpoint::Worker(LocalWorker), m_characterData->characterId, targetName, message,
+				[weakThis = weak_from_this(), &database = m_database, sender = m_characterData->characterId, targetName, message](const WhisperResult result)
 				{
-					outPacket.Start(game::realm_client_packet::ChatMessage);
-					outPacket
-						<< io::write_packed_guid(0)
-						<< io::write<uint8>(ChatType::System)
-						<< io::write_range(errorMsg) << io::write<uint8>(0)
-						<< io::write<uint8>(0)
-						<< io::write<uint8>(0);
-					outPacket.Finish();
-				});
-				return PacketParseResult::Pass;
-			}
+					// What reached somebody is stored, even if the sender is gone by now.
+					if (result == WhisperResult::Sent)
+					{
+						database.asyncRequestKeyed(sender, [](bool) {}, &IDatabase::ChatMessage, sender, static_cast<uint16>(ChatType::Whisper), message);
+						return;
+					}
 
-			target->SendPacket([this, &message, chatType](game::OutgoingPacket &outPacket)
-			{
-				outPacket.Start(game::realm_client_packet::ChatMessage);
-				outPacket
-					<< io::write_packed_guid(m_characterData->characterId)
-					<< io::write<uint8>(chatType)
-					<< io::write_range(message) << io::write<uint8>(0)
-					<< io::write<uint8>(0)
-					<< io::write<uint8>(0);
-				outPacket.Finish();
-			});
+					// The session may be gone, or play another character by now.
+					const auto strongThis = weakThis.lock();
+					if (strongThis && strongThis->GetCharacterGuid() == sender)
+					{
+						strongThis->OnWhisperFailed(result, targetName);
+					}
+				});
+			return PacketParseResult::Pass;
 		}
-		break;
 
 		case ChatType::Raid:
 			if (!m_group || !m_group->IsMember(m_characterData->characterId))
@@ -1278,15 +1267,8 @@ namespace mmo
 				break;
 			}
 
-			ChatChannel* channel = m_channelMgr.GetChannelById(channelId);
-			if (!channel || !channel->IsMember(m_characterData->characterId))
-			{
-				// Not a member (or channel no longer exists) — silently ignore.
-				break;
-			}
-
-			// Buffer the message for batched delivery to all online members.
-			m_channelMgr.QueueMessage(channelId, m_characterData->characterId, message);
+			// Ignored there if the character is not a member.
+			m_messageBus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Channels), SayInChannel{ m_characterData->characterId, channelId, message });
 			break;
 		}
 
@@ -1299,6 +1281,28 @@ namespace mmo
 		m_database.asyncRequestKeyed(m_characterData->characterId, [](bool) {}, &IDatabase::ChatMessage, m_characterData->characterId, static_cast<uint16>(chatType), message);
 
 		return PacketParseResult::Pass;
+	}
+
+	void Player::OnWhisperFailed(const WhisperResult result, const String& targetName)
+	{
+		SendWhisperPacket(0, ChatType::System, result == WhisperResult::NotOnline
+			? "No player named '" + targetName + "' is currently online."
+			: String("Whispers are currently unavailable."));
+	}
+
+	void Player::SendWhisperPacket(const uint64 sender, const ChatType type, const String& text)
+	{
+		SendPacket([sender, type, &text](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::ChatMessage);
+			packet
+				<< io::write_packed_guid(sender)
+				<< io::write<uint8>(type)
+				<< io::write_range(text) << io::write<uint8>(0)
+				<< io::write<uint8>(0)
+				<< io::write<uint8>(0);
+			packet.Finish();
+		});
 	}
 
 	PacketParseResult Player::OnNameQuery(game::IncomingPacket &packet)
@@ -1348,47 +1352,6 @@ namespace mmo
 			};
 			m_database.asyncRequestKeyed(guid, std::move(handler), &IDatabase::GetCharacterNameById, guid);
 		}
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnGuildQuery(game::IncomingPacket &packet)
-	{
-		uint64 guid;
-		if (!(packet >> io::read_packed_guid(guid)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		DLOG("Received CMSG_GUILD_QUERY for unit " << log_hex_digit(guid) << "...");
-
-		Guild *guild = m_guildMgr.GetGuild(guid);
-		if (!guild)
-		{
-			WLOG("Queried guild " << log_hex_digit(guid) << " does not exist!");
-
-			m_connection->sendSinglePacket([guid](game::OutgoingPacket &packet)
-										   {
-					packet.Start(game::realm_client_packet::GuildQueryResponse);
-					packet
-						<< io::write_packed_guid(guid)
-						<< io::write<uint8>(false);
-					packet.Finish(); });
-			return PacketParseResult::Pass;
-		}
-
-		GuildInfo info;
-		info.id = guild->GetId();
-		info.name = guild->GetName();
-
-		m_connection->sendSinglePacket([&info](game::OutgoingPacket &packet)
-									   {
-				packet.Start(game::realm_client_packet::GuildQueryResponse);
-				packet
-					<< io::write_packed_guid(info.id)
-					<< io::write<uint8>(true)
-					<< info;
-				packet.Finish(); });
 
 		return PacketParseResult::Pass;
 	}
@@ -1986,219 +1949,6 @@ namespace mmo
 		{
 			world->Leave(m_characterData->characterId, auth::world_left_reason::ConnectionLost);
 		}
-		return PacketParseResult::Pass;
-	}
-
-	// Chat channel implementations
-
-	void Player::LoadAndJoinChatChannels()
-	{
-		if (!m_characterData)
-		{
-			return;
-		}
-
-		const uint64 characterId = m_characterData->characterId;
-		std::weak_ptr weakThis = shared_from_this();
-		auto handler = [weakThis, characterId](const std::optional<std::vector<CharacterChannelState>>& states)
-		{
-			const auto strongThis = weakThis.lock();
-			if (!strongThis)
-			{
-				return;
-			}
-
-			const std::vector<CharacterChannelState> resolved = states.value_or(std::vector<CharacterChannelState>{});
-			const std::vector<uint32> effective = strongThis->m_channelMgr.GetEffectiveChannels(resolved);
-
-			// Register into each channel without persisting (these memberships already reflect
-			// the persisted state) and without per-channel notifications - the client gets the
-			// complete list below in a single packet.
-			for (const uint32 channelId : effective)
-			{
-				if (strongThis->m_channelMgr.GetChannelById(channelId) != nullptr)
-				{
-					strongThis->m_chatChannels.insert(channelId);
-					strongThis->m_channelMgr.RegisterMember(channelId, characterId);
-				}
-			}
-
-			strongThis->SendChannelList();
-		};
-
-		m_database.asyncRequestKeyed(characterId, std::move(handler), &IDatabase::LoadCharacterChannelStates, characterId);
-	}
-
-	void Player::SendChannelList()
-	{
-		SendPacket([this](game::OutgoingPacket& packet)
-		{
-			packet.Start(game::realm_client_packet::ChannelList);
-			packet << io::write<uint8>(static_cast<uint8>(m_chatChannels.size()));
-			for (const uint32 channelId : m_chatChannels)
-			{
-				ChatChannel* channel = m_channelMgr.GetChannelById(channelId);
-				const String name = channel ? channel->GetName() : String();
-				const uint32 flags = channel ? channel->GetFlags() : 0;
-				packet
-					<< io::write<uint32>(channelId)
-					<< io::write_dynamic_range<uint8>(name)
-					<< io::write<uint32>(flags);
-			}
-			packet.Finish();
-		});
-	}
-
-	void Player::JoinChatChannel(ChatChannel& channel, bool persist)
-	{
-		if (!m_characterData)
-		{
-			return;
-		}
-
-		const uint32 channelId = channel.GetId();
-		m_chatChannels.insert(channelId);
-		m_channelMgr.RegisterMember(channelId, m_characterData->characterId);
-
-		if (persist)
-		{
-			m_database.asyncRequestKeyed(m_characterData->characterId, [](bool) {}, &IDatabase::SetCharacterChannelState, m_characterData->characterId, channelId, static_cast<uint8>(1));
-		}
-
-		const String name = channel.GetName();
-		SendPacket([channelId, name](game::OutgoingPacket& packet)
-		{
-			packet.Start(game::realm_client_packet::ChannelNotify);
-			packet
-				<< io::write<uint8>(game::channel_notify::Joined)
-				<< io::write<uint32>(channelId)
-				<< io::write_dynamic_range<uint8>(name);
-			packet.Finish();
-		});
-	}
-
-	void Player::LeaveChatChannel(ChatChannel& channel, bool persist)
-	{
-		if (!m_characterData)
-		{
-			return;
-		}
-
-		const uint32 channelId = channel.GetId();
-		m_chatChannels.erase(channelId);
-		m_channelMgr.UnregisterMember(channelId, m_characterData->characterId);
-
-		if (persist)
-		{
-			m_database.asyncRequestKeyed(m_characterData->characterId, [](bool) {}, &IDatabase::SetCharacterChannelState, m_characterData->characterId, channelId, static_cast<uint8>(0));
-		}
-
-		const String name = channel.GetName();
-		SendPacket([channelId, name](game::OutgoingPacket& packet)
-		{
-			packet.Start(game::realm_client_packet::ChannelNotify);
-			packet
-				<< io::write<uint8>(game::channel_notify::Left)
-				<< io::write<uint32>(channelId)
-				<< io::write_dynamic_range<uint8>(name);
-			packet.Finish();
-		});
-	}
-
-	void Player::LeaveAllChatChannels()
-	{
-		if (!m_characterData)
-		{
-			m_chatChannels.clear();
-			return;
-		}
-
-		for (const uint32 channelId : m_chatChannels)
-		{
-			m_channelMgr.UnregisterMember(channelId, m_characterData->characterId);
-		}
-		m_chatChannels.clear();
-	}
-
-	PacketParseResult Player::OnChannelJoin(game::IncomingPacket& packet)
-	{
-		String channelName;
-		if (!(packet >> io::read_container<uint8>(channelName)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		if (!m_characterData)
-		{
-			return PacketParseResult::Pass;
-		}
-
-		ChatChannel* channel = m_channelMgr.GetChannelByName(channelName);
-		if (!channel)
-		{
-			// No such well-known channel — tell the client the join failed.
-			SendPacket([channelName](game::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(game::realm_client_packet::ChannelNotify);
-				outPacket
-					<< io::write<uint8>(game::channel_notify::DoesNotExist)
-					<< io::write<uint32>(0)
-					<< io::write_dynamic_range<uint8>(channelName);
-				outPacket.Finish();
-			});
-			return PacketParseResult::Pass;
-		}
-
-		if (m_chatChannels.find(channel->GetId()) != m_chatChannels.end())
-		{
-			const String name = channel->GetName();
-			const uint32 channelId = channel->GetId();
-			SendPacket([channelId, name](game::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(game::realm_client_packet::ChannelNotify);
-				outPacket
-					<< io::write<uint8>(game::channel_notify::AlreadyMember)
-					<< io::write<uint32>(channelId)
-					<< io::write_dynamic_range<uint8>(name);
-				outPacket.Finish();
-			});
-			return PacketParseResult::Pass;
-		}
-
-		JoinChatChannel(*channel, true);
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnChannelLeave(game::IncomingPacket& packet)
-	{
-		uint32 channelId = 0;
-		if (!(packet >> io::read<uint32>(channelId)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		if (!m_characterData)
-		{
-			return PacketParseResult::Pass;
-		}
-
-		if (m_chatChannels.find(channelId) == m_chatChannels.end())
-		{
-			// Not a member — nothing to do.
-			return PacketParseResult::Pass;
-		}
-
-		ChatChannel* channel = m_channelMgr.GetChannelById(channelId);
-		if (!channel)
-		{
-			// Channel no longer exists in game data but the player still had it: drop the
-			// stale membership and persist the leave so it doesn't reappear.
-			m_chatChannels.erase(channelId);
-			m_database.asyncRequestKeyed(m_characterData->characterId, [](bool) {}, &IDatabase::SetCharacterChannelState, m_characterData->characterId, channelId, static_cast<uint8>(0));
-			return PacketParseResult::Pass;
-		}
-
-		LeaveChatChannel(*channel, true);
 		return PacketParseResult::Pass;
 	}
 
@@ -2916,8 +2666,6 @@ namespace mmo
 
 	void Player::NotifyCharacterUpdate(uint32 mapId, InstanceId instanceId, const GamePlayerS &character, const uint32 timePlayed)
 	{
-		const uint8 previousLevel = m_characterData->level;
-
 		m_characterData->mapId = mapId;
 		m_characterData->instanceId = instanceId;
 		// Sync the active class id and the full per-class data set (levels, talents, attribute
@@ -2952,10 +2700,7 @@ namespace mmo
 
 		m_characterData->isGameMaster = (m_gmLevel > 0);
 
-		if (previousLevel != m_characterData->level)
-		{
-			m_modules.OnLevelChanged(*this, previousLevel);
-		}
+		m_manager.OnLevelChanged(*this);
 	}
 
 	InstanceId Player::ResolveDungeonInstanceId(const MapId mapId) const
@@ -3036,6 +2781,7 @@ namespace mmo
 	void Player::InitializeSession(const BigNumber &sessionKey)
 	{
 		m_sessionKey = sessionKey;
+		m_manager.OnAuthenticated(*this);
 
 		// Notify about success
 		DLOG("CLIENT_AUTH_SESSION: Success!");
@@ -3180,7 +2926,6 @@ namespace mmo
 
 			RegisterPacketHandler(game::client_realm_packet::ChatMessage, *this, &Player::OnChatMessage);
 			RegisterPacketHandler(game::client_realm_packet::NameQuery, *this, &Player::OnNameQuery);
-			RegisterPacketHandler(game::client_realm_packet::GuildQuery, *this, &Player::OnGuildQuery);
 			RegisterPacketHandler(game::client_realm_packet::CreatureQuery, *this, &Player::OnDbQuery);
 			RegisterPacketHandler(game::client_realm_packet::ItemQuery, *this, &Player::OnDbQuery);
 			RegisterPacketHandler(game::client_realm_packet::QuestQuery, *this, &Player::OnDbQuery);
@@ -3195,12 +2940,14 @@ namespace mmo
 			RegisterPacketHandler(game::client_realm_packet::SetLootMethod, *this, &Player::OnSetLootMethod);
 			RegisterPacketHandler(game::client_realm_packet::ResetInstances, *this, &Player::OnResetInstances);
 			RegisterPacketHandler(game::client_realm_packet::PartyPing, *this, &Player::OnPartyPing);
-			RegisterPacketHandler(game::client_realm_packet::ChannelJoin, *this, &Player::OnChannelJoin);
-			RegisterPacketHandler(game::client_realm_packet::ChannelLeave, *this, &Player::OnChannelLeave);
 			RegisterPacketHandler(game::client_realm_packet::GmShutdown, *this, &Player::OnGmShutdown);
 			RegisterPacketHandler(game::client_realm_packet::GmShardList, *this, &Player::OnGmShardList);
 			RegisterPacketHandler(game::client_realm_packet::GmShardGoto, *this, &Player::OnGmShardGoto);
 			RegisterPacketHandler(game::client_realm_packet::GmShardClose, *this, &Player::OnGmShardClose);
+			RegisterPacketHandler(game::client_realm_packet::GmShardDrain, *this, &Player::OnGmShardDrain);
+			RegisterPacketHandler(game::client_realm_packet::GmNodeList, *this, &Player::OnGmNodeList);
+			RegisterPacketHandler(game::client_realm_packet::GmNodeRetire, *this, &Player::OnGmNodeRetire);
+			RegisterPacketHandler(game::client_realm_packet::GmNodeRetireCancel, *this, &Player::OnGmNodeRetireCancel);
 			RegisterPacketHandler(game::client_realm_packet::SwitchWorldNow, *this, &Player::OnSwitchWorldNow);
 
 #if MMO_WITH_DEV_COMMANDS
@@ -3217,7 +2964,6 @@ namespace mmo
 		{
 			ClearPacketHandler(game::client_realm_packet::ChatMessage);
 			ClearPacketHandler(game::client_realm_packet::NameQuery);
-			ClearPacketHandler(game::client_realm_packet::GuildQuery);
 			ClearPacketHandler(game::client_realm_packet::CreatureQuery);
 			ClearPacketHandler(game::client_realm_packet::ItemQuery);
 			ClearPacketHandler(game::client_realm_packet::QuestQuery);
@@ -3227,8 +2973,6 @@ namespace mmo
 			ClearPacketHandler(game::client_realm_packet::GroupAccept);
 			ClearPacketHandler(game::client_realm_packet::GroupDecline);
 
-			ClearPacketHandler(game::client_realm_packet::ChannelJoin);
-			ClearPacketHandler(game::client_realm_packet::ChannelLeave);
 			ClearPacketHandler(game::client_realm_packet::GmShutdown);
 
 #if MMO_WITH_DEV_COMMANDS
@@ -3351,11 +3095,10 @@ namespace mmo
 		m_isClosingShown = false;
 		SendClosingState();
 
+		m_manager.OnReachedWorld(*this);
+
 		// Modules set up their per-character state (friend list, friend and guild online notification)
 		m_modules.OnEnteredWorld(*this);
-
-		// Join the character's effective chat channels and send the channel list to the client.
-		LoadAndJoinChatChannels();
 
 		// If we have a group, either it is already loaded (in which case we just send the group data to all members) or we wait for it to load
 		if (m_group)
@@ -3438,7 +3181,7 @@ namespace mmo
 			m_shardService.CancelQueue(m_characterData->characterId);
 			m_shardService.OnJoinFailed(m_characterData->characterId);
 		}
-		m_characterData.reset();
+		AbandonCharacter();
 
 		// The client returns to the character list, so it must be able to try again.
 		EnableEnterWorldPacket(true);
@@ -3539,7 +3282,7 @@ namespace mmo
 			m_shardService.OnLeft(m_characterData->characterId, false);
 		}
 		m_isInGame = false;
-		m_characterData.reset();
+		SetCharacterData(std::nullopt);
 		// Clear group and invite state so a fresh EnterWorld starts with no stale membership.
 		m_group.reset();
 		m_inviterGuid = 0;
@@ -3557,6 +3300,21 @@ namespace mmo
 		});
 	}
 
+	void Player::SetCharacterData(std::optional<CharacterData> characterData)
+	{
+		m_characterData = std::move(characterData);
+		m_manager.OnCharacterChanged(*this);
+	}
+
+	void Player::AbandonCharacter()
+	{
+		if (m_characterData)
+		{
+			m_modules.OnLoadingAborted(*this, m_characterData->characterId);
+			SetCharacterData(std::nullopt);
+		}
+	}
+
 	void Player::OnCharacterData(const std::optional<CharacterData> characterData)
 	{
 		if (!characterData)
@@ -3565,7 +3323,7 @@ namespace mmo
 			return;
 		}
 
-		m_characterData = characterData;
+		SetCharacterData(characterData);
 		m_characterData->isGameMaster = (m_gmLevel > 0);
 		m_characterData->gmFlags = SanitizeGmFlags(m_characterData->gmFlags, m_gmLevel);
 
@@ -3580,7 +3338,7 @@ namespace mmo
 		if (raceEntry && raceEntry->has_disabled() && raceEntry->disabled())
 		{
 			WLOG("Blocked enter-world for character 0x" << std::hex << m_characterData->characterId << ": race " << m_characterData->raceId << " is disabled");
-			m_characterData.reset();
+			AbandonCharacter();
 			OnWorldJoinFailed(game::player_login_response::RaceOrClassDisabled);
 			return;
 		}
@@ -3589,7 +3347,7 @@ namespace mmo
 		if (classEntry && classEntry->has_disabled() && classEntry->disabled())
 		{
 			WLOG("Blocked enter-world for character 0x" << std::hex << m_characterData->characterId << ": class " << m_characterData->classId << " is disabled");
-			m_characterData.reset();
+			AbandonCharacter();
 			OnWorldJoinFailed(game::player_login_response::RaceOrClassDisabled);
 			return;
 		}
@@ -3681,9 +3439,11 @@ namespace mmo
 			DLOG("Resolved dungeon instance id for map " << mapId << ": " << instanceId);
 
 			std::optional<NodeId> existingNode;
+			bool isRunning = false;
 			if (const auto world = m_worldManager.GetWorldByInstanceId(instanceId))
 			{
 				existingNode = world->GetNodeId();
+				isRunning = world->HasReportedInstance(instanceId);
 			}
 
 			// The dungeon the character was in is gone. It would stand somewhere in the middle of a new one,
@@ -3703,7 +3463,12 @@ namespace mmo
 				}
 			}
 
-			const std::optional<NodeId> node = m_shardService.PlaceInDungeon(characterGuid, mapId, existingNode);
+			if (instanceId.is_nil())
+			{
+				instanceId = GenerateInstanceId();
+			}
+
+			const std::optional<NodeId> node = m_shardService.PlaceInDungeon(characterGuid, mapId, instanceId, existingNode, isRunning);
 			if (!node)
 			{
 				WLOG("No world node hosts the dungeon map " << mapId);
@@ -3713,10 +3478,6 @@ namespace mmo
 
 			// The node creates an instance it does not know. Binding the group right away makes members
 			// that enter in the same moment meet in there.
-			if (instanceId.is_nil())
-			{
-				instanceId = GenerateInstanceId();
-			}
 			if (const auto world = m_worldManager.GetWorldById(*node))
 			{
 				world->ExpectInstance(instanceId);
@@ -4190,7 +3951,7 @@ namespace mmo
 		// The character is loaded again when it enters: other parts of the realm may change it while
 		// it waits, as they do with every character that is offline.
 		m_queuedCharacterGuid = m_characterData->characterId;
-		m_characterData.reset();
+		AbandonCharacter();
 		m_group.reset();
 		EnableEnterWorldPacket(true);
 
@@ -4321,7 +4082,7 @@ namespace mmo
 		}
 
 		// Clear in-world state so the client can re-enter char select
-		m_characterData.reset();
+		SetCharacterData(std::nullopt);
 		m_group.reset();
 		m_inviterGuid = 0;
 
@@ -4866,6 +4627,7 @@ namespace mmo
 		}
 
 		m_characterData->level = level;
+		m_manager.OnLevelChanged(*this);
 		m_characterData->position = location;
 		m_characterData->mapId = mapId;
 
@@ -5105,6 +4867,122 @@ namespace mmo
 		const GameTime countdown = seconds > 0 ? constants::OneSecond * seconds : m_shardService.GetLimits().closeCountdown;
 		const auto refusal = m_shardService.CloseShard(shardId, countdown);
 		SendSystemMessage(refusal ? DescribeRefusal(*refusal) + "." : "The shard closes in " + std::to_string(countdown / constants::OneSecond) + " seconds.");
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmShardDrain(game::IncomingPacket &packet)
+	{
+		String prefix;
+		if (!(packet >> io::read_container<uint8>(prefix)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " tried to drain a shard without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		const InstanceId shardId = m_shardService.GetDirectory().FindByPrefix(prefix);
+		if (shardId.is_nil() || !m_shardService.Drain(shardId))
+		{
+			SendSystemMessage("No shard, or more than one, has an id that starts with '" + prefix + "'.");
+			return PacketParseResult::Pass;
+		}
+
+		ILOG("Account " << GetAccountName() << " drains shard " << shardId);
+		SendSystemMessage("The shard takes no new players and closes once it is empty.");
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmNodeList(game::IncomingPacket &packet)
+	{
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " requested the node list without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		const ClusterInfo cluster = m_shardService.GetDirectory().Describe();
+		game::NodeListData list;
+		for (const NodeInfo& info : cluster.nodes)
+		{
+			const std::shared_ptr<World> world = m_worldManager.GetWorldById(info.id);
+			game::NodeListData::Node node{ world ? world->GetWorldName() : String(), info.isRetiring, info.players, info.playerCapacity, info.shards };
+			for (const DungeonInfo& dungeon : cluster.dungeons)
+			{
+				if (dungeon.node == info.id)
+				{
+					node.dungeons.push_back({ dungeon.id, dungeon.mapId, dungeon.players });
+				}
+			}
+			list.nodes.push_back(std::move(node));
+		}
+
+		SendPacket([&list](game::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(game::realm_client_packet::GmNodeListResult);
+			outPacket << list;
+			outPacket.Finish();
+		});
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmNodeRetire(game::IncomingPacket &packet)
+	{
+		String name;
+		uint32 seconds = 0;
+		if (!(packet >> io::read_container<uint8>(name) >> io::read<uint32>(seconds)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " tried to retire a world node without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		const std::shared_ptr<World> world = m_worldManager.GetWorldByName(name);
+		const GameTime countdown = seconds > 0 ? constants::OneSecond * seconds : m_shardService.GetLimits().closeCountdown;
+		const auto result = m_shardService.RetireNode(world ? world->GetNodeId() : 0, countdown);
+		if (const auto* refusal = std::get_if<RetireRefusal>(&result))
+		{
+			SendSystemMessage(DescribeRefusal(*refusal) + ".");
+			return PacketParseResult::Pass;
+		}
+
+		ILOG("Account " << GetAccountName() << " retires world node " << name);
+		const RetirePlan& plan = std::get<RetirePlan>(result);
+		SendSystemMessage("The node retires: " + std::to_string(plan.players) + " players leave within " + std::to_string(countdown / constants::OneSecond) +
+			" seconds, " + std::to_string(plan.newShards) + " new shards open for them.");
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult Player::OnGmNodeRetireCancel(game::IncomingPacket &packet)
+	{
+		String name;
+		if (!(packet >> io::read_container<uint8>(name)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		if (!HasGMLevel(gm_level::SeniorGm))
+		{
+			WLOG("Account " << GetAccountName() << " tried to keep a world node without sufficient rights");
+			return PacketParseResult::Pass;
+		}
+
+		const std::shared_ptr<World> world = m_worldManager.GetWorldByName(name);
+		if (!world || !m_shardService.CancelRetiring(world->GetNodeId()))
+		{
+			SendSystemMessage("No such node is retiring, or it is shutting down already.");
+			return PacketParseResult::Pass;
+		}
+
+		ILOG("Account " << GetAccountName() << " keeps world node " << name);
+		SendSystemMessage("The node stays. Shards that are closing already do close.");
 		return PacketParseResult::Pass;
 	}
 

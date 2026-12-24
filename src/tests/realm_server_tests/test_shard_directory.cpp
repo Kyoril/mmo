@@ -5,12 +5,16 @@
 #include "realm_server/shard_directory.h"
 
 #include <algorithm>
+#include <map>
+#include <random>
+#include <set>
 
 using namespace mmo;
 
 namespace
 {
 	constexpr MapId Alestia = 0;
+	constexpr MapId Crypt = 1;
 	constexpr MapId Korash = 5;
 	constexpr NodeId NodeA = 1;
 	constexpr NodeId NodeB = 2;
@@ -122,7 +126,7 @@ TEST_CASE_METHOD(DirectoryFixture, "The last shard is remembered until it is gon
 	CHECK(InputFor(1).lastShard == a);
 
 	// A dungeon in between changes nothing.
-	directory.EnterDungeon(1, NodeB, 0);
+	directory.EnterDungeon(1, NodeB, Crypt, GenerateInstanceId(), 0);
 	CHECK(directory.GetLastShard(1, Alestia) == a);
 
 	directory.RemoveShard(a);
@@ -133,7 +137,7 @@ TEST_CASE_METHOD(DirectoryFixture, "Losing a node loses its shards and everybody
 {
 	directory.Enter(1, a, German, 0);
 	directory.Enter(2, b, German, 0);
-	directory.EnterDungeon(3, NodeA, 0);
+	directory.EnterDungeon(3, NodeA, Crypt, GenerateInstanceId(), 0);
 	directory.Reserve(4, a);
 
 	CHECK(directory.RemoveNode(NodeA) == std::vector<InstanceId>{ a });
@@ -149,17 +153,111 @@ TEST_CASE_METHOD(DirectoryFixture, "Losing a node loses its shards and everybody
 
 TEST_CASE_METHOD(DirectoryFixture, "Dungeon players load the node but no shard", "[shard_directory]")
 {
-	directory.EnterDungeon(1, NodeA, 0);
+	directory.EnterDungeon(1, NodeA, Crypt, GenerateInstanceId(), 0);
 	CHECK(Players(a) == 0);
 	CHECK(FindView(InputFor(9), NodeA)->players == 1);
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "A dungeon instance is listed with its players until the node closes it", "[shard_directory]")
+{
+	const InstanceId dungeon = GenerateInstanceId();
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0);
+	directory.EnterDungeon(2, NodeA, Crypt, dungeon, 0);
+	directory.Enter(3, a, German, 0);
+	directory.MarkOpen(dungeon);
+
+	const ClusterInfo cluster = directory.Describe();
+	REQUIRE(cluster.dungeons.size() == 1);
+	CHECK(cluster.dungeons[0].id == dungeon);
+	CHECK(cluster.dungeons[0].mapId == Crypt);
+	CHECK(cluster.dungeons[0].node == NodeA);
+	CHECK(cluster.dungeons[0].players == 2);
+	CHECK(cluster.nodes[0].players == 3);
+	CHECK(cluster.nodes[0].dungeonPlayers == std::vector<uint64>{ 1, 2 });
+
+	directory.Leave(1, 0);
+	directory.Leave(2, 0);
+	REQUIRE(directory.Describe().dungeons.size() == 1);
+	CHECK(directory.Describe().dungeons[0].players == 0);
+
+	directory.RemoveDungeon(dungeon);
+	CHECK(directory.Describe().dungeons.empty());
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "A dungeon instance that was never created is forgotten with its last player", "[shard_directory]")
+{
+	const InstanceId dungeon = GenerateInstanceId();
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0);
+	directory.EnterDungeon(2, NodeA, Crypt, dungeon, 0);
+	directory.Leave(1, 0);
+	CHECK(directory.Describe().dungeons.size() == 1);
+	directory.Enter(2, b, German, 0);
+	CHECK(directory.Describe().dungeons.empty());
+
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0);
+	directory.MarkOpen(dungeon);
+	directory.RemoveNode(NodeA);
+	CHECK(directory.Describe().dungeons.empty());
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "A dungeon instance follows its group to another node", "[shard_directory]")
+{
+	const InstanceId dungeon = GenerateInstanceId();
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0);
+	directory.EnterDungeon(2, NodeA, Crypt, dungeon, 0);
+	directory.Leave(1, 0);
+	directory.EnterDungeon(1, NodeB, Crypt, dungeon, 0);
+	directory.MarkOpen(dungeon);
+	REQUIRE(directory.Describe().dungeons.size() == 1);
+	CHECK(directory.Describe().dungeons[0].node == NodeB);
+
+	directory.RemoveNode(NodeB);
+	CHECK(directory.Describe().dungeons.empty());
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "A dungeon instance that runs already stays when its last player leaves", "[shard_directory]")
+{
+	const InstanceId dungeon = GenerateInstanceId();
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0);
+	directory.Leave(1, 0);
+	directory.MarkOpen(dungeon);
+
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0, true);
+	directory.Leave(1, 0);
+	REQUIRE(directory.Describe().dungeons.size() == 1);
+	CHECK(directory.Describe().dungeons[0].mapId == Crypt);
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "A held place counts once for the node and once for each shard", "[shard_directory]")
+{
+	const InstanceId second = directory.AddShard(Alestia, NodeA, 0);
+	directory.Enter(1, a, German, 0);
+	directory.Reserve(1, second);
+	directory.Enter(2, a, English, 0);
+	directory.Reserve(2, b);
+	directory.Reserve(3, a);
+
+	const ClusterInfo cluster = directory.Describe();
+	REQUIRE(cluster.nodes.size() == 2);
+	CHECK(cluster.nodes[0].players == 3);
+	CHECK(cluster.nodes[0].shards == 2);
+	CHECK(cluster.nodes[1].players == 1);
+	REQUIRE(cluster.shards.size() == 3);
+	for (const ShardInfo& shard : cluster.shards)
+	{
+		const std::optional<ShardInfo> single = directory.Find(shard.id);
+		CHECK(shard.players == (shard.id == a ? 3 : 1));
+		CHECK(shard.players == single->players);
+		CHECK(shard.languages == single->languages);
+	}
 }
 
 TEST_CASE_METHOD(DirectoryFixture, "A node at its capacity makes its shards full", "[shard_directory]")
 {
 	directory.SetNode(NodeA, { Alestia }, 2);
-	directory.EnterDungeon(1, NodeA, 0);
+	directory.EnterDungeon(1, NodeA, Crypt, GenerateInstanceId(), 0);
 	CHECK_FALSE(FindView(InputFor(9), a)->nodeFull);
-	directory.EnterDungeon(2, NodeA, 0);
+	directory.EnterDungeon(2, NodeA, Crypt, GenerateInstanceId(), 0);
 	CHECK(FindView(InputFor(9), a)->nodeFull);
 	CHECK_FALSE(FindView(InputFor(9), b)->nodeFull);
 }
@@ -216,7 +314,7 @@ TEST_CASE_METHOD(DirectoryFixture, "Three shard changes within half an hour paus
 	arrive(a, 10 * Minute);							// 2
 	CHECK_FALSE(directory.IsGroupRulePaused(1, Alestia, 10 * Minute));
 
-	directory.EnterDungeon(1, NodeA, 15 * Minute);
+	directory.EnterDungeon(1, NodeA, Crypt, GenerateInstanceId(), 15 * Minute);
 	directory.Enter(1, b, German, 20 * Minute);		// never got there
 	CHECK_FALSE(directory.IsGroupRulePaused(1, Alestia, 20 * Minute));
 	arrive(b, 20 * Minute);							// 3
@@ -290,4 +388,157 @@ TEST_CASE_METHOD(DirectoryFixture, "A shard is found by the start of its id if o
 	std::string upper = idA;
 	std::transform(upper.begin(), upper.end(), upper.begin(), [](const unsigned char c) { return static_cast<char>(std::toupper(c)); });
 	CHECK(directory.FindByPrefix(upper) == a);
+}
+
+TEST_CASE("Places are counted right whatever happens to them", "[shard_directory]")
+{
+	// Plays a random life of a realm next to a plain model that counts everything anew each time.
+	struct Model
+	{
+		std::map<uint64, std::pair<InstanceId, NodeId>> places;
+		std::map<uint64, InstanceId> reservations;
+	};
+
+	std::mt19937 random(20261223);
+	const auto roll = [&random](const uint32 count) { return static_cast<uint32>(random() % count); };
+
+	constexpr uint32 Characters = 30;
+	ShardDirectory directory;
+	Model model;
+	std::map<InstanceId, NodeId> shards;
+	std::map<NodeId, InstanceId> dungeons;
+	for (NodeId node = 1; node <= 3; ++node)
+	{
+		dungeons[node] = GenerateInstanceId();
+		directory.SetNode(node, { 0 }, 100);
+	}
+
+	const auto forgetShard = [&](const InstanceId& id)
+	{
+		std::erase_if(model.places, [&id](const auto& entry) { return entry.second.first == id; });
+		std::erase_if(model.reservations, [&id](const auto& entry) { return entry.second == id; });
+		shards.erase(id);
+	};
+
+	for (int step = 0; step < 3000; ++step)
+	{
+		const uint64 character = 1 + roll(Characters);
+		const InstanceId shard = shards.empty() ? InstanceId{} : std::next(shards.begin(), roll(static_cast<uint32>(shards.size())))->first;
+		switch (const uint32 action = roll(100))
+		{
+		default:
+			if (action < 45 && !shard.is_nil())
+			{
+				directory.Enter(character, shard, LocaleIndex::enUS, step);
+				model.places[character] = { shard, shards[shard] };
+				model.reservations.erase(character);
+			}
+			else if (action < 65 && !shard.is_nil())
+			{
+				directory.Reserve(character, shard);
+				model.reservations[character] = shard;
+			}
+			else if (action < 75)
+			{
+				directory.Leave(character, step);
+				model.places.erase(character);
+			}
+			else if (action < 82)
+			{
+				directory.ClearReservation(character);
+				model.reservations.erase(character);
+			}
+			else if (action < 90)
+			{
+				const NodeId node = 1 + roll(3);
+				directory.EnterDungeon(character, node, Crypt, dungeons[node], step);
+				model.places[character] = { InstanceId{}, node };
+				model.reservations.erase(character);
+			}
+			else if (action < 96 && shards.size() < 6)
+			{
+				const NodeId node = 1 + roll(3);
+				shards[directory.AddShard(0, node, step)] = node;
+			}
+			break;
+
+		case 97:
+			if (!shard.is_nil())
+			{
+				directory.RemoveShard(shard);
+				forgetShard(shard);
+			}
+			break;
+
+		case 98:
+		{
+			const NodeId node = 1 + roll(3);
+			for (const InstanceId& id : directory.RemoveNode(node))
+			{
+				forgetShard(id);
+			}
+			std::erase_if(model.places, [node](const auto& entry) { return entry.second.second == node; });
+			directory.SetNode(node, { 0 }, 100);
+			break;
+		}
+		}
+
+		for (const auto& [id, node] : shards)
+		{
+			std::set<uint64> occupants;
+			std::vector<uint64> inside;
+			std::vector<uint64> reserved;
+			for (const auto& [guid, place] : model.places)
+			{
+				if (place.first == id)
+				{
+					occupants.insert(guid);
+					inside.push_back(guid);
+				}
+			}
+			for (const auto& [guid, target] : model.reservations)
+			{
+				if (target == id)
+				{
+					occupants.insert(guid);
+					reserved.push_back(guid);
+				}
+			}
+			REQUIRE(directory.Find(id)->players == occupants.size());
+			REQUIRE(directory.GetPlayersIn(id) == inside);
+			REQUIRE(directory.GetReservedIn(id) == reserved);
+		}
+
+		for (const NodeInfo& info : directory.ListNodes())
+		{
+			std::set<uint64> players;
+			std::vector<uint64> inDungeon;
+			for (const auto& [guid, place] : model.places)
+			{
+				if (place.second == info.id)
+				{
+					players.insert(guid);
+					if (place.first.is_nil())
+					{
+						inDungeon.push_back(guid);
+					}
+				}
+			}
+			for (const auto& [guid, target] : model.reservations)
+			{
+				if (shards[target] == info.id)
+				{
+					players.insert(guid);
+				}
+			}
+			REQUIRE(info.players == players.size());
+			REQUIRE(info.dungeonPlayers == inDungeon);
+
+			// No node reports its dungeon here, so it is listed only while somebody has a place in it.
+			const std::vector<DungeonInfo> listed = directory.Describe().dungeons;
+			const auto dungeon = std::find_if(listed.begin(), listed.end(), [&](const DungeonInfo& entry) { return entry.id == dungeons[info.id]; });
+			REQUIRE((dungeon != listed.end() ? dungeon->players : 0) == inDungeon.size());
+			REQUIRE((dungeon != listed.end()) == !inDungeon.empty());
+		}
+	}
 }

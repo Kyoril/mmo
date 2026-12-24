@@ -2,6 +2,7 @@
 
 #include "catch.hpp"
 #include "mock_databases.h"
+#include "message_bus_fixture.h"
 #include "recording_shard_link.h"
 
 #include "realm_server/player_group.h"
@@ -35,7 +36,8 @@ namespace
         MockMOTDDatabase motdDb;
         AsyncMOTDDatabase asyncMotdDb{ inlineWorker<IMOTDDatabase>(motdDb), syncResult };
         MOTDManager motdMgr{ asyncMotdDb };
-        PlayerManager playerMgr{ 100, motdMgr };
+        MessageBusFixture messages;
+        PlayerManager playerMgr{ 100, motdMgr, messages.bus };
 
         MockGroupDatabase groupDb;
 

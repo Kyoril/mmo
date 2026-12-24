@@ -1,3 +1,6 @@
+-- e2e-own-character: srb
+-- The walks start where a new character stands: east of there the ground rises above their targets.
+--
 -- Verifies the sitting rest buff end-to-end: the stand-state trigger casts it, and every
 -- documented break condition removes it. Also covers the eat/drink seated rule through the
 -- spell path.
@@ -73,9 +76,8 @@ Assert(WaitUntil(function() return not HasAura(me, RESTING) end, 10000, "resting
 -- 7. A rejected cast must not seat the character. Drink is NotInCombat, so casting it while the
 --    player is actually in combat is refused by SingleCastState before any effect runs. Before
 --    the fix, seating happened before that validation - a doomed Drink cast in combat left the
---    player seated with +100% crit-taken for nothing. Combat is entered the same deterministic
---    way instant_cast_swing_timer.lua and training_dummy_immortality.lua do it: auto-attack a
---    Training Dummy (a passive punching bag - it never fights back) and wait for the opening
+--    player seated with +100% crit-taken for nothing. Combat is entered in a
+--    deterministic way: auto-attack a Training Dummy (a passive punching bag - it never fights back) and wait for the opening
 --    swing to actually land, which is what flips the caster's own InCombat flag.
 --
 --    This deliberately does not inspect LastCastResult(): it is a single unit-wide "last cast"

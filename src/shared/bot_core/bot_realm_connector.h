@@ -531,6 +531,8 @@ namespace mmo
 		game::ShardListData m_lastShardList;
 		WorldClosingNotice m_worldClosing;
 		uint32 m_shardListCounter { 0 };
+		game::NodeListData m_lastNodeList;
+		uint32 m_nodeListCounter { 0 };
 		GameTime m_lastGameTime { 0 };
 		uint32 m_lastGameTimeTransitionMs { 0 };
 
@@ -1007,6 +1009,22 @@ namespace mmo
 		/// Closes a shard after a countdown (senior game master).
 		void GmShardClose(const std::string& shard, uint32 seconds);
 
+		/// GAME MASTER (gm_level::SeniorGm) only. Stops a shard from attracting players, it closes once it is empty.
+		/// @param shard The shard id or a unique start of it.
+		void GmShardDrain(const std::string& shard);
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Requests the world nodes of the realm.
+		void GmNodeList();
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Moves the players of a world node to others and shuts it down.
+		/// @param name The name of the node.
+		/// @param seconds The countdown, 0 for the realm's setting.
+		void GmNodeRetire(const std::string& name, uint32 seconds);
+
+		/// GAME MASTER (gm_level::SeniorGm) only. Takes a retiring world node back into the pool.
+		/// @param name The name of the node.
+		void GmNodeRetireCancel(const std::string& name);
+
 		/// Asks to leave the closing shard now.
 		void SwitchWorldNow();
 
@@ -1017,6 +1035,12 @@ namespace mmo
 
 		/// The most recent shard list.
 		const game::ShardListData& GetLastShardList() const { return m_lastShardList; }
+
+		/// Incremented for every node list received.
+		uint32 GetNodeListCounter() const { return m_nodeListCounter; }
+
+		/// The most recent node list.
+		const game::NodeListData& GetLastNodeList() const { return m_lastNodeList; }
 
 		/// GAME MASTER only. Learns the given spell.
 		void CheatLearnSpell(uint32 spellId);
@@ -1330,6 +1354,7 @@ namespace mmo
 
 		PacketParseResult OnShutdownCountdown(game::IncomingPacket& packet);
 		PacketParseResult OnGmShardListResult(game::IncomingPacket& packet);
+		PacketParseResult OnGmNodeListResult(game::IncomingPacket& packet);
 
 		PacketParseResult OnWorldClosing(game::IncomingPacket& packet);
 		PacketParseResult OnWorldNotice(game::IncomingPacket& packet);

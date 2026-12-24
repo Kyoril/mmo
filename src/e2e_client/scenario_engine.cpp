@@ -2676,6 +2676,78 @@ namespace mmo
 			return result;
 		}
 
+		/// Requests the node list and returns { { name, retiring, players, capacity, shards,
+		/// dungeons = { { id, map, players } } } }.
+		luabind::object luaGmGetNodes(lua_State* state)
+		{
+			BotRealmConnector& realm = g_runtime->session->GetRealm();
+			const uint32 previousCounter = realm.GetNodeListCounter();
+			realm.GmNodeList();
+
+			const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+			while (realm.GetNodeListCounter() == previousCounter)
+			{
+				if (std::chrono::steady_clock::now() >= until)
+				{
+					abortScenario(bot_exit_code::ScenarioFailed, "GM.GetNodes: no node list received within 10s");
+				}
+				pumpChecked();
+			}
+
+			luabind::object nodes = luabind::newtable(state);
+			int index = 0;
+			for (const game::NodeListData::Node& node : realm.GetLastNodeList().nodes)
+			{
+				luabind::object dungeons = luabind::newtable(state);
+				int dungeonIndex = 0;
+				for (const game::NodeListData::Dungeon& dungeon : node.dungeons)
+				{
+					luabind::object entry = luabind::newtable(state);
+					entry["id"] = dungeon.id.to_string();
+					entry["map"] = dungeon.mapId;
+					entry["players"] = dungeon.players;
+					dungeons[++dungeonIndex] = entry;
+				}
+
+				luabind::object entry = luabind::newtable(state);
+				entry["name"] = node.name;
+				entry["retiring"] = node.isRetiring;
+				entry["players"] = node.players;
+				entry["capacity"] = node.capacity;
+				entry["shards"] = node.shards;
+				entry["dungeons"] = dungeons;
+				nodes[++index] = entry;
+			}
+			return nodes;
+		}
+
+		void luaGmDrainShard(const std::string& shard)
+		{
+			g_runtime->session->GetRealm().GmShardDrain(shard);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GM.DrainShard", { { "shard", shard } });
+			}
+		}
+
+		void luaGmRetireNode(const std::string& name, const uint32 seconds)
+		{
+			g_runtime->session->GetRealm().GmNodeRetire(name, seconds);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GM.RetireNode", { { "name", name }, { "seconds", seconds } });
+			}
+		}
+
+		void luaGmKeepNode(const std::string& name)
+		{
+			g_runtime->session->GetRealm().GmNodeRetireCancel(name);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GM.KeepNode", { { "name", name } });
+			}
+		}
+
 		void luaGmGotoShard(const std::string& shard)
 		{
 			g_runtime->session->GetRealm().GmShardGoto(shard);
@@ -3064,6 +3136,10 @@ namespace mmo
 				luabind::def("GM_GetShards", &luaGmGetShards),
 				luabind::def_lambda("GM_GotoShard", &luaGmGotoShard),
 				luabind::def_lambda("GM_CloseShard", &luaGmCloseShard),
+				luabind::def_lambda("GM_DrainShard", &luaGmDrainShard),
+				luabind::def("GM_GetNodes", &luaGmGetNodes),
+				luabind::def_lambda("GM_RetireNode", &luaGmRetireNode),
+				luabind::def_lambda("GM_KeepNode", &luaGmKeepNode),
 				luabind::def_lambda("GM_AcceptQuest", &luaGmAcceptQuest),
 				luabind::def_lambda("GM_TurnInQuest", &luaGmTurnInQuest),
 				luabind::def_lambda("GM_ClearInventory", &luaGmClearInventory),
@@ -3193,6 +3269,10 @@ namespace mmo
 				GetShards = function() return GM_GetShards() end,
 				GotoShard = function(id) GM_GotoShard(id) end,
 				CloseShard = function(id, seconds) GM_CloseShard(id, seconds) end,
+				DrainShard = function(id) GM_DrainShard(id) end,
+				GetNodes = function() return GM_GetNodes() end,
+				RetireNode = function(name, seconds) GM_RetireNode(name, seconds or 0) end,
+				KeepNode = function(name) GM_KeepNode(name) end,
 				AcceptQuest = GM_AcceptQuest,
 				TurnInQuest = function(questId, rewardChoice) GM_TurnInQuest(questId, rewardChoice or 0) end,
 				ClearInventory = GM_ClearInventory,

@@ -9,11 +9,14 @@
 #include "auth_protocol/auth_protocol.h"
 #include "dungeon_entrances.h"
 #include "realm_subsystem_table.h"
+#include "session_index.h"
+#include "sessions/session_presence.h"
 #include <memory>
 #include <mutex>
 #include <list>
 #include <optional>
 #include <functional>
+#include <unordered_map>
 
 namespace mmo
 {
@@ -45,13 +48,29 @@ namespace mmo
 		/// @param playerCapacity The maximum number of connections that can be connected at the same time.
 		explicit PlayerManager(
 		    size_t playerCapacity,
-			MOTDManager& motdManager
+			MOTDManager& motdManager,
+			MessageBus& bus
 		);
 		~PlayerManager();
 
 		/// Notifies the manager that a player has been disconnected which will
 		/// delete the player instance.
 		void PlayerDisconnected(Player &player);
+
+		/// Has to be called once a player is authenticated, so that it is found by its account.
+		void OnAuthenticated(Player& player);
+
+		/// Has to be called whenever a player got a character or lost it, so that it is found by it.
+		void OnCharacterChanged(Player& player);
+
+		/// Has to be called when the character of a player entered the world after logging in.
+		void OnReachedWorld(const Player& player);
+
+		/// Has to be called whenever the level of a player's character may have changed.
+		void OnLevelChanged(const Player& player);
+
+		/// Has to be called when a character is about to be deleted. The services forget it then.
+		void OnCharacterDeleting(uint64 characterGuid);
 
 		/// Determines whether the player capacity limit has been reached.
 		bool HasPlayerCapacityBeenReached();
@@ -137,6 +156,14 @@ namespace mmo
 	private:
 
 		Players m_players;
+		/// Where each player is in m_players.
+		std::unordered_map<const Player*, Players::iterator> m_positions;
+		SessionIndex<Player> m_index;
+
+		MessageBus& m_bus;
+
+		/// Tells the directory who is online here.
+		SessionPresence m_presence;
 		size_t m_playerCapacity;
 		mutable std::mutex m_playerMutex;
 		MOTDManager& m_motdManager;

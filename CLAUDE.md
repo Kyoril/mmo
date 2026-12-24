@@ -137,9 +137,11 @@ The primary workflow on Windows is **Visual Studio**: open the generated solutio
 
 For command-line builds:
 ```powershell
-cmake --build build --config Release          # build everything
-cmake --build build -t <targetname>           # build a specific target, e.g. world_server
+cmake --build build --config Release -j       # build everything
+cmake --build build -j -t <targetname>        # build a specific target, e.g. world_server
 ```
+Always pass `-j`: without it MSBuild builds one project after another. With several sessions building at
+once, limit it: `-j 12 -- /p:CL_MPCount=12`. More in [docs/build-performance.md](docs/build-performance.md).
 
 ### Key CMake Options
 | Option | Default | Purpose |
@@ -149,7 +151,7 @@ cmake --build build -t <targetname>           # build a specific target, e.g. wo
 | `MMO_BUILD_TOOLS` | OFF | Build hpak_tool, nav_builder, update_compiler |
 | `MMO_BUILD_TESTS` | ON | Build Catch2 unit tests |
 | `MMO_WITH_DEV_COMMANDS` | OFF | Enable GM dev commands in servers |
-| `MMO_UNITY_BUILD` | OFF | Batch .cpp files to speed up distribution builds |
+| `MMO_PRECOMPILED_HEADERS` | ON (MSVC), OFF (other) | Shared precompiled headers for the heavy targets, see [docs/build-performance.md](docs/build-performance.md) |
 | `MMO_DISABLE_ITERATOR_DEBUG` | ON | Disable MSVC iterator debugging (faster debug builds) |
 
 Binaries go to `bin/`, libraries to `lib/`.
@@ -268,7 +270,7 @@ The bulk of the engine logic lives here as static libraries consumed by all exec
 
 **`NonCopyable`** (`src/shared/base/non_copyable.h`) — Base class for all resource-managing objects.
 
-**`RealmModule`** (`src/realm_server/modules/realm_module.h`) — Realm-side gameplay features (friends, guilds, bug reports) live in a module that registers its own client packet handlers and reacts to session hooks, instead of in `Player`. New realm features go here: add a folder-local module, register it in `program.cpp`, and give it a `game::Subsystem` (`src/shared/game/subsystem.h`) so it can be switched off at runtime (`subsystem <NAME> off`, realm `POST /subsystem`). Per-character state belongs in the module, keyed by guid.
+**`RealmModule`** (`src/realm_server/modules/realm_module.h`) — Realm-side gameplay features (friends, guilds, bug reports) live in a module that registers its own client packet handlers and reacts to session hooks, instead of in `Player`. New realm features go here: add a folder-local module, register it in `program.cpp`, and give it a `game::Subsystem` (`src/shared/game/subsystem.h`) so it can be switched off at runtime (`subsystem <NAME> off`, realm `POST /subsystem`). Per-character state belongs in the module, keyed by guid. State that several players share belongs in a service (`src/realm_server/services/`), which modules reach by messages only; see [docs/realm-services.md](docs/realm-services.md).
 
 **Game object naming convention**: server-side objects end in `_s` (e.g., `GameUnitS`, `GamePlayerS`); client-side end in `_c` (e.g., `GameUnitC`, `GamePlayerC`).
 
@@ -313,6 +315,10 @@ Text property values in XML are automatically localized. In lua, you should use 
 ### Game Data
 
 All static game data (spells, items, creatures, quests, maps, etc.) is defined in Protobuf schemas at `src/shared/proto_data/*.proto`. The compiled data is loaded by the realm and world servers at startup from `data/editor/`.
+
+The files are binary. `python tools/data_diff/gamedata.py diff [OLD [NEW]]` shows what changed in them
+in readable form (default: newest nightly against the files on disk), and `gamedata.py setup` teaches
+`git diff` and `git merge` to handle them in a checkout; see [tools/data_diff/README.md](tools/data_diff/README.md).
 
 ### Docker / Server Deployment
 

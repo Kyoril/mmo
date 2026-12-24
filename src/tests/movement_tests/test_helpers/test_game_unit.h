@@ -58,6 +58,9 @@ namespace mmo
 			m_fieldMap.SetFieldValue(object_fields::Guid, guid);
 		}
 
+		/// @brief Dresses this unit in the outfit of its model, see GameUnitC::ApplyModelItemDisplays.
+		using GameUnitC::ApplyModelItemDisplays;
+
 		/// @brief Gives this unit an entity of its scene, which it destroys at its end.
 		void SetEntityForTest(Entity& entity)
 		{

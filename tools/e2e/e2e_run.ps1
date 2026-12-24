@@ -5,7 +5,7 @@
 #
 # Usage:
 #   powershell -File tools/e2e/e2e_run.ps1                       # run all scenarios
-#   powershell -File tools/e2e/e2e_run.ps1 -Scenario item_grant  # run one scenario
+#   powershell -File tools/e2e/e2e_run.ps1 -Scenario basics_smoke  # run one scenario
 #   powershell -File tools/e2e/e2e_run.ps1 -KeepStack            # leave the stack running
 #   powershell -File tools/e2e/e2e_run.ps1 -RealmDelay 300       # late packets of the realm
 #   powershell -File tools/e2e/e2e_run.ps1 -Part 2/4             # run every fourth scenario, from the second
@@ -106,7 +106,7 @@ function Get-ScenarioDirective([string[]]$headerLines, [string]$name, [string]$v
 # two shards on one node.
 function Get-ScenarioStack([string]$path)
 {
-	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards|proxied|direct|onenode|merging|mixedmerging|automerge|retiring')
+	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards|proxied|direct|onenode|merging|mixedmerging|retiring')
 }
 
 # The stack is brought up again whenever the kind changes, so scenarios of one kind run in a row.
@@ -208,9 +208,9 @@ try
 		if (-not $NoStack -and $stack -ne $currentStack)
 		{
 			Write-Host "Bringing up e2e stack$(if ($stack) { " '$stack'" })..."
-			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -in "shards", "direct", "onenode", "merging", "mixedmerging", "automerge", "retiring") `
-				-AllDirect:($stack -in "direct", "merging", "automerge", "retiring") -OneNode:($stack -eq "onenode") -Proxied:($stack -eq "proxied") `
-				-Merging:($stack -in "merging", "mixedmerging", "automerge") -AutoMerge:($stack -eq "automerge") `
+			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -in "shards", "direct", "onenode", "merging", "mixedmerging", "retiring") `
+				-AllDirect:($stack -in "direct", "merging", "retiring") -OneNode:($stack -eq "onenode") -Proxied:($stack -eq "proxied") `
+				-Merging:($stack -in "merging", "mixedmerging") `
 				-SingleShard:($stack -eq "retiring")
 			$currentStack = $stack
 		}
@@ -263,15 +263,24 @@ try
 		}
 
 		# Scenarios that need a crowd get extra players, see Start-Companions. They outlive a retry.
+		$companionError = $null
 		$companionDirective = Get-ScenarioDirective $headerLines 'companions' '\d+\s+\w+'
 		if ($companionDirective)
 		{
 			$companionCount, $companionScript = $companionDirective -split '\s+'
 			$companionGmLevel = if ((Get-ScenarioDirective $headerLines 'companions-gm' '[0-3]') -eq "0") { 0 } else { 3 }
-			Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60) $companionGmLevel $ownCharDirective
+			try
+			{
+				Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60) $companionGmLevel $ownCharDirective
+			}
+			catch
+			{
+				# Only this scenario is lost: the others still have to run, so that one report shows every failure.
+				$companionError = "companions did not start: $_"
+			}
 		}
 
-		while ($true)
+		while (-not $companionError)
 		{
 			$attempts++
 
@@ -335,7 +344,7 @@ try
 		if (-not $ok) { $allGood = $false }
 
 		$statusText = if ($ok) { "PASS" } else { "FAIL" }
-		$detail = if ($expected -ne 0) { " (negative control, expected exit $expected)" } else { "" }
+		$detail = if ($companionError) { " ($companionError)" } elseif ($expected -ne 0) { " (negative control, expected exit $expected)" } else { "" }
 		Write-Host (" {0} (exit {1}, {2:n1}s){3}" -f $statusText, $exitCode, $sw.Elapsed.TotalSeconds, $detail)
 
 		$results += [ordered]@{

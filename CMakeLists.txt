@@ -115,6 +115,9 @@ endif()
 
 add_subdirectory(src)
 
+# Precompiled headers for the heavy targets, once all of them exist
+include(mmo_precompiled_headers)
+
 foreach(externalProject IN LISTS MMO_EXTERNAL_PROJECTS)
 	get_filename_component(externalName "${externalProject}" NAME)
 	add_subdirectory("${externalProject}" "${CMAKE_BINARY_DIR}/external/${externalName}")

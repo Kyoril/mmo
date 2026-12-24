@@ -129,7 +129,7 @@ namespace mmo
 		}
 
 		++move.failures;
-		move.retryAt = m_now() + (move.failures < MaxMoveFailures ? MoveRetryTime : MovePauseTime);
+		move.retryAt = m_now() + (move.failures < MaxMoveFailures ? m_limits.moveRetryTime : MovePauseTime);
 		WLOG("Character " << log_hex_digit(characterGuid) << " could not be sent to shard " << move.target << " (" << move.failures << " times in a row)");
 	}
 
@@ -151,7 +151,7 @@ namespace mmo
 		RequestMove(characterGuid, it->second);
 	}
 
-	std::optional<NodeId> ShardService::PlaceInDungeon(const uint64 characterGuid, const MapId mapId, const std::optional<NodeId> existingNode)
+	std::optional<NodeId> ShardService::PlaceInDungeon(const uint64 characterGuid, const MapId mapId, const InstanceId instance, const std::optional<NodeId> existingNode, const bool isRunning)
 	{
 		const std::optional<NodeId> node = existingNode ? existingNode : ChooseNode(m_directory.BuildNodes(mapId, characterGuid), 0);
 		if (!node)
@@ -161,7 +161,7 @@ namespace mmo
 
 		BeginPlacement(characterGuid);
 		m_heldFor.erase(characterGuid);
-		m_directory.EnterDungeon(characterGuid, *node, m_now());
+		m_directory.EnterDungeon(characterGuid, *node, mapId, instance, m_now(), isRunning);
 		ServeQueue();
 		return node;
 	}
@@ -325,6 +325,7 @@ namespace mmo
 	{
 		if (!m_directory.Locate(id))
 		{
+			m_directory.RemoveDungeon(id);
 			return;
 		}
 
@@ -1420,8 +1421,7 @@ namespace mmo
 	{
 		// The same decision the character meets when it asks for a place there. Relations and
 		// language have no say in the group rule.
-		AssignmentInput input = m_directory.BuildInput(characterGuid, mapId, LocaleIndex::enUS, m_limits,
-			[](uint64, uint64) { return SocialRelation::None; });
+		AssignmentInput input = m_directory.BuildInput(characterGuid, mapId, LocaleIndex::enUS, m_limits, RelationLookup{});
 		input.groupShard = target;
 		const InGamePlan plan = PlanInGame(input);
 		const auto* join = std::get_if<JoinShard>(&plan);
