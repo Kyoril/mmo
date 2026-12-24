@@ -30,22 +30,51 @@ Not a goal: more particles, other looks, any change of data files or of the wire
 ## Design
 
 1. **Only what is seen is built** (`Scene::UpdateParticles`). An effect outside the view gets no vertices and is simulated
-   eight times per second in coarse steps, so its box stays right and it ends in time. When it comes into view it catches
-   up at once.
-2. **Detail by size on screen** (`particle_lod.h`): radius divided by distance decides about density, points per trail and,
-   below a few pixels, about drawing at all. An emitter never falls below three particles because of it: single rings, cores
-   and circles carry the shape of an effect.
-3. **Audience.** Every effect knows for whom it is: `World`, `Own`, `Foreign` (caused by another player and not on oneself)
+   ten times per second in coarse steps, so its box stays right and it ends in time. When it comes into view it catches up
+   at once.
+2. **Every effect is drawn once** (`Scene::QueueEffects`). Until now the scene queued all effects, even hidden ones and
+   those behind the camera, and the ones in view a second time by way of their nodes. All looks were made with this double
+   drawing. The particle materials (`FX_Glow`, `Particle_Alpha_Tex`, `Alpha`) therefore square what shines through:
+   `1 - (1 - opacity)^2` with one draw is the picture of two.
+3. **Detail by size on screen** (`particle_lod.h`): radius divided by distance decides about density, points per trail and,
+   below a few pixels, about drawing at all. Everything is shown in full up to 20 m. An emitter never falls below three
+   particles because of it: single rings, cores and circles carry the shape of an effect. Streams of large overlapping
+   particles (smoke) keep enough of them to stay closed.
+4. **Audience.** Every effect knows for whom it is: `World`, `Own`, `Foreign` (caused by another player and not on oneself)
    or `Essential` (cast by creatures, and zones on the ground). Density options never thin out `Essential`: players dodge by
    these effects.
-4. **Options:** `gxParticleDensity` (0.25 to 1) and `gxParticleDensityOthers` (0.25 to 1, a factor on top). Presets: Low
-   0.4 / 0.5, Medium 0.6 / 0.5, High 0.8 / 0.75, Ultra 1 / 1.
-5. **Compute** (`ParticleGeometryBuffer`): one buffer with all particles of the frame, one with all trail points, two
-   dispatches, one vertex buffer that every emitter draws a range of.
-6. **Cheaper glow material:** the glow material is lit although its surface is black. Measured first, changed if it pays.
+5. **Options:** `gxParticleDensity` and `gxParticleDensityOthers` (0.1 to 1, a factor on top). Both presets: Low 0.4,
+   Medium 0.6, High 0.8, Ultra 1.
+6. **Compute** (`ParticleGeometry`): one buffer with all particles of the frame, one with all trail points, two dispatches,
+   one vertex buffer that every emitter draws a range of. The emitters describe their particles on the workers.
+   `gxParticleCompute 0` switches to the fallback C.
+7. **Glow material:** it is lit although its surface is black. Without the lighting code it would be 5 to 20 % faster on
+   the GPU, too little for a change of the material compiler. Left as it is.
 
 ## Checks
 
-- Unit tests for the rules (`test_particle_lod.cpp`) and for the scheduling of unseen effects.
+- Unit tests for the rules (`test_particle_lod.cpp`), for the vertices and for the scheduling of unseen effects
+  (`test_particle_geometry.cpp`).
 - The compute shader against the CPU code: pictures of the same effect through both ways.
 - `mmo_edit --benchmark-particles` before and after, client measurement, pictures in the client.
+
+## Results
+
+i9-13900K, RTX 2080 Ti, 1080p, Release, milliseconds per frame (`mmo_edit --benchmark-particles`). CPU is what the main
+thread spends on particles. "Before" is the state after the particle overhaul, "old effects" the one before it.
+
+| Effects at once | CPU old effects | CPU before | CPU now | GPU old effects | GPU before | GPU now | Draws before | Draws now |
+|---|---|---|---|---|---|---|---|---|
+| 40 | 0.49 | 1.46 | 0.33 | 0.33 | 1.73 | 0.74 | 349 | 175 |
+| 100 | 1.11 | 3.3 | 0.57 | 0.55 | 2.70 | 1.28 | 897 | 449 |
+| 100, density 0.4 (preset Low) | | | 0.43 | | | 0.63 | | 440 |
+| 100 of other players at 0.5 | | | 0.35 | | | 0.72 | | 444 |
+| 40, all behind the camera | | 1.21 | 0.22 | | | 0.01 | | 19 |
+| 40, 60 m away | | | 0.29 | | 0.21 | 0.05 | | 179 |
+| 100, vertices on the CPU | | | 0.83 | | | 1.64 | | 448 |
+
+GPU numbers are the drawing of the effects; the compute pass adds 0.07 ms (40 effects) to 0.14 ms (100 effects).
+
+The look of near effects at full density: 27 pictures of 18 effects with the same random numbers differ by 0.05 of 255 on
+average. The largest difference (0.6, Brood Summon) is dark smoke over a glow, where one draw with the squared opacity is not
+exactly two draws.

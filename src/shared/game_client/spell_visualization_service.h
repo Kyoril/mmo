@@ -22,6 +22,7 @@ namespace mmo
     class GameUnitC;
     class AnimationState;
     class ParticleSystem;
+    enum class ParticleAudience : uint8;
     class Light;
     class RibbonTrail;
     class SceneNode;
@@ -67,7 +68,10 @@ namespace mmo
         /// \param spell The spell entry (client proto).
         /// \param caster The caster unit (may be null).
         /// \param targets Optional targets for TARGET scope kits (may be empty).
-        void Apply(Event event, const proto_client::SpellEntry& spell, GameUnitC* caster, const std::vector<GameUnitC*>& targets);
+        /// \param source The unit behind the event where caster is null, as for impacts. It gets no kits; it decides
+        ///        how far the graphics options may thin out the effects.
+        void Apply(Event event, const proto_client::SpellEntry& spell, GameUnitC* caster, const std::vector<GameUnitC*>& targets,
+                   const GameUnitC* source = nullptr);
 
         /// \brief Apply visualization kits for an event of a visualization referenced directly by id.
         ///
@@ -187,8 +191,9 @@ namespace mmo
         /// \brief Shared core of Apply and ApplyById.
         /// \param spellId Key the resulting effects, tints and animations are tracked under. Real
         ///        spell id for Apply, SyntheticSpellId() for ApplyById.
+        /// \param source The unit that caused the event, may be null.
         void ApplyVisualization(Event event, const proto_client::SpellVisualization& visualization,
-                                uint32 spellId, GameUnitC* caster, const std::vector<GameUnitC*>& targets);
+                                uint32 spellId, GameUnitC* caster, const std::vector<GameUnitC*>& targets, const GameUnitC* source);
 
         /// \brief Tracking key for a visualization with no spell behind it. The high bit is set so
         ///        it can never collide with a real spell id.
@@ -200,12 +205,14 @@ namespace mmo
 
         /// \param castPhase Whether the kit belongs to a StartCast/Casting event; its effects are
         ///        then torn down by the terminating events rather than by aura removal.
+        /// \param audience For whom the kit's particles matter.
         void ApplyKitToActor(const proto_client::SpellVisualization& vis,
                              const proto_client::SpellKit& kit,
                              GameUnitC& actor,
                              uint32 spellId,
                              bool instantEvent,
-                             bool castPhase);
+                             bool castPhase,
+                             ParticleAudience audience);
 
         void ApplyAnimationToActor(const proto_client::SpellKit& kit, GameUnitC& actor, uint32 spellId);
 
@@ -215,7 +222,7 @@ namespace mmo
         void ApplyTintToActor(const proto_client::SpellKit& kit, GameUnitC& actor, uint32 spellId);
 
         /// \brief Spawn particle emitters defined in a kit, optionally attached to a bone.
-        void ApplyParticlesToActor(const proto_client::SpellKit& kit, GameUnitC& actor, uint32 spellId, bool castPhase);
+        void ApplyParticlesToActor(const proto_client::SpellKit& kit, GameUnitC& actor, uint32 spellId, bool castPhase, ParticleAudience audience);
 
         /// \brief Spawn a point light defined in a kit, optionally attached to a bone.
         void ApplyLightToActor(const proto_client::SpellKit& kit, GameUnitC& actor, uint32 spellId, bool instantEvent, bool castPhase);
@@ -417,6 +424,7 @@ namespace mmo
             uint32 visualizationId{ 0 };
             bool instantEvent{ false };
             bool castPhase{ false };
+            ParticleAudience audience{};
             float remainingSeconds{ 0.0f };
         };
 

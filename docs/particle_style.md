@@ -53,6 +53,20 @@ runs along the ribbon; the thread materials are drawn for particles and lie acro
 | Loop on a hand | 50 | 5 |
 | Aura that lasts for minutes | 30 | 4 |
 
+An effect costs what it covers on the screen: large, faint, overlapping particles (mist, dust, halos) take most of the time
+on the graphics card, hundreds of threads and sparks hardly any. `mmo_edit --benchmark-particles job.json` measures many
+effects at once (keys: `src/mmo_edit/particle_benchmark_job.h`).
+
+## Fewer particles for distance and options
+
+The engine thins out effects by itself (`src/shared/scene_graph/particle_lod.h`): beyond 20 m by their size on the screen, and
+by the options `gxParticleDensity` and `gxParticleDensityOthers`. Nothing has to be authored for it. What it does:
+
+- It lowers spawn rates and bursts. An emitter with up to three living particles keeps all of them, so put what carries the
+  shape (ring, core, circle) into an emitter of its own.
+- Billboards that overlap in a row, like smoke, are thinned out only as far as the row stays closed.
+- Effects of creatures and zones on the ground are never thinned out by the options.
+
 ## Judging
 
 `mmo_edit --capture-particles job.json` renders effects with the engine next to a character, without a window (keys:

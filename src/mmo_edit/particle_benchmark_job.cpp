@@ -136,6 +136,12 @@ namespace mmo
 			scene.SetAmbientColor(Vector3(0.05f, 0.065f, 0.1f));
 			scene.SetFogEnabled(false);
 
+			ParticleQuality quality;
+			quality.density = run.value("density", 1.0f);
+			quality.foreignDensity = run.value("foreign", 1.0f);
+			scene.SetParticleQuality(quality);
+			ParticleGeometry::SetComputeEnabled(run.value("compute", true));
+
 			// Standing in rows of ten, like a raid.
 			std::vector<ParticleSystem*> systems;
 			const size_t total = loaded.size() * copies;
@@ -144,7 +150,6 @@ namespace mmo
 			{
 				const String name = "BenchmarkEffect" + std::to_string(i);
 				ParticleSystem* system = scene.CreateParticleEmitter(name);
-				system->SetAutoUpdate(false);
 				system->SetSystemParameters(loaded[i % loaded.size()]);
 
 				const float x = (static_cast<float>(i % 10) - 4.5f) * spacing;
@@ -152,6 +157,7 @@ namespace mmo
 				SceneNode* node = scene.GetRootSceneNode().CreateChildSceneNode(name + "Node");
 				node->SetPosition(Vector3(x, 0.0f, i < behindCount ? z : -z));
 				node->AttachObject(*system);
+				system->SetAudience(run.contains("foreign") ? ParticleAudience::Foreign : ParticleAudience::World);
 				system->Play();
 				systems.push_back(system);
 			}
@@ -165,36 +171,25 @@ namespace mmo
 				TaskSystem::Get().Initialize(workers);
 			}
 
+			// Tells the scene that its effects are not to be updated while rendering.
+			scene.UpdateSimulation();
+
 			// One-shot effects start over when they are done, so that every frame has about the same number of particles.
-			const auto simulate = [&systems](Samples* samples)
+			const auto simulate = [&scene, &systems](Samples* samples)
 			{
-				auto start = Clock::now();
 				for (ParticleSystem* system : systems)
 				{
 					if (system->IsFinished())
 					{
 						system->Reset();
 					}
-					system->PrepareSimulation(FrameTime);
 				}
-				TaskSystem::Get().ParallelFor(systems.size(), 1, [&systems](const size_t begin, const size_t end)
-				{
-					for (size_t i = begin; i < end; ++i)
-					{
-						systems[i]->RunSimulation();
-					}
-				});
-				const double simulation = MillisecondsSince(start);
 
-				start = Clock::now();
-				for (ParticleSystem* system : systems)
-				{
-					system->UploadGpuBuffers();
-				}
+				const auto start = Clock::now();
+				scene.UpdateParticles(FrameTime);
 				if (samples)
 				{
-					samples->Add("cpu_simulate_ms", simulation);
-					samples->Add("cpu_vertices_ms", MillisecondsSince(start));
+					samples->Add("cpu_update_ms", MillisecondsSince(start));
 
 					size_t particles = 0;
 					for (const ParticleSystem* system : systems)
@@ -211,7 +206,8 @@ namespace mmo
 				const uint32 steps = static_cast<uint32>(i * 7 % 60);
 				for (uint32 step = 0; step < steps; ++step)
 				{
-					systems[i]->Update(FrameTime);
+					systems[i]->PrepareSimulation(FrameTime);
+					systems[i]->RunSimulation();
 				}
 			}
 
@@ -237,11 +233,9 @@ namespace mmo
 					// A counter keeps its last value while nothing is drawn.
 					profiler.SetCounter("Draws: Transparent group", 0.0);
 					profiler.SetCounter("Tris (k): Transparent group", 0.0);
-					// Hidden effects are simulated as well. A processor with nothing to do lowers its clock, and drawing
-					// the empty scene would then take longer than drawing the full one.
+					gx.BeginFrameGpuTimer();
 					simulate(target);
 
-					gx.BeginFrameGpuTimer();
 					const auto start = Clock::now();
 					gx.Reset();
 					gx.SetViewport(0, 0, width, height, 0.0f, 1.0f);
@@ -266,7 +260,8 @@ namespace mmo
 						}
 						for (const PerformanceMetric& metric : profiler.GetMetrics())
 						{
-							if (metric.name == "GPU: Transparent group" || metric.name == "Transparent group")
+							if (metric.name == "GPU: Transparent group" || metric.name == "Transparent group"
+								|| metric.name.find("article") != std::string::npos)
 							{
 								target->Add(metric.name, metric.totalTimeMs);
 							}

@@ -5,6 +5,7 @@
 #include "base/non_copyable.h"
 #include "base/signal.h"
 #include "base/typedefs.h"
+#include "scene_graph/particle_lod.h"
 
 #include <vector>
 
@@ -34,6 +35,9 @@ namespace mmo
 
 		/// @brief Gets the player's brightness multiplier (gxExposure), or 1 while not registered.
 		[[nodiscard]] float GetExposure() const;
+
+		/// @brief Gets how many particles the player wants effects to have, or all of them while not registered.
+		[[nodiscard]] ParticleQuality GetParticleQuality() const;
 
 	private:
 		/// Pushes one group of settings to the renderer.
@@ -124,5 +128,7 @@ namespace mmo
 		ConsoleVar *m_atmosphereDebug = nullptr;
 		ConsoleVar *m_bloomQuality = nullptr;
 		ConsoleVar *m_exposure = nullptr;
+		ConsoleVar *m_particleDensity = nullptr;
+		ConsoleVar *m_particleDensityOthers = nullptr;
 	};
 }

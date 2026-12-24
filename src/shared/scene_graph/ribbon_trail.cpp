@@ -478,7 +478,11 @@ namespace mmo
 		}
 	}
 
-	void RibbonTrail::PopulateRenderQueue(RenderQueue& queue)
+	void RibbonTrail::PopulateRenderQueue(RenderQueue&)
+	{
+	}
+
+	void RibbonTrail::Queue(RenderQueue& queue)
 	{
 		// Only add to render queue if we have enough segments and a material
 		if (m_segments.size() >= 2 && m_material && m_renderable->IsReady())

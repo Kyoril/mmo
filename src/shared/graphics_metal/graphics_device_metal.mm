@@ -2236,7 +2236,7 @@ namespace mmo
 		m_totalPrimitiveCount += vertexCount / 3;
 	}
 
-	void GraphicsDeviceMetal::DrawIndexed(const uint32 startIndex, const uint32 endIndex)
+	void GraphicsDeviceMetal::DrawIndexed(const uint32 startIndex, const uint32 endIndex, const int32 baseVertex)
 	{
 		if (!m_indexBuffer)
 		{
@@ -2253,7 +2253,10 @@ namespace mmo
 			indexCount:indexCount
 			indexType:m_indexBuffer->GetMetalIndexType()
 			indexBuffer:m_indexBuffer->GetBuffer().Use()
-			indexBufferOffset:startIndex * m_indexBuffer->GetIndexByteSize()];
+			indexBufferOffset:startIndex * m_indexBuffer->GetIndexByteSize()
+			instanceCount:1
+			baseVertex:baseVertex
+			baseInstance:0];
 
 		++m_batchCount;
 		++m_totalDrawCount;
@@ -2410,7 +2413,7 @@ namespace mmo
 			if (operation.indexData)
 			{
 				operation.indexData->indexBuffer->Set(0);
-				DrawIndexed(static_cast<uint32>(operation.indexData->indexStart), static_cast<uint32>(operation.indexData->indexStart + operation.indexData->indexCount));
+				DrawIndexed(static_cast<uint32>(operation.indexData->indexStart), static_cast<uint32>(operation.indexData->indexStart + operation.indexData->indexCount), operation.baseVertex);
 			}
 			else
 			{

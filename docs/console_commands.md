@@ -75,6 +75,9 @@ In addition to commands, the system also uses console variables (CVars) that con
 - `gxVolumetricFogRange` - Metres of view depth covered by the volumetric fog, 50–300 (default: 200)
 - `gxAtmosphereDebug` - Fog debug view: 0 = off, 1 = scattered light, 2 = transmittance, 3 = fog density, 4 = lights per fog block (default: 0)
 - `gxBloomQuality` - Bloom quality (default: 2)
+- `gxParticleDensity` - Share of the particles that effects spawn, 0.1–1; effects of enemies and on the ground always spawn all (default: 1.0)
+- `gxParticleDensityOthers` - Applied on top of that to effects of other players, except for those on the player (default: 1.0)
+- `gxParticleCompute` - Build particle vertices on the graphics card (1, default) or on the processor (0)
 - `gxExposure` - Player brightness, multiplies the zone environment's exposure (default: 1.0)
 - `gxSsao*`, `gxContactShadow*`, `ShadowQuality`, `ShadowTextureSize` - see `WorldState::RegisterGameplayCommands`
 

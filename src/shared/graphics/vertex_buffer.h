@@ -27,6 +27,11 @@ namespace mmo
 		[[nodiscard]] BufferUsage GetUsage() const { return m_usage; }
 		virtual std::shared_ptr<VertexBuffer> Clone() = 0;
 
+		/// @brief Lets the active compute shader write the vertices, as a raw buffer. Only for buffers made with
+		///        GraphicsDevice::CreateWritableVertexBuffer. GraphicsDevice::ClearComputeBindings ends it.
+		/// @param slot Slot of the unordered access view.
+		virtual void BindWritable(uint32 slot) {}
+
 	protected:
 		uint32 m_vertexCount;
 		uint32 m_vertexSize;

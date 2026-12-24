@@ -108,7 +108,7 @@ namespace mmo
 
 		void Draw(uint32 vertexCount, uint32 start = 0) override;
 
-		void DrawIndexed(uint32 startIndex = 0, uint32 endIndex = 0) override;
+		void DrawIndexed(uint32 startIndex = 0, uint32 endIndex = 0, int32 baseVertex = 0) override;
 
 		void DrawIndexedInstanced(uint32 indexCount, uint32 instanceCount, uint32 startIndex = 0, int32 baseVertex = 0, uint32 startInstance = 0) override;
 

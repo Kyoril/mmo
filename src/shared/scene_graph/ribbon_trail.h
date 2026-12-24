@@ -246,7 +246,12 @@ namespace mmo
 		 * @brief Adds this trail's renderables to the render queue.
 		 * @param queue The render queue to populate.
 		 */
+		/// @brief Does nothing: the scene draws its ribbons itself, see ParticleSystem::PopulateRenderQueue.
 		void PopulateRenderQueue(RenderQueue& queue) override;
+
+		/// @brief Adds the ribbon to the render queue if there is something to draw. Called by the scene.
+		void Queue(RenderQueue& queue);
+
 
 		/**
 		 * @brief Visits all renderables owned by this trail.
