@@ -51,6 +51,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import fx_common as fx
+import hpar
 import mage_common as mc
 from mage_common import (
     BEAM, GLOW, RING, STAR, FROST_HOT, FROST_ICE, FROST_DEEP, FROST_MIST,
@@ -58,6 +60,12 @@ from mage_common import (
 
 
 # --- Building blocks -----------------------------------------------------------------------
+
+# Light of thin lines. Deep blue would turn into a flat, saturated stroke once it glows.
+FROST_LINE = (0.42, 0.72, 1.00)
+# Light of ice. A little bluer than FROST_ICE, which turns to cyan once it glows.
+FROST_LIGHT = (0.64, 0.84, 1.00)
+
 
 def _burst_emitter(name, count, **kw):
     """A one-shot burst emitter with frost-friendly defaults (no gravity, no pop-in)."""
@@ -283,53 +291,32 @@ def frost_nova():
 
 
 def frost_armor_burst():
-    """On the caster's feet when Frost Armor is cast. A helix of snowflake stars and cold
-    streaks spiralling up around the body, a ground ring, and a low mist -- ~1.2 s."""
-    # Spawned near the axis and kicked outward; heavy drag turns the kick into a fixed
-    # ~0.6-unit radius, and upward "gravity" against that drag gives a steady 2 u/s climb.
-    helix = Emitter(
-        name="Armor Helix",
-        simulation_space=hpar.SIM_LOCAL,
-        loop=False, duration=0.45,
-        spawn_rate=60.0, max_particles=64,
-        shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.12),
-        min_lifetime=0.75, max_lifetime=0.95,
-        min_velocity=(0.0, 1.5, 0.0), max_velocity=(0.0, 2.5, 0.0),
-        min_start_speed=1.4, max_start_speed=1.8,
-        min_start_size=0.22, max_start_size=0.38,
-        min_start_rotation=0.0, max_start_rotation=3.14,
-        min_angular_velocity=-3.0, max_angular_velocity=3.0,
-        gravity=(0.0, 5.0, 0.0), drag=2.5, orbital_speed=5.0,
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=STAR,
-        size_over_life=float_curve((0.0, 0.5), (0.25, 1.0), (1.0, 0.5)),
-        color_over_lifetime=_fade(FROST_HOT, 0.9, peak=0.12, end_colour=FROST_ICE, hold=0.6))
-    streaks = Emitter(
-        name="Armor Streaks",
-        simulation_space=hpar.SIM_LOCAL,
-        loop=False, duration=0.40,
-        spawn_rate=70.0, max_particles=56,
-        shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.12),
-        min_lifetime=0.55, max_lifetime=0.75,
-        min_velocity=(0.0, 2.0, 0.0), max_velocity=(0.0, 3.0, 0.0),
-        min_start_speed=1.2, max_start_speed=1.7,
-        min_start_size=0.09, max_start_size=0.15,
-        gravity=(0.0, 6.0, 0.0), drag=2.5, orbital_speed=5.0,
-        render_mode=hpar.RENDER_STRETCHED, length_scale=5.0,
-        material_name=BEAM,
-        size_over_life=float_curve((0.0, 0.6), (0.3, 1.0), (1.0, 0.3)),
-        color_over_lifetime=_fade(FROST_ICE, 0.55, peak=0.15, end_colour=FROST_DEEP, hold=0.6))
-    mist = _mist("Armor Mist", 14, lifetime=1.1, size=1.0, alpha=0.26, spread=0.7,
-                 color_over_lifetime=_fade(FROST_MIST, 0.26, peak=0.2, end_colour=FROST_ICE),
-                 shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.5),
-                 min_velocity=(0.0, 0.1, 0.0), max_velocity=(0.0, 0.5, 0.0),
-                 min_start_speed=0.6, max_start_speed=1.4, sink=0.0)
+    """On the caster's feet when Frost Armor is cast, ~1.5 s: threads of frost wind up the body from the ground,
+    splinters fly in from around and lock onto it, and a thin front of frost runs out over the floor."""
     return ParticleSystem(emitters=[
-        _ring("Armor Ring", 0.6, 2.8, FROST_ICE, 0.5, 0.6),
-        helix,
-        streaks,
-        mist,
-        _flash("Armor Flash", 1.4, FROST_HOT, 0.4, 0.2, lift=0.9),
+        fx.ground_front("Armor Front", 0.6, 4.0, FROST_LIGHT, 0.75, 0.85),
+        fx.once(fx.mist("Armor Ground Mist", 1.5, 1.0, FROST_MIST, 0.24, lifetime=1.4, shape=hpar.SHAPE_CYLINDER,
+                        shape_extents=(0.45, 0.25, 0.3), min_start_speed=0.8, max_start_speed=1.6, drag=2.2), 26,
+                spread=0.1),
+        fx.once(fx.mist("Armor Rising Mist", 1.1, 1.0, FROST_MIST, 0.18, lifetime=1.2,
+                        shape_extents=(0.3, 0.6, 0.2), orbital_speed=2.0,
+                        min_velocity=(0.0, 0.8, 0.0), max_velocity=(0.0, 1.8, 0.0), drag=1.2), 16, spread=0.3),
+        fx.once(fx.threads("Armor Threads", 0.036, 1.0, FROST_LIGHT, 1.0, lifetime=1.15, radius=0.58, height=0.3,
+                           orbital_speed=7.5, trail=0.5, end_colour=FROST_LINE,
+                           min_velocity=(0.0, 1.3, 0.0), max_velocity=(0.0, 2.6, 0.0), drag=1.1), 14, spread=0.4),
+        fx.once(fx.threads("Armor Fine Threads", 0.018, 1.0, FROST_HOT, 0.8, lifetime=1.0, radius=0.48, height=0.6,
+                           orbital_speed=9.0, trail=0.35, end_colour=FROST_LIGHT,
+                           min_velocity=(0.0, 1.0, 0.0), max_velocity=(0.0, 2.4, 0.0), drag=1.0), 14, spread=0.45),
+        fx.once(fx.threads("Armor Veil", 0.28, 1.0, FROST_LIGHT, 0.26, lifetime=1.05, radius=0.52, height=0.3,
+                           orbital_speed=6.0, trail=0.5, trail_segments=48, material_name=fx.VEIL,
+                           min_velocity=(0.0, 1.1, 0.0), max_velocity=(0.0, 2.2, 0.0), drag=1.0), 8, spread=0.35),
+        # Thrown inwards and stopped by drag: they come to rest at the body.
+        fx.once(fx.splinters("Armor Splinters", 0.055, FROST_LIGHT, 1.0, lifetime=1.15, radius=1.5, height=1.8,
+                             thickness=0.5, glint=0.35, spin=9.0, orbital_speed=1.6,
+                             min_start_speed=-4.4, max_start_speed=-3.0, drag=3.4), 60, spread=0.25),
+        fx.once(fx.sparks("Armor Lock", 0.024, FROST_HOT, 1.0, lifetime=0.6, radius=0.4, height=1.75,
+                          min_start_speed=0.4, max_start_speed=1.5, drag=3.0, noise_amplitude=2.0), 60,
+                delay=0.45, spread=0.18),
     ])
 
 
@@ -704,45 +691,27 @@ def frostburn_veil():
 
 
 def frost_armor_aura():
-    """Aura idle on the mage for 30 minutes; origin at the feet. Calm on purpose: a few
-    snowflake stars orbiting slowly at waist-to-chest height and the odd faint mist mote.
-    Nothing flashes and nothing pulses. Steady state ~12 live."""
-    flakes = looping(Emitter(
-        name="Armor Flakes",
-        simulation_space=hpar.SIM_LOCAL,
-        shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.15),
-        min_velocity=(0.0, 3.6, 0.0), max_velocity=(0.0, 5.6, 0.0),
-        min_start_speed=2.0, max_start_speed=2.8, drag=4.0,
-        min_start_size=0.2, max_start_size=0.3,
-        min_start_rotation=0.0, max_start_rotation=3.14,
-        min_angular_velocity=-0.8, max_angular_velocity=0.8,
-        gravity=(0.0, 0.0, 0.0), orbital_speed=0.9, radial_acceleration=0.0,
-        render_mode=hpar.RENDER_BILLBOARD, material_name=STAR,
-        size_over_life=float_curve((0.0, 0.6), (0.5, 1.0), (1.0, 0.6)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(FROST_HOT, 0.0)),
-            (0.18, rgba(FROST_HOT, 0.0)),
-            (0.45, rgba(FROST_HOT, 0.6)),
-            (0.70, rgba(FROST_ICE, 0.5)),
-            (1.00, rgba(FROST_ICE, 0.0)))),
-        rate=5.0, lifetime=2.2)
-    motes = looping(Emitter(
-        name="Armor Motes",
-        simulation_space=hpar.SIM_LOCAL,
-        shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.2),
-        min_velocity=(0.0, 2.4, 0.0), max_velocity=(0.0, 5.2, 0.0),
-        min_start_speed=1.8, max_start_speed=3.0, drag=4.0,
-        min_start_size=0.5, max_start_size=0.7,
-        gravity=(0.0, 0.0, 0.0), orbital_speed=0.6,
-        render_mode=hpar.RENDER_BILLBOARD, material_name=GLOW,
-        size_over_life=float_curve((0.0, 0.7), (1.0, 1.2)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(FROST_MIST, 0.0)),
-            (0.20, rgba(FROST_MIST, 0.0)),
-            (0.55, rgba(FROST_MIST, 0.14)),
-            (1.00, rgba(FROST_ICE, 0.0)))),
-        rate=1.2, lifetime=2.4)
-    return _warm(ParticleSystem(emitters=[motes, flakes]), 2.5)
+    """Aura idle on the mage for 30 minutes; origin at the feet. Hair-thin threads of frost circle the body at
+    different heights and speeds, splinters tumble around it and flash when they face the viewer, and cold mist
+    hangs around the feet. Nothing pulses. Steady state ~100 particles, most of them a few pixels large."""
+    return _warm(ParticleSystem(emitters=[
+        fx.mist("Armor Cold", 1.35, 8.0, FROST_MIST, 0.15, lifetime=3.2, shape=hpar.SHAPE_CYLINDER,
+                shape_extents=(0.35, 0.3, 0.3), min_velocity=(0.0, -0.04, 0.0), max_velocity=(0.0, 0.06, 0.0),
+                min_start_speed=0.04, max_start_speed=0.16, orbital_speed=0.3),
+        fx.mist("Armor Breath", 0.95, 3.0, FROST_MIST, 0.10, lifetime=2.8, shape=hpar.SHAPE_CYLINDER,
+                shape_extents=(0.35, 1.3, 0.2), min_velocity=(0.0, -0.22, 0.0), max_velocity=(0.0, -0.08, 0.0),
+                orbital_speed=0.6),
+        fx.threads("Armor Threads", 0.026, 2.6, FROST_LIGHT, 0.85, lifetime=2.6, radius=0.46, height=1.6,
+                   orbital_speed=2.2, trail=0.9, end_colour=FROST_LINE),
+        fx.threads("Armor Fine Threads", 0.014, 3.2, FROST_HOT, 0.6, lifetime=2.6, radius=0.52, height=1.6,
+                   orbital_speed=1.5, trail=0.8, end_colour=FROST_LIGHT),
+        fx.threads("Armor Veil", 0.24, 1.3, FROST_LIGHT, 0.17, lifetime=3.0, radius=0.46, height=1.4,
+                   orbital_speed=1.6, trail=1.2, trail_segments=48, material_name=fx.VEIL),
+        fx.splinters("Armor Splinters", 0.042, FROST_LIGHT, 1.0, rate=12.0, lifetime=2.8, radius=0.54, height=1.75,
+                     thickness=0.35, glint=0.75, spin=3.5, orbital_speed=0.6),
+        fx.sparks("Armor Glimmer", 0.014, FROST_HOT, 0.9, rate=12.0, lifetime=1.7, radius=0.5, height=1.8,
+                  orbital_speed=0.8),
+    ]), 3.4)
 
 
 EFFECTS = [

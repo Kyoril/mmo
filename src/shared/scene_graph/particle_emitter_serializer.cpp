@@ -202,6 +202,15 @@ namespace mmo
 			// chunk boundary and simply leave meshName empty.
 			writer << io::write_dynamic_range<uint16>(p.meshName);
 
+			// Trail and tumbling render modules. Only written by emitters that use them, so that saving any other
+			// effect leaves its file as it was.
+			if (p.renderMode == ParticleRenderMode::Trail || p.renderMode == ParticleRenderMode::Tumbling)
+			{
+				writer << io::write<float>(p.trailDuration);
+				writer << io::write<uint32>(p.trailSegments);
+				writer << io::write<float>(p.glint);
+			}
+
 			emitterChunk.Finish();
 		}
 
@@ -284,6 +293,12 @@ namespace mmo
 			if (reader && reader.getSource()->position() < chunkEnd)
 			{
 				reader >> io::read_container<uint16>(p.meshName);
+			}
+			if (reader && reader.getSource()->position() < chunkEnd)
+			{
+				reader >> io::read<float>(p.trailDuration);
+				reader >> io::read<uint32>(p.trailSegments);
+				reader >> io::read<float>(p.glint);
 			}
 
 			return static_cast<bool>(reader);

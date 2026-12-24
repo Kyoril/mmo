@@ -27,6 +27,7 @@
 #include "renderable.h"
 #include "graphics/vertex_index_data.h"
 #include "movable_object.h"
+#include "particle_trail.h"
 
 #include <chrono>
 #include <cstddef>
@@ -64,7 +65,7 @@ namespace mmo
 
 		float baseSize;            ///< Randomized base size chosen at spawn (multiplied by the size curve)
 		float randomPhase;         ///< Per-particle [0,1) value used for noise decorrelation / random start frame
-		float pad0;                ///< Reserved
+		uint32 trailSlot;          ///< Slot in the emitter's trail pool (renderMode == Trail)
 		float pad1;                ///< Reserved
 
 		Particle() = default;
@@ -78,7 +79,8 @@ namespace mmo
 		Point,    ///< Single point
 		Sphere,   ///< Within a sphere volume
 		Box,      ///< Within a box volume
-		Cone      ///< Within a cone volume
+		Cone,     ///< Within a cone volume
+		Cylinder  ///< On the side of an upright cylinder standing on the emitter (around a body, a ring on the ground)
 	};
 
 	/// @brief Space in which particles are simulated.
@@ -97,7 +99,9 @@ namespace mmo
 		VelocityAligned,     ///< Faces camera but the quad's up axis aligns with the velocity
 		Stretched,           ///< Velocity-aligned and stretched along velocity (slashes, streaks)
 		HorizontalBillboard, ///< Lies flat on the XZ plane (ground decals, shockwaves)
-		Mesh                 ///< Renders a 3D mesh per particle via GPU instancing (debris, icons, shards)
+		Mesh,                ///< Renders a 3D mesh per particle via GPU instancing (debris, icons, shards)
+		Trail,               ///< A ribbon through the particle's last positions, tapering towards its end (threads)
+		Tumbling             ///< A flat splinter spinning freely in space, thin when seen from its edge (ice, glass)
 	};
 
 	/// @brief Sprite-sheet animation mode.
@@ -138,7 +142,7 @@ namespace mmo
 
 		// --- Shape module ---
 		EmitterShape shape { EmitterShape::Point };
-		Vector3 shapeExtents { Vector3::Zero };          ///< radius (sphere), full extents (box), {angleRad,height,baseRadius} (cone)
+		Vector3 shapeExtents { Vector3::Zero };          ///< radius (sphere), full extents (box), {angleRad,height,baseRadius} (cone), {radius,height,thickness} (cylinder)
 
 		// --- Spawn module ---
 		float minLifetime { 1.0f };
@@ -176,11 +180,18 @@ namespace mmo
 
 		// --- Render module ---
 		ParticleRenderMode renderMode { ParticleRenderMode::BillboardFacing };
-		float lengthScale { 1.0f };                      ///< Stretch factor along velocity for VelocityAligned / Stretched
+		float lengthScale { 1.0f };                      ///< Length in relation to the width for Stretched / Tumbling
 		String materialName;                             ///< Material used to render this emitter's particles (billboard modes)
 
 		// --- Mesh render module (renderMode == Mesh) ---
 		String meshName;                                 ///< .hmsh rendered once per particle via GPU instancing
+
+		// --- Trail render module (renderMode == Trail) ---
+		float trailDuration { 0.4f };                    ///< Seconds the ribbon reaches back in time
+		uint32 trailSegments { 16 };                     ///< Points along the ribbon, more for tighter curves
+
+		// --- Tumbling render module (renderMode == Tumbling) ---
+		float glint { 0.0f };                            ///< 0 = evenly visible, 1 = only lights up while facing the camera
 
 		EmitterParameters()
 		{
@@ -227,6 +238,19 @@ namespace mmo
 		/// @brief Rebuilds the GPU buffers from current particle data for the given camera.
 		void RebuildBuffers(const std::vector<Particle>& particles, const Camera& camera);
 
+		/// @brief Rebuilds the GPU buffers as one ribbon per particle (renderMode == Trail).
+		/// @param particles The live particles.
+		/// @param trails The emitter's trails, which the particles refer to by slot.
+		/// @param camera The camera the ribbons turn towards.
+		void RebuildTrailBuffers(const std::vector<Particle>& particles, const ParticleTrailPool& trails, const Camera& camera);
+
+		/// @brief Number of trails an emitter can draw, given that its indices are 16 bits wide.
+		/// @param segments Points per trail.
+		[[nodiscard]] static size_t GetMaxTrails(const uint32 segments) { return 65535 / (static_cast<size_t>(segments) * 2); }
+
+		/// @brief Number of indices that are drawn.
+		[[nodiscard]] size_t GetIndexCount() const { return m_indexData ? m_indexData->indexCount : 0; }
+
 		/// @brief Sorts particles back-to-front relative to the camera (for alpha blending).
 		void SortParticles(std::vector<Particle>& particles, const Camera& camera) const;
 
@@ -239,6 +263,10 @@ namespace mmo
 	private:
 		void EnsureIndexBuffer(size_t particleCount);
 
+		void EnsureTrailIndexBuffer(size_t trailCount, uint32 segments);
+
+		void EnsureVertexBuffer(size_t vertexCount);
+
 	private:
 		GraphicsDevice& m_device;
 		EmitterInstance& m_parent;
@@ -247,6 +275,8 @@ namespace mmo
 		std::unique_ptr<VertexData> m_vertexData;
 		std::unique_ptr<IndexData> m_indexData;
 		size_t m_indexBufferCapacity { 0 };
+		uint32 m_indexBufferSegments { 0 };            ///< Points per trail the indices are laid out for, 0 for quads
+		std::vector<Vector3> m_trailPoints;            ///< Scratch buffer for one trail's points
 	};
 
 	/**
@@ -307,6 +337,13 @@ namespace mmo
 	public:
 		void SetParameters(const EmitterParameters& params);
 		[[nodiscard]] const EmitterParameters& GetParameters() const { return m_parameters; }
+
+		/// @brief True when this emitter draws a ribbon per particle.
+		[[nodiscard]] bool IsTrailMode() const { return m_parameters.renderMode == ParticleRenderMode::Trail; }
+
+		/// @brief The particles' trails, only filled in trail mode.
+		[[nodiscard]] const ParticleTrailPool& GetTrails() const { return m_trails; }
+
 		[[nodiscard]] EmitterParameters& GetParametersMutable() { return m_parameters; }
 
 		void SetMaterial(const MaterialPtr& material) { m_material = material; }
@@ -362,6 +399,10 @@ namespace mmo
 
 	private:
 		void SpawnOne(const Matrix4& systemWorld, const Vector3& systemWorldPos, const Vector3& systemVelocity);
+
+		/// @brief Removes every particle along with its trail.
+		void ClearParticles();
+
 		void UpdateParticles(float deltaTime);
 		void UpdateBoundingBox();
 		[[nodiscard]] Vector3 GetSpawnPosition(Vector3& outDirection) const;
@@ -378,6 +419,7 @@ namespace mmo
 		ParticleSystem& m_system;
 		EmitterParameters m_parameters;
 		std::vector<Particle> m_particles;
+		ParticleTrailPool m_trails;                    ///< Where the particles have been (renderMode == Trail)
 		std::unique_ptr<ParticleRenderable> m_renderable;
 		MaterialPtr m_material;
 

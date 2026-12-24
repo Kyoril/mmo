@@ -106,6 +106,9 @@ def dump_recipe(system: hpar.ParticleSystem, source: str) -> str:
             e.sprite_sheet_columns, e.sprite_sheet_rows, e.sprite_animation, e.sprite_animation_fps))
         out.append("            render_mode=%d, length_scale=%r," % (e.render_mode, e.length_scale))
         out.append("            material_name=%r, mesh_name=%r," % (e.material_name, e.mesh_name))
+        if e.render_mode in (hpar.RENDER_TRAIL, hpar.RENDER_TUMBLING):
+            out.append("            trail_duration=%r, trail_segments=%d, glint=%r," % (
+                e.trail_duration, e.trail_segments, e.glint))
         out.append("            size_over_life=[%s]," % ", ".join(
             "FloatKey(%r, %r, %r, %r, %d)" % (k.time, k.value, k.in_tangent, k.out_tangent, k.tangent_mode)
             for k in e.size_over_life))
@@ -177,7 +180,9 @@ def check(path: str, one_shot: bool, data_root: str):
               "for v2.0 files predating the mesh_name field)")
 
     for e in system.emitters:
-        demand = e.spawn_rate * e.max_lifetime + sum(b.count for b in e.bursts)
+        # An emitter that does not loop spawns for its duration only.
+        spawning = e.max_lifetime if e.loop else min(e.max_lifetime, e.duration)
+        demand = e.spawn_rate * spawning + sum(b.count for b in e.bursts)
         if demand > e.max_particles:
             problems.append("%s: demand %.0f exceeds max_particles %d -- the emitter will stop "
                             "spawning partway through" % (e.name, demand, e.max_particles))

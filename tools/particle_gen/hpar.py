@@ -35,11 +35,14 @@ VERSION_2_0 = 0x0200
 
 # --- Enums (values must match particle_emitter.h) ---------------------------------------
 SHAPE_POINT, SHAPE_SPHERE, SHAPE_BOX, SHAPE_CONE = 0, 1, 2, 3
+SHAPE_CYLINDER = 4  # extents: radius, height, thickness
 SIM_WORLD, SIM_LOCAL = 0, 1
 RENDER_BILLBOARD, RENDER_VELOCITY_ALIGNED, RENDER_STRETCHED, RENDER_HORIZONTAL, RENDER_MESH = 0, 1, 2, 3, 4
+RENDER_TRAIL, RENDER_TUMBLING = 5, 6
 SPRITE_NONE, SPRITE_ANIMATE_OVER_LIFE, SPRITE_RANDOM_STATIC = 0, 1, 2
 
-SHAPE_NAMES = {SHAPE_POINT: "Point", SHAPE_SPHERE: "Sphere", SHAPE_BOX: "Box", SHAPE_CONE: "Cone"}
+SHAPE_NAMES = {SHAPE_POINT: "Point", SHAPE_SPHERE: "Sphere", SHAPE_BOX: "Box", SHAPE_CONE: "Cone",
+               SHAPE_CYLINDER: "Cylinder"}
 SIM_NAMES = {SIM_WORLD: "World", SIM_LOCAL: "Local"}
 RENDER_NAMES = {
     RENDER_BILLBOARD: "BillboardFacing",
@@ -47,6 +50,8 @@ RENDER_NAMES = {
     RENDER_STRETCHED: "Stretched",
     RENDER_HORIZONTAL: "HorizontalBillboard",
     RENDER_MESH: "Mesh",
+    RENDER_TRAIL: "Trail",
+    RENDER_TUMBLING: "Tumbling",
 }
 SPRITE_NAMES = {SPRITE_NONE: "None", SPRITE_ANIMATE_OVER_LIFE: "AnimateOverLife", SPRITE_RANDOM_STATIC: "RandomStatic"}
 
@@ -169,6 +174,13 @@ class Emitter:
     length_scale: float = 1.0
     material_name: str = ""
     mesh_name: str = ""
+
+    # Trail render module (RENDER_TRAIL): a ribbon through the particle's last positions
+    trail_duration: float = 0.4
+    trail_segments: int = 16
+
+    # Tumbling render module (RENDER_TUMBLING): 1 = only lights up while facing the camera
+    glint: float = 0.0
 
 
 @dataclass
@@ -339,6 +351,12 @@ def _write_emitter(e: Emitter) -> bytes:
     # Trailing field appended after v2.0; readers stop at the chunk boundary when absent.
     w.string(e.mesh_name)
 
+    # Only written by emitters that use them, like the engine does: every other file keeps its bytes.
+    if e.render_mode in (RENDER_TRAIL, RENDER_TUMBLING):
+        w.f32(e.trail_duration)
+        w.u32(e.trail_segments)
+        w.f32(e.glint)
+
     return _chunk(MAGIC_EMITTER, bytes(w.buf))
 
 
@@ -411,6 +429,11 @@ def _read_emitter(r: _Reader, chunk_end: int) -> Emitter:
 
     if r.pos < chunk_end:
         e.mesh_name = r.string()
+
+    if r.pos < chunk_end:
+        e.trail_duration = r.f32()
+        e.trail_segments = r.u32()
+        e.glint = r.f32()
 
     return e
 

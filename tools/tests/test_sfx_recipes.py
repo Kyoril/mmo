@@ -19,7 +19,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sfx_gen"))
 
-from recipes import acolyte, cleric, creature_combat, hollow_choir, human, item_use, mage, scout, spear, unit_transitions, warrior
+from recipes import acolyte, cleric, creature_combat, hollow_choir, human, item_use, mage, mage_layers, scout, spear, unit_transitions, warrior
 
 
 class _RecipeChecks:
@@ -72,6 +72,28 @@ class MageRecipeTests(_RecipeChecks, unittest.TestCase):
         # A looping one-shot would never stop; a one-shot channel would cut out mid-cast.
         for name, spec in mage.SOUNDS.items():
             self.assertEqual(spec.loop, name.endswith("Channel"), name)
+
+
+class MageLayerRecipeTests(_RecipeChecks, unittest.TestCase):
+    recipe = mage_layers
+    count = 5
+
+    def test_every_prompt_names_its_layers(self):
+        # Layered by mixing (see human.py): each prompt is one element and excludes the others.
+        for name, spec in mage_layers.SOUNDS.items():
+            lowered = spec.prompt.lower()
+            for exclusion in ("only ", "no voice", "no music"):
+                self.assertIn(exclusion, lowered, f"{name}: must exclude the other elements")
+
+    def test_mixes_reference_generated_layers(self):
+        for mix_name, mix in mage_layers.MIXES.items():
+            self.assertIn(mix_name, mage.SOUNDS, "a mix replaces a sound of the mage")
+            self.assertGreaterEqual(len(mix["layers"]), 2, f"{mix_name}: a mix needs layers")
+            for entry in mix["layers"]:
+                self.assertIn(entry.sound, mage_layers.SOUNDS, f"{mix_name}: unknown layer")
+                self.assertTrue(1 <= entry.take <= 4, f"{mix_name}: take {entry.take}")
+                self.assertGreaterEqual(entry.offset, 0.0)
+                self.assertLessEqual(entry.gain_db, 0.0, f"{mix_name}: boost before mixing")
 
 
 class ClericRecipeTests(_RecipeChecks, unittest.TestCase):

@@ -25,9 +25,9 @@ namespace mmo
 {
 	namespace
 	{
-		const char* s_shapeNames[] = { "Point", "Sphere", "Box", "Cone" };
+		const char* s_shapeNames[] = { "Point", "Sphere", "Box", "Cone", "Cylinder" };
 		const char* s_simSpaceNames[] = { "World", "Local" };
-		const char* s_renderModeNames[] = { "Billboard (Face Camera)", "Velocity Aligned", "Stretched", "Horizontal Billboard", "Mesh (3D Instanced)" };
+		const char* s_renderModeNames[] = { "Billboard (Face Camera)", "Velocity Aligned", "Stretched", "Horizontal Billboard", "Mesh (3D Instanced)", "Trail", "Tumbling" };
 		const char* s_spriteAnimNames[] = { "None", "Animate Over Life", "Random Static" };
 
 		// Template ids
@@ -683,6 +683,11 @@ namespace mmo
 			if (ImGui::DragFloat("Base Radius", &e.shapeExtents.z, 0.05f, 0.0f, 100.0f)) MarkDirty();
 			break;
 		}
+		case EmitterShape::Cylinder:
+			if (ImGui::DragFloat("Radius", &e.shapeExtents.x, 0.05f, 0.0f, 100.0f)) MarkDirty();
+			if (ImGui::DragFloat("Height", &e.shapeExtents.y, 0.05f, 0.0f, 100.0f)) MarkDirty();
+			if (ImGui::DragFloat("Thickness", &e.shapeExtents.z, 0.05f, 0.0f, 100.0f)) MarkDirty();
+			break;
 		default:
 			ImGui::TextDisabled("Point emitter has no shape parameters.");
 			break;
@@ -767,7 +772,24 @@ namespace mmo
 			return;
 		}
 
-		if (e.renderMode == ParticleRenderMode::Stretched)
+		if (e.renderMode == ParticleRenderMode::Trail)
+		{
+			if (ImGui::DragFloat("Trail Duration", &e.trailDuration, 0.01f, 0.01f, 10.0f, "%.2f s")) MarkDirty();
+			int segments = static_cast<int>(e.trailSegments);
+			if (ImGui::SliderInt("Trail Segments", &segments, static_cast<int>(ParticleTrailPool::MinSegments),
+				static_cast<int>(ParticleTrailPool::MaxSegments)))
+			{
+				e.trailSegments = static_cast<uint32>(segments);
+				MarkDirty();
+			}
+		}
+
+		if (e.renderMode == ParticleRenderMode::Tumbling)
+		{
+			if (ImGui::SliderFloat("Glint", &e.glint, 0.0f, 1.0f)) MarkDirty();
+		}
+
+		if (e.renderMode == ParticleRenderMode::Stretched || e.renderMode == ParticleRenderMode::Tumbling)
 		{
 			if (ImGui::DragFloat("Length Scale", &e.lengthScale, 0.05f, 1.0f, 50.0f)) MarkDirty();
 		}
