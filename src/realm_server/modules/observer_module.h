@@ -25,11 +25,13 @@ namespace mmo
 
 		void RegisterPacketHandlers(Player& player, Player::PacketHandlerHandleContainer& handlers) override;
 
-		/// Everybody who follows the character comes along.
-		void OnWorldChanged(Player& player, World& world) override;
+		/// Everybody who follows the character comes along. One can be followed while still on the loading screen of the login.
+		void OnEnteredWorld(Player& player) override { ReportArrival(player); }
+		void OnWorldChanged(Player& player, World& world) override { ReportArrival(player); }
 
-		/// A link ends when either of the two logs out.
-		void OnLeftWorld(Player& player) override;
+		/// A link ends when either of the two logs out, or does not get into the world.
+		void OnLeftWorld(Player& player) override { EndLinks(player.GetCharacterGuid()); }
+		void OnLoadingAborted(Player& player, const uint64 characterGuid) override { EndLinks(characterGuid); }
 
 	private:
 #ifdef MMO_WITH_DEV_COMMANDS
@@ -56,6 +58,10 @@ namespace mmo
 		void OnFollowedLeft(const FollowedLeft& message);
 		void OnAskWhereabouts(uint64 character, const std::function<void(Whereabouts)>& answer) const;
 
+		/// Tells everybody who follows a character where it is now.
+		void ReportArrival(const Player& player);
+
+		void EndLinks(uint64 character);
 		void StopFollowing(uint64 follower);
 
 		/// Finds the player who has a session of a character, or nullptr if that session is over.

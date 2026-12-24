@@ -93,7 +93,7 @@ namespace mmo
 #endif
 	}
 
-	void ObserverModule::OnWorldChanged(Player& player, World& world)
+	void ObserverModule::ReportArrival(const Player& player)
 	{
 		if (player.GetWorldInstanceId().is_nil())
 		{
@@ -107,9 +107,8 @@ namespace mmo
 		}
 	}
 
-	void ObserverModule::OnLeftWorld(Player& player)
+	void ObserverModule::EndLinks(const uint64 character)
 	{
-		const uint64 character = player.GetCharacterGuid();
 		StopFollowing(character);
 		for (const auto& [follower, worker] : m_links.TakeFollowers(character))
 		{
@@ -304,8 +303,9 @@ namespace mmo
 			return;
 		}
 
+		// On a loading screen the last instance is not where the target is, and may even be that of another character.
 		m_links.AddFollower(message.target, message.follower, worker);
-		m_bus.Send(Self, Endpoint::Worker(worker), FollowedPlace{ message.follower, message.target, target->GetCharacterData().mapId, target->GetWorldInstanceId() });
+		m_bus.Send(Self, Endpoint::Worker(worker), FollowedPlace{ message.follower, message.target, target->GetCharacterData().mapId, target->GetWorld() ? target->GetWorldInstanceId() : InstanceId() });
 	}
 
 	void ObserverModule::OnFollowedPlace(const FollowedPlace& message)
