@@ -196,11 +196,21 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read_container<uint8>(name); }
 	};
 
-	/// Request to the directory: is this character online? The answer names the worker of its newest session.
-	struct FindCharacterById
+	/// Directory to worker: a character got mail.
+	struct MailArrived
 	{
-		static constexpr MessageId Id = MessageId::FindCharacterById;
-		using Answer = CharacterFound;
+		static constexpr MessageId Id = MessageId::MailArrived;
+
+		uint64 character = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character)); }
+	};
+
+	/// Worker to directory: a character got mail. If it is online, its worker hears of it.
+	struct NotifyMail
+	{
+		static constexpr MessageId Id = MessageId::NotifyMail;
 
 		uint64 character = 0;
 

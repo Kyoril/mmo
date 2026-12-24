@@ -67,14 +67,10 @@ namespace
 		}
 
 		/// Gets "<character>@<worker>", or an empty text if nobody is found.
-		std::string Find(const String& name) { return Ask(FindCharacter{ name }); }
-		std::string Find(const uint64 character) { return Ask(FindCharacterById{ character }); }
-
-		template<class T>
-		std::string Ask(T request)
+		std::string Find(const String& name)
 		{
 			std::string found = "no answer";
-			bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), std::move(request),
+			bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), FindCharacter{ name },
 				[&found](const std::optional<CharacterFound>& answer)
 				{
 					REQUIRE(answer);
@@ -86,19 +82,26 @@ namespace
 	};
 }
 
-TEST_CASE("A character is found by its id with the worker of its newest session", "[directory]")
+TEST_CASE("News of mail reach the worker of the newest session", "[directory]")
 {
 	DirectoryFixture f;
-	f.Enter(10, 1, "Anna");
-	CHECK(f.Find(10) == "10@1");
-	CHECK(f.Find(20).empty());
+	std::vector<WorkerId> told;
+	for (const WorkerId worker : { LocalWorker, OtherWorker })
+	{
+		f.bus.Handle<MailArrived>(Endpoint::Worker(worker), [&told, worker](Endpoint, const MailArrived& message)
+		{
+			CHECK(message.character == 10);
+			told.push_back(worker);
+		});
+	}
 
+	f.Tell(NotifyMail{ 10 });
+	CHECK(told.empty());
+
+	f.Enter(10, 1, "Anna");
 	f.Enter(10, 5, "Anna", OtherWorker);
-	CHECK(f.Find(10) == "10@2");
-	f.Leave(10, 5, OtherWorker);
-	CHECK(f.Find(10) == "10@1");
-	f.Leave(10, 1);
-	CHECK(f.Find(10).empty());
+	f.Tell(NotifyMail{ 10 });
+	CHECK(told == std::vector<WorkerId>{ OtherWorker });
 }
 
 TEST_CASE("A character is found by name with its worker", "[directory]")

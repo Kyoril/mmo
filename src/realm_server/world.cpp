@@ -1373,10 +1373,7 @@ namespace mmo
 			// Notify the recipient about the new mail if they are online
 			if (result.result == mail_result::Ok)
 			{
-				if (Player* recipient = playerManager.GetPlayerByCharacterGuid(result.recipientId))
-				{
-					recipient->SendMailNotify();
-				}
+				playerManager.NotifyMail(result.recipientId);
 			}
 
 			const auto strongThis = weakThis.lock();

@@ -109,6 +109,11 @@ namespace mmo
 		m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), DeleteCharacter{ characterGuid });
 	}
 
+	void PlayerManager::NotifyMail(const uint64 characterGuid)
+	{
+		m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), mmo::NotifyMail{ characterGuid });
+	}
+
 	bool PlayerManager::HasPlayerCapacityBeenReached()
 	{
 		std::scoped_lock playerLock{ m_playerMutex };

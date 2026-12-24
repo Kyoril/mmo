@@ -23,6 +23,7 @@
 #include "modules/bug_report_module.h"
 #include "modules/friend_module.h"
 #include "modules/group_module.h"
+#include "modules/observer_module.h"
 #include "modules/guild_module.h"
 #include "modules/pet_module.h"
 #include "modules/realm_module.h"
@@ -259,6 +260,14 @@ namespace mmo
 			}
 		});
 
+		messageBus.Handle<MailArrived>(Endpoint::Worker(LocalWorker), [&playerManager](Endpoint, const MailArrived& message)
+		{
+			if (Player* player = playerManager.GetPlayerByCharacterGuid(message.character))
+			{
+				player->SendMailNotify();
+			}
+		});
+
 		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
 		ShutdownManager shutdownManager{
 			[&timerQueue]() { return timerQueue.GetNow(); },
@@ -312,11 +321,13 @@ namespace mmo
 		// Gameplay modules. Each owns its client packet handlers and reacts to player sessions;
 		// see modules/realm_module.h for adding one.
 		GroupSessions groupSessions;
+		FollowLinks followLinks;
 		RealmModules modules;
 		modules.Add(std::make_unique<BugReportModule>());
 		modules.Add(std::make_unique<FriendModule>(messageBus, playerManager));
 		modules.Add(std::make_unique<GuildModule>(messageBus, playerManager));
 		modules.Add(std::make_unique<GroupModule>(messageBus, playerManager, groupSessions));
+		modules.Add(std::make_unique<ObserverModule>(messageBus, playerManager, worldManager, asyncDatabase, followLinks));
 		modules.Add(std::move(petModuleOwner));
 		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
 		modules.Add(std::make_unique<ChannelModule>(messageBus, playerManager));
@@ -482,7 +493,7 @@ namespace mmo
 		}
 
 		// Careful: Called by multiple threads!
-		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &modules, &config, &timeOfDayManager, &shardService, &messageBus, &groupSessions, &groupPlacement](std::shared_ptr<Player::Client> connection)
+		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &modules, &config, &timeOfDayManager, &shardService, &messageBus, &groupSessions, &followLinks, &groupPlacement](std::shared_ptr<Player::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -508,7 +519,7 @@ namespace mmo
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
 
-			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, modules, timeOfDayManager, shardService, messageBus, groupSessions, groupPlacement);
+			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, modules, timeOfDayManager, shardService, messageBus, groupSessions, followLinks, groupPlacement);
 			ILOG("Incoming player connection from " << address);
 			playerManager.AddPlayer(std::move(player));
 

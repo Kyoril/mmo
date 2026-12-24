@@ -24,7 +24,13 @@ namespace mmo
 		bus.Handle<CharacterLeveled>(Self, [this](const Endpoint sender, const CharacterLeveled& message) { OnLeveled(sender.GetWorker(), message); });
 		bus.Handle<DeleteCharacter>(Self, [this](Endpoint, const DeleteCharacter& message) { m_bus.Publish(Self, CharacterDeleted{ message.character }); });
 		bus.Answer<FindCharacter>(Self, [this](Endpoint, const FindCharacter& request, const std::function<void(CharacterFound)>& answer) { answer(Find(request.name)); });
-		bus.Answer<FindCharacterById>(Self, [this](Endpoint, const FindCharacterById& request, const std::function<void(CharacterFound)>& answer) { answer(Find(request.character)); });
+		bus.Handle<NotifyMail>(Self, [this](Endpoint, const NotifyMail& message)
+		{
+			if (const CharacterFound found = Find(message.character); found.isOnline)
+			{
+				m_bus.Send(Self, Endpoint::Worker(found.worker), MailArrived{ message.character });
+			}
+		});
 
 		bus.Answer<OpenSession>(Self, [this](const Endpoint sender, const OpenSession& request, const std::function<void(SessionOpened)>& answer)
 		{
