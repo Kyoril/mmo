@@ -179,56 +179,19 @@ namespace mmo
 
 	void GameUnitC::UpdateSparkEmitter(const bool active)
 	{
-		// Unique per emitter: see the entity name in OnDisplayIdChanged (despawning units overlap).
-		static uint64 s_emitterCounter = 0;
-		const std::string emitterName = "Spark_Unit_" + std::to_string(GetGuid()) + "_" + std::to_string(s_emitterCounter++);
-
-		if (active)
+		if (!active || !m_entity)
 		{
-			if (m_sparkEmitter)
-			{
-				return;
-			}
-
-			m_sparkEmitter = m_scene.CreateParticleEmitter(emitterName);
-			if (!m_sparkEmitter)
-			{
-				return;
-			}
-
-			const auto file = AssetRegistry::OpenFile("Particles/Sparkles.hpar");
-			if (file)
-			{
-				io::StreamSource source(*file);
-				io::Reader reader(source);
-				ParticleEmitterSerializer serializer;
-				ParticleEmitterParameters params;
-				if (serializer.Deserialize(params, reader))
-				{
-					m_sparkEmitter->SetParameters(params);
-				}
-			}
-
-			m_sparkEmitterNode = m_entityOffsetNode->CreateChildSceneNode(emitterName + "_Node");
-			m_sparkEmitterNode->AttachObject(*m_sparkEmitter);
-			m_sparkEmitter->Play();
+			m_sparkles.reset();
+			return;
 		}
-		else
+
+		if (!m_sparkles)
 		{
-			if (!m_sparkEmitter)
-			{
-				return;
-			}
-
-			m_sparkEmitter->Stop();
-			m_scene.DestroyParticleEmitter(*m_sparkEmitter);
-			m_sparkEmitter = nullptr;
-
-			if (m_sparkEmitterNode)
-			{
-				m_scene.DestroySceneNode(*m_sparkEmitterNode);
-				m_sparkEmitterNode = nullptr;
-			}
+			// Unique per emitter: see the entity name in OnDisplayIdChanged (despawning units overlap).
+			static uint64 s_emitterCounter = 0;
+			m_sparkles = std::make_unique<InteractionSparkles>(m_scene, *m_entityOffsetNode,
+				"Spark_Unit_" + std::to_string(GetGuid()) + "_" + std::to_string(s_emitterCounter++),
+				GetCorpseSparkleArea(m_entity->GetBoundingBox()));
 		}
 	}
 
@@ -3105,6 +3068,10 @@ namespace mmo
 		RefreshMoodAnimation();
 
 		OnScaleChanged();
+
+		// The model may arrive after the flags, and a new one has another size.
+		UpdateSparkEmitter(false);
+		UpdateSparkEmitter(CanBeLooted());
 
 		// Materials are final now (customization, outfit), so the dissolve instances wrap the right ones.
 		StartPendingSpawnEffect();

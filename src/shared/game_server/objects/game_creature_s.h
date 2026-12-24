@@ -232,6 +232,11 @@ namespace mmo
 
 		bool HasCombatParticipants() const { return !m_combatParticipantGuids.empty(); }
 
+		/// @brief Returns whether a unit takes part in this creature's current fight.
+		/// @param unitGuid Guid of the unit in question.
+		/// @return True from the unit's first threat until it leaves the fight or the creature resets.
+		[[nodiscard]] bool IsCombatParticipant(const uint64 unitGuid) const { return m_combatParticipantGuids.contains(unitGuid); }
+
 		void RemoveAllCombatParticipants()
 		{
 			m_combatParticipantGuids.clear();

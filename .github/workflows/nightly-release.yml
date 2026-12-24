@@ -79,9 +79,13 @@ jobs:
       MMO_E2E_MYSQL_USER: root
       MMO_E2E_MYSQL_PASSWORD: root
     steps:
-      - name: Free disk space (data/client is ~8 GB)
+      - name: Free disk space if it is short (data/client is ~8 GB)
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          # Takes one and a half minutes, and most runners have more than enough.
+          if [ "$(df --output=avail -BG / | tail -n 1 | tr -dc 0-9)" -lt 60 ]
+          then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          fi
           df -h /
 
       - uses: actions/checkout@v4
@@ -145,6 +149,7 @@ jobs:
             tools/gate/last_report.json
             tools/gate/logs/
             e2e/runtime/logs/
+            e2e/runtime/stack9/logs/
 
   client:
     needs: [check, gate]

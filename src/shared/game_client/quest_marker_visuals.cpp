@@ -2,50 +2,35 @@
 
 #include "quest_marker_visuals.h"
 
+#include "particle_params_cache.h"
 
 #include "scene_graph/particle_emitter.h"
 #include "scene_graph/scene.h"
 #include "scene_graph/scene_node.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace mmo
 {
 	namespace
 	{
-		/// Light streaming along one gate edge: elongated soft glow streaks flowing in the edge's
-		/// direction, white-gold so they stand apart from the orange ambient motes. Built from
-		/// defaults: copying another system would carry over its forces.
-		ParticleSystemParameters MakeEdgeParameters(const QuestMarkerGateEdge& edge)
+		/// Length of the gate edge the particle system is authored for, in metres.
+		constexpr float ReferenceEdgeLength = 10.0f;
+
+		/// Stretches the authored edge to the length of this one, just as dense.
+		ParticleSystemParameters FitToEdge(const ParticleSystemParameters& source, const QuestMarkerGateEdge& edge)
 		{
-			ParticleSystemParameters params;
-			EmitterParameters e;
-			e.name = "QuestMarkerGate";
-			e.simulationSpace = SimulationSpace::World;
-			e.loop = true;
-			e.warmupTime = 3.0f;
-			e.shape = EmitterShape::Box;
-			e.shapeExtents = edge.extents;
-			const float length = std::max({ edge.extents.x, edge.extents.y, edge.extents.z });
-			e.spawnRate = std::clamp(length * 3.0f, 20.0f, 90.0f);
-			e.maxParticles = static_cast<uint32>(e.spawnRate * 3.0f);
-			e.minLifetime = 1.6f;
-			e.maxLifetime = 2.4f;
-			e.minVelocity = edge.velocity * 0.8f;
-			e.maxVelocity = edge.velocity * 1.2f;
-			e.gravity = Vector3::Zero;
-			e.minStartSize = 0.35f;
-			e.maxStartSize = 0.55f;
-			e.renderMode = ParticleRenderMode::Stretched;
-			e.lengthScale = 1.6f;
-			e.materialName = "Particles/Particle_Glow.hmi";
-			e.colorOverLifetime = ColorCurve(std::vector<ColorKey>{
-				ColorKey{ 0.0f, Vector4(1.0f, 0.97f, 0.85f, 0.0f), Vector4::Zero, Vector4::Zero, 0 },
-				ColorKey{ 0.25f, Vector4(1.0f, 0.96f, 0.8f, 1.0f), Vector4::Zero, Vector4::Zero, 0 },
-				ColorKey{ 0.8f, Vector4(1.0f, 0.92f, 0.7f, 0.8f), Vector4::Zero, Vector4::Zero, 0 },
-				ColorKey{ 1.0f, Vector4(1.0f, 0.9f, 0.65f, 0.0f), Vector4::Zero, Vector4::Zero, 0 } });
-			params.emitters.push_back(e);
+			const float scale = std::max({ edge.extents.x, edge.extents.y, edge.extents.z }) / ReferenceEdgeLength;
+
+			ParticleSystemParameters params = source;
+			for (EmitterParameters& emitter : params.emitters)
+			{
+				emitter.shapeExtents.y *= scale;
+				emitter.spawnRate *= scale;
+				emitter.maxParticles = std::max(1u, static_cast<uint32>(std::ceil(static_cast<float>(emitter.maxParticles) * scale)));
+			}
 			return params;
 		}
 	}
@@ -63,6 +48,12 @@ namespace mmo
 	void QuestMarkerVisuals::Show(const std::vector<QuestMarkerVolume>& markers)
 	{
 		Clear();
+
+		const ParticleSystemParameters* source = LoadCachedParticleSystem(EdgeParticles);
+		if (!source)
+		{
+			return;
+		}
 
 		static uint64 s_counter = 0;
 		for (const QuestMarkerVolume& marker : markers)
@@ -87,12 +78,11 @@ namespace mmo
 					continue;
 				}
 
-				QuestMarkerGateEdge rotated = edge;
-				rotated.velocity = rotation * edge.velocity;
-				emitter->SetSystemParameters(MakeEdgeParameters(rotated));
+				emitter->SetSystemParameters(FitToEdge(*source, edge));
 				SceneNode* node = m_scene.GetRootSceneNode().CreateChildSceneNode(name + "_Node");
 				node->SetPosition(v.center + rotation * edge.offset);
-				node->SetOrientation(rotation);
+				// The authored light streams upwards.
+				node->SetOrientation(rotation * Vector3::UnitY.GetRotationTo(edge.direction));
 				node->AttachObject(*emitter);
 				emitter->SetVisible(false);
 				m.emitters.push_back(emitter);

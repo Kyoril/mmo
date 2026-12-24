@@ -333,7 +333,156 @@ function Start-E2eServer
 	return $process
 }
 
+# Runs the whole suite as two processes of e2e_run.ps1, each with its own stack: the scenarios of the normal
+# stack and those that need a special one. The split is fixed, so the order within a stack is the same in every
+# run. Prints both outputs as they come, line by line, and writes one summary.json for both into the first
+# stack's log directory. Returns the exit code.
+function Invoke-E2eLanes
+{
+	param(
+		[Parameter(Mandatory)] [string]$RunScript,
+		[string[]]$LaneArguments = @()
+	)
+
+	$s = Get-E2eSettings
+	$stackBefore = $env:MMO_E2E_STACK
+	$firstStack = if ($stackBefore) { [int]$stackBefore } else { 0 }
+	$shellExe = (Get-Process -Id $PID).Path
+	$lanes = @()
+
+	try
+	{
+		foreach ($kind in "normal", "special")
+		{
+			$env:MMO_E2E_STACK = "$(if ($kind -eq "normal") { $firstStack } elseif ($firstStack -eq 9) { 8 } else { 9 })"
+			$logDir = Join-Path (Get-E2eSettings).RuntimeDir "logs"
+			New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+			$summary = Join-Path $logDir "summary.json"
+			# A summary of an earlier run must not speak for a process that dies before it writes its own.
+			if (Test-Path $summary) { Remove-Item $summary -Force -Confirm:$false }
+
+			$startArgs = @{
+				FilePath = $shellExe
+				ArgumentList = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$RunScript`"", "-StackKind", $kind) + $LaneArguments
+				WorkingDirectory = $s.RepoRoot
+				PassThru = $true
+				RedirectStandardOutput = Join-Path $logDir "lane.out.log"
+				RedirectStandardError = Join-Path $logDir "lane.err.log"
+			}
+			if (Test-OnWindows) { $startArgs.WindowStyle = "Hidden" }
+			$process = Start-Process @startArgs
+			# Windows PowerShell only knows the exit code of a process whose handle was opened while it ran.
+			$null = $process.Handle
+			$lanes += @{
+				Kind = $kind; Stack = $env:MMO_E2E_STACK; Process = $process; Summary = $summary
+				Clock = [System.Diagnostics.Stopwatch]::StartNew(); Seconds = $null
+				Logs = @(foreach ($path in $startArgs.RedirectStandardOutput, $startArgs.RedirectStandardError) { @{ Path = $path; Position = [long]0; Rest = "" } })
+			}
+		}
+
+		do
+		{
+			Start-Sleep -Milliseconds 500
+			$running = $false
+			foreach ($lane in $lanes)
+			{
+				# Asked before reading, so that the last read comes after the last line.
+				$exited = $lane.Process.HasExited
+				foreach ($log in $lane.Logs) { Write-NewLines -Log $log -Prefix "[$($lane.Kind)] " -Last:$exited }
+				if (-not $exited) { $running = $true }
+				elseif ($null -eq $lane.Seconds) { $lane.Seconds = [math]::Round($lane.Clock.Elapsed.TotalSeconds, 1) }
+			}
+		} while ($running)
+	}
+	finally
+	{
+		# Interrupted: the processes cannot tear down their stacks themselves any more.
+		foreach ($lane in $lanes | Where-Object { -not $_.Process.HasExited })
+		{
+			Stop-Process -Id $lane.Process.Id -Force -Confirm:$false -ErrorAction SilentlyContinue
+			$env:MMO_E2E_STACK = $lane.Stack
+			& (Join-Path $PSScriptRoot "e2e_down.ps1")
+		}
+		$env:MMO_E2E_STACK = $stackBefore
+	}
+
+	$allGood = $true
+	$results = @()
+	$laneReports = @()
+	foreach ($lane in $lanes)
+	{
+		$exitCode = $lane.Process.ExitCode
+		$laneResults = @()
+		if (Test-Path $lane.Summary)
+		{
+			$laneResults = @((Get-Content $lane.Summary -Raw | ConvertFrom-Json).results | Where-Object { $_ })
+		}
+		$results += $laneResults
+		if ($exitCode -ne 0 -or $laneResults.Count -eq 0) { $allGood = $false }
+		$laneReports += [ordered]@{ kind = $lane.Kind; exit_code = $exitCode; scenarios = $laneResults.Count; duration_s = $lane.Seconds }
+	}
+
+	$summaryPath = Join-Path (Join-Path $s.RuntimeDir "logs") "summary.json"
+	[ordered]@{
+		timestamp = (Get-Date -Format "o")
+		all_passed = $allGood
+		lanes = $laneReports
+		results = $results
+	} | ConvertTo-Json -Depth 4 | Set-Content -Path $summaryPath -Encoding UTF8
+
+	Write-Host ""
+	foreach ($lane in $laneReports)
+	{
+		Write-Host ("Stack '{0}': {1} scenarios in {2:N0} s (exit {3})" -f $lane.kind, $lane.scenarios, $lane.duration_s, $lane.exit_code)
+	}
+	foreach ($result in $results | Where-Object { -not $_.passed })
+	{
+		Write-Host ("FAILED: {0} (exit {1})" -f $result.scenario, $result.exit_code)
+	}
+	Write-Host ("Suite result: {0} ({1}/{2} scenarios as expected). Summary: {3}" -f `
+		$(if ($allGood) { "GREEN" } else { "RED" }), `
+		@($results | Where-Object { $_.passed }).Count, $results.Count, $summaryPath)
+
+	return $(if ($allGood) { 0 } else { 1 })
+}
+
+# Prints the complete lines a log has gained since the last call; with -Last also an unfinished one.
+function Write-NewLines
+{
+	param(
+		[Parameter(Mandatory)] [hashtable]$Log,
+		[string]$Prefix = "",
+		[switch]$Last
+	)
+
+	if (Test-Path $Log.Path)
+	{
+		# The writer still has the file open.
+		$stream = [System.IO.File]::Open($Log.Path, "Open", "Read", "ReadWrite")
+		try
+		{
+			$null = $stream.Seek($Log.Position, "Begin")
+			$reader = New-Object System.IO.StreamReader($stream)
+			$Log.Rest += $reader.ReadToEnd()
+			$Log.Position = $stream.Position
+		}
+		finally
+		{
+			$stream.Dispose()
+		}
+	}
+
+	$lines = @($Log.Rest -split "`r?`n")
+	$Log.Rest = $lines[-1]
+	foreach ($line in $lines | Select-Object -SkipLast 1) { Write-Host "$Prefix$line" }
+	if ($Last -and $Log.Rest)
+	{
+		Write-Host "$Prefix$($Log.Rest)"
+		$Log.Rest = ""
+	}
+}
+
 Export-ModuleMember -Function Get-E2eSettings, Get-Sha1Hex, Get-MysqlExe, Get-MysqlCredentials, `
 	Invoke-Mysql, Invoke-MysqlScriptFile, Get-BasicAuthHeader, Wait-HttpReady, Wait-LogContains, `
 	Wait-RealmOnline, Invoke-RestForm, Start-E2eServer, `
-	Test-OnWindows, Get-ExeName
+	Test-OnWindows, Get-ExeName, Invoke-E2eLanes

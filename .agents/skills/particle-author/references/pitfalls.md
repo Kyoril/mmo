@@ -22,8 +22,7 @@ Every one of these has actually gone wrong in this repo.
 6. **Density.** Uniform brightness across the whole volume means too many particles or too
    little size variance; visible individual dots means too few. Vary `min/max_start_size`
    by at least 1.5x.
-7. **Colour and opacity.** Blending is alpha, so what you see is what ships — there is no
-   bloom to rescue it. If the effect reads as a solid wall and hides the `--figure`
+7. **Colour and opacity.** Blending is alpha, and only the `Particles/FX/` materials bloom. If the effect reads as a solid wall and hides the `--figure`
    silhouette behind it, the peak alphas are too high; volumetric layers want 0.2-0.4.
 8. **Blend modes.** Read the per-emitter blend report `preview.py` prints under the output
    path. Any emitter reported as `opaque` is using a mis-typed material and will render as
@@ -40,10 +39,13 @@ material before blaming the emitter** — `preview.py` prints each emitter's res
 mode and warns about this, and
 `material_tool.py inspect <mat>` shows the type directly.
 
-**There is no additive blending in this engine, and no bloom.** Only `BlendMode::Opaque`
-and `BlendMode::Alpha` exist. Effects cannot glow by accumulation; keep volumetric layers at
-alpha 0.2-0.4 and let density do the work. A design copied from an additive reference
-(most WoW spell effects) will not reproduce directly.
+**There is no additive blending in this engine.** Only `BlendMode::Opaque` and `BlendMode::Alpha`
+exist, so nothing glows by accumulation. The `Particles/FX/` materials emit light that blooms; keep
+large layers (mist, halos, dust) at alpha 0.05-0.35, or they become a wall.
+
+**Soft particles vanish in front of nothing.** The `Particles/FX/` materials fade out close to what is
+behind them. Where nothing was drawn the depth reads as zero, and they disappear. In the game the sky is
+always there; in a capture job give the shot a ground that fills the picture.
 
 **An untextured particle material draws a hard quad.** Softness comes entirely from the
 sprite's alpha channel. And a DXT1 sprite has no usable alpha, so it renders as an opaque
@@ -84,11 +86,10 @@ smooth, but sharp value changes over short time spans can push the Hermite segme
 both endpoints. If a size curve looks like it pops, add an intermediate key rather than
 fighting the tangents.
 
-**Sorting is per-emitter, not global.** Particles are sorted back-to-front within an
-emitter, but emitters are drawn as whole renderables ordered by their own depth. Two
-emitters that interpenetrate can therefore pop as the camera moves. Keep interpenetrating
-layers in one emitter where it matters, and keep depth-write off so the artifact stays a
-blend-order issue rather than a hard cull.
+**Sorting is per emitter, not global.** Particles are sorted back-to-front within an emitter. Whole effects are
+drawn from far to near by the position of the system, and the emitters of one effect in the order of its list: what
+belongs on top comes last. Keep layers that interpenetrate in one emitter where it matters, and keep depth-write off so
+the artifact stays a blend-order issue rather than a hard cull.
 
 **Re-saving an old file grows it by 2 bytes.** Files written before `mesh_name` existed
 (e.g. `FrostImpact.hpar`, 400 bytes) come back as 402 after a round-trip. That is the empty

@@ -4,36 +4,18 @@ Arcane school mage effects. Run from the repo root::
 
     py -3.14 tools/particle_gen/recipes/mage_arcane.py
 
-Writes into ``data/client/Particles/Mage/``.
+Writes eight systems into ``data/client/Particles/Mage/``.
 
-Art direction: **stylized high-fantasy arcane** with WoW-like readability -- bright, elegant
-and scholarly. Pink-white hot cores, saturated violet bodies, magenta accents, glittering
-four-point stars, orbiting motes and clean expanding rings. Deliberately distinct from the
-warrior's dark "dread" violet (``warrior_abilities.dread_burst``): that one presses low and
-settles; arcane rises, orbits and sparkles.
+Art direction: drawn with a needle of light. Everything is built from the blocks in ``fx_common``:
 
-Read ``warrior_common``'s docstring first -- there is no additive blending and no bloom, so
-everything here is density at low alpha (volumetric peaks 0.2-0.45), saturated hue, and
-motion. Single short-lived particles (onset flashes, a single big star) may run brighter.
+* **Threads** carry the school. They cross, wrap balls and wind up bodies in both directions, always hair-thin.
+* **Sigils** are circles of hairlines on the ground. They appear where a spell takes effect on the body, never large
+  and never for long.
+* **Sparks** and tiny splinters glitter in between. There are no stars and no puffs.
+* **Mist** is a violet breath, fainter than the frost's.
 
-Two tricks in here that are not obvious from the engine fields:
-
-* **There is no per-emitter spawn offset.** Effects rooted at the feet that need particles at
-  head or chest height use one of two lifts:
-
-  - *Drag lift* (``_lift``): a fast upward start velocity killed by drag. The particle stops
-    at roughly ``v0 / drag`` above the origin (a few percent frame-rate dependent with the
-    engine's discrete ``v *= 1 - drag*dt`` damping, which is why drag stays <= ~5). The
-    colour curve holds alpha at zero for the flight, so what you see is a particle that
-    simply appears at height.
-  - *Attractor lift*: a strong ``attractor_position`` with high drag pins particles to a
-    point within a few frames (the attractor force is normalized, so they jitter by roughly
-    ``strength * dt^2`` around it -- invisible on a soft flash). Used for the manastone
-    flash in front of the chest.
-
-* **Orbital swirl rotates positions, not velocities**, so a stretched (velocity-aligned)
-  particle in an orbit points the wrong way. Orbiting layers here are billboards (glow or
-  star sprites); stretched beams are only used for straight radial / vertical streaks.
+Colours: pale violet lines (``ARCANE_LIGHT``), a pink accent for the hot parts, deeper violet for what fades. The
+warrior's dread violet presses down and settles, arcane magic rises and circles.
 
 Local forward is +X (``GameUnitC::GetForwardVector``), which is where the manastone forms.
 """
@@ -43,545 +25,214 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import fx_common as fx
 import mage_common as mc
 from mage_common import (
-    ARCANE_BLUE, ARCANE_HOT, ARCANE_MAGENTA, ARCANE_VIOLET,
-    BEAM, GLOW, RING, STAR, Burst, Emitter, ParticleSystem, color_curve, float_curve, hpar,
-    looping, rgba)
-from warrior_abilities import _fast_ring
+    ARCANE_HOT, ARCANE_LIGHT, ARCANE_LIGHT_PINK, ARCANE_LINE, ARCANE_MIST, ParticleSystem, hpar, write)
 
-# A cold, crystalline blue-violet for the intellect buff and the manastone.
-ARCANE_CRYSTAL = (0.62, 0.72, 1.00)
-ARCANE_PINK = (1.00, 0.62, 0.95)
+FLAT = (0.0, 0.0, 0.0)
+BALL = dict(shape=hpar.SHAPE_SPHERE)
+# In front of the chest, between the hands.
+STONE_POINT = (0.35, 1.05, 0.0)
 
 
-def _e(**kw):
-    """An emitter with the defaults every effect here wants: one-shot, no gravity, no
-    implicit upward velocity, a random sprite roll. Override anything by keyword."""
-    base = dict(
-        simulation_space=hpar.SIM_LOCAL,
-        loop=False, duration=0.10,
-        spawn_rate=0.0,
-        shape=hpar.SHAPE_POINT,
-        min_velocity=(0.0, 0.0, 0.0), max_velocity=(0.0, 0.0, 0.0),
-        min_start_rotation=0.0, max_start_rotation=6.28,
-        gravity=(0.0, 0.0, 0.0),
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-    )
-    base.update(kw)
-    if "max_particles" not in kw:
-        bursts = sum(b.count for b in base.get("bursts", []))
-        rate = base["spawn_rate"] * base.get("max_lifetime", 2.0)
-        base["max_particles"] = int(bursts + rate * 1.3) + 6
-    return Emitter(**base)
+def wrap(name, width, rate, colour, alpha, lifetime, radius, speed, trail, end_colour=ARCANE_LINE, **overrides):
+    """Threads that wrap a ball from all sides."""
+    return fx.threads(name, width, rate, colour, alpha, lifetime=lifetime, radius=0.0, height=0.0,
+                      orbital_speed=speed, orbit_axis=hpar.ORBIT_PER_PARTICLE, trail=trail,
+                      end_colour=end_colour, shape_extents=(radius, 0.0, 0.0), min_velocity=FLAT, max_velocity=FLAT,
+                      **BALL, **overrides)
 
 
-def _flash(name, size, colour, alpha=0.65, lifetime=0.16, delay=0.0, material=GLOW):
-    return _e(name=name, start_delay=delay, bursts=[Burst(0.0, 1)],
-              min_lifetime=lifetime, max_lifetime=lifetime,
-              min_start_size=size, max_start_size=size,
-              material_name=material,
-              size_over_life=float_curve((0.0, 0.55), (0.3, 1.0), (1.0, 1.25)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(colour, alpha)),
-                  (0.35, rgba(colour, alpha * 0.6)),
-                  (1.00, rgba(colour, 0.0))))
-
-
-def _twinkle_star(name, size, colour, alpha=0.9, lifetime=0.35, delay=0.0, spin=4.0):
-    """One big spinning four-point star -- the 'glint' that sells a sharp arcane moment."""
-    return _e(name=name, start_delay=delay, bursts=[Burst(0.0, 1)],
-              min_lifetime=lifetime, max_lifetime=lifetime,
-              min_start_size=size, max_start_size=size,
-              min_start_rotation=0.0, max_start_rotation=0.0,
-              min_angular_velocity=spin, max_angular_velocity=spin,
-              material_name=STAR,
-              size_over_life=float_curve((0.0, 0.2), (0.25, 1.0), (1.0, 0.35)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(ARCANE_HOT, 0.0)),
-                  (0.15, rgba(ARCANE_HOT, alpha)),
-                  (0.55, rgba(colour, alpha * 0.7)),
-                  (1.00, rgba(colour, 0.0))))
-
-
-def _lift(emitter, height, drag=4.0, hidden=0.3):
-    """Drag lift (see module docstring): throw the particles up so they come to rest at
-    ``height`` and keep the colour curve invisible for the first ``hidden`` of their life.
-    Keeps the velocity box's x/z spread, replaces its y."""
-    v0 = height * drag / (1.0 - drag / 60.0)   # discrete-damping correction at 60 fps
-    lo, hi = emitter.min_velocity, emitter.max_velocity
-    emitter.min_velocity = (lo[0], v0 * 0.94, lo[2])
-    emitter.max_velocity = (hi[0], v0 * 1.06, hi[2])
-    emitter.drag = drag
-    keys = [(0.0, (k.color[0], k.color[1], k.color[2], 0.0)) for k in emitter.color_over_lifetime[:1]]
-    rest = [(hidden + k.time * (1.0 - hidden), tuple(k.color)) for k in emitter.color_over_lifetime]
-    emitter.color_over_lifetime = color_curve(keys[0], (hidden * 0.98, keys[0][1]), *rest)
-    return emitter
-
-
-# =========================================================================================
-# 1. Arcane Pulse -- caster-centred 8-unit AoE nova
-# =========================================================================================
+# --- One-shots -------------------------------------------------------------------------------
 
 def arcane_pulse():
-    ring = mc.ground_ring("Pulse Ring", start_size=1.6, end_size=24.0, colour=ARCANE_MAGENTA,
-                          alpha=0.55, lifetime=0.80)
-    _fast_ring(ring, growth_frac=0.40, growth_hold=0.86, hold_alpha_frac=0.75)
-    ring2 = mc.ground_ring("Pulse Ring Echo", start_size=1.4, end_size=20.0, colour=ARCANE_VIOLET,
-                           alpha=0.45, lifetime=0.75, delay=0.12)
-    _fast_ring(ring2, growth_frac=0.40, growth_hold=0.86, hold_alpha_frac=0.7)
-    ring_core = mc.ground_ring("Pulse Ring Core", start_size=0.8, end_size=6.0, colour=ARCANE_HOT,
-                               alpha=0.50, lifetime=0.45)
-    _fast_ring(ring_core, growth_frac=0.35, growth_hold=0.8, hold_alpha_frac=0.6)
+    """At the caster's feet, spell radius 10, ~1.4 s: the air folds in for a blink, then a front of hairlines runs
+    out and drags long curved threads and a veil of violet behind it."""
+    def racing(name, width, count, speed, colour, trail, turn, **overrides):
+        return fx.once(fx.embers(name, width, colour, 1.0, lifetime=0.95, speed=speed, trail=trail,
+                                 end_colour=ARCANE_LINE, simulation_space=hpar.SIM_LOCAL, shape=hpar.SHAPE_CYLINDER,
+                                 shape_extents=(0.5, 0.8, 0.3), min_start_speed=speed * 0.55, drag=2.1,
+                                 gravity=FLAT, noise_amplitude=2.0, noise_frequency=0.5, orbital_speed=turn,
+                                 trail_segments=24, **overrides), count, delay=0.10)
 
-    disc = _e(name="Pulse Ground Glow", bursts=[Burst(0.0, 1)],
-              min_lifetime=0.55, max_lifetime=0.55,
-              min_velocity=(0.0, 0.05, 0.0), max_velocity=(0.0, 0.05, 0.0),
-              min_start_size=3.0, max_start_size=3.0,
-              render_mode=hpar.RENDER_HORIZONTAL,
-              size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, 1.8)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(ARCANE_PINK, 0.0)),
-                  (0.10, rgba(ARCANE_PINK, 0.45)),
-                  (1.00, rgba(ARCANE_VIOLET, 0.0))))
-
-    # Streaks and stars carried outward along the ground by radial acceleration: a flat box
-    # at the feet means "away from the centre" is horizontal, and drag caps them at a
-    # terminal speed that keeps pace with the ring.
-    streaks = _e(name="Pulse Streaks", simulation_space=hpar.SIM_WORLD,
-                 bursts=[Burst(0.0, 48)],
-                 shape=hpar.SHAPE_BOX, shape_extents=(0.9, 0.3, 0.9),
-                 min_velocity=(0.0, 0.2, 0.0), max_velocity=(0.0, 0.9, 0.0),
-                 min_lifetime=0.45, max_lifetime=0.75,
-                 min_start_size=0.22, max_start_size=0.36,
-                 radial_acceleration=95.0, drag=5.0,
-                 render_mode=hpar.RENDER_STRETCHED, length_scale=6.0,
-                 material_name=BEAM,
-                 size_over_life=float_curve((0.0, 1.0), (1.0, 0.4)),
-                 color_over_lifetime=color_curve(
-                     (0.00, rgba(ARCANE_HOT, 0.0)),
-                     (0.08, rgba(ARCANE_HOT, 0.85)),
-                     (0.45, rgba(ARCANE_MAGENTA, 0.6)),
-                     (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    stars = _e(name="Pulse Stars", simulation_space=hpar.SIM_WORLD,
-               bursts=[Burst(0.0, 22), Burst(0.08, 14)],
-               shape=hpar.SHAPE_BOX, shape_extents=(1.2, 0.6, 1.2),
-               min_velocity=(0.0, 0.3, 0.0), max_velocity=(0.0, 1.6, 0.0),
-               min_lifetime=0.6, max_lifetime=1.0,
-               min_start_size=0.40, max_start_size=0.70,
-               min_angular_velocity=-5.0, max_angular_velocity=5.0,
-               radial_acceleration=90.0, drag=5.0,
-               material_name=STAR,
-               size_over_life=float_curve((0.0, 0.4), (0.2, 1.0), (1.0, 0.3)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(ARCANE_HOT, 0.0)),
-                   (0.10, rgba(ARCANE_HOT, 0.95)),
-                   (0.50, rgba(ARCANE_PINK, 0.7)),
-                   (1.00, rgba(ARCANE_MAGENTA, 0.0))))
-    flare = _e(name="Pulse Flare", bursts=[Burst(0.0, 26)],
-               shape=hpar.SHAPE_SPHERE, shape_extents=(0.35, 0.0, 0.0),
-               min_velocity=(-0.4, 3.0, -0.4), max_velocity=(0.4, 6.5, 0.4),
-               min_lifetime=0.35, max_lifetime=0.55, drag=2.0,
-               min_start_size=0.2, max_start_size=0.32,
-               render_mode=hpar.RENDER_STRETCHED, length_scale=7.0,
-               material_name=BEAM,
-               size_over_life=float_curve((0.0, 1.0), (1.0, 0.3)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(ARCANE_HOT, 0.8)),
-                   (0.5, rgba(ARCANE_MAGENTA, 0.5)),
-                   (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    motes = _e(name="Pulse Motes", duration=0.5, spawn_rate=90.0,
-               shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 7.5),
-               min_velocity=(-0.2, 0.6, -0.2), max_velocity=(0.2, 1.6, 0.2),
-               min_lifetime=0.5, max_lifetime=0.75, start_delay=0.12,
-               min_start_size=0.28, max_start_size=0.48,
-               min_angular_velocity=-3.0, max_angular_velocity=3.0,
-               material_name=STAR,
-               size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, 0.5)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(ARCANE_PINK, 0.0)),
-                   (0.25, rgba(ARCANE_PINK, 0.75)),
-                   (1.00, rgba(ARCANE_VIOLET, 0.0))))
     return ParticleSystem(emitters=[
-        disc, ring, ring2, ring_core, streaks, stars, flare, motes,
-        _flash("Pulse Flash", 3.2, ARCANE_HOT, alpha=0.7, lifetime=0.2),
-        _twinkle_star("Pulse Glint", 2.2, ARCANE_MAGENTA, alpha=0.85, lifetime=0.3, spin=3.0),
+        fx.once(fx.sparks("Pulse Gather", 0.03, ARCANE_LIGHT_PINK, 1.0, lifetime=0.22, radius=1.7, height=2.0,
+                          min_start_speed=-9.0, max_start_speed=-6.0), 40),
+        fx.sigil("Pulse Sigil", 5.0, ARCANE_LIGHT, 1.0, 1.3, spin=1.2, grow=0.5),
+        fx.ground_front("Pulse Front", 1.6, 25.0, ARCANE_LIGHT, 0.85, 0.75, delay=0.10),
+        fx.ground_front("Pulse Echo", 1.2, 19.0, ARCANE_LINE, 0.5, 0.8, delay=0.20),
+        fx.once(fx.mist("Pulse Mist", 3.8, 1.0, ARCANE_MIST, 0.10, lifetime=1.2, shape=hpar.SHAPE_CYLINDER,
+                        shape_extents=(0.8, 0.4, 0.5), min_start_speed=4.0, max_start_speed=17.0, drag=2.2,
+                        orbital_speed=0.7), 60, delay=0.10),
+        racing("Pulse Threads", 0.075, 34, 27.0, ARCANE_LIGHT, 0.28, 1.1),
+        racing("Pulse Counter Threads", 0.05, 34, 24.0, ARCANE_LIGHT_PINK, 0.24, -1.3),
+        fx.once(fx.sparks("Pulse Glitter", 0.045, ARCANE_LIGHT_PINK, 1.0, lifetime=1.2, radius=0.0, height=0.0,
+                          shape_extents=(4.5, 1.6, 8.5), gravity=(0.0, 0.4, 0.0)), 120, delay=0.16, spread=0.2),
+        fx.flash("Pulse Light", 6.0, ARCANE_LINE, 1.0, 0.42, lift=1.0, delay=0.10),
+        fx.flash("Pulse Flash", 1.3, ARCANE_HOT, 1.0, 0.13, lift=1.0, delay=0.10, material=fx.SPARK),
     ])
 
-
-# =========================================================================================
-# 2. Arcane Disruption -- cast flare on hand_r
-# =========================================================================================
 
 def arcane_disruption_cast():
-    sparks = _e(name="Cast Sparks", simulation_space=hpar.SIM_WORLD, bursts=[Burst(0.0, 14)],
-                shape=hpar.SHAPE_SPHERE, shape_extents=(0.08, 0.0, 0.0),
-                min_start_speed=2.0, max_start_speed=4.0,
-                min_lifetime=0.18, max_lifetime=0.32, drag=5.0,
-                min_start_size=0.06, max_start_size=0.1,
-                render_mode=hpar.RENDER_STRETCHED, length_scale=5.0, material_name=BEAM,
-                size_over_life=float_curve((0.0, 1.0), (1.0, 0.3)),
-                color_over_lifetime=color_curve(
-                    (0.00, rgba(ARCANE_HOT, 1.0)),
-                    (0.5, rgba(ARCANE_MAGENTA, 0.75)),
-                    (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    stars = _e(name="Cast Stars", simulation_space=hpar.SIM_WORLD,
-               bursts=[Burst(0.0, 8), Burst(0.06, 6)],
-               shape=hpar.SHAPE_SPHERE, shape_extents=(0.12, 0.0, 0.0),
-               min_start_speed=0.8, max_start_speed=2.0,
-               min_lifetime=0.25, max_lifetime=0.4, drag=4.0,
-               min_start_size=0.13, max_start_size=0.22,
-               min_angular_velocity=-6.0, max_angular_velocity=6.0,
-               material_name=STAR,
-               size_over_life=float_curve((0.0, 0.4), (0.25, 1.0), (1.0, 0.3)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(ARCANE_HOT, 0.0)),
-                   (0.12, rgba(ARCANE_HOT, 0.95)),
-                   (1.00, rgba(ARCANE_MAGENTA, 0.0))))
-    puff = _e(name="Cast Puff", bursts=[Burst(0.0, 5)],
-              shape=hpar.SHAPE_SPHERE, shape_extents=(0.12, 0.0, 0.0),
-              min_start_speed=0.2, max_start_speed=0.5,
-              min_lifetime=0.3, max_lifetime=0.42,
-              min_start_size=0.35, max_start_size=0.5, orbital_speed=4.0,
-              size_over_life=float_curve((0.0, 0.5), (1.0, 1.3)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(ARCANE_MAGENTA, 0.0)),
-                  (0.15, rgba(ARCANE_MAGENTA, 0.38)),
-                  (1.00, rgba(ARCANE_VIOLET, 0.0))))
+    """On ``hand_r``, ~0.35 s: a few threads whip around the hand and snap."""
     return ParticleSystem(emitters=[
-        puff,
-        _flash("Cast Flash", 0.8, ARCANE_HOT, alpha=0.75, lifetime=0.14),
-        _twinkle_star("Cast Glint", 0.75, ARCANE_MAGENTA, alpha=0.95, lifetime=0.28, spin=7.0),
-        sparks, stars,
+        fx.flash("Cast Light", 1.1, ARCANE_LINE, 0.9, 0.2),
+        fx.flash("Cast Flash", 0.35, ARCANE_HOT, 1.0, 0.09, material=fx.SPARK),
+        fx.once(wrap("Cast Threads", 0.026, 1.0, ARCANE_LIGHT, 1.0, 0.34, 0.24, 18.0, 0.14), 7),
+        fx.once(wrap("Cast Counter Threads", 0.02, 1.0, ARCANE_LIGHT_PINK, 1.0, 0.32, 0.28, -20.0, 0.12), 7),
+        fx.once(fx.embers("Cast Streaks", 0.02, ARCANE_LIGHT_PINK, 1.0, lifetime=0.32, speed=6.0, trail=0.07,
+                          end_colour=ARCANE_LINE, gravity=FLAT, drag=4.0), 16),
     ])
 
-
-# =========================================================================================
-# 3. Arcane Disruption -- interrupt shatter on the target's head
-# =========================================================================================
 
 def arcane_disruption_impact():
-    shards = _e(name="Shatter Shards", simulation_space=hpar.SIM_WORLD, bursts=[Burst(0.0, 24)],
-                shape=hpar.SHAPE_SPHERE, shape_extents=(0.12, 0.0, 0.0),
-                min_start_speed=3.5, max_start_speed=6.5,
-                min_lifetime=0.22, max_lifetime=0.4, drag=4.0,
-                min_start_size=0.08, max_start_size=0.14,
-                render_mode=hpar.RENDER_STRETCHED, length_scale=6.0, material_name=BEAM,
-                size_over_life=float_curve((0.0, 1.0), (1.0, 0.3)),
-                color_over_lifetime=color_curve(
-                    (0.00, rgba(ARCANE_HOT, 1.0)),
-                    (0.45, rgba(ARCANE_MAGENTA, 0.8)),
-                    (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    stars = _e(name="Shatter Stars", simulation_space=hpar.SIM_WORLD, bursts=[Burst(0.0, 12)],
-               shape=hpar.SHAPE_SPHERE, shape_extents=(0.15, 0.0, 0.0),
-               min_start_speed=1.5, max_start_speed=3.0,
-               min_lifetime=0.3, max_lifetime=0.5, drag=4.0,
-               min_start_size=0.14, max_start_size=0.24,
-               min_angular_velocity=-7.0, max_angular_velocity=7.0,
-               material_name=STAR,
-               size_over_life=float_curve((0.0, 0.4), (0.2, 1.0), (1.0, 0.3)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(ARCANE_HOT, 0.0)),
-                   (0.1, rgba(ARCANE_HOT, 0.95)),
-                   (1.00, rgba(ARCANE_MAGENTA, 0.0))))
-    # The silence: a ring of motes that collapses back onto the head, swirling as it goes.
-    collapse = _e(name="Silence Collapse", start_delay=0.12, bursts=[Burst(0.0, 32)],
-                  shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 1.0),
-                  min_lifetime=0.45, max_lifetime=0.6,
-                  attractor_position=(0.0, 0.0, 0.0), attractor_strength=9.0, drag=1.5,
-                  orbital_speed=5.0,
-                  min_start_size=0.14, max_start_size=0.24,
-                  size_over_life=float_curve((0.0, 1.0), (1.0, 0.4)),
-                  color_over_lifetime=color_curve(
-                      (0.00, rgba(ARCANE_PINK, 0.0)),
-                      (0.2, rgba(ARCANE_PINK, 0.85)),
-                      (0.7, rgba(ARCANE_MAGENTA, 0.6)),
-                      (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    ring = _e(name="Silence Ring", start_delay=0.1, bursts=[Burst(0.0, 1)],
-              min_lifetime=0.45, max_lifetime=0.45,
-              min_start_size=1.8, max_start_size=1.8,
-              material_name=RING,
-              size_over_life=float_curve((0.0, 1.0), (0.6, 0.35), (1.0, 0.15)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(ARCANE_MAGENTA, 0.0)),
-                  (0.15, rgba(ARCANE_MAGENTA, 0.6)),
-                  (1.00, rgba(ARCANE_HOT, 0.0))))
+    """At the target's head, ~0.7 s: a tight ball of threads around the head is torn apart. The spell breaks, so
+    everything is sudden: broken lines and tiny splinters, no mist that lingers."""
     return ParticleSystem(emitters=[
-        _flash("Shatter Flash", 1.3, ARCANE_MAGENTA, alpha=0.7, lifetime=0.18),
-        _twinkle_star("Shatter Glint", 1.1, ARCANE_PINK, alpha=0.95, lifetime=0.3, spin=8.0),
-        shards, stars, ring, collapse,
-        _flash("Silence Seal", 0.8, ARCANE_MAGENTA, alpha=0.75, lifetime=0.22, delay=0.52),
+        fx.flash("Break Light", 2.4, ARCANE_LINE, 1.0, 0.26),
+        fx.flash("Break Flash", 0.7, ARCANE_HOT, 1.0, 0.10, material=fx.SPARK),
+        fx.front("Break Front", 0.3, 1.9, ARCANE_LIGHT, 0.5, 0.24),
+        fx.once(wrap("Break Threads", 0.03, 1.0, ARCANE_LIGHT, 1.0, 0.5, 0.34, 17.0, 0.18, radial_acceleration=9.0),
+                9),
+        fx.once(wrap("Break Counter Threads", 0.022, 1.0, ARCANE_LIGHT_PINK, 1.0, 0.45, 0.38, -20.0, 0.15, radial_acceleration=9.0), 9),
+        fx.once(fx.embers("Break Streaks", 0.026, ARCANE_LIGHT_PINK, 1.0, lifetime=0.4, speed=12.0, trail=0.08,
+                          end_colour=ARCANE_LINE, gravity=FLAT, drag=5.0, noise_amplitude=7.0,
+                          noise_frequency=2.5), 34),
+        fx.once(fx.splinters("Break Splinters", 0.05, ARCANE_LIGHT, 1.0, lifetime=0.65, radius=0.0, height=0.0,
+                             spin=18.0, glint=0.5, simulation_space=hpar.SIM_WORLD, shape_extents=(0.15, 0.0, 0.0),
+                             min_start_speed=1.5, max_start_speed=6.0, drag=2.8, gravity=(0.0, -4.0, 0.0),
+                             **BALL), 34),
     ])
 
-
-# =========================================================================================
-# 4. Arcane Intellect -- buff applied to a friendly target
-# =========================================================================================
 
 def arcane_intellect_burst():
-    # A conical shell around the body (cone spawns on a circle that widens with height),
-    # rising and orbiting: reads as motes spiralling up from the feet to the head.
-    spiral = _e(name="Intellect Spiral", duration=0.55, spawn_rate=60.0,
-                shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.5, 0.55),
-                min_velocity=(0.0, 1.3, 0.0), max_velocity=(0.0, 2.0, 0.0),
-                min_lifetime=0.75, max_lifetime=1.0, orbital_speed=4.5,
-                min_start_size=0.12, max_start_size=0.22,
-                size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, 0.4)),
-                color_over_lifetime=color_curve(
-                    (0.00, rgba(ARCANE_CRYSTAL, 0.0)),
-                    (0.2, rgba(ARCANE_HOT, 0.8)),
-                    (0.6, rgba(ARCANE_BLUE, 0.6)),
-                    (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    spiral_stars = _e(name="Intellect Spiral Stars", duration=0.55, spawn_rate=22.0,
-                      shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.5, 0.55),
-                      min_velocity=(0.0, 1.3, 0.0), max_velocity=(0.0, 2.0, 0.0),
-                      min_lifetime=0.75, max_lifetime=1.0, orbital_speed=4.5,
-                      min_start_size=0.16, max_start_size=0.28,
-                      min_angular_velocity=-4.0, max_angular_velocity=4.0,
-                      material_name=STAR,
-                      size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, 0.4)),
-                      color_over_lifetime=color_curve(
-                          (0.00, rgba(ARCANE_HOT, 0.0)),
-                          (0.2, rgba(ARCANE_HOT, 0.9)),
-                          (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    crown = _e(name="Intellect Crown Stars", start_delay=0.45, duration=0.35, spawn_rate=30.0,
-               shape=hpar.SHAPE_BOX, shape_extents=(0.6, 0.0, 0.6),
-               min_velocity=(-0.25, 0.0, -0.25), max_velocity=(0.25, 0.0, 0.25),
-               min_lifetime=0.55, max_lifetime=0.8,
-               min_start_size=0.16, max_start_size=0.32,
-               min_angular_velocity=-5.0, max_angular_velocity=5.0,
-               material_name=STAR,
-               size_over_life=float_curve((0.0, 0.3), (0.3, 1.0), (1.0, 0.3)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(ARCANE_HOT, 0.0)),
-                   (0.25, rgba(ARCANE_HOT, 0.95)),
-                   (0.6, rgba(ARCANE_CRYSTAL, 0.7)),
-                   (1.00, rgba(ARCANE_BLUE, 0.0))))
-    _lift(crown, height=1.8, drag=4.0, hidden=0.28)
-    crown_glow = _e(name="Intellect Crown Glow", start_delay=0.45, bursts=[Burst(0.0, 1)],
-                    min_lifetime=0.9, max_lifetime=0.9,
-                    min_start_size=1.0, max_start_size=1.0,
-                    size_over_life=float_curve((0.0, 0.6), (0.5, 1.0), (1.0, 1.2)),
-                    color_over_lifetime=color_curve(
-                        (0.00, rgba(ARCANE_CRYSTAL, 0.0)),
-                        (0.4, rgba(ARCANE_CRYSTAL, 0.4)),
-                        (1.00, rgba(ARCANE_BLUE, 0.0))))
-    _lift(crown_glow, height=1.8, drag=4.0, hidden=0.3)
-    ring = mc.ground_ring("Intellect Ring", start_size=0.7, end_size=2.4, colour=ARCANE_BLUE,
-                          alpha=0.45, lifetime=0.8)
-    glow = mc.ground_ring("Intellect Ground Glow", start_size=1.2, end_size=1.8,
-                          colour=ARCANE_CRYSTAL, alpha=0.3, lifetime=0.9)
-    glow.material_name = GLOW
-    return ParticleSystem(emitters=[glow, ring, spiral, spiral_stars, crown_glow, crown])
-
-
-# =========================================================================================
-# 5. Sleep -- applied on the target's head
-# =========================================================================================
-
-def sleep_apply():
-    puff = _e(name="Sleep Puff", bursts=[Burst(0.0, 14)],
-              shape=hpar.SHAPE_SPHERE, shape_extents=(0.25, 0.0, 0.0),
-              min_start_speed=0.3, max_start_speed=0.8, drag=2.0,
-              min_velocity=(0.0, 0.25, 0.0), max_velocity=(0.0, 0.5, 0.0),
-              min_lifetime=0.6, max_lifetime=0.9, orbital_speed=1.2,
-              min_start_size=0.45, max_start_size=0.75,
-              min_angular_velocity=-0.6, max_angular_velocity=0.6,
-              size_over_life=float_curve((0.0, 0.5), (0.4, 1.0), (1.0, 1.4)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(ARCANE_PINK, 0.0)),
-                  (0.25, rgba(ARCANE_VIOLET, 0.32)),
-                  (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    stars = _e(name="Sleep Drift Stars", bursts=[Burst(0.0, 4), Burst(0.15, 4)], duration=0.2,
-               shape=hpar.SHAPE_SPHERE, shape_extents=(0.35, 0.0, 0.0),
-               min_velocity=(-0.15, 0.25, -0.15), max_velocity=(0.15, 0.6, 0.15),
-               min_lifetime=0.8, max_lifetime=0.95, orbital_speed=0.9,
-               min_start_size=0.2, max_start_size=0.3,
-               min_angular_velocity=-1.5, max_angular_velocity=1.5,
-               material_name=STAR,
-               size_over_life=float_curve((0.0, 0.4), (0.3, 1.0), (1.0, 0.6)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(ARCANE_HOT, 0.0)),
-                   (0.3, rgba(ARCANE_PINK, 0.85)),
-                   (1.00, rgba(ARCANE_VIOLET, 0.0))))
+    """At the feet of the blessed one, ~1.8 s: a circle of hairlines draws itself on the ground, threads wind up the
+    body in both directions and close above the head, where a point of light opens."""
     return ParticleSystem(emitters=[
-        _flash("Sleep Glow", 0.9, ARCANE_PINK, alpha=0.4, lifetime=0.4),
-        puff, stars,
+        fx.sigil("Intellect Sigil", 2.7, ARCANE_LIGHT, 0.95, 1.7),
+        fx.sigil("Intellect Inner Sigil", 1.5, ARCANE_LIGHT_PINK, 0.5, 1.5, delay=0.12, spin=-0.9),
+        fx.once(fx.mist("Intellect Mist", 1.1, 1.0, ARCANE_MIST, 0.12, lifetime=1.4, shape=hpar.SHAPE_CYLINDER,
+                        shape_extents=(0.4, 0.4, 0.3), min_velocity=(0.0, 0.3, 0.0), max_velocity=(0.0, 1.1, 0.0),
+                        orbital_speed=1.4), 14, spread=0.3),
+        fx.once(fx.threads("Intellect Threads", 0.034, 1.0, ARCANE_LIGHT, 1.0, lifetime=1.35, radius=0.55,
+                           height=0.2, orbital_speed=6.5, trail=0.5, end_colour=ARCANE_LINE,
+                           radial_acceleration=-0.5, min_velocity=(0.0, 1.5, 0.0), max_velocity=(0.0, 2.5, 0.0),
+                           drag=0.6, trail_segments=32), 9, spread=0.45),
+        fx.once(fx.threads("Intellect Counter Threads", 0.022, 1.0, ARCANE_LIGHT_PINK, 0.95, lifetime=1.25,
+                           radius=0.48, height=0.2, orbital_speed=-7.5, trail=0.42, end_colour=ARCANE_LINE,
+                           radial_acceleration=-0.4, min_velocity=(0.0, 1.5, 0.0), max_velocity=(0.0, 2.7, 0.0),
+                           drag=0.6, trail_segments=32), 11, spread=0.5),
+        fx.once(fx.sparks("Intellect Glitter", 0.024, ARCANE_HOT, 1.0, lifetime=1.3, radius=0.5, height=1.6,
+                          min_velocity=(0.0, 0.2, 0.0), max_velocity=(0.0, 0.9, 0.0), orbital_speed=1.5), 60,
+                delay=0.15, spread=0.5),
+        # Above the head the threads close: a small ball of light opens and goes out.
+        fx.flash("Intellect Crown Light", 1.2, ARCANE_LINE, 0.65, 0.7, lift=2.15, delay=0.8),
+        fx.flash("Intellect Crown", 0.2, ARCANE_HOT, 1.0, 0.5, lift=2.15, delay=0.82, material=fx.SPARK),
+        fx.once(wrap("Intellect Crown Threads", 0.02, 1.0, ARCANE_LIGHT, 1.0, 0.7, 0.24, 9.0, 0.24,
+                     offset=(0.0, 2.15, 0.0)), 6, delay=0.72, spread=0.1),
+        fx.once(wrap("Intellect Crown Counter Threads", 0.016, 1.0, ARCANE_LIGHT_PINK, 1.0, 0.7, 0.28, -10.0, 0.2, offset=(0.0, 2.15, 0.0)), 6, delay=0.72, spread=0.1),
     ])
 
 
-# =========================================================================================
-# 6. Conjure Lesser Manastone -- completion on the caster
-# =========================================================================================
-
-STONE_POINT = (0.35, 1.05, 0.0)   # in front of the chest, between the hands (+X forward)
+def sleep_apply():
+    """At the target's head, ~1.5 s: long, slow threads settle around the head like a veil and dust sinks. The
+    softest effect of the mage: no flash, nothing sharp."""
+    return ParticleSystem(emitters=[
+        fx.flash("Sleep Light", 1.9, ARCANE_LINE, 0.55, 0.9),
+        fx.once(fx.mist("Sleep Veil", 1.0, 1.0, ARCANE_MIST, 0.16, lifetime=1.5, shape_extents=(0.35, 0.0, 0.0),
+                        orbital_speed=1.0, gravity=(0.0, -0.35, 0.0), **BALL), 12, spread=0.3),
+        fx.once(fx.threads("Sleep Ribbons", 0.16, 1.0, ARCANE_LINE, 0.4, lifetime=1.5, radius=0.42, height=0.35,
+                           orbital_speed=3.0, trail=0.7, trail_segments=48, material_name=fx.VEIL,
+                           offset=(0.0, 0.1, 0.0), min_velocity=(0.0, -0.4, 0.0), max_velocity=(0.0, -0.2, 0.0)), 5,
+                spread=0.3),
+        fx.once(fx.threads("Sleep Threads", 0.024, 1.0, ARCANE_LIGHT, 0.9, lifetime=1.45, radius=0.4, height=0.5,
+                           orbital_speed=3.4, trail=0.7, end_colour=ARCANE_LINE, trail_segments=32,
+                           min_velocity=(0.0, -0.5, 0.0), max_velocity=(0.0, -0.15, 0.0)), 9, spread=0.4),
+        fx.once(fx.sparks("Sleep Dust", 0.02, ARCANE_HOT, 0.9, lifetime=1.5, radius=0.45, height=0.5,
+                          gravity=(0.0, -0.4, 0.0), orbital_speed=0.8), 40, spread=0.4),
+    ])
 
 
 def manastone_conjure():
-    gather = _e(name="Stone Gather", duration=0.55, spawn_rate=85.0,
-                shape=hpar.SHAPE_CONE, shape_extents=(0.0, 1.9, 1.2),
-                min_velocity=(-0.3, 0.0, -0.3), max_velocity=(0.3, 0.4, 0.3),
-                min_lifetime=0.45, max_lifetime=0.6,
-                attractor_position=STONE_POINT, attractor_strength=14.0, drag=2.0,
-                orbital_speed=2.5,
-                min_start_size=0.16, max_start_size=0.28,
-                size_over_life=float_curve((0.0, 0.6), (1.0, 0.3)),
-                color_over_lifetime=color_curve(
-                    (0.00, rgba(ARCANE_VIOLET, 0.0)),
-                    (0.3, rgba(ARCANE_PINK, 0.75)),
-                    (0.8, rgba(ARCANE_HOT, 0.8)),
-                    (1.00, rgba(ARCANE_CRYSTAL, 0.0))))
-
-    def pinned(e):
-        """Attractor lift onto the stone point (see module docstring)."""
-        e.attractor_position = STONE_POINT
-        e.attractor_strength = 260.0
-        e.drag = 24.0
-        return e
-
-    core = pinned(_e(name="Stone Core", start_delay=0.1, duration=0.5, spawn_rate=24.0,
-                     min_lifetime=0.4, max_lifetime=0.5,
-                     min_start_size=0.25, max_start_size=0.4,
-                     size_over_life=float_curve((0.0, 0.3), (1.0, 1.0)),
-                     color_over_lifetime=color_curve(
-                         (0.00, rgba(ARCANE_VIOLET, 0.0)),
-                         (0.3, rgba(ARCANE_VIOLET, 0.0)),
-                         (0.6, rgba(ARCANE_MAGENTA, 0.4)),
-                         (1.00, rgba(ARCANE_CRYSTAL, 0.0)))))
-    flash = pinned(_e(name="Stone Flash", start_delay=0.6, bursts=[Burst(0.0, 1)],
-                      min_lifetime=0.4, max_lifetime=0.4,
-                      min_start_size=1.3, max_start_size=1.3,
-                      size_over_life=float_curve((0.0, 0.4), (0.35, 0.6), (0.5, 1.0), (1.0, 1.25)),
-                      color_over_lifetime=color_curve(
-                          (0.00, rgba(ARCANE_CRYSTAL, 0.0)),
-                          (0.3, rgba(ARCANE_CRYSTAL, 0.0)),
-                          (0.4, rgba(ARCANE_HOT, 0.8)),
-                          (1.00, rgba(ARCANE_CRYSTAL, 0.0)))))
-    glint = pinned(_e(name="Stone Glint", start_delay=0.6, bursts=[Burst(0.0, 1)],
-                      min_lifetime=0.55, max_lifetime=0.55,
-                      min_start_size=1.0, max_start_size=1.0,
-                      min_start_rotation=0.0, max_start_rotation=0.0,
-                      min_angular_velocity=5.0, max_angular_velocity=5.0,
-                      material_name=STAR,
-                      size_over_life=float_curve((0.0, 0.2), (0.3, 0.3), (0.45, 1.0), (1.0, 0.3)),
-                      color_over_lifetime=color_curve(
-                          (0.00, rgba(ARCANE_HOT, 0.0)),
-                          (0.25, rgba(ARCANE_HOT, 0.0)),
-                          (0.35, rgba(ARCANE_HOT, 0.95)),
-                          (0.7, rgba(ARCANE_CRYSTAL, 0.7)),
-                          (1.00, rgba(ARCANE_BLUE, 0.0)))))
-    # Sparkle swarm: a weak pin (terminal speed strength/drag ~7 u/s, overshoot ~1) so
-    # the stars fly in invisibly, then keep swinging through the stone point in a loose
-    # glittering cloud instead of locking onto it.
-    sparkle = _e(name="Stone Sparkle", start_delay=0.5, bursts=[Burst(0.0, 10), Burst(0.12, 8)],
-                 duration=0.15,
-                 shape=hpar.SHAPE_SPHERE, shape_extents=(0.3, 0.0, 0.0),
-                 min_velocity=(-2.5, 0.5, -2.5), max_velocity=(2.5, 3.0, 2.5),
-                 min_lifetime=0.75, max_lifetime=0.9,
-                 attractor_position=STONE_POINT, attractor_strength=22.0, drag=3.0,
-                 min_start_size=0.14, max_start_size=0.26,
-                 min_angular_velocity=-6.0, max_angular_velocity=6.0,
-                 material_name=STAR,
-                 size_over_life=float_curve((0.0, 0.4), (0.35, 0.5), (0.5, 1.0), (1.0, 0.3)),
-                 color_over_lifetime=color_curve(
-                     (0.00, rgba(ARCANE_HOT, 0.0)),
-                     (0.36, rgba(ARCANE_HOT, 0.0)),
-                     (0.48, rgba(ARCANE_HOT, 0.95)),
-                     (0.75, rgba(ARCANE_CRYSTAL, 0.7)),
-                     (1.00, rgba(ARCANE_BLUE, 0.0))))
-    return ParticleSystem(emitters=[gather, core, flash, glint, sparkle])
+    """On the caster, ~1.4 s: threads and sparks are drawn from around into a point in front of the chest, wrap it
+    ever tighter, and the stone flashes into being."""
+    at = dict(offset=STONE_POINT)
+    return ParticleSystem(emitters=[
+        fx.once(fx.sparks("Stone Gather", 0.024, ARCANE_LIGHT_PINK, 1.0, lifetime=0.6, radius=0.0, height=0.0,
+                          shape_extents=(1.2, 0.0, 0.0), min_start_speed=-1.0, max_start_speed=-0.4,
+                          radial_acceleration=-7.0, orbital_speed=3.0, noise_amplitude=0.3, **BALL, **at), 90,
+                spread=0.55),
+        fx.once(wrap("Stone Threads", 0.03, 1.0, ARCANE_LIGHT, 1.0, 0.75, 0.62, 8.0, 0.32,
+                     radial_acceleration=-2.4, **at), 11, spread=0.5),
+        fx.once(wrap("Stone Counter Threads", 0.022, 1.0, ARCANE_LIGHT_PINK, 1.0, 0.7, 0.62, -9.5, 0.28, radial_acceleration=-2.4, **at), 11, spread=0.5),
+        fx.once(fx.halo("Stone Glow", 1.2, 1.0, ARCANE_LINE, 0.4, lifetime=0.8, **at), 6, spread=0.5),
+        fx.once(fx.core("Stone Core", 0.12, 1.0, ARCANE_HOT, 0.9, lifetime=0.35, **at), 10, delay=0.2, spread=0.55),
+        # The stone is there.
+        fx.flash("Stone Light", 2.6, ARCANE_LINE, 1.0, 0.4, delay=0.72, offset=STONE_POINT),
+        fx.flash("Stone Flash", 0.65, ARCANE_HOT, 1.0, 0.14, delay=0.72, offset=STONE_POINT, material=fx.SPARK),
+        fx.once(fx.embers("Stone Streaks", 0.022, ARCANE_LIGHT_PINK, 1.0, lifetime=0.45, speed=6.5, trail=0.08,
+                          end_colour=ARCANE_LINE, gravity=(0.0, -1.0, 0.0), drag=4.0, **at), 26, delay=0.72),
+        fx.once(fx.splinters("Stone Splinters", 0.045, ARCANE_LIGHT, 1.0, lifetime=0.8, radius=0.0, height=0.0,
+                             spin=10.0, glint=0.6, shape_extents=(0.1, 0.0, 0.0), min_start_speed=0.6,
+                             max_start_speed=2.6, drag=2.4, gravity=(0.0, -1.6, 0.0), **BALL, **at), 26, delay=0.72),
+    ])
 
 
-# =========================================================================================
-# 7. Arcane hand channel -- looping on hand_r while casting
-# =========================================================================================
+# --- Loops -----------------------------------------------------------------------------------
 
 def arcane_hand_channel():
-    motes = looping(_e(name="Channel Motes", shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.3),
-                       min_velocity=(-0.05, 0.05, -0.05), max_velocity=(0.05, 0.25, 0.05),
-                       orbital_speed=6.0, warmup_time=0.6,
-                       min_start_size=0.07, max_start_size=0.13,
-                       size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, 0.4)),
-                       color_over_lifetime=color_curve(
-                           (0.00, rgba(ARCANE_HOT, 0.0)),
-                           (0.2, rgba(ARCANE_PINK, 0.85)),
-                           (0.65, rgba(ARCANE_MAGENTA, 0.6)),
-                           (1.00, rgba(ARCANE_VIOLET, 0.0)))),
-                    rate=40.0, lifetime=0.6)
-    glow = looping(_e(name="Channel Glow", shape=hpar.SHAPE_SPHERE, shape_extents=(0.05, 0.0, 0.0),
-                      min_start_size=0.45, max_start_size=0.6, warmup_time=0.6,
-                      min_angular_velocity=-1.0, max_angular_velocity=1.0,
-                      size_over_life=float_curve((0.0, 0.7), (0.5, 1.0), (1.0, 0.8)),
-                      color_over_lifetime=color_curve(
-                          (0.00, rgba(ARCANE_MAGENTA, 0.0)),
-                          (0.4, rgba(ARCANE_VIOLET, 0.28)),
-                          (1.00, rgba(ARCANE_VIOLET, 0.0)))),
-                   rate=7.0, lifetime=0.6)
-    stars = looping(_e(name="Channel Stars", shape=hpar.SHAPE_SPHERE, shape_extents=(0.22, 0.0, 0.0),
-                       min_velocity=(-0.05, 0.1, -0.05), max_velocity=(0.05, 0.3, 0.05),
-                       orbital_speed=3.0, warmup_time=0.6,
-                       min_start_size=0.10, max_start_size=0.18,
-                       min_angular_velocity=-6.0, max_angular_velocity=6.0,
-                       material_name=STAR,
-                       size_over_life=float_curve((0.0, 0.3), (0.3, 1.0), (1.0, 0.3)),
-                       color_over_lifetime=color_curve(
-                           (0.00, rgba(ARCANE_HOT, 0.0)),
-                           (0.3, rgba(ARCANE_HOT, 0.9)),
-                           (1.00, rgba(ARCANE_MAGENTA, 0.0)))),
-                    rate=9.0, lifetime=0.55)
-    return ParticleSystem(emitters=[glow, motes, stars])
+    """On ``hand_r`` during arcane casts (1.5 to 3 s): the densest ball of threads, crossed around both axes, with a
+    small bright point and sparks that are drawn in. Steady state ~70."""
+    return mc.warm(ParticleSystem(emitters=[
+        fx.mist("Channel Mist", 0.42, 9.0, ARCANE_MIST, 0.11, lifetime=0.9, simulation_space=hpar.SIM_WORLD,
+                shape_extents=(0.12, 0.0, 0.0), min_velocity=(-0.1, 0.0, -0.1), max_velocity=(0.1, 0.4, 0.1), **BALL),
+        fx.halo("Channel Light", 0.95, 8.0, ARCANE_LINE, 0.6, lifetime=0.5),
+        fx.core("Channel Core", 0.09, 14.0, ARCANE_HOT, 0.8, lifetime=0.25),
+        wrap("Channel Threads", 0.022, 15.0, ARCANE_LIGHT, 1.0, 0.8, 0.22, 8.5, 0.32),
+        wrap("Channel Counter Threads", 0.018, 16.0, ARCANE_LIGHT_PINK, 0.95, 0.75, 0.26, -10.0, 0.28),
+        wrap("Channel Fine Threads", 0.012, 12.0, ARCANE_HOT, 0.8, 0.6, 0.15, 14.0, 0.18),
+        fx.sparks("Channel Gather", 0.014, ARCANE_HOT, 0.9, rate=32.0, lifetime=0.55, radius=0.0, height=0.0,
+                  shape_extents=(0.55, 0.0, 0.0), radial_acceleration=-3.0, orbital_speed=5.0,
+                  min_velocity=FLAT, max_velocity=FLAT, **BALL),
+    ]), 0.8)
 
-
-# =========================================================================================
-# 8. Sleep aura -- looping on a slept enemy (origin at the feet)
-# =========================================================================================
 
 def sleep_aura():
-    motes = _e(name="Dream Motes", shape=hpar.SHAPE_BOX, shape_extents=(0.8, 0.0, 0.8),
-               min_velocity=(-0.6, 0.0, -0.6), max_velocity=(0.6, 0.0, 0.6),
-               gravity=(0.0, 1.2, 0.0), orbital_speed=0.5, warmup_time=3.0,
-               min_start_size=0.10, max_start_size=0.18,
-               size_over_life=float_curve((0.0, 0.6), (0.5, 1.0), (1.0, 0.6)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(ARCANE_PINK, 0.0)),
-                   (0.3, rgba(ARCANE_PINK, 0.6)),
-                   (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    _lift(motes, height=1.95, drag=4.0, hidden=0.2)
-    looping(motes, rate=5.0, lifetime=2.8)
-    stars = _e(name="Dream Stars", shape=hpar.SHAPE_BOX, shape_extents=(0.7, 0.0, 0.7),
-               min_velocity=(-0.5, 0.0, -0.5), max_velocity=(0.5, 0.0, 0.5),
-               gravity=(0.0, 1.0, 0.0), orbital_speed=0.5, warmup_time=3.0,
-               min_start_size=0.16, max_start_size=0.26,
-               min_angular_velocity=-1.2, max_angular_velocity=1.2,
-               material_name=STAR,
-               size_over_life=float_curve((0.0, 0.4), (0.4, 1.0), (1.0, 0.5)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(ARCANE_HOT, 0.0)),
-                   (0.35, rgba(ARCANE_HOT, 0.85)),
-                   (0.7, rgba(ARCANE_PINK, 0.55)),
-                   (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    _lift(stars, height=2.0, drag=4.0, hidden=0.2)
-    looping(stars, rate=2.5, lifetime=3.0)
-    halo = _e(name="Dream Halo", min_start_size=0.85, max_start_size=0.95,
-              min_angular_velocity=0.6, max_angular_velocity=0.8, warmup_time=3.0,
-              render_mode=hpar.RENDER_HORIZONTAL, material_name=RING,
-              size_over_life=float_curve((0.0, 0.8), (1.0, 1.15)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(ARCANE_VIOLET, 0.0)),
-                  (0.5, rgba(ARCANE_MAGENTA, 0.35)),
-                  (1.00, rgba(ARCANE_VIOLET, 0.0))))
-    _lift(halo, height=2.0, drag=4.0, hidden=0.3)
-    looping(halo, rate=1.0, lifetime=2.6)
-    return ParticleSystem(emitters=[halo, motes, stars])
+    """Aura idle on a sleeping target, up to 20 s; origin at its feet: a slow, faint crown of threads above the head,
+    and dust that drifts down past the body. Steady state ~35."""
+    crown = dict(offset=(0.0, 1.95, 0.0))
+    return mc.warm(ParticleSystem(emitters=[
+        fx.mist("Dream Mist", 0.65, 2.2, ARCANE_MIST, 0.08, lifetime=2.8, shape=hpar.SHAPE_CYLINDER,
+                shape_extents=(0.2, 0.2, 0.2), orbital_speed=0.5, min_velocity=(0.0, -0.1, 0.0),
+                max_velocity=(0.0, 0.05, 0.0), **crown),
+        fx.threads("Dream Ribbons", 0.12, 0.9, ARCANE_LINE, 0.32, lifetime=3.0, radius=0.34, height=0.12,
+                   orbital_speed=1.4, trail=1.4, trail_segments=48, material_name=fx.VEIL,
+                   min_velocity=(0.0, -0.05, 0.0), max_velocity=(0.0, 0.05, 0.0), noise_amplitude=0.1, **crown),
+        fx.threads("Dream Threads", 0.018, 2.2, ARCANE_LIGHT, 0.8, lifetime=2.6, radius=0.36, height=0.18,
+                   orbital_speed=1.7, trail=1.1, end_colour=ARCANE_LINE, trail_segments=32,
+                   min_velocity=(0.0, -0.05, 0.0), max_velocity=(0.0, 0.05, 0.0), noise_amplitude=0.1, **crown),
+        fx.sparks("Dream Dust", 0.016, ARCANE_HOT, 0.85, rate=9.0, lifetime=2.4, radius=0.42, height=1.9,
+                  orbital_speed=0.4, min_velocity=(0.0, -0.28, 0.0), max_velocity=(0.0, -0.1, 0.0)),
+    ]), 3.2)
+
+
+EFFECTS = [
+    (arcane_pulse, "ArcanePulse.hpar"),
+    (arcane_disruption_cast, "ArcaneDisruptionCast.hpar"),
+    (arcane_disruption_impact, "ArcaneDisruptionImpact.hpar"),
+    (arcane_intellect_burst, "ArcaneIntellectBurst.hpar"),
+    (sleep_apply, "SleepApply.hpar"),
+    (manastone_conjure, "ManastoneConjure.hpar"),
+    (arcane_hand_channel, "ArcaneHandChannel.hpar"),
+    (sleep_aura, "SleepAura.hpar"),
+]
+
+
+def main():
+    for build, filename in EFFECTS:
+        write(build(), filename)
 
 
 if __name__ == "__main__":
-    mc.write(arcane_pulse(), "ArcanePulse.hpar")
-    mc.write(arcane_disruption_cast(), "ArcaneDisruptionCast.hpar")
-    mc.write(arcane_disruption_impact(), "ArcaneDisruptionImpact.hpar")
-    mc.write(arcane_intellect_burst(), "ArcaneIntellectBurst.hpar")
-    mc.write(sleep_apply(), "SleepApply.hpar")
-    mc.write(manastone_conjure(), "ManastoneConjure.hpar")
-    mc.write(arcane_hand_channel(), "ArcaneHandChannel.hpar")
-    mc.write(sleep_aura(), "SleepAura.hpar")
+    main()

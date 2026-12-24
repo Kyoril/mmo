@@ -24,21 +24,19 @@ v2.0 file byte-for-byte; use it.
    data/client/Particles/ResetTalents.hpar` prints an effect in readable form. If an
    existing effect is close to what you want, `--as-recipe` prints an editable Python
    script that rebuilds it exactly — start there instead of from defaults.
-2. **Write a recipe** in `tools/particle_gen/recipes/<effect>.py`. Start from
-   [references/recipes.md](references/recipes.md), which has building blocks (column of
-   light, impact burst, ground flare, rising motes, trail, smoke) with real numbers taken
-   from shipped effects. Keep the recipe checked in next to the `.hpar` it produces — the
+2. **Write a recipe** in `tools/particle_gen/recipes/<effect>.py`. Read `docs/particle_style.md`,
+   the common look of all effects, and compose the building blocks of
+   `tools/particle_gen/recipes/fx_common.py` ([references/recipes.md](references/recipes.md)). Keep the recipe checked in next to the `.hpar` it produces — the
    binary is the artifact, the recipe is the source you retune next time.
 3. **Build and preview:**
    ```
    python tools/particle_gen/recipes/<effect>.py
-   python tools/particle_gen/preview.py data/client/Particles/<Effect>.hpar --figure
+   mmo_edit.exe --capture-particles job.json      # in bin/<config>, see the command reference
    ```
-   Then **Read the resulting `_preview.png`**. This is not optional — particle parameters
+   Then **Read the resulting picture**, at night and by day. This is not optional — particle parameters
    are wildly unintuitive, and every effect in this repo needed 2-4 rounds of looking.
 4. **Judge the sheet against the checklist** in
-   [references/pitfalls.md](references/pitfalls.md): scale versus the `--figure`
-   silhouette, whether it reads as the shape you intended, whether the base stays anchored,
+   [references/pitfalls.md](references/pitfalls.md): scale versus the character, whether it reads as the shape you intended, whether the base stays anchored,
    whether it fades out or cuts out, and whether it ends at all. Then run
    `inspect_hpar.py <file> --check [--one-shot]` for the mistakes a preview cannot show —
    chunk-size corruption, particle budgets blown past `max_particles`, colour curves that
@@ -47,11 +45,9 @@ v2.0 file byte-for-byte; use it.
    [references/wiring.md](references/wiring.md) for the four ways an effect reaches the
    screen (spell visualization kits, one-shot on a unit, projectile trail/impact, and
    direct engine code) and which one to pick.
-6. **Verify in the real renderer.** The preview reads each material's real blend mode and
-   prints it per emitter, but it stamps a generic soft blob rather than the actual sprite
-   and has no scene or geometry. Confirm in `mmo_edit`'s particle system editor (opens
-   `.hpar` directly, with pause / sim-speed / scrubbing), or in the client if you added a
-   trigger.
+6. **Verify in the client if you added a trigger.** The capture and `mmo_edit`'s particle system editor
+   (opens `.hpar` directly, with pause / sim-speed / scrubbing) draw like the game, but they do not
+   know bones in motion, ribbon trails of kits or what else happens on the screen.
 
 ## Command reference
 
@@ -73,9 +69,17 @@ python tools/particle_gen/preview.py <file.hpar>
     --view-height 6.0        world units covered by the tile height
     --frames 12 --columns 6  contact-sheet layout
     --duration 3.0           seconds simulated (default: auto)
-    --exposure 1.0           plain output gain; the engine has no bloom, so 1.0 is the truth
+    --exposure 1.0           plain output gain
     --out sheet.png
+
+# the truth: rendered by the engine with HDR and bloom, next to a character, without a window
+# (keys of the job file: src/mmo_edit/particle_capture_job.h; run it in bin/<config>)
+# log: job.json.log next to the job file, so several jobs can run at the same time
+mmo_edit.exe --capture-particles job.json
 ```
+
+`preview.py` knows neither the glow material nor trails and splinters. Judge effects that use
+`Particles/FX/` with `--capture-particles`, or in the particle editor, whose viewport draws like the game.
 
 ## The shape of an effect
 
@@ -109,13 +113,12 @@ Full field reference, units, and the binary layout:
   2.65 s effect. Budget the whole thing.
 - **Check the material, not just the emitter.** `Particles/Additive.hmat` is typed `Unlit`,
   which makes the engine render it with **opaque** blending — hard, occluding rectangles.
-  Use the `Particles/Particle_Beam.hmi` / `Particle_Glow.hmi` / `Particle_Ring.hmi` /
-  `Particle_Star.hmi` instances instead; they are translucent, textured with soft DXT5
-  sprites, and have depth-write off. Full table in
-  [references/format.md](references/format.md).
-- **There is no additive blending and no bloom in this engine** — only opaque and standard
-  alpha. Keep volumetric layers at peak alpha 0.2-0.4 and let density carry the brightness;
-  a stack of high-alpha particles composites to a solid wall, not to a glow.
+  Full table in [references/format.md](references/format.md).
+- **Use the `Particles/FX/` materials only**, through the blocks of
+  `tools/particle_gen/recipes/fx_common.py`. They emit HDR light that blooms, or take the light of the
+  scene (blood, dust, chips, smoke). `tools/tests/test_particle_files.py` fails for others. Fine
+  means small and moving: threads are 0.015-0.04 wide, splinters and sparks 0.01-0.06. If an effect
+  looks weak, add particles or light, never size. Star sprites and round blobs look cheap.
 - **Colour alpha does the fading, not the size curve.** Every emitter's
   `color_over_lifetime` must start and end at `a=0` unless you specifically want particles
   to pop in or clip out.

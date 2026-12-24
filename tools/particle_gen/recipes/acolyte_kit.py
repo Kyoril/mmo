@@ -1,34 +1,39 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Effects for the acolyte kit overhaul (debuffs, drain, summons, rot field, pet buffs). Run from
-the repo root::
+Curses, the drain, summons, the field of rot and the pet's effects of the acolyte. Run from the repo root::
 
     py -3.14 tools/particle_gen/recipes/acolyte_kit.py
 
-Writes into ``data/client/Particles/Acolyte/``. Read ``acolyte_common``'s docstring first.
+Writes twenty systems into ``data/client/Particles/Acolyte/``. Read ``acolyte_common``'s docstring first.
 
-========================  ===========  ==========  =========================================
-File                      Attach       Lifetime    Notes
-========================  ===========  ==========  =========================================
-FrailtyApply              spine_03     one-shot    Frailty lands on the target
-FrailtyAura               feet         looping     grey-violet motes sagging off the shoulders
-DrainChannel              hand_r       looping     drain cast bar
-DrainBeamMotes            impact       one-shot    each tick, on the target: motes drift up/away
-MireApply                 feet         one-shot    tar rises round the legs
-MireAura                  feet         looping     tar tendrils at the feet, crimson rim
-PlagueApply               spine_03     one-shot    spore burst
-PlagueAura                feet         looping     green spores
-GloomlingSummon           caster       one-shot    two small violet portals + smoke puff
-RotFieldGround            ground       looping     GROUND_ACTIVE, radius 8, loop for the field
-RotFieldTick              spine_03     one-shot    small green splash per tick on a unit
-TongueAura                feet         looping     violet runes/wisps circling the head
-WailBurst                 caster       one-shot    crimson shockwave and skulls
-EmpowerAura               feet         looping     violet flames on the pet
-BroodSummon               caster       one-shot    big void sigil + smoke pillar
-RootTendrils              feet         one-shot    ~2 s crimson-black tendrils gripping feet
-HealingBlight             feet         looping     sickly red-grey motes on the cursed target
-SharedNightHeal           spine_03     one-shot    violet motes converging on the pet
-========================  ===========  ==========  =========================================
+Several curses can lie on one target, so each has its own place and its own movement: Frailty sags down from the
+shoulders like ash, the Mire holds the feet, the plague swarms around the whole body, the Tangled Tongue is a tight
+knot at the head. The void circle is drawn for summons and for nothing else.
+
+==========================  ============  ==========  =======================================
+File                        Attach        Lifetime    Notes
+==========================  ============  ==========  =======================================
+FrailtyApply.hpar           spine_03      one-shot    shadow
+FrailtyAura.hpar            feet          looping     shadow
+MireApply.hpar              feet          one-shot    blight
+MireAura.hpar               feet          looping     blight, also Creeping Rot
+PlagueApply.hpar            spine_03      one-shot    blight
+PlagueAura.hpar             feet          looping     blight
+TongueAura.hpar             feet          looping     shadow
+DrainChannel.hpar           hand_r        looping     Drain Essence, on the caster
+DrainBeamMotes.hpar         spine_03      one-shot    Drain Essence, each tick on the target
+RotFieldGround.hpar         ground        looping     radius 8, as long as the field lies
+RotFieldTick.hpar           spine_03      one-shot    each tick, and once when the field ends
+GloomlingSummon.hpar        feet          one-shot    Call Gloomlings, Gloom Tether
+BroodSummon.hpar            feet          one-shot    Brood Horror, the biggest of the summons
+DusklingSummonCircle.hpar   feet          looping     Summon Duskling cast bar
+DusklingSummonBurst.hpar    feet          one-shot    the Duskling steps out
+WailBurst.hpar              feet          one-shot    dread, radius 8
+RootTendrils.hpar           feet          one-shot    dread, holds as long as the root of 2 s
+HealingBlight.hpar          feet          looping     Lingering Dread
+EmpowerAura.hpar            feet          looping     on the pet, which is low and small
+SharedNightHeal.hpar        spine_03      one-shot    on the pet
+==========================  ============  ==========  =======================================
 """
 
 import os
@@ -37,536 +42,374 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import acolyte_common as ac
+import fx_common as fx
 from acolyte_common import (
-    BEAM, BLIGHT, BLIGHT_DEEP, BLIGHT_HOT, DREAD, DREAD_DEEP, DREAD_HOT, GLOW, MIASMA, RING, SKULL,
-    SMOKE, STAR, UMBRA, VOID, VOID_DEEP, VOID_HOT, WISP, Burst, ParticleSystem,
-    color_curve, e, fade, float_curve, hpar, lift, looping, rgba, write)
+    AROUND, BALL, BLIGHT, BLIGHT_DEEP, BLIGHT_HOT, DREAD, DREAD_DEEP, DREAD_HAZE, DREAD_HOT, DREAD_SMOKE, HAZE, INK,
+    MURK, SICK, SINEW, SKULL, SLIME, STILL, UMBRA, VOID, VOID_DEEP, VOID_HOT, ParticleSystem, gloom, hpar, motes, plume,
+    roots, shroud, splash, strands, warm, whips, wrap)
 
-ASH = (0.55, 0.50, 0.58)          # sickly grey-violet
-TAR = (0.05, 0.03, 0.05)          # tar black
-BLOODGREY = (0.62, 0.40, 0.44)    # sickly red-grey
-BLOODGREY_DEEP = (0.30, 0.16, 0.20)
-
-
-def _motes(name, rate, lifetime, colour, hot, alpha=0.55, size=(0.06, 0.11), material=STAR,
-           **kw):
-    """A looping trickle of small motes; pass shape/velocity keywords through."""
-    return looping(e(name=name, simulation_space=hpar.SIM_WORLD, material_name=material,
-                     min_start_size=size[0], max_start_size=size[1],
-                     min_angular_velocity=-3.0, max_angular_velocity=3.0,
-                     size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, 0.4)),
-                     color_over_lifetime=fade(hot, alpha, peak=0.15, end=colour), **kw),
-                   rate=rate, lifetime=lifetime)
+ASH = (0.62, 0.52, 0.78)          # the life that Frailty takes, violet gone grey
+ASH_DEEP = (0.36, 0.28, 0.52)
+SOUR = (0.66, 0.40, 0.42)         # Lingering Dread, rose gone stale
+EARTH = (0.30, 0.25, 0.21)
 
 
-def _body_cone(height=1.6, radius=0.30):
-    return dict(shape=hpar.SHAPE_CONE, shape_extents=(0.0, height, radius))
-
-
-def _smoke_loop(name, rate, lifetime, colour, rim, alpha, size=(0.28, 0.44), vel=(0.25, 0.55),
-                **kw):
-    return looping(e(name=name, simulation_space=hpar.SIM_WORLD, material_name=SMOKE,
-                     min_velocity=(-0.1, vel[0], -0.1), max_velocity=(0.1, vel[1], 0.1),
-                     min_start_size=size[0], max_start_size=size[1],
-                     min_angular_velocity=-1.0, max_angular_velocity=1.0,
-                     noise_amplitude=0.5, noise_frequency=1.0,
-                     size_over_life=float_curve((0.0, 0.5), (0.4, 1.0), (1.0, 1.4)),
-                     color_over_lifetime=color_curve(
-                         (0.00, rgba(rim, 0.0)),
-                         (0.20, rgba(rim, alpha)),
-                         (0.60, rgba(colour, alpha * 0.85)),
-                         (1.00, rgba(colour, 0.0))), **kw),
-                   rate=rate, lifetime=lifetime)
-
-
-def _tendrils(name, count, radius, height, lifetime, colour, rim, alpha=0.55, delay=0.0,
-              loop_rate=None):
-    """Wisps that writhe up from a ring round the feet."""
-    em = e(name=name, simulation_space=hpar.SIM_LOCAL, material_name=WISP, start_delay=delay,
-           bursts=[Burst(0.0, count)],
-           shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.05, radius),
-           min_velocity=(-0.15, height / lifetime * 0.7, -0.15),
-           max_velocity=(0.15, height / lifetime * 1.2, 0.15),
-           orbital_speed=1.6, noise_amplitude=0.7, noise_frequency=1.6,
-           min_lifetime=lifetime * 0.7, max_lifetime=lifetime,
-           min_start_size=0.28, max_start_size=0.46,
-           min_angular_velocity=-1.5, max_angular_velocity=1.5,
-           size_over_life=float_curve((0.0, 0.4), (0.3, 1.0), (1.0, 0.8)),
-           color_over_lifetime=color_curve(
-               (0.00, rgba(colour, 0.0)),
-               (0.15, rgba(colour, alpha)),
-               (0.55, rgba(rim, alpha * 0.9)),
-               (1.00, rgba(colour, 0.0))))
-    if loop_rate:
-        looping(em, loop_rate, lifetime)
-    return em
-
-
-# =========================================================================================
-# Frailty
-# =========================================================================================
+# --- Curses ----------------------------------------------------------------------------------
 
 def frailty_apply():
+    """Strength is pulled off the target's shoulders, ~1.2 s: grey violet threads slide down the body, veils sag after
+    them and ash falls."""
     return ParticleSystem(emitters=[
-        ac.flash("Frailty Flash", 0.9, VOID, alpha=0.4, lifetime=0.18),
-        ac.dark_smoke("Frailty Smoke", 9, 0.2, 0.55, 0.9, alpha=0.42, speed=0.9, rise=-0.2),
-        ac.wisps("Frailty Wisps", 7, 1.2, 0.34, 0.8, hot=ASH, colour=VOID_DEEP, alpha=0.5,
-                 drag=2.5, rise=-0.4, gravity=-0.8),
-        ac.ring("Frailty Ring", 0.3, 1.5, VOID, alpha=0.4, lifetime=0.3, horizontal=False),
+        fx.flash("Frailty Light", 2.0, VOID_DEEP, 0.7, 0.45),
+        fx.once(fx.mist("Frailty Haze", 1.0, 1.0, HAZE, 0.32, lifetime=1.1, shape_extents=(0.35, 0.4, 0.2),
+                        min_velocity=(0.0, -1.2, 0.0), max_velocity=(0.0, -0.3, 0.0), drag=1.0, **AROUND), 8),
+        fx.once(gloom("Frailty Smoke", 0.9, 1.0, UMBRA, 0.7, lifetime=1.1, shape_extents=(0.35, 0.5, 0.2),
+                      min_velocity=(0.0, -1.6, 0.0), max_velocity=(0.0, -0.4, 0.0), drag=1.0, **AROUND), 12,
+                spread=0.1),
+        fx.once(fx.threads("Frailty Threads", 0.03, 1.0, ASH, 1.0, lifetime=1.0, radius=0.42, height=0.5,
+                           orbital_speed=-2.2, trail=0.5, end_colour=ASH_DEEP, min_velocity=(0.0, -1.9, 0.0),
+                           max_velocity=(0.0, -0.8, 0.0), drag=0.9), 14, spread=0.2),
+        fx.once(fx.sparks("Frailty Ash", 0.022, ASH, 1.0, lifetime=1.2, radius=0.45, height=0.7,
+                          min_velocity=(-0.1, -1.0, -0.1), max_velocity=(0.1, -0.3, 0.1)), 26, spread=0.2),
     ])
 
 
 def frailty_aura():
-    """Grey-violet motes drooping off the shoulders: spawned high, falling slowly."""
-    sag = looping(e(name="Sagging Motes", simulation_space=hpar.SIM_WORLD, material_name=WISP,
-                    shape=hpar.SHAPE_CONE, shape_extents=(0.0, 1.55, 0.34),
-                    min_velocity=(-0.05, -0.55, -0.05), max_velocity=(0.05, -0.25, 0.05),
-                    min_start_size=0.18, max_start_size=0.28,
-                    min_angular_velocity=-1.5, max_angular_velocity=1.5,
-                    gravity=(0.0, -0.3, 0.0),
-                    size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, 1.1)),
-                    color_over_lifetime=fade(VOID, 0.45, peak=0.2, end=ASH)),
-                  rate=4.0, lifetime=1.2)
-    smoke = _smoke_loop("Frailty Weight", 5.0, 1.2, UMBRA, ASH, 0.34, vel=(-0.2, 0.05),
-                        **_body_cone(1.7, 0.32))
-    # Lit ash flakes drifting down from the shoulders: the dark motes alone vanish against a
-    # dark target, these keep the curse readable at range.
-    # Origin is the feet: lift to the shoulders, then gravity lets them sag down the body.
-    ash = looping(e(name="Frailty Ash", material_name=STAR,
-                    shape=hpar.SHAPE_SPHERE, shape_extents=(0.34, 0.0, 0.0),
-                    min_start_size=0.10, max_start_size=0.16,
-                    min_angular_velocity=-2.0, max_angular_velocity=2.0,
-                    gravity=(0.0, -0.9, 0.0),
-                    size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, 0.5)),
-                    color_over_lifetime=fade(ASH, 0.85, peak=0.2, end=VOID)),
-                  rate=12.0, lifetime=1.8)
-    lift(ash, 1.45, drag=5.0, hidden=0.2, spread=0.06)
-    return ParticleSystem(emitters=[smoke, sag, ash])
+    """The curse while it lasts: grey violet threads slide slowly from the shoulders to the hips and ash trickles off.
+    ~18 live particles."""
+    return warm(ParticleSystem(emitters=[
+        fx.mist("Weak Haze", 0.7, 2.2, ASH_DEEP, 0.24, lifetime=2.0, shape_extents=(0.32, 0.5, 0.2),
+                offset=(0.0, 1.0, 0.0), min_velocity=(0.0, -0.4, 0.0), max_velocity=(0.0, -0.15, 0.0), **AROUND),
+        fx.threads("Weak Threads", 0.024, 3.4, ASH, 0.95, lifetime=1.9, radius=0.38, height=0.35, orbital_speed=-1.0,
+                   trail=0.8, end_colour=ASH_DEEP, offset=(0.0, 1.25, 0.0), min_velocity=(0.0, -0.7, 0.0),
+                   max_velocity=(0.0, -0.35, 0.0), drag=0.1, noise_amplitude=0.4),
+        fx.sparks("Weak Ash", 0.017, ASH, 0.9, rate=7.0, lifetime=1.6, radius=0.4, height=0.6, offset=(0.0, 0.9, 0.0),
+                  min_velocity=(-0.05, -0.55, -0.05), max_velocity=(0.05, -0.2, 0.05)),
+    ]), 2.0)
 
-
-# =========================================================================================
-# Drain
-# =========================================================================================
-
-def drain_channel():
-    """Siphon in the hand: violet-black swirl, inward wisps and a few green-tinged motes
-    (stolen life) being pulled out of the hand toward the target."""
-    core = looping(e(name="Drain Core",
-                     min_start_size=0.30, max_start_size=0.40,
-                     size_over_life=float_curve((0.0, 0.8), (0.5, 1.0), (1.0, 0.85)),
-                     color_over_lifetime=fade(VOID, 0.36, peak=0.3, end=VOID_DEEP, hold=0.7)),
-                   rate=12.0, lifetime=0.33)
-    heart = looping(e(name="Drain Heart", material_name=SMOKE,
-                      min_start_size=0.20, max_start_size=0.26,
-                      min_angular_velocity=-3.0, max_angular_velocity=3.0,
-                      size_over_life=float_curve((0.0, 0.7), (0.5, 1.0), (1.0, 0.8)),
-                      color_over_lifetime=fade(UMBRA, 0.55, peak=0.3, hold=0.7)),
-                    rate=10.0, lifetime=0.4)
-    inward = looping(e(name="Drain Wisps", material_name=WISP,
-                       shape=hpar.SHAPE_SPHERE, shape_extents=(0.45, 0.0, 0.0),
-                       attractor_position=(0.0, 0.0, 0.0), attractor_strength=9.0, drag=2.5,
-                       orbital_speed=5.0,
-                       min_start_size=0.16, max_start_size=0.26,
-                       min_angular_velocity=-4.0, max_angular_velocity=4.0,
-                       size_over_life=float_curve((0.0, 1.0), (1.0, 0.3)),
-                       color_over_lifetime=color_curve(
-                           (0.00, rgba(VOID_DEEP, 0.0)),
-                           (0.30, rgba(VOID, 0.50)),
-                           (0.80, rgba(VOID_HOT, 0.45)),
-                           (1.00, rgba(VOID_HOT, 0.0)))), rate=18.0, lifetime=0.45)
-    life = looping(e(name="Drain Life Motes", material_name=STAR,
-                     shape=hpar.SHAPE_SPHERE, shape_extents=(0.35, 0.0, 0.0),
-                     attractor_position=(0.0, 0.0, 0.0), attractor_strength=11.0, drag=3.0,
-                     min_start_size=0.05, max_start_size=0.09,
-                     min_angular_velocity=-4.0, max_angular_velocity=4.0,
-                     size_over_life=float_curve((0.0, 0.5), (0.4, 1.0), (1.0, 0.2)),
-                     color_over_lifetime=fade(BLIGHT_HOT, 0.8, peak=0.2, end=BLIGHT)),
-                   rate=6.0, lifetime=0.4)
-    return ParticleSystem(emitters=[core, inward, heart, life])
-
-
-def drain_beam_motes():
-    """Plays on the target at each tick: life motes lift off the body and drift upward and
-    away (the stream toward the caster is implied by the drift)."""
-    motes = e(name="Siphoned Motes", simulation_space=hpar.SIM_WORLD, material_name=STAR,
-              bursts=[Burst(0.0, 8)],
-              shape=hpar.SHAPE_SPHERE, shape_extents=(0.25, 0.0, 0.0),
-              min_velocity=(-0.3, 0.8, -0.3), max_velocity=(0.3, 1.8, 0.3),
-              drag=1.0, orbital_speed=2.0,
-              min_lifetime=0.4, max_lifetime=0.6,
-              min_start_size=0.07, max_start_size=0.13,
-              min_angular_velocity=-5.0, max_angular_velocity=5.0,
-              size_over_life=float_curve((0.0, 0.6), (0.3, 1.0), (1.0, 0.2)),
-              color_over_lifetime=fade(VOID_HOT, 0.85, peak=0.15, end=VOID))
-    wisps = ac.wisps("Siphon Wisps", 3, 1.0, 0.26, 0.5, hot=VOID_HOT, colour=VOID, alpha=0.5,
-                     radius=0.2, drag=1.5, rise=1.6)
-    return ParticleSystem(emitters=[
-        ac.flash("Siphon Flash", 0.5, VOID, alpha=0.3, lifetime=0.14), motes, wisps])
-
-
-# =========================================================================================
-# Mire (root/slow, tar)
-# =========================================================================================
 
 def mire_apply():
+    """The ground turns to bog under the target, ~1.4 s: a dull ring runs out, black slime climbs the legs, bubbles
+    rise and mud splashes."""
     return ParticleSystem(emitters=[
-        ac.dark_smoke("Mire Splash", 12, 0.35, 0.6, 0.9, colour=TAR, alpha=0.5, speed=1.4,
-                      rise=0.4, drag=3.0),
-        _tendrils("Mire Tendrils", 8, 0.4, 0.9, 0.8, TAR, DREAD, alpha=0.55),
-        ac.ring("Mire Ring", 0.5, 2.2, DREAD, alpha=0.35, lifetime=0.4),
-        ac.flash("Mire Flash", 0.8, DREAD_DEEP, alpha=0.4, lifetime=0.18),
+        fx.flash("Bog Light", 2.4, BLIGHT_DEEP, 0.7, 0.5, lift=0.25),
+        fx.ground_front("Bog Front", 0.6, 3.4, BLIGHT_DEEP, 0.5, 0.6),
+        fx.once(gloom("Bog Murk", 1.4, 1.0, MURK, 0.7, lifetime=1.4, shape_extents=(0.7, 0.2, 0.9), min_start_speed=0.2,
+                      max_start_speed=1.2, drag=1.6, **AROUND), 16, spread=0.15),
+        roots("Bog Slime", 0.16, 9, SLIME, 1.2, 0.42, 0.8, turn=2.6),
+        fx.once(fx.threads("Bog Threads", 0.03, 1.0, BLIGHT, 1.0, lifetime=1.2, radius=0.75, height=0.12,
+                           orbital_speed=1.6, trail=0.6, end_colour=BLIGHT_DEEP, shape_extents=(0.75, 0.12, 0.8),
+                           radial_acceleration=-0.6, noise_amplitude=3.0), 10, spread=0.25),
+        splash("Bog Splash", 0.035, 14, 2.6, 0.5, offset=(0.0, 0.15, 0.0)),
+        fx.once(fx.bubbles("Bog Bubbles", 0.07, BLIGHT, 0.8, 0.9, radius=0.6, height=0.1), 12, delay=0.1, spread=0.35),
     ])
 
 
 def mire_aura():
-    """Tar-black tendrils clinging round the feet with a thin crimson rim."""
-    tendrils = _tendrils("Tar Tendrils", 1, 0.32, 0.55, 0.9, TAR, DREAD, alpha=0.75,
-                         loop_rate=10.0)
-    tendrils.simulation_space = hpar.SIM_WORLD
-    smoke = _smoke_loop("Tar Smoke", 5.0, 0.9, TAR, DREAD_DEEP, 0.42, size=(0.30, 0.44),
-                        vel=(0.1, 0.35), shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.1, 0.32))
-    drips = _motes("Crimson Drips", 2.5, 0.8, DREAD_DEEP, DREAD, alpha=0.7,
-                   shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.1, 0.3),
-                   min_velocity=(0.0, 0.3, 0.0), max_velocity=(0.0, 0.7, 0.0),
-                   size=(0.05, 0.08), material=GLOW)
-    return ParticleSystem(emitters=[smoke, tendrils, drips])
+    """The bog holds the feet: slime winds slowly around the ankles, green threads crawl over the ground and a bubble
+    bursts now and then. ~19 live particles."""
+    return warm(ParticleSystem(emitters=[
+        fx.mist("Mire Mist", 1.0, 3.6, SICK, 0.2, lifetime=2.4, shape_extents=(0.45, 0.12, 0.5), orbital_speed=0.3,
+                min_velocity=STILL, max_velocity=(0.0, 0.08, 0.0), **AROUND),
+        strands("Mire Slime", 0.12, 3.0, SLIME, 2.2, 0.3, 0.45, 1.5, trail=1.0),
+        fx.threads("Mire Threads", 0.024, 2.6, BLIGHT, 0.95, lifetime=2.0, radius=0.55, height=0.1, orbital_speed=1.1,
+                   trail=0.8, end_colour=BLIGHT_DEEP, shape_extents=(0.5, 0.1, 0.5), noise_amplitude=2.0,
+                   min_velocity=STILL, max_velocity=(0.0, 0.1, 0.0)),
+        fx.bubbles("Mire Bubbles", 0.055, BLIGHT, 0.8, 1.1, radius=0.5, height=0.08, rate=2.5),
+    ]), 2.4)
 
-
-# =========================================================================================
-# Plague
-# =========================================================================================
 
 def plague_apply():
-    spores = e(name="Spore Burst", simulation_space=hpar.SIM_WORLD, material_name=GLOW,
-               bursts=[Burst(0.0, 22)],
-               shape=hpar.SHAPE_SPHERE, shape_extents=(0.15, 0.0, 0.0),
-               min_velocity=(-0.5, 0.0, -0.5), max_velocity=(0.5, 1.0, 0.5),
-               min_start_speed=0.8, max_start_speed=2.6, drag=2.0,
-               min_lifetime=0.5, max_lifetime=1.0,
-               min_start_size=0.06, max_start_size=0.12,
-               size_over_life=float_curve((0.0, 1.0), (1.0, 0.5)),
-               color_over_lifetime=fade(BLIGHT_HOT, 0.85, peak=0.1, end=BLIGHT))
+    """A cloud of spores breaks open on the target, ~1.2 s: a sick mist rolls out and hundreds of grains seem to swarm
+    in it, turning around the body."""
     return ParticleSystem(emitters=[
-        ac.flash("Plague Flash", 0.9, BLIGHT, alpha=0.42, lifetime=0.18),
-        ac.dark_smoke("Plague Cloud", 10, 0.2, 0.6, 1.0, colour=MIASMA, alpha=0.45, speed=1.4,
-                      rise=0.5),
-        spores,
-        ac.wisps("Plague Wisps", 6, 2.0, 0.34, 0.7, hot=BLIGHT_HOT, colour=BLIGHT, alpha=0.5,
-                 drag=3.0, rise=0.7),
+        fx.flash("Spore Light", 2.0, BLIGHT, 0.6, 0.4),
+        fx.once(fx.mist("Spore Mist", 1.2, 1.0, SICK, 0.42, lifetime=1.2, simulation_space=hpar.SIM_WORLD,
+                        shape_extents=(0.2, 0.0, 0.0), min_start_speed=0.5, max_start_speed=2.4, drag=2.4, **BALL), 14),
+        fx.once(fx.smoke("Spore Murk", 0.9, 1.0, MURK, 0.6, lifetime=1.1, simulation_space=hpar.SIM_WORLD,
+                         shape_extents=(0.2, 0.0, 0.0), min_start_speed=0.4, max_start_speed=2.0, drag=2.4, **BALL), 8),
+        motes("Spore Swarm", 0.026, 60, BLIGHT, 1.15, 0.25, min_start_speed=0.5, max_start_speed=4.2, drag=3.0,
+              orbital_speed=2.4, noise_amplitude=3.0),
+        whips("Spore Threads", 0.022, 14, 4.5, BLIGHT_HOT, BLIGHT_DEEP, 0.6, 0.14, noise=12.0),
     ])
 
 
 def plague_aura():
-    miasma = _smoke_loop("Plague Haze", 6.0, 1.3, MIASMA, BLIGHT_DEEP, 0.32,
-                         **_body_cone(1.5, 0.30))
-    spores = _motes("Plague Spores", 9.0, 1.1, BLIGHT, BLIGHT_HOT, alpha=0.75, material=GLOW,
-                    size=(0.04, 0.08), noise_amplitude=0.9, noise_frequency=1.8,
-                    min_velocity=(-0.1, 0.2, -0.1), max_velocity=(0.1, 0.6, 0.1),
-                    **_body_cone(1.6, 0.34))
-    return ParticleSystem(emitters=[miasma, spores])
+    """The plague keeps its victim company: a loose swarm of spores drifts around the whole body in a thin sick mist.
+    ~27 live particles."""
+    return warm(ParticleSystem(emitters=[
+        fx.mist("Plague Mist", 1.0, 2.2, SICK, 0.16, lifetime=2.4, shape_extents=(0.35, 1.3, 0.3), orbital_speed=0.5,
+                **AROUND),
+        fx.sparks("Plague Swarm", 0.022, BLIGHT, 0.95, rate=13.0, lifetime=1.9, radius=0.5, height=1.5,
+                  orbital_speed=1.3, noise_amplitude=2.4, noise_frequency=1.2),
+        fx.threads("Plague Threads", 0.015, 1.5, BLIGHT, 0.8, lifetime=1.6, radius=0.48, height=1.3, orbital_speed=1.8,
+                   trail=0.45, end_colour=BLIGHT_DEEP, noise_amplitude=2.5),
+    ]), 2.4)
 
 
-# =========================================================================================
-# Summons
-# =========================================================================================
+def tongue_aura():
+    """Words are tied into a knot: lilac threads run in tight loops around the head, a thin ring of handwriting turns
+    with them and black strands pull it shut. ~13 live particles."""
+    head = (0.0, 1.78, 0.0)
+    words = fx.lasting_sigil("Tongue Words", 1.0, VOID, 0.6, spin=-0.8, material=fx.SCRIPT, period=3.0)
+    words.offset = head
+    return warm(ParticleSystem(emitters=[
+        words,
+        strands("Tongue Strands", 0.05, 3.0, INK, 1.0, 0.27, 0.14, -4.5, trail=0.5, offset=(0.0, 1.68, 0.0)),
+        fx.threads("Tongue Threads", 0.018, 5.0, VOID, 1.0, lifetime=1.1, radius=0.27, height=0.18, orbital_speed=5.0,
+                   trail=0.36, end_colour=VOID_DEEP, offset=(0.0, 1.66, 0.0), noise_amplitude=0.8, noise_frequency=3.0),
+        fx.sparks("Tongue Dust", 0.013, VOID_HOT, 0.8, rate=4.0, lifetime=1.2, radius=0.32, height=0.3,
+                  offset=(0.0, 1.6, 0.0)),
+    ]), 1.5)
 
-def _portal(name, size, colour, rim, delay=0.0, lifetime=1.0):
-    """A small upright ring portal: a ring sprite that swells and a swirling disc behind."""
+
+# --- Drain Essence ---------------------------------------------------------------------------
+
+def drain_channel():
+    """The hand drinks: long threads and dust fall into it from the air around, faster and faster, into a dark heart
+    with a lilac point."""
+    drawn_in = dict(radial_acceleration=-9.0, drag=3.0)
+    return warm(ParticleSystem(emitters=[
+        fx.halo("Drain Light", 0.9, 8.0, VOID_DEEP, 0.7, lifetime=0.5),
+        fx.smoke("Drain Heart", 0.38, 11.0, UMBRA, 1.0, lifetime=0.5, shape_extents=(0.05, 0.0, 0.0),
+                 min_angular_velocity=-3.0, max_angular_velocity=3.0, **BALL),
+        wrap("Drain Strands", 0.06, 7.0, INK, 1.0, 0.8, 0.65, 2.6, 0.32, material_name=fx.BLOOD, **drawn_in),
+        wrap("Drain Threads", 0.02, 16.0, VOID, 1.0, 0.8, 0.7, 2.4, 0.26, VOID, **drawn_in),
+        fx.core("Drain Core", 0.06, 12.0, VOID_HOT, 0.8, lifetime=0.25),
+        fx.sparks("Drain Dust", 0.015, VOID_HOT, 1.0, rate=26.0, lifetime=0.8, radius=0.0, height=0.0,
+                  shape_extents=(0.75, 0.0, 0.0), orbital_speed=2.4, min_velocity=STILL, max_velocity=STILL,
+                  noise_amplitude=0.3, **BALL, **drawn_in),
+    ]), 0.9)
+
+
+def drain_beam_motes():
+    """Each tick tears essence out of the victim's chest, ~0.8 s: long threads come loose, curl and fade upwards, dust
+    follows them. Under 45 particles, it repeats."""
+    return ParticleSystem(emitters=[
+        fx.flash("Tear Light", 1.3, VOID_DEEP, 0.7, 0.35),
+        fx.once(fx.smoke("Tear Smoke", 0.65, 1.0, UMBRA, 0.7, lifetime=0.8, simulation_space=hpar.SIM_WORLD,
+                         shape_extents=(0.2, 0.0, 0.0), min_start_speed=0.3, max_start_speed=1.4, drag=2.0,
+                         gravity=(0.0, 1.2, 0.0), **BALL), 6),
+        fx.once(wrap("Tear Threads", 0.026, 1.0, VOID_HOT, 1.0, 0.8, 0.22, 4.0, 0.34, VOID_DEEP,
+                     simulation_space=hpar.SIM_WORLD, min_start_speed=0.8, max_start_speed=2.6, drag=1.2,
+                     gravity=(0.0, 1.8, 0.0), noise_amplitude=3.0), 9, spread=0.15),
+        motes("Tear Dust", 0.018, 18, VOID_HOT, 0.8, 0.25, spread=0.1, simulation_space=hpar.SIM_WORLD,
+              min_start_speed=0.4, max_start_speed=2.0, drag=1.6, gravity=(0.0, 1.6, 0.0)),
+    ])
+
+
+# --- Rot Field -------------------------------------------------------------------------------
+
+def rot_field_ground():
+    """The ground rots, radius 8, for as long as the field lies: murk and a sick mist creep over it, slime reaches up
+    and sinks back, green threads crawl between, small bubbles rise. A frayed ring marks where it ends."""
+    everywhere = dict(shape_extents=(4.0, 0.1, 7.4), **AROUND)
+    creep = dict(min_velocity=(-0.2, 0.0, -0.2), max_velocity=(0.2, 0.08, 0.2), orbital_speed=0.08)
+    return warm(ParticleSystem(emitters=[
+        fx.lasting_sigil("Field Edge", 19.5, BLIGHT_DEEP, 0.4, spin=0.05, material=fx.RING, period=5.0),
+        fx.mist("Field Mist", 4.4, 10.0, SICK, 0.3, lifetime=3.6, **everywhere, **creep),
+        gloom("Field Murk", 4.4, 8.0, MURK, 0.42, lifetime=3.6, **everywhere, **creep),
+        strands("Field Slime", 0.20, 7.0, SLIME, 1.9, 4.0, 0.02, 0.25, trail=1.3, shape_extents=(4.0, 0.02, 7.0),
+                min_velocity=(-0.2, 1.0, -0.2), max_velocity=(0.2, 1.9, 0.2), gravity=(0.0, -1.6, 0.0), drag=0.0,
+                noise_amplitude=2.2, noise_frequency=1.1),
+        fx.threads("Field Threads", 0.05, 16.0, BLIGHT, 0.95, lifetime=2.2, radius=4.0, height=0.1, orbital_speed=0.28,
+                   trail=0.8, end_colour=BLIGHT_DEEP, shape_extents=(4.0, 0.1, 7.4), min_velocity=(-0.5, 0.0, -0.5),
+                   max_velocity=(0.5, 0.08, 0.5), noise_amplitude=2.6, noise_frequency=0.7, trail_segments=32),
+        fx.bubbles("Field Bubbles", 0.15, BLIGHT, 0.85, 1.3, radius=4.0, height=0.1, rate=18.0,
+                   shape_extents=(4.0, 0.1, 7.4)),
+    ]), 3.6)
+
+
+def rot_field_tick():
+    """The field bites, ~0.6 s: a few strings of acid leap off, murk puffs up. Under 30 particles, it repeats."""
+    return ParticleSystem(emitters=[
+        fx.flash("Bite Light", 1.1, BLIGHT, 0.6, 0.3),
+        fx.once(fx.smoke("Bite Murk", 0.6, 1.0, MURK, 0.65, lifetime=0.65, simulation_space=hpar.SIM_WORLD,
+                         shape_extents=(0.2, 0.0, 0.0), min_start_speed=0.3, max_start_speed=1.2, drag=2.4, **BALL), 5),
+        splash("Bite Splash", 0.034, 14, 2.8, 0.5),
+        motes("Bite Spores", 0.018, 8, BLIGHT, 0.6, 0.2, simulation_space=hpar.SIM_WORLD, min_start_speed=0.3,
+              max_start_speed=1.6, drag=2.0),
+    ])
+
+
+# --- Summons ---------------------------------------------------------------------------------
+
+def summon(size, circle_life, smoke_count, strand_count, thread_count, reach):
+    """What all summons share, scaled by the ``size`` of the circle: it draws itself on the ground, darkness wells up
+    out of it, strands and threads climb the rising smoke to about ``reach``."""
+    radius = size * 0.36
+    rise = dict(min_velocity=(0.0, reach * 0.3, 0.0), max_velocity=(0.0, reach * 1.05, 0.0), drag=0.7)
     return [
-        ac.ring(name + " Ring", size * 0.4, size, rim, alpha=0.5, lifetime=lifetime,
-                delay=delay, horizontal=False, hold=0.7),
-        e(name=name + " Swirl", start_delay=delay, bursts=[Burst(0.0, 1)], material_name=SMOKE,
-          min_lifetime=lifetime, max_lifetime=lifetime,
-          min_start_size=size * 0.8, max_start_size=size * 0.8,
-          min_angular_velocity=1.8, max_angular_velocity=1.8,
-          size_over_life=float_curve((0.0, 0.3), (0.3, 1.0), (1.0, 0.9)),
-          color_over_lifetime=fade(colour, 0.5, peak=0.2, hold=0.6)),
+        fx.sigil("Summon Circle", size, VOID, 0.95, circle_life, spin=0.35, material=fx.VOID_CIRCLE),
+        fx.flash("Summon Light", size * 1.3, VOID, 0.75, 0.6, lift=reach * 0.3, delay=0.22),
+        fx.once(fx.mist("Summon Haze", size * 0.42, 1.0, HAZE, 0.36, lifetime=1.2,
+                        shape_extents=(radius * 0.6, 0.3, radius), orbital_speed=1.0, **AROUND, **rise),
+                smoke_count // 2, delay=0.15, spread=0.4),
+        fx.once(plume("Summon Smoke", size * 0.42, 1.0, UMBRA, 0.65, lifetime=1.2,
+                      shape_extents=(radius * 0.6, 0.3, radius), orbital_speed=1.2, **AROUND, **rise),
+                smoke_count, delay=0.12, spread=0.45),
+        fx.once(strands("Summon Strands", 0.045 * size ** 0.8, 1.0, INK, 1.15, radius, 0.05, 1.8, trail=0.7,
+                        radial_acceleration=-0.8, **rise), strand_count, delay=0.18, spread=0.4),
+        fx.once(fx.threads("Summon Threads", 0.014 * size ** 0.8, 1.0, VOID, 1.0, lifetime=1.1, radius=radius,
+                           height=0.05, orbital_speed=2.4, trail=0.5, noise_amplitude=1.6, end_colour=VOID_DEEP,
+                           trail_segments=32, radial_acceleration=-0.8, **rise), thread_count, delay=0.2, spread=0.45),
     ]
 
 
 def gloomling_summon():
-    """Two small violet portals with a smoke puff."""
-    emitters = []
-    emitters += _portal("Portal A", 1.1, UMBRA, VOID, delay=0.0)
-    emitters += _portal("Portal B", 1.1, UMBRA, VOID, delay=0.12)
-    emitters += [
-        ac.dark_smoke("Summon Puff", 10, 0.3, 0.6, 0.9, alpha=0.42, speed=1.2, rise=0.5),
-        ac.wisps("Summon Wisps", 8, 1.6, 0.32, 0.8, alpha=0.5, drag=2.5, rise=0.8),
-        ac.stars("Summon Stars", 8, 0.1, 0.7, radius=0.4, speed=0.6),
-        ac.flash("Summon Flash", 0.9, VOID, alpha=0.35, lifetime=0.2),
-    ]
-    return ParticleSystem(emitters=emitters)
+    """Two or three small shades slip through, ~1.4 s: a small circle, a low well of smoke, spirits that dart out over
+    the ground."""
+    return ParticleSystem(emitters=[
+        *summon(2.8, 1.2, 14, 8, 12, 1.6),
+        whips("Gloomling Spirits", 0.03, 14, 5.0, VOID_HOT, VOID_DEEP, 0.75, 0.24, delay=0.35, spread=0.15, noise=12.0,
+              shape_extents=(0.6, 0.15, 0.2), min_start_speed=1.5, simulation_space=hpar.SIM_LOCAL, orbital_speed=2.0,
+              **AROUND),
+    ])
 
 
 def brood_summon():
-    """Large void sigil burned into the ground and a pillar of smoke with violet streaks."""
-    pillar = e(name="Brood Pillar", simulation_space=hpar.SIM_LOCAL, material_name=SMOKE,
-               duration=0.5, spawn_rate=45.0, start_delay=0.1,
-               shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.7),
-               min_velocity=(0.0, 1.8, 0.0), max_velocity=(0.0, 3.4, 0.0),
-               orbital_speed=2.5, drag=1.0,
-               min_lifetime=0.8, max_lifetime=1.1,
-               min_start_size=0.6, max_start_size=0.9,
-               min_angular_velocity=-1.2, max_angular_velocity=1.2,
-               size_over_life=float_curve((0.0, 0.5), (0.4, 1.0), (1.0, 1.4)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(VOID_DEEP, 0.0)),
-                   (0.12, rgba(VOID_DEEP, 0.42)),
-                   (0.50, rgba(UMBRA, 0.42)),
-                   (1.00, rgba(UMBRA, 0.0))))
-    column = ac.streaks("Brood Column", 24, 1.0, 0.26, 0.65, radius=0.5, drag=1.2, length=7.0,
-                        up=1.0, delay=0.1)
-    column.min_velocity = (-0.3, 4.5, -0.3)
-    column.max_velocity = (0.3, 7.0, 0.3)
+    """The horror breaks through, ~1.9 s: a circle as wide as a room, a pillar of smoke, thick black limbs that reach
+    out of the ground, and dust that is thrown up."""
     return ParticleSystem(emitters=[
-        ac.sigil("Brood Sigil", 4.4, VOID, alpha=0.7, lifetime=1.8, spin=0.8, grow=1.1),
-        ac.ring("Brood Shockwave", 1.0, 8.0, VOID, alpha=0.34, lifetime=0.55, hold=0.5,
-                delay=0.1),
-        ac.dark_smoke("Brood Ground Smoke", 16, 0.7, 0.9, 1.0, alpha=0.45, speed=3.0, rise=0.2,
-                      drag=3.5, delay=0.1),
-        ac.flash("Brood Flash", 2.0, VOID, alpha=0.4, lifetime=0.3, delay=0.1),
-        pillar, column,
-        ac.wisps("Brood Wisps", 12, 2.0, 0.42, 0.9, alpha=0.5, radius=0.5, drag=2.0, rise=1.6,
-                 orbital=3.0, delay=0.15),
+        *summon(6.0, 1.8, 26, 14, 20, 3.4),
+        fx.once(fx.sparks("Brood Dust", 0.035, VOID_HOT, 1.0, lifetime=1.2, radius=1.6, height=0.4,
+                          min_velocity=(-0.4, 0.8, -0.4), max_velocity=(0.4, 3.6, 0.4), drag=1.4), 30, delay=0.3,
+                spread=0.4),
     ])
 
 
-# =========================================================================================
-# Rot field
-# =========================================================================================
-
-def rot_field_ground():
-    """GROUND_ACTIVE puddle, radius 8: a black-green pool, bubbles popping across it, miasma
-    rising and a few motes drifting up. Loops -- the engine tears it down with the field."""
-    R = 8.0
-    pool = looping(e(name="Rot Pool", simulation_space=hpar.SIM_LOCAL,
-                     render_mode=hpar.RENDER_HORIZONTAL, material_name=SMOKE,
-                     shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.02, R * 0.92),
-                     min_velocity=(0.0, 0.08, 0.0), max_velocity=(0.0, 0.08, 0.0),
-                     min_start_size=3.4, max_start_size=4.8,
-                     min_angular_velocity=-0.2, max_angular_velocity=0.2,
-                     size_over_life=float_curve((0.0, 0.6), (0.4, 1.0), (1.0, 1.1)),
-                     color_over_lifetime=color_curve(
-                         (0.00, rgba(MIASMA, 0.0)),
-                         (0.25, rgba(BLIGHT_DEEP, 0.48)),
-                         (0.70, rgba(BLIGHT_DEEP, 0.40)),
-                         (1.00, rgba(MIASMA, 0.0)))), rate=40.0, lifetime=2.5)
-    # The field's edge: one ring sprite whose bright band sits on the 8 yd radius (the band is
-    # at ~62 % of the quad half-size). Rises slowly so grass does not swallow it.
-    ring_size = 2.0 * R / 0.62
-    edge = looping(e(name="Rot Rim", simulation_space=hpar.SIM_LOCAL,
-                     render_mode=hpar.RENDER_HORIZONTAL, material_name=RING,
-                     min_velocity=(0.0, 0.12, 0.0), max_velocity=(0.0, 0.12, 0.0),
-                     min_start_size=ring_size, max_start_size=ring_size,
-                     min_angular_velocity=-0.25, max_angular_velocity=0.25,
-                     size_over_life=float_curve((0.0, 0.97), (1.0, 1.01)),
-                     color_over_lifetime=color_curve(
-                         (0.00, rgba(BLIGHT, 0.0)),
-                         (0.30, rgba(BLIGHT, 0.42)),
-                         (0.70, rgba(BLIGHT_DEEP, 0.40)),
-                         (1.00, rgba(BLIGHT_DEEP, 0.0)))), rate=1.6, lifetime=2.4)
-    bubbles = looping(e(name="Rot Bubbles", simulation_space=hpar.SIM_LOCAL,
-                        shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.05, R * 0.9),
-                        min_velocity=(0.0, 0.1, 0.0), max_velocity=(0.0, 0.45, 0.0),
-                        min_start_size=0.15, max_start_size=0.4,
-                        size_over_life=float_curve((0.0, 0.3), (0.85, 1.0), (1.0, 1.4)),
-                        color_over_lifetime=color_curve(
-                            (0.00, rgba(BLIGHT_HOT, 0.0)),
-                            (0.20, rgba(BLIGHT_HOT, 0.70)),
-                            (0.85, rgba(BLIGHT, 0.60)),
-                            (1.00, rgba(BLIGHT, 0.0)))), rate=22.0, lifetime=0.8)
-    miasma = looping(e(name="Rot Miasma", simulation_space=hpar.SIM_WORLD, material_name=SMOKE,
-                       shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.1, R * 0.85),
-                       min_velocity=(-0.1, 0.5, -0.1), max_velocity=(0.1, 1.1, 0.1),
-                       min_start_size=1.0, max_start_size=1.6,
-                       min_angular_velocity=-0.6, max_angular_velocity=0.6,
-                       noise_amplitude=0.6, noise_frequency=0.8,
-                       size_over_life=float_curve((0.0, 0.5), (0.4, 1.0), (1.0, 1.5)),
-                       color_over_lifetime=color_curve(
-                           (0.00, rgba(BLIGHT_DEEP, 0.0)),
-                           (0.20, rgba(BLIGHT_DEEP, 0.26)),
-                           (0.60, rgba(MIASMA, 0.22)),
-                           (1.00, rgba(MIASMA, 0.0)))), rate=12.0, lifetime=2.4)
-    motes = looping(e(name="Rot Motes", simulation_space=hpar.SIM_WORLD, material_name=GLOW,
-                      shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.1, R * 0.8),
-                      min_velocity=(-0.1, 0.4, -0.1), max_velocity=(0.1, 1.0, 0.1),
-                      min_start_size=0.06, max_start_size=0.12,
-                      noise_amplitude=0.8, noise_frequency=1.2,
-                      size_over_life=float_curve((0.0, 0.6), (0.3, 1.0), (1.0, 0.4)),
-                      color_over_lifetime=fade(BLIGHT_HOT, 0.7, peak=0.15, end=BLIGHT)),
-                    rate=10.0, lifetime=2.0)
-    return ParticleSystem(emitters=[pool, edge, miasma, bubbles, motes])
-
-
-def rot_field_tick():
-    drops = e(name="Tick Splash", simulation_space=hpar.SIM_WORLD, material_name=GLOW,
-              bursts=[Burst(0.0, 8)],
-              shape=hpar.SHAPE_SPHERE, shape_extents=(0.12, 0.0, 0.0),
-              min_velocity=(-0.8, 0.2, -0.8), max_velocity=(0.8, 1.6, 0.8),
-              min_start_speed=0.8, max_start_speed=2.0,
-              min_lifetime=0.3, max_lifetime=0.55,
-              min_start_size=0.04, max_start_size=0.08,
-              gravity=(0.0, -8.0, 0.0), drag=1.0,
-              render_mode=hpar.RENDER_STRETCHED, length_scale=2.2,
-              size_over_life=float_curve((0.0, 1.0), (1.0, 0.6)),
-              color_over_lifetime=fade(BLIGHT_HOT, 0.9, peak=0.1, end=BLIGHT))
+def duskling_summon_burst():
+    """The Duskling steps out, ~1.3 s: the circle of the cast flares and breaks, darkness wells up and threads are
+    flung away from it."""
     return ParticleSystem(emitters=[
-        ac.flash("Rot Tick Flash", 0.6, BLIGHT, alpha=0.36, lifetime=0.16),
-        ac.dark_smoke("Rot Tick Puff", 5, 0.12, 0.42, 0.6, colour=MIASMA, alpha=0.38, speed=0.9),
-        drops,
+        *summon(3.2, 1.0, 18, 10, 14, 2.0),
+        whips("Duskling Threads", 0.03, 20, 6.0, VOID_HOT, VOID, 0.65, 0.18, delay=0.3, noise=8.0,
+              shape_extents=(0.7, 0.4, 0.2), min_start_speed=2.0, simulation_space=hpar.SIM_LOCAL, orbital_speed=3.0,
+              **AROUND),
     ])
 
 
-# =========================================================================================
-# Tongue, Wail
-# =========================================================================================
+def duskling_summon_circle():
+    """While the Duskling is called: the circle turns on the ground, smoke creeps along its rim, strands grow out of
+    it and threads are drawn in to the middle. ~44 live particles."""
+    return warm(ParticleSystem(emitters=[
+        fx.lasting_sigil("Call Circle", 3.0, VOID, 0.9, spin=0.3, material=fx.VOID_CIRCLE, period=4.0),
+        fx.mist("Call Haze", 0.95, 5.0, HAZE, 0.24, lifetime=1.8, shape_extents=(1.25, 0.15, 0.4), orbital_speed=0.5,
+                **AROUND),
+        gloom("Call Smoke", 1.0, 7.0, UMBRA, 0.6, lifetime=1.8, shape_extents=(1.3, 0.15, 0.4), orbital_speed=0.6,
+              min_velocity=(0.0, 0.05, 0.0), max_velocity=(0.0, 0.3, 0.0), **AROUND),
+        strands("Call Strands", 0.10, 4.0, INK, 1.5, 1.25, 0.05, 1.4, trail=0.8, min_velocity=(0.0, 0.3, 0.0),
+                max_velocity=(0.0, 0.9, 0.0), radial_acceleration=-0.5),
+        fx.threads("Call Threads", 0.026, 7.0, VOID, 1.0, lifetime=1.5, radius=1.3, height=0.1, orbital_speed=1.6,
+                   trail=0.6, end_colour=VOID_DEEP, min_velocity=(0.0, 0.15, 0.0), max_velocity=(0.0, 0.8, 0.0),
+                   radial_acceleration=-0.8),
+        fx.sparks("Call Dust", 0.018, VOID_HOT, 0.9, rate=9.0, lifetime=1.4, radius=1.0, height=0.2,
+                  min_velocity=(0.0, 0.2, 0.0), max_velocity=(0.0, 0.9, 0.0)),
+    ]), 2.0)
 
-def tongue_aura():
-    """Violet runes and wisps circling the head. Origin is the feet, so lift to ~1.9."""
-    runes = looping(e(name="Tongue Runes", material_name=STAR,
-                      shape=hpar.SHAPE_SPHERE, shape_extents=(0.28, 0.0, 0.0),
-                      orbital_speed=3.5,
-                      min_start_size=0.14, max_start_size=0.22,
-                      min_angular_velocity=-2.5, max_angular_velocity=2.5,
-                      size_over_life=float_curve((0.0, 0.5), (0.4, 1.0), (1.0, 0.6)),
-                      color_over_lifetime=fade(VOID_HOT, 0.8, peak=0.2, end=VOID)),
-                    rate=14.0, lifetime=1.0)
-    lift(runes, 1.9, drag=5.0, hidden=0.2, spread=0.04)
-    circle = looping(e(name="Tongue Wisps", material_name=WISP,
-                       shape=hpar.SHAPE_SPHERE, shape_extents=(0.32, 0.0, 0.0),
-                       orbital_speed=4.5,
-                       min_start_size=0.16, max_start_size=0.24,
-                       min_angular_velocity=-3.0, max_angular_velocity=3.0,
-                       size_over_life=float_curve((0.0, 0.5), (0.4, 1.0), (1.0, 0.8)),
-                       color_over_lifetime=fade(VOID, 0.5, peak=0.25, end=VOID_DEEP)),
-                     rate=11.0, lifetime=0.9)
-    lift(circle, 1.85, drag=5.0, hidden=0.2, spread=0.05)
-    return ParticleSystem(emitters=[circle, runes])
 
+# --- Dread -----------------------------------------------------------------------------------
 
 def wail_burst():
-    skulls = e(name="Wail Skulls", simulation_space=hpar.SIM_WORLD, material_name=SKULL,
-               bursts=[Burst(0.0, 5)],
-               shape=hpar.SHAPE_SPHERE, shape_extents=(0.3, 0.0, 0.0),
-               min_velocity=(-1.0, 0.1, -1.0), max_velocity=(1.0, 0.6, 1.0),
-               min_start_speed=1.4, max_start_speed=2.6, drag=1.8,
-               min_start_rotation=0.0, max_start_rotation=0.0,
-               min_lifetime=0.8, max_lifetime=1.0,
-               min_start_size=0.5, max_start_size=0.7,
-               size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, 1.4)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(DREAD_HOT, 0.0)),
-                   (0.15, rgba(DREAD_HOT, 0.75)),
-                   (0.55, rgba(DREAD, 0.6)),
-                   (1.00, rgba(DREAD, 0.0))))
+    """The lost scream, radius 8, ~1.4 s: a front runs out, threads shiver after it over low black smoke, and one great
+    face hangs above the caster for a moment."""
+    rolling = dict(shape_extents=(0.7, 0.35, 0.5), min_start_speed=3.0, max_start_speed=14.0, drag=2.1, **AROUND)
     return ParticleSystem(emitters=[
-        ac.flash("Wail Flash", 1.4, DREAD, alpha=0.45, lifetime=0.22),
-        ac.ring("Wail Shockwave", 0.8, 8.0, DREAD, alpha=0.4, lifetime=0.5, hold=0.5,
-                horizontal=False),
-        ac.ring("Wail Ground Wave", 0.8, 8.0, DREAD_DEEP, alpha=0.4, lifetime=0.55, hold=0.5),
-        ac.dark_smoke("Wail Smoke", 12, 0.3, 0.8, 0.9, alpha=0.42, speed=3.2, rise=0.3,
-                      drag=3.2),
-        skulls,
-        ac.wisps("Wail Wisps", 12, 3.2, 0.40, 0.8, hot=DREAD_HOT, colour=DREAD, alpha=0.5,
-                 drag=2.5, rise=0.5),
+        fx.flash("Wail Light", 4.5, DREAD_DEEP, 1.0, 0.45, lift=1.2),
+        fx.ground_front("Wail Front", 1.2, 20.0, DREAD, 0.6, 0.65),
+        fx.once(fx.mist("Wail Haze", 3.4, 1.0, DREAD_HAZE, 0.3, lifetime=1.3, **rolling), 16, delay=0.03),
+        fx.once(gloom("Wail Smoke", 3.6, 1.0, DREAD_SMOKE, 0.55, lifetime=1.3, **rolling), 28, delay=0.03),
+        whips("Wail Threads", 0.06, 40, 21.0, DREAD_HOT, DREAD_DEEP, 0.85, 0.22, delay=0.04, spread=0.2, noise=20.0,
+              noise_frequency=1.2, simulation_space=hpar.SIM_LOCAL, shape_extents=(0.5, 0.9, 0.3), min_start_speed=9.0,
+              drag=2.2, trail_segments=32, offset=(0.0, 0.3, 0.0), **AROUND),
+        shroud("Wail Shroud", 1.6, offset=(0.0, 2.8, 0.0), delay=0.04),
+        fx.skull("Wail Face", 1.6, SKULL, 0.6, 1.05, offset=(0.0, 2.7, 0.0), rise=0.4, delay=0.1),
     ])
-
-
-# =========================================================================================
-# Pet buffs / heals
-# =========================================================================================
-
-def empower_aura():
-    """Violet flames licking up a pet (pet-sized, so lower and tighter than body auras)."""
-    flames = _smoke_loop("Empower Flames", 12.0, 0.7, UMBRA, VOID, 0.36, size=(0.26, 0.40),
-                         vel=(0.5, 1.0), **_body_cone(0.9, 0.28))
-    flames.size_over_life = float_curve((0.0, 0.6), (0.4, 1.0), (1.0, 0.5))
-    embers = _motes("Empower Embers", 9.0, 0.8, VOID, VOID_HOT, alpha=0.9, material=BEAM,
-                    size=(0.05, 0.08), noise_amplitude=1.0, noise_frequency=2.0,
-                    min_velocity=(-0.1, 0.6, -0.1), max_velocity=(0.1, 1.2, 0.1),
-                    render_mode=hpar.RENDER_STRETCHED, length_scale=2.4,
-                    **_body_cone(1.0, 0.26))
-    return ParticleSystem(emitters=[flames, embers])
 
 
 def root_tendrils():
-    """~2 s: crimson-black tendrils rise round the feet and grip, then sink back."""
-    grip = _tendrils("Grip Tendrils", 14, 0.35, 0.8, 1.6, TAR, DREAD, alpha=0.6)
-    grip.orbital_speed = 0.8
-    hold = e(name="Grip Smoke", simulation_space=hpar.SIM_LOCAL, material_name=SMOKE,
-             duration=1.4, spawn_rate=10.0,
-             shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.05, 0.4),
-             min_velocity=(-0.05, 0.1, -0.05), max_velocity=(0.05, 0.35, 0.05),
-             min_lifetime=0.6, max_lifetime=0.9,
-             min_start_size=0.3, max_start_size=0.45,
-             min_angular_velocity=-1.0, max_angular_velocity=1.0,
-             size_over_life=float_curve((0.0, 0.5), (0.4, 1.0), (1.0, 1.2)),
-             color_over_lifetime=fade(TAR, 0.45, peak=0.2, end=DREAD_DEEP))
+    """Black sinew breaks out of the ground and closes around the legs, ~2.1 s, as long as the root holds. Rose threads
+    run up along it, smoke lies at the feet."""
     return ParticleSystem(emitters=[
-        ac.ring("Grip Ring", 0.6, 1.6, DREAD, alpha=0.4, lifetime=0.35),
-        hold, grip,
-        ac.sigil("Grip Sigil", 1.8, DREAD, alpha=0.5, lifetime=1.8, spin=0.6, grow=1.0),
+        fx.flash("Grip Light", 2.0, DREAD_DEEP, 0.8, 0.5, lift=0.3),
+        fx.once(fx.mist("Grip Haze", 1.1, 1.0, DREAD_HAZE, 0.5, lifetime=2.0, shape_extents=(0.35, 0.6, 0.3),
+                        orbital_speed=-0.4, **AROUND), 10, spread=0.5),
+        fx.once(gloom("Grip Smoke", 1.3, 1.0, DREAD_SMOKE, 0.65, lifetime=1.9, shape_extents=(0.55, 0.15, 0.6),
+                      orbital_speed=-0.4, **AROUND), 14, spread=0.4),
+        roots("Grip Sinews", 0.22, 16, SINEW, 1.8, 0.5, 1.2, turn=-1.3, spread=0.25),
+        fx.once(fx.threads("Grip Threads", 0.026, 1.0, DREAD, 1.0, lifetime=1.3, radius=0.44, height=0.1,
+                           orbital_speed=-2.6, trail=0.6, end_colour=DREAD_DEEP, min_velocity=(0.0, 0.4, 0.0),
+                           max_velocity=(0.0, 0.9, 0.0)), 12, delay=0.15, spread=0.7),
+        fx.chips("Grip Earth", 0.035, 14, EARTH, 2.2, shape_extents=(0.45, 0.02, 0.2), **AROUND),
     ])
 
 
 def healing_blight():
-    """Lingering Dread: sickly red-grey motes that rise off the cursed target and sour."""
-    haze = _smoke_loop("Blight Haze", 5.0, 1.2, BLOODGREY_DEEP, BLOODGREY, 0.30,
-                       vel=(0.15, 0.4), **_body_cone(1.5, 0.30))
-    motes = _motes("Sick Motes", 6.0, 1.1, BLOODGREY_DEEP, BLOODGREY, alpha=0.7, material=GLOW,
-                   size=(0.05, 0.10), noise_amplitude=0.7, noise_frequency=1.5,
-                   min_velocity=(-0.1, 0.25, -0.1), max_velocity=(0.1, 0.65, 0.1),
-                   **_body_cone(1.5, 0.30))
-    return ParticleSystem(emitters=[haze, motes])
+    """Lingering Dread, a curse on healing: stale rose threads sink around the chest and grains trickle down. Sparse,
+    ~30 live particles."""
+    return warm(ParticleSystem(emitters=[
+        fx.mist("Stale Haze", 0.75, 3.2, DREAD_HAZE, 0.42, lifetime=1.9, shape_extents=(0.3, 0.6, 0.2),
+                offset=(0.0, 0.8, 0.0), min_velocity=(0.0, -0.25, 0.0), max_velocity=(0.0, -0.05, 0.0), **AROUND),
+        fx.threads("Stale Threads", 0.028, 5.0, SOUR, 1.0, lifetime=1.8, radius=0.38, height=0.4, orbital_speed=2.0,
+                   trail=0.6, end_colour=DREAD_DEEP, offset=(0.0, 1.0, 0.0), min_velocity=(0.0, -0.3, 0.0),
+                   max_velocity=(0.0, -0.1, 0.0)),
+        fx.sparks("Stale Grains", 0.022, SOUR, 1.0, rate=9.0, lifetime=1.6, radius=0.4, height=0.9,
+                  offset=(0.0, 0.5, 0.0), min_velocity=(-0.05, -0.4, -0.05), max_velocity=(0.05, -0.1, 0.05)),
+    ]), 1.9)
+
+
+# --- The pet ---------------------------------------------------------------------------------
+
+def empower_aura():
+    """The Duskling is filled with shadow: dark flames of smoke lick up its body, violet threads wind through them.
+    ~21 live particles, no higher than its back."""
+    return warm(ParticleSystem(emitters=[
+        fx.mist("Power Haze", 0.7, 3.0, HAZE, 0.26, lifetime=1.1, shape_extents=(0.35, 0.4, 0.3),
+                min_velocity=(0.0, 0.3, 0.0), max_velocity=(0.0, 0.7, 0.0), **AROUND),
+        fx.smoke("Power Smoke", 0.6, 5.0, UMBRA, 0.65, lifetime=1.1, shape_extents=(0.35, 0.4, 0.3),
+                 min_velocity=(0.0, 0.4, 0.0), max_velocity=(0.0, 1.0, 0.0), **AROUND),
+        fx.threads("Power Threads", 0.026, 6.0, VOID, 1.0, lifetime=1.2, radius=0.48, height=0.4, orbital_speed=3.2,
+                   trail=0.5, end_colour=VOID_DEEP, min_velocity=(0.0, 0.3, 0.0), max_velocity=(0.0, 0.8, 0.0)),
+        fx.sparks("Power Dust", 0.018, VOID_HOT, 0.95, rate=9.0, lifetime=1.0, radius=0.45, height=0.6,
+                  min_velocity=(0.0, 0.3, 0.0), max_velocity=(0.0, 1.1, 0.0)),
+    ]), 1.2)
 
 
 def shared_night_heal():
-    motes = e(name="Night Motes", material_name=STAR,
-              bursts=[Burst(0.0, 12)],
-              shape=hpar.SHAPE_SPHERE, shape_extents=(0.9, 0.0, 0.0),
-              attractor_position=(0.0, 0.0, 0.0), attractor_strength=14.0, drag=3.0,
-              orbital_speed=3.0,
-              min_lifetime=0.5, max_lifetime=0.7,
-              min_start_size=0.08, max_start_size=0.15,
-              min_angular_velocity=-5.0, max_angular_velocity=5.0,
-              size_over_life=float_curve((0.0, 0.5), (0.5, 1.0), (1.0, 0.2)),
-              color_over_lifetime=fade(VOID_HOT, 0.9, peak=0.2, end=VOID))
+    """The night flows into the pet, ~0.8 s: violet threads and dust fall into its chest, which takes them with a soft
+    pulse."""
+    drawn_in = dict(radial_acceleration=-16.0, drag=4.0)
     return ParticleSystem(emitters=[
-        motes,
-        ac.flash("Night Glow", 0.7, VOID, alpha=0.35, lifetime=0.28, delay=0.35),
-        ac.wisps("Night Wisps", 4, 0.8, 0.28, 0.6, alpha=0.45, radius=0.3, drag=2.0, rise=0.9,
-                 delay=0.35),
+        fx.once(wrap("Night Threads", 0.026, 1.0, VOID, 1.0, 0.75, 1.1, 2.2, 0.28, VOID_HOT, **drawn_in), 10,
+                spread=0.18),
+        motes("Night Dust", 0.018, 20, VOID_HOT, 0.7, 1.1, spread=0.2, orbital_speed=1.8, **drawn_in),
+        fx.flash("Night Light", 1.5, VOID, 0.6, 0.45, delay=0.35),
     ])
 
 
 EFFECTS = {
     "FrailtyApply.hpar": frailty_apply,
     "FrailtyAura.hpar": frailty_aura,
-    "DrainChannel.hpar": drain_channel,
-    "DrainBeamMotes.hpar": drain_beam_motes,
     "MireApply.hpar": mire_apply,
     "MireAura.hpar": mire_aura,
     "PlagueApply.hpar": plague_apply,
     "PlagueAura.hpar": plague_aura,
-    "GloomlingSummon.hpar": gloomling_summon,
+    "TongueAura.hpar": tongue_aura,
+    "DrainChannel.hpar": drain_channel,
+    "DrainBeamMotes.hpar": drain_beam_motes,
     "RotFieldGround.hpar": rot_field_ground,
     "RotFieldTick.hpar": rot_field_tick,
-    "TongueAura.hpar": tongue_aura,
-    "WailBurst.hpar": wail_burst,
-    "EmpowerAura.hpar": empower_aura,
+    "GloomlingSummon.hpar": gloomling_summon,
     "BroodSummon.hpar": brood_summon,
+    "DusklingSummonCircle.hpar": duskling_summon_circle,
+    "DusklingSummonBurst.hpar": duskling_summon_burst,
+    "WailBurst.hpar": wail_burst,
     "RootTendrils.hpar": root_tendrils,
     "HealingBlight.hpar": healing_blight,
+    "EmpowerAura.hpar": empower_aura,
     "SharedNightHeal.hpar": shared_night_heal,
 }
 
 
-def main():
-    wanted = set(sys.argv[1:])
-    for filename, build in EFFECTS.items():
-        if not wanted or filename in wanted or filename[:-5] in wanted:
-            write(build(), filename)
-
-
 if __name__ == "__main__":
-    main()
+    ac.main(EFFECTS)

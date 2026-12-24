@@ -1,0 +1,404 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynPlains/Places/PlunderedWagon.hwmo",
+  "name": "Plundered Wagon",
+  "props": [
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WagonDamaged.hmsh",
+    "name": "SM_hc_WagonDamaged 001",
+    "position": [
+     4.4,
+     0.082,
+     -2.0
+    ],
+    "rotation": [
+     0.97815,
+     0.0,
+     0.20791,
+     0.0
+    ],
+    "scale": [
+     1.08,
+     1.08,
+     1.08
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
+    "name": "SM_hc_WoodCrate 002",
+    "position": [
+     7.1,
+     0.237,
+     3.4
+    ],
+    "rotation": [
+     0.96421,
+     0.03657,
+     0.25836,
+     0.04705
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
+    "name": "SM_hc_WoodCrate 003",
+    "position": [
+     8.3,
+     0.052,
+     1.2
+    ],
+    "rotation": [
+     0.81676,
+     -0.00105,
+     0.5719,
+     0.0763
+    ],
+    "scale": [
+     0.85,
+     0.85,
+     0.85
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+    "name": "SM_hc_WoodBarrel 004",
+    "position": [
+     -0.3,
+     -0.029,
+     -0.4
+    ],
+    "rotation": [
+     0.99912,
+     -0.03411,
+     0.0,
+     0.02426
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Box_01.hmsh",
+    "name": "Box_01 005",
+    "position": [
+     0.1,
+     1.104,
+     4.6
+    ],
+    "rotation": [
+     0.93164,
+     -0.00419,
+     -0.33909,
+     -0.13059
+    ],
+    "scale": [
+     0.8,
+     0.8,
+     0.8
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Basket_01.hmsh",
+    "name": "Basket_01 006",
+    "position": [
+     5.9,
+     -0.013,
+     -0.8
+    ],
+    "rotation": [
+     0.99339,
+     0.02014,
+     0.0,
+     0.113
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+    "name": "SM_hc_WoodBarrel 007",
+    "position": [
+     8.9,
+     0.614,
+     3.6
+    ],
+    "rotation": [
+     0.71934,
+     0.53214,
+     0.0,
+     0.44652
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+    "name": "SM_hc_WoodBarrel 008",
+    "position": [
+     -1.9,
+     0.706,
+     2.2
+    ],
+    "rotation": [
+     0.71934,
+     0.65277,
+     0.0,
+     -0.23759
+    ],
+    "scale": [
+     1.15,
+     1.15,
+     1.15
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 009",
+    "position": [
+     4.767,
+     0.07,
+     -3.478
+    ],
+    "rotation": [
+     0.71425,
+     0.35699,
+     0.0,
+     -0.602
+    ],
+    "scale": [
+     0.36,
+     0.375,
+     0.36
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 010",
+    "position": [
+     0.462,
+     0.073,
+     -3.821
+    ],
+    "rotation": [
+     0.71827,
+     0.18318,
+     -0.0,
+     0.67122
+    ],
+    "scale": [
+     0.36,
+     0.375,
+     0.36
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 011",
+    "position": [
+     7.689,
+     0.07,
+     -0.563
+    ],
+    "rotation": [
+     0.71413,
+     0.4293,
+     -0.0,
+     0.55291
+    ],
+    "scale": [
+     0.36,
+     0.375,
+     0.36
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 012",
+    "position": [
+     1.334,
+     0.07,
+     -3.296
+    ],
+    "rotation": [
+     0.71412,
+     0.65193,
+     -0.0,
+     0.25498
+    ],
+    "scale": [
+     0.36,
+     0.375,
+     0.36
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 013",
+    "position": [
+     6.719,
+     0.07,
+     -0.299
+    ],
+    "rotation": [
+     0.71413,
+     0.28124,
+     -0.0,
+     0.64103
+    ],
+    "scale": [
+     0.36,
+     0.375,
+     0.36
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
+    "name": "Wooden_Beam_01 014",
+    "position": [
+     0.267,
+     0.07,
+     -1.668
+    ],
+    "rotation": [
+     0.71411,
+     0.61044,
+     -0.0,
+     0.34264
+    ],
+    "scale": [
+     0.36,
+     0.375,
+     0.36
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Fruits_02.hmsh",
+    "name": "Fruits_02 015",
+    "position": [
+     5.3,
+     -0.058,
+     -1.6
+    ],
+    "rotation": [
+     -0.0187,
+     0.0,
+     0.99983,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Fruits_02.hmsh",
+    "name": "Fruits_02 016",
+    "position": [
+     6.6,
+     -0.058,
+     -2.1
+    ],
+    "rotation": [
+     0.84803,
+     0.0,
+     0.52995,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Fruits_03.hmsh",
+    "name": "Fruits_03 017",
+    "position": [
+     7.9,
+     -0.055,
+     -1.0
+    ],
+    "rotation": [
+     0.08288,
+     0.00846,
+     0.99652,
+     -0.00068
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Fruits_07.hmsh",
+    "name": "Fruits_07 018",
+    "position": [
+     4.6,
+     -0.034,
+     -1.1
+    ],
+    "rotation": [
+     0.96086,
+     0.0,
+     0.27702,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Fruits_07.hmsh",
+    "name": "Fruits_07 019",
+    "position": [
+     3.9,
+     -0.034,
+     -1.5
+    ],
+    "rotation": [
+     -0.97896,
+     0.0,
+     0.20405,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynPlains/Places/PlunderedWagon.hwmo",
+   "uniqueId": "8120455190362004",
+   "name": "Plundered Wagon",
+   "category": "Places",
+   "position": [
+    -137.0,
+    1.7598754239064338,
+    470.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

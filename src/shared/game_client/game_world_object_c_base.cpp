@@ -11,8 +11,10 @@
 #include "game/object_info.h"
 #include "scene_graph/mesh_manager.h"
 #include "game_player_c.h"
+#include "particle_params_cache.h"
 #include "game/quest.h"
 #include "scene_graph/animation_state.h"
+#include "scene_graph/light.h"
 #include "scene_graph/particle_emitter.h"
 #include "scene_graph/particle_emitter_serializer.h"
 #include "assets/asset_registry.h"
@@ -204,6 +206,8 @@ namespace mmo
 
 		const proto_client::ObjectDisplayEntry* displayEntry = m_project.objectDisplays.getById(displayId);
 		if (m_entity) m_entity->SetVisible(displayEntry != nullptr);
+		UpdateDisplayLight(displayEntry && displayEntry->has_light() ? &displayEntry->light() : nullptr);
+		UpdateDisplayEffect(displayEntry && displayEntry->has_effect() ? &displayEntry->effect() : nullptr);
 		if (!displayEntry)
 		{
 			return;
@@ -228,6 +232,9 @@ namespace mmo
 		}
 
 		SetupDoorDissolveMaterials();
+
+		// The sparkle was fitted to the mesh the object had before.
+		UpdateSparkEmitter(m_sparkles != nullptr);
 
 		// (Re)apply the door pose and collision to the new mesh without animating.
 		ApplyOpenState(false);
@@ -429,68 +436,108 @@ namespace mmo
 
 	GameWorldObjectC::~GameWorldObjectC()
 	{
-		// Destroy spark emitter before the scene nodes are torn down.
+		// Destroy the emitters and the light before the scene nodes are torn down.
 		UpdateSparkEmitter(false);
+		UpdateDisplayLight(nullptr);
+		UpdateDisplayEffect(nullptr);
 	}
 
-	void GameWorldObjectC::UpdateSparkEmitter(bool active)
+	void GameWorldObjectC::UpdateDisplayLight(const proto_client::ObjectDisplayLight* light)
 	{
-		if (active)
+		if (!light)
 		{
-			// Already active – nothing to do.
-			if (m_sparkEmitter)
+			if (m_displayLight)
 			{
-				return;
+				m_scene.DestroyLight(*m_displayLight);
+				m_displayLight = nullptr;
 			}
 
-			if (!m_entityOffsetNode)
+			if (m_displayLightNode)
 			{
-				return;
+				m_scene.DestroySceneNode(*m_displayLightNode);
+				m_displayLightNode = nullptr;
 			}
 
-			const String emitterName = MakeSceneName("Spark_WO_");
-			m_sparkEmitter = m_scene.CreateParticleEmitter(emitterName);
-			if (!m_sparkEmitter)
-			{
-				return;
-			}
-
-			// Load parameters from asset file (silent failure: use emitter defaults).
-			const auto file = AssetRegistry::OpenFile("Particles/Sparkles.hpar");
-			if (file)
-			{
-				io::StreamSource source(*file);
-				io::Reader reader(source);
-
-				ParticleEmitterSerializer serializer;
-				ParticleEmitterParameters params;
-				if (serializer.Deserialize(params, reader))
-				{
-					m_sparkEmitter->SetParameters(params);
-				}
-			}
-
-			m_sparkEmitterNode = m_entityOffsetNode->CreateChildSceneNode(emitterName + "_Node");
-			m_sparkEmitterNode->AttachObject(*m_sparkEmitter);
-			m_sparkEmitter->Play();
+			return;
 		}
-		else
+
+		if (!m_entityOffsetNode)
 		{
-			// Idempotent: nothing to destroy.
-			if (!m_sparkEmitter)
-			{
-				return;
-			}
-
-			m_sparkEmitter->Stop();
-			m_scene.DestroyParticleEmitter(*m_sparkEmitter);
-			m_sparkEmitter = nullptr;
-
-			if (m_sparkEmitterNode)
-			{
-				m_scene.DestroySceneNode(*m_sparkEmitterNode);
-				m_sparkEmitterNode = nullptr;
-			}
+			return;
 		}
+
+		if (!m_displayLight)
+		{
+			const String lightName = MakeSceneName("Light_WO_");
+			m_displayLight = &m_scene.CreateLight(lightName, LightType::Point);
+
+			// Next to the mesh, so that the offset is one in the space of the mesh.
+			m_displayLightNode = m_entityOffsetNode->CreateChildSceneNode(lightName + "_Node");
+			m_displayLightNode->AttachObject(*m_displayLight);
+		}
+
+		m_displayLightNode->SetPosition(Vector3(light->x(), light->y(), light->z()));
+		m_displayLight->SetColor(Vector4(light->r(), light->g(), light->b(), 1.0f));
+		m_displayLight->SetIntensity(light->intensity());
+		m_displayLight->SetRange(light->range());
+		m_displayLight->SetFlicker(light->flicker());
+		m_displayLight->SetFogScattering(light->fog_scattering());
+	}
+
+	void GameWorldObjectC::UpdateDisplayEffect(const proto_client::ObjectDisplayEffect* effect)
+	{
+		if (m_displayEffect)
+		{
+			m_scene.DestroyParticleEmitter(*m_displayEffect);
+			m_displayEffect = nullptr;
+		}
+
+		if (m_displayEffectNode)
+		{
+			m_scene.DestroySceneNode(*m_displayEffectNode);
+			m_displayEffectNode = nullptr;
+		}
+
+		if (!effect || !m_entityOffsetNode)
+		{
+			return;
+		}
+
+		const ParticleSystemParameters* params = LoadCachedParticleSystem(effect->particle_system());
+		if (!params)
+		{
+			WLOG("Object display effect '" << effect->particle_system() << "' could not be loaded");
+			return;
+		}
+
+		const String effectName = MakeSceneName("Effect_WO_");
+		m_displayEffect = m_scene.CreateParticleEmitter(effectName);
+		if (!m_displayEffect)
+		{
+			return;
+		}
+
+		m_displayEffect->SetSystemParameters(*params);
+		m_displayEffectNode = m_entityOffsetNode->CreateChildSceneNode(effectName + "_Node", Vector3(effect->x(), effect->y(), effect->z()));
+		m_displayEffectNode->AttachObject(*m_displayEffect);
+		m_displayEffect->Play();
+	}
+
+	void GameWorldObjectC::UpdateSparkEmitter(const bool active)
+	{
+		if (!active || !m_entity || !m_entityOffsetNode)
+		{
+			m_sparkles.reset();
+			return;
+		}
+
+		const InteractionSparkleArea area = GetObjectSparkleArea(m_entity->GetBoundingBox());
+		if (m_sparkles)
+		{
+			m_sparkles->Fit(area);
+			return;
+		}
+
+		m_sparkles = std::make_unique<InteractionSparkles>(m_scene, *m_entityOffsetNode, MakeSceneName("Spark_WO_"), area);
 	}
 }

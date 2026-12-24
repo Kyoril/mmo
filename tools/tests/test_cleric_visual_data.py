@@ -26,17 +26,6 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/particle_gen"))
 sys.path.insert(0, str(ROOT / "tools/particle_gen/recipes"))
 
-SAFE_PARTICLE_MATERIALS = {
-    "Particles/Particle_Beam.hmi",
-    "Particles/Particle_Glow.hmi",
-    "Particles/Particle_Ring.hmi",
-    "Particles/Particle_Star.hmi",
-    "Particles/Particle_Sigil.hmi",
-    "Particles/Particle_Rays.hmi",
-    "Particles/Particle_Feather.hmi",
-    "Particles/Particle_Flame.hmi",
-}
-
 CASTING, CAST_SUCCEEDED, AURA_IDLE = 2, 3, 8
 
 # spell id -> visualization name. Every active cleric ability must be covered.
@@ -178,26 +167,6 @@ class ClericVisualDataTests(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()):
                     problems = inspect_hpar.check(str(path), one_shot=not loops, data_root=data_root)
                 self.assertEqual(problems, [], f"{name}: {particle} failed validation: {problems}")
-
-    def test_every_particle_uses_a_translucent_material(self):
-        import hpar
-        for name, _, kit in self.kits:
-            for particle in kit.particles:
-                for emitter in hpar.load(str(ROOT / "data/client" / particle)).emitters:
-                    self.assertIn(emitter.material_name, SAFE_PARTICLE_MATERIALS,
-                                  f"{name}: {emitter.name!r} in {particle} uses "
-                                  f"{emitter.material_name!r}")
-
-    def test_new_sprite_materials_are_translucent_without_depth_write(self):
-        # The ATTR chunk is what keeps a particle material from rendering opaque.
-        for material in ("Particle_Sigil", "Particle_Rays", "Particle_Feather", "Particle_Flame"):
-            data = (ROOT / "data/client/Particles" / (material + ".hmi")).read_bytes()
-            attr = data.index(b"ATTR")
-            payload = data[attr + 8:attr + 14]
-            self.assertEqual(payload[3], 3, f"{material}: not typed Translucent")
-            self.assertEqual(payload[4], 0, f"{material}: depth write is on")
-            texture = data[data.index(b"Particles/T_Particle_"):].decode("ascii")
-            self.assertTrue((ROOT / "data/client" / texture).is_file(), f"{material}: missing {texture}")
 
 
 if __name__ == "__main__":

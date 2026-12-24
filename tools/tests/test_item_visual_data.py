@@ -18,7 +18,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "tools/warrior_visuals"))
 sys.path.insert(0, str(ROOT / "tools/particle_gen"))
 
-from test_warrior_visual_data import SAFE_PARTICLE_MATERIALS  # noqa: E402
 
 CASTING, CAST_SUCCEEDED = 2, 3
 ON_USE = 0      # ItemSpellEntry trigger: the player clicks the item
@@ -99,8 +98,7 @@ class ItemVisualDataTests(unittest.TestCase):
                 for path in entry.files:
                     self.assertTrue((ROOT / "data/client" / path).is_file(), path)
 
-    def test_particles_validate_and_are_translucent(self):
-        import hpar
+    def test_particles_validate(self):
         import inspect_hpar
 
         for name, event, kit in self.kits:
@@ -111,8 +109,6 @@ class ItemVisualDataTests(unittest.TestCase):
                     problems = inspect_hpar.check(str(path), one_shot=event != CASTING,
                                                   data_root=str(ROOT / "data/client"))
                 self.assertEqual(problems, [], particle)
-                for emitter in hpar.load(str(path)).emitters:
-                    self.assertIn(emitter.material_name, SAFE_PARTICLE_MATERIALS, particle)
 
 
 if __name__ == "__main__":

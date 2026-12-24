@@ -351,8 +351,10 @@ TEST_CASE_METHOD(PeriodicCritFixture, "The caster's crit chance and talents are 
 
 TEST_CASE_METHOD(PeriodicCritFixture, "An effect whose caster is gone still crits", "[periodic_crit]")
 {
-	// The enemy noticing the players posts work that holds them; let it finish before one leaves.
+	// Let the enemy notice the players before one leaves. The observer keeps it in combat: an enemy
+	// without anybody left to fight evades and drops the effects of others.
 	io.poll();
+	enemy->threatened(*observer, 1.0f);
 
 	SetCritChance(100.0f, 0.0f);
 	ApplyPeriodic(*enemy, *caster, AddPeriodicSpell(aura_type::PeriodicDamage));

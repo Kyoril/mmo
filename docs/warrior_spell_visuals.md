@@ -26,13 +26,11 @@ active warrior skills.
 
 ## Installed presentation
 
-The class identity is physical: steel sparks, brief earthy dust, subdued dark-red aggression
-and muted gold/steel rally cues. No fireballs, lingering spell fog, constant lights, or large
-idle auras. All particle files are finite bursts (24-79 particles per invocation, spawned via
-`bursts`, not continuous emission), with zero looping sound and every emitter's own `loop`
-flag off. Individual particles live up to about 1.10 seconds (the longest is the "Rally
-Motes" emitter in Battlecry's burst); most effects finish well under a second. Effects are
-feedback, not radius telegraphs.
+The class identity is physical: hits are cuts of light with hard, short glare, hot sparks that fly in arcs, chips off
+the armour, strings of blood, and dust pressed out of the ground. Shouts are pressure and heat, the Spear path is pale
+jade wind. The effects were rebuilt on 2026-12-24 in the [common particle style](particle_style.md); palette and helpers
+are in `tools/particle_gen/recipes/warrior_common.py`. Except for `MomentumAura`, all particle files are finite bursts,
+with every emitter's own `loop` flag off, and there is no looping sound. Effects are feedback, not radius telegraphs.
 
 Every ability has a dedicated new visualization. All existing shared visualization entries
 remain intact. Both `data/editor/data/` and `data/client/ClientDB/` were updated using their
@@ -152,11 +150,6 @@ catalog points at them.
    paths, is what every warrior kit uses. Race/sex-aware voice dispatch for the shout-type
    abilities is still not wired up; the current non-vocal layers are intentionally
    character-neutral until that lands.
-8. **Final texture art.** Current sparks/smoke reuse existing materials
-   (`Particles/Particle_Beam.hmi`, `Particle_Glow.hmi`, `Particle_Ring.hmi`,
-   `Particle_Star.hmi`). Purpose-made slash, dust-ring and droplet textures, with a brief
-   mesh/ribbon arc for Cleave, will be more recognizable than these generic bursts.
-
 Two supporting runtime changes are included in `spell_visualization_service.cpp`: finished
 one-shot emitters and their owned nodes are retired during Update, including when audio is
 unavailable; one-shot audio starts at authored volume instead of losing its transient to a
@@ -181,9 +174,9 @@ non-warrior caster spells during QA as well, since the fade change is not warrio
   backup under `generated/warrior_visuals/backup_*` first. `tools/warrior_visuals/author_sounds.py`
   follows the same discipline for `sounds.data`.
 - Sound and particle paths resolve; sounds are finite mono PCM WAVs; particle files are
-  bounded non-looping bursts. Every particle emitter uses one of the four known-translucent
-  particle materials -- `Particles/Additive.hmat` is typed Unlit and the engine renders it
-  opaque, which turned every particle in an earlier pass into a hard occluding rectangle.
+  bounded non-looping bursts. `tools/tests/test_particle_files.py` checks that every emitter uses a material of the
+  common style -- `Particles/Additive.hmat` is typed Unlit and the engine renders it opaque, which turned every
+  particle in an earlier pass into a hard occluding rectangle.
 - Debug `game_client` and full `mmo_client` builds succeed, along with `mmo_edit`.
 - No live in-game visual or listening acceptance was performed as part of this cleanup pass.
   The generated audition reel is provided for listening review.

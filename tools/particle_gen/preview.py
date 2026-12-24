@@ -202,6 +202,12 @@ class EmitterSim:
             n = np.linalg.norm(line)
             direction = line / n if n > 1e-3 else np.array([0.0, 1.0, 0.0])
             return line * t, direction
+        if p.shape == hpar.SHAPE_CYLINDER:
+            radius, height, thickness = p.shape_extents
+            theta = self.rng.uniform(0.0, 2.0 * math.pi)
+            distance = radius + self.rng.uniform(-0.5, 0.5) * thickness
+            direction = np.array([math.cos(theta), 0.0, math.sin(theta)])
+            return direction * distance + np.array([0.0, self.rng.uniform(0.0, height), 0.0]), direction
         return np.zeros(3), np.array([0.0, 1.0, 0.0])
 
     def _spawn_one(self):

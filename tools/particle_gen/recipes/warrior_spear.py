@@ -1,415 +1,189 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-The Spear path's effects (``data/client/Particles/Warrior/``): Spear Whirl, Impale, Spear
-Storm and Momentum.
+The Spear path. Run from the repo root::
 
     python tools/particle_gen/recipes/warrior_spear.py
-    python tools/particle_gen/preview.py data/client/Particles/Warrior/SpearWhirl.hpar --figure --camera top --view-height 16
 
-Read ``warrior_common``'s docstring first: no additive blending, no bloom, so everything is
-density at low alpha, saturated hue and motion. The Spear path's identity is **momentum**:
-sweeping, fast, wind-driven. Its icons are the green nature set, so the colour language is
-green-white wind over pale steel, never the warrior's red rage or gold rally.
+Writes six systems into ``data/client/Particles/Warrior/``. The path lives on momentum: the edge of the spear is a line
+of steel, and what it leaves behind is wind. The wind is pale jade, drawn as thin threads that run after the blade,
+never as clouds of colour. It carries dust and a few torn leaves.
 
-The signature element is ``SWEEP`` (``make_sprites.sweep``): a comet arc on a circle centred
-on the quad. A ``RENDER_HORIZONTAL`` particle carrying it, spun by ``angular_velocity``, sends
-the arc travelling *around* the caster at a fixed radius -- the quad size sets the reach
-(world radius = 0.4 * size, so Spear Whirl's 6.5 yards is a size 16 quad). The head leads
-when the spin is counter-clockwise seen from above, i.e. negative angular velocity, and every
-orbiting emitter here spins the same way (negative ``orbital_speed``) so the gusts follow the
-blade.
+======================  =============  =============================================================
+File                    Attach         Notes
+======================  =============  =============================================================
+SpearWhirl.hpar         caster         one turn of the spear at 6.5 yards, 1.4 s
+ImpaleThrust.hpar       caster         a thrust 8 yards forward, 0.8 s
+ImpaleImpact.hpar       spine_03       on everybody the thrust runs through, 0.6 s
+SpearStorm.hpar         caster         three turns, each faster, and a last blow at 0.95 s, 2.2 s
+MomentumProc.hpar       caster         a stack of Momentum is won, 0.6 s
+MomentumAura.hpar       caster         looping while Momentum lasts, about 25 particles
+======================  =============  =============================================================
 
-There is no per-emitter offset in the engine, so anything that has to hang at waist height
-or at the far end of Impale's line is thrown there and parked by drag (``park``), invisible
-during the flight. Local +X is the unit's forward (``GameUnitC::GetForwardVector``); local
-space is rotated by the owner's yaw, which is what points Impale's line where the caster
-faces. Horizontal quads keep world axes, which does not matter for the round sweeps.
-
-Effect lifetimes follow the mage rules: one-shots have every emitter ``loop=False``; the
-Momentum aura idle loops at a low live count and is torn down by aura removal.
+Seen from above the spear turns counter-clockwise, which is a negative ``orbital_speed``. ``fx.sweep`` turns the same
+way. Local forward is +X (``GameUnitC::GetForwardVector``).
 """
 
-import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import fx_common as fx
 import warrior_common as wc
-from scout_common import e, looping
-from warrior_common import BEAM, GLOW, RING, STAR, Burst, ParticleSystem, color_curve, float_curve, hpar, rgba
+from warrior_common import FRONT, Burst, ParticleSystem, hpar
 
-SWEEP = "Particles/Particle_Sweep.hmi"
-SMOKE = "Particles/Particle_Smoke.hmi"
-FEATHER = "Particles/Particle_Feather.hmi"
-
-# --- Palette -------------------------------------------------------------------------------
-WIND_HOT = (0.93, 1.00, 0.94)      # the cutting edge, white with a breath of green
-WIND = (0.52, 0.96, 0.62)          # saturated pale green: the Spear path's wind
-WIND_DEEP = (0.22, 0.78, 0.46)     # deeper jade for the bodies of gusts
-STEEL = (0.84, 0.92, 0.97)         # pale steel glints
-LEAF = (0.50, 0.80, 0.28)          # torn leaves in the storm
-DUST = (0.62, 0.62, 0.50)          # ground dust, nudged toward green-grey
-
-FPS = 60.0
-SPIN = -1.0                        # every sweep and orbit turns counter-clockwise from above
+LEAF = (0.46, 0.60, 0.26)
+# A yard is a unit. The spear's point at the end of a thrust, seen from the caster's feet.
+POINT = (8.0, 1.15, 0.0)
 
 
-def park(distance, drag):
-    """Launch speed that comes to rest ``distance`` away under ``drag`` (60 fps Euler)."""
-    return distance * drag / (1.0 - drag / FPS)
+def gusts(name, count, width, radius, turn, lifetime, delay=0.0, spread=0.0, height=1.6, trail=0.28, **overrides):
+    """Threads of wind that run after the blade on its circle and drift outwards."""
+    params = dict(shape_extents=(radius, height, radius * 0.35), min_velocity=(0.0, 0.1, 0.0),
+                  max_velocity=(0.0, 1.0, 0.0), radial_acceleration=2.0, drag=0.5, noise_amplitude=1.2,
+                  trail_segments=24)
+    params.update(overrides)
+    return fx.once(fx.threads(name, width, 1.0, wc.WIND, 0.9, lifetime, radius, height, -turn, trail=trail,
+                              end_colour=wc.WIND_DEEP, **params), count, delay, spread)
 
 
-def fade(colour, alpha, hot=None, peak=0.12, hold=0.45, hidden=0.0):
-    """Invisible for the first ``hidden`` of life, in to ``alpha`` (starting from ``hot``) at
-    ``peak``, down to 60 % by ``hold``, then out to zero."""
-    hot = hot or colour
+def leaves(name, count, radius, turn, lifetime, delay=0.0, spread=0.2):
+    """Torn leaves that the wind takes along."""
+    return fx.once(fx.splinters(name, 0.17, LEAF, 1.0, lifetime, radius, 0.6, thickness=radius * 0.6, glint=0.0,
+                                spin=5.0, min_velocity=(0.0, 1.0, 0.0), max_velocity=(0.0, 3.6, 0.0),
+                                gravity=(0.0, -2.2, 0.0), orbital_speed=-turn, noise_amplitude=2.0, drag=0.7,
+                                length_scale=1.0, material_name=fx.LEAF), count, delay, spread)
 
-    def at(t):
-        return hidden + t * (1.0 - hidden)
-
-    keys = []
-    if hidden > 0.0:
-        keys.append((0.0, rgba(hot, 0.0)))
-    keys += [(at(0.0), rgba(hot, 0.0)), (at(peak), rgba(hot, alpha)),
-             (at(hold), rgba(colour, alpha * 0.6)), (1.0, rgba(colour, 0.0))]
-    return color_curve(*keys)
-
-
-def sweep_arc(name, radius, height, spin_seconds, lifetime, alpha, delay=0.0, count=1,
-              rotation=(0.0, 6.28), colour=WIND, hot=WIND_HOT, grow=1.08):
-    """One spinning comet arc at ``radius`` and ``height``, a full turn per ``spin_seconds``.
-    Parked at its height by a fast drag lift, hidden for the few frames that takes."""
-    size = radius / 0.4
-    drag = 30.0
-    lift = park(height, drag)
-    hidden = min(0.35, 0.10 / lifetime)
-    speed = SPIN * 2.0 * math.pi / spin_seconds
-    return e(name=name, start_delay=delay, bursts=[Burst(0.0, count)],
-             min_lifetime=lifetime * 0.92, max_lifetime=lifetime,
-             min_start_size=size * 0.97, max_start_size=size,
-             min_start_rotation=rotation[0], max_start_rotation=rotation[1],
-             min_angular_velocity=speed * 1.04, max_angular_velocity=speed * 0.96,
-             min_velocity=(0.0, lift, 0.0), max_velocity=(0.0, lift, 0.0), drag=drag,
-             render_mode=hpar.RENDER_HORIZONTAL, material_name=SWEEP,
-             size_over_life=float_curve((0.0, 0.86), (0.5, 1.0), (1.0, grow)),
-             color_over_lifetime=fade(colour, alpha, hot, peak=0.10, hold=0.5, hidden=hidden))
-
-
-def ring_out(name, start, end, colour, alpha, lifetime, delay=0.0, height=0.05):
-    """A flat ring that holds its alpha while it grows (ground_ring fades first above ~4x)."""
-    return e(name=name, start_delay=delay, bursts=[Burst(0.0, 1)],
-             min_lifetime=lifetime, max_lifetime=lifetime,
-             min_start_size=start, max_start_size=start,
-             min_velocity=(0.0, height, 0.0), max_velocity=(0.0, height, 0.0),
-             render_mode=hpar.RENDER_HORIZONTAL, material_name=RING,
-             size_over_life=float_curve((0.0, 1.0), (0.3, 0.72 * end / start), (1.0, end / start)),
-             color_over_lifetime=color_curve(
-                 (0.00, rgba(WIND_HOT, 0.0)), (0.08, rgba(WIND_HOT, alpha)),
-                 (0.60, rgba(colour, alpha * 0.7)), (1.00, rgba(colour, 0.0))))
-
-
-def gust_ring(name, count, radius, lifetime, alpha, size, delay=0.0, rise=(0.2, 1.4),
-              orbit=3.0, material=GLOW, colour=WIND, hot=WIND_HOT, drag=3.0, spread=0.25,
-              grow=1.3, gravity=0.0):
-    """Motes thrown flat and outward from the feet, parked by drag around ``radius`` while
-    the orbit swirls them along the sweep: the gusts the blade leaves behind. A height-0 cone
-    spawns with a horizontal outward direction."""
-    v = park(radius, drag)
-    return e(name=name, simulation_space=hpar.SIM_LOCAL, start_delay=delay,
-             bursts=[Burst(0.0, count)],
-             shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.6),
-             min_start_speed=v * (1.0 - spread), max_start_speed=v,
-             min_velocity=(0.0, rise[0], 0.0), max_velocity=(0.0, rise[1], 0.0),
-             min_lifetime=lifetime * 0.7, max_lifetime=lifetime,
-             min_start_size=size * 0.6, max_start_size=size,
-             min_angular_velocity=-1.0, max_angular_velocity=1.0,
-             drag=drag, orbital_speed=SPIN * orbit, gravity=(0.0, gravity, 0.0),
-             material_name=material,
-             size_over_life=float_curve((0.0, 0.6), (0.3, 1.0), (1.0, grow)),
-             color_over_lifetime=fade(colour, alpha, hot, peak=0.15, hold=0.5))
-
-
-def parked_flash(name, forward, height, size, colour, alpha, lifetime, delay=0.0,
-                 material=GLOW, grow=1.4, spin=0.0):
-    """A single sprite thrown to (``forward``, ``height``) and revealed on arrival."""
-    drag = 16.0
-    arrive = math.log(25.0) / drag
-    hidden = min(0.6, arrive / lifetime)
-    return e(name=name, start_delay=delay, bursts=[Burst(0.0, 1)],
-             min_lifetime=lifetime, max_lifetime=lifetime,
-             min_start_size=size, max_start_size=size,
-             min_velocity=(park(forward, drag), park(height, drag), 0.0),
-             max_velocity=(park(forward, drag), park(height, drag), 0.0), drag=drag,
-             min_angular_velocity=spin, max_angular_velocity=spin,
-             material_name=material,
-             size_over_life=float_curve((0.0, 0.5), (hidden, 0.5), (hidden + 0.15 * (1.0 - hidden), 1.0), (1.0, grow)),
-             color_over_lifetime=fade(colour, alpha, WIND_HOT, peak=0.06, hold=0.4, hidden=hidden))
-
-
-def sparks(name, count, speed, colour=STEEL, hot=WIND_HOT, size=0.09, lifetime=0.4, delay=0.0,
-           height=0.0, gravity=-6.0, drag=2.2, up=1.6):
-    """Bright stretched sparks; the one place alpha runs high, nothing accumulates on them."""
-    lift = park(height, 12.0) if height else 0.0
-    return e(name=name, simulation_space=hpar.SIM_WORLD, start_delay=delay,
-             bursts=[Burst(0.0, count)],
-             shape=hpar.SHAPE_SPHERE, shape_extents=(0.15, 0.0, 0.0),
-             min_velocity=(-1.0, 0.4 + lift * 0.0, -1.0), max_velocity=(1.0, up, 1.0),
-             min_start_speed=speed * 0.5, max_start_speed=speed,
-             min_lifetime=lifetime * 0.55, max_lifetime=lifetime,
-             min_start_size=size * 0.6, max_start_size=size,
-             gravity=(0.0, gravity, 0.0), drag=drag,
-             render_mode=hpar.RENDER_STRETCHED, length_scale=6.0, material_name=BEAM,
-             size_over_life=float_curve((0.0, 1.0), (1.0, 0.3)),
-             color_over_lifetime=color_curve(
-                 (0.00, rgba(hot, 1.0)), (0.40, rgba(colour, 0.85)), (1.00, rgba(colour, 0.0))))
-
-
-def leaves(name, count, radius, lifetime, delay=0.0, alpha=0.75, orbit=2.5, size=0.32):
-    """Torn leaves riding the gusts: feather sprites tumbling outward and up, then falling."""
-    em = gust_ring(name, count, radius, lifetime, alpha, size, delay=delay, rise=(1.8, 4.2),
-                   orbit=orbit, material=FEATHER, colour=LEAF, hot=(0.80, 0.95, 0.55),
-                   drag=2.2, grow=1.0, gravity=-2.6)
-    em.min_angular_velocity, em.max_angular_velocity = -7.0, 7.0
-    em.color_over_lifetime = color_curve(
-        (0.00, rgba(LEAF, 0.0)), (0.08, rgba(LEAF, alpha)), (0.70, rgba(LEAF, alpha * 0.8)),
-        (1.00, rgba(LEAF, 0.0)))
-    return em
-
-
-# ===========================================================================================
-# Spear Whirl -- one full sweep of the spear around the caster at 6.5 yards
-# ===========================================================================================
 
 def spear_whirl():
+    """The spear is swung once around the body: two bright arcs run through the circle one above the other, threads of
+    wind chase them, dust is swept outwards."""
     return ParticleSystem(emitters=[
-        sweep_arc("Whirl Arc", 6.4, 0.95, spin_seconds=0.48, lifetime=0.62, alpha=0.88),
-        sweep_arc("Whirl Arc Inner", 4.9, 0.70, spin_seconds=0.44, lifetime=0.58, alpha=0.55,
-                  delay=0.03, colour=WIND_DEEP),
-        sweep_arc("Whirl Arc Echo", 5.8, 1.25, spin_seconds=0.52, lifetime=0.70, alpha=0.40,
-                  delay=0.08, colour=STEEL, hot=WIND_HOT),
-        gust_ring("Whirl Gust Motes", 80, 6.2, 0.95, 0.34, 0.55, orbit=4.0, drag=6.0),
-        gust_ring("Whirl Trailing Gusts", 26, 5.6, 1.35, 0.22, 1.7, delay=0.10, orbit=2.2,
-                  material=SMOKE, colour=WIND_DEEP, rise=(0.3, 0.9), drag=3.5, grow=1.7),
-        gust_ring("Whirl Glints", 7, 6.2, 0.40, 0.95, 0.55, orbit=12.0, material=STAR,
-                  colour=STEEL, rise=(0.6, 1.2), drag=8.0, spread=0.05, grow=0.4),
-        ring_out("Whirl Ground Ring", 1.5, 13.5, WIND, 0.22, 0.50),
-        leaves("Whirl Leaves", 10, 5.0, 1.3, delay=0.05),
+        wc.pressed_dust("Whirl Dust", 34, 3.8, 5.0, alpha=0.14, lifetime=1.2, delay=0.06, radius=1.6,
+                        orbital_speed=-1.0, simulation_space=hpar.SIM_LOCAL),
+        fx.sweep("Whirl Arc", 6.5, wc.STEEL, 1.0, 0.55, turns=1.15, height=0.95),
+        fx.sweep("Whirl Echo", 5.4, wc.WIND, 0.75, 0.62, turns=1.2, height=1.35, delay=0.05),
+        fx.ground_front("Whirl Front", 3.0, 16.0, wc.WIND_DEEP, 0.55, 0.55),
+        gusts("Whirl Gusts", 32, 0.055, 4.4, 8.5, 0.75, spread=0.18, shape_extents=(4.4, 1.7, 2.8)),
+        leaves("Whirl Leaves", 10, 4.0, 3.0, 1.2, delay=0.05),
+        wc.struck_sparks("Whirl Glints", 30, 5.0, width=0.04, lifetime=0.5, colour=wc.STEEL, end_colour=wc.WIND_DEEP,
+                         shape=hpar.SHAPE_CYLINDER, shape_extents=(5.8, 1.0, 1.0), delay=0.08),
     ])
 
 
-# ===========================================================================================
-# Impale -- a forward thrust streak along the 8-yard line, a piercing burst at its end
-# ===========================================================================================
-
-THRUST_DRAG = 7.5
-THRUST_HEIGHT = 1.15
-
-
-def thrust_lines():
-    vx = park(8.0, THRUST_DRAG)
-    vy = park(THRUST_HEIGHT, THRUST_DRAG)
-    return e(name="Thrust Lines", bursts=[Burst(0.0, 12), Burst(0.04, 8)], duration=0.06,
-             min_velocity=(vx * 0.86, vy * 0.85, -1.4), max_velocity=(vx * 1.06, vy * 1.15, 1.4),
-             min_lifetime=0.42, max_lifetime=0.50,
-             min_start_size=0.05, max_start_size=0.10, drag=THRUST_DRAG,
-             render_mode=hpar.RENDER_STRETCHED, length_scale=26.0, material_name=BEAM,
-             size_over_life=float_curve((0.0, 1.0), (1.0, 0.4)),
-             color_over_lifetime=color_curve(
-                 (0.00, rgba(WIND_HOT, 0.0)), (0.16, rgba(WIND_HOT, 0.0)), (0.24, rgba(WIND_HOT, 0.95)),
-                 (0.55, rgba(WIND, 0.65)), (1.00, rgba(WIND, 0.0))))
-
-
-def thrust_tunnel():
-    vx = park(7.5, 6.0)
-    vy = park(THRUST_HEIGHT, 6.0)
-    return e(name="Thrust Wind", spawn_rate=420.0, duration=0.12, max_particles=240,
-             shape=hpar.SHAPE_SPHERE, shape_extents=(0.35, 0.0, 0.0),
-             min_velocity=(vx * 0.35, vy * 0.6, -0.9), max_velocity=(vx * 1.0, vy * 1.3, 0.9),
-             min_lifetime=0.35, max_lifetime=0.55,
-             min_start_size=0.18, max_start_size=0.42, drag=6.0,
-             material_name=GLOW,
-             size_over_life=float_curve((0.0, 0.6), (0.4, 1.0), (1.0, 1.5)),
-             color_over_lifetime=fade(WIND, 0.30, WIND_HOT, peak=0.12, hold=0.5, hidden=0.08))
-
-
-def impale_shards():
-    """Shards that fly on past the end of the line: revealed only beyond ~6 yards."""
-    drag = 5.0
-    vx = park(11.0, drag)
-    vy = park(THRUST_HEIGHT, drag)
-    return e(name="Pierce Shards", start_delay=0.02, bursts=[Burst(0.0, 16)],
-             min_velocity=(vx * 0.85, vy * 0.6, -3.0), max_velocity=(vx * 1.1, vy * 1.8, 3.0),
-             min_lifetime=0.42, max_lifetime=0.52, drag=drag,
-             min_start_size=0.06, max_start_size=0.11,
-             render_mode=hpar.RENDER_STRETCHED, length_scale=7.0, material_name=BEAM,
-             size_over_life=float_curve((0.0, 1.0), (1.0, 0.3)),
-             color_over_lifetime=color_curve(
-                 (0.00, rgba(STEEL, 0.0)), (0.30, rgba(STEEL, 0.0)), (0.38, rgba(WIND_HOT, 1.0)),
-                 (0.65, rgba(STEEL, 0.8)), (1.00, rgba(WIND, 0.0))))
-
-
-def thrust_lance():
-    """A few wide soft streaks under the thin lines: the body of the thrust at range."""
-    vx = park(8.0, THRUST_DRAG)
-    vy = park(THRUST_HEIGHT, THRUST_DRAG)
-    return e(name="Thrust Lance", bursts=[Burst(0.0, 5)],
-             min_velocity=(vx * 0.92, vy * 0.95, -0.3), max_velocity=(vx * 1.02, vy * 1.05, 0.3),
-             min_lifetime=0.40, max_lifetime=0.46,
-             min_start_size=0.32, max_start_size=0.48, drag=THRUST_DRAG,
-             render_mode=hpar.RENDER_STRETCHED, length_scale=9.0, material_name=BEAM,
-             size_over_life=float_curve((0.0, 1.0), (1.0, 0.6)),
-             color_over_lifetime=color_curve(
-                 (0.00, rgba(WIND_HOT, 0.0)), (0.16, rgba(WIND_HOT, 0.0)), (0.26, rgba(WIND_HOT, 0.42)),
-                 (0.60, rgba(WIND, 0.28)), (1.00, rgba(WIND, 0.0))))
-
-
 def impale_thrust():
+    """The spear shoots forward: a sheaf of hairlines of steel, there and gone, wind torn along beside it, dust
+    dragged along the line, and at its end the point flashes."""
+    def shot(name, count, width, speed, colour, end_colour, lifetime, side, trail, **overrides):
+        params = dict(simulation_space=hpar.SIM_LOCAL, shape_extents=(0.14, 0.0, 0.0), offset=(0.6, 1.15, 0.0),
+                      min_velocity=(speed * 0.6, -side, -side), max_velocity=(speed, side, side),
+                      gravity=fx.STILL, drag=3.0, noise_amplitude=0.0, trail_segments=16)
+        params.update(overrides)
+        return fx.once(fx.embers(name, width, colour, 1.0, lifetime, 0.0, trail=trail, end_colour=end_colour,
+                                 **params), count)
+
     return ParticleSystem(emitters=[
-        thrust_lines(),
-        thrust_lance(),
-        thrust_tunnel(),
-        parked_flash("Pierce Flash", 8.0, THRUST_HEIGHT, 1.9, WIND, 0.62, 0.42, delay=0.02),
-        parked_flash("Pierce Ring", 8.0, THRUST_HEIGHT, 2.8, WIND, 0.50, 0.46, delay=0.03,
-                     material=RING, grow=1.7),
-        parked_flash("Pierce Star", 8.0, THRUST_HEIGHT, 1.3, STEEL, 0.95, 0.36, delay=0.02,
-                     material=STAR, grow=0.6, spin=6.0),
-        impale_shards(),
+        wc.pressed_dust("Thrust Dust", 20, 2.8, 1.0, alpha=0.13, lifetime=0.9, delay=0.11, shape=hpar.SHAPE_BOX,
+                        shape_extents=(6.5, 0.2, 0.5), offset=(4.2, 0.35, 0.0), min_velocity=(1.0, 0.1, -0.7),
+                        max_velocity=(5.0, 0.5, 0.7), min_start_speed=0.0, max_start_speed=0.0),
+        shot("Thrust Shaft", 2, 0.13, 68.0, wc.STEEL, wc.STEEL_SHADE, 0.18, 0.1, 0.10,
+             min_velocity=(62.0, -0.1, -0.1)),
+        shot("Thrust Lines", 22, 0.04, 66.0, wc.STEEL, wc.WIND, 0.24, 2.2, 0.09),
+        shot("Thrust Wind", 16, 0.045, 34.0, wc.WIND, wc.WIND_DEEP, 0.5, 2.5, 0.16, noise_amplitude=40.0,
+             noise_frequency=1.6),
+        fx.glare("Thrust Point", 1.5, wc.STEEL, 1.0, 0.14, delay=0.10, offset=POINT),
+        fx.flash("Thrust Light", 2.6, wc.WIND_DEEP, 0.5, 0.18, delay=0.09, offset=POINT),
+        wc.struck_sparks("Thrust Sparks", 22, 7.0, colour=wc.STEEL, end_colour=wc.WIND_DEEP, delay=0.10,
+                         offset=POINT, simulation_space=hpar.SIM_LOCAL, min_velocity=(2.0, -1.0, -1.0),
+                         max_velocity=(11.0, 2.0, 1.0)),
     ])
 
 
 def impale_impact():
+    """The point goes in and out again: a narrow, hard glare, one thin cut, steel sparks, blood that is pulled along,
+    and the wind of the thrust closes behind it."""
     return ParticleSystem(emitters=[
-        sparks("Impale Sparks", 16, 6.5, size=0.09, lifetime=0.38),
-        e(name="Impale Flash", bursts=[Burst(0.0, 1)], min_lifetime=0.18, max_lifetime=0.18,
-          min_start_size=1.2, max_start_size=1.2,
-          size_over_life=float_curve((0.0, 0.6), (0.3, 1.0), (1.0, 1.3)),
-          color_over_lifetime=color_curve((0.0, rgba(WIND_HOT, 0.7)), (0.4, rgba(WIND, 0.4)),
-                                          (1.0, rgba(WIND, 0.0)))),
-        e(name="Impale Ring", bursts=[Burst(0.0, 1)], min_lifetime=0.30, max_lifetime=0.30,
-          min_start_size=0.4, max_start_size=0.4, material_name=RING,
-          size_over_life=float_curve((0.0, 1.0), (0.35, 3.0), (1.0, 4.2)),
-          color_over_lifetime=color_curve((0.0, rgba(WIND_HOT, 0.0)), (0.1, rgba(WIND_HOT, 0.6)),
-                                          (0.6, rgba(WIND, 0.4)), (1.0, rgba(WIND, 0.0)))),
-        e(name="Impale Glint", bursts=[Burst(0.0, 1)], min_lifetime=0.28, max_lifetime=0.28,
-          min_start_size=0.9, max_start_size=0.9, material_name=STAR,
-          min_angular_velocity=6.0, max_angular_velocity=6.0,
-          size_over_life=float_curve((0.0, 0.2), (0.2, 1.0), (1.0, 0.3)),
-          color_over_lifetime=color_curve((0.0, rgba(WIND_HOT, 0.0)), (0.12, rgba(WIND_HOT, 0.95)),
-                                          (1.0, rgba(STEEL, 0.0)))),
+        fx.flash("Pierce Light", 1.9, wc.WIND_DEEP, 0.7, 0.2, offset=FRONT),
+        fx.slash("Pierce Cut", 1.25, wc.STEEL, 1.0, 0.18, offset=FRONT),
+        fx.glare("Pierce Glare", 1.15, wc.STEEL, 1.0, 0.11, offset=FRONT),
+        wc.struck_sparks("Pierce Sparks", 20, 9.0, colour=wc.STEEL, end_colour=wc.WIND_DEEP, offset=FRONT),
+        fx.once(fx.threads("Pierce Wind", 0.024, 1.0, wc.WIND, 0.9, 0.45, 0.0, 0.0, 14.0, trail=0.16,
+                           end_colour=wc.WIND_DEEP, orbit_axis=hpar.ORBIT_PER_PARTICLE, shape=hpar.SHAPE_SPHERE,
+                           shape_extents=(0.42, 0.0, 0.0), radial_acceleration=5.0, noise_amplitude=0.0, **wc.EVEN),
+                9),
+        fx.blood("Pierce Blood", 14, 5.0, width=0.055, lifetime=0.5, colour=wc.WOUND, noise_amplitude=5.0, drag=2.0,
+                 offset=FRONT),
     ])
-
-
-# ===========================================================================================
-# Spear Storm -- the capstone: accelerating revolutions, a wind vortex, a heavy final hit
-# ===========================================================================================
-
-FINAL = 0.95    # the final hit, a beat after the third revolution starts
-
-
-def vortex(name, material, rate, alpha, size, colour, lifetime, grow):
-    return e(name=name, spawn_rate=rate, duration=0.95,
-             shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 2.6),
-             min_velocity=(0.0, 2.4, 0.0), max_velocity=(0.0, 5.2, 0.0),
-             min_start_speed=0.3, max_start_speed=1.2,
-             min_lifetime=lifetime * 0.7, max_lifetime=lifetime,
-             min_start_size=size * 0.6, max_start_size=size,
-             min_angular_velocity=-1.5, max_angular_velocity=1.5,
-             orbital_speed=SPIN * 4.8, radial_acceleration=1.4, drag=0.4,
-             material_name=material,
-             size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, grow)),
-             color_over_lifetime=fade(colour, alpha, WIND_HOT, peak=0.15, hold=0.5))
-
-
-def wind_columns():
-    """Motes parked on the 6-yard ring, then lifted by a reversed gravity while they orbit: a
-    ring of rising wind columns at the edge of the storm."""
-    em = gust_ring("Storm Wind Columns", 70, 5.4, 1.1, 0.30, 0.45, delay=0.15, rise=(0.0, 0.6),
-                   orbit=2.6, drag=3.4, gravity=9.0, colour=WIND, grow=1.6)
-    em.min_angular_velocity, em.max_angular_velocity = -1.0, 1.0
-    return em
 
 
 def spear_storm():
+    """The spear turns three times, faster and wider every time, and the wind rises with it until it stands around the
+    warrior as a whirl of threads and leaves. Then the last blow: one arc through everything, a front, sparks, dust."""
+    last = 0.95
+    turns = fx.sweep("Storm Arcs", 5.6, wc.STEEL, 0.95, 0.46, turns=1.25, height=1.0)
+    turns.bursts = [Burst(0.0, 1), Burst(0.24, 1), Burst(0.46, 1), Burst(0.62, 1)]
+    turns.duration, turns.max_particles = 0.7, 6
+    turns.min_start_size, turns.max_start_size = 4.4 * 2.5, 6.3 * 2.5
+    turns.max_start_rotation = 6.28
+    dust = wc.pressed_dust("Storm Dust", 16, 3.8, 5.5, alpha=0.15, lifetime=1.2, spread=0.95, radius=1.4, rise=1.6,
+                           orbital_speed=-1.2, simulation_space=hpar.SIM_LOCAL)
+    dust.bursts = [Burst(last, 18)]
+    dust.duration, dust.max_particles, dust.spawn_rate = 1.0, 40, 16.0
     return ParticleSystem(emitters=[
-        sweep_arc("Storm Arc 1", 4.4, 0.60, spin_seconds=0.48, lifetime=0.55, alpha=0.48),
-        sweep_arc("Storm Arc 2", 5.4, 1.00, spin_seconds=0.40, lifetime=0.55, alpha=0.52,
-                  delay=0.24, colour=WIND_DEEP),
-        sweep_arc("Storm Arc 3", 6.4, 1.40, spin_seconds=0.33, lifetime=0.55, alpha=0.58,
-                  delay=0.46),
-        sweep_arc("Storm Arc Echoes", 5.8, 1.0, spin_seconds=0.36, lifetime=0.75, alpha=0.24,
-                  delay=0.30, count=3, colour=STEEL),
-        sweep_arc("Storm Final Arc", 6.8, 0.90, spin_seconds=0.26, lifetime=0.38, alpha=0.66,
-                  delay=FINAL - 0.06, grow=1.15),
-        vortex("Storm Vortex Haze", SMOKE, 80.0, 0.22, 1.3, WIND_DEEP, 1.0, 1.8),
-        vortex("Storm Vortex Streaks", GLOW, 170.0, 0.48, 0.40, WIND, 0.9, 1.2),
-        wind_columns(),
-        leaves("Storm Leaves", 22, 5.5, 1.5, delay=0.15, orbit=3.2, alpha=0.6),
-        # --- the final hit
-        ring_out("Storm Final Ring", 1.0, 15.0, WIND, 0.50, 0.55, delay=FINAL),
-        ring_out("Storm Final Ring Inner", 0.6, 8.0, WIND_HOT, 0.40, 0.35, delay=FINAL),
-        parked_flash("Storm Final Flash", 0.0, 1.0, 4.2, WIND, 0.55, 0.30, delay=FINAL - 0.20),
-        sparks("Storm Final Sparks", 44, 9.0, size=0.11, lifetime=0.6, delay=FINAL, up=5.0,
-               gravity=-9.0),
-        gust_ring("Storm Final Dust", 30, 4.5, 0.9, 0.30, 1.4, delay=FINAL, rise=(0.1, 0.6),
-                  orbit=0.8, material=SMOKE, colour=DUST, hot=(0.80, 0.84, 0.70), drag=3.2,
-                  grow=1.8),
+        dust,
+        turns,
+        fx.sweep("Storm Last Arc", 6.8, wc.STEEL, 0.85, 0.42, turns=1.3, height=0.9, delay=last - 0.05, count=2),
+        gusts("Storm Whirl", 54, 0.055, 2.9, 7.5, 1.0, spread=0.95, height=1.2, trail=0.34, max_velocity=(0.0, 3.4, 0.0),
+              shape_extents=(2.9, 1.2, 4.0), radial_acceleration=1.0),
+        leaves("Storm Leaves", 18, 3.2, 3.6, 1.5, delay=0.15, spread=0.7),
+        fx.ground_front("Storm Front", 2.0, 17.5, wc.WIND, 0.85, 0.5, delay=last),
+        wc.struck_sparks("Storm Sparks", 36, 17.0, width=0.05, lifetime=0.65, trail=0.07, colour=wc.STEEL,
+                         end_colour=wc.WIND_DEEP, delay=last, shape=hpar.SHAPE_CYLINDER, shape_extents=(0.8, 1.2, 0.6),
+                         min_velocity=(0.0, 0.5, 0.0), max_velocity=(0.0, 5.0, 0.0)),
     ])
 
 
-# ===========================================================================================
-# Momentum -- a quick whoosh on every proc, a light green wind while the buff lasts
-# ===========================================================================================
-
 def momentum_proc():
+    """The swing carries on: two quick arcs around the body, one above the other, and threads of wind that whip up
+    after them."""
     return ParticleSystem(emitters=[
-        sweep_arc("Proc Arc", 1.05, 0.95, spin_seconds=0.22, lifetime=0.36, alpha=0.80),
-        sweep_arc("Proc Arc High", 0.85, 1.40, spin_seconds=0.20, lifetime=0.34, alpha=0.62,
-                  delay=0.04, colour=WIND_DEEP),
-        e(name="Proc Spiral", bursts=[Burst(0.0, 26)],
-          shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.85),
-          min_velocity=(0.0, 1.4, 0.0), max_velocity=(0.0, 3.4, 0.0),
-          min_lifetime=0.35, max_lifetime=0.55,
-          min_start_size=0.12, max_start_size=0.26,
-          orbital_speed=SPIN * 7.0, drag=1.2,
-          size_over_life=float_curve((0.0, 0.6), (0.3, 1.0), (1.0, 0.7)),
-          color_over_lifetime=fade(WIND, 0.45, WIND_HOT, peak=0.12, hold=0.5)),
-        ring_out("Proc Ground Ring", 0.5, 2.6, WIND, 0.30, 0.32),
+        fx.sweep("Proc Arc", 1.1, wc.WIND, 0.9, 0.34, turns=1.4, height=0.8),
+        fx.sweep("Proc High Arc", 0.85, wc.STEEL, 0.75, 0.32, turns=1.4, height=1.35, delay=0.06),
+        gusts("Proc Gusts", 12, 0.03, 0.7, 13.0, 0.5, height=0.7, trail=0.2, min_velocity=(0.0, 1.2, 0.0),
+              max_velocity=(0.0, 3.4, 0.0), radial_acceleration=0.0),
+        fx.ground_front("Proc Front", 0.9, 3.4, wc.WIND_DEEP, 0.6, 0.34),
     ])
 
 
 def momentum_aura():
-    motes = looping(e(name="Momentum Motes", shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.95),
-                      min_velocity=(0.0, 0.45, 0.0), max_velocity=(0.0, 1.0, 0.0),
-                      min_start_speed=0.0, max_start_speed=0.15,
-                      min_start_size=0.13, max_start_size=0.26,
-                      orbital_speed=SPIN * 2.6,
-                      size_over_life=float_curve((0.0, 0.5), (0.3, 1.0), (1.0, 0.6)),
-                      color_over_lifetime=fade(WIND, 0.40, WIND_HOT, peak=0.2, hold=0.6)),
-                    rate=16.0, lifetime=1.4)
-    wisps = looping(e(name="Momentum Wisps", shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.8),
-                      min_velocity=(0.0, 0.3, 0.0), max_velocity=(0.0, 0.8, 0.0),
-                      min_start_size=0.35, max_start_size=0.6,
-                      min_angular_velocity=-0.8, max_angular_velocity=0.8,
-                      orbital_speed=SPIN * 2.2, material_name="Particles/Particle_Wisp.hmi",
-                      size_over_life=float_curve((0.0, 0.6), (0.4, 1.0), (1.0, 1.2)),
-                      color_over_lifetime=fade(WIND_DEEP, 0.28, WIND, peak=0.25, hold=0.6)),
-                    rate=4.5, lifetime=1.3)
-    return ParticleSystem(emitters=[motes, wisps])
+    """While Momentum lasts a light wind keeps circling the legs: a few long threads, a breath of haze, motes of
+    light. Calm, because it is on for minutes."""
+    system = ParticleSystem(emitters=[
+        fx.threads("Momentum Wind", 0.022, 4.2, wc.WIND, 0.75, lifetime=1.7, radius=0.62, height=0.9,
+                   orbital_speed=-3.4, trail=0.55, end_colour=wc.WIND_DEEP, trail_segments=28,
+                   min_velocity=(0.0, 0.05, 0.0), max_velocity=(0.0, 0.45, 0.0), noise_amplitude=0.5),
+        fx.mist("Momentum Haze", 0.8, 2.2, wc.WIND_DEEP, 0.09, lifetime=1.8, shape_extents=(0.45, 0.3, 0.3),
+                orbital_speed=-1.6, min_velocity=(0.0, 0.05, 0.0), max_velocity=(0.0, 0.25, 0.0)),
+        fx.sparks("Momentum Motes", 0.016, wc.WIND, 0.8, rate=7.0, lifetime=1.6, radius=0.6, height=1.0,
+                  orbital_speed=-2.2, min_velocity=(0.0, 0.1, 0.0), max_velocity=(0.0, 0.6, 0.0)),
+    ])
+    for emitter in system.emitters:
+        emitter.warmup_time = 1.6
+    return system
 
 
-EFFECTS = {
-    "SpearWhirl.hpar": spear_whirl,
-    "ImpaleThrust.hpar": impale_thrust,
-    "ImpaleImpact.hpar": impale_impact,
-    "SpearStorm.hpar": spear_storm,
-    "MomentumProc.hpar": momentum_proc,
-    "MomentumAura.hpar": momentum_aura,
-}
+EFFECTS = [
+    (spear_whirl, "SpearWhirl.hpar"),
+    (impale_thrust, "ImpaleThrust.hpar"),
+    (impale_impact, "ImpaleImpact.hpar"),
+    (spear_storm, "SpearStorm.hpar"),
+    (momentum_proc, "MomentumProc.hpar"),
+    (momentum_aura, "MomentumAura.hpar"),
+]
 
 
 def main():
-    for filename, build in EFFECTS.items():
+    for build, filename in EFFECTS:
         wc.write(build(), filename)
 
 

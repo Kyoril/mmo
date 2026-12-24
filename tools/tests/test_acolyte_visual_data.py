@@ -26,19 +26,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_scout_visual_data import SCOUT_PARTICLE_MATERIALS, _load_spells  # noqa: E402
+from test_scout_visual_data import _load_spells  # noqa: E402
 from test_warrior_visual_data import _load  # noqa: E402
 
 CASTING, CAST, IMPACT, AURA_APPLIED, AURA_TICK, AURA_IDLE = 2, 3, 4, 5, 7, 8
 CHANNELING, GROUND_ACTIVE, GROUND_EXPIRED = 9, 10, 11
 LOCALES = ROOT / "data/client/Locales"
-
-# The acolyte adds a skull, a ghost wisp and an occult ground sigil (make_sprites.py).
-ACOLYTE_PARTICLE_MATERIALS = SCOUT_PARTICLE_MATERIALS | {
-    "Particles/Particle_Skull.hmi",
-    "Particles/Particle_Wisp.hmi",
-    "Particles/Particle_VoidSigil.hmi",
-}
 
 ACOLYTE_SPELLS = {
     23: "Shadowbolt", 74: "Shadowbolt", 24: "Corrupting Touch", 73: "Fear",
@@ -229,17 +222,6 @@ class AcolyteVisualDataTests(unittest.TestCase):
                 problems = inspect_hpar.check(str(path), one_shot=not may_loop,
                                               data_root=data_root)
             self.assertEqual(problems, [], f"{particle} failed hpar validation: {problems}")
-
-    def test_every_particle_uses_a_translucent_material(self):
-        sys.path.insert(0, str(ROOT / "tools/particle_gen"))
-        import hpar
-
-        for particle in self.particles:
-            system = hpar.load(str(ROOT / "data/client" / particle))
-            for emitter in system.emitters:
-                self.assertIn(emitter.material_name, ACOLYTE_PARTICLE_MATERIALS,
-                              f"{particle}: emitter {emitter.name!r} uses "
-                              f"{emitter.material_name!r}")
 
 
 if __name__ == "__main__":

@@ -184,9 +184,12 @@ namespace mmo
 		close();
 	}
 
-	bool RealmConnector::AcceptPlayers(const uint16 port, const asio::ip::address& bindAddress, const String& publicAddress, const uint16 publicPort)
+	bool RealmConnector::AcceptPlayers(const uint16 port, const asio::ip::address& bindAddress, const String& publicAddress, const uint16 publicPort,
+		const std::chrono::milliseconds sendInterval)
 	{
-		m_playerServer = std::make_unique<PlayerServer>(m_ioService, *this);
+		PlayerServerLimits limits;
+		limits.sendInterval = sendInterval;
+		m_playerServer = std::make_unique<PlayerServer>(m_ioService, *this, limits);
 		if (!m_playerServer->Start(port, bindAddress))
 		{
 			return false;
@@ -310,7 +313,7 @@ namespace mmo
 	{
 		if (m_directCharacters.contains(characterGuid))
 		{
-			m_playerServer->Send(characterGuid, packetContent, flush);
+			m_playerServer->Send(characterGuid, packetContent);
 			return;
 		}
 

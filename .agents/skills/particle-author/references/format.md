@@ -89,7 +89,9 @@ integrate → orbital → rotation.
 |---|---|
 | `gravity` | constant acceleration. **Set to `(0,0,0)` for anything rising** — the default is real gravity and will pull your column back down. |
 | `drag` | `velocity *= (1 - drag*dt)`, clamped at 0. ~1.5 kills a spark burst in about a second. |
-| `orbital_speed` | rad/s swirl around the emitter's Y axis, applied to *position* after integration. 0.6-1.5 gives a pleasant twist; above ~3 it reads as a blender. |
+| `orbital_speed` | rad/s swirl around `orbit_axis`, applied to *position* after integration. 0.6-1.5 gives a pleasant twist; above ~3 it reads as a blender. |
+| `orbit_axis` | `ORBIT_UP` around Y (a body), `ORBIT_FORWARD` around Z (the flight path of a projectile), `ORBIT_PER_PARTICLE` every particle around its own axis (threads that wrap a ball from all sides) |
+| `offset` | where the emitter sits relative to its node; orbit centre and attractor move along |
 | `radial_acceleration` | outward (+) / inward (-) from the emitter centre |
 | `attractor_position` / `attractor_strength` | pull toward a point (emitter-local in Local space, emitter-relative in World space) |
 | `noise_amplitude` / `noise_frequency` | curl-noise turbulence. Amplitude is an acceleration; 1-4 for drifting smoke, higher for chaos. |
@@ -123,6 +125,8 @@ spawn. Only meaningful on a material whose texture actually is a sheet.
 | `RENDER_STRETCHED` | as above, but the length half-extent is multiplied by `max(1, length_scale)` — **this is how you draw beams, streaks and sparks** |
 | `RENDER_HORIZONTAL` | lies flat on the XZ plane; `rotation` spins it in-plane. Ground discs, shockwaves. |
 | `RENDER_MESH` | renders `mesh_name` once per particle via GPU instancing, tinted by the colour curve |
+| `RENDER_TRAIL` | a ribbon through the particle's last `trail_duration` seconds in up to `trail_segments` pieces, tapering to its end; the size is its width. Threads, embers, wisps |
+| `RENDER_TUMBLING` | a flat splinter, `length_scale` times as long as wide, spinning freely; `glint` 1 lights it up only while it faces the camera. Ice, glass |
 
 `length_scale` only does anything in `RENDER_STRETCHED`, and values below 1 are clamped to
 1. A stretched particle of size `s` with `length_scale = L` draws `s` wide by `s*L` long, so
@@ -130,12 +134,21 @@ a `0.3` particle at `L = 8.5` is a 2.5-unit streak.
 
 `material_name` is an asset path. `mesh_name` is only read in `RENDER_MESH`.
 
+`trail_in_world` is for ribbons behind a projectile: the particle rides along (`SIM_LOCAL`) while its
+ribbon marks the way through the world. A world-space particle would fly on behind the target instead.
+Give such threads a lifetime of about 0.3 s: the projectile stops where it hits, and threads that go on
+circling there draw a ring into the impact.
+
+The trail and tumbling fields, `orbit_axis` and `offset` are only written when an emitter uses one of
+them, so every other file keeps its bytes.
+
 ## Blending: there is no additive mode
 
 The engine has exactly two blend states (`graphics_device_d3d11.cpp`): **opaque**
 (`ONE`/`ZERO`) and **standard alpha** (`SRC_ALPHA`/`INV_SRC_ALPHA`). `BlendMode` has no
-additive entry, and there is no bloom or HDR pass. Everything a particle does visually has
-to come out of alpha blending and the sprite's own alpha channel.
+additive entry. Translucent particles are drawn before the tone mapping, though, so a material that emits
+more than 1 blooms. That is what `Particles/FX/FX_Glow.hmat` does: particle colour x `Intensity` as light,
+and little `Occlusion` of what is behind it. For every other particle material the following holds.
 
 Consequences you must design around:
 
@@ -156,11 +169,18 @@ without any shader recompilation.
 
 | Path | Type | Sprite | Notes |
 |---|---|---|---|
-| `Particles/Particle_Beam.hmi` | Translucent, depth-write off | `T_Particle_Beam.htex` | vertical soft streak — use for `RENDER_STRETCHED` |
-| `Particles/Particle_Glow.hmi` | Translucent, depth-write off | `T_Particle_Glow.htex` | soft radial blob — the workhorse |
-| `Particles/Particle_Ring.hmi` | Translucent, depth-write off | `T_Particle_Ring.htex` | soft annulus — expanding shockwaves |
-| `Particles/Particle_Star.hmi` | Translucent, depth-write off | `star.htex` | four-point star |
-| `Particles/Particle_Alpha_Tex.hmat` | Translucent, **depth-write on** | `star.htex` | the parent of all four instances |
+| `Particles/FX/FX_Thread.hmi`, `FX_Veil.hmi` | glow | `T_FX_*.htex` | ribbons for `RENDER_TRAIL`: hair-thin line, wide faint band |
+| `Particles/FX/FX_Splinter.hmi`, `FX_Spark.hmi`, `FX_Spike.hmi` | glow | `T_FX_*.htex` | splinters (`RENDER_TUMBLING`), sparks, ice spikes on the ground |
+| `Particles/FX/FX_Flame.hmi`, `FX_Mist.hmi`, `FX_Smoke.hmi` | glow | `T_FX_*.htex` (sheets) | flames that burn away from the edge, fibrous mist, dark smoke |
+| `Particles/FX/FX_Halo.hmi`, `FX_Glare.hmi`, `FX_Shaft.hmi` | glow | `T_FX_*.htex` | wide soft light, uneven rays of a hit, light from above |
+| `Particles/FX/FX_Slash.hmi`, `FX_Sweep.hmi` | glow | `T_FX_*.htex` | blade cut, arc of a weapon |
+| `Particles/FX/FX_Ring.hmi`, `FX_Sigil.hmi`, `FX_HolyCircle.hmi`, `FX_VoidCircle.hmi`, `FX_Mark.hmi`, `FX_Script.hmi` | glow | `T_FX_*.htex` | thin front and circles of hairlines on the ground |
+| `Particles/FX/FX_Feather.hmi`, `FX_Skull.hmi`, `FX_Bubble.hmi`, `FX_Drop.hmi` | glow | `T_FX_*.htex` | motifs |
+| `Particles/FX/FX_Blood*.hmi`, `FX_Dust.hmi`, `FX_Chip.hmi`, `FX_Leaf.hmi`, `FX_Ink.hmi` | lit by the scene | `T_FX_*.htex` | matter |
+| `Particles/FX/FX_Blade.hmi` | glow | `T_FX_Blade.htex` | ribbon trails of spell kits, **not** for particles: the texture runs along U |
+| `Particles/Particle_Campfire.hmi`, `Particle_FireLick.hmi`, `Particle_SmokeStream.hmi` | Translucent, depth-write off | sheets | the simulated fire of campfires and braziers, and its smoke |
+| `Particles/Particle_*.hmi` (others) | Translucent, depth-write off | `T_Particle_*.htex` | coarse sprites without light of their own; do not use them for effects |
+| `Particles/Particle_Alpha_Tex.hmat` | Translucent, **depth-write on** | `star.htex` | their parent |
 | `Particles/IceSmoke.hmat` | Translucent | `simpleSmoke3.htex` | smoke puff |
 | `Particles/Additive.hmat` | **Unlit — BROKEN** | none | see below |
 | `Particles/Alpha.hmat` | Unlit — same defect | none | |
@@ -169,8 +189,7 @@ without any shader recompilation.
 `Translucent = false`, so `MaterialCompiler` types it `Unlit`, so `Material::Apply` selects
 `BlendMode::Opaque` — and it has depth-write on and no texture. Particles using it render as
 hard, opaque, mutually-occluding rectangles. `material_compiler.cpp` even carries a comment
-warning about exactly this mapping. `ResetTalents.hpar`, `FrostImpact.hpar` and
-`FireBlast_Impact.hpar` all still reference it and all still look like blocks.
+warning about exactly this mapping.
 
 Fixing it means setting `Translucent = true` and `Depth Write = false` on its Material node
 and giving it a texture — an HMAT graph edit that must be re-saved in `mmo_edit` to
@@ -183,8 +202,9 @@ Making new material instances (no editor needed):
 python .claude/skills/mmo-material-editor/scripts/material_tool.py apply-json x.json     --output data/client/Particles/Particle_Foo.hmi --overwrite
 ```
 
-Making new sprites: `python tools/particle_gen/make_sprites.py` builds the soft glow, beam
-and ring sprites procedurally and imports them as DXT5 `.htex` via `texconv`.
+Making new sprites: draw the shape in `tools/particle_gen/fx_shapes.py`, import it with
+`python tools/particle_gen/make_fx_sprites.py T_FX_Name` and give it an instance in `make_fx_material.py`
+(`--instances`). All shape is in the alpha channel.
 
 Legacy textures in `data/client/Particles/`: `star.htex` (DXT5, usable),
 `fireshockwave.htex` (DXT5, fiery ring), `simpleSmoke3.htex` (DXT5, smoke),

@@ -1,31 +1,23 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Shared palette and emitter building blocks for the warrior ability effects.
+Palette and helpers of the warrior effects, on top of the blocks in ``fx_common``.
 
-Art direction is **stylized high fantasy**, matching the ability audio: physical weapon
-impacts fused with arcane energy, in the register of a AAA fantasy MMO.
+Art direction: steel and weight. A warrior does not cast. Hits are cuts of light with hard, short glare, hot sparks
+that fly in arcs, chips knocked off the armour, strings of blood and dust pressed out of the ground. Shouts are
+pressure and heat. The weight of a hit is in its timing: one frame of light, then debris that is thrown fast and
+slowed down.
 
-Two engine constraints shape every number in here, and the second one is why this file
-looks the way it does:
+One temperature per meaning:
 
-* ``Particles/Additive.hmat`` is typed ``Unlit``, which makes the engine render it with
-  opaque blending -- hard occluding rectangles. Only the ``.hmi`` instances below are safe.
-* There is **no additive blending and no bloom**. This is the hard part of a stylized
-  brief: overlapping particles do not accumulate toward white, so the usual way of drawing
-  magic -- a few bright, high-alpha sprites -- composites into flat coloured cardboard.
+* cold steel      weapon hits, the guard
+* spark and ember what steel strikes out of steel, and rage
+* gold            rally, last stand
+* dull violet and crimson   dread
+* pale jade       the wind of the Spear path
 
-Everything here is built around four techniques that *do* survive alpha-only blending:
-
-1. **Density over alpha.** Many particles at peak alpha 0.2-0.45, never few at 0.8+. The
-   apparent brightness comes from overlap count, not from any single particle.
-2. **Saturated hue at low alpha.** A 0.25-alpha saturated violet reads as energy; the same
-   colour at 0.9 reads as plastic.
-3. **Motion carries the magic.** Orbital swirl, expanding rings, stretched beams and
-   spinning star sprites all read as arcane and cost nothing the renderer cannot do. Shape
-   is free; glow is not.
-4. **Hue shift over life.** Hot near-white core -> saturated body, with the exit handled by
-   alpha falling to zero rather than by a third darker colour. That two-colour shift plus
-   the alpha fade sells energy dissipating, which a static bright blob cannot give.
+Effects on a bone turn with it. On ``spine_03``, ``head`` and ``foot_l`` of the humanoid rigs local X points up and
+local -Y forward. Particles thrown from a bone therefore start evenly in all directions (``EVEN``), and what has to be
+seen in front of the body sits at ``FRONT``.
 """
 
 import os
@@ -33,198 +25,125 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+import fx_common as fx
 import hpar
+from fx_common import rgba
 from hpar import Burst, Emitter, ParticleSystem, color_curve, float_curve
 
-# Translucent, depth-write off, soft DXT5 sprites.
-BEAM = "Particles/Particle_Beam.hmi"     # streak, for RENDER_STRETCHED
-GLOW = "Particles/Particle_Glow.hmi"     # soft radial blob
-RING = "Particles/Particle_Ring.hmi"     # hollow ring, for ground shockwaves
-STAR = "Particles/Particle_Star.hmi"     # four-point star
-
-# Palette. Every hue is pushed well past its realistic value: with no additive blending,
-# a saturated colour at low alpha is the only way to read as energy rather than as matter.
-# Each effect pairs a HOT core with a SATURATED body; the exit is the alpha curve falling to
-# zero (technique 4 above), not a third darker colour.
-HOT = (1.00, 0.98, 0.90)          # near-white core, every energy effect starts here
-ARC_STEEL = (0.78, 0.92, 1.00)    # cold enchanted-blade energy
-ARC_GOLD = (1.00, 0.84, 0.38)     # heroic / rally
-ARC_EMBER = (1.00, 0.55, 0.15)    # embers and sparks
-ARC_CRIMSON = (1.00, 0.28, 0.20)  # rage energy
-ARC_BLOOD = (0.82, 0.10, 0.14)    # stylized wound energy, brighter than real blood
-ARC_VIOLET = (0.60, 0.34, 0.95)   # dread / debuff magic
-ARC_AZURE = (0.42, 0.70, 1.00)    # protective barrier
-DUST = (0.62, 0.56, 0.46)         # ground contact only; lifted so it reads under energy
-
-# Anchored to the repo root rather than left cwd-relative: run from anywhere but the repo
-# root and a relative path here silently creates a stray data/client/Particles/Warrior tree
-# instead of writing the real one.
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+ROOT = fx.ROOT
 OUT_DIR = os.path.join(ROOT, "data", "client", "Particles", "Warrior")
 
+STEEL = (0.80, 0.91, 1.00)
+STEEL_SHADE = (0.60, 0.72, 0.89)
+SPARK_HOT = (1.00, 0.84, 0.52)
+EMBER = (1.00, 0.46, 0.14)
+EMBER_DEEP = (0.84, 0.17, 0.07)
+GOLD = (1.00, 0.85, 0.50)
+GOLD_DEEP = (0.96, 0.68, 0.26)
+GUARD = (0.44, 0.63, 0.90)
+GUARD_PALE = (0.74, 0.87, 1.00)
+DREAD = (0.50, 0.33, 0.64)
+DREAD_EDGE = (0.66, 0.17, 0.25)
+WIND = (0.70, 0.95, 0.83)
+WIND_DEEP = (0.46, 0.74, 0.63)
+# Matter takes the light of the scene, so these are its colours by day.
+IRON = (0.60, 0.62, 0.66)
+EARTH = (0.63, 0.58, 0.52)
+CLOD = (0.45, 0.37, 0.29)
+WOUND = (0.80, 0.05, 0.07)
 
-def rgba(rgb, a):
-    return (rgb[0], rgb[1], rgb[2], a)
-
-
-def spark_burst(name, count, speed, colour, size=0.10, lifetime=0.45,
-                gravity=-9.0, drag=1.6, spread=1.0):
-    """A single burst of stretched sparks thrown radially and killed by gravity and drag.
-
-    ``spread`` biases the velocity box: 1.0 is omnidirectional, smaller values tighten the
-    cone so the spray reads as directional.
-
-    ``min_start_speed``/``max_start_speed`` (set here from ``speed``) are not just a
-    magnitude on top of the velocity box -- the engine (``particle_emitter.cpp``) computes
-    ``localVel = RandomRange(minVelocity, maxVelocity) + spawnDir * startSpeed``, and
-    ``spawnDir`` is the omnidirectional spawn-offset direction from a sphere shape. That
-    term fights any directional bias a caller applies to ``min_velocity``/``max_velocity``
-    afterwards and makes an intended directional spray render as a symmetric ball. Callers
-    that override the velocity box for directionality must also zero
-    ``min_start_speed``/``max_start_speed`` after construction, or the omnidirectional term
-    wins.
-    """
-    return Emitter(
-        name=name,
-        simulation_space=hpar.SIM_WORLD,     # sparks stay where they were thrown
-        loop=False, duration=0.10,
-        spawn_rate=0.0, max_particles=count + 8,
-        bursts=[Burst(0.0, count)],
-        shape=hpar.SHAPE_SPHERE, shape_extents=(0.14, 0.0, 0.0),
-        min_lifetime=lifetime * 0.55, max_lifetime=lifetime,
-        min_velocity=(-spread, 0.1, -spread), max_velocity=(spread, spread * 1.6, spread),
-        min_start_speed=speed * 0.5, max_start_speed=speed,
-        min_start_size=size * 0.6, max_start_size=size,
-        gravity=(0.0, gravity, 0.0), drag=drag,
-        render_mode=hpar.RENDER_STRETCHED, length_scale=5.0,
-        material_name=BEAM,
-        size_over_life=float_curve((0.0, 1.0), (1.0, 0.2)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(colour, 1.0)),
-            (0.45, rgba(colour, 0.85)),
-            (1.00, rgba(colour, 0.0))),
-    )
-
-
-def ground_ring(name, start_size, end_size, colour, alpha=0.35, lifetime=0.5, delay=0.0):
-    """A flat expanding ring on the ground. This is what anchors an effect to the world.
-
-    Lifted a hair off the floor so it does not z-fight the terrain, and given a random start
-    rotation so repeated pulses do not visibly stamp the same image.
-    """
-    return Emitter(
-        name=name,
-        simulation_space=hpar.SIM_LOCAL,
-        loop=False, duration=0.10, start_delay=delay,
-        spawn_rate=0.0, max_particles=4,
-        bursts=[Burst(0.0, 1)],
-        shape=hpar.SHAPE_POINT,
-        min_lifetime=lifetime * 0.85, max_lifetime=lifetime,
-        min_velocity=(0.0, 0.05, 0.0), max_velocity=(0.0, 0.10, 0.0),
-        min_start_size=start_size, max_start_size=start_size,
-        min_start_rotation=0.0, max_start_rotation=3.14,
-        gravity=(0.0, 0.0, 0.0),
-        render_mode=hpar.RENDER_HORIZONTAL,
-        material_name=RING,
-        size_over_life=float_curve((0.0, 1.0), (1.0, end_size / max(start_size, 1e-6))),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(colour, 0.0)),
-            (0.15, rgba(colour, alpha)),
-            (1.00, rgba(colour, 0.0))),
-    )
-
-
-def dust_cloud(name, count, spread, colour, alpha=0.30, size=0.5, lifetime=0.8, rise=0.4):
-    """Slow, soft, low-alpha billboards -- the body of any dust or pressure effect.
-
-    Alpha stays low by design: with no additive blending, stacking opaque-ish dust reads as
-    a solid wall instead of a cloud.
-    """
-    return Emitter(
-        name=name,
-        simulation_space=hpar.SIM_WORLD,
-        loop=False, duration=0.18,
-        spawn_rate=0.0, max_particles=count + 8,
-        bursts=[Burst(0.0, count)],
-        shape=hpar.SHAPE_SPHERE, shape_extents=(spread * 0.35, 0.0, 0.0),
-        min_lifetime=lifetime * 0.6, max_lifetime=lifetime,
-        min_velocity=(-spread, 0.0, -spread), max_velocity=(spread, rise, spread),
-        min_start_size=size * 0.6, max_start_size=size,
-        min_start_rotation=0.0, max_start_rotation=3.14,
-        min_angular_velocity=-0.8, max_angular_velocity=0.8,
-        gravity=(0.0, -0.4, 0.0), drag=1.2,
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-        size_over_life=float_curve((0.0, 0.5), (0.4, 1.0), (1.0, 1.6)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(colour, 0.0)),
-            (0.20, rgba(colour, alpha)),
-            (1.00, rgba(colour, 0.0))),
-    )
-
-
-def soft_flash(name, size, colour, alpha=0.5, lifetime=0.12):
-    """One brief soft blob at the origin. Gives an impact an onset instead of a fade-in.
-
-    The default alpha sits above the 0.2-0.45 volumetric budget for the same reason a spark
-    does: this is a single short-lived particle, so nothing accumulates against it. The
-    budget exists for layers that overlap each other, not for one blob lasting 0.12s.
-    """
-    return Emitter(
-        name=name,
-        simulation_space=hpar.SIM_WORLD,
-        loop=False, duration=0.05,
-        spawn_rate=0.0, max_particles=2,
-        bursts=[Burst(0.0, 1)],
-        shape=hpar.SHAPE_POINT,
-        min_lifetime=lifetime, max_lifetime=lifetime,
-        min_velocity=(0.0, 0.0, 0.0), max_velocity=(0.0, 0.0, 0.0),
-        min_start_size=size, max_start_size=size,
-        gravity=(0.0, 0.0, 0.0),
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-        size_over_life=float_curve((0.0, 0.6), (0.3, 1.0), (1.0, 1.3)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(colour, alpha)),
-            (1.00, rgba(colour, 0.0))),
-    )
-
-
-def energy_swirl(name, count, radius, colour, hot=HOT, alpha=0.38, size=0.16,
-                 lifetime=0.65, orbital=3.2, rise=1.4):
-    """Orbiting stretched motes -- the main "this is magic" primitive.
-
-    Orbital motion is what sells arcane energy in a renderer that cannot glow: the eye reads
-    the spiral, not the brightness. Colour runs hot core -> saturated body -> dark fade so
-    the swirl looks like energy dissipating rather than confetti falling.
-    """
-    return Emitter(
-        name=name,
-        simulation_space=hpar.SIM_LOCAL,     # swirl follows the actor
-        loop=False, duration=0.30,
-        spawn_rate=0.0, max_particles=count + 10,
-        bursts=[Burst(0.0, count // 2), Burst(0.12, count - count // 2)],
-        shape=hpar.SHAPE_SPHERE, shape_extents=(radius, 0.0, 0.0),
-        min_lifetime=lifetime * 0.6, max_lifetime=lifetime,
-        min_velocity=(-0.25, rise * 0.4, -0.25), max_velocity=(0.25, rise, 0.25),
-        min_start_size=size * 0.55, max_start_size=size,
-        min_start_rotation=0.0, max_start_rotation=3.14,
-        min_angular_velocity=-2.2, max_angular_velocity=2.2,
-        gravity=(0.0, 0.2, 0.0), drag=0.6, orbital_speed=orbital,
-        render_mode=hpar.RENDER_STRETCHED, length_scale=4.0,
-        material_name=BEAM,
-        size_over_life=float_curve((0.0, 0.4), (0.3, 1.0), (1.0, 0.15)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(hot, 0.0)),
-            (0.15, rgba(hot, alpha)),
-            (0.60, rgba(colour, alpha * 0.8)),
-            (1.00, rgba(colour, 0.0))),
-    )
+# In front of the chest, the face or the foot of a humanoid, in the space of its bone.
+FRONT = (0.0, -0.32, 0.0)
+# No direction of its own: the bone would turn it anywhere.
+EVEN = dict(min_velocity=fx.STILL, max_velocity=fx.STILL)
 
 
 def write(system, filename):
-    path = os.path.join(OUT_DIR, filename)
-    os.makedirs(OUT_DIR, exist_ok=True)
-    hpar.save(system, path)
-    print("wrote %s (%d emitters, %d bytes)"
-          % (path, len(system.emitters), os.path.getsize(path)))
+    """Writes an effect to ``data/client/Particles/Warrior/<filename>``."""
+    fx.write(system, "Warrior", filename)
+
+
+def struck_sparks(name, count, speed, width=0.026, lifetime=0.42, colour=SPARK_HOT, end_colour=EMBER, delay=0.0,
+                  **overrides):
+    """Sparks struck out of metal: they fly evenly in all directions, bend, cool down and fall."""
+    params = dict(trail=0.06)
+    params.update(overrides)
+    return fx.once(fx.embers(name, width, colour, 1.0, lifetime, speed, end_colour=end_colour, **params), count, delay)
+
+
+def hot_shards(name, count, size, speed, lifetime=0.7, delay=0.0, **overrides):
+    """Glowing pieces of metal that break off, tumble and die out as they fall."""
+    params = dict(simulation_space=hpar.SIM_WORLD, shape=hpar.SHAPE_SPHERE, shape_extents=(0.1, 0.0, 0.0),
+                  min_start_speed=speed * 0.2, max_start_speed=speed, drag=1.8, gravity=(0.0, -7.0, 0.0),
+                  noise_amplitude=0.0,
+                  color_over_lifetime=color_curve((0.0, rgba(SPARK_HOT, 1.0)), (0.3, rgba(EMBER, 1.0)),
+                                                  (0.7, rgba(EMBER_DEEP, 0.8)), (1.0, rgba(EMBER_DEEP, 0.0))), **EVEN)
+    params.update(overrides)
+    return fx.once(fx.splinters(name, size, EMBER, 1.0, lifetime, 0.0, 0.0, glint=0.45, spin=16.0, **params), count,
+                   delay)
+
+
+def knocked_chips(name, count, size, speed, colour=IRON, lifetime=0.6, delay=0.0, **overrides):
+    """Chips of metal or earth that are knocked off evenly in all directions and fall."""
+    params = dict(EVEN)
+    params.update(overrides)
+    return fx.chips(name, size, count, colour, speed, lifetime, delay, **params)
+
+
+def pressed_dust(name, count, size, reach, alpha=0.3, lifetime=1.0, delay=0.0, spread=0.0, colour=EARTH, radius=0.3,
+                 rise=0.35, **overrides):
+    """Dust pressed out of the ground: thrown flat, brought to a halt after ``reach`` units, then it hangs and thins."""
+    drag = overrides.get("drag", 3.4)
+    params = dict(simulation_space=hpar.SIM_WORLD, shape_extents=(radius, 0.25, radius * 0.8),
+                  min_velocity=(0.0, rise * 0.2, 0.0), max_velocity=(0.0, rise, 0.0),
+                  min_start_speed=reach * drag * 0.45, max_start_speed=reach * drag, drag=drag, noise_amplitude=0.6,
+                  size_over_life=float_curve((0.0, 0.45), (0.3, 0.95), (1.0, 1.5)),
+                  color_over_lifetime=color_curve((0.0, rgba(colour, 0.0)), (0.08, rgba(colour, alpha)),
+                                                  (0.45, rgba(colour, alpha * 0.7)), (1.0, rgba(colour, 0.0))))
+    params.update(overrides)
+    return fx.once(fx.dust(name, size, 1.0, colour, alpha, lifetime, **params), count, delay, spread)
+
+
+def racing_threads(name, count, width, reach, colour, end_colour, lifetime=0.6, delay=0.0, turn=0.0, trail=0.16,
+                   radius=0.4, height=0.35, **overrides):
+    """Threads of light that run out flat over the ground and slow down after ``reach`` units."""
+    drag = overrides.get("drag", 3.4)
+    params = dict(simulation_space=hpar.SIM_LOCAL, shape=hpar.SHAPE_CYLINDER,
+                  shape_extents=(radius, height, radius * 0.6), min_start_speed=reach * drag * 0.5,
+                  max_start_speed=reach * drag, drag=drag, gravity=fx.STILL, noise_amplitude=2.5, noise_frequency=2.0,
+                  orbital_speed=turn, trail_segments=16)
+    params.update(overrides)
+    return fx.once(fx.embers(name, width, colour, 1.0, lifetime, reach * drag, trail=trail, end_colour=end_colour,
+                             **params), count, delay)
+
+
+def rising_threads(name, count, width, colour, end_colour, lifetime, radius, turn, rise, trail=0.35, spread=0.3,
+                   delay=0.0, height=0.35, **overrides):
+    """Threads of heat that wind up around the body."""
+    params = dict(min_velocity=(0.0, rise * 0.55, 0.0), max_velocity=(0.0, rise, 0.0), drag=0.7, trail_segments=28)
+    params.update(overrides)
+    return fx.once(fx.threads(name, width, 1.0, colour, 1.0, lifetime, radius, height, turn,
+                              trail=trail, end_colour=end_colour, **params), count, delay, spread)
+
+
+def rising_veils(name, count, width, colour, end_colour, alpha, lifetime, radius, turn, rise, trail=0.55, spread=0.3,
+                 delay=0.0, height=0.45, **overrides):
+    """Wide bands of warm light that wind up around the body with the threads."""
+    params = dict(min_velocity=(0.0, rise * 0.55, 0.0), max_velocity=(0.0, rise, 0.0), noise_amplitude=0.7,
+                  trail_segments=28, material_name=fx.VEIL)
+    params.update(overrides)
+    return fx.once(fx.threads(name, width, 1.0, colour, alpha, lifetime, radius, height, turn, trail=trail,
+                              end_colour=end_colour, **params), count, delay, spread)
+
+
+def rising_embers(name, count, width, colour, end_colour, lifetime, radius, height, rise, spread=0.3, delay=0.0,
+                  **overrides):
+    """Embers carried up around the body by the heat."""
+    params = dict(simulation_space=hpar.SIM_WORLD, shape=hpar.SHAPE_CYLINDER,
+                  shape_extents=(radius, height, radius * 0.8), min_velocity=(-0.2, rise * 0.35, -0.2),
+                  max_velocity=(0.2, rise, 0.2), gravity=(0.0, 0.8, 0.0), drag=1.0, noise_amplitude=5.0,
+                  # Fine enough that the turbulence pushes every ember somewhere else.
+                  noise_frequency=4.5, trail=0.10)
+    params.update(overrides)
+    return fx.once(fx.embers(name, width, colour, 1.0, lifetime, 0.4, end_colour=end_colour, **params), count, delay,
+                   spread)
