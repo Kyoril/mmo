@@ -2,8 +2,11 @@
 
 #include "placement_service.h"
 
+#include "cluster_description.h"
 #include "instance_reset.h"
+#include "services/operations/operations_messages.h"
 
+#include "game/shutdown_countdown.h"
 #include "game/world_closing_notice.h"
 #include "game_protocol/game_protocol.h"
 #include "log/default_log_levels.h"
@@ -92,6 +95,7 @@ namespace mmo
 		{
 			answer({ FindSession(request.character, request.session, sender.GetWorker()) && m_shards.OrderMove(request.character, request.target) });
 		});
+		m_bus.Subscribe<ShutdownAnnounced>(Self, [this](const ShutdownAnnounced& event) { m_shards.SetMergingPaused(event.seconds != ShutdownCountdownCancelled); });
 		HandleCommands();
 	}
 
@@ -365,12 +369,14 @@ namespace mmo
 		});
 		m_bus.Answer<ListShards>(Self, [this](Endpoint, const ListShards&, const std::function<void(ShardList)>& answer) { answer(MakeShardList()); });
 		m_bus.Answer<ListNodes>(Self, [this](Endpoint, const ListNodes&, const std::function<void(NodeList)>& answer) { answer(MakeNodeList()); });
+		m_bus.Answer<DescribeCluster>(Self, [this](Endpoint, const DescribeCluster&, const std::function<void(ClusterDescription)>& answer) { answer(MakeClusterDescription(m_shards)); });
 		m_bus.Answer<CloseShard>(Self, [this](Endpoint, const CloseShard& request, const ResultAnswer& answer)
 		{
 			const GameTime countdown = GetCountdown(request.seconds);
 			OrderResult result;
 			if (const auto refusal = m_shards.CloseShard(m_shards.GetDirectory().FindByPrefix(request.prefix), countdown))
 			{
+				result.isUnknown = refusal->reason == ClosingRefusal::Reason::UnknownShard;
 				result.refusal = DescribeRefusal(*refusal);
 			}
 			else
@@ -393,12 +399,16 @@ namespace mmo
 			OrderResult result;
 			if (const auto* const refusal = std::get_if<RetireRefusal>(&outcome))
 			{
+				result.isUnknown = refusal->reason == RetireRefusal::Reason::UnknownNode;
 				result.refusal = DescribeRefusal(*refusal);
 			}
 			else
 			{
 				const RetirePlan& plan = std::get<RetirePlan>(outcome);
-				result = { 1, {}, static_cast<uint32>(countdown / constants::OneSecond), plan.players, plan.newShards };
+				result.isDone = 1;
+				result.seconds = static_cast<uint32>(countdown / constants::OneSecond);
+				result.players = plan.players;
+				result.newShards = plan.newShards;
 			}
 			answer(std::move(result));
 		});
@@ -412,7 +422,7 @@ namespace mmo
 
 	GameTime PlacementService::GetCountdown(const uint32 seconds) const
 	{
-		return seconds > 0 ? constants::OneSecond * seconds : m_shards.GetLimits().closeCountdown;
+		return seconds == ConfiguredCountdown ? m_shards.GetLimits().closeCountdown : constants::OneSecond * seconds;
 	}
 
 	ShardList PlacementService::MakeShardList() const

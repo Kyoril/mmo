@@ -26,7 +26,6 @@
 #include "game_protocol/game_outgoing_packet.h"
 #include "game_server/objects/game_player_s.h"
 #include "proto_data/project.h"
-#include "services/operations/time_of_day_manager.h"
 
 
 namespace mmo
@@ -39,7 +38,6 @@ namespace mmo
 		std::shared_ptr<Client> connection, 
 		const String & address,
 		const proto::Project& project,
-		const TimeOfDayManager& timeOfDayManager,
 		PetModule& petModule)
 		: m_timerQueue(timerQueue)
 		, m_manager(worldManager)
@@ -48,7 +46,6 @@ namespace mmo
 		, m_connection(std::move(connection))
 		, m_address(address)
 		, m_project(project)
-		, m_timeOfDayManager(timeOfDayManager)
 		, m_petModule(petModule)
 		, m_nodeId(worldManager.GenerateNodeId())
 	{
@@ -341,9 +338,9 @@ namespace mmo
 						// on to send the realm list to the client on manual request
 						strongThis->SendAuthProof(auth::AuthResult::Success);
 
-						// The world node registers its handlers when it reads the proof, so this
-						// arrives right after, before any player could join an instance there.
-						strongThis->SendTimeOfDay(strongThis->m_timeOfDayManager.GetTimeOfDay(), 0);
+						// The world node registers its handlers when it reads the proof, so
+						// what is sent now arrives right after, before any player could join an instance there.
+						strongThis->loggedIn(*strongThis);
 					}
 					else
 					{

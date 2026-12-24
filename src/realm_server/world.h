@@ -48,7 +48,6 @@ namespace mmo
 	class Player;
 	class PlayerManager;
 	class AsyncDatabase;
-	class TimeOfDayManager;
 	class PetModule;
 	struct PersistentPetData;
 
@@ -60,6 +59,9 @@ namespace mmo
 	{
 	public:
 		signal<void(World&)> destroyed;
+
+		/// Fired when the node logged in. It can take orders from now on.
+		signal<void(World&)> loggedIn;
 
 		/// Fired when the node told what it hosts and how many players it carries.
 		signal<void(World&)> hostingChanged;
@@ -86,7 +88,6 @@ namespace mmo
 			std::shared_ptr<Client> connection,
 			const std::string &address,
 			const proto::Project& project,
-			const TimeOfDayManager& timeOfDayManager,
 			PetModule& petModule);
 
 		/// Gets the connection class used to send packets to the world node client.
@@ -293,7 +294,6 @@ namespace mmo
 		SHA1Hash m_m2;
 		JoinCallbackRegistry m_joinCallbacks;
 		const proto::Project& m_project;
-		const TimeOfDayManager& m_timeOfDayManager;
 		PetModule& m_petModule;
 		NodeId m_nodeId;
 		SubsystemStatusArray m_subsystemStatus = MakeUnavailableSubsystemArray();

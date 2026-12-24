@@ -1,41 +1,40 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
 #pragma once
 
-#include "base/typedefs.h"
 #include "database.h"
+
 #include "base/signal.h"
-#include <string>
+#include "base/typedefs.h"
+
+#include <functional>
 
 namespace mmo
 {
+	/// Owns the message of the day.
+	class MOTDManager final : public NonCopyable
+	{
+	public:
+		/// Starts loading the message.
+		explicit MOTDManager(AsyncMOTDDatabase& database);
 
-    /// A class that manages the Message of the Day functionality
-    class MOTDManager final
-    {
-    public:
-        /// Initializes the MOTD manager with a database reference
-        MOTDManager(AsyncMOTDDatabase& database);
+	public:
+		/// Returns the current message, a default one until it is loaded.
+		[[nodiscard]] const String& GetMessageOfTheDay() const { return m_motd; }
 
-        /// Loads the MOTD from the database asynchronously
-        void LoadMessageOfTheDay();
+		/// Stores a new message, which counts once it is stored.
+		/// @param completed Called with whether it was stored.
+		void SetMessageOfTheDay(const String& motd, std::function<void(bool isStored)> completed);
 
-        /// Returns the current MOTD
-        const String& GetMessageOfTheDay() const { return m_motd; }
+	public:
+		/// Fired when there is another message, also once the one from the database is loaded.
+		signal<void(const String&)> motdChanged;
 
-        /// Sets the MOTD and stores it in the database asynchronously
-        /// @param motd The new message of the day
-        /// @returns true if the operation was queued successfully, false if failed
-        bool SetMessageOfTheDay(const String& motd);
+	private:
+		void LoadMessageOfTheDay();
 
-    public:
-        /// Signal that is fired when the MOTD has been updated
-        /// @param motd The new message of the day
-        signal<void(const String&)> motdChanged;
-
-    private:
-        /// Reference to the database
-        AsyncMOTDDatabase& m_database;
-
-        /// Currently cached MOTD
-        String m_motd;
-    };
+	private:
+		AsyncMOTDDatabase& m_database;
+		String m_motd = "Welcome to the server!";
+	};
 }

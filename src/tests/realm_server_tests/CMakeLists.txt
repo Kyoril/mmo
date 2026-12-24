@@ -37,10 +37,12 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_claims.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/follow_links.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/whisper.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/realm_state.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/player_manager.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/operations/motd_manager.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/operations/time_of_day_manager.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/operations/shutdown_manager.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/operations/operations_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_spell_cache.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_snapshot.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_assignment.cpp
@@ -51,6 +53,8 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/dungeon_places.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/cluster_report.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/rest_forms.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/cluster_description.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_name.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_order.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/join_callback_registry.cpp

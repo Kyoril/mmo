@@ -39,7 +39,6 @@
 namespace mmo
 {
 	class RealmModules;
-	class TimeOfDayManager;
 }
 
 namespace mmo
@@ -79,7 +78,6 @@ namespace mmo
 			std::string address,
 			const proto::Project &project,
 			RealmModules &modules,
-			TimeOfDayManager &timeOfDayManager,
 			MessageBus &messageBus,
 			const GroupSessions &groupSessions,
 			const FollowLinks &followLinks);
@@ -717,7 +715,6 @@ namespace mmo
 
 		RealmModules &m_modules;
 
-		TimeOfDayManager &m_timeOfDayManager;
 
 		MessageBus &m_messageBus;
 
@@ -801,9 +798,6 @@ namespace mmo
 		PacketParseResult OnMailDelete(game::IncomingPacket &packet);
 		PacketParseResult OnMailMarkRead(game::IncomingPacket &packet);
 
-		/// Operator-only GM command that schedules or cancels a realm shutdown; available in every build.
-		PacketParseResult OnGmShutdown(game::IncomingPacket &packet);
-
 		PacketParseResult OnLeaveLoginQueue(game::IncomingPacket &packet);
 
 #ifdef MMO_WITH_DEV_COMMANDS
@@ -813,8 +807,6 @@ namespace mmo
 		/// joined. A toggle made while the join was in flight was persisted but could not be
 		/// forwarded (no world yet); the world side applies the values idempotently.
 		void ForwardGmFlagsToWorld();
-		PacketParseResult OnCheatSetTimeOfDay(game::IncomingPacket &packet);
-		PacketParseResult OnCheatSetSubsystem(game::IncomingPacket &packet);
 #endif
 	};
 

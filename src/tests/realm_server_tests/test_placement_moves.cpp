@@ -301,11 +301,24 @@ TEST_CASE_METHOD(MovesFixture, "Game masters see and direct the shards by messag
 	{
 		const OrderResult result = Command(CloseShard{ "zz", 0 });
 		CHECK(result.isDone == 0);
+		CHECK(result.isUnknown == 1);
 		CHECK_FALSE(result.refusal.empty());
 	}
 	SECTION("closing one with the usual countdown")
 	{
-		CHECK(Close(first, 0).seconds == service->GetShards().GetLimits().closeCountdown / constants::OneSecond);
+		CHECK(Close(first, ConfiguredCountdown).seconds == service->GetShards().GetLimits().closeCountdown / constants::OneSecond);
+	}
+	SECTION("closing one at once")
+	{
+		const OrderResult result = Close(first, 0);
+		CHECK(result.isDone == 1);
+		CHECK(result.seconds == 0);
+		CHECK(service->GetShards().GetShardClosingTime(first).value_or(0) == 0);
+
+		// Closing it again is refused for another reason.
+		const OrderResult again = Close(first, 0);
+		CHECK(again.isDone == 0);
+		CHECK(again.isUnknown == 0);
 	}
 	SECTION("draining one")
 	{
@@ -318,12 +331,16 @@ TEST_CASE_METHOD(MovesFixture, "Game masters see and direct the shards by messag
 		const NodeId node = Directory().Locate(first)->node;
 		const OrderResult unknown = Command(RetireNode{ 77, 60 });
 		CHECK(unknown.isDone == 0);
+		CHECK(unknown.isUnknown == 1);
 		CHECK_FALSE(unknown.refusal.empty());
 
 		CHECK(Command(KeepNode{ node }).isDone == 0);
 		const OrderResult result = Command(RetireNode{ node, 60 });
 		CHECK(result.isDone == 1);
 		CHECK(result.seconds == 60);
+		const OrderResult again = Command(RetireNode{ node, 60 });
+		CHECK(again.isDone == 0);
+		CHECK(again.isUnknown == 0);
 		CHECK(result.players >= 1);
 		CHECK(Directory().IsRetiring(node));
 		CHECK(Command(KeepNode{ node }).isDone == 1);

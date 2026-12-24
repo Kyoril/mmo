@@ -9,11 +9,14 @@
 #include "base/typedefs.h"
 
 #include <functional>
+#include <memory>
 #include <set>
+#include <vector>
 
 namespace mmo
 {
-	class ShardService;
+	class MessageBus;
+	struct ClusterDescription;
 
 	/// What the report needs to know about a connected world node besides its players.
 	struct ClusterNode
@@ -33,7 +36,7 @@ namespace mmo
 
 	/// The answer to GET /cluster: world nodes, shards, dungeon instances, limits and login queues.
 	///
-	/// Calculates only when somebody asks, and at most once per CacheTime, however many ask.
+	/// Asks placement only when somebody wants the report, and at most once per CacheTime, however many do.
 	/// Used on the io thread only.
 	class ClusterReport final : public NonCopyable
 	{
@@ -44,24 +47,27 @@ namespace mmo
 		typedef std::function<ClusterNode(NodeId)> NodeLookup;
 		typedef std::function<ClusterMap(uint32 mapId)> MapLookup;
 
+		/// Called with the report as JSON, or nullptr if placement did not answer.
+		using Completed = std::function<void(const String* report)>;
+
 	public:
-		explicit ClusterReport(const ShardService& shards, NodeLookup nodes, MapLookup maps, std::function<GameTime()> now);
+		explicit ClusterReport(MessageBus& bus, NodeLookup nodes, MapLookup maps, std::function<GameTime()> now);
 
 		/// Makes a node show up as offline while it is not connected.
 		/// @param name The name it is registered with in the database.
 		void AddRegisteredNode(String name);
 
-		/// Gets the report as JSON.
-		[[nodiscard]] const String& Get();
+		/// Gets the report, during the call or later.
+		void Get(Completed completed);
 
 		/// Makes the next Get calculate the report, because an order has changed something.
-		void Invalidate() { m_text.clear(); }
+		void Invalidate();
 
 	private:
-		[[nodiscard]] String Build() const;
+		[[nodiscard]] String Build(const ClusterDescription& cluster) const;
 
 	private:
-		const ShardService& m_shards;
+		MessageBus& m_bus;
 		NodeLookup m_nodeLookup;
 		MapLookup m_mapLookup;
 		std::function<GameTime()> m_now;
@@ -70,5 +76,8 @@ namespace mmo
 		/// Empty if there is no valid report.
 		String m_text;
 		GameTime m_builtAt = 0;
+
+		/// Who waits for the answer of placement. Empty if nobody has asked, or if the answer will be outdated.
+		std::shared_ptr<std::vector<Completed>> m_waiting;
 	};
 }
