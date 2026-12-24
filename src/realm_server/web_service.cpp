@@ -1,7 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "web_service.h"
-#include "motd_manager.h"
+#include "services/operations/motd_manager.h"
 
 namespace mmo
 {

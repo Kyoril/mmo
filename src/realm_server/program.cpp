@@ -29,9 +29,9 @@
 #include "modules/realm_module.h"
 #include "modules/tutorial_module.h"
 #include "modules/channel_module.h"
-#include "motd_manager.h"
-#include "time_of_day_manager.h"
-#include "shutdown_manager.h"
+#include "services/operations/motd_manager.h"
+#include "services/operations/time_of_day_manager.h"
+#include "services/operations/shutdown_manager.h"
 
 #include "asio.hpp"
 

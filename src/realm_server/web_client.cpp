@@ -4,10 +4,10 @@
 
 #include "cluster_report.h"
 #include "database.h"
-#include "motd_manager.h"
+#include "services/operations/motd_manager.h"
 #include "services/placement/shard_service.h"
-#include "shutdown_manager.h"
-#include "time_of_day_manager.h"
+#include "services/operations/shutdown_manager.h"
+#include "services/operations/time_of_day_manager.h"
 #include "web_service.h"
 #include "world.h"
 #include "world_manager.h"

@@ -3,7 +3,7 @@
 #include "catch.hpp"
 #include "mock_databases.h"
 
-#include "realm_server/motd_manager.h"
+#include "realm_server/services/operations/motd_manager.h"
 
 using namespace mmo;
 

@@ -14,7 +14,7 @@
 #include "login_connector.h"
 #include "database.h"
 #include "version.h"
-#include "shutdown_manager.h"
+#include "services/operations/shutdown_manager.h"
 
 #include "base/chat_text.h"
 #include "base/crash_context.h"
@@ -35,7 +35,7 @@
 #include "services/channels/channel_messages.h"
 #include "sessions/follow_links.h"
 #include "sessions/whisper.h"
-#include "time_of_day_manager.h"
+#include "services/operations/time_of_day_manager.h"
 #include "game/time_of_day.h"
 #include "game/gm_level.h"
 #include "game/gm_flags.h"

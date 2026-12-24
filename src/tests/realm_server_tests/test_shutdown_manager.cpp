@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/shutdown_manager.h"
+#include "realm_server/services/operations/shutdown_manager.h"
 #include "game/shutdown_countdown.h"
 
 #include <algorithm>

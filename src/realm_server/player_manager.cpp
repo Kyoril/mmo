@@ -4,7 +4,7 @@
 #include "player.h"
 
 #include <vector>
-#include "motd_manager.h"
+#include "services/operations/motd_manager.h"
 
 #include "base/macros.h"
 #include "binary_io/string_sink.h"

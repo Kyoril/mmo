@@ -26,7 +26,7 @@
 #include "game_protocol/game_outgoing_packet.h"
 #include "game_server/objects/game_player_s.h"
 #include "proto_data/project.h"
-#include "time_of_day_manager.h"
+#include "services/operations/time_of_day_manager.h"
 
 
 namespace mmo

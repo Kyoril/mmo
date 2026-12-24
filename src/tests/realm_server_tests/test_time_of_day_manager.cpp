@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/time_of_day_manager.h"
+#include "realm_server/services/operations/time_of_day_manager.h"
 #include "base/clock.h"
 #include "game/time_of_day.h"
 

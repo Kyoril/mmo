@@ -7,7 +7,7 @@
 #include "message_bus_fixture.h"
 
 #include "realm_server/modules/tutorial_module.h"
-#include "realm_server/motd_manager.h"
+#include "realm_server/services/operations/motd_manager.h"
 #include "realm_server/player_manager.h"
 
 using namespace mmo;

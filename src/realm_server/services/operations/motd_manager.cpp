@@ -1,4 +1,4 @@
-#include "motd_manager.h"
+#include "services/operations/motd_manager.h"
 #include "log/default_log_levels.h"
 
 namespace mmo
