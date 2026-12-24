@@ -14,6 +14,7 @@
 #include "persistent_pet_fixture.h"
 
 #include <functional>
+#include <optional>
 
 using namespace mmo;
 
@@ -192,6 +193,23 @@ namespace
 			return RunUntil([&unit] { return unit.GetHealth() < DummyHealth; });
 		}
 
+		/// Waits for the next hit and returns its damage alone: when the computer is late, several due ticks run in one go.
+		uint32 NextHit(GameCreatureS& unit)
+		{
+			unit.Set<uint32>(object_fields::Health, DummyHealth);
+			std::optional<uint32> hit;
+			const scoped_connection recorder{ unit.damageTakenAmount.connect(
+				[&hit](GameUnitS*, const uint32 amount, uint32) { hit = hit.value_or(amount); }) };
+			REQUIRE(RunUntil([&hit] { return hit.has_value(); }));
+			return *hit;
+		}
+
+		/// Waits until the unit has lost this much health since the last call of Taken.
+		bool WaitForDamage(const GameCreatureS& unit, const uint32 damage)
+		{
+			return RunUntil([&unit, damage] { return unit.GetHealth() + damage <= DummyHealth; });
+		}
+
 		proto::UnitEntry* dummyUnit = nullptr;
 		std::shared_ptr<GamePlayerS> player;
 		std::shared_ptr<GameCreatureS> target;
@@ -318,12 +336,11 @@ TEST_CASE_METHOD(ChargedModFixture, "All ticks of a channel profit from its char
 	AddChannel();
 	AddDamageBuff();
 	Buff();
+	// For the next channel, before the first tick
+	After(100, [&] { Buff(); });
 	REQUIRE(Cast(BoltId, *target, 700) == spell_cast_result::CastOkay);
 	CHECK_FALSE(HasBuff());
-	Wait(100);
-	// For the next channel
-	Buff();
-	Wait(900);
+	REQUIRE(WaitForDamage(*target, 3 * BaseDamage * 3 / 2));
 	CHECK(Taken(*target) == 3 * BaseDamage * 3 / 2);
 	CHECK(HasBuff());
 }
@@ -645,9 +662,7 @@ TEST_CASE_METHOD(ChargedModFixture, "A refreshed periodic effect takes over the 
 		player->SetGlobalCooldown(0);
 		REQUIRE(Cast(BoltId, *target) == spell_cast_result::CastOkay);
 		CHECK_FALSE(HasBuff());
-		Taken(*target);
-		REQUIRE(RunUntil([&] { return target->GetHealth() < DummyHealth; }));
-		return Taken(*target);
+		return NextHit(*target);
 	};
 
 	CHECK(tickAfterCast() == 100);
@@ -706,12 +721,7 @@ TEST_CASE_METHOD(ChargedModFixture, "Percentages on periodic damage are rounded"
 		}
 	}
 
-	const auto tick = [&]
-	{
-		Taken(*target);
-		REQUIRE(RunUntil([&] { return target->GetHealth() < DummyHealth; }));
-		return Taken(*target);
-	};
+	const auto tick = [&] { return NextHit(*target); };
 	const auto apply = [&](const uint32 id)
 	{
 		SpellTargetMap self;
@@ -747,12 +757,7 @@ TEST_CASE_METHOD(ChargedModFixture, "ModPeriodicDamageDonePct works on running e
 		self.SetTargetMap(spell_cast_target_flags::Self);
 		player->CastSpell(self, *project.spells.getById(id), 0, true, 0);
 	};
-	const auto tick = [&]
-	{
-		Taken(*target);
-		REQUIRE(RunUntil([&] { return target->GetHealth() < DummyHealth; }));
-		return Taken(*target);
-	};
+	const auto tick = [&] { return NextHit(*target); };
 
 	REQUIRE(Cast(PeriodicId, *target) == spell_cast_result::CastOkay);
 	CHECK(tick() == 100);
@@ -798,6 +803,6 @@ TEST_CASE_METHOD(ChargedModFixture, "ModPeriodicDamageDonePct counts the ticks o
 	self.SetTargetMap(spell_cast_target_flags::Self);
 	REQUIRE(Cast(BoltId, *target, 700) == spell_cast_result::CastOkay);
 	player->CastSpell(self, *project.spells.getById(PeriodicBonusId), 0, true, 0);
-	Wait(1000);
+	REQUIRE(WaitForDamage(*target, 330));
 	CHECK(Taken(*target) == 330);
 }
