@@ -22,6 +22,7 @@ namespace mmo
 		explicit WebService(
 		    asio::io_service &service,
 		    uint16 port,
+		    const asio::ip::address &bindAddress,
 		    String password,
 		    PlayerManager &playerManager,
 			RealmManager &realmManager,
