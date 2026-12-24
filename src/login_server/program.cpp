@@ -34,6 +34,7 @@
 #include "crash_upload/crash_report_sender.h"
 #include "base/filesystem.h"
 #include "base/timer_queue.h"
+#include "network/bind_address.h"
 #include "network/shutdown_signals.h"
 #include "base/database_pool.h"
 
@@ -76,6 +77,13 @@ namespace mmo
 		Configuration config;
 		if (!config.load(configFileName))
 		{
+			return 1;
+		}
+
+		const std::optional<asio::ip::address> bindAddress = ParseBindAddress(config.bindAddress);
+		if (!bindAddress)
+		{
+			ELOG("Invalid bindAddress '" << config.bindAddress << "' in the config file, an IPv4 address is needed");
 			return 1;
 		}
 
@@ -186,7 +194,7 @@ namespace mmo
 		std::unique_ptr<auth::Server> realmServer;
 		try
 		{
-			realmServer.reset(new auth::Server(std::ref(ioService), config.realmPort, std::bind(&auth::Connection::create, std::ref(ioService), nullptr)));
+			realmServer.reset(new auth::Server(std::ref(ioService), config.realmPort, std::bind(&auth::Connection::create, std::ref(ioService), nullptr), *bindAddress));
 		}
 		catch (const BindFailedException &)
 		{
@@ -240,7 +248,7 @@ namespace mmo
 		std::unique_ptr<auth::Server> playerServer;
 		try
 		{
-			playerServer.reset(new mmo::auth::Server(std::ref(ioService), config.playerPort, std::bind(&mmo::auth::Connection::create, std::ref(ioService), nullptr)));
+			playerServer.reset(new mmo::auth::Server(std::ref(ioService), config.playerPort, std::bind(&mmo::auth::Connection::create, std::ref(ioService), nullptr), *bindAddress));
 		}
 		catch (const mmo::BindFailedException &)
 		{
@@ -298,6 +306,7 @@ namespace mmo
 		auto webService = std::make_unique<WebService>(
 			ioService,
 			config.webPort,
+			*bindAddress,
 			config.webPassword,
 			playerManager,
 			realmManager,

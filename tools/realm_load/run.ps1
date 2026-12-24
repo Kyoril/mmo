@@ -161,6 +161,7 @@ try
 
 	Set-Content (Join-Path $runtime "login.cfg") -Encoding UTF8 -Value @"
 version = 1
+bindAddress = "127.0.0.1"
 
 $(Get-DatabaseConfig $loginDb "data/login/updates")
 
@@ -180,6 +181,7 @@ realmManager =
 "@
 	Set-Content (Join-Path $runtime "realm.cfg") -Encoding UTF8 -Value @"
 version = 1
+bindAddress = "127.0.0.1"
 
 $(Get-DatabaseConfig $realmDb "data/realm/updates")
 

@@ -184,10 +184,10 @@ namespace mmo
 		close();
 	}
 
-	bool RealmConnector::AcceptPlayers(const uint16 port, const String& publicAddress, const uint16 publicPort)
+	bool RealmConnector::AcceptPlayers(const uint16 port, const asio::ip::address& bindAddress, const String& publicAddress, const uint16 publicPort)
 	{
 		m_playerServer = std::make_unique<PlayerServer>(m_ioService, *this);
-		if (!m_playerServer->Start(port))
+		if (!m_playerServer->Start(port, bindAddress))
 		{
 			return false;
 		}
