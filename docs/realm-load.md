@@ -53,6 +53,8 @@ The delays are what 99 % of the whispers and saves stay below.
 | 10,000 | the same on 2026-12-24, two runs | yes | 45.7 / 44.7 % | 174 / 170 ms | 219 / 227 ms | 447 / 436 MB |
 | 10,000 | groups as a service, three runs | yes | 42.4 / 43.0 / 41.3 % | 155 / 157 / 155 ms | 177 / 173 / 173 ms | 444 MB |
 | 10,000 | accounts and characters from the Directory, see below | yes | 44.7 % | | 184 ms | 447 MB |
+| 10,000 | the same on a quiet machine, two runs | yes | 40.7 / 41.2 % | 156 / 161 ms | 187 / 185 ms | 448 MB |
+| 10,000 | placement as a service, three runs | yes | 37.4 / 36.6 / 37.2 % | 157 / 156 / 157 ms | 163 / 167 / 173 ms | 452 MB |
 
 The three equal runs with 5,000 players differ by more than half, so a difference of ten points between two single runs means nothing.
 
@@ -63,7 +65,12 @@ characters for up to 14 seconds. Every group is written on its own since.
 "Accounts and characters from the Directory" was measured while other programs compiled and tested on the same machine. Eleven runs, alternating
 with the state before in most of them, spread from 44 to 94 %, and some of both states were not valid. The row is the least disturbed run; the least
 disturbed one of the state before had 46.1 % and 206 ms, and logins (99 %) took 281 ms after and 314 ms before. So no difference shows, but one below the
-noise would not have been seen. To be repeated on a quiet machine.
+noise would not have been seen.
+
+The rows after it alternated on a quiet machine. Logins (99 %) took 324 / 302 ms before and 236 / 263 / 279 ms with placement as a service.
+From these rows on, the tool begins to measure 15 seconds after the first invitation to a group, however fast the groups are complete. The
+realm writes them to the database after that, and the saves of characters wait: with 1,200 groups founded within three seconds, single
+saves took up to two seconds.
 
 Buffering the log brought nothing measurable on an SSD. More than 10,000 players were not tried.
 
@@ -81,8 +88,9 @@ What still grows faster than the number of players, as input for the next steps:
 - Channel messages went to every member, and everybody is in the default channels: twice the players were four times the packets. Rooms
   end this growth, because nobody reads more than 1,999 others. "Channels" shows it: about ten points less of the main thread with 10,000
   players, and half the delay for the slowest whispers and saves. The main thread was not sampled again.
-- `ShardService::GatherGroups` still looks at every member of every group whenever anybody moves or a group changes, as soon as one map
-  has more than one shard.
+- `ShardService::GatherGroups` still looks at every member of every group whenever anybody leaves a shard, as soon as one map has more than
+  one. A change of a group looks at that group only since placement is a service. Before, forming 1,200 groups at once kept the main thread
+  busy for 12 seconds, and a little more made invitations run into their time limit; now it takes three.
 
 ## Database
 

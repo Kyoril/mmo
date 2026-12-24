@@ -249,8 +249,10 @@ namespace mmo
 		}
 
 		const uint32 count = GetGroupedClients();
-		const bool isLate = elapsed > (size + 10) * constants::OneSecond;
-		if (count < grouped && !isLate)
+
+		// Always the same time, also if everybody has a group long before: the realm is still writing the groups to the
+		// database then, and how long the first saves wait for that is not what is to be measured.
+		if (grouped > 0 && elapsed <= (size + 10) * constants::OneSecond)
 		{
 			return;
 		}
