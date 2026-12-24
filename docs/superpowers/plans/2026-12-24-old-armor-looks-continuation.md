@@ -11,10 +11,12 @@ robes.
 
 ## State (2026-12-24)
 
+Everything below "Remaining tasks" is built and checked in the client except the landing. This section describes the
+sample the work started from.
+
 - Worktree `D:/mmo-armor-looks`, branch `feature/old-armor-looks` (based on `feature/more-npc-outfits`,
   which must land before or together with this branch).
-- Commit `422946296` on the parent, `7a2d79a58` in `data/client`, `7bef564` in `data/editor`, both on
-  branch `feature/old-armor-looks` in the submodules. Nothing is pushed.
+- The data lies on branch `feature/old-armor-looks` in both submodules `data/client` and `data/editor`.
 - **The sample is approved by the user**: Frayed Robe (item 13, display 135), Frayed Belt (12, d12),
   Frayed Bracers (11, d134), Frayed Pants (14, d136), Old Innkeeper's Belt (64, d161), for all four
   player bodies (human man/woman, elf man/woman).
@@ -26,7 +28,8 @@ robes.
   - `.char` files: `Garb_Skin` takes the same material as `Chest_Haven_Skin` in every skin colour
     (ElfFemale has no skin colour group, nothing to add there).
   - Materials and textures under `Models|Textures/Character/Items/Garb/` (D/N 1024, MR 512).
-  - Every waist display hides `Garb_Cord`.
+  - Every waist display of an item hides the belts of the tops (`BELTS_OF_TOPS` in the test). Belts that only people
+    wear (displays 52, 444, 447, 457) do not: such a person wears the belt of the top and no second one.
   - `tools/tests/test_armor_looks.py`: `Garb_Cord` added to the belts a worn belt must replace, new test
     `test_a_robe_leaves_no_hole_at_the_neck`.
 
@@ -125,6 +128,24 @@ Do them in this order, each for all four bodies, each checked in a preview and t
   the strap and let the shirt come through the apron. The normals lean with the smooth shift, not with single coarse triangles.
 - Tooling in `work/`: `wear.py` (cuts), `*_paint.py` (pictures), `make.py` (one set on one body), `finals.py` (all pictures),
   `build2.py`, `disp_edit.py`, `beltover.py` (does a top come through the flat belts), `npcs.py` (looks of NPCs that change), `neckview.py` / `mneck.py` (necks from four sides).
+
+## What the review found and how it was fixed
+
+- **Elbows:** while running, the forearm came through the long sleeves (up to 50 cm² of skin). A sleeve needs rows around the
+  elbow and the weights of the body there, and torso and sleeve are widened together in the running pose
+  (`clearpose.elbows`). `elbowpose.py <key>` measures it; standing pictures do not show it.
+- **Shoulder mantles:** the close tops hid `Bandit_Mantle` like a shirt part, so four worn mantles were invisible.
+  They stay visible now, and `mantlefit.py` widens the mantle over all close tops and the shoulder lames.
+- **Two belts:** six people wore a belt over a robe with a cord or sash of its own. Their belt was removed.
+- The two rules are in the test: `test_no_piece_makes_another_slot_invisible` and `test_nobody_wears_two_belts`.
+- To see the look of a person in the client, spawn a neutral creature, select it and `morph` it. On a player the worn
+  equipment covers the look.
+
+## Known and left as they are
+
+- Calves and wide boots come through the back of a skirt while running (worst with Spellwalker's Treads).
+- Bracers over the long sleeves of some robes, tabards of the mail girdles through robes.
+- Mystic Apprentice's Cowl and Rough Leather Cap show no hair below the rim.
 
 ## Notes
 

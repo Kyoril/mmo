@@ -3,6 +3,8 @@
 > **For agentic workers:** execute task by task in this session (superpowers:executing-plans). The user has approved the
 > design and asked to start; the stop for approval is Task 4.
 
+> Done; the second half is described in [the continuation plan](2026-12-24-old-armor-looks-continuation.md).
+
 **Goal:** About 35 older armour items look on the character like on their icon.
 
 **Architecture:** One-off Python scripts (kept outside the repository) cut garments from the body meshes, paint their
@@ -34,30 +36,30 @@ The repository gets the data and the test.
 
 **Files:** the four `Models/Character/**/*.hmsh`, `Models|Textures/Character/Items/Garb/` in `data/client`
 
-- [ ] Cut `Garb_Robe` (torso, skirt, sleeves, folded-back hood) from each body, hidden by default
-- [ ] Offline pictures: front, side, back, close-up; idle, run, sit and cast poses without skin through cloth
-- [ ] Paint the frayed cloth: colour with torn hem as mask, soft normals, metal and gloss
+- [x] Cut `Garb_Robe` (torso, skirt, sleeves, folded-back hood) from each body, hidden by default
+- [x] Offline pictures: front, side, back, close-up; idle, run, sit and cast poses without skin through cloth
+- [x] Paint the frayed cloth: colour with torn hem as mask, soft normals, metal and gloss
 
 ### Task 2: Belt, bracers, trousers
 
-- [ ] `Garb_Belt` (narrow leather with buckle) and `Garb_Bracers` (wrapped cloth) on all four bodies
-- [ ] Draw `Bandit_Jerkin` and `Chest_Haven_Citizen` in at the waist
-- [ ] Trousers of the set as a `Legs` layer, torn at the hem like the icon
+- [x] `Garb_Belt` (narrow leather with buckle) and `Garb_Bracers` (wrapped cloth) on all four bodies
+- [x] Draw `Bandit_Jerkin` and `Chest_Haven_Citizen` in at the waist
+- [x] Trousers of the set as a `Legs` layer, torn at the hem like the icon
 
 ### Task 3: Displays and test
 
 **Files:** `data/editor/data/item_displays.data`, `data/client/ClientDB/item_displays.data`, `tools/tests/test_armor_looks.py`
 
-- [ ] `test_robes_show_a_robe`: every item with "Robe" in its name shows `Garb_Robe*` on models 7, 8, 101, 102
-- [ ] `test_belts_lie_close`: every part a waist item shows is at most 3.5 cm off the body on average
-- [ ] Rows 135, 12, 134, 136, 161; both tables identical
+- [ ] ~~`test_robes_show_a_robe`~~, ~~`test_belts_lie_close`~~: not written. The rules for close tops, their skin and the belts
+  of the tops in `test_armor_looks.py` cover the mistakes that happened; the fit is measured in the poses when building.
+- [x] Rows 135, 12, 134, 136, 161; both tables identical
 
 ### Task 4: Sample in the client
 
-- [ ] Man and woman in the Frayed set and the Innkeeper's Belt in the client, standing and moving, send the pictures
-- [ ] **Stop: the user approves the sample**
+- [x] Man and woman in the Frayed set and the Innkeeper's Belt in the client, standing and moving, send the pictures
+- [x] **Stop: the user approves the sample**
 
 ### Task 5: The rest in the approved style
 
-- [ ] Seven robes, then belts, cords and sashes, then mail, then the single pieces, each checked against its icon
-- [ ] Client pictures, `python tools/tests/test_armor_looks.py`, fast gate, commit
+- [x] Seven robes, then belts, cords and sashes, then mail, then the single pieces, each checked against its icon
+- [x] Client pictures, `python tools/tests/test_armor_looks.py`, commit (the fast gate runs once, right before landing)
