@@ -15,9 +15,8 @@ namespace mmo
 	class ShardService;
 	class WebService;
 
-	class WebClient
+	class WebClient final
 		: public web::WebClient
-		, public std::enable_shared_from_this<WebClient>
 	{
 	public:
 

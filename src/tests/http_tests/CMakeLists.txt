@@ -2,6 +2,7 @@ mmo_add_test(http_tests
 	base
 	log
 	http
+	web_services
 	http_client
 	base64
 	binary_io_hdrs
