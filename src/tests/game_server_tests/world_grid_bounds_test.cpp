@@ -131,8 +131,10 @@ TEST_CASE("A unit may move into an unused part of the map during a search", "[wo
 	}
 
 	size_t found = 0;
-	finder.FindUnits(Circle(0.0f, 0.0f, 50.0f), [&](GameUnitS&)
+	bool foundMoved = false;
+	finder.FindUnits(Circle(0.0f, 0.0f, 50.0f), [&](GameUnitS& unit)
 		{
+			foundMoved |= &unit == units[2].get();
 			if (++found == 1)
 			{
 				const Vector3 before = units[2]->GetPosition();
@@ -142,9 +144,9 @@ TEST_CASE("A unit may move into an unused part of the map during a search", "[wo
 			return true;
 		});
 
-	// The one that left is no longer inside the circle, or was the one reported first.
-	CHECK(found >= 2);
-	CHECK(found <= 3);
+	// Units are reported in the order they were added, so the last one left before its turn.
+	CHECK(found == 2);
+	CHECK_FALSE(foundMoved);
 
 	size_t foundFarAway = 0;
 	finder.FindUnits(Circle(5000.0f, -5000.0f, 50.0f), [&foundFarAway](GameUnitS&) { ++foundFarAway; return true; });

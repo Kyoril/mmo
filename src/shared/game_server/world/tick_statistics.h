@@ -15,7 +15,7 @@ namespace mmo
 	public:
 		using Clock = std::chrono::steady_clock;
 
-		/// A tick longer than this does not fit into the update interval of the world.
+		/// A tick longer than this counts as slow. It is as long as the pause between two ticks.
 		static constexpr Clock::duration SlowTick = std::chrono::milliseconds(30);
 
 		/// @brief The figures of one period.
