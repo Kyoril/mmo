@@ -274,7 +274,7 @@ try
 		else
 		{
 			$shellExe = (Get-Process -Id $PID).Path
-			$null = Invoke-GateStep -Name "e2e" -Exe $shellExe -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $repoRoot "tools/e2e/e2e_run.ps1"))
+			$null = Invoke-GateStep -Name "e2e" -Exe $shellExe -Arguments @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $repoRoot "tools/e2e/e2e_run.ps1"), "-Parallel")
 		}
 	}
 

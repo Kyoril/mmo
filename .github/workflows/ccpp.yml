@@ -26,9 +26,13 @@ jobs:
       CCACHE_MAXSIZE: 3G
 
     steps:
-    - name: free disk space
+    - name: free disk space if it is short
       run: |
-        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+        # Takes one and a half minutes, and most runners have more than enough.
+        if [ "$(df --output=avail -BG / | tail -n 1 | tr -dc 0-9)" -lt 60 ]
+        then
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+        fi
         df -h /
 
     - uses: actions/checkout@v4
