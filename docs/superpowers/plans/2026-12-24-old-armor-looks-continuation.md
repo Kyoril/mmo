@@ -1,0 +1,115 @@
+# Old Armor Looks – Continuation Plan
+
+> For a fresh session. Read the design first: `docs/superpowers/specs/2026-12-24-old-armor-looks-design.md`,
+> then the original plan `docs/superpowers/plans/2026-12-24-old-armor-looks.md`. This file says what is
+> done, where the tooling lies and what is left.
+
+**Goal:** every older armour piece whose look does not match its icon gets its own garment, cut from the
+player bodies, in the established style: soft normals, detailed stylized painting, grown-up and muted
+(Darksiders / Blizzard direction, not comic). Fitted to the silhouette: never voluminous belts, sleeves or
+robes.
+
+## State (2026-12-24)
+
+- Worktree `D:/mmo-armor-looks`, branch `feature/old-armor-looks` (based on `feature/more-npc-outfits`,
+  which must land before or together with this branch).
+- Commit `422946296` on the parent, `7a2d79a58` in `data/client`, `7bef564` in `data/editor`, both on
+  branch `feature/old-armor-looks` in the submodules. Nothing is pushed.
+- **The sample is approved by the user**: Frayed Robe (item 13, display 135), Frayed Belt (12, d12),
+  Frayed Bracers (11, d134), Frayed Pants (14, d136), Old Innkeeper's Belt (64, d161), for all four
+  player bodies (human man/woman, elf man/woman).
+- What the sample changed:
+  - New hidden sub meshes in all four body meshes: `Garb_Robe`, `Garb_Cord`, `Garb_Skin` (neckline skin),
+    `Garb_Belt`, `Garb_BeltGear`, `Garb_BeltTied`, `Garb_Bracers`.
+  - `Bandit_Jerkin`, `Chest_Haven_Citizen`, `Bandit_Belt`, `Bandit_Sash`, `Bandit_Harness`,
+    `Haven_Citizen_Belt` drawn in at the waist (to about 1 cm) so flat belts lie on them.
+  - `.char` files: `Garb_Skin` takes the same material as `Chest_Haven_Skin` in every skin colour
+    (ElfFemale has no skin colour group, nothing to add there).
+  - Materials and textures under `Models|Textures/Character/Items/Garb/` (D/N 1024, MR 512).
+  - Every waist display hides `Garb_Cord`.
+  - `tools/tests/test_armor_looks.py`: `Garb_Cord` added to the belts a worn belt must replace, new test
+    `test_a_robe_leaves_no_hole_at_the_neck`.
+
+## Rules that apply to every step
+
+- **Previews never show a bare body.** Every offline or preview render draws the body material's
+  `Underwear` texture over the skin (`stage.dressed()` in the tooling does this; check any new render
+  helper for it before showing a picture). Prefer showing garments on a clothed figure.
+- Fit: robes tight on chest and waist, hem between knee and ankle, sleeves end on the forearm; belts flat,
+  about 1 cm over the cloth, at most 2 cm off it; robe at most 1.2 cm off the body at the waist.
+- Icon = concept picture. No plain recolours, no mixed set pieces. Paint a bit darker than the offline
+  preview suggests: the client light is brighter (the sample robe reads slightly pale in the client).
+- All four bodies get every garment (cut per body, keys `m f em ef`); textures are shared per sex
+  (`m`/`em`, `f`/`ef`), belts and bracers share one texture for all.
+- `data/editor/data/item_displays.data` and `data/client/ClientDB/item_displays.data` stay byte-identical;
+  only changed rows are re-encoded (`disp_edit.py` does this; a full re-serialisation changes other rows).
+- One-off scripts stay out of `tools/` and out of commits.
+- Address the user as "du".
+
+## Tooling
+
+Kept (gitignored) in `D:/mmo-armor-looks/generated/old_armor_looks/`:
+
+- `work/robe.py` – cuts the garments from a body (`python robe.py <key>` renders a clay check).
+- `work/fpaint.py` – the painter (linen, seams, holes, patches, leather, metal, trousers).
+- `work/look2.py <key> <set>` – paints a set to `tex/<set>_<key>_{D,N,MR}.png` and pickles the parts.
+  `ATLAS=1024` for drafts; default 2048 for the final pictures.
+- `work/show.py <key> <out.jpg> "<sets>"` – preview in idle/run plus close-ups.
+- `work/build2.py [meshes|pictures|tones] [keys] [--apply]` – writes meshes, textures/materials and
+  `.char` skin tones into the worktree's data (reads the untouched bodies from `work/orig/`; refresh
+  `orig/` from the branch before building on top of new parts).
+- `work/disp.py`, `work/disp_edit.py` – display edits, changed rows only.
+- `work/generated/abbey_habit/`, `work/generated/hollow_choir_clothing/` – body, rig and stage helpers.
+- `cl/` – real-client check: `mkdata.py` (client data from H: with the branch's changed files laid over,
+  so nothing loads from the slow D: drive), `drive.ps1` (window off-screen, PrintWindow captures),
+  `proxy.py`, `dress.lua`, `run_*.cfg`, `pick_*.lua`, `sample_client.jpg` (the approved sample).
+- Python: `C:/Users/RobinKlimonow/AppData/Local/Programs/Python/Python314/python`.
+- The scripts expect two junctions next to them in `work/`: `data` → `D:\mmo-armor-looks\data` and
+  `tools` → `H:\mmo\tools`. Never delete through or into them.
+- For the tests in the worktree, protoc is reached through the junction
+  `D:/mmo-armor-looks/build/_deps/protobuf-build` → `H:/mmo/build/_deps/protobuf-build`.
+
+## Client check recipe
+
+1. `MMO_E2E_STACK=7`, `MMO_E2E_MYSQL_PASSWORD` from the dev config, then
+   `tools/e2e/e2e_up.ps1 -BuildConfig Release -HostedMaps "0"` from `H:/mmo` (Release servers, no
+   firewall prompts). Check first that the ports and `127.0.0.9` are free; another session may run a stack.
+2. Create and dress characters with `bin/Release/e2e_client.exe --config <json> --script dress_<name>.lua
+   --character <name>` (configs from `e2e/runtime/stack7/e2e_client.json`, own name and gender).
+3. `python proxy.py 14424 600 127.0.0.9`, then `drive.ps1 -Name <name>`. The run config logs in,
+   `pick_<name>.lua` selects the character and enters the world, the staff goes to the backpack with
+   `PickupContainerItem(65295)` then `PickupContainerItem(65318)`, the UI is hidden, the camera orbits
+   twice (far and close).
+4. Tear down with `tools/e2e/e2e_down.ps1` (same `MMO_E2E_STACK`).
+
+## Remaining tasks
+
+Do them in this order, each for all four bodies, each checked in a preview and then in the client.
+
+- [ ] **Polish from the sample:** darken the robe cloth a notch; look at the elf bodies (man and woman) in
+      the client, they were built but only the humans were photographed.
+- [ ] **Robes (7):** 144 Initiate's (d131), 161 Linen (d396), 15 Harmony (d15, green collar with gold
+      trim), 102 Leyweave (d177), 116 Moth-Eaten Ritual (d112), 33 Acolyte (d143), 55 Luminous Aegis (d155).
+      Reuse the robe cut; vary collar, hem, sleeves, cord and paint after each icon.
+- [ ] **Belts, cords, sashes:** 17 Harmony Sash (d17), 27 Copper Chain (d141), 99 Rough Leather (d84),
+      101 Arcane Cord (d176), 134 Dawnmere Prayer Sash (d401), 153 Choirbinder's Sash (d402),
+      175 Scarecrow's Sash (d121), 325 Trailwarden (d375), 333 Mirestalker (d383), 53 Belt of Sanctity
+      (d153). Same tight fit as the innkeeper belt; each hides `Garb_Cord` and the shirts' own belts.
+- [ ] **Mail:** chests 26 (d140), 84 (d183), 133 (d230), 179 (d398), 146 (d232); legs 21 (d138), 85
+      (d227), 148 (d233).
+- [ ] **Single pieces:** 94 Rough Leather Cap (d79, hood), 104 Mystic Apprentice's Cowl (d179), high
+      boots 128 Reedwalker (d115) and 174 Furrow-Walker Boots (d397); colour fixes 16 Harmony Leggings (d16),
+      145 Initiate's Pants (d132), 6 Recruit's Boots (d404), also 103 and 81.
+- [ ] **NPCs** that wear these displays change with them (looks d5, 10, 16, 12, 132, 168, 131, 161, 80,
+      177, 140/138/22/141, 81, 84, 117): photograph a few in the client.
+- [ ] Extend `tools/tests/test_armor_looks.py` where a new rule appears; run it in the worktree.
+- [ ] Client pictures of the finished sets to the user.
+- [ ] Fast gate once on the final commit, then `/ship` after `feature/more-npc-outfits` has landed.
+      The data submodule branches must reach their GitHub `master` before the parent's gitlinks are
+      pushed (see the memory note on submodule pointer landing). Pushing is done by the user.
+
+## Notes
+
+- `Models/Character/Human/Male/HumanMale_Body01.hmi` is reported missing in the client log; the
+  unchanged male body mesh already references it. Not caused by this work.
+- `DestroyItem(65295, 1)` did not remove the staff; moving it into the backpack works.
