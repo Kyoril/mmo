@@ -275,6 +275,13 @@ namespace mmo
 		/// @return Vector of alive player units (possibly empty).
 		std::vector<GameUnitS*> GetPlayersInWorld(WorldInstance* world, bool includeObservers = false) const;
 
+		/// Collects the players a random player target may pick from. In a dungeon that is everyone
+		/// alive in it. On a persistent map a creature in combat only picks from the players it is
+		/// fighting, so a world boss never strikes someone at the other end of the map.
+		/// @param context The trigger context.
+		/// @return Vector of alive player units (possibly empty).
+		std::vector<GameUnitS*> GetPlayersForRandomTarget(TriggerContext& context) const;
+
 		/// Invokes a callback for each target an action resolves to. For most targets this is a single
 		/// object; for the AllPlayers target it is every player in the instance.
 		/// @param action The action whose target should be resolved.

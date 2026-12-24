@@ -137,6 +137,11 @@ namespace mmo
 		return true;
 	}
 
+	bool CreatureAI::IsPresent(GameUnitS& unit) const
+	{
+		return unit.IsAlive() && unit.GetWorldInstance() != nullptr && unit.GetWorldInstance() == m_controlled.GetWorldInstance();
+	}
+
 	void CreatureAI::EnterCombat(GameUnitS& victim)
 	{
 		auto state = std::make_shared<CreatureAICombatState>(*this, victim);
@@ -350,7 +355,7 @@ namespace mmo
 			return;
 		}
 
-		if (!threat.IsAlive() || !controlled.UnitIsEnemy(threat))
+		if (!IsPresent(threat) || !controlled.UnitIsEnemy(threat))
 		{
 			return;
 		}

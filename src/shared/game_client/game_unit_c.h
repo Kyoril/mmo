@@ -26,6 +26,7 @@
 #include "glider_visual.h"
 #include "glider_sound_cues.h"
 #include "glider_usability.h"
+#include "interaction_sparkles.h"
 #include "shared/audio/audio.h"
 #include "animation/animation_context.h"
 #include "unit_cast_info.h"
@@ -1332,8 +1333,8 @@ namespace mmo
 		/// @return false if the model was loaded before (or is unknown) and can be applied at once.
 		bool CollectUnloadedModelFiles(uint32 displayId, std::vector<String>& outFiles) const;
 
-		ParticleSystem* m_sparkEmitter = nullptr;
-		SceneNode* m_sparkEmitterNode = nullptr;
+		/// @brief The sparkle of a body that can be looted, or null.
+		std::unique_ptr<InteractionSparkles> m_sparkles;
 
 		/// @brief Smoothly interpolated swim pitch (radians) currently applied to the mesh. Blends
 		/// toward the control pitch while swimming and moving, and toward 0 when idle/out of water.

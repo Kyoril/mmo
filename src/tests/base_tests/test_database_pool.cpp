@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -279,4 +280,43 @@ TEST_CASE("DatabasePoolPingsEverySlotOnItsOwnThread", "[database_pool]")
 	std::sort(threads.begin(), threads.end());
 	threads.erase(std::unique(threads.begin(), threads.end()), threads.end());
 	CHECK(threads.size() == 3);
+}
+
+// A ping that is running when the pool stops has no armed timer that could be cancelled. It must
+// not arm the next one, or the slot's thread never ends and the server never exits.
+TEST_CASE("DatabasePoolStopEndsAPingThatIsRunning", "[database_pool]")
+{
+	struct State
+	{
+		std::promise<void> pingStarted;
+		std::atomic<int> pings{ 0 };
+	};
+	const auto state = std::make_shared<State>();
+
+	std::shared_ptr<DatabasePool<FakeDatabase>> pool = DatabasePool<FakeDatabase>::Create(1,
+		[](std::size_t index) { return std::make_unique<FakeDatabase>(index); },
+		[state](FakeDatabase&)
+		{
+			if (state->pings++ == 0)
+			{
+				state->pingStarted.set_value();
+				std::this_thread::sleep_for(std::chrono::milliseconds(200));
+			}
+		},
+		std::chrono::milliseconds(20));
+	REQUIRE(pool != nullptr);
+	state->pingStarted.get_future().wait();
+
+	// On a thread of its own, so that a pool which does not stop fails the test and does not hang it.
+	auto stopped = std::make_shared<std::promise<void>>();
+	auto hasStopped = stopped->get_future();
+	std::thread([pool, stopped]()
+	{
+		pool->Stop();
+		stopped->set_value();
+	}).detach();
+	pool.reset();
+
+	CHECK(hasStopped.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+	CHECK(state->pings == 1);
 }

@@ -9,6 +9,7 @@
 #include "graphics/global_shader_parameters.h"
 #include "graphics/material.h"
 #include "graphics/material_instance.h"
+#include "scene_graph/camera.h"
 #include "scene_graph/render_queue.h"
 #include "scene_graph/renderable.h"
 
@@ -42,8 +43,9 @@ namespace
 	class TestRenderable final : public Renderable
 	{
 	public:
-		explicit TestRenderable(MaterialPtr material)
+		explicit TestRenderable(MaterialPtr material, const float squaredViewDepth = 0.0f)
 			: m_material(std::move(material))
+			, m_squaredViewDepth(squaredViewDepth)
 		{
 		}
 
@@ -51,12 +53,13 @@ namespace
 
 		[[nodiscard]] const Matrix4& GetWorldTransform() const override { return Matrix4::Identity; }
 
-		[[nodiscard]] float GetSquaredViewDepth(const Camera&) const override { return 0.0f; }
+		[[nodiscard]] float GetSquaredViewDepth(const Camera&) const override { return m_squaredViewDepth; }
 
 		[[nodiscard]] MaterialPtr GetMaterial() const override { return m_material; }
 
 	private:
 		MaterialPtr m_material;
+		float m_squaredViewDepth;
 	};
 
 	/// Records the order in which a collection hands out its renderables.
@@ -160,4 +163,43 @@ TEST_CASE("Other groups keep their priority order for scene colour samplers", "[
 	REQUIRE(order.size() == 2);
 	CHECK(order[0] == &first);
 	CHECK(order[1] == &water);
+}
+
+TEST_CASE("Transparent effects are drawn from far to near, each with its layers in order", "[render_queue]")
+{
+	// Every layer has a material of its own, like the halo, the smoke and the threads of a spell effect. Their
+	// addresses say nothing about the order in which they belong on top of each other.
+	std::vector<std::unique_ptr<TestRenderable>> nearEffect;
+	std::vector<std::unique_ptr<TestRenderable>> farEffect;
+	RenderQueue queue;
+	for (int layer = 0; layer < 8; ++layer)
+	{
+		nearEffect.push_back(std::make_unique<TestRenderable>(MakeMaterial("Near", false), 4.0f));
+		queue.AddRenderable(*nearEffect.back(), RenderQueueGroupId::Transparent, 0);
+	}
+	for (int layer = 0; layer < 8; ++layer)
+	{
+		farEffect.insert(farEffect.begin() + (layer / 2), std::make_unique<TestRenderable>(MakeMaterial("Far", false), 900.0f));
+	}
+	for (const auto& layer : farEffect)
+	{
+		queue.AddRenderable(*layer, RenderQueueGroupId::Transparent, 0);
+	}
+
+	RenderQueueGroup* group = queue.GetQueueGroup(RenderQueueGroupId::Transparent);
+	REQUIRE(group != nullptr);
+
+	queue.SortByMaterial();
+	group->SortByDepth(Camera("Viewer"));
+
+	std::vector<Renderable*> expected;
+	for (const auto& layer : farEffect)
+	{
+		expected.push_back(layer.get());
+	}
+	for (const auto& layer : nearEffect)
+	{
+		expected.push_back(layer.get());
+	}
+	CHECK(DrawOrder(*group) == expected);
 }

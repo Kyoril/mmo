@@ -8,13 +8,14 @@ namespace mmo
 	WebService::WebService(
 	    asio::io_service &service,
 	    uint16 port,
+	    const asio::ip::address &bindAddress,
 	    String password,
 	    PlayerManager &playerManager,
 		IDatabase &database,
 		MOTDManager &motdManager,
 		TimeOfDayManager &timeOfDayManager
 	)
-		: web::WebService(service, port)
+		: web::WebService(service, port, bindAddress)
 		, m_playerManager(playerManager)
 		, m_database(database)
 		, m_motdManager(motdManager)

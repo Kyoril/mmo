@@ -11,7 +11,7 @@ were invisible to every layer that existed at the time.
 | Unit (all) | `cd build && ctest -C Debug --output-on-failure` | Every suite under `src/tests/`; build them with the `all_tests` target |
 | Unit (network) | `bin/Debug/network_tests.exe`, `game_protocol_tests.exe` | Protocol framing, socket-level `Connection` / `EncryptedConnection` behaviour, the acceptor, the shutdown-signal helper |
 | Unit (per tier) | `bin/Debug/login_server_tests.exe`, `game_server_tests.exe`, `realm_server_tests.exe` | Session lifecycle, HTTP handlers, groups, friends, MOTD, game-server logic |
-| E2E | `powershell -File tools/e2e/e2e_run.ps1` | Real login → realm → world stack driven by a scripted client |
+| E2E | `powershell -File tools/e2e/e2e_run.ps1` | Real login → realm → world stack driven by a scripted client; `-Parallel` runs the suite on two stacks at once, as the gate does |
 | Shutdown | `python tools/shutdown_check.py` | Each tier exits cleanly on a stop signal |
 | Gate | `powershell -File tools/gate/verify.ps1` | Build + all unit suites + Linux (WSL) + E2E; `-Tier fast` without the last two |
 
@@ -29,6 +29,13 @@ would only assert that the code calls what the mock expects.
 
 Each file opens with a test that asserts positive delivery. Without one, a later
 "nothing was received" assertion cannot be told apart from a broken fixture.
+
+## Test stacks listen on loopback only
+
+Every config of a test stack sets `bindAddress = "127.0.0.1"` right after `version`; all ports of the server are then
+opened on that address. Windows Firewall asks about every new executable that listens on all interfaces, so without the
+key each new worktree raises a modal prompt, and nightly runs pile them up. Scripts that write their own server configs
+must set it too. The default is `0.0.0.0` (every interface), which the live servers and a stack for the local network need.
 
 ## Shutdown testing
 

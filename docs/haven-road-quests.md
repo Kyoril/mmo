@@ -200,8 +200,9 @@ road's own lamps use. Lighting one swaps 15 for 10.
 The eight spawns no longer stand between the road's lamp posts: they **are** eight of them. The
 eight `Road lantern` placements from the inn down to the ambush were removed from the world and the
 quest objects took their exact transforms, so the row reads as one line of lamps, eight of which
-happen to be dark. They have no point light of their own (an object display is a mesh, not a world
-model), so that stretch is darker at night than it was — the glow on the lit mesh is the only cue.
+happen to be dark. Since 2026-12-24 the display of the lit lantern carries a point light of its own
+(`light` in `object_displays.data`, see [kingsroad.md](kingsroad.md)), so every lantern a player lights
+really lights the road until it resets.
 
 ### Other patterns used (existing mechanics)
 
@@ -253,8 +254,7 @@ model), so that stretch is darker at night than it was — the glow on the lit m
 - **The Crossroads Inn's interior.** Marta Coldwell stands behind the bar, at the spot Old Harbin
   has in the same building in Oakenshire. Not checked in the client.
 - **Visuals.** The quest objects reuse existing meshes (road lantern, brazier, root, boat, a small
-  rune stone). Lighting a lantern has no flame effect yet; see "The road lamps" below for what it
-  does do.
+  rune stone). A lit lantern glows and gives light, it has no flame effect.
 - **Locales.** English and German (Ihr/Euch) are written. French and Russian fall back to English.
 - **Not played in the real client.** The E2E client has no quest dialogue UI: the item-started
   quest (84), the gossip texts and the timed quest's countdown are verified on the server side only.

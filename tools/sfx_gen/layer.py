@@ -19,6 +19,9 @@ Checked-in mixes live in the recipe modules (``MIXES``); render one from the dow
 layer takes, named ``<SoundKey>_take<n>.wav``:
 
     py tools/sfx_gen/layer.py out.wav --recipe human --mix CallOfTheWatch --layer-dir <dir>
+
+A mix entry with ``"loop": True`` combines layers that are seamless loops already into one that still loops: all of
+them start at zero, have the same length, and nothing is trimmed or faded.
 """
 
 from __future__ import annotations
@@ -76,10 +79,24 @@ def mix(layers: Sequence[Tuple[np.ndarray, Layer]], sample_rate: int) -> np.ndar
     return out
 
 
-def render(layers: Sequence[Layer], out_path: str, target_dbfs: float = -3.0) -> dict:
+def mix_loop(layers: Sequence[Tuple[np.ndarray, Layer]], sample_rate: int) -> np.ndarray:
+    """Sum seamless loops of equal length. Anything that would break the seam is refused."""
+    lengths = {len(samples) for samples, _ in layers}
+    if len(lengths) > 1:
+        raise ValueError(f"the layers of a loop must have the same length, got {sorted(lengths)} samples")
+    for _, spec in layers:
+        if spec.offset != 0.0 or spec.length is not None:
+            raise ValueError(f"{spec.path}: a layer of a loop cannot be moved or cut")
+    return mix(layers, sample_rate)
+
+
+def render(layers: Sequence[Layer], out_path: str, target_dbfs: float = -3.0, loop: bool = False) -> dict:
     """Decode, mix, postprocess and write the layered sound; returns basic stats."""
     decoded = [(postprocess.decode_to_mono(spec.path), spec) for spec in layers]
-    mixed = postprocess.process(mix(decoded, postprocess.RATE), postprocess.RATE, target_dbfs)
+    if loop:
+        mixed = postprocess.normalize_peak(mix_loop(decoded, postprocess.RATE), target_dbfs)
+    else:
+        mixed = postprocess.process(mix(decoded, postprocess.RATE), postprocess.RATE, target_dbfs)
     postprocess.write_wav(out_path, mixed)
     return {"peak": float(np.max(np.abs(mixed))) if len(mixed) else 0.0,
             "duration": len(mixed) / postprocess.RATE}
@@ -116,11 +133,13 @@ def main():
     args = parser.parse_args()
     if bool(args.recipe) != bool(args.mix):
         parser.error("--recipe and --mix go together")
+    loop = False
     if args.recipe:
         mixes = importlib.import_module(f"recipes.{args.recipe}").MIXES
         if args.mix not in mixes:
             parser.error(f"recipe {args.recipe} has no mix {args.mix!r}: {sorted(mixes)}")
         layers, target = recipe_layers(mixes[args.mix], args.layer_dir), mixes[args.mix]["target_dbfs"]
+        loop = mixes[args.mix].get("loop", False)
     else:
         if not args.layer:
             parser.error("give --layer arguments or --recipe/--mix")
@@ -128,7 +147,7 @@ def main():
     missing = [spec.path for spec in layers if not os.path.isfile(spec.path)]
     if missing:
         parser.error("missing layer files: " + ", ".join(missing))
-    stats = render(layers, args.out, target)
+    stats = render(layers, args.out, target, loop)
     print("wrote %s  peak=%.3f  duration=%.2fs" % (args.out, stats["peak"], stats["duration"]))
 
 

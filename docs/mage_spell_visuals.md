@@ -1,12 +1,15 @@
 # Mage spell presentation
 
-Date: 2026-10-02. Status: particles, sounds, visualization kits and two engine fixes installed;
-in-game art/audio acceptance still required.
+Date: 2026-10-02, particles and sounds rebuilt on 2026-12-24 (design:
+[2026-12-24-mage-vfx-design.md](superpowers/specs/2026-12-24-mage-vfx-design.md)).
+
+The first version was built from soft blobs and star sprites and looked coarse and cartoonish. The rebuild
+keeps kits, spell links and file names and replaces the content of all 27 effects and 23 sounds.
 
 Follows the warrior pass ([warrior_spell_visuals.md](warrior_spell_visuals.md)) and keeps its
 rules: no kit sets `duration_ms`, kits use `sound_ids` (catalog entries) rather than raw paths,
-stylized-fantasy particles built from density at low alpha because the renderer has no additive
-blending and no bloom.
+one identity per school. The warriors' rule to build brightness from density at low alpha does not apply
+here any more: the mage's particles use a glow material that emits light and blooms.
 
 ## What was there before
 
@@ -28,13 +31,16 @@ with eyes closed:
 
 | School | Particles | Audio |
 |---|---|---|
-| Frost | white-hot core, pale cyan, deep azure; snowflake stars, stretched shards, low mist | glassy chimes, cracking ice, cold wind, bell-like tails |
-| Fire | yellow-white core, orange, crimson; roiling flame puffs, embers, sparse smoke | ignition whoosh, crackle, deep explosive body |
-| Arcane | pink-white core, violet, magenta; orbiting motes, four-point stars, clean rings | resonant tonal chimes, choral-synth pad, glitter |
+| Frost | hair-thin cold threads, tumbling splinters that flash, fibrous low mist, ice spikes on the ground | glassy chimes, cracking ice, cold wind, bell-like tails |
+| Fire | licking flames that burn away from the edge, embers that fly in arcs, little smoke | ignition whoosh, crackle, deep explosive body |
+| Arcane | threads of light that wrap balls and bodies, a hairline rune circle on the ground, dust of light | resonant tonal chimes, choral-synth pad, glitter |
 
-Recipes: `tools/particle_gen/recipes/mage_{common,frost,fire,arcane}.py`, output in
-`data/client/Particles/Mage/`. Sounds: `tools/sfx_gen/recipes/mage.py`, output in
-`data/client/Sound/Spells/Mage/`.
+The rules that all effects share are in [particle_style.md](particle_style.md). Ribbons behind a projectile live
+0.3 s. Longer ones draw a ring where the projectile stopped.
+
+Recipes: `tools/particle_gen/recipes/mage_{common,frost,fire,arcane}.py` on top of `fx_common.py`, output in
+`data/client/Particles/Mage/`; material and sprites in `data/client/Particles/FX/`. Sounds:
+`tools/sfx_gen/recipes/mage_layers.py`, output in `data/client/Sound/Spells/Mage/`.
 
 ## Installed presentation
 
@@ -130,19 +136,22 @@ None of these touch the wire: visualization contents and event values never cros
 
 ## Sounds
 
-See `tools/sfx_gen/recipes/mage.py`. 23 sounds, generated with ElevenLabs
-`eleven_text_to_sound_v2`, four takes each, preselected on measurements (attack time, peak
-position, loop seam). The three channel sounds are generated with the model's `loop` option and
-fetched with `fetch.py --loop` (`postprocess.process_loop`): no trimming or one-shot fades, only
+See `tools/sfx_gen/recipes/mage_layers.py`. 23 sounds, each mixed with `tools/sfx_gen/layer.py` from two to
+five separately generated layers (attack, body, detail, tail; ElevenLabs `eleven_text_to_sound_v2`). One prompt
+that lists several elements comes back as one dominant sound, so every element has its own prompt. Balance and
+level were set by measurement; the three channel loops have different peak targets because they are matched by
+loudness. `recipes/mage.py` holds the prompts of the first version.
+
+The three channel sounds are mixed from layers that are seamless loops already (`"loop": True`). Such layers are
+generated with the model's `loop` option and fetched with `fetch.py --loop` (`postprocess.process_loop`): no
+trimming or one-shot fades, only
 a 40 ms *linear* seam crossfade and normalisation. Linear because the two ends of a near-seamless
 loop are strongly correlated, and an equal-power blend of correlated signals swells by up to
 3 dB mid-fade.
 
 ## Remaining work
 
-- In-game acceptance of every effect, especially ring and star sprites (the preview draws every
-  sprite as a soft blob) and effects placed by height tricks from a feet origin (SleepAura,
-  FireballBurn, ManastoneConjure).
+- The sounds have been checked by measurement and mix, not yet by ear in a fight.
 - Frost Nova and Arcane Pulse play their ground effect from CAST_SUCCEEDED on the caster; there
   is no per-target impact for AoE spells (the same confirmed-hit-list limitation as Cleave).
 - Projectile ribbon trails and projectile lights still pop on impact; only particle trails fade.

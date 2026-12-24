@@ -71,7 +71,8 @@ namespace mmo
 			m_connection->Post([connection = m_connection]() { connection->close(); });
 		}
 
-		void Send(const std::vector<char>& packet, const bool flush)
+		/// Adds a packet to those that go out with the next Flush, and makes sure there is one.
+		void Send(const std::vector<char>& packet)
 		{
 			if (packet.size() < game::Crypt::CryptedSendLength)
 			{
@@ -82,19 +83,10 @@ namespace mmo
 			const size_t begin = buffer.size();
 			buffer.append(packet.data(), packet.size());
 			m_connection->GetCrypt().EncryptSend(reinterpret_cast<uint8*>(&buffer[begin]), game::Crypt::CryptedSendLength);
-			if (flush)
+			if (!m_isFlushPending)
 			{
-				m_connection->flush();
-			}
-			else if (!m_isFlushPending)
-			{
-				// Nobody else is sure to flush this connection: it carries the packets of one client only.
 				m_isFlushPending = true;
-				m_connection->Post([strongThis = shared_from_this()]()
-				{
-					strongThis->m_isFlushPending = false;
-					strongThis->m_connection->flush();
-				});
+				m_server->QueueFlush(shared_from_this());
 			}
 
 			if (!m_hasViolated && m_connection->GetPendingSendSize() > m_server->m_limits.maxPendingSendSize)
@@ -103,6 +95,13 @@ namespace mmo
 				m_hasViolated = true;
 				m_connection->Abort();
 			}
+		}
+
+		/// Sends what was collected.
+		void Flush()
+		{
+			m_isFlushPending = false;
+			m_connection->flush();
 		}
 
 		/// Lets time pass.
@@ -282,6 +281,7 @@ namespace mmo
 		, m_host(host)
 		, m_limits(limits)
 		, m_tickTimer(ioService)
+		, m_flushTimer(ioService)
 	{
 	}
 
@@ -307,12 +307,15 @@ namespace mmo
 
 		m_server->connected().connect(*this, &PlayerServer::OnAccepted);
 		m_server->startAccept();
+		m_isStopped = false;
 		ScheduleTick();
 		return true;
 	}
 
 	void PlayerServer::Stop()
 	{
+		m_isStopped = true;
+
 		if (m_server)
 		{
 			m_server->Stop();
@@ -320,7 +323,9 @@ namespace mmo
 
 		asio::error_code error;
 		m_tickTimer.cancel(error);
+		m_flushTimer.cancel(error);
 
+		m_unflushed.clear();
 		m_byCharacter.clear();
 		m_waiting.clear();
 		for (const std::shared_ptr<Session>& session : std::exchange(m_sessions, {}))
@@ -334,11 +339,11 @@ namespace mmo
 		return m_byCharacter.contains(characterGuid);
 	}
 
-	void PlayerServer::Send(const uint64 characterGuid, const std::vector<char>& packet, const bool flush)
+	void PlayerServer::Send(const uint64 characterGuid, const std::vector<char>& packet)
 	{
 		if (const auto it = m_byCharacter.find(characterGuid); it != m_byCharacter.end())
 		{
-			it->second->Send(packet, flush);
+			it->second->Send(packet);
 		}
 	}
 
@@ -415,6 +420,11 @@ namespace mmo
 
 	void PlayerServer::ScheduleTick()
 	{
+		if (m_isStopped)
+		{
+			return;
+		}
+
 		m_tickTimer.expires_after(m_limits.tickInterval);
 		m_tickTimer.async_wait([this](const asio::error_code& error)
 		{
@@ -448,6 +458,30 @@ namespace mmo
 			}
 		}
 		ScheduleTick();
+	}
+
+	void PlayerServer::QueueFlush(const std::shared_ptr<Session>& session)
+	{
+		m_unflushed.push_back(session);
+		if (m_unflushed.size() > 1)
+		{
+			// The timer runs already. One for all: a timer per client would cost what collecting saves.
+			return;
+		}
+
+		m_flushTimer.expires_after(m_limits.sendInterval);
+		m_flushTimer.async_wait([this](const asio::error_code& error)
+		{
+			if (error)
+			{
+				return;
+			}
+
+			for (const std::shared_ptr<Session>& unflushed : std::exchange(m_unflushed, {}))
+			{
+				unflushed->Flush();
+			}
+		});
 	}
 
 	void PlayerServer::Forget(const std::shared_ptr<Session>& session)

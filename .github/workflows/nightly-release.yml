@@ -66,16 +66,26 @@ jobs:
     if: needs.check.outputs.proceed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    permissions:
+      actions: read
+      contents: read
     env:
       CC: gcc-13
       CXX: g++-13
+      CCACHE_DIR: ${{ github.workspace }}/../ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 3G
       MMO_GATE_PYTHON: python3
       MMO_E2E_MYSQL_USER: root
       MMO_E2E_MYSQL_PASSWORD: root
     steps:
-      - name: Free disk space (data/client is ~8 GB)
+      - name: Free disk space if it is short (data/client is ~8 GB)
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          # Takes one and a half minutes, and most runners have more than enough.
+          if [ "$(df --output=avail -BG / | tail -n 1 | tr -dc 0-9)" -lt 60 ]
+          then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          fi
           df -h /
 
       - uses: actions/checkout@v4
@@ -93,19 +103,32 @@ jobs:
       # A stalled Ubuntu mirror once hung apt-get for the whole job timeout; the script caps it.
       - name: Install toolchain
         timeout-minutes: 15
-        run: bash tools/release/apt_install.sh gcc-13 g++-13 ninja-build libmysqlclient-dev uuid-dev ffmpeg
+        run: bash tools/release/apt_install.sh gcc-13 g++-13 ninja-build ccache libmysqlclient-dev uuid-dev ffmpeg
 
       - name: Start MySQL (preinstalled on the runner, root/root)
         run: |
           sudo systemctl start mysql.service
           mysql -uroot -proot -h127.0.0.1 -e "SELECT VERSION();"
 
+      # Filled by "Linux Servers" (ccpp.yml) after every push to develop. System, compiler, generator
+      # and options must stay the same in both, or nothing in it is ever used.
+      - name: Restore compiler cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/restore_ccache.sh "$GITHUB_REPOSITORY"
+
       - name: Configure
-        run: cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DMMO_WITH_DEV_COMMANDS=ON
+        run: >-
+          cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DMMO_WITH_DEV_COMMANDS=ON
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Full gate
         shell: pwsh
         run: ./tools/gate/verify.ps1 -Tier full
+
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats
 
       # The summary alone, at a fixed path: publish reads it, whatever the logs artifact holds.
       - name: Upload gate summary
@@ -126,6 +149,7 @@ jobs:
             tools/gate/last_report.json
             tools/gate/logs/
             e2e/runtime/logs/
+            e2e/runtime/stack9/logs/
 
   client:
     needs: [check, gate]

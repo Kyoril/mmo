@@ -116,6 +116,7 @@
 #include "editors/pcg_control_type_editor/pcg_control_type_editor.h"
 #include "prop_kit_job.h"
 #include "entities_to_world_model_job.h"
+#include "particle_capture_job.h"
 #include "editors/mesh_editor/mesh_editor_instance.h"
 #include "editors/color_curve_editor/color_curve_editor.h"
 #include "editors/particle_system_editor/particle_system_editor.h"
@@ -760,6 +761,29 @@ int main(int argc, char* arg[])
 				}
 
 				PostQuitMessage(mmo::ApplyPropKitJob(args[i + 1]) ? 0 : 1);
+				break;
+			}
+
+			if (std::string(args[i]) == "--capture-particles")
+			{
+				// `--capture-particles <job.json>` renders particle effects to pictures
+				// (see particle_capture_job.h; exit code 1 on failure). The log lies next to the job as
+				// <job>.log, so that several captures can run at the same time.
+				static std::ofstream captureLog(i + 1 < argCount ? std::string(args[i + 1]) + ".log" : "capture_particles.log",
+					std::ios::out | std::ios::trunc);
+				static std::mutex captureLogMutex;
+				mmo::g_DefaultLog.signal().connect([](const mmo::LogEntry& entry)
+				{
+					std::scoped_lock lock{ captureLogMutex };
+					captureLog << entry.message << std::endl;
+				});
+
+				if (missingArgs(i, 1, "--capture-particles <job.json>"))
+				{
+					break;
+				}
+
+				PostQuitMessage(mmo::CaptureParticlesJob(args[i + 1]) ? 0 : 1);
 				break;
 			}
 

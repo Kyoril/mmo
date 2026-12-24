@@ -43,6 +43,10 @@ namespace mmo
 		/// file://<dir> writes each upload into that directory instead (tests).
 		String crashReportApiUrl{ "https://error.mmo-dev.net" };
 
+		/// IPv4 address all ports of this server are opened on. The default opens them on every network
+		/// interface; test stacks use 127.0.0.1, for which Windows Firewall never asks.
+		String bindAddress{ "0.0.0.0" };
+
 		/// The port to be used for a web connection.
 		uint16 webPort;
 		/// The port to be used for an ssl web connection.
@@ -74,6 +78,8 @@ namespace mmo
 		String playerPublicAddress;
 		/// Port under which players reach this node, if it differs from playerPort. 0: the same.
 		uint16 playerPublicPort{ 0 };
+		/// Milliseconds for which packets to a player who is connected directly are collected, to be sent together.
+		uint32 playerSendIntervalMs{ 10 };
 
 		/// Gets the port players connect to.
 		uint16 GetPlayerPublicPort() const { return playerPublicPort != 0 ? playerPublicPort : playerPort; }

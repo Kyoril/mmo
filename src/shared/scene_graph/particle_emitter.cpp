@@ -70,6 +70,49 @@ namespace mmo
 				std::sin(p.x * 1.9f + t * 0.8f) + std::cos(p.y * 1.4f - t * 1.3f)) * 0.5f;
 		}
 
+		/// Farthest a particle with a trail turns around the emitter between two points of its path, in radians.
+		constexpr float MaxTrailOrbitStep = 0.2f;
+
+		/// Most steps per frame and particle that this may cost.
+		constexpr uint32 MaxTrailOrbitSteps = 16;
+
+		/// @brief Fractional part, for deriving several random values from a particle's one random phase.
+		float Fraction(const float value)
+		{
+			return value - std::floor(value);
+		}
+
+		/// @brief The axis a particle circles when every particle has its own. Stays the same for its whole life.
+		Vector3 OwnOrbitAxis(const Particle& particle)
+		{
+			constexpr float twoPi = 6.2831853f;
+			const float height = Fraction(particle.randomPhase * 17.3f) * 2.0f - 1.0f;
+			const float turn = Fraction(particle.randomPhase * 5.77f) * twoPi;
+			const float width = std::sqrt(std::max(0.0f, 1.0f - height * height));
+			return Vector3(std::cos(turn) * width, height, std::sin(turn) * width);
+		}
+
+		/// @brief Orients a tumbling splinter: it spins around its long axis while that axis slowly turns.
+		/// @param particle The particle.
+		/// @param right Receives the unit vector across the splinter.
+		/// @param up Receives the unit vector along the splinter.
+		void GetTumblingAxes(const Particle& particle, Vector3& right, Vector3& up)
+		{
+			constexpr float twoPi = 6.28318531f;
+
+			// Evenly spread directions, so that a cloud of splinters has no common grain.
+			const float height = Fraction(particle.randomPhase * 13.7f) * 2.0f - 1.0f;
+			const float turn = Fraction(particle.randomPhase * 7.31f) * twoPi + particle.rotation * 0.37f;
+			const float radius = std::sqrt(std::max(0.0f, 1.0f - height * height));
+			up = Vector3(radius * std::cos(turn), height, radius * std::sin(turn));
+
+			Vector3 side = up.Cross(std::abs(height) > 0.95f ? Vector3::UnitX : Vector3::UnitY);
+			side.Normalize();
+			const Vector3 front = side.Cross(up);
+
+			right = side * std::cos(particle.rotation) + front * std::sin(particle.rotation);
+		}
+
 		uint32 PackColorAbgr(const Vector4& color)
 		{
 			const auto clamp01 = [](float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); };
@@ -79,6 +122,19 @@ namespace mmo
 				(static_cast<uint32>(clamp01(color.y) * 255.0f) << 8) |
 				(static_cast<uint32>(clamp01(color.x) * 255.0f));
 		}
+	}
+
+	Vector3 GetParticleNormal(const Vector3& right, const Vector3& up, const Vector3& toCamera)
+	{
+		Vector3 normal = right.Cross(up);
+		if (normal.GetSquaredLength() < 1e-6f)
+		{
+			// A particle without size, or a line. Any side will do as long as the viewer sees it.
+			normal = toCamera.GetSquaredLength() > 1e-6f ? toCamera : Vector3::UnitY;
+		}
+
+		normal.Normalize();
+		return normal.Dot(toCamera) < 0.0f ? -normal : normal;
 	}
 
 	// ========================================================================
@@ -125,8 +181,7 @@ namespace mmo
 
 	float ParticleRenderable::GetSquaredViewDepth(const Camera& camera) const
 	{
-		const Vector3 emitterPos = m_parent.GetEmitterWorldPosition();
-		const Vector3 diff = emitterPos - camera.GetDerivedPosition();
+		const Vector3 diff = m_parent.GetSystemWorldPosition() - camera.GetDerivedPosition();
 		return diff.GetSquaredLength();
 	}
 
@@ -166,32 +221,9 @@ namespace mmo
 		const float dv = 1.0f / static_cast<float>(spriteRows);
 
 		EnsureIndexBuffer(particleCount);
-
-		const size_t requiredBufferSize = vertexCount;
-		if (!m_vertexBuffer || m_vertexBuffer->GetVertexCount() < requiredBufferSize)
-		{
-			size_t newSize = requiredBufferSize;
-			if (m_vertexBuffer)
-			{
-				newSize = m_vertexBuffer->GetVertexCount() * 2;
-				if (newSize < requiredBufferSize)
-				{
-					newSize = requiredBufferSize;
-				}
-			}
-
-			m_vertexBuffer = m_device.CreateVertexBuffer(
-				newSize,
-				sizeof(POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX),
-				BufferUsage::DynamicWriteOnlyDiscardable,
-				nullptr);
-
-			m_vertexData->vertexBufferBinding->SetBinding(0, m_vertexBuffer);
-		}
+		EnsureVertexBuffer(vertexCount);
 
 		auto* vertices = static_cast<POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX*>(m_vertexBuffer->Map(LockOptions::Discard));
-
-		const Vector3 normal = camForward;
 
 		for (size_t i = 0; i < particleCount; ++i)
 		{
@@ -203,9 +235,32 @@ namespace mmo
 
 			Vector3 rightOffset;
 			Vector3 upOffset;
+			Vector4 particleColor = particle.color;
 
 			switch (params.renderMode)
 			{
+			case ParticleRenderMode::Tumbling:
+			{
+				Vector3 right;
+				Vector3 up;
+				GetTumblingAxes(particle, right, up);
+
+				// A splinter flashes in the moment it faces the camera, like a flake that catches the light.
+				Vector3 toCamera = camera.GetDerivedPosition() - worldPos;
+				if (toCamera.GetSquaredLength() > 1e-6f)
+				{
+					toCamera.Normalize();
+				}
+				const float facing = std::abs(right.Cross(up).Dot(toCamera));
+				const float flash = std::pow(facing, 8.0f);
+				const float glint = std::clamp(params.glint, 0.0f, 1.0f);
+				particleColor.w *= (1.0f - glint) + glint * flash;
+
+				rightOffset = right * halfSize;
+				upOffset = up * (halfSize * std::max(1.0f, params.lengthScale));
+				break;
+			}
+
 			case ParticleRenderMode::VelocityAligned:
 			case ParticleRenderMode::Stretched:
 			{
@@ -277,7 +332,7 @@ namespace mmo
 			}
 			}
 
-			const uint32 color = PackColorAbgr(particle.color);
+			const uint32 color = PackColorAbgr(particleColor);
 
 			const uint32 frame = (spriteTotal > 0) ? (particle.spriteIndex % spriteTotal) : 0;
 			const uint32 col = frame % spriteCols;
@@ -289,6 +344,7 @@ namespace mmo
 
 			const Vector3 tangent = rightOffset.NormalizedCopy();
 			const Vector3 binormal = upOffset.NormalizedCopy();
+			const Vector3 normal = GetParticleNormal(tangent, binormal, camera.GetDerivedPosition() - worldPos);
 
 			const size_t baseIndex = i * 4;
 
@@ -337,6 +393,158 @@ namespace mmo
 		m_indexData->indexStart = 0;
 	}
 
+	/// Half the width of the thinnest ribbon as seen from the camera, in radians. About two pixels on a 1080p screen:
+	/// the bright line in the middle of a thread is a quarter of its width.
+	static constexpr float MinTrailAngle = 0.0015f;
+
+	void ParticleRenderable::RebuildTrailBuffers(const std::vector<Particle>& particles, const ParticleTrailPool& trails,
+		const Camera& camera)
+	{
+		const uint32 segments = trails.GetSegments();
+		const size_t trailCount = std::min(particles.size(), GetMaxTrails(segments));
+		if (trailCount == 0)
+		{
+			m_vertexData->vertexCount = 0;
+			m_indexData->indexCount = 0;
+			return;
+		}
+
+		const size_t vertexCount = trailCount * segments * 2;
+		EnsureTrailIndexBuffer(trailCount, segments);
+		EnsureVertexBuffer(vertexCount);
+		m_trailPoints.resize(segments);
+
+		const Matrix4& bake = m_parent.IsTrailInWorld() ? Matrix4::Identity : m_parent.GetWorldTransform();
+		const Vector3 cameraPos = camera.GetDerivedPosition();
+		const Vector3 camRight = camera.GetDerivedOrientation() * Vector3::UnitX;
+		// Towards the viewer, like the normal of every other particle.
+		const Vector3 normal = camera.GetDerivedOrientation() * Vector3::UnitZ;
+
+		auto* vertices = static_cast<POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX*>(m_vertexBuffer->Map(LockOptions::Discard));
+
+		for (size_t i = 0; i < trailCount; ++i)
+		{
+			const Particle& particle = particles[i];
+			const float halfSize = particle.size * 0.5f;
+
+			trails.GetPoints(particle.trailSlot, m_trailPoints.data());
+			for (Vector3& point : m_trailPoints)
+			{
+				point = bake.TransformAffine(point);
+			}
+
+			// A trail that is still growing ends at its spawn point, and has to taper off there.
+			const float fill = std::max(trails.GetFill(particle.trailSlot), 0.001f);
+
+			Vector3 across = camRight;
+			for (uint32 s = 0; s < segments; ++s)
+			{
+				const Vector3& point = m_trailPoints[s];
+				const Vector3 along = m_trailPoints[s > 0 ? s - 1 : 0] - m_trailPoints[s + 1 < segments ? s + 1 : s];
+
+				// Where the ribbon runs straight at the camera or has no length yet, the last side is kept,
+				// which avoids a twist.
+				const Vector3 toCamera = cameraPos - point;
+				Vector3 side = along.Cross(toCamera);
+				float slant = 1.0f;
+				if (side.GetSquaredLength() > 1e-10f)
+				{
+					// The sine of the angle between ribbon and line of sight. A ribbon seen almost end-on has no
+					// length on the screen, and at full width its points would fan out into a star.
+					slant = side.GetLength() / (along.GetLength() * toCamera.GetLength());
+					side.Normalize();
+					across = side;
+				}
+
+				const float t = std::min(1.0f, static_cast<float>(s) / (static_cast<float>(segments - 1) * fill));
+				// Pointed at both ends and widest in the front third: a ribbon that starts at full width looks cut off.
+				const float profile = std::max(0.0f, std::sin(3.14159265f * std::pow(t, 0.6f)));
+				const float halfWidth = halfSize * profile * (0.15f + 0.85f * slant);
+
+				// A line thinner than a pixel breaks up into dots. From where that starts it keeps its width on the
+				// screen and gets fainter instead.
+				const float minHalfWidth = std::max(toCamera.GetLength() * MinTrailAngle, 1e-5f);
+				const Vector3 offset = across * std::max(halfWidth, minHalfWidth);
+
+				Vector4 fadedColor = particle.color;
+				fadedColor.w *= (1.0f - t) * std::min(1.0f, halfWidth / minHalfWidth);
+				const uint32 color = PackColorAbgr(fadedColor);
+
+				for (uint32 edge = 0; edge < 2; ++edge)
+				{
+					auto& vertex = vertices[(i * segments + s) * 2 + edge];
+					vertex.pos = edge == 0 ? point - offset : point + offset;
+					vertex.color = color;
+					vertex.normal = normal;
+					vertex.binormal = Vector3::UnitY;
+					vertex.tangent = across;
+					vertex.uv[0] = static_cast<float>(edge);
+					vertex.uv[1] = t;
+				}
+			}
+		}
+
+		m_vertexBuffer->Unmap();
+
+		m_vertexData->vertexCount = static_cast<uint32>(vertexCount);
+		m_vertexData->vertexStart = 0;
+		m_indexData->indexCount = trailCount * (segments - 1) * 6;
+		m_indexData->indexStart = 0;
+	}
+
+	void ParticleRenderable::EnsureVertexBuffer(const size_t vertexCount)
+	{
+		if (m_vertexBuffer && m_vertexBuffer->GetVertexCount() >= vertexCount)
+		{
+			return;
+		}
+
+		const size_t grown = m_vertexBuffer ? static_cast<size_t>(m_vertexBuffer->GetVertexCount()) * 2 : 0;
+		m_vertexBuffer = m_device.CreateVertexBuffer(
+			std::max(vertexCount, grown),
+			sizeof(POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX),
+			BufferUsage::DynamicWriteOnlyDiscardable,
+			nullptr);
+
+		m_vertexData->vertexBufferBinding->SetBinding(0, m_vertexBuffer);
+	}
+
+	void ParticleRenderable::EnsureTrailIndexBuffer(const size_t trailCount, const uint32 segments)
+	{
+		const size_t indicesPerTrail = static_cast<size_t>(segments - 1) * 6;
+		if (m_indexBuffer && m_indexBufferSegments == segments && m_indexBufferCapacity >= trailCount * indicesPerTrail)
+		{
+			return;
+		}
+
+		// Sized for every trail the emitter can have: trails come and go all the time.
+		const size_t maxTrails = std::max(trailCount,
+			std::min<size_t>(m_parent.GetParameters().maxParticles, GetMaxTrails(segments)));
+
+		m_indexBuffer = m_device.CreateIndexBuffer(maxTrails * indicesPerTrail, IndexBufferSize::Index_16,
+			BufferUsage::StaticWriteOnly);
+
+		auto* indices = static_cast<uint16*>(m_indexBuffer->Map(LockOptions::Normal));
+		for (size_t trail = 0; trail < maxTrails; ++trail)
+		{
+			for (uint32 s = 0; s + 1 < segments; ++s)
+			{
+				const uint16 base = static_cast<uint16>((trail * segments + s) * 2);
+				*indices++ = base + 0;
+				*indices++ = base + 1;
+				*indices++ = base + 2;
+				*indices++ = base + 1;
+				*indices++ = base + 3;
+				*indices++ = base + 2;
+			}
+		}
+		m_indexBuffer->Unmap();
+
+		m_indexBufferCapacity = maxTrails * indicesPerTrail;
+		m_indexBufferSegments = segments;
+		m_indexData->indexBuffer = m_indexBuffer;
+	}
+
 	void ParticleRenderable::SortParticles(std::vector<Particle>& particles, const Camera& camera) const
 	{
 		SortParticles(particles, camera.GetDerivedPosition());
@@ -364,10 +572,12 @@ namespace mmo
 	{
 		const size_t requiredIndexCount = particleCount * 6;
 
-		if (!m_indexBuffer || m_indexBufferCapacity < requiredIndexCount)
+		// Indices laid out for trails do not fit quads, whatever their number.
+		const bool hasQuadIndices = m_indexBuffer && m_indexBufferSegments == 0;
+		if (!hasQuadIndices || m_indexBufferCapacity < requiredIndexCount)
 		{
 			size_t newCapacity = requiredIndexCount;
-			if (m_indexBuffer)
+			if (hasQuadIndices)
 			{
 				newCapacity = m_indexBufferCapacity * 2;
 				if (newCapacity < requiredIndexCount)
@@ -399,6 +609,7 @@ namespace mmo
 			m_indexBuffer->Unmap();
 
 			m_indexBufferCapacity = newCapacity;
+			m_indexBufferSegments = 0;
 			m_indexData->indexBuffer = m_indexBuffer;
 		}
 	}
@@ -437,7 +648,7 @@ namespace mmo
 
 	float ParticleMeshRenderable::GetSquaredViewDepth(const Camera& camera) const
 	{
-		const Vector3 diff = m_parent.GetEmitterWorldPosition() - camera.GetDerivedPosition();
+		const Vector3 diff = m_parent.GetSystemWorldPosition() - camera.GetDerivedPosition();
 		return diff.GetSquaredLength();
 	}
 
@@ -469,6 +680,28 @@ namespace mmo
 
 	void EmitterInstance::SetParameters(const EmitterParameters& params)
 	{
+		// Trails are laid out for one configuration. Live particles would refer to trails that no longer exist.
+		const bool trailsChanged = params.renderMode != m_parameters.renderMode
+			|| params.maxParticles != m_parameters.maxParticles
+			|| params.trailSegments != m_parameters.trailSegments
+			|| params.trailDuration != m_parameters.trailDuration
+			|| params.trailInWorld != m_parameters.trailInWorld
+			|| params.simulationSpace != m_parameters.simulationSpace;
+		if (trailsChanged && (IsTrailMode() || params.renderMode == ParticleRenderMode::Trail))
+		{
+			ClearParticles();
+			if (params.renderMode == ParticleRenderMode::Trail)
+			{
+				const uint32 segments = std::clamp(params.trailSegments, ParticleTrailPool::MinSegments, ParticleTrailPool::MaxSegments);
+				const size_t maxTrails = std::min<size_t>(params.maxParticles, ParticleRenderable::GetMaxTrails(segments));
+				m_trails.Configure(maxTrails, segments, params.trailDuration);
+			}
+			else
+			{
+				m_trails.Configure(0, ParticleTrailPool::MinSegments, params.trailDuration);
+			}
+		}
+
 		m_parameters = params;
 		m_particles.reserve(params.maxParticles);
 		if (m_particles.size() > params.maxParticles)
@@ -632,9 +865,16 @@ namespace mmo
 		m_instanceCount = static_cast<uint32>(particleCount);
 	}
 
-	void EmitterInstance::Reset()
+	void EmitterInstance::ClearParticles()
 	{
 		m_particles.clear();
+		m_trails.Clear();
+		m_hasLastTrailTransform = false;
+	}
+
+	void EmitterInstance::Reset()
+	{
+		ClearParticles();
 		m_spawnAccumulator = 0.0f;
 		m_age = 0.0f;
 		m_cycleTime = 0.0f;
@@ -696,6 +936,15 @@ namespace mmo
 			return surfaceLine * t;
 		}
 
+		case EmitterShape::Cylinder:
+		{
+			const float theta = RandomRange(0.0f, 2.0f * 3.14159265f);
+			const float distance = m_parameters.shapeExtents.x + RandomRange(-0.5f, 0.5f) * m_parameters.shapeExtents.z;
+
+			outDirection = Vector3(std::cos(theta), 0.0f, std::sin(theta));
+			return Vector3(outDirection.x * distance, RandomRange(0.0f, m_parameters.shapeExtents.y), outDirection.z * distance);
+		}
+
 		case EmitterShape::Point:
 		default:
 			outDirection = Vector3::UnitY;
@@ -713,7 +962,7 @@ namespace mmo
 		Particle particle;
 
 		Vector3 spawnDir;
-		Vector3 localPos = GetSpawnPosition(spawnDir);
+		const Vector3 localPos = m_parameters.offset + GetSpawnPosition(spawnDir);
 
 		const float startSpeed = RandomRange(m_parameters.minStartSpeed, m_parameters.maxStartSpeed);
 		Vector3 localVel = RandomRange(m_parameters.minVelocity, m_parameters.maxVelocity) + spawnDir * startSpeed;
@@ -743,7 +992,7 @@ namespace mmo
 		particle.angularVelocity = RandomRange(m_parameters.minAngularVelocity, m_parameters.maxAngularVelocity);
 		particle.color = m_parameters.colorOverLifetime.Evaluate(0.0f);
 		particle.randomPhase = RandomRange(0.0f, 1.0f);
-		particle.pad0 = 0.0f;
+		particle.trailSlot = ParticleTrailPool::InvalidSlot;
 		particle.pad1 = 0.0f;
 
 		const uint32 spriteTotal = std::max<uint32>(1, m_parameters.spriteSheetColumns) * std::max<uint32>(1, m_parameters.spriteSheetRows);
@@ -756,24 +1005,46 @@ namespace mmo
 			particle.spriteIndex = 0;
 		}
 
+		if (IsTrailMode())
+		{
+			particle.trailSlot = m_trails.Acquire(
+				IsTrailInWorld() ? systemWorld.TransformAffine(particle.position) : particle.position);
+			if (particle.trailSlot == ParticleTrailPool::InvalidSlot)
+			{
+				return;
+			}
+		}
+
 		m_particles.push_back(particle);
 	}
 
 	void EmitterInstance::UpdateParticles(float deltaTime)
 	{
 		const bool localSpace = (m_parameters.simulationSpace == SimulationSpace::Local);
-		const Vector3 forceCenter = localSpace ? Vector3::Zero : m_emitterWorldPos;
-		const Vector3 attractorWorld = localSpace ? m_parameters.attractorPosition : (m_emitterWorldPos + m_parameters.attractorPosition);
+		const Vector3 forceCenter = localSpace ? m_parameters.offset : m_emitterWorldPos;
+		const Vector3 attractorWorld = forceCenter + m_parameters.attractorPosition;
 
 		const bool useOrbital = std::abs(m_parameters.orbitalSpeed) > 1e-6f;
 		const bool useRadial = std::abs(m_parameters.radialAcceleration) > 1e-6f;
 		const bool useAttractor = std::abs(m_parameters.attractorStrength) > 1e-6f;
 		const bool useNoise = m_parameters.noiseAmplitude > 1e-6f;
 		const bool useDrag = m_parameters.drag > 1e-6f;
+		const bool trailMode = IsTrailMode();
+		const bool trailInWorld = IsTrailInWorld();
+		const bool orbitForward = m_parameters.orbitAxis == OrbitAxis::Forward;
+		const bool orbitPerParticle = m_parameters.orbitAxis == OrbitAxis::PerParticle;
 
 		const uint32 spriteTotal = std::max<uint32>(1, m_parameters.spriteSheetColumns) * std::max<uint32>(1, m_parameters.spriteSheetRows);
 
-		const float orbitAngle = m_parameters.orbitalSpeed * deltaTime;
+		// A trail remembers where its particle has been. Fast circles are walked in small steps, otherwise they
+		// become polygons as soon as the frame rate drops.
+		const uint32 orbitSteps = (trailMode && useOrbital)
+			? std::clamp(static_cast<uint32>(std::ceil(std::abs(m_parameters.orbitalSpeed) * deltaTime / MaxTrailOrbitStep)), 1u, MaxTrailOrbitSteps)
+			: 1u;
+		const float orbitStepShare = 1.0f / static_cast<float>(orbitSteps);
+		const Matrix4 lastTrailTransform = m_hasLastTrailTransform ? m_lastTrailTransform : m_renderTransform;
+
+		const float orbitAngle = m_parameters.orbitalSpeed * deltaTime * orbitStepShare;
 		const float cosA = std::cos(orbitAngle);
 		const float sinA = std::sin(orbitAngle);
 
@@ -782,6 +1053,11 @@ namespace mmo
 			particle.age += deltaTime;
 			if (particle.age >= particle.lifetime)
 			{
+				// Removed below, and nothing draws the trail any more.
+				if (trailMode)
+				{
+					m_trails.Release(particle.trailSlot);
+				}
 				continue;
 			}
 
@@ -824,16 +1100,49 @@ namespace mmo
 				particle.velocity *= (damp < 0.0f) ? 0.0f : damp;
 			}
 
-			// Integrate position
-			particle.position += particle.velocity * deltaTime;
-
-			// Orbital swirl around the emitter's Y axis (position-based)
-			if (useOrbital)
+			const Vector3 ownAxis = (useOrbital && orbitPerParticle) ? OwnOrbitAxis(particle) : Vector3::Zero;
+			const Vector3 move = particle.velocity * (deltaTime * orbitStepShare);
+			for (uint32 step = 1; step <= orbitSteps; ++step)
 			{
-				const Vector3 offset = particle.position - forceCenter;
-				const float rx = offset.x * cosA - offset.z * sinA;
-				const float rz = offset.x * sinA + offset.z * cosA;
-				particle.position = forceCenter + Vector3(rx, offset.y, rz);
+				// Integrate position
+				particle.position += move;
+
+				// Orbital swirl around one of the emitter's axes or the particle's own (position-based)
+				if (useOrbital)
+				{
+					const Vector3 offset = particle.position - forceCenter;
+					if (orbitPerParticle)
+					{
+						particle.position = forceCenter + offset * cosA + ownAxis.Cross(offset) * sinA
+							+ ownAxis * (ownAxis.Dot(offset) * (1.0f - cosA));
+					}
+					else if (orbitForward)
+					{
+						const float rx = offset.x * cosA - offset.y * sinA;
+						const float ry = offset.x * sinA + offset.y * cosA;
+						particle.position = forceCenter + Vector3(rx, ry, offset.z);
+					}
+					else
+					{
+						const float rx = offset.x * cosA - offset.z * sinA;
+						const float rz = offset.x * sinA + offset.z * cosA;
+						particle.position = forceCenter + Vector3(rx, offset.y, rz);
+					}
+				}
+
+				if (trailMode)
+				{
+					Vector3 point = particle.position;
+					if (trailInWorld)
+					{
+						// The emitter itself moved during this frame as well.
+						const Vector3 before = lastTrailTransform.TransformAffine(particle.position);
+						const Vector3 after = m_renderTransform.TransformAffine(particle.position);
+						point = before + (after - before) * (static_cast<float>(step) * orbitStepShare);
+					}
+
+					m_trails.Advance(particle.trailSlot, point, deltaTime * orbitStepShare);
+				}
 			}
 
 			// Rotation
@@ -864,6 +1173,9 @@ namespace mmo
 				particle.spriteIndex = frame;
 			}
 		}
+
+		m_lastTrailTransform = m_renderTransform;
+		m_hasLastTrailTransform = true;
 
 		m_particles.erase(
 			std::remove_if(m_particles.begin(), m_particles.end(),
@@ -897,6 +1209,27 @@ namespace mmo
 			maxPos.x = std::max(maxPos.x, pMax.x);
 			maxPos.y = std::max(maxPos.y, pMax.y);
 			maxPos.z = std::max(maxPos.z, pMax.z);
+		}
+
+		if (IsTrailMode())
+		{
+			// A trail can reach far behind its particle, and the box decides whether it is drawn at all.
+			const Matrix4& trailBake = IsTrailInWorld() ? Matrix4::Identity : bake;
+			Vector3 points[ParticleTrailPool::MaxSegments];
+			for (const auto& particle : m_particles)
+			{
+				m_trails.GetPoints(particle.trailSlot, points);
+				for (uint32 s = 0; s < m_trails.GetSegments(); ++s)
+				{
+					const Vector3 world = trailBake.TransformAffine(points[s]);
+					minPos.x = std::min(minPos.x, world.x);
+					minPos.y = std::min(minPos.y, world.y);
+					minPos.z = std::min(minPos.z, world.z);
+					maxPos.x = std::max(maxPos.x, world.x);
+					maxPos.y = std::max(maxPos.y, world.y);
+					maxPos.z = std::max(maxPos.z, world.z);
+				}
+			}
 		}
 
 		m_boundingBox.min = minPos;
@@ -948,13 +1281,14 @@ namespace mmo
 	{
 		if (!m_parameters.enabled)
 		{
-			m_particles.clear();
+			ClearParticles();
 			return;
 		}
 
 		// Cache transforms used by the simulation and renderable.
 		m_renderTransform = (m_parameters.simulationSpace == SimulationSpace::Local) ? systemWorld : Matrix4::Identity;
-		m_emitterWorldPos = systemWorldPos;
+		m_emitterWorldPos = systemWorld.TransformAffine(m_parameters.offset);
+		m_systemWorldPos = systemWorld.GetTrans();
 
 		if (!m_warmedUp && m_parameters.warmupTime > 0.0f)
 		{
@@ -1045,6 +1379,10 @@ namespace mmo
 		if (IsMeshMode())
 		{
 			RebuildInstanceBuffer(camera);
+		}
+		else if (IsTrailMode())
+		{
+			m_renderable->RebuildTrailBuffers(m_particles, m_trails, camera);
 		}
 		else
 		{

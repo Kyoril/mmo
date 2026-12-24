@@ -13,6 +13,10 @@ namespace mmo
 
 	DirectoryService::DirectoryService(MessageBus& bus)
 		: m_bus(bus)
+		, m_accounts([&bus](const WorkerId worker, const uint64 connection, const AccountRegistry::Reason& reason)
+		{
+			bus.Send(Self, Endpoint::Worker(worker), KickSession{ connection, reason.has_value(), static_cast<uint8>(reason.value_or(auth::session_kick_reason::LoggedInElsewhere)) });
+		})
 	{
 		bus.Handle<CharacterEntered>(Self, [this](const Endpoint sender, const CharacterEntered& message) { OnEntered(sender.GetWorker(), message); });
 		bus.Handle<CharacterLeft>(Self, [this](const Endpoint sender, const CharacterLeft& message) { OnLeft(sender.GetWorker(), message); });
@@ -20,6 +24,29 @@ namespace mmo
 		bus.Handle<CharacterLeveled>(Self, [this](const Endpoint sender, const CharacterLeveled& message) { OnLeveled(sender.GetWorker(), message); });
 		bus.Handle<DeleteCharacter>(Self, [this](Endpoint, const DeleteCharacter& message) { m_bus.Publish(Self, CharacterDeleted{ message.character }); });
 		bus.Answer<FindCharacter>(Self, [this](Endpoint, const FindCharacter& request, const std::function<void(CharacterFound)>& answer) { answer(Find(request.name)); });
+		bus.Handle<NotifyMail>(Self, [this](Endpoint, const NotifyMail& message)
+		{
+			if (const CharacterFound found = Find(message.character); found.isOnline)
+			{
+				m_bus.Send(Self, Endpoint::Worker(found.worker), MailArrived{ message.character });
+			}
+		});
+
+		bus.Answer<OpenSession>(Self, [this](const Endpoint sender, const OpenSession& request, const std::function<void(SessionOpened)>& answer)
+		{
+			m_accounts.Open(request.account, sender.GetWorker(), request.connection, [answer](const bool isOpen) { answer({ isOpen }); });
+		});
+		bus.Handle<CloseSession>(Self, [this](const Endpoint sender, const CloseSession& message) { m_accounts.Close(message.account, sender.GetWorker(), message.connection); });
+		bus.Handle<KickAccount>(Self, [this](Endpoint, const KickAccount& message)
+		{
+			m_accounts.KickAll(message.account, message.hasReason ? std::optional(static_cast<auth::SessionKickReason>(message.reason)) : std::nullopt);
+		});
+
+		bus.Answer<ClaimCharacter>(Self, [this](const Endpoint sender, const ClaimCharacter& request, const std::function<void(CharacterClaimed)>& answer)
+		{
+			m_claims.Claim(request.character, sender.GetWorker(), request.claim, [answer](const bool isGranted) { answer({ isGranted }); });
+		});
+		bus.Handle<ReleaseCharacter>(Self, [this](const Endpoint sender, const ReleaseCharacter& message) { m_claims.Release(message.character, sender.GetWorker(), message.claim); });
 	}
 
 	void DirectoryService::OnEntered(const WorkerId worker, const CharacterEntered& message)
@@ -111,12 +138,13 @@ namespace mmo
 	CharacterFound DirectoryService::Find(const String& name) const
 	{
 		const auto it = m_byName.find(name);
-		if (it == m_byName.end())
-		{
-			return {};
-		}
+		return it != m_byName.end() ? Find(it->second) : CharacterFound{};
+	}
 
-		return { true, it->second, m_characters.at(it->second).sessions.back().worker };
+	CharacterFound DirectoryService::Find(const uint64 characterId) const
+	{
+		const auto it = m_characters.find(characterId);
+		return it != m_characters.end() ? CharacterFound{ true, characterId, it->second.sessions.back().worker } : CharacterFound{};
 	}
 
 	void DirectoryService::PublishOnline(const uint64 characterId, const Character& character)

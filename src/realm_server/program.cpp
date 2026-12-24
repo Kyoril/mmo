@@ -23,6 +23,7 @@
 #include "modules/bug_report_module.h"
 #include "modules/friend_module.h"
 #include "modules/group_module.h"
+#include "modules/observer_module.h"
 #include "modules/guild_module.h"
 #include "modules/pet_module.h"
 #include "modules/realm_module.h"
@@ -46,6 +47,7 @@
 #include "crash_upload/crash_report_sender.h"
 #include "base/filesystem.h"
 #include "base/timer_queue.h"
+#include "network/bind_address.h"
 #include "network/shutdown_signals.h"
 #include "base/database_pool.h"
 
@@ -112,6 +114,13 @@ namespace mmo
 		Configuration config;
 		if (!config.load(configFileName))
 		{
+			return 1;
+		}
+
+		const std::optional<asio::ip::address> bindAddress = ParseBindAddress(config.bindAddress);
+		if (!bindAddress)
+		{
+			ELOG("Invalid bindAddress '" << config.bindAddress << "' in the config file, an IPv4 address is needed");
 			return 1;
 		}
 
@@ -259,6 +268,14 @@ namespace mmo
 			}
 		});
 
+		messageBus.Handle<MailArrived>(Endpoint::Worker(LocalWorker), [&playerManager](Endpoint, const MailArrived& message)
+		{
+			if (Player* player = playerManager.GetPlayerByCharacterGuid(message.character))
+			{
+				player->SendMailNotify();
+			}
+		});
+
 		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
 		ShutdownManager shutdownManager{
 			[&timerQueue]() { return timerQueue.GetNow(); },
@@ -272,7 +289,7 @@ namespace mmo
 		// Initialize asset registry
 		AssetRegistry::Initialize(config.dataFolder, {});
 
-		WorldManager worldManager{ config.maxWorlds };
+		WorldManager worldManager{ messageBus, config.maxWorlds };
 
 		// Realm-wide time of day. Lives only in memory: a restart returns to the system time.
 		TimeOfDayManager timeOfDayManager;
@@ -286,7 +303,7 @@ namespace mmo
 		std::unique_ptr<auth::Server> worldServer;
 		try
 		{
-			worldServer.reset(new mmo::auth::Server(std::ref(ioService), config.worldPort, std::bind(&mmo::auth::Connection::create, std::ref(ioService), nullptr)));
+			worldServer.reset(new mmo::auth::Server(std::ref(ioService), config.worldPort, std::bind(&mmo::auth::Connection::create, std::ref(ioService), nullptr), *bindAddress));
 		}
 		catch (const mmo::BindFailedException&)
 		{
@@ -312,11 +329,13 @@ namespace mmo
 		// Gameplay modules. Each owns its client packet handlers and reacts to player sessions;
 		// see modules/realm_module.h for adding one.
 		GroupSessions groupSessions;
+		FollowLinks followLinks;
 		RealmModules modules;
 		modules.Add(std::make_unique<BugReportModule>());
 		modules.Add(std::make_unique<FriendModule>(messageBus, playerManager));
 		modules.Add(std::make_unique<GuildModule>(messageBus, playerManager));
 		modules.Add(std::make_unique<GroupModule>(messageBus, playerManager, groupSessions));
+		modules.Add(std::make_unique<ObserverModule>(messageBus, playerManager, worldManager, asyncDatabase, followLinks));
 		modules.Add(std::move(petModuleOwner));
 		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
 		modules.Add(std::make_unique<ChannelModule>(messageBus, playerManager));
@@ -459,7 +478,7 @@ namespace mmo
 
 
 		// Setup the login connector and connect to the login server
-		auto loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, playerManager);
+		auto loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, playerManager, messageBus);
 		if (!loginConnector->Login(config.loginServerAddress, config.loginServerPort, config.realmName, config.realmPasswordHash))
 		{
 			return 1;
@@ -473,7 +492,7 @@ namespace mmo
 		std::unique_ptr<game::Server> playerServer;
 		try
 		{
-			playerServer.reset(new mmo::game::Server(std::ref(ioService), config.playerPort, std::bind(&mmo::game::Connection::Create, std::ref(ioService), nullptr)));
+			playerServer.reset(new mmo::game::Server(std::ref(ioService), config.playerPort, std::bind(&mmo::game::Connection::Create, std::ref(ioService), nullptr), *bindAddress));
 		}
 		catch (const mmo::BindFailedException &)
 		{
@@ -482,7 +501,7 @@ namespace mmo
 		}
 
 		// Careful: Called by multiple threads!
-		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &modules, &config, &timeOfDayManager, &shardService, &messageBus, &groupSessions, &groupPlacement](std::shared_ptr<Player::Client> connection)
+		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &modules, &config, &timeOfDayManager, &shardService, &messageBus, &groupSessions, &followLinks, &groupPlacement](std::shared_ptr<Player::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -508,7 +527,7 @@ namespace mmo
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
 
-			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, modules, timeOfDayManager, shardService, messageBus, groupSessions, groupPlacement);
+			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, modules, timeOfDayManager, shardService, messageBus, groupSessions, followLinks, groupPlacement);
 			ILOG("Incoming player connection from " << address);
 			playerManager.AddPlayer(std::move(player));
 
@@ -529,6 +548,7 @@ namespace mmo
 		auto webService = std::make_unique<WebService>(
 			ioService,
 			config.webPort,
+			*bindAddress,
 			config.webPassword,
 			playerManager,
 			// Slot 0. The REST handlers call this synchronously on the io thread while a pool

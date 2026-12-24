@@ -15,6 +15,7 @@
 #include "game_server/condition_mgr.h"
 #include "game_server/objects/game_creature_s.h"
 #include "game_server/trigger_handler.h"
+#include "game_server/world/summon_targeting.h"
 #include "game_server/world/universe.h"
 #include "game_server/world/world_instance.h"
 #include "game_server/world/world_instance_manager.h"
@@ -194,4 +195,46 @@ TEST_CASE_METHOD(AssistFixture, "A called ally does not call for help again", "[
 	REQUIRE(caster->IsInCombat());
 	REQUIRE(campMate->IsInCombat());
 	CHECK_FALSE(secondWave->IsInCombat());
+}
+
+TEST_CASE_METHOD(AssistFixture, "Only units in the fight count as combat participants", "[creature_ai][participants]")
+{
+	// Random target selection of world bosses relies on this: a bystander on the same map must
+	// never be struck by a mechanic of a fight it is not part of.
+	auto boss = SpawnStationary(*banditEntry, Vector3(0.0f, 0.0f, 0.0f));
+	auto attacker = SpawnStationary(*intruderEntry, Vector3(0.0f, 0.0f, 35.0f));
+	auto bystander = SpawnStationary(*intruderEntry, Vector3(0.0f, 0.0f, 90.0f));
+
+	boss->GetAI()->Idle();
+	RunPosted();
+	CHECK_FALSE(boss->IsCombatParticipant(attacker->GetGuid()));
+
+	boss->Damage(10, 0, attacker.get(), damage_type::MagicalAbility);
+	RunPosted();
+
+	REQUIRE(boss->IsInCombat());
+	CHECK(boss->IsCombatParticipant(attacker->GetGuid()));
+	CHECK_FALSE(boss->IsCombatParticipant(bystander->GetGuid()));
+}
+
+TEST_CASE_METHOD(AssistFixture, "A summoned wave leaves players alone who are long gone", "[creature_ai][summon]")
+{
+	// The beacon on the watchtower calls three waves. Whoever lit it and left was attacked by the
+	// later ones from across the map and stayed in combat until they despawned.
+	const Vector3 tower(0.0f, 0.0f, 0.0f);
+	auto defender = SpawnStationary(*intruderEntry, Vector3(0.0f, 0.0f, 20.0f));
+	auto traveller = SpawnStationary(*intruderEntry, Vector3(0.0f, 0.0f, 300.0f));
+
+	CHECK(CanSummonEngage(*world, tower, *defender));
+	CHECK_FALSE(CanSummonEngage(*world, tower, *traveller));
+
+	// In an instance the whole group belongs to the encounter, wherever it stands.
+	project.maps.getById(0)->set_instancetype(proto::MapEntry_MapInstanceType_DUNGEON);
+	CHECK(CanSummonEngage(*world, tower, *traveller));
+
+	// Neither does a summon attack somebody on another map or the dead.
+	auto& elsewhere = manager->CreateInstance(0);
+	CHECK_FALSE(CanSummonEngage(elsewhere, tower, *defender));
+	defender->Kill(nullptr);
+	CHECK_FALSE(CanSummonEngage(*world, tower, *defender));
 }

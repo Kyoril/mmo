@@ -67,9 +67,14 @@ namespace mmo
 		virtual void OnWaitingClientLost(uint64 characterGuid, uint64 ticketId) = 0;
 	};
 
-	/// Limits that protect the node from its clients.
+	/// Limits that protect the node from its clients, and the pace at which it sends.
 	struct PlayerServerLimits
 	{
+		/// How long packets may wait for others to the same client, to go out in one write. Every write is a call
+		/// into the operating system, which costs more than the packet itself. 0 sends as soon as the node has
+		/// handled what is due.
+		std::chrono::milliseconds sendInterval { 10 };
+
 		/// All times are in ticks.
 		std::chrono::milliseconds tickInterval { 1000 };
 		uint32 handshakeTicks { 10 };
@@ -108,9 +113,9 @@ namespace mmo
 		/// Whether the character's client is connected.
 		[[nodiscard]] bool IsConnected(uint64 characterGuid) const;
 
-		/// Sends a complete packet, header included. Dropped if the client is not connected.
-		/// @param flush false collects what is sent until the current handler returns.
-		void Send(uint64 characterGuid, const std::vector<char>& packet, bool flush);
+		/// Sends a complete packet, header included, together with what else goes to the client within the
+		/// send interval. Dropped if the client is not connected.
+		void Send(uint64 characterGuid, const std::vector<char>& packet);
 
 		/// Ends the connection of a character on purpose, after everything sent before has arrived.
 		void Farewell(uint64 characterGuid);
@@ -129,6 +134,9 @@ namespace mmo
 		void ScheduleTick();
 		void OnTick();
 
+		/// Has the session flushed when the send interval is over.
+		void QueueFlush(const std::shared_ptr<Session>& session);
+
 		/// Takes the session out of all lists.
 		void Forget(const std::shared_ptr<Session>& session);
 
@@ -138,6 +146,15 @@ namespace mmo
 		PlayerServerLimits m_limits;
 		std::unique_ptr<game::Server> m_server;
 		asio::steady_timer m_tickTimer;
+
+		/// Runs while m_unflushed holds anybody.
+		asio::steady_timer m_flushTimer;
+
+		/// Sessions with collected packets, each of them once.
+		std::vector<std::shared_ptr<Session>> m_unflushed;
+
+		/// Set by Stop(). A tick that is due already cannot be cancelled and must not schedule the next one, or the node never exits.
+		bool m_isStopped { false };
 
 		/// Every open connection.
 		std::set<std::shared_ptr<Session>> m_sessions;

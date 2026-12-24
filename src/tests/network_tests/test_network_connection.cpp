@@ -7,6 +7,7 @@
 
 #include "catch.hpp"
 
+#include "network/bind_address.h"
 #include "network/connection.h"
 #include "network/connector.h"
 #include "network/server.h"
@@ -525,4 +526,15 @@ TEST_CASE("ReconnectedConnectorSendsOnlyWhatWasQueuedSince", "[network_connectio
 
 	listener.connector->resetListener();
 	listener.connector.reset();
+}
+
+TEST_CASE("Only an IPv4 address is accepted as the address to listen on", "[bind_address]")
+{
+	CHECK(ParseBindAddress("127.0.0.1") == asio::ip::address(asio::ip::address_v4::loopback()));
+	CHECK(ParseBindAddress("0.0.0.0") == asio::ip::address(asio::ip::address_v4::any()));
+
+	// A server would not start on these, or worse, listen somewhere else than intended.
+	CHECK_FALSE(ParseBindAddress(""));
+	CHECK_FALSE(ParseBindAddress("localhost"));
+	CHECK_FALSE(ParseBindAddress("::1"));
 }

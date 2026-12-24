@@ -99,6 +99,8 @@ namespace mmo
 				return false;
 			}
 
+			bindAddress = global.getString("bindAddress", bindAddress);
+
 			if (const Table *const mysqlDatabaseTable = global.getTable("mysqlDatabase"))
 			{
 				mysqlPort = mysqlDatabaseTable->getInteger("port", mysqlPort);
@@ -154,6 +156,7 @@ namespace mmo
 				playerPort = playerServer->getInteger("port", playerPort);
 				playerPublicAddress = playerServer->getString("publicAddress", playerPublicAddress);
 				playerPublicPort = playerServer->getInteger("publicPort", playerPublicPort);
+				playerSendIntervalMs = playerServer->getInteger("sendIntervalMs", playerSendIntervalMs);
 			}
 
 			if (const Table* const folders = global.getTable("folders"))
@@ -230,6 +233,8 @@ namespace mmo
 		// Save file version
 		global.addKey("version", WorldConfigVersion);
 		global.writer.newLine();
+		global.addKey("bindAddress", bindAddress);
+		global.writer.newLine();
 
 		{
 			sff::write::Table<Char> mysqlDatabaseTable(global, "mysqlDatabase", sff::write::MultiLine);
@@ -287,6 +292,7 @@ namespace mmo
 			playerServer.addKey("port", playerPort);
 			playerServer.addKey("publicAddress", playerPublicAddress);
 			playerServer.addKey("publicPort", playerPublicPort);
+			playerServer.addKey("sendIntervalMs", playerSendIntervalMs);
 			playerServer.Finish();
 		}
 

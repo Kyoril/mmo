@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import world_fixtures  # noqa: F401,E402
 
 # Haven and farm, Briarwatch, Kingsroad Waypost, Mirewater camp, Barrowfront camp.
-PATH = (1, 2, 3, 9, 5, 10, 24, 25, 26, 6, 66, 28, 54, 19, 27, 29, 41, 30, 42, 43, 44, 45, 55, 46, 47, 48, 49, 50, 51, 52, 53)
+PATH = (1, 2, 3, 9, 5, 10, 24, 25, 26, 6, 66, 28, 54, 19, 27, 29, 139, 41, 30, 135, 136, 137, 138, 43, 44, 45, 55, 46, 47, 48, 49, 50, 51, 52, 53)
 WARRIOR, HUMAN_MASK = 1, 1 << 31
 AUTO_REWARDED, EXPLORATION = 0x20, 0x100
 

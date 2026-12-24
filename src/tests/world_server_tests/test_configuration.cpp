@@ -46,8 +46,20 @@ TEST_CASE("The public port follows the port unless it is set", "[world_configura
 	CHECK(mapped.GetPlayerPublicPort() == 9100);
 }
 
+TEST_CASE("Packets to players are collected for 10 ms unless set otherwise", "[world_configuration]")
+{
+	CHECK(LoadConfiguration("").playerSendIntervalMs == 10);
+	CHECK(LoadConfiguration("playerServer =\n(\n\tsendIntervalMs = 0\n)\n").playerSendIntervalMs == 0);
+}
+
 TEST_CASE("Characters are saved every minute unless set otherwise", "[world_configuration]")
 {
 	CHECK(LoadConfiguration("").characterSaveSeconds == 60);
 	CHECK(LoadConfiguration("playerManager =\n(\n\tmaxCount = 100\n\tcharacterSaveSeconds = 120\n)\n").characterSaveSeconds == 120);
+}
+
+TEST_CASE("The server listens on every interface unless set otherwise", "[world_configuration]")
+{
+	CHECK(LoadConfiguration("").bindAddress == "0.0.0.0");
+	CHECK(LoadConfiguration("bindAddress = \"127.0.0.1\"\n").bindAddress == "127.0.0.1");
 }

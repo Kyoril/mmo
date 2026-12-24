@@ -92,12 +92,7 @@ namespace mmo
 							}
 						}
 
-						auto strongUnit = std::static_pointer_cast<GameUnitS>(unit.shared_from_this());
-						auto strongThis = shared_from_this();
-						GetAI().GetControlled().GetWorldInstance()->GetUniverse().Post([strongUnit, strongThis]()
-							{
-								strongThis->GetAI().EnterAlert(*strongUnit);
-							});
+						PostEnterAlert(unit);
 						return true;
 					}
 
@@ -130,12 +125,7 @@ namespace mmo
 						}
 					}
 
-					auto strongUnit = unit.shared_from_this();
-					auto strongThis = shared_from_this();
-					GetAI().GetControlled().GetWorldInstance()->GetUniverse().Post([strongUnit, strongThis]()
-						{
-							strongThis->GetAI().EnterCombat(strongUnit->AsUnit());
-						});
+					PostEnterCombat(unit);
 				}
 				else if (controlled.UnitIsFriendly(unit))
 				{
@@ -183,12 +173,7 @@ namespace mmo
 									}
 								}
 
-								auto strongVictim = victim->shared_from_this();
-								auto strongThis = shared_from_this();
-								GetAI().GetControlled().GetWorldInstance()->GetUniverse().Post([strongVictim, strongThis]()
-									{
-										strongThis->GetAI().EnterCombat(strongVictim->AsUnit());
-									});
+								PostEnterCombat(*victim);
 								return true;
 							}
 						}
@@ -334,6 +319,30 @@ namespace mmo
 		GetAI().EnterCombat(attacker);
 	}
 
+	void CreatureAIIdleState::PostEnterCombat(GameUnitS& victim)
+	{
+		std::weak_ptr weakVictim = std::static_pointer_cast<GameUnitS>(victim.shared_from_this());
+		PostTransition([weakVictim](CreatureAI& ai)
+			{
+				if (const auto strongVictim = weakVictim.lock(); strongVictim && ai.IsPresent(*strongVictim))
+				{
+					ai.EnterCombat(*strongVictim);
+				}
+			});
+	}
+
+	void CreatureAIIdleState::PostEnterAlert(GameUnitS& target)
+	{
+		std::weak_ptr weakTarget = std::static_pointer_cast<GameUnitS>(target.shared_from_this());
+		PostTransition([weakTarget](CreatureAI& ai)
+			{
+				if (const auto strongTarget = weakTarget.lock(); strongTarget && ai.IsPresent(*strongTarget))
+				{
+					ai.EnterAlert(*strongTarget);
+				}
+			});
+	}
+
 	void CreatureAIIdleState::OnWaitCountdownExpired()
 	{
 		AdvanceIdleMovement();
@@ -375,12 +384,7 @@ namespace mmo
 						}
 					}
 
-					auto strongUnit = std::static_pointer_cast<GameUnitS>(unit.shared_from_this());
-					auto strongThis = shared_from_this();
-					controlled.GetWorldInstance()->GetUniverse().Post([strongUnit, strongThis]()
-						{
-							strongThis->GetAI().EnterAlert(*strongUnit);
-						});
+					PostEnterAlert(unit);
 
 					// Stop scanning - one alert target is enough
 					return false;

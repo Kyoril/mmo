@@ -79,7 +79,7 @@ namespace mmo
 		/// -- applying schema migrations -- while building slot 0.
 		[[nodiscard]] static std::unique_ptr<DatabasePool> Create(std::size_t size, const Factory& factory,
 			KeepAlive keepAlive = KeepAlive(),
-			std::chrono::seconds keepAliveInterval = std::chrono::seconds(30))
+			std::chrono::milliseconds keepAliveInterval = std::chrono::seconds(30))
 		{
 			const std::size_t count = size == 0 ? 1 : size;
 
@@ -174,14 +174,22 @@ namespace mmo
 				return;
 			}
 
-			// Cancelled before the work guards are released, or the pool never runs dry: an armed
-			// keep-alive timer is outstanding work just like anything else.
+			// Ended before the work guards are released, or the pool never runs dry: an armed
+			// keep-alive timer is outstanding work just like anything else. This happens on the
+			// slot's own thread, which is the only one that uses the timer. The flag covers a ping
+			// that is running or due by now: there is nothing to cancel, and it must not arm the
+			// next one.
 			for (auto& slot : m_slots)
 			{
 				if (slot->pingTimer)
 				{
-					asio::error_code error;
-					slot->pingTimer->cancel(error);
+					slot->service.post([raw = slot.get()]()
+					{
+						raw->pingStopped = true;
+
+						asio::error_code error;
+						raw->pingTimer->cancel(error);
+					});
 				}
 			}
 
@@ -222,19 +230,22 @@ namespace mmo
 			asio::io_service service;
 			std::optional<asio::io_service::work> work;
 			std::unique_ptr<asio::steady_timer> pingTimer;
+
+			/// Set by Stop(), on the slot's own thread. No ping runs or is armed afterwards.
+			bool pingStopped = false;
 			std::thread thread;
 		};
 
 		/// Re-arms the keep-alive on the slot's own service, so the ping runs on the same thread
 		/// as that connection's queries and cannot race them.
-		static void SchedulePing(Slot* slot, KeepAlive keepAlive, std::chrono::seconds interval)
+		static void SchedulePing(Slot* slot, KeepAlive keepAlive, std::chrono::milliseconds interval)
 		{
 			slot->pingTimer->expires_after(interval);
 			slot->pingTimer->async_wait([slot, keepAlive, interval](const asio::error_code& error)
 			{
-				if (error)
+				if (error || slot->pingStopped)
 				{
-					// Cancelled during shutdown.
+					// Shutting down.
 					return;
 				}
 

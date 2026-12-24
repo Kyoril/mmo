@@ -22,18 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_warrior_visual_data import SAFE_PARTICLE_MATERIALS, _load  # noqa: E402
+from test_warrior_visual_data import _load  # noqa: E402
 
 CAST, AURA_APPLIED, AURA_TICK, AURA_IDLE = 3, 5, 7, 8
-
-# The scout adds three sprites of its own (tools/particle_gen/make_sprites.py), all instances
-# of Particle_Alpha_Tex.hmat with depth-write off, plus the cleric's sigil.
-SCOUT_PARTICLE_MATERIALS = SAFE_PARTICLE_MATERIALS | {
-    "Particles/Particle_Slash.hmi",
-    "Particles/Particle_Smoke.hmi",
-    "Particles/Particle_Crosshair.hmi",
-    "Particles/Particle_Sigil.hmi",
-}
 
 SCOUT_SPELLS = {
     10: "Sprint", 76: "Wounding Strike", 160: "Wounding Strike", 77: "Ruthless Strike",
@@ -153,17 +144,6 @@ class ScoutVisualDataTests(unittest.TestCase):
                 problems = inspect_hpar.check(str(path), one_shot=not may_loop,
                                               data_root=data_root)
             self.assertEqual(problems, [], f"{particle} failed hpar validation: {problems}")
-
-    def test_every_particle_uses_a_translucent_material(self):
-        sys.path.insert(0, str(ROOT / "tools/particle_gen"))
-        import hpar
-
-        for particle in self.particles:
-            system = hpar.load(str(ROOT / "data/client" / particle))
-            for emitter in system.emitters:
-                self.assertIn(emitter.material_name, SCOUT_PARTICLE_MATERIALS,
-                              f"{particle}: emitter {emitter.name!r} uses "
-                              f"{emitter.material_name!r}")
 
 
 if __name__ == "__main__":

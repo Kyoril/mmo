@@ -33,6 +33,7 @@
 #include "crash_upload/crash_report_sender.h"
 #include "base/filesystem.h"
 #include "base/timer_queue.h"
+#include "network/bind_address.h"
 #include "network/shutdown_signals.h"
 #include "game_server/world/universe.h"
 #include "proto_data/project.h"
@@ -79,6 +80,13 @@ namespace mmo
 		Configuration config;
 		if (!config.load(configFileName))
 		{
+			return 1;
+		}
+
+		const std::optional<asio::ip::address> bindAddress = ParseBindAddress(config.bindAddress);
+		if (!bindAddress)
+		{
+			ELOG("Invalid bindAddress '" << config.bindAddress << "' in the config file, an IPv4 address is needed");
 			return 1;
 		}
 
@@ -229,7 +237,8 @@ namespace mmo
 				conditionMgr,
 				groupManager);
 		if (!config.playerPublicAddress.empty() &&
-			!realmConnector->AcceptPlayers(config.playerPort, config.playerPublicAddress, config.GetPlayerPublicPort()))
+			!realmConnector->AcceptPlayers(config.playerPort, *bindAddress, config.playerPublicAddress, config.GetPlayerPublicPort(),
+				std::chrono::milliseconds(config.playerSendIntervalMs)))
 		{
 			return 1;
 		}

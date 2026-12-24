@@ -1,353 +1,278 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Scout weapon techniques: strike impacts, the bleed, the stun, the throwing knife and the
-hunter's mark. Run from the repo root::
+Scout weapon techniques: strike impacts, the bleed, the stun, the throwing knife and the hunter's mark. Run from the
+repo root::
 
-    py -3.14 tools/particle_gen/recipes/scout_strikes.py
+    py -3.14 tools/particle_gen/recipes/scout_strikes.py [names without ending]
 
-Writes into ``data/client/Particles/Scout/``. Palette and helpers: ``scout_common``.
+Writes thirteen systems into ``data/client/Particles/Scout/``. Palette and helpers: ``scout_common``.
 
-Strike impacts are attached to the target's ``spine_03``. Bone-attached emitters inherit the
-bone's rotation (spawn velocity is in bone space even in world simulation; only gravity is
-world space), so nothing here relies on a velocity *direction* -- sprays are near-symmetric
-and fall under gravity, and the blade cuts are billboards whose roll does the orienting.
+Every strike is a hairline of cold silver that is there at once and breaks up, blood that is thrown along the cut, and a
+few steel sparks. They must stay distinguishable at a glance, so each has a signature of its own:
 
-Every strike is built from the same three beats, scaled per technique so the four of them
-read apart at a glance:
+* Wounding Strike: one long cut from shoulder to hip, and the most blood.
+* Ruthless Strike: a heavy double edge with a glare, and the most light.
+* Quick Cut: a stab, a short needle of light, hardly any blood.
+* Twin Slash: two crossed cuts, one after the other.
+* Counterstrike (``scout_trickster``): a violet cut out of smoke.
 
-1. the **cut** -- one or more crescent ``SLASH`` sprites, hot white edge -> cold steel;
-2. the **ting** -- a spinning star glint and a few stretched steel sparks;
-3. the **wound** -- crimson droplets and a soft blood puff (none for the knockout blow).
+The cut faces the camera while the blood flies in the space of the body, so the two agree for someone who stands in
+front of the target, which is where the scout stands.
 """
 
+import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import fx_common as fx
 import scout_common as sc
 from scout_common import (
-    BEAM, BLOOD, BLOOD_DARK, CROSSHAIR, GLOW, MARK, MARK_HOT, RING, SIGIL, STAR, STEEL,
-    STEEL_HOT, STUN, STUN_HOT, Burst, ParticleSystem, blood_mist, blood_spray, color_curve, e,
-    flash, float_curve, glint, hpar, lift, looping, rgba, ring, slash_arc, sparks)
+    BALL, BLOOD, BLOOD_DARK, BROW, CHEST, FLAT, MARK, MARK_DEEP, MARK_HOT, STEEL, STEEL_DIM, STEEL_HOT, STUN, STUN_DEEP,
+    STUN_HOT,
+    ParticleSystem, blood_mist, drops, hpar, on_body, steel_sparks, thrown, warm, wrap)
+
+# From the upper left of the picture to the lower right, and the mirrored cut.
+DOWN_RIGHT = on_body(0.85, -0.35, 0.35)
+DOWN_LEFT = on_body(-0.85, -0.35, 0.35)
 
 
-# =========================================================================================
-# Strike impacts
-# =========================================================================================
+# --- Strike impacts --------------------------------------------------------------------------
+
+def beside(left, up):
+    """A point in front of the chest, as seen from the target."""
+    return tuple(c + d for c, d in zip(CHEST, on_body(left, up, 0.0)))
+
 
 def wounding_strike_impact():
-    """A clean diagonal cut that opens a wound: one big crescent, a steel ting, a generous
-    crimson spray. The wound is the point of the technique, so the blood leads."""
+    """In front of the target's chest, ~0.6 s: one long cut from shoulder to hip. Strings of blood are thrown along it,
+    drops fall after them."""
     return ParticleSystem(emitters=[
-        flash("Cut Flash", 0.7, STEEL_HOT, alpha=0.55, lifetime=0.10),
-        slash_arc("Cut", 1.55, roll=(0.5, 1.1)),
-        slash_arc("Cut Echo", 1.35, colour=BLOOD, hot=STEEL_HOT, alpha=0.45, lifetime=0.26,
-                  delay=0.03, roll=(0.5, 1.1)),
-        glint("Edge Glint", 0.55, lifetime=0.26),
-        sparks("Steel Sparks", 8, 3.5),
-        blood_spray("Blood Spray", 18, 2.6),
-        blood_mist("Blood Mist", 4),
+        fx.flash("Cut Light", 1.0, STEEL, 0.6, 0.12, offset=CHEST),
+        blood_mist("Cut Blood Mist", 5, size=0.5, delay=0.03, offset=CHEST, **thrown(DOWN_RIGHT, 0.3, 1.4, 0.2)),
+        fx.blood("Cut Blood", 14, 1.4, width=0.075, lifetime=0.48, colour=BLOOD, delay=0.03, offset=CHEST,
+                 **thrown(DOWN_RIGHT, 0.4, 4.4, 0.7)),
+        drops("Cut Drops", 13, size=0.045, speed=1.2, delay=0.03, offset=CHEST, **thrown(DOWN_RIGHT, 0.2, 3.2, 0.8)),
+        fx.slash("Cut", 1.55, STEEL, 0.95, lifetime=0.26, roll=(0.72, 0.92), offset=CHEST),
+        steel_sparks("Cut Sparks", 9, 5.0, offset=CHEST, **thrown(DOWN_RIGHT, 1.0, 5.0, 0.6)),
     ])
 
 
 def ruthless_strike_impact():
-    """The finisher: a heavy crossing double cut, a bright flash, a hard steel burst and a
-    deep spray. Bigger and brighter than Wounding Strike so a consumed opener reads."""
+    """In front of the target's chest, ~0.7 s: the finisher. A steep, heavy double edge with a glare, a burst of steel
+    and a deep wound."""
     return ParticleSystem(emitters=[
-        flash("Hit Flash", 1.0, STEEL_HOT, alpha=0.6, lifetime=0.12),
-        slash_arc("Cut A", 1.85, roll=(0.4, 0.9), alpha=0.9),
-        slash_arc("Cut B", 1.85, roll=(3.6, 4.1), alpha=0.9, delay=0.06),
-        ring("Impact Ring", 0.4, 1.6, STEEL, alpha=0.5, lifetime=0.22, horizontal=False),
-        glint("Edge Glint", 0.75, lifetime=0.32, spin=6.5),
-        sparks("Steel Sparks", 14, 4.5, size=0.09),
-        blood_spray("Blood Spray", 24, 3.2, size=0.11),
-        blood_mist("Blood Mist", 6, size=0.55),
+        fx.flash("Hit Light", 1.5, STEEL, 0.55, 0.16, offset=CHEST),
+        fx.glare("Hit Glare", 0.70, STEEL_HOT, 0.9, 0.12, offset=CHEST),
+        blood_mist("Hit Blood Mist", 6, size=0.6, lifetime=0.55, delay=0.04, offset=CHEST),
+        fx.blood("Hit Blood", 18, 3.2, width=0.085, lifetime=0.55, colour=BLOOD, delay=0.04, offset=CHEST,
+                 **thrown(DOWN_LEFT, 0.0, 3.4, 1.0)),
+        fx.slash("Heavy Cut", 1.85, STEEL, 1.0, lifetime=0.32, roll=(5.62, 5.72), offset=CHEST),
+        fx.slash("Heavy Cut Edge", 1.45, STEEL_DIM, 0.9, lifetime=0.40, roll=(5.50, 5.60), delay=0.05,
+                 offset=beside(0.13, 0.0)),
+        steel_sparks("Hit Sparks", 20, 1.6, width=0.026, lifetime=0.34, offset=CHEST,
+                     **thrown(DOWN_LEFT, 1.0, 9.0, 1.3)),
     ])
 
 
 def quick_cut_impact():
-    """A fast flick: one small sharp crescent and a bright ting, very little blood. It must
-    stay small -- Quick Cut is off the global cooldown and lands between other techniques."""
+    """In front of the target's chest, ~0.35 s: a stab. A needle of light runs through the body and is gone. Off the
+    global cooldown and lands between other techniques, so it stays the smallest of them."""
+    path = on_body(0.93, -0.36, -0.1)
+    needle = dict(shape=hpar.SHAPE_POINT, simulation_space=hpar.SIM_LOCAL, noise_amplitude=0.0, gravity=FLAT, drag=9.0,
+                  offset=beside(-0.45, 0.20))
     return ParticleSystem(emitters=[
-        slash_arc("Flick", 1.05, lifetime=0.16, alpha=0.8, roll=(5.0, 5.6), grow=1.15),
-        glint("Flick Glint", 0.45, lifetime=0.2, spin=8.0),
-        sparks("Flick Sparks", 6, 3.0, size=0.06, lifetime=0.24),
-        blood_spray("Flick Blood", 6, 2.0, size=0.08, lifetime=0.4),
+        fx.flash("Stab Light", 0.75, STEEL, 0.7, 0.12, delay=0.02, offset=CHEST),
+        fx.once(fx.embers("Stab Needle", 0.085, STEEL_HOT, 1.0, 0.22, 0.0, trail=0.085, end_colour=STEEL,
+                          min_start_size=0.085, **thrown(path, 12.0, 12.0, 0.0), **needle), 1),
+        fx.once(fx.embers("Stab Edges", 0.026, STEEL, 1.0, 0.24, 0.0, trail=0.07, end_colour=STEEL_DIM,
+                          **thrown(path, 8.5, 11.0, 0.12), **needle), 3, delay=0.02),
+        fx.glare("Stab Point", 0.34, STEEL_HOT, 1.0, 0.09, delay=0.03, offset=CHEST),
+        steel_sparks("Stab Sparks", 8, 3.0, width=0.018, lifetime=0.22, delay=0.04, offset=CHEST,
+                     **thrown(on_body(0.93, -0.36, 0.1), 0.8, 4.0, 0.5)),
+        fx.blood("Stab Blood", 6, 0.8, width=0.058, lifetime=0.34, colour=BLOOD, delay=0.04, offset=CHEST,
+                 **thrown(on_body(0.8, 0.0, 0.4), 0.6, 2.6, 0.4)),
     ])
 
 
 def twin_slash_impact():
-    """Two blades in an X: two crescents mirrored and staggered by a beat, a glint at the
-    crossing, blood from both cuts."""
+    """In front of the target's chest, ~0.7 s: two crossed cuts, the second a beat after the first, blood along both."""
+    beat = 0.09
     return ParticleSystem(emitters=[
-        flash("X Flash", 0.8, STEEL_HOT, alpha=0.5, lifetime=0.10),
-        slash_arc("Cut Right", 1.65, roll=(0.6, 0.9), alpha=0.88),
-        slash_arc("Cut Left", 1.65, roll=(2.25, 2.55), alpha=0.88, delay=0.09),
-        glint("Cross Glint", 0.6, lifetime=0.3, delay=0.09, spin=-6.0),
-        sparks("Steel Sparks A", 7, 3.6),
-        sparks("Steel Sparks B", 7, 3.6, delay=0.09),
-        blood_spray("Blood A", 12, 2.6),
-        blood_spray("Blood B", 12, 2.6, delay=0.09),
-        blood_mist("Blood Mist", 5, delay=0.05),
+        fx.flash("Cross Light", 1.1, STEEL, 0.7, 0.12, delay=beat, offset=CHEST),
+        fx.blood("First Blood", 10, 1.2, width=0.07, lifetime=0.45, colour=BLOOD, delay=0.02, offset=CHEST,
+                 **thrown(DOWN_RIGHT, 0.4, 4.0, 0.6)),
+        fx.blood("Second Blood", 10, 1.2, width=0.07, lifetime=0.45, colour=BLOOD, delay=beat + 0.02, offset=CHEST,
+                 **thrown(DOWN_LEFT, 0.4, 4.0, 0.6)),
+        drops("Cross Drops", 10, size=0.042, speed=2.4, delay=beat, offset=CHEST),
+        fx.slash("First Cut", 1.35, STEEL, 0.95, lifetime=0.28, roll=(0.78, 0.92), offset=CHEST),
+        fx.slash("Second Cut", 1.35, STEEL, 0.95, lifetime=0.28, roll=(5.36, 5.50), delay=beat, offset=CHEST),
+        steel_sparks("Cross Sparks", 14, 6.0, delay=beat, offset=CHEST),
     ])
 
 
-# =========================================================================================
-# Wounded -- the bleed (spell 165)
-# =========================================================================================
+# --- Wounded, the bleed ------------------------------------------------------------------------
 
 def wounded_bleed():
-    """Aura idle on a bleeding target for 6 s, attached to ``spine_03``. Sparse drops that
-    fall under (world) gravity and a faint crimson haze -- readable, not gory. ~10 live."""
-    drops = looping(e(
-        name="Bleed Drops", simulation_space=hpar.SIM_WORLD,
-        shape=hpar.SHAPE_SPHERE, shape_extents=(0.16, 0.0, 0.0),
-        min_velocity=(-0.15, -0.2, -0.15), max_velocity=(0.15, 0.1, 0.15),
-        min_start_size=0.05, max_start_size=0.09,
-        gravity=(0.0, -6.0, 0.0),
-        render_mode=hpar.RENDER_STRETCHED, length_scale=2.2,
-        size_over_life=float_curve((0.0, 1.0), (1.0, 0.7)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(BLOOD, 0.0)),
-            (0.10, rgba(BLOOD, 0.9)),
-            (0.70, rgba(BLOOD, 0.75)),
-            (1.00, rgba(BLOOD_DARK, 0.0)))),
-        rate=7.0, lifetime=0.6)
-    haze = looping(e(
-        name="Bleed Haze", simulation_space=hpar.SIM_WORLD,
-        shape=hpar.SHAPE_SPHERE, shape_extents=(0.18, 0.0, 0.0),
-        min_velocity=(-0.1, -0.15, -0.1), max_velocity=(0.1, 0.05, 0.1),
-        min_start_size=0.28, max_start_size=0.42, material_name=sc.SMOKE,
-        size_over_life=float_curve((0.0, 0.6), (1.0, 1.3)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(BLOOD, 0.0)),
-            (0.30, rgba(BLOOD, 0.16)),
-            (1.00, rgba(BLOOD_DARK, 0.0)))),
-        rate=2.5, lifetime=0.9)
-    return ParticleSystem(emitters=[haze, drops])
+    """Aura idle on a bleeding target for 6 s, at its chest: thin strings and single drops come out all around the wound
+    and fall. Steady state ~9."""
+    around = dict(shape_extents=(0.28, 0.0, 0.0), offset=on_body(0.0, -0.14, 0.22))
+    return ParticleSystem(emitters=[
+        fx.embers("Bleed Strings", 0.066, BLOOD, 1.0, 0.6, 0.3, rate=9.0, trail=0.15, end_colour=BLOOD_DARK,
+                  gravity=(0.0, -5.0, 0.0), noise_amplitude=0.4, drag=0.8, material_name=fx.BLOOD, **around),
+        fx.sparks("Bleed Drops", 0.046, BLOOD, 1.0, 0.65, 0.0, 0.0, rate=9.0, simulation_space=hpar.SIM_WORLD,
+                  gravity=(0.0, -6.0, 0.0), noise_amplitude=0.0, drag=0.4, color_over_lifetime=sc.DROP_LIFE,
+                  material_name=fx.BLOOD_DROP, **BALL, **around),
+    ])
 
 
 def wounded_tick():
-    """Every 2 s bleed tick: a small spurt so the damage number has a source."""
+    """In front of the target's chest with every tick of the bleed, ~0.4 s: a short spurt."""
     return ParticleSystem(emitters=[
-        blood_spray("Tick Spurt", 9, 2.2, size=0.08, lifetime=0.45),
-        blood_mist("Tick Mist", 2, size=0.35, alpha=0.25),
+        blood_mist("Tick Mist", 3, size=0.34, alpha=0.30, lifetime=0.36, offset=CHEST),
+        fx.blood("Tick Spurt", 9, 0.9, width=0.065, lifetime=0.38, colour=BLOOD, offset=CHEST,
+                 **thrown(on_body(0.45, 0.45, 0.5), 0.6, 2.6, 0.5)),
+        drops("Tick Drops", 7, size=0.044, speed=1.6, lifetime=0.4, offset=CHEST),
     ])
 
 
-# =========================================================================================
-# Knockout -- stun (spell 161)
-# =========================================================================================
+# --- Knockout, the stun ------------------------------------------------------------------------
 
 def knockout_impact():
-    """Pommel to the head, attached to the target's ``head``: a hard white-gold flash, a
-    burst of stars flung out, a ring of 'impact lines'. Cartoonish on purpose -- the stun
-    has to read instantly."""
-    star_burst = e(name="Star Burst", simulation_space=hpar.SIM_WORLD,
-                   bursts=[Burst(0.0, 10)],
-                   shape=hpar.SHAPE_SPHERE, shape_extents=(0.08, 0.0, 0.0),
-                   min_start_speed=2.0, max_start_speed=3.4,
-                   min_lifetime=0.35, max_lifetime=0.55, drag=4.0,
-                   min_start_size=0.16, max_start_size=0.26,
-                   min_angular_velocity=-7.0, max_angular_velocity=7.0,
-                   material_name=STAR,
-                   size_over_life=float_curve((0.0, 0.5), (0.2, 1.0), (1.0, 0.4)),
-                   color_over_lifetime=color_curve(
-                       (0.00, rgba(STUN_HOT, 1.0)),
-                       (0.50, rgba(STUN, 0.85)),
-                       (1.00, rgba(STUN, 0.0))))
-    lines = e(name="Impact Lines", bursts=[Burst(0.0, 14)],
-              shape=hpar.SHAPE_SPHERE, shape_extents=(0.05, 0.0, 0.0),
-              min_start_speed=5.0, max_start_speed=7.0,
-              min_lifetime=0.12, max_lifetime=0.18, drag=6.0,
-              min_start_size=0.07, max_start_size=0.1,
-              render_mode=hpar.RENDER_STRETCHED, length_scale=6.0, material_name=BEAM,
-              size_over_life=float_curve((0.0, 1.0), (1.0, 0.4)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(STUN_HOT, 0.9)),
-                  (1.00, rgba(STUN, 0.0))))
+    """At the target's brow, ~0.5 s: the pommel. A hard glare, pale gold streaks that burst off the skull and curl, and
+    a thin front."""
+    front = fx.front("Blow Front", 0.3, 1.1, STUN, 0.4, 0.22)
+    front.offset = BROW
     return ParticleSystem(emitters=[
-        flash("Bonk Flash", 0.9, STUN_HOT, alpha=0.7, lifetime=0.12),
-        ring("Bonk Ring", 0.3, 1.3, STUN, alpha=0.55, lifetime=0.22, horizontal=False),
-        lines, star_burst,
-        glint("Bonk Glint", 0.7, colour=STUN, hot=STUN_HOT, lifetime=0.3),
+        fx.flash("Blow Light", 1.1, STUN, 0.45, 0.16, offset=BROW),
+        fx.glare("Blow Glare", 0.50, STUN_HOT, 0.9, 0.11, offset=BROW),
+        front,
+        fx.once(fx.embers("Blow Streaks", 0.028, STUN_HOT, 1.0, 0.40, 1.6, trail=0.075, end_colour=STUN_DEEP,
+                          gravity=(0.0, -2.0, 0.0), drag=5.0, noise_amplitude=9.0, noise_frequency=2.2, offset=BROW,
+                          **thrown(on_body(0.85, 0.45, 0.4), 1.0, 9.0, 1.4)), 22),
+        fx.once(fx.sparks("Blow Dust", 0.020, STUN_HOT, 1.0, 0.6, 0.0, 0.0, simulation_space=hpar.SIM_WORLD,
+                          shape_extents=(0.15, 0.0, 0.0), min_start_speed=0.4, max_start_speed=2.4, drag=3.5,
+                          gravity=(0.0, -0.8, 0.0), offset=BROW, **BALL), 18),
     ])
+
+
+def orbit(centre, radius, period, rise, roll, sloppy=0.06):
+    """A thin, tilted ring around ``centre``. The usual orbit is always level, so this one is a real one: everything
+    starts at the same point of the ring with the speed that keeps it on it, and is pulled to the middle. ``rise`` and
+    ``roll`` (radians) tilt the ring in both directions, ``sloppy`` makes it wobble."""
+    outwards = (math.cos(rise), math.sin(rise), 0.0)
+    along = (-math.sin(rise) * math.sin(roll), math.cos(rise) * math.sin(roll), math.cos(roll))
+    speed = 2.0 * math.pi * radius / period
+    return dict(shape=hpar.SHAPE_POINT, offset=tuple(c + radius * o for c, o in zip(centre, outwards)),
+                attractor_position=tuple(-radius * o for o in outwards), attractor_strength=speed * speed / radius,
+                min_velocity=tuple(speed * a - sloppy for a in along),
+                max_velocity=tuple(speed * a + sloppy for a in along),
+                orbital_speed=0.0, noise_amplitude=0.0, drag=0.0)
 
 
 def stun_stars():
-    """Aura idle while knocked out (6 s), feet origin. A halo of little gold stars circling
-    above the head -- the universal 'seeing stars' read. Drag-lifted to ~2.05 units and
-    held there by zero gravity; the orbit carries them round. ~12 live."""
-    stars = e(name="Circling Stars", shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.38),
-              min_velocity=(0.0, 0.0, 0.0), max_velocity=(0.0, 0.0, 0.0),
-              orbital_speed=3.4, warmup_time=1.5,
-              min_start_size=0.17, max_start_size=0.24,
-              min_angular_velocity=-3.0, max_angular_velocity=3.0,
-              material_name=STAR,
-              size_over_life=float_curve((0.0, 0.5), (0.25, 1.0), (1.0, 0.6)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(STUN_HOT, 0.0)),
-                  (0.25, rgba(STUN_HOT, 0.95)),
-                  (0.70, rgba(STUN, 0.8)),
-                  (1.00, rgba(STUN, 0.0))))
-    lift(stars, height=2.05, drag=5.0, hidden=0.3)
-    looping(stars, rate=8.0, lifetime=1.6)
-    motes = e(name="Daze Motes", shape=hpar.SHAPE_CONE, shape_extents=(0.0, 0.0, 0.3),
-              min_velocity=(0.0, 0.0, 0.0), max_velocity=(0.0, 0.0, 0.0),
-              orbital_speed=-2.2, warmup_time=1.5,
-              min_start_size=0.10, max_start_size=0.16,
-              size_over_life=float_curve((0.0, 0.6), (1.0, 1.0)),
-              color_over_lifetime=color_curve(
-                  (0.00, rgba(STUN, 0.0)),
-                  (0.40, rgba(STUN, 0.45)),
-                  (1.00, rgba(STUN, 0.0))))
-    lift(motes, height=2.0, drag=5.0, hidden=0.25)
-    looping(motes, rate=6.0, lifetime=1.0)
-    return ParticleSystem(emitters=[motes, stars])
+    """Aura idle on a stunned target for 6 s, origin at its feet: two thin, tilted orbits of pale gold around the top of
+    the head, threads and sparks that sway against each other. Steady state ~21."""
+    middle = (0.0, 1.94, 0.0)
+    wide = orbit(middle, 0.33, 1.5, 0.30, 0.10)
+    narrow = orbit(middle, 0.26, -1.25, -0.10, 0.42)
+    return warm(ParticleSystem(emitters=[
+        fx.threads("Daze Threads", 0.026, 1.7, STUN_HOT, 0.95, 2.3, 0.0, 0.0, trail=0.62, end_colour=STUN,
+                   trail_segments=40, **wide),
+        fx.threads("Daze Counter Threads", 0.014, 1.2, STUN, 0.7, 1.9, 0.0, 0.0, trail=0.38, end_colour=STUN_DEEP,
+                   trail_segments=32, **narrow),
+        fx.sparks("Daze Sparks", 0.034, STUN_HOT, 1.0, 1.9, 0.0, 0.0, rate=7.0, **wide),
+        fx.sparks("Daze Dust", 0.018, STUN, 0.9, 1.1, 0.26, 0.1, rate=5.0, offset=middle, gravity=(0.0, -0.5, 0.0),
+                  min_velocity=(0.0, -0.1, 0.0), max_velocity=(0.0, 0.05, 0.0)),
+    ]), 2.5)
 
 
-# =========================================================================================
-# Throwing Knife (spell 167)
-# =========================================================================================
+# --- Throwing Knife ------------------------------------------------------------------------------
 
 def throw_release():
-    """At ``hand_r`` on the throw: a quick steel glint and a puff of air."""
+    """On ``hand_r`` as the knife leaves it, ~0.25 s: two thin arcs of air whip around the hand."""
     return ParticleSystem(emitters=[
-        glint("Release Glint", 0.5, lifetime=0.22, spin=9.0),
-        flash("Release Flash", 0.35, STEEL_HOT, alpha=0.45, lifetime=0.1),
+        fx.flash("Release Light", 0.5, STEEL, 0.6, 0.10),
+        fx.once(wrap("Release Threads", 0.022, 1.0, STEEL_HOT, 0.9, 0.24, 0.20, 22.0, 0.10, end_colour=STEEL_DIM,
+                     radial_acceleration=6.0), 5),
+        steel_sparks("Release Sparks", 6, 3.5, width=0.016, lifetime=0.2, gravity=FLAT, drag=5.0),
     ])
 
 
 def throwing_knife_trail():
-    """On the knife (15 u/s). A thin bright blade core riding with the projectile and
-    stretched along the flight, a tumbling star glint that reads as a spinning knife catching
-    the light, and a fine silver wake. Steady state ~30 live."""
-    blade = looping(e(
-        name="Knife Blade", simulation_space=hpar.SIM_WORLD, inherit_velocity=1.0,
-        min_start_size=0.09, max_start_size=0.11,
-        min_start_rotation=0.0, max_start_rotation=0.0,
-        render_mode=hpar.RENDER_STRETCHED, length_scale=4.0, material_name=BEAM,
-        size_over_life=float_curve((0.0, 1.0), (1.0, 0.9)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(STEEL_HOT, 0.0)),
-            (0.25, rgba(STEEL_HOT, 0.95)),
-            (0.70, rgba(STEEL, 0.8)),
-            (1.00, rgba(STEEL, 0.0)))),
-        rate=50.0, lifetime=0.08)
-    spin = looping(e(
-        name="Knife Spin Glint",
-        min_start_size=0.34, max_start_size=0.40,
-        min_angular_velocity=22.0, max_angular_velocity=26.0,
-        material_name=STAR,
-        size_over_life=float_curve((0.0, 0.8), (1.0, 1.0)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(STEEL_HOT, 0.0)),
-            (0.30, rgba(STEEL_HOT, 0.85)),
-            (1.00, rgba(STEEL, 0.0)))),
-        rate=14.0, lifetime=0.18)
-    wake = looping(e(
-        name="Knife Wake", simulation_space=hpar.SIM_WORLD, inherit_velocity=0.2,
-        shape=hpar.SHAPE_SPHERE, shape_extents=(0.03, 0.0, 0.0),
-        min_velocity=(-0.1, -0.1, -0.1), max_velocity=(0.1, 0.1, 0.1),
-        min_start_size=0.05, max_start_size=0.08,
-        render_mode=hpar.RENDER_STRETCHED, length_scale=8.0, material_name=BEAM,
-        size_over_life=float_curve((0.0, 1.0), (1.0, 0.4)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(STEEL_HOT, 0.55)),
-            (1.00, rgba(STEEL, 0.0)))),
-        rate=40.0, lifetime=0.22)
-    return ParticleSystem(emitters=[wake, spin, blade])
-
-
-def throwing_knife_impact():
-    """The knife sinks in at ``spine_03``: a bright ting, a burst of sparks, a little blood."""
+    """On the knife (15 units per second): one blade that tumbles and flashes, the circles its edge cuts into the air,
+    and a hairline of silver behind it. Steady state ~19."""
+    # Always one blade: the next one, in another position, fades in while the last one fades out.
+    blade = fx.splinters("Knife Blade", 0.20, STEEL, 1.0, 0.25, 0.0, 0.0, rate=5.0, glint=0.45, spin=34.0,
+                         shape=hpar.SHAPE_POINT, min_start_size=0.20, min_lifetime=0.25, noise_amplitude=0.0,
+                         length_scale=1.9,
+                         color_over_lifetime=sc.color_curve((0.0, STEEL + (0.0,)), (0.2, STEEL + (1.0,)),
+                                                            (0.8, STEEL + (1.0,)), (1.0, STEEL + (0.0,))))
     return ParticleSystem(emitters=[
-        flash("Thunk Flash", 0.55, STEEL_HOT, alpha=0.55, lifetime=0.1),
-        glint("Thunk Glint", 0.6, lifetime=0.28, spin=7.0),
-        sparks("Thunk Sparks", 10, 3.8, size=0.08),
-        blood_spray("Thunk Blood", 10, 2.2, size=0.09, lifetime=0.45),
+        fx.halo("Knife Light", 0.42, 12.0, STEEL, 0.22, 0.25),
+        fx.flight("Knife Line", 0.034, 16.0, STEEL, 0.7, radius=0.015, orbital_speed=0.0, trail=0.13,
+                  end_colour=STEEL_DIM, trail_segments=8),
+        fx.flight("Knife Edge", 0.022, 14.0, STEEL_HOT, 1.0, radius=0.12, orbital_speed=42.0, trail=0.12,
+                  end_colour=STEEL, trail_segments=40),
+        blade,
+        fx.sparks("Knife Dust", 0.016, STEEL_HOT, 0.9, 0.35, 0.0, 0.0, rate=26.0, simulation_space=hpar.SIM_WORLD,
+                  shape_extents=(0.05, 0.0, 0.0), **BALL),
     ])
 
 
-# =========================================================================================
-# Mark Weakness (spell 169)
-# =========================================================================================
+def throwing_knife_impact():
+    """In front of the target's chest, ~0.45 s: the knife sinks in. A small glare, sparks that jump back out of the
+    wound, a little blood."""
+    return ParticleSystem(emitters=[
+        fx.flash("Knife Light", 0.7, STEEL, 0.45, 0.12, offset=CHEST),
+        fx.glare("Knife Glare", 0.32, STEEL_HOT, 0.9, 0.10, offset=CHEST),
+        steel_sparks("Knife Sparks", 13, 0.8, lifetime=0.30, offset=CHEST,
+                     **thrown(on_body(0.35, 0.6, 0.7), 1.0, 5.0, 0.9)),
+        fx.blood("Knife Blood", 9, 1.4, width=0.065, lifetime=0.42, colour=BLOOD, delay=0.02, offset=CHEST,
+                 **thrown(on_body(0.0, 0.3, 0.8), 0.3, 2.0, 0.9)),
+        drops("Knife Drops", 6, size=0.038, speed=1.6, delay=0.02, offset=CHEST),
+    ])
+
+
+# --- Mark Weakness -------------------------------------------------------------------------------
+
+def reticle(emitter, height):
+    """Lifts a mark off the ground and turns it to the camera."""
+    emitter.render_mode = hpar.RENDER_BILLBOARD
+    emitter.offset = (0.0, height, 0.0)
+    return emitter
+
 
 def mark_weakness_apply():
-    """Impact on the marked target, feet origin. A crimson reticle snaps down onto the
-    target -- big and faint shrinking to tight and bright at chest height -- with four
-    streaks converging on it and a ring tightening on the ground."""
-    reticle = e(name="Reticle Snap", bursts=[Burst(0.0, 1)],
-                min_lifetime=0.55, max_lifetime=0.55,
-                min_start_size=2.6, max_start_size=2.6,
-                min_start_rotation=0.785, max_start_rotation=0.785,
-                min_angular_velocity=-1.4, max_angular_velocity=-1.4,
-                material_name=CROSSHAIR,
-                size_over_life=float_curve((0.0, 1.0), (0.35, 0.42), (1.0, 0.38)),
-                color_over_lifetime=color_curve(
-                    (0.00, rgba(MARK, 0.0)),
-                    (0.15, rgba(MARK, 0.55)),
-                    (0.40, rgba(MARK_HOT, 0.95)),
-                    (1.00, rgba(MARK, 0.0))))
-    lift(reticle, height=1.25, drag=6.0, hidden=0.04)
-    converge = e(name="Converging Streaks", bursts=[Burst(0.0, 16)],
-                 shape=hpar.SHAPE_SPHERE, shape_extents=(1.0, 0.0, 0.0),
-                 min_lifetime=0.25, max_lifetime=0.32,
-                 min_start_size=0.06, max_start_size=0.09,
-                 attractor_position=(0.0, 1.2, 0.0), attractor_strength=40.0, drag=3.0,
-                 render_mode=hpar.RENDER_STRETCHED, length_scale=7.0, material_name=BEAM,
-                 size_over_life=float_curve((0.0, 1.0), (1.0, 0.5)),
-                 color_over_lifetime=color_curve(
-                     (0.00, rgba(MARK, 0.0)),
-                     (0.30, rgba(MARK_HOT, 0.8)),
-                     (1.00, rgba(MARK, 0.0))))
-    lift(converge, height=1.2, drag=8.0, hidden=0.05)
-    ground = e(name="Closing Ring", bursts=[Burst(0.0, 1)],
-               min_lifetime=0.4, max_lifetime=0.4,
-               min_start_size=3.2, max_start_size=3.2,
-               min_velocity=(0.0, 0.04, 0.0), max_velocity=(0.0, 0.04, 0.0),
-               render_mode=hpar.RENDER_HORIZONTAL, material_name=RING,
-               size_over_life=float_curve((0.0, 1.0), (1.0, 0.35)),
-               color_over_lifetime=color_curve(
-                   (0.00, rgba(MARK, 0.0)),
-                   (0.25, rgba(MARK, 0.5)),
-                   (1.00, rgba(MARK, 0.0))))
-    return ParticleSystem(emitters=[ground, converge, reticle])
+    """On the marked target, origin at its feet, ~0.8 s: crimson threads close in from around, the mark tightens in
+    front of the chest and locks."""
+    mark = reticle(fx.sigil("Mark", 0.80, MARK, 1.0, 0.75, delay=0.08, spin=-1.0, material=fx.MARK), 1.25)
+    mark.size_over_life = sc.float_curve((0.0, 1.9), (0.28, 1.0), (0.36, 1.07), (1.0, 1.0))
+    return ParticleSystem(emitters=[
+        fx.once(fx.sparks("Mark Gather", 0.022, MARK_HOT, 1.0, 0.42, 1.0, 1.7, min_start_speed=-3.4,
+                          max_start_speed=-2.0, noise_amplitude=0.4), 34, spread=0.08),
+        fx.once(fx.threads("Mark Threads", 0.028, 1.0, MARK, 1.0, 0.42, 1.05, 1.5, 3.2, trail=0.16,
+                           end_colour=MARK_DEEP, min_start_speed=-3.6, max_start_speed=-2.6), 10, spread=0.08),
+        fx.sigil("Mark Ground", 1.6, MARK_DEEP, 0.7, 0.8, delay=0.05, spin=-0.8, grow=1.35, material=fx.MARK),
+        mark,
+        fx.flash("Mark Light", 1.3, MARK, 0.7, 0.28, lift=1.25, delay=0.28),
+        fx.flash("Mark Point", 0.14, MARK_HOT, 1.0, 0.22, lift=1.25, delay=0.28, material=fx.SPARK),
+    ])
 
 
 def mark_weakness_aura():
-    """Aura idle while marked (10 s), feet origin. A slowly turning crimson reticle hovers
-    above the head and breathes; a faint mark glows on the ground. One quad at a time per
-    layer -- the mark must be readable in a group fight, not noisy. ~4 live."""
-    reticle = e(name="Hover Reticle",
-                min_start_size=0.62, max_start_size=0.62,
-                min_angular_velocity=0.9, max_angular_velocity=0.9, warmup_time=2.0,
-                material_name=CROSSHAIR,
-                size_over_life=float_curve((0.0, 0.92), (0.5, 1.05), (1.0, 0.92)),
-                color_over_lifetime=color_curve(
-                    (0.00, rgba(MARK, 0.0)),
-                    (0.30, rgba(MARK_HOT, 0.85)),
-                    (0.70, rgba(MARK, 0.75)),
-                    (1.00, rgba(MARK, 0.0))))
-    # Two overlapping at a time crossfade into one steady reticle; the hidden share of the
-    # life covers the ~0.5 s the drag lift needs to settle.
-    lift(reticle, height=2.25, drag=6.0, hidden=0.25, spread=0.0)
-    looping(reticle, rate=0.8, lifetime=2.5)
-    reticle.min_lifetime = 2.5
-    ground = looping(e(
-        name="Ground Mark",
-        min_velocity=(0.0, 0.04, 0.0), max_velocity=(0.0, 0.04, 0.0),
-        min_start_size=1.5, max_start_size=1.5,
-        min_angular_velocity=-0.5, max_angular_velocity=-0.5, warmup_time=2.0,
-        render_mode=hpar.RENDER_HORIZONTAL, material_name=CROSSHAIR,
-        size_over_life=float_curve((0.0, 0.95), (1.0, 1.05)),
-        color_over_lifetime=color_curve(
-            (0.00, rgba(MARK, 0.0)),
-            (0.40, rgba(MARK, 0.30)),
-            (1.00, rgba(MARK, 0.0)))),
-        rate=1.0, lifetime=2.0)
-    return ParticleSystem(emitters=[ground, reticle])
+    """Aura idle on the marked target for 10 s, origin at its feet: a small mark hangs above the head and turns slowly,
+    a fainter one lies at the feet. Steady state ~8."""
+    # The mark looks the same after a quarter turn. With this spin the two copies that overlap always coincide.
+    period = 6.0
+    spin = 3.1416 / period
+    return warm(ParticleSystem(emitters=[
+        fx.lasting_sigil("Mark Ground", 1.35, MARK_DEEP, 0.42, spin=-spin, material=fx.MARK, period=period),
+        reticle(fx.lasting_sigil("Mark Above", 0.46, MARK, 0.85, spin=spin, material=fx.MARK, period=period), 2.25),
+        fx.sparks("Mark Embers", 0.016, MARK_HOT, 0.8, 1.8, 0.32, 1.6, rate=2.5, min_velocity=(0.0, -0.25, 0.0),
+                  max_velocity=(0.0, -0.08, 0.0)),
+    ]), 6.0)
 
 
 EFFECTS = [
@@ -367,12 +292,5 @@ EFFECTS = [
 ]
 
 
-def main():
-    wanted = set(sys.argv[1:])
-    for build, filename in EFFECTS:
-        if not wanted or filename[:-5] in wanted:
-            sc.write(build(), filename)
-
-
 if __name__ == "__main__":
-    main()
+    sc.write_all(EFFECTS, set(sys.argv[1:]))
