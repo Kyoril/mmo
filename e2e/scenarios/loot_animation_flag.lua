@@ -1,3 +1,6 @@
+-- e2e-own-character: laf
+-- The walks start where a new character stands: east of there the ground rises above their targets.
+--
 -- Regression: the Looting unit flag drives the client's kneeling loot pose.
 --
 -- Three things must hold, and the client animation is only correct if all three do:

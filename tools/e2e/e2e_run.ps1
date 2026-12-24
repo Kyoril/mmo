@@ -263,15 +263,24 @@ try
 		}
 
 		# Scenarios that need a crowd get extra players, see Start-Companions. They outlive a retry.
+		$companionError = $null
 		$companionDirective = Get-ScenarioDirective $headerLines 'companions' '\d+\s+\w+'
 		if ($companionDirective)
 		{
 			$companionCount, $companionScript = $companionDirective -split '\s+'
 			$companionGmLevel = if ((Get-ScenarioDirective $headerLines 'companions-gm' '[0-3]') -eq "0") { 0 } else { 3 }
-			Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60) $companionGmLevel $ownCharDirective
+			try
+			{
+				Start-Companions ([int]$companionCount) $companionScript (2 * $timeoutSeconds + 60) $companionGmLevel $ownCharDirective
+			}
+			catch
+			{
+				# Only this scenario is lost: the others still have to run, so that one report shows every failure.
+				$companionError = "companions did not start: $_"
+			}
 		}
 
-		while ($true)
+		while (-not $companionError)
 		{
 			$attempts++
 
@@ -335,7 +344,7 @@ try
 		if (-not $ok) { $allGood = $false }
 
 		$statusText = if ($ok) { "PASS" } else { "FAIL" }
-		$detail = if ($expected -ne 0) { " (negative control, expected exit $expected)" } else { "" }
+		$detail = if ($companionError) { " ($companionError)" } elseif ($expected -ne 0) { " (negative control, expected exit $expected)" } else { "" }
 		Write-Host (" {0} (exit {1}, {2:n1}s){3}" -f $statusText, $exitCode, $sw.Elapsed.TotalSeconds, $detail)
 
 		$results += [ordered]@{

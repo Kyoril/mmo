@@ -11,18 +11,23 @@ namespace mmo
 	{
 		WebService::WebService(
 		    asio::io_service &service,
-		    uint16 port
+		    uint16 port,
+		    const asio::ip::address &bindAddress
 		)
 			: m_ioService(service)
-			, m_server(service, port, std::bind(Client::create, std::placeholders::_1, nullptr))
+			, m_server(service, port, std::bind(Client::create, std::placeholders::_1, nullptr), bindAddress)
 		{
 			m_server.connected().connect([this](std::shared_ptr<Client> connection)
 			{
-				connection->startReceiving();
-				auto client = createClient(std::move(connection));
+				auto client = createClient(connection);
+				{
+					std::scoped_lock lock{ m_clientsMutex };
+					m_clients.push_back(std::move(client));
+				}
 
-				std::scoped_lock lock{ m_clientsMutex };
-				m_clients.push_back(std::move(client));
+				// Last: the login server has a second io thread, which may read the request at once. Without
+				// a listener the request is dropped and its sender waits for an answer that never comes.
+				connection->startReceiving();
 			});
 			m_server.startAccept();
 		}
