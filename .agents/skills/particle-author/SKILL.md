@@ -73,9 +73,16 @@ python tools/particle_gen/preview.py <file.hpar>
     --view-height 6.0        world units covered by the tile height
     --frames 12 --columns 6  contact-sheet layout
     --duration 3.0           seconds simulated (default: auto)
-    --exposure 1.0           plain output gain; the engine has no bloom, so 1.0 is the truth
+    --exposure 1.0           plain output gain
     --out sheet.png
+
+# the truth: rendered by the engine with HDR and bloom, next to a character, without a window
+# (keys of the job file: src/mmo_edit/particle_capture_job.h; run it in bin/<config>)
+mmo_edit.exe --capture-particles job.json
 ```
+
+`preview.py` knows neither the glow material nor trails and splinters. Judge effects that use
+`Particles/FX/` with `--capture-particles`, or in the particle editor, whose viewport draws like the game.
 
 ## The shape of an effect
 
@@ -113,9 +120,14 @@ Full field reference, units, and the binary layout:
   `Particle_Star.hmi` instances instead; they are translucent, textured with soft DXT5
   sprites, and have depth-write off. Full table in
   [references/format.md](references/format.md).
-- **There is no additive blending and no bloom in this engine** — only opaque and standard
-  alpha. Keep volumetric layers at peak alpha 0.2-0.4 and let density carry the brightness;
-  a stack of high-alpha particles composites to a solid wall, not to a glow.
+- **There is no additive blending in this engine** — only opaque and standard alpha. With the
+  `Particles/Particle_*.hmi` materials, keep volumetric layers at peak alpha 0.2-0.4 and let
+  density carry the brightness; a stack of high-alpha particles composites to a solid wall.
+- **For magic that glows, use the `Particles/FX/` materials** and the blocks in
+  `tools/particle_gen/recipes/fx_common.py` (threads, splinters, sparks, embers, flames, mist,
+  halos, fronts). They emit HDR light that blooms. Fine means small and moving: threads are
+  0.015-0.04 wide, splinters and sparks 0.01-0.06. If such an effect looks weak, add particles or
+  light, never size. Star sprites and round blobs as the visible motif look cheap.
 - **Colour alpha does the fading, not the size curve.** Every emitter's
   `color_over_lifetime` must start and end at `a=0` unless you specifically want particles
   to pop in or clip out.

@@ -70,10 +70,26 @@ namespace mmo
 				std::sin(p.x * 1.9f + t * 0.8f) + std::cos(p.y * 1.4f - t * 1.3f)) * 0.5f;
 		}
 
+		/// Farthest a particle with a trail turns around the emitter between two points of its path, in radians.
+		constexpr float MaxTrailOrbitStep = 0.2f;
+
+		/// Most steps per frame and particle that this may cost.
+		constexpr uint32 MaxTrailOrbitSteps = 16;
+
 		/// @brief Fractional part, for deriving several random values from a particle's one random phase.
 		float Fraction(const float value)
 		{
 			return value - std::floor(value);
+		}
+
+		/// @brief The axis a particle circles when every particle has its own. Stays the same for its whole life.
+		Vector3 OwnOrbitAxis(const Particle& particle)
+		{
+			constexpr float twoPi = 6.2831853f;
+			const float height = Fraction(particle.randomPhase * 17.3f) * 2.0f - 1.0f;
+			const float turn = Fraction(particle.randomPhase * 5.77f) * twoPi;
+			const float width = std::sqrt(std::max(0.0f, 1.0f - height * height));
+			return Vector3(std::cos(turn) * width, height, std::sin(turn) * width);
 		}
 
 		/// @brief Orients a tumbling splinter: it spins around its long axis while that axis slowly turns.
@@ -366,6 +382,10 @@ namespace mmo
 		m_indexData->indexStart = 0;
 	}
 
+	/// Half the width of the thinnest ribbon as seen from the camera, in radians. About two pixels on a 1080p screen:
+	/// the bright line in the middle of a thread is a quarter of its width.
+	static constexpr float MinTrailAngle = 0.0015f;
+
 	void ParticleRenderable::RebuildTrailBuffers(const std::vector<Particle>& particles, const ParticleTrailPool& trails,
 		const Camera& camera)
 	{
@@ -383,7 +403,7 @@ namespace mmo
 		EnsureVertexBuffer(vertexCount);
 		m_trailPoints.resize(segments);
 
-		const Matrix4& bake = m_parent.GetWorldTransform();
+		const Matrix4& bake = m_parent.IsTrailInWorld() ? Matrix4::Identity : m_parent.GetWorldTransform();
 		const Vector3 cameraPos = camera.GetDerivedPosition();
 		const Vector3 camRight = camera.GetDerivedOrientation() * Vector3::UnitX;
 		const Vector3 normal = camera.GetDerivedOrientation() * (-Vector3::UnitZ);
@@ -427,10 +447,15 @@ namespace mmo
 				const float t = std::min(1.0f, static_cast<float>(s) / (static_cast<float>(segments - 1) * fill));
 				// Pointed at both ends and widest in the front third: a ribbon that starts at full width looks cut off.
 				const float profile = std::max(0.0f, std::sin(3.14159265f * std::pow(t, 0.6f)));
-				const Vector3 offset = across * (halfSize * profile * (0.15f + 0.85f * slant));
+				const float halfWidth = halfSize * profile * (0.15f + 0.85f * slant);
+
+				// A line thinner than a pixel breaks up into dots. From where that starts it keeps its width on the
+				// screen and gets fainter instead.
+				const float minHalfWidth = std::max(toCamera.GetLength() * MinTrailAngle, 1e-5f);
+				const Vector3 offset = across * std::max(halfWidth, minHalfWidth);
 
 				Vector4 fadedColor = particle.color;
-				fadedColor.w *= 1.0f - t;
+				fadedColor.w *= (1.0f - t) * std::min(1.0f, halfWidth / minHalfWidth);
 				const uint32 color = PackColorAbgr(fadedColor);
 
 				for (uint32 edge = 0; edge < 2; ++edge)
@@ -647,7 +672,9 @@ namespace mmo
 		const bool trailsChanged = params.renderMode != m_parameters.renderMode
 			|| params.maxParticles != m_parameters.maxParticles
 			|| params.trailSegments != m_parameters.trailSegments
-			|| params.trailDuration != m_parameters.trailDuration;
+			|| params.trailDuration != m_parameters.trailDuration
+			|| params.trailInWorld != m_parameters.trailInWorld
+			|| params.simulationSpace != m_parameters.simulationSpace;
 		if (trailsChanged && (IsTrailMode() || params.renderMode == ParticleRenderMode::Trail))
 		{
 			ClearParticles();
@@ -830,6 +857,7 @@ namespace mmo
 	{
 		m_particles.clear();
 		m_trails.Clear();
+		m_hasLastTrailTransform = false;
 	}
 
 	void EmitterInstance::Reset()
@@ -922,7 +950,7 @@ namespace mmo
 		Particle particle;
 
 		Vector3 spawnDir;
-		Vector3 localPos = GetSpawnPosition(spawnDir);
+		const Vector3 localPos = m_parameters.offset + GetSpawnPosition(spawnDir);
 
 		const float startSpeed = RandomRange(m_parameters.minStartSpeed, m_parameters.maxStartSpeed);
 		Vector3 localVel = RandomRange(m_parameters.minVelocity, m_parameters.maxVelocity) + spawnDir * startSpeed;
@@ -967,7 +995,8 @@ namespace mmo
 
 		if (IsTrailMode())
 		{
-			particle.trailSlot = m_trails.Acquire(particle.position);
+			particle.trailSlot = m_trails.Acquire(
+				IsTrailInWorld() ? systemWorld.TransformAffine(particle.position) : particle.position);
 			if (particle.trailSlot == ParticleTrailPool::InvalidSlot)
 			{
 				return;
@@ -980,8 +1009,8 @@ namespace mmo
 	void EmitterInstance::UpdateParticles(float deltaTime)
 	{
 		const bool localSpace = (m_parameters.simulationSpace == SimulationSpace::Local);
-		const Vector3 forceCenter = localSpace ? Vector3::Zero : m_emitterWorldPos;
-		const Vector3 attractorWorld = localSpace ? m_parameters.attractorPosition : (m_emitterWorldPos + m_parameters.attractorPosition);
+		const Vector3 forceCenter = localSpace ? m_parameters.offset : m_emitterWorldPos;
+		const Vector3 attractorWorld = forceCenter + m_parameters.attractorPosition;
 
 		const bool useOrbital = std::abs(m_parameters.orbitalSpeed) > 1e-6f;
 		const bool useRadial = std::abs(m_parameters.radialAcceleration) > 1e-6f;
@@ -989,10 +1018,21 @@ namespace mmo
 		const bool useNoise = m_parameters.noiseAmplitude > 1e-6f;
 		const bool useDrag = m_parameters.drag > 1e-6f;
 		const bool trailMode = IsTrailMode();
+		const bool trailInWorld = IsTrailInWorld();
+		const bool orbitForward = m_parameters.orbitAxis == OrbitAxis::Forward;
+		const bool orbitPerParticle = m_parameters.orbitAxis == OrbitAxis::PerParticle;
 
 		const uint32 spriteTotal = std::max<uint32>(1, m_parameters.spriteSheetColumns) * std::max<uint32>(1, m_parameters.spriteSheetRows);
 
-		const float orbitAngle = m_parameters.orbitalSpeed * deltaTime;
+		// A trail remembers where its particle has been. Fast circles are walked in small steps, otherwise they
+		// become polygons as soon as the frame rate drops.
+		const uint32 orbitSteps = (trailMode && useOrbital)
+			? std::clamp(static_cast<uint32>(std::ceil(std::abs(m_parameters.orbitalSpeed) * deltaTime / MaxTrailOrbitStep)), 1u, MaxTrailOrbitSteps)
+			: 1u;
+		const float orbitStepShare = 1.0f / static_cast<float>(orbitSteps);
+		const Matrix4 lastTrailTransform = m_hasLastTrailTransform ? m_lastTrailTransform : m_renderTransform;
+
+		const float orbitAngle = m_parameters.orbitalSpeed * deltaTime * orbitStepShare;
 		const float cosA = std::cos(orbitAngle);
 		const float sinA = std::sin(orbitAngle);
 
@@ -1048,21 +1088,49 @@ namespace mmo
 				particle.velocity *= (damp < 0.0f) ? 0.0f : damp;
 			}
 
-			// Integrate position
-			particle.position += particle.velocity * deltaTime;
-
-			// Orbital swirl around the emitter's Y axis (position-based)
-			if (useOrbital)
+			const Vector3 ownAxis = (useOrbital && orbitPerParticle) ? OwnOrbitAxis(particle) : Vector3::Zero;
+			const Vector3 move = particle.velocity * (deltaTime * orbitStepShare);
+			for (uint32 step = 1; step <= orbitSteps; ++step)
 			{
-				const Vector3 offset = particle.position - forceCenter;
-				const float rx = offset.x * cosA - offset.z * sinA;
-				const float rz = offset.x * sinA + offset.z * cosA;
-				particle.position = forceCenter + Vector3(rx, offset.y, rz);
-			}
+				// Integrate position
+				particle.position += move;
 
-			if (trailMode)
-			{
-				m_trails.Advance(particle.trailSlot, particle.position, deltaTime);
+				// Orbital swirl around one of the emitter's axes or the particle's own (position-based)
+				if (useOrbital)
+				{
+					const Vector3 offset = particle.position - forceCenter;
+					if (orbitPerParticle)
+					{
+						particle.position = forceCenter + offset * cosA + ownAxis.Cross(offset) * sinA
+							+ ownAxis * (ownAxis.Dot(offset) * (1.0f - cosA));
+					}
+					else if (orbitForward)
+					{
+						const float rx = offset.x * cosA - offset.y * sinA;
+						const float ry = offset.x * sinA + offset.y * cosA;
+						particle.position = forceCenter + Vector3(rx, ry, offset.z);
+					}
+					else
+					{
+						const float rx = offset.x * cosA - offset.z * sinA;
+						const float rz = offset.x * sinA + offset.z * cosA;
+						particle.position = forceCenter + Vector3(rx, offset.y, rz);
+					}
+				}
+
+				if (trailMode)
+				{
+					Vector3 point = particle.position;
+					if (trailInWorld)
+					{
+						// The emitter itself moved during this frame as well.
+						const Vector3 before = lastTrailTransform.TransformAffine(particle.position);
+						const Vector3 after = m_renderTransform.TransformAffine(particle.position);
+						point = before + (after - before) * (static_cast<float>(step) * orbitStepShare);
+					}
+
+					m_trails.Advance(particle.trailSlot, point, deltaTime * orbitStepShare);
+				}
 			}
 
 			// Rotation
@@ -1093,6 +1161,9 @@ namespace mmo
 				particle.spriteIndex = frame;
 			}
 		}
+
+		m_lastTrailTransform = m_renderTransform;
+		m_hasLastTrailTransform = true;
 
 		m_particles.erase(
 			std::remove_if(m_particles.begin(), m_particles.end(),
@@ -1131,13 +1202,14 @@ namespace mmo
 		if (IsTrailMode())
 		{
 			// A trail can reach far behind its particle, and the box decides whether it is drawn at all.
+			const Matrix4& trailBake = IsTrailInWorld() ? Matrix4::Identity : bake;
 			Vector3 points[ParticleTrailPool::MaxSegments];
 			for (const auto& particle : m_particles)
 			{
 				m_trails.GetPoints(particle.trailSlot, points);
 				for (uint32 s = 0; s < m_trails.GetSegments(); ++s)
 				{
-					const Vector3 world = bake.TransformAffine(points[s]);
+					const Vector3 world = trailBake.TransformAffine(points[s]);
 					minPos.x = std::min(minPos.x, world.x);
 					minPos.y = std::min(minPos.y, world.y);
 					minPos.z = std::min(minPos.z, world.z);
@@ -1203,7 +1275,7 @@ namespace mmo
 
 		// Cache transforms used by the simulation and renderable.
 		m_renderTransform = (m_parameters.simulationSpace == SimulationSpace::Local) ? systemWorld : Matrix4::Identity;
-		m_emitterWorldPos = systemWorldPos;
+		m_emitterWorldPos = systemWorld.TransformAffine(m_parameters.offset);
 
 		if (!m_warmedUp && m_parameters.warmupTime > 0.0f)
 		{

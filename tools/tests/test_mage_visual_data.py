@@ -39,6 +39,11 @@ MAGE_PARTICLE_MATERIALS = SAFE_PARTICLE_MATERIALS | {
     "Particles/FX/FX_Spark.hmi",
     "Particles/FX/FX_Mist.hmi",
     "Particles/FX/FX_Ring.hmi",
+    "Particles/FX/FX_Flame.hmi",
+    "Particles/FX/FX_Smoke.hmi",
+    "Particles/FX/FX_Halo.hmi",
+    "Particles/FX/FX_Spike.hmi",
+    "Particles/FX/FX_Sigil.hmi",
 }
 
 

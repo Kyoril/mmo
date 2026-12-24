@@ -47,8 +47,12 @@ def dump_text(system: hpar.ParticleSystem) -> str:
         lines.append("  size           %.3g .. %.3g" % (e.min_start_size, e.max_start_size))
         lines.append("  rotation       %.3g..%.3g rad  angVel=%.3g..%.3g rad/s" % (
             e.min_start_rotation, e.max_start_rotation, e.min_angular_velocity, e.max_angular_velocity))
-        lines.append("  forces         gravity=%s drag=%.3g orbital=%.3g radial=%.3g" % (
-            _fmt(e.gravity), e.drag, e.orbital_speed, e.radial_acceleration))
+        lines.append("  forces         gravity=%s drag=%.3g orbital=%.3g (%s) radial=%.3g" % (
+            _fmt(e.gravity), e.drag, e.orbital_speed,
+            {hpar.ORBIT_UP: "around Y", hpar.ORBIT_FORWARD: "around Z"}.get(e.orbit_axis, "own axis per particle"),
+            e.radial_acceleration))
+        if any(e.offset):
+            lines.append("  offset         %s" % _fmt(e.offset))
         if e.attractor_strength or e.noise_amplitude:
             lines.append("                 attractor=%s@%.3g noise=%.3g@%.3g" % (
                 _fmt(e.attractor_position), e.attractor_strength, e.noise_amplitude, e.noise_frequency))
@@ -109,6 +113,9 @@ def dump_recipe(system: hpar.ParticleSystem, source: str) -> str:
         if e.render_mode in (hpar.RENDER_TRAIL, hpar.RENDER_TUMBLING):
             out.append("            trail_duration=%r, trail_segments=%d, glint=%r," % (
                 e.trail_duration, e.trail_segments, e.glint))
+        if e.trail_in_world or e.orbit_axis != hpar.ORBIT_UP or any(e.offset):
+            out.append("            trail_in_world=%r, orbit_axis=%d, offset=%r," % (
+                e.trail_in_world, e.orbit_axis, tuple(e.offset)))
         out.append("            size_over_life=[%s]," % ", ".join(
             "FloatKey(%r, %r, %r, %r, %d)" % (k.time, k.value, k.in_tangent, k.out_tangent, k.tangent_mode)
             for k in e.size_over_life))

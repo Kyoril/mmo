@@ -8,7 +8,8 @@ They belong to the glow material (make_fx_material.py). What sets them apart fro
 bright part is a small share of the picture and the rest falls off steeply, so a particle reads as a point, a thread
 or a splinter of light. The glow around it comes from the renderer's bloom, not from a painted halo.
 
-Colour channels scale the brightness of the light, alpha is the coverage. Every frame reaches 0 at its border.
+Everything is in the alpha channel: it is the shape and the brightness of the light at once, so facets and fibres go
+there too. The glow material ignores the colour channels. Every frame reaches 0 at its border.
 """
 
 from __future__ import annotations
@@ -141,8 +142,103 @@ def mist(size=256, seed=31):
     return _sheet(frames, 2)
 
 
-def ring(size=512, seed=43):
-    """A thin, uneven front of frost with fine streaks that trail towards the middle."""
+def flame(size=256, seed=61):
+    """Four tongues of flame, 2 x 2, tip at the top: a few licks of different height that share a root."""
+    rng = np.random.default_rng(seed)
+    frames = []
+    for _ in range(4):
+        xx, yy = _axes(size, size)
+        height = np.clip(0.5 - 0.5 * yy, 0.0, 1.0)
+        sway = (_fbm(rng, size, size, 2, 2, 2) - 0.5) * 1.5 * height
+        curl = (_fbm(rng, size, size, 5, 5, 5) - 0.5) * 0.75 * (0.25 + height)
+        bent = xx + sway + curl
+
+        body = np.zeros((size, size))
+        for lick in range(3):
+            tip = 0.95 if lick == 0 else rng.uniform(0.5, 0.78)
+            centre = 0.0 if lick == 0 else (-1.0 if lick == 1 else 1.0) * rng.uniform(0.16, 0.30)
+            along = np.clip((height - 0.05) / (tip - 0.05), 0.0, 1.0)
+            width = 0.40 * (0.55 if lick else 1.0) * (along + 0.03) ** 0.4 * (1.0 - along) ** 0.95 * 1.9
+            across = np.abs(bent - centre * (0.4 + along)) / np.maximum(width, 1e-3)
+            body = np.maximum(body, (1.0 - _smooth(0.05, 1.0, across)) * (height > 0.05) * (along < 1.0))
+
+        # Fibres along the flame, bent like its outline. Dark gaps between them keep it from looking like a leaf.
+        columns = ((bent * 0.5 + 0.5) * size) % size
+        left = np.floor(columns).astype(int)
+        part = columns - left
+        rows = np.arange(size)[:, None].repeat(size, axis=1)
+        noise = _fbm(rng, size, size, 17, 3, 4)
+        fibres = noise[rows, left] * (1.0 - part) + noise[rows, (left + 1) % size] * part
+        fibres = _smooth(0.34, 0.70, fibres)
+        frames.append(_white(body ** 1.4 * (0.08 + 0.95 * fibres) * _smooth(0.05, 0.28, height)
+                             * (1.0 - _smooth(0.8, 0.98, np.abs(xx)))))
+    return _sheet(frames, 2)
+
+
+def halo(size=128):
+    """Light in the air around something bright. Falls off like real glare: steep at first, then very long, so that
+    it has neither a middle of its own nor an edge."""
+    xx, yy = _axes(size, size)
+    r = np.sqrt(xx * xx + yy * yy)
+    tail = 1.0 / (1.0 + (1.0 / 0.13) ** 2)
+    return _white((1.0 / (1.0 + (r / 0.13) ** 2) - tail) * (1.0 - _smooth(0.55, 1.0, r)))
+
+
+def spike(width=128, height=256, seed=23):
+    """Four clusters of ice spikes side by side. They stand on the middle of the picture, where a particle has its
+    position, so they grow out of the ground. Their feet fade out."""
+    rng = np.random.default_rng(seed)
+    scale = 4
+    wide, tall = width * scale, height * scale
+    frames = []
+    for _ in range(4):
+        alpha = np.zeros((height, width))
+        facets = np.zeros((height, width))
+        spikes = [(0.0, rng.uniform(-4.0, 4.0), rng.uniform(0.86, 0.96), rng.uniform(0.13, 0.17))]
+        for sign in (-1.0, 1.0):
+            for lean in (rng.uniform(9.0, 16.0), rng.uniform(20.0, 30.0)):
+                spikes.append((sign * rng.uniform(0.08, 0.26), sign * lean, rng.uniform(0.30, 0.72),
+                               rng.uniform(0.07, 0.12)))
+        for foot, lean, length, half in sorted(spikes, key=lambda entry: entry[2]):
+            lean = np.radians(lean)
+
+            def pixel(along, across):
+                # A picture is twice as high as it is wide, so lengths across it count double.
+                x = foot + 2.0 * along * np.sin(lean) + across * np.cos(lean)
+                y = -along * np.cos(lean) + 0.5 * across * np.sin(lean)
+                return (0.5 + 0.5 * x) * wide, (0.5 + 0.5 * y) * tall
+
+            shoulder = length * rng.uniform(0.34, 0.56)
+            ridge = half * rng.uniform(-0.35, 0.35)
+            left, right = (pixel(0.0, -half * 0.8), pixel(shoulder, -half)), (pixel(0.0, half * 0.8), pixel(shoulder * 0.93, half))
+            tip, foot_ridge, bend = pixel(length, ridge * 0.6), pixel(0.0, ridge), pixel(shoulder * 0.86, ridge)
+            shape = Image.new("L", (wide, tall), 0)
+            ImageDraw.Draw(shape).polygon([left[0], left[1], tip, right[1], right[0]], fill=255)
+            shade = Image.new("L", (wide, tall), 0)
+            draw = ImageDraw.Draw(shade)
+            bright, dark = rng.uniform(95, 130), rng.uniform(28, 45)
+            draw.polygon([left[0], left[1], bend, foot_ridge], fill=int(bright))
+            draw.polygon([right[0], right[1], bend, foot_ridge], fill=int(dark))
+            draw.polygon([left[1], tip, bend], fill=int(rng.uniform(165, 215)))
+            draw.polygon([right[1], tip, bend], fill=int(rng.uniform(70, 105)))
+            for line, light, thick in (((left[0], left[1], tip), 235, 0.012), ((foot_ridge, bend, tip), 190, 0.008),
+                                       ((right[0], right[1], tip), 130, 0.008)):
+                draw.line(line, fill=light, width=max(1, int(wide * thick)))
+            cover = np.asarray(shape.resize((width, height), Image.LANCZOS), dtype=np.float32) / 255.0
+            face = np.asarray(shade.resize((width, height), Image.LANCZOS), dtype=np.float32) / 255.0
+            facets = facets * (1.0 - cover) + face * cover
+            alpha = np.maximum(alpha, cover)
+        xx, yy = _axes(width, height)
+        # Clouded ice: trapped air makes the inside uneven, and the foot disappears in the cold on the ground.
+        clouds = 0.65 + 0.7 * _fbm(rng, width, height, 5, 10, 3)
+        frames.append(_white(alpha * np.clip(0.08 + 1.15 * facets * clouds, 0.0, 1.0) * _smooth(0.0, 0.45, -yy)
+                             * (1.0 - _smooth(0.9, 0.99, np.abs(xx))), np.clip(facets * clouds, 0.0, 1.0)))
+    return _sheet(frames, 4)
+
+
+def ring(size=1024, seed=43):
+    """A front of frost or force: hairlines that run beside each other, break off and start again, with fine
+    feathers behind and in front of them."""
     rng = np.random.default_rng(seed)
     xx, yy = _axes(size, size)
     r = np.sqrt(xx * xx + yy * yy)
@@ -155,14 +251,72 @@ def ring(size=512, seed=43):
         v = ((np.sin(theta) * 0.45 + 0.5) * (size - 1)).astype(int)
         return noise[v, u]
 
-    radius = 0.80 + 0.05 * (around(5, 3) - 0.5)
-    strength = np.clip(0.2 + 1.3 * around(8, 3), 0.0, 1.0)
-    front = np.exp(-((r - radius) / 0.009) ** 2) * strength
-    glow = 0.10 * np.exp(-((r - radius) / 0.05) ** 2)
-    streaks = np.clip((around(40, 3) - 0.45) / 0.35, 0.0, 1.0) ** 1.5
-    inside = np.clip((radius - r) / 0.34, 0.0, 1.0)
-    tail = streaks * (1.0 - inside) ** 2.2 * (r < radius) * 0.30
-    return _white((front + glow + tail) * (1.0 - _smooth(0.93, 0.99, r)))
+    middle = 0.80 + 0.035 * (around(5, 3) - 0.5)
+    lines = np.zeros((size, size))
+    for shift, width, strength in ((0.0, 0.0032, 1.0), (-0.016, 0.0022, 0.65), (-0.034, 0.0020, 0.45),
+                                   (0.012, 0.0018, 0.5)):
+        radius = middle + shift + 0.016 * (around(9, 3) - 0.5)
+        arcs = _smooth(0.38, 0.66, around(7, 2))
+        lines += strength * arcs * np.exp(-((r - radius) / width) ** 2)
+    glow = 0.05 * np.exp(-((r - middle) / 0.045) ** 2)
+    # Each feather is a needle: a fixed width on the picture that narrows towards its tip.
+    tail = np.zeros((size, size))
+    groups = _smooth(0.35, 0.65, around(7, 2))
+    for _ in range(420):
+        angle = rng.uniform(-np.pi, np.pi)
+        inwards = rng.random() < 0.8
+        reach = rng.uniform(0.03, 0.10 if rng.random() < 0.7 else 0.24) if inwards else rng.uniform(0.02, 0.06)
+        across = xx * -np.sin(angle) + yy * np.cos(angle)
+        along = xx * np.cos(angle) + yy * np.sin(angle)
+        way = ((middle - along) if inwards else (along - middle)) / reach
+        inside = (way > 0.0) & (way < 1.0) & (along > 0.0)
+        width = 0.0035 * (1.05 - np.clip(way, 0.0, 1.0))
+        tail += inside * rng.uniform(0.10, 0.42) * np.exp(-(across / width) ** 2) * (1.0 - np.clip(way, 0.0, 1.0)) ** 1.2
+    tail = np.clip(tail, 0.0, 0.6) * (0.25 + 0.75 * groups)
+    return _white((lines + glow + tail) * (1.0 - _smooth(0.93, 0.99, r)) * _smooth(0.2, 0.4, r))
+
+
+def sigil(size=512, seed=77):
+    """An arcane circle of hairlines: broken rings, graduation marks and small runes of straight strokes between them."""
+    rng = np.random.default_rng(seed)
+    scale = 4
+    big = size * scale
+    picture = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(picture)
+
+    def point(radius, angle):
+        return 0.5 * big * (1.0 + radius * np.cos(angle)), 0.5 * big * (1.0 + radius * np.sin(angle))
+
+    def arc(radius, start, end, light, thick=0.0024):
+        steps = max(2, int(abs(end - start) * 60))
+        draw.line([point(radius, start + (end - start) * i / steps) for i in range(steps + 1)], fill=light,
+                  width=max(1, int(big * thick)), joint="curve")
+
+    full = 2.0 * np.pi
+    for radius, light, pieces in ((0.93, 235, 5), (0.895, 120, 9), (0.70, 200, 4), (0.42, 150, 3)):
+        turn = rng.uniform(0.0, full)
+        for i in range(pieces):
+            arc(radius, turn + full * i / pieces, turn + full * (i + rng.uniform(0.72, 0.94)) / pieces, light)
+    for i in range(72):
+        angle = full * i / 72
+        draw.line([point(0.895, angle), point(0.868 if i % 6 else 0.84, angle)], fill=90 if i % 6 else 190,
+                  width=int(big * 0.002))
+    # Runes: a few strokes between the corners of a small grid.
+    for i in range(14):
+        middle, half = full * i / 14, 0.052
+        corners = [(0.735 + 0.03 * row, middle + half * column) for row in range(4) for column in (-1.0, 0.0, 1.0)]
+        chosen = rng.permutation(len(corners))[:5]
+        draw.line([point(*corners[c]) for c in chosen], fill=215, width=int(big * 0.0028), joint="curve")
+    # Long chords inside that never meet in the middle.
+    for i in range(7):
+        a, b = full * i / 7, full * (i + 3) / 7
+        draw.line([point(0.70, a), point(0.70, b)], fill=70, width=int(big * 0.0018))
+    lines = np.asarray(picture.resize((size, size), Image.LANCZOS), dtype=np.float32) / 255.0
+    xx, yy = _axes(size, size)
+    r = np.sqrt(xx * xx + yy * yy)
+    glow = 0.035 * np.exp(-((r - 0.8) / 0.10) ** 2)
+    uneven = 0.45 + 0.85 * _fbm(rng, size, size, 5, 5, 3)
+    return _white(np.clip(lines * uneven + glow, 0.0, 1.0) * (1.0 - _smooth(0.95, 0.99, r)))
 
 
 SPRITES = {
@@ -172,6 +326,10 @@ SPRITES = {
     "T_FX_Spark": spark,
     "T_FX_Mist": mist,
     "T_FX_Ring": ring,
+    "T_FX_Flame": flame,
+    "T_FX_Halo": halo,
+    "T_FX_Spike": spike,
+    "T_FX_Sigil": sigil,
 }
 
 

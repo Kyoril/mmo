@@ -204,11 +204,17 @@ namespace mmo
 
 			// Trail and tumbling render modules. Only written by emitters that use them, so that saving any other
 			// effect leaves its file as it was.
-			if (p.renderMode == ParticleRenderMode::Trail || p.renderMode == ParticleRenderMode::Tumbling)
+			if (p.renderMode == ParticleRenderMode::Trail || p.renderMode == ParticleRenderMode::Tumbling
+				|| p.orbitAxis != OrbitAxis::Up || p.offset != Vector3::Zero)
 			{
 				writer << io::write<float>(p.trailDuration);
 				writer << io::write<uint32>(p.trailSegments);
 				writer << io::write<float>(p.glint);
+				writer << io::write<uint8>(p.trailInWorld ? 1 : 0);
+				writer << io::write<uint8>(static_cast<uint8>(p.orbitAxis));
+				writer << io::write<float>(p.offset.x);
+				writer << io::write<float>(p.offset.y);
+				writer << io::write<float>(p.offset.z);
 			}
 
 			emitterChunk.Finish();
@@ -299,6 +305,18 @@ namespace mmo
 				reader >> io::read<float>(p.trailDuration);
 				reader >> io::read<uint32>(p.trailSegments);
 				reader >> io::read<float>(p.glint);
+			}
+			if (reader && reader.getSource()->position() < chunkEnd)
+			{
+				uint8 trailInWorld = 0;
+				uint8 orbitAxis = 0;
+				reader >> io::read<uint8>(trailInWorld);
+				reader >> io::read<uint8>(orbitAxis);
+				reader >> io::read<float>(p.offset.x);
+				reader >> io::read<float>(p.offset.y);
+				reader >> io::read<float>(p.offset.z);
+				p.trailInWorld = trailInWorld != 0;
+				p.orbitAxis = orbitAxis <= static_cast<uint8>(OrbitAxis::PerParticle) ? static_cast<OrbitAxis>(orbitAxis) : OrbitAxis::Up;
 			}
 
 			return static_cast<bool>(reader);

@@ -54,10 +54,11 @@ ROOT_PROPERTIES = {
 PARAMETERS = {
     "Intensity": 2.0,       # brightness of the light; above 0.8 it blooms
     "Occlusion": 0.35,      # 1 = covers what is behind it, near 0 = only adds light
-    "CoreHeat": 0.0,       # how far the sprite's bright middle turns white
+    "CoreHeat": 0.0,        # how far the sprite's bright middle turns into the hot colour
+    "CoreWhite": 1.0,       # the hot colour: 1 = white, 0 = a brighter one of the same hue (fire)
     "Erosion": 0.0,         # 0 = fades evenly, 1 = dissolves along the texture
-    "SoftDistance": 0.15,  # depth over which the particle fades out in front of a surface
-    "LitAmount": 0.0,      # share of the colour that takes the light of the scene (mist)
+    "SoftDistance": 0.15,   # depth over which the particle fades out in front of a surface
+    "LitAmount": 0.0,       # share of the colour that takes the light of the scene (mist)
 }
 
 # name: (sprite, overrides). Sprites are made by make_fx_sprites.py.
@@ -67,12 +68,26 @@ INSTANCES = {
     # The same shape as a wide, barely visible veil around the threads.
     "FX_Veil": ("T_FX_Veil", {"Intensity": 0.8, "Occlusion": 0.3}),
     # Ice splinters, 2 x 2 different ones.
-    "FX_Splinter": ("T_FX_Splinter", {"Intensity": 2.6, "Occlusion": 0.5, "CoreHeat": 0.5}),
+    "FX_Splinter": ("T_FX_Splinter", {"Intensity": 1.9, "Occlusion": 0.55, "CoreHeat": 0.3}),
+    # Ice that stands on the ground, 4 x 1 different clusters. Mostly lit by the scene, with a glow inside.
+    "FX_Spike": ("T_FX_Spike", {"Intensity": 0.6, "Occlusion": 0.8, "CoreHeat": 0.6, "Erosion": 0.25,
+                                "SoftDistance": 0.05, "LitAmount": 0.6}),
     # Point of light with a small hot middle.
     "FX_Spark": ("T_FX_Spark", {"Intensity": 4.0, "Occlusion": 0.2, "CoreHeat": 0.8}),
     # Fibrous mist, 2 x 2 different wisps, dissolving instead of fading.
     "FX_Mist": ("T_FX_Mist", {"Intensity": 0.2, "Occlusion": 0.45, "Erosion": 0.12, "SoftDistance": 0.5,
                               "LitAmount": 1.0}),
+    # Dark smoke: the wisps of the mist without light of their own.
+    "FX_Smoke": ("T_FX_Mist", {"Intensity": 0.0, "Occlusion": 0.75, "Erosion": 0.3, "SoftDistance": 0.4,
+                               "LitAmount": 1.0}),
+    # Tongues of flame, 2 x 2 different ones, eaten away from their thin parts.
+    "FX_Flame": ("T_FX_Flame", {"Intensity": 1.7, "Occlusion": 0.3, "CoreHeat": 1.0, "CoreWhite": 0.0, "Erosion": 0.7,
+                                "SoftDistance": 0.25}),
+    # Faint light in the air around a bright core.
+    "FX_Halo": ("T_FX_Halo", {"Intensity": 0.8, "Occlusion": 0.05, "SoftDistance": 0.4}),
+    # Arcane circle of hairlines that is drawn and dissolves along its lines.
+    "FX_Sigil": ("T_FX_Sigil", {"Intensity": 2.2, "Occlusion": 0.2, "CoreHeat": 0.2, "Erosion": 0.55,
+                                "SoftDistance": 0.0}),
     # Thin, uneven ring that runs out over the ground.
     "FX_Ring": ("T_FX_Ring", {"Intensity": 2.0, "Occlusion": 0.3, "CoreHeat": 0.3, "Erosion": 0.35,
                               "SoftDistance": 0.0}),
@@ -140,7 +155,10 @@ def build_graph(b):
     b.next_column()
 
     heat = b.sat(b.mul(b.add("PowerNode", {"Const Exponent": 4.0}, {"Base": mask}), parameters["CoreHeat"]))
-    colour = b.lerp(tint, b.const_rgb((1.0, 1.0, 1.0, 1.0)), heat)
+    # The hot colour is white, or a brighter one of the same hue: white would turn a dying red flame pink.
+    brighter = b.add("PowerNode", {"Const Exponent": 0.5}, {"Base": tint})
+    hot = b.lerp(brighter, b.const_rgb((1.0, 1.0, 1.0, 1.0)), parameters["CoreWhite"])
+    colour = b.lerp(tint, hot, heat)
     light = b.div(b.mul(colour, parameters["Intensity"]), parameters["Occlusion"])
 
     for pin in b.root["inputs"]:

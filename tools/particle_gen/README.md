@@ -8,7 +8,10 @@ Python tooling for the client's `.hpar` particle systems
 | `hpar.py` | read/write library, mirrors `src/shared/scene_graph/particle_emitter_serializer.cpp` |
 | `inspect_hpar.py` | dump an effect as text, or as an editable Python recipe (`--as-recipe`) |
 | `preview.py` | CPU-simulate an effect and render a contact sheet PNG |
+| `make_fx_sprites.py` | generate the fine sprites of the glow material (`Particles/FX/T_FX_*.htex`); all shape is in the alpha |
+| `make_fx_material.py` | generate the glow material `Particles/FX/FX_Glow.hmat` and its instances (`--instances` writes only these, which needs no shader compile) |
 | `make_sprites.py` | generate the soft glow/beam/ring sprites and import them as DXT5 `.htex` |
+| `recipes/fx_common.py` | building blocks of the fine effects: threads, splinters, embers, flames, mist, halos, fronts |
 | `recipes/` | mostly one script per authored effect, each writing its own `.hpar`; some scripts write several related effects (e.g. `warrior_abilities.py` writes seven), and shared helper modules such as `warrior_common.py` write nothing themselves |
 
 Requires `numpy` and `Pillow` (already needed by `tools/terrain_gen`).
@@ -30,6 +33,9 @@ python tools/particle_gen/inspect_hpar.py data/client/Particles/LevelUp.hpar --c
 `hpar.py` round-trips every v2.0 file in `data/client/Particles/` byte-for-byte, except
 that files written before the trailing `mesh_name` field grow by the 2 bytes of an empty
 string. Legacy v1.0 files are read and upgraded to v2.0 on write.
+
+`preview.py` is a rough CPU preview. `mmo_edit --capture-particles job.json` renders effects with the engine
+(HDR, bloom, trails) next to a character; the keys are listed in `src/mmo_edit/particle_capture_job.h`.
 
 See the `particle-author` skill (`.agents/skills/particle-author/`) for the authoring
 workflow, the field reference, effect recipes, and how effects get triggered in game.

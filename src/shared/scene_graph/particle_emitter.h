@@ -104,6 +104,14 @@ namespace mmo
 		Tumbling             ///< A flat splinter spinning freely in space, thin when seen from its edge (ice, glass)
 	};
 
+	/// @brief The axis of the emitter that particles with an orbital speed circle.
+	enum class OrbitAxis : uint8
+	{
+		Up, ///< Y, around a standing body
+		Forward, ///< Z, around the flight path of a projectile
+		PerParticle ///< Every particle has its own axis, so that they wrap a ball from all sides
+	};
+
 	/// @brief Sprite-sheet animation mode.
 	enum class SpriteAnimationMode : uint8
 	{
@@ -189,6 +197,9 @@ namespace mmo
 		// --- Trail render module (renderMode == Trail) ---
 		float trailDuration { 0.4f };                    ///< Seconds the ribbon reaches back in time
 		uint32 trailSegments { 16 };                     ///< Points along the ribbon, more for tighter curves
+		Vector3 offset { Vector3::Zero };                ///< Where the emitter sits in its system. The orbit and the attractor move along
+		bool trailInWorld { false };                     ///< The ribbon stays where the particle has been although the particle moves with the emitter (simulationSpace == Local)
+		OrbitAxis orbitAxis { OrbitAxis::Up };           ///< What orbitalSpeed circles, in emitter space for Local and in world space for World
 
 		// --- Tumbling render module (renderMode == Tumbling) ---
 		float glint { 0.0f };                            ///< 0 = evenly visible, 1 = only lights up while facing the camera
@@ -341,6 +352,12 @@ namespace mmo
 		/// @brief True when this emitter draws a ribbon per particle.
 		[[nodiscard]] bool IsTrailMode() const { return m_parameters.renderMode == ParticleRenderMode::Trail; }
 
+		/// @brief Whether the trails hold world positions although the particles are simulated in emitter space.
+		[[nodiscard]] bool IsTrailInWorld() const
+		{
+			return m_parameters.trailInWorld && m_parameters.simulationSpace == SimulationSpace::Local;
+		}
+
 		/// @brief The particles' trails, only filled in trail mode.
 		[[nodiscard]] const ParticleTrailPool& GetTrails() const { return m_trails; }
 
@@ -432,6 +449,10 @@ namespace mmo
 		bool m_warmedUp { false };
 
 		Matrix4 m_renderTransform { Matrix4::Identity };
+
+		/// The transform of the last step, for trails that stay in the world while the emitter moves on.
+		Matrix4 m_lastTrailTransform { Matrix4::Identity };
+		bool m_hasLastTrailTransform { false };
 		Vector3 m_emitterWorldPos { Vector3::Zero };
 		mutable AABB m_boundingBox;
 

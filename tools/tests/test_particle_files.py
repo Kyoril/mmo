@@ -9,6 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "tools", "particle_gen"))
 
 import hpar  # noqa: E402
+import inspect_hpar  # noqa: E402
 
 PARTICLES = os.path.join(ROOT, "data", "client", "Particles")
 
@@ -38,6 +39,17 @@ class ParticleFileTests(unittest.TestCase):
                     self.assertEqual(hpar.dumps(system), data)
                 checked += 1
         self.assertGreater(checked, 50)
+
+    @unittest.skipUnless(os.path.isdir(PARTICLES), "data/client is not checked out")
+    def test_generated_recipe_rebuilds_the_effect(self):
+        # The mage's effects use every field there is.
+        folder = os.path.join(PARTICLES, "Mage")
+        for name in sorted(os.listdir(folder)):
+            with self.subTest(effect=name):
+                system = hpar.load(os.path.join(folder, name))
+                recipe = {"__file__": os.path.join(ROOT, "tools", "particle_gen", "recipes", "generated.py"), "__name__": "generated"}
+                exec(inspect_hpar.dump_recipe(system, name), recipe)
+                self.assertEqual(hpar.dumps(recipe["build"]()), hpar.dumps(system))
 
     @staticmethod
     def _has_mesh_field(data, system):

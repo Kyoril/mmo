@@ -76,7 +76,7 @@ class MageRecipeTests(_RecipeChecks, unittest.TestCase):
 
 class MageLayerRecipeTests(_RecipeChecks, unittest.TestCase):
     recipe = mage_layers
-    count = 5
+    count = 59
 
     def test_every_prompt_names_its_layers(self):
         # Layered by mixing (see human.py): each prompt is one element and excludes the others.
@@ -84,6 +84,16 @@ class MageLayerRecipeTests(_RecipeChecks, unittest.TestCase):
             lowered = spec.prompt.lower()
             for exclusion in ("only ", "no voice", "no music"):
                 self.assertIn(exclusion, lowered, f"{name}: must exclude the other elements")
+
+    def test_every_sound_of_the_mage_is_mixed(self):
+        self.assertEqual(set(mage_layers.MIXES), set(mage.SOUNDS))
+
+    def test_loops_are_mixed_from_loops(self):
+        # Trimming or fading a loop puts a gap into every round.
+        for name, mix in mage_layers.MIXES.items():
+            self.assertEqual(mix.get("loop", False), mage.SOUNDS[name].loop, name)
+            for entry in mix["layers"]:
+                self.assertEqual(mage_layers.SOUNDS[entry.sound].loop, mix.get("loop", False), f"{name}: {entry.sound}")
 
     def test_mixes_reference_generated_layers(self):
         for mix_name, mix in mage_layers.MIXES.items():

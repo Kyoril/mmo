@@ -104,12 +104,18 @@ TEST_CASE("Trail and splinter settings survive saving", "[particle_render_modes]
 	params.trailDuration = 0.7f;
 	params.trailSegments = 24;
 	params.glint = 0.6f;
+	params.trailInWorld = true;
+	params.orbitAxis = OrbitAxis::PerParticle;
+	params.offset = Vector3(0.35f, 1.05f, -0.5f);
 
 	const EmitterParameters loaded = Load(Save(params));
 	CHECK(loaded.renderMode == ParticleRenderMode::Trail);
 	CHECK(loaded.trailDuration == Approx(0.7f));
 	CHECK(loaded.trailSegments == 24);
 	CHECK(loaded.glint == Approx(0.6f));
+	CHECK(loaded.trailInWorld);
+	CHECK(loaded.orbitAxis == OrbitAxis::PerParticle);
+	CHECK(loaded.offset == params.offset);
 }
 
 // Every effect in the game was saved without these settings. Opening and saving one must not change its file.
@@ -133,6 +139,106 @@ TEST_CASE("The bounds of a trail reach back to its end", "[particle_render_modes
 
 	const AABB& bounds = effect.system->GetWorldBoundingBox(true);
 	CHECK(bounds.max.x - bounds.min.x == Approx(2.0f).margin(0.05f));
+}
+
+// A projectile carries its particles along. Their ribbons mark its flight only when they stay in the world.
+TEST_CASE("The trails of a moving emitter stay in the world when asked to", "[particle_render_modes]")
+{
+	for (const bool inWorld : { false, true })
+	{
+		EmitterParameters params = Threads();
+		params.simulationSpace = SimulationSpace::Local;
+		params.minVelocity = Vector3::Zero;
+		params.maxVelocity = Vector3::Zero;
+		params.trailInWorld = inWorld;
+
+		Effect effect(params);
+		for (int i = 0; i < 60; ++i)
+		{
+			effect.node->Translate(Vector3(0.0f, 0.0f, 0.5f), TransformSpace::World);
+			effect.system->Update(0.05f);
+		}
+
+		// 10 units per second for the one second a trail reaches back.
+		const AABB& bounds = effect.system->GetWorldBoundingBox(true);
+		CHECK(bounds.max.z == Approx(30.0f).margin(0.05f));
+		CHECK(bounds.max.z - bounds.min.z == Approx(inWorld ? 10.0f : 0.0f).margin(0.05f));
+
+		// The emitter has arrived: the ribbon runs into it instead of staying behind.
+		effect.Run(30);
+		const AABB& arrived = effect.system->GetWorldBoundingBox(true);
+		CHECK(arrived.max.z - arrived.min.z == Approx(0.0f).margin(0.05f));
+	}
+}
+
+TEST_CASE("An emitter with an offset takes its orbit along", "[particle_render_modes]")
+{
+	for (const SimulationSpace space : { SimulationSpace::Local, SimulationSpace::World })
+	{
+		EmitterParameters params = Threads();
+		params.simulationSpace = space;
+		params.renderMode = ParticleRenderMode::BillboardFacing;
+		params.shape = EmitterShape::Cylinder;
+		params.shapeExtents = Vector3(0.5f, 0.0f, 0.0f);
+		params.minVelocity = Vector3::Zero;
+		params.maxVelocity = Vector3::Zero;
+		params.minStartSize = params.maxStartSize = 0.0f;
+		params.orbitalSpeed = 3.0f;
+		params.offset = Vector3(4.0f, 1.5f, 0.0f);
+
+		Effect effect(params);
+		effect.Run(30);
+
+		const AABB& bounds = effect.system->GetWorldBoundingBox(true);
+		CHECK(bounds.min.x >= 3.3f);
+		CHECK(bounds.max.x <= 4.7f);
+		CHECK(bounds.min.y == Approx(1.5f).margin(0.05f));
+	}
+}
+
+TEST_CASE("Particles circle the axis they are told to", "[particle_render_modes]")
+{
+	for (const OrbitAxis axis : { OrbitAxis::Up, OrbitAxis::Forward, OrbitAxis::PerParticle })
+	{
+		EmitterParameters params = Threads();
+		params.simulationSpace = SimulationSpace::Local;
+		params.shape = EmitterShape::Cylinder;
+		params.shapeExtents = Vector3(1.0f, 0.0f, 0.0f);
+		params.minVelocity = Vector3::Zero;
+		params.maxVelocity = Vector3::Zero;
+		params.maxParticles = 40;
+		params.bursts.front().count = 40;
+		params.orbitalSpeed = 2.0f;
+		params.orbitAxis = axis;
+
+		Effect effect(params);
+		effect.Run(30);
+
+		// The particles start flat on the ground. Only around Y they stay there. None of them leaves the ball.
+		const AABB& bounds = effect.system->GetWorldBoundingBox(true);
+		const float height = bounds.max.y - bounds.min.y;
+		CHECK((height > 1.0f) == (axis != OrbitAxis::Up));
+		CHECK(bounds.max.y < 1.2f);
+	}
+}
+
+TEST_CASE("Fast circles stay round when frames are long", "[particle_render_modes]")
+{
+	// Half a turn per frame. Walked in one step, the particle would only ever be seen on the X axis.
+	const float frame = 0.05f;
+	EmitterParameters params = Threads();
+	params.simulationSpace = SimulationSpace::Local;
+	params.shape = EmitterShape::Point;
+	params.minVelocity = params.maxVelocity = Vector3(20.0f, 0.0f, 0.0f);
+	params.orbitalSpeed = 3.14159265f / frame;
+	params.trailDuration = 0.2f;
+	params.trailSegments = 64;
+
+	Effect effect(params);
+	effect.Run(8, frame);
+
+	const AABB& bounds = effect.system->GetWorldBoundingBox(true);
+	CHECK(bounds.max.z - bounds.min.z > 0.5f);
 }
 
 TEST_CASE("Trails follow their particles through death and rebirth", "[particle_render_modes]")

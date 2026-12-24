@@ -71,6 +71,8 @@ effects keep their bytes:
 
 The particle editor draws with the plain forward path, without HDR and bloom, and would show the glow material wrongly. Its viewport
 moves to the deferred renderer, and `mmo_edit --capture-particles` renders an effect with a character to pictures without a window.
+The editor shows the effect in the dark, at night or by day, always in front of a ground and a backdrop, because soft particles
+vanish in front of nothing.
 
 ### Frost Armor
 
