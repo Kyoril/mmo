@@ -260,7 +260,7 @@ TEST_CASE("A session without a character reports nothing", "[directory]")
 {
 	DirectoryFixture f;
 	SessionPresence presence{ f.bus, LocalWorker };
-	const uint64 session = presence.AddSession();
+	constexpr uint64 session = 1;
 	presence.ReachWorld(session);
 	presence.SetLevel(session, 5);
 	CHECK(f.queue.empty());
@@ -278,10 +278,8 @@ TEST_CASE("A session tells the directory only what changes", "[directory]")
 {
 	DirectoryFixture f;
 	SessionPresence presence{ f.bus, LocalWorker };
-	const uint64 first = presence.AddSession();
-	const uint64 second = presence.AddSession();
-	CHECK(first != 0);
-	CHECK(first != second);
+	constexpr uint64 first = 1;
+	constexpr uint64 second = 2;
 
 	presence.SetCharacter(first, 10, { "Anna" });
 	presence.SetCharacter(first, 10, { "Anna" });
@@ -300,19 +298,17 @@ TEST_CASE("A session tells the directory only what changes", "[directory]")
 	{
 		presence.ClearCharacter(first);
 		presence.ClearCharacter(first);
-		presence.RemoveSession(first);
 		f.Deliver();
 		CHECK(f.events.size() == 2);
 		CHECK(f.Find("Anna").empty());
 	}
 
-	SECTION("A session that ends takes its character offline")
+	SECTION("A session that never had a character changes nothing")
 	{
-		presence.RemoveSession(first);
-		presence.RemoveSession(second);
+		presence.ClearCharacter(second);
 		f.Deliver();
-		CHECK(f.events.size() == 2);
-		CHECK(f.Find("Anna").empty());
+		CHECK(f.events.size() == 1);
+		CHECK(f.Find("Anna") == "10@1");
 	}
 }
 

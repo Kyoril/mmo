@@ -3,8 +3,8 @@
 #pragma once
 
 #include "character_order_journal.h"
-#include "character_ownership.h"
 #include "node_id.h"
+#include "sessions/character_claims.h"
 
 #include "game/subsystem.h"
 
@@ -35,6 +35,7 @@ namespace mmo
 		/// Initializes a new instance of the world manager class.
 		/// @param playerCapacity The maximum number of world nodes that can be connected at the same time.
 		explicit WorldManager(
+		    MessageBus& bus,
 		    size_t playerCapacity
 		);
 
@@ -42,8 +43,8 @@ namespace mmo
 
 	public:
 
-		/// Knows which world node simulates which character.
-		CharacterOwnership& GetCharacterOwnership() { return m_characterOwnership; }
+		/// Knows which characters this worker may use, and which world node simulates them.
+		CharacterClaims& GetCharacterClaims() { return m_characterClaims; }
 
 		/// Knows what world nodes were told about characters they are giving away.
 		CharacterOrderJournal& GetOrderJournal() { return m_orderJournal; }
@@ -98,7 +99,7 @@ namespace mmo
 		bool SetSubsystemEnabled(game::Subsystem subsystem, bool enabled, PlayerManager& playerManager);
 
 	private:
-		CharacterOwnership m_characterOwnership;
+		CharacterClaims m_characterClaims;
 		CharacterOrderJournal m_orderJournal;
 		NodeId m_nextNodeId = 1;
 

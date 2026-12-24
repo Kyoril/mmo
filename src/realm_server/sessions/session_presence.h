@@ -9,7 +9,8 @@
 
 namespace mmo
 {
-	/// Numbers the sessions of a worker and tells the directory which characters they play.
+	/// Tells the directory which characters the sessions of a worker play. A session is the number of its claim on the
+	/// character, see CharacterClaims: every login has its own.
 	class SessionPresence final : public NonCopyable
 	{
 	public:
@@ -17,9 +18,6 @@ namespace mmo
 		explicit SessionPresence(MessageBus& bus, WorkerId worker);
 
 	public:
-		/// Gets the number of a new session. It is never 0 and never used again.
-		[[nodiscard]] uint64 AddSession() { return m_nextSession++; }
-
 		/// The session plays this character now, instead of any other.
 		void SetCharacter(uint64 session, uint64 character, const CharacterProfile& profile);
 
@@ -29,11 +27,8 @@ namespace mmo
 		/// The character of the session has this level now.
 		void SetLevel(uint64 session, uint8 level);
 
-		/// The session plays no character now.
+		/// The session plays no character now, or is over.
 		void ClearCharacter(uint64 session);
-
-		/// The session is over.
-		void RemoveSession(const uint64 session) { ClearCharacter(session); }
 
 	private:
 		struct PlayedCharacter
@@ -45,7 +40,6 @@ namespace mmo
 	private:
 		MessageBus& m_bus;
 		Endpoint m_worker;
-		uint64 m_nextSession = 1;
 
 		/// What the directory knows, by session.
 		std::unordered_map<uint64, PlayedCharacter> m_characters;

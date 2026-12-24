@@ -139,11 +139,15 @@ namespace mmo
 		/// Gets the language of the client.
 		[[nodiscard]] LocaleIndex GetLocale() const { return m_locale; }
 
-		/// Gets the number that identifies this session among all sessions of the worker.
+		/// Gets the number that identifies this login of a character among all logins at the worker, 0 without one. It is the
+		/// number of the claim on the character.
 		[[nodiscard]] uint64 GetSessionId() const { return m_sessionId; }
 
-		/// Set once by the player manager, when it takes the session.
-		void SetSessionId(const uint64 sessionId) { m_sessionId = sessionId; }
+		/// Gets the number that identifies this connection among all the worker ever had.
+		[[nodiscard]] uint64 GetConnectionId() const { return m_connectionId; }
+
+		/// Set once by the player manager, when it takes the player.
+		void SetConnectionId(const uint64 connectionId) { m_connectionId = connectionId; }
 
 		/// Gets the GM level of the player.
 		uint8 GetGMLevel() const { return m_gmLevel; }
@@ -342,6 +346,13 @@ namespace mmo
 
 		/// Gives up a character that was loaded but does not enter the world (now).
 		void AbandonCharacter();
+
+		/// This session no longer uses its character. Others get it as soon as no world node has it either.
+		void ReleaseCharacter();
+
+		/// Deletes a character of the account.
+		/// @param claim The claim on it, which ends when it is deleted.
+		void DeleteCharacter(uint64 charGuid, uint64 claim);
 
 		/// Finds a place on the map in the character data and joins the world node that has it.
 		/// @param login Whether the character enters the game, as opposed to changing maps.
@@ -594,7 +605,11 @@ namespace mmo
 		uint32 m_seed; // Random generated seed used for packet header encryption
 		uint32 m_clientSeed;
 		uint64 m_accountId;
+		uint64 m_connectionId = 0;
 		uint64 m_sessionId = 0;
+
+		/// The character m_sessionId stands for, also before it is loaded.
+		uint64 m_claimedCharacter = 0;
 		/// Whether the database is looking up a character name for this client. Only one lookup runs at a time.
 		bool m_nameCheckRunning{false};
 		/// The latest name the client asked for while a lookup was running.

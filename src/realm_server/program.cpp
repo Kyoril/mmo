@@ -272,7 +272,7 @@ namespace mmo
 		// Initialize asset registry
 		AssetRegistry::Initialize(config.dataFolder, {});
 
-		WorldManager worldManager{ config.maxWorlds };
+		WorldManager worldManager{ messageBus, config.maxWorlds };
 
 		// Realm-wide time of day. Lives only in memory: a restart returns to the system time.
 		TimeOfDayManager timeOfDayManager;
@@ -459,7 +459,7 @@ namespace mmo
 
 
 		// Setup the login connector and connect to the login server
-		auto loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, playerManager);
+		auto loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, playerManager, messageBus);
 		if (!loginConnector->Login(config.loginServerAddress, config.loginServerPort, config.realmName, config.realmPasswordHash))
 		{
 			return 1;

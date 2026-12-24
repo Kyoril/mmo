@@ -26,6 +26,11 @@ namespace mmo
 	{
 		// Subscribe to MOTD changes
 		m_motdChangedConnection = motdManager.motdChanged.connect(this, &PlayerManager::BroadcastMessageOfTheDay);
+
+		m_bus.Handle<KickSession>(Endpoint::Worker(LocalWorker), [this](Endpoint, const KickSession& message)
+		{
+			KickConnection(message.connection, message.hasReason ? std::optional(static_cast<auth::SessionKickReason>(message.reason)) : std::nullopt);
+		});
 	}
 
 	PlayerManager::~PlayerManager()
@@ -40,15 +45,37 @@ namespace mmo
 		ASSERT(position != m_positions.end());
 
 		m_index.Remove(player);
-		m_presence.RemoveSession(player.GetSessionId());
+		m_presence.ClearCharacter(player.GetSessionId());
+		if (player.GetAccountId() != 0)
+		{
+			m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), CloseSession{ player.GetAccountId(), player.GetConnectionId() });
+		}
+
+		m_byConnectionId.erase(player.GetConnectionId());
 		m_players.erase(position->second);
 		m_positions.erase(position);
 	}
 
-	void PlayerManager::OnAuthenticated(Player& player)
+	void PlayerManager::OpenSession(const Player& player, std::function<void()> opened)
 	{
-		std::scoped_lock playerLock{ m_playerMutex };
-		m_index.SetAccount(player, player.GetAccountId(), player.GetAccountName());
+		// The older session closes as soon as it is told to. If it does not, two sessions of one account would be worse
+		// than a login that has to be repeated.
+		constexpr GameTime openLimit = constants::OneSecond * 10;
+
+		m_bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), mmo::OpenSession{ player.GetAccountId(), player.GetConnectionId() },
+			[this, account = player.GetAccountId(), connectionId = player.GetConnectionId(), opened = std::move(opened)](const std::optional<SessionOpened>& answer)
+			{
+				if (!answer)
+				{
+					ELOG("Could not open a session for account " << account << ": an older one did not end in time");
+					KickConnection(connectionId, std::nullopt);
+				}
+				else if (answer->isOpen)
+				{
+					opened();
+				}
+				// Otherwise an even newer session came, and the directory has this one kicked.
+			}, openLimit);
 	}
 
 	void PlayerManager::OnCharacterChanged(Player& player)
@@ -99,65 +126,30 @@ namespace mmo
 		std::scoped_lock playerLock{ m_playerMutex };
 
 		assert(added);
-		added->SetSessionId(m_presence.AddSession());
+		added->SetConnectionId(m_nextConnectionId++);
+		m_byConnectionId[added->GetConnectionId()] = added.get();
 		m_positions[added.get()] = m_players.insert(m_players.end(), added);
 
 		// Challenge the newly connected client for authentication
 		added->SendAuthChallenge();
 	}
 
-	void PlayerManager::KickPlayerByAccountId(const uint64 accountId, const std::optional<auth::SessionKickReason> reason)
+	void PlayerManager::KickConnection(const uint64 connectionId, const std::optional<auth::SessionKickReason> reason)
 	{
-		// Every session of the account goes, not just the first match. An account is not supposed
-		// to hold more than one, but if it somehow does -- sessions that predate the login server
-		// learning about this account, say -- then leaving the extras behind would defeat the point
-		// of the kick.
-		//
-		// Collected in a scope so that the mutex is held only as long as it is really needed: the
-		// kick removes the player from this manager, which takes the same mutex.
-		std::vector<std::shared_ptr<Player>> players;
+		// The kick removes the player from this manager, which takes the same mutex.
+		std::shared_ptr<Player> player;
 		{
 			std::scoped_lock playerLock{ m_playerMutex };
-
-			for (Player* player : m_index.GetByAccount(accountId))
+			if (const auto it = m_byConnectionId.find(connectionId); it != m_byConnectionId.end())
 			{
-				players.push_back(player->shared_from_this());
+				player = it->second->shared_from_this();
 			}
 		}
 
-		for (const auto& player : players)
+		if (player)
 		{
 			player->Kick(reason);
 		}
-	}
-
-	void PlayerManager::KickOtherSessionsForAccount(const uint64 accountId, const Player& except, const auth::SessionKickReason reason)
-	{
-		std::vector<std::shared_ptr<Player>> displaced;
-		{
-			std::scoped_lock playerLock{ m_playerMutex };
-
-			for (Player* player : m_index.GetByAccount(accountId))
-			{
-				if (player != &except)
-				{
-					displaced.push_back(player->shared_from_this());
-				}
-			}
-		}
-
-		for (const auto& player : displaced)
-		{
-			ILOG("Displacing older session of account " << player->GetAccountName()
-				<< " (" << accountId << ") because it authenticated again on this realm");
-			player->Kick(reason);
-		}
-	}
-
-	Player* PlayerManager::GetPlayerByAccountName(const String& accountName)
-	{
-		std::scoped_lock playerLock{ m_playerMutex };
-		return m_index.FindByAccountName(accountName);
 	}
 
 	Player* PlayerManager::GetPlayerByCharacterGuid(const uint64 characterGuid)

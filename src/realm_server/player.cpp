@@ -146,7 +146,12 @@ namespace mmo
 		m_connection->close();
 		m_connection.reset();
 
+		// May be the end of this object.
+		CharacterClaims& claims = m_worldManager.GetCharacterClaims();
+		const uint64 character = m_claimedCharacter;
+		const uint64 session = m_sessionId;
 		m_manager.PlayerDisconnected(*this);
+		claims.EndUse(character, session);
 	}
 
 	void Player::DoCharEnum()
@@ -349,7 +354,7 @@ namespace mmo
 		auto callbackHandler = [weakThis](const bool succeeded, const uint64 accountId, const uint8 gmLevel, const BigNumber &sessionKey, const std::vector<std::string>& features)
 		{
 			// Obtain strong reference to see if the client connection is still valid
-			if (const auto strongThis = weakThis.lock())
+			if (const auto strongThis = weakThis.lock(); strongThis && !strongThis->m_destroyed)
 			{
 				// Handle success cases
 				if (succeeded)
@@ -360,15 +365,18 @@ namespace mmo
 					strongThis->m_accountFeatures = features;
 
 					// An account may hold only one session on this realm. The login server
-					// broadcasts a kick when an account logs in again, but this local check is
+					// broadcasts a kick when an account logs in again, but this check is
 					// what covers the two cases the broadcast cannot: this realm having been
 					// disconnected from the login server when it went out, and this session
-					// arriving before it does. Done before InitializeSession so the displaced
-					// session is gone by the time this one is usable.
-					strongThis->m_manager.KickOtherSessionsForAccount(accountId, *strongThis,
-						auth::session_kick_reason::LoggedInElsewhere);
-
-					strongThis->InitializeSession(sessionKey);
+					// arriving before it does. The displaced session is gone by the time this
+					// one is usable.
+					strongThis->m_manager.OpenSession(*strongThis, [weakThis, sessionKey]()
+					{
+						if (const auto openedThis = weakThis.lock(); openedThis && !openedThis->m_destroyed)
+						{
+							openedThis->InitializeSession(sessionKey);
+						}
+					});
 				}
 				else
 				{
@@ -427,38 +435,32 @@ namespace mmo
 		}
 
 		// A player who comes back quickly can be here before their previous world node saved the
-		// character. If that node hangs, give up at some point instead of waiting forever.
-		constexpr GameTime ReleaseTimeout = constants::OneSecond * 15;
-
+		// character. If that node hangs, the directory does not give us the character in time.
 		std::weak_ptr weakThis = shared_from_this();
-		const auto answered = std::make_shared<bool>(false);
-		m_worldManager.GetCharacterOwnership().WhenReleased(guid, [weakThis, answered, guid]()
+		CharacterClaims& claims = m_worldManager.GetCharacterClaims();
+		claims.Claim(guid, [weakThis, &claims, guid](const std::optional<uint64> claim)
 		{
 			const auto strongThis = weakThis.lock();
-			if (*answered || !strongThis || strongThis->m_destroyed)
+			if (!strongThis || strongThis->m_destroyed)
 			{
+				if (claim)
+				{
+					claims.EndUse(guid, *claim);
+				}
 				return;
 			}
 
-			*answered = true;
-			strongThis->LoadCharacter(guid);
-		});
-
-		if (!*answered)
-		{
-			m_timerQueue.AddEvent([weakThis, answered, guid]()
+			if (!claim)
 			{
-				const auto strongThis = weakThis.lock();
-				if (*answered || !strongThis || strongThis->m_destroyed)
-				{
-					return;
-				}
-
-				*answered = true;
 				ELOG("Character " << log_hex_digit(guid) << " was not released by its previous world node in time");
 				strongThis->OnWorldJoinFailed(game::player_login_response::NoWorldServer);
-			}, m_timerQueue.GetNow() + ReleaseTimeout);
-		}
+				return;
+			}
+
+			strongThis->m_claimedCharacter = guid;
+			strongThis->m_sessionId = *claim;
+			strongThis->LoadCharacter(guid);
+		});
 
 		return PacketParseResult::Pass;
 	}
@@ -955,21 +957,51 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
+		// A world node that still saves the character would write rows of a character that is gone.
+		CharacterClaims& claims = m_worldManager.GetCharacterClaims();
+		claims.Claim(charGuid, [weakThis = weak_from_this(), &claims, charGuid](const std::optional<uint64> claim)
+		{
+			const auto strongThis = weakThis.lock();
+			if (!claim)
+			{
+				WLOG("Character " << log_hex_digit(charGuid) << " is not deleted: somebody else still has it");
+				if (strongThis && !strongThis->m_destroyed)
+				{
+					strongThis->DoCharEnum();
+				}
+				return;
+			}
+
+			if (!strongThis || strongThis->m_destroyed)
+			{
+				claims.EndUse(charGuid, *claim);
+				return;
+			}
+
+			strongThis->DeleteCharacter(charGuid, *claim);
+		});
+
+		return PacketParseResult::Pass;
+	}
+
+	void Player::DeleteCharacter(const uint64 charGuid, const uint64 claim)
+	{
 		// Let the modules clean up data that refers to the character (friend lists, guild and group membership)
 		m_modules.OnCharacterDeleting(*this, charGuid);
 		m_manager.OnCharacterDeleting(charGuid);
 
 		// Database callback handler
-		std::weak_ptr weakThis{shared_from_this()};
-		auto handler = [weakThis](const bool success)
+		auto handler = [weakThis = weak_from_this(), &claims = m_worldManager.GetCharacterClaims(), charGuid, claim](const bool success)
 		{
-			if (const auto strongThis = weakThis.lock())
-			{
-				if (!success)
-				{
-					ELOG("Failed to delete character!");
-				}
+			claims.EndUse(charGuid, claim);
 
+			if (!success)
+			{
+				ELOG("Failed to delete character!");
+			}
+
+			if (const auto strongThis = weakThis.lock(); strongThis && !strongThis->m_destroyed)
+			{
 				strongThis->DoCharEnum();
 			}
 		};
@@ -977,8 +1009,6 @@ namespace mmo
 		DLOG("Deleting character 0x" << std::hex << charGuid << " from account 0x" << std::hex << m_accountId << "...");
 		m_database.asyncRequestKeyed<void>(charGuid, [charGuid](auto &&database)
 									  { database->DeleteCharacter(charGuid); }, std::move(handler));
-
-		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult Player::OnSetCharacterOrder(game::IncomingPacket &packet)
@@ -2244,7 +2274,6 @@ namespace mmo
 	void Player::InitializeSession(const BigNumber &sessionKey)
 	{
 		m_sessionKey = sessionKey;
-		m_manager.OnAuthenticated(*this);
 
 		// Notify about success
 		DLOG("CLIENT_AUTH_SESSION: Success!");
@@ -2713,6 +2742,7 @@ namespace mmo
 		}
 		m_isInGame = false;
 		SetCharacterData(std::nullopt);
+		ReleaseCharacter();
 		// A pending GM instance override belongs to this session only.
 		m_pendingInstanceOverride.reset();
 		m_joinedByInstanceOverride = false;
@@ -2740,6 +2770,13 @@ namespace mmo
 			m_modules.OnLoadingAborted(*this, m_characterData->characterId);
 			SetCharacterData(std::nullopt);
 		}
+
+		ReleaseCharacter();
+	}
+
+	void Player::ReleaseCharacter()
+	{
+		m_worldManager.GetCharacterClaims().EndUse(std::exchange(m_claimedCharacter, 0), std::exchange(m_sessionId, 0));
 	}
 
 	void Player::OnCharacterData(const std::optional<CharacterData> characterData)
@@ -3488,6 +3525,7 @@ namespace mmo
 
 		// Clear in-world state so the client can re-enter char select
 		SetCharacterData(std::nullopt);
+		ReleaseCharacter();
 
 		EnableEnterWorldPacket(true);
 

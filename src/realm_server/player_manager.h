@@ -60,8 +60,10 @@ namespace mmo
 		/// delete the player instance.
 		void PlayerDisconnected(Player &player);
 
-		/// Has to be called once a player is authenticated, so that it is found by its account.
-		void OnAuthenticated(Player& player);
+		/// Has to be called once the login server verified a player. Older sessions of the account are kicked, on whichever
+		/// worker they are.
+		/// @param opened Called when they are gone. Not called if the player has to go instead: it is kicked then.
+		void OpenSession(const Player& player, std::function<void()> opened);
 
 		/// Has to be called whenever a player got a character or lost it, so that it is found by it.
 		void OnCharacterChanged(Player& player);
@@ -83,25 +85,6 @@ namespace mmo
 
 		/// Adds a new player instance to the manager.
 		void AddPlayer(std::shared_ptr<Player> added);
-
-		/// Kicks a player by account id if connected.
-		/// @param reason Forwarded to the client so it can explain the disconnect.
-		void KickPlayerByAccountId(uint64 accountId, std::optional<auth::SessionKickReason> reason = std::nullopt);
-
-		/// Kicks every session of an account except one.
-		///
-		/// The login server already broadcasts a kick when an account logs in again, so this is a
-		/// local backstop for the two cases that broadcast cannot cover: this realm being
-		/// disconnected from the login server when the broadcast went out, and a new session
-		/// authenticating here before the broadcast arrives.
-		///
-		/// @param accountId The account whose other sessions are to be displaced.
-		/// @param except The session to keep -- the one that has just authenticated.
-		/// @param reason Forwarded to each displaced client so it can explain the disconnect.
-		void KickOtherSessionsForAccount(uint64 accountId, const Player& except, auth::SessionKickReason reason);
-
-		/// Gets a player by his account name.
-		Player *GetPlayerByAccountName(const String &accountName);
 
 		/// Gets a player by character guid.
 		Player* GetPlayerByCharacterGuid(uint64 characterGuid);
@@ -158,10 +141,17 @@ namespace mmo
 
 	private:
 
+		/// Kicks a player by the id of its connection, if it is still there.
+		void KickConnection(uint64 connectionId, std::optional<auth::SessionKickReason> reason);
+
+	private:
+
 		Players m_players;
 		/// Where each player is in m_players.
 		std::unordered_map<const Player*, Players::iterator> m_positions;
 		SessionIndex<Player> m_index;
+		uint64 m_nextConnectionId = 1;
+		std::unordered_map<uint64, Player*> m_byConnectionId;
 
 		MessageBus& m_bus;
 
