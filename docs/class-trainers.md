@@ -1,0 +1,46 @@
+# Class trainers in the camps
+
+The five class trainers of the Briarwatch camp (units 70–74) are the pattern for a trainer who is more
+than a training window. Data only; `tools/tests/test_briarwatch_trainers_data.py` checks it.
+
+## What a trainer has
+
+| Part | Where | Briarwatch |
+|---|---|---|
+| Look | `model_data` with `item_displays` | 140–144 |
+| Class menu: train, reset talents (level 3), advice, a word on the place | `gossip_menus`, condition = own class | 60, 64, 68, 72, 76 |
+| Menu for every other class | next id, no condition, listed second on the unit | 61, 65, 69, 73, 77 |
+| Sub pages with a way back | the two ids after that | |
+| Talent reset | trigger 21, one `OnGossipAction` event `[menu id, option id]` per class menu | |
+| Greeting | one trigger `OnPlayerApproach` and one per line | 300–314 |
+| Voice | `sounds` 600–609, one file per client language | `Voice/Npc/<Trainer>/` |
+
+Veslin Marr teaches the shadow in the open camp, so his menu for other classes only talks about old
+land registers.
+
+## The greeting
+
+`OnPlayerApproach [radius]` fires when a player comes within the radius (default 10, at most 40) of an
+idle creature that can see them. It fires once per approach: a player has to go 3 units beyond the
+radius before the next one counts, and players who already stand there when a creature calms down after
+a fight do not count. A fighting or dead creature never raises it.
+
+The trigger asks `PlayerMeetsCondition [condition id]` for the class, has a chance of 35 % and the flag
+*only one instance*. Its actions:
+
+1. `Turn [0]` towards the player, a short `Delay`
+2. `PlayEmote [1]` (wave)
+3. `RandomTrigger` with the lines; each line trigger is one `Say` with its sound
+4. `Delay` longer than the longest voice file in any language, then `Turn [1]` back to the spawn facing
+5. `Delay` as a pause until the next greeting, then `Turn [1]` once more. A delay at the very end of a
+   trigger has no effect, so the pause needs an action behind it.
+
+`Turn` does nothing while the creature is dead, fighting or moving. If a trainer is attacked in the
+middle of a greeting, the way home after the fight restores the facing.
+
+## New lines
+
+Text and voice are the same sentence: `tools/sfx_gen/recipes/briarwatch_trainers.py` holds the lines,
+the voices and the direction tags. Change a line there and in the `Say` action, generate the new take
+in all four languages and download it to `target_path(...)`; the data test compares text, files and
+lengths.

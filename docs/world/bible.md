@@ -421,7 +421,7 @@ The user approved it on 2026-12-08.
 
 Class trainers also stand at the Briarwatch camp and the Barrowfront camp:
 
-- Briarwatch camp: Battlemage Serah Wren, Drillmaster Coren Ashfield, Sister Almira Deene, Duskscholar Veslin Marr, Trailmaster Joren Slate (u70–u74). [C]
+- Briarwatch camp: Battlemage Serah Wren, Drillmaster Coren Ashfield, Sister Almira Deene, Duskscholar Veslin Marr, Trailmaster Joren Slate (u70–u74). [C] Wren warms the mortar and lights the ditches, Ashfield drills farmhands into guards, Deene bandages the builders, Slate slept under the oak before the camp came. Marr passes for a harmless old man with damp books and writes down the echoes of the dead. [C]
 - Barrowfront camp: War-Adept Ilsa Corvain, Veteran Hargen Dray, Field-Chaplain Rosalind Merek, Duskcaller Nerith Vael, Pathfinder Quinn Aldery (u75–u79). [C]
 - The Haven vendors, trainers and townsfolk are listed in section 3.3. [C]
 

@@ -78,4 +78,5 @@ Gossip handling is condition-first and order-sensitive:
 - Each option can have its own condition.
 - `Vendor` and `Trainer` gossip actions use the unit's linked vendor or trainer rows.
 - `Trigger` gossip actions raise `OnGossipAction` on the unit; trigger event data must match the active menu ID and option ID.
+- `OnPlayerApproach [radius]` fires once when a player walks up to an idle creature. Class trainers use it to greet players of their own class; see `docs/class-trainers.md` for the full pattern (outfit, menus, talent reset, voiced greeting).
 </gossip_semantics>
