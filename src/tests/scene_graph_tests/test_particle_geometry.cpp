@@ -8,6 +8,7 @@
 #include "scene_graph/particle_emitter.h"
 #include "scene_graph/particle_geometry.h"
 #include "scene_graph/render_queue.h"
+#include "scene_graph/ribbon_trail.h"
 #include "scene_graph/scene.h"
 #include "scene_graph/scene_node.h"
 
@@ -226,6 +227,82 @@ TEST_CASE("Effects out of view are simulated in steps and lose no time", "[parti
 	}
 	CHECK(effects.front->GetTotalParticleCount() >= 38);
 	CHECK(std::abs(static_cast<int>(effects.front->GetTotalParticleCount()) - static_cast<int>(effects.back->GetTotalParticleCount())) <= 3);
+}
+
+// Out of view time passes in steps of a tenth of a second, and a flash is active for less than that.
+TEST_CASE("A short flash out of view is not skipped", "[particle_geometry]")
+{
+	for (const float delay : { 0.03f, 0.07f, 0.11f, 0.15f, 0.19f, 0.23f, 0.27f, 0.31f })
+	{
+		EmitterParameters params = HangingParticles(5);
+		params.loop = false;
+		params.duration = 0.02f;
+		params.startDelay = delay;
+
+		TwoEffects effects(params);
+		for (int i = 0; i < 30; ++i)
+		{
+			effects.scene.UpdateParticles(0.02f);
+		}
+		CHECK(effects.front->GetTotalParticleCount() == 5);
+		CHECK(effects.back->GetTotalParticleCount() == 5);
+	}
+}
+
+TEST_CASE("Bursts of a loop come once per cycle", "[particle_geometry]")
+{
+	EmitterParameters params = HangingParticles(100);
+	params.loop = true;
+	params.duration = 0.5f;
+	params.bursts = { { 0.0f, 3 }, { 0.49f, 4 } };
+
+	TwoEffects effects(params);
+	for (int i = 0; i < 70; ++i)
+	{
+		effects.scene.UpdateParticles(0.02f);
+	}
+
+	// 1.4 seconds: three starts and two ends of a cycle.
+	CHECK(effects.front->GetTotalParticleCount() == 17);
+	CHECK(effects.back->GetTotalParticleCount() == 17);
+}
+
+TEST_CASE("The box of long particles covers their length", "[particle_geometry]")
+{
+	EmitterParameters params = HangingParticles(1);
+	params.renderMode = ParticleRenderMode::Stretched;
+	params.minStartSize = params.maxStartSize = 0.4f;
+	params.lengthScale = 5.0f;
+
+	TwoEffects effects(params);
+	effects.scene.UpdateParticles(0.02f);
+	CHECK(effects.front->GetWorldBoundingBox(true).max.y >= Approx(1.0f));
+}
+
+// The blade of a warrior far from the origin: its trail is culled by this box.
+TEST_CASE("The box of a ribbon trail lies where the ribbon is", "[particle_geometry]")
+{
+	TwoEffects effects(HangingParticles(1));
+	RibbonTrail* trail = effects.scene.CreateRibbonTrail("Blade");
+	RibbonTrailParameters params;
+	params.segmentInterval = 0.0f;
+	params.segmentLifetime = 1000.0f;
+	trail->SetParameters(params);
+
+	const Vector3 place(1000.0f, 50.0f, 2000.0f);
+	SceneNode* node = effects.scene.GetRootSceneNode().CreateChildSceneNode();
+	node->SetPosition(place);
+	node->AttachObject(*trail);
+	trail->Play();
+	for (int i = 1; i <= 4; ++i)
+	{
+		node->SetPosition(place + Vector3(static_cast<float>(i), 0.0f, 0.0f));
+		trail->Update();
+	}
+
+	const AABB& bounds = trail->GetWorldBoundingBox(true);
+	CHECK((bounds.GetCenter() - place).GetLength() < 5.0f);
+	CHECK(bounds.max.x > place.x + 1.0f);
 }
 
 TEST_CASE("The options decide how many particles are spawned", "[particle_geometry]")

@@ -440,6 +440,10 @@ namespace mmo
 				m_trailShader = m_device.CreateShader(ShaderType::ComputeShader, g_CS_ParticleTrails, std::size(g_CS_ParticleTrails));
 				m_constants = m_device.CreateConstantBuffer(sizeof(ParticleConstants));
 			}
+			if (!m_quadShader || !m_trailShader || !m_constants)
+			{
+				m_vertexBuffer = nullptr;
+			}
 		}
 #endif
 		m_useCompute = m_vertexBuffer != nullptr;

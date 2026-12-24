@@ -744,6 +744,10 @@ namespace mmo
 			return;
 		}
 
+		// Half the length of a particle per size. Flames and sparks are drawn several times as long as wide.
+		const bool isLong = m_parameters.renderMode == ParticleRenderMode::Stretched || m_parameters.renderMode == ParticleRenderMode::Tumbling;
+		const float extent = 0.5f * (isLong ? std::max(1.0f, m_parameters.lengthScale) : 1.0f);
+
 		const Matrix4& bake = m_renderTransform;
 		Vector3 minPos = bake.TransformAffine(m_particles[0].position);
 		Vector3 maxPos = minPos;
@@ -751,7 +755,7 @@ namespace mmo
 		for (const auto& particle : m_particles)
 		{
 			const Vector3 world = bake.TransformAffine(particle.position);
-			const Vector3 halfSize(particle.size * 0.5f, particle.size * 0.5f, particle.size * 0.5f);
+			const Vector3 halfSize = Vector3::UnitScale * (particle.size * extent);
 			const Vector3 pMin = world - halfSize;
 			const Vector3 pMax = world + halfSize;
 
@@ -839,36 +843,22 @@ namespace mmo
 		}
 		m_warmedUp = true;
 
+		const float lastAge = m_age;
 		m_age += deltaTime;
 		m_cycleTime += deltaTime;
 		m_noiseTime += deltaTime;
 
-		// Looping handling: wrap the cycle and re-arm bursts.
-		if (m_parameters.loop && m_parameters.duration > 0.0f)
+		if (m_emitting && m_age >= m_parameters.startDelay)
 		{
-			while (m_cycleTime >= m_parameters.duration)
-			{
-				m_cycleTime -= m_parameters.duration;
-				std::fill(m_burstFired.begin(), m_burstFired.end(), static_cast<uint8>(0));
-			}
-		}
+			// The part of this step in which the emitter was active. Effects out of view take long steps, and a flash that
+			// is active for a twentieth of a second lies between two of them.
+			const float end = m_parameters.loop ? m_age : std::min(m_age, m_parameters.startDelay + m_parameters.duration);
+			const float activeTime = end - std::max(lastAge, m_parameters.startDelay);
 
-		const bool pastDelay = m_age >= m_parameters.startDelay;
-		const float cycleTimeForBurst = m_cycleTime - (m_parameters.loop ? 0.0f : m_parameters.startDelay);
-
-		// Determine whether the emitter is still actively emitting.
-		bool emittingNow = m_emitting && pastDelay;
-		if (!m_parameters.loop && m_age >= (m_parameters.startDelay + m_parameters.duration))
-		{
-			emittingNow = false;
-		}
-
-		if (emittingNow)
-		{
 			// Continuous emission
-			if (m_parameters.spawnRate > 0.0f)
+			if (m_parameters.spawnRate > 0.0f && activeTime > 0.0f)
 			{
-				m_spawnAccumulator += deltaTime * m_parameters.spawnRate * m_density;
+				m_spawnAccumulator += activeTime * m_parameters.spawnRate * m_density;
 				while (m_spawnAccumulator >= 1.0f && m_particles.size() < m_parameters.maxParticles)
 				{
 					SpawnOne(systemWorld, systemWorldPos, systemVelocity);
@@ -881,17 +871,30 @@ namespace mmo
 			{
 				m_burstFired.assign(m_parameters.bursts.size(), 0);
 			}
+			const bool endless = m_parameters.loop && m_parameters.duration <= 0.0f;
+			const float cycleTime = m_cycleTime - (m_parameters.loop ? 0.0f : m_parameters.startDelay);
 			for (size_t i = 0; i < m_parameters.bursts.size(); ++i)
 			{
-				if (!m_burstFired[i] && cycleTimeForBurst >= m_parameters.bursts[i].time)
+				const EmitterBurst& burst = m_parameters.bursts[i];
+				if (!m_burstFired[i] && cycleTime >= burst.time && (endless || burst.time < m_parameters.duration))
 				{
-					const uint32 count = particle_lod::GetBurstCount(m_parameters.bursts[i].count, m_density);
+					const uint32 count = particle_lod::GetBurstCount(burst.count, m_density);
 					for (uint32 c = 0; c < count && m_particles.size() < m_parameters.maxParticles; ++c)
 					{
 						SpawnOne(systemWorld, systemWorldPos, systemVelocity);
 					}
 					m_burstFired[i] = 1;
 				}
+			}
+		}
+
+		// Looping handling: wrap the cycle and re-arm bursts. The next step fires those at the start of the cycle.
+		if (m_parameters.loop && m_parameters.duration > 0.0f)
+		{
+			while (m_cycleTime >= m_parameters.duration)
+			{
+				m_cycleTime -= m_parameters.duration;
+				std::fill(m_burstFired.begin(), m_burstFired.end(), static_cast<uint8>(0));
 			}
 		}
 
@@ -1253,6 +1256,9 @@ namespace mmo
 
 	void ParticleSystem::AddTo(ParticleGeometry& geometry)
 	{
+		m_shownIn = &geometry;
+		m_shownFrame = geometry.GetFrame();
+
 		for (const auto& emitter : m_emitters)
 		{
 			if (emitter->IsMeshMode())
@@ -1285,6 +1291,12 @@ namespace mmo
 
 	void ParticleSystem::Queue(RenderQueue& queue)
 	{
+		// Left out of this frame because it is hidden, out of view or too far away. What it holds is from an earlier one.
+		if (!m_shownIn || m_shownFrame != m_shownIn->GetFrame())
+		{
+			return;
+		}
+
 		for (auto& emitter : m_emitters)
 		{
 			if (!emitter->GetParameters().enabled)

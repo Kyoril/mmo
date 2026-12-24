@@ -65,16 +65,16 @@ thread spends on particles. "Before" is the state after the particle overhaul, "
 
 | Effects at once | CPU old effects | CPU before | CPU now | GPU old effects | GPU before | GPU now | Draws before | Draws now |
 |---|---|---|---|---|---|---|---|---|
-| 40 | 0.49 | 1.46 | 0.33 | 0.33 | 1.73 | 0.74 | 349 | 175 |
-| 100 | 1.11 | 3.3 | 0.57 | 0.55 | 2.70 | 1.28 | 897 | 449 |
-| 100, density 0.4 (preset Low) | | | 0.43 | | | 0.63 | | 440 |
-| 100 of other players at 0.5 | | | 0.35 | | | 0.72 | | 444 |
-| 40, all behind the camera | | 1.21 | 0.22 | | | 0.01 | | 19 |
-| 40, 60 m away | | | 0.29 | | 0.21 | 0.05 | | 179 |
-| 100, vertices on the CPU | | | 0.83 | | | 1.64 | | 448 |
+| 40 | 0.49 | 1.46 | 0.26 | 0.33 | 1.73 | 0.74 | 349 | 173 |
+| 100 | 1.11 | 3.3 | 0.49 | 0.55 | 2.70 | 1.33 | 897 | 449 |
+| 100, density 0.4 (preset Low) | | | 0.33 | | | 0.64 | | 441 |
+| 100 of other players at 0.5 | | | 0.33 | | | 0.72 | | 443 |
+| 40, all behind the camera | | 1.21 | 0.15 | | | 0.01 | | 19 |
+| 40, 60 m away | | | 0.21 | | 0.21 | 0.05 | | 180 |
+| 100, vertices on the CPU | | | 0.68 | | | 1.58 | | 449 |
 
 GPU numbers are the drawing of the effects; the compute pass adds 0.07 ms (40 effects) to 0.14 ms (100 effects).
 
-The look of near effects at full density: 27 pictures of 18 effects with the same random numbers differ by 0.05 of 255 on
-average. The largest difference (0.6, Brood Summon) is dark smoke over a glow, where one draw with the squared opacity is not
+The look of near effects at full density: 27 pictures of 18 effects with the same random numbers differed by 0.05 of 255 on
+average (measured before the emission of a step was made exact, which draws the random numbers in another order). The largest difference (0.6, Brood Summon) is dark smoke over a glow, where one draw with the squared opacity is not
 exactly two draws.

@@ -65,6 +65,18 @@ namespace mmo
 				}
 			}
 
+			/// The largest factor of a curve. One without keys has none.
+			float GetGrowth(const FloatCurve& curve)
+			{
+				float growth = curve.IsEmpty() ? 1.0f : 0.0f;
+				for (const FloatKey& key : curve.GetKeys())
+				{
+					growth = std::max(growth, key.value);
+				}
+
+				return growth;
+			}
+
 			float GetMaxSpeed(const EmitterParameters& emitter)
 			{
 				return std::max(emitter.minVelocity.GetLength(), emitter.maxVelocity.GetLength()) + std::max(0.0f, emitter.maxStartSpeed);
@@ -109,7 +121,7 @@ namespace mmo
 					continue;
 				}
 
-				const float size = std::max(emitter.minStartSize, emitter.maxStartSize) * 0.5f;
+				const float size = std::max(emitter.minStartSize, emitter.maxStartSize) * GetGrowth(emitter.sizeOverLife) * 0.5f;
 				reach = std::max(reach, emitter.offset.GetLength() + GetShapeReach(emitter) + size
 					+ GetFlight(GetMaxSpeed(emitter), emitter.maxLifetime, emitter.drag));
 			}

@@ -634,6 +634,8 @@ namespace mmo
 
 		ParticleAudience m_audience { ParticleAudience::World };
 		float m_deferredTime { 0.0f };
+		const ParticleGeometry* m_shownIn { nullptr };   ///< Holds the vertices of this system
+		uint64 m_shownFrame { 0 };                       ///< Frame of that geometry the system was last added to
 		float m_reach { -1.0f };                          ///< Below 0 until it is asked for
 		std::unique_ptr<ParticleGeometry> m_ownGeometry;  ///< Only for systems that are updated manually
 

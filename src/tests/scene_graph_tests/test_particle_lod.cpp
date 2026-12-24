@@ -20,6 +20,16 @@ namespace
 		params.maxParticles = 100;
 		return params;
 	}
+
+	/// One flat particle that grows from one to fourteen metres.
+	EmitterParameters HangingFront()
+	{
+		EmitterParameters params = Cloud();
+		params.minVelocity = params.maxVelocity = Vector3::Zero;
+		params.minStartSize = params.maxStartSize = 1.0f;
+		params.sizeOverLife = FloatCurve(1.0f, 14.0f);
+		return params;
+	}
 }
 
 TEST_CASE("The options never thin out effects that players dodge", "[particle_lod]")
@@ -116,4 +126,8 @@ TEST_CASE("The reach of an effect covers its flight", "[particle_lod]")
 	// Braked particles do not get as far.
 	parameters.emitters.front().drag = 3.0f;
 	CHECK(particle_lod::EstimateReach(parameters) < 1.1f);
+
+	// A front on the ground starts small and stays in its place.
+	parameters.emitters = { HangingFront() };
+	CHECK(particle_lod::EstimateReach(parameters) == Approx(7.0f));
 }

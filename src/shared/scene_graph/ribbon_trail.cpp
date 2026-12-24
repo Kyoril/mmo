@@ -440,6 +440,11 @@ namespace mmo
 		return m_boundingBox;
 	}
 
+	const AABB& RibbonTrail::GetWorldBoundingBox(bool) const
+	{
+		return m_boundingBox;
+	}
+
 	float RibbonTrail::GetBoundingRadius() const
 	{
 		return m_boundingBox.GetExtents().GetLength();
