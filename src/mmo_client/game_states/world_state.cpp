@@ -73,6 +73,7 @@
 #include "game/shard_list.h"
 #include "game/damage_school.h"
 #include "game_client/game_player_c.h"
+#include "game_client/localized_names.h"
 #include "game_client/game_aura_c.h"
 #include "game_client/unit_movement.h"
 #include "game/trade_skill_announce.h"
@@ -1241,7 +1242,7 @@ namespace mmo
 		}
 
 		const proto_client::ClassEntry* classEntry = player->GetClass();
-		const String className = classEntry ? classEntry->name() : String();
+		const String className = classEntry ? LocalizeClassDisplayName(classEntry->name()) : String();
 
 		String message = Localize(FrameManager::Get().GetLocalization(), "CLASS_CHANGED_NOTIFICATION");
 		if (const size_t placeholder = message.find("%s"); placeholder != String::npos)
@@ -4267,7 +4268,7 @@ namespace mmo
 		FrameManager::Get().TriggerLuaEvent("PLAYER_KNOWN_CLASSES_CHANGED");
 
 		const proto_client::ClassEntry* classEntry = m_project.classes.getById(classId);
-		const String className = classEntry ? classEntry->name() : String();
+		const String className = classEntry ? LocalizeClassDisplayName(classEntry->name()) : String();
 
 		if (xpGained > 0)
 		{

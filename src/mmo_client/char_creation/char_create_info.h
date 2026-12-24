@@ -88,7 +88,7 @@ namespace mmo
 		/// Returns the race ID at the given proto-list index, or -1 if out of range.
 		[[nodiscard]] int32 GetRaceId(int32 index) const;
 
-		/// Returns the display name of the race at the given proto-list index, or nullptr if out of range.
+		/// Returns the localized display name of the race at the given proto-list index, or nullptr if out of range.
 		[[nodiscard]] const char* GetRaceName(int32 index) const;
 
 		/// Returns the total number of classes defined in the project data.
@@ -97,13 +97,13 @@ namespace mmo
 		/// Returns the class ID at the given proto-list index, or -1 if out of range.
 		[[nodiscard]] int32 GetClassId(int32 index) const;
 
-		/// Returns the display name of the class at the given proto-list index, or nullptr if out of range.
+		/// Returns the localized display name of the class at the given proto-list index, or nullptr if out of range.
 		[[nodiscard]] const char* GetClassEntryName(int32 index) const;
 
-		/// Returns the display name of the class with the given ID, or nullptr if not found.
+		/// Returns the localized display name of the class with the given ID, or nullptr if not found.
 		[[nodiscard]] const char* GetClassNameById(int32 classId) const;
 
-		/// Returns the display name of the race with the given ID, or nullptr if not found.
+		/// Returns the localized display name of the race with the given ID, or nullptr if not found.
 		[[nodiscard]] const char* GetRaceNameById(int32 raceId) const;
 
 	private:

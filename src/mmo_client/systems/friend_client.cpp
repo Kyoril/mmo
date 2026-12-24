@@ -3,6 +3,7 @@
 #include "friend_client.h"
 
 #include "frame_ui/frame_mgr.h"
+#include "game_client/localized_names.h"
 #include "log/default_log_levels.h"
 #include "luabind_lambda.h"
 
@@ -38,6 +39,7 @@ namespace mmo
                            luabind::class_<FriendInfo>("FriendInfo")
                                .def_readonly("name", &FriendInfo::name)
                                .def_readonly("level", &FriendInfo::level)
+                               .def_readonly("classId", &FriendInfo::classId)
                                .def_readonly("className", &FriendInfo::className)
                                .def_readonly("raceName", &FriendInfo::raceName)
                                .def_readonly("online", &FriendInfo::online)),
@@ -175,10 +177,9 @@ packet.Finish(); });
             FriendInfo friendInfo;
 
             uint32 raceId = 0;
-            uint32 classId = 0;
             uint8 online = 0;
 
-            if (!(packet >> io::read<uint64>(friendInfo.guid) >> io::read_container<uint8>(friendInfo.name) >> io::read<uint32>(friendInfo.level) >> io::read<uint32>(raceId) >> io::read<uint32>(classId) >> io::read<uint8>(online)))
+            if (!(packet >> io::read<uint64>(friendInfo.guid) >> io::read_container<uint8>(friendInfo.name) >> io::read<uint32>(friendInfo.level) >> io::read<uint32>(raceId) >> io::read<uint32>(friendInfo.classId) >> io::read<uint8>(online)))
             {
                 return PacketParseResult::Disconnect;
             }
@@ -187,13 +188,13 @@ packet.Finish(); });
             const proto_client::RaceEntry *race = m_races.getById(raceId);
             if (race)
             {
-                friendInfo.raceName = race->name();
+                friendInfo.raceName = LocalizeRaceDisplayName(race->name());
             }
 
-            const proto_client::ClassEntry *classEntry = m_classes.getById(classId);
+            const proto_client::ClassEntry *classEntry = m_classes.getById(friendInfo.classId);
             if (classEntry)
             {
-                friendInfo.className = classEntry->name();
+                friendInfo.className = LocalizeClassDisplayName(classEntry->name());
             }
             friendInfo.online = (online != 0);
 

@@ -44,10 +44,10 @@ namespace mmo
         packet.Finish();
 
         // A player watches every tile in its sight range, so collect each one once: a transition
-        // must start exactly once per client.
+        // must start exactly once per client. Only existing tiles have watchers: GetTile would create the
+        // whole grid, a million tiles per instance.
         std::set<TileSubscriber*> subscribers;
-        const TileArea entireMap(TileIndex2D(0, 0), TileIndex2D(1024, 1024));
-        ForEachTileInArea(*m_visibilityGrid, entireMap, [&subscribers](VisibilityTile& tile)
+        m_visibilityGrid->ForEachExistingTile([&subscribers](VisibilityTile& tile)
             {
                 for (auto* subscriber : tile.GetWatchers())
                 {

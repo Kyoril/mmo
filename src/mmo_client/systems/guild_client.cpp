@@ -3,6 +3,7 @@
 #include "console/console.h"
 #include "frame_ui/frame_mgr.h"
 #include "game/guild_info.h"
+#include "game_client/localized_names.h"
 #include "game_client/object_mgr.h"
 
 #include "luabind_lambda.h"
@@ -620,10 +621,10 @@ namespace mmo
 			member.rank = m_guildRankNames[member.rankIndex];
 
 			const proto_client::RaceEntry* race = m_races.getById(raceId);
-			member.raceName = race ? race->name() : "UNKNOWN";
+			member.raceName = race ? LocalizeRaceDisplayName(race->name()) : "UNKNOWN";
 
 			const proto_client::ClassEntry* classEntry = m_classes.getById(classId);
-			member.className = classEntry ? classEntry->name() : "UNKNOWN";
+			member.className = classEntry ? LocalizeClassDisplayName(classEntry->name()) : "UNKNOWN";
 		}
 
 		// Notify the UI that the roster updated

@@ -8,8 +8,11 @@
 #include "game/quest.h"
 #include "game/quest_info.h"
 #include "game_client/game_player_c.h"
+#include "game_client/localized_names.h"
 #include "game_client/object_mgr.h"
 #include "base/clock.h"
+#include "shared/client_data/proto_client/classes.pb.h"
+#include "shared/client_data/proto_client/races.pb.h"
 #include "unit_gossip_voice.h"
 
 #include "luabind_lambda.h"
@@ -437,9 +440,6 @@ namespace mmo
 		std::shared_ptr<GamePlayerC> player = std::static_pointer_cast<GamePlayerC, GameUnitC>(ObjectMgr::GetActivePlayer());
 		ASSERT(player);
 
-		// TODO: Make class string data driven
-		static const String s_classNames[] = { "Mage", "Warrior", "Cleric", "Shadowmancer" };
-
 		// Iterate over quest text until we find a '$' character. Take the special character after it and replace it with a dynamic value
 		for (auto it = questText.begin(); it != questText.end();)
 		{
@@ -471,18 +471,18 @@ namespace mmo
 				break;
 			case 'c':
 			case 'C':
+				if (const proto_client::ClassEntry* classEntry = player->GetClass())
 				{
-					const uint32 classId = player->Get<uint32>(object_fields::Class);
-					ASSERT(classId < std::size(s_classNames));
-					it = questText.insert(it, s_classNames[classId].begin(), s_classNames[classId].end());
+					const String& className = LocalizeClassDisplayName(classEntry->name());
+					it = questText.insert(it, className.begin(), className.end());
 				}
 				break;
 			case 'r':
 			case 'R':
+				if (const proto_client::RaceEntry* race = player->GetRace())
 				{
-					// TODO: Use real race data driven instead of hard coded
-					static const String s_raceName = "Human";
-					it = questText.insert(it, s_raceName.begin(), s_raceName.end());
+					const String& raceName = LocalizeRaceDisplayName(race->name());
+					it = questText.insert(it, raceName.begin(), raceName.end());
 				}
 				break;
 			default:
