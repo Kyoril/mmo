@@ -114,7 +114,7 @@ namespace mmo
 				Deliver();
 			}
 
-			/// A character logs in and arrives.
+			/// A character gets a place and arrives. The node reports a new dungeon instance before that.
 			/// @returns The instance it is in.
 			InstanceId Enter(const PlaceCharacter& request, const WorkerId worker = First)
 			{
@@ -122,6 +122,7 @@ namespace mmo
 				OpenShards();
 				REQUIRE(answers.contains(request.session));
 				REQUIRE(answers[request.session].result == PlacementResult::Placed);
+				service->GetShards().OnShardOpened(answers[request.session].instance);
 				Tell(CharacterArrived{ request.character, request.session }, worker);
 				return answers[request.session].instance;
 			}

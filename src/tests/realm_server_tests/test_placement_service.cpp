@@ -2,6 +2,8 @@
 
 #include "placement_fixture.h"
 
+#include "game_protocol/game_protocol.h"
+
 using namespace mmo;
 
 TEST_CASE_METHOD(PlacementServiceFixture, "A login gets its place once the shard is open", "[placement_service]")
@@ -108,6 +110,39 @@ TEST_CASE_METHOD(FullWorldFixture, "Whoever finds the world full waits for a pla
 	}
 }
 
+TEST_CASE_METHOD(FullWorldFixture, "Who is in the game already and game masters do not wait", "[placement_service]")
+{
+	Enter(Login(1, 11));
+	Enter(Login(2, 12));
+	Ask(Change(3, 13, Alestia));
+	CHECK(answers[13].result == PlacementResult::Placed);
+
+	PlaceCharacter request = Login(4, 14);
+	request.isGameMaster = 1;
+	Ask(request);
+	CHECK(answers[14].result == PlacementResult::Placed);
+}
+
+TEST_CASE_METHOD(FullWorldFixture, "A member hears why it is not with its group", "[placement_service]")
+{
+	const InstanceId first = Enter(Login(1, 11));
+	const InstanceId second = Enter(Login(2, 12));
+	ChangeGroup(1, { 1, 3 });
+	Tell(LeavePlacement{ 2, 12 });
+	Enter(Login(3, 13));
+	CHECK(answers[13].isGroupFull == 1);
+	CHECK(answers[13].isGroupRulePaused == 0);
+
+	for (const InstanceId& shard : { first, second, first })
+	{
+		PlaceCharacter visit = Change(3, 13, Alestia);
+		visit.wanted = shard;
+		Enter(visit);
+	}
+	Ask(Change(3, 13, Alestia));
+	CHECK(answers[13].isGroupRulePaused == 1);
+}
+
 TEST_CASE_METHOD(FullWorldFixture, "Nobody waits for a session that ended before it heard of the queue", "[placement_service]")
 {
 	Enter(Login(1, 11));
@@ -191,4 +226,163 @@ TEST_CASE_METHOD(PlacementServiceFixture, "A place the node refused is free agai
 	// The session is still there and tries again.
 	Enter(Login(1, 11));
 	CHECK(Directory().Find(shard)->players == 1);
+}
+
+namespace
+{
+	/// Character 1 of the first worker leads a group with 2 and 3 of the second one.
+	struct ResetFixture : PlacementServiceFixture
+	{
+		Received<InstancesReset> resets;
+
+		ResetFixture()
+		{
+			Record(resets);
+			ChangeGroup(1, { 1, 2, 3 });
+			Enter(Login(1, 11), First);
+			Enter(Login(2, 12), Second);
+			Enter(Login(3, 13), Second);
+		}
+
+		/// Asks for a reset and gets what everybody hears.
+		std::map<uint64, std::pair<uint8, MapId>> Reset(const uint64 character, const uint64 session, const WorkerId worker = First)
+		{
+			resets.clear();
+			Tell(ResetInstances{ character, session }, worker);
+
+			std::map<uint64, std::pair<uint8, MapId>> heard;
+			for (const auto& [receiver, message] : resets)
+			{
+				for (const uint64 recipient : message.recipients)
+				{
+					CHECK(receiver == (recipient == 1 ? First : Second));
+					CHECK(heard.emplace(recipient, std::make_pair(message.result, message.map)).second);
+				}
+			}
+			return heard;
+		}
+	};
+
+	using Heard = std::map<uint64, std::pair<uint8, MapId>>;
+	namespace result = game::instance_reset_result;
+}
+
+TEST_CASE_METHOD(ResetFixture, "A leader gets the group a new dungeon instance", "[placement_service]")
+{
+	const InstanceId old = Enter(Change(2, 12, Crypt), Second);
+	Enter(Change(2, 12, Alestia), Second);
+
+	CHECK(Reset(1, 11) == Heard{ { 1, { result::Success, Crypt } }, { 2, { result::Success, Crypt } }, { 3, { result::Success, Crypt } } });
+	CHECK(link.closed == std::vector<InstanceId>{ old });
+	CHECK(Reset(1, 11) == Heard{ { 1, { result::NothingToReset, 0 } } });
+
+	const InstanceId next = Enter(Change(3, 13, Crypt), Second);
+	CHECK(next != old);
+	CHECK(Enter(Change(1, 11, Crypt)) == next);
+}
+
+TEST_CASE_METHOD(ResetFixture, "Only the leader resets, from outside, and with nobody inside", "[placement_service]")
+{
+	const InstanceId instance = Enter(Change(2, 12, Crypt), Second);
+	CHECK(Reset(3, 13, Second)[3].first == result::NotGroupLeader);
+
+	// Whoever is on the way counts.
+	Ask(Change(3, 13, Crypt), Second);
+	const Heard blocked{ { 1, { result::PlayersInside, Crypt } }, { 2, { result::BlockedByYou, Crypt } }, { 3, { result::BlockedByYou, Crypt } } };
+	CHECK(Reset(1, 11) == blocked);
+
+	Enter(Change(1, 11, Crypt));
+	CHECK(Reset(1, 11) == Heard{ { 1, { result::PlayersInside, Crypt } } });
+	CHECK(link.closed.empty());
+
+	// Who logged out does not hear anything.
+	Enter(Change(1, 11, Alestia));
+	Enter(Change(2, 12, Alestia), Second);
+	Tell(LeavePlacement{ 3, 13 }, Second);
+	CHECK(Reset(1, 11) == Heard{ { 1, { result::Success, Crypt } }, { 2, { result::Success, Crypt } } });
+	CHECK(link.closed == std::vector<InstanceId>{ instance });
+}
+
+TEST_CASE_METHOD(ResetFixture, "A visitor blocks the reset of a dungeon", "[placement_service]")
+{
+	Enter(Login(4, 14), Second);
+	const InstanceId instance = Enter(Change(2, 12, Crypt), Second);
+	PlaceCharacter visit = Change(4, 14, Crypt);
+	visit.wanted = instance;
+	CHECK(Enter(visit, Second) == instance);
+	CHECK(answers[14].isVisitor == 1);
+	Enter(Change(2, 12, Alestia), Second);
+	CHECK(Reset(1, 11) == Heard{ { 1, { result::PlayersInside, Crypt } }, { 4, { result::BlockedByYou, Crypt } } });
+	CHECK(Reset(4, 14, Second)[4].first == result::PlayersInside);
+}
+
+TEST_CASE_METHOD(PlacementServiceFixture, "A login into a dungeon that is gone lands at its entrance", "[placement_service]")
+{
+	const InstanceId outside = Enter(Login(1, 11));
+	PlaceCharacter request = Change(1, 11, Crypt);
+	request.hasEntrance = 1;
+	request.entrance = { Alestia, 1.0f, 2.0f, 3.0f, 1.5f };
+	const InstanceId instance = Enter(request);
+	Tell(LeavePlacement{ 1, 11 });
+
+	SECTION("")
+	{
+		service->GetShards().OnShardClosed(instance);
+		Ask(Login(1, 21, Crypt));
+		const CharacterPlaced& placed = answers[21];
+		CHECK(placed.result == PlacementResult::Placed);
+		CHECK(placed.instance == outside);
+		CHECK(placed.isMoved == 1);
+		CHECK(placed.place.map == Alestia);
+		CHECK(placed.place.x == 1.0f);
+		CHECK(placed.place.y == 2.0f);
+		CHECK(placed.place.z == 3.0f);
+		CHECK(placed.place.facing == 1.5f);
+	}
+	SECTION("and in the dungeon if it still runs")
+	{
+		Ask(Login(1, 21, Crypt));
+		CHECK(answers[21].instance == instance);
+		CHECK(answers[21].isMoved == 0);
+	}
+	SECTION("unless its group is in another one by now")
+	{
+		ChangeGroup(2, { 1, 2 });
+		Enter(Change(2, 12, Crypt));
+		Ask(Login(1, 21, Crypt));
+		CHECK(answers[21].isMoved == 1);
+	}
+	SECTION("after a connection was lost outside, the way back is still known")
+	{
+		Enter(Login(1, 21));
+		Tell(LeavePlacement{ 1, 21, 1 });
+		Enter(Login(1, 31));
+		CHECK(Enter(Change(1, 31, Crypt)) == instance);
+	}
+}
+
+TEST_CASE_METHOD(PlacementServiceFixture, "A group gets one instance on one node", "[placement_service]")
+{
+	service->GetShards().OnNodeChanged(NodeB, { Alestia, Crypt }, 1000);
+	ChangeGroup(1, { 1, 2, 3, 4 });
+	Ask(Change(1, 11, Crypt));
+	for (const uint64 member : { 2, 3, 4 })
+	{
+		Ask(Change(member, 10 + member, Crypt));
+		CHECK(answers[10 + member].node == answers[11].node);
+		CHECK(answers[10 + member].instance == answers[11].instance);
+	}
+}
+
+TEST_CASE_METHOD(PlacementServiceFixture, "A dungeon ends with its node, also for who is on the way", "[placement_service]")
+{
+	ChangeGroup(1, { 1, 2 });
+	Enter(Login(1, 11));
+	Ask(Change(1, 11, Crypt));
+	const InstanceId lost = answers[11].instance;
+	service->GetShards().OnNodeLost(NodeA);
+	service->GetShards().OnNodeChanged(NodeB, { Alestia, Crypt }, 1000);
+	Ask(Change(2, 12, Crypt));
+	CHECK(answers[12].node == NodeB);
+	CHECK(answers[12].instance != lost);
 }

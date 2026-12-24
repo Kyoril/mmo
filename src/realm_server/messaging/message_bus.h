@@ -115,6 +115,8 @@ namespace mmo
 		LeavePlacement,
 		LeaveQueue,
 		QueueMoved,
+		ResetInstances,
+		InstancesReset,
 
 		// Between workers
 		FindGuildPositions = 900,

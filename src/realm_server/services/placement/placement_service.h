@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "dungeon_places.h"
 #include "group_placement.h"
 #include "placement_messages.h"
 #include "shard_service.h"
@@ -50,8 +51,9 @@ namespace mmo
 		void OnPlace(WorkerId worker, const PlaceCharacter& request, const PlacedAnswer& answer);
 		void PlaceOnMap(const PlaceCharacter& request, const PlacedAnswer& answer);
 		void PlaceInDungeon(const PlaceCharacter& request, const PlacedAnswer& answer);
-		void OnArrived(uint64 character);
 		void OnLeave(uint64 character, bool isConnectionLost);
+		void OnResetInstances(uint64 character);
+		void SendInstancesReset(MapId map, uint8 result, const std::vector<uint64>& characters);
 		void SendQueueMoved(uint64 character, uint32 position);
 
 		/// Registers who takes the orders of type T that name a session. Those of an older one are dropped.
@@ -64,6 +66,11 @@ namespace mmo
 		SocialRelations m_relations;
 		ShardService m_shards;
 		GroupPlacement m_groups;
+		DungeonPlaces m_dungeons;
+
+		/// When to forget the dungeons that are closed.
+		GameTime m_nextCleanup = 0;
+		std::function<GameTime()> m_now;
 
 		/// Everybody who has a place, asked for one or waits in the login queue.
 		std::unordered_map<uint64, Session> m_sessions;

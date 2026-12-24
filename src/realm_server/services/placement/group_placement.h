@@ -6,6 +6,7 @@
 #include "services/groups/group_messages.h"
 #include "shard_service.h"
 
+#include <functional>
 #include <map>
 #include <unordered_map>
 #include <vector>
@@ -48,6 +49,12 @@ namespace mmo
 
 		/// Gets all dungeons the group of a character has open.
 		[[nodiscard]] std::map<MapId, InstanceId> GetBindings(uint64 character) const;
+
+		/// Gets the members of every group that has a dungeon open.
+		[[nodiscard]] std::vector<uint64> GetBound(const InstanceId& instance) const;
+
+		/// Forgets the dungeons that are closed.
+		void RemoveBindings(const std::function<bool(const InstanceId& instance)>& isClosed);
 
 		/// Forgets a dungeon that does not exist any more.
 		void RemoveInstance(const InstanceId& instance);

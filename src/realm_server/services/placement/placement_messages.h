@@ -5,6 +5,7 @@
 #include "base/constants.h"
 #include "game/game.h"
 #include "messaging/message_bus.h"
+#include "messaging/message_lists.h"
 #include "node_id.h"
 
 namespace mmo
@@ -193,5 +194,41 @@ namespace mmo
 
 		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(session) << io::write<uint32>(position); }
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> io::read<uint32>(position); }
+	};
+
+	/// Worker to placement: a player wants new dungeon instances instead of those the character or its group has open.
+	/// Answered with InstancesReset.
+	struct ResetInstances
+	{
+		static constexpr MessageId Id = MessageId::ResetInstances;
+
+		uint64 character = 0;
+		uint64 session = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(session); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(session); }
+	};
+
+	/// Placement to the workers: what became of a reset, for one map.
+	struct InstancesReset
+	{
+		static constexpr MessageId Id = MessageId::InstancesReset;
+
+		/// The dungeon. Means nothing with NotGroupLeader and NothingToReset.
+		uint32 map = 0;
+
+		/// See game::instance_reset_result.
+		uint8 result = 0;
+
+		/// The characters of this worker that are to know.
+		std::vector<uint64> recipients;
+
+		void Write(io::Writer& writer) const
+		{
+			writer << io::write<uint32>(map) << io::write<uint8>(result);
+			WriteList(writer, recipients);
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader) { return (reader >> io::read<uint32>(map) >> io::read<uint8>(result)) && ReadList(reader, recipients); }
 	};
 }

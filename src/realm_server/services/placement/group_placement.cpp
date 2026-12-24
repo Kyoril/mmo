@@ -2,6 +2,8 @@
 
 #include "group_placement.h"
 
+#include <algorithm>
+
 namespace mmo
 {
 	GroupPlacement::GroupPlacement(MessageBus& bus, ShardService& shards)
@@ -54,12 +56,30 @@ namespace mmo
 		return group ? group->bindings : std::map<MapId, InstanceId>();
 	}
 
-	void GroupPlacement::RemoveInstance(const InstanceId& instance)
+	std::vector<uint64> GroupPlacement::GetBound(const InstanceId& instance) const
+	{
+		std::vector<uint64> bound;
+		for (const auto& [id, group] : m_groups)
+		{
+			if (std::any_of(group.bindings.begin(), group.bindings.end(), [&instance](const auto& binding) { return binding.second == instance; }))
+			{
+				bound.insert(bound.end(), group.members.begin(), group.members.end());
+			}
+		}
+		return bound;
+	}
+
+	void GroupPlacement::RemoveBindings(const std::function<bool(const InstanceId& instance)>& isClosed)
 	{
 		for (auto& [id, group] : m_groups)
 		{
-			std::erase_if(group.bindings, [&instance](const auto& binding) { return binding.second == instance; });
+			std::erase_if(group.bindings, [&isClosed](const auto& binding) { return isClosed(binding.second); });
 		}
+	}
+
+	void GroupPlacement::RemoveInstance(const InstanceId& instance)
+	{
+		RemoveBindings([&instance](const InstanceId& bound) { return bound == instance; });
 	}
 
 	void GroupPlacement::OnGroupChanged(const GroupChanged& event)

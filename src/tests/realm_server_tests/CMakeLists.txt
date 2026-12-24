@@ -48,6 +48,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_closing.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/login_queue.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/dungeon_entrances.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/dungeon_places.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/cluster_report.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_name.cpp

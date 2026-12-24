@@ -2,7 +2,12 @@
 
 #include "placement_service.h"
 
+#include "instance_reset.h"
+
+#include "game_protocol/game_protocol.h"
 #include "log/default_log_levels.h"
+
+#include <map>
 
 namespace mmo
 {
@@ -20,14 +25,28 @@ namespace mmo
 			placed.isGroupRulePaused = placement.groupRulePaused;
 			return placed;
 		}
+
+		MapPlace toMapPlace(const DungeonEntrance& entrance)
+		{
+			return { entrance.mapId, entrance.position.x, entrance.position.y, entrance.position.z, entrance.facing };
+		}
+
+		DungeonEntrance toEntrance(const MapPlace& place)
+		{
+			return { place.map, Vector3(place.x, place.y, place.z), place.facing, InstanceId() };
+		}
+
+		constexpr GameTime CleanupInterval = constants::OneMinute;
 	}
 
 	PlacementService::PlacementService(MessageBus& bus, const ShardLimits& limits, IShardNodeLink& nodes, IsDungeon isDungeon, std::function<GameTime()> now)
 		: m_bus(bus)
 		, m_isDungeon(std::move(isDungeon))
 		, m_relations(bus)
-		, m_shards(limits, nodes, [this](const uint64 character, const uint64 other) { return m_relations.Get(character, other); }, std::move(now))
+		, m_shards(limits, nodes, [this](const uint64 character, const uint64 other) { return m_relations.Get(character, other); }, now)
 		, m_groups(bus, m_shards)
+		, m_dungeons(m_shards.GetDirectory(), m_groups)
+		, m_now(std::move(now))
 		, m_queuePositionChanged(m_shards.queuePositionChanged.connect([this](const uint64 character, const uint32 position) { SendQueueMoved(character, position); }))
 		, m_queuePlaceReady(m_shards.queuePlaceReady.connect([this](const uint64 character) { SendQueueMoved(character, 0); }))
 	{
@@ -35,7 +54,12 @@ namespace mmo
 		{
 			OnPlace(sender.GetWorker(), request, answer);
 		});
-		HandleSession<CharacterArrived>([this](const CharacterArrived& message) { OnArrived(message.character); });
+		HandleSession<CharacterArrived>([this](const CharacterArrived& message)
+		{
+			m_shards.OnEntered(message.character);
+			m_dungeons.OnArrived(message.character);
+			m_groups.OnArrived(message.character);
+		});
 		HandleSession<PlacementFailed>([this](const PlacementFailed& message) { m_shards.OnJoinFailed(message.character); });
 		HandleSession<LeavePlacement>([this](const LeavePlacement& message) { OnLeave(message.character, message.isConnectionLost != 0); });
 		HandleSession<LeaveQueue>([this](const LeaveQueue& message)
@@ -44,11 +68,17 @@ namespace mmo
 			m_sessions.erase(message.character);
 			m_shards.CancelQueue(message.character);
 		});
+		HandleSession<ResetInstances>([this](const ResetInstances& message) { OnResetInstances(message.character); });
 	}
 
 	void PlacementService::Update()
 	{
 		m_shards.Update();
+		if (m_now() >= m_nextCleanup)
+		{
+			m_nextCleanup = m_now() + CleanupInterval;
+			m_dungeons.RemoveClosed();
+		}
 	}
 
 	template<class T, class Handler>
@@ -66,10 +96,10 @@ namespace mmo
 
 	void PlacementService::OnPlace(const WorkerId worker, const PlaceCharacter& request, const PlacedAnswer& answer)
 	{
-		Session& session = m_sessions[request.character];
-		if (session.id != request.session || session.worker != worker)
+		m_sessions.insert_or_assign(request.character, Session{ worker, request.session });
+		if (request.hasEntrance != 0)
 		{
-			session = { worker, request.session };
+			m_dungeons.SetEntrance(request.character, toEntrance(request.entrance));
 		}
 
 		if (m_isDungeon(request.map))
@@ -131,15 +161,33 @@ namespace mmo
 
 	void PlacementService::PlaceInDungeon(const PlaceCharacter& request, const PlacedAnswer& answer)
 	{
-		const InstanceId instance = GenerateInstanceId();
-		const std::optional<NodeId> node = m_shards.PlaceInDungeon(request.character, request.map, instance, std::nullopt);
-		answer(node ? makePlaced({ *node, instance }) : CharacterPlaced{});
-	}
+		const DungeonPlaces::Choice choice = m_dungeons.Choose(request);
+		if (choice.outside)
+		{
+			ILOG("Character " << request.character << " logs in outside of the dungeon map " << request.map << ", its instance is gone");
+			PlaceCharacter outside = request;
+			outside.map = choice.outside->mapId;
+			PlaceOnMap(outside, [answer, place = toMapPlace(*choice.outside)](CharacterPlaced placed)
+			{
+				placed.isMoved = 1;
+				placed.place = place;
+				answer(std::move(placed));
+			});
+			return;
+		}
 
-	void PlacementService::OnArrived(const uint64 character)
-	{
-		m_shards.OnEntered(character);
-		m_groups.OnArrived(character);
+		const std::optional<ShardDirectory::Location> running = m_shards.GetDirectory().LocateDungeon(choice.instance);
+		const std::optional<NodeId> node = m_shards.PlaceInDungeon(request.character, request.map, choice.instance, running ? std::optional(running->node) : std::nullopt);
+		if (!node)
+		{
+			answer({});
+			return;
+		}
+
+		m_dungeons.OnPlaced(request.character, request.map, choice.instance, choice.isVisitor);
+		CharacterPlaced placed = makePlaced({ *node, choice.instance });
+		placed.isVisitor = choice.isVisitor;
+		answer(std::move(placed));
 	}
 
 	void PlacementService::OnLeave(const uint64 character, const bool isConnectionLost)
@@ -149,6 +197,61 @@ namespace mmo
 		// The session may have ended before it heard that the character is in the queue.
 		m_shards.CancelQueue(character);
 		m_shards.OnLeft(character, isConnectionLost);
+	}
+
+	void PlacementService::OnResetInstances(const uint64 character)
+	{
+		const ShardDirectory& directory = m_shards.GetDirectory();
+		const GroupPlacement::KnownGroup* const group = m_groups.FindGroupOf(character);
+		const std::optional<ShardDirectory::Location> inside = directory.LocateDungeon(directory.GetDungeonOf(character));
+
+		const InstanceResetPlan plan = PlanInstanceReset(m_dungeons.GetBindings(character), inside.has_value(), !group || group->leader == character,
+			[&directory](const InstanceId& instance) { return directory.GetPlayersInDungeon(instance); });
+		switch (plan.rejection)
+		{
+		case instance_reset_rejection::NotGroupLeader:
+			SendInstancesReset(0, game::instance_reset_result::NotGroupLeader, { character });
+			return;
+		case instance_reset_rejection::InsideInstance:
+			SendInstancesReset(inside->mapId, game::instance_reset_result::PlayersInside, { character });
+			return;
+		case instance_reset_rejection::NothingBound:
+			SendInstancesReset(0, game::instance_reset_result::NothingToReset, { character });
+			return;
+		default:
+			break;
+		}
+
+		for (const InstanceResetEntry& entry : plan.blocked)
+		{
+			// The leader is told why nothing happened, everyone still inside is told to leave.
+			SendInstancesReset(entry.mapId, game::instance_reset_result::PlayersInside, { character });
+			SendInstancesReset(entry.mapId, game::instance_reset_result::BlockedByYou, entry.occupants);
+		}
+
+		for (const InstanceResetEntry& entry : plan.reset)
+		{
+			SendInstancesReset(entry.mapId, game::instance_reset_result::Success, m_dungeons.GetBound(entry.instanceId));
+			m_shards.CloseDungeon(entry.instanceId);
+			ILOG("Character " << character << " reset instance " << entry.instanceId << " of map " << entry.mapId);
+		}
+	}
+
+	void PlacementService::SendInstancesReset(const MapId map, const uint8 result, const std::vector<uint64>& characters)
+	{
+		std::map<WorkerId, std::vector<uint64>> recipients;
+		for (const uint64 character : characters)
+		{
+			if (const auto session = m_sessions.find(character); session != m_sessions.end())
+			{
+				recipients[session->second.worker].push_back(character);
+			}
+		}
+
+		for (auto& [worker, listed] : recipients)
+		{
+			m_bus.Send(Self, Endpoint::Worker(worker), InstancesReset{ map, result, std::move(listed) });
+		}
 	}
 
 	void PlacementService::SendQueueMoved(const uint64 character, const uint32 position)

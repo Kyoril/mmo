@@ -151,7 +151,7 @@ namespace mmo
 		RequestMove(characterGuid, it->second);
 	}
 
-	std::optional<NodeId> ShardService::PlaceInDungeon(const uint64 characterGuid, const MapId mapId, const InstanceId instance, const std::optional<NodeId> existingNode, const bool isRunning)
+	std::optional<NodeId> ShardService::PlaceInDungeon(const uint64 characterGuid, const MapId mapId, const InstanceId instance, const std::optional<NodeId> existingNode)
 	{
 		const std::optional<NodeId> node = existingNode ? existingNode : ChooseNode(m_directory.BuildNodes(mapId, characterGuid), 0);
 		if (!node)
@@ -161,9 +161,18 @@ namespace mmo
 
 		BeginPlacement(characterGuid);
 		m_heldFor.erase(characterGuid);
-		m_directory.EnterDungeon(characterGuid, *node, mapId, instance, m_now(), isRunning);
+		m_directory.EnterDungeon(characterGuid, *node, mapId, instance, m_now());
 		ServeQueue();
 		return node;
+	}
+
+	void ShardService::CloseDungeon(const InstanceId& instance)
+	{
+		if (const std::optional<ShardDirectory::Location> dungeon = m_directory.LocateDungeon(instance))
+		{
+			m_link.CloseShard(dungeon->node, instance);
+			m_directory.RemoveDungeon(instance);
+		}
 	}
 
 	void ShardService::OnLeft(const uint64 characterGuid, const bool connectionLost)
