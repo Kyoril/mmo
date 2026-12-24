@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import fx_shapes  # noqa: E402
 from make_sprites import IMPORTER, _axes, _fbm, _smooth  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -330,6 +331,7 @@ SPRITES = {
     "T_FX_Halo": halo,
     "T_FX_Spike": spike,
     "T_FX_Sigil": sigil,
+    **fx_shapes.SPRITES,
 }
 
 

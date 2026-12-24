@@ -767,8 +767,10 @@ int main(int argc, char* arg[])
 			if (std::string(args[i]) == "--capture-particles")
 			{
 				// `--capture-particles <job.json>` renders particle effects to pictures
-				// (see particle_capture_job.h; log in capture_particles.log, exit code 1 on failure).
-				static std::ofstream captureLog("capture_particles.log", std::ios::out | std::ios::trunc);
+				// (see particle_capture_job.h; exit code 1 on failure). The log lies next to the job as
+				// <job>.log, so that several captures can run at the same time.
+				static std::ofstream captureLog(i + 1 < argCount ? std::string(args[i + 1]) + ".log" : "capture_particles.log",
+					std::ios::out | std::ios::trunc);
 				static std::mutex captureLogMutex;
 				mmo::g_DefaultLog.signal().connect([](const mmo::LogEntry& entry)
 				{

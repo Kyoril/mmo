@@ -233,6 +233,9 @@ namespace mmo
 
 		SetupDoorDissolveMaterials();
 
+		// The sparkle was fitted to the mesh the object had before.
+		UpdateSparkEmitter(m_sparkles != nullptr);
+
 		// (Re)apply the door pose and collision to the new mesh without animating.
 		ApplyOpenState(false);
 	}
@@ -520,64 +523,21 @@ namespace mmo
 		m_displayEffect->Play();
 	}
 
-	void GameWorldObjectC::UpdateSparkEmitter(bool active)
+	void GameWorldObjectC::UpdateSparkEmitter(const bool active)
 	{
-		if (active)
+		if (!active || !m_entity || !m_entityOffsetNode)
 		{
-			// Already active – nothing to do.
-			if (m_sparkEmitter)
-			{
-				return;
-			}
-
-			if (!m_entityOffsetNode)
-			{
-				return;
-			}
-
-			const String emitterName = MakeSceneName("Spark_WO_");
-			m_sparkEmitter = m_scene.CreateParticleEmitter(emitterName);
-			if (!m_sparkEmitter)
-			{
-				return;
-			}
-
-			// Load parameters from asset file (silent failure: use emitter defaults).
-			const auto file = AssetRegistry::OpenFile("Particles/Sparkles.hpar");
-			if (file)
-			{
-				io::StreamSource source(*file);
-				io::Reader reader(source);
-
-				ParticleEmitterSerializer serializer;
-				ParticleEmitterParameters params;
-				if (serializer.Deserialize(params, reader))
-				{
-					m_sparkEmitter->SetParameters(params);
-				}
-			}
-
-			m_sparkEmitterNode = m_entityOffsetNode->CreateChildSceneNode(emitterName + "_Node");
-			m_sparkEmitterNode->AttachObject(*m_sparkEmitter);
-			m_sparkEmitter->Play();
+			m_sparkles.reset();
+			return;
 		}
-		else
+
+		const InteractionSparkleArea area = GetObjectSparkleArea(m_entity->GetBoundingBox());
+		if (m_sparkles)
 		{
-			// Idempotent: nothing to destroy.
-			if (!m_sparkEmitter)
-			{
-				return;
-			}
-
-			m_sparkEmitter->Stop();
-			m_scene.DestroyParticleEmitter(*m_sparkEmitter);
-			m_sparkEmitter = nullptr;
-
-			if (m_sparkEmitterNode)
-			{
-				m_scene.DestroySceneNode(*m_sparkEmitterNode);
-				m_sparkEmitterNode = nullptr;
-			}
+			m_sparkles->Fit(area);
+			return;
 		}
+
+		m_sparkles = std::make_unique<InteractionSparkles>(m_scene, *m_entityOffsetNode, MakeSceneName("Spark_WO_"), area);
 	}
 }

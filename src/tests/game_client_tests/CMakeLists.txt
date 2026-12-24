@@ -26,6 +26,7 @@ target_sources(game_client_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/animation/airborne_slot.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/glider_fold_state.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/updraft_placement.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/interaction_sparkle_area.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/glider_sound_cues.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/glider_usability.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/game_client/shard_crossfade.cpp

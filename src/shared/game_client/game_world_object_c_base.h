@@ -2,6 +2,7 @@
 
 #include "game_object_c.h"
 #include "game_world_object_c_type_base.h"
+#include "interaction_sparkles.h"
 #include "game/world_object_flags.h"
 
 namespace mmo
@@ -123,8 +124,8 @@ namespace mmo
 		std::unique_ptr<GameWorldObjectC_Type_Base> m_typeData;
 
 	private:
-		ParticleSystem* m_sparkEmitter = nullptr;
-		SceneNode* m_sparkEmitterNode = nullptr;
+		/// @brief The sparkle of an object that can be used, or null.
+		std::unique_ptr<InteractionSparkles> m_sparkles;
 
 		/// @brief The point light of the current display, if it has one.
 		Light* m_displayLight = nullptr;
