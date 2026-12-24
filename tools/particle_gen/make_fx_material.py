@@ -99,6 +99,8 @@ INSTANCES = {
     # The arc of a weapon swung around the body.
     "FX_Sweep": ("T_FX_Sweep", {"Intensity": 2.4, "Occlusion": 0.3, "CoreHeat": 0.5, "Erosion": 0.3,
                                 "SoftDistance": 0.05}),
+    # The wake of a blade or a casting hand, for ribbon trails: their texture runs along U.
+    "FX_Blade": ("T_FX_Blade", {"Intensity": 2.4, "Occlusion": 0.25, "CoreHeat": 0.5, "SoftDistance": 0.05}),
     # Circles on the ground: the cleric's, the acolyte's, the hunter's mark and handwriting.
     "FX_HolyCircle": ("T_FX_HolyCircle", {"Intensity": 1.8, "Occlusion": 0.2, "CoreHeat": 0.2, "Erosion": 0.25,
                                           "SoftDistance": 0.0}),

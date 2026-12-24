@@ -124,6 +124,23 @@ def sweep(size=1024, radius=0.80, seed=103):
     return _white(alpha * (1.0 - _smooth(0.94, 0.99, r)))
 
 
+def blade(width=512, height=128, seed=157):
+    """The wake of a blade or a hand, for ribbon trails (not for particles): hairlines that run along the ribbon, the
+    brightest in the middle, thinning out towards both ends and edges."""
+    rng = np.random.default_rng(seed)
+    xx, yy = _axes(width, height)
+
+    def line(at, breadth, start, end):
+        return np.exp(-((yy - at) / breadth) ** 2) * _smooth(start, start + 0.5, xx) * (1.0 - _smooth(end - 0.6, end, xx))
+
+    alpha = line(0.0, 0.035, -1.0, 1.0) + 0.10 * line(0.0, 0.38, -0.9, 1.0)
+    for _ in range(16):
+        at = rng.normal(0.0, 0.36)
+        start, end = rng.uniform(-1.0, -0.3), rng.uniform(0.4, 1.0)
+        alpha += rng.uniform(0.15, 0.6) * max(0.0, 1.0 - abs(at)) * line(at, rng.uniform(0.018, 0.030), start, end)
+    return _white(alpha * (1.0 - _smooth(0.86, 0.98, np.abs(yy))))
+
+
 def holy_circle(size=1024, seed=107):
     """The circle of the holy: a rose window of thin arcs that cross each other, with a fringe of fine rays."""
     rng = np.random.default_rng(seed)
@@ -375,6 +392,7 @@ def leaf(size=128, seed=151):
 SPRITES = {
     "T_FX_Slash": slash,
     "T_FX_Sweep": sweep,
+    "T_FX_Blade": blade,
     "T_FX_HolyCircle": holy_circle,
     "T_FX_VoidCircle": void_circle,
     "T_FX_Mark": mark,

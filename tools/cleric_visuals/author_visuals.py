@@ -124,6 +124,7 @@ def cast_phase(hand_particle, loop_sound, colour, ribbon=True, extra=()):
                 tint=tint(colour, 0.22))]
     if ribbon:
         kits.append(kit(attach_bone="hand_r", ribbon_trail={
+            "material_name": "Particles/FX/FX_Blade.hmi",
             "initial_width": 0.10, "final_width": 0.0,
             "initial_r": colour[0], "initial_g": colour[1], "initial_b": colour[2],
             "initial_a": 0.55,

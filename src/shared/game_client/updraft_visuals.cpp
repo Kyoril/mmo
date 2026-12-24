@@ -19,23 +19,6 @@ namespace mmo
 	{
 		/// Footprint area (square metres) the authored spawn rates are tuned for.
 		constexpr float ReferenceFootprint = 36.0f;
-
-		/// Share of the authored particle count and opacity a column shows: the authored column is
-		/// tuned for the test field and stands out far too much among buildings.
-		constexpr float DensityScale = 0.2f;
-		constexpr float OpacityScale = 0.4f;
-
-		ColorCurve ScaleOpacity(const ColorCurve& curve)
-		{
-			std::vector<ColorKey> keys = curve.GetKeys();
-			for (ColorKey& key : keys)
-			{
-				key.color.w *= OpacityScale;
-				key.inTangent.w *= OpacityScale;
-				key.outTangent.w *= OpacityScale;
-			}
-			return ColorCurve(std::move(keys));
-		}
 	}
 
 	UpdraftVisuals::UpdraftVisuals(Scene& scene)
@@ -79,9 +62,8 @@ namespace mmo
 				{
 					emitter.shapeExtents = Vector3(placement.halfWidth * 2.0f, emitter.shapeExtents.y, placement.halfDepth * 2.0f);
 				}
-				emitter.spawnRate *= density * DensityScale;
-				emitter.maxParticles = std::max(1u, static_cast<uint32>(static_cast<float>(emitter.maxParticles) * density * DensityScale));
-				emitter.colorOverLifetime = ScaleOpacity(emitter.colorOverLifetime);
+				emitter.spawnRate *= density;
+				emitter.maxParticles = std::max(1u, static_cast<uint32>(static_cast<float>(emitter.maxParticles) * density));
 			}
 
 			const std::string name = "Updraft_" + std::to_string(s_counter++);

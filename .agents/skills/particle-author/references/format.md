@@ -169,15 +169,18 @@ without any shader recompilation.
 
 | Path | Type | Sprite | Notes |
 |---|---|---|---|
-| `Particles/Particle_Beam.hmi` | Translucent, depth-write off | `T_Particle_Beam.htex` | vertical soft streak — use for `RENDER_STRETCHED` |
-| `Particles/Particle_Glow.hmi` | Translucent, depth-write off | `T_Particle_Glow.htex` | soft radial blob — the workhorse |
-| `Particles/Particle_Ring.hmi` | Translucent, depth-write off | `T_Particle_Ring.htex` | soft annulus — expanding shockwaves |
-| `Particles/Particle_Star.hmi` | Translucent, depth-write off | `star.htex` | four-point star |
-| `Particles/Particle_Alpha_Tex.hmat` | Translucent, **depth-write on** | `star.htex` | the parent of all four instances |
 | `Particles/FX/FX_Thread.hmi`, `FX_Veil.hmi` | glow | `T_FX_*.htex` | ribbons for `RENDER_TRAIL`: hair-thin line, wide faint band |
 | `Particles/FX/FX_Splinter.hmi`, `FX_Spark.hmi`, `FX_Spike.hmi` | glow | `T_FX_*.htex` | splinters (`RENDER_TUMBLING`), sparks, ice spikes on the ground |
-| `Particles/FX/FX_Flame.hmi`, `FX_Smoke.hmi`, `FX_Mist.hmi` | glow | `T_FX_*.htex` (sheets) | flames that burn away from the edge, smoke, fibrous mist |
-| `Particles/FX/FX_Halo.hmi`, `FX_Ring.hmi`, `FX_Sigil.hmi` | glow | `T_FX_*.htex` | wide soft light, thin front on the ground, hairline rune circle |
+| `Particles/FX/FX_Flame.hmi`, `FX_Mist.hmi`, `FX_Smoke.hmi` | glow | `T_FX_*.htex` (sheets) | flames that burn away from the edge, fibrous mist, dark smoke |
+| `Particles/FX/FX_Halo.hmi`, `FX_Glare.hmi`, `FX_Shaft.hmi` | glow | `T_FX_*.htex` | wide soft light, uneven rays of a hit, light from above |
+| `Particles/FX/FX_Slash.hmi`, `FX_Sweep.hmi` | glow | `T_FX_*.htex` | blade cut, arc of a weapon |
+| `Particles/FX/FX_Ring.hmi`, `FX_Sigil.hmi`, `FX_HolyCircle.hmi`, `FX_VoidCircle.hmi`, `FX_Mark.hmi`, `FX_Script.hmi` | glow | `T_FX_*.htex` | thin front and circles of hairlines on the ground |
+| `Particles/FX/FX_Feather.hmi`, `FX_Skull.hmi`, `FX_Bubble.hmi`, `FX_Drop.hmi` | glow | `T_FX_*.htex` | motifs |
+| `Particles/FX/FX_Blood*.hmi`, `FX_Dust.hmi`, `FX_Chip.hmi`, `FX_Leaf.hmi`, `FX_Ink.hmi` | lit by the scene | `T_FX_*.htex` | matter |
+| `Particles/FX/FX_Blade.hmi` | glow | `T_FX_Blade.htex` | ribbon trails of spell kits, **not** for particles: the texture runs along U |
+| `Particles/Particle_Campfire.hmi`, `Particle_FireLick.hmi`, `Particle_SmokeStream.hmi` | Translucent, depth-write off | sheets | the simulated fire of campfires and braziers, and its smoke |
+| `Particles/Particle_*.hmi` (others) | Translucent, depth-write off | `T_Particle_*.htex` | coarse sprites without light of their own; do not use them for effects |
+| `Particles/Particle_Alpha_Tex.hmat` | Translucent, **depth-write on** | `star.htex` | their parent |
 | `Particles/IceSmoke.hmat` | Translucent | `simpleSmoke3.htex` | smoke puff |
 | `Particles/Additive.hmat` | **Unlit — BROKEN** | none | see below |
 | `Particles/Alpha.hmat` | Unlit — same defect | none | |
@@ -186,8 +189,7 @@ without any shader recompilation.
 `Translucent = false`, so `MaterialCompiler` types it `Unlit`, so `Material::Apply` selects
 `BlendMode::Opaque` — and it has depth-write on and no texture. Particles using it render as
 hard, opaque, mutually-occluding rectangles. `material_compiler.cpp` even carries a comment
-warning about exactly this mapping. `ResetTalents.hpar`, `FrostImpact.hpar` and
-`FireBlast_Impact.hpar` all still reference it and all still look like blocks.
+warning about exactly this mapping.
 
 Fixing it means setting `Translucent = true` and `Depth Write = false` on its Material node
 and giving it a texture — an HMAT graph edit that must be re-saved in `mmo_edit` to
@@ -200,8 +202,9 @@ Making new material instances (no editor needed):
 python .claude/skills/mmo-material-editor/scripts/material_tool.py apply-json x.json     --output data/client/Particles/Particle_Foo.hmi --overwrite
 ```
 
-Making new sprites: `python tools/particle_gen/make_sprites.py` builds the soft glow, beam
-and ring sprites procedurally and imports them as DXT5 `.htex` via `texconv`.
+Making new sprites: draw the shape in `tools/particle_gen/fx_shapes.py`, import it with
+`python tools/particle_gen/make_fx_sprites.py T_FX_Name` and give it an instance in `make_fx_material.py`
+(`--instances`). All shape is in the alpha channel.
 
 Legacy textures in `data/client/Particles/`: `star.htex` (DXT5, usable),
 `fireshockwave.htex` (DXT5, fiery ring), `simpleSmoke3.htex` (DXT5, smoke),

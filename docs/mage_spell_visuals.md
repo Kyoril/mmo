@@ -35,14 +35,8 @@ with eyes closed:
 | Fire | licking flames that burn away from the edge, embers that fly in arcs, little smoke | ignition whoosh, crackle, deep explosive body |
 | Arcane | threads of light that wrap balls and bodies, a hairline rune circle on the ground, dust of light | resonant tonal chimes, choral-synth pad, glitter |
 
-Rules that keep the effects fine:
-
-- Threads are 0.015 to 0.04 units wide, splinters and sparks 0.01 to 0.06. A weak effect gets more particles
-  or more light, never larger ones. Only mist is large, in several faint wisps on top of each other.
-- Everything moves: ribbons (`RENDER_TRAIL`) circle and rise, splinters tumble, flames burn off.
-- No star shape and no round blob as the visible motif.
-- Ribbons behind a projectile live 0.3 s. Longer ones draw a ring where the projectile stopped.
-- Judge every effect at night and by day, with `mmo_edit --capture-particles` and in the client.
+The rules that all effects share are in [particle_style.md](particle_style.md). Ribbons behind a projectile live
+0.3 s. Longer ones draw a ring where the projectile stopped.
 
 Recipes: `tools/particle_gen/recipes/mage_{common,frost,fire,arcane}.py` on top of `fx_common.py`, output in
 `data/client/Particles/Mage/`; material and sprites in `data/client/Particles/FX/`. Sounds:

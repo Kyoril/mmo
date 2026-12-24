@@ -40,9 +40,8 @@ mode and warns about this, and
 `material_tool.py inspect <mat>` shows the type directly.
 
 **There is no additive blending in this engine.** Only `BlendMode::Opaque` and `BlendMode::Alpha`
-exist. With the `Particles/Particle_*.hmi` materials effects cannot glow by accumulation; keep
-volumetric layers at alpha 0.2-0.4 and let density do the work. For a glow, use the `Particles/FX/`
-materials, which emit light that blooms.
+exist, so nothing glows by accumulation. The `Particles/FX/` materials emit light that blooms; keep
+large layers (mist, halos, dust) at alpha 0.05-0.35, or they become a wall.
 
 **Soft particles vanish in front of nothing.** The `Particles/FX/` materials fade out close to what is
 behind them. Where nothing was drawn the depth reads as zero, and they disappear. In the game the sky is

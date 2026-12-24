@@ -1,26 +1,21 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Recipes for the looping ambient effects of the valley's old-magic places and beings.
+Recipes for the ambient effects of the valley's old-magic places and beings.
 
 Run from the repo root::
 
     python tools/particle_gen/recipes/old_magic_places.py
 
-Writes two effects to ``data/client/Particles/OldMagic/``:
+Writes two looping effects to ``data/client/Particles/OldMagic/``:
 
-* ``FairyRing_Motes.hpar`` -- slow pale-green lights hovering low over the mushroom ring under
-  the oak in the River Meadows. Small and sparse: by day they are hardly there, at night they
-  are what marks the ring.
-* ``Wisp.hpar`` -- a will-o'-wisp: a small bright core, a soft halo and a few motes left
-  behind. ``SIM_LOCAL`` core and halo so the light stays one body while the creature moves,
-  ``SIM_WORLD`` motes so they trail.
+* ``FairyRing_Motes.hpar`` -- fireflies over the mushroom ring under the oak in the River Meadows. Small lights that go on
+  and off while they wander, a few threads that wind out of the ground, a breath of mist between the mushrooms. By day
+  they are hardly there, at night they mark the ring.
+* ``Wisp.hpar`` -- a will-o'-wisp: a small cold flame in a ball of circling threads. It leaves sparks and threads behind
+  where it drifts.
 
-The first is placed as a particle-system mesh reference of a small world model
-(``data/world/props/old_magic_fairy_ring.json``, scale 1, so the numbers are world units). The wisp is
-not wired up yet: it is meant for the idle kit of a wisp creature's aura visualization.
-
-All emitters loop. The engine has no additive blending or bloom: peak alphas stay low and the
-lights of the world models carry the brightness.
+The first is placed at scale 1 by a small world model (``data/world/props/old_magic_fairy_ring.json``), so its numbers are
+world units. The wisp is not placed anywhere: it is meant for the idle kit of a creature's aura visualization.
 """
 
 import os
@@ -28,199 +23,58 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+import fx_common as fx  # noqa: E402
 import hpar  # noqa: E402
-from hpar import Emitter, ParticleSystem, color_curve, float_curve  # noqa: E402
+from hpar import ParticleSystem, color_curve  # noqa: E402
 
-GLOW = "Particles/Particle_Glow.hmi"
-WISP = "Particles/Particle_Wisp.hmi"
-
-# Particle colour renders redder in game than on paper (see haven_plaza_brazier.py), so the
-# greens and blues below keep their red channel low.
-FAIRY = (0.92, 0.96, 0.74)
-FAIRY_PALE = (0.975, 1.00, 0.82)
-WISP_CORE = (0.88, 1.00, 0.96)
-WISP_BODY = (0.52, 0.94, 0.88)
+FAIRY = (0.62, 1.00, 0.38)
+FAIRY_WARM = (0.95, 0.98, 0.48)
+MIST = (0.52, 0.78, 0.62)
+WISP_CORE = (0.72, 1.00, 0.95)
+WISP_BODY = (0.18, 0.82, 0.70)
+WISP_DEEP = (0.08, 0.36, 0.62)
 
 
-def rgba(rgb, a):
-    return (rgb[0], rgb[1], rgb[2], a)
-
-
-def budget(rate, max_lifetime, margin=1.3):
-    """max_particles that can never truncate a continuous emitter."""
-    return int(rate * max_lifetime * margin) + 4
-
-
-def flicker(rgb, peak):
-    """Fades in, breathes twice, fades out."""
-    return color_curve(
-        (0.00, rgba(rgb, 0.0)),
-        (0.15, rgba(rgb, peak)),
-        (0.35, rgba(rgb, peak * 0.45)),
-        (0.55, rgba(rgb, peak)),
-        (0.78, rgba(rgb, peak * 0.5)),
-        (1.00, rgba(rgb, 0.0)),
-    )
+def firefly(colour, alpha):
+    """Goes on, glows, goes off, twice in a life."""
+    on, off = colour + (alpha,), colour + (0.0,)
+    return color_curve((0.0, off), (0.10, on), (0.24, on), (0.40, off), (0.55, off), (0.66, on), (0.80, on), (1.0, off))
 
 
 def fairy_ring():
-    emitters = []
-
-    # Lights: a handful of slow points drifting inside the ring, knee to chest high.
-    rate, life = 3.2, 7.0
-    emitters.append(Emitter(
-        name="Ring Lights",
-        simulation_space=hpar.SIM_WORLD,
-        loop=True, duration=4.0, warmup_time=7.0,
-        spawn_rate=rate, max_particles=budget(rate, life),
-        shape=hpar.SHAPE_BOX, shape_extents=(3.6, 1.0, 3.6),
-        min_lifetime=4.5, max_lifetime=life,
-        min_velocity=(-0.06, -0.02, -0.06), max_velocity=(0.06, 0.08, 0.06),
-        min_start_size=0.08, max_start_size=0.15,
-        gravity=(0.0, 0.0, 0.0), drag=0.2,
-        orbital_speed=0.12,
-        noise_amplitude=0.22, noise_frequency=0.5,
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-        color_over_lifetime=flicker(FAIRY_PALE, 0.9),
-    ))
-
-    # Halos: each light's soft surround, larger and much fainter.
-    rate, life = 2.2, 6.0
-    emitters.append(Emitter(
-        name="Halos",
-        simulation_space=hpar.SIM_WORLD,
-        loop=True, duration=4.0, warmup_time=6.0,
-        spawn_rate=rate, max_particles=budget(rate, life),
-        shape=hpar.SHAPE_BOX, shape_extents=(3.4, 0.8, 3.4),
-        min_lifetime=4.0, max_lifetime=life,
-        min_velocity=(-0.04, 0.0, -0.04), max_velocity=(0.04, 0.05, 0.04),
-        min_start_size=0.40, max_start_size=0.65,
-        gravity=(0.0, 0.0, 0.0),
-        noise_amplitude=0.12, noise_frequency=0.4,
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-        color_over_lifetime=color_curve(
-            (0.0, rgba(FAIRY, 0.0)), (0.4, rgba(FAIRY, 0.12)), (1.0, rgba(FAIRY, 0.0))),
-    ))
-
-    # Dust: tiny sparks close to the ground, the "something lives here" layer.
-    rate, life = 8.0, 3.5
-    emitters.append(Emitter(
-        name="Ground Dust",
-        simulation_space=hpar.SIM_WORLD,
-        loop=True, duration=4.0, warmup_time=3.5,
-        spawn_rate=rate, max_particles=budget(rate, life),
-        shape=hpar.SHAPE_BOX, shape_extents=(4.0, 0.3, 4.0),
-        min_lifetime=2.0, max_lifetime=life,
-        min_velocity=(-0.03, 0.03, -0.03), max_velocity=(0.03, 0.14, 0.03),
-        min_start_size=0.03, max_start_size=0.05,
-        gravity=(0.0, 0.0, 0.0),
-        noise_amplitude=0.15, noise_frequency=1.2,
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-        color_over_lifetime=flicker(FAIRY_PALE, 0.8),
-    ))
-    return ParticleSystem(emitters=emitters)
+    """Knee-high fireflies inside the ring, rising threads, ground mist. About 50 live."""
+    return ParticleSystem(emitters=[
+        fx.mist("Ring Mist", 2.4, 1.8, MIST, 0.06, 6.0, warmup_time=6.0, shape_extents=(1.7, 0.1, 1.7),
+                offset=(0.0, 0.25, 0.0)),
+        fx.threads("Rising Threads", 0.030, 1.8, FAIRY, 0.75, 4.0, 1.7, 0.1, 0.25, trail=1.1, end_colour=FAIRY_WARM,
+                   warmup_time=4.0, shape_extents=(1.7, 0.1, 0.4), min_velocity=(0.0, 0.18, 0.0),
+                   max_velocity=(0.0, 0.42, 0.0), noise_amplitude=1.1, noise_frequency=0.8),
+        fx.sparks("Fireflies", 0.060, FAIRY_WARM, 1.0, 7.0, 1.8, 1.0, 3.4, warmup_time=7.0,
+                  shape_extents=(1.8, 1.0, 1.8), offset=(0.0, 0.6, 0.0), noise_amplitude=0.9, noise_frequency=0.7,
+                  color_over_lifetime=firefly(FAIRY_WARM, 1.0)),
+        fx.sparks("Dust", 0.022, FAIRY, 1.0, 3.5, 1.9, 0.3, 7.0, warmup_time=3.5, shape_extents=(1.9, 0.3, 1.9),
+                  offset=(0.0, 0.2, 0.0), min_velocity=(-0.03, 0.03, -0.03), max_velocity=(0.03, 0.18, 0.03)),
+    ])
 
 
 def wisp():
-    emitters = []
-
-    # Core: the small bright body. Local space, so it stays one light while the wisp moves.
-    rate, life = 7.0, 0.7
-    emitters.append(Emitter(
-        name="Core",
-        simulation_space=hpar.SIM_LOCAL,
-        loop=True, duration=2.0, warmup_time=0.7,
-        spawn_rate=rate, max_particles=budget(rate, life),
-        shape=hpar.SHAPE_SPHERE, shape_extents=(0.03, 0.0, 0.0),
-        min_lifetime=0.45, max_lifetime=life,
-        min_velocity=(0.0, 0.0, 0.0), max_velocity=(0.0, 0.0, 0.0),
-        min_start_size=0.20, max_start_size=0.30,
-        gravity=(0.0, 0.0, 0.0),
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-        size_over_life=float_curve((0.0, 0.8), (0.5, 1.1), (1.0, 0.8)),
-        color_over_lifetime=color_curve(
-            (0.0, rgba(WISP_CORE, 0.0)), (0.35, rgba(WISP_CORE, 0.75)), (1.0, rgba(WISP_CORE, 0.0))),
-    ))
-
-    # Halo: the soft body around it.
-    rate, life = 3.0, 1.4
-    emitters.append(Emitter(
-        name="Halo",
-        simulation_space=hpar.SIM_LOCAL,
-        loop=True, duration=2.0, warmup_time=1.4,
-        spawn_rate=rate, max_particles=budget(rate, life),
-        shape=hpar.SHAPE_SPHERE, shape_extents=(0.05, 0.0, 0.0),
-        min_lifetime=0.9, max_lifetime=life,
-        min_velocity=(0.0, 0.0, 0.0), max_velocity=(0.0, 0.0, 0.0),
-        min_start_size=0.7, max_start_size=1.0,
-        gravity=(0.0, 0.0, 0.0),
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-        size_over_life=float_curve((0.0, 0.8), (0.5, 1.15), (1.0, 0.85)),
-        color_over_lifetime=color_curve(
-            (0.0, rgba(WISP_BODY, 0.0)), (0.4, rgba(WISP_BODY, 0.24)), (1.0, rgba(WISP_BODY, 0.0))),
-    ))
-
-    # Flame: wisp-shaped tongues licking up out of the core.
-    rate, life = 5.0, 0.9
-    emitters.append(Emitter(
-        name="Tongues",
-        simulation_space=hpar.SIM_LOCAL,
-        loop=True, duration=2.0, warmup_time=0.9,
-        spawn_rate=rate, max_particles=budget(rate, life),
-        shape=hpar.SHAPE_SPHERE, shape_extents=(0.05, 0.0, 0.0),
-        min_lifetime=0.5, max_lifetime=life,
-        min_velocity=(-0.03, 0.18, -0.03), max_velocity=(0.03, 0.38, 0.03),
-        min_start_size=0.16, max_start_size=0.26,
-        min_start_rotation=-0.3, max_start_rotation=0.3,
-        gravity=(0.0, 0.0, 0.0),
-        noise_amplitude=0.2, noise_frequency=1.6,
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=WISP,
-        size_over_life=float_curve((0.0, 0.7), (0.4, 1.0), (1.0, 0.4)),
-        color_over_lifetime=color_curve(
-            (0.0, rgba(WISP_CORE, 0.0)), (0.25, rgba(WISP_BODY, 0.55)), (1.0, rgba(WISP_BODY, 0.0))),
-    ))
-
-    # Motes: left behind in the world when it drifts.
-    rate, life = 4.0, 2.4
-    emitters.append(Emitter(
-        name="Trailing Motes",
-        simulation_space=hpar.SIM_WORLD,
-        loop=True, duration=2.0, warmup_time=2.4,
-        spawn_rate=rate, max_particles=budget(rate, life),
-        shape=hpar.SHAPE_SPHERE, shape_extents=(0.14, 0.0, 0.0),
-        min_lifetime=1.2, max_lifetime=life,
-        min_velocity=(-0.05, -0.12, -0.05), max_velocity=(0.05, 0.04, 0.05),
-        min_start_size=0.025, max_start_size=0.05,
-        gravity=(0.0, -0.05, 0.0), drag=0.3,
-        noise_amplitude=0.15, noise_frequency=1.3,
-        render_mode=hpar.RENDER_BILLBOARD,
-        material_name=GLOW,
-        color_over_lifetime=color_curve(
-            (0.0, rgba(WISP_CORE, 0.0)), (0.15, rgba(WISP_CORE, 0.9)), (1.0, rgba(WISP_BODY, 0.0))),
-    ))
-    return ParticleSystem(emitters=emitters)
-
-
-EFFECTS = {
-    "FairyRing_Motes": fairy_ring,
-    "Wisp": wisp,
-}
-
-
-def main():
-    out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join("data", "client", "Particles", "OldMagic")
-    os.makedirs(out_dir, exist_ok=True)
-    for name, build in EFFECTS.items():
-        path = os.path.join(out_dir, name + ".hpar")
-        hpar.save(build(), path)
-        print("wrote", path)
+    """A cold flame, about 0.5 units across, that keeps its shape while it moves. About 50 live."""
+    ramp = color_curve((0.0, WISP_CORE + (0.0,)), (0.15, WISP_CORE + (0.7,)), (0.5, WISP_BODY + (0.6,)),
+                       (1.0, WISP_DEEP + (0.0,)))
+    return ParticleSystem(emitters=[
+        fx.halo("Halo", 1.3, 2.4, WISP_BODY, 0.16, 1.5, warmup_time=1.5),
+        fx.flames("Cold Flame", 0.34, 13.0, ramp, 0.75, shape_extents=(0.04, 0.0, 0.0),
+                  min_velocity=(-0.03, 0.20, -0.03), max_velocity=(0.03, 0.50, 0.03), offset=(0.0, 0.03, 0.0)),
+        fx.core("Core", 0.15, 7.0, WISP_CORE, 0.9, 0.6),
+        fx.threads("Shell", 0.022, 6.0, WISP_BODY, 0.9, 1.3, 0.24, 0.2, 3.2, trail=0.45, end_colour=WISP_CORE,
+                   orbit_axis=hpar.ORBIT_PER_PARTICLE, shape_extents=(0.24, 0.2, 0.05)),
+        fx.threads("Wake", 0.020, 3.0, WISP_BODY, 0.6, 2.2, 0.14, 0.2, 0.0, trail=0.9, end_colour=WISP_DEEP,
+                   simulation_space=hpar.SIM_WORLD, noise_amplitude=1.4),
+        fx.sparks("Wake Sparks", 0.026, WISP_CORE, 1.0, 2.4, 0.16, 0.25, 7.0, simulation_space=hpar.SIM_WORLD,
+                  min_velocity=(-0.05, -0.18, -0.05), max_velocity=(0.05, 0.05, 0.05)),
+    ])
 
 
 if __name__ == "__main__":
-    main()
+    fx.write(fairy_ring(), "OldMagic", "FairyRing_Motes.hpar")
+    fx.write(wisp(), "OldMagic", "Wisp.hpar")

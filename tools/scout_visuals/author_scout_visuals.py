@@ -125,11 +125,11 @@ def pulse(r, g, b, a, ms):
 
 def blade(bone="hand_r", delay=120, emit=0.45, width=0.30, alpha=0.55):
     """A blade arc: a ribbon on the weapon hand for one swing. Timed (``emit_duration``), so it
-    stops emitting after the swing and retires once its segments have faded. The beam sprite
-    runs across the ribbon with soft tapered ends, so each arc reads as a crescent."""
+    stops emitting after the swing and retires once its segments have faded. The sprite
+    draws hairlines along the ribbon that thin out at both ends, so each arc reads as a crescent."""
     return {"scope": "CASTER", "loop": False, "attach_bone": bone, "delay_ms": delay,
             "ribbon_trail": {
-                "material_name": "Particles/Particle_Beam.hmi",
+                "material_name": "Particles/FX/FX_Blade.hmi",
                 "initial_width": width, "final_width": 0.0,
                 "initial_r": 0.96, "initial_g": 0.98, "initial_b": 1.0, "initial_a": alpha,
                 "final_r": 0.68, "final_g": 0.82, "final_b": 0.98, "final_a": 0.0,
