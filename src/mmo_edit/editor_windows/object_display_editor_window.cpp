@@ -11,6 +11,9 @@
 #include "assets/asset_registry.h"
 #include "graphics/texture_mgr.h"
 #include "log/default_log_levels.h"
+#include "scene_graph/light_math.h"
+
+#include <algorithm>
 
 namespace mmo
 {
@@ -141,6 +144,103 @@ namespace mmo
 			{
 				// Draw warning text that the file does not exist!
 				ImGui::TextColored(ImVec4(1, 0, 0, 1), "File does not exist!");
+			}
+		}
+
+		if (const auto section = ScopedEditorSection("Light", ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			bool hasLight = currentEntry.has_light();
+			if (ImGui::Checkbox("Gives Light", &hasLight))
+			{
+				if (hasLight)
+				{
+					currentEntry.mutable_light();
+				}
+				else
+				{
+					currentEntry.clear_light();
+				}
+			}
+			ImGui::SameLine();
+			DrawHelpMarker("A point light that comes with this display. A glowing material alone does not light its surroundings.");
+
+			if (currentEntry.has_light())
+			{
+				proto::ObjectDisplayLight& light = *currentEntry.mutable_light();
+
+				float color[3] = { light.r(), light.g(), light.b() };
+				if (ImGui::ColorEdit3("Color", color))
+				{
+					light.set_r(color[0]);
+					light.set_g(color[1]);
+					light.set_b(color[2]);
+				}
+
+				float intensity = light.intensity();
+				if (ImGui::DragFloat("Intensity", &intensity, 0.1f, 0.0f, 20.0f))
+				{
+					light.set_intensity(std::max(intensity, 0.0f));
+				}
+
+				float range = light.range();
+				if (ImGui::DragFloat("Range", &range, 0.5f, 0.1f, 100.0f))
+				{
+					light.set_range(std::max(range, 0.1f));
+				}
+
+				float offset[3] = { light.x(), light.y(), light.z() };
+				if (ImGui::DragFloat3("Offset", offset, 0.05f))
+				{
+					light.set_x(offset[0]);
+					light.set_y(offset[1]);
+					light.set_z(offset[2]);
+				}
+				ImGui::SameLine();
+				DrawHelpMarker("Where the light sits, in the space of the mesh");
+
+				float flicker = light.flicker();
+				if (ImGui::SliderFloat("Flicker", &flicker, 0.0f, 1.0f))
+				{
+					light.set_flicker(std::clamp(flicker, 0.0f, 1.0f));
+				}
+
+				float fogScattering = light.fog_scattering();
+				if (ImGui::DragFloat("Fog Scattering", &fogScattering, 0.05f, 0.0f, light_math::MaxFogScattering, "%.2f"))
+				{
+					light.set_fog_scattering(std::clamp(fogScattering, 0.0f, light_math::MaxFogScattering));
+				}
+			}
+		}
+
+		if (const auto section = ScopedEditorSection("Effect", ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			char particleSystem[256] = {};
+			currentEntry.effect().particle_system().copy(particleSystem, sizeof(particleSystem) - 1);
+			if (ImGui::InputText("Particle System", particleSystem, sizeof(particleSystem)))
+			{
+				if (particleSystem[0] != 0)
+				{
+					currentEntry.mutable_effect()->set_particle_system(particleSystem);
+				}
+				else
+				{
+					currentEntry.clear_effect();
+				}
+			}
+			ImGui::SameLine();
+			DrawHelpMarker("A particle effect (.hpar) that comes with this display, such as the flame of a brazier. Empty = none.");
+
+			if (currentEntry.has_effect())
+			{
+				proto::ObjectDisplayEffect& effect = *currentEntry.mutable_effect();
+
+				float offset[3] = { effect.x(), effect.y(), effect.z() };
+				if (ImGui::DragFloat3("Effect Offset", offset, 0.05f))
+				{
+					effect.set_x(offset[0]);
+					effect.set_y(offset[1]);
+					effect.set_z(offset[2]);
+				}
 			}
 		}
 	}
