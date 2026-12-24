@@ -86,27 +86,45 @@ Kept (gitignored) in `D:/mmo-armor-looks/generated/old_armor_looks/`:
 
 Do them in this order, each for all four bodies, each checked in a preview and then in the client.
 
-- [ ] **Polish from the sample:** darken the robe cloth a notch; look at the elf bodies (man and woman) in
+- [x] **Polish from the sample:** darken the robe cloth a notch; look at the elf bodies (man and woman) in
       the client, they were built but only the humans were photographed.
-- [ ] **Robes (7):** 144 Initiate's (d131), 161 Linen (d396), 15 Harmony (d15, green collar with gold
+- [x] **Robes (7):** 144 Initiate's (d131), 161 Linen (d396), 15 Harmony (d15, green collar with gold
       trim), 102 Leyweave (d177), 116 Moth-Eaten Ritual (d112), 33 Acolyte (d143), 55 Luminous Aegis (d155).
       Reuse the robe cut; vary collar, hem, sleeves, cord and paint after each icon.
-- [ ] **Belts, cords, sashes:** 17 Harmony Sash (d17), 27 Copper Chain (d141), 99 Rough Leather (d84),
+- [x] **Belts, cords, sashes:** 17 Harmony Sash (d17), 27 Copper Chain (d141), 99 Rough Leather (d84),
       101 Arcane Cord (d176), 134 Dawnmere Prayer Sash (d401), 153 Choirbinder's Sash (d402),
       175 Scarecrow's Sash (d121), 325 Trailwarden (d375), 333 Mirestalker (d383), 53 Belt of Sanctity
       (d153). Same tight fit as the innkeeper belt; each hides `Garb_Cord` and the shirts' own belts.
-- [ ] **Mail:** chests 26 (d140), 84 (d183), 133 (d230), 179 (d398), 146 (d232); legs 21 (d138), 85
+- [x] **Mail:** chests 26 (d140), 84 (d183), 133 (d230), 179 (d398), 146 (d232); legs 21 (d138), 85
       (d227), 148 (d233).
-- [ ] **Single pieces:** 94 Rough Leather Cap (d79, hood), 104 Mystic Apprentice's Cowl (d179), high
+- [x] **Single pieces:** 94 Rough Leather Cap (d79, hood), 104 Mystic Apprentice's Cowl (d179), high
       boots 128 Reedwalker (d115) and 174 Furrow-Walker Boots (d397); colour fixes 16 Harmony Leggings (d16),
       145 Initiate's Pants (d132), 6 Recruit's Boots (d404), also 103 and 81.
-- [ ] **NPCs** that wear these displays change with them (looks d5, 10, 16, 12, 132, 168, 131, 161, 80,
+- [x] **NPCs** that wear these displays change with them (looks d5, 10, 16, 12, 132, 168, 131, 161, 80,
       177, 140/138/22/141, 81, 84, 117): photograph a few in the client.
-- [ ] Extend `tools/tests/test_armor_looks.py` where a new rule appears; run it in the worktree.
-- [ ] Client pictures of the finished sets to the user.
+- [x] Extend `tools/tests/test_armor_looks.py` where a new rule appears; run it in the worktree.
+- [x] Client pictures of the finished sets to the user.
 - [ ] Fast gate once on the final commit, then `/ship` after `feature/more-npc-outfits` has landed.
       The data submodule branches must reach their GitHub `master` before the parent's gitlinks are
       pushed (see the memory note on submodule pointer landing). Pushing is done by the user.
+
+## How the rest was built (2026-12-24, second session)
+
+- New sub meshes on all four bodies. Robes: `Garb_Habit` (+ `Garb_HabitSun`), `Garb_Coat`, `Garb_Gown` with `Garb_Cape`,
+  `Garb_Mantle`, `Garb_Lames`, `Garb_Brooch`, `Garb_CapeBrooch`, `Garb_Emblem` and the sashes `Garb_Sash*`. Mail: `Garb_Mail`,
+  `Garb_MailSleeve`, `Garb_MailCollar`, `Garb_MailLames`, `Garb_MailFrogs`, `Garb_MailDiscs`, `Garb_MailBelt`. Bare arms and neck
+  under tops without sleeves: `Garb_SkinArms`. Belts, boots and heads have parts of their own.
+- A top that is cut close to the body hides `Naked_Body` and every shirt part and brings exactly one skin part back.
+  `test_armor_looks.py` checks this, the skin tones, the calf under the new boots and the belts of the tops.
+- Skirts fall over the wide tops of the cloth boots (`Boots_Battlemage_01`), otherwise their cuffs come through the hem.
+  Measure this in the standing pose (`clearpose.py`, `posed.py`), not in the bind pose: the skirt follows the thighs more than
+  the boots do, so a cut that is clean in the bind pose still showed up to 4 cm of boot in the client.
+- Collars follow the bare neck of each body, not the widest place near it; brooches lie on what is outermost under them.
+- Drawing the old tops in at the waist (`fieldpull.py`): the shirt goes close to the body, everything that lies on it (belt,
+  buckle, pouch, apron) is shifted by one smooth field. Squeezing every vertex on its own, as in the sample, sank the buckle into
+  the strap and let the shirt come through the apron. The normals lean with the smooth shift, not with single coarse triangles.
+- Tooling in `work/`: `wear.py` (cuts), `*_paint.py` (pictures), `make.py` (one set on one body), `finals.py` (all pictures),
+  `build2.py`, `disp_edit.py`, `beltover.py` (does a top come through the flat belts), `npcs.py` (looks of NPCs that change), `neckview.py` / `mneck.py` (necks from four sides).
 
 ## Notes
 
