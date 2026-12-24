@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/character_start.h"
+#include "realm_server/sessions/character_start.h"
 #include "math/degree.h"
 #include "proto_data/project.h"
 

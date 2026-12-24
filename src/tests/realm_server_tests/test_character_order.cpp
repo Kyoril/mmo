@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/character_order.h"
+#include "realm_server/sessions/character_order.h"
 
 using namespace mmo;
 

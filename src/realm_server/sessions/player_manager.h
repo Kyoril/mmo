@@ -8,7 +8,7 @@
 #include "game/game.h"
 #include "auth_protocol/auth_protocol.h"
 #include "session_index.h"
-#include "sessions/session_presence.h"
+#include "session_presence.h"
 #include <memory>
 #include <mutex>
 #include <list>

@@ -9,8 +9,8 @@
 #include "services/operations/operations_messages.h"
 #include "services/placement/placement_messages.h"
 #include "web_service.h"
-#include "world.h"
-#include "world_manager.h"
+#include "sessions/world.h"
+#include "sessions/world_manager.h"
 
 #include "base/clock.h"
 #include "base/localization.h"

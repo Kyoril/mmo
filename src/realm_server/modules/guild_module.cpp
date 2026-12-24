@@ -2,7 +2,7 @@
 
 #include "guild_module.h"
 
-#include "player_manager.h"
+#include "sessions/player_manager.h"
 
 #include "base/clock.h"
 #include "game/guild_info.h"

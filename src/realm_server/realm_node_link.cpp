@@ -2,8 +2,8 @@
 
 #include "realm_node_link.h"
 
-#include "world.h"
-#include "world_manager.h"
+#include "sessions/world.h"
+#include "sessions/world_manager.h"
 
 namespace mmo
 {

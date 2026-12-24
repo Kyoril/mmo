@@ -53,7 +53,7 @@ on. Design: [the design document](superpowers/specs/2026-12-22-seamless-shard-ch
    5 minutes.
 3. The old node sends `SwitchNode` as its last packet, removes the character and hands its final state to the realm, which
    gives it to the target node. Until it arrives there, **the realm owns the character**. Whatever has to reach it in that
-   moment is kept and delivered afterwards (`ShardChange`, `src/realm_server/shard_change.h`).
+   moment is kept and delivered afterwards (`ShardChange`, `src/realm_server/sessions/shard_change.h`).
 4. The target node sends the character first, then its surroundings, nearest first, then `ShardArrived`. The client reports where it
    has walked to in the meantime, and the node checks that against the time that has passed (two seconds at most).
 

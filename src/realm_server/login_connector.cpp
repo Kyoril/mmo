@@ -2,7 +2,7 @@
 
 #include "login_connector.h"
 
-#include "player_manager.h"
+#include "sessions/player_manager.h"
 #include "services/directory/directory_messages.h"
 #include "version.h"
 

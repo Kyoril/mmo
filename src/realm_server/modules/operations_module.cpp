@@ -2,10 +2,10 @@
 
 #include "operations_module.h"
 
-#include "player_manager.h"
+#include "sessions/player_manager.h"
 #include "services/operations/operations_messages.h"
 #include "sessions/realm_state.h"
-#include "world.h"
+#include "sessions/world.h"
 
 #include "base/clock.h"
 #include "game/gm_level.h"

@@ -14,7 +14,7 @@
 #include "login_connector.h"
 #include "database.h"
 #include "version.h"
-#include "sessions/realm_state.h"
+#include "realm_state.h"
 
 #include "base/chat_text.h"
 #include "base/crash_context.h"
@@ -30,11 +30,11 @@
 #include <cctype>
 
 #include "modules/realm_module.h"
-#include "sessions/dungeon_exit.h"
-#include "sessions/group_sessions.h"
+#include "dungeon_exit.h"
+#include "group_sessions.h"
 #include "services/channels/channel_messages.h"
-#include "sessions/follow_links.h"
-#include "sessions/whisper.h"
+#include "follow_links.h"
+#include "whisper.h"
 #include "game/gm_level.h"
 #include "game/gm_flags.h"
 #include "game/world_closing_notice.h"

@@ -3,7 +3,7 @@
 #pragma once
 
 #include "realm_module.h"
-#include "bug_report_rate_limiter.h"
+#include "sessions/bug_report_rate_limiter.h"
 
 #include "game/bug_report.h"
 

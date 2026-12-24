@@ -2,10 +2,10 @@
 
 #include "placement_module.h"
 
-#include "player_manager.h"
+#include "sessions/player_manager.h"
 #include "sessions/group_sessions.h"
-#include "world.h"
-#include "world_manager.h"
+#include "sessions/world.h"
+#include "sessions/world_manager.h"
 
 #include "game/gm_level.h"
 #include "game/shard_list.h"

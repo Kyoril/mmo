@@ -3,9 +3,9 @@
 #include "observer_module.h"
 
 #include "database.h"
-#include "player_manager.h"
+#include "sessions/player_manager.h"
 #include "services/directory/directory_messages.h"
-#include "world_manager.h"
+#include "sessions/world_manager.h"
 
 #include "base/utilities.h"
 #include "game/gm_level.h"

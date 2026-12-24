@@ -4,7 +4,7 @@
 
 #include "character_order_journal.h"
 #include "node_id.h"
-#include "sessions/character_claims.h"
+#include "character_claims.h"
 
 #include "base/non_copyable.h"
 #include "game/game.h"

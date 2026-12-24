@@ -8,7 +8,7 @@
 
 #include "realm_server/modules/tutorial_module.h"
 #include "realm_server/sessions/realm_state.h"
-#include "realm_server/player_manager.h"
+#include "realm_server/sessions/player_manager.h"
 
 using namespace mmo;
 

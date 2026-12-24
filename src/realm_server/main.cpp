@@ -7,7 +7,7 @@
 #include "cxxopts/cxxopts.hpp"
 
 #include "program.h"
-#include "player.h"
+#include "sessions/player.h"
 
 #include <iostream>
 #include <mutex>

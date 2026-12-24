@@ -2,7 +2,7 @@
 
 #include "bug_report_module.h"
 
-#include "world.h"
+#include "sessions/world.h"
 
 #include "base/clock.h"
 #include "log/default_log_levels.h"
