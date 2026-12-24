@@ -74,15 +74,10 @@ namespace mmo
 		for (const uint64 groupId : overdue)
 		{
 			Group& group = m_groups.at(groupId);
-			const auto members = std::views::keys(group.GetMembers());
-			const auto follower = std::ranges::find_if(members, [this](const uint64 member) { return IsOnline(member); });
-			if (follower == members.end())
-			{
-				continue;
-			}
-
-			group.SetLeader(*follower);
-			Store(groupId, &IGroupDatabase::SetGroupLeader, groupId, group.GetLeader());
+			const uint64 leader = group.GetLeader();
+			const GroupLoot loot = group.GetLoot();
+			HandOver(group, FindFollower(group));
+			StoreLeadership(group, leader, loot);
 			PublishGroup(group);
 			ShowGroup(group);
 		}
@@ -178,6 +173,7 @@ namespace mmo
 		if (!group.Add(character, invitation.name))
 		{
 			SendResult(character, party_operation::Invite, party_result::PartyFull);
+			SendTo(invitation.inviter, GroupInvitationDeclined{ invitation.inviter, invitation.name });
 			return;
 		}
 
@@ -339,7 +335,11 @@ namespace mmo
 		std::unordered_map<uint64, uint64> groupOfLeader;
 		for (const GroupData& data : groups)
 		{
-			groupOfLeader.emplace(data.leaderGuid, data.id);
+			// Who left a group does not lead it, even if its follower could not be stored.
+			if (std::ranges::any_of(data.members, [&data](const GroupMemberData& member) { return member.guid == data.leaderGuid; }))
+			{
+				groupOfLeader.emplace(data.leaderGuid, data.id);
+			}
 			m_groupIds.NotifyId(data.id);
 		}
 
@@ -430,15 +430,14 @@ namespace mmo
 		group.Remove(character);
 		m_groupOf.erase(character);
 
+		// A follower who is away could do nothing for the group.
+		if (const uint64 follower = FindFollower(group); group.GetLeader() != leader && follower != 0)
+		{
+			HandOver(group, follower);
+		}
+
 		Store(groupId, &IGroupDatabase::RemoveGroupMember, groupId, character);
-		if (group.GetLeader() != leader)
-		{
-			Store(groupId, &IGroupDatabase::SetGroupLeader, groupId, group.GetLeader());
-		}
-		if (group.GetLoot() != loot)
-		{
-			Store(groupId, &IGroupDatabase::SetGroupLootMethod, groupId, static_cast<uint8>(group.GetLoot().method), group.GetLoot().master, group.GetLoot().threshold);
-		}
+		StoreLeadership(group, leader, loot);
 
 		PublishGroup(group);
 		ShowGroup(group, GetWorkers(character));
@@ -462,6 +461,36 @@ namespace mmo
 
 		Store(groupId, &IGroupDatabase::DisbandGroup, groupId);
 		m_bus.Publish(Self, GroupChanged{ groupId });
+	}
+
+	uint64 GroupService::FindFollower(const Group& group) const
+	{
+		const auto members = std::views::keys(group.GetMembers());
+		const auto follower = std::ranges::find_if(members, [this](const uint64 member) { return IsOnline(member); });
+		return follower != members.end() ? *follower : 0;
+	}
+
+	void GroupService::HandOver(Group& group, const uint64 character)
+	{
+		GroupLoot loot = group.GetLoot();
+		if (loot.master == group.GetLeader())
+		{
+			loot.master = character;
+			group.SetLoot(loot);
+		}
+		group.SetLeader(character);
+	}
+
+	void GroupService::StoreLeadership(const Group& group, const uint64 previousLeader, const GroupLoot& previousLoot)
+	{
+		if (group.GetLeader() != previousLeader)
+		{
+			Store(group.GetId(), &IGroupDatabase::SetGroupLeader, group.GetId(), group.GetLeader());
+		}
+		if (const GroupLoot& loot = group.GetLoot(); loot != previousLoot)
+		{
+			Store(group.GetId(), &IGroupDatabase::SetGroupLootMethod, group.GetId(), static_cast<uint8>(loot.method), loot.master, loot.threshold);
+		}
 	}
 
 	Group* GroupService::FindGroupOf(const uint64 character)

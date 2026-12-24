@@ -95,6 +95,15 @@ namespace mmo
 		void RemoveMember(Group& group, uint64 character);
 		void Disband(uint64 groupId, bool isSilent);
 
+		/// Gets the online member with the lowest id, 0 if nobody is online.
+		[[nodiscard]] uint64 FindFollower(const Group& group) const;
+
+		/// Makes a member the leader, and the loot master if the leader was it.
+		static void HandOver(Group& group, uint64 character);
+
+		/// Writes the leader and the loot rules if they are not what they were.
+		void StoreLeadership(const Group& group, uint64 previousLeader, const GroupLoot& previousLoot);
+
 		/// Gets the group of a character, or nullptr if it is in none.
 		[[nodiscard]] Group* FindGroupOf(uint64 character);
 

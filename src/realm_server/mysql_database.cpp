@@ -1924,8 +1924,9 @@ namespace mmo
 			}
 
 			if (!m_connection.Execute(std::format(
-				"UPDATE `characters` SET `last_group` = NULL WHERE `id` = '{0}' LIMIT 1"
+				"UPDATE `characters` SET `last_group` = NULL WHERE `id` = '{0}' AND `last_group` = '{1}' LIMIT 1"
 				, memberGuid
+				, groupId
 			)))
 			{
 				PrintDatabaseError();

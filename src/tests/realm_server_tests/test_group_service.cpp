@@ -311,6 +311,34 @@ TEST_CASE_METHOD(GroupFixture, "A newer login that fails leaves the older sessio
 	CHECK(TakeLog().front() == "1: group 7 loot 3/0/2: Anna*@1 Bert@2");
 }
 
+TEST_CASE_METHOD(GroupFixture, "Sessions are told apart by worker and number", "[groups]")
+{
+	const std::string onFirst = "1: group 7 loot 3/0/2: Anna*@1 Bert Carl";
+	Open(Anna);
+
+	SECTION("the same number on another worker")
+	{
+		Open(Anna, OtherWorker);
+		Enter(Anna);
+		Reach(Anna);
+		CHECK(TakeLog().front() == onFirst);
+		Enter(Anna, OtherWorker);
+		Reach(Anna, OtherWorker);
+		Forget();
+		LogOut(Anna, OtherWorker);
+		CHECK(TakeLog().front() == onFirst);
+	}
+	SECTION("another number on the same worker")
+	{
+		Open(Anna, LocalWorker, 2);
+		Enter(Anna);
+		Reach(Anna);
+		CHECK(TakeLog().front() == onFirst);
+		Send(CloseGroup{ Anna, 2 });
+		CHECK(TakeLog().empty());
+	}
+}
+
 TEST_CASE_METHOD(EmptyFixture, "The first invitation founds a group", "[groups]")
 {
 	LogInAll();
@@ -367,7 +395,7 @@ TEST_CASE_METHOD(GroupFixture, "Two are invited for the last place", "[groups]")
 	Send(AcceptGroupInvitation{ Emil }, ServiceId::Groups, OtherWorker);
 	CHECK(TakeLog().size() == 2);
 	Send(AcceptGroupInvitation{ Dora });
-	CHECK(TakeLog() == Lines{ "1: Dora invite: full ''" });
+	CHECK(TakeLog() == Lines{ "1: Dora invite: full ''", "1: Anna declined by Dora" });
 	CHECK(GetGroup(Dora) == NoGroup);
 
 	// The invitation is over.
@@ -432,6 +460,14 @@ TEST_CASE_METHOD(GroupFixture, "An invitation ends with the session that shows i
 		LogOut(Dora);
 		CHECK(TakeLog() == Lines{ "1: Anna declined by Dora" });
 	}
+	SECTION("but not with one of the same number on another worker")
+	{
+		LogIn(Dora, OtherWorker);
+		Send(InviteToGroup{ Anna, "Dora" });
+		Forget();
+		LogOut(Dora);
+		CHECK(TakeLog().empty());
+	}
 	SECTION("but not with an older one")
 	{
 		LogIn(Dora, LocalWorker, 2);
@@ -455,6 +491,13 @@ TEST_CASE_METHOD(EmptyFixture, "Who founds a group gives up the own invitation",
 TEST_CASE_METHOD(EmptyFixture, "Whoever went offline while a name is looked up invites nobody", "[groups]")
 {
 	LogInAll();
+	SECTION("altogether")
+	{
+	}
+	SECTION("and is loading again")
+	{
+		Open(Anna, OtherWorker, 2);
+	}
 	bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Groups), InviteToGroup{ Anna, "Dora" });
 	bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Groups), CloseGroup{ Anna, 1 });
 	Deliver();
@@ -514,6 +557,15 @@ TEST_CASE_METHOD(GroupFixture, "Leaving", "[groups]")
 		CHECK(TakeWrites() == Lines{ "remove 7 1", "leader 7 2", "loot 7 2 2 3" });
 		CHECK(published == Lines{ "7 led by 2: 2 3" });
 	}
+	SECTION("the leader is followed by somebody who is there")
+	{
+		Send(SetGroupLoot{ Anna, loot_method::MasterLoot, 0, 3 });
+		LogOut(Bert, OtherWorker);
+		Forget();
+		Send(LeaveGroup{ Anna });
+		CHECK(TakeLog() == Lines{ "1: group 7 loot 2/3/3: Bert Carl*@1" });
+		CHECK(TakeWrites() == Lines{ "remove 7 1", "leader 7 3", "loot 7 2 3 3" });
+	}
 	SECTION("the last but one ends the group")
 	{
 		Send(LeaveGroup{ Carl });
@@ -571,6 +623,16 @@ TEST_CASE_METHOD(GroupFixture, "A group waits a minute for its leader", "[groups
 		CHECK(published == Lines{ "7 led by 3: 1 2 3" });
 		PassTime(constants::OneMinute * 2);
 		CHECK(TakeLog().empty());
+	}
+	SECTION("the loot master goes along")
+	{
+		LogIn(Anna);
+		Send(SetGroupLoot{ Anna, loot_method::MasterLoot, 0, 3 });
+		LogOut(Anna);
+		Forget();
+		PassTime(constants::OneMinute);
+		CHECK(TakeLog() == Lines{ "1: group 7 loot 2/3/3: Anna Bert Carl*@1" });
+		CHECK(TakeWrites() == Lines{ "leader 7 3", "loot 7 2 3 3" });
 	}
 	SECTION("a member who comes or goes does not start it again")
 	{
@@ -662,6 +724,12 @@ TEST_CASE("Groups are repaired when they are loaded", "[groups]")
 	{
 		GroupFixture f{ { MakeData(3, 99, { Carl, Bert }) } };
 		CHECK(f.published == Lines{ "3 led by 2: 2 3" });
+		CHECK(f.TakeWrites() == Lines{ "leader 3 2" });
+	}
+	SECTION("somebody leads a group it left")
+	{
+		GroupFixture f{ { MakeData(3, Anna, { Bert, Carl }), MakeData(4, Dora, { Dora, Anna }) } };
+		CHECK(f.published == Lines{ "3 led by 2: 2 3", "4 led by 4: 1 4" });
 		CHECK(f.TakeWrites() == Lines{ "leader 3 2" });
 	}
 	SECTION("too many members, or one twice")
