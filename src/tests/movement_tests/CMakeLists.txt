@@ -37,3 +37,7 @@ if (WIN32)
 elseif (TARGET graphics_metal)
 	target_link_libraries(movement_tests graphics_metal)
 endif()
+
+# test_helpers/shipped_collision.cpp reads the collision of shipped buildings from data/client when the
+# submodule is checked out.
+target_compile_definitions(movement_tests PRIVATE MMO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
