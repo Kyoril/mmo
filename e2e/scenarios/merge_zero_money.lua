@@ -25,7 +25,7 @@ Eventually(function()
 	return GetMailCount() > 0
 end, 20000, "the mail")
 
-local closedAt = os.clock()
+local closedAt = GetTimeMs()
 Close(own, COUNTDOWN)
 Tell(partner, "trade")
 Sleep(500)
@@ -35,7 +35,7 @@ OfferMoney(500)
 local money = GetMoney()
 
 -- Just before zero. If it comes too late for this shard, the money is still in the mail, see below.
-Eventually(function() return os.clock() - closedAt >= COUNTDOWN - 0.2 end, COUNTDOWN * 1000, "the last moment")
+Eventually(function() return GetTimeMs() - closedAt >= COUNTDOWN * 1000 - 200 end, COUNTDOWN * 1000, "the last moment")
 Assert(IsTrading(), "the trade should still be open")
 TakeMailMoney(0)
 Eventually(function() return not IsTrading() end, 15000, "the end of the trade")

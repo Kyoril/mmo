@@ -76,6 +76,7 @@ Control:
 |---|---|
 | `Log(msg)` | Into console output and transcript |
 | `Sleep(ms)` | Keeps the connection pumping |
+| `GetTimeMs() -> ms` | Real time for measuring durations. `os.clock` is blocked: on Linux it counts CPU time |
 | `Assert(cond [, msg])` | Fails the scenario if `cond` is falsy |
 | `Fail(msg)` | Fails immediately |
 | `WaitUntil(fn [, timeoutMs [, desc]]) -> bool` | Polls `fn` while pumping; default 10s |
