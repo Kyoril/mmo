@@ -5,6 +5,7 @@
 #include "base/non_copyable.h"
 #include "world_instance.h"
 #include "map_static_data.h"
+#include "tick_statistics.h"
 #include "game/game.h"
 
 #include "asio.hpp"
@@ -120,6 +121,10 @@ namespace mmo
 		WorldInstances m_worldInstances;
 
 		GameTime m_lastTick;
+
+		/// How long the updates of all instances take, logged once a minute.
+		TickStatistics m_tickStatistics;
+
 		std::mutex m_worldInstanceMutex;
 
 		ITriggerHandler& m_triggerHandler;
