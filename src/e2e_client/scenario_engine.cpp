@@ -255,6 +255,12 @@ namespace mmo
 			}
 		}
 
+		/// Milliseconds of real time. A double: Lua's numbers hold it exactly.
+		double luaGetTimeMs()
+		{
+			return static_cast<double>(GetAsyncTimeMs());
+		}
+
 		bool luaIsDirect()
 		{
 			return g_runtime->session->GetRealm().IsDirect();
@@ -2891,6 +2897,7 @@ namespace mmo
 				// Control
 				luabind::def_lambda("Log", &luaLog),
 				luabind::def_lambda("SleepImpl", &luaSleep),
+				luabind::def_lambda("GetTimeMs", &luaGetTimeMs),
 				luabind::def_lambda("AssertImpl", &luaAssert),
 				luabind::def_lambda("Fail", &luaFail),
 				luabind::def_lambda("WaitUntilImpl", &luaWaitUntil),
@@ -3153,6 +3160,8 @@ namespace mmo
 		/// Lua-side sugar: optional arguments, the GM table, and nil instead of "" for
 		/// find functions. Runs before the scenario script.
 		const char* const s_scenarioPrelude = R"LUA(
+			-- On Linux os.clock counts the time on the CPU, which hardly passes while a scenario waits.
+			function os.clock() error("os.clock is no wall clock on Linux, use GetTimeMs()", 2) end
 			function Sleep(ms) SleepImpl(ms or 0) end
 			function Assert(cond, msg) AssertImpl(not not cond, msg or "assertion failed") end
 			function WaitUntil(fn, timeoutMs, desc) return WaitUntilImpl(fn, timeoutMs or 10000, desc or "condition") end
