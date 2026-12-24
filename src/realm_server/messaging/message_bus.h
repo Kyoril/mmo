@@ -101,7 +101,10 @@ namespace mmo
 
 		// Between workers
 		FindGuildPositions = 900,
-		GuildPositions
+		GuildPositions,
+		GroupMemberStats,
+		GroupText,
+		GroupPing
 	};
 
 	/// A message: a plain struct that can be written to a packet and read back.

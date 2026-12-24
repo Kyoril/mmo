@@ -183,17 +183,3 @@ TEST_CASE_METHOD(SplitGroupFixture, "PlayerGroup no longer gathers anybody after
     CHECK(link.moves.size() == 1);
 }
 
-TEST_CASE("A member in another instance of the viewer's map is reported as such", "[player_group]")
-{
-    const InstanceId first = InstanceId::from_string("a0f63e46-9c4b-42d1-b1df-8bbf37e7e50c").value();
-    const InstanceId second = InstanceId::from_string("11111111-9c4b-42d1-b1df-8bbf37e7e50c").value();
-    constexpr uint16 Online = group_member_status::Online;
-
-    CHECK(GetReportedMemberStatus(1, second, 1, first) == (Online | group_member_status::OtherShard));
-    CHECK(GetReportedMemberStatus(1, first, 1, first) == Online);
-    CHECK(GetReportedMemberStatus(2, second, 1, first) == Online);
-
-    // Neither is in a world yet: nothing is known about their instance.
-    CHECK(GetReportedMemberStatus(1, InstanceId{}, 1, first) == Online);
-    CHECK(GetReportedMemberStatus(1, second, 1, InstanceId{}) == Online);
-}

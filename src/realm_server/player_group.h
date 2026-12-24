@@ -10,6 +10,7 @@
 
 #include "player.h"
 #include "player_manager.h"
+#include "sessions/group_sessions.h"
 #include "base/countdown.h"
 #include "base/linear_set.h"
 #include "game/game.h"
@@ -22,14 +23,6 @@ namespace mmo
 	struct IDatabase;
 	class PlayerManager;
 	class ShardService;
-
-	/// Gets the status of an online member as another member sees it (group_member_status flags).
-	/// Players in different instances of the same map cannot meet, although the map is the same.
-	[[nodiscard]] inline uint16 GetReportedMemberStatus(const MapId memberMap, const InstanceId& memberInstance, const MapId viewerMap, const InstanceId& viewerInstance)
-	{
-		const bool isInOtherShard = memberMap == viewerMap && !memberInstance.is_nil() && !viewerInstance.is_nil() && memberInstance != viewerInstance;
-		return static_cast<uint16>(group_member_status::Online | (isInOtherShard ? group_member_status::OtherShard : 0));
-	}
 
 	/// Represents a party/raid group and its membership state.
 	class PlayerGroup final : public std::enable_shared_from_this<PlayerGroup>

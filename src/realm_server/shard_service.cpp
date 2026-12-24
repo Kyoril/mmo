@@ -230,16 +230,6 @@ namespace mmo
 		ServeQueue();
 	}
 
-	void ShardService::OnLeftGroup(const uint64 characterGuid)
-	{
-		CancelGroupMove(characterGuid);
-		for (auto& [groupId, group] : m_groups)
-		{
-			std::erase(group.members, characterGuid);
-		}
-		ServeQueue();
-	}
-
 	void ShardService::CancelQueue(const uint64 characterGuid)
 	{
 		m_queue.Leave(characterGuid);

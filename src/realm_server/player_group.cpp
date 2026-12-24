@@ -279,7 +279,7 @@ namespace mmo
 				}
 
 				m_members.erase(it);
-				m_shardService.OnLeftGroup(guid);
+				GatherMembers();
 
 				if (m_leaderGUID == guid && !m_members.empty())
 				{
