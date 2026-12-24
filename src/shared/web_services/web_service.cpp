@@ -3,6 +3,7 @@
 #include "web_service.h"
 #include "web_client.h"
 #include "base/constants.h"
+#include "http/http_incoming_request.h"
 #include "log/default_log_levels.h"
 
 namespace mmo
@@ -24,6 +25,9 @@ namespace mmo
 					std::scoped_lock lock{ m_clientsMutex };
 					m_clients.push_back(std::move(client));
 				}
+
+				// Nobody may fill the memory with requests that never end
+				connection->SetMaxReceiveBufferSize(net::http::IncomingRequest::MaxHeaderSize + net::http::IncomingRequest::MaxBodySize + 4);
 
 				// Last: the login server has a second io thread, which may read the request at once. Without
 				// a listener the request is dropped and its sender waits for an answer that never comes.

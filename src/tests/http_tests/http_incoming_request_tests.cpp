@@ -393,3 +393,54 @@ TEST_CASE("authorize handles credentials with no colon", "[http][authorize]")
 	CHECK(seenUser == "adminonly");
 	CHECK(seenPassword.empty());
 }
+
+TEST_CASE("IncomingRequest waits for a request that arrives in pieces", "[http][request]")
+{
+	const std::string body = "name=Test&id=7";
+	const std::string raw =
+		"POST /create HTTP/1.1\r\n"
+		"Host: example.com\r\n"
+		"Content-Length: " + std::to_string(body.size()) + "\r\n"
+		"\r\n" + body;
+
+	// However the network splits it, it is never taken for a broken one
+	for (size_t length = 0; length < raw.size(); ++length)
+	{
+		IncomingRequest request;
+		CAPTURE(length);
+		REQUIRE(Parse(raw.substr(0, length), request) == receive_state::Incomplete);
+	}
+
+	IncomingRequest request;
+	CHECK(Parse(raw, request) == receive_state::Complete);
+}
+
+TEST_CASE("IncomingRequest refuses headers without an end", "[http][request]")
+{
+	IncomingRequest request;
+	const std::string raw = "GET /index.html HTTP/1.1\r\nX: " + std::string(IncomingRequest::MaxHeaderSize, 'a');
+	CHECK(Parse(raw, request) == receive_state::Malformed);
+	CHECK(Parse(raw + "\r\n\r\n", request) == receive_state::Malformed);
+}
+
+TEST_CASE("IncomingRequest refuses content lengths that make no sense", "[http][request]")
+{
+	for (const std::string length : { "-1", "abc", "12x", "99999999999999999999999", "1048577", "" })
+	{
+		IncomingRequest request;
+		CAPTURE(length);
+		CHECK(Parse("POST /create HTTP/1.1\r\nContent-Length: " + length + "\r\n\r\n", request) == receive_state::Malformed);
+	}
+}
+
+TEST_CASE("IncomingRequest takes exactly the announced body", "[http][request]")
+{
+	const std::string first = "POST /create HTTP/1.1\r\nContent-Length: 13\r\n\r\nname=Test one";
+	const std::string raw = first + "GET /next HTTP/1.1\r\n\r\n";
+
+	IncomingRequest request;
+	io::MemorySource source(raw.data(), raw.data() + raw.size());
+	REQUIRE(IncomingRequest::Start(request, source) == receive_state::Complete);
+	CHECK(request.getPostData() == "name=Test");
+	CHECK(static_cast<size_t>(source.getPosition() - source.getBegin()) == first.size());
+}

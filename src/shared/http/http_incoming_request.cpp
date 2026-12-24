@@ -8,6 +8,9 @@
 #include "base/macros.h"
 #include "base/utilities.h"
 
+#include <charconv>
+#include <string_view>
+
 namespace mmo
 {
 	namespace net
@@ -116,6 +119,23 @@ namespace mmo
 				const char *const begin = source.getBegin();
 				const char *const end = source.getEnd();
 				const char *pos = begin;
+
+				// Wait for the end of the headers
+				{
+					const std::string_view received(begin, static_cast<size_t>(end - begin));
+					const size_t headerEnd = received.find("\r\n\r\n");
+					if (headerEnd == std::string_view::npos)
+					{
+						const size_t firstNewLine = received.find('\n');
+						const bool isBareNewLine = firstNewLine != std::string_view::npos && (firstNewLine == 0 || received[firstNewLine - 1] != '\r');
+						return isBareNewLine || received.size() > MaxHeaderSize ? receive_state::Malformed : receive_state::Incomplete;
+					}
+
+					if (headerEnd > MaxHeaderSize)
+					{
+						return receive_state::Malformed;
+					}
+				}
 
 				//request line
 				{
@@ -246,7 +266,13 @@ namespace mmo
 
 					if (_stricmp(name.c_str(), "Content-Length") == 0)
 					{
-						estimatedContentLength = atoi(value.c_str());
+						const char* const valueEnd = value.data() + value.size();
+						const auto [parsedUntil, error] = std::from_chars(value.data(), valueEnd, estimatedContentLength);
+						if (error != std::errc() || parsedUntil != valueEnd || estimatedContentLength > MaxBodySize)
+						{
+							WLOG("Refusing a request with the content length '" << value << "'");
+							return receive_state::Malformed;
+						}
 					}
 
 					packet.m_headers.insert(std::make_pair(name, value));
@@ -266,8 +292,10 @@ namespace mmo
 					return receive_state::Complete;
 				}
 
-				parseThing(pos, end, packet.m_postData);
-				source.skip(pos - begin);
+				// The body is what was announced. Whatever follows it belongs to the next request.
+				const char *const bodyEnd = pos + estimatedContentLength;
+				parseThing(pos, bodyEnd, packet.m_postData);
+				source.skip(bodyEnd - begin);
 
 				packet.m_postFormArguments.clear();
 

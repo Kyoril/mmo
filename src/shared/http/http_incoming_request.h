@@ -28,6 +28,12 @@ namespace mmo
 					Unknown_
 				};
 
+				/// Most bytes the request line and the headers may have together.
+				static constexpr size_t MaxHeaderSize = 16 * 1024;
+
+				/// Most bytes the body may have. The largest real requests are a few kilobytes.
+				static constexpr size_t MaxBodySize = 1024 * 1024;
+
 				typedef std::map<String, String> Headers;
 				typedef std::map<String, String> Arguments;
 					
@@ -43,6 +49,9 @@ namespace mmo
 				const Arguments &getPathArguments() const { return m_pathArguments; }
 				const Arguments& getPostFormArguments() const { return m_postFormArguments; }
 
+				/// Reads a request once it has arrived completely. Cheap to call for every received chunk:
+				/// nothing is parsed before the end of the headers is there.
+				/// @returns Malformed also for a request that is larger than the limits above.
 				static ReceiveState Start(IncomingRequest &packet, io::MemorySource &source);
 
 			private:
