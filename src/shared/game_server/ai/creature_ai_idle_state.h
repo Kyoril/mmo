@@ -3,6 +3,7 @@
 #pragma once
 
 #include "creature_ai_state.h"
+#include "player_approach_tracker.h"
 #include "game_server/world/unit_watcher.h"
 #include "base/countdown.h"
 #include <cstddef>
@@ -11,6 +12,7 @@
 namespace mmo
 {
 	class GameObjectS;
+	class GamePlayerS;
 
 	/// Handle the idle state of a creature AI. In this state, most units
 	/// watch for hostile units which come close enough, and start attacking these
@@ -84,6 +86,11 @@ namespace mmo
 		/// stealthed unit would never trigger it without this scan.
 		void OnStealthScan();
 
+		/// @brief Raises the creature's OnPlayerApproach triggers when a player comes close.
+		/// @param player The player that moved or is standing around.
+		/// @param distance Distance of the player to the creature.
+		void UpdatePlayerApproach(GamePlayerS& player, float distance);
+
 	private:
 
 		Countdown m_waitCountdown;
@@ -93,6 +100,12 @@ namespace mmo
 		scoped_connection_container m_connections;
 
 		std::unique_ptr<UnitWatcher> m_unitWatcher;
+
+		/// One tracker per radius the creature's OnPlayerApproach triggers ask for, usually none.
+		std::vector<PlayerApproachTracker> m_approachTrackers;
+		/// False while the watcher reports the units which are already there as this state begins:
+		/// somebody who stood next to a fight does not approach when it ends.
+		bool m_reportApproaches = false;
 
 		/// Last destination issued to the mover while following (avoids replanning the nav path
 		/// every poll while the followed unit stands still).

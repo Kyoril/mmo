@@ -7,7 +7,10 @@
 #include "shared/proto_data/stat_constants.pb.h"
 #include "game_server/world/world_instance.h"
 #include "game_server/ai/creature_ai.h"
+#include "game_server/ai/creature_facing.h"
+#include "game_server/ai/player_approach_tracker.h"
 #include "ai/creature_ai_combat_state.h"
+#include "math/math_utils.h"
 #include "binary_io/vector_sink.h"
 
 #include <algorithm>
@@ -511,7 +514,15 @@ namespace mmo
 					continue;
 				}
 
-				if (e == trigger_event::OnGossipAction)
+				if (e == trigger_event::OnPlayerApproach)
+				{
+					// Every radius is watched on its own, so an event only reacts to its own one
+					if (data.empty() || data[0] != GetPlayerApproachRadius(triggerEvent))
+					{
+						continue;
+					}
+				}
+				else if (e == trigger_event::OnGossipAction)
 				{
 					const uint32 menuId = triggerEvent.data_size() > 0 ? triggerEvent.data(0) : 0;
 					const uint32 actionId = triggerEvent.data_size() > 1 ? triggerEvent.data(1) : 0;
@@ -575,6 +586,70 @@ namespace mmo
 
 				unitTrigger(std::cref(*triggerEntry), std::ref(*this), triggeringUnit);
 			}
+		}
+	}
+
+	std::vector<uint32> GameCreatureS::GetPlayerApproachRadii() const
+	{
+		std::vector<uint32> radii;
+		const auto collect = [this, &radii](const uint32 triggerId)
+		{
+			const auto* entry = GetProject().triggers.getById(triggerId);
+			if (entry == nullptr)
+			{
+				return;
+			}
+
+			for (const auto& triggerEvent : entry->newevents())
+			{
+				if (triggerEvent.type() != trigger_event::OnPlayerApproach)
+				{
+					continue;
+				}
+
+				const uint32 radius = GetPlayerApproachRadius(triggerEvent);
+				if (std::find(radii.begin(), radii.end(), radius) == radii.end())
+				{
+					radii.push_back(radius);
+				}
+			}
+		};
+
+		std::for_each(GetEntry().triggers().begin(), GetEntry().triggers().end(), collect);
+		std::for_each(m_spawnAdditionalTriggers.begin(), m_spawnAdditionalTriggers.end(), collect);
+		return radii;
+	}
+
+	bool GameCreatureS::CanTurnOnTheSpot() const
+	{
+		return CanTurnToFaceTarget(*this) && !IsInCombat() && !IsMoving();
+	}
+
+	void GameCreatureS::TurnTowards(const GameObjectS& object)
+	{
+		// Nothing to look at when both stand on the same spot
+		constexpr float minDistance = 0.1f;
+		if (!CanTurnOnTheSpot() || GetSquaredDistanceTo(object.GetPosition(), false) < minDistance * minDistance)
+		{
+			return;
+		}
+
+		GetMover().Teleport(GetPosition(), GetAngle(object));
+	}
+
+	void GameCreatureS::TurnToHomeFacing()
+	{
+		// A creature that wanders or escorts somebody looks where it goes
+		if (!m_ai || GetMovementType() != creature_movement::None || m_hasFollowTarget || !CanTurnOnTheSpot())
+		{
+			return;
+		}
+
+		const Radian homeFacing(m_ai->GetHome().orientation);
+		constexpr float tolerance = 0.01f;
+		if (std::fabs(NormalizeFacingSigned(homeFacing - GetFacing()).GetValueRadians()) > tolerance)
+		{
+			GetMover().Teleport(GetPosition(), homeFacing);
 		}
 	}
 
