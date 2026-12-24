@@ -138,6 +138,9 @@ namespace mmo
 		/// @copydoc IDatabase::ListGroups
 		std::optional<std::vector<uint64>> ListGroups() override;
 
+		/// @copydoc IGroupDatabase::LoadGroups
+		std::optional<std::vector<GroupData>> LoadGroups() override;
+
 		/// @copydoc IDatabase::LoadGroup
 		std::optional<GroupData> LoadGroup(uint64 groupId) override;
 

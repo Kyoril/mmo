@@ -21,6 +21,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/channels/channel_rooms.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/friends/friend_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/groups/group.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/groups/group_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/guilds/guild.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/guilds/guild_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/social_relations.cpp

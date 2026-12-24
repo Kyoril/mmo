@@ -17,6 +17,7 @@
 #include <format>
 #include <ctime>
 #include <sstream>
+#include <unordered_map>
 
 #include "game/character_customization/customizable_avatar_definition.h"
 #include "game_server/character_data.h"
@@ -1999,6 +2000,53 @@ namespace mmo
 		// There was an error
 		PrintDatabaseError();
 		return {};
+	}
+
+	std::optional<std::vector<GroupData>> MySQLDatabase::LoadGroups()
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		std::vector<GroupData> groups;
+		std::unordered_map<uint64, size_t> positions;
+
+		mysql::Select groupSelect(m_connection, "SELECT `id`, `leader`, `loot_method`, `loot_treshold`, COALESCE(`loot_master`, 0) FROM `group` ORDER BY `id`");
+		if (!groupSelect.Success())
+		{
+			PrintDatabaseError();
+			return {};
+		}
+		for (mysql::Row row(groupSelect); row; row = mysql::Row::Next(groupSelect))
+		{
+			GroupData group;
+			row.GetField(0, group.id);
+			row.GetField(1, group.leaderGuid);
+			row.GetField<uint8, uint16>(2, group.lootMethod);
+			row.GetField<uint8, uint16>(3, group.lootThreshold);
+			row.GetField(4, group.lootMaster);
+			positions[group.id] = groups.size();
+			groups.push_back(std::move(group));
+		}
+
+		mysql::Select memberSelect(m_connection, "SELECT m.`group`, m.`guid`, c.`name` FROM `group_members` m JOIN `characters` c ON c.`id` = m.`guid` ORDER BY m.`group`, m.`guid`");
+		if (!memberSelect.Success())
+		{
+			PrintDatabaseError();
+			return {};
+		}
+		for (mysql::Row row(memberSelect); row; row = mysql::Row::Next(memberSelect))
+		{
+			uint64 groupId = 0;
+			GroupMemberData member;
+			row.GetField(0, groupId);
+			row.GetField(1, member.guid);
+			row.GetField(2, member.name);
+			if (const auto it = positions.find(groupId); it != positions.end())
+			{
+				groups[it->second].members.push_back(std::move(member));
+			}
+		}
+
+		return groups;
 	}
 
 	std::optional<GroupData> MySQLDatabase::LoadGroup(uint64 groupId)

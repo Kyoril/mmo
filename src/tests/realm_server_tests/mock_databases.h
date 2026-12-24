@@ -139,6 +139,8 @@ struct MockGroupDatabase : IGroupDatabase
         disbandedGroupId = groupId;
     }
 
+    std::optional<std::vector<GroupData>> LoadGroups() override { return std::vector<GroupData>{}; }
+
     std::optional<std::vector<uint64>> ListGroups() override
     {
         return groupIdsToReturn;

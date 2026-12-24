@@ -83,6 +83,22 @@ namespace mmo
 		RemovedFromGuild,
 		GuildRoster,
 
+		OpenGroup = 500,
+		GroupRoster,
+		CloseGroup,
+		InviteToGroup,
+		AcceptGroupInvitation,
+		DeclineGroupInvitation,
+		RemoveFromGroup,
+		LeaveGroup,
+		DisbandGroup,
+		SetGroupLoot,
+		GroupInvitation,
+		GroupInvitationDeclined,
+		GroupResult,
+		GroupDisbanded,
+		GroupChanged,
+
 		// Between workers
 		FindGuildPositions = 900,
 		GuildPositions
