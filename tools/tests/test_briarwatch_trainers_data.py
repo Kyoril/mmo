@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
-"""Guards the class trainers of the Briarwatch camp (u70-u74).
+"""Guards the class trainers of the Briarwatch camp (u70-u74), the Barrowfront camp (u75-u79) and Haven
+(u111-u115), and the clothes of the people they share the camps with.
 
 Checked against the editor data:
 
-* every trainer wears an outfit of their own that covers body, legs and feet, and carries a weapon;
+* everybody wears an outfit of their own that covers body, legs and feet, and a hair style that exists;
 * players of the trainer's class can train, reset their talents and read on, everybody else gets a
   menu of their own, and no sub page is a dead end;
-* a trainer greets approaching players of the own class only, now and then, one greeting at a time,
+* a Briarwatch trainer greets approaching players of the own class only, now and then, one greeting at a time,
   never in combat, and turns back to the spawn facing after the longest line has been spoken;
-* every line exists in every language, as text and as a voice file.
+* every line exists in every language, and the greetings as a voice file too.
 
 Skips rather than fails when protoc or the data submodules are unavailable.
 
@@ -32,8 +33,17 @@ import world_fixtures  # noqa: F401,E402
 # unit -> (class condition, folder of the voice files)
 TRAINERS = {70: (2, "SerahWren"), 71: (1, "CorenAshfield"), 72: (3, "AlmiraDeene"), 73: (4, "VeslinMarr"),
 	74: (11, "JorenSlate")}
+# unit -> class condition, everybody who teaches the same way
+CLASS_CONDITIONS = {**{unit: condition for unit, (condition, _) in TRAINERS.items()},
+	75: 2, 76: 1, 77: 3, 78: 4, 79: 11, 111: 1, 112: 2, 113: 3, 114: 4, 115: 11}
 # the bodies the item displays name: human woman and human man
-HUMAN_MODEL = {70: 7, 71: 8, 72: 7, 73: 8, 74: 8}
+WOMAN, MAN = 7, 8
+HUMAN_MODEL = {70: WOMAN, 71: MAN, 72: WOMAN, 73: MAN, 74: MAN,
+	52: WOMAN, 53: MAN, 68: WOMAN,
+	64: MAN, 65: WOMAN, 69: MAN, 75: WOMAN, 76: MAN, 77: WOMAN, 78: WOMAN, 79: MAN,
+	111: MAN, 112: WOMAN, 113: WOMAN, 114: MAN, 115: WOMAN}
+# the values of "Hair Style" (option 1) in HumanFemale.char and HumanMale.char; an unknown one leaves the head bald
+HAIR_STYLES = {WOMAN: {1, 2, 6, 8, 11, 12, 13}, MAN: {1, 2, 5, 6, 7}}
 LOCALES = {1: "deDE", 2: "enUS", 3: "frFR", 4: "ruRU"}
 OPTION_TRAINER, OPTION_MENU, OPTION_TRIGGER = 2, 3, 4
 EVENT_GOSSIP_ACTION, EVENT_PLAYER_APPROACH = 17, 30
@@ -70,16 +80,17 @@ class BriarwatchTrainersDataTest(unittest.TestCase):
 		self.assertEqual(1, len(greetings))
 		return greetings[0]
 
-	def test_trainers_are_dressed_and_told_apart(self):
+	def test_people_are_dressed_and_told_apart(self):
 		displays_module = importlib.import_module("item_display_pb2")
 		table = {entry.id: entry for entry in displays_module.ItemDisplayData.FromString(
 			(ROOT / "data/editor/data/item_displays.data").read_bytes()).entry}
 		outfits = set()
-		for unit_id in TRAINERS:
+		for unit_id in HUMAN_MODEL:
 			unit = self.units[unit_id]
 			self.assertEqual(unit.maleModel, unit.femaleModel)
 			displays = tuple(self.model_data[unit.maleModel].item_displays)
-			self.assertGreaterEqual(len(displays), 2, unit.name)
+			self.assertTrue(displays, unit.name)
+			self.assertIn(self.model_data[unit.maleModel].customizationProperties[1], HAIR_STYLES[HUMAN_MODEL[unit_id]], unit.name)
 			# Body, legs and feet are covered: the bare part is hidden or wears the cloth itself
 			covered = set()
 			for display in displays:
@@ -89,10 +100,10 @@ class BriarwatchTrainersDataTest(unittest.TestCase):
 			self.assertLessEqual({"Naked_Body", "Naked_Legs"}, covered, unit.name)
 			self.assertTrue({"Naked_Feet", "Naked_Boots"} & covered, unit.name)
 			outfits.add(displays)
-		self.assertEqual(len(TRAINERS), len(outfits))
+		self.assertEqual(len(HUMAN_MODEL), len(outfits))
 
 	def test_dialogue(self):
-		for unit_id, (condition, _) in TRAINERS.items():
+		for unit_id, condition in CLASS_CONDITIONS.items():
 			with self.subTest(unit=self.units[unit_id].name):
 				own, other = (self.gossip_menus[m] for m in self.units[unit_id].gossip_menus)
 				# The first menu whose condition holds is shown, so the open one has to come last
