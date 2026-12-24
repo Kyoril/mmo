@@ -42,6 +42,9 @@ namespace mmo
 
 		typedef std::list<std::shared_ptr<Player>> Players;
 
+		/// Emitted when a world instance does not exist any more.
+		signal<void(const InstanceId&)> instanceDestroyed;
+
 	public:
 
 		/// Initializes a new instance of the player manager class.
@@ -124,7 +127,7 @@ namespace mmo
 		/// Broadcasts the Message of the Day to all connected players.
 		void BroadcastMessageOfTheDay(const String& motd);
 
-		/// Called when a world instance has been destroyed. Clears any dungeon bindings for that instance.
+		/// Called when a world instance has been destroyed. Clears the dungeon bindings of all players for that instance.
 		/// @param instanceId The instance id that was destroyed.
 		void OnInstanceDestroyed(InstanceId instanceId);
 

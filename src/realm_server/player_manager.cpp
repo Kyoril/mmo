@@ -4,7 +4,6 @@
 #include "player.h"
 
 #include <vector>
-#include "player_group.h"
 #include "motd_manager.h"
 
 #include "base/macros.h"
@@ -232,15 +231,10 @@ namespace mmo
 
 	void PlayerManager::OnInstanceDestroyed(InstanceId instanceId)
 	{
-		// Clear dungeon bindings for all players and their groups
 		ForEachPlayer([&instanceId](Player& player) {
 			player.ClearDungeonBindingByInstanceId(instanceId);
 		});
 
-		// Nobody of the group has to be online.
-		for (const auto& [id, group] : PlayerGroup::ms_groupsById)
-		{
-			group->RemoveInstanceBindingByInstanceId(instanceId);
-		}
+		instanceDestroyed(instanceId);
 	}
 }

@@ -83,10 +83,10 @@ namespace mmo
 	/// Represents data of a player group.
 	struct GroupData
 	{
+		uint64 id = 0;
+
 		/// Guid of the group leader.
 		uint64 leaderGuid;
-
-		String leaderName;
 
 		/// Loot method for the group.
 		uint8 lootMethod = 3;
@@ -274,8 +274,9 @@ namespace mmo
 		virtual void AddGroupMember(uint64 groupId, uint64 memberGuid) = 0;
 		virtual void RemoveGroupMember(uint64 groupId, uint64 memberGuid) = 0;
 		virtual void DisbandGroup(uint64 groupId) = 0;
-		virtual std::optional<std::vector<uint64>> ListGroups() = 0;
-		virtual std::optional<GroupData> LoadGroup(uint64 groupId) = 0;
+
+		/// Loads all groups with their members.
+		virtual std::optional<std::vector<GroupData>> LoadGroups() = 0;
 	};
 
 	/// Guild management operations.

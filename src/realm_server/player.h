@@ -52,7 +52,8 @@ namespace mmo
 	class LoginConnector;
 	class WorldManager;
 	class World;
-	class PlayerGroup;
+	class GroupPlacement;
+	class GroupSessions;
 	class ShardService;
 	struct ClosingNotice;
 	struct Placement;
@@ -79,11 +80,13 @@ namespace mmo
 			std::shared_ptr<Client> connection,
 			std::string address,
 			const proto::Project &project,
-			IdGenerator<uint64> &groupIdGenerator,
 			RealmModules &modules,
 			TimeOfDayManager &timeOfDayManager,
 			ShardService &shardService,
-			MessageBus &messageBus);
+			MessageBus &messageBus,
+			const GroupSessions &groupSessions,
+			GroupPlacement &groupPlacement);
+
 		/// Disconnects the player if still connected.
 		///
 		/// @param reason Sent to the client before the connection closes so it can tell the player
@@ -178,21 +181,6 @@ namespace mmo
 		/// Gets the world instance id the character is currently in.
 		const InstanceId &GetWorldInstanceId() const { return m_instanceId; }
 
-		/// Gets the player's current group.
-		std::shared_ptr<PlayerGroup> GetGroup() const { return m_group; }
-
-		/// Sets the pending inviter guid for a group invite.
-		void SetInviterGuid(uint64 inviter);
-
-		/// Sets the player's current group.
-		void SetGroup(std::shared_ptr<PlayerGroup> group) { m_group = std::move(group); }
-
-		/// Sends a party invite to this player.
-		void SendPartyInvite(const String &inviterName);
-
-		/// Declines a pending group invite (if available).
-		void DeclineGroupInvite();
-
 		/// Gets the world node this player is currently on.
 		std::shared_ptr<World> GetWorld() const { return m_world.lock(); }
 
@@ -203,9 +191,6 @@ namespace mmo
 			const std::shared_ptr<World> world = m_world.lock();
 			return world ? world : m_joiningWorld.lock();
 		}
-
-		/// Builds a party member stats packet for this player.
-		void BuildPartyMemberStatsPacket(game::OutgoingPacket &packet, uint32 groupUpdateFlags, const Player& viewer) const;
 
 		/// Notifies the player that their guild membership has changed.
 		void GuildChange(uint64 guildId);
@@ -460,8 +445,6 @@ namespace mmo
 		/// @param instanceId Instance the character should end up in, or nil to let the world node decide.
 		void SendTeleportRequest(uint32 mapId, const Vector3 &position, const Radian &facing, const InstanceId &instanceId = {}) const;
 
-		void SendPartyOperationResult(PartyOperation operation, PartyResult result, const String &playerName);
-
 	public:
 		struct PacketHandlerRegistrationHandle final
 		{
@@ -601,7 +584,6 @@ namespace mmo
 		LoginConnector &m_loginConnector;
 		AsyncDatabase &m_database;
 		const proto::Project &m_project;
-		IdGenerator<uint64> &m_groupIdGenerator;
 		std::shared_ptr<Client> m_connection;
 		std::string m_address;	   // IP address in string format
 		std::string m_accountName; // Account name in uppercase letters
@@ -659,7 +641,6 @@ namespace mmo
 
 		Vector3 m_transferPosition{};
 		float m_transferFacing = 0.0f;
-		std::shared_ptr<PlayerGroup> m_group;
 
 		PacketHandlerHandleContainer m_proxyHandlers;
 
@@ -711,9 +692,6 @@ namespace mmo
 
 		IdGenerator<uint64> m_callbackIdGenerator;
 		std::map<uint64, CharacterLocationAsyncCallback> m_characterLocationCallbacks;
-		uint64 m_inviterGuid = 0;
-
-		scoped_connection m_onGroupLoaded;
 
 		RealmModules &m_modules;
 
@@ -722,6 +700,12 @@ namespace mmo
 		/// Decides which world node and which shard the character plays on.
 		ShardService &m_shardService;
 		MessageBus &m_messageBus;
+
+		/// The groups of the characters this worker plays.
+		const GroupSessions &m_groupSessions;
+
+		/// Gathers groups in one shard, and knows the dungeons they have open.
+		GroupPlacement &m_groupPlacement;
 
 		/// Whether the character entered the world and did not leave it since. Stays set while it
 		/// changes maps.
@@ -764,15 +748,9 @@ namespace mmo
 		/// Requests the current character list from the database and notifies the client.
 		void DoCharEnum();
 
-		void OnGroupLoaded(PlayerGroup &group);
-
 		/// Sets the group id in the character data sent to a world node to the group the character is
 		/// actually a member of right now.
 		void SyncCharacterGroupId();
-
-		/// Tells the world node this character's group and its loot rules, loot master included.
-		/// @param world The world node the character is on. Requires m_group.
-		void NotifyWorldOfGroup(World& world) const;
 
 	private:
 		/// @copydoc mmo::auth::IConnectionListener::connectionLost()
@@ -804,18 +782,6 @@ namespace mmo
 		PacketParseResult OnDbQuery(game::IncomingPacket &packet);
 		PacketParseResult OnSetActionBarButton(game::IncomingPacket &packet);
 		PacketParseResult OnMoveWorldPortAck(game::IncomingPacket &packet);
-		PacketParseResult OnGroupInvite(game::IncomingPacket &packet);
-		PacketParseResult OnGroupUninvite(game::IncomingPacket &packet);
-		PacketParseResult OnGroupAccept(game::IncomingPacket &packet);
-		PacketParseResult OnGroupDecline(game::IncomingPacket &packet);
-		PacketParseResult OnGroupLeave(game::IncomingPacket& packet);
-		PacketParseResult OnGroupDisband(game::IncomingPacket& packet);
-
-		/// Handles a party ping request from the client.
-		PacketParseResult OnPartyPing(game::IncomingPacket& packet);
-
-		/// Handles a client request to change the group's loot method.
-		PacketParseResult OnSetLootMethod(game::IncomingPacket& packet);
 
 		/// Handles a client request to reset the dungeon instances this character is bound to.
 		PacketParseResult OnResetInstances(game::IncomingPacket& packet);
@@ -856,10 +822,6 @@ namespace mmo
 		void SendClosingState();
 
 		PacketParseResult OnLeaveLoginQueue(game::IncomingPacket &packet);
-
-	private:
-		// Helper methods for character deletion
-		void HandleCharacterGroupOnDelete(uint64 charGuid);
 
 #ifdef MMO_WITH_DEV_COMMANDS
 		PacketParseResult OnCheatTeleportToPlayer(game::IncomingPacket &packet);

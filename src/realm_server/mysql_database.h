@@ -135,11 +135,8 @@ namespace mmo
 		/// @copydoc IDatabase::DisbandGroup
 		void DisbandGroup(uint64 groupId) override;
 
-		/// @copydoc IDatabase::ListGroups
-		std::optional<std::vector<uint64>> ListGroups() override;
-
-		/// @copydoc IDatabase::LoadGroup
-		std::optional<GroupData> LoadGroup(uint64 groupId) override;
+		/// @copydoc IGroupDatabase::LoadGroups
+		std::optional<std::vector<GroupData>> LoadGroups() override;
 
 		/// @copydoc IDatabase::GetCharacterNameById
 		std::optional<String> GetCharacterNameById(uint64 characterId) override;

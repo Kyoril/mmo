@@ -14,7 +14,7 @@ import re
 import unittest
 
 REALM_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "src", "realm_server"))
-FORBIDDEN_FILES = {"player.h", "player_manager.h", "player_group.h", "world.h", "world_manager.h"}
+FORBIDDEN_FILES = {"player.h", "player_manager.h", "world.h", "world_manager.h"}
 FORBIDDEN_FOLDERS = {"sessions", "modules"}
 INCLUDE = re.compile(r'^\s*#\s*include\s*["<]([^">]+)[">]', re.MULTILINE)
 

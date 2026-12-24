@@ -74,6 +74,13 @@ namespace mmo
 		/// The player's character entered the world after logging in.
 		virtual void OnEnteredWorld(Player& player) {}
 
+		/// The player's character arrived on a world node after a map or shard change.
+		virtual void OnWorldChanged(Player& player, World& world) {}
+
+		/// The world node reported how the player's character is doing. The character data is up to date.
+		/// @param nearbyMembers Members of its group who see the character themselves.
+		virtual void OnStatsReported(Player& player, const std::vector<uint64>& nearbyMembers) {}
+
 		/// The player's character left the world (logout to character selection or disconnect).
 		/// Character data is still available.
 		virtual void OnLeftWorld(Player& player) {}
@@ -157,6 +164,22 @@ namespace mmo
 			for (const auto& module : m_modules)
 			{
 				module->OnEnteredWorld(player);
+			}
+		}
+
+		void OnWorldChanged(Player& player, World& world) const
+		{
+			for (const auto& module : m_modules)
+			{
+				module->OnWorldChanged(player, world);
+			}
+		}
+
+		void OnStatsReported(Player& player, const std::vector<uint64>& nearbyMembers) const
+		{
+			for (const auto& module : m_modules)
+			{
+				module->OnStatsReported(player, nearbyMembers);
 			}
 		}
 

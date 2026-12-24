@@ -96,61 +96,6 @@ struct MockMOTDDatabase : IMOTDDatabase
 };
 
 // -----------------------------------------------------------------------
-// MockGroupDatabase
-// -----------------------------------------------------------------------
-
-struct MockGroupDatabase : IGroupDatabase
-{
-    std::optional<GroupData> groupToReturn;
-    std::vector<uint64> groupIdsToReturn;
-
-    std::optional<uint64> lastCreatedGroupId;
-    std::optional<uint64> disbandedGroupId;
-    std::vector<std::pair<uint64,uint64>> addedMembers;
-    std::vector<std::pair<uint64,uint64>> removedMembers;
-
-    void CreateGroup(uint64 id, uint64 leaderGuid, uint8, uint8) override
-    {
-        lastCreatedGroupId = id;
-        if (!groupToReturn)
-        {
-            GroupData g;
-            g.leaderGuid = leaderGuid;
-            groupToReturn = g;
-        }
-    }
-
-    void SetGroupLootMethod(uint64, uint8, uint64, uint8) override {}
-
-    void SetGroupLeader(uint64, uint64) override {}
-
-    void AddGroupMember(uint64 groupId, uint64 memberGuid) override
-    {
-        addedMembers.emplace_back(groupId, memberGuid);
-    }
-
-    void RemoveGroupMember(uint64 groupId, uint64 memberGuid) override
-    {
-        removedMembers.emplace_back(groupId, memberGuid);
-    }
-
-    void DisbandGroup(uint64 groupId) override
-    {
-        disbandedGroupId = groupId;
-    }
-
-    std::optional<std::vector<uint64>> ListGroups() override
-    {
-        return groupIdsToReturn;
-    }
-
-    std::optional<GroupData> LoadGroup(uint64) override
-    {
-        return groupToReturn;
-    }
-};
-
-// -----------------------------------------------------------------------
 // MockPetDatabase
 // -----------------------------------------------------------------------
 

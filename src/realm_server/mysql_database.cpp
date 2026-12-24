@@ -17,6 +17,7 @@
 #include <format>
 #include <ctime>
 #include <sstream>
+#include <unordered_map>
 
 #include "game/character_customization/customizable_avatar_definition.h"
 #include "game_server/character_data.h"
@@ -1923,8 +1924,9 @@ namespace mmo
 			}
 
 			if (!m_connection.Execute(std::format(
-				"UPDATE `characters` SET `last_group` = NULL WHERE `id` = '{0}' LIMIT 1"
+				"UPDATE `characters` SET `last_group` = NULL WHERE `id` = '{0}' AND `last_group` = '{1}' LIMIT 1"
 				, memberGuid
+				, groupId
 			)))
 			{
 				PrintDatabaseError();
@@ -1975,88 +1977,51 @@ namespace mmo
 		}
 	}
 
-	std::optional<std::vector<uint64>> MySQLDatabase::ListGroups()
+	std::optional<std::vector<GroupData>> MySQLDatabase::LoadGroups()
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		mysql::Select select(m_connection, "SELECT `id` FROM `group`");
-		if (select.Success())
-		{
-			std::vector<uint64> result;
-			mysql::Row row(select);
-			while (row)
-			{
-				uint64 groupId = 0;
-				row.GetField(0, groupId);
-				result.push_back(groupId);
-				// Next row
-				row = mysql::Row::Next(select);
-			}
+		std::vector<GroupData> groups;
+		std::unordered_map<uint64, size_t> positions;
 
-			return result;
-		}
-
-		// There was an error
-		PrintDatabaseError();
-		return {};
-	}
-
-	std::optional<GroupData> MySQLDatabase::LoadGroup(uint64 groupId)
-	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
-
-		// Load group data
-		mysql::Select groupSelect(m_connection, std::format(
-			"SELECT `leader`, `name`, `loot_method`, `loot_treshold`, `loot_master` FROM `group` g LEFT JOIN `characters` c ON `c`.`id` = `g`.`leader` WHERE `g`.`id` = '{0}' LIMIT 1"
-			, groupId
-		));
-		if (groupSelect.Success())
-		{
-			mysql::Row groupRow(groupSelect);
-			if (groupRow)
-			{
-				GroupData groupData;
-				groupRow.GetField(0, groupData.leaderGuid);
-				groupRow.GetField(1, groupData.leaderName);
-				groupRow.GetField<uint8, uint16>(2, groupData.lootMethod);
-				groupRow.GetField<uint8, uint16>(3, groupData.lootThreshold);
-				groupRow.GetField(4, groupData.lootMaster);
-
-				// Load group members
-				mysql::Select memberSelect(m_connection, std::format(
-					"SELECT `guid`, `name` FROM `group_members` g LEFT JOIN `characters` c ON `c`.`id` = `g`.`guid` WHERE `g`.`group` = '{0}' LIMIT 40"
-					, groupId
-				));
-
-				if (memberSelect.Success())
-				{
-					mysql::Row memberRow(memberSelect);
-					while (memberRow)
-					{
-						uint64 memberGuid = 0;
-						String name;
-						memberRow.GetField(0, memberGuid);
-						memberRow.GetField(1, name);
-						groupData.members.emplace_back(memberGuid, name);
-
-						// Next row
-						memberRow = mysql::Row::Next(memberSelect);
-					}
-				}
-				else
-				{
-					PrintDatabaseError();
-					throw mysql::Exception("Could not load group members");
-				}
-				return groupData;
-			}
-		}
-		else
+		mysql::Select groupSelect(m_connection, "SELECT `id`, `leader`, `loot_method`, `loot_treshold`, COALESCE(`loot_master`, 0) FROM `group` ORDER BY `id`");
+		if (!groupSelect.Success())
 		{
 			PrintDatabaseError();
+			return {};
+		}
+		for (mysql::Row row(groupSelect); row; row = mysql::Row::Next(groupSelect))
+		{
+			GroupData group;
+			row.GetField(0, group.id);
+			row.GetField(1, group.leaderGuid);
+			row.GetField<uint8, uint16>(2, group.lootMethod);
+			row.GetField<uint8, uint16>(3, group.lootThreshold);
+			row.GetField(4, group.lootMaster);
+			positions[group.id] = groups.size();
+			groups.push_back(std::move(group));
 		}
 
-		return {};
+		mysql::Select memberSelect(m_connection, "SELECT m.`group`, m.`guid`, c.`name` FROM `group_members` m JOIN `characters` c ON c.`id` = m.`guid` ORDER BY m.`group`, m.`guid`");
+		if (!memberSelect.Success())
+		{
+			PrintDatabaseError();
+			return {};
+		}
+		for (mysql::Row row(memberSelect); row; row = mysql::Row::Next(memberSelect))
+		{
+			uint64 groupId = 0;
+			GroupMemberData member;
+			row.GetField(0, groupId);
+			row.GetField(1, member.guid);
+			row.GetField(2, member.name);
+			if (const auto it = positions.find(groupId); it != positions.end())
+			{
+				groups[it->second].members.push_back(std::move(member));
+			}
+		}
+
+		return groups;
 	}
 
 	std::optional<String> MySQLDatabase::GetCharacterNameById(uint64 characterId)

@@ -1582,8 +1582,24 @@ namespace mmo
 			m_character->ChatEmote(message);
 			break;
 		default:
-			DLOG("TODO: Unsupported local chat type " << static_cast<int32>(type) << "!");
+			WLOG("Chat type " << static_cast<int32>(type) << " is not spoken by a character, message ignored");
+			break;
 		}
+	}
+
+	void Player::SendSystemMessage(const std::string& message) const
+	{
+		SendPacket([&message](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::ChatMessage);
+			packet
+				<< io::write_packed_guid(0)
+				<< io::write<uint8>(ChatType::System)
+				<< io::write_range(message)
+				<< io::write<uint8>(0)
+				<< io::write<uint8>(0);
+			packet.Finish();
+		});
 	}
 
 	bool Player::IsLooting() const

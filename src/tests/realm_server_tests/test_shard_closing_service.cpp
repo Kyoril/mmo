@@ -159,7 +159,6 @@ TEST_CASE("group members inside stay together and nobody is pulled out or in", "
 
 	SECTION("somebody outside who joins the group goes to its target")
 	{
-		f.service->OnLeftGroup(1);
 		f.service->ReconcileGroup(7, 2, { 2, 3 });
 		f.Wait(5 * Second);
 		// 3 is in the target already.
