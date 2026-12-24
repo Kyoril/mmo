@@ -4,6 +4,7 @@
 #include "regular_update.h"
 
 #include "base/clock.h"
+#include "base/heap_memory.h"
 #include "base/timer_queue.h"
 
 #include <algorithm>
@@ -30,6 +31,12 @@ namespace mmo
 		, m_lastTick(GetAsyncTimeMs())
 		, m_triggerHandler(triggerHandler)
 	{
+		// Every way an instance can end fires this signal.
+		instanceDestroyed.connect([this](const InstanceId&)
+			{
+				m_heapRelease.OnMemoryFreed(GetAsyncTimeMs());
+			});
+
 		ScheduleNextUpdate();
 	}
 
@@ -239,6 +246,11 @@ namespace mmo
 
 		// Check for empty dungeon instances that should be cleaned up
 		CheckEmptyDungeonInstances();
+
+		if (m_heapRelease.IsDue(update.GetTimestamp()))
+		{
+			ReleaseUnusedHeap();
+		}
 	}
 
 	void WorldInstanceManager::ScheduleNextUpdate()

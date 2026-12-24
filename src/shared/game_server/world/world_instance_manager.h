@@ -5,6 +5,7 @@
 #include "base/non_copyable.h"
 #include "world_instance.h"
 #include "map_static_data.h"
+#include "heap_release_timer.h"
 #include "tick_statistics.h"
 #include "game/game.h"
 
@@ -121,6 +122,9 @@ namespace mmo
 		WorldInstances m_worldInstances;
 
 		GameTime m_lastTick;
+
+		/// When the memory of closed instances is given back to the system.
+		HeapReleaseTimer m_heapRelease;
 
 		/// How long the updates of all instances take, logged once a minute.
 		TickStatistics m_tickStatistics;
