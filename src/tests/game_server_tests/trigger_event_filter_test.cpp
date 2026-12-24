@@ -132,3 +132,12 @@ TEST_CASE("The instance created event has a value the data files can reference",
 	CHECK(static_cast<uint32>(trigger_event::OnInstanceCreated) == 29);
 	CHECK(trigger_event::OnInstanceCreated < trigger_event::Count_);
 }
+
+TEST_CASE("The player approach event and its actions have values the data files can reference", "[trigger_filter]")
+{
+	// The class trainers' greetings in triggers.data store these as raw integers.
+	CHECK(static_cast<uint32>(trigger_event::OnPlayerApproach) == 30);
+	CHECK(static_cast<uint32>(trigger_actions::PlayEmote) == 43);
+	CHECK(static_cast<uint32>(trigger_actions::Turn) == 44);
+	CHECK(static_cast<uint32>(proto::PlayerMeetsCondition) == 16);
+}
