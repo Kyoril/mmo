@@ -307,12 +307,15 @@ namespace mmo
 
 		m_server->connected().connect(*this, &PlayerServer::OnAccepted);
 		m_server->startAccept();
+		m_isStopped = false;
 		ScheduleTick();
 		return true;
 	}
 
 	void PlayerServer::Stop()
 	{
+		m_isStopped = true;
+
 		if (m_server)
 		{
 			m_server->Stop();
@@ -415,6 +418,11 @@ namespace mmo
 
 	void PlayerServer::ScheduleTick()
 	{
+		if (m_isStopped)
+		{
+			return;
+		}
+
 		m_tickTimer.expires_after(m_limits.tickInterval);
 		m_tickTimer.async_wait([this](const asio::error_code& error)
 		{
