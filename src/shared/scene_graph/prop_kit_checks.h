@@ -54,6 +54,8 @@ namespace mmo
 	///        default-kit migration does when it moves a building's furniture into a kit.
 	/// @param model The world model to edit in place.
 	/// @param names Exact mesh ref names to remove.
+	/// @param within If set, only refs whose position lies in this box (world model space) are removed.
 	/// @return How many refs were removed and which names matched nothing.
-	MeshRefRemoval RemoveMeshRefsByName(WorldModel& model, const std::set<String>& names);
+	MeshRefRemoval RemoveMeshRefsByName(WorldModel& model, const std::set<String>& names,
+		const std::optional<AABB>& within = std::nullopt);
 }

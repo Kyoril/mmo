@@ -97,6 +97,32 @@ TEST_CASE("Named mesh refs are removed from every group", "[prop_kit]")
 	CHECK(model.GetGroup(1)->GetMeshRefs()[0].name == "Beam");
 }
 
+TEST_CASE("A mesh ref removal limited to a box leaves refs of the same name elsewhere alone", "[prop_kit]")
+{
+	WorldModelMeshRef gateTower = namedRef("Tower");
+	gateTower.position = Vector3(4.0f, 0.0f, -75.0f);
+	WorldModelMeshRef keepTower = namedRef("Tower");
+	keepTower.position = Vector3(4.0f, 0.0f, 90.0f);
+	WorldModelMeshRef gateWall = namedRef("Wall");
+	gateWall.position = Vector3(4.0f, 0.0f, -75.0f);
+
+	WorldModel model;
+	model.AddGroup().GetMeshRefs() = { gateTower, gateWall };
+	model.AddGroup().GetMeshRefs() = { keepTower };
+
+	const AABB gate(Vector3(-10.0f, -5.0f, -80.0f), Vector3(10.0f, 5.0f, -70.0f));
+	const MeshRefRemoval removal = RemoveMeshRefsByName(model, { "Tower" }, gate);
+
+	CHECK(removal.removed == 1);
+	CHECK(removal.unmatchedNames.empty());
+	REQUIRE(model.GetGroup(0)->GetMeshRefs().size() == 1);
+	CHECK(model.GetGroup(0)->GetMeshRefs()[0].name == "Wall");
+	REQUIRE(model.GetGroup(1)->GetMeshRefs().size() == 1);
+
+	// The tower that is left stands outside of the box, so a re-run reports the name as a miss
+	CHECK(RemoveMeshRefsByName(model, { "Tower" }, gate).unmatchedNames == std::vector<String>{ "Tower" });
+}
+
 TEST_CASE("A re-run of a mesh ref removal removes nothing and names every miss", "[prop_kit]")
 {
 	WorldModel model;

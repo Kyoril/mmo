@@ -517,6 +517,28 @@ namespace mmo
 				removeLights = lightsIt->get<bool>();
 			}
 
+			std::optional<AABB> within;
+			const auto withinIt = entry.find("within");
+			if (withinIt != entry.end())
+			{
+				Vector3 min;
+				Vector3 max;
+				if (!withinIt->is_object() || !withinIt->contains("min") || !withinIt->contains("max") ||
+					!readVector3(*withinIt, "min", min) || !readVector3(*withinIt, "max", max))
+				{
+					ELOG("Prop kit job: removeMeshRefs 'within' must be an object with 'min' and 'max'");
+					return false;
+				}
+
+				if (min.x > max.x || min.y > max.y || min.z > max.z)
+				{
+					ELOG("Prop kit job: removeMeshRefs 'within' has a 'min' above its 'max'");
+					return false;
+				}
+
+				within = AABB(min, max);
+			}
+
 			// Read straight from disk, a cached manager instance could be stale
 			WorldModel model;
 			if (!loadWorldModel(path, model))
@@ -524,10 +546,10 @@ namespace mmo
 				return false;
 			}
 
-			const MeshRefRemoval removal = RemoveMeshRefsByName(model, names);
+			const MeshRefRemoval removal = RemoveMeshRefsByName(model, names, within);
 			for (const String& name : removal.unmatchedNames)
 			{
-				WLOG("Prop kit job: no mesh ref named '" << name << "' in " << path);
+				WLOG("Prop kit job: no mesh ref named '" << name << "' in " << path << (within ? " within the box" : ""));
 			}
 
 			const bool clearsLights = removeLights && !model.GetLights().empty();
