@@ -421,6 +421,29 @@ namespace mmo
 			ask(service, Endpoint::Service(ServiceId::Gate), ListWorkers(), answer, [answer](const WorkerList& list) { sendJson(answer, DescribeWorkers(list)); });
 		}
 
+		/// Drains the worker with the number in 'worker', or has it take players again.
+		template <class Order>
+		void orderWorker(WebService& service, const Request& request, const Answer& answer)
+		{
+			const uint64 number = ReadId(request.getPostFormArguments(), "worker").value_or(0);
+			const auto worker = static_cast<WorkerId>(number <= std::numeric_limits<WorkerId>::max() ? number : 0);
+			ask(service, Endpoint::Service(ServiceId::Gate), Order{ worker }, answer, [answer](const WorkerOrderResult& result)
+			{
+				switch (result.result)
+				{
+				case WorkerOrderResult::Done:
+					sendJson(answer, { { "status", "SUCCESS" } });
+					break;
+				case WorkerOrderResult::OwnProcess:
+					sendRefusal(answer, Status::Conflict, "NOT_POSSIBLE", "The realm is one process, there is no other worker for its players");
+					break;
+				default:
+					sendRefusal(answer, Status::NotFound, "UNKNOWN_WORKER", "There is no such worker");
+					break;
+				}
+			});
+		}
+
 		void retireNode(WebService& service, const Request& request, const Answer& answer)
 		{
 			const std::optional<uint32> countdown = ReadCountdown(request.getPostFormArguments());
@@ -881,6 +904,8 @@ namespace mmo
 		route(Type::Post, "/shards/drain", drainShard);
 		route(Type::Post, "/shards/close", closeShard);
 		route(Type::Get, "/workers", getWorkers);
+		route(Type::Post, "/worker/drain", orderWorker<DrainWorker>);
+		route(Type::Post, "/worker/keep", orderWorker<KeepWorker>);
 		route(Type::Get, "/nodes", getNodes);
 		route(Type::Post, "/nodes/retire", retireNode);
 		route(Type::Post, "/nodes/retire/cancel", cancelRetiring);

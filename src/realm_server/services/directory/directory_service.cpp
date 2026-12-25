@@ -11,12 +11,13 @@ namespace mmo
 		constexpr Endpoint Self = Endpoint::Service(ServiceId::Directory);
 	}
 
-	DirectoryService::DirectoryService(MessageBus& bus)
+	DirectoryService::DirectoryService(MessageBus& bus, CharacterRegistry::Raise raise)
 		: m_bus(bus)
 		, m_accounts([&bus](const WorkerId worker, const uint64 connection, const AccountRegistry::Reason& reason)
 		{
 			bus.Send(Self, Endpoint::Worker(worker), KickSession{ connection, reason.has_value(), static_cast<uint8>(reason.value_or(auth::session_kick_reason::LoggedInElsewhere)) });
 		})
+		, m_claims(std::move(raise))
 	{
 		bus.Handle<CharacterEntered>(Self, [this](const Endpoint sender, const CharacterEntered& message) { OnEntered(sender.GetWorker(), message); });
 		bus.Handle<CharacterLeft>(Self, [this](const Endpoint sender, const CharacterLeft& message) { OnLeft(sender.GetWorker(), message); });
@@ -64,9 +65,39 @@ namespace mmo
 
 		bus.Answer<ClaimCharacter>(Self, [this](const Endpoint sender, const ClaimCharacter& request, const std::function<void(CharacterClaimed)>& answer)
 		{
-			m_claims.Claim(request.character, sender.GetWorker(), request.claim, [answer](const bool isGranted) { answer({ isGranted }); });
+			m_claims.Claim(request.character, sender.GetWorker(), request.claim, [answer](const std::optional<uint64> session) { answer({ session.has_value(), session.value_or(0) }); });
 		});
-		bus.Handle<ReleaseCharacter>(Self, [this](const Endpoint sender, const ReleaseCharacter& message) { m_claims.Release(message.character, sender.GetWorker(), message.claim); });
+		bus.Handle<ReleaseCharacter>(Self, [this](const Endpoint sender, const ReleaseCharacter& message)
+		{
+			const std::optional<CharacterRegistry::Keeper> keeper = message.keeper != 0 ? std::optional(CharacterRegistry::Keeper{ message.keeper, message.link }) : std::nullopt;
+			m_claims.Release(message.character, sender.GetWorker(), message.claim, keeper);
+		});
+	}
+
+	void DirectoryService::RemoveWorker(const WorkerId worker)
+	{
+		std::vector<CharacterLeft> lost;
+		for (const auto& [id, character] : m_characters)
+		{
+			for (const Session& session : character.sessions)
+			{
+				if (session.worker == worker)
+				{
+					lost.push_back({ id, session.session });
+				}
+			}
+		}
+
+		for (const CharacterLeft& left : lost)
+		{
+			OnLeft(worker, left);
+		}
+		m_bus.Publish(Self, WorkerGone{ worker });
+
+		m_claims.RemoveWorker(worker);
+
+		// Last, because a login that waited goes on now.
+		m_accounts.RemoveWorker(worker);
 	}
 
 	void DirectoryService::OnEntered(const WorkerId worker, const CharacterEntered& message)

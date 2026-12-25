@@ -34,6 +34,7 @@ namespace mmo
 		bus.Subscribe<CharacterOnline>(Self, [this](const CharacterOnline& event) { OnOnline(event); });
 		bus.Subscribe<CharacterInWorld>(Self, [this](const CharacterInWorld& event) { OnInWorld(event); });
 		bus.Subscribe<CharacterOffline>(Self, [this](const CharacterOffline& event) { OnSessionEnded(event.character, event.worker, event.session); });
+		bus.Subscribe<WorkerGone>(Self, [this](const WorkerGone& event) { OnWorkerGone(event.worker); });
 		bus.Subscribe<CharacterRenamed>(Self, [this](const CharacterRenamed& event) { OnRenamed(event); });
 		bus.Subscribe<CharacterDeleted>(Self, [this](const CharacterDeleted& event) { OnDeleted(event.character); });
 	}
@@ -310,6 +311,26 @@ namespace mmo
 		if (const Group* const group = FindGroupOf(character); group && wasInWorld)
 		{
 			ShowGroup(*group);
+		}
+	}
+
+	void GroupService::OnWorkerGone(const WorkerId worker)
+	{
+		std::vector<std::pair<uint64, uint64>> ended;
+		for (const auto& [id, character] : m_characters)
+		{
+			for (const Session& session : character.sessions)
+			{
+				if (session.worker == worker)
+				{
+					ended.emplace_back(id, session.id);
+				}
+			}
+		}
+
+		for (const auto& [character, session] : ended)
+		{
+			OnSessionEnded(character, worker, session);
 		}
 	}
 

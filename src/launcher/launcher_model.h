@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "launcher_strings.h"
+
 #include "base/typedefs.h"
 #include "base/non_copyable.h"
 
@@ -24,10 +26,10 @@ namespace mmo
 	struct UpdateSnapshot
 	{
 		UpdatePhase phase = UpdatePhase::Connecting;
-		std::string statusText;
+		LocalizedText statusText;
 		/// A secondary hint below the progress bar, e.g. about connection problems.
 		/// Empty when there is nothing to point out.
-		std::string noticeText;
+		LocalizedText noticeText;
 		/// Download size, measured throughput and estimated remaining time.
 		std::string downloadSizeText;
 		std::string downloadRateText;
@@ -48,10 +50,10 @@ namespace mmo
 	{
 	public:
 		void SetPhase(UpdatePhase phase);
-		void SetStatus(std::string text);
+		void SetStatus(LocalizedText text);
 
 		/// Sets the secondary hint shown below the progress bar. Empty hides it.
-		void SetNotice(std::string text);
+		void SetNotice(LocalizedText text);
 
 		/// `progress` is 0..1, or negative for indeterminate.
 		void SetProgress(float progress);
@@ -62,10 +64,10 @@ namespace mmo
 		void SetPaused(bool paused);
 
 		/// Moves to Ready, enables Play and clears the notice.
-		void SetReady(std::string text);
+		void SetReady(LocalizedText text);
 
 		/// Moves to Failed and reports `error` as the status.
-		void SetFailed(std::string error);
+		void SetFailed(LocalizedText error);
 
 		/// Fills `out` and returns true only if the state changed since `lastVersion`,
 		/// which is updated in place. UI thread only.

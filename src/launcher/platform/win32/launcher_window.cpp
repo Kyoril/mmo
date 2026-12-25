@@ -3,7 +3,9 @@
 #include "launcher_window.h"
 
 #include "canvas.h"
+#include "game_language.h"
 #include "launcher_layout.h"
+#include "launcher_strings.h"
 
 #include "base/macros.h"
 #include "log/default_log_levels.h"
@@ -81,6 +83,19 @@ namespace mmo
 
 			return USER_DEFAULT_SCREEN_DPI;
 		}
+	}
+
+	void ShowErrorBox(const HWND owner, const std::string& title, const std::string& body)
+	{
+		// The texts are UTF-8, which the ANSI version of MessageBox would show as garbage.
+		const auto widen = [](const std::string& text)
+		{
+			const int length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0);
+			std::wstring result(static_cast<size_t>(length), L'\0');
+			MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), result.data(), length);
+			return result;
+		};
+		MessageBoxW(owner, widen(body).c_str(), widen(title).c_str(), MB_OK | MB_ICONERROR);
 	}
 
 	LauncherWindow::LauncherWindow(LauncherModel& model, UpdateWorker& worker)
@@ -274,7 +289,7 @@ namespace mmo
 		{
 			const DWORD error = GetLastError();
 			ELOG("Failed to start the game client (error " << error << ")");
-			ShowMessage("Error", "Failed to start the game client.");
+			ShowMessage(Tr(LauncherText::ErrorTitle), Tr(LauncherText::LaunchFailed));
 			return;
 		}
 
@@ -304,6 +319,17 @@ namespace mmo
 	{
 		const std::string path = GetGameDirectory() + "/launcher.ini";
 		return WritePrivateProfileStringA("Launcher", "KeepOpen", keepOpen ? "1" : "0", path.c_str()) != FALSE;
+	}
+
+	std::optional<LocaleIndex> LauncherWindow::GetLanguage() const
+	{
+		// The game directory is the working directory of the launcher.
+		return ReadGameLanguage(GameConfigPath);
+	}
+
+	bool LauncherWindow::SaveLanguage(const LocaleIndex language)
+	{
+		return WriteGameLanguage(GameConfigPath, language);
 	}
 
 	void LauncherWindow::OpenGameDirectory()
@@ -342,7 +368,7 @@ namespace mmo
 		}
 		UpdateSnapshot snapshot;
 		snapshot.phase = UpdatePhase::Preparing;
-		snapshot.statusText = "Checking game files...";
+		snapshot.statusText = LauncherText::CheckingGameFiles;
 		m_view.ApplySnapshot(snapshot);
 		return true;
 	}
@@ -366,7 +392,7 @@ namespace mmo
 
 	void LauncherWindow::ShowMessage(const std::string& title, const std::string& body)
 	{
-		MessageBoxA(m_handle, body.c_str(), title.c_str(), MB_OK | MB_ICONERROR);
+		ShowErrorBox(m_handle, title, body);
 	}
 
 	void LauncherWindow::RenderAndPresent()

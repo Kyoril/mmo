@@ -51,6 +51,19 @@ namespace mmo
 		return error == std::errc() && read == end && seconds != ConfiguredCountdown ? std::optional(seconds) : std::nullopt;
 	}
 
+	namespace
+	{
+		const char* GetStateName(const WorkerState state)
+		{
+			switch (state)
+			{
+			case WorkerState::Draining: return "draining";
+			case WorkerState::Away: return "away";
+			default: return "active";
+			}
+		}
+	}
+
 	nlohmann::json DescribeWorkers(const WorkerList& list)
 	{
 		nlohmann::json workers = nlohmann::json::array();
@@ -61,6 +74,7 @@ namespace mmo
 				{ "name", entry.name },
 				{ "address", entry.load.clientAddress },
 				{ "port", entry.load.clientPort },
+				{ "state", GetStateName(entry.state) },
 				{ "players", entry.load.players },
 				{ "maxPlayers", entry.load.maxPlayers }
 			});

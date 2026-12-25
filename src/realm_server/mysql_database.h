@@ -122,30 +122,16 @@ namespace mmo
 		/// @copydoc IDatabase::ChatMessage
 		void ChatMessage(uint64 characterId, uint16 type, String message) override;
 
-		/// @copydoc IDatabase::UpdateCharacter
-		void UpdateCharacter(uint64 characterId, uint32 map, const Vector3& position, const Radian& orientation, uint32 level, uint32 xp, uint32 hp, uint32 mana, uint32 rage, uint32 energy, uint32 money, uint32 bankBagSlots, uint32 bindMap, const Vector3& bindPosition, const Radian& bindFacing, const std::vector<uint32>& spellIds, const std::vector<CharacterClassData>& knownClasses, uint32 activeClassId, uint32 timePlayed, const std::vector<uint32>& emoteIds, uint32 moodEmote, uint32 idlePoseEmote, uint32 sitPoseEmote, uint32 sleepPoseEmote) override;
+		SaveResult SaveCharacter(uint64 characterId, uint64 session, const CharacterSave& save) override;
+		SaveResult SaveInventoryItems(uint64 characterId, uint64 session, const std::vector<ItemData>& items) override;
+		SaveResult DeleteInventoryItems(uint64 characterId, uint64 session, const std::vector<uint16>& slots) override;
+		SaveResult SetQuestData(uint64 characterId, uint64 session, uint32 questId, const QuestStatusData& data) override;
+		SaveResult SetCharacterActionButtons(uint64 characterId, uint64 session, uint32 classId, const ActionButtons& buttons) override;
 
-		/// @copydoc IDatabase::UpdateCharacterAuras
-		void UpdateCharacterAuras(uint64 characterId, const std::vector<PersistentAuraData>& auras) override;
-
-		/// @copydoc IDatabase::UpdateCharacterTradeSkills
-		void UpdateCharacterTradeSkills(uint64 characterId, const std::vector<TradeSkillData>& skills) override;
-
-		/// @copydoc IDatabase::UpdateCharacterCooldowns
-		void UpdateCharacterCooldowns(uint64 characterId, const std::vector<std::pair<uint32, GameTime>>& cooldownEnds) override;
+		std::optional<uint64> RaiseSessionNumber(uint64 characterId) override;
 
 		/// @copydoc IDatabase::GetActionButtons
 		std::optional<ActionButtons> GetActionButtons(uint64 characterId, uint32 classId) override;
-
-		// Note: Copy of ActionButtons is intended here
-		/// @copydoc IDatabase::SetCharacterActionButtons
-		void SetCharacterActionButtons(DatabaseId characterId, uint32 classId, ActionButtons buttons) override;
-
-		/// @copydoc IDatabase::LearnSpell
-		void LearnSpell(DatabaseId characterId, uint32 spellId) override;
-
-		/// @copydoc IDatabase::SetQuestData
-		void SetQuestData(DatabaseId characterId, uint32 questId, const QuestStatusData& data) override;
 
 		/// @copydoc IDatabase::GetCharacterLocationDataByName
 		std::optional<CharacterLocationData> GetCharacterLocationDataByName(String characterName) override;
@@ -219,12 +205,6 @@ namespace mmo
 		/// @copydoc IDatabase::SetMessageOfTheDay
 		void SetMessageOfTheDay(const std::string& motd) override;
 
-		/// @copydoc IDatabase::SaveInventoryItems
-		void SaveInventoryItems(uint64 characterId, const std::vector<ItemData>& items) override;
-
-		/// @copydoc IDatabase::DeleteInventoryItems
-		void DeleteInventoryItems(uint64 characterId, const std::vector<uint16>& slots) override;
-
 		/// @copydoc IDatabase::LoadCharacterChannelStates
 		std::optional<std::vector<CharacterChannelState>> LoadCharacterChannelStates(uint64 characterId) override;
 
@@ -262,10 +242,10 @@ namespace mmo
 		std::optional<std::vector<PersistentPetData>> LoadCharacterPets(uint64 characterId) override;
 
 		/// @copydoc IPetDatabase::SaveCharacterPets
-		void SaveCharacterPets(uint64 characterId, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds) override;
+		SaveResult SaveCharacterPets(uint64 characterId, uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds, bool isComplete) override;
 
 		/// @copydoc IPetDatabase::CreateCharacterPet
-		uint64 CreateCharacterPet(uint64 characterId, const PersistentPetData& pet) override;
+		uint64 CreateCharacterPet(uint64 characterId, uint64 session, const PersistentPetData& pet) override;
 
 		/// @copydoc IPetDatabase::DeleteCharacterPets
 		void DeleteCharacterPets(uint64 characterId) override;
@@ -301,6 +281,14 @@ namespace mmo
 		/// Throws mysql::Exception when a statement fails for any other reason or retries run out.
 		/// @param what Short description of the operation, used in log output and the exception.
 		void ExecuteTransactionWithLockRetry(const char* what, uint64 characterId, const std::vector<String>& statements);
+
+		/// Like ExecuteTransactionWithLockRetry, but answers instead of throwing.
+		/// @param session If set, nothing is written unless this is the session number of the character.
+		SaveResult WriteWithLockRetry(const char* what, uint64 characterId, std::optional<uint64> session, const std::vector<String>& statements);
+
+		/// Locks the row of a character for the current transaction.
+		/// @returns Nothing if this session may write, otherwise what came of the write.
+		std::optional<SaveResult> CheckSession(uint64 characterId, uint64 session);
 
 	private:
 		const proto::Project& m_project;

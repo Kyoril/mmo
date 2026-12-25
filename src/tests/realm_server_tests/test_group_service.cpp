@@ -2,6 +2,7 @@
 
 #include "catch.hpp"
 #include "message_bus_fixture.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/directory/directory_service.h"
 #include "realm_server/services/groups/group_service.h"
@@ -88,7 +89,8 @@ namespace
 			[this](std::function<void()> result) { queue.push_back(std::move(result)); } };
 
 		/// The real one, because it is what the service asks and hears.
-		DirectoryService directory{ bus };
+		SessionNumbers numbers;
+		DirectoryService directory{ bus, numbers.GetRaise() };
 		GroupService groups{ bus, asyncDatabase };
 
 		/// What the workers were told, in readable form, each starting with the worker.
@@ -284,6 +286,26 @@ TEST_CASE_METHOD(GroupFixture, "A login that is given up is forgotten silently",
 	Forget();
 	Send(CloseGroup{ Bert, 1 }, ServiceId::Groups, OtherWorker);
 	CHECK(TakeLog().empty());
+	LogIn(Carl);
+	CHECK(TakeLog() == Lines{ "1: group 7 loot 3/0/2: Anna*@1 Bert Carl@1" });
+}
+
+TEST_CASE_METHOD(GroupFixture, "A lost worker is forgotten with everybody who was there", "[groups]")
+{
+	LogIn(Anna);
+	LogIn(Bert, OtherWorker);
+	Open(Carl, OtherWorker);
+	Open(Dora, LocalWorker);
+	Forget();
+
+	directory.RemoveWorker(OtherWorker);
+	Deliver();
+	CHECK(TakeLog().front() == "1: group 7 loot 3/0/2: Anna*@1 Bert Carl");
+
+	// Who was still loading there, too. Otherwise the worker would go on hearing of the group.
+	LogOut(Anna);
+	LogIn(Anna);
+	CHECK(TakeLog() == Lines{ "1: group 7 loot 3/0/2: Anna*@1 Bert Carl" });
 	LogIn(Carl);
 	CHECK(TakeLog() == Lines{ "1: group 7 loot 3/0/2: Anna*@1 Bert Carl@1" });
 }

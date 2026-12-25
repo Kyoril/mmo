@@ -182,7 +182,7 @@ TEST_CASE("Repair can restart a finished updater and recover a failed run", "[la
 	REQUIRE(awaitRun(1));
 	REQUIRE(worker.Stop(std::chrono::seconds(5)));
 	REQUIRE(model.TryGetSnapshot(snapshot, version));
-	INFO(snapshot.statusText);
+	INFO(snapshot.statusText.Resolve());
 	CHECK(snapshot.phase == UpdatePhase::Ready);
 	CHECK(snapshot.playEnabled);
 	{
@@ -200,9 +200,9 @@ TEST_CASE("Repair can restart a finished updater and recover a failed run", "[la
 	REQUIRE(awaitRun(3));
 	REQUIRE(worker.Stop(std::chrono::seconds(5)));
 	REQUIRE(model.TryGetSnapshot(snapshot, version));
-	INFO(snapshot.statusText);
+	INFO(snapshot.statusText.Resolve());
 	CHECK(snapshot.phase == UpdatePhase::Ready);
-	CHECK(snapshot.noticeText.empty());
+	CHECK(snapshot.noticeText.Resolve().empty());
 	std::error_code error;
 	std::filesystem::remove(directory / "list.txt", error);
 	std::filesystem::remove(directory, error);

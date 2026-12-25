@@ -5,6 +5,7 @@
 
 #include "catch.hpp"
 #include "linked_bus_fixture.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/directory/directory_service.h"
 #include "realm_server/services/gate/gate_service.h"
@@ -173,7 +174,8 @@ TEST_CASE_METHOD(LinkedBusFixture, "The players of all workers are counted, thos
 TEST_CASE_METHOD(LinkedBusFixture, "A kick reaches only the worker of the session", "[gate]")
 {
 	LoginServer loginServer;
-	DirectoryService directory{ hub.bus };
+	SessionNumbers numbers;
+	DirectoryService directory{ hub.bus, numbers.GetRaise() };
 	GateService gate{ hub.bus, loginServer };
 	std::vector<std::string> kicked;
 	uint64 account = 7;
@@ -281,4 +283,91 @@ TEST_CASE_METHOD(GateFixture, "A worker that stops gets no more players", "[gate
 	players.ReportLoad("a.example", 8130);
 	report();
 	CHECK(known == 0);
+}
+
+TEST_CASE_METHOD(LinkedBusFixture, "A worker that is drained or away gets no more players", "[gate]")
+{
+	using Names = std::vector<String>;
+	LoginServer loginServer;
+	bool isSecondConnected = true;
+	GateService gate{ hub.bus, loginServer, [&isSecondConnected](const WorkerId worker) { return worker != Second || isSecondConnected; } };
+	Names addresses;
+	gate.workersChanged.connect([&addresses](const std::vector<auth::RealmWorker>& workers)
+	{
+		addresses.clear();
+		for (const auth::RealmWorker& worker : workers)
+		{
+			addresses.push_back(worker.address);
+		}
+	});
+	const auto getAddresses = [&]()
+	{
+		hub.now += constants::OneSecond;
+		gate.Update();
+		return addresses;
+	};
+	const auto order = [this](const auto& message)
+	{
+		uint8 result = 0xFF;
+		hub.bus.Request(Endpoint::Rest(), Gate, message, [&result](const std::optional<WorkerOrderResult>& answer) { result = answer ? answer->result : 0xFF; });
+		DeliverAll();
+		return result;
+	};
+	const auto getStates = [this]()
+	{
+		std::vector<WorkerState> states;
+		// From another process, so that the state survives the way.
+		first.bus.Request(first.bus.GetWorker(), Gate, ListWorkers{}, [&states](const std::optional<WorkerList>& answer)
+		{
+			REQUIRE(answer);
+			for (const WorkerList::Entry& entry : answer->workers)
+			{
+				states.push_back(entry.state);
+			}
+		});
+		DeliverAll();
+		return states;
+	};
+	gate.AddWorker(First, "ONE");
+	gate.AddWorker(Second, "TWO");
+	first.bus.Send(first.bus.GetWorker(), Gate, WorkerLoad{ 5, 100, "a.example", 8130 });
+	second.bus.Send(second.bus.GetWorker(), Gate, WorkerLoad{ 7, 100, "b.example", 8130 });
+	DeliverAll();
+	REQUIRE(getAddresses() == Names{ "a.example", "b.example" });
+
+	CHECK(order(DrainWorker{ First }) == WorkerOrderResult::Done);
+	CHECK(getAddresses() == Names{ "b.example" });
+	CHECK(getStates() == std::vector{ WorkerState::Draining, WorkerState::Active });
+	CHECK(gate.GetPlayerCount() == 12);
+
+	isSecondConnected = false;
+	CHECK(getAddresses().empty());
+	CHECK(getStates() == std::vector{ WorkerState::Draining, WorkerState::Away });
+	CHECK(gate.GetPlayerCount() == 12);
+	isSecondConnected = true;
+	CHECK(getAddresses() == Names{ "b.example" });
+
+	CHECK(order(KeepWorker{ First }) == WorkerOrderResult::Done);
+	CHECK(getAddresses() == Names{ "a.example", "b.example" });
+	CHECK(getStates() == std::vector{ WorkerState::Active, WorkerState::Active });
+
+	CHECK(order(DrainWorker{ 77 }) == WorkerOrderResult::Unknown);
+	CHECK(order(KeepWorker{ 77 }) == WorkerOrderResult::Unknown);
+
+	// The process that takes the place of a drained one is a new worker.
+	CHECK(order(DrainWorker{ First }) == WorkerOrderResult::Done);
+	gate.RemoveWorker(First);
+	gate.AddWorker(First, "ONE");
+	first.bus.Send(first.bus.GetWorker(), Gate, WorkerLoad{ 0, 100, "a.example", 8130 });
+	DeliverAll();
+	CHECK(getAddresses() == Names{ "a.example", "b.example" });
+}
+
+TEST_CASE_METHOD(GateFixture, "The only process of a realm cannot be drained", "[gate]")
+{
+	gate.AddWorker(LocalWorker, "");
+	uint8 result = 0xFF;
+	bus.Request(Endpoint::Rest(), Gate, DrainWorker{ LocalWorker }, [&result](const std::optional<WorkerOrderResult>& answer) { result = answer ? answer->result : 0xFF; });
+	Deliver();
+	CHECK(result == WorkerOrderResult::OwnProcess);
 }

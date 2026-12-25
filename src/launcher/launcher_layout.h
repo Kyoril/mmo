@@ -28,6 +28,8 @@ namespace mmo::layout
 	constexpr Rect HeroScrim{72, 276, 708, 398};
 	constexpr Rect HeroTitle{92, 332, 700, 368};
 	constexpr Rect HeroSubtitle{94, 368, 692, 390};
+	constexpr Rect LanguagePanel{330, 134, 810, 556};
+	constexpr Rect LanguageContinue{470, 496, 670, 539};
 	constexpr float SplashAnchorX = 0.5f;
 	constexpr float SplashAnchorY = 0.45f;
 	constexpr float VignetteStrength = 0.15f;
@@ -37,5 +39,7 @@ namespace mmo::layout
 	constexpr Rect PercentText{478, 634, 548, 674};
 	constexpr Rect PauseButton{568, 634, 626, 677};
 	constexpr Rect NoticeLabel{664, 632, 834, 682};
+	/// The notice while there is no progress bar to show, e.g. after a failure.
+	constexpr Rect NoticeLabelWide{88, 634, 626, 660};
 	constexpr Rect PlayButton{858, 634, 1058, 677};
 }

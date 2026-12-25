@@ -32,3 +32,4 @@
 // --- Embedded fonts (RCDATA, TTF): 400-499 ----------------------------------
 #define IDR_TTF_DISPLAY                 400
 #define IDR_TTF_BODY                    401
+#define IDR_TTF_CYRILLIC                402

@@ -39,6 +39,7 @@ CREATE TABLE `characters` (
   `mana` int unsigned DEFAULT '0',
   `rage` smallint unsigned DEFAULT '0',
   `energy` smallint unsigned DEFAULT '100',
+  `session_number` bigint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `UNIQUE_NAME` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_german1_ci;
@@ -171,6 +172,7 @@ INSERT INTO `history` (`id`) VALUES ('20261209_1_reset_warrior_talents');
 INSERT INTO `history` (`id`) VALUES ('20261222_1_account_tutorial');
 INSERT INTO `history` (`id`) VALUES ('20261225_1_worker');
 INSERT INTO `history` (`id`) VALUES ('20261225_2_account_deletion');
+INSERT INTO `history` (`id`) VALUES ('20261226_1_character_session');
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

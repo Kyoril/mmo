@@ -5,6 +5,7 @@
 #include "catch.hpp"
 #include "message_bus_fixture.h"
 #include "pending_writes.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/directory/directory_service.h"
 #include "realm_server/sessions/character_administration.h"
@@ -127,7 +128,8 @@ namespace
 		AsyncCharacterAdminDatabase asyncDatabase{
 			[this](uint64, std::function<void(ICharacterAdminDatabase&)> work) { work(database); },
 			[this](std::function<void()> result) { queue.push_back(std::move(result)); } };
-		DirectoryService directory{ bus };
+		SessionNumbers numbers;
+		DirectoryService directory{ bus, numbers.GetRaise() };
 		CharacterClaims claims{ bus, writes.GetAfterWrites() };
 		CharacterAdministration administration{ bus, claims, asyncDatabase };
 

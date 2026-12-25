@@ -47,10 +47,12 @@ namespace mmo
 		, m_playerManager(context.config.maxPlayers, m_realmState, context.bus, MakeAfterWrites(databases.realm))
 		, m_worldManager(context.bus, MakeAfterWrites(databases.realm))
 		, m_characterAdministration(context.bus, m_worldManager.GetCharacterClaims(), databases.characterAdministration)
+		, m_characterWriter(databases.characterSaves, context.project, context.timers)
+		, m_keptSavesWriter(m_characterWriter, databases.pets)
 		, m_nodeLinks(context.bus, context.port, [&timers = context.timers]() { return timers.GetNow(); },
 			[this](const NodeKnown& node, LinkSession& link)
 			{
-				auto world = std::make_shared<World>(node, link, m_context.timers, m_worldManager, m_playerManager, m_databases.realm, m_context.project, *m_petModule);
+				auto world = std::make_shared<World>(node, link, m_worldManager, m_playerManager, m_databases.realm, m_characterWriter, m_keptSavesWriter, *m_petModule);
 				m_worldManager.AddWorld(world);
 				return world;
 			})
@@ -139,7 +141,12 @@ namespace mmo
 
 		// Not before players can come, for the login server would send some.
 		ReportLoad();
-		m_loadTimer.emplace(m_context.timers, constants::OneSecond, [this]() { ReportLoad(); });
+		m_loadTimer.emplace(m_context.timers, constants::OneSecond, [this]()
+		{
+			ReportLoad();
+			m_playerManager.ForEachPlayer([now = m_context.timers.GetNow()](Player& player) { player.Update(now); });
+			m_keptSavesWriter.Update();
+		});
 		return true;
 	}
 

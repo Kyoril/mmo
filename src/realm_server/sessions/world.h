@@ -6,6 +6,7 @@
 
 #include <optional>
 
+#include "character_writer.h"
 #include "node_links.h"
 #include "world_manager.h"
 
@@ -29,19 +30,10 @@
 
 namespace mmo
 {
-	class TimerQueue;
-}
-
-namespace mmo
-{
-	namespace proto
-	{
-		class Project;
-	}
-
 	class Player;
 	class PlayerManager;
 	class AsyncDatabase;
+	class KeptSavesWriter;
 	class PetModule;
 	struct PersistentPetData;
 
@@ -61,11 +53,11 @@ namespace mmo
 		explicit World(
 			const NodeKnown& node,
 			LinkSession& link,
-			TimerQueue& timerQueue,
 			WorldManager& manager,
 			PlayerManager& playerManager,
 			AsyncDatabase& database,
-			const proto::Project& project,
+			const CharacterWriter& characterWriter,
+			KeptSavesWriter& keptSavesWriter,
 			PetModule& petModule);
 
 		/// @copydoc INodeSession::HandlePacket
@@ -187,14 +179,17 @@ namespace mmo
 		const String m_publicAddress;
 		const uint16 m_publicPort;
 
+		/// The number of the link, see NodeServer.
+		const uint64 m_linkNumber;
+
 		/// nullptr when the node is lost. Database requests may come back later than that.
 		LinkSession* m_link;
 
-		TimerQueue& m_timerQueue;
 		WorldManager& m_manager;
 		PlayerManager& m_playerManager;
 		AsyncDatabase& m_database;
-		const proto::Project& m_project;
+		const CharacterWriter& m_characterWriter;
+		KeptSavesWriter& m_keptSavesWriter;
 		PetModule& m_petModule;
 		JoinCallbackRegistry m_joinCallbacks;
 		SubsystemStatusArray m_subsystemStatus = MakeUnavailableSubsystemArray();
@@ -244,23 +239,12 @@ namespace mmo
 		
 		PacketParseResult OnProxyPacket(auth::IncomingPacket& packet);
 
-		PacketParseResult OnCharacterData(auth::IncomingPacket& packet);
-
-		PacketParseResult OnQuestData(auth::IncomingPacket& packet);
-
 		PacketParseResult OnTeleportRequest(auth::IncomingPacket& packet);
 
 		PacketParseResult OnCharacterLocationResponse(auth::IncomingPacket& packet);
 
 		PacketParseResult OnPlayerGroupUpdate(auth::IncomingPacket& packet);
 
-		/// Handles an incoming packet to save inventory items.
-		/// @param packet The packet data.
-		PacketParseResult OnSaveInventoryItems(auth::IncomingPacket& packet);
-
-		/// Handles an incoming packet to delete inventory items.
-		/// @param packet The packet data.
-		PacketParseResult OnDeleteInventoryItems(auth::IncomingPacket& packet);
 
 		/// Handles an incoming mail draft whose money and items were escrowed on the world node.
 		PacketParseResult OnMailDraft(auth::IncomingPacket& packet);
@@ -280,8 +264,17 @@ namespace mmo
 		/// Handles the node's answer to a bug report.
 		PacketParseResult OnBugReportResult(auth::IncomingPacket& packet);
 
-		/// Handles the current state of a character's stored pets, to be saved.
-		PacketParseResult OnPetData(auth::IncomingPacket& packet);
+		/// Writes one of the saves realm_world_packet::SaveDone names, and says so.
+		PacketParseResult OnSave(auth::IncomingPacket& packet);
+
+		/// Writes what the node kept of a character whose own worker is lost, and says so.
+		PacketParseResult OnKeptSaves(auth::IncomingPacket& packet);
+
+		/// Reads the content of a save and writes it.
+		/// @returns false if it makes no sense.
+		[[nodiscard]] bool WriteSave(auth::IncomingPacket& packet, uint64 character, uint64 session, CharacterWriter::Done done) const;
+
+		void SendSaveDone(uint64 character, uint64 save, SaveResult result) const;
 
 		/// Handles a request to create a stored pet (granted or tamed).
 		PacketParseResult OnCreatePet(auth::IncomingPacket& packet);

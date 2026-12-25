@@ -31,6 +31,10 @@ set(codeFiles
     platform_host.h
     theme.h
     widget.h
+    game_language.h
+    game_language.cpp
+    launcher_strings.h
+    launcher_strings.cpp
     launcher_content.h
     launcher_content.cpp
     launcher_content_service.h
@@ -80,6 +84,7 @@ set(launcherAssets
     ${CMAKE_CURRENT_SOURCE_DIR}/res/hero_frame.png
     ${CMAKE_CURRENT_SOURCE_DIR}/res/font_display.ttf
     ${CMAKE_CURRENT_SOURCE_DIR}/res/font_body.ttf
+    ${CMAKE_CURRENT_SOURCE_DIR}/res/font_cyrillic.ttf
 )
 
 IF(APPLE)
@@ -120,6 +125,11 @@ mmo_deploy_runtime_dependencies(launcher)
 # Sources in platform/ subdirectories include the launcher's own portable headers by
 # plain name, so the launcher root has to be on the include path.
 target_include_directories(launcher PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+# launcher_strings.cpp holds the translations as UTF-8 text
+if (MSVC)
+    target_compile_options(launcher PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
+endif()
 
 target_link_libraries(launcher updater base log)
 target_link_libraries(launcher ${OPENSSL_LIBRARIES} ${EXTRA_LIBS})

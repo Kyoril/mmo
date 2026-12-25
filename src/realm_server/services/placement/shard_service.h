@@ -265,6 +265,10 @@ namespace mmo
 		/// @param connectionLost Whether it did not log out by itself.
 		void OnLeft(uint64 characterGuid, bool connectionLost);
 
+		/// Characters that are gone from the world or the login queue, all at once, because their connections are lost. With thousands of
+		/// them it takes too long to look after each one who can have its place.
+		void OnWorkerLost(const std::vector<uint64>& characters);
+
 		/// A character arrived where it was placed. Its group may send it on from now on.
 		void OnEntered(uint64 characterGuid);
 
@@ -559,6 +563,13 @@ namespace mmo
 
 		/// Sends a character on its way, or tries again, as soon as the shard is open.
 		void RequestMove(uint64 characterGuid, Move& move);
+
+		/// Takes a character out of its shard. Nobody gets the place before ServeQueue.
+		void LeaveShard(uint64 characterGuid);
+
+		/// Takes a character out of the login queue.
+		/// @returns Whether it had a place reserved, which is free now.
+		bool LeaveQueue(uint64 characterGuid);
 
 		/// Gives free places to group members on their way first, then to those who wait longest.
 		void ServeQueue();

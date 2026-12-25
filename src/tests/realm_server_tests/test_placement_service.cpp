@@ -3,6 +3,7 @@
 #include "placement_fixture.h"
 
 #include "game/shutdown_countdown.h"
+#include "realm_server/services/directory/directory_messages.h"
 #include "realm_server/services/operations/operations_messages.h"
 
 #include "game_protocol/game_protocol.h"
@@ -202,6 +203,29 @@ TEST_CASE_METHOD(FullWorldFixture, "Who lost the connection in the world skips t
 
 	Ask(Login(1, 21));
 	CHECK(answers[21].result == (isLost ? PlacementResult::Placed : PlacementResult::Queued));
+}
+
+TEST_CASE_METHOD(FullWorldFixture, "The characters of a lost worker lost their connection", "[placement_service]")
+{
+	Enter(Login(1, 11), Second);
+	Enter(Login(2, 11));
+	Ask(Login(3, 13), Second);
+	Ask(Login(4, 14));
+	CHECK(answers[13].result == PlacementResult::Queued);
+	CHECK(answers[14].position == 2);
+
+	bus.Publish(Endpoint::Service(ServiceId::Directory), WorkerGone{ Second });
+	Deliver();
+	CHECK(Directory().GetShardOf(1).is_nil());
+	CHECK_FALSE(Directory().GetShardOf(2).is_nil());
+
+	// The one after the lost one is next, and who was in the world comes back without a queue.
+	service->GetShards().Update();
+	Deliver();
+	Ask(Login(1, 21));
+	CHECK(answers[21].result == PlacementResult::Placed);
+	Ask(Login(5, 15));
+	CHECK(answers[15].position == 1);
 }
 
 TEST_CASE_METHOD(TwoShardsFixture, "Placement knows the groups itself", "[placement_service]")

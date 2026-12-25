@@ -14,17 +14,20 @@ TEST_CASE("A character belongs to the worker that sent it last", "[character_wor
 	CHECK_FALSE(workers.Find(1));
 	CHECK_FALSE(workers.Owns(1, 1));
 
-	workers.Set(1, 1);
+	workers.Set(1, 1, { 4, 7 });
+	CHECK(workers.GetStay(1) == CharacterStay{ 4, 7 });
 	CHECK(workers.Find(1) == WorkerId{ 1 });
 	CHECK(workers.Owns(1, 1));
 	CHECK_FALSE(workers.Owns(2, 1));
 
-	workers.Set(1, 2);
+	workers.Set(1, 2, { 5, 3 });
+	CHECK(workers.GetStay(1) == CharacterStay{ 5, 3 });
 	CHECK(workers.Owns(2, 1));
 	CHECK_FALSE(workers.Owns(1, 1));
 	CHECK(workers.GetOf(1).empty());
 
 	workers.Remove(1);
+	CHECK(workers.GetStay(1) == CharacterStay());
 	CHECK_FALSE(workers.Find(1));
 	CHECK(workers.GetOf(2).empty());
 }
@@ -32,9 +35,9 @@ TEST_CASE("A character belongs to the worker that sent it last", "[character_wor
 TEST_CASE("Only the characters of a lost worker are listed", "[character_workers]")
 {
 	CharacterWorkers workers;
-	workers.Set(1, 1);
-	workers.Set(2, 2);
-	workers.Set(3, 1);
+	workers.Set(1, 1, { 1, 1 });
+	workers.Set(2, 2, { 1, 1 });
+	workers.Set(3, 1, { 1, 1 });
 
 	std::vector<uint64> characters = workers.GetOf(1);
 	std::ranges::sort(characters);
