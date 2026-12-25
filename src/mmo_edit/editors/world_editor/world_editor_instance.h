@@ -959,6 +959,9 @@ namespace mmo
 		/// @param radius Collision of objects whose bounds come closer than this to the camera is drawn; 0 turns it off.
 		void SetCaptureCollisionRadius(const float radius) { m_captureCollisionRadius = std::max(radius, 0.0f); }
 
+		/// @brief Makes CaptureViewpoint draw distant plants with their simplified models, like the client does.
+		void SetCaptureFoliageLods(const bool enabled) { m_captureFoliageLods = enabled; }
+
 		/// @brief Gets how many pages around the camera the distant terrain covers.
 		[[nodiscard]] uint32 GetFarTerrainRadius() const { return m_farTerrainRadius; }
 
@@ -1250,6 +1253,9 @@ namespace mmo
 		std::vector<uint32> m_captureCollisionIndices;
 		/// @brief Radius around the camera whose collision CaptureViewpoint draws (0: none).
 		float m_captureCollisionRadius{0.0f};
+
+		/// Whether captures pick a level of detail for every plant (see SetCaptureFoliageLods).
+		bool m_captureFoliageLods = false;
 
 		/// @brief Collects the world-space collision triangles of every collidable mesh entity and
 		///        instanced collision proxy whose bounds come within `radius` of `center`.

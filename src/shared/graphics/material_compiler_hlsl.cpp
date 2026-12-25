@@ -1225,6 +1225,12 @@ namespace mmo
 		m_pixelShaderStream << "\tfloat3 worldPos : TEXCOORD"<< m_numTexCoordinates << ";\n";
 		m_pixelShaderStream << "\tfloat3 viewDir : TEXCOORD" << m_numTexCoordinates + 1 << ";\n";
 		m_pixelShaderStream << "\tfloat3 viewPos : TEXCOORD" << m_numTexCoordinates + 2 << ";\n";
+
+		const bool withCoverage = m_masked && type != PixelShaderType::UI;
+		if (withCoverage)
+		{
+			m_pixelShaderStream << "\tfloat coverage : TEXCOORD" << m_numTexCoordinates + 3 << ";\n";
+		}
 		m_pixelShaderStream << "};\n\n";
 
 		// Add texture samplers. Each texture and sampler sits in the register the material binds it to
@@ -1751,6 +1757,17 @@ namespace mmo
 			}
 		}
 
+		if (withCoverage)
+		{
+			// An instance on its way from one level of detail to the next shows a share of its pixels: a
+			// positive share those with a low noise value, a negative one those with a high value. So the two
+			// levels complement each other without gaps. Interleaved gradient noise (Jimenez) spreads the
+			// pixels evenly. Every pass has to decide alike, which is why this only reads the pixel position.
+			m_pixelShaderStream
+				<< "\tfloat coverageNoise = frac(52.9829189 * frac(dot(input.pos.xy, float2(0.06711056, 0.00583715))));\n"
+				<< "\tif (input.coverage >= 0.0 ? coverageNoise > input.coverage : coverageNoise <= 1.0 + input.coverage) discard;\n";
+		}
+
 		if (type != PixelShaderType::GBuffer)
 		{
 			if (m_translucent)
@@ -2230,6 +2247,12 @@ namespace mmo
 			<< "\tfloat3 viewDir : TEXCOORD" << numTexCoords + 1 << ";\n"
 			<< "\tfloat3 viewPos : TEXCOORD" << numTexCoords + 2 << ";\n";
 
+		const bool withCoverage = m_masked && type != VertexShaderType::UI;
+		if (withCoverage)
+		{
+			vertexShaderStream << "\tfloat coverage : TEXCOORD" << numTexCoords + 3 << ";\n";
+		}
+
 		vertexShaderStream
 			<< "};\n\n";
 
@@ -2323,7 +2346,19 @@ namespace mmo
 				<< "\toutput.pos = mul(output.pos, matView);\n"
 				<< "\toutput.viewPos = output.pos;\n"
 				<< "\toutput.pos = mul(output.pos, matProj);\n"
-				<< "\toutput.color = input.color * input.instanceColor;\n";
+				<< "\tfloat4 instanceColor = input.instanceColor;\n";
+
+			if (withCoverage)
+			{
+				// The share of its pixels the instance shows is packed into the alpha of the tint. Keep the
+				// numbers in sync with instance_coverage in mesh_instance_data.h.
+				vertexShaderStream
+					<< "\toutput.coverage = 1.0;\n"
+					<< "\tif (instanceColor.a > 1.5) { output.coverage = instanceColor.a - 2.0; instanceColor.a = 1.0; }\n"
+					<< "\telse if (instanceColor.a < -0.5) { output.coverage = instanceColor.a + 1.0; instanceColor.a = 1.0; }\n";
+			}
+
+			vertexShaderStream << "\toutput.color = input.color * instanceColor;\n";
 
 			if (m_lit)
 			{
@@ -2354,6 +2389,11 @@ namespace mmo
 				<< "\toutput.viewPos = output.pos;\n"
 				<< "\toutput.pos = mul(output.pos, matProj);\n"
 				<< "\toutput.color = input.color;\n";
+
+			if (withCoverage)
+			{
+				vertexShaderStream << "\toutput.coverage = 1.0;\n";
+			}
 
 			if (m_lit && type != VertexShaderType::UI)
 			{

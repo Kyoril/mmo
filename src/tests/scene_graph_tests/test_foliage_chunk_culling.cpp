@@ -16,6 +16,7 @@
 #include "scene_graph/render_queue.h"
 #include "scene_graph/sub_mesh.h"
 
+#include <algorithm>
 #include <cmath>
 
 using namespace mmo;
@@ -112,7 +113,7 @@ TEST_CASE("A chunk draws exactly the instances whose bounding sphere touches the
 	SECTION("a chunk of one level draws the visible instances of its level")
 	{
 		auto group = std::make_shared<FoliageLodGroup>(chunk->GetInstanceSpheres(), uint8{ 2 });
-		group->Update({ Vector3(0.0f, 0.0f, 12.0f) }, 1.0f);
+		group->Update({ Vector3(0.0f, 0.0f, 12.0f) }, 1.0f, 0.0f);
 		REQUIRE(!group->GetInstances(0).empty());
 		REQUIRE(!group->GetInstances(1).empty());
 
@@ -134,8 +135,55 @@ TEST_CASE("A chunk draws exactly the instances whose bounding sphere touches the
 		CHECK(drawnInstances(queue).size() == visible);
 	}
 
+	SECTION("instances in transition are drawn with both levels")
+	{
+		auto group = std::make_shared<FoliageLodGroup>(chunk->GetInstanceSpheres(), uint8{ 2 });
+		group->Update({ Vector3(0.0f, 0.0f, 12.0f) }, 1.0f, 0.0f);
+		group->Update({ Vector3(0.0f, 0.0f, 20.0f) }, 1.0f, 0.01f);
+		group->Update({ Vector3(0.0f, 0.0f, 20.0f) }, 1.0f, FoliageLodGroup::FadeSeconds * 0.25f);
+		REQUIRE(group->IsFading());
+
+		FoliageChunk::SetPerInstanceCullingEnabled(false);
+		const auto draw = [&](const uint8 level)
+		{
+			RenderQueue queue;
+			chunk->SetLodGroup(group, level);
+			return drawnInstances(queue);
+		};
+		const auto countPartial = [](const std::vector<MeshInstanceData>& instances)
+		{
+			return std::count_if(instances.begin(), instances.end(), [](const MeshInstanceData& instance) { return instance.color.w != 1.0f; });
+		};
+
+		// An opaque trunk is drawn with one of them only, at first with the old one
+		CHECK(draw(0).size() + draw(1).size() == 1600);
+		CHECK(countPartial(draw(0)) + countPartial(draw(1)) == 0);
+
+		// Leaves are drawn with both, each showing the pixels the other one leaves out
+		chunk->GetMaterial()->SetType(MaterialType::Masked);
+		const std::vector<MeshInstanceData> fine = draw(0), coarse = draw(1);
+		CHECK(fine.size() + coarse.size() > 1600);
+		CHECK(countPartial(fine) == static_cast<int64>(fine.size() + coarse.size()) - 1600);
+		CHECK(countPartial(coarse) == countPartial(fine));
+
+		// The shadow map of the fog shows its level in full
+		camera.SetUsesCoarsestDetail(true);
+		CHECK(draw(1).size() == 1600);
+		CHECK(countPartial(draw(1)) == 0);
+		FoliageChunk::SetPerInstanceCullingEnabled(true);
+	}
+
 	SECTION("authored chunks of one mesh share their geometry")
 	{
 		CHECK(chunk->GetInstancingGeometry() == &chunk->GetLayer()->GetMesh()->GetSubMesh(uint16{ 0 }));
 	}
+}
+
+TEST_CASE("The shares of two levels lie outside of real alpha values", "[foliage_chunk]")
+{
+	CHECK(instance_coverage::Pack(1.0f) == 1.0f);
+	CHECK(instance_coverage::Pack(0.0f) == 2.0f);
+	CHECK(instance_coverage::Pack(0.25f) == 2.25f);
+	CHECK(instance_coverage::Pack(-0.75f) == -1.75f);
+	CHECK(instance_coverage::Pack(-1.0f) == -2.0f);
 }
