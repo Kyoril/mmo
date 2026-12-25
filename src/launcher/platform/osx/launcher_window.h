@@ -55,6 +55,8 @@ namespace mmo
 		std::string GetGameDirectory() const override;
 		bool GetKeepOpen() const override;
 		bool SaveKeepOpen(bool keepOpen) override;
+		std::optional<LocaleIndex> GetLanguage() const override;
+		bool SaveLanguage(LocaleIndex language) override;
 		void OpenGameDirectory() override;
 		void OpenLogDirectory() override;
 		bool RepairGame() override;

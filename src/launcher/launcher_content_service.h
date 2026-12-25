@@ -22,6 +22,8 @@ namespace mmo
 		std::string heroImage;
 		std::string heroTitle;
 		std::string heroSubtitle;
+		/// Title and subtitle of the hero area in other languages.
+		std::map<LocaleIndex, LauncherArticleTranslation> heroTranslations;
 		std::vector<LauncherArticle> news;
 		std::vector<LauncherArticle> patches;
 	};

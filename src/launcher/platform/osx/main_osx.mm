@@ -5,11 +5,13 @@
 #include "launcher_model.h"
 #include "launcher_osx.h"
 #include "launcher_preview.h"
+#include "launcher_strings.h"
 #include "launcher_window.h"
 #include "update_worker.h"
 
 #include "base/filesystem.h"
 #include "base/macros.h"
+#include "base/system_locale.h"
 #include "base/typedefs.h"
 
 #include "log/default_log.h"
@@ -96,13 +98,13 @@ namespace
 	}
 
 	/// Shows an alert before the application has a window.
-	void ShowFatalError(NSString* message, NSString* title = @"Error")
+	void ShowFatalError(const mmo::LauncherText message, const mmo::LauncherText title = mmo::LauncherText::ErrorTitle)
 	{
 		FinishLaunchingForAlert();
 
 		NSAlert* alert = [[NSAlert alloc] init];
-		alert.messageText = title;
-		alert.informativeText = message;
+		alert.messageText = [NSString stringWithUTF8String:mmo::Tr(title)];
+		alert.informativeText = [NSString stringWithUTF8String:mmo::Tr(message)];
 		alert.alertStyle = NSAlertStyleCritical;
 		[alert runModal];
 	}
@@ -203,8 +205,8 @@ namespace
 		{
 			if ([[origin path] isEqualToString:@"/"])
 			{
-				ShowFatalError(@"macOS started Alestia Online from a temporary location. Move the Alestia Online folder to Applications and start the launcher from there.",
-					@"Alestia Online cannot start from here");
+				ShowFatalError(mmo::LauncherText::MacMoveToApplications,
+					mmo::LauncherText::MacCannotStartTitle);
 				return InstallLocation::Unusable;
 			}
 
@@ -214,8 +216,8 @@ namespace
 				return InstallLocation::Relaunched;
 			}
 
-			ShowFatalError(@"macOS started Alestia Online from a temporary location and it could not restart from its real one. Start the launcher again from the Alestia Online folder in Applications.",
-				@"Alestia Online cannot start from here");
+			ShowFatalError(mmo::LauncherText::MacRestartFromApplications,
+				mmo::LauncherText::MacCannotStartTitle);
 			return InstallLocation::Unusable;
 		}
 
@@ -223,8 +225,8 @@ namespace
 		// folder the player cannot write to, that cannot work.
 		if (access([[[bundle URLByDeletingLastPathComponent] path] fileSystemRepresentation], W_OK) != 0)
 		{
-			ShowFatalError(@"Drag the Alestia Online folder to Applications, then start the launcher from there. The game is downloaded into that folder.",
-				@"Install Alestia Online first");
+			ShowFatalError(mmo::LauncherText::MacInstallFirst,
+				mmo::LauncherText::MacInstallFirstTitle);
 			return InstallLocation::Unusable;
 		}
 
@@ -307,6 +309,9 @@ int main(int argc, char* argv[])
 			return mmo::RenderLauncherPreviews(renderPreviewDirectory) ? 0 : 1;
 		}
 
+		// The messages below come before the window, which sets the chosen language.
+		mmo::SetLauncherLanguage(mmo::GetSystemLocale());
+
 		@autoreleasepool
 		{
 			switch (CheckInstallLocation(arguments))
@@ -372,7 +377,7 @@ int main(int argc, char* argv[])
 
 			if (!window.Create())
 			{
-				ShowFatalError(@"Failed to create the launcher window.");
+				ShowFatalError(mmo::LauncherText::WindowFailed);
 				return 1;
 			}
 
@@ -388,7 +393,7 @@ int main(int argc, char* argv[])
 			if (preview)
 			{
 				model.SetPhase(mmo::UpdatePhase::Updating);
-				model.SetStatus("Preview mode - no files are being downloaded");
+				model.SetStatus(mmo::LauncherText::PreviewMode);
 				model.SetProgress(0.57f);
 			}
 			else

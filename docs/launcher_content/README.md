@@ -18,6 +18,16 @@ The cache lives under `%LOCALAPPDATA%/AlestiaOnline/Launcher/content/`, separate
 
 Format version must be integer `1`. Each news or patch entry needs `title`, `summary`, and `body`; `date` and `image` are optional. An article image appears on news cards and as a banner in its reader, including patch notes. `hero` accepts `image`, `title`, and `subtitle`. Image URLs must be absolute HTTPS URLs. Omitted or empty article lists use the built-in/local-file fallback for that list. Only PNG artwork is supported.
 
+## Translations
+
+`hero` and every news or patch entry take an optional `translations` object, keyed by `deDE`, `frFR` or `ruRU`:
+
+```json
+{ "title": "News", "summary": "...", "body": "...", "translations": { "deDE": { "title": "Neuigkeiten", "body": "..." } } }
+```
+
+Articles translate `title`, `date`, `summary` and `body`, `hero` translates `title` and `subtitle`. A missing or empty field shows the English original. Images are shared by all languages. Older launchers and unknown languages ignore the object. Each translated field has the same limit as its original, and translations count towards the manifest limit.
+
 Limits: 256 KiB manifest, 32 news and 32 patch entries, 180-byte titles, 80-byte dates, 400-byte summaries, 64 KiB bodies. At most eight distinct images are loaded (hero first, then news, then patch notes), with 8 MiB compressed data per image, a 4096-pixel edge limit and a shared 8-megapixel decoded budget. Unused image files are removed after a successful manifest refresh. Five-second network inactivity limits and cancellation keep content work independent of launching or closing the game.
 
 This feature targets the redesigned native Windows launcher. The original macOS Cocoa launcher remains unchanged.

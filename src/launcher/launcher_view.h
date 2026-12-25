@@ -80,9 +80,22 @@ namespace mmo
 		  Home,
 		  News,
 		  PatchNotes,
-		  Settings
+		  Settings,
+		  /// The question for the language on the very first start. Has no tab, and nothing else can be
+		  /// used until it is answered.
+		  Language
 	  };
 	  void SelectPage(Page page);
+
+	  /// Switches the launcher to a language and redraws every text.
+	  void SetLanguage(LocaleIndex language);
+	  /// Stores the current language for the game and tells the user if that fails.
+	  void SaveLanguage();
+	  /// Sets every text that does not depend on the update state.
+	  void ApplyTexts();
+	  /// Fills the articles from the embedded, local and remote content in the current language.
+	  void LoadContent();
+	  void DrawLanguageButton(Canvas& canvas, LocaleIndex language, Rect area);
 	  void BuildPageButtons();
 	  std::vector<Button*> GetButtons();
 	  void DrawPage(Canvas& canvas);
@@ -154,6 +167,10 @@ namespace mmo
 	  int32 m_maxScroll = 0;
 	  int32 m_focus = -1;
 	  bool m_keepOpen = false;
+	  /// Changed here since the game was last started. A game that was still running then has written its
+	  /// own settings over ours in the meantime, so the language is stored again before the next start.
+	  bool m_languageChanged = false;
+	  UpdateSnapshot m_snapshot;
 	  bool m_settingsSaved = false;
 	  bool m_contentRefreshed = false;
 	  Button m_playButton;

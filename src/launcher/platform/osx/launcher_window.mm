@@ -4,7 +4,9 @@
 #include "launcher_osx.h"
 
 #include "canvas.h"
+#include "game_language.h"
 #include "launcher_layout.h"
+#include "launcher_strings.h"
 #include "version.h"
 
 #include "log/default_log_levels.h"
@@ -394,25 +396,25 @@ namespace mmo
 			NSMenuItem* appMenuItem = [[NSMenuItem alloc] init];
 			[menuBar addItem:appMenuItem];
 			NSMenu* appMenu = [[NSMenu alloc] init];
-			NSString* name = toNSString(WindowTitle);
+			const std::string name = WindowTitle;
 
-			NSMenuItem* about = [appMenu addItemWithTitle:[@"About " stringByAppendingString:name] action:@selector(showAbout:) keyEquivalent:@""];
+			NSMenuItem* about = [appMenu addItemWithTitle:toNSString(Tr(LauncherText::MenuAbout, { name })) action:@selector(showAbout:) keyEquivalent:@""];
 			about.target = delegate;
 			[appMenu addItem:[NSMenuItem separatorItem]];
-			[appMenu addItemWithTitle:[@"Hide " stringByAppendingString:name] action:@selector(hide:) keyEquivalent:@"h"];
-			NSMenuItem* hideOthers = [appMenu addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
+			[appMenu addItemWithTitle:toNSString(Tr(LauncherText::MenuHide, { name })) action:@selector(hide:) keyEquivalent:@"h"];
+			NSMenuItem* hideOthers = [appMenu addItemWithTitle:toNSString(Tr(LauncherText::MenuHideOthers)) action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
 			hideOthers.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
-			[appMenu addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
+			[appMenu addItemWithTitle:toNSString(Tr(LauncherText::MenuShowAll)) action:@selector(unhideAllApplications:) keyEquivalent:@""];
 			[appMenu addItem:[NSMenuItem separatorItem]];
-			[appMenu addItemWithTitle:[@"Quit " stringByAppendingString:name] action:@selector(terminate:) keyEquivalent:@"q"];
+			[appMenu addItemWithTitle:toNSString(Tr(LauncherText::MenuQuit, { name })) action:@selector(terminate:) keyEquivalent:@"q"];
 			[appMenuItem setSubmenu:appMenu];
 
 			NSMenuItem* windowMenuItem = [[NSMenuItem alloc] init];
 			[menuBar addItem:windowMenuItem];
-			NSMenu* windowMenu = [[NSMenu alloc] initWithTitle:@"Window"];
-			NSMenuItem* minimize = [windowMenu addItemWithTitle:@"Minimize" action:@selector(minimizeLauncher:) keyEquivalent:@"m"];
+			NSMenu* windowMenu = [[NSMenu alloc] initWithTitle:toNSString(Tr(LauncherText::MenuWindow))];
+			NSMenuItem* minimize = [windowMenu addItemWithTitle:toNSString(Tr(LauncherText::MenuMinimize)) action:@selector(minimizeLauncher:) keyEquivalent:@"m"];
 			minimize.target = delegate;
-			NSMenuItem* close = [windowMenu addItemWithTitle:@"Close" action:@selector(closeLauncher:) keyEquivalent:@"w"];
+			NSMenuItem* close = [windowMenu addItemWithTitle:toNSString(Tr(LauncherText::MenuClose)) action:@selector(closeLauncher:) keyEquivalent:@"w"];
 			close.target = delegate;
 			[windowMenuItem setSubmenu:windowMenu];
 
@@ -633,7 +635,7 @@ namespace mmo
 		if (!std::filesystem::exists(client, error))
 		{
 			ELOG("Game client not found at " << client);
-			ShowMessage("Error", "Failed to start the game client.");
+			ShowMessage(Tr(LauncherText::ErrorTitle), Tr(LauncherText::LaunchFailed));
 			return;
 		}
 
@@ -655,7 +657,7 @@ namespace mmo
 												  if (!application)
 												  {
 													  ELOG("Failed to start the game client: " << reason);
-													  self->ShowMessage("Error", "Failed to start the game client.");
+													  self->ShowMessage(Tr(LauncherText::ErrorTitle), Tr(LauncherText::LaunchFailed));
 													  return;
 												  }
 
@@ -688,6 +690,17 @@ namespace mmo
 	bool LauncherWindow::SaveKeepOpen(const bool keepOpen)
 	{
 		return writeIniValue(GetSettingsPath(), "Launcher", "KeepOpen", keepOpen ? "1" : "0");
+	}
+
+	std::optional<LocaleIndex> LauncherWindow::GetLanguage() const
+	{
+		// The game directory is the working directory of the launcher.
+		return ReadGameLanguage(GameConfigPath);
+	}
+
+	bool LauncherWindow::SaveLanguage(const LocaleIndex language)
+	{
+		return WriteGameLanguage(GameConfigPath, language);
 	}
 
 	void LauncherWindow::OpenGameDirectory()
@@ -725,7 +738,7 @@ namespace mmo
 		}
 		UpdateSnapshot snapshot;
 		snapshot.phase = UpdatePhase::Preparing;
-		snapshot.statusText = "Checking game files...";
+		snapshot.statusText = LauncherText::CheckingGameFiles;
 		m_view.ApplySnapshot(snapshot);
 		return true;
 	}

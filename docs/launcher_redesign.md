@@ -16,7 +16,7 @@ For repeatable visual checks, run:
 ./bin/Debug/Launcher.exe --render-preview build/launcher-previews
 ```
 
-This exports actual software-rendered BMP screenshots at 100%, 150% and 200%, exercising navigation, article scrolling, saving the settings checkbox, disabled/enabled Play, keyboard activation, and failure/ready states. It exits with a nonzero code if an interaction check fails. It does not contact the update server or write installation files.
+This exports actual software-rendered BMP screenshots at 100%, 150% and 200%, exercising navigation, article scrolling, saving the settings checkbox, disabled/enabled Play, keyboard activation, and failure/ready states. It also renders the first start and the main pages in every language (`language-*.bmp`). It exits with a nonzero code if an interaction check fails. It does not contact the update server or write installation files.
 
 ## Publishing news and release notes
 

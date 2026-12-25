@@ -106,6 +106,12 @@ namespace mmo
 			m_face = nullptr;
 		}
 
+		if (m_fallbackFace)
+		{
+			FT_Done_Face(m_fallbackFace);
+			m_fallbackFace = nullptr;
+		}
+
 		if (--s_freeTypeUsageCount == 0)
 		{
 			FT_Done_FreeType(s_freeTypeLib);
@@ -113,7 +119,7 @@ namespace mmo
 		}
 	}
 
-	bool FontFace::Initialize(const ResourceBlob& blob, const int32 pixelHeight)
+	bool FontFace::Initialize(const ResourceBlob& blob, const int32 pixelHeight, const ResourceBlob& fallback)
 	{
 		ASSERT(m_face == nullptr && "FontFace is already initialized");
 
@@ -156,6 +162,22 @@ namespace mmo
 		m_descender = m_face->size->metrics.descender >> 6;
 		m_lineHeight = m_face->size->metrics.height >> 6;
 
+		if (fallback.IsValid())
+		{
+			if (FT_New_Memory_Face(s_freeTypeLib, fallback.data, static_cast<FT_Long>(fallback.size), 0, &m_fallbackFace) != 0)
+			{
+				ELOG("Failed to load the embedded fallback font face");
+				m_fallbackFace = nullptr;
+				return false;
+			}
+			FT_Select_Charmap(m_fallbackFace, FT_ENCODING_UNICODE);
+			if (FT_Set_Pixel_Sizes(m_fallbackFace, 0, static_cast<FT_UInt>(pixelHeight)) != 0)
+			{
+				ELOG("Failed to set the fallback font pixel size to " << pixelHeight);
+				return false;
+			}
+		}
+
 		return true;
 	}
 
@@ -169,15 +191,19 @@ namespace mmo
 			return &it->second;
 		}
 
+		const bool useFallback = m_fallbackFace && FT_Get_Char_Index(m_face, codepoint) == 0 &&
+			FT_Get_Char_Index(m_fallbackFace, codepoint) != 0;
+		const FT_Face face = useFallback ? m_fallbackFace : m_face;
+
 		// FT_LOAD_FORCE_AUTOHINT: the display faces used here have poor built-in hints
 		// at small pixel sizes, and the autohinter is more consistent across them.
-		if (FT_Load_Char(m_face, codepoint, FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL | FT_LOAD_FORCE_AUTOHINT) != 0)
+		if (FT_Load_Char(face, codepoint, FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL | FT_LOAD_FORCE_AUTOHINT) != 0)
 		{
 			WLOG("Failed to rasterize glyph U+" << std::hex << codepoint << std::dec);
 			return nullptr;
 		}
 
-		const FT_GlyphSlot slot = m_face->glyph;
+		const FT_GlyphSlot slot = face->glyph;
 		const FT_Bitmap& bitmap = slot->bitmap;
 
 		Glyph glyph;

@@ -3,6 +3,8 @@
 #include "launcher_preview.h"
 #include "launcher_view.h"
 #include "launcher_layout.h"
+#include "launcher_strings.h"
+#include "game_language.h"
 #include "canvas.h"
 #include "resource_data.h"
 #include "resource.h"
@@ -52,6 +54,16 @@ namespace mmo
 			}
 			bool m_paused = false;
 			bool m_keepOpen = false;
+			std::optional<LocaleIndex> GetLanguage() const override
+			{
+				return m_language;
+			}
+			bool SaveLanguage(const LocaleIndex language) override
+			{
+				m_language = language;
+				return true;
+			}
+			std::optional<LocaleIndex> m_language = LocaleIndex::enUS;
 		};
 
 		/// Writes a little-endian value into a BMP header.
@@ -113,7 +125,7 @@ namespace mmo
 			ASSERT(bitmap.IsValid());
 		}
 
-		for (const uint32 id : { IDR_TTF_DISPLAY, IDR_TTF_BODY })
+		for (const uint32 id : { IDR_TTF_DISPLAY, IDR_TTF_BODY, IDR_TTF_CYRILLIC })
 		{
 			const ResourceBlob blob = LoadResourceBlob(id);
 			ASSERT(blob.IsValid() && "An embedded font resource is missing");
@@ -123,7 +135,103 @@ namespace mmo
 			ASSERT(face.GetGlyph('A') != nullptr && "An embedded font produced no glyph");
 		}
 
-		DLOG("Embedded assets verified (" << images.size() << " images, 2 fonts)");
+		DLOG("Embedded assets verified (" << images.size() << " images, 3 fonts)");
+	}
+
+	namespace
+	{
+		/// Renders the pages in every language, starting with the question on the first start.
+		bool renderLanguagePreviews(const std::string& directory)
+		{
+			for (size_t i = 0; i < GameLanguages.size(); ++i)
+			{
+				PreviewHost host;
+				host.m_language.reset();
+				LauncherView view(host);
+				if (!view.Initialize(1.0f))
+				{
+					return false;
+				}
+				Bitmap surface(layout::WindowWidth, layout::WindowHeight);
+				Canvas canvas(surface.GetPixels(), surface.GetWidth(), surface.GetHeight(), surface.GetWidth());
+				const auto capture = [&](const std::string& name)
+				{
+					view.Render(canvas);
+					return saveBitmap(surface, std::filesystem::path(directory) / (name + "-" + LocaleCode(GameLanguages[i]) + ".bmp"));
+				};
+				const auto click = [&](const Point point)
+				{
+					view.OnMouseDown(point);
+					view.OnMouseUp(point);
+				};
+
+				UpdateSnapshot snapshot;
+				snapshot.phase = UpdatePhase::Ready;
+				snapshot.statusText = LauncherText::UpToDate;
+				snapshot.progress = 1.0f;
+				snapshot.playEnabled = true;
+				view.ApplySnapshot(snapshot);
+				view.Tick(10.0f);
+
+				// Neither Play nor the tabs work before the question is answered.
+				click(Point{950, 655});
+				click(Point{430 + 3 * 124, 74});
+				click(Point{570, 285 + static_cast<int32>(i) * 54});
+				if (host.m_launched || host.m_language || GetLauncherLanguage() != GameLanguages[i])
+				{
+					ELOG("The language question can be bypassed or does not switch the language");
+					return false;
+				}
+				if (!capture("language-first-start"))
+				{
+					return false;
+				}
+				click(Point{570, 517});
+				if (host.m_language != GameLanguages[i])
+				{
+					ELOG("The chosen language was not saved");
+					return false;
+				}
+				if (!capture("language-home"))
+				{
+					return false;
+				}
+				click(Point{554, 74});
+				if (!capture("language-news"))
+				{
+					return false;
+				}
+				click(Point{678, 74});
+				if (!capture("language-patch-notes"))
+				{
+					return false;
+				}
+
+				snapshot.phase = UpdatePhase::Failed;
+				snapshot.statusText = LauncherText::ServerUnreachable;
+				snapshot.noticeText = LauncherText::ServerUnreachableHint;
+				snapshot.progress = -1.0f;
+				snapshot.playEnabled = false;
+				view.ApplySnapshot(snapshot);
+				click(Point{802, 74});
+				if (!capture("language-settings"))
+				{
+					return false;
+				}
+
+				// Play stores a changed language again, see LauncherView::m_languageChanged.
+				host.m_language = LocaleIndex::enUS;
+				snapshot.playEnabled = true;
+				view.ApplySnapshot(snapshot);
+				click(Point{950, 655});
+				if (!host.m_launched || host.m_language != GameLanguages[i])
+				{
+					ELOG("The language was not saved again before starting the game");
+					return false;
+				}
+			}
+			return true;
+		}
 	}
 
 	bool RenderLauncherPreviews(const std::string& directory)
@@ -131,6 +239,10 @@ namespace mmo
 		std::error_code error;
 		std::filesystem::create_directories(directory, error);
 		if (error)
+		{
+			return false;
+		}
+		if (!renderLanguagePreviews(directory))
 		{
 			return false;
 		}
@@ -146,7 +258,7 @@ namespace mmo
 			Canvas canvas(surface.GetPixels(), surface.GetWidth(), surface.GetHeight(), surface.GetWidth());
 			UpdateSnapshot snapshot;
 			snapshot.phase = UpdatePhase::Updating;
-			snapshot.statusText = "Downloading files: 7754 / 10166";
+			snapshot.statusText = LocalizedText(LauncherText::Downloading, { "7754", "10166" });
 			snapshot.downloadSizeText = "4.6 GB / 8.1 GB";
 			snapshot.downloadRateText = "12.4 MB/s  |  ~4m 49s";
 			snapshot.progress = 0.57f;
@@ -194,7 +306,7 @@ namespace mmo
 			}
 			snapshot.paused = false;
 			view.ApplySnapshot(snapshot);
-			click(Point{110, 440});
+			click(Point{110, 474});
 			click(Point{780, 540});
 			if (!host.m_keepOpen)
 			{
@@ -228,7 +340,7 @@ namespace mmo
 				return false;
 			}
 			snapshot.phase = UpdatePhase::Ready;
-			snapshot.statusText = "Game is up-to-date!";
+			snapshot.statusText = LauncherText::UpToDate;
 			snapshot.progress = 1.0f;
 			snapshot.playEnabled = true;
 			view.ApplySnapshot(snapshot);
@@ -254,8 +366,8 @@ namespace mmo
 				return false;
 			}
 			snapshot.phase = UpdatePhase::Failed;
-			snapshot.statusText = "Could not reach the update server.";
-			snapshot.noticeText = "Please check your internet connection and restart.";
+			snapshot.statusText = LauncherText::ServerUnreachable;
+			snapshot.noticeText = LauncherText::ServerUnreachableHint;
 			snapshot.progress = -1.0f;
 			snapshot.playEnabled = false;
 			view.ApplySnapshot(snapshot);
@@ -281,8 +393,8 @@ namespace mmo
 			content->images.emplace(manifest->heroImage, image);
 			view.ApplyRemoteContent(content);
 			snapshot.phase = UpdatePhase::Updating;
-			snapshot.statusText = "Downloading files: 7754 / 10166";
-			snapshot.noticeText.clear();
+			snapshot.statusText = LocalizedText(LauncherText::Downloading, { "7754", "10166" });
+			snapshot.noticeText = {};
 			snapshot.progress = 0.57f;
 			view.ApplySnapshot(snapshot);
 			view.Tick(10.0f);
