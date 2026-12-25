@@ -360,7 +360,7 @@ STOCK_MIXES = {
 # locale-relative as Voice/Npc/..., normalised to -4 dBFS by fetch.py like every voice line.
 #
 # Cast (library voices; look the ids up again with creative_list_voices before reusing):
-#   Brother Oswin  -- "Branok - Evil and Villainous"       ancient, gravelly, menacing
+#   Brother Oswin  -- recorded again with his German voice, see npc_voices_de.py ("oswin_en")
 #   Sister Mereth  -- "Minerva Nightshade"                 icy, venomous whispers, cracking grief
 #   Cantor Veyr    -- "Jerry B. - Dark Villain"            deep, theatrical, British
 # Veyr was first cast as "Medraut - Theatrical Villain"; v3 gave him a German accent, so every
@@ -368,16 +368,11 @@ STOCK_MIXES = {
 #
 # The prompts keep the chat text word for word; only tags, ellipses and capitals are added.
 VOICE_CAST = {
-    "Oswin": "Vs5CmVCVJwW4odQS2pVf",
     "Mereth": "fgDJOgmENIR82PueQrVs",
     "Veyr": "NxGA8X3YhTrnf3TRQf6Q",
 }
 
 VOICE_PROMPTS = {
-    "Oswin_Aggro": "[deep voice] [angry] Who disturbs the vigil? [menacing] The dead are resting. "
-                   "[shouting] You will rest... WITH THEM!",
-    "Oswin_LastVigil": "[shouting] RISE, brothers! [raspy] [dramatically] Keep the vigil... with ME!",
-    "Oswin_Death": "[raspy] [breathless] The candles... [trembling voice] [whispers] are going out...",
     "Mereth_Aggro": "[whispers] Hush. [sad] [menacing] Can you not hear them... weeping?",
     "Mereth_Voices1": "[softly] Sing with me, sisters. [angry] [shouting] Sing them DOWN!",
     "Mereth_Voices2": "[shouting] Louder! [crying] [shouting] Let the whole abbey GRIEVE!",

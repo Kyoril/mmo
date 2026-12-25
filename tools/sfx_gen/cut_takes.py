@@ -1,8 +1,12 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 """
-Cut the long takes of :mod:`recipes.player_voices` into one game-ready file per line.
+Cut the long takes of a line table into one game-ready file per line.
 
-    python tools/sfx_gen/cut_takes.py <status.json> [<status.json> ...]
+    python tools/sfx_gen/cut_takes.py [--recipe npc_voices_de] <status.json> [<status.json> ...]
+
+The table is :mod:`recipes.player_voices` unless ``--recipe`` names another one with the same functions.
+``--voice <key>=<voice id> --out <folder>`` cuts the take of a candidate for a role without touching the
+files of the game.
 
 ``status.json`` is what ``creative_get_flow_run_status`` answered for the runs. A take is recognised
 by its voice and its text, so the order of the runs does not matter; a later take replaces an earlier
@@ -13,6 +17,8 @@ Wordless takes need another way: the model also utters the direction ("[hurt, su
 sound of its own, and the word times are off. There the audible sound nearest to the word is taken.
 """
 
+import argparse
+import importlib
 import json
 import re
 import subprocess
@@ -51,7 +57,7 @@ def line_spans(take, words):
     words = list(spoken_words(words))
     spans, position = [], 0
     for name, _, text in take:
-        expected = text.split()
+        expected = re.sub(r"\[[^\]]*\]", " ", text).split()
         part = words[position:position + len(expected)]
         if [word["text"] for word in part] != expected:
             raise ValueError(f"{name}: expected {expected}, the take says {[word['text'] for word in part]}")
@@ -154,12 +160,26 @@ def process_take(media):
     return log
 
 
-def main(paths):
-    takes = [media for path in paths for media in json.loads(Path(path).read_text(encoding="utf-8"))["media"]]
+def main():
+    global recipe, LOCALES
+    parser = argparse.ArgumentParser(description="Cut long takes into one file per line.")
+    parser.add_argument("status", nargs="+")
+    parser.add_argument("--recipe", default="player_voices")
+    parser.add_argument("--voice", action="append", default=[], metavar="KEY=VOICE_ID")
+    parser.add_argument("--out", type=Path, default=LOCALES)
+    args = parser.parse_args()
+    if args.voice and args.out == LOCALES:
+        parser.error("--voice needs --out")
+    recipe, LOCALES = importlib.import_module(args.recipe), args.out
+    for pair in args.voice:
+        key, voice_id = pair.split("=")
+        recipe.VOICES[key] = recipe.VOICES[key]._replace(voice_id=voice_id)
+    takes = [media for path in args.status for media in json.loads(Path(path).read_text(encoding="utf-8"))["media"]]
     with ThreadPoolExecutor(8) as pool:
         for log in pool.map(process_take, takes):
-            print("\n".join(log))
+            if log:
+                print("\n".join(log))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()
