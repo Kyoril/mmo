@@ -6,6 +6,7 @@
 #include "game_script.h"
 #include "log/default_log_levels.h"
 #include "frame_ui/frame_mgr.h"
+#include "systems/ui_sounds.h"
 #include "ui/cooldown_frame.h"
 #include "ui/material_progress_bar.h"
 #include "ui/minimap.h"
@@ -93,9 +94,23 @@ namespace mmo
 		cursor.LoadCursorTypeFromTexture(CursorType::Gossip, "Interface/Cursor/talk001.htex");
 		cursor.SetCursorType(CursorType::Pointer);
 
-		m_connections += EventLoop::Idle.connect([](float deltaSeconds, GameTime)
+		m_connections += EventLoop::Idle.connect([](float deltaSeconds, GameTime timestamp)
 			{
 				FrameManager::Get().Update(deltaSeconds);
+				UiSounds::Get().Update(timestamp);
+			});
+
+		m_connections += FrameManager::Get().FrameSound.connect([](const String& soundSet, const FrameSoundEvent event)
+			{
+				UiSounds::Get().OnFrameSound(soundSet, event);
+			});
+		m_connections += cursor.PickedUp.connect([](const CursorItemType type)
+			{
+				UiSounds::Get().Play(type == CursorItemType::Item ? "ITEM_PICKUP" : "SPELL_PICKUP");
+			});
+		m_connections += cursor.Released.connect([](const CursorItemType type)
+			{
+				UiSounds::Get().Play(type == CursorItemType::Item ? "ITEM_DROP" : "SPELL_DROP");
 			});
 
 		m_connections += EventLoop::MouseMove.connect([](int32 x, int32 y)

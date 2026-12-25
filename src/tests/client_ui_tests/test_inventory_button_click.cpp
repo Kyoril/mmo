@@ -57,7 +57,7 @@ namespace
 		function TradeFrame_AddFromInventory(slot) record("TradeFrame_AddFromInventory", slot); end
 		function MailFrame_AttachItem(slot) record("MailFrame_AttachItem", slot); end
 		function BankFrame_OnItemRightClicked(slot) record("BankFrame_OnItemRightClicked", slot); end
-		function PlaySound(path) record("PlaySound", path); end
+		function PlayUISound(name) record("PlayUISound", name); end
 		function Localize(key) return key; end
 	)lua";
 
@@ -122,7 +122,7 @@ namespace
 
 		RunChunk(state, "InventoryItemButton_OnClick({ id = 23 }, \"RIGHT\");");
 
-		const std::string sounds = Collect(state, "PlaySound");
+		const std::string sounds = Collect(state, "PlayUISound");
 		outUsedSlots = Collect(state, "UseContainerItem");
 
 		lua_close(state);
@@ -191,5 +191,5 @@ TEST_CASE("InventoryButton_RightClick_At_Vendor_Plays_Coin_Sound", "[inventory_b
 	// With a merchant open the same right click sells the item, and that is the one action the
 	// coin sound belongs to.
 	CHECK(usedSlots == "23;");
-	CHECK(sounds == "Sound/Interface/Coins_1.wav;");
+	CHECK(sounds == "COINS;");
 }

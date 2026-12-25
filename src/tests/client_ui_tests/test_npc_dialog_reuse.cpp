@@ -111,7 +111,7 @@ namespace
 			NpcDialogSubtitleFont = "SmallLabelFont", NpcGreetingTextColor = "FFF0E6D2" };
 
 		function Localize(key) return "L:" .. key; end
-		function PlaySound() end
+		function PlayUISound() end
 		function GetUIScale() return { x = 1, y = 1 }; end
 		function GetGreetingText() return "Greetings, traveller."; end
 		function GetNumAvailableQuests() return 0; end

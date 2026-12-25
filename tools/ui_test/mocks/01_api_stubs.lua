@@ -317,6 +317,7 @@ UiTest.StubApi({
 	"PickupSpell",
 	"PlaySound",
 	"PlaySoundEntry",
+	"PlayUISound",
 	"PlayerNextLevelXp",
 	"PlayerXp",
 	"QueryQuestDetails",

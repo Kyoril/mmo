@@ -155,11 +155,18 @@ namespace mmo
 	}
 	void Cursor::Clear()
 	{
+		const CursorItemType released = m_type;
+
 		m_type = CursorItemType::None;
 		m_itemSlot = -1;
 		m_itemGuid = 0;
 
 		FrameManager::Get().SetCursorIcon(nullptr, Size(32.0f, 32.0f));
+
+		if (released != CursorItemType::None)
+		{
+			Released(released);
+		}
 	}
 
 	void Cursor::SetItem(uint32 slot, uint64 itemGuid)
@@ -169,6 +176,7 @@ namespace mmo
 		m_itemGuid = itemGuid;
 
 		UpdateCursorIcon();
+		PickedUp(m_type);
 	}
 
 	void Cursor::SetSpell(uint32 spell)
@@ -178,6 +186,7 @@ namespace mmo
 		m_itemGuid = 0;
 
 		UpdateCursorIcon();
+		PickedUp(m_type);
 	}
 
 	void Cursor::SetEmote(uint32 emote)
@@ -187,6 +196,7 @@ namespace mmo
 		m_itemGuid = 0;
 
 		UpdateCursorIcon();
+		PickedUp(m_type);
 	}
 
 	uint32 Cursor::GetCursorItem() const

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base/signal.h"
 #include "base/typedefs.h"
 #include <memory>
 
@@ -42,6 +43,13 @@ namespace mmo
 	/// item or spell, dynamically resolving the appropriate texture from the game data.
 	class Cursor
 	{
+	public:
+		/// Fired when something was picked up, with what it is.
+		signal<void(CursorItemType)> PickedUp;
+
+		/// Fired when the cursor is empty again after it held something, with what it held.
+		signal<void(CursorItemType)> Released;
+
 	public:
 		/// Initializes the cursor system with access to game data for icon resolution.
 		/// @param project Reference to the project data containing spell and item information.

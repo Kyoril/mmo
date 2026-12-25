@@ -41,6 +41,7 @@
 #include "luabind_lambda.h"
 #include "platform.h"
 #include "systems/quest_client.h"
+#include "systems/ui_sounds.h"
 #include "systems/unit_gossip_voice.h"
 #include "systems/trainer_client.h"
 #include "systems/vendor_client.h"
@@ -2180,6 +2181,9 @@ namespace mmo
 
 					   luabind::def<std::function<void(const char *)>>("PlaySound", [this](const char *sound)
 																	   { PlaySound(sound); }),
+
+					   luabind::def<std::function<void(const char *)>>("PlayUISound", [](const char *name)
+																	   { if (name) { UiSounds::Get().Play(name); } }),
 
 					   luabind::def<std::function<void(uint32)>>("PlaySoundEntry", [](uint32 soundId)
 																 {

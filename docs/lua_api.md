@@ -67,6 +67,11 @@ This document provides a comprehensive reference of all Lua functions available 
 **Returns:** None  
 **Description:** Plays a sound specified by the path.
 
+### PlayUISound
+**Parameters:** `name` (string) - Name of the interface sound, e.g. `"FRIEND_ONLINE"`  
+**Returns:** None  
+**Description:** Plays the sound catalog entry `UI_<name>`. Several interface sounds in one frame are reduced to the most telling one, and a name without an entry is silent. Buttons and windows play their sounds on their own, see the `SoundSet` property in [ui-sounds.md](ui-sounds.md).
+
 ### Localize
 **Parameters:** `id` (string) - The localization key  
 **Returns:** string - The localized string  
