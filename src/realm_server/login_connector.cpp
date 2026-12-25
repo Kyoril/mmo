@@ -496,11 +496,11 @@ namespace mmo
 			// only the explanation is dropped, and the client falls back to its generic message.
 			WLOG("Login server sent unknown session kick reason " << static_cast<uint16>(reason)
 				<< " for account " << accountId << "; kicking without a reason");
-			m_messageBus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), KickAccount{ accountId });
+			m_messageBus.Send(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Directory), KickAccount{ accountId });
 			return PacketParseResult::Pass;
 		}
 
-		m_messageBus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), KickAccount{ accountId, true, reason });
+		m_messageBus.Send(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Directory), KickAccount{ accountId, true, reason });
 
 		return PacketParseResult::Pass;
 	}

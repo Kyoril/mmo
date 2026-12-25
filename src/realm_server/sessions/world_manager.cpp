@@ -16,7 +16,7 @@ namespace mmo
 	WorldManager::WorldManager(
 	    MessageBus& bus,
 	    size_t capacity)
-		: m_characterClaims(bus, LocalWorker)
+		: m_characterClaims(bus, bus.GetWorker().GetWorker())
 		, m_capacity(capacity)
 	{
 	}

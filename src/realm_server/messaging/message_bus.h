@@ -2,7 +2,9 @@
 
 #pragma once
 
+#include "bus_route.h"
 #include "endpoint.h"
+#include "message_ids.h"
 
 #include "base/clock.h"
 #include "base/non_copyable.h"
@@ -17,162 +19,12 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
 namespace mmo
 {
-	/// Numbers of the messages. Every service has a block of 100, which contains what it receives and what
-	/// it sends.
-	enum class MessageId : uint16
-	{
-		CharacterEntered = 100,
-		CharacterLeft,
-		CharacterOnline,
-		CharacterOffline,
-		FindCharacter,
-		CharacterFound,
-		DeliverWhisper,
-		CharacterReachedWorld,
-		CharacterInWorld,
-		CharacterLeveled,
-		CharacterLevelChanged,
-		DeleteCharacter,
-		CharacterDeleted,
-		OpenSession,
-		SessionOpened,
-		CloseSession,
-		KickAccount,
-		KickSession,
-		ClaimCharacter,
-		CharacterClaimed,
-		ReleaseCharacter,
-		NotifyMail,
-		NameCharacters,
-		CharactersNamed,
-
-		EnterChannels = 200,
-		JoinChannel,
-		LeaveChannel,
-		SayInChannel,
-		ChannelsEntered,
-		ChannelChanged,
-		ChannelTexts,
-
-		OpenFriendList = 300,
-		FriendListOpened,
-		CloseFriendList,
-		AddFriend,
-		RemoveFriend,
-		AskFriendList,
-		FriendList,
-		FriendResult,
-		FriendStatus,
-		FriendsKnown,
-
-		GuildChanged = 400,
-		InviteToGuild,
-		AcceptGuildInvitation,
-		DeclineGuildInvitation,
-		RemoveFromGuild,
-		ChangeGuildRank,
-		LeaveGuild,
-		DisbandGuild,
-		SetGuildMotd,
-		SayInGuild,
-		CreateGuild,
-		AskGuildRoster,
-		GuildFound,
-		FindGuild,
-		GuildMembership,
-		GuildWorkers,
-		GuildResult,
-		GuildInvitation,
-		GuildInvitationDeclined,
-		GuildEventOccurred,
-		GuildText,
-		RemovedFromGuild,
-		GuildRoster,
-
-		OpenGroup = 500,
-		GroupRoster,
-		CloseGroup,
-		InviteToGroup,
-		AcceptGroupInvitation,
-		DeclineGroupInvitation,
-		RemoveFromGroup,
-		LeaveGroup,
-		DisbandGroup,
-		SetGroupLoot,
-		GroupInvitation,
-		GroupInvitationDeclined,
-		GroupResult,
-		GroupDisbanded,
-		GroupChanged,
-
-		PlaceCharacter = 600,
-		CharacterPlaced,
-		CharacterArrived,
-		PlacementFailed,
-		LeavePlacement,
-		LeaveQueue,
-		QueueMoved,
-		ResetInstances,
-		InstancesReset,
-		MoveCharacter,
-		CancelMove,
-		MoveEnded,
-		TakeReservedPlace,
-		OrderMove,
-		MoveOrdered,
-		SwitchNow,
-		ShardClosing,
-		FindShard,
-		ShardFound,
-		ListShards,
-		ShardList,
-		ListNodes,
-		NodeList,
-		CloseShard,
-		DrainShard,
-		RetireNode,
-		KeepNode,
-		OrderResult,
-		DescribeCluster,
-		ClusterDescription,
-
-		AskRealmState = 700,
-		RealmStateKnown,
-		SetMotd,
-		MotdStored,
-		ChangeTimeOfDay,
-		ScheduleShutdown,
-		CancelRealmShutdown,
-		ShutdownOrdered,
-		SwitchSubsystem,
-		SubsystemSwitchedDone,
-		MotdChanged,
-		TimeOfDayChanged,
-		ShutdownAnnounced,
-		SubsystemSwitched,
-		StopSessions,
-		SessionsStopped,
-
-		// Between workers
-		FindGuildPositions = 900,
-		GuildPositions,
-		GroupMemberStats,
-		GroupText,
-		GroupPing,
-		MailArrived,
-		AskWhereabouts,
-		Whereabouts,
-		SummonCharacter,
-		FollowCharacter,
-		FollowedPlace,
-		FollowedLeft
-	};
-
 	/// A message: a plain struct that can be written to a packet and read back.
 	template<class T>
 	concept BusMessage = std::default_initializable<T> && std::copyable<T> && requires(const T& message, T& target, io::Writer& writer, io::Reader& reader)
@@ -195,6 +47,9 @@ namespace mmo
 	/// they arrive in the order they were sent. So a sender never has to expect that a message has already
 	/// had an effect, whether the receiver is in this process or in another one.
 	///
+	/// What goes to an endpoint of another process takes the route to it. Without routes, and between endpoints
+	/// of this process, nothing is written to a packet.
+	///
 	/// Main thread only.
 	class MessageBus final : public NonCopyable
 	{
@@ -206,19 +61,55 @@ namespace mmo
 		/// @param now Gets the current time.
 		/// @param writesPackets Whether every message is written to a packet and read back, as it is between
 		///        processes. For tests: it finds messages that lose something on the way.
-		explicit MessageBus(Post post, std::function<GameTime()> now, bool writesPackets);
+		/// @param worker The worker of this process.
+		explicit MessageBus(Post post, std::function<GameTime()> now, bool writesPackets, WorkerId worker = LocalWorker);
 
 		~MessageBus() override;
 
 	public:
+		/// Gets the worker of this process. Only if it has one.
+		[[nodiscard]] Endpoint GetWorker() const;
+
+		/// Gets every worker that can be reached: the one of this process, if it has one, and those with a route.
+		[[nodiscard]] std::vector<WorkerId> GetWorkers() const;
+
+		/// Sets the worker of this process. Only before anything is registered for it.
+		void SetWorker(WorkerId worker);
+
+		/// This process has no worker.
+		void SetHub();
+
+		/// Sets the way to a worker in another process. It has to stay until it is removed.
+		void AddWorkerRoute(WorkerId worker, IBusRoute& route);
+
+		/// Sets the way to the services and the REST API, if they are in another process. It has to stay until
+		/// it is removed.
+		void SetHubRoute(IBusRoute& route);
+
+		/// A worker cannot be reached any more. The open requests to it end without an answer, and its
+		/// subscriptions are forgotten.
+		void RemoveWorkerRoute(WorkerId worker);
+
+		/// The services cannot be reached any more. The open requests to them end without an answer.
+		void RemoveHubRoute();
+
+		/// Sets which events a worker in another process gets.
+		void SetRemoteSubscriptions(WorkerId worker, std::set<MessageId> events);
+
+		/// Gets the events somebody in this process subscribed to.
+		[[nodiscard]] std::set<MessageId> GetSubscriptions() const;
+
+		/// Takes a message from another process. It is delivered through the message loop.
+		void Receive(RemoteMessage message);
+
 		/// Registers who takes the orders of type T sent to @p receiver. There can be only one.
 		template<BusMessage T>
 		void Handle(const Endpoint receiver, std::function<void(Endpoint sender, const T& message)> handler)
 		{
-			AddHandler(receiver, T::Id, [handler = std::move(handler)](const Endpoint sender, const void* message, uint64)
+			AddHandler(receiver, T::Id, [handler = std::move(handler)](const Endpoint sender, const void* message, const Origin&)
 			{
 				handler(sender, *static_cast<const T*>(message));
-			});
+			}, &ReadMessage<T>);
 		}
 
 		/// Registers who answers the requests of type T sent to @p receiver. There can be only one. The answer
@@ -226,43 +117,57 @@ namespace mmo
 		template<BusRequest T>
 		void Answer(const Endpoint receiver, std::function<void(Endpoint sender, const T& request, std::function<void(typename T::Answer)> answer)> handler)
 		{
-			AddHandler(receiver, T::Id, [this, isRunning = m_isRunning, handler = std::move(handler)](const Endpoint sender, const void* message, const uint64 requestId)
+			AddHandler(receiver, T::Id, [this, isRunning = m_isRunning, receiver, handler = std::move(handler)](const Endpoint sender, const void* message, const Origin& origin)
 			{
-				handler(sender, *static_cast<const T*>(message), [this, isRunning, requestId](typename T::Answer answer)
+				handler(sender, *static_cast<const T*>(message), [this, isRunning, receiver, sender, origin](typename T::Answer answer)
 				{
 					if (!*isRunning)
 					{
 						return;
 					}
 
+					if (origin.isRemote)
+					{
+						SendRemote({ MessageKind::Answer, receiver, sender, T::Id, origin.request, WriteMessage(answer) });
+						return;
+					}
+
 					if (const auto passed = Pack(std::move(answer)))
 					{
-						PostWork([this, requestId, passed]() { CompleteRequest(requestId, passed.get()); });
+						PostWork([this, request = origin.request, passed]() { CompleteRequest(request, passed.get()); });
 					}
 				});
-			});
+			}, &ReadMessage<T>);
 		}
 
 		/// Registers @p receiver for the events of type T.
 		template<BusMessage T>
 		void Subscribe(const Endpoint receiver, std::function<void(const T& event)> handler)
 		{
-			AddSubscriber(receiver, T::Id, [handler = std::move(handler)](Endpoint, const void* message, uint64)
+			AddSubscriber(receiver, T::Id, [handler = std::move(handler)](Endpoint, const void* message, const Origin&)
 			{
 				handler(*static_cast<const T*>(message));
-			});
+			}, &ReadMessage<T>);
 		}
 
 		/// Sends an order.
 		template<BusMessage T>
 		void Send(const Endpoint sender, const Endpoint receiver, T message)
 		{
-			if (*m_isRunning)
+			if (!*m_isRunning)
 			{
-				if (const auto passed = Pack(std::move(message)))
-				{
-					PostWork([this, sender, receiver, passed]() { Deliver(sender, receiver, T::Id, passed.get()); });
-				}
+				return;
+			}
+
+			if (FindRoute(receiver))
+			{
+				SendRemote({ MessageKind::Order, sender, receiver, T::Id, 0, WriteMessage(message) });
+				return;
+			}
+
+			if (const auto passed = Pack(std::move(message)))
+			{
+				PostWork([this, sender, receiver, passed]() { Deliver(sender, receiver, T::Id, passed.get()); });
 			}
 		}
 
@@ -270,12 +175,24 @@ namespace mmo
 		template<BusMessage T>
 		void Publish(const Endpoint sender, T event)
 		{
-			if (*m_isRunning)
+			if (!*m_isRunning)
 			{
-				if (const auto passed = Pack(std::move(event)))
+				return;
+			}
+
+			if (const std::vector<WorkerId> workers = GetRemoteSubscribers(T::Id); !workers.empty())
+			{
+				RemoteMessage message{ MessageKind::Event, sender, sender, T::Id, 0, WriteMessage(event) };
+				for (const WorkerId worker : workers)
 				{
-					PublishPacked(sender, T::Id, passed);
+					message.receiver = Endpoint::Worker(worker);
+					SendRemote(message);
 				}
+			}
+
+			if (const auto passed = Pack(std::move(event)))
+			{
+				PublishPacked(sender, T::Id, passed);
 			}
 		}
 
@@ -291,10 +208,17 @@ namespace mmo
 				return;
 			}
 
-			const uint64 requestId = OpenRequest(limit, [completed = std::move(completed)](const void* answer)
+			IBusRoute* const route = FindRoute(receiver);
+			const uint64 requestId = OpenRequest(receiver, route != nullptr, limit, [completed = std::move(completed)](const void* answer)
 			{
 				completed(answer ? std::optional(*static_cast<const typename T::Answer*>(answer)) : std::nullopt);
-			});
+			}, &ReadMessage<typename T::Answer>);
+
+			if (route)
+			{
+				SendRemote({ MessageKind::Request, sender, receiver, T::Id, requestId, WriteMessage(request) });
+				return;
+			}
 
 			if (const auto passed = Pack(std::move(request)))
 			{
@@ -310,20 +234,43 @@ namespace mmo
 		void Stop();
 
 	private:
+		/// Where the answer to a request belongs.
+		struct Origin
+		{
+			/// The number of the request at the one who asks, 0 for anything but a request.
+			uint64 request = 0;
+
+			/// Whether the one who asks is in another process.
+			bool isRemote = false;
+		};
+
 		/// @param message The message, whose type belongs to the id the handler was registered for.
-		/// @param requestId Identifies the request to answer, 0 for anything else.
-		using Handler = std::function<void(Endpoint sender, const void* message, uint64 requestId)>;
+		using Handler = std::function<void(Endpoint sender, const void* message, const Origin& origin)>;
+
+		/// Reads a message of one type from a packet.
+		/// @returns nullptr if it is cut off or too long.
+		using ReadFunction = std::shared_ptr<const void>(*)(const std::vector<char>& packet);
+
+		struct Receiver
+		{
+			Handler handler;
+			ReadFunction read = nullptr;
+		};
 
 		struct OpenedRequest
 		{
+			Endpoint receiver;
+			bool isRemote = false;
 			GameTime deadline = 0;
 			std::function<void(const void* answer)> completed;
+			ReadFunction readAnswer = nullptr;
 		};
 
 		struct Subscriber
 		{
 			Endpoint receiver;
 			std::shared_ptr<const Handler> handler;
+			ReadFunction read = nullptr;
 		};
 
 	private:
@@ -337,25 +284,57 @@ namespace mmo
 				return std::make_shared<const T>(std::move(message));
 			}
 
-			std::vector<char> buffer;
-			io::VectorSink sink{ buffer };
+			const std::vector<char> packet = WriteMessage(message);
+			return std::static_pointer_cast<const T>(ReadMessage<T>(packet));
+		}
+
+		/// Writes a message to a packet.
+		template<BusMessage T>
+		[[nodiscard]] static std::vector<char> WriteMessage(const T& message)
+		{
+			std::vector<char> packet;
+			io::VectorSink sink{ packet };
 			io::Writer writer{ sink };
 			message.Write(writer);
+			return packet;
+		}
 
-			io::MemorySource source{ buffer.data(), buffer.data() + buffer.size() };
+		/// Reads a message from a packet.
+		/// @returns nullptr if it is cut off or too long.
+		template<BusMessage T>
+		[[nodiscard]] static std::shared_ptr<const void> ReadMessage(const std::vector<char>& packet)
+		{
+			io::MemorySource source{ packet.data(), packet.data() + packet.size() };
 			io::Reader reader{ source };
-			auto copy = std::make_shared<T>();
-			if (!copy->Read(reader) || source.getRest() != 0)
+			auto message = std::make_shared<T>();
+			if (!message->Read(reader) || source.getRest() != 0)
 			{
-				ReportUnreadable(T::Id, buffer.size(), source.getRest());
+				ReportUnreadable(T::Id, packet.size(), source.getRest());
 				return nullptr;
 			}
 
-			return copy;
+			return message;
 		}
 
-		void AddHandler(Endpoint receiver, MessageId id, Handler handler);
-		void AddSubscriber(Endpoint receiver, MessageId id, Handler handler);
+		void AddHandler(Endpoint receiver, MessageId id, Handler handler, ReadFunction read);
+		void AddSubscriber(Endpoint receiver, MessageId id, Handler handler, ReadFunction read);
+
+		/// Finds the way to an endpoint.
+		/// @returns nullptr if it is in this process, or cannot be reached.
+		[[nodiscard]] IBusRoute* FindRoute(Endpoint receiver) const;
+
+		/// Sends a message to another process. Drops it if the way there is gone.
+		void SendRemote(const RemoteMessage& message) const;
+
+		/// Gets the workers in other processes that subscribed to an event.
+		[[nodiscard]] std::vector<WorkerId> GetRemoteSubscribers(MessageId id) const;
+
+		void DeliverRemote(const RemoteMessage& message);
+		void DeliverRemoteAnswer(const RemoteMessage& message);
+		void DeliverRemoteEvent(const RemoteMessage& message) const;
+
+		/// Ends the open requests to other processes for whose receiver the function returns true.
+		void AbandonRequests(const std::function<bool(Endpoint)>& isGone);
 
 		/// Queues work that is skipped if the bus was stopped or destroyed meanwhile.
 		void PostWork(std::function<void()> work);
@@ -364,7 +343,7 @@ namespace mmo
 		void DeliverRequest(Endpoint sender, Endpoint receiver, MessageId id, const void* message, uint64 requestId);
 		void PublishPacked(Endpoint sender, MessageId id, const std::shared_ptr<const void>& event);
 
-		[[nodiscard]] uint64 OpenRequest(GameTime limit, std::function<void(const void*)> completed);
+		[[nodiscard]] uint64 OpenRequest(Endpoint receiver, bool isRemote, GameTime limit, std::function<void(const void*)> completed, ReadFunction readAnswer);
 		void CompleteRequest(uint64 requestId, const void* answer);
 		static void ReportUnreadable(MessageId id, size_t size, size_t rest);
 
@@ -376,7 +355,13 @@ namespace mmo
 		/// Shared with everything that is queued, which may run after the bus is gone.
 		std::shared_ptr<bool> m_isRunning = std::make_shared<bool>(true);
 
-		std::map<std::pair<Endpoint, MessageId>, Handler> m_handlers;
+		/// The worker of this process, if it has one.
+		std::optional<WorkerId> m_worker;
+		IBusRoute* m_hubRoute = nullptr;
+		std::map<WorkerId, IBusRoute*> m_workerRoutes;
+		std::map<WorkerId, std::set<MessageId>> m_remoteSubscriptions;
+
+		std::map<std::pair<Endpoint, MessageId>, Receiver> m_handlers;
 		std::map<MessageId, std::vector<Subscriber>> m_subscribers;
 		std::map<uint64, OpenedRequest> m_requests;
 		uint64 m_nextRequestId = 1;

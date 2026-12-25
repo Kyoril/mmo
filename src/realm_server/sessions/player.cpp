@@ -1158,7 +1158,7 @@ namespace mmo
 				return PacketParseResult::Pass;
 			}
 
-			SendWhisper(m_messageBus, Endpoint::Worker(LocalWorker), m_characterData->characterId, targetName, message,
+			SendWhisper(m_messageBus, m_messageBus.GetWorker(), m_characterData->characterId, targetName, message,
 				[weakThis = weak_from_this(), &database = m_database, sender = m_characterData->characterId, targetName, message](const WhisperResult result)
 				{
 					// What reached somebody is stored, even if the sender is gone by now.
@@ -1193,7 +1193,7 @@ namespace mmo
 			}
 
 			// Ignored there if the character is not a member.
-			m_messageBus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Channels), SayInChannel{ m_characterData->characterId, channelId, message });
+			m_messageBus.Send(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Channels), SayInChannel{ m_characterData->characterId, channelId, message });
 			break;
 		}
 
@@ -2297,7 +2297,7 @@ namespace mmo
 
 		// The answer comes later if the shard has to be created first. By then the session may be
 		// gone, or play another character.
-		m_messageBus.Request<PlaceCharacter>(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Placement), request,
+		m_messageBus.Request<PlaceCharacter>(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Placement), request,
 			[weakThis = weak_from_this(), session = request.session, login](const std::optional<CharacterPlaced>& placed)
 			{
 				if (const auto strongThis = weakThis.lock(); strongThis && strongThis->m_placement.session == session)
@@ -2850,7 +2850,7 @@ namespace mmo
 	template<class T>
 	void Player::SendToPlacement(T message) const
 	{
-		m_messageBus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Placement), std::move(message));
+		m_messageBus.Send(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Placement), std::move(message));
 	}
 
 	PacketParseResult Player::OnLeaveLoginQueue(game::IncomingPacket &packet)
@@ -3550,7 +3550,7 @@ namespace mmo
 			return;
 		}
 
-		m_messageBus.Request<OrderMove>(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Placement), { m_placement.character, m_placement.session, shard.id },
+		m_messageBus.Request<OrderMove>(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Placement), { m_placement.character, m_placement.session, shard.id },
 			[weakThis = weak_from_this(), session = m_placement.session, target = shard.id](const std::optional<MoveOrdered>& ordered)
 			{
 				// If it works, the order to go was here already.
@@ -3579,7 +3579,7 @@ namespace mmo
 				return;
 			}
 
-			strongThis->m_messageBus.Request<FindShard>(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Placement), { shardId.to_string() },
+			strongThis->m_messageBus.Request<FindShard>(strongThis->m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Placement), { shardId.to_string() },
 				[weakThis, mapId, position, facing](const std::optional<ShardFound>& shard)
 				{
 					const auto strongThis = weakThis.lock();

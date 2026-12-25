@@ -260,7 +260,7 @@ namespace mmo
 		PlayerManager playerManager{ config.maxPlayers, realmState, messageBus };
 		playerManager.SetRealmName(config.realmName);
 
-		messageBus.Handle<DeliverWhisper>(Endpoint::Worker(LocalWorker), [&playerManager](Endpoint, const DeliverWhisper& whisper)
+		messageBus.Handle<DeliverWhisper>(messageBus.GetWorker(), [&playerManager](Endpoint, const DeliverWhisper& whisper)
 		{
 			if (Player* player = playerManager.GetPlayerByCharacterGuid(whisper.recipient))
 			{
@@ -268,7 +268,7 @@ namespace mmo
 			}
 		});
 
-		messageBus.Handle<MailArrived>(Endpoint::Worker(LocalWorker), [&playerManager](Endpoint, const MailArrived& message)
+		messageBus.Handle<MailArrived>(messageBus.GetWorker(), [&playerManager](Endpoint, const MailArrived& message)
 		{
 			if (Player* player = playerManager.GetPlayerByCharacterGuid(message.character))
 			{

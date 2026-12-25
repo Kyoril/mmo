@@ -69,6 +69,7 @@ namespace mmo
 		[[nodiscard]] ShutdownState GetShutdownState() const;
 		bool Switch(uint8 id, bool isEnabled);
 		void Stop();
+		void StopNodes();
 
 	private:
 		MessageBus& m_bus;

@@ -19,11 +19,11 @@ namespace mmo
 		const RealmState& realmState,
 		MessageBus& bus)
 		: m_bus(bus)
-		, m_presence(bus, LocalWorker)
+		, m_presence(bus, bus.GetWorker().GetWorker())
 		, m_playerCapacity(playerCapacity)
 		, m_realmState(realmState)
 	{
-		m_bus.Handle<KickSession>(Endpoint::Worker(LocalWorker), [this](Endpoint, const KickSession& message)
+		m_bus.Handle<KickSession>(m_bus.GetWorker(), [this](Endpoint, const KickSession& message)
 		{
 			KickConnection(message.connection, message.hasReason ? std::optional(static_cast<auth::SessionKickReason>(message.reason)) : std::nullopt);
 		});
@@ -44,7 +44,7 @@ namespace mmo
 		m_presence.ClearCharacter(player.GetSessionId());
 		if (player.GetAccountId() != 0)
 		{
-			m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), CloseSession{ player.GetAccountId(), player.GetConnectionId() });
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), CloseSession{ player.GetAccountId(), player.GetConnectionId() });
 		}
 
 		m_byConnectionId.erase(player.GetConnectionId());
@@ -58,7 +58,7 @@ namespace mmo
 		// than a login that has to be repeated.
 		constexpr GameTime openLimit = constants::OneSecond * 10;
 
-		m_bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), mmo::OpenSession{ player.GetAccountId(), player.GetConnectionId() },
+		m_bus.Request(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), mmo::OpenSession{ player.GetAccountId(), player.GetConnectionId() },
 			[this, account = player.GetAccountId(), connectionId = player.GetConnectionId(), opened = std::move(opened)](const std::optional<SessionOpened>& answer)
 			{
 				if (!answer)
@@ -102,12 +102,12 @@ namespace mmo
 
 	void PlayerManager::OnCharacterDeleting(const uint64 characterGuid)
 	{
-		m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), DeleteCharacter{ characterGuid });
+		m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), DeleteCharacter{ characterGuid });
 	}
 
 	void PlayerManager::NotifyMail(const uint64 characterGuid)
 	{
-		m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Directory), mmo::NotifyMail{ characterGuid });
+		m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), mmo::NotifyMail{ characterGuid });
 	}
 
 	bool PlayerManager::HasPlayerCapacityBeenReached()

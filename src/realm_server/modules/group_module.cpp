@@ -82,7 +82,7 @@ namespace mmo
 		, m_playerManager(playerManager)
 		, m_sessions(sessions)
 	{
-		const Endpoint self = Endpoint::Worker(LocalWorker);
+		const Endpoint self = bus.GetWorker();
 		bus.Handle<GroupRoster>(self, [this](Endpoint, const GroupRoster& message) { OnRoster(message); });
 		bus.Handle<GroupDisbanded>(self, [this](Endpoint, const GroupDisbanded& message) { OnDisbanded(message); });
 		bus.Handle<GroupInvitation>(self, [this](Endpoint, const GroupInvitation& message) { OnInvitation(message); });
@@ -141,7 +141,7 @@ namespace mmo
 	{
 		const uint64 session = player.GetSessionId();
 		m_sessions.Begin(session, characterGuid);
-		m_bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Groups), OpenGroup{ characterGuid, session },
+		m_bus.Request(m_bus.GetWorker(), Endpoint::Service(ServiceId::Groups), OpenGroup{ characterGuid, session },
 			[this, weakPlayer = player.weak_from_this(), loaded](const std::optional<GroupRoster>& roster)
 			{
 				// OnLoadingAborted has closed the group of a player who is gone.
@@ -489,7 +489,7 @@ namespace mmo
 		{
 			T copy = message;
 			copy.recipients = recipients;
-			m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Worker(worker), std::move(copy));
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Worker(worker), std::move(copy));
 		}
 		return !members.empty();
 	}
