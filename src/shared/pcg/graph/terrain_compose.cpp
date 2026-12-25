@@ -4,6 +4,7 @@
 
 #include "node_util.h"
 #include "polyline_index.h"
+#include "river_network.h"
 
 #include "pcg/pcg_random.h"
 #include "pcg/section_path.h"
@@ -447,6 +448,9 @@ namespace mmo::pcg::graph
 			return a.y + (b.y - a.y) * t;
 		}
 
+		// RiverNetwork.
+		std::unique_ptr<RiverNetwork> network;
+
 		// SectionPath.
 		SectionPathShape shape;
 		bool remapLayers = false;
@@ -653,6 +657,8 @@ namespace mmo::pcg::graph
 			m_region = std::move(prepared);
 		}
 
+		// The rivers of one node are solved together, at the place of the first one.
+		std::set<std::pair<int32, uint32>> networks;
 		for (const TerrainOpInput& in : ops)
 		{
 			const TerrainOp& op = in.op;
@@ -661,6 +667,23 @@ namespace mmo::pcg::graph
 			prepared->type = op.type;
 			prepared->order = op.order;
 			prepared->sourceId = in.sourceId;
+
+			if (op.type == TerrainOpType::RiverNetwork)
+			{
+				if (networks.insert({ op.stackOrder, op.order }).second)
+				{
+					String networkError;
+					if (!PrepareRiverNetwork(ops, in, ground, sections, *prepared, networkError))
+					{
+						return fail(networkError);
+					}
+					if (!prepared->network->IsEmpty())
+					{
+						m_ops.push_back(std::move(prepared));
+					}
+				}
+				continue;
+			}
 
 			const bool needsArea = op.type == TerrainOpType::Noise || op.type == TerrainOpType::WaterArea;
 			const bool needsOpen = op.type == TerrainOpType::River;
@@ -990,26 +1013,12 @@ namespace mmo::pcg::graph
 				prepared->edge.Build(path.GetSamples(), false, reach);
 				prepared->bounds = Grow(PathRect(path), reach);
 
-				// River materials win over WaterArea ones: only they read the flow (see GetWaterMaterial).
-				if (!op.asset.empty())
-				{
-					if (!m_waterMaterialFromRiver)
-					{
-						if (!m_waterMaterial.empty() && m_waterMaterial != op.asset)
-						{
-							Warn(label + ": water material '" + op.asset + "' is used instead of the WaterArea material '" + m_waterMaterial
-								+ "' (river materials win).");
-						}
-						m_waterMaterial = op.asset;
-						m_waterMaterialFromRiver = true;
-					}
-					else if (m_waterMaterial != op.asset)
-					{
-						Warn(label + ": water material '" + op.asset + "' differs from '" + m_waterMaterial + "', which is used.");
-					}
-				}
+				ClaimRiverMaterial(op.asset, label);
 				break;
 			}
+			case TerrainOpType::RiverNetwork:
+				// Handled above.
+				break;
 			}
 
 			m_ops.push_back(std::move(prepared));
@@ -1034,11 +1043,121 @@ namespace mmo::pcg::graph
 		return true;
 	}
 
+	void PreparedTerrain::SetRiverSources(RiverTemplateProvider templates, RiverBaseWaterFunction water)
+	{
+		m_riverTemplates = std::move(templates);
+		m_baseWater = std::move(water);
+	}
+
+	void PreparedTerrain::ClaimRiverMaterial(const String& material, const String& label)
+	{
+		// River materials win over WaterArea ones: only they read the flow (see GetWaterMaterial).
+		if (material.empty())
+		{
+			return;
+		}
+		if (!m_waterMaterialFromRiver)
+		{
+			if (!m_waterMaterial.empty() && m_waterMaterial != material)
+			{
+				Warn(label + ": water material '" + material + "' is used instead of the WaterArea material '" + m_waterMaterial
+					+ "' (river materials win).");
+			}
+			m_waterMaterial = material;
+			m_waterMaterialFromRiver = true;
+		}
+		else if (m_waterMaterial != material)
+		{
+			Warn(label + ": water material '" + material + "' differs from '" + m_waterMaterial + "', which is used.");
+		}
+	}
+
+	bool PreparedTerrain::PrepareRiverNetwork(const std::vector<TerrainOpInput>& ops, const TerrainOpInput& first,
+		const std::function<float(float, float)>& ground, const SectionAssetProvider& sections, PreparedOp& prepared, String& error)
+	{
+		RiverNetworkSettings settings;
+		settings.order = first.op.order;
+		settings.snap = SettingFloat(first.op.params, "snap", settings.snap);
+		settings.waterMargin = SettingFloat(first.op.params, "waterMargin", settings.waterMargin);
+
+		std::vector<RiverCourseInput> courses;
+		String material;
+		for (const TerrainOpInput& in : ops)
+		{
+			if (in.op.type != TerrainOpType::RiverNetwork || in.op.order != first.op.order || in.op.stackOrder != first.op.stackOrder)
+			{
+				continue;
+			}
+			RiverCourseInput course;
+			course.label = "River (node " + std::to_string(in.op.order) + ", control " + std::to_string(in.sourceId) + ")";
+			if (in.spline.closed || in.spline.points.size() < 2 || !SaneBounds(SplineBounds(in.spline)))
+			{
+				Warn(course.label + ": skipped, its geometry is not an open spline.");
+				continue;
+			}
+			const String path = SettingString(in.op.params, RiverTemplateParam, String());
+			if (path.empty())
+			{
+				Warn(course.label + ": skipped, it names no river template.");
+				continue;
+			}
+			String reason;
+			course.look = m_riverTemplates ? m_riverTemplates(path, reason) : nullptr;
+			if (course.look == nullptr)
+			{
+				error = course.label + ": river template '" + path + "' is not available" + (reason.empty() ? "." : ": " + reason);
+				return false;
+			}
+			course.spline = in.spline;
+			course.sourceId = in.sourceId;
+			course.itemIndex = in.itemIndex;
+			course.width = SettingFloat(in.op.params, "width", course.width);
+			course.depth = SettingFloat(in.op.params, "depth", course.depth);
+			course.surfaceOffset = SettingFloat(in.op.params, "surfaceOffset", course.surfaceOffset);
+			course.sequence = SettingString(in.op.params, RiverModulesParam, String());
+			course.seed = Hash(static_cast<uint64>(NoiseSeedParam(in.op)), static_cast<int64>(in.sourceId),
+				in.sourceId == 0 ? static_cast<int64>(in.itemIndex) : 0);
+			material = material.empty() ? in.op.asset : material;
+			courses.push_back(std::move(course));
+		}
+
+		std::vector<String> warnings;
+		prepared.network = std::make_unique<RiverNetwork>();
+		if (!prepared.network->Prepare(courses, settings, ground, m_baseWater, sections, warnings, error))
+		{
+			return false;
+		}
+		for (const String& warning : warnings)
+		{
+			Warn(warning);
+		}
+		prepared.bounds = prepared.network->GetBounds();
+		if (!prepared.network->IsEmpty())
+		{
+			ClaimRiverMaterial(material.empty() ? prepared.network->GetWaterMaterial() : material, NodeLabel(first));
+		}
+		return true;
+	}
+
 	void PreparedTerrain::GetOutlines(std::vector<TerrainOpOutline>& out) const
 	{
 		out.clear();
 		for (const auto& op : m_ops)
 		{
+			if (op->type == TerrainOpType::RiverNetwork)
+			{
+				for (RiverCourseOutline& course : op->network->GetOutlines())
+				{
+					TerrainOpOutline outline;
+					outline.type = op->type;
+					outline.order = op->order;
+					outline.points = std::move(course.surface);
+					outline.bedEdges.assign(std::make_move_iterator(course.shores.begin()), std::make_move_iterator(course.shores.end()));
+					out.push_back(std::move(outline));
+				}
+				continue;
+			}
+
 			TerrainOpOutline outline;
 			outline.type = op->type;
 			outline.order = op->order;
@@ -1364,6 +1483,42 @@ namespace mmo::pcg::graph
 				}
 				break;
 			}
+			case TerrainOpType::RiverNetwork:
+			{
+				float height = h;
+				if (wantHeights && op.network->EvaluateHeight(x, z, h, height))
+				{
+					blendHeight(height, 1.0f);
+				}
+				uint8 type = 0;
+				float level = 0.0f;
+				if (wantWater && op.network->EvaluateWater(x, z, type, level))
+				{
+					out.waterType = type;
+					out.waterHeight = level;
+				}
+				if (wantSplat)
+				{
+					std::array<RiverPaint, 3> layersOut;
+					const size_t count = op.network->EvaluatePaint(x, z, layersOut);
+					for (size_t i = 0; i < count; ++i)
+					{
+						const int8 layer = layers ? layers(x, z, *layersOut[i].texture) : static_cast<int8>(-1);
+						if (layer < 0 || layer > 3)
+						{
+							if (notes)
+							{
+								notes->missingLayerOps.insert(opIndex);
+							}
+							continue;
+						}
+						std::array<uint8, 4> splat{};
+						splat[static_cast<size_t>(layer)] = 255;
+						CompositeSplat(paint, paintAlpha, splat, layersOut[i].weight * fade);
+					}
+				}
+				break;
+			}
 			}
 		}
 
@@ -1391,6 +1546,12 @@ namespace mmo::pcg::graph
 			if (index < m_ops.size())
 			{
 				const PreparedOp& op = *m_ops[index];
+				if (op.type == TerrainOpType::RiverNetwork)
+				{
+					warnings.push_back("River network of node " + std::to_string(op.order)
+						+ ": some tiles have no layer with a texture of the river template; it was not painted there.");
+					continue;
+				}
 				warnings.push_back("Paint op of node " + std::to_string(op.order) + ": texture '" + op.textureKey
 					+ "' is not a layer of the terrain tile, skipped there.");
 			}
@@ -1467,7 +1628,8 @@ namespace mmo::pcg::graph
 		std::map<std::pair<int32, int32>, bool> inRegion;
 		for (const auto& op : m_ops)
 		{
-			if (op->type != TerrainOpType::Paint || op->tileMaterial.empty() || !(op->weight > 0.0f))
+			const bool river = op->type == TerrainOpType::RiverNetwork;
+			if (!river && (op->type != TerrainOpType::Paint || op->tileMaterial.empty() || !(op->weight > 0.0f)))
 			{
 				continue;
 			}
@@ -1480,8 +1642,9 @@ namespace mmo::pcg::graph
 				for (int32 x = x0; x <= x1; ++x)
 				{
 					const WorldRect r = tileRect(x, z);
-					const bool touches = op->area ? LoopTouchesRect(op->edge.GetSamples(), *op->polygon, r)
-						: LineTouchesRect(op->edge.GetSamples(), op->width, r);
+					const String* material = river ? op->network->FindTileMaterial(r) : &op->tileMaterial;
+					const bool touches = river ? material != nullptr : (op->area ? LoopTouchesRect(op->edge.GetSamples(), *op->polygon, r)
+						: LineTouchesRect(op->edge.GetSamples(), op->width, r));
 					if (!touches)
 					{
 						continue;
@@ -1494,7 +1657,7 @@ namespace mmo::pcg::graph
 					}
 					if (region->second)
 					{
-						requested[key].push_back(op->tileMaterial);
+						requested[key].push_back(*material);
 					}
 				}
 			}
@@ -1622,6 +1785,18 @@ namespace mmo::pcg::graph
 		std::vector<Placement> section;
 		for (const auto& op : m_ops)
 		{
+			if (op->type == TerrainOpType::RiverNetwork)
+			{
+				op->network->BuildPlacements(ground, section);
+				for (Placement& p : section)
+				{
+					if (RegionFade(p.position.x, p.position.z) >= 0.5f)
+					{
+						out.push_back(std::move(p));
+					}
+				}
+				continue;
+			}
 			if (op->type != TerrainOpType::SectionPath)
 			{
 				continue;
@@ -1675,6 +1850,11 @@ namespace mmo::pcg::graph
 		};
 		for (const auto& op : m_ops)
 		{
+			if (op->type == TerrainOpType::RiverNetwork)
+			{
+				op->network->GetFlowPaths([this](const float x, const float z) { return RegionFade(x, z) > 0.0f; }, out);
+				continue;
+			}
 			if (op->type != TerrainOpType::River)
 			{
 				continue;

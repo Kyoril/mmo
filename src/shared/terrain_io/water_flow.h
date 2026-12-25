@@ -66,6 +66,26 @@ namespace mmo
 			/// @return The flow coordinate of the point.
 			FlowCoordinate ProjectOntoFlowPath(const FlowPath& path, float x, float z);
 
+			/// @brief How the distance along a path continues that of the rivers it touches.
+			struct FlowOffset
+			{
+				/// @brief Added to the distance along the path.
+				float start = 0.0f;
+
+				/// @brief Factor on the distance along the path, not 1 only for an arm between two rivers.
+				float scale = 1.0f;
+			};
+
+			/// @brief Lines up paths that meet, so the flow runs on through forks and confluences instead of starting
+			///	       at 0 on every path (which would tear the panned ripples where two rivers touch).
+			/// @details A path whose last point lies in the channel of another one ends with that path's distance there,
+			///	       one whose first point does starts with it, an arm that does both is stretched to fit. Paths that
+			///	       touch no other one keep 0 and 1. Each path follows only one that is wider, or as wide and earlier in
+			///	       the list, so there are no circles.
+			/// @param paths The river paths.
+			/// @return One offset per path.
+			std::vector<FlowOffset> AlignFlowPaths(const std::vector<FlowPath>& paths);
+
 			/// @brief Whether any usable path (two points or more) exists.
 			bool HasUsablePath(const std::vector<FlowPath>& paths);
 
@@ -80,7 +100,8 @@ namespace mmo
 			bool IsRectInReach(const std::vector<FlowPath>& paths, const FlowSettings& settings, float minX, float minZ, float maxX, float maxZ);
 
 			/// @brief Computes one page's flow data.
-			/// @param paths The river paths. Each vertex takes its flow from the nearest path.
+			/// @param paths The river paths. Each vertex takes its flow from the nearest path; paths that meet are lined up
+			///	       (AlignFlowPaths).
 			/// @param settings The flow settings.
 			/// @param pageOriginX World x of the page's first outer vertex.
 			/// @param pageOriginZ World z of the page's first outer vertex.

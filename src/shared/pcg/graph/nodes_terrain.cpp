@@ -12,9 +12,13 @@
 // WaterArea          In: Area.            Params: level, levelOffset, margin, depth, shoreWidth; op.asset = water material (.hmat).
 // River              In: Spline.          Params: width (per side), bank, depth, surfaceOffset, waterMargin; op.asset = water material (.hmat).
 //
+// RiverNetwork       In: Spline.          Params: template (.hriv), modules (String), width (per side), depth, surfaceOffset,
+//                                         snap, waterMargin, seed; op.asset = water material (empty = the template's). The
+//                                         composer solves all items of one node as one network (river_network.h).
+//
 // Every setting can be overridden per item by an item attribute of the same name; a numeric setting only by a
 // numeric (Float or Int) attribute, a String setting only by a String one (other types are ignored with a warning).
-// TerrainNoise writes its `seed` as the node seed (Hash of the instance seed and node id) unless an item
+// TerrainNoise and RiverNetwork write their `seed` as the node seed (Hash of the instance seed and node id) unless an item
 // attribute `seed` overrides it, so the noise differs per graph instance. Reads nothing from the context.
 
 #include "builtin_nodes.h"
@@ -117,8 +121,17 @@ namespace mmo::pcg::graph
 				  { "surfaceOffset", -0.4f, "Water surface relative to the spline height (m); the surface never climbs downstream" },
 				  { "waterMargin", 3.0f, "Distance (m) past the bank's top that still holds water (keep it >= the terrain quad's half diagonal, ~3 m)" } },
 				"splines" };
+			static const TerrainNodeDef network{ "RiverNetwork", "River Network", TerrainOpType::RiverNetwork, { ItemKind::Spline },
+				{ { "width", 6.0f, "Half width (m) of the water, per side", 1.0f, 60.0f },
+				  { "depth", 2.0f, "Depth (m) of the water at its deepest line", 0.2f, 30.0f },
+				  { "surfaceOffset", -0.5f, "Water surface relative to the ground along the river (m)", -20.0f, 5.0f },
+				  { "snap", 6.0f, "An end this close (m) to another river's water joins it (the first river's value counts)", 0.0f, 50.0f },
+				  { "waterMargin", 4.0f, "Distance (m) past the waterline that still holds water, hidden under the bank", 3.0f, 20.0f } },
+				"splines" };
 			switch (type)
 			{
+			case TerrainOpType::RiverNetwork:
+				return network;
 			case TerrainOpType::Noise:
 				return noise;
 			case TerrainOpType::Raise:
@@ -180,6 +193,7 @@ namespace mmo::pcg::graph
 
 				switch (opType)
 				{
+				case TerrainOpType::RiverNetwork:
 				case TerrainOpType::Noise:
 				{
 					int64 seed = static_cast<int64>(nodeSeed);
@@ -202,6 +216,18 @@ namespace mmo::pcg::graph
 						}
 					}
 					item.op.params["seed"] = seed;
+					if (opType == TerrainOpType::RiverNetwork)
+					{
+						const String look = ResolveString(out, source, settings, RiverTemplateParam);
+						if (look.empty())
+						{
+							// Prepare skips such an op; say so where the graph is edited.
+							WarnOnce(out, "no river template: the 'template' setting and the item attribute are empty, the river is skipped");
+						}
+						item.op.params[RiverTemplateParam] = look;
+						item.op.params[RiverModulesParam] = ResolveString(out, source, settings, RiverModulesParam);
+						item.op.asset = ResolveString(out, source, settings, "material");
+					}
 					break;
 				}
 				case TerrainOpType::Paint:
@@ -257,6 +283,17 @@ namespace mmo::pcg::graph
 				tileMaterial.widget = "asset:.hmat;.hmi";
 				def.settings.push_back(std::move(tileMaterial));
 			}
+			if (opType == TerrainOpType::RiverNetwork)
+			{
+				SettingDef look{ RiverTemplateParam, String(), 0, 0, {}, "River template (.hriv): modules, plants, stones, textures and banks" };
+				look.widget = "asset:.hriv";
+				def.settings.push_back(std::move(look));
+				def.settings.push_back(SettingDef{ RiverModulesParam, String(), 0, 0, {},
+					"Names of the template's modules in the order they are laid, separated by commas; empty = chosen by the seed" });
+				SettingDef material{ "material", String(), 0, 0, {}, "Water material (.hmat/.hmi); empty = the template's" };
+				material.widget = "asset:.hmat;.hmi";
+				def.settings.push_back(std::move(material));
+			}
 			for (const NumberParam& param : source.numbers)
 			{
 				def.settings.push_back(SettingDef{ param.name, param.defaultValue, param.min, param.max, {}, param.description });
@@ -292,5 +329,6 @@ namespace mmo::pcg::graph
 		RegisterTerrainNode(registry, TerrainOpType::Paint);
 		RegisterTerrainNode(registry, TerrainOpType::WaterArea);
 		RegisterTerrainNode(registry, TerrainOpType::River);
+		RegisterTerrainNode(registry, TerrainOpType::RiverNetwork);
 	}
 }

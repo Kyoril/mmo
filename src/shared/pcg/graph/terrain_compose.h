@@ -5,6 +5,7 @@
 #include "evaluator.h"
 #include "graph.h"
 #include "graph_data.h"
+#include "river_network.h"
 #include "terrain_op.h"
 
 #include "pcg/grid_layout.h"
@@ -95,7 +96,8 @@ namespace mmo::pcg::graph
 		std::vector<Vector3> points;
 
 		/// @brief River: the bed edges at +-width across the spline (left of the flow, then right), one point per
-		///        surface sample (y is the bed height). Empty for other ops.
+		///        surface sample (y is the bed height). RiverNetwork: the two waterlines of one of its rivers (y is the
+		///        water surface). Empty for other ops.
 		std::vector<std::vector<Vector3>> bedEdges;
 
 		/// @brief True if the last point joins the first.
@@ -160,6 +162,10 @@ namespace mmo::pcg::graph
 	///   surface, never the edge of the watered quads. Past the upstream end, d is width plus the distance to the bed's
 	///   end edge (the end closes like the banks); past the downstream end there is no water and no owned bed, only a
 	///   bank that lowers the running height towards the bed by that distance (the river flows into a lake or a fall).
+	/// - RiverNetwork (open splines; all items of one node form one network at the place of the first in the stack;
+	///   params template, modules, width, depth, surfaceOffset, snap, waterMargin, seed; op.asset = water material, empty =
+	///   the template's): see RiverNetwork. Writes heights, water and paint, asks for the template's tile material and
+	///   places the template's meshes (BuildPlacements).
 	/// Splat targets are composited in op order (each op's layer weights over the previous ones at its weight x
 	/// fade); water is last writer wins inside the region. Heights are only written where an op touches: the result
 	/// is then (final h, weight 1), else weight 0. Splat and water do not depend on the base height. Like all ops,
@@ -177,6 +183,12 @@ namespace mmo::pcg::graph
 		PreparedTerrain& operator=(PreparedTerrain&&) noexcept;
 		PreparedTerrain(const PreparedTerrain&) = delete;
 		PreparedTerrain& operator=(const PreparedTerrain&) = delete;
+
+		/// @brief Supplies what RiverNetwork ops need beyond the ground; call before Prepare. Without it Prepare fails on
+		///        such an op (no templates) and rivers do not notice lakes and the sea.
+		/// @param templates Supplies the river templates (.hriv) by path.
+		/// @param water Reads the water of the base terrain; may be empty. Called concurrently by Evaluate if that is.
+		void SetRiverSources(RiverTemplateProvider templates, RiverBaseWaterFunction water);
 
 		/// @brief Prepares every op on the given base ground (called after Unapply). Ops with unusable geometry or
 		///        settings are skipped with a warning.
@@ -300,6 +312,14 @@ namespace mmo::pcg::graph
 		/// @brief Paint op weight at a position before op.weight and the region fade (0 outside its painted region).
 		static float PaintEdgeWeight(const PreparedOp& op, float x, float z);
 
+		/// @brief Prepares the network of the RiverNetwork ops of one node (`first` is its first op in the stack).
+		/// @return False with a message if a template or section asset is missing.
+		bool PrepareRiverNetwork(const std::vector<TerrainOpInput>& ops, const TerrainOpInput& first,
+			const std::function<float(float, float)>& ground, const SectionAssetProvider& sections, PreparedOp& prepared, String& error);
+
+		/// @brief Takes over the water material of a River or RiverNetwork op (see GetWaterMaterial).
+		void ClaimRiverMaterial(const String& material, const String& label);
+
 		/// @brief The resolved material of the tile containing (x, z); null if none was resolved for it.
 		const String* ResolvedTileMaterial(float x, float z) const;
 
@@ -313,6 +333,8 @@ namespace mmo::pcg::graph
 		uint64 m_seamHash = 0;
 		std::vector<size_t> m_seamNeighbours;
 		WorldRect m_influence;
+		RiverTemplateProvider m_riverTemplates;
+		RiverBaseWaterFunction m_baseWater;
 		String m_waterMaterial;
 		/// True once m_waterMaterial is a River material.
 		bool m_waterMaterialFromRiver = false;

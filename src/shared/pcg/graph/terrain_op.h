@@ -17,7 +17,8 @@ namespace mmo::pcg::graph
 		Carve,
 		Paint,
 		WaterArea,
-		River
+		River,
+		RiverNetwork
 	};
 
 	/// @brief Small descriptor of one terrain operation; the geometry lives in the owning item.
@@ -26,7 +27,7 @@ namespace mmo::pcg::graph
 		/// @brief The operation.
 		TerrainOpType type = TerrainOpType::Noise;
 
-		/// @brief SectionPath: .hsec path; WaterArea, River: water material (.hmat), may be empty.
+		/// @brief SectionPath: .hsec path; WaterArea, River, RiverNetwork: water material (.hmat), may be empty.
 		String asset;
 
 		/// @brief Op parameters by name (section params use SetSectionPathParam names).
@@ -47,6 +48,11 @@ namespace mmo::pcg::graph
 	///        starts at the stamp point. The spline then only carries the stamp direction and point.
 	inline constexpr const char* StampLengthParam = "stampLength";
 	inline constexpr const char* StampAnchorParam = "stampAnchor";
+
+	/// @brief String params of a RiverNetwork op: the river template (.hriv) and the names of its modules in the order they
+	///        are laid (separated by commas; empty = chosen by the seed).
+	inline constexpr const char* RiverTemplateParam = "template";
+	inline constexpr const char* RiverModulesParam = "modules";
 
 	/// @brief Feeds every field of an op into a hasher.
 	void HashTerrainOp(Hasher& h, const TerrainOp& op);
