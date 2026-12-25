@@ -127,3 +127,14 @@ TEST_CASE("Small placements are detail", "[world_model_merge]")
 	CHECK(IsWorldModelDetail(WorldModelDetailRadius));
 	CHECK_FALSE(IsWorldModelDetail(4.0f));
 }
+
+TEST_CASE("Props disappear at about the same size on screen", "[world_model_merge]")
+{
+	CHECK(GetPropViewDistance(0.3f) < 50.0f);
+	CHECK(GetPropViewDistance(8.0f) > 500.0f);
+
+	// Size over distance stays within a factor of two from a crate to a house
+	const float crate = 0.8f / GetPropViewDistance(0.8f);
+	const float house = 8.0f / GetPropViewDistance(8.0f);
+	CHECK(house < crate * 2.0f);
+}

@@ -35,9 +35,6 @@ namespace mmo
 		/// The picture stays black at most this long for units whose models are still being read.
 		constexpr float CutsceneMaxHoldSeconds = 1.5f;
 
-		/// How much further away than during play objects are still drawn.
-		constexpr float CutsceneRenderingDistanceScale = 4.0f;
-
 		/// Radius in chunks grass is placed around the camera during a cutscene.
 		constexpr int32 CutsceneFoliageRadius = 5;
 
@@ -332,11 +329,6 @@ namespace mmo
 		}
 
 		m_cutsceneDetail = enabled;
-
-		if (m_playerController)
-		{
-			m_playerController->GetCamera().SetRenderingDistanceScale(enabled ? CutsceneRenderingDistanceScale : 1.0f);
-		}
 
 		if (m_foliage)
 		{
