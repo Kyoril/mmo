@@ -253,7 +253,7 @@ TEST_CASE_METHOD(HeldFixture, "A character is given back when its data is writte
 
 TEST_CASE("The next session of an account opens when the data of the last one is written", "[character_claims]")
 {
-	constexpr uint64 Account = 7;
+	static constexpr uint64 Account = 7;
 	MessageBusFixture messages;
 	PendingWrites writes;
 	const RealmState realmState{ []() { return 0; }, []() { return 0; } };
