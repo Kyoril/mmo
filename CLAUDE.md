@@ -362,6 +362,8 @@ matters:
   so per-character/account ordering holds, but different keys run concurrently on separate
   connections and can contend in InnoDB. Realm connections use READ COMMITTED to avoid gap-lock
   deadlocks in "DELETE WHERE owner, then INSERT" saves; keep new multi-row saves keyed by owner.
+  On the realm, a character or an account is given to its next user only when the queue of its key is
+  worked off (`AfterWrites`), so save under that key and before `CharacterClaims::EndUse`.
 - **Nav mesh streaming (world server)** — nav mesh, static collision and water are loaded once per
   map (`MapStaticData`, handed out by `WorldInstanceManager`'s `MapStaticDataRegistry`) and shared by
   every instance of it; the first instance of a map starts a short-lived `nav::PageStreamer` thread
