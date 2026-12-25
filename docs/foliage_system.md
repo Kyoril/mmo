@@ -299,3 +299,14 @@ const MaterialPtr& GetMaterial() const;
 const FoliageLayerSettings& GetSettings() const;
 bool IsValidPlacement(const Vector3& position, float slopeAngle) const;
 ```
+
+## Props and buildings
+
+Props have no simplified models; they are cheap one by one, and what they cost is draw calls. So they disappear earlier the
+smaller they are: `GetPropViewDistance` (`world_model_merge.h`) lets everything go at about the same size on screen, some
+twenty pixels at 1080p.
+
+- The merged geometry of a world model has one draw per material and area. Clutter of a material is drawn as far as its
+  largest piece, structural pieces as far as all of them together, so walls built from many small parts stay.
+- Distances are measured to the nearest side of the geometry. Shadow casters are not cut off, shadows would pop.
+- `gxPropDistance` (graphics option "Prop Distance", part of the quality presets) scales all of it: 0.6, 0.8, 1 and 1.5.

@@ -7,6 +7,8 @@
 #include "scene.h"
 #include "tag_point.h"
 
+#include <algorithm>
+
 
 namespace mmo
 {
@@ -166,15 +168,36 @@ namespace mmo
 
 		if (m_parentNode)
 		{
-			const float squaredDist = m_parentNode->GetSquaredViewDepth(cam);
 			if (m_upperDistance > 0)
 			{
+				const float squaredDist = GetSquaredRenderingDepth(cam);
 				const float scale = cam.GetRenderingDistanceScale();
 				m_beyondFarDistance = squaredDist > m_squaredUpperDistance * scale * scale;
 			}
 		}
 
         m_renderingDisabled = !objectRendering(*this, cam);
+	}
+
+	float MovableObject::GetSquaredRenderingDepth(const Camera& cam) const
+	{
+		if (!m_parentNode)
+		{
+			return 0.0f;
+		}
+
+		if (!m_distanceFromBounds)
+		{
+			return m_parentNode->GetSquaredViewDepth(cam);
+		}
+
+		const AABB& bounds = GetWorldBoundingBox(true);
+		const Vector3 position = cam.GetDerivedPosition();
+		const Vector3 nearest(
+			std::clamp(position.x, bounds.min.x, bounds.max.x),
+			std::clamp(position.y, bounds.min.y, bounds.max.y),
+			std::clamp(position.z, bounds.min.z, bounds.max.z));
+		return (nearest - position).GetSquaredLength();
 	}
 
 	const AABB& MovableObject::GetWorldBoundingBox(bool derive) const

@@ -15,6 +15,7 @@
 #include "math/collision.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "math/ray.h"
@@ -122,6 +123,7 @@ namespace mmo
 		m_boneMatrices.clear();
 		m_shadowCaster.reset();
 		m_subEntities.clear();
+		m_hasPartViewDistances = false;
 
 		m_mesh = mesh;
 
@@ -166,6 +168,15 @@ namespace mmo
 		for (const auto& subEntity : m_subEntities)
 		{
 			const uint16 index = part++;
+			if (m_partViewDistance > 0.0f)
+			{
+				const float maxDistance = subEntity->GetSubMesh().GetMaxViewDistance();
+				if (maxDistance > 0.0f && m_partViewDistance > maxDistance)
+				{
+					continue;
+				}
+			}
+
 			if (!subEntity->IsVisible() || (shadowGeometry && m_shadowCaster->Add(*subEntity, index)))
 			{
 				continue;
@@ -405,10 +416,15 @@ namespace mmo
 	{
 		MovableObject::SetCurrentCamera(cam);
 
-		if (m_parentNode)
-		{
-			// TODO: LoD level computation
-		}
+		m_partViewDistance = m_hasPartViewDistances
+			? std::sqrt(GetSquaredRenderingDepth(cam)) / std::max(cam.GetRenderingDistanceScale(), 0.01f)
+			: 0.0f;
+	}
+
+	void Entity::ClearRenderingDistanceCull()
+	{
+		MovableObject::ClearRenderingDistanceCull();
+		m_partViewDistance = 0.0f;
 	}
 
 	void Entity::BuildSubEntityList(const MeshPtr& mesh, SubEntities& subEntities)
@@ -419,6 +435,7 @@ namespace mmo
 		{
 			auto& subMesh = m_mesh->GetSubMesh(i);
 			subEntities.emplace_back(std::make_unique<SubEntity>(*this, subMesh));
+			m_hasPartViewDistances |= subMesh.GetMaxViewDistance() > 0.0f;
 		}
 	}
 
