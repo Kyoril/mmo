@@ -33,7 +33,7 @@ namespace mmo
 			{ LauncherText::DownloadPaused, "Download paused", "Download angehalten", "Téléchargement en pause", "Загрузка приостановлена" },
 			{ LauncherText::Paused, "Paused", "Angehalten", "En pause", "Пауза" },
 			{ LauncherText::Transfer, "TRANSFER", "DOWNLOAD", "TRANSFERT", "ЗАГРУЗКА" },
-			{ LauncherText::LatestUpdate, "LATEST UPDATE", "NEUESTES UPDATE", "DERNIÈRE MISE À JOUR", "ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ" },
+			{ LauncherText::LatestUpdate, "LATEST UPDATE", "NEUESTES UPDATE", "DERNIÈRE MISE À JOUR", "НОВОЕ ОБНОВЛЕНИЕ" },
 			{ LauncherText::ReadFullPatchNotes, "Read full patch notes  >", "Alle Patchnotes lesen  >", "Lire toutes les notes  >", "Читать полностью  >" },
 			{ LauncherText::BackToNews, "< Back to news", "< Zurück", "< Retour", "< Назад" },
 			{ LauncherText::LatestNews, "Latest news", "Neuigkeiten", "Actualités", "Новости" },
@@ -145,7 +145,7 @@ namespace mmo
 				"keine Aufnahmen aus dem Spiel.\n\n"
 				"## Bereitet Eure Reise vor\nHaltet Euer Spiel aktuell, bevor Ihr ins nächste Abenteuer aufbrecht. Alle Patchnotes "
 				"findet Ihr auf der Seite Patchnotes.\n"
-				"---\nLesen während des Updates\nLauncher-Hilfe\nNeuigkeiten und Patchnotes sind nur einen Klick entfernt.\n"
+				"---\nLesen während des Updates\nLauncher-Hilfe\nAlles Neue ist nur einen Klick entfernt.\n"
 				"## Nutzt die Zeit\nStöbert in den Neuigkeiten oder wählt einen Patch aus. Das Update läuft im Hintergrund weiter.\n\n"
 				"## Stimmt etwas mit der Installation nicht?\nÖffnet nach dem Update die Einstellungen und wählt Prüfen und reparieren. "
 				"Damit werden alle installierten Dateien überprüft.\n\n"
@@ -162,7 +162,7 @@ namespace mmo
 				"pas des captures du jeu.\n\n"
 				"## Préparez votre voyage\nGardez votre jeu à jour avant de repartir à l'aventure. Les notes publiées se trouvent "
 				"sur la page Mises à jour.\n"
-				"---\nLisez pendant la mise à jour\nGuide du lanceur\nLes actualités et les notes sont toujours à portée de clic.\n"
+				"---\nLisez pendant la mise à jour\nGuide du lanceur\nLes nouveautés à portée de clic.\n"
 				"## Profitez de l'attente\nParcourez les actualités ou choisissez une version. La mise à jour continue en arrière-plan.\n\n"
 				"## Un problème d'installation ?\nUne fois la mise à jour terminée, ouvrez les paramètres et choisissez Vérifier et réparer. "
 				"Tous les fichiers installés seront contrôlés.\n\n"
@@ -178,7 +178,7 @@ namespace mmo
 				"## Мир для исследования\nИллюстрации лаунчера передают атмосферу Алестии. Это рисунки, а не снимки из игры.\n\n"
 				"## Подготовьтесь к пути\nОбновите игру, прежде чем отправляться в новое приключение. Все описания обновлений "
 				"собраны на странице «Обновления».\n"
-				"---\nЧитайте во время обновления\nСправка по лаунчеру\nНовости и описания обновлений всегда под рукой.\n"
+				"---\nЧитайте во время обновления\nСправка по лаунчеру\nВсе новости всегда под рукой.\n"
 				"## Проведите время с пользой\nПросмотрите новости или выберите обновление. Загрузка продолжается в фоне.\n\n"
 				"## Нужно проверить установку?\nПосле обновления откройте настройки и выберите «Проверить и исправить». "
 				"Лаунчер проверит все установленные файлы.\n\n"

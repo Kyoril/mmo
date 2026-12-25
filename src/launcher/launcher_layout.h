@@ -39,5 +39,7 @@ namespace mmo::layout
 	constexpr Rect PercentText{478, 634, 548, 674};
 	constexpr Rect PauseButton{568, 634, 626, 677};
 	constexpr Rect NoticeLabel{664, 632, 834, 682};
+	/// The notice while there is no progress bar to show, e.g. after a failure.
+	constexpr Rect NoticeLabelWide{88, 634, 626, 660};
 	constexpr Rect PlayButton{858, 634, 1058, 677};
 }

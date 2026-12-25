@@ -488,6 +488,7 @@ namespace mmo
 			: theme::StatusColor;
 
 		m_noticeLabel.text = snapshot.noticeText.Resolve();
+		m_noticeLabel.rect = snapshot.progress < 0.0f ? layout::NoticeLabelWide : layout::NoticeLabel;
 		m_downloadSizeText = snapshot.phase == UpdatePhase::Updating ? snapshot.downloadSizeText : std::string();
 		m_downloadRateText = snapshot.phase == UpdatePhase::Updating ? snapshot.downloadRateText : std::string();
 
