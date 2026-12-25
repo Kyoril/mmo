@@ -28,6 +28,8 @@ namespace mmo::layout
 	constexpr Rect HeroScrim{72, 276, 708, 398};
 	constexpr Rect HeroTitle{92, 332, 700, 368};
 	constexpr Rect HeroSubtitle{94, 368, 692, 390};
+	constexpr Rect LanguagePanel{330, 134, 810, 556};
+	constexpr Rect LanguageContinue{470, 496, 670, 539};
 	constexpr float SplashAnchorX = 0.5f;
 	constexpr float SplashAnchorY = 0.45f;
 	constexpr float VignetteStrength = 0.15f;

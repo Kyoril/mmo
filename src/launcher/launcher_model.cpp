@@ -22,7 +22,7 @@ namespace mmo
 		});
 	}
 
-	void LauncherModel::SetStatus(std::string text)
+	void LauncherModel::SetStatus(LocalizedText text)
 	{
 		Mutate([&text](UpdateSnapshot& state)
 		{
@@ -30,7 +30,7 @@ namespace mmo
 		});
 	}
 
-	void LauncherModel::SetNotice(std::string text)
+	void LauncherModel::SetNotice(LocalizedText text)
 	{
 		Mutate([&text](UpdateSnapshot& state)
 		{
@@ -63,14 +63,14 @@ namespace mmo
 		});
 	}
 
-	void LauncherModel::SetReady(std::string text)
+	void LauncherModel::SetReady(LocalizedText text)
 	{
 		Mutate([&text](UpdateSnapshot& state)
 		{
 			state.phase = UpdatePhase::Ready;
 			state.paused = false;
 			state.statusText = std::move(text);
-			state.noticeText.clear();
+			state.noticeText = {};
 			state.downloadSizeText.clear();
 			state.downloadRateText.clear();
 			state.progress = 1.0f;
@@ -78,7 +78,7 @@ namespace mmo
 		});
 	}
 
-	void LauncherModel::SetFailed(std::string error)
+	void LauncherModel::SetFailed(LocalizedText error)
 	{
 		Mutate([&error](UpdateSnapshot& state)
 		{

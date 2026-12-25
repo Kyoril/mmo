@@ -79,7 +79,8 @@ namespace mmo
 		/// Formats a byte count for display, e.g. "512 KB" or "1.4 GB".
 		std::string FormatByteSize(const std::uintmax_t bytes)
 		{
-			constexpr std::array<const char*, 4> units = { "KB", "MB", "GB", "TB" };
+			constexpr std::array<LauncherText, 4> units = {
+				LauncherText::Kilobytes, LauncherText::Megabytes, LauncherText::Gigabytes, LauncherText::Terabytes };
 
 			double value = static_cast<double>(bytes) / 1024.0;
 			size_t unit = 0;
@@ -90,8 +91,13 @@ namespace mmo
 			}
 
 			std::array<char, 32> buffer = { {} };
-			std::snprintf(buffer.data(), buffer.size(), value < 10.0 ? "%.1f %s" : "%.0f %s", value, units[unit]);
-			return buffer.data();
+			std::snprintf(buffer.data(), buffer.size(), value < 10.0 ? "%.1f" : "%.0f", value);
+			std::string number = buffer.data();
+			if (const size_t point = number.find('.'); point != std::string::npos)
+			{
+				number.replace(point, 1, Tr(LauncherText::DecimalSeparator));
+			}
+			return number + " " + Tr(units[unit]);
 		}
 	}
 
@@ -177,7 +183,7 @@ namespace mmo
 		m_finished = false;
 		m_shouldQuit = false;
 		m_model.SetPhase(UpdatePhase::Preparing);
-		m_model.SetStatus("Checking game files...");
+		m_model.SetStatus(LauncherText::CheckingGameFiles);
 		m_model.SetNotice("");
 		m_model.SetProgress(-1.0f);
 		Start();
@@ -278,7 +284,7 @@ namespace mmo
 		// is plenty to show that something is happening.
 		if (checked == 1 || checked % 16 == 0)
 		{
-			m_model.SetStatus("Checking local files... (" + std::to_string(checked) + ")");
+			m_model.SetStatus({ LauncherText::CheckingLocalFiles, { std::to_string(checked) } });
 		}
 	}
 
@@ -323,7 +329,7 @@ namespace mmo
 		// indeterminate until then rather than dividing by zero.
 		if (m_fileCount == 0)
 		{
-			m_model.SetStatus("Updating...");
+			m_model.SetStatus(LauncherText::Updating);
 			m_model.SetProgress(-1.0f);
 			return;
 		}
@@ -343,10 +349,11 @@ namespace mmo
 		// Retried transfers count twice, so the received bytes may overshoot slightly.
 		received = std::min(received, m_downloadSize);
 
-		std::string status = "Downloading files: " + std::to_string(filesDone) + " / " + std::to_string(m_fileCount);
+		LocalizedText status(LauncherText::Downloading, { std::to_string(filesDone), std::to_string(m_fileCount) });
 		if (m_downloadSize > 0)
 		{
-			status += "  (" + FormatByteSize(received) + " / " + FormatByteSize(m_downloadSize) + ")";
+			status = LocalizedText(LauncherText::DownloadingWithSize, { std::to_string(filesDone), std::to_string(m_fileCount),
+				FormatByteSize(received), FormatByteSize(m_downloadSize) });
 			const auto loaded = received;
 			double elapsed;
 			{
@@ -354,19 +361,21 @@ namespace mmo
 				const auto now = m_paused ? m_pauseStarted : std::chrono::steady_clock::now();
 				elapsed = std::chrono::duration<double>(now - m_downloadStarted - m_pausedDuration).count();
 			}
-			std::string rate = "Measuring speed...";
+			std::string rate = Tr(LauncherText::MeasuringSpeed);
 			if (elapsed >= 1.0 && loaded > 0)
 			{
 				const double bytesPerSecond = static_cast<double>(loaded) / elapsed;
 				const auto seconds = static_cast<uint64>((m_downloadSize - loaded) / bytesPerSecond);
-				rate = FormatByteSize(static_cast<std::uintmax_t>(bytesPerSecond)) + "/s  |  ~";
+				rate = FormatByteSize(static_cast<std::uintmax_t>(bytesPerSecond)) + Tr(LauncherText::PerSecond) + "  |  ~";
 				if (seconds >= 3600)
 				{
-					rate += std::to_string(seconds / 3600) + "h " + std::to_string(seconds / 60 % 60) + "m";
+					rate += std::to_string(seconds / 3600) + Tr(LauncherText::HourSuffix) + " " +
+						std::to_string(seconds / 60 % 60) + Tr(LauncherText::MinuteSuffix);
 				}
 				else
 				{
-					rate += std::to_string(seconds / 60) + "m " + std::to_string(seconds % 60) + "s";
+					rate += std::to_string(seconds / 60) + Tr(LauncherText::MinuteSuffix) + " " +
+						std::to_string(seconds % 60) + Tr(LauncherText::SecondSuffix);
 				}
 			}
 			m_model.SetDownloadDetails(FormatByteSize(loaded) + " / " + FormatByteSize(m_downloadSize), std::move(rate));
@@ -388,7 +397,7 @@ namespace mmo
 	{
 		ILOG("Connecting to the update server...");
 		m_model.SetPhase(UpdatePhase::Connecting);
-		m_model.SetStatus("Connecting to the update server...");
+		m_model.SetStatus(LauncherText::Connecting);
 		m_model.SetProgress(-1.0f);
 
 		constexpr bool doUnpackArchives = false;
@@ -424,8 +433,7 @@ namespace mmo
 			source->onRetry = [this](const std::string& path, const uint32 attempt, const uint32 maxAttempts, const std::string& error)
 			{
 				WLOG("Download of " << path << " failed (attempt " << attempt << " of " << maxAttempts << "): " << error);
-				m_model.SetNotice("Connection problems - retrying (attempt " + std::to_string(attempt + 1) +
-					" of " + std::to_string(maxAttempts) + "). Your internet connection may be unstable.");
+				m_model.SetNotice({ LauncherText::ConnectionRetry, { std::to_string(attempt + 1), std::to_string(maxAttempts) } });
 			};
 			source->onRecovered = [this](const std::string& path)
 			{
@@ -435,7 +443,7 @@ namespace mmo
 
 			ILOG("Preparing data...");
 			m_model.SetPhase(UpdatePhase::Preparing);
-			m_model.SetStatus("Checking for updates...");
+			m_model.SetStatus(LauncherText::CheckingForUpdates);
 
 			updating::PrepareParameters prepareParameters(
 				std::move(source),
@@ -482,7 +490,7 @@ namespace mmo
 				const auto selfUpdate = updating::updateApplication(selfExecutablePath, preparedUpdate);
 				if (selfUpdate.perform)
 				{
-					m_model.SetStatus("Updating the launcher...");
+					m_model.SetStatus(LauncherText::UpdatingLauncher);
 					selfUpdate.perform(updateParameters, nullptr, 0);
 
 					// perform() has already spawned the replacement launcher, so this
@@ -525,10 +533,12 @@ namespace mmo
 					}
 
 					ELOG("Update step failed: " << error);
-					m_model.SetFailed(error);
+					m_model.SetFailed(connectionProblem
+						? LocalizedText(LauncherText::ServerUnreachable)
+						: LocalizedText(LauncherText::UpdateFailed, { error }));
 					m_model.SetNotice(connectionProblem
-						? "Could not reach the update server. Please check your internet connection and restart the launcher."
-						: std::string());
+						? LocalizedText(LauncherText::ServerUnreachableHint)
+						: LocalizedText());
 					dispatcher.stop();
 				};
 
@@ -580,7 +590,7 @@ namespace mmo
 						}
 						catch (...)
 						{
-							fail("An unknown error occurred while updating.", false);
+							fail(Tr(LauncherText::UnknownUpdateError), false);
 						}
 
 						if (m_shouldQuit)
@@ -621,7 +631,7 @@ namespace mmo
 			}
 
 			ILOG("Game is up-to-date!");
-			m_model.SetReady("Game is up-to-date!");
+			m_model.SetReady(LauncherText::UpToDate);
 		}
 		catch (const updating::UpdateCancelled&)
 		{
@@ -630,13 +640,13 @@ namespace mmo
 		catch (const updating::SourceUnavailableError& ex)
 		{
 			ELOG(ex.what());
-			m_model.SetFailed(ex.what());
-			m_model.SetNotice("Could not reach the update server. Please check your internet connection and restart the launcher.");
+			m_model.SetFailed(LauncherText::ServerUnreachable);
+			m_model.SetNotice(LauncherText::ServerUnreachableHint);
 		}
 		catch (const std::exception& ex)
 		{
 			ELOG(ex.what());
-			m_model.SetFailed(ex.what());
+			m_model.SetFailed({ LauncherText::UpdateFailed, { ex.what() } });
 		}
 
 		Finish();

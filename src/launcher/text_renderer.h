@@ -47,9 +47,9 @@ namespace mmo
 		FontFace();
 		~FontFace() override;
 
-		/// `blob` must outlive this object. Embedded resources live for the process
-		/// lifetime, so the face reads straight out of the binary with no copy.
-		bool Initialize(const ResourceBlob& blob, int32 pixelHeight);
+		/// Characters missing in `blob` are taken from `fallback`, if given. Both blobs
+		/// must outlive this object. Embedded resources live for the process lifetime, so the face reads straight out of the binary with no copy.
+		bool Initialize(const ResourceBlob& blob, int32 pixelHeight, const ResourceBlob& fallback = {});
 
 		bool IsValid() const { return m_face != nullptr; }
 
@@ -66,6 +66,8 @@ namespace mmo
 
 	private:
 		FT_Face m_face = nullptr;
+		/// Supplies the characters m_face lacks, e.g. Cyrillic. May be null.
+		FT_Face m_fallbackFace = nullptr;
 		std::unordered_map<uint32, Glyph> m_glyphs;
 		int32 m_pixelHeight = 0;
 		int32 m_ascender = 0;

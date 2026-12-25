@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "launcher_content_service.h"
+#include "game_language.h"
 #include "https_client/connection.h"
 #include "updater/update_url.h"
 #include "log/default_log_levels.h"
@@ -234,11 +235,43 @@ namespace mmo
 			value = object[key].get<std::string>();
 			return value.size() <= limit && value.find('\0') == std::string::npos;
 		};
+		// Reads "translations": {"deDE": {...}}. Languages this launcher does not know are skipped.
+		const auto translations = [](const nlohmann::json& object, std::map<LocaleIndex, LauncherArticleTranslation>& output,
+									 const auto& readFields)
+		{
+			if (!object.contains("translations"))
+			{
+				return true;
+			}
+			if (!object["translations"].is_object())
+			{
+				return false;
+			}
+			for (const LocaleIndex language : GameLanguages)
+			{
+				const char* code = LocaleCode(language);
+				if (!object["translations"].contains(code))
+				{
+					continue;
+				}
+				const auto& entry = object["translations"][code];
+				if (!entry.is_object() || !readFields(entry, output[language]))
+				{
+					return false;
+				}
+			}
+			return true;
+		};
 		if (json.contains("hero"))
 		{
 			const auto& hero = json["hero"];
 			if (!hero.is_object() || !field(hero, "image", 2048, parsed.heroImage) || !field(hero, "title", 180, parsed.heroTitle) ||
-				!field(hero, "subtitle", 200, parsed.heroSubtitle) || (!parsed.heroImage.empty() && !IsHttpsUrl(parsed.heroImage)))
+				!field(hero, "subtitle", 200, parsed.heroSubtitle) || (!parsed.heroImage.empty() && !IsHttpsUrl(parsed.heroImage)) ||
+				!translations(hero, parsed.heroTranslations,
+					[&](const nlohmann::json& entry, LauncherArticleTranslation& text)
+					{
+						return field(entry, "title", 180, text.title) && field(entry, "subtitle", 200, text.summary);
+					}))
 			{
 				return false;
 			}
@@ -259,7 +292,13 @@ namespace mmo
 				if (!entry.is_object() || !field(entry, "title", 180, article.title) || !field(entry, "date", 80, article.date) ||
 					!field(entry, "summary", 400, article.summary) || !field(entry, "body", 64 * 1024, article.body) ||
 					!field(entry, "image", 2048, article.image) || article.title.empty() || article.summary.empty() ||
-					article.body.empty() || (!article.image.empty() && !IsHttpsUrl(article.image)))
+					article.body.empty() || (!article.image.empty() && !IsHttpsUrl(article.image)) ||
+					!translations(entry, article.translations,
+						[&](const nlohmann::json& translated, LauncherArticleTranslation& text)
+						{
+							return field(translated, "title", 180, text.title) && field(translated, "date", 80, text.date) &&
+								   field(translated, "summary", 400, text.summary) && field(translated, "body", 64 * 1024, text.body);
+						}))
 				{
 					return false;
 				}

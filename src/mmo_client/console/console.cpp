@@ -10,6 +10,7 @@
 #include "startup_error.h"
 
 #include "base/assign_on_exit.h"
+#include "base/system_locale.h"
 #include "frame_ui/font_mgr.h"
 #include "frame_ui/frame_mgr.h"
 #include "frame_ui/geometry_buffer.h"
@@ -364,7 +365,9 @@ namespace mmo
 		s_lastRealmVar = ConsoleVarMgr::RegisterConsoleVar("lastRealm", "Id of the last realm connected to.", "-1");
 		ConsoleVarMgr::RegisterConsoleVar("lastCharacters", "Last played character per realm, as realmId:characterGuid;realmId:characterGuid.", "");
 		
-		auto* const localeCVar = ConsoleVarMgr::RegisterConsoleVar("locale", "The locale of the game client. Changing this requires a restart!", "enUS");
+		// Without a saved choice, from the options or from the launcher, the client speaks the language of
+		// the operating system.
+		auto* const localeCVar = ConsoleVarMgr::RegisterConsoleVar("locale", "The locale of the game client. Changing this requires a restart!", LocaleCode(GetSystemLocale()));
 
 		// The login screen can remember the account name of the last login. The password is never
 		// stored, so there is no cvar for it.

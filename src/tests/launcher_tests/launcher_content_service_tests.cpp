@@ -255,3 +255,25 @@ TEST_CASE("Content server failure has no updater side effects and cancellation e
 	std::shared_ptr<const RemoteLauncherContent> content;
 	CHECK_FALSE(service.TryGetContent(content, revision));
 }
+
+TEST_CASE("Published content can carry translations", "[launcher][remote-content]")
+{
+	const std::string text =
+		R"({"version":1,"hero":{"title":"New season","translations":{"deDE":{"title":"Neue Saison"},"xxXX":{"title":1}}},"news":[{"title":"News","summary":"Summary","body":"Body","translations":{"deDE":{"title":"Neues","body":"Text"}}}]})";
+	LauncherManifest manifest;
+	REQUIRE(LauncherContentService::ParseManifest(text, manifest));
+	CHECK(manifest.heroTranslations.at(LocaleIndex::deDE).title == "Neue Saison");
+	CHECK(manifest.heroTranslations.size() == 1);
+	const LauncherArticle german = LocalizeArticle(manifest.news.front(), LocaleIndex::deDE);
+	CHECK(german.title == "Neues");
+	CHECK(german.summary == "Summary");
+	CHECK(german.body == "Text");
+
+	for (const std::string& translations : { std::string("[]"), std::string(R"({"deDE":"Neues"})"),
+			 R"({"deDE":{"title":")" + std::string(181, 'x') + R"("}})" })
+	{
+		INFO(translations);
+		CHECK_FALSE(LauncherContentService::ParseManifest(
+			R"({"version":1,"news":[{"title":"News","summary":"Summary","body":"Body","translations":)" + translations + "}]}", manifest));
+	}
+}

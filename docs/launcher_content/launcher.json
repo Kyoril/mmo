@@ -3,7 +3,21 @@
   "hero": {
     "image": "https://patch.mmo-dev.net/launcher/images/hero-v1.png",
     "title": "ENTER THE WORLD OF ALESTIA",
-    "subtitle": "YOUR ADVENTURE AWAITS"
+    "subtitle": "YOUR ADVENTURE AWAITS",
+    "translations": {
+      "deDE": {
+        "title": "BETRETET DIE WELT VON ALESTIA",
+        "subtitle": "EUER ABENTEUER WARTET"
+      },
+      "frFR": {
+        "title": "ENTREZ DANS LE MONDE D'ALESTIA",
+        "subtitle": "L'AVENTURE VOUS ATTEND"
+      },
+      "ruRU": {
+        "title": "ВОЙДИТЕ В МИР АЛЕСТИИ",
+        "subtitle": "ПРИКЛЮЧЕНИЯ ЖДУТ ВАС"
+      }
+    }
   },
   "news": [
     {
@@ -11,14 +25,51 @@
       "date": "Alestia Online",
       "summary": "A new home for your adventure.",
       "body": "Welcome to the Alestia Online launcher. Browse news and release notes while your game downloads.\n\n## Stay informed\nNews, patch notes and artwork can now be published independently of game updates.\n\n## Ready for your adventure\nYour download continues while you browse these pages.",
-      "image": "https://patch.mmo-dev.net/launcher/images/news-development-v1.png"
+      "image": "https://patch.mmo-dev.net/launcher/images/news-development-v1.png",
+      "translations": {
+        "deDE": {
+          "title": "Vom Entwicklerteam",
+          "summary": "Ein neues Zuhause für Euer Abenteuer.",
+          "body": "Willkommen im Launcher von Alestia Online. Stöbert in den Neuigkeiten und Patchnotes, während Euer Spiel geladen wird.\n\n## Bleibt auf dem Laufenden\nNeuigkeiten, Patchnotes und Bilder erscheinen hier unabhängig von Spielupdates.\n\n## Bereit für Euer Abenteuer\nDer Download läuft weiter, während Ihr Euch hier umseht."
+        },
+        "frFR": {
+          "title": "De l'équipe de développement",
+          "summary": "Un nouveau foyer pour votre aventure.",
+          "body": "Bienvenue dans le lanceur d'Alestia Online. Parcourez les actualités et les notes de mise à jour pendant le téléchargement du jeu.\n\n## Restez informés\nLes actualités, les notes et les illustrations paraissent ici indépendamment des mises à jour du jeu.\n\n## Prêts pour l'aventure\nLe téléchargement continue pendant votre lecture."
+        },
+        "ruRU": {
+          "title": "От команды разработчиков",
+          "summary": "Новый дом для ваших приключений.",
+          "body": "Добро пожаловать в лаунчер Alestia Online. Читайте новости и описания обновлений, пока загружается игра.\n\n## Будьте в курсе\nНовости, описания обновлений и иллюстрации публикуются независимо от обновлений игры.\n\n## Готово к приключениям\nЗагрузка продолжается, пока вы просматриваете эти страницы."
+        }
+      }
     },
     {
       "title": "Explore Alestia",
       "date": "Discover the world",
       "summary": "Your next adventure awaits.",
       "body": "Discover a world of towns, forests and winding paths.\n\n## A world to explore\nThese images are promotional artwork, rather than in-game screenshots.",
-      "image": "https://patch.mmo-dev.net/launcher/images/news-world-v1.png"
+      "image": "https://patch.mmo-dev.net/launcher/images/news-world-v1.png",
+      "translations": {
+        "deDE": {
+          "title": "Erkundet Alestia",
+          "date": "Entdeckt die Welt",
+          "summary": "Euer nächstes Abenteuer wartet.",
+          "body": "Entdeckt eine Welt voller Städte, Wälder und verschlungener Pfade.\n\n## Eine Welt zum Erkunden\nDiese Bilder sind Illustrationen, keine Aufnahmen aus dem Spiel."
+        },
+        "frFR": {
+          "title": "Explorez Alestia",
+          "date": "Découvrez le monde",
+          "summary": "Votre prochaine aventure vous attend.",
+          "body": "Découvrez un monde de villes, de forêts et de chemins sinueux.\n\n## Un monde à explorer\nCes images sont des illustrations, pas des captures du jeu."
+        },
+        "ruRU": {
+          "title": "Исследуйте Алестию",
+          "date": "Откройте для себя мир",
+          "summary": "Вас ждёт новое приключение.",
+          "body": "Откройте для себя мир городов, лесов и извилистых троп.\n\n## Мир для исследования\nЭти изображения — иллюстрации, а не снимки из игры."
+        }
+      }
     }
   ],
   "patches": [

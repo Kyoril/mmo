@@ -41,5 +41,6 @@ namespace mmo
 		{IDR_PNG_BORDER_REFINED, "border_frame_refined.png"},
 		{IDR_TTF_DISPLAY, "font_display.ttf"},
 		{IDR_TTF_BODY, "font_body.ttf"},
+		{IDR_TTF_CYRILLIC, "font_cyrillic.ttf"},
 	};
 }

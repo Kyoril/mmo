@@ -2,6 +2,9 @@
 
 #pragma once
 
+#include "base/localization.h"
+
+#include <optional>
 #include <string>
 
 namespace mmo
@@ -33,6 +36,16 @@ namespace mmo
 		}
 		/// Persists launcher behavior. Returns false on write failure.
 		virtual bool SaveKeepOpen(bool keepOpen)
+		{
+			return false;
+		}
+		/// The language chosen for the game, or nothing on the very first start.
+		virtual std::optional<LocaleIndex> GetLanguage() const
+		{
+			return LocaleIndex::enUS;
+		}
+		/// Stores the language where the game reads it. Returns false on write failure.
+		virtual bool SaveLanguage(LocaleIndex language)
 		{
 			return false;
 		}

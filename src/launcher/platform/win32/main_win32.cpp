@@ -6,6 +6,7 @@
 #include "launcher_model.h"
 #include "launcher_window.h"
 #include "launcher_preview.h"
+#include "launcher_strings.h"
 #include "resource.h"
 #include "update_worker.h"
 #include "version.h"
@@ -192,7 +193,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previousInstance, LPSTR command
 
 		if (!window.Create(instance))
 		{
-			MessageBoxA(nullptr, "Failed to create the launcher window.", "Error", MB_OK | MB_ICONERROR);
+			mmo::ShowErrorBox(nullptr, mmo::Tr(mmo::LauncherText::ErrorTitle), mmo::Tr(mmo::LauncherText::WindowFailed));
 			return 1;
 		}
 
@@ -208,7 +209,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previousInstance, LPSTR command
 		if (preview)
 		{
 			model.SetPhase(mmo::UpdatePhase::Updating);
-			model.SetStatus("Preview mode - no files are being downloaded");
+			model.SetStatus(mmo::LauncherText::PreviewMode);
 			model.SetProgress(0.57f);
 		}
 		else

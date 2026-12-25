@@ -3,12 +3,15 @@
 #include "launcher_view.h"
 
 #include "canvas.h"
+#include "game_language.h"
 #include "launcher_layout.h"
+#include "launcher_strings.h"
 #include "resource_data.h"
 #include "theme.h"
 #include "version.h"
 
 #include "base/macros.h"
+#include "base/system_locale.h"
 #include "log/default_log_levels.h"
 
 #include <algorithm>
@@ -90,6 +93,19 @@ namespace mmo
 			return bitmap;
 		}
 
+		/// The four language buttons of the first start, one below the other.
+		Rect firstStartLanguageRect(const size_t index)
+		{
+			const int32 top = 262 + static_cast<int32>(index) * 54;
+			return Rect{400, top, 740, top + 46};
+		}
+
+		/// The four language buttons of the settings, side by side.
+		Rect settingsLanguageRect(const size_t index)
+		{
+			const int32 left = 424 + static_cast<int32>(index) * 158;
+			return Rect{left, 345, left + 150, 385};
+		}
 	}
 
 	LauncherView::LauncherView(IPlatformHost& host)
@@ -132,17 +148,14 @@ namespace mmo
 		m_versionLabel.color = theme::VersionColor;
 
 		m_heroTitleLabel.rect = layout::HeroTitle;
-		m_heroTitleLabel.text = "ENTER THE WORLD OF ALESTIA";
 		m_heroTitleLabel.align = TextAlign::Left;
 		m_heroTitleLabel.color = theme::HeroTitleColor;
 
 		m_heroSubtitleLabel.rect = layout::HeroSubtitle;
-		m_heroSubtitleLabel.text = "YOUR ADVENTURE AWAITS";
 		m_heroSubtitleLabel.align = TextAlign::Left;
 		m_heroSubtitleLabel.color = theme::HeroSubtitleColor;
 
 		m_statusLabel.rect = layout::StatusLabel;
-		m_statusLabel.text = "Checking for updates...";
 		m_statusLabel.align = TextAlign::Left;
 		m_statusLabel.color = theme::StatusColor;
 
@@ -157,11 +170,18 @@ namespace mmo
 		m_progress.rect = layout::ProgressTrack;
 
 		m_playButton.rect = layout::PlayButton;
-		m_playButton.text = "PLAY";
 		// Disabled until the update finishes, which makes it the first thing anyone
 		// sees; the Disabled art matters as much as the Up art.
 		m_playButton.enabled = false;
-		m_playButton.onClick = [this] { m_host.LaunchGame(); };
+		m_playButton.onClick = [this]
+		{
+			if (m_languageChanged)
+			{
+				SaveLanguage();
+				m_languageChanged = false;
+			}
+			m_host.LaunchGame();
+		};
 		m_pauseButton.rect = layout::PauseButton;
 		m_pauseButton.enabled = false;
 		m_pauseButton.onClick = [this]
@@ -181,22 +201,87 @@ namespace mmo
 		m_closeButton.iconId = IDR_PNG_ICON_CLOSE;
 		m_closeButton.onClick = [this] { m_host.Close(); };
 
-		m_content.Load(m_host.GetGameDirectory());
 		m_keepOpen = m_host.GetKeepOpen();
-		const std::array<const char*, 4> tabs{"Home", "News", "Patch Notes", "Settings"};
+		m_snapshot.statusText = LauncherText::CheckingForUpdates;
+		const std::optional<LocaleIndex> language = m_host.GetLanguage();
+		SetLauncherLanguage(language ? *language : GetSystemLocale());
+		if (!language)
+		{
+			m_page = Page::Language;
+		}
 		for (size_t i = 0; i < m_navigation.size(); ++i)
 		{
 			Button& button = m_navigation[i];
 			button.rect = Rect{390 + static_cast<int32>(i) * 124, 50, 506 + static_cast<int32>(i) * 124, 98};
-			button.text = tabs[i];
 			button.onClick = [this, i]
 			{
 				SelectPage(static_cast<Page>(i));
 			};
 		}
+		LoadContent();
+		ApplyTexts();
 		BuildPageButtons();
 		SetDpiScale(dpiScale);
 		return true;
+	}
+
+	void LauncherView::LoadContent()
+	{
+		m_content.Load(m_host.GetGameDirectory());
+		if (m_remoteContent)
+		{
+			m_content.Apply(m_remoteContent->manifest->news, m_remoteContent->manifest->patches);
+		}
+	}
+
+	void LauncherView::ApplyTexts()
+	{
+		m_heroTitleLabel.text = Tr(LauncherText::HeroTitle);
+		m_heroSubtitleLabel.text = Tr(LauncherText::HeroSubtitle);
+		if (m_remoteContent)
+		{
+			const LauncherManifest& manifest = *m_remoteContent->manifest;
+			LauncherArticle hero;
+			hero.title = manifest.heroTitle;
+			hero.summary = manifest.heroSubtitle;
+			hero.translations = manifest.heroTranslations;
+			hero = LocalizeArticle(hero, GetLauncherLanguage());
+			if (!hero.title.empty())
+			{
+				m_heroTitleLabel.text = hero.title;
+			}
+			if (!hero.summary.empty())
+			{
+				m_heroSubtitleLabel.text = hero.summary;
+			}
+		}
+
+		constexpr std::array<LauncherText, 4> tabs = {
+			LauncherText::TabHome, LauncherText::TabNews, LauncherText::TabPatchNotes, LauncherText::TabSettings };
+		for (size_t i = 0; i < m_navigation.size(); ++i)
+		{
+			m_navigation[i].text = Tr(tabs[i]);
+		}
+		m_playButton.text = Tr(LauncherText::Play);
+		m_statusLabel.text = m_paused ? Tr(LauncherText::DownloadPaused) : m_snapshot.statusText.Resolve();
+		m_noticeLabel.text = m_snapshot.noticeText.Resolve();
+		m_pageDirty = true;
+		m_dirty = true;
+	}
+
+	void LauncherView::SetLanguage(const LocaleIndex language)
+	{
+		SetLauncherLanguage(language);
+		LoadContent();
+		ApplyTexts();
+	}
+
+	void LauncherView::SaveLanguage()
+	{
+		if (!m_host.SaveLanguage(GetLauncherLanguage()))
+		{
+			m_host.ShowMessage(Tr(LauncherText::Language), Tr(LauncherText::LanguageSaveFailed));
+		}
 	}
 
 	bool LauncherView::LoadAssets()
@@ -228,7 +313,8 @@ namespace mmo
 	{
 		const ResourceBlob display = LoadResourceBlob(IDR_TTF_DISPLAY);
 		const ResourceBlob body = LoadResourceBlob(IDR_TTF_BODY);
-		if (!display.IsValid() || !body.IsValid())
+		const ResourceBlob cyrillic = LoadResourceBlob(IDR_TTF_CYRILLIC);
+		if (!display.IsValid() || !body.IsValid() || !cyrillic.IsValid())
 		{
 			ELOG("Embedded fonts are missing");
 			return false;
@@ -236,10 +322,10 @@ namespace mmo
 
 		// Faces are rebuilt rather than rescaled: FreeType stores the size on the face,
 		// so a new size means a new face, and the glyph caches go with them.
-		const auto build = [](const ResourceBlob& blob, const int32 pixelHeight) -> std::unique_ptr<FontFace>
+		const auto build = [&cyrillic](const ResourceBlob& blob, const int32 pixelHeight) -> std::unique_ptr<FontFace>
 		{
 			auto face = std::make_unique<FontFace>();
-			if (!face->Initialize(blob, pixelHeight))
+			if (!face->Initialize(blob, pixelHeight, cyrillic))
 			{
 				return nullptr;
 			}
@@ -375,6 +461,7 @@ namespace mmo
 
 	void LauncherView::ApplySnapshot(const UpdateSnapshot& snapshot)
 	{
+		m_snapshot = snapshot;
 		if (snapshot.phase != UpdatePhase::Ready)
 		{
 			m_contentRefreshed = false;
@@ -383,7 +470,7 @@ namespace mmo
 		{
 			if (!m_remoteContent)
 			{
-				m_content.Load(m_host.GetGameDirectory());
+				LoadContent();
 			}
 			m_contentRefreshed = true;
 			m_selectedArticle = -1;
@@ -393,18 +480,18 @@ namespace mmo
 			m_scroll = 0;
 			BuildPageButtons();
 		}
-		m_statusLabel.text = snapshot.paused ? "Download paused" : snapshot.statusText;
+		m_statusLabel.text = snapshot.paused ? Tr(LauncherText::DownloadPaused) : snapshot.statusText.Resolve();
 		m_paused = snapshot.paused;
 		m_pauseButton.enabled = snapshot.phase == UpdatePhase::Updating;
 		m_statusLabel.color = snapshot.phase == UpdatePhase::Failed
 			? theme::StatusErrorColor
 			: theme::StatusColor;
 
-		m_noticeLabel.text = snapshot.noticeText;
+		m_noticeLabel.text = snapshot.noticeText.Resolve();
 		m_downloadSizeText = snapshot.phase == UpdatePhase::Updating ? snapshot.downloadSizeText : std::string();
 		m_downloadRateText = snapshot.phase == UpdatePhase::Updating ? snapshot.downloadRateText : std::string();
 
-		m_playButton.enabled = snapshot.playEnabled;
+		m_playButton.enabled = snapshot.playEnabled && m_page != Page::Language;
 
 		// A negative progress means the total is not known yet, which is normal during
 		// the prepare phase. Hide the bar rather than showing a false zero.
@@ -428,15 +515,13 @@ namespace mmo
 		m_remoteContent = std::move(content);
 		if (changed)
 		{
-			m_content.Load(m_host.GetGameDirectory());
-			m_content.Apply(m_remoteContent->manifest->news, m_remoteContent->manifest->patches);
+			LoadContent();
 			m_selectedArticle = -1;
 			m_selectedPatch = 0;
 			m_newsOffset = 0;
 			m_patchOffset = 0;
 			m_scroll = 0;
-			m_heroTitleLabel.text = m_remoteContent->manifest->heroTitle.empty() ? "ENTER THE WORLD OF ALESTIA" : m_remoteContent->manifest->heroTitle;
-			m_heroSubtitleLabel.text = m_remoteContent->manifest->heroSubtitle.empty() ? "YOUR ADVENTURE AWAITS" : m_remoteContent->manifest->heroSubtitle;
+			ApplyTexts();
 			BuildPageButtons();
 		}
 		m_pageDirty = true;
@@ -494,7 +579,7 @@ namespace mmo
 		// window would start dragging instead of closing.
 		for (const Button& button : m_navigation)
 		{
-			if (button.rect.Contains(logical))
+			if (m_page != Page::Language && button.rect.Contains(logical))
 			{
 				return false;
 			}
@@ -756,7 +841,7 @@ namespace mmo
 			m_pageDirty = false;
 		}
 		canvas.Blit(m_pageCache, m_pageCache.GetBounds(), canvas.GetBounds(), BlitFilter::Nearest);
-		for (size_t i = 0; i < m_navigation.size(); ++i)
+		for (size_t i = 0; m_page != Page::Language && i < m_navigation.size(); ++i)
 		{
 			const Button& button = m_navigation[i];
 			const bool selected = static_cast<size_t>(m_page) == i;
@@ -807,10 +892,10 @@ namespace mmo
 				TextStyle detailStyle = bodyStyle;
 				detailStyle.color = theme::StatusColor;
 				detailStyle.color = theme::HeroTitleColor;
-				DrawText(canvas, *m_percentFont, "TRANSFER", Scale(Rect{664, 609, 834, 628}), TextAlign::Left, detailStyle);
+				DrawText(canvas, *m_percentFont, Tr(LauncherText::Transfer), Scale(Rect{664, 609, 834, 628}), TextAlign::Left, detailStyle);
 				detailStyle.color = theme::StatusColor;
 				DrawText(canvas, *m_percentFont, m_downloadSizeText, Scale(Rect{664, 632, 834, 652}), TextAlign::Left, detailStyle);
-				DrawText(canvas, *m_percentFont, m_paused ? "Paused" : m_downloadRateText, Scale(Rect{664, 654, 834, 675}), TextAlign::Left, detailStyle);
+				DrawText(canvas, *m_percentFont, m_paused ? Tr(LauncherText::Paused) : m_downloadRateText, Scale(Rect{664, 654, 834, 675}), TextAlign::Left, detailStyle);
 			}
 
 			if (!m_noticeLabel.text.empty() && m_downloadSizeText.empty())
@@ -855,9 +940,12 @@ namespace mmo
 	std::vector<Button*> LauncherView::GetButtons()
 	{
 		std::vector<Button*> result;
-		for (Button& button : m_navigation)
+		if (m_page != Page::Language)
 		{
-			result.push_back(&button);
+			for (Button& button : m_navigation)
+			{
+				result.push_back(&button);
+			}
 		}
 		for (Button& button : m_pageButtons)
 		{
@@ -999,23 +1087,47 @@ namespace mmo
 				},
 				m_patchOffset + 5 < static_cast<int32>(m_content.GetPatches().size()));
 		}
+		else if (m_page == Page::Language)
+		{
+			for (size_t i = 0; i < GameLanguages.size(); ++i)
+			{
+				add(firstStartLanguageRect(i), [this, i] { SetLanguage(GameLanguages[i]); });
+			}
+			add(layout::LanguageContinue,
+				[this]
+				{
+					SaveLanguage();
+					m_languageChanged = true;
+					m_playButton.enabled = m_snapshot.playEnabled;
+					SelectPage(Page::Home);
+				});
+		}
 		else if (m_page == Page::Settings)
 		{
-			add(Rect{790, 210, 1048, 250},
+			add(Rect{790, 186, 1048, 226},
 				[this]
 				{
 					m_host.OpenGameDirectory();
 				});
-			add(Rect{96, 280, 356, 322},
+			add(Rect{96, 256, 356, 298},
 				[this]
 				{
 					if (!m_host.RepairGame())
 					{
-						m_host.ShowMessage("Repair game files",
-										   "Please wait until the current update finishes before checking your files again.");
+						m_host.ShowMessage(Tr(LauncherText::RepairFiles), Tr(LauncherText::RepairBusy));
 					}
 				});
-			add(Rect{96, 420, 1028, 464},
+			for (size_t i = 0; i < GameLanguages.size(); ++i)
+			{
+				add(settingsLanguageRect(i),
+					[this, i]
+					{
+						SetLanguage(GameLanguages[i]);
+						SaveLanguage();
+						m_languageChanged = true;
+					});
+			}
+			add(Rect{96, 454, 1028, 496},
 				[this]
 				{
 					m_keepOpen = !m_keepOpen;
@@ -1035,8 +1147,7 @@ namespace mmo
 					m_pageDirty = true;
 					if (!m_settingsSaved)
 					{
-						m_host.ShowMessage("Settings",
-										   "Could not save launcher settings. Please check write permissions for the game folder.");
+						m_host.ShowMessage(Tr(LauncherText::TabSettings), Tr(LauncherText::SaveFailed));
 					}
 					m_dirty = true;
 				});
@@ -1136,6 +1247,18 @@ namespace mmo
 		canvas.FillRect(Scale(Rect{ area.right - 1, area.top + 1, area.right, area.bottom - 1 }), edge);
 		canvas.FillGradient(Scale(Inflate(area, -1)), FromArgb(0xAA1C2024), FromArgb(0x8806090C), false);
 		canvas.FillRect(Scale(Rect{ area.left + 2, area.top + 1, area.right - 2, area.top + 2 }), FromArgb(0x30FFFFFF));
+	}
+
+	void LauncherView::DrawLanguageButton(Canvas& canvas, const LocaleIndex language, const Rect area)
+	{
+		const bool selected = language == GetLauncherLanguage();
+		DrawPanel(canvas, area);
+		if (selected)
+		{
+			canvas.FillGradient(Scale(Inflate(area, -1)), FromArgb(0xFF46351E), FromArgb(0xFF1B1711), false);
+			canvas.FillRect(Scale(Rect{area.left, area.bottom - 3, area.right, area.bottom}), theme::ProgressTint);
+		}
+		DrawTextLine(canvas, GetLanguageName(language), area, false, selected, TextAlign::Center);
 	}
 
 	void LauncherView::DrawArtwork(Canvas& canvas, const uint32 resourceId, const Rect area, const std::string& image)
@@ -1274,7 +1397,7 @@ namespace mmo
 				DrawTextLine(canvas, news[i].summary, Rect{x + 12, 546, x + 298, 570});
 			}
 			DrawPanel(canvas, Rect{732, 112, 1076, 578});
-			DrawTextLine(canvas, "LATEST UPDATE", Rect{752, 128, 1056, 168}, true);
+			DrawTextLine(canvas, Tr(LauncherText::LatestUpdate), Rect{752, 128, 1056, 168}, true);
 			DrawTextLine(canvas, patches.front().title, Rect{752, 170, 1056, 198}, false, true);
 			DrawTextLine(canvas, patches.front().date, Rect{752, 198, 1056, 224});
 			struct Section
@@ -1349,22 +1472,22 @@ namespace mmo
 				}
 			}
 			canvas.PopClip();
-			DrawTextLine(canvas, "Read full patch notes  >", Rect{752, 532, 1056, 564}, false, true);
+			DrawTextLine(canvas, Tr(LauncherText::ReadFullPatchNotes), Rect{752, 532, 1056, 564}, false, true);
 		}
 		else if (m_page == Page::News)
 		{
 			if (m_selectedArticle >= 0)
 			{
 				DrawPanel(canvas, layout::Page);
-				DrawTextLine(canvas, "< Back to news", Rect{84, 128, 254, 160}, false, true);
+				DrawTextLine(canvas, Tr(LauncherText::BackToNews), Rect{84, 128, 254, 160}, false, true);
 				DrawArticle(canvas, news[m_selectedArticle], Rect{100, 180, 1040, 558});
 				DrawTextLine(canvas, "^", Rect{1052, 180, 1074, 206}, false, true);
 				DrawTextLine(canvas, "v", Rect{1052, 540, 1074, 568}, false, true);
 			}
 			else
 			{
-				DrawTextLine(canvas, "Latest news", Rect{76, 120, 352, 162}, true);
-				DrawTextLine(canvas, "From the world of Alestia", Rect{354, 128, 760, 158});
+				DrawTextLine(canvas, Tr(LauncherText::LatestNews), Rect{76, 120, 352, 162}, true);
+				DrawTextLine(canvas, Tr(LauncherText::NewsSubtitle), Rect{354, 128, 760, 158});
 				for (int32 i = 0; i < 3 && m_newsOffset + i < static_cast<int32>(news.size()); ++i)
 				{
 					const LauncherArticle& article = news[m_newsOffset + i];
@@ -1376,7 +1499,7 @@ namespace mmo
 						DrawTextLine(canvas, article.title, Rect{88, 394, 684, 432}, true);
 						DrawTextLine(canvas, article.date, Rect{88, 432, 684, 458});
 						DrawTextLine(canvas, article.summary, Rect{88, 458, 684, 486});
-						DrawTextLine(canvas, "Read article  >", Rect{88, 492, 684, 524}, false, true);
+						DrawTextLine(canvas, Tr(LauncherText::ReadArticle), Rect{88, 492, 684, 524}, false, true);
 					}
 					else
 					{
@@ -1389,8 +1512,8 @@ namespace mmo
 				}
 				if (news.size() > 3)
 				{
-					DrawTextLine(canvas, "< Previous", Rect{738, 540, 850, 574}, false, m_newsOffset >= 3);
-					DrawTextLine(canvas, "Next >", Rect{950, 540, 1064, 574}, false, m_newsOffset + 3 < static_cast<int32>(news.size()));
+					DrawTextLine(canvas, Tr(LauncherText::Previous), Rect{738, 540, 850, 574}, false, m_newsOffset >= 3);
+					DrawTextLine(canvas, Tr(LauncherText::Next), Rect{950, 540, 1064, 574}, false, m_newsOffset + 3 < static_cast<int32>(news.size()));
 				}
 			}
 		}
@@ -1398,7 +1521,7 @@ namespace mmo
 		{
 			DrawPanel(canvas, Rect{64, 112, 330, 578});
 			DrawPanel(canvas, Rect{342, 112, 1076, 578});
-			DrawTextLine(canvas, "Patch notes", Rect{82, 126, 310, 164}, true);
+			DrawTextLine(canvas, Tr(LauncherText::TabPatchNotes), Rect{82, 126, 310, 164}, true);
 			for (int32 i = 0; i < 5 && m_patchOffset + i < static_cast<int32>(patches.size()); ++i)
 			{
 				const int32 index = m_patchOffset + i;
@@ -1413,38 +1536,61 @@ namespace mmo
 			}
 			if (patches.size() > 5)
 			{
-				DrawTextLine(canvas, "< Newer", Rect{80, 536, 180, 572}, false, m_patchOffset >= 5);
-				DrawTextLine(canvas, "Older >", Rect{204, 536, 304, 572}, false, m_patchOffset + 5 < static_cast<int32>(patches.size()));
+				DrawTextLine(canvas, Tr(LauncherText::Newer), Rect{80, 536, 180, 572}, false, m_patchOffset >= 5);
+				DrawTextLine(canvas, Tr(LauncherText::Older), Rect{204, 536, 304, 572}, false, m_patchOffset + 5 < static_cast<int32>(patches.size()));
 			}
 			DrawArticle(canvas, patches[m_selectedPatch], Rect{366, 136, 1040, 558});
 			DrawTextLine(canvas, "^", Rect{1052, 180, 1074, 206}, false, true);
 			DrawTextLine(canvas, "v", Rect{1052, 540, 1074, 568}, false, true);
 		}
+		else if (m_page == Page::Language)
+		{
+			DrawPanel(canvas, layout::Page);
+			DrawArtwork(canvas, IDR_PNG_SPLASH, Inflate(layout::Page, -1), {});
+			canvas.FillRect(Scale(Inflate(layout::Page, -1)), FromArgb(0x90060A0E));
+			canvas.FillRect(Scale(layout::LanguagePanel), FromArgb(0xD0080A0C));
+			DrawPanel(canvas, layout::LanguagePanel);
+			DrawTextLine(canvas, Tr(LauncherText::ChooseLanguage), Rect{350, 150, 790, 192}, true, true, TextAlign::Center);
+			DrawParagraph(canvas, Tr(LauncherText::ChooseLanguageHint), Rect{400, 200, 740, 246});
+			for (size_t i = 0; i < GameLanguages.size(); ++i)
+			{
+				DrawLanguageButton(canvas, GameLanguages[i], firstStartLanguageRect(i));
+			}
+			DrawPanel(canvas, layout::LanguageContinue);
+			DrawTextLine(canvas, Tr(LauncherText::Continue), layout::LanguageContinue, false, true, TextAlign::Center);
+		}
 		else if (m_page == Page::Settings)
 		{
-			DrawTextLine(canvas, "Settings", Rect{76, 120, 352, 164}, true);
-			DrawTextLine(canvas, "Make yourself at home", Rect{354, 128, 760, 158});
-			DrawPanel(canvas, Rect{64, 180, 1076, 350});
-			DrawTextLine(canvas, "Installation", Rect{96, 188, 670, 224}, true);
-			DrawTextLine(canvas, m_host.GetGameDirectory(), Rect{96, 236, 764, 264});
-			DrawPanel(canvas, Rect{790, 210, 1048, 250});
-			DrawTextLine(canvas, "Open game folder  >", Rect{806, 212, 1032, 248}, false, true);
-			DrawPanel(canvas, Rect{96, 280, 356, 322});
-			DrawTextLine(canvas, "Check and repair files", Rect{110, 282, 344, 320}, false, true);
-			DrawTextLine(canvas, "Rechecks installed files and downloads missing or changed files.", Rect{378, 282, 1048, 320});
-			DrawPanel(canvas, Rect{64, 368, 1076, 492});
-			DrawTextLine(canvas, "Launcher behavior", Rect{96, 382, 1048, 418}, true);
-			DrawPanel(canvas, Rect{98, 430, 118, 450});
+			DrawTextLine(canvas, Tr(LauncherText::TabSettings), Rect{76, 120, 352, 164}, true);
+			DrawTextLine(canvas, Tr(LauncherText::SettingsSubtitle), Rect{354, 128, 760, 158});
+			DrawPanel(canvas, Rect{64, 164, 1076, 314});
+			DrawTextLine(canvas, Tr(LauncherText::Installation), Rect{96, 170, 670, 206}, true);
+			DrawTextLine(canvas, m_host.GetGameDirectory(), Rect{96, 214, 764, 242});
+			DrawPanel(canvas, Rect{790, 186, 1048, 226});
+			DrawTextLine(canvas, Tr(LauncherText::OpenGameFolder), Rect{806, 188, 1032, 224}, false, true);
+			DrawPanel(canvas, Rect{96, 256, 356, 298});
+			DrawTextLine(canvas, Tr(LauncherText::RepairFiles), Rect{110, 258, 344, 296}, false, true);
+			DrawTextLine(canvas, Tr(LauncherText::RepairFilesHint), Rect{378, 258, 1048, 296});
+			DrawPanel(canvas, Rect{64, 324, 1076, 406});
+			DrawTextLine(canvas, Tr(LauncherText::Language), Rect{96, 332, 410, 366}, true);
+			DrawTextLine(canvas, Tr(LauncherText::LanguageHint), Rect{96, 368, 410, 396});
+			for (size_t i = 0; i < GameLanguages.size(); ++i)
+			{
+				DrawLanguageButton(canvas, GameLanguages[i], settingsLanguageRect(i));
+			}
+			DrawPanel(canvas, Rect{64, 416, 1076, 506});
+			DrawTextLine(canvas, Tr(LauncherText::LauncherBehavior), Rect{96, 422, 1048, 456}, true);
+			DrawPanel(canvas, Rect{98, 465, 118, 485});
 			if (m_keepOpen)
 			{
-				DrawTextLine(canvas, "x", Rect{102, 428, 118, 452}, false, true);
+				DrawTextLine(canvas, "x", Rect{102, 463, 118, 487}, false, true);
 			}
-			DrawTextLine(canvas, "Keep the launcher open after starting the game", Rect{136, 422, 1028, 462});
-			DrawTextLine(canvas, "Open launcher logs  >", Rect{96, 520, 300, 562}, false, true);
+			DrawTextLine(canvas, Tr(LauncherText::KeepOpen), Rect{136, 457, 1028, 493});
+			DrawTextLine(canvas, Tr(LauncherText::OpenLogs), Rect{96, 520, 300, 562}, false, true);
 			DrawPanel(canvas, Rect{716, 520, 888, 562});
-			DrawTextLine(canvas, m_settingsSaved ? "Saved" : "Save changes", Rect{738, 522, 880, 560}, false, true);
+			DrawTextLine(canvas, Tr(m_settingsSaved ? LauncherText::Saved : LauncherText::SaveChanges), Rect{738, 522, 880, 560}, false, true);
 			DrawPanel(canvas, Rect{916, 520, 1048, 562});
-			DrawTextLine(canvas, "Cancel", Rect{946, 522, 1038, 560});
+			DrawTextLine(canvas, Tr(LauncherText::Cancel), Rect{930, 522, 1038, 560});
 		}
 	}
 }

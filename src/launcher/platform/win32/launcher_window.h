@@ -17,6 +17,9 @@
 
 namespace mmo
 {
+	/// Shows a modal error message. Both texts are UTF-8.
+	void ShowErrorBox(HWND owner, const std::string& title, const std::string& body);
+
 	/// The Win32 shell around the portable launcher UI.
 	///
 	/// This is the only class that knows about windows, messages or GDI. It owns the
@@ -50,6 +53,8 @@ namespace mmo
 		std::string GetGameDirectory() const override;
 		bool GetKeepOpen() const override;
 		bool SaveKeepOpen(bool keepOpen) override;
+		std::optional<LocaleIndex> GetLanguage() const override;
+		bool SaveLanguage(LocaleIndex language) override;
 		void OpenGameDirectory() override;
 		void OpenLogDirectory() override;
 		bool RepairGame() override;
