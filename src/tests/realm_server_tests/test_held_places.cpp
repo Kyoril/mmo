@@ -214,6 +214,8 @@ TEST_CASE_METHOD(HoldFixture, "A place that ends serves the queue", "[held_place
 	SECTION("dropped") { service->DropHeld(1); }
 	SECTION("run out") { Wait(ShardService::HeldPlaceTime); }
 	SECTION("logged out") { service->OnLeft(1, false); }
+	SECTION("replaced by one on another map") { Hold(To(1, Crypt)); }
+	SECTION("replaced by one a game master names") { REQUIRE(service->HoldIn(1, a)); }
 	CHECK(ready == std::vector<uint64>{ 20 });
 }
 

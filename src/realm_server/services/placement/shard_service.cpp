@@ -52,11 +52,10 @@ namespace mmo
 		assignment.request = request;
 		assignment.isHold = true;
 		assignment.callback = [callback = std::move(callback)](const LoginResult& result) { callback(std::holds_alternative<Placement>(result)); };
+		const InstanceId before = m_directory.GetReservation(request.characterGuid);
 		DropWaiting(request.characterGuid);
 		Hold(std::move(assignment));
-
-		// A move that ended, or an older held place.
-		ServeQueue();
+		ServeFreedPlace(request.characterGuid, before);
 	}
 
 	bool ShardService::HoldIn(const uint64 characterGuid, const InstanceId shard)
@@ -67,11 +66,20 @@ namespace mmo
 			return false;
 		}
 
+		const InstanceId before = m_directory.GetReservation(characterGuid);
 		DropWaiting(characterGuid);
 		ReserveForDeparture(characterGuid, shard);
 		m_departures[characterGuid] = m_now() + HeldPlaceTime;
-		ServeQueue();
+		ServeFreedPlace(characterGuid, before);
 		return true;
+	}
+
+	void ShardService::ServeFreedPlace(const uint64 characterGuid, const InstanceId& before)
+	{
+		if (!before.is_nil() && m_directory.GetReservation(characterGuid) != before)
+		{
+			ServeQueue();
+		}
 	}
 
 	void ShardService::DropHeld(const uint64 characterGuid)

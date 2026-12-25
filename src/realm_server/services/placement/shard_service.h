@@ -516,6 +516,11 @@ namespace mmo
 		/// Reserves a place for a character that is about to leave its map, instead of any other.
 		void ReserveForDeparture(uint64 characterGuid, InstanceId shard);
 
+		/// Gives a place that a character no longer has reserved to others. Not after every reservation: it goes through all groups
+		/// of the realm, and characters change the map all the time.
+		/// @param before What was reserved for the character before.
+		void ServeFreedPlace(uint64 characterGuid, const InstanceId& before);
+
 		/// The held place of a character is not needed any more or belongs to something else now. Its reservation stays.
 		/// @returns Whether there was one.
 		bool ForgetDeparture(uint64 characterGuid);
