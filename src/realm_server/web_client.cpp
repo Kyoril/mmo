@@ -473,7 +473,11 @@ namespace mmo
 			return std::make_pair(s, v);
 		}
 
-		void createWorld(WebService& service, const net::http::IncomingRequest& request, web::WebResponse& response)
+		/// Creates the login of another server from the name ('id') and the password in the request.
+		/// @param nameInUse,message The answer if there is one with this name.
+		/// @param create Stores it. Returns whether it is new, or nothing if that failed.
+		void createLogin(const net::http::IncomingRequest& request, web::WebResponse& response, const char* const nameInUse, const char* const message,
+			const std::function<std::optional<bool>(const String& name, const String& s, const String& v)>& create)
 		{
 			const auto& arguments = request.getPostFormArguments();
 			const auto accountIdIt = arguments.find("id");
@@ -505,28 +509,45 @@ namespace mmo
 			const auto [s, v] = calculateSV(id, password);
 
 			// Execute
-			if (const auto result = service.GetDatabase().CreateWorld(id, s.asHexStr(), v.asHexStr()))
+			if (const std::optional<bool> isNew = create(id, s.asHexStr(), v.asHexStr()))
 			{
-				if (*result == WorldCreationResult::WorldNameAlreadyInUse)
+				if (!*isNew)
 				{
 					response.setStatus(net::http::OutgoingAnswer::Conflict);
-					jsonResponse["status"] = "WORLD_NAME_ALREADY_IN_USE";
-					jsonResponse["message"] = "World name already in use";
-					SendJsonResponse(response, jsonResponse);
-					return;
+					jsonResponse["status"] = nameInUse;
+					jsonResponse["message"] = message;
 				}
-
-				if (*result == WorldCreationResult::Success)
-				{
-					service.GetClusterReport().AddRegisteredNode(id);
-					SendJsonResponse(response, jsonResponse);
-					return;
-				}
+				SendJsonResponse(response, jsonResponse);
+				return;
 			}
 
 			response.setStatus(net::http::OutgoingAnswer::InternalServerError);
 			jsonResponse["status"] = "INTERNAL_SERVER_ERROR";
 			SendJsonResponse(response, jsonResponse);
+		}
+
+		void createWorld(WebService& service, const net::http::IncomingRequest& request, web::WebResponse& response)
+		{
+			createLogin(request, response, "WORLD_NAME_ALREADY_IN_USE", "World name already in use",
+				[&service](const String& name, const String& s, const String& v) -> std::optional<bool>
+				{
+					const std::optional<WorldCreationResult> result = service.GetDatabase().CreateWorld(name, s, v);
+					if (result == WorldCreationResult::Success)
+					{
+						service.GetClusterReport().AddRegisteredNode(name);
+					}
+					return result ? std::optional(*result == WorldCreationResult::Success) : std::nullopt;
+				});
+		}
+
+		void createWorker(WebService& service, const net::http::IncomingRequest& request, web::WebResponse& response)
+		{
+			createLogin(request, response, "WORKER_NAME_ALREADY_IN_USE", "Worker name already in use",
+				[&service](const String& name, const String& s, const String& v) -> std::optional<bool>
+				{
+					const std::optional<WorkerCreationResult> result = service.GetDatabase().CreateWorker(name, s, v);
+					return result ? std::optional(*result == WorkerCreationResult::Success) : std::nullopt;
+				});
 		}
 	}
 
@@ -541,6 +562,7 @@ namespace mmo
 			SendJsonResponse(response, { { "uptime", gameTimeToSeconds<unsigned>(GetAsyncTimeMs() - m_service.GetStartTime()) } });
 		});
 		RegisterRoute(Type::Post, "/create-world", [this](const Request& request, web::WebResponse& response) { createWorld(m_service, request, response); });
+		RegisterRoute(Type::Post, "/create-worker", [this](const Request& request, web::WebResponse& response) { createWorker(m_service, request, response); });
 
 		using Handler = void (*)(WebService&, const Request&, const Answer&);
 		const auto route = [this](const Type type, const char* const path, const Handler handler)

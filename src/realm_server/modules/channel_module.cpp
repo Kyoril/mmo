@@ -13,7 +13,7 @@ namespace mmo
 		: m_bus(bus)
 		, m_playerManager(playerManager)
 	{
-		const Endpoint self = Endpoint::Worker(LocalWorker);
+		const Endpoint self = bus.GetWorker();
 		bus.Handle<ChannelsEntered>(self, [this](Endpoint, const ChannelsEntered& message) { OnChannelsEntered(message); });
 		bus.Handle<ChannelChanged>(self, [this](Endpoint, const ChannelChanged& message) { OnChannelChanged(message); });
 		bus.Handle<ChannelTexts>(self, [this](Endpoint, const ChannelTexts& message) { OnChannelTexts(message); });

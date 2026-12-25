@@ -18,7 +18,7 @@ namespace mmo
 		: m_bus(bus)
 		, m_playerManager(playerManager)
 	{
-		const Endpoint self = Endpoint::Worker(LocalWorker);
+		const Endpoint self = bus.GetWorker();
 		bus.Handle<GuildMembership>(self, [this](Endpoint, const GuildMembership& message) { OnMembership(message); });
 		bus.Handle<GuildWorkers>(self, [this](Endpoint, const GuildWorkers& message)
 		{
@@ -225,7 +225,7 @@ namespace mmo
 		// show up on this player's map of it.
 		const uint64 self = player.GetCharacterGuid();
 		const FindGuildPositions request{ guild, player.GetCharacterData().mapId, player.GetWorldInstanceId() };
-		GatherGuildPositions(m_bus, Endpoint::Worker(LocalWorker), m_sessions.GetWorkers(guild), request,
+		GatherGuildPositions(m_bus, m_bus.GetWorker(), m_sessions.GetWorkers(guild), request,
 			[weakPlayer = std::weak_ptr(player.shared_from_this()), self](std::vector<GuildPosition> positions)
 			{
 				const std::shared_ptr<Player> player = weakPlayer.lock();
@@ -262,7 +262,7 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		m_bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Guilds), FindGuild{ guild },
+		m_bus.Request(m_bus.GetWorker(), Endpoint::Service(ServiceId::Guilds), FindGuild{ guild },
 			[weakPlayer = std::weak_ptr(player.shared_from_this()), guild](const std::optional<GuildFound>& found)
 			{
 				const std::shared_ptr<Player> player = weakPlayer.lock();

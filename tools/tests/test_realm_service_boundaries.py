@@ -67,6 +67,17 @@ class RealmServiceBoundariesTest(unittest.TestCase):
 		for name in sorted(FORBIDDEN_FILES):
 			self.assertTrue(os.path.exists(os.path.join(REALM_DIR, "sessions", name)), f"{name} belongs into sessions/")
 
+	def test_only_the_bus_knows_the_number_of_the_worker(self):
+		files = 0
+		for root, _, names in os.walk(REALM_DIR):
+			for name in names:
+				if not name.endswith((".h", ".cpp")) or os.path.basename(root) == "messaging":
+					continue
+				with open(os.path.join(root, name), encoding="utf-8") as file:
+					self.assertNotIn("LocalWorker", file.read(), f"{name}: ask the bus for its worker")
+				files += 1
+		self.assertGreater(files, 0)
+
 	def test_includes_of_sessions(self):
 		for path in ("sessions/player.cpp", "modules/placement_module.cpp"):
 			for include, count in (("services/placement/shard_service.h", 1), ("../services/placement/shard_service.h", 1), ("web_service.h", 1),

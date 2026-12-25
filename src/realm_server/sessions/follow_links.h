@@ -41,9 +41,14 @@ namespace mmo
 		/// @returns Whom it followed.
 		std::optional<Followed> Stop(uint64 follower);
 
+		/// Whether a character of this worker follows this one, who plays on this worker. News from another worker are
+		/// late: the target has left it.
+		[[nodiscard]] bool IsFollowing(uint64 follower, uint64 target, WorkerId worker) const;
+
 		/// Somebody who is followed arrived somewhere.
-		/// @returns false if the character does not follow this one (any more).
-		bool SetPlace(uint64 follower, uint64 target, MapId map, const InstanceId& instance);
+		/// @param worker The worker that says so.
+		/// @returns false if the character does not follow this one there (any more).
+		bool SetPlace(uint64 follower, uint64 target, WorkerId worker, MapId map, const InstanceId& instance);
 
 		/// Gets whom a character of this worker follows, or nullptr.
 		[[nodiscard]] const Followed* GetFollowed(uint64 follower) const;
@@ -52,7 +57,8 @@ namespace mmo
 		void AddFollower(uint64 target, uint64 follower, WorkerId worker);
 
 		/// Somebody no longer follows a character of this worker.
-		void RemoveFollower(uint64 target, uint64 follower);
+		/// @param worker The worker that says so. Late if the follower plays elsewhere now, and ignored then.
+		void RemoveFollower(uint64 target, uint64 follower, WorkerId worker);
 
 		[[nodiscard]] Followers GetFollowers(uint64 target) const;
 

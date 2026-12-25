@@ -12,16 +12,16 @@
 
 namespace mmo
 {
-	CharacterClaims::CharacterClaims(MessageBus& bus, const WorkerId worker)
+	CharacterClaims::CharacterClaims(MessageBus& bus, AfterWrites afterWrites)
 		: m_bus(bus)
-		, m_worker(Endpoint::Worker(worker))
+		, m_afterWrites(std::move(afterWrites))
 	{
 	}
 
 	void CharacterClaims::Claim(const uint64 character, Completed completed)
 	{
 		const uint64 claim = m_nextClaim++;
-		m_bus.Request(m_worker, Endpoint::Service(ServiceId::Directory), ClaimCharacter{ character, claim },
+		m_bus.Request(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), ClaimCharacter{ character, claim },
 			[this, character, claim, completed = std::move(completed)](const std::optional<CharacterClaimed>& answer)
 			{
 				if (!answer || !answer->isGranted)
@@ -100,12 +100,13 @@ namespace mmo
 			return std::next(held);
 		}
 
-		Release(held->first, held->second.claim);
+		// The next owner may be another worker, which would read the old data.
+		m_afterWrites(held->first, [this, character = held->first, claim = held->second.claim]() { Release(character, claim); });
 		return m_held.erase(held);
 	}
 
 	void CharacterClaims::Release(const uint64 character, const uint64 claim)
 	{
-		m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), ReleaseCharacter{ character, claim });
+		m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), ReleaseCharacter{ character, claim });
 	}
 }

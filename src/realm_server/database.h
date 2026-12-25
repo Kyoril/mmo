@@ -245,6 +245,38 @@ namespace mmo
 		virtual void DeleteInventoryItems(uint64 characterId, const std::vector<uint16>& slots) = 0;
 	};
 
+	/// Login data of a worker process of the realm.
+	struct WorkerAuthData final
+	{
+		uint64 id = 0;
+		String name;
+
+		/// Password salt.
+		String s;
+
+		/// Password verifier.
+		String v;
+	};
+
+	enum class WorkerCreationResult : uint8
+	{
+		Success,
+
+		WorkerNameAlreadyInUse
+	};
+
+	/// The worker processes that may log in at the hub.
+	struct IWorkerDatabase
+	{
+		virtual ~IWorkerDatabase() = default;
+
+		/// Gets the login data of a worker.
+		virtual std::optional<WorkerAuthData> GetWorkerAuthData(String name) = 0;
+
+		/// Creates a worker. Throws if the database fails.
+		virtual std::optional<WorkerCreationResult> CreateWorker(const String& name, const String& s, const String& v) = 0;
+	};
+
 	/// World node authentication and registration operations.
 	struct IWorldNodeDatabase
 	{
@@ -442,6 +474,7 @@ namespace mmo
 		: public NonCopyable
 		, public ICharacterDatabase
 		, public IWorldNodeDatabase
+		, public IWorkerDatabase
 		, public IGroupDatabase
 		, public IGuildDatabase
 		, public IFriendDatabase
@@ -472,6 +505,7 @@ namespace mmo
 	using AsyncMOTDDatabase     = AsyncDatabaseT<IMOTDDatabase>;
 	using AsyncCharacterDatabase = AsyncDatabaseT<ICharacterDatabase>;
 	using AsyncWorldNodeDatabase = AsyncDatabaseT<IWorldNodeDatabase>;
+	using AsyncWorkerDatabase   = AsyncDatabaseT<IWorkerDatabase>;
 	using AsyncChatDatabase     = AsyncDatabaseT<IChatDatabase>;
 	using AsyncChatChannelDatabase = AsyncDatabaseT<IChatChannelDatabase>;
 	using AsyncPetDatabase      = AsyncDatabaseT<IPetDatabase>;

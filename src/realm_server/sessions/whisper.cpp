@@ -23,8 +23,11 @@ namespace mmo
 					return;
 				}
 
-				bus.Send(worker, Endpoint::Worker(target->worker), DeliverWhisper{ target->character, sender, text });
-				completed(WhisperResult::Sent);
+				bus.Request(worker, Endpoint::Worker(target->worker), DeliverWhisper{ target->character, sender, text },
+					[completed](const std::optional<WhisperDelivered>& delivered)
+					{
+						completed(!delivered ? WhisperResult::Unavailable : delivered->isShown ? WhisperResult::Sent : WhisperResult::NotOnline);
+					});
 			});
 	}
 }

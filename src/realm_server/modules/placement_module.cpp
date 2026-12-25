@@ -17,7 +17,6 @@ namespace mmo
 {
 	namespace
 	{
-		constexpr Endpoint Self = Endpoint::Worker(LocalWorker);
 		constexpr Endpoint Placement = Endpoint::Service(ServiceId::Placement);
 
 		/// Game masters who type no time get the configured one, which the client sends as 0.
@@ -34,17 +33,17 @@ namespace mmo
 		, m_groups(groups)
 		, m_project(project)
 	{
-		bus.Handle<QueueMoved>(Self, [this](Endpoint, const QueueMoved& message) { OnQueueMoved(message); });
-		bus.Handle<ShardClosing>(Self, [this](Endpoint, const ShardClosing& message) { OnShardClosing(message); });
-		bus.Handle<InstancesReset>(Self, [this](Endpoint, const InstancesReset& message) { OnInstancesReset(message); });
-		bus.Handle<MoveCharacter>(Self, [this](Endpoint, const MoveCharacter& message)
+		bus.Handle<QueueMoved>(bus.GetWorker(), [this](Endpoint, const QueueMoved& message) { OnQueueMoved(message); });
+		bus.Handle<ShardClosing>(bus.GetWorker(), [this](Endpoint, const ShardClosing& message) { OnShardClosing(message); });
+		bus.Handle<InstancesReset>(bus.GetWorker(), [this](Endpoint, const InstancesReset& message) { OnInstancesReset(message); });
+		bus.Handle<MoveCharacter>(bus.GetWorker(), [this](Endpoint, const MoveCharacter& message)
 		{
 			if (Player* const player = FindPlayer(message.character, message.session))
 			{
 				player->OnMoveOrdered(message);
 			}
 		});
-		bus.Handle<CancelMove>(Self, [this](Endpoint, const CancelMove& message)
+		bus.Handle<CancelMove>(bus.GetWorker(), [this](Endpoint, const CancelMove& message)
 		{
 			if (Player* const player = FindPlayer(message.character, message.session))
 			{
@@ -96,7 +95,7 @@ namespace mmo
 	template<class T, class Answered>
 	void PlacementModule::Ask(Player& player, T request, Answered answered)
 	{
-		m_bus.Request<T>(Self, Placement, std::move(request), [weakPlayer = player.weak_from_this(), answered = std::move(answered)](const std::optional<typename T::Answer>& answer)
+		m_bus.Request<T>(m_bus.GetWorker(), Placement, std::move(request), [weakPlayer = player.weak_from_this(), answered = std::move(answered)](const std::optional<typename T::Answer>& answer)
 		{
 			const auto strongPlayer = weakPlayer.lock();
 			if (!strongPlayer || !strongPlayer->HasCharacterGuid())
@@ -158,7 +157,7 @@ namespace mmo
 	{
 		if (player.HasCharacterGuid())
 		{
-			m_bus.Send(Self, Placement, ResetInstances{ player.GetCharacterGuid(), player.GetPlacementSession() });
+			m_bus.Send(m_bus.GetWorker(), Placement, ResetInstances{ player.GetCharacterGuid(), player.GetPlacementSession() });
 		}
 		return PacketParseResult::Pass;
 	}
@@ -167,7 +166,7 @@ namespace mmo
 	{
 		if (player.HasCharacterGuid() && player.IsInGame())
 		{
-			m_bus.Send(Self, Placement, SwitchNow{ player.GetCharacterGuid(), player.GetPlacementSession() });
+			m_bus.Send(m_bus.GetWorker(), Placement, SwitchNow{ player.GetCharacterGuid(), player.GetPlacementSession() });
 		}
 		return PacketParseResult::Pass;
 	}

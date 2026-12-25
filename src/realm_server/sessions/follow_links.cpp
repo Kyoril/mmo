@@ -24,16 +24,22 @@ namespace mmo
 		return stopped ? std::optional(std::move(stopped.mapped())) : std::nullopt;
 	}
 
-	bool FollowLinks::SetPlace(const uint64 follower, const uint64 target, const MapId map, const InstanceId& instance)
+	bool FollowLinks::IsFollowing(const uint64 follower, const uint64 target, const WorkerId worker) const
 	{
-		const auto it = m_followed.find(follower);
-		if (it == m_followed.end() || it->second.character != target)
+		const Followed* const followed = GetFollowed(follower);
+		return followed && followed->character == target && followed->worker == worker;
+	}
+
+	bool FollowLinks::SetPlace(const uint64 follower, const uint64 target, const WorkerId worker, const MapId map, const InstanceId& instance)
+	{
+		if (!IsFollowing(follower, target, worker))
 		{
 			return false;
 		}
 
-		it->second.map = map;
-		it->second.instance = instance;
+		Followed& followed = m_followed.at(follower);
+		followed.map = map;
+		followed.instance = instance;
 		return true;
 	}
 
@@ -48,11 +54,17 @@ namespace mmo
 		m_followers[target][follower] = worker;
 	}
 
-	void FollowLinks::RemoveFollower(const uint64 target, const uint64 follower)
+	void FollowLinks::RemoveFollower(const uint64 target, const uint64 follower, const WorkerId worker)
 	{
-		if (const auto it = m_followers.find(target); it != m_followers.end())
+		const auto it = m_followers.find(target);
+		if (it == m_followers.end())
 		{
-			it->second.erase(follower);
+			return;
+		}
+
+		if (const auto link = it->second.find(follower); link != it->second.end() && link->second == worker)
+		{
+			it->second.erase(link);
 			if (it->second.empty())
 			{
 				m_followers.erase(it);

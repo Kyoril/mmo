@@ -34,6 +34,7 @@ namespace mmo
 		/// @param playerCapacity The maximum number of world nodes that can be connected at the same time.
 		explicit WorldManager(
 		    MessageBus& bus,
+		    AfterWrites afterWrites,
 		    size_t playerCapacity
 		);
 

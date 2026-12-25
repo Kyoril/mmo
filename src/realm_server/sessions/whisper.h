@@ -11,13 +11,13 @@ namespace mmo
 	/// What became of a whisper.
 	enum class WhisperResult : uint8
 	{
-		/// It is on its way to the recipient.
+		/// The recipient got it.
 		Sent,
 
 		/// Nobody is online under this name.
 		NotOnline,
 
-		/// Nobody could say who is online.
+		/// Nobody could say who is online, or the worker of the recipient did not answer.
 		Unavailable
 	};
 

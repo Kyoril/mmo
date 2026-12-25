@@ -256,19 +256,27 @@ namespace mmo
 		MessageBus messageBus{ sync, [&timerQueue]() { return timerQueue.GetNow(); }, false };
 		DirectoryService directoryService{ messageBus };
 
+		// The work of one key runs in order, so an empty request is done when everything before it is.
+		const AfterWrites afterWrites = [&asyncDatabase](const uint64 key, std::function<void()> done)
+		{
+			asyncDatabase.asyncRequestKeyed<void>(key, [](auto&&) {}, [done = std::move(done)](bool) { done(); });
+		};
+
 		RealmState realmState{ []() { return GetSystemTimeOfDay(); }, [&timerQueue]() { return timerQueue.GetNow(); } };
-		PlayerManager playerManager{ config.maxPlayers, realmState, messageBus };
+		PlayerManager playerManager{ config.maxPlayers, realmState, messageBus, afterWrites };
 		playerManager.SetRealmName(config.realmName);
 
-		messageBus.Handle<DeliverWhisper>(Endpoint::Worker(LocalWorker), [&playerManager](Endpoint, const DeliverWhisper& whisper)
+		messageBus.Answer<DeliverWhisper>(messageBus.GetWorker(), [&playerManager](Endpoint, const DeliverWhisper& whisper, const std::function<void(WhisperDelivered)>& answer)
 		{
-			if (Player* player = playerManager.GetPlayerByCharacterGuid(whisper.recipient))
+			Player* const player = playerManager.GetPlayerByCharacterGuid(whisper.recipient);
+			if (player)
 			{
 				player->SendWhisperPacket(whisper.sender, ChatType::Whisper, whisper.text);
 			}
+			answer({ player != nullptr });
 		});
 
-		messageBus.Handle<MailArrived>(Endpoint::Worker(LocalWorker), [&playerManager](Endpoint, const MailArrived& message)
+		messageBus.Handle<MailArrived>(messageBus.GetWorker(), [&playerManager](Endpoint, const MailArrived& message)
 		{
 			if (Player* player = playerManager.GetPlayerByCharacterGuid(message.character))
 			{
@@ -279,7 +287,7 @@ namespace mmo
 		// Initialize asset registry
 		AssetRegistry::Initialize(config.dataFolder, {});
 
-		WorldManager worldManager{ messageBus, config.maxWorlds };
+		WorldManager worldManager{ messageBus, afterWrites, config.maxWorlds };
 
 		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
 		RealmNodeLink realmNodes{ worldManager };

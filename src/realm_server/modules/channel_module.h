@@ -42,7 +42,7 @@ namespace mmo
 		template<class T>
 		void SendToService(T message)
 		{
-			m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Channels), std::move(message));
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Channels), std::move(message));
 		}
 
 	private:

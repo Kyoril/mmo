@@ -5,6 +5,9 @@
 #include "game/shutdown_countdown.h"
 #include "log/default_log_levels.h"
 
+#include <memory>
+#include <vector>
+
 namespace mmo
 {
 	OperationsService::OperationsService(MessageBus& bus, AsyncMOTDDatabase& database, IRealmNodes& nodes, ShutdownManager::Clock clock, ShutdownManager::Scheduler scheduler,
@@ -138,14 +141,34 @@ namespace mmo
 		stopping();
 
 		// The saves of the logout travel to the nodes and the database before the order to end.
-		m_bus.Request<StopSessions>(Self, Endpoint::Worker(LocalWorker), {}, [this](const std::optional<SessionsStopped>& answer)
+		const std::vector<WorkerId> workers = m_bus.GetWorkers();
+		if (workers.empty())
 		{
-			if (!answer)
+			StopNodes();
+			return;
+		}
+
+		const auto remaining = std::make_shared<size_t>(workers.size());
+		for (const WorkerId worker : workers)
+		{
+			m_bus.Request<StopSessions>(Self, Endpoint::Worker(worker), {}, [this, worker, remaining](const std::optional<SessionsStopped>& answer)
 			{
-				WLOG("The sessions did not confirm that they are logged out, stopping the world nodes anyway");
-			}
-			m_nodes.StopAll();
-			nodesStopped();
-		});
+				if (!answer)
+				{
+					WLOG("Worker " << worker << " did not confirm that its players are logged out, stopping the world nodes anyway");
+				}
+
+				if (--*remaining == 0)
+				{
+					StopNodes();
+				}
+			});
+		}
+	}
+
+	void OperationsService::StopNodes()
+	{
+		m_nodes.StopAll();
+		nodesStopped();
 	}
 }

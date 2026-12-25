@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000011;
+		constexpr uint32 ProtocolVersion = 0x00000012;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -135,6 +135,37 @@ namespace mmo
 			};
 		}
 		
+
+		////////////////////////////////////////////////////////////////////////////////
+		// BEGIN: Links between the processes of a realm
+
+		/// Enumerates the op codes between hub and worker, and between workers. Both sides use the same ones.
+		namespace realm_link_packet
+		{
+			enum Type
+			{
+				/// Worker: protocol versions and name. Hub: result, and the challenge of the login.
+				LogonChallenge = 0x00,
+				/// Worker: its proof. Hub: result, and its own proof.
+				LogonProof = 0x01,
+				/// After the login, both sides: who they are and what they have received before.
+				Resume = 0x02,
+				/// A message of the message bus. Its number comes first, but not between workers.
+				Message = 0x03,
+				/// The number of the last message that arrived, also as a sign of life. Empty between workers.
+				Confirm = 0x04,
+				/// Hub: the other workers, their addresses and the secrets for the links to them.
+				Peers = 0x05,
+				/// Between workers, both sides: number and nonce.
+				PeerHello = 0x06,
+				/// Between workers: proof of the secret from the hub.
+				PeerProof = 0x07,
+			};
+		}
+
+		// END: Links between the processes of a realm
+		////////////////////////////////////////////////////////////////////////////////
+
 
 		////////////////////////////////////////////////////////////////////////////////
 		// BEGIN: Realm <-> World section

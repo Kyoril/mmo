@@ -5,10 +5,13 @@
 // that is never given back could not log in at all.
 
 #include "catch.hpp"
-#include "message_bus_fixture.h"
+#include "linked_bus_fixture.h"
+#include "pending_writes.h"
 
 #include "realm_server/services/directory/directory_service.h"
 #include "realm_server/sessions/character_claims.h"
+#include "realm_server/sessions/player_manager.h"
+#include "realm_server/sessions/realm_state.h"
 
 #include <memory>
 
@@ -16,7 +19,6 @@ using namespace mmo;
 
 namespace
 {
-	constexpr WorkerId OtherWorker = 2;
 	constexpr uint64 Anna = 10;
 	constexpr uint64 Berta = 20;
 	constexpr NodeId NodeA = 1;
@@ -25,11 +27,24 @@ namespace
 	/// What became of a request: 0 while it waits, Refused, or the number of the claim.
 	constexpr uint64 Refused = ~0ull;
 
-	struct HeldFixture : MessageBusFixture
+	/// The directory and two workers, each in a process of its own.
+	struct HeldFixture : LinkedBusFixture
 	{
-		DirectoryService directory{ bus };
-		CharacterClaims claims{ bus, LocalWorker };
-		CharacterClaims otherClaims{ bus, OtherWorker };
+		PendingWrites writes;
+		PendingWrites otherWrites;
+		DirectoryService directory{ hub.bus };
+		CharacterClaims claims{ first.bus, writes.GetAfterWrites() };
+		CharacterClaims otherClaims{ second.bus, otherWrites.GetAfterWrites() };
+
+		/// Runs everything, and writes at once unless a test holds the writes back.
+		void Deliver()
+		{
+			do
+			{
+				DeliverAll();
+			}
+			while (writes.WriteUnlessHeld() || otherWrites.WriteUnlessHeld());
+		}
 
 		std::shared_ptr<uint64> Ask(CharacterClaims& worker, const uint64 character)
 		{
@@ -72,8 +87,11 @@ namespace
 
 		void Pass(const GameTime time)
 		{
-			now += time;
-			bus.Update();
+			for (MessageBusFixture* const process : { &hub, &first, &second })
+			{
+				process->now += time;
+				process->bus.Update();
+			}
 			Deliver();
 		}
 	};
@@ -151,16 +169,16 @@ TEST_CASE_METHOD(HeldFixture, "A lost node has no characters any more", "[charac
 
 TEST_CASE_METHOD(HeldFixture, "The next session of the same worker waits for the node", "[character_claims]")
 {
-	const uint64 first = Take(Anna);
+	const uint64 claim = Take(Anna);
 	claims.SetNode(Anna, NodeA);
 	const auto second = Ask(claims, Anna);
-	claims.EndUse(Anna, first);
+	claims.EndUse(Anna, claim);
 	Deliver();
 	CHECK(*second == 0);
 
 	claims.RemoveNode(Anna, NodeA);
 	Deliver();
-	REQUIRE(*second > first);
+	REQUIRE(*second > claim);
 	REQUIRE(*second != Refused);
 	claims.EndUse(Anna, *second);
 	CHECK(IsFree(Anna));
@@ -168,7 +186,7 @@ TEST_CASE_METHOD(HeldFixture, "The next session of the same worker waits for the
 
 TEST_CASE_METHOD(HeldFixture, "Waiting for a character ends", "[character_claims]")
 {
-	const uint64 first = Take(Anna);
+	const uint64 claim = Take(Anna);
 	const auto second = Ask(claims, Anna);
 	Pass(CharacterClaims::WaitLimit - 1);
 	CHECK(*second == 0);
@@ -176,6 +194,82 @@ TEST_CASE_METHOD(HeldFixture, "Waiting for a character ends", "[character_claims
 	CHECK(*second == Refused);
 
 	// It does not get the character after all.
-	claims.EndUse(Anna, first);
+	claims.EndUse(Anna, claim);
 	CHECK(IsFree(Anna));
+}
+
+TEST_CASE_METHOD(HeldFixture, "A character is given back when its data is written", "[character_claims]")
+{
+	const uint64 claim = Take(Anna);
+	writes.isHeld = true;
+
+	SECTION("Neither another worker nor this one gets it before")
+	{
+		const auto elsewhere = Ask(otherClaims, Anna);
+		const auto here = Ask(claims, Anna);
+		claims.EndUse(Anna, claim);
+		Deliver();
+		CHECK(*elsewhere == 0);
+		CHECK(*here == 0);
+		CHECK(writes.GetKeys() == std::vector<uint64>{ Anna });
+
+		writes.Write();
+		Deliver();
+		REQUIRE(*elsewhere != 0);
+		REQUIRE(*elsewhere != Refused);
+		CHECK(*here == 0);
+		otherClaims.EndUse(Anna, *elsewhere);
+		Deliver();
+		CHECK(*here != 0);
+		CHECK(*here != Refused);
+	}
+
+	SECTION("Once, even if the node is lost together with the session")
+	{
+		claims.SetNode(Anna, NodeA);
+		claims.RemoveNode(NodeA);
+		claims.EndUse(Anna, claim);
+		claims.EndUse(Anna, claim);
+		claims.RemoveNode(NodeA);
+		CHECK(writes.GetKeys() == std::vector<uint64>{ Anna });
+	}
+
+	SECTION("A refused request has written nothing")
+	{
+		const auto refused = Ask(claims, Anna);
+		Pass(CharacterClaims::WaitLimit);
+		REQUIRE(*refused == Refused);
+		CHECK(writes.GetKeys().empty());
+
+		// It is out of the way of the next one.
+		const auto next = Ask(otherClaims, Anna);
+		claims.EndUse(Anna, claim);
+		writes.Write();
+		Deliver();
+		CHECK(*next != 0);
+		CHECK(*next != Refused);
+	}
+}
+
+TEST_CASE("The next session of an account opens when the data of the last one is written", "[character_claims]")
+{
+	constexpr uint64 Account = 7;
+	MessageBusFixture messages;
+	PendingWrites writes;
+	const RealmState realmState{ []() { return 0; }, []() { return 0; } };
+	PlayerManager playerManager{ 10, realmState, messages.bus, writes.GetAfterWrites() };
+	std::vector<uint64> closed;
+	messages.bus.Handle<CloseSession>(Endpoint::Service(ServiceId::Directory), [&closed](Endpoint, const CloseSession& message)
+	{
+		CHECK(message.account == Account);
+		closed.push_back(message.connection);
+	});
+
+	playerManager.CloseSession(Account, 3);
+	messages.Deliver();
+	CHECK(closed.empty());
+	CHECK(writes.GetKeys() == std::vector<uint64>{ Account });
+	writes.Write();
+	messages.Deliver();
+	CHECK(closed == std::vector<uint64>{ 3 });
 }

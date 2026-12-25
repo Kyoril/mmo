@@ -114,6 +114,15 @@ namespace mmo
 		return it != m_groupOf.end() ? &m_rosters.at(it->second) : nullptr;
 	}
 
+	bool GroupSessions::IsOnline(const uint64 viewer, const uint64 member, const WorkerId worker) const
+	{
+		const GroupRoster* const roster = GetRoster(viewer);
+		return roster && std::ranges::any_of(roster->members, [member, worker](const GroupMember& entry)
+		{
+			return entry.character == member && entry.isOnline && entry.worker == worker;
+		});
+	}
+
 	std::map<WorkerId, std::vector<uint64>> GroupSessions::GetOnline(const uint64 character, const std::vector<uint64>& except) const
 	{
 		std::map<WorkerId, std::vector<uint64>> online;
