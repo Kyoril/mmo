@@ -393,3 +393,66 @@ TEST_CASE_METHOD(HoldFixture, "A game master gets a place in the shard it names"
 	CHECK(Held(1).is_nil());
 	CHECK_FALSE(service->HoldIn(1, InstanceId()));
 }
+
+TEST_CASE_METHOD(HoldFixture, "A shard that is still being created is no place a game master can name", "[held_places]")
+{
+	Put({ 11 }, a);
+	Put({ 12 }, b);
+	Start(1);
+	service->OnShardClosed(a);
+	link.requested.clear();
+	Hold(To(1, Alestia));
+	REQUIRE(link.requested.size() == 1);
+	const InstanceId created = link.requested[0].id;
+	CHECK_FALSE(service->HoldIn(1, created));
+
+	// The place it names replaces the one that is waited for.
+	REQUIRE(service->HoldIn(1, b));
+	service->OnShardOpened(created);
+	CHECK_FALSE(held.contains(1));
+	CHECK(Held(1) == b);
+}
+
+TEST_CASE_METHOD(HoldFixture, "Asking again for the same map holds the place for longer", "[held_places]")
+{
+	Start(1);
+	Hold(To(1, Alestia));
+	Wait(ShardService::HeldPlaceTime - Second);
+	Hold(To(1, Alestia));
+	CHECK(held[1]);
+	Wait(ShardService::HeldPlaceTime - Second);
+	CHECK_FALSE(Held(1).is_nil());
+	Wait(Second);
+	CHECK(Held(1).is_nil());
+}
+
+TEST_CASE("The end of a closing does not take a place on another map away", "[held_places]")
+{
+	HoldFixture f(10);
+	f.Put({ 1 }, f.a);
+	REQUIRE_FALSE(f.service->CloseShard(f.a, Minute * 5));
+	REQUIRE(f.Held(1) == f.b);
+	f.Hold(HoldFixture::To(1, Crypt));
+	f.service->OnShardOpened(f.link.requested.back().id);
+	REQUIRE(f.held[1]);
+	const InstanceId target = f.Held(1);
+	REQUIRE(target != f.b);
+
+	// Its node gives up the shard before the character has left.
+	f.service->OnShardClosed(f.a);
+	CHECK(f.Held(1) == target);
+}
+
+TEST_CASE_METHOD(HoldFixture, "Whose held place is gone follows the group again", "[held_places]")
+{
+	const InstanceId first = Start(1);
+	Start(2);
+	Hold(To(2, Alestia));
+	service->OnShardClosed(Held(2));
+	REQUIRE(Held(2).is_nil());
+
+	service->ReconcileGroup(5, 1, { 1, 2 });
+	REQUIRE(link.moves.size() == 1);
+	CHECK(link.moves[0].guid == 2);
+	CHECK(link.moves[0].target == first);
+}

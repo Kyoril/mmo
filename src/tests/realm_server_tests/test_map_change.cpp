@@ -131,6 +131,13 @@ TEST_CASE_METHOD(ChangeFixture, "Without a place the character hears why it stay
 		CHECK(told == Told{ { 1, Notice::NoPlace } });
 		CHECK(dropped.empty());
 	}
+	SECTION("there is no place, and the services are away when the answer is there")
+	{
+		Ask(To(1, Crypt));
+		firstToHub.isConnected = false;
+		Answer(0, false);
+		CHECK(told == Told{ { 1, Notice::NoPlace } });
+	}
 	SECTION("the answer does not come in time")
 	{
 		Ask(To(1, Crypt));
