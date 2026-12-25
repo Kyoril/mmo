@@ -373,6 +373,7 @@ namespace mmo
 					ImGui::SameLine();
 					ImGui::Checkbox("collides", &rule.collides);
 				}
+				DrawTexts(rule, pcg::RiverScatterTexts());
 				DrawNumbers(rule, pcg::RiverScatterNumbers());
 				DrawRanges(rule, pcg::RiverScatterRanges());
 				ImGui::TreePop();

@@ -44,7 +44,8 @@ There is no control for a junction. It comes from where a line ends:
   channel to be sure.
 - The end is led to the middle of the other river in a curve that follows the current, and the water arrives at the same
   level. Where two rivers meet end to end, the wider one goes on and the narrower one joins it.
-- A river that ends in a lake or in the sea takes over that water's level and leaves its water alone.
+- A river that ends in a lake or in the sea takes over that water's level and leaves its water alone. With the
+  template's `mouthFlare` it widens like a funnel there, see [Ground and water materials](#ground-and-water-materials).
 - Rivers only see each other within one graph instance.
 - A line that crosses another one without ending there is not a junction. Split it into two.
 
@@ -65,7 +66,8 @@ along the whole river (reeds, shore stones, bank plants) and **modules**. A modu
 | Where | `places`, `weight`, `length` | `straight`, `bend`, `source`, `mouth`, `junction`; none = anywhere |
 | Channel | `width`, `depth`, `shape`, `shift` | Factors on the river's own values. `shape` 1 is a wedge, 2 a bowl, 6 a flat floor |
 | Relief | `roughness`, `dunes`, `bar`, `mounds`, `moundRadius`, `moundHeight` | Nothing of it comes closer to the surface than the template's `cover` |
-| Ground | `silt`, `bedTexture` | Silt is painted over the bed texture in patches |
+| Water | `current` | 0 still, 1 fast. The current is weaker near the banks and on the inside of a bend |
+| Ground | `silt`, `bedTexture` | Silt settles where the current is weaker than this value, so it follows the bends |
 | Things | `scatter`, `section` | Meshes by rule; a `.hsec` section for hand-built pieces |
 
 A **scatter rule** places meshes by water depth (`depth`) and distance from the waterline (`shore`, negative = on the
@@ -78,9 +80,34 @@ bank). The ones that need explaining:
 - `height` of a mesh: its height above the pivot at scale 1. `cover` and `fitDepth` depend on it.
 - `align` 1 turns +Z of the mesh downstream, so grass lies in the current.
 - `clump` leaves that share of the area empty and lets the rest grow in patches. A bed looks grown with 0.4 to 0.7.
+  `clumpSize` is the size of a patch, `stretch` draws it out along the current, `taper` makes the plants smaller
+  towards its rim.
+- `current` and `bend` keep a rule where it belongs: `current` is a range (0 to 1), `bend` runs from -1 (outside of a
+  bend) to 1 (inside).
+- `around` names an earlier rule of the same list. The rule then sets companions around each thing that rule placed:
+  `count` of them, `gap` metres from its edge, `lee` 1 downstream of it, -1 upstream. `density` and the patches do not
+  apply. This is how a rock gets smaller stones in its lee and a tree its shrubs.
+- `turn` swings a mesh from downstream towards the middle of the river (a stranded log), `lean` tips it that way (a
+  tree over the water).
 - Rules run in order and keep `spacing` from what is there already: large things first.
 - `foliage` on: drawn in batches, no collision. Off: map entities, which can collide. Use entities for boulders and
   logs only.
+
+## Composing a stretch
+
+The first templates scattered eight kinds of plants and stones evenly. Every spot was full and every spot looked alike.
+What works better:
+
+- **One subject per module.** A module is a weed bed, or a drowned tree, or a boulder with its train of stones. Two
+  kinds of plants at most.
+- **Leave most of it empty.** Bare gravel and sand between the subjects is what makes them visible.
+- **Place groups, not things.** One anchor rule with a low `density`, everything else `around` it.
+- **Let the water explain it.** Crowfoot stands in the current, tape grass where it is slower, lilies and reeds in still
+  water, logs strand on the outside of a bend, gravel lies on the inside (`pointBar`).
+- **Groves instead of rows** on the bank: few trees with a large `clumpSize`, shrubs around them, open meadow between.
+- **Bed stones into the ground** with `sink`. A pebble that lies on top of the bed shows its black underside.
+
+Look at the result from the bank, from above and from the middle of the river before changing the next number.
 
 ## Ground and water materials
 
@@ -89,10 +116,15 @@ A terrain tile (33.3 m) has one material with four paint layers. Tiles the river
 Greenvale ground with the river bed in place of the layer the ground does not use there. **For another landscape make
 an instance of its own ground material** and set it in a copy of the template, or the tiles along the river stand out.
 
-A tile also has one water type. Where a river meets the sea, the tiles that hold sea water keep it.
+A tile also has one water type. Where a river meets the sea, the tiles that hold sea water keep it. If the shore lies
+well inside such a tile, a stretch of the river between two banks is sea water and ends in a straight line. `mouthFlare`
+widens the river from that line to the shore, so the change of water lies at the narrowest point of an open mouth. The
+line itself stays visible from close by.
 
 `Water_River_Clear.hmi` is the river water with a longer view into the depth. The bed is only worth its work in clear
-water.
+water. Its parent is `Models/Haven/Fountain_Water.hmat`, which reads the scene colour linear. `Water_River.hmat` adds the
+tone curve twice (see [atmosphere](rendering-atmosphere.md)): shallow water over gravel turns chalky white there, however
+dark the ground is.
 
 ## After building
 

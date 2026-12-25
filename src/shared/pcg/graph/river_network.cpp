@@ -46,6 +46,12 @@ namespace mmo::pcg::graph
 		/// The widest bare shore, as a multiple of the template's shore width.
 		constexpr float kWidestShore = 2.6f;
 
+		/// A bend with a radius of 2.5 * this many half widths already counts as a full one for banks, current and scatter.
+		constexpr float kBendGain = 1.8f;
+
+		/// The bare shore on the inside of a sharp bend, as a multiple of the one along a straight stretch.
+		constexpr float kInnerShore = 1.7f;
+
 		/// Edge length of the cells mounds are looked up in.
 		constexpr float kMoundCell = 8.0f;
 
@@ -59,6 +65,8 @@ namespace mmo::pcg::graph
 		constexpr uint64 kModuleSalt = 0x1f83d9abfb41bd6bull;
 		constexpr uint64 kMoundSalt = 0x5be0cd19137e2179ull;
 		constexpr uint64 kScatterSalt = 0x428a2f98d728ae22ull;
+		constexpr uint64 kBankSalt = 0x3956c25bf348b538ull;
+		constexpr uint64 kCurrentSalt = 0x59f111f1b605d019ull;
 		constexpr uint64 kSectionSalt = 0x7137449123ef65cdull;
 
 		float Saturate(const float v)
@@ -93,6 +101,25 @@ namespace mmo::pcg::graph
 		float EvenNoise(const uint64 seed, const float x, const float z, const float size)
 		{
 			return Smooth01(0.5f + 0.85f * FractalNoise(seed, x, z, 1.0f / std::max(0.1f, size), 2, 0.45f));
+		}
+
+		/// EvenNoise with patches that are `stretch` times as long along (dirX, dirZ) as across it: the mean of the noise
+		/// along that direction, spread evenly over 0..1 again.
+		float PatchNoise(const uint64 seed, const float x, const float z, const float dirX, const float dirZ, const float size, const float stretch)
+		{
+			if (!(stretch > 1.05f))
+			{
+				return EvenNoise(seed, x, z, size);
+			}
+			constexpr int taps = 7;
+			float sum = 0.0f;
+			for (int i = 0; i < taps; ++i)
+			{
+				const float offset = (static_cast<float>(i) / static_cast<float>(taps - 1) - 0.5f) * size * stretch;
+				sum += FractalNoise(seed, x + dirX * offset, z + dirZ * offset, 1.0f / std::max(0.1f, size), 2, 0.45f);
+			}
+			// Means vary less the longer they are.
+			return Smooth01(0.5f + 0.85f * std::sqrt(0.55f + 0.75f * stretch) * sum / static_cast<float>(taps));
 		}
 
 		/// FNV-1a over a text, so keys depend on names and not on list positions.
@@ -131,6 +158,7 @@ namespace mmo::pcg::graph
 			float duneLength = 14.0f;
 			float bar = 0.0f;
 			float silt = 0.0f;
+			float current = 0.6f;
 			float bank = 1.0f;
 			/// Signed bend, -1..1: positive turns left.
 			float curve = 0.0f;
@@ -138,9 +166,9 @@ namespace mmo::pcg::graph
 			float lake = 0.0f;
 		};
 
-		constexpr std::array<float Section::*, 14> kSectionFields{ &Section::surface, &Section::width, &Section::depth, &Section::shape,
+		constexpr std::array<float Section::*, 15> kSectionFields{ &Section::surface, &Section::width, &Section::depth, &Section::shape,
 			&Section::shift, &Section::roughness, &Section::roughnessSize, &Section::dunes, &Section::duneLength, &Section::bar,
-			&Section::silt, &Section::bank, &Section::curve, &Section::lake };
+			&Section::silt, &Section::current, &Section::bank, &Section::curve, &Section::lake };
 
 		/// Averages a list over +-radius entries, twice; beyond the ends it goes on with the end values.
 		void Blur(std::vector<float>& values, const int radius)
@@ -813,6 +841,7 @@ namespace mmo::pcg::graph
 					section.duneLength = module.duneLength;
 					section.bar = module.bar;
 					section.silt = module.silt;
+					section.current = module.current;
 					section.bank = module.bank;
 				}
 				const float spacing = length / static_cast<float>(samples - 1);
@@ -971,6 +1000,24 @@ namespace mmo::pcg::graph
 				{
 					course.sections[k].surface = surface[k];
 				}
+
+				// The mouth opens like a funnel from there to the shore. This moves the shore back to where the type of
+				// the water changes, instead of leaving a stretch of sea between two river banks.
+				if (backedUp && look.mouthFlare > 0.0f)
+				{
+					size_t shore = samples;
+					while (shore > 0 && wet[shore - 1])
+					{
+						--shore;
+					}
+					const float shoreAt = shore < samples ? line[shore].distance : length;
+					for (size_t k = 0; k < samples; ++k)
+					{
+						Section& section = course.sections[k];
+						section.width *= 1.0f + look.mouthFlare * Smooth01((line[k].distance - levelFrom) / std::max(1.0f, shoreAt - levelFrom));
+						course.maxWidth = std::max(course.maxWidth, section.width);
+					}
+				}
 			}
 			if (course.end.target < 0 && !course.endWet)
 			{
@@ -1066,9 +1113,23 @@ namespace mmo::pcg::graph
 		out.section = course.SectionAt(hit.a, hit.b, hit.t);
 
 		// The shoreline wanders. The noise is the same for all rivers, so it does not tear at junctions.
-		const float wander = std::min(course.look->wander, 0.2f * out.section.width) * (1.0f - out.section.lake);
-		out.inside = out.section.width - hit.distance + wander * ValueNoise(kWanderSalt, x, z, 1.0f / 15.0f);
+		const float wander = std::min(course.look->wander, 0.28f * out.section.width) * (1.0f - out.section.lake);
+		out.inside = out.section.width - hit.distance
+			+ wander * (0.55f * ValueNoise(kWanderSalt, x, z, 1.0f / 13.0f) + 0.45f * ValueNoise(kWanderSalt + 1, x, z, 1.0f / 37.0f));
 		return true;
+	}
+
+	float RiverNetwork::BendSide(const Location& at)
+	{
+		const float curve = std::max(-1.0f, std::min(1.0f, kBendGain * at.section.curve));
+		return Saturate(at.distance / std::max(0.5f, 0.35f * at.section.width)) * (at.across < 0.0f ? -curve : curve);
+	}
+
+	float RiverNetwork::CurrentAt(const Location& at, const float x, const float z)
+	{
+		const float off = Smooth01(at.inside / std::min(6.0f, std::max(1.0f, 0.65f * at.section.width)));
+		const float bend = 1.0f - 0.6f * BendSide(at);
+		return Saturate(at.section.current * (0.3f + 0.7f * off) * bend + 0.13f * ValueNoise(kCurrentSalt, x, z, 1.0f / 9.0f));
 	}
 
 	float RiverNetwork::CourseHeight(const Course& course, const Location& at, const float x, const float z, const float ground) const
@@ -1080,8 +1141,8 @@ namespace mmo::pcg::graph
 		{
 			// Bank: leaves the water at its steepest and flattens towards the ground. The outer side of a bend is steeper.
 			const float out = -at.inside;
-			const float side = at.across / std::max(0.01f, at.distance) * section.curve;
-			const float slope = std::max(0.05f, look.bankSlope * section.bank * (1.0f - 0.5f * side));
+			const float varied = 1.0f + look.bankVariation * 0.75f * ValueNoise(kBankSalt, x, z, 1.0f / 13.0f);
+			const float slope = std::max(0.05f, look.bankSlope * section.bank * (1.0f - 0.6f * BendSide(at)) * varied);
 			const float rise = ground - section.surface;
 			if (rise > 0.0f)
 			{
@@ -1283,9 +1344,12 @@ namespace mmo::pcg::graph
 
 		const RiverTemplate& look = *owner->look;
 		const float dry = 1.0f - at.section.lake;
-		// The bare shore comes and goes: wide in places, elsewhere the grass reaches the water.
-		const float edge = look.shoreWidth * kWidestShore * std::pow(EvenNoise(kEdgeSalt, x, z, 11.0f), 1.6f)
-			* (0.6f + 0.4f * EvenNoise(kEdgeSalt + 1, x, z, 3.0f));
+		// The bare shore comes and goes: wide in places, elsewhere the grass reaches the water. Inside a bend the river
+		// lays its gravel down, outside it undercuts the meadow.
+		const float side = BendSide(at);
+		const float bar = look.pointBar * std::max(0.0f, side) * (0.55f + 0.45f * ValueNoise(kEdgeSalt + 2, x, z, 1.0f / 7.0f));
+		const float edge = bar + look.shoreWidth * kWidestShore * Lerp(1.0f, side > 0.0f ? kInnerShore : 0.35f, std::abs(side))
+			* std::pow(EvenNoise(kEdgeSalt, x, z, 11.0f), 1.6f) * (0.6f + 0.4f * EvenNoise(kEdgeSalt + 1, x, z, 3.0f));
 		const float shore = Smooth01((at.inside + edge) / std::max(0.4f, 0.6f * edge)) * dry;
 		if (!(shore > 0.0f))
 		{
@@ -1305,14 +1369,14 @@ namespace mmo::pcg::graph
 		add(look.shoreTexture, shore);
 
 		const float ragged = ValueNoise(kEdgeSalt, x, z, 1.0f / 3.5f);
-		const float bed = Smooth01((at.inside + 0.2f + 0.9f * ragged) / 1.3f) * dry;
+		const float bed = Smooth01((at.inside + bar + 0.2f + 0.9f * ragged) / 1.3f) * dry;
 		const Course::Stretch& stretch = owner->StretchAt(at.along + 5.0f * ValueNoise(kSiltSalt, x, z, 1.0f / 6.0f));
 		const String& own = look.modules[stretch.module].bedTexture;
 		add(own.empty() ? look.bedTexture : own, bed);
 
-		const float silt = EvenNoise(kSiltSalt, x, z, 8.0f);
-		add(look.siltTexture, Smooth01((silt - (1.0f - at.section.silt)) / 0.22f + 0.5f) * Smooth01((at.inside - 0.8f) / 1.6f) * dry
-			* (at.section.silt > 0.0f ? 1.0f : 0.0f));
+		// Silt settles where the water is slow: along the banks, inside the bends, in the pools.
+		add(look.siltTexture, Smooth01((at.section.silt - CurrentAt(at, x, z)) / 0.2f + 0.5f) * Smooth01((at.inside - 0.8f) / 1.6f) * dry
+			* Smooth01(at.section.silt / 0.05f));
 		return count;
 	}
 
@@ -1328,7 +1392,7 @@ namespace mmo::pcg::graph
 				continue;
 			}
 			// Everything EvaluatePaint may paint: the shore at its widest, plus half a sample step.
-			const float extra = look.wander + kWidestShore * look.shoreWidth + 0.75f;
+			const float extra = look.wander + kWidestShore * kInnerShore * look.shoreWidth + look.pointBar + 0.75f;
 			for (size_t i = 0; i < course->line.size(); ++i)
 			{
 				if (course->sections[i].lake >= 0.999f)
@@ -1359,6 +1423,9 @@ namespace mmo::pcg::graph
 			int32 module = -1;
 			const RiverScatter* scatter = nullptr;
 			uint64 seed = 0;
+			/// Whether other rules gather around this one, and the rule this one gathers around.
+			bool isAnchor = false;
+			const Rule* anchor = nullptr;
 		};
 		std::vector<Rule> rules;
 		{
@@ -1374,7 +1441,7 @@ namespace mmo::pcg::graph
 					}
 					for (const RiverScatter& s : scatter)
 					{
-						if (s.density > 0.0f && !s.meshes.empty())
+						if ((s.density > 0.0f || !s.around.empty()) && !s.meshes.empty())
 						{
 							rules.push_back(Rule{ &look, module, &s, Hash(HashText(look.name + "/" + name + "/" + s.name), m_settings.order, 0, kScatterSalt) });
 						}
@@ -1389,6 +1456,33 @@ namespace mmo::pcg::graph
 			}
 			// Large things first; what comes later keeps out of their way.
 			std::stable_sort(rules.begin(), rules.end(), [](const Rule& a, const Rule& b) { return a.scatter->spacing > b.scatter->spacing; });
+
+			// Companions come right after the rule they gather around, so nothing takes the room of a group.
+			std::vector<Rule> ordered;
+			ordered.reserve(rules.size());
+			const std::function<void(const Rule&)> append = [&](const Rule& rule)
+			{
+				ordered.push_back(rule);
+				const Rule* const self = &ordered.back();
+				for (const Rule& other : rules)
+				{
+					if (other.look == rule.look && other.module == rule.module && other.scatter->around == rule.scatter->name)
+					{
+						ordered[static_cast<size_t>(self - ordered.data())].isAnchor = true;
+						Rule companion = other;
+						companion.anchor = self;
+						append(companion);
+					}
+				}
+			};
+			for (const Rule& rule : rules)
+			{
+				if (rule.scatter->around.empty())
+				{
+					append(rule);
+				}
+			}
+			rules = std::move(ordered);
 		}
 		if (rules.empty())
 		{
@@ -1422,7 +1516,7 @@ namespace mmo::pcg::graph
 		constexpr float roomCell = 6.0f;
 		std::unordered_map<uint64, std::vector<std::array<float, 3>>> rooms;
 		float largest = 0.0f;
-		const auto isFree = [&rooms, &largest](const float x, const float z, const float radius)
+		const auto isFree = [&rooms, &largest](const float x, const float z, const float radius, const Vector3* const ignored)
 		{
 			const float reach = radius + largest;
 			for (int32 cz = CellOf(z - reach, roomCell); cz <= CellOf(z + reach, roomCell); ++cz)
@@ -1436,6 +1530,10 @@ namespace mmo::pcg::graph
 					}
 					for (const std::array<float, 3>& other : room->second)
 					{
+						if (ignored != nullptr && other[0] == ignored->x && other[1] == ignored->z)
+						{
+							continue;
+						}
 						const float distance = radius + other[2];
 						const float dx = x - other[0];
 						const float dz = z - other[1];
@@ -1449,16 +1547,194 @@ namespace mmo::pcg::graph
 			return true;
 		};
 
+		// What a rule placed, for the rules that gather around it.
+		struct Anchor
+		{
+			uint64 key = 0;
+			float x = 0.0f;
+			float z = 0.0f;
+			float radius = 0.0f;
+			float flow = 0.0f;
+		};
+		std::map<const Rule*, std::vector<Anchor>> anchors;
+
+		// Places one mesh of a rule at a position if every condition is met there. `seed` makes its random numbers; a
+		// candidate of a group comes with the position of its anchor and the share of its size (1 beside the anchor),
+		// others grow in patches.
+		const auto place = [&](const Rule& rule, const float x, const float z, const uint64 seed, const Vector3* const center, float size)
+		{
+			const bool grouped = center != nullptr;
+			const RiverScatter& scatter = *rule.scatter;
+			const auto roll = [seed](const int64 what)
+			{
+				return HashToUnit(Hash(seed, what));
+			};
+
+			const Course* owner = nullptr;
+			Location at;
+			for (const auto& course : m_courses)
+			{
+				Location candidate;
+				if (Locate(*course, x, z, candidate) && (owner == nullptr || candidate.inside > at.inside))
+				{
+					owner = course.get();
+					at = candidate;
+				}
+			}
+			if (owner == nullptr || owner->look.get() != rule.look || at.section.lake > 0.3f
+				|| at.inside < scatter.shore.min || at.inside > scatter.shore.max)
+			{
+				return;
+			}
+			// Modules do not end on a line across the river. A group stays whole.
+			if (!grouped && rule.module >= 0 && owner->StretchAt(at.along + 5.0f * (roll(3) - 0.5f)).module != static_cast<size_t>(rule.module))
+			{
+				return;
+			}
+			const float side = BendSide(at);
+			if (side < scatter.bend.min || side > scatter.bend.max)
+			{
+				return;
+			}
+			const float current = CurrentAt(at, x, z);
+			if (current < scatter.current.min || current > scatter.current.max)
+			{
+				return;
+			}
+			if (!grouped && scatter.clump > 0.0f)
+			{
+				const float patch = PatchNoise(rule.seed, x, z, at.dirX, at.dirZ, scatter.clumpSize, scatter.stretch);
+				if (roll(4) >= Smooth01((patch - scatter.clump) / 0.18f + 0.5f))
+				{
+					return;
+				}
+				// Full size from a third of the way into the patch.
+				size = Smooth01(0.15f + 2.6f * (patch - scatter.clump) / std::max(0.05f, 1.0f - scatter.clump));
+			}
+
+			const float base = ground(x, z);
+			const float depth = at.section.surface - base;
+			if (depth < scatter.depth.min || depth > scatter.depth.max)
+			{
+				return;
+			}
+
+			float weights = 0.0f;
+			for (const RiverMesh& mesh : scatter.meshes)
+			{
+				weights += mesh.weight;
+			}
+			const RiverMesh* mesh = &scatter.meshes.back();
+			float pick = roll(5) * weights;
+			for (const RiverMesh& candidate : scatter.meshes)
+			{
+				if (pick < candidate.weight)
+				{
+					mesh = &candidate;
+					break;
+				}
+				pick -= candidate.weight;
+			}
+
+			float scale = Lerp(scatter.scale.min, scatter.scale.max, roll(6));
+			if (scatter.fitDepth.max > 0.0f && depth > 0.0f)
+			{
+				const float share = Lerp(scatter.fitDepth.min, scatter.fitDepth.max, roll(6));
+				scale = std::max(scatter.scale.min, std::min(scatter.scale.max, share * depth / mesh->height));
+			}
+			scale *= 1.0f - scatter.taper * (1.0f - size);
+			const float smallest = scatter.scale.min * (1.0f - scatter.taper);
+			const float standing = mesh->height * (1.0f - scatter.sink);
+			if (depth > 0.0f && standing * scale > depth - scatter.cover)
+			{
+				scale = standing > 0.0f ? (depth - scatter.cover) / standing : scale;
+				if (scale < smallest)
+				{
+					return;
+				}
+			}
+
+			const float radius = scatter.spacing * scale;
+			if (!isFree(x, z, radius, center))
+			{
+				return;
+			}
+			if (radius > 0.0f)
+			{
+				rooms[CellKey(CellOf(x, roomCell), CellOf(z, roomCell))].push_back({ x, z, radius });
+				largest = std::max(largest, radius);
+			}
+
+			const float flow = std::atan2(at.dirX, at.dirZ);
+			// The direction to the middle of the river: right of the current on its left side.
+			const float toMiddle = at.across > 0.0f ? -1.0f : 1.0f;
+			const float middleX = -toMiddle * at.dirZ;
+			const float middleZ = toMiddle * at.dirX;
+			float heading = flow;
+			if (scatter.turn != 0.0f)
+			{
+				const float angle = scatter.turn * 0.01745329f;
+				heading = std::atan2(at.dirX * std::cos(angle) + middleX * std::sin(angle), at.dirZ * std::cos(angle) + middleZ * std::sin(angle));
+			}
+			const float yaw = heading + (1.0f - scatter.align) * 3.14159265f * (2.0f * roll(7) - 1.0f);
+			Placement placement;
+			placement.key = Hash(seed, 8);
+			placement.kind = scatter.foliage ? PlacementKind::Foliage : PlacementKind::Entity;
+			placement.asset = mesh->asset;
+			placement.position = Vector3(x, base - scatter.sink * mesh->height * scale, z);
+			placement.rotation = Quaternion(Radian(yaw), Vector3::UnitY);
+			if (scatter.tilt > 0.0f)
+			{
+				const float direction = 6.2831853f * roll(9);
+				const float angle = scatter.tilt * 0.01745329f * roll(10);
+				placement.rotation = Quaternion(Radian(angle), Vector3(std::cos(direction), 0.0f, std::sin(direction))) * placement.rotation;
+			}
+			if (scatter.lean != 0.0f)
+			{
+				const float angle = scatter.lean * 0.01745329f * (0.5f + 0.5f * roll(11));
+				placement.rotation = Quaternion(Radian(angle), Vector3(middleZ, 0.0f, -middleX)) * placement.rotation;
+			}
+			placement.scale = Vector3(scale, scale, scale);
+			placement.collides = scatter.collides;
+			if (rule.isAnchor)
+			{
+				anchors[&rule].push_back(Anchor{ placement.key, x, z, radius, flow });
+			}
+			out.push_back(std::move(placement));
+		};
+
 		for (const Rule& rule : rules)
 		{
 			const RiverScatter& scatter = *rule.scatter;
+			if (!scatter.around.empty())
+			{
+				const Rule* const anchor = rule.anchor;
+				const auto placed = anchors.find(anchor);
+				if (placed == anchors.end())
+				{
+					continue;
+				}
+				for (const Anchor& center : placed->second)
+				{
+					const Vector3 position(center.x, 0.0f, center.z);
+					const uint64 group = Hash(rule.seed, static_cast<int64>(center.key), 0, 12);
+					const uint32 count = static_cast<uint32>(Lerp(scatter.count.min, scatter.count.max, HashToUnit(group)) + 0.5f);
+					for (uint32 n = 0; n < count; ++n)
+					{
+						const uint64 seed = Hash(group, n + 1, 0, 13);
+						// Closer ones are more frequent and larger.
+						const float share = HashToUnit(Hash(seed, 1));
+						const float distance = center.radius + Lerp(scatter.gap.min, scatter.gap.max, share * std::sqrt(share));
+						const float spread = 3.14159265f * (1.0f - 0.8f * std::abs(scatter.lee)) * (2.0f * HashToUnit(Hash(seed, 2)) - 1.0f);
+						const float direction = center.flow + (scatter.lee < 0.0f ? 3.14159265f : 0.0f) + spread;
+						place(rule, center.x + distance * std::sin(direction), center.z + distance * std::cos(direction), seed, &position, 1.0f - share);
+					}
+				}
+				continue;
+			}
+
 			// One candidate per grid cell. The grid is fixed to the world, so changing one end of a river leaves the other.
 			const float cell = std::sqrt(100.0f / scatter.density);
-			float meshWeights = 0.0f;
-			for (const RiverMesh& mesh : scatter.meshes)
-			{
-				meshWeights += mesh.weight;
-			}
 			const auto firstIndex = [cell](const int32 coarse)
 			{
 				return static_cast<int64>(std::ceil(static_cast<double>(coarse) * kScatterCell / cell));
@@ -1469,106 +1745,10 @@ namespace mmo::pcg::graph
 				{
 					for (int64 ix = firstIndex(cx); ix < firstIndex(cx + 1); ++ix)
 					{
-						const auto roll = [&rule, ix, iz](const uint64 what)
-						{
-							return HashToUnit(Hash(rule.seed, ix, iz, what));
-						};
-						const float x = (static_cast<float>(ix) + roll(1)) * cell;
-						const float z = (static_cast<float>(iz) + roll(2)) * cell;
-
-						const Course* owner = nullptr;
-						Location at;
-						for (const auto& course : m_courses)
-						{
-							Location candidate;
-							if (Locate(*course, x, z, candidate) && (owner == nullptr || candidate.inside > at.inside))
-							{
-								owner = course.get();
-								at = candidate;
-							}
-						}
-						if (owner == nullptr || owner->look.get() != rule.look || at.section.lake > 0.3f
-							|| at.inside < scatter.shore.min || at.inside > scatter.shore.max)
-						{
-							continue;
-						}
-						// Modules do not end on a line across the river.
-						if (rule.module >= 0 && owner->StretchAt(at.along + 5.0f * (roll(3) - 0.5f)).module != static_cast<size_t>(rule.module))
-						{
-							continue;
-						}
-						if (scatter.clump > 0.0f)
-						{
-							const float patch = EvenNoise(rule.seed, x, z, scatter.clumpSize);
-							if (roll(4) >= Smooth01((patch - scatter.clump) / 0.18f + 0.5f))
-							{
-								continue;
-							}
-						}
-
-						const float base = ground(x, z);
-						const float depth = at.section.surface - base;
-						if (depth < scatter.depth.min || depth > scatter.depth.max)
-						{
-							continue;
-						}
-
-						const RiverMesh* mesh = &scatter.meshes.back();
-						float pick = roll(5) * meshWeights;
-						for (const RiverMesh& candidate : scatter.meshes)
-						{
-							if (pick < candidate.weight)
-							{
-								mesh = &candidate;
-								break;
-							}
-							pick -= candidate.weight;
-						}
-
-						float scale = Lerp(scatter.scale.min, scatter.scale.max, roll(6));
-						if (scatter.fitDepth.max > 0.0f && depth > 0.0f)
-						{
-							const float share = Lerp(scatter.fitDepth.min, scatter.fitDepth.max, roll(6));
-							scale = std::max(scatter.scale.min, std::min(scatter.scale.max, share * depth / mesh->height));
-						}
-						const float standing = mesh->height * (1.0f - scatter.sink);
-						if (depth > 0.0f && standing * scale > depth - scatter.cover)
-						{
-							scale = standing > 0.0f ? (depth - scatter.cover) / standing : scale;
-							if (scale < scatter.scale.min)
-							{
-								continue;
-							}
-						}
-
-						const float radius = scatter.spacing * scale;
-						if (!isFree(x, z, radius))
-						{
-							continue;
-						}
-						if (radius > 0.0f)
-						{
-							rooms[CellKey(CellOf(x, roomCell), CellOf(z, roomCell))].push_back({ x, z, radius });
-							largest = std::max(largest, radius);
-						}
-
-						const float flow = std::atan2(at.dirX, at.dirZ);
-						const float yaw = flow + (1.0f - scatter.align) * 3.14159265f * (2.0f * roll(7) - 1.0f);
-						Placement placement;
-						placement.key = Hash(rule.seed, ix, iz, 8);
-						placement.kind = scatter.foliage ? PlacementKind::Foliage : PlacementKind::Entity;
-						placement.asset = mesh->asset;
-						placement.position = Vector3(x, base - scatter.sink * mesh->height * scale, z);
-						placement.rotation = Quaternion(Radian(yaw), Vector3::UnitY);
-						if (scatter.tilt > 0.0f)
-						{
-							const float heading = 6.2831853f * roll(9);
-							const float angle = scatter.tilt * 0.01745329f * roll(10);
-							placement.rotation = Quaternion(Radian(angle), Vector3(std::cos(heading), 0.0f, std::sin(heading))) * placement.rotation;
-						}
-						placement.scale = Vector3(scale, scale, scale);
-						placement.collides = !scatter.foliage && scatter.collides;
-						out.push_back(std::move(placement));
+						const uint64 seed = Hash(rule.seed, ix, iz);
+						const float x = (static_cast<float>(ix) + HashToUnit(Hash(seed, 1))) * cell;
+						const float z = (static_cast<float>(iz) + HashToUnit(Hash(seed, 2))) * cell;
+						place(rule, x, z, seed, nullptr, 1.0f);
 					}
 				}
 			}

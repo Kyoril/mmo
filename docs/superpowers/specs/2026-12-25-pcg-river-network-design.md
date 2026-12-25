@@ -71,6 +71,17 @@ stones keep a cover. Candidates sit on a world grid, so editing one end of a riv
 A clear water instance is needed: `Water_River.hmat` is opaque from about 1.5 m on. Flow coordinates run on across
 junctions (`ComputePageFlow` lines up a path that ends or starts on another one).
 
+### Second round: composition
+
+The user's verdict on the first sample was "overloaded and random". The cause was in the rules: each one scattered on its
+own, so nothing had to do with its neighbour or with the water. Changes:
+
+- Scatter rules can stand `around` an earlier one and form groups. Patches have a direction and a rim.
+- Every point has a current (module value, weaker at the banks and inside bends). Silt, plants and logs follow it.
+- Gravel reaches onto the inside of bends, banks change their steepness, a mouth opens like a funnel.
+- The templates have one subject per module and bare ground between them. The sample has 40 % fewer placements.
+- The water reads the scene colour linear. Before, the bed was brightened by a second tone curve.
+
 ## Tests
 
 `pcg_tests`: template read/write and errors; fork, confluence, island arm, circle; levels (never climbing, equal at the

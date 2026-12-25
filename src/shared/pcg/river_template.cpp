@@ -99,6 +99,7 @@ namespace mmo::pcg
 			{
 				j["collides"] = true;
 			}
+			WriteTexts(j, rule, RiverScatterTexts());
 			WriteNumbers(j, rule, RiverScatterNumbers());
 			WriteRanges(j, rule, RiverScatterRanges());
 			return j;
@@ -222,6 +223,7 @@ namespace mmo::pcg
 			}
 			return ReadBool(j, "foliage", out.foliage, known, where, error)
 				&& ReadBool(j, "collides", out.collides, known, where, error)
+				&& ReadTexts(j, out, RiverScatterTexts(), known, where, error)
 				&& ReadNumbers(j, out, RiverScatterNumbers(), known, where, error)
 				&& ReadRanges(j, out, RiverScatterRanges(), known, where, error)
 				&& CheckKeys(j, known, where, error);
@@ -331,6 +333,11 @@ namespace mmo::pcg
 					error = label + ": the name must be set and unique";
 					return false;
 				}
+				if (!rule.around.empty() && (rule.around == rule.name || names.count(rule.around) == 0))
+				{
+					error = label + ": 'around' must name a rule that stands before it in the same list, not '" + rule.around + "'";
+					return false;
+				}
 				if (rule.meshes.empty())
 				{
 					error = label + ": it needs a mesh";
@@ -366,19 +373,35 @@ namespace mmo::pcg
 			{ "density", &RiverScatter::density, 0.0f, 400.0f, "Placements per 100 square metres" },
 			{ "clump", &RiverScatter::clump, 0.0f, 0.95f, "Share of the area left empty; the rest grows in patches" },
 			{ "clumpSize", &RiverScatter::clumpSize, 1.0f, 200.0f, "Size of the patches (m)" },
+			{ "stretch", &RiverScatter::stretch, 1.0f, 10.0f, "How much longer the patches are along the current" },
+			{ "taper", &RiverScatter::taper, 0.0f, 0.95f, "How much smaller the meshes get towards the rim of a patch or group" },
+			{ "lee", &RiverScatter::lee, -1.0f, 1.0f, "Side of the other mesh: 1 = downstream, -1 = upstream, 0 = all around" },
 			{ "cover", &RiverScatter::cover, -20.0f, 20.0f, "Water above the top (m); negative = may rise out of the water" },
 			{ "sink", &RiverScatter::sink, 0.0f, 1.0f, "Share of the height that is buried" },
 			{ "tilt", &RiverScatter::tilt, 0.0f, 90.0f, "Largest random tilt (degrees)" },
 			{ "align", &RiverScatter::align, 0.0f, 1.0f, "0 = any direction, 1 = along the current" },
+			{ "turn", &RiverScatter::turn, -180.0f, 180.0f, "Turns that direction towards the middle of the river (degrees)" },
+			{ "lean", &RiverScatter::lean, -60.0f, 60.0f, "Leans towards the middle of the river (degrees)" },
 			{ "spacing", &RiverScatter::spacing, 0.0f, 50.0f, "Radius (m) kept free of other meshes" } };
+		return fields;
+	}
+
+	const std::vector<RiverTextField<RiverScatter>>& RiverScatterTexts()
+	{
+		static const std::vector<RiverTextField<RiverScatter>> fields{
+			{ "around", &RiverScatter::around, "", "Name of an earlier rule: meshes are set around each of its placements" } };
 		return fields;
 	}
 
 	const std::vector<RiverRangeField<RiverScatter>>& RiverScatterRanges()
 	{
 		static const std::vector<RiverRangeField<RiverScatter>> fields{
+			{ "count", &RiverScatter::count, 0.0f, 200.0f, "Meshes around each placement of the other rule" },
+			{ "gap", &RiverScatter::gap, -20.0f, 60.0f, "Distance (m) from the radius the other rule keeps free" },
 			{ "depth", &RiverScatter::depth, -100.0f, 100.0f, "Water depth at the position (m); negative = above the water" },
 			{ "shore", &RiverScatter::shore, -100.0f, 1000.0f, "Distance from the waterline (m); negative = on the bank" },
+			{ "bend", &RiverScatter::bend, -1.0f, 1.0f, "Side of the bend: -1 = outside, 0 = straight stretch, 1 = inside" },
+			{ "current", &RiverScatter::current, 0.0f, 1.0f, "Strength of the current: 0 = still, 1 = fastest" },
 			{ "scale", &RiverScatter::scale, 0.01f, 50.0f, "Random scale" },
 			{ "fitDepth", &RiverScatter::fitDepth, 0.0f, 2.0f, "Share of the water depth the mesh is scaled to; 0..0 = off" } };
 		return fields;
@@ -398,7 +421,8 @@ namespace mmo::pcg
 			{ "duneLength", &RiverModule::duneLength, 4.0f, 200.0f, "Distance (m) between ridges" },
 			{ "bar", &RiverModule::bar, 0.0f, 0.95f, "Ridge along the middle, share of the depth" },
 			{ "mounds", &RiverModule::mounds, 0.0f, 100.0f, "Single mounds per 100 m" },
-			{ "silt", &RiverModule::silt, 0.0f, 1.0f, "Share of the bed covered with silt" },
+			{ "current", &RiverModule::current, 0.0f, 1.0f, "Speed of the water in the middle: 0 = still, 1 = riffle" },
+			{ "silt", &RiverModule::silt, 0.0f, 1.0f, "Silt settles where the current is weaker than this" },
 			{ "bank", &RiverModule::bank, 0.1f, 10.0f, "Factor on the bank slope" } };
 		return fields;
 	}
@@ -431,6 +455,9 @@ namespace mmo::pcg
 			{ "wander", &RiverTemplate::wander, 0.0f, 10.0f, "How far the shoreline wanders (m)" },
 			{ "source", &RiverTemplate::source, 0.05f, 1.0f, "Share of the width a spring starts with" },
 			{ "shoreWidth", &RiverTemplate::shoreWidth, 0.0f, 30.0f, "Width of the painted shore (m)" },
+			{ "pointBar", &RiverTemplate::pointBar, 0.0f, 20.0f, "How far gravel reaches onto the bank inside a bend (m)" },
+			{ "bankVariation", &RiverTemplate::bankVariation, 0.0f, 1.0f, "How much the steepness of the banks changes" },
+			{ "mouthFlare", &RiverTemplate::mouthFlare, 0.0f, 6.0f, "How much the river widens where it meets a lake or the sea" },
 			{ "blend", &RiverTemplate::blend, 0.0f, 100.0f, "Length over which modules blend (m)" } };
 		return fields;
 	}

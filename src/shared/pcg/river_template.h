@@ -51,15 +51,25 @@ namespace mmo::pcg
 		float height = 1.0f;
 	};
 
-	/// Scatters meshes on the bed or the bank, by water depth and distance from the shore.
+	/// Scatters meshes on the bed or the bank, by water depth, distance from the shore, bend and current. A rule either
+	/// covers the area by itself or, with `around`, sets companions around every placement of another rule.
 	struct RiverScatter
 	{
 		/// Name, unique within its module or template. Placement keys depend on it.
 		String name;
 		std::vector<RiverMesh> meshes;
-		/// True: foliage instances (drawn in batches, no collision). False: map entities.
+		/// Name of an earlier rule of the same list: this one then places `count` meshes around each of its placements
+		/// (stones and plants beside a boulder, shrubs under a tree) and ignores `density` and the patches. Empty = none.
+		String around;
+		/// Companions per placement of the rule named in `around`.
+		RiverRange count{ 2.0f, 4.0f };
+		/// Gap (m) between the radius the other rule keeps free and the companion.
+		RiverRange gap{ 0.0f, 1.0f };
+		/// Side the companions gather on: 1 = downstream of it, in its lee, -1 = upstream of it, 0 = all around.
+		float lee = 0.0f;
+		/// True: foliage instances (drawn in batches). False: map entities.
 		bool foliage = true;
-		/// Whether entities collide.
+		/// Whether the meshes collide (trees and rocks do, plants do not).
 		bool collides = false;
 		/// Placements per 100 square metres where every condition is met.
 		float density = 2.0f;
@@ -67,6 +77,10 @@ namespace mmo::pcg
 		float clump = 0.0f;
 		/// Size of the patches (m).
 		float clumpSize = 12.0f;
+		/// How much longer the patches are along the current than across it.
+		float stretch = 1.0f;
+		/// How much smaller the meshes get towards the rim of a patch, or away from the mesh they accompany (0..1).
+		float taper = 0.0f;
 		/// Water that stays above the top of the mesh (m). Negative: the top may rise that far out of the water.
 		float cover = 0.3f;
 		/// Share of the mesh height that is buried.
@@ -75,12 +89,20 @@ namespace mmo::pcg
 		float tilt = 0.0f;
 		/// 0: any yaw. 1: +Z of the mesh points downstream.
 		float align = 0.0f;
+		/// Turns the direction of `align` from downstream towards the middle of the river (degrees).
+		float turn = 0.0f;
+		/// Leans the mesh towards the middle of the river (degrees).
+		float lean = 0.0f;
 		/// Radius (m, at scale 1) no other mesh of this river may be placed in. Rules are run in order, so large ones first.
 		float spacing = 0.0f;
 		/// Water depth at the position (m); negative = above the water.
 		RiverRange depth{ 0.4f, 100.0f };
 		/// Distance from the waterline (m): positive into the water, negative onto the bank.
 		RiverRange shore{ 0.0f, 1000.0f };
+		/// Side of the bend: -1 = the outside of a sharp bend, 0 = a straight stretch, 1 = the inside.
+		RiverRange bend{ -1.0f, 1.0f };
+		/// Strength of the current: 0 = still water, 1 = the fastest.
+		RiverRange current{ 0.0f, 1.0f };
 		/// Random scale.
 		RiverRange scale{ 0.8f, 1.2f };
 		/// Share of the local water depth the mesh is scaled to (then held within `scale`). 0..0 = not fitted.
@@ -114,7 +136,10 @@ namespace mmo::pcg
 		float bar = 0.0f;
 		/// Single mounds per 100 m of river.
 		float mounds = 0.0f;
-		/// Share of the bed covered with silt (0..1).
+		/// How fast the water runs in the middle (0 = still, 1 = a riffle). It is slower along the banks and on the inside
+		/// of bends and faster on the outside.
+		float current = 0.6f;
+		/// Silt settles where the current is weaker than this (0 = nowhere, 1 = everywhere).
 		float silt = 0.3f;
 		/// Factor on the steepness of the banks.
 		float bank = 1.0f;
@@ -154,6 +179,13 @@ namespace mmo::pcg
 		float source = 0.35f;
 		/// Width (m) of the painted shore beside the water.
 		float shoreWidth = 2.2f;
+		/// How far (m) the gravel of the bed reaches out of the water on the inside of a sharp bend.
+		float pointBar = 0.0f;
+		/// How much the steepness of the banks changes along the river (0..1), so coves and steep edges alternate.
+		float bankVariation = 0.0f;
+		/// How much a river widens on its last stretch before a lake or the sea, in shares of its half width: the funnel
+		/// begins where that water backs the river up and is widest at the shore.
+		float mouthFlare = 0.0f;
 		/// Length (m) over which two neighbouring modules blend.
 		float blend = 9.0f;
 		/// Ground textures (.htex). Empty ones are not painted.
@@ -203,6 +235,8 @@ namespace mmo::pcg
 
 	/// The numbers of a scatter rule.
 	const std::vector<RiverNumberField<RiverScatter>>& RiverScatterNumbers();
+	/// The texts of a scatter rule (without its name).
+	const std::vector<RiverTextField<RiverScatter>>& RiverScatterTexts();
 	/// The ranges of a scatter rule.
 	const std::vector<RiverRangeField<RiverScatter>>& RiverScatterRanges();
 	/// The numbers of a module.

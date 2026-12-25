@@ -201,6 +201,12 @@ namespace mmo::pcg::graph
 		/// @brief Position of a point relative to a course. False if it is out of the course's reach.
 		bool Locate(const Course& course, float x, float z, Location& out) const;
 
+		/// @brief Which side of a bend a point is on: -1 = the outside of a sharp bend, 0 = straight stretch or middle, 1 = the inside.
+		static float BendSide(const Location& at);
+
+		/// @brief Strength of the current at a point (0 = still, 1 = fastest): slower along the banks and inside bends.
+		static float CurrentAt(const Location& at, float x, float z);
+
 		/// @brief The height one course gives the ground: bed inside the waterline, bank outside.
 		float CourseHeight(const Course& course, const Location& at, float x, float z, float ground) const;
 

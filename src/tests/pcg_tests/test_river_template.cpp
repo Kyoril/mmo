@@ -74,4 +74,5 @@ TEST_CASE("A river template with a mistake is refused with its place", "[river_t
 	refused(R"({"version": 1, "name": "x", "modules": [{"name": "run", "places": ["bridge"]}]})", "bridge");
 	refused(R"({"version": 1, "name": "x", "modules": [{"name": "run"}, {"name": "run"}]})", "unique");
 	refused(R"({"version": 1, "name": "x", "modules": [{"name": "run", "scatter": [{"name": "a", "meshes": []}]}]})", "scatter 'a'");
+	refused(R"({"version": 1, "name": "x", "modules": [{"name": "run", "scatter": [{"name": "a", "around": "b", "meshes": [{"asset": "m", "height": 1}]}]}]})", "'around'");
 }

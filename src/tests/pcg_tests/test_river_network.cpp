@@ -236,8 +236,9 @@ TEST_CASE("A river that meets a lake takes its level and leaves its water alone"
 		w.tileType = x > 280.0f ? 2 : 0;
 		return w;
 	};
-	const RiverTemplate look = PlainTemplate();
-	const Solved solved({ MakeCourse(look, { { 0.0f, 0.0f }, { 290.0f, 0.0f }, { 360.0f, 0.0f } }, 1, 8.0f, ground) }, ground, water);
+	RiverTemplate look = PlainTemplate();
+	const std::vector<std::pair<float, float>> points{ { 0.0f, 0.0f }, { 290.0f, 0.0f }, { 360.0f, 0.0f } };
+	const Solved solved({ MakeCourse(look, points, 1, 8.0f, ground) }, ground, water);
 	CHECK_FALSE(solved.HasWarning("dry ground"));
 	const RiverCourseOutline course = solved.network.GetOutlines()[0];
 	CHECK(course.surface.back().y == Approx(13.5f).margin(1e-3f));
@@ -270,6 +271,17 @@ TEST_CASE("A river that meets a lake takes its level and leaves its water alone"
 	for (float x = 310.0f; x < 380.0f; x += 3.0f)
 	{
 		CHECK(solved.Height(x, 12.0f, ground) <= ground(x, 12.0f));
+	}
+
+	// A flared mouth opens like a funnel on that stretch, and nowhere else.
+	look.mouthFlare = 2.0f;
+	const Solved flared({ MakeCourse(look, points, 1, 8.0f, ground) }, ground, water);
+	CHECK(solved.Height(303.0f, 18.0f, ground) > 13.5f);
+	CHECK(flared.Height(303.0f, 18.0f, ground) < 13.0f);
+	CHECK(flared.Height(303.0f, -18.0f, ground) < 13.0f);
+	for (float x = 40.0f; x < 270.0f; x += 9.0f)
+	{
+		CHECK(flared.Height(x, 9.0f, ground) == solved.Height(x, 9.0f, ground));
 	}
 }
 
@@ -459,4 +471,192 @@ TEST_CASE("Every river of a network has a flow path that ends on the river it jo
 	paths.clear();
 	solved.network.GetFlowPaths([](const float x, float) { return x < 100.0f || x > 300.0f; }, paths);
 	CHECK(paths.size() == 3);
+}
+
+TEST_CASE("Companions gather around their anchor, on the side they are told to", "[river_network]")
+{
+	RiverTemplate look = PlainTemplate();
+	RiverScatter stone;
+	stone.name = "stone";
+	stone.meshes.push_back(RiverMesh{ "Stone.hmsh", 1.0f, 0.5f });
+	stone.density = 0.6f;
+	stone.spacing = 1.0f;
+	stone.scale = RiverRange{ 1.0f, 1.0f };
+	stone.depth = RiverRange{ 1.0f, 5.0f };
+	RiverScatter weed;
+	weed.name = "weed";
+	weed.meshes.push_back(RiverMesh{ "Weed.hmsh", 1.0f, 0.3f });
+	weed.around = "stone";
+	weed.count = RiverRange{ 6.0f, 6.0f };
+	weed.gap = RiverRange{ 0.2f, 2.0f };
+	weed.lee = 1.0f;
+	weed.taper = 0.6f;
+	weed.scale = RiverRange{ 1.0f, 1.0f };
+	look.scatter = { stone, weed };
+
+	const Solved solved({ MakeCourse(look, { { 0.0f, 0.0f }, { 400.0f, 0.0f } }, 1) });
+	std::vector<Placement> placements;
+	solved.network.BuildPlacements([&solved](const float x, const float z) { return solved.Height(x, z); }, placements);
+
+	std::vector<const Placement*> stones;
+	for (const Placement& p : placements)
+	{
+		if (p.asset == "Stone.hmsh")
+		{
+			stones.push_back(&p);
+		}
+	}
+	REQUIRE(stones.size() > 10);
+	size_t weeds = 0;
+	size_t downstream = 0;
+	double closeSize = 0.0;
+	double farSize = 0.0;
+	size_t closeCount = 0;
+	size_t farCount = 0;
+	for (const Placement& p : placements)
+	{
+		if (p.asset != "Weed.hmsh")
+		{
+			continue;
+		}
+		++weeds;
+		const Placement* nearest = stones.front();
+		float best = 1e9f;
+		for (const Placement* s : stones)
+		{
+			const float distance = std::hypot(s->position.x - p.position.x, s->position.z - p.position.z);
+			nearest = distance < best ? s : nearest;
+			best = std::min(best, distance);
+		}
+		CHECK(best > 1.0f);
+		CHECK(best < 3.1f);
+		// The river runs towards +x.
+		downstream += p.position.x > nearest->position.x ? 1 : 0;
+		(best < 1.6f ? closeSize : farSize) += p.scale.x;
+		++(best < 1.6f ? closeCount : farCount);
+	}
+	CHECK(weeds > 4 * stones.size());
+	CHECK(downstream > weeds * 9 / 10);
+	REQUIRE(closeCount > 0);
+	REQUIRE(farCount > 0);
+	CHECK(closeSize / static_cast<double>(closeCount) > farSize / static_cast<double>(farCount) + 0.1);
+}
+
+TEST_CASE("Patches cover the share they are given and lie along the current", "[river_network]")
+{
+	RiverTemplate look = PlainTemplate();
+	RiverScatter weed;
+	weed.name = "weed";
+	weed.meshes.push_back(RiverMesh{ "Weed.hmsh", 1.0f, 0.3f });
+	weed.density = 100.0f;
+	weed.depth = RiverRange{ 0.0f, 9.0f };
+	weed.shore = RiverRange{ 2.0f, 100.0f };
+	weed.clumpSize = 6.0f;
+	const std::vector<std::pair<float, float>> line{ { 0.0f, 0.0f }, { 900.0f, 0.0f } };
+
+	const auto grow = [&](const float clump, const float stretch)
+	{
+		weed.clump = clump;
+		weed.stretch = stretch;
+		look.scatter = { weed };
+		const Solved solved({ MakeCourse(look, line, 1, 20.0f) });
+		std::vector<Placement> placements;
+		solved.network.BuildPlacements([&solved](const float x, const float z) { return solved.Height(x, z); }, placements);
+		return placements;
+	};
+	// The share of 1 m cells next to a plant that hold one too, along and across the river.
+	const auto neighbours = [](const std::vector<Placement>& placements, const int dx, const int dz)
+	{
+		std::set<std::pair<int, int>> cells;
+		for (const Placement& p : placements)
+		{
+			cells.insert({ static_cast<int>(std::floor(p.position.x)), static_cast<int>(std::floor(p.position.z)) });
+		}
+		size_t both = 0;
+		for (const auto& [x, z] : cells)
+		{
+			both += cells.count({ x + dx, z + dz });
+		}
+		return static_cast<float>(both) / static_cast<float>(cells.size());
+	};
+
+	const float full = static_cast<float>(grow(0.0f, 1.0f).size());
+	for (const float stretch : { 1.0f, 2.0f, 4.0f, 8.0f })
+	{
+		for (const float clump : { 0.3f, 0.5f, 0.7f })
+		{
+			CAPTURE(stretch, clump);
+			CHECK(std::abs(static_cast<float>(grow(clump, stretch).size()) / full - (1.0f - clump)) < 0.12f);
+		}
+	}
+	const std::vector<Placement> streaks = grow(0.6f, 5.0f);
+	CHECK(neighbours(streaks, 5, 0) > neighbours(streaks, 0, 5) + 0.12f);
+}
+
+TEST_CASE("Banks, plants and silt tell the inside of a bend from the outside", "[river_network]")
+{
+	RiverTemplate look = PlainTemplate();
+	look.siltTexture = "Silt";
+	look.modules[0].silt = 0.5f;
+	look.modules[0].current = 0.7f;
+	look.pointBar = 3.0f;
+	const auto bush = [](const String& name, const float lo, const float hi)
+	{
+		RiverScatter rule;
+		rule.name = name;
+		rule.meshes.push_back(RiverMesh{ name + ".hmsh", 1.0f, 1.0f });
+		rule.density = 30.0f;
+		rule.depth = RiverRange{ -20.0f, 0.0f };
+		rule.shore = RiverRange{ -6.0f, -1.0f };
+		rule.cover = -20.0f;
+		rule.bend = RiverRange{ lo, hi };
+		rule.lean = 20.0f;
+		return rule;
+	};
+	look.scatter = { bush("Outer", -1.0f, -0.3f), bush("Inner", 0.3f, 1.0f) };
+
+	// A half circle around (150, 0) that is open towards -z.
+	std::vector<std::pair<float, float>> arc;
+	for (int i = 0; i <= 12; ++i)
+	{
+		const float w = 3.14159265f * static_cast<float>(i) / 12.0f;
+		arc.push_back({ 150.0f - 45.0f * std::cos(w), 45.0f * std::sin(w) });
+	}
+	const Solved solved({ MakeCourse(look, arc, 1) });
+	std::vector<Placement> placements;
+	solved.network.BuildPlacements([&solved](const float x, const float z) { return solved.Height(x, z); }, placements);
+
+	std::map<String, size_t> counts;
+	for (const Placement& p : placements)
+	{
+		++counts[p.asset];
+		const float radius = std::hypot(p.position.x - 150.0f, p.position.z);
+		CHECK((p.asset == "Outer.hmsh") == (radius > 45.0f));
+		// They lean over the water.
+		const Vector3 up = p.rotation * Vector3::UnitY;
+		const float outwards = (up.x * (p.position.x - 150.0f) + up.z * p.position.z) / radius;
+		CHECK((radius > 45.0f ? -outwards : outwards) > 0.1f);
+	}
+	CHECK(counts["Outer.hmsh"] > 30);
+	CHECK(counts["Inner.hmsh"] > 30);
+
+	// Silt lies inside, gravel reaches out of the water there and only there.
+	const auto weightOf = [&solved](const String& texture, const float radius)
+	{
+		float sum = 0.0f;
+		for (int i = 3; i <= 9; ++i)
+		{
+			const float w = 3.14159265f * static_cast<float>(i) / 12.0f;
+			std::array<RiverPaint, 3> paint;
+			const size_t count = solved.network.EvaluatePaint(150.0f - radius * std::cos(w), radius * std::sin(w), paint);
+			for (size_t n = 0; n < count; ++n)
+			{
+				sum += *paint[n].texture == texture ? paint[n].weight / 7.0f : 0.0f;
+			}
+		}
+		return sum;
+	};
+	CHECK(weightOf("Silt", 41.0f) > weightOf("Silt", 49.0f) + 0.3f);
+	CHECK(weightOf("Bed", 45.0f - 9.0f) > 0.3f);
+	CHECK(weightOf("Bed", 45.0f + 9.0f) < 0.1f);
 }
