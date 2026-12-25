@@ -9,6 +9,9 @@
 #include "binary_io/memory_source.h"
 #include "binary_io/vector_sink.h"
 #include "mock_database.h"
+#include "base/big_number.h"
+#include "base/constants.h"
+#include "base/sha1.h"
 
 #include <functional>
 #include <string>
@@ -568,6 +571,113 @@ TEST_CASE("HandleSetRealmCapacity", "[http_handlers]")
         }
         CHECK_FALSE(db.lastRealmCapacity.has_value());
     }
+}
+
+// ---------------------------------------------------------------------------
+// Deleting accounts and realms, changing realm passwords
+// ---------------------------------------------------------------------------
+
+namespace
+{
+    struct HandlerFixture
+    {
+        using Handler = void (LoginHttpHandlers::*)(const net::http::IncomingRequest&, web::WebResponse&) const;
+
+        MockDatabase db;
+        RealmManager realms{ 0 };
+        PlayerManager players{ 0 };
+        LoginHttpHandlers handlers{ db, realms, players };
+
+        std::string Post(Handler handler, const std::string& body)
+        {
+            net::http::IncomingRequest request;
+            makePost("/", body, request);
+            return Call(handler, request);
+        }
+
+        std::string Get(Handler handler, const std::string& path)
+        {
+            net::http::IncomingRequest request;
+            makeGet(path, request);
+            return Call(handler, request);
+        }
+
+        std::string Call(Handler handler, const net::http::IncomingRequest& request)
+        {
+            return captureResponse([&](const net::http::IncomingRequest& r, web::WebResponse& w) { (handlers.*handler)(r, w); }, request);
+        }
+    };
+
+    bool isAnswer(const std::string& response, const std::string& httpStatus, const std::string& status)
+    {
+        return response.find("HTTP/1.1 " + httpStatus) == 0 && response.find("\"" + status + "\"") != std::string::npos;
+    }
+
+    /// Whether salt and verifier belong to a password hash as it stands in a realm's config.
+    bool matchesPassword(const std::pair<std::string, std::string>& stored, const std::string& nameAndPassword)
+    {
+        BigNumber s;
+        s.setHexStr(stored.first);
+        const SHA1Hash hash = sha1(nameAndPassword.c_str(), nameAndPassword.size());
+        HashGeneratorSha1 generator;
+        generator.update(reinterpret_cast<const char*>(s.asByteArray().data()), s.getNumBytes());
+        generator.update(reinterpret_cast<const char*>(hash.data()), hash.size());
+        const SHA1Hash xHash = generator.finalize();
+        BigNumber x;
+        x.setBinary(xHash.data(), xHash.size());
+        return BigNumber(constants::srp::g).modExp(x, constants::srp::N).asHexStr() == stored.second;
+    }
+}
+
+TEST_CASE_METHOD(HandlerFixture, "Deleting an account", "[http_handlers][admin]")
+{
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleDeleteAccount, ""), "400", "MISSING_PARAMETER"));
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleDeleteAccount, "id="), "400", "MISSING_PARAMETER"));
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleDeleteAccount, "id=nobody"), "404", "ACCOUNT_DOES_NOT_EXIST"));
+
+    db.deletedAccountId = 7;
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleDeleteAccount, "id=somebody"), "200", "SUCCESS"));
+    CHECK(db.lastDeletedAccount == "SOMEBODY");
+}
+
+TEST_CASE_METHOD(HandlerFixture, "Deleting a realm", "[http_handlers][admin]")
+{
+    db.realmNames[3] = "Falwyn";
+
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleDeleteRealm, ""), "400", "MISSING_PARAMETER"));
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleDeleteRealm, "realm=Falwyn"), "400", "INVALID_PARAMETER"));
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleDeleteRealm, "realm=4294967299"), "400", "INVALID_PARAMETER"));
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleDeleteRealm, "realm=4"), "404", "REALM_DOES_NOT_EXIST"));
+    CHECK(db.realmNames.size() == 1);
+
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleDeleteRealm, "realm=3"), "200", "SUCCESS"));
+    CHECK(db.realmNames.empty());
+}
+
+TEST_CASE_METHOD(HandlerFixture, "Changing the password of a realm", "[http_handlers][admin]")
+{
+    db.realmNames[3] = "Falwyn";
+
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleSetRealmPassword, "password=x"), "400", "MISSING_PARAMETER"));
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleSetRealmPassword, "realm=3"), "400", "MISSING_PARAMETER"));
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleSetRealmPassword, "realm=3&password="), "400", "MISSING_PARAMETER"));
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleSetRealmPassword, "realm=x&password=y"), "400", "INVALID_PARAMETER"));
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleSetRealmPassword, "realm=4&password=y"), "404", "REALM_DOES_NOT_EXIST"));
+
+    CHECK(isAnswer(Post(&LoginHttpHandlers::HandleSetRealmPassword, "realm=3&password=Secret1"), "200", "SUCCESS"));
+    CHECK(matchesPassword(db.lastRealmPassword, "FALWYN:SECRET1"));
+    CHECK_FALSE(matchesPassword(db.lastRealmPassword, "FALWYN:OTHER"));
+}
+
+TEST_CASE_METHOD(HandlerFixture, "Listing accounts by id", "[http_handlers][admin]")
+{
+    CHECK(Get(&LoginHttpHandlers::HandleListAccounts, "/accounts?ids=1,22").find("HTTP/1.1 200") == 0);
+    REQUIRE(db.lastAccountListParams);
+    CHECK(db.lastAccountListParams->ids == std::vector<uint64>{ 1, 22 });
+
+    db.lastAccountListParams.reset();
+    CHECK(isAnswer(Get(&LoginHttpHandlers::HandleListAccounts, "/accounts?ids=1,x"), "400", "INVALID_PARAMETER"));
+    CHECK_FALSE(db.lastAccountListParams);
 }
 
 }

@@ -30,6 +30,12 @@ namespace mmo
 		void HandleUnbanAccount(const net::http::IncomingRequest& request, web::WebResponse& response) const;
 		void HandleGetGMLevel(const net::http::IncomingRequest& request, web::WebResponse& response) const;
 		void HandleSetGMLevel(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+		/// Deletes an account for good, kicks its sessions and tells the realms to delete its characters.
+		void HandleDeleteAccount(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+		/// Deletes a realm and closes its connection.
+		void HandleDeleteRealm(const net::http::IncomingRequest& request, web::WebResponse& response) const;
+		/// Changes the password of a realm. A connected realm stays connected.
+		void HandleSetRealmPassword(const net::http::IncomingRequest& request, web::WebResponse& response) const;
 		void HandleListAccounts(const net::http::IncomingRequest& request, web::WebResponse& response) const;
 		void HandleListRealms(const net::http::IncomingRequest& request, web::WebResponse& response) const;
 

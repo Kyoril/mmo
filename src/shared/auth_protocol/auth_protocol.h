@@ -607,6 +607,12 @@ namespace mmo
 				/// The realm is shutting down (scheduled shutdown reached zero).
 				RealmShutdown = 2,
 
+				/// The account was deleted for good.
+				AccountDeleted = 3,
+
+				/// An administrator changed a character of the account. The player can log in again right away.
+				CharacterChanged = 4,
+
 				/// Counter constant. Receivers validate against this rather than against the last
 				/// named reason, so adding one does not mean remembering to widen four bounds
 				/// checks spread across three tiers.
