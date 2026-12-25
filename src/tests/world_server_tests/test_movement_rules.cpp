@@ -41,6 +41,26 @@ TEST_CASE("Numbers that are none do not get into the movement", "[movement_rules
 	CHECK(info.jumpVelocity.y == 0.0f);
 }
 
+TEST_CASE("A teleport takes nobody swimming to the new place", "[movement_rules]")
+{
+	// A swimmer on its way up and forward
+	MovementInfo info;
+	info.movementFlags = movement_flags::Swimming | movement_flags::Ascending | movement_flags::Forward | movement_flags::TurnLeft |
+		movement_flags::WalkMode;
+	info.position = Vector3(95.0f, 4.3f, 474.0f);
+	info.facing = Radian(1.5f);
+	info.pitch = Radian(0.4f);
+
+	const MovementInfo arrival = MakeTeleportArrival(info);
+
+	// Whether there is water is for the client to find out, which then sends MoveStartSwim. What stays is
+	// the falling and the mode of walking.
+	CHECK(arrival.movementFlags == (movement_flags::Falling | movement_flags::WalkMode));
+	CHECK(arrival.pitch.GetValueRadians() == 0.0f);
+	CHECK(arrival.position == info.position);
+	CHECK(arrival.facing.GetValueRadians() == 1.5f);
+}
+
 TEST_CASE("The travel budget never complains about an honest player", "[movement_rules]")
 {
 	constexpr float speed = 7.0f;
