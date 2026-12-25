@@ -4,12 +4,15 @@
 
 #include "base/typedefs.h"
 #include "game/game.h"
+#include "nlohmann/json_fwd.hpp"
 
 #include <map>
 #include <optional>
 
 namespace mmo
 {
+	struct WorkerList;
+
 	/// What a REST request sent as a form.
 	using RestForm = std::map<String, String>;
 
@@ -24,4 +27,7 @@ namespace mmo
 	/// Reads the seconds the players have from 'countdown'.
 	/// @returns ConfiguredCountdown if it is missing, nothing if it is no valid number.
 	[[nodiscard]] std::optional<uint32> ReadCountdown(const RestForm& form);
+
+	/// Makes the answer to GET /workers.
+	[[nodiscard]] nlohmann::json DescribeWorkers(const WorkerList& list);
 }

@@ -232,3 +232,26 @@ TEST_CASE_METHOD(LinkedBusFixture, "A worker is listed once it has told its addr
 	gate.ReportWorkers();
 	CHECK(reports == std::vector<Workers>{ { { "b.example", 8131, 7, 100 } } });
 }
+
+TEST_CASE_METHOD(LinkedBusFixture, "The workers are listed with name, address and players", "[gate]")
+{
+	LoginServer loginServer;
+	GateService gate{ hub.bus, loginServer };
+	gate.AddWorker(Second, "TWO");
+	gate.AddWorker(First, "ONE");
+	second.bus.Send(second.bus.GetWorker(), Gate, WorkerLoad{ 7, 100, "b.example", 8131 });
+	std::optional<WorkerList> list;
+	DeliverAll();
+	hub.bus.Request(Endpoint::Rest(), Gate, ListWorkers{}, [&list](const std::optional<WorkerList>& answer) { list = answer; });
+	DeliverAll();
+	REQUIRE(list);
+	CHECK(list->workers == std::vector<WorkerList::Entry>{ { First, "ONE", {} }, { Second, "TWO", { 7, 100, "b.example", 8131 } } });
+
+	// It survives the way between processes.
+	first.bus.Request(first.bus.GetWorker(), Gate, ListWorkers{}, [&list](const std::optional<WorkerList>& answer) { list = answer; });
+	list.reset();
+	DeliverAll();
+	REQUIRE(list);
+	CHECK(list->workers.size() == 2);
+	CHECK(list->workers[1].load.clientAddress == "b.example");
+}

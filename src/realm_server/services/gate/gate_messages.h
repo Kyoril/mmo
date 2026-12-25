@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "messaging/endpoint.h"
 #include "messaging/message_ids.h"
 #include "messaging/message_lists.h"
 
@@ -109,5 +110,49 @@ namespace mmo
 		{
 			return static_cast<bool>(reader >> io::read<uint32>(players) >> io::read<uint32>(maxPlayers) >> io::read_container<uint8>(clientAddress) >> io::read<uint16>(clientPort));
 		}
+	};
+
+	/// Answer to ListWorkers.
+	struct WorkerList
+	{
+		static constexpr MessageId Id = MessageId::WorkerList;
+
+		struct Entry
+		{
+			WorkerId worker = 0;
+
+			/// The name it logged in with, empty for the only process of a realm.
+			String name;
+			WorkerLoad load;
+
+			bool operator==(const Entry& other) const = default;
+
+			void Write(io::Writer& writer) const
+			{
+				writer << io::write<uint16>(worker) << io::write_dynamic_range<uint8>(name);
+				load.Write(writer);
+			}
+
+			[[nodiscard]] bool Read(io::Reader& reader)
+			{
+				return reader >> io::read<uint16>(worker) >> io::read_container<uint8>(name) && load.Read(reader);
+			}
+		};
+
+		/// By number.
+		std::vector<Entry> workers;
+
+		void Write(io::Writer& writer) const { WriteList(writer, workers); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return ReadList(reader, workers); }
+	};
+
+	/// Request to the gate: which workers are there?
+	struct ListWorkers
+	{
+		static constexpr MessageId Id = MessageId::ListWorkers;
+		using Answer = WorkerList;
+
+		void Write(io::Writer&) const {}
+		[[nodiscard]] bool Read(io::Reader&) { return true; }
 	};
 }

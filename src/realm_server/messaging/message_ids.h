@@ -172,6 +172,8 @@ namespace mmo
 
 		VerifySession = 1000,
 		SessionVerified,
-		WorkerLoad
+		WorkerLoad,
+		ListWorkers,
+		WorkerList
 	};
 }

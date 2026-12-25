@@ -39,6 +39,15 @@ namespace mmo
 				worker->second.load = load;
 			}
 		});
+		bus.Answer<ListWorkers>(Self, [this](Endpoint, const ListWorkers&, const std::function<void(WorkerList)>& answer)
+		{
+			WorkerList list;
+			for (const auto& [id, worker] : m_workers)
+			{
+				list.workers.push_back({ id, worker.name, worker.load });
+			}
+			answer(std::move(list));
+		});
 	}
 
 	void GateService::AddWorker(const WorkerId worker, String name)
