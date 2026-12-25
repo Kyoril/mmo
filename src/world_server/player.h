@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "map_departure.h"
 #include "realm_connector.h"
 
 #include <optional>
@@ -1225,12 +1226,21 @@ namespace mmo
 
 		void OnTeleport(uint32 mapId, const Vector3& position, const Radian& facing) override;
 
-		/// Leaves the current world instance and asks the realm to transfer the character to mapId —
-		/// also used for a same-map move into another instance.
+		/// Brings the dead character back to life at a place. On another map it stays dead until it leaves.
+		/// @param setHealth Gives it the health it wakes up with.
+		void ReviveAt(uint32 mapId, const Vector3& position, const Radian& facing, std::function<void()> setHealth);
+
+		/// Asks the realm for a place on mapId. The character goes on playing until OnMapTransferAnswered —
+		/// also used for a same-map move into another instance. Nothing happens if it is asked for this map already.
 		/// @param mapId The map to transfer to.
 		/// @param position The target position on that map.
 		/// @param facing The target facing.
-		void BeginMapTransfer(uint32 mapId, const Vector3& position, const Radian& facing, bool landsSafely = false);
+		/// @param landsSafely Whether the first landing costs no health.
+		/// @param onDeparture What happens to the character right before it goes. May be empty.
+		void BeginMapTransfer(uint32 mapId, const Vector3& position, const Radian& facing, bool landsSafely = false, std::function<void()> onDeparture = {});
+
+		/// The realm has answered. With a place the character leaves, which destroys this object.
+		void OnMapTransferAnswered(uint32 number, bool isGranted);
 
 		void OnLevelUp(uint32 newLevel, int32 healthDiff, int32 manaDiff, const std::array<int32, MaxAttributes>& attributeDiffs,
 			int32 talentPoints, int32 attributePoints) override;
@@ -1425,6 +1435,9 @@ namespace mmo
 		Countdown m_tradeDistanceCheckTimer;
 
 		/// @brief Pending revive offer state — set when another player casts a revive spell on
+		/// The map the character wants to go to, while the realm looks for a place there.
+		MapDeparture m_departure;
+
 		/// The shard the character is to be sent to, if any.
 		std::optional<InstanceId> m_shardMoveTarget;
 

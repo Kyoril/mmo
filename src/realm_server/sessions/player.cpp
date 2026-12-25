@@ -65,7 +65,7 @@ namespace mmo
 		const GroupSessions &groupSessions,
 		const FollowLinks &followLinks,
 		HubWait &hubWait)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_hubWait(hubWait), m_groupSessions(groupSessions), m_followLinks(followLinks)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_hubWait(hubWait), m_groupSessions(groupSessions), m_followLinks(followLinks), m_mapChange(messageBus)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -1364,17 +1364,50 @@ namespace mmo
 		m_characterData->position = m_transferPosition;
 		m_characterData->facing = m_transferFacing;
 
-		std::optional<InstanceId> overrideInstance = ConsumeInstanceOverride(m_pendingInstanceOverride, m_transferMap);
-		if (const FollowLinks::Followed* const followed = m_followLinks.GetFollowed(m_characterData->characterId); followed && !overrideInstance)
+		std::optional<InstanceId> overrideInstance = m_mapChange.Finish(m_transferMap);
+		if (!overrideInstance)
 		{
-			// A ghosting GM entering the target's map joins the target's instance, whatever way they got there.
-			overrideInstance = GhostInstanceFor(followed->map, followed->instance, m_transferMap);
+			overrideInstance = GetFollowedInstance(m_transferMap);
 		}
 
 		m_wasJoinRefused = false;
 		EnterMap(false, overrideInstance, dungeonEntrance);
 
 		return PacketParseResult::Pass;
+	}
+
+	std::optional<InstanceId> Player::GetFollowedInstance(const MapId map) const
+	{
+		// A ghosting GM entering the target's map joins the target's instance, whatever way they got there.
+		const FollowLinks::Followed* const followed = m_followLinks.GetFollowed(m_characterData->characterId);
+		return followed ? GhostInstanceFor(followed->map, followed->instance, map) : std::nullopt;
+	}
+
+	void Player::ChangeMap(MapChange::Question question)
+	{
+		question.locale = static_cast<uint8>(m_locale);
+		question.isGameMaster = m_gmLevel > 0;
+		question.followed = GetFollowedInstance(question.map).value_or(InstanceId());
+		m_mapChange.Ask(m_placement.character, m_placement.session, question, [this](const MapChange::Question& asked, const std::optional<game::world_notice::Type> refusal)
+		{
+			const std::shared_ptr<World> world = GetOwningWorld();
+			if (!world || !m_characterData)
+			{
+				return;
+			}
+
+			if (refusal)
+			{
+				WLOG("Character " << log_hex_digit(m_characterData->characterId) << " cannot go to map " << asked.map << " now");
+				SendNotice(*refusal);
+			}
+			else
+			{
+				ILOG("Initializing transfer of player " << log_hex_digit(m_characterData->characterId) << " to: " << asked.map << " - " << asked.position);
+				InitializeTransfer(asked.map, asked.position, asked.facing, false, asked.landsSafely);
+			}
+			world->SendTeleportAnswer(m_characterData->characterId, asked.number, !refusal);
+		});
 	}
 
 	void Player::SendInstanceResetResult(const uint8 result, const String& mapName)
@@ -1561,7 +1594,7 @@ namespace mmo
 		// never reaches OnMoveWorldPortAck, so an override set for it would linger and redirect a later transfer.
 		if (!instanceId.is_nil() && instanceId != m_instanceId)
 		{
-			m_pendingInstanceOverride = InstanceOverride{ static_cast<MapId>(mapId), instanceId };
+			m_mapChange.SetOverride({ static_cast<MapId>(mapId), instanceId });
 		}
 
 		DLOG("Teleporting player to map " << mapId << ", instance " << instanceId << ", location " << position << "...");
@@ -2177,7 +2210,7 @@ namespace mmo
 		SetCharacterData(std::nullopt);
 		ReleaseCharacter();
 		// A pending GM instance override belongs to this session only.
-		m_pendingInstanceOverride.reset();
+		m_mapChange.Cancel();
 		m_joinedByInstanceOverride = false;
 		EnableProxyPackets(false);
 		EnableEnterWorldPacket(true);
@@ -2279,7 +2312,7 @@ namespace mmo
 		// TODO: Persist added spells back in database
 
 		// No override from an earlier character may redirect this one.
-		m_pendingInstanceOverride.reset();
+		m_mapChange.Cancel();
 
 		m_wasJoinRefused = false;
 		EnterMap(true, std::nullopt);
@@ -2765,7 +2798,7 @@ namespace mmo
 		WLOG("Character " << log_hex_digit(m_characterData->characterId) << " could not enter shard " << m_shardChange.GetTarget() << " - it enters its map again");
 		if (m_joinedByInstanceOverride)
 		{
-			m_pendingInstanceOverride = InstanceOverride{ static_cast<MapId>(m_characterData->mapId), m_shardChange.GetTarget() };
+			m_mapChange.SetOverride({ static_cast<MapId>(m_characterData->mapId), m_shardChange.GetTarget() });
 		}
 
 		DropShardReservation();
@@ -2941,7 +2974,7 @@ namespace mmo
 		m_entry.Reset();
 		m_heldPackets.clear();
 		m_heldPacketBytes = 0;
-		m_pendingInstanceOverride.reset();
+		m_mapChange.Cancel();
 		m_joinedByInstanceOverride = false;
 
 		// It did not leave on its own, so it need not wait in line to come back.

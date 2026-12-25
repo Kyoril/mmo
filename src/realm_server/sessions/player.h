@@ -28,7 +28,7 @@
 #include <vector>
 #include <set>
 
-#include "instance_override.h"
+#include "map_change.h"
 #include "services/placement/placement_messages.h"
 #include "game/action_button.h"
 #include "game/mail.h"
@@ -177,6 +177,11 @@ namespace mmo
 
 		/// Gets the active character class id.
 		[[nodiscard]] uint32 GetCharacterClass() const { return m_characterData->classId; }
+
+		/// The world node wants to send the character to another map, or to another instance of its own. It is let go as soon as
+		/// placement holds a place, and stays otherwise.
+		/// @param question What the node has said. The rest is filled in.
+		void ChangeMap(MapChange::Question question);
 
 		/// Initializes a character transfer to a new map.
 		bool InitializeTransfer(uint32 map, const Vector3 &location, float o, bool shouldLeaveNode = false, bool landsSafely = false);
@@ -409,6 +414,9 @@ namespace mmo
 
 		/// Shows the loading screen at the client.
 		void SendTransferPending(uint32 mapId);
+
+		/// Gets the instance of the player a game master follows, if it is one of this map.
+		[[nodiscard]] std::optional<InstanceId> GetFollowedInstance(MapId map) const;
 
 		/// The world node did not take the character. Tries another place once, then gives up.
 		void OnJoinRefused(bool login);
@@ -690,8 +698,8 @@ namespace mmo
 		/// Whether the client shows that its shard closes.
 		bool m_isClosingShown = false;
 
-		/// Instance the next transfer must join (GM port to a player), consumed by OnMoveWorldPortAck.
-		std::optional<InstanceOverride> m_pendingInstanceOverride;
+		/// The change of the map the character has asked for, and the instance it must join there (GM port to a player).
+		MapChange m_mapChange;
 
 		/// True while the character is in an instance it joined through an override: no dungeon
 		/// binding is stored for it, so a visiting GM never rebinds their own group or themselves.

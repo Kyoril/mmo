@@ -187,6 +187,7 @@ namespace mmo
 		case auth::realm_world_packet::LocalChatMessage: return OnLocalChatMessage(worker, packet);
 		case auth::realm_world_packet::FetchCharacterLocation: return OnFetchCharacterLocation(worker, packet);
 		case auth::realm_world_packet::TeleportRequest: return OnTeleportRequest(worker, packet);
+		case auth::realm_world_packet::TeleportAnswer: return OnTeleportAnswer(worker, packet);
 		case auth::realm_world_packet::PlayerGroupChanged: return OnPlayerGroupChanged(worker, packet);
 		case auth::realm_world_packet::PlayerGuildChanged: return OnPlayerGuildChanged(worker, packet);
 		case auth::realm_world_packet::PlayerGroupLootMethodChanged: return OnPlayerGroupLootMethodChanged(worker, packet);
@@ -359,13 +360,14 @@ namespace mmo
 			});
 	}
 
-	void RealmConnector::SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing, const bool landsSafely)
+	void RealmConnector::SendTeleportRequest(uint64 characterGuid, const uint32 number, uint32 mapId, const Vector3& position, const Radian& facing, const bool landsSafely)
 	{
-		SendAbout(characterGuid, [characterGuid, mapId, &position, &facing, landsSafely](auth::OutgoingPacket& outPacket)
+		SendAbout(characterGuid, [characterGuid, number, mapId, &position, &facing, landsSafely](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::world_realm_packet::TeleportRequest);
 				outPacket
 					<< io::write<uint64>(characterGuid)
+					<< io::write<uint32>(number)
 					<< io::write<uint32>(mapId)
 					<< io::write<float>(position.x)
 					<< io::write<float>(position.y)
@@ -1239,6 +1241,29 @@ namespace mmo
 		// Teleport the player
 		player->GetGameUnit().Teleport(mapId, position, Radian(facingRadianValue));
 
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult RealmConnector::OnTeleportAnswer(const WorkerId worker, auth::IncomingPacket& packet)
+	{
+		uint64 characterId = 0;
+		uint32 number = 0;
+		uint8 isGranted = 0;
+		if (!(packet >> io::read<uint64>(characterId) >> io::read<uint32>(number) >> io::read<uint8>(isGranted)))
+		{
+			ELOG("Failed to read TeleportAnswer packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		if (IsOfOther(worker, characterId))
+		{
+			return PacketParseResult::Pass;
+		}
+
+		if (const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterId))
+		{
+			player->OnMapTransferAnswered(number, isGranted != 0);
+		}
 		return PacketParseResult::Pass;
 	}
 

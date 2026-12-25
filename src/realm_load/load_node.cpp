@@ -5,6 +5,7 @@
 #include "base/clock.h"
 #include "base/constants.h"
 #include "base/timer_queue.h"
+#include "base/utilities.h"
 #include "binary_io/vector_sink.h"
 #include "game_protocol/game_protocol.h"
 #include "game_server/character_data.h"
@@ -108,6 +109,7 @@ namespace mmo
 		case auth::realm_world_packet::PlayerCharacterLeave: return OnCharacterLeave(packet);
 		case auth::realm_world_packet::PlayerGroupChanged: return OnGroupChanged(packet);
 		case auth::realm_world_packet::SaveDone: return OnSaveDone(packet);
+		case auth::realm_world_packet::TeleportAnswer: return OnTeleportAnswer(packet);
 		case auth::realm_world_packet::KeptSavesDone: return m_saves.OnKeptSavesDone(worker, packet);
 
 		// Expected and without meaning for a node that simulates nothing.
@@ -198,12 +200,51 @@ namespace mmo
 
 		const CharacterData& data = *it->second.data;
 
+		it->second.wantedMap = mapId;
+		const uint32 number = ++it->second.mapQuestion;
+		m_links.SendTo(it->second.worker, [&data, number, mapId](auth::OutgoingPacket& packet)
+			{
+				packet.Start(auth::world_realm_packet::TeleportRequest);
+				packet
+					<< io::write<uint64>(data.characterId)
+					<< io::write<uint32>(number)
+					<< io::write<uint32>(mapId)
+					<< io::write<float>(data.position.x)
+					<< io::write<float>(data.position.y)
+					<< io::write<float>(data.position.z)
+					<< io::write<float>(data.facing.GetValueRadians())
+					<< io::write<uint8>(0);
+				packet.Finish();
+			});
+	}
+
+	PacketParseResult LoadNode::OnTeleportAnswer(auth::IncomingPacket& packet)
+	{
+		uint64 guid = 0;
+		uint32 number = 0;
+		uint8 isGranted = 0;
+		if (!(packet >> io::read<uint64>(guid) >> io::read<uint32>(number) >> io::read<uint8>(isGranted)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		const auto it = m_characters.find(guid);
+		if (it == m_characters.end() || it->second.mapQuestion != number)
+		{
+			return PacketParseResult::Pass;
+		}
+		if (isGranted == 0)
+		{
+			WLOG("There is no place on map " << it->second.wantedMap << " for character " << log_hex_digit(guid));
+			return PacketParseResult::Pass;
+		}
+
 		// What the client sees first of a transfer.
 		std::vector<char> content;
 		io::VectorSink sink(content);
 		game::OutgoingPacket pending(sink);
 		pending.Start(game::realm_client_packet::TransferPending);
-		pending << io::write<uint32>(mapId);
+		pending << io::write<uint32>(it->second.wantedMap);
 		pending.Finish();
 		m_links.SendTo(it->second.worker, [guid, &pending, &content](auth::OutgoingPacket& packet)
 			{
@@ -216,21 +257,8 @@ namespace mmo
 				packet.Finish();
 			});
 
-		m_links.SendTo(it->second.worker, [&data, mapId](auth::OutgoingPacket& packet)
-			{
-				packet.Start(auth::world_realm_packet::TeleportRequest);
-				packet
-					<< io::write<uint64>(data.characterId)
-					<< io::write<uint32>(mapId)
-					<< io::write<float>(data.position.x)
-					<< io::write<float>(data.position.y)
-					<< io::write<float>(data.position.z)
-					<< io::write<float>(data.facing.GetValueRadians())
-					<< io::write<uint8>(0);
-				packet.Finish();
-			});
-
 		RemoveCharacter(guid, auth::world_left_reason::Teleport);
+		return PacketParseResult::Pass;
 	}
 
 	void LoadNode::SendInstancePacket(const uint8 opCode, const InstanceId& instanceId)

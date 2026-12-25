@@ -649,16 +649,15 @@ namespace mmo
 	PacketParseResult World::OnTeleportRequest(auth::IncomingPacket& packet)
 	{
 		uint64 characterGuid = 0;
-		uint32 mapId;
-		Vector3 position;
-		float facingRadianVal;
+		MapChange::Question question;
 		uint8 landsSafely = 0;
 		if (!(packet >> io::read<uint64>(characterGuid)
-			>> io::read<uint32>(mapId)
-			>> io::read<float>(position.x)
-			>> io::read<float>(position.y)
-			>> io::read<float>(position.z)
-			>> io::read<float>(facingRadianVal)
+			>> io::read<uint32>(question.number)
+			>> io::read<uint32>(question.map)
+			>> io::read<float>(question.position.x)
+			>> io::read<float>(question.position.y)
+			>> io::read<float>(question.position.z)
+			>> io::read<float>(question.facing)
 			>> io::read<uint8>(landsSafely)
 			))
 		{
@@ -667,16 +666,26 @@ namespace mmo
 
 		// Find the player using this character
 		auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
-		if (!player)
+		if (!player || player->GetOwningWorld().get() != this)
 		{
 			ELOG("Can't find player by character id - transfer failed");
+			SendTeleportAnswer(characterGuid, question.number, false);
 			return PacketParseResult::Pass;
 		}
 
-		ILOG("Initializing transfer of player " << log_hex_digit(characterGuid) << " to: " << mapId << " - " << position);
-		player->InitializeTransfer(mapId, position, facingRadianVal, false, landsSafely != 0);
-
+		question.landsSafely = landsSafely != 0;
+		player->ChangeMap(question);
 		return PacketParseResult::Pass;
+	}
+
+	void World::SendTeleportAnswer(const uint64 characterId, const uint32 number, const bool isGranted)
+	{
+		SendPacket([characterId, number, isGranted](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::realm_world_packet::TeleportAnswer);
+			packet << io::write<uint64>(characterId) << io::write<uint32>(number) << io::write<uint8>(isGranted);
+			packet.Finish();
+		});
 	}
 
 	PacketParseResult World::OnCharacterLocationResponse(auth::IncomingPacket& packet)
