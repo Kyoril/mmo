@@ -15,8 +15,9 @@ namespace mmo
 {
 	WorldManager::WorldManager(
 	    MessageBus& bus,
+	    AfterWrites afterWrites,
 	    size_t capacity)
-		: m_characterClaims(bus, bus.GetWorker().GetWorker())
+		: m_characterClaims(bus, std::move(afterWrites))
 		, m_capacity(capacity)
 	{
 	}

@@ -256,8 +256,14 @@ namespace mmo
 		MessageBus messageBus{ sync, [&timerQueue]() { return timerQueue.GetNow(); }, false };
 		DirectoryService directoryService{ messageBus };
 
+		// The work of one key runs in order, so an empty request is done when everything before it is.
+		const AfterWrites afterWrites = [&asyncDatabase](const uint64 key, std::function<void()> done)
+		{
+			asyncDatabase.asyncRequestKeyed<void>(key, [](auto&&) {}, [done = std::move(done)](bool) { done(); });
+		};
+
 		RealmState realmState{ []() { return GetSystemTimeOfDay(); }, [&timerQueue]() { return timerQueue.GetNow(); } };
-		PlayerManager playerManager{ config.maxPlayers, realmState, messageBus };
+		PlayerManager playerManager{ config.maxPlayers, realmState, messageBus, afterWrites };
 		playerManager.SetRealmName(config.realmName);
 
 		messageBus.Handle<DeliverWhisper>(messageBus.GetWorker(), [&playerManager](Endpoint, const DeliverWhisper& whisper)
@@ -279,7 +285,7 @@ namespace mmo
 		// Initialize asset registry
 		AssetRegistry::Initialize(config.dataFolder, {});
 
-		WorldManager worldManager{ messageBus, config.maxWorlds };
+		WorldManager worldManager{ messageBus, afterWrites, config.maxWorlds };
 
 		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
 		RealmNodeLink realmNodes{ worldManager };

@@ -39,7 +39,7 @@ namespace
 			[](std::function<void()> action) { action(); } };
 		MessageBusFixture messages;
 		RealmState realmState{ []() { return 0; }, []() { return 0; } };
-		PlayerManager playerManager{ 10, realmState, messages.bus };
+		PlayerManager playerManager{ 10, realmState, messages.bus, [](uint64, const std::function<void()>& done) { done(); } };
 		TutorialModule module{ asyncDatabase, playerManager };
 
 		void RunQueuedWork()

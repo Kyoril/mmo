@@ -17,8 +17,10 @@ namespace mmo
 	PlayerManager::PlayerManager(
 	    size_t playerCapacity,
 		const RealmState& realmState,
-		MessageBus& bus)
+		MessageBus& bus,
+		AfterWrites afterWrites)
 		: m_bus(bus)
+		, m_afterWrites(std::move(afterWrites))
 		, m_presence(bus, bus.GetWorker().GetWorker())
 		, m_playerCapacity(playerCapacity)
 		, m_realmState(realmState)
@@ -44,12 +46,20 @@ namespace mmo
 		m_presence.ClearCharacter(player.GetSessionId());
 		if (player.GetAccountId() != 0)
 		{
-			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), CloseSession{ player.GetAccountId(), player.GetConnectionId() });
+			CloseSession(player.GetAccountId(), player.GetConnectionId());
 		}
 
 		m_byConnectionId.erase(player.GetConnectionId());
 		m_players.erase(position->second);
 		m_positions.erase(position);
+	}
+
+	void PlayerManager::CloseSession(const uint64 account, const uint64 connectionId)
+	{
+		m_afterWrites(account, [this, account, connectionId]()
+		{
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), mmo::CloseSession{ account, connectionId });
+		});
 	}
 
 	void PlayerManager::OpenSession(const Player& player, std::function<void()> opened)
