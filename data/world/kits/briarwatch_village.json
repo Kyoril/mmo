@@ -4,511 +4,11 @@
   "name": "Briarwatch Village",
   "props": [
    {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 001",
-    "position": [
-     12.0,
-     0.8,
-     17.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.5,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 002",
-    "position": [
-     12.0,
-     0.8,
-     25.0
-    ],
-    "rotation": [
-     0.0,
-     0.0,
-     1.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.5,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 003",
-    "position": [
-     12.0,
-     1.3,
-     19.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 004",
-    "position": [
-     12.0,
-     1.3,
-     23.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 005",
+    "mesh": "Models/FalwynPlains/Buildings/Rough/Log_House_Unfinished.hmsh",
+    "name": "Log_House_Unfinished 001",
     "position": [
      16.0,
-     0.8,
-     17.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.5,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 006",
-    "position": [
-     16.0,
-     0.8,
-     25.0
-    ],
-    "rotation": [
-     0.0,
-     0.0,
-     1.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.5,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 007",
-    "position": [
-     16.0,
-     1.3,
-     19.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 008",
-    "position": [
-     16.0,
-     1.3,
-     23.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 009",
-    "position": [
-     20.0,
-     0.8,
-     17.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.5,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 010",
-    "position": [
-     20.0,
-     0.8,
-     25.0
-    ],
-    "rotation": [
-     0.0,
-     0.0,
-     1.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.5,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 011",
-    "position": [
-     20.0,
-     1.3,
-     19.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 012",
-    "position": [
-     20.0,
-     1.3,
-     23.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 013",
-    "position": [
-     10.0,
-     0.8,
-     19.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.70711,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.5,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 014",
-    "position": [
-     22.0,
-     0.8,
-     19.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     -0.70711,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.5,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 015",
-    "position": [
-     10.0,
-     0.8,
-     23.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.70711,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.5,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 016",
-    "position": [
-     22.0,
-     0.8,
-     23.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     -0.70711,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.5,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_02.hmsh",
-    "name": "Wall_02 017",
-    "position": [
-     12.0,
-     1.5,
-     25.0
-    ],
-    "rotation": [
-     0.0,
-     0.0,
-     1.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 018",
-    "position": [
-     16.0,
-     1.5,
-     25.0
-    ],
-    "rotation": [
-     0.0,
-     0.0,
-     1.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_02.hmsh",
-    "name": "Wall_02 019",
-    "position": [
-     20.0,
-     1.5,
-     25.0
-    ],
-    "rotation": [
-     0.0,
-     0.0,
-     1.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_06.hmsh",
-    "name": "Wall_06 020",
-    "position": [
-     10.0,
-     1.5,
-     23.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.70711,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 021",
-    "position": [
-     10.0,
-     1.5,
-     19.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.70711,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_02.hmsh",
-    "name": "Wall_02 022",
-    "position": [
-     12.0,
-     1.5,
-     17.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 023",
-    "position": [
-     14.0,
-     1.5,
-     17.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.8,
-     1.0,
-     0.8
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 024",
-    "position": [
-     18.0,
-     1.5,
-     17.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.8,
-     1.0,
-     0.8
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 025",
-    "position": [
-     22.0,
-     1.5,
-     17.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.8,
-     1.0,
-     0.8
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 026",
-    "position": [
-     22.0,
-     1.5,
+     1.17,
      21.0
     ],
     "rotation": [
@@ -518,522 +18,22 @@
      0.0
     ],
     "scale": [
-     0.8,
      1.0,
-     0.8
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 027",
-    "position": [
-     22.0,
-     1.5,
-     25.0
-    ],
-    "rotation": [
      1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.8,
-     1.0,
-     0.8
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 028",
-    "position": [
-     9.7,
-     5.55,
-     17.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.0,
-     -0.70711
-    ],
-    "scale": [
-     0.8,
-     3.15,
-     0.8
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 029",
-    "position": [
-     9.7,
-     5.55,
-     25.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.0,
-     -0.70711
-    ],
-    "scale": [
-     0.8,
-     3.15,
-     0.8
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 030",
-    "position": [
-     10.0,
-     5.55,
-     17.0
-    ],
-    "rotation": [
-     0.70711,
-     0.70711,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.7,
-     2.0,
-     0.7
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 031",
-    "position": [
-     16.0,
-     5.55,
-     17.0
-    ],
-    "rotation": [
-     0.70711,
-     0.70711,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.7,
-     2.0,
-     0.7
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 032",
-    "position": [
-     22.0,
-     5.55,
-     17.0
-    ],
-    "rotation": [
-     0.70711,
-     0.70711,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.7,
-     2.0,
-     0.7
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 033",
-    "position": [
-     10.0,
-     5.55,
-     16.5
-    ],
-    "rotation": [
-     0.89201,
-     0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 034",
-    "position": [
-     10.0,
-     5.55,
-     25.5
-    ],
-    "rotation": [
-     0.89201,
-     -0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 035",
-    "position": [
-     12.0,
-     5.55,
-     16.5
-    ],
-    "rotation": [
-     0.89201,
-     0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 036",
-    "position": [
-     12.0,
-     5.55,
-     25.5
-    ],
-    "rotation": [
-     0.89201,
-     -0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 037",
-    "position": [
-     14.0,
-     5.55,
-     16.5
-    ],
-    "rotation": [
-     0.89201,
-     0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 038",
-    "position": [
-     14.0,
-     5.55,
-     25.5
-    ],
-    "rotation": [
-     0.89201,
-     -0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 039",
-    "position": [
-     16.0,
-     5.55,
-     16.5
-    ],
-    "rotation": [
-     0.89201,
-     0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 040",
-    "position": [
-     16.0,
-     5.55,
-     25.5
-    ],
-    "rotation": [
-     0.89201,
-     -0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 041",
-    "position": [
-     18.0,
-     5.55,
-     16.5
-    ],
-    "rotation": [
-     0.89201,
-     0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 042",
-    "position": [
-     18.0,
-     5.55,
-     25.5
-    ],
-    "rotation": [
-     0.89201,
-     -0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 043",
-    "position": [
-     20.0,
-     5.55,
-     16.5
-    ],
-    "rotation": [
-     0.89201,
-     0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 044",
-    "position": [
-     22.0,
-     5.55,
-     16.5
-    ],
-    "rotation": [
-     0.89201,
-     0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 045",
-    "position": [
-     22.0,
-     5.55,
-     25.5
-    ],
-    "rotation": [
-     0.89201,
-     -0.45202,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.55,
-     1.395,
-     0.55
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 046",
-    "position": [
-     9.7,
-     8.85,
-     21.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.0,
-     -0.70711
-    ],
-    "scale": [
-     0.6,
-     3.15,
-     0.6
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 047",
-    "position": [
-     9.8,
-     5.994,
-     25.14
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.0,
-     -0.70711
-    ],
-    "scale": [
-     0.95,
-     1.5,
-     0.95
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 048",
-    "position": [
-     9.8,
-     6.555,
-     24.375
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.0,
-     -0.70711
-    ],
-    "scale": [
-     0.95,
-     1.775,
-     0.95
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 049",
-    "position": [
-     9.8,
-     7.116,
-     23.61
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.0,
-     -0.70711
-    ],
-    "scale": [
-     0.95,
-     1.5,
-     0.95
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 050",
-    "position": [
-     9.8,
-     7.677,
-     22.845
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.0,
-     -0.70711
-    ],
-    "scale": [
-     0.95,
-     1.775,
-     0.95
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 051",
-    "position": [
-     9.8,
-     8.238,
-     22.08
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.0,
-     -0.70711
-    ],
-    "scale": [
-     0.95,
-     1.5,
-     0.95
+     1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Ladder_01.hmsh",
-    "name": "Ladder_01 052",
+    "name": "Ladder_01 002",
     "position": [
-     21.0,
-     0.83,
-     15.35
+     12.8,
+     0.806,
+     15.0
     ],
     "rotation": [
-     0.98839,
-     0.15194,
+     0.97169,
+     0.23627,
      0.0,
      0.0
     ],
@@ -1044,32 +44,12 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodStair.hmsh",
-    "name": "SM_hc_WoodStair 053",
-    "position": [
-     16.1,
-     0.87,
-     15.6
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     -0.70711,
-     0.0
-    ],
-    "scale": [
-     0.42,
-     0.55,
-     0.7
-    ]
-   },
-   {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WorkBench.hmsh",
-    "name": "SM_hc_WorkBench 054",
+    "name": "SM_hc_WorkBench 003",
     "position": [
-     19.0,
-     1.499,
-     22.4
+     17.8,
+     1.189,
+     22.6
     ],
     "rotation": [
      0.70711,
@@ -1085,11 +65,11 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
-    "name": "SM_hc_WoodCrate 055",
+    "name": "SM_hc_WoodCrate 004",
     "position": [
      11.4,
-     1.495,
-     23.6
+     1.185,
+     23.4
     ],
     "rotation": [
      0.99452,
@@ -1104,11 +84,11 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh",
-    "name": "SM_hc_Bucket 056",
+    "mesh": "Models/FalwynPlains/Props/Village/Bucket_Water_01.hmsh",
+    "name": "Bucket_Water_01 005",
     "position": [
-     17.8,
-     1.5,
+     14.6,
+     1.19,
      18.6
     ],
     "rotation": [
@@ -1124,472 +104,32 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 057",
-    "position": [
-     -18.844,
-     -0.323,
-     14.076
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.495,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 058",
-    "position": [
-     -23.433,
-     -0.323,
-     20.629
-    ],
-    "rotation": [
-     0.30071,
-     0.0,
-     0.95372,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.495,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 059",
-    "position": [
-     -19.991,
-     0.17,
-     15.715
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 060",
-    "position": [
-     -22.285,
-     0.17,
-     18.991
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 061",
-    "position": [
-     -15.567,
-     -0.323,
-     16.371
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.495,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 062",
-    "position": [
-     -20.156,
-     -0.323,
-     22.924
-    ],
-    "rotation": [
-     0.30071,
-     0.0,
-     0.95372,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.495,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 063",
-    "position": [
-     -16.715,
-     0.17,
-     18.009
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 064",
-    "position": [
-     -19.009,
-     0.17,
-     21.285
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 065",
-    "position": [
-     -21.629,
-     -0.323,
-     14.567
-    ],
-    "rotation": [
-     0.88701,
-     0.0,
-     0.46175,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.495,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 066",
-    "position": [
-     -15.076,
-     -0.323,
-     19.156
-    ],
-    "rotation": [
-     0.46175,
-     0.0,
-     -0.88701,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.495,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 067",
-    "position": [
-     -23.924,
-     -0.323,
-     17.844
-    ],
-    "rotation": [
-     0.88701,
-     0.0,
-     0.46175,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.495,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 068",
-    "position": [
-     -17.371,
-     -0.323,
-     22.433
-    ],
-    "rotation": [
-     0.46175,
-     0.0,
-     -0.88701,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.495,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 069",
-    "position": [
-     -18.844,
-     0.37,
-     14.076
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Door_01.hmsh",
-    "name": "Wall_Door_01 070",
-    "position": [
-     -15.567,
-     0.37,
-     16.371
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Doorway_01.hmsh",
-    "name": "Doorway_01 071",
-    "position": [
-     -15.567,
-     0.37,
-     16.371
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Door_02.hmsh",
-    "name": "Door_02 072",
-    "position": [
-     -16.141,
-     0.37,
-     15.969
-    ],
-    "rotation": [
-     0.5225,
-     0.0,
-     -0.85264,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_02.hmsh",
-    "name": "Wall_02 073",
-    "position": [
-     -20.156,
-     0.37,
-     22.924
-    ],
-    "rotation": [
-     0.30071,
-     0.0,
-     0.95372,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 074",
-    "position": [
-     -23.433,
-     0.37,
-     20.629
-    ],
-    "rotation": [
-     0.30071,
-     0.0,
-     0.95372,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_06.hmsh",
-    "name": "Wall_06 075",
-    "position": [
-     -23.924,
-     0.37,
-     17.844
-    ],
-    "rotation": [
-     0.88701,
-     0.0,
-     0.46175,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_02.hmsh",
-    "name": "Wall_02 076",
-    "position": [
-     -21.629,
-     0.37,
-     14.567
-    ],
-    "rotation": [
-     0.88701,
-     0.0,
-     0.46175,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 077",
-    "position": [
-     -15.076,
-     0.37,
-     19.156
-    ],
-    "rotation": [
-     0.46175,
-     0.0,
-     -0.88701,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_06.hmsh",
-    "name": "Wall_06 078",
-    "position": [
-     -17.371,
-     0.37,
-     22.433
-    ],
-    "rotation": [
-     0.46175,
-     0.0,
-     -0.88701,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Roof_07.hmsh",
-    "name": "Roof_07 079",
+    "mesh": "Models/FalwynPlains/Buildings/Rough/Log_Cabin_01.hmsh",
+    "name": "Log_Cabin_01 006",
     "position": [
      -19.5,
-     4.35,
+     0.37,
      18.5
     ],
     "rotation": [
-     0.88701,
+     0.95372,
      0.0,
-     0.46175,
+     -0.30071,
      0.0
     ],
     "scale": [
-     0.86,
-     0.78,
-     0.7
+     1.0,
+     1.0,
+     1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bed_A.hmsh",
-    "name": "SM_hc_Bed_A 080",
+    "name": "SM_hc_Bed_A 007",
     "position": [
-     -22.785,
-     0.443,
-     19.007
+     -22.257,
+     0.45,
+     19.561
     ],
     "rotation": [
      0.95372,
@@ -1598,18 +138,18 @@
      0.0
     ],
     "scale": [
-     0.95,
-     0.95,
-     0.95
+     0.9,
+     0.9,
+     0.9
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Wardrobe.hmsh",
-    "name": "SM_hc_Wardrobe 081",
+    "name": "SM_hc_Wardrobe 008",
     "position": [
-     -18.714,
-     0.39,
-     22.957
+     -18.853,
+     0.4,
+     22.371
     ],
     "rotation": [
      0.95372,
@@ -1618,18 +158,18 @@
      0.0
     ],
     "scale": [
-     0.85,
-     0.85,
-     0.85
+     0.82,
+     0.82,
+     0.82
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_DinnerTable_A.hmsh",
-    "name": "SM_hc_DinnerTable_A 082",
+    "name": "SM_hc_DinnerTable_A 009",
     "position": [
-     -19.852,
-     0.393,
-     15.69
+     -19.967,
+     0.403,
+     15.854
     ],
     "rotation": [
      0.99144,
@@ -1645,11 +185,11 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Chair_01.hmsh",
-    "name": "Chair_01 083",
+    "name": "Chair_01 010",
     "position": [
-     -20.958,
-     0.39,
-     15.526
+     -20.991,
+     0.4,
+     15.747
     ],
     "rotation": [
      0.9763,
@@ -1665,11 +205,11 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Chair_01.hmsh",
-    "name": "Chair_01 084",
+    "name": "Chair_01 011",
     "position": [
-     -18.77,
-     0.39,
-     15.715
+     -18.885,
+     0.4,
+     15.879
     ],
     "rotation": [
      0.21644,
@@ -1685,11 +225,11 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Stove.hmsh",
-    "name": "SM_hc_Stove 085",
+    "name": "SM_hc_Stove 012",
     "position": [
-     -17.075,
-     0.343,
-     20.442
+     -17.481,
+     0.353,
+     20.585
     ],
     "rotation": [
      0.46175,
@@ -1705,11 +245,11 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Food/SM_hc_Bread_C.hmsh",
-    "name": "SM_hc_Bread_C 086",
+    "name": "SM_hc_Bread_C 013",
     "position": [
-     -19.827,
-     1.372,
-     15.829
+     -19.942,
+     1.382,
+     15.993
     ],
     "rotation": [
      0.9763,
@@ -1725,11 +265,11 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Jug_01.hmsh",
-    "name": "Jug_01 087",
+    "name": "Jug_01 014",
     "position": [
-     -20.065,
-     1.356,
-     15.297
+     -20.18,
+     1.366,
+     15.461
     ],
     "rotation": [
      0.95372,
@@ -1745,11 +285,11 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
-    "name": "SM_hc_WoodBarrel 088",
+    "name": "SM_hc_WoodBarrel 015",
     "position": [
-     -15.133,
-     0.39,
-     18.017
+     -15.559,
+     0.4,
+     17.841
     ],
     "rotation": [
      0.95372,
@@ -1758,17 +298,17 @@
      0.0
     ],
     "scale": [
-     1.1,
-     1.1,
-     1.1
+     1.0,
+     1.0,
+     1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
-    "name": "Lantern 089",
+    "name": "Lantern 016",
     "position": [
      -19.672,
-     3.37,
+     2.67,
      18.746
     ],
     "rotation": [
@@ -1784,48 +324,8 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Column_01.hmsh",
-    "name": "Foundation_Column_01 090",
-    "position": [
-     -15.349,
-     -0.206,
-     16.059
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     1.9,
-     0.239,
-     0.42
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/Village/Flower_Box_01.hmsh",
-    "name": "Flower_Box_01 091",
-    "position": [
-     -18.414,
-     0.049,
-     13.462
-    ],
-    "rotation": [
-     0.95372,
-     0.0,
-     -0.30071,
-     0.0
-    ],
-    "scale": [
-     0.8,
-     0.8,
-     0.8
-    ]
-   },
-   {
     "mesh": "Models/FalwynPlains/Props/Village/Bench_01.hmsh",
-    "name": "Bench_01 092",
+    "name": "Bench_01 017",
     "position": [
      -24.169,
      0.06,
@@ -1845,17 +345,17 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WoodcutterStump.hmsh",
-    "name": "SM_hc_WoodcutterStump 093",
+    "name": "SM_hc_WoodcutterStump 018",
     "position": [
-     -16.289,
-     0.01,
-     23.678
+     -16.126,
+     -0.0,
+     23.793
     ],
     "rotation": [
-     0.99864,
-     0.02245,
+     0.99853,
+     0.02544,
      0.0436,
-     -0.01751
+     -0.0199
     ],
     "scale": [
      1.0,
@@ -1864,538 +364,38 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 094",
-    "position": [
-     16.274,
-     0.912,
-     -24.027
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.473,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 095",
-    "position": [
-     24.214,
-     0.912,
-     -25.002
-    ],
-    "rotation": [
-     -0.74896,
-     0.0,
-     0.66262,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.473,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 096",
-    "position": [
-     18.259,
-     1.375,
-     -24.271
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 097",
-    "position": [
-     22.229,
-     1.375,
-     -24.759
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 098",
-    "position": [
-     15.786,
-     0.912,
-     -27.998
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.473,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 099",
-    "position": [
-     23.726,
-     0.912,
-     -28.973
-    ],
-    "rotation": [
-     -0.74896,
-     0.0,
-     0.66262,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.473,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 100",
-    "position": [
-     17.771,
-     1.375,
-     -28.241
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 101",
-    "position": [
-     21.741,
-     1.375,
-     -28.729
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 102",
-    "position": [
-     18.502,
-     0.912,
-     -22.286
-    ],
-    "rotation": [
-     -0.06105,
-     0.0,
-     0.99813,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.473,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 103",
-    "position": [
-     17.527,
-     0.912,
-     -30.226
-    ],
-    "rotation": [
-     0.99813,
-     0.0,
-     0.06105,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.473,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 104",
-    "position": [
-     22.473,
-     0.912,
-     -22.774
-    ],
-    "rotation": [
-     -0.06105,
-     0.0,
-     0.99813,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.473,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 105",
-    "position": [
-     21.498,
-     0.912,
-     -30.714
-    ],
-    "rotation": [
-     0.99813,
-     0.0,
-     0.06105,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.473,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Door_01.hmsh",
-    "name": "Wall_Door_01 106",
-    "position": [
-     16.274,
-     1.575,
-     -24.027
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Doorway_01.hmsh",
-    "name": "Doorway_01 107",
-    "position": [
-     16.274,
-     1.575,
-     -24.027
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Door_02.hmsh",
-    "name": "Door_02 108",
-    "position": [
-     16.359,
-     1.575,
-     -23.333
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 109",
-    "position": [
-     15.786,
-     1.575,
-     -27.998
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 110",
-    "position": [
-     23.726,
-     1.575,
-     -28.973
-    ],
-    "rotation": [
-     -0.74896,
-     0.0,
-     0.66262,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_02.hmsh",
-    "name": "Wall_02 111",
-    "position": [
-     24.214,
-     1.575,
-     -25.002
-    ],
-    "rotation": [
-     -0.74896,
-     0.0,
-     0.66262,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 112",
-    "position": [
-     22.473,
-     1.575,
-     -22.774
-    ],
-    "rotation": [
-     -0.06105,
-     0.0,
-     0.99813,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_02.hmsh",
-    "name": "Wall_02 113",
-    "position": [
-     18.502,
-     1.575,
-     -22.286
-    ],
-    "rotation": [
-     -0.06105,
-     0.0,
-     0.99813,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_06.hmsh",
-    "name": "Wall_06 114",
-    "position": [
-     17.527,
-     1.575,
-     -30.226
-    ],
-    "rotation": [
-     0.99813,
-     0.0,
-     0.06105,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 115",
-    "position": [
-     21.498,
-     1.575,
-     -30.714
-    ],
-    "rotation": [
-     0.99813,
-     0.0,
-     0.06105,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Roof_07.hmsh",
-    "name": "Roof_07 116",
+    "mesh": "Models/FalwynPlains/Buildings/Rough/Plank_Shack_01.hmsh",
+    "name": "Plank_Shack_01 019",
     "position": [
      20.0,
-     5.555,
+     1.505,
      -26.5
     ],
     "rotation": [
-     -0.06105,
-     0.0,
-     0.99813,
-     0.0
-    ],
-    "scale": [
-     0.86,
-     0.78,
-     0.7
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Column_01.hmsh",
-    "name": "Foundation_Column_01 117",
-    "position": [
-     15.896,
-     0.888,
-     -23.981
-    ],
-    "rotation": [
      0.66262,
      0.0,
      0.74896,
      0.0
     ],
     "scale": [
-     1.9,
-     0.304,
-     0.42
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Column_01.hmsh",
-    "name": "Foundation_Column_01 118",
-    "position": [
-     15.539,
-     0.888,
-     -23.937
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     1.9,
-     0.204,
-     0.42
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/Village/Flower_Box_02.hmsh",
-    "name": "Flower_Box_02 119",
-    "position": [
-     15.042,
-     1.107,
-     -27.906
-    ],
-    "rotation": [
-     0.66262,
-     0.0,
-     0.74896,
-     0.0
-    ],
-    "scale": [
-     0.8,
-     0.8,
-     0.8
+     1.0,
+     1.0,
+     1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
-    "name": "SM_hc_WoodBarrel 120",
+    "name": "SM_hc_WoodBarrel 020",
     "position": [
-     14.896,
-     1.096,
-     -29.5
+     16.321,
+     1.098,
+     -28.567
     ],
     "rotation": [
-     0.99956,
-     0.0054,
+     0.99976,
+     0.00157,
      0.0,
-     0.02913
+     0.02189
     ],
     "scale": [
      1.2,
@@ -2405,17 +405,17 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Haystack_C.hmsh",
-    "name": "SM_hc_Haystack_C 121",
+    "name": "SM_hc_Haystack_C 021",
     "position": [
-     26.131,
-     1.459,
-     -28.26
+     25.436,
+     1.331,
+     -28.175
     ],
     "rotation": [
-     0.02601,
-     -0.11131,
-     0.99323,
-     0.02063
+     0.02609,
+     -0.08082,
+     0.99624,
+     0.01702
     ],
     "scale": [
      0.7,
@@ -2424,472 +424,72 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 122",
-    "position": [
-     -22.703,
-     -0.4,
-     -20.788
-    ],
-    "rotation": [
-     0.77715,
-     0.0,
-     -0.62932,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.52,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 123",
-    "position": [
-     -30.528,
-     -0.4,
-     -19.125
-    ],
-    "rotation": [
-     0.62932,
-     0.0,
-     0.77715,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.52,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 124",
-    "position": [
-     -24.66,
-     0.129,
-     -20.372
-    ],
-    "rotation": [
-     0.77715,
-     0.0,
-     -0.62932,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 125",
-    "position": [
-     -28.572,
-     0.129,
-     -19.54
-    ],
-    "rotation": [
-     0.77715,
-     0.0,
-     -0.62932,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 126",
-    "position": [
-     -21.872,
-     -0.4,
-     -16.875
-    ],
-    "rotation": [
-     0.77715,
-     0.0,
-     -0.62932,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.52,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 127",
-    "position": [
-     -29.697,
-     -0.4,
-     -15.212
-    ],
-    "rotation": [
-     0.62932,
-     0.0,
-     0.77715,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.52,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 128",
-    "position": [
-     -23.828,
-     0.129,
-     -16.46
-    ],
-    "rotation": [
-     0.77715,
-     0.0,
-     -0.62932,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Floor_02.hmsh",
-    "name": "Floor_02 129",
-    "position": [
-     -27.74,
-     0.129,
-     -15.628
-    ],
-    "rotation": [
-     0.77715,
-     0.0,
-     -0.62932,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 130",
-    "position": [
-     -25.075,
-     -0.4,
-     -22.328
-    ],
-    "rotation": [
-     0.99452,
-     0.0,
-     0.10453,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.52,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 131",
-    "position": [
-     -23.412,
-     -0.4,
-     -14.503
-    ],
-    "rotation": [
-     0.10453,
-     0.0,
-     -0.99452,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.52,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 132",
-    "position": [
-     -28.988,
-     -0.4,
-     -21.497
-    ],
-    "rotation": [
-     0.99452,
-     0.0,
-     0.10453,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.52,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Wall_02.hmsh",
-    "name": "Foundation_Wall_02 133",
-    "position": [
-     -27.325,
-     -0.4,
-     -13.672
-    ],
-    "rotation": [
-     0.10453,
-     0.0,
-     -0.99452,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     0.52,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Door_01.hmsh",
-    "name": "Wall_Door_01 134",
-    "position": [
-     -22.703,
-     0.329,
-     -20.788
-    ],
-    "rotation": [
-     0.77715,
-     0.0,
-     -0.62932,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Doorway_01.hmsh",
-    "name": "Doorway_01 135",
-    "position": [
-     -22.703,
-     0.329,
-     -20.788
-    ],
-    "rotation": [
-     0.77715,
-     0.0,
-     -0.62932,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Door_02.hmsh",
-    "name": "Door_02 136",
-    "position": [
-     -22.849,
-     0.329,
-     -21.473
-    ],
-    "rotation": [
-     0.77715,
-     0.0,
-     -0.62932,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 137",
-    "position": [
-     -21.872,
-     0.329,
-     -16.875
-    ],
-    "rotation": [
-     0.77715,
-     0.0,
-     -0.62932,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_02.hmsh",
-    "name": "Wall_02 138",
-    "position": [
-     -29.697,
-     0.329,
-     -15.212
-    ],
-    "rotation": [
-     0.62932,
-     0.0,
-     0.77715,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 139",
-    "position": [
-     -30.528,
-     0.329,
-     -19.125
-    ],
-    "rotation": [
-     0.62932,
-     0.0,
-     0.77715,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_06.hmsh",
-    "name": "Wall_06 140",
-    "position": [
-     -28.988,
-     0.329,
-     -21.497
-    ],
-    "rotation": [
-     0.99452,
-     0.0,
-     0.10453,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_02.hmsh",
-    "name": "Wall_02 141",
-    "position": [
-     -25.075,
-     0.329,
-     -22.328
-    ],
-    "rotation": [
-     0.99452,
-     0.0,
-     0.10453,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_Window_01.hmsh",
-    "name": "Wall_Window_01 142",
-    "position": [
-     -23.412,
-     0.329,
-     -14.503
-    ],
-    "rotation": [
-     0.10453,
-     0.0,
-     -0.99452,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wall_06.hmsh",
-    "name": "Wall_06 143",
-    "position": [
-     -27.325,
-     0.329,
-     -13.672
-    ],
-    "rotation": [
-     0.10453,
-     0.0,
-     -0.99452,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Roof_07.hmsh",
-    "name": "Roof_07 144",
+    "mesh": "Models/FalwynPlains/Buildings/Rough/Log_Store_01.hmsh",
+    "name": "Log_Store_01 022",
     "position": [
      -26.2,
-     4.309,
+     0.332,
      -18.0
     ],
     "rotation": [
-     0.99452,
+     0.77715,
      0.0,
-     0.10453,
+     -0.62932,
      0.0
     ],
     "scale": [
-     0.86,
-     0.78,
-     0.7
+     1.0,
+     1.0,
+     1.0
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Column_01.hmsh",
-    "name": "Foundation_Column_01 145",
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
+    "name": "SM_hc_WoodCrate 023",
     "position": [
-     -22.332,
-     -0.36,
-     -20.867
+     -23.72,
+     -0.023,
+     -14.029
+    ],
+    "rotation": [
+     0.81915,
+     0.0,
+     -0.57358,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
+    "name": "SM_hc_WoodCrate 024",
+    "position": [
+     -24.971,
+     -0.029,
+     -13.661
+    ],
+    "rotation": [
+     0.74314,
+     0.0,
+     -0.66913,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+    "name": "SM_hc_WoodBarrel 025",
+    "position": [
+     -26.263,
+     -0.015,
+     -13.488
     ],
     "rotation": [
      0.77715,
@@ -2898,34 +498,34 @@
      0.0
     ],
     "scale": [
-     1.9,
-     0.305,
-     0.42
+     1.2,
+     1.2,
+     1.2
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Buildings/Foundation_Column_01.hmsh",
-    "name": "Foundation_Column_01 146",
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+    "name": "SM_hc_WoodBarrel 026",
     "position": [
-     -21.979,
-     -0.36,
-     -20.942
+     -27.221,
+     -0.007,
+     -13.183
     ],
     "rotation": [
-     0.77715,
+     0.9703,
      0.0,
-     -0.62932,
+     -0.24192,
      0.0
     ],
     "scale": [
-     1.9,
-     0.205,
-     0.42
+     1.1,
+     1.1,
+     1.1
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
-    "name": "Log 147",
+    "name": "Log 027",
     "position": [
      33.1,
      1.324,
@@ -2945,7 +545,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_02.hmsh",
-    "name": "Log 148",
+    "name": "Log 028",
     "position": [
      33.8,
      1.324,
@@ -2965,7 +565,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
-    "name": "Log 149",
+    "name": "Log 029",
     "position": [
      34.5,
      1.324,
@@ -2985,7 +585,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_02.hmsh",
-    "name": "Log 150",
+    "name": "Log 030",
     "position": [
      35.2,
      1.324,
@@ -3005,7 +605,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
-    "name": "Log 151",
+    "name": "Log 031",
     "position": [
      33.45,
      1.904,
@@ -3025,7 +625,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_02.hmsh",
-    "name": "Log 152",
+    "name": "Log 032",
     "position": [
      34.15,
      1.904,
@@ -3045,7 +645,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
-    "name": "Log 153",
+    "name": "Log 033",
     "position": [
      34.85,
      1.904,
@@ -3065,7 +665,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_02.hmsh",
-    "name": "Log 154",
+    "name": "Log 034",
     "position": [
      33.8,
      2.484,
@@ -3085,7 +685,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
-    "name": "Log 155",
+    "name": "Log 035",
     "position": [
      34.5,
      2.484,
@@ -3105,7 +705,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 156",
+    "name": "Wooden_Beam_01 036",
     "position": [
      32.6,
      0.65,
@@ -3125,7 +725,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 157",
+    "name": "Wooden_Beam_01 037",
     "position": [
      32.6,
      0.717,
@@ -3145,7 +745,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 158",
+    "name": "Wooden_Beam_01 038",
     "position": [
      35.8,
      0.771,
@@ -3165,7 +765,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 159",
+    "name": "Wooden_Beam_01 039",
     "position": [
      35.8,
      0.851,
@@ -3185,7 +785,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_02.hmsh",
-    "name": "Felled_Log_02 160",
+    "name": "Felled_Log_02 040",
     "position": [
      27.6,
      1.7,
@@ -3205,7 +805,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 161",
+    "name": "Wooden_Beam_01 041",
     "position": [
      26.153,
      0.626,
@@ -3225,7 +825,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 162",
+    "name": "Wooden_Beam_01 042",
     "position": [
      26.575,
      0.626,
@@ -3245,7 +845,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 163",
+    "name": "Wooden_Beam_01 043",
     "position": [
      28.537,
      0.726,
@@ -3265,7 +865,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 164",
+    "name": "Wooden_Beam_01 044",
     "position": [
      28.959,
      0.726,
@@ -3285,7 +885,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WoodcutterStump.hmsh",
-    "name": "SM_hc_WoodcutterStump 165",
+    "name": "SM_hc_WoodcutterStump 045",
     "position": [
      30.6,
      0.89,
@@ -3305,7 +905,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Plank_Stack_01.hmsh",
-    "name": "Plank_Stack_01 166",
+    "name": "Plank_Stack_01 046",
     "position": [
      25.6,
      0.96,
@@ -3325,7 +925,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Plank_Stack_02.hmsh",
-    "name": "Plank_Stack_02 167",
+    "name": "Plank_Stack_02 047",
     "position": [
      27.8,
      1.026,
@@ -3345,7 +945,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Wagon.hmsh",
-    "name": "SM_hc_Wagon 168",
+    "name": "SM_hc_Wagon 048",
     "position": [
      39.0,
      1.347,
@@ -3365,7 +965,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WorkBench.hmsh",
-    "name": "SM_hc_WorkBench 169",
+    "name": "SM_hc_WorkBench 049",
     "position": [
      32.4,
      0.823,
@@ -3385,7 +985,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Market_Tent_03.hmsh",
-    "name": "Market_Tent_03 170",
+    "name": "Market_Tent_03 050",
     "position": [
      -16.6,
      -0.116,
@@ -3405,7 +1005,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Market_Tent_03.hmsh",
-    "name": "Market_Tent_03 171",
+    "name": "Market_Tent_03 051",
     "position": [
      -14.6,
      -0.37,
@@ -3425,10 +1025,10 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
-    "name": "SM_hc_WoodCrate 172",
+    "name": "SM_hc_WoodCrate 052",
     "position": [
      -11.4,
-     -0.401,
+     -0.4,
      -24.6
     ],
     "rotation": [
@@ -3445,10 +1045,10 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
-    "name": "SM_hc_WoodCrate 173",
+    "name": "SM_hc_WoodCrate 053",
     "position": [
      -11.2,
-     -0.399,
+     -0.395,
      -25.6
     ],
     "rotation": [
@@ -3465,7 +1065,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
-    "name": "SM_hc_WoodCrate 174",
+    "name": "SM_hc_WoodCrate 054",
     "position": [
      -18.6,
      -0.027,
@@ -3485,7 +1085,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
-    "name": "SM_hc_WoodBarrel 175",
+    "name": "SM_hc_WoodBarrel 055",
     "position": [
      -19.6,
      -0.014,
@@ -3505,7 +1105,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
-    "name": "SM_hc_WoodBarrel 176",
+    "name": "SM_hc_WoodBarrel 056",
     "position": [
      -20.0,
      0.001,
@@ -3525,7 +1125,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Basket_01.hmsh",
-    "name": "Basket_01 177",
+    "name": "Basket_01 057",
     "position": [
      -13.2,
      0.002,
@@ -3545,7 +1145,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Fruits_05.hmsh",
-    "name": "Fruits_05 178",
+    "name": "Fruits_05 058",
     "position": [
      -12.8,
      -0.365,
@@ -3565,7 +1165,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Fruits_06.hmsh",
-    "name": "Fruits_06 179",
+    "name": "Fruits_06 059",
     "position": [
      -14.1,
      -0.353,
@@ -3585,7 +1185,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Fruits_01.hmsh",
-    "name": "Fruits_01 180",
+    "name": "Fruits_01 060",
     "position": [
      -15.6,
      -0.366,
@@ -3605,17 +1205,17 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Wagon_Big.hmsh",
-    "name": "SM_hc_Wagon_Big 181",
+    "name": "SM_hc_Wagon_Big 061",
     "position": [
      -6.4,
-     -0.203,
+     -0.218,
      -32.4
     ],
     "rotation": [
-     0.99107,
-     0.03627,
-     -0.12169,
-     0.0406
+     0.99228,
+     0.01189,
+     -0.12184,
+     0.01994
     ],
     "scale": [
      1.0,
@@ -3625,7 +1225,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
-    "name": "Lantern 182",
+    "name": "Lantern 062",
     "position": [
      -14.6,
      2.34,
@@ -3645,7 +1245,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Table_01.hmsh",
-    "name": "Table_01 183",
+    "name": "Table_01 063",
     "position": [
      -4.2,
      0.208,
@@ -3665,7 +1265,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Bench_01.hmsh",
-    "name": "Bench_01 184",
+    "name": "Bench_01 064",
     "position": [
      -3.772,
      0.28,
@@ -3685,7 +1285,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Bench_01.hmsh",
-    "name": "Bench_01 185",
+    "name": "Bench_01 065",
     "position": [
      -4.628,
      0.216,
@@ -3705,7 +1305,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Food/SM_hc_Bread_A.hmsh",
-    "name": "SM_hc_Bread_A 186",
+    "name": "SM_hc_Bread_A 066",
     "position": [
      -4.952,
      1.221,
@@ -3725,7 +1325,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Food/SM_hc_Cheese_A.hmsh",
-    "name": "SM_hc_Cheese_A 187",
+    "name": "SM_hc_Cheese_A 067",
     "position": [
      -4.388,
      1.204,
@@ -3745,7 +1345,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Dishes/SM_hc_Teapot.hmsh",
-    "name": "SM_hc_Teapot 188",
+    "name": "SM_hc_Teapot 068",
     "position": [
      -3.871,
      1.196,
@@ -3765,7 +1365,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Dishes/SM_hc_Plate_A.hmsh",
-    "name": "SM_hc_Plate_A 189",
+    "name": "SM_hc_Plate_A 069",
     "position": [
      -3.448,
      1.193,
@@ -3785,7 +1385,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Jug_04.hmsh",
-    "name": "Jug_04 190",
+    "name": "Jug_04 070",
     "position": [
      -3.213,
      1.201,
@@ -3805,7 +1405,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Cauldron_A.hmsh",
-    "name": "SM_hc_Cauldron_A 191",
+    "name": "SM_hc_Cauldron_A 071",
     "position": [
      5.4,
      0.301,
@@ -3825,7 +1425,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_Seat.hmsh",
-    "name": "Felled_Log_Seat 192",
+    "name": "Felled_Log_Seat 072",
     "position": [
      2.8,
      -0.128,
@@ -3845,7 +1445,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_Seat.hmsh",
-    "name": "Felled_Log_Seat 193",
+    "name": "Felled_Log_Seat 073",
     "position": [
      6.6,
      0.07,
@@ -3865,7 +1465,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_Seat.hmsh",
-    "name": "Felled_Log_Seat 194",
+    "name": "Felled_Log_Seat 074",
     "position": [
      -0.6,
      0.358,
@@ -3884,8 +1484,8 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh",
-    "name": "SM_hc_Bucket 195",
+    "mesh": "Models/FalwynPlains/Props/Village/Bucket_Water_01.hmsh",
+    "name": "Bucket_Water_01 075",
     "position": [
      4.2,
      0.351,
@@ -3904,11 +1504,11 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Buildings/Stone_Flower_Bed_02.hmsh",
-    "name": "Stone_Flower_Bed_02 196",
+    "mesh": "Models/FalwynPlains/Props/Village/Well_Fieldstone_01.hmsh",
+    "name": "Well_Fieldstone_01 076",
     "position": [
      11.4,
-     -0.475,
+     -0.355,
      -11.8
     ],
     "rotation": [
@@ -3919,55 +1519,15 @@
     ],
     "scale": [
      1.0,
-     1.15,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Stone_Flower_Bed_02.hmsh",
-    "name": "Stone_Flower_Bed_02 197",
-    "position": [
-     11.4,
-     -0.175,
-     -11.8
-    ],
-    "rotation": [
-     0.96363,
-     0.0,
-     0.26724,
-     0.0
-    ],
-    "scale": [
      1.0,
-     1.15,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Stone_Flower_Bed_02.hmsh",
-    "name": "Stone_Flower_Bed_02 198",
-    "position": [
-     11.4,
-     0.125,
-     -11.8
-    ],
-    "rotation": [
-     0.85717,
-     0.0,
-     0.51504,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.15,
      1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 199",
+    "name": "Wooden_Beam_01 077",
     "position": [
-     10.25,
+     10.146,
      -0.555,
      -11.8
     ],
@@ -3985,9 +1545,9 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 200",
+    "name": "Wooden_Beam_01 078",
     "position": [
-     12.55,
+     12.654,
      -0.555,
      -11.8
     ],
@@ -4005,7 +1565,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 201",
+    "name": "Wooden_Beam_01 079",
     "position": [
      10.15,
      1.645,
@@ -4025,7 +1585,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Well_Roof_01.hmsh",
-    "name": "Well_Roof_01 202",
+    "name": "Well_Roof_01 080",
     "position": [
      11.4,
      2.265,
@@ -4045,7 +1605,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 203",
+    "name": "Wooden_Beam_01 081",
     "position": [
      11.4,
      0.995,
@@ -4064,8 +1624,8 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh",
-    "name": "SM_hc_Bucket 204",
+    "mesh": "Models/FalwynPlains/Props/Village/Bucket_Water_01.hmsh",
+    "name": "Bucket_Water_01 082",
     "position": [
      11.4,
      0.665,
@@ -4084,8 +1644,8 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh",
-    "name": "SM_hc_Bucket 205",
+    "mesh": "Models/FalwynPlains/Props/Village/Bucket_Water_01.hmsh",
+    "name": "Bucket_Water_01 083",
     "position": [
      13.1,
      -0.271,
@@ -4105,7 +1665,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Camp/SM_hc_Camptent_A.hmsh",
-    "name": "SM_hc_Camptent_A 206",
+    "name": "SM_hc_Camptent_A 084",
     "position": [
      30.8,
      1.147,
@@ -4124,8 +1684,28 @@
     ]
    },
    {
+    "mesh": "Models/FalwynPlains/Props/Village/Straw_Bed_01.hmsh",
+    "name": "Straw_Bed_01 085",
+    "position": [
+     30.8,
+     1.077,
+     25.6
+    ],
+    "rotation": [
+     0.99905,
+     0.0,
+     0.04362,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
     "mesh": "Models/FalwynPlains/Props/Camp/SM_hc_Camptent_C.hmsh",
-    "name": "SM_hc_Camptent_C 207",
+    "name": "SM_hc_Camptent_C 086",
     "position": [
      36.6,
      1.148,
@@ -4144,8 +1724,28 @@
     ]
    },
    {
+    "mesh": "Models/FalwynPlains/Props/Village/Straw_Bed_01.hmsh",
+    "name": "Straw_Bed_01 087",
+    "position": [
+     36.6,
+     1.077,
+     25.2
+    ],
+    "rotation": [
+     0.99863,
+     0.0,
+     -0.05234,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Chest.hmsh",
-    "name": "SM_hc_Chest 208",
+    "name": "SM_hc_Chest 088",
     "position": [
      33.7,
      1.102,
@@ -4165,16 +1765,16 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Camp/SM_hc_Target_A.hmsh",
-    "name": "SM_hc_Target_A 209",
+    "name": "SM_hc_Target_A 089",
     "position": [
-     36.2,
+     36.8,
      1.118,
-     -14.2
+     -15.0
     ],
     "rotation": [
-     0.86603,
+     0.99802,
      0.0,
-     -0.5,
+     0.06291,
      0.0
     ],
     "scale": [
@@ -4185,16 +1785,16 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Camp/SM_hc_Target_D.hmsh",
-    "name": "SM_hc_Target_D 210",
+    "name": "SM_hc_Target_D 090",
     "position": [
-     37.0,
+     38.0,
      1.118,
-     -9.8
+     -11.2
     ],
     "rotation": [
-     0.73728,
+     -0.99861,
      0.0,
-     -0.67559,
+     0.05272,
      0.0
     ],
     "scale": [
@@ -4205,57 +1805,17 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Camp/SM_hc_Target_C.hmsh",
-    "name": "SM_hc_Target_C 211",
+    "name": "SM_hc_Target_C 091",
     "position": [
-     35.8,
+     36.0,
      1.12,
-     -5.2
+     -5.6
     ],
     "rotation": [
-     0.57358,
+     -0.97386,
      0.0,
-     -0.81915,
+     0.22715,
      0.0
-    ],
-    "scale": [
-     1.05,
-     1.05,
-     1.05
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Mannequin_A.hmsh",
-    "name": "SM_hc_Mannequin_A 212",
-    "position": [
-     30.9,
-     1.257,
-     -14.8
-    ],
-    "rotation": [
-     0.98481,
-     0.0,
-     -0.17365,
-     0.0
-    ],
-    "scale": [
-     1.05,
-     1.05,
-     1.05
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Mannequin_B.hmsh",
-    "name": "SM_hc_Mannequin_B 213",
-    "position": [
-     27.0,
-     1.436,
-     -16.6
-    ],
-    "rotation": [
-     0.99971,
-     0.01206,
-     0.0,
-     -0.02084
     ],
     "scale": [
      1.05,
@@ -4265,7 +1825,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 214",
+    "name": "SM_Fence_01 092",
     "position": [
      25.222,
      1.188,
@@ -4285,7 +1845,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 215",
+    "name": "SM_Fence_01 093",
     "position": [
      28.665,
      1.253,
@@ -4305,7 +1865,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 216",
+    "name": "SM_Fence_01 094",
     "position": [
      32.009,
      1.235,
@@ -4325,7 +1885,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 217",
+    "name": "SM_Fence_01 095",
     "position": [
      35.232,
      1.161,
@@ -4345,7 +1905,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 218",
+    "name": "SM_Fence_01 096",
     "position": [
      37.798,
      1.059,
@@ -4365,7 +1925,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 219",
+    "name": "SM_Fence_01 097",
     "position": [
      39.363,
      1.16,
@@ -4385,7 +1945,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 220",
+    "name": "SM_Fence_01 098",
     "position": [
      40.149,
      1.283,
@@ -4405,7 +1965,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 221",
+    "name": "SM_Fence_01 099",
     "position": [
      40.05,
      1.211,
@@ -4425,7 +1985,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 222",
+    "name": "SM_Fence_01 100",
     "position": [
      39.483,
      1.175,
@@ -4445,7 +2005,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Market_Tent_03.hmsh",
-    "name": "Market_Tent_03 223",
+    "name": "Market_Tent_03 101",
     "position": [
      8.2,
      -0.472,
@@ -4465,7 +2025,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Anvil.hmsh",
-    "name": "SM_hc_Anvil 224",
+    "name": "SM_hc_Anvil 102",
     "position": [
      8.4,
      -0.43,
@@ -4485,7 +2045,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Brazier_A.hmsh",
-    "name": "SM_hc_Brazier_A 225",
+    "name": "SM_hc_Brazier_A 103",
     "position": [
      9.7,
      -0.428,
@@ -4505,7 +2065,7 @@
    },
    {
     "mesh": "Particles/Haven_BrazierFlame.hpar",
-    "name": "Brazier flame 226",
+    "name": "Brazier flame 104",
     "position": [
      9.7,
      -0.012,
@@ -4525,7 +2085,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
-    "name": "SM_hc_WoodBarrel 227",
+    "name": "SM_hc_WoodBarrel 105",
     "position": [
      9.8,
      -0.471,
@@ -4545,7 +2105,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WorkBench.hmsh",
-    "name": "SM_hc_WorkBench 228",
+    "name": "SM_hc_WorkBench 106",
     "position": [
      8.0,
      -0.533,
@@ -4564,28 +2124,8 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Mannequin_B.hmsh",
-    "name": "SM_hc_Mannequin_B 229",
-    "position": [
-     6.3,
-     -0.396,
-     -14.5
-    ],
-    "rotation": [
-     0.342,
-     0.00806,
-     -0.93965,
-     -0.00598
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WritingTable.hmsh",
-    "name": "SM_hc_WritingTable 230",
+    "name": "SM_hc_WritingTable 107",
     "position": [
      18.7,
      0.508,
@@ -4605,7 +2145,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 231",
+    "name": "SM_Fence_01 108",
     "position": [
      -32.818,
      0.219,
@@ -4625,7 +2165,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 232",
+    "name": "SM_Fence_01 109",
     "position": [
      -36.053,
      0.602,
@@ -4645,7 +2185,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 233",
+    "name": "SM_Fence_01 110",
     "position": [
      -39.283,
      0.682,
@@ -4665,7 +2205,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 234",
+    "name": "SM_Fence_01 111",
     "position": [
      -42.489,
      0.689,
@@ -4685,7 +2225,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 235",
+    "name": "SM_Fence_01 112",
     "position": [
      -45.679,
      0.669,
@@ -4705,7 +2245,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 236",
+    "name": "SM_Fence_01 113",
     "position": [
      -48.382,
      0.636,
@@ -4725,7 +2265,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 237",
+    "name": "SM_Fence_01 114",
     "position": [
      -50.023,
      0.706,
@@ -4745,7 +2285,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 238",
+    "name": "SM_Fence_01 115",
     "position": [
      -50.925,
      0.947,
@@ -4765,7 +2305,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 239",
+    "name": "SM_Fence_01 116",
     "position": [
      -50.399,
      1.045,
@@ -4785,7 +2325,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 240",
+    "name": "SM_Fence_01 117",
     "position": [
      -48.611,
      0.871,
@@ -4805,7 +2345,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 241",
+    "name": "SM_Fence_01 118",
     "position": [
      -46.356,
      0.631,
@@ -4825,7 +2365,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 242",
+    "name": "SM_Fence_01 119",
     "position": [
      -43.324,
      0.442,
@@ -4845,7 +2385,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 243",
+    "name": "SM_Fence_01 120",
     "position": [
      -39.979,
      0.34,
@@ -4865,7 +2405,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 244",
+    "name": "SM_Fence_01 121",
     "position": [
      -36.879,
      0.211,
@@ -4885,7 +2425,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 245",
+    "name": "SM_Fence_01 122",
     "position": [
      -34.047,
      0.115,
@@ -4905,7 +2445,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 246",
+    "name": "SM_Fence_01 123",
     "position": [
      -32.006,
      0.054,
@@ -4925,7 +2465,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 247",
+    "name": "SM_Fence_01 124",
     "position": [
      -31.284,
      -0.056,
@@ -4945,7 +2485,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 248",
+    "name": "SM_Fence_01 125",
     "position": [
      -31.228,
      -0.075,
@@ -4965,7 +2505,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_HayStack.hmsh",
-    "name": "SM_hc_HayStack 249",
+    "name": "SM_hc_HayStack 126",
     "position": [
      -47.2,
      0.788,
@@ -4984,18 +2524,18 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Drinker.hmsh",
-    "name": "SM_hc_Drinker 250",
+    "mesh": "Models/FalwynPlains/Props/Village/Trough_Water_01.hmsh",
+    "name": "Trough_Water_01 127",
     "position": [
-     -35.4,
-     0.643,
+     -35.2,
+     0.618,
      -18.4
     ],
     "rotation": [
-     0.99831,
-     -0.00429,
+     0.99792,
+     -0.00649,
      0.0,
-     -0.05791
+     -0.06416
     ],
     "scale": [
      1.0,
@@ -5005,7 +2545,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Wagon_Small.hmsh",
-    "name": "SM_hc_Wagon_Small 251",
+    "name": "SM_hc_Wagon_Small 128",
     "position": [
      -28.6,
      0.133,
@@ -5024,131 +2564,11 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 252",
-    "position": [
-     -44.144,
-     0.668,
-     -21.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 253",
-    "position": [
-     -44.144,
-     0.668,
-     -13.8
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 254",
+    "mesh": "Models/FalwynPlains/Buildings/Rough/Pigsty_01.hmsh",
+    "name": "Pigsty_01 129",
     "position": [
      -40.4,
-     0.668,
-     -21.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 255",
-    "position": [
-     -40.4,
-     0.668,
-     -13.8
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 256",
-    "position": [
-     -36.656,
-     0.668,
-     -21.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 257",
-    "position": [
-     -36.656,
-     0.668,
-     -13.8
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Roof_07.hmsh",
-    "name": "Roof_07 258",
-    "position": [
-     -40.4,
-     4.196,
+     0.749,
      -17.4
     ],
     "rotation": [
@@ -5158,218 +2578,18 @@
      0.0
     ],
     "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Panel_01.hmsh",
-    "name": "Wooden_Panel_01 259",
-    "position": [
-     -43.28,
-     0.668,
-     -14.017
-    ],
-    "rotation": [
      1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Panel_01.hmsh",
-    "name": "Wooden_Panel_01 260",
-    "position": [
-     -40.4,
-     0.668,
-     -14.017
-    ],
-    "rotation": [
      1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Panel_01.hmsh",
-    "name": "Wooden_Panel_01 261",
-    "position": [
-     -37.52,
-     0.668,
-     -14.017
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Panel_01.hmsh",
-    "name": "Wooden_Panel_01 262",
-    "position": [
-     -44.217,
-     0.668,
-     -15.384
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.70711,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Panel_01.hmsh",
-    "name": "Wooden_Panel_01 263",
-    "position": [
-     -36.729,
-     0.668,
-     -15.384
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.70711,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 264",
-    "position": [
-     -43.28,
-     0.668,
-     -21.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.194,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 265",
-    "position": [
-     -40.4,
-     0.668,
-     -21.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.194,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 266",
-    "position": [
-     -37.52,
-     0.668,
-     -21.0
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     0.72,
-     0.194,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 267",
-    "position": [
-     -41.84,
-     1.28,
-     -21.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.0,
-     0.70711
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Buildings/Wooden_Beam_01.hmsh",
-    "name": "Wooden_Beam_01 268",
-    "position": [
-     -38.96,
-     1.28,
-     -21.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.0,
-     0.70711
-    ],
-    "scale": [
-     0.72,
-     0.72,
-     0.72
+     1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Haystack_A.hmsh",
-    "name": "SM_hc_Haystack_A 269",
+    "name": "SM_hc_Haystack_A 130",
     "position": [
      -42.2,
-     0.696,
-     -16.0
+     0.704,
+     -16.2
     ],
     "rotation": [
      1.0,
@@ -5378,14 +2598,14 @@
      0.0
     ],
     "scale": [
-     0.7,
-     0.7,
-     0.7
+     0.6,
+     0.6,
+     0.6
     ]
    },
    {
     "mesh": "Models/Stones/SM_small_stone_01.hmsh",
-    "name": "SM_small_stone_01 270",
+    "name": "SM_small_stone_01 131",
     "position": [
      -19.766,
      -0.179,
@@ -5405,7 +2625,7 @@
    },
    {
     "mesh": "Models/Stones/SM_small_stone_02.hmsh",
-    "name": "SM_small_stone_02 271",
+    "name": "SM_small_stone_02 132",
     "position": [
      -20.441,
      -0.099,
@@ -5425,7 +2645,7 @@
    },
    {
     "mesh": "Models/Stones/SM_small_stone_01.hmsh",
-    "name": "SM_small_stone_01 272",
+    "name": "SM_small_stone_01 133",
     "position": [
      -24.76,
      0.096,
@@ -5445,7 +2665,7 @@
    },
    {
     "mesh": "Models/Stones/SM_small_stone_02.hmsh",
-    "name": "SM_small_stone_02 273",
+    "name": "SM_small_stone_02 134",
     "position": [
      -25.855,
      0.107,
@@ -5465,7 +2685,7 @@
    },
    {
     "mesh": "Models/Stones/SM_small_stone_03.hmsh",
-    "name": "SM_small_stone_03 274",
+    "name": "SM_small_stone_03 135",
     "position": [
      -26.297,
      0.061,
@@ -5485,7 +2705,7 @@
    },
    {
     "mesh": "Models/Stones/SM_small_stone_04.hmsh",
-    "name": "SM_small_stone_04 275",
+    "name": "SM_small_stone_04 136",
     "position": [
      -25.983,
      0.09,
@@ -5505,7 +2725,7 @@
    },
    {
     "mesh": "Models/Stones/SM_small_stone_01.hmsh",
-    "name": "SM_small_stone_01 276",
+    "name": "SM_small_stone_01 137",
     "position": [
      -24.986,
      0.024,
@@ -5525,7 +2745,7 @@
    },
    {
     "mesh": "Models/Stones/SM_small_stone_02.hmsh",
-    "name": "SM_small_stone_02 277",
+    "name": "SM_small_stone_02 138",
     "position": [
      -23.534,
      -0.042,
@@ -5545,7 +2765,7 @@
    },
    {
     "mesh": "Models/Stones/SM_small_stone_03.hmsh",
-    "name": "SM_small_stone_03 278",
+    "name": "SM_small_stone_03 139",
     "position": [
      -21.96,
      -0.151,
@@ -5565,7 +2785,7 @@
    },
    {
     "mesh": "Models/Stones/SM_small_stone_04.hmsh",
-    "name": "SM_small_stone_04 279",
+    "name": "SM_small_stone_04 140",
     "position": [
      -20.624,
      -0.219,
@@ -5585,7 +2805,7 @@
    },
    {
     "mesh": "Models/Stones/SM_small_stone_01.hmsh",
-    "name": "SM_small_stone_01 280",
+    "name": "SM_small_stone_01 141",
     "position": [
      -19.832,
      -0.229,
@@ -5605,7 +2825,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Bench_01.hmsh",
-    "name": "Bench_01 281",
+    "name": "Bench_01 142",
     "position": [
      -18.6,
      -0.199,
@@ -5625,7 +2845,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Flower_Box_01.hmsh",
-    "name": "Flower_Box_01 282",
+    "name": "Flower_Box_01 143",
     "position": [
      -26.2,
      0.14,
@@ -5645,7 +2865,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Flower_Box_02.hmsh",
-    "name": "Flower_Box_02 283",
+    "name": "Flower_Box_02 144",
     "position": [
      -26.6,
      0.162,
@@ -5664,11 +2884,11 @@
     ]
    },
    {
-    "mesh": "Models/FalwynPlains/Buildings/Doorway_04.hmsh",
-    "name": "Doorway_04 284",
+    "mesh": "Models/FalwynPlains/Buildings/Rough/Village_Gate_01.hmsh",
+    "name": "Village_Gate_01 145",
     "position": [
-     3.4,
-     0.145,
+     3.6,
+     0.139,
      -37.5
     ],
     "rotation": [
@@ -5678,38 +2898,58 @@
      0.0
     ],
     "scale": [
-     0.95,
-     0.72,
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern 146",
+    "position": [
+     3.66,
+     3.189,
+     -36.7
+    ],
+    "rotation": [
+     0.99939,
+     0.0,
+     0.0349,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     1.1,
+     1.1
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Flag_Banner_01.hmsh",
+    "name": "Flag_Banner_01 147",
+    "position": [
+     0.6,
+     3.639,
+     -38.15
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
      0.9
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Flag_Banner_01.hmsh",
-    "name": "Flag_Banner_01 285",
+    "name": "Flag_Banner_01 148",
     "position": [
-     0.5,
-     5.062,
-     -37.6
-    ],
-    "rotation": [
-     1.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "scale": [
-     1.0,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/Village/Flag_Banner_01.hmsh",
-    "name": "Flag_Banner_01 286",
-    "position": [
-     6.3,
-     5.062,
-     -37.6
+     6.6,
+     3.639,
+     -38.55
     ],
     "rotation": [
      0.0,
@@ -5718,177 +2958,157 @@
      0.0
     ],
     "scale": [
-     1.0,
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
+    "name": "SM_Fence_01 149",
+    "position": [
+     -3.355,
+     -0.096,
+     -35.972
+    ],
+    "rotation": [
+     0.0777,
+     0.01995,
+     -0.99678,
+     -0.00156
+    ],
+    "scale": [
+     0.893,
      1.0,
      1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 287",
+    "name": "SM_Fence_01 150",
     "position": [
-     -1.877,
-     0.494,
-     -37.005
+     -6.236,
+     -0.214,
+     -35.418
     ],
     "rotation": [
-     0.11503,
-     0.06666,
-     -0.99109,
-     -0.00774
+     0.11216,
+     0.01981,
+     -0.99349,
+     -0.00224
     ],
     "scale": [
-     1.044,
+     0.886,
      1.0,
      1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 288",
+    "name": "SM_Fence_01 151",
     "position": [
-     -5.232,
-     0.036,
-     -36.216
+     -8.996,
+     -0.341,
+     -34.469
     ],
     "rotation": [
-     0.11505,
-     0.06445,
-     -0.99124,
-     -0.00748
+     0.21652,
+     0.02277,
+     -0.976,
+     -0.00505
     ],
     "scale": [
-     1.044,
+     0.893,
      1.0,
      1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 289",
+    "name": "SM_Fence_01 152",
     "position": [
-     -8.434,
-     -0.34,
-     -35.022
+     -11.665,
+     -0.499,
+     -33.223
     ],
     "rotation": [
-     0.23896,
-     0.04246,
-     -0.97004,
-     -0.01046
+     0.21648,
+     0.02969,
+     -0.97581,
+     -0.00659
     ],
     "scale": [
-     1.043,
+     0.893,
      1.0,
      1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 290",
+    "name": "SM_Fence_01 153",
     "position": [
-     -11.48,
-     -0.597,
-     -33.411
+     10.611,
+     0.451,
+     -36.799
     ],
     "rotation": [
-     0.24242,
-     0.0299,
-     -0.96968,
-     -0.00747
+     0.99747,
+     -0.00172,
+     -0.06621,
+     0.02585
     ],
     "scale": [
-     1.044,
+     0.924,
      1.0,
      1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 291",
+    "name": "SM_Fence_01 154",
     "position": [
-     8.647,
-     0.2,
-     -37.6
+     13.503,
+     0.623,
+     -36.059
     ],
     "rotation": [
-     0.99797,
-     -0.00125,
-     -0.06026,
-     0.02067
+     0.98232,
+     -0.00583,
+     -0.18451,
+     0.03102
     ],
     "scale": [
-     1.005,
+     0.899,
      1.0,
      1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 292",
+    "name": "SM_Fence_01 155",
     "position": [
-     11.941,
-     0.418,
-     -37.201
+     16.142,
+     0.831,
+     -34.661
     ],
     "rotation": [
-     0.99717,
-     -0.00271,
-     -0.06021,
-     0.04486
+     0.95466,
+     -0.01104,
+     -0.29534,
+     0.03568
     ],
     "scale": [
-     1.005,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 293",
-    "position": [
-     15.041,
-     0.683,
-     -36.202
-    ],
-    "rotation": [
-     0.96798,
-     -0.00866,
-     -0.24861,
-     0.03373
-    ],
-    "scale": [
-     1.005,
-     1.0,
-     1.0
-    ]
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_Fence_01.hmsh",
-    "name": "SM_Fence_01 294",
-    "position": [
-     17.947,
-     1.037,
-     -34.601
-    ],
-    "rotation": [
-     0.96593,
-     -0.01777,
-     -0.24879,
-     0.06901
-    ],
-    "scale": [
-     1.005,
+     0.924,
      1.0,
      1.0
     ]
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
-    "name": "Bush_01 295",
+    "name": "Bush_01 156",
     "position": [
      -1.0,
-     0.729,
+     0.185,
      -38.6
     ],
     "rotation": [
@@ -5905,10 +3125,10 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
-    "name": "Bush_02 296",
+    "name": "Bush_02 157",
     "position": [
      7.8,
-     0.222,
+     0.349,
      -39.0
     ],
     "rotation": [
@@ -5925,10 +3145,10 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
-    "name": "Bush_01 297",
+    "name": "Bush_01 158",
     "position": [
      20.4,
-     1.405,
+     1.401,
      -32.6
     ],
     "rotation": [
@@ -5945,10 +3165,10 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
-    "name": "Bush_02 298",
+    "name": "Bush_02 159",
     "position": [
      -14.4,
-     -0.679,
+     -0.581,
      -31.6
     ],
     "rotation": [
@@ -5965,7 +3185,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
-    "name": "Bush_01 299",
+    "name": "Bush_01 160",
     "position": [
      8.4,
      1.004,
@@ -5985,7 +3205,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
-    "name": "Bush_02 300",
+    "name": "Bush_02 161",
     "position": [
      23.8,
      0.926,
@@ -6005,7 +3225,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
-    "name": "Bush_02 301",
+    "name": "Bush_02 162",
     "position": [
      -30.0,
      0.361,
@@ -6025,7 +3245,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
-    "name": "Bush_01 302",
+    "name": "Bush_01 163",
     "position": [
      40.0,
      1.807,
@@ -6045,10 +3265,10 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
-    "name": "Shrub_02 303",
+    "name": "Shrub_02 164",
     "position": [
      -2.4,
-     0.45,
+     -0.011,
      -36.4
     ],
     "rotation": [
@@ -6065,10 +3285,10 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
-    "name": "Grass_02 304",
+    "name": "Grass_02 165",
     "position": [
      9.4,
-     0.284,
+     0.432,
      -36.4
     ],
     "rotation": [
@@ -6085,7 +3305,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
-    "name": "Grass_02 305",
+    "name": "Grass_02 166",
     "position": [
      -22.0,
      -0.008,
@@ -6105,7 +3325,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
-    "name": "Grass_02 306",
+    "name": "Grass_02 167",
     "position": [
      -9.6,
      -0.405,
@@ -6125,7 +3345,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
-    "name": "Shrub_02 307",
+    "name": "Shrub_02 168",
     "position": [
      33.0,
      1.032,
@@ -6145,7 +3365,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
-    "name": "Grass_02 308",
+    "name": "Grass_02 169",
     "position": [
      24.6,
      0.64,
@@ -6165,7 +3385,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
-    "name": "Shrub_Flower_01 309",
+    "name": "Shrub_Flower_01 170",
     "position": [
      -48.6,
      0.898,
@@ -6185,7 +3405,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
-    "name": "Shrub_Flower_01 310",
+    "name": "Shrub_Flower_01 171",
     "position": [
      -28.6,
      -0.099,
@@ -6205,7 +3425,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Grass_02.hmsh",
-    "name": "Grass_02 311",
+    "name": "Grass_02 172",
     "position": [
      -7.0,
      -0.131,
@@ -6225,7 +3445,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
-    "name": "Shrub_02 312",
+    "name": "Shrub_02 173",
     "position": [
      7.8,
      0.79,
@@ -6250,7 +3470,7 @@
     "color": "ffff9439",
     "position": [
      -19.672,
-     3.52,
+     2.82,
      18.746
     ],
     "intensity": 1.8,
@@ -6283,6 +3503,19 @@
     "range": 6.0,
     "fogScattering": 0.3,
     "flicker": 0.2
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     3.66,
+     3.519,
+     -36.7
+    ],
+    "intensity": 1.8,
+    "range": 7.5,
+    "fogScattering": 0.3,
+    "flicker": 0.12
    }
   ]
  },
