@@ -17,6 +17,7 @@ mmo_add_test(realm_server_tests
 target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/database.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/message_bus.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/message_channel.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/directory_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/account_registry.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/character_registry.cpp
