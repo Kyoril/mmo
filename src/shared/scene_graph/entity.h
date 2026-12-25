@@ -65,6 +65,10 @@ namespace mmo
 	public:
 		/// @copydoc MovableObject::SetCurrentCamera
 		virtual void SetCurrentCamera(Camera& cam) override;
+
+		/// @copydoc MovableObject::ClearRenderingDistanceCull
+		/// @remark Lifts the cull of single parts (SubMesh::GetMaxViewDistance) as well.
+		void ClearRenderingDistanceCull() override;
 		
 		virtual void PopulateRenderQueue(RenderQueue& renderQueue) override;
 
@@ -138,6 +142,13 @@ namespace mmo
 
 		typedef std::vector<std::unique_ptr<SubEntity>> SubEntities;
 		SubEntities m_subEntities{};
+
+		/// @brief Distance to the current camera, divided by its rendering distance scale. Parts with a
+		///        smaller SubMesh::GetMaxViewDistance are not queued.
+		float m_partViewDistance{ 0.0f };
+
+		/// @brief Whether any part has a maximum view distance of its own.
+		bool m_hasPartViewDistances{ false };
 
 		bool m_initialized { false };
 

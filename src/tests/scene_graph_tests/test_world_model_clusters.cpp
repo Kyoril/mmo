@@ -4,13 +4,16 @@
 
 #include "null_device.h"
 #include "graphics/graphics_device.h"
+#include "scene_graph/camera.h"
 #include "scene_graph/entity.h"
 #include "scene_graph/material_manager.h"
 #include "scene_graph/mesh.h"
 #include "scene_graph/mesh_manager.h"
 #include "scene_graph/octree_scene.h"
+#include "scene_graph/render_queue.h"
 #include "scene_graph/scene_node.h"
 #include "scene_graph/sub_mesh.h"
+#include "scene_graph/sub_entity.h"
 #include "scene_graph/world_model.h"
 #include "scene_graph/world_model_instance.h"
 #include "scene_graph/world_model_manager.h"
@@ -230,4 +233,67 @@ TEST_CASE("The top-level instance draws the outdoors of the whole tree per clust
 
 		town.Destroy(*scene);
 	}
+}
+
+TEST_CASE("A merged material is drawn as far as its placements can be made out", "[world_model_merge][clusters]")
+{
+	const TownFixture fixture;
+
+	OctreeScene scene;
+	WorldModelInstance town("DistantTown", fixture.town);
+	town.SetMergingEnabled(true);
+	scene.GetRootSceneNode().CreateChildSceneNode("DistantTownNode")->AttachObject(town);
+
+	Entity* cluster = nullptr;
+	for (Entity* entity : scene.GetAllEntities())
+	{
+		if (StartsWith(String(entity->GetMesh()->GetName()), "WorldModelCluster_"))
+		{
+			cluster = entity;
+		}
+	}
+	REQUIRE(cluster != nullptr);
+
+	const float distance = cluster->GetSubEntity(0)->GetSubMesh().GetMaxViewDistance();
+	REQUIRE(distance > 0.0f);
+
+	SceneNode* cameraNode = scene.GetRootSceneNode().CreateChildSceneNode();
+	Camera* camera = scene.CreateCamera("DistantCamera");
+	cameraNode->AttachObject(*camera);
+
+	const auto countParts = [&]()
+	{
+		size_t parts = 0;
+		RenderQueue queue;
+		const scoped_connection connection{ queue.renderableQueued.connect(
+			[&parts](Renderable&, uint8, uint16, RenderQueue&)
+			{
+				++parts;
+				return true;
+			}) };
+		cluster->PopulateRenderQueue(queue);
+		return parts;
+	};
+
+	// Measured from the nearest side of the geometry, wherever its node is
+	const float side = cluster->GetWorldBoundingBox(true).max.x;
+	cameraNode->SetPosition(Vector3(side + distance - 1.0f, 0.0f, 0.0f));
+	cluster->SetCurrentCamera(*camera);
+	CHECK(countParts() == 1);
+
+	cameraNode->SetPosition(Vector3(side + distance * 1.2f, 0.0f, 0.0f));
+	cluster->SetCurrentCamera(*camera);
+	CHECK(countParts() == 0);
+
+	// The graphics setting moves the limit, and shadow casters have none
+	camera->SetRenderingDistanceScale(1.5f);
+	cluster->SetCurrentCamera(*camera);
+	CHECK(countParts() == 1);
+
+	camera->SetRenderingDistanceScale(1.0f);
+	cluster->SetCurrentCamera(*camera);
+	cluster->ClearRenderingDistanceCull();
+	CHECK(countParts() == 1);
+
+	town.Destroy(scene);
 }

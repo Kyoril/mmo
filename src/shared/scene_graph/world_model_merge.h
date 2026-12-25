@@ -17,12 +17,19 @@ namespace mmo
 	using WorldModelMergeVertex = POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX;
 
 	/// @brief Placements whose mesh bounding radius is at most this (in world model units) are
-	///        "detail": small clutter that is merged into its own chunk, drawn only up to
-	///        WorldModelDetailDistance and never casting shadows.
+	///        "detail": small clutter that is merged into its own chunk and never casts shadows.
 	constexpr float WorldModelDetailRadius = 1.5f;
 
-	/// @brief Rendering distance of the detail chunk.
-	constexpr float WorldModelDetailDistance = 70.0f;
+	/// @brief Distance up to which a prop is worth drawing, before the camera's rendering distance scale
+	///        (the player's graphics setting).
+	/// @details Proportional to the size, so that everything disappears at about the same size on screen:
+	///          some twenty pixels at 1080p, where the change is hard to notice. One distance for
+	///          everything would drop crates in plain sight and still draw jugs nobody can make out.
+	/// @param boundingRadius Bounding radius of the prop in the world, after its scale.
+	[[nodiscard]] inline float GetPropViewDistance(const float boundingRadius)
+	{
+		return 20.0f + boundingRadius * 75.0f;
+	}
 
 	/// @brief Edge length of the square cells (on the XZ plane of the top-level world model) into which
 	///        the outdoor geometry of a world model and all of its nested child world models is merged.
@@ -44,7 +51,7 @@ namespace mmo
 	}
 
 	/// @brief Centre of a cluster cell at height zero; the merged vertices of the cell are stored
-	///        relative to it, and its scene node sits there, so distance culling measures from the cell.
+	///        relative to it, and its scene node sits there.
 	[[nodiscard]] inline Vector3 GetWorldModelClusterOrigin(const std::pair<int32, int32>& cell)
 	{
 		return Vector3(

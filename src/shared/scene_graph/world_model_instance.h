@@ -97,8 +97,8 @@ namespace mmo
         /// @details A group's mesh references are baked into world model space and concatenated per
         ///          material, the way WoW world model groups ship their geometry: one draw per group and
         ///          material instead of one per placement. Small placements (IsWorldModelDetail) go into
-        ///          a separate detail chunk that is only drawn up to WorldModelDetailDistance and casts
-        ///          no shadow. The merged meshes are built once per world model and shared by every
+        ///          a separate detail chunk that casts no shadow. Each material is only drawn as far as its
+        ///          placements can be made out (GetPropViewDistance). The merged meshes are built once per world model and shared by every
         ///          instance of it. Collision keeps the per-mesh collision trees through proxies.
         ///
         ///          Takes precedence over batching. Meant for the client and the world editor; the world

@@ -137,7 +137,7 @@ namespace mmo
 		return true;
 	}
 
-	MeshPtr CreateMergedMesh(const String& name, MeshMergeBuckets& buckets)
+	MeshPtr CreateMergedMesh(const String& name, MeshMergeBuckets& buckets, const MeshMergeViewDistance& viewDistance)
 	{
 		PROFILE_SCOPE("Mesh merge: CreateMergedMesh");
 		if (buckets.empty())
@@ -163,6 +163,10 @@ namespace mmo
 			SubMesh& subMesh = mesh->CreateSubMesh("m" + std::to_string(mesh->GetSubMeshCount()));
 			subMesh.useSharedVertices = false;
 			subMesh.SetMaterial(bucket.material);
+			if (viewDistance)
+			{
+				subMesh.SetMaxViewDistance(viewDistance(bucket));
+			}
 
 			subMesh.vertexData = std::make_unique<VertexData>(&device);
 			subMesh.vertexData->vertexCount = static_cast<uint32>(bucket.vertices.size());
@@ -279,6 +283,11 @@ namespace mmo
 			return false;
 		}
 
+		const Vector3 axisX(transform[0][0], transform[1][0], transform[2][0]);
+		const Vector3 axisY(transform[0][1], transform[1][1], transform[2][1]);
+		const Vector3 axisZ(transform[0][2], transform[1][2], transform[2][2]);
+		const float radius = mesh.GetBoundRadius() * std::max({ axisX.GetLength(), axisY.GetLength(), axisZ.GetLength() });
+
 		bool complete = true;
 		for (uint16 subIndex = 0; subIndex < mesh.GetSubMeshCount(); ++subIndex)
 		{
@@ -310,6 +319,7 @@ namespace mmo
 			const String materialName = material ? String(material->GetName()) : String();
 			MeshMergeBucket& bucket = BucketFor(materialName, geometry->vertices.size());
 			bucket.material = material;
+			bucket.AddPlacementRadius(radius);
 
 			const size_t first = bucket.vertices.size();
 			const size_t firstIndex = bucket.indices.size();
