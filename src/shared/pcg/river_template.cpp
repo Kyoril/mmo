@@ -379,6 +379,7 @@ namespace mmo::pcg
 			{ "cover", &RiverScatter::cover, -20.0f, 20.0f, "Water above the top (m); negative = may rise out of the water" },
 			{ "sink", &RiverScatter::sink, 0.0f, 1.0f, "Share of the height that is buried" },
 			{ "tilt", &RiverScatter::tilt, 0.0f, 90.0f, "Largest random tilt (degrees)" },
+			{ "slope", &RiverScatter::slope, 0.0f, 1.0f, "0 = upright, 1 = lies on the slope of the ground" },
 			{ "align", &RiverScatter::align, 0.0f, 1.0f, "0 = any direction, 1 = along the current" },
 			{ "turn", &RiverScatter::turn, -180.0f, 180.0f, "Turns that direction towards the middle of the river (degrees)" },
 			{ "lean", &RiverScatter::lean, -60.0f, 60.0f, "Leans towards the middle of the river (degrees)" },

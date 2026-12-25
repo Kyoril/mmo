@@ -1683,6 +1683,18 @@ namespace mmo::pcg::graph
 			placement.asset = mesh->asset;
 			placement.position = Vector3(x, base - scatter.sink * mesh->height * scale, z);
 			placement.rotation = Quaternion(Radian(yaw), Vector3::UnitY);
+			if (scatter.slope > 0.0f)
+			{
+				// The slope below the mesh, not the one of a single bump.
+				const float reach = std::max(0.4f, 0.6f * radius);
+				const float riseX = (ground(x + reach, z) - ground(x - reach, z)) / (2.0f * reach);
+				const float riseZ = (ground(x, z + reach) - ground(x, z - reach)) / (2.0f * reach);
+				const float rise = std::sqrt(riseX * riseX + riseZ * riseZ);
+				if (rise > 0.001f)
+				{
+					placement.rotation = Quaternion(Radian(scatter.slope * std::atan(rise)), Vector3(-riseZ / rise, 0.0f, riseX / rise)) * placement.rotation;
+				}
+			}
 			if (scatter.tilt > 0.0f)
 			{
 				const float direction = 6.2831853f * roll(9);

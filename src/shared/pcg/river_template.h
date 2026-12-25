@@ -87,6 +87,8 @@ namespace mmo::pcg
 		float sink = 0.0f;
 		/// Largest random tilt (degrees).
 		float tilt = 0.0f;
+		/// 0: upright. 1: lies on the slope of the ground, as stones and logs do.
+		float slope = 0.0f;
 		/// 0: any yaw. 1: +Z of the mesh points downstream.
 		float align = 0.0f;
 		/// Turns the direction of `align` from downstream towards the middle of the river (degrees).

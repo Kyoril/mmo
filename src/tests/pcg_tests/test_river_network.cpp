@@ -542,6 +542,44 @@ TEST_CASE("Companions gather around their anchor, on the side they are told to",
 	CHECK(closeSize / static_cast<double>(closeCount) > farSize / static_cast<double>(farCount) + 0.1);
 }
 
+TEST_CASE("Stones lie on the slope of the bed, plants stand upright", "[river_network]")
+{
+	RiverTemplate look = PlainTemplate();
+	RiverScatter stone;
+	stone.name = "stone";
+	stone.meshes.push_back(RiverMesh{ "Stone.hmsh", 1.0f, 0.3f });
+	stone.density = 40.0f;
+	stone.slope = 1.0f;
+	stone.depth = RiverRange{ 0.0f, 9.0f };
+	stone.cover = 0.0f;
+	RiverScatter weed = stone;
+	weed.name = "weed";
+	weed.meshes.front().asset = "Weed.hmsh";
+	weed.slope = 0.0f;
+	look.scatter = { stone, weed };
+	const Solved solved({ MakeCourse(look, { { 0.0f, 0.0f }, { 300.0f, 60.0f } }, 1) });
+	std::vector<Placement> placements;
+	solved.network.BuildPlacements([&solved](const float x, const float z) { return solved.Height(x, z); }, placements);
+
+	size_t steep = 0;
+	for (const Placement& p : placements)
+	{
+		const Vector3 up = p.rotation * Vector3::UnitY;
+		if (p.asset == "Weed.hmsh")
+		{
+			CHECK(up.y > 0.9999f);
+			continue;
+		}
+		const float x = p.position.x;
+		const float z = p.position.z;
+		const float reach = 0.4f;
+		const Vector3 normal = Vector3(solved.Height(x - reach, z) - solved.Height(x + reach, z), 2.0f * reach, solved.Height(x, z - reach) - solved.Height(x, z + reach)).NormalizedCopy();
+		CHECK(up.Dot(normal) > 0.999f);
+		steep += normal.y < 0.97f ? 1 : 0;
+	}
+	CHECK(steep > 20);
+}
+
 TEST_CASE("Patches cover the share they are given and lie along the current", "[river_network]")
 {
 	RiverTemplate look = PlainTemplate();

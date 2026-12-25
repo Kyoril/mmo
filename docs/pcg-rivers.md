@@ -87,6 +87,7 @@ bank). The ones that need explaining:
 - `around` names an earlier rule of the same list. The rule then sets companions around each thing that rule placed:
   `count` of them, `gap` metres from its edge, `lee` 1 downstream of it, -1 upstream. `density` and the patches do not
   apply. This is how a rock gets smaller stones in its lee and a tree its shrubs.
+- `slope` lays a mesh onto the slope of the ground. Stones and logs want 1, plants stand upright.
 - `turn` swings a mesh from downstream towards the middle of the river (a stranded log), `lean` tips it that way (a
   tree over the water).
 - Rules run in order and keep `spacing` from what is there already: large things first.
