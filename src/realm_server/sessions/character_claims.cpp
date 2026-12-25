@@ -21,9 +21,11 @@ namespace mmo
 	void CharacterClaims::Claim(const uint64 character, Completed completed)
 	{
 		const uint64 claim = m_nextClaim++;
+		++m_asked;
 		m_bus.Request(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), ClaimCharacter{ character, claim },
 			[this, character, claim, completed = std::move(completed)](const std::optional<CharacterClaimed>& answer)
 			{
+				--m_asked;
 				if (!answer || !answer->isGranted)
 				{
 					// The directory may grant it later, and nobody would use it.

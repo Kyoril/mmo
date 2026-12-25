@@ -42,14 +42,6 @@ namespace mmo
 
 	namespace
 	{
-		/// Carries an interface type into makeWorker, which cannot take an explicit template
-		/// argument because it is a lambda.
-		template <class T>
-		struct InterfaceTag
-		{
-			using type = T;
-		};
-
 		static std::string generateLogFileName(const std::string &prefix)
 		{
 			std::ostringstream logFileNameStrm;

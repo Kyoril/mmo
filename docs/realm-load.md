@@ -86,6 +86,23 @@ unexplained. Whether a map may have 64 or 128 shards (`-ShardsPerMap`) makes no 
 15,000 clients could not be measured: 12,800 got in. That is exactly what the 64 shards of the test take with 200 players each. Windows is
 a second limit close to it, it gives out about 13,900 connections to its own address, also to a small script without any realm.
 
+## Several processes
+
+Measured on 2026-12-25 with `-Workers 2`, 10,000 players and the same settings, two runs each, right after two runs of the same build in one process. Hub,
+workers, nodes, login server and database shared the machine. The members of a group are on different workers.
+
+| | One process | Hub | Each of two workers |
+|---|---|---|---|
+| Main thread | 40.4 / 38.8 % | 11.9 / 11.4 % | 15.6 to 16.0 % |
+| Memory | 455 / 454 MB | 50 MB | 228 MB |
+| Saves (99 %) | 183 / 209 ms | | 83 / 81 ms |
+| Whispers (99 %) | 175 / 168 ms | | 73 / 71 ms |
+| Logins (99 %) | 316 / 293 ms | | 143 / 116 ms |
+
+Together they need little more processor time than one process, and none of them is near a limit. What the hub does grows with all players of the realm, so
+it is the next limit: at 12 % per 10,000 players a hub would be full somewhere around 80,000, if it grew evenly. That is an estimate from one size; the last step
+of the design measures larger ones.
+
 ## What the messages cost
 
 Step 2 of the design moved everything that players share behind the message bus: channels, friends, guilds, groups, accounts, characters,
@@ -99,7 +116,7 @@ shards and operations. With 10,000 players, before ("places") and after ("operat
 | Memory | 433 MB | 452 MB |
 
 The messages themselves cost less than the measurement can show. Most of the gain is from the rooms of the channels, some from counting only
-the group that changed. All of this is still one process: messages between processes come with step 3 and cost more.
+the group that changed. All of this is one process; for messages between processes see [above](#several-processes).
 
 ## Where the time goes
 

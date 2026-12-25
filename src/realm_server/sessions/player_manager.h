@@ -76,6 +76,13 @@ namespace mmo
 		/// @param clientAddress,clientPort Where players reach this worker, see WorkerLoad.
 		void ReportLoad(const String& clientAddress, uint16 clientPort);
 
+		/// Has the gate send no more players here, whatever is reported later. For a worker that stops: without players it would
+		/// be the one with the most room.
+		void StopTakingPlayers();
+
+		/// Whether the directory was told of every session that is over. Until then nobody else can log in to its account.
+		[[nodiscard]] bool AreSessionsClosed() const { return m_closingSessions == 0; }
+
 		/// Has to be called whenever a player got a character or lost it, so that it is found by it.
 		void OnCharacterChanged(Player& player);
 
@@ -164,6 +171,10 @@ namespace mmo
 
 		/// What the gate knows.
 		std::optional<WorkerLoad> m_reportedLoad;
+		bool m_isTakingPlayers = true;
+
+		/// How many sessions are over but not written yet.
+		size_t m_closingSessions = 0;
 		UnauthenticatedLimits m_unauthenticatedLimits;
 		ClosingConnections<Client> m_closingConnections;
 		mutable std::mutex m_playerMutex;

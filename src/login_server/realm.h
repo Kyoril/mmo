@@ -163,6 +163,13 @@ namespace mmo
 		/// Belongs to this connection, so it is forgotten with it.
 		RealmWorkers m_workers;
 
+		/// How many verifications were asked for so far. Used on the strand of the connection only, as the next one.
+		uint64 m_lastVerification = 0;
+
+		/// The last verification that was open when an account was banned or deleted. It may have read the account before that.
+		/// Never cleared: it grows by a few bytes per ban while a realm is connected.
+		std::unordered_map<uint64, uint64> m_refusedUpTo;
+
 		/// Number of bytes used to store m_s.
 		static constexpr int ByteCountS = 32;
 		/// Number of bytes used by a sha1 hash. Taken from OpenSSL.

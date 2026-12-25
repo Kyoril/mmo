@@ -198,13 +198,15 @@ namespace mmo
 		{
 			m_playerServer->Stop();
 		}
+		m_playerManager.StopTakingPlayers();
 		m_playerManager.DisconnectAll(auth::session_kick_reason::RealmShutdown);
 	}
 
 	void Worker::StopWhenSaved()
 	{
 		LogOutAll();
-		FinishOnce([this]() { return m_nodeLinks.GetCount() == 0 || m_worldManager.GetCharacterClaims().IsEmpty(); });
+		// What is not given back stays taken for the other workers.
+		FinishOnce([this]() { return m_playerManager.AreSessionsClosed() && m_worldManager.GetCharacterClaims().IsEmpty(); });
 	}
 
 	void Worker::FinishOnce(std::function<bool()> isDone)

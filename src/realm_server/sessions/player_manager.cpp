@@ -71,8 +71,10 @@ namespace mmo
 
 	void PlayerManager::CloseSession(const uint64 account, const uint64 connectionId)
 	{
+		++m_closingSessions;
 		m_afterWrites(account, [this, account, connectionId]()
 		{
+			--m_closingSessions;
 			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), mmo::CloseSession{ account, connectionId });
 		});
 	}
@@ -102,12 +104,18 @@ namespace mmo
 	void PlayerManager::ReportLoad(const String& clientAddress, const uint16 clientPort)
 	{
 		constexpr size_t unlimited = std::numeric_limits<uint32>::max();
-		WorkerLoad load{ static_cast<uint32>(GetPlayerCount()), static_cast<uint32>(std::min(m_playerCapacity, unlimited)), clientAddress, clientPort };
+		WorkerLoad load{ static_cast<uint32>(GetPlayerCount()), static_cast<uint32>(std::min(m_playerCapacity, unlimited)), m_isTakingPlayers ? clientAddress : "", m_isTakingPlayers ? clientPort : uint16{ 0 } };
 		if (m_reportedLoad != load)
 		{
 			m_reportedLoad = load;
 			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Gate), std::move(load));
 		}
+	}
+
+	void PlayerManager::StopTakingPlayers()
+	{
+		m_isTakingPlayers = false;
+		ReportLoad("", 0);
 	}
 
 	void PlayerManager::OnCharacterChanged(Player& player)

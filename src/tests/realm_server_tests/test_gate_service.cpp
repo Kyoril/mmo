@@ -8,6 +8,8 @@
 
 #include "realm_server/services/directory/directory_service.h"
 #include "realm_server/services/gate/gate_service.h"
+#include "realm_server/sessions/player_manager.h"
+#include "realm_server/sessions/realm_state.h"
 
 #include <string>
 #include <vector>
@@ -254,4 +256,29 @@ TEST_CASE_METHOD(LinkedBusFixture, "The workers are listed with name, address an
 	REQUIRE(list);
 	CHECK(list->workers.size() == 2);
 	CHECK(list->workers[1].load.clientAddress == "b.example");
+}
+
+TEST_CASE_METHOD(GateFixture, "A worker that stops gets no more players", "[gate]")
+{
+	const RealmState realmState{ []() { return 0; }, []() { return 0; } };
+	PlayerManager players{ 10, realmState, bus, [](uint64, const std::function<void()>& done) { done(); } };
+	size_t known = 0;
+	const scoped_connection connection{ gate.workersChanged.connect([&known](const std::vector<auth::RealmWorker>& workers) { known = workers.size(); }) };
+	const auto report = [this]()
+	{
+		Deliver();
+		gate.ReportWorkers();
+	};
+	gate.AddWorker(LocalWorker, "A");
+	players.ReportLoad("a.example", 8130);
+	report();
+	REQUIRE(known == 1);
+
+	// It has the most room of all once its players are gone.
+	players.StopTakingPlayers();
+	report();
+	CHECK(known == 0);
+	players.ReportLoad("a.example", 8130);
+	report();
+	CHECK(known == 0);
 }
