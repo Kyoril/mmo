@@ -24,6 +24,8 @@ slider "Interface" in the options apply.
 - Other frames have none and are silent. A window needs the property.
 - `None` makes a button silent. Slider and scroll bar thumbs have it by default.
 - A name without a catalog entry is silent. That is how slots have no sound for the end of a hover.
+- A frame that hides itself while another window is open, such as the tutorial panel, gets no set: its show would drown the
+  other window's hide. It plays its sound from Lua when it has something new to say.
 
 A new group of windows is a new value and two catalog entries, no code.
 
@@ -41,6 +43,22 @@ for the hover of a button that is disabled or gone.
 - Repeated sounds keep a minimum gap: hovers 40 ms, looted items 90 ms, errors 400 ms, online and offline 1 s.
 
 Spell and attack errors have a voice line of the character and therefore no error sound.
+
+## The sounds
+
+Their character is wood, leather and paper with a quiet glass or bell note on top. Opening something has the shimmer of the same
+glass chime, closing is shorter, darker and quieter. Notes stay in C major.
+
+`tools/sfx_gen/recipes/ui.py` holds the prompts and says which takes a sound is layered from. To add or change one:
+
+1. Generate four takes with the prompt (ElevenLabs, `eleven_text_to_sound_v3`), named `<SoundKey>_take<n>.mp3`.
+2. Add it to `SOUNDS` and `MIXES`. A second list of layers is a variant, the game picks one at random.
+3. `py -3.14 tools/sfx_gen/build_ui_sounds.py <folder with the takes>` writes the files to `data/client/Sound/Interface/UI/`. All
+   have the same peak; the volume is set in the catalog. `--only <NAME>` builds one, which is enough when only its takes are at hand.
+4. Add volume and pitch range to `tools/sfx_gen/wire_ui_sounds.py` and run it. It writes both copies of `sounds.data`.
+
+Volumes follow the loudness that is heard: hovers are barely there, clicks and windows sit 8 to 10 dB above them, messages from other
+players a little higher, and everything stays below the quest and level-up fanfares.
 
 ## Checks
 
