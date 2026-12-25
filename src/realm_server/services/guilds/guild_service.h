@@ -77,6 +77,7 @@ namespace mmo
 		void OnInWorld(uint64 character);
 		void OnOffline(const CharacterOffline& event);
 		void OnLevelChanged(const CharacterLevelChanged& event);
+		void OnRenamed(const CharacterRenamed& event);
 		void OnDeleted(uint64 character);
 
 		/// Takes over a guild whose members are in no other one.

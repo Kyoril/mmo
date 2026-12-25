@@ -2,6 +2,7 @@
 
 #include "catch.hpp"
 #include "link_test_net.h"
+#include "version.h"
 
 #include "realm_link/link_client.h"
 #include "realm_link/link_server.h"
@@ -139,6 +140,7 @@ TEST_CASE("Workers and nodes log in at the same port", "[link_login]")
 	CHECK(f.joined[0].credentials.name == "WORKER");
 	CHECK(f.joined[0].publicAddress == "10.0.0.1");
 	CHECK(f.joined[0].publicPort == 77);
+	CHECK(f.joined[0].build == MMO_VERSION_STR);
 	CHECK(f.joined[0].remoteAddress == "127.0.0.1");
 	CHECK(f.joined[1].credentials.name == "NODE");
 	CHECK(f.joined[1].sessionKey.getNumBytes() > 20);

@@ -5,6 +5,7 @@
 #include "game_protocol/client_opcodes.h"
 #include "game_protocol/node_ticket.h"
 #include "character_name.h"
+#include "services/administration/administration_messages.h"
 #include "character_order.h"
 #include "character_snapshot.h"
 #include "character_start.h"
@@ -955,58 +956,22 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		// A world node that still saves the character would write rows of a character that is gone.
-		CharacterClaims& claims = m_worldManager.GetCharacterClaims();
-		claims.Claim(charGuid, [weakThis = weak_from_this(), &claims, charGuid](const std::optional<uint64> claim)
-		{
-			const auto strongThis = weakThis.lock();
-			if (!claim)
+		m_messageBus.Request(m_messageBus.GetWorker(), m_messageBus.GetWorker(), ChangeCharacter{ CharacterAction::Delete, charGuid },
+			[weakThis = weak_from_this(), charGuid](const std::optional<CharacterChanged>& answer)
 			{
-				WLOG("Character " << log_hex_digit(charGuid) << " is not deleted: somebody else still has it");
-				if (strongThis && !strongThis->m_destroyed)
+				if (!answer || answer->result != CharacterChangeResult::Done)
+				{
+					WLOG("Character " << log_hex_digit(charGuid) << " is not deleted: result "
+						<< static_cast<uint32>(answer ? answer->result : CharacterChangeResult::Failed));
+				}
+
+				if (const auto strongThis = weakThis.lock(); strongThis && !strongThis->m_destroyed)
 				{
 					strongThis->DoCharEnum();
 				}
-				return;
-			}
-
-			if (!strongThis || strongThis->m_destroyed)
-			{
-				claims.EndUse(charGuid, *claim);
-				return;
-			}
-
-			strongThis->DeleteCharacter(charGuid, *claim);
-		});
+			}, CharacterChangeLimit);
 
 		return PacketParseResult::Pass;
-	}
-
-	void Player::DeleteCharacter(const uint64 charGuid, const uint64 claim)
-	{
-		// Let the modules clean up data that refers to the character (friend lists, guild and group membership)
-		m_modules.OnCharacterDeleting(*this, charGuid);
-		m_manager.OnCharacterDeleting(charGuid);
-
-		// Database callback handler
-		auto handler = [weakThis = weak_from_this(), &claims = m_worldManager.GetCharacterClaims(), charGuid, claim](const bool success)
-		{
-			claims.EndUse(charGuid, claim);
-
-			if (!success)
-			{
-				ELOG("Failed to delete character!");
-			}
-
-			if (const auto strongThis = weakThis.lock(); strongThis && !strongThis->m_destroyed)
-			{
-				strongThis->DoCharEnum();
-			}
-		};
-
-		DLOG("Deleting character 0x" << std::hex << charGuid << " from account 0x" << std::hex << m_accountId << "...");
-		m_database.asyncRequestKeyed<void>(charGuid, [charGuid](auto &&database)
-									  { database->DeleteCharacter(charGuid); }, std::move(handler));
 	}
 
 	PacketParseResult Player::OnSetCharacterOrder(game::IncomingPacket &packet)
@@ -1243,15 +1208,7 @@ namespace mmo
 		const Player *player = m_manager.GetPlayerByCharacterGuid(guid);
 		if (player != nullptr)
 		{
-			String name = player->GetCharacterName();
-			m_connection->sendSinglePacket([guid, &name](game::OutgoingPacket &packet)
-										   {
-					packet.Start(game::realm_client_packet::NameQueryResult);
-					packet
-						<< io::write_packed_guid(guid)
-						<< io::write<uint8>(true)
-						<< io::write_range(name) << io::write<uint8>(0);
-					packet.Finish(); });
+			SendName(guid, player->GetCharacterName());
 		}
 		else
 		{
@@ -1507,6 +1464,19 @@ namespace mmo
 			{
 				packet << mail;
 			}
+			packet.Finish();
+		});
+	}
+
+	void Player::SendName(const uint64 guid, const String& name)
+	{
+		SendPacket([guid, &name](game::OutgoingPacket& packet)
+		{
+			packet.Start(game::realm_client_packet::NameQueryResult);
+			packet
+				<< io::write_packed_guid(guid)
+				<< io::write<uint8>(true)
+				<< io::write_range(name) << io::write<uint8>(0);
 			packet.Finish();
 		});
 	}

@@ -495,11 +495,7 @@ namespace mmo
 						// Add log entry about successful login as the hashes do indeed mach (and thus, so
 						// do the passwords)
 						ILOG("Realm server " << strongThis->m_realmName << " successfully authenticated");
-						strongThis->m_authenticated = true;
-
-						// From here on, accept ClientAuthSession packets
-						strongThis->RegisterPacketHandler(auth::realm_login_packet::ClientAuthSession, *strongThis.get(), &Realm::OnClientAuthSession);
-						strongThis->RegisterPacketHandler(auth::realm_login_packet::Ping, *strongThis.get(), &Realm::OnPing);
+						strongThis->AcceptRealmPackets();
 						strongThis->m_lastPing = GetAsyncTimeMs();
 						strongThis->QueueNextPingTimeoutCheck();
 
@@ -643,6 +639,62 @@ namespace mmo
 		// Now do a database request by account name to retrieve the session key and feature data
 		m_database.asyncRequest(std::move(handler), &IDatabase::GetAccountAuthData, std::move(accountName));
 
+		return PacketParseResult::Pass;
+	}
+
+	void Realm::AcceptRealmPackets()
+	{
+		m_authenticated = true;
+		RegisterPacketHandler(auth::realm_login_packet::ClientAuthSession, *this, &Realm::OnClientAuthSession);
+		RegisterPacketHandler(auth::realm_login_packet::Ping, *this, &Realm::OnPing);
+		RegisterPacketHandler(auth::realm_login_packet::AccountDeletionsRequest, *this, &Realm::OnAccountDeletionsRequest);
+	}
+
+	void Realm::SetAuthenticatedForTest(const uint32 realmId)
+	{
+		m_realmId = realmId;
+		AcceptRealmPackets();
+	}
+
+	void Realm::NotifyAccountDeletionsAvailable()
+	{
+		if (!IsAuthentificated())
+		{
+			return;
+		}
+
+		// Posted for the same reason as NotifyAccountKicked.
+		m_connection->Post([self = shared_from_this()]()
+		{
+			self->m_connection->sendSinglePacket([](auth::OutgoingPacket& packet)
+			{
+				packet.Start(auth::login_realm_packet::AccountDeletionsAvailable);
+				packet.Finish();
+			});
+		});
+	}
+
+	PacketParseResult Realm::OnAccountDeletionsRequest(auth::IncomingPacket& packet)
+	{
+		auth::AccountDeletionPosition last;
+		if (!(packet >> last))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		// If the database fails, nothing is sent. The realm asks again after a while.
+		m_database.asyncRequest([weakThis = weak_from_this()](const auth::AccountDeletionBatch& batch)
+		{
+			if (const auto strongThis = weakThis.lock())
+			{
+				strongThis->m_connection->sendSinglePacket([&batch](auth::OutgoingPacket& outPacket)
+				{
+					outPacket.Start(auth::login_realm_packet::AccountDeletions);
+					outPacket << batch;
+					outPacket.Finish();
+				});
+			}
+		}, &IDatabase::GetAccountDeletions, last, auth::AccountDeletionBatchSize);
 		return PacketParseResult::Pass;
 	}
 

@@ -10,6 +10,8 @@
 
 #include "virtual_dir/file_system_reader.h"
 
+#include <random>
+
 namespace mmo
 {
 	MySQLDatabase::MySQLDatabase(mysql::DatabaseInfo connectionInfo)
@@ -416,6 +418,113 @@ namespace mmo
 		}
 	}
 
+	std::optional<uint64> MySQLDatabase::DeleteAccount(const std::string& name)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		mysql::Transaction transaction(m_connection);
+
+		// Deletions of all connections wait for each other here. Otherwise a realm could read an entry while one with a
+		// lower id is not committed yet, and would never see that one.
+		ExecuteOrThrow("UPDATE `account_deletion_lock` SET `deletions` = `deletions` + 1 WHERE `id` = 1");
+
+		uint64 accountId = 0;
+		{
+			mysql::Select select(m_connection, "SELECT `id` FROM `account` WHERE `username` = '" + m_connection.EscapeString(name) + "'");
+			ThrowUnless(select.Success());
+			const mysql::Row row(select);
+			if (!row)
+			{
+				return std::nullopt;
+			}
+			row.GetField(0, accountId);
+		}
+
+		std::random_device random;
+		const uint64 token = (static_cast<uint64>(random()) << 32) | random();
+		const std::string id = std::to_string(accountId);
+		ExecuteOrThrow("INSERT INTO `account_deletion` (`account_id`, `token`) VALUES (" + id + ", " + std::to_string(token) + ")");
+		ExecuteOrThrow("DELETE FROM `account_login` WHERE `account_id` = " + id);
+		ExecuteOrThrow("DELETE FROM `account` WHERE `id` = " + id);
+		transaction.Commit();
+		return accountId;
+	}
+
+	auth::AccountDeletionBatch MySQLDatabase::GetAccountDeletions(const auth::AccountDeletionPosition& last, const uint32 limit)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		auth::AccountDeletionBatch batch{ last };
+		if (last.id != 0)
+		{
+			mysql::Select select(m_connection, "SELECT 1 FROM `account_deletion` WHERE `id` = " + std::to_string(last.id) + " AND `token` = " + std::to_string(last.token));
+			ThrowUnless(select.Success());
+			if (!mysql::Row(select))
+			{
+				return batch;
+			}
+		}
+
+		batch.isKnown = true;
+		mysql::Select select(m_connection, "SELECT `id`, `token`, `account_id` FROM `account_deletion` WHERE `id` > " + std::to_string(last.id) + " ORDER BY `id` LIMIT " + std::to_string(limit));
+		ThrowUnless(select.Success());
+		for (mysql::Row row(select); row; row = mysql::Row(select))
+		{
+			auth::AccountDeletion entry;
+			row.GetField(0, entry.position.id);
+			row.GetField(1, entry.position.token);
+			row.GetField(2, entry.accountId);
+			batch.entries.push_back(entry);
+		}
+		return batch;
+	}
+
+	bool MySQLDatabase::DeleteRealm(const uint32 realmId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		mysql::Transaction transaction(m_connection);
+
+		const std::string id = std::to_string(realmId);
+		ExecuteOrThrow("DELETE FROM `player_count_sample` WHERE `realm_id` = " + id);
+		ExecuteOrThrow("DELETE FROM `realm_feature_requirement` WHERE `realm_id` = " + id);
+		ExecuteOrThrow("DELETE FROM `realm` WHERE `id` = " + id);
+		const bool isDeleted = mysql_affected_rows(m_connection.GetHandle()) > 0;
+		transaction.Commit();
+		return isDeleted;
+	}
+
+	bool MySQLDatabase::SetRealmPassword(const uint32 realmId, const std::string& s, const std::string& v)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		// The salt is random, so the row always changes.
+		ExecuteOrThrow("UPDATE `realm` SET `s` = '" + m_connection.EscapeString(s) + "', `v` = '" + m_connection.EscapeString(v) + "' WHERE `id` = " + std::to_string(realmId));
+		return mysql_affected_rows(m_connection.GetHandle()) > 0;
+	}
+
+	std::optional<std::string> MySQLDatabase::GetRealmNameById(const uint32 realmId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		mysql::Select select(m_connection, "SELECT `name` FROM `realm` WHERE `id` = " + std::to_string(realmId));
+		ThrowUnless(select.Success());
+		const mysql::Row row(select);
+		return row ? std::optional<std::string>(row.GetField(0)) : std::nullopt;
+	}
+
+	void MySQLDatabase::ExecuteOrThrow(const std::string& query)
+	{
+		ThrowUnless(m_connection.Execute(query));
+	}
+
+	void MySQLDatabase::ThrowUnless(const bool success)
+	{
+		if (!success)
+		{
+			PrintDatabaseError();
+			throw mysql::Exception("Database query failed");
+		}
+	}
+
 	AccountListResult MySQLDatabase::GetAccountList(const AccountListParams& params)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
@@ -450,6 +559,16 @@ namespace mmo
 			{
 				where += " AND a.username LIKE '%" + escaped + "%'";
 			}
+		}
+
+		if (!params.ids.empty())
+		{
+			where += " AND a.id IN (";
+			for (size_t i = 0; i < params.ids.size(); ++i)
+			{
+				where += (i > 0 ? "," : "") + std::to_string(params.ids[i]);
+			}
+			where += ")";
 		}
 
 		if (params.bannedOnly)

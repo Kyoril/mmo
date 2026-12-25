@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <limits>
 #include <regex>
 #include <sstream>
 #include "nlohmann/json.hpp"
@@ -33,6 +34,25 @@ namespace mmo
 			// instead of throwing type_error.316, which would otherwise abort the server.
 			const std::string jsonStr = jsonObject.dump(-1, ' ', false, json::error_handler_t::replace);
 			response.finishWithContent("application/json", jsonStr.data(), jsonStr.size());
+		}
+
+		void SendError(web::WebResponse& response, const net::http::OutgoingAnswer::Status httpStatus, const char* status, const std::string& message)
+		{
+			response.setStatus(httpStatus);
+			json jsonResponse;
+			jsonResponse["status"] = status;
+			jsonResponse["message"] = message;
+			SendJsonResponse(response, jsonResponse);
+		}
+
+		void SendInternalError(web::WebResponse& response)
+		{
+			SendError(response, net::http::OutgoingAnswer::InternalServerError, "INTERNAL_SERVER_ERROR", "The request failed, see the log of the login server");
+		}
+
+		void SendUnknownRealm(web::WebResponse& response, const uint32 realmId)
+		{
+			SendError(response, net::http::OutgoingAnswer::NotFound, "REALM_DOES_NOT_EXIST", "A realm with the id " + std::to_string(realmId) + " does not exist!");
 		}
 
 		std::pair<BigNumber, BigNumber> calculateSV(String& id, String& password)
@@ -89,6 +109,26 @@ namespace mmo
 		bool isAllDigits(const std::string& value)
 		{
 			return !value.empty() && std::all_of(value.begin(), value.end(), [](unsigned char c) { return std::isdigit(c) != 0; });
+		}
+
+		/// Reads the id of a realm from the parameter 'realm'. Answers the request if it is missing or invalid.
+		std::optional<uint32> ReadRealmId(const net::http::IncomingRequest& request, web::WebResponse& response)
+		{
+			const auto& arguments = request.getPostFormArguments();
+			const auto it = arguments.find("realm");
+			if (it == arguments.end() || it->second.empty())
+			{
+				SendError(response, net::http::OutgoingAnswer::BadRequest, "MISSING_PARAMETER", "Missing parameter 'realm'");
+				return std::nullopt;
+			}
+
+			const uint64 id = isAllDigits(it->second) && it->second.size() <= 10 ? std::strtoull(it->second.c_str(), nullptr, 10) : 0;
+			if (id == 0 || id > std::numeric_limits<uint32>::max())
+			{
+				SendError(response, net::http::OutgoingAnswer::BadRequest, "INVALID_PARAMETER", "Parameter 'realm' must be the id of a realm");
+				return std::nullopt;
+			}
+			return static_cast<uint32>(id);
 		}
 
 		/// Parses a dashboard range string ("day"/"week"/"month") into a StatsRange, defaulting to week.
@@ -512,6 +552,116 @@ namespace mmo
 		}
 	}
 
+	void LoginHttpHandlers::HandleDeleteAccount(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		const auto& arguments = request.getPostFormArguments();
+		const auto nameIt = arguments.find("id");
+		if (nameIt == arguments.end() || nameIt->second.empty())
+		{
+			SendError(response, net::http::OutgoingAnswer::BadRequest, "MISSING_PARAMETER", "Missing parameter 'id'");
+			return;
+		}
+
+		String name = nameIt->second;
+		std::transform(name.begin(), name.end(), name.begin(), ::toupper);
+
+		try
+		{
+			const std::optional<uint64> accountId = m_database.DeleteAccount(name);
+			if (!accountId)
+			{
+				SendError(response, net::http::OutgoingAnswer::NotFound, "ACCOUNT_DOES_NOT_EXIST", "An account with the name '" + name + "' does not exist!");
+				return;
+			}
+
+			ILOG("Account " << name << " (" << *accountId << ") was deleted");
+			m_realmManager.NotifyAccountKicked(*accountId, auth::session_kick_reason::AccountDeleted);
+			m_playerManager.KickPlayerByAccountId(*accountId, auth::session_kick_reason::AccountDeleted);
+			m_realmManager.NotifyAccountDeletionsAvailable();
+
+			json jsonResponse;
+			jsonResponse["status"] = "SUCCESS";
+			SendJsonResponse(response, jsonResponse);
+		}
+		catch (...)
+		{
+			SendInternalError(response);
+		}
+	}
+
+	void LoginHttpHandlers::HandleDeleteRealm(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		const std::optional<uint32> realmId = ReadRealmId(request, response);
+		if (!realmId)
+		{
+			return;
+		}
+
+		try
+		{
+			if (!m_database.DeleteRealm(*realmId))
+			{
+				SendUnknownRealm(response, *realmId);
+				return;
+			}
+
+			ILOG("Realm " << *realmId << " was deleted");
+			m_realmManager.DisconnectRealm(*realmId);
+
+			json jsonResponse;
+			jsonResponse["status"] = "SUCCESS";
+			SendJsonResponse(response, jsonResponse);
+		}
+		catch (...)
+		{
+			SendInternalError(response);
+		}
+	}
+
+	void LoginHttpHandlers::HandleSetRealmPassword(const net::http::IncomingRequest& request, web::WebResponse& response) const
+	{
+		const std::optional<uint32> realmId = ReadRealmId(request, response);
+		if (!realmId)
+		{
+			return;
+		}
+
+		const auto& arguments = request.getPostFormArguments();
+		const auto passwordIt = arguments.find("password");
+		if (passwordIt == arguments.end() || passwordIt->second.empty())
+		{
+			SendError(response, net::http::OutgoingAnswer::BadRequest, "MISSING_PARAMETER", "Missing parameter 'password'");
+			return;
+		}
+
+		try
+		{
+			std::optional<String> name = m_database.GetRealmNameById(*realmId);
+			if (!name)
+			{
+				SendUnknownRealm(response, *realmId);
+				return;
+			}
+
+			String password = passwordIt->second;
+			const auto [s, v] = calculateSV(*name, password);
+			if (!m_database.SetRealmPassword(*realmId, s.asHexStr(), v.asHexStr()))
+			{
+				SendUnknownRealm(response, *realmId);
+				return;
+			}
+
+			ILOG("The password of realm " << *realmId << " was changed");
+			json jsonResponse;
+			jsonResponse["status"] = "SUCCESS";
+			SendJsonResponse(response, jsonResponse);
+		}
+		catch (...)
+		{
+			SendInternalError(response);
+		}
+	}
+
 	void LoginHttpHandlers::HandleListAccounts(const net::http::IncomingRequest& request, web::WebResponse& response) const
 	{
 		const auto& args = request.getPathArguments();
@@ -529,6 +679,15 @@ namespace mmo
 		params.sortBy = getArg("sort_by", "id");
 		params.sortAsc = getArg("sort_order", "asc") != "desc";
 		params.bannedOnly = getArg("banned_only") == "1";
+		for (const std::string& id : splitCsv(getArg("ids")))
+		{
+			if (!isAllDigits(id))
+			{
+				SendError(response, net::http::OutgoingAnswer::BadRequest, "INVALID_PARAMETER", "Parameter 'ids' must be a list of account ids");
+				return;
+			}
+			params.ids.push_back(std::strtoull(id.c_str(), nullptr, 10));
+		}
 
 		try
 		{

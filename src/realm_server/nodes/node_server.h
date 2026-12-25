@@ -82,6 +82,12 @@ namespace mmo
 		/// Gets the node with this name, if it is logged in.
 		[[nodiscard]] std::optional<NodeId> FindByName(const String& name) const;
 
+		/// Finds a node by the id it is registered with in the database.
+		[[nodiscard]] std::optional<NodeId> FindRegistered(uint64 id) const;
+
+		/// Gives a node up at once. It has to log in again.
+		void Remove(NodeId node);
+
 		[[nodiscard]] size_t GetCount() const { return m_server.GetCount(); }
 
 		/// Tells a node to end for good.
@@ -125,6 +131,9 @@ namespace mmo
 		void StopAll() override;
 
 	private:
+		template<class Predicate>
+		[[nodiscard]] std::optional<NodeId> FindIf(Predicate isWanted) const;
+
 		struct WorkerPlace
 		{
 			String address;

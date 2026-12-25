@@ -54,7 +54,9 @@ namespace mmo
 
 		void OnLeftWorld(Player& player) override;
 
-		void OnCharacterDeleting(Player& player, uint64 characterGuid) override;
+		/// Deletion is a soft delete (the character can be restored), so the pets stay in the database; only the
+		/// cached list is forgotten.
+		void OnCharacterDeleted(uint64 characterGuid) override;
 
 	public:
 		/// Loads the stored pets of a character and keeps them. @p loaded is called once the load
@@ -86,12 +88,8 @@ namespace mmo
 		/// @param created Called with the result, on the io thread.
 		void CreatePet(uint64 characterGuid, const PersistentPetData& request, CreatedCallback created);
 
-		/// Called when a character is deleted. Deletion is a soft delete (the character can be
-		/// restored), so the pets stay in the database; only the cached list is forgotten.
-		void OnCharacterSoftDeleted(uint64 characterGuid);
-
 		/// Deletes every stored pet of a character from the database. For a purge of the character
-		/// row; a soft delete keeps the pets (OnCharacterSoftDeleted).
+		/// row; a soft delete keeps the pets (OnCharacterDeleted).
 		void DeletePets(uint64 characterGuid);
 
 	private:

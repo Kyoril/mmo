@@ -13,6 +13,7 @@ through messages. One day several workers run in processes of their own, next to
 | Groups | groups: members, leader, loot rules, invitations | `src/realm_server/services/groups` |
 | Placement | which world node, shard and dungeon instance every character is in, the login queue, the dungeons that groups and characters have open, shards that close | `src/realm_server/services/placement` |
 | Operations | what concerns the whole realm: message of the day, time of day, shutdowns, switched features | `src/realm_server/services/operations` |
+| Administration | which deleted accounts of the login server are still to be removed here | `src/realm_server/services/administration` |
 
 What a worker needs for its sessions is in `src/realm_server/sessions` and in the modules (`src/realm_server/modules`). The REST API
 belongs to neither side: it asks the services by messages, as `Endpoint::Rest()`.
@@ -116,6 +117,13 @@ An account has one session, and a character one user, on whichever worker they a
   saved under its id, and before `EndUse`.
 - Call `EndUse` for every claim that was granted, also if the session that asked is gone by then.
 
+### Changing a character
+
+Deleting (by the player or an admin), restoring, renaming and purging is one message, `ChangeCharacter`, which a worker answers (`CharacterAdministration`),
+because the claims are there. It checks the order, kicks the account if the character is in use, claims the character, checks again and writes. Only then it
+tells the Directory, which publishes `CharacterDeleted` or `CharacterRenamed`; whoever keeps names has to follow the latter. The exception is a purge of a
+character that is not deleted yet: the services hear of it first, because the database removes its guild along with it.
+
 ## Two sessions of one character
 
 The number of a session (`Player::GetSessionId`) is the number of its claim, so every login has its own and it is 0 at the character selection.
@@ -208,11 +216,20 @@ world nodes (`IShardNodeLink`) and orders about characters to their workers, whi
   server is left, every worker logs its players out and answers (`StopSessions`), and then the world nodes are ordered to stop. The process ends when they are
   gone. SIGTERM does the same without a countdown.
 
+## Deleted accounts
+
+The login server keeps a list of all accounts it ever deleted. `AccountDeletionService` works through it in order, one account at a time: the Directory closes the
+account (`CloseAccount`), every character is purged, the account's own rows are removed and the position in the list is stored with them
+(`account_deletion_progress`). What fails is tried again after a minute, and the later ones wait.
+
+It asks for more after every login at the login server and whenever that has news, so a realm that was offline misses nothing. A position is an id and a
+random token. If the login server does not know it, its database is another one than before; then nothing is deleted until an admin decides.
+
 ## The REST API
 
-Every request but `/uptime`, `/create-world` and `/create-worker` is a deferred one (`WebClient::RegisterDeferredRoute`): the handler asks a service and answers through a
-`PendingAnswer` when the service does. The caller may be gone by then, so handlers hold no `WebClient`. Without an answer after five seconds, the
-status is 503. `ClusterReport` asks placement at most once in five seconds, however many ask for `/cluster`.
+Every request but `/uptime`, `/create-world`, `/create-worker` and `/world-password` is a deferred one (`WebClient::RegisterDeferredRoute`): the handler asks a service and answers through a
+`PendingAnswer` when the service does. The caller may be gone by then, so handlers hold no `WebClient`. Without an answer after five seconds (25 for
+`ChangeCharacter`), the status is 503. `ClusterReport` asks placement at most once in five seconds, however many ask for `/cluster`.
 
 ## Rooms of a channel
 

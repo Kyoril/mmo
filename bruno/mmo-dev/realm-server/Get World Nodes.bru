@@ -1,0 +1,16 @@
+meta {
+  name: Get World Nodes
+  type: http
+  seq: 20
+}
+
+get {
+  url: http://localhost:8092/worlds
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

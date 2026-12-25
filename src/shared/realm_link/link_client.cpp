@@ -3,6 +3,7 @@
 #include "link_client.h"
 
 #include "log/default_log_levels.h"
+#include "version.h"
 
 #include <utility>
 
@@ -192,7 +193,8 @@ namespace mmo
 				<< io::write<uint64>(m_hubToken)
 				<< io::write<uint64>(m_session ? m_session->GetLastReceived() : 0)
 				<< io::write_dynamic_range<uint8>(m_publicAddress)
-				<< io::write<uint16>(m_publicPort);
+				<< io::write<uint16>(m_publicPort)
+				<< io::write_dynamic_range<uint8>(String(MMO_VERSION_STR));
 			greeting.Finish();
 		});
 	}

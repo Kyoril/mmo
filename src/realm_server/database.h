@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "auth_protocol/account_deletion.h"
 #include "base/typedefs.h"
 #include "base/non_copyable.h"
 #include "base/async_database.h"
@@ -179,9 +180,6 @@ namespace mmo
 		/// Gets the list of character views for an account.
 		virtual std::optional<std::vector<CharacterView>> GetCharacterViewsByAccountId(uint64 accountId) = 0;
 
-		/// Deletes a character by GUID.
-		virtual void DeleteCharacter(uint64 characterGuid) = 0;
-
 		/// Persists the order in which the characters of an account are listed.
 		/// @param accountId The owning account. Characters of other accounts are never touched.
 		/// @param orderedGuids The account's character guids in the desired order.
@@ -245,6 +243,112 @@ namespace mmo
 		virtual void DeleteInventoryItems(uint64 characterId, const std::vector<uint16>& slots) = 0;
 	};
 
+	/// A character as somebody who changes it needs it.
+	struct AdminCharacter
+	{
+		uint64 id = 0;
+
+		/// Whose character it is. Nothing if it is deleted.
+		std::optional<uint64> account;
+
+		/// Whose character it was before it was deleted.
+		std::optional<uint64> deletedAccount;
+
+		/// Meaningless if it is deleted.
+		String name;
+
+		/// The name it had before it was deleted.
+		String deletedName;
+
+		/// Whether the name it is meant to get belongs to another character.
+		bool isNameInUse = false;
+	};
+
+	/// Which characters to list.
+	struct CharacterQuery
+	{
+		bool isDeleted = false;
+
+		/// What the name starts with. Empty for all.
+		String namePrefix;
+
+		/// Only characters that belong, or belonged, to this account. 0 for all.
+		uint64 account = 0;
+
+		/// Starts at 0.
+		uint32 page = 0;
+	};
+
+	/// A character as a list shows it.
+	struct ListedCharacter
+	{
+		uint64 id = 0;
+		String name;
+		uint64 account = 0;
+		uint32 level = 0;
+		uint32 raceId = 0;
+		uint32 classId = 0;
+		uint32 mapId = 0;
+
+		/// Empty if it is not deleted.
+		String deletedAt;
+
+		/// Whether its guild ends with it.
+		bool leadsGuild = false;
+	};
+
+	struct CharacterPage
+	{
+		static constexpr uint32 Size = 50;
+
+		/// How many characters there are on all pages.
+		uint64 total = 0;
+		std::vector<ListedCharacter> characters;
+	};
+
+	/// Changes characters nobody plays. Every method throws if the database fails.
+	struct ICharacterAdminDatabase
+	{
+		virtual ~ICharacterAdminDatabase() = default;
+
+		/// Gets a character.
+		/// @param newName The name it is meant to get, empty for the one it had before it was deleted.
+		virtual std::optional<AdminCharacter> FindCharacter(uint64 characterId, const String& newName) = 0;
+
+		/// Marks a character as deleted and frees its name for its account.
+		virtual void SoftDeleteCharacter(uint64 characterId) = 0;
+
+		/// Undoes SoftDeleteCharacter.
+		/// @returns false if the name is taken.
+		virtual bool RestoreCharacter(uint64 characterId, const String& name) = 0;
+
+		/// @returns false if the name is taken.
+		virtual bool RenameCharacter(uint64 characterId, const String& name) = 0;
+
+		/// Removes a character and everything that belongs to it for good.
+		virtual void PurgeCharacter(uint64 characterId) = 0;
+
+		virtual CharacterPage ListCharacters(const CharacterQuery& query) = 0;
+	};
+
+	/// What belongs to accounts the login server deleted. Every method throws if the database fails.
+	struct IAccountDeletionDatabase
+	{
+		virtual ~IAccountDeletionDatabase() = default;
+
+		/// Gets the last deletion that is finished, or the beginning of the list.
+		virtual auth::AccountDeletionPosition GetAccountDeletionProgress() = 0;
+
+		/// Gets all characters of an account, those it deleted included.
+		virtual std::vector<uint64> ListCharactersOfAccount(uint64 accountId) = 0;
+
+		/// Removes what else belongs to the account, and notes that its deletion is finished.
+		virtual void FinishAccountDeletion(const auth::AccountDeletion& deletion) = 0;
+
+		/// Forgets which deletions are finished.
+		virtual void ResetAccountDeletionProgress() = 0;
+	};
+
 	/// Login data of a worker process of the realm.
 	struct WorkerAuthData final
 	{
@@ -277,6 +381,18 @@ namespace mmo
 		virtual std::optional<WorkerCreationResult> CreateWorker(const String& name, const String& s, const String& v) = 0;
 	};
 
+	/// A registered world node.
+	struct WorldListEntry final
+	{
+		uint64 id = 0;
+		String name;
+
+		/// Empty as long as it never logged in.
+		String lastLogin;
+		String lastIp;
+		String lastBuild;
+	};
+
 	/// World node authentication and registration operations.
 	struct IWorldNodeDatabase
 	{
@@ -291,8 +407,17 @@ namespace mmo
 		/// Creates a new world node entry with SRP credentials.
 		virtual std::optional<WorldCreationResult> CreateWorld(const String& name, const String& s, const String& v) = 0;
 
-		/// Lists the names of all registered world nodes.
-		virtual std::optional<std::vector<String>> ListWorldNames() = 0;
+		/// Lists all registered world nodes.
+		virtual std::optional<std::vector<WorldListEntry>> ListWorlds() = 0;
+
+		/// Deletes a world node, so that it cannot log in any more. Throws if the database fails.
+		/// @returns false if there is none with this id.
+		virtual bool DeleteWorld(uint64 worldId) = 0;
+
+		/// Changes the password of a world node. Throws if the database fails.
+		/// @param s,v New salt and verifier.
+		/// @returns false if there is no node with this id.
+		virtual bool SetWorldPassword(uint64 worldId, const String& s, const String& v) = 0;
 	};
 
 	/// Group management operations.
@@ -473,6 +598,8 @@ namespace mmo
 	struct IDatabase
 		: public NonCopyable
 		, public ICharacterDatabase
+		, public ICharacterAdminDatabase
+		, public IAccountDeletionDatabase
 		, public IWorldNodeDatabase
 		, public IWorkerDatabase
 		, public IGroupDatabase
@@ -504,6 +631,8 @@ namespace mmo
 	using AsyncFriendDatabase   = AsyncDatabaseT<IFriendDatabase>;
 	using AsyncMOTDDatabase     = AsyncDatabaseT<IMOTDDatabase>;
 	using AsyncCharacterDatabase = AsyncDatabaseT<ICharacterDatabase>;
+	using AsyncCharacterAdminDatabase = AsyncDatabaseT<ICharacterAdminDatabase>;
+	using AsyncAccountDeletionDatabase = AsyncDatabaseT<IAccountDeletionDatabase>;
 	using AsyncWorldNodeDatabase = AsyncDatabaseT<IWorldNodeDatabase>;
 	using AsyncWorkerDatabase   = AsyncDatabaseT<IWorkerDatabase>;
 	using AsyncChatDatabase     = AsyncDatabaseT<IChatDatabase>;

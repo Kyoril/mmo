@@ -31,6 +31,9 @@ namespace mmo
 		/// Where it says that others reach it.
 		String publicAddress;
 		uint16 publicPort = 0;
+
+		/// The version of its program.
+		String build;
 	};
 
 	/// The side of the hub: everybody of one kind who has logged in, and the links to them. A link outlives its connection.
@@ -118,6 +121,7 @@ namespace mmo
 			uint64 lastReceived = 0;
 			String publicAddress;
 			uint16 publicPort = 0;
+			String build;
 		};
 
 	private:

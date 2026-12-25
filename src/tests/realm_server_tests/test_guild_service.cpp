@@ -755,3 +755,24 @@ TEST_CASE("The name of a guild can be asked for", "[guild]")
 	CHECK(ask(Owls) == "Owls");
 	CHECK(ask(8) == "none");
 }
+
+TEST_CASE("A renamed member has the new name in the roster", "[guild]")
+{
+	GuildFixture f;
+	f.LogIn(Lea);
+	f.LogIn(Otto, OtherWorker);
+	f.TakeLog();
+
+	f.Send(RenameCharacter{ Ina, "Irma" }, ServiceId::Directory);
+	const Lines log = f.TakeLog();
+	REQUIRE(log.size() == 2);
+	for (const std::string& line : log)
+	{
+		CHECK(line.find("roster") != std::string::npos);
+		CHECK(line.find("Irma#3") != std::string::npos);
+		CHECK(line.find("Ina") == std::string::npos);
+	}
+
+	f.Send(RemoveFromGuild{ Lea, "Irma" });
+	CHECK(f.GetRoster().find("Irma") == std::string::npos);
+}

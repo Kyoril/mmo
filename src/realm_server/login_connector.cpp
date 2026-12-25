@@ -353,8 +353,16 @@ namespace mmo
 				RegisterPacketHandler(auth::login_realm_packet::ClientAuthSessionResponse, *this, &LoginConnector::OnClientAuthSessionResponse);
 				RegisterPacketHandler(auth::login_realm_packet::KickAccount, *this, &LoginConnector::OnKickAccount);
 				RegisterPacketHandler(auth::login_realm_packet::Pong, *this, &LoginConnector::OnPong);
+				RegisterPacketHandler(auth::login_realm_packet::AccountDeletions, *this, &LoginConnector::OnAccountDeletions);
+				RegisterPacketHandler(auth::login_realm_packet::AccountDeletionsAvailable, [this](auth::IncomingPacket&)
+				{
+					deletionsAvailable();
+					return PacketParseResult::Pass;
+				});
 
 				QueueNextPing();
+				m_isLoggedIn = true;
+				deletionsAvailable();
 			}
 			else
 			{
@@ -505,6 +513,35 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	PacketParseResult LoginConnector::OnAccountDeletions(auth::IncomingPacket& packet)
+	{
+		auth::AccountDeletionBatch batch;
+		if (!(packet >> batch))
+		{
+			ELOG("Failed to read AccountDeletions packet from login server!");
+			return PacketParseResult::Disconnect;
+		}
+
+		deletionsReceived(batch);
+		return PacketParseResult::Pass;
+	}
+
+	bool LoginConnector::RequestAccountDeletions(const auth::AccountDeletionPosition& last)
+	{
+		if (!m_isLoggedIn || m_shuttingDown)
+		{
+			return false;
+		}
+
+		sendSinglePacket([&last](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::realm_login_packet::AccountDeletionsRequest);
+			packet << last;
+			packet.Finish();
+		});
+		return true;
+	}
+
 	PacketParseResult LoginConnector::OnPong(auth::IncomingPacket& packet)
 	{
 		// Nothing to do here, login server connection seems to be still alive
@@ -521,6 +558,8 @@ namespace mmo
 
 	void LoginConnector::Reset()
 	{
+		m_isLoggedIn = false;
+
 		// Reset srp6a values
 		m_B = 0;
 		m_s = 0;

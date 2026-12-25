@@ -80,17 +80,33 @@ namespace mmo
 		return member ? std::optional(Description{ node, member->credentials.name, !member->publicAddress.empty() }) : std::nullopt;
 	}
 
-	std::optional<NodeId> NodeServer::FindByName(const String& name) const
+	template<class Predicate>
+	std::optional<NodeId> NodeServer::FindIf(Predicate isWanted) const
 	{
 		std::optional<NodeId> found;
-		m_server.ForEach([&name, &found](const LinkMember& node, LinkSession&)
+		m_server.ForEach([&isWanted, &found](const LinkMember& node, LinkSession&)
 		{
-			if (node.credentials.name == name)
+			if (isWanted(node))
 			{
 				found = node.number;
 			}
 		});
 		return found;
+	}
+
+	std::optional<NodeId> NodeServer::FindByName(const String& name) const
+	{
+		return FindIf([&name](const LinkMember& node) { return node.credentials.name == name; });
+	}
+
+	std::optional<NodeId> NodeServer::FindRegistered(const uint64 id) const
+	{
+		return FindIf([id](const LinkMember& node) { return node.credentials.id == id; });
+	}
+
+	void NodeServer::Remove(const NodeId node)
+	{
+		m_server.GiveUp(node, "it was removed");
 	}
 
 	void NodeServer::StopNode(const NodeId node)

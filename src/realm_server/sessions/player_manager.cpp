@@ -30,6 +30,18 @@ namespace mmo
 		{
 			KickConnection(message.connection, message.hasReason ? std::optional(static_cast<auth::SessionKickReason>(message.reason)) : std::nullopt);
 		});
+
+		// Clients keep the names they once asked for.
+		m_bus.Subscribe<CharacterRenamed>(m_bus.GetWorker(), [this](const CharacterRenamed& event)
+		{
+			ForEachPlayer([&event](Player& player)
+			{
+				if (player.GetWorld())
+				{
+					player.SendName(event.character, event.name);
+				}
+			});
+		});
 	}
 
 	PlayerManager::~PlayerManager()
@@ -109,11 +121,6 @@ namespace mmo
 	void PlayerManager::OnLevelChanged(const Player& player)
 	{
 		m_presence.SetLevel(player.GetSessionId(), static_cast<uint8>(player.GetCharacterLevel()));
-	}
-
-	void PlayerManager::OnCharacterDeleting(const uint64 characterGuid)
-	{
-		m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), DeleteCharacter{ characterGuid });
 	}
 
 	void PlayerManager::NotifyMail(const uint64 characterGuid)

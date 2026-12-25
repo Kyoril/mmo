@@ -236,7 +236,25 @@ TEST_CASE_METHOD(NodeFixture, "A node gets a number, and every worker hears of i
 	CHECK(found->isDirect);
 	CHECK(server->FindByName("NODE") == loggedIn[0]);
 	CHECK_FALSE(server->FindByName("OTHER"));
+	CHECK(server->FindRegistered(1) == loggedIn[0]);
+	CHECK_FALSE(server->FindRegistered(2));
 	CHECK(server->GetCount() == 1);
+}
+
+TEST_CASE_METHOD(NodeFixture, "A node that is removed is lost at once, the others stay", "[node_server]")
+{
+	TestNode node{ io, now };
+	TestNode other{ io, now };
+	LogIn(node);
+	LogIn(other, "OTHER");
+	server->Remove(loggedIn[0]);
+	CHECK(lost == std::vector<NodeId>{ loggedIn[0] });
+	CHECK_FALSE(server->Find(loggedIn[0]));
+	CHECK(server->Find(loggedIn[1]));
+	server->Remove(loggedIn[0]);
+	CHECK(lost.size() == 1);
+	RunIdle();
+	CHECK(first.gone == std::vector<NodeId>{ loggedIn[0] });
 }
 
 TEST_CASE_METHOD(NodeFixture, "Each pair of node and worker has its own link number and secret", "[node_server]")

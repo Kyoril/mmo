@@ -32,6 +32,10 @@ namespace mmo
 		/// @param answer Called once, as soon as the session is the only one of the account or will never be.
 		void Open(uint64 account, WorkerId worker, uint64 connection, Answer answer);
 
+		/// The account was deleted: its sessions are made to go, and so is every session that is opened later.
+		/// @param closed Called once, as soon as it has none.
+		void CloseForGood(uint64 account, std::function<void()> closed);
+
 		/// A session is over, whether it was open or still waiting. Ignored if it is not known.
 		void Close(uint64 account, WorkerId worker, uint64 connection);
 
@@ -59,5 +63,8 @@ namespace mmo
 
 		/// By account, oldest first. Only the last one can be waiting without having been kicked.
 		std::unordered_map<uint64, std::vector<Session>> m_accounts;
+
+		/// Deleted accounts, each with who waits until its sessions are gone.
+		std::unordered_map<uint64, std::vector<std::function<void()>>> m_closed;
 	};
 }

@@ -2,9 +2,11 @@
 
 #include "program.h"
 #include "login_connector.h"
+#include "sessions/character_administration.h"
 #include "sessions/player_manager.h"
 #include "messaging/message_bus.h"
 #include "services/channels/channel_service.h"
+#include "services/administration/account_deletion_service.h"
 #include "services/directory/directory_service.h"
 #include "services/friends/friend_service.h"
 #include "services/groups/group_service.h"
@@ -240,6 +242,8 @@ namespace mmo
 		AsyncMOTDDatabase   asyncMotdDb{ makeWorker(InterfaceTag<IMOTDDatabase>{}), sync };
 		AsyncChatChannelDatabase asyncChatChannelDb{ makeWorker(InterfaceTag<IChatChannelDatabase>{}), sync };
 		AsyncPetDatabase    asyncPetDb{ makeWorker(InterfaceTag<IPetDatabase>{}), sync };
+		AsyncCharacterAdminDatabase asyncCharacterAdminDb{ makeWorker(InterfaceTag<ICharacterAdminDatabase>{}), sync };
+		AsyncAccountDeletionDatabase asyncAccountDeletionDb{ makeWorker(InterfaceTag<IAccountDeletionDatabase>{}), sync };
 		AsyncTutorialDatabase asyncTutorialDb{ makeWorker(InterfaceTag<ITutorialDatabase>{}), sync };
 
 		/////////////////////////////////////////////////////////////////////////////////////////////////
@@ -312,6 +316,7 @@ namespace mmo
 		}
 
 		WorldManager worldManager{ messageBus, afterWrites };
+		CharacterAdministration characterAdministration{ messageBus, worldManager.GetCharacterClaims(), asyncCharacterAdminDb };
 
 		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
 		OperationsService operationsService{ messageBus, asyncMotdDb, nodeServer,
@@ -344,13 +349,10 @@ namespace mmo
 		{
 			ILOG("World node " << node.credentials.name << " logged in from " << node.remoteAddress);
 			operationsService.OnNodeReady(node.number);
-
-			// Versions that differ are refused at the login, so there is no other one to note.
-			const String versions = std::to_string(auth::ProtocolVersion) + "." + std::to_string(game::ProtocolVersion);
 			asyncDatabase.asyncRequestKeyed<void>(node.credentials.id,
-				[id = node.credentials.id, address = node.remoteAddress, sessionKey = node.sessionKey.asHexStr(), versions](auto&& database)
+				[id = node.credentials.id, address = node.remoteAddress, sessionKey = node.sessionKey.asHexStr(), build = node.build](auto&& database)
 				{
-					database->WorldLogin(id, sessionKey, address, versions);
+					database->WorldLogin(id, sessionKey, address, build);
 				},
 				[name = node.credentials.name](const bool success)
 				{
@@ -408,6 +410,8 @@ namespace mmo
 		modules.Add(std::make_unique<ChannelModule>(messageBus, playerManager));
 		modules.Add(std::make_unique<PlacementModule>(messageBus, playerManager, worldManager, groupSessions, project));
 
+		messageBus.Subscribe<CharacterDeleted>(messageBus.GetWorker(), [&modules](const CharacterDeleted& event) { modules.OnCharacterDeleted(event.character); });
+
 		std::vector<ChannelDefinition> channelDefinitions;
 		for (const auto& entry : project.chatChannels.getTemplates().entry())
 		{
@@ -458,19 +462,25 @@ namespace mmo
 				return map ? ClusterMap{ map->name(), map->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL } : ClusterMap{};
 			},
 			[&timerQueue]() { return timerQueue.GetNow(); } };
-		if (auto names = databasePool->Primary().ListWorldNames())
+		if (const auto worlds = databasePool->Primary().ListWorlds())
 		{
-			for (String& name : *names)
+			for (const WorldListEntry& world : *worlds)
 			{
-				clusterReport.AddRegisteredNode(std::move(name));
+				clusterReport.AddRegisteredNode(world.name);
 			}
 		}
 
+		// The login connection is made further down.
+		std::shared_ptr<LoginConnector> loginConnector;
+		AccountDeletionService accountDeletions{ messageBus, asyncAccountDeletionDb,
+			[&loginConnector](const auth::AccountDeletionPosition& last) { return loginConnector && loginConnector->RequestAccountDeletions(last); } };
+
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
-		updateShards = [&updateShards, &placementService, &groupService, &timerQueue, &messageBus]()
+		updateShards = [&updateShards, &placementService, &groupService, &accountDeletions, &timerQueue, &messageBus]()
 		{
 			messageBus.Update();
+			accountDeletions.Update(timerQueue.GetNow());
 			groupService.Update(timerQueue.GetNow());
 			placementService.Update();
 			timerQueue.AddEvent([&updateShards]() { updateShards(); }, timerQueue.GetNow() + constants::OneSecond);
@@ -482,7 +492,9 @@ namespace mmo
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 
 		// Setup the login connector and connect to the login server
-		auto loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, playerManager, messageBus);
+		loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, playerManager, messageBus);
+		const scoped_connection deletionsAvailable{ loginConnector->deletionsAvailable.connect([&accountDeletions]() { accountDeletions.OnAvailable(); }) };
+		const scoped_connection deletionsReceived{ loginConnector->deletionsReceived.connect([&accountDeletions](const auth::AccountDeletionBatch& batch) { accountDeletions.OnReceived(batch); }) };
 		if (!loginConnector->Login(config.loginServerAddress, config.loginServerPort, config.realmName, config.realmPasswordHash))
 		{
 			return 1;
@@ -574,7 +586,8 @@ namespace mmo
 			databasePool->Primary(),
 			messageBus,
 			nodeServer,
-			clusterReport
+			clusterReport,
+			project
 		);
 
 		/////////////////////////////////////////////////////////////////////////////////////////////////

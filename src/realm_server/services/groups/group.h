@@ -59,6 +59,9 @@ namespace mmo
 		bool Remove(uint64 character);
 
 		/// @returns false if the character is no member.
+		bool SetName(uint64 character, String name);
+
+		/// @returns false if the character is no member.
 		bool SetLeader(uint64 character);
 
 		/// Changes the loot rules. With MasterLoot, the leader hands out loot if the master is no member.

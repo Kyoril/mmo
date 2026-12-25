@@ -82,7 +82,8 @@ namespace mmo
 				>> io::read<uint64>(greeting.hubToken)
 				>> io::read<uint64>(greeting.lastReceived)
 				>> io::read_container<uint8>(greeting.publicAddress)
-				>> io::read<uint16>(greeting.publicPort)) || greeting.token == 0)
+				>> io::read<uint16>(greeting.publicPort)
+				>> io::read_container<uint8>(greeting.build)) || greeting.token == 0)
 			{
 				return PacketParseResult::Disconnect;
 			}
@@ -255,6 +256,7 @@ namespace mmo
 		entry.member.remoteAddress = client.connection->getRemoteAddress().to_string();
 		entry.member.publicAddress = greeting.publicAddress;
 		entry.member.publicPort = greeting.publicPort;
+		entry.member.build = greeting.build;
 		entry.token = greeting.token;
 		entry.session = std::make_shared<LinkSession>(m_now, m_settings.hold, [this, number](auth::IncomingPacket& packet) { return m_received(number, packet); });
 		entry.client = &client;

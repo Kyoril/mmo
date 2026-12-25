@@ -29,8 +29,8 @@ For error conditions, the server returns an appropriate HTTP status code along w
 - `status`: An error code that identifies the type of error
 - `message`: A human-readable description of the error
 
-Every endpoint except `/uptime`, `/create-world` and `/create-worker` can answer `503 Service Unavailable` with the status `UNAVAILABLE`: the part of the realm that knows
-the answer did not reply within five seconds. An order may still have been carried out.
+Every endpoint except `/uptime`, `/create-world`, `/create-worker`, `/world-password` can answer `503 Service Unavailable` with the status `UNAVAILABLE`: the part of the realm that knows
+the answer did not reply within five seconds (25 for orders that change a character). An order may still have been carried out.
 
 Keep the connection open until the answer arrives. A caller that closes its sending side after the request (`nc -N`) gets none.
 
@@ -149,6 +149,43 @@ Creates a new world node with authentication credentials.
 }
 ```
 
+#### GET /worlds
+
+Lists the registered world nodes, connected or not.
+
+**Response:**
+```json
+{
+  "worlds": [
+    { "id": 1, "name": "WORLD01", "lastLogin": "2026-12-25 04:46:10", "lastIp": "10.0.0.5", "lastBuild": "0.3.0.5217", "connected": true, "players": 12 }
+  ]
+}
+```
+
+#### POST /delete-world
+
+Removes the login of a world node. If it is connected, it is thrown out.
+
+**Request Parameters:**
+- `id` (required): The number of the node from `/worlds`
+- `force` (optional): `1` also deletes a node with players on it. They lose the connection
+
+**Response Status Codes:**
+- `200 OK`: The node is gone
+- `400 Bad Request`: Missing or invalid parameter
+- `404 Not Found`: `WORLD_NOT_FOUND`
+- `409 Conflict`: `NODE_HAS_PLAYERS`, with their number in `players`. Retire the node first (`/nodes/retire`) or use `force`
+
+#### POST /world-password
+
+Gives a world node a new password. A connected node stays; it needs the new password the next time it connects.
+
+**Request Parameters:**
+- `id` (required): The number of the node from `/worlds`
+- `password` (required): The new password
+
+**Response Status Codes:** `200 OK`, `400 Bad Request`, `404 Not Found` (`WORLD_NOT_FOUND`), `500 Internal Server Error`
+
 #### POST /create-worker
 
 Creates the login of a worker process for a realm that runs distributed over several processes. A realm in one process needs none.
@@ -162,6 +199,62 @@ Creates the login of a worker process for a realm that runs distributed over sev
 - `400 Bad Request`: Missing required parameters
 - `409 Conflict`: Worker name already in use (`WORKER_NAME_ALREADY_IN_USE`)
 - `500 Internal Server Error`: Failed to create worker
+
+### Characters
+
+#### GET /characters
+
+Lists characters by name, 50 per page.
+
+**Request Parameters:**
+- `state` (optional): `active` (default) or `deleted`
+- `name` (optional): What the name begins with. Deleted characters are found by the name they had
+- `account` (optional): The id of an account
+- `page` (optional): Starts at 1
+
+**Response:**
+```json
+{
+  "characters": [
+    { "id": 17, "name": "Anna", "account": 4, "level": 8, "race": "Human", "class": "Mage", "map": "Alestia", "online": true, "deletedAt": null, "leadsGuild": false }
+  ],
+  "total": 1,
+  "pageSize": 50
+}
+```
+
+#### POST /delete-character, /restore-character, /rename-character, /purge-character
+
+Change one character. If somebody plays it, the account is kicked first and the realm waits until the world node saved the character.
+
+- `/delete-character`: like the player does it. The character leaves its guild and group, and its name is free. It can be restored.
+- `/restore-character`: gives a deleted character back to its account, under `name` or the name it had.
+- `/rename-character`: gives it the name `name`. Friends, guild, group and everybody in the world see it at once.
+- `/purge-character`: removes a deleted character for good.
+
+**Request Parameters:**
+- `id` (required): The id of the character
+- `name`: The new name, 3 to 12 letters. Required to rename, optional to restore
+
+**Response Status Codes:**
+- `200 OK`: Done
+- `400 Bad Request`: Missing parameter, or `INVALID_NAME`
+- `404 Not Found`: `CHARACTER_NOT_FOUND`
+- `409 Conflict`: `NAME_IN_USE`, `NOT_DELETED`, `ALREADY_DELETED`, or `CHARACTER_BUSY`: the character did not become free within 15 seconds. Nothing was changed
+- `500 Internal Server Error`: The database failed
+
+### Deleted accounts
+
+#### GET /account-deletions
+
+Says how far the realm is with removing accounts that were deleted at the login server: `{"state": "ok"}`, `"working"` or `"blocked"`. Blocked means that the
+login server has another database than before, see [deployment.md](deployment.md#restoring-the-login-database).
+
+#### POST /account-deletions/restart
+
+Starts from the beginning of the login server's list. Only does something while it is blocked. Answers with the state as above.
+
+**Do not use it with a login database of other accounts:** characters whose account ids are in that list are deleted for good.
 
 ### Shards
 

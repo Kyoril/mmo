@@ -1,0 +1,20 @@
+meta {
+  name: Delete Realm
+  type: http
+  seq: 21
+}
+
+post {
+  url: http://localhost:8090/delete-realm
+  body: formUrlEncoded
+  auth: inherit
+}
+
+body:form-urlencoded {
+  realm: 1
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -14,6 +14,13 @@ namespace mmo
 
 	void AccountRegistry::Open(const uint64 account, const WorkerId worker, const uint64 connection, Answer answer)
 	{
+		if (m_closed.contains(account))
+		{
+			answer(false);
+			m_kick(worker, connection, auth::session_kick_reason::AccountDeleted);
+			return;
+		}
+
 		KickAll(account, auth::session_kick_reason::LoggedInElsewhere);
 
 		std::vector<Session>& sessions = m_accounts[account];
@@ -22,6 +29,19 @@ namespace mmo
 		{
 			Complete(sessions.back(), true);
 		}
+	}
+
+	void AccountRegistry::CloseForGood(const uint64 account, std::function<void()> closed)
+	{
+		std::vector<std::function<void()>>& waiting = m_closed[account];
+		if (!m_accounts.contains(account))
+		{
+			closed();
+			return;
+		}
+
+		waiting.push_back(std::move(closed));
+		KickAll(account, auth::session_kick_reason::AccountDeleted);
 	}
 
 	void AccountRegistry::Close(const uint64 account, const WorkerId worker, const uint64 connection)
@@ -44,6 +64,13 @@ namespace mmo
 		if (sessions.empty())
 		{
 			m_accounts.erase(it);
+			if (const auto deleted = m_closed.find(account); deleted != m_closed.end())
+			{
+				for (const std::function<void()>& closed : std::exchange(deleted->second, {}))
+				{
+					closed();
+				}
+			}
 		}
 		else if (sessions.size() == 1)
 		{

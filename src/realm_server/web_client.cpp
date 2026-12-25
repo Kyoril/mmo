@@ -6,6 +6,8 @@
 #include "database.h"
 #include "nodes/node_server.h"
 #include "rest_forms.h"
+#include "server_login.h"
+#include "services/administration/administration_messages.h"
 #include "services/directory/directory_messages.h"
 #include "services/operations/operations_messages.h"
 #include "services/placement/placement_messages.h"
@@ -18,11 +20,13 @@
 #include "game/subsystem.h"
 #include "game/time_of_day.h"
 #include "log/default_log_levels.h"
+#include "proto_data/project.h"
 
 #include "nlohmann/json.hpp"
 
 #include <algorithm>
 #include <charconv>
+#include <limits>
 
 using json = nlohmann::json;
 
@@ -36,6 +40,7 @@ namespace mmo
 		using Answer = std::shared_ptr<web::PendingAnswer>;
 
 		constexpr Endpoint Operations = Endpoint::Service(ServiceId::Operations);
+		constexpr Endpoint Administration = Endpoint::Service(ServiceId::Administration);
 		constexpr Endpoint Placement = Endpoint::Service(ServiceId::Placement);
 
 		void SendJsonResponse(web::WebResponse& response, const json& jsonObject)
@@ -62,7 +67,7 @@ namespace mmo
 
 		/// Asks a service. The handler is only called if it answers.
 		template<class T, class Handler>
-		void ask(WebService& service, const Endpoint receiver, const T& request, const Answer& answer, Handler handler)
+		void ask(WebService& service, const Endpoint receiver, const T& request, const Answer& answer, Handler handler, const GameTime limit = DefaultRequestLimit)
 		{
 			service.GetMessageBus().Request(Endpoint::Rest(), receiver, request, [answer, handler = std::move(handler)](const std::optional<typename T::Answer>& result)
 			{
@@ -72,7 +77,7 @@ namespace mmo
 					return;
 				}
 				handler(*result);
-			});
+			}, limit);
 		}
 
 		json toJson(const RealmStateKnown& state)
@@ -445,32 +450,6 @@ namespace mmo
 			});
 		}
 
-		std::pair<BigNumber, BigNumber> calculateSV(String& id, String& password)
-		{
-			std::transform(id.begin(), id.end(), id.begin(), ::toupper);
-			std::transform(password.begin(), password.end(), password.begin(), ::toupper);
-
-			// Calculate auth hash
-			const std::string authString = id + ":" + password;
-			const SHA1Hash authHash = sha1(authString.c_str(), authString.size());
-
-			BigNumber s;
-			s.setRand(32 * 8);
-
-			HashGeneratorSha1 gen;
-
-			// Calculate x
-			BigNumber x;
-			gen.update((const char*)s.asByteArray().data(), s.getNumBytes());
-			gen.update((const char*)authHash.data(), authHash.size());
-			const SHA1Hash x_hash = gen.finalize();
-			x.setBinary(x_hash.data(), x_hash.size());
-
-			// Calculate v
-			BigNumber v = constants::srp::g.modExp(x, constants::srp::N);
-			return std::make_pair(s, v);
-		}
-
 		/// Creates the login of another server from the name ('id') and the password in the request.
 		/// @param nameInUse,message The answer if there is one with this name.
 		/// @param create Stores it. Returns whether it is new, or nothing if that failed.
@@ -502,12 +481,10 @@ namespace mmo
 			}
 
 			// Generate salt and verifier data
-			String id = accountIdIt->second;
-			String password = accountPassIt->second;
-			const auto [s, v] = calculateSV(id, password);
+			const auto [name, s, v] = MakeServerLogin(accountIdIt->second, accountPassIt->second);
 
 			// Execute
-			if (const std::optional<bool> isNew = create(id, s.asHexStr(), v.asHexStr()))
+			if (const std::optional<bool> isNew = create(name, s, v))
 			{
 				if (!*isNew)
 				{
@@ -547,6 +524,324 @@ namespace mmo
 					return result ? std::optional(*result == WorkerCreationResult::Success) : std::nullopt;
 				});
 		}
+
+		/// Runs what needs the database. If that fails, the answer is an internal error.
+		/// @returns false if it failed.
+		bool useDatabase(const Answer& answer, const std::function<void()>& use)
+		{
+			try
+			{
+				use();
+				return true;
+			}
+			catch (const std::exception& error)
+			{
+				ELOG("A request to the REST API failed: " << error.what());
+				sendRefusal(answer, Status::InternalServerError, "INTERNAL_SERVER_ERROR", "The database did not do it");
+				return false;
+			}
+		}
+
+		void sendUnknownWorld(const Answer& answer)
+		{
+			sendRefusal(answer, Status::NotFound, "WORLD_NOT_FOUND", "There is no world node with this id");
+		}
+
+		/// Reads the id of a registered world node or a character ('id'). Without one, the request is refused.
+		std::optional<uint64> requireId(const Request& request, const Answer& answer)
+		{
+			const std::optional<uint64> id = ReadId(request.getPostFormArguments(), "id");
+			if (!id)
+			{
+				sendRefusal(answer, Status::BadRequest, "MISSING_PARAMETER", "Missing or invalid parameter 'id'");
+			}
+			return id;
+		}
+
+		uint32 getPlayers(const NodeList& nodes, const std::optional<NodeId> node)
+		{
+			const auto listed = std::ranges::find_if(nodes.nodes, [node](const ListedNode& entry) { return entry.id == node; });
+			return listed != nodes.nodes.end() ? listed->players : 0;
+		}
+
+		void getWorlds(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Placement, ListNodes(), answer, [&service, answer](const NodeList& nodes)
+			{
+				const auto worlds = service.GetDatabase().ListWorlds();
+				if (!worlds)
+				{
+					sendRefusal(answer, Status::InternalServerError, "INTERNAL_SERVER_ERROR", "The world nodes could not be read");
+					return;
+				}
+
+				json list = json::array();
+				for (const WorldListEntry& entry : *worlds)
+				{
+					const std::optional<NodeId> node = service.GetNodes().FindRegistered(entry.id);
+					list.push_back({
+						{ "id", entry.id },
+						{ "name", entry.name },
+						{ "lastLogin", entry.lastLogin },
+						{ "lastIp", entry.lastIp },
+						{ "lastBuild", entry.lastBuild },
+						{ "connected", node.has_value() },
+						{ "players", getPlayers(nodes, node) }
+					});
+				}
+				sendJson(answer, { { "worlds", list } });
+			});
+		}
+
+		void deleteWorld(WebService& service, const Request& request, const Answer& answer)
+		{
+			const std::optional<uint64> id = requireId(request, answer);
+			if (!id)
+			{
+				return;
+			}
+
+			const auto& arguments = request.getPostFormArguments();
+			const auto force = arguments.find("force");
+			ask(service, Placement, ListNodes(), answer, [&service, answer, id = *id, isForced = force != arguments.end() && force->second == "1"](const NodeList& nodes)
+			{
+				const std::optional<NodeId> node = service.GetNodes().FindRegistered(id);
+				if (const uint32 players = getPlayers(nodes, node); players > 0 && !isForced)
+				{
+					sendJson(answer, { { "status", "NODE_HAS_PLAYERS" }, { "message", "Players are on this world node" }, { "players", players } }, Status::Conflict);
+					return;
+				}
+
+				useDatabase(answer, [&]()
+				{
+					const std::vector<WorldListEntry> before = service.GetDatabase().ListWorlds().value_or(std::vector<WorldListEntry>());
+					if (!service.GetDatabase().DeleteWorld(id))
+					{
+						sendUnknownWorld(answer);
+						return;
+					}
+
+					// Old rows can share a name.
+					const auto deleted = std::ranges::find(before, id, &WorldListEntry::id);
+					if (deleted != before.end() && std::ranges::count(before, deleted->name, &WorldListEntry::name) == 1)
+					{
+						service.GetClusterReport().RemoveRegisteredNode(deleted->name);
+					}
+					if (node)
+					{
+						service.GetNodes().Remove(*node);
+					}
+					sendJson(answer, { { "status", "SUCCESS" } });
+				});
+			});
+		}
+
+		void setWorldPassword(WebService& service, const Request& request, const Answer& answer)
+		{
+			const std::optional<uint64> id = requireId(request, answer);
+			if (!id)
+			{
+				return;
+			}
+
+			const auto& arguments = request.getPostFormArguments();
+			const auto password = arguments.find("password");
+			if (password == arguments.end() || password->second.empty())
+			{
+				sendRefusal(answer, Status::BadRequest, "MISSING_PARAMETER", "Missing parameter 'password'");
+				return;
+			}
+
+			useDatabase(answer, [&]()
+			{
+				const auto worlds = service.GetDatabase().ListWorlds();
+				if (!worlds)
+				{
+					sendRefusal(answer, Status::InternalServerError, "INTERNAL_SERVER_ERROR", "The world nodes could not be read");
+					return;
+				}
+
+				// The name is part of what the verifier is made of.
+				const auto world = std::ranges::find(*worlds, *id, &WorldListEntry::id);
+				if (world == worlds->end())
+				{
+					sendUnknownWorld(answer);
+					return;
+				}
+
+				const ServerLogin login = MakeServerLogin(world->name, password->second);
+				if (!service.GetDatabase().SetWorldPassword(*id, login.s, login.v))
+				{
+					sendUnknownWorld(answer);
+					return;
+				}
+				sendJson(answer, { { "status", "SUCCESS" } });
+			});
+		}
+
+		/// Reads which characters are wanted from the query of the request.
+		/// @returns nothing if there is something wrong with it.
+		std::optional<CharacterQuery> readCharacterQuery(const Request& request)
+		{
+			const auto& arguments = request.getPathArguments();
+			const auto get = [&arguments](const char* const name)
+			{
+				const auto it = arguments.find(name);
+				return it != arguments.end() ? it->second : String();
+			};
+
+			CharacterQuery query;
+			const String state = get("state");
+			if (!state.empty() && state != "active" && state != "deleted")
+			{
+				return std::nullopt;
+			}
+			query.isDeleted = state == "deleted";
+			query.namePrefix = get("name");
+
+			if (!get("account").empty())
+			{
+				const std::optional<uint64> account = ReadId(arguments, "account");
+				if (!account)
+				{
+					return std::nullopt;
+				}
+				query.account = *account;
+			}
+
+			// The first page has the number 1.
+			if (!get("page").empty())
+			{
+				const std::optional<uint64> page = ReadId(arguments, "page");
+				if (!page || *page > std::numeric_limits<uint32>::max())
+				{
+					return std::nullopt;
+				}
+				query.page = static_cast<uint32>(*page - 1);
+			}
+			return query;
+		}
+
+		template<class Manager>
+		String getEntryName(const Manager& manager, const uint32 id)
+		{
+			const auto* const entry = manager.getById(id);
+			return entry ? entry->name() : String();
+		}
+
+		void getCharacters(WebService& service, const Request& request, const Answer& answer)
+		{
+			const std::optional<CharacterQuery> query = readCharacterQuery(request);
+			if (!query)
+			{
+				sendRefusal(answer, Status::BadRequest, "INVALID_PARAMETER", "Invalid parameter 'state', 'account' or 'page'");
+				return;
+			}
+
+			CharacterPage page;
+			if (!useDatabase(answer, [&]() { page = service.GetDatabase().ListCharacters(*query); }))
+			{
+				return;
+			}
+
+			NameCharacters online;
+			for (const ListedCharacter& character : page.characters)
+			{
+				online.characters.push_back(character.id);
+			}
+			ask(service, Endpoint::Service(ServiceId::Directory), online, answer, [&service, answer, page](const CharactersNamed& named)
+			{
+				const proto::Project& project = service.GetProject();
+				json list = json::array();
+				for (size_t i = 0; i < page.characters.size(); ++i)
+				{
+					const ListedCharacter& character = page.characters[i];
+					list.push_back({
+						{ "id", character.id },
+						{ "name", character.name },
+						{ "account", character.account },
+						{ "level", character.level },
+						{ "race", getEntryName(project.races, character.raceId) },
+						{ "class", getEntryName(project.classes, character.classId) },
+						{ "map", getEntryName(project.maps, character.mapId) },
+						{ "online", i < named.names.size() && !named.names[i].empty() },
+						{ "deletedAt", character.deletedAt.empty() ? json(nullptr) : json(character.deletedAt) },
+						{ "leadsGuild", character.leadsGuild }
+					});
+				}
+				sendJson(answer, { { "characters", list }, { "total", page.total }, { "pageSize", CharacterPage::Size } });
+			});
+		}
+
+		/// Asks how far the realm is with removing deleted accounts, or orders to start again.
+		template<class T>
+		void handleAccountDeletions(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Administration, T(), answer, [answer](const AccountDeletionsKnown& known)
+			{
+				const char* const states[] = { "ok", "working", "blocked" };
+				sendJson(answer, { { "state", states[static_cast<uint8>(known.state)] } });
+			});
+		}
+
+		void sendChangeResult(const Answer& answer, const CharacterChangeResult result)
+		{
+			switch (result)
+			{
+			case CharacterChangeResult::Done:
+				sendJson(answer, { { "status", "SUCCESS" } });
+				return;
+			case CharacterChangeResult::NotFound:
+				sendRefusal(answer, Status::NotFound, "CHARACTER_NOT_FOUND", "There is no character with this id");
+				return;
+			case CharacterChangeResult::InvalidName:
+				sendRefusal(answer, Status::BadRequest, "INVALID_NAME", "A name has 3 to 12 letters");
+				return;
+			case CharacterChangeResult::NameInUse:
+				sendRefusal(answer, Status::Conflict, "NAME_IN_USE", "Another character has this name");
+				return;
+			case CharacterChangeResult::Busy:
+				sendRefusal(answer, Status::Conflict, "CHARACTER_BUSY", "The character did not become free in time. Nothing was changed");
+				return;
+			case CharacterChangeResult::NotDeleted:
+				sendRefusal(answer, Status::Conflict, "NOT_DELETED", "The character is not deleted");
+				return;
+			case CharacterChangeResult::AlreadyDeleted:
+				sendRefusal(answer, Status::Conflict, "ALREADY_DELETED", "The character is deleted");
+				return;
+			default:
+				sendRefusal(answer, Status::InternalServerError, "INTERNAL_SERVER_ERROR", "The character could not be changed");
+				return;
+			}
+		}
+
+		template<CharacterAction Action>
+		void changeCharacter(WebService& service, const Request& request, const Answer& answer)
+		{
+			const std::optional<uint64> id = requireId(request, answer);
+			if (!id)
+			{
+				return;
+			}
+
+			// The bus writes the length of a name in one byte.
+			const auto& arguments = request.getPostFormArguments();
+			const auto name = arguments.find("name");
+			if (name != arguments.end() && name->second.size() > std::numeric_limits<uint8>::max())
+			{
+				sendChangeResult(answer, CharacterChangeResult::InvalidName);
+				return;
+			}
+
+			const std::vector<WorkerId> workers = service.GetMessageBus().GetWorkers();
+			if (workers.empty())
+			{
+				sendUnavailable(answer);
+				return;
+			}
+			ask(service, Endpoint::Worker(workers.front()), ChangeCharacter{ Action, *id, name != arguments.end() ? name->second : String() }, answer,
+				[answer](const CharacterChanged& changed) { sendChangeResult(answer, changed.result); }, CharacterChangeLimit);
+		}
 	}
 
 	WebClient::WebClient(WebService& webService, std::shared_ptr<Client> connection)
@@ -582,6 +877,16 @@ namespace mmo
 		route(Type::Get, "/nodes", getNodes);
 		route(Type::Post, "/nodes/retire", retireNode);
 		route(Type::Post, "/nodes/retire/cancel", cancelRetiring);
+		route(Type::Get, "/worlds", getWorlds);
+		route(Type::Post, "/delete-world", deleteWorld);
+		route(Type::Post, "/world-password", setWorldPassword);
+		route(Type::Get, "/account-deletions", handleAccountDeletions<AskAccountDeletions>);
+		route(Type::Post, "/account-deletions/restart", handleAccountDeletions<RestartAccountDeletions>);
+		route(Type::Get, "/characters", getCharacters);
+		route(Type::Post, "/delete-character", changeCharacter<CharacterAction::Delete>);
+		route(Type::Post, "/restore-character", changeCharacter<CharacterAction::Restore>);
+		route(Type::Post, "/rename-character", changeCharacter<CharacterAction::Rename>);
+		route(Type::Post, "/purge-character", changeCharacter<CharacterAction::Purge>);
 	}
 
 	void WebClient::handleRequest(const net::http::IncomingRequest& request, web::WebResponse& response)

@@ -10,6 +10,7 @@
 #include <exception>
 #include <optional>
 
+#include "auth_protocol/account_deletion.h"
 #include "base/sha1.h"
 
 namespace mmo
@@ -87,6 +88,8 @@ namespace mmo
 		bool bannedOnly = false;
 		uint32 page = 1;
 		uint32 limit = 100;
+		/// Only these accounts, unless empty.
+		std::vector<uint64> ids;
 	};
 
 	/// Single row returned by GetAccountList.
@@ -271,8 +274,33 @@ namespace mmo
 		/// @param reason Reason for the unban.
 		virtual void UnbanAccountByName(const std::string& accountName, const std::string& reason) = 0;
 
+		/// Deletes an account for good and enters it in the list the realms work through (see GetAccountDeletions).
+		/// Throws if the database fails; nothing is changed then.
+		/// @param name Name of the account.
+		/// @returns The id the account had, or an empty optional if there is no such account.
+		virtual std::optional<uint64> DeleteAccount(const std::string& name) = 0;
+
+		/// Gets the deleted accounts that follow an entry of the list, oldest first. Throws if the database fails.
+		/// @param last The last entry the realm has finished. An id of 0 means the beginning and is always known.
+		/// @param limit Maximum number of entries to return.
+		virtual auth::AccountDeletionBatch GetAccountDeletions(const auth::AccountDeletionPosition& last, uint32 limit) = 0;
+
 		/// Returns a paginated, filtered, sorted list of accounts.
 		virtual AccountListResult GetAccountList(const AccountListParams& params) = 0;
+
+		/// Deletes a realm with its feature requirements and player count samples. Throws if the database fails.
+		/// @returns false if there is no such realm.
+		virtual bool DeleteRealm(uint32 realmId) = 0;
+
+		/// Changes the password a realm logs in with. Throws if the database fails.
+		/// @param s SRP salt value.
+		/// @param v SRP verifier value.
+		/// @returns false if there is no such realm.
+		virtual bool SetRealmPassword(uint32 realmId, const std::string& s, const std::string& v) = 0;
+
+		/// Gets the name of a realm. Throws if the database fails.
+		/// @returns The name, or an empty optional if there is no such realm.
+		virtual std::optional<std::string> GetRealmNameById(uint32 realmId) = 0;
 
 		/// Returns every registered realm row from the database.
 		virtual std::vector<RealmListEntry> GetRealmList() = 0;

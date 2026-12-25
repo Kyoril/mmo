@@ -1,0 +1,16 @@
+meta {
+  name: Restart Account Deletions
+  type: http
+  seq: 29
+}
+
+post {
+  url: http://localhost:8092/account-deletions/restart
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

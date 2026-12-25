@@ -3,6 +3,11 @@
 #include "catch.hpp"
 
 #include "realm_server/rest_forms.h"
+#include "realm_server/server_login.h"
+
+#include "base/big_number.h"
+#include "base/constants.h"
+#include "base/sha1.h"
 #include "realm_server/services/placement/placement_messages.h"
 #include "realm_server/services/placement/shard_directory.h"
 
@@ -31,4 +36,38 @@ TEST_CASE("A countdown is a number of seconds", "[rest_forms]")
 
 	// This number stands for the configured time.
 	CHECK_FALSE(read("4294967295"));
+}
+
+TEST_CASE("An id in a request is a positive number", "[rest_forms][admin]")
+{
+	const auto read = [](const String& text) { return ReadId({ { "id", text } }, "id"); };
+	CHECK(read("12") == 12);
+	CHECK(read("18446744073709551615") == 18446744073709551615ull);
+	CHECK_FALSE(ReadId({}, "id"));
+	CHECK_FALSE(read(""));
+	CHECK_FALSE(read("0"));
+	CHECK_FALSE(read("-1"));
+	CHECK_FALSE(read("12x"));
+	CHECK_FALSE(read("18446744073709551616"));
+}
+
+TEST_CASE("The login of a server belongs to the hash in its config", "[rest_forms][admin]")
+{
+	const ServerLogin login = MakeServerLogin("node1", "Secret");
+	CHECK(login.name == "NODE1");
+
+	// What the server does with the hash from its config.
+	const String config = "NODE1:SECRET";
+	const SHA1Hash hash = sha1(config.c_str(), config.size());
+	BigNumber s;
+	s.setHexStr(login.s);
+	HashGeneratorSha1 generator;
+	generator.update(reinterpret_cast<const char*>(s.asByteArray().data()), s.getNumBytes());
+	generator.update(reinterpret_cast<const char*>(hash.data()), hash.size());
+	const SHA1Hash xHash = generator.finalize();
+	BigNumber x;
+	x.setBinary(xHash.data(), xHash.size());
+	CHECK(BigNumber(constants::srp::g).modExp(x, constants::srp::N).asHexStr() == login.v);
+
+	CHECK(MakeServerLogin("node1", "Secret").s != login.s);
 }

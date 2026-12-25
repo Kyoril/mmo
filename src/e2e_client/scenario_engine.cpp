@@ -482,6 +482,12 @@ namespace mmo
 				return "logged_in_elsewhere";
 			case auth::session_kick_reason::AccountBanned:
 				return "banned";
+			case auth::session_kick_reason::AccountDeleted:
+				return "account_deleted";
+			case auth::session_kick_reason::CharacterChanged:
+				return "character_changed";
+			default:
+				break;
 			}
 
 			return "unknown";
@@ -1543,6 +1549,13 @@ namespace mmo
 				realm.QueryName(guid);
 			}
 			return result;
+		}
+
+		/// The name the realm gave this client for a player, in view or not. Empty if it never did.
+		std::string luaGetKnownName(const std::string& guid)
+		{
+			const std::string* const name = g_runtime->session->GetRealm().GetCachedName(guidFromString(guid));
+			return name ? *name : std::string();
 		}
 
 		void luaTargetUnit(const std::string& guid)
@@ -3073,6 +3086,7 @@ namespace mmo
 				luabind::def_lambda("SwingRecoveryCount", &luaSwingRecoveryCount),
 				luabind::def_lambda("FindUnitByEntryImpl", &luaFindUnitByEntry),
 				luabind::def_lambda("FindUnitByNameImpl", &luaFindUnitByName),
+				luabind::def_lambda("GetKnownName", &luaGetKnownName),
 				luabind::def_lambda("FindNearestUnitByEntryImpl", &luaFindNearestUnitByEntry),
 				luabind::def_lambda("CountUnitsByEntryImpl", &luaCountUnitsByEntry),
 				luabind::def_lambda("FindObjectByEntryImpl", &luaFindObjectByEntry),

@@ -52,6 +52,7 @@ namespace mmo
 		void Remove(uint64 character);
 		void SetRank(uint64 character, uint32 rank);
 		void SetLevel(uint64 character, uint32 level);
+		void SetName(uint64 character, String name);
 		void SetMotd(String motd) { m_data.motd = std::move(motd); }
 
 	private:

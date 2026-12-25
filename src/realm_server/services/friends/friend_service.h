@@ -16,6 +16,7 @@ namespace mmo
 	struct CharacterLevelChanged;
 	struct CharacterOffline;
 	struct CharacterOnline;
+	struct CharacterRenamed;
 
 	/// Owns the friend lists of the characters that are logging in or online. Friendship is one-sided: only who has
 	/// somebody on the list hears about them.
@@ -66,6 +67,7 @@ namespace mmo
 		void OnInWorld(const CharacterInWorld& event);
 		void OnOffline(const CharacterOffline& event);
 		void OnLevelChanged(const CharacterLevelChanged& event);
+		void OnRenamed(const CharacterRenamed& event);
 		void OnDeleted(uint64 character);
 
 		List& Open(uint64 character, WorkerId worker, uint64 session);

@@ -204,7 +204,7 @@ namespace mmo
 						{
 							const String argName = arg.substr(0, delimiterPos);
 							const String argValue = arg.substr(delimiterPos + 1);
-							packet.m_pathArguments[argName] = argValue;
+							packet.m_pathArguments[argName] = UrlDecode(argValue);
 						}
 					}
 

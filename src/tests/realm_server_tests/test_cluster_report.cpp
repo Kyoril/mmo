@@ -236,3 +236,18 @@ TEST_CASE_METHOD(ReportFixture, "The report shows languages and login queues", "
 	CHECK(germans == 20);
 	CHECK(britons == 20);
 }
+
+TEST_CASE_METHOD(ReportFixture, "A node that is no longer registered leaves the report", "[cluster_report][admin]")
+{
+	const auto isListed = [this]()
+	{
+		const json nodes = Read()["nodes"];
+		return std::any_of(nodes.begin(), nodes.end(), [](const json& node) { return node["name"] == "GAMMA"; });
+	};
+	report.AddRegisteredNode("GAMMA");
+	CHECK(isListed());
+	report.RemoveRegisteredNode("GAMMA");
+	CHECK_FALSE(isListed());
+	report.AddRegisteredNode("GAMMA");
+	CHECK(isListed());
+}

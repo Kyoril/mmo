@@ -781,3 +781,17 @@ TEST_CASE("The realm does not start without its groups", "[groups]")
 	f.groups.Load();
 	CHECK_THROWS_AS(f.Deliver(), std::runtime_error);
 }
+
+TEST_CASE("A renamed member has the new name in the group", "[group]")
+{
+	GroupFixture f;
+	f.LogIn(Anna);
+	f.LogIn(Bert, OtherWorker);
+	f.Forget();
+
+	f.Send(RenameCharacter{ Carl, "Cord" }, ServiceId::Directory);
+	CHECK(f.TakeLog() == Lines{ "1: group 7 loot 3/0/2: Anna*@1 Bert@2 Cord", "2: group 7 loot 3/0/2: Anna*@1 Bert@2 Cord" });
+
+	f.Send(RemoveFromGroup{ Anna, "Cord" });
+	CHECK(f.TakeWrites() == Lines{ "remove 7 3" });
+}

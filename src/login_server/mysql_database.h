@@ -83,6 +83,11 @@ namespace mmo
 		void UnbanAccountByName(const std::string& accountName, const std::string& reason) override;
 
 		/// Returns a paginated, filtered, sorted list of accounts.
+		std::optional<uint64> DeleteAccount(const std::string& name) override;
+		auth::AccountDeletionBatch GetAccountDeletions(const auth::AccountDeletionPosition& last, uint32 limit) override;
+		bool DeleteRealm(uint32 realmId) override;
+		bool SetRealmPassword(uint32 realmId, const std::string& s, const std::string& v) override;
+		std::optional<std::string> GetRealmNameById(uint32 realmId) override;
 		AccountListResult GetAccountList(const AccountListParams& params) override;
 
 		/// Returns every registered realm row from the database.
@@ -112,6 +117,12 @@ namespace mmo
 	private:
 		/// Logs the last database error to the default logger.
 		void PrintDatabaseError();
+
+		/// Runs a query. Logs the error and throws if it fails.
+		void ExecuteOrThrow(const std::string& query);
+
+		/// Logs the error of the last query and throws if it failed.
+		void ThrowUnless(bool success);
 
 	private:
 		mysql::DatabaseInfo m_connectionInfo;

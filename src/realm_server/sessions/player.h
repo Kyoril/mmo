@@ -200,6 +200,9 @@ namespace mmo
 		/// Sends the complete mail list to the client.
 		void SendMailList(std::vector<MailInfo> mails);
 
+		/// Tells the client the name of a character. It replaces the one it knows.
+		void SendName(uint64 guid, const String& name);
+
 		/// Sends the current unread mail count to the client (new-mail notification).
 		void SendMailNotify();
 
@@ -340,10 +343,6 @@ namespace mmo
 
 		/// This session no longer uses its character. Others get it as soon as no world node has it either.
 		void ReleaseCharacter();
-
-		/// Deletes a character of the account.
-		/// @param claim The claim on it, which ends when it is deleted.
-		void DeleteCharacter(uint64 charGuid, uint64 claim);
 
 		/// Finds a place on the map in the character data and joins the world node that has it.
 		/// @param login Whether the character enters the game, as opposed to changing maps.

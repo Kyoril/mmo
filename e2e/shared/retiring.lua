@@ -2,22 +2,7 @@
 
 dofile("e2e/shared/seamless.lua")
 
--- Calls the REST API of the realm. Its port is a fixed distance from the ones of the nodes, see e2e_common.psm1.
--- The answer goes through a file of this stack: our Lua has no io.popen on Linux.
-local restPort = GetNodePort() - (GetNodePort() % 2 == 0 and 48 or 49)
-local answerPath = os.getenv("MMO_E2E_BUG_DIR") .. "/../rest_answer.txt"
-function Rest(path, form)
-	os.remove(answerPath)
-	os.execute('curl -s -m 5 -u mmo-e2e:e2e-secret -o "' .. answerPath .. '" ' .. (form and '-d "' .. form .. '" ' or '') .. 'http://127.0.0.1:' .. restPort .. path)
-	-- Without a connection there is no file.
-	local file = io.open(answerPath)
-	local answer = file and file:read("a") or ""
-	if file then
-		file:close()
-	end
-	Log(path .. ": " .. answer)
-	return answer
-end
+dofile("e2e/shared/rest.lua")
 
 -- The names of the own node and of the other one.
 function NodeNames()
