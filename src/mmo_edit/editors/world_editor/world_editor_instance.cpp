@@ -2409,6 +2409,10 @@ namespace mmo
 			}
 
 			UpdateFarTerrain();
+			if (m_captureFoliageLods)
+			{
+				GetInstancedFoliage().UpdateViewDistance(m_camera->GetDerivedPosition(), frameTime);
+			}
 			if (m_grass && m_grass->IsVisible())
 			{
 				m_grass->Update(*m_camera);
