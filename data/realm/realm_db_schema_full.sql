@@ -133,6 +133,19 @@ CREATE TABLE `world` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_german1_ci;
 
+/*Table structure for table `worker` */
+
+DROP TABLE IF EXISTS `worker`;
+
+CREATE TABLE `worker` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(64) COLLATE latin1_german1_ci NOT NULL,
+  `s` longtext COLLATE latin1_german1_ci NOT NULL,
+  `v` longtext COLLATE latin1_german1_ci NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_german1_ci;
+
 DROP TABLE IF EXISTS `history`;
 
 CREATE TABLE `history` (
@@ -145,6 +158,7 @@ CREATE TABLE `history` (
 INSERT INTO `history` (`id`) VALUES ('20261101_1_character_pets');
 INSERT INTO `history` (`id`) VALUES ('20261209_1_reset_warrior_talents');
 INSERT INTO `history` (`id`) VALUES ('20261222_1_account_tutorial');
+INSERT INTO `history` (`id`) VALUES ('20261225_1_worker');
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

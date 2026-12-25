@@ -7,15 +7,15 @@
 	],
 	"_format": 3,
 	"auth": {
-		"version": 17,
-		"fingerprint": "sha256:5aa85aeaed001f948ab04049fa1eca4e25161ab6b2cfd7d165d65355eb24604d",
+		"version": 18,
+		"fingerprint": "sha256:01c789d8f8c955cce4ecf4316c08d342ee6dfa030bb58d08f0a10cbe73a9be69",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",
 			"src/shared/auth_protocol/auth_incoming_packet.h": "sha256:324112379d24eacb03fc3f2984a5180e741ddb95978d1c91616ce43fa68a0745",
 			"src/shared/auth_protocol/auth_outgoing_packet.cpp": "sha256:7003aee85725f5955505c74037f0bcdfb89fd4ebd647257d2edc9d4b06268ca1",
 			"src/shared/auth_protocol/auth_outgoing_packet.h": "sha256:eff0a023adf8133bf02c2df220b97cb364e7b91b82b45470da2cbec34307926c",
 			"src/shared/auth_protocol/auth_protocol.cpp": "sha256:3ae02697539b108be5892fb3288d1480749c9a720e5d4545e2efbfb5601de224",
-			"src/shared/auth_protocol/auth_protocol.h": "sha256:35c27ee19c390f723935a2d53d4f60e6e405fd40d9ddf3b66d8ceaef6dd313f7"
+			"src/shared/auth_protocol/auth_protocol.h": "sha256:fdd593c36eeef66c53346855fb95675337f8cb064085506f6fbb10c771d88248"
 		},
 		"symbols": [
 			"auth::AuthLocale::Default = 0",
@@ -79,6 +79,14 @@
 			"auth::realm_flags::Offline = 2",
 			"auth::realm_flags::Recommended = 64",
 			"auth::realm_flags::SpecifyBuild = 4",
+			"auth::realm_link_packet::Confirm = 4",
+			"auth::realm_link_packet::LogonChallenge = 0",
+			"auth::realm_link_packet::LogonProof = 1",
+			"auth::realm_link_packet::Message = 3",
+			"auth::realm_link_packet::PeerHello = 6",
+			"auth::realm_link_packet::PeerProof = 7",
+			"auth::realm_link_packet::Peers = 5",
+			"auth::realm_link_packet::Resume = 2",
 			"auth::realm_login_packet::ClientAuthSession = 2",
 			"auth::realm_login_packet::LogonChallenge = 0",
 			"auth::realm_login_packet::LogonProof = 1",

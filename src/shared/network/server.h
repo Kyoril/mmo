@@ -97,6 +97,11 @@ namespace mmo
 		{
 			return m_state->Connected;
 		}
+		/// Gets the port, for a server that was given port 0 and so any free one. Not after Stop.
+		uint16 GetPort() const
+		{
+			return m_state->Acceptor->local_endpoint().port();
+		}
 		/// Starts waiting for incoming connections to accept.
 		void startAccept()
 		{

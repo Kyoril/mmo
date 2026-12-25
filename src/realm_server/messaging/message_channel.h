@@ -39,6 +39,9 @@ namespace mmo
 		/// @returns Whether it is new and has to be delivered, or nothing if one before it is missing.
 		[[nodiscard]] std::optional<bool> Receive(uint64 number);
 
+		/// Gets the number of the last message that was taken, 0 if there was none.
+		[[nodiscard]] uint64 GetLastSent() const { return m_lastSent; }
+
 		/// Gets the number of the last message that arrived, 0 if there was none.
 		[[nodiscard]] uint64 GetLastReceived() const { return m_lastReceived; }
 
