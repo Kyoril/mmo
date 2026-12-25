@@ -48,6 +48,10 @@ namespace mmo
 			m_accounts.Open(request.account, sender.GetWorker(), request.connection, [answer](const bool isOpen) { answer({ isOpen }); });
 		});
 		bus.Handle<CloseSession>(Self, [this](const Endpoint sender, const CloseSession& message) { m_accounts.Close(message.account, sender.GetWorker(), message.connection); });
+		bus.Answer<CloseAccount>(Self, [this](Endpoint, const CloseAccount& request, const std::function<void(AccountClosed)>& answer)
+		{
+			m_accounts.CloseForGood(request.account, [answer]() { answer({}); });
+		});
 		bus.Handle<KickAccount>(Self, [this](Endpoint, const KickAccount& message)
 		{
 			m_accounts.KickAll(message.account, message.hasReason ? std::optional(static_cast<auth::SessionKickReason>(message.reason)) : std::nullopt);

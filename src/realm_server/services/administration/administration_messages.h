@@ -83,4 +83,53 @@ namespace mmo
 			return reader && action <= CharacterAction::Purge;
 		}
 	};
+
+	enum class AccountDeletionState : uint8
+	{
+		/// Everything of all deleted accounts is gone.
+		Done,
+		Working,
+
+		/// The login server does not know the last deletion this realm finished, so its database is another one than
+		/// before. Nothing is deleted until somebody decides. Has to stay the last one.
+		Blocked
+	};
+
+	/// Answer to the two below.
+	struct AccountDeletionsKnown
+	{
+		static constexpr MessageId Id = MessageId::AccountDeletionsKnown;
+
+		AccountDeletionState state = AccountDeletionState::Working;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(state); }
+
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			uint8 value = 0;
+			reader >> io::read<uint8>(value);
+			state = static_cast<AccountDeletionState>(value);
+			return reader && state <= AccountDeletionState::Blocked;
+		}
+	};
+
+	/// To administration: how far is the realm with removing deleted accounts?
+	struct AskAccountDeletions
+	{
+		static constexpr MessageId Id = MessageId::AskAccountDeletions;
+		using Answer = AccountDeletionsKnown;
+
+		void Write(io::Writer&) const {}
+		[[nodiscard]] bool Read(io::Reader&) { return true; }
+	};
+
+	/// To administration: go through the whole list of the login server again. Does nothing unless it is blocked.
+	struct RestartAccountDeletions
+	{
+		static constexpr MessageId Id = MessageId::RestartAccountDeletions;
+		using Answer = AccountDeletionsKnown;
+
+		void Write(io::Writer&) const {}
+		[[nodiscard]] bool Read(io::Reader&) { return true; }
+	};
 }

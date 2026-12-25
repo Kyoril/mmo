@@ -37,6 +37,8 @@ namespace mmo
 		CharactersNamed,
 		RenameCharacter,
 		CharacterRenamed,
+		CloseAccount,
+		AccountClosed,
 
 		EnterChannels = 200,
 		JoinChannel,
@@ -147,6 +149,9 @@ namespace mmo
 
 		ChangeCharacter = 800,
 		CharacterChanged,
+		AskAccountDeletions,
+		RestartAccountDeletions,
+		AccountDeletionsKnown,
 
 		// Between workers
 		FindGuildPositions = 900,

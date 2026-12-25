@@ -533,6 +533,57 @@ namespace mmo
 		return page;
 	}
 
+	auth::AccountDeletionPosition MySQLDatabase::GetAccountDeletionProgress()
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		mysql::Select select(m_connection, "SELECT `deletion_id`, `token` FROM `account_deletion_progress`");
+		ThrowUnless(select.Success());
+
+		auth::AccountDeletionPosition progress;
+		if (const mysql::Row row(select); row)
+		{
+			row.GetField(0, progress.id);
+			row.GetField(1, progress.token);
+		}
+		return progress;
+	}
+
+	std::vector<uint64> MySQLDatabase::ListCharactersOfAccount(const uint64 accountId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		const String id = std::to_string(accountId);
+		mysql::Select select(m_connection, "SELECT `id` FROM `characters` WHERE `account_id` = " + id + " UNION SELECT `id` FROM `characters` WHERE `account_id` IS NULL AND `deleted_account` = " + id);
+		ThrowUnless(select.Success());
+
+		std::vector<uint64> characters;
+		for (mysql::Row row(select); row; row = mysql::Row::Next(select))
+		{
+			row.GetField(0, characters.emplace_back());
+		}
+		return characters;
+	}
+
+	void MySQLDatabase::FinishAccountDeletion(const auth::AccountDeletion& deletion)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		mysql::Transaction transaction(m_connection);
+
+		const String account = std::to_string(deletion.accountId);
+		ExecuteOrThrow("DELETE FROM `account_tutorial_lessons` WHERE `account_id` = " + account);
+		ExecuteOrThrow("DELETE FROM `account_tutorial` WHERE `account_id` = " + account);
+		ExecuteOrThrow("REPLACE INTO `account_deletion_progress` (`id`, `deletion_id`, `token`) VALUES (1, " + std::to_string(deletion.position.id) + ", " + std::to_string(deletion.position.token) + ")");
+		transaction.Commit();
+	}
+
+	void MySQLDatabase::ResetAccountDeletionProgress()
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		ExecuteOrThrow("DELETE FROM `account_deletion_progress`");
+	}
+
 	void MySQLDatabase::SetCharacterOrder(const uint64 accountId, std::vector<uint64> orderedGuids)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);

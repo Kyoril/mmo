@@ -6,6 +6,7 @@
 #include "sessions/player_manager.h"
 #include "messaging/message_bus.h"
 #include "services/channels/channel_service.h"
+#include "services/administration/account_deletion_service.h"
 #include "services/directory/directory_service.h"
 #include "services/friends/friend_service.h"
 #include "services/groups/group_service.h"
@@ -246,6 +247,7 @@ namespace mmo
 		AsyncChatChannelDatabase asyncChatChannelDb{ makeWorker(InterfaceTag<IChatChannelDatabase>{}), sync };
 		AsyncPetDatabase    asyncPetDb{ makeWorker(InterfaceTag<IPetDatabase>{}), sync };
 		AsyncCharacterAdminDatabase asyncCharacterAdminDb{ makeWorker(InterfaceTag<ICharacterAdminDatabase>{}), sync };
+		AsyncAccountDeletionDatabase asyncAccountDeletionDb{ makeWorker(InterfaceTag<IAccountDeletionDatabase>{}), sync };
 		AsyncTutorialDatabase asyncTutorialDb{ makeWorker(InterfaceTag<ITutorialDatabase>{}), sync };
 
 
@@ -418,11 +420,17 @@ namespace mmo
 			}
 		}
 
+		// The login connection is made further down.
+		std::shared_ptr<LoginConnector> loginConnector;
+		AccountDeletionService accountDeletions{ messageBus, asyncAccountDeletionDb,
+			[&loginConnector](const auth::AccountDeletionPosition& last) { return loginConnector && loginConnector->RequestAccountDeletions(last); } };
+
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
-		updateShards = [&updateShards, &placementService, &groupService, &timerQueue, &messageBus]()
+		updateShards = [&updateShards, &placementService, &groupService, &accountDeletions, &timerQueue, &messageBus]()
 		{
 			messageBus.Update();
+			accountDeletions.Update(timerQueue.GetNow());
 			groupService.Update(timerQueue.GetNow());
 			placementService.Update();
 			timerQueue.AddEvent([&updateShards]() { updateShards(); }, timerQueue.GetNow() + constants::OneSecond);
@@ -474,7 +482,9 @@ namespace mmo
 
 
 		// Setup the login connector and connect to the login server
-		auto loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, playerManager, messageBus);
+		loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, playerManager, messageBus);
+		const scoped_connection deletionsAvailable{ loginConnector->deletionsAvailable.connect([&accountDeletions]() { accountDeletions.OnAvailable(); }) };
+		const scoped_connection deletionsReceived{ loginConnector->deletionsReceived.connect([&accountDeletions](const auth::AccountDeletionBatch& batch) { accountDeletions.OnReceived(batch); }) };
 		if (!loginConnector->Login(config.loginServerAddress, config.loginServerPort, config.realmName, config.realmPasswordHash))
 		{
 			return 1;

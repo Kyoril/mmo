@@ -35,8 +35,10 @@ namespace mmo
 		Placement,
 
 		/// Owns what concerns the whole realm: message of the day, time of day, shutdown, switched features.
-		/// Has to stay the last one.
-		Operations
+		Operations,
+
+		/// Removes what belongs to accounts the login server deleted. Has to stay the last one.
+		Administration
 	};
 
 	/// Identifies a part of the realm that holds client connections.
@@ -90,7 +92,7 @@ namespace mmo
 			switch (static_cast<Kind>(kind))
 			{
 			case Kind::Service:
-				return id <= static_cast<uint16>(ServiceId::Operations) ? std::optional(Service(static_cast<ServiceId>(id))) : std::nullopt;
+				return id <= static_cast<uint16>(ServiceId::Administration) ? std::optional(Service(static_cast<ServiceId>(id))) : std::nullopt;
 			case Kind::Worker:
 				return Worker(id);
 			case Kind::Rest:

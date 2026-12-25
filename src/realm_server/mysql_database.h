@@ -86,6 +86,18 @@ namespace mmo
 		/// @copydoc ICharacterAdminDatabase::ListCharacters
 		CharacterPage ListCharacters(const CharacterQuery& query) final override;
 
+		/// @copydoc IAccountDeletionDatabase::GetAccountDeletionProgress
+		auth::AccountDeletionPosition GetAccountDeletionProgress() final override;
+
+		/// @copydoc IAccountDeletionDatabase::ListCharactersOfAccount
+		std::vector<uint64> ListCharactersOfAccount(uint64 accountId) final override;
+
+		/// @copydoc IAccountDeletionDatabase::FinishAccountDeletion
+		void FinishAccountDeletion(const auth::AccountDeletion& deletion) final override;
+
+		/// @copydoc IAccountDeletionDatabase::ResetAccountDeletionProgress
+		void ResetAccountDeletionProgress() final override;
+
 		/// @copydoc IDatabase::SetCharacterOrder
 		void SetCharacterOrder(uint64 accountId, std::vector<uint64> orderedGuids) final override;
 		

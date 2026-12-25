@@ -41,6 +41,7 @@ namespace mmo
 		using Answer = std::shared_ptr<web::PendingAnswer>;
 
 		constexpr Endpoint Operations = Endpoint::Service(ServiceId::Operations);
+		constexpr Endpoint Administration = Endpoint::Service(ServiceId::Administration);
 		constexpr Endpoint Placement = Endpoint::Service(ServiceId::Placement);
 
 		void SendJsonResponse(web::WebResponse& response, const json& jsonObject)
@@ -774,6 +775,17 @@ namespace mmo
 			});
 		}
 
+		/// Asks how far the realm is with removing deleted accounts, or orders to start again.
+		template<class T>
+		void handleAccountDeletions(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Administration, T(), answer, [answer](const AccountDeletionsKnown& known)
+			{
+				const char* const states[] = { "ok", "working", "blocked" };
+				sendJson(answer, { { "state", states[static_cast<uint8>(known.state)] } });
+			});
+		}
+
 		void sendChangeResult(const Answer& answer, const CharacterChangeResult result)
 		{
 			switch (result)
@@ -870,6 +882,8 @@ namespace mmo
 		route(Type::Get, "/worlds", getWorlds);
 		route(Type::Post, "/delete-world", deleteWorld);
 		route(Type::Post, "/world-password", setWorldPassword);
+		route(Type::Get, "/account-deletions", handleAccountDeletions<AskAccountDeletions>);
+		route(Type::Post, "/account-deletions/restart", handleAccountDeletions<RestartAccountDeletions>);
 		route(Type::Get, "/characters", getCharacters);
 		route(Type::Post, "/delete-character", changeCharacter<CharacterAction::Delete>);
 		route(Type::Post, "/restore-character", changeCharacter<CharacterAction::Restore>);

@@ -307,6 +307,28 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(account) >> io::read<uint64>(connection); }
 	};
 
+	/// Answer to CloseAccount: the account has no session.
+	struct AccountClosed
+	{
+		static constexpr MessageId Id = MessageId::AccountClosed;
+
+		void Write(io::Writer&) const {}
+		[[nodiscard]] bool Read(io::Reader&) { return true; }
+	};
+
+	/// To the directory: an account was deleted. Its sessions are kicked and it gets no new ones. Answered as soon as they
+	/// are gone and their data is written.
+	struct CloseAccount
+	{
+		static constexpr MessageId Id = MessageId::CloseAccount;
+		using Answer = AccountClosed;
+
+		uint64 account = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(account); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(account)); }
+	};
+
 	/// Order to the directory: all sessions of an account have to go.
 	struct KickAccount
 	{

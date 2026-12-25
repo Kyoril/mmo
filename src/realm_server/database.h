@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "auth_protocol/account_deletion.h"
 #include "base/typedefs.h"
 #include "base/non_copyable.h"
 #include "base/async_database.h"
@@ -330,6 +331,24 @@ namespace mmo
 		virtual CharacterPage ListCharacters(const CharacterQuery& query) = 0;
 	};
 
+	/// What belongs to accounts the login server deleted. Every method throws if the database fails.
+	struct IAccountDeletionDatabase
+	{
+		virtual ~IAccountDeletionDatabase() = default;
+
+		/// Gets the last deletion that is finished, or the beginning of the list.
+		virtual auth::AccountDeletionPosition GetAccountDeletionProgress() = 0;
+
+		/// Gets all characters of an account, those it deleted included.
+		virtual std::vector<uint64> ListCharactersOfAccount(uint64 accountId) = 0;
+
+		/// Removes what else belongs to the account, and notes that its deletion is finished.
+		virtual void FinishAccountDeletion(const auth::AccountDeletion& deletion) = 0;
+
+		/// Forgets which deletions are finished.
+		virtual void ResetAccountDeletionProgress() = 0;
+	};
+
 	/// Login data of a worker process of the realm.
 	struct WorkerAuthData final
 	{
@@ -580,6 +599,7 @@ namespace mmo
 		: public NonCopyable
 		, public ICharacterDatabase
 		, public ICharacterAdminDatabase
+		, public IAccountDeletionDatabase
 		, public IWorldNodeDatabase
 		, public IWorkerDatabase
 		, public IGroupDatabase
@@ -612,6 +632,7 @@ namespace mmo
 	using AsyncMOTDDatabase     = AsyncDatabaseT<IMOTDDatabase>;
 	using AsyncCharacterDatabase = AsyncDatabaseT<ICharacterDatabase>;
 	using AsyncCharacterAdminDatabase = AsyncDatabaseT<ICharacterAdminDatabase>;
+	using AsyncAccountDeletionDatabase = AsyncDatabaseT<IAccountDeletionDatabase>;
 	using AsyncWorldNodeDatabase = AsyncDatabaseT<IWorldNodeDatabase>;
 	using AsyncWorkerDatabase   = AsyncDatabaseT<IWorkerDatabase>;
 	using AsyncChatDatabase     = AsyncDatabaseT<IChatDatabase>;
