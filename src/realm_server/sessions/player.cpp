@@ -1399,7 +1399,15 @@ namespace mmo
 			if (refusal)
 			{
 				WLOG("Character " << log_hex_digit(m_characterData->characterId) << " cannot go to map " << asked.map << " now");
-				SendNotice(*refusal);
+				if (m_move.IsRefused(asked.map, m_characterData->mapId))
+				{
+					// The player has not asked for this.
+					EndMove(m_move.Get()->move, false);
+				}
+				else
+				{
+					SendNotice(*refusal);
+				}
 			}
 			else
 			{

@@ -179,7 +179,8 @@ Workers, nodes and the links between them stay. Players go on playing and are sa
   `Player::RegisterServiceHandler`, which refuses for it.
 - **A login** waits up to 30 seconds for the hub (`HubWait`) and fails then. New players do not see the realm meanwhile.
 - **Another map** needs a place, which only the hub can give, see [Changing the map](#changing-the-map). So the player stays where it is.
-- **A short break:** if the same hub returns within 30 seconds, everything the workers told it meanwhile arrives, and nobody has to do anything.
+- **A short break:** if the connection to the same hub is back within 5 seconds after it was closed, or 30 after it became silent, everything the workers told it meanwhile
+  arrives, and nobody has to do anything. After that the hub gives the workers up, as if it had started again.
 - **A hub that starts again** knows nobody. The workers save and log out their players and end with exit code 1, and the nodes discard their world. All of them
   come back by themselves if something starts the workers again. That players stay is the next step of the design. A hub that is stopped in an orderly way takes
   the realm along at once.
@@ -197,7 +198,8 @@ A character only leaves its map when there is a place on the other one. This hol
 2. The worker (`MapChange`) has the Placement hold a place (`HoldPlace`). On a persistent map that is a place in a shard, which may have to be
    opened first; it is held for a minute. For a dungeon, which has no limit, it only has to be sure that a node can host it.
 3. The answer (`TeleportAnswer`) goes to the node with the same number, so one that comes too late moves nobody. If it is yes, the character is revived
-   if that belongs to it, saved, and leaves. If it is no, the player gets a `WorldNotice`.
+   if that belongs to it, saved, and leaves. If it is no, the player gets a `WorldNotice`. If Placement itself had ordered the change to another shard, it is told
+   that this has failed instead, and orders it again.
 4. After the loading screen `PlaceCharacter` follows as for a login and takes the held place. If the hub was lost in between, the player lands in character selection.
 
 ## Adding a message

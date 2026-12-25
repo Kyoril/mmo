@@ -5283,7 +5283,8 @@ namespace mmo
 		const GameTime now = GetAsyncTimeMs();
 		if (m_departure.IsAsking())
 		{
-			// It is about to leave anyway. If it stays, the move goes on.
+			// It is about to leave anyway. If it stays, the move goes on. One that has asked itself is over then, and the realm
+			// orders it again.
 			constexpr GameTime answerInterval = 100;
 			if (m_handOverTicket != 0 && now >= m_handOverDeadline)
 			{

@@ -1434,7 +1434,6 @@ namespace mmo
 		// Periodic trade distance check (fires every 2 s while trading)
 		Countdown m_tradeDistanceCheckTimer;
 
-		/// @brief Pending revive offer state — set when another player casts a revive spell on
 		/// The map the character wants to go to, while the realm looks for a place there.
 		MapDeparture m_departure;
 

@@ -68,3 +68,35 @@ TEST_CASE("A change of the shard belongs to the order it began with", "[shard_mo
 		CHECK_FALSE(move.IsChangeOrdered());
 	}
 }
+
+TEST_CASE("A refused place on the own map is a failed order", "[shard_move]")
+{
+	constexpr uint32 map = 0;
+	constexpr uint32 dungeon = 1;
+
+	ShardMove move;
+	CHECK_FALSE(move.IsRefused(map, map));
+
+	for (const MoveKind kind : { MoveKind::WhenFree, MoveKind::Forced, MoveKind::ForcedLoadingScreen })
+	{
+		move.Order(MakeOrder(5, Shard, kind));
+		CHECK(move.IsRefused(map, map));
+
+		// The player wanted to go elsewhere, and the order waits.
+		CHECK_FALSE(move.IsRefused(dungeon, map));
+	}
+
+	SECTION("unless it is carried out without a loading screen")
+	{
+		move.BeginChange();
+		CHECK_FALSE(move.IsRefused(map, map));
+
+		move.Order(MakeOrder(6, Shard));
+		CHECK(move.IsRefused(map, map));
+	}
+	SECTION("unless a game master ordered it, who is told directly")
+	{
+		move.Order(MakeOrder(7, Shard, MoveKind::Now));
+		CHECK_FALSE(move.IsRefused(map, map));
+	}
+}

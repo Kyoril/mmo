@@ -41,6 +41,15 @@ namespace mmo
 		/// Whether the game master who plays the character ordered it.
 		[[nodiscard]] bool IsOrdered() const { return m_order && m_order->kind == MoveKind::Now; }
 
+		/// Placement has refused a place on a map. Whether the character was about to carry out the current order with that: a loading
+		/// screen on its own map. Placement has to hear that the order has failed, or it waits for the character forever.
+		/// @param asked The map a place was asked for.
+		/// @param current The map the character is on.
+		[[nodiscard]] bool IsRefused(const uint32 asked, const uint32 current) const
+		{
+			return m_order && !IsOrdered() && m_changing != m_order->move && asked == current;
+		}
+
 		/// A change without a loading screen begins, to carry out the current order.
 		void BeginChange() { m_changing = m_order ? m_order->move : 0; }
 

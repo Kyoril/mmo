@@ -235,13 +235,13 @@ namespace mmo
 		/// be encrypted from here on.
 		void InitializeSession(const BigNumber &sessionKey);
 
-		/// The gate has answered, or did not in time.
 		/// Asks the login server whether the client is who it says.
 		void VerifyClient();
 
 		/// Asks for the character, and goes on with loading it.
 		void ClaimCharacter(uint64 guid);
 
+		/// The gate has answered, or did not in time.
 		void OnSessionVerified(const std::optional<SessionVerified>& answer);
 
 		/// Sends a proxy packet to the connected world node.
