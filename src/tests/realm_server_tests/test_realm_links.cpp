@@ -5,9 +5,11 @@
 
 #include "catch.hpp"
 
+#include "realm_server/database.h"
 #include "realm_server/messaging/hub_connector.h"
 #include "realm_server/messaging/hub_server.h"
 #include "realm_server/messaging/peer_links.h"
+#include "tests/realm_link_tests/link_test_net.h"
 
 #include "asio/io_service.hpp"
 #include "asio/ip/tcp.hpp"
@@ -58,14 +60,7 @@ namespace
 	};
 
 	const Endpoint Directory = Endpoint::Service(ServiceId::Directory);
-	const asio::ip::address Loopback = asio::ip::address_v4::loopback();
 	const String Password = "PASSWORD";
-
-	SHA1Hash HashOf(const String& name, const String& password)
-	{
-		const String text = name + ":" + password;
-		return sha1(text.data(), text.size());
-	}
 
 	struct WorkerDatabase final : IWorkerDatabase
 	{
@@ -73,16 +68,8 @@ namespace
 
 		void Add(const uint64 id, const String& name)
 		{
-			const SHA1Hash hash = HashOf(name, Password);
-			BigNumber s;
-			s.setRand(32 * 8);
-			HashGeneratorSha1 generator;
-			generator.update(reinterpret_cast<const char*>(s.asByteArray().data()), s.getNumBytes());
-			generator.update(reinterpret_cast<const char*>(hash.data()), hash.size());
-			const SHA1Hash xHash = generator.finalize();
-			BigNumber x;
-			x.setBinary(xHash.data(), xHash.size());
-			workers[name] = { id, name, s.asHexStr(), constants::srp::g.modExp(x, constants::srp::N).asHexStr() };
+			const LinkCredentials credentials = MakeCredentials(id, name, Password);
+			workers[name] = { id, name, credentials.s, credentials.v };
 		}
 
 		std::optional<WorkerAuthData> GetWorkerAuthData(const String name) override
@@ -94,172 +81,15 @@ namespace
 		std::optional<WorkerCreationResult> CreateWorker(const String&, const String&, const String&) override { return std::nullopt; }
 	};
 
-	/// Stands between a worker and the hub, and can break the connection in every way a network does.
-	class Wire
-	{
-	public:
-		Wire(asio::io_service& io, const uint16 target)
-			: m_io(io)
-			, m_acceptor(io, asio::ip::tcp::endpoint(Loopback, 0))
-			, m_target(Loopback, target)
-		{
-			Accept();
-		}
-
-		~Wire() { Stop(); }
-
-		[[nodiscard]] uint16 GetPort() const { return m_port; }
-
-		/// Breaks every connection. New ones are possible.
-		void Cut()
-		{
-			for (const auto& pair : m_pairs)
-			{
-				Close(*pair);
-			}
-			m_pairs.clear();
-		}
-
-		/// Breaks every connection in a way that only the worker notices.
-		void CutForWorker()
-		{
-			for (const auto& pair : m_pairs)
-			{
-				pair->isHalfOpen = true;
-				asio::error_code error;
-				pair->client.close(error);
-			}
-		}
-
-		/// Refuses or allows new connections.
-		void SetBroken(const bool isBroken)
-		{
-			m_isBroken = isBroken;
-			if (isBroken)
-			{
-				Cut();
-			}
-		}
-
-		/// Refuses new connections without touching the others.
-		void RefuseNew() { m_isBroken = true; }
-
-		/// Swallows everything from now on, while the connections stay open.
-		void Freeze()
-		{
-			for (const auto& pair : m_pairs)
-			{
-				pair->isFrozen = true;
-			}
-		}
-
-		void Stop()
-		{
-			Cut();
-			m_acceptor.close();
-		}
-
-		/// Sets where new connections go.
-		void SetTarget(const uint16 port) { m_target.port(port); }
-
-		/// How many connections there were.
-		uint32 connections = 0;
-
-		/// How many were tried, including those that were refused.
-		uint32 attempts = 0;
-
-	private:
-		struct Pair
-		{
-			explicit Pair(asio::io_service& io) : client(io), server(io) {}
-			asio::ip::tcp::socket client;
-			asio::ip::tcp::socket server;
-			std::array<char, 4096> up{};
-			std::array<char, 4096> down{};
-			bool isFrozen = false;
-			bool isHalfOpen = false;
-		};
-
-		static void Close(Pair& pair)
-		{
-			asio::error_code error;
-			pair.client.close(error);
-			pair.server.close(error);
-		}
-
-		void Accept()
-		{
-			auto pair = std::make_shared<Pair>(m_io);
-			m_acceptor.async_accept(pair->client, [this, pair](const asio::error_code& error)
-			{
-				if (error)
-				{
-					return;
-				}
-
-				++attempts;
-				if (!m_isBroken)
-				{
-					++connections;
-					asio::error_code connectError;
-					pair->server.connect(m_target, connectError);
-					if (!connectError)
-					{
-						m_pairs.push_back(pair);
-						Forward(pair, pair->client, pair->server, pair->up);
-						Forward(pair, pair->server, pair->client, pair->down);
-					}
-				}
-				Accept();
-			});
-		}
-
-		void Forward(const std::shared_ptr<Pair>& pair, asio::ip::tcp::socket& from, asio::ip::tcp::socket& to, std::array<char, 4096>& buffer)
-		{
-			from.async_read_some(asio::buffer(buffer), [this, pair, &from, &to, &buffer](const asio::error_code& error, const size_t size)
-			{
-				if (error)
-				{
-					if (!pair->isHalfOpen)
-					{
-						Close(*pair);
-					}
-					return;
-				}
-
-				if (pair->isFrozen)
-				{
-					Forward(pair, from, to, buffer);
-					return;
-				}
-
-				asio::async_write(to, asio::buffer(buffer.data(), size), [this, pair, &from, &to, &buffer](const asio::error_code& writeError, size_t)
-				{
-					if (!writeError)
-					{
-						Forward(pair, from, to, buffer);
-					}
-				});
-			});
-		}
-
-	private:
-		asio::io_service& m_io;
-		asio::ip::tcp::acceptor m_acceptor;
-		asio::ip::tcp::endpoint m_target;
-		uint16 m_port = m_acceptor.local_endpoint().port();
-		std::vector<std::shared_ptr<Pair>> m_pairs;
-		bool m_isBroken = false;
-	};
-
 	struct LinkFixture;
 
 	/// A worker process: a bus and its link to the hub.
 	struct TestWorker
 	{
-		explicit TestWorker(LinkFixture& f, const String& name = "WORKER1", const String& password = Password, uint16 port = 0);
+		explicit TestWorker(LinkFixture& f, const String& name = "WORKER1", const String& password = Password, uint16 loginPort = 0);
 
 		MessageBus bus;
+		LinkPort port;
 		PeerLinks links;
 
 		/// On the way of the other workers to this one.
@@ -270,17 +100,23 @@ namespace
 		std::vector<uint32> received;
 	};
 
-	struct LinkFixture
+	struct LinkFixture : LinkTestLoop
 	{
-		asio::io_service io;
-		GameTime now = 1000000;
 		WorkerDatabase database;
 		AsyncWorkerDatabase asyncDatabase{
 			[this](uint64, std::function<void(IWorkerDatabase&)> work) { asio::post(io, [this, work = std::move(work)]() { work(database); }); },
 			[this](const std::function<void()>& result) { asio::post(io, result); } };
 		MessageBus bus{ [this](std::function<void()> work) { asio::post(io, std::move(work)); }, [this]() { return now; }, false };
-		HubServer hub{ io, bus, asyncDatabase, [this]() { return now; }, 0, Loopback };
-		Wire wire{ io, hub.GetPort() };
+		CredentialsLookup lookup = [this](LinkKind, const String& name, const std::function<void(std::optional<LinkCredentials>)>& found)
+		{
+			asyncDatabase.asyncRequest([found](const std::optional<WorkerAuthData>& data)
+			{
+				found(data ? std::optional(LinkCredentials{ data->id, data->name, data->s, data->v }) : std::nullopt);
+			}, &IWorkerDatabase::GetWorkerAuthData, name);
+		};
+		LinkPort hubPort{ io, [this]() { return now; }, 0, Loopback };
+		HubServer hub{ bus, hubPort, lookup, [this]() { return now; } };
+		Wire wire{ io, hubPort.GetPort() };
 		std::vector<TestWorker*> workers;
 
 		/// What the hub signals, in order: the number of a worker that came, or its negative number when it is lost.
@@ -302,82 +138,24 @@ namespace
 			bus.Handle<Note>(Directory, [this](const Endpoint sender, const Note& note) { received.emplace_back(sender, note.number); });
 		}
 
-		void Update()
+		void Update() override
 		{
+			hubPort.Update();
 			hub.Update();
 			for (TestWorker* const worker : workers)
 			{
 				worker->connector.Update();
+				worker->port.Update();
 				worker->links.Update();
 			}
 		}
-
-		/// Runs the loop until the condition holds. The clock stands still.
-		template<class Condition>
-		[[nodiscard]] bool RunUntil(Condition condition)
-		{
-			const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(20);
-			while (!condition())
-			{
-				if (std::chrono::steady_clock::now() > end)
-				{
-					return false;
-				}
-				io.run_for(std::chrono::milliseconds(1));
-				io.restart();
-			}
-			return true;
-		}
-
-		/// Runs what is there, for things that must not happen.
-		void RunIdle()
-		{
-			for (int32 i = 0; i < 20; ++i)
-			{
-				io.run_for(std::chrono::milliseconds(1));
-				io.restart();
-			}
-		}
-
-		/// Lets time pass in small steps, with everything that happens meanwhile.
-		void Pass(const GameTime duration)
-		{
-			for (GameTime passed = 0; passed < duration; passed += 250)
-			{
-				now += 250;
-				Update();
-				for (int32 i = 0; i < 3; ++i)
-				{
-					io.poll();
-					io.restart();
-				}
-			}
-			RunIdle();
-		}
-
-		/// Lets time pass until the condition holds. The clock stands still while there is something to do. Otherwise a
-		/// login would take many seconds of it on a busy computer.
-		template<class Condition>
-		[[nodiscard]] bool PassUntil(Condition condition)
-		{
-			for (int32 i = 0; i < 400 && !condition(); ++i)
-			{
-				now += 250;
-				Update();
-				while (!condition() && io.run_for(std::chrono::milliseconds(3)) > 0)
-				{
-					io.restart();
-				}
-				io.restart();
-			}
-			return condition();
-		}
 	};
 
-	TestWorker::TestWorker(LinkFixture& f, const String& name, const String& password, const uint16 port)
+	TestWorker::TestWorker(LinkFixture& f, const String& name, const String& password, const uint16 loginPort)
 		: bus([&f](std::function<void()> work) { asio::post(f.io, std::move(work)); }, [&f]() { return f.now; }, false)
-		, links(f.io, bus, [&f]() { return f.now; }, 0, Loopback)
-		, peerWire(f.io, links.GetPort())
+		, port(f.io, [&f]() { return f.now; }, 0, Loopback)
+		, links(f.io, bus, port, [&f]() { return f.now; })
+		, peerWire(f.io, port.GetPort())
 		, connector(f.io, bus, [&f]() { return f.now; })
 	{
 		connector.ready.connect([this](const WorkerId self)
@@ -391,7 +169,7 @@ namespace
 		});
 		connector.hubLost.connect([this]() { ++hubLost; });
 		connector.peersChanged.connect([this](const std::vector<KnownPeer>& peers) { links.SetPeers(peers); });
-		connector.Login("127.0.0.1", port ? port : f.wire.GetPort(), name, HashOf(name, password), "127.0.0.1", peerWire.GetPort());
+		connector.Login("127.0.0.1", loginPort ? loginPort : f.wire.GetPort(), name, HashOf(name, password), "127.0.0.1", peerWire.GetPort());
 		f.workers.push_back(this);
 	}
 
@@ -712,12 +490,13 @@ TEST_CASE("A new process with the name of an old one takes its place", "[realm_l
 TEST_CASE("Another hub is not the one the worker knows", "[realm_links]")
 {
 	LinkFixture f;
-	HubServer other{ f.io, f.bus, f.asyncDatabase, [&f]() { return f.now; }, 0, Loopback };
+	LinkPort otherPort{ f.io, [&f]() { return f.now; }, 0, Loopback };
+	HubServer other{ f.bus, otherPort, f.lookup, [&f]() { return f.now; } };
 	// The worker reaches the first hub, and after a cut the other one, as after a restart of the hub.
 	TestWorker worker{ f };
 	REQUIRE(f.RunUntil([&]() { return !worker.ready.empty(); }));
 
-	f.wire.SetTarget(other.GetPort());
+	f.wire.SetTarget(otherPort.GetPort());
 	f.wire.Cut();
 	REQUIRE(f.PassUntil([&]() { return worker.hubLost > 0; }));
 	CHECK(worker.ready.size() == 1);
@@ -744,7 +523,7 @@ TEST_CASE("Whoever is not logged in cannot send messages", "[realm_links]")
 	LinkFixture f;
 	Listener listener;
 	const auto connection = auth::Connection::create(f.io, &listener);
-	connection->getSocket().connect({ Loopback, f.hub.GetPort() });
+	connection->getSocket().connect({ Loopback, f.hubPort.GetPort() });
 	connection->startReceiving();
 
 	SECTION("A message closes the connection")
@@ -767,6 +546,7 @@ TEST_CASE("Whoever is not logged in cannot send messages", "[realm_links]")
 		{
 			packet.Start(auth::realm_link_packet::LogonChallenge);
 			packet
+				<< io::write<uint8>(LinkKind::Worker)
 				<< io::write<uint32>(auth::ProtocolVersion + (isAuth ? difference : 0))
 				<< io::write<uint32>(game::ProtocolVersion + (isAuth ? 0 : difference))
 				<< io::write_dynamic_range<uint8>(String("WORKER1"));
@@ -806,8 +586,10 @@ TEST_CASE("Hub and workers end when they are stopped", "[realm_links]")
 	f.signals.clear();
 	worker.connector.Stop();
 	worker.links.Stop();
+	worker.port.Stop();
 	worker.peerWire.Stop();
 	f.hub.Stop();
+	f.hubPort.Stop();
 	f.wire.Stop();
 	f.io.run_for(std::chrono::seconds(10));
 	CHECK(f.io.stopped());
@@ -949,7 +731,7 @@ TEST_CASE_METHOD(PeerFixture, "A lost worker is forgotten by the others", "[real
 TEST_CASE("A worker that only the hub lost is cut off from the others as well", "[realm_links]")
 {
 	LinkFixture f;
-	Wire ownWire{ f.io, f.hub.GetPort() };
+	Wire ownWire{ f.io, f.hubPort.GetPort() };
 	TestWorker first{ f };
 	REQUIRE(f.RunUntil([&]() { return !first.ready.empty(); }));
 	TestWorker second{ f, "WORKER2", Password, ownWire.GetPort() };
@@ -974,9 +756,11 @@ TEST_CASE("Only peers that know the secret are linked", "[realm_links]")
 	const auto now = [&f]() { return f.now; };
 	MessageBus lowBus{ post, now, false, 1 };
 	MessageBus highBus{ post, now, false, 2 };
-	PeerLinks low{ f.io, lowBus, now, 0, Loopback };
-	PeerLinks high{ f.io, highBus, now, 0, Loopback };
-	Wire wire{ f.io, low.GetPort() };
+	LinkPort lowPort{ f.io, now, 0, Loopback };
+	LinkPort highPort{ f.io, now, 0, Loopback };
+	PeerLinks low{ f.io, lowBus, lowPort, now };
+	PeerLinks high{ f.io, highBus, highPort, now };
+	Wire wire{ f.io, lowPort.GetPort() };
 	std::vector<uint32> received;
 	lowBus.Handle<Note>(Endpoint::Worker(1), [&received](Endpoint, const Note& note) { received.push_back(note.number); });
 
@@ -1026,4 +810,39 @@ TEST_CASE("Only peers that know the secret are linked", "[realm_links]")
 	low.SetPeers({});
 	CHECK(lowBus.GetWorkers().size() == 1);
 	CHECK(pass([&]() { return highBus.GetWorkers().size() == 1; }));
+}
+
+TEST_CASE("A hub without numbers left refuses new workers", "[realm_links]")
+{
+	LinkFixture f;
+	f.hub.Stop();
+	HubServer full{ f.bus, f.hubPort, f.lookup, [&f]() { return f.now; }, &game::GenerateNonce, 65534 };
+	std::vector<WorkerId> joined;
+	full.workerJoined.connect([&joined](const WorkerId worker, const String&) { joined.push_back(worker); });
+	TestWorker last{ f };
+	REQUIRE(f.RunUntil([&]() { return !last.ready.empty(); }));
+
+	TestWorker tooMuch{ f, "WORKER2" };
+	const uint32 before = f.wire.connections;
+	REQUIRE(f.PassUntil([&]() { full.Update(); return f.wire.connections >= before + 3; }));
+	CHECK(joined == std::vector<WorkerId>{ 65534 });
+	CHECK(tooMuch.ready.empty());
+	CHECK(f.bus.GetWorkers() == std::vector<WorkerId>{ 65534 });
+	CHECK(last.hubLost == 0);
+	full.Stop();
+}
+
+TEST_CASE("Without random numbers workers are not linked with each other", "[realm_links]")
+{
+	LinkFixture f;
+	f.hub.Stop();
+	HubServer poor{ f.bus, f.hubPort, f.lookup, [&f]() { return f.now; }, [](game::NodeNonce&) { return false; } };
+	TestWorker first{ f };
+	REQUIRE(f.RunUntil([&]() { return !first.ready.empty(); }));
+	std::vector<size_t> announced;
+	first.connector.peersChanged.connect([&announced](const std::vector<KnownPeer>& peers) { announced.push_back(peers.size()); });
+	TestWorker second{ f, "WORKER2" };
+	REQUIRE(f.RunUntil([&]() { return !second.ready.empty() && !announced.empty(); }));
+	CHECK(std::ranges::all_of(announced, [](const size_t count) { return count == 0; }));
+	poor.Stop();
 }

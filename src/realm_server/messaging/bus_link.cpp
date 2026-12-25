@@ -4,22 +4,10 @@
 
 #include "log/default_log_levels.h"
 
-#include <utility>
-
 namespace mmo
 {
-	BusLink::BusLink(std::function<GameTime()> now, std::function<void(RemoteMessage message)> received)
-		: m_received(std::move(received))
-		, m_session(std::move(now), HoldTimes, [this](auth::IncomingPacket& content)
-		{
-			RemoteMessage message;
-			if (!message.Read(content))
-			{
-				return PacketParseResult::Disconnect;
-			}
-			m_received(std::move(message));
-			return PacketParseResult::Pass;
-		})
+	BusLink::BusLink(LinkSession& session)
+		: m_session(session)
 	{
 	}
 
@@ -33,9 +21,50 @@ namespace mmo
 
 		m_session.SendPacket([&message](auth::OutgoingPacket& packet)
 		{
-			packet.Start(0);
+			packet.Start(Message);
 			message.Write(packet);
 			packet.Finish();
 		});
+	}
+
+	void BusLink::SendPeers(LinkSession& session, const std::vector<KnownPeer>& peers)
+	{
+		session.SendPacket([&peers](auth::OutgoingPacket& packet)
+		{
+			packet.Start(Peers);
+			packet << io::write<uint16>(static_cast<uint16>(peers.size()));
+			for (const KnownPeer& peer : peers)
+			{
+				packet
+					<< io::write<uint16>(peer.worker)
+					<< io::write_dynamic_range<uint8>(peer.address)
+					<< io::write<uint16>(peer.port)
+					<< io::write_range(peer.secret);
+			}
+			packet.Finish();
+		});
+	}
+
+	std::optional<std::vector<KnownPeer>> BusLink::ReadPeers(auth::IncomingPacket& packet)
+	{
+		uint16 count = 0;
+		if (!(packet >> io::read<uint16>(count)))
+		{
+			return std::nullopt;
+		}
+
+		std::vector<KnownPeer> peers(count);
+		for (KnownPeer& peer : peers)
+		{
+			if (!(packet
+				>> io::read<uint16>(peer.worker)
+				>> io::read_container<uint8>(peer.address)
+				>> io::read<uint16>(peer.port)
+				>> io::read_range(peer.secret)))
+			{
+				return std::nullopt;
+			}
+		}
+		return peers;
 	}
 }

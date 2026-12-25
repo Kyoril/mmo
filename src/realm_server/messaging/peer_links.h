@@ -2,11 +2,11 @@
 
 #pragma once
 
+#include "bus_link.h"
 #include "message_bus.h"
 
-#include "auth_protocol/auth_server.h"
 #include "base/non_copyable.h"
-#include "game_protocol/node_ticket.h"
+#include "realm_link/link_port.h"
 
 #include <functional>
 #include <map>
@@ -15,19 +15,6 @@
 
 namespace mmo
 {
-	/// Another worker, as the hub announces it.
-	struct KnownPeer
-	{
-		WorkerId worker = 0;
-		String address;
-		uint16 port = 0;
-
-		/// Known to these two workers and the hub only.
-		game::NodeKey secret{};
-
-		bool operator==(const KnownPeer& other) const = default;
-	};
-
 	/// The links of a worker to all other workers. The one with the higher number connects. Nothing is held back while a
 	/// link is interrupted: messages are dropped then, and requests end without an answer.
 	///
@@ -35,17 +22,14 @@ namespace mmo
 	class PeerLinks final : public NonCopyable
 	{
 	public:
-		/// Listens at once, so that the port is known before the login at the hub. Throws BindFailedException if it is taken.
 		/// @param bus Has to have its number as a worker before SetPeers.
+		/// @param port Where the other workers connect. Has to outlive this object.
 		/// @param now Gets the current time.
-		PeerLinks(asio::io_service& io, MessageBus& bus, std::function<GameTime()> now, uint16 port, const asio::ip::address& bindAddress);
+		explicit PeerLinks(asio::io_service& io, MessageBus& bus, LinkPort& port, std::function<GameTime()> now);
 
 		~PeerLinks() override;
 
 	public:
-		/// Gets the port, for one that was given port 0.
-		[[nodiscard]] uint16 GetPort() const { return m_server.GetPort(); }
-
 		/// These are all the other workers now.
 		void SetPeers(const std::vector<KnownPeer>& peers);
 
@@ -85,8 +69,8 @@ namespace mmo
 	private:
 		asio::io_service& m_io;
 		MessageBus& m_bus;
+		LinkPort& m_port;
 		std::function<GameTime()> m_now;
-		auth::Server m_server;
 		std::map<WorkerId, Peer> m_peers;
 
 		/// Every connection, also those that are not linked yet.

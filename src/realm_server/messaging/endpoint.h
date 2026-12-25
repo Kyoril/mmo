@@ -6,6 +6,7 @@
 #include "base/typedefs.h"
 #include "binary_io/reader.h"
 #include "binary_io/writer.h"
+#include "realm_link/worker_id.h"
 
 #include <compare>
 #include <optional>
@@ -38,9 +39,6 @@ namespace mmo
 		/// Has to stay the last one.
 		Operations
 	};
-
-	/// Identifies a part of the realm that holds client connections.
-	using WorkerId = uint16;
 
 	/// The worker in a realm that is one process.
 	constexpr WorkerId LocalWorker = 1;

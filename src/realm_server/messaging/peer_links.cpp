@@ -4,7 +4,7 @@
 
 #include "auth_protocol/auth_connector.h"
 #include "auth_protocol/auth_protocol.h"
-#include "realm_link/link_session.h"
+#include "realm_link/link_proof.h"
 #include "log/default_log_levels.h"
 
 #include <algorithm>
@@ -22,6 +22,7 @@ namespace mmo
 			, m_connection(std::move(connection))
 			, m_peer(peer)
 			, m_isCaller(peer != 0)
+			, m_proof(m_isCaller)
 			, m_lastHeard(links.m_now())
 			, m_lastSent(m_lastHeard)
 		{
@@ -79,7 +80,7 @@ namespace mmo
 		bool connectionEstablished(const bool success) override
 		{
 			const std::shared_ptr<Link> keepAlive = shared_from_this();
-			if (!success || !game::GenerateNonce(m_ownNonce))
+			if (!success || !m_proof.IsUsable())
 			{
 				WLOG("Could not connect to worker " << m_peer);
 				m_links.Remove(keepAlive);
@@ -136,49 +137,43 @@ namespace mmo
 			m_connection->sendSinglePacket([this](auth::OutgoingPacket& packet)
 			{
 				packet.Start(auth::realm_link_packet::PeerHello);
-				packet << io::write<uint16>(m_links.m_bus.GetWorker().GetWorker()) << io::write_range(m_ownNonce);
+				LinkHello{ LinkKind::Worker, m_links.m_bus.GetWorker().GetWorker(), 0, m_proof.GetNonce() }.Write(packet);
 				packet.Finish();
 			});
 		}
 
-		void SendProof(const game::NodeKey& proof) const
+		void SendProof() const
 		{
-			m_connection->sendSinglePacket([&proof](auth::OutgoingPacket& packet)
+			m_connection->sendSinglePacket([this](auth::OutgoingPacket& packet)
 			{
 				packet.Start(auth::realm_link_packet::PeerProof);
-				packet << io::write_range(proof);
+				packet << io::write_range(m_proof.GetOwnProof());
 				packet.Finish();
 			});
-		}
-
-		/// What the caller proves, or the one who is called.
-		[[nodiscard]] game::NodeKey MakeProof(const game::NodeKey& secret, const bool ofCaller) const
-		{
-			const game::NodeNonce& callerNonce = m_isCaller ? m_ownNonce : m_peerNonce;
-			const game::NodeNonce& calledNonce = m_isCaller ? m_peerNonce : m_ownNonce;
-			return ofCaller ? game::ComputeClientProof(secret, calledNonce, callerNonce) : game::ComputeNodeProof(secret, calledNonce, callerNonce);
 		}
 
 		PacketParseResult OnHello(auth::IncomingPacket& packet)
 		{
-			WorkerId worker = 0;
-			if (!(packet >> io::read<uint16>(worker) >> io::read_range(m_peerNonce)))
+			LinkHello hello;
+			if (!hello.Read(packet))
 			{
 				return PacketParseResult::Disconnect;
 			}
 
-			const Peer* const peer = m_links.FindPeer(worker);
-			if (!peer || (m_isCaller && worker != m_peer) || (!m_isCaller && !game::GenerateNonce(m_ownNonce)))
+			const auto worker = static_cast<WorkerId>(hello.number);
+			const Peer* const peer = worker == hello.number ? m_links.FindPeer(worker) : nullptr;
+			if (!peer || hello.kind != LinkKind::Worker || (m_isCaller && worker != m_peer) || !m_proof.IsUsable())
 			{
 				// The hub may not have announced it here yet. It tries again.
-				WLOG("Worker " << worker << " is not known yet");
+				WLOG("Worker " << hello.number << " is not known yet");
 				return PacketParseResult::Disconnect;
 			}
 
+			m_proof.SetOther(hello.nonce, peer->known.secret);
 			m_state = State::Proof;
 			if (m_isCaller)
 			{
-				SendProof(MakeProof(peer->known.secret, true));
+				SendProof();
 			}
 			else
 			{
@@ -191,13 +186,12 @@ namespace mmo
 		PacketParseResult OnProof(auth::IncomingPacket& packet)
 		{
 			game::NodeKey proof{};
-			const Peer* const peer = m_links.FindPeer(m_peer);
-			if (!peer || !(packet >> io::read_range(proof)))
+			if (!m_links.FindPeer(m_peer) || !(packet >> io::read_range(proof)))
 			{
 				return PacketParseResult::Disconnect;
 			}
 
-			if (!game::ConstantTimeEquals(proof, MakeProof(peer->known.secret, !m_isCaller)))
+			if (!m_proof.Check(proof))
 			{
 				WLOG("Worker " << m_peer << " does not know the secret of the link");
 				return PacketParseResult::Disconnect;
@@ -205,7 +199,7 @@ namespace mmo
 
 			if (!m_isCaller)
 			{
-				SendProof(MakeProof(peer->known.secret, false));
+				SendProof();
 			}
 			m_state = State::Linked;
 			m_lastHeard = m_links.m_now();
@@ -238,26 +232,24 @@ namespace mmo
 		WorkerId m_peer;
 		bool m_isCaller;
 		State m_state = State::Hello;
-		game::NodeNonce m_ownNonce{};
-		game::NodeNonce m_peerNonce{};
+		LinkProof m_proof;
 		GameTime m_lastHeard;
 		GameTime m_lastSent;
 	};
 
-	PeerLinks::PeerLinks(asio::io_service& io, MessageBus& bus, std::function<GameTime()> now, const uint16 port, const asio::ip::address& bindAddress)
+	PeerLinks::PeerLinks(asio::io_service& io, MessageBus& bus, LinkPort& port, std::function<GameTime()> now)
 		: m_io(io)
 		, m_bus(bus)
+		, m_port(port)
 		, m_now(std::move(now))
-		, m_server(io, port, [](asio::io_service& service) { return auth::Connection::create(service, nullptr); }, bindAddress)
 	{
-		m_server.connected().connect([this](const std::shared_ptr<auth::Connection>& connection)
+		m_port.OnPeer(LinkKind::Worker, [this](const std::shared_ptr<auth::Connection>& connection, auth::IncomingPacket& first)
 		{
 			const auto link = std::make_shared<Link>(*this, connection, 0);
 			m_links.emplace(link.get(), link);
 			connection->setListener(*link);
-			connection->startReceiving();
+			return link->connectionPacketReceived(first);
 		});
-		m_server.startAccept();
 	}
 
 	PeerLinks::~PeerLinks()
@@ -322,7 +314,7 @@ namespace mmo
 
 	void PeerLinks::Stop()
 	{
-		m_server.Stop();
+		m_port.OnPeer(LinkKind::Worker, nullptr);
 		while (!m_links.empty())
 		{
 			// Not a reference to the entry, which is removed.

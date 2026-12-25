@@ -4,21 +4,19 @@
 
 #include "bus_link.h"
 #include "message_bus.h"
-#include "peer_links.h"
 
-#include "auth_protocol/auth_connector.h"
-#include "auth_protocol/srp_client.h"
 #include "base/signal.h"
+#include "realm_link/link_client.h"
 
 #include <memory>
-#include <optional>
+#include <vector>
 
 namespace mmo
 {
 	/// The side of a worker: logs in at the hub and keeps the link to it.
 	///
 	/// Main thread only.
-	class HubConnector final : private auth::IConnectorListener, public NonCopyable
+	class HubConnector final : public NonCopyable
 	{
 	public:
 		/// @param now Gets the current time.
@@ -34,7 +32,7 @@ namespace mmo
 		/// Fired once when the hub is given up, or does not know this worker any more. There is no new attempt.
 		signal<void()> hubLost;
 
-		/// Fired with all the other workers whenever one came or was lost, and after every interruption. Not before ready.
+		/// Fired with all the other workers whenever one came or was lost. Not before ready.
 		signal<void(const std::vector<KnownPeer>& peers)> peersChanged;
 
 	public:
@@ -45,68 +43,20 @@ namespace mmo
 		void Login(const String& address, uint16 port, const String& name, const SHA1Hash& passwordHash, const String& publicPeerAddress, uint16 peerPort);
 
 		/// Checks the connection and builds it again. To be called several times a second.
-		void Update();
+		void Update() { m_client.Update(); }
 
 		/// Closes the connection, without any signal.
 		void Stop();
 
 	private:
-		bool connectionEstablished(bool success) override;
-		void connectionLost() override;
-		void connectionMalformedPacket() override;
-		PacketParseResult connectionPacketReceived(auth::IncomingPacket& packet) override;
-
-		void Connect();
-
-		/// Closes the connection from this side.
-		void Drop();
-		void OnDisconnected();
-		void GiveUp(const char* reason);
-
-		[[nodiscard]] PacketParseResult OnLogonChallenge(auth::IncomingPacket& packet);
-		[[nodiscard]] PacketParseResult OnLogonProof(auth::IncomingPacket& packet);
-		[[nodiscard]] PacketParseResult OnResume(auth::IncomingPacket& packet);
-		[[nodiscard]] PacketParseResult OnPeers(auth::IncomingPacket& packet) const;
+		[[nodiscard]] PacketParseResult OnReceived(auth::IncomingPacket& packet) const;
+		void RemoveRoute();
 
 	private:
-		static constexpr GameTime ReconnectInterval = constants::OneSecond;
-
-		/// What is expected next.
-		enum class State : uint8
-		{
-			/// Not told to log in yet, or done with the hub.
-			Idle,
-			Connecting,
-			LogonChallenge,
-			LogonProof,
-			Resume,
-			Linked
-		};
-
-		asio::io_service& m_io;
 		MessageBus& m_bus;
-		std::function<GameTime()> m_now;
+		LinkClient m_client;
 
-		String m_address;
-		uint16 m_port = 0;
-		String m_name;
-		SHA1Hash m_passwordHash{};
-		String m_publicPeerAddress;
-		uint16 m_peerPort = 0;
-
-		State m_state = State::Idle;
-		uint64 m_token = 0;
-
-		/// Of the hub that let this worker in, 0 before.
-		uint64 m_hubToken = 0;
-		WorkerId m_worker = 0;
-
-		/// nullptr while there is no attempt.
-		std::shared_ptr<auth::Connector> m_connector;
-		GameTime m_lastAttempt = 0;
-		std::optional<auth::SrpClient> m_srp;
-
-		/// Exists from the first login on.
-		std::unique_ptr<BusLink> m_link;
+		/// Exists while the link does.
+		std::unique_ptr<BusLink> m_route;
 	};
 }
