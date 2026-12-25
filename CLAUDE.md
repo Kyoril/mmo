@@ -26,6 +26,7 @@ The following systems are fully implemented and should not be suggested as futur
 - **Cutscenes** — camera flights through the world as data (shots, keyframes, sounds, subtitles), intro on a new character's first world entry, `PlayCutscene` trigger action, server point of view that follows the camera; see [docs/cutscenes.md](docs/cutscenes.md)
 - **World shards** — persistent maps run in one or more parallel shards on the world nodes; the realm assigns players (group, last shard, company, language), moves group members together and runs the login queue; between nodes with a public address characters change shards without a loading screen; shards with players close after a countdown, half-empty ones merge on their own and nodes can be retired; production still runs one shard per map; see [docs/world-shards.md](docs/world-shards.md)
 - **Tutorial** — guided first quest plus one-time hints when something new comes up, progress per account, off switch and reset in the options; hints are Lua data; see [docs/tutorial.md](docs/tutorial.md)
+- **Interface sounds** — hover, click, windows, drag and drop, loot, social events; frames name a `SoundSet`, scripts call `PlayUISound`; see [docs/ui-sounds.md](docs/ui-sounds.md)
 - **Pet system** — temporary swarms and persistent (stored, nameable, class-locked) pets, taming, pet AI, pet frame/bar, GM pet commands; authoring guide in [docs/pets.md](docs/pets.md)
 
 ## Agentic Workflow

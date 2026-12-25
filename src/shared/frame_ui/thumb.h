@@ -40,6 +40,9 @@ namespace mmo
 		[[nodiscard]] bool IsRealTimeTracking() const { return m_realTimeTracking; }
 
 	protected:
+		/// Dragging a slider or a scroll bar is not a click.
+		[[nodiscard]] const char* GetDefaultSoundSet() const override { return "None"; }
+
 		virtual void OnThumbPositionChanged();
 
 		virtual void OnThumbTrackStarted();

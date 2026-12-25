@@ -69,6 +69,7 @@
 #include "game_client/game_unit_c.h"
 #include "game_client/sound_entry_player.h"
 #include "systems/cast_error_voice.h"
+#include "systems/ui_sounds.h"
 #include "systems/unit_gossip_voice.h"
 
 namespace mmo
@@ -237,6 +238,7 @@ namespace mmo
 		context.soundEntryPlayer = std::make_unique<SoundEntryPlayer>(*context.audio, context.project->sounds);
 		CastErrorVoice::Get().Initialize(context.soundEntryPlayer.get(), &context.project->races);
 		UnitGossipVoice::Get().Initialize(context.soundEntryPlayer.get(), &context.project->models, context.timerQueue.get());
+		UiSounds::Get().Initialize(context.soundEntryPlayer.get(), &context.project->sounds);
 		GameUnitC::SetSoundEntryPlayer(context.soundEntryPlayer.get());
 
 		context.clientCache = std::make_unique<ClientCache>(realmConnector);
@@ -518,11 +520,12 @@ namespace mmo
 		context.gameTime.reset();
 
 		// The sound entry player holds references to the audio system and to the project's sound
-		// data, and three statics hold a raw pointer to it. Drop all of that before the things it
+		// data, and four statics hold a raw pointer to it. Drop all of that before the things it
 		// points at go away, or a later shutdown step walks into freed memory.
 		GameUnitC::SetSoundEntryPlayer(nullptr);
 		CastErrorVoice::Get().Initialize(nullptr, nullptr);
 		UnitGossipVoice::Get().Initialize(nullptr, nullptr, nullptr);
+		UiSounds::Get().Initialize(nullptr, nullptr);
 		context.soundEntryPlayer.reset();
 
 		LoadingScreen::SetTips(nullptr);

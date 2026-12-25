@@ -39,6 +39,7 @@ namespace mmo
 		m_propConnections += AddProperty("VisibleWhileUiHidden").Changed.connect(this, &Frame::OnVisibleWhileUiHiddenPropertyChanged);
 		m_propConnections += AddProperty("DragEnabled").Changed.connect(this, &Frame::OnDragEnabledPropertyChanged);
 		m_propConnections += AddProperty("DropEnabled").Changed.connect(this, &Frame::OnDropEnabledPropertyChanged);
+		AddProperty("SoundSet");
 	}
 
 	void Frame::CopyScriptHandlers(Frame& other) const
@@ -461,6 +462,7 @@ namespace mmo
 
 		if (m_visible && IsVisible(false))
 		{
+			FrameManager::Get().NotifyFrameSound(*this, frame_sound_event::Show);
 			OnShow();
 		}
 		else if (!m_visible)
@@ -477,9 +479,21 @@ namespace mmo
 			// We were visible locally before, see if parent was visible as well (not just locally) which means we were actually visible and are now no longer visible
 			if (m_parent && m_parent->IsVisible(false))
 			{
+				FrameManager::Get().NotifyFrameSound(*this, frame_sound_event::Hide);
 				OnHide();
 			}
 		}
+	}
+
+	String Frame::GetSoundSet() const
+	{
+		const auto it = m_propertiesByName.find("SoundSet");
+		if (it != m_propertiesByName.end() && !it->second.GetValue().empty())
+		{
+			return it->second.GetValue();
+		}
+
+		return GetDefaultSoundSet();
 	}
 
 	bool Frame::IsEnabled(bool localOnly) const

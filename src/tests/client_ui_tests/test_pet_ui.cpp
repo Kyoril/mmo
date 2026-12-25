@@ -136,7 +136,7 @@ namespace
 		function GetSpell(index) return nil; end
 		function PickupSpell(id) record("PickupSpell", id); end
 		function CastSpellById(id) record("CastSpellById", id); end
-		function PlaySound(path) end
+		function PlayUISound(name) end
 		function AddMenuBarButton() end
 		function IsPassiveSpell(spell) return spell.passive == true; end
 

@@ -523,6 +523,10 @@ namespace mmo
 
 		bool IsClickable() const { return m_clickable; }
 
+		/// The set of interface sounds this frame uses: the value of its "SoundSet" property, or what its
+		/// type uses if the property is empty. "None" makes a frame silent, see FrameManager::NotifyFrameSound.
+		[[nodiscard]] String GetSoundSet() const;
+
 		void SetDragEnabled(bool enabled);
 
 		void SetDropEnabled(bool enabled);
@@ -583,6 +587,10 @@ namespace mmo
 		[[nodiscard]] int32 GetFrameLevel() const { return m_frameLevel; }
 
 	protected:
+		/// The set of interface sounds this type of frame uses unless its "SoundSet" property says
+		/// otherwise. Empty means none.
+		[[nodiscard]] virtual const char* GetDefaultSoundSet() const { return ""; }
+
 		virtual void DrawSelf();
 
 		void BufferGeometry();

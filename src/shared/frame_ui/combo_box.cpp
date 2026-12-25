@@ -415,8 +415,15 @@ namespace mmo
 		return true;
 	}
 
+	bool ComboBox::OnClick(MouseButton button)
+	{
+		FrameManager::Get().NotifyFrameSound(*this, frame_sound_event::Click);
+		return Frame::OnClick(button);
+	}
+
 	void ComboBox::OnMouseEnter()
 	{
+		FrameManager::Get().NotifyFrameSound(*this, frame_sound_event::Hover);
 		Frame::OnMouseEnter();
 		m_hovered = true;
 		Invalidate();
@@ -424,6 +431,7 @@ namespace mmo
 
 	void ComboBox::OnMouseLeave()
 	{
+		FrameManager::Get().NotifyFrameSound(*this, frame_sound_event::HoverEnd);
 		Frame::OnMouseLeave();
 		m_hovered = false;
 		m_pushed = false;

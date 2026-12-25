@@ -187,6 +187,7 @@ Base `Frame` properties (available in XML and Lua):
 - `Color` (ARGB hex string)
 - `Focusable`, `Clickable`
 - `DragEnabled`, `DropEnabled`
+- `SoundSet`: the interface sounds of the frame, see [ui-sounds.md](ui-sounds.md)
 
 Button properties:
 - `Checkable`, `Checked`

@@ -98,6 +98,10 @@ namespace mmo
 		bool OnMouseUp(MouseButton button, int32 buttons, const Point& position) override;
 		void OnMouseEnter() override;
 		void OnMouseLeave() override;
+		bool OnClick(MouseButton button) override;
+
+	protected:
+		[[nodiscard]] const char* GetDefaultSoundSet() const override { return "Button"; }
 
 	private:
 		struct Item

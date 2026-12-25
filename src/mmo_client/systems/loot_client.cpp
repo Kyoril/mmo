@@ -317,6 +317,9 @@ namespace mmo
 		// Trigger UI event to update the loot frame - money slot is always slot 1 when present
 		FrameManager::Get().TriggerLuaEvent("LOOT_SLOT_CLEARED", 1);
 
+		// Everyone with a share in the money gets this packet, alone or in a party.
+		FrameManager::Get().TriggerLuaEvent("LOOT_MONEY_CLEARED");
+
 		return PacketParseResult::Pass;
 	}
 

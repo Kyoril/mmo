@@ -636,8 +636,32 @@ namespace mmo
 		detail::s_tocFiles.clear();
 
 		// Load UI file
+		m_loadingUi = true;
 		mmo::LoadUIFile(filename);
 		m_topFrame->OnLoad();
+		m_loadingUi = false;
+	}
+
+	void FrameManager::NotifyFrameSound(const Frame& frame, const FrameSoundEvent event)
+	{
+		if (m_loadingUi || (m_uiHidden && !frame.IsVisibleWhileUiHidden()))
+		{
+			return;
+		}
+
+		if ((event == frame_sound_event::Hover || event == frame_sound_event::HoverEnd)
+			&& (!frame.IsEnabled(false) || !frame.IsVisible(false)))
+		{
+			return;
+		}
+
+		const String soundSet = frame.GetSoundSet();
+		if (soundSet.empty() || _stricmp(soundSet.c_str(), "None") == 0)
+		{
+			return;
+		}
+
+		FrameSound(soundSet, event);
 	}
 
 	void FrameManager::RegisterFrameRenderer(const std::string& name, RendererFactory factory)

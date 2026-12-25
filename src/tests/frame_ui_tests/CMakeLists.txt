@@ -7,4 +7,5 @@ mmo_add_test(frame_ui_tests
 target_sources(frame_ui_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/frame_ui/text_wrap.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/frame_ui/stage_projection.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../shared/frame_ui/frame_sound_queue.cpp
 )
