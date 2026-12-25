@@ -166,6 +166,9 @@ layer 3 in one and on layer 4 in the other, a line of the wrong texture appears 
 - On a border the generators paint a texture only if all tiles there have it on the same layer. Otherwise the ground
   stays as it is.
 
+- The shore needs its texture too. On a tile whose material does not have it, nothing is painted and the grass runs into
+  the water. Where a river leaves a hand-made basin, give the last tiles of the basin the river's material.
+
 The bed texture begins at the waterline. What lies dry, bank and gravel bars, gets the shore texture.
 
 A tile also has one water type. Where a river meets the sea, the tiles that hold sea water keep it. If the shore lies

@@ -29,8 +29,10 @@ The island, its banks and the forecourt lie on terrain page `30_33`.
 - **Material.** The tiles along the water use `Models/Terrain/Haven_HarbourMouth.hmi`: grass, churned dirt, slabs of the
   river bed, shore gravel. The two tiles with the paved road over the island use `Haven_HarbourRoad.hmi`, which has the
   cobbles in place of the dirt. Tiles further off keep `Haven_Waterfront.hmi` (grass, churned dirt, cobbles, shore
-  gravel). Haven's streets (`Haven_Streets.hmi`) have paving on layers 2 and 3, so mud painted there shows as cobbles with
-  square edges. Do not paint banks on a tile with that material.
+  gravel). At both ends of the harbour, from x −866 to −833 and from −600 to −566, the tiles have the material of the river
+  (`Greenvale_RiverBed.hmi`), because the river paints its own shore there. Haven's streets (`Haven_Streets.hmi`) have
+  paving on layers 2 and 3, so mud painted there shows as cobbles with square edges. Do not paint banks on a tile with
+  that material.
 - **Heights.** The banks rise about 0.1 m per metre at the waterline (−0.5, the level of the sea) and fall off below it. Two places are steeper on
   purpose: the bridge heads and the start of the landing stage. The river bed is kept at −3.55 under the stage, because its
   posts are 3.8 m long.
