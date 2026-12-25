@@ -80,6 +80,13 @@ namespace mmo
 		/// the realm has not authenticated yet.
 		void NotifyAccountKicked(uint64 accountId, auth::SessionKickReason reason);
 
+		/// Tells this realm that accounts were deleted. Does nothing if the realm has not authenticated yet. Safe to call
+		/// from any thread.
+		void NotifyAccountDeletionsAvailable();
+
+		/// Marks this realm as logged in without running the SRP exchange. For tests only.
+		void SetAuthenticatedForTest(uint32 realmId);
+
 		/// Reloads this realm's feature requirements from the database (asynchronously).
 		void ReloadRequirements();
 
@@ -186,6 +193,12 @@ namespace mmo
 
 		/// Handles incoming ClientAuthSession packets from a realm server.
 		PacketParseResult OnClientAuthSession(auth::IncomingPacket &packet);
+
+		/// Accepts the packets of a realm that is logged in from now on.
+		void AcceptRealmPackets();
+
+		/// Handles the question for deleted accounts.
+		PacketParseResult OnAccountDeletionsRequest(auth::IncomingPacket& packet);
 
 		/// Handles ping from the realm.
 		PacketParseResult OnPing(auth::IncomingPacket& packet);

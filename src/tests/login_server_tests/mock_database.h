@@ -38,7 +38,7 @@ struct MockDatabase : IDatabase {
     auth::AccountDeletionPosition knownDeletion;
     auth::AccountDeletionBatch GetAccountDeletions(const auth::AccountDeletionPosition& last, uint32) override
     {
-        return last == knownDeletion ? auth::AccountDeletionBatch{ true, accountDeletions } : auth::AccountDeletionBatch{};
+        return last == knownDeletion ? auth::AccountDeletionBatch{ last, true, accountDeletions } : auth::AccountDeletionBatch{ last };
     }
 
     /// The registered realms by id.

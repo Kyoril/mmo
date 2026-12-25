@@ -453,7 +453,7 @@ namespace mmo
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		auth::AccountDeletionBatch batch;
+		auth::AccountDeletionBatch batch{ last };
 		if (last.id != 0)
 		{
 			mysql::Select select(m_connection, "SELECT 1 FROM `account_deletion` WHERE `id` = " + std::to_string(last.id) + " AND `token` = " + std::to_string(last.token));

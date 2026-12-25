@@ -131,6 +131,16 @@ namespace mmo
 		}
 	}
 
+	void RealmManager::NotifyAccountDeletionsAvailable()
+	{
+		std::scoped_lock scopedLock{ m_realmsMutex };
+
+		for (const auto& realm : m_realms)
+		{
+			realm->NotifyAccountDeletionsAvailable();
+		}
+	}
+
 	void RealmManager::NotifyRealmRequirementsChanged(uint32 realmId)
 	{
 		std::scoped_lock scopedLock{ m_realmsMutex };

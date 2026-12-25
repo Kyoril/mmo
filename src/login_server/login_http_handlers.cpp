@@ -577,6 +577,7 @@ namespace mmo
 			ILOG("Account " << name << " (" << *accountId << ") was deleted");
 			m_realmManager.NotifyAccountKicked(*accountId, auth::session_kick_reason::AccountDeleted);
 			m_playerManager.KickPlayerByAccountId(*accountId, auth::session_kick_reason::AccountDeleted);
+			m_realmManager.NotifyAccountDeletionsAvailable();
 
 			json jsonResponse;
 			jsonResponse["status"] = "SUCCESS";
