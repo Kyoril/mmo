@@ -19,7 +19,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sfx_gen"))
 
-from recipes import acolyte, cleric, creature_combat, hollow_choir, human, item_use, mage, mage_layers, scout, spear, unit_transitions, warrior
+from recipes import acolyte, cleric, creature_combat, hollow_choir, human, item_use, mage, mage_layers, scout, spear, ui, unit_transitions, warrior
+import wire_ui_sounds
 
 
 class _RecipeChecks:
@@ -409,6 +410,33 @@ class CreatureCombatRecipeTest(unittest.TestCase):
                     self.assertEqual(model, creature_combat.MODEL_GRUNT, path)
                 text = re.sub(r"\[[^\]]*\]", "", text)
                 self.assertEqual(len(text.split()), 1, f"{path}: '{text}' is not a single grunt")
+
+
+class UiRecipeTests(unittest.TestCase):
+    def test_every_prompt_fits_the_model_limit(self):
+        for name, spec in ui.SOUNDS.items():
+            self.assertLessEqual(len(spec.prompt), 450, name)
+            self.assertTrue(0.5 <= spec.duration <= 30.0, name)
+
+    def test_mixes_reference_generated_takes(self):
+        used = {layer.sound for variants in ui.MIXES.values() for layers in variants for layer in layers}
+        self.assertEqual(set(ui.SOUNDS), used)
+        for name, variants in ui.MIXES.items():
+            for layer in (layer for layers in variants for layer in layers):
+                self.assertTrue(1 <= layer.take <= 4, name)
+                self.assertGreaterEqual(layer.at, 0.0, name)
+                self.assertLessEqual(layer.gain_db, 0.0, f"{name}: boost before mixing")
+
+    def test_every_sound_is_mixed_and_wired(self):
+        wired = {name for name, (_, _, existing) in wire_ui_sounds.ENTRIES.items() if not existing}
+        self.assertEqual(wired, set(ui.MIXES))
+
+    def test_every_variant_has_its_file(self):
+        folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "client", "Sound", "Interface", "UI")
+        if not os.path.isdir(folder):
+            self.skipTest("data/client submodule is not checked out")
+        expected = {f"{name}_{n}.wav" for name, variants in ui.MIXES.items() for n in range(1, len(variants) + 1)}
+        self.assertEqual(expected, set(os.listdir(folder)))
 
 
 if __name__ == "__main__":
