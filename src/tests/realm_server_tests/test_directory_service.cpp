@@ -2,6 +2,7 @@
 
 #include "catch.hpp"
 #include "message_bus_fixture.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/directory/directory_service.h"
 #include "realm_server/sessions/session_presence.h"
@@ -18,7 +19,8 @@ namespace
 
 	struct DirectoryFixture : MessageBusFixture
 	{
-		DirectoryService directory{ bus };
+		SessionNumbers numbers;
+		DirectoryService directory{ bus, numbers.GetRaise() };
 
 		/// What the directory published, in readable form.
 		std::vector<std::string> events;

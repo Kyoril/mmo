@@ -7,13 +7,18 @@
 
 namespace mmo
 {
+	CharacterRegistry::CharacterRegistry(Raise raise)
+		: m_raise(std::move(raise))
+	{
+	}
+
 	void CharacterRegistry::Claim(const uint64 character, const WorkerId worker, const uint64 claim, Answer answer)
 	{
 		std::deque<Claimant>& claims = m_claims[character];
 		claims.push_back({ worker, claim, std::move(answer) });
 		if (claims.size() == 1)
 		{
-			std::exchange(claims.front().answer, nullptr)(true);
+			Grant(character);
 		}
 	}
 
@@ -34,17 +39,52 @@ namespace mmo
 
 		if (const Answer answer = std::exchange(released->answer, nullptr))
 		{
-			answer(false);
+			answer(std::nullopt);
 		}
 
-		claims.erase(released);
-		if (claims.empty())
+		if (released->isRaising)
+		{
+			released->isReleased = true;
+		}
+		else if (released == claims.begin())
+		{
+			RemoveFirst(character);
+		}
+		else
+		{
+			claims.erase(released);
+		}
+	}
+
+	void CharacterRegistry::Grant(const uint64 character)
+	{
+		m_claims.at(character).front().isRaising = true;
+		m_raise(character, [this, character](const std::optional<uint64> session) { OnRaised(character, session); });
+	}
+
+	void CharacterRegistry::OnRaised(const uint64 character, const std::optional<uint64> session)
+	{
+		Claimant& first = m_claims.at(character).front();
+		first.isRaising = false;
+		if (first.isReleased)
+		{
+			RemoveFirst(character);
+			return;
+		}
+
+		// Whoever is refused still releases the claim.
+		std::exchange(first.answer, nullptr)(session);
+	}
+
+	void CharacterRegistry::RemoveFirst(const uint64 character)
+	{
+		const auto it = m_claims.find(character);
+		it->second.pop_front();
+		if (it->second.empty())
 		{
 			m_claims.erase(it);
+			return;
 		}
-		else if (const Answer answer = std::exchange(claims.front().answer, nullptr))
-		{
-			answer(true);
-		}
+		Grant(character);
 	}
 }

@@ -7,6 +7,7 @@
 
 #include <deque>
 #include <functional>
+#include <optional>
 #include <unordered_map>
 
 namespace mmo
@@ -16,8 +17,15 @@ namespace mmo
 	class CharacterRegistry final : public NonCopyable
 	{
 	public:
-		/// @param isGranted false if the claim was released while it waited.
-		using Answer = std::function<void(bool isGranted)>;
+		/// @param session The session number of the character from now on. Nothing if the claim was released while it waited, or
+		///        if the number could not be stored.
+		using Answer = std::function<void(std::optional<uint64> session)>;
+
+		/// Raises the session number of a character in the database.
+		/// @param raised To be called once, now or later, with the new number or nothing if that failed.
+		using Raise = std::function<void(uint64 character, std::function<void(std::optional<uint64> session)> raised)>;
+
+		explicit CharacterRegistry(Raise raise);
 
 	public:
 		/// Asks for a character.
@@ -36,9 +44,23 @@ namespace mmo
 
 			/// Empty once it was called.
 			Answer answer;
+
+			/// Whether the number for it is being stored. It has to stay the first one until that is done.
+			bool isRaising = false;
+			bool isReleased = false;
 		};
 
 	private:
+		/// Gives a character to the first one who waits for it.
+		void Grant(uint64 character);
+		void OnRaised(uint64 character, std::optional<uint64> session);
+
+		/// The first claim is over.
+		void RemoveFirst(uint64 character);
+
+	private:
+		Raise m_raise;
+
 		/// By character, never empty. The first one has the character, the others wait.
 		std::unordered_map<uint64, std::deque<Claimant>> m_claims;
 	};

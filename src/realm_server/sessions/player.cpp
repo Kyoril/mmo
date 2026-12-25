@@ -3212,11 +3212,20 @@ namespace mmo
 				packet.Finish(); });
 	}
 
+	void Player::WriteActionButtons(const uint32 classId, const ActionButtons& buttons)
+	{
+		const uint64 character = m_characterData->characterId;
+		if (const std::optional<uint64> session = m_worldManager.GetCharacterClaims().GetSession(character))
+		{
+			m_database.asyncRequestKeyed(character, [](SaveResult) {}, &ICharacterSaveDatabase::SetCharacterActionButtons, character, *session, classId, buttons);
+		}
+	}
+
 	void Player::SaveActionButtonsIfPending()
 	{
 		if (m_characterData && m_pendingButtons)
 		{
-			m_database.asyncRequestKeyed(m_characterData->characterId, [](bool) {}, &IDatabase::SetCharacterActionButtons, m_characterData->characterId, m_actionButtonClassId, m_actionButtons);
+			WriteActionButtons(m_actionButtonClassId, m_actionButtons);
 			m_pendingButtons = false;
 		}
 	}
@@ -3324,8 +3333,7 @@ namespace mmo
 		// Persist the default bar for this class. If we are switching into it right now, the
 		// subsequent SwitchActionBarClass load (queued after this write on the DB thread) picks up the
 		// seeded layout and sends it to the client.
-		const ActionButtons defaults = BuildDefaultActionButtons(classId);
-		m_database.asyncRequestKeyed(m_characterData->characterId, [](bool) {}, &IDatabase::SetCharacterActionButtons, m_characterData->characterId, classId, defaults);
+		WriteActionButtons(classId, BuildDefaultActionButtons(classId));
 	}
 
 	void Player::FetchCharacterLocationAsync(CharacterLocationAsyncCallback &&callback)

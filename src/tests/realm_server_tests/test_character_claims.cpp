@@ -7,6 +7,7 @@
 #include "catch.hpp"
 #include "linked_bus_fixture.h"
 #include "pending_writes.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/directory/directory_service.h"
 #include "realm_server/sessions/character_claims.h"
@@ -32,7 +33,8 @@ namespace
 	{
 		PendingWrites writes;
 		PendingWrites otherWrites;
-		DirectoryService directory{ hub.bus };
+		SessionNumbers numbers;
+		DirectoryService directory{ hub.bus, numbers.GetRaise() };
 		CharacterClaims claims{ first.bus, writes.GetAfterWrites() };
 		CharacterClaims otherClaims{ second.bus, otherWrites.GetAfterWrites() };
 
@@ -131,6 +133,21 @@ TEST_CASE_METHOD(HeldFixture, "A character is given back when neither a session 
 	claims.EndUse(Anna, claim);
 	CHECK_FALSE(claims.RemoveNode(Anna, NodeA));
 	CHECK_FALSE(IsFree(Anna));
+}
+
+TEST_CASE_METHOD(HeldFixture, "The session number is known as long as the character is held", "[character_claims]")
+{
+	numbers.numbers[Anna] = 4;
+	CHECK_FALSE(claims.GetSession(Anna));
+	const uint64 claim = Take(Anna);
+	CHECK(claims.GetSession(Anna) == 5);
+
+	// What the node still saves belongs to the session that is over.
+	claims.SetNode(Anna, NodeA);
+	claims.EndUse(Anna, claim);
+	CHECK(claims.GetSession(Anna) == 5);
+	claims.RemoveNode(Anna, NodeA);
+	CHECK_FALSE(claims.GetSession(Anna));
 }
 
 TEST_CASE_METHOD(HeldFixture, "Only the node that has the character can remove it", "[character_claims]")

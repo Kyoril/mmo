@@ -6,6 +6,7 @@
 
 #include <optional>
 
+#include "character_writer.h"
 #include "node_links.h"
 #include "world_manager.h"
 
@@ -29,16 +30,6 @@
 
 namespace mmo
 {
-	class TimerQueue;
-}
-
-namespace mmo
-{
-	namespace proto
-	{
-		class Project;
-	}
-
 	class Player;
 	class PlayerManager;
 	class AsyncDatabase;
@@ -61,11 +52,10 @@ namespace mmo
 		explicit World(
 			const NodeKnown& node,
 			LinkSession& link,
-			TimerQueue& timerQueue,
 			WorldManager& manager,
 			PlayerManager& playerManager,
 			AsyncDatabase& database,
-			const proto::Project& project,
+			const CharacterWriter& characterWriter,
 			PetModule& petModule);
 
 		/// @copydoc INodeSession::HandlePacket
@@ -190,11 +180,10 @@ namespace mmo
 		/// nullptr when the node is lost. Database requests may come back later than that.
 		LinkSession* m_link;
 
-		TimerQueue& m_timerQueue;
 		WorldManager& m_manager;
 		PlayerManager& m_playerManager;
 		AsyncDatabase& m_database;
-		const proto::Project& m_project;
+		const CharacterWriter& m_characterWriter;
 		PetModule& m_petModule;
 		JoinCallbackRegistry m_joinCallbacks;
 		SubsystemStatusArray m_subsystemStatus = MakeUnavailableSubsystemArray();
@@ -257,6 +246,14 @@ namespace mmo
 		/// Handles an incoming packet to save inventory items.
 		/// @param packet The packet data.
 		PacketParseResult OnSaveInventoryItems(auth::IncomingPacket& packet);
+
+		/// Reads which character a save is about.
+		/// @returns The session number to write it with, or nothing if this worker does not have the character.
+		[[nodiscard]] std::optional<uint64> ReadSavedCharacter(auth::IncomingPacket& packet, uint64& character) const;
+
+		/// What to do when a save is written.
+		/// @param answer Called if the node is still there.
+		[[nodiscard]] CharacterWriter::Done MakeSaveDone(uint64 character, uint64 session, std::function<void(World& world, SaveResult result)> answer = {});
 
 		/// Handles an incoming packet to delete inventory items.
 		/// @param packet The packet data.

@@ -197,32 +197,9 @@ namespace mmo
 		/// Loads character data when entering the world.
 		virtual std::optional<CharacterData> CharacterEnterWorld(uint64 characterId, uint64 accountId) = 0;
 
-		/// Persists character state (position, level, etc.).
-		virtual void UpdateCharacter(uint64 characterId, uint32 map, const Vector3& position, const Radian& orientation, uint32 level, uint32 xp, uint32 hp, uint32 mana, uint32 rage, uint32 energy, uint32 money, uint32 bankBagSlots, uint32 bindMap, const Vector3& bindPosition, const Radian& bindFacing, const std::vector<uint32>& spellIds, const std::vector<CharacterClassData>& knownClasses, uint32 activeClassId, uint32 timePlayed, const std::vector<uint32>& emoteIds, uint32 moodEmote, uint32 idlePoseEmote, uint32 sitPoseEmote, uint32 sleepPoseEmote) = 0;
-
-		/// Replaces the persisted auras of a character. Expiration is stored as remaining duration
-		/// (milliseconds), so offline time does not consume the aura.
-		virtual void UpdateCharacterAuras(uint64 characterId, const std::vector<PersistentAuraData>& auras) = 0;
-
-		/// Replaces the persisted profession (trade skill) values and caps of a character.
-		virtual void UpdateCharacterTradeSkills(uint64 characterId, const std::vector<TradeSkillData>& skills) = 0;
-
-		/// Replaces the persisted spell cooldowns of a character. Each entry is the spell id mapped
-		/// to the wall-clock end timestamp (unix seconds) at which the cooldown elapses.
-		virtual void UpdateCharacterCooldowns(uint64 characterId, const std::vector<std::pair<uint32, GameTime>>& cooldownEnds) = 0;
-
 		/// Loads the action buttons for a character's given class (multi-class system: each known
 		/// class keeps its own action bar layout).
 		virtual std::optional<ActionButtons> GetActionButtons(uint64 characterId, uint32 classId) = 0;
-
-		/// Persists the action buttons for a character's given class.
-		virtual void SetCharacterActionButtons(DatabaseId characterId, uint32 classId, ActionButtons buttons) = 0;
-
-		/// Records a learned spell for a character.
-		virtual void LearnSpell(DatabaseId characterId, uint32 spellId) = 0;
-
-		/// Persists quest status for a character.
-		virtual void SetQuestData(DatabaseId characterId, uint32 questId, const QuestStatusData& data) = 0;
 
 		/// Looks up character location by name.
 		virtual std::optional<CharacterLocationData> GetCharacterLocationDataByName(String characterName) = 0;
@@ -235,12 +212,84 @@ namespace mmo
 
 		/// Gets a character name by GUID.
 		virtual std::optional<String> GetCharacterNameById(uint64 characterId) = 0;
+	};
 
-		/// Saves inventory items for a character.
-		virtual void SaveInventoryItems(uint64 characterId, const std::vector<ItemData>& items) = 0;
+	/// What came of a write that belongs to a session of a character.
+	enum class SaveResult : uint8
+	{
+		Written,
 
-		/// Deletes inventory items for a character by slot indices.
-		virtual void DeleteInventoryItems(uint64 characterId, const std::vector<uint16>& slots) = 0;
+		/// Nothing was changed: somebody else has the character by now, or it does not exist any more.
+		Outdated,
+
+		/// Nothing was changed because of an error.
+		Failed
+	};
+
+	/// Everything a world node saves of a character at once.
+	struct CharacterSave
+	{
+		uint32 map = 0;
+		Vector3 position;
+		Radian facing{ 0.0f };
+		uint32 level = 1;
+		uint32 xp = 0;
+		uint32 health = 0;
+		uint32 mana = 0;
+		uint32 rage = 0;
+		uint32 energy = 0;
+		uint32 money = 0;
+		uint32 bankBagSlots = 0;
+		uint32 bindMap = 0;
+		Vector3 bindPosition;
+		Radian bindFacing{ 0.0f };
+		uint32 activeClass = 0;
+		uint32 timePlayed = 0;
+		uint32 moodEmote = 0;
+		uint32 idlePoseEmote = 0;
+		uint32 sitPoseEmote = 0;
+		uint32 sleepPoseEmote = 0;
+
+		/// The spells of all classes, without those of talents.
+		std::vector<uint32> spells;
+		std::vector<uint32> emotes;
+		std::vector<CharacterClassData> classes;
+
+		/// They expire by their remaining time, so the time offline does not count.
+		std::vector<PersistentAuraData> auras;
+		std::vector<TradeSkillData> tradeSkills;
+
+		/// Spell and the time when its cooldown ends, in seconds since 1970.
+		std::vector<std::pair<uint32, GameTime>> cooldownEnds;
+	};
+
+	/// The writes that come from playing. Each one carries the session number of the character (see CharacterClaims::GetSession)
+	/// and changes everything it is about, or nothing.
+	struct ICharacterSaveDatabase
+	{
+		virtual ~ICharacterSaveDatabase() = default;
+
+		virtual SaveResult SaveCharacter(uint64 characterId, uint64 session, const CharacterSave& save) = 0;
+
+		/// Replaces the whole inventory.
+		virtual SaveResult SaveInventoryItems(uint64 characterId, uint64 session, const std::vector<ItemData>& items) = 0;
+
+		virtual SaveResult DeleteInventoryItems(uint64 characterId, uint64 session, const std::vector<uint16>& slots) = 0;
+
+		virtual SaveResult SetQuestData(uint64 characterId, uint64 session, uint32 questId, const QuestStatusData& data) = 0;
+
+		/// Replaces the action bar of one of the classes of a character.
+		virtual SaveResult SetCharacterActionButtons(uint64 characterId, uint64 session, uint32 classId, const ActionButtons& buttons) = 0;
+	};
+
+	/// What the directory stores about characters.
+	struct IDirectoryDatabase
+	{
+		virtual ~IDirectoryDatabase() = default;
+
+		/// Raises the session number of a character. From now on nobody can write with an older one.
+		/// @returns The new number, or nothing if there is no such character or the database could not be reached.
+		virtual std::optional<uint64> RaiseSessionNumber(uint64 characterId) = 0;
 	};
 
 	/// A character as somebody who changes it needs it.
@@ -547,11 +596,11 @@ namespace mmo
 		/// spells are replaced. Pets of other characters are never touched.
 		/// @param pets The pets whose state changed.
 		/// @param removedPetIds Pets the character no longer has; their rows and spells are deleted.
-		virtual void SaveCharacterPets(uint64 characterId, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds) = 0;
+		virtual SaveResult SaveCharacterPets(uint64 characterId, uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds) = 0;
 
 		/// Creates a stored pet of a character with its learned spells. It is stored as not summoned.
 		/// @returns The new pet's database id, or 0 if it could not be created.
-		virtual uint64 CreateCharacterPet(uint64 characterId, const PersistentPetData& pet) = 0;
+		virtual uint64 CreateCharacterPet(uint64 characterId, uint64 session, const PersistentPetData& pet) = 0;
 
 		/// Deletes every stored pet of a character with their spells (character deletion).
 		virtual void DeleteCharacterPets(uint64 characterId) = 0;
@@ -598,6 +647,8 @@ namespace mmo
 	struct IDatabase
 		: public NonCopyable
 		, public ICharacterDatabase
+		, public ICharacterSaveDatabase
+		, public IDirectoryDatabase
 		, public ICharacterAdminDatabase
 		, public IAccountDeletionDatabase
 		, public IWorldNodeDatabase
@@ -631,6 +682,7 @@ namespace mmo
 	using AsyncFriendDatabase   = AsyncDatabaseT<IFriendDatabase>;
 	using AsyncMOTDDatabase     = AsyncDatabaseT<IMOTDDatabase>;
 	using AsyncCharacterDatabase = AsyncDatabaseT<ICharacterDatabase>;
+	using AsyncCharacterSaveDatabase = AsyncDatabaseT<ICharacterSaveDatabase>;
 	using AsyncCharacterAdminDatabase = AsyncDatabaseT<ICharacterAdminDatabase>;
 	using AsyncAccountDeletionDatabase = AsyncDatabaseT<IAccountDeletionDatabase>;
 	using AsyncWorldNodeDatabase = AsyncDatabaseT<IWorldNodeDatabase>;

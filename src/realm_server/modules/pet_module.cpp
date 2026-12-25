@@ -108,7 +108,7 @@ namespace mmo
 		m_characters.erase(characterGuid);
 	}
 
-	void PetModule::SavePets(const uint64 characterGuid, std::vector<PersistentPetData> pets)
+	void PetModule::SavePets(const uint64 characterGuid, const uint64 session, std::vector<PersistentPetData> pets, std::function<void(SaveResult result)> done)
 	{
 		std::vector<PersistentPetData> changed;
 		std::vector<uint64> removed;
@@ -166,14 +166,16 @@ namespace mmo
 
 		if (changed.empty() && removed.empty())
 		{
+			done(SaveResult::Written);
 			return;
 		}
 
 		// Only a write that succeeded is recorded as what the database holds; a failed one is
 		// repeated by the next save, the logout save included.
-		auto handler = [this, characterGuid, generation, written = changed, deleted = removed](const bool success)
+		auto handler = [this, characterGuid, generation, written = changed, deleted = removed, done = std::move(done)](const SaveResult result)
 		{
-			if (!success)
+			done(result);
+			if (result != SaveResult::Written)
 			{
 				ELOG("Failed to save the stored pets of character " << log_hex_digit(characterGuid) << "; the next save writes them again");
 				return;
@@ -195,10 +197,11 @@ namespace mmo
 				known->second.confirmed.erase(dbId);
 			}
 		};
-		m_database.asyncRequestKeyed(characterGuid, std::move(handler), &IPetDatabase::SaveCharacterPets, characterGuid, std::move(changed), std::move(removed));
+		const auto failed = [handler]() { handler(SaveResult::Failed); };
+		m_database.asyncRequestKeyedOrFail(characterGuid, handler, failed, &IPetDatabase::SaveCharacterPets, characterGuid, session, std::move(changed), std::move(removed));
 	}
 
-	void PetModule::CreatePet(const uint64 characterGuid, const PersistentPetData& request, CreatedCallback created)
+	void PetModule::CreatePet(const uint64 characterGuid, const uint64 session, const PersistentPetData& request, CreatedCallback created)
 	{
 		// The world node checks the slots too, but it is not the one that counts them in the database.
 		if (const auto* pets = FindPets(characterGuid); pets && pets->size() >= MaxStoredPets)
@@ -241,7 +244,7 @@ namespace mmo
 			created(pet);
 		};
 
-		m_database.asyncRequestKeyed(characterGuid, std::move(handler), &IPetDatabase::CreateCharacterPet, characterGuid, request);
+		m_database.asyncRequestKeyed(characterGuid, std::move(handler), &IPetDatabase::CreateCharacterPet, characterGuid, session, request);
 	}
 
 	void PetModule::DeletePets(const uint64 characterGuid)

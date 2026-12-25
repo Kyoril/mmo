@@ -451,6 +451,9 @@ namespace mmo
 		/// belongs to. Used before swapping classes and when leaving the world.
 		void SaveActionButtonsIfPending();
 
+		/// Writes the action bar of a class of the character in use.
+		void WriteActionButtons(uint32 classId, const ActionButtons& buttons);
+
 		/// Reacts to the active class changing: saves the previous class's action bar and loads the
 		/// new class's bar (sending it to the client). No-op if the class is unchanged.
 		void SwitchActionBarClass(uint32 newClassId);

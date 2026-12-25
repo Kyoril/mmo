@@ -18,7 +18,8 @@ namespace mmo
 	class DirectoryService final : public NonCopyable
 	{
 	public:
-		explicit DirectoryService(MessageBus& bus);
+		/// @param raise Raises the session number of a character in the database.
+		explicit DirectoryService(MessageBus& bus, CharacterRegistry::Raise raise);
 
 	private:
 		struct Session

@@ -5,6 +5,7 @@
 
 #include "catch.hpp"
 #include "message_bus_fixture.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/directory/directory_service.h"
 
@@ -23,7 +24,8 @@ namespace
 
 	struct ClaimFixture : MessageBusFixture
 	{
-		DirectoryService directory{ bus };
+		SessionNumbers numbers;
+		DirectoryService directory{ bus, numbers.GetRaise() };
 
 		/// Kicks and answers, as "kick <worker>/<connection> <reason>", "open <n> yes" and "claim <n> yes".
 		Lines log;
@@ -216,6 +218,66 @@ TEST_CASE_METHOD(ClaimFixture, "A session that was verified before a kick is not
 	Tell(KickAccount{ 99, false, 0, 9 });
 	Open(6, LocalWorker, Account, 2);
 	CHECK(TakeLog() == Lines{ "open 6 yes" });
+}
+
+TEST_CASE_METHOD(ClaimFixture, "A claim is granted with a number that rises", "[directory_claims]")
+{
+	std::vector<uint64> granted;
+	const auto claim = [this, &granted](const uint64 number, const WorkerId worker)
+	{
+		bus.Request(Endpoint::Worker(worker), Endpoint::Service(ServiceId::Directory), ClaimCharacter{ Anna, number },
+			[&granted](const std::optional<CharacterClaimed>& answer) { granted.push_back(answer->isGranted ? answer->session : 0); });
+		Deliver();
+	};
+	numbers.numbers[Anna] = 41;
+	claim(1, LocalWorker);
+	claim(2, OtherWorker);
+	CHECK(granted == std::vector<uint64>{ 42 });
+	Release(1);
+	CHECK(granted == std::vector<uint64>{ 42, 43 });
+}
+
+TEST_CASE_METHOD(ClaimFixture, "A character is granted when its number is stored", "[directory_claims]")
+{
+	numbers.isHeld = true;
+	Claim(1);
+	Claim(2, OtherWorker);
+	CHECK(TakeLog().empty());
+
+	const auto work = [this]()
+	{
+		numbers.Work();
+		Deliver();
+	};
+
+	SECTION("one after the other")
+	{
+		work();
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+		Release(1);
+		CHECK(TakeLog().empty());
+		work();
+		CHECK(TakeLog() == Lines{ "claim 2 yes" });
+	}
+	SECTION("not if the claim is released meanwhile")
+	{
+		Release(1);
+		CHECK(TakeLog() == Lines{ "claim 1 no" });
+		work();
+		work();
+		CHECK(TakeLog() == Lines{ "claim 2 yes" });
+		CHECK(numbers.numbers[Anna] == 2);
+	}
+	SECTION("not if it cannot be stored, and the next one can try")
+	{
+		numbers.isBroken = true;
+		work();
+		CHECK(TakeLog() == Lines{ "claim 1 no" });
+		numbers.isBroken = false;
+		Release(1);
+		work();
+		CHECK(TakeLog() == Lines{ "claim 2 yes" });
+	}
 }
 
 TEST_CASE_METHOD(ClaimFixture, "A character has one user", "[directory_claims]")

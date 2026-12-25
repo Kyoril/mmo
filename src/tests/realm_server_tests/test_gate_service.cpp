@@ -5,6 +5,7 @@
 
 #include "catch.hpp"
 #include "linked_bus_fixture.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/directory/directory_service.h"
 #include "realm_server/services/gate/gate_service.h"
@@ -173,7 +174,8 @@ TEST_CASE_METHOD(LinkedBusFixture, "The players of all workers are counted, thos
 TEST_CASE_METHOD(LinkedBusFixture, "A kick reaches only the worker of the session", "[gate]")
 {
 	LoginServer loginServer;
-	DirectoryService directory{ hub.bus };
+	SessionNumbers numbers;
+	DirectoryService directory{ hub.bus, numbers.GetRaise() };
 	GateService gate{ hub.bus, loginServer };
 	std::vector<std::string> kicked;
 	uint64 account = 7;

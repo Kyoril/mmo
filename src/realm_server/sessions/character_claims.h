@@ -51,6 +51,9 @@ namespace mmo
 		/// Gets the world node that has the character or was asked to take it.
 		[[nodiscard]] std::optional<NodeId> GetNode(uint64 character) const;
 
+		/// Gets the session number of a character this worker has. Everything that is written for it carries this number.
+		[[nodiscard]] std::optional<uint64> GetSession(uint64 character) const;
+
 		/// Whether nobody uses a character or asks for one any more, and everything about them is written.
 		[[nodiscard]] bool IsEmpty() const { return m_held.empty() && m_asked == 0 && m_writing == 0; }
 
@@ -58,6 +61,7 @@ namespace mmo
 		struct Held
 		{
 			uint64 claim = 0;
+			uint64 session = 0;
 			bool isUsed = true;
 			std::optional<NodeId> node;
 		};

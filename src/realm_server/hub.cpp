@@ -38,7 +38,11 @@ namespace mmo
 		: m_context(context)
 		, m_databases(databases)
 		, m_loginConnector(std::make_shared<LoginConnector>(context.io, context.timers, [this]() { return m_gate.GetPlayerCount(); }))
-		, m_directory(context.bus)
+		, m_directory(context.bus, [&databases](const uint64 character, std::function<void(std::optional<uint64>)> raised)
+			{
+				const auto failed = [raised]() { raised(std::nullopt); };
+				databases.realm.asyncRequestKeyedOrFail(character, std::move(raised), failed, &IDatabase::RaiseSessionNumber, character);
+			})
 		, m_gate(context.bus, *m_loginConnector)
 		, m_nodeServer(context.bus, context.port,
 			[&databases](LinkKind, const String& name, std::function<void(std::optional<LinkCredentials>)> found)

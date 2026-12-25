@@ -57,7 +57,7 @@ Until 4b a lost hub ends everything as in 3c. A distributed realm is still not f
 
 | File | Responsibility |
 |---|---|
-| `data/realm/updates/20261226_1_character_session_number.sql` (new) | `characters.session_number BIGINT UNSIGNED NOT NULL DEFAULT 0` |
+| `data/realm/updates/20261226_1_character_session.sql` (new) | `characters.session_number BIGINT UNSIGNED NOT NULL DEFAULT 0` |
 | `src/realm_server/character_save.h` (new) | what one save of a character contains, and `SaveResult` |
 | `src/realm_server/sessions/character_writer.h/.cpp` (new) | turns the save packets of a node into writes and confirmations; used for sessions and for kept saves |
 | `src/realm_server/services/directory/kept_characters.h/.cpp` (new) | which node still keeps something of which character, and whose turn it is. Pure logic, no bus |

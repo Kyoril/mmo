@@ -34,7 +34,7 @@ namespace mmo
 					return;
 				}
 
-				m_held.insert_or_assign(character, Held{ claim });
+				m_held.insert_or_assign(character, Held{ claim, answer->session });
 				completed(claim);
 			}, WaitLimit);
 	}
@@ -93,6 +93,12 @@ namespace mmo
 	{
 		const auto it = m_held.find(character);
 		return it != m_held.end() ? it->second.node : std::nullopt;
+	}
+
+	std::optional<uint64> CharacterClaims::GetSession(const uint64 character) const
+	{
+		const auto it = m_held.find(character);
+		return it != m_held.end() ? std::optional(it->second.session) : std::nullopt;
 	}
 
 	CharacterClaims::HeldCharacters::iterator CharacterClaims::GiveBackUnneeded(const HeldCharacters::iterator held)

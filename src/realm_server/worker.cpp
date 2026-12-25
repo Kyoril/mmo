@@ -47,10 +47,11 @@ namespace mmo
 		, m_playerManager(context.config.maxPlayers, m_realmState, context.bus, MakeAfterWrites(databases.realm))
 		, m_worldManager(context.bus, MakeAfterWrites(databases.realm))
 		, m_characterAdministration(context.bus, m_worldManager.GetCharacterClaims(), databases.characterAdministration)
+		, m_characterWriter(databases.characterSaves, context.project, context.timers)
 		, m_nodeLinks(context.bus, context.port, [&timers = context.timers]() { return timers.GetNow(); },
 			[this](const NodeKnown& node, LinkSession& link)
 			{
-				auto world = std::make_shared<World>(node, link, m_context.timers, m_worldManager, m_playerManager, m_databases.realm, m_context.project, *m_petModule);
+				auto world = std::make_shared<World>(node, link, m_worldManager, m_playerManager, m_databases.realm, m_characterWriter, *m_petModule);
 				m_worldManager.AddWorld(world);
 				return world;
 			})

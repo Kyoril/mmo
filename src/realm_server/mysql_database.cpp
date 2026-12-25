@@ -1424,269 +1424,119 @@ namespace mmo
 		}
 	}
 	
-	void MySQLDatabase::UpdateCharacter(uint64 characterId, uint32 map, const Vector3& position, const Radian& orientation, uint32 level, uint32 xp, uint32 hp, uint32 mana, uint32 rage, uint32 energy, uint32 money, uint32 bankBagSlots,
-		uint32 bindMap, const Vector3& bindPosition, const Radian& bindFacing, const std::vector<uint32>& spellIds, const std::vector<CharacterClassData>& knownClasses, uint32 activeClassId, uint32 timePlayed,
-		const std::vector<uint32>& emoteIds, uint32 moodEmote, uint32 idlePoseEmote, uint32 sitPoseEmote, uint32 sleepPoseEmote)
+	namespace
 	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
-
-		mysql::Transaction transaction(m_connection);
-
-		if (!m_connection.Execute(std::string("UPDATE characters SET ")
-			+ "map = '" + std::to_string(map) + "'"
-			+ ", level = '" + std::to_string(level) + "'"
-			+ ", class = " + std::to_string(activeClassId)
-			+ ", x = '" + std::to_string(position.x) + "'"
-			+ ", y = '" + std::to_string(position.y) + "'"
-			+ ", z = '" + std::to_string(position.z) + "'"
-			+ ", o = '" + std::to_string(orientation.GetValueRadians()) + "'"
-			+ ", xp = " + std::to_string(xp)
-			+ ", hp = " + std::to_string(hp)
-			+ ", mana = " + std::to_string(mana)
-			+ ", rage = " + std::to_string(rage)
-			+ ", energy = " + std::to_string(energy)
-			+ ", timePlayed = " + std::to_string(timePlayed)
-			+ ", money = " + std::to_string(money)
-			+ ", bank_bag_slots = " + std::to_string(bankBagSlots)
-			+ ", bind_map = " + std::to_string(bindMap)
-			+ ", bind_x = " + std::to_string(bindPosition.x)
-			+ ", bind_y = " + std::to_string(bindPosition.y)
-			+ ", bind_z = " + std::to_string(bindPosition.z)
-			+ ", bind_o = " + std::to_string(bindFacing.GetValueRadians())
-			+ ", mood_emote = " + std::to_string(moodEmote)
-			+ ", idle_pose = " + std::to_string(idlePoseEmote)
-			+ ", sit_pose = " + std::to_string(sitPoseEmote)
-			+ ", sleep_pose = " + std::to_string(sleepPoseEmote)
-			+ " WHERE id = '" + std::to_string(characterId) + "' LIMIT 1"))
+		/// Puts rows together for one INSERT.
+		class RowList final
 		{
-			PrintDatabaseError();
-			throw mysql::Exception("Could not update character data!");
-		}
-
-		// NOTE: Inventory is now persisted separately via SaveInventoryItems/DeleteInventoryItems
-
-		// Save character spells
-		if (!m_connection.Execute(std::format(
-			"DELETE FROM `character_spells` WHERE `character`={0};"
-			, characterId					// 0
-		)))
-		{
-			// There was an error
-			PrintDatabaseError();
-			throw mysql::Exception("Could not delete character spell data!");
-		}
-
-		// Save character spells
-		if (!spellIds.empty())
-		{
-			std::ostringstream strm;
-			strm << "INSERT INTO `character_spells` (`character`, `spell`) VALUES ";
-			bool isFirstItem = true;
-			for (auto& spellId : spellIds)
+		public:
+			/// Starts a row.
+			std::ostringstream& Add()
 			{
-				if (!isFirstItem) strm << ",";
-				else
+				m_text << (m_isEmpty ? "" : ",");
+				m_isEmpty = false;
+				return m_text;
+			}
+
+			/// Adds the statement that writes the rows, unless there are none.
+			/// @param into Table and columns.
+			void AppendTo(std::vector<String>& statements, const char* into) const
+			{
+				if (!m_isEmpty)
 				{
-					isFirstItem = false;
+					statements.push_back(String("INSERT INTO ") + into + " VALUES " + m_text.str() + ";");
 				}
-
-				strm << "(" << characterId << "," << spellId << ")";
 			}
-			strm << ";";
 
-			if (!m_connection.Execute(strm.str()))
-			{
-				// There was an error
-				PrintDatabaseError();
-				throw mysql::Exception("Could not update character spell data!");
-			}
+		private:
+			std::ostringstream m_text;
+			bool m_isEmpty = true;
+		};
+
+		void AppendCharacterStatement(std::vector<String>& statements, const uint64 characterId, const CharacterSave& save)
+		{
+			statements.push_back(String("UPDATE characters SET ")
+				+ "map = '" + std::to_string(save.map) + "'"
+				+ ", level = '" + std::to_string(save.level) + "'"
+				+ ", class = " + std::to_string(save.activeClass)
+				+ ", x = '" + std::to_string(save.position.x) + "'"
+				+ ", y = '" + std::to_string(save.position.y) + "'"
+				+ ", z = '" + std::to_string(save.position.z) + "'"
+				+ ", o = '" + std::to_string(save.facing.GetValueRadians()) + "'"
+				+ ", xp = " + std::to_string(save.xp)
+				+ ", hp = " + std::to_string(save.health)
+				+ ", mana = " + std::to_string(save.mana)
+				+ ", rage = " + std::to_string(save.rage)
+				+ ", energy = " + std::to_string(save.energy)
+				+ ", timePlayed = " + std::to_string(save.timePlayed)
+				+ ", money = " + std::to_string(save.money)
+				+ ", bank_bag_slots = " + std::to_string(save.bankBagSlots)
+				+ ", bind_map = " + std::to_string(save.bindMap)
+				+ ", bind_x = " + std::to_string(save.bindPosition.x)
+				+ ", bind_y = " + std::to_string(save.bindPosition.y)
+				+ ", bind_z = " + std::to_string(save.bindPosition.z)
+				+ ", bind_o = " + std::to_string(save.bindFacing.GetValueRadians())
+				+ ", mood_emote = " + std::to_string(save.moodEmote)
+				+ ", idle_pose = " + std::to_string(save.idlePoseEmote)
+				+ ", sit_pose = " + std::to_string(save.sitPoseEmote)
+				+ ", sleep_pose = " + std::to_string(save.sleepPoseEmote)
+				+ " WHERE id = '" + std::to_string(characterId) + "' LIMIT 1");
 		}
 
-		// Save unlocked emotes
-		if (!m_connection.Execute(std::format(
-			"DELETE FROM `character_emotes` WHERE `character`={0};"
-			, characterId					// 0
-		)))
+		void AppendClassStatements(std::vector<String>& statements, const uint64 characterId, const std::vector<CharacterClassData>& knownClasses)
 		{
-			// There was an error
-			PrintDatabaseError();
-			throw mysql::Exception("Could not delete character emote data!");
-		}
+			statements.push_back(std::format("DELETE FROM `character_class_attributes` WHERE `character`={0};", characterId));
+			statements.push_back(std::format("DELETE FROM `character_classes` WHERE `character`={0};", characterId));
+			statements.push_back(std::format("DELETE FROM `character_talents` WHERE `character`={0};", characterId));
 
-		if (!emoteIds.empty())
-		{
-			std::ostringstream strm;
-			strm << "INSERT INTO `character_emotes` (`character`, `emote`) VALUES ";
-			bool isFirstItem = true;
-			for (const auto& emoteId : emoteIds)
-			{
-				if (!isFirstItem) strm << ",";
-				else
-				{
-					isFirstItem = false;
-				}
-
-				strm << "(" << characterId << "," << emoteId << ")";
-			}
-			strm << ";";
-
-			if (!m_connection.Execute(strm.str()))
-			{
-				// There was an error
-				PrintDatabaseError();
-				throw mysql::Exception("Could not update character emote data!");
-			}
-		}
-
-		// Replace the per-class data (level, xp, attribute spending).
-		if (!m_connection.Execute(std::format(
-			"DELETE FROM `character_class_attributes` WHERE `character`={0};"
-			, characterId
-		)))
-		{
-			PrintDatabaseError();
-			throw mysql::Exception("Could not delete character class attribute data!");
-		}
-
-		if (!m_connection.Execute(std::format(
-			"DELETE FROM `character_classes` WHERE `character`={0};"
-			, characterId
-		)))
-		{
-			PrintDatabaseError();
-			throw mysql::Exception("Could not delete character class data!");
-		}
-
-		if (!knownClasses.empty())
-		{
-			// attr_0 .. attr_4 are legacy columns, still written for attribute ids 0 - 4 so that a rolled
-			// back server build reads current values (see 20261029_1_data_driven_attributes.sql).
-			std::ostringstream strm;
-			strm << "INSERT INTO `character_classes` (`character`, `class`, `level`, `xp`, `attr_0`, `attr_1`, `attr_2`, `attr_3`, `attr_4`, `attr_layout`) VALUES ";
-			std::ostringstream attributeStrm;
-			bool isFirstItem = true;
-			bool isFirstAttribute = true;
+			RowList classes;
+			RowList attributes;
+			RowList talents;
 			for (const auto& classData : knownClasses)
 			{
-				if (!isFirstItem) strm << ",";
-				else isFirstItem = false;
-
-				strm << "(" << characterId
+				// attr_0 .. attr_4 are legacy columns, still written for attribute ids 0 - 4 so that a rolled
+				// back server build reads current values (see 20261029_1_data_driven_attributes.sql).
+				std::ostringstream& row = classes.Add();
+				row << "(" << characterId
 					<< "," << classData.classId
 					<< "," << static_cast<uint32>(classData.classLevel)
 					<< "," << classData.classXp;
 				for (uint32 attribute = 0; attribute < 5; ++attribute)
 				{
-					strm << "," << classData.attributePointsSpent[attribute];
+					row << "," << classData.attributePointsSpent[attribute];
 				}
-				strm << "," << classData.attributeLayout << ")";
+				row << "," << classData.attributeLayout << ")";
 
 				for (uint32 attribute = 0; attribute < MaxAttributes; ++attribute)
 				{
-					if (classData.attributePointsSpent[attribute] == 0)
+					if (classData.attributePointsSpent[attribute] != 0)
 					{
-						continue;
+						attributes.Add() << "(" << characterId << "," << classData.classId << "," << attribute << "," << classData.attributePointsSpent[attribute] << ")";
 					}
-
-					if (!isFirstAttribute) attributeStrm << ",";
-					else isFirstAttribute = false;
-
-					attributeStrm << "(" << characterId
-						<< "," << classData.classId
-						<< "," << attribute
-						<< "," << classData.attributePointsSpent[attribute]
-						<< ")";
 				}
-			}
-			strm << ";";
 
-			if (!m_connection.Execute(strm.str()))
-			{
-				PrintDatabaseError();
-				throw mysql::Exception("Could not update character class data!");
-			}
-
-			if (!isFirstAttribute)
-			{
-				if (!m_connection.Execute("INSERT INTO `character_class_attributes` (`character`, `class`, `attribute`, `points`) VALUES " + attributeStrm.str() + ";"))
-				{
-					PrintDatabaseError();
-					throw mysql::Exception("Could not update character class attribute data!");
-				}
-			}
-		}
-
-		// Save character talents (scoped per class).
-		if (!m_connection.Execute(std::format(
-			"DELETE FROM `character_talents` WHERE `character`={0};"
-			, characterId					// 0
-		)))
-		{
-			// There was an error
-			PrintDatabaseError();
-			throw mysql::Exception("Could not delete character talent data!");
-		}
-
-		{
-			std::ostringstream strm;
-			strm << "INSERT INTO `character_talents` (`character`, `class`, `talent`, `rank`) VALUES ";
-			bool isFirstItem = true;
-			for (const auto& classData : knownClasses)
-			{
 				for (const auto& [talentId, rank] : classData.talentRanks)
 				{
-					if (!isFirstItem) strm << ",";
-					else isFirstItem = false;
-
-					strm << "(" << characterId << "," << classData.classId << "," << talentId << "," << static_cast<uint32>(rank) << ")";
+					talents.Add() << "(" << characterId << "," << classData.classId << "," << talentId << "," << static_cast<uint32>(rank) << ")";
 				}
 			}
-			strm << ";";
 
-			// Only run the insert if at least one talent row was appended.
-			if (!isFirstItem && !m_connection.Execute(strm.str()))
-			{
-				// There was an error
-				PrintDatabaseError();
-				throw mysql::Exception("Could not update character talent data!");
-			}
+			classes.AppendTo(statements, "`character_classes` (`character`, `class`, `level`, `xp`, `attr_0`, `attr_1`, `attr_2`, `attr_3`, `attr_4`, `attr_layout`)");
+			attributes.AppendTo(statements, "`character_class_attributes` (`character`, `class`, `attribute`, `points`)");
+			talents.AppendTo(statements, "`character_talents` (`character`, `class`, `talent`, `rank`)");
 		}
 
-		transaction.Commit();
-	}
-
-	void MySQLDatabase::UpdateCharacterAuras(uint64 characterId, const std::vector<PersistentAuraData>& auras)
-	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
-
-		mysql::Transaction transaction(m_connection);
-
-		// Replace the full aura set for this character. Deleting the header rows cascades to
-		// `character_aura_effects`, so the child rows are removed automatically.
-		if (!m_connection.Execute(std::format(
-			"DELETE FROM `character_auras` WHERE `character_id`={0};", characterId)))
+		void AppendAuraStatements(std::vector<String>& statements, const uint64 characterId, const std::vector<PersistentAuraData>& auras)
 		{
-			PrintDatabaseError();
-			throw mysql::Exception("Could not delete character aura data!");
-		}
+			// Deleting the header rows cascades to `character_aura_effects`.
+			statements.push_back(std::format("DELETE FROM `character_auras` WHERE `character_id`={0};", characterId));
 
-		if (!auras.empty())
-		{
-			std::ostringstream headerStrm;
-			headerStrm << "INSERT INTO `character_auras` (`character_id`, `slot`, `spell`, `caster`, `remaining_duration`, `stacks`, `realtime`) VALUES ";
-
-			std::ostringstream effectStrm;
-			effectStrm << "INSERT INTO `character_aura_effects` (`character_id`, `slot`, `effect_index`, `base_points`) VALUES ";
-
+			RowList headers;
+			RowList effects;
 			uint32 slot = 0;
-			bool isFirstAura = true;
-			bool hasEffects = false;
 			for (const auto& aura : auras)
 			{
-				if (!isFirstAura) headerStrm << ",";
-				else isFirstAura = false;
-
-				headerStrm << "(" << characterId
+				headers.Add() << "(" << characterId
 					<< "," << slot
 					<< "," << aura.spellId
 					<< "," << aura.casterId
@@ -1694,126 +1544,60 @@ namespace mmo
 					<< "," << aura.stackCount
 					<< "," << (aura.realtime ? 1 : 0)
 					<< ")";
-
 				for (const auto& effect : aura.effects)
 				{
-					// Avoid a leading comma before the very first effect row across all auras.
-					if (hasEffects) effectStrm << ",";
-
-					effectStrm << "(" << characterId
-						<< "," << slot
-						<< "," << effect.effectIndex
-						<< "," << effect.basePoints
-						<< ")";
-
-					hasEffects = true;
+					effects.Add() << "(" << characterId << "," << slot << "," << effect.effectIndex << "," << effect.basePoints << ")";
 				}
-
 				++slot;
 			}
-			headerStrm << ";";
-			effectStrm << ";";
 
-			// Header rows must be inserted before the child effect rows (foreign key dependency).
-			if (!m_connection.Execute(headerStrm.str()))
-			{
-				PrintDatabaseError();
-				throw mysql::Exception("Could not update character aura data!");
-			}
-
-			if (hasEffects && !m_connection.Execute(effectStrm.str()))
-			{
-				PrintDatabaseError();
-				throw mysql::Exception("Could not update character aura effect data!");
-			}
+			// The headers first, the effects refer to them.
+			headers.AppendTo(statements, "`character_auras` (`character_id`, `slot`, `spell`, `caster`, `remaining_duration`, `stacks`, `realtime`)");
+			effects.AppendTo(statements, "`character_aura_effects` (`character_id`, `slot`, `effect_index`, `base_points`)");
 		}
-
-		transaction.Commit();
 	}
 
-	void MySQLDatabase::UpdateCharacterTradeSkills(uint64 characterId, const std::vector<TradeSkillData>& skills)
+	SaveResult MySQLDatabase::SaveCharacter(const uint64 characterId, const uint64 session, const CharacterSave& save)
 	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		std::vector<String> statements;
+		AppendCharacterStatement(statements, characterId, save);
 
-		mysql::Transaction transaction(m_connection);
-
-		// Replace the full trade skill set for this character.
-		if (!m_connection.Execute(std::format(
-			"DELETE FROM `character_skills` WHERE `character`={0};", characterId)))
+		statements.push_back(std::format("DELETE FROM `character_spells` WHERE `character`={0};", characterId));
+		RowList spells;
+		for (const uint32 spellId : save.spells)
 		{
-			PrintDatabaseError();
-			throw mysql::Exception("Could not delete character trade skill data!");
+			spells.Add() << "(" << characterId << "," << spellId << ")";
 		}
+		spells.AppendTo(statements, "`character_spells` (`character`, `spell`)");
 
-		if (!skills.empty())
+		statements.push_back(std::format("DELETE FROM `character_emotes` WHERE `character`={0};", characterId));
+		RowList emotes;
+		for (const uint32 emoteId : save.emotes)
 		{
-			std::ostringstream strm;
-			strm << "INSERT INTO `character_skills` (`character`, `skill`, `value`, `max`) VALUES ";
-
-			bool isFirst = true;
-			for (const auto& skill : skills)
-			{
-				if (!isFirst)
-				{
-					strm << ",";
-				}
-				isFirst = false;
-
-				strm << "(" << characterId
-					<< "," << skill.skillId
-					<< "," << skill.value
-					<< "," << skill.max
-					<< ")";
-			}
-			strm << ";";
-
-			if (!m_connection.Execute(strm.str()))
-			{
-				PrintDatabaseError();
-				throw mysql::Exception("Could not update character trade skill data!");
-			}
+			emotes.Add() << "(" << characterId << "," << emoteId << ")";
 		}
+		emotes.AppendTo(statements, "`character_emotes` (`character`, `emote`)");
 
-		transaction.Commit();
-	}
+		AppendClassStatements(statements, characterId, save.classes);
+		AppendAuraStatements(statements, characterId, save.auras);
 
-	void MySQLDatabase::UpdateCharacterCooldowns(uint64 characterId, const std::vector<std::pair<uint32, GameTime>>& cooldownEnds)
-	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
-
-		mysql::Transaction transaction(m_connection);
-
-		// Replace the full cooldown set for this character.
-		if (!m_connection.Execute(std::format(
-			"DELETE FROM `character_spell_cooldowns` WHERE `character_id`={0};", characterId)))
+		statements.push_back(std::format("DELETE FROM `character_skills` WHERE `character`={0};", characterId));
+		RowList skills;
+		for (const auto& skill : save.tradeSkills)
 		{
-			PrintDatabaseError();
-			throw mysql::Exception("Could not delete character cooldown data!");
+			skills.Add() << "(" << characterId << "," << skill.skillId << "," << skill.value << "," << skill.max << ")";
 		}
+		skills.AppendTo(statements, "`character_skills` (`character`, `skill`, `value`, `max`)");
 
-		if (!cooldownEnds.empty())
+		statements.push_back(std::format("DELETE FROM `character_spell_cooldowns` WHERE `character_id`={0};", characterId));
+		RowList cooldowns;
+		for (const auto& [spellId, endTime] : save.cooldownEnds)
 		{
-			std::ostringstream strm;
-			strm << "INSERT INTO `character_spell_cooldowns` (`character_id`, `spell`, `end_time`) VALUES ";
-
-			bool isFirstItem = true;
-			for (const auto& [spellId, endTime] : cooldownEnds)
-			{
-				if (!isFirstItem) strm << ",";
-				else isFirstItem = false;
-
-				strm << "(" << characterId << "," << spellId << "," << endTime << ")";
-			}
-			strm << ";";
-
-			if (!m_connection.Execute(strm.str()))
-			{
-				PrintDatabaseError();
-				throw mysql::Exception("Could not update character cooldown data!");
-			}
+			cooldowns.Add() << "(" << characterId << "," << spellId << "," << endTime << ")";
 		}
+		cooldowns.AppendTo(statements, "`character_spell_cooldowns` (`character_id`, `spell`, `end_time`)");
 
-		transaction.Commit();
+		return WriteWithLockRetry("save the character", characterId, session, statements);
 	}
 
 	std::optional<ActionButtons> MySQLDatabase::GetActionButtons(uint64 characterId, uint32 classId)
@@ -1857,75 +1641,25 @@ namespace mmo
 		return {};
 	}
 
-	void MySQLDatabase::SetCharacterActionButtons(DatabaseId characterId, uint32 classId, ActionButtons buttons)
+	SaveResult MySQLDatabase::SetCharacterActionButtons(const uint64 characterId, const uint64 session, const uint32 classId, const ActionButtons& buttons)
 	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		std::vector<String> statements{ std::format("DELETE FROM `character_actions` WHERE `character_id`={0} AND `class`={1}", characterId, classId) };
 
-		// Start transaction
-		mysql::Transaction transaction(m_connection);
+		RowList rows;
+		for (size_t slot = 0; slot < buttons.size(); ++slot)
 		{
-			if (!m_connection.Execute(std::format(
-				"DELETE FROM `character_actions` WHERE `character_id`={0} AND `class`={1}"
-				, characterId, classId)))
+			if (buttons[slot].type != action_button_type::None)
 			{
-				throw mysql::Exception(m_connection.GetErrorMessage());
+				rows.Add() << "(" << characterId << "," << classId << "," << slot << "," << buttons[slot].action << "," << static_cast<uint32>(buttons[slot].type) << ")";
 			}
-
-			if (!buttons.empty())
-			{
-				std::ostringstream fmtStrm;
-				fmtStrm << "INSERT INTO `character_actions` (`character_id`, `class`, `button`, `action`, `type`) VALUES ";
-
-				// Add actions
-				bool isFirstEntry = true;
-				int32 buttonIndex = 0;
-				for (const auto& button : buttons)
-				{
-					buttonIndex++;
-
-					if (button.type == action_button_type::None) continue;
-
-					if (isFirstEntry)
-					{
-						isFirstEntry = false;
-					}
-					else
-					{
-						fmtStrm << ",";
-					}
-
-					fmtStrm << "(" << characterId << "," << classId << "," << static_cast<uint32>(buttonIndex - 1) << "," << button.action << "," << static_cast<uint32>(button.type) << ")";
-				}
-
-				// Now, set all actions
-				if (!m_connection.Execute(fmtStrm.str()))
-				{
-					throw mysql::Exception(m_connection.GetErrorMessage());
-				}
-			}
-
 		}
-		transaction.Commit();
+		rows.AppendTo(statements, "`character_actions` (`character_id`, `class`, `button`, `action`, `type`)");
+
+		return WriteWithLockRetry("save the action bar", characterId, session, statements);
 	}
 
-	void MySQLDatabase::LearnSpell(DatabaseId characterId, uint32 spellId)
+	SaveResult MySQLDatabase::SetQuestData(const uint64 characterId, const uint64 session, const uint32 questId, const QuestStatusData& data)
 	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
-
-		if (!m_connection.Execute(std::format(
-			"INSERT IGNORE INTO `character_spells` VALUES ({0}, {1});"
-			, characterId
-			, spellId
-		)))
-		{
-			throw mysql::Exception(m_connection.GetErrorMessage());
-		}
-	}
-
-	void MySQLDatabase::SetQuestData(DatabaseId characterId, uint32 questId, const QuestStatusData& data)
-	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
-
 		// Was the quest abandoned?
 		String query;
 		if (data.status == quest_status::Available)
@@ -1954,10 +1688,36 @@ namespace mmo
 			);
 		}
 
-		if (!m_connection.Execute(query))
+		return WriteWithLockRetry("save a quest", characterId, session, { query });
+	}
+
+	std::optional<uint64> MySQLDatabase::RaiseSessionNumber(const uint64 characterId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		// Waits for the writes that are being done with the old number.
+		if (!m_connection.Execute(std::format("UPDATE `characters` SET `session_number` = `session_number` + 1 WHERE `id` = {0};", characterId)))
 		{
-			throw mysql::Exception(m_connection.GetErrorMessage());
+			PrintDatabaseError();
+			return std::nullopt;
 		}
+
+		mysql::Select select(m_connection, std::format("SELECT `session_number` FROM `characters` WHERE `id` = {0};", characterId));
+		if (!select.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+
+		const mysql::Row row(select);
+		if (!row)
+		{
+			return std::nullopt;
+		}
+
+		uint64 session = 0;
+		row.GetField(0, session);
+		return session;
 	}
 
 	std::optional<CharacterLocationData> MySQLDatabase::GetCharacterLocationDataByName(String characterName)
@@ -3080,25 +2840,12 @@ namespace mmo
 		}
 	}
 
-	void MySQLDatabase::SaveInventoryItems(uint64 characterId, const std::vector<ItemData>& items)
+	SaveResult MySQLDatabase::SaveInventoryItems(const uint64 characterId, const uint64 session, const std::vector<ItemData>& items)
 	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		// Everything is written anew, so that items that were sold or destroyed are gone.
+		std::vector<String> statements{ std::format("DELETE FROM `character_items` WHERE `owner` = {0};", characterId) };
 
-		std::vector<String> statements;
-
-		// CRITICAL: First, delete ALL existing items for this character
-		// This ensures items that were sold/destroyed are removed
-		// Buyback slots are never saved, so they won't be affected
-		std::ostringstream deleteStrm;
-		deleteStrm << "DELETE FROM `character_items` WHERE `owner` = " << characterId << ";";
-		statements.push_back(deleteStrm.str());
-
-		// Now insert the current inventory state
-		// Use INSERT instead of REPLACE since we just deleted everything
-		std::ostringstream insertStrm;
-		insertStrm << "INSERT INTO `character_items` (`owner`, `slot`, `entry`, `creator`, `count`, `durability`, `flags`) VALUES ";
-
-		bool isFirstItem = true;
+		RowList rows;
 		for (const auto& item : items)
 		{
 			// Don't save buyback slots into the database!
@@ -3107,72 +2854,68 @@ namespace mmo
 				continue;
 			}
 
-			if (!isFirstItem)
-			{
-				insertStrm << ",";
-			}
-			else
-			{
-				isFirstItem = false;
-			}
-
-			insertStrm << "(" << characterId << "," << item.slot << "," << item.entry << ",";
-			if (item.creator == 0)
-			{
-				insertStrm << "NULL";
-			}
-			else
-			{
-				insertStrm << item.creator;
-			}
-			insertStrm << "," << static_cast<uint16>(item.stackCount) << "," << item.durability << "," << item.flags << ")";
+			rows.Add() << "(" << characterId << "," << item.slot << "," << item.entry
+				<< "," << (item.creator == 0 ? String("NULL") : std::to_string(item.creator))
+				<< "," << static_cast<uint16>(item.stackCount) << "," << item.durability << "," << item.flags << ")";
 		}
+		rows.AppendTo(statements, "`character_items` (`owner`, `slot`, `entry`, `creator`, `count`, `durability`, `flags`)");
 
-		insertStrm << ";";
-
-		// Only insert if we have items to save (after filtering buyback slots)
-		if (!isFirstItem)
-		{
-			statements.push_back(insertStrm.str());
-		}
-
-		ExecuteTransactionWithLockRetry("save inventory items", characterId, statements);
+		return WriteWithLockRetry("save inventory items", characterId, session, statements);
 	}
 
-	void MySQLDatabase::DeleteInventoryItems(uint64 characterId, const std::vector<uint16>& slots)
+	SaveResult MySQLDatabase::DeleteInventoryItems(const uint64 characterId, const uint64 session, const std::vector<uint16>& slots)
 	{
-		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
-
 		if (slots.empty())
 		{
-			return;
+			return SaveResult::Written;
 		}
 
-		// Build DELETE query with IN clause for bulk deletion
 		std::ostringstream strm;
-		strm << "DELETE FROM `character_items` WHERE `owner` = " << characterId << " AND `slot` IN (";
-
-		bool isFirstSlot = true;
-		for (const auto slot : slots)
+		strm << "DELETE FROM `character_items` WHERE `owner` = " << characterId << " AND `slot` IN (" << slots.front();
+		for (size_t i = 1; i < slots.size(); ++i)
 		{
-			if (!isFirstSlot)
-			{
-				strm << ",";
-			}
-			else
-			{
-				isFirstSlot = false;
-			}
-
-			strm << slot;
+			strm << "," << slots[i];
 		}
-
 		strm << ");";
 
-		ExecuteTransactionWithLockRetry("delete inventory items", characterId, { strm.str() });
+		return WriteWithLockRetry("delete inventory items", characterId, session, { strm.str() });
 	}
 
 	void MySQLDatabase::ExecuteTransactionWithLockRetry(const char* what, const uint64 characterId, const std::vector<String>& statements)
+	{
+		if (WriteWithLockRetry(what, characterId, std::nullopt, statements) != SaveResult::Written)
+		{
+			throw mysql::Exception(String("Could not ") + what + "!");
+		}
+	}
+
+	std::optional<SaveResult> MySQLDatabase::CheckSession(const uint64 characterId, const uint64 session)
+	{
+		// Locked until the end of the transaction. Otherwise somebody else could get and load the character between this check and
+		// the write.
+		mysql::Select select(m_connection, std::format("SELECT `session_number` FROM `characters` WHERE `id` = {0} FOR UPDATE;", characterId));
+		if (!select.Success())
+		{
+			PrintDatabaseError();
+			return SaveResult::Failed;
+		}
+
+		uint64 current = 0;
+		const mysql::Row row(select);
+		if (row)
+		{
+			row.GetField(0, current);
+		}
+		if (!row || current != session)
+		{
+			ELOG("Nothing is written for session " << session << " of character " << characterId << ": "
+				<< (row ? "session " + std::to_string(current) + " has it now" : String("it does not exist any more")));
+			return SaveResult::Outdated;
+		}
+		return std::nullopt;
+	}
+
+	SaveResult MySQLDatabase::WriteWithLockRetry(const char* what, const uint64 characterId, const std::optional<uint64> session, const std::vector<String>& statements)
 	{
 		// InnoDB rolls a transaction back on deadlock (1213), and a lock wait timeout (1205) fails
 		// the statement; both are contention with another connection, not a fault in the statement,
@@ -3186,34 +2929,44 @@ namespace mmo
 
 		for (int attempt = 1; ; ++attempt)
 		{
-			// Returns the error code of the failed statement, or 0 once committed. The code is read
-			// before the transaction's destructor issues ROLLBACK, which would reset it.
-			const int errorCode = [this, &statements]()
+			// The error code is read before the transaction's destructor issues ROLLBACK, which would reset it.
+			int errorCode = 0;
+			const SaveResult result = [this, characterId, session, &statements, &errorCode]()
 			{
 				mysql::Transaction transaction(m_connection);
+				if (session)
+				{
+					if (const std::optional<SaveResult> refused = CheckSession(characterId, *session))
+					{
+						errorCode = m_connection.GetErrorCode();
+						return *refused;
+					}
+				}
+
 				for (const auto& statement : statements)
 				{
 					if (!m_connection.Execute(statement))
 					{
 						PrintDatabaseError();
-						return m_connection.GetErrorCode();
+						errorCode = m_connection.GetErrorCode();
+						return SaveResult::Failed;
 					}
 				}
 
 				transaction.Commit();
-				return 0;
+				return SaveResult::Written;
 			}();
 
-			if (errorCode == 0)
+			if (result != SaveResult::Failed)
 			{
-				return;
+				return result;
 			}
 
 			const bool isLockContention = errorCode == lockDeadlock || errorCode == lockWaitTimeout;
 			if (!isLockContention || attempt >= maxAttempts)
 			{
 				ELOG("Failed to " << what << " for character " << characterId << " after " << attempt << " attempt(s), error " << errorCode);
-				throw mysql::Exception(String("Could not ") + what + "!");
+				return SaveResult::Failed;
 			}
 
 			WLOG("Lock contention (error " << errorCode << ") trying to " << what << " for character " << characterId
@@ -3328,11 +3081,11 @@ namespace mmo
 		}
 	}
 
-	void MySQLDatabase::SaveCharacterPets(const uint64 characterId, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds)
+	SaveResult MySQLDatabase::SaveCharacterPets(const uint64 characterId, const uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds)
 	{
 		if (pets.empty() && removedPetIds.empty())
 		{
-			return;
+			return SaveResult::Written;
 		}
 
 		// Rows are updated by id, never deleted and reinserted: the id is part of the pet's guid.
@@ -3376,16 +3129,21 @@ namespace mmo
 			));
 		}
 
-		ExecuteTransactionWithLockRetry("save stored pets", characterId, statements);
+		return WriteWithLockRetry("save stored pets", characterId, session, statements);
 	}
 
-	uint64 MySQLDatabase::CreateCharacterPet(const uint64 characterId, const PersistentPetData& pet)
+	uint64 MySQLDatabase::CreateCharacterPet(const uint64 characterId, const uint64 session, const PersistentPetData& pet)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
 		// Reports failure as 0 instead of throwing: the world node waits for an answer, and a request
 		// that throws gets none.
 		mysql::Transaction transaction(m_connection);
+		if (CheckSession(characterId, session))
+		{
+			return 0;
+		}
+
 		if (!m_connection.Execute(std::format(
 			"INSERT INTO `character_pets` (`character_id`, `class_id`, `pet_entry`, `unit_entry`, `name`, `level`, `xp`, `health`, `power`, `is_dead`, `was_summoned`) "
 			"VALUES ({0}, {1}, {2}, {3}, '{4}', {5}, {6}, {7}, {8}, {9}, 0);"

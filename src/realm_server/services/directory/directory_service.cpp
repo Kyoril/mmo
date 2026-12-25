@@ -11,12 +11,13 @@ namespace mmo
 		constexpr Endpoint Self = Endpoint::Service(ServiceId::Directory);
 	}
 
-	DirectoryService::DirectoryService(MessageBus& bus)
+	DirectoryService::DirectoryService(MessageBus& bus, CharacterRegistry::Raise raise)
 		: m_bus(bus)
 		, m_accounts([&bus](const WorkerId worker, const uint64 connection, const AccountRegistry::Reason& reason)
 		{
 			bus.Send(Self, Endpoint::Worker(worker), KickSession{ connection, reason.has_value(), static_cast<uint8>(reason.value_or(auth::session_kick_reason::LoggedInElsewhere)) });
 		})
+		, m_claims(std::move(raise))
 	{
 		bus.Handle<CharacterEntered>(Self, [this](const Endpoint sender, const CharacterEntered& message) { OnEntered(sender.GetWorker(), message); });
 		bus.Handle<CharacterLeft>(Self, [this](const Endpoint sender, const CharacterLeft& message) { OnLeft(sender.GetWorker(), message); });
@@ -64,7 +65,7 @@ namespace mmo
 
 		bus.Answer<ClaimCharacter>(Self, [this](const Endpoint sender, const ClaimCharacter& request, const std::function<void(CharacterClaimed)>& answer)
 		{
-			m_claims.Claim(request.character, sender.GetWorker(), request.claim, [answer](const bool isGranted) { answer({ isGranted }); });
+			m_claims.Claim(request.character, sender.GetWorker(), request.claim, [answer](const std::optional<uint64> session) { answer({ session.has_value(), session.value_or(0) }); });
 		});
 		bus.Handle<ReleaseCharacter>(Self, [this](const Endpoint sender, const ReleaseCharacter& message) { m_claims.Release(message.character, sender.GetWorker(), message.claim); });
 	}
