@@ -105,6 +105,10 @@ namespace mmo
 
 			float GetSmoothHeightAt(float x, float y) const;
 
+			/// @brief Gets the height of the surface as it is drawn at a page-local position, including the inner vertices,
+			///        which GetSmoothHeightAt leaves out.
+			float GetSurfaceHeightAt(float x, float y) const;
+
 			Vector3 GetSmoothNormalAt(float x, float y) const;
 
 			/** rief Get the vertex colour at a page-local position, interpolated across the

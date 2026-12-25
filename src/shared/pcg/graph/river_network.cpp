@@ -1659,6 +1659,32 @@ namespace mmo::pcg::graph
 			{
 				return;
 			}
+
+			// The slope below the mesh, not the one of a single bump.
+			float riseX = 0.0f;
+			float riseZ = 0.0f;
+			if (scatter.slope > 0.0f)
+			{
+				const float reach = std::max(0.4f, mesh->radius > 0.0f ? 0.7f * mesh->radius * scale : 0.6f * radius);
+				riseX = scatter.slope * (ground(x + reach, z) - ground(x - reach, z)) / (2.0f * reach);
+				riseZ = scatter.slope * (ground(x, z + reach) - ground(x, z - reach)) / (2.0f * reach);
+			}
+			if (mesh->radius > 0.0f)
+			{
+				// Across an edge of the bed the rim of a wide mesh would hang in the water.
+				const float rim = 0.8f * mesh->radius * scale;
+				const float buried = scatter.sink * mesh->height * scale;
+				for (int i = 0; i < 8; ++i)
+				{
+					const float angle = 0.78539816f * static_cast<float>(i);
+					const float dx = rim * std::cos(angle);
+					const float dz = rim * std::sin(angle);
+					if (base + riseX * dx + riseZ * dz - buried > ground(x + dx, z + dz))
+					{
+						return;
+					}
+				}
+			}
 			if (radius > 0.0f)
 			{
 				rooms[CellKey(CellOf(x, roomCell), CellOf(z, roomCell))].push_back({ x, z, radius });
@@ -1683,17 +1709,10 @@ namespace mmo::pcg::graph
 			placement.asset = mesh->asset;
 			placement.position = Vector3(x, base - scatter.sink * mesh->height * scale, z);
 			placement.rotation = Quaternion(Radian(yaw), Vector3::UnitY);
-			if (scatter.slope > 0.0f)
+			const float rise = std::sqrt(riseX * riseX + riseZ * riseZ);
+			if (rise > 0.001f)
 			{
-				// The slope below the mesh, not the one of a single bump.
-				const float reach = std::max(0.4f, 0.6f * radius);
-				const float riseX = (ground(x + reach, z) - ground(x - reach, z)) / (2.0f * reach);
-				const float riseZ = (ground(x, z + reach) - ground(x, z - reach)) / (2.0f * reach);
-				const float rise = std::sqrt(riseX * riseX + riseZ * riseZ);
-				if (rise > 0.001f)
-				{
-					placement.rotation = Quaternion(Radian(scatter.slope * std::atan(rise)), Vector3(-riseZ / rise, 0.0f, riseX / rise)) * placement.rotation;
-				}
+				placement.rotation = Quaternion(Radian(std::atan(rise)), Vector3(-riseZ / rise, 0.0f, riseX / rise)) * placement.rotation;
 			}
 			if (scatter.tilt > 0.0f)
 			{

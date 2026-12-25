@@ -477,3 +477,29 @@ TEST_CASE("Raycast_Visits_Each_Crossed_Cell_Exactly_Once", "[terrain_raycast]")
 	CHECK(static_cast<int32>(visited.size()) == sampleCount);
 	CHECK(sampleCount <= 2 * (params.cellCountX + params.cellCountZ));
 }
+
+TEST_CASE("Height_In_Cell_Lies_On_The_Drawn_Triangles", "[terrain_raycast]")
+{
+	// A straight ray from above hits the same triangles the renderer draws.
+	CellHeights cell;
+	cell.corners[0] = 1.0f;
+	cell.corners[1] = 3.0f;
+	cell.corners[2] = -2.0f;
+	cell.corners[3] = 0.5f;
+	cell.inner = -4.0f;
+	GridParams params;
+	params.cellCountX = 1;
+	params.cellCountZ = 1;
+	for (float x = 0.03f; x < 1.0f; x += 0.07f)
+	{
+		for (float z = 0.05f; z < 1.0f; z += 0.09f)
+		{
+			const Result hit = RaycastHeightGrid(MakeRay(Vector3(x, 10.0f, z), Vector3(0.0f, -1.0f, 0.0f)), params,
+				[&cell](int32, int32, CellHeights& out) { out = cell; return true; });
+			REQUIRE(hit.hit);
+			CHECK(HeightInCell(cell, x, z) == Approx(hit.position.y).margin(0.001));
+		}
+	}
+	CHECK(HeightInCell(cell, 0.5f, 0.5f) == Approx(cell.inner));
+	CHECK(HeightInCell(cell, 1.0f, 0.0f) == Approx(cell.corners[1]));
+}

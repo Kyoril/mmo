@@ -49,6 +49,9 @@ namespace mmo::pcg
 		float weight = 1.0f;
 		/// Height of the mesh above its pivot at scale 1 (m). Needed to keep it under water and to fit it to the depth.
 		float height = 1.0f;
+		/// Reach of the mesh around its pivot at scale 1 (m), for groups of stones and other wide things that lie on the
+		/// ground. They keep off edges of the bed where their rim would hang in the water. 0: small, not checked.
+		float radius = 0.0f;
 	};
 
 	/// Scatters meshes on the bed or the bank, by water depth, distance from the shore, bend and current. A rule either

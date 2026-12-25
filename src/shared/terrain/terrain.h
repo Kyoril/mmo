@@ -136,6 +136,15 @@ namespace mmo
 			/// @return The interpolated height value, or zero where there is no surface.
 			float GetSmoothHeightAt(float x, float z);
 
+			/// @brief Gets the height of the surface as it is drawn, for things that have to stand on it.
+			///
+			/// GetSmoothHeightAt blends the four corners of a cell and leaves out its inner vertex. In a hollow or on a ridge
+			/// that is off by decimetres.
+			/// @param x World X coordinate.
+			/// @param z World Z coordinate.
+			/// @return The height of the drawn surface, or zero where there is no surface.
+			float GetSurfaceHeightAt(float x, float z);
+
 			/// @brief Gets the smoothly interpolated height at a world position, reporting whether
 			///        there is a surface there at all.
 			///

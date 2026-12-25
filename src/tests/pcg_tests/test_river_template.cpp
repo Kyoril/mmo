@@ -22,7 +22,7 @@ namespace
 		run.places = river_place::Bend | river_place::Junction;
 		RiverScatter weed;
 		weed.name = "weed";
-		weed.meshes.push_back(RiverMesh{ "Weed.hmsh", 2.0f, 1.5f });
+		weed.meshes.push_back(RiverMesh{ "Weed.hmsh", 2.0f, 1.5f, 0.7f });
 		weed.fitDepth = RiverRange{ 0.4f, 0.8f };
 		weed.foliage = false;
 		weed.collides = true;
@@ -52,6 +52,7 @@ TEST_CASE("A river template survives writing and reading", "[river_template]")
 	CHECK(read.modules[0].places == (river_place::Bend | river_place::Junction));
 	REQUIRE(read.modules[0].scatter.size() == 1);
 	CHECK(read.modules[0].scatter[0].meshes[0].height == 1.5f);
+	CHECK(read.modules[0].scatter[0].meshes[0].radius == 0.7f);
 	CHECK_FALSE(read.modules[0].scatter[0].foliage);
 	CHECK(read.modules[0].scatter[0].collides);
 	CHECK(WriteRiverTemplate(read) == text);

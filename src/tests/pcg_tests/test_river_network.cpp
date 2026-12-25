@@ -580,6 +580,42 @@ TEST_CASE("Stones lie on the slope of the bed, plants stand upright", "[river_ne
 	CHECK(steep > 20);
 }
 
+TEST_CASE("A wide group of stones does not lie across an edge of the bed", "[river_network]")
+{
+	RiverTemplate look = PlainTemplate();
+	RiverScatter stones;
+	stones.name = "stones";
+	stones.meshes.push_back(RiverMesh{ "Stones.hmsh", 1.0f, 0.25f, 1.5f });
+	stones.density = 30.0f;
+	stones.slope = 1.0f;
+	stones.sink = 0.3f;
+	stones.tilt = 0.0f;
+	stones.scale = RiverRange{ 1.0f, 1.0f };
+	stones.depth = RiverRange{ -50.0f, 50.0f };
+	stones.cover = -50.0f;
+	look.scatter = { stones };
+	const Solved solved({ MakeCourse(look, { { 0.0f, 0.0f }, { 300.0f, 0.0f } }, 1) });
+	// Ridges across the river, every 10 m.
+	const auto ridges = [](const float x, float)
+	{
+		return -0.4f * std::abs(x - 10.0f * std::round(x / 10.0f));
+	};
+	std::vector<Placement> placements;
+	solved.network.BuildPlacements(ridges, placements);
+
+	CHECK(placements.size() > 50);
+	for (const Placement& p : placements)
+	{
+		// The group is buried by 7 cm, so no stone at its rim hangs in the water.
+		for (int i = 0; i < 16; ++i)
+		{
+			const float angle = 6.2831853f * static_cast<float>(i) / 16.0f;
+			const Vector3 rim = p.position + p.rotation * Vector3(1.2f * std::cos(angle), 0.0f, 1.2f * std::sin(angle));
+			CHECK(rim.y < ridges(rim.x, rim.z) + 0.03f);
+		}
+	}
+}
+
 TEST_CASE("Patches cover the share they are given and lie along the current", "[river_network]")
 {
 	RiverTemplate look = PlainTemplate();

@@ -409,6 +409,10 @@ namespace mmo
 			ImGui::DragFloat("height", &mesh.height, 0.01f, 0.01f, 100.0f, "%.3g", ImGuiSliderFlags_AlwaysClamp);
 			DrawHelp("Height above the pivot at scale 1 (m). Measured when a mesh is picked.");
 			ImGui::SameLine();
+			ImGui::SetNextItemWidth(90.0f);
+			ImGui::DragFloat("radius", &mesh.radius, 0.01f, 0.0f, 100.0f, "%.3g", ImGuiSliderFlags_AlwaysClamp);
+			DrawHelp("Reach around the pivot at scale 1 (m), for groups of stones: they then keep off edges of the bed where their rim would hang in the water. 0: not checked.");
+			ImGui::SameLine();
 			ImGui::BeginDisabled(rule.meshes.size() <= 1);
 			const bool remove = ImGui::SmallButton(ICON_FA_TRASH);
 			ImGui::EndDisabled();

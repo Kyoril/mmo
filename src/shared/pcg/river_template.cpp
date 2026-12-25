@@ -88,6 +88,10 @@ namespace mmo::pcg
 					m["weight"] = ShortDouble(mesh.weight);
 				}
 				m["height"] = ShortDouble(mesh.height);
+				if (mesh.radius != 0.0f)
+				{
+					m["radius"] = ShortDouble(mesh.radius);
+				}
 				meshes.push_back(std::move(m));
 			}
 			j["meshes"] = std::move(meshes);
@@ -212,10 +216,11 @@ namespace mmo::pcg
 					error = where + ": a mesh must be an object";
 					return false;
 				}
-				if (!CheckKeys(entry, { "asset", "weight", "height" }, where + ", mesh", error)
+				if (!CheckKeys(entry, { "asset", "weight", "height", "radius" }, where + ", mesh", error)
 					|| !ReadString(entry, "asset", mesh.asset, where, error, true)
 					|| !ReadNumber(entry, "weight", mesh.weight, where, error)
-					|| !ReadNumber(entry, "height", mesh.height, where, error))
+					|| !ReadNumber(entry, "height", mesh.height, where, error)
+					|| !ReadNumber(entry, "radius", mesh.radius, where, error))
 				{
 					return false;
 				}
@@ -346,9 +351,9 @@ namespace mmo::pcg
 				float weights = 0.0f;
 				for (const RiverMesh& mesh : rule.meshes)
 				{
-					if (mesh.asset.empty() || !(mesh.weight >= 0.0f) || !(mesh.height > 0.0f))
+					if (mesh.asset.empty() || !(mesh.weight >= 0.0f) || !(mesh.height > 0.0f) || !(mesh.radius >= 0.0f))
 					{
-						error = label + ": every mesh needs an asset, a height above 0 and no negative weight";
+						error = label + ": every mesh needs an asset, a height above 0 and no negative weight or radius";
 						return false;
 					}
 					weights += mesh.weight;

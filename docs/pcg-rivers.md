@@ -78,6 +78,9 @@ bank). The ones that need explaining:
 - `fitDepth`: scales a plant to a share of the local depth, so pondweed almost reaches the surface everywhere. The
   mesh should be about 1 m tall.
 - `height` of a mesh: its height above the pivot at scale 1. `cover` and `fitDepth` depend on it.
+- `radius` of a mesh: how far it reaches around its pivot at scale 1. Give it to groups of stones that are one mesh.
+  They then follow the slope over their whole width and keep off edges of the bed where stones at their rim would hang
+  in the water. 0 (the default) means small and not checked.
 - `align` 1 turns +Z of the mesh downstream, so grass lies in the current.
 - `clump` leaves that share of the area empty and lets the rest grow in patches. A bed looks grown with 0.4 to 0.7.
   `clumpSize` is the size of a patch, `stretch` draws it out along the current, `taper` makes the plants smaller
