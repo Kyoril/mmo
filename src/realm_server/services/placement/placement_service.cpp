@@ -247,8 +247,9 @@ namespace mmo
 
 		for (const uint64 character : lost)
 		{
-			OnLeave(character, true);
+			m_sessions.erase(character);
 		}
+		m_shards.OnWorkerLost(lost);
 	}
 
 	void PlacementService::OnResetInstances(const uint64 character)
