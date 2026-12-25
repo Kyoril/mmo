@@ -91,7 +91,7 @@ controls, and it looks the same again. The hand paint below these paths was eras
 |---|---|---|
 | Old Kings Road | West Gate of Oakenshire, Briarwatch, river bridge, abbey turning, tarn landing | 10534138060616972776 |
 | Briarwatch South Path | South gate of Briarwatch | 101 |
-| Haven Road | River bridge to Haven | 202 |
+| Haven Road | River bridge to the north bridge of Haven | 202 |
 | Lake Path | Down to the lake and along the shore | 303 |
 | South Bridge Path, West Bridge Path | Both banks of the bridges in the south and west | 404, 505 |
 | North Path | Valley to the mountain lake | 606 |
@@ -99,3 +99,5 @@ controls, and it looks the same again. The hand paint below these paths was eras
 
 The path below the ridge south of Briarwatch is a PCG road of its own (`TestRoadBriarwatch`), not a trail. The paved
 road at the mountain lake has a stone material and stays painted by hand.
+
+The gates at both ends and the banks before Haven are described in [falwyn-gates.md](falwyn-gates.md).

@@ -704,6 +704,22 @@
     "scale": 1.15
    },
    {
+    "mesh": "Models/Oakenshire/WestGate/Gate_Pier.hmsh",
+    "name": "Gate_Pier_01",
+    "position": [
+     -11.88,
+     -1.0,
+     -6.78
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     -0.70711,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
     "mesh": "Models/Oakenshire/WestGate/Gate_Tower.hmsh",
     "name": "Gate_Tower_02",
     "position": [
@@ -970,6 +986,22 @@
      0.0
     ],
     "scale": 1.15
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Gate_Pier.hmsh",
+    "name": "Gate_Pier_02",
+    "position": [
+     -11.88,
+     -1.0,
+     6.78
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     -0.70711,
+     0.0
+    ],
+    "scale": 1
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Gate_Portcullis.hmsh",
