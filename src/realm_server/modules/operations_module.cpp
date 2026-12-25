@@ -18,7 +18,6 @@ namespace mmo
 {
 	namespace
 	{
-		constexpr Endpoint Self = Endpoint::Worker(LocalWorker);
 		constexpr Endpoint Operations = Endpoint::Service(ServiceId::Operations);
 	}
 
@@ -27,18 +26,18 @@ namespace mmo
 		, m_playerManager(playerManager)
 		, m_state(state)
 	{
-		bus.Subscribe<MotdChanged>(Self, [this](const MotdChanged& event) { OnMotdChanged(event.text); });
-		bus.Subscribe<TimeOfDayChanged>(Self, [this](const TimeOfDayChanged& event) { m_state.SetTimeOfDay(event.timeOfDay); });
-		bus.Subscribe<ShutdownAnnounced>(Self, [this](const ShutdownAnnounced& event) { OnShutdownAnnounced(event.seconds); });
-		bus.Subscribe<SubsystemSwitched>(Self, [this](const SubsystemSwitched& event) { OnSubsystemSwitched(event.id, event.isEnabled != 0); });
-		bus.Answer<StopSessions>(Self, [this](Endpoint, const StopSessions&, const std::function<void(SessionsStopped)>& answer)
+		bus.Subscribe<MotdChanged>(bus.GetWorker(), [this](const MotdChanged& event) { OnMotdChanged(event.text); });
+		bus.Subscribe<TimeOfDayChanged>(bus.GetWorker(), [this](const TimeOfDayChanged& event) { m_state.SetTimeOfDay(event.timeOfDay); });
+		bus.Subscribe<ShutdownAnnounced>(bus.GetWorker(), [this](const ShutdownAnnounced& event) { OnShutdownAnnounced(event.seconds); });
+		bus.Subscribe<SubsystemSwitched>(bus.GetWorker(), [this](const SubsystemSwitched& event) { OnSubsystemSwitched(event.id, event.isEnabled != 0); });
+		bus.Answer<StopSessions>(bus.GetWorker(), [this](Endpoint, const StopSessions&, const std::function<void(SessionsStopped)>& answer)
 		{
 			m_playerManager.DisconnectAll(auth::session_kick_reason::RealmShutdown);
 			answer({});
 		});
 
 		// Events that overtake the answer are contained in it.
-		bus.Request<AskRealmState>(Self, Operations, {}, [this](const std::optional<RealmStateKnown>& state)
+		bus.Request<AskRealmState>(bus.GetWorker(), Operations, {}, [this](const std::optional<RealmStateKnown>& state)
 		{
 			if (!state)
 			{
@@ -118,7 +117,7 @@ namespace mmo
 
 		if (action == game::gm_shutdown_action::Cancel)
 		{
-			m_bus.Request<CancelRealmShutdown>(Self, Operations, {}, [account](const std::optional<ShutdownOrdered>& answer)
+			m_bus.Request<CancelRealmShutdown>(m_bus.GetWorker(), Operations, {}, [account](const std::optional<ShutdownOrdered>& answer)
 			{
 				if (!answer)
 				{
@@ -142,7 +141,7 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		m_bus.Request<ScheduleShutdown>(Self, Operations, { delaySeconds }, [account, delaySeconds](const std::optional<ShutdownOrdered>& answer)
+		m_bus.Request<ScheduleShutdown>(m_bus.GetWorker(), Operations, { delaySeconds }, [account, delaySeconds](const std::optional<ShutdownOrdered>& answer)
 		{
 			if (!answer)
 			{
@@ -192,7 +191,7 @@ namespace mmo
 		{
 			ILOG("Player " << name << " set the time of day to " << FormatTimeOfDay(timeOfDay));
 		}
-		m_bus.Request<ChangeTimeOfDay>(Self, Operations, { reset, timeOfDay, transitionMs }, [](const std::optional<RealmStateKnown>& answer)
+		m_bus.Request<ChangeTimeOfDay>(m_bus.GetWorker(), Operations, { reset, timeOfDay, transitionMs }, [](const std::optional<RealmStateKnown>& answer)
 		{
 			if (!answer)
 			{
@@ -218,7 +217,7 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		m_bus.Request<SwitchSubsystem>(Self, Operations, { subsystem, enabled }, [name, subsystem](const std::optional<SubsystemSwitchedDone>& answer)
+		m_bus.Request<SwitchSubsystem>(m_bus.GetWorker(), Operations, { subsystem, enabled }, [name, subsystem](const std::optional<SubsystemSwitchedDone>& answer)
 		{
 			if (!answer)
 			{

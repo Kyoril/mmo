@@ -77,6 +77,12 @@ namespace mmo
 		/// @copydoc IDatabase::CharacterEnterWorld
 		std::optional<CharacterData> CharacterEnterWorld(uint64 characterId, uint64 accountId) override;
 
+		/// @copydoc IWorkerDatabase::GetWorkerAuthData
+		std::optional<WorkerAuthData> GetWorkerAuthData(String name) final override;
+
+		/// @copydoc IWorkerDatabase::CreateWorker
+		std::optional<WorkerCreationResult> CreateWorker(const String& name, const String& s, const String& v) final override;
+
 		/// @copydoc IDatabase::CreateWorld
 		std::optional<WorldCreationResult> CreateWorld(const String& name, const String& s, const String& v) override;
 

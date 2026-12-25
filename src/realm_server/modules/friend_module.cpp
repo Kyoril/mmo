@@ -12,7 +12,7 @@ namespace mmo
 		: m_bus(bus)
 		, m_playerManager(playerManager)
 	{
-		const Endpoint self = Endpoint::Worker(LocalWorker);
+		const Endpoint self = bus.GetWorker();
 		bus.Handle<FriendList>(self, [this](Endpoint, const FriendList& message) { OnFriendList(message); });
 		bus.Handle<FriendResult>(self, [this](Endpoint, const FriendResult& message) { OnFriendResult(message); });
 		bus.Handle<FriendStatus>(self, [this](Endpoint, const FriendStatus& message) { OnFriendStatus(message); });
@@ -45,7 +45,7 @@ namespace mmo
 	{
 		// The login waits for the list because friends count when the character gets its shard. The answer
 		// itself is not needed: placement hears about the friends before it comes.
-		m_bus.Request(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Friends), OpenFriendList{ characterGuid, player.GetSessionId() },
+		m_bus.Request(m_bus.GetWorker(), Endpoint::Service(ServiceId::Friends), OpenFriendList{ characterGuid, player.GetSessionId() },
 			[characterGuid, loaded = std::move(loaded)](const std::optional<FriendListOpened>& answer)
 			{
 				if (!answer)

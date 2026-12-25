@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 #include "fake_timers.h"
-#include "message_bus_fixture.h"
+#include "linked_bus_fixture.h"
 #include "mock_databases.h"
 
 #include "game/shutdown_countdown.h"
@@ -347,4 +347,73 @@ TEST_CASE("A node that joins learns the time and what was switched", "[operation
 
 	f.service->OnNodeReady(4);
 	CHECK(f.TakeLog() == Lines{ "node 4: time 12", "node 4: " + std::to_string(game::subsystem::BugReport) + " on", "node 4: " + PetsId + " off" });
+}
+
+TEST_CASE("The nodes end when the players of every worker are logged out", "[operations_service]")
+{
+	OperationsFixture f;
+	TestRoute toOther;
+	f.bus.AddWorkerRoute(2, toOther);
+	const auto answerOfOther = [&f, &toOther]()
+	{
+		REQUIRE(toOther.packets.size() == 1);
+		const std::vector<char> packet = toOther.packets.front();
+		io::MemorySource source{ packet.data(), packet.data() + packet.size() };
+		io::Reader reader{ source };
+		RemoteMessage request;
+		REQUIRE(request.Read(reader));
+		REQUIRE(request.id == MessageId::StopSessions);
+		f.bus.Receive({ MessageKind::Answer, request.receiver, request.sender, request.id, request.request, {} });
+		f.Deliver();
+	};
+	const auto runOutOfTime = [&f]()
+	{
+		f.now += DefaultRequestLimit;
+		f.bus.Update();
+		f.Deliver();
+	};
+
+	SECTION("Both answer")
+	{
+		f.service->StopNow();
+		f.AdvanceSeconds(0);
+		CHECK(f.TakeLog() == Lines{ "stopping", "stop sessions" });
+		answerOfOther();
+		CHECK(f.TakeLog() == Lines{ "nodes: stop", "nodes stopped" });
+	}
+
+	SECTION("One answers")
+	{
+		f.service->StopNow();
+		f.AdvanceSeconds(0);
+		runOutOfTime();
+		CHECK(f.TakeLog() == Lines{ "stopping", "stop sessions", "nodes: stop", "nodes stopped" });
+	}
+
+	SECTION("Nobody answers")
+	{
+		f.workerAnswers = false;
+		f.service->StopNow();
+		f.AdvanceSeconds(0);
+		runOutOfTime();
+		CHECK(f.TakeLog() == Lines{ "stopping", "stop sessions", "nodes: stop", "nodes stopped" });
+	}
+
+	SECTION("One is lost meanwhile")
+	{
+		f.service->StopNow();
+		f.AdvanceSeconds(0);
+		f.bus.RemoveWorkerRoute(2);
+		f.Deliver();
+		CHECK(f.TakeLog() == Lines{ "stopping", "stop sessions", "nodes: stop", "nodes stopped" });
+	}
+
+	SECTION("There is no worker")
+	{
+		f.bus.RemoveWorkerRoute(2);
+		f.bus.SetHub();
+		f.service->StopNow();
+		f.AdvanceSeconds(0);
+		CHECK(f.TakeLog() == Lines{ "stopping", "nodes: stop", "nodes stopped" });
+	}
 }

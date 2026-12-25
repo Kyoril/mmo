@@ -17,7 +17,6 @@ namespace mmo
 {
 	namespace
 	{
-		constexpr Endpoint Self = Endpoint::Worker(LocalWorker);
 		constexpr Endpoint Directory = Endpoint::Service(ServiceId::Directory);
 
 		void Teleport(Player& player, const CharacterPlace& place)
@@ -53,17 +52,17 @@ namespace mmo
 		, m_database(database)
 		, m_links(links)
 	{
-		bus.Handle<FollowCharacter>(Self, [this](const Endpoint sender, const FollowCharacter& message) { OnFollowCharacter(sender.GetWorker(), message); });
-		bus.Handle<FollowedPlace>(Self, [this](Endpoint, const FollowedPlace& message) { OnFollowedPlace(message); });
-		bus.Handle<FollowedLeft>(Self, [this](Endpoint, const FollowedLeft& message) { OnFollowedLeft(message); });
-		bus.Handle<SummonCharacter>(Self, [this](Endpoint, const SummonCharacter& message)
+		bus.Handle<FollowCharacter>(bus.GetWorker(), [this](const Endpoint sender, const FollowCharacter& message) { OnFollowCharacter(sender.GetWorker(), message); });
+		bus.Handle<FollowedPlace>(bus.GetWorker(), [this](const Endpoint sender, const FollowedPlace& message) { OnFollowedPlace(sender.GetWorker(), message); });
+		bus.Handle<FollowedLeft>(bus.GetWorker(), [this](const Endpoint sender, const FollowedLeft& message) { OnFollowedLeft(sender.GetWorker(), message); });
+		bus.Handle<SummonCharacter>(bus.GetWorker(), [this](Endpoint, const SummonCharacter& message)
 		{
 			if (Player* const player = m_playerManager.GetPlayerByCharacterGuid(message.character))
 			{
 				Teleport(*player, message.place);
 			}
 		});
-		bus.Answer<AskWhereabouts>(Self, [this](Endpoint, const AskWhereabouts& request, const std::function<void(Whereabouts)>& answer) { OnAskWhereabouts(request.character, answer); });
+		bus.Answer<AskWhereabouts>(bus.GetWorker(), [this](Endpoint, const AskWhereabouts& request, const std::function<void(Whereabouts)>& answer) { OnAskWhereabouts(request.character, answer); });
 	}
 
 	void ObserverModule::RegisterPacketHandlers(Player& player, Player::PacketHandlerHandleContainer& handlers)
@@ -103,7 +102,7 @@ namespace mmo
 		const uint64 character = player.GetCharacterGuid();
 		for (const auto& [follower, worker] : m_links.GetFollowers(character))
 		{
-			m_bus.Send(Self, Endpoint::Worker(worker), FollowedPlace{ follower, character, player.GetCharacterData().mapId, player.GetWorldInstanceId() });
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Worker(worker), FollowedPlace{ follower, character, player.GetCharacterData().mapId, player.GetWorldInstanceId() });
 		}
 	}
 
@@ -112,7 +111,7 @@ namespace mmo
 		StopFollowing(character);
 		for (const auto& [follower, worker] : m_links.TakeFollowers(character))
 		{
-			m_bus.Send(Self, Endpoint::Worker(worker), FollowedLeft{ follower, character });
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Worker(worker), FollowedLeft{ follower, character });
 		}
 	}
 
@@ -204,7 +203,7 @@ namespace mmo
 			{
 				if (found.isOnline)
 				{
-					m_bus.Send(Self, Endpoint::Worker(found.worker), SummonCharacter{ found.character, place });
+					m_bus.Send(m_bus.GetWorker(), Endpoint::Worker(found.worker), SummonCharacter{ found.character, place });
 				}
 				else
 				{
@@ -217,7 +216,7 @@ namespace mmo
 
 	void ObserverModule::Find(const Player& player, const String& name, std::function<void(Player& player, const CharacterFound& found)> completed)
 	{
-		m_bus.Request(Self, Directory, FindCharacter{ name },
+		m_bus.Request(m_bus.GetWorker(), Directory, FindCharacter{ name },
 			[this, name, character = player.GetCharacterGuid(), session = player.GetSessionId(), completed = std::move(completed)](const std::optional<CharacterFound>& found)
 			{
 				if (!found)
@@ -236,11 +235,11 @@ namespace mmo
 		const uint64 follower = player.GetCharacterGuid();
 		if (const auto previous = m_links.Follow(follower, { target, worker, name }))
 		{
-			m_bus.Send(Self, Endpoint::Worker(previous->worker), FollowCharacter{ follower, previous->character, false });
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Worker(previous->worker), FollowCharacter{ follower, previous->character, false });
 		}
 
 		// The answer brings the follower to the target, unless they share an instance already.
-		m_bus.Send(Self, Endpoint::Worker(worker), FollowCharacter{ follower, target, true });
+		m_bus.Send(m_bus.GetWorker(), Endpoint::Worker(worker), FollowCharacter{ follower, target, true });
 		player.SendSystemMessage("You are now ghosting " + name + ". You follow them into every instance they enter until one of you logs out or you type 'ghost'.");
 	}
 
@@ -274,7 +273,7 @@ namespace mmo
 
 	void ObserverModule::GoTo(const Player& player, const uint64 target, const WorkerId worker)
 	{
-		m_bus.Request(Self, Endpoint::Worker(worker), AskWhereabouts{ target },
+		m_bus.Request(m_bus.GetWorker(), Endpoint::Worker(worker), AskWhereabouts{ target },
 			[this, target, character = player.GetCharacterGuid(), session = player.GetSessionId()](const std::optional<Whereabouts>& answer)
 			{
 				if (!answer || !answer->isKnown)
@@ -292,25 +291,25 @@ namespace mmo
 	{
 		if (!message.isFollowing)
 		{
-			m_links.RemoveFollower(message.target, message.follower);
+			m_links.RemoveFollower(message.target, message.follower, worker);
 			return;
 		}
 
 		const Player* const target = m_playerManager.GetPlayerByCharacterGuid(message.target);
 		if (!target)
 		{
-			m_bus.Send(Self, Endpoint::Worker(worker), FollowedLeft{ message.follower, message.target });
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Worker(worker), FollowedLeft{ message.follower, message.target });
 			return;
 		}
 
 		// On a loading screen the last instance is not where the target is, and may even be that of another character.
 		m_links.AddFollower(message.target, message.follower, worker);
-		m_bus.Send(Self, Endpoint::Worker(worker), FollowedPlace{ message.follower, message.target, target->GetCharacterData().mapId, target->GetWorld() ? target->GetWorldInstanceId() : InstanceId() });
+		m_bus.Send(m_bus.GetWorker(), Endpoint::Worker(worker), FollowedPlace{ message.follower, message.target, target->GetCharacterData().mapId, target->GetWorld() ? target->GetWorldInstanceId() : InstanceId() });
 	}
 
-	void ObserverModule::OnFollowedPlace(const FollowedPlace& message)
+	void ObserverModule::OnFollowedPlace(const WorkerId worker, const FollowedPlace& message)
 	{
-		if (!m_links.SetPlace(message.follower, message.target, message.map, message.instance) || message.instance.is_nil())
+		if (!m_links.SetPlace(message.follower, message.target, worker, message.map, message.instance) || message.instance.is_nil())
 		{
 			return;
 		}
@@ -319,21 +318,20 @@ namespace mmo
 		const Player* const follower = m_playerManager.GetPlayerByCharacterGuid(message.follower);
 		if (follower && follower->GetWorldInstanceId() != message.instance)
 		{
-			GoTo(*follower, message.target, m_links.GetFollowed(message.follower)->worker);
+			GoTo(*follower, message.target, worker);
 		}
 	}
 
-	void ObserverModule::OnFollowedLeft(const FollowedLeft& message)
+	void ObserverModule::OnFollowedLeft(const WorkerId worker, const FollowedLeft& message)
 	{
-		const FollowLinks::Followed* const followed = m_links.GetFollowed(message.follower);
-		if (!followed || followed->character != message.target)
+		if (!m_links.IsFollowing(message.follower, message.target, worker))
 		{
 			return;
 		}
 
 		if (Player* const follower = m_playerManager.GetPlayerByCharacterGuid(message.follower))
 		{
-			follower->SendSystemMessage(followed->name + " logged out. You are no longer ghosting them.");
+			follower->SendSystemMessage(m_links.GetFollowed(message.follower)->name + " logged out. You are no longer ghosting them.");
 		}
 		m_links.Stop(message.follower);
 	}
@@ -354,7 +352,7 @@ namespace mmo
 	{
 		if (const auto followed = m_links.Stop(follower))
 		{
-			m_bus.Send(Self, Endpoint::Worker(followed->worker), FollowCharacter{ follower, followed->character, false });
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Worker(followed->worker), FollowCharacter{ follower, followed->character, false });
 		}
 	}
 

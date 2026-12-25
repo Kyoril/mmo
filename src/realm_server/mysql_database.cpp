@@ -1135,6 +1135,52 @@ namespace mmo
 		return WorldCreationResult::Success;
 	}
 
+	std::optional<WorkerAuthData> MySQLDatabase::GetWorkerAuthData(const String name)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		mysql::Select select(m_connection, "SELECT id,name,s,v FROM worker WHERE name = '" + m_connection.EscapeString(name) + "' LIMIT 1");
+		if (!select.Success())
+		{
+			PrintDatabaseError();
+			return {};
+		}
+
+		mysql::Row row(select);
+		if (!row)
+		{
+			return {};
+		}
+
+		WorkerAuthData data;
+		row.GetField(0, data.id);
+		row.GetField(1, data.name);
+		row.GetField(2, data.s);
+		row.GetField(3, data.v);
+		return data;
+	}
+
+	std::optional<WorkerCreationResult> MySQLDatabase::CreateWorker(const String& name, const String& s, const String& v)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		if (!m_connection.Execute("INSERT INTO worker (name, s, v) VALUES ('"
+			+ m_connection.EscapeString(name) + "', '"
+			+ m_connection.EscapeString(s) + "', '"
+			+ m_connection.EscapeString(v) + "')"))
+		{
+			PrintDatabaseError();
+			if (m_connection.GetErrorCode() == 1062)
+			{
+				return WorkerCreationResult::WorkerNameAlreadyInUse;
+			}
+
+			throw mysql::Exception("Could not create worker");
+		}
+
+		return WorkerCreationResult::Success;
+	}
+
 	std::optional<std::vector<String>> MySQLDatabase::ListWorldNames()
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);

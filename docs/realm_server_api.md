@@ -29,7 +29,7 @@ For error conditions, the server returns an appropriate HTTP status code along w
 - `status`: An error code that identifies the type of error
 - `message`: A human-readable description of the error
 
-Every endpoint except `/uptime` and `/create-world` can answer `503 Service Unavailable` with the status `UNAVAILABLE`: the part of the realm that knows
+Every endpoint except `/uptime`, `/create-world` and `/create-worker` can answer `503 Service Unavailable` with the status `UNAVAILABLE`: the part of the realm that knows
 the answer did not reply within five seconds. An order may still have been carried out.
 
 Keep the connection open until the answer arrives. A caller that closes its sending side after the request (`nc -N`) gets none.
@@ -148,6 +148,20 @@ Creates a new world node with authentication credentials.
   "message": "World name already in use"
 }
 ```
+
+#### POST /create-worker
+
+Creates the login of a worker process for a realm that runs distributed over several processes. A realm in one process needs none.
+
+**Request Parameters:**
+- `id` (required): The name of the worker
+- `password` (required): The password of the worker
+
+**Response Status Codes:**
+- `200 OK`: Worker successfully created
+- `400 Bad Request`: Missing required parameters
+- `409 Conflict`: Worker name already in use (`WORKER_NAME_ALREADY_IN_USE`)
+- `500 Internal Server Error`: Failed to create worker
 
 ### Shards
 

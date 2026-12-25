@@ -3,7 +3,7 @@
 Measured on 2026-12-23 with [tools/realm_load](../tools/realm_load/README.md), as the first step of
 [several realm processes behind one realm](superpowers/specs/2026-12-23-realm-workers-design.md).
 
-**One realm process carries 10,000 simultaneous players at about 40 % of a core of its main thread, 5,000 at 16 %, 12,000 at about 70 %.** Before the first
+**One realm process carries 10,000 simultaneous players at about 40 % of a core of its main thread, 5,000 at 16 %, 12,000 at about 50 %.** Before the first
 step no run with 5,000 was valid. With every character saved once a minute, the database is the next limit: see [Database](#database).
 
 ## What was measured
@@ -59,6 +59,7 @@ The delays are what 99 % of the whispers and saves stay below.
 | 10,000 | operations as a service, three runs | yes | 36.6 / 37.5 / 39.8 % | 161 / 155 / 162 ms | 175 / 175 / 188 ms | 452 MB |
 | 5,000 | the same | yes | 15.9 % | 74 ms | 76 ms | 238 MB |
 | 12,000 | the same | yes | 68.1 % | 460 ms | 1,016 ms | 536 MB |
+| 12,000 | the same, three undisturbed runs on another day | yes | 49.7 / 50.4 / 52.6 % | - | 242 / 225 / 230 ms | - |
 
 The three equal runs with 5,000 players differ by more than half, so a difference of ten points between two single runs means nothing.
 
@@ -78,8 +79,12 @@ saves took up to two seconds.
 
 Buffering the log brought nothing measurable on an SSD.
 
-15,000 clients cannot be measured on this machine: 12,800 got in. Windows gives out about 13,900 connections to its own address, also to a
-small script without any realm.
+With 12,000 players the result depends on what else the machine does. Five more runs, during which other programs compiled, took 68 to 79 %
+of the main thread, and three of them were not valid. The first run (68.1 %) had no visible disturbance and stays
+unexplained. Whether a map may have 64 or 128 shards (`-ShardsPerMap`) makes no difference: 52.6 % belongs to 128, the other two to 64.
+
+15,000 clients could not be measured: 12,800 got in. That is exactly what the 64 shards of the test take with 200 players each. Windows is
+a second limit close to it, it gives out about 13,900 connections to its own address, also to a small script without any realm.
 
 ## What the messages cost
 
@@ -116,8 +121,8 @@ What still grows faster than the number of players, as input for the next steps:
 - `ShardService::GatherGroups` still looks at every member of every group whenever anybody leaves a shard, as soon as one map has more than
   one. A change of a group looks at that group only since placement is a service. Before, forming 1,200 groups at once kept the main thread
   busy for 12 seconds, and a little more made invitations run into their time limit; now it takes three.
-- From 10,000 to 12,000 players the main thread goes from about 38 to 68 %. Which part grows was not looked at; the shares above make
-  `GatherGroup` the first place to look.
+- From 10,000 to 12,000 players the main thread goes from about 38 to 50 %, a little faster than the number of players. There is no edge
+  at 10,000. But from about half a core on there is little reserve: what takes processor time from the realm shows at once in the saves.
 
 ## Database
 

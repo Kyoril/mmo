@@ -9,6 +9,7 @@
 #include "game_protocol/game_connection.h"
 #include "network/peer_address.h"
 #include "auth_protocol/auth_protocol.h"
+#include "after_writes.h"
 #include "session_index.h"
 #include "session_limits.h"
 #include "session_presence.h"
@@ -53,7 +54,8 @@ namespace mmo
 		explicit PlayerManager(
 		    size_t playerCapacity,
 			const RealmState& realmState,
-			MessageBus& bus
+			MessageBus& bus,
+			AfterWrites afterWrites
 		);
 		~PlayerManager();
 
@@ -65,6 +67,9 @@ namespace mmo
 		/// worker they are.
 		/// @param opened Called when they are gone. Not called if the player has to go instead: it is kicked then.
 		void OpenSession(const Player& player, std::function<void()> opened);
+
+		/// Tells the directory that the session of a connection is over, as soon as its data is written.
+		void CloseSession(uint64 account, uint64 connectionId);
 
 		/// Has to be called whenever a player got a character or lost it, so that it is found by it.
 		void OnCharacterChanged(Player& player);
@@ -155,6 +160,7 @@ namespace mmo
 		std::unordered_map<uint64, Player*> m_byConnectionId;
 
 		MessageBus& m_bus;
+		AfterWrites m_afterWrites;
 
 		/// Tells the directory who is online here.
 		SessionPresence m_presence;

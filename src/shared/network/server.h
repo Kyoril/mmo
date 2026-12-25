@@ -24,7 +24,7 @@ namespace mmo
 	};
 
 
-	/// Basic server class which manages connection.
+	/// Basic server class which manages connection. It has to outlive the io service's last run, also after Stop.
 	template<typename C>
 	class Server
 	{
@@ -96,6 +96,11 @@ namespace mmo
 		ConnectionSignal &connected()
 		{
 			return m_state->Connected;
+		}
+		/// Gets the port, for a server that was given port 0 and so any free one. Not after Stop.
+		uint16 GetPort() const
+		{
+			return m_state->Acceptor->local_endpoint().port();
 		}
 		/// Starts waiting for incoming connections to accept.
 		void startAccept()

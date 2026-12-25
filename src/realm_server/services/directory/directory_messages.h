@@ -359,10 +359,23 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(claim); }
 	};
 
-	/// Worker to worker: show this whisper to one of your players. Ignored if the player is gone.
+	/// The answer to DeliverWhisper.
+	struct WhisperDelivered
+	{
+		static constexpr MessageId Id = MessageId::WhisperDelivered;
+
+		/// Whether the player was still there.
+		uint8 isShown = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(isShown); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint8>(isShown)); }
+	};
+
+	/// Worker to worker: show this whisper to one of your players.
 	struct DeliverWhisper
 	{
 		static constexpr MessageId Id = MessageId::DeliverWhisper;
+		using Answer = WhisperDelivered;
 
 		uint64 recipient = 0;
 		uint64 sender = 0;

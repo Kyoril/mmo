@@ -1,8 +1,8 @@
 # Services of the realm
 
-The realm is being divided into *workers*, which hold client connections, and *services*, which own what several players share. One day
-they run in processes of their own ([design](superpowers/specs/2026-12-23-realm-workers-design.md)). Today they are parts of one process
-that talk through messages, so that nothing has to be rewritten then.
+The realm is being divided into *workers*, which hold client connections, and *services*, which own what several players share. They talk
+through messages. One day several workers run in processes of their own, next to a *hub* with all services
+([design](superpowers/specs/2026-12-23-realm-workers-design.md)). The messages can cross processes already; the realm itself still runs in one.
 
 | Service | Owns | Folder |
 |---|---|---|
@@ -35,14 +35,39 @@ belongs to neither side: it asks the services by messages, as `Endpoint::Rest()`
 `MessageBus` (`src/realm_server/messaging/message_bus.h`) carries orders (`Send`), requests with an answer (`Request`) and events (`Publish`).
 
 - Nothing is delivered during the call that sends it. Do not expect an effect on the next line.
-- Everything arrives in the order it was sent, whoever the receiver is. That holds for the realm in one process; between processes it will
-  hold per sender and receiver, so do not build on more.
-- A request is completed exactly once: with the answer, or with nothing after five seconds. Handle both.
+- Everything one process sends to another arrives in the order it was sent, whoever the endpoints are. Between different processes there is no
+  common order: what one worker tells another may come before or after the news of the hub on the same matter. A receiver of such a
+  message checks whether it still fits, see `GroupSessions::IsOnline` and `FollowLinks::IsFollowing`. `test_two_workers.cpp` has cases for this.
+- A request is completed exactly once: with the answer, or with nothing after five seconds or when the other process is lost. Handle both.
+- An event goes to another process once, if somebody there subscribed to it. Only services publish.
+- `MessageBus::GetWorker` is the endpoint of this process's own worker. A hub has none.
 - After the callback of a request, the session that asked may be gone or play another character. Check it.
 - After `Stop`, which the shutdown calls, nothing is delivered any more.
 
 Unit tests use `message_bus_fixture.h`. There every message is written to a packet and read back, so a field that is missing in `Write` or
 `Read` is found.
+
+## Links between processes
+
+None of this is in use as long as the realm is one process. It opens no port then.
+
+| Class (`src/realm_server/messaging`) | What it does |
+|---|---|
+| `HubServer` | lets workers log in on the hub, with a name and password created by `POST /create-worker`. Gives every worker process a number that is never used again |
+| `HubConnector` | the side of the worker: logs in, and builds the connection again whenever it breaks |
+| `LinkSession`, `MessageChannel` | number, confirm and repeat the messages between hub and worker |
+| `PeerLinks` | connects the workers with each other, with addresses and secrets that the hub gives them |
+
+- **Hub and worker:** nothing is lost or delivered twice while a connection breaks and returns. After 30 seconds without a connection, or with
+  more than 64 MiB waiting, each side gives the other up (`workerLost`, `hubLost`). There is no way back then; the worker has to start again.
+- **A worker that starts again** under its name gets a new number at once, and the old one is given up. An old process that is still running and
+  returns is refused.
+- **Between workers** nothing is held back. While a link is interrupted, messages are dropped and requests end without an answer. What a player has to
+  hear about is a request, like a whisper.
+- **What a lost worker sent last** and what still waits in the message loop is dropped. So nothing of it arrives after `workerLost`.
+- **Signs of life:** a connection that is silent for 15 seconds is closed and built again.
+- **Update:** `HubServer`, `HubConnector` and `PeerLinks` have to be called several times a second.
+- The links are not encrypted, like those to the world nodes. Their ports belong into an internal network.
 
 ## Adding a message
 
@@ -50,7 +75,8 @@ Unit tests use `message_bus_fixture.h`. There every message is written to a pack
 2. Write the struct in the service's `*_messages.h`: `Id`, `Write`, `Read`, and `Answer` if it is a request.
 3. Register the receiver with `Handle`, `Answer` or `Subscribe`: a service in its constructor, a worker in the realm module that belongs to it.
 
-These messages are not part of the auth or game protocol while the realm is one process, so they need no new protocol version.
+The content of these messages is not covered by `tools/protocol_version_check.py`. Hub and workers compare their protocol versions at the login, so once
+a realm runs distributed, a changed message needs a new `mmo::auth::ProtocolVersion`, unless all its processes are always updated together.
 
 ## Accounts and characters
 
@@ -63,6 +89,9 @@ An account has one session, and a character one user, on whichever worker they a
   the order of asking. After 15 seconds without it, a login fails, a deletion does nothing and a summons is refused.
 - A worker gives a character back when neither a session nor a world node needs it. The node counts because it saves the character while
   removing it: whoever loaded it before would see old data. A node that is lost has no characters any more.
+- It is given back when its data is *written*, not when it is queued: another worker has database connections of its own and could read before. The same
+  goes for `CloseSession` and the data of the account. `AfterWrites` waits for everything queued under a key, so what belongs to a character has to be
+  saved under its id, and before `EndUse`.
 - Call `EndUse` for every claim that was granted, also if the session that asked is gone by then.
 
 ## Two sessions of one character
@@ -159,7 +188,7 @@ world nodes (`IShardNodeLink`) and orders about characters to their workers, whi
 
 ## The REST API
 
-Every request but `/uptime` and `/create-world` is a deferred one (`WebClient::RegisterDeferredRoute`): the handler asks a service and answers through a
+Every request but `/uptime`, `/create-world` and `/create-worker` is a deferred one (`WebClient::RegisterDeferredRoute`): the handler asks a service and answers through a
 `PendingAnswer` when the service does. The caller may be gone by then, so handlers hold no `WebClient`. Without an answer after five seconds, the
 status is 503. `ClusterReport` asks placement at most once in five seconds, however many ask for `/cluster`.
 
@@ -173,6 +202,5 @@ Known limits:
 
 - The texts of 1.5 seconds are delivered together, channel by channel. Within a channel they keep their order; between channels they may not.
 - When a full channel shrinks, newcomers go to the fuller rooms. Whoever is left in a small room talks to few people until the next login.
-- The Directory's `CharacterOffline` and a worker's `EnterChannels` take different ways. Within one process the first always arrives first.
-  Between processes it may not. Every login has its own number, so a newer one is not harmed, but a member whose end arrived before its
-  `EnterChannels` would stay. That has to be solved before the services move into processes of their own.
+- The Directory's `CharacterOffline` and a worker's `EnterChannels` take different ways. While Directory and Channels are in one process, the order
+  of the worker holds for both. If services ever move into processes of their own, a member whose end arrived before its `EnterChannels` would stay.

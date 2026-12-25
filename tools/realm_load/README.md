@@ -20,6 +20,7 @@ powershell -File tools/realm_load/run.ps1 -Clients 1000
 | `-Nodes` | 4 | Played world nodes |
 | `-Seconds` | 60 | Length of the measurement, after everybody is in the world |
 | `-LoginsPerSecond` | 50 | How fast the clients come in |
+| `-ShardsPerMap` | 64 | Shards a map may have. A shard takes 200 players at most and attracts them up to 150 |
 | `-BufferedLog` | off | Buffers the servers' log files. They write line by line in production, and that has a price |
 | `-RealmExe` | the built one | Another realm server, to compare two builds |
 | `-KeepStack` | off | Leaves the servers running, for a profiler |

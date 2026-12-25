@@ -4,7 +4,7 @@ Two constants describe what a binary can say on the wire:
 
 | Constant | Defined in | Current |
 |---|---|---|
-| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 17 |
+| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 18 |
 | `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 59 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
@@ -104,6 +104,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 18 | 2026-12-25 | Links between the processes of a distributed realm: `realm_link_packet` (login, resume, numbered messages of the message bus, confirmations; op codes for the links between workers). Nothing changes on the links that existed before |
 | 17 | 2026-12-22 | Merging shards: realm->world `EndShard` (instance id, uint8 hasEnded: 0 if the shard stays open after all); `ResetInstance` ends with uint8 isForced; `MoveToShard` modes `Forced` and `ForcedLoadingScreen`; `PlayerCharacterJoin` has uint8 landsSafely before the join mode; world->realm `TeleportRequest` ends with uint8 landsSafely |
 | 16 | 2026-12-22 | Seamless shard change: realm->world `ReserveCharacter`, `CancelReservation`, `HandOverCharacter`; world->realm `ShardMoveReady`, `ShardMoveRefused`, `ReservationStatus`, `HandOverGivenUp`, `CharacterTransit`; `world_left_reason::ShardChange` (before `Unknown`); `MoveToShard` ends with uint8 `shard_move_mode`; the ticket flag of `PlayerCharacterJoin` is a `join_mode`, and `Adopt` is followed by uint64 ticketId and a `CharacterTransit`. Subsystem id 4 `SEAMLESS_SHARDS` (realm-owned) |
 | 15 | 2026-12-22 | Direct node connection: world->realm `PropagateMapList` ends with the public address (uint8-counted) and uint16 port of the node's player server, empty if players reach it through the realm. realm->world `PlayerCharacterJoin` ends with uint8 GM level and uint8 has-ticket, followed by uint64 ticket id and 32 bytes of key. realm->world `SetGmFlags` (uint64 character guid, uint8 flags) and world->realm `PlayerCharacterPrepared` (packed guid, instance id) appended; `world_left_reason::ConnectionLost` inserted before `Unknown` |

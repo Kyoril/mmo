@@ -50,7 +50,7 @@ namespace mmo
 		void OnInvitation(const GroupInvitation& message);
 		void OnInvitationDeclined(const GroupInvitationDeclined& message);
 		void OnResult(const GroupResult& message);
-		void OnMemberStats(const GroupMemberStats& message);
+		void OnMemberStats(WorkerId worker, const GroupMemberStats& message);
 		void OnText(const GroupText& message);
 		void OnPingReceived(const GroupPing& message);
 
@@ -60,7 +60,7 @@ namespace mmo
 		template<class T>
 		void SendToService(T message)
 		{
-			m_bus.Send(Endpoint::Worker(LocalWorker), Endpoint::Service(ServiceId::Groups), std::move(message));
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Groups), std::move(message));
 		}
 
 		/// Sends a message to every worker that plays members of the character's group.

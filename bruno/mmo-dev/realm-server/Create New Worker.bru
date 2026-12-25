@@ -1,0 +1,21 @@
+meta {
+  name: Create New Worker
+  type: http
+  seq: 1
+}
+
+post {
+  url: http://localhost:8092/create-worker
+  body: formUrlEncoded
+  auth: inherit
+}
+
+body:form-urlencoded {
+  id: WORKER001
+  password: SECRET
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

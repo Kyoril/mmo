@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "after_writes.h"
 #include "base/constants.h"
 #include "messaging/message_bus.h"
 #include "node_id.h"
@@ -13,8 +14,8 @@
 namespace mmo
 {
 	/// The characters the directory gave to this worker, and which world node simulates them. A character is given back when
-	/// neither a session (or somebody who changes it) nor a world node needs it any more: a node saves a character while
-	/// removing it, and until then nobody else may load it.
+	/// neither a session (or somebody who changes it) nor a world node needs it any more, and what they saved is written: a node
+	/// saves a character while removing it, and until then nobody else may load it.
 	class CharacterClaims final : public NonCopyable
 	{
 	public:
@@ -27,7 +28,7 @@ namespace mmo
 		using Completed = std::function<void(std::optional<uint64> claim)>;
 
 	public:
-		explicit CharacterClaims(MessageBus& bus, WorkerId worker);
+		explicit CharacterClaims(MessageBus& bus, AfterWrites afterWrites);
 
 	public:
 		/// Asks for a character, to play it or to change it while it is offline.
@@ -69,7 +70,7 @@ namespace mmo
 
 	private:
 		MessageBus& m_bus;
-		Endpoint m_worker;
+		AfterWrites m_afterWrites;
 		uint64 m_nextClaim = 1;
 		HeldCharacters m_held;
 	};

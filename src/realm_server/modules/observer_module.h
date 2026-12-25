@@ -54,8 +54,8 @@ namespace mmo
 		void GoTo(const Player& player, uint64 target, WorkerId worker);
 
 		void OnFollowCharacter(WorkerId worker, const FollowCharacter& message);
-		void OnFollowedPlace(const FollowedPlace& message);
-		void OnFollowedLeft(const FollowedLeft& message);
+		void OnFollowedPlace(WorkerId worker, const FollowedPlace& message);
+		void OnFollowedLeft(WorkerId worker, const FollowedLeft& message);
 		void OnAskWhereabouts(uint64 character, const std::function<void(Whereabouts)>& answer) const;
 
 		/// Tells everybody who follows a character where it is now.
