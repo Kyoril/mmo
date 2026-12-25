@@ -317,13 +317,37 @@ TEST_CASE_METHOD(KeptWriterFixture, "What a node kept is written in its order, a
 		CHECK(database.calls == Calls{ { "quest", Anna, Session }, { "removal", Anna, Session } });
 		CHECK(finished == 1);
 	}
-	SECTION("also if one of them fails")
+	SECTION("all again if the database fails, because a removal must not come before what it follows")
 	{
 		database.isThrowing = true;
 		Write({ quest, removal });
 		Work();
 		CHECK(database.calls.size() == 2);
+		CHECK(finished == 0);
+
+		database.isThrowing = false;
+		database.calls.clear();
+		CHECK(work.empty());
+		keptWriter.Update();
+		Work();
+		CHECK(database.calls == Calls{ { "quest", Anna, Session }, { "removal", Anna, Session } });
 		CHECK(finished == 1);
+		keptWriter.Update();
+		CHECK(work.empty());
+	}
+	SECTION("not forever, or nobody could play the character again")
+	{
+		database.isThrowing = true;
+		Write({ quest });
+		for (uint32 attempt = 1; attempt < KeptSavesWriter::MaxAttempts; ++attempt)
+		{
+			Work();
+			REQUIRE(finished == 0);
+			keptWriter.Update();
+		}
+		Work();
+		CHECK(finished == 1);
+		CHECK(database.calls.size() == KeptSavesWriter::MaxAttempts);
 	}
 	SECTION("also if one of them cannot be read")
 	{

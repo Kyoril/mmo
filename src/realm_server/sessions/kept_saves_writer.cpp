@@ -19,35 +19,65 @@ namespace mmo
 	{
 	}
 
-	void KeptSavesWriter::Write(const KeptSaves& kept, std::function<void()> done) const
+	void KeptSavesWriter::Write(KeptSaves kept, std::function<void()> done)
 	{
+		Start(std::make_shared<Order>(Order{ std::move(kept), std::move(done) }));
+	}
+
+	void KeptSavesWriter::Update()
+	{
+		for (const std::shared_ptr<Order>& order : std::exchange(m_failed, {}))
+		{
+			Start(order);
+		}
+	}
+
+	void KeptSavesWriter::Start(const std::shared_ptr<Order>& order)
+	{
+		const KeptSaves& kept = order->kept;
 		const uint64 character = kept.of.character;
+		++order->attempts;
+		order->hasFailed = false;
 
 		// One more than there are, so that it is not done before all of them are on their way.
-		const auto finishOne = [remaining = std::make_shared<size_t>(kept.saves.size() + 1), done = std::move(done)]()
-		{
-			if (--*remaining == 0)
-			{
-				done();
-			}
-		};
+		order->remaining = kept.saves.size() + 1;
 		for (const KeptSaves::Save& save : kept.saves)
 		{
-			const auto written = [character, opCode = save.opCode, finishOne](const SaveResult result)
+			const auto written = [this, order, character, opCode = save.opCode](const SaveResult result)
 			{
 				if (result != SaveResult::Written)
 				{
-					ELOG("A kept save (packet " << static_cast<uint32>(opCode) << ") of character " << log_hex_digit(character) << " is lost, result " << static_cast<uint32>(result));
+					ELOG("A kept save (packet " << static_cast<uint32>(opCode) << ") of character " << log_hex_digit(character) << " is not written, result " << static_cast<uint32>(result));
 				}
-				finishOne();
+				order->hasFailed |= result == SaveResult::Failed;
+				FinishOne(order);
 			};
 			if (!WriteOne(character, kept.session, save, written))
 			{
 				ELOG("A kept save (packet " << static_cast<uint32>(save.opCode) << ") of character " << log_hex_digit(character) << " cannot be read");
-				finishOne();
+				FinishOne(order);
 			}
 		}
-		finishOne();
+		FinishOne(order);
+	}
+
+	void KeptSavesWriter::FinishOne(const std::shared_ptr<Order>& order)
+	{
+		if (--order->remaining != 0)
+		{
+			return;
+		}
+
+		if (order->hasFailed)
+		{
+			if (order->attempts < MaxAttempts)
+			{
+				m_failed.push_back(order);
+				return;
+			}
+			ELOG("What a node kept of character " << log_hex_digit(order->kept.of.character) << " is lost after " << order->attempts << " attempts");
+		}
+		order->done();
 	}
 
 	bool KeptSavesWriter::WriteOne(const uint64 character, const uint64 session, const KeptSaves::Save& save, CharacterWriter::Done done) const

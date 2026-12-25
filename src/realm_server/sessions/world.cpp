@@ -38,7 +38,7 @@ namespace mmo
 		PlayerManager& playerManager,
 		AsyncDatabase& database,
 		const CharacterWriter& characterWriter,
-		const KeptSavesWriter& keptSavesWriter,
+		KeptSavesWriter& keptSavesWriter,
 		PetModule& petModule)
 		: m_nodeId(node.node)
 		, m_worldName(node.name)

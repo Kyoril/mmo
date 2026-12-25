@@ -51,7 +51,10 @@ namespace mmo
 		// adjacent ids saving together deadlock (1213) and one save is rolled back and lost. The only
 		// locking reads (mail, FOR UPDATE by primary key) take record locks either way, and ordering
 		// per character comes from the pool's keyed queues, not from snapshot reads.
-		m_connectionInfo.initCommand = "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED";
+		//
+		// The database cannot see that the machine of a worker is gone. It ends a silent connection after this time, and with it the
+		// transaction, whose locks nobody else gets past until then. The pool pings every 30 seconds.
+		m_connectionInfo.initCommands = { "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED", "SET SESSION wait_timeout = 90" };
 
 		if (!m_connection.Connect(m_connectionInfo, true))
 		{
@@ -1695,10 +1698,24 @@ namespace mmo
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		// Waits for the writes that are being done with the old number.
-		if (!m_connection.Execute(std::format("UPDATE `characters` SET `session_number` = `session_number` + 1 WHERE `id` = {0};", characterId)))
+		// Waits for the writes that are being done with the old number. Not for long: they may be those of a machine that is gone, and
+		// the other characters of this connection have to wait as well.
+		if (!m_connection.Execute("SET SESSION innodb_lock_wait_timeout = 2;"))
 		{
 			PrintDatabaseError();
+			return std::nullopt;
+		}
+		const bool isRaised = m_connection.Execute(std::format("UPDATE `characters` SET `session_number` = `session_number` + 1 WHERE `id` = {0};", characterId));
+		if (!isRaised)
+		{
+			PrintDatabaseError();
+		}
+		if (!m_connection.Execute("SET SESSION innodb_lock_wait_timeout = DEFAULT;"))
+		{
+			PrintDatabaseError();
+		}
+		if (!isRaised)
+		{
 			return std::nullopt;
 		}
 

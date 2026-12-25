@@ -52,6 +52,12 @@ namespace mmo
 		m_hub.Login(address, port, name, passwordHash, publicAddress, publicPort);
 	}
 
+	bool RealmLinks::IsConnected(const WorkerId worker) const
+	{
+		const auto it = m_workers.find(worker);
+		return it != m_workers.end() && it->second->IsConnected();
+	}
+
 	void RealmLinks::Flush(const WorkerId worker)
 	{
 		if (const auto it = m_workers.find(worker); it != m_workers.end())

@@ -145,6 +145,7 @@ namespace mmo
 		{
 			ReportLoad();
 			m_playerManager.ForEachPlayer([now = m_context.timers.GetNow()](Player& player) { player.Update(now); });
+			m_keptSavesWriter.Update();
 		});
 		return true;
 	}

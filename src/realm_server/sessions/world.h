@@ -57,7 +57,7 @@ namespace mmo
 			PlayerManager& playerManager,
 			AsyncDatabase& database,
 			const CharacterWriter& characterWriter,
-			const KeptSavesWriter& keptSavesWriter,
+			KeptSavesWriter& keptSavesWriter,
 			PetModule& petModule);
 
 		/// @copydoc INodeSession::HandlePacket
@@ -189,7 +189,7 @@ namespace mmo
 		PlayerManager& m_playerManager;
 		AsyncDatabase& m_database;
 		const CharacterWriter& m_characterWriter;
-		const KeptSavesWriter& m_keptSavesWriter;
+		KeptSavesWriter& m_keptSavesWriter;
 		PetModule& m_petModule;
 		JoinCallbackRegistry m_joinCallbacks;
 		SubsystemStatusArray m_subsystemStatus = MakeUnavailableSubsystemArray();

@@ -68,6 +68,9 @@ namespace mmo
 		/// Whether there is a link to a worker, connected or not.
 		[[nodiscard]] bool IsLinked(const WorkerId worker) const { return m_workers.contains(worker); }
 
+		/// Whether there is a connection to a worker now. What is sent without one may never arrive.
+		[[nodiscard]] bool IsConnected(WorkerId worker) const;
+
 		/// Sends the hub a packet. Dropped if the node is not logged in.
 		template<class F>
 		void SendToHub(F generator)

@@ -207,10 +207,14 @@ TEST_CASE_METHOD(NodeLinksFixture, "A worker that is lost takes the others not w
 	events.clear();
 	SECTION("Its connection stays away")
 	{
+		CHECK(node.IsConnected(1));
 		first.wire.SetBroken(true);
 		RunIdle();
 		Pass(4750);
 		CHECK(events.empty());
+		CHECK_FALSE(node.IsConnected(1));
+		CHECK(node.IsConnected(2));
+		CHECK_FALSE(node.IsConnected(3));
 		Pass(500);
 		CHECK(events == std::vector<int32>{ -1 });
 		CHECK(reportedLost == std::vector<std::pair<WorkerId, uint64>>{ { 1, 11 } });

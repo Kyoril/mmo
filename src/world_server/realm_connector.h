@@ -170,6 +170,9 @@ namespace mmo
 		/// @param slots Vector of absolute slot indices to delete.
 		void SendDeleteInventoryItems(uint64 characterGuid, const std::vector<uint16>& slots);
 
+		/// Whether there is a connection to the worker of a character now. What is sent without one may never arrive.
+		[[nodiscard]] bool IsWorkerConnected(uint64 characterGuid) const;
+
 		/// Sends a mail draft (escrowed money and items) to the realm for persistence.
 		void SendMailDraft(const MailDraft& draft);
 

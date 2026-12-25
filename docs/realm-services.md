@@ -157,8 +157,11 @@ Its players return to the login screen and log in again on another worker. Nothi
   (`CharacterStay`) are the order in which it is written.
 - **A link that is lost between a node and a living worker** is the same for the node. The worker names that node when it gives the character back
   (`ReleaseCharacter`), and the hub waits for the report of the node.
-- **What is lost:** money or an item taken from a mail in the moment of the crash, and what a node had not saved yet if it dies together with the worker (up to one regular save, as with
-  every node that crashes). If a database refuses what was kept, it is lost with an error in the log.
+- **What is lost:** a mail that is sent, or money or an item taken from a mail, in the moment of the crash (a mail is refused as soon as the connection
+  is gone), and what a node had not saved yet if it dies together with the worker (up to one regular save, as with
+  every node that crashes). If the database fails while the kept state is written, that is tried again for 30 seconds, then it is lost with an error in the
+  log. If a node and a worker are lost shortly after each other, the inventory can fall back to what an older node still kept.
+- **A machine that vanishes** may leave a transaction open. The database ends it after 90 seconds; until then only that one character cannot log in.
 
 `e2e/scenarios/worker_lost.lua` kills a worker for real.
 

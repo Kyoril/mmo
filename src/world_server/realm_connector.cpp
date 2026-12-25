@@ -1269,6 +1269,12 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	bool RealmConnector::IsWorkerConnected(const uint64 characterGuid) const
+	{
+		const auto worker = m_characterWorkers.Find(characterGuid);
+		return worker && m_links.IsConnected(*worker);
+	}
+
 	void RealmConnector::SendMailDraft(const MailDraft& draft)
 	{
 		SendAbout(draft.senderGuid, [&draft](auth::OutgoingPacket& outPacket)
