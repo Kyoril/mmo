@@ -28,6 +28,8 @@ and shards; the worker a player is connected to passes the character on to the n
 
 - Whoever is in the game already always gets a place and never waits, not even when the world is full. The same
   goes for game masters and for five minutes after a lost connection.
+- Whoever changes to another map gets the place there first and only then leaves the old map. Without a place the player stays and is told so
+  ([realm-services.md](realm-services.md#changing-the-map)). The place is held for a minute. Until then the player is neither moved to the group nor out of a closing shard.
 - Whoever logs in goes to the shard of the group, else to the last shard, else to the best company. If every
   shard is full and no further one may open, the player waits in the login queue. The client shows the position
   and enters by itself once a place is held for it (for one minute).

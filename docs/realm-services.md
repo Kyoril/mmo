@@ -70,8 +70,8 @@ of `src/shared/realm_link`:
   the side of the worker and creates a `World` for each.
 - The node notes which worker sent a character (`CharacterWorkers`) and refuses orders of any other worker.
 - A connection that breaks may be away for 5 seconds. Nothing is lost then, and players do not notice. After that the link is
-  given up: the node saves and removes the characters of that worker, or everybody if it is the link to the hub.
-  What it saved last is written by another worker, see [below](#when-a-worker-is-lost).
+  given up: the node saves and removes the characters of that worker. What it saved last is written by another worker, see
+  [below](#when-a-worker-is-lost). If it is the link to the hub, the node goes on, see [When the hub is away](#when-the-hub-is-away).
 - Who gives a link up tells the hub its number (`NodeLinkLost`, `WorkerLinkLost`). The hub gives the link a new number, and both start afresh.
 - A node that stops leaves as soon as the realm has confirmed the last saves, after 5 seconds at the latest.
 
@@ -85,7 +85,8 @@ of `src/shared/realm_link`:
 
 - **Hub and worker:** nothing is lost or delivered twice while a connection breaks and returns. The hub gives a worker up 5 seconds after its connection
   was closed, as when the process crashed, and 30 seconds after one that was silent. The worker waits 30 seconds for its hub in both cases. With more than
-  64 MiB waiting, each side gives the other up at once (`workerLost`, `hubLost`). There is no way back then; the worker has to start again.
+  64 MiB waiting, each side gives the other up at once (`workerLost`, `hubLost`). The worker goes on without its hub and tries to reach it every second.
+  If a hub answers that does not know it any more (`hubReplaced`), the worker has to start again.
 - **A worker that starts again** under its name gets a new number at once, and the old one is given up. An old process that is still running and
   returns is refused.
 - **Between workers** nothing is held back. While a link is interrupted, messages are dropped and requests end without an answer. What a player has to
@@ -97,8 +98,8 @@ of `src/shared/realm_link`:
 
 ## Running a realm as hub and workers
 
-**Not for players yet.** Without the hub every worker saves its players and stops, so the hub takes the realm along when it ends. That is the next
-step of the design. A [worker that is lost](#when-a-worker-is-lost) only costs its own players their connection.
+**Not for players yet.** Players go on playing [without the hub](#when-the-hub-is-away), but when a new one starts, every worker saves its players and stops.
+That is the next step of the design. A [worker that is lost](#when-a-worker-is-lost) only costs its own players their connection.
 
 The section `cluster` of the realm's configuration decides what a process is:
 
@@ -125,7 +126,7 @@ To add a worker, create its login with `POST /create-worker` at the hub, start i
   proportion to its `maxCount` into the realm list (`src/login_server/realm_workers.h`). Until a worker is there, players do not see the realm.
 - **Start:** the order does not matter. A worker waits for the hub. Only the hub updates the database, so start the hub first after an update.
 - **Stop:** a shutdown of the realm, or SIGTERM to the hub, has every worker save and log out its players first. SIGTERM to a worker stops only that one.
-  Its exit code is 0 then, and 1 if it lost the hub.
+  Its exit code is 0 then, and 1 if another hub has taken over; whatever watches over it has to start it again.
 - **Taking a worker out:** `POST /worker/drain` has the login server send nobody there any more, `POST /worker/keep` takes it back. The players it has stay.
   Stop the process once `GET /workers` shows no players, or earlier: whoever is left is saved and logged out. A process that starts anew takes players again.
   A worker whose connection to the hub is interrupted (`away`) gets no players either until it is back.
@@ -157,13 +158,47 @@ Its players return to the login screen and log in again on another worker. Nothi
   (`CharacterStay`) are the order in which it is written.
 - **A link that is lost between a node and a living worker** is the same for the node. The worker names that node when it gives the character back
   (`ReleaseCharacter`), and the hub waits for the report of the node.
-- **What is lost:** a mail that is sent, or money or an item taken from a mail, in the moment of the crash (a mail is refused as soon as the connection
-  is gone), and what a node had not saved yet if it dies together with the worker (up to one regular save, as with
+- **Mail** is one of the saves. Nothing replaces it, because every mail has something of its own to deliver, and `MailDraftResult` confirms it. A draft has a random
+  number, which is stored in the transaction of the mail (`mail_drafts`), so a draft that is written a second time changes nothing. If nobody has the name of the
+  recipient, a kept mail goes back to its sender. The hub forgets numbers that are older than a day when it starts.
+- **What is lost:** money or an item taken from a mail in the moment of the crash, and what a node had not saved yet if it dies together with the worker (up to one regular save, as with
   every node that crashes). If the database fails while the kept state is written, that is tried again for 30 seconds, then it is lost with an error in the
   log. If a node and a worker are lost shortly after each other, the inventory can fall back to what an older node still kept.
 - **A machine that vanishes** may leave a transaction open. The database ends it after 90 seconds; until then only that one character cannot log in.
 
 `e2e/scenarios/worker_lost.lua` kills a worker for real.
+
+## When the hub is away
+
+Workers, nodes and the links between them stay. Players go on playing and are saved.
+
+- **What works:** everything on the own map, group chat, trade, mail, loot, quests, logging out.
+- **What is refused:** whispers, channels, guild chat, changes to groups, guilds and friends, resetting instances, changing shards, and commands of game masters that need a
+  service. The player reads that it is not possible at the moment (`world_notice::ServicesUnavailable`), once in two seconds at most. This begins as
+  soon as the connection is broken, not only when the hub is given up. A handler that needs a service is registered with
+  `Player::RegisterServiceHandler`, which refuses for it.
+- **A login** waits up to 30 seconds for the hub (`HubWait`) and fails then. New players do not see the realm meanwhile.
+- **Another map** needs a place, which only the hub can give, see [Changing the map](#changing-the-map). So the player stays where it is.
+- **A short break:** if the same hub returns within 30 seconds, everything the workers told it meanwhile arrives, and nobody has to do anything.
+- **A hub that starts again** knows nobody. The workers save and log out their players and end with exit code 1, and the nodes discard their world. All of them
+  come back by themselves if something starts the workers again. That players stay is the next step of the design. A hub that is stopped in an orderly way takes
+  the realm along at once.
+- **Both away:** what a node keeps for a lost worker is written when the hub is back. If that is a new one, it is lost until the next step. SIGTERM to a worker or node
+  works without the hub and saves everything.
+
+`e2e/scenarios/hub_away.lua` kills the hub for real.
+
+## Changing the map
+
+A character only leaves its map when there is a place on the other one. This holds for dungeon entrances, teleports, releasing the spirit and accepting a revival elsewhere.
+
+1. The node asks (`TeleportRequest`, with a number; `MapDeparture`). The character goes on playing. Another question replaces this one, and dying or a teleport on
+   the same map ends it.
+2. The worker (`MapChange`) has the Placement hold a place (`HoldPlace`). On a persistent map that is a place in a shard, which may have to be
+   opened first; it is held for a minute. For a dungeon, which has no limit, it only has to be sure that a node can host it.
+3. The answer (`TeleportAnswer`) goes to the node with the same number, so one that comes too late moves nobody. If it is yes, the character is revived
+   if that belongs to it, saved, and leaves. If it is no, the player gets a `WorldNotice`.
+4. After the loading screen `PlaceCharacter` follows as for a login and takes the held place. If the hub was lost in between, the player lands in character selection.
 
 ## Adding a message
 
