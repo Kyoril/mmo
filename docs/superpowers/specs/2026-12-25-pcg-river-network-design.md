@@ -82,6 +82,25 @@ own, so nothing had to do with its neighbour or with the water. Changes:
 - The templates have one subject per module and bare ground between them. The sample has 40 % fewer placements.
 - The water reads the scene colour linear. Before, the bed was brightened by a second tone curve.
 
+### Third round: the waters of Falwyn
+
+The sample river was accepted, so all waters in and around Haven and Falwyn Forest were rebuilt with the network. What
+that needed on top:
+
+- **Lakes.** A closed control is the shore of a lake (`RiverLake`). It is a course whose middle is the shore line, seen
+  from one side only. Rivers may start and end in it. `fixedLevel` gives the level, `keepGround` dresses water whose
+  ground is made by hand (Haven's harbour).
+- **Areas that are no rectangles.** The overlap check compares the outlines, not their bounds: a trail can run along a
+  river that winds around it.
+- **Shared tiles.** Rules for a texture that lies on different layers in neighbouring tiles, see the guide.
+- **Bed below the waterline only,** shore texture above it and at least 0.4 m of it everywhere. Grass under clear water
+  shines light green.
+- **Speed.** Placing the 60 000 things of the Falwyn waters took 71 s, now 18 s with the same result: the index for the
+  nearest shore segment has cells of an eighth of its reach and lists only segments that can be the nearest there.
+
+What did not work: rebuilding a harbour and a river with one graph. Each instance computes everything that reaches into
+its area, so the result depended on the order of the builds. The harbour has a graph of its own that reads only lakes.
+
 ## Tests
 
 `pcg_tests`: template read/write and errors; fork, confluence, island arm, circle; levels (never climbing, equal at the

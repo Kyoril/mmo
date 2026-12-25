@@ -444,6 +444,15 @@ TEST_CASE("The bed is painted, the ground beside it is not, and its tiles change
 	CHECK(paint[1].weight == 1.0f);
 	CHECK(solved.network.EvaluatePaint(200.0f, 14.0f, paint) == 0);
 
+	// No grass goes on below the water: the shore covers the waterline on both banks, however narrow it is (upstream the river is narrower).
+	for (float x = 120.0f; x < 280.0f; x += 1.3f)
+	{
+		REQUIRE(solved.network.EvaluatePaint(x, 7.95f, paint) > 0);
+		REQUIRE(paint[0].weight == Approx(1.0f));
+		REQUIRE(solved.network.EvaluatePaint(x, -7.95f, paint) > 0);
+		REQUIRE(paint[0].weight == Approx(1.0f));
+	}
+
 	// Every painted spot lies on a tile that asks for the material.
 	for (float x = -20.0f; x < 330.0f; x += 1.7f)
 	{
@@ -731,8 +740,8 @@ TEST_CASE("Banks, plants and silt tell the inside of a bend from the outside", "
 		return sum;
 	};
 	CHECK(weightOf("Silt", 41.0f) > weightOf("Silt", 49.0f) + 0.3f);
-	CHECK(weightOf("Bed", 45.0f - 9.0f) > 0.3f);
-	CHECK(weightOf("Bed", 45.0f + 9.0f) < 0.1f);
+	CHECK(weightOf("Shore", 45.0f - 9.0f) > weightOf("Shore", 45.0f + 9.0f) + 0.3f);
+	CHECK(weightOf("Bed", 45.0f - 9.0f) < 0.1f);
 }
 
 namespace

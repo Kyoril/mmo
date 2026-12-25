@@ -62,6 +62,8 @@ namespace mmo::pcg
 		{
 			const size_t na = a.size();
 			const size_t nb = b.size();
+			const auto [westB, eastB] = std::minmax_element(b.begin(), b.end(), [](const SplineSample& l, const SplineSample& r) { return l.x < r.x; });
+			const auto [northB, southB] = std::minmax_element(b.begin(), b.end(), [](const SplineSample& l, const SplineSample& r) { return l.z < r.z; });
 			for (size_t i = 0; i < na; ++i)
 			{
 				const SplineSample& p1 = a[i];
@@ -70,6 +72,10 @@ namespace mmo::pcg
 				const float maxX = std::max(p1.x, p2.x);
 				const float minZ = std::min(p1.z, p2.z);
 				const float maxZ = std::max(p1.z, p2.z);
+				if (eastB->x < minX || westB->x > maxX || southB->z < minZ || northB->z > maxZ)
+				{
+					continue;
+				}
 				for (size_t j = 0; j < nb; ++j)
 				{
 					const SplineSample& q1 = b[j];
@@ -121,7 +127,7 @@ namespace mmo::pcg
 				const double mz = (static_cast<double>(p.z) + q.z) * 0.5 + dx / len * ProbeOffset * side;
 				const float fx = static_cast<float>(mx);
 				const float fz = static_cast<float>(mz);
-				if (a.Contains(fx, fz) && bPolygon.Contains(fx, fz))
+				if (bPolygon.Contains(fx, fz) && a.Contains(fx, fz))
 				{
 					return true;
 				}
@@ -386,5 +392,18 @@ namespace mmo::pcg
 		const graph::RowIndexedPolygon polyA(sa, std::max(1.0f, (aMaxZ - aMinZ) / 4096.0f));
 		const graph::RowIndexedPolygon polyB(sb, std::max(1.0f, (bMaxZ - bMinZ) / 4096.0f));
 		return AnyProbeInsideBoth(pathA, polyB) || AnyProbeInsideBoth(pathB, polyA);
+	}
+
+	PathSpline MakeRectArea(const WorldRect& rect)
+	{
+		PathSpline area;
+		area.closed = true;
+		area.interpolation = SplineInterpolation::Linear;
+		area.points.resize(4);
+		area.points[0].x = area.points[3].x = rect.minX;
+		area.points[1].x = area.points[2].x = rect.maxX;
+		area.points[0].z = area.points[1].z = rect.minZ;
+		area.points[2].z = area.points[3].z = rect.maxZ;
+		return area;
 	}
 }

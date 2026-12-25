@@ -1271,6 +1271,33 @@ namespace mmo::pcg::graph
 		}
 	}
 
+	int8 FindLayerAt(const GridLayout& layout, const float x, const float z, const std::function<int8(int32 tileX, int32 tileZ)>& layerOfTile)
+	{
+		const double tileSize = layout.vertexSpacing * static_cast<double>(layout.verticesPerTile);
+		const auto tiles = [&](const double position, const uint32 count)
+		{
+			// The first and the last tile that own the pixel at this place; the same one unless it lies on their border.
+			const double slack = 0.1 * layout.pixelSpacing / tileSize;
+			const int32 last = count > 0 ? static_cast<int32>(count) - 1 : std::numeric_limits<int32>::max();
+			const auto clamped = [&](const double at) { return std::max(0, std::min(last, static_cast<int32>(std::floor(at)))); };
+			return std::make_pair(clamped(position - slack), clamped(position + slack));
+		};
+		const auto [minX, maxX] = tiles((x - layout.originX) / tileSize, layout.tilesX);
+		const auto [minZ, maxZ] = tiles((z - layout.originZ) / tileSize, layout.tilesZ);
+		const int8 layer = layerOfTile(maxX, maxZ);
+		for (int32 tileZ = minZ; tileZ <= maxZ; ++tileZ)
+		{
+			for (int32 tileX = minX; tileX <= maxX; ++tileX)
+			{
+				if ((tileX != maxX || tileZ != maxZ) && layerOfTile(tileX, tileZ) != layer)
+				{
+					return LayerDiffersAtBorder;
+				}
+			}
+		}
+		return layer;
+	}
+
 	WorldRect PreparedTerrain::GetInfluence() const
 	{
 		return m_influence;
@@ -1499,7 +1526,7 @@ namespace mmo::pcg::graph
 				const int8 layer = layers ? layers(x, z, op.textureKey) : static_cast<int8>(-1);
 				if (layer < 0 || layer > 3)
 				{
-					if (notes)
+					if (notes && layer != LayerDiffersAtBorder)
 					{
 						notes->missingLayerOps.insert(opIndex);
 					}
@@ -1613,7 +1640,7 @@ namespace mmo::pcg::graph
 						const int8 layer = layers ? layers(x, z, *layersOut[i].texture) : static_cast<int8>(-1);
 						if (layer < 0 || layer > 3)
 						{
-							if (notes)
+							if (notes && layer != LayerDiffersAtBorder)
 							{
 								notes->missingLayerOps.insert(opIndex);
 							}
@@ -1698,7 +1725,7 @@ namespace mmo::pcg::graph
 			{
 				return static_cast<int32>(layer);
 			}
-			if (notes)
+			if (notes && layer != LayerDiffersAtBorder)
 			{
 				notes->missingTrailLayers.emplace(first, texture);
 			}

@@ -870,6 +870,8 @@ namespace mmo
 		pcg::WorldRect areaRect{};
 		ContentRebuildSession session;
 		uint64 terrainRevision = 0;
+		/// How long the last complete Run took.
+		double runMilliseconds = 0.0;
 
 		/// Read-only terrain access of Run (the session's access writes, and is main thread only).
 		std::unique_ptr<EditorTerrainAccess> readAccess;
@@ -894,7 +896,7 @@ namespace mmo
 		void MakeLayerCopies()
 		{
 			layers = warmLayers->CopyWarmCache();
-			lookup = layers->MakeLookup();
+			lookup = layers->MakeLookup(readAccess->GetLayout());
 			workerLayers.clear();
 			workerLookups.clear();
 			const size_t workers = pcg::HardwareWorkers();
@@ -902,7 +904,7 @@ namespace mmo
 			for (size_t i = 1; i < workers; ++i)
 			{
 				workerLayers.push_back(warmLayers->CopyWarmCache());
-				workerLookups.push_back(workerLayers.back()->MakeLookup());
+				workerLookups.push_back(workerLayers.back()->MakeLookup(readAccess->GetLayout()));
 			}
 		}
 
@@ -1171,6 +1173,7 @@ namespace mmo
 	void GraphRebuildJob::Run()
 	{
 		Impl& impl = *m_impl;
+		const Clock::time_point begun = Clock::now();
 		impl.ran = false;
 		impl.runError.clear();
 		impl.missingSections.clear();
@@ -1349,6 +1352,7 @@ namespace mmo
 			impl.spawnOffsets.push_back(placement.position.y - ground(placement.position.x, placement.position.z));
 		}
 		impl.ran = !impl.canceled;
+		impl.runMilliseconds = MillisecondsSince(begun);
 	}
 
 	void GraphRebuildJob::Abort(pcg::GraphInstanceRecord& record)
@@ -1430,8 +1434,11 @@ namespace mmo
 
 		const std::vector<pcg::Placement>& spawns = impl.evaluation.collected.placements;
 		size_t sectionPlacementCount = 0;
-		const auto placements = [&impl, &spawns, &warnings, &sectionPlacementCount](const GroundFunction& ground, const GroundFunction&, std::vector<pcg::Placement>& out)
+		double placementMilliseconds = 0.0;
+		const Clock::time_point writeBegun = Clock::now();
+		const auto placements = [&](const GroundFunction& ground, const GroundFunction&, std::vector<pcg::Placement>& out)
 		{
+			const Clock::time_point begun = Clock::now();
 			// Spawns keep their height above the ground, now the final one.
 			out.clear();
 			std::set<uint64> keys;
@@ -1461,6 +1468,7 @@ namespace mmo
 			{
 				return a.key < b.key;
 			});
+			placementMilliseconds = MillisecondsSince(begun);
 		};
 
 		const std::vector<String>& terrainWarnings = impl.prepared.GetWarnings();
@@ -1468,6 +1476,9 @@ namespace mmo
 
 		report = FinishContentRebuild(editor, impl.session, impl.samples, String(), impl.prepared.GetWaterMaterial(), placements,
 			record.content, record.id, GraphInstanceLabel);
+		ILOG("PCG: '" << impl.record.name << "': terrain computed in " << static_cast<int64>(impl.runMilliseconds) << " ms, placements in "
+			<< static_cast<int64>(placementMilliseconds) << " ms, everything written in "
+			<< static_cast<int64>(MillisecondsSince(writeBegun) - placementMilliseconds) << " ms");
 		for (const pcg::graph::TerrainEvaluateNotes& notes : impl.workerNotes)
 		{
 			impl.notes.missingLayerOps.insert(notes.missingLayerOps.begin(), notes.missingLayerOps.end());

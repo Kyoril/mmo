@@ -48,26 +48,6 @@
     },
     {
       "map": 0,
-      "key": "height_delta|object:0:19:Thornhand Landing - Sunken Crate 01:-414:773",
-      "message": "Thornhand Landing - Sunken Crate 01 at (-414, 773): 0.9 m above the ground"
-    },
-    {
-      "map": 0,
-      "key": "height_delta|object:0:19:Thornhand Landing - Sunken Crate 02:-465:799",
-      "message": "Thornhand Landing - Sunken Crate 02 at (-465, 799): 0.7 m above the ground"
-    },
-    {
-      "map": 0,
-      "key": "height_delta|object:0:19:Thornhand Landing - Sunken Crate 05:-476:805",
-      "message": "Thornhand Landing - Sunken Crate 05 at (-476, 805): 0.9 m above the ground"
-    },
-    {
-      "map": 0,
-      "key": "height_delta|object:0:19:Thornhand Landing - Sunken Crate 06:-431:779",
-      "message": "Thornhand Landing - Sunken Crate 06 at (-431, 779): 0.9 m above the ground"
-    },
-    {
-      "map": 0,
       "key": "height_delta|object:0:25:Haven Keep - Skywright Flag:-689:1070",
       "message": "Haven Keep - Skywright Flag at (-689, 1070): 24.1 m above the ground"
     },
@@ -104,32 +84,32 @@
     {
       "map": 0,
       "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 01:-414:773",
-      "message": "Thornhand Landing - Sunken Crate 01 at (-414, 773): stands in 5.8 m deep water"
+      "message": "Thornhand Landing - Sunken Crate 01 at (-414, 773): stands in 1.9 m deep water"
     },
     {
       "map": 0,
-      "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 02:-465:799",
-      "message": "Thornhand Landing - Sunken Crate 02 at (-465, 799): stands in 5.5 m deep water"
+      "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 02:-440:809",
+      "message": "Thornhand Landing - Sunken Crate 02 at (-440, 809): stands in 2.2 m deep water"
     },
     {
       "map": 0,
-      "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 03:-425:774",
-      "message": "Thornhand Landing - Sunken Crate 03 at (-425, 774): stands in 2.7 m deep water"
+      "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 03:-418:787",
+      "message": "Thornhand Landing - Sunken Crate 03 at (-418, 787): stands in 3.4 m deep water"
     },
     {
       "map": 0,
-      "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 04:-409:767",
-      "message": "Thornhand Landing - Sunken Crate 04 at (-409, 767): stands in 4.4 m deep water"
+      "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 04:-402:769",
+      "message": "Thornhand Landing - Sunken Crate 04 at (-402, 769): stands in 2.6 m deep water"
     },
     {
       "map": 0,
-      "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 05:-476:805",
-      "message": "Thornhand Landing - Sunken Crate 05 at (-476, 805): stands in 6.0 m deep water"
+      "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 05:-468:828",
+      "message": "Thornhand Landing - Sunken Crate 05 at (-468, 828): stands in 2.5 m deep water"
     },
     {
       "map": 0,
-      "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 06:-431:779",
-      "message": "Thornhand Landing - Sunken Crate 06 at (-431, 779): stands in 3.8 m deep water"
+      "key": "in_water|object:0:19:Thornhand Landing - Sunken Crate 06:-428:797",
+      "message": "Thornhand Landing - Sunken Crate 06 at (-428, 797): stands in 3.7 m deep water"
     },
     {
       "map": 0,
@@ -275,21 +255,6 @@
       "map": 0,
       "key": "over_hole|unit:0:28:Oakenshire Inn Cellar - Cellar Rat 03:266:602",
       "message": "Oakenshire Inn Cellar - Cellar Rat 03 at (266, 602): stands over a terrain hole; make sure a floor mesh fills it"
-    },
-    {
-      "map": 0,
-      "key": "steep_slope|object:0:19:Thornhand Landing - Sunken Crate 01:-414:773",
-      "message": "Thornhand Landing - Sunken Crate 01 at (-414, 773): slope 42° exceeds 35°"
-    },
-    {
-      "map": 0,
-      "key": "steep_slope|object:0:19:Thornhand Landing - Sunken Crate 04:-409:767",
-      "message": "Thornhand Landing - Sunken Crate 04 at (-409, 767): slope 43° exceeds 35°"
-    },
-    {
-      "map": 0,
-      "key": "steep_slope|object:0:19:Thornhand Landing - Sunken Crate 06:-431:779",
-      "message": "Thornhand Landing - Sunken Crate 06 at (-431, 779): slope 37° exceeds 35°"
     },
     {
       "map": 0,

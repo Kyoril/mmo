@@ -28,8 +28,21 @@ namespace mmo::pcg::graph
 	///        in-memory assets). Returns null with a message in `error` if the asset cannot be supplied.
 	using SectionAssetProvider = std::function<const SectionAsset*(const String& path, String& error)>;
 
-	/// @brief Maps a texture key to the tile's layer index at (x, z), -1 if the tile has no layer with that texture.
+	/// @brief Maps a texture key to the tile's layer index at (x, z), -1 if the tile has no layer with that texture and
+	///        LayerDiffersAtBorder if the tiles that meet at (x, z) have it on different layers.
 	using TextureLayerLookup = std::function<int8(float x, float z, const String& textureKey)>;
+
+	/// @brief What a TextureLayerLookup answers on a tile border whose tiles do not agree on the layer. Nothing is painted
+	///        there, and unlike a missing layer it is not worth a warning.
+	constexpr int8 LayerDiffersAtBorder = -2;
+
+	/// @brief The layer a texture has at (x, z). Neighbouring tiles share the paint pixels on their common border: a weight
+	///        on a layer that means another texture to the neighbour would draw a line of that texture along the border.
+	/// @param layout The terrain's grid.
+	/// @param layerOfTile Layer of the texture on a tile (global tile indices), -1 if it has none.
+	/// @return The layer all tiles that share the pixel agree on (-1 if none of them has the texture), LayerDiffersAtBorder
+	///         if they do not agree.
+	int8 FindLayerAt(const GridLayout& layout, float x, float z, const std::function<int8(int32 tileX, int32 tileZ)>& layerOfTile);
 
 	/// @brief One terrain op with the geometry of the item that carried it.
 	struct TerrainOpInput

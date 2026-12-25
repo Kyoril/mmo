@@ -10,7 +10,8 @@ weed bed, boulder garden, ...), and the seed lays them along the course. All riv
 together, so they may touch.
 
 The sample is on map 0 around (-380, 4600) in Greenvale Forest: a river with an island, a fork to a second mouth and
-two brooks that join it.
+two brooks that join it. The waters around Haven and in Falwyn Forest are built the same way, see
+[the waters of Falwyn](#the-waters-of-falwyn).
 
 ## Drawing a river
 
@@ -28,7 +29,28 @@ two brooks that join it.
 | `seed` | 1 | Another number gives another river of the same kind |
 | `clearance` | 18 | Distance from the line kept free of generated forest. Rule of thumb: half width + bank + 2 m |
 
-Two templates exist: `ForestRiver` (half width 6 to 14 m) and `StonyBrook` (3 to 5 m).
+| Template | For | Half width |
+|---|---|---|
+| `ForestRiver` | Woodland river with rapids, pools and drowned trees | 6 to 14 m |
+| `LowlandRiver` | Broad, calm river through open land | 15 to 30 m |
+| `StonyBrook` | Brook with a stony bed | 3 to 5 m |
+| `ForestLake`, `ForestTarn` | Lakes and ponds, see below | |
+| `HarbourBed` | Plants and a few boulders on ground that keeps its shape (`keepGround`) | |
+
+## Lakes and ponds
+
+The control `RiverLake` is a closed line: the shore of a lake. It belongs to the network like a course.
+
+- A river whose end lies inside the line runs into the lake, one whose start lies there leaves it. Draw the first or
+  last point well inside. The river's bed, paint and plants dissolve over 20 m, those of the lake take over.
+- Rivers take over the level of the lake. It lies at `surfaceOffset` relative to the ground along its line, or at `level`
+  with `fixedLevel`.
+- `depth` is reached `width` metres from the shore. Further in the bed is level, with the relief of the modules.
+- With `keepGround` neither ground nor water changes; the control only adds paint and things. That is how a harbour
+  basin that was made by hand gets a living floor.
+- Draw the outline with coves and points. A line of six points looks like a bath tub.
+- An instance builds every river and lake that reaches into its area. For a basin that a river of another instance flows
+  into, use the graph `Lakes`: it reads only the lakes, so the result does not depend on what was built first.
 
 ## Forks, confluences, islands
 
@@ -95,7 +117,9 @@ bank). The ones that need explaining:
   tree over the water).
 - Rules run in order and keep `spacing` from what is there already: large things first.
 - `foliage` on: drawn in batches, no collision. Off: map entities, which can collide. Use entities for boulders and
-  logs only.
+  logs only. Cobbles as entities cost the waters of Falwyn 2100 of them.
+- Boulders in deep water want a dark, overgrown material (`RiverStone_Sunken.hmi`). Bright stone looks like a pale disc
+  from above.
 
 ## Composing a stretch
 
@@ -110,6 +134,8 @@ What works better:
   water, logs strand on the outside of a bend, gravel lies on the inside (`pointBar`).
 - **Groves instead of rows** on the bank: few trees with a large `clumpSize`, shrubs around them, open meadow between.
 - **Bed stones into the ground** with `sink`. A pebble that lies on top of the bed shows its black underside.
+- **No black joints.** Dark gaps between the slabs of a bed texture read as dirt under water. Keep the texture's
+  darkest tones close to its middle.
 
 Look at the result from the bank, from above and from the middle of the river before changing the next number.
 
@@ -120,22 +146,66 @@ A terrain tile (33.3 m) has one material with four paint layers. Tiles the river
 Greenvale ground with the river bed in place of the layer the ground does not use there. **For another landscape make
 an instance of its own ground material** and set it in a copy of the template, or the tiles along the river stand out.
 
+Tiles that already have the bed texture keep their material. That allows for tiles that several things share:
+
+| Material | Layers 2, 3, 4 | For tiles with |
+|---|---|---|
+| `Greenvale_RiverBed.hmi` | gravel, slabs, silt | river only |
+| `Falwyn_RiverTrail.hmi` | churned dirt, slabs, worn path | river and trail |
+| `Falwyn_PondBed.hmi` | churned dirt, silt, worn path | pond and trail |
+| `Haven_HarbourMouth.hmi` | churned dirt, slabs, shore pebbles | river and harbour |
+| `Haven_HarbourRoad.hmi` | road tiles, slabs, shore pebbles | paved road over the harbour |
+
+Give a shared tile its material before the first build. Otherwise the generator that comes last sets its own, and the
+paint of the other one shows in the wrong texture.
+
+**The border between two tiles.** Neighbouring tiles share the row of paint pixels on their border. If a texture lies on
+layer 3 in one and on layer 4 in the other, a line of the wrong texture appears there. So:
+
+- All river materials have the slabs on layer 3. Keep that in new ones.
+- On a border the generators paint a texture only if all tiles there have it on the same layer. Otherwise the ground
+  stays as it is.
+
+The bed texture begins at the waterline. What lies dry, bank and gravel bars, gets the shore texture.
+
 A tile also has one water type. Where a river meets the sea, the tiles that hold sea water keep it. If the shore lies
 well inside such a tile, a stretch of the river between two banks is sea water and ends in a straight line. `mouthFlare`
 widens the river from that line to the shore, so the change of water lies at the narrowest point of an open mouth. The
 line itself stays visible from close by.
 
-`Water_River_Clear.hmi` is the river water with a longer view into the depth. The bed is only worth its work in clear
-water. Its parent is `Models/Haven/Fountain_Water.hmat`, which reads the scene colour linear. `Water_River.hmat` adds the
-tone curve twice (see [atmosphere](rendering-atmosphere.md)): shallow water over gravel turns chalky white there, however
-dark the ground is.
+`Water_River_Clear.hmi` is the river water (`Water_River.hmat`) with a longer view into the depth. The bed is only worth
+its work in clear water. It brightens pale ground in shallow water a lot: light pebbles below the waterline turn into a
+white rim. Paint pebbles on the dry bank only and let the bed begin at the water. A page has one water material, so all
+waters on it should use the same.
 
 ## After building
 
 - Bake what depends on the ground: `--bake-terrain-lod`, `--bake-minimaps`, `--bake-worldmap` and the nav mesh.
 - Rebuild after changing a template: rivers keep the state of their last build.
+- Rebuild one instance after the other (`--pcg-rebuild <world> --id <instance>`). The log lists the time for ground,
+  things and writing.
 - Deleting the instance gives ground, paint and water back. Normals along the river may differ by rounding.
 - Only pages whose current changes get new flow data. A page that belongs to another river stays as it is.
+
+## The waters of Falwyn
+
+| Graph instance | Waters |
+|---|---|
+| Falwyn Waters | Falwyn River from its spring to the harbour, forest brook, West Arm, West Lake, South Arm, Haven Lake and the outflow to the sea |
+| Haven Harbour | The basin and the arms around the island, built with the graph `Lakes`. Ground and shape are the hand-made ones (`keepGround`) |
+| Mirewater, Backwater | The tarn below the Old Kings Road and the pond beside the river |
+| Greenvale_Rivers | The sample river |
+
+- Everything from the harbour to the sea lies at -0.5, the level of the sea.
+- Bridges, jetties and the landing stage stand where they stood; the courses go through below them. When you move a
+  course, check the bridge decks at (-470, 374), (-340, 1430) and (-1072, 1300) and the ferry at (-307, 693).
+- The shore wanders up to `wander` metres around the line you draw. Beside a trail keep the line 8 m from the trail's
+  middle, or the water runs out of the area of its instance and ends in steps.
+- After a rebuild the spawns, props and quest objects at the banks have to follow the ground: sunken crates of Thornhand
+  Landing (bed), both ferry landings, the jetty of Backwater, the mallow at the herbwife's hut. `tools/world/lint.py
+  --map 0` finds the spawns.
+- Areas of graph instances must not overlap, so the trails end at the banks and go on behind the bridge as an instance
+  of their own.
 
 ## In code
 

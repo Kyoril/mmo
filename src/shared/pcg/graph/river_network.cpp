@@ -45,6 +45,8 @@ namespace mmo::pcg::graph
 
 		/// The widest bare shore, as a multiple of the template's shore width.
 		constexpr float kWidestShore = 2.6f;
+		/// Width (m) of the shore where the grass reaches the water: just enough to cover the waterline.
+		constexpr float kLeastShore = 0.4f;
 
 		/// A bend with a radius of 2.5 * this many half widths already counts as a full one for banks, current and scatter.
 		constexpr float kBendGain = 1.8f;
@@ -1558,7 +1560,8 @@ namespace mmo::pcg::graph
 		const float bar = look.pointBar * std::max(0.0f, side) * (0.55f + 0.45f * ValueNoise(kEdgeSalt + 2, x, z, 1.0f / 7.0f));
 		const float edge = bar + look.shoreWidth * kWidestShore * Lerp(1.0f, side > 0.0f ? kInnerShore : 0.35f, std::abs(side))
 			* std::pow(EvenNoise(kEdgeSalt, x, z, 11.0f), 1.6f) * (0.6f + 0.4f * EvenNoise(kEdgeSalt + 1, x, z, 3.0f));
-		const float shore = Smooth01((at.inside + edge) / std::max(0.4f, 0.6f * edge)) * dry;
+		// Grass never goes on below the water, where it would shine through as a bright rim.
+		const float shore = Smooth01((at.inside + std::max(edge, kLeastShore)) / std::max(0.4f, 0.6f * edge)) * dry;
 		if (!(shore > 0.0f))
 		{
 			return 0;
@@ -1577,7 +1580,9 @@ namespace mmo::pcg::graph
 		add(look.shoreTexture, shore);
 
 		const float ragged = ValueNoise(kEdgeSalt, x, z, 1.0f / 3.5f);
-		const float bed = Smooth01((at.inside + bar + 0.2f + 0.9f * ragged) / 1.3f) * dry;
+		// The bed is made for the light under water: what lies dry, the gravel bars too, belongs to the shore. A template
+		// without a shore of its own carries the bed up the bank instead.
+		const float bed = Smooth01((at.inside + (look.shoreTexture.empty() ? bar + 0.2f : -0.35f) + 0.9f * ragged) / 1.3f) * dry;
 		const Course::Stretch& stretch = owner->StretchAt(at.along + 5.0f * ValueNoise(kSiltSalt, x, z, 1.0f / 6.0f));
 		const String& own = look.modules[stretch.module].bedTexture;
 		add(own.empty() ? look.bedTexture : own, bed);

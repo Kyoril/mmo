@@ -431,6 +431,10 @@ TEST_CASE("AreasOverlap separates contact from shared interior", "[graph_instanc
 		CHECK_FALSE(AreasOverlap(Square(12.0f, 12.0f, 18.0f, 18.0f), ell));
 		CHECK_FALSE(AreasOverlap(ell, Square(10.0f, 10.0f, 20.0f, 20.0f)));
 		CHECK(AreasOverlap(ell, Square(8.0f, 8.0f, 14.0f, 14.0f)));
+
+		// A rectangle inside the bounds of a bent area is only in the way where the area itself reaches it.
+		CHECK_FALSE(AreasOverlap(ell, MakeRectArea(WorldRect{ 12.0f, 12.0f, 18.0f, 18.0f })));
+		CHECK(AreasOverlap(ell, MakeRectArea(WorldRect{ 8.0f, 8.0f, 14.0f, 14.0f })));
 	}
 	SECTION("collinear partial overlap")
 	{

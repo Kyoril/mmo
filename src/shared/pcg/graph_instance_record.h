@@ -62,4 +62,7 @@ namespace mmo::pcg
 	/// Whether two closed XZ areas share interior; touching along an edge or at a vertex is not overlap. Areas are
 	/// sampled the way the graph nodes sample them. Areas with fewer than 3 points never overlap.
 	bool AreasOverlap(const PathSpline& a, const PathSpline& b);
+
+	/// The rectangle as a closed area with straight edges, for AreasOverlap.
+	PathSpline MakeRectArea(const WorldRect& rect);
 }

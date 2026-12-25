@@ -78,6 +78,10 @@ Without the editor window: `mmo_edit --pcg-new-control`, `--pcg-new-graph-instan
   tiles: another texture there would show the border as a straight line.
 - The gravel belongs to the **material**, not to the trail: every tile with `Oakenshire_Trail.hmi` spawns it wherever
   the path layer is painted, also on other paths in the same 33 m tile.
+- Where a path comes close to a river, both need their textures in the same tile. `Falwyn_RiverTrail.hmi` has the path
+  and the river bed, `Falwyn_PondBed.hmi` the path and the silt of a pond. Set it on those tiles before building, see
+  [the river guide](pcg-rivers.md#ground-and-water-materials).
+- On the border of two tiles a texture is painted only if both have it on the same layer.
 - To change the gravel, edit the foliage list of the material in the material editor. The stones are
   `Models/Stones/SM_trail_gravel_01`, `_02` and `SM_trail_rubble_01`: small groups of domes with 18 triangles per stone
   and no underside.
@@ -93,7 +97,7 @@ controls, and it looks the same again. The hand paint below these paths was eras
 | Briarwatch South Path | South gate of Briarwatch | 101 |
 | Haven Road | River bridge to the north bridge of Haven | 202 |
 | Lake Path | Down to the lake and along the shore | 303 |
-| South Bridge Path, West Bridge Path | Both banks of the bridges in the south and west | 404, 505 |
+| South Bridge Path, West Bridge Path (each with a second instance "/ other bank") | The banks of the bridges in the south and west | 404, 505 |
 | North Path | Valley to the mountain lake | 606 |
 | Oakenshire Road | Court of the West Gate, both arches, road to the old tree, inn, town hall and houses | 707 |
 

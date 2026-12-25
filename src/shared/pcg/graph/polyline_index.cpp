@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace mmo::pcg::graph
 {
@@ -11,6 +12,21 @@ namespace mmo::pcg::graph
 	{
 		/// Largest grid size (cells per axis) of a PolylineIndex.
 		constexpr double kMaxIndexCells = 256.0;
+
+		/// Cells per reach: small cells rule out most segments, which counts where the reach is as wide as a lake.
+		constexpr double kCellsPerReach = 8.0;
+
+		/// Distance of (x, z) to the segment from a to b; `t` receives the parameter (0..1) of the nearest point.
+		double SegmentDistance(const SplineSample& a, const SplineSample& b, const double x, const double z, double& t)
+		{
+			const double dx = static_cast<double>(b.x) - a.x;
+			const double dz = static_cast<double>(b.z) - a.z;
+			const double len2 = dx * dx + dz * dz;
+			t = len2 > 0.0 ? std::min(1.0, std::max(0.0, ((x - a.x) * dx + (z - a.z) * dz) / len2)) : 0.0;
+			const double px = x - (a.x + dx * t);
+			const double pz = z - (a.z + dz * t);
+			return std::sqrt(px * px + pz * pz);
+		}
 	}
 
 	void PolylineIndex::Build(const std::vector<SplineSample>& samples, const bool closed, const float reach, const std::vector<uint8>& skipSegments)
@@ -65,28 +81,17 @@ namespace mmo::pcg::graph
 		maxX += m_reach;
 		maxZ += m_reach;
 		const double extent = std::max(maxX - minX, maxZ - minZ);
-		m_cellSize = std::max({ static_cast<double>(m_reach), extent / kMaxIndexCells, 0.5 });
+		m_cellSize = std::max({ static_cast<double>(m_reach) / kCellsPerReach, extent / kMaxIndexCells, 0.5 });
 		m_originX = minX;
 		m_originZ = minZ;
 		m_columns = static_cast<int64>(std::floor((maxX - minX) / m_cellSize)) + 1;
 		m_rows = static_cast<int64>(std::floor((maxZ - minZ) / m_cellSize)) + 1;
 
-		// Two passes: count, then fill (CSR, segments ascending per cell).
-		const size_t cellCount = static_cast<size_t>(m_columns * m_rows);
-		std::vector<uint32> counts(cellCount, 0);
-		for (int pass = 0; pass < 2; ++pass)
+		// From any point of a cell a segment is at most this much closer or farther than from the middle of the cell. The
+		// millimetre covers the rounding.
+		const double radius = 0.5 * std::sqrt(2.0) * m_cellSize + 1e-3;
+		const auto forEachCell = [&](const auto& visit)
 		{
-			std::vector<uint32> fill;
-			if (pass == 1)
-			{
-				m_cellStart.assign(cellCount + 1, 0);
-				for (size_t c = 0; c < cellCount; ++c)
-				{
-					m_cellStart[c + 1] = m_cellStart[c] + counts[c];
-				}
-				m_cells.resize(m_cellStart[cellCount]);
-				fill.assign(m_cellStart.begin(), m_cellStart.end() - 1);
-			}
 			for (uint32 s = 0; s < static_cast<uint32>(m_segments.size()); ++s)
 			{
 				const SplineSample& a = m_samples[m_segments[s].first];
@@ -99,19 +104,47 @@ namespace mmo::pcg::graph
 				{
 					for (int64 x = x0; x <= x1; ++x)
 					{
-						const size_t c = static_cast<size_t>(z * m_columns + x);
-						if (pass == 0)
-						{
-							++counts[c];
-						}
-						else
-						{
-							m_cells[fill[c]++] = s;
-						}
+						double t = 0.0;
+						const double distance = SegmentDistance(a, b, m_originX + (static_cast<double>(x) + 0.5) * m_cellSize,
+							m_originZ + (static_cast<double>(z) + 0.5) * m_cellSize, t);
+						visit(s, static_cast<size_t>(z * m_columns + x), distance);
 					}
 				}
 			}
+		};
+
+		// The distance of the nearest segment from the middle of every cell. A segment that is farther away than that by
+		// more than the cell's diameter is never the nearest one there.
+		const size_t cellCount = static_cast<size_t>(m_columns * m_rows);
+		std::vector<double> nearest(cellCount, std::numeric_limits<double>::max());
+		forEachCell([&nearest](const uint32, const size_t c, const double distance)
+		{
+			nearest[c] = std::min(nearest[c], distance);
+		});
+		const auto isListed = [&nearest, radius](const size_t c, const double distance)
+		{
+			return distance <= nearest[c] + 2.0 * radius;
+		};
+
+		// Two passes: count, then fill (CSR, segments ascending per cell).
+		m_cellStart.assign(cellCount + 1, 0);
+		forEachCell([&](const uint32, const size_t c, const double distance)
+		{
+			m_cellStart[c + 1] += isListed(c, distance) ? 1 : 0;
+		});
+		for (size_t c = 0; c < cellCount; ++c)
+		{
+			m_cellStart[c + 1] += m_cellStart[c];
 		}
+		m_cells.resize(m_cellStart[cellCount]);
+		std::vector<uint32> fill(m_cellStart.begin(), m_cellStart.end() - 1);
+		forEachCell([&](const uint32 s, const size_t c, const double distance)
+		{
+			if (isListed(c, distance))
+			{
+				m_cells[fill[c]++] = s;
+			}
+		});
 	}
 
 	bool PolylineIndex::Nearest(const float x, const float z, NearestHit& hit) const
@@ -134,17 +167,8 @@ namespace mmo::pcg::graph
 			const std::pair<uint32, uint32>& seg = m_segments[m_cells[i]];
 			const SplineSample& a = m_samples[seg.first];
 			const SplineSample& b = m_samples[seg.second];
-			const double dx = static_cast<double>(b.x) - a.x;
-			const double dz = static_cast<double>(b.z) - a.z;
-			const double len2 = dx * dx + dz * dz;
 			double t = 0.0;
-			if (len2 > 0.0)
-			{
-				t = std::min(1.0, std::max(0.0, ((x - a.x) * dx + (z - a.z) * dz) / len2));
-			}
-			const double px = x - (a.x + dx * t);
-			const double pz = z - (a.z + dz * t);
-			const double d = std::sqrt(px * px + pz * pz);
+			const double d = SegmentDistance(a, b, x, z, t);
 			if (d <= m_reach && (!found || d < best))
 			{
 				found = true;

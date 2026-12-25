@@ -350,3 +350,27 @@ TEST_CASE("a discarded tile material switches no tile", "[graph_paint_tile_mater
 	t.DiscardTileMaterial("Unknown.hmi");
 	CHECK(t.GetTileMaterials().empty());
 }
+
+TEST_CASE("A paint pixel on a tile border belongs to every tile there", "[graph][terrain_compose]")
+{
+	GridLayout layout;
+	layout.originX = -100.0;
+	layout.originZ = -100.0;
+	layout.vertexSpacing = 4.0;
+	layout.verticesPerTile = 8;
+	layout.pixelSpacing = 0.5;
+
+	// Tiles west of x = -4 (index 0 to 2) have the texture on layer 1, the others on 2; row 0 has none at all.
+	const auto layerOfTile = [](const int32 tileX, const int32 tileZ)
+	{
+		return static_cast<int8>(tileZ == 0 ? -1 : tileX < 3 ? 1 : 2);
+	};
+	CHECK(FindLayerAt(layout, -5.0f, 0.0f, layerOfTile) == 1);
+	CHECK(FindLayerAt(layout, -3.5f, 0.0f, layerOfTile) == 2);
+	CHECK(FindLayerAt(layout, -4.0f, 0.0f, layerOfTile) == LayerDiffersAtBorder);
+	// A border of two tiles that agree is like any other place, and so is the edge of the terrain.
+	CHECK(FindLayerAt(layout, -36.0f, 0.0f, layerOfTile) == 1);
+	CHECK(FindLayerAt(layout, -100.0f, 0.0f, layerOfTile) == 1);
+	CHECK(FindLayerAt(layout, -4.0f, -90.0f, layerOfTile) == -1);
+	CHECK(FindLayerAt(layout, -20.0f, -68.0f, layerOfTile) == LayerDiffersAtBorder);
+}

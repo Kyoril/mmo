@@ -80,8 +80,9 @@ namespace mmo
 		[[nodiscard]] std::unique_ptr<EditorTextureLayers> CopyWarmCache() const;
 
 		/// @brief A lookup for pcg::graph::PreparedTerrain::Evaluate that calls FindLayer on this adapter, which must
-		///        outlive the returned function.
-		[[nodiscard]] pcg::graph::TextureLayerLookup MakeLookup();
+		///        outlive the returned function. On a tile border it asks every tile there (pcg::graph::FindLayerAt).
+		/// @param layout The terrain's grid.
+		[[nodiscard]] pcg::graph::TextureLayerLookup MakeLookup(const pcg::GridLayout& layout);
 
 	private:
 		/// The layer texture keys of one tile, as read and normalised (pcg::NormalizeTextureKey).

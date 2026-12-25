@@ -217,11 +217,14 @@ namespace mmo
 		return copy;
 	}
 
-	pcg::graph::TextureLayerLookup EditorTextureLayers::MakeLookup()
+	pcg::graph::TextureLayerLookup EditorTextureLayers::MakeLookup(const pcg::GridLayout& layout)
 	{
-		return [this](const float x, const float z, const String& textureKey)
+		return [this, layout](const float x, const float z, const String& textureKey)
 		{
-			return FindLayer(x, z, textureKey);
+			return pcg::graph::FindLayerAt(layout, x, z, [&](const int32 tileX, const int32 tileZ)
+			{
+				return FindLayer(tileX, tileZ, textureKey);
+			});
 		};
 	}
 }
