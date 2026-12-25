@@ -366,6 +366,21 @@ TEST_CASE("A closed list is forgotten", "[friends]")
 	CHECK(f.log == Lines{ "1: 20 list" });
 }
 
+TEST_CASE("The lists of a lost worker are closed", "[friends]")
+{
+	FriendFixture f;
+	f.database.lists[Anna] = { Carla };
+	f.database.lists[Berta] = { Carla };
+	f.LogIn(Berta);
+
+	// Still loading, so that nothing else tells that it is over.
+	f.Open(Anna, 1, OtherWorker);
+	f.TakeLog();
+	f.Publish(WorkerGone{ OtherWorker });
+	f.LogIn(Carla);
+	CHECK(f.TakeLog() == Lines{ "1: 30 online for 20", "1: 30 list" });
+}
+
 TEST_CASE("A list that arrives after closing is dropped", "[friends]")
 {
 	FriendFixture f;

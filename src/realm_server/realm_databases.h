@@ -55,6 +55,7 @@ namespace mmo
 		AsyncMOTDDatabase motd;
 		AsyncChatChannelDatabase channels;
 		AsyncPetDatabase pets;
+		AsyncCharacterSaveDatabase characterSaves;
 		AsyncCharacterAdminDatabase characterAdministration;
 		AsyncAccountDeletionDatabase accountDeletions;
 		AsyncTutorialDatabase tutorial;

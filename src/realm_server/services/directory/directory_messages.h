@@ -5,6 +5,7 @@
 #include "auth_protocol/auth_protocol.h"
 #include "messaging/message_bus.h"
 #include "messaging/message_lists.h"
+#include "node_id.h"
 
 namespace mmo
 {
@@ -195,6 +196,18 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint16>(worker) >> io::read<uint64>(session); }
 	};
 
+	/// Event of the directory: a worker is lost. CharacterOffline came for its characters that were online. Everybody forgets
+	/// the sessions of others, which were still loading.
+	struct WorkerGone
+	{
+		static constexpr MessageId Id = MessageId::WorkerGone;
+
+		WorkerId worker = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint16>(worker); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint16>(worker)); }
+	};
+
 	/// Answer of the directory to FindCharacter.
 	struct CharacterFound
 	{
@@ -381,11 +394,14 @@ namespace mmo
 	{
 		static constexpr MessageId Id = MessageId::CharacterClaimed;
 
-		/// If not set, the claim was released while it waited.
+		/// If not set, the claim was released while it waited, or the database could not store its number.
 		bool isGranted = false;
 
-		void Write(io::Writer& writer) const { writer << io::write<uint8>(isGranted); }
-		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint8>(isGranted)); }
+		/// The session number of the character. The database refuses writes with an older one.
+		uint64 session = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(isGranted) << io::write<uint64>(session); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint8>(isGranted) >> io::read<uint64>(session)); }
 	};
 
 	/// Request to the directory for a character, to play it or to change it while it is offline. The answer comes when nobody
@@ -404,7 +420,7 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(claim); }
 	};
 
-	/// Worker to directory: a claim is over. The character is saved.
+	/// Worker to directory: a claim is over. What the worker got of the character is saved.
 	struct ReleaseCharacter
 	{
 		static constexpr MessageId Id = MessageId::ReleaseCharacter;
@@ -412,8 +428,20 @@ namespace mmo
 		uint64 character = 0;
 		uint64 claim = 0;
 
-		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(claim); }
-		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(claim); }
+		/// The world node that had the character when the worker lost its link to it, and that link. The node may keep saves the
+		/// worker did not get. 0 if the worker got everything.
+		NodeId keeper = 0;
+		uint64 link = 0;
+
+		void Write(io::Writer& writer) const
+		{
+			writer << io::write<uint64>(character) << io::write<uint64>(claim) << io::write<uint64>(keeper) << io::write<uint64>(link);
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return reader >> io::read<uint64>(character) >> io::read<uint64>(claim) >> io::read<uint64>(keeper) >> io::read<uint64>(link);
+		}
 	};
 
 	/// The answer to DeliverWhisper.

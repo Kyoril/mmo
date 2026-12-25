@@ -335,16 +335,34 @@ Closes a shard with everybody inside. They get places in other shards, see a cou
 #### GET /workers
 
 Lists the processes that hold the connections of players, see [realm-services.md](realm-services.md). `address` and `port` are
-what players are given, `maxPlayers` is the limit of the process (4294967295 for none). A realm that is one process has one
+what players are given, `maxPlayers` is the limit of the process (4294967295 for none). `state` is `active`, `draining` or
+`away`; an `away` worker has lost its connection to the hub and gets no new players until it is back. A realm that is one process has one
 entry with an empty `name` and `address`.
 
 ```json
 {
   "workers": [
-    { "id": 1, "name": "WORKER1", "address": "play.example.net", "port": 8130, "players": 12, "maxPlayers": 5000 }
+    { "id": 1, "name": "WORKER1", "address": "play.example.net", "port": 8130, "players": 12, "maxPlayers": 5000, "state": "active" }
   ]
 }
 ```
+
+#### POST /worker/drain
+
+The login server sends no new players to a worker. Those it has stay until they log out, so that the process can be replaced
+once `players` is 0. A process that starts anew is `active` again.
+
+**Request Parameters:**
+- `worker` (required): The `id` from `GET /workers`
+
+**Response Status Codes:**
+- `200 OK`: It gets no new players
+- `404 Not Found`: `UNKNOWN_WORKER`
+- `409 Conflict`: `NOT_POSSIBLE`, the realm is one process
+
+#### POST /worker/keep
+
+Sends players to a drained worker again. Parameters and answers as for `POST /worker/drain`.
 
 ### World nodes
 

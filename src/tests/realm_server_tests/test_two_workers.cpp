@@ -6,6 +6,7 @@
 #include "catch.hpp"
 #include "linked_bus_fixture.h"
 #include "pending_writes.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/channels/channel_service.h"
 #include "realm_server/services/directory/directory_service.h"
@@ -182,7 +183,8 @@ namespace
 			[this](std::function<void()> result) { hub.queue.push_back(std::move(result)); } };
 		AsyncChatChannelDatabase asyncChannelDatabase{ [this](uint64, const std::function<void(IChatChannelDatabase&)>& work) { work(channelDatabase); },
 			[this](std::function<void()> result) { hub.queue.push_back(std::move(result)); } };
-		DirectoryService directory{ hub.bus };
+		SessionNumbers numbers;
+		DirectoryService directory{ hub.bus, numbers.GetRaise() };
 		GroupService groups{ hub.bus, asyncGroupDatabase };
 		ChannelService channels{ hub.bus, asyncChannelDatabase, { { General, "General", chat_channel_flags::JoinByDefault } }, 0 };
 		Worker a{ first };

@@ -95,9 +95,9 @@ namespace mmo
 				}
 			}
 
-			if (!info.initCommand.empty())
+			for (const String& command : info.initCommands)
 			{
-				if (::mysql_options(GetHandle(), MYSQL_INIT_COMMAND, info.initCommand.c_str()) != 0)
+				if (::mysql_options(GetHandle(), MYSQL_INIT_COMMAND, command.c_str()) != 0)
 				{
 					return false;
 				}

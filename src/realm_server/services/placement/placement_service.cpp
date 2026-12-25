@@ -4,6 +4,7 @@
 
 #include "cluster_description.h"
 #include "instance_reset.h"
+#include "services/directory/directory_messages.h"
 #include "services/operations/operations_messages.h"
 
 #include "game/shutdown_countdown.h"
@@ -96,6 +97,7 @@ namespace mmo
 			answer({ FindSession(request.character, request.session, sender.GetWorker()) && m_shards.OrderMove(request.character, request.target) });
 		});
 		m_bus.Subscribe<ShutdownAnnounced>(Self, [this](const ShutdownAnnounced& event) { m_shards.SetMergingPaused(event.seconds != ShutdownCountdownCancelled); });
+		m_bus.Subscribe<WorkerGone>(Self, [this](const WorkerGone& event) { OnWorkerGone(event.worker); });
 		HandleCommands();
 	}
 
@@ -230,6 +232,24 @@ namespace mmo
 		// The session may have ended before it heard that the character is in the queue.
 		m_shards.CancelQueue(character);
 		m_shards.OnLeft(character, isConnectionLost);
+	}
+
+	void PlacementService::OnWorkerGone(const WorkerId worker)
+	{
+		std::vector<uint64> lost;
+		for (const auto& [character, session] : m_sessions)
+		{
+			if (session.worker == worker)
+			{
+				lost.push_back(character);
+			}
+		}
+
+		for (const uint64 character : lost)
+		{
+			m_sessions.erase(character);
+		}
+		m_shards.OnWorkerLost(lost);
 	}
 
 	void PlacementService::OnResetInstances(const uint64 character)

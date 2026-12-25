@@ -153,7 +153,8 @@ may still be writing:
 
 - `characters` gets the columns `session_number` and `session_node`. The Directory increases the number whenever it grants ownership for a new
   login *and whenever another worker takes over a character*, and gives it to the worker and the node. `session_node` names the node that
-  has the character; it is cleared on release, so ownership survives a restart of the hub.
+  has the character; it is cleared on release, so ownership survives a restart of the hub. **(changed with plan 4a: every claim raises the number, also a
+  short one. `session_node` comes with step 4c, nothing reads it before.)**
 - Every write that comes from playing checks the number inside its transaction: character row, inventory, quests, spells, auras, cooldowns,
   skills, talents, action bar, pets. A write with an older number changes nothing and is logged as an error.
 - A worker confirms a character's save to the node once the database has it. A node keeps the last state of a character that left until then,
@@ -169,7 +170,9 @@ group, GM flags, channels and the order of the character list.
 ## When something fails
 
 **A worker is lost.** Its clients return to the login screen and are given another worker. The nodes keep its characters until they are saved:
-the characters leave the world at once, the hub names another worker and raises the session number, and the node sends the final save there.
+the characters leave the world at once, the hub raises the session number, and the node sends the final save to another worker, which it chooses itself.
+**(changed with plan 4a, before: the hub chooses. The node knows its links and can take the next worker at once if that one fails too.)** The hub gives a worker up 5
+seconds after its connection was closed, 30 if it was silent. **(changed with plan 4a, before: 30 in both cases.)**
 Only when that is written can the character log in again. Groups treat the members like any lost connection. If the hub is away as well, the
 node keeps the states until it returns. One gap stays as it is today when the realm crashes: money or an item taken from a mail in
 the very moment the worker dies can be lost.

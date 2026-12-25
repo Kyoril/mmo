@@ -38,8 +38,12 @@ namespace mmo
 	class GateService final : public NonCopyable
 	{
 	public:
+		/// Whether a worker is connected right now.
+		using IsWorkerConnected = std::function<bool(WorkerId worker)>;
+
 		/// @param loginServer Has to outlive the service.
-		explicit GateService(MessageBus& bus, ILoginServer& loginServer);
+		/// @param isConnected Not needed in a realm that is one process.
+		explicit GateService(MessageBus& bus, ILoginServer& loginServer, IsWorkerConnected isConnected = nullptr);
 
 	public:
 		/// Fired with all workers players can connect to.
@@ -66,18 +70,22 @@ namespace mmo
 		[[nodiscard]] uint32 GetPlayerCount() const;
 
 	private:
-		[[nodiscard]] std::vector<auth::RealmWorker> GetWorkersForPlayers() const;
-
-	private:
 		struct Worker
 		{
 			String name;
 			WorkerLoad load;
+			bool isDraining = false;
 		};
+
+	private:
+		[[nodiscard]] WorkerState GetState(WorkerId id, const Worker& worker) const;
+		[[nodiscard]] std::vector<auth::RealmWorker> GetWorkersForPlayers() const;
+		[[nodiscard]] WorkerOrderResult SetDraining(WorkerId id, bool isDraining);
 
 	private:
 		MessageBus& m_bus;
 		ILoginServer& m_loginServer;
+		IsWorkerConnected m_isConnected;
 		std::map<WorkerId, Worker> m_workers;
 
 		/// Number of the last client that was verified.

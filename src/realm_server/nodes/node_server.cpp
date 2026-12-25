@@ -190,6 +190,27 @@ namespace mmo
 		SendTo(node, [subsystem, isEnabled](auth::OutgoingPacket& packet) { WriteSwitch(packet, subsystem, isEnabled); });
 	}
 
+	void NodeServer::WriteKept(const NodeId node, const KeptStay& kept, const uint64 session)
+	{
+		SendTo(node, [&kept, session](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::realm_world_packet::WriteKept);
+			kept.Write(packet);
+			packet << io::write<uint64>(session);
+			packet.Finish();
+		});
+	}
+
+	void NodeServer::ForgetKept(const NodeId node, const KeptStay& kept)
+	{
+		SendTo(node, [&kept](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::realm_world_packet::ForgetKept);
+			kept.Write(packet);
+			packet.Finish();
+		});
+	}
+
 	void NodeServer::StopAll()
 	{
 		m_server.ForEach([](const LinkMember&, LinkSession& session) { session.SendPacket(&WriteShutdown); });
@@ -233,6 +254,7 @@ namespace mmo
 
 		pair.link = m_nextLink++;
 		m_pairs[{ node.number, worker }] = pair;
+		linked(node.number, worker, pair.link);
 		m_bus.Send(PlacementEndpoint, Endpoint::Worker(worker),
 			NodeKnown{ node.number, pair.link, node.credentials.name, node.publicAddress, node.publicPort, pair.secret });
 	}
@@ -289,13 +311,23 @@ namespace mmo
 			return OnInstance(node, packet);
 		case auth::world_realm_packet::WorkerLinkLost:
 		{
-			WorkerId worker = 0;
-			uint64 link = 0;
-			if (!(packet >> io::read<uint16>(worker) >> io::read<uint64>(link)))
+			WorkerLinkReport report;
+			if (!report.Read(packet))
 			{
 				return PacketParseResult::Disconnect;
 			}
-			OnLinkLost(node, worker, link);
+			linkReported(node, report);
+			OnLinkLost(node, report.worker, report.link);
+			return PacketParseResult::Pass;
+		}
+		case auth::world_realm_packet::KeptWritten:
+		{
+			KeptStay kept;
+			if (!kept.Read(packet))
+			{
+				return PacketParseResult::Disconnect;
+			}
+			keptWritten(node, kept);
 			return PacketParseResult::Pass;
 		}
 		default:

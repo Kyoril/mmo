@@ -10,7 +10,7 @@ namespace mmo
 {
 	HubConnector::HubConnector(asio::io_service& io, MessageBus& bus, std::function<GameTime()> now)
 		: m_bus(bus)
-		, m_client(io, std::move(now), LinkKind::Worker, BusLink::HoldTimes, LinkClient::ReconnectInterval, [this](auth::IncomingPacket& packet) { return OnReceived(packet); })
+		, m_client(io, std::move(now), LinkKind::Worker, BusLink::WorkerHoldTimes, LinkClient::ReconnectInterval, [this](auth::IncomingPacket& packet) { return OnReceived(packet); })
 	{
 		m_client.ready.connect([this](const uint64 number)
 		{

@@ -5,6 +5,7 @@
 
 #include "catch.hpp"
 #include "message_bus_fixture.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/administration/account_deletion_service.h"
 #include "realm_server/services/directory/directory_service.h"
@@ -82,7 +83,8 @@ namespace
 		AsyncAccountDeletionDatabase asyncDatabase{
 			[this](uint64, std::function<void(IAccountDeletionDatabase&)> work) { work(database); },
 			[this](std::function<void()> result) { queue.push_back(std::move(result)); } };
-		DirectoryService directory{ bus };
+		SessionNumbers numbers;
+		DirectoryService directory{ bus, numbers.GetRaise() };
 
 		/// The list of the login server, which answers at once unless a test holds it back.
 		std::vector<AccountDeletion> list;

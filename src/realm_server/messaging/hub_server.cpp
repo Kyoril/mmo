@@ -22,7 +22,7 @@ namespace mmo
 	HubServer::HubServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, NonceGenerator generate, const WorkerId firstWorker)
 		: m_bus(bus)
 		, m_generate(std::move(generate))
-		, m_server(port, std::move(lookup), std::move(now), { LinkKind::Worker, BusLink::HoldTimes, firstWorker, std::numeric_limits<WorkerId>::max() - 1 },
+		, m_server(port, std::move(lookup), std::move(now), { LinkKind::Worker, BusLink::HubHoldTimes, firstWorker, std::numeric_limits<WorkerId>::max() - 1 },
 			[this](const uint64 number, auth::IncomingPacket& packet) { return OnReceived(static_cast<WorkerId>(number), packet); })
 	{
 		m_server.joined.connect([this](const LinkMember& member)
