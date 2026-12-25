@@ -34,8 +34,8 @@ namespace mmo
 
 		if (const auto sent = m_sentTo.find(accountId); sent != m_sentTo.end())
 		{
-			--(*m_workers)[sent->second].sent;
-			m_sentTo.erase(sent);
+			const auth::RealmWorker& worker = (*m_workers)[sent->second].known;
+			return RealmAddress{ worker.address, worker.port };
 		}
 
 		Worker* best = nullptr;

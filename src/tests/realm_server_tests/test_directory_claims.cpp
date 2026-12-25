@@ -199,6 +199,19 @@ TEST_CASE_METHOD(ClaimFixture, "A session that was verified before a kick is not
 	Open(5, LocalWorker, Account, 2);
 	CHECK(TakeLog() == Lines{ "open 5 no", "kick 1/5 1" });
 
+	// A session without a verification is not meant.
+	Open(7);
+	CHECK(TakeLog() == Lines{ "open 7 yes" });
+	Close(7);
+
+	// It is forgotten a minute after the last kick, not after the first.
+	now += constants::OneMinute / 2;
+	Tell(kick);
+	now += constants::OneMinute / 2;
+	Tell(KickAccount{ 99, false, 0, 9 });
+	Open(8, LocalWorker, Account, 2);
+	CHECK(TakeLog() == Lines{ "open 8 no", "kick 1/8 1" });
+
 	now += constants::OneMinute;
 	Tell(KickAccount{ 99, false, 0, 9 });
 	Open(6, LocalWorker, Account, 2);
