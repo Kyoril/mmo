@@ -16,7 +16,8 @@ very small gravel. It is made with the PCG system, so the other roads can follow
 
 ## Non-goals and anti-goals
 
-- No change to the course, the rough width, the ground height, the lanterns or the fences. No navigation rebuild.
+- No change to the course, the rough width, the lanterns or the fences. (The ground height was a non-goal at first,
+  see "Second round".)
 - Gravel must not collide, must not get in the way of play and must not catch the eye.
 - The other roads stay as they are until the user has judged this one.
 
@@ -56,6 +57,18 @@ existing grass and flowers, plus gravel on the path layer. Only the tiles the tr
 stays on the Old King's Road. Rolling it out later means moving the entries to the base material.
 
 **Control `Trail.hctl`, graph `Trails.hpcgg`** in the FalwynForest biome; one graph instance around the Old King's Road.
+
+## Second round
+
+The user judged the first version too primitive: tracks too straight, too little variation. They asked for more
+detail, and allowed vertex shading of the terrain ("subtle, do not overdo it") and some variation in height.
+
+- The tracks run independently of each other: own swing, width and gaps, joined and parted, with a crossing footpath.
+- The path swings beside its spline, its edge frays, and bare patches lie in the grass next to it.
+- PCG terrain has a vertex colour channel. A graph gives factors that are multiplied onto the painted colour, so hand
+  shading stays visible. The instance record (version 3) keeps the old and new colours; undoing works as for the others.
+- Relief: the path is trodden in and has soft bumps, blended with the same coverage as the paint.
+- An earth texture of its own for the tracks (`Trail_Worn_C`), with height for the blend, and short tufts of grass.
 
 ## Left to the builder
 

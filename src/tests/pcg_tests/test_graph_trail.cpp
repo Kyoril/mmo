@@ -188,6 +188,23 @@ TEST_CASE("islands show the ground beside the tracks only", "[graph_trail]")
 	}
 }
 
+TEST_CASE("islands and bays together never cut a trail", "[graph_trail]")
+{
+	TrailShape shape = Shape();
+	shape.islands = 0.5f;
+	shape.growth = 0.0f;
+	shape.wobble = shape.width * 0.5f;
+	for (float x = 0.0f; x < 600.0f; x += 0.5f)
+	{
+		float earth = 0.0f;
+		for (float z = -12.0f; z < 12.0f; z += 0.1f)
+		{
+			earth += At(shape, x, z).ground < 0.5f ? 0.1f : 0.0f;
+		}
+		CHECK(earth > shape.width * 0.6f);
+	}
+}
+
 TEST_CASE("a thin cover makes the tracks stand out", "[graph_trail]")
 {
 	TrailShape shape = EvenShape();

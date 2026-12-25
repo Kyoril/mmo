@@ -171,6 +171,7 @@ namespace mmo::pcg::graph
 	///   Neighbouring Trail ops of one node are joined first: the wandering edge farthest out and the strongest
 	///   coverage win, so a trail never paints its ground strip across another one. Nothing is painted where the tile
 	///   has no layer for the ground or the trail texture; a missing worn layer is painted as trail (both noted).
+	///   Heights get the trail's relief and vertex colours its shade factors, both blended with the paint's coverage.
 	///   `tileMaterial` as for Paint.
 	/// Splat targets are composited in op order (each op's layer weights over the previous ones at its weight x
 	/// fade); water is last writer wins inside the region. Heights are only written where an op touches: the result

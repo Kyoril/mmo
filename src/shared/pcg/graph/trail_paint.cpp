@@ -44,6 +44,10 @@ namespace mmo::pcg::graph
 		/// Share of the edge's wandering that comes from long, wide bays.
 		constexpr float kWideBays = 0.35f;
 
+		/// How far the edge gives way inwards, as a share of how far it wanders outwards. Feet widen a trail more than
+		/// grass closes it, and bays on both sides must not cut it.
+		constexpr float kInwards = 0.55f;
+
 		/// Wavelength (m) of the thin cover beside the tracks.
 		constexpr float kGrowthLength = 5.0f;
 
@@ -182,7 +186,7 @@ namespace mmo::pcg::graph
 		// Bays and tongues of every size, the smallest about a splat pixel wide.
 		const float bays = Noise(shape, kWidthNoise, place.x, place.z, shape.wobbleLength * 3.0f, 1);
 		const float edge = Noise(shape, kEdgeNoise, place.x, place.z, shape.wobbleLength, 4, 0.75f);
-		const float wobble = shape.wobble * Clamp(1.8f * (kWideBays * bays + (1.0f - kWideBays) * edge), -1.0f, 1.0f);
+		const float wobble = shape.wobble * Clamp(1.8f * (kWideBays * bays + (1.0f - kWideBays) * edge), -kInwards, 1.0f);
 		return shape.width + wobble - std::abs(place.side - Swing(shape, place));
 	}
 
@@ -256,8 +260,10 @@ namespace mmo::pcg::graph
 		// The tracks are worn unevenly along the way.
 		const float wear = 0.65f + 0.35f * Clamp(1.6f * Noise(shape, kWearNoise, x, z, kTrackLength * 0.5f, 3, 0.6f), -1.0f, 1.0f);
 
-		// Grass grows where nobody walks. The tracks stay free of it even where they are painted faintly.
-		const float island = Blobs(shape, kIslandNoise, x, z, shape.islandSize, shape.islands) * kIslandGround;
+		// Grass grows where nobody walks. The tracks stay free of it even where they are painted faintly. An island keeps
+		// away from the edge: grown together with a bay it would cut the trail.
+		const float room = Smooth(shape.width * 0.25f, shape.width * 0.6f, inside);
+		const float island = Blobs(shape, kIslandNoise, x, z, shape.islandSize, shape.islands) * kIslandGround * room;
 		const float cover = shape.growth * Clamp(0.5f + 1.2f * Noise(shape, kGrowthNoise, x, z, kGrowthLength, 4, 0.7f), 0.0f, 1.0f);
 		const float earth = body * (1.0f - std::max(island, cover) * (1.0f - tracks.walked));
 
