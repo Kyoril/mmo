@@ -2154,6 +2154,17 @@ int main(int argc, char* arg[])
 				break;
 			}
 
+			// --open <asset>: starts the editor as usual, with this asset open.
+			if (std::string(args[i]) == "--open")
+			{
+				if (!mainWindow.OpenAsset(args[i + 1]))
+				{
+					ELOG("--open: failed to open " << args[i + 1]);
+				}
+				mainWindow.Show();
+				break;
+			}
+
 			if (std::string(args[i]) == "--bake-terrain-lod")
 			{
 				// Nobody watches an unattended run: keep its log, and let failed debug assertions

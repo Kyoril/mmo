@@ -1196,9 +1196,11 @@ namespace mmo
 			// to retry next frame — otherwise the window would float permanently because
 			// ImGuiWindowFlags_NoSavedSettings prevents the settings-based fallback.
 			bool anyDocked = false;
-			std::erase_if(m_uninitializedEditorInstances, [documentNode, &anyDocked](const String& name)
+			const bool layoutPending = m_applyDefaultLayout;
+			std::erase_if(m_uninitializedEditorInstances, [documentNode, layoutPending, &anyDocked](const String& name)
 			{
-				if (ImGui::FindWindowByName(name.c_str()) == nullptr)
+				// The default layout below throws the dock nodes away: an asset opened at startup waits a frame.
+				if (layoutPending || ImGui::FindWindowByName(name.c_str()) == nullptr)
 					return false;
 				ImGui::DockBuilderDockWindow(name.c_str(), documentNode);
 				anyDocked = true;

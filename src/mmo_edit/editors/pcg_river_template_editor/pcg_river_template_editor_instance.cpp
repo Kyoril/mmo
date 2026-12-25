@@ -326,6 +326,9 @@ namespace mmo
 			down -= depth * module.bar * std::exp(-9.0f * u * u);
 			return std::max(0.0f, std::min(down, (halfWidth - std::fabs(across)) * m_template.shoreSlope * 2.0f));
 		};
+		// The columns touch: smoothed edges would show as stripes between them.
+		const ImDrawListFlags flags = draw->Flags;
+		draw->Flags &= ~ImDrawListFlags_AntiAliasedFill;
 		constexpr int steps = 96;
 		const float reach = halfWidth + 4.0f;
 		for (int i = 0; i < steps; ++i)
@@ -341,9 +344,8 @@ namespace mmo
 			}
 			draw->AddQuadFilled(left, right, ImVec2(right.x, bottom), ImVec2(left.x, bottom), IM_COL32(94, 84, 66, 255));
 		}
-		char text[96];
-		std::snprintf(text, sizeof(text), "Example: %.0f m wide, %.1f m deep (roughness, ridges and mounds not shown)", 2.0f * halfWidth, depth);
-		draw->AddText(ImVec2(origin.x + 6.0f, origin.y + size.y - 18.0f), IM_COL32(210, 210, 210, 255), text);
+		draw->Flags = flags;
+		ImGui::TextDisabled("Example: %.0f m wide, %.1f m deep (roughness, ridges and mounds not shown)", 2.0f * halfWidth, depth);
 	}
 
 	void PcgRiverTemplateEditorInstance::DrawScatterList(std::vector<pcg::RiverScatter>& rules)
