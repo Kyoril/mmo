@@ -5,29 +5,23 @@
 #include "game_protocol/node_ticket.h"
 
 #include <optional>
-#include <set>
 
+#include "node_links.h"
 #include "world_manager.h"
 
 #include "base/non_copyable.h"
 #include "base/localization.h"
 #include "auth_protocol/auth_protocol.h"
-#include "auth_protocol/srp_server.h"
-#include "auth_protocol/auth_connection.h"
-#include "base/big_number.h"
 #include "game/game.h"
 
 #include <memory>
 #include <functional>
-#include <map>
 #include <vector>
-#include <cassert>
 
 #include "base/signal.h"
 #include "game_server/character_data.h"
 #include "game/character_transit.h"
 #include "game/chat_type.h"
-
 
 #include "game/bug_report.h"
 #include "realm_subsystem_table.h"
@@ -51,59 +45,37 @@ namespace mmo
 	class PetModule;
 	struct PersistentPetData;
 
-	/// This class represents a world node connection on the realm server.
+	/// A world node as this worker sees it: the characters of the worker that play there. It exists from the moment the
+	/// hub announces the node until the link is given up.
 	class World final
 		: public NonCopyable
-		, public auth::IConnectionListener
+		, public INodeSession
 		, public std::enable_shared_from_this<World>
 	{
 	public:
+		/// Fired once when the node is lost.
 		signal<void(World&)> destroyed;
 
-		/// Fired when the node logged in. It can take orders from now on.
-		signal<void(World&)> loggedIn;
-
-		/// Fired when the node told what it hosts and how many players it carries.
-		signal<void(World&)> hostingChanged;
-
-		/// Fired when an instance exists on the node, ordered by the realm or not.
-		signal<void(World&, InstanceId)> instanceCreated;
-
-		/// Fired when an instance on the node is gone.
-		signal<void(World&, InstanceId)> instanceDestroyed;
-
-		/// Fired when the node could not carry out RequestShard.
-		signal<void(World&, InstanceId)> shardCreateFailed;
-
 	public:
-		typedef mmo::Connection<auth::Protocol> Client;
-		typedef std::function<PacketParseResult(auth::IncomingPacket &)> PacketHandler;
-
-	public:
+		/// @param link Where to send packets, until OnLost.
 		explicit World(
+			const NodeKnown& node,
+			LinkSession& link,
 			TimerQueue& timerQueue,
-			WorldManager &manager,
+			WorldManager& manager,
 			PlayerManager& playerManager,
-			AsyncDatabase &database,
-			std::shared_ptr<Client> connection,
-			const std::string &address,
+			AsyncDatabase& database,
 			const proto::Project& project,
 			PetModule& petModule);
 
-		/// Gets the connection class used to send packets to the world node client.
-		Client &GetConnection() const { assert(m_connection); return *m_connection; }
+		/// @copydoc INodeSession::HandlePacket
+		PacketParseResult HandlePacket(auth::IncomingPacket& packet) override;
 
-		/// Closes this world node's connection. Called on the io thread at shutdown.
-		void Disconnect();
+		/// @copydoc INodeSession::OnLost
+		void OnLost() override;
 
-		/// Gets the world manager which manages all connected world instances.
-		WorldManager &GetManager() const { return m_manager; }
-
-		/// Gets the id of this connection, unique while the realm runs.
+		/// Gets the id of this node, unique while the realm runs.
 		NodeId GetNodeId() const { return m_nodeId; }
-
-		/// Gets the id of this world node in the database.
-		uint64 GetWorldId() const { return m_worldId; }
 
 		/// Gets the name of this world.
 		const String& GetWorldName() const { return m_worldName; }
@@ -159,30 +131,6 @@ namespace mmo
 		void Leave(ObjectGuid characterGuid, auth::WorldLeftReason reason);
 
 	public:
-		/// Registers a packet handler.
-		void RegisterPacketHandler(uint16 opCode, PacketHandler &&handler);
-
-		/// Syntactic sugar implementation of RegisterPacketHandler to avoid having to use std::bind.
-		template <class Instance, class Class, class... Args1>
-		void RegisterPacketHandler(uint16 opCode, Instance& object, PacketParseResult(Class::*method)(Args1...))
-		{
-			RegisterPacketHandler(opCode, [&object, method](Args1... args) {
-				return (object.*method)(Args1(args)...);
-			});
-		}
-
-		/// Clears a packet handler so that the opcode is no longer handled.
-		void ClearPacketHandler(uint16 opCode);
-
-	public:
-		/// Determines whether a given map id is hosted by this world node.
-		bool IsHostingMapId(MapId mapId);
-
-		/// Orders a new shard of a persistent map. Answered by instanceCreated or shardCreateFailed.
-		/// @param instanceId The id of the new shard.
-		/// @param mapId The map.
-		void RequestShard(const InstanceId& instanceId, MapId mapId) const;
-
 		/// Asks the node to send a character to another shard as soon as that does not disturb it.
 		/// @param characterGuid The character.
 		/// @param target The shard, which may be on another node.
@@ -191,17 +139,8 @@ namespace mmo
 		/// Takes RequestShardMove back.
 		void CancelShardMove(uint64 characterGuid) const;
 
-		/// Gets how many players this node is meant to carry.
-		uint32 GetPlayerCapacity() const { return m_playerCapacity; }
-
-		/// Gets the maps this node can host.
-		const std::vector<MapId>& GetHostedMaps() const { return m_hostedMapIds; }
-
-		/// Gets how many instances, dungeons included, run on this node.
-		uint32 GetInstanceCount() const { return static_cast<uint32>(m_hostedInstanceIds.size()); }
-
-		/// Determines whether this world node is authenticated.
-		bool IsAuthenticated() const { return !m_sessionKey.isZero(); }
+		/// Passes a packet of a client on, whose character plays on this node.
+		void ForwardPacket(uint64 characterGuid, uint16 opCode, const std::vector<uint8>& content) const;
 
 		/// Sends a local chat message to the world on behalf of a player.
 		void LocalChatMessage(uint64 playerGuid, ChatType chatType, const std::string& message) const;
@@ -212,11 +151,6 @@ namespace mmo
 		/// Requests a teleport for the given character.
 		/// @param instanceId Instance the character should end up in, or nil to let the world node decide.
 		void SendTeleportRequest(uint64 characterId, uint32 mapId, const Vector3& position, const Radian& facing, const InstanceId& instanceId);
-
-		/// Tells the world node the realm-wide time of day.
-		/// @param timeOfDay Time of day in milliseconds since midnight.
-		/// @param transitionMs How long clients should blend towards the new time, 0 = instantly.
-		void SendTimeOfDay(GameTime timeOfDay, uint32 transitionMs) const;
 
 		/// Notifies the world node that a character's group changed.
 		/// @param characterId The character whose group changed.
@@ -235,26 +169,11 @@ namespace mmo
 		/// @param lootThreshold The group's loot quality threshold.
 		void NotifyPlayerGroupLootMethodChanged(uint64 characterId, uint8 lootMethod, uint64 lootMasterGuid, uint8 lootThreshold);
 
-		/// Tells the world node to destroy a dungeon instance, so the next group entering its map
-		/// gets a fresh one. The node refuses while the instance still holds players.
-		/// @param instanceId The instance to destroy.
-		/// @param isForced Whether players inside are logged out.
-		void RequestInstanceReset(const InstanceId& instanceId, bool isForced = false) const;
-
-		/// Tells the node that the time of a closing shard is up.
-		void EndShard(const InstanceId& instanceId, bool hasEnded) const;
-
 		/// The availability of the world-owned subsystems as last reported by this node.
 		const SubsystemStatusArray& GetSubsystemStatus() const { return m_subsystemStatus; }
 
 		/// Forwards a bug report to this node, with the identity the realm vouches for.
 		void SendBugReport(uint64 characterGuid, uint64 accountId, const String& characterName, const String& realmName, const game::BugReportPayload& payload) const;
-
-		/// Enables or disables a world-owned subsystem on this node.
-		void SendSetSubsystemEnabled(game::Subsystem subsystem, bool enabled) const;
-
-		/// Tells the world node to remove its remaining players and shut down for good.
-		void SendShutdown() const;
 
 		/// Hands the stored pets of a character to this node (right after its join request).
 		void SendPlayerPetData(uint64 characterGuid, const std::vector<PersistentPetData>& pets) const;
@@ -263,46 +182,33 @@ namespace mmo
 		void SendPetCreated(uint64 characterGuid, const PersistentPetData& pet) const;
 
 	private:
-		TimerQueue& m_timerQueue;
-		WorldManager &m_manager;
-		PlayerManager& m_playerManager;
-		AsyncDatabase &m_database;
-		std::shared_ptr<Client> m_connection;
-		std::string m_address;						// IP address in string format
-		std::map<uint16, PacketHandler> m_packetHandlers;
-		std::mutex m_packetHandlerMutex;
-		std::mutex m_hostedMapIdMutex;
-		std::vector<MapId> m_hostedMapIds;
-		std::mutex m_hostedInstanceIdMutex;
-		std::vector<InstanceId> m_hostedInstanceIds;
+		const NodeId m_nodeId;
+		const String m_worldName;
+		const String m_publicAddress;
+		const uint16 m_publicPort;
 
-		String m_publicAddress;
-		uint16 m_publicPort = 0;
-		uint32 m_playerCapacity = 0;
-		std::string m_worldName;
-		uint64 m_worldId = 0;
-		uint8 m_version1;
-		uint8 m_version2;
-		uint8 m_version3;
-		uint16 m_build;
-		uint32 m_authProtocol = 0;
-		uint32 m_gameProtocol = 0;
-		BigNumber m_sessionKey;
-		std::optional<SrpServer> m_srp;
-		BigNumber m_reconnectProof;
-		BigNumber m_reconnectKey;
-		SHA1Hash m_m2;
-		JoinCallbackRegistry m_joinCallbacks;
+		/// nullptr when the node is lost. Database requests may come back later than that.
+		LinkSession* m_link;
+
+		TimerQueue& m_timerQueue;
+		WorldManager& m_manager;
+		PlayerManager& m_playerManager;
+		AsyncDatabase& m_database;
 		const proto::Project& m_project;
 		PetModule& m_petModule;
-		NodeId m_nodeId;
+		JoinCallbackRegistry m_joinCallbacks;
 		SubsystemStatusArray m_subsystemStatus = MakeUnavailableSubsystemArray();
 
 	private:
-		/// Closes the connection if still connected.
-		void Destroy();
-
-		void SendAuthProof(auth::AuthResult result);
+		/// Sends the node a packet. Dropped if it is lost.
+		template<class F>
+		void SendPacket(F generator) const
+		{
+			if (m_link)
+			{
+				m_link->SendPacket(std::move(generator));
+			}
+		}
 
 		/// Sends a join request.
 		/// @param writeMode Writes the auth::JoinMode and what belongs to it.
@@ -318,28 +224,6 @@ namespace mmo
 		void AnswerJoin(uint64 characterGuid, JoinAnswer answer, const InstanceId& instanceId);
 	
 	private:
-		/// @copydoc mmo::auth::IConnectionListener::connectionLost()
-		void connectionLost() override;
-
-		/// @copydoc mmo::auth::IConnectionListener::connectionMalformedPacket()
-		void connectionMalformedPacket() override;
-
-		/// @copydoc mmo::auth::IConnectionListener::connectionPacketReceived()
-		PacketParseResult connectionPacketReceived(auth::IncomingPacket &packet) override;
-		
-	private:
-		/// Handles an incoming packet with packet id LogonChallenge.
-		/// @param packet The packet data.
-		PacketParseResult OnLogonChallenge(auth::IncomingPacket& packet);
-
-		/// Handles an incoming packet with packet id LogonProof.
-		/// @param packet The packet data.
-		PacketParseResult OnLogonProof(auth::IncomingPacket& packet);
-
-		/// Handles an incoming packet with packet id OnPropagateMapList.
-		/// @param packet The packet data.
-		PacketParseResult OnPropagateMapList(auth::IncomingPacket& packet);
-		
 		PacketParseResult OnPlayerCharacterPrepared(auth::IncomingPacket& packet);
 
 		PacketParseResult OnPlayerCharacterJoined(auth::IncomingPacket& packet);
@@ -347,13 +231,6 @@ namespace mmo
 		PacketParseResult OnPlayerCharacterLeft(auth::IncomingPacket& packet);
 		
 		PacketParseResult OnPlayerCharacterJoinFailed(auth::IncomingPacket& packet);
-
-		PacketParseResult OnInstanceCreated(auth::IncomingPacket& packet);
-
-		PacketParseResult OnInstanceDestroyed(auth::IncomingPacket& packet);
-
-		/// Handles that the node could not carry out RequestShard.
-		PacketParseResult OnShardCreateFailed(auth::IncomingPacket& packet);
 
 		PacketParseResult OnShardMoveReady(auth::IncomingPacket& packet);
 

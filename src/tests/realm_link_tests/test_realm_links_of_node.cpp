@@ -280,8 +280,12 @@ TEST_CASE_METHOD(NodeLinksFixture, "A node leaves after everything is confirmed"
 		++left;
 		CHECK(first.received.size() == 50);
 	});
+
+	// It takes no orders any more.
+	SendNumber(second.pair->GetSession(), 1);
 	Pass(constants::OneSecond * 2);
 	CHECK(left == 0);
+	CHECK(received.empty());
 	first.wire.SetBroken(false);
 	const GameTime before = now;
 	REQUIRE(PassUntil([&]() { return left == 1; }));

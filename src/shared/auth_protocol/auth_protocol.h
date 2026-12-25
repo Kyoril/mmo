@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000012;
+		constexpr uint32 ProtocolVersion = 0x00000013;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -90,7 +90,6 @@ namespace mmo
 			};
 		}
 
-
 		////////////////////////////////////////////////////////////////////////////////
 		// BEGIN: Login <-> Realm section
 
@@ -134,7 +133,6 @@ namespace mmo
 				Ping = 0x03,
 			};
 		}
-		
 
 		////////////////////////////////////////////////////////////////////////////////
 		// BEGIN: Links between the processes of a realm
@@ -166,20 +164,15 @@ namespace mmo
 		// END: Links between the processes of a realm
 		////////////////////////////////////////////////////////////////////////////////
 
-
 		////////////////////////////////////////////////////////////////////////////////
 		// BEGIN: Realm <-> World section
 
-		/// Enumerates possible op codes which a realm server can send to a world server.
+		/// Enumerates possible op codes which a realm server can send to a world server. They are the content of
+		/// realm_link_packet::Message, over the link to the hub or to a worker.
 		namespace realm_world_packet
 		{
 			enum Type
 			{
-				/// Sent as response to a worlds LogonChallenge packet for authentication.
-				LogonChallenge = 0x00,
-				/// Sent as response to a worlds LogonProof packet for authentication.
-				LogonProof = 0x01,
-
 				/// Sent when a player character wants to join a world instance.
 				PlayerCharacterJoin = 0x02,
 				/// Sent when a player character should leave his world instance on this world node.
@@ -293,16 +286,11 @@ namespace mmo
 			};
 		}
 
-		/// Enumerates possible op codes which a world server can send to a realm server.
+		/// Enumerates possible op codes which a world server can send to a realm server, see realm_world_packet.
 		namespace world_realm_packet
 		{
 			enum Type
 			{
-				/// Sent right after successful connect to initiate authentication (handshake).
-				LogonChallenge = 0x00,
-				/// Sent after the login servers LogonChallenge response to finish authentication.
-				LogonProof = 0x01,
-
 				/// Tells the realm what the sending world node offers. Payload: uint16-prefixed list of the
 				/// map ids it can host, uint32 playerCapacity (players it is meant to carry).
 				PropagateMapList = 0x02,
@@ -401,8 +389,6 @@ namespace mmo
 				WorkerLinkLost,
 			};
 		}
-
-
 
 		////////////////////////////////////////////////////////////////////////////////
 		// Typedefs

@@ -175,7 +175,7 @@ namespace mmo
 		{
 			return OnWorkers(packet);
 		}
-		return m_hubHandler ? m_hubHandler(packet) : PacketParseResult::Pass;
+		return m_hubHandler && !m_onLeft ? m_hubHandler(packet) : PacketParseResult::Pass;
 	}
 
 	PacketParseResult RealmLinks::OnWorkers(auth::IncomingPacket& packet)
@@ -225,9 +225,12 @@ namespace mmo
 			settings.otherNumber = worker;
 			settings.link = entry.link;
 			settings.secret = entry.secret;
-			const auto& pair = m_workers[worker] = std::make_unique<LinkPair>(m_now, settings, [this, worker = worker](auth::IncomingPacket& content)
+			const auto& pair = m_workers[worker] = std::make_unique<LinkPair>(m_now, settings, [this, worker = worker, link = entry.link](auth::IncomingPacket& content)
 			{
-				return m_workerHandler ? m_workerHandler(worker, content) : PacketParseResult::Pass;
+				// Over a link that only waits for its last confirmations nobody gives orders any more.
+				const auto it = m_workers.find(worker);
+				const bool isUsed = it != m_workers.end() && it->second->GetSettings().link == link;
+				return m_workerHandler && isUsed ? m_workerHandler(worker, content) : PacketParseResult::Pass;
 			});
 
 			// A worker without an address shares its port with the hub.

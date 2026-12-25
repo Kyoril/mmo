@@ -222,7 +222,6 @@ namespace mmo
 				RefreshMemberReports();
 			});
 
-
 		// Load the full known-spell set (across all classes). Only spells usable by the active class are
 		// activated; the rest are preserved so switching back to their class restores them.
 		// Profession skills come first: passive unlock spells re-cast at spawn look them up.
@@ -690,7 +689,7 @@ namespace mmo
 				}, false);
 		}
 
-		m_connector.flush();
+		m_connector.Flush(m_character->GetGuid());
 
 		// Being friend or foe to others depends on the own faction, too.
 		if (m_character->IsFieldChanged(object_fields::FactionTemplate) &&
@@ -810,7 +809,6 @@ namespace mmo
 				outPacket.Finish();
 			}, false);
 
-
 			// Send movement packets
 			if (object->IsUnit())
 			{
@@ -819,7 +817,7 @@ namespace mmo
 		}
 
 		// Flush packets
-		m_connector.flush();
+		m_connector.Flush(m_character->GetGuid());
 	}
 
 	void Player::NotifyObjectsDespawned(const std::vector<GameObjectS*>& requested, const game::despawn_reason::Type reason)

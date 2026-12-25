@@ -4,13 +4,12 @@
 
 #include "cluster_report.h"
 #include "database.h"
+#include "nodes/node_server.h"
 #include "rest_forms.h"
 #include "services/directory/directory_messages.h"
 #include "services/operations/operations_messages.h"
 #include "services/placement/placement_messages.h"
 #include "web_service.h"
-#include "sessions/world.h"
-#include "sessions/world_manager.h"
 
 #include "base/clock.h"
 #include "base/localization.h"
@@ -92,8 +91,7 @@ namespace mmo
 		{
 			const auto& arguments = request.getPostFormArguments();
 			const auto name = arguments.find("name");
-			const std::shared_ptr<World> world = name != arguments.end() ? service.GetWorldManager().GetWorldByName(name->second) : nullptr;
-			return world ? world->GetNodeId() : 0;
+			return name != arguments.end() ? service.GetNodes().FindByName(name->second).value_or(0) : 0;
 		}
 
 		/// Reads the id of a shard as a text that no shard matches if there is none. An empty one would match any.
@@ -299,14 +297,14 @@ namespace mmo
 				json content = { { "shards", json::array() }, { "queues", json::array() } };
 				for (const DescribedShard& shard : cluster.shards)
 				{
-					const std::shared_ptr<World> node = service.GetWorldManager().GetWorldById(shard.node);
+					const std::optional<NodeServer::Description> node = service.GetNodes().Find(shard.node);
 					json entry = {
 						{ "id", shard.id.to_string() },
 						{ "map", shard.map },
 						{ "node", shard.node },
 						{ "state", GetShardStateName(static_cast<ShardState>(shard.state)) },
 						{ "players", shard.players },
-						{ "direct", node && node->IsDirect() },
+						{ "direct", node && node->isDirect },
 						{ "languages", json::object() }
 					};
 					if (shard.isClosing != 0)
@@ -368,7 +366,7 @@ namespace mmo
 			auto name = names.begin();
 			for (const DescribedNode& node : cluster.nodes)
 			{
-				const std::shared_ptr<World> world = service.GetWorldManager().GetWorldById(node.id);
+				const std::optional<NodeServer::Description> description = service.GetNodes().Find(node.id);
 				json players = json::array();
 				for (size_t i = 0; i < node.dungeonPlayers.size() && name != names.end(); ++i, ++name)
 				{
@@ -379,7 +377,7 @@ namespace mmo
 				}
 				content["nodes"].push_back({
 					{ "id", node.id },
-					{ "name", world ? world->GetWorldName() : String() },
+					{ "name", description ? description->name : String() },
 					{ "state", node.isRetiring != 0 ? "retiring" : "active" },
 					{ "players", node.players },
 					{ "capacity", node.capacity },

@@ -7,15 +7,15 @@
 	],
 	"_format": 3,
 	"auth": {
-		"version": 18,
-		"fingerprint": "sha256:01c789d8f8c955cce4ecf4316c08d342ee6dfa030bb58d08f0a10cbe73a9be69",
+		"version": 19,
+		"fingerprint": "sha256:f1db3edec75e203e5053b6b5acaef16d1171b205618a118efe30feb30bf19477",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",
 			"src/shared/auth_protocol/auth_incoming_packet.h": "sha256:324112379d24eacb03fc3f2984a5180e741ddb95978d1c91616ce43fa68a0745",
 			"src/shared/auth_protocol/auth_outgoing_packet.cpp": "sha256:7003aee85725f5955505c74037f0bcdfb89fd4ebd647257d2edc9d4b06268ca1",
 			"src/shared/auth_protocol/auth_outgoing_packet.h": "sha256:eff0a023adf8133bf02c2df220b97cb364e7b91b82b45470da2cbec34307926c",
 			"src/shared/auth_protocol/auth_protocol.cpp": "sha256:3ae02697539b108be5892fb3288d1480749c9a720e5d4545e2efbfb5601de224",
-			"src/shared/auth_protocol/auth_protocol.h": "sha256:fdd593c36eeef66c53346855fb95675337f8cb064085506f6fbb10c771d88248"
+			"src/shared/auth_protocol/auth_protocol.h": "sha256:527501ac265abe9c9c0fcd230fdcb261dbc25c504acfe3d11deddafa4178eef7"
 		},
 		"symbols": [
 			"auth::AuthLocale::Default = 0",
@@ -80,12 +80,12 @@
 			"auth::realm_flags::Recommended = 64",
 			"auth::realm_flags::SpecifyBuild = 4",
 			"auth::realm_link_packet::Confirm = 4",
+			"auth::realm_link_packet::Goodbye = 8",
 			"auth::realm_link_packet::LogonChallenge = 0",
 			"auth::realm_link_packet::LogonProof = 1",
 			"auth::realm_link_packet::Message = 3",
 			"auth::realm_link_packet::PeerHello = 6",
 			"auth::realm_link_packet::PeerProof = 7",
-			"auth::realm_link_packet::Peers = 5",
 			"auth::realm_link_packet::Resume = 2",
 			"auth::realm_login_packet::ClientAuthSession = 2",
 			"auth::realm_login_packet::LogonChallenge = 0",
@@ -105,8 +105,6 @@
 			"auth::realm_world_packet::HandOverCharacter = 28",
 			"auth::realm_world_packet::InventoryOperationResult = 11",
 			"auth::realm_world_packet::LocalChatMessage = 5",
-			"auth::realm_world_packet::LogonChallenge = 0",
-			"auth::realm_world_packet::LogonProof = 1",
 			"auth::realm_world_packet::MailDraftResult = 12",
 			"auth::realm_world_packet::MailTakeItemResult = 14",
 			"auth::realm_world_packet::MailTakeMoneyResult = 13",
@@ -126,6 +124,7 @@
 			"auth::realm_world_packet::Shutdown = 18",
 			"auth::realm_world_packet::TeleportRequest = 7",
 			"auth::realm_world_packet::TimeOfDay = 15",
+			"auth::realm_world_packet::Workers = 30",
 			"auth::reservation_status::ClientWaiting = 2",
 			"auth::reservation_status::Count_ = 4",
 			"auth::reservation_status::Lost = 3",
@@ -156,8 +155,6 @@
 			"auth::world_realm_packet::HandOverGivenUp = 29",
 			"auth::world_realm_packet::InstanceCreated = 3",
 			"auth::world_realm_packet::InstanceDestroyed = 4",
-			"auth::world_realm_packet::LogonChallenge = 0",
-			"auth::world_realm_packet::LogonProof = 1",
 			"auth::world_realm_packet::MailDraft = 16",
 			"auth::world_realm_packet::MailRestoreItem = 19",
 			"auth::world_realm_packet::MailTakeItem = 18",
@@ -177,7 +174,8 @@
 			"auth::world_realm_packet::ShardMoveReady = 26",
 			"auth::world_realm_packet::ShardMoveRefused = 27",
 			"auth::world_realm_packet::SubsystemStatus = 21",
-			"auth::world_realm_packet::TeleportRequest = 11"
+			"auth::world_realm_packet::TeleportRequest = 11",
+			"auth::world_realm_packet::WorkerLinkLost = 31"
 		]
 	},
 	"game": {

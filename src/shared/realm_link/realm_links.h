@@ -52,7 +52,7 @@ namespace mmo
 		signal<void(WorkerId worker)> workerLost;
 
 	public:
-		/// Sets who takes the packets. Each arrives once, and those of one sender in order.
+		/// Sets who takes the packets. Each arrives once, and those of one sender in order. None arrives any more after Leave.
 		void SetHandlers(HubHandler hub, WorkerHandler worker);
 
 		/// Connects, and goes on trying until the hub lets the node in.

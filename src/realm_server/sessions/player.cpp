@@ -1086,25 +1086,12 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		const auto characterId = m_characterData->characterId;
-		strongWorld->GetConnection().sendSinglePacket([characterId, &packet](auth::OutgoingPacket &outPacket)
-													  {
-			outPacket.Start(auth::realm_world_packet::ProxyPacket);
-			outPacket
-				<< io::write<uint64>(characterId)
-				<< io::write<uint16>(packet.GetId())
-				<< io::write<uint32>(packet.GetSize());
-
-			if (packet.GetSize() > 0)
-			{
-				std::vector<uint8> buffer;
-				buffer.resize(packet.GetSize());
-				packet.getSource()->read(reinterpret_cast<char*>(&buffer[0]), buffer.size());
-				outPacket << io::write_range(buffer);
-			}
-			
-			outPacket.Finish(); });
-
+		std::vector<uint8> content(packet.GetSize());
+		if (!content.empty())
+		{
+			packet.getSource()->read(reinterpret_cast<char*>(content.data()), content.size());
+		}
+		strongWorld->ForwardPacket(m_characterData->characterId, packet.GetId(), content);
 		return PacketParseResult::Pass;
 	}
 

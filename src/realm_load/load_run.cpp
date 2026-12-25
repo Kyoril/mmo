@@ -153,6 +153,11 @@ namespace mmo
 
 	void LoadRun::Tick()
 	{
+		for (const auto& node : m_nodes)
+		{
+			node->Update();
+		}
+
 		const GameTime now = GetAsyncTimeMs();
 		switch (m_phase)
 		{

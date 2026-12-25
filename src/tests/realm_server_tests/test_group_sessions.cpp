@@ -102,6 +102,32 @@ TEST_CASE_METHOD(SessionsFixture, "Changes of leader and loot rules are noticed 
 	CHECK_FALSE(isNewLoot());
 }
 
+TEST_CASE("Workers that hear of new loot rules at different times both tell them last", "[group_sessions]")
+{
+	const GroupRoster before = MakeRoster();
+	GroupRoster after = before;
+	after.lootMethod = loot_method::MasterLoot;
+	after.lootMaster = Bert;
+
+	GroupSessions here;
+	here.Begin(1, Anna);
+	GroupSessions there;
+	there.Begin(1, Carl);
+	(void)here.SetRoster(before);
+	(void)there.SetRoster(before);
+
+	const RosterChange first = there.SetRoster(after);
+	CHECK(first.isNewLoot);
+	CHECK(first.members == Ids{ Carl });
+
+	// Somebody at the slower one logs in and brings the old rules along.
+	here.Begin(2, Bert);
+	CHECK(here.GetRoster(Bert)->lootMethod == loot_method::GroupLoot);
+	const RosterChange second = here.SetRoster(after);
+	CHECK(second.isNewLoot);
+	CHECK(second.members == Ids{ Anna, Bert });
+}
+
 TEST_CASE_METHOD(SessionsFixture, "Who is online is found by worker", "[group_sessions]")
 {
 	CHECK(sessions.GetOnline(Anna).empty());

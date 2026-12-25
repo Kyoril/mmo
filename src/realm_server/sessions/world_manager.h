@@ -9,88 +9,48 @@
 #include "base/non_copyable.h"
 #include "game/game.h"
 
-#include <functional>
+#include <map>
 #include <memory>
-#include <mutex>
-#include <list>
 
 namespace mmo
 {
 	class World;
 
-	/// Manages all connected world nodes.
+	/// Knows the world nodes this worker has a link to.
 	///
 	/// **Threading:** single-threaded, exactly as PlayerManager -- see the note there before
 	/// changing the realm server's thread count.
 	class WorldManager final : public NonCopyable
 	{
 	public:
-
-		typedef std::list<std::shared_ptr<World>> Worlds;
-
-	public:
-
-		/// Initializes a new instance of the world manager class.
-		/// @param playerCapacity The maximum number of world nodes that can be connected at the same time.
-		explicit WorldManager(
-		    MessageBus& bus,
-		    AfterWrites afterWrites,
-		    size_t playerCapacity
-		);
+		explicit WorldManager(MessageBus& bus, AfterWrites afterWrites);
 
 		~WorldManager() override;
 
 	public:
-
 		/// Knows which characters this worker may use, and which world node simulates them.
 		CharacterClaims& GetCharacterClaims() { return m_characterClaims; }
 
 		/// Knows what world nodes were told about characters they are giving away.
 		CharacterOrderJournal& GetOrderJournal() { return m_orderJournal; }
 
-		/// Hands out the id of a new world node connection.
-		NodeId GenerateNodeId() { return m_nextNodeId++; }
+		/// Adds a node.
+		void AddWorld(const std::shared_ptr<World>& added);
 
-		/// Notifies the manager that a world node has been disconnected which will
-		/// delete the world instance.
-		void WorldDisconnected(World &player);
+		/// Forgets a node that is lost.
+		void RemoveWorld(const World& world);
 
-		/// Determines whether the world capacity limit has been reached.
-		bool HasCapacityBeenReached();
-
-		/// Adds a new world node instance to the manager.
-		void AddWorld(std::shared_ptr<World> added);
-
-		/// Gets a connected world node.
+		/// Gets a world node.
 		/// @returns nullptr if the node is gone.
-		std::shared_ptr<World> GetWorldById(NodeId nodeId);
+		std::shared_ptr<World> GetWorldById(NodeId nodeId) const;
 
-		/// Gets a logged in world node by the name it is registered with.
+		/// Gets a world node by the name it is registered with.
 		/// @returns nullptr if there is none.
-		std::shared_ptr<World> GetWorldByName(const String& name);
-
-		/// Drops the connections a world node left behind. When a node lost its connection without the
-		/// realm noticing, the old one would keep attracting players until it times out.
-		/// @param world The connection that just logged in.
-		void DisconnectOlderConnections(const World& world);
-
-		/// Disconnects every managed world node. Used at shutdown. See
-		/// PlayerManager::DisconnectAll for why this is a direct call.
-		void DisconnectAll();
-
-		/// Calls a function for every world node that is logged in.
-		void ForEachNode(const std::function<void(World&)>& callback);
-
-		/// Number of currently connected world nodes.
-		size_t GetWorldCount();
+		std::shared_ptr<World> GetWorldByName(const String& name) const;
 
 	private:
 		CharacterClaims m_characterClaims;
 		CharacterOrderJournal m_orderJournal;
-		NodeId m_nextNodeId = 1;
-
-		Worlds m_worlds;
-		size_t m_capacity;
-		std::mutex m_worldsMutex;
+		std::map<NodeId, std::shared_ptr<World>> m_worlds;
 	};
 }
