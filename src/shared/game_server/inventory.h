@@ -117,7 +117,8 @@ namespace mmo
 		/// @returns game::inventory_change_failure::Okay if succeeded.
 		InventoryChangeFailure CreateItems(const proto::ItemEntry &entry, uint16 amount = 1, std::map<uint16, uint16> *out_addedBySlot = nullptr);
 
-		/// Tries to remove multiple items of the same entry.
+		/// Tries to remove multiple items of the same entry, from the bags first, then from the bank and
+		/// from what is worn last. Either the whole amount is removed or nothing.
 		/// @param entry The item template to delete.
 		/// @param amount The amount of items to delete. If 0, ALL items of that entry are deleted.
 		/// @returns game::inventory_change_failure::Okay if succeeded.
@@ -436,6 +437,12 @@ namespace mmo
 
 		/// Helper method to find or create a buyback slot
 		uint16 FindOrCreateBuybackSlot();
+
+		/// Lists every slot RemoveItems may take items of an entry from: first what is carried, then the
+		/// bank, then what is worn. Buyback slots and bags that still hold something are left out.
+		/// @param itemId The item entry to look for.
+		/// @returns The absolute slots in the order in which items are taken.
+		[[nodiscard]] std::vector<uint16> GetRemovableSlots(uint32 itemId) const;
 
 		/// Helper method to validate bag is empty
 		InventoryChangeFailure ValidateBagEmpty(std::shared_ptr<GameItemS> item) const;

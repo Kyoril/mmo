@@ -82,6 +82,10 @@ namespace mmo
 		/// Gets the account id the player is logged in with. Read from other io threads, hence
 		/// atomic: see IsAuthenticated.
 		inline uint64 GetAccountId() const { return m_accountId.load(std::memory_order_relaxed); }
+		/// Gets the address the client is connected from. Never changes, so any thread may read it.
+		const std::string &GetAddress() const { return m_address; }
+		/// Gets when the client connected.
+		GameTime GetConnectedAt() const { return m_connectedAt; }
 		/// Returns the client locale.
 		inline const auth::AuthLocale &getLocale() const { return m_locale; }
 
@@ -119,7 +123,8 @@ namespace mmo
 		/// is not the server's shared instance: its results are bound to this connection's strand.
 		/// See MakeStrandBoundDatabase. Declared after m_connection, which it is built from.
 		AsyncDatabase m_database;
-		std::string m_address;					// IP address in string format
+		const std::string m_address;			// IP address in string format
+		const GameTime m_connectedAt;			// When the client connected
 		std::string m_accountName;				// Account name in uppercase letters
 		auth::AuthLocale m_locale;				// Client language
 		// Initialized because a session can be logged, kicked or torn down before the logon

@@ -5,6 +5,7 @@
 
 #include <vector>
 
+#include "base/clock.h"
 #include "base/macros.h"
 #include "binary_io/string_sink.h"
 #include "log/default_log_levels.h"
@@ -124,6 +125,56 @@ namespace mmo
 	{
 		std::scoped_lock playerLock{ m_playerMutex };
 		return m_players.size() >= m_playerCapacity;
+	}
+
+	bool PlayerManager::CanAcceptFrom(const asio::ip::address& address) const
+	{
+		UnauthenticatedCounter counter(address);
+
+		std::scoped_lock playerLock{ m_playerMutex };
+		for (const auto& player : m_players)
+		{
+			if (!player->IsAuthenticated())
+			{
+				asio::error_code error;
+				counter.Add(asio::ip::make_address(player->GetAddress(), error));
+			}
+		}
+
+		return counter.Allows(m_unauthenticatedLimits);
+	}
+
+	void PlayerManager::OnConnectionClosing(const std::shared_ptr<Client>& connection)
+	{
+		m_closingConnections.Add(connection, GetAsyncTimeMs());
+	}
+
+	void PlayerManager::CheckConnections(const GameTime now)
+	{
+		m_closingConnections.Sweep(now);
+
+		// Collected first: a kick removes the player from the list
+		std::vector<std::shared_ptr<Player>> dropped;
+		{
+			std::scoped_lock playerLock{ m_playerMutex };
+			for (const auto& player : m_players)
+			{
+				if (!player->IsAuthenticated() && now >= player->GetConnectedAt() + m_unauthenticatedLimits.timeout)
+				{
+					dropped.push_back(player);
+				}
+				else if (player->GetPendingSendSize() > MaxPendingSendSize)
+				{
+					WLOG("Client " << player->GetAddress() << " does not read what it is sent, disconnecting it");
+					dropped.push_back(player);
+				}
+			}
+		}
+
+		for (const auto& player : dropped)
+		{
+			player->Kick();
+		}
 	}
 
 	size_t PlayerManager::GetPlayerCount() const

@@ -45,7 +45,8 @@ struct MockDatabase : IDatabase {
     bool setRealmCapacityResult = true;
     std::optional<std::pair<uint32, uint32>> lastRealmCapacity;
     bool SetRealmCapacity(uint32 realmId, uint32 capacity) override { lastRealmCapacity = std::make_pair(realmId, capacity); return setRealmCapacityResult; }
-    std::optional<AccountAuthData> GetAccountAuthData(std::string) override { return std::nullopt; }
+    std::optional<AccountAuthData> accountAuthData;
+    std::optional<AccountAuthData> GetAccountAuthData(std::string) override { return accountAuthData; }
     StatsSummary GetStatsSummary() override { return {}; }
     std::vector<StatsBucket> GetLoginTimeSeries(StatsRange) override { return {}; }
     std::vector<StatsBucket> GetRegistrationTimeSeries(StatsRange) override { return {}; }

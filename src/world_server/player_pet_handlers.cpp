@@ -212,6 +212,7 @@ namespace mmo
 
 		// The owner's target rules: the pet may only aim at units the owner's client was sent (or at
 		// itself and its owner).
+		request.targetMap.KeepObjectTargetsOnly();
 		if (request.targetMap.HasUnitTarget())
 		{
 			const uint64 targetGuid = request.targetMap.GetUnitTarget();

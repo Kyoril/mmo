@@ -287,9 +287,9 @@ namespace mmo
 		}
 	}
 
-	void GamePlayerS::WriteObjectUpdateBlock(io::Writer &writer, bool creation, bool spawned) const
+	void GamePlayerS::WriteObjectUpdateBlock(io::Writer &writer, const FieldFilter& filter, bool creation, bool spawned) const
 	{
-		GameUnitS::WriteObjectUpdateBlock(writer, creation, spawned);
+		GameUnitS::WriteObjectUpdateBlock(writer, filter, creation, spawned);
 
 		// Apply configuration
 		if (creation)

@@ -109,7 +109,7 @@ namespace mmo
 		}
 	}
 
-	void GameObjectS::WriteObjectUpdateBlock(io::Writer& writer, bool creation, bool spawned) const
+	void GameObjectS::WriteObjectUpdateBlock(io::Writer& writer, const FieldFilter& filter, bool creation, bool spawned) const
 	{
 		writer
 			<< io::write<uint8>(GetTypeId())
@@ -140,18 +140,52 @@ namespace mmo
 
 		if (creation)
 		{
-			m_fields.SerializeComplete(writer);
+			m_fields.SerializeComplete(writer, [&filter](const size_t i) { return filter.IsVisible(i); });
 		}
 		else
 		{
-			ASSERT(m_fields.HasChanges());
-			m_fields.SerializeChanges(writer);
+			ASSERT(HasFieldUpdateFor(filter));
+			m_fields.SerializeSelected(writer, [this, &filter](const size_t i) { return IsFieldInUpdate(filter, i); });
 		}
 	}
 
-	void GameObjectS::WriteValueUpdateBlock(io::Writer& writer, bool creation) const
+	bool GameObjectS::IsFieldInUpdate(const FieldFilter& filter, const size_t index) const
 	{
-		m_fields.SerializeChanges(writer);
+		return filter.IsVisible(index) &&
+			(m_fields.IsFieldMarkedAsChanged(static_cast<ObjectFieldMap::FieldIndexType>(index)) || filter.IsRevealed(index));
+	}
+
+	bool GameObjectS::HasFieldUpdateFor(const FieldFilter& filter) const
+	{
+		for (size_t i = 0; i < m_fields.GetFieldCount(); ++i)
+		{
+			if (IsFieldInUpdate(filter, i))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	uint8 GameObjectS::GetChangedFieldAudiences() const
+	{
+		const uint8* audiences = GetFieldAudiences();
+		if (!audiences)
+		{
+			return m_fields.HasChanges() ? field_audience::All : field_audience::None;
+		}
+
+		uint8 result = field_audience::None;
+		for (size_t i = 0; i < m_fields.GetFieldCount(); ++i)
+		{
+			if (m_fields.IsFieldMarkedAsChanged(static_cast<ObjectFieldMap::FieldIndexType>(i)))
+			{
+				result |= audiences[i];
+			}
+		}
+
+		return result;
 	}
 
 	bool GameObjectS::HasFieldChanges() const
@@ -303,23 +337,5 @@ namespace mmo
 	{
 		object.m_fields.DeserializeComplete(r);
 		return r >> object.m_movementInfo;
-	}
-
-	void CreateUpdateBlocks(const GameObjectS& object, std::vector<std::vector<char>>& outBlocks)
-	{
-		// Write create object packet
-		std::vector<char> createBlock;
-		io::VectorSink sink(createBlock);
-		io::Writer writer(sink);
-		
-		constexpr uint8 updateFlags = object_update_flags::None;
-
-		writer
-			<< io::write<uint8>(ObjectUpdateType::CreateObject)
-			<< io::write_packed_guid(object.GetGuid())
-			<< io::write<uint8>(object.GetTypeId())
-			<< io::write<uint8>(updateFlags);
-
-		object.m_fields.SerializeComplete(writer);
 	}
 }

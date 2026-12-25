@@ -301,84 +301,119 @@ namespace mmo
 		return m_slotManager->FindFirstEmptySlot();
 	}
 
-	InventoryChangeFailure Inventory::RemoveItems(const proto::ItemEntry &entry, uint16 amount)
+	std::vector<uint16> Inventory::GetRemovableSlots(const uint32 itemId) const
 	{
-		// If amount equals 0, remove ALL items of that entry.
-		const uint16 itemCount = GetItemCount(entry.id());
-		if (amount == 0)
+		std::vector<uint16> slots;
+
+		// What the character carries goes first
+		ForEachBag([this, itemId, &slots](const uint8 bag, const uint8 slotStart, const uint8 slotEnd) -> bool
 		{
-			amount = itemCount;
+			for (uint8 slot = slotStart; slot < slotEnd; ++slot)
+			{
+				const uint16 absoluteSlot = InventorySlot::FromRelative(bag, slot).GetAbsolute();
+				const auto it = m_itemsBySlot.find(absoluteSlot);
+				if (it != m_itemsBySlot.end() && it->second->GetEntry().id() == itemId)
+				{
+					slots.push_back(absoluteSlot);
+				}
+			}
+
+			return true;
+		});
+
+		// Then the bank, and what is worn last. All of these are part of GetItemCount.
+		std::vector<uint16> wornSlots;
+		for (const auto& [absoluteSlot, item] : m_itemsBySlot)
+		{
+			const InventorySlot slot = InventorySlot::FromAbsolute(absoluteSlot);
+			if (item->GetEntry().id() != itemId || slot.IsBuyBack() || slot.IsCarried())
+			{
+				continue;
+			}
+
+			// A bag that still holds something must not vanish with its content
+			if (item->GetTypeId() == ObjectTypeId::Container && !static_cast<const GameBagS&>(*item).IsEmpty())
+			{
+				continue;
+			}
+
+			if (slot.IsEquipment() || slot.IsBagPack())
+			{
+				wornSlots.push_back(absoluteSlot);
+			}
+			else
+			{
+				slots.push_back(absoluteSlot);
+			}
 		}
 
+		slots.insert(slots.end(), wornSlots.begin(), wornSlots.end());
+		return slots;
+	}
+
+	InventoryChangeFailure Inventory::RemoveItems(const proto::ItemEntry &entry, uint16 amount)
+	{
 		// We don't have enough items, so we don't need to bother iterating through
+		const uint16 itemCount = GetItemCount(entry.id());
 		if (itemCount < amount)
 		{
 			// Maybe use a different result
 			return inventory_change_failure::ItemNotFound;
 		}
 
-		// Counter used to know when to stop iteration
-		uint16 itemsToDelete = amount;
+		if (itemCount == 0)
+		{
+			return inventory_change_failure::Okay;
+		}
 
-		ForEachBag([this, &itemCount, &entry, &itemsToDelete](uint8 bag, uint8 slotStart, uint8 slotEnd) -> bool
-				   {
-				for (uint8 slot = slotStart; slot < slotEnd; ++slot)
+		const std::vector<uint16> slots = GetRemovableSlots(entry.id());
+
+		uint32 removable = 0;
+		for (const uint16 slot : slots)
+		{
+			removable += m_itemsBySlot.at(slot)->GetStackCount();
+		}
+
+		// Nothing is taken unless everything can be taken, so that nobody pays only a part of a price
+		if (removable < amount)
+		{
+			return inventory_change_failure::ItemNotFound;
+		}
+
+		// If amount equals 0, remove ALL items of that entry.
+		uint32 itemsToDelete = amount == 0 ? removable : amount;
+		for (const uint16 slot : slots)
+		{
+			if (itemsToDelete == 0)
+			{
+				break;
+			}
+
+			const auto item = m_itemsBySlot.at(slot);
+			const uint32 stackCount = item->GetStackCount();
+			if (stackCount <= itemsToDelete)
+			{
+				// Remove item at this slot
+				if (const auto result = RemoveItem(slot); result != inventory_change_failure::Okay)
 				{
-					const uint16 absoluteSlot = InventorySlot::FromRelative(bag, slot).GetAbsolute();
-
-					// Check if this slot is empty
-					auto it = m_itemsBySlot.find(absoluteSlot);
-					if (it == m_itemsBySlot.end())
-					{
-						// Empty slot
-						continue;
-					}
-
-					// It is not empty, so check if the item is of the same entry
-					if (it->second->GetEntry().id() != entry.id())
-					{
-						// Different item
-						continue;
-					}
-
-					// Get the items stack count
-					const uint32 stackCount = it->second->GetStackCount();
-					if (stackCount <= itemsToDelete)
-					{
-						// Remove item at this slot
-						auto result = RemoveItem(absoluteSlot);
-						if (result != inventory_change_failure::Okay)
-						{
-							ELOG("Could not remove item at slot " << absoluteSlot);
-						}
-						else
-						{
-							// Reduce counter
-							itemsToDelete -= stackCount;
-						}
-					}
-					else
-					{
-						// Reduce stack count
-						it->second->Set<uint32>(object_fields::StackCount, stackCount - itemsToDelete);
-						m_itemCounter[entry.id()] -= itemsToDelete;
-						itemsToDelete = 0;
-
-						// Notify client about this update
-						itemInstanceUpdated(it->second, slot);
-					}
-
-					// All items processed, we can stop here
-					if (itemsToDelete == 0) {
-						return false;
-					}
+					ELOG("Could not remove item at slot " << slot);
 				}
+				else
+				{
+					itemsToDelete -= stackCount;
+				}
+			}
+			else
+			{
+				// Reduce stack count
+				item->Set<uint32>(object_fields::StackCount, stackCount - itemsToDelete);
+				m_itemCounter[entry.id()] -= itemsToDelete;
+				itemsToDelete = 0;
 
-				return true; });
-
-		// WARNING: There should never be any items left here!
-		ASSERT(itemsToDelete == 0);
-		ASSERT(m_itemCounter[entry.id()] == itemCount - amount);
+				// Notify client about this update
+				itemInstanceUpdated(item, slot);
+			}
+		}
 
 		return inventory_change_failure::Okay;
 	}
@@ -401,8 +436,8 @@ namespace mmo
 
 			if (invSlot.IsEquipment())
 			{
-				m_owner.Set<uint32>(GetVisibleItemField(subslot), item->GetEntry().id());
-				m_owner.Set<uint64>(GetVisibleItemCreatorField(subslot), item->Get<uint64>(object_fields::Creator));
+				m_owner.Set<uint32>(GetVisibleItemField(subslot), 0);
+				m_owner.Set<uint64>(GetVisibleItemCreatorField(subslot), 0);
 				m_owner.ApplyItemStats(*item, false);
 			}
 		}
@@ -428,7 +463,7 @@ namespace mmo
 		do
 		{
 			const uint16 fieldSlot = slot - player_buy_back_slots::Start;
-			const uint16 buyBackGuid = m_owner.Get<uint64>(object_fields::VendorBuybackSlot_1 + (fieldSlot * 2));
+			const uint64 buyBackGuid = m_owner.Get<uint64>(object_fields::VendorBuybackSlot_1 + (fieldSlot * 2));
 			if (buyBackGuid == 0)
 			{
 				return slot; // Found a free slot

@@ -427,7 +427,7 @@ namespace mmo
 			ForEachSubscriberInSight(
 				m_character->GetWorldInstance()->GetGrid(),
 				tileIndex,
-				[oldGroup, groupId](TileSubscriber& subscriber)
+				[this, oldGroup, groupId](TileSubscriber& subscriber)
 				{
 					if (auto* player = dynamic_cast<GamePlayerS*>(&subscriber.GetGameUnit()))
 					{
@@ -436,12 +436,49 @@ namespace mmo
 						{
 							player->Invalidate(object_fields::Health);
 							player->Invalidate(object_fields::MaxHealth);
+
+							if (auto* member = dynamic_cast<Player*>(&subscriber); member && member != this)
+							{
+								member->RefreshFieldAudiences();
+							}
 						}
 					}
 				});
+
+			RefreshFieldAudiences();
 		}
 
 		RefreshMemberReports();
+	}
+
+	void Player::RefreshFieldAudiences()
+	{
+		constexpr uint8 relations = field_audience::Group | field_audience::Friendly | field_audience::Hostile;
+		if constexpr ((UsedFieldAudiences & relations) != 0)
+		{
+			if (!m_worldInstance)
+			{
+				return;
+			}
+
+			std::vector<GameObjectS*> affected;
+			for (const auto& [guid, audience] : m_spawnedGuids)
+			{
+				// A hidden unit receives no updates. It keeps its old audience, so the first update
+				// after it has become visible again catches up.
+				GameObjectS* object = m_worldInstance->FindObjectByGuid(guid);
+				if (object && object->IsUnit() && !IsObjectHiddenForClient(guid) &&
+					object->GetFieldAudience(*m_character) != audience)
+				{
+					affected.push_back(object);
+				}
+			}
+
+			if (!affected.empty())
+			{
+				NotifyObjectsUpdated(affected);
+			}
+		}
 	}
 
 	void Player::UpdateCharacterGuild(uint64 guildId)
@@ -583,13 +620,23 @@ namespace mmo
 			uint16 objectUpdateCount = objects.size();
 			for (const auto& object : objects)
 			{
-				if (!object->HasFieldChanges())
+				// A field this player could not see before counts as an update as well. The own
+				// character may not be on the list yet, but was sent in full.
+				const uint8 audience = object->GetFieldAudience(*m_character);
+				uint8 previousAudience = audience;
+				if (const auto known = m_spawnedGuids.find(object->GetGuid()); known != m_spawnedGuids.end())
+				{
+					previousAudience = std::exchange(known->second, audience);
+				}
+
+				const FieldFilter filter = object->GetFieldFilter(audience, previousAudience);
+				if (!object->HasFieldUpdateFor(filter))
 				{
 					objectUpdateCount--;
 					continue;
 				}
 
-				object->WriteObjectUpdateBlock(writer, false);
+				object->WriteObjectUpdateBlock(writer, filter, false);
 			}
 
 			sink.Overwrite(countPosition, reinterpret_cast<const char*>(&objectUpdateCount), sizeof(uint16));
@@ -644,6 +691,13 @@ namespace mmo
 		}
 
 		m_connector.flush();
+
+		// Being friend or foe to others depends on the own faction, too.
+		if (m_character->IsFieldChanged(object_fields::FactionTemplate) &&
+			std::find(objects.begin(), objects.end(), m_character.get()) != objects.end())
+		{
+			RefreshFieldAudiences();
+		}
 	}
 
 	void Player::NotifyObjectsSpawned(const std::vector<GameObjectS*>& requested, const game::spawn_reason::Type reason)
@@ -658,7 +712,7 @@ namespace mmo
 		for (auto* object : requested)
 		{
 			const uint64 guid = object->GetGuid();
-			if (!m_spawnedGuids.insert(guid).second)
+			if (!m_spawnedGuids.try_emplace(guid, object->GetFieldAudience(*m_character)).second)
 			{
 				ELOG("Double-spawn detected: GUID " << log_hex_digit(guid)
 					<< " (type=" << static_cast<int>(object->GetTypeId()) << ", at " << object->GetPosition() << ")"
@@ -706,7 +760,8 @@ namespace mmo
 			writer << io::write<uint16>(objects.size());
 			for (const auto& object : objects)
 			{
-				object->WriteObjectUpdateBlock(writer, true, reason == game::spawn_reason::Spawned);
+				const uint8 audience = object->GetFieldAudience(*m_character);
+				object->WriteObjectUpdateBlock(writer, object->GetFieldFilter(audience, audience), true, reason == game::spawn_reason::Spawned);
 			}
 
 			SendObjectUpdate(body, true);
@@ -1359,6 +1414,11 @@ namespace mmo
 			return;
 		}
 
+		if (!m_broadcastBudget.Spend(GetAsyncTimeMs()))
+		{
+			return;
+		}
+
 		const proto::EmoteEntry* emote = m_project.emotes.getById(emoteId);
 		if (!emote)
 		{
@@ -1729,6 +1789,13 @@ namespace mmo
 			return;
 		}
 
+		// A trigger fires when it is entered, not for as long as somebody stands in it
+		if (!m_areaTriggers.Enter(triggerId))
+		{
+			DLOG("Player is in area trigger " << triggerId << " already");
+			return;
+		}
+
 		// Not every area trigger fires something on entry (updrafts only carry a lift strength). The
 		// client reports every trigger it enters, like every trigger it leaves (see OnAreaTriggerLeft).
 		if (!trigger->has_on_enter_trigger() || trigger->on_enter_trigger() == 0)
@@ -1784,6 +1851,20 @@ namespace mmo
 			return;
 		}
 
+		// Whoever entered it may leave it from anywhere (a teleport takes them out). Without an entry, the
+		// player has to be close at least.
+		if (!m_areaTriggers.Leave(triggerId))
+		{
+			const float extent = trigger->has_radius() ? trigger->radius() :
+				Vector3(trigger->box_x() * 0.5f, trigger->box_y() * 0.5f, trigger->box_z() * 0.5f).GetLength();
+			const Vector3 center(trigger->x(), trigger->y(), trigger->z());
+			if ((m_character->GetPosition() - center).GetLength() > extent + AreaTriggerPresence::MaxLeaveDistance)
+			{
+				WLOG("Client sent area trigger left id " << triggerId << " but player was never in there");
+				return;
+			}
+		}
+
 		if (!trigger->has_on_exit_trigger() || trigger->on_exit_trigger() == 0)
 		{
 			return;
@@ -1809,6 +1890,9 @@ namespace mmo
 		// Reset speed-check baseline so the first position packet after zone entry
 		// does not produce a false-positive speed violation.
 		m_lastPositionPacketTimestamp = 0;
+		m_travelBudget.Refill(GetAsyncTimeMs());
+		m_pendingTeleports = 0;
+		m_areaTriggers.Clear();
 		m_lastPositionPacketPos = {};
 		m_lastPositionPacketFlags = 0;
 
@@ -2664,6 +2748,8 @@ namespace mmo
 			return;
 		}
 
+		SanitizeClientMovement(info, m_character->GetMovementInfo());
+
 		const GameTime serverTimestamp = ClientToServerTime(info.timestamp);
 		info.timestamp = serverTimestamp;
 
@@ -2697,6 +2783,14 @@ namespace mmo
 		if (characterGuid != m_character->GetGuid())
 		{
 			ELOG("User is trying to move a different character than himself")
+			return;
+		}
+
+		// No client sends this: a server-controlled move ends with MoveEnded. It must not become a way
+		// around the checks below.
+		if (opCode == game::client_realm_packet::MoveSplineDone)
+		{
+			WLOG("Player " << m_character->GetName() << " sent an unexpected MoveSplineDone, ignoring it");
 			return;
 		}
 
@@ -3078,6 +3172,7 @@ namespace mmo
 		}
 
 		VisibilityTile &tile = m_worldInstance->GetGrid().RequireTile(GetTileIndex());
+		const bool endsServerMove = m_character->GetMover().IsMoving();
 
 		// Translate client-side movement op codes into server side movement op codes for the receiving clients
 		switch(opCode)
@@ -3262,6 +3357,13 @@ namespace mmo
 		if (!ApplyGlideState(glideChange, prevMovementInfo, info))
 		{
 			return;
+		}
+
+		// The end of a server-controlled move was compared with its target above. The character may be a
+		// little behind its client there, at the speed of the move.
+		if (!endsServerMove)
+		{
+			CheckTravelledDistance(prevMovementInfo, info);
 		}
 
 		m_character->ApplyMovementInfo(info);
@@ -3485,6 +3587,21 @@ namespace mmo
 			return;
 		}
 
+		if (!CheckClientSpellTargets(targetMap))
+		{
+			SendPacket([spellId, casterId = m_character->GetGuid()](game::OutgoingPacket& packet)
+			{
+				packet.Start(game::realm_client_packet::SpellFailure);
+				packet
+					<< io::write_packed_guid(casterId)
+					<< io::write<uint32>(spellId)
+					<< io::write<GameTime>(GetAsyncTimeMs())
+					<< io::write<uint8>(spell_cast_result::FailedBadTargets);
+				packet.Finish();
+			});
+			return;
+		}
+
 		// Get the cast time of this spell
 		int64 castTime = spell->casttime();
 		const uint64 casterId = m_character->GetGuid();
@@ -3516,6 +3633,24 @@ namespace mmo
 			// cast would carry +100% crit-taken into the very fight that refused it.
 			SeatCasterForCast(*spell);
 		}
+	}
+
+	bool Player::CheckClientSpellTargets(SpellTargetMap& targets) const
+	{
+		targets.KeepObjectTargetsOnly();
+
+		// The guids come from the client. It can only aim at what it was sent and still sees: otherwise a
+		// spell reaches units out of its range or hits somebody in stealth.
+		if (const uint64 unitGuid = targets.GetUnitTarget(); unitGuid != 0 && unitGuid != m_character->GetGuid())
+		{
+			if (!m_worldInstance || !IsObjectKnown(unitGuid) || IsObjectHiddenForClient(unitGuid) || !m_worldInstance->FindByGuid<GameUnitS>(unitGuid))
+			{
+				return false;
+			}
+		}
+
+		const uint64 objectGuid = targets.GetGOTarget();
+		return objectGuid == 0 || IsObjectKnown(objectGuid);
 	}
 
 	void Player::OnCancelCast(uint16 opCode, uint32 size, io::Reader& contentReader)
@@ -3568,6 +3703,11 @@ namespace mmo
 
 		// Cant attack ourself, and nobody while watching a cutscene
 		if (victimGuid == m_character->GetGuid() || IsInCutscene())
+		{
+			return;
+		}
+
+		if (!m_broadcastBudget.Spend(GetAsyncTimeMs()))
 		{
 			return;
 		}
@@ -3740,6 +3880,11 @@ namespace mmo
 			return;
 		}
 
+		if (!m_broadcastBudget.Spend(GetAsyncTimeMs()))
+		{
+			return;
+		}
+
 		// Ensure its correctly ordered
 		const int32 tmp = min;
 		min = std::min(min, max);
@@ -3768,6 +3913,20 @@ namespace mmo
 			{
 				subscriber.SendPacket(packet, buffer, true);
 			});
+	}
+
+	/// Gets the kind of change that a control effect acknowledgement belongs to, or Invalid for any other packet.
+	static MovementChangeType GetControlChangeOfAck(const uint16 opCode)
+	{
+		switch (opCode)
+		{
+		case game::client_realm_packet::MoveRootAck:		return MovementChangeType::Root;
+		case game::client_realm_packet::MoveStunAck:		return MovementChangeType::Stun;
+		case game::client_realm_packet::MoveSleepAck:		return MovementChangeType::Sleep;
+		case game::client_realm_packet::MoveFearAck:		return MovementChangeType::Fear;
+		case game::client_realm_packet::MoveDisorientAck:	return MovementChangeType::Disorient;
+		default:											return MovementChangeType::Invalid;
+		}
 	}
 
 	bool ValidateSpeedAck(const PendingMovementChange& change, float receivedSpeed, MovementType& outMoveTypeSent)
@@ -3835,7 +3994,22 @@ namespace mmo
 			return;
 		}
 
-		// TODO: Validate movement speed
+		SanitizeClientMovement(info, m_character->GetMovementInfo());
+
+		// Every change has an acknowledgement of its own. One of another kind would confirm the change
+		// without taking it over.
+		if (const MovementChangeType expectedChange = GetControlChangeOfAck(opCode);
+			expectedChange != MovementChangeType::Invalid && expectedChange != change.changeType)
+		{
+			WLOG("Received wrong ack op-code for expected ack!");
+			Kick();
+			return;
+		}
+
+		if (opCode != game::client_realm_packet::MoveTeleportAck)
+		{
+			CheckTravelledDistance(m_character->GetMovementInfo(), info);
+		}
 
 		// Used by speed change acks
 		MovementType typeSent = movement_type::Count;
@@ -4049,6 +4223,22 @@ namespace mmo
 			}
 
 			DLOG("Received teleport ack towards " << change.teleportInfo.x << "," << change.teleportInfo.y << "," << change.teleportInfo.z);
+
+			// The client confirms the place, it does not choose it
+			if (const Vector3 target(change.teleportInfo.x, change.teleportInfo.y, change.teleportInfo.z);
+				!info.position.IsNearlyEqual(target, 5.0f))
+			{
+				WLOG("[AntiCheat] Player " << m_character->GetName() << " acknowledged a teleport to " << target
+					<< " with the position " << info.position);
+				info.position = target;
+			}
+
+			if (m_pendingTeleports > 0)
+			{
+				--m_pendingTeleports;
+			}
+			m_travelBudget.Refill(GetAsyncTimeMs());
+			m_lastPositionPacketTimestamp = 0;
 
 			// The teleport ended any glide; a client that has not closed its glider yet does so after
 			// the ForceStopGlide sent with the teleport, through MoveStopGlide.
@@ -4757,6 +4947,32 @@ namespace mmo
 		});
 	}
 
+	void Player::CheckTravelledDistance(const MovementInfo& previous, const MovementInfo& info)
+	{
+		// Packets from the old place are still on their way after a teleport
+		if (m_pendingTeleports > 0)
+		{
+			return;
+		}
+
+		float speed = std::max(m_character->GetSpeed(movement_type::Run), m_character->GetSpeed(movement_type::Swim));
+		if (previous.IsFalling() || info.IsFalling())
+		{
+			// A closed glider does not take the speed away until the character lands
+			speed = std::max(speed, m_character->GetVigor().GetSettings().glideForwardSpeed);
+		}
+
+		const float x = info.position.x - previous.position.x;
+		const float z = info.position.z - previous.position.z;
+		const float distance = std::sqrt(x * x + z * z);
+		if (!m_travelBudget.Spend(distance, speed, GetAsyncTimeMs()))
+		{
+			WLOG("[AntiCheat] Player " << m_character->GetName() << " got further than its speed of " << speed
+				<< " allows, last by " << distance << " to " << info.position);
+			RecordMovementViolation("travelled too far");
+		}
+	}
+
 	bool Player::RecordMovementViolation(const char* what)
 	{
 		const GameTime now = GetAsyncTimeMs();
@@ -4904,6 +5120,7 @@ namespace mmo
 			change.teleportInfo.z = position.z;
 			change.teleportInfo.o = facing.GetValueRadians();
 			m_character->PushPendingMovementChange(change);
+			++m_pendingTeleports;
 
 			// Send notification
 			SendPacket([this, ackId](game::OutgoingPacket& packet) {

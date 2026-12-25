@@ -1626,6 +1626,21 @@ namespace mmo
 			}
 		}
 
+		void luaSendAreaTriggerLeft(const uint32 areaTriggerId)
+		{
+			// The server fires an area trigger once per visit, so entering it again only counts after this.
+			g_runtime->session->GetRealm().sendSinglePacket([areaTriggerId](game::OutgoingPacket& packet)
+				{
+					packet.Start(game::client_realm_packet::AreaTriggerLeft);
+					packet << io::write<uint32>(areaTriggerId);
+					packet.Finish();
+				});
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("SendAreaTriggerLeft", { { "area_trigger_id", areaTriggerId } });
+			}
+		}
+
 		void luaStartAttack(const std::string& guid)
 		{
 			g_runtime->session->GetContext().StartAutoAttack(guidFromString(guid));
@@ -3106,6 +3121,7 @@ namespace mmo
 				luabind::def_lambda("IsFalling", &luaIsFalling),
 				luabind::def_lambda("WaitUntilLanded", &luaWaitUntilLanded),
 				luabind::def_lambda("SendAreaTrigger", &luaSendAreaTrigger),
+				luabind::def_lambda("SendAreaTriggerLeft", &luaSendAreaTriggerLeft),
 				luabind::def_lambda("SendChatImpl", &luaSendChat),
 				luabind::def_lambda("GetPartyChatCount", []() { return static_cast<uint32>(g_runtime->partyChats.size()); }),
 				luabind::def_lambda("GetLastPartyChat", []() { return g_runtime->partyChats.empty() ? std::string() : g_runtime->partyChats.back(); }),

@@ -9,6 +9,7 @@
 #include "game_protocol/enter_node.h"
 
 #include "player_manager.h"
+#include "session_limits.h"
 
 #include "base/non_copyable.h"
 #include "base/localization.h"
@@ -117,6 +118,15 @@ namespace mmo
 		/// Determines whether the player is authentificated.
 		/// @returns true if the player is authentificated.
 		bool IsAuthenticated() const { return !m_sessionKey.isZero(); }
+
+		/// Gets the IP address of the client.
+		const std::string& GetAddress() const { return m_address; }
+
+		/// Gets when the client connected.
+		GameTime GetConnectedAt() const { return m_connectedAt; }
+
+		/// Gets how many bytes wait to be sent to the client.
+		size_t GetPendingSendSize() const { return m_connection ? m_connection->GetPendingSendSize() : 0; }
 
 		/// Gets the account name the player is logged in with.
 		const std::string &GetAccountName() const { return m_accountName; }
@@ -595,6 +605,8 @@ namespace mmo
 		const proto::Project &m_project;
 		std::shared_ptr<Client> m_connection;
 		std::string m_address;	   // IP address in string format
+		GameTime m_connectedAt = GetAsyncTimeMs();
+		ClientRequestLimiter m_requestLimiter{ m_connectedAt };
 		std::string m_accountName; // Account name in uppercase letters
 		uint32 m_build;			   // Build version: 0.0.0.XXXXX
 		LocaleIndex m_locale = LocaleIndex::enUS; // Client locale, used to serve localized game data

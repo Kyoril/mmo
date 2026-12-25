@@ -5,7 +5,7 @@ Two constants describe what a binary can say on the wire:
 | Constant | Defined in | Current |
 |---|---|---|
 | `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 18 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 58 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 59 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -127,6 +127,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 59 | 2026-12-24 | Field visibility: object updates and creation blocks of units and players carry only the fields their receiver may see (see [field-visibility.md](field-visibility.md)), creation blocks 0 for the others. Clients redraw another player's equipment on changes of its `VisibleItem` fields instead of its inventory slots, which they are no longer sent. `VisibleItem1_CREATOR` no longer shares its index with `TalentPoints`, which moves it and every later player field up by one |
 | 58 | 2026-12-24 | No change on the wire: `FieldMap` keeps its change marks in as many words as the object has fields. The bump is only there because `field_map.h` belongs to the fingerprinted files; the tests in `test_field_map.cpp` compare the bytes with ones built by hand |
 | 57 | 2026-12-23 | Game master commands for the pool: client->realm `GmShardDrain` (uint8-counted shard id), `GmNodeList` (empty), `GmNodeRetire` (uint8-counted node name, uint32 seconds) and `GmNodeRetireCancel` (uint8-counted node name), realm->client `GmNodeListResult` (see `game/shard_list.h`) |
 | 56 | 2026-12-22 | Merging shards: realm->client `WorldClosing` (uint8 world_closing_notice, uint32 seconds, uint8-counted name), client->realm `SwitchWorldNow` (empty) and `GmShardClose` (uint8-counted shard id, uint32 seconds) |

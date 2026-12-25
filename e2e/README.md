@@ -222,7 +222,9 @@ item whose spell targets a creature; false if the backpack holds no such item),
 stands the character up), `CyclePose()`,
 `SendAreaTrigger(areaTriggerId)` (reports area-trigger entry — the real client
 detects the overlap locally, the headless client reports it explicitly; the
-server validates the player's position, so walk inside the area first)
+server validates the player's position, so walk inside the area first),
+`SendAreaTriggerLeft(areaTriggerId)` (reports that the character left it; the server fires a trigger
+once per visit, so report this before entering the same one again)
 
 GM commands (server must run with dev commands; the test account has GM level 3):
 `GM.AddItem(itemId, count)`, `GM.LearnSpell(spellId)`, `GM.LearnEmote(emoteId)`, `GM.LevelUp(levels)`,

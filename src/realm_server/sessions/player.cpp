@@ -129,6 +129,7 @@ namespace mmo
 
 		m_connection->resetListener();
 		m_connection->close();
+		m_manager.OnConnectionClosing(m_connection);
 		m_connection.reset();
 
 		// May be the end of this object.
@@ -229,6 +230,18 @@ namespace mmo
 		const CrashContextScope crashContext("client packet 0x%04x from account %llu '%s', character 0x%016llx",
 			static_cast<uint32>(packetId), static_cast<unsigned long long>(m_accountId), m_accountName.c_str(),
 			static_cast<unsigned long long>(GetCharacterGuid()));
+		switch (m_requestLimiter.Check(packetId, GetAsyncTimeMs()))
+		{
+		case PacketVerdict::Disconnect:
+			WLOG("Client " << m_address << " (account " << m_accountId << ") sends too many packets, disconnecting it");
+			return PacketParseResult::Disconnect;
+		case PacketVerdict::Ignore:
+			// Not logged: a flood of packets must not become a flood of log lines
+			return PacketParseResult::Pass;
+		default:
+			break;
+		}
+
 		if (packetId == game::client_realm_packet::KeepAlive)
 		{
 			return PacketParseResult::Pass;

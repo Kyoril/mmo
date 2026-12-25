@@ -99,3 +99,29 @@ TEST_CASE_METHOD(BrokenOffhandFixture, "A broken off-hand weapon stops swinging 
 	REQUIRE_FALSE(item->IsBroken());
 	CHECK(Swings(*creature, OffhandSpellId, longWait));
 }
+
+TEST_CASE_METHOD(BrokenOffhandFixture, "Starting the attack again does not bring the next off-hand swing forward", "[broken_offhand]")
+{
+	constexpr uint32 offhandDelay = 1000;
+	offhand->set_delay(offhandDelay);
+
+	const auto player = SpawnPlayer(4);
+	weapon_tests::Equip(*player, project, *mainhand, player_equipment_slots::Mainhand);
+	weapon_tests::Equip(*player, project, *offhand, player_equipment_slots::Offhand);
+	player->NotifyCanDualWield(true);
+
+	const auto creature = SpawnCreature(*rockUnit, Vector3(1.0f, 0.0f, 0.0f));
+	player->StartAttack(creature);
+
+	const auto longWait = std::chrono::milliseconds(8000);
+	REQUIRE(Swings(*creature, OffhandSpellId, longWait));
+
+	const GameTime swungBefore = GetAsyncTimeMs();
+	player->StopAttack();
+	player->StartAttack(creature);
+	REQUIRE(player->IsAttacking(creature));
+	REQUIRE(Swings(*creature, OffhandSpellId, longWait));
+
+	// It used to come after half the time
+	CHECK(GetAsyncTimeMs() - swungBefore >= offhandDelay * 3 / 4);
+}
