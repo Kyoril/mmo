@@ -23,7 +23,7 @@ namespace mmo
 		using pcg::graph::PropertyType;
 
 		/// Asset kinds an Asset or AssetList property can pick (content a graph places or reads).
-		const std::set<String> s_propertyAssetExtensions = { ".hmsh", ".hwmo", ".hmat", ".hmi", ".htex", ".hpar", ".hsec", ".hpcgg" };
+		const std::set<String> s_propertyAssetExtensions = { ".hmsh", ".hwmo", ".hmat", ".hmi", ".htex", ".hpar", ".hsec", ".hpcgg", ".hriv" };
 
 		/// The extension list of s_propertyAssetExtensions in widget hint form (".a;.b").
 		String PropertyAssetExtensionList()
