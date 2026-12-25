@@ -201,6 +201,7 @@ namespace mmo
 
 		static ConsoleVar *s_viewDistanceVar = nullptr;
 		static ConsoleVar *s_foliageLodVar = nullptr;
+		static ConsoleVar *s_propDistanceVar = nullptr;
 
 		static ConsoleVar *s_foliageEnabledVar = nullptr;
 		static ConsoleVar *s_foliageDensityVar = nullptr;
@@ -1722,6 +1723,16 @@ namespace mmo
 			m_foliage->Update(m_playerController->GetCamera());
 		}
 
+		// How far props are drawn; a cutscene shows everything from further away. Read every frame like the
+		// view distance below, so a change in the options shows at once.
+		if (m_playerController)
+		{
+			// During a cutscene everything is drawn this much further away than the default
+			constexpr float CutsceneRenderingDistanceScale = 4.0f;
+			const float propDistance = s_propDistanceVar ? std::clamp(s_propDistanceVar->GetFloatValue(), 0.25f, 4.0f) : 1.0f;
+			m_playerController->GetCamera().SetRenderingDistanceScale(m_cutsceneDetail ? CutsceneRenderingDistanceScale : propDistance);
+		}
+
 		// Cull distant authored instanced foliage (trees) by the configured view distance. Applying
 		// the cvar value here every frame keeps it correct regardless of page streaming / world
 		// reloads, and the cull itself only touches chunks whose visibility actually changed.
@@ -2829,6 +2840,7 @@ namespace mmo
 		// change handler is required. A very large value = unlimited (render everything).
 		s_viewDistanceVar = ConsoleVarMgr::RegisterConsoleVar("ViewDistance", "Maximum render distance for environment objects like trees (world units). Lower values improve performance in dense forests.", "600");
 		s_foliageLodVar = ConsoleVarMgr::RegisterConsoleVar("gxFoliageLodDistance", "Factor on the distances from which on trees and bushes are drawn with simplified models. Larger keeps the detail longer, 0 = always full detail.", "1");
+		s_propDistanceVar = ConsoleVarMgr::RegisterConsoleVar("gxPropDistance", "Factor on the distances up to which props such as crates, fences and furniture are drawn (0.25 to 4). Every prop has a distance that fits its size.", "1");
 
 		s_terrainLodEnabledVar = ConsoleVarMgr::RegisterConsoleVar("TerrainLodEnabled", "Enable or disable terrain level of detail", "1");
 		m_cvarChangedSignals += s_terrainLodEnabledVar->Changed.connect(this, &WorldState::OnTerrainLodEnabledChanged);
@@ -2957,6 +2969,8 @@ namespace mmo
 		ConsoleVarMgr::UnregisterConsoleVar("ViewDistance");
 		ConsoleVarMgr::UnregisterConsoleVar("gxFoliageLodDistance");
 		s_foliageLodVar = nullptr;
+		ConsoleVarMgr::UnregisterConsoleVar("gxPropDistance");
+		s_propDistanceVar = nullptr;
 		ConsoleVarMgr::UnregisterConsoleVar("TerrainFarRadius");
 		ConsoleVarMgr::UnregisterConsoleVar("StreamingBudgetMs");
 		s_streamingBudgetVar = nullptr;

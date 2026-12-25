@@ -32,9 +32,10 @@ log store, a plank shack, the unfinished log house of quest 139, the pigsty and 
 `Models/FalwynPlains/Buildings/Rough`. Wells, buckets and troughs use `Props/Village/Water_Vessel.hmi`, still water
 tuned for a depth of a few centimetres.
 
-- **Training dummies** are creatures (unit 40, cannot die). Four stand in the practice yard, two are free for players.
-- **Recruits** (unit 236) strike on a timer: trigger 344 picks one of 340 to 343, 346 is for the one without a dummy.
-  The strikes are spell visualizations 193 to 196, played with `PlaySpellVisual`; no fight takes place. Their sword
+- **Training dummies** are creatures (unit 40, cannot die) and face away from the fence. Five stand in the practice yard, two are free for players.
+  Their mesh `Training_Dummy.hmsh` is the mannequin turned a quarter, because a unit looks along another axis than it.
+- **Recruits** (unit 236) strike on a timer: trigger 344 picks one of 340 to 343.
+  The strikes are spell visualizations 193 and 194, played with `PlaySpellVisual`; no fight takes place. Their sword
   (item display 478) has the hand as its sheathed place too, because creatures only draw in combat.
 - **Day and night**: instance trigger 349 runs 347 from 6 to 21 o'clock and 348 otherwise. By day settlers walk between
   well, cabin, sawyer's yard, stalls and paddock and the recruits practise; by night two sleep at the tents, two sit at

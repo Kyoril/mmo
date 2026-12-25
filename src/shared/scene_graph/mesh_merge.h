@@ -8,7 +8,9 @@
 
 #include "math/matrix4.h"
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <memory>
 #include <utility>
@@ -42,7 +44,25 @@ namespace mmo
 		MaterialPtr material;
 		std::vector<WorldModelMergeVertex> vertices;
 		std::vector<uint32> indices;
+
+		/// @brief Bounding radius of the largest placement in the bucket.
+		float largestRadius = 0.0f;
+
+		/// @brief Sum of the squared bounding radii of all placements in the bucket.
+		float squaredRadiusSum = 0.0f;
+
+		/// @brief Accounts for a placement in the radii.
+		/// @param radius Bounding radius of the placement after its scale.
+		void AddPlacementRadius(const float radius)
+		{
+			largestRadius = std::max(largestRadius, radius);
+			squaredRadiusSum += radius * radius;
+		}
 	};
+
+	/// @brief Tells up to which distance the merged submesh of a bucket is drawn
+	///        (SubMesh::GetMaxViewDistance), 0 = always.
+	using MeshMergeViewDistance = std::function<float(const MeshMergeBucket&)>;
 
 	/// @brief Merge buckets by material name.
 	using MeshMergeBuckets = std::map<String, MeshMergeBucket>;
@@ -66,8 +86,9 @@ namespace mmo
 	///          when the vertices allow it. The bounds cover every vertex.
 	/// @param name Name of the new (unmanaged) mesh.
 	/// @param buckets The geometry by material. Left unchanged.
+	/// @param viewDistance View distance of the submeshes; without it they are drawn as far as the mesh.
 	/// @return The mesh, or null when every bucket is empty.
-	MeshPtr CreateMergedMesh(const String& name, MeshMergeBuckets& buckets);
+	MeshPtr CreateMergedMesh(const String& name, MeshMergeBuckets& buckets, const MeshMergeViewDistance& viewDistance = {});
 
 	/// @brief Submesh geometry read back once per distinct submesh, however often it is placed.
 	class MeshReadBackCache final

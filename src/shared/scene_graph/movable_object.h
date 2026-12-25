@@ -89,6 +89,7 @@ namespace mmo
 		mutable Sphere m_worldBoundingSphere;
 		mutable bool m_worldAABBDirty{ true };
 		bool m_renderingDisabled;
+		bool m_distanceFromBounds{ false };
 		bool m_castShadows{ true };
 		float m_opacity{ 1.0f };
 		void* m_userObject{ nullptr };
@@ -141,10 +142,14 @@ namespace mmo
 
 		virtual void SetCurrentCamera(Camera& cam);
 
+		/// @brief Squared distance rendering distances are compared with, 0 without a parent node.
+		/// @see SetRenderingDistanceFromBounds
+		[[nodiscard]] float GetSquaredRenderingDepth(const Camera& cam) const;
+
 		/// @brief Lifts the rendering-distance cull (SetRenderingDistance) decided by the last SetCurrentCamera.
 		/// @remark Shadow cascades use this: their frustum bounds the casters, and a distance cut-off that moves
 		///         with the camera made low-sun shadows and light shafts pop while walking.
-		void ClearRenderingDistanceCull() { m_beyondFarDistance = false; }
+		virtual void ClearRenderingDistanceCull() { m_beyondFarDistance = false; }
 
 		[[nodiscard]] virtual const AABB& GetBoundingBox() const = 0;
 
@@ -188,6 +193,11 @@ namespace mmo
 		}
 
 		[[nodiscard]] virtual float GetRenderingDistance() const { return m_upperDistance; }
+
+		/// @brief Measures rendering distances from the object's world bounding box instead of its node.
+		/// @remark For objects made of many placements (merged world model geometry), whose node says
+		///         nothing about how close the nearest placement is.
+		void SetRenderingDistanceFromBounds(const bool fromBounds) { m_distanceFromBounds = fromBounds; }
 
 		virtual void SetRenderingMinPixelSize(const float pixelSize)
 		{

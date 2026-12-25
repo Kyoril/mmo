@@ -1,6 +1,8 @@
 
 #include "world_deserializer.h"
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -28,6 +30,7 @@
 #include "scene_graph/world_model.h"
 #include "scene_graph/world_model_instance.h"
 #include "scene_graph/world_model_manager.h"
+#include "scene_graph/world_model_merge.h"
 #include "base/profiler.h"
 
 namespace mmo
@@ -341,8 +344,11 @@ namespace mmo
 		node->AttachObject(*entity);
 		entity->SetQueryFlags(1 | (1 << 6));
 
-		// TODO: Save distance or take from mesh
-		entity->SetRenderingDistance(256.0f);
+		// Small props disappear earlier than large ones, at about the same size on screen
+		constexpr float MaxEntityViewDistance = 256.0f;
+		const float maxScale = std::max({ std::abs(scale.x), std::abs(scale.y), std::abs(scale.z) });
+		const float radius = entity->GetMesh() ? entity->GetMesh()->GetBoundRadius() * maxScale : MaxEntityViewDistance;
+		entity->SetRenderingDistance(std::min(GetPropViewDistance(radius), MaxEntityViewDistance));
 
 		const PagePosition page = GetPagePosition(position);
 		m_entities.emplace(uniqueId, EntityPlacement{ .pageIndex= BuildPageIndex(page.x(), page.y()), .entity= entity, .node= node });
