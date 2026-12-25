@@ -41,6 +41,9 @@ namespace mmo
 		bool SwitchSubsystem(game::Subsystem subsystem, bool isEnabled);
 
 	public:
+		/// Gets the name of the realm. Empty until the service has answered.
+		[[nodiscard]] const String& GetName() const { return m_name; }
+
 		[[nodiscard]] const String& GetMotd() const { return m_motd; }
 
 		/// Gets the time of day in milliseconds since midnight.
@@ -55,6 +58,7 @@ namespace mmo
 	private:
 		std::function<GameTime()> m_systemTimeOfDay;
 		std::function<GameTime()> m_now;
+		String m_name;
 		String m_motd;
 
 		/// From the time of day of this machine to the one of the realm.

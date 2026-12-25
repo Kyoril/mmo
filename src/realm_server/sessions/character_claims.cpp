@@ -101,7 +101,12 @@ namespace mmo
 		}
 
 		// The next owner may be another worker, which would read the old data.
-		m_afterWrites(held->first, [this, character = held->first, claim = held->second.claim]() { Release(character, claim); });
+		++m_writing;
+		m_afterWrites(held->first, [this, character = held->first, claim = held->second.claim]()
+		{
+			--m_writing;
+			Release(character, claim);
+		});
 		return m_held.erase(held);
 	}
 

@@ -1,0 +1,93 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#pragma once
+
+#include "cluster_report.h"
+#include "login_connector.h"
+#include "realm_context.h"
+#include "realm_databases.h"
+#include "repeating_timer.h"
+#include "nodes/node_server.h"
+#include "services/administration/account_deletion_service.h"
+#include "services/channels/channel_service.h"
+#include "services/directory/directory_service.h"
+#include "services/friends/friend_service.h"
+#include "services/gate/gate_service.h"
+#include "services/groups/group_service.h"
+#include "services/guilds/guild_service.h"
+#include "services/operations/operations_service.h"
+#include "services/placement/placement_service.h"
+
+#include "base/non_copyable.h"
+#include "base/signal.h"
+
+#include <memory>
+#include <optional>
+
+namespace mmo
+{
+	class WebService;
+
+	/// The part of the realm there is only one of: the services, the world nodes and their shards, the connection to the login
+	/// server and the REST API.
+	class Hub final : public NonCopyable
+	{
+	public:
+		/// Creates the services. Workers of this process can be created afterwards, but nothing is answered from the database
+		/// before Load.
+		explicit Hub(const RealmContext& context, RealmDatabases& databases);
+
+		~Hub() override;
+
+	public:
+		/// Fired once at the end of a shutdown, when the nodes are gone or did not go in time.
+		signal<void()> finished;
+
+	public:
+		/// Whether world nodes can log in. If not, there was no secure randomness.
+		[[nodiscard]] bool IsUsable() const { return m_nodeServer.IsUsable(); }
+
+		/// Introduces the worker of this process.
+		void AddOwnWorker(WorkerId worker);
+
+		/// Loads guilds and groups. Runs the io service until they are there.
+		/// @returns false if the process was told to end meanwhile.
+		[[nodiscard]] bool Load();
+
+		/// Logs in at the login server and opens the REST API.
+		[[nodiscard]] bool Open();
+
+		/// Ends the realm without a countdown.
+		void StopNow();
+
+		/// Closes everything at once.
+		void Close();
+
+	private:
+		void ConnectNodes();
+		void FinishOnceEmpty(GameTime deadline);
+
+	private:
+		RealmContext m_context;
+		RealmDatabases& m_databases;
+		std::shared_ptr<LoginConnector> m_loginConnector;
+		DirectoryService m_directory;
+		GateService m_gate;
+		NodeServer m_nodeServer;
+		OperationsService m_operations;
+		FriendService m_friends;
+
+		/// Has to exist before the guilds and groups are loaded, which it hears about.
+		PlacementService m_placement;
+		GuildService m_guilds;
+		ChannelService m_channels;
+		GroupService m_groups;
+		ClusterReport m_clusterReport;
+		AccountDeletionService m_accountDeletions;
+		std::unique_ptr<WebService> m_webService;
+		scoped_connection_container m_connections;
+		std::optional<RepeatingTimer> m_linkTimer;
+		std::optional<RepeatingTimer> m_serviceTimer;
+		std::optional<RepeatingTimer> m_channelTimer;
+	};
+}

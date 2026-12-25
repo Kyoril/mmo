@@ -141,12 +141,6 @@ namespace mmo
 		/// Gets the player whose character waits in the login queue, or nullptr.
 		[[nodiscard]] Player* FindWaiting(uint64 characterGuid) const;
 
-		/// Sets the name of this realm (reported with bug reports).
-		void SetRealmName(String name) { m_realmName = std::move(name); }
-
-		/// Gets the name of this realm.
-		const String& GetRealmName() const { return m_realmName; }
-
 	private:
 
 		/// Kicks a player by the id of its connection, if it is still there.
@@ -178,6 +172,5 @@ namespace mmo
 
 		/// By character.
 		std::unordered_map<uint64, Player*> m_waiting;
-		String m_realmName;
 	};
 }

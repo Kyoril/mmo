@@ -51,6 +51,9 @@ namespace mmo
 		/// Gets the world node that has the character or was asked to take it.
 		[[nodiscard]] std::optional<NodeId> GetNode(uint64 character) const;
 
+		/// Whether nobody uses a character any more and everything about them is written.
+		[[nodiscard]] bool IsEmpty() const { return m_held.empty() && m_writing == 0; }
+
 	private:
 		struct Held
 		{
@@ -73,5 +76,8 @@ namespace mmo
 		AfterWrites m_afterWrites;
 		uint64 m_nextClaim = 1;
 		HeldCharacters m_held;
+
+		/// How many characters are no longer needed but not written yet.
+		size_t m_writing = 0;
 	};
 }

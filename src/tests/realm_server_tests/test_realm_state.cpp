@@ -97,3 +97,12 @@ TEST_CASE_METHOD(RealmStateFixture, "A worker knows which of the realm's feature
 	CHECK_FALSE(state.SwitchSubsystem(game::subsystem::Guild, true));
 	CHECK(isAvailable(game::subsystem::Guild));
 }
+
+TEST_CASE_METHOD(RealmStateFixture, "A worker learns the name of the realm", "[realm_state]")
+{
+	CHECK(state.GetName().empty());
+	RealmStateKnown known;
+	known.name = "Haven";
+	state.Fill(known);
+	CHECK(state.GetName() == "Haven");
+}

@@ -30,11 +30,6 @@ namespace mmo
 		bus.Subscribe<TimeOfDayChanged>(bus.GetWorker(), [this](const TimeOfDayChanged& event) { m_state.SetTimeOfDay(event.timeOfDay); });
 		bus.Subscribe<ShutdownAnnounced>(bus.GetWorker(), [this](const ShutdownAnnounced& event) { OnShutdownAnnounced(event.seconds); });
 		bus.Subscribe<SubsystemSwitched>(bus.GetWorker(), [this](const SubsystemSwitched& event) { OnSubsystemSwitched(event.id, event.isEnabled != 0); });
-		bus.Answer<StopSessions>(bus.GetWorker(), [this](Endpoint, const StopSessions&, const std::function<void(SessionsStopped)>& answer)
-		{
-			m_playerManager.DisconnectAll(auth::session_kick_reason::RealmShutdown);
-			answer({});
-		});
 
 		// Events that overtake the answer are contained in it.
 		bus.Request<AskRealmState>(bus.GetWorker(), Operations, {}, [this](const std::optional<RealmStateKnown>& state)

@@ -52,7 +52,7 @@ namespace
 
 		OperationsFixture()
 		{
-			service = std::make_unique<OperationsService>(bus, asyncDatabase, *this, timers.Clock(), timers.Scheduler(), [this]() { return systemTime; });
+			service = std::make_unique<OperationsService>(bus, asyncDatabase, *this, "Haven", timers.Clock(), timers.Scheduler(), [this]() { return systemTime; });
 			service->stopping.connect([this]() { log.emplace_back("stopping"); });
 			service->nodesStopped.connect([this]() { log.emplace_back("nodes stopped"); });
 
@@ -290,7 +290,7 @@ TEST_CASE("Who orders an immediate shutdown hears of it before anything stops", 
 	// The timers and the messages of the realm run in the same loop, in the order they were queued.
 	f.service = nullptr;
 	MessageBus bus{ [&f](std::function<void()> work) { f.queue.push_back(std::move(work)); }, [&f]() { return f.now; }, true };
-	OperationsService service{ bus, f.asyncDatabase, f, [&f]() { return f.now; }, [&f](std::function<void()> work, GameTime) { f.queue.push_back(std::move(work)); } };
+	OperationsService service{ bus, f.asyncDatabase, f, "Haven", [&f]() { return f.now; }, [&f](std::function<void()> work, GameTime) { f.queue.push_back(std::move(work)); } };
 	service.stopping.connect([&f]() { f.log.emplace_back("stopping"); });
 	bus.Request<ScheduleShutdown>(Caller, Operations, { 0 }, [&f](const std::optional<ShutdownOrdered>& answer)
 	{
@@ -416,4 +416,9 @@ TEST_CASE("The nodes end when the players of every worker are logged out", "[ope
 		f.AdvanceSeconds(0);
 		CHECK(f.TakeLog() == Lines{ "stopping", "nodes: stop", "nodes stopped" });
 	}
+}
+
+TEST_CASE_METHOD(OperationsFixture, "Workers learn the name of the realm", "[operations]")
+{
+	CHECK(State().name == "Haven");
 }

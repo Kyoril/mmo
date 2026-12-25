@@ -10,10 +10,11 @@
 
 namespace mmo
 {
-	OperationsService::OperationsService(MessageBus& bus, AsyncMOTDDatabase& database, IRealmNodes& nodes, ShutdownManager::Clock clock, ShutdownManager::Scheduler scheduler,
+	OperationsService::OperationsService(MessageBus& bus, AsyncMOTDDatabase& database, IRealmNodes& nodes, String realmName, ShutdownManager::Clock clock, ShutdownManager::Scheduler scheduler,
 		TimeOfDayManager::SystemTimeOfDayProvider systemTimeOfDay)
 		: m_bus(bus)
 		, m_nodes(nodes)
+		, m_realmName(std::move(realmName))
 		, m_motd(database)
 		, m_timeOfDay(std::move(systemTimeOfDay))
 		, m_shutdown(std::move(clock), std::move(scheduler))
@@ -86,6 +87,7 @@ namespace mmo
 	RealmStateKnown OperationsService::Describe() const
 	{
 		RealmStateKnown state;
+		state.name = m_realmName;
 		state.motd = m_motd.GetMessageOfTheDay();
 		state.timeOfDay = m_timeOfDay.GetTimeOfDay();
 		state.systemTimeOfDay = m_timeOfDay.GetSystemTimeOfDay();

@@ -2,6 +2,7 @@
 
 #include "bug_report_module.h"
 
+#include "sessions/realm_state.h"
 #include "sessions/world.h"
 
 #include "base/clock.h"
@@ -42,7 +43,7 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		world->SendBugReport(player.GetCharacterGuid(), player.GetAccountId(), player.GetCharacterName(), player.GetManager().GetRealmName(), payload);
+		world->SendBugReport(player.GetCharacterGuid(), player.GetAccountId(), player.GetCharacterName(), player.GetManager().GetRealmState().GetName(), payload);
 		return PacketParseResult::Pass;
 	}
 
