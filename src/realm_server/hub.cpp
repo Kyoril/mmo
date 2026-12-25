@@ -86,7 +86,14 @@ namespace mmo
 		// Before anything lets the io service run, so that no node is missed.
 		ConnectNodes();
 
-		m_linkTimer.emplace(context.timers, constants::OneSecond / 4, [this]() { m_nodeServer.Update(); });
+		m_linkTimer.emplace(context.timers, constants::OneSecond / 4, [this]()
+		{
+			m_nodeServer.Update();
+			if (m_hubServer)
+			{
+				m_hubServer->Update();
+			}
+		});
 		m_serviceTimer.emplace(context.timers, constants::OneSecond, [this]()
 		{
 			m_accountDeletions.Update(m_context.timers.GetNow());
@@ -154,6 +161,39 @@ namespace mmo
 		return !m_context.isStopping;
 	}
 
+	bool Hub::OpenForWorkers()
+	{
+		m_hubServer = std::make_unique<HubServer>(m_context.bus, m_context.port,
+			[this](LinkKind, const String& name, std::function<void(std::optional<LinkCredentials>)> found)
+			{
+				m_databases.workers.asyncRequest([found = std::move(found)](const std::optional<WorkerAuthData>& data)
+				{
+					found(data ? std::make_optional(LinkCredentials{ data->id, data->name, data->s, data->v }) : std::nullopt);
+				}, &IWorkerDatabase::GetWorkerAuthData, name);
+			},
+			[&timers = m_context.timers]() { return timers.GetNow(); });
+		if (!m_hubServer->IsUsable())
+		{
+			ELOG("No secure random numbers available, workers could not log in");
+			return false;
+		}
+
+		m_connections += m_hubServer->workerJoined.connect([this](const LinkMember& worker)
+		{
+			const auto number = static_cast<WorkerId>(worker.number);
+			ILOG("Worker " << worker.credentials.name << " logged in from " << worker.remoteAddress << " and is worker " << number);
+			m_gate.AddWorker(number, worker.credentials.name);
+			m_nodeServer.AddWorker(number, worker.publicAddress, worker.publicPort);
+		});
+		m_connections += m_hubServer->workerLost.connect([this](const WorkerId worker)
+		{
+			WLOG("Worker " << worker << " is gone");
+			m_gate.RemoveWorker(worker);
+			m_nodeServer.RemoveWorker(worker);
+		});
+		return true;
+	}
+
 	bool Hub::Open()
 	{
 		if (const auto worlds = m_databases.GetPrimary().ListWorlds())
@@ -184,12 +224,14 @@ namespace mmo
 
 	void Hub::FinishOnceEmpty(const GameTime deadline)
 	{
-		const size_t remaining = m_nodeServer.GetCount();
-		if (remaining == 0 || m_context.timers.GetNow() >= deadline)
+		const size_t nodes = m_nodeServer.GetCount();
+		const size_t workers = m_hubServer ? m_hubServer->GetCount() : 0;
+		const bool isEmpty = nodes == 0 && workers == 0;
+		if (isEmpty || m_context.timers.GetNow() >= deadline)
 		{
-			if (remaining != 0)
+			if (!isEmpty)
 			{
-				WLOG(remaining << " world node(s) did not disconnect in time - stopping anyway");
+				WLOG(nodes << " world node(s) and " << workers << " worker(s) did not disconnect in time - stopping anyway");
 			}
 			finished();
 			return;
@@ -208,6 +250,10 @@ namespace mmo
 
 		// World nodes learn that it is on purpose, and look for the next realm process.
 		m_nodeServer.Stop();
+		if (m_hubServer)
+		{
+			m_hubServer->Stop();
+		}
 
 		// An open socket with a pending read is outstanding io work like any other. tools/shutdown_check.py cannot see it: it
 		// runs the realm without a login server, so the connector is never connected there.

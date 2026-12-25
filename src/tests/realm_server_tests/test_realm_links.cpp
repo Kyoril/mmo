@@ -86,7 +86,7 @@ namespace
 	/// A worker process: a bus and its link to the hub.
 	struct TestWorker
 	{
-		explicit TestWorker(LinkFixture& f, const String& name = "WORKER1", const String& password = Password, uint16 loginPort = 0);
+		explicit TestWorker(LinkFixture& f, const String& name = "WORKER1", const String& password = Password, uint16 loginPort = 0, const String& address = "127.0.0.1");
 
 		MessageBus bus;
 		LinkPort port;
@@ -98,6 +98,7 @@ namespace
 		std::vector<WorkerId> ready;
 		int32 hubLost = 0;
 		std::vector<uint32> received;
+		std::vector<KnownPeer> known;
 	};
 
 	struct LinkFixture : LinkTestLoop
@@ -123,12 +124,19 @@ namespace
 		std::vector<int32> signals;
 		std::vector<std::pair<Endpoint, uint32>> received;
 
+		/// Where the workers that came are reached.
+		std::vector<String> places;
+
 		LinkFixture()
 		{
 			database.Add(1, "WORKER1");
 			database.Add(2, "WORKER2");
 			bus.SetHub();
-			hub.workerJoined.connect([this](const WorkerId worker, const String&) { signals.push_back(worker); });
+			hub.workerJoined.connect([this](const LinkMember& worker)
+			{
+				signals.push_back(static_cast<int32>(worker.number));
+				places.push_back(worker.publicAddress);
+			});
 			hub.workerLost.connect([this](const WorkerId worker)
 			{
 				const std::vector<WorkerId> remaining = bus.GetWorkers();
@@ -151,7 +159,7 @@ namespace
 		}
 	};
 
-	TestWorker::TestWorker(LinkFixture& f, const String& name, const String& password, const uint16 loginPort)
+	TestWorker::TestWorker(LinkFixture& f, const String& name, const String& password, const uint16 loginPort, const String& address)
 		: bus([&f](std::function<void()> work) { asio::post(f.io, std::move(work)); }, [&f]() { return f.now; }, false)
 		, port(f.io, [&f]() { return f.now; }, 0, Loopback)
 		, links(f.io, bus, port, [&f]() { return f.now; })
@@ -168,8 +176,12 @@ namespace
 			}
 		});
 		connector.hubLost.connect([this]() { ++hubLost; });
-		connector.peersChanged.connect([this](const std::vector<KnownPeer>& peers) { links.SetPeers(peers); });
-		connector.Login("127.0.0.1", loginPort ? loginPort : f.wire.GetPort(), name, HashOf(name, password), "127.0.0.1", peerWire.GetPort());
+		connector.peersChanged.connect([this](const std::vector<KnownPeer>& peers)
+		{
+			known = peers;
+			links.SetPeers(peers);
+		});
+		connector.Login("127.0.0.1", loginPort ? loginPort : f.wire.GetPort(), name, HashOf(name, password), address, peerWire.GetPort());
 		f.workers.push_back(this);
 	}
 
@@ -203,6 +215,35 @@ TEST_CASE("A worker logs in and gets its number", "[realm_links]")
 	CHECK(f.received == std::vector<std::pair<Endpoint, uint32>>{ { Endpoint::Worker(2), 5 } });
 	CHECK(first.received == std::vector<uint32>{ 6 });
 	CHECK(second.received.empty());
+}
+
+TEST_CASE("A worker that names no address is reached where it comes from", "[realm_links]")
+{
+	LinkFixture f;
+	TestWorker first{ f, "WORKER1", Password, 0, "" };
+	REQUIRE(f.RunUntil([&]() { return !first.ready.empty(); }));
+	TestWorker second{ f, "WORKER2", Password, 0, "worker.example" };
+	REQUIRE(f.RunUntil([&]() { return !first.known.empty() && !second.known.empty(); }));
+
+	CHECK(f.places == std::vector<String>{ "127.0.0.1", "worker.example" });
+	CHECK(second.known.front().address == "127.0.0.1");
+	CHECK(first.known.front().address == "worker.example");
+}
+
+TEST_CASE("A worker that starts before the hub joins later", "[realm_links]")
+{
+	LinkFixture f;
+	f.hub.Stop();
+	TestWorker worker{ f };
+	REQUIRE(f.PassUntil([&]() { return f.wire.connections >= 3; }));
+	CHECK(worker.ready.empty());
+
+	HubServer hub{ f.bus, f.hubPort, f.lookup, [&f]() { return f.now; } };
+	REQUIRE(f.PassUntil([&]() { hub.Update(); return !worker.ready.empty(); }));
+	CHECK(hub.GetCount() == 1);
+	CHECK(worker.ready == std::vector<WorkerId>{ 1 });
+	CHECK(worker.hubLost == 0);
+	hub.Stop();
 }
 
 TEST_CASE("A worker that cannot prove its name stays outside", "[realm_links]")
@@ -818,7 +859,7 @@ TEST_CASE("A hub without numbers left refuses new workers", "[realm_links]")
 	f.hub.Stop();
 	HubServer full{ f.bus, f.hubPort, f.lookup, [&f]() { return f.now; }, &game::GenerateNonce, 65534 };
 	std::vector<WorkerId> joined;
-	full.workerJoined.connect([&joined](const WorkerId worker, const String&) { joined.push_back(worker); });
+	full.workerJoined.connect([&joined](const LinkMember& worker) { joined.push_back(static_cast<WorkerId>(worker.number)); });
 	TestWorker last{ f };
 	REQUIRE(f.RunUntil([&]() { return !last.ready.empty(); }));
 

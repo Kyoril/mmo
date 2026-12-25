@@ -52,6 +52,7 @@ namespace mmo
 
 	private:
 		void AnswerWorkers();
+		void ReportLoad();
 		void LogOutAll();
 		void OnClientConnected(std::shared_ptr<PlayerManager::Client> connection);
 

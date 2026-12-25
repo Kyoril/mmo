@@ -89,8 +89,6 @@ namespace mmo
 			m_nodeLinks.Update();
 			CheckFinished();
 		});
-		m_loadTimer.emplace(context.timers, constants::OneSecond, [this]() { m_playerManager.ReportLoad("", 0); });
-
 		// Closes connections that never sign in or do not read
 		m_connections += m_connectionCheck.ended.connect([this]()
 		{
@@ -138,8 +136,19 @@ namespace mmo
 
 		m_connections += m_playerServer->connected().connect([this](std::shared_ptr<PlayerManager::Client> connection) { OnClientConnected(std::move(connection)); });
 		m_playerServer->startAccept();
-		m_playerManager.ReportLoad("", 0);
+
+		// Not before players can come, for the login server would send some.
+		ReportLoad();
+		m_loadTimer.emplace(m_context.timers, constants::OneSecond, [this]() { ReportLoad(); });
 		return true;
+	}
+
+	void Worker::ReportLoad()
+	{
+		// In a realm of one process the login server knows where the players go.
+		const ClusterSettings& cluster = m_context.config.cluster;
+		const bool isAlone = cluster.role == RealmRole::All;
+		m_playerManager.ReportLoad(isAlone ? "" : cluster.clientAddress, isAlone ? 0 : cluster.clientPort);
 	}
 
 	void Worker::OnClientConnected(std::shared_ptr<PlayerManager::Client> connection)

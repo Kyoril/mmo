@@ -4,6 +4,7 @@ mmo_add_test(realm_server_tests
 	game
 	game_server
 	realm_link
+	simple_file_format_hdrs
 	game_protocol
 	auth_protocol
 	math
@@ -16,6 +17,7 @@ mmo_add_test(realm_server_tests
 # program.cpp and world*.cpp are deliberately left out to keep the suite headless and free
 # of MySQL and network link-time requirements.
 target_sources(realm_server_tests PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/configuration.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/database.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/message_bus.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/bus_link.cpp

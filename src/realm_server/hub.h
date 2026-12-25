@@ -7,6 +7,7 @@
 #include "realm_context.h"
 #include "realm_databases.h"
 #include "repeating_timer.h"
+#include "messaging/hub_server.h"
 #include "nodes/node_server.h"
 #include "services/administration/account_deletion_service.h"
 #include "services/channels/channel_service.h"
@@ -29,7 +30,7 @@ namespace mmo
 	class WebService;
 
 	/// The part of the realm there is only one of: the services, the world nodes and their shards, the connection to the login
-	/// server and the REST API.
+	/// server and the REST API. The workers are in this process or log in here.
 	class Hub final : public NonCopyable
 	{
 	public:
@@ -40,7 +41,7 @@ namespace mmo
 		~Hub() override;
 
 	public:
-		/// Fired once at the end of a shutdown, when the nodes are gone or did not go in time.
+		/// Fired once at the end of a shutdown, when nodes and other processes are gone or did not go in time.
 		signal<void()> finished;
 
 	public:
@@ -53,6 +54,9 @@ namespace mmo
 		/// Loads guilds and groups. Runs the io service until they are there.
 		/// @returns false if the process was told to end meanwhile.
 		[[nodiscard]] bool Load();
+
+		/// Lets workers of other processes log in, if this one has none.
+		[[nodiscard]] bool OpenForWorkers();
 
 		/// Logs in at the login server and opens the REST API.
 		[[nodiscard]] bool Open();
@@ -85,6 +89,9 @@ namespace mmo
 		ClusterReport m_clusterReport;
 		AccountDeletionService m_accountDeletions;
 		std::unique_ptr<WebService> m_webService;
+
+		/// nullptr if the worker is in this process, and before everything is loaded: what a worker asks has to be answered.
+		std::unique_ptr<HubServer> m_hubServer;
 		scoped_connection_container m_connections;
 		std::optional<RepeatingTimer> m_linkTimer;
 		std::optional<RepeatingTimer> m_serviceTimer;

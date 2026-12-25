@@ -9,13 +9,16 @@
 #include "repeating_timer.h"
 #include "version.h"
 #include "worker.h"
+#include "messaging/hub_connector.h"
 #include "messaging/message_bus.h"
+#include "messaging/peer_links.h"
 
 #include "asio.hpp"
 
 #include "assets/asset_registry.h"
 #include "base/constants.h"
 #include "base/server_crash_handler.h"
+#include "base/sha1.h"
 #include "base/timer_queue.h"
 #include "crash_upload/crash_report_sender.h"
 #include "log/default_log_levels.h"
@@ -26,6 +29,8 @@
 #include "proto_data/project.h"
 #include "realm_link/link_port.h"
 
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -134,18 +139,8 @@ namespace mmo
 			[&ioService](std::function<void()> work) { ioService.post(std::move(work)); } };
 		crashReportSender.Start();
 
-		// Load game data
-		proto::Project project;
-		if (!project.load(config.dataFolder))
-		{
-			ELOG("Failed to load project from folder '" << config.dataFolder << "'!");
-			return 1;
-		}
-
-		AssetRegistry::Initialize(config.dataFolder, {});
-
 		/////////////////////////////////////////////////////////////////////////////////////////////////
-		// Hub and worker
+		// Shutdown signals
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 
 		// Told to end while the realm starts, it stops at the next step. Afterwards the way to end is stopRealm.
@@ -161,17 +156,30 @@ namespace mmo
 			}
 		});
 
-		// Declared before everything that queues database work or sends messages.
-		const std::unique_ptr<RealmDatabases> databases = RealmDatabases::Open(config, project, ioService, true);
-		if (!databases)
+		// Load game data
+		proto::Project project;
+		if (!project.load(config.dataFolder))
 		{
+			ELOG("Failed to load project from folder '" << config.dataFolder << "'!");
 			return 1;
 		}
 
+		AssetRegistry::Initialize(config.dataFolder, {});
+
+		/////////////////////////////////////////////////////////////////////////////////////////////////
+		// Hub and worker
+		/////////////////////////////////////////////////////////////////////////////////////////////////
+
+		const bool hasHub = config.cluster.role != RealmRole::Worker;
+		const bool hasWorker = config.cluster.role != RealmRole::Hub;
+		const auto getNow = [&timerQueue]() { return timerQueue.GetNow(); };
+
+		// Declared before everything that queues database work.
+		std::unique_ptr<RealmDatabases> databases;
 		std::unique_ptr<LinkPort> linkPort;
 		try
 		{
-			linkPort = std::make_unique<LinkPort>(ioService, [&timerQueue]() { return timerQueue.GetNow(); }, config.worldPort, *bindAddress);
+			linkPort = std::make_unique<LinkPort>(ioService, getNow, config.worldPort, *bindAddress);
 		}
 		catch (const BindFailedException&)
 		{
@@ -179,24 +187,30 @@ namespace mmo
 			return 1;
 		}
 
-		MessageBus messageBus{ [&ioService](std::function<void()> work) { ioService.post(std::move(work)); }, [&timerQueue]() { return timerQueue.GetNow(); }, false };
-		const RepeatingTimer portTimer{ timerQueue, constants::OneSecond / 4, [&linkPort]() { linkPort->Update(); } };
+		MessageBus messageBus{ [&ioService](std::function<void()> work) { ioService.post(std::move(work)); }, getNow, false };
+		if (!hasWorker)
+		{
+			messageBus.SetHub();
+		}
+
+		// Only a worker with a process of its own has links to the hub and to other workers.
+		PeerLinks peerLinks{ ioService, messageBus, *linkPort, getNow };
+		HubConnector hubConnector{ ioService, messageBus, getNow };
+		const RepeatingTimer linkTimer{ timerQueue, constants::OneSecond / 4, [&linkPort, &hubConnector, &peerLinks]()
+		{
+			linkPort->Update();
+			hubConnector.Update();
+			peerLinks.Update();
+		} };
 		const RepeatingTimer requestTimer{ timerQueue, constants::OneSecond, [&messageBus]() { messageBus.Update(); } };
 
 		// Keeps the io service alive while the realm has no outstanding io of its own.
 		auto ioWork = std::make_unique<asio::io_context::work>(ioService);
 
 		const RealmContext context{ ioService, timerQueue, config, project, messageBus, *linkPort, *bindAddress, isStopping };
-		Hub hub{ context, *databases };
-		if (!hub.IsUsable())
-		{
-			ELOG("No secure random numbers available, world nodes could not log in");
-			return 1;
-		}
-
-		// Before the io service runs: a world node may log in while the hub loads.
-		Worker worker{ context, *databases };
-		hub.AddOwnWorker(messageBus.GetWorker().GetWorker());
+		std::unique_ptr<Hub> hub;
+		std::unique_ptr<Worker> worker;
+		int32 exitCode = 0;
 
 		const auto close = [&]()
 		{
@@ -206,50 +220,142 @@ namespace mmo
 			// the last packets instead of sending them. An armed timer counts, and so does the wait for a signal.
 			linkPort->Stop();
 			timerQueue.Stop();
-			worker.Close();
-			hub.Close();
+			if (worker)
+			{
+				worker->Close();
+			}
+			if (hub)
+			{
+				hub->Close();
+			}
+			peerLinks.Stop();
+			hubConnector.Stop();
 			messageBus.Stop();
 			asio::error_code error;
 			shutdownSignals->cancel(error);
 			ioWork.reset();
 
 			// Last, so that nothing can still queue work. The pool finishes what is queued: character writes.
-			databases->Stop();
-		};
-
-		if (hub.Load())
-		{
-			if (!hub.Open() || !worker.Open())
+			if (databases)
 			{
-				return 1;
+				databases->Stop();
 			}
-
-			// Hub and worker end one after the other: the players are logged out first, then the nodes are told to go. Until both
-			// are done the database keeps running, so what the nodes send back is still written.
-			stopRealm = [&hub]() { hub.StopNow(); };
-			const auto running = std::make_shared<int>(2);
-			const auto onFinished = [running, &ioService, &close]()
-			{
-				if (--*running == 0)
-				{
-					// Posted, because this comes from a timer and closing stops the timers.
-					ioService.post(close);
-				}
-			};
-			hub.finished.connect(onFinished);
-			worker.finished.connect(onFinished);
-
-			// One thread on purpose. Cross-session access throughout this server goes through raw Player pointers taken from the
-			// managers, which is only sound while one thread runs all of it. See the threading note on PlayerManager.
-			ILOG("The realm server is running");
-		}
-		else
+		};
+		const auto stopEarly = [&close, &ioService]()
 		{
 			close();
+			ioService.run();
+			ILOG("Realm server stopped cleanly");
+			return 0;
+		};
+
+		if (!hasHub)
+		{
+			bool isLoggedIn = false;
+			hubConnector.ready.connect([&isLoggedIn](const WorkerId self)
+			{
+				ILOG("The hub has let this process in as worker " << self);
+				isLoggedIn = true;
+			});
+			hubConnector.peersChanged.connect([&peerLinks](const std::vector<KnownPeer>& peers) { peerLinks.SetPeers(peers); });
+			hubConnector.hubLost.connect([&exitCode, &worker]()
+			{
+				// The realm goes on without its state, so everybody has to log in again. A new process does that best; the
+				// exit code tells whoever watches over this one to start it.
+				ELOG("The hub is lost - saving characters before stopping");
+				exitCode = 1;
+				worker->StopWhenSaved();
+			});
+
+			const ClusterSettings& cluster = config.cluster;
+			String name = cluster.name;
+			std::ranges::transform(name, name.begin(), [](const unsigned char letter) { return static_cast<char>(std::toupper(letter)); });
+			String passwordHash = cluster.passwordHash;
+			ILOG("Waiting for the hub at " << cluster.hubAddress << ":" << cluster.hubPort);
+			hubConnector.Login(cluster.hubAddress, cluster.hubPort, name, sha1ParseHex(passwordHash), cluster.internalAddress, config.worldPort);
+			while (!isLoggedIn && !isStopping)
+			{
+				ioService.run_one();
+			}
+			if (isStopping)
+			{
+				return stopEarly();
+			}
+
+			// From here on until the worker exists the io service may not run: what the hub sends would find nobody.
 		}
 
+		// The hub brings the database up to date before it lets a worker in.
+		databases = RealmDatabases::Open(config, project, ioService, hasHub);
+		if (!databases)
+		{
+			return 1;
+		}
+
+		if (hasHub)
+		{
+			hub = std::make_unique<Hub>(context, *databases);
+			if (!hub->IsUsable())
+			{
+				ELOG("No secure random numbers available, world nodes could not log in");
+				return 1;
+			}
+		}
+		if (hasWorker)
+		{
+			// Before the io service runs: a world node may log in while the hub loads.
+			worker = std::make_unique<Worker>(context, *databases);
+			if (hub)
+			{
+				hub->AddOwnWorker(messageBus.GetWorker().GetWorker());
+			}
+		}
+
+		if (hub && !hub->Load())
+		{
+			return stopEarly();
+		}
+		if ((hub && !hasWorker && !hub->OpenForWorkers()) || (hub && !hub->Open()) || (worker && !worker->Open()))
+		{
+			return 1;
+		}
+
+		// Whatever is in this process ends one after the other: the players are logged out first, then the nodes are told to go.
+		// Until all of it is done the database keeps running, so what the nodes send back is still written.
+		stopRealm = [&hub, &worker]()
+		{
+			if (hub)
+			{
+				hub->StopNow();
+			}
+			else
+			{
+				worker->StopWhenSaved();
+			}
+		};
+		const auto running = std::make_shared<int32>((hub ? 1 : 0) + (worker ? 1 : 0));
+		const auto onFinished = [running, &ioService, &close]()
+		{
+			if (--*running == 0)
+			{
+				// Posted, because this comes from a timer and closing stops the timers.
+				ioService.post(close);
+			}
+		};
+		if (hub)
+		{
+			hub->finished.connect(onFinished);
+		}
+		if (worker)
+		{
+			worker->finished.connect(onFinished);
+		}
+
+		// One thread on purpose. Cross-session access throughout this server goes through raw Player pointers taken from the
+		// managers, which is only sound while one thread runs all of it. See the threading note on PlayerManager.
+		ILOG("The realm server is running");
 		ioService.run();
 		ILOG("Realm server stopped cleanly");
-		return 0;
+		return exitCode;
 	}
 }
