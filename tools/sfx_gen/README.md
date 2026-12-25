@@ -36,3 +36,11 @@ Ask for dry close-mic recordings with no reverb and no music: the game supplies 
 space, and a baked-in tail smears the transient that makes an impact read as an impact.
 State the decay explicitly -- "very fast decay" is the single most useful phrase for
 combat impacts.
+
+## Voices of the player characters
+
+Many short lines are recorded as a few long takes, so that a voice keeps its timbre. The texts and
+directions are in `recipes/player_voices.py`; `cut_takes.py <status.json>` downloads the takes and cuts
+them into files for every language, `recipes/author_player_voices.py --apply` wires them.
+"[urgent, in combat]" raises a voice of `eleven_v4` by about 50 Hz: direct "[firm, low]" instead when it
+sounds too high.
