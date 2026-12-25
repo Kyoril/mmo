@@ -14,6 +14,52 @@ namespace mmo
 	class AnimationState;
 	class AnimationStateSet;
 	class Entity;
+	class Skeleton;
+
+	/// @brief Layers of the skeleton's animation states the controller uses, see AnimationState::SetLayer.
+	namespace animation_layer
+	{
+		enum Type
+		{
+			/// Locomotion and pose clips.
+			Base = 0,
+			/// Looping cast and channel clips.
+			SpellLoop = 1,
+			/// One-shot clips.
+			Action = 2,
+			/// The mood clip on the face bones.
+			Face = 3
+		};
+	}
+
+	/// @brief Splits a character rig into upper and lower body, so an action can leave the legs to the
+	///	locomotion layer while the unit moves. Rigs without a "spine_01" bone (animals) have no split:
+	///	their actions always take the whole body.
+	class BodyMask final
+	{
+	public:
+		/// @brief Looks up the bones of the upper body.
+		/// @param skeleton The unit's skeleton, may be null.
+		void Build(const Skeleton* skeleton);
+
+		/// @brief Returns true when the rig can be split.
+		[[nodiscard]] bool IsValid() const { return !m_upperBody.empty(); }
+
+		/// @brief Puts a clip in front of the lower layers.
+		/// @param state The clip.
+		/// @param layer The layer it plays on.
+		/// @param lowerBodyWeight How much of the lower body the clip takes: 1 = whole body, 0 = upper
+		///	body only. Ignored (whole body) when the rig has no split.
+		void Apply(AnimationState& state, animation_layer::Type layer, float lowerBodyWeight) const;
+
+		/// @brief Stops a clip and returns it to the base layer.
+		static void Release(AnimationState& state);
+
+	private:
+		/// Per bone handle: 1 for bones of the upper body, 0 for the others. Empty without a split.
+		std::vector<float> m_upperBody;
+		uint16 m_anchorBone{0};
+	};
 
 	/// @brief Locomotion layer: drives the weighted set of movement/idle clips with a
 	///	continuous per-clip weight solver. The desired output of the controller's state
@@ -28,12 +74,11 @@ namespace mmo
 
 		/// @brief Ramps the actual clip weights toward the desired set.
 		/// @param deltaTime Frame time in seconds.
-		/// @param visibilityCap Upper bound for all locomotion weights; the action layer
-		///	pushes this to 0 while a one-shot animation plays.
 		/// @param fadeDuration Crossfade duration in seconds.
-		void ApplyWeights(float deltaTime, float visibilityCap, float fadeDuration);
+		void ApplyWeights(float deltaTime, float fadeDuration);
 
-		/// @brief Advances the time position of all active clips.
+		/// @brief Advances the time position of all active clips, each at the rate it was last
+		///	desired with.
 		void AdvanceTime(float deltaTime) const;
 
 		/// @brief Drops all clip pointers without touching the states (mesh about to change).
@@ -47,9 +92,10 @@ namespace mmo
 		{
 			AnimationState* state{nullptr};
 			float weight{0.0f};
+			float rate{1.0f};
 		};
 
-		[[nodiscard]] float DesiredWeightOf(const AnimationState& state) const;
+		[[nodiscard]] const WeightedAnimClip* FindDesired(const AnimationState& state) const;
 
 		std::vector<ActiveClip> m_active;
 		WeightedAnimClip m_desired[2];
@@ -115,9 +161,10 @@ namespace mmo
 		///	transition mid-play, or the unit died).
 		void FastForwardCurrent() const;
 
-		/// @brief Upper bound for locomotion weights: 0 while a one-shot plays, ramping back
-		///	to 1 while it fades out after ending.
-		[[nodiscard]] float LocomotionVisibility() const;
+		/// @brief Restricts the current one-shot to the part of the body it may use.
+		/// @param mask The unit's body split.
+		/// @param lowerBodyWeight See BodyMask::Apply.
+		void ApplyBodyMask(const BodyMask& mask, float lowerBodyWeight) const;
 
 		/// @brief Queues a callback for the current one-shot's SwingHit notify (or its end).
 		///	Fires immediately when no one-shot is playing.
@@ -138,6 +185,35 @@ namespace mmo
 		float m_currentRate{1.0f};
 		bool m_currentIsPoseTransition{false};
 		std::vector<std::function<void()>> m_hitCallbacks;
+	};
+
+	/// @brief Spell loop layer: plays the looping cast or channel clip in front of the locomotion
+	///	layer, on the whole body while the unit stands and on the upper body while it moves.
+	class SpellLoopLayer final
+	{
+	public:
+		/// @brief Fades the wanted clip in and all others out.
+		/// @param desired The clip to play, nullptr for none.
+		/// @param mask The unit's body split.
+		/// @param lowerBodyWeight See BodyMask::Apply.
+		/// @param deltaTime Frame time in seconds.
+		/// @param fadeDuration Crossfade duration in seconds.
+		void Update(AnimationState* desired, const BodyMask& mask, float lowerBodyWeight, float deltaTime, float fadeDuration);
+
+		/// @brief Advances the time position of all active clips.
+		void AdvanceTime(float deltaTime) const;
+
+		/// @brief Returns true while a clip plays or fades out.
+		[[nodiscard]] bool IsActive() const { return !m_active.empty(); }
+
+		/// @brief Drops all clip pointers without touching the states (mesh about to change).
+		void Reset() { m_active.clear(); }
+
+		/// @brief Drops stale clip pointers that no longer belong to the given state set.
+		void ValidateAgainst(const AnimationStateSet* set);
+
+	private:
+		std::vector<AnimationState*> m_active;
 	};
 
 	/// @brief Pose layer: owns the locked loop animation that replaces locomotion entirely -

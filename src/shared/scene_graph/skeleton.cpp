@@ -1,6 +1,7 @@
 
 #include "skeleton.h"
 
+#include <algorithm>
 #include <ranges>
 
 #include "animation_state.h"
@@ -209,6 +210,7 @@ namespace mmo
 		Reset();
 
 		float weightFactor = 1.0f;
+		bool hasLayers = false;
 
 		if (m_blendState == SkeletonAnimationBlendMode::Average)
 		{
@@ -217,6 +219,12 @@ namespace mmo
 
 			for (auto& animState : animSet.GetEnabledAnimationStates())
 			{
+				// States on higher layers cover the average instead of taking part in it.
+				if (animState->GetLayer() != 0)
+				{
+					continue;
+				}
+
 				const LinkedSkeletonAnimationSource* linked = nullptr;
 				if (GetAnimationImpl(animState->GetAnimationName(), &linked))
 				{
@@ -229,6 +237,17 @@ namespace mmo
 			{
 				weightFactor = 1.0f / totalWeights;
 			}
+		}
+
+		for (const AnimationState* animState : animSet.GetEnabledAnimationStates())
+		{
+			hasLayers = hasLayers || animState->GetLayer() != 0;
+		}
+
+		if (hasLayers)
+		{
+			ApplyLayeredAnimationStates(animSet, weightFactor);
+			return;
 		}
 
 		// Per enabled animation state
@@ -250,6 +269,95 @@ namespace mmo
 						animState->GetWeight() * weightFactor, linked ? linked->scale : 1.0f);
 				}
 			}
+		}
+	}
+
+	void Skeleton::ApplyLayeredAnimationStates(const AnimationStateSet& animSet, const float baseWeightFactor)
+	{
+		m_layeredStates.assign(animSet.GetEnabledAnimationStates().begin(), animSet.GetEnabledAnimationStates().end());
+		std::stable_sort(m_layeredStates.begin(), m_layeredStates.end(),
+			[](const AnimationState* a, const AnimationState* b) { return a->GetLayer() > b->GetLayer(); });
+
+		// From the top layer down, every bone hands on what the layers above left uncovered.
+		m_uncoveredWeights.assign(m_boneList.size(), 1.0f);
+		m_layerWeights.resize(m_boneList.size());
+
+		for (const AnimationState* animState : m_layeredStates)
+		{
+			const LinkedSkeletonAnimationSource* linked = nullptr;
+			Animation* anim = GetAnimationImpl(animState->GetAnimationName(), &linked);
+			if (!anim)
+			{
+				continue;
+			}
+
+			const bool isBase = animState->GetLayer() == 0;
+			const float weight = isBase ? animState->GetWeight() * baseWeightFactor : animState->GetWeight();
+
+			for (size_t i = 0; i < m_boneList.size(); ++i)
+			{
+				const float ownWeight = animState->HasBlendMask() ? weight * animState->GetBlendMaskEntry(i) : weight;
+				m_layerWeights[i] = m_uncoveredWeights[i] * ownWeight;
+			}
+
+			anim->Apply(*this, animState->GetTimePosition(), 1.0f, m_layerWeights, linked ? linked->scale : 1.0f);
+
+			if (!isBase)
+			{
+				for (size_t i = 0; i < m_boneList.size(); ++i)
+				{
+					m_uncoveredWeights[i] = std::max(m_uncoveredWeights[i] - m_layerWeights[i], 0.0f);
+				}
+			}
+		}
+
+		ApplyLayerAnchors();
+	}
+
+	void Skeleton::ApplyLayerAnchors()
+	{
+		// From the bottom up, so that a higher layer has the last word on the direction.
+		for (auto it = m_layeredStates.rbegin(); it != m_layeredStates.rend(); ++it)
+		{
+			const AnimationState& animState = **it;
+			const uint16 anchorHandle = animState.GetAnchorBone();
+			if (animState.GetLayer() == 0 || anchorHandle >= m_boneList.size())
+			{
+				continue;
+			}
+
+			const Animation* anim = GetAnimationImpl(animState.GetAnimationName());
+			if (!anim)
+			{
+				continue;
+			}
+
+			// Orientation of the bone above the anchor, relative to the skeleton: as posed right now,
+			// and as this clip alone would pose it.
+			const TimeIndex timeIndex = anim->GetTimeIndex(animState.GetTimePosition());
+			Quaternion posed = Quaternion::Identity;
+			Quaternion inClip = Quaternion::Identity;
+
+			Bone* anchor = m_boneList[anchorHandle].get();
+			for (auto* bone = dynamic_cast<Bone*>(anchor->GetParent()); bone; bone = dynamic_cast<Bone*>(bone->GetParent()))
+			{
+				posed = bone->GetOrientation() * posed;
+
+				Quaternion local = bone->GetInitialOrientation();
+				if (const NodeAnimationTrack* track = anim->GetNodeTrack(bone->GetHandle()); track && track->GetNumKeyFrames() > 0)
+				{
+					TransformKeyFrame keyFrame(nullptr, timeIndex.GetTimePos());
+					track->GetInterpolatedKeyFrame(timeIndex, keyFrame);
+					local = local * keyFrame.GetRotation();
+				}
+				inClip = local * inClip;
+			}
+
+			const float maskWeight = animState.HasBlendMask() ? animState.GetBlendMaskEntry(anchorHandle) : 1.0f;
+			Quaternion correction = posed.Inverse() * inClip;
+			correction.Normalize();
+			anchor->Rotate(Quaternion::Slerp(animState.GetWeight() * maskWeight, Quaternion::Identity, correction, true),
+				TransformSpace::Parent);
 		}
 	}
 

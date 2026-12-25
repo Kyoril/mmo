@@ -3,6 +3,7 @@
 #include "animation_controller.h"
 #include "airborne_slot.h"
 
+#include <algorithm>
 #include <random>
 
 #include "client_data/project.h"
@@ -10,6 +11,7 @@
 #include "log/default_log_levels.h"
 #include "scene_graph/animation_state.h"
 #include "scene_graph/entity.h"
+#include "scene_graph/skeleton_instance.h"
 
 namespace mmo
 {
@@ -48,6 +50,7 @@ namespace mmo
 	void AnimationController::NotifyMeshChanged()
 	{
 		m_locomotion.Reset();
+		m_spellLoop.Reset();
 		m_action.Reset();
 		m_pose.Reset();
 		m_face.Reset();
@@ -68,6 +71,7 @@ namespace mmo
 		if (m_bindings.IsStale(m_entity))
 		{
 			ValidateLayers();
+			m_bodyMask.Build(m_entity ? m_entity->GetSkeleton().get() : nullptr);
 		}
 
 		m_bindings.Rebuild(m_entity, m_profile, m_conditionMask, m_runtimeBinds);
@@ -78,6 +82,7 @@ namespace mmo
 	{
 		const AnimationStateSet* currentSet = m_entity ? m_entity->GetAllAnimationStates() : nullptr;
 		m_locomotion.ValidateAgainst(currentSet);
+		m_spellLoop.ValidateAgainst(currentSet);
 		m_action.ValidateAgainst(currentSet);
 		m_pose.ValidateAgainst(currentSet);
 		m_face.ValidateAgainst(currentSet);
@@ -148,10 +153,25 @@ namespace mmo
 		return 0.0f;
 	}
 
+	bool AnimationController::AreLegsBusy(const AnimationContext& ctx)
+	{
+		return !ctx.dead && (ctx.moving || ctx.pathMoving || ctx.airborne || ctx.swimming);
+	}
+
 	void AnimationController::EvaluateLocomotion(const AnimationContext& ctx)
 	{
 		WeightedAnimClip clips[2];
 		uint32 clipCount = 0;
+
+		// Keep the feet in pace with the ground. Only for units with a profile, which are the character
+		// rigs: the clips of the animals are not authored for the default speeds.
+		const auto applyMovementRate = [this, &ctx, &clips, &clipCount]()
+		{
+			for (uint32 i = 0; i < clipCount && m_profile; ++i)
+			{
+				clips[i].rate = ctx.movementRate;
+			}
+		};
 
 		const auto single = [&clips, &clipCount](AnimationState* state)
 		{
@@ -192,9 +212,10 @@ namespace mmo
 
 			m_idleSeconds = 0.0f;
 		}
-		else if (AnimationState* lock = m_pose.GetLock())
+		else if (m_pose.IsPoseLockActive())
 		{
-			single(lock);
+			// A spell loop is no pose: it plays on its own layer, in front of the clips chosen below.
+			single(m_pose.GetLock());
 			m_idleSeconds = 0.0f;
 		}
 		else if (ctx.swimming)
@@ -213,6 +234,7 @@ namespace mmo
 				{
 					single(m_bindings.Get(proto_client::ANIM_SLOT_MOVE_FORWARD));
 				}
+				applyMovementRate();
 			}
 			else
 			{
@@ -247,6 +269,7 @@ namespace mmo
 			{
 				single(m_bindings.Get(proto_client::ANIM_SLOT_MOVE_FORWARD));
 			}
+			applyMovementRate();
 			m_idleSeconds = 0.0f;
 		}
 		else if (ctx.weaponDrawn)
@@ -260,7 +283,7 @@ namespace mmo
 			// pose (if one is selected and its clip exists on the current mesh).
 			constexpr float specialIdleDelaySeconds = 10.0f;
 
-			m_idleSeconds += ctx.deltaTime;
+			m_idleSeconds = m_pose.GetLock() ? 0.0f : m_idleSeconds + ctx.deltaTime;
 
 			AnimationState* idle = m_bindings.Get(proto_client::ANIM_SLOT_IDLE);
 			if (m_idleSeconds >= specialIdleDelaySeconds && !m_action.IsActive())
@@ -320,12 +343,24 @@ namespace mmo
 
 		const float fadeDuration = m_bindings.GetFadeDuration();
 
+		const float lowerBodyTarget = AreLegsBusy(ctx) ? 0.0f : 1.0f;
+		const float lowerBodyStep = fadeDuration > 0.0f ? ctx.deltaTime / fadeDuration : 1.0f;
+		m_lowerBodyWeight = m_action.IsActive() || m_spellLoop.IsActive()
+			? m_lowerBodyWeight + std::clamp(lowerBodyTarget - m_lowerBodyWeight, -lowerBodyStep, lowerBodyStep)
+			: lowerBodyTarget;
+
 		if (const ActionLayer::PendingAction pending = m_action.Update(ctx.deltaTime, fadeDuration); pending.state)
 		{
 			PlayActionInternal(pending.state, false, false, pending.rate);
 		}
 
-		m_locomotion.ApplyWeights(ctx.deltaTime, m_action.LocomotionVisibility(), fadeDuration);
+		m_action.ApplyBodyMask(m_bodyMask, m_lowerBodyWeight);
+
+		// Looting has priority over a cast loop, like it has in EvaluateLocomotion.
+		AnimationState* spellLoop = m_pose.IsPoseLockActive() || ctx.looting ? nullptr : m_pose.GetLock();
+		m_spellLoop.Update(spellLoop, m_bodyMask, m_lowerBodyWeight, ctx.deltaTime, fadeDuration);
+
+		m_locomotion.ApplyWeights(ctx.deltaTime, fadeDuration);
 	}
 
 	void AnimationController::AdvanceClipTimes(const float deltaTime)
@@ -337,6 +372,7 @@ namespace mmo
 
 		// Runs after Update() so newly enabled clips start at their reset positions.
 		m_locomotion.AdvanceTime(deltaTime);
+		m_spellLoop.AdvanceTime(deltaTime);
 		m_action.AdvanceTime(deltaTime);
 		m_face.AdvanceTime(deltaTime);
 	}
@@ -383,6 +419,7 @@ namespace mmo
 		m_pose.EvictSpellLoop();
 
 		m_action.Start(*state, isPoseTransition, rate);
+		m_action.ApplyBodyMask(m_bodyMask, m_lowerBodyWeight);
 		return true;
 	}
 

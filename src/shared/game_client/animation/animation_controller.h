@@ -164,6 +164,10 @@ namespace mmo
 		/// @brief Evaluates the locomotion state machine into a desired weighted clip set.
 		void EvaluateLocomotion(const AnimationContext& ctx);
 
+		/// @brief Returns true while the legs belong to the locomotion layer (running, swimming, in the
+		///	air), so actions and spell loops only play on the upper body.
+		[[nodiscard]] static bool AreLegsBusy(const AnimationContext& ctx);
+
 		/// @brief Shared one-shot start path (eviction rules, busy handling).
 		bool PlayActionInternal(AnimationState* state, bool suppressIfBusy, bool isPoseTransition, float rate = 1.0f);
 
@@ -178,9 +182,17 @@ namespace mmo
 		bool m_bindingsDirty{true};
 
 		LocomotionLayer m_locomotion;
+		SpellLoopLayer m_spellLoop;
 		ActionLayer m_action;
 		PoseLayer m_pose;
 		FaceOverlayLayer m_face;
+
+		/// Bones of the upper body of the current rig.
+		BodyMask m_bodyMask;
+
+		/// How much of the lower body actions and spell loops take. Follows AreLegsBusy at crossfade
+		/// speed, so starting or stopping to move in the middle of a clip does not snap.
+		float m_lowerBodyWeight{1.0f};
 
 		/// Seconds the unit has been standing still; drives the special idle transition.
 		float m_idleSeconds{0.0f};

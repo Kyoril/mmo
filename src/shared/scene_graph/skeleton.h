@@ -163,6 +163,12 @@ namespace mmo
 		virtual void BuildMapBoneByName(const Skeleton* source, BoneHandleMap& boneHandleMap) const;
 
 	protected:
+		/// Applies a set of which at least one state is on a layer above 0, see AnimationState::SetLayer.
+		void ApplyLayeredAnimationStates(const AnimationStateSet& animSet, float baseWeightFactor);
+
+		/// Turns the anchor bones of the layered states back into the direction they have in their clips.
+		void ApplyLayerAnchors();
+
 		void DeriveRootBone() const;
 
 		virtual void LoadImpl();
@@ -180,6 +186,11 @@ namespace mmo
 		BoneListByName m_boneListByName;
 
 		mutable BoneRefList m_rootBones;
+
+		/// Scratch buffers of ApplyLayeredAnimationStates, kept to avoid allocations per frame.
+		std::vector<const AnimationState*> m_layeredStates;
+		std::vector<float> m_uncoveredWeights;
+		std::vector<float> m_layerWeights;
 
 		/// Bone automatic handles
 		unsigned short m_nextAutoHandle { 0 };

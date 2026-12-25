@@ -8,6 +8,7 @@
 #include "turn_in_place.h"
 #include "animation/animation_controller.h"
 #include "animation/attack_animation_rate.h"
+#include "animation/movement_animation_rate.h"
 
 #include <sstream>
 
@@ -741,6 +742,9 @@ namespace mmo
 		ctx.verticalVelocity = m_unitMovement ? m_unitMovement->GetVelocity().y : 0.0f;
 		ctx.swimming = m_movementInfo.IsSwimming();
 		ctx.walkMode = IsWalkModeEnabled();
+		const MovementType movementType = GetAnimatedMovementType(ctx.movementFlags, ctx.swimming, ctx.pathMoving);
+		ctx.movementRate = GetMovementAnimationRate(
+			ctx.pathMoving && m_pathMoveSpeed > 0.0f ? m_pathMoveSpeed : GetSpeed(movementType), movementType);
 		ctx.weaponDrawn = IsWeaponDrawn();
 		ctx.weaponClass = m_weaponClass;
 		ctx.stealthed = HasStealthAura();
