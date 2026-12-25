@@ -6,9 +6,11 @@
 #include "base/non_copyable.h"
 #include "messaging/endpoint.h"
 
+#include <deque>
 #include <functional>
 #include <optional>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace mmo
@@ -29,8 +31,9 @@ namespace mmo
 
 	public:
 		/// A verified client wants to use an account.
+		/// @param verification Tells whether it was verified before a kick, see RefuseVerified. 0 for none.
 		/// @param answer Called once, as soon as the session is the only one of the account or will never be.
-		void Open(uint64 account, WorkerId worker, uint64 connection, Answer answer);
+		void Open(uint64 account, WorkerId worker, uint64 connection, uint64 verification, Answer answer);
 
 		/// The account was deleted: its sessions are made to go, and so is every session that is opened later.
 		/// @param closed Called once, as soon as it has none.
@@ -42,6 +45,10 @@ namespace mmo
 		/// Makes every session of an account go.
 		void KickAll(uint64 account, const Reason& reason);
 
+		/// Sessions that were verified up to this number are kicked as soon as they are opened. Forgotten after a while: a worker
+		/// opens a session right after it was verified.
+		void RefuseVerified(uint64 account, uint64 verifiedUpTo, const Reason& reason, GameTime now);
+
 	private:
 		struct Session
 		{
@@ -51,6 +58,13 @@ namespace mmo
 			/// Empty once it was called.
 			Answer answer;
 			bool isKicked = false;
+		};
+
+		struct Refused
+		{
+			uint64 verifiedUpTo = 0;
+			Reason reason;
+			GameTime forgottenAt = 0;
 		};
 
 	private:
@@ -66,5 +80,11 @@ namespace mmo
 
 		/// Deleted accounts, each with who waits until its sessions are gone.
 		std::unordered_map<uint64, std::vector<std::function<void()>>> m_closed;
+
+		/// By account.
+		std::unordered_map<uint64, Refused> m_refused;
+
+		/// What to forget next: account and time. A later kick of the same account has an entry of its own.
+		std::deque<std::pair<uint64, GameTime>> m_toForget;
 	};
 }

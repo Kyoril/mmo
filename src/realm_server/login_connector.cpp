@@ -14,19 +14,18 @@
 
 namespace mmo
 {
-	LoginConnector::LoginConnector(asio::io_service & io, TimerQueue& queue, PlayerManager& playerManager, MessageBus& messageBus)
+	LoginConnector::LoginConnector(asio::io_service & io, TimerQueue& queue, std::function<uint32()> getPlayerCount)
 		: auth::Connector(std::make_unique<asio::ip::tcp::socket>(io), nullptr)
 		, m_ioService(io)
 		, m_timerQueue(queue)
-		, m_playerManager(playerManager)
-		, m_messageBus(messageBus)
+		, m_getPlayerCount(std::move(getPlayerCount))
 		, m_willTerminate(false)
 		, m_pingCountdown(queue)
 	{
 		m_pingConnection = m_pingCountdown.ended.connect([this]() {
 			// Send a ping packet to the server, including the current connected player count so the
 			// login server can track concurrency for the admin dashboard.
-			const uint32 playerCount = static_cast<uint32>(m_playerManager.GetPlayerCount());
+			const uint32 playerCount = m_getPlayerCount();
 			sendSinglePacket([playerCount](auth::OutgoingPacket& packet)
 				{
 					packet.Start(auth::realm_login_packet::Ping);
@@ -82,22 +81,7 @@ namespace mmo
 		ELOG("Connection to the login server has been lost!");
 		m_pingCountdown.Cancel();
 
-		// Cancel all pending client auth session requests
-		{
-			std::scoped_lock lock{ m_authSessionReqMutex };
-
-			const BigNumber emptyKey = { 0 };
-			const std::vector<std::string> emptyFeatures;
-
-			// Execute all callbacks with "false" result
-			for (const auto& pair : m_pendingClientAuthSessionReqs)
-			{
-				pair.second.callback(false, 0, 0, emptyKey, emptyFeatures);
-			}
-
-			// Finally clear pending requests
-			m_pendingClientAuthSessionReqs.clear();
-		}
+		RefuseWaiting();
 
 		// Reset authentication status
 		Reset();
@@ -109,6 +93,8 @@ namespace mmo
 	void LoginConnector::connectionMalformedPacket()
 	{
 		ELOG("Received a malformed packet from login server!");
+		m_pingCountdown.Cancel();
+		RefuseWaiting();
 
 		// Reset authentication status
 		Reset();
@@ -121,61 +107,44 @@ namespace mmo
 		return HandleIncomingPacket(packet);
 	}
 
-	bool LoginConnector::QueueClientAuthSession(const std::string& accountName, uint32 clientSeed, uint32 serverSeed, const SHA1Hash& clientHash, ClientAuthSessionCallback callback)
+	void LoginConnector::RefuseWaiting()
 	{
-		// TODO: If we are currently not connected or not yet authenticated, it might be a good idea
-		// to put the request into a queue that is executed on successful reconnect authentication?
-		// For now, the plan is to let all pending auth sessions fail on disconnect and return false
-		// for new queue requests.
-
-		// Check for active connection
-		if (!IsConnected())
-		{
-			// Not yet supported, so just fail in this case
-			return false;
-		}
-
-		// Check for valid session key
-		if (m_sessionKey.isZero())
-		{
-			// Not yet supported, so just fail in this case
-			return false;
-		}
-
-		// Create a pending request entry
+		std::map<uint64, Verified> waiting;
 		{
 			std::scoped_lock lock{ m_authSessionReqMutex };
+			waiting.swap(m_pendingClientAuthSessionReqs);
+		}
+		for (const auto& [id, verified] : waiting)
+		{
+			verified(false, 0, 0, {}, {});
+		}
+	}
 
-			// Generate request id
-			const uint64 requestId = m_clientAuthSessionReqIdGen.GenerateId();
-
-			// Setup request entry
-			ClientAuthSessionRequest req
-			{
-				accountName,
-				clientSeed,
-				serverSeed,
-				clientHash,
-				std::move(callback)
-			};
-
-			// Assign pending request with new id
-			m_pendingClientAuthSessionReqs[requestId] = std::move(req);
-
-			// Send packet to the login server
-			sendSinglePacket([&accountName, clientSeed, serverSeed, &clientHash, requestId](auth::OutgoingPacket& packet) {
-				packet.Start(auth::realm_login_packet::ClientAuthSession);
-				packet
-					<< io::write<uint64>(requestId)
-					<< io::write_dynamic_range<uint8>(accountName)
-					<< io::write<uint32>(serverSeed)
-					<< io::write<uint32>(clientSeed)
-					<< io::write_range(clientHash);
-				packet.Finish();
-			});
+	bool LoginConnector::Verify(const VerifySession& request, Verified verified)
+	{
+		if (!IsConnected() || !m_isLoggedIn || m_shuttingDown)
+		{
+			return false;
 		}
 
-		// Successfully queued client auth session request
+		uint64 requestId = 0;
+		{
+			std::scoped_lock lock{ m_authSessionReqMutex };
+			requestId = m_clientAuthSessionReqIdGen.GenerateId();
+			m_pendingClientAuthSessionReqs[requestId] = std::move(verified);
+		}
+
+		sendSinglePacket([&request, requestId](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::realm_login_packet::ClientAuthSession);
+			packet
+				<< io::write<uint64>(requestId)
+				<< io::write_dynamic_range<uint8>(request.account)
+				<< io::write<uint32>(request.serverSeed)
+				<< io::write<uint32>(request.clientSeed)
+				<< io::write_range(request.clientHash);
+			packet.Finish();
+		});
 		return true;
 	}
 
@@ -418,7 +387,7 @@ namespace mmo
 		}
 
 		// The callback for the request if there is any
-		ClientAuthSessionCallback callback = nullptr;
+		Verified callback;
 
 		// Will store the session key on success packet
 		BigNumber sessionKey;
@@ -474,7 +443,7 @@ namespace mmo
 			}
 
 			// Execute the callback
-			callback = std::move(it->second.callback);
+			callback = std::move(it->second);
 			m_pendingClientAuthSessionReqs.erase(it);
 		}
 
@@ -504,11 +473,11 @@ namespace mmo
 			// only the explanation is dropped, and the client falls back to its generic message.
 			WLOG("Login server sent unknown session kick reason " << static_cast<uint16>(reason)
 				<< " for account " << accountId << "; kicking without a reason");
-			m_messageBus.Send(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Directory), KickAccount{ accountId });
+			accountKicked(accountId, std::nullopt);
 			return PacketParseResult::Pass;
 		}
 
-		m_messageBus.Send(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Directory), KickAccount{ accountId, true, reason });
+		accountKicked(accountId, static_cast<auth::SessionKickReason>(reason));
 
 		return PacketParseResult::Pass;
 	}

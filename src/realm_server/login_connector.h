@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "services/gate/gate_service.h"
+
 #include "base/typedefs.h"
 #include "base/non_copyable.h"
 #include "auth_protocol/auth_connector.h"
@@ -14,6 +16,9 @@
 #include "asio/io_service.hpp"
 
 #include <functional>
+#include <map>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,25 +27,18 @@
 
 namespace mmo
 {
-	class MessageBus;
-	class PlayerManager;
-}
-
-namespace mmo
-{
 	class TimerQueue;
 	
 
-	/// A simple test connector which will try to log in to the login server
-	/// hosted at localhost.
+	/// The realm's connection to the login server. Verifies clients for the gate and is told which sessions have to end.
 	class LoginConnector
 		: public auth::Connector
 		, public auth::IConnectorListener
+		, public ILoginServer
 	{
 	public:
-		/// Represents a callback for pending client auth session responses from the login server.
-		/// Parameters: success, account id, GM level, session key, active account feature keys.
-		typedef std::function<void(bool, uint64, uint8, BigNumber, const std::vector<std::string>&)> ClientAuthSessionCallback;
+		/// The sessions of an account that were verified so far have to end, for this reason if there is one.
+		signal<void(uint64 account, std::optional<auth::SessionKickReason> reason)> accountKicked;
 
 		/// Accounts may have been deleted that this realm does not know yet: the login server says so, or the realm has just
 		/// logged in.
@@ -50,27 +48,10 @@ namespace mmo
 		signal<void(const auth::AccountDeletionBatch&)> deletionsReceived;
 
 	private:
-		/// Contains data passed by a ClientAuthSession packet.
-		struct ClientAuthSessionRequest final
-		{
-			/// Requested account name.
-			std::string accountName;
-			/// Requested client seed.
-			uint32 clientSeed;
-			/// Requested server seed.
-			uint32 serverSeed;
-			/// Requested client hash for verification.
-			SHA1Hash clientHash;
-			/// Callback on success.
-			ClientAuthSessionCallback callback;
-		};
-
-	private:
 		// Internal io service
 		asio::io_service& m_ioService;
 		TimerQueue& m_timerQueue;
-		PlayerManager& m_playerManager;
-		MessageBus& m_messageBus;
+		std::function<uint32()> m_getPlayerCount;
 
 		// Server srp6 numbers
 		BigNumber m_B;
@@ -109,7 +90,7 @@ namespace mmo
 		/// Generator for client auth session request ids.
 		IdGenerator<uint64> m_clientAuthSessionReqIdGen;
 		/// Pending client auth session requests by id.
-		std::map<uint64, ClientAuthSessionRequest> m_pendingClientAuthSessionReqs;
+		std::map<uint64, Verified> m_pendingClientAuthSessionReqs;
 		/// Mutex for accessing m_pendingClientAuthSessionReqs
 		std::mutex m_authSessionReqMutex;
 
@@ -124,9 +105,8 @@ namespace mmo
 		scoped_connection m_pingConnection;
 
 	public:
-		/// Initializes a new instance of the TestConnector class.
-		/// @param io The io service to be used in order to create the internal socket.
-		explicit LoginConnector(asio::io_service &io, TimerQueue& queue, PlayerManager& playerManager, MessageBus& messageBus);
+		/// @param getPlayerCount Gets the number of players on the realm, for the login server.
+		explicit LoginConnector(asio::io_service& io, TimerQueue& queue, std::function<uint32()> getPlayerCount);
 
 	public:
 		// ~ Begin IConnectorListener
@@ -137,9 +117,8 @@ namespace mmo
 		// ~ End IConnectorListener
 
 	public:
-		/// Queues a client auth session request for the login connector and waits for response from a login server.
-		/// @returns false if the request couldn't be queued.
-		bool QueueClientAuthSession(const std::string& accountName, uint32 clientSeed, uint32 serverSeed, const SHA1Hash& clientHash, ClientAuthSessionCallback callback);
+		/// @copydoc ILoginServer::Verify
+		[[nodiscard]] bool Verify(const VerifySession& request, Verified verified) override;
 
 		/// Asks the login server for the deleted accounts after a position. The answer arrives as deletionsReceived, or never
 		/// if the connection is lost.
@@ -157,6 +136,9 @@ namespace mmo
 
 		/// Called if a login error happened.
 		void OnLoginError(auth::AuthResult result);
+
+		/// The clients that wait to be verified are not. For when the connection is gone.
+		void RefuseWaiting();
 
 		/// Resets the authentication status to the initial state.
 		void Reset();

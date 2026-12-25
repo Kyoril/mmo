@@ -168,6 +168,10 @@ namespace mmo
 		SummonCharacter,
 		FollowCharacter,
 		FollowedPlace,
-		FollowedLeft
+		FollowedLeft,
+
+		VerifySession = 1000,
+		SessionVerified,
+		WorkerLoad
 	};
 }

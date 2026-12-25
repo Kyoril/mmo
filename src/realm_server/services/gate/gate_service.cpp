@@ -1,0 +1,75 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#include "gate_service.h"
+
+#include "services/directory/directory_messages.h"
+
+namespace mmo
+{
+	namespace
+	{
+		constexpr Endpoint Self = Endpoint::Service(ServiceId::Gate);
+	}
+
+	GateService::GateService(MessageBus& bus, ILoginServer& loginServer)
+		: m_bus(bus)
+		, m_loginServer(loginServer)
+	{
+		bus.Answer<VerifySession>(Self, [this](Endpoint, const VerifySession& request, const std::function<void(SessionVerified)>& answer)
+		{
+			const bool isAsked = m_loginServer.Verify(request,
+				[this, answer](const bool isVerified, const uint64 account, const uint8 gmLevel, const BigNumber& sessionKey, const std::vector<String>& features)
+				{
+					if (!isVerified)
+					{
+						answer({ VerifyResult::Refused });
+						return;
+					}
+					answer({ VerifyResult::Verified, account, gmLevel, sessionKey.asByteArray(), features, ++m_lastVerification });
+				});
+			if (!isAsked)
+			{
+				answer({ VerifyResult::Unavailable });
+			}
+		});
+		bus.Handle<WorkerLoad>(Self, [this](const Endpoint sender, const WorkerLoad& load)
+		{
+			if (const auto worker = m_workers.find(sender.GetWorker()); worker != m_workers.end())
+			{
+				worker->second.load = load;
+			}
+		});
+	}
+
+	void GateService::AddWorker(const WorkerId worker, String name)
+	{
+		m_workers[worker] = { std::move(name) };
+	}
+
+	void GateService::RemoveWorker(const WorkerId worker)
+	{
+		m_workers.erase(worker);
+	}
+
+	void GateService::OnAccountKicked(const uint64 account, const std::optional<auth::SessionKickReason> reason)
+	{
+		KickAccount kick{ account };
+		kick.verifiedUpTo = m_lastVerification;
+		if (reason)
+		{
+			kick.hasReason = true;
+			kick.reason = static_cast<uint8>(*reason);
+		}
+		m_bus.Send(Self, Endpoint::Service(ServiceId::Directory), kick);
+	}
+
+	uint32 GateService::GetPlayerCount() const
+	{
+		uint32 count = 0;
+		for (const auto& [id, worker] : m_workers)
+		{
+			count += worker.load.players;
+		}
+		return count;
+	}
+}

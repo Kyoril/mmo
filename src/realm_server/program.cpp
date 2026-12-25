@@ -2,6 +2,7 @@
 
 #include "program.h"
 #include "login_connector.h"
+#include "services/gate/gate_service.h"
 #include "sessions/character_administration.h"
 #include "sessions/player_manager.h"
 #include "messaging/message_bus.h"
@@ -255,6 +256,16 @@ namespace mmo
 		MessageBus messageBus{ sync, [&timerQueue]() { return timerQueue.GetNow(); }, false };
 		DirectoryService directoryService{ messageBus };
 
+		// Clients are verified by the login server, which is told how many players there are.
+		std::unique_ptr<GateService> gateService;
+		const auto loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, [&gateService]() { return gateService->GetPlayerCount(); });
+		gateService = std::make_unique<GateService>(messageBus, *loginConnector);
+		gateService->AddWorker(messageBus.GetWorker().GetWorker(), "");
+		const scoped_connection accountKicked{ loginConnector->accountKicked.connect([&gateService](const uint64 account, const std::optional<auth::SessionKickReason> reason)
+		{
+			gateService->OnAccountKicked(account, reason);
+		}) };
+
 		// The work of one key runs in order, so an empty request is done when everything before it is.
 		const AfterWrites afterWrites = [&asyncDatabase](const uint64 key, std::function<void()> done)
 		{
@@ -470,16 +481,15 @@ namespace mmo
 			}
 		}
 
-		// The login connection is made further down.
-		std::shared_ptr<LoginConnector> loginConnector;
 		AccountDeletionService accountDeletions{ messageBus, asyncAccountDeletionDb,
-			[&loginConnector](const auth::AccountDeletionPosition& last) { return loginConnector && loginConnector->RequestAccountDeletions(last); } };
+			[&loginConnector](const auth::AccountDeletionPosition& last) { return loginConnector->RequestAccountDeletions(last); } };
 
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
-		updateShards = [&updateShards, &placementService, &groupService, &accountDeletions, &timerQueue, &messageBus]()
+		updateShards = [&updateShards, &placementService, &groupService, &accountDeletions, &timerQueue, &messageBus, &playerManager]()
 		{
 			messageBus.Update();
+			playerManager.ReportLoad("", 0);
 			accountDeletions.Update(timerQueue.GetNow());
 			groupService.Update(timerQueue.GetNow());
 			placementService.Update();
@@ -491,8 +501,6 @@ namespace mmo
 		// Login at login server
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 
-		// Setup the login connector and connect to the login server
-		loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, playerManager, messageBus);
 		const scoped_connection deletionsAvailable{ loginConnector->deletionsAvailable.connect([&accountDeletions]() { accountDeletions.OnAvailable(); }) };
 		const scoped_connection deletionsReceived{ loginConnector->deletionsReceived.connect([&accountDeletions](const auth::AccountDeletionBatch& batch) { accountDeletions.OnReceived(batch); }) };
 		if (!loginConnector->Login(config.loginServerAddress, config.loginServerPort, config.realmName, config.realmPasswordHash))
@@ -517,7 +525,7 @@ namespace mmo
 		}
 
 		// Careful: Called by multiple threads!
-		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &modules, &config, &messageBus, &groupSessions, &followLinks](std::shared_ptr<Player::Client> connection)
+		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &project, &timerQueue, &modules, &config, &messageBus, &groupSessions, &followLinks](std::shared_ptr<Player::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -550,7 +558,7 @@ namespace mmo
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
 
-			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, modules, messageBus, groupSessions, followLinks);
+			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, asyncDatabase, connection, address.to_string(), project, modules, messageBus, groupSessions, followLinks);
 			ILOG("Incoming player connection from " << address);
 			playerManager.AddPlayer(std::move(player));
 

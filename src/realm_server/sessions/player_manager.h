@@ -13,6 +13,7 @@
 #include "session_index.h"
 #include "session_limits.h"
 #include "session_presence.h"
+#include "services/gate/gate_messages.h"
 #include <memory>
 #include <mutex>
 #include <list>
@@ -70,6 +71,10 @@ namespace mmo
 
 		/// Tells the directory that the session of a connection is over, as soon as its data is written.
 		void CloseSession(uint64 account, uint64 connectionId);
+
+		/// Tells the gate how full this worker is, if that has changed. To be called about once a second.
+		/// @param clientAddress,clientPort Where players reach this worker, see WorkerLoad.
+		void ReportLoad(const String& clientAddress, uint16 clientPort);
 
 		/// Has to be called whenever a player got a character or lost it, so that it is found by it.
 		void OnCharacterChanged(Player& player);
@@ -162,6 +167,9 @@ namespace mmo
 		/// Tells the directory who is online here.
 		SessionPresence m_presence;
 		size_t m_playerCapacity;
+
+		/// What the gate knows.
+		std::optional<WorkerLoad> m_reportedLoad;
 		UnauthenticatedLimits m_unauthenticatedLimits;
 		ClosingConnections<Client> m_closingConnections;
 		mutable std::mutex m_playerMutex;

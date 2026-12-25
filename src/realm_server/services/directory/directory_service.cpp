@@ -45,7 +45,7 @@ namespace mmo
 
 		bus.Answer<OpenSession>(Self, [this](const Endpoint sender, const OpenSession& request, const std::function<void(SessionOpened)>& answer)
 		{
-			m_accounts.Open(request.account, sender.GetWorker(), request.connection, [answer](const bool isOpen) { answer({ isOpen }); });
+			m_accounts.Open(request.account, sender.GetWorker(), request.connection, request.verification, [answer](const bool isOpen) { answer({ isOpen }); });
 		});
 		bus.Handle<CloseSession>(Self, [this](const Endpoint sender, const CloseSession& message) { m_accounts.Close(message.account, sender.GetWorker(), message.connection); });
 		bus.Answer<CloseAccount>(Self, [this](Endpoint, const CloseAccount& request, const std::function<void(AccountClosed)>& answer)
@@ -54,7 +54,12 @@ namespace mmo
 		});
 		bus.Handle<KickAccount>(Self, [this](Endpoint, const KickAccount& message)
 		{
-			m_accounts.KickAll(message.account, message.hasReason ? std::optional(static_cast<auth::SessionKickReason>(message.reason)) : std::nullopt);
+			const AccountRegistry::Reason reason = message.hasReason ? std::optional(static_cast<auth::SessionKickReason>(message.reason)) : std::nullopt;
+			m_accounts.KickAll(message.account, reason);
+			if (message.verifiedUpTo != 0)
+			{
+				m_accounts.RefuseVerified(message.account, message.verifiedUpTo, reason, m_bus.GetNow());
+			}
 		});
 
 		bus.Answer<ClaimCharacter>(Self, [this](const Endpoint sender, const ClaimCharacter& request, const std::function<void(CharacterClaimed)>& answer)

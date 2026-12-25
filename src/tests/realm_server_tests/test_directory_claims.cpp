@@ -39,9 +39,9 @@ namespace
 			}
 		}
 
-		void Open(const uint64 connection, const WorkerId worker = LocalWorker, const uint64 account = Account)
+		void Open(const uint64 connection, const WorkerId worker = LocalWorker, const uint64 account = Account, const uint64 verification = 0)
 		{
-			Ask(OpenSession{ account, connection }, worker, "open " + std::to_string(connection), [](const SessionOpened& answer) { return answer.isOpen; });
+			Ask(OpenSession{ account, connection, verification }, worker, "open " + std::to_string(connection), [](const SessionOpened& answer) { return answer.isOpen; });
 		}
 
 		void Claim(const uint64 claim, const WorkerId worker = LocalWorker, const uint64 character = Anna)
@@ -170,6 +170,39 @@ TEST_CASE_METHOD(ClaimFixture, "Kicking an account reaches the sessions it has n
 	Tell(KickAccount{ 99 });
 	Close(99);
 	CHECK(TakeLog().empty());
+}
+
+TEST_CASE_METHOD(ClaimFixture, "A session that was verified before a kick is not opened", "[directory_accounts]")
+{
+	KickAccount kick{ Account, true, auth::session_kick_reason::AccountBanned };
+	kick.verifiedUpTo = 2;
+	Tell(kick);
+	CHECK(TakeLog().empty());
+
+	Open(1, OtherWorker, Account, 2);
+	CHECK(TakeLog() == Lines{ "open 1 no", "kick 2/1 1" });
+
+	// Later verifications and other accounts are not meant.
+	Open(2, LocalWorker, 8, 1);
+	CHECK(TakeLog() == Lines{ "open 2 yes" });
+	Open(3, LocalWorker, Account, 3);
+	CHECK(TakeLog() == Lines{ "open 3 yes" });
+
+	// An older one that is late does not displace it.
+	Open(4, LocalWorker, Account, 1);
+	CHECK(TakeLog() == Lines{ "open 4 no", "kick 1/4 1" });
+
+	// Kicks of others say nothing about verifications, and take nothing back.
+	Tell(KickAccount{ Account });
+	CHECK(TakeLog() == Lines{ "kick 1/3" });
+	Close(3);
+	Open(5, LocalWorker, Account, 2);
+	CHECK(TakeLog() == Lines{ "open 5 no", "kick 1/5 1" });
+
+	now += constants::OneMinute;
+	Tell(KickAccount{ 99, false, 0, 9 });
+	Open(6, LocalWorker, Account, 2);
+	CHECK(TakeLog() == Lines{ "open 6 yes" });
 }
 
 TEST_CASE_METHOD(ClaimFixture, "A character has one user", "[directory_claims]")
