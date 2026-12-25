@@ -1553,7 +1553,21 @@ namespace mmo::pcg::graph
 			return;
 		}
 
-		const TrailWeights share = EvaluateTrail(winner->trail, x, z, hit.tracks, hit.inside);
+		TrailWeights share = EvaluateTrail(winner->trail, x, z, hit.tracks, hit.inside);
+		float coverage = hit.coverage;
+		if (winner->trail.verge <= 0.0f)
+		{
+			// No ground of its own: what lies beside and between the tracks stays as it is, earth in a yard, grass in a meadow.
+			const float earth = share.trail + share.worn;
+			if (earth <= 0.0f)
+			{
+				return;
+			}
+			coverage *= earth;
+			share.trail /= earth;
+			share.worn /= earth;
+			share.ground = 0.0f;
+		}
 		int32 wornLayer = trailLayer;
 		if (share.worn > 0.0f && !winner->trailTextures[2].empty())
 		{
@@ -1573,7 +1587,7 @@ namespace mmo::pcg::graph
 		{
 			splat[i] = static_cast<uint8>(sum[i]);
 		}
-		CompositeSplat(paint, paintAlpha, splat, hit.coverage * weight);
+		CompositeSplat(paint, paintAlpha, splat, coverage * weight);
 	}
 
 	void PreparedTerrain::DescribeNotes(const TerrainEvaluateNotes& notes, std::vector<String>& warnings) const

@@ -559,7 +559,7 @@
     "mesh": "Models/Oakenshire/WestGate/Tower_Door.hmsh",
     "name": "Tower_Door_01",
     "position": [
-     -10.24,
+     -9.8,
      0.0,
      -10.2
     ],
@@ -570,6 +570,38 @@
      0.0
     ],
     "scale": 1
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Door_Canopy.hmsh",
+    "name": "Door_Canopy_01",
+    "position": [
+     -9.94,
+     0.0,
+     -10.2
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     -0.70711,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern_02",
+    "position": [
+     -8.92,
+     2.38,
+     -10.2
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     -0.70711,
+     0.0
+    ],
+    "scale": 0.95
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Arrow_Slit.hmsh",
@@ -586,38 +618,6 @@
      0.0
     ],
     "scale": 0.8
-   },
-   {
-    "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_01",
-    "position": [
-     -10.24,
-     3.7,
-     -8.85
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     -0.70711,
-     0.0
-    ],
-    "scale": 1
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
-    "name": "Lantern_02",
-    "position": [
-     -9.49,
-     2.879,
-     -8.85
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     -0.70711,
-     0.0
-    ],
-    "scale": 1.05
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Foundation_Column_01.hmsh",
@@ -827,7 +827,7 @@
     "mesh": "Models/Oakenshire/WestGate/Tower_Door.hmsh",
     "name": "Tower_Door_02",
     "position": [
-     -10.24,
+     -9.8,
      0.0,
      10.2
     ],
@@ -838,6 +838,38 @@
      0.0
     ],
     "scale": 1
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Door_Canopy.hmsh",
+    "name": "Door_Canopy_02",
+    "position": [
+     -9.94,
+     0.0,
+     10.2
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     -0.70711,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern_04",
+    "position": [
+     -8.92,
+     2.38,
+     10.2
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     -0.70711,
+     0.0
+    ],
+    "scale": 0.95
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Arrow_Slit.hmsh",
@@ -854,38 +886,6 @@
      0.0
     ],
     "scale": 0.8
-   },
-   {
-    "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_02",
-    "position": [
-     -10.24,
-     3.7,
-     8.85
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     -0.70711,
-     0.0
-    ],
-    "scale": 1
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
-    "name": "Lantern_04",
-    "position": [
-     -9.49,
-     2.879,
-     8.85
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     -0.70711,
-     0.0
-    ],
-    "scale": 1.05
    },
    {
     "mesh": "Models/FalwynPlains/Buildings/Foundation_Column_01.hmsh",
@@ -2505,7 +2505,7 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_03",
+    "name": "Lantern_Arm_01",
     "position": [
      14.0,
      5.6,
@@ -2537,7 +2537,7 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_04",
+    "name": "Lantern_Arm_02",
     "position": [
      10.0,
      5.6,
@@ -2585,7 +2585,7 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_05",
+    "name": "Lantern_Arm_03",
     "position": [
      14.0,
      5.6,
@@ -2617,7 +2617,7 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_06",
+    "name": "Lantern_Arm_04",
     "position": [
      10.0,
      5.6,
@@ -2713,7 +2713,7 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_07",
+    "name": "Lantern_Arm_05",
     "position": [
      14.0,
      5.6,
@@ -2745,7 +2745,7 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_08",
+    "name": "Lantern_Arm_06",
     "position": [
      10.0,
      5.6,
@@ -2793,7 +2793,7 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_09",
+    "name": "Lantern_Arm_07",
     "position": [
      14.0,
      5.6,
@@ -2825,7 +2825,7 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_10",
+    "name": "Lantern_Arm_08",
     "position": [
      10.0,
      5.6,
@@ -3000,22 +3000,6 @@
     "scale": 0.85
    },
    {
-    "mesh": "Models/Oakenshire/WestGate/Buttress.hmsh",
-    "name": "Buttress_05",
-    "position": [
-     14.0,
-     -0.8,
-     1.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     -0.70711,
-     0.0
-    ],
-    "scale": 1
-   },
-   {
     "mesh": "Models/Oakenshire/WestGate/Arrow_Slit.hmsh",
     "name": "Arrow_Slit_19",
     "position": [
@@ -3037,7 +3021,7 @@
     "position": [
      14.0,
      6.1,
-     -4.0
+     -6.2
     ],
     "rotation": [
      0.70711,
@@ -3053,7 +3037,7 @@
     "position": [
      14.0,
      6.1,
-     6.0
+     6.6
     ],
     "rotation": [
      0.70711,
@@ -3084,8 +3068,8 @@
     "name": "Vine_01_12",
     "position": [
      14.1,
-     8.0,
-     -6.8
+     9.2,
+     -6.4
     ],
     "rotation": [
      0.70711,
@@ -3100,8 +3084,8 @@
     "name": "Vine_02_09",
     "position": [
      14.147,
-     7.318,
-     -7.978
+     8.518,
+     -7.578
     ],
     "rotation": [
      0.70891,
@@ -3116,8 +3100,8 @@
     "name": "Vine_06_27",
     "position": [
      14.124,
-     6.841,
-     -5.808
+     8.041,
+     -5.408
     ],
     "rotation": [
      0.73386,
@@ -3132,8 +3116,8 @@
     "name": "Vine_05_06",
     "position": [
      14.145,
-     5.681,
-     -6.366
+     6.881,
+     -5.966
     ],
     "rotation": [
      0.71167,
@@ -3148,8 +3132,8 @@
     "name": "Vine_06_28",
     "position": [
      14.119,
-     8.75,
-     -7.42
+     9.95,
+     -7.02
     ],
     "rotation": [
      0.67525,
@@ -3164,8 +3148,8 @@
     "name": "Vine_02_10",
     "position": [
      14.1,
-     3.0,
-     -1.4
+     2.8,
+     -5.4
     ],
     "rotation": [
      0.70711,
@@ -3173,15 +3157,15 @@
      -0.70711,
      0.0
     ],
-    "scale": 1.24
+    "scale": 1.116
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Vine_01.hmsh",
     "name": "Vine_01_13",
     "position": [
      14.109,
-     2.318,
-     -2.578
+     2.186,
+     -6.46
     ],
     "rotation": [
      0.69663,
@@ -3189,15 +3173,15 @@
      -0.71743,
      0.0
     ],
-    "scale": 1.2827385051468347
+    "scale": 1.1544646546321515
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Vine_06.hmsh",
     "name": "Vine_06_29",
     "position": [
      14.103,
-     1.841,
-     -0.408
+     1.757,
+     -4.507
     ],
     "rotation": [
      0.73688,
@@ -3205,15 +3189,15 @@
      -0.67603,
      0.0
     ],
-    "scale": 1.2110577251897485
+    "scale": 1.0899519526707737
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Vine_04.hmsh",
     "name": "Vine_04_11",
     "position": [
      14.134,
-     0.681,
-     -0.966
+     0.713,
+     -5.009
     ],
     "rotation": [
      0.7201,
@@ -3221,15 +3205,15 @@
      -0.69387,
      0.0
     ],
-    "scale": 1.013189654203562
+    "scale": 0.911870688783206
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Vine_06.hmsh",
     "name": "Vine_06_30",
     "position": [
      14.101,
-     3.75,
-     -2.02
+     3.475,
+     -5.958
     ],
     "rotation": [
      0.72325,
@@ -3237,15 +3221,15 @@
      -0.69059,
      0.0
     ],
-    "scale": 1.2101856126532038
+    "scale": 1.0891670513878835
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
     "name": "Vine_05_07",
     "position": [
      14.1,
-     5.8,
-     3.4
+     4.2,
+     5.6
     ],
     "rotation": [
      0.70711,
@@ -3253,15 +3237,15 @@
      -0.70711,
      0.0
     ],
-    "scale": 1.24
+    "scale": 1.178
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Vine_02.hmsh",
     "name": "Vine_02_11",
     "position": [
      14.138,
-     5.118,
-     2.222
+     3.552,
+     4.481
     ],
     "rotation": [
      0.73063,
@@ -3269,15 +3253,15 @@
      -0.68278,
      0.0
     ],
-    "scale": 1.0927890718243698
+    "scale": 1.0381496182331513
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Vine_06.hmsh",
     "name": "Vine_06_31",
     "position": [
      14.11,
-     4.641,
-     4.392
+     3.099,
+     6.542
     ],
     "rotation": [
      0.74096,
@@ -3285,15 +3269,15 @@
      -0.67155,
      0.0
     ],
-    "scale": 1.0144979931726608
+    "scale": 0.9637730935140276
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Vine_05.hmsh",
     "name": "Vine_05_08",
     "position": [
      14.131,
-     3.481,
-     3.834
+     1.997,
+     6.012
     ],
     "rotation": [
      0.71623,
@@ -3301,15 +3285,15 @@
      -0.69787,
      0.0
     ],
-    "scale": 1.3473015524462582
+    "scale": 1.2799364748239452
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Vine_06.hmsh",
     "name": "Vine_06_32",
     "position": [
      14.105,
-     6.55,
-     2.78
+     4.913,
+     5.011
     ],
     "rotation": [
      0.72193,
@@ -3317,7 +3301,7 @@
      -0.69196,
      0.0
     ],
-    "scale": 1.0213178638349847
+    "scale": 0.9702519706432354
    },
    {
     "mesh": "Models/FalwynPlains/Plants/Vine_02.hmsh",
@@ -3672,12 +3656,180 @@
     "scale": 0.75
    },
    {
-    "mesh": "Models/FalwynPlains/Buildings/Building_Block_07.hmsh",
-    "name": "Building_Block_07_01",
+    "mesh": "Models/Oakenshire/WestGate/Gate_Tower.hmsh",
+    "name": "Gate_Tower_03",
     "position": [
-     9.75,
-     0.15,
-     1.2
+     12.0,
+     -0.6,
+     0.0
+    ],
+    "rotation": [
+     0.98079,
+     0.0,
+     0.19509,
+     0.0
+    ],
+    "scale": [
+     0.92,
+     0.8,
+     0.92
+    ]
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Tower_Lookout.hmsh",
+    "name": "Tower_Lookout_03",
+    "position": [
+     12.0,
+     14.76,
+     0.0
+    ],
+    "rotation": [
+     0.98079,
+     0.0,
+     0.19509,
+     0.0
+    ],
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Tower_Roof.hmsh",
+    "name": "Tower_Roof_03",
+    "position": [
+     12.0,
+     18.624,
+     0.0
+    ],
+    "rotation": [
+     0.98079,
+     0.0,
+     0.19509,
+     0.0
+    ],
+    "scale": [
+     1.3064,
+     0.8464,
+     1.3064
+    ]
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Pennant_Oak.hmsh",
+    "name": "Pennant_Oak_07",
+    "position": [
+     12.0,
+     26.628,
+     0.0
+    ],
+    "rotation": [
+     0.99863,
+     0.0,
+     -0.05234,
+     0.0
+    ],
+    "scale": 0.66
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern_13",
+    "position": [
+     12.0,
+     17.16,
+     0.0
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": 1.4
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Tower_Door.hmsh",
+    "name": "Tower_Door_03",
+    "position": [
+     7.698,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     0.70711,
+     0.0
+    ],
+    "scale": 1.08
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Door_Canopy.hmsh",
+    "name": "Door_Canopy_03",
+    "position": [
+     7.873,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     0.70711,
+     0.0
+    ],
+    "scale": 1.08
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern_14",
+    "position": [
+     6.771,
+     2.62,
+     0.0
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     0.70711,
+     0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Shield_Oak.hmsh",
+    "name": "Shield_Oak_06",
+    "position": [
+     8.053,
+     6.2,
+     0.0
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     0.70711,
+     0.0
+    ],
+    "scale": 1.45
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Arrow_Slit.hmsh",
+    "name": "Arrow_Slit_23",
+    "position": [
+     8.173,
+     10.2,
+     0.0
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     0.70711,
+     0.0
+    ],
+    "scale": 0.85
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Banner_Oak.hmsh",
+    "name": "Banner_Oak_07",
+    "position": [
+     16.267,
+     10.4,
+     0.0
     ],
     "rotation": [
      0.70711,
@@ -3685,56 +3837,36 @@
      -0.70711,
      0.0
     ],
-    "scale": [
-     1.12,
-     1,
-     1.05
-    ]
+    "scale": 1.0
    },
    {
-    "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_11",
+    "mesh": "Models/Oakenshire/WestGate/Arrow_Slit.hmsh",
+    "name": "Arrow_Slit_24",
     "position": [
-     6.7,
-     3.35,
-     -2.45
+     15.827,
+     3.4,
+     0.0
     ],
     "rotation": [
      0.70711,
      0.0,
-     0.70711,
+     -0.70711,
      0.0
     ],
-    "scale": 1
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
-    "name": "Lantern_13",
-    "position": [
-     5.95,
-     2.529,
-     -2.45
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     0.70711,
-     0.0
-    ],
-    "scale": 1.05
+    "scale": 0.85
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Notice_Board.hmsh",
     "name": "Notice_Board_01",
     "position": [
-     7.7,
+     8.6,
      -0.05,
-     -5.3
+     -5.8
     ],
     "rotation": [
-     0.65606,
+     0.66913,
      0.0,
-     0.75471,
+     0.74314,
      0.0
     ],
     "scale": 1
@@ -3743,9 +3875,9 @@
     "mesh": "Models/Oakenshire/WestGate/Weapon_Rack.hmsh",
     "name": "Weapon_Rack_01",
     "position": [
-     8.6,
+     9.2,
      -0.04,
-     8.6
+     7.4
     ],
     "rotation": [
      0.70711,
@@ -3775,9 +3907,9 @@
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
     "name": "SM_hc_WoodCrate_01",
     "position": [
-     8.9,
+     9.2,
      -0.05,
-     5.4
+     4.6
     ],
     "rotation": [
      0.99619,
@@ -3791,9 +3923,9 @@
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
     "name": "SM_hc_WoodCrate_02",
     "position": [
-     8.2,
+     8.5,
      -0.05,
-     6.1
+     5.3
     ],
     "rotation": [
      0.91355,
@@ -3807,9 +3939,9 @@
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodCrate.hmsh",
     "name": "SM_hc_WoodCrate_03",
     "position": [
-     8.8,
+     9.2,
      -0.05,
-     -3.4
+     -8.1
     ],
     "rotation": [
      0.98481,
@@ -3823,9 +3955,9 @@
     "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
     "name": "SM_hc_WoodBarrel_01",
     "position": [
-     7.95,
+     9.2,
      -0.05,
-     5.0
+     9.9
     ],
     "rotation": [
      0.96593,
@@ -5557,43 +5689,11 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_12",
+    "name": "Lantern_Arm_09",
     "position": [
      -11.0,
      3.6,
      -37.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     -0.70711,
-     0.0
-    ],
-    "scale": 1
-   },
-   {
-    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
-    "name": "Lantern_14",
-    "position": [
-     -10.25,
-     2.779,
-     -37.0
-    ],
-    "rotation": [
-     0.70711,
-     0.0,
-     -0.70711,
-     0.0
-    ],
-    "scale": 1.05
-   },
-   {
-    "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_13",
-    "position": [
-     -11.0,
-     3.6,
-     37.0
     ],
     "rotation": [
      0.70711,
@@ -5609,6 +5709,38 @@
     "position": [
      -10.25,
      2.779,
+     -37.0
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     -0.70711,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
+    "name": "Lantern_Arm_10",
+    "position": [
+     -11.0,
+     3.6,
+     37.0
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     -0.70711,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern_16",
+    "position": [
+     -10.25,
+     2.779,
      37.0
     ],
     "rotation": [
@@ -5621,7 +5753,7 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_14",
+    "name": "Lantern_Arm_11",
     "position": [
      10.0,
      3.6,
@@ -5637,7 +5769,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
-    "name": "Lantern_16",
+    "name": "Lantern_17",
     "position": [
      9.25,
      2.779,
@@ -5653,7 +5785,7 @@
    },
    {
     "mesh": "Models/Oakenshire/WestGate/Lantern_Arm.hmsh",
-    "name": "Lantern_Arm_15",
+    "name": "Lantern_Arm_12",
     "position": [
      0.0,
      3.6,
@@ -5669,7 +5801,7 @@
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
-    "name": "Lantern_17",
+    "name": "Lantern_18",
     "position": [
      0.0,
      2.779,
@@ -5702,12 +5834,12 @@
     "type": "omni",
     "color": "ffffa650",
     "position": [
-     -9.29,
-     3.2,
-     -8.85
+     -8.99,
+     2.35,
+     -10.2
     ],
-    "intensity": 1.6,
-    "range": 8,
+    "intensity": 1.5,
+    "range": 7,
     "flicker": 0.1,
     "fogScattering": 0.3
    },
@@ -5741,12 +5873,12 @@
     "type": "omni",
     "color": "ffffa650",
     "position": [
-     -9.29,
-     3.2,
-     8.85
+     -8.99,
+     2.35,
+     10.2
     ],
-    "intensity": 1.6,
-    "range": 8,
+    "intensity": 1.5,
+    "range": 7,
     "flicker": 0.1,
     "fogScattering": 0.3
    },
@@ -5871,12 +6003,25 @@
     "type": "omni",
     "color": "ffffa650",
     "position": [
-     5.75,
-     2.85,
-     -2.45
+     12.0,
+     17.06,
+     0.0
     ],
-    "intensity": 1.6,
+    "intensity": 2.0,
     "range": 8,
+    "flicker": 0.1,
+    "fogScattering": 0.3
+   },
+   {
+    "type": "omni",
+    "color": "ffffa650",
+    "position": [
+     6.847,
+     2.538,
+     0.0
+    ],
+    "intensity": 1.5,
+    "range": 7,
     "flicker": 0.1,
     "fogScattering": 0.3
    },

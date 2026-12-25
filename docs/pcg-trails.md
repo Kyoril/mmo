@@ -29,7 +29,7 @@ Deleting the graph instance brings back the old paint, colours and heights.
 | Property | Default | Meaning |
 |---|---|---|
 | `width` | 3.5 | Mean half width (m), per side |
-| `verge` | 2 | Strip (m) beside the path that is repainted with grass |
+| `verge` | 2 | Strip (m) beside the path that is repainted with grass. 0 paints no grass at all: beside the path and on its islands the ground stays as it is |
 | `endFade` | 6 | Distance (m) over which both ends fade into what is painted there; 0 = round ends |
 | `clearance` | 5 | Distance (m) from the centre line that forests keep free |
 | `tileMaterial` | `Models/Terrain/Oakenshire_Trail.hmi` | Material of the tiles the path touches |
@@ -58,7 +58,7 @@ The node has more settings (textures, sizes, seed), which apply to all trails of
 3. At a plaza or a building, end the control on the old paint. `endFade` blends the two.
 4. Look at the props beside the path: posts and stones on the path itself sink or float by up to `sink` + `bumps`.
    Under world models that lie on the ground (paving, fire places) set `sink` and `bumps` to 0. In a yard of bare earth
-   also set `verge` to 0, or the path gets a strip of grass on both sides.
+   also set `verge` to 0, or the path gets a strip of grass on both sides and the paths draw green bands across the yard.
 5. Rebuild the graph instance, then bake what shows the ground from afar:
    `mmo_edit --bake-terrain-lod <world>` and `mmo_edit --bake-minimaps <world> --region <pages>`.
 6. With `sink` or `bumps` the ground height changes, and the world server knows it from the navigation data: build it with

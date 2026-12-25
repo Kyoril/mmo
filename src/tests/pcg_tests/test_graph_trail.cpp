@@ -454,6 +454,36 @@ TEST_CASE("PaintTrail repaints the ground beside the path and can leave heights 
 	CHECK(terrain.Evaluate(-60.0f, 0.0f, 7.0f, AllLayers).splatWeight == 0.0f);
 }
 
+TEST_CASE("a trail without a verge leaves the ground around and between its tracks as it is", "[graph_trail]")
+{
+	AttributeSet settings = Textures();
+	settings["verge"] = 0.0f;
+	settings["islands"] = 0.4f;
+	settings["growth"] = 0.8f;
+	const PreparedTerrain terrain = Compose(settings, { Line(-60, 0, 60, 0) });
+	CHECK(terrain.GetWarnings().empty());
+
+	const TrailShape defaults;
+	float strongest = 0.0f;
+	float weakestInside = 1.0f;
+	for (float x = -40.0f; x <= 40.0f; x += 0.5f)
+	{
+		for (float z = -8.0f; z <= 8.0f; z += 0.25f)
+		{
+			const TerrainTarget target = terrain.Evaluate(x, z, 7.0f, AllLayers);
+			// A yard of bare earth must not get grass from the trail that crosses it.
+			CHECK(target.splat[0] == 0);
+			strongest = std::max(strongest, target.splatWeight);
+			if (std::abs(z) < defaults.width * 0.5f)
+			{
+				weakestInside = std::min(weakestInside, target.splatWeight);
+			}
+		}
+	}
+	CHECK(strongest > 0.95f);
+	CHECK(weakestInside < 0.8f);
+}
+
 TEST_CASE("trails of one node keep their junction open", "[graph_trail]")
 {
 	AttributeSet settings = Textures();

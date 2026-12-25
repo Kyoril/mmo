@@ -117,7 +117,7 @@ namespace mmo::pcg::graph
 			{ "wobbleLength", &TrailShape::wobbleLength, "Wavelength (m) of that wandering", 100.0f },
 			{ "wander", &TrailShape::wander, "Largest distance (m) the whole trail swings beside its line", 20.0f },
 			{ "wanderLength", &TrailShape::wanderLength, "Wavelength (m) of that swinging", 200.0f },
-			{ "verge", &TrailShape::verge, "Strip (m) beside the trail repainted with the ground texture; covers older paint", 50.0f },
+			{ "verge", &TrailShape::verge, "Strip (m) beside the trail repainted with the ground texture; covers older paint. 0 = the ground stays as it is", 50.0f },
 			{ "falloff", &TrailShape::falloff, "Distance (m) over which that strip fades out", 20.0f },
 			{ "trackOffset", &TrailShape::trackOffset, "Mean distance (m) of the two trodden tracks from the middle of the trail", 20.0f },
 			{ "trackWidth", &TrailShape::trackWidth, "Width (m) of one track", 20.0f },

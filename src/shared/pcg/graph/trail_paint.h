@@ -33,6 +33,7 @@ namespace mmo::pcg::graph
 		float wanderLength = 26.0f;
 
 		/// @brief Strip beside the farthest edge that is repainted with the ground texture (covers older paint).
+		/// 0 paints no ground at all: what lies beside the trail and under its islands stays as it is.
 		float verge = 2.0f;
 
 		/// @brief Distance over which the repainted strip fades out at its outer border.
