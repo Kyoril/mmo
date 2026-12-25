@@ -734,3 +734,207 @@ TEST_CASE("Banks, plants and silt tell the inside of a bend from the outside", "
 	CHECK(weightOf("Bed", 45.0f - 9.0f) > 0.3f);
 	CHECK(weightOf("Bed", 45.0f + 9.0f) < 0.1f);
 }
+
+namespace
+{
+	float Flat(float, float)
+	{
+		return 10.0f;
+	}
+
+	/// A round lake; `turns` = -1 draws its shore the other way round.
+	RiverCourseInput MakeLake(const RiverTemplate& look, const float x, const float z, const float radius, const uint64 id, const float turns = 1.0f,
+		const Ground& ground = Flat)
+	{
+		std::vector<std::pair<float, float>> points;
+		for (int i = 0; i < 12; ++i)
+		{
+			const float angle = turns * 6.2831853f * static_cast<float>(i) / 12.0f;
+			points.emplace_back(x + radius * std::cos(angle), z + radius * std::sin(angle));
+		}
+		RiverCourseInput lake = MakeCourse(look, points, id, 10.0f, ground);
+		lake.spline.closed = true;
+		return lake;
+	}
+}
+
+TEST_CASE("A closed line is the shore of a lake", "[river_network]")
+{
+	const RiverTemplate look = PlainTemplate();
+	for (const float turns : { 1.0f, -1.0f })
+	{
+		const Solved solved({ MakeLake(look, 0.0f, 0.0f, 50.0f, 1, turns) }, Flat);
+		CHECK(solved.warnings.empty());
+
+		// Full depth from the end of the shelf to the middle, and an even slope up to the shore.
+		for (const float r : { 0.0f, 15.0f, 30.0f, 39.0f })
+		{
+			CHECK(solved.Depth(r, 0.0f, Flat) == Approx(2.0f).margin(0.15f));
+			CHECK(solved.Depth(0.0f, -r, Flat) == Approx(2.0f).margin(0.15f));
+		}
+		CHECK(solved.Depth(47.0f, 0.0f, Flat) < 1.3f);
+		CHECK(solved.Depth(47.0f, 0.0f, Flat) > 0.3f);
+		uint8 type = 0;
+		float level = 0.0f;
+		REQUIRE(solved.network.EvaluateWater(0.0f, 0.0f, type, level));
+		CHECK(level == Approx(9.5f));
+
+		// Dry around it, and untouched further out.
+		for (float angle = 0.0f; angle < 6.28f; angle += 0.1f)
+		{
+			CHECK(solved.Height(53.0f * std::cos(angle), 53.0f * std::sin(angle), Flat) > 9.5f);
+			CHECK(solved.Height(100.0f * std::cos(angle), 100.0f * std::sin(angle), Flat) == 10.0f);
+			CHECK_FALSE(solved.network.EvaluateWater(100.0f * std::cos(angle), 100.0f * std::sin(angle), type, level));
+		}
+
+		// Its bed is painted everywhere, its tiles change material, and nothing flows.
+		std::array<RiverPaint, 3> paint;
+		REQUIRE(solved.network.EvaluatePaint(5.0f, 5.0f, paint) == 2);
+		CHECK(*paint[1].texture == "Bed");
+		CHECK(paint[1].weight == Approx(1.0f));
+		CHECK(solved.network.EvaluatePaint(70.0f, 0.0f, paint) == 0);
+		const String* bed = nullptr;
+		const String* const material = solved.network.FindTileMaterial(WorldRect{ -4.0f, -4.0f, 4.0f, 4.0f }, &bed);
+		REQUIRE(material != nullptr);
+		CHECK(*material == "River.hmi");
+		REQUIRE(bed != nullptr);
+		CHECK(*bed == "Bed");
+		CHECK(solved.network.FindTileMaterial(WorldRect{ 90.0f, 90.0f, 98.0f, 98.0f }) == nullptr);
+		std::vector<terrain_io::water_flow::FlowPath> flow;
+		solved.network.GetFlowPaths([](float, float) { return true; }, flow);
+		CHECK(flow.empty());
+		const RiverCourseOutline outline = solved.network.GetOutlines()[0];
+		CHECK(outline.isLake);
+	}
+}
+
+TEST_CASE("The bed of a lake has no seam where its shore line closes", "[river_network]")
+{
+	RiverTemplate look = PlainTemplate();
+	RiverModule deep = look.modules[0];
+	deep.name = "deep";
+	deep.depth = 2.0f;
+	deep.width = 1.6f;
+	look.modules.push_back(deep);
+	RiverCourseInput lake = MakeLake(look, 0.0f, 0.0f, 60.0f, 3);
+	lake.sequence = "run, deep";
+	const Solved solved({ lake }, Flat);
+	float steepest = 0.0f;
+	const auto step = [&solved](const float angle)
+	{
+		return std::abs(solved.Height(50.0f * std::cos(angle), 50.0f * std::sin(angle), Flat) - solved.Height(50.0f * std::cos(angle + 0.01f), 50.0f * std::sin(angle + 0.01f), Flat));
+	};
+	for (float angle = 0.2f; angle < 6.0f; angle += 0.01f)
+	{
+		steepest = std::max(steepest, step(angle));
+	}
+	for (float angle = -0.1f; angle < 0.1f; angle += 0.01f)
+	{
+		CHECK(step(angle) <= steepest + 0.03f);
+	}
+}
+
+TEST_CASE("A lake takes a given level and fills the hole it is drawn over", "[river_network]")
+{
+	// An old basin, 14 m deep, that is wider than the new lake needs.
+	const auto ground = [](const float x, const float z)
+	{
+		return std::hypot(x, z) < 45.0f ? -14.0f : 0.0f;
+	};
+	const RiverTemplate look = PlainTemplate();
+	RiverCourseInput lake = MakeLake(look, 0.0f, 0.0f, 50.0f, 1, 1.0f, ground);
+	lake.fixedLevel = true;
+	lake.level = -0.8f;
+	const Solved solved({ lake }, ground);
+	CHECK(solved.Height(0.0f, 0.0f, ground) == Approx(-2.8f).margin(0.15f));
+	CHECK(solved.Height(43.0f, 0.0f, ground) == Approx(solved.Height(-43.0f, 0.0f, ground)).margin(0.2f));
+	uint8 type = 0;
+	float level = 0.0f;
+	REQUIRE(solved.network.EvaluateWater(10.0f, 10.0f, type, level));
+	CHECK(level == Approx(-0.8f));
+}
+
+TEST_CASE("Rivers end and begin in a lake of their network", "[river_network]")
+{
+	const RiverTemplate look = PlainTemplate();
+	const std::vector<RiverCourseInput> courses{ MakeCourse(look, { { -250.0f, 0.0f }, { -100.0f, 0.0f }, { -20.0f, 0.0f } }, 1, 7.0f, Flat),
+		MakeLake(look, 0.0f, 0.0f, 50.0f, 2), MakeCourse(look, { { 20.0f, 0.0f }, { 120.0f, 0.0f }, { 260.0f, 0.0f } }, 3, 7.0f, Flat) };
+	const Solved solved(courses, Flat);
+	CHECK_FALSE(solved.HasWarning("River 1"));
+	const std::vector<RiverCourseOutline> outlines = solved.network.GetOutlines();
+	REQUIRE(outlines.size() == 3);
+	CHECK_FALSE(outlines[0].isLake);
+	CHECK(outlines[1].isLake);
+
+	// One sheet of water from the river through the lake into the other river, without a dam on the way.
+	for (float x = -200.0f; x < 90.0f; x += 1.0f)
+	{
+		uint8 type = 0;
+		float level = 0.0f;
+		if (std::abs(x) < 75.0f)
+		{
+			REQUIRE(solved.network.EvaluateWater(x, 0.0f, type, level));
+			CHECK(type == 1);
+			CHECK(level == Approx(9.5f).margin(1e-3f));
+		}
+	}
+	for (float x = -60.0f; x <= 60.0f; x += 1.0f)
+	{
+		INFO(x);
+		CHECK(9.5f - solved.Height(x, 0.0f, Flat) > 1.0f);
+	}
+
+	// The bed goes on under the mouth: no strip of grass where the river dissolves.
+	std::array<RiverPaint, 3> paint;
+	for (float x = -60.0f; x <= 60.0f; x += 1.0f)
+	{
+		REQUIRE(solved.network.EvaluatePaint(x, 0.0f, paint) >= 2);
+		CHECK(paint[1].weight > 0.95f);
+	}
+
+	std::vector<terrain_io::water_flow::FlowPath> flow;
+	solved.network.GetFlowPaths([](float, float) { return true; }, flow);
+	CHECK(flow.size() == 2);
+}
+
+TEST_CASE("A lake may dress water that is there already and leave it as it is", "[river_network]")
+{
+	const auto ground = [](const float x, const float z)
+	{
+		return std::hypot(x, z) < 50.0f ? -3.0f : 1.0f;
+	};
+	const auto water = [](const float x, const float z)
+	{
+		RiverBaseWater w;
+		w.wet = std::hypot(x, z) < 50.0f;
+		w.level = -0.5f;
+		w.tileType = 2;
+		return w;
+	};
+	RiverTemplate look = PlainTemplate();
+	RiverScatter stones;
+	stones.name = "stones";
+	stones.meshes.push_back(RiverMesh{ "Stone.hmsh" });
+	stones.density = 5.0f;
+	look.scatter.push_back(stones);
+	RiverCourseInput harbour = MakeLake(look, 0.0f, 0.0f, 50.0f, 1, 1.0f, ground);
+	harbour.keepGround = true;
+	const Solved solved({ harbour }, ground, water);
+	uint8 type = 0;
+	float level = 0.0f;
+	for (float x = -80.0f; x < 80.0f; x += 7.0f)
+	{
+		CHECK(solved.Height(x, 5.0f, ground) == ground(x, 5.0f));
+		CHECK_FALSE(solved.network.EvaluateWater(x, 5.0f, type, level));
+	}
+	std::array<RiverPaint, 3> paint;
+	CHECK(solved.network.EvaluatePaint(0.0f, 0.0f, paint) == 2);
+	std::vector<Placement> placements;
+	solved.network.BuildPlacements(ground, placements);
+	CHECK(placements.size() > 100);
+	for (const Placement& p : placements)
+	{
+		CHECK(std::hypot(p.position.x, p.position.z) < 51.0f);
+		CHECK(p.position.y < -2.5f);
+	}
+}

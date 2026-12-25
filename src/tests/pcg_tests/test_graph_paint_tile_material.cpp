@@ -146,6 +146,27 @@ TEST_CASE("a paint op with tileMaterial requests every tile it touches", "[graph
 	CHECK(HasTile(touching.GetTileMaterials(), 0, 0, "Farm.hmi"));
 }
 
+TEST_CASE("a tile that has the textures of an op already keeps its material", "[graph_paint_tile_material]")
+{
+	PreparedTerrain t;
+	PrepareOk(t, { PaintOp(Diamond(), 4, "Farm.hmi") });
+	std::vector<String> asked;
+	t.ResolveTileMaterials(Layout(), kAllTiles, [&asked](const int32 tileX, const int32 tileZ, const std::vector<String>& textures)
+	{
+		asked.insert(asked.end(), textures.begin(), textures.end());
+		return tileX == 1 && tileZ == 0;
+	});
+	REQUIRE(t.GetTileMaterials().size() == 1);
+	CHECK(HasTile(t.GetTileMaterials(), 0, 0, "Farm.hmi"));
+	CHECK(asked == std::vector<String>{ "Soil.htex", "Soil.htex" });
+
+	// The op still paints on it, with the layer the tile's own material has for the texture.
+	const TextureLayerLookup lookup = [](float, float, const String&) { return static_cast<int8>(2); };
+	const TerrainTarget kept = t.Evaluate(8.4f, 4.0f, 0.0f, lookup, nullptr, terrain_channel::Splat);
+	CHECK(kept.splatWeight > 0.0f);
+	CHECK(t.Evaluate(12.0f, 4.0f, 0.0f, {}, nullptr, terrain_channel::Material).material.empty());
+}
+
 TEST_CASE("the later stacked op wins a tile and the conflict is described", "[graph_paint_tile_material]")
 {
 	PreparedTerrain t;

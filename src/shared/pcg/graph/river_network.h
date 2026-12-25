@@ -40,10 +40,11 @@ namespace mmo::pcg::graph
 	/// @brief Reads the water of the base terrain.
 	using RiverBaseWaterFunction = std::function<RiverBaseWater(float x, float z)>;
 
-	/// @brief One drawn river of a network.
+	/// @brief One drawn river or lake of a network.
 	struct RiverCourseInput
 	{
-		/// @brief The drawn line (open, at least 2 points). A point width above 0 is the half width there.
+		/// @brief The drawn line. Open (at least 2 points): a river; a point width above 0 is the half width there.
+		///        Closed (at least 3 points): the shore of a lake.
 		PathSpline spline;
 
 		/// @brief Producing control (0 = generated).
@@ -58,14 +59,24 @@ namespace mmo::pcg::graph
 		/// @brief The look; copied by Prepare.
 		const RiverTemplate* look = nullptr;
 
-		/// @brief Half width of the water (m).
+		/// @brief Half width of the water (m). Lake: how far from the shore it reaches its full depth.
 		float width = 6.0f;
 
 		/// @brief Depth of the water at the deepest line (m).
 		float depth = 2.0f;
 
-		/// @brief Water surface relative to the lower of spline and ground (m).
+		/// @brief Water surface relative to the lower of spline and ground (m). Lake: relative to the lowest place of the shore.
 		float surfaceOffset = -0.5f;
+
+		/// @brief Lakes: whether `level` is the height of the water instead.
+		bool fixedLevel = false;
+
+		/// @brief Lakes with a fixed level: height of the water (m).
+		float level = 0.0f;
+
+		/// @brief Leaves ground and water as they are and only lays bed, stones and plants into water that is there already
+		///        (a harbour or a pond made by hand). For lakes.
+		bool keepGround = false;
 
 		/// @brief Module names separated by commas, laid in this order over and over; empty = chosen by weight.
 		String sequence;
@@ -116,6 +127,9 @@ namespace mmo::pcg::graph
 		/// @brief Whether the drawn line was turned around because it climbs.
 		bool reversed = false;
 
+		/// @brief Whether this is a lake: `surface` runs along its shore.
+		bool isLake = false;
+
 		/// @brief Names of the modules in order, with the distance each starts at.
 		std::vector<std::pair<String, float>> modules;
 	};
@@ -123,8 +137,10 @@ namespace mmo::pcg::graph
 	/// @brief Several drawn rivers solved as one water system.
 	///
 	/// Prepare attaches the ends that touch another river, turns lines that climb, solves the water levels from the main
-	/// rivers outwards, lays the modules of the templates along every course and places the mounds. Afterwards the network
-	/// answers what a position of the terrain should look like. The queries are const and may run concurrently.
+	/// rivers outwards, lays the modules of the templates along every course and places the mounds. Lakes are courses along
+	/// their shore: the modules follow each other around them, and rivers end and begin in them as in any water of the base
+	/// terrain. Afterwards the network answers what a position of the terrain should look like. The queries are const and
+	/// may run concurrently.
 	class RiverNetwork final
 	{
 	public:
@@ -172,8 +188,9 @@ namespace mmo::pcg::graph
 		size_t EvaluatePaint(float x, float z, std::array<RiverPaint, 3>& out) const;
 
 		/// @brief Whether a rectangle is touched by painted ground of a river that asks for a tile material.
+		/// @param bed If not null, receives that river's bed texture when the call returns a material.
 		/// @return That material (of the nearest such river), or null.
-		const String* FindTileMaterial(const WorldRect& rect) const;
+		const String* FindTileMaterial(const WorldRect& rect, const String** bed = nullptr) const;
 
 		/// @brief Everything the scatter rules and section props put into the rivers, sorted by key.
 		/// @param ground The final ground.
@@ -197,6 +214,15 @@ namespace mmo::pcg::graph
 	private:
 		struct Course;
 		struct Location;
+
+		/// @brief Turns the shore of a lake so that the water lies on its right, builds its index and finds its water level.
+		void PrepareLake(Course& lake, const std::function<float(float, float)>& ground, const RiverBaseWaterFunction& water) const;
+
+		/// @brief The course a point belongs to: the one whose water it is deepest in, or whose bank it is nearest to.
+		/// @param at Receives the position relative to it.
+		/// @param inLake Receives whether the point lies in a lake of the network.
+		/// @return Null if no course reaches the point.
+		const Course* FindOwner(float x, float z, Location& at, bool& inLake) const;
 
 		/// @brief Position of a point relative to a course. False if it is out of the course's reach.
 		bool Locate(const Course& course, float x, float z, Location& out) const;

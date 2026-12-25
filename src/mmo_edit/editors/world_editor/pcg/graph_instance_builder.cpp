@@ -1257,7 +1257,36 @@ namespace mmo
 		// rect the samples below are computed for, so the resolved tiles are the tiles the material pass names
 		// materials on (pcg::TileRangeOverlapping). The materials are read on the main thread (LoadSectionAssets) and
 		// the job runs again; a material that could not be loaded switches no tile.
-		impl.prepared.ResolveTileMaterials(impl.readAccess->GetLayout(), impl.areaRect);
+		// Tiles whose own material has an op's textures keep it. What an earlier build of this instance has switched is
+		// taken back before the new samples are written, so such a tile counts with the material it had before.
+		std::map<std::pair<int32, int32>, const String*> ownMaterials;
+		for (const auto& entry : impl.record.content.terrain.materials)
+		{
+			if (impl.readAccess->GetTileMaterial(entry.x, entry.z) == entry.written)
+			{
+				ownMaterials[{ entry.x, entry.z }] = &entry.base;
+				if (!impl.layers->HasMaterialLayers(entry.base))
+				{
+					impl.missingTileMaterials.insert(entry.base);
+				}
+			}
+		}
+		impl.prepared.ResolveTileMaterials(impl.readAccess->GetLayout(), impl.areaRect,
+			[&impl, &ownMaterials](const int32 tileX, const int32 tileZ, const std::vector<String>& textures)
+		{
+			const auto own = ownMaterials.find({ tileX, tileZ });
+			const String material = own != ownMaterials.end() ? *own->second : impl.readAccess->GetTileMaterial(tileX, tileZ);
+			if (!impl.layers->HasMaterialLayers(material))
+			{
+				impl.missingTileMaterials.insert(material);
+				return false;
+			}
+			const std::array<String, 4>& layers = *impl.layers->GetNormalizedMaterialLayers(material);
+			return std::all_of(textures.begin(), textures.end(), [&layers](const String& texture)
+			{
+				return std::find(layers.begin(), layers.end(), pcg::NormalizeTextureKey(texture)) != layers.end();
+			});
+		});
 		for (const pcg::graph::TileMaterialRequest& request : impl.prepared.GetTileMaterials())
 		{
 			if (!impl.layers->HasMaterialLayers(request.material))
@@ -1282,7 +1311,15 @@ namespace mmo
 			impl.prepared.DiscardTileMaterial(material);
 			impl.tileMaterialWarnings.push_back("Tile material '" + material + "' could not be loaded; its tiles were not switched");
 		}
-		const std::vector<pcg::graph::TileMaterialRequest>& tileMaterials = impl.prepared.GetTileMaterials();
+		std::vector<pcg::graph::TileMaterialRequest> tileMaterials = impl.prepared.GetTileMaterials();
+		for (const pcg::graph::TileMaterialRequest& request : tileMaterials)
+		{
+			ownMaterials.erase({ request.tileX, request.tileZ });
+		}
+		for (const auto& own : ownMaterials)
+		{
+			tileMaterials.push_back({ own.first.first, own.first.second, *own.second });
+		}
 		impl.layers->SetTileMaterialOverrides(tileMaterials);
 		for (const std::unique_ptr<EditorTextureLayers>& copy : impl.workerLayers)
 		{

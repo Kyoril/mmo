@@ -1158,9 +1158,9 @@ namespace mmo::pcg::graph
 			}
 			RiverCourseInput course;
 			course.label = "River (node " + std::to_string(in.op.order) + ", control " + std::to_string(in.sourceId) + ")";
-			if (in.spline.closed || in.spline.points.size() < 2 || !SaneBounds(SplineBounds(in.spline)))
+			if (in.spline.points.size() < (in.spline.closed ? 3u : 2u) || !SaneBounds(SplineBounds(in.spline)))
 			{
-				Warn(course.label + ": skipped, its geometry is not an open spline.");
+				Warn(course.label + ": skipped, its geometry is not a line or a loop.");
 				continue;
 			}
 			const String path = SettingString(in.op.params, RiverTemplateParam, String());
@@ -1182,6 +1182,9 @@ namespace mmo::pcg::graph
 			course.width = SettingFloat(in.op.params, "width", course.width);
 			course.depth = SettingFloat(in.op.params, "depth", course.depth);
 			course.surfaceOffset = SettingFloat(in.op.params, "surfaceOffset", course.surfaceOffset);
+			course.fixedLevel = SettingBool(in.op.params, "fixedLevel", false);
+			course.level = SettingFloat(in.op.params, "level", course.level);
+			course.keepGround = in.spline.closed && SettingBool(in.op.params, "keepGround", false);
 			course.sequence = SettingString(in.op.params, RiverModulesParam, String());
 			course.seed = Hash(static_cast<uint64>(NoiseSeedParam(in.op)), static_cast<int64>(in.sourceId),
 				in.sourceId == 0 ? static_cast<int64>(in.itemIndex) : 0);
@@ -1803,7 +1806,7 @@ namespace mmo::pcg::graph
 		warnings.insert(warnings.end(), m_tileMaterialConflicts.begin(), m_tileMaterialConflicts.end());
 	}
 
-	void PreparedTerrain::ResolveTileMaterials(const GridLayout& layout, const WorldRect& area)
+	void PreparedTerrain::ResolveTileMaterials(const GridLayout& layout, const WorldRect& area, const TileTexturesFunction& hasTextures)
 	{
 		m_tileLayout = layout;
 		m_tileMaterials.clear();
@@ -1852,12 +1855,21 @@ namespace mmo::pcg::graph
 			const int32 x1 = std::min(areaX1, firstTile(op->bounds.maxX, layout.originX));
 			const int32 z0 = std::max(areaZ0, firstTile(op->bounds.minZ, layout.originZ));
 			const int32 z1 = std::min(areaZ1, firstTile(op->bounds.maxZ, layout.originZ));
+			std::vector<String> textures;
+			for (const String& texture : { op->textureKey, op->trailTextures[1], op->trailTextures[2] })
+			{
+				if (!texture.empty())
+				{
+					textures.push_back(texture);
+				}
+			}
 			for (int32 z = z0; z <= z1; ++z)
 			{
 				for (int32 x = x0; x <= x1; ++x)
 				{
 					const WorldRect r = tileRect(x, z);
-					const String* material = river ? op->network->FindTileMaterial(r) : &op->tileMaterial;
+					const String* bed = nullptr;
+					const String* material = river ? op->network->FindTileMaterial(r, &bed) : &op->tileMaterial;
 					const bool touches = river ? material != nullptr : (op->area ? LoopTouchesRect(op->edge.GetSamples(), *op->polygon, r)
 						: LineTouchesRect(op->edge.GetSamples(), op->width, r));
 					if (!touches)
@@ -1870,7 +1882,11 @@ namespace mmo::pcg::graph
 					{
 						region = inRegion.emplace(key, LoopTouchesRect(m_region->edge.GetSamples(), *m_region->polygon, r)).first;
 					}
-					if (region->second)
+					if (bed != nullptr)
+					{
+						textures.assign(1, *bed);
+					}
+					if (region->second && !(hasTextures && !textures.empty() && hasTextures(x, z, textures)))
 					{
 						requested[key].push_back(*material);
 					}

@@ -187,6 +187,9 @@ namespace mmo::pcg::graph
 	///
 	/// Evaluate and BuildPlacements do not modify the object (what they find goes to caller-owned outputs), so they
 	/// may be called concurrently.
+	/// @brief Whether a tile's own material has all the given textures among its paint layers.
+	using TileTexturesFunction = std::function<bool(int32 tileX, int32 tileZ, const std::vector<String>& textures)>;
+
 	class PreparedTerrain final
 	{
 	public:
@@ -263,7 +266,10 @@ namespace mmo::pcg::graph
 		///        Must not run concurrently with Evaluate or IsTileMaterialPaint.
 		/// @param layout The terrain grid layout (tile size = vertexSpacing x verticesPerTile).
 		/// @param area The tiles to consider (pass the rect Apply writes over); an inverted rect resolves no tile.
-		void ResolveTileMaterials(const GridLayout& layout, const WorldRect& area);
+		/// @param hasTextures If set, asked whether a tile has the textures of an op among its layers already. Such a tile
+		///        keeps its material and the op paints on it: where a trail meets a river, one material made for both
+		///        serves the two graph instances. A river asks for the texture of its bed, the others for all of theirs.
+		void ResolveTileMaterials(const GridLayout& layout, const WorldRect& area, const TileTexturesFunction& hasTextures = {});
 
 		/// @brief Drops every resolved tile of a material (one the caller cannot load): those tiles keep their own
 		///        material, and the Paint ops paint there as if nothing had been resolved for them. Conflict warnings

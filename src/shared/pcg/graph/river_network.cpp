@@ -196,6 +196,28 @@ namespace mmo::pcg::graph
 			}
 		}
 
+		/// Blur for the values around a closed line, whose last entry repeats the first.
+		void BlurClosed(std::vector<float>& values, const int radius)
+		{
+			const int count = static_cast<int>(values.size()) - 1;
+			if (radius < 1 || count < 3)
+			{
+				return;
+			}
+			const int margin = 2 * radius;
+			std::vector<float> around;
+			around.reserve(static_cast<size_t>(count + 2 * margin));
+			for (int i = -margin; i < count + margin; ++i)
+			{
+				around.push_back(values[static_cast<size_t>(((i % count) + count) % count)]);
+			}
+			Blur(around, radius);
+			for (int i = 0; i <= count; ++i)
+			{
+				values[static_cast<size_t>(i)] = around[static_cast<size_t>(margin + i % count)];
+			}
+		}
+
 		/// Sets the distances of a line anew and returns its length.
 		float Measure(std::vector<SplineSample>& line)
 		{
@@ -286,6 +308,8 @@ namespace mmo::pcg::graph
 
 		RiverCourseInput input;
 		std::shared_ptr<const RiverTemplate> look;
+		/// A lake: the line is its shore, closed (the last sample repeats the first), with the water on its right.
+		bool isLake = false;
 		/// The drawn line, sampled; from Solve on the final one (turned and led to the rivers it joins).
 		std::vector<SplineSample> line;
 		float length = 0.0f;
@@ -316,6 +340,36 @@ namespace mmo::pcg::graph
 				out.*field = Lerp(sections[a].*field, sections[b].*field, t);
 			}
 			return out;
+		}
+
+		/// Lakes: distance from the drawn shore, positive in the water, and the nearest place on it.
+		bool ShoreDistance(const float x, const float z, NearestHit& hit, float& inside) const
+		{
+			if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ || !index.Nearest(x, z, hit))
+			{
+				return false;
+			}
+			// The side of the nearest segment; at a corner the one of both segments that meet there.
+			const size_t last = line.size() - 1;
+			const auto side = [&](const size_t a)
+			{
+				const float dx = line[a + 1].x - line[a].x;
+				const float dz = line[a + 1].z - line[a].z;
+				const float length = std::max(1e-6f, std::hypot(dx, dz));
+				return ((x - line[a].x) * dz - (z - line[a].z) * dx) / length;
+			};
+			const size_t a = std::min<size_t>(hit.a, last - 1);
+			float sum = side(a);
+			if (hit.t <= 0.0f)
+			{
+				sum += side(a > 0 ? a - 1 : last - 1);
+			}
+			else if (hit.t >= 1.0f)
+			{
+				sum += side(a + 1 < last ? a + 1 : 0);
+			}
+			inside = sum > 0.0f ? hit.distance : -hit.distance;
+			return true;
 		}
 
 		float SurfaceAt(const float along) const
@@ -435,16 +489,44 @@ namespace mmo::pcg::graph
 		m_bounds = WorldRect{ 0.0f, 0.0f, 0.0f, 0.0f };
 		m_waterMaterial.clear();
 
-		const auto baseWater = [&water](const float x, const float z)
+		// The water a river may flow into: that of the base terrain and the lakes of this network.
+		std::vector<const Course*> lakes;
+		const auto baseWater = [&water, &lakes](const float x, const float z)
 		{
-			return water ? water(x, z) : RiverBaseWater();
+			RiverBaseWater found = water ? water(x, z) : RiverBaseWater();
+			for (size_t i = 0; i < lakes.size() && !found.wet; ++i)
+			{
+				NearestHit hit;
+				float inside = 0.0f;
+				if (lakes[i]->ShoreDistance(x, z, hit, inside) && inside > 0.0f)
+				{
+					found.wet = true;
+					found.level = lakes[i]->startLevel;
+					found.tileType = 1;
+				}
+			}
+			return found;
 		};
 
 		// The drawn lines, and one copy of every template and section asset in use.
 		std::map<const RiverTemplate*, std::shared_ptr<const RiverTemplate>> looks;
 		std::map<String, std::shared_ptr<const SectionAsset>> pieces;
-		for (const RiverCourseInput& input : courses)
+		// Lakes first, so the rivers find them; the courses stay in the order of the input.
+		std::vector<size_t> inputs;
+		for (const bool closed : { true, false })
 		{
+			for (size_t i = 0; i < courses.size(); ++i)
+			{
+				if (courses[i].spline.closed == closed)
+				{
+					inputs.push_back(i);
+				}
+			}
+		}
+		std::vector<std::unique_ptr<Course>> byInput(courses.size());
+		for (const size_t inputIndex : inputs)
+		{
+			const RiverCourseInput& input = courses[inputIndex];
 			if (input.look == nullptr || input.look->modules.empty())
 			{
 				warnings.push_back(input.label + ": skipped, its template has no modules.");
@@ -463,7 +545,7 @@ namespace mmo::pcg::graph
 			}
 			const SampledPath path(spline, EvaluationStep(spline, 0.5f));
 			const float length = path.GetLength();
-			if (spline.closed || spline.points.size() < 2 || !(length > 2.0f * kStep))
+			if (spline.points.size() < (spline.closed ? 3u : 2u) || !(length > (spline.closed ? 12.0f : 2.0f) * kStep))
 			{
 				warnings.push_back(input.label + ": skipped, its line is too short.");
 				continue;
@@ -479,6 +561,7 @@ namespace mmo::pcg::graph
 			}
 			course->look = look;
 			course->input.look = look.get();
+			course->isLake = spline.closed;
 
 			course->pieces.resize(look->modules.size());
 			for (size_t m = 0; m < look->modules.size(); ++m)
@@ -516,6 +599,20 @@ namespace mmo::pcg::graph
 				course->line.push_back(path.SampleAtDistance(length * static_cast<float>(i) / static_cast<float>(count - 1)));
 			}
 			course->length = Measure(course->line);
+			if (course->isLake)
+			{
+				PrepareLake(*course, ground, baseWater);
+				if (!course->input.keepGround)
+				{
+					lakes.push_back(course.get());
+				}
+				if (m_waterMaterial.empty())
+				{
+					m_waterMaterial = look->waterMaterial;
+				}
+				byInput[inputIndex] = std::move(course);
+				continue;
+			}
 
 			const RiverBaseWater first = baseWater(course->line.front().x, course->line.front().z);
 			const RiverBaseWater last = baseWater(course->line.back().x, course->line.back().z);
@@ -527,7 +624,14 @@ namespace mmo::pcg::graph
 			{
 				m_waterMaterial = look->waterMaterial;
 			}
-			m_courses.push_back(std::move(course));
+			byInput[inputIndex] = std::move(course);
+		}
+		for (std::unique_ptr<Course>& course : byInput)
+		{
+			if (course)
+			{
+				m_courses.push_back(std::move(course));
+			}
 		}
 		if (m_courses.empty())
 		{
@@ -546,13 +650,13 @@ namespace mmo::pcg::graph
 		for (int32 i = 0; i < count; ++i)
 		{
 			Course& course = *m_courses[i];
-			for (int side = 0; side < 2; ++side)
+			for (int side = 0; side < 2 && !course.isLake; ++side)
 			{
 				const SplineSample& tip = side == 0 ? course.line.front() : course.line.back();
 				float best = std::numeric_limits<float>::max();
 				for (int32 j = 0; j < count; ++j)
 				{
-					if (j == i)
+					if (j == i || m_courses[j]->isLake)
 					{
 						continue;
 					}
@@ -647,12 +751,13 @@ namespace mmo::pcg::graph
 					endGap = NearestOn(m_courses[course.end.target]->line, course.line.back().x, course.line.back().z, endAlong);
 				}
 			};
+			const bool lake = course.isLake;
 			findTargets();
 			const bool forks = course.start.target >= 0;
 			const bool joins = course.end.target >= 0;
 			const float first = forks ? m_courses[course.start.target]->SurfaceAt(startAlong) : naturalLevel(course.line, 0);
 			const float last = joins ? m_courses[course.end.target]->SurfaceAt(endAlong) : naturalLevel(course.line, course.line.size() - 1);
-			const bool climbs = forks && joins
+			const bool climbs = lake ? false : forks && joins
 				? (course.start.target == course.end.target ? startAlong > endAlong : last > first + 0.02f)
 				: last > first + kClimbTolerance;
 			if (climbs)
@@ -680,7 +785,7 @@ namespace mmo::pcg::graph
 
 			// Bends: the turn over 5 m each way, measured against the width.
 			std::vector<float> curve(samples, 0.0f);
-			for (size_t k = 0; k < samples; ++k)
+			for (size_t k = 0; k < samples && !lake; ++k)
 			{
 				const size_t a = k >= 5 ? k - 5 : 0;
 				const size_t b = std::min(samples - 1, k + 5);
@@ -721,7 +826,7 @@ namespace mmo::pcg::graph
 					}
 				}
 			}
-			const bool springs = course.start.target < 0 && !course.startWet;
+			const bool springs = !lake && course.start.target < 0 && !course.startWet;
 			const uint64 courseSeed = course.input.seed;
 			std::vector<size_t> sequence;
 			for (const String& name : SplitNames(course.input.sequence))
@@ -758,7 +863,7 @@ namespace mmo::pcg::graph
 						{
 							place |= river_place::Source;
 						}
-						if (course.end.target < 0 && length - probe < 30.0f)
+						if (!lake && course.end.target < 0 && length - probe < 30.0f)
 						{
 							place |= river_place::Mouth;
 						}
@@ -834,12 +939,12 @@ namespace mmo::pcg::graph
 					section.width = module.width;
 					section.depth = module.depth;
 					section.shape = module.shape;
-					section.shift = (HashToUnit(Hash(stretch.seed, 7)) < 0.5f ? -1.0f : 1.0f) * module.shift;
+					section.shift = lake ? 0.0f : (HashToUnit(Hash(stretch.seed, 7)) < 0.5f ? -1.0f : 1.0f) * module.shift;
 					section.roughness = module.roughness;
 					section.roughnessSize = module.roughnessSize;
 					section.dunes = module.dunes;
 					section.duneLength = module.duneLength;
-					section.bar = module.bar;
+					section.bar = lake ? 0.0f : module.bar;
 					section.silt = module.silt;
 					section.current = module.current;
 					section.bank = module.bank;
@@ -853,7 +958,7 @@ namespace mmo::pcg::graph
 					{
 						values[k] = course.sections[k].*field;
 					}
-					Blur(values, radius);
+					lake ? BlurClosed(values, radius) : Blur(values, radius);
 					for (size_t k = 0; k < samples; ++k)
 					{
 						course.sections[k].*field = values[k];
@@ -886,7 +991,7 @@ namespace mmo::pcg::graph
 			{
 				wet[k] = baseWater(line[k].x, line[k].z).wet ? 1 : 0;
 			}
-			if (course.end.target < 0 && course.endWet)
+			if (!lake && course.end.target < 0 && course.endWet)
 			{
 				size_t k = samples;
 				while (k > 0 && wet[k - 1])
@@ -898,7 +1003,7 @@ namespace mmo::pcg::graph
 					course.sections[n].lake = std::max(course.sections[n].lake, Smooth01((line[n].distance - line[k].distance) / 20.0f));
 				}
 			}
-			if (course.start.target < 0 && course.startWet)
+			if (!lake && course.start.target < 0 && course.startWet)
 			{
 				size_t k = 0;
 				while (k + 1 < samples && wet[k + 1])
@@ -912,6 +1017,14 @@ namespace mmo::pcg::graph
 			}
 
 			// The water surface: never climbing, and at the level of the river or lake it meets.
+			if (lake)
+			{
+				for (Section& section : course.sections)
+				{
+					section.surface = course.startLevel;
+				}
+			}
+			else
 			{
 				const float from = course.start.target >= 0 ? m_courses[course.start.target]->SurfaceAt([&]()
 				{
@@ -1040,7 +1153,8 @@ namespace mmo::pcg::graph
 					const float along = roll(1, stretch.start, stretch.end);
 					const SplineSample s = PointAt(line, along, mound.dirX, mound.dirZ);
 					const float width = s.width * module.width;
-					const float across = roll(2, -0.6f, 0.6f) * width;
+					// In a lake towards its middle, a little way past the slope of the shore.
+					const float across = lake ? -roll(2, 0.35f, 1.7f) * width : roll(2, -0.6f, 0.6f) * width;
 					mound.x = s.x - mound.dirZ * across;
 					mound.z = s.z + mound.dirX * across;
 					mound.radius = std::min(roll(3, module.moundRadius.min, module.moundRadius.max), std::max(1.5f, 0.6f * width));
@@ -1058,6 +1172,11 @@ namespace mmo::pcg::graph
 				}
 			}
 
+			if (lake)
+			{
+				// PrepareLake has built the index and the bounds.
+				continue;
+			}
 			const float reach = course.maxWidth + look.wander + std::max(kMaxBank, m_settings.waterMargin + look.bankWidth + 1.0f);
 			course.index.Build(line, false, reach);
 			course.bounds = WorldRect{ line.front().x, line.front().z, line.front().x, line.front().z };
@@ -1081,6 +1200,66 @@ namespace mmo::pcg::graph
 		return true;
 	}
 
+	void RiverNetwork::PrepareLake(Course& lake, const std::function<float(float, float)>& ground, const RiverBaseWaterFunction& water) const
+	{
+		// The water lies on the right of the line. For x to the right and z downwards that is a positive area.
+		double area = 0.0;
+		for (size_t i = 0; i < lake.line.size(); ++i)
+		{
+			const SplineSample& a = lake.line[i];
+			const SplineSample& b = lake.line[(i + 1) % lake.line.size()];
+			area += static_cast<double>(a.x) * b.z - static_cast<double>(b.x) * a.z;
+		}
+		if (area > 0.0)
+		{
+			std::reverse(lake.line.begin(), lake.line.end());
+		}
+		lake.length = Measure(lake.line);
+
+		lake.bounds = WorldRect{ lake.line.front().x, lake.line.front().z, lake.line.front().x, lake.line.front().z };
+		for (const SplineSample& s : lake.line)
+		{
+			lake.bounds.minX = std::min(lake.bounds.minX, s.x);
+			lake.bounds.minZ = std::min(lake.bounds.minZ, s.z);
+			lake.bounds.maxX = std::max(lake.bounds.maxX, s.x);
+			lake.bounds.maxZ = std::max(lake.bounds.maxZ, s.z);
+		}
+		// Every point of the lake finds its shore: none is further from it than half the lake's shorter side.
+		const float inner = 0.5f * std::min(lake.bounds.maxX - lake.bounds.minX, lake.bounds.maxZ - lake.bounds.minZ) + 1.0f;
+		const float reach = lake.look->wander + std::max({ inner, kMaxBank, m_settings.waterMargin + lake.look->bankWidth + 1.0f });
+		lake.index.Build(lake.line, false, reach);
+		lake.bounds.minX -= reach;
+		lake.bounds.minZ -= reach;
+		lake.bounds.maxX += reach;
+		lake.bounds.maxZ += reach;
+
+		// The level: the one that is given, else that of water which is there already, else what the lowest place of the
+		// shore can hold.
+		float level = lake.input.level;
+		if (!lake.input.fixedLevel)
+		{
+			float lowest = std::numeric_limits<float>::max();
+			for (const SplineSample& s : lake.line)
+			{
+				lowest = std::min({ lowest, s.y, ground(s.x, s.z) });
+			}
+			level = lowest + lake.input.surfaceOffset;
+			for (const SplineSample& s : lake.line)
+			{
+				const RiverBaseWater found = water(s.x, s.z);
+				if (lake.input.keepGround && found.wet)
+				{
+					level = found.level;
+					break;
+				}
+			}
+		}
+		lake.startWet = true;
+		lake.endWet = true;
+		lake.startLevel = level;
+		lake.endLevel = level;
+	}
+
 	bool RiverNetwork::IsEmpty() const
 	{
 		return m_courses.empty();
@@ -1093,7 +1272,8 @@ namespace mmo::pcg::graph
 			return false;
 		}
 		NearestHit hit;
-		if (!course.index.Nearest(x, z, hit))
+		float fromShore = 0.0f;
+		if (course.isLake ? !course.ShoreDistance(x, z, hit, fromShore) : !course.index.Nearest(x, z, hit))
 		{
 			return false;
 		}
@@ -1112,9 +1292,19 @@ namespace mmo::pcg::graph
 			|| (static_cast<size_t>(hit.b) + 1 == course.line.size() && hit.t >= 1.0f && forward > 1e-3f);
 		out.section = course.SectionAt(hit.a, hit.b, hit.t);
 
+		float inside = out.section.width - hit.distance;
+		if (course.isLake)
+		{
+			// The profile runs from the shore to `width` metres into the lake, which is flat from there on.
+			inside = fromShore;
+			out.across = out.section.width - std::min(fromShore, out.section.width);
+			out.distance = out.across;
+			out.beyond = false;
+		}
+
 		// The shoreline wanders. The noise is the same for all rivers, so it does not tear at junctions.
 		const float wander = std::min(course.look->wander, 0.28f * out.section.width) * (1.0f - out.section.lake);
-		out.inside = out.section.width - hit.distance
+		out.inside = inside
 			+ wander * (0.55f * ValueNoise(kWanderSalt, x, z, 1.0f / 13.0f) + 0.45f * ValueNoise(kWanderSalt + 1, x, z, 1.0f / 37.0f));
 		return true;
 	}
@@ -1240,7 +1430,7 @@ namespace mmo::pcg::graph
 		for (const auto& course : m_courses)
 		{
 			Location at;
-			if (!Locate(*course, x, z, at))
+			if (course->input.keepGround || !Locate(*course, x, z, at))
 			{
 				continue;
 			}
@@ -1280,7 +1470,7 @@ namespace mmo::pcg::graph
 		for (const auto& course : m_courses)
 		{
 			Location at;
-			if (!Locate(*course, x, z, at))
+			if (course->input.keepGround || !Locate(*course, x, z, at))
 			{
 				continue;
 			}
@@ -1320,30 +1510,48 @@ namespace mmo::pcg::graph
 		return true;
 	}
 
+	const RiverNetwork::Course* RiverNetwork::FindOwner(const float x, const float z, Location& at, bool& inLake) const
+	{
+		const Course* owner = nullptr;
+		float best = 0.0f;
+		inLake = false;
+		for (const auto& course : m_courses)
+		{
+			Location candidate;
+			if (!Locate(*course, x, z, candidate))
+			{
+				continue;
+			}
+			inLake = inLake || (course->isLake && candidate.inside > 0.0f);
+			// A river that dissolves in a lake gives way to it.
+			const float rank = candidate.inside > 0.0f ? candidate.inside * (1.0f - candidate.section.lake) : candidate.inside;
+			if (owner == nullptr || rank > best)
+			{
+				owner = course.get();
+				at = candidate;
+				best = rank;
+			}
+		}
+		return owner;
+	}
+
 	size_t RiverNetwork::EvaluatePaint(const float x, const float z, std::array<RiverPaint, 3>& out) const
 	{
 		if (m_courses.empty() || x < m_bounds.minX || x > m_bounds.maxX || z < m_bounds.minZ || z > m_bounds.maxZ)
 		{
 			return 0;
 		}
-		const Course* owner = nullptr;
 		Location at;
-		for (const auto& course : m_courses)
-		{
-			Location candidate;
-			if (Locate(*course, x, z, candidate) && (owner == nullptr || candidate.inside > at.inside))
-			{
-				owner = course.get();
-				at = candidate;
-			}
-		}
+		bool inLake = false;
+		const Course* const owner = FindOwner(x, z, at, inLake);
 		if (owner == nullptr)
 		{
 			return 0;
 		}
 
 		const RiverTemplate& look = *owner->look;
-		const float dry = 1.0f - at.section.lake;
+		// Where a river ends in a lake of the network, its paint goes on until that of the lake takes over.
+		const float dry = inLake ? 1.0f : 1.0f - at.section.lake;
 		// The bare shore comes and goes: wide in places, elsewhere the grass reaches the water. Inside a bend the river
 		// lays its gravel down, outside it undercuts the meadow.
 		const float side = BendSide(at);
@@ -1380,9 +1588,9 @@ namespace mmo::pcg::graph
 		return count;
 	}
 
-	const String* RiverNetwork::FindTileMaterial(const WorldRect& rect) const
+	const String* RiverNetwork::FindTileMaterial(const WorldRect& rect, const String** const bed) const
 	{
-		const String* found = nullptr;
+		const RiverTemplate* found = nullptr;
 		float best = std::numeric_limits<float>::max();
 		for (const auto& course : m_courses)
 		{
@@ -1393,6 +1601,16 @@ namespace mmo::pcg::graph
 			}
 			// Everything EvaluatePaint may paint: the shore at its widest, plus half a sample step.
 			const float extra = look.wander + kWidestShore * kInnerShore * look.shoreWidth + look.pointBar + 0.75f;
+			if (course->isLake)
+			{
+				NearestHit hit;
+				float inside = 0.0f;
+				if (course->ShoreDistance(0.5f * (rect.minX + rect.maxX), 0.5f * (rect.minZ + rect.maxZ), hit, inside) && inside > 0.0f && -inside < best)
+				{
+					best = -inside;
+					found = &look;
+				}
+			}
 			for (size_t i = 0; i < course->line.size(); ++i)
 			{
 				if (course->sections[i].lake >= 0.999f)
@@ -1402,15 +1620,19 @@ namespace mmo::pcg::graph
 				const SplineSample& s = course->line[i];
 				const float dx = std::max({ rect.minX - s.x, 0.0f, s.x - rect.maxX });
 				const float dz = std::max({ rect.minZ - s.z, 0.0f, s.z - rect.maxZ });
-				const float beyond = std::hypot(dx, dz) - course->sections[i].width;
+				const float beyond = std::hypot(dx, dz) - (course->isLake ? 0.0f : course->sections[i].width);
 				if (beyond < extra && beyond < best)
 				{
 					best = beyond;
-					found = &look.tileMaterial;
+					found = &look;
 				}
 			}
 		}
-		return found;
+		if (found != nullptr && bed != nullptr)
+		{
+			*bed = &found->bedTexture;
+		}
+		return found != nullptr ? &found->tileMaterial : nullptr;
 	}
 
 	void RiverNetwork::Scatter(const std::function<float(float, float)>& ground, std::vector<Placement>& out) const
@@ -1498,6 +1720,25 @@ namespace mmo::pcg::graph
 		std::set<std::pair<int32, int32>> cells;
 		for (const auto& course : m_courses)
 		{
+			if (course->isLake)
+			{
+				// Every cell that may hold water or a piece of the bank.
+				const float reach = course->look->wander + shore + 3.0f + 0.75f * kScatterCell;
+				for (int32 cz = CellOf(course->bounds.minZ, kScatterCell); cz <= CellOf(course->bounds.maxZ, kScatterCell); ++cz)
+				{
+					for (int32 cx = CellOf(course->bounds.minX, kScatterCell); cx <= CellOf(course->bounds.maxX, kScatterCell); ++cx)
+					{
+						NearestHit hit;
+						float inside = 0.0f;
+						if (course->ShoreDistance((static_cast<float>(cx) + 0.5f) * kScatterCell, (static_cast<float>(cz) + 0.5f) * kScatterCell, hit, inside)
+							&& inside > -reach)
+						{
+							cells.insert({ cz, cx });
+						}
+					}
+				}
+				continue;
+			}
 			for (size_t i = 0; i < course->line.size(); i += 3)
 			{
 				const SplineSample& s = course->line[i];
@@ -1570,17 +1811,9 @@ namespace mmo::pcg::graph
 				return HashToUnit(Hash(seed, what));
 			};
 
-			const Course* owner = nullptr;
 			Location at;
-			for (const auto& course : m_courses)
-			{
-				Location candidate;
-				if (Locate(*course, x, z, candidate) && (owner == nullptr || candidate.inside > at.inside))
-				{
-					owner = course.get();
-					at = candidate;
-				}
-			}
+			bool inLake = false;
+			const Course* const owner = FindOwner(x, z, at, inLake);
 			if (owner == nullptr || owner->look.get() != rule.look || at.section.lake > 0.3f
 				|| at.inside < scatter.shore.min || at.inside > scatter.shore.max)
 			{
@@ -1794,7 +2027,7 @@ namespace mmo::pcg::graph
 		// Props of hand-built sections.
 		for (const auto& course : m_courses)
 		{
-			for (size_t s = 0; s < course->stretches.size(); ++s)
+			for (size_t s = 0; s < course->stretches.size() && !course->isLake; ++s)
 			{
 				const Course::Stretch& stretch = course->stretches[s];
 				const SectionAsset* piece = course->pieces[stretch.module].get();
@@ -1853,7 +2086,7 @@ namespace mmo::pcg::graph
 				}
 				run.clear();
 			};
-			for (size_t i = 0; i < course->line.size(); ++i)
+			for (size_t i = 0; i < course->line.size() && !course->isLake; ++i)
 			{
 				if (i % 4 != 0 && i + 1 != course->line.size())
 				{
@@ -1885,6 +2118,7 @@ namespace mmo::pcg::graph
 			outline.forks = course->start.target >= 0;
 			outline.joins = course->end.target >= 0;
 			outline.reversed = course->reversed;
+			outline.isLake = course->isLake;
 			for (size_t i = 0; i < course->line.size(); ++i)
 			{
 				const SplineSample& s = course->line[i];
@@ -1893,7 +2127,8 @@ namespace mmo::pcg::graph
 				float dirZ = 1.0f;
 				PointAt(course->line, s.distance, dirX, dirZ);
 				outline.surface.emplace_back(s.x, section.surface, s.z);
-				outline.shores[0].emplace_back(s.x - dirZ * section.width, section.surface, s.z + dirX * section.width);
+				// A lake's line is its shore; the other one is where its bed gets flat.
+				outline.shores[0].emplace_back(s.x - dirZ * (course->isLake ? 0.0f : section.width), section.surface, s.z + dirX * (course->isLake ? 0.0f : section.width));
 				outline.shores[1].emplace_back(s.x + dirZ * section.width, section.surface, s.z - dirX * section.width);
 			}
 			for (const Course::Stretch& stretch : course->stretches)

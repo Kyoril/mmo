@@ -125,13 +125,13 @@ namespace mmo::pcg::graph
 				  { "surfaceOffset", -0.4f, "Water surface relative to the spline height (m); the surface never climbs downstream" },
 				  { "waterMargin", 3.0f, "Distance (m) past the bank's top that still holds water (keep it >= the terrain quad's half diagonal, ~3 m)" } },
 				"splines" };
-			static const TerrainNodeDef network{ "RiverNetwork", "River Network", TerrainOpType::RiverNetwork, { ItemKind::Spline },
+			static const TerrainNodeDef network{ "RiverNetwork", "River Network", TerrainOpType::RiverNetwork, { ItemKind::Spline, ItemKind::Area },
 				{ { "width", 6.0f, "Half width (m) of the water, per side", 1.0f, 60.0f },
 				  { "depth", 2.0f, "Depth (m) of the water at its deepest line", 0.2f, 30.0f },
 				  { "surfaceOffset", -0.5f, "Water surface relative to the ground along the river (m)", -20.0f, 5.0f },
 				  { "snap", 6.0f, "An end this close (m) to another river's water joins it (the first river's value counts)", 0.0f, 50.0f },
 				  { "waterMargin", 4.0f, "Distance (m) past the waterline that still holds water, hidden under the bank", 3.0f, 20.0f } },
-				"splines" };
+				"splines or areas" };
 			static const TerrainNodeDef trail = []
 			{
 				TerrainNodeDef def{ "PaintTrail", "Paint Trail", TerrainOpType::Trail, { ItemKind::Spline }, {}, "splines" };
@@ -240,6 +240,22 @@ namespace mmo::pcg::graph
 						WarnOnce(out, "no river template: the 'template' setting and the item attribute are empty, the river is skipped");
 					}
 					item.op.params[RiverTemplateParam] = look;
+					// Lakes only; what is not used does not enter the op, so rivers hash as before lakes existed.
+					const auto isSet = [&source](const char* name)
+					{
+						const auto it = source.attributes.find(name);
+						const bool* const value = it != source.attributes.end() ? std::get_if<bool>(&it->second) : nullptr;
+						return value != nullptr && *value;
+					};
+					if (isSet("keepGround"))
+					{
+						item.op.params["keepGround"] = true;
+					}
+					if (isSet("fixedLevel"))
+					{
+						item.op.params["fixedLevel"] = true;
+						item.op.params["level"] = ResolveNumber(out, source, settings, "level", 0.0f);
+					}
 					item.op.params[RiverModulesParam] = ResolveString(out, source, settings, RiverModulesParam);
 					item.op.asset = ResolveString(out, source, settings, "material");
 					break;

@@ -550,6 +550,58 @@ TEST_CASE("River node output composes to a bed under the water surface", "[graph
 	CHECK(terrain.GetWaterMaterial() == "Water/River.hmat");
 }
 
+TEST_CASE("River Network takes closed controls as lakes", "[graph_nodes_terrain]")
+{
+	RiverTemplate look;
+	look.name = "Look";
+	look.bedTexture = "Bed.htex";
+	look.waterMaterial = "Water.hmi";
+	look.modules.emplace_back();
+	look.modules[0].name = "run";
+
+	DataItem shore = Line(-40, -40, 40, -40);
+	shore.kind = ItemKind::Area;
+	shore.spline.closed = true;
+	shore.spline.points.push_back(SplinePoint{ 40.0f, 40.0f });
+	shore.spline.points.push_back(SplinePoint{ -40.0f, 40.0f });
+	std::map<String, Collection> inputs;
+	inputs["In"].push_back(shore);
+	inputs["In"].push_back(shore);
+	inputs["In"][1].attributes["fixedLevel"] = true;
+	inputs["In"][1].attributes["level"] = -2.5f;
+	inputs["In"][1].attributes["keepGround"] = true;
+	const NodeOutput out = ExecNode("RiverNetwork", { { "template", String("Look.hriv") } }, inputs, EvalContext(), 77);
+	REQUIRE(out.pins.at("Terrain").size() == 2);
+	const AttributeSet& plain = out.pins.at("Terrain")[0].op.params;
+	CHECK(plain.count("fixedLevel") == 0);
+	CHECK(plain.count("level") == 0);
+	CHECK(plain.count("keepGround") == 0);
+	const AttributeSet& fixed = out.pins.at("Terrain")[1].op.params;
+	CHECK(std::get<bool>(fixed.at("fixedLevel")));
+	CHECK(std::get<float>(fixed.at("level")) == -2.5f);
+	CHECK(std::get<bool>(fixed.at("keepGround")));
+
+	TerrainOpInput in;
+	in.op = out.pins.at("Terrain")[0].op;
+	in.op.params["fixedLevel"] = true;
+	in.op.params["level"] = -2.5f;
+	in.spline = out.pins.at("Terrain")[0].spline;
+	in.sourceId = 1;
+	PathSpline region;
+	region.closed = true;
+	for (const auto& [x, z] : { std::make_pair(-200.0f, -200.0f), std::make_pair(200.0f, -200.0f), std::make_pair(200.0f, 200.0f), std::make_pair(-200.0f, 200.0f) })
+	{
+		region.points.push_back(SplinePoint{ x, z });
+	}
+	PreparedTerrain terrain;
+	terrain.SetRiverSources([&look](const String&, String&) { return &look; }, {});
+	String error;
+	REQUIRE(terrain.Prepare({ in }, [](float, float) { return 0.0f; }, {}, region, 0.0f, error));
+	const TerrainTarget middle = terrain.Evaluate(0.0f, 0.0f, 0.0f, {});
+	CHECK(middle.waterHeight == Approx(-2.5f));
+	CHECK(middle.waterType == 1);
+}
+
 TEST_CASE("River Network joins the rivers of one node into one network", "[graph_nodes_terrain]")
 {
 	const NodeTypeDef* def = NodeRegistry::Default().Find("RiverNetwork");
