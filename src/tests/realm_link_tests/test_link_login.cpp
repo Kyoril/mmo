@@ -76,11 +76,13 @@ namespace
 		{
 			client.ready.connect([this](const uint64 number) { ready.push_back(number); });
 			client.lost.connect([this]() { ++lost; });
+			client.replaced.connect([this]() { CHECK(client.GetSession() == nullptr); ++replaced; });
 			f.clients.push_back(&client);
 		}
 
 		std::vector<uint64> ready;
 		int32 lost = 0;
+		int32 replaced = 0;
 		std::vector<uint8> received;
 		LinkClient client;
 	};
@@ -280,6 +282,7 @@ TEST_CASE("Each side learns at once that the other one has left", "[link_login]"
 		f.Pass(500);
 		CHECK(node.received == std::vector<uint8>{ 9 });
 		CHECK(node.lost == 1);
+		CHECK(node.replaced == 1);
 		CHECK(node.client.GetSession() == nullptr);
 		CHECK(f.lost.empty());
 	}
@@ -292,6 +295,64 @@ TEST_CASE("Each side learns at once that the other one has left", "[link_login]"
 		CHECK(f.lost == std::vector<uint64>{ 1 });
 		CHECK(node.lost == 0);
 	}
+}
+
+TEST_CASE("A lost hub is tried again every second", "[link_login]")
+{
+	LoginFixture f;
+	f.Serve({ LinkKind::Node });
+	Wire wire{ f.io, f.port.GetPort() };
+	Visitor node{ f, LinkKind::Node };
+	node.client.Login("127.0.0.1", wire.GetPort(), "NODE", HashOf("NODE", Password));
+	REQUIRE(f.PassUntil([&]() { return !node.ready.empty(); }));
+	CHECK(node.client.IsConnected());
+
+	wire.SetBroken(true);
+	f.RunIdle();
+	CHECK_FALSE(node.client.IsConnected());
+	f.Pass(constants::OneSecond * 6);
+	CHECK(node.lost == 1);
+	const uint32 attempts = wire.attempts;
+	f.PassSeconds(20);
+	CHECK(wire.attempts >= attempts + 15);
+	CHECK(wire.attempts <= attempts + 21);
+	CHECK(node.lost == 1);
+	CHECK(node.replaced == 0);
+	CHECK(node.ready.size() == 1);
+
+	SECTION("The one that comes back has given this process up")
+	{
+		wire.SetBroken(false);
+		REQUIRE(f.PassUntil([&]() { return node.ready.size() == 2; }));
+		CHECK(node.ready == std::vector<uint64>{ 1, 2 });
+		CHECK(node.lost == 1);
+		CHECK(node.replaced == 1);
+		CHECK(node.client.IsConnected());
+
+		// The new link is one like the first.
+		SendEmpty(*node.client.GetSession(), 9);
+		REQUIRE(f.RunUntil([&]() { return !f.received.empty(); }));
+		wire.SetBroken(true);
+		f.Pass(constants::OneSecond * 7);
+		CHECK(node.lost == 2);
+	}
+	SECTION("Whoever stops when there is another one does not log in at it")
+	{
+		node.client.replaced.connect([&node]() { node.client.Stop(); });
+		wire.SetBroken(false);
+		REQUIRE(f.PassUntil([&]() { return node.replaced == 1; }));
+		f.Pass(constants::OneSecond * 5);
+		CHECK(f.joined.size() == 1);
+		CHECK(node.ready.size() == 1);
+	}
+	SECTION("Stopping ends the attempts")
+	{
+		node.client.Stop();
+		const uint32 before = wire.attempts;
+		f.Pass(constants::OneSecond * 5);
+		CHECK(wire.attempts == before);
+	}
+	wire.Stop();
 }
 
 TEST_CASE("The address of a connection that has broken off is empty", "[link_login]")

@@ -90,7 +90,8 @@ namespace
 		RealmLinks node{ io, clock };
 		std::vector<uint32> received;
 		std::vector<int32> events;
-		int32 realmLost = 0;
+		int32 realmReplaced = 0;
+		int32 hubLost = 0;
 		int32 hubOrders = 0;
 
 		WorkerFixture()
@@ -106,7 +107,8 @@ namespace
 				events.push_back(-static_cast<int32>(worker));
 				ReportLostWorker(node, worker, link);
 			});
-			node.realmLost.connect([this]() { ++realmLost; });
+			node.realmReplaced.connect([this]() { ++realmReplaced; });
+			node.hubLost.connect([this]() { ++hubLost; });
 			server->AddWorker(LocalWorker, "127.0.0.1", workerWire.GetPort());
 		}
 
@@ -182,7 +184,7 @@ TEST_CASE_METHOD(WorkerFixture, "An interruption loses no save", "[node_links]")
 	CHECK(sessions[0]->received == expected);
 	CHECK(sessions[0]->lost == 0);
 	CHECK(events == std::vector<int32>{ 1 });
-	CHECK(realmLost == 0);
+	CHECK(realmReplaced == 0);
 }
 
 TEST_CASE_METHOD(WorkerFixture, "A link that is given up is replaced by a new one", "[node_links]")
@@ -210,7 +212,7 @@ TEST_CASE_METHOD(WorkerFixture, "A link that is given up is replaced by a new on
 	CHECK(sessions.size() == 2);
 	CHECK(sessions[1]->lost == 0);
 	CHECK(events == std::vector<int32>{ 1, -1, 1 });
-	CHECK(realmLost == 0);
+	CHECK(realmReplaced == 0);
 }
 
 TEST_CASE_METHOD(WorkerFixture, "A link that only the node has given up is lost for the worker", "[node_links]")
@@ -235,10 +237,12 @@ TEST_CASE_METHOD(WorkerFixture, "A node that is gone is lost for the worker, eve
 	CHECK(sessions[0]->lost == 1);
 	CHECK(links->GetCount() == 0);
 	CHECK(server->GetCount() == 0);
-	CHECK(realmLost == 1);
+	CHECK(hubLost == 1);
+	CHECK(realmReplaced == 0);
 
 	hubWire.SetBroken(false);
 	REQUIRE(PassUntil([&]() { return sessions.size() == 2; }));
+	CHECK(realmReplaced == 1);
 	CHECK(sessions[1]->node.node != sessions[0]->node.node);
 	CHECK(sessions[0]->lost == 1);
 }
@@ -297,7 +301,7 @@ TEST_CASE_METHOD(WorkerFixture, "A node that leaves waits for the hub no longer 
 		Pass(constants::OneSecond * 5);
 	}
 	CHECK(left == 1);
-	CHECK(realmLost == 0);
+	CHECK(realmReplaced == 0);
 }
 
 TEST_CASE_METHOD(WorkerFixture, "A realm that stops says goodbye", "[node_links]")
@@ -317,6 +321,6 @@ TEST_CASE_METHOD(WorkerFixture, "A realm that stops says goodbye", "[node_links]
 	CHECK(links->GetCount() == 0);
 	server->Stop();
 	const GameTime before = now;
-	REQUIRE(PassUntil([&]() { return realmLost == 1; }));
+	REQUIRE(PassUntil([&]() { return realmReplaced == 1; }));
 	CHECK(now - before < constants::OneSecond);
 }

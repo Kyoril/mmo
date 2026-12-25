@@ -38,6 +38,8 @@ namespace mmo
 		m_token = 0;
 		m_hubToken = 0;
 		m_number = 0;
+		m_wasIn = false;
+		m_isFailureLogged = false;
 		Connect();
 	}
 
@@ -51,7 +53,7 @@ namespace mmo
 		const GameTime now = m_now();
 		if (m_connector)
 		{
-			const bool isAlive = m_state == State::Linked ? m_session->Update() : now < m_lastAttempt + LinkSession::SilenceLimit;
+			const bool isAlive = m_state == State::Linked ? m_session->Update() : now < m_connectingSince + LinkSession::SilenceLimit;
 			if (!isAlive)
 			{
 				WLOG("The realm is silent, connecting again");
@@ -61,9 +63,10 @@ namespace mmo
 
 		if (m_session && m_session->IsLost())
 		{
-			GiveUp(m_session->HasLeft() ? "it said goodbye" : "it was away for too long");
+			const bool hasLeft = m_session->HasLeft();
+			GiveUp(hasLeft ? "it said goodbye" : "it was away for too long", hasLeft);
 		}
-		else if (!m_connector && now >= m_lastAttempt + (m_session ? ReconnectInterval : m_loginInterval))
+		else if (!m_connector && now >= m_nextAttempt)
 		{
 			Connect();
 		}
@@ -82,7 +85,8 @@ namespace mmo
 
 	void LinkClient::Connect()
 	{
-		m_lastAttempt = m_now();
+		m_connectingSince = m_now();
+		m_nextAttempt = m_connectingSince + (m_wasIn ? ReconnectInterval : m_loginInterval);
 		m_state = State::Connecting;
 		if (m_token == 0 && !m_generate(m_token))
 		{
@@ -118,20 +122,41 @@ namespace mmo
 		}
 	}
 
-	void LinkClient::GiveUp(const char* const reason)
+	void LinkClient::GiveUp(const char* const reason, const bool isForgotten)
 	{
 		WLOG("The link to the realm is given up: " << reason);
 		Drop(LinkEnd::Closed);
-		m_state = State::Idle;
 		m_session.reset();
+		if (isForgotten)
+		{
+			StartAnew(m_now() + ReconnectInterval);
+		}
+
+		// Whoever hears of it may stop or begin another login.
+		const uint64 token = m_token;
 		lost();
+		if (isForgotten && m_state != State::Idle && m_token == token)
+		{
+			replaced();
+		}
+	}
+
+	void LinkClient::StartAnew(const GameTime nextAttempt)
+	{
+		m_token = 0;
+		m_hubToken = 0;
+		m_number = 0;
+		m_nextAttempt = nextAttempt;
 	}
 
 	bool LinkClient::connectionEstablished(const bool success)
 	{
 		if (!success)
 		{
-			WLOG("Could not connect to the realm at " << m_address << ":" << m_port);
+			if (!std::exchange(m_isFailureLogged, true))
+			{
+				WLOG("Could not connect to the realm at " << m_address << ":" << m_port << ", trying again");
+			}
 			OnDisconnected(LinkEnd::Closed);
 			return false;
 		}
@@ -211,7 +236,16 @@ namespace mmo
 
 		if (m_session && (hubToken != m_hubToken || number != m_number))
 		{
-			GiveUp("it does not know this process any more");
+			GiveUp("it does not know this process any more", true);
+			return PacketParseResult::Pass;
+		}
+		if (!m_session && m_hubToken != 0)
+		{
+			// Lost before. Even if this hub still has its side of the link, this process does not: both begin anew.
+			ILOG("The realm is there again, logging in anew");
+			Drop(LinkEnd::Closed);
+			StartAnew(m_now());
+			replaced();
 			return PacketParseResult::Pass;
 		}
 		if (number == 0)
@@ -230,10 +264,12 @@ namespace mmo
 
 		if (!m_session->Attach(m_connector, lastReceived))
 		{
-			GiveUp("it has packets this process never sent");
+			GiveUp("it has packets this process never sent", true);
 			return PacketParseResult::Pass;
 		}
 		m_state = State::Linked;
+		m_wasIn = true;
+		m_isFailureLogged = false;
 
 		if (isFirst)
 		{

@@ -27,7 +27,14 @@ namespace mmo
 		, m_hub(io, m_now, LinkKind::Node, {}, LoginInterval, [this](auth::IncomingPacket& packet) { return OnHubPacket(packet); })
 	{
 		m_hub.ready.connect([this](const uint64 node) { OnHubReady(node); });
-		m_hub.lost.connect([this]() { OnHubLost(); });
+		m_hub.lost.connect([this]()
+		{
+			if (!m_onLeft)
+			{
+				hubLost();
+			}
+		});
+		m_hub.replaced.connect([this]() { OnRealmReplaced(); });
 	}
 
 	RealmLinks::~RealmLinks()
@@ -45,10 +52,6 @@ namespace mmo
 	{
 		m_address = address;
 		m_port = port;
-		m_name = name;
-		m_passwordHash = passwordHash;
-		m_publicAddress = publicAddress;
-		m_publicPort = publicPort;
 		m_hub.Login(address, port, name, passwordHash, publicAddress, publicPort);
 	}
 
@@ -157,16 +160,13 @@ namespace mmo
 		}
 	}
 
-	void RealmLinks::OnHubLost()
+	void RealmLinks::OnRealmReplaced()
 	{
-		if (m_onLeft)
+		if (!m_onLeft)
 		{
-			return;
+			realmReplaced();
+			SendWorkersOff(FarewellLimit);
 		}
-
-		realmLost();
-		SendWorkersOff(FarewellLimit);
-		Login(m_address, m_port, m_name, m_passwordHash, m_publicAddress, m_publicPort);
 	}
 
 	PacketParseResult RealmLinks::OnHubPacket(auth::IncomingPacket& packet)

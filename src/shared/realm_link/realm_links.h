@@ -26,7 +26,7 @@ namespace mmo
 		/// How long to wait before the next attempt while the node is not logged in.
 		static constexpr GameTime LoginInterval = constants::OneSecond * 5;
 
-		/// How long the workers have to confirm what they were sent when the hub is gone.
+		/// How long the workers have to confirm what they were sent when there is another hub.
 		static constexpr GameTime FarewellLimit = constants::OneSecond * 5;
 
 		using HubHandler = std::function<PacketParseResult(auth::IncomingPacket& packet)>;
@@ -39,16 +39,20 @@ namespace mmo
 		~RealmLinks() override;
 
 	public:
-		/// Fired when the hub has let the node in, not after an interruption.
+		/// Fired when a hub has let the node in, not after an interruption.
 		signal<void()> loggedIn;
 
-		/// Fired once when the hub is given up or was restarted. The workers can still be told something. The node logs in anew afterwards.
-		signal<void()> realmLost;
+		/// Fired once when the hub is given up. The links to the workers stay, and the node goes on trying to reach the hub.
+		signal<void()> hubLost;
+
+		/// Fired once after hubLost, when it is certain that the hub has forgotten this node, because it was restarted or said goodbye. The workers
+		/// can still be told something, their links end afterwards. The node logs in anew.
+		signal<void()> realmReplaced;
 
 		/// Fired when there is a new link to a worker. What is sent arrives as soon as it is connected.
 		signal<void(WorkerId worker)> workerLinked;
 
-		/// Fired once when the link to a worker is given up. It is gone already. Not when the hub is lost. The hub has to hear of it, see
+		/// Fired once when the link to a worker is given up. It is gone already. Not when the realm is replaced. The hub has to hear of it, see
 		/// SaveKeeper::OnWorkerLost.
 		signal<void(WorkerId worker, uint64 link)> workerLost;
 
@@ -62,7 +66,7 @@ namespace mmo
 		/// @param publicAddress,publicPort Where clients reach this node. Empty if the realm forwards their packets.
 		void Login(const String& address, uint16 port, const String& name, const SHA1Hash& passwordHash, const String& publicAddress = "", uint16 publicPort = 0);
 
-		/// Whether the hub has let the node in and is not given up.
+		/// Whether a hub has let the node in and is not given up.
 		[[nodiscard]] bool IsLoggedIn() const { return m_hub.GetSession() != nullptr && !m_onLeft; }
 
 		/// Whether there is a link to a worker, connected or not.
@@ -125,7 +129,7 @@ namespace mmo
 		};
 
 		void OnHubReady(uint64 node);
-		void OnHubLost();
+		void OnRealmReplaced();
 		[[nodiscard]] PacketParseResult OnHubPacket(auth::IncomingPacket& packet);
 		[[nodiscard]] PacketParseResult OnWorkers(auth::IncomingPacket& packet);
 		void RemoveWorker(WorkerId worker);
@@ -143,10 +147,6 @@ namespace mmo
 
 		String m_address;
 		uint16 m_port = 0;
-		String m_name;
-		SHA1Hash m_passwordHash{};
-		String m_publicAddress;
-		uint16 m_publicPort = 0;
 
 		/// The number the hub gave this node.
 		uint64 m_number = 0;

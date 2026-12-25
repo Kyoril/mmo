@@ -37,7 +37,7 @@ namespace mmo
 			}
 		});
 		m_links.workerLost.connect([this](const WorkerId worker, const uint64 link) { RemoveWorker(worker, link); });
-		m_links.realmLost.connect([this]() { Fail("lost the realm"); });
+		m_links.realmReplaced.connect([this]() { Fail("lost the realm"); });
 	}
 
 	LoadNode::~LoadNode() = default;

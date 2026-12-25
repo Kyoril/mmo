@@ -29,8 +29,12 @@ namespace mmo
 		/// services, so whoever needs them can be created now.
 		signal<void(WorkerId self)> ready;
 
-		/// Fired once when the hub is given up, or does not know this worker any more. There is no new attempt.
+		/// Fired once when the hub is given up. The bus has no way to the services any more. The attempts to reach the hub go on.
 		signal<void()> hubLost;
+
+		/// Fired once after hubLost, when it is certain that the hub has forgotten this worker: it was restarted, or said goodbye. The connector
+		/// has stopped then.
+		signal<void()> hubReplaced;
 
 		/// Fired with all the other workers whenever one came or was lost. Not before ready.
 		signal<void(const std::vector<KnownPeer>& peers)> peersChanged;
@@ -41,6 +45,9 @@ namespace mmo
 		/// @param passwordHash SHA1 of "NAME:PASSWORD", both in capital letters.
 		/// @param publicPeerAddress,peerPort Where other workers reach this one.
 		void Login(const String& address, uint16 port, const String& name, const SHA1Hash& passwordHash, const String& publicPeerAddress, uint16 peerPort);
+
+		/// Whether there is a connection to the hub now.
+		[[nodiscard]] bool IsConnected() const { return m_client.IsConnected(); }
 
 		/// Checks the connection and builds it again. To be called several times a second.
 		void Update() { m_client.Update(); }

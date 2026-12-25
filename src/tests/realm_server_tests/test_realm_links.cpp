@@ -97,6 +97,7 @@ namespace
 		HubConnector connector;
 		std::vector<WorkerId> ready;
 		int32 hubLost = 0;
+		int32 hubReplaced = 0;
 		std::vector<uint32> received;
 		std::vector<KnownPeer> known;
 	};
@@ -176,6 +177,7 @@ namespace
 			}
 		});
 		connector.hubLost.connect([this]() { ++hubLost; });
+		connector.hubReplaced.connect([this]() { ++hubReplaced; });
 		connector.peersChanged.connect([this](const std::vector<KnownPeer>& peers)
 		{
 			known = peers;
@@ -326,7 +328,9 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 		f.Pass(constants::OneSecond * 40);
 		CHECK(f.signals == std::vector<int32>{ 1 });
 		CHECK(worker.hubLost == 0);
+		CHECK(worker.hubReplaced == 0);
 		CHECK(worker.ready.size() == 1);
+		CHECK(worker.connector.IsConnected());
 		CHECK(f.hub.IsConnected(1));
 	}
 
@@ -338,9 +342,11 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 
 		// The worker does not go on as if nothing had happened.
 		f.wire.SetBroken(false);
-		REQUIRE(f.PassUntil([&]() { return worker.hubLost > 0; }));
+		REQUIRE(f.PassUntil([&]() { return worker.hubReplaced > 0; }));
 		f.Pass(constants::OneSecond * 5);
 		CHECK(worker.hubLost == 1);
+		CHECK(worker.hubReplaced == 1);
+		CHECK_FALSE(worker.connector.IsConnected());
 		CHECK(f.signals == std::vector<int32>{ 1, -1 });
 	}
 
@@ -359,10 +365,20 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 		CHECK(worker.hubLost == 1);
 		CHECK(completed == 1);
 
+		// It stays, and goes on trying.
+		const uint32 before = f.wire.attempts;
+		f.PassSeconds(20);
+		CHECK(f.wire.attempts >= before + 15);
+		CHECK(worker.hubLost == 1);
+		CHECK(worker.hubReplaced == 0);
+		CHECK_FALSE(worker.connector.IsConnected());
+
 		f.wire.SetBroken(false);
 		f.Pass(constants::OneSecond * 40);
 		CHECK(f.signals == std::vector<int32>{ 1, -1 });
 		CHECK(worker.hubLost == 1);
+		CHECK(worker.hubReplaced == 1);
+		CHECK(worker.ready.size() == 1);
 	}
 }
 
@@ -531,7 +547,7 @@ TEST_CASE("A new process with the name of an old one takes its place", "[realm_l
 	CHECK(successor.ready == std::vector<WorkerId>{ 2 });
 	CHECK(successor.received.empty());
 	CHECK(f.bus.GetWorkers() == std::vector<WorkerId>{ 2 });
-	CHECK(old.hubLost == (isStillConnected ? 1 : 0));
+	CHECK(old.hubReplaced == (isStillConnected ? 1 : 0));
 }
 
 TEST_CASE("Another hub is not the one the worker knows", "[realm_links]")
@@ -545,7 +561,8 @@ TEST_CASE("Another hub is not the one the worker knows", "[realm_links]")
 
 	f.wire.SetTarget(otherPort.GetPort());
 	f.wire.Cut();
-	REQUIRE(f.PassUntil([&]() { return worker.hubLost > 0; }));
+	REQUIRE(f.PassUntil([&]() { return worker.hubReplaced > 0; }));
+	CHECK(worker.hubLost == 1);
 	CHECK(worker.ready.size() == 1);
 	other.Stop();
 }

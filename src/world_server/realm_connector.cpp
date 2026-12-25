@@ -70,7 +70,8 @@ namespace mmo
 			m_saves.Clear();
 			AnnounceMaps();
 		});
-		m_links.realmLost.connect([this]() { DiscardWorld(); });
+		m_links.hubLost.connect([]() { WLOG("The hub is lost. This node goes on, but it opens and closes no shards until the hub returns"); });
+		m_links.realmReplaced.connect([this]() { DiscardWorld(); });
 		m_links.workerLinked.connect([this](const WorkerId worker)
 		{
 			if (m_subsystems)
@@ -228,7 +229,7 @@ namespace mmo
 
 	void RealmConnector::DiscardWorld()
 	{
-		WLOG("Discarding the world of this node with " << m_playerManager.GetCharacterGuids().size() << " players: the realm is lost");
+		WLOG("Discarding the world of this node with " << m_playerManager.GetCharacterGuids().size() << " players: the realm has forgotten it");
 		RemoveAllPlayers();
 		for (const ReservedCharacters::Reservation& reservation : m_reservedCharacters.TakeAll())
 		{

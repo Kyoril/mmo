@@ -25,6 +25,12 @@ namespace mmo
 			RemoveRoute();
 			hubLost();
 		});
+		m_client.replaced.connect([this]()
+		{
+			// What the players do here is unknown to the services now, so this worker must not come back as if nothing had happened.
+			Stop();
+			hubReplaced();
+		});
 	}
 
 	HubConnector::~HubConnector()

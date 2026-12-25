@@ -26,15 +26,18 @@ namespace mmo
 		~LinkClient() override;
 
 	public:
-		/// Fired when the hub has let this process in, not after an interruption.
+		/// Fired when a hub has let this process in, not after an interruption.
 		signal<void(uint64 number)> ready;
 
-		/// Fired once when the hub is given up, or does not know this process any more. The link is gone already. There is
-		/// no new attempt without another Login.
+		/// Fired once when the hub is given up. The link is gone already. The attempts to reach it go on.
 		signal<void()> lost;
 
+		/// Fired once after lost, when it is certain that the hub has forgotten this process: it said goodbye, or whoever answers now does
+		/// not know the link. This process logs in anew afterwards, unless it is stopped here.
+		signal<void()> replaced;
+
 	public:
-		/// Connects, and goes on trying until the hub lets this process in.
+		/// Connects, and goes on trying until the hub lets this process in, also when the hub is lost later.
 		/// @param name The name in capital letters.
 		/// @param passwordHash SHA1 of "NAME:PASSWORD", both in capital letters.
 		/// @param publicAddress,publicPort Where others reach this process.
@@ -42,6 +45,9 @@ namespace mmo
 
 		/// Gets the link, or nullptr while this process is not logged in. It stays during an interruption.
 		[[nodiscard]] LinkSession* GetSession() const { return m_session.get(); }
+
+		/// Whether there is a connection to the hub now.
+		[[nodiscard]] bool IsConnected() const { return m_state == State::Linked; }
 
 		/// Checks the connection and builds it again. To be called several times a second.
 		void Update();
@@ -60,14 +66,19 @@ namespace mmo
 		/// Closes the connection from this side.
 		void Drop(LinkEnd end);
 		void OnDisconnected(LinkEnd end);
-		void GiveUp(const char* reason);
+
+		/// @param isForgotten Whether it is certain already that the hub does not know this process any more.
+		void GiveUp(const char* reason, bool isForgotten);
+
+		/// The next login is one of a new process.
+		void StartAnew(GameTime nextAttempt);
 		void SendGreeting() const;
 		[[nodiscard]] PacketParseResult OnResume(auth::IncomingPacket& packet);
 
 	private:
 		enum class State : uint8
 		{
-			/// Not told to log in yet, or done with the hub.
+			/// Not told to log in, or stopped.
 			Idle,
 			Connecting,
 			Login,
@@ -97,13 +108,22 @@ namespace mmo
 		/// Identifies this link, a new one for each.
 		uint64 m_token = 0;
 
-		/// Of the hub that let this process in, 0 before.
+		/// Of the hub that let this process in, 0 before. Kept when the hub is lost: its answer tells whether it is still the same.
 		uint64 m_hubToken = 0;
 		uint64 m_number = 0;
 
 		/// nullptr while there is no attempt.
 		std::shared_ptr<auth::Connector> m_connector;
-		GameTime m_lastAttempt = 0;
+		GameTime m_nextAttempt = 0;
+
+		/// When the current connection was begun.
+		GameTime m_connectingSince = 0;
+
+		/// Whether some hub has let this process in since Login.
+		bool m_wasIn = false;
+
+		/// Failed attempts are logged once until one succeeds, they may go on for hours.
+		bool m_isFailureLogged = false;
 
 		/// Of the current connection.
 		std::unique_ptr<LinkLoginClient> m_login;
