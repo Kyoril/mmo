@@ -53,6 +53,7 @@ namespace mmo
 		void PlaceOnMap(const PlaceCharacter& request, const PlacedAnswer& answer);
 		void PlaceInDungeon(const PlaceCharacter& request, const PlacedAnswer& answer);
 		void OnLeave(uint64 character, bool isConnectionLost);
+		void OnWorkerGone(WorkerId worker);
 		void OnResetInstances(uint64 character);
 		void SendInstancesReset(MapId map, uint8 result, const std::vector<uint64>& characters);
 		void SendQueueMoved(uint64 character, uint32 position);

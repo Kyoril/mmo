@@ -2,11 +2,13 @@
 
 #include "catch.hpp"
 #include "message_bus_fixture.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/directory/directory_service.h"
 #include "realm_server/sessions/session_presence.h"
 #include "realm_server/sessions/whisper.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -18,7 +20,8 @@ namespace
 
 	struct DirectoryFixture : MessageBusFixture
 	{
-		DirectoryService directory{ bus };
+		SessionNumbers numbers;
+		DirectoryService directory{ bus, numbers.GetRaise() };
 
 		/// What the directory published, in readable form.
 		std::vector<std::string> events;
@@ -46,6 +49,7 @@ namespace
 			{
 				events.push_back("offline " + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
 			});
+			bus.Subscribe<WorkerGone>(listener, [this](const WorkerGone& event) { events.push_back("gone " + std::to_string(event.worker)); });
 		}
 
 		void Enter(const uint64 character, const uint64 session, const String& name, const WorkerId worker = LocalWorker)
@@ -373,4 +377,33 @@ TEST_CASE("The directory names characters that are online", "[directory]")
 	});
 	f.Deliver();
 	CHECK(names == std::vector<String>{ "Berta", "", "Anna", "Berta" });
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "The characters of a lost worker go offline before it is said to be gone", "[directory]")
+{
+	Enter(10, 1, "Anna");
+	Enter(20, 1, "Bert", OtherWorker);
+
+	// Carla has a newer session elsewhere, Dora an older one.
+	Enter(30, 2, "Carla");
+	Enter(30, 2, "Carla", OtherWorker);
+	Enter(40, 3, "Dora", OtherWorker);
+	Enter(40, 3, "Dora");
+	events.clear();
+
+	directory.RemoveWorker(LocalWorker);
+	Deliver();
+	REQUIRE(events.size() == 5);
+	CHECK(events.back() == "gone 1");
+	events.pop_back();
+	const auto heard = [this](const char* const event) { return std::ranges::count(events, event) == 1; };
+	CHECK(heard("offline 10 1/1"));
+	CHECK(heard("offline 30 1/2"));
+	CHECK(heard("offline 40 1/3"));
+	CHECK(heard("online Dora 40 2/3"));
+
+	CHECK(Find("Anna") == "");
+	CHECK(Find("Bert") == "20@2");
+	CHECK(Find("Carla") == "30@2");
+	CHECK(Find("Dora") == "40@2");
 }

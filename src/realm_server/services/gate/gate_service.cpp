@@ -4,6 +4,8 @@
 
 #include "services/directory/directory_messages.h"
 
+#include "log/default_log_levels.h"
+
 namespace mmo
 {
 	namespace
@@ -11,9 +13,10 @@ namespace mmo
 		constexpr Endpoint Self = Endpoint::Service(ServiceId::Gate);
 	}
 
-	GateService::GateService(MessageBus& bus, ILoginServer& loginServer)
+	GateService::GateService(MessageBus& bus, ILoginServer& loginServer, IsWorkerConnected isConnected)
 		: m_bus(bus)
 		, m_loginServer(loginServer)
+		, m_isConnected(std::move(isConnected))
 	{
 		bus.Answer<VerifySession>(Self, [this](Endpoint, const VerifySession& request, const std::function<void(SessionVerified)>& answer)
 		{
@@ -44,10 +47,12 @@ namespace mmo
 			WorkerList list;
 			for (const auto& [id, worker] : m_workers)
 			{
-				list.workers.push_back({ id, worker.name, worker.load });
+				list.workers.push_back({ id, worker.name, worker.load, GetState(id, worker) });
 			}
 			answer(std::move(list));
 		});
+		bus.Answer<DrainWorker>(Self, [this](Endpoint, const DrainWorker& request, const std::function<void(WorkerOrderResult)>& answer) { answer(SetDraining(request.worker, true)); });
+		bus.Answer<KeepWorker>(Self, [this](Endpoint, const KeepWorker& request, const std::function<void(WorkerOrderResult)>& answer) { answer(SetDraining(request.worker, false)); });
 	}
 
 	void GateService::AddWorker(const WorkerId worker, String name)
@@ -87,12 +92,37 @@ namespace mmo
 		workersChanged(m_reported);
 	}
 
+	WorkerState GateService::GetState(const WorkerId id, const Worker& worker) const
+	{
+		if (m_isConnected && !m_isConnected(id))
+		{
+			return WorkerState::Away;
+		}
+		return worker.isDraining ? WorkerState::Draining : WorkerState::Active;
+	}
+
+	WorkerOrderResult GateService::SetDraining(const WorkerId id, const bool isDraining)
+	{
+		const auto it = m_workers.find(id);
+		if (it == m_workers.end())
+		{
+			return { WorkerOrderResult::Unknown };
+		}
+		if (it->second.name.empty())
+		{
+			return { WorkerOrderResult::OwnProcess };
+		}
+		it->second.isDraining = isDraining;
+		ILOG("Worker " << it->second.name << " (" << id << ") gets " << (isDraining ? "no new players" : "players again"));
+		return { WorkerOrderResult::Done };
+	}
+
 	std::vector<auth::RealmWorker> GateService::GetWorkersForPlayers() const
 	{
 		std::vector<auth::RealmWorker> workers;
 		for (const auto& [id, worker] : m_workers)
 		{
-			if (!worker.load.clientAddress.empty())
+			if (!worker.load.clientAddress.empty() && GetState(id, worker) == WorkerState::Active)
 			{
 				workers.push_back({ worker.load.clientAddress, worker.load.clientPort, worker.load.players, worker.load.maxPlayers });
 			}

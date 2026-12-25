@@ -18,7 +18,15 @@ namespace mmo
 	class DirectoryService final : public NonCopyable
 	{
 	public:
-		explicit DirectoryService(MessageBus& bus);
+		/// @param raise Raises the session number of a character in the database.
+		explicit DirectoryService(MessageBus& bus, CharacterRegistry::Raise raise);
+
+	public:
+		/// A worker is lost, and with it all its sessions.
+		void RemoveWorker(WorkerId worker);
+
+		/// Gets who has which character. It has to hear about nodes and their links.
+		[[nodiscard]] CharacterRegistry& GetClaims() { return m_claims; }
 
 	private:
 		struct Session

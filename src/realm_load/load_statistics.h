@@ -57,6 +57,9 @@ namespace mmo
 		uint64 lostWhispers = 0;
 		/// Saves the realm did not confirm within LoadReport::AnswerLimit.
 		uint64 lostSaves = 0;
+
+		/// Saves of all kinds the nodes still keep at the end, because the realm did not say that they are written.
+		uint64 unwrittenSaves = 0;
 		/// Saves the realm answered with an error.
 		uint64 failedSaves = 0;
 		/// Actions that were due but not possible, for example because the other client was away.

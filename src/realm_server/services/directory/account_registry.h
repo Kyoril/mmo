@@ -42,6 +42,9 @@ namespace mmo
 		/// A session is over, whether it was open or still waiting. Ignored if it is not known.
 		void Close(uint64 account, WorkerId worker, uint64 connection);
 
+		/// A worker is lost, and with it its sessions.
+		void RemoveWorker(WorkerId worker);
+
 		/// Makes every session of an account go.
 		void KickAll(uint64 account, const Reason& reason);
 

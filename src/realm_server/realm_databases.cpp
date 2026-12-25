@@ -76,6 +76,7 @@ namespace mmo
 		, motd(MakeWorker<IMOTDDatabase>(*m_pool), MakeSync(io))
 		, channels(MakeWorker<IChatChannelDatabase>(*m_pool), MakeSync(io))
 		, pets(MakeWorker<IPetDatabase>(*m_pool), MakeSync(io))
+		, characterSaves(MakeWorker<ICharacterSaveDatabase>(*m_pool), MakeSync(io))
 		, characterAdministration(MakeWorker<ICharacterAdminDatabase>(*m_pool), MakeSync(io))
 		, accountDeletions(MakeWorker<IAccountDeletionDatabase>(*m_pool), MakeSync(io))
 		, tutorial(MakeWorker<ITutorialDatabase>(*m_pool), MakeSync(io))

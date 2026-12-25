@@ -87,6 +87,13 @@ namespace mmo
 			return;
 		}
 
+		// If the worker turns out to be lost, the mail would be lost with it, but not what has been taken from the character for it.
+		if (!m_connector.IsWorkerConnected(m_characterData.characterId))
+		{
+			SendMailSendResult(mail_result::InternalError);
+			return;
+		}
+
 		if (recipient.empty() || subject.size() > mail::MaxSubjectLength || body.size() > mail::MaxBodyLength)
 		{
 			SendMailSendResult(mail_result::InternalError);

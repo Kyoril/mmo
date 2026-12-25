@@ -80,13 +80,15 @@ namespace mmo
 		/// database is confirmed to hold are written, so a write that failed is repeated by the next
 		/// save. A pet the node no longer reports is deleted, unless it was created after the node got
 		/// its list (it may not have heard of it yet).
-		void SavePets(uint64 characterGuid, std::vector<PersistentPetData> pets);
+		/// @param session The session number of the character.
+		/// @param done Called once, as soon as the database has the pets or could not store them.
+		void SavePets(uint64 characterGuid, uint64 session, std::vector<PersistentPetData> pets, std::function<void(SaveResult result)> done);
 
 		/// Creates a stored pet (CreatePet). The request is refused (answered with id 0) when the
 		/// character has MaxStoredPets pets already.
 		/// @param request The pet to create; every field but the id is echoed back unchanged.
 		/// @param created Called with the result, on the io thread.
-		void CreatePet(uint64 characterGuid, const PersistentPetData& request, CreatedCallback created);
+		void CreatePet(uint64 characterGuid, uint64 session, const PersistentPetData& request, CreatedCallback created);
 
 		/// Deletes every stored pet of a character from the database. For a purge of the character
 		/// row; a soft delete keeps the pets (OnCharacterDeleted).

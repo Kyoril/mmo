@@ -611,6 +611,23 @@ TEST_CASE_METHOD(GroupFixture, "A member is not sent on before it arrived", "[sh
 	CHECK(link.moves.size() == 1);
 }
 
+TEST_CASE_METHOD(GroupFixture, "The players of a lost worker leave before anybody gets their places", "[shard_service][group]")
+{
+	CreateShards(2);
+	Put(3, first);
+	Put(4, second);
+	service->ReconcileGroup(GroupId, 1, { 1, 2, 4 });
+	REQUIRE(link.moves.empty());
+
+	// The place of the first one is not for the second, who is gone as well.
+	service->OnWorkerLost({ 3, 2 });
+	CHECK(service->GetDirectory().GetShardOf(2).is_nil());
+	CHECK(service->GetDirectory().GetShardOf(3).is_nil());
+	REQUIRE(link.moves.size() == 1);
+	CHECK(link.moves[0].guid == 4);
+	CHECK(link.moves[0].target == first);
+}
+
 TEST_CASE_METHOD(GroupFixture, "A member follows as soon as the shard of the group has room", "[shard_service][group]")
 {
 	CreateShards(2);

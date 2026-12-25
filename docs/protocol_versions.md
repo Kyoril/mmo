@@ -4,7 +4,7 @@ Two constants describe what a binary can say on the wire:
 
 | Constant | Defined in | Current |
 |---|---|---|
-| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 21 |
+| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 22 |
 | `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 59 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
@@ -104,6 +104,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 22 | 2026-12-25 | Confirmed saves: `CharacterData`, `QuestData`, `SaveInventoryItems`, `DeleteInventoryItems` and `PetData` (world->realm) start with uint64 save, the inventory packets lose their operation id; realm->world `SaveDone` instead of `InventoryOperationResult`; `PlayerCharacterJoin` has uint64 session and uint32 stay behind the character data; `WorkerLinkLost` lists what the node keeps; new realm->world `WriteKept`, `ForgetKept`, `KeptSavesDone` and world->realm `KeptSaves`, `KeptWritten` |
 | 21 | 2026-12-25 | realm->login `Workers` (0x05): address, port, players and limit of every worker of a realm that consists of several processes, from which the login server chooses the address in the realm list |
 | 20 | 2026-12-25 | World nodes use `realm_link_packet` as well: login at the hub with kind, public address and port, and build version, list of workers, links to every worker. `realm_world_packet` and `world_realm_packet` are the content of its messages now and lose `LogonChallenge` and `LogonProof`; `PropagateMapList` loses address and port; world->realm `WorkerLinkLost` (uint16 worker, uint64 link) appended |
 | 19 | 2026-12-25 | Deleted accounts: login->realm `AccountDeletionsAvailable` (empty) and `AccountDeletions` (uint64 id and token of the position asked for, uint8 isKnown, uint16 count, per entry uint64 id, token and account id); realm->login `AccountDeletionsRequest` (uint64 id and token of the last finished entry, 0 for the beginning). `session_kick_reason::AccountDeleted` (3) and `CharacterChanged` (4) |
