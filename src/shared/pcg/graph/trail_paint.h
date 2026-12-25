@@ -4,6 +4,7 @@
 
 #include "base/typedefs.h"
 
+#include <array>
 #include <vector>
 
 namespace mmo::pcg::graph
@@ -25,13 +26,19 @@ namespace mmo::pcg::graph
 		/// @brief Wavelength of that wandering.
 		float wobbleLength = 9.0f;
 
+		/// @brief Largest distance the whole trail swings to either side of the centre line.
+		float wander = 0.8f;
+
+		/// @brief Wavelength of that swinging.
+		float wanderLength = 26.0f;
+
 		/// @brief Strip beside the farthest edge that is repainted with the ground texture (covers older paint).
 		float verge = 2.0f;
 
 		/// @brief Distance over which the repainted strip fades out at its outer border.
 		float falloff = 1.0f;
 
-		/// @brief Distance of the two trodden tracks from the centre line.
+		/// @brief Mean distance of the two trodden tracks from the middle of the trail.
 		float trackOffset = 1.3f;
 
 		/// @brief Width of one track.
@@ -39,6 +46,10 @@ namespace mmo::pcg::graph
 
 		/// @brief Strength (0..1) of the tracks; 0 = none.
 		float tracks = 0.7f;
+
+		/// @brief How unevenly (0..1) the tracks run: each swings, narrows, closes up to the other one and fades out on
+		///        its own, and a footpath crosses between them. 0 = two even tracks.
+		float variation = 0.6f;
 
 		/// @brief Share (0..1, roughly) of the trail covered by dry spots.
 		float spots = 0.25f;
@@ -57,6 +68,18 @@ namespace mmo::pcg::graph
 
 		/// @brief Distance over which both ends of the trail fade out; 0 = round ends.
 		float endFade = 6.0f;
+
+		/// @brief Largest share (0..1) by which the vertex colours darken or lighten the ground; 0 leaves them alone.
+		float shade = 0.08f;
+
+		/// @brief Depth to which the trail is trodden into the ground.
+		float sink = 0.1f;
+
+		/// @brief Largest height of the gentle bumps and dips along the trail.
+		float bumps = 0.08f;
+
+		/// @brief Wavelength of those bumps.
+		float bumpLength = 10.0f;
 
 		/// @brief Seed of the noise.
 		uint64 seed = 0;
@@ -81,6 +104,34 @@ namespace mmo::pcg::graph
 	/// @brief Every number of TrailShape.
 	const std::vector<TrailNumber>& TrailNumbers();
 
+	/// @brief A position beside a trail.
+	struct TrailPlace
+	{
+		/// @brief The position.
+		float x = 0.0f;
+		float z = 0.0f;
+
+		/// @brief Distance to the centre line, positive on its +z side where the line runs along +x.
+		float side = 0.0f;
+
+		/// @brief The nearest point of the centre line.
+		float footX = 0.0f;
+		float footZ = 0.0f;
+
+		/// @brief Distance along the centre line from there to its nearer end.
+		float toEnd = 0.0f;
+	};
+
+	/// @brief What feet and wheels did to one position.
+	struct TrailTracks
+	{
+		/// @brief How much (0..1) is walked here; nothing grows on it.
+		float walked = 0.0f;
+
+		/// @brief How bare (0..1) it is trodden.
+		float worn = 0.0f;
+	};
+
 	/// @brief Shares of the three textures of a trail at one position; they add up to 1.
 	struct TrailWeights
 	{
@@ -98,24 +149,29 @@ namespace mmo::pcg::graph
 	/// @return False if the trail has no width and paints nothing.
 	bool SanitizeTrailShape(TrailShape& shape);
 
-	/// @brief Distance from the centre line up to which the trail paints anything.
+	/// @brief Distance from the centre line up to which the trail changes anything.
 	float TrailReach(const TrailShape& shape);
 
-	/// @brief Metres (x, z) lies inside the wandering edge, negative outside.
-	/// @param distance Distance of (x, z) to the centre line.
-	float TrailInside(const TrailShape& shape, float x, float z, float distance);
+	/// @brief Metres the position lies inside the wandering edge, negative outside.
+	float TrailInside(const TrailShape& shape, const TrailPlace& place);
 
 	/// @brief How strongly (0..1) the trail replaces what is painted at a position.
-	/// @param distance Distance to the centre line.
-	/// @param toEnd Distance along the centre line to its nearer end.
-	float TrailCoverage(const TrailShape& shape, float distance, float toEnd);
+	float TrailCoverage(const TrailShape& shape, const TrailPlace& place);
 
-	/// @brief How much (0..1) of a trodden track lies at (x, z).
-	/// @param distance Distance of (x, z) to the centre line.
-	float TrailTrack(const TrailShape& shape, float x, float z, float distance);
+	/// @brief The tracks at a position.
+	TrailTracks EvaluateTracks(const TrailShape& shape, const TrailPlace& place);
 
 	/// @brief The texture shares at (x, z).
-	/// @param track TrailTrack there; where several trails meet, the largest of theirs.
+	/// @param tracks EvaluateTracks there; where several trails meet, the largest of theirs.
 	/// @param inside TrailInside there; where several trails meet, the largest of theirs.
-	TrailWeights EvaluateTrail(const TrailShape& shape, float x, float z, float track, float inside);
+	TrailWeights EvaluateTrail(const TrailShape& shape, float x, float z, const TrailTracks& tracks, float inside);
+
+	/// @brief Factors for the red, green and blue vertex colour at (x, z): trodden earth a little darker and warmer, dry
+	///        ground a little lighter. They stay within 1 -+ 1.25 * shade.
+	/// @param inside TrailInside there; where several trails meet, the largest of theirs.
+	std::array<float, 3> TrailShade(const TrailShape& shape, float x, float z, float inside);
+
+	/// @brief Metres the trail moves the ground up or down at (x, z). 0 outside its edge.
+	/// @param inside TrailInside there; where several trails meet, the largest of theirs.
+	float TrailRelief(const TrailShape& shape, float x, float z, float inside);
 }

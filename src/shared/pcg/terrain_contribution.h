@@ -41,6 +41,8 @@ namespace mmo::pcg
 		/// A non-empty name is written to the tile whatever setMaterial says; with an empty name the tile gets the
 		/// call's material if setMaterial.
 		String material;
+		/// Factors for the red, green and blue vertex colour; 1 = leave it. Alpha never changes.
+		std::array<float, 3> shade{ { 1.0f, 1.0f, 1.0f } };
 	};
 
 	using TerrainTargetFunction = std::function<TerrainTarget(float x, float z, float baseHeight)>;
@@ -58,8 +60,10 @@ namespace mmo::pcg
 			Water = 4,
 			/// setMaterial and material.
 			Material = 8,
+			/// shade.
+			Colors = 16,
 			/// Every channel.
-			All = Heights | Splat | Water | Material
+			All = Heights | Splat | Water | Material | Colors
 		};
 	}
 
@@ -81,6 +85,7 @@ namespace mmo::pcg
 		std::vector<Entry<uint32>> splat;
 		std::vector<Entry<uint8>> waterQuads;
 		std::vector<Entry<String>> materials;
+		std::vector<Entry<uint32>> outerColors, innerColors;
 		/// For FinishEdits.
 		IntRect touchedOuter{};
 
@@ -124,8 +129,8 @@ namespace mmo::pcg
 		const String& material, TerrainContribution& out);
 
 	/// Apply with a target that is told the channel each pass reads: the height passes ask for
-	/// terrain_channel::Heights, the splat pass for Splat, the water pass for Water and the tile material pass for
-	/// Material. Writes the same as Apply with a target that fills every channel the same way.
+	/// terrain_channel::Heights, the colour passes for Colors, the splat pass for Splat, the water pass for Water and
+	/// the tile material pass for Material. Writes the same as Apply with a target that fills every channel the same way.
 	void Apply(ITerrainAccess& terrain, const WorldRect& rect, const ChannelTerrainTargetFunction& target,
 		const String& material, TerrainContribution& out);
 
@@ -152,6 +157,9 @@ namespace mmo::pcg
 			float base = 0.0f, height = 0.0f, weight = 0.0f;
 		};
 
+		/// A vertex colour: the target's factors.
+		using Shade = std::array<float, 3>;
+
 		/// A splat pixel: the target's weights and blend weight.
 		struct Splat
 		{
@@ -170,6 +178,8 @@ namespace mmo::pcg
 		bool computed = false;
 		Range outer, inner, splat, water, materials;
 		std::vector<Height> outerSamples, innerSamples;
+		/// Parallel to outerSamples and innerSamples.
+		std::vector<Shade> outerShades, innerShades;
 		std::vector<Splat> splatSamples;
 		std::vector<Water> waterSamples;
 		/// 1 = the tile's material is set.

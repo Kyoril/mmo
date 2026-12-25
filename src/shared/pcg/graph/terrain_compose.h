@@ -6,6 +6,7 @@
 #include "graph.h"
 #include "graph_data.h"
 #include "terrain_op.h"
+#include "trail_paint.h"
 
 #include "pcg/grid_layout.h"
 #include "pcg/placement.h"
@@ -312,8 +313,29 @@ namespace mmo::pcg::graph
 		///        region).
 		static float PaintEdgeWeight(const PreparedOp& op, float x, float z);
 
-		/// @brief Composites the joined Trail ops [first, end) at (x, z) onto the running paint (`weight` = region fade).
-		void PaintTrails(size_t first, size_t end, float x, float z, float weight, const TextureLayerLookup& layers,
+		/// @brief What joined Trail ops do at one position.
+		struct TrailHit
+		{
+			/// @brief The op that decides how the ground looks; null = none of them reaches the position.
+			const PreparedOp* op = nullptr;
+
+			/// @brief The largest TrailInside of the ops.
+			float inside = 0.0f;
+
+			/// @brief The largest TrailCoverage of the ops.
+			float coverage = 0.0f;
+
+			/// @brief The tracks of all of them.
+			TrailTracks tracks;
+		};
+
+		/// @brief Joins the Trail ops [first, end) at (x, z).
+		TrailHit FindTrail(size_t first, size_t end, float x, float z) const;
+
+		/// @brief Composites joined Trail ops onto the running paint.
+		/// @param first Index of the first of them, for the notes.
+		/// @param weight The region fade.
+		void PaintTrail(const TrailHit& hit, size_t first, float x, float z, float weight, const TextureLayerLookup& layers,
 			TerrainEvaluateNotes* notes, std::array<double, 4>& paint, double& paintAlpha) const;
 
 		/// @brief The resolved material of the tile containing (x, z); null if none was resolved for it.

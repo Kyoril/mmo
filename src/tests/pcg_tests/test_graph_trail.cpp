@@ -10,6 +10,7 @@
 #include "pcg/graph/trail_paint.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -27,11 +28,40 @@ namespace
 		return shape;
 	}
 
+	/// A trail with two even tracks that keeps to its line.
+	TrailShape EvenShape()
+	{
+		TrailShape shape = Shape();
+		shape.wander = 0.0f;
+		shape.variation = 0.0f;
+		return shape;
+	}
+
+	/// A position beside a trail along the x axis, far from its ends.
+	TrailPlace Place(const float x, const float z, const float toEnd = 100.0f)
+	{
+		return { x, z, z, x, 0.0f, toEnd };
+	}
+
 	/// The weights beside a trail along the x axis.
 	TrailWeights At(const TrailShape& shape, const float x, const float z)
 	{
-		const float distance = std::abs(z);
-		return EvaluateTrail(shape, x, z, TrailTrack(shape, x, z, distance), TrailInside(shape, x, z, distance));
+		const TrailPlace place = Place(x, z);
+		return EvaluateTrail(shape, x, z, EvaluateTracks(shape, place), TrailInside(shape, place));
+	}
+
+	/// Middle of the worn ground on one side of the trail's middle; quiet NaN where nothing is worn.
+	float WornMiddle(const TrailShape& shape, const float x, const float from, const float to)
+	{
+		float sum = 0.0f;
+		float weight = 0.0f;
+		for (float z = from; z <= to; z += 0.1f)
+		{
+			const float worn = EvaluateTracks(shape, Place(x, z)).worn;
+			sum += worn * z;
+			weight += worn;
+		}
+		return weight > 0.5f ? sum / weight : std::numeric_limits<float>::quiet_NaN();
 	}
 
 	DataItem Line(const float x0, const float z0, const float x1, const float z1)
@@ -104,7 +134,7 @@ TEST_CASE("trail weights always add up to one", "[graph_trail]")
 
 TEST_CASE("a trail is earth inside and ground outside its wandering edge", "[graph_trail]")
 {
-	TrailShape shape = Shape();
+	TrailShape shape = EvenShape();
 	shape.islands = 0.0f;
 	shape.growth = 0.0f;
 	float narrowest = 100.0f;
@@ -132,7 +162,7 @@ TEST_CASE("islands show the ground beside the tracks only", "[graph_trail]")
 	TrailShape shape = Shape();
 	shape.islands = 0.35f;
 	shape.growth = 0.0f;
-	const float innermost = shape.width - shape.wobble - shape.edge * 0.5f;
+	const float innermost = shape.width - shape.wobble - shape.wander - shape.edge * 0.5f;
 	int inside = 0;
 	int green = 0;
 	for (float x = 0.0f; x < 300.0f; x += 0.5f)
@@ -150,7 +180,7 @@ TEST_CASE("islands show the ground beside the tracks only", "[graph_trail]")
 	for (float x = 0.0f; x < 300.0f; x += 0.5f)
 	{
 		float least = 1.0f;
-		for (float z = 0.0f; z < innermost; z += 0.1f)
+		for (float z = -shape.width; z < shape.width; z += 0.1f)
 		{
 			least = std::min(least, At(shape, x, z).ground);
 		}
@@ -160,7 +190,7 @@ TEST_CASE("islands show the ground beside the tracks only", "[graph_trail]")
 
 TEST_CASE("a thin cover makes the tracks stand out", "[graph_trail]")
 {
-	TrailShape shape = Shape();
+	TrailShape shape = EvenShape();
 	shape.islands = 0.0f;
 	shape.growth = 0.5f;
 	float onTrack = 0.0f;
@@ -182,11 +212,12 @@ TEST_CASE("a thin cover makes the tracks stand out", "[graph_trail]")
 TEST_CASE("a trail covers its verge fully and fades at the ends", "[graph_trail]")
 {
 	const TrailShape shape = Shape();
-	CHECK(TrailCoverage(shape, 0.0f, 100.0f) == 1.0f);
-	CHECK(TrailCoverage(shape, shape.width + shape.wobble + shape.verge * 0.5f, 100.0f) == 1.0f);
-	CHECK(TrailCoverage(shape, TrailReach(shape), 100.0f) == 0.0f);
-	CHECK(TrailCoverage(shape, 0.0f, 0.0f) == 0.0f);
-	const float half = TrailCoverage(shape, 0.0f, shape.endFade * 0.5f);
+	CHECK(TrailCoverage(shape, Place(3.0f, 0.0f)) == 1.0f);
+	CHECK(TrailCoverage(shape, Place(3.0f, -(shape.width + shape.wobble + shape.wander + shape.verge * 0.5f))) == 1.0f);
+	CHECK(TrailCoverage(shape, Place(3.0f, -TrailReach(shape))) == 0.0f);
+	CHECK(TrailCoverage(shape, Place(3.0f, TrailReach(shape))) == 0.0f);
+	CHECK(TrailCoverage(shape, Place(3.0f, 0.0f, 0.0f)) == 0.0f);
+	const float half = TrailCoverage(shape, Place(3.0f, 0.0f, shape.endFade * 0.5f));
 	CHECK(half > 0.3f);
 	CHECK(half < 0.7f);
 }
@@ -205,27 +236,199 @@ TEST_CASE("unusable trail settings are brought into range", "[graph_trail]")
 	shape.trackWidth = 0.0f;
 	shape.islandSize = -1.0f;
 	shape.islands = 9.0f;
+	shape.wander = -4.0f;
+	shape.wanderLength = 0.0f;
+	shape.variation = 7.0f;
+	shape.shade = std::numeric_limits<float>::infinity();
+	shape.bumpLength = 0.0f;
 	REQUIRE(SanitizeTrailShape(shape));
 	for (float z = 0.0f; z < 9.0f; z += 0.3f)
 	{
 		const TrailWeights w = At(shape, 3.0f, z);
 		CHECK(std::isfinite(w.ground));
+		CHECK(std::isfinite(TrailShade(shape, 3.0f, z, 2.0f)[2]));
+		CHECK(std::isfinite(TrailRelief(shape, 3.0f, z, 2.0f)));
 		CHECK(w.ground + w.trail + w.worn == Approx(1.0f).margin(1e-4));
 	}
 }
 
-TEST_CASE("PaintTrail repaints the ground beside the path and leaves heights alone", "[graph_trail]")
+TEST_CASE("the two tracks of an uneven trail go their own ways", "[graph_trail]")
 {
-	const PreparedTerrain terrain = Compose(Textures(), { Line(-60, 0, 60, 0) });
+	TrailShape shape = Shape();
+	shape.wander = 0.0f;
+	shape.variation = 1.0f;
+	std::vector<float> left;
+	std::vector<float> right;
+	int leftGone = 0;
+	int rightGone = 0;
+	int bothGone = 0;
+	for (float x = 0.0f; x < 400.0f; x += 1.0f)
+	{
+		const float a = WornMiddle(shape, x, -3.5f, 0.0f);
+		const float b = WornMiddle(shape, x, 0.0f, 3.5f);
+		leftGone += std::isnan(a) ? 1 : 0;
+		rightGone += std::isnan(b) ? 1 : 0;
+		bothGone += std::isnan(a) && std::isnan(b) ? 1 : 0;
+		if (!std::isnan(a) && !std::isnan(b))
+		{
+			left.push_back(-a);
+			right.push_back(b);
+		}
+	}
+	// Each of them is grown over somewhere, but somebody always walks here.
+	CHECK(leftGone > 0);
+	CHECK(rightGone > 0);
+	CHECK(bothGone == 0);
+
+	REQUIRE(left.size() > 100);
+	const auto mean = [](const std::vector<float>& v)
+	{
+		float sum = 0.0f;
+		for (const float value : v)
+		{
+			sum += value;
+		}
+		return sum / static_cast<float>(v.size());
+	};
+	const float meanLeft = mean(left);
+	const float meanRight = mean(right);
+	float both = 0.0f;
+	float varLeft = 0.0f;
+	float varRight = 0.0f;
+	for (size_t i = 0; i < left.size(); ++i)
+	{
+		both += (left[i] - meanLeft) * (right[i] - meanRight);
+		varLeft += (left[i] - meanLeft) * (left[i] - meanLeft);
+		varRight += (right[i] - meanRight) * (right[i] - meanRight);
+	}
+	// They swing visibly, and one is no mirror image of the other.
+	CHECK(std::sqrt(varLeft / left.size()) > 0.25f);
+	CHECK(std::sqrt(varRight / right.size()) > 0.25f);
+	CHECK(both / std::sqrt(varLeft * varRight) < 0.7f);
+}
+
+TEST_CASE("a wandering trail swings beside its line and stays within its reach", "[graph_trail]")
+{
+	TrailShape shape = EvenShape();
+	shape.wander = 1.5f;
+	float lowest = 100.0f;
+	float highest = -100.0f;
+	for (float x = 0.0f; x < 300.0f; x += 1.0f)
+	{
+		float from = 100.0f;
+		float to = -100.0f;
+		const float reach = TrailReach(shape);
+		for (float z = -reach; z <= reach; z += 0.1f)
+		{
+			if (TrailInside(shape, Place(x, z)) > 0.0f)
+			{
+				from = std::min(from, z);
+				to = std::max(to, z);
+			}
+		}
+		lowest = std::min(lowest, (from + to) * 0.5f);
+		highest = std::max(highest, (from + to) * 0.5f);
+		CHECK(At(shape, x, reach - shape.verge + 0.01f).ground == Approx(1.0f).margin(1e-4));
+		CHECK(At(shape, x, -reach + shape.verge - 0.01f).ground == Approx(1.0f).margin(1e-4));
+	}
+	CHECK(lowest < -0.6f);
+	CHECK(highest > 0.6f);
+}
+
+TEST_CASE("a trail shades the ground a little and only near itself", "[graph_trail]")
+{
+	TrailShape shape = Shape();
+	shape.shade = 0.1f;
+	float darkest = 2.0f;
+	float brightest = 0.0f;
+	float middle = 0.0f;
+	int samples = 0;
+	for (float x = 0.0f; x < 400.0f; x += 1.0f)
+	{
+		const std::array<float, 3> f = TrailShade(shape, x, 0.0f, shape.width);
+		for (const float value : f)
+		{
+			CHECK(std::abs(value - 1.0f) <= shape.shade * 1.25f + 1e-5f);
+		}
+		// Darker ground is warmer: it loses more blue than red.
+		CHECK((f[1] >= 1.0f || f[2] < f[0]));
+		darkest = std::min(darkest, f[1]);
+		brightest = std::max(brightest, f[1]);
+		middle += f[1];
+		++samples;
+	}
+	CHECK(brightest - darkest > shape.shade * 0.5f);
+	CHECK(middle / samples < 1.0f);
+
+	shape.shade = 0.0f;
+	CHECK(TrailShade(shape, 5.0f, 0.0f, shape.width) == std::array<float, 3>{ 1.0f, 1.0f, 1.0f });
+}
+
+TEST_CASE("a trail is trodden into the ground and level at its edge", "[graph_trail]")
+{
+	TrailShape shape = Shape();
+	shape.sink = 0.2f;
+	shape.bumps = 0.1f;
+	float deepest = 0.0f;
+	float highest = -10.0f;
+	for (float x = 0.0f; x < 300.0f; x += 0.5f)
+	{
+		const float relief = TrailRelief(shape, x, 0.0f, shape.width);
+		CHECK(relief >= -0.3001f);
+		CHECK(relief <= 0.1f - 0.2f + 1e-4f);
+		deepest = std::min(deepest, relief);
+		highest = std::max(highest, relief);
+		CHECK(TrailRelief(shape, x, 0.0f, -0.5f) == 0.0f);
+	}
+	CHECK(highest - deepest > 0.12f);
+}
+
+TEST_CASE("PaintTrail shades and sinks the trail, not the land around it", "[graph_trail]")
+{
+	AttributeSet settings = Textures();
+	settings["sink"] = 0.2f;
+	settings["bumps"] = 0.0f;
+	settings["shade"] = 0.1f;
+	const PreparedTerrain terrain = Compose(settings, { Line(-60, 0, 60, 0) });
+
+	const TerrainTarget middle = terrain.Evaluate(0.0f, 0.0f, 7.0f, AllLayers);
+	CHECK(middle.heightWeight == Approx(1.0f));
+	CHECK(middle.height == Approx(6.8f).margin(0.01f));
+	CHECK(middle.shade[1] != 1.0f);
+
+	for (const float z : { 30.0f, -30.0f })
+	{
+		const TerrainTarget away = terrain.Evaluate(0.0f, z, 7.0f, AllLayers);
+		CHECK(away.heightWeight == 0.0f);
+		CHECK(away.shade == std::array<float, 3>{ 1.0f, 1.0f, 1.0f });
+	}
+	// Each pass fills its own channel only.
+	CHECK(terrain.Evaluate(0.0f, 0.0f, 7.0f, AllLayers, nullptr, terrain_channel::Heights).shade[1] == 1.0f);
+	const TerrainTarget colors = terrain.Evaluate(0.0f, 0.0f, 7.0f, AllLayers, nullptr, terrain_channel::Colors);
+	CHECK(colors.shade == middle.shade);
+	CHECK(colors.heightWeight == 0.0f);
+	CHECK(colors.splatWeight == 0.0f);
+}
+
+TEST_CASE("PaintTrail repaints the ground beside the path and can leave heights and colours alone", "[graph_trail]")
+{
+	AttributeSet settings = Textures();
+	for (const char* name : { "wander", "variation", "sink", "bumps", "shade" })
+	{
+		settings[name] = 0.0f;
+	}
+	const PreparedTerrain terrain = Compose(settings, { Line(-60, 0, 60, 0) });
 	CHECK(terrain.GetWarnings().empty());
 
 	const TrailShape defaults;
 	const TerrainTarget verge = terrain.Evaluate(0.0f, defaults.width + defaults.wobble + defaults.edge * 0.5f + 0.2f, 7.0f, AllLayers);
 	CHECK(verge.heightWeight == 0.0f);
+	CHECK(verge.shade == std::array<float, 3>{ 1.0f, 1.0f, 1.0f });
 	CHECK(verge.splatWeight == Approx(1.0f));
 	CHECK(verge.splat[0] == 255);
 
 	const TerrainTarget track = terrain.Evaluate(0.0f, defaults.trackOffset, 7.0f, AllLayers);
+	CHECK(track.heightWeight == 0.0f);
 	CHECK(track.splatWeight == Approx(1.0f));
 	CHECK(track.splat[0] < 60);
 	CHECK(static_cast<int>(track.splat[1]) + track.splat[2] > 195);
@@ -239,6 +442,7 @@ TEST_CASE("trails of one node keep their junction open", "[graph_trail]")
 	AttributeSet settings = Textures();
 	settings["islands"] = 0.0f;
 	settings["growth"] = 0.0f;
+	settings["wander"] = 0.0f;
 	// The branch starts on the main trail and leaves it at a right angle; either order of the lines must work.
 	const DataItem main = Line(-60, 0, 60, 0);
 	const DataItem branch = Line(0, 0, 0, 60);
@@ -259,6 +463,8 @@ TEST_CASE("the tracks of a side trail run into the other one", "[graph_trail]")
 	AttributeSet settings = Textures();
 	settings["islands"] = 0.0f;
 	settings["growth"] = 1.0f;
+	settings["wander"] = 0.0f;
+	settings["variation"] = 0.0f;
 	const DataItem main = Line(-60, 0, 60, 0);
 	const PreparedTerrain alone = Compose(settings, { main });
 	const PreparedTerrain joined = Compose(settings, { main, Line(0, -6, 0, 60) });
@@ -301,7 +507,7 @@ TEST_CASE("a trail switches the tiles it reaches to its material", "[graph_trail
 	settings["tileMaterial"] = String("Trail.hmi");
 	PreparedTerrain terrain = Compose(settings, { Line(-60, 4, 60, 4) });
 	terrain.ResolveTileMaterials(FakeTerrain().GetLayout(), WorldRect{ 0.0f, 0.0f, 16.0f, 16.0f });
-	// 8 m tiles: the default reach of 7.1 m around z = 4 meets both rows.
+	// 8 m tiles: the default reach of 7.9 m around z = 4 meets both rows.
 	CHECK(terrain.GetTileMaterials().size() == 4);
 	CHECK(terrain.IsTileMaterialPaint(0.0f, 4.0f));
 	CHECK_FALSE(terrain.IsTileMaterialPaint(0.0f, 15.0f));

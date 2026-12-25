@@ -4,7 +4,6 @@
 
 #include "node_util.h"
 #include "polyline_index.h"
-#include "trail_paint.h"
 
 #include "pcg/pcg_random.h"
 #include "pcg/section_path.h"
@@ -414,12 +413,21 @@ namespace mmo::pcg::graph
 		/// Arc length of the spline.
 		float length = 0.0f;
 
-		/// Trail: distance along the spline from the nearest point to the nearer end.
-		float ToEnd(const NearestHit& hit) const
+		/// Trail: where (x, z) lies beside the spline, `hit` being the nearest point of it.
+		TrailPlace PlaceOf(const float x, const float z, const NearestHit& hit) const
 		{
-			const std::vector<SplineSample>& samples = edge.GetSamples();
-			const float along = samples[hit.a].distance + (samples[hit.b].distance - samples[hit.a].distance) * hit.t;
-			return std::max(0.0f, std::min(along, length - along));
+			const SplineSample& a = edge.GetSamples()[hit.a];
+			const SplineSample& b = edge.GetSamples()[hit.b];
+			TrailPlace place;
+			place.x = x;
+			place.z = z;
+			place.footX = a.x + (b.x - a.x) * hit.t;
+			place.footZ = a.z + (b.z - a.z) * hit.t;
+			const float cross = (b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x);
+			place.side = cross < 0.0f ? -hit.distance : hit.distance;
+			const float along = a.distance + (b.distance - a.distance) * hit.t;
+			place.toEnd = std::max(0.0f, std::min(along, length - along));
+			return place;
 		}
 
 		/// Whether the op may switch tiles to another material.
@@ -1180,7 +1188,8 @@ namespace mmo::pcg::graph
 		const bool wantHeights = (channels & terrain_channel::Heights) != 0;
 		const bool wantSplat = (channels & terrain_channel::Splat) != 0;
 		const bool wantWater = (channels & terrain_channel::Water) != 0;
-		if (m_ops.empty() || !(wantHeights || wantSplat || wantWater) || !Contains(m_influence, x, z))
+		const bool wantColors = (channels & terrain_channel::Colors) != 0;
+		if (m_ops.empty() || !(wantHeights || wantSplat || wantWater || wantColors) || !Contains(m_influence, x, z))
 		{
 			return out;
 		}
@@ -1249,9 +1258,29 @@ namespace mmo::pcg::graph
 				{
 					++end;
 				}
-				if (wantSplat)
+				const TrailHit trail = FindTrail(opIndex, end, x, z);
+				if (trail.op != nullptr)
 				{
-					PaintTrails(opIndex, end, x, z, fade, layers, notes, paint, paintAlpha);
+					if (wantSplat)
+					{
+						PaintTrail(trail, opIndex, x, z, fade, layers, notes, paint, paintAlpha);
+					}
+					if (wantHeights)
+					{
+						const float relief = TrailRelief(trail.op->trail, x, z, trail.inside);
+						if (relief != 0.0f)
+						{
+							blendHeight(h + relief, trail.coverage);
+						}
+					}
+					if (wantColors)
+					{
+						const std::array<float, 3> shade = TrailShade(trail.op->trail, x, z, trail.inside);
+						for (size_t i = 0; i < 3; ++i)
+						{
+							out.shade[i] *= 1.0f + (shade[i] - 1.0f) * trail.coverage * fade;
+						}
+					}
 				}
 				opIndex = end - 1;
 				continue;
@@ -1462,14 +1491,10 @@ namespace mmo::pcg::graph
 		return out;
 	}
 
-	void PreparedTerrain::PaintTrails(const size_t first, const size_t end, const float x, const float z, const float weight,
-		const TextureLayerLookup& layers, TerrainEvaluateNotes* notes, std::array<double, 4>& paint, double& paintAlpha) const
+	PreparedTerrain::TrailHit PreparedTerrain::FindTrail(const size_t first, const size_t end, const float x, const float z) const
 	{
 		// The trail reaching farthest past (x, z) decides what is painted, the strongest one how much of it.
-		const PreparedOp* winner = nullptr;
-		float inside = 0.0f;
-		float track = 0.0f;
-		float coverage = 0.0f;
+		TrailHit out;
 		for (size_t i = first; i < end; ++i)
 		{
 			const PreparedOp& op = *m_ops[i];
@@ -1478,22 +1503,35 @@ namespace mmo::pcg::graph
 			{
 				continue;
 			}
-			const float opCoverage = TrailCoverage(op.trail, hit.distance, op.ToEnd(hit));
-			coverage = std::max(coverage, opCoverage);
+			const TrailPlace place = op.PlaceOf(x, z, hit);
+			const float coverage = TrailCoverage(op.trail, place);
+			out.coverage = std::max(out.coverage, coverage);
 			// The tracks of a side trail run on into the other one and fade out with its end.
-			track = std::max(track, opCoverage * TrailTrack(op.trail, x, z, hit.distance));
-			const float opInside = TrailInside(op.trail, x, z, hit.distance);
-			if (winner == nullptr || opInside > inside)
+			const TrailTracks tracks = EvaluateTracks(op.trail, place);
+			out.tracks.walked = std::max(out.tracks.walked, coverage * tracks.walked);
+			out.tracks.worn = std::max(out.tracks.worn, coverage * tracks.worn);
+			const float inside = TrailInside(op.trail, place);
+			if (out.op == nullptr || inside > out.inside)
 			{
-				winner = &op;
-				inside = opInside;
+				out.op = &op;
+				out.inside = inside;
 			}
 		}
-		coverage *= weight;
-		if (winner == nullptr || coverage <= 0.0f || !layers)
+		if (out.coverage <= 0.0f)
+		{
+			out.op = nullptr;
+		}
+		return out;
+	}
+
+	void PreparedTerrain::PaintTrail(const TrailHit& hit, const size_t first, const float x, const float z, const float weight,
+		const TextureLayerLookup& layers, TerrainEvaluateNotes* notes, std::array<double, 4>& paint, double& paintAlpha) const
+	{
+		if (!layers)
 		{
 			return;
 		}
+		const PreparedOp* const winner = hit.op;
 
 		const auto layerOf = [&](const uint8 texture)
 		{
@@ -1515,7 +1553,7 @@ namespace mmo::pcg::graph
 			return;
 		}
 
-		const TrailWeights share = EvaluateTrail(winner->trail, x, z, track, inside);
+		const TrailWeights share = EvaluateTrail(winner->trail, x, z, hit.tracks, hit.inside);
 		int32 wornLayer = trailLayer;
 		if (share.worn > 0.0f && !winner->trailTextures[2].empty())
 		{
@@ -1535,7 +1573,7 @@ namespace mmo::pcg::graph
 		{
 			splat[i] = static_cast<uint8>(sum[i]);
 		}
-		CompositeSplat(paint, paintAlpha, splat, coverage);
+		CompositeSplat(paint, paintAlpha, splat, hit.coverage * weight);
 	}
 
 	void PreparedTerrain::DescribeNotes(const TerrainEvaluateNotes& notes, std::vector<String>& warnings) const
@@ -1736,7 +1774,7 @@ namespace mmo::pcg::graph
 		}
 		else if (op.type == TerrainOpType::Trail)
 		{
-			weight = op.edge.Nearest(x, z, hit) ? TrailCoverage(op.trail, hit.distance, op.ToEnd(hit)) : 0.0f;
+			weight = op.edge.Nearest(x, z, hit) ? TrailCoverage(op.trail, op.PlaceOf(x, z, hit)) : 0.0f;
 		}
 		else if (op.edge.Nearest(x, z, hit))
 		{
