@@ -114,6 +114,17 @@ Notifications:
 
 Backups: `/state/backups/<timestamp>-<sha8>/` in the `deployer-state` volume, one `<db>.sql.gz` per database. Restore with `gunzip -c <db>.sql.gz | mysql <db>`.
 
+### Restoring the login database
+
+Accounts that were created after the backup are gone, but the realms still have their characters, and the login server would give their ids to new accounts.
+Before it starts again:
+
+1. Take the highest account id that any realm knows: `SELECT GREATEST(COALESCE(MAX(account_id), 0), COALESCE(MAX(deleted_account), 0)) FROM characters;`
+2. In the login database: `ALTER TABLE account AUTO_INCREMENT = <that id + 1>;` (MySQL ignores a value below the ids in use).
+
+If accounts were deleted after the backup, the realms notice that the list of deletions is an older one and stop removing accounts. The admin panel shows this on the
+realm page. "Start again" is right there, as long as it is a backup of the same login database. The accounts deleted after the backup exist again, without characters.
+
 Disk budget: plan for roughly `KEEP_RELEASES + 1` compressed client data sets under `/srv/mmo-patch/releases` (old releases are pruned after every stage and every deploy; live, previous live and staged are never pruned), plus the ~9 GB `mmo-data` checkout in the `deployer-state` volume, plus `KEEP_BACKUPS` (7) DB backups.
 
 ## 5. Failure playbook

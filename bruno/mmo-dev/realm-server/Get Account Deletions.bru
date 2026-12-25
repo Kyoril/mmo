@@ -1,0 +1,16 @@
+meta {
+  name: Get Account Deletions
+  type: http
+  seq: 28
+}
+
+get {
+  url: http://localhost:8092/account-deletions
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

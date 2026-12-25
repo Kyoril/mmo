@@ -68,6 +68,27 @@ Creates a new user account with authentication credentials.
 }
 ```
 
+#### GET /accounts
+
+Finds accounts by their ids. Without `ids` it lists all of them in pages.
+
+**Request Parameters:**
+- `ids`: up to 100 account ids, separated by commas. Accounts that do not exist are left out
+
+#### POST /delete-account
+
+Deletes an account for good. Its sessions are kicked everywhere. Every realm removes the characters of the account, deleted ones included, as soon as it
+is connected; see [realm-services.md](realm-services.md#deleted-accounts). The name can be used again.
+
+**Request Parameters:**
+- `id` (required): The name of the account
+
+**Response Status Codes:**
+- `200 OK`: The account is gone
+- `400 Bad Request`: Missing required parameter
+- `404 Not Found`: `ACCOUNT_DOES_NOT_EXIST`
+- `500 Internal Server Error`: The database failed. The account still exists
+
 ### Realm Management
 
 #### POST /create-realm
@@ -93,6 +114,26 @@ Creates a new realm with authentication credentials and connection information.
   "message": "Realm name already in use"
 }
 ```
+
+#### POST /delete-realm
+
+Removes the login of a realm and drops its connection. The realm itself keeps running: who plays goes on playing, but nobody can log in any more. Its database,
+and with it the characters, stays, and a realm that is registered again has them all.
+
+**Request Parameters:**
+- `realm` (required): The id of the realm
+
+**Response Status Codes:** `200 OK`, `400 Bad Request`, `404 Not Found` (`REALM_DOES_NOT_EXIST`), `500 Internal Server Error`
+
+#### POST /realm-password
+
+Gives a realm a new password, which it needs the next time it logs in. The current connection stays.
+
+**Request Parameters:**
+- `realm` (required): The id of the realm
+- `password` (required): The new password
+
+**Response Status Codes:** `200 OK`, `400 Bad Request`, `404 Not Found` (`REALM_DOES_NOT_EXIST`), `500 Internal Server Error`
 
 ### Ban Management
 
