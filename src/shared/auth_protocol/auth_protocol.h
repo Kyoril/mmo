@@ -212,7 +212,8 @@ namespace mmo
 				/// is written, 1 somebody else has the character by now, 2 the database could not write it.
 				SaveDone,
 
-				/// Sent as response to a MailDraft request. Payload: uint64 characterGuid, uint8 result (mail_result).
+				/// Sent as response to a MailDraft. Like SaveDone, it also says that the node need not keep the mail any longer.
+				/// Payload: uint64 characterGuid, uint64 save, uint8 result (mail_result).
 				MailDraftResult,
 
 				/// Sent as response to a MailTakeMoney request. Payload: uint64 characterGuid, uint64 mailId, uint8 result, uint32 money.
@@ -360,8 +361,8 @@ namespace mmo
 				/// Delete specific inventory items by slot.
 				DeleteInventoryItems,
 
-				/// Sent to persist a new mail whose money and items were escrowed on the world node.
-				/// Payload: MailDraft.
+				/// Sent to persist a new mail whose money and items were escrowed on the world node. Kept like the other saves until
+				/// MailDraftResult arrives. Payload: uint64 save, uint64 characterGuid, MailDraft.
 				MailDraft,
 
 				/// Sent to take the money out of a mail. Payload: uint64 characterGuid, uint64 mailId.

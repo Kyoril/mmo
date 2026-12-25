@@ -192,13 +192,13 @@
 	},
 	"game": {
 		"version": 60,
-		"fingerprint": "sha256:30cd92d3be1f0dfed8e4f015d425dbe567b3f1017703acb51c918cbd50c40336",
+		"fingerprint": "sha256:effdc2c4d9c3b35137b06f94a0b768b15f0cdc1cd60d34e7d4cb516f27ddecda",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
 			"src/shared/game/field_map.h": "sha256:985919e2cb2e85ce6731afc18246efdf2db909f7fed81a1e77a97e18b729b33c",
 			"src/shared/game/game.h": "sha256:701905ce17b3c5650c9e82cd50555cba21271b2a1c6a95efda9ad9ebe752e8a5",
-			"src/shared/game/mail.h": "sha256:665ffaee5b569667ca8c8a264de39f333a3475b6779175b8223bc7eeab2e2c54",
+			"src/shared/game/mail.h": "sha256:075890d91b1daf1a8f75187bbfbe87d724192329ad9e097ba78e6531df811f92",
 			"src/shared/game/movement_info.h": "sha256:559d3f97c539faeab789ea34b72e55a1414ddadb5283658d3e4fe8c9317e9736",
 			"src/shared/game/object_type_id.h": "sha256:35574859712b3f9112e28fdbeb0a9e185da117dfac6e83ce1fe4483fe9a8535f",
 			"src/shared/game/pet_packets.h": "sha256:a615388196af85650ece73ad03a6c94a502643c0804acc767a1a486be38f49b4",

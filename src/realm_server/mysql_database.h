@@ -214,8 +214,14 @@ namespace mmo
 		/// @copydoc IDatabase::SetCharacterGmFlags
 		void SetCharacterGmFlags(uint64 characterId, uint8 flags) override;
 
-		/// @copydoc IDatabase::CreateMail
+		/// @copydoc IMailDatabase::CreateMail
 		MailCreationResult CreateMail(const MailDraft& draft) override;
+
+		/// @copydoc IMailDatabase::ReturnMail
+		MailCreationResult ReturnMail(const MailDraft& draft) override;
+
+		/// @copydoc IMailDatabase::DeleteOldMailDrafts
+		bool DeleteOldMailDrafts(uint64 before) override;
 
 		/// @copydoc IDatabase::GetMailList
 		std::optional<std::vector<MailInfo>> GetMailList(uint64 characterId) override;
@@ -281,6 +287,10 @@ namespace mmo
 		/// Throws mysql::Exception when a statement fails for any other reason or retries run out.
 		/// @param what Short description of the operation, used in log output and the exception.
 		void ExecuteTransactionWithLockRetry(const char* what, uint64 characterId, const std::vector<String>& statements);
+
+		/// Writes a mail together with the number of its draft.
+		/// @returns Ok without writing anything if the draft is known.
+		MailCreationResult WriteMail(const MailDraft& draft, std::optional<uint64> recipientId);
 
 		/// Like ExecuteTransactionWithLockRetry, but answers instead of throwing.
 		/// @param session If set, nothing is written unless this is the session number of the character.

@@ -9,6 +9,8 @@
 #include "log/default_log_levels.h"
 #include "proto_data/project.h"
 
+#include <ctime>
+
 namespace mmo
 {
 	namespace
@@ -174,6 +176,16 @@ namespace mmo
 		{
 			m_context.io.run_one();
 		}
+
+		// Nobody sends a mail again that is older than a day.
+		const uint64 yesterday = static_cast<uint64>(std::time(nullptr)) - 24 * 60 * 60;
+		m_databases.mails.asyncRequest([](const bool success)
+		{
+			if (!success)
+			{
+				WLOG("Old mail drafts could not be deleted");
+			}
+		}, &IMailDatabase::DeleteOldMailDrafts, yesterday);
 		return !m_context.isStopping;
 	}
 

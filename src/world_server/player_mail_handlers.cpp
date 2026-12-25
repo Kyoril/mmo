@@ -13,9 +13,20 @@
 
 #include <algorithm>
 #include <limits>
+#include <random>
 
 namespace mmo
 {
+	namespace
+	{
+		/// Drafts of a character that are sent within a day must differ, also if a node starts again.
+		uint64 GenerateDraftId()
+		{
+			std::random_device device;
+			return (static_cast<uint64>(device()) << 32) | device();
+		}
+	}
+
 	void Player::OnMailboxUsed(const uint64 mailboxGuid)
 	{
 		m_activeMailboxGuid = mailboxGuid;
@@ -173,6 +184,7 @@ namespace mmo
 
 		// Escrow: snapshot and remove the items, take the money
 		MailDraft draft;
+		draft.id = GenerateDraftId();
 		draft.senderGuid = m_characterData.characterId;
 		draft.senderName = m_characterData.name;
 		draft.recipientName = recipient;

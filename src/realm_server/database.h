@@ -553,8 +553,17 @@ namespace mmo
 	{
 		virtual ~IMailDatabase() = default;
 
-		/// Persists a new mail addressed to a character by name.
+		/// Persists a new mail addressed to a character by name. If the draft is known already, nothing is written, and the result is
+		/// Ok.
 		virtual MailCreationResult CreateMail(const MailDraft& draft) = 0;
+
+		/// Gives a draft that has no recipient back to its sender, as a mail. From then on the draft is known.
+		virtual MailCreationResult ReturnMail(const MailDraft& draft) = 0;
+
+		/// Forgets which drafts have been written before a time.
+		/// @param before In seconds since 1970.
+		/// @returns false if that failed.
+		virtual bool DeleteOldMailDrafts(uint64 before) = 0;
 
 		/// Loads all mails of a character, deleting expired ones first.
 		virtual std::optional<std::vector<MailInfo>> GetMailList(uint64 characterId) = 0;
@@ -690,6 +699,7 @@ namespace mmo
 	using AsyncWorkerDatabase   = AsyncDatabaseT<IWorkerDatabase>;
 	using AsyncChatDatabase     = AsyncDatabaseT<IChatDatabase>;
 	using AsyncChatChannelDatabase = AsyncDatabaseT<IChatChannelDatabase>;
+	using AsyncMailDatabase     = AsyncDatabaseT<IMailDatabase>;
 	using AsyncPetDatabase      = AsyncDatabaseT<IPetDatabase>;
 	using AsyncTutorialDatabase = AsyncDatabaseT<ITutorialDatabase>;
 

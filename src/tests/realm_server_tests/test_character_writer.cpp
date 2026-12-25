@@ -18,6 +18,7 @@
 #include "proto_data/project.h"
 
 #include <functional>
+#include <set>
 #include <stdexcept>
 #include <vector>
 
@@ -275,6 +276,56 @@ TEST_CASE_METHOD(WriterFixture, "A character is written at once for its session"
 
 namespace
 {
+	/// Remembers the drafts it has written, like the real one.
+	struct RecordingMailDatabase final : IMailDatabase
+	{
+		static constexpr uint64 Berta = 12;
+
+		std::vector<String> calls;
+		std::set<uint64> known;
+		bool isThrowing = false;
+		bool canReturn = true;
+		MailDraft last;
+
+		MailCreationResult Write(const MailDraft& draft, const uint64 recipient)
+		{
+			last = draft;
+			known.insert(draft.id);
+			return { mail_result::Ok, 1, recipient };
+		}
+
+		MailCreationResult CreateMail(const MailDraft& draft) override
+		{
+			calls.push_back("mail " + draft.subject);
+			if (isThrowing)
+			{
+				throw std::runtime_error("connection lost");
+			}
+			if (known.contains(draft.id))
+			{
+				return { mail_result::Ok, 0, draft.recipientName == "Berta" ? Berta : 0 };
+			}
+			if (draft.recipientName != "Berta")
+			{
+				return { mail_result::RecipientNotFound };
+			}
+			return Write(draft, Berta);
+		}
+		MailCreationResult ReturnMail(const MailDraft& draft) override
+		{
+			calls.push_back("return " + draft.subject);
+			return canReturn ? Write(draft, draft.senderGuid) : MailCreationResult();
+		}
+		bool DeleteOldMailDrafts(uint64) override { return true; }
+		std::optional<std::vector<MailInfo>> GetMailList(uint64) override { return std::nullopt; }
+		std::optional<uint32> GetUnreadMailCount(uint64) override { return std::nullopt; }
+		std::optional<uint32> TakeMailMoney(uint64, uint64) override { return std::nullopt; }
+		std::optional<MailAttachment> TakeMailItem(uint64, uint64, uint64) override { return std::nullopt; }
+		void RestoreMailItem(uint64, const MailAttachment&) override {}
+		bool DeleteMail(uint64, uint64) override { return false; }
+		void MarkMailRead(uint64, uint64) override {}
+	};
+
 	struct KeptWriterFixture : WriterFixture
 	{
 		MockPetDatabase petDatabase;
@@ -285,7 +336,16 @@ namespace
 				work.push_back([this, request = std::move(request)]() { request(petDatabase); });
 			},
 			[](std::function<void()> action) { action(); } };
-		KeptSavesWriter keptWriter{ writer, asyncPets };
+		RecordingMailDatabase mailDatabase;
+		AsyncMailDatabase asyncMails{
+			[this](const uint64 key, std::function<void(IMailDatabase&)> request)
+			{
+				CHECK(key == Anna);
+				work.push_back([this, request = std::move(request)]() { request(mailDatabase); });
+			},
+			[](std::function<void()> action) { action(); } };
+		std::vector<uint64> notified;
+		KeptSavesWriter keptWriter{ writer, asyncPets, asyncMails, [this](const uint64 character) { notified.push_back(character); } };
 		uint32 finished = 0;
 
 		static KeptSaves::Save Make(const uint8 opCode, const std::function<void(io::Writer&)>& write)
@@ -378,4 +438,102 @@ TEST_CASE_METHOD(KeptWriterFixture, "Kept pets are all pets there are", "[charac
 	CHECK(petDatabase.saves[0].pets == std::vector<PersistentPetData>{ pet });
 	CHECK(petDatabase.saves[0].isComplete);
 	CHECK(finished == 1);
+}
+
+TEST_CASE_METHOD(KeptWriterFixture, "A kept mail is written once", "[character_writer]")
+{
+	const auto makeMail = [](const uint64 id, const String& recipient, const String& subject)
+	{
+		MailDraft draft;
+		draft.id = id;
+		draft.senderName = "Anna";
+		draft.recipientName = recipient;
+		draft.subject = subject;
+		draft.money = 70;
+		draft.attachments.resize(1);
+		draft.attachments[0].entry = 5;
+		return Make(auth::world_realm_packet::MailDraft, [&draft](io::Writer& content) { content << draft; });
+	};
+	const auto removal = Make(auth::world_realm_packet::DeleteInventoryItems, [](io::Writer& content) { content << io::write<uint16>(1) << io::write<uint16>(4); });
+	const auto quest = Make(auth::world_realm_packet::QuestData, WriteQuestContent);
+
+	SECTION("in its place, and the recipient is told")
+	{
+		Write({ removal, makeMail(3, "Berta", "a"), quest });
+		REQUIRE(work.size() == 3);
+		work[0]();
+		CHECK(mailDatabase.calls.empty());
+		work[1]();
+		CHECK(mailDatabase.calls == std::vector<String>{ "mail a" });
+		CHECK(database.calls.size() == 1);
+		work[2]();
+		CHECK(finished == 1);
+		CHECK(notified == std::vector<uint64>{ RecordingMailDatabase::Berta });
+		CHECK(mailDatabase.last.id == 3);
+		CHECK(mailDatabase.last.senderGuid == Anna);
+		CHECK(mailDatabase.last.senderName == "Anna");
+		CHECK(mailDatabase.last.money == 70);
+		REQUIRE(mailDatabase.last.attachments.size() == 1);
+		CHECK(mailDatabase.last.attachments[0].entry == 5);
+	}
+	SECTION("and its recipient told once, however often it is tried")
+	{
+		database.isThrowing = true;
+		Write({ removal, makeMail(3, "Berta", "a") });
+		Work();
+		CHECK(notified.empty());
+		database.isThrowing = false;
+		keptWriter.Update();
+		Work();
+		CHECK(finished == 1);
+		CHECK(mailDatabase.known.size() == 1);
+		CHECK(notified == std::vector<uint64>{ RecordingMailDatabase::Berta });
+	}
+	SECTION("again with the rest if the database fails")
+	{
+		mailDatabase.isThrowing = true;
+		Write({ removal, makeMail(3, "Berta", "a") });
+		Work();
+		CHECK(finished == 0);
+		mailDatabase.isThrowing = false;
+		keptWriter.Update();
+		Work();
+		CHECK(database.calls.size() == 2);
+		CHECK(mailDatabase.calls.size() == 2);
+		CHECK(finished == 1);
+	}
+	SECTION("to its sender if there is no recipient")
+	{
+		Write({ makeMail(3, "Nobody", "a") });
+		Work();
+		CHECK(finished == 0);
+		Work();
+		CHECK(mailDatabase.calls == std::vector<String>{ "mail a", "return a" });
+		CHECK(mailDatabase.last.senderGuid == Anna);
+		CHECK(notified == std::vector<uint64>{ Anna });
+		CHECK(finished == 1);
+	}
+	SECTION("to its sender later if that fails")
+	{
+		mailDatabase.canReturn = false;
+		Write({ makeMail(3, "Nobody", "a") });
+		Work();
+		Work();
+		CHECK(finished == 0);
+		CHECK(notified.empty());
+		mailDatabase.canReturn = true;
+		keptWriter.Update();
+		Work();
+		Work();
+		CHECK(finished == 1);
+		CHECK(notified == std::vector<uint64>{ Anna });
+	}
+	SECTION("unless it is cut off")
+	{
+		KeptSaves::Save broken = makeMail(3, "Berta", "a");
+		broken.content.resize(12);
+		Write({ broken });
+		CHECK(work.empty());
+		CHECK(finished == 1);
+	}
 }

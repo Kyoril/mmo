@@ -48,7 +48,7 @@ namespace mmo
 		, m_worldManager(context.bus, MakeAfterWrites(databases.realm))
 		, m_characterAdministration(context.bus, m_worldManager.GetCharacterClaims(), databases.characterAdministration)
 		, m_characterWriter(databases.characterSaves, context.project, context.timers)
-		, m_keptSavesWriter(m_characterWriter, databases.pets)
+		, m_keptSavesWriter(m_characterWriter, databases.pets, databases.mails, [this](const uint64 character) { m_playerManager.NotifyMail(character); })
 		, m_nodeLinks(context.bus, context.port, [&timers = context.timers]() { return timers.GetNow(); },
 			[this](const NodeKnown& node, LinkSession& link)
 			{

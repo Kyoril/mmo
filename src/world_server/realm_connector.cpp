@@ -1303,12 +1303,7 @@ namespace mmo
 
 	void RealmConnector::SendMailDraft(const MailDraft& draft)
 	{
-		SendAbout(draft.senderGuid, [&draft](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::world_realm_packet::MailDraft);
-				outPacket << draft;
-				outPacket.Finish();
-			});
+		SendSave(draft.senderGuid, auth::world_realm_packet::MailDraft, 0, [&draft](io::Writer& writer) { writer << draft; });
 	}
 
 	void RealmConnector::SendMailTakeMoney(uint64 characterGuid, uint64 mailId)
@@ -1351,12 +1346,16 @@ namespace mmo
 	PacketParseResult RealmConnector::OnMailDraftResult(const WorkerId worker, auth::IncomingPacket& packet)
 	{
 		uint64 characterGuid = 0;
+		uint64 number = 0;
 		uint8 result = 0;
-		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint8>(result)))
+		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint64>(number) >> io::read<uint8>(result)))
 		{
 			ELOG("Failed to read MAIL_DRAFT_RESULT packet");
 			return PacketParseResult::Disconnect;
 		}
+
+		// Together with telling the player: if the worker was lost in between, somebody else would write a mail whose content the player has back.
+		m_saves.OnSaveDone(characterGuid, number);
 
 		if (IsOfOther(worker, characterGuid))
 		{
