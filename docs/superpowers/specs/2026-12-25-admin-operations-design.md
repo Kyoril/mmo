@@ -1,6 +1,6 @@
 # Admin operations: accounts, realms, world nodes and characters
 
-Status: draft, waiting for the user's approval.
+Status: approved by the user on 2026-12-25.
 
 Decisions marked **(user)** were made by the user. **(call)** marks a proposal by the author that the user has not explicitly decided.
 
