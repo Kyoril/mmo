@@ -16,6 +16,9 @@ namespace mmo
 		/// The levels stay as they are until the viewer has moved this far.
 		constexpr float UpdateDistance = 1.5f;
 
+		/// A viewer that moved this far between two calls did not walk, but came out somewhere else.
+		constexpr float LeapDistance = 25.0f;
+
 		/// A plant gets its detail back only this much closer than it lost it. Otherwise plants at the
 		/// border would keep changing while the camera circles around the player.
 		constexpr float ReturnFactor = 0.85f;
@@ -29,18 +32,24 @@ namespace mmo
 		};
 
 		constexpr std::array<LevelRule, FoliageLodGroup::MaxLevels - 1> LevelRules = { { { 22.0f, 4.0f }, { 55.0f, 9.0f } } };
+
+		/// Whether every viewpoint is within a distance of the one it replaces.
+		bool AllWithin(const std::vector<Vector3>& a, const std::vector<Vector3>& b, const float distance)
+		{
+			return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [distance](const Vector3& p, const Vector3& q)
+			{
+				return (p - q).GetSquaredLength() < distance * distance;
+			});
+		}
 	}
 
 	FoliageLodGroup::FoliageLodGroup(std::vector<Vector4> spheres, const uint8 levelCount)
 		: m_spheres(std::move(spheres))
-		, m_levels(m_spheres.size(), 0)
+		, m_plants(m_spheres.size())
 		, m_instances(levelCount)
 	{
 		ASSERT(levelCount > 1 && levelCount <= MaxLevels);
-		for (uint32 i = 0; i < m_spheres.size(); ++i)
-		{
-			m_instances[0].push_back(i);
-		}
+		RebuildLists();
 	}
 
 	float FoliageLodGroup::GetLevelDistance(const uint8 level, const float radius)
@@ -49,51 +58,119 @@ namespace mmo
 		return LevelRules[level - 1].base + LevelRules[level - 1].perRadius * radius;
 	}
 
-	void FoliageLodGroup::Update(const std::vector<Vector3>& viewpoints, const float distanceScale)
+	float FoliageLodGroup::GetCoverage(const uint8 level, const uint32 instance) const
 	{
-		const bool unchanged = distanceScale == m_distanceScale && viewpoints.size() == m_viewpoints.size()
-			&& std::equal(viewpoints.begin(), viewpoints.end(), m_viewpoints.begin(), [](const Vector3& a, const Vector3& b)
-			{
-				return (a - b).GetSquaredLength() < UpdateDistance * UpdateDistance;
-			});
-		if (unchanged || viewpoints.empty())
+		const Plant& plant = m_plants[instance];
+		if (plant.previousLevel == NoLevel)
+		{
+			return 1.0f;
+		}
+		return level == plant.level ? plant.progress : plant.progress - 1.0f;
+	}
+
+	void FoliageLodGroup::Update(const std::vector<Vector3>& viewpoints, const float distanceScale, const float deltaSeconds)
+	{
+		if (viewpoints.empty())
 		{
 			return;
 		}
 
+		// A plant in transition keeps its goal, so once it is there it may be due for another one
+		const bool fadeEnded = AdvanceFades(deltaSeconds);
+		if (!fadeEnded && distanceScale == m_distanceScale && AllWithin(viewpoints, m_viewpoints, UpdateDistance))
+		{
+			return;
+		}
+
+		const bool leap = !AllWithin(viewpoints, m_viewpoints, LeapDistance);
 		m_viewpoints = viewpoints;
 		m_distanceScale = distanceScale;
 
+		if (leap)
+		{
+			m_fading.clear();
+		}
+		for (uint32 i = 0; i < m_plants.size(); ++i)
+		{
+			Plant& plant = m_plants[i];
+			if (leap)
+			{
+				plant.level = ChooseLevel(i);
+				plant.previousLevel = NoLevel;
+				plant.progress = 1.0f;
+			}
+			else if (plant.previousLevel == NoLevel)
+			{
+				if (const uint8 level = ChooseLevel(i); level != plant.level)
+				{
+					plant.previousLevel = plant.level;
+					plant.level = level;
+					plant.progress = 0.0f;
+					m_fading.push_back(i);
+				}
+			}
+		}
+		RebuildLists();
+	}
+
+	bool FoliageLodGroup::AdvanceFades(const float deltaSeconds)
+	{
+		const size_t before = m_fading.size();
+		std::erase_if(m_fading, [this, deltaSeconds](const uint32 i)
+		{
+			Plant& plant = m_plants[i];
+			plant.progress += deltaSeconds / FadeSeconds;
+			if (plant.progress < 1.0f)
+			{
+				return false;
+			}
+			plant.progress = 1.0f;
+			plant.previousLevel = NoLevel;
+			return true;
+		});
+		return m_fading.size() != before;
+	}
+
+	uint8 FoliageLodGroup::ChooseLevel(const uint32 instance) const
+	{
+		if (m_distanceScale <= 0.0f)
+		{
+			return 0;
+		}
+
+		const Vector4& sphere = m_spheres[instance];
+		float nearest = std::numeric_limits<float>::max();
+		for (const Vector3& viewpoint : m_viewpoints)
+		{
+			nearest = std::min(nearest, (Vector3(sphere.x, sphere.y, sphere.z) - viewpoint).GetSquaredLength());
+		}
+		const float distance = std::sqrt(nearest);
+
+		uint8 level = 0;
+		for (uint8 candidate = 1; candidate < m_instances.size(); ++candidate)
+		{
+			const float limit = GetLevelDistance(candidate, sphere.w) * m_distanceScale;
+			if (distance >= (m_plants[instance].level >= candidate ? limit * ReturnFactor : limit))
+			{
+				level = candidate;
+			}
+		}
+		return level;
+	}
+
+	void FoliageLodGroup::RebuildLists()
+	{
 		for (std::vector<uint32>& instances : m_instances)
 		{
 			instances.clear();
 		}
-
-		for (uint32 i = 0; i < m_spheres.size(); ++i)
+		for (uint32 i = 0; i < m_plants.size(); ++i)
 		{
-			const Vector4& sphere = m_spheres[i];
-			uint8 level = 0;
-			if (distanceScale > 0.0f)
+			m_instances[m_plants[i].level].push_back(i);
+			if (m_plants[i].previousLevel != NoLevel)
 			{
-				float nearest = std::numeric_limits<float>::max();
-				for (const Vector3& viewpoint : viewpoints)
-				{
-					nearest = std::min(nearest, (Vector3(sphere.x, sphere.y, sphere.z) - viewpoint).GetSquaredLength());
-				}
-				const float distance = std::sqrt(nearest);
-
-				for (uint8 candidate = 1; candidate < m_instances.size(); ++candidate)
-				{
-					const float limit = GetLevelDistance(candidate, sphere.w) * distanceScale;
-					if (distance >= (m_levels[i] >= candidate ? limit * ReturnFactor : limit))
-					{
-						level = candidate;
-					}
-				}
+				m_instances[m_plants[i].previousLevel].push_back(i);
 			}
-
-			m_levels[i] = level;
-			m_instances[level].push_back(i);
 		}
 	}
 }

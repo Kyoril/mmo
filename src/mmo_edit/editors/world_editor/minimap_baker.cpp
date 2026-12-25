@@ -81,6 +81,10 @@ namespace mmo
 		m_camera->SetAspectRatio(1.0f);
 		m_camera->SetNearClipDistance(1.0f);
 
+		// The parts of a world model are only drawn up to a distance that depends on their size. This camera
+		// hangs hundreds of metres above the ground, so tents, carts and rocks would be missing from the map.
+		m_camera->SetRenderingDistanceScale(1000.0f);
+
 		m_cameraNode = m_scene.GetRootSceneNode().CreateChildSceneNode("MinimapBakeCameraNode");
 		m_cameraNode->AttachObject(*m_camera);
 		m_cameraNode->SetOrientation(Quaternion(Degree(-90.0f), Vector3::UnitX));
@@ -254,6 +258,12 @@ namespace mmo
 		const float top = std::max(bounds.max.y, 0.0f) + 400.0f;
 		m_cameraNode->SetPosition(Vector3(pageOrigin.x + halfPage, top, pageOrigin.z + halfPage));
 		m_camera->SetFarClipDistance(top - std::min(bounds.min.y, 0.0f) + 100.0f);
+
+		// Camera's own orthographic projection measures depth along +Z, the way the shadow cameras are
+		// turned. This camera looks along -Z like every other one, so its depth came out negative and was
+		// clamped to zero: whichever surface was drawn first won, and houses lost their roofs at random.
+		m_camera->SetCustomProjMatrix(true, GraphicsDevice::Get().MakeOrthographicMatrix(-halfPage, halfPage, halfPage, -halfPage,
+			-m_camera->GetNearClipDistance(), -m_camera->GetFarClipDistance()));
 		m_camera->InvalidateFrustum();
 		m_camera->InvalidateView();
 

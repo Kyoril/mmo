@@ -57,4 +57,11 @@ namespace mmo::pcg::record_io
 
 	/// Reads owned content. @param version Placement layout version (4 = current, with overrides and kits).
 	bool GetOwnedContent(io::Reader& r, OwnedContent& content, uint32 version);
+
+	/// Writes the vertex colours of a terrain contribution. PutOwnedContent does not include them, so records that never
+	/// change colours keep their layout.
+	void PutTerrainColors(io::Writer& w, const TerrainContribution& contribution);
+
+	/// Reads the vertex colours written by PutTerrainColors.
+	bool GetTerrainColors(io::Reader& r, TerrainContribution& contribution);
 }

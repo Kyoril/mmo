@@ -5,10 +5,16 @@
 #include "test_helpers/test_net_client.h"
 #include "test_helpers/test_game_unit.h"
 #include "test_helpers/triangle_collidable.h"
+#include "test_helpers/simulate_movement.h"
 #include "client_data/project.h"
 #include "game/movement_ability.h"
+#include "game/movement_info.h"
+#include "game/movement_type.h"
+#include "game_client/movement_event.h"
 #include "math/capsule.h"
 #include "math/vector3.h"
+
+#include <algorithm>
 
 // ---------------------------------------------------------------------------
 // The server paths creatures on a navigation mesh baked on the ground and lifts the paths of
@@ -139,5 +145,66 @@ namespace mmo
 
 		CHECK_FALSE(remote->GetMovementInfo().IsSwimming());
 		CHECK(remote->GetSceneNode()->GetPosition().y == Approx(0.0f).margin(0.05f));
+	}
+
+	// The server lets a teleported character arrive falling and never swimming (MakeTeleportArrival). The
+	// client has to find out by itself whether there is water at the new place, and to tell the server.
+	TEST_CASE("The own character swims after a teleport only where it arrives in water", "[water_surface_swim]")
+	{
+		proto_client::Project project;
+		TestScene scene;
+		TestNetClient net;
+
+		TriangleCollidable ground;
+		AddFlatGround(ground);
+		scene.SetCollidables({ &ground });
+		net.SetWaterSurface(5.0f);
+
+		const auto unit = CreateRemoteUnit(scene, net, project, Vector3(0.0f, 3.0f, 0.0f));
+		unit->SetLocallyControlledForTest(true);
+		unit->SetReportsAsPlayerForTest(true);
+		unit->SetSpeed(movement_type::Swim, 4.7f);
+		scene.GetRootSceneNode().AddChild(*unit->GetSceneNode());
+
+		constexpr float frame = 1.0f / 60.0f;
+		UnitMovement& movement = *unit->GetUnitMovement();
+		movement.SetMovementMode(MovementMode::Falling);
+		SimulateMovement(*unit, Vector3::Zero, 10, frame);
+		REQUIRE(movement.IsSwimming());
+		REQUIRE(unit->GetMovementInfo().IsSwimming());
+
+		MovementInfo arrival;
+		arrival.movementFlags = movement_flags::Falling;
+		arrival.position = Vector3(1.0f, 3.0f, 1.0f);
+
+		const auto countSwimStarts = [&net]()
+			{
+				const auto& events = net.GetMoveEvents();
+				return std::count(events.begin(), events.end(), movement_event_type::StartSwim);
+			};
+		REQUIRE(countSwimStarts() == 1);
+
+		SECTION("Onto dry land")
+		{
+			net.SetWaterSurface(std::nullopt);
+			unit->ApplyMovementInfo(arrival);
+			SimulateMovement(*unit, Vector3::Zero, 120, frame);
+
+			CHECK(movement.IsMovingOnGround());
+			CHECK_FALSE(unit->GetMovementInfo().IsSwimming());
+			CHECK(net.HasMoveEvent(movement_event_type::Land));
+			CHECK(countSwimStarts() == 1);
+		}
+
+		SECTION("Into water")
+		{
+			unit->ApplyMovementInfo(arrival);
+			CHECK_FALSE(unit->GetMovementInfo().IsSwimming());
+			SimulateMovement(*unit, Vector3::Zero, 10, frame);
+
+			CHECK(movement.IsSwimming());
+			CHECK(unit->GetMovementInfo().IsSwimming());
+			CHECK(countSwimStarts() == 2);
+		}
 	}
 }

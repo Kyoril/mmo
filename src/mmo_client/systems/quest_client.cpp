@@ -437,8 +437,9 @@ namespace mmo
 
 	void QuestClient::ProcessQuestText(String& questText)
 	{
-		std::shared_ptr<GamePlayerC> player = std::static_pointer_cast<GamePlayerC, GameUnitC>(ObjectMgr::GetActivePlayer());
-		ASSERT(player);
+		// The quest log can ask for a text while there is no player object, for example between two maps.
+		// The placeholders are dropped then, like those of an unknown class or race.
+		const std::shared_ptr<GamePlayerC> player = ObjectMgr::GetActivePlayer();
 
 		// Iterate over quest text until we find a '$' character. Take the special character after it and replace it with a dynamic value
 		for (auto it = questText.begin(); it != questText.end();)
@@ -467,11 +468,14 @@ namespace mmo
 			{
 			case 'n':
 			case 'N':
-				it = questText.insert(it, player->GetName().begin(), player->GetName().end());
+				if (player)
+				{
+					it = questText.insert(it, player->GetName().begin(), player->GetName().end());
+				}
 				break;
 			case 'c':
 			case 'C':
-				if (const proto_client::ClassEntry* classEntry = player->GetClass())
+				if (const proto_client::ClassEntry* classEntry = player ? player->GetClass() : nullptr)
 				{
 					const String& className = LocalizeClassDisplayName(classEntry->name());
 					it = questText.insert(it, className.begin(), className.end());
@@ -479,7 +483,7 @@ namespace mmo
 				break;
 			case 'r':
 			case 'R':
-				if (const proto_client::RaceEntry* race = player->GetRace())
+				if (const proto_client::RaceEntry* race = player ? player->GetRace() : nullptr)
 				{
 					const String& raceName = LocalizeRaceDisplayName(race->name());
 					it = questText.insert(it, raceName.begin(), raceName.end());

@@ -124,8 +124,13 @@ namespace mmo
 
 		bool Script_ClearTarget()
 		{
+			// The interface takes key presses while the world is still loading (Escape ends up here),
+			// before the player object has spawned: there is no target to clear yet.
 			const auto player = ObjectMgr::GetActivePlayer();
-			ASSERT(player);
+			if (!player)
+			{
+				return false;
+			}
 
 			if (player->Get<uint64>(object_fields::TargetUnit) != 0)
 			{
@@ -2570,7 +2575,13 @@ namespace mmo
 
 	void GameScript::TargetNearestEnemy()
 	{
+		// Bound to a key, so it can be called while the world is still loading: other units may have
+		// spawned already, but not the player object.
 		auto player = ObjectMgr::GetActivePlayer();
+		if (!player)
+		{
+			return;
+		}
 
 		std::vector<std::shared_ptr<GameUnitC>> units;
 

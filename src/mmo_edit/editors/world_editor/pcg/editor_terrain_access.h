@@ -50,6 +50,18 @@ namespace mmo
 		/// @brief Sets an inner vertex height through Terrain::SetInnerHeightAt.
 		void SetInnerHeight(int32 ix, int32 iz, float h) override;
 
+		/// @brief Outer vertex colour, 0xAARRGGBB (Terrain::GetColorAt).
+		uint32 GetOuterColor(int32 vx, int32 vz) const override;
+
+		/// @brief Sets an outer vertex colour through Terrain::SetColorAt (mirrors page seams).
+		void SetOuterColor(int32 vx, int32 vz, uint32 argb) override;
+
+		/// @brief Inner vertex colour, 0xAARRGGBB (Terrain::GetColorAt).
+		uint32 GetInnerColor(int32 ix, int32 iz) const override;
+
+		/// @brief Sets an inner vertex colour through Terrain::SetColorAt.
+		void SetInnerColor(int32 ix, int32 iz, uint32 argb) override;
+
 		/// @brief Packed splat weights of a pixel (Terrain::GetLayersAt).
 		uint32 GetSplat(int32 px, int32 pz) const override;
 
@@ -111,6 +123,9 @@ namespace mmo
 		/// @param out Receives up to two (page, local) pairs.
 		/// @return The number of pairs written.
 		static uint32 SharedIndexCopies(int32 index, int32 stepsPerPage, int32 pageCount, std::pair<int32, int32> (&out)[2]);
+
+		/// @brief Records every page holding a copy of an outer vertex as touched.
+		void TouchOuterVertex(int32 vx, int32 vz);
 
 		/// @brief Records a page as touched.
 		void Touch(int32 pageX, int32 pageZ);

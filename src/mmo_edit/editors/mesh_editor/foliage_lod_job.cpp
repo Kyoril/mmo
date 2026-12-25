@@ -18,14 +18,77 @@ namespace mmo
 {
 	namespace
 	{
-		/// Shares of the leaf cards and of the surface triangles that a level keeps.
-		struct LevelShares
+		/// The size of a pixel at a distance of one unit, in the game's field of view on a screen of 1440 lines.
+		constexpr float PixelSize = 0.0008f;
+
+		/// What a level may change, in pixels at the distance from which on it is drawn.
+		struct LevelRule
 		{
-			float cards;
-			float surface;
+			/// How far leaf cards may move. They change pixel by pixel, so more of a difference is fine.
+			float cardTolerance;
+
+			/// How far the surface of the trunk may move, which changes at once.
+			float trunkTolerance;
+
+			/// Share of the pieces a dense crown keeps.
+			float keepShare;
 		};
 
-		constexpr std::array<LevelShares, FoliageLodGroup::MaxLevels - 1> Levels = { { { 0.42f, 0.25f }, { 0.15f, 0.06f } } };
+		constexpr std::array<LevelRule, FoliageLodGroup::MaxLevels - 1> Levels = { { { 1.5f, 1.0f, 1.0f }, { 2.0f, 1.5f, 0.5f } } };
+
+		/// Crowns of fewer pieces are never thinned out: these are fir branches or palm fronds, and every
+		/// missing one is a hole in the tree.
+		constexpr size_t MinPiecesToThinOut = 300;
+
+		/// Twigs thinner than this many pixels are left out: early where a dense crown hides them, but where
+		/// they can be seen only when nothing of them is left to see. Leaves would hang in the air otherwise.
+		constexpr float TwigPixelsInDenseCrown = 1.0f;
+		constexpr float TwigPixelsInTheOpen = 0.3f;
+
+		bool HasLeafCards(SubMesh& subMesh)
+		{
+			const MaterialPtr& material = subMesh.GetMaterial();
+			return material && material->GetType() == MaterialType::Masked;
+		}
+
+		/// Whether the plant has so many leaf cards that they hide its twigs.
+		bool HasDenseCrown(Mesh& mesh)
+		{
+			for (uint16 i = 0; i < mesh.GetSubMeshCount(); ++i)
+			{
+				if (HasLeafCards(mesh.GetSubMesh(i)))
+				{
+					FoliageLodGeometry crown;
+					RenderCollisionGeometry geometry = GatherRenderCollisionGeometry(mesh, { i });
+					crown.positions = std::move(geometry.vertices);
+					crown.indices = std::move(geometry.indices);
+					if (CountPieces(crown) >= MinPiecesToThinOut)
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
+		std::vector<Vector2> ReadTexCoords(const VertexData& source)
+		{
+			const VertexBufferPtr buffer = source.vertexBufferBinding->GetBuffer(0);
+			const uint32 vertexSize = source.vertexDeclaration->GetVertexSize(0);
+			const VertexElement* const element = source.vertexDeclaration->FindElementBySemantic(VertexElementSemantic::TextureCoordinate);
+
+			std::vector<Vector2> texCoords(source.vertexCount);
+			auto* vertex = static_cast<uint8*>(buffer->Map(LockOptions::ReadOnly)) + source.vertexStart * vertexSize;
+			for (Vector2& texCoord : texCoords)
+			{
+				float* values = nullptr;
+				element->BaseVertexPointerToElement(vertex, &values);
+				texCoord = Vector2(values[0], values[1]);
+				vertex += vertexSize;
+			}
+			buffer->Unmap();
+			return texCoords;
+		}
 
 		/// Fills a submesh with vertices of another one, moved to the positions of the geometry.
 		void FillSubMesh(SubMesh& target, const VertexData& source, const FoliageLodGeometry& geometry)
@@ -79,9 +142,11 @@ namespace mmo
 			return false;
 		}
 
+		const float twigPixels = HasDenseCrown(*mesh) ? TwigPixelsInDenseCrown : TwigPixelsInTheOpen;
 		for (uint8 level = 1; level < FoliageLodGroup::MaxLevels; ++level)
 		{
-			const LevelShares& shares = Levels[level - 1];
+			const LevelRule& rule = Levels[level - 1];
+			const float pixelSize = PixelSize * FoliageLodGroup::GetLevelDistance(level, mesh->GetBounds().GetExtents().GetLength());
 			const String lodPath = InstancedFoliage::GetLodMeshName(assetPath, level);
 			const auto lodMesh = std::make_shared<Mesh>(lodPath);
 			size_t trianglesBefore = 0, trianglesAfter = 0;
@@ -97,10 +162,14 @@ namespace mmo
 
 				const RenderCollisionGeometry geometry = GatherRenderCollisionGeometry(*mesh, { i });
 				const MaterialPtr& material = source.GetMaterial();
-				const bool isCards = material && material->GetType() == MaterialType::Masked;
-				const FoliageLodGeometry reduced = isCards
-					? ThinOutCards(geometry.vertices, geometry.indices, shares.cards)
-					: SimplifySurface(geometry.vertices, geometry.indices, shares.surface);
+				const bool isCards = HasLeafCards(source);
+				FoliageLodGeometry reduced = isCards
+					? SimplifyCards(geometry.vertices, ReadTexCoords(*vertexData), geometry.indices, rule.cardTolerance * pixelSize)
+					: SimplifySurface(geometry.vertices, geometry.indices, rule.trunkTolerance * pixelSize, twigPixels * pixelSize);
+				if (isCards && rule.keepShare < 1.0f && CountPieces(reduced) >= MinPiecesToThinOut)
+				{
+					reduced = ThinOutCards(reduced, rule.keepShare);
+				}
 				trianglesBefore += geometry.indices.size() / 3;
 				trianglesAfter += reduced.indices.size() / 3;
 				if (reduced.indices.empty())
@@ -121,7 +190,7 @@ namespace mmo
 			{
 				return false;
 			}
-			ILOG("Foliage LODs: " << lodPath << " - " << trianglesAfter << " of " << trianglesBefore << " triangles");
+			ILOG("Foliage LODs: " << lodPath << " - " << trianglesAfter << " of " << trianglesBefore << " triangles, one pixel is " << pixelSize);
 		}
 		return true;
 	}

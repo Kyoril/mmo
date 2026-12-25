@@ -106,6 +106,20 @@ namespace mmo
 		return 1;
 	}
 
+	void EditorTerrainAccess::TouchOuterVertex(const int32 vx, const int32 vz)
+	{
+		std::pair<int32, int32> xs[2], zs[2];
+		const uint32 nx = SharedIndexCopies(vx, VertexStepsPerPage, m_pagesX, xs);
+		const uint32 nz = SharedIndexCopies(vz, VertexStepsPerPage, m_pagesZ, zs);
+		for (uint32 i = 0; i < nx; ++i)
+		{
+			for (uint32 j = 0; j < nz; ++j)
+			{
+				Touch(xs[i].first, zs[j].first);
+			}
+		}
+	}
+
 	void EditorTerrainAccess::Touch(const int32 pageX, const int32 pageZ)
 	{
 		if (pageX >= 0 && pageZ >= 0 && pageX < m_pagesX && pageZ < m_pagesZ)
@@ -133,17 +147,7 @@ namespace mmo
 
 		// SetHeightAt writes every page copy of a seam vertex.
 		m_terrain.SetHeightAt(vx, vz, h);
-
-		std::pair<int32, int32> xs[2], zs[2];
-		const uint32 nx = SharedIndexCopies(vx, VertexStepsPerPage, m_pagesX, xs);
-		const uint32 nz = SharedIndexCopies(vz, VertexStepsPerPage, m_pagesZ, zs);
-		for (uint32 i = 0; i < nx; ++i)
-		{
-			for (uint32 j = 0; j < nz; ++j)
-			{
-				Touch(xs[i].first, zs[j].first);
-			}
-		}
+		TouchOuterVertex(vx, vz);
 	}
 
 	float EditorTerrainAccess::GetInnerHeight(const int32 ix, const int32 iz) const
@@ -160,6 +164,40 @@ namespace mmo
 
 		// Inner vertices are owned by exactly one page.
 		m_terrain.SetInnerHeightAt(ix, iz, h);
+		Touch(ix / VertexStepsPerPage, iz / VertexStepsPerPage);
+	}
+
+	uint32 EditorTerrainAccess::GetOuterColor(const int32 vx, const int32 vz) const
+	{
+		// Negative indices name inner vertices in Terrain::GetColorAt.
+		return vx < 0 || vz < 0 ? 0 : m_terrain.GetColorAt(vx, vz);
+	}
+
+	void EditorTerrainAccess::SetOuterColor(const int32 vx, const int32 vz, const uint32 argb)
+	{
+		if (vx < 0 || vz < 0 || vx > m_pagesX * VertexStepsPerPage || vz > m_pagesZ * VertexStepsPerPage)
+		{
+			return;
+		}
+
+		// SetColorAt writes every page copy of a seam vertex.
+		m_terrain.SetColorAt(vx, vz, argb);
+		TouchOuterVertex(vx, vz);
+	}
+
+	uint32 EditorTerrainAccess::GetInnerColor(const int32 ix, const int32 iz) const
+	{
+		return ix < 0 || iz < 0 ? 0 : m_terrain.GetColorAt(-(ix + 1), -(iz + 1));
+	}
+
+	void EditorTerrainAccess::SetInnerColor(const int32 ix, const int32 iz, const uint32 argb)
+	{
+		if (ix < 0 || iz < 0 || ix >= m_pagesX * VertexStepsPerPage || iz >= m_pagesZ * VertexStepsPerPage)
+		{
+			return;
+		}
+
+		m_terrain.SetColorAt(-(ix + 1), -(iz + 1), argb);
 		Touch(ix / VertexStepsPerPage, iz / VertexStepsPerPage);
 	}
 
