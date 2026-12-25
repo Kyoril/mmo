@@ -4,6 +4,7 @@
 
 #include "node_util.h"
 #include "polyline_index.h"
+#include "trail_paint.h"
 
 #include "pcg/pcg_random.h"
 #include "pcg/section_path.h"
@@ -88,7 +89,7 @@ namespace mmo::pcg::graph
 			return r;
 		}
 
-		/// Seed param of a Noise op: Int as is, Float rounded to the nearest integer; op.order if absent or unusable.
+		/// Seed param of a Noise or Trail op: Int as is, Float rounded to the nearest integer; op.order if absent or unusable.
 		int64 NoiseSeedParam(const TerrainOp& op)
 		{
 			const auto it = op.params.find("seed");
@@ -406,6 +407,27 @@ namespace mmo::pcg::graph
 		/// Material the painted tiles are switched to; empty = none.
 		String tileMaterial;
 
+		// Trail (also width = reach, weight, tileMaterial).
+		TrailShape trail;
+		/// Ground, trail and worn texture keys; an empty worn key paints the trail texture.
+		std::array<String, 3> trailTextures;
+		/// Arc length of the spline.
+		float length = 0.0f;
+
+		/// Trail: distance along the spline from the nearest point to the nearer end.
+		float ToEnd(const NearestHit& hit) const
+		{
+			const std::vector<SplineSample>& samples = edge.GetSamples();
+			const float along = samples[hit.a].distance + (samples[hit.b].distance - samples[hit.a].distance) * hit.t;
+			return std::max(0.0f, std::min(along, length - along));
+		}
+
+		/// Whether the op may switch tiles to another material.
+		bool SwitchesMaterial() const
+		{
+			return (type == TerrainOpType::Paint || type == TerrainOpType::Trail) && !tileMaterial.empty();
+		}
+
 		// WaterArea.
 		float level = 0.0f;
 		float margin = 0.0f;
@@ -663,7 +685,7 @@ namespace mmo::pcg::graph
 			prepared->sourceId = in.sourceId;
 
 			const bool needsArea = op.type == TerrainOpType::Noise || op.type == TerrainOpType::WaterArea;
-			const bool needsOpen = op.type == TerrainOpType::River;
+			const bool needsOpen = op.type == TerrainOpType::River || op.type == TerrainOpType::Trail;
 			const size_t minPoints = needsArea || (op.type == TerrainOpType::Paint && in.spline.closed) ? 3u
 				: (op.type == TerrainOpType::SectionPath || needsOpen ? 2u : 1u);
 			const bool saneGeometry = in.spline.points.size() >= minPoints && SaneBounds(SplineBounds(in.spline));
@@ -891,6 +913,44 @@ namespace mmo::pcg::graph
 					prepared->edge.Build(path.GetSamples(), false, prepared->width);
 					prepared->bounds = Grow(PathRect(path), prepared->width);
 				}
+				break;
+			}
+			case TerrainOpType::Trail:
+			{
+				const char* const textureParams[3] = { "groundTexture", "trailTexture", "wornTexture" };
+				for (size_t i = 0; i < 3; ++i)
+				{
+					prepared->trailTextures[i] = SettingString(op.params, textureParams[i], String());
+				}
+				if (prepared->trailTextures[0].empty() || prepared->trailTextures[1].empty())
+				{
+					Warn(label + ": skipped, it names no ground or no trail texture.");
+					continue;
+				}
+
+				TrailShape& shape = prepared->trail;
+				for (const TrailNumber& number : TrailNumbers())
+				{
+					shape.*number.field = SettingFloat(op.params, number.name, shape.*number.field);
+				}
+				shape.seed = static_cast<uint64>(NoiseSeedParam(op));
+				if (!SanitizeTrailShape(shape))
+				{
+					Warn(label + ": skipped, its width is not positive.");
+					continue;
+				}
+
+				const SampledPath path(in.spline, EvaluationStep(in.spline, SamplingStep));
+				prepared->length = path.GetLength();
+				if (!(prepared->length > 0.0f))
+				{
+					Warn(label + ": skipped, its spline has no length.");
+					continue;
+				}
+				prepared->tileMaterial = SettingString(op.params, "tileMaterial", String());
+				prepared->width = TrailReach(shape);
+				prepared->edge.Build(path.GetSamples(), false, prepared->width);
+				prepared->bounds = Grow(PathRect(path), prepared->width);
 				break;
 			}
 			case TerrainOpType::WaterArea:
@@ -1181,6 +1241,21 @@ namespace mmo::pcg::graph
 		for (size_t opIndex = 0; opIndex < m_ops.size(); ++opIndex)
 		{
 			const PreparedOp& op = *m_ops[opIndex];
+			if (op.type == TerrainOpType::Trail)
+			{
+				// Neighbouring trails of one node are painted as one.
+				size_t end = opIndex + 1;
+				while (end < m_ops.size() && m_ops[end]->type == TerrainOpType::Trail && m_ops[end]->order == op.order)
+				{
+					++end;
+				}
+				if (wantSplat)
+				{
+					PaintTrails(opIndex, end, x, z, fade, layers, notes, paint, paintAlpha);
+				}
+				opIndex = end - 1;
+				continue;
+			}
 			if (!Contains(op.bounds, x, z))
 			{
 				continue;
@@ -1364,6 +1439,9 @@ namespace mmo::pcg::graph
 				}
 				break;
 			}
+			case TerrainOpType::Trail:
+				// Handled above, together with its neighbours.
+				break;
 			}
 		}
 
@@ -1384,8 +1462,91 @@ namespace mmo::pcg::graph
 		return out;
 	}
 
+	void PreparedTerrain::PaintTrails(const size_t first, const size_t end, const float x, const float z, const float weight,
+		const TextureLayerLookup& layers, TerrainEvaluateNotes* notes, std::array<double, 4>& paint, double& paintAlpha) const
+	{
+		// The trail reaching farthest past (x, z) decides what is painted, the strongest one how much of it.
+		const PreparedOp* winner = nullptr;
+		float distance = 0.0f;
+		float inside = 0.0f;
+		float coverage = 0.0f;
+		for (size_t i = first; i < end; ++i)
+		{
+			const PreparedOp& op = *m_ops[i];
+			NearestHit hit;
+			if (!Contains(op.bounds, x, z) || LostTile(op, x, z) || !op.edge.Nearest(x, z, hit))
+			{
+				continue;
+			}
+			coverage = std::max(coverage, TrailCoverage(op.trail, hit.distance, op.ToEnd(hit)));
+			const float opInside = TrailInside(op.trail, x, z, hit.distance);
+			if (winner == nullptr || opInside > inside)
+			{
+				winner = &op;
+				inside = opInside;
+				distance = hit.distance;
+			}
+		}
+		coverage *= weight;
+		if (winner == nullptr || coverage <= 0.0f || !layers)
+		{
+			return;
+		}
+
+		const auto layerOf = [&](const uint8 texture)
+		{
+			const int8 layer = layers(x, z, winner->trailTextures[texture]);
+			if (layer >= 0 && layer <= 3)
+			{
+				return static_cast<int32>(layer);
+			}
+			if (notes)
+			{
+				notes->missingTrailLayers.emplace(first, texture);
+			}
+			return -1;
+		};
+		const int32 groundLayer = layerOf(0);
+		const int32 trailLayer = layerOf(1);
+		if (groundLayer < 0 || trailLayer < 0)
+		{
+			return;
+		}
+
+		const TrailWeights share = EvaluateTrail(winner->trail, x, z, distance, inside);
+		int32 wornLayer = trailLayer;
+		if (share.worn > 0.0f && !winner->trailTextures[2].empty())
+		{
+			const int32 found = layerOf(2);
+			wornLayer = found >= 0 ? found : trailLayer;
+		}
+
+		// The trail takes the rounding remainder, so ground that is not there stays exactly 0.
+		const int32 ground = static_cast<int32>(std::lround(share.ground * 255.0f));
+		const int32 worn = std::min(255 - ground, static_cast<int32>(std::lround(share.worn * 255.0f)));
+		std::array<int32, 4> sum{};
+		sum[static_cast<size_t>(groundLayer)] += ground;
+		sum[static_cast<size_t>(wornLayer)] += worn;
+		sum[static_cast<size_t>(trailLayer)] += 255 - ground - worn;
+		std::array<uint8, 4> splat{};
+		for (size_t i = 0; i < 4; ++i)
+		{
+			splat[i] = static_cast<uint8>(sum[i]);
+		}
+		CompositeSplat(paint, paintAlpha, splat, coverage);
+	}
+
 	void PreparedTerrain::DescribeNotes(const TerrainEvaluateNotes& notes, std::vector<String>& warnings) const
 	{
+		for (const auto& [index, texture] : notes.missingTrailLayers)
+		{
+			if (index < m_ops.size() && texture < 3)
+			{
+				const PreparedOp& op = *m_ops[index];
+				warnings.push_back("Trail op of node " + std::to_string(op.order) + ": texture '" + op.trailTextures[texture]
+					+ "' is not a layer of the terrain tile, " + (texture == 2 ? "painted as trail there." : "skipped there."));
+			}
+		}
 		for (const size_t index : notes.missingLayerOps)
 		{
 			if (index < m_ops.size())
@@ -1467,7 +1628,7 @@ namespace mmo::pcg::graph
 		std::map<std::pair<int32, int32>, bool> inRegion;
 		for (const auto& op : m_ops)
 		{
-			if (op->type != TerrainOpType::Paint || op->tileMaterial.empty() || !(op->weight > 0.0f))
+			if (!op->SwitchesMaterial() || !(op->weight > 0.0f))
 			{
 				continue;
 			}
@@ -1548,7 +1709,7 @@ namespace mmo::pcg::graph
 		}
 		for (const auto& op : m_ops)
 		{
-			if (op->type != TerrainOpType::Paint || op->tileMaterial.empty() || !Contains(op->bounds, x, z) || LostTile(*op, x, z))
+			if (!op->SwitchesMaterial() || !Contains(op->bounds, x, z) || LostTile(*op, x, z))
 			{
 				continue;
 			}
@@ -1570,6 +1731,10 @@ namespace mmo::pcg::graph
 			{
 				weight = op.falloff > 0.0f && op.edge.Nearest(x, z, hit) ? Smoothstep01(hit.distance / op.falloff) : 1.0f;
 			}
+		}
+		else if (op.type == TerrainOpType::Trail)
+		{
+			weight = op.edge.Nearest(x, z, hit) ? TrailCoverage(op.trail, hit.distance, op.ToEnd(hit)) : 0.0f;
 		}
 		else if (op.edge.Nearest(x, z, hit))
 		{

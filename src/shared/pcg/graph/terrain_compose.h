@@ -13,6 +13,7 @@
 #include "pcg/terrain_contribution.h"
 #include "terrain_io/water_flow.h"
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <set>
@@ -65,9 +66,13 @@ namespace mmo::pcg::graph
 		///        names a texture the lookup found no tile layer for at a sample where the section paints (any layer). That
 		///        layer's paint may have been skipped there (it is not checked whether the layer has weight at the sample).
 		std::set<std::pair<size_t, uint8>> missingSectionLayers;
+
+		/// @brief (index of the first op of a trail group, texture 0 ground / 1 trail / 2 worn) of Trail ops that wanted
+		///        to paint a texture somewhere the tile has no layer for.
+		std::set<std::pair<size_t, uint8>> missingTrailLayers;
 	};
 
-	/// @brief The tile material a Paint op with `tileMaterial` asks for on one terrain tile
+	/// @brief The tile material a Paint or Trail op with `tileMaterial` asks for on one terrain tile
 	///        (PreparedTerrain::ResolveTileMaterials).
 	struct TileMaterialRequest
 	{
@@ -160,6 +165,12 @@ namespace mmo::pcg::graph
 	///   surface, never the edge of the watered quads. Past the upstream end, d is width plus the distance to the bed's
 	///   end edge (the end closes like the banks); past the downstream end there is no water and no owned bed, only a
 	///   bank that lowers the running height towards the bed by that distance (the river flows into a lake or a fall).
+	/// - Trail (open spline; groundTexture, trailTexture, wornTexture, seed and the lengths and shares of TrailShape by
+	///   their field names): paints a walked-on path (trail_paint.h) and a strip of the ground texture beside it.
+	///   Neighbouring Trail ops of one node are joined first: the wandering edge farthest out and the strongest
+	///   coverage win, so a trail never paints its ground strip across another one. Nothing is painted where the tile
+	///   has no layer for the ground or the trail texture; a missing worn layer is painted as trail (both noted).
+	///   `tileMaterial` as for Paint.
 	/// Splat targets are composited in op order (each op's layer weights over the previous ones at its weight x
 	/// fade); water is last writer wins inside the region. Heights are only written where an op touches: the result
 	/// is then (final h, weight 1), else weight 0. Splat and water do not depend on the base height. Like all ops,
@@ -228,7 +239,7 @@ namespace mmo::pcg::graph
 		TerrainTarget Evaluate(float x, float z, float baseHeight, const TextureLayerLookup& layers,
 			TerrainEvaluateNotes* notes = nullptr, terrain_channel::Type channels = terrain_channel::All) const;
 
-		/// @brief Decides the tile materials of the Paint ops with `tileMaterial`: every tile of
+		/// @brief Decides the tile materials of the Paint and Trail ops with `tileMaterial`: every tile of
 		///        pcg::TileRangeOverlapping(layout, area) (the tiles Apply over `area` names materials on) gets the
 		///        material of the last stacked such op whose painted region (the area polygon, or the spline grown by
 		///        its width; ops with weight 0 paint nothing) intersects the tile rectangle and the
@@ -248,7 +259,7 @@ namespace mmo::pcg::graph
 		/// @brief The tiles ResolveTileMaterials switched, sorted by (tileZ, tileX).
 		const std::vector<TileMaterialRequest>& GetTileMaterials() const;
 
-		/// @brief True where a Paint op with `tileMaterial` paints with a weight above 0 (region fade included), the
+		/// @brief True where a Paint or Trail op with `tileMaterial` paints with a weight above 0 (region fade included), the
 		///        texture lookup aside. An op that lost the tile to another material does not count there.
 		bool IsTileMaterialPaint(float x, float z) const;
 
@@ -297,13 +308,18 @@ namespace mmo::pcg::graph
 		/// @brief Adds a warning unless the same text is already recorded.
 		void Warn(const String& message);
 
-		/// @brief Paint op weight at a position before op.weight and the region fade (0 outside its painted region).
+		/// @brief Paint or Trail op weight at a position before op.weight and the region fade (0 outside its painted
+		///        region).
 		static float PaintEdgeWeight(const PreparedOp& op, float x, float z);
+
+		/// @brief Composites the joined Trail ops [first, end) at (x, z) onto the running paint (`weight` = region fade).
+		void PaintTrails(size_t first, size_t end, float x, float z, float weight, const TextureLayerLookup& layers,
+			TerrainEvaluateNotes* notes, std::array<double, 4>& paint, double& paintAlpha) const;
 
 		/// @brief The resolved material of the tile containing (x, z); null if none was resolved for it.
 		const String* ResolvedTileMaterial(float x, float z) const;
 
-		/// @brief Whether a Paint op with `tileMaterial` gave up the tile at (x, z) to another material.
+		/// @brief Whether a Paint or Trail op with `tileMaterial` gave up the tile at (x, z) to another material.
 		bool LostTile(const PreparedOp& op, float x, float z) const;
 
 	private:

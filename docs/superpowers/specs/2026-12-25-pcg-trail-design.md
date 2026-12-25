@@ -1,0 +1,61 @@
+# PCG trail: paths that look walked on
+
+Approved by the user on 2026-12-25 (voice request with a screenshot of the Westroad, then "Ja, so bauen").
+
+## Intent
+
+The Westroad in Oakenshire is one flat, even band of the dirt layer, painted by hand. It reads as a road, but
+it has no detail. It should look used: uneven edges, trodden tracks, dry spots, now and then a patch of grass, and
+very small gravel. It is made with the PCG system, so the other roads can follow the same way.
+
+## Goals
+
+- A PCG node that paints a detailed path along a spline, without a repeating pattern.
+- The Westroad, from the west gate into the village, painted with it.
+- Small loose stones on the path, spawned by the terrain layer exactly as the grass is.
+
+## Non-goals and anti-goals
+
+- No change to the course, the rough width, the ground height, the lanterns or the fences. No navigation rebuild.
+- Gravel must not collide, must not get in the way of play and must not catch the eye.
+- The other roads stay as they are until the user has judged this one.
+
+## Constraints
+
+- Ground paint has one pixel per 0.53 m. Tracks from about 1 m wide work, narrow cart ruts do not.
+- A terrain tile (33.3 m) has one material with four layers. The terrain grass and the gravel are foliage entries
+  of that material, bound to a layer.
+- Data lives in the `data/client` submodule; tiles are binary, so nobody else may edit pages 32_32 and 32_33 meanwhile.
+
+## Approaches
+
+1. **A new node that computes the paint per pixel (picked).** No repetition, works for every road, needs code.
+2. Several hand-painted 20 m road sections laid by the existing road control. No code, but the pieces repeat, and
+   section worlds cannot be painted unattended.
+3. Only gravel on top of the existing paint. Cheap, but the band stays flat and even.
+
+## Design
+
+**Node `PaintTrail`** (terrain op `Trail`, open splines). Across the path, from the outside in:
+
+| Zone | Texture | What it does |
+|---|---|---|
+| verge | ground | repaints a strip beside the path, which removes the old hand paint |
+| edge | ground into trail | the border wanders by `wobble` metres |
+| tracks | worn | two trodden tracks, broken up along the way |
+| dry spots | worn | large soft spots |
+| islands | ground | grass showing through, never on the tracks |
+
+All noise is anchored in the world, so paths that meet fit together. Trails of one node are joined before they are
+painted: where two meet, neither paints its verge over the other. Both ends fade out over `endFade` metres into what
+is painted there. Deleting the graph instance brings the old paint back, as with every PCG terrain op.
+
+**Tile material `Oakenshire_Trail.hmi`**: a copy of `Oakenshire_Boars_Enhanced.hmi` with its own foliage list: the
+existing grass and flowers, plus gravel on the path layer. Only the tiles the trail touches switch to it, so the gravel
+stays on the Westroad. Rolling it out later means moving the entries to the base material.
+
+**Control `Trail.hctl`, graph `Trails.hpcgg`** in the FalwynForest biome; one graph instance around the Westroad.
+
+## Left to the builder
+
+Noise scales, default values, which stone meshes, their size and density: tuned by looking at pictures.

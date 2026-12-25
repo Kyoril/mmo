@@ -17,7 +17,8 @@ namespace mmo::pcg::graph
 		Carve,
 		Paint,
 		WaterArea,
-		River
+		River,
+		Trail
 	};
 
 	/// @brief Small descriptor of one terrain operation; the geometry lives in the owning item.
