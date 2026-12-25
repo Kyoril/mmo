@@ -52,6 +52,11 @@ namespace mmo
 		void OnPlace(WorkerId worker, const PlaceCharacter& request, const PlacedAnswer& answer);
 		void PlaceOnMap(const PlaceCharacter& request, const PlacedAnswer& answer);
 		void PlaceInDungeon(const PlaceCharacter& request, const PlacedAnswer& answer);
+		void OnHold(WorkerId worker, const HoldPlace& request, const std::function<void(PlaceHeld)>& answer);
+
+		/// What the rules for shards need to know of a character that is in the game.
+		[[nodiscard]] PlacementRequest MakeRequest(uint64 character, MapId map, uint8 locale, bool isGameMaster) const;
+
 		void OnLeave(uint64 character, bool isConnectionLost);
 		void OnWorkerGone(WorkerId worker);
 		void OnResetInstances(uint64 character);

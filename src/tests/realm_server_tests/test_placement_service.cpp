@@ -481,3 +481,114 @@ TEST_CASE("Shards are not merged while the realm is about to end", "[placement_s
 	f.Wait(ShardLimits().mergeAfter + constants::OneMinute);
 	CHECK(isMerging());
 }
+
+namespace
+{
+	struct HoldServiceFixture : TwoShardsFixture
+	{
+		/// By session: 1 if a place is held, 0 if not, nothing without an answer.
+		std::map<uint64, uint8> held;
+
+		void Hold(const uint64 character, const uint64 session, const MapId map, const InstanceId& wanted = {}, const WorkerId worker = First)
+		{
+			HoldPlace request;
+			request.character = character;
+			request.session = session;
+			request.map = map;
+			request.locale = static_cast<uint8>(LocaleIndex::deDE);
+			request.wanted = wanted;
+			held.erase(session);
+			bus.Request<HoldPlace>(Endpoint::Worker(worker), Self, request, [this, session](const std::optional<PlaceHeld>& answer)
+			{
+				if (answer)
+				{
+					held[session] = answer->isHeld;
+				}
+			}, PlacementLimit);
+			Deliver();
+		}
+	};
+}
+
+TEST_CASE_METHOD(HoldServiceFixture, "A session holds a place and gives it back", "[placement_service]")
+{
+	const InstanceId outside = Enter(Login(2, 12));
+	const InstanceId dungeon = Enter(Login(1, 11, Crypt));
+
+	Hold(1, 11, Alestia);
+	OpenShards();
+	REQUIRE(held.contains(11));
+	CHECK(held[11] == 1);
+	const InstanceId target = Directory().GetReservation(1);
+	CHECK_FALSE(target.is_nil());
+	CHECK(target != outside);
+	CHECK(Directory().GetDungeonOf(1) == dungeon);
+
+	SECTION("only with its own session")
+	{
+		Tell(DropHeldPlace{ 1, 11 }, Second);
+		Tell(DropHeldPlace{ 1, 10 });
+		CHECK(Directory().GetReservation(1) == target);
+		Tell(DropHeldPlace{ 1, 11 });
+		CHECK(Directory().GetReservation(1).is_nil());
+	}
+	SECTION("and takes it")
+	{
+		Ask(Change(1, 11, Alestia));
+		CHECK(answers[11].instance == target);
+	}
+}
+
+TEST_CASE_METHOD(HoldServiceFixture, "An older session holds nothing", "[placement_service]")
+{
+	Enter(Login(1, 11, Crypt));
+	Hold(1, 10, Alestia);
+	CHECK(held.at(10) == 0);
+	Hold(1, 11, Alestia, {}, Second);
+	CHECK(held.at(11) == 0);
+	CHECK(Directory().GetReservation(1).is_nil());
+	CHECK(link.requested.empty());
+}
+
+TEST_CASE_METHOD(HoldServiceFixture, "A dungeon only needs a node", "[placement_service]")
+{
+	const InstanceId home = Enter(Login(1, 11));
+	Hold(1, 11, Crypt);
+	CHECK(held.at(11) == 1);
+	CHECK(Directory().GetShardOf(1) == home);
+	CHECK(Directory().Describe().dungeons.empty());
+
+	Hold(1, 11, 77);
+	CHECK(held.at(11) == 0);
+
+	// A retiring node takes no new dungeons, but whoever has one there may go back in.
+	const InstanceId dungeon = Enter(Login(2, 12, Tower));
+	service->GetShards().OnNodeChanged(NodeB, { Alestia }, 1000);
+	service->GetShards().OnNodeChanged(NodeA, { Alestia, Tower }, 1000);
+	ChangeGroup(2, { 1, 2 });
+	Hold(1, 11, Crypt);
+	CHECK(held.at(11) == 0);
+	service->GetShards().OnNodeChanged(NodeA, { Alestia }, 1000);
+	Hold(1, 11, Tower);
+	CHECK(held.at(11) == 1);
+	Hold(1, 11, Tower, dungeon);
+	CHECK(held.at(11) == 1);
+}
+
+TEST_CASE_METHOD(HoldServiceFixture, "A wanted instance is held, or the rules decide", "[placement_service]")
+{
+	const InstanceId first = Enter(Login(1, 11));
+	const InstanceId second = Enter(Login(2, 12));
+	REQUIRE(first != second);
+	Enter(Login(3, 13, Crypt));
+
+	const InstanceId wanted = GENERATE(0, 1) == 0 ? first : second;
+	Hold(3, 13, Alestia, wanted);
+	CHECK(held.at(13) == 1);
+	CHECK(Directory().GetReservation(3) == wanted);
+
+	Hold(3, 13, Alestia, GenerateInstanceId());
+	CHECK(held.at(13) == 1);
+	const InstanceId chosen = Directory().GetReservation(3);
+	CHECK((chosen == first || chosen == second));
+}

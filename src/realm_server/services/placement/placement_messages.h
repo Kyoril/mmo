@@ -129,6 +129,58 @@ namespace mmo
 		}
 	};
 
+	/// Answer to HoldPlace.
+	struct PlaceHeld
+	{
+		static constexpr MessageId Id = MessageId::PlaceHeld;
+
+		uint8 isHeld = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(isHeld); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint8>(isHeld); }
+	};
+
+	/// Request to placement: a character that is in the world is about to change maps, but does not leave before it is sure of a
+	/// place. PlaceCharacter takes the place. To be sent with PlacementLimit.
+	struct HoldPlace
+	{
+		static constexpr MessageId Id = MessageId::HoldPlace;
+		using Answer = PlaceHeld;
+
+		uint64 character = 0;
+		uint64 session = 0;
+		uint32 map = 0;
+
+		/// Language of the client, see LocaleIndex.
+		uint8 locale = 0;
+		uint8 isGameMaster = 0;
+
+		/// The instance to visit whatever the rules say, or nil.
+		InstanceId wanted;
+
+		void Write(io::Writer& writer) const
+		{
+			writer << io::write<uint64>(character) << io::write<uint64>(session) << io::write<uint32>(map) << io::write<uint8>(locale) << io::write<uint8>(isGameMaster) << wanted;
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> io::read<uint32>(map) >> io::read<uint8>(locale) >> io::read<uint8>(isGameMaster) >> wanted;
+		}
+	};
+
+	/// Worker to placement: the character stays where it is after all.
+	struct DropHeldPlace
+	{
+		static constexpr MessageId Id = MessageId::DropHeldPlace;
+
+		uint64 character = 0;
+		uint64 session = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(session); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(session); }
+	};
+
 	/// Worker to placement: the world node has the character in the world, where placement sent it.
 	struct CharacterArrived
 	{
