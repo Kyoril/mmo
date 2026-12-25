@@ -97,7 +97,9 @@ entry and re-run the job. Top-level keys, all optional:
   clears all its lights (`removeLights`), recalculates the bounds and saves the `.hwmo`. Use it to
   move baked furniture out of a model and into a kit. Names that match no mesh ref are logged as
   warnings; when nothing is removed and there are no lights to clear (a re-run), the `.hwmo` is not
-  rewritten.
+  rewritten. An optional `"within": {"min": [x, y, z], "max": [x, y, z]}` box (in the space of the
+  model) limits the removal to refs whose position lies inside. That takes one gate out of a town
+  whose walls use the same pieces everywhere.
 
 Two more top-level keys build small standalone props, such as the Haven plaza brazier
 (`data/world/props/haven_plaza_brazier.json`):

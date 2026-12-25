@@ -298,4 +298,15 @@ namespace mmo::pcg::record_io
 		}
 		return true;
 	}
+
+	void PutTerrainColors(io::Writer& writer, const TerrainContribution& contribution)
+	{
+		PutEntries(writer, contribution.outerColors);
+		PutEntries(writer, contribution.innerColors);
+	}
+
+	bool GetTerrainColors(io::Reader& reader, TerrainContribution& contribution)
+	{
+		return GetEntries(reader, contribution.outerColors) && GetEntries(reader, contribution.innerColors);
+	}
 }

@@ -109,7 +109,7 @@ namespace mmo
 		return issues;
 	}
 
-	MeshRefRemoval RemoveMeshRefsByName(WorldModel& model, const std::set<String>& names)
+	MeshRefRemoval RemoveMeshRefsByName(WorldModel& model, const std::set<String>& names, const std::optional<AABB>& within)
 	{
 		MeshRefRemoval result;
 		std::set<String> matched;
@@ -123,9 +123,9 @@ namespace mmo
 
 			auto& refs = group->GetMeshRefs();
 			const size_t before = refs.size();
-			refs.erase(std::remove_if(refs.begin(), refs.end(), [&names, &matched](const WorldModelMeshRef& ref)
+			refs.erase(std::remove_if(refs.begin(), refs.end(), [&names, &matched, &within](const WorldModelMeshRef& ref)
 			{
-				if (!names.contains(ref.name))
+				if (!names.contains(ref.name) || (within && !within->Intersects(ref.position)))
 				{
 					return false;
 				}

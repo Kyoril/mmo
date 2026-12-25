@@ -260,6 +260,7 @@ namespace mmo
 		}
 
 		m_drawCulled = false;
+		m_drawFading = false;
 		m_culledUploadPending = false;
 		m_drawInstanceCount = static_cast<uint32>(m_instances.size());
 
@@ -283,9 +284,20 @@ namespace mmo
 				}
 
 				m_visibleScratch = *candidates;
+				m_drawFading = m_lodGroup->IsFading() && DrawsInPart();
+				if (m_lodGroup->IsFading() && !m_drawFading)
+				{
+					DropHalfFadedInstances();
+					if (m_visibleScratch.empty())
+					{
+						return;
+					}
+					m_lodScratch = m_visibleScratch;
+					candidates = &m_lodScratch;
+				}
 				m_drawCulled = true;
 				m_culledUploadPending = true;
-				m_drawInstanceCount = static_cast<uint32>(candidates->size());
+				m_drawInstanceCount = static_cast<uint32>(m_visibleScratch.size());
 			}
 		}
 
@@ -409,11 +421,39 @@ namespace mmo
 			return;
 		}
 
-		for (size_t i = 0; i < m_visibleScratch.size(); ++i)
-		{
-			memory[i] = m_instances[m_visibleScratch[i]];
-		}
+		WriteVisibleInstances(memory);
 		m_culledInstanceBuffer->Unmap();
+	}
+
+	void FoliageChunk::WriteVisibleInstances(MeshInstanceData* target) const
+	{
+		for (const uint32 index : m_visibleScratch)
+		{
+			*target = m_instances[index];
+			if (m_drawFading)
+			{
+				if (const float coverage = m_lodGroup->GetCoverage(m_lodLevel, index); coverage < 1.0f)
+				{
+					target->color.w = instance_coverage::Pack(coverage);
+				}
+			}
+			++target;
+		}
+	}
+
+	bool FoliageChunk::DrawsInPart() const
+	{
+		const MaterialPtr material = GetMaterial();
+		return material && material->GetType() == MaterialType::Masked;
+	}
+
+	void FoliageChunk::DropHalfFadedInstances()
+	{
+		std::erase_if(m_visibleScratch, [this](const uint32 index)
+		{
+			const float coverage = m_lodGroup->GetCoverage(m_lodLevel, index);
+			return coverage >= 0.0f ? coverage < 0.5f : coverage >= -0.5f;
+		});
 	}
 
 	const void* FoliageChunk::GetInstancingGeometry() const
@@ -449,11 +489,7 @@ namespace mmo
 
 		const size_t start = instances.size();
 		instances.resize(start + m_visibleScratch.size());
-		MeshInstanceData* target = instances.data() + start;
-		for (const uint32 index : m_visibleScratch)
-		{
-			*target++ = m_instances[index];
-		}
+		WriteVisibleInstances(instances.data() + start);
 	}
 
 	void FoliageChunk::PrepareInstancedRenderOperation(RenderOperation& operation)

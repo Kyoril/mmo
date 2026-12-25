@@ -350,7 +350,7 @@ namespace mmo
 						if (!lodGroup)
 						{
 							lodGroup = std::make_shared<FoliageLodGroup>(chunk->GetInstanceSpheres(), static_cast<uint8>(levels.size()));
-							lodGroup->Update(m_lodViewpoints, m_lodDistanceScale);
+							lodGroup->Update(m_lodViewpoints, m_lodDistanceScale, 0.0f);
 							cell.lodGroups.push_back(lodGroup);
 						}
 						chunk->SetLodGroup(lodGroup, level);
@@ -581,13 +581,13 @@ namespace mmo
 		}
 	}
 
-	void InstancedFoliage::UpdateViewDistance(const Vector3& cameraPosition)
+	void InstancedFoliage::UpdateViewDistance(const Vector3& cameraPosition, const float deltaSeconds)
 	{
 		m_singleViewpoint.assign(1, cameraPosition);
-		UpdateViewDistance(m_singleViewpoint);
+		UpdateViewDistance(m_singleViewpoint, deltaSeconds);
 	}
 
-	void InstancedFoliage::UpdateViewDistance(const std::vector<Vector3>& viewpoints)
+	void InstancedFoliage::UpdateViewDistance(const std::vector<Vector3>& viewpoints, const float deltaSeconds)
 	{
 		// When globally hidden, every chunk is already hidden; nothing to do.
 		if (!m_visible)
@@ -624,7 +624,7 @@ namespace mmo
 			{
 				for (const auto& lodGroup : cell.lodGroups)
 				{
-					lodGroup->Update(viewpoints, m_lodDistanceScale);
+					lodGroup->Update(viewpoints, m_lodDistanceScale, deltaSeconds);
 				}
 			}
 

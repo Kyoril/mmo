@@ -139,10 +139,25 @@ versions next to the mesh: `<name>_LOD1.hmsh` and `<name>_LOD2.hmsh`. The client
 each plant, by its distance from the viewer and its size (`FoliageLodGroup`). The choice is the same in the picture and
 in the shadow maps, so a shadow always fits its tree. Only the shadow map of the fog always uses the coarsest version.
 
-- Write them with `mmo_edit --build-foliage-lods <asset.hmsh> [...]` (from `bin/<config>`). Leaf cards are thinned out and enlarged, trunks are
-  simplified. Run it again after changing the mesh.
+- Write them with `mmo_edit --build-foliage-lods <asset.hmsh> [...]` (from `bin/<config>`). Run it again after changing the mesh.
+- A level is not a share of the triangles but an error the player cannot see: at the distance from which on it is drawn,
+  leaves may have moved by 1.5 pixels (LOD1) or 2 pixels (LOD2) on a screen of 1440 lines, trunks by 1 and 1.5. Bent leaf
+  cards get fewer bends, trunks fewer sides but keep their thickness, twigs of less than a pixel are left
+  out where a dense crown hides them (`foliage_lod_builder.h`, rules in `foliage_lod_job.cpp`).
+- Every leaf card, fir branch and palm frond stays. Only LOD2 drops half of the cards, and only in dense crowns of 300 cards
+  and more. The others grow by as much as it takes to keep the crown as dense as before, and stay within its outline.
+  Never thin out plants of a few large cards: every missing one is a hole (the firs once lost 46 of 54 branches that way).
+- `tools/tests/test_foliage_lods.py` checks these rules for the shipped files.
 - It pays for plants with 500 triangles and more. Rocks and small plants have no such files and are always drawn in full.
 - The console variable `gxFoliageLodDistance` scales the distances: 2 keeps the detail twice as long, 0 turns it off.
+
+A plant changes its level within 0.6 seconds: the new version appears pixel by pixel in exactly the pixels the old one
+gives up, so parts that look the same in both do not change at all. The share travels in the alpha of the instance tint
+(`instance_coverage` in `mesh_instance_data.h`) and only materials of type Masked know it, in every pass including shadows
+and the depth pre-pass. Opaque trunks change in the middle of it. A teleport or a camera cut changes the levels at once.
+
+To look at it without the client, `mmo_edit --capture-view ... --foliage-lods` draws the levels like the client. With
+`--warmup 0 --settle 60` and a list of viewpoints that lie a step apart, the pictures are consecutive frames.
 
 ### View Distance
 
