@@ -26,13 +26,14 @@ namespace mmo
 		}
 	}
 
-	const UnwrittenSaves::Save& UnwrittenSaves::Add(const uint64 character, const WorkerId worker, const uint32 stay, const uint8 opCode, const uint32 quest,
+	const UnwrittenSaves::Save& UnwrittenSaves::Add(const uint64 character, const WorkerId worker, const CharacterStay& stay, const uint8 opCode, const uint32 quest,
 		std::vector<char> content)
 	{
-		std::vector<Save>& saves = m_characters[character][{ worker, stay }];
-		m_count -= std::erase_if(saves, [opCode, quest](const Save& older) { return Replaces(opCode, quest, older); });
+		StaySaves& kept = m_characters[character][stay];
+		kept.worker = worker;
+		m_count -= std::erase_if(kept.saves, [opCode, quest](const Save& older) { return Replaces(opCode, quest, older); });
 		++m_count;
-		return saves.emplace_back(Save{ m_nextNumber++, opCode, quest, std::move(content) });
+		return kept.saves.emplace_back(Save{ m_nextNumber++, opCode, quest, std::move(content) });
 	}
 
 	std::optional<uint8> UnwrittenSaves::Remove(const uint64 character, const uint64 number)
@@ -43,40 +44,70 @@ namespace mmo
 			return std::nullopt;
 		}
 
-		for (auto stay = it->second.begin(); stay != it->second.end(); ++stay)
+		for (auto& [stay, kept] : it->second)
 		{
-			std::vector<Save>& saves = stay->second;
-			const auto save = std::ranges::find(saves, number, &Save::number);
-			if (save == saves.end())
+			const auto save = std::ranges::find(kept.saves, number, &Save::number);
+			if (save == kept.saves.end())
 			{
 				continue;
 			}
 
 			const uint8 opCode = save->opCode;
-			saves.erase(save);
+			kept.saves.erase(save);
 			--m_count;
-			if (saves.empty())
+			if (kept.saves.empty())
 			{
-				it->second.erase(stay);
-			}
-			if (it->second.empty())
-			{
-				m_characters.erase(it);
+				Forget(character, CharacterStay(stay));
 			}
 			return opCode;
 		}
 		return std::nullopt;
 	}
 
-	std::vector<UnwrittenSaves::Save> UnwrittenSaves::Get(const uint64 character, const WorkerId worker, const uint32 stay) const
+	std::vector<UnwrittenSaves::Save> UnwrittenSaves::Get(const uint64 character, const CharacterStay& stay) const
 	{
 		const auto it = m_characters.find(character);
 		if (it == m_characters.end())
 		{
 			return {};
 		}
-		const auto saves = it->second.find({ worker, stay });
-		return saves != it->second.end() ? saves->second : std::vector<Save>();
+		const auto kept = it->second.find(stay);
+		return kept != it->second.end() ? kept->second.saves : std::vector<Save>();
+	}
+
+	std::vector<std::pair<uint64, CharacterStay>> UnwrittenSaves::GetStaysOf(const WorkerId worker) const
+	{
+		std::vector<std::pair<uint64, CharacterStay>> found;
+		for (const auto& [character, stays] : m_characters)
+		{
+			for (const auto& [stay, kept] : stays)
+			{
+				if (kept.worker == worker)
+				{
+					found.emplace_back(character, stay);
+				}
+			}
+		}
+		return found;
+	}
+
+	void UnwrittenSaves::Forget(const uint64 character, const CharacterStay& stay)
+	{
+		const auto it = m_characters.find(character);
+		if (it == m_characters.end())
+		{
+			return;
+		}
+
+		if (const auto kept = it->second.find(stay); kept != it->second.end())
+		{
+			m_count -= kept->second.saves.size();
+			it->second.erase(kept);
+		}
+		if (it->second.empty())
+		{
+			m_characters.erase(it);
+		}
 	}
 
 	void UnwrittenSaves::Write(auth::OutgoingPacket& packet, const uint64 character, const Save& save)

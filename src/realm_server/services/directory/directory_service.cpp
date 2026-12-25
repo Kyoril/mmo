@@ -67,7 +67,11 @@ namespace mmo
 		{
 			m_claims.Claim(request.character, sender.GetWorker(), request.claim, [answer](const std::optional<uint64> session) { answer({ session.has_value(), session.value_or(0) }); });
 		});
-		bus.Handle<ReleaseCharacter>(Self, [this](const Endpoint sender, const ReleaseCharacter& message) { m_claims.Release(message.character, sender.GetWorker(), message.claim); });
+		bus.Handle<ReleaseCharacter>(Self, [this](const Endpoint sender, const ReleaseCharacter& message)
+		{
+			const std::optional<CharacterRegistry::Keeper> keeper = message.keeper != 0 ? std::optional(CharacterRegistry::Keeper{ message.keeper, message.link }) : std::nullopt;
+			m_claims.Release(message.character, sender.GetWorker(), message.claim, keeper);
+		});
 	}
 
 	void DirectoryService::RemoveWorker(const WorkerId worker)
@@ -89,6 +93,8 @@ namespace mmo
 			OnLeft(worker, left);
 		}
 		m_bus.Publish(Self, WorkerGone{ worker });
+
+		m_claims.RemoveWorker(worker);
 
 		// Last, because a login that waited goes on now.
 		m_accounts.RemoveWorker(worker);

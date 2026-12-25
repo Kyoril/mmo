@@ -288,7 +288,7 @@ namespace mmo
 		virtual ~IDirectoryDatabase() = default;
 
 		/// Raises the session number of a character. From now on nobody can write with an older one.
-		/// @returns The new number, or nothing if there is no such character or the database could not be reached.
+		/// @returns The new number, 0 if there is no such character, or nothing if the database could not do it.
 		virtual std::optional<uint64> RaiseSessionNumber(uint64 characterId) = 0;
 	};
 
@@ -596,7 +596,8 @@ namespace mmo
 		/// spells are replaced. Pets of other characters are never touched.
 		/// @param pets The pets whose state changed.
 		/// @param removedPetIds Pets the character no longer has; their rows and spells are deleted.
-		virtual SaveResult SaveCharacterPets(uint64 characterId, uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds) = 0;
+		/// @param isComplete Whether pets has all pets of the character. The rows of others are deleted, too.
+		virtual SaveResult SaveCharacterPets(uint64 characterId, uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds, bool isComplete) = 0;
 
 		/// Creates a stored pet of a character with its learned spells. It is stored as not summoned.
 		/// @returns The new pet's database id, or 0 if it could not be created.

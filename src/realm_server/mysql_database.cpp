@@ -1712,7 +1712,7 @@ namespace mmo
 		const mysql::Row row(select);
 		if (!row)
 		{
-			return std::nullopt;
+			return 0;
 		}
 
 		uint64 session = 0;
@@ -3081,9 +3081,9 @@ namespace mmo
 		}
 	}
 
-	SaveResult MySQLDatabase::SaveCharacterPets(const uint64 characterId, const uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds)
+	SaveResult MySQLDatabase::SaveCharacterPets(const uint64 characterId, const uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds, const bool isComplete)
 	{
-		if (pets.empty() && removedPetIds.empty())
+		if (pets.empty() && removedPetIds.empty() && !isComplete)
 		{
 			return SaveResult::Written;
 		}
@@ -3127,6 +3127,17 @@ namespace mmo
 				, petId
 				, characterId
 			));
+		}
+
+		if (isComplete)
+		{
+			String others = std::format("p.`character_id` = {0}", characterId);
+			for (const auto& pet : pets)
+			{
+				others += std::format(" AND p.`id` <> {0}", pet.dbId);
+			}
+			statements.push_back(std::format("DELETE s FROM `character_pet_spells` s JOIN `character_pets` p ON p.`id` = s.`pet_id` WHERE {0};", others));
+			statements.push_back(std::format("DELETE p FROM `character_pets` p WHERE {0};", others));
 		}
 
 		return WriteWithLockRetry("save stored pets", characterId, session, statements);

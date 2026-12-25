@@ -298,6 +298,16 @@ namespace mmo
 				/// another link than before, is lost. Payload: uint16 count, count x (uint16 worker, uint64 link, address, uint16
 				/// port, NodeKey secret). An empty address stands for the place where the node reached the hub.
 				Workers,
+
+				/// From the hub: have what is kept of a character written, by any worker. Answered with KeptWritten. Payload: KeptStay,
+				/// uint64 session to write with.
+				WriteKept,
+
+				/// From the hub: nobody needs what is kept of a character. Payload: KeptStay.
+				ForgetKept,
+
+				/// A worker is done with KeptSaves, whatever became of them. Payload: KeptStay.
+				KeptSavesDone,
 			};
 		}
 
@@ -402,8 +412,15 @@ namespace mmo
 				/// HandOverCharacter, game::CharacterTransit.
 				CharacterTransit,
 
-				/// To the hub: the link to a worker was given up. Answered with Workers. Payload: uint16 worker, uint64 link.
+				/// To the hub: the link to a worker was given up. Answered with Workers, unless the hub knows already. Payload:
+				/// WorkerLinkReport.
 				WorkerLinkLost,
+
+				/// To any worker: the saves of a character whose own worker is lost. Answered with KeptSavesDone. Payload: KeptSaves.
+				KeptSaves,
+
+				/// To the hub: what was kept of a character is written, as far as that was possible. Payload: KeptStay.
+				KeptWritten,
 			};
 		}
 

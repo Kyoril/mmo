@@ -64,24 +64,18 @@ namespace mmo
 	{
 		m_hub.Update();
 
-		std::vector<std::pair<WorkerId, uint64>> gone;
+		std::vector<WorkerId> gone;
 		for (const auto& [worker, pair] : m_workers)
 		{
 			if (!pair->Update())
 			{
-				gone.emplace_back(worker, pair->GetSettings().link);
+				gone.push_back(worker);
 			}
 		}
-		for (const auto& [worker, link] : gone)
+		for (const WorkerId worker : gone)
 		{
 			WLOG("The link to worker " << worker << " is given up");
 			RemoveWorker(worker);
-			SendToHub([worker, link](auth::OutgoingPacket& packet)
-			{
-				packet.Start(auth::world_realm_packet::WorkerLinkLost);
-				packet << io::write<uint16>(worker) << io::write<uint64>(link);
-				packet.Finish();
-			});
 		}
 
 		UpdateLeaving();
@@ -247,7 +241,7 @@ namespace mmo
 		const auto node = m_workers.extract(worker);
 		if (!node.empty())
 		{
-			workerLost(worker);
+			workerLost(worker, node.mapped()->GetSettings().link);
 		}
 	}
 }

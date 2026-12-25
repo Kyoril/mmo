@@ -4,9 +4,13 @@
 
 #include "catch.hpp"
 
+#include "mock_databases.h"
+
 #include "realm_server/sessions/character_writer.h"
+#include "realm_server/sessions/kept_saves_writer.h"
 
 #include "asio/io_service.hpp"
+#include "auth_protocol/auth_protocol.h"
 #include "binary_io/container_source.h"
 #include "binary_io/vector_sink.h"
 #include "binary_io/writer.h"
@@ -267,4 +271,87 @@ TEST_CASE_METHOD(WriterFixture, "A character is written at once for its session"
 		CHECK(seenTime == 0);
 		CHECK(work.empty());
 	}
+}
+
+namespace
+{
+	struct KeptWriterFixture : WriterFixture
+	{
+		MockPetDatabase petDatabase;
+		AsyncPetDatabase asyncPets{
+			[this](const uint64 key, std::function<void(IPetDatabase&)> request)
+			{
+				CHECK(key == Anna);
+				work.push_back([this, request = std::move(request)]() { request(petDatabase); });
+			},
+			[](std::function<void()> action) { action(); } };
+		KeptSavesWriter keptWriter{ writer, asyncPets };
+		uint32 finished = 0;
+
+		static KeptSaves::Save Make(const uint8 opCode, const std::function<void(io::Writer&)>& write)
+		{
+			KeptSaves::Save save{ opCode, {} };
+			io::VectorSink sink(save.content);
+			io::Writer content(sink);
+			write(content);
+			return save;
+		}
+
+		void Write(std::vector<KeptSaves::Save> saves)
+		{
+			keptWriter.Write({ { Anna, { Session - 1, 1 } }, Session, std::move(saves) }, [this]() { ++finished; });
+		}
+	};
+}
+
+TEST_CASE_METHOD(KeptWriterFixture, "What a node kept is written in its order, and answered at the end", "[character_writer]")
+{
+	const auto quest = Make(auth::world_realm_packet::QuestData, WriteQuestContent);
+	const auto removal = Make(auth::world_realm_packet::DeleteInventoryItems, [](io::Writer& content) { content << io::write<uint16>(1) << io::write<uint16>(4); });
+
+	SECTION("with the new number")
+	{
+		Write({ quest, removal });
+		CHECK(finished == 0);
+		Work();
+		CHECK(database.calls == Calls{ { "quest", Anna, Session }, { "removal", Anna, Session } });
+		CHECK(finished == 1);
+	}
+	SECTION("also if one of them fails")
+	{
+		database.isThrowing = true;
+		Write({ quest, removal });
+		Work();
+		CHECK(database.calls.size() == 2);
+		CHECK(finished == 1);
+	}
+	SECTION("also if one of them cannot be read")
+	{
+		KeptSaves::Save broken = quest;
+		broken.content.resize(2);
+		Write({ broken, { 0xFF, {} }, removal });
+		Work();
+		CHECK(database.calls == Calls{ { "removal", Anna, Session } });
+		CHECK(finished == 1);
+	}
+	SECTION("also if there is nothing left")
+	{
+		Write({});
+		CHECK(finished == 1);
+	}
+}
+
+TEST_CASE_METHOD(KeptWriterFixture, "Kept pets are all pets there are", "[character_writer]")
+{
+	PersistentPetData pet;
+	pet.dbId = 3;
+	pet.name = "Rex";
+	Write({ Make(auth::world_realm_packet::PetData, [&pet](io::Writer& content) { WritePersistentPets(content, { pet }); }) });
+	Work();
+	REQUIRE(petDatabase.saves.size() == 1);
+	CHECK(petDatabase.saves[0].characterId == Anna);
+	CHECK(petDatabase.saves[0].session == Session);
+	CHECK(petDatabase.saves[0].pets == std::vector<PersistentPetData>{ pet });
+	CHECK(petDatabase.saves[0].isComplete);
+	CHECK(finished == 1);
 }

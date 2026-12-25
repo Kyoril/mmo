@@ -15,7 +15,7 @@
 #include "player_server.h"
 #include "prepared_characters.h"
 #include "realm_link/realm_links.h"
-#include "realm_link/unwritten_saves.h"
+#include "realm_link/save_keeper.h"
 #include "reserved_characters.h"
 #include "subsystem_state.h"
 
@@ -214,7 +214,7 @@ namespace mmo
 		void AnnounceMaps();
 
 		/// Removes the characters and reservations of a worker that is lost.
-		void RemoveWorker(WorkerId worker);
+		void RemoveWorker(WorkerId worker, uint64 link);
 
 		/// Removes all players and instances. The realm that knew them is gone; the workers may still save the players.
 		void DiscardWorld();
@@ -387,7 +387,7 @@ namespace mmo
 		std::set<uint64> m_directCharacters;
 
 		CharacterWorkers m_characterWorkers;
-		UnwrittenSaves m_unwrittenSaves;
+		SaveKeeper m_saves;
 
 		// Internal io service
 		asio::io_service& m_ioService;

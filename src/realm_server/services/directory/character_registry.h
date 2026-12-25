@@ -2,18 +2,26 @@
 
 #pragma once
 
+#include "kept_characters.h"
+
 #include "base/non_copyable.h"
+#include "base/signal.h"
 #include "messaging/endpoint.h"
+#include "realm_link/kept_saves.h"
 
 #include <deque>
 #include <functional>
 #include <optional>
+#include <set>
 #include <unordered_map>
 
 namespace mmo
 {
 	/// Gives every character to one user at a time: a session that plays it, or somebody who changes it while it is
 	/// offline. A world node saves a character while removing it, and whoever loaded it before that would see old data.
+	///
+	/// If a worker is lost, or its link to a node, the node keeps the saves that were not confirmed. They are written, by any
+	/// worker, before the character is given to somebody else.
 	class CharacterRegistry final : public NonCopyable
 	{
 	public:
@@ -22,10 +30,25 @@ namespace mmo
 		using Answer = std::function<void(std::optional<uint64> session)>;
 
 		/// Raises the session number of a character in the database.
-		/// @param raised To be called once, now or later, with the new number or nothing if that failed.
+		/// @param raised To be called once, now or later, with the new number, 0 if there is no such character, or
+		///        nothing if that failed.
 		using Raise = std::function<void(uint64 character, std::function<void(std::optional<uint64> session)> raised)>;
 
+		/// The node a character was on when its worker lost the link to it.
+		struct Keeper
+		{
+			NodeId node = 0;
+			uint64 link = 0;
+		};
+
 		explicit CharacterRegistry(Raise raise);
+
+	public:
+		/// Fired when a node has to have written what it keeps, with this session number. OnKeptWritten has to follow, or OnNodeLost.
+		signal<void(NodeId node, const KeptStay& kept, uint64 session)> writeKept;
+
+		/// Fired when nobody needs what a node keeps.
+		signal<void(NodeId node, const KeptStay& kept)> forgetKept;
 
 	public:
 		/// Asks for a character.
@@ -34,9 +57,49 @@ namespace mmo
 		void Claim(uint64 character, WorkerId worker, uint64 claim, Answer answer);
 
 		/// Ends a claim, whether it was granted or still waits. Ignored if it is not known.
-		void Release(uint64 character, WorkerId worker, uint64 claim);
+		/// @param keeper If set, this node may keep saves the worker did not get. Without it everything is written.
+		void Release(uint64 character, WorkerId worker, uint64 claim, const std::optional<Keeper>& keeper = std::nullopt);
+
+		/// A worker is lost. What it had is free when the nodes have written what they keep of it.
+		void RemoveWorker(WorkerId worker);
+
+		/// A node and a worker got a new link.
+		void OnNodeLinked(const NodeId node, const WorkerId worker, const uint64 link) { m_kept.OnLinked(node, worker, link); }
+
+		/// A node has given up its link to a worker.
+		void OnWorkerLinkLost(NodeId node, const WorkerLinkReport& report);
+
+		/// What a node kept of a character is written.
+		void OnKeptWritten(NodeId node, const KeptStay& kept);
+
+		/// A node is gone, and with it what it kept.
+		void OnNodeLost(NodeId node);
+
+		/// Tries again what the database could not do. To be called every second.
+		void Update();
 
 	private:
+		/// All but Waiting are only for the first claim of a character.
+		enum class State : uint8
+		{
+			Waiting,
+
+			/// The number for it is being stored.
+			Raising,
+
+			/// It was answered. It has the character unless it was refused.
+			Held,
+
+			/// It is over, and waits until the nodes have said what they keep.
+			Settling,
+
+			/// The number for writing what a node keeps is being stored.
+			RaisingToWrite,
+
+			/// A node has something written.
+			Writing,
+		};
+
 		struct Claimant
 		{
 			WorkerId worker = 0;
@@ -45,9 +108,19 @@ namespace mmo
 			/// Empty once it was called.
 			Answer answer;
 
-			/// Whether the number for it is being stored. It has to stay the first one until that is done.
-			bool isRaising = false;
+			State state = State::Waiting;
+
+			/// Released while its number is being stored. It has to stay the first one until that is done.
 			bool isReleased = false;
+
+			/// The session number it was granted with, or 0.
+			uint64 session = 0;
+
+			/// Set if only one node can keep something, see Release.
+			std::optional<Keeper> keeper;
+
+			/// Who writes, while the state is Writing.
+			NodeStay writer;
 		};
 
 	private:
@@ -55,13 +128,37 @@ namespace mmo
 		void Grant(uint64 character);
 		void OnRaised(uint64 character, std::optional<uint64> session);
 
+		/// The first claim is over, except for what the nodes keep.
+		void Settle(uint64 character);
+
+		/// Has the next node write what it keeps, or ends the first claim if there is none.
+		void Advance(uint64 character);
+		void OnRaisedToWrite(uint64 character, std::optional<uint64> session);
+
+		/// Tries to go on with every claim that is over.
+		void AdvanceAll();
+
 		/// The first claim is over.
 		void RemoveFirst(uint64 character);
+
+		/// Whether what a node keeps of a character belongs to its first claim.
+		[[nodiscard]] bool IsNeeded(NodeId node, const KeptStay& kept) const;
+
+		/// Nobody needs what the nodes keep of a character.
+		/// @param except Its entries stay.
+		void Forget(uint64 character, std::optional<NodeId> except = std::nullopt);
 
 	private:
 		Raise m_raise;
 
 		/// By character, never empty. The first one has the character, the others wait.
 		std::unordered_map<uint64, std::deque<Claimant>> m_claims;
+		KeptCharacters m_kept;
+
+		/// The characters whose first claim is over.
+		std::set<uint64> m_settling;
+
+		/// Those of them for which the database has failed.
+		std::set<uint64> m_failed;
 	};
 }

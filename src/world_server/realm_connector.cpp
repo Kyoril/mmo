@@ -55,6 +55,8 @@ namespace mmo
 		, m_playerManager(playerManager)
 		, m_worldInstanceManager(worldInstanceManager)
 		, m_links(io, [&queue]() { return queue.GetNow(); })
+		, m_saves([this](const SaveKeeper::WritePacket& write) { m_links.SendToHub(write); },
+			[this](const WorkerId worker, const SaveKeeper::WritePacket& write) { m_links.SendTo(worker, write); })
 		, m_hostedMapIds(hostedMapIds.begin(), hostedMapIds.end())
 		, m_project(project)
 		, m_conditionMgr(conditionMgr)
@@ -65,7 +67,7 @@ namespace mmo
 		m_links.loggedIn.connect([this]()
 		{
 			// The realm that did not confirm them is gone.
-			m_unwrittenSaves.Clear();
+			m_saves.Clear();
 			AnnounceMaps();
 		});
 		m_links.realmLost.connect([this]() { DiscardWorld(); });
@@ -75,8 +77,9 @@ namespace mmo
 			{
 				m_links.SendTo(worker, [this](auth::OutgoingPacket& packet) { WriteSubsystems(packet, m_subsystems->GetWorldOwnedStatus()); });
 			}
+			m_saves.OnWorkerLinked(worker);
 		});
-		m_links.workerLost.connect([this](const WorkerId worker) { RemoveWorker(worker); });
+		m_links.workerLost.connect([this](const WorkerId worker, const uint64 link) { RemoveWorker(worker, link); });
 
 		m_worldInstanceManager.instanceCreated += [this](const InstanceId id)
 		{
@@ -152,6 +155,11 @@ namespace mmo
 	PacketParseResult RealmConnector::OnHubPacket(auth::IncomingPacket& packet)
 	{
 		const CrashContextScope crashContext("realm hub packet 0x%02x", static_cast<uint32>(packet.GetId()));
+		if (const auto result = m_saves.HandleHubPacket(packet))
+		{
+			return *result;
+		}
+
 		switch (packet.GetId())
 		{
 		case auth::realm_world_packet::TimeOfDay: return OnTimeOfDay(packet);
@@ -182,6 +190,7 @@ namespace mmo
 		case auth::realm_world_packet::PlayerGuildChanged: return OnPlayerGuildChanged(worker, packet);
 		case auth::realm_world_packet::PlayerGroupLootMethodChanged: return OnPlayerGroupLootMethodChanged(worker, packet);
 		case auth::realm_world_packet::SaveDone: return OnSaveDone(packet);
+		case auth::realm_world_packet::KeptSavesDone: return m_saves.OnKeptSavesDone(worker, packet);
 		case auth::realm_world_packet::MailDraftResult: return OnMailDraftResult(worker, packet);
 		case auth::realm_world_packet::MailTakeMoneyResult: return OnMailTakeMoneyResult(worker, packet);
 		case auth::realm_world_packet::MailTakeItemResult: return OnMailTakeItemResult(worker, packet);
@@ -199,7 +208,7 @@ namespace mmo
 		}
 	}
 
-	void RealmConnector::RemoveWorker(const WorkerId worker)
+	void RealmConnector::RemoveWorker(const WorkerId worker, const uint64 link)
 	{
 		const std::vector<uint64> characters = m_characterWorkers.GetOf(worker);
 		WLOG("Worker " << worker << " is lost, and with it " << characters.size() << " characters");
@@ -212,6 +221,9 @@ namespace mmo
 		{
 			m_playerServer->DropWaiting(reservation.ticket.id);
 		}
+
+		// Last, so that the final saves of the characters are among what is kept.
+		m_saves.OnWorkerLost(worker, link);
 	}
 
 	void RealmConnector::DiscardWorld()
@@ -312,8 +324,7 @@ namespace mmo
 		io::Writer writer(sink);
 		write(writer);
 
-		const UnwrittenSaves::Save& save = m_unwrittenSaves.Add(characterGuid, *worker, m_characterWorkers.GetStay(characterGuid), opCode, questId, std::move(content));
-		m_links.SendTo(*worker, [characterGuid, &save](auth::OutgoingPacket& packet) { UnwrittenSaves::Write(packet, characterGuid, save); });
+		m_saves.Save(characterGuid, *worker, m_characterWorkers.GetStay(characterGuid), opCode, questId, std::move(content));
 	}
 
 	void RealmConnector::SendCharacterData(uint32 mapId, const InstanceId& instanceId, uint32 timePlayed, const GamePlayerS& character)
@@ -466,8 +477,8 @@ namespace mmo
 		// Read packet data
 		const auto request = std::make_shared<JoinRequest>();
 		CharacterData& characterData = request->characterData;
-		uint32 stay = 0;
-		if (!(packet >> characterData >> io::read<uint32>(stay)))
+		CharacterStay stay;
+		if (!(packet >> characterData) || !stay.Read(packet))
 		{
 			ELOG("Failed to read PLAYER_CHARACTER_JOIN packet");
 			return PacketParseResult::Disconnect;
@@ -1621,7 +1632,7 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		const std::optional<uint8> opCode = m_unwrittenSaves.Remove(characterGuid, number);
+		const std::optional<uint8> opCode = m_saves.OnSaveDone(characterGuid, number);
 		if (result == 0 || !opCode)
 		{
 			// Written, or a newer save is on its way.

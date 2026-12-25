@@ -30,6 +30,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/administration/account_deletion_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/account_registry.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/character_registry.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/kept_characters.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/gate/gate_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/channels/channel_rooms.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/friends/friend_service.cpp
@@ -47,6 +48,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/session_presence.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_claims.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_writer.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/kept_saves_writer.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_administration.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/follow_links.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/whisper.cpp

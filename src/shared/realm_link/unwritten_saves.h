@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "character_stay.h"
 #include "worker_id.h"
 
 #include "auth_protocol/auth_protocol.h"
@@ -10,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace mmo
@@ -36,16 +38,22 @@ namespace mmo
 
 	public:
 		/// Keeps a save.
-		/// @param worker,stay The worker that sent the character, and the number it gave to this stay on the node.
+		/// @param worker The worker that sent the character.
 		/// @returns It, valid until the next call.
-		const Save& Add(uint64 character, WorkerId worker, uint32 stay, uint8 opCode, uint32 quest, std::vector<char> content);
+		const Save& Add(uint64 character, WorkerId worker, const CharacterStay& stay, uint8 opCode, uint32 quest, std::vector<char> content);
 
 		/// The realm is done with a save, whether it is written or not.
 		/// @returns What kind it was, or nothing if a newer one has replaced it.
 		std::optional<uint8> Remove(uint64 character, uint64 number);
 
 		/// Gets what is kept of a stay, the oldest first.
-		[[nodiscard]] std::vector<Save> Get(uint64 character, WorkerId worker, uint32 stay) const;
+		[[nodiscard]] std::vector<Save> Get(uint64 character, const CharacterStay& stay) const;
+
+		/// Gets the stays something is kept of, among those a worker has sent the characters for.
+		[[nodiscard]] std::vector<std::pair<uint64, CharacterStay>> GetStaysOf(WorkerId worker) const;
+
+		/// Nobody needs what is kept of a stay any more.
+		void Forget(uint64 character, const CharacterStay& stay);
 
 		/// Gets the number of saves.
 		[[nodiscard]] size_t GetCount() const { return m_count; }
@@ -56,13 +64,18 @@ namespace mmo
 		static void Write(auth::OutgoingPacket& packet, uint64 character, const Save& save);
 
 	private:
-		/// The stays of two workers can have the same number.
-		using Stay = std::pair<WorkerId, uint32>;
+		struct StaySaves
+		{
+			WorkerId worker = 0;
+
+			/// Never empty.
+			std::vector<Save> saves;
+		};
 
 		uint64 m_nextNumber = 1;
 		size_t m_count = 0;
 
 		/// By character. Nothing in it is empty.
-		std::unordered_map<uint64, std::map<Stay, std::vector<Save>>> m_characters;
+		std::unordered_map<uint64, std::map<CharacterStay, StaySaves>> m_characters;
 	};
 }

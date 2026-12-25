@@ -5,7 +5,7 @@
 #include "base/signal.h"
 #include "game/game.h"
 #include "realm_link/realm_links.h"
-#include "realm_link/unwritten_saves.h"
+#include "realm_link/save_keeper.h"
 
 #include <map>
 #include <memory>
@@ -80,7 +80,7 @@ namespace mmo
 		[[nodiscard]] size_t GetPendingSaves() const { return m_pendingSaves.size(); }
 
 		/// Gets the number of saves of all kinds that are not confirmed. Those a newer one has replaced do not count.
-		[[nodiscard]] size_t GetUnwrittenSaves() const { return m_unwrittenSaves.GetCount(); }
+		[[nodiscard]] size_t GetUnwrittenSaves() const { return m_saves.GetCount(); }
 
 		/// Forgets the saves that are not confirmed.
 		void ForgetPendingSaves() { m_pendingSaves.clear(); }
@@ -94,7 +94,7 @@ namespace mmo
 			std::unique_ptr<CharacterData> data;
 			GameTime joined = 0;
 			WorkerId worker = 0;
-			uint32 stay = 0;
+			CharacterStay stay;
 		};
 
 		struct Instance
@@ -104,6 +104,12 @@ namespace mmo
 
 			/// The realm wants it gone as soon as nobody is inside.
 			bool isEnding = false;
+		};
+
+		struct PendingSave
+		{
+			GameTime sent = 0;
+			WorkerId worker = 0;
 		};
 
 	private:
@@ -128,6 +134,9 @@ namespace mmo
 
 		/// Saves a character, takes it off the node and tells the realm.
 		void RemoveCharacter(uint64 guid, uint8 reason, bool isReported = true);
+
+		/// A worker is lost, and with it its characters.
+		void RemoveWorker(WorkerId worker, uint64 link);
 		void DestroyIfUnused(const InstanceId& instanceId);
 
 		/// Builds the character the way a world node does, without putting it into a world.
@@ -137,7 +146,7 @@ namespace mmo
 		TimerQueue& m_timerQueue;
 		const proto::Project& m_project;
 		RealmLinks m_links;
-		UnwrittenSaves m_unwrittenSaves;
+		SaveKeeper m_saves;
 		String m_name;
 		SHA1Hash m_passwordHash;
 		std::vector<uint32> m_maps;
@@ -151,7 +160,7 @@ namespace mmo
 		std::map<InstanceId, Instance> m_instances;
 
 		/// When the saves were sent that the realm has not confirmed yet, by save. Only those of items, which are measured.
-		std::unordered_map<uint64, GameTime> m_pendingSaves;
+		std::unordered_map<uint64, PendingSave> m_pendingSaves;
 		std::map<uint8, uint64> m_ignoredOrders;
 	};
 }

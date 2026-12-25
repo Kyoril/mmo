@@ -8,6 +8,7 @@
 #include "modules/realm_module.h"
 #include "sessions/character_administration.h"
 #include "sessions/character_writer.h"
+#include "sessions/kept_saves_writer.h"
 #include "sessions/follow_links.h"
 #include "sessions/group_sessions.h"
 #include "sessions/node_links.h"
@@ -70,6 +71,7 @@ namespace mmo
 		WorldManager m_worldManager;
 		CharacterAdministration m_characterAdministration;
 		CharacterWriter m_characterWriter;
+		KeptSavesWriter m_keptSavesWriter;
 		NodeLinks m_nodeLinks;
 		GroupSessions m_groupSessions;
 		FollowLinks m_followLinks;

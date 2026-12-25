@@ -5,6 +5,7 @@
 #include "auth_protocol/auth_protocol.h"
 #include "messaging/message_bus.h"
 #include "messaging/message_lists.h"
+#include "node_id.h"
 
 namespace mmo
 {
@@ -419,7 +420,7 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(claim); }
 	};
 
-	/// Worker to directory: a claim is over. The character is saved.
+	/// Worker to directory: a claim is over. What the worker got of the character is saved.
 	struct ReleaseCharacter
 	{
 		static constexpr MessageId Id = MessageId::ReleaseCharacter;
@@ -427,8 +428,20 @@ namespace mmo
 		uint64 character = 0;
 		uint64 claim = 0;
 
-		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(claim); }
-		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint64>(claim); }
+		/// The world node that had the character when the worker lost its link to it, and that link. The node may keep saves the
+		/// worker did not get. 0 if the worker got everything.
+		NodeId keeper = 0;
+		uint64 link = 0;
+
+		void Write(io::Writer& writer) const
+		{
+			writer << io::write<uint64>(character) << io::write<uint64>(claim) << io::write<uint64>(keeper) << io::write<uint64>(link);
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return reader >> io::read<uint64>(character) >> io::read<uint64>(claim) >> io::read<uint64>(keeper) >> io::read<uint64>(link);
+		}
 	};
 
 	/// The answer to DeliverWhisper.

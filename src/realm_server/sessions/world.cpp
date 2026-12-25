@@ -1,6 +1,8 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "world.h"
+
+#include "kept_saves_writer.h"
 #include "base/crash_context.h"
 #include "database.h"
 
@@ -36,16 +38,19 @@ namespace mmo
 		PlayerManager& playerManager,
 		AsyncDatabase& database,
 		const CharacterWriter& characterWriter,
+		const KeptSavesWriter& keptSavesWriter,
 		PetModule& petModule)
 		: m_nodeId(node.node)
 		, m_worldName(node.name)
 		, m_publicAddress(node.address)
 		, m_publicPort(node.port)
+		, m_linkNumber(node.link)
 		, m_link(&link)
 		, m_manager(worldManager)
 		, m_playerManager(playerManager)
 		, m_database(database)
 		, m_characterWriter(characterWriter)
+		, m_keptSavesWriter(keptSavesWriter)
 		, m_petModule(petModule)
 	{
 	}
@@ -60,7 +65,7 @@ namespace mmo
 		destroyed(*this);
 
 		m_manager.RemoveWorld(*this);
-		m_manager.GetCharacterClaims().RemoveNode(m_nodeId);
+		m_manager.GetCharacterClaims().OnNodeLost(m_nodeId, m_linkNumber);
 
 		// Characters on their way to this node would wait on the loading screen forever. Last, so a
 		// retry cannot pick this node again.
@@ -99,6 +104,7 @@ namespace mmo
 		case auth::world_realm_packet::SubsystemStatus: return OnSubsystemStatus(packet);
 		case auth::world_realm_packet::BugReportResult: return OnBugReportResult(packet);
 		case auth::world_realm_packet::PetData: return OnSave(packet);
+		case auth::world_realm_packet::KeptSaves: return OnKeptSaves(packet);
 		case auth::world_realm_packet::CreatePet: return OnCreatePet(packet);
 		default:
 			WLOG("World node " << m_worldName << " sent the unexpected packet " << static_cast<uint32>(packet.GetId()));
@@ -142,7 +148,7 @@ namespace mmo
 	void World::SendJoin(const CharacterData& characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale,
 		const uint8 gmLevel, JoinWorldCallback callback, const std::function<void(io::Writer&)>& writeMode)
 	{
-		const uint32 stay = m_manager.GetCharacterClaims().SetNode(characterData.characterId, m_nodeId);
+		const CharacterStay stay = m_manager.GetCharacterClaims().SetNode(characterData.characterId, m_nodeId);
 
 		// A request still waiting for this character is replaced, see JoinCallbackRegistry.
 		m_joinCallbacks.Register(characterData.characterId, std::move(callback));
@@ -150,7 +156,8 @@ namespace mmo
 		SendPacket([&](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::realm_world_packet::PlayerCharacterJoin);
-			outPacket << characterData << io::write<uint32>(stay);
+			outPacket << characterData;
+			stay.Write(outPacket);
 
 			// Append the account's active feature keys so world systems can query them.
 			outPacket << io::write<uint8>(static_cast<uint8>(std::min<size_t>(accountFeatures.size(), 0xFF)));
@@ -602,6 +609,31 @@ namespace mmo
 			m_petModule.SavePets(character, session, std::move(pets), std::move(done));
 			return true;
 		}
+	}
+
+	PacketParseResult World::OnKeptSaves(auth::IncomingPacket& packet)
+	{
+		KeptSaves kept;
+		if (!kept.Read(packet))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		ILOG("Writes " << kept.saves.size() << " saves world node " << m_worldName << " kept of character " << log_hex_digit(kept.of.character));
+		m_keptSavesWriter.Write(kept, [weakThis = weak_from_this(), of = kept.of]()
+		{
+			// If the node is lost, it has asked somebody else, or has nothing to tell any more.
+			if (const auto strongThis = weakThis.lock())
+			{
+				strongThis->SendPacket([&of](auth::OutgoingPacket& answer)
+				{
+					answer.Start(auth::realm_world_packet::KeptSavesDone);
+					of.Write(answer);
+					answer.Finish();
+				});
+			}
+		});
+		return PacketParseResult::Pass;
 	}
 
 	void World::SendSaveDone(const uint64 character, const uint64 save, const SaveResult result) const

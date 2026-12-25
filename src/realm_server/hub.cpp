@@ -101,6 +101,7 @@ namespace mmo
 		m_serviceTimer.emplace(context.timers, constants::OneSecond, [this]()
 		{
 			m_accountDeletions.Update(m_context.timers.GetNow());
+			m_directory.GetClaims().Update();
 			m_groups.Update(m_context.timers.GetNow());
 			m_placement.Update();
 			m_gate.Update();
@@ -138,6 +139,16 @@ namespace mmo
 		m_connections += m_nodeServer.shardClosed.connect([&shards](const InstanceId& id) { shards.OnShardClosed(id); });
 		m_connections += m_nodeServer.shardFailed.connect([&shards](const InstanceId& id) { shards.OnShardFailed(id); });
 		m_connections += m_nodeServer.lost.connect([&shards](const NodeId node) { shards.OnNodeLost(node); });
+
+		// What the nodes keep for lost workers.
+		CharacterRegistry& claims = m_directory.GetClaims();
+		m_connections += m_nodeServer.linked.connect([&claims](const NodeId node, const WorkerId worker, const uint64 link) { claims.OnNodeLinked(node, worker, link); });
+		m_connections += m_nodeServer.linkReported.connect([&claims](const NodeId node, const WorkerLinkReport& report) { claims.OnWorkerLinkLost(node, report); });
+		m_connections += m_nodeServer.keptWritten.connect([&claims](const NodeId node, const KeptStay& kept) { claims.OnKeptWritten(node, kept); });
+		m_connections += m_nodeServer.lost.connect([&claims](const NodeId node) { claims.OnNodeLost(node); });
+		m_connections += claims.writeKept.connect([this](const NodeId node, const KeptStay& kept, const uint64 session) { m_nodeServer.WriteKept(node, kept, session); });
+		m_connections += claims.forgetKept.connect([this](const NodeId node, const KeptStay& kept) { m_nodeServer.ForgetKept(node, kept); });
+
 		m_connections += shards.nodeEmpty.connect([this](const NodeId node) { m_nodeServer.StopNode(node); });
 	}
 

@@ -48,8 +48,9 @@ namespace mmo
 		/// Fired when there is a new link to a worker. What is sent arrives as soon as it is connected.
 		signal<void(WorkerId worker)> workerLinked;
 
-		/// Fired once when the link to a worker is given up. It is gone already. Not when the hub is lost.
-		signal<void(WorkerId worker)> workerLost;
+		/// Fired once when the link to a worker is given up. It is gone already. Not when the hub is lost. The hub has to hear of it, see
+		/// SaveKeeper::OnWorkerLost.
+		signal<void(WorkerId worker, uint64 link)> workerLost;
 
 	public:
 		/// Sets who takes the packets. Each arrives once, and those of one sender in order. None arrives any more after Leave.

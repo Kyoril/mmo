@@ -242,7 +242,7 @@ namespace mmo
 		std::optional<std::vector<PersistentPetData>> LoadCharacterPets(uint64 characterId) override;
 
 		/// @copydoc IPetDatabase::SaveCharacterPets
-		SaveResult SaveCharacterPets(uint64 characterId, uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds) override;
+		SaveResult SaveCharacterPets(uint64 characterId, uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds, bool isComplete) override;
 
 		/// @copydoc IPetDatabase::CreateCharacterPet
 		uint64 CreateCharacterPet(uint64 characterId, uint64 session, const PersistentPetData& pet) override;

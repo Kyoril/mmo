@@ -24,6 +24,7 @@ namespace
 	constexpr uint64 Berta = 20;
 	constexpr NodeId NodeA = 1;
 	constexpr NodeId NodeB = 2;
+	constexpr uint64 LinkA = 7;
 
 	/// What became of a request: 0 while it waits, Refused, or the number of the claim.
 	constexpr uint64 Refused = ~0ull;
@@ -154,11 +155,11 @@ TEST_CASE_METHOD(HeldFixture, "Every node a character is sent to gets a higher s
 {
 	Take(Anna);
 	Take(Berta);
-	CHECK(claims.SetNode(Anna, NodeA) == 1);
-	CHECK(claims.SetNode(Anna, NodeB) == 2);
+	CHECK(claims.SetNode(Anna, NodeA) == CharacterStay{ 1, 1 });
+	CHECK(claims.SetNode(Anna, NodeB) == CharacterStay{ 1, 2 });
 	CHECK(claims.RemoveNode(Anna, NodeB));
-	CHECK(claims.SetNode(Anna, NodeB) == 3);
-	CHECK(claims.SetNode(Berta, NodeA) == 1);
+	CHECK(claims.SetNode(Anna, NodeB) == CharacterStay{ 1, 3 });
+	CHECK(claims.SetNode(Berta, NodeA) == CharacterStay{ 1, 1 });
 }
 
 TEST_CASE_METHOD(HeldFixture, "Only the node that has the character can remove it", "[character_claims]")
@@ -169,7 +170,7 @@ TEST_CASE_METHOD(HeldFixture, "Only the node that has the character can remove i
 	claims.EndUse(Anna, claim);
 
 	CHECK_FALSE(claims.RemoveNode(Anna, NodeA));
-	claims.RemoveNode(NodeA);
+	claims.OnNodeLost(NodeA, LinkA);
 	CHECK(claims.GetNode(Anna) == NodeB);
 	CHECK_FALSE(IsFree(Anna));
 
@@ -185,7 +186,7 @@ TEST_CASE_METHOD(HeldFixture, "A lost node has no characters any more", "[charac
 	const uint64 berta = Take(Berta);
 	claims.SetNode(Berta, NodeA);
 
-	claims.RemoveNode(NodeA);
+	claims.OnNodeLost(NodeA, LinkA);
 	CHECK(IsFree(Anna));
 
 	// Her session is still there and may go on elsewhere.
@@ -255,10 +256,10 @@ TEST_CASE_METHOD(HeldFixture, "A character is given back when its data is writte
 	SECTION("Once, even if the node is lost together with the session")
 	{
 		claims.SetNode(Anna, NodeA);
-		claims.RemoveNode(NodeA);
+		claims.OnNodeLost(NodeA, LinkA);
 		claims.EndUse(Anna, claim);
 		claims.EndUse(Anna, claim);
-		claims.RemoveNode(NodeA);
+		claims.OnNodeLost(NodeA, LinkA);
 		CHECK(writes.GetKeys() == std::vector<uint64>{ Anna });
 	}
 
@@ -273,6 +274,39 @@ TEST_CASE_METHOD(HeldFixture, "A character is given back when its data is writte
 		const auto next = Ask(otherClaims, Anna);
 		claims.EndUse(Anna, claim);
 		writes.Write();
+		Deliver();
+		CHECK(*next != 0);
+		CHECK(*next != Refused);
+	}
+}
+
+TEST_CASE_METHOD(HeldFixture, "A character that was on a lost node is free when the node has said what it keeps", "[character_claims]")
+{
+	directory.GetClaims().OnNodeLinked(NodeA, LocalWorker, LinkA);
+	std::vector<NodeId> writing;
+	directory.GetClaims().writeKept.connect([&writing](const NodeId node, const KeptStay&, uint64) { writing.push_back(node); });
+	const uint64 claim = Take(Anna);
+	const CharacterStay stay = claims.SetNode(Anna, NodeA);
+
+	SECTION("unless it went on elsewhere")
+	{
+		claims.OnNodeLost(NodeA, LinkA);
+		claims.SetNode(Anna, NodeB);
+		claims.RemoveNode(Anna, NodeB);
+		claims.EndUse(Anna, claim);
+		CHECK(IsFree(Anna));
+	}
+	SECTION("and that is written")
+	{
+		claims.OnNodeLost(NodeA, LinkA);
+		claims.EndUse(Anna, claim);
+		const auto next = Ask(otherClaims, Anna);
+		CHECK(*next == 0);
+		directory.GetClaims().OnWorkerLinkLost(NodeA, { LocalWorker, LinkA, { { Anna, stay } } });
+		Deliver();
+		CHECK(writing == std::vector<NodeId>{ NodeA });
+		CHECK(*next == 0);
+		directory.GetClaims().OnKeptWritten(NodeA, { Anna, stay });
 		Deliver();
 		CHECK(*next != 0);
 		CHECK(*next != Refused);

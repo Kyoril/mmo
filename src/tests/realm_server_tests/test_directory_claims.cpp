@@ -380,3 +380,298 @@ TEST_CASE_METHOD(ClaimFixture, "A claim that is granted too late does not keep t
 	Claim(3);
 	CHECK(TakeLog() == Lines{ "claim 3 yes" });
 }
+
+namespace
+{
+	constexpr NodeId NodeA = 1;
+	constexpr NodeId NodeB = 2;
+
+	/// Two workers, each linked to two nodes. Worker n and node A have link n0, with node B n1.
+	struct KeptFixture : ClaimFixture
+	{
+		CharacterRegistry& claims = directory.GetClaims();
+
+		KeptFixture()
+		{
+			claims.writeKept.connect([this](const NodeId node, const KeptStay& kept, const uint64 session)
+			{
+				log.push_back("write " + Describe(node, kept) + " as " + std::to_string(session));
+			});
+			claims.forgetKept.connect([this](const NodeId node, const KeptStay& kept) { log.push_back("forget " + Describe(node, kept)); });
+			for (const WorkerId worker : { LocalWorker, OtherWorker })
+			{
+				claims.OnNodeLinked(NodeA, worker, worker * 10);
+				claims.OnNodeLinked(NodeB, worker, worker * 10 + 1);
+			}
+		}
+
+		static std::string Describe(const NodeId node, const KeptStay& kept)
+		{
+			return std::to_string(node) + ": " + std::to_string(kept.character) + "/" + std::to_string(kept.stay.session) + "." + std::to_string(kept.stay.number);
+		}
+
+		/// A node says what it keeps of Anna for the first worker: the session and the number of the stays.
+		void Report(const NodeId node, const std::vector<CharacterStay>& stays = {})
+		{
+			WorkerLinkReport report{ LocalWorker, LocalWorker * 10 + node - NodeA, {} };
+			for (const CharacterStay& stay : stays)
+			{
+				report.kept.emplace_back(Anna, stay);
+			}
+			claims.OnWorkerLinkLost(node, report);
+			Deliver();
+		}
+
+		void Written(const NodeId node, const CharacterStay& stay)
+		{
+			claims.OnKeptWritten(node, { Anna, stay });
+			Deliver();
+		}
+
+		void ReleaseTo(const uint64 claim, const NodeId keeper) { Tell(ReleaseCharacter{ Anna, claim, keeper, LocalWorker * 10 + keeper - NodeA }); }
+
+		void LoseWorker(const WorkerId worker = LocalWorker)
+		{
+			directory.RemoveWorker(worker);
+			Deliver();
+		}
+
+		void LoseNode(const NodeId node)
+		{
+			claims.OnNodeLost(node);
+			Deliver();
+		}
+	};
+}
+
+TEST_CASE_METHOD(KeptFixture, "A login waits until the node has written what it kept", "[directory_claims]")
+{
+	Claim(1);
+	Claim(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	LoseWorker();
+	Report(NodeB);
+	CHECK(TakeLog().empty());
+
+	Report(NodeA, { { 1, 1 } });
+	CHECK(TakeLog() == Lines{ "write 1: 10/1.1 as 2" });
+
+	// Others do not answer for it.
+	Written(NodeB, { 1, 1 });
+	Written(NodeA, { 1, 2 });
+	CHECK(TakeLog().empty());
+	Written(NodeA, { 1, 1 });
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+
+	// It is granted with a number of its own, so that nothing late gets in between.
+	CHECK(numbers.numbers[Anna] == 3);
+	Written(NodeA, { 1, 1 });
+	Claim(2, OtherWorker);
+	CHECK(TakeLog().empty());
+}
+
+TEST_CASE_METHOD(KeptFixture, "A character nobody kept is free as soon as all nodes have reported", "[directory_claims]")
+{
+	Claim(1);
+	SECTION("and somebody waits")
+	{
+		Claim(1, OtherWorker);
+		TakeLog();
+		LoseWorker();
+		Report(NodeA);
+		CHECK(TakeLog().empty());
+		Report(NodeB);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	SECTION("and somebody comes later")
+	{
+		TakeLog();
+		Report(NodeB);
+		LoseWorker();
+		Report(NodeA);
+		Claim(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	SECTION("or are gone")
+	{
+		Claim(1, OtherWorker);
+		TakeLog();
+		LoseWorker();
+		Report(NodeA);
+		LoseNode(NodeB);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	CHECK(numbers.numbers[Anna] == 2);
+}
+
+TEST_CASE_METHOD(KeptFixture, "A lost worker waits for nothing", "[directory_claims]")
+{
+	Claim(1, OtherWorker);
+	Claim(1);
+	Claim(2);
+	Claim(2, OtherWorker);
+	TakeLog();
+	LoseWorker();
+	Release(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
+
+	SECTION("nor gets what was on the way to it")
+	{
+		Release(2, OtherWorker);
+		numbers.isHeld = true;
+		Claim(3);
+		LoseWorker();
+		Claim(3, OtherWorker);
+		numbers.Work();
+		numbers.Work();
+		Deliver();
+		CHECK(TakeLog() == Lines{ "claim 3 yes" });
+	}
+}
+
+TEST_CASE_METHOD(KeptFixture, "Two nodes write in the order of their stays", "[directory_claims]")
+{
+	Claim(1);
+	Claim(1, OtherWorker);
+	TakeLog();
+	LoseWorker();
+	Report(NodeA, { { 1, 2 } });
+	Report(NodeB, { { 1, 1 }, { 1, 3 } });
+	CHECK(TakeLog() == Lines{ "write 2: 10/1.1 as 2" });
+	Written(NodeB, { 1, 1 });
+	CHECK(TakeLog() == Lines{ "write 1: 10/1.2 as 3" });
+	Written(NodeA, { 1, 2 });
+	CHECK(TakeLog() == Lines{ "write 2: 10/1.3 as 4" });
+	Written(NodeB, { 1, 3 });
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(KeptFixture, "A node that dies while it keeps a character lets it go", "[directory_claims]")
+{
+	Claim(1);
+	Claim(1, OtherWorker);
+	TakeLog();
+	LoseWorker();
+	Report(NodeA, { { 1, 1 } });
+
+	SECTION("while it writes")
+	{
+		Report(NodeB, { { 1, 2 } });
+		CHECK(TakeLog() == Lines{ "write 1: 10/1.1 as 2" });
+		LoseNode(NodeA);
+		CHECK(TakeLog() == Lines{ "write 2: 10/1.2 as 3" });
+		LoseNode(NodeB);
+	}
+	SECTION("while its turn is prepared")
+	{
+		numbers.isHeld = true;
+		Report(NodeB);
+		LoseNode(NodeA);
+		CHECK(TakeLog().empty());
+		numbers.Work();
+		numbers.Work();
+		Deliver();
+	}
+	SECTION("before its turn")
+	{
+		LoseNode(NodeA);
+		Report(NodeB);
+	}
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(KeptFixture, "A character given back with a keeper waits for that node, also if the report came first", "[directory_claims]")
+{
+	Claim(1);
+	Claim(2);
+	TakeLog();
+	SECTION("before the report")
+	{
+		ReleaseTo(1, NodeA);
+		CHECK(TakeLog().empty());
+		Report(NodeA, { { 1, 2 } });
+	}
+	SECTION("after it")
+	{
+		Report(NodeA, { { 1, 2 } });
+		CHECK(TakeLog().empty());
+		ReleaseTo(1, NodeA);
+	}
+	CHECK(TakeLog() == Lines{ "write 1: 10/1.2 as 2" });
+
+	// The worker lives and says it again, or not any more.
+	Release(1);
+	LoseWorker(OtherWorker);
+	CHECK(TakeLog().empty());
+	Written(NodeA, { 1, 2 });
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
+}
+
+TEST_CASE_METHOD(KeptFixture, "Only the keeper has something the worker did not get", "[directory_claims]")
+{
+	Claim(1);
+	Claim(2);
+	TakeLog();
+	Report(NodeB, { { 1, 1 } });
+	ReleaseTo(1, NodeA);
+	CHECK(TakeLog() == Lines{ "forget 2: 10/1.1" });
+	Report(NodeB, { { 1, 1 } });
+	CHECK(TakeLog() == Lines{ "forget 2: 10/1.1" });
+	Report(NodeA);
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
+}
+
+TEST_CASE_METHOD(KeptFixture, "A character given back in order makes the nodes forget it", "[directory_claims]")
+{
+	Claim(1);
+	TakeLog();
+	SECTION("before")
+	{
+		Report(NodeA, { { 1, 1 }, { 1, 2 } });
+		CHECK(TakeLog().empty());
+		Release(1);
+	}
+	SECTION("after, when nobody has it")
+	{
+		Release(1);
+		Report(NodeA, { { 1, 1 }, { 1, 2 } });
+	}
+	CHECK(TakeLog() == Lines{ "forget 1: 10/1.1", "forget 1: 10/1.2" });
+
+	// Somebody else has it by now. Nothing old may be written over what it does.
+	Claim(1, OtherWorker);
+	Report(NodeB, { { 1, 3 } });
+	CHECK(TakeLog() == Lines{ "claim 1 yes", "forget 2: 10/1.3" });
+	Release(1, OtherWorker);
+	CHECK(TakeLog().empty());
+}
+
+TEST_CASE_METHOD(KeptFixture, "What the database cannot do before a kept character is written", "[directory_claims]")
+{
+	Claim(1);
+	Claim(1, OtherWorker);
+	TakeLog();
+	LoseWorker();
+	Report(NodeB, { { 1, 2 } });
+
+	SECTION("is tried again after a second if it was an error")
+	{
+		numbers.isBroken = true;
+		Report(NodeA, { { 1, 1 } });
+		claims.Update();
+		Deliver();
+		CHECK(TakeLog().empty());
+		numbers.isBroken = false;
+		claims.Update();
+		Deliver();
+		CHECK(TakeLog() == Lines{ "write 1: 10/1.1 as 2" });
+		claims.Update();
+		CHECK(TakeLog().empty());
+	}
+	SECTION("lets it go if there is no such character")
+	{
+		numbers.missing.insert(Anna);
+		Report(NodeA, { { 1, 1 } });
+		CHECK(TakeLog() == Lines{ "forget 1: 10/1.1", "forget 2: 10/1.2", "claim 1 no" });
+	}
+}

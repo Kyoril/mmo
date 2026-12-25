@@ -33,6 +33,7 @@ namespace mmo
 	class Player;
 	class PlayerManager;
 	class AsyncDatabase;
+	class KeptSavesWriter;
 	class PetModule;
 	struct PersistentPetData;
 
@@ -56,6 +57,7 @@ namespace mmo
 			PlayerManager& playerManager,
 			AsyncDatabase& database,
 			const CharacterWriter& characterWriter,
+			const KeptSavesWriter& keptSavesWriter,
 			PetModule& petModule);
 
 		/// @copydoc INodeSession::HandlePacket
@@ -177,6 +179,9 @@ namespace mmo
 		const String m_publicAddress;
 		const uint16 m_publicPort;
 
+		/// The number of the link, see NodeServer.
+		const uint64 m_linkNumber;
+
 		/// nullptr when the node is lost. Database requests may come back later than that.
 		LinkSession* m_link;
 
@@ -184,6 +189,7 @@ namespace mmo
 		PlayerManager& m_playerManager;
 		AsyncDatabase& m_database;
 		const CharacterWriter& m_characterWriter;
+		const KeptSavesWriter& m_keptSavesWriter;
 		PetModule& m_petModule;
 		JoinCallbackRegistry m_joinCallbacks;
 		SubsystemStatusArray m_subsystemStatus = MakeUnavailableSubsystemArray();
@@ -260,6 +266,9 @@ namespace mmo
 
 		/// Writes one of the saves realm_world_packet::SaveDone names, and says so.
 		PacketParseResult OnSave(auth::IncomingPacket& packet);
+
+		/// Writes what the node kept of a character whose own worker is lost, and says so.
+		PacketParseResult OnKeptSaves(auth::IncomingPacket& packet);
 
 		/// Reads the content of a save and writes it.
 		/// @returns false if it makes no sense.

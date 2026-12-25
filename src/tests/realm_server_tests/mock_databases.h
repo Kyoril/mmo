@@ -114,6 +114,7 @@ struct MockPetDatabase : IPetDatabase
         std::vector<PersistentPetData> pets;
         std::vector<uint64> removedPetIds;
         uint64 session = 0;
+        bool isComplete = false;
     };
     std::vector<SaveCall> saves;
 
@@ -138,9 +139,9 @@ struct MockPetDatabase : IPetDatabase
         return it != petsByCharacter.end() ? it->second : std::vector<PersistentPetData>{};
     }
 
-    SaveResult SaveCharacterPets(uint64 characterId, uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds) override
+    SaveResult SaveCharacterPets(uint64 characterId, uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds, bool isComplete) override
     {
-        saves.push_back({ characterId, pets, removedPetIds, session });
+        saves.push_back({ characterId, pets, removedPetIds, session, isComplete });
         if (failingSaves.count(saves.size() - 1) != 0)
         {
             if (isThrowing)

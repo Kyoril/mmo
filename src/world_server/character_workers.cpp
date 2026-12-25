@@ -4,7 +4,7 @@
 
 namespace mmo
 {
-	void CharacterWorkers::Set(const uint64 character, const WorkerId worker, const uint32 stay)
+	void CharacterWorkers::Set(const uint64 character, const WorkerId worker, const CharacterStay& stay)
 	{
 		m_workers[character] = { worker, stay };
 	}
@@ -15,18 +15,18 @@ namespace mmo
 		return it != m_workers.end() ? std::make_optional(it->second.worker) : std::nullopt;
 	}
 
-	uint32 CharacterWorkers::GetStay(const uint64 character) const
+	CharacterStay CharacterWorkers::GetStay(const uint64 character) const
 	{
 		const auto it = m_workers.find(character);
-		return it != m_workers.end() ? it->second.number : 0;
+		return it != m_workers.end() ? it->second.stay : CharacterStay();
 	}
 
 	std::vector<uint64> CharacterWorkers::GetOf(const WorkerId worker) const
 	{
 		std::vector<uint64> characters;
-		for (const auto& [character, stay] : m_workers)
+		for (const auto& [character, owner] : m_workers)
 		{
-			if (stay.worker == worker)
+			if (owner.worker == worker)
 			{
 				characters.push_back(character);
 			}

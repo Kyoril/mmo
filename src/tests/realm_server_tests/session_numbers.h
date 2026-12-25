@@ -7,6 +7,7 @@
 #include <deque>
 #include <functional>
 #include <optional>
+#include <set>
 #include <unordered_map>
 #include <utility>
 
@@ -21,6 +22,9 @@ namespace mmo
 
 		/// Whether the database cannot be reached.
 		bool isBroken = false;
+
+		/// Characters that do not exist.
+		std::set<uint64> missing;
 
 		/// Whether requests wait until Work.
 		bool isHeld = false;
@@ -44,7 +48,7 @@ namespace mmo
 			{
 				const auto [character, raised] = std::move(waiting.front());
 				waiting.pop_front();
-				raised(isBroken ? std::nullopt : std::optional(++numbers[character]));
+				raised(isBroken ? std::nullopt : std::optional(missing.contains(character) ? 0 : ++numbers[character]));
 			}
 		}
 	};

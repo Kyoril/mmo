@@ -18,6 +18,8 @@ namespace mmo
 		: m_timerQueue(timerQueue)
 		, m_project(project)
 		, m_links(ioService, &GetAsyncTimeMs)
+		, m_saves([this](const SaveKeeper::WritePacket& write) { m_links.SendToHub(write); },
+			[this](const WorkerId worker, const SaveKeeper::WritePacket& write) { m_links.SendTo(worker, write); })
 		, m_name(std::move(name))
 		, m_passwordHash(passwordHash)
 		, m_maps(std::move(maps))
@@ -26,14 +28,15 @@ namespace mmo
 		m_links.SetHandlers([this](auth::IncomingPacket& packet) { return OnHubPacket(packet); },
 			[this](const WorkerId worker, auth::IncomingPacket& packet) { return OnWorkerPacket(worker, packet); });
 		m_links.loggedIn.connect([this]() { AnnounceMaps(); });
-		m_links.workerLinked.connect([this](WorkerId)
+		m_links.workerLinked.connect([this](const WorkerId worker)
 		{
+			m_saves.OnWorkerLinked(worker);
 			if (!std::exchange(m_isReady, true))
 			{
 				ready();
 			}
 		});
-		m_links.workerLost.connect([this](const WorkerId worker) { Fail("lost the link to worker " + std::to_string(worker)); });
+		m_links.workerLost.connect([this](const WorkerId worker, const uint64 link) { RemoveWorker(worker, link); });
 		m_links.realmLost.connect([this]() { Fail("lost the realm"); });
 	}
 
@@ -75,6 +78,11 @@ namespace mmo
 
 	PacketParseResult LoadNode::OnHubPacket(auth::IncomingPacket& packet)
 	{
+		if (const auto result = m_saves.HandleHubPacket(packet))
+		{
+			return *result;
+		}
+
 		switch (packet.GetId())
 		{
 		case auth::realm_world_packet::CreateShard: return OnCreateShard(packet);
@@ -100,6 +108,7 @@ namespace mmo
 		case auth::realm_world_packet::PlayerCharacterLeave: return OnCharacterLeave(packet);
 		case auth::realm_world_packet::PlayerGroupChanged: return OnGroupChanged(packet);
 		case auth::realm_world_packet::SaveDone: return OnSaveDone(packet);
+		case auth::realm_world_packet::KeptSavesDone: return m_saves.OnKeptSavesDone(worker, packet);
 
 		// Expected and without meaning for a node that simulates nothing.
 		case auth::realm_world_packet::ProxyPacket:
@@ -146,7 +155,7 @@ namespace mmo
 					writer << item;
 				}
 			});
-		m_pendingSaves[save] = GetAsyncTimeMs();
+		m_pendingSaves[save] = { GetAsyncTimeMs(), it->second.worker };
 	}
 
 	void LoadNode::SendGroupUpdate(const uint64 guid)
@@ -310,7 +319,7 @@ namespace mmo
 		character.data = std::make_unique<CharacterData>();
 		character.joined = GetAsyncTimeMs();
 		character.worker = worker;
-		if (!(packet >> *character.data >> io::read<uint32>(character.stay)))
+		if (!(packet >> *character.data) || !character.stay.Read(packet))
 		{
 			return PacketParseResult::Disconnect;
 		}
@@ -409,7 +418,7 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		m_unwrittenSaves.Remove(guid, save);
+		m_saves.OnSaveDone(guid, save);
 		const auto it = m_pendingSaves.find(save);
 		if (it == m_pendingSaves.end())
 		{
@@ -420,7 +429,7 @@ namespace mmo
 			return PacketParseResult::Pass;
 		}
 
-		const GameTime duration = GetAsyncTimeMs() - it->second;
+		const GameTime duration = GetAsyncTimeMs() - it->second.sent;
 		m_pendingSaves.erase(it);
 		if (result == 0)
 		{
@@ -463,6 +472,27 @@ namespace mmo
 		}
 	}
 
+	void LoadNode::RemoveWorker(const WorkerId worker, const uint64 link)
+	{
+		std::vector<uint64> lost;
+		for (const auto& [guid, character] : m_characters)
+		{
+			if (character.worker == worker)
+			{
+				lost.push_back(guid);
+			}
+		}
+		WLOG("Node " << m_name << " lost worker " << worker << " and " << lost.size() << " characters");
+		for (const uint64 guid : lost)
+		{
+			RemoveCharacter(guid, auth::world_left_reason::Disconnect, false);
+		}
+
+		// Whether they are written now shows in the number of unwritten saves, not in their time.
+		std::erase_if(m_pendingSaves, [worker](const auto& pending) { return pending.second.worker == worker; });
+		m_saves.OnWorkerLost(worker, link);
+	}
+
 	void LoadNode::DestroyIfUnused(const InstanceId& instanceId)
 	{
 		const auto it = m_instances.find(instanceId);
@@ -498,9 +528,7 @@ namespace mmo
 		io::Writer writer(sink);
 		write(writer);
 
-		const UnwrittenSaves::Save& save = m_unwrittenSaves.Add(guid, character.worker, character.stay, opCode, 0, std::move(content));
-		m_links.SendTo(character.worker, [guid, &save](auth::OutgoingPacket& packet) { UnwrittenSaves::Write(packet, guid, save); });
-		return save.number;
+		return m_saves.Save(guid, character.worker, character.stay, opCode, 0, std::move(content));
 	}
 
 	std::shared_ptr<GamePlayerS> LoadNode::BuildCharacter(const CharacterData& data) const

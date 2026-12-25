@@ -198,7 +198,7 @@ namespace mmo
 			}
 		};
 		const auto failed = [handler]() { handler(SaveResult::Failed); };
-		m_database.asyncRequestKeyedOrFail(characterGuid, handler, failed, &IPetDatabase::SaveCharacterPets, characterGuid, session, std::move(changed), std::move(removed));
+		m_database.asyncRequestKeyedOrFail(characterGuid, handler, failed, &IPetDatabase::SaveCharacterPets, characterGuid, session, std::move(changed), std::move(removed), false);
 	}
 
 	void PetModule::CreatePet(const uint64 characterGuid, const uint64 session, const PersistentPetData& request, CreatedCallback created)
