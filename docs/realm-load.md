@@ -96,7 +96,7 @@ workers, nodes, login server and database shared the machine. The members of a g
 | Main thread | 40.4 / 38.8 % | 11.9 / 11.4 % | 15.6 to 16.0 % |
 | Memory | 455 / 454 MB | 50 MB | 228 MB |
 | Saves (99 %) | 183 / 209 ms | | 83 / 81 ms |
-| Whispers (99 %) | 175 / 168 ms | | 73 / 71 ms |
+| Whispers (99 %) | 168 / 163 ms | | 73 / 71 ms |
 | Logins (99 %) | 316 / 293 ms | | 143 / 116 ms |
 
 Together they need little more processor time than one process, and none of them is near a limit. What the hub does grows with all players of the realm, so
