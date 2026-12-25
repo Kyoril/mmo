@@ -14,6 +14,7 @@
 #include "asio/post.hpp"
 #include "asio/write.hpp"
 #include "auth_protocol/auth_connection.h"
+#include "auth_protocol/srp_server.h"
 #include "base/constants.h"
 #include "base/sha1.h"
 #include "game_protocol/game_protocol.h"
@@ -45,6 +46,15 @@ namespace
 
 		void Write(io::Writer&) const {}
 		[[nodiscard]] bool Read(io::Reader&) { return true; }
+	};
+
+	struct Letter
+	{
+		static constexpr MessageId Id = static_cast<MessageId>(60003);
+		String text;
+
+		void Write(io::Writer& writer) const { writer << io::write_dynamic_range<uint32>(text); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read_container<uint32>(text)); }
 	};
 
 	const Endpoint Directory = Endpoint::Service(ServiceId::Directory);
@@ -155,6 +165,9 @@ namespace
 		/// How many connections there were.
 		uint32 connections = 0;
 
+		/// How many were tried, including those that were refused.
+		uint32 attempts = 0;
+
 	private:
 		struct Pair
 		{
@@ -184,6 +197,7 @@ namespace
 					return;
 				}
 
+				++attempts;
 				if (!m_isBroken)
 				{
 					++connections;
@@ -476,7 +490,12 @@ TEST_CASE("After thirty seconds without a connection both sides give up", "[real
 	f.wire.SetBroken(true);
 	f.RunIdle();
 
-	f.Pass(constants::OneSecond * 27);
+	// Once a second.
+	const uint32 attempts = f.wire.attempts;
+	const GameTime later = f.now + constants::OneSecond * 5;
+	REQUIRE(f.PassUntil([&f, later]() { return f.now >= later; }));
+	CHECK(f.wire.attempts <= attempts + 6);
+	f.Pass(constants::OneSecond * 22);
 	CHECK(f.signals == std::vector<int32>{ 1 });
 	CHECK(worker.hubLost == 0);
 
@@ -493,12 +512,19 @@ TEST_CASE("After thirty seconds without a connection both sides give up", "[real
 
 	SECTION("It does not")
 	{
+		int32 completed = 0;
+		worker.bus.Request(worker.bus.GetWorker(), Directory, Question{}, [&completed](const std::optional<Note>& answer)
+		{
+			CHECK_FALSE(answer);
+			++completed;
+		}, constants::OneMinute * 10);
 		f.Pass(constants::OneSecond * 2);
 		CHECK(f.signals == std::vector<int32>{ 1 });
 		CHECK(worker.hubLost == 0);
 		f.Pass(constants::OneSecond * 2);
 		CHECK(f.signals == std::vector<int32>{ 1, -1 });
 		CHECK(worker.hubLost == 1);
+		CHECK(completed == 1);
 
 		f.wire.SetBroken(false);
 		f.Pass(constants::OneSecond * 40);
@@ -576,6 +602,86 @@ TEST_CASE("A worker speaks in its own name only", "[realm_links]")
 	worker.bus.Send(worker.bus.GetWorker(), Directory, Note{ 3 });
 	REQUIRE(f.RunUntil([&]() { return !f.received.empty(); }));
 	CHECK(f.received == std::vector<std::pair<Endpoint, uint32>>{ { Endpoint::Worker(1), 3 } });
+}
+
+TEST_CASE("A hub that does not know the password is not trusted", "[realm_links]")
+{
+	/// Lets everybody in.
+	struct FalseHub final : auth::IConnectionListener
+	{
+		std::shared_ptr<auth::Connection> connection;
+		int32 proofs = 0;
+		int32 greetings = 0;
+
+		void connectionLost() override {}
+		void connectionMalformedPacket() override {}
+		PacketParseResult connectionPacketReceived(auth::IncomingPacket& packet) override
+		{
+			if (packet.GetId() == auth::realm_link_packet::LogonChallenge)
+			{
+				BigNumber salt;
+				salt.setRand(32 * 8);
+				BigNumber verifier;
+				verifier.setRand(32 * 8);
+				SrpServer srp{ salt, verifier };
+				connection->sendSinglePacket([challenge = srp.GenerateChallenge()](auth::OutgoingPacket& answer)
+				{
+					answer.Start(auth::realm_link_packet::LogonChallenge);
+					answer << io::write<uint8>(auth::auth_result::Success) << io::write_range(challenge.B.asByteArray(32)) << io::write_range(challenge.s.asByteArray(32));
+					answer.Finish();
+				});
+			}
+			else if (packet.GetId() == auth::realm_link_packet::LogonProof)
+			{
+				++proofs;
+				connection->sendSinglePacket([](auth::OutgoingPacket& answer)
+				{
+					answer.Start(auth::realm_link_packet::LogonProof);
+					answer << io::write<uint8>(auth::auth_result::Success) << io::write_range(SHA1Hash{});
+					answer.Finish();
+				});
+			}
+			else
+			{
+				++greetings;
+			}
+			return PacketParseResult::Pass;
+		}
+	};
+
+	LinkFixture f;
+	FalseHub falseHub;
+	auth::Server server{ f.io, 0, [](asio::io_service& service) { return auth::Connection::create(service, nullptr); }, Loopback };
+	server.connected().connect([&falseHub](const std::shared_ptr<auth::Connection>& connection)
+	{
+		falseHub.connection = connection;
+		connection->setListener(falseHub);
+		connection->startReceiving();
+	});
+	server.startAccept();
+
+	TestWorker worker{ f, "WORKER1", Password, server.GetPort() };
+	REQUIRE(f.RunUntil([&]() { return falseHub.proofs > 0; }));
+	f.RunIdle();
+	CHECK(falseHub.greetings == 0);
+	CHECK(worker.ready.empty());
+	falseHub.connection->resetListener();
+}
+
+TEST_CASE("A message that is too large is left out and the link stays", "[realm_links]")
+{
+	LinkFixture f;
+	TestWorker worker{ f };
+	REQUIRE(f.RunUntil([&]() { return !worker.ready.empty(); }));
+	int32 letters = 0;
+	f.bus.Handle<Letter>(Directory, [&letters](Endpoint, const Letter&) { ++letters; });
+
+	worker.bus.Send(worker.bus.GetWorker(), Directory, Letter{ String(RemoteMessage::MaxPayloadSize * 3, 'a') });
+	worker.bus.Send(worker.bus.GetWorker(), Directory, Letter{ String(RemoteMessage::MaxPayloadSize / 2, 'a') });
+	worker.bus.Send(worker.bus.GetWorker(), Directory, Note{ 1 });
+	REQUIRE(f.RunUntil([&]() { return !f.received.empty(); }));
+	CHECK(letters == 1);
+	CHECK(f.wire.connections == 1);
 }
 
 TEST_CASE("A new process with the name of an old one takes its place", "[realm_links]")
@@ -788,6 +894,11 @@ TEST_CASE_METHOD(PeerFixture, "A broken link between workers comes back without 
 		first.peerWire.SetBroken(true);
 	}
 	REQUIRE(PassUntil([this]() { return second->bus.GetWorkers() == std::vector<WorkerId>{ 2, 3 } && first.bus.GetWorkers() == std::vector<WorkerId>{ 1 }; }));
+
+	// Two workers try it once a second.
+	const uint32 before = first.peerWire.attempts;
+	Pass(constants::OneSecond * 5);
+	CHECK(first.peerWire.attempts <= before + 12);
 	CHECK(RunUntil([&completed]() { return completed == 1; }));
 	ask();
 	CHECK(RunUntil([&completed]() { return completed == 2; }));
@@ -833,6 +944,27 @@ TEST_CASE_METHOD(PeerFixture, "A lost worker is forgotten by the others", "[real
 	TestWorker successor{ *this, "WORKER3" };
 	const std::vector<WorkerId> all{ 1, 2, 4 };
 	CHECK(PassUntil([&]() { return first.bus.GetWorkers() == all && second->bus.GetWorkers() == all && successor.bus.GetWorkers() == all; }));
+}
+
+TEST_CASE("A worker that only the hub lost is cut off from the others as well", "[realm_links]")
+{
+	LinkFixture f;
+	Wire ownWire{ f.io, f.hub.GetPort() };
+	TestWorker first{ f };
+	REQUIRE(f.RunUntil([&]() { return !first.ready.empty(); }));
+	TestWorker second{ f, "WORKER2", Password, ownWire.GetPort() };
+	const auto areLinked = [&]() { return first.bus.GetWorkers().size() == 2 && second.bus.GetWorkers().size() == 2; };
+	REQUIRE(f.PassUntil(areLinked));
+
+	ownWire.SetBroken(true);
+	f.Pass(constants::OneSecond * 20);
+	CHECK(areLinked());
+
+	// Its characters are given to others now.
+	REQUIRE(f.PassUntil([&]() { return f.signals == std::vector<int32>{ 1, 2, -2 }; }));
+	CHECK(f.RunUntil([&]() { return first.bus.GetWorkers() == std::vector<WorkerId>{ 1 }; }));
+	f.Pass(constants::OneSecond * 10);
+	CHECK(first.bus.GetWorkers() == std::vector<WorkerId>{ 1 });
 }
 
 TEST_CASE("Only peers that know the secret are linked", "[realm_links]")

@@ -174,6 +174,27 @@ TEST_CASE("Open requests end when the way to the receiver is gone", "[messages][
 	CHECK(toHub == Answers{ std::nullopt });
 }
 
+TEST_CASE("Losing the hub ends the requests to it, not those to workers", "[messages][routes]")
+{
+	LinkedBusFixture f;
+	Answers toHub;
+	Answers toSecond;
+	Answers toItself;
+	f.hub.bus.Answer<Question>(Directory, [](Endpoint, const Question&, const std::function<void(Note)>&) {});
+	f.second.bus.Answer<Question>(Second, [](Endpoint, const Question&, const std::function<void(Note)>&) {});
+	f.first.bus.Answer<Question>(First, [](Endpoint, const Question&, const std::function<void(Note)>&) {});
+	f.first.bus.Request(First, Directory, Question{ 1 }, CollectIn(toHub));
+	f.first.bus.Request(First, Second, Question{ 2 }, CollectIn(toSecond));
+	f.first.bus.Request(First, First, Question{ 3 }, CollectIn(toItself));
+	f.DeliverAll();
+
+	f.first.bus.RemoveHubRoute();
+	f.DeliverAll();
+	CHECK(toHub == Answers{ std::nullopt });
+	CHECK(toSecond.empty());
+	CHECK(toItself.empty());
+}
+
 TEST_CASE("An answer for a process that is gone goes nowhere", "[messages][routes]")
 {
 	LinkedBusFixture f;
@@ -220,6 +241,8 @@ TEST_CASE("An event reaches every subscriber once, and only links with a subscri
 	f.hub.bus.Publish(Directory, Note{ 1 });
 	CHECK(f.hubToFirst.packets.size() == 1);
 	CHECK(f.hubToSecond.packets.empty());
+	f.hub.bus.Publish(Directory, Question{ 1 });
+	CHECK(f.hubToFirst.packets.size() == 1);
 	f.DeliverAll();
 	CHECK(received == std::vector<std::string>{ "hub 1", "first 1", "first again 1" });
 
