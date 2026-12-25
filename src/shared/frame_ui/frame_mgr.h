@@ -3,6 +3,7 @@
 #pragma once
 
 #include "frame.h"
+#include "frame_sound.h"
 #include "key.h"
 #include "localization.h"
 #include "localizer.h"
@@ -95,6 +96,15 @@ namespace mmo
 		const Size& GetNativeResolution() const { return m_nativeResolution; }
 
 		void SetCursorIcon(TexturePtr cursorIconTexture, const Size size);
+
+	public:
+		/// Fired when something happened to a frame that may be heard, with the frame's sound set.
+		signal<void(const String& soundSet, FrameSoundEvent event)> FrameSound;
+
+		/// Called by a frame when something happened to it that may be heard. Raises FrameSound unless the
+		/// frame has no sound set, or nobody would connect the sound with anything: while the ui is being
+		/// loaded, while the ui is hidden, and for the hover of a button that is disabled or gone.
+		void NotifyFrameSound(const Frame& frame, FrameSoundEvent event);
 
 	public:
 		/// Contains info about a font map.
@@ -283,6 +293,9 @@ namespace mmo
 
 		/// See SetUiHidden.
 		bool m_uiHidden = false;
+
+		/// Whether LoadUIFile is running. Frames set themselves up then, which is not to be heard.
+		bool m_loadingUi = false;
 
 		/// A map of font infos, keyed by a unique name. This is useful to make
 		/// setting fonts in xml easier.

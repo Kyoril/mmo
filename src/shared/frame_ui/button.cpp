@@ -67,6 +67,7 @@ namespace mmo
 
 	void Button::OnMouseEnter()
 	{
+		FrameManager::Get().NotifyFrameSound(*this, frame_sound_event::Hover);
 		Frame::OnMouseEnter();
 
 		if (m_state != button_state::Pushed)
@@ -77,12 +78,19 @@ namespace mmo
 
 	void Button::OnMouseLeave()
 	{
+		FrameManager::Get().NotifyFrameSound(*this, frame_sound_event::HoverEnd);
 		Frame::OnMouseLeave();
 
 		if (m_state != button_state::Pushed)
 		{
 			SetButtonState(button_state::Normal);
 		}
+	}
+
+	bool Button::OnClick(MouseButton button)
+	{
+		FrameManager::Get().NotifyFrameSound(*this, frame_sound_event::Click);
+		return Frame::OnClick(button);
 	}
 
 	void Button::SetButtonState(const ButtonState state)

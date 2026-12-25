@@ -44,6 +44,8 @@ namespace mmo
 
 		virtual void OnMouseLeave() override;
 
+		virtual bool OnClick(MouseButton button) override;
+
 		void SetButtonState(const ButtonState state);
 
 		bool IsChecked() const { return IsCheckable() && m_checked; }
@@ -55,6 +57,9 @@ namespace mmo
 		void SetCheckable(const bool checkable) { m_checkable = checkable; Invalidate(); }
 
 		ButtonState GetButtonState() const { return m_state; }
+
+	protected:
+		[[nodiscard]] const char* GetDefaultSoundSet() const override { return "Button"; }
 
 	private:
 		/// Executed when the Checked property was changed.
