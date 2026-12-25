@@ -21,6 +21,10 @@ namespace mmo
 		/// @param raise Raises the session number of a character in the database.
 		explicit DirectoryService(MessageBus& bus, CharacterRegistry::Raise raise);
 
+	public:
+		/// A worker is lost, and with it all its sessions.
+		void RemoveWorker(WorkerId worker);
+
 	private:
 		struct Session
 		{

@@ -280,6 +280,38 @@ TEST_CASE_METHOD(ClaimFixture, "A character is granted when its number is stored
 	}
 }
 
+TEST_CASE_METHOD(ClaimFixture, "The accounts of a lost worker are free", "[directory_accounts]")
+{
+	Open(1);
+	Open(1, OtherWorker, 8);
+	Open(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "open 1 yes", "open 1 yes", "kick 1/1 0" });
+
+	SECTION("for a login that waited")
+	{
+		directory.RemoveWorker(LocalWorker);
+		Deliver();
+		CHECK(TakeLog() == Lines{ "open 1 yes" });
+
+		// The other worker's sessions stay, also those with the same number.
+		Open(2, LocalWorker, 8);
+		CHECK(TakeLog() == Lines{ "kick 2/1 0" });
+	}
+	SECTION("for a deletion that waited")
+	{
+		bool isClosed = false;
+		bus.Request(Endpoint::Service(ServiceId::Administration), Endpoint::Service(ServiceId::Directory), CloseAccount{ Account },
+			[&isClosed](const std::optional<AccountClosed>& answer) { isClosed = answer.has_value(); });
+		Deliver();
+		directory.RemoveWorker(LocalWorker);
+		Deliver();
+		CHECK_FALSE(isClosed);
+		directory.RemoveWorker(OtherWorker);
+		Deliver();
+		CHECK(isClosed);
+	}
+}
+
 TEST_CASE_METHOD(ClaimFixture, "A character has one user", "[directory_claims]")
 {
 	Claim(1);

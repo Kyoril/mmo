@@ -195,6 +195,18 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint16>(worker) >> io::read<uint64>(session); }
 	};
 
+	/// Event of the directory: a worker is lost. CharacterOffline came for its characters that were online. Everybody forgets
+	/// the sessions of others, which were still loading.
+	struct WorkerGone
+	{
+		static constexpr MessageId Id = MessageId::WorkerGone;
+
+		WorkerId worker = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint16>(worker); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint16>(worker)); }
+	};
+
 	/// Answer of the directory to FindCharacter.
 	struct CharacterFound
 	{

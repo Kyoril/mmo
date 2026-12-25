@@ -58,6 +58,7 @@ namespace mmo
 	private:
 		void OnOpen(WorkerId worker, const OpenFriendList& request, std::function<void(FriendListOpened)> answer);
 		void OnClose(WorkerId worker, const CloseFriendList& message);
+		void OnWorkerGone(WorkerId worker);
 		void OnAdd(const AddFriend& message);
 		void OnFoundForAdding(uint64 character, uint64 number, const String& name, const std::optional<FriendData>& found);
 		void OnRemove(const RemoveFriend& message);

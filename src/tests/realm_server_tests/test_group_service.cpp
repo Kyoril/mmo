@@ -290,6 +290,26 @@ TEST_CASE_METHOD(GroupFixture, "A login that is given up is forgotten silently",
 	CHECK(TakeLog() == Lines{ "1: group 7 loot 3/0/2: Anna*@1 Bert Carl@1" });
 }
 
+TEST_CASE_METHOD(GroupFixture, "A lost worker is forgotten with everybody who was there", "[groups]")
+{
+	LogIn(Anna);
+	LogIn(Bert, OtherWorker);
+	Open(Carl, OtherWorker);
+	Open(Dora, LocalWorker);
+	Forget();
+
+	directory.RemoveWorker(OtherWorker);
+	Deliver();
+	CHECK(TakeLog().front() == "1: group 7 loot 3/0/2: Anna*@1 Bert Carl");
+
+	// Who was still loading there, too. Otherwise the worker would go on hearing of the group.
+	LogOut(Anna);
+	LogIn(Anna);
+	CHECK(TakeLog() == Lines{ "1: group 7 loot 3/0/2: Anna*@1 Bert Carl" });
+	LogIn(Carl);
+	CHECK(TakeLog() == Lines{ "1: group 7 loot 3/0/2: Anna*@1 Bert Carl@1" });
+}
+
 TEST_CASE_METHOD(GroupFixture, "The older session of a character ending changes nothing", "[groups]")
 {
 	LogInAll();

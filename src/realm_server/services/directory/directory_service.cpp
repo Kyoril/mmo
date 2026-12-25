@@ -70,6 +70,30 @@ namespace mmo
 		bus.Handle<ReleaseCharacter>(Self, [this](const Endpoint sender, const ReleaseCharacter& message) { m_claims.Release(message.character, sender.GetWorker(), message.claim); });
 	}
 
+	void DirectoryService::RemoveWorker(const WorkerId worker)
+	{
+		std::vector<CharacterLeft> lost;
+		for (const auto& [id, character] : m_characters)
+		{
+			for (const Session& session : character.sessions)
+			{
+				if (session.worker == worker)
+				{
+					lost.push_back({ id, session.session });
+				}
+			}
+		}
+
+		for (const CharacterLeft& left : lost)
+		{
+			OnLeft(worker, left);
+		}
+		m_bus.Publish(Self, WorkerGone{ worker });
+
+		// Last, because a login that waited goes on now.
+		m_accounts.RemoveWorker(worker);
+	}
+
 	void DirectoryService::OnEntered(const WorkerId worker, const CharacterEntered& message)
 	{
 		Character& character = m_characters[message.character];

@@ -199,6 +199,7 @@ namespace mmo
 			WLOG("Worker " << worker << " is gone");
 			m_gate.RemoveWorker(worker);
 			m_nodeServer.RemoveWorker(worker);
+			m_directory.RemoveWorker(worker);
 		});
 		return true;
 	}
