@@ -152,6 +152,19 @@ TEST_CASE("IncomingRequest splits query arguments off the path", "[http][request
 	CHECK(args.at("id") == "7");
 }
 
+TEST_CASE("IncomingRequest url-decodes query argument values", "[http][request]")
+{
+	IncomingRequest request;
+	CHECK(Parse("GET /list?name=J%C3%BCr&mail=a%2Bb%40c.de&words=one+two&both=a%26b%3Dc HTTP/1.1\r\n\r\n", request) == receive_state::Complete);
+
+	const auto& args = request.getPathArguments();
+	REQUIRE(args.size() == 4);
+	CHECK(args.at("name") == "J\xC3\xBCr");
+	CHECK(args.at("mail") == "a+b@c.de");
+	CHECK(args.at("words") == "one two");
+	CHECK(args.at("both") == "a&b=c");
+}
+
 TEST_CASE("IncomingRequest drops query arguments that have no value", "[http][request]")
 {
 	// Only name=value pairs are stored, so a bare flag is silently discarded rather than
