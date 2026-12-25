@@ -20,8 +20,10 @@ namespace mmo
 		/// The request will not be answered.
 		NoAnswer,
 
-		/// Has to stay the last one.
-		Event
+		Event,
+
+		/// The sender wants the events with this id from now on. Has to stay the last one.
+		Subscription
 	};
 
 	/// A message on its way to another process.
@@ -37,7 +39,7 @@ namespace mmo
 		/// The type of the message. For an answer that of the request.
 		MessageId id = {};
 
-		/// The number of the request at the one who asks, 0 for orders and events.
+		/// The number of the request at the one who asks, 0 for anything else.
 		uint64 request = 0;
 
 		/// The message, written to a packet.
@@ -56,7 +58,7 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader)
 		{
 			uint8 readKind = 0;
-			if (!(reader >> io::read<uint8>(readKind)) || readKind > static_cast<uint8>(MessageKind::Event))
+			if (!(reader >> io::read<uint8>(readKind)) || readKind > static_cast<uint8>(MessageKind::Subscription))
 			{
 				return false;
 			}

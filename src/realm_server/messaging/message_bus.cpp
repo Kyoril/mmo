@@ -59,6 +59,10 @@ namespace mmo
 	void MessageBus::SetHubRoute(IBusRoute& route)
 	{
 		m_hubRoute = &route;
+		for (const auto& [id, subscribers] : m_subscribers)
+		{
+			SendSubscription(id);
+		}
 	}
 
 	void MessageBus::RemoveWorkerRoute(const WorkerId worker)
@@ -72,21 +76,6 @@ namespace mmo
 	{
 		m_hubRoute = nullptr;
 		AbandonRequests([](const Endpoint receiver) { return !receiver.IsWorker(); });
-	}
-
-	void MessageBus::SetRemoteSubscriptions(const WorkerId worker, std::set<MessageId> events)
-	{
-		m_remoteSubscriptions[worker] = std::move(events);
-	}
-
-	std::set<MessageId> MessageBus::GetSubscriptions() const
-	{
-		std::set<MessageId> events;
-		for (const auto& [id, subscribers] : m_subscribers)
-		{
-			events.insert(id);
-		}
-		return events;
 	}
 
 	void MessageBus::Receive(RemoteMessage message)
@@ -130,7 +119,20 @@ namespace mmo
 
 	void MessageBus::AddSubscriber(const Endpoint receiver, const MessageId id, Handler handler, const ReadFunction read)
 	{
-		m_subscribers[id].push_back({ receiver, std::make_shared<const Handler>(std::move(handler)), read });
+		std::vector<Subscriber>& subscribers = m_subscribers[id];
+		subscribers.push_back({ receiver, std::make_shared<const Handler>(std::move(handler)), read });
+		if (subscribers.size() == 1 && m_hubRoute)
+		{
+			SendSubscription(id);
+		}
+	}
+
+	void MessageBus::SendSubscription(const MessageId id) const
+	{
+		if (*m_isRunning)
+		{
+			m_hubRoute->Send({ MessageKind::Subscription, GetWorker(), Endpoint::Service(ServiceId::Directory), id, 0, {} });
+		}
 	}
 
 	IBusRoute* MessageBus::FindRoute(const Endpoint receiver) const
@@ -201,6 +203,13 @@ namespace mmo
 			return;
 		case MessageKind::Event:
 			DeliverRemoteEvent(message);
+			return;
+		case MessageKind::Subscription:
+			// The worker may be lost since it sent this.
+			if (message.sender.IsWorker() && m_workerRoutes.contains(message.sender.GetWorker()))
+			{
+				m_remoteSubscriptions[message.sender.GetWorker()].insert(message.id);
+			}
 			return;
 		default:
 			break;

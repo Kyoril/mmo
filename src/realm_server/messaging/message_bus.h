@@ -83,7 +83,7 @@ namespace mmo
 		void AddWorkerRoute(WorkerId worker, IBusRoute& route);
 
 		/// Sets the way to the services and the REST API, if they are in another process. It has to stay until
-		/// it is removed.
+		/// it is removed. The hub is told at once which events this process wants.
 		void SetHubRoute(IBusRoute& route);
 
 		/// A worker cannot be reached any more. The open requests to it end without an answer, and its
@@ -92,12 +92,6 @@ namespace mmo
 
 		/// The services cannot be reached any more. The open requests to them end without an answer.
 		void RemoveHubRoute();
-
-		/// Sets which events a worker in another process gets.
-		void SetRemoteSubscriptions(WorkerId worker, std::set<MessageId> events);
-
-		/// Gets the events somebody in this process subscribed to.
-		[[nodiscard]] std::set<MessageId> GetSubscriptions() const;
 
 		/// Takes a message from another process. It is delivered through the message loop.
 		void Receive(RemoteMessage message);
@@ -329,6 +323,9 @@ namespace mmo
 		/// Gets the workers in other processes that subscribed to an event.
 		[[nodiscard]] std::vector<WorkerId> GetRemoteSubscribers(MessageId id) const;
 
+		/// Tells the hub that this process wants an event.
+		void SendSubscription(MessageId id) const;
+
 		void DeliverRemote(const RemoteMessage& message);
 		void DeliverRemoteAnswer(const RemoteMessage& message);
 		void DeliverRemoteEvent(const RemoteMessage& message) const;
@@ -359,6 +356,8 @@ namespace mmo
 		std::optional<WorkerId> m_worker;
 		IBusRoute* m_hubRoute = nullptr;
 		std::map<WorkerId, IBusRoute*> m_workerRoutes;
+
+		/// The events that workers in other processes want.
 		std::map<WorkerId, std::set<MessageId>> m_remoteSubscriptions;
 
 		std::map<std::pair<Endpoint, MessageId>, Receiver> m_handlers;

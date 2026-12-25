@@ -214,10 +214,8 @@ TEST_CASE("An event reaches every subscriber once, and only links with a subscri
 	f.hub.bus.Subscribe<Note>(Channels, [&received](const Note& note) { received.push_back("hub " + std::to_string(note.number)); });
 	f.first.bus.Subscribe<Note>(First, [&received](const Note& note) { received.push_back("first " + std::to_string(note.number)); });
 	f.first.bus.Subscribe<Note>(First, [&received](const Note& note) { received.push_back("first again " + std::to_string(note.number)); });
-	CHECK(f.first.bus.GetSubscriptions() == std::set<MessageId>{ Note::Id });
-	CHECK(f.second.bus.GetSubscriptions().empty());
-	f.hub.bus.SetRemoteSubscriptions(LinkedBusFixture::First, f.first.bus.GetSubscriptions());
-	f.hub.bus.SetRemoteSubscriptions(LinkedBusFixture::Second, f.second.bus.GetSubscriptions());
+	CHECK(f.firstToHub.packets.size() == 1);
+	f.DeliverAll();
 
 	f.hub.bus.Publish(Directory, Note{ 1 });
 	CHECK(f.hubToFirst.packets.size() == 1);
@@ -232,6 +230,52 @@ TEST_CASE("An event reaches every subscriber once, and only links with a subscri
 	CHECK(f.hubToFirst.packets.empty());
 }
 
+TEST_CASE("Who subscribes and then asks misses no change", "[messages][routes]")
+{
+	LinkedBusFixture f;
+	uint32 state = 1;
+	std::vector<uint32> known;
+	f.hub.bus.Answer<Question>(Directory, [&](Endpoint, const Question&, const std::function<void(Note)>& answer)
+	{
+		answer(Note{ state });
+		// Changes right after the answer.
+		f.hub.bus.Publish(Directory, Note{ ++state });
+	});
+
+	f.first.bus.Subscribe<Note>(First, [&known](const Note& note) { known.push_back(note.number); });
+	f.first.bus.Request(First, Directory, Question{}, [&known](const std::optional<Note>& answer) { known.push_back(answer.value().number); });
+	f.DeliverAll();
+	CHECK(known == std::vector<uint32>{ 1, 2 });
+}
+
+TEST_CASE("Subscriptions from before the way to the hub are passed on, those of a lost worker are not", "[messages][routes]")
+{
+	MessageBusFixture hub;
+	MessageBusFixture worker;
+	TestRoute toHub;
+	TestRoute toWorker;
+	hub.bus.SetHub();
+	worker.bus.Subscribe<Note>(First, [](const Note&) {});
+	worker.bus.SetHubRoute(toHub);
+	toHub.DeliverTo(hub.bus);
+
+	SECTION("The worker is there")
+	{
+		hub.bus.AddWorkerRoute(LinkedBusFixture::First, toWorker);
+		hub.Deliver();
+		hub.bus.Publish(Directory, Note{ 1 });
+		CHECK(toWorker.packets.size() == 1);
+	}
+
+	SECTION("The worker is gone when its subscription is delivered")
+	{
+		hub.Deliver();
+		hub.bus.AddWorkerRoute(LinkedBusFixture::First, toWorker);
+		hub.bus.Publish(Directory, Note{ 1 });
+		CHECK(toWorker.packets.empty());
+	}
+}
+
 TEST_CASE("Orders, requests and events of one process arrive in their order", "[messages][routes]")
 {
 	LinkedBusFixture f;
@@ -239,7 +283,7 @@ TEST_CASE("Orders, requests and events of one process arrive in their order", "[
 	f.first.bus.Handle<Note>(First, [&received](Endpoint, const Note& note) { received.push_back(note.number); });
 	f.first.bus.Subscribe<Note>(First, [&received](const Note& note) { received.push_back(note.number); });
 	f.first.bus.Answer<Question>(First, [&received](Endpoint, const Question& question, const std::function<void(Note)>&) { received.push_back(question.number); });
-	f.hub.bus.SetRemoteSubscriptions(LinkedBusFixture::First, f.first.bus.GetSubscriptions());
+	f.DeliverAll();
 
 	f.hub.bus.Send(Directory, First, Note{ 1 });
 	f.hub.bus.Publish(Channels, Note{ 2 });
