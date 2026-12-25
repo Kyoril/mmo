@@ -48,16 +48,17 @@ namespace mmo
 		}
 	}
 
-	void CharacterClaims::SetNode(const uint64 character, const NodeId node)
+	uint32 CharacterClaims::SetNode(const uint64 character, const NodeId node)
 	{
 		const auto it = m_held.find(character);
 		if (it == m_held.end())
 		{
 			ELOG("Character " << log_hex_digit(character) << " is sent to a world node without having been claimed");
-			return;
+			return 0;
 		}
 
 		it->second.node = node;
+		return ++it->second.stays;
 	}
 
 	bool CharacterClaims::RemoveNode(const uint64 character, const NodeId node)

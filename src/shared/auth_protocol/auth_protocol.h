@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000015;
+		constexpr uint32 ProtocolVersion = 0x00000016;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -185,7 +185,8 @@ namespace mmo
 		{
 			enum Type
 			{
-				/// Sent when a player character wants to join a world instance.
+				/// Sent when a player character wants to join a world instance. Payload: CharacterData, uint32 stay (which rises with
+				/// every node a character is sent to while a worker has it), and what World::SendJoin writes.
 				PlayerCharacterJoin = 0x02,
 				/// Sent when a player character should leave his world instance on this world node.
 				PlayerCharacterLeave = 0x03,
@@ -206,8 +207,10 @@ namespace mmo
 				/// Sent by the realm server to notify a world node of a group loot method change.
 				PlayerGroupLootMethodChanged,
 
-				/// Sent as response to inventory operation requests (save/delete).
-				InventoryOperationResult,
+				/// The realm is done with a save (CharacterData, QuestData, SaveInventoryItems, DeleteInventoryItems, PetData).
+				/// Payload: uint64 characterGuid, uint64 save, uint8 result: 0 it
+				/// is written, 1 somebody else has the character by now, 2 the database could not write it.
+				SaveDone,
 
 				/// Sent as response to a MailDraft request. Payload: uint64 characterGuid, uint8 result (mail_result).
 				MailDraftResult,
@@ -322,6 +325,8 @@ namespace mmo
 				/// A packet which will be forwarded to the game client.
 				ProxyPacket = 0x08,
 
+				/// A save, like the four others SaveDone names. All start with uint64 save (rises with every save of the node), uint64
+				/// characterGuid.
 				CharacterData,
 
 				QuestData,
@@ -360,7 +365,7 @@ namespace mmo
 
 				/// The current state of a character's stored (persistent) pets, to be saved. Sent with
 				/// every character save and whenever the stored pets change. Payload: uint64
-				/// characterGuid, then the pets as WritePersistentPets writes them.
+				/// save, uint64 characterGuid, then the pets as WritePersistentPets writes them.
 				PetData,
 
 				/// Asks the realm to create a stored pet (granted or tamed) and assign its database id.

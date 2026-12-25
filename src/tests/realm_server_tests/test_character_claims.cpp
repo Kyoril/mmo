@@ -150,6 +150,17 @@ TEST_CASE_METHOD(HeldFixture, "The session number is known as long as the charac
 	CHECK_FALSE(claims.GetSession(Anna));
 }
 
+TEST_CASE_METHOD(HeldFixture, "Every node a character is sent to gets a higher stay", "[character_claims]")
+{
+	Take(Anna);
+	Take(Berta);
+	CHECK(claims.SetNode(Anna, NodeA) == 1);
+	CHECK(claims.SetNode(Anna, NodeB) == 2);
+	CHECK(claims.RemoveNode(Anna, NodeB));
+	CHECK(claims.SetNode(Anna, NodeB) == 3);
+	CHECK(claims.SetNode(Berta, NodeA) == 1);
+}
+
 TEST_CASE_METHOD(HeldFixture, "Only the node that has the character can remove it", "[character_claims]")
 {
 	const uint64 claim = Take(Anna);

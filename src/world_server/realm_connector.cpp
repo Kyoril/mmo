@@ -1,5 +1,6 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
+#include "binary_io/vector_sink.h"
 #include "base/crash_context.h"
 #include "game/gm_flags.h"
 #include "realm_connector.h"
@@ -61,7 +62,12 @@ namespace mmo
 	{
 		m_links.SetHandlers([this](auth::IncomingPacket& packet) { return OnHubPacket(packet); },
 			[this](const WorkerId worker, auth::IncomingPacket& packet) { return OnWorkerPacket(worker, packet); });
-		m_links.loggedIn.connect([this]() { AnnounceMaps(); });
+		m_links.loggedIn.connect([this]()
+		{
+			// The realm that did not confirm them is gone.
+			m_unwrittenSaves.Clear();
+			AnnounceMaps();
+		});
 		m_links.realmLost.connect([this]() { DiscardWorld(); });
 		m_links.workerLinked.connect([this](const WorkerId worker)
 		{
@@ -175,7 +181,7 @@ namespace mmo
 		case auth::realm_world_packet::PlayerGroupChanged: return OnPlayerGroupChanged(worker, packet);
 		case auth::realm_world_packet::PlayerGuildChanged: return OnPlayerGuildChanged(worker, packet);
 		case auth::realm_world_packet::PlayerGroupLootMethodChanged: return OnPlayerGroupLootMethodChanged(worker, packet);
-		case auth::realm_world_packet::InventoryOperationResult: return OnInventoryOperationResult(worker, packet);
+		case auth::realm_world_packet::SaveDone: return OnSaveDone(packet);
 		case auth::realm_world_packet::MailDraftResult: return OnMailDraftResult(worker, packet);
 		case auth::realm_world_packet::MailTakeMoneyResult: return OnMailTakeMoneyResult(worker, packet);
 		case auth::realm_world_packet::MailTakeItemResult: return OnMailTakeItemResult(worker, packet);
@@ -293,43 +299,42 @@ namespace mmo
 		}, flush);
 	}
 
+	void RealmConnector::SendSave(const uint64 characterGuid, const uint8 opCode, const uint32 questId, const std::function<void(io::Writer&)>& write)
+	{
+		const auto worker = m_characterWorkers.Find(characterGuid);
+		if (!worker)
+		{
+			return;
+		}
+
+		std::vector<char> content;
+		io::VectorSink sink(content);
+		io::Writer writer(sink);
+		write(writer);
+
+		const UnwrittenSaves::Save& save = m_unwrittenSaves.Add(characterGuid, *worker, m_characterWorkers.GetStay(characterGuid), opCode, questId, std::move(content));
+		m_links.SendTo(*worker, [characterGuid, &save](auth::OutgoingPacket& packet) { UnwrittenSaves::Write(packet, characterGuid, save); });
+	}
+
 	void RealmConnector::SendCharacterData(uint32 mapId, const InstanceId& instanceId, uint32 timePlayed, const GamePlayerS& character)
 	{
-		SendAbout(character.GetGuid(), [&character, mapId, &instanceId, timePlayed](auth::OutgoingPacket & outPacket)
+		SendSave(character.GetGuid(), auth::world_realm_packet::CharacterData, 0, [&](io::Writer& writer)
 		{
-			outPacket.Start(auth::world_realm_packet::CharacterData);
-			outPacket
-				<< io::write<uint64>(character.GetGuid())
-				<< io::write<uint32>(mapId)
-				<< instanceId
-				<< io::write<uint32>(timePlayed)
-				<< character;
-			outPacket.Finish();
+			writer << io::write<uint32>(mapId) << instanceId << io::write<uint32>(timePlayed) << character;
 		});
 	}
 
 	void RealmConnector::SendQuestData(uint64 characterGuid, uint32 questId, const QuestStatusData& questData)
 	{
-		SendAbout(characterGuid, [characterGuid, questId, &questData](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::world_realm_packet::QuestData);
-				outPacket
-					<< io::write<uint64>(characterGuid)
-					<< io::write<uint32>(questId)
-					<< questData;
-				outPacket.Finish();
-			});
+		SendSave(characterGuid, auth::world_realm_packet::QuestData, questId, [&](io::Writer& writer)
+		{
+			writer << io::write<uint32>(questId) << questData;
+		});
 	}
 
 	void RealmConnector::SendPetData(const uint64 characterGuid, const std::vector<PersistentPetData>& pets)
 	{
-		SendAbout(characterGuid, [characterGuid, &pets](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::world_realm_packet::PetData);
-				outPacket << io::write<uint64>(characterGuid);
-				WritePersistentPets(outPacket, pets);
-				outPacket.Finish();
-			});
+		SendSave(characterGuid, auth::world_realm_packet::PetData, 0, [&pets](io::Writer& writer) { WritePersistentPets(writer, pets); });
 	}
 
 	void RealmConnector::SendCreatePet(const uint64 characterGuid, const PersistentPetData& request)
@@ -436,43 +441,23 @@ namespace mmo
 		m_characterWorkers.Remove(characterGuid);
 	}
 
-void RealmConnector::SendSaveInventoryItems(uint64 characterGuid, uint32 operationId, const std::vector<ItemData>& items)
-{
-	// CRITICAL: Capture items by value to ensure they're not destroyed before async send
-	SendAbout(characterGuid, [characterGuid, operationId, items](auth::OutgoingPacket& outPacket)
+	void RealmConnector::SendSaveInventoryItems(uint64 characterGuid, const std::vector<ItemData>& items)
 	{
-		outPacket.Start(auth::world_realm_packet::SaveInventoryItems);
-		outPacket
-			<< io::write<uint64>(characterGuid)
-			<< io::write<uint32>(operationId)
-			<< io::write<uint16>(static_cast<uint16>(items.size()));
-
-		for (const auto& item : items)
+		SendSave(characterGuid, auth::world_realm_packet::SaveInventoryItems, 0, [&items](io::Writer& writer)
 		{
-			outPacket << item;
-		}
-
-		outPacket.Finish();
-	});
-}
-
-void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 operationId, const std::vector<uint16>& slots)
-{
-		// CRITICAL: Capture slots by value to ensure they're not destroyed before async send
-		SendAbout(characterGuid, [characterGuid, operationId, slots](auth::OutgoingPacket& outPacket)
-		{
-			outPacket.Start(auth::world_realm_packet::DeleteInventoryItems);
-			outPacket
-				<< io::write<uint64>(characterGuid)
-				<< io::write<uint32>(operationId)
-				<< io::write<uint16>(static_cast<uint16>(slots.size()));
-
-			for (const auto slot : slots)
+			writer << io::write<uint16>(static_cast<uint16>(items.size()));
+			for (const auto& item : items)
 			{
-				outPacket << io::write<uint16>(slot);
+				writer << item;
 			}
+		});
+	}
 
-			outPacket.Finish();
+	void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, const std::vector<uint16>& slots)
+	{
+		SendSave(characterGuid, auth::world_realm_packet::DeleteInventoryItems, 0, [&slots](io::Writer& writer)
+		{
+			writer << io::write_dynamic_range<uint16>(slots);
 		});
 	}
 
@@ -481,7 +466,8 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		// Read packet data
 		const auto request = std::make_shared<JoinRequest>();
 		CharacterData& characterData = request->characterData;
-		if (!(packet >> characterData))
+		uint32 stay = 0;
+		if (!(packet >> characterData >> io::read<uint32>(stay)))
 		{
 			ELOG("Failed to read PLAYER_CHARACTER_JOIN packet");
 			return PacketParseResult::Disconnect;
@@ -547,7 +533,7 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		// abandon an in-flight cast, and the cast-time countdown later fires into freed memory.
 		// Both crashes were found by the bot swarm within minutes of it running.
 		RemoveStaleCharacter(characterData.characterId);
-		m_characterWorkers.Set(characterData.characterId, worker);
+		m_characterWorkers.Set(characterData.characterId, worker, stay);
 
 		if (!m_project.classes.getById(characterData.classId) || !m_project.races.getById(characterData.raceId))
 		{
@@ -1624,60 +1610,40 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult RealmConnector::OnInventoryOperationResult(const WorkerId worker, auth::IncomingPacket& packet)
+	PacketParseResult RealmConnector::OnSaveDone(auth::IncomingPacket& packet)
 	{
 		uint64 characterGuid = 0;
-		uint32 operationId = 0;
-		uint8 operationType = 0;
-		uint8 successValue = 0;
-
-		if (!(packet
-			>> io::read<uint64>(characterGuid)
-			>> io::read<uint32>(operationId)
-			>> io::read<uint8>(operationType)
-			>> io::read<uint8>(successValue)))
+		uint64 number = 0;
+		uint8 result = 0;
+		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint64>(number) >> io::read<uint8>(result)))
 		{
-			ELOG("Failed to read INVENTORY_OPERATION_RESULT packet");
+			ELOG("Failed to read SaveDone packet");
 			return PacketParseResult::Disconnect;
 		}
 
-		if (IsOfOther(worker, characterGuid))
+		const std::optional<uint8> opCode = m_unwrittenSaves.Remove(characterGuid, number);
+		if (result == 0 || !opCode)
+		{
+			// Written, or a newer save is on its way.
+			return PacketParseResult::Pass;
+		}
+
+		WLOG("Save " << number << " (packet " << static_cast<uint32>(*opCode) << ") of character " << log_hex_digit(characterGuid) << " was not written, result " << static_cast<uint32>(result));
+		if (*opCode != auth::world_realm_packet::SaveInventoryItems && *opCode != auth::world_realm_packet::DeleteInventoryItems)
 		{
 			return PacketParseResult::Pass;
 		}
 
-		bool success = (successValue != 0);
-		const char* operationName = (operationType == 0) ? "Save" : "Delete";
-
-		if (success)
+		// The inventory took itself for saved as soon as the snapshot was sent. Flagging it again makes the next save send the current state.
+		if (const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
 		{
-			DLOG("Inventory operation " << operationName << " succeeded for character " << log_hex_digit(characterGuid) 
-				<< " (operationId: " << operationId << ")");
+			player->GetCharacter().GetInventory().MarkDirty();
 		}
 		else
 		{
-			WLOG("Inventory operation " << operationName << " FAILED for character " << log_hex_digit(characterGuid)
-				<< " (operationId: " << operationId << ")");
-
-			// Every save is a full snapshot that the realm writes as delete-all-then-insert, and the
-			// inventory cleared its dirty flag as soon as the snapshot was sent. Flagging it dirty
-			// again makes the next periodic, map-transfer or logout save resend the current state,
-			// which supersedes the lost one. A stale failure that arrives after a later good save
-			// only causes one redundant resend.
-			if (const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
-			{
-				player->GetCharacter().GetInventory().MarkDirty();
-				WLOG("Inventory of character " << log_hex_digit(characterGuid) << " will be saved again");
-			}
-			else
-			{
-				// The player left this node (logout or map transfer) before the result arrived, and its
-				// last snapshot left with it: the database keeps the state of the last successful save.
-				ELOG("Inventory save for character " << log_hex_digit(characterGuid)
-					<< " failed after the player left this world node - the unsaved inventory changes are lost");
-			}
+			// It left this node before the result arrived: the database keeps the state of the last successful save.
+			ELOG("The last inventory of character " << log_hex_digit(characterGuid) << " is lost, it is not on this node any more");
 		}
-
 		return PacketParseResult::Pass;
 	}
 

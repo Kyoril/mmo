@@ -233,31 +233,12 @@ namespace mmo
 		
 		PacketParseResult OnProxyPacket(auth::IncomingPacket& packet);
 
-		PacketParseResult OnCharacterData(auth::IncomingPacket& packet);
-
-		PacketParseResult OnQuestData(auth::IncomingPacket& packet);
-
 		PacketParseResult OnTeleportRequest(auth::IncomingPacket& packet);
 
 		PacketParseResult OnCharacterLocationResponse(auth::IncomingPacket& packet);
 
 		PacketParseResult OnPlayerGroupUpdate(auth::IncomingPacket& packet);
 
-		/// Handles an incoming packet to save inventory items.
-		/// @param packet The packet data.
-		PacketParseResult OnSaveInventoryItems(auth::IncomingPacket& packet);
-
-		/// Reads which character a save is about.
-		/// @returns The session number to write it with, or nothing if this worker does not have the character.
-		[[nodiscard]] std::optional<uint64> ReadSavedCharacter(auth::IncomingPacket& packet, uint64& character) const;
-
-		/// What to do when a save is written.
-		/// @param answer Called if the node is still there.
-		[[nodiscard]] CharacterWriter::Done MakeSaveDone(uint64 character, uint64 session, std::function<void(World& world, SaveResult result)> answer = {});
-
-		/// Handles an incoming packet to delete inventory items.
-		/// @param packet The packet data.
-		PacketParseResult OnDeleteInventoryItems(auth::IncomingPacket& packet);
 
 		/// Handles an incoming mail draft whose money and items were escrowed on the world node.
 		PacketParseResult OnMailDraft(auth::IncomingPacket& packet);
@@ -277,8 +258,14 @@ namespace mmo
 		/// Handles the node's answer to a bug report.
 		PacketParseResult OnBugReportResult(auth::IncomingPacket& packet);
 
-		/// Handles the current state of a character's stored pets, to be saved.
-		PacketParseResult OnPetData(auth::IncomingPacket& packet);
+		/// Writes one of the saves realm_world_packet::SaveDone names, and says so.
+		PacketParseResult OnSave(auth::IncomingPacket& packet);
+
+		/// Reads the content of a save and writes it.
+		/// @returns false if it makes no sense.
+		[[nodiscard]] bool WriteSave(auth::IncomingPacket& packet, uint64 character, uint64 session, CharacterWriter::Done done) const;
+
+		void SendSaveDone(uint64 character, uint64 save, SaveResult result) const;
 
 		/// Handles a request to create a stored pet (granted or tamed).
 		PacketParseResult OnCreatePet(auth::IncomingPacket& packet);

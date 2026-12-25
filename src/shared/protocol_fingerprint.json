@@ -7,15 +7,15 @@
 	],
 	"_format": 3,
 	"auth": {
-		"version": 21,
-		"fingerprint": "sha256:c7c9a3c7b2e55f38fad81705606fa552d249ec9249f8875ec32399322dd66139",
+		"version": 22,
+		"fingerprint": "sha256:2afeb5b1b2c4eb2614ab4d9061a3c0719a257c0e81f5b486149a148de70002d3",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",
 			"src/shared/auth_protocol/auth_incoming_packet.h": "sha256:324112379d24eacb03fc3f2984a5180e741ddb95978d1c91616ce43fa68a0745",
 			"src/shared/auth_protocol/auth_outgoing_packet.cpp": "sha256:7003aee85725f5955505c74037f0bcdfb89fd4ebd647257d2edc9d4b06268ca1",
 			"src/shared/auth_protocol/auth_outgoing_packet.h": "sha256:eff0a023adf8133bf02c2df220b97cb364e7b91b82b45470da2cbec34307926c",
 			"src/shared/auth_protocol/auth_protocol.cpp": "sha256:3ae02697539b108be5892fb3288d1480749c9a720e5d4545e2efbfb5601de224",
-			"src/shared/auth_protocol/auth_protocol.h": "sha256:ebb66803d0f421adbd3d8dc8d14fafa1a7cd8f4303b8d788aec5b4ccd6a89574"
+			"src/shared/auth_protocol/auth_protocol.h": "sha256:62f11cbaeb54d8eb7e2c739c01f0e247503fefab1af5d3feecf92f448ce285e9"
 		},
 		"symbols": [
 			"auth::AuthLocale::Default = 0",
@@ -107,7 +107,6 @@
 			"auth::realm_world_packet::EndShard = 29",
 			"auth::realm_world_packet::FetchCharacterLocation = 6",
 			"auth::realm_world_packet::HandOverCharacter = 28",
-			"auth::realm_world_packet::InventoryOperationResult = 11",
 			"auth::realm_world_packet::LocalChatMessage = 5",
 			"auth::realm_world_packet::MailDraftResult = 12",
 			"auth::realm_world_packet::MailTakeItemResult = 14",
@@ -123,6 +122,7 @@
 			"auth::realm_world_packet::ProxyPacket = 4",
 			"auth::realm_world_packet::ReserveCharacter = 26",
 			"auth::realm_world_packet::ResetInstance = 19",
+			"auth::realm_world_packet::SaveDone = 11",
 			"auth::realm_world_packet::SetGmFlags = 25",
 			"auth::realm_world_packet::SetSubsystemEnabled = 17",
 			"auth::realm_world_packet::Shutdown = 18",

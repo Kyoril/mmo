@@ -99,7 +99,7 @@ namespace mmo
 		case auth::realm_world_packet::PlayerCharacterJoin: return OnCharacterJoin(worker, packet);
 		case auth::realm_world_packet::PlayerCharacterLeave: return OnCharacterLeave(packet);
 		case auth::realm_world_packet::PlayerGroupChanged: return OnGroupChanged(packet);
-		case auth::realm_world_packet::InventoryOperationResult: return OnInventoryResult(packet);
+		case auth::realm_world_packet::SaveDone: return OnSaveDone(packet);
 
 		// Expected and without meaning for a node that simulates nothing.
 		case auth::realm_world_packet::ProxyPacket:
@@ -138,18 +138,15 @@ namespace mmo
 		SendCharacterData(it->second);
 
 		const std::vector<ItemData>& items = it->second.data->items;
-		const uint32 operation = m_nextOperation++;
-		m_pendingSaves[operation] = GetAsyncTimeMs();
-		m_links.SendTo(it->second.worker, [guid, operation, &items](auth::OutgoingPacket& packet)
+		const uint64 save = SendSave(guid, it->second, auth::world_realm_packet::SaveInventoryItems, [&items](io::Writer& writer)
 			{
-				packet.Start(auth::world_realm_packet::SaveInventoryItems);
-				packet << io::write<uint64>(guid) << io::write<uint32>(operation) << io::write<uint16>(static_cast<uint16>(items.size()));
+				writer << io::write<uint16>(static_cast<uint16>(items.size()));
 				for (const ItemData& item : items)
 				{
-					packet << item;
+					writer << item;
 				}
-				packet.Finish();
 			});
+		m_pendingSaves[save] = GetAsyncTimeMs();
 	}
 
 	void LoadNode::SendGroupUpdate(const uint64 guid)
@@ -313,7 +310,7 @@ namespace mmo
 		character.data = std::make_unique<CharacterData>();
 		character.joined = GetAsyncTimeMs();
 		character.worker = worker;
-		if (!(packet >> *character.data))
+		if (!(packet >> *character.data >> io::read<uint32>(character.stay)))
 		{
 			return PacketParseResult::Disconnect;
 		}
@@ -402,26 +399,30 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult LoadNode::OnInventoryResult(auth::IncomingPacket& packet)
+	PacketParseResult LoadNode::OnSaveDone(auth::IncomingPacket& packet)
 	{
 		uint64 guid = 0;
-		uint32 operation = 0;
-		uint8 type = 0;
-		uint8 isSuccess = 0;
-		if (!(packet >> io::read<uint64>(guid) >> io::read<uint32>(operation) >> io::read<uint8>(type) >> io::read<uint8>(isSuccess)))
+		uint64 save = 0;
+		uint8 result = 0;
+		if (!(packet >> io::read<uint64>(guid) >> io::read<uint64>(save) >> io::read<uint8>(result)))
 		{
 			return PacketParseResult::Disconnect;
 		}
 
-		const auto it = m_pendingSaves.find(operation);
+		m_unwrittenSaves.Remove(guid, save);
+		const auto it = m_pendingSaves.find(save);
 		if (it == m_pendingSaves.end())
 		{
+			if (result != 0)
+			{
+				saveFailed();
+			}
 			return PacketParseResult::Pass;
 		}
 
 		const GameTime duration = GetAsyncTimeMs() - it->second;
 		m_pendingSaves.erase(it);
-		if (isSuccess)
+		if (result == 0)
 		{
 			saveConfirmed(duration);
 		}
@@ -484,12 +485,22 @@ namespace mmo
 		}
 
 		const uint32 timePlayed = data.timePlayed + static_cast<uint32>((GetAsyncTimeMs() - character.joined) / constants::OneSecond);
-		m_links.SendTo(character.worker, [&data, &object, timePlayed](auth::OutgoingPacket& packet)
+		SendSave(data.characterId, character, auth::world_realm_packet::CharacterData, [&data, &object, timePlayed](io::Writer& writer)
 			{
-				packet.Start(auth::world_realm_packet::CharacterData);
-				packet << io::write<uint64>(data.characterId) << io::write<uint32>(data.mapId) << data.instanceId << io::write<uint32>(timePlayed) << *object;
-				packet.Finish();
+				writer << io::write<uint32>(data.mapId) << data.instanceId << io::write<uint32>(timePlayed) << *object;
 			});
+	}
+
+	uint64 LoadNode::SendSave(const uint64 guid, const Character& character, const uint8 opCode, const std::function<void(io::Writer&)>& write)
+	{
+		std::vector<char> content;
+		io::VectorSink sink(content);
+		io::Writer writer(sink);
+		write(writer);
+
+		const UnwrittenSaves::Save& save = m_unwrittenSaves.Add(guid, character.worker, character.stay, opCode, 0, std::move(content));
+		m_links.SendTo(character.worker, [guid, &save](auth::OutgoingPacket& packet) { UnwrittenSaves::Write(packet, guid, save); });
+		return save.number;
 	}
 
 	std::shared_ptr<GamePlayerS> LoadNode::BuildCharacter(const CharacterData& data) const

@@ -15,6 +15,7 @@
 #include "player_server.h"
 #include "prepared_characters.h"
 #include "realm_link/realm_links.h"
+#include "realm_link/unwritten_saves.h"
 #include "reserved_characters.h"
 #include "subsystem_state.h"
 
@@ -161,15 +162,13 @@ namespace mmo
 
 		/// Sends a batch of inventory items to persist on the realm server.
 		/// @param characterGuid The character whose inventory is being saved.
-		/// @param operationId Unique ID for tracking this operation.
 		/// @param items Vector of item data to save.
-		void SendSaveInventoryItems(uint64 characterGuid, uint32 operationId, const std::vector<ItemData>& items);
+		void SendSaveInventoryItems(uint64 characterGuid, const std::vector<ItemData>& items);
 
 		/// Sends a request to delete inventory items on the realm server.
 		/// @param characterGuid The character whose items are being deleted.
-		/// @param operationId Unique ID for tracking this operation.
 		/// @param slots Vector of absolute slot indices to delete.
-		void SendDeleteInventoryItems(uint64 characterGuid, uint32 operationId, const std::vector<uint16>& slots);
+		void SendDeleteInventoryItems(uint64 characterGuid, const std::vector<uint16>& slots);
 
 		/// Sends a mail draft (escrowed money and items) to the realm for persistence.
 		void SendMailDraft(const MailDraft& draft);
@@ -305,10 +304,14 @@ namespace mmo
 		/// way as PlayerCharacterLeave so their data is saved, then fires shutdownRequested.
 		PacketParseResult OnShutdown(auth::IncomingPacket& packet);
 
-		/// Handles the result of an inventory operation (save/delete).
-		/// @param packet Incoming packet containing operation result.
-		/// @returns Enum value which decides whether to continue the connection or destroy it.
-		PacketParseResult OnInventoryOperationResult(WorkerId worker, auth::IncomingPacket& packet);
+		/// Handles what became of a save.
+		PacketParseResult OnSaveDone(auth::IncomingPacket& packet);
+
+		/// Sends a save to the worker of a character, and keeps it until the realm is done with it.
+		/// @param opCode Which of the saves it is, see auth::realm_world_packet::SaveDone.
+		/// @param questId The quest, if it is about one.
+		/// @param write Writes what follows the character.
+		void SendSave(uint64 characterGuid, uint8 opCode, uint32 questId, const std::function<void(io::Writer&)>& write);
 		
 	private:
 		/// A character the realm handed over, with everything needed to bring it into the world.
@@ -384,6 +387,7 @@ namespace mmo
 		std::set<uint64> m_directCharacters;
 
 		CharacterWorkers m_characterWorkers;
+		UnwrittenSaves m_unwrittenSaves;
 
 		// Internal io service
 		asio::io_service& m_ioService;

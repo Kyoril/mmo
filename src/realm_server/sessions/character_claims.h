@@ -39,7 +39,8 @@ namespace mmo
 		void EndUse(uint64 character, uint64 claim);
 
 		/// A world node is about to get the character, instead of any other.
-		void SetNode(uint64 character, NodeId node);
+		/// @returns The number of this stay, higher than those of the nodes before.
+		uint32 SetNode(uint64 character, NodeId node);
 
 		/// A world node has saved and removed the character, or did not take it.
 		/// @returns false if the node was not the one that had it, which is no news then.
@@ -64,6 +65,9 @@ namespace mmo
 			uint64 session = 0;
 			bool isUsed = true;
 			std::optional<NodeId> node;
+
+			/// How often the character was sent to a node.
+			uint32 stays = 0;
 		};
 
 		using HeldCharacters = std::unordered_map<uint64, Held>;
