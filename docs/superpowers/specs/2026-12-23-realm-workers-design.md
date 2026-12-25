@@ -191,7 +191,9 @@ most two minutes; then the node counts as lost. A session that was replaced mean
 the login queue, running countdowns of closing shards (the shards open again and are closed anew by the rules) and the retiring of a node,
 the last one as today.
 
-**A link between two workers or from a node to a worker is lost** while both are alive: it is rebuilt. Between workers the group updates of that time are missing, everything else is sent again.
+**A link between two workers or from a node to a worker is lost** while both are alive: it is rebuilt. Between workers the messages of that time are missing: group
+updates, group chat, pings, and the orders of game masters to follow or summon somebody. A whisper is reported as not delivered. **(changed
+with plan 3a, before: everything but group updates is sent again.)**
 A node that cannot reach a worker for 30 seconds treats it as lost for its characters, and tells the hub, which tells the worker to
 drop these players.
 

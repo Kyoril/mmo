@@ -17,6 +17,7 @@ namespace mmo
 		FindCharacter,
 		CharacterFound,
 		DeliverWhisper,
+		WhisperDelivered,
 		CharacterReachedWorld,
 		CharacterInWorld,
 		CharacterLeveled,

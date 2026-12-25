@@ -319,9 +319,10 @@ TEST_CASE("Two whispers to one player arrive in the order they were written", "[
 {
 	DirectoryFixture f;
 	std::vector<std::string> received;
-	f.bus.Handle<DeliverWhisper>(Endpoint::Worker(OtherWorker), [&received](Endpoint, const DeliverWhisper& whisper)
+	f.bus.Answer<DeliverWhisper>(Endpoint::Worker(OtherWorker), [&received](Endpoint, const DeliverWhisper& whisper, const std::function<void(WhisperDelivered)>& answer)
 	{
 		received.push_back(std::to_string(whisper.sender) + ">" + std::to_string(whisper.recipient) + " " + whisper.text);
+		answer({ 1 });
 	});
 	f.Enter(20, 1, "Berta", OtherWorker);
 

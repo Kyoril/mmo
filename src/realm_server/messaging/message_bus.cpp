@@ -195,6 +195,13 @@ namespace mmo
 
 	void MessageBus::DeliverRemote(const RemoteMessage& message)
 	{
+		if (message.sender.IsWorker() && !m_workerRoutes.contains(message.sender.GetWorker()))
+		{
+			// Lost since it sent this, and whoever cleans up after it has done so.
+			WLOG("Message " << static_cast<uint16>(message.id) << " was dropped: " << message.sender << " is gone");
+			return;
+		}
+
 		switch (message.kind)
 		{
 		case MessageKind::Answer:
@@ -205,8 +212,7 @@ namespace mmo
 			DeliverRemoteEvent(message);
 			return;
 		case MessageKind::Subscription:
-			// The worker may be lost since it sent this.
-			if (message.sender.IsWorker() && m_workerRoutes.contains(message.sender.GetWorker()))
+			if (message.sender.IsWorker())
 			{
 				m_remoteSubscriptions[message.sender.GetWorker()].insert(message.id);
 			}

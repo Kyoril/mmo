@@ -62,7 +62,9 @@ None of this is in use as long as the realm is one process. It opens no port the
   more than 64 MiB waiting, each side gives the other up (`workerLost`, `hubLost`). There is no way back then; the worker has to start again.
 - **A worker that starts again** under its name gets a new number at once, and the old one is given up. An old process that is still running and
   returns is refused.
-- **Between workers** nothing is held back. While a link is interrupted, messages are dropped and requests end without an answer.
+- **Between workers** nothing is held back. While a link is interrupted, messages are dropped and requests end without an answer. What a player has to
+  hear about is a request, like a whisper.
+- **What a lost worker sent last** and what still waits in the message loop is dropped. So nothing of it arrives after `workerLost`.
 - **Signs of life:** a connection that is silent for 15 seconds is closed and built again.
 - **Update:** `HubServer`, `HubConnector` and `PeerLinks` have to be called several times a second.
 - The links are not encrypted, like those to the world nodes. Their ports belong into an internal network.

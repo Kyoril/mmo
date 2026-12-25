@@ -80,12 +80,14 @@ namespace
 			: bus(process.bus)
 			, self(bus.GetWorker())
 		{
-			bus.Handle<DeliverWhisper>(self, [this](Endpoint, const DeliverWhisper& whisper)
+			bus.Answer<DeliverWhisper>(self, [this](Endpoint, const DeliverWhisper& whisper, const std::function<void(WhisperDelivered)>& answer)
 			{
-				if (sessions.contains(whisper.recipient))
+				const bool isHere = sessions.contains(whisper.recipient);
+				if (isHere)
 				{
 					shown.push_back(GetName(whisper.sender) + " whispers " + whisper.text);
 				}
+				answer({ isHere });
 			});
 			bus.Handle<GroupRoster>(self, [this](Endpoint, const GroupRoster& roster) { groups.SetRoster(roster); });
 			bus.Handle<GroupMemberStats>(self, [this](const Endpoint sender, const GroupMemberStats& stats)
@@ -227,7 +229,34 @@ TEST_CASE_METHOD(TwoWorkersFixture, "A whisper reaches a character on the other 
 
 	whisper();
 	DeliverAll();
-	CHECK(results == std::vector{ WhisperResult::Sent, WhisperResult::Sent, WhisperResult::NotOnline });
+	CHECK(results == std::vector{ WhisperResult::Sent, WhisperResult::NotOnline, WhisperResult::NotOnline });
+}
+
+TEST_CASE_METHOD(TwoWorkersFixture, "A whisper that is lost between the workers is not reported as sent", "[two_workers]")
+{
+	std::vector<WhisperResult> results;
+	SendWhisper(first.bus, a.self, Anna, "Bert", "hi", [&results](const WhisperResult result) { results.push_back(result); });
+
+	SECTION("There is no link")
+	{
+		first.bus.RemoveWorkerRoute(Second);
+		DeliverAll();
+	}
+	SECTION("The link breaks while it is on its way")
+	{
+		first.Deliver();
+		firstToHub.DeliverTo(hub.bus);
+		hub.Deliver();
+		hubToFirst.DeliverTo(first.bus);
+		first.Deliver();
+		REQUIRE(firstToSecond.packets.size() == 1);
+		firstToSecond.packets.clear();
+		first.now += DefaultRequestLimit;
+		first.bus.Update();
+		DeliverAll();
+	}
+	CHECK(results == std::vector{ WhisperResult::Unavailable });
+	CHECK(b.shown.empty());
 }
 
 TEST_CASE_METHOD(TwoWorkersFixture, "The health of a group member crosses the workers", "[two_workers]")

@@ -174,6 +174,26 @@ TEST_CASE("Open requests end when the way to the receiver is gone", "[messages][
 	CHECK(toHub == Answers{ std::nullopt });
 }
 
+TEST_CASE("What a lost worker sent last is not delivered any more", "[messages][routes]")
+{
+	LinkedBusFixture f;
+	std::vector<uint32> received;
+	f.hub.bus.Handle<Note>(Directory, [&received](Endpoint, const Note& note) { received.push_back(note.number); });
+	f.hub.bus.Answer<Question>(Directory, [&received](Endpoint, const Question& question, const std::function<void(Note)>&) { received.push_back(question.number); });
+	Answers answers;
+	f.first.bus.Send(First, Directory, Note{ 1 });
+	f.first.bus.Request(First, Directory, Question{ 2 }, CollectIn(answers));
+	f.second.bus.Send(Second, Directory, Note{ 3 });
+	f.first.Deliver();
+	f.firstToHub.DeliverTo(f.hub.bus);
+	f.secondToHub.DeliverTo(f.hub.bus);
+
+	// Whoever cleans up after it is told now.
+	f.hub.bus.RemoveWorkerRoute(LinkedBusFixture::First);
+	f.DeliverAll();
+	CHECK(received == std::vector<uint32>{ 3 });
+}
+
 TEST_CASE("Losing the hub ends the requests to it, not those to workers", "[messages][routes]")
 {
 	LinkedBusFixture f;

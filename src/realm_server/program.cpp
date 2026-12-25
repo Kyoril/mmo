@@ -266,12 +266,14 @@ namespace mmo
 		PlayerManager playerManager{ config.maxPlayers, realmState, messageBus, afterWrites };
 		playerManager.SetRealmName(config.realmName);
 
-		messageBus.Handle<DeliverWhisper>(messageBus.GetWorker(), [&playerManager](Endpoint, const DeliverWhisper& whisper)
+		messageBus.Answer<DeliverWhisper>(messageBus.GetWorker(), [&playerManager](Endpoint, const DeliverWhisper& whisper, const std::function<void(WhisperDelivered)>& answer)
 		{
-			if (Player* player = playerManager.GetPlayerByCharacterGuid(whisper.recipient))
+			Player* const player = playerManager.GetPlayerByCharacterGuid(whisper.recipient);
+			if (player)
 			{
 				player->SendWhisperPacket(whisper.sender, ChatType::Whisper, whisper.text);
 			}
+			answer({ player != nullptr });
 		});
 
 		messageBus.Handle<MailArrived>(messageBus.GetWorker(), [&playerManager](Endpoint, const MailArrived& message)
