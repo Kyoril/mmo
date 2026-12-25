@@ -125,6 +125,9 @@ namespace mmo
 		OrderResult,
 		DescribeCluster,
 		ClusterDescription,
+		NodeKnown,
+		NodeGone,
+		NodeLinkLost,
 
 		AskRealmState = 700,
 		RealmStateKnown,

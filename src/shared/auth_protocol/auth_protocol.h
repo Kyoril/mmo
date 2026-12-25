@@ -285,6 +285,11 @@ namespace mmo
 				/// The time of a closing shard is up: trades are cancelled, loot rolls are decided, and
 				/// nothing of that kind begins any more. Payload: InstanceId.
 				EndShard,
+
+				/// From the hub: all workers of the realm, each with a link of its own to this node. Whoever is missing, or has
+				/// another link than before, is lost. Payload: uint16 count, count x (uint16 worker, uint64 link, address, uint16
+				/// port, NodeKey secret). An empty address stands for the place where the node reached the hub.
+				Workers,
 			};
 		}
 
@@ -391,6 +396,9 @@ namespace mmo
 				/// uint32 number of orders for the character (IsCharacterOrder) the node carried out since
 				/// HandOverCharacter, game::CharacterTransit.
 				CharacterTransit,
+
+				/// To the hub: the link to a worker was given up. Answered with Workers. Payload: uint16 worker, uint64 link.
+				WorkerLinkLost,
 			};
 		}
 

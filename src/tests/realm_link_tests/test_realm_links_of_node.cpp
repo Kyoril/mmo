@@ -1,0 +1,309 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+// The links of a world node to workers. How it gets along with the hub is tested together with NodeServer.
+
+#include "catch.hpp"
+#include "link_test_net.h"
+
+#include "realm_link/link_port.h"
+#include "realm_link/link_server.h"
+#include "realm_link/realm_links.h"
+
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+
+using namespace mmo;
+
+namespace
+{
+	constexpr uint8 Number = 0x70;
+
+	template<class Session>
+	void SendNumber(Session& session, const uint32 value)
+	{
+		session.SendPacket([value](auth::OutgoingPacket& packet)
+		{
+			packet.Start(Number);
+			packet << io::write<uint32>(value);
+			packet.Finish();
+		});
+	}
+
+	uint32 ReadNumber(auth::IncomingPacket& packet)
+	{
+		uint32 value = 0;
+		packet >> io::read<uint32>(value);
+		return value;
+	}
+
+	/// A worker with a port of its own.
+	struct TestWorker
+	{
+		TestWorker(asio::io_service& io, const GameTime& now)
+			: m_now(now)
+			, port(io, [&now]() { return now; }, 0, Loopback)
+			, wire(io, port.GetPort())
+		{
+			port.OnPeer(LinkKind::Node, [this](const std::shared_ptr<auth::Connection>& connection, auth::IncomingPacket& first)
+			{
+				LinkHello hello;
+				REQUIRE(hello.Read(first));
+				return pair ? pair->Accept(connection, hello) : PacketParseResult::Disconnect;
+			});
+		}
+
+		void Expect(const uint64 node, const WorkerId number, const uint64 link)
+		{
+			LinkPair::Settings settings;
+			settings.ownKind = LinkKind::Worker;
+			settings.ownNumber = number;
+			settings.otherNumber = node;
+			settings.link = link;
+			settings.secret[0] = static_cast<uint8>(link);
+			isGone = false;
+			pair = std::make_unique<LinkPair>([this]() { return m_now; }, settings, [this](auth::IncomingPacket& packet)
+			{
+				received.push_back(ReadNumber(packet));
+				return PacketParseResult::Pass;
+			});
+		}
+
+		void Update()
+		{
+			port.Update();
+			isGone = isGone || (pair && !pair->Update());
+		}
+
+	private:
+		const GameTime& m_now;
+
+	public:
+		LinkPort port;
+		Wire wire;
+		std::unique_ptr<LinkPair> pair;
+		std::vector<uint32> received;
+		bool isGone = false;
+	};
+
+	/// A hub that tells the node what the test wants, and two workers.
+	struct NodeLinksFixture : LinkTestLoop
+	{
+		std::function<GameTime()> clock = [this]() { return now; };
+		LinkPort hubPort{ io, clock, 0, Loopback };
+		std::vector<uint32> hubReceived;
+		std::vector<std::pair<WorkerId, uint64>> reportedLost;
+		LinkServer hub{ hubPort, [](LinkKind, const String&, const std::function<void(std::optional<LinkCredentials>)>& found) { found(MakeCredentials(1, "NODE", "PASSWORD")); },
+			clock, { LinkKind::Node }, [this](uint64, auth::IncomingPacket& packet)
+			{
+				if (packet.GetId() == auth::world_realm_packet::WorkerLinkLost)
+				{
+					auto& [worker, link] = reportedLost.emplace_back();
+					packet >> io::read<uint16>(worker) >> io::read<uint64>(link);
+				}
+				else
+				{
+					hubReceived.push_back(ReadNumber(packet));
+				}
+				return PacketParseResult::Pass;
+			} };
+		TestWorker first{ io, now };
+		TestWorker second{ io, now };
+		RealmLinks node{ io, clock };
+		std::vector<std::pair<WorkerId, uint32>> received;
+		std::vector<int32> events;
+		int32 realmLost = 0;
+		int32 hubLost = 0;
+
+		NodeLinksFixture()
+		{
+			hub.lost.connect([this](uint64) { ++hubLost; });
+			node.SetHandlers([](auth::IncomingPacket&) { return PacketParseResult::Pass; }, [this](const WorkerId worker, auth::IncomingPacket& packet)
+			{
+				received.emplace_back(worker, ReadNumber(packet));
+				return PacketParseResult::Pass;
+			});
+			node.workerLinked.connect([this](const WorkerId worker) { events.push_back(worker); });
+			node.workerLost.connect([this](const WorkerId worker)
+			{
+				CHECK_FALSE(node.IsLinked(worker));
+				events.push_back(-static_cast<int32>(worker));
+			});
+			node.realmLost.connect([this]() { ++realmLost; });
+			node.Login("127.0.0.1", hubPort.GetPort(), "NODE", HashOf("NODE", "PASSWORD"));
+			REQUIRE(PassUntil([this]() { return node.IsLoggedIn(); }));
+			first.Expect(1, 1, 11);
+			second.Expect(1, 2, 12);
+		}
+
+		void Update() override
+		{
+			hubPort.Update();
+			hub.Update();
+			first.Update();
+			second.Update();
+			node.Update();
+		}
+
+		/// Tells the node the workers: number and link.
+		void Announce(const std::vector<std::pair<WorkerId, uint64>>& workers)
+		{
+			hub.Find(1)->SendPacket([&](auth::OutgoingPacket& packet)
+			{
+				packet.Start(auth::realm_world_packet::Workers);
+				packet << io::write<uint16>(workers.size());
+				for (const auto& [worker, link] : workers)
+				{
+					game::NodeKey secret{};
+					secret[0] = static_cast<uint8>(link);
+					packet << io::write<uint16>(worker) << io::write<uint64>(link) << io::write_dynamic_range<uint8>(String("127.0.0.1"))
+						<< io::write<uint16>((worker == 1 ? first : second).wire.GetPort()) << io::write_range(secret);
+				}
+				packet.Finish();
+			});
+		}
+
+		void SendTo(const WorkerId worker, const uint32 value)
+		{
+			node.SendTo(worker, [value](auth::OutgoingPacket& packet)
+			{
+				packet.Start(Number);
+				packet << io::write<uint32>(value);
+				packet.Finish();
+			});
+		}
+
+		void LinkBoth()
+		{
+			Announce({ { 1, 11 }, { 2, 12 } });
+			REQUIRE(PassUntil([this]() { return first.pair->IsConnected() && second.pair->IsConnected(); }));
+		}
+	};
+}
+
+TEST_CASE_METHOD(NodeLinksFixture, "A node tells its workers apart", "[realm_links_of_node]")
+{
+	// Also what is sent from the signal on arrives.
+	node.workerLinked.connect([this](const WorkerId worker) { SendTo(worker, 100u + worker); });
+	LinkBoth();
+	SendTo(1, 1);
+	SendTo(2, 2);
+	SendTo(3, 3);
+	node.SendToWorkers([](auth::OutgoingPacket& packet)
+	{
+		packet.Start(Number);
+		packet << io::write<uint32>(9);
+		packet.Finish();
+	});
+	SendNumber(first.pair->GetSession(), 21);
+	REQUIRE(PassUntil([&]() { return first.received.size() == 3 && second.received.size() == 3 && received.size() == 1; }));
+	CHECK(first.received == std::vector<uint32>{ 101, 1, 9 });
+	CHECK(second.received == std::vector<uint32>{ 102, 2, 9 });
+	CHECK(received == std::vector<std::pair<WorkerId, uint32>>{ { 1, 21 } });
+
+	// The same list again changes nothing.
+	Announce({ { 1, 11 }, { 2, 12 } });
+	Pass(constants::OneSecond);
+	CHECK(events == std::vector<int32>{ 1, 2 });
+}
+
+TEST_CASE_METHOD(NodeLinksFixture, "A worker that is lost takes the others not with it", "[realm_links_of_node]")
+{
+	LinkBoth();
+	events.clear();
+	SECTION("Its connection stays away")
+	{
+		first.wire.SetBroken(true);
+		RunIdle();
+		Pass(4750);
+		CHECK(events.empty());
+		Pass(500);
+		CHECK(events == std::vector<int32>{ -1 });
+		CHECK(reportedLost == std::vector<std::pair<WorkerId, uint64>>{ { 1, 11 } });
+	}
+	SECTION("The hub has given the link a new number")
+	{
+		first.Expect(1, 1, 13);
+		Announce({ { 1, 13 }, { 2, 12 } });
+		REQUIRE(PassUntil([&]() { return events.size() == 2 && first.pair->IsConnected(); }));
+		CHECK(events == std::vector<int32>{ -1, 1 });
+		CHECK(reportedLost.empty());
+	}
+	SECTION("The hub does not name it any more")
+	{
+		Announce({ { 2, 12 } });
+		REQUIRE(PassUntil([&]() { return !events.empty(); }));
+		CHECK(events == std::vector<int32>{ -1 });
+		CHECK(reportedLost.empty());
+	}
+	SendTo(2, 5);
+	REQUIRE(PassUntil([&]() { return second.received.size() == 1; }));
+	CHECK(realmLost == 0);
+}
+
+TEST_CASE_METHOD(NodeLinksFixture, "What a node saves when the hub is gone still arrives at the workers", "[realm_links_of_node]")
+{
+	LinkBoth();
+	events.clear();
+	node.realmLost.connect([this]()
+	{
+		for (uint32 i = 0; i < 50; ++i)
+		{
+			SendTo(1, i);
+		}
+	});
+	first.wire.Cut();
+	hub.Stop();
+	hubPort.Stop();
+	REQUIRE(PassUntil([&]() { return first.received.size() == 50; }));
+	REQUIRE(PassUntil([&]() { return first.isGone && second.isGone; }));
+	CHECK(first.pair->GetSession().HasLeft());
+	CHECK(second.pair->GetSession().HasLeft());
+	CHECK(realmLost == 1);
+	CHECK(events.empty());
+	CHECK_FALSE(node.IsLoggedIn());
+}
+
+TEST_CASE_METHOD(NodeLinksFixture, "A node leaves after everything is confirmed", "[realm_links_of_node]")
+{
+	LinkBoth();
+	first.wire.SetBroken(true);
+	RunIdle();
+	for (uint32 i = 0; i < 50; ++i)
+	{
+		SendTo(1, i);
+	}
+	int32 left = 0;
+	node.Leave(constants::OneSecond * 5, [&]()
+	{
+		++left;
+		CHECK(first.received.size() == 50);
+	});
+	Pass(constants::OneSecond * 2);
+	CHECK(left == 0);
+	first.wire.SetBroken(false);
+	const GameTime before = now;
+	REQUIRE(PassUntil([&]() { return left == 1; }));
+	REQUIRE(PassUntil([&]() { return first.isGone && second.isGone && hubLost == 1; }));
+	CHECK(now - before < constants::OneSecond * 4);
+	Pass(constants::OneSecond * 10);
+	CHECK(left == 1);
+	CHECK(realmLost == 0);
+	CHECK_FALSE(node.IsLoggedIn());
+}
+
+TEST_CASE_METHOD(NodeLinksFixture, "A node that gets no confirmation leaves after the limit", "[realm_links_of_node]")
+{
+	LinkBoth();
+	first.wire.Freeze();
+	first.wire.RefuseNew();
+	SendTo(1, 1);
+	int32 left = 0;
+	node.Leave(constants::OneSecond * 5, [&]() { ++left; });
+	Pass(4750);
+	CHECK(left == 0);
+	Pass(500);
+	CHECK(left == 1);
+	CHECK(first.received.empty());
+}
