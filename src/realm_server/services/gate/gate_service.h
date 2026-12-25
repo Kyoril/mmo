@@ -7,8 +7,10 @@
 #include "messaging/message_bus.h"
 
 #include "auth_protocol/auth_protocol.h"
+#include "auth_protocol/realm_worker_list.h"
 #include "base/big_number.h"
 #include "base/non_copyable.h"
+#include "base/signal.h"
 
 #include <functional>
 #include <map>
@@ -40,6 +42,10 @@ namespace mmo
 		explicit GateService(MessageBus& bus, ILoginServer& loginServer);
 
 	public:
+		/// Fired with all workers players can connect to.
+		signal<void(const std::vector<auth::RealmWorker>& workers)> workersChanged;
+
+	public:
 		/// A worker is there.
 		/// @param name The name it logged in with, empty for the only process of a realm.
 		void AddWorker(WorkerId worker, String name);
@@ -50,8 +56,17 @@ namespace mmo
 		/// The login server wants every session of an account to end that it has verified so far.
 		void OnAccountKicked(uint64 account, std::optional<auth::SessionKickReason> reason);
 
+		/// Fires workersChanged if something has changed, but not more than once a second. To be called regularly.
+		void Update();
+
+		/// Fires workersChanged now. For a login server that knows nothing yet.
+		void ReportWorkers();
+
 		/// Gets the number of players on all workers.
 		[[nodiscard]] uint32 GetPlayerCount() const;
+
+	private:
+		[[nodiscard]] std::vector<auth::RealmWorker> GetWorkersForPlayers() const;
 
 	private:
 		struct Worker
@@ -67,5 +82,9 @@ namespace mmo
 
 		/// Number of the last client that was verified.
 		uint64 m_lastVerification = 0;
+
+		/// What was told last.
+		std::vector<auth::RealmWorker> m_reported;
+		GameTime m_lastReport = 0;
 	};
 }

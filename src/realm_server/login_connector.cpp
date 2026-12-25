@@ -331,6 +331,7 @@ namespace mmo
 
 				QueueNextPing();
 				m_isLoggedIn = true;
+				loggedIn();
 				deletionsAvailable();
 			}
 			else
@@ -493,6 +494,21 @@ namespace mmo
 
 		deletionsReceived(batch);
 		return PacketParseResult::Pass;
+	}
+
+	void LoginConnector::SendWorkers(const std::vector<auth::RealmWorker>& workers)
+	{
+		if (!m_isLoggedIn || m_shuttingDown)
+		{
+			return;
+		}
+
+		sendSinglePacket([&workers](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::realm_login_packet::Workers);
+			packet << auth::RealmWorkerList{ workers };
+			packet.Finish();
+		});
 	}
 
 	bool LoginConnector::RequestAccountDeletions(const auth::AccountDeletionPosition& last)

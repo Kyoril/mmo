@@ -63,6 +63,34 @@ namespace mmo
 		m_bus.Send(Self, Endpoint::Service(ServiceId::Directory), kick);
 	}
 
+	void GateService::Update()
+	{
+		if (m_bus.GetNow() >= m_lastReport + constants::OneSecond && GetWorkersForPlayers() != m_reported)
+		{
+			ReportWorkers();
+		}
+	}
+
+	void GateService::ReportWorkers()
+	{
+		m_reported = GetWorkersForPlayers();
+		m_lastReport = m_bus.GetNow();
+		workersChanged(m_reported);
+	}
+
+	std::vector<auth::RealmWorker> GateService::GetWorkersForPlayers() const
+	{
+		std::vector<auth::RealmWorker> workers;
+		for (const auto& [id, worker] : m_workers)
+		{
+			if (!worker.load.clientAddress.empty())
+			{
+				workers.push_back({ worker.load.clientAddress, worker.load.clientPort, worker.load.players, worker.load.maxPlayers });
+			}
+		}
+		return workers;
+	}
+
 	uint32 GateService::GetPlayerCount() const
 	{
 		uint32 count = 0;

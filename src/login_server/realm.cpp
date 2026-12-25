@@ -648,11 +648,14 @@ namespace mmo
 		RegisterPacketHandler(auth::realm_login_packet::ClientAuthSession, *this, &Realm::OnClientAuthSession);
 		RegisterPacketHandler(auth::realm_login_packet::Ping, *this, &Realm::OnPing);
 		RegisterPacketHandler(auth::realm_login_packet::AccountDeletionsRequest, *this, &Realm::OnAccountDeletionsRequest);
+		RegisterPacketHandler(auth::realm_login_packet::Workers, *this, &Realm::OnWorkers);
 	}
 
-	void Realm::SetAuthenticatedForTest(const uint32 realmId)
+	void Realm::SetAuthenticatedForTest(const uint32 realmId, const std::string& address, const uint16 port)
 	{
 		m_realmId = realmId;
+		m_realmListAddress = address;
+		m_realmListPort = port;
 		AcceptRealmPackets();
 	}
 
@@ -695,6 +698,24 @@ namespace mmo
 				});
 			}
 		}, &IDatabase::GetAccountDeletions, last, auth::AccountDeletionBatchSize);
+		return PacketParseResult::Pass;
+	}
+
+	std::optional<RealmAddress> Realm::ChooseAddress()
+	{
+		return m_workers.IsDistributed() ? m_workers.Choose() : RealmAddress{ m_realmListAddress, m_realmListPort };
+	}
+
+	PacketParseResult Realm::OnWorkers(auth::IncomingPacket& packet)
+	{
+		auth::RealmWorkerList list;
+		if (!(packet >> list))
+		{
+			ELOG("Realm " << m_realmName << " sent a list of workers that cannot be read");
+			return PacketParseResult::Disconnect;
+		}
+
+		m_workers.Set(std::move(list.workers));
 		return PacketParseResult::Pass;
 	}
 

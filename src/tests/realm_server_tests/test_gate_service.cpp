@@ -190,3 +190,45 @@ TEST_CASE_METHOD(LinkedBusFixture, "A kick reaches only the worker of the sessio
 	DeliverAll();
 	CHECK(kicked == std::vector<std::string>{ "2/1" });
 }
+
+TEST_CASE_METHOD(LinkedBusFixture, "A worker is listed once it has told its address", "[gate]")
+{
+	using Workers = std::vector<auth::RealmWorker>;
+	LoginServer loginServer;
+	GateService gate{ hub.bus, loginServer };
+	std::vector<Workers> reports;
+	gate.workersChanged.connect([&reports](const Workers& workers) { reports.push_back(workers); });
+	const auto wait = [&](const GameTime time)
+	{
+		DeliverAll();
+		hub.now += time;
+		gate.Update();
+	};
+
+	// A login server that is new learns that there is nobody yet.
+	gate.AddWorker(First, "ONE");
+	gate.AddWorker(Second, "TWO");
+	wait(constants::OneMinute);
+	CHECK(reports.empty());
+	gate.ReportWorkers();
+	CHECK(std::exchange(reports, {}) == std::vector<Workers>{ {} });
+
+	second.bus.Send(second.bus.GetWorker(), Gate, WorkerLoad{ 7, 100, "b.example", 8131 });
+	wait(constants::OneMinute);
+	CHECK(std::exchange(reports, {}) == std::vector<Workers>{ { { "b.example", 8131, 7, 100 } } });
+
+	// Once a second at most, and only when it changed.
+	first.bus.Send(first.bus.GetWorker(), Gate, WorkerLoad{ 5, 200, "a.example", 8130 });
+	wait(constants::OneSecond - 1);
+	CHECK(reports.empty());
+	wait(1);
+	CHECK(std::exchange(reports, {}) == std::vector<Workers>{ { { "a.example", 8130, 5, 200 }, { "b.example", 8131, 7, 100 } } });
+	wait(constants::OneMinute);
+	CHECK(reports.empty());
+
+	gate.RemoveWorker(First);
+	wait(constants::OneSecond);
+	CHECK(std::exchange(reports, {}) == std::vector<Workers>{ { { "b.example", 8131, 7, 100 } } });
+	gate.ReportWorkers();
+	CHECK(reports == std::vector<Workers>{ { { "b.example", 8131, 7, 100 } } });
+}

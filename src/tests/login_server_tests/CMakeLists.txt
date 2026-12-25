@@ -17,5 +17,6 @@ target_sources(login_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../login_server/player_manager.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../login_server/realm.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../login_server/realm_manager.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../login_server/realm_workers.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../login_server/database.cpp
 )

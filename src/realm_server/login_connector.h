@@ -37,6 +37,9 @@ namespace mmo
 		, public ILoginServer
 	{
 	public:
+		/// Fired after every successful login at the login server, which knows nothing of this realm then.
+		signal<void()> loggedIn;
+
 		/// The sessions of an account that were verified so far have to end, for this reason if there is one.
 		signal<void(uint64 account, std::optional<auth::SessionKickReason> reason)> accountKicked;
 
@@ -119,6 +122,9 @@ namespace mmo
 	public:
 		/// @copydoc ILoginServer::Verify
 		[[nodiscard]] bool Verify(const VerifySession& request, Verified verified) override;
+
+		/// Tells the login server where players connect. Does nothing if the realm is not logged in.
+		void SendWorkers(const std::vector<auth::RealmWorker>& workers);
 
 		/// Asks the login server for the deleted accounts after a position. The answer arrives as deletionsReceived, or never
 		/// if the connection is lost.

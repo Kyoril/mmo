@@ -99,6 +99,7 @@ namespace mmo
 			m_accountDeletions.Update(m_context.timers.GetNow());
 			m_groups.Update(m_context.timers.GetNow());
 			m_placement.Update();
+			m_gate.Update();
 		});
 
 		// Channels are not real time: what is written is collected and delivered together.
@@ -177,6 +178,10 @@ namespace mmo
 			ELOG("No secure random numbers available, workers could not log in");
 			return false;
 		}
+
+		// The login server sends players to the workers from the first login on.
+		m_connections += m_gate.workersChanged.connect([this](const std::vector<auth::RealmWorker>& workers) { m_loginConnector->SendWorkers(workers); });
+		m_connections += m_loginConnector->loggedIn.connect([this]() { m_gate.ReportWorkers(); });
 
 		m_connections += m_hubServer->workerJoined.connect([this](const LinkMember& worker)
 		{

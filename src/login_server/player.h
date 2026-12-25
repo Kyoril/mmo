@@ -100,6 +100,7 @@ namespace mmo
 		{
 			m_accountId.store(accountId, std::memory_order_relaxed);
 			m_authenticated.store(true, std::memory_order_release);
+			RegisterPacketHandler(auth::client_login_packet::RealmList, *this, &Player::OnRealmList);
 		}
 
 		/// Registers a packet handler.

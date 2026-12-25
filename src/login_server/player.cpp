@@ -179,7 +179,7 @@ namespace mmo
 			uint16 realmCount = 0;
 
 			// Iterate through every realm and write it's data to the outgoing packet
-			m_realmManager.ForEachRealm([&realmCount, &packet, this](const Realm& realm) {
+			m_realmManager.ForEachRealm([&realmCount, &packet, this](Realm& realm) {
 				// Skip this realm if it is not authenticated
 				if (!realm.IsAuthentificated())
 				{
@@ -192,6 +192,13 @@ namespace mmo
 					return;
 				}
 
+				// Skip a realm of several processes that has none for players right now.
+				const std::optional<RealmAddress> address = realm.ChooseAddress();
+				if (!address)
+				{
+					return;
+				}
+
 				// Everyone sees the coarse population band; only game masters see the exact count,
 				// since a low number on display keeps players from logging in at all.
 				const uint32 playerCount = realm.GetPlayerCount();
@@ -200,8 +207,8 @@ namespace mmo
 				packet 
 					<< io::write<uint32>(realm.GetRealmId())
 					<< io::write_dynamic_range<uint8>(realm.GetRealmName())
-					<< io::write_dynamic_range<uint8>(realm.GetRealmListAddress())
-					<< io::write<uint16>(realm.GetRealmListPort())
+					<< io::write_dynamic_range<uint8>(address->address)
+					<< io::write<uint16>(address->port)
 					<< io::write<uint8>(auth::GetRealmPopulation(playerCount, realm.GetCapacity()))
 					<< io::write<uint32>(m_gmLevel > 0 ? playerCount : auth::HiddenRealmPlayerCount)
 					;
