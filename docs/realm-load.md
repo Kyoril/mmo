@@ -108,7 +108,7 @@ of the design measures larger ones.
 Every save checks the session number of its character and is confirmed to the node since step 4a ([when a worker is lost](realm-services.md#when-a-worker-is-lost)).
 That costs nothing measurable. On a quiet machine one process with 10,000 players had 40.7 % of the main thread, saves (99 %) of 185 ms and logins of 281 ms;
 the hub had 11.5 % and each worker about 18 %, with saves of 86 ms and logins of 131 ms. While other programs were running it was 43.7 and 48.6 %, saves up to
-339 ms and logins up to 555 ms. The version before, on the same day, had 46.9 and 43.2 %; its delays do not count, because it ran from a hard disk.
+339 ms and logins up to 555 ms. The version before, on the same day, had 46.9 and 43.2 %. Its delays were much longer, but it ran from a hard disk and the new one from an SSD, so they say nothing about the change.
 
 **A worker with 5,000 players is killed** (`-Workers 2 -KillWorkerAfter 20`), one run each:
 
@@ -171,7 +171,7 @@ The realm writes with four connections. MySQL ran with its defaults: every commi
 | 1,650 per second (10,000 players, every 6 s) | 16 | about 1,240 per second, the queue grew to 20 s | **no** |
 
 Since step 4a a save is one transaction instead of four. Under the same overload the database did about as many saves as before (27,500 and 31,700 in a whole run,
-before 29,200), so that did not help. The nodes keep only the newest state now, so the realm falls behind but the saves do not pile up at the nodes.
+before 29,200), so that did not help. None of these runs counts formally: under that load about 280 of the 10,000 clients lost their connection. The nodes keep only the newest state now, so the realm falls behind but the saves do not pile up at the nodes.
 
 100,000 players that are saved once a minute are about 1,700 saves per second. Four connections do less than a third of that, sixteen about
 three quarters. More connections (`poolSize` in the realm's configuration) are the first thing to try, the settings of MySQL the second.
