@@ -74,6 +74,14 @@ namespace mmo
 
 		void SetVisibleByDefault(bool visible) { m_visibleByDefault = visible; }
 
+		/// @brief Distance up to which this part of a mesh is drawn, 0 = as far as the whole mesh.
+		/// @remark Set on merged geometry, where a part holds every placement of one material and is not
+		///         worth a draw once its largest one is tiny on screen. Not saved with the mesh.
+		[[nodiscard]] float GetMaxViewDistance() const { return m_maxViewDistance; }
+
+		/// @brief Sets the distance up to which this part is drawn. @see GetMaxViewDistance
+		void SetMaxViewDistance(const float distance) { m_maxViewDistance = distance; }
+
 	public:
 		Mesh& parent;
 
@@ -92,5 +100,6 @@ namespace mmo
 		VertexBoneAssignmentList m_boneAssignments {};
 		std::set<String> m_tags;
 		bool m_visibleByDefault = true;
+		float m_maxViewDistance = 0.0f;
 	};
 }

@@ -56,7 +56,7 @@ namespace mmo
 			/// @brief Merged meshes; more than one only when a material exceeds the vertex limit.
 			std::vector<MeshPtr> structure;
 
-			/// @brief Merged small placements (IsWorldModelDetail), drawn close up only, casting no shadow.
+			/// @brief Merged small placements (IsWorldModelDetail), casting no shadow.
 			std::vector<MeshPtr> detail;
 		};
 
@@ -65,6 +65,19 @@ namespace mmo
 
 	namespace
 	{
+		/// @brief Clutter disappears one by one, so a material of it is done with its largest piece.
+		float GetDetailViewDistance(const MeshMergeBucket& bucket)
+		{
+			return GetPropViewDistance(bucket.largestRadius);
+		}
+
+		/// @brief Many small structural pieces of one material can be a long wall or a roof, which has to
+		///        stay as long as it can be seen as a whole: the pieces count as one of their joint size.
+		float GetStructureViewDistance(const MeshMergeBucket& bucket)
+		{
+			return GetPropViewDistance(std::sqrt(bucket.squaredRadiusSum));
+		}
+
 		/// @brief Merges a world model's groups, all at once or a few groups per call.
 		class MergedGeometryBuilder final
 		{
@@ -147,7 +160,8 @@ namespace mmo
 					transform.MakeTransform(meshRef.position, meshRef.scale, meshRef.rotation);
 
 					const float maxScale = std::max({ std::abs(meshRef.scale.x), std::abs(meshRef.scale.y), std::abs(meshRef.scale.z) });
-					auto& chunk = IsWorldModelDetail(mesh->GetBoundRadius() * maxScale) ? detail : structure;
+					const float radius = mesh->GetBoundRadius() * maxScale;
+					auto& chunk = IsWorldModelDetail(radius) ? detail : structure;
 
 					bool complete = true;
 					for (uint16 subIndex = 0; subIndex < mesh->GetSubMeshCount() && complete; ++subIndex)
@@ -164,6 +178,7 @@ namespace mmo
 						const String materialName = material ? String(material->GetName()) : String();
 						MeshMergeBucket& bucket = chunk[materialName];
 						bucket.material = material;
+						bucket.AddPlacementRadius(radius);
 						AppendTransformedGeometry(geometry->vertices.data(), geometry->vertices.size(),
 							geometry->indices.data(), geometry->indices.size(), transform, bucket.vertices, bucket.indices);
 					}
@@ -178,8 +193,8 @@ namespace mmo
 				}
 
 				const String prefix = "WorldModelMerge_" + std::to_string(reinterpret_cast<uintptr_t>(&model)) + "_g" + std::to_string(groupIndex);
-				out.structure = CreateMergedMesh(prefix + "_structure", structure);
-				out.detail = CreateMergedMesh(prefix + "_detail", detail);
+				out.structure = CreateMergedMesh(prefix + "_structure", structure, GetStructureViewDistance);
+				out.detail = CreateMergedMesh(prefix + "_detail", detail, GetDetailViewDistance);
 			}
 
 			const WorldModel& m_model;
@@ -309,7 +324,8 @@ namespace mmo
 					Cell& cell = m_cells[cellIndex];
 
 					const float maxScale = std::max({ std::abs(placement.scale.x), std::abs(placement.scale.y), std::abs(placement.scale.z) });
-					auto& accumulator = IsWorldModelDetail(mesh->GetBoundRadius() * maxScale) ? cell.detail : cell.structure;
+					const float radius = mesh->GetBoundRadius() * maxScale;
+					auto& accumulator = IsWorldModelDetail(radius) ? cell.detail : cell.structure;
 					if (!accumulator)
 					{
 						accumulator = std::make_unique<MeshMergeAccumulator>(m_readBack);
@@ -337,7 +353,7 @@ namespace mmo
 					cluster.origin = GetWorldModelClusterOrigin(index);
 
 					const String name = prefix + std::to_string(index.first) + "_" + std::to_string(index.second);
-					const auto createParts = [&name](const std::unique_ptr<MeshMergeAccumulator>& accumulator, const char* suffix, std::vector<MeshPtr>& out)
+					const auto createParts = [&name](const std::unique_ptr<MeshMergeAccumulator>& accumulator, const char* suffix, const MeshMergeViewDistance& viewDistance, std::vector<MeshPtr>& out)
 					{
 						if (!accumulator)
 						{
@@ -347,15 +363,15 @@ namespace mmo
 						auto& parts = accumulator->GetParts();
 						for (size_t part = 0; part < parts.size(); ++part)
 						{
-							if (MeshPtr mesh = CreateMergedMesh(name + suffix + std::to_string(part), parts[part]))
+							if (MeshPtr mesh = CreateMergedMesh(name + suffix + std::to_string(part), parts[part], viewDistance))
 							{
 								out.push_back(std::move(mesh));
 							}
 						}
 					};
 
-					createParts(cell.structure, "_structure", cluster.structure);
-					createParts(cell.detail, "_detail", cluster.detail);
+					createParts(cell.structure, "_structure", GetStructureViewDistance, cluster.structure);
+					createParts(cell.detail, "_detail", GetDetailViewDistance, cluster.detail);
 					if (!cluster.structure.empty() || !cluster.detail.empty())
 					{
 						m_result->clusters.push_back(std::move(cluster));
@@ -703,9 +719,9 @@ namespace mmo
 					// The merged mesh has no collision tree, so the query flags only serve picking in the
 					// world editor; movement and camera collision come from the proxies below.
 					viz.entity->SetQueryFlags(GetQueryFlags());
+					viz.entity->SetRenderingDistanceFromBounds(true);
 					if (isDetail)
 					{
-						viz.entity->SetRenderingDistance(WorldModelDetailDistance);
 						viz.entity->SetCastShadows(false);
 					}
 					viz.node->AttachObject(*viz.entity);
@@ -768,10 +784,6 @@ namespace mmo
 
 		SceneNode& parent = m_parentNode ? *static_cast<SceneNode*>(m_parentNode) : scene.GetRootSceneNode();
 
-		// Distance culling measures from the node, which sits at the cell centre: a detail placement in
-		// a corner of the cell must not vanish before it is WorldModelDetailDistance away
-		constexpr float cellHalfDiagonal = WorldModelClusterSize * 0.70711f;
-
 		for (size_t clusterIndex = 0; clusterIndex < m_clusterGeometry->clusters.size(); ++clusterIndex)
 		{
 			const auto& cluster = m_clusterGeometry->clusters[clusterIndex];
@@ -792,9 +804,9 @@ namespace mmo
 					// Like the merged group meshes: no collision tree, the query flags only serve picking
 					// in the world editor; collision comes from each instance's proxies.
 					viz.entity->SetQueryFlags(GetQueryFlags());
+					viz.entity->SetRenderingDistanceFromBounds(true);
 					if (isDetail)
 					{
-						viz.entity->SetRenderingDistance(WorldModelDetailDistance + cellHalfDiagonal);
 						viz.entity->SetCastShadows(false);
 					}
 					viz.node->AttachObject(*viz.entity);
