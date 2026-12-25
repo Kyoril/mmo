@@ -5123,9 +5123,7 @@ namespace mmo
 			// Send notification
 			SendPacket([this, ackId](game::OutgoingPacket& packet) {
 
-				auto movementInfo = m_character->GetMovementInfo();
-				movementInfo.movementFlags |= movement_flags::Falling;
-				movementInfo.movementFlags &= ~(movement_flags::Moving | movement_flags::Turning | movement_flags::Strafing);
+				const MovementInfo movementInfo = MakeTeleportArrival(m_character->GetMovementInfo());
 
 				packet.Start(game::realm_client_packet::MoveTeleportAck);
 				packet
