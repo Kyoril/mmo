@@ -33,6 +33,7 @@
 #include "modules/realm_module.h"
 #include "dungeon_exit.h"
 #include "group_sessions.h"
+#include "hub_wait.h"
 #include "services/channels/channel_messages.h"
 #include "follow_links.h"
 #include "whisper.h"
@@ -62,8 +63,9 @@ namespace mmo
 		RealmModules &modules,
 		MessageBus &messageBus,
 		const GroupSessions &groupSessions,
-		const FollowLinks &followLinks)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_groupSessions(groupSessions), m_followLinks(followLinks)
+		const FollowLinks &followLinks,
+		HubWait &hubWait)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_hubWait(hubWait), m_groupSessions(groupSessions), m_followLinks(followLinks)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -348,16 +350,35 @@ namespace mmo
 		}
 
 		// The client hash can only be verified with the session key of the client, which the login server knows.
+		m_hubWait.WhenReachable([weakThis = weak_from_this()](const bool isReachable)
+		{
+			const auto strongThis = weakThis.lock();
+			if (!strongThis || strongThis->m_destroyed)
+			{
+				return;
+			}
+
+			if (isReachable)
+			{
+				strongThis->VerifyClient();
+				return;
+			}
+			WLOG("Could not verify a client of account " << strongThis->m_accountName << ": the services are away");
+			strongThis->Destroy();
+		});
+		return PacketParseResult::Pass;
+	}
+
+	void Player::VerifyClient()
+	{
 		VerifySession request{ m_accountName, m_clientSeed, m_seed, m_clientHash };
-		std::weak_ptr weakThis{ shared_from_this() };
-		m_messageBus.Request(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Gate), std::move(request), [weakThis](const std::optional<SessionVerified>& answer)
+		m_messageBus.Request(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Gate), std::move(request), [weakThis = weak_from_this()](const std::optional<SessionVerified>& answer)
 		{
 			if (const auto strongThis = weakThis.lock(); strongThis && !strongThis->m_destroyed)
 			{
 				strongThis->OnSessionVerified(answer);
 			}
 		}, VerifyLimit);
-		return PacketParseResult::Pass;
 	}
 
 	void Player::OnSessionVerified(const std::optional<SessionVerified>& answer)
@@ -430,6 +451,27 @@ namespace mmo
 			LeaveLoginQueue();
 		}
 
+		m_hubWait.WhenReachable([weakThis = weak_from_this(), guid](const bool isReachable)
+		{
+			const auto strongThis = weakThis.lock();
+			if (!strongThis || strongThis->m_destroyed)
+			{
+				return;
+			}
+
+			if (isReachable)
+			{
+				strongThis->ClaimCharacter(guid);
+				return;
+			}
+			WLOG("Character " << log_hex_digit(guid) << " cannot enter the world: the services are away");
+			strongThis->OnWorldJoinFailed(game::player_login_response::NoWorldServer);
+		});
+		return PacketParseResult::Pass;
+	}
+
+	void Player::ClaimCharacter(const uint64 guid)
+	{
 		// A player who comes back quickly can be here before their previous world node saved the
 		// character. If that node hangs, the directory does not give us the character in time.
 		std::weak_ptr weakThis = shared_from_this();
@@ -457,8 +499,6 @@ namespace mmo
 			strongThis->m_sessionId = *claim;
 			strongThis->LoadCharacter(guid);
 		});
-
-		return PacketParseResult::Pass;
 	}
 
 	void Player::LoadCharacter(const uint64 guid)

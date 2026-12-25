@@ -56,6 +56,7 @@ namespace mmo
 				m_worldManager.AddWorld(world);
 				return world;
 			})
+		, m_hubWait(context.bus, [&timers = context.timers]() { return timers.GetNow(); })
 		, m_connectionCheck(context.timers)
 	{
 		AnswerWorkers();
@@ -144,6 +145,7 @@ namespace mmo
 		m_loadTimer.emplace(m_context.timers, constants::OneSecond, [this]()
 		{
 			ReportLoad();
+			m_hubWait.Update();
 			m_playerManager.ForEachPlayer([now = m_context.timers.GetNow()](Player& player) { player.Update(now); });
 			m_keptSavesWriter.Update();
 		});
@@ -191,7 +193,7 @@ namespace mmo
 		connection->SetMaxReceiveBufferSize(64 * 1024);
 
 		auto player = std::make_shared<Player>(m_context.timers, m_playerManager, m_worldManager, m_databases.realm, connection, address.to_string(), m_context.project,
-			m_modules, m_context.bus, m_groupSessions, m_followLinks);
+			m_modules, m_context.bus, m_groupSessions, m_followLinks, m_hubWait);
 		ILOG("Incoming player connection from " << address);
 		m_playerManager.AddPlayer(std::move(player));
 

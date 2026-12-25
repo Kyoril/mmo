@@ -10,6 +10,7 @@
 #include "sessions/character_writer.h"
 #include "sessions/kept_saves_writer.h"
 #include "sessions/follow_links.h"
+#include "sessions/hub_wait.h"
 #include "sessions/group_sessions.h"
 #include "sessions/node_links.h"
 #include "sessions/player_manager.h"
@@ -75,6 +76,7 @@ namespace mmo
 		NodeLinks m_nodeLinks;
 		GroupSessions m_groupSessions;
 		FollowLinks m_followLinks;
+		HubWait m_hubWait;
 		RealmModules m_modules;
 
 		/// One of the modules. World nodes report pets to it.

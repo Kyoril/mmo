@@ -55,6 +55,7 @@ namespace mmo
 	class World;
 	class FollowLinks;
 	class GroupSessions;
+	class HubWait;
 	class MessageBus;
 	enum class WhisperResult : uint8;
 
@@ -80,7 +81,8 @@ namespace mmo
 			RealmModules &modules,
 			MessageBus &messageBus,
 			const GroupSessions &groupSessions,
-			const FollowLinks &followLinks);
+			const FollowLinks &followLinks,
+			HubWait &hubWait);
 
 		/// Disconnects the player if still connected.
 		///
@@ -229,6 +231,12 @@ namespace mmo
 		void InitializeSession(const BigNumber &sessionKey);
 
 		/// The gate has answered, or did not in time.
+		/// Asks the login server whether the client is who it says.
+		void VerifyClient();
+
+		/// Asks for the character, and goes on with loading it.
+		void ClaimCharacter(uint64 guid);
+
 		void OnSessionVerified(const std::optional<SessionVerified>& answer);
 
 		/// Sends a proxy packet to the connected world node.
@@ -765,6 +773,9 @@ namespace mmo
 
 
 		MessageBus &m_messageBus;
+
+		/// Where a login waits while the services are away.
+		HubWait &m_hubWait;
 
 		/// The groups of the characters this worker plays.
 		const GroupSessions &m_groupSessions;
