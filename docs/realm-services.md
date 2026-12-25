@@ -1,8 +1,8 @@
 # Services of the realm
 
 The realm is being divided into *workers*, which hold client connections, and *services*, which own what several players share. They talk
-through messages. One day several workers run in processes of their own, next to a *hub* with all services
-([design](superpowers/specs/2026-12-23-realm-workers-design.md)). The messages can cross processes already; the realm itself still runs in one.
+through messages. Usually all of it is one process. A realm can also run as a *hub*, which has all services, and several workers in processes of
+their own ([design](superpowers/specs/2026-12-23-realm-workers-design.md)); see [Running a realm as hub and workers](#running-a-realm-as-hub-and-workers).
 
 | Service | Owns | Folder |
 |---|---|---|
@@ -13,6 +13,7 @@ through messages. One day several workers run in processes of their own, next to
 | Groups | groups: members, leader, loot rules, invitations | `src/realm_server/services/groups` |
 | Placement | which world node, shard and dungeon instance every character is in, the login queue, the dungeons that groups and characters have open, shards that close | `src/realm_server/services/placement` |
 | Operations | what concerns the whole realm: message of the day, time of day, shutdowns, switched features | `src/realm_server/services/operations` |
+| Gate | who may come in, by asking the login server, and how full the workers are | `src/realm_server/services/gate` |
 | Administration | which deleted accounts of the login server are still to be removed here | `src/realm_server/services/administration` |
 
 What a worker needs for its sessions is in `src/realm_server/sessions` and in the modules (`src/realm_server/modules`). The REST API
@@ -73,7 +74,7 @@ of `src/shared/realm_link`:
 - Who gives a link up tells the hub its number (`NodeLinkLost`, `WorkerLinkLost`). The hub gives the link a new number, and both start afresh.
 - A node that stops leaves as soon as the realm has confirmed the last saves, after 5 seconds at the latest.
 
-**Workers** (not in use yet):
+**Workers** of a distributed realm:
 
 | Class (`src/realm_server/messaging`) | What it does |
 |---|---|
@@ -91,6 +92,45 @@ of `src/shared/realm_link`:
 - **Signs of life:** a connection that is silent for 15 seconds is closed and built again.
 - **Update:** `HubServer`, `HubConnector` and `PeerLinks` have to be called several times a second.
 - The links are not encrypted, like those to the world nodes. Their ports belong into an internal network.
+
+## Running a realm as hub and workers
+
+**Not for players yet.** A process that ends takes the realm along: without the hub every worker saves its players and stops, and a worker that
+is lost leaves its characters in groups and guild lists as if they were online until the realm restarts. That is the next step of the design.
+
+The section `cluster` of the realm's configuration decides what a process is:
+
+| `role` | What runs in it (`src/realm_server`) |
+|---|---|
+| `all` (default) | both, without any connection in between |
+| `hub` | `hub.h`: all services, the connection to the login server, the REST API, and the port for world nodes and workers |
+| `worker` | `worker.h`: the port for players, their sessions, and links to the hub, the other workers and every world node |
+
+A hub needs `role` only. A worker needs these as well, and the same database, game data and `realmConfig` as the hub:
+
+| Setting | Environment (Docker) | Meaning |
+|---|---|---|
+| `role` | `REALM_ROLE` | |
+| `hubAddress`, `hubPort` | `HUB_ADDRESS`, `HUB_PORT` | the port of the hub for world nodes (`worldManager`, 6280) |
+| `name`, `passwordHash` | `WORKER_NAME`, `WORKER_PASSWORD_HASH` | the login from `POST /create-worker`; the hash is SHA1 of `NAME:PASSWORD` in capital letters |
+| `clientAddress`, `clientPort` | `WORKER_CLIENT_ADDRESS`, `WORKER_CLIENT_PORT` | what players are given; the port is the one of `playerManager` if it is missing |
+| `internalAddress` | `WORKER_INTERNAL_ADDRESS` | where nodes and other workers reach this one, by default the address the hub sees |
+
+To add a worker, create its login with `POST /create-worker` at the hub, start it, and look for it in `GET /workers`. It needs no restart of anything else.
+
+- **Ports:** only the port for players is public. `worldManager` of hub and workers and the REST API belong into an internal network.
+- **Choice of the worker:** the hub tells the login server once a second how full the workers are. The login server puts the worker with the most room in
+  proportion to its `maxCount` into the realm list (`src/login_server/realm_workers.h`). Until a worker is there, players do not see the realm.
+- **Start:** the order does not matter. A worker waits for the hub. Only the hub updates the database, so start the hub first after an update.
+- **Stop:** a shutdown of the realm, or SIGTERM to the hub, has every worker save and log out its players first. SIGTERM to a worker stops only that one.
+  Its exit code is 0 then, and 1 if it lost the hub.
+- **Verification:** a client proves itself to its worker, which asks the Gate (`VerifySession`), which asks the login server. Without an answer after 15 seconds
+  the client is disconnected. Verifications are numbered: an account that is kicked cannot come in with an older one, however the messages overtake each other.
+- **Database:** hub and workers have connections of their own, so nothing is in order between them. What both touch is protected by a claim, by `CloseAccount`, or
+  corrected by a message. Only services write guilds, groups, friends and channels; only workers write characters, items, mail, pets and tutorials, except for
+  what the end of an account removes.
+
+`e2e_run.ps1 -AllOnWorkers` runs the scenarios on such a realm, `tools/realm_load/run.ps1 -Workers 2` measures one.
 
 ## Adding a message
 

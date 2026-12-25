@@ -7,6 +7,7 @@
 
 #include <mutex>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 namespace mmo
@@ -33,8 +34,9 @@ namespace mmo
 		/// Chooses the worker with the most room in proportion to its size, the first of equals. Whoever was sent to a worker
 		/// counts as a player of it until the realm tells the next time. A full worker is chosen as well if there is no
 		/// other: it refuses the client itself, and somebody may have left.
+		/// @param accountId Who asks. Counts once, however often it asks: a client gets the realm list twice with every login.
 		/// @returns Nothing if there is no worker that takes players.
-		[[nodiscard]] std::optional<RealmAddress> Choose();
+		[[nodiscard]] std::optional<RealmAddress> Choose(uint64 accountId);
 
 	private:
 		struct Worker
@@ -46,5 +48,8 @@ namespace mmo
 	private:
 		mutable std::mutex m_mutex;
 		std::optional<std::vector<Worker>> m_workers;
+
+		/// The worker every account was sent to since the last report.
+		std::unordered_map<uint64, size_t> m_sentTo;
 	};
 }

@@ -188,7 +188,8 @@ Gives a world node a new password. A connected node stays; it needs the new pass
 
 #### POST /create-worker
 
-Creates the login of a worker process for a realm that runs distributed over several processes. A realm in one process needs none.
+Creates the login of a worker process for a realm that runs distributed over several processes. A realm in one process needs none. How to set up the
+process, which ports must stay internal and why this is not for players yet: [realm-services.md](realm-services.md#running-a-realm-as-hub-and-workers).
 
 **Request Parameters:**
 - `id` (required): The name of the worker

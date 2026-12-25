@@ -378,6 +378,7 @@ namespace mmo
 		asio::io_service& m_ioService;
 		std::string m_realmAddress;
 		uint16 m_realmPort { 0 };
+		uint16 m_realmPortOverride { 0 };
 		std::string m_realmName;
 		std::string m_account;
 		BigNumber m_sessionKey;
@@ -451,6 +452,9 @@ namespace mmo
 
 		/// Result of the last GuildCommandResult received (game::guild_command_result), or -1 for none.
 		int32 m_lastGuildCommandResult = -1;
+
+		/// Whether the character was invited to a guild and has not accepted.
+		bool m_hasGuildInvitation = false;
 
 		/// The summoned persistent pet as the last PetSpells described it (petGuid 0 = none).
 		game::PetSpellsData m_petSpells;
@@ -714,6 +718,12 @@ namespace mmo
 		/// Renames the summoned persistent pet.
 		void PetRename(const String& name);
 
+		/// Whether the character was invited to a guild and has not accepted.
+		[[nodiscard]] bool HasGuildInvitation() const { return m_hasGuildInvitation; }
+
+		/// Accepts the last invitation to a guild.
+		void GuildAccept();
+
 		/// Invites a character to the own guild by name.
 		void GuildInvite(const String& name);
 
@@ -742,6 +752,12 @@ namespace mmo
 		[[nodiscard]] LocaleIndex GetLocale() const { return m_locale; }
 
 		void ConnectToRealm(const RealmData& data);
+
+		/// The port of the realm the client connected to last.
+		[[nodiscard]] uint16 GetRealmPort() const { return m_realmPort; }
+
+		/// Test aid: connects to this port instead of the one in the realm list, to choose a worker. 0 turns it off.
+		void SetRealmPortOverride(const uint16 port) { m_realmPortOverride = port; }
 
 		void Connect(const std::string& realmAddress, uint16 realmPort, const std::string& accountName, const std::string& realmName, BigNumber sessionKey);
 
@@ -1316,6 +1332,7 @@ namespace mmo
 		PacketParseResult OnTutorialState(game::IncomingPacket& packet);
 
 		PacketParseResult OnGuildCommandResult(game::IncomingPacket& packet);
+		PacketParseResult OnGuildInvite(game::IncomingPacket& packet);
 
 		PacketParseResult OnCharEnum(game::IncomingPacket& packet);
 

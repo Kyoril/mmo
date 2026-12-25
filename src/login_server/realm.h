@@ -67,8 +67,9 @@ namespace mmo
 		inline const std::string& GetAddress() const { return m_address; }
 		/// Gets where the next client connects: the address in the database, or the one of a worker if the realm has any.
 		/// Safe to call from any thread.
+		/// @param accountId The account of the client.
 		/// @returns Nothing if there is no worker that takes players.
-		[[nodiscard]] std::optional<RealmAddress> ChooseAddress();
+		[[nodiscard]] std::optional<RealmAddress> ChooseAddress(uint64 accountId);
 		/// Gets the number of players currently connected to this realm, as last reported via ping.
 		inline uint32 GetPlayerCount() const { return m_playerCount; }
 		/// Gets the player capacity the realm list population is measured against.

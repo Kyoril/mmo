@@ -15,6 +15,7 @@ namespace mmo
 
 		std::scoped_lock lock{ m_mutex };
 		m_workers = std::move(known);
+		m_sentTo.clear();
 	}
 
 	bool RealmWorkers::IsDistributed() const
@@ -23,12 +24,18 @@ namespace mmo
 		return m_workers.has_value();
 	}
 
-	std::optional<RealmAddress> RealmWorkers::Choose()
+	std::optional<RealmAddress> RealmWorkers::Choose(const uint64 accountId)
 	{
 		std::scoped_lock lock{ m_mutex };
 		if (!m_workers)
 		{
 			return std::nullopt;
+		}
+
+		if (const auto sent = m_sentTo.find(accountId); sent != m_sentTo.end())
+		{
+			--(*m_workers)[sent->second].sent;
+			m_sentTo.erase(sent);
 		}
 
 		Worker* best = nullptr;
@@ -53,6 +60,7 @@ namespace mmo
 		}
 
 		++best->sent;
+		m_sentTo.emplace(accountId, best - m_workers->data());
 		return RealmAddress{ best->known.address, best->known.port };
 	}
 }

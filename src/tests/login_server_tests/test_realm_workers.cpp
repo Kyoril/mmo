@@ -29,13 +29,14 @@ namespace mmo
 			return { address, 8130, players, maxPlayers };
 		}
 
-		/// The addresses of the next choices.
+		/// The addresses for the next accounts.
 		std::vector<String> ChooseTimes(RealmWorkers& workers, const size_t count)
 		{
+			static uint64 account = 100;
 			std::vector<String> chosen;
 			for (size_t i = 0; i < count; ++i)
 			{
-				const std::optional<RealmAddress> address = workers.Choose();
+				const std::optional<RealmAddress> address = workers.Choose(++account);
 				chosen.push_back(address ? address->address : "nobody");
 			}
 			return chosen;
@@ -128,7 +129,7 @@ namespace mmo
 		CHECK_FALSE(workers.IsDistributed());
 		workers.Set({ MakeWorker("small", 60, 500), MakeWorker("large", 100, 1000) });
 		CHECK(workers.IsDistributed());
-		CHECK(workers.Choose() == RealmAddress{ "large", 8130 });
+		CHECK(workers.Choose(1) == RealmAddress{ "large", 8130 });
 	}
 
 	TEST_CASE("Whoever was sent to a worker counts until the next report", "[realm_workers]")
@@ -138,6 +139,23 @@ namespace mmo
 		CHECK(ChooseTimes(workers, 3) == Names{ "a", "b", "a" });
 		workers.Set({ MakeWorker("a", 1, 100), MakeWorker("b", 0, 100) });
 		CHECK(ChooseTimes(workers, 2) == Names{ "b", "a" });
+	}
+
+	TEST_CASE("An account that asks again counts once", "[realm_workers]")
+	{
+		// Clients get the list twice with every login. Counted twice, all of them would end up on the first worker.
+		RealmWorkers workers;
+		workers.Set({ MakeWorker("a", 0, 100), MakeWorker("b", 0, 100) });
+		CHECK(workers.Choose(1)->address == "a");
+		CHECK(workers.Choose(1)->address == "a");
+		CHECK(workers.Choose(2)->address == "b");
+		CHECK(workers.Choose(2)->address == "b");
+		CHECK(workers.Choose(3)->address == "a");
+
+		// After a report it starts anew.
+		workers.Set({ MakeWorker("a", 2, 100), MakeWorker("b", 1, 100) });
+		CHECK(workers.Choose(1)->address == "b");
+		CHECK(workers.Choose(2)->address == "a");
 	}
 
 	TEST_CASE("A worker with a limit of 0 is never chosen", "[realm_workers]")
@@ -174,6 +192,8 @@ namespace mmo
 
 		REQUIRE(Tell({ MakeWorker("a", 5, 100), MakeWorker("b", 4, 100) }) == PacketParseResult::Pass);
 		CHECK(GetRealmList() == Addresses{ { "b", 8130 } });
+		CHECK(GetRealmList() == Addresses{ { "b", 8130 } });
+		player->SetAuthenticatedForTest(8);
 		CHECK(GetRealmList() == Addresses{ { "a", 8130 } });
 
 		// Nobody could enter it.

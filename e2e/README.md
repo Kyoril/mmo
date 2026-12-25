@@ -26,6 +26,8 @@ powershell -File tools/e2e/e2e_run.ps1
 - `-Parallel` runs the whole suite on two stacks at once, as the full gate does: the scenarios of the normal
   stack on the usual one, those with an `e2e-stack` header on stack 9 (logs in `e2e/runtime/stack9/logs`).
   `e2e/runtime/logs/summary.json` then has the results of both.
+- `-AllOnWorkers` gives every kind of stack a realm of a hub and two workers. No gate does that; run it after a change to how the
+  processes of a realm work together.
 - `-Scenario <name>` runs a single scenario, `-KeepStack` leaves the servers running
   (then use `-NoStack` on subsequent runs for a fast inner loop, and
   `tools/e2e/e2e_down.ps1` when done).
@@ -184,14 +186,14 @@ mailboxes, and every object while in godmode), `CancelCast()`, `StartAttack(g)`,
 `GetPartyChatCount()` and `GetLastPartyChat()` for party chat received (the own messages too),
 `GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GetSayCount(g)` and `GetLastSay(g)`
 for what a creature said within earshot (its say lines, e.g. from a trigger's Say action), `GuildInvite(name)`,
-`GuildLeave()`, `LastGuildCommandResult()` / `ClearLastGuildCommandResult()` (game::guild_command_result, -1 for none),
+`HasGuildInvitation()`, `GuildAccept()`, `GuildLeave()`, `LastGuildCommandResult()` / `ClearLastGuildCommandResult()` (game::guild_command_result, -1 for none),
 `CompleteTutorialLesson(id)`, `SetTutorialEnabled(on)`, `ResetTutorial()` (sent to the realm only: the
 state below changes with the next login, so it shows what was stored), `TutorialStateCount()` /
 `IsTutorialStateKnown()` (states received since the connection was established), `IsTutorialEnabled()`,
 `IsTutorialLessonDone(id)`, `IsTutorialIntroQuestRewarded()`,
 `InviteToParty(name)`, `AcceptPartyInvitation()` (once `HasPendingPartyInvitation()` is true; without an
 invitation the realm only answers that there is none), `LeaveParty()`,
-`IsInParty()`, `GetPartyMemberCount()`, `EquipFromBackpack()` (asks the server to equip every
+`IsInParty()`, `GetPartyMemberCount()`, `IsPartyMemberOnline(name)` (as the group list has it), `EquipFromBackpack()` (asks the server to equip every
 backpack item; empty slots and unwearable items are rejected harmlessly),
 `SortInventory()` (stacks up and sorts backpack and bags; the server drops requests closer together than
 half a second), `SplitBackpackItem(packIndex, destPackIndex, count)` (splits a stack into an empty
@@ -333,6 +335,8 @@ character, like godmode)
   see `e2e/shared/merging.lua`. `mixedmerging` has one node that players reach through the realm.
 - `-- e2e-stack: retiring` has two nodes and one shard per map, as production has, to retire a node; see `e2e/shared/retiring.lua`.
 - `-- e2e-kills-server: 1` brings the stack up again after the scenario, which kills one of the servers (`e2e/shared/kill_node.lua`).
+- `-- e2e-stack: workers` is `direct` on a realm of a hub and two workers (`e2e_up.ps1 -Shards -AllDirect -Workers`), see `e2e/shared/workers.lua`.
+  `GetRealmPort()` tells the worker a client is on, `SetRealmPort(port)` makes the next login go to that one (0 = the one the login server names).
 - `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
   through the realm. On the normal stack the client connects to the world node itself.
 - `IsDirect()`, `IsNodeConnected()`, `CutNodeConnection()`, `CutNodeOnTransfer()` and `AcceptPartyOnTransfer()` (at the next map change),

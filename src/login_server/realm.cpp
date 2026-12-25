@@ -701,9 +701,9 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
-	std::optional<RealmAddress> Realm::ChooseAddress()
+	std::optional<RealmAddress> Realm::ChooseAddress(const uint64 accountId)
 	{
-		return m_workers.IsDistributed() ? m_workers.Choose() : RealmAddress{ m_realmListAddress, m_realmListPort };
+		return m_workers.IsDistributed() ? m_workers.Choose(accountId) : RealmAddress{ m_realmListAddress, m_realmListPort };
 	}
 
 	PacketParseResult Realm::OnWorkers(auth::IncomingPacket& packet)

@@ -193,7 +193,7 @@ namespace mmo
 				}
 
 				// Skip a realm of several processes that has none for players right now.
-				const std::optional<RealmAddress> address = realm.ChooseAddress();
+				const std::optional<RealmAddress> address = realm.ChooseAddress(GetAccountId());
 				if (!address)
 				{
 					return;
