@@ -3,7 +3,6 @@
 #pragma once
 
 #include "base/clock.h"
-#include "base/constants.h"
 #include "base/non_copyable.h"
 #include "base/typedefs.h"
 
@@ -20,9 +19,6 @@ namespace mmo
 	class MessageChannel final : public NonCopyable
 	{
 	public:
-		/// How long the other side may be away.
-		static constexpr GameTime HoldTime = constants::OneSecond * 30;
-
 		/// How much may wait for the other side.
 		static constexpr size_t MaxHeldBytes = 64 * 1024 * 1024;
 
@@ -45,11 +41,15 @@ namespace mmo
 		/// Gets the number of the last message that arrived, 0 if there was none.
 		[[nodiscard]] uint64 GetLastReceived() const { return m_lastReceived; }
 
+		/// Whether nothing waits for a confirmation.
+		[[nodiscard]] bool IsConfirmed() const { return m_held.empty(); }
+
 		/// Calls a function for everything that is not confirmed yet, oldest first.
 		void ForEachHeld(const std::function<void(uint64 number, const std::vector<char>& payload)>& callback) const;
 
 		/// The connection is gone. Has no effect while there is none anyway.
-		void OnDisconnected(GameTime now);
+		/// @param hold How long the other side may be away.
+		void OnDisconnected(GameTime now, GameTime hold);
 
 		/// There is a connection again.
 		void OnConnected();
@@ -63,6 +63,8 @@ namespace mmo
 		size_t m_heldBytes = 0;
 		uint64 m_lastSent = 0;
 		uint64 m_lastReceived = 0;
-		std::optional<GameTime> m_disconnectedSince;
+		
+		/// When the other side is given up, if there is no connection.
+		std::optional<GameTime> m_lostAt;
 	};
 }

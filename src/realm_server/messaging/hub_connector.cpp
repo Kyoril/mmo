@@ -47,7 +47,7 @@ namespace mmo
 		const GameTime now = m_now();
 		if (m_connector)
 		{
-			const bool isAlive = m_state == State::Linked ? m_session->Update() : now < m_lastAttempt + LinkSession::SilenceLimit;
+			const bool isAlive = m_state == State::Linked ? m_link->GetSession().Update() : now < m_lastAttempt + LinkSession::SilenceLimit;
 			if (!isAlive)
 			{
 				WLOG("The hub is silent, connecting again");
@@ -55,7 +55,7 @@ namespace mmo
 			}
 		}
 
-		if (m_session && m_session->IsLost())
+		if (m_link && m_link->GetSession().IsLost())
 		{
 			GiveUp("it was away for too long");
 		}
@@ -69,10 +69,10 @@ namespace mmo
 	{
 		m_state = State::Idle;
 		Drop();
-		if (m_session)
+		if (m_link)
 		{
 			m_bus.RemoveHubRoute();
-			m_session.reset();
+			m_link.reset();
 		}
 	}
 
@@ -98,7 +98,7 @@ namespace mmo
 	{
 		if (m_state == State::Linked)
 		{
-			m_session->Detach();
+			m_link->GetSession().Detach(LinkEnd::Closed);
 		}
 		m_connector.reset();
 		if (m_state != State::Idle)
@@ -170,7 +170,7 @@ namespace mmo
 			}
 			break;
 		case State::Linked:
-			return packet.GetId() == auth::realm_link_packet::Peers ? OnPeers(packet) : m_session->HandlePacket(packet);
+			return packet.GetId() == auth::realm_link_packet::Peers ? OnPeers(packet) : m_link->GetSession().HandlePacket(packet);
 		default:
 			break;
 		}
@@ -271,7 +271,7 @@ namespace mmo
 			greeting
 				<< io::write<uint64>(m_token)
 				<< io::write<uint64>(m_hubToken)
-				<< io::write<uint64>(m_session ? m_session->GetLastReceived() : 0)
+				<< io::write<uint64>(m_link ? m_link->GetSession().GetLastReceived() : 0)
 				<< io::write_dynamic_range<uint8>(m_publicPeerAddress)
 				<< io::write<uint16>(m_peerPort);
 			greeting.Finish();
@@ -289,7 +289,7 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		if (m_session && (hubToken != m_hubToken || worker != m_worker))
+		if (m_link && (hubToken != m_hubToken || worker != m_worker))
 		{
 			GiveUp("it does not know this worker any more");
 			return PacketParseResult::Pass;
@@ -299,12 +299,12 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		const bool isFirst = !m_session;
+		const bool isFirst = !m_link;
 		if (isFirst)
 		{
 			m_hubToken = hubToken;
 			m_worker = worker;
-			m_session = std::make_unique<LinkSession>(m_now, [this](RemoteMessage message)
+			m_link = std::make_unique<BusLink>(m_now, [this](RemoteMessage message)
 			{
 				if (message.sender.IsWorker())
 				{
@@ -315,7 +315,7 @@ namespace mmo
 			});
 		}
 
-		if (!m_session->Attach(m_connector, lastReceived))
+		if (!m_link->GetSession().Attach(m_connector, lastReceived))
 		{
 			GiveUp("it has messages this worker never sent");
 			return PacketParseResult::Pass;
@@ -326,7 +326,7 @@ namespace mmo
 		{
 			ILOG("Logged in at the hub as worker " << worker);
 			m_bus.SetWorker(worker);
-			m_bus.SetHubRoute(*m_session);
+			m_bus.SetHubRoute(*m_link);
 			ready(worker);
 		}
 		else

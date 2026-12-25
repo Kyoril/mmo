@@ -160,6 +160,8 @@ namespace mmo
 				PeerHello = 0x06,
 				/// Between workers: proof of the secret from the hub.
 				PeerProof = 0x07,
+				/// Both sides: ends the link on purpose. Everything before it has been sent.
+				Goodbye = 0x08,
 			};
 		}
 

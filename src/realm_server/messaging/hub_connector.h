@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "link_session.h"
+#include "bus_link.h"
 #include "message_bus.h"
 #include "peer_links.h"
 
@@ -107,6 +107,6 @@ namespace mmo
 		std::optional<auth::SrpClient> m_srp;
 
 		/// Exists from the first login on.
-		std::unique_ptr<LinkSession> m_session;
+		std::unique_ptr<BusLink> m_link;
 	};
 }

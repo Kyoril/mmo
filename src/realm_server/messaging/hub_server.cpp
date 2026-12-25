@@ -275,7 +275,7 @@ namespace mmo
 		std::vector<WorkerId> lost;
 		for (const auto& [number, worker] : m_workers)
 		{
-			if (worker.session->IsLost())
+			if (worker.link->GetSession().IsLost())
 			{
 				lost.push_back(number);
 			}
@@ -313,7 +313,7 @@ namespace mmo
 			ILOG("Worker " << known->first << " (" << worker.name << ") is connected again");
 			worker.client = &client;
 			client.worker = known->first;
-			client.session = worker.session.get();
+			client.session = &worker.link->GetSession();
 			return known->first;
 		}
 
@@ -336,11 +336,11 @@ namespace mmo
 		worker.token = greeting.token;
 		worker.peerAddress = greeting.peerAddress;
 		worker.peerPort = greeting.peerPort;
-		worker.session = std::make_unique<LinkSession>(m_now, [this, number](RemoteMessage message) { OnReceived(number, std::move(message)); });
+		worker.link = std::make_unique<BusLink>(m_now, [this, number](RemoteMessage message) { OnReceived(number, std::move(message)); });
 		worker.client = &client;
 		client.worker = number;
-		client.session = worker.session.get();
-		m_bus.AddWorkerRoute(number, *worker.session);
+		client.session = &worker.link->GetSession();
+		m_bus.AddWorkerRoute(number, *worker.link);
 		ILOG("Worker " << number << " (" << worker.name << ") has logged in");
 		workerJoined(number, worker.name);
 		return number;
@@ -362,7 +362,7 @@ namespace mmo
 		{
 			WLOG("The connection to worker " << client.worker << " is interrupted");
 			it->second.client = nullptr;
-			it->second.session->Detach();
+			it->second.link->GetSession().Detach(LinkEnd::Closed);
 		}
 		m_clients.erase(&client);
 	}

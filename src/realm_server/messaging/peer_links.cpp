@@ -4,7 +4,7 @@
 
 #include "auth_protocol/auth_connector.h"
 #include "auth_protocol/auth_protocol.h"
-#include "link_session.h"
+#include "realm_link/link_session.h"
 #include "log/default_log_levels.h"
 
 #include <algorithm>

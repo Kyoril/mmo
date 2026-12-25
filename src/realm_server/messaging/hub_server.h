@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "link_session.h"
+#include "bus_link.h"
 #include "message_bus.h"
 #include "peer_links.h"
 
@@ -58,7 +58,7 @@ namespace mmo
 
 			String peerAddress;
 			uint16 peerPort = 0;
-			std::unique_ptr<LinkSession> session;
+			std::unique_ptr<BusLink> link;
 
 			/// The connection it uses now, or nullptr.
 			Client* client = nullptr;
