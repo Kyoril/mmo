@@ -62,7 +62,7 @@ account tables cascade). Then tell the realms and kick, as the ban handler does:
 `PlayerManager::KickPlayerByAccountId`, both with the new reason `AccountDeleted`.
 
 ```
-account_deletion: id (auto increment, primary key), account_id, deleted_at
+account_deletion: id (auto increment, primary key), account_id, token (random, 64 bits), deleted_at
 ```
 
 - The table holds no name or other personal data. Entries are never removed.
@@ -76,8 +76,8 @@ New packets of the auth protocol; `auth::ProtocolVersion` goes up:
 | Direction | Packet | Content |
 |---|---|---|
 | login to realm | `AccountDeletionsAvailable` | nothing: "ask me" |
-| realm to login | `AccountDeletionsRequest` | id of the last entry the realm has finished |
-| login to realm | `AccountDeletions` | up to 100 entries (id, account id) in order, and the newest id of the list |
+| realm to login | `AccountDeletionsRequest` | id and token of the last entry the realm has finished, 0 if none |
+| login to realm | `AccountDeletions` | whether the list still contains that last entry; if so, up to 100 entries (id, token, account id) in order |
 
 The realm asks after every successful login at the login server, after `AccountDeletionsAvailable`, and after finishing a batch until it
 gets an empty one. There is one way in, so live and late deletions behave the same.
@@ -91,13 +91,22 @@ The realm works through the entries in order, one account at a time:
 3. For every character of the account, soft-deleted ones included: claim it (`CharacterClaims::Claim`), which waits until its node has saved
    and removed it, then delete it permanently (section 4).
 4. Delete the account's own rows (`account_tutorial`, `account_tutorial_lessons`).
-5. Store the id of the entry as finished in the new table `account_deletion_progress` (one row).
+5. Store the id and token of the entry as finished in the new table `account_deletion_progress` (one row).
 
 If a step fails, for example because a hanging node does not give the character back within 15 seconds, the realm logs it and tries the
 same entry again after a minute. Every step can be repeated. Later entries wait; their players are kicked anyway by `KickAccount`.
 
-If the newest id of the login server is lower than the realm's progress, the login database was replaced. The realm then logs an error and
-deletes nothing **(call)**.
+### After restoring a login database
+
+If the login server does not know the realm's last entry (id and token), its database was restored from a backup or replaced. Going on
+could skip deletions, or delete characters of unrelated accounts that have the same ids. The realm then deletes nothing and logs an error
+until somebody decides **(call)**:
+
+- `GET /account-deletions` of the realm tells the state (`ok`, `working`, `blocked`). The realm page of the panel shows a warning when it is blocked.
+- `POST /account-deletions/restart` (super admin) starts from the beginning of the list. That is right if the login database is an older
+  state of the same one. The dialog says that it must not be used with a login database of other accounts.
+- Accounts created after the backup are gone, but their characters are not, and their ids would be given out again. `docs/deployment.md` gets
+  the recovery step: raise the `AUTO_INCREMENT` of `account` above every account id in the realm databases before the login server starts.
 
 ## 2. Realms
 
@@ -165,7 +174,8 @@ warns if the character leads a guild.
 
 `account_id`, `name` and the deletion columns go back. The old name can be taken meanwhile, also by a character of the same account. Then
 the answer is `NAME_IN_USE` and the panel asks for a new name. If the account is at the character selection, the character appears when the list is loaded
-again. A character whose account no longer exists cannot be restored; the realm deletes those anyway.
+again. A character whose account no longer exists cannot be restored: the panel backend asks the login server first. Accounts that were once
+deleted by hand in SQL are not in the list; their characters stay, are shown as "deleted account" and can be deleted in the panel.
 
 ### Renaming
 
@@ -174,12 +184,14 @@ again. A character whose account no longer exists cannot be restored; the realm 
   the new name in their open lists.
 - Every client in the world gets an unsolicited `NameQueryResult`. The client overwrites its cached name with it, so chat, nameplates and
   target frames use the new name without a relog. The packet exists, so the game protocol does not change.
+- A client at the character selection has no handler for the packet and would keep the old name until it is restarted. The client therefore
+  clears its name cache when it enters the world.
 - Mail keeps the sender name it was sent with.
 
 ### Permanent deletion
 
 One transaction in the realm database. Most tables cascade from `characters`; explicitly deleted are `character_pet_spells`,
-`character_pets`, `mail_items` and `mail` addressed to the character, and `guild_members`. A character that is still active is first taken out
+`character_pets`, `mail` addressed to the character, and `guild_members`. A character that is still active is first taken out
 of guild, group and friend lists through the services as in a soft deletion. Otherwise the foreign keys of `guilds.leader` and
 `group.leader` would delete rows the services still have in memory. Mail it sent and bug reports it wrote stay **(call)**.
 
@@ -213,7 +225,7 @@ of guild, group and friend lists through the services as in a soft deletion. Oth
 ## Testing
 
 - **Unit tests, login server:** deletion order and packets, realm removal and password change while the realm is connected.
-- **Unit tests, realm:** working through the list (repeat after failure, restart in between, several batches, lower newest id), claims (online, busy, quick reconnect),
+- **Unit tests, realm:** working through the list (repeat after failure, restart in between, several batches, unknown last entry, restart of the list), claims (online, busy, quick reconnect),
   rename in friends, guilds and groups, refusals of every route, forgetting a node.
 - **E2E, one scenario:** two players online; one is renamed and the other sees the new name; then its account is deleted, it is kicked, and its
   characters are gone from the database. A unit test cannot show the interplay of three servers and the real SQL.
