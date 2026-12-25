@@ -179,9 +179,6 @@ namespace mmo
 		/// Gets the list of character views for an account.
 		virtual std::optional<std::vector<CharacterView>> GetCharacterViewsByAccountId(uint64 accountId) = 0;
 
-		/// Deletes a character by GUID.
-		virtual void DeleteCharacter(uint64 characterGuid) = 0;
-
 		/// Persists the order in which the characters of an account are listed.
 		/// @param accountId The owning account. Characters of other accounts are never touched.
 		/// @param orderedGuids The account's character guids in the desired order.
@@ -243,6 +240,94 @@ namespace mmo
 
 		/// Deletes inventory items for a character by slot indices.
 		virtual void DeleteInventoryItems(uint64 characterId, const std::vector<uint16>& slots) = 0;
+	};
+
+	/// A character as somebody who changes it needs it.
+	struct AdminCharacter
+	{
+		uint64 id = 0;
+
+		/// Whose character it is. Nothing if it is deleted.
+		std::optional<uint64> account;
+
+		/// Whose character it was before it was deleted.
+		std::optional<uint64> deletedAccount;
+
+		/// Meaningless if it is deleted.
+		String name;
+
+		/// The name it had before it was deleted.
+		String deletedName;
+
+		/// Whether the name it is meant to get belongs to another character.
+		bool isNameInUse = false;
+	};
+
+	/// Which characters to list.
+	struct CharacterQuery
+	{
+		bool isDeleted = false;
+
+		/// What the name starts with. Empty for all.
+		String namePrefix;
+
+		/// Only characters that belong, or belonged, to this account. 0 for all.
+		uint64 account = 0;
+
+		/// Starts at 0.
+		uint32 page = 0;
+	};
+
+	/// A character as a list shows it.
+	struct ListedCharacter
+	{
+		uint64 id = 0;
+		String name;
+		uint64 account = 0;
+		uint32 level = 0;
+		uint32 raceId = 0;
+		uint32 classId = 0;
+		uint32 mapId = 0;
+
+		/// Empty if it is not deleted.
+		String deletedAt;
+
+		/// Whether its guild ends with it.
+		bool leadsGuild = false;
+	};
+
+	struct CharacterPage
+	{
+		static constexpr uint32 Size = 50;
+
+		/// How many characters there are on all pages.
+		uint64 total = 0;
+		std::vector<ListedCharacter> characters;
+	};
+
+	/// Changes characters nobody plays. Every method throws if the database fails.
+	struct ICharacterAdminDatabase
+	{
+		virtual ~ICharacterAdminDatabase() = default;
+
+		/// Gets a character.
+		/// @param newName The name it is meant to get, empty for the one it had before it was deleted.
+		virtual std::optional<AdminCharacter> FindCharacter(uint64 characterId, const String& newName) = 0;
+
+		/// Marks a character as deleted and frees its name for its account.
+		virtual void SoftDeleteCharacter(uint64 characterId) = 0;
+
+		/// Undoes SoftDeleteCharacter.
+		/// @returns false if the name is taken.
+		virtual bool RestoreCharacter(uint64 characterId, const String& name) = 0;
+
+		/// @returns false if the name is taken.
+		virtual bool RenameCharacter(uint64 characterId, const String& name) = 0;
+
+		/// Removes a character and everything that belongs to it for good.
+		virtual void PurgeCharacter(uint64 characterId) = 0;
+
+		virtual CharacterPage ListCharacters(const CharacterQuery& query) = 0;
 	};
 
 	/// Login data of a worker process of the realm.
@@ -494,6 +579,7 @@ namespace mmo
 	struct IDatabase
 		: public NonCopyable
 		, public ICharacterDatabase
+		, public ICharacterAdminDatabase
 		, public IWorldNodeDatabase
 		, public IWorkerDatabase
 		, public IGroupDatabase
@@ -525,6 +611,7 @@ namespace mmo
 	using AsyncFriendDatabase   = AsyncDatabaseT<IFriendDatabase>;
 	using AsyncMOTDDatabase     = AsyncDatabaseT<IMOTDDatabase>;
 	using AsyncCharacterDatabase = AsyncDatabaseT<ICharacterDatabase>;
+	using AsyncCharacterAdminDatabase = AsyncDatabaseT<ICharacterAdminDatabase>;
 	using AsyncWorldNodeDatabase = AsyncDatabaseT<IWorldNodeDatabase>;
 	using AsyncWorkerDatabase   = AsyncDatabaseT<IWorkerDatabase>;
 	using AsyncChatDatabase     = AsyncDatabaseT<IChatDatabase>;

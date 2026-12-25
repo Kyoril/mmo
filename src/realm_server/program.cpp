@@ -2,6 +2,7 @@
 
 #include "program.h"
 #include "login_connector.h"
+#include "sessions/character_administration.h"
 #include "sessions/player_manager.h"
 #include "messaging/message_bus.h"
 #include "services/channels/channel_service.h"
@@ -244,6 +245,7 @@ namespace mmo
 		AsyncMOTDDatabase   asyncMotdDb{ makeWorker(InterfaceTag<IMOTDDatabase>{}), sync };
 		AsyncChatChannelDatabase asyncChatChannelDb{ makeWorker(InterfaceTag<IChatChannelDatabase>{}), sync };
 		AsyncPetDatabase    asyncPetDb{ makeWorker(InterfaceTag<IPetDatabase>{}), sync };
+		AsyncCharacterAdminDatabase asyncCharacterAdminDb{ makeWorker(InterfaceTag<ICharacterAdminDatabase>{}), sync };
 		AsyncTutorialDatabase asyncTutorialDb{ makeWorker(InterfaceTag<ITutorialDatabase>{}), sync };
 
 
@@ -288,6 +290,7 @@ namespace mmo
 		AssetRegistry::Initialize(config.dataFolder, {});
 
 		WorldManager worldManager{ messageBus, afterWrites, config.maxWorlds };
+		CharacterAdministration characterAdministration{ messageBus, worldManager.GetCharacterClaims(), asyncCharacterAdminDb };
 
 		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
 		RealmNodeLink realmNodes{ worldManager };
@@ -347,6 +350,8 @@ namespace mmo
 		modules.Add(std::make_unique<TutorialModule>(asyncTutorialDb, playerManager));
 		modules.Add(std::make_unique<ChannelModule>(messageBus, playerManager));
 		modules.Add(std::make_unique<PlacementModule>(messageBus, playerManager, worldManager, groupSessions, project));
+
+		messageBus.Subscribe<CharacterDeleted>(messageBus.GetWorker(), [&modules](const CharacterDeleted& event) { modules.OnCharacterDeleted(event.character); });
 
 		std::vector<ChannelDefinition> channelDefinitions;
 		for (const auto& entry : project.chatChannels.getTemplates().entry())
@@ -563,7 +568,8 @@ namespace mmo
 			databasePool->Primary(),
 			messageBus,
 			worldManager,
-			clusterReport
+			clusterReport,
+			project
 		);
 
 

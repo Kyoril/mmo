@@ -6,6 +6,7 @@
 #include "database.h"
 #include "rest_forms.h"
 #include "server_login.h"
+#include "services/administration/administration_messages.h"
 #include "services/directory/directory_messages.h"
 #include "services/operations/operations_messages.h"
 #include "services/placement/placement_messages.h"
@@ -20,11 +21,13 @@
 #include "game/subsystem.h"
 #include "game/time_of_day.h"
 #include "log/default_log_levels.h"
+#include "proto_data/project.h"
 
 #include "nlohmann/json.hpp"
 
 #include <algorithm>
 #include <charconv>
+#include <limits>
 
 using json = nlohmann::json;
 
@@ -64,7 +67,7 @@ namespace mmo
 
 		/// Asks a service. The handler is only called if it answers.
 		template<class T, class Handler>
-		void ask(WebService& service, const Endpoint receiver, const T& request, const Answer& answer, Handler handler)
+		void ask(WebService& service, const Endpoint receiver, const T& request, const Answer& answer, Handler handler, const GameTime limit = DefaultRequestLimit)
 		{
 			service.GetMessageBus().Request(Endpoint::Rest(), receiver, request, [answer, handler = std::move(handler)](const std::optional<typename T::Answer>& result)
 			{
@@ -74,7 +77,7 @@ namespace mmo
 					return;
 				}
 				handler(*result);
-			});
+			}, limit);
 		}
 
 		json toJson(const RealmStateKnown& state)
@@ -676,6 +679,159 @@ namespace mmo
 				sendJson(answer, { { "status", "SUCCESS" } });
 			});
 		}
+
+		/// Reads which characters are wanted from the query of the request.
+		/// @returns nothing if there is something wrong with it.
+		std::optional<CharacterQuery> readCharacterQuery(const Request& request)
+		{
+			const auto& arguments = request.getPathArguments();
+			const auto get = [&arguments](const char* const name)
+			{
+				const auto it = arguments.find(name);
+				return it != arguments.end() ? it->second : String();
+			};
+
+			CharacterQuery query;
+			const String state = get("state");
+			if (!state.empty() && state != "active" && state != "deleted")
+			{
+				return std::nullopt;
+			}
+			query.isDeleted = state == "deleted";
+			query.namePrefix = get("name");
+
+			if (!get("account").empty())
+			{
+				const std::optional<uint64> account = ReadId(arguments, "account");
+				if (!account)
+				{
+					return std::nullopt;
+				}
+				query.account = *account;
+			}
+
+			// The first page has the number 1.
+			if (!get("page").empty())
+			{
+				const std::optional<uint64> page = ReadId(arguments, "page");
+				if (!page || *page > std::numeric_limits<uint32>::max())
+				{
+					return std::nullopt;
+				}
+				query.page = static_cast<uint32>(*page - 1);
+			}
+			return query;
+		}
+
+		template<class Manager>
+		String getEntryName(const Manager& manager, const uint32 id)
+		{
+			const auto* const entry = manager.getById(id);
+			return entry ? entry->name() : String();
+		}
+
+		void getCharacters(WebService& service, const Request& request, const Answer& answer)
+		{
+			const std::optional<CharacterQuery> query = readCharacterQuery(request);
+			if (!query)
+			{
+				sendRefusal(answer, Status::BadRequest, "INVALID_PARAMETER", "Invalid parameter 'state', 'account' or 'page'");
+				return;
+			}
+
+			CharacterPage page;
+			if (!useDatabase(answer, [&]() { page = service.GetDatabase().ListCharacters(*query); }))
+			{
+				return;
+			}
+
+			NameCharacters online;
+			for (const ListedCharacter& character : page.characters)
+			{
+				online.characters.push_back(character.id);
+			}
+			ask(service, Endpoint::Service(ServiceId::Directory), online, answer, [&service, answer, page](const CharactersNamed& named)
+			{
+				const proto::Project& project = service.GetProject();
+				json list = json::array();
+				for (size_t i = 0; i < page.characters.size(); ++i)
+				{
+					const ListedCharacter& character = page.characters[i];
+					list.push_back({
+						{ "id", character.id },
+						{ "name", character.name },
+						{ "account", character.account },
+						{ "level", character.level },
+						{ "race", getEntryName(project.races, character.raceId) },
+						{ "class", getEntryName(project.classes, character.classId) },
+						{ "map", getEntryName(project.maps, character.mapId) },
+						{ "online", i < named.names.size() && !named.names[i].empty() },
+						{ "deletedAt", character.deletedAt.empty() ? json(nullptr) : json(character.deletedAt) },
+						{ "leadsGuild", character.leadsGuild }
+					});
+				}
+				sendJson(answer, { { "characters", list }, { "total", page.total }, { "pageSize", CharacterPage::Size } });
+			});
+		}
+
+		void sendChangeResult(const Answer& answer, const CharacterChangeResult result)
+		{
+			switch (result)
+			{
+			case CharacterChangeResult::Done:
+				sendJson(answer, { { "status", "SUCCESS" } });
+				return;
+			case CharacterChangeResult::NotFound:
+				sendRefusal(answer, Status::NotFound, "CHARACTER_NOT_FOUND", "There is no character with this id");
+				return;
+			case CharacterChangeResult::InvalidName:
+				sendRefusal(answer, Status::BadRequest, "INVALID_NAME", "A name has 3 to 12 letters");
+				return;
+			case CharacterChangeResult::NameInUse:
+				sendRefusal(answer, Status::Conflict, "NAME_IN_USE", "Another character has this name");
+				return;
+			case CharacterChangeResult::Busy:
+				sendRefusal(answer, Status::Conflict, "CHARACTER_BUSY", "The character did not become free in time. Nothing was changed");
+				return;
+			case CharacterChangeResult::NotDeleted:
+				sendRefusal(answer, Status::Conflict, "NOT_DELETED", "The character is not deleted");
+				return;
+			case CharacterChangeResult::AlreadyDeleted:
+				sendRefusal(answer, Status::Conflict, "ALREADY_DELETED", "The character is deleted");
+				return;
+			default:
+				sendRefusal(answer, Status::InternalServerError, "INTERNAL_SERVER_ERROR", "The character could not be changed");
+				return;
+			}
+		}
+
+		template<CharacterAction Action>
+		void changeCharacter(WebService& service, const Request& request, const Answer& answer)
+		{
+			const std::optional<uint64> id = requireId(request, answer);
+			if (!id)
+			{
+				return;
+			}
+
+			// The bus writes the length of a name in one byte.
+			const auto& arguments = request.getPostFormArguments();
+			const auto name = arguments.find("name");
+			if (name != arguments.end() && name->second.size() > std::numeric_limits<uint8>::max())
+			{
+				sendChangeResult(answer, CharacterChangeResult::InvalidName);
+				return;
+			}
+
+			const std::vector<WorkerId> workers = service.GetMessageBus().GetWorkers();
+			if (workers.empty())
+			{
+				sendUnavailable(answer);
+				return;
+			}
+			ask(service, Endpoint::Worker(workers.front()), ChangeCharacter{ Action, *id, name != arguments.end() ? name->second : String() }, answer,
+				[answer](const CharacterChanged& changed) { sendChangeResult(answer, changed.result); }, CharacterChangeLimit);
+		}
 	}
 
 	WebClient::WebClient(WebService& webService, std::shared_ptr<Client> connection)
@@ -714,6 +870,11 @@ namespace mmo
 		route(Type::Get, "/worlds", getWorlds);
 		route(Type::Post, "/delete-world", deleteWorld);
 		route(Type::Post, "/world-password", setWorldPassword);
+		route(Type::Get, "/characters", getCharacters);
+		route(Type::Post, "/delete-character", changeCharacter<CharacterAction::Delete>);
+		route(Type::Post, "/restore-character", changeCharacter<CharacterAction::Restore>);
+		route(Type::Post, "/rename-character", changeCharacter<CharacterAction::Rename>);
+		route(Type::Post, "/purge-character", changeCharacter<CharacterAction::Purge>);
 	}
 
 	void WebClient::handleRequest(const net::http::IncomingRequest& request, web::WebResponse& response)

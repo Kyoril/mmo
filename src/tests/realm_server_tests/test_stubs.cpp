@@ -14,6 +14,8 @@ namespace mmo
 
     void Player::SendAuthChallenge() {}
 
+    void Player::SendName(uint64, const String&) {}
+
     void Player::SendMessageOfTheDay(const std::string&) {}
 
     void Player::SendShutdownCountdown(uint32) {}

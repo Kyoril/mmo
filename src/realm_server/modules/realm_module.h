@@ -27,7 +27,7 @@ namespace mmo
 	///
 	/// A module that names a subsystem can be switched off at runtime (GM `subsystem` command, realm
 	/// REST `/subsystem`). Its packet handlers then answer "disabled" instead of acting, but the
-	/// data hooks (OnCharacterLoading, OnLoadingAborted, OnJoiningWorld, OnCharacterDeleting) keep
+	/// data hooks (OnCharacterLoading, OnLoadingAborted, OnJoiningWorld, OnCharacterDeleted) keep
 	/// running so switching a feature off never leaves its data inconsistent.
 	class RealmModule : public NonCopyable
 	{
@@ -85,9 +85,9 @@ namespace mmo
 		/// Character data is still available.
 		virtual void OnLeftWorld(Player& player) {}
 
-		/// A character of the player's account is about to be deleted. Runs even while the module
+		/// A character was deleted, by its player or by an admin. Nobody plays it. Runs even while the module
 		/// is unavailable, so the module can clean up data that refers to the character.
-		virtual void OnCharacterDeleting(Player& player, uint64 characterGuid) {}
+		virtual void OnCharacterDeleted(uint64 characterGuid) {}
 
 		/// The player's character sent a chat message. Returns true if the module owns the chat
 		/// type (guild chat, for example) and handled it, even if it refused the message; Player
@@ -191,11 +191,11 @@ namespace mmo
 			}
 		}
 
-		void OnCharacterDeleting(Player& player, const uint64 characterGuid) const
+		void OnCharacterDeleted(const uint64 characterGuid) const
 		{
 			for (const auto& module : m_modules)
 			{
-				module->OnCharacterDeleting(player, characterGuid);
+				module->OnCharacterDeleted(characterGuid);
 			}
 		}
 

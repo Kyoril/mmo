@@ -392,18 +392,145 @@ namespace mmo
 		return result;
 	}
 
-	void MySQLDatabase::DeleteCharacter(const uint64 characterGuid)
+	std::optional<AdminCharacter> MySQLDatabase::FindCharacter(const uint64 characterId, const String& newName)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		AdminCharacter character;
+		{
+			mysql::Select select(m_connection, "SELECT `account_id`, `deleted_account`, `name`, `deleted_name` FROM `characters` WHERE `id` = " + std::to_string(characterId));
+			ThrowUnless(select.Success());
+			const mysql::Row row(select);
+			if (!row)
+			{
+				return std::nullopt;
+			}
+
+			character.id = characterId;
+			const auto readAccount = [&row](const size_t index)
+			{
+				uint64 account = 0;
+				return row.GetField(index, account) ? std::optional(account) : std::nullopt;
+			};
+			character.account = readAccount(0);
+			character.deletedAccount = readAccount(1);
+			row.GetField(2, character.name);
+			row.GetField(3, character.deletedName);
+		}
+
+		// Reserved are the names of deleted characters, except for the account they belonged to.
+		const String name = m_connection.EscapeString(newName.empty() ? character.deletedName : newName);
+		const String account = std::to_string(character.account.value_or(character.deletedAccount.value_or(0)));
+		mysql::Select select(m_connection, "SELECT 1 FROM `characters` WHERE `id` != " + std::to_string(characterId) + " AND (`name` = '" + name
+			+ "' OR (`deleted_name` = '" + name + "' AND `account_id` IS NULL AND `deleted_account` != " + account + ")) LIMIT 1");
+		ThrowUnless(select.Success());
+		character.isNameInUse = static_cast<bool>(mysql::Row(select));
+		return character;
+	}
+
+	void MySQLDatabase::SoftDeleteCharacter(const uint64 characterId)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
 		// We do not delete a character for real, we just mark it as deleted. In order to free the character name, we also replace it with a random unique id value
 		// so that there are no conflicts in the database when trying to delete a character.
-		const String query = "UPDATE `characters` SET `deleted_account` = `account_id`, `account_id` = NULL, `deleted_name` = `name`, `name` = HEX(UUID_SHORT()), `deleted_at` = NOW() WHERE `id` = " + std::to_string(characterGuid) + " AND `account_id` IS NOT NULL LIMIT 1;";
+		ExecuteOrThrow("UPDATE `characters` SET `deleted_account` = `account_id`, `account_id` = NULL, `deleted_name` = `name`, `name` = HEX(UUID_SHORT()), `deleted_at` = NOW() WHERE `id` = " + std::to_string(characterId) + " AND `account_id` IS NOT NULL LIMIT 1;");
+	}
+
+	bool MySQLDatabase::RestoreCharacter(const uint64 characterId, const String& name)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		return StoreName("UPDATE `characters` SET `account_id` = `deleted_account`, `deleted_account` = NULL, `name` = '" + m_connection.EscapeString(name)
+			+ "', `deleted_name` = NULL, `deleted_at` = NULL WHERE `id` = " + std::to_string(characterId) + " AND `account_id` IS NULL");
+	}
+
+	bool MySQLDatabase::RenameCharacter(const uint64 characterId, const String& name)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		return StoreName("UPDATE `characters` SET `name` = '" + m_connection.EscapeString(name) + "' WHERE `id` = " + std::to_string(characterId) + " AND `account_id` IS NOT NULL");
+	}
+
+	bool MySQLDatabase::StoreName(const String& query)
+	{
 		if (!m_connection.Execute(query))
 		{
-			PrintDatabaseError();
-			throw mysql::Exception("Could not update characters table");
+			constexpr int duplicateEntry = 1062;
+			if (m_connection.GetErrorCode() == duplicateEntry)
+			{
+				return false;
+			}
+			ThrowUnless(false);
 		}
+		return true;
+	}
+
+	void MySQLDatabase::PurgeCharacter(const uint64 characterId)
+	{
+		// Every other table goes with the row of the character. Mail it sent stays with who got it.
+		const String id = std::to_string(characterId);
+		ExecuteTransactionWithLockRetry("purge the character", characterId, {
+			"DELETE s FROM `character_pet_spells` s JOIN `character_pets` p ON p.`id` = s.`pet_id` WHERE p.`character_id` = " + id,
+			"DELETE FROM `character_pets` WHERE `character_id` = " + id,
+			"DELETE FROM `mail` WHERE `recipient` = " + id,
+			"DELETE FROM `guild_members` WHERE `guid` = " + id,
+			"DELETE FROM `characters` WHERE `id` = " + id });
+	}
+
+	CharacterPage MySQLDatabase::ListCharacters(const CharacterQuery& query)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		const String nameColumn = query.isDeleted ? "`deleted_name`" : "`name`";
+		const String accountColumn = query.isDeleted ? "`deleted_account`" : "`account_id`";
+		String where = String(" FROM `characters` c WHERE `account_id` IS ") + (query.isDeleted ? "NULL" : "NOT NULL");
+		if (query.account != 0)
+		{
+			where += " AND " + accountColumn + " = " + std::to_string(query.account);
+		}
+		if (!query.namePrefix.empty())
+		{
+			// These have a meaning in a pattern.
+			String pattern;
+			for (const char letter : query.namePrefix)
+			{
+				if (letter == '%' || letter == '_' || letter == '\\')
+				{
+					pattern += '\\';
+				}
+				pattern += letter;
+			}
+			where += " AND " + nameColumn + " LIKE '" + m_connection.EscapeString(pattern) + "%'";
+		}
+
+		CharacterPage page;
+		{
+			mysql::Select select(m_connection, "SELECT COUNT(*)" + where);
+			ThrowUnless(select.Success());
+			mysql::Row(select).GetField(0, page.total);
+		}
+
+		mysql::Select select(m_connection, "SELECT `id`, COALESCE(" + nameColumn + ", ''), COALESCE(" + accountColumn + ", 0), `level`, COALESCE(`race`, 0), COALESCE(`class`, 0), `map`, "
+			"COALESCE(`deleted_at`, ''), EXISTS(SELECT 1 FROM `guilds` g WHERE g.`leader` = c.`id`)" + where + " ORDER BY " + nameColumn + ", `id` LIMIT "
+			+ std::to_string(CharacterPage::Size) + " OFFSET " + std::to_string(static_cast<uint64>(query.page) * CharacterPage::Size));
+		ThrowUnless(select.Success());
+		for (mysql::Row row(select); row; row = mysql::Row::Next(select))
+		{
+			ListedCharacter& character = page.characters.emplace_back();
+			uint32 leadsGuild = 0;
+			row.GetField(0, character.id);
+			row.GetField(1, character.name);
+			row.GetField(2, character.account);
+			row.GetField(3, character.level);
+			row.GetField(4, character.raceId);
+			row.GetField(5, character.classId);
+			row.GetField(6, character.mapId);
+			row.GetField(7, character.deletedAt);
+			row.GetField(8, leadsGuild);
+			character.leadsGuild = leadsGuild != 0;
+		}
+		return page;
 	}
 
 	void MySQLDatabase::SetCharacterOrder(const uint64 accountId, std::vector<uint64> orderedGuids)

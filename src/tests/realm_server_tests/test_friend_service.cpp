@@ -537,3 +537,18 @@ TEST_CASE("A deleted character disappears from all friend lists", "[friends]")
 	f.Publish(CharacterDeleted{ Carla });
 	CHECK(f.TakeLog() == Lines{ "1: 10 list" });
 }
+
+TEST_CASE("A renamed friend is listed under the new name", "[friends]")
+{
+	FriendFixture f;
+	f.database.lists[Anna] = { Berta, Carla };
+	f.LogIn(Anna);
+	f.log.clear();
+
+	f.Publish(CharacterRenamed{ Berta, "Zora" });
+	CHECK(f.log == Lines{ "1: 10 list Carla#30(5,3,4)- Zora#20(2,3,4)-" });
+
+	f.log.clear();
+	f.Send(RemoveFriend{ Anna, "Zora" });
+	CHECK(f.database.lists[Anna] == std::vector<uint64>{ Carla });
+}

@@ -68,8 +68,23 @@ namespace mmo
 		/// @copydoc IDatabase::LoadGuilds
 		std::optional<std::vector<GuildData>> LoadGuilds() final override;
 
-		/// @copydoc IDatabase::DeleteCharacter
-		void DeleteCharacter(uint64 characterGuid) final override;
+		/// @copydoc ICharacterAdminDatabase::FindCharacter
+		std::optional<AdminCharacter> FindCharacter(uint64 characterId, const String& newName) final override;
+
+		/// @copydoc ICharacterAdminDatabase::SoftDeleteCharacter
+		void SoftDeleteCharacter(uint64 characterId) final override;
+
+		/// @copydoc ICharacterAdminDatabase::RestoreCharacter
+		bool RestoreCharacter(uint64 characterId, const String& name) final override;
+
+		/// @copydoc ICharacterAdminDatabase::RenameCharacter
+		bool RenameCharacter(uint64 characterId, const String& name) final override;
+
+		/// @copydoc ICharacterAdminDatabase::PurgeCharacter
+		void PurgeCharacter(uint64 characterId) final override;
+
+		/// @copydoc ICharacterAdminDatabase::ListCharacters
+		CharacterPage ListCharacters(const CharacterQuery& query) final override;
 
 		/// @copydoc IDatabase::SetCharacterOrder
 		void SetCharacterOrder(uint64 accountId, std::vector<uint64> orderedGuids) final override;
@@ -261,6 +276,10 @@ namespace mmo
 
 		/// Throws if the query fails.
 		void ExecuteOrThrow(const String& query);
+
+		/// Runs a query that gives a character a name.
+		/// @returns false if another character has the name.
+		bool StoreName(const String& query);
 
 		/// Prints the error of the database and throws, unless the last query was a success.
 		void ThrowUnless(bool success);

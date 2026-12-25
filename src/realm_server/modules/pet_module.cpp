@@ -39,12 +39,7 @@ namespace mmo
 		ForgetPets(player.GetCharacterGuid());
 	}
 
-	void PetModule::OnCharacterDeleting(Player& player, const uint64 characterGuid)
-	{
-		OnCharacterSoftDeleted(characterGuid);
-	}
-
-	void PetModule::OnCharacterSoftDeleted(const uint64 characterGuid)
+	void PetModule::OnCharacterDeleted(const uint64 characterGuid)
 	{
 		// Character deletion only marks the character deleted (it can be restored), so its pets stay
 		// in the database with it. Only the cached list goes.

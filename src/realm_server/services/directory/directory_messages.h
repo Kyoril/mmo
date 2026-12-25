@@ -157,6 +157,30 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character)); }
 	};
 
+	/// Worker to directory: a character has another name now. Nobody plays it.
+	struct RenameCharacter
+	{
+		static constexpr MessageId Id = MessageId::RenameCharacter;
+
+		uint64 character = 0;
+		String name;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write_dynamic_range<uint8>(name); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character) >> io::read_container<uint8>(name)); }
+	};
+
+	/// Event of the directory: a character has another name now. Everybody who shows the old one replaces it.
+	struct CharacterRenamed
+	{
+		static constexpr MessageId Id = MessageId::CharacterRenamed;
+
+		uint64 character = 0;
+		String name;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write_dynamic_range<uint8>(name); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character) >> io::read_container<uint8>(name)); }
+	};
+
 	/// Event of the directory: this session of a character is over. The character may still be online in another
 	/// one, so a receiver has to compare the session with the one it knows.
 	struct CharacterOffline

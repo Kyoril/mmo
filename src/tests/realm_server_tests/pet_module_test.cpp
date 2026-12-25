@@ -274,7 +274,7 @@ TEST_CASE_METHOD(PetModuleFixture, "a soft deleted character keeps its pets in t
 	database.petsByCharacter[CharacterGuid] = { MakePet(1, 3) };
 	EnterWorld();
 
-	module.OnCharacterSoftDeleted(CharacterGuid);
+	module.OnCharacterDeleted(CharacterGuid);
 
 	CHECK(database.deletedCharacters.empty());
 	CHECK(database.petsByCharacter[CharacterGuid].size() == 1);

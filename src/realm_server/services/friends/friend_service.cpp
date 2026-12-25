@@ -52,6 +52,7 @@ namespace mmo
 		bus.Subscribe<CharacterInWorld>(Self, [this](const CharacterInWorld& event) { OnInWorld(event); });
 		bus.Subscribe<CharacterOffline>(Self, [this](const CharacterOffline& event) { OnOffline(event); });
 		bus.Subscribe<CharacterLevelChanged>(Self, [this](const CharacterLevelChanged& event) { OnLevelChanged(event); });
+		bus.Subscribe<CharacterRenamed>(Self, [this](const CharacterRenamed& event) { OnRenamed(event); });
 		bus.Subscribe<CharacterDeleted>(Self, [this](const CharacterDeleted& event) { OnDeleted(event.character); });
 	}
 
@@ -263,6 +264,17 @@ namespace mmo
 		{
 			List& list = m_lists.at(admirer);
 			std::find_if(list.friends.begin(), list.friends.end(), [&event](const FriendData& entry) { return entry.guid == event.character; })->level = event.level;
+			SendList(admirer, list);
+		}
+	}
+
+	void FriendService::OnRenamed(const CharacterRenamed& event)
+	{
+		for (const uint64 admirer : GetAdmirers(event.character))
+		{
+			List& list = m_lists.at(admirer);
+			std::ranges::find(list.friends, event.character, &FriendData::guid)->name = event.name;
+			std::ranges::stable_sort(list.friends, ComesBefore);
 			SendList(admirer, list);
 		}
 	}
