@@ -50,7 +50,7 @@ namespace mmo
 		void OnInvitation(const GroupInvitation& message);
 		void OnInvitationDeclined(const GroupInvitationDeclined& message);
 		void OnResult(const GroupResult& message);
-		void OnMemberStats(const GroupMemberStats& message);
+		void OnMemberStats(WorkerId worker, const GroupMemberStats& message);
 		void OnText(const GroupText& message);
 		void OnPingReceived(const GroupPing& message);
 

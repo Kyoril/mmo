@@ -88,7 +88,7 @@ namespace mmo
 		bus.Handle<GroupInvitation>(self, [this](Endpoint, const GroupInvitation& message) { OnInvitation(message); });
 		bus.Handle<GroupInvitationDeclined>(self, [this](Endpoint, const GroupInvitationDeclined& message) { OnInvitationDeclined(message); });
 		bus.Handle<GroupResult>(self, [this](Endpoint, const GroupResult& message) { OnResult(message); });
-		bus.Handle<GroupMemberStats>(self, [this](Endpoint, const GroupMemberStats& message) { OnMemberStats(message); });
+		bus.Handle<GroupMemberStats>(self, [this](const Endpoint sender, const GroupMemberStats& message) { OnMemberStats(sender.GetWorker(), message); });
 		bus.Handle<GroupText>(self, [this](Endpoint, const GroupText& message) { OnText(message); });
 		bus.Handle<GroupPing>(self, [this](Endpoint, const GroupPing& message) { OnPingReceived(message); });
 	}
@@ -394,12 +394,12 @@ namespace mmo
 		}
 	}
 
-	void GroupModule::OnMemberStats(const GroupMemberStats& message)
+	void GroupModule::OnMemberStats(const WorkerId worker, const GroupMemberStats& message)
 	{
 		for (const uint64 recipient : message.recipients)
 		{
 			Player* const player = m_playerManager.GetPlayerByCharacterGuid(recipient);
-			if (!player)
+			if (!player || !m_sessions.IsOnline(recipient, message.character, worker))
 			{
 				continue;
 			}

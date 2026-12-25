@@ -139,6 +139,10 @@ namespace mmo
 		/// Gets the group of a character that is played here, or nullptr if it is in none.
 		[[nodiscard]] const GroupRoster* GetRoster(uint64 character) const;
 
+		/// Whether a character that is played here has an online group member on this worker. What another worker reports of
+		/// the member is early or late, and would show it as online.
+		[[nodiscard]] bool IsOnline(uint64 viewer, uint64 member, WorkerId worker) const;
+
 		/// Gets the online members of the group of a character, itself included, by worker. Empty without a group.
 		/// @param except Who is left out.
 		[[nodiscard]] std::map<WorkerId, std::vector<uint64>> GetOnline(uint64 character, const std::vector<uint64>& except = {}) const;
