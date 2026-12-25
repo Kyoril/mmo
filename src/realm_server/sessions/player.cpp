@@ -1290,7 +1290,7 @@ namespace mmo
 
 		// State is now changed
 		m_actionButtons[slot].state = action_button_update_state::Changed;
-		m_pendingButtons = true;
+		m_actionButtonsWrite.OnChange(m_timerQueue.GetNow());
 
 		return PacketParseResult::Pass;
 	}
@@ -3223,10 +3223,17 @@ namespace mmo
 
 	void Player::SaveActionButtonsIfPending()
 	{
-		if (m_characterData && m_pendingButtons)
+		if (m_characterData && m_actionButtonsWrite.Take())
 		{
 			WriteActionButtons(m_actionButtonClassId, m_actionButtons);
-			m_pendingButtons = false;
+		}
+	}
+
+	void Player::Update(const GameTime now)
+	{
+		if (m_actionButtonsWrite.IsDue(now))
+		{
+			SaveActionButtonsIfPending();
 		}
 	}
 

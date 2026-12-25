@@ -141,7 +141,11 @@ namespace mmo
 
 		// Not before players can come, for the login server would send some.
 		ReportLoad();
-		m_loadTimer.emplace(m_context.timers, constants::OneSecond, [this]() { ReportLoad(); });
+		m_loadTimer.emplace(m_context.timers, constants::OneSecond, [this]()
+		{
+			ReportLoad();
+			m_playerManager.ForEachPlayer([now = m_context.timers.GetNow()](Player& player) { player.Update(now); });
+		});
 		return true;
 	}
 

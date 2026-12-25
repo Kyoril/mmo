@@ -3,6 +3,7 @@
 #pragma once
 
 #include "world.h"
+#include "delayed_write.h"
 #include "shard_change.h"
 #include "shard_move.h"
 #include "world_entry.h"
@@ -206,6 +207,9 @@ namespace mmo
 
 		/// Sends the current unread mail count to the client (new-mail notification).
 		void SendMailNotify();
+
+		/// Writes the action bar if it was changed a while ago. To be called about once a second.
+		void Update(GameTime now);
 
 		/// Notifies the client about a character update from a world node.
 		void NotifyCharacterUpdate(uint32 mapId, InstanceId instanceId, const GamePlayerS &character, uint32 timePlayed);
@@ -643,7 +647,11 @@ namespace mmo
 		uint64 m_loadingCharacter = 0;
 		std::vector<std::string> m_accountFeatures; // Active account feature keys (entitlements) granted to the account
 		ActionButtons m_actionButtons;
-		bool m_pendingButtons = false;
+
+		/// How long changes of the action bar wait for more of them.
+		static constexpr GameTime ActionButtonsDelay = 5 * constants::OneSecond;
+		DelayedWrite m_actionButtonsWrite{ ActionButtonsDelay };
+
 		/// The class id that the currently-loaded `m_actionButtons` belong to. Action bars are stored
 		/// per known class (multi-class system); this tracks which class's bar is live so it is saved
 		/// back under the right class and swapped when the active class changes.

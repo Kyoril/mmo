@@ -43,7 +43,7 @@ namespace mmo
 				const auto failed = [raised]() { raised(std::nullopt); };
 				databases.realm.asyncRequestKeyedOrFail(character, std::move(raised), failed, &IDatabase::RaiseSessionNumber, character);
 			})
-		, m_gate(context.bus, *m_loginConnector)
+		, m_gate(context.bus, *m_loginConnector, [this](const WorkerId worker) { return !m_hubServer || m_hubServer->IsConnected(worker); })
 		, m_nodeServer(context.bus, context.port,
 			[&databases](LinkKind, const String& name, std::function<void(std::optional<LinkCredentials>)> found)
 			{

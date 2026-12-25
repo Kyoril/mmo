@@ -306,6 +306,8 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 	LinkFixture f;
 	TestWorker worker{ f };
 	REQUIRE(f.RunUntil([&]() { return !worker.ready.empty(); }));
+	CHECK(f.hub.IsConnected(1));
+	CHECK_FALSE(f.hub.IsConnected(2));
 	f.wire.SetBroken(true);
 	f.RunIdle();
 
@@ -314,6 +316,7 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 	f.Pass(constants::OneSecond * 4);
 	CHECK(f.wire.attempts <= attempts + 5);
 	CHECK(f.signals == std::vector<int32>{ 1 });
+	CHECK_FALSE(f.hub.IsConnected(1));
 
 	SECTION("The connection comes back in time")
 	{
@@ -324,6 +327,7 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 		CHECK(f.signals == std::vector<int32>{ 1 });
 		CHECK(worker.hubLost == 0);
 		CHECK(worker.ready.size() == 1);
+		CHECK(f.hub.IsConnected(1));
 	}
 
 	SECTION("It comes back after the hub gave up")

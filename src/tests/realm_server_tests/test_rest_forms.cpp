@@ -76,9 +76,10 @@ TEST_CASE("The login of a server belongs to the hash in its config", "[rest_form
 
 TEST_CASE("The list of workers is complete JSON", "[rest_forms]")
 {
-	const WorkerList list{ { { 1, "WORKER1", { 12, 5000, "play.example", 8130 } }, { 2, "A \"quoted\" name", { 0, 100, "", 0 } } } };
+	const WorkerList list{ { { 1, "WORKER1", { 12, 5000, "play.example", 8130 } }, { 2, "A \"quoted\" name", { 0, 100, "", 0 }, WorkerState::Draining }, { 3, "", {}, WorkerState::Away } } };
 	CHECK(DescribeWorkers(list).dump() ==
-		R"({"workers":[{"address":"play.example","id":1,"maxPlayers":5000,"name":"WORKER1","players":12,"port":8130},)"
-		R"({"address":"","id":2,"maxPlayers":100,"name":"A \"quoted\" name","players":0,"port":0}]})");
+		R"({"workers":[{"address":"play.example","id":1,"maxPlayers":5000,"name":"WORKER1","players":12,"port":8130,"state":"active"},)"
+		R"({"address":"","id":2,"maxPlayers":100,"name":"A \"quoted\" name","players":0,"port":0,"state":"draining"},)"
+		R"({"address":"","id":3,"maxPlayers":0,"name":"","players":0,"port":0,"state":"away"}]})");
 	CHECK(DescribeWorkers({}).dump() == R"({"workers":[]})");
 }

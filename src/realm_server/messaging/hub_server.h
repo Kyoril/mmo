@@ -44,6 +44,9 @@ namespace mmo
 		/// Gets how many workers there are.
 		[[nodiscard]] size_t GetCount() const { return m_server.GetCount(); }
 
+		/// Whether a worker is connected right now. If not, it is either away for a moment or lost.
+		[[nodiscard]] bool IsConnected(const WorkerId worker) const { return m_server.IsConnected(worker); }
+
 		/// Checks the connections. To be called several times a second.
 		void Update() { m_server.Update(); }
 

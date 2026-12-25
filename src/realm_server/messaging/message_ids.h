@@ -175,6 +175,9 @@ namespace mmo
 		SessionVerified,
 		WorkerLoad,
 		ListWorkers,
-		WorkerList
+		WorkerList,
+		DrainWorker,
+		KeepWorker,
+		WorkerOrderResult
 	};
 }
