@@ -153,6 +153,9 @@ namespace mmo
 					pair->server.connect(m_target, connectError);
 					if (!connectError)
 					{
+						// Like the real connections. Otherwise Linux holds small packets back for 40 ms, many seconds of the test's clock.
+						pair->client.set_option(asio::ip::tcp::no_delay(true));
+						pair->server.set_option(asio::ip::tcp::no_delay(true));
 						m_pairs.push_back(pair);
 						Forward(pair, pair->client, pair->server, pair->up);
 						Forward(pair, pair->server, pair->client, pair->down);
