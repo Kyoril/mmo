@@ -17,6 +17,7 @@ namespace mmo::pcg::graph
 		constexpr int64 kWearNoise = 3;
 		constexpr int64 kSpotNoise = 4;
 		constexpr int64 kIslandNoise = 5;
+		constexpr int64 kGrowthNoise = 6;
 
 		/// Shortest wavelength (m) of any noise.
 		constexpr float kMinWavelength = 0.5f;
@@ -29,6 +30,9 @@ namespace mmo::pcg::graph
 
 		/// Wavelength (m) over which the tracks wander and fade in and out.
 		constexpr float kTrackLength = 14.0f;
+
+		/// Wavelength (m) of the thin cover beside the tracks.
+		constexpr float kGrowthLength = 5.0f;
 
 		/// Largest share of the ground texture on an island: some earth always shows through.
 		constexpr float kIslandGround = 0.8f;
@@ -84,6 +88,7 @@ namespace mmo::pcg::graph
 			{ "spotSize", &TrailShape::spotSize, "Size (m) of a dry spot", 100.0f },
 			{ "islands", &TrailShape::islands, "Share (0..1) of the trail beside the tracks where the ground shows through", 1.0f },
 			{ "islandSize", &TrailShape::islandSize, "Size (m) of such an island", 100.0f },
+			{ "growth", &TrailShape::growth, "Strength (0..1) of the thin cover of the ground texture beside the tracks", 1.0f },
 			{ "endFade", &TrailShape::endFade, "Distance (m) over which both ends fade out; 0 = round ends", 100.0f },
 		};
 		return numbers;
@@ -114,6 +119,7 @@ namespace mmo::pcg::graph
 		share(shape.tracks, defaults.tracks);
 		share(shape.spots, defaults.spots);
 		share(shape.islands, defaults.islands);
+		share(shape.growth, defaults.growth);
 
 		// An edge that wanders farther in than the trail is wide would cut the trail.
 		shape.wobble = std::min(shape.wobble, shape.width * 0.75f);
@@ -137,7 +143,19 @@ namespace mmo::pcg::graph
 		return across * along;
 	}
 
-	TrailWeights EvaluateTrail(const TrailShape& shape, const float x, const float z, const float distance, const float inside)
+	float TrailTrack(const TrailShape& shape, const float x, const float z, const float distance)
+	{
+		if (!(shape.tracks > 0.0f) || !(shape.trackWidth > 0.0f))
+		{
+			return 0.0f;
+		}
+		// The track wanders a little beside the centre line.
+		const float wander = shape.trackWidth * kTrackWander * Noise(shape, kTrackNoise, x, z, kTrackLength, 2);
+		const float off = std::abs(distance - shape.trackOffset - wander);
+		return 1.0f - Smooth(shape.trackWidth * 0.25f, shape.trackWidth * 0.75f, off);
+	}
+
+	TrailWeights EvaluateTrail(const TrailShape& shape, const float x, const float z, const float track, const float inside)
 	{
 		TrailWeights out;
 		const float body = Smooth(-shape.edge * 0.5f, shape.edge * 0.5f, inside);
@@ -146,19 +164,13 @@ namespace mmo::pcg::graph
 			return out;
 		}
 
-		// Two tracks beside the centre line, wandering a little and worn unevenly along the way.
-		float track = 0.0f;
-		if (shape.tracks > 0.0f && shape.trackWidth > 0.0f)
-		{
-			const float wander = shape.trackWidth * kTrackWander * Noise(shape, kTrackNoise, x, z, kTrackLength, 2);
-			const float off = std::abs(distance - shape.trackOffset - wander);
-			track = 1.0f - Smooth(shape.trackWidth * 0.25f, shape.trackWidth * 0.75f, off);
-		}
+		// The tracks are worn unevenly along the way.
 		const float wear = 0.65f + 0.35f * Clamp(1.6f * Noise(shape, kWearNoise, x, z, kTrackLength, 2), -1.0f, 1.0f);
 
 		// Grass grows where nobody walks. The tracks stay free of it even where they are painted faintly.
-		const float island = Blobs(shape, kIslandNoise, x, z, shape.islandSize, shape.islands) * (1.0f - track) * kIslandGround;
-		const float earth = body * (1.0f - island);
+		const float island = Blobs(shape, kIslandNoise, x, z, shape.islandSize, shape.islands) * kIslandGround;
+		const float cover = shape.growth * Clamp(0.5f + 1.2f * Noise(shape, kGrowthNoise, x, z, kGrowthLength, 3), 0.0f, 1.0f);
+		const float earth = body * (1.0f - std::max(island, cover) * (1.0f - track));
 
 		const float spot = Blobs(shape, kSpotNoise, x, z, shape.spotSize, shape.spots);
 		const float worn = 1.0f - (1.0f - track * shape.tracks * wear) * (1.0f - 0.6f * spot);

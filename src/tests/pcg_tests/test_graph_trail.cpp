@@ -31,7 +31,7 @@ namespace
 	TrailWeights At(const TrailShape& shape, const float x, const float z)
 	{
 		const float distance = std::abs(z);
-		return EvaluateTrail(shape, x, z, distance, TrailInside(shape, x, z, distance));
+		return EvaluateTrail(shape, x, z, TrailTrack(shape, x, z, distance), TrailInside(shape, x, z, distance));
 	}
 
 	DataItem Line(const float x0, const float z0, const float x1, const float z1)
@@ -106,6 +106,7 @@ TEST_CASE("a trail is earth inside and ground outside its wandering edge", "[gra
 {
 	TrailShape shape = Shape();
 	shape.islands = 0.0f;
+	shape.growth = 0.0f;
 	float narrowest = 100.0f;
 	float widest = 0.0f;
 	for (float x = 0.0f; x < 200.0f; x += 0.5f)
@@ -130,6 +131,7 @@ TEST_CASE("islands show the ground beside the tracks only", "[graph_trail]")
 {
 	TrailShape shape = Shape();
 	shape.islands = 0.35f;
+	shape.growth = 0.0f;
 	const float innermost = shape.width - shape.wobble - shape.edge * 0.5f;
 	int inside = 0;
 	int green = 0;
@@ -154,6 +156,27 @@ TEST_CASE("islands show the ground beside the tracks only", "[graph_trail]")
 		}
 		CHECK(least < 0.1f);
 	}
+}
+
+TEST_CASE("a thin cover makes the tracks stand out", "[graph_trail]")
+{
+	TrailShape shape = Shape();
+	shape.islands = 0.0f;
+	shape.growth = 0.5f;
+	float onTrack = 0.0f;
+	float between = 0.0f;
+	float most = 0.0f;
+	int samples = 0;
+	for (float x = 0.0f; x < 300.0f; x += 0.5f)
+	{
+		onTrack += At(shape, x, shape.trackOffset).ground;
+		between += At(shape, x, 0.0f).ground;
+		most = std::max(most, At(shape, x, 0.0f).ground);
+		++samples;
+	}
+	CHECK(onTrack / samples < 0.08f);
+	CHECK(between / samples > 0.15f);
+	CHECK(most <= shape.growth + 1e-4f);
 }
 
 TEST_CASE("a trail covers its verge fully and fades at the ends", "[graph_trail]")
@@ -215,6 +238,7 @@ TEST_CASE("trails of one node keep their junction open", "[graph_trail]")
 {
 	AttributeSet settings = Textures();
 	settings["islands"] = 0.0f;
+	settings["growth"] = 0.0f;
 	// The branch starts on the main trail and leaves it at a right angle; either order of the lines must work.
 	const DataItem main = Line(-60, 0, 60, 0);
 	const DataItem branch = Line(0, 0, 0, 60);
@@ -228,6 +252,29 @@ TEST_CASE("trails of one node keep their junction open", "[graph_trail]")
 			CHECK(target.splat[0] == 0);
 		}
 	}
+}
+
+TEST_CASE("the tracks of a side trail run into the other one", "[graph_trail]")
+{
+	AttributeSet settings = Textures();
+	settings["islands"] = 0.0f;
+	settings["growth"] = 1.0f;
+	const DataItem main = Line(-60, 0, 60, 0);
+	const PreparedTerrain alone = Compose(settings, { main });
+	const PreparedTerrain joined = Compose(settings, { main, Line(0, -6, 0, 60) });
+	// Between the track of the main trail and its edge: grass on the main trail alone, trodden at the turning.
+	int before = 0;
+	int after = 0;
+	for (float z = 2.4f; z <= 3.4f; z += 0.1f)
+	{
+		for (const float x : { -1.3f, 1.3f })
+		{
+			before += alone.Evaluate(x, z, 7.0f, AllLayers).splat[0];
+			after += joined.Evaluate(x, z, 7.0f, AllLayers).splat[0];
+		}
+	}
+	CHECK(before > 0);
+	CHECK(after * 2 < before);
 }
 
 TEST_CASE("a tile without the worn layer shows the trail there and says so", "[graph_trail]")

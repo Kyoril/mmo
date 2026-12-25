@@ -52,6 +52,9 @@ namespace mmo::pcg::graph
 		/// @brief Size of such an island.
 		float islandSize = 4.0f;
 
+		/// @brief Strength (0..1) of the thin cover of the ground texture everywhere beside the tracks.
+		float growth = 0.25f;
+
 		/// @brief Distance over which both ends of the trail fade out; 0 = round ends.
 		float endFade = 6.0f;
 
@@ -81,7 +84,7 @@ namespace mmo::pcg::graph
 	/// @brief Shares of the three textures of a trail at one position; they add up to 1.
 	struct TrailWeights
 	{
-		/// @brief The ground beside the trail and the islands on it.
+		/// @brief The ground beside the trail, the islands and the thin cover on it.
 		float ground = 1.0f;
 
 		/// @brief The trail itself.
@@ -107,8 +110,12 @@ namespace mmo::pcg::graph
 	/// @param toEnd Distance along the centre line to its nearer end.
 	float TrailCoverage(const TrailShape& shape, float distance, float toEnd);
 
-	/// @brief The texture shares at (x, z).
+	/// @brief How much (0..1) of a trodden track lies at (x, z).
 	/// @param distance Distance of (x, z) to the centre line.
+	float TrailTrack(const TrailShape& shape, float x, float z, float distance);
+
+	/// @brief The texture shares at (x, z).
+	/// @param track TrailTrack there; where several trails meet, the largest of theirs.
 	/// @param inside TrailInside there; where several trails meet, the largest of theirs.
-	TrailWeights EvaluateTrail(const TrailShape& shape, float x, float z, float distance, float inside);
+	TrailWeights EvaluateTrail(const TrailShape& shape, float x, float z, float track, float inside);
 }

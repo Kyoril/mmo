@@ -1,17 +1,17 @@
 # PCG trail: paths that look walked on
 
-Approved by the user on 2026-12-25 (voice request with a screenshot of the Westroad, then "Ja, so bauen").
+Approved by the user on 2026-12-25 (voice request with a screenshot of the Old King's Road, then "Ja, so bauen").
 
 ## Intent
 
-The Westroad in Oakenshire is one flat, even band of the dirt layer, painted by hand. It reads as a road, but
+The Old King's Road outside the West Gate of Oakenshire is one flat, even band of the dirt layer, painted by hand. It reads as a road, but
 it has no detail. It should look used: uneven edges, trodden tracks, dry spots, now and then a patch of grass, and
 very small gravel. It is made with the PCG system, so the other roads can follow the same way.
 
 ## Goals
 
 - A PCG node that paints a detailed path along a spline, without a repeating pattern.
-- The Westroad, from the west gate into the village, painted with it.
+- The Old King's Road, from the West Gate to just before Briarwatch, painted with it.
 - Small loose stones on the path, spawned by the terrain layer exactly as the grass is.
 
 ## Non-goals and anti-goals
@@ -25,7 +25,7 @@ very small gravel. It is made with the PCG system, so the other roads can follow
 - Ground paint has one pixel per 0.53 m. Tracks from about 1 m wide work, narrow cart ruts do not.
 - A terrain tile (33.3 m) has one material with four layers. The terrain grass and the gravel are foliage entries
   of that material, bound to a layer.
-- Data lives in the `data/client` submodule; tiles are binary, so nobody else may edit pages 32_32 and 32_33 meanwhile.
+- Data lives in the `data/client` submodule; tiles are binary, so nobody else may edit pages 31_32 and 32_32 meanwhile.
 
 ## Approaches
 
@@ -45,6 +45,7 @@ very small gravel. It is made with the PCG system, so the other roads can follow
 | tracks | worn | two trodden tracks, broken up along the way |
 | dry spots | worn | large soft spots |
 | islands | ground | grass showing through, never on the tracks |
+| cover | ground | a thin, uneven cover of grass beside the tracks, so that the tracks stand out |
 
 All noise is anchored in the world, so paths that meet fit together. Trails of one node are joined before they are
 painted: where two meet, neither paints its verge over the other. Both ends fade out over `endFade` metres into what
@@ -52,9 +53,9 @@ is painted there. Deleting the graph instance brings the old paint back, as with
 
 **Tile material `Oakenshire_Trail.hmi`**: a copy of `Oakenshire_Boars_Enhanced.hmi` with its own foliage list: the
 existing grass and flowers, plus gravel on the path layer. Only the tiles the trail touches switch to it, so the gravel
-stays on the Westroad. Rolling it out later means moving the entries to the base material.
+stays on the Old King's Road. Rolling it out later means moving the entries to the base material.
 
-**Control `Trail.hctl`, graph `Trails.hpcgg`** in the FalwynForest biome; one graph instance around the Westroad.
+**Control `Trail.hctl`, graph `Trails.hpcgg`** in the FalwynForest biome; one graph instance around the Old King's Road.
 
 ## Left to the builder
 

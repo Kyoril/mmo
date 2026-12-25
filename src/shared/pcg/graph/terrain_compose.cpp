@@ -1467,8 +1467,8 @@ namespace mmo::pcg::graph
 	{
 		// The trail reaching farthest past (x, z) decides what is painted, the strongest one how much of it.
 		const PreparedOp* winner = nullptr;
-		float distance = 0.0f;
 		float inside = 0.0f;
+		float track = 0.0f;
 		float coverage = 0.0f;
 		for (size_t i = first; i < end; ++i)
 		{
@@ -1478,13 +1478,15 @@ namespace mmo::pcg::graph
 			{
 				continue;
 			}
-			coverage = std::max(coverage, TrailCoverage(op.trail, hit.distance, op.ToEnd(hit)));
+			const float opCoverage = TrailCoverage(op.trail, hit.distance, op.ToEnd(hit));
+			coverage = std::max(coverage, opCoverage);
+			// The tracks of a side trail run on into the other one and fade out with its end.
+			track = std::max(track, opCoverage * TrailTrack(op.trail, x, z, hit.distance));
 			const float opInside = TrailInside(op.trail, x, z, hit.distance);
 			if (winner == nullptr || opInside > inside)
 			{
 				winner = &op;
 				inside = opInside;
-				distance = hit.distance;
 			}
 		}
 		coverage *= weight;
@@ -1513,7 +1515,7 @@ namespace mmo::pcg::graph
 			return;
 		}
 
-		const TrailWeights share = EvaluateTrail(winner->trail, x, z, distance, inside);
+		const TrailWeights share = EvaluateTrail(winner->trail, x, z, track, inside);
 		int32 wornLayer = trailLayer;
 		if (share.worn > 0.0f && !winner->trailTextures[2].empty())
 		{
