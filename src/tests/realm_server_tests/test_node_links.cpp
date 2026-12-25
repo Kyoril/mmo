@@ -101,7 +101,11 @@ namespace
 				return PacketParseResult::Pass;
 			});
 			node.workerLinked.connect([this](const WorkerId worker) { events.push_back(worker); });
-			node.workerLost.connect([this](const WorkerId worker) { events.push_back(-static_cast<int32>(worker)); });
+			node.workerLost.connect([this](const WorkerId worker, const uint64 link)
+			{
+				events.push_back(-static_cast<int32>(worker));
+				ReportLostWorker(node, worker, link);
+			});
 			node.realmLost.connect([this]() { ++realmLost; });
 			server->AddWorker(LocalWorker, "127.0.0.1", workerWire.GetPort());
 		}
@@ -212,12 +216,7 @@ TEST_CASE_METHOD(WorkerFixture, "A link that is given up is replaced by a new on
 TEST_CASE_METHOD(WorkerFixture, "A link that only the node has given up is lost for the worker", "[node_links]")
 {
 	LogInAndLink();
-	node.SendToHub([link = sessions[0]->node.link](auth::OutgoingPacket& packet)
-	{
-		packet.Start(auth::world_realm_packet::WorkerLinkLost);
-		packet << io::write<uint16>(LocalWorker) << io::write<uint64>(link);
-		packet.Finish();
-	});
+	ReportLostWorker(node, LocalWorker, sessions[0]->node.link);
 	REQUIRE(PassUntil([&]() { return sessions.size() == 2; }));
 	CHECK(sessions[0]->lost == 1);
 	CHECK(links->GetCount() == 1);

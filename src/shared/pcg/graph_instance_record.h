@@ -45,16 +45,17 @@ namespace mmo::pcg
 		std::vector<terrain_io::water_flow::FlowPath> flowPaths;
 	};
 
-	/// Writes the record as binary (magic PCGG, version 2): id, a JSON text blob (name, graphPath, seed,
+	/// Writes the record as binary (magic PCGG, version 2, or 3 if the build changed vertex colours): id, a JSON text blob (name, graphPath, seed,
 	/// parameterOverrides, pointLimit, borderFade), the area points, pointIds, nextPointId, the owned content, then
-	/// the flow paths (path count, then per path a point count and x, z, halfWidth floats per point).
+	/// the flow paths (path count, then per path a point count and x, z, halfWidth floats per point), then in version 3
+	/// the vertex colours.
 	/// Deterministic. A record without flow paths still writes version 2.
 	/// @return False if pointIds is not parallel to area.points.
 	bool WriteGraphInstanceRecord(io::Writer& writer, const GraphInstanceRecord& record);
 
 	/// Reads a record written by WriteGraphInstanceRecord. Unknown JSON keys are ignored; a blob without borderFade
 	/// (written before it existed) reads the default 8. The area always reads as a closed Catmull-Rom loop.
-	/// Version 1 (before flow paths) reads with no flow paths.
+	/// Version 1 (before flow paths) reads with no flow paths, version 2 with no vertex colours.
 	/// @return False on a bad magic, unsupported version or truncated/corrupt data; out is then unspecified.
 	bool ReadGraphInstanceRecord(io::Reader& reader, GraphInstanceRecord& out);
 

@@ -10,7 +10,9 @@
 #include "base/clock.h"
 #include "base/constants.h"
 #include "base/sha1.h"
+#include "realm_link/kept_saves.h"
 #include "realm_link/link_login.h"
+#include "realm_link/realm_links.h"
 
 #include <array>
 #include <chrono>
@@ -40,6 +42,17 @@ namespace mmo
 		BigNumber x;
 		x.setBinary(xHash.data(), xHash.size());
 		return { id, name, s.asHexStr(), constants::srp::g.modExp(x, constants::srp::N).asHexStr() };
+	}
+
+	/// Tells the hub that a node has lost a worker, and what it keeps for it.
+	inline void ReportLostWorker(RealmLinks& node, const WorkerId worker, const uint64 link, std::vector<std::pair<uint64, CharacterStay>> kept = {})
+	{
+		node.SendToHub([report = WorkerLinkReport{ worker, link, std::move(kept) }](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::world_realm_packet::WorkerLinkLost);
+			report.Write(packet);
+			packet.Finish();
+		});
 	}
 
 	/// Stands between a worker and the hub, and can break the connection in every way a network does.

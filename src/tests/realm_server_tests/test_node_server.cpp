@@ -84,7 +84,11 @@ namespace
 			links.loggedIn.connect([this]() { ++logins; });
 			links.realmLost.connect([this]() { ++realmLost; });
 			links.workerLinked.connect([this](const WorkerId worker) { linked.push_back(worker); });
-			links.workerLost.connect([this](const WorkerId worker) { lostWorkers.push_back(worker); });
+			links.workerLost.connect([this](const WorkerId worker, const uint64 link)
+			{
+				lostWorkers.push_back(worker);
+				ReportLostWorker(links, worker, link, kept);
+			});
 		}
 
 		void Login(const uint16 port, const String& name = "NODE", const String& publicAddress = "")
@@ -112,21 +116,14 @@ namespace
 			});
 		}
 
-		void SendLinkLost(const WorkerId worker, const uint64 link)
-		{
-			links.SendToHub([worker, link](auth::OutgoingPacket& packet)
-			{
-				packet.Start(auth::world_realm_packet::WorkerLinkLost);
-				packet << io::write<uint16>(worker) << io::write<uint64>(link);
-				packet.Finish();
-			});
-		}
-
 		RealmLinks links;
 		std::vector<uint8> orders;
 		std::vector<std::vector<uint8>> bodies;
 		std::vector<WorkerId> linked;
 		std::vector<WorkerId> lostWorkers;
+
+		/// What it keeps for every worker.
+		std::vector<std::pair<uint64, CharacterStay>> kept;
 		int32 logins = 0;
 		int32 realmLost = 0;
 	};
@@ -413,7 +410,7 @@ TEST_CASE_METHOD(NodeFixture, "A lost link of a pair gets one new number and sec
 	RunIdle();
 	const NodeKnown before = first.known[0];
 
-	node.SendLinkLost(1, before.link);
+	ReportLostWorker(node.links, 1, before.link);
 	bus->Receive(MakeReport(1, before.node, before.link));
 	REQUIRE(PassUntil([&]() { return node.linked.size() == 3; }));
 	Pass(constants::OneSecond);
@@ -429,6 +426,51 @@ TEST_CASE_METHOD(NodeFixture, "A lost link of a pair gets one new number and sec
 	bus->Receive(MakeReport(2, before.node, first.known[1].link));
 	Pass(constants::OneSecond);
 	CHECK(first.known.size() == 2);
+}
+
+TEST_CASE_METHOD(NodeFixture, "The hub hears of every link and what a node keeps when it is over", "[node_server]")
+{
+	std::vector<std::pair<WorkerId, uint64>> links;
+	std::vector<WorkerLinkReport> reports;
+	std::vector<KeptStay> written;
+	server->linked.connect([&links](NodeId, const WorkerId worker, const uint64 link) { links.emplace_back(worker, link); });
+	server->linkReported.connect([&](NodeId, const WorkerLinkReport& report)
+	{
+		CHECK(links.size() == 3);
+		reports.push_back(report);
+	});
+	server->keptWritten.connect([&written](NodeId, const KeptStay& kept) { written.push_back(kept); });
+
+	TestNode node{ io, now };
+	node.kept = { { 10, { 3, 1 } } };
+	LogIn(node);
+	REQUIRE(links.size() == 2);
+	CHECK(links[0] == std::pair<WorkerId, uint64>(1, first.known[0].link));
+	CHECK(links[1] == std::pair<WorkerId, uint64>(2, second.known[0].link));
+
+	// The worker was faster than the node.
+	bus->Receive(MakeReport(1, loggedIn[0], links[0].second));
+	REQUIRE(PassUntil([&]() { return reports.size() == 1; }));
+	CHECK(links.size() == 3);
+	CHECK(reports[0].worker == 1);
+	CHECK(reports[0].link == links[0].second);
+	CHECK(reports[0].kept == node.kept);
+
+	// Also if the worker is gone.
+	server->RemoveWorker(2);
+	REQUIRE(PassUntil([&]() { return reports.size() == 2; }));
+	CHECK(reports[1].link == links[1].second);
+	CHECK(links.size() == 3);
+
+	node.links.SendToHub([](auth::OutgoingPacket& packet)
+	{
+		packet.Start(auth::world_realm_packet::KeptWritten);
+		KeptStay{ 10, { 3, 1 } }.Write(packet);
+		packet.Finish();
+	});
+	REQUIRE(PassUntil([&]() { return !written.empty(); }));
+	CHECK(written[0].character == 10);
+	CHECK(written[0].stay == CharacterStay{ 3, 1 });
 }
 
 TEST_CASE("More nodes than allowed are refused", "[node_server]")

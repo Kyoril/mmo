@@ -364,6 +364,31 @@ TEST_CASE("GraphInstanceRecord version 1 reads with no flow paths", "[graph_inst
 	CHECK(Serialize(loaded) == v2);
 }
 
+TEST_CASE("GraphInstanceRecord keeps vertex colours", "[graph_instance_record]")
+{
+	GraphInstanceRecord record = MakePopulated();
+	record.flowPaths.push_back(MakeFlowPath(1.0f, 2.0f, 3));
+	record.content.terrain.outerColors.push_back({ 4, 5, 0xff888888u, 0xff7a88aau });
+	record.content.terrain.innerColors.push_back({ 6, 7, 0xff8d8d8du, 0xff808080u });
+	const std::vector<char> bytes = Serialize(record);
+	REQUIRE(bytes.size() > 5);
+	CHECK(bytes[4] == 3);
+
+	GraphInstanceRecord loaded;
+	REQUIRE(Deserialize(bytes, loaded));
+	REQUIRE(loaded.content.terrain.outerColors.size() == 1);
+	REQUIRE(loaded.content.terrain.innerColors.size() == 1);
+	CHECK(loaded.content.terrain.outerColors[0].x == 4);
+	CHECK(loaded.content.terrain.outerColors[0].base == 0xff888888u);
+	CHECK(loaded.content.terrain.outerColors[0].written == 0xff7a88aau);
+	CHECK(loaded.content.terrain.innerColors[0].z == 7);
+	CHECK(loaded.flowPaths.size() == 1);
+	CHECK(Serialize(loaded) == bytes);
+
+	const std::vector<char> cut(bytes.begin(), bytes.end() - 1);
+	CHECK_FALSE(Deserialize(cut, loaded));
+}
+
 TEST_CASE("AreasOverlap separates contact from shared interior", "[graph_instance_record]")
 {
 	const PathSpline base = Square(0.0f, 0.0f, 10.0f, 10.0f);

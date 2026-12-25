@@ -18,6 +18,7 @@ namespace
 {
 	constexpr uint64 CharacterGuid = 42;
 	constexpr uint64 OtherCharacterGuid = 43;
+	constexpr uint64 Session = 5;
 
 	void SyncResult(std::function<void()> action)
 	{
@@ -128,7 +129,7 @@ TEST_CASE_METHOD(PetModuleFixture, "saving writes only the pets that changed", "
 	PersistentPetData leveled = MakePet(2, 4);
 	leveled.level = 4;
 	leveled.xp = 10;
-	module.SavePets(CharacterGuid, { MakePet(1, 3), leveled });
+	module.SavePets(CharacterGuid, Session, { MakePet(1, 3), leveled }, [](SaveResult) {});
 
 	REQUIRE(database.saves.size() == 1);
 	CHECK(database.saves[0].characterId == CharacterGuid);
@@ -138,7 +139,7 @@ TEST_CASE_METHOD(PetModuleFixture, "saving writes only the pets that changed", "
 	CHECK(keys.back() == CharacterGuid);
 
 	// The same state again is not written a second time.
-	module.SavePets(CharacterGuid, { MakePet(1, 3), leveled });
+	module.SavePets(CharacterGuid, Session, { MakePet(1, 3), leveled }, [](SaveResult) {});
 	CHECK(database.saves.size() == 1);
 
 	// The world node gets the saved state on the next join (map change to another node).
@@ -148,12 +149,43 @@ TEST_CASE_METHOD(PetModuleFixture, "saving writes only the pets that changed", "
 	CHECK((*pets)[1] == leveled);
 }
 
+TEST_CASE_METHOD(PetModuleFixture, "pets are written for the session, and it is told what came of it", "[pets][pet_module]")
+{
+	database.petsByCharacter[CharacterGuid] = { MakePet(1, 3) };
+	database.failingSaves = { 0 };
+	database.isThrowing = GENERATE(false, true);
+	EnterWorld();
+
+	std::vector<SaveResult> results;
+	const auto save = [this, &results](const uint64 session)
+	{
+		PersistentPetData leveled = MakePet(1, 3);
+		leveled.level = 4;
+		module.SavePets(CharacterGuid, session, { leveled }, [&results](const SaveResult result) { results.push_back(result); });
+	};
+	save(5);
+	save(6);
+	CHECK(results == std::vector<SaveResult>{ SaveResult::Failed, SaveResult::Written });
+	REQUIRE(database.saves.size() == 2);
+	CHECK(database.saves[0].session == 5);
+	CHECK(database.saves[1].session == 6);
+
+	// Nothing to write is as good as written.
+	save(7);
+	CHECK(database.saves.size() == 2);
+	CHECK(results.size() == 3);
+	CHECK(results.back() == SaveResult::Written);
+
+	module.CreatePet(CharacterGuid, 8, MakePet(0, 4), [](const PersistentPetData&) {});
+	CHECK(database.creationSessions == std::vector<uint64>{ 8 });
+}
+
 TEST_CASE_METHOD(PetModuleFixture, "a pet the world node no longer reports is deleted", "[pets][pet_module]")
 {
 	database.petsByCharacter[CharacterGuid] = { MakePet(1, 3), MakePet(2, 4) };
 	EnterWorld();
 
-	module.SavePets(CharacterGuid, { MakePet(1, 3) });
+	module.SavePets(CharacterGuid, Session, { MakePet(1, 3) }, [](SaveResult) {});
 
 	REQUIRE(database.saves.size() == 1);
 	CHECK(database.saves[0].pets.empty());
@@ -175,7 +207,7 @@ TEST_CASE_METHOD(PetModuleFixture, "creating a pet assigns an id and echoes the 
 	request.wasSummoned = true;
 
 	std::optional<PersistentPetData> answer;
-	module.CreatePet(CharacterGuid, request, [&answer](const PersistentPetData& created) { answer = created; });
+	module.CreatePet(CharacterGuid, Session, request, [&answer](const PersistentPetData& created) { answer = created; });
 
 	REQUIRE(database.creations.size() == 1);
 	CHECK(database.creations[0].first == CharacterGuid);
@@ -199,10 +231,10 @@ TEST_CASE_METHOD(PetModuleFixture, "a pet created after the world node got its l
 	EnterWorld();
 	database.nextPetId = 5;
 
-	module.CreatePet(CharacterGuid, MakePet(0, 4), [](const PersistentPetData&) {});
+	module.CreatePet(CharacterGuid, Session, MakePet(0, 4), [](const PersistentPetData&) {});
 
 	// The world node saved before it heard of the new pet.
-	module.SavePets(CharacterGuid, { MakePet(1, 3) });
+	module.SavePets(CharacterGuid, Session, { MakePet(1, 3) }, [](SaveResult) {});
 	for (const auto& save : database.saves)
 	{
 		CHECK(save.removedPetIds.empty());
@@ -214,8 +246,8 @@ TEST_CASE_METHOD(PetModuleFixture, "a pet created after the world node got its l
 
 	// Once the world node reported it, leaving it out removes it (a GM removed it, say).
 	PersistentPetData created = MakePet(5, 4);
-	module.SavePets(CharacterGuid, { MakePet(1, 3), created });
-	module.SavePets(CharacterGuid, { MakePet(1, 3) });
+	module.SavePets(CharacterGuid, Session, { MakePet(1, 3), created }, [](SaveResult) {});
+	module.SavePets(CharacterGuid, Session, { MakePet(1, 3) }, [](SaveResult) {});
 	REQUIRE_FALSE(database.saves.empty());
 	CHECK(database.saves.back().removedPetIds == std::vector<uint64>{ 5 });
 }
@@ -225,11 +257,11 @@ TEST_CASE_METHOD(PetModuleFixture, "a pet handed to the world node with the join
 	database.petsByCharacter[CharacterGuid] = { MakePet(1, 3) };
 	EnterWorld();
 	database.nextPetId = 5;
-	module.CreatePet(CharacterGuid, MakePet(0, 4), [](const PersistentPetData&) {});
+	module.CreatePet(CharacterGuid, Session, MakePet(0, 4), [](const PersistentPetData&) {});
 
 	// The character changed its world node: the new node got the pet with its join.
 	REQUIRE(module.GetPetsForJoin(CharacterGuid));
-	module.SavePets(CharacterGuid, { MakePet(1, 3) });
+	module.SavePets(CharacterGuid, Session, { MakePet(1, 3) }, [](SaveResult) {});
 
 	REQUIRE_FALSE(database.saves.empty());
 	CHECK(database.saves.back().removedPetIds == std::vector<uint64>{ 5 });
@@ -241,7 +273,7 @@ TEST_CASE_METHOD(PetModuleFixture, "a failed creation answers without an id", "[
 	database.nextPetId = 0;
 
 	std::optional<PersistentPetData> answer;
-	module.CreatePet(CharacterGuid, MakePet(0, 3), [&answer](const PersistentPetData& created) { answer = created; });
+	module.CreatePet(CharacterGuid, Session, MakePet(0, 3), [&answer](const PersistentPetData& created) { answer = created; });
 
 	REQUIRE(answer);
 	CHECK(answer->dbId == 0);
@@ -262,7 +294,7 @@ TEST_CASE_METHOD(PetModuleFixture, "creation is refused when every stored pet sl
 	EnterWorld();
 
 	std::optional<PersistentPetData> answer;
-	module.CreatePet(CharacterGuid, MakePet(0, 99), [&answer](const PersistentPetData& created) { answer = created; });
+	module.CreatePet(CharacterGuid, Session, MakePet(0, 99), [&answer](const PersistentPetData& created) { answer = created; });
 
 	CHECK(database.creations.empty());
 	REQUIRE(answer);
@@ -303,7 +335,7 @@ TEST_CASE_METHOD(PetModuleFixture, "a save after the character left still writes
 
 	PersistentPetData dismissed = MakePet(1, 3);
 	dismissed.health = 50;
-	module.SavePets(CharacterGuid, { dismissed });
+	module.SavePets(CharacterGuid, Session, { dismissed }, [](SaveResult) {});
 
 	REQUIRE(database.saves.size() == 1);
 	REQUIRE(database.saves[0].pets.size() == 1);
@@ -320,17 +352,17 @@ TEST_CASE_METHOD(PetModuleFixture, "a failed save is written again by the next i
 	PersistentPetData leveled = MakePet(1, 3);
 	leveled.level = 4;
 	database.failingSaves = { 0 };
-	module.SavePets(CharacterGuid, { leveled });
+	module.SavePets(CharacterGuid, Session, { leveled }, [](SaveResult) {});
 	REQUIRE(database.saves.size() == 1);
 
 	// The same state again (the logout save, say) is not "unchanged": the database never got it.
-	module.SavePets(CharacterGuid, { leveled });
+	module.SavePets(CharacterGuid, Session, { leveled }, [](SaveResult) {});
 	REQUIRE(database.saves.size() == 2);
 	REQUIRE(database.saves[1].pets.size() == 1);
 	CHECK(database.saves[1].pets[0] == leveled);
 
 	// Once written, it is unchanged.
-	module.SavePets(CharacterGuid, { leveled });
+	module.SavePets(CharacterGuid, Session, { leveled }, [](SaveResult) {});
 	CHECK(database.saves.size() == 2);
 }
 
@@ -340,11 +372,11 @@ TEST_CASE_METHOD(PetModuleFixture, "a failed removal is retried by the next save
 	EnterWorld();
 
 	database.failingSaves = { 0 };
-	module.SavePets(CharacterGuid, { MakePet(1, 3) });
+	module.SavePets(CharacterGuid, Session, { MakePet(1, 3) }, [](SaveResult) {});
 	REQUIRE(database.saves.size() == 1);
 	CHECK(database.saves[0].removedPetIds == std::vector<uint64>{ 2 });
 
-	module.SavePets(CharacterGuid, { MakePet(1, 3) });
+	module.SavePets(CharacterGuid, Session, { MakePet(1, 3) }, [](SaveResult) {});
 	REQUIRE(database.saves.size() == 2);
 	CHECK(database.saves[1].pets.empty());
 	CHECK(database.saves[1].removedPetIds == std::vector<uint64>{ 2 });
@@ -354,7 +386,7 @@ TEST_CASE_METHOD(PetModuleFixture, "a failed removal is retried by the next save
 	REQUIRE(pets);
 	CHECK_FALSE(ContainsPet(*pets, 2));
 
-	module.SavePets(CharacterGuid, { MakePet(1, 3) });
+	module.SavePets(CharacterGuid, Session, { MakePet(1, 3) }, [](SaveResult) {});
 	CHECK(database.saves.size() == 2);
 }
 
@@ -371,14 +403,14 @@ TEST_CASE_METHOD(PetModuleFixture, "two saves in flight never make the cache cla
 	SECTION("the older save succeeds, the newer one fails")
 	{
 		deferWork = true;
-		module.SavePets(CharacterGuid, { level4 });
-		module.SavePets(CharacterGuid, { level5 });
+		module.SavePets(CharacterGuid, Session, { level4 }, [](SaveResult) {});
+		module.SavePets(CharacterGuid, Session, { level5 }, [](SaveResult) {});
 		database.failingSaves = { 1 };
 		deferWork = false;
 		RunQueuedWork();
 
 		// The database has level 4, so level 5 must be written again.
-		module.SavePets(CharacterGuid, { level5 });
+		module.SavePets(CharacterGuid, Session, { level5 }, [](SaveResult) {});
 		REQUIRE(database.saves.size() == 3);
 		REQUIRE(database.saves[2].pets.size() == 1);
 		CHECK(database.saves[2].pets[0] == level5);
@@ -387,8 +419,8 @@ TEST_CASE_METHOD(PetModuleFixture, "two saves in flight never make the cache cla
 	SECTION("the older save fails, the newer one succeeds")
 	{
 		deferWork = true;
-		module.SavePets(CharacterGuid, { level4 });
-		module.SavePets(CharacterGuid, { level5 });
+		module.SavePets(CharacterGuid, Session, { level4 }, [](SaveResult) {});
+		module.SavePets(CharacterGuid, Session, { level5 }, [](SaveResult) {});
 		database.failingSaves = { 0 };
 		deferWork = false;
 		RunQueuedWork();
@@ -398,19 +430,19 @@ TEST_CASE_METHOD(PetModuleFixture, "two saves in flight never make the cache cla
 		REQUIRE(database.saves[1].pets.size() == 1);
 		CHECK(database.saves[1].pets[0] == level5);
 
-		module.SavePets(CharacterGuid, { level5 });
+		module.SavePets(CharacterGuid, Session, { level5 }, [](SaveResult) {});
 		CHECK(database.saves.size() == 2);
 	}
 
 	SECTION("both succeed")
 	{
 		deferWork = true;
-		module.SavePets(CharacterGuid, { level4 });
-		module.SavePets(CharacterGuid, { level5 });
+		module.SavePets(CharacterGuid, Session, { level4 }, [](SaveResult) {});
+		module.SavePets(CharacterGuid, Session, { level5 }, [](SaveResult) {});
 		deferWork = false;
 		RunQueuedWork();
 
-		module.SavePets(CharacterGuid, { level5 });
+		module.SavePets(CharacterGuid, Session, { level5 }, [](SaveResult) {});
 		CHECK(database.saves.size() == 2);
 	}
 }
@@ -423,7 +455,7 @@ TEST_CASE_METHOD(PetModuleFixture, "a save confirmed after the character logged 
 	PersistentPetData leveled = MakePet(1, 3);
 	leveled.level = 4;
 	deferWork = true;
-	module.SavePets(CharacterGuid, { leveled });
+	module.SavePets(CharacterGuid, Session, { leveled }, [](SaveResult) {});
 
 	// Logout and login again before the save finished: the new load comes after it (same key).
 	module.ForgetPets(CharacterGuid);
@@ -436,7 +468,7 @@ TEST_CASE_METHOD(PetModuleFixture, "a save confirmed after the character logged 
 
 	// The new session loaded level 3 (the failed save never reached the database), and the stale
 	// failure changed nothing about that: level 4 is written when reported.
-	module.SavePets(CharacterGuid, { leveled });
+	module.SavePets(CharacterGuid, Session, { leveled }, [](SaveResult) {});
 	REQUIRE(database.saves.size() == 2);
 	CHECK(database.saves[1].pets[0] == leveled);
 }

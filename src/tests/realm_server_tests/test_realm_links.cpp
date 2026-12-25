@@ -301,22 +301,22 @@ TEST_CASE("Messages survive broken connections, once and in order", "[realm_link
 	CHECK(f.signals == std::vector<int32>{ 1 });
 }
 
-TEST_CASE("After thirty seconds without a connection both sides give up", "[realm_links]")
+TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds for its hub", "[realm_links]")
 {
 	LinkFixture f;
 	TestWorker worker{ f };
 	REQUIRE(f.RunUntil([&]() { return !worker.ready.empty(); }));
+	CHECK(f.hub.IsConnected(1));
+	CHECK_FALSE(f.hub.IsConnected(2));
 	f.wire.SetBroken(true);
 	f.RunIdle();
 
 	// Once a second.
 	const uint32 attempts = f.wire.attempts;
-	const GameTime later = f.now + constants::OneSecond * 5;
-	REQUIRE(f.PassUntil([&f, later]() { return f.now >= later; }));
-	CHECK(f.wire.attempts <= attempts + 6);
-	f.Pass(constants::OneSecond * 22);
+	f.Pass(constants::OneSecond * 4);
+	CHECK(f.wire.attempts <= attempts + 5);
 	CHECK(f.signals == std::vector<int32>{ 1 });
-	CHECK(worker.hubLost == 0);
+	CHECK_FALSE(f.hub.IsConnected(1));
 
 	SECTION("The connection comes back in time")
 	{
@@ -327,9 +327,24 @@ TEST_CASE("After thirty seconds without a connection both sides give up", "[real
 		CHECK(f.signals == std::vector<int32>{ 1 });
 		CHECK(worker.hubLost == 0);
 		CHECK(worker.ready.size() == 1);
+		CHECK(f.hub.IsConnected(1));
 	}
 
-	SECTION("It does not")
+	SECTION("It comes back after the hub gave up")
+	{
+		f.Pass(constants::OneSecond * 2);
+		CHECK(f.signals == std::vector<int32>{ 1, -1 });
+		CHECK(worker.hubLost == 0);
+
+		// The worker does not go on as if nothing had happened.
+		f.wire.SetBroken(false);
+		REQUIRE(f.PassUntil([&]() { return worker.hubLost > 0; }));
+		f.Pass(constants::OneSecond * 5);
+		CHECK(worker.hubLost == 1);
+		CHECK(f.signals == std::vector<int32>{ 1, -1 });
+	}
+
+	SECTION("It does not come back")
 	{
 		int32 completed = 0;
 		worker.bus.Request(worker.bus.GetWorker(), Directory, Question{}, [&completed](const std::optional<Note>& answer)
@@ -337,11 +352,10 @@ TEST_CASE("After thirty seconds without a connection both sides give up", "[real
 			CHECK_FALSE(answer);
 			++completed;
 		}, constants::OneMinute * 10);
-		f.Pass(constants::OneSecond * 2);
-		CHECK(f.signals == std::vector<int32>{ 1 });
-		CHECK(worker.hubLost == 0);
-		f.Pass(constants::OneSecond * 2);
+		f.Pass(constants::OneSecond * 24);
 		CHECK(f.signals == std::vector<int32>{ 1, -1 });
+		CHECK(worker.hubLost == 0);
+		f.Pass(constants::OneSecond * 4);
 		CHECK(worker.hubLost == 1);
 		CHECK(completed == 1);
 
@@ -352,25 +366,17 @@ TEST_CASE("After thirty seconds without a connection both sides give up", "[real
 	}
 }
 
-TEST_CASE("Only one side gave up: the worker does not go on as if nothing had happened", "[realm_links]")
+TEST_CASE("A silent worker is held for 30 seconds", "[realm_links]")
 {
 	LinkFixture f;
 	TestWorker worker{ f };
 	REQUIRE(f.RunUntil([&]() { return !worker.ready.empty(); }));
-	f.wire.SetBroken(true);
-	f.RunIdle();
 
-	// The clock of the worker stood still meanwhile, as in a process that hung.
+	// It hangs: its connection stays open, but nothing comes.
 	f.workers.clear();
-	f.Pass(constants::OneSecond * 31);
-	REQUIRE(f.signals == std::vector<int32>{ 1, -1 });
-	f.now -= constants::OneSecond * 20;
-	f.workers.push_back(&worker);
-	f.wire.SetBroken(false);
-	REQUIRE(f.PassUntil([&]() { return worker.hubLost > 0; }));
-	f.Pass(constants::OneSecond * 5);
-	CHECK(worker.hubLost == 1);
-	CHECK(f.signals == std::vector<int32>{ 1, -1 });
+	f.Pass(constants::OneSecond * 28);
+	CHECK(f.signals == std::vector<int32>{ 1 });
+	REQUIRE(f.PassUntil([&]() { return f.signals.size() == 2; }));
 }
 
 TEST_CASE("A connection without signs of life is replaced", "[realm_links]")
@@ -780,7 +786,7 @@ TEST_CASE("A worker that only the hub lost is cut off from the others as well", 
 	REQUIRE(f.PassUntil(areLinked));
 
 	ownWire.SetBroken(true);
-	f.Pass(constants::OneSecond * 20);
+	f.Pass(constants::OneSecond * 3);
 	CHECK(areLinked());
 
 	// Its characters are given to others now.

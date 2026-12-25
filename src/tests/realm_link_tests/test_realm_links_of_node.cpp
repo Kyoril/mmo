@@ -97,15 +97,7 @@ namespace
 		LinkServer hub{ hubPort, [](LinkKind, const String&, const std::function<void(std::optional<LinkCredentials>)>& found) { found(MakeCredentials(1, "NODE", "PASSWORD")); },
 			clock, { LinkKind::Node }, [this](uint64, auth::IncomingPacket& packet)
 			{
-				if (packet.GetId() == auth::world_realm_packet::WorkerLinkLost)
-				{
-					auto& [worker, link] = reportedLost.emplace_back();
-					packet >> io::read<uint16>(worker) >> io::read<uint64>(link);
-				}
-				else
-				{
-					hubReceived.push_back(ReadNumber(packet));
-				}
+				hubReceived.push_back(ReadNumber(packet));
 				return PacketParseResult::Pass;
 			} };
 		TestWorker first{ io, now };
@@ -125,8 +117,9 @@ namespace
 				return PacketParseResult::Pass;
 			});
 			node.workerLinked.connect([this](const WorkerId worker) { events.push_back(worker); });
-			node.workerLost.connect([this](const WorkerId worker)
+			node.workerLost.connect([this](const WorkerId worker, const uint64 link)
 			{
+				reportedLost.emplace_back(worker, link);
 				CHECK_FALSE(node.IsLinked(worker));
 				events.push_back(-static_cast<int32>(worker));
 			});
@@ -214,10 +207,14 @@ TEST_CASE_METHOD(NodeLinksFixture, "A worker that is lost takes the others not w
 	events.clear();
 	SECTION("Its connection stays away")
 	{
+		CHECK(node.IsConnected(1));
 		first.wire.SetBroken(true);
 		RunIdle();
 		Pass(4750);
 		CHECK(events.empty());
+		CHECK_FALSE(node.IsConnected(1));
+		CHECK(node.IsConnected(2));
+		CHECK_FALSE(node.IsConnected(3));
 		Pass(500);
 		CHECK(events == std::vector<int32>{ -1 });
 		CHECK(reportedLost == std::vector<std::pair<WorkerId, uint64>>{ { 1, 11 } });
@@ -228,14 +225,14 @@ TEST_CASE_METHOD(NodeLinksFixture, "A worker that is lost takes the others not w
 		Announce({ { 1, 13 }, { 2, 12 } });
 		REQUIRE(PassUntil([&]() { return events.size() == 2 && first.pair->IsConnected(); }));
 		CHECK(events == std::vector<int32>{ -1, 1 });
-		CHECK(reportedLost.empty());
+		CHECK(reportedLost == std::vector<std::pair<WorkerId, uint64>>{ { 1, 11 } });
 	}
 	SECTION("The hub does not name it any more")
 	{
 		Announce({ { 2, 12 } });
 		REQUIRE(PassUntil([&]() { return !events.empty(); }));
 		CHECK(events == std::vector<int32>{ -1 });
-		CHECK(reportedLost.empty());
+		CHECK(reportedLost == std::vector<std::pair<WorkerId, uint64>>{ { 1, 11 } });
 	}
 	SendTo(2, 5);
 	REQUIRE(PassUntil([&]() { return second.received.size() == 1; }));

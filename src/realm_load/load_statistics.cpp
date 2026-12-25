@@ -123,6 +123,7 @@ namespace mmo
 			<< "\t\"loginsPerSecond\": " << report.loginsPerSecond << ",\n"
 			<< "\t\"lostWhispers\": " << report.lostWhispers << ",\n"
 			<< "\t\"lostSaves\": " << report.lostSaves << ",\n"
+			<< "\t\"unwrittenSaves\": " << report.unwrittenSaves << ",\n"
 			<< "\t\"failedSaves\": " << report.failedSaves << ",\n"
 			<< "\t\"skippedActions\": " << report.skippedActions << ",\n";
 

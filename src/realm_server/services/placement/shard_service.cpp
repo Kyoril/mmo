@@ -186,12 +186,28 @@ namespace mmo
 		OnJoinFailed(characterGuid);
 	}
 
+	void ShardService::OnWorkerLost(const std::vector<uint64>& characters)
+	{
+		for (const uint64 characterGuid : characters)
+		{
+			LeaveQueue(characterGuid);
+			m_lostConnections.insert_or_assign(characterGuid, m_now());
+			LeaveShard(characterGuid);
+		}
+		ServeQueue();
+	}
+
 	void ShardService::OnJoinFailed(const uint64 characterGuid)
+	{
+		LeaveShard(characterGuid);
+		ServeQueue();
+	}
+
+	void ShardService::LeaveShard(const uint64 characterGuid)
 	{
 		CancelMove(characterGuid);
 		BeginPlacement(characterGuid);
 		m_directory.Leave(characterGuid, m_now());
-		ServeQueue();
 	}
 
 	void ShardService::OnEntered(const uint64 characterGuid)
@@ -252,13 +268,22 @@ namespace mmo
 
 	void ShardService::CancelQueue(const uint64 characterGuid)
 	{
-		m_queue.Leave(characterGuid);
-		m_queued.erase(characterGuid);
-		if (m_reservedSince.erase(characterGuid) > 0)
+		if (LeaveQueue(characterGuid))
 		{
-			m_directory.ClearReservation(characterGuid);
 			ServeQueue();
 		}
+	}
+
+	bool ShardService::LeaveQueue(const uint64 characterGuid)
+	{
+		m_queue.Leave(characterGuid);
+		m_queued.erase(characterGuid);
+		if (m_reservedSince.erase(characterGuid) == 0)
+		{
+			return false;
+		}
+		m_directory.ClearReservation(characterGuid);
+		return true;
 	}
 
 	void ShardService::OnNodeChanged(const NodeId node, std::vector<MapId> maps, const uint32 capacity)

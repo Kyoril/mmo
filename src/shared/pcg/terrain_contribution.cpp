@@ -64,7 +64,8 @@ namespace mmo::pcg
 
 	bool TerrainContribution::IsEmpty() const
 	{
-		return outer.empty() && inner.empty() && waterHeights.empty() && splat.empty() && waterQuads.empty() && materials.empty();
+		return outer.empty() && inner.empty() && waterHeights.empty() && splat.empty() && waterQuads.empty() && materials.empty()
+			&& outerColors.empty() && innerColors.empty();
 	}
 
 	void TerrainContribution::Clear()
@@ -75,6 +76,8 @@ namespace mmo::pcg
 		splat.clear();
 		waterQuads.clear();
 		materials.clear();
+		outerColors.clear();
+		innerColors.clear();
 		touchedOuter = IntRect{};
 	}
 
@@ -160,6 +163,19 @@ namespace mmo::pcg
 		std::array<uint8, 4> Unpack(uint32 p)
 		{
 			return { static_cast<uint8>(p & 0xFF), static_cast<uint8>((p >> 8) & 0xFF), static_cast<uint8>((p >> 16) & 0xFF), static_cast<uint8>((p >> 24) & 0xFF) };
+		}
+
+		/// Multiplies the red, green and blue of an ARGB colour; alpha stays.
+		uint32 ShadeColor(const uint32 argb, const TerrainSamples::Shade& factors)
+		{
+			uint32 out = argb & 0xFF000000u;
+			for (size_t i = 0; i < 3; ++i)
+			{
+				const uint32 shift = 16 - static_cast<uint32>(i) * 8;
+				const float value = static_cast<float>((argb >> shift) & 0xFF) * factors[i];
+				out |= static_cast<uint32>(std::lround(std::min(255.0f, std::max(0.0f, value)))) << shift;
+			}
+			return out;
 		}
 
 		void Include(IntRect& r, bool& any, int32 x, int32 z)
@@ -262,6 +278,20 @@ namespace mmo::pcg
 				terrain.SetTileMaterial(e.x, e.z, e.base);
 			}
 		}
+		for (const auto& e : contribution.outerColors)
+		{
+			if (terrain.GetOuterColor(e.x, e.z) == e.written)
+			{
+				terrain.SetOuterColor(e.x, e.z, e.base);
+			}
+		}
+		for (const auto& e : contribution.innerColors)
+		{
+			if (terrain.GetInnerColor(e.x, e.z) == e.written)
+			{
+				terrain.SetInnerColor(e.x, e.z, e.base);
+			}
+		}
 
 		const IntRect touched = contribution.touchedOuter;
 		contribution.Clear();
@@ -298,6 +328,14 @@ namespace mmo::pcg
 		{
 			e.written = terrain.GetTileMaterial(e.x, e.z);
 		}
+		for (auto& e : captured.outerColors)
+		{
+			e.written = terrain.GetOuterColor(e.x, e.z);
+		}
+		for (auto& e : captured.innerColors)
+		{
+			e.written = terrain.GetInnerColor(e.x, e.z);
+		}
 		return captured;
 	}
 
@@ -326,6 +364,14 @@ namespace mmo::pcg
 		for (const auto& e : captured.materials)
 		{
 			terrain.SetTileMaterial(e.x, e.z, e.written);
+		}
+		for (const auto& e : captured.outerColors)
+		{
+			terrain.SetOuterColor(e.x, e.z, e.written);
+		}
+		for (const auto& e : captured.innerColors)
+		{
+			terrain.SetInnerColor(e.x, e.z, e.written);
 		}
 
 		if (!captured.IsEmpty())
@@ -395,8 +441,10 @@ namespace mmo::pcg
 			const double offset = pass == 0 ? 0.0 : 0.5;
 			TerrainSamples::Range& range = pass == 0 ? out.outer : out.inner;
 			std::vector<TerrainSamples::Height>& samples = pass == 0 ? out.outerSamples : out.innerSamples;
+			std::vector<TerrainSamples::Shade>& shades = pass == 0 ? out.outerShades : out.innerShades;
 			setRange(range, RangeFor(rect.minX, rect.maxX, l.originX, vs, offset), RangeFor(rect.minZ, rect.maxZ, l.originZ, vs, offset));
 			samples.resize(range.Count());
+			shades.resize(range.Count());
 			ForEachRow(targets, range.rows, [&](const ChannelTerrainTargetFunction& target, const int32 row)
 			{
 				const int32 z = range.z0 + row;
@@ -408,6 +456,7 @@ namespace mmo::pcg
 					const double wx = l.originX + (x + offset) * vs;
 					const TerrainTarget t = target(static_cast<float>(wx), static_cast<float>(wz), base, terrain_channel::Heights);
 					samples[range.Index(i, row)] = { base, t.height, t.heightWeight };
+					shades[range.Index(i, row)] = target(static_cast<float>(wx), static_cast<float>(wz), base, terrain_channel::Colors).shade;
 				}
 			});
 		}
@@ -563,6 +612,44 @@ namespace mmo::pcg
 					}
 					list.push_back({ x, z, base, written });
 					touchWorld(wx, wz);
+				}
+			}
+		}
+
+		// Vertex colours, multiplied with the current ones.
+		for (int pass = 0; pass < 2; ++pass)
+		{
+			const double offset = pass == 0 ? 0.0 : 0.5;
+			const TerrainSamples::Range& range = pass == 0 ? samples.outer : samples.inner;
+			const std::vector<TerrainSamples::Shade>& shades = pass == 0 ? samples.outerShades : samples.innerShades;
+			auto& list = pass == 0 ? out.outerColors : out.innerColors;
+			for (int32 row = 0; row < range.rows; ++row)
+			{
+				const int32 z = range.z0 + row;
+				for (int32 i = 0; i < range.width; ++i)
+				{
+					const TerrainSamples::Shade& shade = shades[range.Index(i, row)];
+					if (shade[0] == 1.0f && shade[1] == 1.0f && shade[2] == 1.0f)
+					{
+						continue;
+					}
+					const int32 x = range.x0 + i;
+					const uint32 base = pass == 0 ? terrain.GetOuterColor(x, z) : terrain.GetInnerColor(x, z);
+					const uint32 written = ShadeColor(base, shade);
+					if (written == base)
+					{
+						continue;
+					}
+					if (pass == 0)
+					{
+						terrain.SetOuterColor(x, z, written);
+					}
+					else
+					{
+						terrain.SetInnerColor(x, z, written);
+					}
+					list.push_back({ x, z, base, written });
+					touchWorld(l.originX + (x + offset) * vs, l.originZ + (z + offset) * vs);
 				}
 			}
 		}

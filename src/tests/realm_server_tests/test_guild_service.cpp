@@ -2,6 +2,7 @@
 
 #include "catch.hpp"
 #include "message_bus_fixture.h"
+#include "session_numbers.h"
 
 #include "realm_server/services/directory/directory_service.h"
 #include "realm_server/services/guilds/guild_service.h"
@@ -97,7 +98,8 @@ namespace
 			[this](std::function<void()> result) { holdsAnswers ? held.push_back(std::move(result)) : queue.push_back(std::move(result)); } };
 
 		/// The real one, because it is what the service asks and hears.
-		std::unique_ptr<DirectoryService> directory = std::make_unique<DirectoryService>(bus);
+		SessionNumbers numbers;
+		std::unique_ptr<DirectoryService> directory = std::make_unique<DirectoryService>(bus, numbers.GetRaise());
 		GuildService guilds{ bus, asyncDatabase };
 
 		/// What the workers were told, in readable form, each starting with the worker.

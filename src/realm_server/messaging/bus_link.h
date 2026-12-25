@@ -39,8 +39,12 @@ namespace mmo
 			Peers
 		};
 
-		/// Hub and worker cannot do without each other, so they are held for the full time, whatever happened.
-		static constexpr LinkHoldTimes HoldTimes{ constants::OneSecond * 30, constants::OneSecond * 30 };
+		/// How long the hub waits for a worker. The players of one that crashed can play on elsewhere, so a closed connection does
+		/// not hold them up for long.
+		static constexpr LinkHoldTimes HubHoldTimes{ constants::OneSecond * 30, constants::OneSecond * 5 };
+
+		/// How long a worker waits for the hub. It has nobody else, so it waits the full time, whatever happened.
+		static constexpr LinkHoldTimes WorkerHoldTimes{ constants::OneSecond * 30, constants::OneSecond * 30 };
 
 	public:
 		/// @param session Has to outlive this object.

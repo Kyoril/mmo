@@ -1087,11 +1087,13 @@ int main(int argc, char* arg[])
 			{
 				// mmo_edit --capture-view <world.hwld> --view <x,y,z,yaw,pitch[,fov[,time]]> --out <file.png>
 				//          [--view ... --out ...] [--size <w>x<h>] [--grass] [--fog] [--prepass] [--far-radius <pages>] [--warmup <frames>]
-				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>]
+				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>] [--foliage-lods]
 				// Renders each viewpoint of the world into a PNG, for comparing a zone against concept art.
 				// --fog-history and --fog-debug mirror gxVolumetricFogHistory and gxAtmosphereDebug. With --warmup 0 the
 				// viewpoints are consecutive frames, so a list of close viewpoints records what flickers in motion;
 				// --settle warms up the first of them, long enough for the zone's environment blend to finish.
+				// --foliage-lods draws distant plants with their simplified models like the client; the editor itself
+				// always shows the full ones.
 				// --collision draws the collision within <radius> m of the camera as a translucent overlay.
 				static std::ofstream captureLog("capture_view.log", std::ios::out | std::ios::trunc);
 				static std::mutex captureLogMutex;
@@ -1122,6 +1124,7 @@ int main(int argc, char* arg[])
 				bool grass = false;
 				bool fog = false;
 				bool prepass = false;
+				bool foliageLods = false;
 				float collisionRadius = 0.0f;
 				float fogHistory = 0.0f;
 				int fogDebug = 0;
@@ -1175,6 +1178,10 @@ int main(int argc, char* arg[])
 					{
 						prepass = true;
 					}
+					else if (arg == "--foliage-lods")
+					{
+						foliageLods = true;
+					}
 					else if (arg == "--collision" && hasValue)
 					{
 						collisionRadius = static_cast<float>(std::atof(args[++j]));
@@ -1204,6 +1211,7 @@ int main(int argc, char* arg[])
 				{
 					auto* world = mmo::WorldEditorInstance::GetLastCreated();
 					world->SetCaptureCollisionRadius(collisionRadius);
+					world->SetCaptureFoliageLods(foliageLods);
 					if (farRadius >= 0)
 					{
 						world->SetFarTerrainRadius(static_cast<uint32>(farRadius));

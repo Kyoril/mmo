@@ -1,0 +1,4520 @@
+{
+ "worldModel": {
+  "path": "Models/Oakenshire/WestGate/Oakenshire_West_Gate_Cliffs.hwmo",
+  "name": "Oakenshire West Gate Cliffs",
+  "props": [
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_001",
+    "position": [
+     -16.539,
+     -13.045,
+     -7.191
+    ],
+    "rotation": [
+     -0.84769,
+     -0.00683,
+     0.52656,
+     0.06412
+    ],
+    "scale": [
+     1.057,
+     1.353,
+     1.003
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_002",
+    "position": [
+     -19.284,
+     -14.225,
+     -5.082
+    ],
+    "rotation": [
+     0.98637,
+     0.00805,
+     0.15599,
+     -0.05167
+    ],
+    "scale": [
+     1.272,
+     1.445,
+     1.143
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_003",
+    "position": [
+     -21.783,
+     -12.245,
+     -2.109
+    ],
+    "rotation": [
+     0.87843,
+     0.01077,
+     0.47507,
+     -0.05056
+    ],
+    "scale": [
+     1.305,
+     1.241,
+     1.14
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_004",
+    "position": [
+     -23.126,
+     -13.999,
+     0.061
+    ],
+    "rotation": [
+     0.00441,
+     0.03591,
+     0.99777,
+     0.05605
+    ],
+    "scale": [
+     1.224,
+     1.446,
+     1.112
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_005",
+    "position": [
+     -25.427,
+     -14.555,
+     3.616
+    ],
+    "rotation": [
+     0.00997,
+     -9e-05,
+     0.99979,
+     -0.01807
+    ],
+    "scale": [
+     1.136,
+     1.271,
+     1.166
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_006",
+    "position": [
+     -27.369,
+     -13.142,
+     6.533
+    ],
+    "rotation": [
+     -0.44126,
+     0.06246,
+     0.8952,
+     -0.00043
+    ],
+    "scale": [
+     1.01,
+     1.514,
+     1.044
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_007",
+    "position": [
+     -29.023,
+     -14.484,
+     8.137
+    ],
+    "rotation": [
+     -0.8313,
+     -0.02751,
+     0.55389,
+     0.03733
+    ],
+    "scale": [
+     1.065,
+     1.568,
+     1.072
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_04_L1.hmsh",
+    "name": "SM_Cliff_04_L1_001",
+    "position": [
+     -32.765,
+     -11.29,
+     13.151
+    ],
+    "rotation": [
+     0.85868,
+     0.02967,
+     0.51034,
+     -0.03664
+    ],
+    "scale": [
+     1.03,
+     1.224,
+     1.063
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_07_L1.hmsh",
+    "name": "SM_Cliff_07_L1_001",
+    "position": [
+     -33.931,
+     -9.774,
+     14.979
+    ],
+    "rotation": [
+     -0.03584,
+     0.01355,
+     0.99812,
+     0.04774
+    ],
+    "scale": [
+     1.088,
+     1.175,
+     0.994
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_008",
+    "position": [
+     -14.557,
+     -13.066,
+     -4.429
+    ],
+    "rotation": [
+     0.9444,
+     -0.02512,
+     0.32587,
+     -0.0358
+    ],
+    "scale": [
+     1.415,
+     1.735,
+     1.41
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_009",
+    "position": [
+     -16.886,
+     -12.941,
+     -2.991
+    ],
+    "rotation": [
+     -0.95366,
+     -0.03849,
+     0.29826,
+     0.00948
+    ],
+    "scale": [
+     1.231,
+     1.69,
+     1.245
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_010",
+    "position": [
+     -18.687,
+     -12.641,
+     -0.974
+    ],
+    "rotation": [
+     -0.58417,
+     -0.01434,
+     0.80816,
+     0.07361
+    ],
+    "scale": [
+     1.337,
+     1.739,
+     1.348
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_011",
+    "position": [
+     -21.145,
+     -12.265,
+     2.916
+    ],
+    "rotation": [
+     0.99868,
+     0.05026,
+     0.00648,
+     -0.00784
+    ],
+    "scale": [
+     1.491,
+     1.662,
+     1.351
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_04_L1.hmsh",
+    "name": "SM_Cliff_04_L1_002",
+    "position": [
+     -24.289,
+     -7.46,
+     8.122
+    ],
+    "rotation": [
+     0.76589,
+     0.05463,
+     0.6405,
+     0.01347
+    ],
+    "scale": [
+     1.32,
+     1.454,
+     1.375
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_04_L1.hmsh",
+    "name": "SM_Cliff_04_L1_003",
+    "position": [
+     -25.849,
+     -11.403,
+     8.585
+    ],
+    "rotation": [
+     0.99249,
+     0.01335,
+     0.1112,
+     -0.04925
+    ],
+    "scale": [
+     1.259,
+     1.696,
+     1.32
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_04_L1.hmsh",
+    "name": "SM_Cliff_04_L1_004",
+    "position": [
+     -30.215,
+     -7.967,
+     16.389
+    ],
+    "rotation": [
+     0.90667,
+     0.05826,
+     0.41767,
+     0.01082
+    ],
+    "scale": [
+     1.395,
+     1.753,
+     1.429
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_07_L1.hmsh",
+    "name": "SM_Cliff_07_L1_002",
+    "position": [
+     -35.046,
+     -8.738,
+     19.284
+    ],
+    "rotation": [
+     -0.26188,
+     -0.01998,
+     0.96307,
+     0.05922
+    ],
+    "scale": [
+     1.245,
+     1.363,
+     1.308
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L2.hmsh",
+    "name": "SM_Cliff_06_L2_001",
+    "position": [
+     -12.192,
+     -10.862,
+     -1.201
+    ],
+    "rotation": [
+     -0.05004,
+     0.04894,
+     0.9963,
+     0.04995
+    ],
+    "scale": [
+     1.571,
+     2.394,
+     1.565
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_04_L2.hmsh",
+    "name": "SM_Cliff_04_L2_001",
+    "position": [
+     -14.505,
+     -6.415,
+     0.332
+    ],
+    "rotation": [
+     0.73322,
+     0.04893,
+     0.67813,
+     0.01177
+    ],
+    "scale": [
+     1.674,
+     2.327,
+     1.582
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_04_L2.hmsh",
+    "name": "SM_Cliff_04_L2_002",
+    "position": [
+     -15.746,
+     -6.512,
+     0.671
+    ],
+    "rotation": [
+     0.77384,
+     0.04031,
+     0.63139,
+     0.03001
+    ],
+    "scale": [
+     1.489,
+     2.003,
+     1.5
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L2.hmsh",
+    "name": "SM_Cliff_06_L2_002",
+    "position": [
+     -26.027,
+     -14.103,
+     12.921
+    ],
+    "rotation": [
+     0.92937,
+     0.01012,
+     0.36524,
+     0.05262
+    ],
+    "scale": [
+     1.567,
+     1.98,
+     1.625
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L2.hmsh",
+    "name": "SM_Cliff_06_L2_003",
+    "position": [
+     -21.678,
+     -13.833,
+     9.502
+    ],
+    "rotation": [
+     -0.99753,
+     0.04535,
+     0.03428,
+     0.04135
+    ],
+    "scale": [
+     1.621,
+     2.4,
+     1.578
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L2.hmsh",
+    "name": "SM_Cliff_06_L2_004",
+    "position": [
+     -25.819,
+     -8.276,
+     17.262
+    ],
+    "rotation": [
+     -0.81825,
+     -0.03304,
+     0.57223,
+     0.04398
+    ],
+    "scale": [
+     1.517,
+     2.001,
+     1.479
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_012",
+    "position": [
+     16.371,
+     -11.26,
+     -8.416
+    ],
+    "rotation": [
+     0.99008,
+     -0.03669,
+     0.12162,
+     0.06006
+    ],
+    "scale": [
+     1.005,
+     1.163,
+     1.099
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_02_L1.hmsh",
+    "name": "SM_Cliff_02_L1_001",
+    "position": [
+     18.215,
+     -6.726,
+     -7.389
+    ],
+    "rotation": [
+     -0.0593,
+     0.038,
+     0.99729,
+     0.02114
+    ],
+    "scale": [
+     1.09,
+     1.331,
+     0.975
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_013",
+    "position": [
+     21.613,
+     -11.23,
+     -5.702
+    ],
+    "rotation": [
+     0.30446,
+     -0.06697,
+     0.95011,
+     0.01071
+    ],
+    "scale": [
+     1.051,
+     1.263,
+     1.053
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_02_L1.hmsh",
+    "name": "SM_Cliff_02_L1_002",
+    "position": [
+     25.264,
+     -10.934,
+     -3.635
+    ],
+    "rotation": [
+     -0.48303,
+     -0.01107,
+     0.87535,
+     0.01789
+    ],
+    "scale": [
+     1.12,
+     1.358,
+     1.054
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_014",
+    "position": [
+     30.969,
+     -15.07,
+     -4.86
+    ],
+    "rotation": [
+     0.96062,
+     0.03378,
+     0.27428,
+     -0.0288
+    ],
+    "scale": [
+     1.306,
+     1.453,
+     1.275
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_015",
+    "position": [
+     33.584,
+     -15.518,
+     -5.787
+    ],
+    "rotation": [
+     -0.86195,
+     -0.00176,
+     0.50271,
+     0.06579
+    ],
+    "scale": [
+     1.171,
+     1.724,
+     1.233
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_04_L1.hmsh",
+    "name": "SM_Cliff_04_L1_005",
+    "position": [
+     36.525,
+     -14.068,
+     -7.161
+    ],
+    "rotation": [
+     0.90309,
+     0.04731,
+     0.42589,
+     -0.02829
+    ],
+    "scale": [
+     1.155,
+     1.668,
+     1.192
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_016",
+    "position": [
+     40.65,
+     -12.766,
+     -9.362
+    ],
+    "rotation": [
+     -0.97712,
+     -0.04923,
+     0.20198,
+     0.04496
+    ],
+    "scale": [
+     1.091,
+     1.359,
+     1.164
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_017",
+    "position": [
+     43.804,
+     -11.946,
+     -9.909
+    ],
+    "rotation": [
+     -0.91995,
+     -0.05843,
+     0.38706,
+     0.02155
+    ],
+    "scale": [
+     1.068,
+     1.279,
+     1.147
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_018",
+    "position": [
+     45.28,
+     -14.883,
+     -10.55
+    ],
+    "rotation": [
+     -0.86131,
+     0.00621,
+     0.50771,
+     0.01829
+    ],
+    "scale": [
+     1.338,
+     1.517,
+     1.213
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_02_L1.hmsh",
+    "name": "SM_Cliff_02_L1_003",
+    "position": [
+     15.57,
+     -6.837,
+     -5.099
+    ],
+    "rotation": [
+     0.80569,
+     0.01216,
+     0.58974,
+     0.05411
+    ],
+    "scale": [
+     1.375,
+     1.763,
+     1.422
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_019",
+    "position": [
+     16.912,
+     -10.433,
+     -4.219
+    ],
+    "rotation": [
+     0.98991,
+     -0.03048,
+     0.12737,
+     0.05414
+    ],
+    "scale": [
+     1.184,
+     1.606,
+     1.18
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
+    "name": "SM_Cliff_05_L1_001",
+    "position": [
+     19.694,
+     -8.217,
+     -4.154
+    ],
+    "rotation": [
+     -0.90968,
+     -0.01705,
+     0.41367,
+     -0.03277
+    ],
+    "scale": [
+     1.537,
+     1.534,
+     1.473
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_020",
+    "position": [
+     30.248,
+     -13.057,
+     -0.633
+    ],
+    "rotation": [
+     0.97619,
+     0.02493,
+     0.20998,
+     0.04828
+    ],
+    "scale": [
+     1.243,
+     1.581,
+     1.255
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_021",
+    "position": [
+     35.303,
+     -13.494,
+     -2.927
+    ],
+    "rotation": [
+     0.93799,
+     0.00615,
+     0.34372,
+     -0.04462
+    ],
+    "scale": [
+     1.308,
+     1.802,
+     1.493
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_022",
+    "position": [
+     39.09,
+     -9.742,
+     -4.642
+    ],
+    "rotation": [
+     -0.97242,
+     -0.0318,
+     0.22581,
+     0.04889
+    ],
+    "scale": [
+     1.513,
+     1.591,
+     1.421
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_023",
+    "position": [
+     43.702,
+     -13.432,
+     -6.858
+    ],
+    "rotation": [
+     -0.92422,
+     -0.01935,
+     0.38093,
+     -0.01809
+    ],
+    "scale": [
+     1.4,
+     1.766,
+     1.378
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_024",
+    "position": [
+     43.627,
+     -13.096,
+     -6.656
+    ],
+    "rotation": [
+     -0.97486,
+     -0.02943,
+     0.22071,
+     -0.00829
+    ],
+    "scale": [
+     1.364,
+     1.87,
+     1.458
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L2.hmsh",
+    "name": "SM_Cliff_06_L2_005",
+    "position": [
+     14.738,
+     -9.124,
+     -1.179
+    ],
+    "rotation": [
+     0.04941,
+     -0.02312,
+     0.99701,
+     0.05474
+    ],
+    "scale": [
+     1.613,
+     2.103,
+     1.494
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L2.hmsh",
+    "name": "SM_Cliff_06_L2_006",
+    "position": [
+     14.563,
+     -4.587,
+     -1.403
+    ],
+    "rotation": [
+     -0.42375,
+     -0.0393,
+     0.90468,
+     -0.02099
+    ],
+    "scale": [
+     1.593,
+     1.538,
+     1.511
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L2.hmsh",
+    "name": "SM_Cliff_06_L2_007",
+    "position": [
+     18.877,
+     -11.077,
+     0.156
+    ],
+    "rotation": [
+     0.19057,
+     0.0121,
+     0.98106,
+     0.03258
+    ],
+    "scale": [
+     1.504,
+     1.975,
+     1.486
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L2.hmsh",
+    "name": "SM_Cliff_06_L2_008",
+    "position": [
+     36.717,
+     -12.912,
+     0.595
+    ],
+    "rotation": [
+     -0.6635,
+     0.05933,
+     0.74528,
+     0.0282
+    ],
+    "scale": [
+     1.536,
+     2.216,
+     1.675
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L2.hmsh",
+    "name": "SM_Cliff_06_L2_009",
+    "position": [
+     39.75,
+     -7.949,
+     -0.499
+    ],
+    "rotation": [
+     -0.89969,
+     -0.03651,
+     0.43474,
+     -0.01496
+    ],
+    "scale": [
+     1.496,
+     2.093,
+     1.622
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L2.hmsh",
+    "name": "SM_Cliff_06_L2_010",
+    "position": [
+     45.197,
+     -6.777,
+     -2.812
+    ],
+    "rotation": [
+     -0.9909,
+     -0.04136,
+     0.12304,
+     -0.03568
+    ],
+    "scale": [
+     1.662,
+     1.793,
+     1.591
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_04_L2.hmsh",
+    "name": "SM_Cliff_04_L2_003",
+    "position": [
+     42.977,
+     -5.567,
+     -3.515
+    ],
+    "rotation": [
+     0.87821,
+     0.0666,
+     0.4733,
+     0.0172
+    ],
+    "scale": [
+     1.386,
+     1.929,
+     1.384
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_07_L1.hmsh",
+    "name": "SM_Cliff_07_L1_003",
+    "position": [
+     17.2,
+     -8.899,
+     -6.6
+    ],
+    "rotation": [
+     0.15381,
+     -0.02284,
+     0.9868,
+     0.0453
+    ],
+    "scale": [
+     1.146,
+     1.338,
+     1.11
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_07_L1.hmsh",
+    "name": "SM_Cliff_07_L1_004",
+    "position": [
+     19.4,
+     -10.05,
+     -5.4
+    ],
+    "rotation": [
+     -0.61189,
+     0.04373,
+     0.78942,
+     0.02218
+    ],
+    "scale": [
+     1.197,
+     1.322,
+     1.176
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_025",
+    "position": [
+     16.4,
+     -6.813,
+     -4.4
+    ],
+    "rotation": [
+     0.1728,
+     0.0475,
+     0.98313,
+     0.03664
+    ],
+    "scale": [
+     1.032,
+     1.179,
+     0.989
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_026",
+    "position": [
+     -7.0,
+     -1.595,
+     -4.4
+    ],
+    "rotation": [
+     0.80181,
+     -0.00659,
+     0.59476,
+     0.05758
+    ],
+    "scale": [
+     1.091,
+     1.409,
+     1.077
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_07_L1.hmsh",
+    "name": "SM_Cliff_07_L1_005",
+    "position": [
+     -1.5,
+     2.414,
+     -4.8
+    ],
+    "rotation": [
+     0.14727,
+     0.05808,
+     0.98731,
+     -0.01233
+    ],
+    "scale": [
+     1.158,
+     1.559,
+     1.157
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_07.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_04_L1.hmsh",
+    "name": "SM_Cliff_04_L1_006",
+    "position": [
+     4.5,
+     3.756,
+     -4.4
+    ],
+    "rotation": [
+     -0.87588,
+     -0.03035,
+     0.4811,
+     0.02142
+    ],
+    "scale": [
+     1.128,
+     1.714,
+     1.242
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_04.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_05_L1.hmsh",
+    "name": "SM_Cliff_05_L1_002",
+    "position": [
+     8.5,
+     7.843,
+     -3.4
+    ],
+    "rotation": [
+     -0.95219,
+     0.01768,
+     0.30231,
+     -0.04031
+    ],
+    "scale": [
+     1.117,
+     1.35,
+     1.082
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_05.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_02_L1.hmsh",
+    "name": "SM_Cliff_02_L1_004",
+    "position": [
+     -9.5,
+     1.272,
+     -1.0
+    ],
+    "rotation": [
+     -0.99919,
+     0.01212,
+     0.03218,
+     -0.02089
+    ],
+    "scale": [
+     1.396,
+     1.982,
+     1.367
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_027",
+    "position": [
+     -4.2,
+     1.23,
+     -1.0
+    ],
+    "rotation": [
+     0.83641,
+     0.02725,
+     0.54722,
+     0.01483
+    ],
+    "scale": [
+     1.399,
+     1.868,
+     1.279
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_028",
+    "position": [
+     1.4,
+     6.461,
+     -1.0
+    ],
+    "rotation": [
+     -0.26393,
+     -0.03718,
+     0.96261,
+     0.04833
+    ],
+    "scale": [
+     1.461,
+     1.491,
+     1.467
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_029",
+    "position": [
+     7.0,
+     9.074,
+     0.0
+    ],
+    "rotation": [
+     -0.9157,
+     -0.03155,
+     0.39343,
+     -0.07555
+    ],
+    "scale": [
+     1.095,
+     1.288,
+     1.181
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Cliffs/SM_Cliff_06_L1.hmsh",
+    "name": "SM_Cliff_06_L1_030",
+    "position": [
+     -6.8,
+     0.576,
+     3.0
+    ],
+    "rotation": [
+     0.69742,
+     -0.03689,
+     0.71494,
+     -0.03332
+    ],
+    "scale": [
+     1.402,
+     1.962,
+     1.311
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyCliff_06.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_001",
+    "position": [
+     -19.046,
+     -4.153,
+     -10.439
+    ],
+    "rotation": [
+     -0.74922,
+     0.01916,
+     0.64095,
+     0.16582
+    ],
+    "scale": [
+     0.077,
+     0.077,
+     0.077
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_001",
+    "position": [
+     -20.102,
+     -4.022,
+     -8.398
+    ],
+    "rotation": [
+     0.06606,
+     -0.08352,
+     0.99012,
+     -0.0912
+    ],
+    "scale": [
+     0.257,
+     0.257,
+     0.257
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_002",
+    "position": [
+     -21.352,
+     -4.245,
+     -9.517
+    ],
+    "rotation": [
+     -0.06463,
+     0.05501,
+     0.99496,
+     -0.05346
+    ],
+    "scale": [
+     0.061,
+     0.061,
+     0.061
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "name": "SM_RockLarge_01_L3_001",
+    "position": [
+     -21.095,
+     -4.866,
+     -6.858
+    ],
+    "rotation": [
+     -0.35694,
+     -0.11017,
+     0.92079,
+     -0.11222
+    ],
+    "scale": [
+     0.38,
+     0.38,
+     0.38
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_003",
+    "position": [
+     -21.852,
+     -4.359,
+     -7.361
+    ],
+    "rotation": [
+     0.44756,
+     -0.07932,
+     0.88152,
+     -0.12772
+    ],
+    "scale": [
+     0.072,
+     0.072,
+     0.072
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "name": "SM_RockLarge_01_L3_002",
+    "position": [
+     -23.171,
+     -5.011,
+     -4.414
+    ],
+    "rotation": [
+     0.11611,
+     0.03631,
+     0.9865,
+     -0.1096
+    ],
+    "scale": [
+     0.385,
+     0.385,
+     0.385
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_004",
+    "position": [
+     -24.538,
+     -4.318,
+     -2.905
+    ],
+    "rotation": [
+     -0.36068,
+     -0.03095,
+     0.93054,
+     -0.05525
+    ],
+    "scale": [
+     0.226,
+     0.226,
+     0.226
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_005",
+    "position": [
+     -25.76,
+     -4.573,
+     -3.477
+    ],
+    "rotation": [
+     0.99058,
+     -0.09541,
+     0.02256,
+     0.09556
+    ],
+    "scale": [
+     0.108,
+     0.108,
+     0.108
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_002",
+    "position": [
+     -25.994,
+     -4.844,
+     -1.326
+    ],
+    "rotation": [
+     0.95361,
+     0.02367,
+     0.28815,
+     -0.08391
+    ],
+    "scale": [
+     0.163,
+     0.163,
+     0.163
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_003",
+    "position": [
+     -26.907,
+     -4.678,
+     -1.531
+    ],
+    "rotation": [
+     -0.42272,
+     0.17326,
+     0.88714,
+     0.06535
+    ],
+    "scale": [
+     0.138,
+     0.138,
+     0.138
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "name": "SM_RockLarge_01_L3_003",
+    "position": [
+     -25.933,
+     -4.953,
+     0.483
+    ],
+    "rotation": [
+     0.19615,
+     -0.10875,
+     0.96758,
+     -0.11611
+    ],
+    "scale": [
+     0.371,
+     0.371,
+     0.371
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_006",
+    "position": [
+     -26.773,
+     -4.859,
+     1.602
+    ],
+    "rotation": [
+     0.99873,
+     -0.017,
+     0.01352,
+     -0.04545
+    ],
+    "scale": [
+     0.221,
+     0.221,
+     0.221
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_007",
+    "position": [
+     -28.471,
+     -4.608,
+     0.869
+    ],
+    "rotation": [
+     0.32971,
+     0.1489,
+     0.93015,
+     -0.06281
+    ],
+    "scale": [
+     0.12,
+     0.12,
+     0.12
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_008",
+    "position": [
+     -28.625,
+     -4.539,
+     3.885
+    ],
+    "rotation": [
+     -0.96638,
+     0.12609,
+     0.21207,
+     0.07243
+    ],
+    "scale": [
+     0.237,
+     0.237,
+     0.237
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_009",
+    "position": [
+     -29.963,
+     -4.887,
+     5.299
+    ],
+    "rotation": [
+     0.92922,
+     -0.07006,
+     0.33731,
+     -0.13367
+    ],
+    "scale": [
+     0.296,
+     0.296,
+     0.296
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_010",
+    "position": [
+     -31.369,
+     -4.359,
+     4.032
+    ],
+    "rotation": [
+     0.80602,
+     0.04887,
+     0.5882,
+     -0.04432
+    ],
+    "scale": [
+     0.13,
+     0.13,
+     0.13
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_011",
+    "position": [
+     -32.265,
+     -4.518,
+     8.884
+    ],
+    "rotation": [
+     -0.02816,
+     -0.07216,
+     0.99583,
+     0.04824
+    ],
+    "scale": [
+     0.291,
+     0.291,
+     0.291
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "name": "SM_RockLarge_01_L3_004",
+    "position": [
+     -31.925,
+     -4.978,
+     9.243
+    ],
+    "rotation": [
+     0.43673,
+     -0.13363,
+     0.88961,
+     0.00377
+    ],
+    "scale": [
+     0.358,
+     0.358,
+     0.358
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_012",
+    "position": [
+     -31.951,
+     -4.413,
+     7.966
+    ],
+    "rotation": [
+     -0.84491,
+     0.00977,
+     0.50528,
+     0.17529
+    ],
+    "scale": [
+     0.085,
+     0.085,
+     0.085
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_004",
+    "position": [
+     -35.452,
+     -4.219,
+     12.26
+    ],
+    "rotation": [
+     -0.99419,
+     -0.05636,
+     0.00065,
+     0.09167
+    ],
+    "scale": [
+     0.089,
+     0.089,
+     0.089
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_013",
+    "position": [
+     -36.31,
+     -4.809,
+     12.689
+    ],
+    "rotation": [
+     0.44037,
+     -0.12865,
+     0.88483,
+     -0.08123
+    ],
+    "scale": [
+     0.243,
+     0.243,
+     0.243
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_014",
+    "position": [
+     -37.106,
+     -4.31,
+     11.705
+    ],
+    "rotation": [
+     0.77058,
+     0.05082,
+     0.6321,
+     0.06383
+    ],
+    "scale": [
+     0.072,
+     0.072,
+     0.072
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_015",
+    "position": [
+     -37.167,
+     -4.369,
+     13.993
+    ],
+    "rotation": [
+     0.21289,
+     0.03751,
+     0.97276,
+     0.08374
+    ],
+    "scale": [
+     0.25,
+     0.25,
+     0.25
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_016",
+    "position": [
+     16.846,
+     -4.101,
+     -11.63
+    ],
+    "rotation": [
+     -0.79779,
+     0.18301,
+     0.57442,
+     0.009
+    ],
+    "scale": [
+     0.18,
+     0.18,
+     0.18
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_017",
+    "position": [
+     17.007,
+     -4.073,
+     -12.696
+    ],
+    "rotation": [
+     -0.98336,
+     0.13411,
+     0.1142,
+     -0.04435
+    ],
+    "scale": [
+     0.103,
+     0.103,
+     0.103
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "name": "SM_RockLarge_01_L3_005",
+    "position": [
+     18.366,
+     -4.719,
+     -10.501
+    ],
+    "rotation": [
+     0.07095,
+     0.14354,
+     0.9805,
+     -0.11392
+    ],
+    "scale": [
+     0.373,
+     0.373,
+     0.373
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_018",
+    "position": [
+     20.238,
+     -4.324,
+     -9.096
+    ],
+    "rotation": [
+     0.55388,
+     -0.16971,
+     0.81508,
+     0.00836
+    ],
+    "scale": [
+     0.288,
+     0.288,
+     0.288
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_005",
+    "position": [
+     21.447,
+     -3.899,
+     -10.478
+    ],
+    "rotation": [
+     0.42924,
+     0.03823,
+     0.89764,
+     0.09233
+    ],
+    "scale": [
+     0.103,
+     0.103,
+     0.103
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_019",
+    "position": [
+     21.54,
+     -3.43,
+     -7.999
+    ],
+    "rotation": [
+     -0.82481,
+     -0.09886,
+     0.54942,
+     0.08978
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_020",
+    "position": [
+     23.0,
+     -3.698,
+     -9.48
+    ],
+    "rotation": [
+     -0.33631,
+     0.07524,
+     0.93868,
+     0.01091
+    ],
+    "scale": [
+     0.113,
+     0.113,
+     0.113
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_006",
+    "position": [
+     28.653,
+     -5.392,
+     -6.359
+    ],
+    "rotation": [
+     -0.33734,
+     0.10027,
+     0.93433,
+     -0.05643
+    ],
+    "scale": [
+     0.113,
+     0.113,
+     0.113
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_021",
+    "position": [
+     27.449,
+     -5.343,
+     -6.222
+    ],
+    "rotation": [
+     0.19556,
+     -0.14179,
+     0.96919,
+     0.04821
+    ],
+    "scale": [
+     0.294,
+     0.294,
+     0.294
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_022",
+    "position": [
+     28.267,
+     -5.437,
+     -6.567
+    ],
+    "rotation": [
+     0.01977,
+     0.0977,
+     0.98586,
+     0.13468
+    ],
+    "scale": [
+     0.18,
+     0.18,
+     0.18
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_023",
+    "position": [
+     27.539,
+     -4.788,
+     -8.199
+    ],
+    "rotation": [
+     0.83477,
+     -0.01088,
+     0.53914,
+     0.11122
+    ],
+    "scale": [
+     0.076,
+     0.076,
+     0.076
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_007",
+    "position": [
+     29.126,
+     -5.237,
+     -7.476
+    ],
+    "rotation": [
+     0.91685,
+     -0.00192,
+     0.39106,
+     -0.08037
+    ],
+    "scale": [
+     0.127,
+     0.127,
+     0.127
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_024",
+    "position": [
+     29.761,
+     -4.67,
+     -9.296
+    ],
+    "rotation": [
+     0.33137,
+     0.02513,
+     0.93966,
+     -0.08125
+    ],
+    "scale": [
+     0.072,
+     0.072,
+     0.072
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_025",
+    "position": [
+     32.736,
+     -4.637,
+     -9.646
+    ],
+    "rotation": [
+     -0.98064,
+     0.1515,
+     0.04526,
+     0.11549
+    ],
+    "scale": [
+     0.06,
+     0.06,
+     0.06
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_008",
+    "position": [
+     34.617,
+     -5.155,
+     -8.764
+    ],
+    "rotation": [
+     -0.80752,
+     0.12648,
+     0.57229,
+     -0.06634
+    ],
+    "scale": [
+     0.227,
+     0.227,
+     0.227
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_026",
+    "position": [
+     35.987,
+     -5.441,
+     -9.913
+    ],
+    "rotation": [
+     -0.04878,
+     -0.12128,
+     0.98956,
+     0.06077
+    ],
+    "scale": [
+     0.302,
+     0.302,
+     0.302
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_027",
+    "position": [
+     36.022,
+     -5.071,
+     -11.843
+    ],
+    "rotation": [
+     -0.98823,
+     -0.02331,
+     0.02132,
+     -0.14965
+    ],
+    "scale": [
+     0.093,
+     0.093,
+     0.093
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_009",
+    "position": [
+     40.593,
+     -3.941,
+     -11.879
+    ],
+    "rotation": [
+     0.13847,
+     -0.11409,
+     0.97651,
+     -0.1193
+    ],
+    "scale": [
+     0.2,
+     0.2,
+     0.2
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_010",
+    "position": [
+     44.627,
+     -3.971,
+     -13.741
+    ],
+    "rotation": [
+     -0.13074,
+     0.09315,
+     0.97936,
+     -0.12282
+    ],
+    "scale": [
+     0.074,
+     0.074,
+     0.074
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L3.hmsh",
+    "name": "SM_RockLarge_01_L3_006",
+    "position": [
+     -17.8,
+     -0.071,
+     -103.7
+    ],
+    "rotation": [
+     0.0051,
+     -0.00188,
+     0.9946,
+     0.10365
+    ],
+    "scale": [
+     0.45,
+     0.45,
+     0.45
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_028",
+    "position": [
+     -20.028,
+     -0.411,
+     -103.297
+    ],
+    "rotation": [
+     -0.84991,
+     0.01008,
+     0.50399,
+     0.15346
+    ],
+    "scale": [
+     0.153,
+     0.153,
+     0.153
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_011",
+    "position": [
+     -21.895,
+     -0.749,
+     -103.559
+    ],
+    "rotation": [
+     0.95647,
+     0.11836,
+     0.26669,
+     0.00516
+    ],
+    "scale": [
+     0.138,
+     0.138,
+     0.138
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_029",
+    "position": [
+     -23.895,
+     -2.103,
+     -103.307
+    ],
+    "rotation": [
+     -0.49977,
+     0.02279,
+     0.85377,
+     0.14417
+    ],
+    "scale": [
+     0.253,
+     0.253,
+     0.253
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_030",
+    "position": [
+     15.581,
+     -3.696,
+     -101.957
+    ],
+    "rotation": [
+     0.96096,
+     -0.04421,
+     0.27193,
+     -0.02572
+    ],
+    "scale": [
+     0.284,
+     0.284,
+     0.284
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_031",
+    "position": [
+     16.854,
+     -3.703,
+     -101.59
+    ],
+    "rotation": [
+     -0.40449,
+     0.03897,
+     0.91306,
+     -0.03434
+    ],
+    "scale": [
+     0.199,
+     0.199,
+     0.199
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_012",
+    "position": [
+     19.665,
+     -4.343,
+     -101.464
+    ],
+    "rotation": [
+     0.96769,
+     0.13414,
+     0.13612,
+     -0.16446
+    ],
+    "scale": [
+     0.308,
+     0.308,
+     0.308
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_032",
+    "position": [
+     20.613,
+     -3.588,
+     -101.503
+    ],
+    "rotation": [
+     -0.65161,
+     0.14246,
+     0.74506,
+     0.00158
+    ],
+    "scale": [
+     0.163,
+     0.163,
+     0.163
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_013",
+    "position": [
+     21.391,
+     -3.819,
+     -101.174
+    ],
+    "rotation": [
+     -0.93962,
+     0.00887,
+     0.32043,
+     -0.11984
+    ],
+    "scale": [
+     0.249,
+     0.249,
+     0.249
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_033",
+    "position": [
+     24.022,
+     -2.62,
+     -102.537
+    ],
+    "rotation": [
+     -0.22218,
+     0.01504,
+     0.97489,
+     0.00189
+    ],
+    "scale": [
+     0.159,
+     0.159,
+     0.159
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_014",
+    "position": [
+     24.27,
+     -2.824,
+     -102.783
+    ],
+    "rotation": [
+     0.34881,
+     0.127,
+     0.92426,
+     -0.08918
+    ],
+    "scale": [
+     0.154,
+     0.154,
+     0.154
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_015",
+    "position": [
+     26.281,
+     -3.499,
+     -101.607
+    ],
+    "rotation": [
+     -0.99036,
+     0.04341,
+     0.1031,
+     -0.08168
+    ],
+    "scale": [
+     0.148,
+     0.148,
+     0.148
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_034",
+    "position": [
+     26.65,
+     -3.581,
+     -101.32
+    ],
+    "rotation": [
+     -0.86225,
+     0.02844,
+     0.49113,
+     -0.12045
+    ],
+    "scale": [
+     0.232,
+     0.232,
+     0.232
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_016",
+    "position": [
+     28.21,
+     -3.699,
+     -101.451
+    ],
+    "rotation": [
+     -0.19409,
+     -0.00863,
+     0.98075,
+     -0.01944
+    ],
+    "scale": [
+     0.246,
+     0.246,
+     0.246
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_035",
+    "position": [
+     29.312,
+     -3.359,
+     -102.352
+    ],
+    "rotation": [
+     0.86753,
+     0.09097,
+     0.48511,
+     -0.06159
+    ],
+    "scale": [
+     0.107,
+     0.107,
+     0.107
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_036",
+    "position": [
+     30.597,
+     -3.579,
+     -101.344
+    ],
+    "rotation": [
+     0.98306,
+     0.12555,
+     0.07953,
+     -0.10728
+    ],
+    "scale": [
+     0.302,
+     0.302,
+     0.302
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01_001",
+    "position": [
+     -22.688,
+     -4.225,
+     -2.64
+    ],
+    "rotation": [
+     0.49708,
+     0.0,
+     -0.8677,
+     0.0
+    ],
+    "scale": [
+     1.101,
+     1.101,
+     1.101
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01_002",
+    "position": [
+     -24.112,
+     -6.498,
+     -0.299
+    ],
+    "rotation": [
+     0.57312,
+     0.0,
+     -0.81947,
+     0.0
+    ],
+    "scale": [
+     1.297,
+     1.297,
+     1.297
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01_001",
+    "position": [
+     -26.549,
+     -5.303,
+     2.778
+    ],
+    "rotation": [
+     0.44794,
+     0.0,
+     -0.89407,
+     0.0
+    ],
+    "scale": [
+     1.281,
+     1.281,
+     1.281
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01_002",
+    "position": [
+     -27.632,
+     -2.247,
+     6.302
+    ],
+    "rotation": [
+     0.41219,
+     0.0,
+     -0.9111,
+     0.0
+    ],
+    "scale": [
+     1.031,
+     1.031,
+     1.031
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01_003",
+    "position": [
+     -32.765,
+     -4.908,
+     13.151
+    ],
+    "rotation": [
+     0.40938,
+     0.0,
+     -0.91236,
+     0.0
+    ],
+    "scale": [
+     1.073,
+     1.073,
+     1.073
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Bent_01.hmsh",
+    "name": "SM_Vines_Bent_01_003",
+    "position": [
+     18.719,
+     0.835,
+     -7.874
+    ],
+    "rotation": [
+     0.3917,
+     0.0,
+     0.92009,
+     0.0
+    ],
+    "scale": [
+     1.202,
+     1.202,
+     1.202
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02_001",
+    "position": [
+     21.865,
+     -0.003,
+     -5.944
+    ],
+    "rotation": [
+     0.39251,
+     0.0,
+     0.91975,
+     0.0
+    ],
+    "scale": [
+     1.295,
+     1.295,
+     1.295
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_01.hmsh",
+    "name": "SM_Vines_Wide_01_004",
+    "position": [
+     30.064,
+     -5.674,
+     -6.357
+    ],
+    "rotation": [
+     0.26867,
+     0.0,
+     -0.96323,
+     0.0
+    ],
+    "scale": [
+     1.107,
+     1.107,
+     1.107
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02_002",
+    "position": [
+     31.964,
+     -17.102,
+     -8.488
+    ],
+    "rotation": [
+     0.26684,
+     0.0,
+     -0.96374,
+     0.0
+    ],
+    "scale": [
+     0.863,
+     0.863,
+     0.863
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02_003",
+    "position": [
+     40.32,
+     -4.132,
+     -9.979
+    ],
+    "rotation": [
+     0.24332,
+     0.0,
+     -0.96995,
+     0.0
+    ],
+    "scale": [
+     1.343,
+     1.343,
+     1.343
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Foliage/SM_Vines_Wide_02.hmsh",
+    "name": "SM_Vines_Wide_02_004",
+    "position": [
+     45.28,
+     -1.356,
+     -10.55
+    ],
+    "rotation": [
+     0.02323,
+     0.0,
+     0.99973,
+     0.0
+    ],
+    "scale": [
+     1.031,
+     1.031,
+     1.031
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02_001",
+    "position": [
+     -17.4,
+     -4.102,
+     -92.0
+    ],
+    "rotation": [
+     -0.80005,
+     0.0,
+     0.59993,
+     0.0
+    ],
+    "scale": [
+     1.144,
+     1.144,
+     1.144
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_001",
+    "position": [
+     -17.952,
+     -3.946,
+     -94.545
+    ],
+    "rotation": [
+     -0.95193,
+     0.0,
+     0.30633,
+     0.0
+    ],
+    "scale": [
+     0.599,
+     0.599,
+     0.599
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02_001",
+    "position": [
+     -17.769,
+     -4.012,
+     -93.809
+    ],
+    "rotation": [
+     0.99915,
+     0.0,
+     0.04119,
+     0.0
+    ],
+    "scale": [
+     0.596,
+     0.596,
+     0.596
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02_002",
+    "position": [
+     -17.579,
+     -4.123,
+     -90.545
+    ],
+    "rotation": [
+     -0.36067,
+     0.0,
+     0.93269,
+     0.0
+    ],
+    "scale": [
+     0.443,
+     0.443,
+     0.443
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_037",
+    "position": [
+     -17.503,
+     -4.103,
+     -89.772
+    ],
+    "rotation": [
+     -0.12757,
+     0.02222,
+     0.98457,
+     0.11772
+    ],
+    "scale": [
+     0.075,
+     0.075,
+     0.075
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_017",
+    "position": [
+     -17.823,
+     -4.11,
+     -89.105
+    ],
+    "rotation": [
+     0.98701,
+     0.07138,
+     0.14384,
+     -0.00423
+    ],
+    "scale": [
+     0.155,
+     0.155,
+     0.155
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_038",
+    "position": [
+     -17.934,
+     -4.112,
+     -89.231
+    ],
+    "rotation": [
+     0.95683,
+     -0.09897,
+     0.24822,
+     0.11428
+    ],
+    "scale": [
+     0.115,
+     0.115,
+     0.115
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_001",
+    "position": [
+     -17.6,
+     -4.132,
+     -81.5
+    ],
+    "rotation": [
+     -0.99513,
+     0.0,
+     0.09862,
+     0.0
+    ],
+    "scale": [
+     0.74,
+     0.74,
+     0.74
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_002",
+    "position": [
+     -17.799,
+     -4.089,
+     -79.636
+    ],
+    "rotation": [
+     0.50402,
+     0.0,
+     0.86369,
+     0.0
+    ],
+    "scale": [
+     0.594,
+     0.594,
+     0.594
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_002",
+    "position": [
+     -18.086,
+     -4.108,
+     -80.194
+    ],
+    "rotation": [
+     0.06045,
+     0.0,
+     0.99817,
+     0.0
+    ],
+    "scale": [
+     0.696,
+     0.696,
+     0.696
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02_003",
+    "position": [
+     -17.981,
+     -4.238,
+     -82.791
+    ],
+    "rotation": [
+     0.43246,
+     0.0,
+     0.90165,
+     0.0
+    ],
+    "scale": [
+     0.76,
+     0.76,
+     0.76
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_039",
+    "position": [
+     -18.524,
+     -4.12,
+     -81.987
+    ],
+    "rotation": [
+     0.83483,
+     -0.13263,
+     0.53182,
+     -0.05139
+    ],
+    "scale": [
+     0.095,
+     0.095,
+     0.095
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_040",
+    "position": [
+     -18.962,
+     -4.113,
+     -81.783
+    ],
+    "rotation": [
+     0.61542,
+     0.03574,
+     0.78355,
+     -0.07769
+    ],
+    "scale": [
+     0.135,
+     0.135,
+     0.135
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_018",
+    "position": [
+     -18.636,
+     -4.069,
+     -78.774
+    ],
+    "rotation": [
+     -0.94628,
+     -0.00365,
+     0.29276,
+     0.13725
+    ],
+    "scale": [
+     0.064,
+     0.064,
+     0.064
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_003",
+    "position": [
+     -18.8,
+     -4.134,
+     -71.4
+    ],
+    "rotation": [
+     -0.98347,
+     0.0,
+     0.18107,
+     0.0
+    ],
+    "scale": [
+     1.025,
+     1.025,
+     1.025
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02_004",
+    "position": [
+     -19.593,
+     -4.122,
+     -68.959
+    ],
+    "rotation": [
+     -0.77249,
+     0.0,
+     0.63503,
+     0.0
+    ],
+    "scale": [
+     0.63,
+     0.63,
+     0.63
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02_005",
+    "position": [
+     -18.996,
+     -4.105,
+     -68.687
+    ],
+    "rotation": [
+     -0.04045,
+     0.0,
+     0.99918,
+     0.0
+    ],
+    "scale": [
+     0.501,
+     0.501,
+     0.501
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02_006",
+    "position": [
+     -18.848,
+     -4.105,
+     -68.721
+    ],
+    "rotation": [
+     0.54429,
+     0.0,
+     0.8389,
+     0.0
+    ],
+    "scale": [
+     0.505,
+     0.505,
+     0.505
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_041",
+    "position": [
+     -19.017,
+     -4.162,
+     -73.507
+    ],
+    "rotation": [
+     0.92399,
+     -0.11773,
+     0.3638,
+     -0.0064
+    ],
+    "scale": [
+     0.133,
+     0.133,
+     0.133
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_042",
+    "position": [
+     -20.395,
+     -4.1,
+     -73.431
+    ],
+    "rotation": [
+     0.9517,
+     -0.1243,
+     0.27932,
+     -0.02822
+    ],
+    "scale": [
+     0.056,
+     0.056,
+     0.056
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_043",
+    "position": [
+     -20.38,
+     -4.087,
+     -71.199
+    ],
+    "rotation": [
+     0.00508,
+     0.05778,
+     0.99827,
+     0.0093
+    ],
+    "scale": [
+     0.099,
+     0.099,
+     0.099
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_004",
+    "position": [
+     -19.0,
+     -4.142,
+     -40.0
+    ],
+    "rotation": [
+     0.47117,
+     0.0,
+     0.88204,
+     0.0
+    ],
+    "scale": [
+     0.934,
+     0.934,
+     0.934
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02_007",
+    "position": [
+     -19.322,
+     -4.12,
+     -42.766
+    ],
+    "rotation": [
+     0.49768,
+     0.0,
+     0.86736,
+     0.0
+    ],
+    "scale": [
+     0.666,
+     0.666,
+     0.666
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_003",
+    "position": [
+     -19.881,
+     -4.12,
+     -42.209
+    ],
+    "rotation": [
+     0.20416,
+     0.0,
+     0.97894,
+     0.0
+    ],
+    "scale": [
+     0.436,
+     0.436,
+     0.436
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_004",
+    "position": [
+     -19.745,
+     -4.167,
+     -38.574
+    ],
+    "rotation": [
+     0.14544,
+     0.0,
+     0.98937,
+     0.0
+    ],
+    "scale": [
+     0.789,
+     0.789,
+     0.789
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_019",
+    "position": [
+     -20.194,
+     -4.106,
+     -40.126
+    ],
+    "rotation": [
+     -0.4097,
+     0.16999,
+     0.89556,
+     0.03495
+    ],
+    "scale": [
+     0.085,
+     0.085,
+     0.085
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_020",
+    "position": [
+     -19.706,
+     -4.283,
+     -42.121
+    ],
+    "rotation": [
+     -0.38624,
+     -0.13475,
+     0.9111,
+     -0.05061
+    ],
+    "scale": [
+     0.095,
+     0.095,
+     0.095
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_044",
+    "position": [
+     -20.583,
+     -4.132,
+     -37.241
+    ],
+    "rotation": [
+     -0.66307,
+     -0.06254,
+     0.74325,
+     0.0633
+    ],
+    "scale": [
+     0.125,
+     0.125,
+     0.125
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02_002",
+    "position": [
+     -17.5,
+     -4.156,
+     -30.0
+    ],
+    "rotation": [
+     0.84413,
+     0.0,
+     0.53615,
+     0.0
+    ],
+    "scale": [
+     1.051,
+     1.051,
+     1.051
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_005",
+    "position": [
+     -18.182,
+     -4.12,
+     -28.699
+    ],
+    "rotation": [
+     -0.49278,
+     0.0,
+     0.87016,
+     0.0
+    ],
+    "scale": [
+     0.747,
+     0.747,
+     0.747
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_006",
+    "position": [
+     -17.763,
+     -4.126,
+     -27.464
+    ],
+    "rotation": [
+     -0.56438,
+     0.0,
+     0.82552,
+     0.0
+    ],
+    "scale": [
+     0.675,
+     0.675,
+     0.675
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02_008",
+    "position": [
+     -18.346,
+     -4.121,
+     -32.129
+    ],
+    "rotation": [
+     -0.75778,
+     0.0,
+     0.65251,
+     0.0
+    ],
+    "scale": [
+     0.584,
+     0.584,
+     0.584
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_021",
+    "position": [
+     -18.011,
+     -4.055,
+     -31.267
+    ],
+    "rotation": [
+     0.9499,
+     -0.10932,
+     0.27302,
+     -0.10587
+    ],
+    "scale": [
+     0.11,
+     0.11,
+     0.11
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_045",
+    "position": [
+     -18.61,
+     -4.068,
+     -30.861
+    ],
+    "rotation": [
+     0.65981,
+     0.08128,
+     0.7434,
+     0.07349
+    ],
+    "scale": [
+     0.083,
+     0.083,
+     0.083
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_046",
+    "position": [
+     -18.118,
+     -4.062,
+     -27.375
+    ],
+    "rotation": [
+     -0.40216,
+     0.03739,
+     0.90703,
+     0.11901
+    ],
+    "scale": [
+     0.099,
+     0.099,
+     0.099
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_007",
+    "position": [
+     -17.6,
+     -4.158,
+     -18.5
+    ],
+    "rotation": [
+     -0.55775,
+     0.0,
+     0.83001,
+     0.0
+    ],
+    "scale": [
+     1.205,
+     1.205,
+     1.205
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_008",
+    "position": [
+     -18.018,
+     -4.154,
+     -20.018
+    ],
+    "rotation": [
+     0.07145,
+     0.0,
+     0.99744,
+     0.0
+    ],
+    "scale": [
+     0.823,
+     0.823,
+     0.823
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_005",
+    "position": [
+     -18.22,
+     -4.143,
+     -17.025
+    ],
+    "rotation": [
+     -0.16638,
+     0.0,
+     0.98606,
+     0.0
+    ],
+    "scale": [
+     0.617,
+     0.617,
+     0.617
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_006",
+    "position": [
+     -17.771,
+     -4.141,
+     -20.013
+    ],
+    "rotation": [
+     0.84308,
+     0.0,
+     0.5378,
+     0.0
+    ],
+    "scale": [
+     0.72,
+     0.72,
+     0.72
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_047",
+    "position": [
+     -17.971,
+     -4.057,
+     -17.189
+    ],
+    "rotation": [
+     -0.13452,
+     -0.05007,
+     0.98911,
+     0.03265
+    ],
+    "scale": [
+     0.168,
+     0.168,
+     0.168
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_048",
+    "position": [
+     -19.17,
+     -4.383,
+     -20.506
+    ],
+    "rotation": [
+     0.66766,
+     0.11795,
+     0.73294,
+     0.05578
+    ],
+    "scale": [
+     0.157,
+     0.157,
+     0.157
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_049",
+    "position": [
+     -17.866,
+     -4.053,
+     -15.692
+    ],
+    "rotation": [
+     -0.9482,
+     0.00758,
+     0.31671,
+     -0.02339
+    ],
+    "scale": [
+     0.108,
+     0.108,
+     0.108
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_009",
+    "position": [
+     15.4,
+     -4.092,
+     -89.0
+    ],
+    "rotation": [
+     0.45091,
+     0.0,
+     0.89257,
+     0.0
+    ],
+    "scale": [
+     0.939,
+     0.939,
+     0.939
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_010",
+    "position": [
+     15.89,
+     -3.932,
+     -91.349
+    ],
+    "rotation": [
+     0.29291,
+     0.0,
+     0.95614,
+     0.0
+    ],
+    "scale": [
+     0.42,
+     0.42,
+     0.42
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_011",
+    "position": [
+     15.71,
+     -3.95,
+     -91.302
+    ],
+    "rotation": [
+     -0.15623,
+     0.0,
+     0.98772,
+     0.0
+    ],
+    "scale": [
+     0.741,
+     0.741,
+     0.741
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_022",
+    "position": [
+     15.943,
+     -4.041,
+     -88.924
+    ],
+    "rotation": [
+     0.72859,
+     0.11034,
+     0.66881,
+     0.09839
+    ],
+    "scale": [
+     0.164,
+     0.164,
+     0.164
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_023",
+    "position": [
+     15.94,
+     -3.975,
+     -89.89
+    ],
+    "rotation": [
+     -0.20179,
+     -0.01251,
+     0.97193,
+     -0.12034
+    ],
+    "scale": [
+     0.065,
+     0.065,
+     0.065
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_050",
+    "position": [
+     16.114,
+     -4.038,
+     -88.616
+    ],
+    "rotation": [
+     -0.00093,
+     -0.09845,
+     0.99491,
+     -0.02144
+    ],
+    "scale": [
+     0.115,
+     0.115,
+     0.115
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02_003",
+    "position": [
+     15.2,
+     -4.328,
+     -64.5
+    ],
+    "rotation": [
+     -0.29685,
+     0.0,
+     0.95492,
+     0.0
+    ],
+    "scale": [
+     0.815,
+     0.815,
+     0.815
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02_009",
+    "position": [
+     16.068,
+     -4.272,
+     -66.262
+    ],
+    "rotation": [
+     0.5197,
+     0.0,
+     0.85435,
+     0.0
+    ],
+    "scale": [
+     0.657,
+     0.657,
+     0.657
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_007",
+    "position": [
+     15.639,
+     -4.397,
+     -62.293
+    ],
+    "rotation": [
+     -0.99732,
+     0.0,
+     0.0732,
+     0.0
+    ],
+    "scale": [
+     0.599,
+     0.599,
+     0.599
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_051",
+    "position": [
+     16.019,
+     -4.267,
+     -63.25
+    ],
+    "rotation": [
+     0.27848,
+     -0.11469,
+     0.95263,
+     0.04231
+    ],
+    "scale": [
+     0.096,
+     0.096,
+     0.096
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_052",
+    "position": [
+     16.582,
+     -4.189,
+     -66.546
+    ],
+    "rotation": [
+     -0.77845,
+     -0.00083,
+     0.62146,
+     0.08836
+    ],
+    "scale": [
+     0.121,
+     0.121,
+     0.121
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_053",
+    "position": [
+     16.412,
+     -4.21,
+     -65.695
+    ],
+    "rotation": [
+     0.93407,
+     0.02911,
+     0.33397,
+     -0.12301
+    ],
+    "scale": [
+     0.08,
+     0.08,
+     0.08
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_012",
+    "position": [
+     15.3,
+     -4.656,
+     -47.5
+    ],
+    "rotation": [
+     -0.99878,
+     0.0,
+     0.04938,
+     0.0
+    ],
+    "scale": [
+     0.86,
+     0.86,
+     0.86
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_008",
+    "position": [
+     15.343,
+     -4.621,
+     -48.895
+    ],
+    "rotation": [
+     0.99212,
+     0.0,
+     0.12526,
+     0.0
+    ],
+    "scale": [
+     0.477,
+     0.477,
+     0.477
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_013",
+    "position": [
+     15.592,
+     -4.514,
+     -45.448
+    ],
+    "rotation": [
+     0.08072,
+     0.0,
+     0.99674,
+     0.0
+    ],
+    "scale": [
+     0.461,
+     0.461,
+     0.461
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_014",
+    "position": [
+     15.69,
+     -4.594,
+     -49.854
+    ],
+    "rotation": [
+     -0.33293,
+     0.0,
+     0.94295,
+     0.0
+    ],
+    "scale": [
+     0.548,
+     0.548,
+     0.548
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_054",
+    "position": [
+     16.367,
+     -4.468,
+     -46.877
+    ],
+    "rotation": [
+     -0.97,
+     -0.11268,
+     0.17819,
+     0.12102
+    ],
+    "scale": [
+     0.139,
+     0.139,
+     0.139
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_055",
+    "position": [
+     15.577,
+     -4.499,
+     -45.938
+    ],
+    "rotation": [
+     -0.79687,
+     -0.03577,
+     0.60163,
+     -0.04181
+    ],
+    "scale": [
+     0.086,
+     0.086,
+     0.086
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_024",
+    "position": [
+     16.2,
+     -4.523,
+     -48.483
+    ],
+    "rotation": [
+     0.26904,
+     -0.11883,
+     0.95357,
+     -0.06478
+    ],
+    "scale": [
+     0.086,
+     0.086,
+     0.086
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_015",
+    "position": [
+     15.4,
+     -4.197,
+     -23.0
+    ],
+    "rotation": [
+     0.42282,
+     0.0,
+     0.90621,
+     0.0
+    ],
+    "scale": [
+     0.98,
+     0.98,
+     0.98
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_009",
+    "position": [
+     15.432,
+     -4.299,
+     -24.604
+    ],
+    "rotation": [
+     0.94341,
+     0.0,
+     0.33164,
+     0.0
+    ],
+    "scale": [
+     0.729,
+     0.729,
+     0.729
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_010",
+    "position": [
+     15.491,
+     -4.128,
+     -20.555
+    ],
+    "rotation": [
+     -0.55953,
+     0.0,
+     0.82881,
+     0.0
+    ],
+    "scale": [
+     0.748,
+     0.748,
+     0.748
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_011",
+    "position": [
+     15.949,
+     -4.145,
+     -21.039
+    ],
+    "rotation": [
+     0.10947,
+     0.0,
+     0.99399,
+     0.0
+    ],
+    "scale": [
+     0.824,
+     0.824,
+     0.824
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_056",
+    "position": [
+     15.955,
+     -4.311,
+     -25.981
+    ],
+    "rotation": [
+     -0.0671,
+     -0.11417,
+     0.98245,
+     0.13136
+    ],
+    "scale": [
+     0.143,
+     0.143,
+     0.143
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_057",
+    "position": [
+     16.373,
+     -4.096,
+     -22.11
+    ],
+    "rotation": [
+     0.9033,
+     -0.10647,
+     0.41336,
+     -0.04305
+    ],
+    "scale": [
+     0.107,
+     0.107,
+     0.107
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_025",
+    "position": [
+     15.966,
+     -4.254,
+     -25.007
+    ],
+    "rotation": [
+     -0.55771,
+     -0.12438,
+     0.81917,
+     0.04951
+    ],
+    "scale": [
+     0.133,
+     0.133,
+     0.133
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02_004",
+    "position": [
+     -9.0,
+     -3.19,
+     -99.4
+    ],
+    "rotation": [
+     -0.11892,
+     0.0,
+     0.9929,
+     0.0
+    ],
+    "scale": [
+     1.066,
+     1.066,
+     1.066
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_016",
+    "position": [
+     -8.288,
+     -2.178,
+     -101.772
+    ],
+    "rotation": [
+     -0.79351,
+     0.0,
+     0.60855,
+     0.0
+    ],
+    "scale": [
+     0.773,
+     0.773,
+     0.773
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_012",
+    "position": [
+     -9.074,
+     -4.01,
+     -96.634
+    ],
+    "rotation": [
+     0.98823,
+     0.0,
+     0.153,
+     0.0
+    ],
+    "scale": [
+     0.767,
+     0.767,
+     0.767
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_013",
+    "position": [
+     -8.881,
+     -2.032,
+     -101.74
+    ],
+    "rotation": [
+     -0.60236,
+     0.0,
+     0.79822,
+     0.0
+    ],
+    "scale": [
+     0.783,
+     0.783,
+     0.783
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_026",
+    "position": [
+     -8.625,
+     -2.447,
+     -101.288
+    ],
+    "rotation": [
+     0.7738,
+     0.03811,
+     0.61805,
+     -0.13343
+    ],
+    "scale": [
+     0.146,
+     0.146,
+     0.146
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_027",
+    "position": [
+     -8.799,
+     -2.345,
+     -101.121
+    ],
+    "rotation": [
+     0.94104,
+     0.04403,
+     0.31185,
+     0.12348
+    ],
+    "scale": [
+     0.117,
+     0.117,
+     0.117
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_028",
+    "position": [
+     -7.91,
+     -3.861,
+     -97.927
+    ],
+    "rotation": [
+     -0.39813,
+     0.14145,
+     0.90566,
+     0.03556
+    ],
+    "scale": [
+     0.084,
+     0.084,
+     0.084
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_017",
+    "position": [
+     8.0,
+     -2.559,
+     -99.2
+    ],
+    "rotation": [
+     -0.92798,
+     0.0,
+     0.37263,
+     0.0
+    ],
+    "scale": [
+     0.899,
+     0.899,
+     0.899
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_018",
+    "position": [
+     8.009,
+     -3.983,
+     -97.217
+    ],
+    "rotation": [
+     0.90718,
+     0.0,
+     0.42075,
+     0.0
+    ],
+    "scale": [
+     0.723,
+     0.723,
+     0.723
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_014",
+    "position": [
+     7.531,
+     -4.0,
+     -96.543
+    ],
+    "rotation": [
+     -0.16163,
+     0.0,
+     0.98685,
+     0.0
+    ],
+    "scale": [
+     0.502,
+     0.502,
+     0.502
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_01.hmsh",
+    "name": "Bush_01_019",
+    "position": [
+     7.349,
+     -1.989,
+     -101.693
+    ],
+    "rotation": [
+     0.34198,
+     0.0,
+     0.93971,
+     0.0
+    ],
+    "scale": [
+     0.541,
+     0.541,
+     0.541
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_02_L4.hmsh",
+    "name": "SM_RockLarge_02_L4_029",
+    "position": [
+     7.872,
+     -2.257,
+     -100.15
+    ],
+    "rotation": [
+     0.36647,
+     0.00264,
+     0.92625,
+     -0.08804
+    ],
+    "scale": [
+     0.119,
+     0.119,
+     0.119
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_02.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_058",
+    "position": [
+     7.846,
+     -4.068,
+     -97.02
+    ],
+    "rotation": [
+     -0.32491,
+     0.02992,
+     0.94436,
+     -0.04149
+    ],
+    "scale": [
+     0.111,
+     0.111,
+     0.111
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Bush_02.hmsh",
+    "name": "Bush_02_005",
+    "position": [
+     -8.8,
+     -3.555,
+     -12.8
+    ],
+    "rotation": [
+     -0.09631,
+     0.0,
+     0.99535,
+     0.0
+    ],
+    "scale": [
+     0.798,
+     0.798,
+     0.798
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_015",
+    "position": [
+     -8.846,
+     -3.95,
+     -15.511
+    ],
+    "rotation": [
+     0.76429,
+     0.0,
+     0.64487,
+     0.0
+    ],
+    "scale": [
+     0.609,
+     0.609,
+     0.609
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_016",
+    "position": [
+     -7.927,
+     -2.139,
+     -10.287
+    ],
+    "rotation": [
+     0.38016,
+     0.0,
+     0.92492,
+     0.0
+    ],
+    "scale": [
+     0.766,
+     0.766,
+     0.766
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_Flower_01.hmsh",
+    "name": "Shrub_Flower_01_017",
+    "position": [
+     -8.61,
+     -3.018,
+     -10.326
+    ],
+    "rotation": [
+     -0.8625,
+     0.0,
+     0.50606,
+     0.0
+    ],
+    "scale": [
+     0.52,
+     0.52,
+     0.52
+    ]
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_059",
+    "position": [
+     -7.493,
+     -3.484,
+     -13.2
+    ],
+    "rotation": [
+     -0.20341,
+     -0.05394,
+     0.96913,
+     0.12847
+    ],
+    "scale": [
+     0.152,
+     0.152,
+     0.152
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_060",
+    "position": [
+     -7.924,
+     -3.185,
+     -12.244
+    ],
+    "rotation": [
+     0.51146,
+     0.16128,
+     0.84323,
+     -0.0369
+    ],
+    "scale": [
+     0.119,
+     0.119,
+     0.119
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   },
+   {
+    "mesh": "Models/HollowChoir/Stones/SM_RockLarge_01_L4.hmsh",
+    "name": "SM_RockLarge_01_L4_061",
+    "position": [
+     -7.59,
+     -3.511,
+     -13.427
+    ],
+    "rotation": [
+     -0.31558,
+     -0.00113,
+     0.94064,
+     0.12492
+    ],
+    "scale": [
+     0.062,
+     0.062,
+     0.062
+    ],
+    "material": "Models/HollowChoir/Materials/AbbeyRock_01.hmi"
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/Oakenshire/WestGate/Oakenshire_West_Gate_Cliffs.hwmo",
+   "uniqueId": "6421907735528114904",
+   "name": "Oakenshire West Gate Cliffs",
+   "category": "Cliffs",
+   "position": [
+    97.0,
+    8.0,
+    556.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

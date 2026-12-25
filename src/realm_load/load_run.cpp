@@ -323,6 +323,10 @@ namespace mmo
 
 		m_report.lostWhispers += m_whispers.size();
 		m_report.lostSaves += GetPendingSaves();
+		for (const auto& node : m_nodes)
+		{
+			m_report.unwrittenSaves += node->GetUnwrittenSaves();
+		}
 
 		uint64 packets = 0;
 		for (const Player& player : m_players)

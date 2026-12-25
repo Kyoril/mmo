@@ -34,7 +34,7 @@ namespace mmo
 					return;
 				}
 
-				m_held.insert_or_assign(character, Held{ claim });
+				m_held.insert_or_assign(character, Held{ claim, answer->session });
 				completed(claim);
 			}, WaitLimit);
 	}
@@ -48,16 +48,19 @@ namespace mmo
 		}
 	}
 
-	void CharacterClaims::SetNode(const uint64 character, const NodeId node)
+	CharacterStay CharacterClaims::SetNode(const uint64 character, const NodeId node)
 	{
 		const auto it = m_held.find(character);
 		if (it == m_held.end())
 		{
 			ELOG("Character " << log_hex_digit(character) << " is sent to a world node without having been claimed");
-			return;
+			return {};
 		}
 
+		// What the one before may keep is older than what the character starts with now.
+		it->second.keeper = 0;
 		it->second.node = node;
+		return { it->second.session, ++it->second.stays };
 	}
 
 	bool CharacterClaims::RemoveNode(const uint64 character, const NodeId node)
@@ -73,13 +76,15 @@ namespace mmo
 		return true;
 	}
 
-	void CharacterClaims::RemoveNode(const NodeId node)
+	void CharacterClaims::OnNodeLost(const NodeId node, const uint64 link)
 	{
 		for (auto it = m_held.begin(); it != m_held.end();)
 		{
 			if (it->second.node == node)
 			{
 				it->second.node.reset();
+				it->second.keeper = node;
+				it->second.link = link;
 				it = GiveBackUnneeded(it);
 			}
 			else
@@ -95,6 +100,12 @@ namespace mmo
 		return it != m_held.end() ? it->second.node : std::nullopt;
 	}
 
+	std::optional<uint64> CharacterClaims::GetSession(const uint64 character) const
+	{
+		const auto it = m_held.find(character);
+		return it != m_held.end() ? std::optional(it->second.session) : std::nullopt;
+	}
+
 	CharacterClaims::HeldCharacters::iterator CharacterClaims::GiveBackUnneeded(const HeldCharacters::iterator held)
 	{
 		if (held->second.isUsed || held->second.node)
@@ -104,16 +115,16 @@ namespace mmo
 
 		// The next owner may be another worker, which would read the old data.
 		++m_writing;
-		m_afterWrites(held->first, [this, character = held->first, claim = held->second.claim]()
+		m_afterWrites(held->first, [this, character = held->first, claim = held->second.claim, keeper = held->second.keeper, link = held->second.link]()
 		{
 			--m_writing;
-			Release(character, claim);
+			Release(character, claim, keeper, link);
 		});
 		return m_held.erase(held);
 	}
 
-	void CharacterClaims::Release(const uint64 character, const uint64 claim)
+	void CharacterClaims::Release(const uint64 character, const uint64 claim, const NodeId keeper, const uint64 link)
 	{
-		m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), ReleaseCharacter{ character, claim });
+		m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), ReleaseCharacter{ character, claim, keeper, link });
 	}
 }

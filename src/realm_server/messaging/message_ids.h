@@ -31,6 +31,7 @@ namespace mmo
 		KickSession,
 		ClaimCharacter,
 		CharacterClaimed,
+		WorkerGone,
 		ReleaseCharacter,
 		NotifyMail,
 		NameCharacters,
@@ -174,6 +175,9 @@ namespace mmo
 		SessionVerified,
 		WorkerLoad,
 		ListWorkers,
-		WorkerList
+		WorkerList,
+		DrainWorker,
+		KeepWorker,
+		WorkerOrderResult
 	};
 }

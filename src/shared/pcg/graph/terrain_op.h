@@ -18,7 +18,8 @@ namespace mmo::pcg::graph
 		Paint,
 		WaterArea,
 		River,
-		RiverNetwork
+		RiverNetwork,
+		Trail
 	};
 
 	/// @brief Small descriptor of one terrain operation; the geometry lives in the owning item.

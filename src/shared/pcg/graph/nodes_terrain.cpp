@@ -16,15 +16,19 @@
 //                                         snap, waterMargin, seed; op.asset = water material (empty = the template's). The
 //                                         composer solves all items of one node as one network (river_network.h).
 //
+// PaintTrail         In: Spline.          Params: groundTexture, trailTexture, wornTexture (String), the numbers of TrailShape
+//                                         (trail_paint.h), seed; tileMaterial (String) only when not empty.
+//
 // Every setting can be overridden per item by an item attribute of the same name; a numeric setting only by a
 // numeric (Float or Int) attribute, a String setting only by a String one (other types are ignored with a warning).
-// TerrainNoise and RiverNetwork write their `seed` as the node seed (Hash of the instance seed and node id) unless an item
+// TerrainNoise, PaintTrail and RiverNetwork write their `seed` as the node seed (Hash of the instance seed and node id) unless an item
 // attribute `seed` overrides it, so the noise differs per graph instance. Reads nothing from the context.
 
 #include "builtin_nodes.h"
 #include "evaluator.h"
 #include "node_registry.h"
 #include "node_util.h"
+#include "trail_paint.h"
 
 #include <cmath>
 #include <variant>
@@ -128,12 +132,24 @@ namespace mmo::pcg::graph
 				  { "snap", 6.0f, "An end this close (m) to another river's water joins it (the first river's value counts)", 0.0f, 50.0f },
 				  { "waterMargin", 4.0f, "Distance (m) past the waterline that still holds water, hidden under the bank", 3.0f, 20.0f } },
 				"splines" };
+			static const TerrainNodeDef trail = []
+			{
+				TerrainNodeDef def{ "PaintTrail", "Paint Trail", TerrainOpType::Trail, { ItemKind::Spline }, {}, "splines" };
+				const TrailShape defaults;
+				for (const TrailNumber& number : TrailNumbers())
+				{
+					def.numbers.push_back({ number.name, defaults.*number.field, number.description, 0.0f, number.max });
+				}
+				return def;
+			}();
 			switch (type)
 			{
 			case TerrainOpType::RiverNetwork:
 				return network;
 			case TerrainOpType::Noise:
 				return noise;
+			case TerrainOpType::Trail:
+				return trail;
 			case TerrainOpType::Raise:
 				return raise;
 			case TerrainOpType::Carve:
@@ -145,6 +161,27 @@ namespace mmo::pcg::graph
 			default:
 				return water;
 			}
+		}
+
+		/// The noise seed of an item: its attribute `seed` if it is a number, else the node seed.
+		int64 ResolveSeed(NodeOutput& out, const DataItem& source, const uint64 nodeSeed)
+		{
+			const auto it = source.attributes.find("seed");
+			if (it != source.attributes.end())
+			{
+				// An Int is taken as is (every int64 is a valid seed); a Float is rounded if it fits an int64.
+				float number = 0.0f;
+				if (const int64* integer = std::get_if<int64>(&it->second))
+				{
+					return *integer;
+				}
+				if (!std::holds_alternative<bool>(it->second) && ToNumber(it->second, number) && std::abs(number) < 9.0e18f)
+				{
+					return static_cast<int64>(std::llround(number));
+				}
+				WarnOnce(out, "ignored the item attribute 'seed': it is not a number");
+			}
+			return static_cast<int64>(nodeSeed);
 		}
 
 		NodeOutput ExecuteTerrainNode(const TerrainOpType opType, const uint64 nodeSeed, const AttributeSet& settings,
@@ -194,39 +231,35 @@ namespace mmo::pcg::graph
 				switch (opType)
 				{
 				case TerrainOpType::RiverNetwork:
+				{
+					item.op.params["seed"] = ResolveSeed(out, source, nodeSeed);
+					const String look = ResolveString(out, source, settings, RiverTemplateParam);
+					if (look.empty())
+					{
+						// Prepare skips such an op; say so where the graph is edited.
+						WarnOnce(out, "no river template: the 'template' setting and the item attribute are empty, the river is skipped");
+					}
+					item.op.params[RiverTemplateParam] = look;
+					item.op.params[RiverModulesParam] = ResolveString(out, source, settings, RiverModulesParam);
+					item.op.asset = ResolveString(out, source, settings, "material");
+					break;
+				}
 				case TerrainOpType::Noise:
 				{
-					int64 seed = static_cast<int64>(nodeSeed);
-					const auto it = source.attributes.find("seed");
-					if (it != source.attributes.end())
+					item.op.params["seed"] = ResolveSeed(out, source, nodeSeed);
+					break;
+				}
+				case TerrainOpType::Trail:
+				{
+					item.op.params["seed"] = ResolveSeed(out, source, nodeSeed);
+					for (const char* texture : { "groundTexture", "trailTexture", "wornTexture" })
 					{
-						// An Int is taken as is (every int64 is a valid seed); a Float is rounded if it fits an int64.
-						float number = 0.0f;
-						if (const int64* integer = std::get_if<int64>(&it->second))
-						{
-							seed = *integer;
-						}
-						else if (!std::holds_alternative<bool>(it->second) && ToNumber(it->second, number) && std::abs(number) < 9.0e18f)
-						{
-							seed = static_cast<int64>(std::llround(number));
-						}
-						else
-						{
-							WarnOnce(out, "ignored the item attribute 'seed': it is not a number");
-						}
+						item.op.params[texture] = ResolveString(out, source, settings, texture);
 					}
-					item.op.params["seed"] = seed;
-					if (opType == TerrainOpType::RiverNetwork)
+					const String tileMaterial = ResolveString(out, source, settings, "tileMaterial");
+					if (!tileMaterial.empty())
 					{
-						const String look = ResolveString(out, source, settings, RiverTemplateParam);
-						if (look.empty())
-						{
-							// Prepare skips such an op; say so where the graph is edited.
-							WarnOnce(out, "no river template: the 'template' setting and the item attribute are empty, the river is skipped");
-						}
-						item.op.params[RiverTemplateParam] = look;
-						item.op.params[RiverModulesParam] = ResolveString(out, source, settings, RiverModulesParam);
-						item.op.asset = ResolveString(out, source, settings, "material");
+						item.op.params["tileMaterial"] = tileMaterial;
 					}
 					break;
 				}
@@ -294,6 +327,19 @@ namespace mmo::pcg::graph
 				material.widget = "asset:.hmat;.hmi";
 				def.settings.push_back(std::move(material));
 			}
+			if (opType == TerrainOpType::Trail)
+			{
+				const auto addAsset = [&def](const char* name, const char* widget, const char* description)
+				{
+					SettingDef setting{ name, String(), 0, 0, {}, description };
+					setting.widget = widget;
+					def.settings.push_back(std::move(setting));
+				};
+				addAsset("groundTexture", "asset:.htex", "Texture (.htex) beside the trail and of the islands on it");
+				addAsset("trailTexture", "asset:.htex", "Texture (.htex) of the trail");
+				addAsset("wornTexture", "asset:.htex", "Texture (.htex) of the trodden tracks and dry spots; empty = the trail's");
+				addAsset("tileMaterial", "asset:.hmat;.hmi", "Tile material (.hmat/.hmi) every painted tile is switched to; empty = keep the tile's material");
+			}
 			for (const NumberParam& param : source.numbers)
 			{
 				def.settings.push_back(SettingDef{ param.name, param.defaultValue, param.min, param.max, {}, param.description });
@@ -330,5 +376,6 @@ namespace mmo::pcg::graph
 		RegisterTerrainNode(registry, TerrainOpType::WaterArea);
 		RegisterTerrainNode(registry, TerrainOpType::River);
 		RegisterTerrainNode(registry, TerrainOpType::RiverNetwork);
+		RegisterTerrainNode(registry, TerrainOpType::Trail);
 	}
 }

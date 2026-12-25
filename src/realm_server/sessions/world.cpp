@@ -1,6 +1,8 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "world.h"
+
+#include "kept_saves_writer.h"
 #include "base/crash_context.h"
 #include "database.h"
 
@@ -32,22 +34,23 @@ namespace mmo
 	World::World(
 		const NodeKnown& node,
 		LinkSession& link,
-		TimerQueue& timerQueue,
 		WorldManager& worldManager,
 		PlayerManager& playerManager,
 		AsyncDatabase& database,
-		const proto::Project& project,
+		const CharacterWriter& characterWriter,
+		KeptSavesWriter& keptSavesWriter,
 		PetModule& petModule)
 		: m_nodeId(node.node)
 		, m_worldName(node.name)
 		, m_publicAddress(node.address)
 		, m_publicPort(node.port)
+		, m_linkNumber(node.link)
 		, m_link(&link)
-		, m_timerQueue(timerQueue)
 		, m_manager(worldManager)
 		, m_playerManager(playerManager)
 		, m_database(database)
-		, m_project(project)
+		, m_characterWriter(characterWriter)
+		, m_keptSavesWriter(keptSavesWriter)
 		, m_petModule(petModule)
 	{
 	}
@@ -62,7 +65,7 @@ namespace mmo
 		destroyed(*this);
 
 		m_manager.RemoveWorld(*this);
-		m_manager.GetCharacterClaims().RemoveNode(m_nodeId);
+		m_manager.GetCharacterClaims().OnNodeLost(m_nodeId, m_linkNumber);
 
 		// Characters on their way to this node would wait on the loading screen forever. Last, so a
 		// retry cannot pick this node again.
@@ -87,20 +90,21 @@ namespace mmo
 		case auth::world_realm_packet::HandOverGivenUp: return OnHandOverGivenUp(packet);
 		case auth::world_realm_packet::CharacterTransit: return OnCharacterTransit(packet);
 		case auth::world_realm_packet::ProxyPacket: return OnProxyPacket(packet);
-		case auth::world_realm_packet::CharacterData: return OnCharacterData(packet);
-		case auth::world_realm_packet::QuestData: return OnQuestData(packet);
+		case auth::world_realm_packet::CharacterData: return OnSave(packet);
+		case auth::world_realm_packet::QuestData: return OnSave(packet);
 		case auth::world_realm_packet::TeleportRequest: return OnTeleportRequest(packet);
 		case auth::world_realm_packet::CharacterLocationResponse: return OnCharacterLocationResponse(packet);
 		case auth::world_realm_packet::PlayerGroupUpdate: return OnPlayerGroupUpdate(packet);
-		case auth::world_realm_packet::SaveInventoryItems: return OnSaveInventoryItems(packet);
-		case auth::world_realm_packet::DeleteInventoryItems: return OnDeleteInventoryItems(packet);
+		case auth::world_realm_packet::SaveInventoryItems: return OnSave(packet);
+		case auth::world_realm_packet::DeleteInventoryItems: return OnSave(packet);
 		case auth::world_realm_packet::MailDraft: return OnMailDraft(packet);
 		case auth::world_realm_packet::MailTakeMoney: return OnMailTakeMoney(packet);
 		case auth::world_realm_packet::MailTakeItem: return OnMailTakeItem(packet);
 		case auth::world_realm_packet::MailRestoreItem: return OnMailRestoreItem(packet);
 		case auth::world_realm_packet::SubsystemStatus: return OnSubsystemStatus(packet);
 		case auth::world_realm_packet::BugReportResult: return OnBugReportResult(packet);
-		case auth::world_realm_packet::PetData: return OnPetData(packet);
+		case auth::world_realm_packet::PetData: return OnSave(packet);
+		case auth::world_realm_packet::KeptSaves: return OnKeptSaves(packet);
 		case auth::world_realm_packet::CreatePet: return OnCreatePet(packet);
 		default:
 			WLOG("World node " << m_worldName << " sent the unexpected packet " << static_cast<uint32>(packet.GetId()));
@@ -144,7 +148,7 @@ namespace mmo
 	void World::SendJoin(const CharacterData& characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale,
 		const uint8 gmLevel, JoinWorldCallback callback, const std::function<void(io::Writer&)>& writeMode)
 	{
-		m_manager.GetCharacterClaims().SetNode(characterData.characterId, m_nodeId);
+		const CharacterStay stay = m_manager.GetCharacterClaims().SetNode(characterData.characterId, m_nodeId);
 
 		// A request still waiting for this character is replaced, see JoinCallbackRegistry.
 		m_joinCallbacks.Register(characterData.characterId, std::move(callback));
@@ -153,6 +157,7 @@ namespace mmo
 		{
 			outPacket.Start(auth::realm_world_packet::PlayerCharacterJoin);
 			outPacket << characterData;
+			stay.Write(outPacket);
 
 			// Append the account's active feature keys so world systems can query them.
 			outPacket << io::write<uint8>(static_cast<uint8>(std::min<size_t>(accountFeatures.size(), 0xFF)));
@@ -526,181 +531,119 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult World::OnCharacterData(auth::IncomingPacket& packet)
+	PacketParseResult World::OnSave(auth::IncomingPacket& packet)
 	{
-		uint64 characterGuid = 0;
-		uint32 mapId = 0;
-		InstanceId instanceId;
-		uint32 timePlayed = 0;
-
-		GamePlayerS player(m_project, m_timerQueue);
-		player.Initialize();
-
-		if (!(packet
-			>> io::read<uint64>(characterGuid)
-			>> io::read<uint32>(mapId)
-			>> instanceId
-			>> io::read<uint32>(timePlayed)
-			>> player
-			))
+		uint64 save = 0;
+		uint64 character = 0;
+		if (!(packet >> io::read<uint64>(save) >> io::read<uint64>(character)))
 		{
 			return PacketParseResult::Disconnect;
 		}
 
-		DLOG("Received character data for character " << log_hex_digit(characterGuid) << ", persisting character data...");
-		DLOG("Time played: " << timePlayed << " seconds");
-
-		// Persist the full known-spell set (across all classes, talent spells already excluded). This
-		// preserves spells of inactive classes that are not part of the live (active) spellbook.
-		const auto& knownSpells = player.GetKnownSpellIds();
-		std::vector<uint32> spellIds(knownSpells.begin(), knownSpells.end());
-
-		// Persist the unlocked (non-default) emote set.
-		const auto& knownEmotes = player.GetKnownEmoteIds();
-		std::vector<uint32> emoteIds(knownEmotes.begin(), knownEmotes.end());
-
-		Player* playerConnection = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
-		if (playerConnection)
+		const std::optional<uint64> session = m_manager.GetCharacterClaims().GetSession(character);
+		if (!session)
 		{
-			playerConnection->NotifyCharacterUpdate(mapId, instanceId, player, timePlayed);
+			ELOG("World node " << m_worldName << " saves character " << log_hex_digit(character) << ", which this worker does not have. Nothing is written");
+			SendSaveDone(character, save, SaveResult::Outdated);
+			return PacketParseResult::Pass;
 		}
 
-		// Build the per-class data set to persist. NotifyCharacterUpdate (above) has merged the live
-		// talents / attribute spending into the active class entry, so the connection's known classes
-		// are authoritative. If there is no connection, fall back to a single active-class entry
-		// reconstructed from the transferred player object.
-		const uint32 activeClassId = player.Get<uint32>(object_fields::Class);
-		std::vector<CharacterClassData> knownClasses;
-		if (playerConnection && playerConnection->HasCharacterGuid())
+		// The node may be gone when the database is done, the managers are not.
+		const auto done = [weakThis = weak_from_this(), &claims = m_manager.GetCharacterClaims(), &players = m_playerManager, character, session, save](const SaveResult result)
 		{
-			knownClasses = playerConnection->GetCharacterData().knownClasses;
-		}
-		if (knownClasses.empty())
-		{
-			knownClasses = player.GetKnownClasses();
-		}
-		if (knownClasses.empty())
-		{
-			CharacterClassData activeClass;
-			activeClass.classId = activeClassId;
-			activeClass.classLevel = 1;
-			for (uint32 i = 0; i < activeClass.attributePointsSpent.size(); ++i)
+			if (Player* const player = result == SaveResult::Outdated && claims.GetSession(character) == session ? players.GetPlayerByCharacterGuid(character) : nullptr)
 			{
-				activeClass.attributePointsSpent[i] = player.GetAttributePointsByAttribute(i);
+				ELOG("Somebody else has character " << log_hex_digit(character) << ", its player is disconnected");
+				player->Kick(std::nullopt);
 			}
-			activeClass.attributeLayout = player.GetAttributeLayout();
-			for (const auto& [talentId, rank] : player.GetTalents())
-			{
-				activeClass.talentRanks[talentId] = static_cast<uint8>(rank);
-			}
-			knownClasses.push_back(std::move(activeClass));
-		}
 
-		// RequestHandler
-		auto handler = [](const bool result)
-		{
-			if (!result)
+			if (const auto strongThis = weakThis.lock())
 			{
-				ELOG("Failed to persist character data");
-				return;
+				strongThis->SendSaveDone(character, save, result);
 			}
 		};
-		
-		// NOTE: Inventory is persisted separately via SaveInventoryItems/DeleteInventoryItems
-		
-		m_database.asyncRequestKeyed(characterGuid, std::move(handler), &IDatabase::UpdateCharacter, characterGuid, mapId, player.GetMovementInfo().position,
-			player.GetMovementInfo().facing, player.Get<uint32>(object_fields::Level),
-			player.Get<uint32>(object_fields::Xp), 
-			player.Get<uint32>(object_fields::Health), 
-			player.Get<uint32>(object_fields::Mana), 
-			player.Get<uint32>(object_fields::Rage), 
-			player.Get<uint32>(object_fields::Energy),
-			player.Get<uint32>(object_fields::Money),
-			player.Get<uint32>(object_fields::BankBagSlotCount),
-			player.GetBindMap(),
-			player.GetBindPosition(),
-			player.GetBindFacing(),
-			spellIds,
-			knownClasses,
-			activeClassId,
-			timePlayed,
-			emoteIds,
-			player.Get<uint32>(object_fields::MoodEmote),
-			player.Get<uint32>(object_fields::IdlePoseEmote),
-			player.Get<uint32>(object_fields::SitPoseEmote),
-			player.Get<uint32>(object_fields::SleepPoseEmote)
-			);
-
-		// Persist auras (remaining-duration based) exactly as received.
-		m_database.asyncRequestKeyed(characterGuid, [characterGuid](bool result)
-			{
-				if (!result)
-				{
-					WLOG("Failed to persist auras for character " << log_hex_digit(characterGuid));
-				}
-			}, &IDatabase::UpdateCharacterAuras, characterGuid, player.GetDeserializedAuras());
-
-		// Persist profession skill values and caps; the keyed queue preserves order per character.
-		m_database.asyncRequestKeyed(characterGuid, [characterGuid](bool result)
-			{
-				if (!result)
-				{
-					WLOG("Failed to persist trade skills for character " << log_hex_digit(characterGuid));
-				}
-			}, &IDatabase::UpdateCharacterTradeSkills, characterGuid, player.GetTradeSkills().GetAll());
-
-		// Persist cooldowns using realtime: convert each remaining-millisecond snapshot into an
-		// absolute wall-clock end timestamp (seconds) so offline time continues to elapse.
-		const GameTime nowSeconds = static_cast<GameTime>(std::time(nullptr));
-		std::vector<std::pair<uint32, GameTime>> cooldownEnds;
-		cooldownEnds.reserve(player.GetDeserializedCooldowns().size());
-		for (const auto& cooldown : player.GetDeserializedCooldowns())
+		if (!WriteSave(packet, character, *session, done))
 		{
-			cooldownEnds.emplace_back(cooldown.spellId, nowSeconds + (cooldown.remainingMs + 999) / 1000);
+			ELOG("World node " << m_worldName << " sent a save (packet " << static_cast<uint32>(packet.GetId()) << ") of character " << log_hex_digit(character) << " that cannot be read");
+			return PacketParseResult::Disconnect;
 		}
-
-		m_database.asyncRequestKeyed(characterGuid, [characterGuid](bool result)
-			{
-				if (!result)
-				{
-					WLOG("Failed to persist cooldowns for character " << log_hex_digit(characterGuid));
-				}
-			}, &IDatabase::UpdateCharacterCooldowns, characterGuid, std::move(cooldownEnds));
-
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult World::OnQuestData(auth::IncomingPacket& packet)
+	bool World::WriteSave(auth::IncomingPacket& packet, const uint64 character, const uint64 session, CharacterWriter::Done done) const
 	{
-		uint64 characterGuid = 0;
-		uint32 questId = 0;
-		QuestStatusData questData;
+		switch (packet.GetId())
+		{
+		case auth::world_realm_packet::CharacterData:
+			return m_characterWriter.WriteCharacter(character, session, packet, std::move(done),
+				[this, character](const uint32 map, const InstanceId& instance, const uint32 timePlayed, const GamePlayerS& saved) -> std::vector<CharacterClassData>
+				{
+					Player* const player = m_playerManager.GetPlayerByCharacterGuid(character);
+					if (!player)
+					{
+						return {};
+					}
 
-		if (!(packet
-			>> io::read<uint64>(characterGuid)
-			>> io::read<uint32>(questId)
-			>> questData
-			))
+					// Merges the talents and attributes of the class it plays into what the session knows of all classes, which counts from then on.
+					player->NotifyCharacterUpdate(map, instance, saved, timePlayed);
+					return player->HasCharacterGuid() ? player->GetCharacterData().knownClasses : std::vector<CharacterClassData>();
+				});
+		case auth::world_realm_packet::QuestData:
+			return m_characterWriter.WriteQuest(character, session, packet, std::move(done), [this, character](const uint32 quest, const QuestStatusData& data)
+				{
+					if (Player* const player = m_playerManager.GetPlayerByCharacterGuid(character))
+					{
+						player->NotifyQuestData(quest, data);
+					}
+				});
+		case auth::world_realm_packet::SaveInventoryItems:
+			return m_characterWriter.WriteInventory(character, session, packet, std::move(done));
+		case auth::world_realm_packet::DeleteInventoryItems:
+			return m_characterWriter.WriteInventoryRemoval(character, session, packet, std::move(done));
+		default:
+			std::vector<PersistentPetData> pets;
+			if (!ReadPersistentPets(packet, pets))
+			{
+				return false;
+			}
+			m_petModule.SavePets(character, session, std::move(pets), std::move(done));
+			return true;
+		}
+	}
+
+	PacketParseResult World::OnKeptSaves(auth::IncomingPacket& packet)
+	{
+		KeptSaves kept;
+		if (!kept.Read(packet))
 		{
 			return PacketParseResult::Disconnect;
 		}
 
-		if (Player* player = m_playerManager.GetPlayerByCharacterGuid(characterGuid))
+		ILOG("Writes " << kept.saves.size() << " saves world node " << m_worldName << " kept of character " << log_hex_digit(kept.of.character));
+		m_keptSavesWriter.Write(kept, [weakThis = weak_from_this(), of = kept.of]()
 		{
-			player->NotifyQuestData(questId, questData);
-		}
-
-		// RequestHandler
-		auto handler = [characterGuid](bool result)
-		{
-			if (!result)
+			// If the node is lost, it has asked somebody else, or has nothing to tell any more.
+			if (const auto strongThis = weakThis.lock())
 			{
-				WLOG("Failed to persist quest data for character " << log_hex_digit(characterGuid));
+				strongThis->SendPacket([&of](auth::OutgoingPacket& answer)
+				{
+					answer.Start(auth::realm_world_packet::KeptSavesDone);
+					of.Write(answer);
+					answer.Finish();
+				});
 			}
-		};
-		m_database.asyncRequestKeyed(characterGuid, std::move(handler), &IDatabase::SetQuestData, characterGuid, questId, questData);
-
+		});
 		return PacketParseResult::Pass;
+	}
+
+	void World::SendSaveDone(const uint64 character, const uint64 save, const SaveResult result) const
+	{
+		SendPacket([character, save, result](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::realm_world_packet::SaveDone);
+			packet << io::write<uint64>(character) << io::write<uint64>(save) << io::write<uint8>(result);
+			packet.Finish();
+		});
 	}
 
 	PacketParseResult World::OnTeleportRequest(auth::IncomingPacket& packet)
@@ -797,69 +740,6 @@ namespace mmo
 		}
 
 		return player->OnGroupUpdate(packet);
-	}
-
-	PacketParseResult World::OnSaveInventoryItems(auth::IncomingPacket& packet)
-	{
-		uint64 characterGuid = 0;
-		uint32 operationId = 0;
-		uint16 itemCount = 0;
-
-		if (!(packet
-			>> io::read<uint64>(characterGuid)
-			>> io::read<uint32>(operationId)
-			>> io::read<uint16>(itemCount)))
-		{
-			ELOG("Failed to parse SAVE_INVENTORY_ITEMS packet header");
-			return PacketParseResult::Disconnect;
-		}
-
-		DLOG("Received request to save " << itemCount << " inventory items for character " << log_hex_digit(characterGuid) 
-			<< " (operationId: " << operationId << ")");
-
-		// Parse all items
-		std::vector<ItemData> items;
-		items.reserve(itemCount);
-
-		for (uint16 i = 0; i < itemCount; ++i)
-		{
-			ItemData item;
-			if (!(packet >> item))
-			{
-				ELOG("Failed to parse item " << i << " in SAVE_INVENTORY_ITEMS packet");
-				return PacketParseResult::Disconnect;
-			}
-			items.push_back(item);
-		}
-
-		// Send result back to World Server. Holds the World weakly: the database pool drains its
-		// queue, so this can run after the world node disconnected and the World was destroyed.
-		std::weak_ptr weakThis{ shared_from_this() };
-		auto sendResult = [weakThis, characterGuid, operationId](bool success)
-		{
-			const auto strongThis = weakThis.lock();
-			if (!strongThis)
-			{
-				return;
-			}
-
-			strongThis->SendPacket([characterGuid, operationId, success](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::realm_world_packet::InventoryOperationResult);
-				outPacket
-					<< io::write<uint64>(characterGuid)
-					<< io::write<uint32>(operationId)
-					<< io::write<uint8>(0)  // Save operation
-					<< io::write<uint8>(success ? 1 : 0);  // Convert bool to uint8
-				outPacket.Finish();
-			});
-		};
-
-		// Call database to save items asynchronously
-		// CRITICAL: Pass items by value (copy) to ensure they persist through async operation
-		m_database.asyncRequestKeyed(characterGuid, std::move(sendResult), &IDatabase::SaveInventoryItems, characterGuid, items);
-
-		return PacketParseResult::Pass;
 	}
 
 	PacketParseResult World::OnMailDraft(auth::IncomingPacket& packet)
@@ -1005,68 +885,6 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult World::OnDeleteInventoryItems(auth::IncomingPacket& packet)
-	{
-		uint64 characterGuid = 0;
-		uint32 operationId = 0;
-		uint16 slotCount = 0;
-
-		if (!(packet
-			>> io::read<uint64>(characterGuid)
-			>> io::read<uint32>(operationId)
-			>> io::read<uint16>(slotCount)))
-		{
-			ELOG("Failed to parse DELETE_INVENTORY_ITEMS packet header");
-			return PacketParseResult::Disconnect;
-		}
-
-		DLOG("Received request to delete " << slotCount << " inventory items for character " << log_hex_digit(characterGuid)
-			<< " (operationId: " << operationId << ")");
-
-		// Parse all slot indices
-		std::vector<uint16> slots;
-		slots.reserve(slotCount);
-
-		for (uint16 i = 0; i < slotCount; ++i)
-		{
-			uint16 slot = 0;
-			if (!(packet >> io::read<uint16>(slot)))
-			{
-				ELOG("Failed to parse slot " << i << " in DELETE_INVENTORY_ITEMS packet");
-				return PacketParseResult::Disconnect;
-			}
-			slots.push_back(slot);
-		}
-
-		// Send result back to World Server. Held weakly for the same reason as in OnSaveInventoryItems.
-		std::weak_ptr weakThis{ shared_from_this() };
-		auto sendResult = [weakThis, characterGuid, operationId](bool success)
-		{
-			const auto strongThis = weakThis.lock();
-			if (!strongThis)
-			{
-				return;
-			}
-
-			strongThis->SendPacket([characterGuid, operationId, success](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::realm_world_packet::InventoryOperationResult);
-				outPacket
-					<< io::write<uint64>(characterGuid)
-					<< io::write<uint32>(operationId)
-					<< io::write<uint8>(1)  // Delete operation
-					<< io::write<uint8>(success ? 1 : 0);  // Convert bool to uint8
-				outPacket.Finish();
-			});
-		};
-
-		// Call database to delete items asynchronously
-		// CRITICAL: Pass slots by value (copy) to ensure they persist through async operation
-		m_database.asyncRequestKeyed(characterGuid, std::move(sendResult), &IDatabase::DeleteInventoryItems, characterGuid, slots);
-
-		return PacketParseResult::Pass;
-	}
-
 	PacketParseResult World::OnPlayerCharacterLeft(auth::IncomingPacket& packet)
 	{
 		auth::WorldLeftReason reason;
@@ -1136,20 +954,6 @@ namespace mmo
 		});
 	}
 
-	PacketParseResult World::OnPetData(auth::IncomingPacket& packet)
-	{
-		uint64 characterGuid = 0;
-		std::vector<PersistentPetData> pets;
-		if (!(packet >> io::read<uint64>(characterGuid)) || !ReadPersistentPets(packet, pets))
-		{
-			ELOG("Failed to read PetData packet");
-			return PacketParseResult::Disconnect;
-		}
-
-		m_petModule.SavePets(characterGuid, std::move(pets));
-		return PacketParseResult::Pass;
-	}
-
 	PacketParseResult World::OnCreatePet(auth::IncomingPacket& packet)
 	{
 		uint64 characterGuid = 0;
@@ -1160,10 +964,17 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
+		const std::optional<uint64> session = m_manager.GetCharacterClaims().GetSession(characterGuid);
+		if (!session)
+		{
+			ELOG("World node " << m_worldName << " wants a pet for character " << log_hex_digit(characterGuid) << ", which this worker does not have");
+			return PacketParseResult::Pass;
+		}
+
 		// The answer goes to the node the character is on when the pet exists, which is not this one
 		// if the character changed its node meanwhile (then the next join hands the pet over).
 		PlayerManager& playerManager = m_playerManager;
-		m_petModule.CreatePet(characterGuid, request, [&playerManager, characterGuid](const PersistentPetData& created)
+		m_petModule.CreatePet(characterGuid, *session, request, [&playerManager, characterGuid](const PersistentPetData& created)
 		{
 			const Player* player = playerManager.GetPlayerByCharacterGuid(characterGuid);
 			if (!player)

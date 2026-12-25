@@ -169,13 +169,15 @@ namespace mmo
 		///        of detail of the plants in the others. Cheap — only toggles per-cell chunk visibility flags. Call once per frame. Does nothing
 		///        useful when view distance is unlimited or the system is globally hidden.
 		/// @param cameraPosition The current camera world position.
-		void UpdateViewDistance(const Vector3& cameraPosition);
+		/// @param deltaSeconds Time since the last call, moves the transitions between levels of detail on.
+		void UpdateViewDistance(const Vector3& cameraPosition, float deltaSeconds);
 
 		/// @brief Like UpdateViewDistance for one camera position, but keeps every cell that is within the
 		///        view distance of any of several positions.
 		/// @param viewpoints The positions, e.g. the whole path of a cutscene shot: as long as they do not
 		///        change, no cell appears or disappears while the camera moves between them.
-		void UpdateViewDistance(const std::vector<Vector3>& viewpoints);
+		/// @param deltaSeconds Time since the last call, moves the transitions between levels of detail on.
+		void UpdateViewDistance(const std::vector<Vector3>& viewpoints, float deltaSeconds);
 
 	private:
 		/// @brief Integer cell coordinate in cell space.

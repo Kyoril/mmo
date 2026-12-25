@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "world_server_inventory_repository.h"
 #include "realm_connector.h"
@@ -172,24 +172,18 @@ bool WorldServerInventoryRepository::Commit()
         std::vector<ItemData> items;
         items.push_back(ToItemData(item));
 
-        // Generate operation ID (for now, use 0 - will be enhanced with proper tracking)
-        const uint32 operationId = 0;
-
         // Send to realm server via RealmConnector
-        m_realmConnector.SendSaveInventoryItems(characterId, operationId, items);
+        m_realmConnector.SendSaveInventoryItems(characterId, items);
         return true;
     }
 
     bool WorldServerInventoryRepository::SendDeleteItemPacket(uint64 characterId, uint16 slot)
     {
-        // Generate operation ID (for now, use 0 - will be enhanced with proper tracking)
-        const uint32 operationId = 0;
-
         // Send delete packet to realm server
         std::vector<uint16> slots;
         slots.push_back(slot);
 
-        m_realmConnector.SendDeleteInventoryItems(characterId, operationId, slots);
+        m_realmConnector.SendDeleteInventoryItems(characterId, slots);
         return true;
     }
 
@@ -218,19 +212,16 @@ bool WorldServerInventoryRepository::Commit()
             }
         }
 
-        // Generate operation ID (for now, use 0 - will be enhanced with proper tracking)
-        const uint32 operationId = 0;
-
         // Send batch save packet if any saves
         if (!itemsToSave.empty())
         {
-            m_realmConnector.SendSaveInventoryItems(characterId, operationId, itemsToSave);
+            m_realmConnector.SendSaveInventoryItems(characterId, itemsToSave);
         }
 
         // Send batch delete packet if any deletes
         if (!slotsToDelete.empty())
         {
-            m_realmConnector.SendDeleteInventoryItems(characterId, operationId, slotsToDelete);
+            m_realmConnector.SendDeleteInventoryItems(characterId, slotsToDelete);
         }
 
         return true;

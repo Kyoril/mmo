@@ -6,6 +6,7 @@
 #include "base/constants.h"
 #include "messaging/message_bus.h"
 #include "node_id.h"
+#include "realm_link/character_stay.h"
 
 #include <functional>
 #include <optional>
@@ -39,17 +40,22 @@ namespace mmo
 		void EndUse(uint64 character, uint64 claim);
 
 		/// A world node is about to get the character, instead of any other.
-		void SetNode(uint64 character, NodeId node);
+		/// @returns This stay, later than those on the nodes before.
+		CharacterStay SetNode(uint64 character, NodeId node);
 
 		/// A world node has saved and removed the character, or did not take it.
 		/// @returns false if the node was not the one that had it, which is no news then.
 		bool RemoveNode(uint64 character, NodeId node);
 
-		/// A world node is lost.
-		void RemoveNode(NodeId node);
+		/// The link to a world node is lost. Characters that were there are given back with a hint: the node may keep saves that did
+		/// not arrive here, and they are written before somebody else gets the character.
+		void OnNodeLost(NodeId node, uint64 link);
 
 		/// Gets the world node that has the character or was asked to take it.
 		[[nodiscard]] std::optional<NodeId> GetNode(uint64 character) const;
+
+		/// Gets the session number of a character this worker has. Everything that is written for it carries this number.
+		[[nodiscard]] std::optional<uint64> GetSession(uint64 character) const;
 
 		/// Whether nobody uses a character or asks for one any more, and everything about them is written.
 		[[nodiscard]] bool IsEmpty() const { return m_held.empty() && m_asked == 0 && m_writing == 0; }
@@ -58,8 +64,16 @@ namespace mmo
 		struct Held
 		{
 			uint64 claim = 0;
+			uint64 session = 0;
 			bool isUsed = true;
 			std::optional<NodeId> node;
+
+			/// How often the character was sent to a node.
+			uint32 stays = 0;
+
+			/// The node that may keep saves of it, 0 if there is none, and the link it was lost with.
+			NodeId keeper = 0;
+			uint64 link = 0;
 		};
 
 		using HeldCharacters = std::unordered_map<uint64, Held>;
@@ -69,7 +83,7 @@ namespace mmo
 		/// @returns The one after it if it was given back.
 		HeldCharacters::iterator GiveBackUnneeded(HeldCharacters::iterator held);
 
-		void Release(uint64 character, uint64 claim);
+		void Release(uint64 character, uint64 claim, NodeId keeper = 0, uint64 link = 0);
 
 	private:
 		MessageBus& m_bus;

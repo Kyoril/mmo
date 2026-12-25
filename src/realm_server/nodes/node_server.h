@@ -5,6 +5,7 @@
 #include "base/signal.h"
 #include "messaging/message_bus.h"
 #include "node_id.h"
+#include "realm_link/kept_saves.h"
 #include "realm_link/link_proof.h"
 #include "realm_link/link_server.h"
 #include "services/operations/operations_service.h"
@@ -62,6 +63,15 @@ namespace mmo
 		/// Fired when a node could not carry out RequestShard.
 		signal<void(const InstanceId& id)> shardFailed;
 
+		/// Fired when a node and a worker got a new link. The numbers of links only rise.
+		signal<void(NodeId node, WorkerId worker, uint64 link)> linked;
+
+		/// Fired when a node has given up its link to a worker, for whatever reason, and says what it keeps.
+		signal<void(NodeId node, const WorkerLinkReport& report)> linkReported;
+
+		/// Fired when what a node kept of a character is written.
+		signal<void(NodeId node, const KeptStay& kept)> keptWritten;
+
 		/// Fired once when a node is given up.
 		signal<void(NodeId node)> lost;
 
@@ -92,6 +102,13 @@ namespace mmo
 
 		/// Tells a node to end for good.
 		void StopNode(NodeId node);
+
+		/// Has a node have written what it keeps of a character.
+		/// @param session The session number to write with.
+		void WriteKept(NodeId node, const KeptStay& kept, uint64 session);
+
+		/// Tells a node that nobody needs what it keeps of a character.
+		void ForgetKept(NodeId node, const KeptStay& kept);
 
 		/// Checks the links. To be called several times a second.
 		void Update() { m_server.Update(); }

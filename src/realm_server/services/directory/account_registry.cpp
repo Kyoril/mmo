@@ -87,6 +87,26 @@ namespace mmo
 		}
 	}
 
+	void AccountRegistry::RemoveWorker(const WorkerId worker)
+	{
+		std::vector<std::pair<uint64, uint64>> lost;
+		for (const auto& [account, sessions] : m_accounts)
+		{
+			for (const Session& session : sessions)
+			{
+				if (session.worker == worker)
+				{
+					lost.emplace_back(account, session.connection);
+				}
+			}
+		}
+
+		for (const auto& [account, connection] : lost)
+		{
+			Close(account, worker, connection);
+		}
+	}
+
 	void AccountRegistry::KickAll(const uint64 account, const Reason& reason)
 	{
 		if (const auto it = m_accounts.find(account); it != m_accounts.end())

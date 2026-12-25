@@ -112,6 +112,17 @@ namespace mmo
 		}
 	};
 
+	enum class WorkerState : uint8
+	{
+		Active,
+
+		/// Gets no new players, those it has stay.
+		Draining,
+
+		/// Its connection is interrupted. Gets no new players until it is back.
+		Away
+	};
+
 	/// Answer to ListWorkers.
 	struct WorkerList
 	{
@@ -124,18 +135,25 @@ namespace mmo
 			/// The name it logged in with, empty for the only process of a realm.
 			String name;
 			WorkerLoad load;
+			WorkerState state = WorkerState::Active;
 
 			bool operator==(const Entry& other) const = default;
 
 			void Write(io::Writer& writer) const
 			{
-				writer << io::write<uint16>(worker) << io::write_dynamic_range<uint8>(name);
+				writer << io::write<uint16>(worker) << io::write_dynamic_range<uint8>(name) << io::write<uint8>(static_cast<uint8>(state));
 				load.Write(writer);
 			}
 
 			[[nodiscard]] bool Read(io::Reader& reader)
 			{
-				return reader >> io::read<uint16>(worker) >> io::read_container<uint8>(name) && load.Read(reader);
+				uint8 value = 0;
+				if (!(reader >> io::read<uint16>(worker) >> io::read_container<uint8>(name) >> io::read<uint8>(value)) || value > static_cast<uint8>(WorkerState::Away))
+				{
+					return false;
+				}
+				state = static_cast<WorkerState>(value);
+				return load.Read(reader);
 			}
 		};
 
@@ -154,5 +172,51 @@ namespace mmo
 
 		void Write(io::Writer&) const {}
 		[[nodiscard]] bool Read(io::Reader&) { return true; }
+	};
+
+	/// Answer to DrainWorker and KeepWorker.
+	struct WorkerOrderResult
+	{
+		static constexpr MessageId Id = MessageId::WorkerOrderResult;
+
+		enum Type : uint8
+		{
+			Done,
+
+			/// There is no such worker.
+			Unknown,
+
+			/// The only process of a realm takes its players itself.
+			OwnProcess
+		};
+
+		uint8 result = Unknown;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(result); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint8>(result)); }
+	};
+
+	/// Request to the gate: a worker is to get no new players. It is over when the process is replaced.
+	struct DrainWorker
+	{
+		static constexpr MessageId Id = MessageId::DrainWorker;
+		using Answer = WorkerOrderResult;
+
+		WorkerId worker = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint16>(worker); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint16>(worker)); }
+	};
+
+	/// Request to the gate: a worker is to get players again.
+	struct KeepWorker
+	{
+		static constexpr MessageId Id = MessageId::KeepWorker;
+		using Answer = WorkerOrderResult;
+
+		WorkerId worker = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint16>(worker); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint16>(worker)); }
 	};
 }

@@ -169,6 +169,12 @@ namespace mmo
 		return it != m_members.end() ? &it->second.member : nullptr;
 	}
 
+	bool LinkServer::IsConnected(const uint64 number) const
+	{
+		const auto it = m_members.find(number);
+		return it != m_members.end() && it->second.client;
+	}
+
 	void LinkServer::ForEach(const std::function<void(const LinkMember&, LinkSession&)>& callback) const
 	{
 		for (const auto& [number, entry] : m_members)

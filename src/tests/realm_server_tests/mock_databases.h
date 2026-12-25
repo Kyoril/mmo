@@ -113,13 +113,19 @@ struct MockPetDatabase : IPetDatabase
         uint64 characterId;
         std::vector<PersistentPetData> pets;
         std::vector<uint64> removedPetIds;
+        uint64 session = 0;
+        bool isComplete = false;
     };
     std::vector<SaveCall> saves;
 
     /// Indices (0-based, in call order) of SaveCharacterPets calls that fail. A failing call is
-    /// recorded in saves and then throws, as a failed transaction does.
+    /// recorded in saves.
     std::set<size_t> failingSaves;
+
+    /// Whether they throw instead of saying so.
+    bool isThrowing = false;
     std::vector<std::pair<uint64, PersistentPetData>> creations;
+    std::vector<uint64> creationSessions;
     std::vector<uint64> deletedCharacters;
 
     std::optional<std::vector<PersistentPetData>> LoadCharacterPets(uint64 characterId) override
@@ -133,18 +139,24 @@ struct MockPetDatabase : IPetDatabase
         return it != petsByCharacter.end() ? it->second : std::vector<PersistentPetData>{};
     }
 
-    void SaveCharacterPets(uint64 characterId, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds) override
+    SaveResult SaveCharacterPets(uint64 characterId, uint64 session, const std::vector<PersistentPetData>& pets, const std::vector<uint64>& removedPetIds, bool isComplete) override
     {
-        saves.push_back({ characterId, pets, removedPetIds });
+        saves.push_back({ characterId, pets, removedPetIds, session, isComplete });
         if (failingSaves.count(saves.size() - 1) != 0)
         {
-            throw std::runtime_error("save failed");
+            if (isThrowing)
+            {
+                throw std::runtime_error("save failed");
+            }
+            return SaveResult::Failed;
         }
+        return SaveResult::Written;
     }
 
-    uint64 CreateCharacterPet(uint64 characterId, const PersistentPetData& pet) override
+    uint64 CreateCharacterPet(uint64 characterId, uint64 session, const PersistentPetData& pet) override
     {
         creations.emplace_back(characterId, pet);
+        creationSessions.push_back(session);
         if (nextPetId == 0)
         {
             return 0;

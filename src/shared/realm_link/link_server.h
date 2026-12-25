@@ -85,6 +85,9 @@ namespace mmo
 		/// Gets a member, or nullptr if there is none with this number.
 		[[nodiscard]] const LinkMember* FindMember(uint64 number) const;
 
+		/// Whether a member is connected right now. If not, it is either away for a moment or there is none with this number.
+		[[nodiscard]] bool IsConnected(uint64 number) const;
+
 		/// Calls a function for every member, by number.
 		void ForEach(const std::function<void(const LinkMember& member, LinkSession& session)>& callback) const;
 
