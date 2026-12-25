@@ -3,6 +3,7 @@ mmo_add_test(realm_server_tests
 	log
 	game
 	game_server
+	realm_link
 	game_protocol
 	auth_protocol
 	math
@@ -17,11 +18,12 @@ mmo_add_test(realm_server_tests
 target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/database.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/message_bus.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/message_channel.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/link_session.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/bus_link.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/hub_server.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/hub_connector.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/peer_links.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/nodes/node_server.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/node_links.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/directory_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/administration/account_deletion_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/account_registry.cpp

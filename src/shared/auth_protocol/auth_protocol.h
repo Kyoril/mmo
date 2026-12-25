@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000013;
+		constexpr uint32 ProtocolVersion = 0x00000014;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -90,7 +90,6 @@ namespace mmo
 			};
 		}
 
-
 		////////////////////////////////////////////////////////////////////////////////
 		// BEGIN: Login <-> Realm section
 
@@ -143,7 +142,6 @@ namespace mmo
 				AccountDeletionsRequest = 0x04,
 			};
 		}
-		
 
 		////////////////////////////////////////////////////////////////////////////////
 		// BEGIN: Links between the processes of a realm
@@ -153,42 +151,37 @@ namespace mmo
 		{
 			enum Type
 			{
-				/// Worker: protocol versions and name. Hub: result, and the challenge of the login.
+				/// Who logs in: its kind, protocol versions and name. Hub: result, and the challenge of the login.
 				LogonChallenge = 0x00,
-				/// Worker: its proof. Hub: result, and its own proof.
+				/// Who logs in: its proof. Hub: result, and its own proof.
 				LogonProof = 0x01,
 				/// After the login, both sides: who they are and what they have received before.
 				Resume = 0x02,
-				/// A message of the message bus. Its number comes first, but not between workers.
+				/// Something to deliver. Its number comes first, but not between workers.
 				Message = 0x03,
 				/// The number of the last message that arrived, also as a sign of life. Empty between workers.
 				Confirm = 0x04,
-				/// Hub: the other workers, their addresses and the secrets for the links to them.
-				Peers = 0x05,
-				/// Between workers, both sides: number and nonce.
+				/// Between those who know each other through the hub, both sides: kind, number, number of the link and nonce.
 				PeerHello = 0x06,
-				/// Between workers: proof of the secret from the hub.
+				/// Between the same: proof of the secret from the hub, and to a world node what has arrived before.
 				PeerProof = 0x07,
+				/// Both sides: ends the link on purpose. Everything before it has been sent.
+				Goodbye = 0x08,
 			};
 		}
 
 		// END: Links between the processes of a realm
 		////////////////////////////////////////////////////////////////////////////////
 
-
 		////////////////////////////////////////////////////////////////////////////////
 		// BEGIN: Realm <-> World section
 
-		/// Enumerates possible op codes which a realm server can send to a world server.
+		/// Enumerates possible op codes which a realm server can send to a world server. They are the content of
+		/// realm_link_packet::Message, over the link to the hub or to a worker.
 		namespace realm_world_packet
 		{
 			enum Type
 			{
-				/// Sent as response to a worlds LogonChallenge packet for authentication.
-				LogonChallenge = 0x00,
-				/// Sent as response to a worlds LogonProof packet for authentication.
-				LogonProof = 0x01,
-
 				/// Sent when a player character wants to join a world instance.
 				PlayerCharacterJoin = 0x02,
 				/// Sent when a player character should leave his world instance on this world node.
@@ -294,19 +287,19 @@ namespace mmo
 				/// The time of a closing shard is up: trades are cancelled, loot rolls are decided, and
 				/// nothing of that kind begins any more. Payload: InstanceId.
 				EndShard,
+
+				/// From the hub: all workers of the realm, each with a link of its own to this node. Whoever is missing, or has
+				/// another link than before, is lost. Payload: uint16 count, count x (uint16 worker, uint64 link, address, uint16
+				/// port, NodeKey secret). An empty address stands for the place where the node reached the hub.
+				Workers,
 			};
 		}
 
-		/// Enumerates possible op codes which a world server can send to a realm server.
+		/// Enumerates possible op codes which a world server can send to a realm server, see realm_world_packet.
 		namespace world_realm_packet
 		{
 			enum Type
 			{
-				/// Sent right after successful connect to initiate authentication (handshake).
-				LogonChallenge = 0x00,
-				/// Sent after the login servers LogonChallenge response to finish authentication.
-				LogonProof = 0x01,
-
 				/// Tells the realm what the sending world node offers. Payload: uint16-prefixed list of the
 				/// map ids it can host, uint32 playerCapacity (players it is meant to carry).
 				PropagateMapList = 0x02,
@@ -400,10 +393,11 @@ namespace mmo
 				/// uint32 number of orders for the character (IsCharacterOrder) the node carried out since
 				/// HandOverCharacter, game::CharacterTransit.
 				CharacterTransit,
+
+				/// To the hub: the link to a worker was given up. Answered with Workers. Payload: uint16 worker, uint64 link.
+				WorkerLinkLost,
 			};
 		}
-
-
 
 		////////////////////////////////////////////////////////////////////////////////
 		// Typedefs

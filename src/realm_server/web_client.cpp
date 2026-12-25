@@ -4,6 +4,7 @@
 
 #include "cluster_report.h"
 #include "database.h"
+#include "nodes/node_server.h"
 #include "rest_forms.h"
 #include "server_login.h"
 #include "services/administration/administration_messages.h"
@@ -11,8 +12,6 @@
 #include "services/operations/operations_messages.h"
 #include "services/placement/placement_messages.h"
 #include "web_service.h"
-#include "sessions/world.h"
-#include "sessions/world_manager.h"
 
 #include "base/clock.h"
 #include "base/localization.h"
@@ -97,8 +96,7 @@ namespace mmo
 		{
 			const auto& arguments = request.getPostFormArguments();
 			const auto name = arguments.find("name");
-			const std::shared_ptr<World> world = name != arguments.end() ? service.GetWorldManager().GetWorldByName(name->second) : nullptr;
-			return world ? world->GetNodeId() : 0;
+			return name != arguments.end() ? service.GetNodes().FindByName(name->second).value_or(0) : 0;
 		}
 
 		/// Reads the id of a shard as a text that no shard matches if there is none. An empty one would match any.
@@ -304,14 +302,14 @@ namespace mmo
 				json content = { { "shards", json::array() }, { "queues", json::array() } };
 				for (const DescribedShard& shard : cluster.shards)
 				{
-					const std::shared_ptr<World> node = service.GetWorldManager().GetWorldById(shard.node);
+					const std::optional<NodeServer::Description> node = service.GetNodes().Find(shard.node);
 					json entry = {
 						{ "id", shard.id.to_string() },
 						{ "map", shard.map },
 						{ "node", shard.node },
 						{ "state", GetShardStateName(static_cast<ShardState>(shard.state)) },
 						{ "players", shard.players },
-						{ "direct", node && node->IsDirect() },
+						{ "direct", node && node->isDirect },
 						{ "languages", json::object() }
 					};
 					if (shard.isClosing != 0)
@@ -373,7 +371,7 @@ namespace mmo
 			auto name = names.begin();
 			for (const DescribedNode& node : cluster.nodes)
 			{
-				const std::shared_ptr<World> world = service.GetWorldManager().GetWorldById(node.id);
+				const std::optional<NodeServer::Description> description = service.GetNodes().Find(node.id);
 				json players = json::array();
 				for (size_t i = 0; i < node.dungeonPlayers.size() && name != names.end(); ++i, ++name)
 				{
@@ -384,7 +382,7 @@ namespace mmo
 				}
 				content["nodes"].push_back({
 					{ "id", node.id },
-					{ "name", world ? world->GetWorldName() : String() },
+					{ "name", description ? description->name : String() },
 					{ "state", node.isRetiring != 0 ? "retiring" : "active" },
 					{ "players", node.players },
 					{ "capacity", node.capacity },
@@ -560,10 +558,10 @@ namespace mmo
 			return id;
 		}
 
-		uint32 getPlayers(const NodeList& nodes, const std::shared_ptr<World>& world)
+		uint32 getPlayers(const NodeList& nodes, const std::optional<NodeId> node)
 		{
-			const auto node = std::ranges::find_if(nodes.nodes, [&world](const ListedNode& listed) { return world && listed.id == world->GetNodeId(); });
-			return node != nodes.nodes.end() ? node->players : 0;
+			const auto listed = std::ranges::find_if(nodes.nodes, [node](const ListedNode& entry) { return entry.id == node; });
+			return listed != nodes.nodes.end() ? listed->players : 0;
 		}
 
 		void getWorlds(WebService& service, const Request&, const Answer& answer)
@@ -580,15 +578,15 @@ namespace mmo
 				json list = json::array();
 				for (const WorldListEntry& entry : *worlds)
 				{
-					const std::shared_ptr<World> world = service.GetWorldManager().GetWorldByWorldId(entry.id);
+					const std::optional<NodeId> node = service.GetNodes().FindRegistered(entry.id);
 					list.push_back({
 						{ "id", entry.id },
 						{ "name", entry.name },
 						{ "lastLogin", entry.lastLogin },
 						{ "lastIp", entry.lastIp },
 						{ "lastBuild", entry.lastBuild },
-						{ "connected", world != nullptr },
-						{ "players", getPlayers(nodes, world) }
+						{ "connected", node.has_value() },
+						{ "players", getPlayers(nodes, node) }
 					});
 				}
 				sendJson(answer, { { "worlds", list } });
@@ -607,8 +605,8 @@ namespace mmo
 			const auto force = arguments.find("force");
 			ask(service, Placement, ListNodes(), answer, [&service, answer, id = *id, isForced = force != arguments.end() && force->second == "1"](const NodeList& nodes)
 			{
-				const std::shared_ptr<World> world = service.GetWorldManager().GetWorldByWorldId(id);
-				if (const uint32 players = getPlayers(nodes, world); players > 0 && !isForced)
+				const std::optional<NodeId> node = service.GetNodes().FindRegistered(id);
+				if (const uint32 players = getPlayers(nodes, node); players > 0 && !isForced)
 				{
 					sendJson(answer, { { "status", "NODE_HAS_PLAYERS" }, { "message", "Players are on this world node" }, { "players", players } }, Status::Conflict);
 					return;
@@ -629,9 +627,9 @@ namespace mmo
 					{
 						service.GetClusterReport().RemoveRegisteredNode(deleted->name);
 					}
-					if (world)
+					if (node)
 					{
-						world->Disconnect();
+						service.GetNodes().Remove(*node);
 					}
 					sendJson(answer, { { "status", "SUCCESS" } });
 				});

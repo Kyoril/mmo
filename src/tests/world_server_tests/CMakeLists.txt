@@ -10,6 +10,7 @@ mmo_add_test(world_server_tests
 
 # Only the parts under test are compiled in, which keeps the suite free of game data and Lua.
 target_sources(world_server_tests PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}/../../world_server/character_workers.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../world_server/configuration.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../world_server/player_server.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../world_server/prepared_characters.cpp

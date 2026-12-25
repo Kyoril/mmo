@@ -180,7 +180,6 @@ namespace mmo
 
 		// TODO
 
-
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 		// World Instance manager setup
 		/////////////////////////////////////////////////////////////////////////////////////////////////
@@ -242,11 +241,12 @@ namespace mmo
 		{
 			return 1;
 		}
-		realmConnector->Login(config.realmServerAddress, config.realmServerPort, config.realmServerAuthName, config.realmServerPassword);
 		realmConnector->SetPlayerCapacity(static_cast<uint32>(std::min<size_t>(config.maxPlayers, std::numeric_limits<uint32>::max())));
 		realmConnector->SetCharacterSaveInterval(config.characterSaveSeconds * constants::OneSecond);
 		realmConnector->SetFallDamageConfig(config.fallDamageMinHeight, config.fallDamageLethalHeight);
 		realmConnector->SetBugReporting(subsystems, bugReports);
+		realmConnector->Login(config.realmServerAddress, config.realmServerPort, config.realmServerAuthName, config.realmServerPassword);
+		realmConnector->Update();
 		bugReports.Start();
 
 		/////////////////////////////////////////////////////////////////////////////////////////////////
@@ -254,8 +254,6 @@ namespace mmo
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 
 		// TODO
-
-
 
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 		// Graceful shutdown
@@ -266,7 +264,7 @@ namespace mmo
 
 		// Shared by the signal handler and a realm-ordered shutdown; safe to call twice.
 		bool worldStopped = false;
-		const std::function<void()> stopWorld = [&realmConnector, &worldInstanceManager, &shutdownSignals, &timerQueue, &timer, &bugReports, &worldStopped]()
+		const std::function<void()> stopWorld = [&ioService, &realmConnector, &worldInstanceManager, &shutdownSignals, &timerQueue, &timer, &bugReports, &worldStopped]()
 		{
 			if (worldStopped)
 			{
@@ -276,18 +274,26 @@ namespace mmo
 
 			ILOG("Stopping the world server cleanly");
 
-			// Save first, while the instances still run and the realm link is still open. On the
-			// realm-ordered path nobody is left by now; on SIGTERM (docker stop, which hits the realm
-			// and its world nodes at the same time) this is what keeps the players' progress.
-			if (realmConnector)
+			// Save first, while the instances still run. This closes the connections of the players and the port they
+			// arrive on. The links to the realm stay until it has confirmed every save: on the realm-ordered path nobody
+			// is left by now, but on SIGTERM (docker stop, which hits the realm and its world nodes at the same time) this
+			// is what keeps the players' progress.
+			realmConnector->Leave([&ioService, &timerQueue, &shutdownSignals]()
 			{
-				realmConnector->RemoveAllPlayers();
-			}
+				ILOG("The world node has left the realm");
 
-			// Both queues hold an armed asio timer on the io_service, which is outstanding work.
-			// The reconnect delay lives in one of them, so stopping them is also what keeps the
-			// world node from dialling the realm back up mid-shutdown.
-			timerQueue.Stop();
+				// Not from inside one of its own events. An armed timer is outstanding work of the io_service.
+				asio::post(ioService, [&timerQueue]() { timerQueue.Stop(); });
+
+				// The pending async_wait on the signal set is itself outstanding io_service work.
+				// Left armed, the service would never run dry and ioService.run() would never return.
+				if (shutdownSignals)
+				{
+					asio::error_code error;
+					shutdownSignals->cancel(error);
+				}
+			});
+
 			timer.Stop();
 
 			// The world tick re-arms itself every 30ms, so it never stops being outstanding work
@@ -296,26 +302,11 @@ namespace mmo
 
 			// The bug report health check re-arms a timer, and the uploader owns a thread.
 			bugReports.Stop();
-
-			// Closes the link to the realm, the connections of the players and the port they arrive on.
-			// It also stops the reconnect loop, which would otherwise dial back in mid-shutdown.
-			if (realmConnector)
-			{
-				realmConnector->Shutdown();
-			}
-
-			// The pending async_wait on the signal set is itself outstanding io_service work.
-			// Left armed, the service would never run dry and ioService.run() would never return.
-			if (shutdownSignals)
-			{
-				asio::error_code error;
-				shutdownSignals->cancel(error);
-			}
 		};
 		shutdownSignals = InstallShutdownHandler(ioService, [&stopWorld]() { stopWorld(); });
 
-		// The realm's order arrives inside the realm connector's packet handler, and stopping closes
-		// that very connection, so it runs as its own handler instead.
+		// The realm's order arrives inside the realm connector's packet handler, and stopping ends
+		// that very link, so it runs as its own handler instead.
 		const scoped_connection realmShutdown{ realmConnector->shutdownRequested.connect([&ioService, &stopWorld]()
 		{
 			ioService.post([&stopWorld]() { stopWorld(); });

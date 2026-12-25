@@ -27,53 +27,41 @@
 #include "game_server/objects/game_player_s.h"
 #include "proto_data/project.h"
 
-
 namespace mmo
 {
 	World::World(
+		const NodeKnown& node,
+		LinkSession& link,
 		TimerQueue& timerQueue,
 		WorldManager& worldManager,
 		PlayerManager& playerManager,
-		AsyncDatabase& database, 
-		std::shared_ptr<Client> connection, 
-		const String & address,
+		AsyncDatabase& database,
 		const proto::Project& project,
 		PetModule& petModule)
-		: m_timerQueue(timerQueue)
+		: m_nodeId(node.node)
+		, m_worldName(node.name)
+		, m_publicAddress(node.address)
+		, m_publicPort(node.port)
+		, m_link(&link)
+		, m_timerQueue(timerQueue)
 		, m_manager(worldManager)
 		, m_playerManager(playerManager)
 		, m_database(database)
-		, m_connection(std::move(connection))
-		, m_address(address)
 		, m_project(project)
 		, m_petModule(petModule)
-		, m_nodeId(worldManager.GenerateNodeId())
 	{
-		m_connection->setListener(*this);
-
-		RegisterPacketHandler(auth::world_realm_packet::LogonChallenge, *this, &World::OnLogonChallenge);
 	}
 
-	void World::Disconnect()
-	{
-		Destroy();
-	}
-
-	void World::Destroy()
+	void World::OnLost()
 	{
 		// The manager holds the last reference in most cases and drops it below.
 		const std::shared_ptr<World> keepAlive = shared_from_this();
+		ILOG("World node " << m_worldName << " is gone");
+		m_link = nullptr;
 
 		destroyed(*this);
 
-		m_connection->resetListener();
-
-		// close(), not reset(). Dropping the shared_ptr leaves the connection alive -- the
-		// outstanding async_read holds its own reference -- so the socket stayed open with a null
-		// listener and the world node never saw a disconnect.
-		m_connection->close();
-
-		m_manager.WorldDisconnected(*this);
+		m_manager.RemoveWorld(*this);
 		m_manager.GetCharacterClaims().RemoveNode(m_nodeId);
 
 		// Characters on their way to this node would wait on the loading screen forever. Last, so a
@@ -84,335 +72,40 @@ namespace mmo
 		}
 	}
 
-	void World::connectionLost()
+	PacketParseResult World::HandlePacket(auth::IncomingPacket& packet)
 	{
-		ILOG("World node " << m_address << " disconnected");
-		Destroy();
-	}
-
-	void World::connectionMalformedPacket()
-	{
-		ILOG("World node " << m_address << " sent malformed packet");
-		Destroy();
-	}
-
-	PacketParseResult World::connectionPacketReceived(auth::IncomingPacket & packet)
-	{
-		const auto packetId = packet.GetId();
-		const CrashContextScope crashContext("world node packet 0x%02x from %s",
-			static_cast<uint32>(packetId), m_address.c_str());
-		bool isValid = true;
-
-		PacketHandler handler = nullptr;
-
+		const CrashContextScope crashContext("world node packet 0x%02x from %s", static_cast<uint32>(packet.GetId()), m_worldName.c_str());
+		switch (packet.GetId())
 		{
-			// Lock packet handler access
-			std::scoped_lock lock{ m_packetHandlerMutex };
-
-			// Check for packet handlers
-			const auto handlerIt = m_packetHandlers.find(packetId);
-			if (handlerIt == m_packetHandlers.end())
-			{
-				WLOG("Packet 0x" << std::hex << static_cast<uint32>(packetId) << " is either unhandled or simply currently not handled");
-				return PacketParseResult::Pass;
-			}
-
-			handler = handlerIt->second;
-		}
-
-		// Execute the packet handler and return the result
-		return handler(packet);
-	}
-
-	PacketParseResult World::OnLogonChallenge(auth::IncomingPacket& packet)
-	{
-		ClearPacketHandler(auth::world_realm_packet::LogonChallenge);
-
-		// Read the packet data
-		if (!(packet
-			>> io::read<uint8>(m_version1)
-			>> io::read<uint8>(m_version2)
-			>> io::read<uint8>(m_version3)
-			>> io::read<uint16>(m_build)
-			>> io::read<uint32>(m_authProtocol)
-			>> io::read<uint32>(m_gameProtocol)
-			>> io::read_container<uint8>(m_worldName)))
-		{
-			// The overwhelmingly likely cause, so say it rather than making the operator guess.
-			// A world server built before the protocol version fields were added sends eight
-			// fewer bytes, and its world name is consumed as the two version values; the name
-			// length byte then lands past the end of the payload and this read fails. Only a
-			// world name of roughly forty characters or more would survive to be rejected as a
-			// version mismatch below, so this branch -- not that one -- is where an outdated
-			// world node actually ends up.
-			WLOG("Malformed logon challenge from a world node at " << m_address
-				<< ". A world server that predates auth protocol version " << auth::ProtocolVersion
-				<< " does not send the protocol version fields and fails here."
-				<< " Rebuild the world and realm servers from the same revision.");
-			return PacketParseResult::Disconnect;
-		}
-
-		// Write the login attempt to the logs
-		ILOG("Received logon challenge for world " << m_worldName << "...");
-
-		// Until now this link negotiated no version at all, which made it the weakest of the
-		// three: the realm and world exchange auth packets directly AND proxy game packets
-		// through each other, so both protocols have to match, and a mismatch showed up only as
-		// a misparsed packet somewhere downstream of a successful handshake.
-		if (m_authProtocol != auth::ProtocolVersion || m_gameProtocol != game::ProtocolVersion)
-		{
-			const bool authMismatch = m_authProtocol != auth::ProtocolVersion;
-
-			// Both are reported when both differ. Reporting only the first would have the
-			// operator rebuild, reconnect, and meet the second one on the next attempt.
-			if (authMismatch)
-			{
-				WLOG("World node " << m_worldName << " uses auth protocol version " << m_authProtocol
-					<< ", this realm server speaks " << auth::ProtocolVersion << " - rejecting");
-			}
-			if (m_gameProtocol != game::ProtocolVersion)
-			{
-				WLOG("World node " << m_worldName << " uses game protocol version " << m_gameProtocol
-					<< ", this realm server speaks " << game::ProtocolVersion << " - rejecting");
-			}
-
-			const uint32 reported = authMismatch ? m_authProtocol : m_gameProtocol;
-			const uint32 expected = authMismatch ? auth::ProtocolVersion : game::ProtocolVersion;
-
-			// Answers the challenge it asked for: the world node is waiting on a LogonChallenge
-			// response and would not recognise anything else.
-			const auth::AuthResult versionResult = reported < expected ?
-				auth::auth_result::FailVersionUpdate : auth::auth_result::FailVersionInvalid;
-			m_connection->sendSinglePacket([versionResult](auth::OutgoingPacket& outPacket) {
-				outPacket.Start(auth::realm_world_packet::LogonChallenge);
-				outPacket << io::write<uint8>(versionResult);
-				outPacket.Finish();
-			});
-
-			return PacketParseResult::Disconnect;
-		}
-
-		// RequestHandler
-		std::weak_ptr weakThis{ shared_from_this() };
-		auto handler = [weakThis](std::optional<WorldAuthData> result) {
-			if (auto strongThis = weakThis.lock())
-			{
-				// The temporary result
-				auth::AuthResult authResult = auth::auth_result::FailWrongCredentials;
-				SrpChallenge challenge;
-				if (result)
-				{
-					BigNumber s;
-					s.setHexStr(result->s);
-					BigNumber v;
-					v.setHexStr(result->v);
-
-					// Store realm infos
-					strongThis->m_worldId = result->id;
-					strongThis->m_worldName = result->name;
-
-					// We are NOT banned so continue
-					authResult = auth::auth_result::Success;
-
-					strongThis->m_srp.emplace(std::move(s), std::move(v));
-					challenge = strongThis->m_srp->GenerateChallenge();
-
-					// Allow handling the logon proof packet now
-					strongThis->RegisterPacketHandler(auth::world_realm_packet::LogonProof, *strongThis.get(), &World::OnLogonProof);
-				}
-				else
-				{
-					// Invalid account name display
-					WLOG("Invalid world name " << strongThis->GetWorldName());
-				}
-
-				// Send packet with result
-				strongThis->m_connection->sendSinglePacket([authResult, &challenge](auth::OutgoingPacket& outPacket) {
-					outPacket.Start(auth::realm_world_packet::LogonChallenge);
-					outPacket << io::write<uint8>(authResult);
-
-					// On success, there are more data values to write
-					if (authResult == auth::auth_result::Success)
-					{
-						// Write B with 32 byte length and g
-						std::vector<uint8> B_ = challenge.B.asByteArray(32);
-						outPacket
-							<< io::write_range(B_.begin(), B_.end())
-							<< io::write<uint8>(constants::srp::g.asUInt32());
-
-						// Write N with 32 byte length
-						const std::vector<uint8> N_ = constants::srp::N.asByteArray(32);
-						outPacket << io::write_range(N_.begin(), N_.end());
-
-						// Write s as a fixed 32-byte value. The world server reads the salt
-						// into a fixed 32-byte buffer, so a variable-length salt (asByteArray()
-						// strips leading zero bytes) would break authentication for any
-						// world whose salt happens to have a high zero byte.
-						const std::vector<uint8> s_ = challenge.s.asByteArray(32);
-						outPacket << io::write_range(s_.begin(), s_.end());
-					}
-
-					outPacket.Finish();
-				});
-			}
-		};
-
-		// Execute. By value: the request runs on the database thread and may outlive this connection.
-		m_database.asyncRequest(std::move(handler), &IDatabase::GetWorldAuthData, m_worldName);
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult World::OnLogonProof(auth::IncomingPacket& packet)
-	{
-		ClearPacketHandler(auth::world_realm_packet::LogonProof);
-
-		// Read packet data
-		std::array<uint8, 32> rec_A{};
-		std::array<uint8, 20> rec_M1{};
-		if (!(packet
-			>> io::read_range(rec_A.begin(), rec_A.end())
-			>> io::read_range(rec_M1.begin(), rec_M1.end())
-			))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		const std::optional<SrpResult> login = m_srp ? m_srp->VerifyProof(rec_A, rec_M1, m_worldName) : std::nullopt;
-
-		// Proof result which will be sent to the client
-		auth::AuthResult proofResult = auth::auth_result::FailWrongCredentials;
-
-		if (login)
-		{
-			const BigNumber& K = login->K;
-			m_m2 = login->m2;
-			m_sessionKey = 0;
-			
-			// Handler method
-			std::weak_ptr weakThis{ shared_from_this() };
-			auto handler = [weakThis, K](const bool success)
-			{
-				if (const auto strongThis = weakThis.lock())
-				{
-					if (success)
-					{
-						// Add log entry about successful login as the hashes do indeed mach (and thus, so
-						// do the passwords)
-						ILOG("World node " << strongThis->m_worldName << " successfully authenticated");
-
-						// Store the calculated session key value internally for later use, also store it in the 
-						// database maybe.
-						strongThis->m_sessionKey = K;
-						strongThis->m_manager.DisconnectOlderConnections(*strongThis);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::PropagateMapList, *strongThis, &World::OnPropagateMapList);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterPrepared, *strongThis, &World::OnPlayerCharacterPrepared);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterJoined, *strongThis, &World::OnPlayerCharacterJoined);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterJoinFailed, *strongThis, &World::OnPlayerCharacterJoinFailed);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerCharacterLeft, *strongThis, &World::OnPlayerCharacterLeft);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::InstanceCreated, *strongThis, &World::OnInstanceCreated);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::InstanceDestroyed, *strongThis, &World::OnInstanceDestroyed);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::ShardCreateFailed, *strongThis, &World::OnShardCreateFailed);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::ShardMoveReady, *strongThis, &World::OnShardMoveReady);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::ShardMoveRefused, *strongThis, &World::OnShardMoveRefused);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::ReservationStatus, *strongThis, &World::OnReservationStatus);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::HandOverGivenUp, *strongThis, &World::OnHandOverGivenUp);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::CharacterTransit, *strongThis, &World::OnCharacterTransit);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::ProxyPacket, *strongThis, &World::OnProxyPacket);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::CharacterData, *strongThis, &World::OnCharacterData);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::QuestData, *strongThis, &World::OnQuestData);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::TeleportRequest, *strongThis, &World::OnTeleportRequest);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::CharacterLocationResponse, *strongThis, &World::OnCharacterLocationResponse);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::PlayerGroupUpdate, *strongThis, &World::OnPlayerGroupUpdate);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::SaveInventoryItems, *strongThis, &World::OnSaveInventoryItems);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::DeleteInventoryItems, *strongThis, &World::OnDeleteInventoryItems);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::MailDraft, *strongThis, &World::OnMailDraft);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::MailTakeMoney, *strongThis, &World::OnMailTakeMoney);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::MailTakeItem, *strongThis, &World::OnMailTakeItem);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::MailRestoreItem, *strongThis, &World::OnMailRestoreItem);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::SubsystemStatus, *strongThis, &World::OnSubsystemStatus);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::BugReportResult, *strongThis, &World::OnBugReportResult);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::PetData, *strongThis, &World::OnPetData);
-						strongThis->RegisterPacketHandler(auth::world_realm_packet::CreatePet, *strongThis, &World::OnCreatePet);
-
-						// If the login attempt succeeded, then we will accept RealmList request packets from now
-						// on to send the realm list to the client on manual request
-						strongThis->SendAuthProof(auth::AuthResult::Success);
-
-						// The world node registers its handlers when it reads the proof, so
-						// what is sent now arrives right after, before any player could join an instance there.
-						strongThis->loggedIn(*strongThis);
-					}
-					else
-					{
-						strongThis->SendAuthProof(auth::AuthResult::FailDbBusy);
-					}
-				}
-			};
-
-			// Build version string for database (cast to uint16 as ostringstream would otherwise treat uint8
-			// numbers as ascii character letters!)
-			std::ostringstream versionBuilder;
-			versionBuilder
-				<< static_cast<uint16>(m_version1)
-				<< "."
-				<< static_cast<uint16>(m_version2)
-				<< "."
-				<< static_cast<uint16>(m_version3)
-				<< "."
-				<< m_build;
-
-			// Store session key in account database
-			m_database.asyncRequestKeyed<void>(m_worldId, 
-				// Captured by value: this runs on the database thread and must not touch the World,
-				// which is destroyed if the connection drops before the request runs.
-				[worldId = m_worldId, address = m_address, sessionKey = K.asHexStr(), capture1 = versionBuilder.str()](auto&& database)
-				{
-					database->WorldLogin(worldId, sessionKey, address, capture1);
-				},
-				std::move(handler));
-
-			// Stop here since we wait for the database callback
+		case auth::world_realm_packet::PlayerCharacterPrepared: return OnPlayerCharacterPrepared(packet);
+		case auth::world_realm_packet::PlayerCharacterJoined: return OnPlayerCharacterJoined(packet);
+		case auth::world_realm_packet::PlayerCharacterJoinFailed: return OnPlayerCharacterJoinFailed(packet);
+		case auth::world_realm_packet::PlayerCharacterLeft: return OnPlayerCharacterLeft(packet);
+		case auth::world_realm_packet::ShardMoveReady: return OnShardMoveReady(packet);
+		case auth::world_realm_packet::ShardMoveRefused: return OnShardMoveRefused(packet);
+		case auth::world_realm_packet::ReservationStatus: return OnReservationStatus(packet);
+		case auth::world_realm_packet::HandOverGivenUp: return OnHandOverGivenUp(packet);
+		case auth::world_realm_packet::CharacterTransit: return OnCharacterTransit(packet);
+		case auth::world_realm_packet::ProxyPacket: return OnProxyPacket(packet);
+		case auth::world_realm_packet::CharacterData: return OnCharacterData(packet);
+		case auth::world_realm_packet::QuestData: return OnQuestData(packet);
+		case auth::world_realm_packet::TeleportRequest: return OnTeleportRequest(packet);
+		case auth::world_realm_packet::CharacterLocationResponse: return OnCharacterLocationResponse(packet);
+		case auth::world_realm_packet::PlayerGroupUpdate: return OnPlayerGroupUpdate(packet);
+		case auth::world_realm_packet::SaveInventoryItems: return OnSaveInventoryItems(packet);
+		case auth::world_realm_packet::DeleteInventoryItems: return OnDeleteInventoryItems(packet);
+		case auth::world_realm_packet::MailDraft: return OnMailDraft(packet);
+		case auth::world_realm_packet::MailTakeMoney: return OnMailTakeMoney(packet);
+		case auth::world_realm_packet::MailTakeItem: return OnMailTakeItem(packet);
+		case auth::world_realm_packet::MailRestoreItem: return OnMailRestoreItem(packet);
+		case auth::world_realm_packet::SubsystemStatus: return OnSubsystemStatus(packet);
+		case auth::world_realm_packet::BugReportResult: return OnBugReportResult(packet);
+		case auth::world_realm_packet::PetData: return OnPetData(packet);
+		case auth::world_realm_packet::CreatePet: return OnCreatePet(packet);
+		default:
+			WLOG("World node " << m_worldName << " sent the unexpected packet " << static_cast<uint32>(packet.GetId()));
 			return PacketParseResult::Pass;
 		}
-		else
-		{
-			// Log error
-			WLOG("Invalid password for world " << m_worldName);
-		}
-
-		// Send proof result
-		SendAuthProof(proofResult);
-		return PacketParseResult::Pass;
-	}
-
-	void World::SendAuthProof(auth::AuthResult result)
-	{
-		// Send proof packet to the client
-		m_connection->sendSinglePacket([result, this](auth::OutgoingPacket& packet) {
-			packet.Start(auth::realm_world_packet::LogonProof);
-			packet << io::write<uint8>(result);
-
-			// If the login attempt succeeded, we also send the calculated M2 hash value to the
-			// client, which will compare it against it's own calculated M2 hash just in case.
-			if (result == auth::auth_result::Success)
-			{
-				// Send server-calculated M2 hash value so that the client can verify this as well
-				packet << io::write_range(this->m_m2.begin(), this->m_m2.end());
-			}
-
-			packet.Finish();
-		});
-	}
-
-	void World::SendTimeOfDay(const GameTime timeOfDay, const uint32 transitionMs) const
-	{
-		m_connection->sendSinglePacket([timeOfDay, transitionMs](auth::OutgoingPacket& packet) {
-			packet.Start(auth::realm_world_packet::TimeOfDay);
-			packet
-				<< io::write<uint64>(timeOfDay)
-				<< io::write<uint32>(transitionMs);
-			packet.Finish();
-		});
 	}
 
 	void World::AnswerJoin(const uint64 characterGuid, const JoinAnswer answer, const InstanceId& instanceId)
@@ -423,48 +116,6 @@ namespace mmo
 			// running: the node answers both requests, only one of them is still waiting.
 			WLOG("World node answered a join of character " << log_hex_digit(characterGuid) << " that has no pending join request, ignoring it");
 		}
-	}
-
-	PacketParseResult World::OnPropagateMapList(auth::IncomingPacket& packet)
-	{
-		std::unique_lock lock{ m_hostedMapIdMutex };
-		
-		m_hostedMapIds.clear();
-		if (!(packet
-			>> io::read_container<uint16>(m_hostedMapIds)
-			>> io::read<uint32>(m_playerCapacity)
-			>> io::read_container<uint8>(m_publicAddress)
-			>> io::read<uint16>(m_publicPort)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		DLOG("Received new list of hosted map ids from world node, containing " << m_hostedMapIds.size() << " map ids");
-		for(const auto& mapId : m_hostedMapIds)
-		{
-			if (const proto::MapEntry* mapEntry = m_project.maps.getById(mapId))
-			{
-				DLOG("\tMap: " << mapId << " (" << mapEntry->name() << ")");
-			}
-			else
-			{
-				WLOG("World node hosts unknown map id '" << mapId << "'");
-			}
-			
-		}
-		lock.unlock();
-
-		if (IsDirect())
-		{
-			ILOG("Players connect to world node " << m_worldName << " at " << m_publicAddress << ":" << m_publicPort);
-		}
-		else
-		{
-			ILOG("Players reach world node " << m_worldName << " through the realm");
-		}
-
-		hostingChanged(*this);
-		return PacketParseResult::Pass;
 	}
 
 	void World::Join(CharacterData characterData, const std::vector<std::string>& accountFeatures, const LocaleIndex locale,
@@ -498,7 +149,7 @@ namespace mmo
 		// A request still waiting for this character is replaced, see JoinCallbackRegistry.
 		m_joinCallbacks.Register(characterData.characterId, std::move(callback));
 
-		GetConnection().sendSinglePacket([&](auth::OutgoingPacket& outPacket)
+		SendPacket([&](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::realm_world_packet::PlayerCharacterJoin);
 			outPacket << characterData;
@@ -526,7 +177,7 @@ namespace mmo
 
 	void World::ReserveCharacter(const uint64 characterGuid, const InstanceId& instanceId, const uint8 gmLevel, const Ticket& ticket) const
 	{
-		GetConnection().sendSinglePacket([&](auth::OutgoingPacket& outPacket)
+		SendPacket([&](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::realm_world_packet::ReserveCharacter);
 			outPacket << io::write<uint64>(characterGuid) << instanceId << io::write<uint8>(gmLevel)
@@ -537,7 +188,7 @@ namespace mmo
 
 	void World::CancelReservation(const uint64 characterGuid, const uint64 ticketId) const
 	{
-		GetConnection().sendSinglePacket([characterGuid, ticketId](auth::OutgoingPacket& outPacket)
+		SendPacket([characterGuid, ticketId](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::realm_world_packet::CancelReservation);
 			outPacket << io::write<uint64>(characterGuid) << io::write<uint64>(ticketId);
@@ -548,7 +199,7 @@ namespace mmo
 	void World::OrderHandOver(const uint64 characterGuid, const uint64 ticketId, const uint32 validForMs) const
 	{
 		m_manager.GetOrderJournal().Begin(characterGuid);
-		GetConnection().sendSinglePacket([characterGuid, ticketId, validForMs](auth::OutgoingPacket& outPacket)
+		SendPacket([characterGuid, ticketId, validForMs](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::realm_world_packet::HandOverCharacter);
 			outPacket << io::write<uint64>(characterGuid) << io::write<uint64>(ticketId) << io::write<uint32>(validForMs);
@@ -575,7 +226,7 @@ namespace mmo
 	{
 		for (const CharacterOrderJournal::Order& order : orders)
 		{
-			GetConnection().sendSinglePacket([&order](auth::OutgoingPacket& outPacket)
+			SendPacket([&order](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(static_cast<uint8>(order.opCode));
 				outPacket << io::write_range(order.payload);
@@ -594,7 +245,7 @@ namespace mmo
 
 	void World::Leave(ObjectGuid characterGuid, auth::WorldLeftReason reason)
 	{
-		GetConnection().sendSinglePacket([characterGuid, reason](auth::OutgoingPacket& outPacket)
+		SendPacket([characterGuid, reason](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::realm_world_packet::PlayerCharacterLeave);
 			outPacket << io::write<uint64>(characterGuid) << io::write<uint8>(reason);
@@ -602,50 +253,9 @@ namespace mmo
 		});
 	}
 
-	void World::RegisterPacketHandler(uint16 opCode, PacketHandler && handler)
-	{
-		std::scoped_lock lock{ m_packetHandlerMutex };
-
-		if (const auto it = m_packetHandlers.find(opCode); it == m_packetHandlers.end())
-		{
-			m_packetHandlers.emplace(std::make_pair(opCode, std::forward<PacketHandler>(handler)));
-		}
-		else
-		{
-			it->second = std::forward<PacketHandler>(handler);
-		}
-	}
-
-	void World::ClearPacketHandler(uint16 opCode)
-	{
-		std::scoped_lock lock{ m_packetHandlerMutex };
-
-		const auto it = m_packetHandlers.find(opCode);
-		if (it != m_packetHandlers.end())
-		{
-			m_packetHandlers.erase(it);
-		}
-	}
-
-	bool World::IsHostingMapId(const MapId mapId)
-	{
-		std::scoped_lock lock{ m_hostedMapIdMutex };
-		return std::find(m_hostedMapIds.begin(), m_hostedMapIds.end(), mapId) != m_hostedMapIds.end();
-	}
-
-	void World::RequestShard(const InstanceId& instanceId, const MapId mapId) const
-	{
-		GetConnection().sendSinglePacket([&instanceId, mapId](auth::OutgoingPacket& outPacket)
-		{
-			outPacket.Start(auth::realm_world_packet::CreateShard);
-			outPacket << instanceId << io::write<uint32>(mapId);
-			outPacket.Finish();
-		});
-	}
-
 	void World::RequestShardMove(const uint64 characterGuid, const InstanceId& target, const auth::ShardMoveMode mode) const
 	{
-		GetConnection().sendSinglePacket([characterGuid, &target, mode](auth::OutgoingPacket& outPacket)
+		SendPacket([characterGuid, &target, mode](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::realm_world_packet::MoveToShard);
 			outPacket << io::write<uint64>(characterGuid) << target << io::write<uint8>(mode);
@@ -655,7 +265,7 @@ namespace mmo
 
 	void World::CancelShardMove(const uint64 characterGuid) const
 	{
-		GetConnection().sendSinglePacket([characterGuid](auth::OutgoingPacket& outPacket)
+		SendPacket([characterGuid](auth::OutgoingPacket& outPacket)
 		{
 			outPacket.Start(auth::realm_world_packet::CancelMoveToShard);
 			outPacket << io::write<uint64>(characterGuid);
@@ -663,9 +273,23 @@ namespace mmo
 		});
 	}
 
+	void World::ForwardPacket(const uint64 characterGuid, const uint16 opCode, const std::vector<uint8>& content) const
+	{
+		SendPacket([characterGuid, opCode, &content](auth::OutgoingPacket& outPacket)
+		{
+			outPacket.Start(auth::realm_world_packet::ProxyPacket);
+			outPacket
+				<< io::write<uint64>(characterGuid)
+				<< io::write<uint16>(opCode)
+				<< io::write<uint32>(content.size())
+				<< io::write_range(content);
+			outPacket.Finish();
+		});
+	}
+
 	void World::LocalChatMessage(const uint64 playerGuid, const ChatType chatType, const std::string& message) const
 	{
-		GetConnection().sendSinglePacket([playerGuid, chatType, &message](auth::OutgoingPacket& outPacket)
+		SendPacket([playerGuid, chatType, &message](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::realm_world_packet::LocalChatMessage);
 				outPacket
@@ -678,7 +302,7 @@ namespace mmo
 
 	void World::SendFetchLocationRequestAsync(uint64 characterId, uint64 ackId)
 	{
-		GetConnection().sendSinglePacket([characterId, ackId](auth::OutgoingPacket& outPacket)
+		SendPacket([characterId, ackId](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::realm_world_packet::FetchCharacterLocation);
 				outPacket
@@ -732,26 +356,6 @@ namespace mmo
 		});
 	}
 
-	void World::EndShard(const InstanceId& instanceId, const bool hasEnded) const
-	{
-		GetConnection().sendSinglePacket([instanceId, hasEnded](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::realm_world_packet::EndShard);
-				outPacket << instanceId << io::write<uint8>(hasEnded);
-				outPacket.Finish();
-			});
-	}
-
-	void World::RequestInstanceReset(const InstanceId& instanceId, const bool isForced) const
-	{
-		GetConnection().sendSinglePacket([instanceId, isForced](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::realm_world_packet::ResetInstance);
-				outPacket << instanceId << io::write<uint8>(isForced);
-				outPacket.Finish();
-			});
-	}
-
 	PacketParseResult World::OnPlayerCharacterPrepared(auth::IncomingPacket& packet)
 	{
 		uint64 characterGuid = 0;
@@ -793,40 +397,6 @@ namespace mmo
 		m_manager.GetCharacterClaims().RemoveNode(characterGuid, m_nodeId);
 		AnswerJoin(characterGuid, JoinAnswer::Failed, InstanceId());
 		
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult World::OnInstanceCreated(auth::IncomingPacket& packet)
-	{
-		InstanceId instanceId;
-		if (!(packet >> instanceId))
-		{
-			return PacketParseResult::Disconnect;
-		}
-		
-		ILOG("New world instance hosted: " << instanceId.to_string());
-
-		{
-			std::scoped_lock lock { m_hostedInstanceIdMutex };
-			m_hostedInstanceIds.push_back(instanceId);
-		}
-
-		instanceCreated(*this, instanceId);
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult World::OnShardCreateFailed(auth::IncomingPacket& packet)
-	{
-		InstanceId instanceId;
-		if (!(packet >> instanceId))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		ELOG("World node " << m_worldName << " could not create shard " << instanceId.to_string());
-		shardCreateFailed(*this, instanceId);
-
 		return PacketParseResult::Pass;
 	}
 
@@ -919,30 +489,6 @@ namespace mmo
 		{
 			player->SetTransit(transit, ordersSeen);
 		}
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult World::OnInstanceDestroyed(auth::IncomingPacket& packet)
-	{
-		InstanceId instanceId;
-		if (!(packet >> instanceId))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		ILOG("World instance host terminated: " << instanceId.to_string());
-
-		{
-			std::scoped_lock lock { m_hostedInstanceIdMutex };
-			const auto it = std::find(m_hostedInstanceIds.begin(), m_hostedInstanceIds.end(), instanceId);
-			if (it != m_hostedInstanceIds.end())
-			{
-				m_hostedInstanceIds.erase(it);
-			}
-		}
-
-		instanceDestroyed(*this, instanceId);
-
 		return PacketParseResult::Pass;
 	}
 
@@ -1297,7 +843,7 @@ namespace mmo
 				return;
 			}
 
-			strongThis->GetConnection().sendSinglePacket([characterGuid, operationId, success](auth::OutgoingPacket& outPacket)
+			strongThis->SendPacket([characterGuid, operationId, success](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::realm_world_packet::InventoryOperationResult);
 				outPacket
@@ -1341,7 +887,7 @@ namespace mmo
 				return;
 			}
 
-			strongThis->GetConnection().sendSinglePacket([senderGuid, &result](auth::OutgoingPacket& outPacket)
+			strongThis->SendPacket([senderGuid, &result](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::realm_world_packet::MailDraftResult);
 				outPacket
@@ -1384,7 +930,7 @@ namespace mmo
 				result = mail_result::MailNotFound;
 			}
 
-			strongThis->GetConnection().sendSinglePacket([characterGuid, mailId, result, amount = money.value_or(0)](auth::OutgoingPacket& outPacket)
+			strongThis->SendPacket([characterGuid, mailId, result, amount = money.value_or(0)](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::realm_world_packet::MailTakeMoneyResult);
 				outPacket
@@ -1422,7 +968,7 @@ namespace mmo
 
 			const uint8 result = attachment ? mail_result::Ok : mail_result::MailNotFound;
 
-			strongThis->GetConnection().sendSinglePacket([characterGuid, mailId, result, attachment = attachment.value_or(MailAttachment{})](auth::OutgoingPacket& outPacket)
+			strongThis->SendPacket([characterGuid, mailId, result, attachment = attachment.value_or(MailAttachment{})](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::realm_world_packet::MailTakeItemResult);
 				outPacket
@@ -1502,7 +1048,7 @@ namespace mmo
 				return;
 			}
 
-			strongThis->GetConnection().sendSinglePacket([characterGuid, operationId, success](auth::OutgoingPacket& outPacket)
+			strongThis->SendPacket([characterGuid, operationId, success](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::realm_world_packet::InventoryOperationResult);
 				outPacket
@@ -1558,7 +1104,7 @@ namespace mmo
 	}
 	void World::SendBugReport(const uint64 characterGuid, const uint64 accountId, const String& characterName, const String& realmName, const game::BugReportPayload& payload) const
 	{
-		m_connection->sendSinglePacket([&](auth::OutgoingPacket& packet)
+		SendPacket([&](auth::OutgoingPacket& packet)
 		{
 			packet.Start(auth::realm_world_packet::BugReport);
 			packet
@@ -1571,18 +1117,9 @@ namespace mmo
 		});
 	}
 
-	void World::SendShutdown() const
-	{
-		m_connection->sendSinglePacket([](auth::OutgoingPacket& packet)
-		{
-			packet.Start(auth::realm_world_packet::Shutdown);
-			packet.Finish();
-		});
-	}
-
 	void World::SendPlayerPetData(const uint64 characterGuid, const std::vector<PersistentPetData>& pets) const
 	{
-		m_connection->sendSinglePacket([characterGuid, &pets](auth::OutgoingPacket& packet)
+		SendPacket([characterGuid, &pets](auth::OutgoingPacket& packet)
 		{
 			packet.Start(auth::realm_world_packet::PlayerPetData);
 			packet << io::write<uint64>(characterGuid);
@@ -1641,16 +1178,6 @@ namespace mmo
 		});
 
 		return PacketParseResult::Pass;
-	}
-
-	void World::SendSetSubsystemEnabled(const game::Subsystem subsystem, const bool enabled) const
-	{
-		m_connection->sendSinglePacket([subsystem, enabled](auth::OutgoingPacket& packet)
-		{
-			packet.Start(auth::realm_world_packet::SetSubsystemEnabled);
-			packet << io::write<uint8>(subsystem) << io::write<uint8>(enabled ? 1 : 0);
-			packet.Finish();
-		});
 	}
 
 	PacketParseResult World::OnSubsystemStatus(auth::IncomingPacket& packet)

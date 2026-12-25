@@ -2,13 +2,12 @@
 
 #pragma once
 
-#include "link_session.h"
+#include "bus_link.h"
 #include "message_bus.h"
-#include "peer_links.h"
 
-#include "auth_protocol/auth_server.h"
 #include "base/signal.h"
-#include "database.h"
+#include "realm_link/link_proof.h"
+#include "realm_link/link_server.h"
 
 #include <map>
 #include <memory>
@@ -22,9 +21,11 @@ namespace mmo
 	class HubServer final : public NonCopyable
 	{
 	public:
-		/// Throws BindFailedException if the port is taken.
+		/// @param port Where the workers log in. Has to outlive this object.
 		/// @param now Gets the current time.
-		HubServer(asio::io_service& io, MessageBus& bus, AsyncWorkerDatabase& database, std::function<GameTime()> now, uint16 port, const asio::ip::address& bindAddress);
+		/// @param generate Creates the secrets of the workers.
+		/// @param firstWorker The first number to give out.
+		explicit HubServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, NonceGenerator generate = &game::GenerateNonce, WorkerId firstWorker = 1);
 
 		~HubServer() override;
 
@@ -36,70 +37,29 @@ namespace mmo
 		signal<void(WorkerId worker)> workerLost;
 
 	public:
-		/// Gets the port, for a server that was given port 0.
-		[[nodiscard]] uint16 GetPort() const { return m_server.GetPort(); }
+		/// Whether workers can log in. If not, there was no secure randomness.
+		[[nodiscard]] bool IsUsable() const { return m_server.IsUsable(); }
 
 		/// Checks the connections. To be called several times a second.
-		void Update();
+		void Update() { m_server.Update(); }
 
 		/// Closes everything, without any signal.
 		void Stop();
 
 	private:
-		class Client;
+		[[nodiscard]] PacketParseResult OnReceived(WorkerId worker, auth::IncomingPacket& packet);
 
-		/// A worker process that has logged in.
-		struct Worker
-		{
-			String name;
+		/// Tells every worker who the others are.
+		void SendPeers();
 
-			/// Tells the processes that use this name one after the other apart.
-			uint64 token = 0;
-
-			String peerAddress;
-			uint16 peerPort = 0;
-			std::unique_ptr<LinkSession> session;
-
-			/// The connection it uses now, or nullptr.
-			Client* client = nullptr;
-		};
-
-		/// What a worker says about itself after the login.
-		struct Greeting
-		{
-			uint64 token = 0;
-			uint64 hubToken = 0;
-			uint64 lastReceived = 0;
-			String peerAddress;
-			uint16 peerPort = 0;
-		};
-
-	private:
-		/// @returns The number of the worker, or 0 if this process was given up before and cannot go on.
-		[[nodiscard]] WorkerId Welcome(Client& client, const Greeting& greeting);
-		void OnReceived(WorkerId worker, RemoteMessage message);
-		void OnConnectionLost(Client& client);
-
-		/// Tells a connected worker who the others are. Not numbered like the messages, so it is repeated with every connection.
-		void SendPeers(WorkerId worker);
-		void SendPeersToAll();
-
-		/// Gets the secret of two workers.
-		[[nodiscard]] const game::NodeKey& GetSecret(WorkerId a, WorkerId b);
-
-		/// Closes a connection from this side.
-		void Drop(Client& client);
-		void GiveUp(WorkerId worker, const char* reason);
+		/// Gets the secret of two workers, or nullptr if there is no secure randomness.
+		[[nodiscard]] const game::NodeKey* GetSecret(WorkerId a, WorkerId b);
 
 	private:
 		MessageBus& m_bus;
-		AsyncWorkerDatabase& m_database;
-		std::function<GameTime()> m_now;
-		uint64 m_token = 0;
-		auth::Server m_server;
-		std::map<Client*, std::shared_ptr<Client>> m_clients;
-		std::map<WorkerId, Worker> m_workers;
-		WorkerId m_nextWorker = 1;
+		NonceGenerator m_generate;
+		LinkServer m_server;
+		std::map<WorkerId, std::unique_ptr<BusLink>> m_routes;
 
 		/// By both workers, the lower number first.
 		std::map<std::pair<WorkerId, WorkerId>, game::NodeKey> m_secrets;

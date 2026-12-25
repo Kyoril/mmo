@@ -52,21 +52,21 @@ namespace mmo
 		}
 	}
 
-	void MessageChannel::OnDisconnected(const GameTime now)
+	void MessageChannel::OnDisconnected(const GameTime now, const GameTime hold)
 	{
-		if (!m_disconnectedSince)
+		if (!m_lostAt)
 		{
-			m_disconnectedSince = now;
+			m_lostAt = now + hold;
 		}
 	}
 
 	void MessageChannel::OnConnected()
 	{
-		m_disconnectedSince.reset();
+		m_lostAt.reset();
 	}
 
 	bool MessageChannel::IsLost(const GameTime now) const
 	{
-		return m_heldBytes > MaxHeldBytes || (m_disconnectedSince && now >= *m_disconnectedSince + HoldTime);
+		return m_heldBytes > MaxHeldBytes || (m_lostAt && now >= *m_lostAt);
 	}
 }

@@ -16,8 +16,8 @@
 #include "sessions/player.h"
 #include "sessions/world_manager.h"
 #include "cluster_report.h"
-#include "world_shard_link.h"
-#include "realm_node_link.h"
+#include "nodes/node_server.h"
+#include "sessions/node_links.h"
 #include "sessions/world.h"
 #include "mysql_database.h"
 #include "configuration.h"
@@ -68,7 +68,6 @@
 
 #include "assets/asset_registry.h"
 #include "proto_data/project.h"
-
 
 namespace mmo
 {
@@ -128,8 +127,6 @@ namespace mmo
 			return 1;
 		}
 
-
-
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 		// File log setup
 		/////////////////////////////////////////////////////////////////////////////////////////////////
@@ -174,7 +171,6 @@ namespace mmo
 			ServerCrashHandlerScope::GetReportDirectory(config.logFileName), versionText.str(), config.realmName },
 			[&ioService](std::function<void()> work) { ioService.post(std::move(work)); } };
 		crashReportSender.Start();
-
 
 		// Load game data
 		proto::Project project;
@@ -250,7 +246,6 @@ namespace mmo
 		AsyncAccountDeletionDatabase asyncAccountDeletionDb{ makeWorker(InterfaceTag<IAccountDeletionDatabase>{}), sync };
 		AsyncTutorialDatabase asyncTutorialDb{ makeWorker(InterfaceTag<ITutorialDatabase>{}), sync };
 
-
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 		// Create the world service
 		/////////////////////////////////////////////////////////////////////////////////////////////////
@@ -291,26 +286,42 @@ namespace mmo
 		// Initialize asset registry
 		AssetRegistry::Initialize(config.dataFolder, {});
 
-		WorldManager worldManager{ messageBus, afterWrites, config.maxWorlds };
-		CharacterAdministration characterAdministration{ messageBus, worldManager.GetCharacterClaims(), asyncCharacterAdminDb };
+		const auto getNow = [&timerQueue]() { return timerQueue.GetNow(); };
 
-		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
-		RealmNodeLink realmNodes{ worldManager };
-		OperationsService operationsService{ messageBus, asyncMotdDb, realmNodes,
-			[&timerQueue]() { return timerQueue.GetNow(); },
-			[&timerQueue](std::function<void()> callback, const GameTime time) { timerQueue.AddEvent(std::move(callback), time); } };
-
-		// Create the world server
-		std::unique_ptr<auth::Server> worldServer;
+		// World nodes connect here, to the hub and to the worker.
+		std::unique_ptr<LinkPort> linkPort;
 		try
 		{
-			worldServer.reset(new mmo::auth::Server(std::ref(ioService), config.worldPort, std::bind(&mmo::auth::Connection::create, std::ref(ioService), nullptr), *bindAddress));
+			linkPort = std::make_unique<LinkPort>(ioService, getNow, config.worldPort, *bindAddress);
 		}
 		catch (const mmo::BindFailedException&)
 		{
 			ELOG("Could not bind on tcp port " << config.worldPort << "! Maybe there is another server instance running on this port?");
 			return 1;
 		}
+
+		NodeServer nodeServer{ messageBus, *linkPort,
+			[&asyncDatabase](LinkKind, const String& name, std::function<void(std::optional<LinkCredentials>)> found)
+			{
+				asyncDatabase.asyncRequest([found = std::move(found)](const std::optional<WorldAuthData>& data)
+				{
+					found(data ? std::make_optional(LinkCredentials{ data->id, data->name, data->s, data->v }) : std::nullopt);
+				}, &IDatabase::GetWorldAuthData, name);
+			},
+			getNow, config.maxWorlds };
+		if (!nodeServer.IsUsable())
+		{
+			ELOG("No secure random numbers available, world nodes could not log in");
+			return 1;
+		}
+
+		WorldManager worldManager{ messageBus, afterWrites };
+		CharacterAdministration characterAdministration{ messageBus, worldManager.GetCharacterClaims(), asyncCharacterAdminDb };
+
+		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
+		OperationsService operationsService{ messageBus, asyncMotdDb, nodeServer,
+			[&timerQueue]() { return timerQueue.GetNow(); },
+			[&timerQueue](std::function<void()> callback, const GameTime time) { timerQueue.AddEvent(std::move(callback), time); } };
 
 		// The pet module is added to the other modules below; world nodes report pet data to it.
 		auto petModuleOwner = std::make_unique<PetModule>(asyncPetDb);
@@ -324,8 +335,7 @@ namespace mmo
 
 		// Places every character in a shard of its map, on one of the world nodes. Has to exist before the guilds and
 		// groups are loaded, which it hears about.
-		WorldShardLink shardLink{ worldManager };
-		PlacementService placementService{ messageBus, config.shards, shardLink,
+		PlacementService placementService{ messageBus, config.shards, nodeServer,
 			[&project](const MapId mapId)
 			{
 				const proto::MapEntry* const map = project.maps.getById(mapId);
@@ -333,6 +343,53 @@ namespace mmo
 			},
 			[&timerQueue]() { return timerQueue.GetNow(); } };
 		ShardService& shardService = placementService.GetShards();
+
+		// Before anything lets the io service run, so that no node is missed.
+		nodeServer.loggedIn.connect([&operationsService, &asyncDatabase](const LinkMember& node)
+		{
+			ILOG("World node " << node.credentials.name << " logged in from " << node.remoteAddress);
+			operationsService.OnNodeReady(node.number);
+			asyncDatabase.asyncRequestKeyed<void>(node.credentials.id,
+				[id = node.credentials.id, address = node.remoteAddress, sessionKey = node.sessionKey.asHexStr(), build = node.build](auto&& database)
+				{
+					database->WorldLogin(id, sessionKey, address, build);
+				},
+				[name = node.credentials.name](const bool success)
+				{
+					if (!success)
+					{
+						WLOG("The login of world node " << name << " could not be recorded");
+					}
+				});
+		});
+		nodeServer.hostingChanged.connect([&shardService](const NodeId node, const std::vector<MapId>& maps, const uint32 capacity) { shardService.OnNodeChanged(node, maps, capacity); });
+		nodeServer.instanceCountChanged.connect([&shardService](const NodeId node, const uint32 count) { shardService.OnInstanceCountChanged(node, count); });
+		nodeServer.shardOpened.connect([&shardService](const InstanceId& id) { shardService.OnShardOpened(id); });
+		nodeServer.shardClosed.connect([&shardService](const InstanceId& id) { shardService.OnShardClosed(id); });
+		nodeServer.shardFailed.connect([&shardService](const InstanceId& id) { shardService.OnShardFailed(id); });
+		nodeServer.lost.connect([&shardService](const NodeId node) { shardService.OnNodeLost(node); });
+
+		// The side of the worker.
+		NodeLinks nodeLinks{ messageBus, *linkPort, getNow,
+			[&worldManager, &playerManager, &asyncDatabase, &project, &timerQueue, &petModule](const NodeKnown& node, LinkSession& link)
+			{
+				auto world = std::make_shared<World>(node, link, timerQueue, worldManager, playerManager, asyncDatabase, project, petModule);
+				worldManager.AddWorld(world);
+				return world;
+			} };
+
+		// Without an address: nodes reach it where they reach the hub.
+		nodeServer.AddWorker(messageBus.GetWorker().GetWorker(), "", 0);
+
+		std::function<void()> updateLinks;
+		updateLinks = [&updateLinks, &linkPort, &nodeServer, &nodeLinks, &timerQueue]()
+		{
+			linkPort->Update();
+			nodeServer.Update();
+			nodeLinks.Update();
+			timerQueue.AddEvent([&updateLinks]() { updateLinks(); }, timerQueue.GetNow() + constants::OneSecond / 4);
+		};
+		updateLinks();
 
 		GuildService guildService{ messageBus, asyncGuildDb };
 		guildService.Load();
@@ -373,7 +430,6 @@ namespace mmo
 		};
 		flushChannels();
 
-
 		// Wait for all guilds to load.
 		//
 		// Only the io service is pumped now: the query itself runs on a pool thread, and its
@@ -391,20 +447,14 @@ namespace mmo
 			ioService.run_one();
 		}
 
-		const scoped_connection retiredNodes{ shardService.nodeEmpty.connect([&worldManager](const NodeId node)
-			{
-				if (const std::shared_ptr<World> world = worldManager.GetWorldById(node))
-				{
-					world->SendShutdown();
-				}
-			}) };
+		const scoped_connection retiredNodes{ shardService.nodeEmpty.connect([&nodeServer](const NodeId node) { nodeServer.StopNode(node); }) };
 
 		// What the admin panel shows. Costs nothing unless somebody asks for it.
 		ClusterReport clusterReport{ messageBus,
-			[&worldManager](const NodeId node)
+			[&nodeServer](const NodeId node)
 			{
-				const std::shared_ptr<World> world = worldManager.GetWorldById(node);
-				return world ? ClusterNode{ world->GetWorldName(), world->IsDirect() } : ClusterNode{};
+				const std::optional<NodeServer::Description> description = nodeServer.Find(node);
+				return description ? ClusterNode{ description->name, description->isDirect } : ClusterNode{};
 			},
 			[&project](const uint32 mapId)
 			{
@@ -437,49 +487,9 @@ namespace mmo
 		};
 		updateShards();
 
-		// Careful: Called by multiple threads!
-		const auto createWorld = [&worldManager, &playerManager, &asyncDatabase, &project, &timerQueue, &config, &petModule, &shardLink, &shardService, &realmNodes, &operationsService](std::shared_ptr<World::Client> connection)
-		{
-			asio::ip::address address;
-
-			try
-			{
-				address = connection->getRemoteAddress();
-			}
-			catch (const asio::system_error& error)
-			{
-				ELOG(error.what());
-				return;
-			}
-
-			if (worldManager.HasCapacityBeenReached())
-			{
-				WLOG("Rejecting world node connection from " << address << ": the configured capacity of "
-					<< config.maxWorlds << " has been reached");
-				connection->close();
-				return;
-			}
-
-			auto world = std::make_shared<World>(timerQueue, worldManager, playerManager, asyncDatabase, connection, address.to_string(), project, petModule);
-			ILOG("Incoming world node connection from " << address);
-			shardLink.Connect(*world, shardService);
-			realmNodes.Connect(*world, operationsService);
-			worldManager.AddWorld(std::move(world));
-
-			// Now we can start receiving data
-			connection->startReceiving();
-		};
-
-		// Start accepting incoming world node connections
-		const scoped_connection worldNodeConnected{ worldServer->connected().connect(createWorld) };
-		worldServer->startAccept();
-
-
-
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 		// Login at login server
 		/////////////////////////////////////////////////////////////////////////////////////////////////
-
 
 		// Setup the login connector and connect to the login server
 		loginConnector = std::make_shared<LoginConnector>(ioService, timerQueue, playerManager, messageBus);
@@ -561,8 +571,6 @@ namespace mmo
 		const scoped_connection playerConnected{ playerServer->connected().connect(createPlayer) };
 		playerServer->startAccept();
 
-
-
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 		// Create the web service
 		/////////////////////////////////////////////////////////////////////////////////////////////////
@@ -577,11 +585,10 @@ namespace mmo
 			// and the db thread did before.
 			databasePool->Primary(),
 			messageBus,
-			worldManager,
+			nodeServer,
 			clusterReport,
 			project
 		);
-
 
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 		// Graceful shutdown
@@ -592,7 +599,7 @@ namespace mmo
 		// Shared by the signal handler and the scheduled shutdown below, and safe to call twice:
 		// a SIGTERM arriving while a scheduled shutdown is winding down must not stop things again.
 		bool realmStopped = false;
-		const std::function<void()> stopRealm = [&worldServer, &playerServer, &webService, &playerManager, &worldManager,
+		const std::function<void()> stopRealm = [&linkPort, &nodeServer, &nodeLinks, &playerServer, &webService, &playerManager,
 			 &shutdownSignals, &timerQueue, &ioWork, &databasePool, &realmStopped, &loginConnector, &messageBus]()
 		{
 			if (realmStopped)
@@ -607,7 +614,7 @@ namespace mmo
 			// service counts: its acceptor holds a pending async_accept that would otherwise keep
 			// the io_service busy forever.
 			playerServer->Stop();
-			worldServer->Stop();
+			linkPort->Stop();
 			if (webService)
 			{
 				webService->Stop();
@@ -619,7 +626,10 @@ namespace mmo
 
 			// Then close what is already connected.
 			playerManager.DisconnectAll();
-			worldManager.DisconnectAll();
+
+			// World nodes learn that it is on purpose, and look for the next realm process.
+			nodeLinks.Stop();
+			nodeServer.Stop();
 
 			// Nobody is left who could do something with a message.
 			messageBus.Stop();
@@ -666,9 +676,9 @@ namespace mmo
 		const GameTime worldGracePeriod = constants::OneSecond * 15;
 		const GameTime worldPollInterval = constants::OneSecond / 4;
 		std::function<void(GameTime)> stopOnceWorldsAreGone;
-		stopOnceWorldsAreGone = [&stopOnceWorldsAreGone, &worldManager, &timerQueue, &ioService, &stopRealm](const GameTime deadline)
+		stopOnceWorldsAreGone = [&stopOnceWorldsAreGone, &nodeServer, &nodeLinks, &timerQueue, &ioService, &stopRealm](const GameTime deadline)
 		{
-			const size_t remaining = worldManager.GetWorldCount();
+			const size_t remaining = std::max(nodeServer.GetCount(), nodeLinks.GetCount());
 			if (remaining == 0 || timerQueue.GetNow() >= deadline)
 			{
 				if (remaining != 0)

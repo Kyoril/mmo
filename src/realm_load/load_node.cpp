@@ -2,8 +2,6 @@
 
 #include "load_node.h"
 
-#include "version.h"
-
 #include "base/clock.h"
 #include "base/constants.h"
 #include "base/timer_queue.h"
@@ -17,22 +15,104 @@
 namespace mmo
 {
 	LoadNode::LoadNode(asio::io_service& ioService, TimerQueue& timerQueue, const proto::Project& project, String name, const SHA1Hash& passwordHash, std::vector<uint32> maps, const uint32 capacity)
-		: auth::Connector(std::make_unique<asio::ip::tcp::socket>(ioService), nullptr)
-		, m_ioService(ioService)
-		, m_timerQueue(timerQueue)
+		: m_timerQueue(timerQueue)
 		, m_project(project)
+		, m_links(ioService, &GetAsyncTimeMs)
 		, m_name(std::move(name))
 		, m_passwordHash(passwordHash)
 		, m_maps(std::move(maps))
 		, m_capacity(capacity)
 	{
+		m_links.SetHandlers([this](auth::IncomingPacket& packet) { return OnHubPacket(packet); },
+			[this](const WorkerId worker, auth::IncomingPacket& packet) { return OnWorkerPacket(worker, packet); });
+		m_links.loggedIn.connect([this]() { AnnounceMaps(); });
+		m_links.workerLinked.connect([this](WorkerId)
+		{
+			if (!std::exchange(m_isReady, true))
+			{
+				ready();
+			}
+		});
+		m_links.workerLost.connect([this](const WorkerId worker) { Fail("lost the link to worker " + std::to_string(worker)); });
+		m_links.realmLost.connect([this]() { Fail("lost the realm"); });
 	}
 
 	LoadNode::~LoadNode() = default;
 
 	void LoadNode::Connect(const String& host, const uint16 port)
 	{
-		connect(host, port, *this, m_ioService);
+		m_loginDeadline = GetAsyncTimeMs() + LoginLimit;
+		m_links.Login(host, port, m_name, m_passwordHash);
+	}
+
+	void LoadNode::Update()
+	{
+		m_links.Update();
+		if (!m_isReady && m_loginDeadline != 0 && GetAsyncTimeMs() >= m_loginDeadline)
+		{
+			m_loginDeadline = 0;
+			failed("node " + m_name + " could not log in at the realm");
+		}
+	}
+
+	void LoadNode::Fail(const String& reason)
+	{
+		m_characters.clear();
+		m_instances.clear();
+		failed(reason);
+	}
+
+	void LoadNode::AnnounceMaps()
+	{
+		m_links.SendToHub([this](auth::OutgoingPacket& packet)
+			{
+				packet.Start(auth::world_realm_packet::PropagateMapList);
+				// The realm reads map ids of 32 bits.
+				packet << io::write_dynamic_range<uint16>(m_maps) << io::write<uint32>(m_capacity);
+				packet.Finish();
+			});
+	}
+
+	PacketParseResult LoadNode::OnHubPacket(auth::IncomingPacket& packet)
+	{
+		switch (packet.GetId())
+		{
+		case auth::realm_world_packet::CreateShard: return OnCreateShard(packet);
+		case auth::realm_world_packet::EndShard: return OnEndShard(packet);
+		case auth::realm_world_packet::ResetInstance: return OnResetInstance(packet);
+
+		// Expected and without meaning for a node that simulates nothing.
+		case auth::realm_world_packet::TimeOfDay:
+		case auth::realm_world_packet::SetSubsystemEnabled:
+			return PacketParseResult::Pass;
+
+		default:
+			++m_ignoredOrders[packet.GetId()];
+			return PacketParseResult::Pass;
+		}
+	}
+
+	PacketParseResult LoadNode::OnWorkerPacket(const WorkerId worker, auth::IncomingPacket& packet)
+	{
+		switch (packet.GetId())
+		{
+		case auth::realm_world_packet::PlayerCharacterJoin: return OnCharacterJoin(worker, packet);
+		case auth::realm_world_packet::PlayerCharacterLeave: return OnCharacterLeave(packet);
+		case auth::realm_world_packet::PlayerGroupChanged: return OnGroupChanged(packet);
+		case auth::realm_world_packet::InventoryOperationResult: return OnInventoryResult(packet);
+
+		// Expected and without meaning for a node that simulates nothing.
+		case auth::realm_world_packet::ProxyPacket:
+		case auth::realm_world_packet::PlayerPetData:
+		case auth::realm_world_packet::SetGmFlags:
+		case auth::realm_world_packet::PlayerGroupLootMethodChanged:
+		case auth::realm_world_packet::PlayerGuildChanged:
+			return PacketParseResult::Pass;
+
+		default:
+			++m_ignoredOrders[packet.GetId()];
+			return PacketParseResult::Pass;
+		}
 	}
 
 	bool LoadNode::IsGrouped(const uint64 guid) const
@@ -60,7 +140,7 @@ namespace mmo
 		const std::vector<ItemData>& items = it->second.data->items;
 		const uint32 operation = m_nextOperation++;
 		m_pendingSaves[operation] = GetAsyncTimeMs();
-		sendSinglePacket([guid, operation, &items](auth::OutgoingPacket& packet)
+		m_links.SendTo(it->second.worker, [guid, operation, &items](auth::OutgoingPacket& packet)
 			{
 				packet.Start(auth::world_realm_packet::SaveInventoryItems);
 				packet << io::write<uint64>(guid) << io::write<uint32>(operation) << io::write<uint16>(static_cast<uint16>(items.size()));
@@ -81,7 +161,7 @@ namespace mmo
 		}
 
 		const CharacterData& data = *it->second.data;
-		sendSinglePacket([&data](auth::OutgoingPacket& packet)
+		m_links.SendTo(it->second.worker, [&data](auth::OutgoingPacket& packet)
 			{
 				packet.Start(auth::world_realm_packet::PlayerGroupUpdate);
 				packet
@@ -119,7 +199,7 @@ namespace mmo
 		pending.Start(game::realm_client_packet::TransferPending);
 		pending << io::write<uint32>(mapId);
 		pending.Finish();
-		sendSinglePacket([guid, &pending, &content](auth::OutgoingPacket& packet)
+		m_links.SendTo(it->second.worker, [guid, &pending, &content](auth::OutgoingPacket& packet)
 			{
 				packet.Start(auth::world_realm_packet::ProxyPacket);
 				packet
@@ -130,7 +210,7 @@ namespace mmo
 				packet.Finish();
 			});
 
-		sendSinglePacket([&data, mapId](auth::OutgoingPacket& packet)
+		m_links.SendTo(it->second.worker, [&data, mapId](auth::OutgoingPacket& packet)
 			{
 				packet.Start(auth::world_realm_packet::TeleportRequest);
 				packet
@@ -147,151 +227,9 @@ namespace mmo
 		RemoveCharacter(guid, auth::world_left_reason::Teleport);
 	}
 
-	bool LoadNode::connectionEstablished(const bool success)
-	{
-		if (!success)
-		{
-			failed("could not connect to the realm");
-			return true;
-		}
-
-		sendSinglePacket([this](auth::OutgoingPacket& packet)
-			{
-				packet.Start(auth::world_realm_packet::LogonChallenge);
-				packet
-					<< io::write<uint8>(mmo::Major)
-					<< io::write<uint8>(mmo::Minor)
-					<< io::write<uint8>(mmo::Build)
-					<< io::write<uint16>(mmo::Revision)
-					<< io::write<uint32>(auth::ProtocolVersion)
-					<< io::write<uint32>(game::ProtocolVersion)
-					<< io::write_dynamic_range<uint8>(m_name);
-				packet.Finish();
-			});
-		return true;
-	}
-
-	void LoadNode::connectionLost()
-	{
-		m_isLoggedIn = false;
-		m_characters.clear();
-		m_instances.clear();
-		failed("lost the connection to the realm");
-	}
-
-	void LoadNode::connectionMalformedPacket()
-	{
-		m_isLoggedIn = false;
-		failed("received a malformed packet");
-	}
-
-	PacketParseResult LoadNode::connectionPacketReceived(auth::IncomingPacket& packet)
-	{
-		if (!m_isLoggedIn)
-		{
-			switch (packet.GetId())
-			{
-			case auth::realm_world_packet::LogonChallenge: return OnLogonChallenge(packet);
-			case auth::realm_world_packet::LogonProof: return OnLogonProof(packet);
-			default: return PacketParseResult::Disconnect;
-			}
-		}
-
-		switch (packet.GetId())
-		{
-		case auth::realm_world_packet::CreateShard: return OnCreateShard(packet);
-		case auth::realm_world_packet::EndShard: return OnEndShard(packet);
-		case auth::realm_world_packet::ResetInstance: return OnResetInstance(packet);
-		case auth::realm_world_packet::PlayerCharacterJoin: return OnCharacterJoin(packet);
-		case auth::realm_world_packet::PlayerCharacterLeave: return OnCharacterLeave(packet);
-		case auth::realm_world_packet::PlayerGroupChanged: return OnGroupChanged(packet);
-		case auth::realm_world_packet::InventoryOperationResult: return OnInventoryResult(packet);
-
-		// Expected and without meaning for a node that simulates nothing.
-		case auth::realm_world_packet::ProxyPacket:
-		case auth::realm_world_packet::TimeOfDay:
-		case auth::realm_world_packet::PlayerPetData:
-		case auth::realm_world_packet::SetGmFlags:
-		case auth::realm_world_packet::PlayerGroupLootMethodChanged:
-		case auth::realm_world_packet::PlayerGuildChanged:
-		case auth::realm_world_packet::SetSubsystemEnabled:
-			return PacketParseResult::Pass;
-
-		default:
-			++m_ignoredOrders[packet.GetId()];
-			return PacketParseResult::Pass;
-		}
-	}
-
-	PacketParseResult LoadNode::OnLogonChallenge(auth::IncomingPacket& packet)
-	{
-		uint8 result = 0;
-		if (!(packet >> io::read<uint8>(result)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-		if (result != auth::auth_result::Success)
-		{
-			failed("the realm refuses node " + m_name + " with code " + std::to_string(result));
-			return PacketParseResult::Disconnect;
-		}
-
-		std::array<uint8, 32> B {};
-		uint8 g = 0;
-		std::array<uint8, 32> N {};
-		std::array<uint8, 32> s {};
-		if (!(packet >> io::read_range(B) >> io::read<uint8>(g) >> io::read_range(N) >> io::read_range(s)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		m_login.emplace(m_name, m_passwordHash);
-		m_login->Calculate(BigNumber{ B.data(), B.size() }, BigNumber{ s.data(), s.size() });
-		sendSinglePacket([this](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::world_realm_packet::LogonProof);
-				outPacket << io::write_range(m_login->GetA().asByteArray(32)) << io::write_range(m_login->GetProof());
-				outPacket.Finish();
-			});
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult LoadNode::OnLogonProof(auth::IncomingPacket& packet)
-	{
-		uint8 result = 0;
-		SHA1Hash answer {};
-		if (!(packet >> io::read<uint8>(result)) || result != auth::auth_result::Success)
-		{
-			failed("the realm refuses the password of node " + m_name);
-			return PacketParseResult::Disconnect;
-		}
-		if (!(packet >> io::read_range(answer)) || !m_login || answer != m_login->GetExpectedAnswer())
-		{
-			failed("the realm could not prove itself");
-			return PacketParseResult::Disconnect;
-		}
-
-		m_isLoggedIn = true;
-		AnnounceMaps();
-		ready();
-		return PacketParseResult::Pass;
-	}
-
-	void LoadNode::AnnounceMaps()
-	{
-		sendSinglePacket([this](auth::OutgoingPacket& packet)
-			{
-				packet.Start(auth::world_realm_packet::PropagateMapList);
-				// The realm reads map ids of 32 bits.
-				packet << io::write_dynamic_range<uint16>(m_maps) << io::write<uint32>(m_capacity)
-					<< io::write_dynamic_range<uint8>(String()) << io::write<uint16>(0);
-				packet.Finish();
-			});
-	}
-
 	void LoadNode::SendInstancePacket(const uint8 opCode, const InstanceId& instanceId)
 	{
-		sendSinglePacket([opCode, &instanceId](auth::OutgoingPacket& packet)
+		m_links.SendToHub([opCode, &instanceId](auth::OutgoingPacket& packet)
 			{
 				packet.Start(opCode);
 				packet << instanceId;
@@ -369,11 +307,12 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult LoadNode::OnCharacterJoin(auth::IncomingPacket& packet)
+	PacketParseResult LoadNode::OnCharacterJoin(const WorkerId worker, auth::IncomingPacket& packet)
 	{
 		Character character;
 		character.data = std::make_unique<CharacterData>();
 		character.joined = GetAsyncTimeMs();
+		character.worker = worker;
 		if (!(packet >> *character.data))
 		{
 			return PacketParseResult::Disconnect;
@@ -407,7 +346,7 @@ namespace mmo
 		const bool isPersistent = map && map->instancetype() == proto::MapEntry_MapInstanceType_GLOBAL;
 		if (joinMode != auth::join_mode::Proxied || (isPersistent && !m_instances.contains(instanceId)))
 		{
-			sendSinglePacket([guid](auth::OutgoingPacket& outPacket)
+			m_links.SendTo(worker, [guid](auth::OutgoingPacket& outPacket)
 				{
 					outPacket.Start(auth::world_realm_packet::PlayerCharacterJoinFailed);
 					outPacket << io::write_packed_guid(guid);
@@ -424,7 +363,7 @@ namespace mmo
 		++m_instances[instanceId].players;
 		m_characters[guid] = std::move(character);
 
-		sendSinglePacket([guid, &instanceId](auth::OutgoingPacket& outPacket)
+		m_links.SendTo(worker, [guid, &instanceId](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::world_realm_packet::PlayerCharacterJoined);
 				outPacket << io::write_packed_guid(guid) << instanceId;
@@ -503,11 +442,12 @@ namespace mmo
 
 		SendCharacterData(it->second);
 		const InstanceId instanceId = it->second.data->instanceId;
+		const WorkerId worker = it->second.worker;
 		m_characters.erase(it);
 
 		if (isReported)
 		{
-			sendSinglePacket([guid, reason](auth::OutgoingPacket& packet)
+			m_links.SendTo(worker, [guid, reason](auth::OutgoingPacket& packet)
 				{
 					packet.Start(auth::world_realm_packet::PlayerCharacterLeft);
 					packet << io::write<uint64>(guid) << io::write<uint8>(reason);
@@ -544,7 +484,7 @@ namespace mmo
 		}
 
 		const uint32 timePlayed = data.timePlayed + static_cast<uint32>((GetAsyncTimeMs() - character.joined) / constants::OneSecond);
-		sendSinglePacket([&data, &object, timePlayed](auth::OutgoingPacket& packet)
+		m_links.SendTo(character.worker, [&data, &object, timePlayed](auth::OutgoingPacket& packet)
 			{
 				packet.Start(auth::world_realm_packet::CharacterData);
 				packet << io::write<uint64>(data.characterId) << io::write<uint32>(data.mapId) << data.instanceId << io::write<uint32>(timePlayed) << *object;

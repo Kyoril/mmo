@@ -50,13 +50,35 @@ Unit tests use `message_bus_fixture.h`. There every message is written to a pack
 
 ## Links between processes
 
-None of this is in use as long as the realm is one process. It opens no port then.
+Two kinds of processes log in at the hub: world nodes, always, and workers, once the realm runs distributed. Both use the same classes
+of `src/shared/realm_link`:
+
+| Class | What it does |
+|---|---|
+| `LinkPort` | the one port of a process. It passes every connection on to who expects it |
+| `LinkServer`, `LinkClient` | login with name and password (SRP6a), numbers for processes and links, resuming after an interruption |
+| `LinkSession`, `MessageChannel` | number, confirm and repeat the messages of a link |
+| `LinkPair` | one link between two processes that the hub has introduced to each other, with a number and secret for just this link |
+| `RealmLinks` | all links of a world node: one to the hub, one to every worker |
+
+**World nodes** (`src/realm_server/nodes`, `src/realm_server/sessions/node_links.h`):
+
+- The hub (`NodeServer`) knows maps, capacity and instances of a node, and orders shards. Everything about a character runs over the link
+  between the node and the worker of the character. So a node has two connections to the realm while hub and worker are one process.
+- `NodeServer` tells every worker which nodes there are (`NodeKnown`, `NodeGone`), and every node which workers. `NodeLinks` holds the links on
+  the side of the worker and creates a `World` for each.
+- The node notes which worker sent a character (`CharacterWorkers`) and refuses orders of any other worker.
+- A connection that breaks may be away for 5 seconds. Nothing is lost then, and players do not notice. After that the link is
+  given up: the node saves and removes the characters of that worker, or everybody if it is the link to the hub.
+- Who gives a link up tells the hub its number (`NodeLinkLost`, `WorkerLinkLost`). The hub gives the link a new number, and both start afresh.
+- A node that stops leaves as soon as the realm has confirmed the last saves, after 5 seconds at the latest.
+
+**Workers** (not in use yet):
 
 | Class (`src/realm_server/messaging`) | What it does |
 |---|---|
 | `HubServer` | lets workers log in on the hub, with a name and password created by `POST /create-worker`. Gives every worker process a number that is never used again |
 | `HubConnector` | the side of the worker: logs in, and builds the connection again whenever it breaks |
-| `LinkSession`, `MessageChannel` | number, confirm and repeat the messages between hub and worker |
 | `PeerLinks` | connects the workers with each other, with addresses and secrets that the hub gives them |
 
 - **Hub and worker:** nothing is lost or delivered twice while a connection breaks and returns. After 30 seconds without a connection, or with

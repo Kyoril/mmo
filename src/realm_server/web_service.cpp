@@ -5,11 +5,11 @@
 namespace mmo
 {
 	WebService::WebService(asio::io_service& service, const uint16 port, const asio::ip::address& bindAddress, String password, IDatabase& database, MessageBus& bus,
-		WorldManager& worldManager, ClusterReport& clusterReport, const proto::Project& project)
+		NodeServer& nodes, ClusterReport& clusterReport, const proto::Project& project)
 		: web::WebService(service, port, bindAddress)
 		, m_database(database)
 		, m_bus(bus)
-		, m_worldManager(worldManager)
+		, m_nodes(nodes)
 		, m_clusterReport(clusterReport)
 		, m_project(project)
 		, m_startTime(GetAsyncTimeMs())

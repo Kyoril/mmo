@@ -7,6 +7,7 @@ target_link_libraries(realm_load
 	simple_file_format_hdrs
 	binary_io_hdrs
 	network_hdrs
+	realm_link
 	auth_protocol
 	game_protocol
 	game

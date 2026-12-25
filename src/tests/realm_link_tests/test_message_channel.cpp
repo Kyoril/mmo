@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/messaging/message_channel.h"
+#include "realm_link/message_channel.h"
 
 #include <optional>
 #include <vector>
@@ -121,17 +121,18 @@ TEST_CASE("Wherever the connection breaks, every message is delivered once and i
 	}
 }
 
-TEST_CASE("The other side is lost after thirty seconds without a connection", "[message_channel]")
+TEST_CASE("The other side is lost when it was away for as long as allowed", "[message_channel]")
 {
 	MessageChannel channel;
 	CHECK_FALSE(channel.IsLost(1000000));
 
-	channel.OnDisconnected(1000);
+	channel.OnDisconnected(1000, 30000);
 	CHECK_FALSE(channel.IsLost(1000 + 29999));
 	CHECK(channel.IsLost(1000 + 30000));
 
 	// Losing the next attempt as well does not start the time again.
-	channel.OnDisconnected(20000);
+	channel.OnDisconnected(20000, 5000);
+	CHECK_FALSE(channel.IsLost(1000 + 29999));
 	CHECK(channel.IsLost(1000 + 30000));
 
 	channel.OnConnected();

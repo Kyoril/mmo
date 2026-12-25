@@ -4,7 +4,7 @@ Two constants describe what a binary can say on the wire:
 
 | Constant | Defined in | Current |
 |---|---|---|
-| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 19 |
+| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 20 |
 | `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 59 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
@@ -70,7 +70,7 @@ migration prints which protocols it re-recorded without one, so the two cannot b
 |---|---|---|
 | client → login | auth + game | [player.cpp](../src/login_server/player.cpp) `HandleLogonChallenge` |
 | realm → login | auth + game | [realm.cpp](../src/login_server/realm.cpp) `HandleLogonChallenge` |
-| world → realm | auth + game | [world.cpp](../src/realm_server/world.cpp) `OnLogonChallenge` |
+| world → realm | auth + game | [link_login.cpp](../src/shared/realm_link/link_login.cpp) |
 | client → realm | *nothing* | — |
 
 The client never presents a *protocol* version to the realm. Its `AuthSession` packet does
@@ -104,6 +104,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 20 | 2026-12-25 | World nodes use `realm_link_packet` as well: login at the hub with kind, public address and port, and build version, list of workers, links to every worker. `realm_world_packet` and `world_realm_packet` are the content of its messages now and lose `LogonChallenge` and `LogonProof`; `PropagateMapList` loses address and port; world->realm `WorkerLinkLost` (uint16 worker, uint64 link) appended |
 | 19 | 2026-12-25 | Deleted accounts: login->realm `AccountDeletionsAvailable` (empty) and `AccountDeletions` (uint64 id and token of the position asked for, uint8 isKnown, uint16 count, per entry uint64 id, token and account id); realm->login `AccountDeletionsRequest` (uint64 id and token of the last finished entry, 0 for the beginning). `session_kick_reason::AccountDeleted` (3) and `CharacterChanged` (4) |
 | 18 | 2026-12-25 | Links between the processes of a distributed realm: `realm_link_packet` (login, resume, numbered messages of the message bus, confirmations; op codes for the links between workers). Nothing changes on the links that existed before |
 | 17 | 2026-12-22 | Merging shards: realm->world `EndShard` (instance id, uint8 hasEnded: 0 if the shard stays open after all); `ResetInstance` ends with uint8 isForced; `MoveToShard` modes `Forced` and `ForcedLoadingScreen`; `PlayerCharacterJoin` has uint8 landsSafely before the join mode; world->realm `TeleportRequest` ends with uint8 landsSafely |

@@ -7,7 +7,7 @@
 namespace mmo
 {
 	std::optional<ReservedCharacters::Reservation> ReservedCharacters::Add(const uint64 characterGuid, const NodeTicket& ticket,
-		const InstanceId& instanceId, std::shared_ptr<void> hold, const GameTime now)
+		const InstanceId& instanceId, std::shared_ptr<void> hold, const GameTime now, const WorkerId worker)
 	{
 		std::optional<Reservation> replaced;
 		if (const auto it = m_reservations.find(characterGuid); it != m_reservations.end())
@@ -15,7 +15,7 @@ namespace mmo
 			replaced = std::move(it->second);
 		}
 
-		m_reservations[characterGuid] = Reservation{ characterGuid, ticket, instanceId, std::move(hold), now + LifetimeMs };
+		m_reservations[characterGuid] = Reservation{ characterGuid, ticket, instanceId, std::move(hold), now + LifetimeMs, worker };
 		return replaced;
 	}
 
@@ -44,14 +44,15 @@ namespace mmo
 		return taken;
 	}
 
-	std::vector<ReservedCharacters::Reservation> ReservedCharacters::TakeExpired(const GameTime now)
+	template<class Predicate>
+	std::vector<ReservedCharacters::Reservation> ReservedCharacters::TakeIf(Predicate isTaken)
 	{
-		std::vector<Reservation> expired;
+		std::vector<Reservation> taken;
 		for (auto it = m_reservations.begin(); it != m_reservations.end();)
 		{
-			if (now >= it->second.expiresAt)
+			if (isTaken(it->second))
 			{
-				expired.push_back(std::move(it->second));
+				taken.push_back(std::move(it->second));
 				it = m_reservations.erase(it);
 			}
 			else
@@ -59,6 +60,16 @@ namespace mmo
 				++it;
 			}
 		}
-		return expired;
+		return taken;
+	}
+
+	std::vector<ReservedCharacters::Reservation> ReservedCharacters::TakeExpired(const GameTime now)
+	{
+		return TakeIf([now](const Reservation& reservation) { return now >= reservation.expiresAt; });
+	}
+
+	std::vector<ReservedCharacters::Reservation> ReservedCharacters::TakeOf(const WorkerId worker)
+	{
+		return TakeIf([worker](const Reservation& reservation) { return reservation.worker == worker; });
 	}
 }

@@ -1,0 +1,187 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#pragma once
+
+#include "base/signal.h"
+#include "messaging/message_bus.h"
+#include "node_id.h"
+#include "realm_link/link_proof.h"
+#include "realm_link/link_server.h"
+#include "services/operations/operations_service.h"
+#include "services/placement/shard_service.h"
+
+#include <map>
+#include <optional>
+#include <set>
+#include <utility>
+#include <vector>
+
+namespace mmo
+{
+	/// The side of the hub: world nodes log in here. It passes the orders of the services on to them, tells what they
+	/// report, and introduces nodes and workers to each other.
+	///
+	/// Main thread only.
+	class NodeServer final : public IShardNodeLink, public IRealmNodes, public NonCopyable
+	{
+	public:
+		/// What others want to know about a node.
+		struct Description
+		{
+			NodeId id = 0;
+			String name;
+
+			/// Whether clients connect to it themselves.
+			bool isDirect = false;
+		};
+
+		/// @param port Where the nodes log in. Has to outlive this object.
+		/// @param now Gets the current time.
+		/// @param maxNodes How many nodes may be logged in at once.
+		/// @param generate Creates the secrets of nodes and workers.
+		explicit NodeServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, size_t maxNodes, NonceGenerator generate = &game::GenerateNonce);
+
+		~NodeServer() override;
+
+	public:
+		/// Fired when a node has logged in, not after an interruption. It takes orders, and the workers know it.
+		signal<void(const LinkMember& node)> loggedIn;
+
+		/// Fired when a node told what it hosts and how many players it carries.
+		signal<void(NodeId node, const std::vector<MapId>& maps, uint32 capacity)> hostingChanged;
+
+		/// Fired with the number of instances on a node, dungeons included.
+		signal<void(NodeId node, uint32 instances)> instanceCountChanged;
+
+		/// Fired when an instance exists on a node, whether it was ordered or not.
+		signal<void(const InstanceId& id)> shardOpened;
+
+		/// Fired when an instance is gone.
+		signal<void(const InstanceId& id)> shardClosed;
+
+		/// Fired when a node could not carry out RequestShard.
+		signal<void(const InstanceId& id)> shardFailed;
+
+		/// Fired once when a node is given up.
+		signal<void(NodeId node)> lost;
+
+	public:
+		/// Whether nodes can log in. If not, there was no secure randomness.
+		[[nodiscard]] bool IsUsable() const { return m_server.IsUsable(); }
+
+		/// Introduces a worker to all nodes.
+		/// @param address,port Where the nodes reach it. An empty address stands for the place where they reach the hub.
+		void AddWorker(WorkerId worker, const String& address, uint16 port);
+
+		/// Tells all nodes that a worker is gone.
+		void RemoveWorker(WorkerId worker);
+
+		/// Gets a node, if it is logged in.
+		[[nodiscard]] std::optional<Description> Find(NodeId node) const;
+
+		/// Gets the node with this name, if it is logged in.
+		[[nodiscard]] std::optional<NodeId> FindByName(const String& name) const;
+
+		/// Finds a node by the id it is registered with in the database.
+		[[nodiscard]] std::optional<NodeId> FindRegistered(uint64 id) const;
+
+		/// Gives a node up at once. It has to log in again.
+		void Remove(NodeId node);
+
+		[[nodiscard]] size_t GetCount() const { return m_server.GetCount(); }
+
+		/// Tells a node to end for good.
+		void StopNode(NodeId node);
+
+		/// Checks the links. To be called several times a second.
+		void Update() { m_server.Update(); }
+
+		/// Closes everything, without any signal.
+		void Stop() { m_server.Stop(); }
+
+	public:
+		/// @copydoc IShardNodeLink::RequestShard
+		void RequestShard(NodeId node, InstanceId id, MapId mapId) override;
+
+		/// @copydoc IShardNodeLink::CloseShard
+		void CloseShard(NodeId node, InstanceId id) override;
+
+		/// @copydoc IShardNodeLink::EndShard
+		void EndShard(NodeId node, InstanceId id) override;
+
+		/// @copydoc IShardNodeLink::ResumeShard
+		void ResumeShard(NodeId node, InstanceId id) override;
+
+		/// @copydoc IShardNodeLink::ForceCloseShard
+		void ForceCloseShard(NodeId node, InstanceId id) override;
+
+		/// @copydoc IRealmNodes::SendTimeOfDay
+		void SendTimeOfDay(GameTime timeOfDay, uint32 transitionMs) override;
+
+		/// @copydoc IRealmNodes::SwitchSubsystem
+		void SwitchSubsystem(game::Subsystem subsystem, bool isEnabled) override;
+
+		/// @copydoc IRealmNodes::SendTimeOfDayTo
+		void SendTimeOfDayTo(NodeId node, GameTime timeOfDay) override;
+
+		/// @copydoc IRealmNodes::SwitchSubsystemOf
+		void SwitchSubsystemOf(NodeId node, game::Subsystem subsystem, bool isEnabled) override;
+
+		/// @copydoc IRealmNodes::StopAll
+		void StopAll() override;
+
+	private:
+		template<class Predicate>
+		[[nodiscard]] std::optional<NodeId> FindIf(Predicate isWanted) const;
+
+		struct WorkerPlace
+		{
+			String address;
+			uint16 port = 0;
+		};
+
+		/// The link of a node and a worker.
+		struct Pair
+		{
+			uint64 link = 0;
+			game::NodeKey secret{};
+		};
+
+		void OnJoined(const LinkMember& node);
+		void OnLost(NodeId node);
+		[[nodiscard]] PacketParseResult OnReceived(NodeId node, auth::IncomingPacket& packet);
+		[[nodiscard]] PacketParseResult OnMaps(NodeId node, auth::IncomingPacket& packet);
+		[[nodiscard]] PacketParseResult OnInstance(NodeId node, auth::IncomingPacket& packet);
+
+		/// Gives a node and a worker a new link, and tells the worker.
+		void Link(const LinkMember& node, WorkerId worker);
+
+		/// One of the two has given a link up.
+		void OnLinkLost(NodeId node, WorkerId worker, uint64 link);
+
+		/// Tells a node all workers it has a link to.
+		void SendWorkers(NodeId node);
+
+		void SendReset(NodeId node, const InstanceId& id, bool isForced);
+		void SendEnd(NodeId node, const InstanceId& id, bool hasEnded);
+
+		/// Sends a node a packet. Whoever orders something from a node that is gone hears of it by the signal lost.
+		template<class F>
+		void SendTo(const NodeId node, F generator)
+		{
+			if (LinkSession* const session = m_server.Find(node))
+			{
+				session->SendPacket(std::move(generator));
+			}
+		}
+
+	private:
+		MessageBus& m_bus;
+		NonceGenerator m_generate;
+		LinkServer m_server;
+		std::map<WorkerId, WorkerPlace> m_workers;
+		std::map<std::pair<NodeId, WorkerId>, Pair> m_pairs;
+		uint64 m_nextLink = 1;
+		std::map<NodeId, std::set<InstanceId>> m_instances;
+	};
+}

@@ -323,7 +323,7 @@ namespace mmo
 			m_character->GetInventory().CreateItems(*entry, attachment.stackCount) != inventory_change_failure::Okay)
 		{
 			// Give the item back to the mail so it isn't lost
-			m_connector.SendMailRestoreItem(mailId, attachment);
+			m_connector.SendMailRestoreItem(m_characterData.characterId, mailId, attachment);
 			SendMailTakeResult(mail_result::InventoryFull);
 			return;
 		}

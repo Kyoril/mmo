@@ -6,6 +6,7 @@
 #include "base/typedefs.h"
 #include "binary_io/reader.h"
 #include "binary_io/writer.h"
+#include "realm_link/worker_id.h"
 
 #include <compare>
 #include <optional>
@@ -40,9 +41,6 @@ namespace mmo
 		/// Removes what belongs to accounts the login server deleted. Has to stay the last one.
 		Administration
 	};
-
-	/// Identifies a part of the realm that holds client connections.
-	using WorkerId = uint16;
 
 	/// The worker in a realm that is one process.
 	constexpr WorkerId LocalWorker = 1;
