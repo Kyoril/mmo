@@ -91,10 +91,11 @@ namespace
 		std::vector<uint32> received;
 		std::vector<int32> events;
 		int32 realmLost = 0;
+		int32 hubOrders = 0;
 
 		WorkerFixture()
 		{
-			node.SetHandlers([](auth::IncomingPacket&) { return PacketParseResult::Pass; }, [this](WorkerId, auth::IncomingPacket& packet)
+			node.SetHandlers([this](auth::IncomingPacket&) { ++hubOrders; return PacketParseResult::Pass; }, [this](WorkerId, auth::IncomingPacket& packet)
 			{
 				received.push_back(ReadNumber(packet));
 				return PacketParseResult::Pass;
@@ -208,6 +209,24 @@ TEST_CASE_METHOD(WorkerFixture, "A link that is given up is replaced by a new on
 	CHECK(realmLost == 0);
 }
 
+TEST_CASE_METHOD(WorkerFixture, "A link that only the node has given up is lost for the worker", "[node_links]")
+{
+	LogInAndLink();
+	node.SendToHub([link = sessions[0]->node.link](auth::OutgoingPacket& packet)
+	{
+		packet.Start(auth::world_realm_packet::WorkerLinkLost);
+		packet << io::write<uint16>(LocalWorker) << io::write<uint64>(link);
+		packet.Finish();
+	});
+	REQUIRE(PassUntil([&]() { return sessions.size() == 2; }));
+	CHECK(sessions[0]->lost == 1);
+	CHECK(links->GetCount() == 1);
+	sessions[1]->Send(3);
+	REQUIRE(PassUntil([&]() { return !received.empty(); }));
+	CHECK(received == std::vector<uint32>{ 3 });
+	CHECK(events == std::vector<int32>{ 1, -1, 1 });
+}
+
 TEST_CASE_METHOD(WorkerFixture, "A node that is gone is lost for the worker, even if the link works", "[node_links]")
 {
 	LogInAndLink();
@@ -242,11 +261,60 @@ TEST_CASE_METHOD(WorkerFixture, "Hub and worker count a node that leaves as gone
 	CHECK(links->GetCount() == 0);
 }
 
+TEST_CASE_METHOD(WorkerFixture, "A node that leaves waits for the hub no longer than the limit, and takes no orders", "[node_links]")
+{
+	LogInAndLink();
+	const InstanceId id;
+	const auto sendInstance = [&]()
+	{
+		node.SendToHub([&id](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::world_realm_packet::InstanceDestroyed);
+			packet << id;
+			packet.Finish();
+		});
+	};
+	int32 left = 0;
+	SECTION("The hub is silent")
+	{
+		hubWire.Freeze();
+		hubWire.RefuseNew();
+		sendInstance();
+		node.Leave(constants::OneSecond * 5, [&]() { ++left; });
+		Pass(4750);
+		CHECK(left == 0);
+		Pass(500);
+	}
+	SECTION("The hub still gives orders")
+	{
+		workerWire.SetBroken(true);
+		RunIdle();
+		SendFromNode(1);
+		node.Leave(constants::OneSecond * 5, [&]() { ++left; });
+		server->SendTimeOfDay(5, 0);
+		Pass(constants::OneSecond);
+		CHECK(left == 0);
+		CHECK(hubOrders == 0);
+		Pass(constants::OneSecond * 5);
+	}
+	CHECK(left == 1);
+	CHECK(realmLost == 0);
+}
+
 TEST_CASE_METHOD(WorkerFixture, "A realm that stops says goodbye", "[node_links]")
 {
 	LogInAndLink();
+	const GameTime stopped = now;
 	links->Stop();
 	CHECK(sessions[0]->lost == 1);
+	CHECK(links->GetCount() == 0);
+
+	// The node does not have to wait for the end of the link, and nobody links with this worker any more.
+	REQUIRE(PassUntil([&]() { return events.size() >= 2; }));
+	CHECK(events[1] == -1);
+	CHECK(now - stopped < constants::OneSecond);
+	Pass(constants::OneSecond);
+	CHECK(sessions.size() == 1);
 	CHECK(links->GetCount() == 0);
 	server->Stop();
 	const GameTime before = now;

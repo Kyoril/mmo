@@ -281,16 +281,16 @@ TEST_CASE_METHOD(NodeLinksFixture, "A node leaves after everything is confirmed"
 		CHECK(first.received.size() == 50);
 	});
 
-	// It takes no orders any more.
-	SendNumber(second.pair->GetSession(), 1);
+	// It takes no orders any more. This one arrives with the connection that the last confirmations need.
+	SendNumber(first.pair->GetSession(), 1);
 	Pass(constants::OneSecond * 2);
 	CHECK(left == 0);
-	CHECK(received.empty());
 	first.wire.SetBroken(false);
 	const GameTime before = now;
 	REQUIRE(PassUntil([&]() { return left == 1; }));
 	REQUIRE(PassUntil([&]() { return first.isGone && second.isGone && hubLost == 1; }));
-	CHECK(now - before < constants::OneSecond * 4);
+	CHECK(now - before < 2750);
+	CHECK(received.empty());
 	Pass(constants::OneSecond * 10);
 	CHECK(left == 1);
 	CHECK(realmLost == 0);

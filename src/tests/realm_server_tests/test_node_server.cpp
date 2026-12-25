@@ -220,10 +220,17 @@ TEST_CASE_METHOD(NodeFixture, "A node gets a number, and every worker hears of i
 {
 	TestNode node{ io, now };
 	node.links.loggedIn.connect([&node]() { node.SendMaps({ 0, 3 }, 250); });
+
+	// What the services tell a new node is there before the first character can come.
+	server->loggedIn.connect([this](const LinkMember& member) { server->SendTimeOfDayTo(member.number, 5); });
+	size_t ordersAtLink = 0;
+	node.links.workerLinked.connect([&](WorkerId) { ordersAtLink = node.orders.size(); });
 	LogIn(node, "NODE", "node.example");
 	REQUIRE(PassUntil([&]() { return capacity == 250; }));
 	CHECK(maps == std::vector<MapId>{ 0, 3 });
+	CHECK(ordersAtLink == 1);
 	CHECK(knownAtHosting == 1);
+	CHECK(instances == std::map<NodeId, uint32>{ { loggedIn[0], 0 } });
 	REQUIRE(loggedIn.size() == 1);
 	CHECK(first.known[0].node == loggedIn[0]);
 	CHECK(first.known[0].name == "NODE");
