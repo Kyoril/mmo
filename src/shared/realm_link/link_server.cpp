@@ -115,6 +115,19 @@ namespace mmo
 		LinkLoginServer m_login;
 	};
 
+	String GetRemoteAddressText(const auth::Connection& connection)
+	{
+		try
+		{
+			return connection.getRemoteAddress().to_string();
+		}
+		catch (const asio::system_error& error)
+		{
+			WLOG("Somebody has gone during the login: " << error.what());
+			return {};
+		}
+	}
+
 	LinkServer::LinkServer(LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, const Settings& settings, Received received, const TokenGenerator& generate)
 		: m_port(port)
 		, m_lookup(std::move(lookup))
@@ -253,7 +266,7 @@ namespace mmo
 		entry.member.number = number;
 		entry.member.credentials = *client.credentials;
 		entry.member.sessionKey = client.sessionKey;
-		entry.member.remoteAddress = client.connection->getRemoteAddress().to_string();
+		entry.member.remoteAddress = GetRemoteAddressText(*client.connection);
 		entry.member.publicAddress = greeting.publicAddress;
 		entry.member.publicPort = greeting.publicPort;
 		entry.member.build = greeting.build;

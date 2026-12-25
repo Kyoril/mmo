@@ -36,6 +36,9 @@ namespace mmo
 		String build;
 	};
 
+	/// The address of the other side for logs and lists. Empty if its connection has broken off already.
+	[[nodiscard]] String GetRemoteAddressText(const auth::Connection& connection);
+
 	/// The side of the hub: everybody of one kind who has logged in, and the links to them. A link outlives its connection.
 	///
 	/// Main thread only.

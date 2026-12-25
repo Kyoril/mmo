@@ -1034,7 +1034,12 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 
 		m_playerManager.RemovePlayer(player);
 
-		// Destroying the player despawns its character, which sends the character data to the realm.
+		// Destroying the player despawns its character, which sends the character data to the realm. It has to happen here:
+		// afterwards the character belongs to no worker any more, and nobody would get the data.
+		if (player.use_count() > 1)
+		{
+			ELOG("Character " << log_hex_digit(characterGuid) << " is still in use while it leaves, its last changes will be lost");
+		}
 		player.reset();
 
 		NotifyWorldInstanceLeft(characterGuid, reason);
@@ -1520,8 +1525,13 @@ void RealmConnector::SendDeleteInventoryItems(uint64 characterGuid, uint32 opera
 	{
 		for (const uint64 guid : GetPlayersIn(instance))
 		{
-			const auto player = m_playerManager.GetPlayerByCharacterGuid(guid);
-			if (player && !player->MustStay())
+			// Nobody may hold the player during RemoveCharacter, see there.
+			const auto hasToGo = [this, guid]()
+			{
+				const auto player = m_playerManager.GetPlayerByCharacterGuid(guid);
+				return player && !player->MustStay();
+			};
+			if (hasToGo())
 			{
 				WLOG("Character " << log_hex_digit(guid) << " is still in the closed shard " << instance.GetId() << " and is logged out");
 				RemoveCharacter(guid, auth::world_left_reason::ConnectionLost);

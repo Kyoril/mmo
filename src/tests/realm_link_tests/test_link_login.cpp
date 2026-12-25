@@ -293,3 +293,10 @@ TEST_CASE("Each side learns at once that the other one has left", "[link_login]"
 		CHECK(node.lost == 0);
 	}
 }
+
+TEST_CASE("The address of a connection that has broken off is empty", "[link_login]")
+{
+	asio::io_service io;
+	const auto connection = auth::Connection::create(io, nullptr);
+	CHECK(GetRemoteAddressText(*connection).empty());
+}
