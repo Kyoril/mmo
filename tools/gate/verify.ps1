@@ -239,9 +239,10 @@ try
 	}
 
 	# The deployer ships to the live server; its tests gate every merge that can touch it.
+	# They provoke crashes and outages on purpose: -b shows what a test logged only if it fails.
 	if ($ok -and $selection.deployer)
 	{
-		$ok = Invoke-GateStep -Name "deployer_tests" -Exe $python -Arguments @("-m", "unittest", "discover", "-s", "deploy/deployer/tests", "-t", "deploy/deployer", "-p", "test_*.py")
+		$ok = Invoke-GateStep -Name "deployer_tests" -Exe $python -Arguments @("-m", "unittest", "discover", "-b", "-s", "deploy/deployer/tests", "-t", "deploy/deployer", "-p", "test_*.py")
 	}
 
 	# The servers ship on Linux, and MSVC is not gcc: a double free libstdc++ aborts on, or a
