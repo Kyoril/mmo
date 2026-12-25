@@ -265,11 +265,37 @@ TEST_CASE("The next session of an account opens when the data of the last one is
 		closed.push_back(message.connection);
 	});
 
+	CHECK(playerManager.AreSessionsClosed());
 	playerManager.CloseSession(Account, 3);
 	messages.Deliver();
 	CHECK(closed.empty());
+	CHECK_FALSE(playerManager.AreSessionsClosed());
 	CHECK(writes.GetKeys() == std::vector<uint64>{ Account });
 	writes.Write();
 	messages.Deliver();
 	CHECK(closed == std::vector<uint64>{ 3 });
+	CHECK(playerManager.AreSessionsClosed());
+}
+
+TEST_CASE_METHOD(HeldFixture, "A worker may end when the last character is written", "[character_claims]")
+{
+	CHECK(claims.IsEmpty());
+	const std::shared_ptr<uint64> claim = Ask(claims, Anna);
+	CHECK_FALSE(claims.IsEmpty());
+	claims.SetNode(Anna, NodeA);
+	claims.EndUse(Anna, *claim);
+	CHECK_FALSE(claims.IsEmpty());
+
+	// The node has saved it, but the database has not.
+	writes.isHeld = true;
+	claims.RemoveNode(Anna, NodeA);
+	Deliver();
+	CHECK_FALSE(claims.IsEmpty());
+	writes.isHeld = false;
+	Deliver();
+	CHECK(claims.IsEmpty());
+
+	// A character that is still asked for could be granted at any moment.
+	claims.Claim(Anna, [](std::optional<uint64>) {});
+	CHECK_FALSE(claims.IsEmpty());
 }

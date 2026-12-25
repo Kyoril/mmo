@@ -13,6 +13,7 @@
 #include "session_index.h"
 #include "session_limits.h"
 #include "session_presence.h"
+#include "services/gate/gate_messages.h"
 #include <memory>
 #include <mutex>
 #include <list>
@@ -70,6 +71,17 @@ namespace mmo
 
 		/// Tells the directory that the session of a connection is over, as soon as its data is written.
 		void CloseSession(uint64 account, uint64 connectionId);
+
+		/// Tells the gate how full this worker is, if that has changed. To be called about once a second.
+		/// @param clientAddress,clientPort Where players reach this worker, see WorkerLoad.
+		void ReportLoad(const String& clientAddress, uint16 clientPort);
+
+		/// Has the gate send no more players here, whatever is reported later. For a worker that stops: without players it would
+		/// be the one with the most room.
+		void StopTakingPlayers();
+
+		/// Whether the directory was told of every session that is over. Until then nobody else can log in to its account.
+		[[nodiscard]] bool AreSessionsClosed() const { return m_closingSessions == 0; }
 
 		/// Has to be called whenever a player got a character or lost it, so that it is found by it.
 		void OnCharacterChanged(Player& player);
@@ -136,12 +148,6 @@ namespace mmo
 		/// Gets the player whose character waits in the login queue, or nullptr.
 		[[nodiscard]] Player* FindWaiting(uint64 characterGuid) const;
 
-		/// Sets the name of this realm (reported with bug reports).
-		void SetRealmName(String name) { m_realmName = std::move(name); }
-
-		/// Gets the name of this realm.
-		const String& GetRealmName() const { return m_realmName; }
-
 	private:
 
 		/// Kicks a player by the id of its connection, if it is still there.
@@ -162,6 +168,13 @@ namespace mmo
 		/// Tells the directory who is online here.
 		SessionPresence m_presence;
 		size_t m_playerCapacity;
+
+		/// What the gate knows.
+		std::optional<WorkerLoad> m_reportedLoad;
+		bool m_isTakingPlayers = true;
+
+		/// How many sessions are over but not written yet.
+		size_t m_closingSessions = 0;
 		UnauthenticatedLimits m_unauthenticatedLimits;
 		ClosingConnections<Client> m_closingConnections;
 		mutable std::mutex m_playerMutex;
@@ -170,6 +183,5 @@ namespace mmo
 
 		/// By character.
 		std::unordered_map<uint64, Player*> m_waiting;
-		String m_realmName;
 	};
 }

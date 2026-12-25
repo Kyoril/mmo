@@ -45,7 +45,7 @@ namespace mmo
 		/// @param nodes Must outlive the service.
 		/// @param clock,scheduler Time and timers of the countdown, see ShutdownManager.
 		/// @param systemTimeOfDay Only replaced by tests.
-		OperationsService(MessageBus& bus, AsyncMOTDDatabase& database, IRealmNodes& nodes, ShutdownManager::Clock clock, ShutdownManager::Scheduler scheduler,
+		OperationsService(MessageBus& bus, AsyncMOTDDatabase& database, IRealmNodes& nodes, String realmName, ShutdownManager::Clock clock, ShutdownManager::Scheduler scheduler,
 			TimeOfDayManager::SystemTimeOfDayProvider systemTimeOfDay = nullptr);
 
 	public:
@@ -74,6 +74,7 @@ namespace mmo
 	private:
 		MessageBus& m_bus;
 		IRealmNodes& m_nodes;
+		String m_realmName;
 		MOTDManager m_motd;
 		TimeOfDayManager m_timeOfDay;
 		ShutdownManager m_shutdown;

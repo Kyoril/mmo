@@ -15,7 +15,10 @@ SIGBREAK, which InstallShutdownHandler registers on Windows alongside SIGINT and
 a process created with CREATE_NEW_PROCESS_GROUP has Ctrl+C disabled by default, so
 Ctrl+Break is the correct event here. In Docker the equivalent signal is SIGTERM.
 
-The servers are exercised one at a time, NOT as a connected stack. That is deliberate: with
+The realm server is checked in its other roles as well: a hub that is told to end while it loads, a worker that
+waits for a hub, and both together, where the hub takes the worker along.
+
+The servers are otherwise exercised one at a time, NOT as a connected stack. That is deliberate: with
 no login server up the realm server is retrying its upstream login, and with no realm server
 up the world server is sitting in its five-second reconnect loop. Those are the states where
 shutdown is most likely to hang, so they are the ones worth checking.
@@ -35,13 +38,19 @@ Exits 0 if every tier shuts down cleanly.
 """
 
 import argparse
+import base64
 import glob
+import hashlib
 import os
+import re
 import signal
 import socket
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 
 def newest_log(log_dir):
@@ -159,6 +168,135 @@ def check(name, exe, config, workdir, port, startup_grace, signal_timeout):
     return clean
 
 
+def start(exe, config, workdir):
+    os.makedirs(workdir, exist_ok=True)
+    return subprocess.Popen([exe, "-c", config], cwd=workdir, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def wait_for_log(workdir, text, started, timeout=60.0):
+    """Returns True once a log of this run contains the text."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        log = newest_log(os.path.join(workdir, "logs"))
+        if log and os.path.getmtime(log) >= started - 1:
+            with open(log, "r", encoding="utf-8", errors="replace") as handle:
+                if text in handle.read():
+                    return True
+        time.sleep(0.02)
+    return False
+
+
+def ended_cleanly(name, proc, workdir, timeout):
+    """Waits until a process that was told to end is gone, with code 0 and the last line it should have."""
+    started = time.time()
+    try:
+        code = proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        print(f"{name}: FAIL - did not exit within {timeout}s")
+        return False
+    with open(newest_log(os.path.join(workdir, "logs")), "r", encoding="utf-8", errors="replace") as handle:
+        lines = [line.rstrip() for line in handle.readlines()]
+    clean = code == 0 and any("stopped cleanly" in line for line in lines[-3:])
+    print(f"{name}: exited in {time.time() - started:.1f}s with code {code}")
+    if not clean:
+        print("\n".join(f"    {line}" for line in lines[-8:]))
+    return clean
+
+
+def write_role_config(source, target, cluster, ports=None):
+    """Derives the configuration of a hub or a worker from the one of a whole realm."""
+    with open(source, "r", encoding="utf-8-sig") as handle:
+        text = handle.read()
+    for section, port in (ports or {}).items():
+        text, count = re.subn(rf"({section} =\s*\(\s*port = )\d+", rf"\g<1>{port}", text)
+        assert count == 1, section
+    lines = "\n".join(f"\t{key} = {value}" for key, value in cluster.items())
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as handle:
+        handle.write(f"{text}\ncluster =\n(\n{lines}\n)\n")
+
+
+def setting(config, section, key):
+    with open(config, "r", encoding="utf-8-sig") as handle:
+        body = re.search(rf"^{section} =\s*\((.*?)^\)", handle.read(), re.MULTILINE | re.DOTALL).group(1)
+    return re.search(rf'^\s*{key} = "?([^"\n]*)"?', body, re.MULTILINE).group(1)
+
+
+def create_worker(config, name, password):
+    """Registers a worker at the hub. It may be there from an earlier run."""
+    login = f"{setting(config, 'webServer', 'user')}:{setting(config, 'webServer', 'password')}"
+    request = urllib.request.Request(f"http://127.0.0.1:{setting(config, 'webServer', 'port')}/create-worker",
+                                     data=urllib.parse.urlencode({"id": name, "password": password}).encode(),
+                                     headers={"Authorization": "Basic " + base64.b64encode(login.encode()).decode()})
+    try:
+        urllib.request.urlopen(request, timeout=10).close()
+    except urllib.error.HTTPError as error:
+        if error.code != 409:
+            raise
+
+
+def check_roles(exe, realm_config, workroot, timeout):
+    """A realm of several processes: hub alone, worker alone, and both."""
+    for path in (exe, realm_config):
+        if not os.path.exists(path):
+            print(f"roles: FAIL - {path} not found")
+            return False
+
+    hub_dir, worker_dir = os.path.join(workroot, "hub"), os.path.join(workroot, "worker")
+    hub_config, worker_config = os.path.join(hub_dir, "hub.cfg"), os.path.join(worker_dir, "worker.cfg")
+    name, password = "SHUTDOWNCHECK", "SHUTDOWNCHECK"
+    hub_port = int(setting(realm_config, "worldManager", "port"))
+    write_role_config(realm_config, hub_config, {"role": '"hub"'})
+    write_role_config(realm_config, worker_config, {
+        "role": '"worker"', "hubAddress": '"127.0.0.1"', "hubPort": hub_port, "name": f'"{name}"',
+        "passwordHash": f'"{hashlib.sha1(f"{name}:{password}".encode()).hexdigest()}"', "clientAddress": '"127.0.0.1"',
+    }, {"playerManager": 18159, "worldManager": 16299})
+
+    results = []
+    processes = []
+
+    def run(config, workdir, text):
+        begin = time.time()
+        proc = start(exe, config, workdir)
+        processes.append(proc)
+        if not wait_for_log(workdir, text, begin):
+            print(f"roles: FAIL - the log in {workdir} never said '{text}'")
+            results.append(False)
+        return proc
+
+    try:
+        print("--- hub, signalled while it loads ---")
+        hub = run(hub_config, hub_dir, "Last Change")
+        time.sleep(0.2)
+        hub.send_signal(signal.CTRL_BREAK_EVENT)
+        results.append(ended_cleanly("hub", hub, hub_dir, timeout))
+
+        # The logs are named by the second.
+        time.sleep(1.1)
+        print("--- worker without a hub ---")
+        worker = run(worker_config, worker_dir, "Could not connect to the realm")
+        worker.send_signal(signal.CTRL_BREAK_EVENT)
+        results.append(ended_cleanly("worker", worker, worker_dir, timeout))
+
+        time.sleep(1.1)
+        print("--- hub and worker, the hub is signalled ---")
+        hub = run(hub_config, hub_dir, "The realm server is running")
+        create_worker(hub_config, name, password)
+        worker = run(worker_config, worker_dir, "The realm server is running")
+        hub.send_signal(signal.CTRL_BREAK_EVENT)
+        results.append(ended_cleanly("worker", worker, worker_dir, timeout))
+        results.append(ended_cleanly("hub", hub, hub_dir, timeout))
+    finally:
+        for proc in processes:
+            if proc.poll() is None:
+                proc.kill()
+
+    print(f"roles: {'PASS' if all(results) else 'FAIL'}\n")
+    return all(results)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -202,6 +340,8 @@ def main():
             grace,
             args.signal_timeout,
         ))
+
+    results.append(check_roles(os.path.join(binaries, "realm_server.exe"), os.path.join(configs, "realm_server.cfg"), workroot, args.signal_timeout))
 
     ok = all(results)
     print("ALL PASS" if ok else "SOME FAILED")

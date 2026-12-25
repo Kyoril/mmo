@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000014;
+		constexpr uint32 ProtocolVersion = 0x00000015;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -140,6 +140,9 @@ namespace mmo
 
 				/// Asks for the deleted accounts after the last one the realm has finished. Payload: AccountDeletionPosition.
 				AccountDeletionsRequest = 0x04,
+
+				/// Tells where players connect to a realm of several processes. Payload: RealmWorkerList.
+				Workers = 0x05,
 			};
 		}
 

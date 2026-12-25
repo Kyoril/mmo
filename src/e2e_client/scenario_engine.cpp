@@ -5,6 +5,7 @@
 #include "bot_core/secondary_login_session.h"
 
 #include "base/clock.h"
+#include "game/group.h"
 #include "game/spell.h"
 #include "game/spell_target_map.h"
 #include "game/time_of_day.h"
@@ -276,6 +277,16 @@ namespace mmo
 		int32 luaGetNodePort()
 		{
 			return g_runtime->session->GetRealm().GetNodePort();
+		}
+
+		int32 luaGetRealmPort()
+		{
+			return g_runtime->session->GetRealm().GetRealmPort();
+		}
+
+		void luaSetRealmPort(const uint32 port)
+		{
+			g_runtime->session->GetRealm().SetRealmPortOverride(static_cast<uint16>(port));
 		}
 
 		void luaCutNodeConnection()
@@ -669,6 +680,20 @@ namespace mmo
 			if (g_runtime->transcript)
 			{
 				g_runtime->transcript->Action("GuildLeave", {});
+			}
+		}
+
+		bool luaHasGuildInvitation()
+		{
+			return g_runtime->session->GetRealm().HasGuildInvitation();
+		}
+
+		void luaGuildAccept()
+		{
+			g_runtime->session->GetRealm().GuildAccept();
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GuildAccept", {});
 			}
 		}
 
@@ -1997,6 +2022,21 @@ namespace mmo
 			return g_runtime->session->GetContext().IsInParty();
 		}
 
+		/// Whether the group list shows that other member as online. False if there is no such member.
+		bool luaIsPartyMemberOnline(const std::string& name)
+		{
+			const BotRealmConnector& realm = g_runtime->session->GetRealm();
+			for (uint32 i = 0; i < realm.GetPartyMemberCount(); ++i)
+			{
+				const BotPartyMember* const member = realm.GetPartyMember(i);
+				if (member && member->name == name)
+				{
+					return (member->status & group_member_status::Online) != 0;
+				}
+			}
+			return false;
+		}
+
 		uint32 luaGetPartyMemberCount()
 		{
 			return g_runtime->session->GetContext().GetPartyMemberCount();
@@ -2952,6 +2992,8 @@ namespace mmo
 				luabind::def_lambda("IsDirect", &luaIsDirect),
 				luabind::def_lambda("IsNodeConnected", &luaIsNodeConnected),
 				luabind::def_lambda("GetNodePort", &luaGetNodePort),
+				luabind::def_lambda("GetRealmPort", &luaGetRealmPort),
+				luabind::def_lambda("SetRealmPort", &luaSetRealmPort),
 				luabind::def_lambda("CutNodeConnection", &luaCutNodeConnection),
 				luabind::def_lambda("CutNodeOnTransfer", &luaCutNodeOnTransfer),
 				luabind::def_lambda("IsWaitingNodeConnected", &luaIsWaitingNodeConnected),
@@ -3026,6 +3068,8 @@ namespace mmo
 				luabind::def_lambda("LastGuildCommandResult", &luaLastGuildCommandResult),
 				luabind::def_lambda("ClearLastGuildCommandResult", &luaClearLastGuildCommandResult),
 				luabind::def_lambda("GuildInvite", &luaGuildInvite),
+				luabind::def_lambda("HasGuildInvitation", &luaHasGuildInvitation),
+				luabind::def_lambda("GuildAccept", &luaGuildAccept),
 				luabind::def_lambda("GuildLeave", &luaGuildLeave),
 				luabind::def_lambda("LoginElsewhereImpl", &luaLoginElsewhere),
 				luabind::def_lambda("ReconnectImpl", &luaReconnect),
@@ -3158,6 +3202,7 @@ namespace mmo
 				luabind::def_lambda("IsInParty", &luaIsInParty),
 				luabind::def_lambda("HasPendingPartyInvitation", &luaHasPendingPartyInvitation),
 				luabind::def_lambda("GetPartyMemberCount", &luaGetPartyMemberCount),
+				luabind::def_lambda("IsPartyMemberOnline", &luaIsPartyMemberOnline),
 				luabind::def_lambda("DoEmote", &luaDoEmote),
 				luabind::def_lambda("CyclePose", &luaCyclePose),
 

@@ -17,6 +17,7 @@ namespace mmo
 
 	void RealmState::Fill(const RealmStateKnown& state)
 	{
+		m_name = state.name;
 		SetMotd(state.motd);
 		SetTimeOfDay(state.timeOfDay);
 		SetShutdown(state.shutdown == ShutdownState::Pending ? state.remainingSeconds : ShutdownCountdownCancelled);

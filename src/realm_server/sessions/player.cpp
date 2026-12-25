@@ -12,7 +12,7 @@
 #include "player_manager.h"
 #include "world_manager.h"
 #include "world.h"
-#include "login_connector.h"
+#include "services/gate/gate_messages.h"
 #include "database.h"
 #include "version.h"
 #include "realm_state.h"
@@ -55,7 +55,6 @@ namespace mmo
 		TimerQueue &timerQueue,
 		PlayerManager &playerManager,
 		WorldManager &worldManager,
-		LoginConnector &loginConnector,
 		AsyncDatabase &database,
 		std::shared_ptr<Client> connection,
 		String address,
@@ -64,7 +63,7 @@ namespace mmo
 		MessageBus &messageBus,
 		const GroupSessions &groupSessions,
 		const FollowLinks &followLinks)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_groupSessions(groupSessions), m_followLinks(followLinks)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_groupSessions(groupSessions), m_followLinks(followLinks)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -348,64 +347,62 @@ namespace mmo
 #endif
 		}
 
-		// Setup a weak callback handler
-		std::weak_ptr weakThis{shared_from_this()};
-		auto callbackHandler = [weakThis](const bool succeeded, const uint64 accountId, const uint8 gmLevel, const BigNumber &sessionKey, const std::vector<std::string>& features)
+		// The client hash can only be verified with the session key of the client, which the login server knows.
+		VerifySession request{ m_accountName, m_clientSeed, m_seed, m_clientHash };
+		std::weak_ptr weakThis{ shared_from_this() };
+		m_messageBus.Request(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Gate), std::move(request), [weakThis](const std::optional<SessionVerified>& answer)
 		{
-			// Obtain strong reference to see if the client connection is still valid
 			if (const auto strongThis = weakThis.lock(); strongThis && !strongThis->m_destroyed)
 			{
-				// Handle success cases
-				if (succeeded)
-				{
-					// Store session key, GM level and account features
-					strongThis->m_accountId = accountId;
-					strongThis->m_gmLevel = gmLevel;
-					strongThis->m_accountFeatures = features;
-
-					// An account may hold only one session on this realm. The login server
-					// broadcasts a kick when an account logs in again, but this check is
-					// what covers the two cases the broadcast cannot: this realm having been
-					// disconnected from the login server when it went out, and this session
-					// arriving before it does. The displaced session is gone by the time this
-					// one is usable.
-					strongThis->m_manager.OpenSession(*strongThis, [weakThis, sessionKey]()
-					{
-						if (const auto openedThis = weakThis.lock(); openedThis && !openedThis->m_destroyed)
-						{
-							openedThis->InitializeSession(sessionKey);
-						}
-					});
-				}
-				else
-				{
-					// The login server denied this client (e.g. missing a required realm feature, or an
-					// invalid session). Notify the game client so it can show an error and return to the
-					// realm list. The client closes the connection upon receiving this failure.
-					DLOG("CLIENT_AUTH_SESSION: Error");
-
-					strongThis->m_connection->sendSinglePacket([](game::OutgoingPacket& packet)
-					{
-						packet.Start(game::realm_client_packet::AuthSessionResponse);
-						packet << io::write<uint8>(game::auth_result::FailNoAccess);
-						packet.Finish();
-					});
-				}
+				strongThis->OnSessionVerified(answer);
 			}
-		};
+		}, VerifyLimit);
+		return PacketParseResult::Pass;
+	}
 
-		// Since we can't verify the client hash, as we don't have the client's session key just yet,
-		// we need to ask the login server for verification.
-		if (!m_loginConnector.QueueClientAuthSession(m_accountName, m_clientSeed, m_seed, m_clientHash, callbackHandler))
+	void Player::OnSessionVerified(const std::optional<SessionVerified>& answer)
+	{
+		if (!answer || answer->result == VerifyResult::Unavailable)
 		{
-			// Could not queue session, there is probably something wrong with the login server
-			// connection, so we close the client connection at this point
-			return PacketParseResult::Disconnect;
+			WLOG("Could not verify a client of account " << m_accountName << ": the login server " << (answer ? "is not connected" : "did not answer in time"));
+			Destroy();
+			return;
 		}
 
-		// Everything has been done on our end, the client will be notified once the login server
-		// has processed the request we just made
-		return PacketParseResult::Pass;
+		if (answer->result == VerifyResult::Refused)
+		{
+			// The login server denied this client (e.g. missing a required realm feature, or an
+			// invalid session). Notify the game client so it can show an error and return to the
+			// realm list. The client closes the connection upon receiving this failure.
+			DLOG("CLIENT_AUTH_SESSION: Error");
+			m_connection->sendSinglePacket([](game::OutgoingPacket& packet)
+			{
+				packet.Start(game::realm_client_packet::AuthSessionResponse);
+				packet << io::write<uint8>(game::auth_result::FailNoAccess);
+				packet.Finish();
+			});
+			return;
+		}
+
+		m_accountId = answer->account;
+		m_gmLevel = answer->gmLevel;
+		m_accountFeatures = answer->features;
+		m_verification = answer->verification;
+
+		BigNumber sessionKey;
+		sessionKey.setBinary(answer->sessionKey);
+
+		// An account may hold only one session on this realm. The login server broadcasts a kick when an account logs in
+		// again, but this check is what covers the two cases the broadcast cannot: the realm having been disconnected from
+		// the login server when it went out, and this session arriving before it does. The displaced session is gone by the
+		// time this one is usable.
+		m_manager.OpenSession(*this, [weakThis = weak_from_this(), sessionKey]()
+		{
+			if (const auto openedThis = weakThis.lock(); openedThis && !openedThis->m_destroyed)
+			{
+				openedThis->InitializeSession(sessionKey);
+			}
+		});
 	}
 
 	PacketParseResult Player::OnCharEnum(game::IncomingPacket &packet)

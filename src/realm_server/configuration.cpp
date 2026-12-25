@@ -9,8 +9,12 @@
 #include "log/default_log_levels.h"
 #include "base/filesystem.h"
 
+#include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <limits>
+#include <optional>
+#include <utility>
 
 
 namespace mmo
@@ -23,6 +27,46 @@ namespace mmo
 		bool parseBoolean(const Table& table, const String& name, bool defaultValue)
 		{
 			return table.getInteger(name, static_cast<unsigned>(defaultValue)) != 0;
+		}
+
+		std::optional<RealmRole> ParseRole(const String& name)
+		{
+			if (name == "all")
+			{
+				return RealmRole::All;
+			}
+			if (name == "hub")
+			{
+				return RealmRole::Hub;
+			}
+			if (name == "worker")
+			{
+				return RealmRole::Worker;
+			}
+			return std::nullopt;
+		}
+
+		/// Checks the settings a worker cannot do without.
+		bool CheckWorker(const ClusterSettings& cluster)
+		{
+			bool isComplete = true;
+			for (const auto& [name, value] : { std::pair("hubAddress", &cluster.hubAddress), std::pair("name", &cluster.name),
+				std::pair("passwordHash", &cluster.passwordHash), std::pair("clientAddress", &cluster.clientAddress) })
+			{
+				if (value->empty())
+				{
+					ELOG("A realm worker needs the setting '" << name << "' in the section 'cluster' of the config file");
+					isComplete = false;
+				}
+			}
+
+			const String& hash = cluster.passwordHash;
+			if (!hash.empty() && (hash.size() != 40 || !std::ranges::all_of(hash, [](const unsigned char letter) { return std::isxdigit(letter) != 0; })))
+			{
+				ELOG("The setting 'passwordHash' in the section 'cluster' of the config file has to be a SHA1 hash of 40 hexadecimal digits");
+				isComplete = false;
+			}
+			return isComplete;
 		}
 	}
 
@@ -145,6 +189,34 @@ namespace mmo
 			{
 				worldPort = worldManager->getInteger("port", worldPort);
 				maxWorlds = worldManager->getInteger("maxCount", maxWorlds);
+			}
+
+			cluster.hubPort = constants::DefaultRealmWorldPort;
+			if (const Table* const clusterTable = global.getTable("cluster"))
+			{
+				const String role = clusterTable->getString("role", "all");
+				const std::optional<RealmRole> parsedRole = detail::ParseRole(role);
+				if (!parsedRole)
+				{
+					ELOG("Unknown role '" << role << "' in the section 'cluster' of the config file, it has to be 'all', 'hub' or 'worker'");
+					return false;
+				}
+				cluster.role = *parsedRole;
+				cluster.hubAddress = clusterTable->getString("hubAddress", cluster.hubAddress);
+				cluster.hubPort = clusterTable->getInteger("hubPort", cluster.hubPort);
+				cluster.name = clusterTable->getString("name", cluster.name);
+				cluster.passwordHash = clusterTable->getString("passwordHash", cluster.passwordHash);
+				cluster.clientAddress = clusterTable->getString("clientAddress", cluster.clientAddress);
+				cluster.clientPort = clusterTable->getInteger("clientPort", cluster.clientPort);
+				cluster.internalAddress = clusterTable->getString("internalAddress", cluster.internalAddress);
+			}
+			if (cluster.clientPort == 0)
+			{
+				cluster.clientPort = playerPort;
+			}
+			if (cluster.role == RealmRole::Worker && !detail::CheckWorker(cluster))
+			{
+				return false;
 			}
 
 			if (const Table* const chatTable = global.getTable("chat"))

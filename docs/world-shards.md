@@ -12,6 +12,20 @@ Design and what comes next: [the design document](superpowers/specs/2026-12-21-w
 service, which sessions reach by messages only ([realm-services.md](realm-services.md#placement)). The rules themselves are pure functions in `services/placement/shard_assignment.h`, the book of who is where is
 `ShardDirectory`.
 
+A realm is one process, or a hub and several workers ([realm-services.md](realm-services.md#running-a-realm-as-hub-and-workers)). The hub decides about places
+and shards; the worker a player is connected to passes the character on to the node:
+
+```
+              login server
+                   |  how full the workers are, who may come in
+                  hub  (placement and all other services)
+                 / | \
+          worker 1 | worker 2      each has a link to the hub, to the other workers
+             |  \  |  /  |         and to every world node
+             |   node 1  |
+ players ----+   node 2  +---- players      (and directly to their node)
+```
+
 - Whoever is in the game already always gets a place and never waits, not even when the world is full. The same
   goes for game masters and for five minutes after a lost connection.
 - Whoever logs in goes to the shard of the group, else to the last shard, else to the best company. If every

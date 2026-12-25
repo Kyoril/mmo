@@ -3,6 +3,8 @@
 #include "player_manager.h"
 #include "player.h"
 
+#include <algorithm>
+#include <limits>
 #include <vector>
 
 #include "base/clock.h"
@@ -69,8 +71,10 @@ namespace mmo
 
 	void PlayerManager::CloseSession(const uint64 account, const uint64 connectionId)
 	{
+		++m_closingSessions;
 		m_afterWrites(account, [this, account, connectionId]()
 		{
+			--m_closingSessions;
 			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), mmo::CloseSession{ account, connectionId });
 		});
 	}
@@ -81,7 +85,7 @@ namespace mmo
 		// than a login that has to be repeated.
 		constexpr GameTime openLimit = constants::OneSecond * 10;
 
-		m_bus.Request(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), mmo::OpenSession{ player.GetAccountId(), player.GetConnectionId() },
+		m_bus.Request(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), mmo::OpenSession{ player.GetAccountId(), player.GetConnectionId(), player.GetVerification() },
 			[this, account = player.GetAccountId(), connectionId = player.GetConnectionId(), opened = std::move(opened)](const std::optional<SessionOpened>& answer)
 			{
 				if (!answer)
@@ -93,8 +97,25 @@ namespace mmo
 				{
 					opened();
 				}
-				// Otherwise an even newer session came, and the directory has this one kicked.
+				// Otherwise an even newer session came or the account was kicked meanwhile, and the directory has this one kicked.
 			}, openLimit);
+	}
+
+	void PlayerManager::ReportLoad(const String& clientAddress, const uint16 clientPort)
+	{
+		constexpr size_t unlimited = std::numeric_limits<uint32>::max();
+		WorkerLoad load{ static_cast<uint32>(GetPlayerCount()), static_cast<uint32>(std::min(m_playerCapacity, unlimited)), m_isTakingPlayers ? clientAddress : "", m_isTakingPlayers ? clientPort : uint16{ 0 } };
+		if (m_reportedLoad != load)
+		{
+			m_reportedLoad = load;
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Gate), std::move(load));
+		}
+	}
+
+	void PlayerManager::StopTakingPlayers()
+	{
+		m_isTakingPlayers = false;
+		ReportLoad("", 0);
 	}
 
 	void PlayerManager::OnCharacterChanged(Player& player)

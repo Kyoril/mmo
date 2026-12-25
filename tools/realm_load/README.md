@@ -19,6 +19,7 @@ powershell -File tools/realm_load/run.ps1 -Clients 1000
 | `-Clients` | 1000 | Players in the world at the same time |
 | `-Nodes` | 4 | Played world nodes |
 | `-Seconds` | 60 | Length of the measurement, after everybody is in the world |
+| `-Workers` | 0 | Makes the realm a hub and this many workers. Neighbouring clients, who form groups, are on different workers |
 | `-LoginsPerSecond` | 50 | How fast the clients come in |
 | `-ShardsPerMap` | 64 | Shards a map may have. A shard takes 200 players at most and attracts them up to 150 |
 | `-BufferedLog` | off | Buffers the servers' log files. They write line by line in production, and that has a price |
@@ -30,7 +31,8 @@ powershell -File tools/realm_load/run.ps1 -Clients 1000
 
 In `artifacts/realm-load/`: `<name>.json` with the counts and the delays the clients saw, `<name>-usage.json` with the processor
 time of the realm, `<name>.log` with the output of the tool. `realmBusiestThreadPercent` is the number that matters: the realm does
-its work on one thread, so it is full at 100, however many cores the machine has.
+its work on one thread, so it is full at 100, however many cores the machine has. With `-Workers` the `realm` values are those of the hub,
+and every worker has its own.
 
 The exit code is 0 if the run counts, 2 if it does not (the tool could not keep its own schedule, or players were missing), and 1
 if something failed.

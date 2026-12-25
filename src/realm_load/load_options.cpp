@@ -28,6 +28,25 @@ namespace mmo
 			return true;
 		}
 
+		/// Reads addresses separated by commas.
+		bool ParseAddresses(std::string_view text, std::vector<ServerAddress>& addresses)
+		{
+			addresses.clear();
+			for (;;)
+			{
+				const size_t comma = text.find(',');
+				if (!ParseAddress(text.substr(0, comma), addresses.emplace_back()))
+				{
+					return false;
+				}
+				if (comma == std::string_view::npos)
+				{
+					return true;
+				}
+				text.remove_prefix(comma + 1);
+			}
+		}
+
 		/// Reads "--<action>-seconds".
 		bool ParseInterval(const std::string_view name, const std::string_view text, LoadProfile& profile, bool& isKnown)
 		{
@@ -75,7 +94,7 @@ namespace mmo
 			else if (name == "--seconds") { isValid = ParseNumber(value, options.seconds) && options.seconds > 0; }
 			else if (name == "--grouped-percent") { isValid = ParseNumber(value, options.profile.groupedPercent) && options.profile.groupedPercent <= 100; }
 			else if (name == "--group-size") { isValid = ParseNumber(value, options.profile.groupSize) && options.profile.groupSize >= 2 && options.profile.groupSize <= 5; }
-			else if (name == "--realm") { isValid = ParseAddress(value, options.realm); }
+			else if (name == "--realm") { isValid = ParseAddresses(value, options.realms); }
 			else if (name == "--world") { isValid = ParseAddress(value, options.world); }
 			else if (name == "--data") { options.dataFolder = String(value); isValid = !value.empty(); }
 			else if (name == "--report") { options.reportFile = String(value); isValid = !value.empty(); }

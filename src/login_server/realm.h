@@ -3,6 +3,7 @@
 #pragma once
 
 #include "realm_manager.h"
+#include "realm_workers.h"
 #include "database.h"
 #include "base/non_copyable.h"
 #include "auth_protocol/auth_protocol.h"
@@ -64,10 +65,11 @@ namespace mmo
 		inline uint32 GetRealmId() const { return m_realmId; }
 		/// Realm address string.
 		inline const std::string& GetAddress() const { return m_address; }
-		/// Gets the realm list address string.
-		inline const std::string& GetRealmListAddress() const { return m_realmListAddress; }
-		/// Gets the realm list port.
-		inline uint16 GetRealmListPort() const { return m_realmListPort; }
+		/// Gets where the next client connects: the address in the database, or the one of a worker if the realm has any.
+		/// Safe to call from any thread.
+		/// @param accountId The account of the client.
+		/// @returns Nothing if there is no worker that takes players.
+		[[nodiscard]] std::optional<RealmAddress> ChooseAddress(uint64 accountId);
 		/// Gets the number of players currently connected to this realm, as last reported via ping.
 		inline uint32 GetPlayerCount() const { return m_playerCount; }
 		/// Gets the player capacity the realm list population is measured against.
@@ -85,7 +87,8 @@ namespace mmo
 		void NotifyAccountDeletionsAvailable();
 
 		/// Marks this realm as logged in without running the SRP exchange. For tests only.
-		void SetAuthenticatedForTest(uint32 realmId);
+		/// @param address,port What the database has for the realm list.
+		void SetAuthenticatedForTest(uint32 realmId, const std::string& address = "", uint16 port = 0);
 
 		/// Reloads this realm's feature requirements from the database (asynchronously).
 		void ReloadRequirements();
@@ -157,6 +160,16 @@ namespace mmo
 		uint32 m_playerCount = 0;				// Players connected to this realm, reported via ping
 		std::atomic<uint32> m_capacity{ DefaultRealmCapacity };	// Read by player sessions and REST handlers
 
+		/// Belongs to this connection, so it is forgotten with it.
+		RealmWorkers m_workers;
+
+		/// How many verifications were asked for so far. Used on the strand of the connection only, as the next one.
+		uint64 m_lastVerification = 0;
+
+		/// The last verification that was open when an account was banned or deleted. It may have read the account before that.
+		/// Never cleared: it grows by a few bytes per ban while a realm is connected.
+		std::unordered_map<uint64, uint64> m_refusedUpTo;
+
 		/// Number of bytes used to store m_s.
 		static constexpr int ByteCountS = 32;
 		/// Number of bytes used by a sha1 hash. Taken from OpenSSL.
@@ -199,6 +212,9 @@ namespace mmo
 
 		/// Handles the question for deleted accounts.
 		PacketParseResult OnAccountDeletionsRequest(auth::IncomingPacket& packet);
+
+		/// Handles the list of workers.
+		PacketParseResult OnWorkers(auth::IncomingPacket& packet);
 
 		/// Handles ping from the realm.
 		PacketParseResult OnPing(auth::IncomingPacket& packet);

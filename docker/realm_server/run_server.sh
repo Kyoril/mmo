@@ -67,6 +67,24 @@ crashReport =
 )
 EOF
 
+# A realm of several processes: one hub and any number of workers, see docs/realm-services.md. Without REALM_ROLE this
+# process is the whole realm.
+if [ -n "${REALM_ROLE}" ]; then
+	cat >> /app/config/realm_server.cfg << EOF
+cluster =
+(
+	role = "${REALM_ROLE}"
+	hubAddress = "${HUB_ADDRESS}"
+	hubPort = ${HUB_PORT:-6280}
+	name = "${WORKER_NAME}"
+	passwordHash = "${WORKER_PASSWORD_HASH}"
+	clientAddress = "${WORKER_CLIENT_ADDRESS}"
+	clientPort = ${WORKER_CLIENT_PORT:-0}
+	internalAddress = "${WORKER_INTERNAL_ADDRESS}"
+)
+EOF
+fi
+
 # Start the server. exec replaces this shell, so the server is PID 1 and gets docker's SIGTERM
 # itself: bash as PID 1 neither forwards it nor dies of it, and docker would SIGKILL the server
 # after the grace period instead of letting it save and stop.

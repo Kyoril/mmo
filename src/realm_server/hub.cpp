@@ -1,0 +1,267 @@
+// Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+#include "hub.h"
+
+#include "configuration.h"
+#include "mysql_database.h"
+#include "web_service.h"
+
+#include "log/default_log_levels.h"
+#include "proto_data/project.h"
+
+namespace mmo
+{
+	namespace
+	{
+		/// How long nodes may take to save and leave at a shutdown.
+		constexpr GameTime ShutdownLimit = constants::OneSecond * 15;
+
+		std::vector<ChannelDefinition> GetChannelDefinitions(const proto::Project& project)
+		{
+			std::vector<ChannelDefinition> definitions;
+			for (const auto& entry : project.chatChannels.getTemplates().entry())
+			{
+				definitions.push_back({ entry.id(), entry.name(), entry.has_flags() ? entry.flags() : 0 });
+			}
+			ILOG("Loaded " << definitions.size() << " chat channel(s)");
+			return definitions;
+		}
+
+		bool IsDungeon(const proto::Project& project, const MapId mapId)
+		{
+			const proto::MapEntry* const map = project.maps.getById(mapId);
+			return map && map->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL;
+		}
+	}
+
+	Hub::Hub(const RealmContext& context, RealmDatabases& databases)
+		: m_context(context)
+		, m_databases(databases)
+		, m_loginConnector(std::make_shared<LoginConnector>(context.io, context.timers, [this]() { return m_gate.GetPlayerCount(); }))
+		, m_directory(context.bus)
+		, m_gate(context.bus, *m_loginConnector)
+		, m_nodeServer(context.bus, context.port,
+			[&databases](LinkKind, const String& name, std::function<void(std::optional<LinkCredentials>)> found)
+			{
+				databases.realm.asyncRequest([found = std::move(found)](const std::optional<WorldAuthData>& data)
+				{
+					found(data ? std::make_optional(LinkCredentials{ data->id, data->name, data->s, data->v }) : std::nullopt);
+				}, &IDatabase::GetWorldAuthData, name);
+			},
+			[&timers = context.timers]() { return timers.GetNow(); }, context.config.maxWorlds)
+		, m_operations(context.bus, databases.motd, m_nodeServer, context.config.realmName,
+			[&timers = context.timers]() { return timers.GetNow(); },
+			[&timers = context.timers](std::function<void()> callback, const GameTime time) { timers.AddEvent(std::move(callback), time); })
+		, m_friends(context.bus, databases.friends)
+		, m_placement(context.bus, context.config.shards, m_nodeServer,
+			[&project = context.project](const MapId mapId) { return IsDungeon(project, mapId); },
+			[&timers = context.timers]() { return timers.GetNow(); })
+		, m_guilds(context.bus, databases.guilds)
+		, m_channels(context.bus, databases.channels, GetChannelDefinitions(context.project), context.config.channelRoomSize)
+		, m_groups(context.bus, databases.groups)
+		, m_clusterReport(context.bus,
+			[this](const NodeId node)
+			{
+				const std::optional<NodeServer::Description> description = m_nodeServer.Find(node);
+				return description ? ClusterNode{ description->name, description->isDirect } : ClusterNode{};
+			},
+			[&project = context.project](const uint32 mapId)
+			{
+				const proto::MapEntry* const map = project.maps.getById(mapId);
+				return map ? ClusterMap{ map->name(), IsDungeon(project, mapId) } : ClusterMap{};
+			},
+			[&timers = context.timers]() { return timers.GetNow(); })
+		, m_accountDeletions(context.bus, databases.accountDeletions,
+			[this](const auth::AccountDeletionPosition& last) { return m_loginConnector->RequestAccountDeletions(last); })
+	{
+		m_connections += m_loginConnector->accountKicked.connect([this](const uint64 account, const std::optional<auth::SessionKickReason> reason) { m_gate.OnAccountKicked(account, reason); });
+		m_connections += m_loginConnector->deletionsAvailable.connect([this]() { m_accountDeletions.OnAvailable(); });
+		m_connections += m_loginConnector->deletionsReceived.connect([this](const auth::AccountDeletionBatch& batch) { m_accountDeletions.OnReceived(batch); });
+
+		// Leaving the login server takes the realm off the realm list right away, instead of listing it until the very end
+		// while nobody accepts players any more. Nothing still needs the link: it only verifies new client sessions.
+		m_connections += m_operations.stopping.connect([this]() { m_loginConnector->Shutdown(); });
+		m_connections += m_operations.nodesStopped.connect([this]() { FinishOnceEmpty(m_context.timers.GetNow() + ShutdownLimit); });
+
+		// Before anything lets the io service run, so that no node is missed.
+		ConnectNodes();
+
+		m_linkTimer.emplace(context.timers, constants::OneSecond / 4, [this]()
+		{
+			m_nodeServer.Update();
+			if (m_hubServer)
+			{
+				m_hubServer->Update();
+			}
+		});
+		m_serviceTimer.emplace(context.timers, constants::OneSecond, [this]()
+		{
+			m_accountDeletions.Update(m_context.timers.GetNow());
+			m_groups.Update(m_context.timers.GetNow());
+			m_placement.Update();
+			m_gate.Update();
+		});
+
+		// Channels are not real time: what is written is collected and delivered together.
+		m_channelTimer.emplace(context.timers, 1500, [this]() { m_channels.Flush(); });
+	}
+
+	Hub::~Hub() = default;
+
+	void Hub::ConnectNodes()
+	{
+		ShardService& shards = m_placement.GetShards();
+		m_connections += m_nodeServer.loggedIn.connect([this](const LinkMember& node)
+		{
+			ILOG("World node " << node.credentials.name << " logged in from " << node.remoteAddress);
+			m_operations.OnNodeReady(node.number);
+			m_databases.realm.asyncRequestKeyed<void>(node.credentials.id,
+				[id = node.credentials.id, address = node.remoteAddress, sessionKey = node.sessionKey.asHexStr(), build = node.build](auto&& database)
+				{
+					database->WorldLogin(id, sessionKey, address, build);
+				},
+				[name = node.credentials.name](const bool success)
+				{
+					if (!success)
+					{
+						WLOG("The login of world node " << name << " could not be recorded");
+					}
+				});
+		});
+		m_connections += m_nodeServer.hostingChanged.connect([&shards](const NodeId node, const std::vector<MapId>& maps, const uint32 capacity) { shards.OnNodeChanged(node, maps, capacity); });
+		m_connections += m_nodeServer.instanceCountChanged.connect([&shards](const NodeId node, const uint32 count) { shards.OnInstanceCountChanged(node, count); });
+		m_connections += m_nodeServer.shardOpened.connect([&shards](const InstanceId& id) { shards.OnShardOpened(id); });
+		m_connections += m_nodeServer.shardClosed.connect([&shards](const InstanceId& id) { shards.OnShardClosed(id); });
+		m_connections += m_nodeServer.shardFailed.connect([&shards](const InstanceId& id) { shards.OnShardFailed(id); });
+		m_connections += m_nodeServer.lost.connect([&shards](const NodeId node) { shards.OnNodeLost(node); });
+		m_connections += shards.nodeEmpty.connect([this](const NodeId node) { m_nodeServer.StopNode(node); });
+	}
+
+	void Hub::AddOwnWorker(const WorkerId worker)
+	{
+		m_gate.AddWorker(worker, "");
+
+		// Without an address: nodes reach it where they reach the hub.
+		m_nodeServer.AddWorker(worker, "", 0);
+	}
+
+	bool Hub::Load()
+	{
+		// The queries run on a database thread and their results are posted here. run_one() blocks until something arrives.
+		m_guilds.Load();
+		while (!m_guilds.IsLoaded() && !m_context.isStopping)
+		{
+			m_context.io.run_one();
+		}
+
+		m_groups.Load();
+		while (!m_groups.IsLoaded() && !m_context.isStopping)
+		{
+			m_context.io.run_one();
+		}
+		return !m_context.isStopping;
+	}
+
+	bool Hub::OpenForWorkers()
+	{
+		m_hubServer = std::make_unique<HubServer>(m_context.bus, m_context.port,
+			[this](LinkKind, const String& name, std::function<void(std::optional<LinkCredentials>)> found)
+			{
+				m_databases.workers.asyncRequest([found = std::move(found)](const std::optional<WorkerAuthData>& data)
+				{
+					found(data ? std::make_optional(LinkCredentials{ data->id, data->name, data->s, data->v }) : std::nullopt);
+				}, &IWorkerDatabase::GetWorkerAuthData, name);
+			},
+			[&timers = m_context.timers]() { return timers.GetNow(); });
+		if (!m_hubServer->IsUsable())
+		{
+			ELOG("No secure random numbers available, workers could not log in");
+			return false;
+		}
+
+		// The login server sends players to the workers from the first login on.
+		m_connections += m_gate.workersChanged.connect([this](const std::vector<auth::RealmWorker>& workers) { m_loginConnector->SendWorkers(workers); });
+		m_connections += m_loginConnector->loggedIn.connect([this]() { m_gate.ReportWorkers(); });
+
+		m_connections += m_hubServer->workerJoined.connect([this](const LinkMember& worker)
+		{
+			const auto number = static_cast<WorkerId>(worker.number);
+			ILOG("Worker " << worker.credentials.name << " logged in from " << worker.remoteAddress << " and is worker " << number);
+			m_gate.AddWorker(number, worker.credentials.name);
+			m_nodeServer.AddWorker(number, worker.publicAddress, worker.publicPort);
+		});
+		m_connections += m_hubServer->workerLost.connect([this](const WorkerId worker)
+		{
+			WLOG("Worker " << worker << " is gone");
+			m_gate.RemoveWorker(worker);
+			m_nodeServer.RemoveWorker(worker);
+		});
+		return true;
+	}
+
+	bool Hub::Open()
+	{
+		if (const auto worlds = m_databases.GetPrimary().ListWorlds())
+		{
+			for (const WorldListEntry& world : *worlds)
+			{
+				m_clusterReport.AddRegisteredNode(world.name);
+			}
+		}
+
+		const Configuration& config = m_context.config;
+		if (!m_loginConnector->Login(config.loginServerAddress, config.loginServerPort, config.realmName, config.realmPasswordHash))
+		{
+			return false;
+		}
+
+		// Its handlers call the primary connection on the main thread while a database thread uses the same one. Both take
+		// its mutex.
+		m_webService = std::make_unique<WebService>(m_context.io, config.webPort, m_context.bindAddress, config.webPassword, m_databases.GetPrimary(),
+			m_context.bus, m_nodeServer, m_clusterReport, m_context.project);
+		return true;
+	}
+
+	void Hub::StopNow()
+	{
+		m_operations.StopNow();
+	}
+
+	void Hub::FinishOnceEmpty(const GameTime deadline)
+	{
+		const size_t nodes = m_nodeServer.GetCount();
+		const size_t workers = m_hubServer ? m_hubServer->GetCount() : 0;
+		const bool isEmpty = nodes == 0 && workers == 0;
+		if (isEmpty || m_context.timers.GetNow() >= deadline)
+		{
+			if (!isEmpty)
+			{
+				WLOG(nodes << " world node(s) and " << workers << " worker(s) did not disconnect in time - stopping anyway");
+			}
+			finished();
+			return;
+		}
+
+		m_context.timers.AddEvent([this, deadline]() { FinishOnceEmpty(deadline); }, m_context.timers.GetNow() + constants::OneSecond / 4);
+	}
+
+	void Hub::Close()
+	{
+		// Its acceptor holds a pending async_accept that would otherwise keep the io service busy forever.
+		if (m_webService)
+		{
+			m_webService->Stop();
+		}
+
+		// World nodes learn that it is on purpose, and look for the next realm process.
+		m_nodeServer.Stop();
+		if (m_hubServer)
+		{
+			m_hubServer->Stop();
+		}
+
+		// An open socket with a pending read is outstanding io work like any other. tools/shutdown_check.py cannot see it: it
+		// runs the realm without a login server, so the connector is never connected there.
+		m_loginConnector->Shutdown();
+	}
+}

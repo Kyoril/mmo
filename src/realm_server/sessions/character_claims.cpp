@@ -21,9 +21,11 @@ namespace mmo
 	void CharacterClaims::Claim(const uint64 character, Completed completed)
 	{
 		const uint64 claim = m_nextClaim++;
+		++m_asked;
 		m_bus.Request(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), ClaimCharacter{ character, claim },
 			[this, character, claim, completed = std::move(completed)](const std::optional<CharacterClaimed>& answer)
 			{
+				--m_asked;
 				if (!answer || !answer->isGranted)
 				{
 					// The directory may grant it later, and nobody would use it.
@@ -101,7 +103,12 @@ namespace mmo
 		}
 
 		// The next owner may be another worker, which would read the old data.
-		m_afterWrites(held->first, [this, character = held->first, claim = held->second.claim]() { Release(character, claim); });
+		++m_writing;
+		m_afterWrites(held->first, [this, character = held->first, claim = held->second.claim]()
+		{
+			--m_writing;
+			Release(character, claim);
+		});
 		return m_held.erase(held);
 	}
 

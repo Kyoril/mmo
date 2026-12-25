@@ -2,6 +2,10 @@
 
 #include "rest_forms.h"
 
+#include "services/gate/gate_messages.h"
+
+#include "nlohmann/json.hpp"
+
 #include "services/placement/placement_messages.h"
 
 #include <charconv>
@@ -45,5 +49,22 @@ namespace mmo
 		const char* const end = it->second.data() + it->second.size();
 		const auto [read, error] = std::from_chars(it->second.data(), end, seconds);
 		return error == std::errc() && read == end && seconds != ConfiguredCountdown ? std::optional(seconds) : std::nullopt;
+	}
+
+	nlohmann::json DescribeWorkers(const WorkerList& list)
+	{
+		nlohmann::json workers = nlohmann::json::array();
+		for (const WorkerList::Entry& entry : list.workers)
+		{
+			workers.push_back({
+				{ "id", entry.worker },
+				{ "name", entry.name },
+				{ "address", entry.load.clientAddress },
+				{ "port", entry.load.clientPort },
+				{ "players", entry.load.players },
+				{ "maxPlayers", entry.load.maxPlayers }
+			});
+		}
+		return { { "workers", workers } };
 	}
 }

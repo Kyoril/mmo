@@ -188,7 +188,8 @@ Gives a world node a new password. A connected node stays; it needs the new pass
 
 #### POST /create-worker
 
-Creates the login of a worker process for a realm that runs distributed over several processes. A realm in one process needs none.
+Creates the login of a worker process for a realm that runs distributed over several processes. A realm in one process needs none. How to set up the
+process, which ports must stay internal and why this is not for players yet: [realm-services.md](realm-services.md#running-a-realm-as-hub-and-workers).
 
 **Request Parameters:**
 - `id` (required): The name of the worker
@@ -328,6 +329,22 @@ Closes a shard with everybody inside. They get places in other shards, see a cou
 - `400 Bad Request`: `INVALID_COUNTDOWN`
 - `404 Not Found`: `UNKNOWN_SHARD`
 - `409 Conflict`: `NOT_POSSIBLE`, `message` says why, for example `12 places are missing in the other shards`
+
+### Workers
+
+#### GET /workers
+
+Lists the processes that hold the connections of players, see [realm-services.md](realm-services.md). `address` and `port` are
+what players are given, `maxPlayers` is the limit of the process (4294967295 for none). A realm that is one process has one
+entry with an empty `name` and `address`.
+
+```json
+{
+  "workers": [
+    { "id": 1, "name": "WORKER1", "address": "play.example.net", "port": 8130, "players": 12, "maxPlayers": 5000 }
+  ]
+}
+```
 
 ### World nodes
 

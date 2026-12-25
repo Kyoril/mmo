@@ -38,6 +38,9 @@ namespace mmo
 		/// Owns what concerns the whole realm: message of the day, time of day, shutdown, switched features.
 		Operations,
 
+		/// Verifies clients, and knows how full the workers are.
+		Gate,
+
 		/// Removes what belongs to accounts the login server deleted. Has to stay the last one.
 		Administration
 	};

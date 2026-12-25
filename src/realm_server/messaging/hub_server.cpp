@@ -10,6 +10,15 @@
 
 namespace mmo
 {
+	namespace
+	{
+		/// Gets where nodes and other workers reach a worker. One that names no address is reached where it comes from.
+		const String& GetAddress(const LinkMember& worker)
+		{
+			return worker.publicAddress.empty() ? worker.remoteAddress : worker.publicAddress;
+		}
+	}
+
 	HubServer::HubServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, NonceGenerator generate, const WorkerId firstWorker)
 		: m_bus(bus)
 		, m_generate(std::move(generate))
@@ -21,7 +30,9 @@ namespace mmo
 			const auto worker = static_cast<WorkerId>(member.number);
 			const auto& route = m_routes[worker] = std::make_unique<BusLink>(*m_server.Find(member.number));
 			m_bus.AddWorkerRoute(worker, *route);
-			workerJoined(worker, member.credentials.name);
+			LinkMember joined = member;
+			joined.publicAddress = GetAddress(member);
+			workerJoined(joined);
 			SendPeers();
 		});
 		m_server.lost.connect([this](const uint64 number)
@@ -82,7 +93,7 @@ namespace mmo
 				}
 				if (const game::NodeKey* const secret = GetSecret(worker, number))
 				{
-					peers.push_back({ number, other.publicAddress, other.publicPort, *secret });
+					peers.push_back({ number, GetAddress(other), other.publicPort, *secret });
 				}
 			});
 			BusLink::SendPeers(session, peers);
