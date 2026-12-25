@@ -53,6 +53,9 @@ namespace mmo
 		/// @copydoc IBusRoute::Send
 		void Send(const RemoteMessage& message) override;
 
+		/// @copydoc IBusRoute::IsConnected
+		[[nodiscard]] bool IsConnected() const override { return m_session.IsConnected(); }
+
 		/// Sends a worker all the others.
 		static void SendPeers(LinkSession& session, const std::vector<KnownPeer>& peers);
 

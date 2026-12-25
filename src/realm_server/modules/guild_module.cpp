@@ -53,6 +53,11 @@ namespace mmo
 					return PacketParseResult::Pass;
 				}
 
+				if (player.RefuseWithoutServices())
+				{
+					return PacketParseResult::Pass;
+				}
+
 				return player.HasCharacterGuid() ? handler(packet) : PacketParseResult::Disconnect;
 			});
 		};
@@ -85,7 +90,7 @@ namespace mmo
 		// subsystem is off; a request that still arrives is dropped without an answer.
 		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::GuildRoster, [this, &player](game::IncomingPacket&)
 		{
-			return IsAvailableTo(player) ? OnRoster(player) : PacketParseResult::Pass;
+			return IsAvailableTo(player) && !player.RefuseWithoutServices() ? OnRoster(player) : PacketParseResult::Pass;
 		});
 
 		// Polled by the client's world map and minimap. Like the roster, a request that arrives
@@ -113,6 +118,11 @@ namespace mmo
 			if (!player.HasCharacterGuid())
 			{
 				return PacketParseResult::Disconnect;
+			}
+
+			if (player.RefuseWithoutServices())
+			{
+				return PacketParseResult::Pass;
 			}
 
 			return OnNamed(player, packet, [](const uint64 character, String name) { return CreateGuild{ character, std::move(name) }; });
@@ -158,6 +168,11 @@ namespace mmo
 		if (!IsAvailableTo(player))
 		{
 			SendGuildCommandResult(player, game::guild_command::Invite, game::guild_command_result::Disabled, "");
+			return true;
+		}
+
+		if (player.RefuseWithoutServices())
+		{
 			return true;
 		}
 

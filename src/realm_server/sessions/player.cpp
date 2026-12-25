@@ -1120,6 +1120,11 @@ namespace mmo
 				return PacketParseResult::Pass;
 			}
 
+			if (RefuseWithoutServices())
+			{
+				return PacketParseResult::Pass;
+			}
+
 			SendWhisper(m_messageBus, m_messageBus.GetWorker(), m_characterData->characterId, targetName, message,
 				[weakThis = weak_from_this(), &database = m_database, sender = m_characterData->characterId, targetName, message](const WhisperResult result)
 				{
@@ -1152,6 +1157,11 @@ namespace mmo
 			{
 				WLOG("Received channel chat message with invalid channel id '" << targetName << "'");
 				break;
+			}
+
+			if (RefuseWithoutServices())
+			{
+				return PacketParseResult::Pass;
 			}
 
 			// Ignored there if the character is not a member.
@@ -2833,13 +2843,32 @@ namespace mmo
 			return;
 		}
 
-		SendPacket([notice = *m_worldNotice](game::OutgoingPacket& packet)
+		SendNotice(*m_worldNotice);
+		m_worldNotice.reset();
+	}
+
+	void Player::SendNotice(const game::world_notice::Type notice)
+	{
+		SendPacket([notice](game::OutgoingPacket& packet)
 		{
 			packet.Start(game::realm_client_packet::WorldNotice);
 			packet << io::write<uint8>(notice);
 			packet.Finish();
 		});
-		m_worldNotice.reset();
+	}
+
+	bool Player::RefuseWithoutServices()
+	{
+		if (m_messageBus.AreServicesReachable())
+		{
+			return false;
+		}
+
+		if (m_awayNotice.IsDue(GetAsyncTimeMs()))
+		{
+			SendNotice(game::world_notice::ServicesUnavailable);
+		}
+		return true;
 	}
 
 	void Player::OnEnterMapFailed(const bool login)

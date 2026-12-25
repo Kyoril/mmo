@@ -5,6 +5,8 @@
 #include "base/macros.h"
 #include "log/default_log_levels.h"
 
+#include <utility>
+
 namespace mmo
 {
 	MessageBus::MessageBus(Post post, std::function<GameTime()> now, const bool writesPackets, const WorkerId worker)
@@ -59,6 +61,7 @@ namespace mmo
 	void MessageBus::SetHubRoute(IBusRoute& route)
 	{
 		m_hubRoute = &route;
+		m_hasServices = false;
 		for (const auto& [id, subscribers] : m_subscribers)
 		{
 			SendSubscription(id);
@@ -103,6 +106,16 @@ namespace mmo
 			WLOG("Request " << requestId << " was not answered in time");
 			CompleteRequest(requestId, nullptr);
 		}
+		LogDropped();
+	}
+
+	void MessageBus::LogDropped()
+	{
+		// A lost worker is written to thousands of times a second.
+		for (const auto& [receiver, count] : std::exchange(m_dropped, {}))
+		{
+			WLOG(count << " messages to " << receiver << " were dropped: there is no way to it");
+		}
 	}
 
 	void MessageBus::Stop()
@@ -115,6 +128,10 @@ namespace mmo
 	{
 		const bool isNew = m_handlers.emplace(std::pair(receiver, id), Receiver{ std::move(handler), read }).second;
 		VERIFY(isNew);
+		if (receiver.IsWorker())
+		{
+			m_localWorkers.insert(receiver);
+		}
 	}
 
 	void MessageBus::AddSubscriber(const Endpoint receiver, const MessageId id, Handler handler, const ReadFunction read)
@@ -146,15 +163,16 @@ namespace mmo
 		return it != m_workerRoutes.end() ? it->second : nullptr;
 	}
 
-	void MessageBus::SendRemote(const RemoteMessage& message) const
+	bool MessageBus::SendRemote(const RemoteMessage& message)
 	{
 		if (IBusRoute* const route = FindRoute(message.receiver))
 		{
 			route->Send(message);
-			return;
+			return true;
 		}
 
-		WLOG("Message " << static_cast<uint16>(message.id) << " from " << message.sender << " was dropped: " << message.receiver << " is gone");
+		++m_dropped[message.receiver];
+		return false;
 	}
 
 	std::vector<WorkerId> MessageBus::GetRemoteSubscribers(const MessageId id) const

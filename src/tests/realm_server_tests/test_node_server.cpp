@@ -47,6 +47,8 @@ namespace
 		std::vector<NodeKnown> known;
 		std::vector<NodeId> gone;
 
+		[[nodiscard]] bool IsConnected() const override { return true; }
+
 		void Send(const RemoteMessage& message) override
 		{
 			io::MemorySource source{ message.payload.data(), message.payload.data() + message.payload.size() };

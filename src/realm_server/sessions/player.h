@@ -426,6 +426,9 @@ namespace mmo
 		/// Tells the client once why it was not placed with its group, if that is so.
 		void SendWorldNotice();
 
+		/// Sends the player a notice right away.
+		void SendNotice(game::world_notice::Type notice);
+
 		/// There is no way into the world: sends the client back to its character list.
 		void OnEnterMapFailed(bool login);
 
@@ -564,6 +567,20 @@ namespace mmo
 			return {*this, opCode};
 		}
 
+		/// Registers a handler of something the player asks of a service. While the services are away the player
+		/// is told so instead.
+		[[nodiscard]] PacketHandlerRegistrationHandle RegisterServiceHandler(const uint16 opCode, PacketHandler handler)
+		{
+			return RegisterAutoPacketHandler(opCode, [this, handler = std::move(handler)](game::IncomingPacket& packet)
+			{
+				return RefuseWithoutServices() ? PacketParseResult::Pass : handler(packet);
+			});
+		}
+
+		/// Tells the player that something is not possible now, if the services are away.
+		/// @returns false if the services can be reached.
+		bool RefuseWithoutServices();
+
 		/// Clears a packet handler so that the opcode is no longer handled.
 		void ClearPacketHandler(uint16 opCode);
 
@@ -674,6 +691,9 @@ namespace mmo
 
 		/// What to tell the client about the current placement once it is in the world.
 		std::optional<game::world_notice::Type> m_worldNotice;
+
+		/// Between two notices that the services are away.
+		NoticeInterval m_awayNotice{ constants::OneSecond * 2 };
 
 		Vector3 m_transferPosition{};
 		float m_transferFacing = 0.0f;

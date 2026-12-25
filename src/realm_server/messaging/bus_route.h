@@ -95,5 +95,8 @@ namespace mmo
 
 		/// Sends a message. Messages arrive in the order they were sent.
 		virtual void Send(const RemoteMessage& message) = 0;
+
+		/// Whether the other process is connected now. If not, what is sent arrives later or never.
+		[[nodiscard]] virtual bool IsConnected() const = 0;
 	};
 }

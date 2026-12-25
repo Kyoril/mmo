@@ -97,7 +97,7 @@ namespace mmo
 	{
 		const auto add = [&player, &handlers](const uint16 opCode, auto handler)
 		{
-			handlers += player.RegisterAutoPacketHandler(opCode, [&player, handler](game::IncomingPacket& packet)
+			handlers += player.RegisterServiceHandler(opCode, [&player, handler](game::IncomingPacket& packet)
 			{
 				return player.HasCharacterGuid() ? handler(packet) : PacketParseResult::Disconnect;
 			});
@@ -134,7 +134,12 @@ namespace mmo
 		addPlain(game::client_realm_packet::GroupLeave, [](const uint64 character) { return LeaveGroup{ character }; });
 		addPlain(game::client_realm_packet::GroupDisband, [](const uint64 character) { return DisbandGroup{ character }; });
 		add(game::client_realm_packet::SetLootMethod, [this, &player](game::IncomingPacket& packet) { return OnSetLoot(player, packet); });
-		add(game::client_realm_packet::PartyPing, [this, &player](game::IncomingPacket& packet) { return OnPing(player, packet); });
+
+		// Like the chat it goes from worker to worker, also while the service is away.
+		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::PartyPing, [this, &player](game::IncomingPacket& packet)
+		{
+			return player.HasCharacterGuid() ? OnPing(player, packet) : PacketParseResult::Disconnect;
+		});
 	}
 
 	void GroupModule::OnCharacterLoading(Player& player, const uint64 characterGuid, const std::function<void()> loaded)

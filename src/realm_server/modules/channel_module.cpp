@@ -21,11 +21,11 @@ namespace mmo
 
 	void ChannelModule::RegisterPacketHandlers(Player& player, Player::PacketHandlerHandleContainer& handlers)
 	{
-		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::ChannelJoin, [this, &player](game::IncomingPacket& packet)
+		handlers += player.RegisterServiceHandler(game::client_realm_packet::ChannelJoin, [this, &player](game::IncomingPacket& packet)
 		{
 			return OnJoin(player, packet);
 		});
-		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::ChannelLeave, [this, &player](game::IncomingPacket& packet)
+		handlers += player.RegisterServiceHandler(game::client_realm_packet::ChannelLeave, [this, &player](game::IncomingPacket& packet)
 		{
 			return OnLeave(player, packet);
 		});

@@ -20,15 +20,15 @@ namespace mmo
 
 	void FriendModule::RegisterPacketHandlers(Player& player, Player::PacketHandlerHandleContainer& handlers)
 	{
-		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::FriendInvite, [this, &player](game::IncomingPacket& packet)
+		handlers += player.RegisterServiceHandler(game::client_realm_packet::FriendInvite, [this, &player](game::IncomingPacket& packet)
 		{
 			return OnFriendInvite(player, packet);
 		});
-		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::FriendRemove, [this, &player](game::IncomingPacket& packet)
+		handlers += player.RegisterServiceHandler(game::client_realm_packet::FriendRemove, [this, &player](game::IncomingPacket& packet)
 		{
 			return OnFriendRemove(player, packet);
 		});
-		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::FriendListRequest, [this, &player](game::IncomingPacket&)
+		handlers += player.RegisterServiceHandler(game::client_realm_packet::FriendListRequest, [this, &player](game::IncomingPacket&)
 		{
 			return OnFriendListRequest(player);
 		});

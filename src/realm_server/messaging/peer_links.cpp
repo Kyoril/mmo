@@ -60,6 +60,8 @@ namespace mmo
 			m_connection->close();
 		}
 
+		[[nodiscard]] bool IsConnected() const override { return m_state == State::Linked; }
+
 		void Send(const RemoteMessage& message) override
 		{
 			if (message.payload.size() > RemoteMessage::MaxPayloadSize)

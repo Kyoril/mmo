@@ -1220,6 +1220,12 @@ namespace mmo
 				/// The player changed worlds too often to follow its group now.
 				GroupMovePaused = 1,
 
+				/// What the player asked for needs a part of the realm that is away at the moment.
+				ServicesUnavailable = 2,
+
+				/// Where the player wants to go is no place at the moment.
+				NoPlace = 3,
+
 				Count_
 			};
 		}
