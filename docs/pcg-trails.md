@@ -2,7 +2,7 @@
 
 How to lay a dirt path that looks walked on with the `Trail` control. Background and design decisions:
 [the trail design](superpowers/specs/2026-12-25-pcg-trail-design.md). First used for the Old King's Road
-between the West Gate of Oakenshire and Briarwatch.
+between the West Gate of Oakenshire and Briarwatch, now for all dirt paths of Falwyn (see [the list](#the-trails-of-falwyn)).
 
 ## What a trail paints
 
@@ -50,10 +50,15 @@ The node has more settings (textures, sizes, seed), which apply to all trails of
 1. Place a `Trail` control along the path and a graph instance with `Trails.hpcgg` around it. Keep the border of the
    graph instance at least 15 m away from the path, because terrain changes fade out towards it. Where another
    graph instance is closer (areas must not overlap), lower `borderFade`; the Old King's Road uses 4 m.
+   The border has to contain the whole course: what lies outside is not painted, without a message.
 2. Where paths meet, let one control start on the centre line of the other. Trails of one graph instance are joined
-   before they are painted, so the junction stays open and the tracks run into each other.
+   before they are painted, so the junction stays open and the tracks run into each other. Never let all of them end
+   at the same point: every end fades out (`endFade`), and the fades together leave a gap of grass. Let one path run
+   through, and the others end on it.
 3. At a plaza or a building, end the control on the old paint. `endFade` blends the two.
 4. Look at the props beside the path: posts and stones on the path itself sink or float by up to `sink` + `bumps`.
+   Under world models that lie on the ground (paving, fire places) set `sink` and `bumps` to 0. In a yard of bare earth
+   also set `verge` to 0, or the path gets a strip of grass on both sides.
 5. Rebuild the graph instance, then bake what shows the ground from afar:
    `mmo_edit --bake-terrain-lod <world>` and `mmo_edit --bake-minimaps <world> --region <pages>`.
 6. With `sink` or `bumps` the ground height changes, and the world server knows it from the navigation data: build it with
@@ -76,3 +81,21 @@ Without the editor window: `mmo_edit --pcg-new-control`, `--pcg-new-graph-instan
 - To change the gravel, edit the foliage list of the material in the material editor. The stones are
   `Models/Stones/SM_trail_gravel_01`, `_02` and `SM_trail_rubble_01`: small groups of domes with 18 triangles per stone
   and no underside.
+
+## The trails of Falwyn
+
+Each area is one graph instance. The seed belongs to the look: create an area anew with the same `--seed` and the same
+controls, and it looks the same again. The hand paint below these paths was erased, so deleting an area leaves a meadow.
+
+| Graph instance | Course | Seed |
+|---|---|---|
+| Old Kings Road | West Gate of Oakenshire, Briarwatch, river bridge, abbey turning, tarn landing | 10534138060616972776 |
+| Briarwatch South Path | South gate of Briarwatch | 101 |
+| Haven Road | River bridge to Haven | 202 |
+| Lake Path | Down to the lake and along the shore | 303 |
+| South Bridge Path, West Bridge Path | Both banks of the bridges in the south and west | 404, 505 |
+| North Path | Valley to the mountain lake | 606 |
+| Oakenshire Road | Court of the West Gate, both arches, road to the old tree, inn, town hall and houses | 707 |
+
+The path below the ridge south of Briarwatch is a PCG road of its own (`TestRoadBriarwatch`), not a trail. The paved
+road at the mountain lake has a stone material and stays painted by hand.
