@@ -61,6 +61,8 @@ namespace mmo
 		[[nodiscard]] const std::shared_ptr<auth::Connection>& GetConnection() const { return m_connection; }
 		[[nodiscard]] const String& GetName() const { return m_name; }
 
+		[[nodiscard]] bool IsLinked() const { return m_state == State::Linked; }
+
 		/// Whether the login takes too long.
 		[[nodiscard]] bool IsOverdue(const GameTime now) const
 		{
@@ -215,6 +217,7 @@ namespace mmo
 				ELOG("Worker " << m_name << " has messages this hub never sent");
 				return PacketParseResult::Disconnect;
 			}
+			m_hub.SendPeersToAll();
 			return PacketParseResult::Pass;
 		}
 
@@ -382,6 +385,51 @@ namespace mmo
 		}
 		m_bus.RemoveWorkerRoute(worker);
 		m_workers.erase(it);
+		std::erase_if(m_secrets, [worker](const auto& entry) { return entry.first.first == worker || entry.first.second == worker; });
+		SendPeersToAll();
 		workerLost(worker);
+	}
+
+	void HubServer::SendPeersToAll()
+	{
+		for (const auto& [number, worker] : m_workers)
+		{
+			if (worker.client && worker.client->IsLinked())
+			{
+				SendPeers(number);
+			}
+		}
+	}
+
+	void HubServer::SendPeers(const WorkerId worker)
+	{
+		m_workers.at(worker).client->GetConnection()->sendSinglePacket([this, worker](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::realm_link_packet::Peers);
+			packet << io::write<uint16>(static_cast<uint16>(m_workers.size() - 1));
+			for (const auto& [number, other] : m_workers)
+			{
+				if (number != worker)
+				{
+					packet
+						<< io::write<uint16>(number)
+						<< io::write_dynamic_range<uint8>(other.peerAddress)
+						<< io::write<uint16>(other.peerPort)
+						<< io::write_range(GetSecret(worker, number));
+				}
+			}
+			packet.Finish();
+		});
+	}
+
+	const game::NodeKey& HubServer::GetSecret(const WorkerId a, const WorkerId b)
+	{
+		const auto [it, isNew] = m_secrets.try_emplace(std::minmax(a, b));
+		if (isNew)
+		{
+			const bool isRandom = game::GenerateNonce(it->second);
+			VERIFY(isRandom);
+		}
+		return it->second;
 	}
 }

@@ -7,6 +7,7 @@
 
 #include "realm_server/messaging/hub_connector.h"
 #include "realm_server/messaging/hub_server.h"
+#include "realm_server/messaging/peer_links.h"
 
 #include "asio/io_service.hpp"
 #include "asio/ip/tcp.hpp"
@@ -35,6 +36,15 @@ namespace
 
 		void Write(io::Writer& writer) const { writer << io::write<uint32>(number); }
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint32>(number); }
+	};
+
+	struct Question
+	{
+		static constexpr MessageId Id = static_cast<MessageId>(60002);
+		using Answer = Note;
+
+		void Write(io::Writer&) const {}
+		[[nodiscard]] bool Read(io::Reader&) { return true; }
 	};
 
 	const Endpoint Directory = Endpoint::Service(ServiceId::Directory);
@@ -86,6 +96,8 @@ namespace
 			Accept();
 		}
 
+		~Wire() { Stop(); }
+
 		[[nodiscard]] uint16 GetPort() const { return m_port; }
 
 		/// Breaks every connection. New ones are possible.
@@ -118,6 +130,9 @@ namespace
 				Cut();
 			}
 		}
+
+		/// Refuses new connections without touching the others.
+		void RefuseNew() { m_isBroken = true; }
 
 		/// Swallows everything from now on, while the connections stay open.
 		void Freeze()
@@ -231,6 +246,10 @@ namespace
 		explicit TestWorker(LinkFixture& f, const String& name = "WORKER1", const String& password = Password, uint16 port = 0);
 
 		MessageBus bus;
+		PeerLinks links;
+
+		/// On the way of the other workers to this one.
+		Wire peerWire;
 		HubConnector connector;
 		std::vector<WorkerId> ready;
 		int32 hubLost = 0;
@@ -275,6 +294,7 @@ namespace
 			for (TestWorker* const worker : workers)
 			{
 				worker->connector.Update();
+				worker->links.Update();
 			}
 		}
 
@@ -338,6 +358,8 @@ namespace
 
 	TestWorker::TestWorker(LinkFixture& f, const String& name, const String& password, const uint16 port)
 		: bus([&f](std::function<void()> work) { asio::post(f.io, std::move(work)); }, [&f]() { return f.now; }, false)
+		, links(f.io, bus, [&f]() { return f.now; }, 0, Loopback)
+		, peerWire(f.io, links.GetPort())
 		, connector(f.io, bus, [&f]() { return f.now; })
 	{
 		connector.ready.connect([this](const WorkerId self)
@@ -350,7 +372,8 @@ namespace
 			}
 		});
 		connector.hubLost.connect([this]() { ++hubLost; });
-		connector.Login("127.0.0.1", port ? port : f.wire.GetPort(), name, HashOf(name, password), "10.0.0.1", 7000);
+		connector.peersChanged.connect([this](const std::vector<KnownPeer>& peers) { links.SetPeers(peers); });
+		connector.Login("127.0.0.1", port ? port : f.wire.GetPort(), name, HashOf(name, password), "127.0.0.1", peerWire.GetPort());
 		f.workers.push_back(this);
 	}
 
@@ -551,14 +574,14 @@ TEST_CASE("A worker speaks in its own name only", "[realm_links]")
 TEST_CASE("A new process with the name of an old one takes its place", "[realm_links]")
 {
 	LinkFixture f;
-	auto old = std::make_unique<TestWorker>(f);
-	REQUIRE(f.RunUntil([&]() { return !old->ready.empty(); }));
+	TestWorker old{ f };
+	REQUIRE(f.RunUntil([&]() { return !old.ready.empty(); }));
 	const bool isStillConnected = GENERATE(true, false);
 	if (!isStillConnected)
 	{
 		f.workers.clear();
-		old->connector.Stop();
-		old.reset();
+		old.connector.Stop();
+		old.links.Stop();
 		f.RunIdle();
 	}
 
@@ -570,10 +593,7 @@ TEST_CASE("A new process with the name of an old one takes its place", "[realm_l
 	CHECK(successor.ready == std::vector<WorkerId>{ 2 });
 	CHECK(successor.received.empty());
 	CHECK(f.bus.GetWorkers() == std::vector<WorkerId>{ 2 });
-	if (old)
-	{
-		CHECK(old->hubLost == 1);
-	}
+	CHECK(old.hubLost == (isStillConnected ? 1 : 0));
 }
 
 TEST_CASE("Another hub is not the one the worker knows", "[realm_links]")
@@ -672,10 +692,199 @@ TEST_CASE("Hub and workers end when they are stopped", "[realm_links]")
 
 	f.signals.clear();
 	worker.connector.Stop();
+	worker.links.Stop();
+	worker.peerWire.Stop();
 	f.hub.Stop();
 	f.wire.Stop();
 	f.io.run_for(std::chrono::seconds(10));
 	CHECK(f.io.stopped());
 	CHECK(f.signals.empty());
 	CHECK(worker.hubLost == 0);
+}
+
+namespace
+{
+	/// Three workers that know each other through the hub.
+	struct PeerFixture : LinkFixture
+	{
+		TestWorker first{ *this };
+		std::unique_ptr<TestWorker> second;
+		std::unique_ptr<TestWorker> third;
+
+		PeerFixture()
+		{
+			database.Add(3, "WORKER3");
+			REQUIRE(RunUntil([this]() { return !first.ready.empty(); }));
+			second = std::make_unique<TestWorker>(*this, "WORKER2");
+			REQUIRE(RunUntil([this]() { return !second->ready.empty(); }));
+			third = std::make_unique<TestWorker>(*this, "WORKER3");
+			REQUIRE(PassUntil([this]() { return AreAllLinked(); }));
+		}
+
+		[[nodiscard]] bool AreAllLinked() const
+		{
+			return std::ranges::all_of(workers, [](const TestWorker* const worker) { return worker->bus.GetWorkers() == std::vector<WorkerId>{ 1, 2, 3 }; });
+		}
+	};
+}
+
+TEST_CASE_METHOD(PeerFixture, "Workers are connected with each other", "[realm_links]")
+{
+	for (TestWorker* const sender : workers)
+	{
+		for (WorkerId receiver = 1; receiver <= 3; ++receiver)
+		{
+			sender->bus.Send(sender->bus.GetWorker(), Endpoint::Worker(receiver), Note{ sender->bus.GetWorker().GetWorker() });
+		}
+	}
+	for (TestWorker* const receiver : workers)
+	{
+		CHECK(RunUntil([receiver]() { return receiver->received.size() == 3; }));
+		std::ranges::sort(receiver->received);
+		CHECK(receiver->received == std::vector<uint32>{ 1, 2, 3 });
+	}
+
+	// The one with the higher number connects.
+	CHECK(first.peerWire.connections == 2);
+	CHECK(second->peerWire.connections == 1);
+	CHECK(third->peerWire.connections == 0);
+
+	Pass(constants::OneSecond * 60);
+	CHECK(first.peerWire.connections == 2);
+	CHECK(AreAllLinked());
+}
+
+TEST_CASE_METHOD(PeerFixture, "A broken link between workers comes back without what was sent meanwhile", "[realm_links]")
+{
+	const bool isFrozen = GENERATE(false, true);
+	std::vector<Endpoint> asked;
+	first.bus.Answer<Question>(first.bus.GetWorker(), [&asked](const Endpoint sender, const Question&, const std::function<void(Note)>&) { asked.push_back(sender); });
+	int32 completed = 0;
+	const auto ask = [this, &completed]()
+	{
+		second->bus.Request(second->bus.GetWorker(), Endpoint::Worker(1), Question{}, [&completed](const std::optional<Note>& answer)
+		{
+			CHECK_FALSE(answer);
+			++completed;
+		}, constants::OneSecond * 1000);
+	};
+	ask();
+	REQUIRE(RunUntil([&asked]() { return asked.size() == 1; }));
+
+	if (isFrozen)
+	{
+		first.peerWire.Freeze();
+		first.peerWire.RefuseNew();
+	}
+	else
+	{
+		first.peerWire.SetBroken(true);
+	}
+	REQUIRE(PassUntil([this]() { return second->bus.GetWorkers() == std::vector<WorkerId>{ 2, 3 } && first.bus.GetWorkers() == std::vector<WorkerId>{ 1 }; }));
+	CHECK(RunUntil([&completed]() { return completed == 1; }));
+	ask();
+	CHECK(RunUntil([&completed]() { return completed == 2; }));
+	second->bus.Send(second->bus.GetWorker(), Endpoint::Worker(1), Note{ 1 });
+
+	first.peerWire.SetBroken(false);
+	REQUIRE(PassUntil([this]() { return AreAllLinked(); }));
+	second->bus.Send(second->bus.GetWorker(), Endpoint::Worker(1), Note{ 2 });
+	first.bus.Send(first.bus.GetWorker(), Endpoint::Worker(2), Note{ 3 });
+	CHECK(RunUntil([this]() { return !first.received.empty() && !second->received.empty(); }));
+	CHECK(first.received == std::vector<uint32>{ 2 });
+	CHECK(second->received == std::vector<uint32>{ 3 });
+	CHECK(asked.size() == 1);
+	CHECK(completed == 2);
+	CHECK(signals == std::vector<int32>{ 1, 2, 3 });
+}
+
+TEST_CASE_METHOD(PeerFixture, "The worker that connects notices a broken link first", "[realm_links]")
+{
+	first.peerWire.CutForWorker();
+	const uint32 before = first.peerWire.connections;
+	REQUIRE(PassUntil([this, before]() { return first.peerWire.connections == before + 2 && AreAllLinked(); }));
+	RunIdle();
+	Pass(constants::OneSecond * 40);
+	first.bus.Send(first.bus.GetWorker(), Endpoint::Worker(2), Note{ 1 });
+	second->bus.Send(second->bus.GetWorker(), Endpoint::Worker(1), Note{ 2 });
+	CHECK(RunUntil([this]() { return !first.received.empty() && !second->received.empty(); }));
+	CHECK(first.peerWire.connections == before + 2);
+}
+
+TEST_CASE_METHOD(PeerFixture, "A lost worker is forgotten by the others", "[realm_links]")
+{
+	workers.pop_back();
+	third->connector.Stop();
+	third->links.Stop();
+	third->peerWire.Stop();
+	const std::vector<WorkerId> remaining{ 1, 2 };
+	CHECK(PassUntil([&]() { return first.bus.GetWorkers() == remaining && second->bus.GetWorkers() == remaining; }));
+	Pass(constants::OneSecond * 32);
+	CHECK(signals == std::vector<int32>{ 1, 2, 3, -3 });
+
+	// Its successor has a new number, and all the links again.
+	TestWorker successor{ *this, "WORKER3" };
+	const std::vector<WorkerId> all{ 1, 2, 4 };
+	CHECK(PassUntil([&]() { return first.bus.GetWorkers() == all && second->bus.GetWorkers() == all && successor.bus.GetWorkers() == all; }));
+}
+
+TEST_CASE("Only peers that know the secret are linked", "[realm_links]")
+{
+	LinkFixture f;
+	const auto post = [&f](std::function<void()> work) { asio::post(f.io, std::move(work)); };
+	const auto now = [&f]() { return f.now; };
+	MessageBus lowBus{ post, now, false, 1 };
+	MessageBus highBus{ post, now, false, 2 };
+	PeerLinks low{ f.io, lowBus, now, 0, Loopback };
+	PeerLinks high{ f.io, highBus, now, 0, Loopback };
+	Wire wire{ f.io, low.GetPort() };
+	std::vector<uint32> received;
+	lowBus.Handle<Note>(Endpoint::Worker(1), [&received](Endpoint, const Note& note) { received.push_back(note.number); });
+
+	game::NodeKey secret{};
+	secret[0] = 1;
+	game::NodeKey other = secret;
+	other[31] = 1;
+	const auto pass = [&](const std::function<bool()>& condition)
+	{
+		return f.PassUntil([&]()
+		{
+			low.Update();
+			high.Update();
+			return condition();
+		});
+	};
+	const auto areLinked = [&]() { return lowBus.GetWorkers().size() == 2 && highBus.GetWorkers().size() == 2; };
+	high.SetPeers({ { 1, "127.0.0.1", wire.GetPort(), secret } });
+
+	SECTION("One side has another secret")
+	{
+		low.SetPeers({ { 2, "127.0.0.1", 1, other } });
+	}
+	SECTION("One side does not know the other")
+	{
+		low.SetPeers({ { 3, "127.0.0.1", 1, secret } });
+	}
+
+	REQUIRE(pass([&]() { return wire.connections >= 3; }));
+	CHECK(lowBus.GetWorkers().size() == 1);
+	CHECK(highBus.GetWorkers().size() == 1);
+
+	low.SetPeers({ { 2, "127.0.0.1", 1, secret } });
+	REQUIRE(pass(areLinked));
+	highBus.Send(Endpoint::Worker(3), Endpoint::Worker(1), Note{ 1 });
+	highBus.Send(Directory, Endpoint::Worker(1), Note{ 2 });
+	highBus.Send(Endpoint::Worker(2), Endpoint::Worker(1), Note{ 3 });
+	CHECK(pass([&]() { return !received.empty(); }));
+	CHECK(received == std::vector<uint32>{ 3 });
+
+	// The same list again changes nothing, one without the peer ends the link.
+	const uint32 connections = wire.connections;
+	high.SetPeers({ { 1, "127.0.0.1", wire.GetPort(), secret } });
+	f.RunIdle();
+	CHECK(areLinked());
+	CHECK(wire.connections == connections);
+	low.SetPeers({});
+	CHECK(lowBus.GetWorkers().size() == 1);
+	CHECK(pass([&]() { return highBus.GetWorkers().size() == 1; }));
 }

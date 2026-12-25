@@ -150,13 +150,13 @@ namespace mmo
 				LogonProof = 0x01,
 				/// After the login, both sides: who they are and what they have received before.
 				Resume = 0x02,
-				/// A numbered message of the message bus.
+				/// A message of the message bus. Its number comes first, but not between workers.
 				Message = 0x03,
-				/// The number of the last message that arrived. Also a sign of life.
+				/// The number of the last message that arrived, also as a sign of life. Empty between workers.
 				Confirm = 0x04,
 				/// Hub: the other workers, their addresses and the secrets for the links to them.
 				Peers = 0x05,
-				/// Between workers: who is calling.
+				/// Between workers, both sides: number and nonce.
 				PeerHello = 0x06,
 				/// Between workers: proof of the secret from the hub.
 				PeerProof = 0x07,

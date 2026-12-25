@@ -4,6 +4,7 @@
 
 #include "link_session.h"
 #include "message_bus.h"
+#include "peer_links.h"
 
 #include "auth_protocol/auth_server.h"
 #include "base/signal.h"
@@ -11,6 +12,7 @@
 
 #include <map>
 #include <memory>
+#include <utility>
 
 namespace mmo
 {
@@ -78,6 +80,13 @@ namespace mmo
 		void OnReceived(WorkerId worker, RemoteMessage message);
 		void OnConnectionLost(Client& client);
 
+		/// Tells a connected worker who the others are. Not numbered like the messages, so it is repeated with every connection.
+		void SendPeers(WorkerId worker);
+		void SendPeersToAll();
+
+		/// Gets the secret of two workers.
+		[[nodiscard]] const game::NodeKey& GetSecret(WorkerId a, WorkerId b);
+
 		/// Closes a connection from this side.
 		void Drop(Client& client);
 		void GiveUp(WorkerId worker, const char* reason);
@@ -91,5 +100,8 @@ namespace mmo
 		std::map<Client*, std::shared_ptr<Client>> m_clients;
 		std::map<WorkerId, Worker> m_workers;
 		WorkerId m_nextWorker = 1;
+
+		/// By both workers, the lower number first.
+		std::map<std::pair<WorkerId, WorkerId>, game::NodeKey> m_secrets;
 	};
 }

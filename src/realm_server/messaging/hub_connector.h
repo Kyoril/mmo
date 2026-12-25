@@ -4,6 +4,7 @@
 
 #include "link_session.h"
 #include "message_bus.h"
+#include "peer_links.h"
 
 #include "auth_protocol/auth_connector.h"
 #include "auth_protocol/srp_client.h"
@@ -32,6 +33,9 @@ namespace mmo
 
 		/// Fired once when the hub is given up, or does not know this worker any more. There is no new attempt.
 		signal<void()> hubLost;
+
+		/// Fired with all the other workers whenever one came or was lost, and after every interruption. Not before ready.
+		signal<void(const std::vector<KnownPeer>& peers)> peersChanged;
 
 	public:
 		/// Connects, and goes on trying until the hub lets the worker in.
@@ -62,6 +66,7 @@ namespace mmo
 		[[nodiscard]] PacketParseResult OnLogonChallenge(auth::IncomingPacket& packet);
 		[[nodiscard]] PacketParseResult OnLogonProof(auth::IncomingPacket& packet);
 		[[nodiscard]] PacketParseResult OnResume(auth::IncomingPacket& packet);
+		[[nodiscard]] PacketParseResult OnPeers(auth::IncomingPacket& packet) const;
 
 	private:
 		static constexpr GameTime ReconnectInterval = constants::OneSecond;

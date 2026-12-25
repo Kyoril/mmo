@@ -24,7 +24,7 @@ namespace mmo
 	};
 
 
-	/// Basic server class which manages connection.
+	/// Basic server class which manages connection. It has to outlive the io service's last run, also after Stop.
 	template<typename C>
 	class Server
 	{

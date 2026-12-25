@@ -170,7 +170,7 @@ namespace mmo
 			}
 			break;
 		case State::Linked:
-			return m_session->HandlePacket(packet);
+			return packet.GetId() == auth::realm_link_packet::Peers ? OnPeers(packet) : m_session->HandlePacket(packet);
 		default:
 			break;
 		}
@@ -218,6 +218,30 @@ namespace mmo
 			answer << io::write_range(m_srp->GetA().asByteArray(32)) << io::write_range(m_srp->GetProof());
 			answer.Finish();
 		});
+		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult HubConnector::OnPeers(auth::IncomingPacket& packet) const
+	{
+		uint16 count = 0;
+		if (!(packet >> io::read<uint16>(count)))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		std::vector<KnownPeer> peers(count);
+		for (KnownPeer& peer : peers)
+		{
+			if (!(packet
+				>> io::read<uint16>(peer.worker)
+				>> io::read_container<uint8>(peer.address)
+				>> io::read<uint16>(peer.port)
+				>> io::read_range(peer.secret)))
+			{
+				return PacketParseResult::Disconnect;
+			}
+		}
+		peersChanged(peers);
 		return PacketParseResult::Pass;
 	}
 
