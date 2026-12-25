@@ -71,6 +71,7 @@ of `src/shared/realm_link`:
 - The node notes which worker sent a character (`CharacterWorkers`) and refuses orders of any other worker.
 - A connection that breaks may be away for 5 seconds. Nothing is lost then, and players do not notice. After that the link is
   given up: the node saves and removes the characters of that worker, or everybody if it is the link to the hub.
+  What it saved last is written by another worker, see [below](#when-a-worker-is-lost).
 - Who gives a link up tells the hub its number (`NodeLinkLost`, `WorkerLinkLost`). The hub gives the link a new number, and both start afresh.
 - A node that stops leaves as soon as the realm has confirmed the last saves, after 5 seconds at the latest.
 
@@ -82,8 +83,9 @@ of `src/shared/realm_link`:
 | `HubConnector` | the side of the worker: logs in, and builds the connection again whenever it breaks |
 | `PeerLinks` | connects the workers with each other, with addresses and secrets that the hub gives them |
 
-- **Hub and worker:** nothing is lost or delivered twice while a connection breaks and returns. After 30 seconds without a connection, or with
-  more than 64 MiB waiting, each side gives the other up (`workerLost`, `hubLost`). There is no way back then; the worker has to start again.
+- **Hub and worker:** nothing is lost or delivered twice while a connection breaks and returns. The hub gives a worker up 5 seconds after its connection
+  was closed, as when the process crashed, and 30 seconds after one that was silent. The worker waits 30 seconds for its hub in both cases. With more than
+  64 MiB waiting, each side gives the other up at once (`workerLost`, `hubLost`). There is no way back then; the worker has to start again.
 - **A worker that starts again** under its name gets a new number at once, and the old one is given up. An old process that is still running and
   returns is refused.
 - **Between workers** nothing is held back. While a link is interrupted, messages are dropped and requests end without an answer. What a player has to
@@ -95,8 +97,8 @@ of `src/shared/realm_link`:
 
 ## Running a realm as hub and workers
 
-**Not for players yet.** A process that ends takes the realm along: without the hub every worker saves its players and stops, and a worker that
-is lost leaves its characters in groups and guild lists as if they were online until the realm restarts. That is the next step of the design.
+**Not for players yet.** Without the hub every worker saves its players and stops, so the hub takes the realm along when it ends. That is the next
+step of the design. A [worker that is lost](#when-a-worker-is-lost) only costs its own players their connection.
 
 The section `cluster` of the realm's configuration decides what a process is:
 
@@ -124,6 +126,9 @@ To add a worker, create its login with `POST /create-worker` at the hub, start i
 - **Start:** the order does not matter. A worker waits for the hub. Only the hub updates the database, so start the hub first after an update.
 - **Stop:** a shutdown of the realm, or SIGTERM to the hub, has every worker save and log out its players first. SIGTERM to a worker stops only that one.
   Its exit code is 0 then, and 1 if it lost the hub.
+- **Taking a worker out:** `POST /worker/drain` has the login server send nobody there any more, `POST /worker/keep` takes it back. The players it has stay.
+  Stop the process once `GET /workers` shows no players, or earlier: whoever is left is saved and logged out. A process that starts anew takes players again.
+  A worker whose connection to the hub is interrupted (`away`) gets no players either until it is back.
 - **Verification:** a client proves itself to its worker, which asks the Gate (`VerifySession`), which asks the login server. Without an answer after 15 seconds
   the client is disconnected. Verifications are numbered: an account that is kicked cannot come in with an older one, however the messages overtake each other.
 - **Database:** hub and workers have connections of their own, so nothing is in order between them. What both touch is protected by a claim, by `CloseAccount`, or
@@ -131,6 +136,31 @@ To add a worker, create its login with `POST /create-worker` at the hub, start i
   what the end of an account removes.
 
 `e2e_run.ps1 -AllOnWorkers` runs the scenarios on such a realm, `tools/realm_load/run.ps1 -Workers 2` measures one.
+
+## When a worker is lost
+
+Its players return to the login screen and log in again on another worker. Nothing they did is lost, because the world nodes have it:
+
+1. Every save of a node has a number, and the node keeps it (`SaveKeeper`) until the worker has confirmed that it is in the database (`SaveDone`).
+2. The node notices that the link to the worker is lost. It takes the characters of that worker out of the world, and their final save is kept as well. Then it
+   reports to the hub for which characters it keeps something (`WorkerLinkLost`).
+3. The hub gives the worker up (`DirectoryService::RemoveWorker`): sessions and characters are offline for groups, friends and guilds, places are free (`WorkerGone`). The
+   characters stay taken until every node that had a link to the worker has reported or is lost itself.
+4. For every character with something left the hub raises the session number and tells the node to have it written (`WriteKept`). The node chooses a worker, sends it everything at
+   once (`KeptSaves`), and takes the next worker if that one is lost too. Without any worker it waits for one.
+5. When it is written, the character is free, and a login that waited for it goes on.
+
+- **Session number:** `characters.session_number` rises with every claim. Every save that comes from playing checks it in its transaction (`CheckSession` in
+  `mysql_database.cpp`) and writes nothing if somebody else has the character by now. So a worker that was given up by mistake and wakes up cannot
+  overwrite anything. It logs an error and disconnects the player.
+- **Stay:** a character that changed nodes may have left something on several. Every join has a rising number within the session, and session and number together
+  (`CharacterStay`) are the order in which it is written.
+- **A link that is lost between a node and a living worker** is the same for the node. The worker names that node when it gives the character back
+  (`ReleaseCharacter`), and the hub waits for the report of the node.
+- **What is lost:** money or an item taken from a mail in the moment of the crash, and what a node had not saved yet if it dies together with the worker (up to one regular save, as with
+  every node that crashes). If a database refuses what was kept, it is lost with an error in the log.
+
+`e2e/scenarios/worker_lost.lua` kills a worker for real.
 
 ## Adding a message
 
@@ -151,7 +181,8 @@ An account has one session, and a character one user, on whichever worker they a
 - **Character:** whoever wants to load, delete or move a character claims it first (`CharacterClaims::Claim`). It is granted when nobody else has it, in
   the order of asking. After 15 seconds without it, a login fails, a deletion does nothing and a summons is refused.
 - A worker gives a character back when neither a session nor a world node needs it. The node counts because it saves the character while
-  removing it: whoever loaded it before would see old data. A node that is lost has no characters any more.
+  removing it: whoever loaded it before would see old data. A node that is lost has no characters any more. What a node keeps for a lost
+  link counts too, see [When a worker is lost](#when-a-worker-is-lost).
 - It is given back when its data is *written*, not when it is queued: another worker has database connections of its own and could read before. The same
   goes for `CloseSession` and the data of the account. `AfterWrites` waits for everything queued under a key, so what belongs to a character has to be
   saved under its id, and before `EndUse`.

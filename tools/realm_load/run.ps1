@@ -16,6 +16,9 @@ param(
 	# More than 0: the realm is a hub and this many workers, and the clients spread over them.
 	[int]$Workers = 0,
 	[int]$LoginsPerSecond = 50,
+	# With -Workers: kills the last worker that many seconds into the measurement, see docs/realm-load.md. The run does not count then
+	# (exit code 2), because the clients of that worker stay outside.
+	[int]$KillWorkerAfter = 0,
 	# Shards a map may have. A shard attracts players up to 150 and takes 200 at most, so this belongs well above Clients / 150.
 	[int]$ShardsPerMap = 64,
 	[ValidateSet("Debug", "RelWithDebInfo", "Release")]
@@ -345,20 +348,33 @@ cluster =
 	$tool = Invoke-Tool ($common + @("--clients", $Clients, "--nodes", $Nodes, "--seconds", $Seconds, "--logins-per-second", $LoginsPerSecond, "--report", "`"$report`"") + @($ToolArguments | Where-Object { $_ })) $toolLog
 	$before = $null
 	$after = $null
+	$killed = $null
 	while (-not $tool.HasExited)
 	{
 		Start-Sleep -Milliseconds 200
-		foreach ($process in $realmProcesses) { if ($process.Process.HasExited) { throw "The $($process.Key) server has ended on its own" } }
+		foreach ($process in $realmProcesses) { if ($process.Process.HasExited -and $process -ne $killed) { throw "The $($process.Key) server has ended on its own" } }
 		if (-not $before -and (Select-String -Path $toolLog -Pattern "^MEASURING" -Quiet))
 		{
 			$before = $true
 			foreach ($process in $realmProcesses) { $process.Before = Get-Usage $process.Process }
 			$toolBefore = Get-Usage $tool
 		}
+		if ($before -and -not $killed -and $KillWorkerAfter -and $Workers -and ((Get-Date) - $realmProcesses[0].Before.Time).TotalSeconds -ge $KillWorkerAfter)
+		{
+			$killed = $realmProcesses[-1]
+			Stop-Process -Id $killed.Process.Id -Force
+			$realmProcesses[0].Killed = Get-Usage $realmProcesses[0].Process
+			Write-Host "Killed $($killed.Key) at $(Get-Date -Format HH:mm:ss.fff)"
+		}
+		# The load of the first 15 seconds after it: the characters of the lost worker are written by the others.
+		if ($killed -and -not $realmProcesses[0].Recovered -and ((Get-Date) - $realmProcesses[0].Killed.Time).TotalSeconds -ge 15)
+		{
+			$realmProcesses[0].Recovered = Get-Usage $realmProcesses[0].Process
+		}
 		if ($before -and -not $after -and (Select-String -Path $toolLog -Pattern "^MEASURED" -Quiet))
 		{
 			$after = $true
-			foreach ($process in $realmProcesses) { $process.After = Get-Usage $process.Process }
+			foreach ($process in $realmProcesses | Where-Object { $_ -ne $killed }) { $process.After = Get-Usage $process.Process }
 			$toolAfter = Get-Usage $tool
 		}
 	}
@@ -369,7 +385,11 @@ cluster =
 	{
 		# The hub or the only process of the realm, then every worker.
 		$usage = Get-UsageReport $realmProcesses[0].Before $realmProcesses[0].After
-		foreach ($process in $realmProcesses | Select-Object -Skip 1)
+		if ($realmProcesses[0].Recovered)
+		{
+			$usage.hubBusiestThreadPercentAfterKill = (Get-UsageReport $realmProcesses[0].Killed $realmProcesses[0].Recovered).realmBusiestThreadPercent
+		}
+		foreach ($process in $realmProcesses | Select-Object -Skip 1 | Where-Object { $_ -ne $killed })
 		{
 			$worker = Get-UsageReport $process.Before $process.After
 			$usage["$($process.Key)CpuPercentOfOneCore"] = $worker.realmCpuPercentOfOneCore
