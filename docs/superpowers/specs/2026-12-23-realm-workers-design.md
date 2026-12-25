@@ -194,8 +194,8 @@ the last one as today.
 **A link between two workers or from a node to a worker is lost** while both are alive: it is rebuilt. Between workers the messages of that time are missing: group
 updates, group chat, pings, and the orders of game masters to follow or summon somebody. A whisper is reported as not delivered. **(changed
 with plan 3a, before: everything but group updates is sent again.)**
-A node that cannot reach a worker for 30 seconds treats it as lost for its characters, and tells the hub, which tells the worker to
-drop these players.
+A node that cannot reach a worker for 5 seconds treats it as lost for its characters, and tells the hub, which gives the link a new number.
+The worker drops these players. **(changed with plan 3b, before: 30 seconds. Players on a crashed node would wait that long.)**
 
 **The machine of the hub is lost.** The operator starts it elsewhere; there is no data to rescue. **(call)** This replaces the standby of
 the overall design: the hub can rebuild everything it knows, so a second one that is always in step is not worth its cost now.

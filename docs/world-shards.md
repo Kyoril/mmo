@@ -117,7 +117,9 @@ the retiring.
 
 ## When a node crashes
 
-Its players return to character selection and can log in again right away; the realm puts them on another node.
+Its players return to character selection and can log in again; the realm puts them on another node. The realm waits 5 seconds
+for the connection to return before it counts a node as gone, unless the node said goodbye. In the same way a node waits for the realm: an
+interruption of less than 5 seconds costs nothing. A connection that stays open but silent, because a machine or the network is gone, is given up after 30 seconds.
 
 - The node saves every character that has changed about once a minute (`characterSaveSeconds`), spread over the minute, and inventory
   and character always together. A crash costs at most that time.
@@ -158,7 +160,8 @@ The price is delay: with 10 ms half of the answers took 28 ms instead of 15 ms o
 16 ms late. A recorded run of the same crowd puts 10 ms at 6 ms more on average if the timer is exact. Neither the
 gain nor the delay has been measured on Linux.
 
-The connection between realm and node carries the ticket keys and is not encrypted. **It belongs in a private
+Every node has two connections to port 6280, one for its instances and one for its characters
+([realm services](realm-services.md#links-between-processes)). They carry the ticket keys and are not encrypted. **They belong in a private
 network**: never open port 6280 to the internet. Nodes in another data centre need a VPN to the realm.
 
 ## Settings
