@@ -41,6 +41,23 @@ namespace mmo
 		}
 	}
 
+	/// The movement a character arrives with after a teleport on its map. It falls until its client has found
+	/// the ground, and does nothing else.
+	///
+	/// Above all it does not swim. The client takes the flag away only when it leaves water it swims in, and
+	/// after a teleport it falls instead: a flag taken along stays on dry land, where the server refuses the
+	/// landing of a swimmer and with it all further movement. A client that arrives in water notices that
+	/// itself and sends MoveStartSwim.
+	/// @param info The movement before the teleport, already at the new place.
+	inline MovementInfo MakeTeleportArrival(MovementInfo info)
+	{
+		info.movementFlags |= movement_flags::Falling;
+		info.movementFlags &= ~(movement_flags::Moving | movement_flags::Turning | movement_flags::Strafing |
+			movement_flags::Swimming | movement_flags::Ascending);
+		info.pitch = Radian(0.0f);
+		return info;
+	}
+
 	/// Limits how far a character gets on average, measured with the clock of the server. The check of single
 	/// packets relies on the times the client writes into them; this one does not.
 	///
