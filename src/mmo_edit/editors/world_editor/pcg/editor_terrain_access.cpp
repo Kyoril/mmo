@@ -44,6 +44,42 @@ namespace mmo
 			return false;
 		}
 
+		/// Whether the page has water, all of it ocean. The ocean is drawn by a renderer of its own, so
+		/// the page's water material is free for other water there.
+		bool HasOnlyOceanWater(const terrain::Page& page)
+		{
+			bool hasOcean = false;
+			for (uint32 z = 0; z < terrain::constants::TilesPerPage; ++z)
+			{
+				for (uint32 x = 0; x < terrain::constants::TilesPerPage; ++x)
+				{
+					if (page.GetWaterQuadMask(x, z) == 0)
+					{
+						continue;
+					}
+
+					if (page.GetWaterType(x, z) != terrain::WaterType::Ocean)
+					{
+						return false;
+					}
+
+					hasOcean = true;
+				}
+			}
+
+			return hasOcean;
+		}
+
+		/// A page whose only water is ocean again gets the ocean's material back that a river's had replaced.
+		void GiveOceanMaterialBack(terrain::Page& page)
+		{
+			const String oceanMaterial = terrain::Page::ResolveWaterMaterial(terrain::WaterType::Ocean);
+			if (page.GetWaterMaterialName() != oceanMaterial && HasOnlyOceanWater(page))
+			{
+				page.SetWaterMaterialName(oceanMaterial);
+			}
+		}
+
 		/// Splits a global tile index into page and page-local tile.
 		void SplitTile(const int32 tile, int32& page, int32& local)
 		{
@@ -252,18 +288,29 @@ namespace mmo
 		const auto type = static_cast<terrain::WaterType>(waterType);
 		if (type != terrain::WaterType::None)
 		{
+			// A page without any water material gets one, and so does a page whose only water is ocean
+			// (a river's mouth would be drawn with the ocean's material otherwise). Any other authored
+			// choice is kept. Checked before the quad is written, while the page still tells.
+			const bool takesMaterial = !m_defaultWaterMaterial.empty()
+				&& page->GetWaterMaterialName() != m_defaultWaterMaterial
+				&& (page->GetWaterMaterialName().empty() || (type != terrain::WaterType::Ocean && HasOnlyOceanWater(*page)));
+
 			page->SetWaterQuadBit(lx, lz, localQx, localQz, true);
 
 			// Water types are stored per tile, so the quad's type becomes the tile's type.
-			if (page->GetWaterType(lx, lz) != type)
+			const bool typeChanges = page->GetWaterType(lx, lz) != type;
+			if (typeChanges)
 			{
 				page->SetWaterType(lx, lz, type);
 			}
 
-			// Only a page without any water material gets one; an authored choice is kept.
-			if (page->GetWaterMaterialName().empty() && !m_defaultWaterMaterial.empty())
+			if (takesMaterial)
 			{
 				page->SetWaterMaterialName(m_defaultWaterMaterial);
+			}
+			else if (typeChanges && type == terrain::WaterType::Ocean)
+			{
+				GiveOceanMaterialBack(*page);
 			}
 		}
 		else
@@ -278,9 +325,16 @@ namespace mmo
 
 			// A page without any water quad left needs no water material either. Clearing it undoes
 			// the material a build gave a dry page, so Delete restores the page's saved bytes.
-			if (!page->GetWaterMaterialName().empty() && page->GetWaterQuadMask(lx, lz) == 0 && !HasWaterQuads(*page))
+			if (!page->GetWaterMaterialName().empty() && page->GetWaterQuadMask(lx, lz) == 0)
 			{
-				page->SetWaterMaterialName(String());
+				if (!HasWaterQuads(*page))
+				{
+					page->SetWaterMaterialName(String());
+				}
+				else
+				{
+					GiveOceanMaterialBack(*page);
+				}
 			}
 		}
 

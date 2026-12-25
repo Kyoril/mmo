@@ -218,9 +218,11 @@ TEST_CASE("Ocean mask draws only ocean quads of prepared pages", "[terrain][ocea
 	CHECK(mask.R(2, 0) == 0);
 	CHECK(mask.G(2, 0) == 0);
 
-	// Lake quads are meshed by the page, not drawn by the ocean renderer.
+	// Lake quads are meshed by the page, not drawn by the ocean renderer. They keep their depth, so
+	// the edge of the ocean beside them does not count as a beach.
 	CHECK(mask.R(8, 0) == 0);
 	CHECK(mask.R(9, 0) == 0);
+	CHECK(mask.G(9, 0) == 128);
 
 	// Dry quads.
 	CHECK(mask.R(5, 5) == 0);

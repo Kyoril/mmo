@@ -243,11 +243,16 @@ namespace mmo::pcg
 				terrain.SetSplat(e.x, e.z, e.base);
 			}
 		}
-		for (const auto& e : contribution.waterQuads)
+		// Added quads first: the terrain keeps one water type per tile, so giving a tile its old type back changes
+		// what its other quads read as.
+		for (const bool added : { true, false })
 		{
-			if (terrain.GetWaterQuad(e.x, e.z) == e.written)
+			for (const auto& e : contribution.waterQuads)
 			{
-				terrain.SetWaterQuad(e.x, e.z, e.base);
+				if ((e.base == 0) == added && terrain.GetWaterQuad(e.x, e.z) == e.written)
+				{
+					terrain.SetWaterQuad(e.x, e.z, e.base);
+				}
 			}
 		}
 		for (const auto& e : contribution.materials)
@@ -598,6 +603,7 @@ namespace mmo::pcg
 		// Water quads and the vertex heights of watered quads.
 		{
 			std::map<std::pair<int32, int32>, float> vertexHeights; // keyed (z, x)
+			std::map<std::pair<int32, int32>, std::map<uint8, size_t>> tiles; // keyed (z, x): quads per asked type
 			for (int32 row = 0; row < samples.water.rows; ++row)
 			{
 				const int32 z = samples.water.z0 + row;
@@ -609,15 +615,7 @@ namespace mmo::pcg
 						continue;
 					}
 					const int32 x = samples.water.x0 + i;
-					const double wx = l.originX + (x + 0.5) * quadSize;
-					const double wz = l.originZ + (z + 0.5) * quadSize;
-					const uint8 base = terrain.GetWaterQuad(x, z);
-					if (base != t.type)
-					{
-						terrain.SetWaterQuad(x, z, t.type);
-						out.waterQuads.push_back({ x, z, base, t.type });
-						touchWorld(wx, wz);
-					}
+					++tiles[{ z / static_cast<int32>(l.quadsPerTile), x / static_cast<int32>(l.quadsPerTile) }][t.type];
 					for (int32 dz = 0; dz <= 1; ++dz)
 					{
 						for (int32 dx = 0; dx <= 1; ++dx)
@@ -627,6 +625,62 @@ namespace mmo::pcg
 					}
 				}
 			}
+
+			// The terrain keeps one water type per tile. All quads written to a tile get the same type (the most asked
+			// one that the tile does not have yet, else its own), and every quad that reads differently afterwards is
+			// recorded, also those that only changed with their tile. Otherwise Unapply would not recognise them.
+			const int32 quadsPerTile = static_cast<int32>(l.quadsPerTile);
+			const int32 quadsInTile = quadsPerTile * quadsPerTile;
+			std::vector<uint8> baseTypes(quadsInTile);
+			for (const auto& [tile, askedTypes] : tiles)
+			{
+				const int32 firstX = tile.second * quadsPerTile;
+				const int32 firstZ = tile.first * quadsPerTile;
+				uint8 tileType = 0;
+				for (int32 q = 0; q < quadsInTile; ++q)
+				{
+					baseTypes[q] = terrain.GetWaterQuad(firstX + q % quadsPerTile, firstZ + q / quadsPerTile);
+					tileType = tileType != 0 ? tileType : baseTypes[q];
+				}
+
+				uint8 written = tileType;
+				size_t most = 0;
+				for (const auto& [type, count] : askedTypes)
+				{
+					if (type != tileType && count > most)
+					{
+						written = type;
+						most = count;
+					}
+				}
+
+				for (int32 q = 0; q < quadsInTile; ++q)
+				{
+					const int32 column = firstX + q % quadsPerTile - samples.water.x0;
+					const int32 row = firstZ + q / quadsPerTile - samples.water.z0;
+					if (column >= 0 && row >= 0 && column < samples.water.width && row < samples.water.rows &&
+						samples.waterSamples[samples.water.Index(column, row)].type != 0 && baseTypes[q] != written)
+					{
+						terrain.SetWaterQuad(column + samples.water.x0, row + samples.water.z0, written);
+					}
+				}
+				for (int32 q = 0; q < quadsInTile; ++q)
+				{
+					const int32 x = firstX + q % quadsPerTile;
+					const int32 z = firstZ + q / quadsPerTile;
+					const uint8 now = terrain.GetWaterQuad(x, z);
+					if (now != baseTypes[q])
+					{
+						out.waterQuads.push_back({ x, z, baseTypes[q], now });
+						touchWorld(l.originX + (x + 0.5) * quadSize, l.originZ + (z + 0.5) * quadSize);
+					}
+				}
+			}
+			std::sort(out.waterQuads.begin(), out.waterQuads.end(), [](const auto& a, const auto& b)
+			{
+				return a.z != b.z ? a.z < b.z : a.x < b.x;
+			});
+
 			for (const auto& kv : vertexHeights)
 			{
 				const int32 vz = kv.first.first;

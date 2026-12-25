@@ -29,8 +29,8 @@ namespace mmo
 		/// @param texelsPerSide Texels per side.
 		/// @param texelSize World size of one texel (m).
 		/// @param outRgba Receives texelsPerSide^2 * 4 bytes.
-		/// @remark A shore texel is one where the ocean is not drawn (R = 0) or the ground reaches the
-		///         sea level (G = 0). Distances use a two-pass 3-4 chamfer transform, within a few
+		/// @remark A shore texel is one where the ground reaches the sea level (G = 0, also on all land).
+		///         Other water next to the ocean (R = 0 with a depth) is no shore. Distances use a two-pass 3-4 chamfer transform, within a few
 		///         percent of Euclidean - plenty for foam bands.
 		inline void BuildShaderMask(const std::vector<uint8>& rg, const uint32 texelsPerSide, const float texelSize, std::vector<uint8>& outRgba)
 		{
@@ -48,7 +48,7 @@ namespace mmo
 			std::vector<float> distance(count);
 			for (size_t i = 0; i < count; ++i)
 			{
-				const bool shore = rg[i * 2] == 0 || rg[i * 2 + 1] == 0;
+				const bool shore = rg[i * 2 + 1] == 0;
 				distance[i] = shore ? 0.0f : infinity;
 			}
 

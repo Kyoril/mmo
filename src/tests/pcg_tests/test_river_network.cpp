@@ -237,7 +237,7 @@ TEST_CASE("A river that meets a lake takes its level and leaves its water alone"
 		return w;
 	};
 	const RiverTemplate look = PlainTemplate();
-	const Solved solved({ MakeCourse(look, { { 0.0f, 0.0f }, { 360.0f, 0.0f } }, 1, 8.0f, ground) }, ground, water);
+	const Solved solved({ MakeCourse(look, { { 0.0f, 0.0f }, { 290.0f, 0.0f }, { 360.0f, 0.0f } }, 1, 8.0f, ground) }, ground, water);
 	CHECK_FALSE(solved.HasWarning("dry ground"));
 	const RiverCourseOutline course = solved.network.GetOutlines()[0];
 	CHECK(course.surface.back().y == Approx(13.5f).margin(1e-3f));
@@ -250,6 +250,22 @@ TEST_CASE("A river that meets a lake takes its level and leaves its water alone"
 	REQUIRE(solved.network.EvaluateWater(302.0f, 0.0f, type, level));
 	CHECK(type == 2);
 	CHECK(level == Approx(13.5f));
+
+	// So does the whole tile, although the ground is up to 0.9 m higher there: a tile has one water type, and river
+	// water in it would turn the lake's water into river water. Beyond it the river is itself.
+	for (float x = 281.0f; x < 304.0f; x += 2.0f)
+	{
+		for (const float z : { -8.0f, 0.0f, 8.0f })
+		{
+			REQUIRE(solved.network.EvaluateWater(x, z, type, level));
+			CHECK(type == 2);
+			CHECK(level == Approx(13.5f));
+		}
+	}
+	REQUIRE(solved.network.EvaluateWater(230.0f, 0.0f, type, level));
+	CHECK(type == 1);
+	CHECK(level > 14.0f);
+
 	// The lake bed is never raised.
 	for (float x = 310.0f; x < 380.0f; x += 3.0f)
 	{

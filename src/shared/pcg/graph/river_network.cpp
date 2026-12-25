@@ -38,6 +38,14 @@ namespace mmo::pcg::graph
 		/// Steepest water surface (m per m) next to a junction whose level is given by the other river.
 		constexpr float kRapidSlope = 0.07f;
 
+		/// How a river rises from a lake or the sea it flows into: level for the margin, then this slope for the length (m).
+		constexpr float kBackwaterMargin = 6.0f;
+		constexpr float kBackwaterLength = 40.0f;
+		constexpr float kBackwaterSlope = 0.05f;
+
+		/// The widest bare shore, as a multiple of the template's shore width.
+		constexpr float kWidestShore = 2.6f;
+
 		/// Edge length of the cells mounds are looked up in.
 		constexpr float kMoundCell = 8.0f;
 
@@ -890,6 +898,37 @@ namespace mmo::pcg::graph
 				}()) : course.endLevel;
 				const bool fixedStart = course.start.target >= 0;
 				const bool fixedEnd = course.end.target >= 0 || course.endWet;
+
+				// A lake or the sea backs the river up: its level reaches as far inland as the terrain tiles that hold
+				// some of its water. A tile has one water type, so a river standing higher there would turn a square of
+				// the sea into river water. From there on the river rises gently.
+				const bool backedUp = course.end.target < 0 && course.endWet;
+				float levelFrom = length;
+				if (backedUp)
+				{
+					for (size_t k = samples; k > 0; --k)
+					{
+						const float reach = course.sections[k - 1].width + m_settings.waterMargin;
+						float dirX = 0.0f;
+						float dirZ = 0.0f;
+						const SplineSample s = PointAt(line, line[k - 1].distance, dirX, dirZ);
+						const bool shared = baseWater(s.x, s.z).tileType != 0 ||
+							baseWater(s.x - dirZ * reach, s.z + dirX * reach).tileType != 0 ||
+							baseWater(s.x + dirZ * reach, s.z - dirX * reach).tileType != 0;
+						if (!shared)
+						{
+							break;
+						}
+						levelFrom = line[k - 1].distance;
+					}
+					levelFrom = std::max(0.0f, levelFrom - kBackwaterMargin);
+				}
+				const auto highestBefore = [&](const float distance)
+				{
+					const float rest = std::max(0.0f, levelFrom - distance);
+					const float gentle = backedUp ? std::min(rest, kBackwaterLength) : 0.0f;
+					return kBackwaterSlope * gentle + kRapidSlope * (rest - gentle);
+				};
 				std::vector<float> surface(samples);
 				float climb = 0.0f;
 				for (size_t k = 0; k < samples; ++k)
@@ -908,7 +947,7 @@ namespace mmo::pcg::graph
 						}
 						if (fixedEnd)
 						{
-							surface[k] = std::min(std::max(surface[k], to), to + kRapidSlope * (length - line[k].distance));
+							surface[k] = std::min(std::max(surface[k], to), to + highestBefore(line[k].distance));
 						}
 						if (k > 0)
 						{
@@ -1244,7 +1283,9 @@ namespace mmo::pcg::graph
 
 		const RiverTemplate& look = *owner->look;
 		const float dry = 1.0f - at.section.lake;
-		const float edge = look.shoreWidth * (0.55f + 0.9f * EvenNoise(kEdgeSalt, x, z, 7.0f));
+		// The bare shore comes and goes: wide in places, elsewhere the grass reaches the water.
+		const float edge = look.shoreWidth * kWidestShore * std::pow(EvenNoise(kEdgeSalt, x, z, 11.0f), 1.6f)
+			* (0.6f + 0.4f * EvenNoise(kEdgeSalt + 1, x, z, 3.0f));
 		const float shore = Smooth01((at.inside + edge) / std::max(0.4f, 0.6f * edge)) * dry;
 		if (!(shore > 0.0f))
 		{
@@ -1287,7 +1328,7 @@ namespace mmo::pcg::graph
 				continue;
 			}
 			// Everything EvaluatePaint may paint: the shore at its widest, plus half a sample step.
-			const float extra = look.wander + 1.45f * look.shoreWidth + 0.75f;
+			const float extra = look.wander + kWidestShore * look.shoreWidth + 0.75f;
 			for (size_t i = 0; i < course->line.size(); ++i)
 			{
 				if (course->sections[i].lake >= 0.999f)

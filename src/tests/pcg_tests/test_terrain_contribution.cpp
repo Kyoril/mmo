@@ -673,3 +673,73 @@ TEST_CASE("setMaterial does not reach a tile the rect overlaps without its centr
 	CHECK(c.materials[0].x == 0);
 	CHECK(c.materials[0].z == 0);
 }
+
+namespace
+{
+	/// Terrain that keeps one water type per tile, as the real one does: writing a quad changes the type of
+	/// every wet quad of its tile.
+	class TileWaterTerrain final : public FakeTerrain
+	{
+	public:
+		uint8 GetWaterQuad(const int32 x, const int32 z) const override
+		{
+			return FakeTerrain::GetWaterQuad(x, z);
+		}
+
+		void SetWaterQuad(const int32 x, const int32 z, const uint8 type) override
+		{
+			FakeTerrain::SetWaterQuad(x, z, type);
+			if (type == 0)
+			{
+				return;
+			}
+
+			for (int32 qz = z / 8 * 8; qz < z / 8 * 8 + 8; ++qz)
+			{
+				for (int32 qx = x / 8 * 8; qx < x / 8 * 8 + 8; ++qx)
+				{
+					if (FakeTerrain::GetWaterQuad(qx, qz) != 0)
+					{
+						FakeTerrain::SetWaterQuad(qx, qz, type);
+					}
+				}
+			}
+		}
+	};
+}
+
+TEST_CASE("Water written to a tile that holds other water is removed again", "[terrain_contribution]")
+{
+	// A sea (type 2) in the first rows. A river (type 1) runs into it and adds a quad of sea as well, all in one tile.
+	TileWaterTerrain terrain;
+	for (int32 x = 0; x < 16; ++x)
+	{
+		terrain.SetWaterQuad(x, 0, 2);
+		terrain.SetWaterQuad(x, 1, 2);
+	}
+	const FakeTerrain::Data original = terrain.m_data;
+	const TerrainTargetFunction mouth = [](const float x, const float z, float)
+	{
+		TerrainTarget target;
+		if (x > 3.0f && x < 6.0f && z > 2.0f && z < 7.0f)
+		{
+			target.waterType = z < 3.0f ? 2 : 1;
+			target.waterHeight = 1.0f;
+		}
+		return target;
+	};
+
+	TerrainContribution contribution;
+	Apply(terrain, FullRect, mouth, String(), contribution);
+	CHECK(terrain.GetWaterQuad(4, 2) == 1);
+	CHECK(terrain.GetWaterQuad(4, 5) == 1);
+	CHECK(terrain.GetWaterQuad(0, 0) == 1);
+	CHECK(terrain.GetWaterQuad(12, 0) == 2);
+
+	// Every quad that reads differently is recorded, also the sea of the tile.
+	CHECK(contribution.waterQuads.size() == 16 + 3 * 5);
+	CHECK(ContributionMatchRatio(terrain, contribution) == 1.0f);
+
+	Unapply(terrain, contribution);
+	CHECK(terrain.m_data == original);
+}

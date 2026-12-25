@@ -21,7 +21,8 @@ namespace mmo
 		/// has two 8-bit channels:
 		///  - R: 255 where the ocean is drawn, 0 where it is not.
 		///  - G: water depth below the sea level, (seaLevel - terrainHeight) / DepthEncodeRange,
-		///       clamped to [0, 1] and scaled to 255. 0 wherever R is 0.
+		///       clamped to [0, 1] and scaled to 255. 0 on land. Other water (a river's mouth) has
+		///       R = 0 but keeps its depth, so the shore distance does not take its edge for a beach.
 		///
 		/// Texels are stored row by row along +Z, texels within a row along +X:
 		/// `out[(tz * texelsPerSide + tx) * ChannelsPerTexel + channel]`. Texel (tx, tz) spans
@@ -110,15 +111,14 @@ namespace mmo
 				const uint32 qz = localQuadZ % water_lookup::QuadsPerTileSide;
 
 				// Presence is the quad mask; the type byte outlives erased quads (see water_lookup).
-				if (!water_lookup::HasWaterAtQuad(page.water, tileX, tileZ, qx, qz) ||
-					water_lookup::TypeAtTile(page.water, tileX, tileZ) != WaterType::Ocean)
+				if (!water_lookup::HasWaterAtQuad(page.water, tileX, tileZ, qx, qz))
 				{
 					outR = 0;
 					outG = 0;
 					return;
 				}
 
-				outR = OceanDrawn;
+				outR = water_lookup::TypeAtTile(page.water, tileX, tileZ) == WaterType::Ocean ? OceanDrawn : 0;
 				if (page.heights == nullptr)
 				{
 					outG = 255;
