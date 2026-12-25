@@ -118,6 +118,7 @@ namespace mmo
 						// matching v = z of the world mapping.
 						best.across = ((x - px) * -dz + (z - pz) * dx) / length;
 						best.halfWidth = a.halfWidth + (b.halfWidth - a.halfWidth) * t;
+						best.distance = distance;
 					}
 					start += length;
 				}
@@ -260,8 +261,10 @@ namespace mmo
 						const float wx = pageOriginX + (static_cast<float>(x) - Border) * vertexSpacing;
 						const float wz = pageOriginZ + (static_cast<float>(z) - Border) * vertexSpacing;
 
+						// The nearest path by its real distance: a river's line runs on beyond its end, and by the
+						// distance across it a river would take the water of others far away.
 						FlowCoordinate c;
-						float distance = std::numeric_limits<float>::max();
+						float nearest = std::numeric_limits<float>::max();
 						for (size_t n = 0; n < paths.size(); ++n)
 						{
 							const FlowPath& path = paths[n];
@@ -272,13 +275,14 @@ namespace mmo
 
 							FlowCoordinate p = ProjectOntoFlowPath(path, wx, wz);
 							p.along = offsets[n].start + p.along * offsets[n].scale;
-							const float pd = std::max(0.0f, std::abs(p.across) - p.halfWidth);
-							if (pd < distance || (pd == distance && std::abs(p.across) < std::abs(c.across)))
+							const float pd = std::max(0.0f, p.distance - p.halfWidth);
+							if (pd < nearest || (pd == nearest && p.distance < c.distance))
 							{
 								c = p;
-								distance = pd;
+								nearest = pd;
 							}
 						}
+						const float distance = std::max(0.0f, std::abs(c.across) - c.halfWidth);
 
 						const size_t i = static_cast<size_t>(z) * side + x;
 						along[i] = c.along;

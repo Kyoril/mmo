@@ -57,6 +57,10 @@ namespace mmo
 
 				/// @brief Channel half width at the projected point.
 				float halfWidth = 0.0f;
+
+				/// @brief Distance to the path. Beyond its ends it is larger than |across|, which measures to the
+				///	       endless line through the last segment.
+				float distance = 0.0f;
 			};
 
 			/// @brief Projects a point onto the nearest segment of a path.

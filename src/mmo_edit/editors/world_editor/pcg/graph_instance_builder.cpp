@@ -325,15 +325,21 @@ namespace mmo
 				settings = handRivers.settings;
 			}
 
-			const std::vector<terrain_io::water_flow::FlowPath> generated = controls.CollectGeneratedFlowPaths(record.id, newPaths);
-			paths.insert(paths.end(), generated.begin(), generated.end());
+			const auto withInstancePaths = [&](const std::vector<terrain_io::water_flow::FlowPath>& own)
+			{
+				std::vector<terrain_io::water_flow::FlowPath> all = paths;
+				const std::vector<terrain_io::water_flow::FlowPath> generated = controls.CollectGeneratedFlowPaths(record.id, own);
+				all.insert(all.end(), generated.begin(), generated.end());
+				return all;
+			};
 
 			// Same settings for both sets: Water mode applied the pages with them. No material: ApplyWaterFlow would give it
 			// to every page with water near any path (hand rivers and pages outside the region included) and nothing would
 			// take it back. The instance's own water gets its material from the terrain write (content.waterMaterial, the
-			// River op's material), which the contribution undo takes back with the water.
-			const terrain::Terrain::WaterFlowResult result = terrain->ApplyWaterFlow(paths, settings, record.flowPaths,
-				settings, String());
+			// River op's material), which the contribution undo takes back with the water. Only pages whose flow this
+			// instance changes: rivers elsewhere in the world keep theirs.
+			const terrain::Terrain::WaterFlowResult result = terrain->ApplyWaterFlow(withInstancePaths(newPaths), settings,
+				withInstancePaths(record.flowPaths), settings, String(), true);
 			ILOG("PCG: graph instance '" << record.name << "' (" << FormatId(record.id) << "): river flow written to "
 				<< result.pagesWritten << " page(s), cleared on " << result.pagesCleared);
 			record.flowPaths = std::move(newPaths);

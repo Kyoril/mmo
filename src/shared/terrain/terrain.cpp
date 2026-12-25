@@ -2777,7 +2777,7 @@ namespace mmo
 
 		Terrain::WaterFlowResult Terrain::ApplyWaterFlow(const std::vector<terrain_io::water_flow::FlowPath>& paths, const terrain_io::water_flow::FlowSettings& settings,
 			const std::vector<terrain_io::water_flow::FlowPath>& previousPaths, const terrain_io::water_flow::FlowSettings& previousSettings,
-			const String& riverMaterialName)
+			const String& riverMaterialName, const bool onlyChanged)
 		{
 			const float halfW = static_cast<float>(m_width * constants::PageSize) * 0.5f;
 			const float halfH = static_cast<float>(m_height * constants::PageSize) * 0.5f;
@@ -2831,6 +2831,16 @@ namespace mmo
 						std::vector<float> uvs;
 						std::vector<uint8> speeds;
 						terrain_io::water_flow::ComputePageFlow(paths, settings, minX, minZ, uvs, speeds);
+						if (onlyChanged && wasInReach && page->HasWaterFlow())
+						{
+							std::vector<float> previousUVs;
+							std::vector<uint8> previousSpeeds;
+							terrain_io::water_flow::ComputePageFlow(previousPaths, previousSettings, minX, minZ, previousUVs, previousSpeeds);
+							if (uvs == previousUVs && speeds == previousSpeeds)
+							{
+								continue;
+							}
+						}
 						page->SetWaterFlow(std::move(uvs), std::move(speeds));
 						if (!riverMaterialName.empty() && page->GetWaterMaterialName() != riverMaterialName)
 						{

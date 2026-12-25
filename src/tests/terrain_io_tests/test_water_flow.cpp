@@ -107,3 +107,20 @@ TEST_CASE("Water flow runs on where rivers meet", "[water_flow]")
 	CHECK(offsets[4].start == 0.0f);
 	CHECK(offsets[4].scale == 1.0f);
 }
+
+TEST_CASE("A river far away does not take over the water it points at", "[water_flow]")
+{
+	// A narrow river along +X at z = 100, and one 3 km to the south that ends pointing straight at the page's middle.
+	const std::vector<FlowPath> near = { { { -100.0f, 100.0f, 10.0f }, { PageSize + 100.0f, 100.0f, 10.0f } } };
+	std::vector<FlowPath> both = near;
+	both.push_back({ { PageSize * 0.5f, 5000.0f, 10.0f }, { PageSize * 0.5f, 3000.0f, 10.0f } });
+
+	std::vector<float> uvs;
+	std::vector<uint8> speeds;
+	ComputePageFlow(near, FlowSettings(), 0.0f, 0.0f, uvs, speeds);
+	std::vector<float> uvsBoth;
+	std::vector<uint8> speedsBoth;
+	ComputePageFlow(both, FlowSettings(), 0.0f, 0.0f, uvsBoth, speedsBoth);
+	CHECK(uvs == uvsBoth);
+	CHECK(speeds == speedsBoth);
+}
