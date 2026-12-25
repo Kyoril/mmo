@@ -94,6 +94,10 @@ TEST_CASE("A channel target writes what the plain target writes, one channel per
 		{
 			t.setMaterial = full.setMaterial;
 		}
+		else if (channels == terrain_channel::Colors)
+		{
+			t.shade = full.shade;
+		}
 		return t;
 	};
 	FakeTerrain channelTerrain;
@@ -110,12 +114,63 @@ TEST_CASE("A channel target writes what the plain target writes, one channel per
 	CHECK(channel.touchedOuter.minX == plain.touchedOuter.minX);
 	CHECK(channel.touchedOuter.maxZ == plain.touchedOuter.maxZ);
 
-	// Only the four single channels were asked for, each at least once.
-	CHECK(calls.size() == 4);
+	// Only the five single channels were asked for, each at least once.
+	CHECK(calls.size() == 5);
+	CHECK(calls[terrain_channel::Colors] > 0);
 	CHECK(calls[terrain_channel::Heights] > 0);
 	CHECK(calls[terrain_channel::Splat] > 0);
 	CHECK(calls[terrain_channel::Water] > 0);
 	CHECK(calls[terrain_channel::Material] > 0);
+}
+
+TEST_CASE("Shading multiplies the vertex colours and Unapply restores them", "[terrain_contribution]")
+{
+	FakeTerrain terrain;
+	terrain.SetOuterColor(3, 3, 0x80ff8040u);
+	terrain.SetOuterColor(5, 5, 0u);
+	const FakeTerrain::Data original = terrain.m_data;
+
+	const TerrainTargetFunction shade = [](const float x, float, float)
+	{
+		TerrainTarget t;
+		if (x < 8.0f)
+		{
+			t.shade = { 0.9f, 1.0f, 1.25f };
+		}
+		return t;
+	};
+	TerrainContribution c;
+	Apply(terrain, FullRect, shade, "", c);
+
+	// 0x88 = 136: x 0.9 = 122.4, x 1.25 = 170.
+	CHECK(terrain.GetOuterColor(0, 0) == 0xff7a88aau);
+	CHECK(terrain.GetInnerColor(7, 4) == 0xff7a88aau);
+	CHECK(terrain.GetOuterColor(3, 3) == 0x80e68050u);
+	CHECK(terrain.GetOuterColor(8, 0) == 0xff888888u);
+	CHECK(terrain.GetInnerColor(8, 0) == 0xff888888u);
+	CHECK(c.outer.empty());
+	CHECK(c.splat.empty());
+	// 8 x 17 outer vertices, but the black one stays black.
+	CHECK(c.outerColors.size() == 8 * 17 - 1);
+	CHECK(c.innerColors.size() == 8 * 16);
+	CHECK(c.touchedOuter.minX == 0);
+	CHECK(c.touchedOuter.maxZ == 17);
+
+	// A failed build puts the shaded colours back.
+	const FakeTerrain::Data shaded = terrain.m_data;
+	const TerrainContribution captured = CaptureSamples(terrain, c);
+	TerrainContribution undone = c;
+	Unapply(terrain, undone);
+	CHECK(terrain.m_data == original);
+	CHECK(undone.IsEmpty());
+	RestoreSamples(terrain, captured);
+	CHECK(terrain.m_data == shaded);
+
+	// Colours painted by hand since stay.
+	terrain.SetOuterColor(1, 1, 0xff112233u);
+	Unapply(terrain, c);
+	CHECK(terrain.GetOuterColor(1, 1) == 0xff112233u);
+	CHECK(terrain.GetOuterColor(2, 1) == 0xff888888u);
 }
 
 TEST_CASE("Apply with several worker targets writes what one target writes", "[terrain_contribution]")

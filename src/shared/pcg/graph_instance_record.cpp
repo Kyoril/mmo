@@ -21,6 +21,8 @@ namespace mmo::pcg
 		/// 1: initial layout. Placements use the oasis record's version 4 layout.
 		/// 2: flow paths after the owned content.
 		constexpr uint32 FormatVersion = 2;
+		/// 3: vertex colours after the flow paths. Only written when there are some.
+		constexpr uint32 ColorsVersion = 3;
 		/// Oldest version that still reads.
 		constexpr uint32 OldestVersion = 1;
 		/// Bytes per flow point: x, z, halfWidth.
@@ -217,7 +219,8 @@ namespace mmo::pcg
 		}
 
 		Put(writer, MagicPcgg);
-		Put(writer, FormatVersion);
+		const bool colors = !record.content.terrain.outerColors.empty() || !record.content.terrain.innerColors.empty();
+		Put(writer, colors ? ColorsVersion : FormatVersion);
 		Put(writer, record.id);
 		PutString(writer, graph::jsonutil::Dump(BuildBlob(record)));
 
@@ -241,6 +244,10 @@ namespace mmo::pcg
 				Put(writer, point.halfWidth);
 			}
 		}
+		if (colors)
+		{
+			PutTerrainColors(writer, record.content.terrain);
+		}
 		return true;
 	}
 
@@ -248,7 +255,7 @@ namespace mmo::pcg
 	{
 		uint32 magic = 0;
 		uint32 version = 0;
-		if (!Get(reader, magic) || magic != MagicPcgg || !Get(reader, version) || version < OldestVersion || version > FormatVersion)
+		if (!Get(reader, magic) || magic != MagicPcgg || !Get(reader, version) || version < OldestVersion || version > ColorsVersion)
 		{
 			return false;
 		}
@@ -319,7 +326,7 @@ namespace mmo::pcg
 				}
 			}
 		}
-		return true;
+		return version < ColorsVersion || GetTerrainColors(reader, out.content.terrain);
 	}
 
 	bool AreasOverlap(const PathSpline& a, const PathSpline& b)

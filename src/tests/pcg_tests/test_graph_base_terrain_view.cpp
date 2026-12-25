@@ -367,6 +367,10 @@ TEST_CASE("BaseTerrainView finds water quads on the quad grid", "[graph_base_ter
 		void SetOuterHeight(int32, int32, float) override {}
 		float GetInnerHeight(int32, int32) const override { return 0.0f; }
 		void SetInnerHeight(int32, int32, float) override {}
+		uint32 GetOuterColor(int32, int32) const override { return 0xff888888u; }
+		void SetOuterColor(int32, int32, uint32) override {}
+		uint32 GetInnerColor(int32, int32) const override { return 0xff888888u; }
+		void SetInnerColor(int32, int32, uint32) override {}
 		uint32 GetSplat(int32, int32) const override { return 0xFFu; }
 		void SetSplat(int32, int32, uint32) override {}
 		uint8 GetWaterQuad(const int32 x, const int32 z) const override { return x == 1 && z == 1 ? 1 : 0; }

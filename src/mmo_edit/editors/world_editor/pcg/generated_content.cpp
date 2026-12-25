@@ -92,7 +92,8 @@ namespace mmo
 		uint32 CountSamples(const pcg::TerrainContribution& contribution)
 		{
 			return static_cast<uint32>(contribution.outer.size() + contribution.inner.size() + contribution.waterHeights.size() +
-				contribution.splat.size() + contribution.waterQuads.size() + contribution.materials.size());
+				contribution.splat.size() + contribution.waterQuads.size() + contribution.materials.size() +
+				contribution.outerColors.size() + contribution.innerColors.size());
 		}
 
 		/// Refuses (fills the error) when the recorded contribution is not on the terrain any more:

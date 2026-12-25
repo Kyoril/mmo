@@ -1,0 +1,45 @@
+# The gates of Oakenshire and Haven
+
+Both town gates of Falwyn are world models of their own, built from the same kit, so that walls, towers and details can be
+changed in one place. Neither is placed by hand: the props of each one are listed in a kit file that
+`mmo_edit --apply-prop-kit` turns into the `.hwmo` and its placement (see [world-model-prop-kits.md](world-model-prop-kits.md)).
+
+| Place | Kit file | World model |
+|---|---|---|
+| Oakenshire, west gate with its court | `data/world/kits/oakenshire_west_gate.json`, rock: `oakenshire_west_gate_cliffs.json` | `Models/Oakenshire/WestGate/Oakenshire_West_Gate.hwmo` |
+| Haven, north gate | `data/world/kits/haven_north_gate.json` | `Models/Haven/NorthGate/Haven_North_Gate.hwmo` |
+| Haven, island and forecourt | `data/world/kits/haven_waterfront.json` | `Models/Haven/NorthGate/Haven_Waterfront.hwmo` |
+
+The shared pieces (towers, lookouts, portcullis, buttresses, arrow slits, lantern arms, tower doors, the pier that
+closes the arch towards the round tower) lie in
+`Models/Oakenshire/WestGate/`. What differs between the towns lies next to the gate that uses it: Oakenshire flies an oak on
+its banners and has blue roofs, Haven a golden ship above white waves and the orange tiles of its own houses.
+
+## Haven's gate and the town model
+
+`Haven_Town.hwmo` is edited by hand and must not be generated again. `haven_north_gate.json` therefore takes only the old
+gate out of it: `removeMeshRefs` names the two square towers, the arch, the two corner towers and three bushes, and its
+`within` box keeps the ten other corner towers of the wall. Running the file again is harmless; the names are then logged as
+misses and the town model is not written.
+
+## The banks before Haven
+
+The island, its banks and the forecourt lie on terrain page `30_33`.
+
+- **Material.** The tiles along the water use `Models/Terrain/Haven_Waterfront.hmi`: grass, churned dirt, cobbles, shore
+  gravel. Haven's streets (`Haven_Streets.hmi`) have paving on layers 2 and 3, so mud painted there shows as cobbles with
+  square edges. Do not paint banks on a tile with that material.
+- **Heights.** The banks rise about 0.1 m per metre at the waterline (−0.6) and fall off below it. Two places are steeper on
+  purpose: the bridge heads and the start of the landing stage. The river bed is kept at −3.55 under the stage, because its
+  posts are 3.8 m long.
+- **Below the water** no layer with grass foliage may be painted, or flowers grow on the river bed.
+- **Vertex colours** carry the soft light: darker at the waterline, at the foot of walls and houses, lighter on the crest of the
+  bank, ±5 % in the meadow.
+- **The Haven Road** is a PCG trail ([pcg-trails.md](pcg-trails.md)) that ends on the north bridge. It stores the ground
+  below it. To change that ground, delete the trail area first, change the ground, then create the area again.
+- **The bridges** are one world model, `Models/FalwynPlains/Buildings/Bridge_01_HavenGate.hwmo`, with two pieces each. Both
+  pieces of a bridge lie level at the same height and overlap by a hand's width; the ground at the heads meets the deck.
+- **Plants and rocks** (`Shore_Reeds_*`, `Shore_Rock_*`) are placed foliage of page 7713, not part of a world model.
+
+After a change of the ground: `--bake-terrain-lod`, `--bake-minimaps --region 30,33,30,33`, the navigation of the touched pages,
+and the heights of the people standing there in `maps.data`.
