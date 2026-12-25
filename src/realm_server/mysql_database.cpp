@@ -1116,6 +1116,16 @@ namespace mmo
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
+		{
+			// The table has no unique key for the name, which old rows could violate.
+			mysql::Select select(m_connection, "SELECT 1 FROM `world` WHERE `name` = '" + m_connection.EscapeString(name) + "' LIMIT 1");
+			ThrowUnless(select.Success());
+			if (mysql::Row(select))
+			{
+				return WorldCreationResult::WorldNameAlreadyInUse;
+			}
+		}
+
 		if (!m_connection.Execute("INSERT INTO world (name, s, v) VALUES ('"
 			+ m_connection.EscapeString(name) + "', '"
 			+ m_connection.EscapeString(s) + "', '"
@@ -1181,27 +1191,45 @@ namespace mmo
 		return WorkerCreationResult::Success;
 	}
 
-	std::optional<std::vector<String>> MySQLDatabase::ListWorldNames()
+	std::optional<std::vector<WorldListEntry>> MySQLDatabase::ListWorlds()
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		mysql::Select select(m_connection, "SELECT `name` FROM `world`");
+		mysql::Select select(m_connection, "SELECT `id`, `name`, COALESCE(`last_login`, ''), COALESCE(`last_ip`, ''), COALESCE(`last_build`, '') FROM `world` ORDER BY `name`, `id`");
 		if (!select.Success())
 		{
 			PrintDatabaseError();
 			return {};
 		}
 
-		std::vector<String> names;
-		mysql::Row row(select);
-		while (row)
+		std::vector<WorldListEntry> worlds;
+		for (mysql::Row row(select); row; row = mysql::Row::Next(select))
 		{
-			String name;
-			row.GetField(0, name);
-			names.push_back(std::move(name));
-			row = mysql::Row::Next(select);
+			WorldListEntry& world = worlds.emplace_back();
+			row.GetField(0, world.id);
+			row.GetField(1, world.name);
+			row.GetField(2, world.lastLogin);
+			row.GetField(3, world.lastIp);
+			row.GetField(4, world.lastBuild);
 		}
-		return names;
+		return worlds;
+	}
+
+	bool MySQLDatabase::DeleteWorld(const uint64 worldId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		ExecuteOrThrow("DELETE FROM `world` WHERE `id` = " + std::to_string(worldId));
+		return mysql_affected_rows(m_connection.GetHandle()) > 0;
+	}
+
+	bool MySQLDatabase::SetWorldPassword(const uint64 worldId, const String& s, const String& v)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		// The salt is random, so the row always changes.
+		ExecuteOrThrow("UPDATE `world` SET `s` = '" + m_connection.EscapeString(s) + "', `v` = '" + m_connection.EscapeString(v) + "' WHERE `id` = " + std::to_string(worldId));
+		return mysql_affected_rows(m_connection.GetHandle()) > 0;
 	}
 
 	void MySQLDatabase::ChatMessage(const uint64 characterId, const uint16 type, const String message)
@@ -3312,6 +3340,20 @@ namespace mmo
 				"INSERT INTO `account_tutorial` (`account_id`, `enabled`) VALUES ({0}, 1) ON DUPLICATE KEY UPDATE `enabled` = 1;"
 				, accountId),
 		});
+	}
+
+	void MySQLDatabase::ExecuteOrThrow(const String& query)
+	{
+		ThrowUnless(m_connection.Execute(query));
+	}
+
+	void MySQLDatabase::ThrowUnless(const bool success)
+	{
+		if (!success)
+		{
+			PrintDatabaseError();
+			throw mysql::Exception("Database query failed");
+		}
 	}
 
 	void MySQLDatabase::PrintDatabaseError()

@@ -277,6 +277,18 @@ namespace mmo
 		virtual std::optional<WorkerCreationResult> CreateWorker(const String& name, const String& s, const String& v) = 0;
 	};
 
+	/// A registered world node.
+	struct WorldListEntry final
+	{
+		uint64 id = 0;
+		String name;
+
+		/// Empty as long as it never logged in.
+		String lastLogin;
+		String lastIp;
+		String lastBuild;
+	};
+
 	/// World node authentication and registration operations.
 	struct IWorldNodeDatabase
 	{
@@ -291,8 +303,17 @@ namespace mmo
 		/// Creates a new world node entry with SRP credentials.
 		virtual std::optional<WorldCreationResult> CreateWorld(const String& name, const String& s, const String& v) = 0;
 
-		/// Lists the names of all registered world nodes.
-		virtual std::optional<std::vector<String>> ListWorldNames() = 0;
+		/// Lists all registered world nodes.
+		virtual std::optional<std::vector<WorldListEntry>> ListWorlds() = 0;
+
+		/// Deletes a world node, so that it cannot log in any more. Throws if the database fails.
+		/// @returns false if there is none with this id.
+		virtual bool DeleteWorld(uint64 worldId) = 0;
+
+		/// Changes the password of a world node. Throws if the database fails.
+		/// @param s,v New salt and verifier.
+		/// @returns false if there is no node with this id.
+		virtual bool SetWorldPassword(uint64 worldId, const String& s, const String& v) = 0;
 	};
 
 	/// Group management operations.

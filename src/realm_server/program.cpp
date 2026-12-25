@@ -405,11 +405,11 @@ namespace mmo
 				return map ? ClusterMap{ map->name(), map->instancetype() != proto::MapEntry_MapInstanceType_GLOBAL } : ClusterMap{};
 			},
 			[&timerQueue]() { return timerQueue.GetNow(); } };
-		if (auto names = databasePool->Primary().ListWorldNames())
+		if (const auto worlds = databasePool->Primary().ListWorlds())
 		{
-			for (String& name : *names)
+			for (const WorldListEntry& world : *worlds)
 			{
-				clusterReport.AddRegisteredNode(std::move(name));
+				clusterReport.AddRegisteredNode(world.name);
 			}
 		}
 

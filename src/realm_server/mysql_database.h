@@ -56,8 +56,14 @@ namespace mmo
 		/// @copydoc IDatabase::WorldLogin
 		void WorldLogin(uint64 worldId, const std::string& sessionKey, const std::string& ip, const std::string& build) final override;
 
-		/// @copydoc IWorldNodeDatabase::ListWorldNames
-		std::optional<std::vector<String>> ListWorldNames() final override;
+		/// @copydoc IWorldNodeDatabase::ListWorlds
+		std::optional<std::vector<WorldListEntry>> ListWorlds() final override;
+
+		/// @copydoc IWorldNodeDatabase::DeleteWorld
+		bool DeleteWorld(uint64 worldId) final override;
+
+		/// @copydoc IWorldNodeDatabase::SetWorldPassword
+		bool SetWorldPassword(uint64 worldId, const String& s, const String& v) final override;
 
 		/// @copydoc IDatabase::LoadGuilds
 		std::optional<std::vector<GuildData>> LoadGuilds() final override;
@@ -252,6 +258,12 @@ namespace mmo
 	private:
 		/// Logs the last database error to the default logger.
 		void PrintDatabaseError();
+
+		/// Throws if the query fails.
+		void ExecuteOrThrow(const String& query);
+
+		/// Prints the error of the database and throws, unless the last query was a success.
+		void ThrowUnless(bool success);
 
 		/// Runs `statements` in one transaction, retrying the whole transaction a bounded number of
 		/// times when InnoDB rolls it back for lock contention (deadlock 1213, lock wait timeout 1205).

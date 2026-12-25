@@ -5,6 +5,7 @@
 #include "cluster_report.h"
 #include "database.h"
 #include "rest_forms.h"
+#include "server_login.h"
 #include "services/directory/directory_messages.h"
 #include "services/operations/operations_messages.h"
 #include "services/placement/placement_messages.h"
@@ -447,32 +448,6 @@ namespace mmo
 			});
 		}
 
-		std::pair<BigNumber, BigNumber> calculateSV(String& id, String& password)
-		{
-			std::transform(id.begin(), id.end(), id.begin(), ::toupper);
-			std::transform(password.begin(), password.end(), password.begin(), ::toupper);
-
-			// Calculate auth hash
-			const std::string authString = id + ":" + password;
-			const SHA1Hash authHash = sha1(authString.c_str(), authString.size());
-
-			BigNumber s;
-			s.setRand(32 * 8);
-
-			HashGeneratorSha1 gen;
-
-			// Calculate x
-			BigNumber x;
-			gen.update((const char*)s.asByteArray().data(), s.getNumBytes());
-			gen.update((const char*)authHash.data(), authHash.size());
-			const SHA1Hash x_hash = gen.finalize();
-			x.setBinary(x_hash.data(), x_hash.size());
-
-			// Calculate v
-			BigNumber v = constants::srp::g.modExp(x, constants::srp::N);
-			return std::make_pair(s, v);
-		}
-
 		/// Creates the login of another server from the name ('id') and the password in the request.
 		/// @param nameInUse,message The answer if there is one with this name.
 		/// @param create Stores it. Returns whether it is new, or nothing if that failed.
@@ -504,12 +479,10 @@ namespace mmo
 			}
 
 			// Generate salt and verifier data
-			String id = accountIdIt->second;
-			String password = accountPassIt->second;
-			const auto [s, v] = calculateSV(id, password);
+			const auto [name, s, v] = MakeServerLogin(accountIdIt->second, accountPassIt->second);
 
 			// Execute
-			if (const std::optional<bool> isNew = create(id, s.asHexStr(), v.asHexStr()))
+			if (const std::optional<bool> isNew = create(name, s, v))
 			{
 				if (!*isNew)
 				{
@@ -549,6 +522,160 @@ namespace mmo
 					return result ? std::optional(*result == WorkerCreationResult::Success) : std::nullopt;
 				});
 		}
+
+		/// Runs what needs the database. If that fails, the answer is an internal error.
+		/// @returns false if it failed.
+		bool useDatabase(const Answer& answer, const std::function<void()>& use)
+		{
+			try
+			{
+				use();
+				return true;
+			}
+			catch (const std::exception& error)
+			{
+				ELOG("A request to the REST API failed: " << error.what());
+				sendRefusal(answer, Status::InternalServerError, "INTERNAL_SERVER_ERROR", "The database did not do it");
+				return false;
+			}
+		}
+
+		void sendUnknownWorld(const Answer& answer)
+		{
+			sendRefusal(answer, Status::NotFound, "WORLD_NOT_FOUND", "There is no world node with this id");
+		}
+
+		/// Reads the id of a registered world node or a character ('id'). Without one, the request is refused.
+		std::optional<uint64> requireId(const Request& request, const Answer& answer)
+		{
+			const std::optional<uint64> id = ReadId(request.getPostFormArguments(), "id");
+			if (!id)
+			{
+				sendRefusal(answer, Status::BadRequest, "MISSING_PARAMETER", "Missing or invalid parameter 'id'");
+			}
+			return id;
+		}
+
+		uint32 getPlayers(const NodeList& nodes, const std::shared_ptr<World>& world)
+		{
+			const auto node = std::ranges::find_if(nodes.nodes, [&world](const ListedNode& listed) { return world && listed.id == world->GetNodeId(); });
+			return node != nodes.nodes.end() ? node->players : 0;
+		}
+
+		void getWorlds(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Placement, ListNodes(), answer, [&service, answer](const NodeList& nodes)
+			{
+				const auto worlds = service.GetDatabase().ListWorlds();
+				if (!worlds)
+				{
+					sendRefusal(answer, Status::InternalServerError, "INTERNAL_SERVER_ERROR", "The world nodes could not be read");
+					return;
+				}
+
+				json list = json::array();
+				for (const WorldListEntry& entry : *worlds)
+				{
+					const std::shared_ptr<World> world = service.GetWorldManager().GetWorldByWorldId(entry.id);
+					list.push_back({
+						{ "id", entry.id },
+						{ "name", entry.name },
+						{ "lastLogin", entry.lastLogin },
+						{ "lastIp", entry.lastIp },
+						{ "lastBuild", entry.lastBuild },
+						{ "connected", world != nullptr },
+						{ "players", getPlayers(nodes, world) }
+					});
+				}
+				sendJson(answer, { { "worlds", list } });
+			});
+		}
+
+		void deleteWorld(WebService& service, const Request& request, const Answer& answer)
+		{
+			const std::optional<uint64> id = requireId(request, answer);
+			if (!id)
+			{
+				return;
+			}
+
+			const auto& arguments = request.getPostFormArguments();
+			const auto force = arguments.find("force");
+			ask(service, Placement, ListNodes(), answer, [&service, answer, id = *id, isForced = force != arguments.end() && force->second == "1"](const NodeList& nodes)
+			{
+				const std::shared_ptr<World> world = service.GetWorldManager().GetWorldByWorldId(id);
+				if (const uint32 players = getPlayers(nodes, world); players > 0 && !isForced)
+				{
+					sendJson(answer, { { "status", "NODE_HAS_PLAYERS" }, { "message", "Players are on this world node" }, { "players", players } }, Status::Conflict);
+					return;
+				}
+
+				useDatabase(answer, [&]()
+				{
+					const std::vector<WorldListEntry> before = service.GetDatabase().ListWorlds().value_or(std::vector<WorldListEntry>());
+					if (!service.GetDatabase().DeleteWorld(id))
+					{
+						sendUnknownWorld(answer);
+						return;
+					}
+
+					// Old rows can share a name.
+					const auto deleted = std::ranges::find(before, id, &WorldListEntry::id);
+					if (deleted != before.end() && std::ranges::count(before, deleted->name, &WorldListEntry::name) == 1)
+					{
+						service.GetClusterReport().RemoveRegisteredNode(deleted->name);
+					}
+					if (world)
+					{
+						world->Disconnect();
+					}
+					sendJson(answer, { { "status", "SUCCESS" } });
+				});
+			});
+		}
+
+		void setWorldPassword(WebService& service, const Request& request, const Answer& answer)
+		{
+			const std::optional<uint64> id = requireId(request, answer);
+			if (!id)
+			{
+				return;
+			}
+
+			const auto& arguments = request.getPostFormArguments();
+			const auto password = arguments.find("password");
+			if (password == arguments.end() || password->second.empty())
+			{
+				sendRefusal(answer, Status::BadRequest, "MISSING_PARAMETER", "Missing parameter 'password'");
+				return;
+			}
+
+			useDatabase(answer, [&]()
+			{
+				const auto worlds = service.GetDatabase().ListWorlds();
+				if (!worlds)
+				{
+					sendRefusal(answer, Status::InternalServerError, "INTERNAL_SERVER_ERROR", "The world nodes could not be read");
+					return;
+				}
+
+				// The name is part of what the verifier is made of.
+				const auto world = std::ranges::find(*worlds, *id, &WorldListEntry::id);
+				if (world == worlds->end())
+				{
+					sendUnknownWorld(answer);
+					return;
+				}
+
+				const ServerLogin login = MakeServerLogin(world->name, password->second);
+				if (!service.GetDatabase().SetWorldPassword(*id, login.s, login.v))
+				{
+					sendUnknownWorld(answer);
+					return;
+				}
+				sendJson(answer, { { "status", "SUCCESS" } });
+			});
+		}
 	}
 
 	WebClient::WebClient(WebService& webService, std::shared_ptr<Client> connection)
@@ -584,6 +711,9 @@ namespace mmo
 		route(Type::Get, "/nodes", getNodes);
 		route(Type::Post, "/nodes/retire", retireNode);
 		route(Type::Post, "/nodes/retire/cancel", cancelRetiring);
+		route(Type::Get, "/worlds", getWorlds);
+		route(Type::Post, "/delete-world", deleteWorld);
+		route(Type::Post, "/world-password", setWorldPassword);
 	}
 
 	void WebClient::handleRequest(const net::http::IncomingRequest& request, web::WebResponse& response)

@@ -60,6 +60,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/cluster_report.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/rest_forms.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/server_login.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/cluster_description.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_name.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_order.cpp

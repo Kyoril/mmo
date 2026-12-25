@@ -19,6 +19,20 @@ namespace mmo
 		return id ? std::optional<InstanceId>(*id) : std::nullopt;
 	}
 
+	std::optional<uint64> ReadId(const RestForm& form, const String& key)
+	{
+		const auto it = form.find(key);
+		if (it == form.end())
+		{
+			return std::nullopt;
+		}
+
+		uint64 id = 0;
+		const char* const end = it->second.data() + it->second.size();
+		const auto [read, error] = std::from_chars(it->second.data(), end, id);
+		return error == std::errc() && read == end && id != 0 ? std::optional(id) : std::nullopt;
+	}
+
 	std::optional<uint32> ReadCountdown(const RestForm& form)
 	{
 		const auto it = form.find("countdown");
