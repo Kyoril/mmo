@@ -185,6 +185,7 @@ Sleep(1000)
 
 -- Walk from sow to sow (no teleports: the ones already following have to keep up).
 Port(POS.sows[1], 4, 0)
+SendAreaTriggerLeft(AT_PEN)
 local lured = {}
 local luredCount = 0
 for _, spot in ipairs(POS.sows) do

@@ -41,7 +41,9 @@ namespace mmo
 		[[nodiscard]] bool GetCastsShadows() const override;
 
 		/// @copydoc Renderable::IsExcludedFromDepthPrepass
-		[[nodiscard]] bool IsExcludedFromDepthPrepass() const override { return GetOpacity() < 1.0f; }
+		/// @remark Skinned entities are left out as well: a figure consists of a dozen parts that each cost a
+		///         draw of their own, and it hides far too few pixels to win that back.
+		[[nodiscard]] bool IsExcludedFromDepthPrepass() const override;
 
 		/// @copydoc Renderable::GetOpacity
 		[[nodiscard]] float GetOpacity() const override;

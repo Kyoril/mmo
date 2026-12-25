@@ -391,7 +391,7 @@ Implement handler to:
 
 ### Phase D: Realm Server - Packet Handlers
 
-**File:** `src/realm_server/world.h`
+**File:** `src/realm_server/sessions/world.h`
 
 Add handler declarations:
 
@@ -402,7 +402,7 @@ private:
     // Note: No OnLoadInventoryItems - inventory sent with PlayerCharacterJoin
 ```
 
-**File:** `src/realm_server/world.cpp`
+**File:** `src/realm_server/sessions/world.cpp`
 
 In `World` constructor (around line 287), register handlers:
 

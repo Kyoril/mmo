@@ -23,6 +23,9 @@ powershell -File tools/e2e/e2e_run.ps1
 - To run the suite in parallel, start `e2e_run.ps1 -Part 1/3`, `-Part 2/3`, ... in separate shells, each
   with its own `MMO_E2E_STACK` (1-9): every stack has its own ports, databases and runtime directory
   (`e2e/runtime/stack<n>`).
+- `-Parallel` runs the whole suite on two stacks at once, as the full gate does: the scenarios of the normal
+  stack on the usual one, those with an `e2e-stack` header on stack 9 (logs in `e2e/runtime/stack9/logs`).
+  `e2e/runtime/logs/summary.json` then has the results of both.
 - `-Scenario <name>` runs a single scenario, `-KeepStack` leaves the servers running
   (then use `-NoStack` on subsequent runs for a fast inner loop, and
   `tools/e2e/e2e_down.ps1` when done).
@@ -219,7 +222,9 @@ item whose spell targets a creature; false if the backpack holds no such item),
 stands the character up), `CyclePose()`,
 `SendAreaTrigger(areaTriggerId)` (reports area-trigger entry — the real client
 detects the overlap locally, the headless client reports it explicitly; the
-server validates the player's position, so walk inside the area first)
+server validates the player's position, so walk inside the area first),
+`SendAreaTriggerLeft(areaTriggerId)` (reports that the character left it; the server fires a trigger
+once per visit, so report this before entering the same one again)
 
 GM commands (server must run with dev commands; the test account has GM level 3):
 `GM.AddItem(itemId, count)`, `GM.LearnSpell(spellId)`, `GM.LearnEmote(emoteId)`, `GM.LevelUp(levels)`,
@@ -240,6 +245,8 @@ character first, so the kill grants real kill xp and quest kill credit),
 `GM.Worldport(map, x, y, z, facing)` (waits for the teleport),
 `GM.PlayCutscene(cutsceneId)` (plays a cutscene for this character, see "Cutscenes" below),
 `GM.Summon(playerName)` (teleports that player to this character, across maps and into instances),
+`GM.GotoPlayer(playerName)` (the other way round), `GM.Follow(playerName)` (follows that player into every instance until
+one of the two logs out; `GM.Follow("")` stops it),
 `GM.Revive()` (revives the current target, or the character itself without one),
 `GM.SetSpeed(yardsPerSecond)` (7 is normal), `GM.AcceptQuest(questId)` (no questgiver needed),
 `GM.SetTimeOfDay("HH:MM[:SS]" [, transitionSeconds]) -> "HH:MM:SS"` and

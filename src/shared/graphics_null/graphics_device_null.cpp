@@ -126,7 +126,7 @@ namespace mmo
 	{
 	}
 
-	void GraphicsDeviceNull::DrawIndexed(const uint32 startIndex, const uint32 endIndex)
+	void GraphicsDeviceNull::DrawIndexed(const uint32 startIndex, const uint32 endIndex, const int32 baseVertex)
 	{
 	}
 

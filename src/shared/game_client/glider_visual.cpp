@@ -2,6 +2,7 @@
 
 #include "glider_visual.h"
 
+#include "object_mgr.h"
 #include "particle_params_cache.h"
 
 #include "assets/asset_registry.h"
@@ -151,6 +152,8 @@ namespace mmo
 			"Glider_" + std::to_string(m_guid) + suffix + "_" + std::to_string(s_counter++));
 		if (emitter)
 		{
+			emitter->SetAudience(particle_lod::GetAudience(
+				m_guid == ObjectMgr::GetActivePlayerGuid() ? EffectSource::LocalPlayer : EffectSource::OtherPlayer, false));
 			emitter->SetSystemParameters(*params);
 		}
 

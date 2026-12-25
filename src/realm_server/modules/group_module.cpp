@@ -2,8 +2,8 @@
 
 #include "group_module.h"
 
-#include "player_manager.h"
-#include "world.h"
+#include "sessions/player_manager.h"
+#include "sessions/world.h"
 
 #include "base/utilities.h"
 #include "log/default_log_levels.h"

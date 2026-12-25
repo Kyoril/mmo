@@ -3,6 +3,7 @@
 #pragma once
 
 #include "base/constants.h"
+#include "base/localization.h"
 #include "base/typedefs.h"
 
 #include <optional>
@@ -26,6 +27,10 @@ namespace mmo
 		uint8 race { 0 };
 		uint8 characterClass { 1 };
 		uint8 gender { 0 };
+
+		/// Language the session logs in with. The realm sends names and texts in it, and places the
+		/// player in shards and chat rooms by it.
+		LocaleIndex locale { LocaleIndex::enUS };
 
 		std::string greeting { "Hi" };
 		bool randomMove { false };

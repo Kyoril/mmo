@@ -2,6 +2,7 @@
 
 #include "foliage_chunk.h"
 #include "foliage.h"
+#include "foliage_lod_group.h"
 #include "camera.h"
 #include "render_queue.h"
 #include "render_operation.h"
@@ -75,6 +76,12 @@ namespace mmo
 	{
 		m_instances.push_back(instanceData);
 		m_needsRebuild = true;
+	}
+
+	void FoliageChunk::SetLodGroup(std::shared_ptr<const FoliageLodGroup> group, const uint8 level)
+	{
+		m_lodGroup = std::move(group);
+		m_lodLevel = level;
 	}
 
 	void FoliageChunk::BuildBuffers(GraphicsDevice& device)
@@ -256,6 +263,32 @@ namespace mmo
 		m_culledUploadPending = false;
 		m_drawInstanceCount = static_cast<uint32>(m_instances.size());
 
+		// Of the chunks that hold the same instances in different detail, each draws its own share
+		const std::vector<uint32>* candidates = nullptr;
+		if (m_lodGroup)
+		{
+			if (cullCamera && cullCamera->UsesCoarsestDetail())
+			{
+				if (!m_lodGroup->IsCoarsest(m_lodLevel))
+				{
+					return;
+				}
+			}
+			else if (!m_lodGroup->HoldsAll(m_lodLevel))
+			{
+				candidates = &m_lodGroup->GetInstances(m_lodLevel);
+				if (candidates->empty())
+				{
+					return;
+				}
+
+				m_visibleScratch = *candidates;
+				m_drawCulled = true;
+				m_culledUploadPending = true;
+				m_drawInstanceCount = static_cast<uint32>(candidates->size());
+			}
+		}
+
 		// The chunk as a whole passed the frustum test, but a chunk spans a large cell: only a few of
 		// its instances may be inside the frustum, especially for the tight near shadow cascades.
 		// Upload just those, so the GPU does not transform (and rasterize) the rest.
@@ -292,14 +325,16 @@ namespace mmo
 			{
 				// Written with plain pointers and arithmetic: this runs for every instance of every cut
 				// chunk in every pass, where the call overhead of the math types dominates a Debug build.
-				const uint32 instanceCount = static_cast<uint32>(m_instances.size());
+				const uint32 instanceCount = static_cast<uint32>(candidates ? candidates->size() : m_instances.size());
+				const uint32* const candidateIndices = candidates ? candidates->data() : nullptr;
 				m_visibleScratch.resize(instanceCount);
 				uint32* const visibleIndices = m_visibleScratch.data();
 				const Vector4* const spheres = m_instanceSpheres.data();
 				uint32 visibleCount = 0;
 				for (uint32 i = 0; i < instanceCount; ++i)
 				{
-					const Vector4& sphere = spheres[i];
+					const uint32 index = candidateIndices ? candidateIndices[i] : i;
+					const Vector4& sphere = spheres[index];
 
 					bool visible = true;
 					for (int plane = 0; plane < cuttingPlaneCount; ++plane)
@@ -314,7 +349,7 @@ namespace mmo
 
 					if (visible)
 					{
-						visibleIndices[visibleCount++] = i;
+						visibleIndices[visibleCount++] = index;
 					}
 				}
 				m_visibleScratch.resize(visibleCount);

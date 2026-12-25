@@ -39,9 +39,10 @@ The boss tables as of this rule:
 | 29 | Brother Oswin (86) | items 146, 147, 148, 196, 316, 317, all equal-chance |
 | 30 | Sister Mereth (87) | items 149, 150, 151, 345, 346, all equal-chance |
 | 67 | Prior Wystan (225) | items 282, 283, 284, 285, 286, 287, all equal-chance |
+| 73 | Murrow, Queen of the Gale (232) | items 351, 352, 353, 354, 355, all equal-chance |
 
-Epics are not covered by this rule: loot entries 28 and 67 each hold one epic (items 152 and 288,
-`dropchance = 6`) in their extras group, so a lucky kill is one blue *plus* a purple.
+Epics are not covered by this rule: loot entries 28, 67 and 73 each hold one epic (items 152 and 288 at
+`dropchance = 6`, the glider 356 at 7) in their extras group, so a lucky kill is one blue *plus* a purple.
 
 Entry 28 used to list item 136 (*Seal of the Barrow-King*) among its extras as well, which is how a
 kill could drop two blues. It was removed; the ring is the reward of quest 53 *The Barrow-King* and

@@ -14,6 +14,7 @@ namespace mmo
 	class TagPoint;
 	class AnimationState;
 	class RenderQueue;
+	class SkinnedShadowCaster;
 
 	class Entity : public MovableObject, public ICollidable
 	{
@@ -203,6 +204,9 @@ namespace mmo
 
 	private:
 		ConstantBufferPtr m_boneMatrixBuffer;
+
+		/// @brief Joins the parts of a figure in shadow maps, created with the first one it appears in.
+		std::unique_ptr<SkinnedShadowCaster> m_shadowCaster;
 		
 		/// @brief Cached world-space bounding box for entities with transforms
 		mutable AABB m_worldBounds{};

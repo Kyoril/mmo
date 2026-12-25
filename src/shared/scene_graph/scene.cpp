@@ -28,6 +28,7 @@
 namespace mmo
 {
 	bool Scene::s_drawMerging = true;
+	bool Scene::s_figureShadowMerging = true;
 
 	void SceneQueuedRenderableVisitor::Visit(RenderablePass& rp)
 	{
@@ -283,7 +284,7 @@ namespace mmo
 
 	Camera* Scene::GetCamera(uint32 index) const
 	{
-		if (index > m_cameras.size())
+		if (index >= m_cameras.size())
 		{
 			return nullptr;
 		}
@@ -396,18 +397,10 @@ namespace mmo
 			const bool onlyShadowCasters = (shaderType == PixelShaderType::ShadowMap) && !m_depthPrepass;
 			FindVisibleObjects(camera, visibleObjectsIt->second, onlyShadowCasters);
 
-			// Particle emitters use RenderQueueGroupId::Transparent and are therefore
-			// automatically excluded from GBuffer/ShadowMap passes by RenderVisibleObjects.
-			// No manual guard needed here.
-			for (auto& [name, emitter] : m_particleEmitters)
+			// Effects and ribbons are drawn by a forward pass after the lighting, never into a shadow map.
+			if (!onlyShadowCasters)
 			{
-				emitter->PopulateRenderQueue(GetRenderQueue());
-			}
-
-			// Add ribbon trails to render queue
-			for (auto& [name, trail] : m_ribbonTrails)
-			{
-				trail->PopulateRenderQueue(GetRenderQueue());
+				QueueEffects(camera);
 			}
 		}
 		
@@ -459,41 +452,106 @@ namespace mmo
 		m_lastParticleUpdate = particleNow;
 		m_particleTimerInitialized = true;
 
-		// Three-step fork-join: cache node/camera state (main), integrate all systems
-		// (workers via ParallelFor — serial when the TaskSystem is uninitialized, e.g. in
-		// the editor), then rebuild GPU buffers (main). Systems flagged for manual update
-		// (e.g. the particle editor) advance themselves and are skipped here.
-		std::vector<ParticleSystem*> systems;
-		systems.reserve(m_particleEmitters.size());
-		for (auto& [name, emitter] : m_particleEmitters)
-		{
-			if (emitter->IsAutoUpdate())
-			{
-				systems.push_back(emitter.get());
-			}
-		}
-
-		for (ParticleSystem* system : systems)
-		{
-			system->PrepareSimulation(particleDelta);
-		}
-
-		TaskSystem::Get().ParallelFor(systems.size(), 1, [&systems](const size_t begin, const size_t end)
-		{
-			for (size_t i = begin; i < end; ++i)
-			{
-				systems[i]->RunSimulation();
-			}
-		});
-
-		for (ParticleSystem* system : systems)
-		{
-			system->UploadGpuBuffers();
-		}
+		UpdateParticles(particleDelta);
 
 		for (auto& [name, trail] : m_ribbonTrails)
 		{
 			trail->Update();
+		}
+	}
+
+	void Scene::UpdateParticles(const float deltaTime)
+	{
+		const Camera* camera = GetCamera(static_cast<uint32>(0));
+
+		m_simulatedParticles.clear();
+		m_seenParticles.clear();
+		for (auto& [name, system] : m_particleEmitters)
+		{
+			// Those advance themselves, like the one in the particle editor.
+			if (!system->IsAutoUpdate())
+			{
+				continue;
+			}
+
+			bool seen = system->IsVisible();
+			if (camera)
+			{
+				ParticleDetail detail = particle_lod::GetDetail(system->GetReach(),
+					(system->GetDerivedPosition() - camera->GetDerivedPosition()).GetLength());
+				detail.density *= particle_lod::GetOptionDensity(system->GetAudience(), m_particleQuality);
+				system->SetDetail(detail);
+
+				seen = seen && detail.drawn && (!system->HasSimulated() || camera->IsVisible(system->GetGenerousBounds()));
+			}
+
+			// Nobody sees the difference if the others move in steps. They still have to move: a one-shot effect has to
+			// come to its end, and the box that decides whether an effect is in view has to be right.
+			if (!seen && system->HasSimulated() && system->GetDeferredTime() + deltaTime < UnseenParticleInterval)
+			{
+				system->Defer(deltaTime);
+				continue;
+			}
+
+			system->PrepareSimulation(deltaTime);
+			m_simulatedParticles.push_back(system.get());
+			if (seen)
+			{
+				m_seenParticles.push_back(system.get());
+			}
+		}
+
+		// Serial when the TaskSystem is uninitialized, e.g. in the editor.
+		{
+			PROFILE_SCOPE("Particles: simulation");
+			TaskSystem::Get().ParallelFor(m_simulatedParticles.size(), 1, [this](const size_t begin, const size_t end)
+			{
+				for (size_t i = begin; i < end; ++i)
+				{
+					m_simulatedParticles[i]->RunSimulation();
+				}
+			});
+		}
+
+		if (camera)
+		{
+			if (!m_particleGeometry)
+			{
+				m_particleGeometry = std::make_unique<ParticleGeometry>(GraphicsDevice::Get());
+			}
+
+			m_particleGeometry->Begin(*camera);
+			for (ParticleSystem* system : m_seenParticles)
+			{
+				system->AddTo(*m_particleGeometry);
+			}
+			m_particleGeometry->Build();
+		}
+	}
+
+	void Scene::QueueEffects(const Camera& camera)
+	{
+		const auto isInView = [&camera](const MovableObject& effect)
+		{
+			return effect.IsVisible()
+				&& (RenderDebugFilter::hiddenInView.empty() || !RenderDebugFilter::Contains(RenderDebugFilter::hiddenInView, effect.GetMovableType()))
+				&& camera.IsVisible(effect.GetWorldBoundingBox(true));
+		};
+
+		for (const auto& [name, system] : m_particleEmitters)
+		{
+			if (isInView(*system))
+			{
+				system->Queue(GetRenderQueue());
+			}
+		}
+
+		for (const auto& [name, trail] : m_ribbonTrails)
+		{
+			if (isInView(*trail))
+			{
+				trail->Queue(GetRenderQueue());
+			}
 		}
 	}
 
@@ -762,6 +820,12 @@ namespace mmo
 				continue;
 			}
 
+			// Only here, in the pass that draws them: the shadow and G-buffer passes have left already.
+			if (groupId == RenderQueueGroupId::Transparent)
+			{
+				group->SortByDepth(*m_activeCamera);
+			}
+
 			// GPU timing per queue group of the camera view (only recorded while profiling).
 			const char* gpuScope = nullptr;
 			if (m_pixelShaderType == PixelShaderType::GBuffer)
@@ -769,10 +833,26 @@ namespace mmo
 				gpuScope = groupId == RenderQueueGroupId::Main ? "GPU: GBuffer main group"
 					: groupId == RenderQueueGroupId::TerrainGeometry ? "GPU: GBuffer terrain group"
 					: "GPU: GBuffer other groups";
+			}
+			else if (groupId == RenderQueueGroupId::Transparent)
+			{
+				gpuScope = "GPU: Transparent group";
+			}
+
+			if (gpuScope)
+			{
 				GraphicsDevice::Get().BeginGpuScope(gpuScope);
 			}
 
-			RenderQueueGroupObjects(*group);
+			if (groupId == RenderQueueGroupId::Transparent)
+			{
+				PROFILE_SCOPE("Transparent group");
+				RenderQueueGroupObjects(*group);
+			}
+			else
+			{
+				RenderQueueGroupObjects(*group);
+			}
 
 			if (gpuScope)
 			{
@@ -1027,6 +1107,7 @@ namespace mmo
 			// Queue population mutates the shared render queue (and defers skinned entities to
 			// the batched animation pass) — main thread only.
 			const std::vector<String>& hidden = RenderDebugFilter::hiddenInShadows;
+			queue.SetMergingFigureParts(s_figureShadowMerging);
 			for (size_t i = 0; i < casters.size(); ++i)
 			{
 				if (casterVisible[i] && (hidden.empty() || !RenderDebugFilter::Contains(hidden, casters[i]->GetMovableType())))
@@ -1034,6 +1115,9 @@ namespace mmo
 					casters[i]->PopulateRenderQueue(queue);
 				}
 			}
+
+			// The view passes share the queue and need every part with its own material
+			queue.SetMergingFigureParts(false);
 		}
 
 		// Shadow passes write depth with the cascade camera; match the state Scene::Render sets for a

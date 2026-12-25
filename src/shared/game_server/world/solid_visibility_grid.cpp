@@ -38,18 +38,18 @@ namespace mmo
 	VisibilityTile *SolidVisibilityGrid::GetTile(const TileIndex2D &position)
 	{
 		if ((position[0] >= 0) &&
-		        (position[0] < static_cast<TileIndex>(m_tiles.width()) &&
+		        (position[0] < static_cast<TileIndex>(m_tiles.GetWidth()) &&
 		         (position[1] >= 0) &&
-		         (position[1] < static_cast<TileIndex>(m_tiles.height()))))
+		         (position[1] < static_cast<TileIndex>(m_tiles.GetHeight()))))
 		{
-			auto &tile = m_tiles(position[0], position[1]);
-			if (!tile)
+			if (VisibilityTile* existing = m_tiles.Find(position[0], position[1]))
 			{
-				tile = std::make_unique<VisibilityTile>();
-				tile->SetPosition(position);
+				return existing;
 			}
 
-			return tile.get();
+			VisibilityTile& tile = m_tiles.GetOrCreate(position[0], position[1]);
+			tile.SetPosition(position);
+			return &tile;
 		}
 
 		return nullptr;
@@ -57,28 +57,19 @@ namespace mmo
 
 	void SolidVisibilityGrid::ForEachExistingTile(const std::function<void(VisibilityTile&)>& handler)
 	{
-		for (size_t y = 0; y < m_tiles.height(); ++y)
-		{
-			for (size_t x = 0; x < m_tiles.width(); ++x)
-			{
-				if (const auto& tile = m_tiles(x, y))
-				{
-					handler(*tile);
-				}
-			}
-		}
+		m_tiles.ForEach(handler);
 	}
 
 	VisibilityTile &SolidVisibilityGrid::RequireTile(const TileIndex2D &position)
 	{
-		ASSERT(m_tiles.width());
-		ASSERT(m_tiles.height());
+		ASSERT(m_tiles.GetWidth());
+		ASSERT(m_tiles.GetHeight());
 
 		// Grid only ASSERTs its bounds, so an index from a bad position would write past the tile
 		// storage in release builds. Land on the nearest edge tile instead.
 		const TileIndex2D clamped(
-			std::clamp<TileIndex>(position[0], 0, static_cast<TileIndex>(m_tiles.width()) - 1),
-			std::clamp<TileIndex>(position[1], 0, static_cast<TileIndex>(m_tiles.height()) - 1));
+			std::clamp<TileIndex>(position[0], 0, static_cast<TileIndex>(m_tiles.GetWidth()) - 1),
+			std::clamp<TileIndex>(position[1], 0, static_cast<TileIndex>(m_tiles.GetHeight()) - 1));
 		if (clamped != position)
 		{
 			ELOG("RequireTile: tile index (" << position[0] << ", " << position[1] << ") is outside the visibility grid, clamped");

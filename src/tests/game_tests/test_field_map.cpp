@@ -4,6 +4,10 @@
 #include "memory_source.h"
 #include "vector_sink.h"
 
+#include <limits>
+#include <set>
+#include <vector>
+
 
 class AssertException final : std::runtime_error
 {
@@ -235,4 +239,134 @@ TEST_CASE("Taking over complete values marks exactly the fields that differ", "[
 		CHECK_FALSE(old.HasChanges());
 		CHECK(old.GetFieldValue<uint32>(1) == 2);
 	}
+}
+
+namespace
+{
+	std::vector<char> WriteChanges(const FieldMap<uint32>& fieldMap)
+	{
+		std::vector<char> buffer;
+		io::VectorSink sink{ buffer };
+		io::Writer writer{ sink };
+		fieldMap.SerializeChanges(writer);
+		writer.Sink().Flush();
+		return buffer;
+	}
+
+	/// What SerializeChanges has to write: one bit per field, padded to whole bytes, then the changed values.
+	std::vector<char> ExpectedChanges(const size_t fieldCount, const std::set<size_t>& changedFields, const uint32 value)
+	{
+		std::vector<char> bytes((fieldCount + 7) / 8, 0);
+		for (const size_t field : changedFields)
+		{
+			bytes[field / 8] = static_cast<char>(bytes[field / 8] | (1 << (field % 8)));
+		}
+
+		for (size_t i = 0; i < changedFields.size(); ++i)
+		{
+			const char* raw = reinterpret_cast<const char*>(&value);
+			bytes.insert(bytes.end(), raw, raw + sizeof(value));
+		}
+		return bytes;
+	}
+}
+
+TEST_CASE("A field map costs no more memory than its fields need", "[field_map]")
+{
+	// Every item, creature and player has one. Change marks for all 65,536 possible fields took 8 KB each.
+	CHECK(sizeof(FieldMap<uint32>) <= 64);
+}
+
+TEST_CASE("Changes are written the same for every field count", "[field_map]")
+{
+	const size_t fieldCount = GENERATE(1, 8, 63, 64, 65, 130);
+	CAPTURE(fieldCount);
+
+	const std::set<size_t> changed{ 0, fieldCount / 2, fieldCount - 1 };
+
+	FieldMap<uint32> fieldMap;
+	fieldMap.Initialize(fieldCount);
+	CHECK_FALSE(fieldMap.HasChanges());
+
+	for (const size_t field : changed)
+	{
+		fieldMap.SetFieldValue<uint32>(static_cast<uint16>(field), 0xA1B2C3D4);
+	}
+
+	CHECK(fieldMap.HasChanges());
+	CHECK(fieldMap.GetFirstChangedField() == 0);
+	CHECK(fieldMap.GetLastChangedField() == static_cast<int32>(fieldCount - 1));
+
+	std::vector<char> buffer = WriteChanges(fieldMap);
+	CHECK(buffer == ExpectedChanges(fieldCount, changed, 0xA1B2C3D4));
+
+	FieldMap<uint32> received;
+	received.Initialize(fieldCount);
+	io::MemorySource source{ buffer };
+	io::Reader reader{ source };
+	received.DeserializeChanges(reader);
+	CHECK(reader);
+
+	for (size_t i = 0; i < fieldCount; ++i)
+	{
+		CAPTURE(i);
+		CHECK(received.IsFieldMarkedAsChanged(static_cast<uint16>(i)) == (changed.count(i) != 0));
+		CHECK(received.GetFieldValue<uint32>(static_cast<uint16>(i)) == (changed.count(i) != 0 ? 0xA1B2C3D4 : 0u));
+	}
+}
+
+TEST_CASE("Marking all fields writes all fields and nothing else", "[field_map]")
+{
+	const size_t fieldCount = GENERATE(1, 63, 64, 65);
+	CAPTURE(fieldCount);
+
+	FieldMap<uint32> fieldMap;
+	fieldMap.Initialize(fieldCount);
+	fieldMap.MarkAllAsChanged();
+	CHECK(fieldMap.HasChanges());
+
+	std::set<size_t> all;
+	for (size_t i = 0; i < fieldCount; ++i)
+	{
+		all.insert(i);
+	}
+	CHECK(WriteChanges(fieldMap) == ExpectedChanges(fieldCount, all, 0));
+
+	fieldMap.MarkAllAsUnchanged();
+	CHECK_FALSE(fieldMap.HasChanges());
+	CHECK(fieldMap.GetFirstChangedField() == -1);
+	CHECK(fieldMap.GetLastChangedField() == -1);
+}
+
+TEST_CASE("Marks beyond the last field are ignored", "[field_map]")
+{
+	const size_t fieldCount = GENERATE(3, 63, 64);
+	CAPTURE(fieldCount);
+
+	FieldMap<uint32> fieldMap;
+	fieldMap.Initialize(fieldCount);
+	fieldMap.MarkAsChanged(static_cast<uint16>(fieldCount));
+	fieldMap.MarkAsChanged(std::numeric_limits<uint16>::max());
+	CHECK_FALSE(fieldMap.HasChanges());
+	CHECK_FALSE(fieldMap.IsFieldMarkedAsChanged(static_cast<uint16>(fieldCount)));
+	CHECK_FALSE(fieldMap.IsFieldMarkedAsChanged(std::numeric_limits<uint16>::max()));
+
+	fieldMap.MarkAllAsChanged();
+	CHECK_FALSE(fieldMap.IsFieldMarkedAsChanged(static_cast<uint16>(fieldCount)));
+}
+
+TEST_CASE("Padding bits of a received change mask change nothing", "[field_map]")
+{
+	// Three fields: bits 3 to 7 of the mask belong to no field and no value follows for them.
+	std::vector<char> buffer{ static_cast<char>(0xF8) };
+
+	FieldMap<uint32> fieldMap;
+	fieldMap.Initialize(3);
+	io::MemorySource source{ buffer };
+	io::Reader reader{ source };
+	fieldMap.DeserializeChanges(reader);
+
+	CHECK(reader);
+	CHECK_FALSE(fieldMap.HasChanges());
+	CHECK(fieldMap.GetFirstChangedField() == -1);
 }

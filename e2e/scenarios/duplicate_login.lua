@@ -13,6 +13,11 @@
 -- failure. This has to be armed before the second login, or the kick would abort the run.
 ExpectDisconnect()
 
+-- What the character got right before the kick shows whether the next session waits until its world node saved it.
+local money = GetMoney() + 1234
+GM.GiveMoney(1234)
+Assert(WaitUntil(function() return GetMoney() == money end, 10000, "money"), "the money should arrive")
+
 Log("Signing in a second time on the same account")
 Assert(LoginElsewhere(15000), "the second login should be accepted by the login server")
 
@@ -35,5 +40,7 @@ Assert(UnitExists(Me()), "the character should be back in the world after reconn
 -- that the server answers.
 local health = GetHealth(Me())
 Assert(health > 0, "the reconnected session should report a live character, got health " .. health)
+
+Assert(GetMoney() == money, "the character should have the money from before the kick, got " .. GetMoney())
 
 Log("Reconnected and playable after being displaced")

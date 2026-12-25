@@ -3,7 +3,7 @@
 #include "catch.hpp"
 #include "mock_databases.h"
 
-#include "realm_server/motd_manager.h"
+#include "realm_server/services/operations/motd_manager.h"
 
 using namespace mmo;
 
@@ -62,7 +62,7 @@ TEST_CASE("MOTDManager SetMessageOfTheDay persists to database", "[motd]")
 
     MOTDManager mgr{ asyncDb };
 
-    mgr.SetMessageOfTheDay("New MOTD");
+    mgr.SetMessageOfTheDay("New MOTD", [](bool) {});
 
     REQUIRE(mockDb.lastSetMotd.has_value());
     REQUIRE(*mockDb.lastSetMotd == "New MOTD");
@@ -81,7 +81,7 @@ TEST_CASE("MOTDManager fires motdChanged signal when MOTD is updated", "[motd]")
     String signalValue;
     auto conn = mgr.motdChanged.connect([&signalValue](const String& m) { signalValue = m; });
 
-    mgr.SetMessageOfTheDay("Signal test MOTD");
+    mgr.SetMessageOfTheDay("Signal test MOTD", [](bool) {});
 
     REQUIRE(signalValue == "Signal test MOTD");
 }

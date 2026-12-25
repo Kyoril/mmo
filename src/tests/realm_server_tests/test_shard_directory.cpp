@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/shard_directory.h"
+#include "realm_server/services/placement/shard_directory.h"
 
 #include <algorithm>
 #include <map>
@@ -219,13 +219,70 @@ TEST_CASE_METHOD(DirectoryFixture, "A dungeon instance that runs already stays w
 {
 	const InstanceId dungeon = GenerateInstanceId();
 	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0);
-	directory.Leave(1, 0);
 	directory.MarkOpen(dungeon);
-
-	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0, true);
 	directory.Leave(1, 0);
 	REQUIRE(directory.Describe().dungeons.size() == 1);
 	CHECK(directory.Describe().dungeons[0].mapId == Crypt);
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "A dungeon instance is found as soon as somebody is on the way", "[shard_directory]")
+{
+	const InstanceId dungeon = GenerateInstanceId();
+	CHECK_FALSE(directory.LocateDungeon(dungeon));
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0);
+	directory.EnterDungeon(2, NodeA, Crypt, GenerateInstanceId(), 0);
+	directory.Enter(3, a, German, 0);
+	REQUIRE(directory.LocateDungeon(dungeon));
+	CHECK(directory.LocateDungeon(dungeon)->node == NodeA);
+	CHECK(directory.LocateDungeon(dungeon)->mapId == Crypt);
+	CHECK(directory.LocateDungeon(dungeon)->state == ShardState::Creating);
+	CHECK(directory.GetDungeonOf(1) == dungeon);
+	CHECK(directory.GetDungeonOf(3).is_nil());
+	CHECK(directory.GetPlayersInDungeon(dungeon) == std::vector<uint64>{ 1 });
+
+	directory.MarkOpen(dungeon);
+	CHECK(directory.LocateDungeon(dungeon)->state == ShardState::Open);
+
+	SECTION("until it closes")
+	{
+		directory.RemoveDungeon(dungeon);
+		CHECK_FALSE(directory.LocateDungeon(dungeon));
+	}
+	SECTION("until its node is lost")
+	{
+		directory.RemoveNode(NodeA);
+		CHECK_FALSE(directory.LocateDungeon(dungeon));
+		CHECK(directory.GetDungeonOf(1).is_nil());
+	}
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "A node may report a dungeon instance after its last player left", "[shard_directory]")
+{
+	const InstanceId dungeon = GenerateInstanceId();
+	directory.EnterDungeon(1, NodeA, Crypt, dungeon, 0);
+	directory.Leave(1, 0);
+	CHECK_FALSE(directory.LocateDungeon(dungeon));
+
+	SECTION("")
+	{
+		directory.MarkOpen(dungeon);
+		REQUIRE(directory.LocateDungeon(dungeon));
+		CHECK(directory.LocateDungeon(dungeon)->node == NodeA);
+		CHECK(directory.LocateDungeon(dungeon)->mapId == Crypt);
+	}
+	SECTION("unless it closed it at once or is lost")
+	{
+		GENERATE(true, false) ? directory.RemoveDungeon(dungeon) : static_cast<void>(directory.RemoveNode(NodeA));
+		directory.MarkOpen(dungeon);
+		CHECK_FALSE(directory.LocateDungeon(dungeon));
+	}
+	SECTION("but not forever")
+	{
+		directory.EnterDungeon(1, NodeA, Crypt, GenerateInstanceId(), 0);
+		directory.Leave(1, ShardDirectory::AbandonedDungeonTime);
+		directory.MarkOpen(dungeon);
+		CHECK_FALSE(directory.LocateDungeon(dungeon));
+	}
 }
 
 TEST_CASE_METHOD(DirectoryFixture, "A held place counts once for the node and once for each shard", "[shard_directory]")

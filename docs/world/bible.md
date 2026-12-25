@@ -119,7 +119,7 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
   - The **Haven Watch** under Watch-Captain Corwin Ashby (u98, gives q73) at the north gate; Haven Guards (u97) at the gate and the Keep stairs, and two patrols.
   - Lower-court market: Tobias Wainwright (General Goods), Hilda Brandt (Weapons), Corin Hale (Mail & Plate), Wenna Thistle (Leather Armor). By day they call out their wares, with voice lines.
   - Upper square: Magister Calloran, the binder, at the summoning stone (u25; ends q73, gives q74); Rosalind Tull, innkeeper (food and drink); bankers Osric Penhallow (ends q74) and Ysolde Marrow at the Haven Exchange; Mariana Silkspun (Clothier), moved here from the buried old-Haven site.
-  - Class trainers on the Keep terrace: Swordmaster Gareth Lowe, Magistra Ilyana Crest, Mother Agatha Brightwell, Duskmaster Edwin Sorrel, Ranger Tamsin Reed (u111–u115).
+  - Class trainers on the Keep terrace: Swordmaster Gareth Lowe, Magistra Ilyana Crest, Mother Agatha Brightwell, Duskmaster Edwin Sorrel, Ranger Tamsin Reed (u111–u115). Lowe won his post in a bet with Captain Ashby. Crest put out the inn's chimney fire on her first evening and has taught since. Mother Agatha was sent forty years ago to found a chapel that never got a roof. Sorrel passes for a teacher of astronomy. Reed was hired because she got through Ashby's gate unseen.
 - **Day and night** (`Haven - Day/Night Routine`, trigger 116, on map 0's hour event): [C]
   - 06:00–21:00: Herald Aldous Penn, the town crier, at the fountain, and citizens about the courts.
   - 19:00–22:00: Ned Wickham, the lamplighter, walks the main street.
@@ -158,8 +158,12 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
 ### 3.6 The Old King's Road / Kingsroad — atlas `kingsroad_waypost`, `kingsroad`
 
 - The old road running west from Oakenshire's west gate through Briarwatch March. [C]
-- Wayfarer Captain Aldric Vane holds a new **Kingsroad Waypost** on it, at about (−262, 405) (q41). [C]
-- Roadside Marauders prey on the wagon trains at night (q42). [C]
+- Wayfarer Captain Aldric Vane holds the **Kingsroad Waypost** on it, a house with a stable at about (−202, 455) (q41). [C]
+- **The seed wagon.** A wagon from Briarwatch was stopped east of the waypost: the harness was cut, a crate marked with a chalk thorn, a shuttered lantern left behind (q135). The marauders pass word of every wagon by three signal lanterns to the ruined watchtower at (−283, 402) (q136). [C]
+- **Lorcan Vetch**, a former Haven carter with a thumb on the scales, counts wagons, guards and hours for them in a tally book. The crates go "to the reeds", to the Mirewater Poachers, and a small inked thorn stands beside every sum: the Thorn's mark (q137). Vane does not know what the mark means. [C]
+- **The watchtower was a beacon**: when Vane was a boy it burned through every night of the harvest. Quest 138 lights it again. [C]
+- **The Gale Eyrie** is a plateau south-east of Briarwatch (atlas `gale_eyrie`) that only gliders reach. The **Windwatchers** once sat on every height from here to Haven; **Isbel Rowan** is the last of them. **Murrow, the Queen of the Gale**, a crow as big as a house, nests at its far end. Eleven years ago four Windwatchers went against her, and Isbel alone came back (q140, q141). [C]
+- **The Falconer's Ledge** (atlas `falconers_ledge`) is a hidden glider ledge north of the road. Nobody remembers the falconer. [C]
 - The road "belongs to the King" and its wagons carry the King's seal (q42, q43). [C] See section 4 on the King.
 - The road painted on the terrain runs from the West Gate west past Briarwatch Camp and the Kingsroad Waypost, then north-west to the river at (−495, 355). [C] A house and two piers stand at that crossing. The atlas traces it as `old_kings_road`.
 - The layout sketch calls the first stretch beyond the gate the **Forest Road**, and has it reach the river at the **Old Stone Bridge** (atlas `old_stone_bridge`). [E]
@@ -345,7 +349,7 @@ The user approved it on 2026-12-08.
 - **Guards of Haven:** a Haven patrol was ambushed near "the eastern ridge" (q8). Haven Guard gear exists in drafts. [E]/[C]
 - **The Crown / the King:** the Old King's Road, the King's wagons and the King's seal (q27, q42, q43), and a *kingdom* younger than the barrows (q48). [C] The notes called a monarchy unconfirmed. [E] See section 12. [?]
 - **Forest Bandits** operate in the woods south of Oakenshire. They wear a **red armband marked with a black thorn** (q24), and self-taught **Bandit Mages** ("hedge-wizards with stolen incantations") ride with them (q33). [C] Bandits also ambush travellers on the western approach. [E]
-- **Kingsroad bandits** are "no hedge thieves" but a hardened gang with cutthroats and hexers (q27). They are followed by bannerless **Roadside Marauders** (q42). [C]
+- **Kingsroad bandits** are "no hedge thieves" but a hardened gang with cutthroats and hexers (q27). They are followed by bannerless **Roadside Marauders** (q136). [C]
 - **Mirewater Poachers** buy plunder from the road bandits and move it through the reeds (q43). [C]
 - **The Thorn** is the ring behind them. The plunder goes from the March through the reeds and down the river to Haven: **Thornhand** smugglers land it above the harbour, and a chandler in Haven's market paid for it all — bridge tolls, harbour clerks, even a buyer for farms nobody wanted to sell. "The red armbands in Oakenshire's woods were only ever the hands. This was the purse." (q92) The black thorn on the Forest Bandits' armband (q24) is its mark. [C] Whether anyone stood above the chandler is open. [?]
 - **The Haven Watch** keeps the Haven Road as well as the town, with a road-warden at the Crossroads Inn (q78). [C]
@@ -381,7 +385,9 @@ The user approved it on 2026-12-08.
 | Quartermaster Harlan Pike | Briarwatch supplies | `briarwatch_camp` | 53 | 28, 55 / 28, 55 | [C] |
 | Scout Mirelle Voss | Briarwatch pathfinder | `briarwatch_camp` | 52 | 29, 30, 41 / 29, 30, 54 | [C] |
 | Hearthkeeper Maida Thorn | soul binder | `briarwatch_camp` | 68 | – | [C] |
-| Wayfarer Captain Aldric Vane | holds the Kingsroad Waypost | `kingsroad_waypost` | 62 | 42, 43, 44 / 41, 42, 43 | [C] |
+| Wayfarer Captain Aldric Vane | holds the Kingsroad Waypost | `kingsroad_waypost` | 62 | 135–138, 43, 44, 78 / 41–43, 135–138 | [C] |
+| Wilmot Ansell | carpenter; promised four families a roof before winter | `briarwatch_camp` | 227 | 139 / 139 | [C] |
+| Isbel Rowan | the last Windwatcher | `gale_eyrie` | 230 | 140, 141 / 140, 141 | [C] |
 | Expedition Leader Maren Duskvale | leads the Mirewater expedition | `mirewater_camp` | 63 | 45–48 / 44–47 | [C] |
 | Surveyor Wick Farrow | expedition surveyor; escort in the Barrowfield | `barrowfield` | 80 | 56 / 56 | [C] |
 | Chaplain Osric Dawnmere | holds the Barrowfront Camp | `barrowfront_camp` | 64 | 49, 50, 53, 94, 133 / 48–50, 53, 57, 58, 127 | [C] |
@@ -421,8 +427,8 @@ The user approved it on 2026-12-08.
 
 Class trainers also stand at the Briarwatch camp and the Barrowfront camp:
 
-- Briarwatch camp: Battlemage Serah Wren, Drillmaster Coren Ashfield, Sister Almira Deene, Duskscholar Veslin Marr, Trailmaster Joren Slate (u70–u74). [C]
-- Barrowfront camp: War-Adept Ilsa Corvain, Veteran Hargen Dray, Field-Chaplain Rosalind Merek, Duskcaller Nerith Vael, Pathfinder Quinn Aldery (u75–u79). [C]
+- Briarwatch camp: Battlemage Serah Wren, Drillmaster Coren Ashfield, Sister Almira Deene, Duskscholar Veslin Marr, Trailmaster Joren Slate (u70–u74). [C] Wren warms the mortar and lights the ditches, Ashfield drills farmhands into guards, Deene bandages the builders, Slate slept under the oak before the camp came. Marr passes for a harmless old man with damp books and writes down the echoes of the dead. [C]
+- Barrowfront camp: War-Adept Ilsa Corvain, Veteran Hargen Dray, Field-Chaplain Rosalind Merek, Duskcaller Nerith Vael, Pathfinder Quinn Aldery (u75–u79). [C] Corvain cracks bones with frost and then fire. Dray was on his way home with his discharge papers and stayed for nine bad recruits. Merek buries the causeway workers and crosses their names off the old wage list. Aldery marks a safe path between the mounds with white pebbles, and every morning some of them lie closer to the big mound. Vael passes for the camp's mourner and listens to the gravespeakers' song; she takes only what the dying have let go, and that is the difference she insists on. [C]
 - The Haven vendors, trainers and townsfolk are listed in section 3.3. [C]
 
 ## 6. Creatures and threats

@@ -31,6 +31,16 @@ namespace mmo
 		}
 	}
 
+	/// Writes a list of numbers, map ids for example.
+	inline void WriteList(io::Writer& writer, const std::vector<uint32>& list)
+	{
+		writer << io::write<uint32>(list.size());
+		for (const uint32 element : list)
+		{
+			writer << io::write<uint32>(element);
+		}
+	}
+
 	/// Writes a list of short texts.
 	inline void WriteList(io::Writer& writer, const std::vector<String>& list)
 	{
@@ -77,6 +87,12 @@ namespace mmo
 	[[nodiscard]] inline bool ReadList(io::Reader& reader, std::vector<uint64>& list)
 	{
 		return detail::ReadElements(reader, list, [&reader](uint64& element) { return static_cast<bool>(reader >> io::read<uint64>(element)); });
+	}
+
+	/// Reads what WriteList wrote.
+	[[nodiscard]] inline bool ReadList(io::Reader& reader, std::vector<uint32>& list)
+	{
+		return detail::ReadElements(reader, list, [&reader](uint32& element) { return static_cast<bool>(reader >> io::read<uint32>(element)); });
 	}
 
 	/// Reads what WriteList wrote.

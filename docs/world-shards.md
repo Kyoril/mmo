@@ -8,8 +8,8 @@ Design and what comes next: [the design document](superpowers/specs/2026-12-21-w
 
 ## How a player gets a place
 
-`ShardService` (`src/realm_server/shard_service.h`) runs on the realm's io thread and knows neither sessions nor
-connections. The rules themselves are pure functions in `shard_assignment.h`, the book of who is where is
+`ShardService` (`src/realm_server/services/placement/shard_service.h`) knows neither sessions nor connections. It belongs to the placement
+service, which sessions reach by messages only ([realm-services.md](realm-services.md#placement)). The rules themselves are pure functions in `services/placement/shard_assignment.h`, the book of who is where is
 `ShardDirectory`.
 
 - Whoever is in the game already always gets a place and never waits, not even when the world is full. The same
@@ -53,7 +53,7 @@ on. Design: [the design document](superpowers/specs/2026-12-22-seamless-shard-ch
    5 minutes.
 3. The old node sends `SwitchNode` as its last packet, removes the character and hands its final state to the realm, which
    gives it to the target node. Until it arrives there, **the realm owns the character**. Whatever has to reach it in that
-   moment is kept and delivered afterwards (`ShardChange`, `src/realm_server/shard_change.h`).
+   moment is kept and delivered afterwards (`ShardChange`, `src/realm_server/sessions/shard_change.h`).
 4. The target node sends the character first, then its surroundings, nearest first, then `ShardArrived`. The client reports where it
    has walked to in the meantime, and the node checks that against the time that has passed (two seconds at most).
 
@@ -83,7 +83,7 @@ Design: [the design document](superpowers/specs/2026-12-22-merging-shards-design
 merge, or because its node retires. The same happens every time:
 
 1. **Places first.** The realm finds a place in another shard for everybody inside, groups together (`PlanClosing`,
-   `shard_closing.h`), and holds it. If somebody does not fit below the soft limits, nothing happens.
+   `services/placement/shard_closing.h`), and holds it. If somebody does not fit below the soft limits, nothing happens.
 2. **Countdown**, ten minutes by default. The players see a notice with the time and a button to switch at once. When a member of a
    group switches, the others are asked. The shard attracts nobody any more.
 3. **At zero** everybody left is sent out, ten per second and target, whatever they are doing: in combat, dead, falling. Trades and casts end, and
@@ -138,6 +138,26 @@ Measured on 2026-12-22 with 18 headless clients walking about within sight of ea
 
 The realm no longer grows with what happens in the world; encrypting and sending to each client moved to the node.
 
+### Collecting packets
+
+Every write to a socket is a call into the operating system, and most packets are small (movement: 50 bytes). So the
+node collects what it has for its clients for `sendIntervalMs` and then sends each client everything in one write.
+One timer serves all clients; it only runs while something waits.
+
+Measured on 2026-12-24 with 200 bots in a dense crowd (Release build, Windows, loopback, the variants at the same
+time on one machine, 30-second windows), in percent of one core:
+
+| World node | Round 1 | Round 2 |
+|---|---|---|
+| each burst at once (before) | 32.3 | 28.2 / 18.6 |
+| `sendIntervalMs` 0 | 26.1 | |
+| `sendIntervalMs` 10 | 19.6 | 18.1 / 14.7 |
+| `sendIntervalMs` 20 | | 17.3 / 12.8 |
+
+The price is delay: with 10 ms half of the answers took 28 ms instead of 15 ms on Windows, where a timer may be up to
+16 ms late. A recorded run of the same crowd puts 10 ms at 6 ms more on average if the timer is exact. Neither the
+gain nor the delay has been measured on Linux.
+
 The connection between realm and node carries the ticket keys and is not encrypted. **It belongs in a private
 network**: never open port 6280 to the internet. Nodes in another data centre need a VPN to the realm.
 
@@ -167,6 +187,7 @@ World node, table `playerServer` in `world_server.cfg`:
 | `publicAddress` | `NODE_PUBLIC_ADDRESS` | empty | Address (ip or dns name) players connect to. Empty: through the realm |
 | `port` | `NODE_PLAYER_PORT` | 8140 | Port the node listens on |
 | `publicPort` | `NODE_PUBLIC_PORT` | 0 | Port players connect to, if it differs from `port` |
+| `sendIntervalMs` | `NODE_SEND_INTERVAL_MS` | 10 | How long packets to a player are collected before they go out in one write. More saves CPU and adds as much delay; 0 collects only what the node sends in one go |
 
 **With one shard per map both limits are off: the shard takes everybody and there is no login queue.**
 

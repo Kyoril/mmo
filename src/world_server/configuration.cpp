@@ -156,6 +156,7 @@ namespace mmo
 				playerPort = playerServer->getInteger("port", playerPort);
 				playerPublicAddress = playerServer->getString("publicAddress", playerPublicAddress);
 				playerPublicPort = playerServer->getInteger("publicPort", playerPublicPort);
+				playerSendIntervalMs = playerServer->getInteger("sendIntervalMs", playerSendIntervalMs);
 			}
 
 			if (const Table* const folders = global.getTable("folders"))
@@ -291,6 +292,7 @@ namespace mmo
 			playerServer.addKey("port", playerPort);
 			playerServer.addKey("publicAddress", playerPublicAddress);
 			playerServer.addKey("publicPort", playerPublicPort);
+			playerServer.addKey("sendIntervalMs", playerSendIntervalMs);
 			playerServer.Finish();
 		}
 

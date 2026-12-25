@@ -11,7 +11,7 @@ were invisible to every layer that existed at the time.
 | Unit (all) | `cd build && ctest -C Debug --output-on-failure` | Every suite under `src/tests/`; build them with the `all_tests` target |
 | Unit (network) | `bin/Debug/network_tests.exe`, `game_protocol_tests.exe` | Protocol framing, socket-level `Connection` / `EncryptedConnection` behaviour, the acceptor, the shutdown-signal helper |
 | Unit (per tier) | `bin/Debug/login_server_tests.exe`, `game_server_tests.exe`, `realm_server_tests.exe` | Session lifecycle, HTTP handlers, groups, friends, MOTD, game-server logic |
-| E2E | `powershell -File tools/e2e/e2e_run.ps1` | Real login → realm → world stack driven by a scripted client |
+| E2E | `powershell -File tools/e2e/e2e_run.ps1` | Real login → realm → world stack driven by a scripted client; `-Parallel` runs the suite on two stacks at once, as the gate does |
 | Shutdown | `python tools/shutdown_check.py` | Each tier exits cleanly on a stop signal |
 | Gate | `powershell -File tools/gate/verify.ps1` | Build + all unit suites + Linux (WSL) + E2E; `-Tier fast` without the last two |
 
@@ -141,6 +141,19 @@ it.
 - **Database** — a `DatabasePool` per tier: N connections, each with its own thread and queue,
   addressed by an ordering key. The world server has no database at all. See "Database ordering"
   above before adding a call.
+
+## Measuring the memory of a world node
+
+- Look at `anon` in the container's `/sys/fs/cgroup/memory.stat`, or at `RssAnon` in `/proc/<pid>/status`.
+  Portainer's number contains the file cache, which can be several hundred MB after a map was loaded and
+  which the system takes back whenever it needs it.
+- The hidden test `game_server_tests "[.world_memory_benchmark]"` prints the memory after every step: game
+  data, map 0, one dungeon instance after the other, everything closed. It needs `MMO_NAV_BENCH_DIR`,
+  `MMO_WORLD_BENCH_DIR` and `MMO_PROJECT_BENCH_DIR`, see the head of the file. Only Linux tells how much
+  memory really went back to the system.
+- Always measure CPU use and the log line "World ticks of the last minute" along with it, with bots and
+  against the build before. Memory settings show up there: with an mmap threshold of 64 KB every buffer of
+  that size costs system calls, so code that runs per packet or tick must keep its large buffers.
 
 ## Verifying a fix actually fixes something
 

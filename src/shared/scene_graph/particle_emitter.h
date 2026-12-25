@@ -27,6 +27,9 @@
 #include "renderable.h"
 #include "graphics/vertex_index_data.h"
 #include "movable_object.h"
+#include "particle_geometry.h"
+#include "particle_lod.h"
+#include "particle_trail.h"
 
 #include <chrono>
 #include <cstddef>
@@ -64,7 +67,7 @@ namespace mmo
 
 		float baseSize;            ///< Randomized base size chosen at spawn (multiplied by the size curve)
 		float randomPhase;         ///< Per-particle [0,1) value used for noise decorrelation / random start frame
-		float pad0;                ///< Reserved
+		uint32 trailSlot;          ///< Slot in the emitter's trail pool (renderMode == Trail)
 		float pad1;                ///< Reserved
 
 		Particle() = default;
@@ -78,7 +81,8 @@ namespace mmo
 		Point,    ///< Single point
 		Sphere,   ///< Within a sphere volume
 		Box,      ///< Within a box volume
-		Cone      ///< Within a cone volume
+		Cone,     ///< Within a cone volume
+		Cylinder  ///< On the side of an upright cylinder standing on the emitter (around a body, a ring on the ground)
 	};
 
 	/// @brief Space in which particles are simulated.
@@ -97,7 +101,17 @@ namespace mmo
 		VelocityAligned,     ///< Faces camera but the quad's up axis aligns with the velocity
 		Stretched,           ///< Velocity-aligned and stretched along velocity (slashes, streaks)
 		HorizontalBillboard, ///< Lies flat on the XZ plane (ground decals, shockwaves)
-		Mesh                 ///< Renders a 3D mesh per particle via GPU instancing (debris, icons, shards)
+		Mesh,                ///< Renders a 3D mesh per particle via GPU instancing (debris, icons, shards)
+		Trail,               ///< A ribbon through the particle's last positions, tapering towards its end (threads)
+		Tumbling             ///< A flat splinter spinning freely in space, thin when seen from its edge (ice, glass)
+	};
+
+	/// @brief The axis of the emitter that particles with an orbital speed circle.
+	enum class OrbitAxis : uint8
+	{
+		Up, ///< Y, around a standing body
+		Forward, ///< Z, around the flight path of a projectile
+		PerParticle ///< Every particle has its own axis, so that they wrap a ball from all sides
 	};
 
 	/// @brief Sprite-sheet animation mode.
@@ -138,7 +152,7 @@ namespace mmo
 
 		// --- Shape module ---
 		EmitterShape shape { EmitterShape::Point };
-		Vector3 shapeExtents { Vector3::Zero };          ///< radius (sphere), full extents (box), {angleRad,height,baseRadius} (cone)
+		Vector3 shapeExtents { Vector3::Zero };          ///< radius (sphere), full extents (box), {angleRad,height,baseRadius} (cone), {radius,height,thickness} (cylinder)
 
 		// --- Spawn module ---
 		float minLifetime { 1.0f };
@@ -176,11 +190,21 @@ namespace mmo
 
 		// --- Render module ---
 		ParticleRenderMode renderMode { ParticleRenderMode::BillboardFacing };
-		float lengthScale { 1.0f };                      ///< Stretch factor along velocity for VelocityAligned / Stretched
+		float lengthScale { 1.0f };                      ///< Length in relation to the width for Stretched / Tumbling
 		String materialName;                             ///< Material used to render this emitter's particles (billboard modes)
 
 		// --- Mesh render module (renderMode == Mesh) ---
 		String meshName;                                 ///< .hmsh rendered once per particle via GPU instancing
+
+		// --- Trail render module (renderMode == Trail) ---
+		float trailDuration { 0.4f };                    ///< Seconds the ribbon reaches back in time
+		uint32 trailSegments { 16 };                     ///< Points along the ribbon, more for tighter curves
+		Vector3 offset { Vector3::Zero };                ///< Where the emitter sits in its system. The orbit and the attractor move along
+		bool trailInWorld { false };                     ///< The ribbon stays where the particle has been although the particle moves with the emitter (simulationSpace == Local)
+		OrbitAxis orbitAxis { OrbitAxis::Up };           ///< What orbitalSpeed circles, in emitter space for Local and in world space for World
+
+		// --- Tumbling render module (renderMode == Tumbling) ---
+		float glint { 0.0f };                            ///< 0 = evenly visible, 1 = only lights up while facing the camera
 
 		EmitterParameters()
 		{
@@ -207,14 +231,28 @@ namespace mmo
 		ParticleSystemParameters() = default;
 	};
 
+	/// @brief Makes the effects that the calling thread simulates from now on repeatable.
+	/// @details For tests and for pictures that are compared with each other. The game never calls it.
+	/// @param seed Equal seeds followed by the same steps give the same particles.
+	void SeedParticleRandomness(uint32 seed);
+
+	/// @brief Gets the normal that the light of the scene uses for a particle.
+	/// @details A particle can be seen from both sides, so its normal always lies on the side of the viewer. One that
+	///          points away gets neither sun nor ambient light, and dust or blood turns black.
+	/// @param right Direction across the particle.
+	/// @param up Direction along the particle.
+	/// @param toCamera Vector from the particle to the camera.
+	/// @return The unit normal.
+	Vector3 GetParticleNormal(const Vector3& right, const Vector3& up, const Vector3& toCamera);
+
 	/**
 	 * @class ParticleRenderable
-	 * @brief Renders the particles of one @ref EmitterInstance as quads.
+	 * @brief Draws the quads or ribbons of one @ref EmitterInstance, a part of the vertices in a @ref ParticleGeometry.
 	 */
 	class ParticleRenderable final : public Renderable
 	{
 	public:
-		ParticleRenderable(GraphicsDevice& device, EmitterInstance& parent);
+		explicit ParticleRenderable(EmitterInstance& parent);
 		~ParticleRenderable() override = default;
 
 	public:
@@ -224,29 +262,29 @@ namespace mmo
 		[[nodiscard]] MaterialPtr GetMaterial() const override;
 
 	public:
-		/// @brief Rebuilds the GPU buffers from current particle data for the given camera.
-		void RebuildBuffers(const std::vector<Particle>& particles, const Camera& camera);
+		/// @brief Gets the part of the vertices to draw, which the geometry fills in.
+		[[nodiscard]] ParticleDraw& GetDraw() { return m_draw; }
 
-		/// @brief Sorts particles back-to-front relative to the camera (for alpha blending).
-		void SortParticles(std::vector<Particle>& particles, const Camera& camera) const;
+		/// @brief Sets where the vertices are. The geometry has to outlive the next call of any other method.
+		void SetGeometry(const ParticleGeometry& geometry) { m_geometry = &geometry; }
 
-		/// @brief Camera-position overload used from TaskSystem workers, where touching the
-		///        Camera (lazy scene-node caches) would not be thread-safe.
+		/// @brief Number of indices that are drawn.
+		[[nodiscard]] size_t GetIndexCount() const { return IsReady() ? m_draw.indexData.indexCount : 0; }
+
+		/// @brief Sorts particles back-to-front relative to the camera (for alpha blending). Safe on a worker thread, where
+		///        touching the Camera (lazy scene-node caches) would not be.
 		void SortParticles(std::vector<Particle>& particles, const Vector3& cameraPos) const;
 
-		[[nodiscard]] bool IsReady() const { return m_vertexData != nullptr && m_vertexData->vertexCount > 0; }
+		/// @brief Whether vertices were built in the current frame. An effect that is not in view gets none.
+		[[nodiscard]] bool IsReady() const
+		{
+			return m_geometry && m_draw.frame == m_geometry->GetFrame() && m_draw.indexData.indexCount > 0;
+		}
 
 	private:
-		void EnsureIndexBuffer(size_t particleCount);
-
-	private:
-		GraphicsDevice& m_device;
 		EmitterInstance& m_parent;
-		VertexBufferPtr m_vertexBuffer;
-		IndexBufferPtr m_indexBuffer;
-		std::unique_ptr<VertexData> m_vertexData;
-		std::unique_ptr<IndexData> m_indexData;
-		size_t m_indexBufferCapacity { 0 };
+		const ParticleGeometry* m_geometry { nullptr };
+		ParticleDraw m_draw;
 	};
 
 	/**
@@ -307,29 +345,62 @@ namespace mmo
 	public:
 		void SetParameters(const EmitterParameters& params);
 		[[nodiscard]] const EmitterParameters& GetParameters() const { return m_parameters; }
+
+		/// @brief True when this emitter draws a ribbon per particle.
+		[[nodiscard]] bool IsTrailMode() const { return m_parameters.renderMode == ParticleRenderMode::Trail; }
+
+		/// @brief Whether the trails hold world positions although the particles are simulated in emitter space.
+		[[nodiscard]] bool IsTrailInWorld() const
+		{
+			return m_parameters.trailInWorld && m_parameters.simulationSpace == SimulationSpace::Local;
+		}
+
+		/// @brief The particles' trails, only filled in trail mode.
+		[[nodiscard]] const ParticleTrailPool& GetTrails() const { return m_trails; }
+
 		[[nodiscard]] EmitterParameters& GetParametersMutable() { return m_parameters; }
 
 		void SetMaterial(const MaterialPtr& material) { m_material = material; }
 		[[nodiscard]] MaterialPtr GetMaterial() const { return m_material; }
 
-		/// @brief Advances the simulation.
-		/// @param deltaTime Frame time in seconds.
+		/// @brief Sets how much of the emitter is spawned and drawn from now on.
+		void SetDetail(const ParticleDetail& detail);
+
+		/// @brief Number of points the trails are drawn with, at most the authored number.
+		[[nodiscard]] uint32 GetDrawnTrailPoints() const
+		{
+			return particle_lod::GetTrailPoints(m_trails.GetSegments(), m_trailDetail);
+		}
+
+		/// @brief Advances the simulation: spawning, integration, sorting. Pure CPU — safe on a TaskSystem worker.
+		/// @param deltaTime Time in seconds.
 		/// @param systemWorld World transform of the owning system's node.
 		/// @param systemWorldPos World position of the owning system.
 		/// @param systemVelocity World-space velocity of the owning system (for inheritance).
-		/// @param camera Camera used for sorting and billboard orientation (may be null).
-		void Update(float deltaTime, const Matrix4& systemWorld, const Vector3& systemWorldPos,
-			const Vector3& systemVelocity, const Camera* camera);
-
-		/// @brief Simulation-only part of Update (spawning, integration, translucency sort).
-		///        Pure CPU — safe on a TaskSystem worker.
 		/// @param sortCameraPos World-space camera position for translucency sorting, or null
 		///        when no camera is available (head-less warm-up: sorting is skipped).
 		void UpdateSimulation(float deltaTime, const Matrix4& systemWorld, const Vector3& systemWorldPos,
 			const Vector3& systemVelocity, const Vector3* sortCameraPos);
 
-		/// @brief Rebuilds the GPU buffers from the current particle state. Main thread only.
-		void UploadGpuBuffers(const Camera& camera);
+		/// @brief Describes the particles for the geometry. Safe on a TaskSystem worker.
+		/// @param quads Receives the particles.
+		/// @param count Number of particles to describe.
+		/// @param style Index of the emitter's style.
+		void DescribeQuads(ParticleQuad* quads, uint32 count, uint32 style) const;
+
+		/// @brief Describes the particles' trails for the geometry. Safe on a TaskSystem worker.
+		/// @param trails Receives the trails.
+		/// @param points Receives the points, those of the first trail first.
+		/// @param count Number of trails to describe.
+		/// @param pointsPerTrail Number of points for each of them.
+		/// @param firstTrail Index of the first trail among all trails of the frame.
+		/// @param firstPoint Index of its first point among all points of the frame.
+		void DescribeTrails(ParticleTrail* trails, ParticleTrailPoint* points, uint32 count, uint32 pointsPerTrail,
+			uint32 firstTrail, uint32 firstPoint) const;
+
+		/// @brief Rebuilds the per-particle GPU instance buffer (transform + tint) from live particles, in mesh mode.
+		///        Main thread only.
+		void RebuildInstanceBuffer(const Camera& camera);
 
 		void Reset();
 		void Play() { m_emitting = true; }
@@ -344,6 +415,10 @@ namespace mmo
 
 		[[nodiscard]] const Matrix4& GetWorldTransform() const { return m_renderTransform; }
 		[[nodiscard]] Vector3 GetEmitterWorldPosition() const { return m_emitterWorldPos; }
+
+		/// @brief Gets the position of the whole effect. All emitters of a system share it, whatever their offset, so that
+		///        sorting by depth keeps them in the order in which they were authored.
+		[[nodiscard]] const Vector3& GetSystemWorldPosition() const { return m_systemWorldPos; }
 
 		[[nodiscard]] ParticleRenderable* GetRenderable() const { return m_renderable.get(); }
 		[[nodiscard]] const AABB& GetBoundingBox() const { return m_boundingBox; }
@@ -362,6 +437,10 @@ namespace mmo
 
 	private:
 		void SpawnOne(const Matrix4& systemWorld, const Vector3& systemWorldPos, const Vector3& systemVelocity);
+
+		/// @brief Removes every particle along with its trail.
+		void ClearParticles();
+
 		void UpdateParticles(float deltaTime);
 		void UpdateBoundingBox();
 		[[nodiscard]] Vector3 GetSpawnPosition(Vector3& outDirection) const;
@@ -370,17 +449,18 @@ namespace mmo
 		/// @brief (Re)loads the source mesh and clones its submesh geometry for instanced rendering.
 		void RebuildMeshResources();
 
-		/// @brief Rebuilds the per-particle GPU instance buffer (transform + tint) from live particles.
-		void RebuildInstanceBuffer(const Camera& camera);
-
 	private:
 		GraphicsDevice& m_device;
 		ParticleSystem& m_system;
 		EmitterParameters m_parameters;
 		std::vector<Particle> m_particles;
+		ParticleTrailPool m_trails;                    ///< Where the particles have been (renderMode == Trail)
 		std::unique_ptr<ParticleRenderable> m_renderable;
 		MaterialPtr m_material;
 
+		float m_density { 1.0f };      ///< Share of the authored particles that is spawned
+		float m_trailDetail { 1.0f };  ///< Share of the authored trail points that is drawn
+		ParticleDetail m_detail;       ///< The detail these two were derived from
 		float m_spawnAccumulator { 0.0f };
 		float m_age { 0.0f };          ///< Total time since (re)start (drives one-shot completion)
 		float m_cycleTime { 0.0f };    ///< Time within the current cycle (drives bursts / looping)
@@ -390,7 +470,12 @@ namespace mmo
 		bool m_warmedUp { false };
 
 		Matrix4 m_renderTransform { Matrix4::Identity };
+
+		/// The transform of the last step, for trails that stay in the world while the emitter moves on.
+		Matrix4 m_lastTrailTransform { Matrix4::Identity };
+		bool m_hasLastTrailTransform { false };
 		Vector3 m_emitterWorldPos { Vector3::Zero };
+		Vector3 m_systemWorldPos { Vector3::Zero };
 		mutable AABB m_boundingBox;
 
 		// --- Mesh rendering resources (renderMode == Mesh) ---
@@ -434,13 +519,19 @@ namespace mmo
 		///         changes with every simulation step, which the base class' cached box would only
 		///         pick up when something moves the node.
 		[[nodiscard]] const AABB& GetWorldBoundingBox(bool derive = false) const override;
+		/// @brief Does nothing: the scene draws its effects itself, see Queue.
+		/// @remark The box of the node an effect hangs on is only refreshed when the node moves, and an effect grows
+		///         without its node moving. Found by way of its node, it would be missing or, as an addition to the scene's
+		///         own list, drawn twice.
 		void PopulateRenderQueue(RenderQueue& queue) override;
 		void VisitRenderables(Renderable::Visitor& visitor, bool debugRenderables) override;
 
 	public:
-		/// @brief Advances all emitters. Called once per frame by the scene.
-		/// @remark Equivalent to PrepareSimulation + RunSimulation + UploadGpuBuffers in sequence;
-		///         kept for callers that drive a system manually (particle editor).
+		/// @brief Adds the emitters that have vertices in this frame to the render queue. Called by the scene.
+		void Queue(RenderQueue& queue);
+
+		/// @brief Advances all emitters and builds their vertices.
+		/// @remark For callers that drive a system manually, see SetAutoUpdate. All others are updated by the scene.
 		void Update(float deltaTime);
 
 		/// @brief Self-timed overload kept for callers that don't have a frame delta.
@@ -448,17 +539,41 @@ namespace mmo
 
 		// --- Split update used by Scene::UpdateSimulation for parallel execution ---
 
+		/// @brief Lets time pass without simulating it. The next simulation catches up.
+		void Defer(const float deltaTime) { m_deferredTime += deltaTime; }
+
+		/// @brief Time that has passed since the last simulation.
+		[[nodiscard]] float GetDeferredTime() const { return m_deferredTime; }
+
+		/// @brief Whether the system has been simulated since it was created or reset. Before that it has no box.
+		[[nodiscard]] bool HasSimulated() const { return m_hasLastWorldPos; }
+
+		/// @brief Gets a box that holds the effect even if it was not simulated for a moment, or if its node moved on.
+		[[nodiscard]] AABB GetGenerousBounds() const;
+
 		/// @brief Main-thread step: caches the parent node transform, system velocity and camera
 		///        data used by the following RunSimulation call. Touches lazy scene-node caches,
 		///        so it must not run concurrently with other scene access.
+		/// @param deltaTime Time in seconds, to which the deferred time is added.
 		void PrepareSimulation(float deltaTime);
 
 		/// @brief Advances all emitters using the state cached by PrepareSimulation. Pure CPU —
 		///        safe to run on a TaskSystem worker (no GPU, no signals, no scene-node access).
 		void RunSimulation();
 
-		/// @brief Main-thread step: rebuilds the emitters' GPU buffers from the simulated state.
-		void UploadGpuBuffers();
+		/// @brief Main-thread step: adds the emitters to the geometry of a frame.
+		void AddTo(ParticleGeometry& geometry);
+
+		/// @brief Sets for whom the effect matters. The graphics options treat effects differently by this.
+		void SetAudience(const ParticleAudience audience) { m_audience = audience; }
+
+		[[nodiscard]] ParticleAudience GetAudience() const { return m_audience; }
+
+		/// @brief Sets how much of the effect is spawned and drawn from now on. The scene does this for effects it updates.
+		void SetDetail(const ParticleDetail& detail);
+
+		/// @brief Gets an estimate of how far the effect reaches from its centre when it is fully developed.
+		[[nodiscard]] float GetReach();
 
 		// --- Multi-emitter API ---
 		void SetSystemParameters(const ParticleSystemParameters& params);
@@ -516,6 +631,13 @@ namespace mmo
 		Vector3 m_cachedSystemVelocity { Vector3::Zero };
 		Camera* m_cachedCamera { nullptr };
 		Vector3 m_cachedSortCameraPos { Vector3::Zero };
+
+		ParticleAudience m_audience { ParticleAudience::World };
+		float m_deferredTime { 0.0f };
+		const ParticleGeometry* m_shownIn { nullptr };   ///< Holds the vertices of this system
+		uint64 m_shownFrame { 0 };                       ///< Frame of that geometry the system was last added to
+		float m_reach { -1.0f };                          ///< Below 0 until it is asked for
+		std::unique_ptr<ParticleGeometry> m_ownGeometry;  ///< Only for systems that are updated manually
 
 		static const String TYPE_NAME;
 	};

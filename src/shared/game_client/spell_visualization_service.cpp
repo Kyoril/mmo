@@ -1,8 +1,10 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "spell_visualization_service.h"
+#include "effect_audience.h"
 #include "game_unit_c.h"
 #include "object_mgr.h"
+#include "particle_params_cache.h"
 #include "base/clock.h"
 #include "sound_entry_player.h"
 #include "spell_visual_rules.h"
@@ -11,13 +13,11 @@
 #include "scene_graph/scene.h"
 #include "scene_graph/scene_node.h"
 #include "scene_graph/particle_emitter.h"
-#include "scene_graph/particle_emitter_serializer.h"
 #include "scene_graph/ribbon_trail.h"
 #include "scene_graph/light.h"
 #include "scene_graph/skeleton.h"
 #include "scene_graph/tag_point.h"
 #include "scene_graph/material_manager.h"
-#include "assets/asset_registry.h"
 
 #include <algorithm>
 
@@ -141,7 +141,8 @@ namespace mmo
         }
     }
 
-    void SpellVisualizationService::Apply(Event event, const proto_client::SpellEntry& spell, GameUnitC* caster, const std::vector<GameUnitC*>& targets)
+    void SpellVisualizationService::Apply(Event event, const proto_client::SpellEntry& spell, GameUnitC* caster, const std::vector<GameUnitC*>& targets,
+        const GameUnitC* source)
     {
         // If no visualization referenced we do nothing (backward compatibility).
         if (!spell.has_visualization_id())
@@ -164,7 +165,7 @@ namespace mmo
             return;
         }
 
-        ApplyVisualization(event, *vis, spell.id(), caster, targets);
+        ApplyVisualization(event, *vis, spell.id(), caster, targets, caster ? caster : source);
     }
 
     void SpellVisualizationService::ApplyById(Event event, const uint32 visualizationId, GameUnitC* actor,
@@ -187,7 +188,7 @@ namespace mmo
         // The high bit is set so the synthetic key can never collide with a real spell id, which
         // keeps a visual played this way from cancelling the effects of an actual spell on the
         // same unit.
-        ApplyVisualization(event, *vis, SyntheticSpellId(visualizationId), actor, targets);
+        ApplyVisualization(event, *vis, SyntheticSpellId(visualizationId), actor, targets, actor);
     }
 
     uint32 SpellVisualizationService::SyntheticSpellId(const uint32 visualizationId)
@@ -201,7 +202,7 @@ namespace mmo
     }
 
     void SpellVisualizationService::ApplyVisualization(Event event, const proto_client::SpellVisualization& visualization,
-        const uint32 spellId, GameUnitC* caster, const std::vector<GameUnitC*>& targets)
+        const uint32 spellId, GameUnitC* caster, const std::vector<GameUnitC*>& targets, const GameUnitC* source)
     {
         const auto* vis = &visualization;
 
@@ -280,6 +281,8 @@ namespace mmo
                     return;
                 }
 
+                const ParticleAudience audience = GetEffectAudience(source, unit);
+
                 // Kits with a delay are queued and fired from Update() once their delay elapsed.
                 if (kit.delay_ms() > 0)
                 {
@@ -290,12 +293,13 @@ namespace mmo
                     pending.visualizationId = vis->id();
                     pending.instantEvent = isInstantEvent;
                     pending.castPhase = castPhase;
+                    pending.audience = audience;
                     pending.remainingSeconds = kit.delay_ms() / 1000.0f;
                     m_pendingKits.push_back(std::move(pending));
                     return;
                 }
 
-                ApplyKitToActor(*vis, kit, *unit, spellId, isInstantEvent, castPhase);
+                ApplyKitToActor(*vis, kit, *unit, spellId, isInstantEvent, castPhase, audience);
             };
 
             if (scope == proto_client::CASTER)
@@ -319,7 +323,8 @@ namespace mmo
                                                      GameUnitC& actor,
                                                      uint32 spellId,
                                                      bool instantEvent,
-                                                     bool castPhase)
+                                                     bool castPhase,
+                                                     const ParticleAudience audience)
     {
         // A visualization played by id (level up and friends) has no spell behind it, so nothing
         // will ever raise the lifecycle event that tears these down: a tint would stay on the
@@ -468,7 +473,7 @@ namespace mmo
         }
 
         // Spawn particle emitters
-        ApplyParticlesToActor(kit, actor, spellId, castPhase);
+        ApplyParticlesToActor(kit, actor, spellId, castPhase, audience);
 
         // Spawn point light
         ApplyLightToActor(kit, actor, spellId, instantEvent, castPhase);
@@ -658,7 +663,7 @@ namespace mmo
 
         // Tracked under the channel key, so neither the spell's cast-end nor its aura removal
         // touches these effects.
-        ApplyVisualization(Event::Channeling, *vis, spell_visual::ChannelKey(spell.id()), &caster, {});
+        ApplyVisualization(Event::Channeling, *vis, spell_visual::ChannelKey(spell.id()), &caster, {}, &caster);
     }
 
     void SpellVisualizationService::EndChannel(const uint64 casterGuid)
@@ -775,7 +780,7 @@ namespace mmo
                     // Re-resolve the actor by guid; it may have despawned during the delay.
                     if (const auto actor = ObjectMgr::Get<GameUnitC>(it->actorGuid))
                     {
-                        ApplyKitToActor(*vis, it->kit, *actor, it->spellId, it->instantEvent, it->castPhase);
+                        ApplyKitToActor(*vis, it->kit, *actor, it->spellId, it->instantEvent, it->castPhase, it->audience);
                     }
                 }
             }
@@ -1148,7 +1153,8 @@ namespace mmo
         actor.RemoveSpellTint(spellId);
     }
 
-    void SpellVisualizationService::ApplyParticlesToActor(const proto_client::SpellKit& kit, GameUnitC& actor, uint32 spellId, const bool castPhase)
+    void SpellVisualizationService::ApplyParticlesToActor(const proto_client::SpellKit& kit, GameUnitC& actor, uint32 spellId, const bool castPhase,
+        const ParticleAudience audience)
     {
         if (kit.particles_size() == 0)
         {
@@ -1184,19 +1190,11 @@ namespace mmo
                     continue;
                 }
 
-                // Load the particle system (one or more emitters) from the .hpar file.
-                const auto file = AssetRegistry::OpenFile(particlePath);
-                if (file)
-                {
-                    io::StreamSource source(*file);
-                    io::Reader reader(source);
+                emitter->SetAudience(audience);
 
-                    ParticleSystemSerializer serializer;
-                    ParticleSystemParameters params;
-                    if (serializer.Deserialize(params, reader))
-                    {
-                        emitter->SetSystemParameters(params);
-                    }
+                if (const ParticleSystemParameters* params = LoadCachedParticleSystem(particlePath))
+                {
+                    emitter->SetSystemParameters(*params);
                 }
 
                 // Attach to the bone if specified (or to where it would be on a model without it)
@@ -1409,21 +1407,16 @@ namespace mmo
                 continue;
             }
 
-            if (const auto file = AssetRegistry::OpenFile(particlePath))
-            {
-                io::StreamSource source(*file);
-                io::Reader reader(source);
+            // Players stay out of zones or in them by what they see on the ground.
+            emitter->SetAudience(ParticleAudience::Essential);
 
-                ParticleSystemSerializer serializer;
-                ParticleSystemParameters params;
-                if (serializer.Deserialize(params, reader))
-                {
-                    emitter->SetSystemParameters(params);
-                }
+            if (const ParticleSystemParameters* params = LoadCachedParticleSystem(particlePath))
+            {
+                emitter->SetSystemParameters(*params);
             }
             else
             {
-                ELOG("Failed to open ground particle " << particlePath);
+                ELOG("Failed to load ground particle " << particlePath);
             }
 
             node.AttachObject(*emitter);

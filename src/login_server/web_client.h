@@ -13,7 +13,6 @@ namespace mmo
 
 	class WebClient
 		: public web::WebClient
-		, public std::enable_shared_from_this<WebClient>
 	{
 	public:
 

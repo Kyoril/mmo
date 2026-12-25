@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/realm_subsystem_table.h"
+#include "realm_server/sessions/realm_subsystem_table.h"
 
 using namespace mmo;
 

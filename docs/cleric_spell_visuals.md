@@ -15,18 +15,11 @@ spell are not cleric combat presentation and are left alone.
 
 Radiant stylized holy light. Every effect shares a gold/ivory core so the class reads at a glance;
 damage is brighter, harder and faster, healing softer and slower with a sparing green life accent,
-protection cool silver-azure. The engine has no additive blending and no bloom (see
-`tools/particle_gen/recipes/warrior_common.py`), so the look comes from density at low alpha,
-motion, and -- new for the cleric -- **shaped sprites**.
+protection cool silver-azure. The particles were rebuilt on 2026-12-24 in the
+[common particle style](particle_style.md): shafts of light, a fine holy circle, threads and sparks, a few feathers.
 
 ## New engine-side assets and tooling
 
-- **Four new sprites** built by `tools/particle_gen/make_sprites.py`: `T_Particle_Sigil` (rune
-  circle for ground glyphs), `T_Particle_Rays` (sunburst), `T_Particle_Feather`,
-  `T_Particle_Flame` (teardrop tongue), each with a translucent, depth-write-off material
-  instance (`Particles/Particle_{Sigil,Rays,Feather,Flame}.hmi`). The script now writes the
-  `.hmi` files itself (byte-identical layout to the hand-made ones) and can rebuild a subset:
-  `make_sprites.py T_Particle_Sigil`.
 - **`preview.py` samples the real sprite** named by a material instance's `TPAR` chunk instead of
   a generic blob, and draws stretched sprites the right way up (tip towards travel), so shaped
   sprites can be judged offline.
@@ -98,8 +91,6 @@ pitch variance. Regenerate via the connector, `fetch.py [--loop]`, then
 - **Bone-attached emitters inherit the bone's rotation**: spawn velocities of effects on
   `hand_r` are in hand space, only gravity is world space. The hand effects rise via gravity and
   converge via direction-free terms for that reason.
-- **No per-emitter offset**: chest-height effects use the `spine_03` socket or a drag-parked
-  upward launch; columns from above use the cone shape (spawns along `y = height * t`).
 - **`AURA_APPLIED` replays when a unit comes into view** with the aura already on it (client
   sees a "new" aura). The apply bursts are short, so this reads as a small sparkle.
 - **`SpellKit.mesh_name` is still not implemented** by the service; no cleric kit uses it.

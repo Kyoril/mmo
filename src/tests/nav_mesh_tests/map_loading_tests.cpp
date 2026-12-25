@@ -5,6 +5,7 @@
 #include "assets/asset_registry.h"
 #include "nav_mesh/map.h"
 #include "terrain/constants.h"
+#include "synthetic_nav_map.h"
 
 #include <atomic>
 #include <chrono>
@@ -189,6 +190,42 @@ TEST_CASE("A complete nav map is valid and answers queries without tiles", "[nav
 	CHECK_FALSE(map.HasPage(31, 32));
 
 	// The page file is missing, so the mesh stays empty: nothing is found, and nothing crashes.
+	CHECK(map.LoadAllPages() == 0);
+	RequireNoNavigation(map);
+}
+
+TEST_CASE("The nav tile table has room for exactly the pages the map has", "[nav_mesh]")
+{
+	test_nav::SyntheticNavMap files({ { 31, 32 }, { 32, 32 }, { 33, 32 } });
+	nav::Map map(test_nav::SyntheticNavMap::Name);
+	REQUIRE(map.IsValid());
+
+	constexpr int tilesPerPage = 16 * 16;
+	CHECK(map.GetNavMesh().getMaxTiles() == 3 * tilesPerPage);
+
+	// All pages at once are the case the table is sized for: no tile may be missing.
+	REQUIRE(map.LoadAllPages() == 3);
+
+	int installed = 0;
+	for (int y = 32 * 16; y < 33 * 16; ++y)
+	{
+		for (int x = 31 * 16; x < 34 * 16; ++x)
+		{
+			installed += map.GetNavMesh().getTileRefAt(x, y, 0) != 0 ? 1 : 0;
+		}
+	}
+	CHECK(installed == 3 * tilesPerPage);
+}
+
+TEST_CASE("A nav map with an empty page bitmap is valid and answers queries", "[nav_mesh]")
+{
+	NavDataDirectory data;
+	data.Write("NoPages.map", MapFile(true, 1, PageBitmapSize));
+	data.Mount();
+
+	nav::Map map("NoPages");
+
+	CHECK(map.IsValid());
 	CHECK(map.LoadAllPages() == 0);
 	RequireNoNavigation(map);
 }

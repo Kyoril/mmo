@@ -12,6 +12,25 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import layer
 
 
+class LoopTests(unittest.TestCase):
+    RATE = 1000
+
+    def test_loops_are_summed_without_touching_the_seam(self):
+        a = np.sin(np.linspace(0.0, 20.0 * np.pi, 1000, endpoint=False)).astype(np.float32)
+
+        out = layer.mix_loop([(a, layer.Layer("a")), (a, layer.Layer("b", gain_db=-6.0))], self.RATE)
+
+        self.assertEqual(len(out), 1000)
+        np.testing.assert_allclose(out, a * (1.0 + 10 ** (-6.0 / 20.0)), atol=1e-5)
+
+    def test_what_would_break_the_seam_is_refused(self):
+        a, short = np.ones(100, dtype=np.float32), np.ones(90, dtype=np.float32)
+
+        for other in ((short, layer.Layer("b")), (a, layer.Layer("b", offset=0.01)), (a, layer.Layer("b", length=0.05))):
+            with self.assertRaises(ValueError):
+                layer.mix_loop([(a, layer.Layer("a")), other], self.RATE)
+
+
 class MixTests(unittest.TestCase):
     RATE = 1000
 

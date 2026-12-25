@@ -1626,6 +1626,21 @@ namespace mmo
 			}
 		}
 
+		void luaSendAreaTriggerLeft(const uint32 areaTriggerId)
+		{
+			// The server fires an area trigger once per visit, so entering it again only counts after this.
+			g_runtime->session->GetRealm().sendSinglePacket([areaTriggerId](game::OutgoingPacket& packet)
+				{
+					packet.Start(game::client_realm_packet::AreaTriggerLeft);
+					packet << io::write<uint32>(areaTriggerId);
+					packet.Finish();
+				});
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("SendAreaTriggerLeft", { { "area_trigger_id", areaTriggerId } });
+			}
+		}
+
 		void luaStartAttack(const std::string& guid)
 		{
 			g_runtime->session->GetContext().StartAutoAttack(guidFromString(guid));
@@ -2512,6 +2527,24 @@ namespace mmo
 			}
 		}
 
+		void luaGmGotoPlayer(const std::string& playerName)
+		{
+			g_runtime->session->GetRealm().CheatTeleportToPlayer(playerName);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GM.GotoPlayer", { { "name", playerName } });
+			}
+		}
+
+		void luaGmFollow(const std::string& playerName)
+		{
+			g_runtime->session->GetRealm().CheatGhost(playerName);
+			if (g_runtime->transcript)
+			{
+				g_runtime->transcript->Action("GM.Follow", { { "name", playerName } });
+			}
+		}
+
 		void luaGmWorldPort(const uint32 mapId, const float x, const float y, const float z, const float facing)
 		{
 			BotSession& session = *g_runtime->session;
@@ -3088,6 +3121,7 @@ namespace mmo
 				luabind::def_lambda("IsFalling", &luaIsFalling),
 				luabind::def_lambda("WaitUntilLanded", &luaWaitUntilLanded),
 				luabind::def_lambda("SendAreaTrigger", &luaSendAreaTrigger),
+				luabind::def_lambda("SendAreaTriggerLeft", &luaSendAreaTriggerLeft),
 				luabind::def_lambda("SendChatImpl", &luaSendChat),
 				luabind::def_lambda("GetPartyChatCount", []() { return static_cast<uint32>(g_runtime->partyChats.size()); }),
 				luabind::def_lambda("GetLastPartyChat", []() { return g_runtime->partyChats.empty() ? std::string() : g_runtime->partyChats.back(); }),
@@ -3139,6 +3173,8 @@ namespace mmo
 				luabind::def_lambda("GM_RestorePower", &luaGmRestorePower),
 				luabind::def_lambda("GM_WorldPort", &luaGmWorldPort),
 				luabind::def_lambda("GM_Summon", &luaGmSummon),
+				luabind::def_lambda("GM_GotoPlayer", &luaGmGotoPlayer),
+				luabind::def_lambda("GM_Follow", &luaGmFollow),
 				luabind::def_lambda("GM_Revive", &luaGmRevive),
 				luabind::def_lambda("GM_SetSpeed", &luaGmSetSpeed),
 				luabind::def_lambda("GM_SetTimeOfDay", &luaGmSetTimeOfDay),
@@ -3274,6 +3310,8 @@ namespace mmo
 				RestorePower = GM_RestorePower,
 				Worldport = GM_WorldPort,
 				Summon = GM_Summon,
+				GotoPlayer = GM_GotoPlayer,
+				Follow = GM_Follow,
 				Revive = GM_Revive,
 				SetSpeed = GM_SetSpeed,
 				SetTimeOfDay = function(timeText, transitionSeconds) return GM_SetTimeOfDay(timeText, transitionSeconds or 8) end,

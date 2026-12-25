@@ -2,13 +2,21 @@
 
 #include "game_object_c.h"
 #include "game_world_object_c_type_base.h"
+#include "interaction_sparkles.h"
 #include "game/world_object_flags.h"
 
 namespace mmo
 {
+	namespace proto_client
+	{
+		class ObjectDisplayEffect;
+		class ObjectDisplayLight;
+	}
+
 	struct ObjectInfo;
 	class NetClient;
 	class GamePlayerC;
+	class Light;
 	class ParticleSystem;
 	class SceneNode;
 	class AnimationState;
@@ -80,6 +88,14 @@ namespace mmo
 		/// @param active If true, creates and plays the emitter; if false, destroys it.
 		void UpdateSparkEmitter(bool active);
 
+		/// @brief Gives the object the point light of its display, or takes it away if the display has none.
+		/// @param light The light of the current display, or nullptr if it gives no light.
+		void UpdateDisplayLight(const proto_client::ObjectDisplayLight* light);
+
+		/// @brief Gives the object the particle effect of its display, or takes it away if the display has none.
+		/// @param effect The effect of the current display, or nullptr if it has none.
+		void UpdateDisplayEffect(const proto_client::ObjectDisplayEffect* effect);
+
 		/// @brief Applies the open or closed state of a door or chest from the State field. No-op for
 		/// other objects. A door's collision is disabled the instant opening starts and re-enabled
 		/// with the first update after closing starts, matching the server's edge-triggered line of
@@ -108,8 +124,16 @@ namespace mmo
 		std::unique_ptr<GameWorldObjectC_Type_Base> m_typeData;
 
 	private:
-		ParticleSystem* m_sparkEmitter = nullptr;
-		SceneNode* m_sparkEmitterNode = nullptr;
+		/// @brief The sparkle of an object that can be used, or null.
+		std::unique_ptr<InteractionSparkles> m_sparkles;
+
+		/// @brief The point light of the current display, if it has one.
+		Light* m_displayLight = nullptr;
+		SceneNode* m_displayLightNode = nullptr;
+
+		/// @brief The particle effect of the current display, if it has one.
+		ParticleSystem* m_displayEffect = nullptr;
+		SceneNode* m_displayEffectNode = nullptr;
 
 		/// @brief Currently advancing open/close animation state (owned by the entity), if any.
 		AnimationState* m_openAnimState = nullptr;

@@ -3,8 +3,8 @@
 // by PlayerManager but are not needed for unit tests.
 // These satisfy the linker without pulling in the full Player/World implementations.
 
-#include "realm_server/player.h"
-#include "realm_server/world.h"
+#include "realm_server/sessions/player.h"
+#include "realm_server/sessions/world.h"
 
 namespace mmo
 {
@@ -17,8 +17,6 @@ namespace mmo
     void Player::SendMessageOfTheDay(const std::string&) {}
 
     void Player::SendShutdownCountdown(uint32) {}
-
-    void Player::ClearDungeonBindingByInstanceId(InstanceId) {}
 
     void Player::RegisterPacketHandler(uint16, PacketHandler&&) {}
 

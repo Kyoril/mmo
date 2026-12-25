@@ -3,7 +3,7 @@
 #pragma once
 
 #include "visibility_grid.h"
-#include "base/grid.h"
+#include "base/sparse_grid.h"
 
 #include <memory>
 
@@ -22,8 +22,7 @@ namespace mmo
 
 	private:
 
-		typedef Grid<std::unique_ptr<VisibilityTile>> Tiles;
-
-		Tiles m_tiles;
+		/// Tiles exist where something is or was seen, which is a small part of any map.
+		SparseGrid<VisibilityTile> m_tiles;
 	};
 }

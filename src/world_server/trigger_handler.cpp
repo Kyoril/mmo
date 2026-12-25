@@ -2,11 +2,14 @@
 #include "trigger_handler.h"
 
 #include "vector_sink.h"
+#include "game/emote_defs.h"
 #include "base/utilities.h"
 #include "game_server/ai/creature_facing.h"
 #include "game_server/chat_text_tokens.h"
+#include "game_server/condition_mgr.h"
 #include "game_server/objects/game_creature_s.h"
 #include "game_server/objects/game_world_object_s.h"
+#include "game_server/world/summon_targeting.h"
 #include "game_server/world/universe.h"
 #include "log/default_log_levels.h"
 #include "proto_data/project.h"
@@ -43,7 +46,7 @@ namespace mmo
 				// Nothing to do here
 				if (strongOwner && strongOwner->IsTriggerRunning(entry.id()))
 				{
-					WLOG("Trigger " << entry.id() << " is already running on " << log_hex_digit(strongOwner->GetGuid()));
+					DLOG("Trigger " << entry.id() << " is already running on " << log_hex_digit(strongOwner->GetGuid()));
 					return;
 				}
 			}
@@ -81,7 +84,9 @@ namespace mmo
 				return;	 // Didn't pass probability check
 		}
 
-		if (entry.has_condition())
+		// The condition decides whether the trigger starts. A trigger that resumes after a delay goes
+		// on, or it could stop halfway because the player who raised it has logged out.
+		if (actionOffset == 0 && entry.has_condition())
 		{
 			if (!EvaluateCondition(entry.condition(), context))
 			{
@@ -97,13 +102,16 @@ namespace mmo
 
 		for (int i = actionOffset; i < entry.actions_size(); ++i)
 		{
-			// Abort trigger on owner death?
-			if (!CheckOwnerAliveFlag(entry, strongOwner.get()))
+			// Abort the trigger on owner death, or if the owner left combat. An aborted trigger is not
+			// running anymore, otherwise one flagged OnlyOneInstance could never start again.
+			if (!CheckOwnerAliveFlag(entry, strongOwner.get()) || !CheckInCombatFlag(entry, strongOwner.get()))
+			{
+				if (strongOwner)
+				{
+					strongOwner->NotifyTriggerEnded(entry.id());
+				}
 				return;
-
-			// Abort trigger if not in combat
-			if (!CheckInCombatFlag(entry, strongOwner.get()))
-				return;
+			}
 
 			const auto& action = entry.actions(i);
 			switch (action.action())
@@ -154,6 +162,8 @@ namespace mmo
 				MMO_HANDLE_TRIGGER_ACTION(SetFaction)
 				MMO_HANDLE_TRIGGER_ACTION(DeliverFollowers)
 				MMO_HANDLE_TRIGGER_ACTION(PlayCutscene)
+				MMO_HANDLE_TRIGGER_ACTION(PlayEmote)
+				MMO_HANDLE_TRIGGER_ACTION(Turn)
 
 #undef MMO_HANDLE_TRIGGER_ACTION
 
@@ -1042,6 +1052,49 @@ namespace mmo
 		creature->ClearFollowedUnit();
 	}
 
+	void TriggerHandler::HandlePlayEmote(const proto::TriggerAction& action, TriggerContext& context)
+	{
+		GameObjectS* target = GetActionTarget(action, context);
+		if (target == nullptr || !target->IsUnit())
+		{
+			WLOG("TRIGGER_ACTION_PLAY_EMOTE: Needs a unit target - action ignored");
+			return;
+		}
+
+		const auto* emote = m_project.emotes.getById(static_cast<uint32>(GetActionData(action, 0)));
+		if (emote == nullptr || emote->emotetype() != emote_type::OneShot)
+		{
+			ELOG("TRIGGER_ACTION_PLAY_EMOTE: " << GetActionData(action, 0) << " is not a one-shot emote");
+			return;
+		}
+
+		if (target->AsUnit().IsAlive())
+		{
+			target->AsUnit().NotifyEmote(emote->id());
+		}
+	}
+
+	void TriggerHandler::HandleTurn(const proto::TriggerAction& action, TriggerContext& context)
+	{
+		auto* creature = dynamic_cast<GameCreatureS*>(GetActionTarget(action, context));
+		if (creature == nullptr)
+		{
+			WLOG("TRIGGER_ACTION_TURN: Needs a creature target - action ignored");
+			return;
+		}
+
+		if (GetActionData(action, 0) != 0)
+		{
+			creature->TurnToHomeFacing();
+			return;
+		}
+
+		if (const auto triggeringUnit = context.triggeringUnit.lock())
+		{
+			creature->TurnTowards(*triggeringUnit);
+		}
+	}
+
 	void TriggerHandler::HandlePlaySpellVisual(const proto::TriggerAction& action, TriggerContext& context)
 	{
 		GameObjectS* target = GetActionTarget(action, context);
@@ -1578,7 +1631,7 @@ namespace mmo
 		}
 		case trigger_action_target::RandomPlayer:
 		{
-			auto players = GetPlayersInWorld(GetWorldInstance(context));
+			auto players = GetPlayersForRandomTarget(context);
 			if (players.empty()) return nullptr;
 			std::uniform_int_distribution<size_t> dist(0, players.size() - 1);
 			return players[dist(randomGenerator)];
@@ -1613,7 +1666,7 @@ namespace mmo
 		}
 		case trigger_action_target::RandomPlayerNotVictim:
 		{
-			auto players = GetPlayersInWorld(GetWorldInstance(context));
+			auto players = GetPlayersForRandomTarget(context);
 			const GameUnitS* victim = (context.owner && context.owner->IsUnit()) ? context.owner->AsUnit().GetVictim() : nullptr;
 			if (players.size() > 1)
 			{
@@ -1654,6 +1707,23 @@ namespace mmo
 				}
 				return true;
 			});
+
+		return players;
+	}
+
+	std::vector<GameUnitS*> TriggerHandler::GetPlayersForRandomTarget(TriggerContext& context) const
+	{
+		WorldInstance* world = GetWorldInstance(context);
+		std::vector<GameUnitS*> players = GetPlayersInWorld(world);
+
+		const auto* creature = dynamic_cast<const GameCreatureS*>(context.owner);
+		if (world && world->IsPersistent() && creature && creature->IsInCombat())
+		{
+			std::erase_if(players, [creature](const GameUnitS* player)
+				{
+					return !creature->IsCombatParticipant(player->GetGuid());
+				});
+		}
 
 		return players;
 	}
@@ -1812,7 +1882,7 @@ namespace mmo
 					}
 				}
 
-				if (aggroTarget && aggroTarget->IsAlive())
+				if (aggroTarget && CanSummonEngage(*world, position, *aggroTarget))
 				{
 					// Generating threat causes the AI to enter combat with the target.
 					summon->threatened(*aggroTarget, 1.0f);
@@ -2355,6 +2425,20 @@ namespace mmo
 		{
 			const auto triggering = context.triggeringUnit.lock();
 			return (triggering && triggering->IsInCombat()) ? 1.0 : 0.0;
+		}
+
+		case proto::PlayerMeetsCondition:
+		{
+			// FunctionData: [conditionId]
+			const uint32 conditionId = funcData.size() > 0 ? static_cast<uint32>(funcData[0]) : 0;
+			const auto triggering = context.triggeringUnit.lock();
+			const auto* world = GetWorldInstance(context);
+			if (conditionId == 0 || !world || !triggering || !triggering->IsPlayer())
+			{
+				return 0.0;
+			}
+
+			return world->GetConditionMgr().PlayerMeetsCondition(triggering->AsPlayer(), conditionId) ? 1.0 : 0.0;
 		}
 
 		default:

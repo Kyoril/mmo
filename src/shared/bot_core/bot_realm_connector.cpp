@@ -790,7 +790,7 @@ namespace mmo
 				<< io::write_dynamic_range<uint8>(this->m_account)
 				<< io::write<uint32>(m_clientSeed)
 				<< io::write_range(hash)
-				<< io::write<uint32>(LocaleFourCC(LocaleIndex::enUS));	// Locale (the harness always runs enUS)
+				<< io::write<uint32>(LocaleFourCC(m_locale));
 			packet.Finish();
 			});
 
@@ -3882,6 +3882,24 @@ namespace mmo
 	{
 		sendSinglePacket([&playerName](game::OutgoingPacket& packet) {
 			packet.Start(game::client_realm_packet::CheatSummon);
+			packet << io::write_dynamic_range<uint8>(playerName);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::CheatTeleportToPlayer(const std::string& playerName)
+	{
+		sendSinglePacket([&playerName](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::CheatTeleportToPlayer);
+			packet << io::write_dynamic_range<uint8>(playerName);
+			packet.Finish();
+			});
+	}
+
+	void BotRealmConnector::CheatGhost(const std::string& playerName)
+	{
+		sendSinglePacket([&playerName](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::CheatGhost);
 			packet << io::write_dynamic_range<uint8>(playerName);
 			packet.Finish();
 			});

@@ -2,7 +2,8 @@
 
 #pragma once
 
-#include <bitset>
+#include <algorithm>
+#include <limits>
 #include <type_traits>
 #include <vector>
 
@@ -35,7 +36,7 @@ namespace mmo
 			ASSERT(numFields > 0);
 			ASSERT(numFields <= MaxFieldCount);
 			
-			m_changes.reset();
+			m_changes.assign((numFields + BitsPerWord - 1) / BitsPerWord, 0);
 			m_data.resize(numFields, 0);
 		}
 	
@@ -79,8 +80,11 @@ namespace mmo
 			return true;
 		}
 
-		/// Determines whether the given field is marked as changed.
-		[[nodiscard]] bool IsFieldMarkedAsChanged(const FieldIndexType index) const { return m_changes[index]; }
+		/// Determines whether the given field is marked as changed. False for a field the map does not have.
+		[[nodiscard]] bool IsFieldMarkedAsChanged(const FieldIndexType index) const
+		{
+			return index < m_data.size() && IsMarked(index);
+		}
 
 		[[nodiscard]] size_t GetFieldCount() const { return m_data.size(); }
 
@@ -88,7 +92,7 @@ namespace mmo
 		{
 			for (uint32 i = 0; i < m_data.size(); ++i)
 			{
-				if (m_changes[i])
+				if (IsMarked(i))
 				{
 					return i;
 				}
@@ -101,7 +105,7 @@ namespace mmo
 		{
 			for (int32 i = m_data.size() - 1; i >= 0; --i)
 			{
-				if (m_changes[i])
+				if (IsMarked(i))
 				{
 					return i;
 				}
@@ -111,18 +115,27 @@ namespace mmo
 		}
 
 		/// Marks all fields as changed.
-		void MarkAllAsChanged() { m_changes.set(); }
+		void MarkAllAsChanged() { std::fill(m_changes.begin(), m_changes.end(), ~uint64(0)); }
 
-		/// Marks all fields as changed.
-		void MarkAllAsUnchanged() { m_changes.reset(); }
-
-		/// Marks a specific field as changed.
-		void MarkAsChanged(const FieldIndexType index) { m_changes.set(index); }
-		
 		/// Marks all fields as unchanged.
-		void MarkAsUnchanged() { m_changes.reset(); }
+		void MarkAllAsUnchanged() { std::fill(m_changes.begin(), m_changes.end(), uint64(0)); }
 
-		bool HasChanges() const { return m_changes.any(); }
+		/// Marks a specific field as changed. Does nothing for a field the map does not have.
+		void MarkAsChanged(const FieldIndexType index)
+		{
+			if (index < m_data.size())
+			{
+				m_changes[index / BitsPerWord] |= uint64(1) << (index % BitsPerWord);
+			}
+		}
+
+		/// Marks all fields as unchanged.
+		void MarkAsUnchanged() { MarkAllAsUnchanged(); }
+
+		bool HasChanges() const
+		{
+			return std::any_of(m_changes.begin(), m_changes.end(), [](const uint64 word) { return word != 0; });
+		}
 
 	public:
 		/// Serializes the whole field map, regardless of change flags.
@@ -151,7 +164,7 @@ namespace mmo
 		/// @param w The writer to use.
 		io::Writer& SerializeChanges(io::Writer& w) const
 		{
-			return SerializeSelected(w, [this](const size_t i) { return m_changes[i]; });
+			return SerializeSelected(w, [this](const size_t i) { return IsMarked(i); });
 		}
 
 		/// @brief Serializes the selected fields in the layout of SerializeChanges.
@@ -190,7 +203,7 @@ namespace mmo
 		///	@param r The reader to use.
 		io::Reader& DeserializeComplete(io::Reader& r)
 		{
-			m_changes.reset();
+			MarkAllAsUnchanged();
 			return r
 				>> io::read_range(m_data);
 		}
@@ -199,7 +212,7 @@ namespace mmo
 		///	@param r The reader to use.
 		io::Reader& DeserializeChanges(io::Reader& r)
 		{
-			m_changes.reset();
+			MarkAllAsUnchanged();
 
 			for (size_t i = 0; i < m_data.size(); i += 8)
 			{
@@ -211,9 +224,10 @@ namespace mmo
 
 				for (size_t j = 0; j < 8; ++j)
 				{
-					if (flag & (1 << j))
+					// The last byte may have bits left over that stand for no field.
+					if ((flag & (1 << j)) && i + j < m_data.size())
 					{
-						m_changes.set(j + i);
+						MarkAsChanged(static_cast<FieldIndexType>(i + j));
 					}
 				}
 			}
@@ -233,7 +247,19 @@ namespace mmo
 		}
 	
 	private:
-		std::bitset<MaxFieldCount> m_changes{};
+		static constexpr size_t BitsPerWord = std::numeric_limits<uint64>::digits;
+
+		/// Whether a field is marked as changed.
+		/// @param index Index of a field, less than the number of fields.
+		[[nodiscard]] bool IsMarked(const size_t index) const
+		{
+			return (m_changes[index / BitsPerWord] >> (index % BitsPerWord) & 1) != 0;
+		}
+
+	private:
+		/// One bit per field, set if it is marked as changed. Sized for the fields the map has: every
+		/// item and every unit has such a map, and room for all possible fields is 8 KB.
+		std::vector<uint64> m_changes{};
 		std::vector<TFieldBase> m_data{};
 	};
 

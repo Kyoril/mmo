@@ -6,6 +6,8 @@ Pipeline for generated sound effects in `data/client/Sound/`.
 |---|---|
 | `postprocess.py` | trim silence, fade, peak-normalise, convert to 44.1 kHz mono 16-bit WAV |
 | `fetch.py` | signed URL -> download -> postprocess; also builds audition reels |
+| `layer.py` | mix separately generated layers into one sound (`MIXES` in a recipe), also seamless loops (`"loop": True`) |
+| `recipes/mage_layers.py` | the mage's layers and mixes |
 | `recipes/warrior.py` | the checked-in prompt table for the warrior ability set |
 
 Requires `numpy` and `ffmpeg` on PATH.

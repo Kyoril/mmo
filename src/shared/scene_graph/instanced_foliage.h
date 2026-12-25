@@ -4,6 +4,7 @@
 
 #include "foliage_chunk.h"
 #include "foliage_layer.h"
+#include "foliage_lod_group.h"
 #include "instanced_mesh_collision.h"
 #include "mesh.h"
 #include "base/non_copyable.h"
@@ -153,8 +154,19 @@ namespace mmo
 		/// @brief Gets the current view distance (0 = unlimited).
 		[[nodiscard]] float GetViewDistance() const { return m_viewDistance; }
 
-		/// @brief Culls foliage cells beyond the configured view distance from the camera. Cheap —
-		///        only toggles per-cell chunk visibility flags. Call once per frame. Does nothing
+		/// @brief Scales the distances from which on plants are drawn with simplified meshes.
+		/// @details A mesh has simplified versions if files with its name plus "_LOD1", "_LOD2" lie next to
+		///          it (see mmo_edit --build-foliage-lods).
+		/// @param scale 1 = default, larger keeps the detail longer, 0 = always full detail.
+		void SetLodDistanceScale(float scale) { m_lodDistanceScale = scale; }
+
+		/// @brief Gets the name of the file that holds a simplified version of a mesh.
+		/// @param meshName The full mesh.
+		/// @param level The level of detail, from 1 on.
+		[[nodiscard]] static String GetLodMeshName(const String& meshName, uint8 level);
+
+		/// @brief Culls foliage cells beyond the configured view distance from the camera and picks the level
+		///        of detail of the plants in the others. Cheap — only toggles per-cell chunk visibility flags. Call once per frame. Does nothing
 		///        useful when view distance is unlimited or the system is globally hidden.
 		/// @param cameraPosition The current camera world position.
 		void UpdateViewDistance(const Vector3& cameraPosition);
@@ -210,6 +222,7 @@ namespace mmo
 			SceneNode* node = nullptr;
 			std::vector<ChunkEntry> chunks;
 			std::vector<CollisionEntry> collisions;
+			std::vector<std::shared_ptr<FoliageLodGroup>> lodGroups; // One per mesh that has simplified versions
 			std::unordered_set<uint64> instanceIds;
 			bool visibleByDistance = true; // Cached result of the last distance cull for this cell.
 		};
@@ -226,6 +239,9 @@ namespace mmo
 
 		MeshPtr GetMesh(const String& meshName);
 
+		/// @brief Gets the simplified versions of a mesh, finest first. Empty if it has none.
+		const std::vector<std::pair<String, MeshPtr>>& GetLodMeshes(const String& meshName);
+
 		static Matrix4 BuildTransform(const Vector3& position, const Quaternion& rotation, const Vector3& scale);
 
 	private:
@@ -236,6 +252,7 @@ namespace mmo
 		bool m_castShadows = true;
 		bool m_visible = true;
 		float m_viewDistance = 0.0f; // 0 = unlimited (no distance culling)
+		std::vector<Vector3> m_lodViewpoints; // Of the last UpdateViewDistance, for cells built later
 		std::vector<Vector3> m_singleViewpoint; // Scratch of the single-camera UpdateViewDistance
 
 		std::map<uint64, Record> m_instances;
@@ -243,5 +260,7 @@ namespace mmo
 		std::set<CellCoord> m_dirtyCells;
 		std::map<std::pair<String, uint16>, FoliageLayerPtr> m_layers;
 		std::map<String, MeshPtr> m_meshCache;
+		std::map<String, std::vector<std::pair<String, MeshPtr>>> m_lodMeshes;
+		float m_lodDistanceScale = 1.0f;
 	};
 }

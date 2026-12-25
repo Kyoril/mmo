@@ -82,6 +82,13 @@ namespace mmo
 
 		[[nodiscard]] float GetRenderingDistanceScale() const { return m_renderingDistanceScale; }
 
+		/// @brief Makes everything that has several levels of detail draw the coarsest one for this camera,
+		///        whatever the distance. For passes whose result is too coarse to tell, such as the shadow
+		///        map of the volumetric fog.
+		void SetUsesCoarsestDetail(const bool coarsest) { m_usesCoarsestDetail = coarsest; }
+
+		[[nodiscard]] bool UsesCoarsestDetail() const { return m_usesCoarsestDetail; }
+
 		void SetNearClipDistance(const float distance);
 
 		void SetProjectionType(const ProjectionType type);
@@ -194,6 +201,7 @@ namespace mmo
 		Radian m_fovY;
 		float m_farDist { 1000.0f };
 		float m_renderingDistanceScale { 1.0f };
+		bool m_usesCoarsestDetail { false };
 		float m_nearDist { 0.01f };
 		float m_aspect;
 		float m_orthoHeight;

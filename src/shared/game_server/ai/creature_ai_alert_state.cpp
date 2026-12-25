@@ -119,19 +119,26 @@ namespace mmo
 	{
 		// State transitions are posted to the universe because this method is called from
 		// signal handlers (countdown / damage) and SetState destroys this state instance.
-		auto strongThis = shared_from_this();
-		GetControlled().GetWorldInstance()->GetUniverse().Post([strongThis, target]()
+		std::weak_ptr weakTarget = target;
+		PostTransition([weakTarget](CreatureAI& ai)
 			{
-				strongThis->GetAI().EnterCombat(*target);
+				const auto strongTarget = weakTarget.lock();
+				if (!strongTarget || !ai.IsPresent(*strongTarget))
+				{
+					// Nobody left to fight, and the check timer no longer runs: do not stay alert forever
+					ai.Idle();
+					return;
+				}
+
+				ai.EnterCombat(*strongTarget);
 			});
 	}
 
 	void CreatureAIAlertState::PostIdle()
 	{
-		auto strongThis = shared_from_this();
-		GetControlled().GetWorldInstance()->GetUniverse().Post([strongThis]()
+		PostTransition([](CreatureAI& ai)
 			{
-				strongThis->GetAI().Idle();
+				ai.Idle();
 			});
 	}
 }

@@ -74,7 +74,7 @@ namespace mmo
 		/// World position of this segment
 		Vector3 position;
 
-		/// Direction the ribbon was moving when this segment was created
+		/// Direction the ribbon was moving when this segment was created. RoundRibbonSegments replaces it.
 		Vector3 direction;
 
 		/// Age of this segment in seconds
@@ -83,6 +83,19 @@ namespace mmo
 		/// Time when this segment was created
 		std::chrono::high_resolution_clock::time_point createTime;
 	};
+
+	/**
+	 * @brief Rounds the path of a ribbon.
+	 *
+	 * A trail gets at most one segment per frame. A fast swing therefore leaves a few points that are far apart, and
+	 * straight pieces between them read as a polygon. This puts further segments on a curve through all of them,
+	 * more the harder the path turns. A straight path stays as it is. The direction of every returned segment points
+	 * along the ribbon, towards its tail.
+	 *
+	 * @param segments The segments of a trail, from its head to its tail.
+	 * @return The segments to draw. They contain all given ones.
+	 */
+	[[nodiscard]] std::vector<RibbonSegment> RoundRibbonSegments(const std::deque<RibbonSegment>& segments);
 
 	/**
 	 * @class RibbonTrailRenderable
@@ -149,7 +162,7 @@ namespace mmo
 		 * @param params The ribbon parameters for width/color interpolation.
 		 */
 		void RebuildBuffers(
-			const std::deque<RibbonSegment>& segments,
+			const std::vector<RibbonSegment>& segments,
 			const Camera& camera,
 			const RibbonTrailParameters& params);
 
@@ -218,10 +231,17 @@ namespace mmo
 		[[nodiscard]] const String& GetMovableType() const override;
 
 		/**
-		 * @brief Gets the local bounding box containing all segments.
-		 * @return The bounding box in local space.
+		 * @brief Gets the bounding box containing all segments.
+		 * @return The bounding box in world space.
 		 */
 		[[nodiscard]] const AABB& GetBoundingBox() const override;
+
+		/**
+		 * @brief Gets the bounding box, which is in world space already because the segments are.
+		 * @remark The base class would apply the placement of the node a second time. See ParticleSystem, which overrides
+		 *         it for the same reason.
+		 */
+		[[nodiscard]] const AABB& GetWorldBoundingBox(bool derive = false) const override;
 
 		/**
 		 * @brief Gets the bounding radius of all segments.
@@ -233,7 +253,12 @@ namespace mmo
 		 * @brief Adds this trail's renderables to the render queue.
 		 * @param queue The render queue to populate.
 		 */
+		/// @brief Does nothing: the scene draws its ribbons itself, see ParticleSystem::PopulateRenderQueue.
 		void PopulateRenderQueue(RenderQueue& queue) override;
+
+		/// @brief Adds the ribbon to the render queue if there is something to draw. Called by the scene.
+		void Queue(RenderQueue& queue);
+
 
 		/**
 		 * @brief Visits all renderables owned by this trail.

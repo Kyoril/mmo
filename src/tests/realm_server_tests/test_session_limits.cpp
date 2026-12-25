@@ -1,6 +1,6 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
-#include "session_limits.h"
+#include "sessions/session_limits.h"
 
 #include "catch.hpp"
 

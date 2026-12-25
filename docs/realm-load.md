@@ -3,7 +3,7 @@
 Measured on 2026-12-23 with [tools/realm_load](../tools/realm_load/README.md), as the first step of
 [several realm processes behind one realm](superpowers/specs/2026-12-23-realm-workers-design.md).
 
-**One realm process carries 10,000 simultaneous players at about half a core of its main thread, 5,000 at about a quarter.** Before this
+**One realm process carries 10,000 simultaneous players at about 40 % of a core of its main thread, 5,000 at 16 %, 12,000 at about 70 %.** Before the first
 step no run with 5,000 was valid. With every character saved once a minute, the database is the next limit: see [Database](#database).
 
 ## What was measured
@@ -52,6 +52,13 @@ The delays are what 99 % of the whispers and saves stay below.
 | 10,000 | friends and guilds as services | yes | 43.3 % | 153 ms | 183 ms | 437 MB |
 | 10,000 | the same on 2026-12-24, two runs | yes | 45.7 / 44.7 % | 174 / 170 ms | 219 / 227 ms | 447 / 436 MB |
 | 10,000 | groups as a service, three runs | yes | 42.4 / 43.0 / 41.3 % | 155 / 157 / 155 ms | 177 / 173 / 173 ms | 444 MB |
+| 10,000 | accounts and characters from the Directory, see below | yes | 44.7 % | | 184 ms | 447 MB |
+| 10,000 | the same on a quiet machine, two runs | yes | 40.7 / 41.2 % | 156 / 161 ms | 187 / 185 ms | 448 MB |
+| 10,000 | placement as a service, three runs | yes | 37.4 / 36.6 / 37.2 % | 157 / 156 / 157 ms | 163 / 167 / 173 ms | 452 MB |
+| 10,000 | the same later, two runs | yes | 38.0 / 37.6 % | 168 / 158 ms | 181 / 163 ms | 452 MB |
+| 10,000 | operations as a service, three runs | yes | 36.6 / 37.5 / 39.8 % | 161 / 155 / 162 ms | 175 / 175 / 188 ms | 452 MB |
+| 5,000 | the same | yes | 15.9 % | 74 ms | 76 ms | 238 MB |
+| 12,000 | the same | yes | 68.1 % | 460 ms | 1,016 ms | 536 MB |
 
 The three equal runs with 5,000 players differ by more than half, so a difference of ten points between two single runs means nothing.
 
@@ -59,7 +66,35 @@ Group messages take the way over the message bus now, also to players of the sam
 written to the database in one order, one of three runs was not valid: the 6,000 members joining at once held up the saves of
 characters for up to 14 seconds. Every group is written on its own since.
 
-Buffering the log brought nothing measurable on an SSD. More than 10,000 players were not tried.
+"Accounts and characters from the Directory" was measured while other programs compiled and tested on the same machine. Eleven runs, alternating
+with the state before in most of them, spread from 44 to 94 %, and some of both states were not valid. The row is the least disturbed run; the least
+disturbed one of the state before had 46.1 % and 206 ms, and logins (99 %) took 281 ms after and 314 ms before. So no difference shows, but one below the
+noise would not have been seen.
+
+The rows after it alternated on a quiet machine. Logins (99 %) took 324 / 302 ms before and 236 / 263 / 279 ms with placement as a service.
+From these rows on, the tool begins to measure 15 seconds after the first invitation to a group, however fast the groups are complete. The
+realm writes them to the database after that, and the saves of characters wait: with 1,200 groups founded within three seconds, single
+saves took up to two seconds.
+
+Buffering the log brought nothing measurable on an SSD.
+
+15,000 clients cannot be measured on this machine: 12,800 got in. Windows gives out about 13,900 connections to its own address, also to a
+small script without any realm.
+
+## What the messages cost
+
+Step 2 of the design moved everything that players share behind the message bus: channels, friends, guilds, groups, accounts, characters,
+shards and operations. With 10,000 players, before ("places") and after ("operations as a service"):
+
+| | Before | After |
+|---|---|---|
+| Main thread | 51.6 / 51.9 % | 36.6 / 37.5 / 39.8 % |
+| Whispers (99 %) | 300 / 313 ms | 161 / 155 / 162 ms |
+| Saves (99 %) | 391 / 448 ms | 175 / 175 / 188 ms |
+| Memory | 433 MB | 452 MB |
+
+The messages themselves cost less than the measurement can show. Most of the gain is from the rooms of the channels, some from counting only
+the group that changed. All of this is still one process: messages between processes come with step 3 and cost more.
 
 ## Where the time goes
 
@@ -70,13 +105,19 @@ Samples of the main thread, share of its busy time:
 - **10,000 players, places** (busy half of the time): about 40 % sending to sockets, one system call per packet. About 25 % is
   the distribution of channel messages (then `ChannelMgr::Flush`), mostly sending as well, and about 25 % `ShardService::GatherGroups`. These overlap.
 
+- **10,000 players, operations as a service:** about 50 % sending to sockets, about 22 % `ShardService::ServeQueue`, nearly all of it
+  `GatherGroup`, and about 5 % writing the log. The sampler slowed the realm down so much that this run was not valid, so these are only shares.
+
 What still grows faster than the number of players, as input for the next steps:
 
 - Channel messages went to every member, and everybody is in the default channels: twice the players were four times the packets. Rooms
   end this growth, because nobody reads more than 1,999 others. "Channels" shows it: about ten points less of the main thread with 10,000
   players, and half the delay for the slowest whispers and saves. The main thread was not sampled again.
-- `ShardService::GatherGroups` still looks at every member of every group whenever anybody moves or a group changes, as soon as one map
-  has more than one shard.
+- `ShardService::GatherGroups` still looks at every member of every group whenever anybody leaves a shard, as soon as one map has more than
+  one. A change of a group looks at that group only since placement is a service. Before, forming 1,200 groups at once kept the main thread
+  busy for 12 seconds, and a little more made invitations run into their time limit; now it takes three.
+- From 10,000 to 12,000 players the main thread goes from about 38 to 68 %. Which part grows was not looked at; the shares above make
+  `GatherGroup` the first place to look.
 
 ## Database
 
@@ -97,7 +138,7 @@ enough for 100,000 players is open.
 
 | Assumption | Result |
 |---|---|
-| A worker carries 5,000 players at no more than half a core | holds, with room: 10,000 were valid at about half a core |
+| A worker carries 5,000 players at no more than half a core | holds, with room: 5,000 take 16 %, 10,000 about 40 % |
 | 100,000 players on 20 workers | holds for the work of the clients. The hub does not exist yet and is measured in step 5 |
 | Hub: 170 logins per second | not measured. One realm process took 150 per second |
 | Database: about 1,700 saves per second | does not hold on this machine: about 480 with 4 connections, 1,240 with 16 |

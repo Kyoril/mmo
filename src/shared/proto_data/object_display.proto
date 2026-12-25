@@ -1,12 +1,47 @@
 syntax = "proto2";
 package mmo.proto;
 
+// A point light that belongs to a display: a lit lantern, a burning brazier.
+message ObjectDisplayLight {
+	optional float r = 1 [default = 1.0];
+	optional float g = 2 [default = 0.9];
+	optional float b = 3 [default = 0.7];
+	optional float intensity = 4 [default = 1.0];
+	optional float range = 5 [default = 10.0];
+
+	// Where the light sits, in the space of the mesh.
+	optional float x = 6;
+	optional float y = 7;
+	optional float z = 8;
+
+	// How much of the light's strength flickers like a fire (0 = steady, 1 = all of it).
+	optional float flicker = 9;
+
+	// Multiplier on how strongly the light glows in volumetric fog (0 = none).
+	optional float fog_scattering = 10 [default = 1.0];
+}
+
+// A particle effect that belongs to a display: the flame of a burning brazier.
+message ObjectDisplayEffect {
+	optional string particle_system = 1;
+
+	// Where the effect starts, in the space of the mesh.
+	optional float x = 2;
+	optional float y = 3;
+	optional float z = 4;
+}
+
 message ObjectDisplayEntry {
 	required uint32 id = 1;
 
 	required string name = 2;
 
 	required string filename = 3;
+
+	// Without it the display is a mesh that gives no light, however bright its material glows.
+	optional ObjectDisplayLight light = 4;
+
+	optional ObjectDisplayEffect effect = 5;
 }
 
 message ObjectDisplayData {

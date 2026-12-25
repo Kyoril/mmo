@@ -1,0 +1,184 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynPlains/Places/Storm-FelledAsh.hwmo",
+  "name": "Storm-Felled Ash",
+  "props": [
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
+    "name": "Felled_Log_01 001",
+    "position": [
+     10.0,
+     -0.168,
+     -80.0
+    ],
+    "rotation": [
+     0.73458,
+     -0.01561,
+     0.67812,
+     0.01745
+    ],
+    "scale": [
+     1.25,
+     1.25,
+     1.25
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 002",
+    "position": [
+     10.782,
+     -0.545,
+     -82.245
+    ],
+    "rotation": [
+     -0.47478,
+     0.0,
+     0.8801,
+     0.0
+    ],
+    "scale": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
+    "name": "Felled_Log_01 003",
+    "position": [
+     78.0,
+     2.894,
+     -62.0
+    ],
+    "rotation": [
+     0.50029,
+     0.01484,
+     0.86573,
+     -0.00158
+    ],
+    "scale": [
+     1.25,
+     1.25,
+     1.25
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 004",
+    "position": [
+     77.371,
+     2.524,
+     -64.292
+    ],
+    "rotation": [
+     0.90132,
+     0.0,
+     0.43316,
+     0.0
+    ],
+    "scale": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
+    "name": "Felled_Log_01 005",
+    "position": [
+     14.0,
+     0.91,
+     80.0
+    ],
+    "rotation": [
+     0.99946,
+     -0.01243,
+     0.01705,
+     0.02538
+    ],
+    "scale": [
+     1.25,
+     1.25,
+     1.25
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 006",
+    "position": [
+     16.319,
+     0.664,
+     80.521
+    ],
+    "rotation": [
+     0.3834,
+     0.0,
+     0.92358,
+     0.0
+    ],
+    "scale": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_01.hmsh",
+    "name": "Felled_Log_01 007",
+    "position": [
+     -114.0,
+     15.655,
+     2.0
+    ],
+    "rotation": [
+     0.90761,
+     -0.00765,
+     0.41677,
+     -0.04995
+    ],
+    "scale": [
+     1.25,
+     1.25,
+     1.25
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Plants/Shrub_02.hmsh",
+    "name": "Shrub_02 008",
+    "position": [
+     -112.046,
+     15.015,
+     0.647
+    ],
+    "rotation": [
+     -0.82769,
+     0.0,
+     0.56118,
+     0.0
+    ],
+    "scale": [
+     0.7,
+     0.7,
+     0.7
+    ]
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynPlains/Places/Storm-FelledAsh.hwmo",
+   "uniqueId": "8120455190362010",
+   "name": "Storm-Felled Ash",
+   "category": "Places",
+   "position": [
+    -60.0,
+    0.7801757892796353,
+    520.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

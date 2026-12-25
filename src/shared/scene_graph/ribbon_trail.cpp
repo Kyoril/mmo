@@ -8,9 +8,104 @@
 #include "scene.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace mmo
 {
+	namespace
+	{
+		/// @brief How far a ribbon may turn from one drawn segment to the next, in radians.
+		constexpr float MaxTurnPerSegment = 0.12f;
+
+		/// @brief The most pieces that the way between two recorded segments is divided into.
+		constexpr int MaxPiecesPerSegment = 8;
+
+		/// @brief Gets the direction of the curve at a recorded segment, from the ways to its neighbours. The shorter way
+		///        counts more, so that the curve does not swing out where the distances differ.
+		Vector3 GetCurveDirection(const std::deque<RibbonSegment>& segments, const size_t index)
+		{
+			const Vector3& position = segments[index].position;
+			const Vector3 before = index > 0 ? position - segments[index - 1].position : Vector3::Zero;
+			const Vector3 after = index + 1 < segments.size() ? segments[index + 1].position - position : Vector3::Zero;
+			const float beforeLength = before.GetLength();
+			const float afterLength = after.GetLength();
+
+			Vector3 direction = before + after;
+			if (beforeLength > 1e-5f && afterLength > 1e-5f)
+			{
+				direction = before * (afterLength / beforeLength) + after * (beforeLength / afterLength);
+			}
+
+			const float length = direction.GetLength();
+			return length > 1e-5f ? direction / length : Vector3::Zero;
+		}
+	}
+
+	std::vector<RibbonSegment> RoundRibbonSegments(const std::deque<RibbonSegment>& segments)
+	{
+		std::vector<RibbonSegment> result;
+		result.reserve(segments.size() * 2);
+
+		for (size_t i = 0; i < segments.size(); ++i)
+		{
+			// Recorded segments know the way the trail moved. For drawing, all have to look down the ribbon alike.
+			result.push_back(segments[i]);
+			result.back().direction = GetCurveDirection(segments, i);
+			if (i + 1 == segments.size())
+			{
+				break;
+			}
+
+			const RibbonSegment& from = segments[i];
+			const RibbonSegment& to = segments[i + 1];
+
+			// The ends of the trail have a neighbour on one side only. There the curve leaves the way to that
+			// neighbour by as much as it does on the other side.
+			const Vector3 way = to.position - from.position;
+			const float distance = way.GetLength();
+			if (distance < 1e-5f)
+			{
+				continue;
+			}
+
+			const Vector3 straight = way / distance;
+			Vector3 fromDirection = GetCurveDirection(segments, i);
+			Vector3 toDirection = GetCurveDirection(segments, i + 1);
+			if (i == 0)
+			{
+				fromDirection = straight * (2.0f * straight.Dot(toDirection)) - toDirection;
+			}
+			if (i + 2 == segments.size())
+			{
+				toDirection = straight * (2.0f * straight.Dot(fromDirection)) - fromDirection;
+			}
+
+			const float turn = std::acos(std::clamp(fromDirection.Dot(toDirection), -1.0f, 1.0f));
+			const int pieces = std::clamp(static_cast<int>(std::ceil(turn / MaxTurnPerSegment)), 1, MaxPiecesPerSegment);
+			for (int piece = 1; piece < pieces; ++piece)
+			{
+				// Cubic Hermite curve.
+				const float t = static_cast<float>(piece) / static_cast<float>(pieces);
+				const float t2 = t * t;
+				const float t3 = t2 * t;
+
+				RibbonSegment segment = from;
+				segment.position = from.position * (2.0f * t3 - 3.0f * t2 + 1.0f)
+					+ fromDirection * ((t3 - 2.0f * t2 + t) * distance)
+					+ to.position * (3.0f * t2 - 2.0f * t3)
+					+ toDirection * ((t3 - t2) * distance);
+				segment.direction = way * (6.0f * (t - t2))
+					+ fromDirection * ((3.0f * t2 - 4.0f * t + 1.0f) * distance)
+					+ toDirection * ((3.0f * t2 - 2.0f * t) * distance);
+				segment.direction.Normalize();
+				segment.age = from.age + (to.age - from.age) * t;
+				result.push_back(segment);
+			}
+		}
+
+		return result;
+	}
+
 	// Static member initialization
 	const String RibbonTrail::TYPE_NAME = "RibbonTrail";
 
@@ -71,7 +166,7 @@ namespace mmo
 	}
 
 	void RibbonTrailRenderable::RebuildBuffers(
-		const std::deque<RibbonSegment>& segments,
+		const std::vector<RibbonSegment>& segments,
 		const Camera& camera,
 		const RibbonTrailParameters& params)
 	{
@@ -97,7 +192,7 @@ namespace mmo
 		if (!m_vertexBuffer || m_vertexBuffer->GetVertexCount() * sizeof(POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX) < requiredVertexSize)
 		{
 			// Create or resize vertex buffer with some extra capacity
-			const size_t newCapacity = std::max(vertexCount, static_cast<size_t>(params.maxSegments * 2));
+			const size_t newCapacity = std::max(vertexCount + vertexCount / 2, static_cast<size_t>(params.maxSegments * 2));
 			m_vertexBuffer = m_device.CreateVertexBuffer(
 				newCapacity,
 				sizeof(POS_COL_NORMAL_BINORMAL_TANGENT_TEX_VERTEX),
@@ -116,8 +211,14 @@ namespace mmo
 		// Get camera vectors for billboard calculation
 		const Vector3 cameraPos = camera.GetDerivedPosition();
 
-		// Calculate texture coordinate step
-		const float texStep = params.textureRepeat / static_cast<float>(segmentCount - 1);
+		// The texture runs along the length of the ribbon, however the segments are spread over it.
+		float totalLength = 0.0f;
+		for (size_t i = 1; i < segmentCount; ++i)
+		{
+			totalLength += (segments[i].position - segments[i - 1].position).GetLength();
+		}
+		const float texturePerUnit = totalLength > 1e-5f ? params.textureRepeat / totalLength : 0.0f;
+		float length = 0.0f;
 
 		for (size_t i = 0; i < segmentCount; ++i)
 		{
@@ -144,24 +245,7 @@ namespace mmo
 				(static_cast<uint32>(color.y * 255.0f) << 8) |   // Green
 				(static_cast<uint32>(color.x * 255.0f));         // Red
 
-			// Calculate the ribbon direction
-			Vector3 direction;
-			if (i < segmentCount - 1)
-			{
-				direction = (segments[i + 1].position - segment.position);
-				if (direction.GetSquaredLength() > 0.0001f)
-				{
-					direction.Normalize();
-				}
-				else
-				{
-					direction = segment.direction;
-				}
-			}
-			else
-			{
-				direction = segment.direction;
-			}
+			const Vector3& direction = segment.direction;
 
 			// Calculate the perpendicular vector for the ribbon width
 			Vector3 perpendicular;
@@ -234,7 +318,11 @@ namespace mmo
 			const Vector3 binormal = normal.Cross(tangent);
 
 			// Calculate UV coordinates
-			float u = static_cast<float>(i) * texStep;
+			if (i > 0)
+			{
+				length += (segment.position - segments[i - 1].position).GetLength();
+			}
+			float u = length * texturePerUnit;
 			if (params.textureScrolling)
 			{
 				// Offset based on age for scrolling effect
@@ -289,7 +377,7 @@ namespace mmo
 		}
 
 		// Create with extra capacity for growth
-		const size_t newCapacity = std::max(requiredIndices, static_cast<size_t>((m_parent.GetParameters().maxSegments - 1) * 6));
+		const size_t newCapacity = std::max(requiredIndices + segmentCount / 2 * 6, static_cast<size_t>((m_parent.GetParameters().maxSegments - 1) * 6));
 
 		m_indexBuffer = m_device.CreateIndexBuffer(
 			newCapacity,
@@ -352,6 +440,11 @@ namespace mmo
 		return m_boundingBox;
 	}
 
+	const AABB& RibbonTrail::GetWorldBoundingBox(bool) const
+	{
+		return m_boundingBox;
+	}
+
 	float RibbonTrail::GetBoundingRadius() const
 	{
 		return m_boundingBox.GetExtents().GetLength();
@@ -385,12 +478,16 @@ namespace mmo
 			Camera* camera = m_scene->GetCamera(static_cast<uint32>(0));
 			if (camera)
 			{
-				m_renderable->RebuildBuffers(m_segments, *camera, m_parameters);
+				m_renderable->RebuildBuffers(RoundRibbonSegments(m_segments), *camera, m_parameters);
 			}
 		}
 	}
 
-	void RibbonTrail::PopulateRenderQueue(RenderQueue& queue)
+	void RibbonTrail::PopulateRenderQueue(RenderQueue&)
+	{
+	}
+
+	void RibbonTrail::Queue(RenderQueue& queue)
 	{
 		// Only add to render queue if we have enough segments and a material
 		if (m_segments.size() >= 2 && m_material && m_renderable->IsReady())

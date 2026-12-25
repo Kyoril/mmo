@@ -258,6 +258,12 @@ namespace mmo
 		/// Plays a cutscene for a player.
 		void HandlePlayCutscene(const proto::TriggerAction& action, TriggerContext& context);
 
+		/// Plays the animation of a one-shot emote on a unit.
+		void HandlePlayEmote(const proto::TriggerAction& action, TriggerContext& context);
+
+		/// Turns a creature towards the triggering unit or back to its spawn facing.
+		void HandleTurn(const proto::TriggerAction& action, TriggerContext& context);
+
 		/// Sends a positional sound entry to every player of a world instance within a radius.
 		/// @returns Number of players the sound was sent to.
 		uint32 PlaySoundAtPosition(WorldInstance& world, uint32 sound, const Vector3& position, float radius);
@@ -268,6 +274,13 @@ namespace mmo
 		///        false so an observing GM never influences an encounter; only message delivery passes true.
 		/// @return Vector of alive player units (possibly empty).
 		std::vector<GameUnitS*> GetPlayersInWorld(WorldInstance* world, bool includeObservers = false) const;
+
+		/// Collects the players a random player target may pick from. In a dungeon that is everyone
+		/// alive in it. On a persistent map a creature in combat only picks from the players it is
+		/// fighting, so a world boss never strikes someone at the other end of the map.
+		/// @param context The trigger context.
+		/// @return Vector of alive player units (possibly empty).
+		std::vector<GameUnitS*> GetPlayersForRandomTarget(TriggerContext& context) const;
 
 		/// Invokes a callback for each target an action resolves to. For most targets this is a single
 		/// object; for the AllPlayers target it is every player in the instance.

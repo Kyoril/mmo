@@ -796,6 +796,18 @@ namespace mmo
 		return std::make_shared<VertexBufferD3D11>(*this, vertexCount, vertexSize, usage, initialData);
 	}
 
+	VertexBufferPtr GraphicsDeviceD3D11::CreateWritableVertexBuffer(const size_t vertexCount, const size_t vertexSize)
+	{
+		auto buffer = std::make_shared<VertexBufferD3D11>(*this, static_cast<uint32>(vertexCount), static_cast<uint32>(vertexSize));
+		if (!buffer->IsValid())
+		{
+			WLOG("Failed to create a vertex buffer of " << vertexCount << " vertices that shaders can write");
+			return nullptr;
+		}
+
+		return buffer;
+	}
+
 	IndexBufferPtr GraphicsDeviceD3D11::CreateIndexBuffer(size_t indexCount, IndexBufferSize indexSize, BufferUsage usage, const void * initialData)
 	{
 		return std::make_shared<IndexBufferD3D11>(*this, indexCount, indexSize, usage, initialData);
@@ -895,7 +907,7 @@ namespace mmo
 		m_totalPrimitiveCount += vertexCount / 3;
 	}
 
-	void GraphicsDeviceD3D11::DrawIndexed(const uint32 startIndex, const uint32 endIndex)
+	void GraphicsDeviceD3D11::DrawIndexed(const uint32 startIndex, const uint32 endIndex, const int32 baseVertex)
 	{
 		UpdateCurrentRasterizerState();
 		UpdateDepthStencilState();
@@ -905,7 +917,7 @@ namespace mmo
 
 		// Execute draw command
 		const uint32 indexCount = endIndex == 0 ? m_indexCount - startIndex : endIndex - startIndex;
-		m_immContext->DrawIndexed(indexCount, startIndex, 0);
+		m_immContext->DrawIndexed(indexCount, startIndex, baseVertex);
 		m_batchCount++;
 		++m_totalDrawCount;
 		m_totalPrimitiveCount += indexCount / 3;
@@ -1785,7 +1797,7 @@ namespace mmo
 			if (operation.indexData)
 			{
 				operation.indexData->indexBuffer->Set(0);
-				DrawIndexed(operation.indexData->indexStart, operation.indexData->indexStart + operation.indexData->indexCount);
+				DrawIndexed(operation.indexData->indexStart, operation.indexData->indexStart + operation.indexData->indexCount, operation.baseVertex);
 			}
 			else
 			{

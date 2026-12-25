@@ -29,7 +29,10 @@ namespace mmo
 		Groups,
 
 		/// Decides on which world node and in which shard a character plays.
-		Placement
+		Placement,
+
+		/// Owns what concerns the whole realm: message of the day, time of day, shutdown, switched features.
+		Operations
 	};
 
 	/// Identifies a part of the realm that holds client connections.
@@ -38,7 +41,7 @@ namespace mmo
 	/// The worker in a realm that is one process.
 	constexpr WorkerId LocalWorker = 1;
 
-	/// Where a message comes from or goes to: a service or a worker.
+	/// Where a message comes from or goes to: a service, a worker or the REST API.
 	class Endpoint final
 	{
 	public:
@@ -47,6 +50,9 @@ namespace mmo
 
 		/// Gets the endpoint of a worker.
 		[[nodiscard]] static constexpr Endpoint Worker(const WorkerId worker) { return Endpoint(Kind::Worker, worker); }
+
+		/// Gets the endpoint of the REST API. It asks others, nobody sends it anything but answers.
+		[[nodiscard]] static constexpr Endpoint Rest() { return Endpoint(Kind::Rest, 0); }
 
 		/// Whether this is a worker.
 		[[nodiscard]] constexpr bool IsWorker() const { return m_kind == Kind::Worker; }
@@ -63,14 +69,23 @@ namespace mmo
 		/// Writes the endpoint in readable form for the log.
 		friend std::ostream& operator<<(std::ostream& stream, const Endpoint& endpoint)
 		{
-			return stream << (endpoint.m_kind == Kind::Service ? "service " : "worker ") << endpoint.m_id;
+			switch (endpoint.m_kind)
+			{
+			case Kind::Service:
+				return stream << "service " << endpoint.m_id;
+			case Kind::Worker:
+				return stream << "worker " << endpoint.m_id;
+			default:
+				return stream << "REST API";
+			}
 		}
 
 	private:
 		enum class Kind : uint8
 		{
 			Service,
-			Worker
+			Worker,
+			Rest
 		};
 
 		constexpr Endpoint(const Kind kind, const uint16 id)

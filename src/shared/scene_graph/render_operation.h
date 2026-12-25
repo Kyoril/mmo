@@ -26,6 +26,7 @@ namespace mmo
 			vertexFormat = VertexFormat::PosColor;
 			vertexData = nullptr;
 			indexData = nullptr;
+			baseVertex = 0;
 			material.reset();
 			pixelShaderType = PixelShaderType::Forward;
 			vertexConstantBuffers.clear();
@@ -44,6 +45,9 @@ namespace mmo
 		VertexData* vertexData{ nullptr };
 
 		IndexData* indexData{ nullptr };
+
+		/// @brief Added to every index of a draw without instancing, for geometry that shares a vertex buffer.
+		int32 baseVertex{ 0 };
 
 		MaterialPtr material{nullptr};
 

@@ -35,6 +35,39 @@ namespace mmo
 		VERIFY(SUCCEEDED(D3DDevice.CreateBuffer(&bufferDesc, initialData == nullptr ? nullptr : &initData, &m_buffer)));
 	}
 
+	VertexBufferD3D11::VertexBufferD3D11(GraphicsDeviceD3D11& device, const uint32 vertexCount, const uint32 vertexSize)
+		: VertexBuffer(vertexCount, vertexSize, BufferUsage::StaticWriteOnly)
+		, m_device(device)
+	{
+		D3D11_BUFFER_DESC bufferDesc = {};
+		bufferDesc.Usage = D3D11_USAGE_DEFAULT;
+		bufferDesc.ByteWidth = m_vertexSize * m_vertexCount;
+		bufferDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER | D3D11_BIND_UNORDERED_ACCESS;
+		bufferDesc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+
+		D3D11_UNORDERED_ACCESS_VIEW_DESC viewDesc = {};
+		viewDesc.Format = DXGI_FORMAT_R32_TYPELESS;
+		viewDesc.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+		viewDesc.Buffer.NumElements = bufferDesc.ByteWidth / 4;
+		viewDesc.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+
+		ID3D11Device& d3dDevice = m_device;
+		if (FAILED(d3dDevice.CreateBuffer(&bufferDesc, nullptr, &m_buffer))
+			|| FAILED(d3dDevice.CreateUnorderedAccessView(m_buffer.Get(), &viewDesc, &m_writeView)))
+		{
+			m_buffer.Reset();
+		}
+	}
+
+	void VertexBufferD3D11::BindWritable(const uint32 slot)
+	{
+		ASSERT_MAIN_THREAD();
+		ASSERT(m_writeView);
+
+		ID3D11DeviceContext& context = m_device;
+		context.CSSetUnorderedAccessViews(slot, 1, m_writeView.GetAddressOf(), nullptr);
+	}
+
 	void * VertexBufferD3D11::Map(const LockOptions lock)
 	{
 		// Maps the immediate context — main-thread-only (see docs/threading.md).

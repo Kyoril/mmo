@@ -144,6 +144,8 @@ services:
       - NODE_PLAYER_PORT=8140
       # Only if players reach the node under another port than it listens on. 0 = the same.
       - NODE_PUBLIC_PORT=0
+      # How long packets to a player are collected to go out in one write. More saves CPU and adds as much delay.
+      - NODE_SEND_INTERVAL_MS=10
       - DATA_DIR=/server-data/data
       - NAV_DIR=/server-data/nav
       - WORLD_DATA_DIR=/server-data/client

@@ -9,14 +9,29 @@
 #include <ranges>
 
 #include "skeleton_mgr.h"
+#include "skinned_shadow_geometry.h"
 #include "graphics/vertex_index_data.h"
 #include "log/default_log_levels.h"
 
 
 namespace mmo
 {
+	Mesh::Mesh(String name)
+		: m_name(std::move(name))
+	{
+	}
+
+	Mesh::~Mesh() = default;
+
+	void Mesh::SetSkinnedShadowGeometry(std::unique_ptr<SkinnedShadowGeometry> geometry)
+	{
+		m_skinnedShadowGeometry = std::move(geometry);
+	}
+
 	SubMesh & Mesh::CreateSubMesh()
 	{
+		m_skinnedShadowGeometry.reset();
+
 		auto subMesh = std::make_unique<SubMesh>(*this);
 		m_subMeshes.emplace_back(std::move(subMesh));
 
@@ -77,6 +92,8 @@ namespace mmo
 
 	void Mesh::DestroySubMesh(const uint16 index)
 	{
+		m_skinnedShadowGeometry.reset();
+
 		// Get iterator and advance
 		auto subMeshIt = m_subMeshes.begin();
 		if (index > 0)

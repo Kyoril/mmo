@@ -4,20 +4,21 @@
 
 #include "cluster_report.h"
 #include "database.h"
-#include "motd_manager.h"
-#include "shard_service.h"
-#include "shutdown_manager.h"
-#include "time_of_day_manager.h"
+#include "rest_forms.h"
+#include "services/directory/directory_messages.h"
+#include "services/operations/operations_messages.h"
+#include "services/placement/placement_messages.h"
 #include "web_service.h"
-#include "world.h"
-#include "world_manager.h"
-#include "player.h"
-#include "player_manager.h"
-#include "game/subsystem.h"
-#include "game/shutdown_countdown.h"
+#include "sessions/world.h"
+#include "sessions/world_manager.h"
+
 #include "base/clock.h"
-#include "log/default_log_levels.h"
+#include "base/localization.h"
+#include "game/shard_list.h"
+#include "game/shutdown_countdown.h"
+#include "game/subsystem.h"
 #include "game/time_of_day.h"
+#include "log/default_log_levels.h"
 
 #include "nlohmann/json.hpp"
 
@@ -28,737 +29,549 @@ using json = nlohmann::json;
 
 namespace mmo
 {
+	// These are no methods: the caller may have hung up, and its WebClient be gone, before a service answers.
 	namespace
 	{
+		using Request = net::http::IncomingRequest;
+		using Status = net::http::OutgoingAnswer;
+		using Answer = std::shared_ptr<web::PendingAnswer>;
+
+		constexpr Endpoint Operations = Endpoint::Service(ServiceId::Operations);
+		constexpr Endpoint Placement = Endpoint::Service(ServiceId::Placement);
+
 		void SendJsonResponse(web::WebResponse& response, const json& jsonObject)
 		{
 			const std::string jsonStr = jsonObject.dump();
 			response.finishWithContent("application/json", jsonStr.data(), jsonStr.size());
 		}
 
-		json TimeOfDayToJson(const TimeOfDayManager& manager)
+		void sendJson(const Answer& answer, const json& content, const Status::Status status = Status::OK)
 		{
-			const GameTime timeOfDay = manager.GetTimeOfDay();
+			// Names and texts come from players and the database. A broken one must not end the server.
+			answer->Send(status, "application/json", content.dump(-1, ' ', false, json::error_handler_t::replace));
+		}
+
+		void sendRefusal(const Answer& answer, const Status::Status status, const char* const code, const String& message)
+		{
+			sendJson(answer, { { "status", code }, { "message", message } }, status);
+		}
+
+		void sendUnavailable(const Answer& answer)
+		{
+			sendRefusal(answer, Status::ServiceUnavailable, "UNAVAILABLE", "The realm did not answer in time");
+		}
+
+		/// Asks a service. The handler is only called if it answers.
+		template<class T, class Handler>
+		void ask(WebService& service, const Endpoint receiver, const T& request, const Answer& answer, Handler handler)
+		{
+			service.GetMessageBus().Request(Endpoint::Rest(), receiver, request, [answer, handler = std::move(handler)](const std::optional<typename T::Answer>& result)
+			{
+				if (!result)
+				{
+					sendUnavailable(answer);
+					return;
+				}
+				handler(*result);
+			});
+		}
+
+		json toJson(const RealmStateKnown& state)
+		{
+			return {
+				{ "time", FormatTimeOfDay(state.timeOfDay) },
+				{ "timeOfDayMs", state.timeOfDay },
+				{ "systemTime", FormatTimeOfDay(state.systemTimeOfDay) },
+				{ "offsetMs", state.offset },
+				{ "overridden", state.isTimeOverridden != 0 }
+			};
+		}
+
+		/// Finds the world node with the given name ('name'), or returns 0.
+		NodeId findNode(WebService& service, const Request& request)
+		{
+			const auto& arguments = request.getPostFormArguments();
+			const auto name = arguments.find("name");
+			const std::shared_ptr<World> world = name != arguments.end() ? service.GetWorldManager().GetWorldByName(name->second) : nullptr;
+			return world ? world->GetNodeId() : 0;
+		}
+
+		/// Reads the id of a shard as a text that no shard matches if there is none. An empty one would match any.
+		String readShard(const Request& request)
+		{
+			return ReadShardId(request.getPostFormArguments()).value_or(InstanceId{}).to_string();
+		}
+
+		void sendBadCountdown(const Answer& answer)
+		{
+			sendRefusal(answer, Status::BadRequest, "INVALID_COUNTDOWN", "The countdown is a number of seconds");
+		}
+
+		void getMotd(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Operations, AskRealmState(), answer, [answer](const RealmStateKnown& state) { sendJson(answer, { { "message", state.motd } }); });
+		}
+
+		void setMotd(WebService& service, const Request& request, const Answer& answer)
+		{
+			const auto& arguments = request.getPostFormArguments();
+			const auto message = arguments.find("message");
+			if (message == arguments.end())
+			{
+				sendRefusal(answer, Status::BadRequest, "MISSING_PARAMETER", "Missing parameter 'message'");
+				return;
+			}
+
+			ask(service, Operations, SetMotd{ message->second }, answer, [answer](const MotdStored& result)
+			{
+				if (result.isStored == 0)
+				{
+					sendRefusal(answer, Status::InternalServerError, "INTERNAL_SERVER_ERROR", "Failed to update MOTD");
+					return;
+				}
+				sendJson(answer, { { "status", "SUCCESS" }, { "message", "MOTD updated successfully" } });
+			});
+		}
+
+		void getShutdown(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Operations, AskRealmState(), answer, [answer](const RealmStateKnown& state)
+			{
+				sendJson(answer, {
+					{ "pending", state.shutdown == ShutdownState::Pending },
+					{ "shuttingDown", state.shutdown == ShutdownState::ShuttingDown },
+					{ "remaining", state.remainingSeconds }
+				});
+			});
+		}
+
+		void sendShuttingDown(const Answer& answer)
+		{
+			sendRefusal(answer, Status::Conflict, "SHUTTING_DOWN", "The realm is already shutting down");
+		}
+
+		void scheduleShutdown(WebService& service, const Request& request, const Answer& answer)
+		{
+			uint32 seconds = 0;
+			const auto& arguments = request.getPostFormArguments();
+			if (const auto it = arguments.find("delay"); it != arguments.end() && !it->second.empty())
+			{
+				const String& text = it->second;
+				const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), seconds);
+				if (error != std::errc() || end != text.data() + text.size() || seconds > MaxShutdownDelaySeconds)
+				{
+					sendRefusal(answer, Status::BadRequest, "INVALID_PARAMETER", "delay must be a whole number of seconds between 0 and " + std::to_string(MaxShutdownDelaySeconds));
+					return;
+				}
+			}
+
+			ask(service, Operations, ScheduleShutdown{ seconds }, answer, [answer, seconds](const ShutdownOrdered& result)
+			{
+				if (result.isDone == 0)
+				{
+					sendShuttingDown(answer);
+					return;
+				}
+				ILOG("Realm shutdown scheduled via web API in " << seconds << " seconds");
+				sendJson(answer, { { "status", "SUCCESS" }, { "delay", seconds } });
+			});
+		}
+
+		void cancelShutdown(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Operations, CancelRealmShutdown(), answer, [answer](const ShutdownOrdered& result)
+			{
+				if (result.isDone != 0)
+				{
+					ILOG("Realm shutdown cancelled via web API");
+					sendJson(answer, { { "status", "SUCCESS" } });
+				}
+				else if (result.shutdown == ShutdownState::ShuttingDown)
+				{
+					sendShuttingDown(answer);
+				}
+				else
+				{
+					sendRefusal(answer, Status::Conflict, "NOT_PENDING", "No shutdown is pending");
+				}
+			});
+		}
+
+		void getTimeOfDay(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Operations, AskRealmState(), answer, [answer](const RealmStateKnown& state) { sendJson(answer, toJson(state)); });
+		}
+
+		void setTimeOfDay(WebService& service, const Request& request, const Answer& answer)
+		{
+			const auto& arguments = request.getPostFormArguments();
+			const auto timeIt = arguments.find("time");
+			const auto resetIt = arguments.find("reset");
+			const auto transitionIt = arguments.find("transition");
+
+			ChangeTimeOfDay change;
+			change.isReset = resetIt != arguments.end() && (resetIt->second == "1" || resetIt->second == "true");
+			if (change.isReset == 0)
+			{
+				if (timeIt == arguments.end() || timeIt->second.empty())
+				{
+					sendRefusal(answer, Status::BadRequest, "MISSING_PARAMETER", "Missing parameter 'time' (HH:MM[:SS]) or 'reset=1'");
+					return;
+				}
+				if (!ParseTimeOfDay(timeIt->second, change.timeOfDay))
+				{
+					sendRefusal(answer, Status::BadRequest, "INVALID_PARAMETER", "Parameter 'time' must be a 24 hour time of day formatted as HH:MM[:SS]");
+					return;
+				}
+			}
+
+			// Transition length in seconds, optional
+			change.transitionMs = DefaultTimeOfDayTransitionMs;
+			if (transitionIt != arguments.end() && !transitionIt->second.empty())
+			{
+				const String& text = transitionIt->second;
+				if (text.size() > 2 || !std::all_of(text.begin(), text.end(), [](const char c) { return c >= '0' && c <= '9'; })
+					|| std::stoul(text) * 1000 > MaxTimeOfDayTransitionMs)
+				{
+					sendRefusal(answer, Status::BadRequest, "INVALID_PARAMETER", "Parameter 'transition' must be a whole number of seconds (0-60)");
+					return;
+				}
+				change.transitionMs = static_cast<uint32>(std::stoul(text)) * 1000;
+			}
+
+			ask(service, Operations, change, answer, [answer](const RealmStateKnown& state)
+			{
+				json content = toJson(state);
+				content["status"] = "SUCCESS";
+				sendJson(answer, content);
+			});
+		}
+
+		void setSubsystem(WebService& service, const Request& request, const Answer& answer)
+		{
+			const auto& arguments = request.getPostFormArguments();
+			const auto nameIt = arguments.find("name");
+			const auto enabledIt = arguments.find("enabled");
+			if (nameIt == arguments.end() || enabledIt == arguments.end())
+			{
+				sendRefusal(answer, Status::BadRequest, "MISSING_PARAMETER", "Expected parameters 'name' and 'enabled'");
+				return;
+			}
+
+			const String name = nameIt->second;
+			const auto sendUnknown = [answer, name]() { sendRefusal(answer, Status::BadRequest, "UNKNOWN_SUBSYSTEM", "Unknown subsystem '" + name + "'"); };
+			game::Subsystem subsystem;
+			if (!game::FindSubsystemByName(name.c_str(), subsystem))
+			{
+				sendUnknown();
+				return;
+			}
+
+			const bool isEnabled = enabledIt->second == "1" || enabledIt->second == "true";
+			ask(service, Operations, SwitchSubsystem{ static_cast<uint8>(subsystem), isEnabled }, answer, [answer, name, isEnabled, sendUnknown](const SubsystemSwitchedDone& result)
+			{
+				if (result.isKnown == 0)
+				{
+					sendUnknown();
+					return;
+				}
+				sendJson(answer, { { "status", "SUCCESS" }, { "subsystem", name }, { "enabled", isEnabled } });
+			});
+		}
+
+		void getCluster(WebService& service, const Request&, const Answer& answer)
+		{
+			service.GetClusterReport().Get([answer](const String* const report)
+			{
+				if (!report)
+				{
+					sendUnavailable(answer);
+					return;
+				}
+				answer->Send(Status::OK, "application/json", *report);
+			});
+		}
+
+		void getShards(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Placement, DescribeCluster(), answer, [&service, answer](const ClusterDescription& cluster)
+			{
+				json content = { { "shards", json::array() }, { "queues", json::array() } };
+				for (const DescribedShard& shard : cluster.shards)
+				{
+					const std::shared_ptr<World> node = service.GetWorldManager().GetWorldById(shard.node);
+					json entry = {
+						{ "id", shard.id.to_string() },
+						{ "map", shard.map },
+						{ "node", shard.node },
+						{ "state", GetShardStateName(static_cast<ShardState>(shard.state)) },
+						{ "players", shard.players },
+						{ "direct", node && node->IsDirect() },
+						{ "languages", json::object() }
+					};
+					if (shard.isClosing != 0)
+					{
+						entry["closesIn"] = shard.closesIn;
+					}
+					for (const auto& [locale, players] : shard.languages)
+					{
+						entry["languages"][LocaleCode(static_cast<LocaleIndex>(locale))] = players;
+					}
+					content["shards"].push_back(std::move(entry));
+				}
+				for (const auto& [map, length] : cluster.queues)
+				{
+					content["queues"].push_back({ { "map", map }, { "length", length } });
+				}
+				sendJson(answer, content);
+			});
+		}
+
+		void drainShard(WebService& service, const Request& request, const Answer& answer)
+		{
+			ask(service, Placement, DrainShard{ readShard(request) }, answer, [&service, answer](const OrderResult& result)
+			{
+				if (result.isDone == 0)
+				{
+					sendRefusal(answer, Status::NotFound, "UNKNOWN_SHARD", "There is no such shard");
+					return;
+				}
+				service.GetClusterReport().Invalidate();
+				sendJson(answer, { { "status", "SUCCESS" } });
+			});
+		}
+
+		void closeShard(WebService& service, const Request& request, const Answer& answer)
+		{
+			const std::optional<uint32> countdown = ReadCountdown(request.getPostFormArguments());
+			if (!countdown)
+			{
+				sendBadCountdown(answer);
+				return;
+			}
+
+			ask(service, Placement, CloseShard{ readShard(request), *countdown }, answer, [&service, answer](const OrderResult& result)
+			{
+				if (result.isDone == 0)
+				{
+					sendRefusal(answer, result.isUnknown != 0 ? Status::NotFound : Status::Conflict, result.isUnknown != 0 ? "UNKNOWN_SHARD" : "NOT_POSSIBLE", result.refusal);
+					return;
+				}
+				service.GetClusterReport().Invalidate();
+				sendJson(answer, { { "status", "SUCCESS" }, { "closesIn", result.seconds } });
+			});
+		}
+
+		void sendNodes(WebService& service, const ClusterDescription& cluster, const std::vector<String>& names, const Answer& answer)
+		{
+			json content = { { "nodes", json::array() } };
+			auto name = names.begin();
+			for (const DescribedNode& node : cluster.nodes)
+			{
+				const std::shared_ptr<World> world = service.GetWorldManager().GetWorldById(node.id);
+				json players = json::array();
+				for (size_t i = 0; i < node.dungeonPlayers.size() && name != names.end(); ++i, ++name)
+				{
+					if (!name->empty())
+					{
+						players.push_back(*name);
+					}
+				}
+				content["nodes"].push_back({
+					{ "id", node.id },
+					{ "name", world ? world->GetWorldName() : String() },
+					{ "state", node.isRetiring != 0 ? "retiring" : "active" },
+					{ "players", node.players },
+					{ "capacity", node.capacity },
+					{ "shards", node.shards },
+					{ "dungeons", node.instances > node.shards ? node.instances - node.shards : 0 },
+					{ "dungeonPlayers", std::move(players) }
+				});
+			}
+			sendJson(answer, content);
+		}
+
+		void getNodes(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Placement, DescribeCluster(), answer, [&service, answer](const ClusterDescription& cluster)
+			{
+				NameCharacters inDungeons;
+				for (const DescribedNode& node : cluster.nodes)
+				{
+					inDungeons.characters.insert(inDungeons.characters.end(), node.dungeonPlayers.begin(), node.dungeonPlayers.end());
+				}
+				if (inDungeons.characters.empty())
+				{
+					sendNodes(service, cluster, {}, answer);
+					return;
+				}
+				ask(service, Endpoint::Service(ServiceId::Directory), inDungeons, answer, [&service, answer, cluster](const CharactersNamed& result)
+				{
+					sendNodes(service, cluster, result.names, answer);
+				});
+			});
+		}
+
+		void retireNode(WebService& service, const Request& request, const Answer& answer)
+		{
+			const std::optional<uint32> countdown = ReadCountdown(request.getPostFormArguments());
+			if (!countdown)
+			{
+				sendBadCountdown(answer);
+				return;
+			}
+
+			ask(service, Placement, RetireNode{ findNode(service, request), *countdown }, answer, [&service, answer](const OrderResult& result)
+			{
+				if (result.isDone == 0)
+				{
+					sendRefusal(answer, result.isUnknown != 0 ? Status::NotFound : Status::Conflict, result.isUnknown != 0 ? "UNKNOWN_NODE" : "NOT_POSSIBLE", result.refusal);
+					return;
+				}
+				service.GetClusterReport().Invalidate();
+				sendJson(answer, { { "status", "SUCCESS" }, { "players", result.players }, { "newShards", result.newShards }, { "countdown", result.seconds } });
+			});
+		}
+
+		void cancelRetiring(WebService& service, const Request& request, const Answer& answer)
+		{
+			ask(service, Placement, KeepNode{ findNode(service, request) }, answer, [&service, answer](const OrderResult& result)
+			{
+				if (result.isDone == 0)
+				{
+					sendRefusal(answer, Status::NotFound, "NOT_RETIRING", "No such node is retiring, or it is shutting down already");
+					return;
+				}
+				service.GetClusterReport().Invalidate();
+				sendJson(answer, { { "status", "SUCCESS" } });
+			});
+		}
+
+		std::pair<BigNumber, BigNumber> calculateSV(String& id, String& password)
+		{
+			std::transform(id.begin(), id.end(), id.begin(), ::toupper);
+			std::transform(password.begin(), password.end(), password.begin(), ::toupper);
+
+			// Calculate auth hash
+			const std::string authString = id + ":" + password;
+			const SHA1Hash authHash = sha1(authString.c_str(), authString.size());
+
+			BigNumber s;
+			s.setRand(32 * 8);
+
+			HashGeneratorSha1 gen;
+
+			// Calculate x
+			BigNumber x;
+			gen.update((const char*)s.asByteArray().data(), s.getNumBytes());
+			gen.update((const char*)authHash.data(), authHash.size());
+			const SHA1Hash x_hash = gen.finalize();
+			x.setBinary(x_hash.data(), x_hash.size());
+
+			// Calculate v
+			BigNumber v = constants::srp::g.modExp(x, constants::srp::N);
+			return std::make_pair(s, v);
+		}
+
+		void createWorld(WebService& service, const net::http::IncomingRequest& request, web::WebResponse& response)
+		{
+			const auto& arguments = request.getPostFormArguments();
+			const auto accountIdIt = arguments.find("id");
+			const auto accountPassIt = arguments.find("password");
 
 			json jsonResponse;
-			jsonResponse["time"] = FormatTimeOfDay(timeOfDay);
-			jsonResponse["timeOfDayMs"] = timeOfDay;
-			jsonResponse["systemTime"] = FormatTimeOfDay(manager.GetSystemTimeOfDay());
-			jsonResponse["offsetMs"] = manager.GetOffset();
-			jsonResponse["overridden"] = manager.IsOverridden();
-			return jsonResponse;
+
+			if (accountIdIt == arguments.end() || accountIdIt->second.empty())
+			{
+				response.setStatus(net::http::OutgoingAnswer::BadRequest);
+				jsonResponse["status"] = "MISSING_PARAMETER";
+				jsonResponse["message"] = "Missing parameter 'id'";
+				SendJsonResponse(response, jsonResponse);
+				return;
+			}
+
+			if (accountPassIt == arguments.end() || accountPassIt->second.empty())
+			{
+				response.setStatus(net::http::OutgoingAnswer::BadRequest);
+				jsonResponse["status"] = "MISSING_PARAMETER";
+				jsonResponse["message"] = "Missing parameter 'password'";
+				SendJsonResponse(response, jsonResponse);
+				return;
+			}
+
+			// Generate salt and verifier data
+			String id = accountIdIt->second;
+			String password = accountPassIt->second;
+			const auto [s, v] = calculateSV(id, password);
+
+			// Execute
+			if (const auto result = service.GetDatabase().CreateWorld(id, s.asHexStr(), v.asHexStr()))
+			{
+				if (*result == WorldCreationResult::WorldNameAlreadyInUse)
+				{
+					response.setStatus(net::http::OutgoingAnswer::Conflict);
+					jsonResponse["status"] = "WORLD_NAME_ALREADY_IN_USE";
+					jsonResponse["message"] = "World name already in use";
+					SendJsonResponse(response, jsonResponse);
+					return;
+				}
+
+				if (*result == WorldCreationResult::Success)
+				{
+					service.GetClusterReport().AddRegisteredNode(id);
+					SendJsonResponse(response, jsonResponse);
+					return;
+				}
+			}
+
+			response.setStatus(net::http::OutgoingAnswer::InternalServerError);
+			jsonResponse["status"] = "INTERNAL_SERVER_ERROR";
+			SendJsonResponse(response, jsonResponse);
 		}
 	}
 
-	WebClient::WebClient(WebService &webService, std::shared_ptr<Client> connection)
-		: web::WebClient(webService, connection)
+	WebClient::WebClient(WebService& webService, std::shared_ptr<Client> connection)
+		: web::WebClient(webService, std::move(connection))
 		, m_service(webService)
 	{
-		using Type = net::http::IncomingRequest::Type;
+		using Type = Request::Type;
 
-		RegisterRoute(Type::Get, "/uptime", [this](const net::http::IncomingRequest&, web::WebResponse& response)
+		RegisterRoute(Type::Get, "/uptime", [this](const Request&, web::WebResponse& response)
 		{
-			const GameTime startTime = static_cast<WebService &>(getService()).GetStartTime();
-			json jsonResponse;
-			jsonResponse["uptime"] = gameTimeToSeconds<unsigned>(GetAsyncTimeMs() - startTime);
-			SendJsonResponse(response, jsonResponse);
+			SendJsonResponse(response, { { "uptime", gameTimeToSeconds<unsigned>(GetAsyncTimeMs() - m_service.GetStartTime()) } });
 		});
+		RegisterRoute(Type::Post, "/create-world", [this](const Request& request, web::WebResponse& response) { createWorld(m_service, request, response); });
 
-		RegisterRoute(Type::Get, "/motd", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		using Handler = void (*)(WebService&, const Request&, const Answer&);
+		const auto route = [this](const Type type, const char* const path, const Handler handler)
 		{
-			handleGetMotd(req, response);
-		});
-
-		RegisterRoute(Type::Get, "/shutdown", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleGetShutdown(req, response);
-		});
-
-		RegisterRoute(Type::Post, "/shutdown/cancel", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleCancelShutdown(req, response);
-		});
-
-		RegisterRoute(Type::Post, "/shutdown", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleShutdown(req, response);
-		});
-
-		RegisterRoute(Type::Post, "/create-world", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleCreateWorld(req, response);
-		});
-
-		RegisterRoute(Type::Post, "/motd", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleSetMotd(req, response);
-		});
-
-		RegisterRoute(Type::Post, "/subsystem", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleSetSubsystem(req, response);
-		});
-
-		RegisterRoute(Type::Get, "/time-of-day", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleGetTimeOfDay(req, response);
-		});
-
-		RegisterRoute(Type::Post, "/time-of-day", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleSetTimeOfDay(req, response);
-		});
-
-		RegisterRoute(Type::Get, "/cluster", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleGetCluster(req, response);
-		});
-
-		RegisterRoute(Type::Get, "/shards", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleGetShards(req, response);
-		});
-
-		RegisterRoute(Type::Post, "/shards/drain", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleDrainShard(req, response);
-		});
-
-		RegisterRoute(Type::Get, "/nodes", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleGetNodes(req, response);
-		});
-
-		RegisterRoute(Type::Post, "/nodes/retire/cancel", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleCancelRetiring(req, response);
-		});
-
-		RegisterRoute(Type::Post, "/nodes/retire", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleRetireNode(req, response);
-		});
-
-		RegisterRoute(Type::Post, "/shards/close", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
-		{
-			handleCloseShard(req, response);
-		});
+			RegisterDeferredRoute(type, path, [&service = m_service, handler](const Request& request, const Answer& answer) { handler(service, request, answer); });
+		};
+		route(Type::Get, "/motd", getMotd);
+		route(Type::Post, "/motd", setMotd);
+		route(Type::Get, "/shutdown", getShutdown);
+		route(Type::Post, "/shutdown", scheduleShutdown);
+		route(Type::Post, "/shutdown/cancel", cancelShutdown);
+		route(Type::Post, "/subsystem", setSubsystem);
+		route(Type::Get, "/time-of-day", getTimeOfDay);
+		route(Type::Post, "/time-of-day", setTimeOfDay);
+		route(Type::Get, "/cluster", getCluster);
+		route(Type::Get, "/shards", getShards);
+		route(Type::Post, "/shards/drain", drainShard);
+		route(Type::Post, "/shards/close", closeShard);
+		route(Type::Get, "/nodes", getNodes);
+		route(Type::Post, "/nodes/retire", retireNode);
+		route(Type::Post, "/nodes/retire/cancel", cancelRetiring);
 	}
 
-	void WebClient::handleRequest(const net::http::IncomingRequest &request,
-	                              web::WebResponse &response)
+	void WebClient::handleRequest(const net::http::IncomingRequest& request, web::WebResponse& response)
 	{
-		if (!net::http::authorize(request,
-		                          [this](const std::string &name, const std::string &password) -> bool
-			{
-				(void)name;
-				const auto &expectedPassword = static_cast<WebService &>(this->getService()).GetPassword();
-				return (expectedPassword == password);
-			}))
+		if (!net::http::authorize(request, [this](const std::string&, const std::string& password) { return password == m_service.GetPassword(); }))
 		{
 			respondUnauthorized(response, "MMO Realm");
 			return;
 		}
 
 		DispatchRoute(request, response);
-	}
-
-	void WebClient::handleGetShutdown(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		const ShutdownManager* shutdown = m_service.GetShutdownManager();
-
-		json jsonResponse;
-		jsonResponse["pending"] = shutdown && shutdown->IsPending();
-		jsonResponse["shuttingDown"] = shutdown && shutdown->IsShuttingDown();
-		jsonResponse["remaining"] = shutdown ? shutdown->GetRemainingSeconds() : 0;
-		SendJsonResponse(response, jsonResponse);
-	}
-
-	void WebClient::handleShutdown(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		ShutdownManager* shutdown = m_service.GetShutdownManager();
-		if (!shutdown)
-		{
-			response.setStatus(net::http::OutgoingAnswer::ServiceUnavailable);
-
-			json jsonResponse;
-			jsonResponse["status"] = "UNAVAILABLE";
-			jsonResponse["message"] = "Shutdown is not available";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		if (shutdown->IsShuttingDown())
-		{
-			response.setStatus(net::http::OutgoingAnswer::Conflict);
-
-			json jsonResponse;
-			jsonResponse["status"] = "SHUTTING_DOWN";
-			jsonResponse["message"] = "The realm is already shutting down";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		uint32 delaySeconds = 0;
-		const auto& arguments = request.getPostFormArguments();
-		if (const auto it = arguments.find("delay"); it != arguments.end() && !it->second.empty())
-		{
-			const String& text = it->second;
-			const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), delaySeconds);
-			if (ec != std::errc() || ptr != text.data() + text.size() || delaySeconds > MaxShutdownDelaySeconds)
-			{
-				response.setStatus(net::http::OutgoingAnswer::BadRequest);
-
-				json jsonResponse;
-				jsonResponse["status"] = "INVALID_PARAMETER";
-				jsonResponse["message"] = "delay must be a whole number of seconds between 0 and " + std::to_string(MaxShutdownDelaySeconds);
-				SendJsonResponse(response, jsonResponse);
-				return;
-			}
-		}
-
-		ILOG("Realm shutdown scheduled via web API in " << delaySeconds << " seconds");
-		shutdown->Schedule(delaySeconds);
-
-		json jsonResponse;
-		jsonResponse["status"] = "SUCCESS";
-		jsonResponse["delay"] = delaySeconds;
-		SendJsonResponse(response, jsonResponse);
-	}
-
-	void WebClient::handleCancelShutdown(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		ShutdownManager* shutdown = m_service.GetShutdownManager();
-		if (shutdown && shutdown->IsShuttingDown())
-		{
-			response.setStatus(net::http::OutgoingAnswer::Conflict);
-
-			json jsonResponse;
-			jsonResponse["status"] = "SHUTTING_DOWN";
-			jsonResponse["message"] = "The realm is already shutting down";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		if (!shutdown || !shutdown->Cancel())
-		{
-			response.setStatus(net::http::OutgoingAnswer::Conflict);
-
-			json jsonResponse;
-			jsonResponse["status"] = "NOT_PENDING";
-			jsonResponse["message"] = "No shutdown is pending";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		ILOG("Realm shutdown cancelled via web API");
-
-		json jsonResponse;
-		jsonResponse["status"] = "SUCCESS";
-		SendJsonResponse(response, jsonResponse);
-	}
-
-	std::pair<BigNumber, BigNumber> calculateSV(String& id, String& password)
-	{
-		std::transform(id.begin(), id.end(), id.begin(), ::toupper);
-		std::transform(password.begin(), password.end(), password.begin(), ::toupper);
-
-		// Calculate auth hash
-		const std::string authString = id + ":" + password;
-		const SHA1Hash authHash = sha1(authString.c_str(), authString.size());
-
-		BigNumber s;
-		s.setRand(32 * 8);
-
-		HashGeneratorSha1 gen;
-
-		// Calculate x
-		BigNumber x;
-		gen.update((const char*)s.asByteArray().data(), s.getNumBytes());
-		gen.update((const char*)authHash.data(), authHash.size());
-		const SHA1Hash x_hash = gen.finalize();
-		x.setBinary(x_hash.data(), x_hash.size());
-
-		// Calculate v
-		BigNumber v = constants::srp::g.modExp(x, constants::srp::N);
-		return std::make_pair(s, v);
-	}
-	
-	void WebClient::handleCreateWorld(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		const auto& arguments = request.getPostFormArguments();
-		const auto accountIdIt = arguments.find("id");
-		const auto accountPassIt = arguments.find("password");
-
-		json jsonResponse;
-
-		if (accountIdIt == arguments.end() || accountIdIt->second.empty())
-		{
-			response.setStatus(net::http::OutgoingAnswer::BadRequest);
-			jsonResponse["status"] = "MISSING_PARAMETER";
-			jsonResponse["message"] = "Missing parameter 'id'";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		if (accountPassIt == arguments.end() || accountPassIt->second.empty())
-		{
-			response.setStatus(net::http::OutgoingAnswer::BadRequest);
-			jsonResponse["status"] = "MISSING_PARAMETER";
-			jsonResponse["message"] = "Missing parameter 'password'";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-		
-		// Generate salt and verifier data
-		String id = accountIdIt->second;
-		String password = accountPassIt->second;
-		const auto [s, v] = calculateSV(id, password);
-
-		// Execute
-		if (const auto result = m_service.GetDatabase().CreateWorld(id, s.asHexStr(), v.asHexStr()))
-		{
-			if (*result == WorldCreationResult::WorldNameAlreadyInUse)
-			{
-				response.setStatus(net::http::OutgoingAnswer::Conflict);
-				jsonResponse["status"] = "WORLD_NAME_ALREADY_IN_USE";
-				jsonResponse["message"] = "World name already in use";
-				SendJsonResponse(response, jsonResponse);
-				return;
-			}
-
-			if (*result == WorldCreationResult::Success)
-			{
-				if (ClusterReport* report = m_service.GetClusterReport())
-				{
-					report->AddRegisteredNode(id);
-				}
-				SendJsonResponse(response, jsonResponse);
-				return;
-			}
-		}
-
-		response.setStatus(net::http::OutgoingAnswer::InternalServerError);
-		jsonResponse["status"] = "INTERNAL_SERVER_ERROR";
-		SendJsonResponse(response, jsonResponse);
-	}
-	
-	void WebClient::handleGetMotd(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		const String& motd = m_service.GetMOTDManager().GetMessageOfTheDay();
-
-		json jsonResponse;
-		jsonResponse["message"] = motd;
-		SendJsonResponse(response, jsonResponse);
-	}
-	
-	void WebClient::handleSetMotd(const net::http::IncomingRequest& request, web::WebResponse& response) const 
-	{
-		const auto& arguments = request.getPostFormArguments();
-		const auto messageIt = arguments.find("message");
-
-		json jsonResponse;
-
-		if (messageIt == arguments.end())
-		{
-			response.setStatus(net::http::OutgoingAnswer::BadRequest);
-			jsonResponse["status"] = "MISSING_PARAMETER";
-			jsonResponse["message"] = "Missing parameter 'message'";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-		
-		try
-		{
-			// Update the MOTD through the manager
-			// Player notifications are now handled via signal/slot
-			if (m_service.GetMOTDManager().SetMessageOfTheDay(messageIt->second))
-			{
-				jsonResponse["status"] = "SUCCESS";
-				jsonResponse["message"] = "MOTD updated successfully";
-				SendJsonResponse(response, jsonResponse);
-			}
-			else
-			{
-				response.setStatus(net::http::OutgoingAnswer::InternalServerError);
-				jsonResponse["status"] = "INTERNAL_SERVER_ERROR";
-				jsonResponse["message"] = "Failed to update MOTD";
-				SendJsonResponse(response, jsonResponse);
-			}
-		}
-		catch (const std::exception& ex)
-		{
-			ELOG("Failed to update MOTD: " << ex.what());
-			response.setStatus(net::http::OutgoingAnswer::InternalServerError);
-			jsonResponse["status"] = "INTERNAL_SERVER_ERROR";
-			jsonResponse["message"] = "Failed to update MOTD due to an exception";
-			SendJsonResponse(response, jsonResponse);
-		}
-	}
-
-	void WebClient::handleGetTimeOfDay(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		SendJsonResponse(response, TimeOfDayToJson(m_service.GetTimeOfDayManager()));
-	}
-
-	void WebClient::handleSetTimeOfDay(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		const auto& arguments = request.getPostFormArguments();
-		const auto timeIt = arguments.find("time");
-		const auto resetIt = arguments.find("reset");
-		const auto transitionIt = arguments.find("transition");
-
-		json jsonResponse;
-
-		const bool reset = resetIt != arguments.end() && (resetIt->second == "1" || resetIt->second == "true");
-
-		GameTime timeOfDay = 0;
-		if (!reset)
-		{
-			if (timeIt == arguments.end() || timeIt->second.empty())
-			{
-				response.setStatus(net::http::OutgoingAnswer::BadRequest);
-				jsonResponse["status"] = "MISSING_PARAMETER";
-				jsonResponse["message"] = "Missing parameter 'time' (HH:MM[:SS]) or 'reset=1'";
-				SendJsonResponse(response, jsonResponse);
-				return;
-			}
-
-			if (!ParseTimeOfDay(timeIt->second, timeOfDay))
-			{
-				response.setStatus(net::http::OutgoingAnswer::BadRequest);
-				jsonResponse["status"] = "INVALID_PARAMETER";
-				jsonResponse["message"] = "Parameter 'time' must be a 24 hour time of day formatted as HH:MM[:SS]";
-				SendJsonResponse(response, jsonResponse);
-				return;
-			}
-		}
-
-		// Transition length in seconds, optional
-		uint32 transitionMs = DefaultTimeOfDayTransitionMs;
-		if (transitionIt != arguments.end() && !transitionIt->second.empty())
-		{
-			const std::string& text = transitionIt->second;
-			if (text.size() > 2 || !std::all_of(text.begin(), text.end(), [](const char c) { return c >= '0' && c <= '9'; })
-				|| std::stoul(text) * 1000 > MaxTimeOfDayTransitionMs)
-			{
-				response.setStatus(net::http::OutgoingAnswer::BadRequest);
-				jsonResponse["status"] = "INVALID_PARAMETER";
-				jsonResponse["message"] = "Parameter 'transition' must be a whole number of seconds (0-60)";
-				SendJsonResponse(response, jsonResponse);
-				return;
-			}
-
-			transitionMs = static_cast<uint32>(std::stoul(text)) * 1000;
-		}
-
-		TimeOfDayManager& manager = m_service.GetTimeOfDayManager();
-		if (reset)
-		{
-			manager.Reset(transitionMs);
-		}
-		else
-		{
-			manager.SetTimeOfDay(timeOfDay, transitionMs);
-		}
-
-		jsonResponse = TimeOfDayToJson(manager);
-		jsonResponse["status"] = "SUCCESS";
-		SendJsonResponse(response, jsonResponse);
-	}
-	void WebClient::handleSetSubsystem(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		const auto& arguments = request.getPostFormArguments();
-		const auto nameIt = arguments.find("name");
-		const auto enabledIt = arguments.find("enabled");
-
-		json jsonResponse;
-		if (nameIt == arguments.end() || enabledIt == arguments.end())
-		{
-			response.setStatus(net::http::OutgoingAnswer::BadRequest);
-			jsonResponse["status"] = "MISSING_PARAMETER";
-			jsonResponse["message"] = "Expected parameters 'name' and 'enabled'";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		game::Subsystem subsystem;
-		if (!game::FindSubsystemByName(nameIt->second.c_str(), subsystem))
-		{
-			response.setStatus(net::http::OutgoingAnswer::BadRequest);
-			jsonResponse["status"] = "UNKNOWN_SUBSYSTEM";
-			jsonResponse["message"] = "Unknown subsystem '" + nameIt->second + "'";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		WorldManager* worldManager = m_service.GetWorldManager();
-		if (!worldManager)
-		{
-			response.setStatus(net::http::OutgoingAnswer::InternalServerError);
-			jsonResponse["status"] = "INTERNAL_SERVER_ERROR";
-			jsonResponse["message"] = "World manager not available";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		const bool enabled = enabledIt->second == "1" || enabledIt->second == "true";
-		worldManager->SetSubsystemEnabled(subsystem, enabled, m_service.GetPlayerManager());
-
-		jsonResponse["status"] = "SUCCESS";
-		jsonResponse["subsystem"] = nameIt->second;
-		jsonResponse["enabled"] = enabled;
-		SendJsonResponse(response, jsonResponse);
-	}
-
-	void WebClient::handleGetCluster(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		ClusterReport* report = m_service.GetClusterReport();
-		if (!report)
-		{
-			response.setStatus(net::http::OutgoingAnswer::ServiceUnavailable);
-
-			json jsonResponse;
-			jsonResponse["status"] = "UNAVAILABLE";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		const String& text = report->Get();
-		response.finishWithContent("application/json", text.data(), text.size());
-	}
-
-	void WebClient::InvalidateClusterReport() const
-	{
-		if (ClusterReport* report = m_service.GetClusterReport())
-		{
-			report->Invalidate();
-		}
-	}
-
-	void WebClient::handleGetShards(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		json jsonResponse;
-		jsonResponse["shards"] = json::array();
-		jsonResponse["queues"] = json::array();
-
-		if (const ShardService* shards = m_service.GetShardService())
-		{
-			for (const ShardInfo& shard : shards->GetDirectory().List())
-			{
-				json entry;
-				entry["id"] = shard.id.to_string();
-				entry["map"] = shard.mapId;
-				entry["node"] = shard.node;
-				entry["state"] = GetShardStateName(shard.state);
-				entry["players"] = shard.players;
-				if (const std::optional<GameTime> remaining = shards->GetShardClosingTime(shard.id))
-				{
-					entry["closesIn"] = *remaining / constants::OneSecond;
-				}
-				WorldManager* worlds = m_service.GetWorldManager();
-				const std::shared_ptr<World> node = worlds ? worlds->GetWorldById(shard.node) : nullptr;
-				entry["direct"] = node && node->IsDirect();
-				entry["languages"] = json::object();
-				for (const auto& [locale, players] : shard.languages)
-				{
-					entry["languages"][LocaleCode(locale)] = players;
-				}
-				jsonResponse["shards"].push_back(std::move(entry));
-			}
-
-			for (const auto& [mapId, length] : shards->GetQueues())
-			{
-				jsonResponse["queues"].push_back({ { "map", mapId }, { "length", length } });
-			}
-		}
-
-		SendJsonResponse(response, jsonResponse);
-	}
-
-	void WebClient::handleDrainShard(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		const auto& arguments = request.getPostFormArguments();
-		const auto idIt = arguments.find("id");
-		const auto id = idIt != arguments.end() ? InstanceId::from_string(idIt->second) : std::nullopt;
-
-		json jsonResponse;
-		ShardService* shards = m_service.GetShardService();
-		if (!shards || !id || !shards->Drain(*id))
-		{
-			response.setStatus(net::http::OutgoingAnswer::NotFound);
-			jsonResponse["status"] = "UNKNOWN_SHARD";
-			jsonResponse["message"] = "There is no such shard";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		InvalidateClusterReport();
-
-		jsonResponse["status"] = "SUCCESS";
-		SendJsonResponse(response, jsonResponse);
-	}
-
-	void WebClient::handleCloseShard(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		json jsonResponse;
-		ShardService* shards = m_service.GetShardService();
-		if (!shards)
-		{
-			response.setStatus(net::http::OutgoingAnswer::NotFound);
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		const auto& arguments = request.getPostFormArguments();
-		const auto idIt = arguments.find("id");
-		const auto id = idIt != arguments.end() ? InstanceId::from_string(idIt->second) : std::nullopt;
-
-		const std::optional<GameTime> countdown = ReadCountdown(request, response, *shards);
-		if (!countdown)
-		{
-			return;
-		}
-
-		const std::optional<ClosingRefusal> refusal = shards->CloseShard(id.value_or(InstanceId{}), *countdown);
-		if (refusal)
-		{
-			const bool isUnknown = refusal->reason == ClosingRefusal::Reason::UnknownShard;
-			response.setStatus(isUnknown ? net::http::OutgoingAnswer::NotFound : net::http::OutgoingAnswer::Conflict);
-			jsonResponse["status"] = isUnknown ? "UNKNOWN_SHARD" : "NOT_POSSIBLE";
-			jsonResponse["message"] = DescribeRefusal(*refusal);
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		InvalidateClusterReport();
-
-		jsonResponse["status"] = "SUCCESS";
-		jsonResponse["closesIn"] = *countdown / constants::OneSecond;
-		SendJsonResponse(response, jsonResponse);
-	}
-
-	void WebClient::handleGetNodes(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		json jsonResponse;
-		jsonResponse["nodes"] = json::array();
-
-		const ShardService* shards = m_service.GetShardService();
-		WorldManager* worlds = m_service.GetWorldManager();
-		if (shards && worlds)
-		{
-			for (const NodeInfo& node : shards->GetDirectory().ListNodes())
-			{
-				const std::shared_ptr<World> world = worlds->GetWorldById(node.id);
-				json entry;
-				entry["id"] = node.id;
-				entry["name"] = world ? world->GetWorldName() : "";
-				entry["state"] = node.isRetiring ? "retiring" : "active";
-				entry["players"] = node.players;
-				entry["capacity"] = node.playerCapacity;
-				entry["shards"] = node.shards;
-				entry["dungeons"] = node.instances > node.shards ? node.instances - node.shards : 0;
-				entry["dungeonPlayers"] = json::array();
-				for (const uint64 characterGuid : node.dungeonPlayers)
-				{
-					if (const Player* player = m_service.GetPlayerManager().GetPlayerByCharacterGuid(characterGuid))
-					{
-						entry["dungeonPlayers"].push_back(player->GetCharacterName());
-					}
-				}
-				jsonResponse["nodes"].push_back(std::move(entry));
-			}
-		}
-
-		SendJsonResponse(response, jsonResponse);
-	}
-
-	void WebClient::handleRetireNode(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		json jsonResponse;
-		ShardService* shards = m_service.GetShardService();
-		if (!shards)
-		{
-			response.setStatus(net::http::OutgoingAnswer::NotFound);
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		const std::optional<GameTime> countdown = ReadCountdown(request, response, *shards);
-		if (!countdown)
-		{
-			return;
-		}
-
-		const auto result = shards->RetireNode(FindNodeByName(request), *countdown);
-		if (const auto* refusal = std::get_if<RetireRefusal>(&result))
-		{
-			const bool isUnknown = refusal->reason == RetireRefusal::Reason::UnknownNode;
-			response.setStatus(isUnknown ? net::http::OutgoingAnswer::NotFound : net::http::OutgoingAnswer::Conflict);
-			jsonResponse["status"] = isUnknown ? "UNKNOWN_NODE" : "NOT_POSSIBLE";
-			jsonResponse["message"] = DescribeRefusal(*refusal);
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		InvalidateClusterReport();
-
-		const RetirePlan& plan = std::get<RetirePlan>(result);
-		jsonResponse["status"] = "SUCCESS";
-		jsonResponse["players"] = plan.players;
-		jsonResponse["newShards"] = plan.newShards;
-		jsonResponse["countdown"] = *countdown / constants::OneSecond;
-		SendJsonResponse(response, jsonResponse);
-	}
-
-	void WebClient::handleCancelRetiring(const net::http::IncomingRequest& request, web::WebResponse& response) const
-	{
-		json jsonResponse;
-		ShardService* shards = m_service.GetShardService();
-		if (!shards || !shards->CancelRetiring(FindNodeByName(request)))
-		{
-			response.setStatus(net::http::OutgoingAnswer::NotFound);
-			jsonResponse["status"] = "NOT_RETIRING";
-			jsonResponse["message"] = "No such node is retiring, or it is shutting down already";
-			SendJsonResponse(response, jsonResponse);
-			return;
-		}
-
-		InvalidateClusterReport();
-
-		jsonResponse["status"] = "SUCCESS";
-		SendJsonResponse(response, jsonResponse);
-	}
-
-	NodeId WebClient::FindNodeByName(const net::http::IncomingRequest& request) const
-	{
-		const auto& arguments = request.getPostFormArguments();
-		const auto name = arguments.find("name");
-		WorldManager* worlds = m_service.GetWorldManager();
-		const std::shared_ptr<World> world = name != arguments.end() && worlds ? worlds->GetWorldByName(name->second) : nullptr;
-		return world ? world->GetNodeId() : 0;
-	}
-
-	std::optional<GameTime> WebClient::ReadCountdown(const net::http::IncomingRequest& request, web::WebResponse& response, const ShardService& shards) const
-	{
-		const auto& arguments = request.getPostFormArguments();
-		const auto it = arguments.find("countdown");
-		if (it == arguments.end())
-		{
-			return shards.GetLimits().closeCountdown;
-		}
-
-		uint32 seconds = 0;
-		const auto [end, error] = std::from_chars(it->second.data(), it->second.data() + it->second.size(), seconds);
-		if (error != std::errc() || end != it->second.data() + it->second.size())
-		{
-			response.setStatus(net::http::OutgoingAnswer::BadRequest);
-			json jsonResponse;
-			jsonResponse["status"] = "INVALID_COUNTDOWN";
-			jsonResponse["message"] = "The countdown is a number of seconds";
-			SendJsonResponse(response, jsonResponse);
-			return std::nullopt;
-		}
-		return constants::OneSecond * seconds;
 	}
 }

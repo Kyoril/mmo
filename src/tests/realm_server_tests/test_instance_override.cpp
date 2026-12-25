@@ -1,6 +1,6 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
-#include "realm_server/instance_override.h"
+#include "realm_server/sessions/instance_override.h"
 
 #include "catch.hpp"
 

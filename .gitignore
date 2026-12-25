@@ -107,3 +107,5 @@ tools/showcase/runtime/
 /src/shared/deferred_shading/shaders/CS_OceanSkyCapture.h
 /src/shared/deferred_shading/shaders/VS_Ocean.h
 /src/shared/deferred_shading/shaders/PS_Ocean.h
+/src/shared/scene_graph/shaders/CS_ParticleQuads.h
+/src/shared/scene_graph/shaders/CS_ParticleTrails.h

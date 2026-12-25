@@ -91,7 +91,8 @@ namespace mmo
 		"Player - On Stand State Changed",
 		"Instance - On Hour Of Day",
 		"Unit - On Quest Rewarded",
-		"Instance - On Instance Created"
+		"Instance - On Instance Created",
+		"Unit - On Player Approach"
 	};
 
 	static_assert(std::size(s_eventTypeNames) == trigger_event::Count_, "s_eventTypeNames size mismatch");
@@ -109,7 +110,7 @@ namespace mmo
 		"ApplyAura", "RemoveAura", "SetInstanceVariable", "BroadcastMessage",
 		"QuestExplorationCredit", "QuestFailQuest", "SetFollowTarget", "ClearFollowTarget",
 		"PlaySpellVisual", "PlaySound", "RandomTrigger", "SetFaction", "DeliverFollowers",
-		"PlayCutscene"
+		"PlayCutscene", "PlayEmote", "Turn"
 	};
 
 	static_assert(std::size(s_actionTypeNames) == trigger_actions::Count_, "s_actionTypeNames size mismatch");
@@ -432,6 +433,10 @@ namespace mmo
 					return buffer;
 				}
 				return "Every full hour";
+			case trigger_event::OnPlayerApproach:
+				snprintf(buffer, sizeof(buffer), "A player comes within %d units",
+					GetEventDataValue(event, 0) > 0 ? GetEventDataValue(event, 0) : 10);
+				return buffer;
 			default:
 				return "";
 			}
@@ -502,6 +507,10 @@ namespace mmo
 				return DescribeEntryRef(project.units, GetActionDataValue(action, 0));
 			case trigger_actions::PlayCutscene:
 				return DescribeEntryRef(project.cutscenes, GetActionDataValue(action, 0));
+			case trigger_actions::PlayEmote:
+				return DescribeEntryRef(project.emotes, GetActionDataValue(action, 0));
+			case trigger_actions::Turn:
+				return GetActionDataValue(action, 0) != 0 ? "back to the spawn facing" : "towards the triggering unit";
 			case trigger_actions::SetFaction:
 				if (GetActionDataValue(action, 0) == 0)
 				{
@@ -729,6 +738,13 @@ namespace mmo
 					// Data: [<HOUR:1-24>]; zero is the usual event-data wildcard, so midnight is 24.
 					DrawEventDataInt(event, 0, "##HourOfDay", "Hour (1-24, 0 = every hour)", 150.0f,
 						"Fires on the map's instance triggers when the time of day reaches a full hour, and when a game master sets it to one (settime 14). Midnight is 24.");
+					break;
+				}
+				case trigger_event::OnPlayerApproach:
+				{
+					// Data: [<RADIUS>]
+					DrawEventDataInt(event, 0, "##ApproachRadius", "Radius (0 = 10, at most 40)", 150.0f,
+						"Fires once when a living player the idle creature can see comes this close, and again only after they walked away. Use the probability to keep it from firing for everybody.");
 					break;
 				}
 			default:
@@ -1317,6 +1333,26 @@ namespace mmo
 					DrawActionDataPicker(action, 0, "##PlayCutsceneId", "Cutscene", project.cutscenes);
 					break;
 				}
+				case trigger_actions::PlayEmote:
+				{
+					// Data: <EMOTE-ID>
+					DrawActionDataPicker(action, 0, "##PlayEmoteId", "Emote", project.emotes,
+						"Only one-shot emotes such as a wave. Plays the animation without a chat line.");
+					break;
+				}
+				case trigger_actions::Turn:
+				{
+					// Data: <DIRECTION:0/1>
+					static const char* s_turnDirections[] = { "Towards the triggering unit", "Back to the spawn facing" };
+					int direction = GetActionDataValue(action, 0) != 0 ? 1 : 0;
+					if (DrawEnumCombo("##TurnDirection", "Direction", direction, s_turnDirections,
+						static_cast<int>(std::size(s_turnDirections)),
+						"Turns a creature on the spot. Ignored while it is dead, fighting or moving."))
+					{
+						SetActionDataValue(action, 0, direction);
+					}
+					break;
+				}
 				case trigger_actions::DeliverFollowers:
 				{
 					// Data: <CREATURE-ENTRY>, [<RADIUS>], [<DESPAWN-DELAY-MS>]; Texts: [<EMOTE-TEXT>]
@@ -1432,6 +1468,7 @@ namespace mmo
 			{ proto::HourOfDay,           "HourOfDay",           nullptr,      { nullptr, nullptr } },
 			{ proto::QuestStatus,         "QuestStatus",         "Quest",      { nullptr, nullptr } },
 			{ proto::TriggeringUnitInCombat, "TriggeringUnitInCombat", nullptr, { nullptr, nullptr } },
+			{ proto::PlayerMeetsCondition, "PlayerMeetsCondition", "Condition", { nullptr, nullptr } },
 		};
 
 		// The guard that keeps this from drifting again: adding a TriggerFunction without listing it

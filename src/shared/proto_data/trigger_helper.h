@@ -137,6 +137,12 @@ namespace mmo
 			/// player is in the instance yet.
 			/// Data: NONE
 			OnInstanceCreated,
+			/// Executed on an idle creature when a living player it can see comes close, e.g. to make a
+			/// class trainer greet the players walking past. The triggering unit is the player. Fires
+			/// once per approach: the player has to walk away before it can fire for them again. Never
+			/// fires while the creature is dead, fighting or on its way home.
+			/// Data: [<RADIUS>]; In world units, 10 when not given and 40 at most.
+			OnPlayerApproach,
 
 			Invalid,
 			Count_ = Invalid
@@ -334,6 +340,18 @@ namespace mmo
 			/// Targets: PLAYER; Data: <CUTSCENE-ID>; Texts: NONE;
 			PlayCutscene = 42,
 
+			/// Plays the animation of a one-shot emote, e.g. a wave. No chat line is sent; pair it
+			/// with Say or Emote for that.
+			/// Targets: UNIT; Data: <EMOTE-ID>; Texts: NONE;
+			PlayEmote = 43,
+
+			/// Turns a creature on the spot, towards the triggering unit or back to the direction it
+			/// was spawned with. Does nothing while the creature is dead, fighting, moving or unable
+			/// to act, so a trigger may turn it back later without checking what happened meanwhile.
+			/// Targets: UNIT (creature); Data: <DIRECTION:0 = triggering unit, 1 = spawn facing>;
+			/// Texts: NONE;
+			Turn = 44,
+
 			Invalid,
 			Count_ = Invalid
 		};
@@ -357,7 +375,8 @@ namespace mmo
 			NamedCreature = 5,
 			/// Unit which raised this trigger by causing an event.
 			TriggeringUnit = 6,
-			/// A random player currently in the world instance.
+			/// A random living player in the world instance. On persistent maps a creature in combat
+			/// picks from the players it is fighting.
 			RandomPlayer = 7,
 			/// The player nearest to the trigger owner.
 			NearestPlayer = 8,

@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/join_callback_registry.h"
+#include "realm_server/sessions/join_callback_registry.h"
 
 using namespace mmo;
 

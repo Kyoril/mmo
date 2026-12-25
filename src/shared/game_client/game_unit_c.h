@@ -26,6 +26,7 @@
 #include "glider_visual.h"
 #include "glider_sound_cues.h"
 #include "glider_usability.h"
+#include "interaction_sparkles.h"
 #include "shared/audio/audio.h"
 #include "animation/animation_context.h"
 #include "unit_cast_info.h"
@@ -1081,6 +1082,13 @@ namespace mmo
 		/// if the path ended for another reason (e.g. a stop packet interrupted it).
 		void CompleteMovementPath(bool reachedDestination);
 
+		/// Applies the facing a movement path ends with. A creature that turned without going
+		/// anywhere turns visibly, everything else faces there at once.
+		void ApplyPathFacing(const Radian& facing);
+
+		/// Advances a running turn on the spot, see ApplyPathFacing.
+		void UpdateTurnInPlace(float deltaTime);
+
 		/// Returns true if the unit is currently following a movement path
 		bool IsFollowingPath() const { return !m_movementPath.empty() && !m_pathCompleted; }
 
@@ -1106,6 +1114,8 @@ namespace mmo
 		Vector3 m_pathStartPosition; // Where the unit was when path started
 		size_t m_currentPathIndex = 0;
 		std::optional<Radian> m_targetRotation;
+		/// Facing a creature is turning to on the spot, empty while it is not turning.
+		std::optional<Radian> m_turnInPlaceTarget;
 		bool m_pathCompleted = false;
 		GameTime m_pathStartTime = 0;			 // When the path movement started
 
@@ -1323,8 +1333,8 @@ namespace mmo
 		/// @return false if the model was loaded before (or is unknown) and can be applied at once.
 		bool CollectUnloadedModelFiles(uint32 displayId, std::vector<String>& outFiles) const;
 
-		ParticleSystem* m_sparkEmitter = nullptr;
-		SceneNode* m_sparkEmitterNode = nullptr;
+		/// @brief The sparkle of a body that can be looted, or null.
+		std::unique_ptr<InteractionSparkles> m_sparkles;
 
 		/// @brief Smoothly interpolated swim pitch (radians) currently applied to the mesh. Blends
 		/// toward the control pitch while swimming and moving, and toward 0 when idle/out of water.
