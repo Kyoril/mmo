@@ -157,6 +157,30 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character)); }
 	};
 
+	/// Worker to directory: a character has another name now. Nobody plays it.
+	struct RenameCharacter
+	{
+		static constexpr MessageId Id = MessageId::RenameCharacter;
+
+		uint64 character = 0;
+		String name;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write_dynamic_range<uint8>(name); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character) >> io::read_container<uint8>(name)); }
+	};
+
+	/// Event of the directory: a character has another name now. Everybody who shows the old one replaces it.
+	struct CharacterRenamed
+	{
+		static constexpr MessageId Id = MessageId::CharacterRenamed;
+
+		uint64 character = 0;
+		String name;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write_dynamic_range<uint8>(name); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character) >> io::read_container<uint8>(name)); }
+	};
+
 	/// Event of the directory: this session of a character is over. The character may still be online in another
 	/// one, so a receiver has to compare the session with the one it knows.
 	struct CharacterOffline
@@ -281,6 +305,28 @@ namespace mmo
 
 		void Write(io::Writer& writer) const { writer << io::write<uint64>(account) << io::write<uint64>(connection); }
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(account) >> io::read<uint64>(connection); }
+	};
+
+	/// Answer to CloseAccount: the account has no session.
+	struct AccountClosed
+	{
+		static constexpr MessageId Id = MessageId::AccountClosed;
+
+		void Write(io::Writer&) const {}
+		[[nodiscard]] bool Read(io::Reader&) { return true; }
+	};
+
+	/// To the directory: an account was deleted. Its sessions are kicked and it gets no new ones. Answered as soon as they
+	/// are gone and their data is written.
+	struct CloseAccount
+	{
+		static constexpr MessageId Id = MessageId::CloseAccount;
+		using Answer = AccountClosed;
+
+		uint64 account = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(account); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(account)); }
 	};
 
 	/// Order to the directory: all sessions of an account have to go.

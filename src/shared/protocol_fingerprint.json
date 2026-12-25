@@ -7,15 +7,15 @@
 	],
 	"_format": 3,
 	"auth": {
-		"version": 18,
-		"fingerprint": "sha256:01c789d8f8c955cce4ecf4316c08d342ee6dfa030bb58d08f0a10cbe73a9be69",
+		"version": 19,
+		"fingerprint": "sha256:0149a7a7709f022f4545cfbf72c9d9b428a278786180559d70f266ea08784551",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",
 			"src/shared/auth_protocol/auth_incoming_packet.h": "sha256:324112379d24eacb03fc3f2984a5180e741ddb95978d1c91616ce43fa68a0745",
 			"src/shared/auth_protocol/auth_outgoing_packet.cpp": "sha256:7003aee85725f5955505c74037f0bcdfb89fd4ebd647257d2edc9d4b06268ca1",
 			"src/shared/auth_protocol/auth_outgoing_packet.h": "sha256:eff0a023adf8133bf02c2df220b97cb364e7b91b82b45470da2cbec34307926c",
 			"src/shared/auth_protocol/auth_protocol.cpp": "sha256:3ae02697539b108be5892fb3288d1480749c9a720e5d4545e2efbfb5601de224",
-			"src/shared/auth_protocol/auth_protocol.h": "sha256:fdd593c36eeef66c53346855fb95675337f8cb064085506f6fbb10c771d88248"
+			"src/shared/auth_protocol/auth_protocol.h": "sha256:57c6095636ae39f62e2f0184bc96b18653dd82552301f01407bbb26ff20e482d"
 		},
 		"symbols": [
 			"auth::AuthLocale::Default = 0",
@@ -67,6 +67,8 @@
 			"auth::login_client_packet::RealmList = 4",
 			"auth::login_client_packet::ReconnectChallenge = 2",
 			"auth::login_client_packet::ReconnectProof = 3",
+			"auth::login_realm_packet::AccountDeletions = 6",
+			"auth::login_realm_packet::AccountDeletionsAvailable = 5",
 			"auth::login_realm_packet::ClientAuthSessionResponse = 2",
 			"auth::login_realm_packet::KickAccount = 3",
 			"auth::login_realm_packet::LogonChallenge = 0",
@@ -87,6 +89,7 @@
 			"auth::realm_link_packet::PeerProof = 7",
 			"auth::realm_link_packet::Peers = 5",
 			"auth::realm_link_packet::Resume = 2",
+			"auth::realm_login_packet::AccountDeletionsRequest = 4",
 			"auth::realm_login_packet::ClientAuthSession = 2",
 			"auth::realm_login_packet::LogonChallenge = 0",
 			"auth::realm_login_packet::LogonProof = 1",
@@ -132,7 +135,9 @@
 			"auth::reservation_status::Refused = 1",
 			"auth::reservation_status::Reserved = 0",
 			"auth::session_kick_reason::AccountBanned = 1",
-			"auth::session_kick_reason::Count_ = 3",
+			"auth::session_kick_reason::AccountDeleted = 3",
+			"auth::session_kick_reason::CharacterChanged = 4",
+			"auth::session_kick_reason::Count_ = 5",
 			"auth::session_kick_reason::LoggedInElsewhere = 0",
 			"auth::session_kick_reason::RealmShutdown = 2",
 			"auth::shard_move_mode::Count_ = 5",

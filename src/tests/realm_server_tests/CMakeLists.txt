@@ -23,6 +23,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/hub_connector.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/peer_links.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/directory_service.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/administration/account_deletion_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/account_registry.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/directory/character_registry.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/channels/channel_rooms.cpp
@@ -40,6 +41,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/group_sessions.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/session_presence.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_claims.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_administration.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/follow_links.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/whisper.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/realm_state.cpp
@@ -60,6 +62,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/cluster_report.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/rest_forms.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/server_login.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/cluster_description.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_name.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_order.cpp

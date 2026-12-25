@@ -23,6 +23,7 @@ namespace mmo
 		bus.Handle<CharacterReachedWorld>(Self, [this](const Endpoint sender, const CharacterReachedWorld& message) { OnReachedWorld(sender.GetWorker(), message); });
 		bus.Handle<CharacterLeveled>(Self, [this](const Endpoint sender, const CharacterLeveled& message) { OnLeveled(sender.GetWorker(), message); });
 		bus.Handle<DeleteCharacter>(Self, [this](Endpoint, const DeleteCharacter& message) { m_bus.Publish(Self, CharacterDeleted{ message.character }); });
+		bus.Handle<RenameCharacter>(Self, [this](Endpoint, const RenameCharacter& message) { m_bus.Publish(Self, CharacterRenamed{ message.character, message.name }); });
 		bus.Answer<FindCharacter>(Self, [this](Endpoint, const FindCharacter& request, const std::function<void(CharacterFound)>& answer) { answer(Find(request.name)); });
 		bus.Answer<NameCharacters>(Self, [this](Endpoint, const NameCharacters& request, const std::function<void(CharactersNamed)>& answer)
 		{
@@ -47,6 +48,10 @@ namespace mmo
 			m_accounts.Open(request.account, sender.GetWorker(), request.connection, [answer](const bool isOpen) { answer({ isOpen }); });
 		});
 		bus.Handle<CloseSession>(Self, [this](const Endpoint sender, const CloseSession& message) { m_accounts.Close(message.account, sender.GetWorker(), message.connection); });
+		bus.Answer<CloseAccount>(Self, [this](Endpoint, const CloseAccount& request, const std::function<void(AccountClosed)>& answer)
+		{
+			m_accounts.CloseForGood(request.account, [answer]() { answer({}); });
+		});
 		bus.Handle<KickAccount>(Self, [this](Endpoint, const KickAccount& message)
 		{
 			m_accounts.KickAll(message.account, message.hasReason ? std::optional(static_cast<auth::SessionKickReason>(message.reason)) : std::nullopt);

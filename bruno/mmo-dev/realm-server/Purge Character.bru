@@ -1,0 +1,20 @@
+meta {
+  name: Purge Character
+  type: http
+  seq: 27
+}
+
+post {
+  url: http://localhost:8092/purge-character
+  body: formUrlEncoded
+  auth: inherit
+}
+
+body:form-urlencoded {
+  id: 1
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

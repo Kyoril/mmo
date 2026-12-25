@@ -14,6 +14,11 @@ namespace mmo
 	class MessageBus;
 	class WorldManager;
 
+	namespace proto
+	{
+		class Project;
+	}
+
 	/// The REST API of the realm.
 	class WebService final
 		: public web::WebService
@@ -29,7 +34,8 @@ namespace mmo
 			IDatabase& database,
 			MessageBus& bus,
 			WorldManager& worldManager,
-			ClusterReport& clusterReport
+			ClusterReport& clusterReport,
+			const proto::Project& project
 		);
 
 		/// Gets the database instance.
@@ -43,6 +49,9 @@ namespace mmo
 
 		/// Gets the report that /cluster answers with.
 		[[nodiscard]] ClusterReport& GetClusterReport() const { return m_clusterReport; }
+
+		/// Gets the game data, for the names in it.
+		[[nodiscard]] const proto::Project& GetProject() const { return m_project; }
 
 		/// Returns the time this service started.
 		[[nodiscard]] GameTime GetStartTime() const { return m_startTime; }
@@ -58,6 +67,7 @@ namespace mmo
 		MessageBus& m_bus;
 		WorldManager& m_worldManager;
 		ClusterReport& m_clusterReport;
+		const proto::Project& m_project;
 		const GameTime m_startTime;
 		const String m_password;
 	};

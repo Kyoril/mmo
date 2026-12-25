@@ -46,6 +46,18 @@ namespace mmo
 		return true;
 	}
 
+	bool Group::SetName(const uint64 character, String name)
+	{
+		const auto it = m_members.find(character);
+		if (it == m_members.end())
+		{
+			return false;
+		}
+
+		it->second = std::move(name);
+		return true;
+	}
+
 	bool Group::SetLeader(const uint64 character)
 	{
 		if (!IsMember(character))

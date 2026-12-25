@@ -17,6 +17,10 @@ namespace mmo
 	/// @returns Nothing if it is missing or not a complete id.
 	[[nodiscard]] std::optional<InstanceId> ReadShardId(const RestForm& form);
 
+	/// Reads the id of a row.
+	/// @returns Nothing if it is missing or not a number above 0.
+	[[nodiscard]] std::optional<uint64> ReadId(const RestForm& form, const String& key);
+
 	/// Reads the seconds the players have from 'countdown'.
 	/// @returns ConfiguredCountdown if it is missing, nothing if it is no valid number.
 	[[nodiscard]] std::optional<uint32> ReadCountdown(const RestForm& form);

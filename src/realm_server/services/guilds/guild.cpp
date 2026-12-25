@@ -112,6 +112,14 @@ namespace mmo
 		}
 	}
 
+	void Guild::SetName(const uint64 character, String name)
+	{
+		if (GuildMember* const member = FindMutable(character))
+		{
+			member->name = std::move(name);
+		}
+	}
+
 	GuildMember* Guild::FindMutable(const uint64 character)
 	{
 		return const_cast<GuildMember*>(FindMember(character));

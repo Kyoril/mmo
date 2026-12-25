@@ -56,14 +56,47 @@ namespace mmo
 		/// @copydoc IDatabase::WorldLogin
 		void WorldLogin(uint64 worldId, const std::string& sessionKey, const std::string& ip, const std::string& build) final override;
 
-		/// @copydoc IWorldNodeDatabase::ListWorldNames
-		std::optional<std::vector<String>> ListWorldNames() final override;
+		/// @copydoc IWorldNodeDatabase::ListWorlds
+		std::optional<std::vector<WorldListEntry>> ListWorlds() final override;
+
+		/// @copydoc IWorldNodeDatabase::DeleteWorld
+		bool DeleteWorld(uint64 worldId) final override;
+
+		/// @copydoc IWorldNodeDatabase::SetWorldPassword
+		bool SetWorldPassword(uint64 worldId, const String& s, const String& v) final override;
 
 		/// @copydoc IDatabase::LoadGuilds
 		std::optional<std::vector<GuildData>> LoadGuilds() final override;
 
-		/// @copydoc IDatabase::DeleteCharacter
-		void DeleteCharacter(uint64 characterGuid) final override;
+		/// @copydoc ICharacterAdminDatabase::FindCharacter
+		std::optional<AdminCharacter> FindCharacter(uint64 characterId, const String& newName) final override;
+
+		/// @copydoc ICharacterAdminDatabase::SoftDeleteCharacter
+		void SoftDeleteCharacter(uint64 characterId) final override;
+
+		/// @copydoc ICharacterAdminDatabase::RestoreCharacter
+		bool RestoreCharacter(uint64 characterId, const String& name) final override;
+
+		/// @copydoc ICharacterAdminDatabase::RenameCharacter
+		bool RenameCharacter(uint64 characterId, const String& name) final override;
+
+		/// @copydoc ICharacterAdminDatabase::PurgeCharacter
+		void PurgeCharacter(uint64 characterId) final override;
+
+		/// @copydoc ICharacterAdminDatabase::ListCharacters
+		CharacterPage ListCharacters(const CharacterQuery& query) final override;
+
+		/// @copydoc IAccountDeletionDatabase::GetAccountDeletionProgress
+		auth::AccountDeletionPosition GetAccountDeletionProgress() final override;
+
+		/// @copydoc IAccountDeletionDatabase::ListCharactersOfAccount
+		std::vector<uint64> ListCharactersOfAccount(uint64 accountId) final override;
+
+		/// @copydoc IAccountDeletionDatabase::FinishAccountDeletion
+		void FinishAccountDeletion(const auth::AccountDeletion& deletion) final override;
+
+		/// @copydoc IAccountDeletionDatabase::ResetAccountDeletionProgress
+		void ResetAccountDeletionProgress() final override;
 
 		/// @copydoc IDatabase::SetCharacterOrder
 		void SetCharacterOrder(uint64 accountId, std::vector<uint64> orderedGuids) final override;
@@ -252,6 +285,16 @@ namespace mmo
 	private:
 		/// Logs the last database error to the default logger.
 		void PrintDatabaseError();
+
+		/// Throws if the query fails.
+		void ExecuteOrThrow(const String& query);
+
+		/// Runs a query that gives a character a name.
+		/// @returns false if another character has the name.
+		bool StoreName(const String& query);
+
+		/// Prints the error of the database and throws, unless the last query was a success.
+		void ThrowUnless(bool success);
 
 		/// Runs `statements` in one transaction, retrying the whole transaction a bounded number of
 		/// times when InnoDB rolls it back for lock contention (deadlock 1213, lock wait timeout 1205).

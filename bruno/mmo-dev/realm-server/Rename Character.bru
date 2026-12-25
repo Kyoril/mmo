@@ -1,0 +1,21 @@
+meta {
+  name: Rename Character
+  type: http
+  seq: 26
+}
+
+post {
+  url: http://localhost:8092/rename-character
+  body: formUrlEncoded
+  auth: inherit
+}
+
+body:form-urlencoded {
+  id: 1
+  name: Newname
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

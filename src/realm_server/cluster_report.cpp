@@ -29,6 +29,12 @@ namespace mmo
 		Invalidate();
 	}
 
+	void ClusterReport::RemoveRegisteredNode(const String& name)
+	{
+		m_registeredNodes.erase(name);
+		Invalidate();
+	}
+
 	void ClusterReport::Invalidate()
 	{
 		m_text.clear();

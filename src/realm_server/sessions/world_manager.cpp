@@ -76,6 +76,17 @@ namespace mmo
 		return it != m_worlds.end() ? *it : nullptr;
 	}
 
+	std::shared_ptr<World> WorldManager::GetWorldByWorldId(const uint64 worldId)
+	{
+		std::scoped_lock lock{ m_worldsMutex };
+
+		const auto it = std::ranges::find_if(m_worlds, [worldId](const std::shared_ptr<World>& world)
+		{
+			return world->IsAuthenticated() && world->GetWorldId() == worldId;
+		});
+		return it != m_worlds.end() ? *it : nullptr;
+	}
+
 	void WorldManager::DisconnectOlderConnections(const World& world)
 	{
 		// Copied out for the same reason as in DisconnectAll.

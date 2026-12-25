@@ -109,6 +109,13 @@ namespace mmo
 			m_inFlight.clear();
 		}
 
+		/// Forgets all entries, so that the next Get asks the server again. Callbacks stay registered.
+		void Clear()
+		{
+			m_cache.clear();
+			m_inFlight.clear();
+		}
+
 		void Serialize(io::Writer& writer)
 		{
 			// Write file format header

@@ -89,7 +89,7 @@ Session (for scenarios that deliberately provoke a disconnect):
 |---|---|
 | `ExpectDisconnect()` | Losing the realm connection stops being a failure. Arm it **before** the disconnect can happen |
 | `IsDisconnected() -> bool` | True once the realm connection has been lost |
-| `LastKickReason() -> string` | `"none"` \| `"logged_in_elsewhere"` \| `"banned"` |
+| `LastKickReason() -> string` | `"none"` \| `"logged_in_elsewhere"` \| `"banned"` \| `"account_deleted"` \| `"character_changed"` |
 | `AcceptQuestFrom(g, questId)` | Accepts a quest at the quest giver `g` like a player: it must offer the quest and stand within reach |
 | `AbandonQuest(questId)` | Abandons a quest from the quest log like a player |
 | `TurnInQuestAt(g, questId [, rewardChoice])` | Turns a completed quest in at the quest ender `g` like a player, so its `OnQuestReward` triggers run |
@@ -344,6 +344,7 @@ character, like godmode)
   at the new node. `OnNextSwitch("logout" | "disconnect" | "leave_group" | "fall")` does something at the moment of the
   switch, `ArrivalMaxVigor()`, `ArrivalHealth()` and `ArrivalMaxHealth()` tell how complete the character was at first sight, and `SetConnectionDelay(realmMs, nodeMs)` stretches such moments. `e2e/shared/seamless.lua` has what the
   `seamless_*` scenarios share; set `COMPANION` to the name of the companion and load it with `dofile("e2e/shared/seamless.lua")`.
+- `GetKnownName(guid)` is the name the realm last gave this client for a player. `e2e/shared/rest.lua` calls the REST APIs: `Rest(path [, form])` of the realm, `LoginRest(path [, form])` of the login server.
 - `SendMail(recipient, money)`, `RequestMails()`, `GetMailCount()` and `TakeMailMoney(index)`.
 - `e2e_run.ps1 -RealmDelay <ms>` / `-NodeDelay <ms>` hold back what the clients receive on one of the two
   connections. The suite has to be green either way: nothing may rely on an order between them.

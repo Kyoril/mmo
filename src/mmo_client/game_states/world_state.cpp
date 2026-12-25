@@ -479,6 +479,9 @@ namespace mmo
 		// Queries sent while out of the world never had a handler for their answers.
 		ResetInFlightCacheQueries(m_cache);
 
+		// Characters can be renamed while we are out of the world, and the cache is kept over restarts of the client.
+		m_cache.GetNameCache().Clear();
+
 		CombatVignette::Init();
 
 		ObjectMgr::Initialize(m_project, m_partyInfo);

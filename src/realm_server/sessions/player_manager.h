@@ -80,9 +80,6 @@ namespace mmo
 		/// Has to be called whenever the level of a player's character may have changed.
 		void OnLevelChanged(const Player& player);
 
-		/// Has to be called when a character is about to be deleted. The services forget it then.
-		void OnCharacterDeleting(uint64 characterGuid);
-
 		/// Has to be called when a character got mail. It hears of it if it is online, on whichever worker.
 		void NotifyMail(uint64 characterGuid);
 

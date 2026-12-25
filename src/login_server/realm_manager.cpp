@@ -107,6 +107,20 @@ namespace mmo
 		}
 	}
 
+	void RealmManager::DisconnectRealm(const uint32 realmId)
+	{
+		std::scoped_lock scopedLock{ m_realmsMutex };
+
+		for (const auto& realm : m_realms)
+		{
+			if (realm->IsAuthentificated() && realm->GetRealmId() == realmId)
+			{
+				// Only posts, so holding the lock is fine.
+				realm->PostDestroy();
+			}
+		}
+	}
+
 	void RealmManager::NotifyAccountKicked(uint64 accountId, const auth::SessionKickReason reason)
 	{
 		std::scoped_lock scopedLock{ m_realmsMutex };
@@ -114,6 +128,16 @@ namespace mmo
 		for (const auto& realm : m_realms)
 		{
 			realm->NotifyAccountKicked(accountId, reason);
+		}
+	}
+
+	void RealmManager::NotifyAccountDeletionsAvailable()
+	{
+		std::scoped_lock scopedLock{ m_realmsMutex };
+
+		for (const auto& realm : m_realms)
+		{
+			realm->NotifyAccountDeletionsAvailable();
 		}
 	}
 

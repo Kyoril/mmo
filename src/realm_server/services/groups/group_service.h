@@ -81,6 +81,7 @@ namespace mmo
 		void OnOnline(const CharacterOnline& event);
 		void OnInWorld(const CharacterInWorld& event);
 		void OnSessionEnded(uint64 character, WorkerId worker, uint64 session);
+		void OnRenamed(const CharacterRenamed& event);
 		void OnDeleted(uint64 character);
 
 		void OnLoaded(const std::vector<GroupData>& groups);

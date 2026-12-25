@@ -5,6 +5,8 @@
 #include "base/typedefs.h"
 #include "base/non_copyable.h"
 #include "auth_protocol/auth_connector.h"
+#include "auth_protocol/account_deletion.h"
+#include "base/signal.h"
 #include "base/big_number.h"
 #include "base/sha1.h"
 #include "base/id_generator.h"
@@ -39,6 +41,13 @@ namespace mmo
 		/// Represents a callback for pending client auth session responses from the login server.
 		/// Parameters: success, account id, GM level, session key, active account feature keys.
 		typedef std::function<void(bool, uint64, uint8, BigNumber, const std::vector<std::string>&)> ClientAuthSessionCallback;
+
+		/// Accounts may have been deleted that this realm does not know yet: the login server says so, or the realm has just
+		/// logged in.
+		signal<void()> deletionsAvailable;
+
+		/// The login server answered RequestAccountDeletions.
+		signal<void(const auth::AccountDeletionBatch&)> deletionsReceived;
 
 	private:
 		/// Contains data passed by a ClientAuthSession packet.
@@ -104,6 +113,9 @@ namespace mmo
 		/// Mutex for accessing m_pendingClientAuthSessionReqs
 		std::mutex m_authSessionReqMutex;
 
+		/// Whether the login server has accepted this realm on the current connection.
+		bool m_isLoggedIn = false;
+
 		/// Set by Shutdown(). Suppresses any further reconnect attempt.
 		bool m_shuttingDown = false;
 
@@ -128,6 +140,11 @@ namespace mmo
 		/// Queues a client auth session request for the login connector and waits for response from a login server.
 		/// @returns false if the request couldn't be queued.
 		bool QueueClientAuthSession(const std::string& accountName, uint32 clientSeed, uint32 serverSeed, const SHA1Hash& clientHash, ClientAuthSessionCallback callback);
+
+		/// Asks the login server for the deleted accounts after a position. The answer arrives as deletionsReceived, or never
+		/// if the connection is lost.
+		/// @returns false if the realm is not logged in.
+		bool RequestAccountDeletions(const auth::AccountDeletionPosition& last);
 
 		/// Closes the link to the login server for good. Used by the realm's stop routine: an open
 		/// upstream socket is outstanding io work that keeps the io service from running dry. No
@@ -168,6 +185,9 @@ namespace mmo
 		// Handles the KickAccount packet from the login server, which drops every session
 		// belonging to an account and tells the affected clients why.
 		PacketParseResult OnKickAccount(auth::IncomingPacket& packet);
+
+		// Handles the AccountDeletions packet from the login server.
+		PacketParseResult OnAccountDeletions(auth::IncomingPacket& packet);
 
 		// Handles the Pong packet from the login server.
 		PacketParseResult OnPong(auth::IncomingPacket& packet);

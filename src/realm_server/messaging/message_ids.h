@@ -35,6 +35,10 @@ namespace mmo
 		NotifyMail,
 		NameCharacters,
 		CharactersNamed,
+		RenameCharacter,
+		CharacterRenamed,
+		CloseAccount,
+		AccountClosed,
 
 		EnterChannels = 200,
 		JoinChannel,
@@ -142,6 +146,12 @@ namespace mmo
 		SubsystemSwitched,
 		StopSessions,
 		SessionsStopped,
+
+		ChangeCharacter = 800,
+		CharacterChanged,
+		AskAccountDeletions,
+		RestartAccountDeletions,
+		AccountDeletionsKnown,
 
 		// Between workers
 		FindGuildPositions = 900,

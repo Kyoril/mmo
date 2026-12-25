@@ -40,6 +40,7 @@ namespace mmo
 		bus.Subscribe<CharacterInWorld>(Self, [this](const CharacterInWorld& event) { OnInWorld(event.character); });
 		bus.Subscribe<CharacterOffline>(Self, [this](const CharacterOffline& event) { OnOffline(event); });
 		bus.Subscribe<CharacterLevelChanged>(Self, [this](const CharacterLevelChanged& event) { OnLevelChanged(event); });
+		bus.Subscribe<CharacterRenamed>(Self, [this](const CharacterRenamed& event) { OnRenamed(event); });
 		bus.Subscribe<CharacterDeleted>(Self, [this](const CharacterDeleted& event) { OnDeleted(event.character); });
 	}
 
@@ -457,6 +458,24 @@ namespace mmo
 		if (OwnedGuild* const owned = FindGuildOf(event.character))
 		{
 			owned->guild.SetLevel(event.character, event.level);
+		}
+	}
+
+	void GuildService::OnRenamed(const CharacterRenamed& event)
+	{
+		OwnedGuild* const owned = FindGuildOf(event.character);
+		if (!owned)
+		{
+			return;
+		}
+
+		owned->guild.SetName(event.character, event.name);
+		for (const GuildMember& member : owned->guild.GetMembers())
+		{
+			if (m_online.contains(member.guid))
+			{
+				OnAskRoster(member.guid);
+			}
 		}
 	}
 

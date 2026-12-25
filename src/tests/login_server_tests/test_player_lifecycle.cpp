@@ -6,10 +6,13 @@
 
 #include "catch.hpp"
 
+#include "login_server/login_http_handlers.h"
 #include "login_server/player.h"
 #include "login_server/player_manager.h"
 #include "login_server/realm_manager.h"
 #include "auth_protocol/auth_connection.h"
+#include "binary_io/memory_source.h"
+#include "binary_io/vector_sink.h"
 #include "mock_database.h"
 
 #include "asio/io_service.hpp"
@@ -357,6 +360,35 @@ namespace mmo
 		{
 			return playerManager.GetPlayerCount() == 0;
 		}));
+	}
+
+	TEST_CASE("DeletingAnAccountKicksItsSessions", "[player_lifecycle][admin]")
+	{
+		asio::io_service ioService;
+		PlayerManager playerManager{ 16 };
+		RealmManager realmManager{ 16 };
+		DiscardingDatabase database;
+		for (const uint64 account : { 42, 42, 43 })
+		{
+			auto player = std::make_shared<Player>(playerManager, realmManager, database.async, auth::Connection::create(ioService, nullptr), "127.0.0.1");
+			player->SetAuthenticatedForTest(account);
+			playerManager.AddPlayer(player);
+		}
+
+		MockDatabase accounts;
+		accounts.deletedAccountId = 42;
+		const LoginHttpHandlers handlers{ accounts, realmManager, playerManager };
+		const std::string raw = "POST /delete-account HTTP/1.1\r\nContent-Length: 4\r\n\r\nid=A";
+		io::MemorySource source{ raw.data(), raw.data() + raw.size() };
+		net::http::IncomingRequest request;
+		net::http::IncomingRequest::Start(request, source);
+		std::vector<char> answer;
+		io::VectorSink<char> sink{ answer };
+		web::WebResponse response{ sink };
+		handlers.HandleDeleteAccount(request, response);
+
+		CHECK(pumpUntil(ioService, [&playerManager]() { return playerManager.GetPlayerCount() == 1; }));
+		CHECK(playerManager.GetPlayerByAccountID(43) != nullptr);
 	}
 
 	// Displacing an account that holds only the session doing the displacing must do nothing.

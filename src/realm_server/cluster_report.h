@@ -57,6 +57,9 @@ namespace mmo
 		/// @param name The name it is registered with in the database.
 		void AddRegisteredNode(String name);
 
+		/// The node is no longer registered. It leaves the report as soon as it is not connected.
+		void RemoveRegisteredNode(const String& name);
+
 		/// Gets the report, during the call or later.
 		void Get(Completed completed);
 

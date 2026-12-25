@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000012;
+		constexpr uint32 ProtocolVersion = 0x00000013;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -114,7 +114,13 @@ namespace mmo
 				/// Payload: uint64 accountId, uint8 reason (see session_kick_reason).
 				KickAccount = 0x03,
 
-				Pong = 0x04
+				Pong = 0x04,
+
+				/// Accounts were deleted, the realm should ask for them (see AccountDeletionsRequest). No payload.
+				AccountDeletionsAvailable = 0x05,
+
+				/// Answers AccountDeletionsRequest. Payload: AccountDeletionBatch.
+				AccountDeletions = 0x06
 			};
 		}
 
@@ -132,6 +138,9 @@ namespace mmo
 				ClientAuthSession = 0x02,
 
 				Ping = 0x03,
+
+				/// Asks for the deleted accounts after the last one the realm has finished. Payload: AccountDeletionPosition.
+				AccountDeletionsRequest = 0x04,
 			};
 		}
 		
@@ -606,6 +615,12 @@ namespace mmo
 
 				/// The realm is shutting down (scheduled shutdown reached zero).
 				RealmShutdown = 2,
+
+				/// The account was deleted for good.
+				AccountDeleted = 3,
+
+				/// An administrator changed a character of the account. The player can log in again right away.
+				CharacterChanged = 4,
 
 				/// Counter constant. Receivers validate against this rather than against the last
 				/// named reason, so adding one does not mean remembering to widen four bounds

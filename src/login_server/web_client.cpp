@@ -70,6 +70,21 @@ namespace mmo
 			m_handlers.HandleCreateRealm(req, response);
 		});
 
+		RegisterRoute(Type::Post, "/delete-account", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			m_handlers.HandleDeleteAccount(req, response);
+		});
+
+		RegisterRoute(Type::Post, "/delete-realm", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			m_handlers.HandleDeleteRealm(req, response);
+		});
+
+		RegisterRoute(Type::Post, "/realm-password", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
+		{
+			m_handlers.HandleSetRealmPassword(req, response);
+		});
+
 		RegisterRoute(Type::Post, "/ban-account", [this](const net::http::IncomingRequest& req, web::WebResponse& response)
 		{
 			m_handlers.HandleBanAccount(req, response);

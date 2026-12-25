@@ -50,12 +50,18 @@ namespace mmo
 		/// Tells every connected realm to drop all sessions belonging to an account, and why.
 		void NotifyAccountKicked(uint64 accountId, auth::SessionKickReason reason);
 
+		/// Tells every connected realm that accounts were deleted.
+		void NotifyAccountDeletionsAvailable();
+
 		/// Notifies a connected realm that its feature requirements changed, prompting it to reload
 		/// them from the database. Does nothing if the realm is not currently connected.
 		void NotifyRealmRequirementsChanged(uint32 realmId);
 
 		/// Applies a changed capacity to the realm with this id, if it is connected.
 		void NotifyRealmCapacityChanged(uint32 realmId, uint32 capacity);
+
+		/// Disconnects the realm with this id, if it is connected. Safe to call from any thread.
+		void DisconnectRealm(uint32 realmId);
 
 		/// Disconnects every managed realm link. Used at shutdown. Safe to call from any thread.
 		void DisconnectAll();
