@@ -228,6 +228,10 @@ namespace mmo
 			m_goTarget = unitTarget;
 		}
 
+		/// Drops every target except for the unit and the world object. A client aims at nothing else, and
+		/// what it sends is passed on to every player in sight.
+		void KeepObjectTargetsOnly();
+
 	private:
 		uint32 m_targetMap;
 		uint64 m_unitTarget;

@@ -102,7 +102,7 @@ services:
       - 8130
     ports:
       - "8130:8130"
-      - "8092:8092"
+      - "127.0.0.1:8092:8092"
     extra_hosts:
       host.docker.internal: "172.17.0.1"
     networks:

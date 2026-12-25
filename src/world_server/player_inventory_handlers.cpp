@@ -847,6 +847,7 @@ namespace mmo
 		}
 
 		auto &entry = item->GetEntry();
+		const bool hasValidTargets = CheckClientSpellTargets(targetMap);
 
 		// Quest-starting items open the quest offer instead of casting a spell.
 		if (entry.questentry() != 0)
@@ -894,7 +895,9 @@ namespace mmo
 
 			// Cast the spell
 			uint64 time = spellEntry->casttime();
-			SpellCastResult result = m_character->CastSpell(targetMap, *spellEntry, time, false, itemGuid);
+			SpellCastResult result = hasValidTargets
+				? m_character->CastSpell(targetMap, *spellEntry, time, false, itemGuid)
+				: spell_cast_result::FailedBadTargets;
 			if (result != spell_cast_result::CastOkay)
 			{
 				// The client identifies a spell failure by the caster guid (it only displays the

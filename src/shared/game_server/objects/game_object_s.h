@@ -11,6 +11,7 @@
 #include "game_server/world/each_tile_in_sight.h"
 #include "game_server/loot_instance.h"
 #include "game/field_map.h"
+#include "game/field_visibility.h"
 #include "base/typedefs.h"
 #include "base/signal.h"
 
@@ -60,7 +61,6 @@ namespace mmo
 	/// This is the base class of server side object, spawned on the world server.
 	class GameObjectS : public std::enable_shared_from_this<GameObjectS>, public NonCopyable
 	{
-		friend void CreateUpdateBlocks(const GameObjectS &object, std::vector<std::vector<char>> &outBlocks);
 
 	public:
 		signal<void(WorldInstance&)> spawned;
@@ -166,6 +166,10 @@ namespace mmo
 			m_fields.Initialize(object_fields::ObjectFieldCount);
 		}
 
+		/// Gets the audience of each field by index, or nullptr if everybody who is sent this object
+		///	may see all of its fields.
+		[[nodiscard]] virtual const uint8* GetFieldAudiences() const { return nullptr; }
+
 	public:
 		/// Gets the objects globally unique identifier value.
 		uint64 GetGuid() const { return m_fields.GetFieldValue<uint64>(object_fields::Guid); }
@@ -248,11 +252,39 @@ namespace mmo
 
 		virtual void ApplyMovementInfo(const MovementInfo& info);
 
-		virtual void WriteObjectUpdateBlock(io::Writer &writer, bool creation = true, bool spawned = false) const;
-
-		virtual void WriteValueUpdateBlock(io::Writer& writer, bool creation = true) const;
+		/// Writes what a client needs to create this object, or to apply the changes to it.
+		/// @param writer The writer to use.
+		/// @param filter Decides which fields the client is sent, see GetFieldFilter. A creation block
+		///	carries 0 for the others, an update block leaves them out.
+		/// @param creation True for a creation block, false for an update block.
+		/// @param spawned Whether the object was just added to the world (creation blocks only).
+		virtual void WriteObjectUpdateBlock(io::Writer &writer, const FieldFilter& filter, bool creation = true, bool spawned = false) const;
 
 		bool HasFieldChanges() const;
+
+		/// Gets the audiences a viewer belongs to with regard to this object, as field_audience::Type
+		///	bits. Items and world objects have no private fields: who receives them at all is decided
+		///	elsewhere.
+		/// @param viewer The unit of the player who sees this object.
+		[[nodiscard]] virtual uint8 GetFieldAudience(const GameUnitS& viewer) const { return field_audience::All; }
+
+		/// Gets the filter for the fields of this object a viewer is sent.
+		/// @param audience The audiences the viewer belongs to now, see GetFieldAudience.
+		/// @param previousAudience The audiences it belonged to when it was last sent this object. A
+		///	field it could not see back then is sent to it even if it has not changed since.
+		[[nodiscard]] FieldFilter GetFieldFilter(const uint8 audience, const uint8 previousAudience) const
+		{
+			return { GetFieldAudiences(), audience, previousAudience };
+		}
+
+		/// Checks whether an update block written with the given filter would contain any field.
+		[[nodiscard]] bool HasFieldUpdateFor(const FieldFilter& filter) const;
+
+		/// Gets the audiences which may see at least one of the changed fields, None without changes.
+		[[nodiscard]] uint8 GetChangedFieldAudiences() const;
+
+		/// Whether a specific field has changed since the last update.
+		[[nodiscard]] bool IsFieldChanged(const ObjectFieldMap::FieldIndexType index) const { return m_fields.IsFieldMarkedAsChanged(index); }
 
 		void ClearFieldChanges();
 
@@ -362,14 +394,15 @@ namespace mmo
 		std::shared_ptr<LootInstance> m_loot;
 
 	private:
+		/// Whether an update block written with the given filter contains a field.
+		[[nodiscard]] bool IsFieldInUpdate(const FieldFilter& filter, size_t index) const;
+
 		friend io::Writer& operator << (io::Writer& w, GameObjectS const& object);
 		friend io::Reader& operator >> (io::Reader& r, GameObjectS& object);
 	};
 
 	io::Writer& operator << (io::Writer& w, GameObjectS const& object);
 	io::Reader& operator >> (io::Reader& r, GameObjectS& object);
-
-	void CreateUpdateBlocks(const GameObjectS &object, std::vector<std::vector<char>> &outBlocks);
 
 
 }

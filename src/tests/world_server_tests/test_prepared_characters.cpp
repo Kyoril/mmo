@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "world_server/packet_budget.h"
+#include "base/packet_budget.h"
 #include "world_server/prepared_characters.h"
 
 #include <string>

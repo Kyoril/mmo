@@ -335,11 +335,16 @@ namespace mmo
 		mysql::Transaction transaction(m_connection);
 
 		std::ostringstream query;
-		query << "UPDATE `account` SET `banned` = 1";
-
-		if (!expiration.empty())
+		// The expiration is written in any case: a date left over from an earlier ban would end this one.
+		// The session key goes too, otherwise it would still open the way into a realm.
+		query << "UPDATE `account` SET `banned` = 1, `k` = NULL, `ban_expiration` = ";
+		if (expiration.empty())
 		{
-			query << ", `ban_expiration` = '" << m_connection.EscapeString(expiration) << "'";
+			query << "NULL";
+		}
+		else
+		{
+			query << "'" << m_connection.EscapeString(expiration) << "'";
 		}
 
 		query << " WHERE `username` = '" << m_connection.EscapeString(accountName) << "' LIMIT 1";
@@ -884,7 +889,13 @@ namespace mmo
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		mysql::Select select(m_connection, "SELECT id, k, gm_level FROM account WHERE username = '" + m_connection.EscapeString(accountName) + "' LIMIT 1");
+		mysql::Select select(m_connection, "SELECT id, k, gm_level, "
+			"CASE "
+			"WHEN banned = 1 AND (ban_expiration IS NULL) THEN 2 "
+			"WHEN banned = 1 AND (ban_expiration >= NOW()) THEN 1 "
+			"ELSE 0 "
+			"END AS ban_state "
+			"FROM account WHERE username = '" + m_connection.EscapeString(accountName) + "' LIMIT 1");
 		if (!select.Success())
 		{
 			PrintDatabaseError();
@@ -900,7 +911,8 @@ namespace mmo
 		AccountAuthData data;
 		data.id = std::strtoull(row.GetField(0), nullptr, 10);
 		data.sessionKey = row.GetField(1) ? row.GetField(1) : "";
-		data.gmLevel = static_cast<uint8>(std::atoi(row.GetField(2)));
+		data.gmLevel = row.GetField(2) ? static_cast<uint8>(std::atoi(row.GetField(2))) : 0;
+		row.GetField<BanState, uint32>(3, data.banned);
 		data.features = GetActiveAccountFeatures(data.id);
 		return data;
 	}

@@ -167,7 +167,8 @@ namespace mmo
 	};
 
 	
-	// Enumerates available object fields
+	// Enumerates available object fields. Who is sent which unit and player field is declared in
+	// field_visibility.h: a new field needs an entry there.
 	namespace object_fields
 	{
 		enum ObjectFields
@@ -351,7 +352,7 @@ namespace mmo
 			TalentPoints = AttributePointsAssigned + AttributePointCostFieldCount,
 
 			// Visible item fields
-			VISIBLE_ITEM_FIELDS(1, TalentPoints),
+			VISIBLE_ITEM_FIELDS(1, TalentPoints + 1),
 			VISIBLE_ITEM_FIELDS_NEXT(2, 1),
 			VISIBLE_ITEM_FIELDS_NEXT(3, 2),
 			VISIBLE_ITEM_FIELDS_NEXT(4, 3),

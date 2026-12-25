@@ -237,6 +237,7 @@ Assert(CountUnitsByEntry(WAYLAYER) == 0, "the road ambush must not spring for a 
 
 Port(POS.petra, 2, 0)
 petra = Unit(PETRA, POS.petra, "Road-Warden Petra Lowell")
+SendAreaTriggerLeft(AT_AMBUSH)
 AcceptQuestFrom(petra, 81)
 Assert(WaitUntil(function() return GetItemCount(DISPATCH) == 1 end, 8000, "dispatch handed over"),
 	"accepting the quest should hand over the Sealed Haven Dispatch")
@@ -287,6 +288,7 @@ Sleep(1000)
 
 -- Walk from sow to sow (no teleports: the ones already following have to keep up).
 Port(POS.sows[1], 4, 0)
+SendAreaTriggerLeft(AT_PEN)
 local lured = {}
 local luredCount = 0
 for _, spot in ipairs(POS.sows) do

@@ -145,9 +145,33 @@ namespace mmo
 				<< io::write_range(m_data);
 		}
 
+		/// @brief Serializes the whole field map in the layout of SerializeComplete, but with 0 in place
+		///	of each value the filter does not let through.
+		/// @param w The writer to use.
+		/// @param isVisible Called with a field index, returns true if the field may be written.
+		template<class IsVisible>
+		io::Writer& SerializeComplete(io::Writer& w, const IsVisible& isVisible) const
+		{
+			for (size_t i = 0; i < m_data.size(); ++i)
+			{
+				w << io::write<TFieldBase>(isVisible(i) ? m_data[i] : TFieldBase(0));
+			}
+
+			return w;
+		}
+
 		/// @brief Serializes only fields that have been changed.
 		/// @param w The writer to use.
 		io::Writer& SerializeChanges(io::Writer& w) const
+		{
+			return SerializeSelected(w, [this](const size_t i) { return IsMarked(i); });
+		}
+
+		/// @brief Serializes the selected fields in the layout of SerializeChanges.
+		/// @param w The writer to use.
+		/// @param isSelected Called with a field index, returns true if the field is to be written.
+		template<class IsSelected>
+		io::Writer& SerializeSelected(io::Writer& w, const IsSelected& isSelected) const
 		{
 			for (size_t i = 0; i < m_data.size(); i += 8)
 			{
@@ -157,7 +181,7 @@ namespace mmo
 				{
 					if (i + j < m_data.size())
 					{
-						if (IsMarked(i + j)) flag |= 1 << j;
+						if (isSelected(i + j)) flag |= 1 << j;
 					}
 				}
 
@@ -166,7 +190,7 @@ namespace mmo
 
 			for (size_t i = 0; i < m_data.size(); ++i)
 			{
-				if (IsMarked(i))
+				if (isSelected(i))
 				{
 					w << io::write<TFieldBase>(m_data[i]);
 				}

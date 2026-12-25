@@ -20,6 +20,9 @@
 
 namespace mmo
 {
+	/// How far away from the quest giver a quest can still be accepted.
+	static constexpr float QuestAcceptDistance = 30.0f;
+
 	LuaScriptMgr* Player::GetScriptMgr() const
 	{
 		return m_worldInstance ? m_worldInstance->GetScriptMgr() : nullptr;
@@ -140,6 +143,14 @@ namespace mmo
 			questGiver = m_worldInstance->FindByGuid<GameObjectS>(questGiverGuid);
 			if (!questGiver || !questGiver->ProvidesQuest(questId))
 			{
+				return;
+			}
+
+			// The quest window stays open when the player walks a few steps, so this is far more than the
+			// distance for talking. It keeps quests from being taken anywhere on the map.
+			if (questGiver->GetSquaredDistanceTo(m_character->GetPosition(), true) > QuestAcceptDistance * QuestAcceptDistance)
+			{
+				WLOG("Player " << m_characterData.name << " tried to accept quest " << questId << " from too far away");
 				return;
 			}
 		}

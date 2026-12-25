@@ -8,6 +8,7 @@
 #include "realm.h"
 #include "strand_bound_database.h"
 
+#include "base/clock.h"
 #include "base/constants.h"
 #include "base/sha1.h"
 #include "base/weak_ptr_function.h"
@@ -34,6 +35,7 @@ namespace mmo
 		, m_connection(std::move(connection))
 		, m_database(MakeStrandBoundDatabase(database, m_connection))
 		, m_address(address)
+		, m_connectedAt(GetAsyncTimeMs())
 	{
 		m_connection->setListener(*this);
 
@@ -323,6 +325,17 @@ namespace mmo
 
 		// Write the login attempt to the logs
 		ILOG("Received logon challenge for account " << m_accountName << "...");
+
+		if (!m_manager.GetLoginAttempts().IsAllowed(m_address, m_accountName, GetAsyncTimeMs()))
+		{
+			WLOG("Too many failed logins for account " << m_accountName << " from " << m_address);
+			m_connection->sendSinglePacket([](auth::OutgoingPacket& packet) {
+				packet.Start(auth::login_client_packet::LogonChallenge);
+				packet << io::write<uint8>(auth::auth_result::FailDbBusy);
+				packet.Finish();
+				});
+			return PacketParseResult::Pass;
+		}
 		
 		// RequestHandler
 		std::weak_ptr<Player> weakThis{ shared_from_this() };
@@ -369,6 +382,7 @@ namespace mmo
 				{
 					// Invalid account name display
 					WLOG("Invalid account name " << strongThis->GetAccountName());
+					strongThis->m_manager.GetLoginAttempts().OnFailed(strongThis->m_address, strongThis->m_accountName, GetAsyncTimeMs());
 				}
 
 				// Send packet with result
@@ -443,6 +457,14 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
+		// Asked again: many connections may have been given a challenge before the first of them failed.
+		if (!m_manager.GetLoginAttempts().IsAllowed(m_address, m_accountName, GetAsyncTimeMs()))
+		{
+			WLOG("Too many failed logins for account " << m_accountName << " from " << m_address);
+			SendAuthProof(auth::AuthResult::FailDbBusy);
+			return PacketParseResult::Pass;
+		}
+
 		// Delegate all SRP6-A math to SrpServer
 		auto srpResult = m_srp->VerifyProof(rec_A, rec_M1, m_accountName);
 
@@ -453,6 +475,7 @@ namespace mmo
 		{
 			m_m2 = srpResult->m2;
 			m_sessionKey = srpResult->K;
+			m_manager.GetLoginAttempts().OnSucceeded(m_address, m_accountName);
 
 			// Published after the key is in place, so that another io thread scanning the session
 			// list never sees this session as authenticated while the BigNumber is mid-assignment.
@@ -529,6 +552,7 @@ namespace mmo
 
 		// Log error
 		WLOG("Invalid password for account " << m_accountName);
+		m_manager.GetLoginAttempts().OnFailed(m_address, m_accountName, GetAsyncTimeMs());
 
 		std::weak_ptr<Player> weakThis2{ shared_from_this() };
 		auto loginFailedDbHandler = [weakThis2, proofResult](const bool)

@@ -25,6 +25,8 @@
 #include "base/clock.h"
 #include "base/localization.h"
 #include "anti_cheat_tracker.h"
+#include "movement_rules.h"
+#include "base/packet_budget.h"
 #include "combat_event_log.h"
 #include "trade_session.h"
 
@@ -204,6 +206,11 @@ namespace mmo
 		///        node already knows for the group (a character spawning with its group id only: the realm
 		///        sends the rules separately, and the defaults must not overwrite the other members' rules).
 		void UpdateCharacterGroup(uint64 groupId, std::optional<std::pair<LootMethod, uint8>> lootRules = std::nullopt);
+
+		/// Sends the client the fields it may see now but could not before, after this player's relation
+		/// to other units has changed (it joined their group, or changed its faction). Does nothing as
+		/// long as no field depends on such a relation.
+		void RefreshFieldAudiences();
 
 		/// Sends a guild update to the realm server for this character.
 		void UpdateCharacterGuild(uint64 guildId);
@@ -438,6 +445,12 @@ namespace mmo
 		/// @param reason Why the glide ends, for the log.
 		void ForceStopGlide(const char* reason);
 
+		/// Counts how far the character has moved against what its speed allows. Costs a few additions, no
+		/// lookup in the world.
+		/// @param previous The movement the server knew before.
+		/// @param info The movement the client reports.
+		void CheckTravelledDistance(const MovementInfo& previous, const MovementInfo& info);
+
 		/// Records an anti-cheat violation and kicks the player once the tracker's threshold is reached.
 		/// @param what What the violation was, for the kick log.
 		/// @return Whether the player was kicked (the packet must then be dropped).
@@ -526,6 +539,11 @@ namespace mmo
 		///	@param size The size of the packet content in bytes, excluding the packet header.
 		/// @param contentReader Reader object used to read the packets content bytes.
 		void OnMovement(uint16 opCode, uint32 size, io::Reader& contentReader);
+
+		/// Checks the targets a client sent for a spell, and drops those that no client uses.
+		/// @param targets The targets from the packet.
+		/// @returns false if the client aims at something it does not know or cannot see.
+		bool CheckClientSpellTargets(SpellTargetMap& targets) const;
 
 		/// Handles the client's request to cast a known spell.
 		///	@param opCode The op code of the packet.
@@ -1470,15 +1488,30 @@ namespace mmo
 		/// @brief Tracks anti-cheat violations (position drift and speed hacks) for kick logic.
 		AntiCheatTracker m_antiCheatTracker;
 
+		/// @brief How far the character may still get, by the clock of the server.
+		TravelBudget m_travelBudget;
+
+		/// @brief Teleports on this map which the client has not acknowledged yet. Until it does, its
+		/// packets may still come from the old place.
+		uint32 m_pendingTeleports{ 0 };
+
+		/// @brief The area triggers the character is in.
+		AreaTriggerPresence m_areaTriggers;
+
+		/// @brief Limits actions that every player in sight is told about (emotes, dice rolls, attack
+		/// starts). Far above what a person can do.
+		PacketBudget m_broadcastBudget{ 10, 30, GetAsyncTimeMs() };
+
 		/// @brief Active trade session, or nullptr if not trading.
 		std::shared_ptr<TradeSession> m_tradeSession{ nullptr };
 
 		/// @brief GUID of the player who sent us a pending trade invitation, or 0 if none.
 		ObjectGuid m_tradeInviterGuid{ 0 };
 
-		/// @brief Tracks the GUIDs of all objects currently spawned at this client.
+		/// @brief Tracks the GUIDs of all objects currently spawned at this client, each with the
+		/// audiences (field_audience::Type) this player belonged to when it was last sent the object.
 		/// Used to ASSERT that no object is spawned twice without an intermediate despawn.
-		std::unordered_set<uint64> m_spawnedGuids;
+		std::unordered_map<uint64, uint8> m_spawnedGuids;
 
 		struct HeldPacket
 		{

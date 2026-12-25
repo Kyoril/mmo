@@ -578,13 +578,12 @@ namespace mmo
 
 		/// Writes object update information to the provided writer for network transmission.
 		/// @param writer The writer to write the update information to.
+		/// @param filter Decides which fields the client is sent.
 		/// @param creation Whether this is an update for object creation.
-		virtual void WriteObjectUpdateBlock(io::Writer &writer, bool creation = true, bool spawned = false) const override;
+		virtual void WriteObjectUpdateBlock(io::Writer &writer, const FieldFilter& filter, bool creation = true, bool spawned = false) const override;
 
-		/// Writes value update information to the provided writer for network transmission.
-		/// @param writer The writer to write the update information to.
-		/// @param creation Whether this is an update for object creation.
-		virtual void WriteValueUpdateBlock(io::Writer &writer, bool creation = true) const override;
+		/// @copydoc GameObjectS::GetFieldAudience
+		[[nodiscard]] uint8 GetFieldAudience(const GameUnitS& viewer) const override;
 
 		/// Determines if this unit has movement information.
 		/// @returns Always true for units, as they can move.
@@ -1036,6 +1035,17 @@ namespace mmo
 		/// Builds an aura packet for network transmission.
 		/// @param writer The writer to write the packet to.
 		void BuildAuraPacket(io::Writer &writer) const;
+
+		/// Remembers that the aura packet differs from the one last sent, so that the next object
+		/// update carries the auras to everybody in sight, even if no field they may see has changed.
+		/// Does not queue an update by itself.
+		void MarkAurasChanged() { m_aurasChanged = true; }
+
+		/// Whether auras changed since the last object update.
+		[[nodiscard]] bool HaveAurasChanged() const { return m_aurasChanged; }
+
+		/// Called once an object update has carried the auras to everybody in sight.
+		void MarkAurasSent() { m_aurasChanged = false; }
 
 		/// Calls the given callback for every aura container on this unit, including passive and
 		/// not yet applied ones. Read-only diagnostics (e.g. bug report snapshots).
@@ -2297,6 +2307,11 @@ public:
 		{
 			m_fields.Initialize(object_fields::UnitFieldCount);
 		}
+
+		/// @copydoc GameObjectS::GetFieldAudiences
+		[[nodiscard]] const uint8* GetFieldAudiences() const override { return UnitAndPlayerFieldAudiences.data(); }
+
+		bool m_aurasChanged = false;
 
 	private:
 		/// Faction based hostility check, ignoring ownership.

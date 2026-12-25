@@ -12,6 +12,7 @@ mmo_add_test(login_server_tests
 # executable, so there is no library to link against.
 target_sources(login_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../login_server/login_http_handlers.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../login_server/login_attempt_limiter.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../login_server/player.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../login_server/player_manager.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../login_server/realm.cpp

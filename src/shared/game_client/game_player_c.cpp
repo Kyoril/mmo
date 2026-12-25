@@ -53,7 +53,8 @@ namespace mmo
 			// Also puts on the equipment, as soon as the model is there.
 			RequestDisplayUpdate();
 
-			m_equipmentChangedHandler = RegisterMirrorHandler(object_fields::InvSlotHead, player_inventory_pack_slots::Start * 2, *this, &GamePlayerC::OnEquipmentChanged);
+			// The visible items, not the inventory slots: the server keeps those of other players private.
+			m_equipmentChangedHandler = RegisterMirrorHandler(object_fields::VisibleItem1_CREATOR, VisibleItemFieldStride * player_equipment_slots::Count_, *this, &GamePlayerC::OnEquipmentChanged);
 
 			m_gliderChangedHandler = RegisterMirrorHandler(object_fields::VisibleGlider_0, 1, *this, &GamePlayerC::OnGliderChanged);
 			OnGliderChanged(GetGuid());
