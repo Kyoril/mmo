@@ -12,11 +12,14 @@ Guards the content around the Kingsroad Waypost, Briarwatch and the Gale Eyrie
 * The gang at the watchtower stands far enough apart that a fight stays a fight with one or two.
 * What a quest asks to bring lies in a chest that holds it, and Briarwatch has traders.
 * A trigger which speaks through a named creature names one that is there.
+* Briarwatch has training dummies a player can fight, targets that face the weapons master, and
+  people who go home at night while others come out.
 
 Skips rather than fails when protoc or the data submodules are unavailable.
 """
 
 import importlib
+import json
 import math
 import sys
 import unittest
@@ -27,6 +30,8 @@ import world_fixtures  # noqa: F401,E402
 
 VANE, WILMOT, SETTLER, ISBEL, MURROW = 62, 227, 228, 230, 232
 PIKE, SMITH, COOK = 53, 234, 235
+DUMMY, COREN, RECRUIT, NIGHT_WATCH, SETTLER_TWO = 40, 71, 236, 237, 238
+DAYTIME, NIGHTTIME, ROUTINE = 347, 348, 349
 ENEMIES = {44, 48, 49, 66, 67, 229}   # wolves, cutthroats, hexers, marauders, Lorcan Vetch
 GANG = {48, 49, 66}                   # cutthroats, hexers, marauders on the road and around the tower
 AGGRO_RANGE = 20.0                # of an equal level enemy
@@ -71,14 +76,16 @@ def place_of(x, z):
 
 class KingsroadDataTest(unittest.TestCase):
 	def test_townsfolk_stand_out_of_reach_of_enemies(self):
-		townsfolk = (VANE, WILMOT, SETTLER, ISBEL, PIKE, SMITH, COOK)
+		townsfolk = (VANE, WILMOT, SETTLER, ISBEL, PIKE, SMITH, COOK, RECRUIT, NIGHT_WATCH, SETTLER_TWO)
 		people = spawns(*townsfolk)
 		self.assertEqual(set(townsfolk), {s.unitentry for s in people})
-		for person in people:
+		places = [(p.name, x, z) for p in people
+			for x, z in [(p.positionx, p.positionz)] + [(w.positionx, w.positionz) for w in p.waypoints]]
+		for name, x, z in places:
 			for enemy in spawns(*ENEMIES):
-				distance = math.hypot(person.positionx - enemy.positionx, person.positionz - enemy.positionz)
+				distance = math.hypot(x - enemy.positionx, z - enemy.positionz)
 				distance -= ROAM_RADIUS if enemy.movement == ROAMING else 0.0
-				self.assertGreaterEqual(distance, SAFE_DISTANCE, f"{person.name} next to {enemy.name}")
+				self.assertGreaterEqual(distance, SAFE_DISTANCE, f"{name} next to {enemy.name}")
 
 	def test_a_pull_at_the_watchtower_is_not_the_whole_gang(self):
 		gang = spawns(*GANG)
@@ -105,6 +112,39 @@ class KingsroadDataTest(unittest.TestCase):
 			shop = VENDORS[DATA.units[unit].vendorentry]
 			self.assertTrue(shop.items, DATA.units[unit].name)
 			self.assertTrue(all(DATA.items[i.item].buyprice > 0 for i in shop.items), shop.name)
+
+	def test_briarwatch_has_dummies_to_fight(self):
+		dummies = [s for s in spawns(DUMMY) if s.name.startswith("Briarwatch")]
+		recruits = spawns(RECRUIT)
+		free = [d for d in dummies if all(math.hypot(d.positionx - r.positionx, d.positionz - r.positionz) > 2.5
+			for r in recruits)]
+		self.assertGreaterEqual(len(free), 2, "a player needs a dummy without a recruit at it")
+		self.assertLess(len(free), len(dummies), "somebody has to practise")
+
+	def test_archery_targets_face_the_weapons_master(self):
+		coren, = spawns(COREN)
+		kit = json.loads((Path(__file__).resolve().parents[2] / "data/world/kits/briarwatch_village.json").read_text())
+		ox, _, oz = kit["place"][0]["position"]
+		targets = [p for p in kit["worldModel"]["props"] if "SM_hc_Target_" in p["mesh"]]
+		self.assertTrue(targets)
+		for target in targets:
+			w, x, y, z = target["rotation"]
+			# the painted side is the local -x axis
+			face = (-(1 - 2 * (y * y + z * z)), -(2 * (x * z - w * y)))
+			dx = coren.positionx - ox - target["position"][0]
+			dz = coren.positionz - oz - target["position"][2]
+			cosine = (face[0] * dx + face[1] * dz) / math.hypot(*face) / math.hypot(dx, dz)
+			self.assertGreater(cosine, 0.95, target["name"])
+
+	def test_briarwatch_day_and_night_swap_the_same_people(self):
+		def states(trigger):
+			return {a.targetname: a.data[0] for a in DATA.triggers[trigger].actions if a.action == SET_SPAWN_STATE}
+		day, night = states(DAYTIME), states(NIGHTTIME)
+		self.assertEqual({name: 1 - state for name, state in day.items()}, night)
+		self.assertEqual({0, 1}, set(day.values()))
+		active = {s.name: int(s.isactive) for s in DATA.maps[0].unitspawns if s.name in day}
+		self.assertEqual(day, active)
+		self.assertIn(ROUTINE, DATA.maps[0].instance_triggers)
 
 	def test_lanterns_give_light_while_they_burn(self):
 		self.assertGreater(DISPLAYS[LANTERN_LIT].light.range, 0.0)

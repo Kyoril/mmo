@@ -25,6 +25,21 @@ After moving anything with collision, rebuild the nav pages of the area.
 Each has a gossip menu (52 to 54) with the option that opens the shop. A trader without one opens the shop on the first
 click, and his quests cannot be reached.
 
+## The village and its people
+
+The settlers built Briarwatch themselves, so nothing there comes from Haven's kit: a log cabin that can be entered, a
+log store, a plank shack, the unfinished log house of quest 139, the pigsty and the gate are own meshes in
+`Models/FalwynPlains/Buildings/Rough`. Wells, buckets and troughs use `Props/Village/Water_Vessel.hmi`, still water
+tuned for a depth of a few centimetres.
+
+- **Training dummies** are creatures (unit 40, cannot die). Four stand in the practice yard, two are free for players.
+- **Recruits** (unit 236) strike on a timer: trigger 344 picks one of 340 to 343, 346 is for the one without a dummy.
+  The strikes are spell visualizations 193 to 196, played with `PlaySpellVisual`; no fight takes place. Their sword
+  (item display 478) has the hand as its sheathed place too, because creatures only draw in combat.
+- **Day and night**: instance trigger 349 runs 347 from 6 to 21 o'clock and 348 otherwise. By day settlers walk between
+  well, cabin, sawyer's yard, stalls and paddock and the recruits practise; by night two sleep at the tents, two sit at
+  the fire and a watchman walks his round. Whoever joins needs an entry in both triggers.
+
 ## Light and effects on world objects
 
 An entry of `object_displays.data` can carry a point light and a particle system:
@@ -74,5 +89,7 @@ a persistent one. In an instance they still pick anyone inside.
 `tools/tests/test_kingsroad_data.py`: townsfolk stay 24 m away from enemies, lit lanterns have a light,
 the gang stands spread out,
 quest items lie in chests that hold them, Briarwatch has traders whose quests stay reachable,
+the dummies can be used,
+the archery targets face the weapons master, day and night swap the same people,
 no quest below level 10 needs a glider place, every glider place has an updraft, Murrow's spawner and
 her loot.
