@@ -31,7 +31,7 @@ Left for step 4: a lost worker (its accounts stay locked at the hub until the hu
 - **A worker connects to the hub before it opens its database.** The hub opens its port only after its migrations and after loading guilds and groups. So a worker never sees an old schema, and nothing has to be compared.
 - **How the login server gets its numbers.** The hub sends the list of its workers when it changed, at most once a second. The ping comes every 30 seconds, which is 5,000 logins at the planned 170 per second. Between two lists the login server counts every address it hands out as one player.
 - **No list at all** means one process: the address from the database is used, as today. **An empty list** means a hub without workers: the realm is hidden, because nobody could take the player.
-- **All workers full:** the fullest is still avoided, the chosen worker refuses the connection, and the realm stays in the list.
+- **All workers full:** the login server names one all the same, that worker refuses the connection, and the realm stays in the list.
 - **A kick must not miss a session on its way.** Between the verification at the hub and the worker's `OpenSession`, the Directory does not know the session yet. So every verification gets a rising number, a kick by the login server carries the last one given out, and the Directory refuses
   older sessions for a minute. Today the gap is one turn of the message loop; between processes it is a network round trip.
 - **A worker without a hub ends** with exit code 1, after saving what its nodes still send. Docker starts it again. Playing on without a hub is step 4.
@@ -91,11 +91,12 @@ public:
 };
 ```
 `KickAccount` gets `uint64 verifiedUpTo = 0`, `OpenSession` gets `uint64 verification = 0`; 0 means "does not count". `AccountRegistry` keeps `verifiedUpTo` per account for one minute and answers an older `OpenSession` with `isOpen = false`. `LoginConnector` loses `PlayerManager&` and `MessageBus&` and gets the signals
-`accountKicked(uint64, std::optional<auth::SessionKickReason>)` and a function for the player count. `Player` loses `LoginConnector&` and asks the Gate with `Request(…, VerifyLimit)`. `Worker` sends `WorkerLoad` at the start and once a second if it changed.
+`accountKicked(uint64, std::optional<auth::SessionKickReason>)` and a function for the player count. `Player` loses `LoginConnector&` and asks the Gate with `Request(…, VerifyLimit)`. The worker's side (`PlayerManager`, driven by the timer in `program.cpp`) sends `WorkerLoad` at the start and once a second if it changed.
 
 - [ ] **Step 1: Failing tests**, tag `[gate]`, with the packet round trip and a fake `ILoginServer`:
   - `A verified client gets its account, key and features`: every field arrives, `verification` is 1, then 2.
   - `A client the login server refuses is refused`, and `Without a login server the answer is unavailable`.
+  - `An answer after the limit reaches nobody`: the fake answers after 15 s; the request has ended once, with nothing, and does not end again.
   - `A kick names the last verification given out`: after two verifications the Directory receives `verifiedUpTo == 2`.
   - `[directory]` `A session that was verified before a kick is not opened`: `KickAccount{7, verifiedUpTo 2}`, then `OpenSession{7, verification 2}` → `isOpen` false; verification 3 → true; verification 2 after 60 s → true.
   - `[two_workers]` `A kick reaches only the worker of the session`: both workers have connection 1 for different accounts; one `KickSession` arrives, at the right one.
@@ -168,7 +169,7 @@ cluster =
 - [ ] **Step 2:** Run → red.
 - [ ] **Step 3:** Implement. A worker: game data, `LinkPort`, `HubConnector::Login`, io service until `ready` or cancelled, then `RealmDatabases::Open(…, false)`, `PeerLinks`, `Worker`. A hub: `SetHub()` on the bus, migrations, `Load`, `HubServer`, `Open`; `workerJoined` → `GateService::AddWorker` and `NodeServer::AddWorker`, `workerLost` → both remove it.
   `hubLost` → `Worker::StopWhenSaved`. The signal handler is installed before any waiting. `run_server.sh` writes the section from `REALM_ROLE`, `HUB_ADDRESS`, `WORKER_NAME`, `WORKER_PASSWORD_HASH`, `WORKER_CLIENT_ADDRESS`, `WORKER_INTERNAL_ADDRESS`, only if `REALM_ROLE` is set.
-- [ ] **Step 4:** Unit suites. Extend `tools/shutdown_check.py` by three cases: hub alone; worker that waits for a hub; hub and worker, where the hub gets the signal and **both** log "stopped cleanly" with exit code 0. Run → all pass.
+- [ ] **Step 4:** Unit suites. Extend `tools/shutdown_check.py` by three cases: hub alone, signalled as soon as its log starts, so while it loads; worker that waits for a hub; hub and worker, where the hub gets the signal and **both** log "stopped cleanly" with exit code 0. Run → all pass.
 - [ ] **Step 5:** Commit `feat: the realm server can run as a hub or a worker`.
 
 ### Task 4: The login server chooses the worker
