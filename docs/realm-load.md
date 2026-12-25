@@ -103,6 +103,25 @@ Together they need little more processor time than one process, and none of them
 it is the next limit: at 12 % per 10,000 players a hub would be full somewhere around 80,000, if it grew evenly. That is an estimate from one size; the last step
 of the design measures larger ones.
 
+### With session numbers and confirmed saves
+
+Every save checks the session number of its character and is confirmed to the node since step 4a ([when a worker is lost](realm-services.md#when-a-worker-is-lost)).
+That costs nothing measurable. On a quiet machine one process with 10,000 players had 40.7 % of the main thread, saves (99 %) of 185 ms and logins of 281 ms;
+the hub had 11.5 % and each worker about 18 %, with saves of 86 ms and logins of 131 ms. While other programs were running it was 43.7 and 48.6 %, saves up to
+339 ms and logins up to 555 ms. The version before, on the same day, had 46.9 and 43.2 %; its delays do not count, because it ran from a hard disk.
+
+**A worker with 5,000 players is killed** (`-Workers 2 -KillWorkerAfter 20`), one run each:
+
+| | First | Now |
+|---|---|---|
+| Last kept character written after | 27 s | 14 s |
+| Hub, main thread in the 15 seconds after it | 66 % | 9 % |
+| Logins (99 %) at the other worker | 13.8 s | 0.5 s |
+| Whispers (99 %) at the other worker | 4.5 s | 0.2 s |
+
+At first the hub stood still for 12 seconds: it looked through all groups of the realm again for every single character that was gone. Now all of them leave
+before it does that once. The first 5 of the 14 seconds are the time the hub waits for the worker to come back.
+
 ## What the messages cost
 
 Step 2 of the design moved everything that players share behind the message bus: channels, friends, guilds, groups, accounts, characters,
@@ -151,6 +170,9 @@ The realm writes with four connections. MySQL ran with its defaults: every commi
 | 1,640 per second (10,000 players, every 6 s) | 4 | about 480 per second, the queue grew to 47 s | **no** |
 | 1,650 per second (10,000 players, every 6 s) | 16 | about 1,240 per second, the queue grew to 20 s | **no** |
 
+Since step 4a a save is one transaction instead of four. Under the same overload the database did about as many saves as before (27,500 and 31,700 in a whole run,
+before 29,200), so that did not help. The nodes keep only the newest state now, so the realm falls behind but the saves do not pile up at the nodes.
+
 100,000 players that are saved once a minute are about 1,700 saves per second. Four connections do less than a third of that, sixteen about
 three quarters. More connections (`poolSize` in the realm's configuration) are the first thing to try, the settings of MySQL the second.
 Both were single runs on a desktop machine, so they show the order of size and not what a database server can do. Whether one database is
@@ -161,7 +183,7 @@ enough for 100,000 players is open.
 | Assumption | Result |
 |---|---|
 | A worker carries 5,000 players at no more than half a core | holds, with room: 5,000 take 16 %, 10,000 about 40 % |
-| 100,000 players on 20 workers | holds for the work of the clients. The hub does not exist yet and is measured in step 5 |
+| 100,000 players on 20 workers | holds for the work of the clients. The hub is measured in step 5 |
 | Hub: 170 logins per second | not measured. One realm process took 150 per second |
 | Database: about 1,700 saves per second | does not hold on this machine: about 480 with 4 connections, 1,240 with 16 |
 | Password logins of the login server | not measured |
