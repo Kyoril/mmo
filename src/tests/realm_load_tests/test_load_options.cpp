@@ -25,8 +25,9 @@ TEST_CASE("The options of a load run are read", "[load_options]")
 	REQUIRE(options);
 	CHECK(options->mode == LoadOptions::Mode::Measure);
 	CHECK(options->clients == 250);
-	CHECK(options->realm.host == "localhost");
-	CHECK(options->realm.port == 18129);
+	REQUIRE(options->realms.size() == 1);
+	CHECK(options->realms[0].host == "localhost");
+	CHECK(options->realms[0].port == 18129);
 	CHECK(options->dataFolder == "some folder");
 	CHECK(options->profile[LoadAction::Save] == 5000);
 	CHECK(options->profile[LoadAction::Relog] == 0);
@@ -39,11 +40,27 @@ TEST_CASE("The options of a load run are read", "[load_options]")
 	CHECK(check->nodes == 1);
 }
 
+TEST_CASE("Clients spread over the workers of a realm", "[load_options]")
+{
+	String error;
+	const auto options = Parse({ "--realm", "127.0.0.1:1,127.0.0.1:2" }, error);
+	REQUIRE(options);
+	REQUIRE(options->realms.size() == 2);
+	CHECK(options->realms[0].port == 1);
+	CHECK(options->realms[1].port == 2);
+
+	// Neighbours form a group, so groups span workers.
+	CHECK(options->GetRealmOf(0).port == 1);
+	CHECK(options->GetRealmOf(1).port == 2);
+	CHECK(options->GetRealmOf(2).port == 1);
+	CHECK(Parse({}, error)->GetRealmOf(5).port == 8129);
+}
+
 TEST_CASE("Unknown and malformed options are refused with a reason", "[load_options]")
 {
 	const std::vector<std::vector<const char*>> wrong {
 		{ "--client", "5" }, { "--clients" }, { "--clients", "0" }, { "--clients", "5x" }, { "--clients", "-5" },
-		{ "--realm", "localhost" }, { "--realm", "localhost:0" }, { "--realm", "localhost:70000" }, { "--realm", ":80" },
+		{ "--realm", "localhost" }, { "--realm", "localhost:0" }, { "--realm", "localhost:70000" }, { "--realm", ":80" }, { "--realm", "a:1," }, { "--realm", ",a:1" }, { "--realm", "a:1,,a:2" }, { "--realm", "" },
 		{ "--save-seconds", "often" }, { "--dance-seconds", "5" }, { "--group-size", "6" }, { "--grouped-percent", "101" }, { "--data" } };
 
 	for (const auto& arguments : wrong)
