@@ -124,6 +124,24 @@ namespace mmo
             return (*m_blendMask)[boneHandle];
         }
 
+		/// Bone handle meaning that a state has no anchor bone, see SetLayer.
+		static constexpr uint16 NoAnchorBone = 0xffff;
+
+		/// Puts the state on a layer. States on layer 0 (the default) are averaged with each other.
+		/// A state on a higher layer covers everything below it, bone by bone: with weight 1 (times
+		/// its blend mask) nothing of the lower layers is left on that bone.
+		/// @param layer The layer, higher ones cover lower ones.
+		/// @param anchorBone Optional bone at the root of the masked part of the body. It keeps the
+		///	direction it has in this clip, no matter how the lower layers turn the bones above it
+		///	(a sword swing stays aimed forward while the hips turn sideways for strafing).
+		void SetLayer(uint8 layer, uint16 anchorBone = NoAnchorBone);
+
+		/// Gets the layer of this state, 0 for the averaged base layer.
+		[[nodiscard]] uint8 GetLayer() const { return m_layer; }
+
+		/// Gets the handle of the anchor bone or NoAnchorBone, see SetLayer.
+		[[nodiscard]] uint16 GetAnchorBone() const { return m_anchorBone; }
+
 	protected:
 		/// The blend mask (containing per bone weights)
 		std::unique_ptr<BoneBlendMask> m_blendMask;
@@ -136,6 +154,8 @@ namespace mmo
         float m_playRate{ 1.0f };
 		bool m_enabled;
 		bool m_loop;
+		uint8 m_layer{ 0 };
+		uint16 m_anchorBone{ NoAnchorBone };
 
 		/// Animation object for notification access
 		Animation* m_animation{ nullptr };

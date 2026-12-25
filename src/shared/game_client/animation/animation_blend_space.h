@@ -16,6 +16,8 @@ namespace mmo
 	{
 		AnimationState* state{nullptr};
 		float weight{0.0f};
+		/// Playback speed factor on top of the clip's own play rate.
+		float rate{1.0f};
 	};
 
 	/// @brief 1D directional blend space over the movement direction angle. Samples are

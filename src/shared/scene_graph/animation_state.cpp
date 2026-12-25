@@ -314,6 +314,21 @@ namespace mmo
 		}
 	}
 
+	void AnimationState::SetLayer(const uint8 layer, const uint16 anchorBone)
+	{
+		if (m_layer == layer && m_anchorBone == anchorBone)
+		{
+			return;
+		}
+
+		m_layer = layer;
+		m_anchorBone = anchorBone;
+		if (m_enabled)
+		{
+			m_parent->NotifyDirty();
+		}
+	}
+
 	AnimationStateSet::AnimationStateSet()
 		: m_dirtyFrameNumber(std::numeric_limits<unsigned long>::max())
 	{

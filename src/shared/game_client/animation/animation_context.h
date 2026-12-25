@@ -50,6 +50,9 @@ namespace mmo
 		/// True while the unit is swimming.
 		bool swimming{false};
 
+		/// Playback speed factor for the movement clips, see GetMovementAnimationRate.
+		float movementRate{1.0f};
+
 		/// True while walk mode is enabled (walk/run toggle).
 		bool walkMode{false};
 

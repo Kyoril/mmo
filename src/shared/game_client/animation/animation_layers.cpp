@@ -22,6 +22,60 @@ namespace mmo
 	}
 
 	// ============================================================================
+	// BodyMask
+
+	void BodyMask::Build(const Skeleton* skeleton)
+	{
+		m_upperBody.clear();
+
+		const Bone* spine = skeleton ? skeleton->GetBone("spine_01") : nullptr;
+		if (!spine)
+		{
+			return;
+		}
+
+		m_anchorBone = spine->GetHandle();
+		m_upperBody.assign(skeleton->GetNumBones(), 0.0f);
+
+		for (uint16 i = 0; i < skeleton->GetNumBones(); ++i)
+		{
+			for (const Node* node = skeleton->GetBone(i); node; node = node->GetParent())
+			{
+				if (node == spine)
+				{
+					m_upperBody[i] = 1.0f;
+					break;
+				}
+			}
+		}
+	}
+
+	void BodyMask::Apply(AnimationState& state, const animation_layer::Type layer, const float lowerBodyWeight) const
+	{
+		if (!IsValid() || lowerBodyWeight >= 1.0f)
+		{
+			state.DestroyBlendMask();
+			state.SetLayer(layer);
+			return;
+		}
+
+		state.SetLayer(layer, m_anchorBone);
+		state.CreateBlendMask(m_upperBody.size(), 0.0f);
+		for (size_t i = 0; i < m_upperBody.size(); ++i)
+		{
+			state.SetBlendMaskEntry(static_cast<uint16>(i), std::max(m_upperBody[i], lowerBodyWeight));
+		}
+	}
+
+	void BodyMask::Release(AnimationState& state)
+	{
+		state.SetEnabled(false);
+		state.SetWeight(0.0f);
+		state.DestroyBlendMask();
+		state.SetLayer(animation_layer::Base);
+	}
+
+	// ============================================================================
 	// LocomotionLayer
 
 	void LocomotionLayer::SetDesired(const WeightedAnimClip* clips, const uint32 count)
@@ -41,19 +95,19 @@ namespace mmo
 		}
 	}
 
-	float LocomotionLayer::DesiredWeightOf(const AnimationState& state) const
+	const WeightedAnimClip* LocomotionLayer::FindDesired(const AnimationState& state) const
 	{
 		for (uint32 i = 0; i < m_desiredCount; ++i)
 		{
 			if (m_desired[i].state == &state)
 			{
-				return m_desired[i].weight;
+				return &m_desired[i];
 			}
 		}
-		return 0.0f;
+		return nullptr;
 	}
 
-	void LocomotionLayer::ApplyWeights(const float deltaTime, const float visibilityCap, const float fadeDuration)
+	void LocomotionLayer::ApplyWeights(const float deltaTime, const float fadeDuration)
 	{
 		// First-ever assignment snaps straight to the desired set so freshly spawned units
 		// don't blend in from the bind pose.
@@ -80,18 +134,25 @@ namespace mmo
 
 		for (auto it = m_active.begin(); it != m_active.end();)
 		{
-			const float target = DesiredWeightOf(*it->state);
+			const WeightedAnimClip* desired = FindDesired(*it->state);
+			const float target = desired ? desired->weight : 0.0f;
+			if (desired)
+			{
+				it->rate = desired->rate;
+			}
 
 			const float delta = std::clamp(target - it->weight, -step, step);
 			it->weight = std::clamp(it->weight + delta, 0.0f, 1.0f);
 
-			const float applied = std::min(it->weight, visibilityCap);
-			it->state->SetWeight(applied);
-			it->state->SetEnabled(applied > 0.0f);
+			// A clip that currently plays as an action or a spell loop belongs to that layer.
+			if (it->state->GetLayer() == animation_layer::Base)
+			{
+				it->state->SetWeight(it->weight);
+				it->state->SetEnabled(it->weight > 0.0f);
+			}
 
 			if (it->weight <= 0.0f && target <= 0.0f)
 			{
-				it->state->SetEnabled(false);
 				it = m_active.erase(it);
 			}
 			else
@@ -105,9 +166,9 @@ namespace mmo
 	{
 		for (const ActiveClip& clip : m_active)
 		{
-			if (clip.state->IsEnabled())
+			if (clip.state->IsEnabled() && clip.state->GetLayer() == animation_layer::Base)
 			{
-				clip.state->AddTime(deltaTime);
+				clip.state->AddTime(deltaTime * clip.rate);
 			}
 		}
 	}
@@ -164,13 +225,14 @@ namespace mmo
 		{
 			// Flush pending hit callbacks before evicting - the old animation's hit point passed.
 			FlushHitCallbacks();
-			m_current->SetEnabled(false);
-			m_current->SetWeight(0.0f);
+			BodyMask::Release(*m_current);
 		}
 
 		m_current = &state;
 		m_currentRate = rate;
 		m_currentIsPoseTransition = isPoseTransition;
+		m_current->DestroyBlendMask();
+		m_current->SetLayer(animation_layer::Action);
 		m_current->SetEnabled(true);
 		m_current->SetWeight(1.0f);
 		m_current->SetTimePosition(0.0f);
@@ -188,8 +250,7 @@ namespace mmo
 	{
 		if (m_current)
 		{
-			m_current->SetEnabled(false);
-			m_current->SetWeight(0.0f);
+			BodyMask::Release(*m_current);
 		}
 		m_current = nullptr;
 		m_pending = {};
@@ -204,7 +265,7 @@ namespace mmo
 			return {};
 		}
 
-		// Fade the finished one-shot back out; locomotion visibility rises in lockstep.
+		// Fade the finished one-shot back out; the layers below show through in lockstep.
 		const float step = fadeDuration > 0.0f ? deltaTime / fadeDuration : 1.0f;
 		const float weight = m_current->GetWeight() - step;
 		m_current->SetWeight(std::max(weight, 0.0f));
@@ -214,7 +275,7 @@ namespace mmo
 			return {};
 		}
 
-		m_current->SetEnabled(false);
+		BodyMask::Release(*m_current);
 		m_current = nullptr;
 		m_currentIsPoseTransition = false;
 
@@ -239,19 +300,12 @@ namespace mmo
 		}
 	}
 
-	float ActionLayer::LocomotionVisibility() const
+	void ActionLayer::ApplyBodyMask(const BodyMask& mask, const float lowerBodyWeight) const
 	{
-		if (!m_current)
+		if (m_current)
 		{
-			return 1.0f;
+			mask.Apply(*m_current, animation_layer::Action, lowerBodyWeight);
 		}
-
-		if (!m_current->HasEnded())
-		{
-			return 0.0f;
-		}
-
-		return std::clamp(1.0f - m_current->GetWeight(), 0.0f, 1.0f);
 	}
 
 	void ActionLayer::QueueHitCallback(std::function<void()> callback)
@@ -299,6 +353,58 @@ namespace mmo
 		{
 			m_pending = {};
 		}
+	}
+
+	// ============================================================================
+	// SpellLoopLayer
+
+	void SpellLoopLayer::Update(AnimationState* desired, const BodyMask& mask, const float lowerBodyWeight,
+		const float deltaTime, const float fadeDuration)
+	{
+		// The action layer may have taken over one of our clips.
+		std::erase_if(m_active, [](const AnimationState* state) { return state->GetLayer() != animation_layer::SpellLoop; });
+
+		if (desired && desired->GetLayer() == animation_layer::Base)
+		{
+			desired->SetWeight(0.0f);
+			desired->SetLayer(animation_layer::SpellLoop);
+			m_active.push_back(desired);
+		}
+
+		const float step = fadeDuration > 0.0f ? deltaTime / fadeDuration : 1.0f;
+
+		for (auto it = m_active.begin(); it != m_active.end();)
+		{
+			AnimationState& state = **it;
+			state.SetWeight(std::clamp(state.GetWeight() + (&state == desired ? step : -step), 0.0f, 1.0f));
+
+			if (&state != desired && state.GetWeight() <= 0.0f)
+			{
+				BodyMask::Release(state);
+				it = m_active.erase(it);
+				continue;
+			}
+
+			mask.Apply(state, animation_layer::SpellLoop, lowerBodyWeight);
+			state.SetEnabled(true);
+			++it;
+		}
+	}
+
+	void SpellLoopLayer::AdvanceTime(const float deltaTime) const
+	{
+		for (AnimationState* state : m_active)
+		{
+			if (state->IsEnabled() && state->GetLayer() == animation_layer::SpellLoop)
+			{
+				state->AddTime(deltaTime);
+			}
+		}
+	}
+
+	void SpellLoopLayer::ValidateAgainst(const AnimationStateSet* set)
+	{
+		std::erase_if(m_active, [set](const AnimationState* state) { return !BelongsTo(state, set); });
 	}
 
 	// ============================================================================
@@ -358,9 +464,7 @@ namespace mmo
 		// Disable the previous mood layer (if any).
 		if (m_state)
 		{
-			m_state->SetEnabled(false);
-			m_state->SetWeight(0.0f);
-			m_state->DestroyBlendMask();
+			BodyMask::Release(*m_state);
 		}
 		m_state = nullptr;
 
@@ -408,6 +512,7 @@ namespace mmo
 			return;
 		}
 
+		state->SetLayer(animation_layer::Face);
 		state->SetLoop(true);
 		state->SetPlayRate(1.0f);
 		state->SetTimePosition(0.0f);

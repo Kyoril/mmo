@@ -17,6 +17,7 @@
 #include "base/localization.h"
 #include "binary_io/vector_sink.h"
 #include "game/chat_type.h"
+#include "game/movement_speed.h"
 #include "game/spell_negativity.h"
 
 #include <algorithm>
@@ -3599,27 +3600,7 @@ namespace mmo
 			return it->second;
 		}
 
-		switch (type)
-		{
-		case movement_type::Walk:
-			return 2.5f;
-		case movement_type::Run:
-			return 7.0f;
-		case movement_type::Backwards:
-			return 4.5f;
-		case movement_type::Swim:
-			return 4.75f;
-		case movement_type::SwimBackwards:
-			return 2.5f;
-		case movement_type::Turn:
-			return 3.1415927f;
-		case movement_type::Flight:
-			return 7.0f;
-		case movement_type::FlightBackwards:
-			return 4.5f;
-		default:
-			return 0.0f;
-		}
+		return GetDefaultMovementSpeed(type);
 	}
 
 	void GameUnitS::SetBaseSpeed(const MovementType type, float speed)
