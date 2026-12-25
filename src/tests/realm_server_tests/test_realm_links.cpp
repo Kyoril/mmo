@@ -341,7 +341,8 @@ namespace
 			RunIdle();
 		}
 
-		/// Lets time pass until the condition holds.
+		/// Lets time pass until the condition holds. The clock stands still while there is something to do. Otherwise a
+		/// login would take many seconds of it on a busy computer.
 		template<class Condition>
 		[[nodiscard]] bool PassUntil(Condition condition)
 		{
@@ -349,7 +350,10 @@ namespace
 			{
 				now += 250;
 				Update();
-				io.run_for(std::chrono::milliseconds(2));
+				while (!condition() && io.run_for(std::chrono::milliseconds(3)) > 0)
+				{
+					io.restart();
+				}
 				io.restart();
 			}
 			return condition();
@@ -472,7 +476,7 @@ TEST_CASE("After thirty seconds without a connection both sides give up", "[real
 	f.wire.SetBroken(true);
 	f.RunIdle();
 
-	f.Pass(constants::OneSecond * 29);
+	f.Pass(constants::OneSecond * 27);
 	CHECK(f.signals == std::vector<int32>{ 1 });
 	CHECK(worker.hubLost == 0);
 
@@ -489,6 +493,9 @@ TEST_CASE("After thirty seconds without a connection both sides give up", "[real
 
 	SECTION("It does not")
 	{
+		f.Pass(constants::OneSecond * 2);
+		CHECK(f.signals == std::vector<int32>{ 1 });
+		CHECK(worker.hubLost == 0);
 		f.Pass(constants::OneSecond * 2);
 		CHECK(f.signals == std::vector<int32>{ 1, -1 });
 		CHECK(worker.hubLost == 1);
