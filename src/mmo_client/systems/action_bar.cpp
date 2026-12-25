@@ -258,8 +258,13 @@ namespace mmo
 			return;
 		}
 
+		// Between two maps the interface is still there, but the player object is not: leave the cursor
+		// and the action bar as they are.
 		const std::shared_ptr<GamePlayerC> player = ObjectMgr::GetActivePlayer();
-		ASSERT(player);
+		if (!player)
+		{
+			return;
+		}
 
 		// Do we have something picked up already?
 		if (g_cursor.GetItemType() == CursorItemType::None)
