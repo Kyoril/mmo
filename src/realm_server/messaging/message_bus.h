@@ -220,6 +220,9 @@ namespace mmo
 			}
 		}
 
+		/// Gets the current time.
+		[[nodiscard]] GameTime GetNow() const { return m_now(); }
+
 		/// Ends the requests whose time is up. To be called regularly.
 		void Update();
 

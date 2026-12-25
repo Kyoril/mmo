@@ -4,7 +4,7 @@
 # with accounts and characters, and lets realm_load play the world nodes and the clients. See README.md.
 #
 # Usage:
-#   powershell -File tools/realm_load/run.ps1 -Clients 1000 [-Nodes 4] [-Seconds 60] [-BufferedLog] [-ToolArguments "..."]
+#   powershell -File tools/realm_load/run.ps1 -Clients 1000 [-Nodes 4] [-Seconds 60] [-Workers 2] [-BufferedLog] [-ToolArguments "..."]
 #
 # Exit code: 0 if the run counts, 2 if realm or tool did not keep up, 1 for everything else.
 
@@ -13,6 +13,8 @@ param(
 	[int]$Clients = 1000,
 	[int]$Nodes = 4,
 	[int]$Seconds = 60,
+	# More than 0: the realm is a hub and this many workers, and the clients spread over them.
+	[int]$Workers = 0,
 	[int]$LoginsPerSecond = 50,
 	# Shards a map may have. A shard attracts players up to 150 and takes 200 at most, so this belongs well above Clients / 150.
 	[int]$ShardsPerMap = 64,
@@ -36,7 +38,7 @@ Import-Module (Join-Path $PSScriptRoot "../e2e/e2e_common.psm1") -Force
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $binDir = Join-Path $repoRoot "bin/$BuildConfig"
 $runtime = Join-Path $repoRoot "artifacts/realm-load"
-if (-not $Name) { $Name = "$Clients$(if ($BufferedLog) { '-buffered' })" }
+if (-not $Name) { $Name = "$Clients$(if ($Workers) { "-$($Workers)workers" })$(if ($BufferedLog) { '-buffered' })" }
 
 # Away from the ports of the development stack and of all E2E stacks.
 $loginPlayerPort = 23724
@@ -45,6 +47,10 @@ $loginWebPort = 28090
 $realmPlayerPort = 28129
 $realmWorldPort = 26280
 $realmWebPort = 28092
+# The first worker has these ports, the next ones follow.
+$workerPlayerPort = 28150
+$workerLinkPort = 26290
+$workerPassword = "LOADWORKERPASS"
 
 $loginDb = "mmo_login_load"
 $realmDb = "mmo_realm_load"
@@ -153,6 +159,64 @@ function Get-Usage([System.Diagnostics.Process]$Process)
 	return @{ Time = Get-Date; Total = $Process.TotalProcessorTime.TotalSeconds; Threads = $threads; Memory = $Process.WorkingSet64 }
 }
 
+# Writes the settings of a process of the realm.
+function Set-RealmConfig([string]$Key, [int]$PlayerPort, [int]$LinkPort, [string]$Cluster)
+{
+	Set-Content (Join-Path $runtime "$Key.cfg") -Encoding UTF8 -Value @"
+version = 1
+bindAddress = "127.0.0.1"
+
+$(Get-DatabaseConfig $realmDb "data/realm/updates")
+
+$(Get-CommonConfig $Key $realmWebPort)
+
+realmConfig =
+(
+	loginServerAddress = "127.0.0.1"
+	loginServerPort = $loginRealmPort
+	realmName = "$realmName"
+	realmPasswordHash = "$(Get-Sha1Hex "${realmName}:${realmPassword}")"
+)
+
+playerManager =
+(
+	port = $PlayerPort
+	maxCount = $($Clients * 2 + 10)
+)
+
+worldManager =
+(
+	port = $LinkPort
+	maxCount = 255
+)
+
+$Cluster
+
+shards =
+(
+	maxPerMap = $ShardsPerMap
+)
+
+folders =
+(
+	data = "$dataDir"
+)
+"@
+}
+
+# Calculates the processor time a process of the realm used, in percent of one core.
+function Get-UsageReport($Before, $After)
+{
+	$span = ($After.Time - $Before.Time).TotalSeconds
+	$threads = @($After.Threads.Keys | Where-Object { $Before.Threads.ContainsKey($_) } | ForEach-Object { ($After.Threads[$_] - $Before.Threads[$_]) / $span * 100 } | Sort-Object -Descending)
+	return [ordered]@{
+		realmCpuPercentOfOneCore     = [math]::Round(($After.Total - $Before.Total) / $span * 100, 1)
+		realmBusiestThreadPercent    = [math]::Round($threads[0], 1)
+		realmOtherThreadsPercent     = @($threads | Select-Object -Skip 1 -First 5 | ForEach-Object { [math]::Round($_, 1) })
+		realmMemoryMB                = [math]::Round($After.Memory / 1MB)
+	}
+}
+
 $exitCode = 1
 try
 {
@@ -181,44 +245,26 @@ realmManager =
 	maxCount = 16
 )
 "@
-	Set-Content (Join-Path $runtime "realm.cfg") -Encoding UTF8 -Value @"
-version = 1
-bindAddress = "127.0.0.1"
-
-$(Get-DatabaseConfig $realmDb "data/realm/updates")
-
-$(Get-CommonConfig "realm" $realmWebPort)
-
-realmConfig =
+	$realmProcesses = @(@{ Key = "realm"; PlayerPort = $realmPlayerPort })
+	Set-RealmConfig "realm" $realmPlayerPort $realmWorldPort $(if ($Workers) { "cluster =`n(`n`trole = `"hub`"`n)" })
+	for ($i = 1; $i -le $Workers; $i++)
+	{
+		$playerPort = $workerPlayerPort + $i - 1
+		$realmProcesses += @{ Key = "worker$i"; Name = "LOADWORKER$i"; PlayerPort = $playerPort }
+		Set-RealmConfig "worker$i" $playerPort ($workerLinkPort + $i - 1) @"
+cluster =
 (
-	loginServerAddress = "127.0.0.1"
-	loginServerPort = $loginRealmPort
-	realmName = "$realmName"
-	realmPasswordHash = "$(Get-Sha1Hex "${realmName}:${realmPassword}")"
-)
-
-playerManager =
-(
-	port = $realmPlayerPort
-	maxCount = $($Clients * 2 + 10)
-)
-
-worldManager =
-(
-	port = $realmWorldPort
-	maxCount = 255
-)
-
-shards =
-(
-	maxPerMap = $ShardsPerMap
-)
-
-folders =
-(
-	data = "$dataDir"
+	role = "worker"
+	hubAddress = "127.0.0.1"
+	hubPort = $realmWorldPort
+	name = "LOADWORKER$i"
+	passwordHash = "$(Get-Sha1Hex "LOADWORKER${i}:$workerPassword")"
+	clientAddress = "127.0.0.1"
+	clientPort = $playerPort
+	internalAddress = "127.0.0.1"
 )
 "@
+	}
 
 	Write-Host "Starting login and realm server..."
 	$login = Start-E2eServer -ExePath $loginExe -Arguments @("-c", "`"$runtime/login.cfg`"") -WorkingDirectory (Join-Path $runtime "login") -StdoutPath (Join-Path $runtime "login.out.log")
@@ -228,6 +274,7 @@ folders =
 
 	$realm = Start-E2eServer -ExePath $realmExe -Arguments @("-c", "`"$runtime/realm.cfg`"") -WorkingDirectory (Join-Path $runtime "realm") -StdoutPath (Join-Path $runtime "realm.out.log")
 	$started += $realm
+	$realmProcesses[0].Process = $realm
 	Wait-HttpReady -Url "http://127.0.0.1:$realmWebPort/uptime" -User $webUser -Password $webPassword -TimeoutSec 60 -Description "realm server"
 	Wait-RealmOnline -LoginRestUrl "http://127.0.0.1:$loginWebPort" -User $webUser -Password $webPassword -RealmName $realmName -TimeoutSec 30
 	foreach ($i in 1..$Nodes)
@@ -235,7 +282,19 @@ folders =
 		Invoke-RestForm -Url "http://127.0.0.1:$realmWebPort/create-world" -User $webUser -Password $webPassword -Form @{ id = "LOADNODE$i"; password = $nodePassword } | Out-Null
 	}
 
-	$common = @("--data", "`"$dataDir`"", "--realm", "127.0.0.1:$realmPlayerPort", "--world", "127.0.0.1:$realmWorldPort")
+	if ($Workers)
+	{
+		foreach ($process in $realmProcesses | Select-Object -Skip 1)
+		{
+			Invoke-RestForm -Url "http://127.0.0.1:$realmWebPort/create-worker" -User $webUser -Password $webPassword -Form @{ id = $process.Name; password = $workerPassword } | Out-Null
+			$process.Process = Start-E2eServer -ExePath $realmExe -Arguments @("-c", "`"$runtime/$($process.Key).cfg`"") -WorkingDirectory (Join-Path $runtime $process.Key) -StdoutPath (Join-Path $runtime "$($process.Key).out.log")
+			$started += $process.Process
+		}
+		Wait-RealmWorkers -RealmRestUrl "http://127.0.0.1:$realmWebPort" -User $webUser -Password $webPassword -Count $Workers -TimeoutSec 60
+	}
+	$clientAddresses = ($realmProcesses | Where-Object { -not $Workers -or $_.Key -ne "realm" } | ForEach-Object { "127.0.0.1:$($_.PlayerPort)" }) -join ","
+
+	$common = @("--data", "`"$dataDir`"", "--realm", $clientAddresses, "--world", "127.0.0.1:$realmWorldPort")
 
 	Write-Host "Creating $Clients accounts and characters..."
 	$seed = (Get-Content (Join-Path $PSScriptRoot "seed.sql") -Raw).Replace("{login}", $loginDb).Replace("{clients}", "$Clients").Replace("{sessionKey}", $sessionKey)
@@ -289,15 +348,17 @@ folders =
 	while (-not $tool.HasExited)
 	{
 		Start-Sleep -Milliseconds 200
-		if ($realm.HasExited) { throw "The realm server has ended on its own" }
+		foreach ($process in $realmProcesses) { if ($process.Process.HasExited) { throw "The $($process.Key) server has ended on its own" } }
 		if (-not $before -and (Select-String -Path $toolLog -Pattern "^MEASURING" -Quiet))
 		{
-			$before = Get-Usage $realm
+			$before = $true
+			foreach ($process in $realmProcesses) { $process.Before = Get-Usage $process.Process }
 			$toolBefore = Get-Usage $tool
 		}
 		if ($before -and -not $after -and (Select-String -Path $toolLog -Pattern "^MEASURED" -Quiet))
 		{
-			$after = Get-Usage $realm
+			$after = $true
+			foreach ($process in $realmProcesses) { $process.After = Get-Usage $process.Process }
 			$toolAfter = Get-Usage $tool
 		}
 	}
@@ -306,16 +367,17 @@ folders =
 
 	if ($after)
 	{
-		$span = ($after.Time - $before.Time).TotalSeconds
-		$threads = @($after.Threads.Keys | Where-Object { $before.Threads.ContainsKey($_) } | ForEach-Object { ($after.Threads[$_] - $before.Threads[$_]) / $span * 100 } | Sort-Object -Descending)
-		$usage = [ordered]@{
-			realmCpuPercentOfOneCore     = [math]::Round(($after.Total - $before.Total) / $span * 100, 1)
-			realmBusiestThreadPercent    = [math]::Round($threads[0], 1)
-			realmOtherThreadsPercent     = @($threads | Select-Object -Skip 1 -First 5 | ForEach-Object { [math]::Round($_, 1) })
-			realmMemoryMB                = [math]::Round($after.Memory / 1MB)
-			toolCpuPercentOfOneCore      = [math]::Round(($toolAfter.Total - $toolBefore.Total) / $span * 100, 1)
-			machineCores                 = [Environment]::ProcessorCount
+		# The hub or the only process of the realm, then every worker.
+		$usage = Get-UsageReport $realmProcesses[0].Before $realmProcesses[0].After
+		foreach ($process in $realmProcesses | Select-Object -Skip 1)
+		{
+			$worker = Get-UsageReport $process.Before $process.After
+			$usage["$($process.Key)CpuPercentOfOneCore"] = $worker.realmCpuPercentOfOneCore
+			$usage["$($process.Key)BusiestThreadPercent"] = $worker.realmBusiestThreadPercent
+			$usage["$($process.Key)MemoryMB"] = $worker.realmMemoryMB
 		}
+		$usage.toolCpuPercentOfOneCore = [math]::Round(($toolAfter.Total - $toolBefore.Total) / ($toolAfter.Time - $toolBefore.Time).TotalSeconds * 100, 1)
+		$usage.machineCores = [Environment]::ProcessorCount
 		$usage | ConvertTo-Json | Set-Content $usageFile -Encoding UTF8
 		$usage | Format-Table -HideTableHeaders | Out-String | Write-Host
 	}

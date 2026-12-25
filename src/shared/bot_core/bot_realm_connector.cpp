@@ -144,6 +144,7 @@ namespace mmo
 			m_tutorialState = {};
 			m_tutorialStates = 0;
 			m_lastGuildCommandResult = -1;
+			m_hasGuildInvitation = false;
 			m_petSpells = game::PetSpellsData();
 			m_petSpellsPackets = 0;
 			m_lastPetResult = -1;
@@ -165,6 +166,7 @@ namespace mmo
 			RegisterPacketHandler(game::realm_client_packet::FriendListUpdate, *this, &BotRealmConnector::OnFriendListUpdate);
 			RegisterPacketHandler(game::realm_client_packet::TutorialState, *this, &BotRealmConnector::OnTutorialState);
 			RegisterPacketHandler(game::realm_client_packet::GuildCommandResult, *this, &BotRealmConnector::OnGuildCommandResult);
+			RegisterPacketHandler(game::realm_client_packet::GuildInvite, *this, &BotRealmConnector::OnGuildInvite);
 		}
 		else
 		{
@@ -304,7 +306,7 @@ namespace mmo
 	{
 		m_realmId = data.id;
 		m_realmAddress = data.address;
-		m_realmPort = data.port;
+		m_realmPort = m_realmPortOverride != 0 ? m_realmPortOverride : data.port;
 		m_realmName = data.name;
 
 		connect(m_realmAddress, m_realmPort, *this, m_ioService);
@@ -1042,6 +1044,21 @@ namespace mmo
 
 		m_lastGuildCommandResult = result;
 		return PacketParseResult::Pass;
+	}
+
+	PacketParseResult BotRealmConnector::OnGuildInvite(game::IncomingPacket&)
+	{
+		m_hasGuildInvitation = true;
+		return PacketParseResult::Pass;
+	}
+
+	void BotRealmConnector::GuildAccept()
+	{
+		m_hasGuildInvitation = false;
+		sendSinglePacket([](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::GuildAccept);
+			packet.Finish();
+			});
 	}
 
 	void BotRealmConnector::GuildInvite(const String& name)

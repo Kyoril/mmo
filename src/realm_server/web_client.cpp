@@ -22,6 +22,7 @@
 #include "log/default_log_levels.h"
 #include "proto_data/project.h"
 
+#include "services/gate/gate_messages.h"
 #include "nlohmann/json.hpp"
 
 #include <algorithm>
@@ -413,6 +414,11 @@ namespace mmo
 					sendNodes(service, cluster, result.names, answer);
 				});
 			});
+		}
+
+		void getWorkers(WebService& service, const Request&, const Answer& answer)
+		{
+			ask(service, Endpoint::Service(ServiceId::Gate), ListWorkers(), answer, [answer](const WorkerList& list) { sendJson(answer, DescribeWorkers(list)); });
 		}
 
 		void retireNode(WebService& service, const Request& request, const Answer& answer)
@@ -874,6 +880,7 @@ namespace mmo
 		route(Type::Get, "/shards", getShards);
 		route(Type::Post, "/shards/drain", drainShard);
 		route(Type::Post, "/shards/close", closeShard);
+		route(Type::Get, "/workers", getWorkers);
 		route(Type::Get, "/nodes", getNodes);
 		route(Type::Post, "/nodes/retire", retireNode);
 		route(Type::Post, "/nodes/retire/cancel", cancelRetiring);

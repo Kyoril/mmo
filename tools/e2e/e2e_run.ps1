@@ -9,6 +9,7 @@
 #   powershell -File tools/e2e/e2e_run.ps1 -KeepStack            # leave the stack running
 #   powershell -File tools/e2e/e2e_run.ps1 -RealmDelay 300       # late packets of the realm
 #   powershell -File tools/e2e/e2e_run.ps1 -Part 2/4             # run every fourth scenario, from the second
+#   powershell -File tools/e2e/e2e_run.ps1 -AllOnWorkers         # the realm is a hub and two workers
 #   powershell -File tools/e2e/e2e_run.ps1 -Parallel             # all scenarios on two stacks at once (the gate)
 #
 # To run the parts at the same time, give each its own stack with MMO_E2E_STACK (1-9).
@@ -32,6 +33,8 @@ param(
 	# find code that relies on an order between the two connections.
 	[int]$RealmDelay = 0,
 	[int]$NodeDelay = 0,
+	# Every kind of stack gets a realm of a hub and two workers. Not part of any gate.
+	[switch]$AllOnWorkers,
 	[switch]$KeepStack,
 	[switch]$NoStack
 )
@@ -52,7 +55,9 @@ if ($Parallel)
 	{
 		throw "-Parallel runs the whole suite and cannot be combined with -Scenario, -Part, -StackKind, -KeepStack or -NoStack"
 	}
-	exit (Invoke-E2eLanes -RunScript $PSCommandPath -LaneArguments @("-BuildConfig", $BuildConfig, "-RealmDelay", "$RealmDelay", "-NodeDelay", "$NodeDelay"))
+	$laneArguments = @("-BuildConfig", $BuildConfig, "-RealmDelay", "$RealmDelay", "-NodeDelay", "$NodeDelay")
+	if ($AllOnWorkers) { $laneArguments += "-AllOnWorkers" }
+	exit (Invoke-E2eLanes -RunScript $PSCommandPath -LaneArguments $laneArguments)
 }
 
 # Where the test world node writes bug reports (see e2e_up.ps1); inherited by e2e_client.
@@ -119,10 +124,10 @@ function Get-ScenarioDirective([string[]]$headerLines, [string]$name, [string]$v
 
 # The kind of stack a scenario needs: "" for the normal one, "shards" for two world nodes, "proxied" for
 # one that players reach through the realm, "direct" for two that they connect to themselves, "onenode" for
-# two shards on one node.
+# two shards on one node, "workers" for a realm of a hub and two workers with the nodes of "direct".
 function Get-ScenarioStack([string]$path)
 {
-	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards|proxied|direct|onenode|merging|mixedmerging|retiring')
+	return [string](Get-ScenarioDirective @(Get-ScenarioHeader $path) 'stack' 'shards|proxied|direct|onenode|merging|mixedmerging|retiring|workers')
 }
 
 if ($StackKind -ne "all")
@@ -230,10 +235,10 @@ try
 		if (-not $NoStack -and $stack -ne $currentStack)
 		{
 			Write-Host "Bringing up e2e stack$(if ($stack) { " '$stack'" })..."
-			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -in "shards", "direct", "onenode", "merging", "mixedmerging", "retiring") `
-				-AllDirect:($stack -in "direct", "merging", "retiring") -OneNode:($stack -eq "onenode") -Proxied:($stack -eq "proxied") `
+			& (Join-Path $PSScriptRoot "e2e_up.ps1") -BuildConfig $BuildConfig -Shards:($stack -in "shards", "direct", "onenode", "merging", "mixedmerging", "retiring", "workers") `
+				-AllDirect:($stack -in "direct", "merging", "retiring", "workers") -OneNode:($stack -eq "onenode") -Proxied:($stack -eq "proxied") `
 				-Merging:($stack -in "merging", "mixedmerging") `
-				-SingleShard:($stack -eq "retiring")
+				-SingleShard:($stack -eq "retiring") -Workers:($AllOnWorkers -or $stack -eq "workers")
 			$currentStack = $stack
 		}
 		$stdout = Join-Path $logDir "$name.out.log"

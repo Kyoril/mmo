@@ -27,7 +27,6 @@
 #include <vector>
 #include <set>
 
-#include "login_connector.h"
 #include "instance_override.h"
 #include "services/placement/placement_messages.h"
 #include "game/action_button.h"
@@ -50,7 +49,7 @@ namespace mmo
 	}
 
 	class AsyncDatabase;
-	class LoginConnector;
+	struct SessionVerified;
 	class WorldManager;
 	class World;
 	class FollowLinks;
@@ -73,7 +72,6 @@ namespace mmo
 			TimerQueue &timerQueue,
 			PlayerManager &manager,
 			WorldManager &worldManager,
-			LoginConnector &loginConnector,
 			AsyncDatabase &database,
 			std::shared_ptr<Client> connection,
 			std::string address,
@@ -146,6 +144,9 @@ namespace mmo
 
 		/// Set once by the player manager, when it takes the player.
 		void SetConnectionId(const uint64 connectionId) { m_connectionId = connectionId; }
+
+		/// Gets the number the gate gave to the login of this client, 0 before.
+		[[nodiscard]] uint64 GetVerification() const { return m_verification; }
 
 		/// Gets the GM level of the player.
 		uint8 GetGMLevel() const { return m_gmLevel; }
@@ -222,6 +223,9 @@ namespace mmo
 		/// Initializes the session by providing a session key. The connection to the client will
 		/// be encrypted from here on.
 		void InitializeSession(const BigNumber &sessionKey);
+
+		/// The gate has answered, or did not in time.
+		void OnSessionVerified(const std::optional<SessionVerified>& answer);
 
 		/// Sends a proxy packet to the connected world node.
 		void SendProxyPacket(uint16 packetId, const std::vector<char> &buffer);
@@ -599,7 +603,6 @@ namespace mmo
 		TimerQueue &m_timerQueue;
 		PlayerManager &m_manager;
 		WorldManager &m_worldManager;
-		LoginConnector &m_loginConnector;
 		AsyncDatabase &m_database;
 		const proto::Project &m_project;
 		std::shared_ptr<Client> m_connection;
@@ -615,6 +618,9 @@ namespace mmo
 		uint32 m_clientSeed;
 		uint64 m_accountId;
 		uint64 m_connectionId = 0;
+
+		/// See GetVerification.
+		uint64 m_verification = 0;
 		uint64 m_sessionId = 0;
 
 		/// The character m_sessionId stands for, also before it is loaded.

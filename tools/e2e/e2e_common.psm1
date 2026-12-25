@@ -41,6 +41,12 @@ function Get-E2eSettings
 		WorldPlayerPort   = 18140 + $offset   # dev: 8140
 		World2PlayerPort  = 18141 + $offset
 
+		# A realm of several processes: the hub has the ports of the realm, the workers their own.
+		Worker1PlayerPort = 18150 + $offset
+		Worker2PlayerPort = 18151 + $offset
+		Worker1LinkPort   = 16290 + $offset
+		Worker2LinkPort   = 16291 + $offset
+
 		# Throwaway databases.
 		LoginDb           = "mmo_login_e2e$suffix"
 		RealmDb           = "mmo_realm_e2e$suffix"
@@ -286,6 +292,37 @@ function Wait-RealmOnline
 	throw "Timed out after ${TimeoutSec}s waiting for realm '$RealmName' to be online at the login server"
 }
 
+# Polls the realm until that many workers have told it where players connect.
+function Wait-RealmWorkers
+{
+	param(
+		[Parameter(Mandatory)] [string]$RealmRestUrl,
+		[Parameter(Mandatory)] [string]$User,
+		[Parameter(Mandatory)] [string]$Password,
+		[Parameter(Mandatory)] [int]$Count,
+		[int]$TimeoutSec = 30
+	)
+
+	$headers = Get-BasicAuthHeader $User $Password
+	$deadline = (Get-Date).AddSeconds($TimeoutSec)
+	while ((Get-Date) -lt $deadline)
+	{
+		try
+		{
+			$response = Invoke-WebRequest -Uri "$RealmRestUrl/workers" -Headers $headers -UseBasicParsing -TimeoutSec 3
+			if (@(($response.Content | ConvertFrom-Json).workers | Where-Object { $_.address }).Count -ge $Count)
+			{
+				# The realm tells the login server once a second. Until then nobody sees the realm.
+				Start-Sleep -Seconds 2
+				return
+			}
+		}
+		catch {}
+		Start-Sleep -Milliseconds 500
+	}
+	throw "Timed out after ${TimeoutSec}s waiting for $Count realm workers"
+}
+
 # POSTs a form to a REST endpoint with basic auth. Throws on HTTP error.
 function Invoke-RestForm
 {
@@ -484,5 +521,5 @@ function Write-NewLines
 
 Export-ModuleMember -Function Get-E2eSettings, Get-Sha1Hex, Get-MysqlExe, Get-MysqlCredentials, `
 	Invoke-Mysql, Invoke-MysqlScriptFile, Get-BasicAuthHeader, Wait-HttpReady, Wait-LogContains, `
-	Wait-RealmOnline, Invoke-RestForm, Start-E2eServer, `
+	Wait-RealmOnline, Wait-RealmWorkers, Invoke-RestForm, Start-E2eServer, `
 	Test-OnWindows, Get-ExeName, Invoke-E2eLanes

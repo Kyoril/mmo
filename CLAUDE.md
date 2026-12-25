@@ -230,6 +230,7 @@ DB: `mmo_login`
 
 **Realm Server** (`src/realm_server/`) — Character management and world routing.  
 Flow: Authenticated client → character list → enters world → routed to world node.  
+Usually one process. It can also run as a hub (`hub.h`: services, login server, REST) and several workers (`worker.h`: client connections), see [docs/realm-services.md](docs/realm-services.md).  
 Ports: game 8130, world connector 6280, REST 8092.  
 DB: `mmo_realm_01`
 

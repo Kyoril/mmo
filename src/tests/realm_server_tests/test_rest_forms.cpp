@@ -8,6 +8,8 @@
 #include "base/big_number.h"
 #include "base/constants.h"
 #include "base/sha1.h"
+#include "nlohmann/json.hpp"
+#include "realm_server/services/gate/gate_messages.h"
 #include "realm_server/services/placement/placement_messages.h"
 #include "realm_server/services/placement/shard_directory.h"
 
@@ -70,4 +72,13 @@ TEST_CASE("The login of a server belongs to the hash in its config", "[rest_form
 	CHECK(BigNumber(constants::srp::g).modExp(x, constants::srp::N).asHexStr() == login.v);
 
 	CHECK(MakeServerLogin("node1", "Secret").s != login.s);
+}
+
+TEST_CASE("The list of workers is complete JSON", "[rest_forms]")
+{
+	const WorkerList list{ { { 1, "WORKER1", { 12, 5000, "play.example", 8130 } }, { 2, "A \"quoted\" name", { 0, 100, "", 0 } } } };
+	CHECK(DescribeWorkers(list).dump() ==
+		R"({"workers":[{"address":"play.example","id":1,"maxPlayers":5000,"name":"WORKER1","players":12,"port":8130},)"
+		R"({"address":"","id":2,"maxPlayers":100,"name":"A \"quoted\" name","players":0,"port":0}]})");
+	CHECK(DescribeWorkers({}).dump() == R"({"workers":[]})");
 }

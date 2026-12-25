@@ -112,7 +112,7 @@ namespace mmo
 					m_exitCode = 0;
 					Finish();
 				});
-			client.Connect(m_options.realm.host, m_options.realm.port);
+			client.Connect(m_options.GetRealmOf(0).host, m_options.GetRealmOf(0).port);
 		}
 		ScheduleTick();
 	}
@@ -194,7 +194,8 @@ namespace mmo
 		Player& player = m_players[index];
 		player.reconnectAt = 0;
 		player.travelsSince = now;
-		player.client->Connect(m_options.realm.host, m_options.realm.port);
+		const ServerAddress& realm = m_options.GetRealmOf(index);
+		player.client->Connect(realm.host, realm.port);
 	}
 
 	void LoadRun::Reconnect(const GameTime now)

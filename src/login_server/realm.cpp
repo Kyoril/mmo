@@ -278,6 +278,13 @@ namespace mmo
 		auto self = shared_from_this();
 		m_connection->Post([self, accountId, reason]()
 		{
+			// A verification that is under way may have read the account before the ban, and its answer would follow this kick.
+			// Not for a login elsewhere: it may be the very one that is verified.
+			if (reason == auth::session_kick_reason::AccountBanned || reason == auth::session_kick_reason::AccountDeleted)
+			{
+				self->m_refusedUpTo[accountId] = self->m_lastVerification;
+			}
+
 			self->m_connection->sendSinglePacket([accountId, reason](auth::OutgoingPacket& packet) {
 				packet.Start(auth::login_realm_packet::KickAccount);
 				packet << io::write<uint64>(accountId) << io::write<uint8>(reason);
@@ -568,7 +575,7 @@ namespace mmo
 
 		// Database handler method will validate the client hash
 		std::weak_ptr<Realm> weakThis{ shared_from_this() };
-		auto handler = [weakThis, requestId, accountName, clientSeed, serverSeed, clientHash](std::optional<AccountAuthData> result)
+		auto handler = [weakThis, requestId, accountName, clientSeed, serverSeed, clientHash, verification = ++m_lastVerification](std::optional<AccountAuthData> result)
 		{
 			if (auto strongThis = weakThis.lock())
 			{
@@ -600,6 +607,11 @@ namespace mmo
 							WLOG("Account " << accountName << (check == SessionCheck::Banned ? " is banned" : " has no session")
 								<< " and can not sign in on realm " << strongThis->m_realmName);
 						}
+						authResult = auth::auth_result::FailNoAccess;
+					}
+					else if (const auto refused = strongThis->m_refusedUpTo.find(accountId); refused != strongThis->m_refusedUpTo.end() && verification <= refused->second)
+					{
+						WLOG("Account " << accountName << " was banned or deleted while it signed in on realm " << strongThis->m_realmName);
 						authResult = auth::auth_result::FailNoAccess;
 					}
 					else
@@ -648,11 +660,14 @@ namespace mmo
 		RegisterPacketHandler(auth::realm_login_packet::ClientAuthSession, *this, &Realm::OnClientAuthSession);
 		RegisterPacketHandler(auth::realm_login_packet::Ping, *this, &Realm::OnPing);
 		RegisterPacketHandler(auth::realm_login_packet::AccountDeletionsRequest, *this, &Realm::OnAccountDeletionsRequest);
+		RegisterPacketHandler(auth::realm_login_packet::Workers, *this, &Realm::OnWorkers);
 	}
 
-	void Realm::SetAuthenticatedForTest(const uint32 realmId)
+	void Realm::SetAuthenticatedForTest(const uint32 realmId, const std::string& address, const uint16 port)
 	{
 		m_realmId = realmId;
+		m_realmListAddress = address;
+		m_realmListPort = port;
 		AcceptRealmPackets();
 	}
 
@@ -695,6 +710,24 @@ namespace mmo
 				});
 			}
 		}, &IDatabase::GetAccountDeletions, last, auth::AccountDeletionBatchSize);
+		return PacketParseResult::Pass;
+	}
+
+	std::optional<RealmAddress> Realm::ChooseAddress(const uint64 accountId)
+	{
+		return m_workers.IsDistributed() ? m_workers.Choose(accountId) : RealmAddress{ m_realmListAddress, m_realmListPort };
+	}
+
+	PacketParseResult Realm::OnWorkers(auth::IncomingPacket& packet)
+	{
+		auth::RealmWorkerList list;
+		if (!(packet >> list))
+		{
+			ELOG("Realm " << m_realmName << " sent a list of workers that cannot be read");
+			return PacketParseResult::Disconnect;
+		}
+
+		m_workers.Set(std::move(list.workers));
 		return PacketParseResult::Pass;
 	}
 

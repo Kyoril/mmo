@@ -2,6 +2,8 @@
 
 #include "account_registry.h"
 
+#include "base/clock.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -12,12 +14,19 @@ namespace mmo
 	{
 	}
 
-	void AccountRegistry::Open(const uint64 account, const WorkerId worker, const uint64 connection, Answer answer)
+	void AccountRegistry::Open(const uint64 account, const WorkerId worker, const uint64 connection, const uint64 verification, Answer answer)
 	{
 		if (m_closed.contains(account))
 		{
 			answer(false);
 			m_kick(worker, connection, auth::session_kick_reason::AccountDeleted);
+			return;
+		}
+
+		if (const auto refused = m_refused.find(account); verification != 0 && refused != m_refused.end() && verification <= refused->second.verifiedUpTo)
+		{
+			answer(false);
+			m_kick(worker, connection, refused->second.reason);
 			return;
 		}
 
@@ -87,6 +96,24 @@ namespace mmo
 				KickSession(session, reason);
 			}
 		}
+	}
+
+	void AccountRegistry::RefuseVerified(const uint64 account, const uint64 verifiedUpTo, const Reason& reason, const GameTime now)
+	{
+		constexpr GameTime remembered = constants::OneMinute;
+
+		while (!m_toForget.empty() && now >= m_toForget.front().second)
+		{
+			const auto [oldAccount, forgottenAt] = m_toForget.front();
+			m_toForget.pop_front();
+			if (const auto it = m_refused.find(oldAccount); it != m_refused.end() && it->second.forgottenAt == forgottenAt)
+			{
+				m_refused.erase(it);
+			}
+		}
+
+		m_refused[account] = { verifiedUpTo, reason, now + remembered };
+		m_toForget.emplace_back(account, now + remembered);
 	}
 
 	void AccountRegistry::KickSession(Session& session, const Reason& reason) const

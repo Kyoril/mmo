@@ -4,7 +4,7 @@
 # with throwaway databases, ready for e2e_client scenario runs.
 #
 # Usage:
-#   powershell -File tools/e2e/e2e_up.ps1 [-BuildConfig Debug|RelWithDebInfo|Release] [-HostedMaps "0,1"] [-Shards [-AllDirect | -OneNode]] [-Proxied]
+#   powershell -File tools/e2e/e2e_up.ps1 [-BuildConfig Debug|RelWithDebInfo|Release] [-HostedMaps "0,1"] [-Shards [-AllDirect | -OneNode]] [-Proxied] [-Workers]
 #
 # Requirements:
 #   - Servers built with -DMMO_WITH_DEV_COMMANDS=ON (GM cheat commands)
@@ -35,7 +35,10 @@ param(
 	# with only the first node reachable for "mixedmerging".
 	[switch]$Merging,
 	# With -Shards: two nodes, but one shard per map. For scenarios with the header "-- e2e-stack: retiring".
-	[switch]$SingleShard
+	[switch]$SingleShard,
+	# The realm is a hub and two workers, with any kind of world nodes. For scenarios with the header
+	# "-- e2e-stack: workers", which have the world nodes of "direct".
+	[switch]$Workers
 )
 
 $ErrorActionPreference = "Stop"
@@ -177,6 +180,35 @@ crashReport =
 )
 "@
 
+# One process has all roles, unless there are workers. Players are never sent to the hub, so it needs no port for them.
+$realmProcesses = @(@{ Key = "realm"; PlayerPort = $s.RealmPlayerPort; LinkPort = $s.RealmWorldPort; Cluster = "" })
+if ($Workers)
+{
+	$realmProcesses[0].Cluster = "cluster =`n(`n`trole = `"hub`"`n)"
+	foreach ($number in 1, 2)
+	{
+		$playerPort = $s["Worker${number}PlayerPort"]
+		$realmProcesses += @{
+			Key = "worker$number"; Name = "WORKER$number"; Password = "E2EWORKERPASS"; PlayerPort = $playerPort; LinkPort = $s["Worker${number}LinkPort"]
+			Cluster = @"
+cluster =
+(
+	role = "worker"
+	hubAddress = "127.0.0.1"
+	hubPort = $($s.RealmWorldPort)
+	name = "WORKER$number"
+	passwordHash = "$(Get-Sha1Hex "WORKER${number}:E2EWORKERPASS")"
+	clientAddress = "127.0.0.1"
+	clientPort = $playerPort
+	internalAddress = "127.0.0.1"
+)
+"@
+		}
+	}
+}
+
+foreach ($process in $realmProcesses)
+{
 $realmCfg = @"
 $versionAndBind
 
@@ -209,16 +241,17 @@ webServer =
 
 playerManager =
 (
-	port = $($s.RealmPlayerPort)
+	port = $($process.PlayerPort)
 	maxCount = 20
 )
 
 worldManager =
 (
-	port = $($s.RealmWorldPort)
+	port = $($process.LinkPort)
 	maxCount = 16
 )
 $shardCfg
+$($process.Cluster)
 
 folders =
 (
@@ -228,7 +261,7 @@ folders =
 log =
 (
 	active = 1
-	fileName = "logs/realm"
+	fileName = "logs/$($process.Key)"
 	buffering = 0
 )
 
@@ -238,6 +271,8 @@ crashReport =
 	apiUrl = "file://$crashReportDir"
 )
 "@
+Set-Content -Path (Join-Path $configDir "$($process.Key)_server.cfg") -Value $realmCfg -Encoding UTF8
+}
 
 # Note: the world server does not use its database yet (program.cpp DB setup is TODO);
 # the section is kept for forward compatibility but no mmo_world_e2e database is created.
@@ -316,7 +351,6 @@ Set-Content -Path (Join-Path $configDir "$($node.Key)_server.cfg") -Value $world
 }
 
 Set-Content -Path (Join-Path $configDir "login_server.cfg") -Value $loginCfg -Encoding UTF8
-Set-Content -Path (Join-Path $configDir "realm_server.cfg") -Value $realmCfg -Encoding UTF8
 
 #############################################################################################
 # 3. Launch and register, strictly sequenced with readiness checks.
@@ -361,6 +395,23 @@ Wait-HttpReady -Url "http://127.0.0.1:$($s.RealmWebPort)/uptime" -User $s.WebUse
 	-TimeoutSec 30 -Description "realm server REST"
 Wait-RealmOnline -LoginRestUrl $loginRest -User $s.WebUser -Password $s.WebPassword `
 	-RealmName $s.RealmName -TimeoutSec 30
+
+if ($Workers)
+{
+	Write-Host "Starting realm workers..."
+	$realmRest = "http://127.0.0.1:$($s.RealmWebPort)"
+	foreach ($process in $realmProcesses | Where-Object { $_.Key -ne "realm" })
+	{
+		Invoke-RestForm -Url "$realmRest/create-worker" -User $s.WebUser -Password $s.WebPassword `
+			-Form @{ id = $process.Name; password = $process.Password } | Out-Null
+		$worker = Start-E2eServer -ExePath (Join-Path $binDir (Get-ExeName "realm_server")) `
+			-Arguments @("-c", (Join-Path $configDir "$($process.Key)_server.cfg")) `
+			-WorkingDirectory (Join-Path $runtime $process.Key) -StdoutPath (Join-Path $logDir "$($process.Key)_server.out.log")
+		$pids[$process.Key] = $worker.Id
+		Save-Pids
+	}
+	Wait-RealmWorkers -RealmRestUrl $realmRest -User $s.WebUser -Password $s.WebPassword -Count 2 -TimeoutSec 60
+}
 
 Write-Host "Registering world nodes at realm server..."
 foreach ($node in $worldNodes)
@@ -409,6 +460,7 @@ Write-Host ""
 Write-Host "E2E stack is up:"
 Write-Host "  login  : pid $($pids.login)  (auth $($s.LoginPlayerPort), REST $($s.LoginWebPort))"
 Write-Host "  realm  : pid $($pids.realm)  (game $($s.RealmPlayerPort), REST $($s.RealmWebPort))"
+foreach ($process in $realmProcesses | Where-Object { $_.Key -ne "realm" }) { Write-Host "  worker : pid $($pids[$process.Key])  (game $($process.PlayerPort))" }
 foreach ($node in $worldNodes) { Write-Host "  world  : pid $($pids[$node.Key]) ($($node.Name))" }
 Write-Host "  account: $($s.AccountName) (GM 3)"
 Write-Host "  logs   : $logDir"

@@ -30,8 +30,9 @@ namespace mmo
 		~HubServer() override;
 
 	public:
-		/// Fired when a worker process has logged in for the first time, not after an interruption.
-		signal<void(WorkerId worker, const String& name)> workerJoined;
+		/// Fired when a worker process has logged in for the first time, not after an interruption. Its public address is
+		/// where nodes and other workers reach it.
+		signal<void(const LinkMember& worker)> workerJoined;
 
 		/// Fired once when a worker is given up, after its route was removed from the bus.
 		signal<void(WorkerId worker)> workerLost;
@@ -39,6 +40,9 @@ namespace mmo
 	public:
 		/// Whether workers can log in. If not, there was no secure randomness.
 		[[nodiscard]] bool IsUsable() const { return m_server.IsUsable(); }
+
+		/// Gets how many workers there are.
+		[[nodiscard]] size_t GetCount() const { return m_server.GetCount(); }
 
 		/// Checks the connections. To be called several times a second.
 		void Update() { m_server.Update(); }

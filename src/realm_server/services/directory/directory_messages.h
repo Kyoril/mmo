@@ -291,8 +291,11 @@ namespace mmo
 		/// Identifies the connection among all its worker ever had.
 		uint64 connection = 0;
 
-		void Write(io::Writer& writer) const { writer << io::write<uint64>(account) << io::write<uint64>(connection); }
-		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(account) >> io::read<uint64>(connection); }
+		/// See SessionVerified. 0 if there was none.
+		uint64 verification = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(account) << io::write<uint64>(connection) << io::write<uint64>(verification); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(account) >> io::read<uint64>(connection) >> io::read<uint64>(verification); }
 	};
 
 	/// Worker to directory: a connection that asked for an account is gone.
@@ -340,10 +343,18 @@ namespace mmo
 		bool hasReason = false;
 		uint8 reason = 0;
 
-		void Write(io::Writer& writer) const { writer << io::write<uint64>(account) << io::write<uint8>(hasReason) << io::write<uint8>(reason); }
+		/// Also meant are sessions with this verification or an older one that are not opened yet. 0 for none.
+		uint64 verifiedUpTo = 0;
+
+		void Write(io::Writer& writer) const
+		{
+			writer << io::write<uint64>(account) << io::write<uint8>(hasReason) << io::write<uint8>(reason) << io::write<uint64>(verifiedUpTo);
+		}
+
 		[[nodiscard]] bool Read(io::Reader& reader)
 		{
-			return (reader >> io::read<uint64>(account) >> io::read<uint8>(hasReason) >> io::read<uint8>(reason)) && (!hasReason || reason < auth::session_kick_reason::Count_);
+			return (reader >> io::read<uint64>(account) >> io::read<uint8>(hasReason) >> io::read<uint8>(reason) >> io::read<uint64>(verifiedUpTo)) &&
+				(!hasReason || reason < auth::session_kick_reason::Count_);
 		}
 	};
 

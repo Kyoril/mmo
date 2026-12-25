@@ -6,6 +6,7 @@
 #include "load_schedule.h"
 
 #include <optional>
+#include <vector>
 
 namespace mmo
 {
@@ -34,8 +35,8 @@ namespace mmo
 		uint32 nodes = 4;
 		uint32 loginsPerSecond = 50;
 		uint32 seconds = 60;
-		/// Where clients connect to.
-		ServerAddress realm { "127.0.0.1", 8129 };
+		/// Where clients connect to: the realm, or each of its workers. Never empty.
+		std::vector<ServerAddress> realms { { "127.0.0.1", 8129 } };
 		/// Where world nodes connect to.
 		ServerAddress world { "127.0.0.1", 6280 };
 		/// Folder with the game data the realm uses as well.
@@ -43,6 +44,9 @@ namespace mmo
 		/// File to write the report to. Empty: only to the console.
 		String reportFile;
 		LoadProfile profile;
+
+		/// Gets where a client connects to.
+		[[nodiscard]] const ServerAddress& GetRealmOf(const uint32 client) const { return realms[client % realms.size()]; }
 	};
 
 	/// Reads the command line.

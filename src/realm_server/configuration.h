@@ -9,6 +9,41 @@
 
 namespace mmo
 {
+	/// Which part of a realm a process is.
+	enum class RealmRole : uint8
+	{
+		/// The whole realm in one process.
+		All,
+
+		/// Services, world nodes, login server and REST API. The players are on the workers.
+		Hub,
+
+		/// The connections of players. There can be several.
+		Worker
+	};
+
+	/// How the processes of a realm find each other.
+	struct ClusterSettings
+	{
+		RealmRole role = RealmRole::All;
+
+		/// Where the hub listens for world nodes, for a worker.
+		String hubAddress;
+		uint16 hubPort = 0;
+
+		/// The name of a worker and the SHA1 of "NAME:PASSWORD" in capital letters, as created with POST /create-worker.
+		String name;
+		String passwordHash;
+
+		/// Where players reach a worker. The port is the one of the players, unless it is set.
+		String clientAddress;
+		uint16 clientPort = 0;
+
+		/// Where world nodes and other workers reach a worker, at the port for world nodes. If it is empty, that is where its
+		/// connection to the hub comes from.
+		String internalAddress;
+	};
+
 	/// Manages the login server configuration.
 	struct Configuration
 	{
@@ -26,6 +61,9 @@ namespace mmo
 
 		/// How many shards a persistent map may have and how full they get.
 		ShardLimits shards;
+
+		/// Which part of the realm this process is.
+		ClusterSettings cluster;
 
 		/// How many characters share a room of a chat channel. A channel with more members has several rooms,
 		/// which cannot read each other. 0 puts everybody into one room.

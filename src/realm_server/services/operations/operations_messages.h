@@ -48,11 +48,15 @@ namespace mmo
 		uint32 remainingSeconds = 0;
 		std::vector<SwitchedSubsystem> switches;
 
+		/// The name of the realm.
+		String name;
+
 		void Write(io::Writer& writer) const
 		{
 			writer << io::write_dynamic_range<uint32>(motd) << io::write<uint64>(timeOfDay) << io::write<uint64>(systemTimeOfDay) << io::write<uint64>(offset)
 				<< io::write<uint8>(isTimeOverridden) << io::write<uint8>(static_cast<uint8>(shutdown)) << io::write<uint32>(remainingSeconds);
 			WriteList(writer, switches);
+			writer << io::write_dynamic_range<uint8>(name);
 		}
 
 		[[nodiscard]] bool Read(io::Reader& reader)
@@ -64,7 +68,7 @@ namespace mmo
 				return false;
 			}
 			shutdown = static_cast<ShutdownState>(value);
-			return ReadList(reader, switches);
+			return ReadList(reader, switches) && reader >> io::read_container<uint8>(name);
 		}
 	};
 
