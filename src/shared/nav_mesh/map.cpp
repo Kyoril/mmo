@@ -492,25 +492,49 @@ namespace mmo::nav
 			return false;
 		}
 
-		// Snap a position onto the nav-mesh surface so densified waypoints follow terrain height
-		// instead of cutting straight through hills between distant corners.
-		auto sampleHeight = [this, queryFilter](const Vector3& point) -> Vector3
+		// The polygons of the corridor between two corners: the polygon of a corner is the one entered
+		// there, the end of the path has none.
+		const auto cornerPoly = [&](const int corner, const int firstPoly)
 		{
-			float pos[3] = { point.x, point.y, point.z };
-			constexpr float sampleExtents[] = { 2.f, 4.f, 2.f };
+			const dtPolyRef* const found = std::find(polys + firstPoly, polys + npolys, straightPathPolys[corner]);
+			return found == polys + npolys ? npolys - 1 : static_cast<int>(found - polys);
+		};
 
-			dtPolyRef ref;
-			float nearest[3];
-			if (dtStatusSucceed(m_navQuery.findNearestPoly(pos, sampleExtents, queryFilter, &ref, nearest)) && ref)
+		// Take the height of a waypoint from the corridor, so densified waypoints follow terrain height
+		// instead of cutting straight through hills between distant corners. Only the polygons of the
+		// segment count: the nearest polygon of the whole mesh can be the ground under a floor or a
+		// stair, which would lead the unit through the floor.
+		const auto sampleHeight = [&](const Vector3& point, const int firstPoly, const int lastPoly) -> Vector3
+		{
+			const float pos[3] = { point.x, point.y, point.z };
+
+			float height = point.y;
+			float nearestDistanceSq = FLT_MAX;
+			for (int i = firstPoly; i <= lastPoly; ++i)
 			{
-				float height;
-				if (dtStatusSucceed(m_navQuery.getPolyHeight(ref, nearest, &height)))
+				float closest[3];
+				bool overPoly = false;
+				if (dtStatusFailed(m_navQuery.closestPointOnPoly(polys[i], pos, closest, &overPoly)))
 				{
-					return Vector3(point.x, height, point.z);
+					continue;
+				}
+
+				// A point on an edge can miss the polygons on both sides by a rounding error, so the
+				// polygon closest in plan is used then.
+				const float distanceSq = overPoly ? 0.0f : dtVdist2DSqr(pos, closest);
+				if (distanceSq < nearestDistanceSq)
+				{
+					nearestDistanceSq = distanceSq;
+					height = closest[1];
+				}
+
+				if (overPoly)
+				{
+					break;
 				}
 			}
 
-			return point;
+			return Vector3(point.x, height, point.z);
 		};
 
 		// Subdivide long straight segments so the unit hugs the ground over uneven terrain.
@@ -522,11 +546,14 @@ namespace mmo::nav
 		output.reserve(static_cast<size_t>(straightPathCount) * 2);
 
 		Vector3 previous(straightPath[0], straightPath[1], straightPath[2]);
-		output.push_back(sampleHeight(previous));
+		output.push_back(sampleHeight(previous, 0, 0));
 
+		int firstPoly = 0;
 		for (int i = 1; i < straightPathCount; ++i)
 		{
 			const Vector3 corner(straightPath[i * 3], straightPath[i * 3 + 1], straightPath[i * 3 + 2]);
+
+			const int lastPoly = cornerPoly(i, firstPoly);
 
 			const Vector3 segment = corner - previous;
 			const float segmentLength = segment.GetLength();
@@ -537,12 +564,13 @@ namespace mmo::nav
 				for (int s = 1; s < steps; ++s)
 				{
 					const Vector3 interpolated = previous + segment * (static_cast<float>(s) * kStepSize / segmentLength);
-					output.push_back(sampleHeight(interpolated));
+					output.push_back(sampleHeight(interpolated, firstPoly, lastPoly));
 				}
 			}
 
-			output.push_back(sampleHeight(corner));
+			output.push_back(sampleHeight(corner, firstPoly, lastPoly));
 			previous = corner;
+			firstPoly = lastPoly;
 		}
 
 		return true;
