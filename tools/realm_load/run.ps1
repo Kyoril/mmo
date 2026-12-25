@@ -14,6 +14,8 @@ param(
 	[int]$Nodes = 4,
 	[int]$Seconds = 60,
 	[int]$LoginsPerSecond = 50,
+	# Shards a map may have. A shard attracts players up to 150 and takes 200 at most, so this belongs well above Clients / 150.
+	[int]$ShardsPerMap = 64,
 	[ValidateSet("Debug", "RelWithDebInfo", "Release")]
 	[string]$BuildConfig = "Release",
 	# Servers write their log line by line in production. This buffers it, to see what that costs.
@@ -209,7 +211,7 @@ worldManager =
 
 shards =
 (
-	maxPerMap = 64
+	maxPerMap = $ShardsPerMap
 )
 
 folders =
