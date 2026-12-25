@@ -208,6 +208,18 @@ namespace mmo
 		/// @brief Uploads the instances that survived culling, if this pass's draw still needs them.
 		void UploadCulledInstances();
 
+		/// @brief Writes the instances of m_visibleScratch, those in transition between two levels of detail with
+		///        the share of their pixels this level shows.
+		/// @param target Room for as many instances.
+		void WriteVisibleInstances(MeshInstanceData* target) const;
+
+		/// @brief Leaves out the instances that this chunk's material cannot draw in part and that show more of
+		///        their other level of detail at the moment.
+		void DropHalfFadedInstances();
+
+		/// @brief Whether this chunk's material can show a share of an instance's pixels (see instance_coverage).
+		[[nodiscard]] bool DrawsInPart() const;
+
 	private:
 		Foliage* m_parent;
 		FoliageLayerPtr m_layer;
@@ -239,6 +251,9 @@ namespace mmo
 		/// @brief Whether the next draw uses only the instances in m_visibleScratch.
 		bool m_drawCulled = false;
 
+		/// @brief Whether instances of the next draw show only a share of their pixels (see WriteVisibleInstances).
+		bool m_drawFading = false;
+
 		/// @brief Whether m_culledInstanceBuffer still has to receive the instances of m_visibleScratch.
 		///        Uploading waits for the draw: a chunk merged into an instanced run never needs it.
 		bool m_culledUploadPending = false;
@@ -248,6 +263,9 @@ namespace mmo
 
 		/// @brief Indices of the instances that survived culling, reused between passes.
 		std::vector<uint32> m_visibleScratch;
+
+		/// @brief Instances of this level of detail without the dropped ones, reused between passes.
+		std::vector<uint32> m_lodScratch;
 
 		/// @brief Decides which instances are drawn with this chunk's level of detail. Null = all of them.
 		std::shared_ptr<const FoliageLodGroup> m_lodGroup;

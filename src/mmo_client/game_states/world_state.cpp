@@ -1746,7 +1746,7 @@ namespace mmo
 				if (m_cutsceneViewpoints.empty())
 				{
 					trees->SetViewDistance(viewDistance);
-					trees->UpdateViewDistance(m_playerController->GetCamera().GetDerivedPosition());
+					trees->UpdateViewDistance(m_playerController->GetCamera().GetDerivedPosition(), deltaSeconds);
 				}
 				else
 				{
@@ -1757,7 +1757,7 @@ namespace mmo
 					}
 
 					trees->SetViewDistance(viewDistance);
-					trees->UpdateViewDistance(m_cutsceneViewpoints);
+					trees->UpdateViewDistance(m_cutsceneViewpoints, deltaSeconds);
 				}
 			}
 		}
