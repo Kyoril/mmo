@@ -2,19 +2,21 @@
 
 #include "program.h"
 #include "login_connector.h"
-#include "player_manager.h"
+#include "sessions/player_manager.h"
 #include "messaging/message_bus.h"
 #include "services/channels/channel_service.h"
 #include "services/directory/directory_service.h"
 #include "services/friends/friend_service.h"
 #include "services/groups/group_service.h"
 #include "services/guilds/guild_service.h"
+#include "services/operations/operations_service.h"
 #include "services/placement/placement_service.h"
-#include "player.h"
-#include "world_manager.h"
+#include "sessions/player.h"
+#include "sessions/world_manager.h"
 #include "cluster_report.h"
 #include "world_shard_link.h"
-#include "world.h"
+#include "realm_node_link.h"
+#include "sessions/world.h"
 #include "mysql_database.h"
 #include "configuration.h"
 #include "version.h"
@@ -23,15 +25,14 @@
 #include "modules/friend_module.h"
 #include "modules/group_module.h"
 #include "modules/observer_module.h"
+#include "modules/operations_module.h"
 #include "modules/guild_module.h"
 #include "modules/pet_module.h"
 #include "modules/placement_module.h"
 #include "modules/realm_module.h"
 #include "modules/tutorial_module.h"
 #include "modules/channel_module.h"
-#include "motd_manager.h"
-#include "time_of_day_manager.h"
-#include "shutdown_manager.h"
+#include "sessions/realm_state.h"
 
 #include "asio.hpp"
 
@@ -47,6 +48,7 @@
 #include "crash_upload/crash_report_sender.h"
 #include "base/filesystem.h"
 #include "base/timer_queue.h"
+#include "game/time_of_day.h"
 #include "network/bind_address.h"
 #include "network/shutdown_signals.h"
 #include "base/database_pool.h"
@@ -249,15 +251,13 @@ namespace mmo
 		// Create the world service
 		/////////////////////////////////////////////////////////////////////////////////////////////////
 		
-		// Create the MOTD manager
-		auto motdManager = std::make_unique<MOTDManager>(asyncMotdDb);
-
 		// Carries messages between the services and the sessions. Declared before all of them, because they
 		// register their handlers here and send until the end.
 		MessageBus messageBus{ sync, [&timerQueue]() { return timerQueue.GetNow(); }, false };
 		DirectoryService directoryService{ messageBus };
 
-		PlayerManager playerManager{ config.maxPlayers, *motdManager, messageBus };
+		RealmState realmState{ []() { return GetSystemTimeOfDay(); }, [&timerQueue]() { return timerQueue.GetNow(); } };
+		PlayerManager playerManager{ config.maxPlayers, realmState, messageBus };
 		playerManager.SetRealmName(config.realmName);
 
 		messageBus.Handle<DeliverWhisper>(Endpoint::Worker(LocalWorker), [&playerManager](Endpoint, const DeliverWhisper& whisper)
@@ -276,28 +276,16 @@ namespace mmo
 			}
 		});
 
-		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
-		ShutdownManager shutdownManager{
-			[&timerQueue]() { return timerQueue.GetNow(); },
-			[&timerQueue](std::function<void()> callback, const GameTime time) { timerQueue.AddEvent(std::move(callback), time); } };
-		playerManager.SetShutdownManager(shutdownManager);
-		const scoped_connection shutdownAnnounced{ shutdownManager.announce.connect([&playerManager](const uint32 seconds)
-		{
-			playerManager.BroadcastShutdownCountdown(seconds);
-		}) };
-
 		// Initialize asset registry
 		AssetRegistry::Initialize(config.dataFolder, {});
 
 		WorldManager worldManager{ messageBus, config.maxWorlds };
 
-		// Realm-wide time of day. Lives only in memory: a restart returns to the system time.
-		TimeOfDayManager timeOfDayManager;
-		const scoped_connection timeOfDayChanged{ timeOfDayManager.timeOfDayChanged.connect(
-			[&worldManager](const GameTime timeOfDay, const uint32 transitionMs)
-			{
-				worldManager.BroadcastTimeOfDay(timeOfDay, transitionMs);
-			}) };
+		// Scheduled shutdowns count down on the timer queue, which the shutdown handler stops.
+		RealmNodeLink realmNodes{ worldManager };
+		OperationsService operationsService{ messageBus, asyncMotdDb, realmNodes,
+			[&timerQueue]() { return timerQueue.GetNow(); },
+			[&timerQueue](std::function<void()> callback, const GameTime time) { timerQueue.AddEvent(std::move(callback), time); } };
 
 		// Create the world server
 		std::unique_ptr<auth::Server> worldServer;
@@ -341,6 +329,7 @@ namespace mmo
 		GroupSessions groupSessions;
 		FollowLinks followLinks;
 		RealmModules modules;
+		modules.Add(std::make_unique<OperationsModule>(messageBus, playerManager, realmState));
 		modules.Add(std::make_unique<BugReportModule>());
 		modules.Add(std::make_unique<FriendModule>(messageBus, playerManager));
 		modules.Add(std::make_unique<GuildModule>(messageBus, playerManager));
@@ -396,7 +385,7 @@ namespace mmo
 			}) };
 
 		// What the admin panel shows. Costs nothing unless somebody asks for it.
-		ClusterReport clusterReport{ shardService,
+		ClusterReport clusterReport{ messageBus,
 			[&worldManager](const NodeId node)
 			{
 				const std::shared_ptr<World> world = worldManager.GetWorldById(node);
@@ -418,18 +407,17 @@ namespace mmo
 
 		// Stops with the timer queue at shutdown.
 		std::function<void()> updateShards;
-		updateShards = [&updateShards, &shardService, &placementService, &groupService, &timerQueue, &shutdownManager, &messageBus]()
+		updateShards = [&updateShards, &placementService, &groupService, &timerQueue, &messageBus]()
 		{
 			messageBus.Update();
 			groupService.Update(timerQueue.GetNow());
-			shardService.SetMergingPaused(shutdownManager.IsPending());
 			placementService.Update();
 			timerQueue.AddEvent([&updateShards]() { updateShards(); }, timerQueue.GetNow() + constants::OneSecond);
 		};
 		updateShards();
 
 		// Careful: Called by multiple threads!
-		const auto createWorld = [&worldManager, &playerManager, &asyncDatabase, &project, &timerQueue, &config, &timeOfDayManager, &petModule, &shardLink, &shardService](std::shared_ptr<World::Client> connection)
+		const auto createWorld = [&worldManager, &playerManager, &asyncDatabase, &project, &timerQueue, &config, &petModule, &shardLink, &shardService, &realmNodes, &operationsService](std::shared_ptr<World::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -451,9 +439,10 @@ namespace mmo
 				return;
 			}
 
-			auto world = std::make_shared<World>(timerQueue, worldManager, playerManager, asyncDatabase, connection, address.to_string(), project, timeOfDayManager, petModule);
+			auto world = std::make_shared<World>(timerQueue, worldManager, playerManager, asyncDatabase, connection, address.to_string(), project, petModule);
 			ILOG("Incoming world node connection from " << address);
 			shardLink.Connect(*world, shardService);
+			realmNodes.Connect(*world, operationsService);
 			worldManager.AddWorld(std::move(world));
 
 			// Now we can start receiving data
@@ -495,7 +484,7 @@ namespace mmo
 		}
 
 		// Careful: Called by multiple threads!
-		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &modules, &config, &timeOfDayManager, &messageBus, &groupSessions, &followLinks](std::shared_ptr<Player::Client> connection)
+		const auto createPlayer = [&playerManager, &worldManager, &asyncDatabase, &loginConnector, &project, &timerQueue, &modules, &config, &messageBus, &groupSessions, &followLinks](std::shared_ptr<Player::Client> connection)
 		{
 			asio::ip::address address;
 
@@ -521,7 +510,7 @@ namespace mmo
 			// 64 KiB is generous. Server<->server links keep the 16 MiB default.
 			connection->SetMaxReceiveBufferSize(64 * 1024);
 
-			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, modules, timeOfDayManager, messageBus, groupSessions, followLinks);
+			auto player = std::make_shared<Player>(timerQueue, playerManager, worldManager, *loginConnector, asyncDatabase, connection, address.to_string(), project, modules, messageBus, groupSessions, followLinks);
 			ILOG("Incoming player connection from " << address);
 			playerManager.AddPlayer(std::move(player));
 
@@ -544,18 +533,14 @@ namespace mmo
 			config.webPort,
 			*bindAddress,
 			config.webPassword,
-			playerManager,
 			// Slot 0. The REST handlers call this synchronously on the io thread while a pool
 			// thread uses the same instance; both take m_databaseMutex, exactly as the io thread
 			// and the db thread did before.
 			databasePool->Primary(),
-			*motdManager,
-			timeOfDayManager
+			messageBus,
+			worldManager,
+			clusterReport
 		);
-		webService->SetWorldManager(worldManager);
-		webService->SetShardService(shardService);
-		webService->SetClusterReport(clusterReport);
-		webService->SetShutdownManager(shutdownManager);
 
 
 		/////////////////////////////////////////////////////////////////////////////////////////////////
@@ -627,14 +612,14 @@ namespace mmo
 		// SIGTERM (docker stop) and Ctrl+C run the same sequence as a scheduled shutdown, just without
 		// the countdown. Calling stopRealm directly here would close the world links in the same step
 		// as the player kicks, and the character data the world nodes send back would have nowhere to
-		// go. If a scheduled shutdown is already winding down, Schedule refuses and that one finishes.
-		shutdownSignals = InstallShutdownHandler(ioService, [&shutdownManager]()
+		// go. If a scheduled shutdown is already winding down, that one finishes.
+		shutdownSignals = InstallShutdownHandler(ioService, [&operationsService]()
 		{
 			ILOG("Shutdown signal received - saving characters before stopping");
-			shutdownManager.Schedule(0);
+			operationsService.StopNow();
 		});
 
-		// The shutdown sequence: log the players out first (their logout saves travel world -> realm
+		// The shutdown sequence, which the operations service leads: log the players out first (their logout saves travel world -> realm
 		// on the same links), then tell the world nodes to go, and stop the realm once they have
 		// disconnected or the grace period ran out. The database pool keeps running until then, so
 		// the character data the world nodes send back is still written, and stopRealm drains it.
@@ -660,19 +645,17 @@ namespace mmo
 			timerQueue.AddEvent([&stopOnceWorldsAreGone, deadline]() { stopOnceWorldsAreGone(deadline); }, timerQueue.GetNow() + worldPollInterval);
 		};
 
-		const scoped_connection shutdownDue{ shutdownManager.shutdownDue.connect(
-			[&playerServer, &playerManager, &worldManager, &timerQueue, &stopOnceWorldsAreGone, &loginConnector, worldGracePeriod]()
+		const scoped_connection stopping{ operationsService.stopping.connect([&playerServer, &loginConnector]()
 		{
-			ILOG("Realm shutdown is due - logging out players and stopping world nodes");
 			playerServer->Stop();
 
 			// Leaving the login server takes the realm off the realm list right away, instead of
 			// listing it until the very end while its player port no longer accepts anyone. Nothing
 			// still needs the link: it only verifies new client sessions.
 			loginConnector->Shutdown();
-
-			playerManager.DisconnectAll(auth::session_kick_reason::RealmShutdown);
-			worldManager.BroadcastShutdown();
+		}) };
+		const scoped_connection nodesStopped{ operationsService.nodesStopped.connect([&timerQueue, &stopOnceWorldsAreGone, worldGracePeriod]()
+		{
 			stopOnceWorldsAreGone(timerQueue.GetNow() + worldGracePeriod);
 		}) };
 

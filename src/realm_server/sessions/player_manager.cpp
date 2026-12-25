@@ -4,7 +4,6 @@
 #include "player.h"
 
 #include <vector>
-#include "motd_manager.h"
 
 #include "base/macros.h"
 #include "binary_io/string_sink.h"
@@ -17,16 +16,13 @@ namespace mmo
 {
 	PlayerManager::PlayerManager(
 	    size_t playerCapacity,
-		MOTDManager& motdManager,
+		const RealmState& realmState,
 		MessageBus& bus)
 		: m_bus(bus)
 		, m_presence(bus, LocalWorker)
 		, m_playerCapacity(playerCapacity)
-		, m_motdManager(motdManager)
+		, m_realmState(realmState)
 	{
-		// Subscribe to MOTD changes
-		m_motdChangedConnection = motdManager.motdChanged.connect(this, &PlayerManager::BroadcastMessageOfTheDay);
-
 		m_bus.Handle<KickSession>(Endpoint::Worker(LocalWorker), [this](Endpoint, const KickSession& message)
 		{
 			KickConnection(message.connection, message.hasReason ? std::optional(static_cast<auth::SessionKickReason>(message.reason)) : std::nullopt);
@@ -172,11 +168,6 @@ namespace mmo
 		return m_index.FindByCharacterName(characterName);
 	}
 
-	const String& PlayerManager::GetMessageOfTheDay() const
-	{
-		return m_motdManager.GetMessageOfTheDay();
-	}
-
 	void PlayerManager::DisconnectAll(const std::optional<auth::SessionKickReason> reason)
 	{
 		// Copy the list out under the lock first: Kick() removes the player from this manager,
@@ -201,29 +192,6 @@ namespace mmo
 		{
 			callback(*player);
 		}
-	}
-
-	void PlayerManager::BroadcastMessageOfTheDay(const String& motd)
-	{
-		// Send MOTD to all connected players who have loaded a character
-		ForEachPlayer([&motd](Player& player) {
-			// Only send to players that have loaded a character and are in the world
-			if (player.HasCharacterGuid())
-			{
-				player.SendMessageOfTheDay(motd);
-			}
-		});
-	}
-
-	void PlayerManager::BroadcastShutdownCountdown(const uint32 seconds)
-	{
-		ForEachPlayer([seconds](Player& player)
-		{
-			if (player.HasCharacterGuid())
-			{
-				player.SendShutdownCountdown(seconds);
-			}
-		});
 	}
 
 	void PlayerManager::SetWaiting(const uint64 characterGuid, Player& player)

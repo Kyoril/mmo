@@ -81,7 +81,7 @@ std::optional<CharacterData> MySQLDatabase::CharacterEnterWorld(uint64 character
 
 **Packet Send (Realm Server):**
 ```cpp
-// src/realm_server/world.cpp (line 418)
+// src/realm_server/sessions/world.cpp (line 418)
 void World::Join(CharacterData characterData, JoinWorldCallback callback)
 {
     GetConnection().sendSinglePacket([characterData](auth::OutgoingPacket& outPacket)
@@ -315,7 +315,7 @@ The new `SaveInventoryItems` protocol is an **addition**, not a replacement:
 - `src/shared/game_server/character_data.h` - CharacterData structure
 - `src/shared/game_server/inventory.h` - Inventory class
 - `src/shared/game_server/inventory.cpp` - ConstructFromRealmData (line 1309)
-- `src/realm_server/world.cpp` - Join method (line 407)
+- `src/realm_server/sessions/world.cpp` - Join method (line 407)
 - `src/realm_server/mysql_database.cpp` - CharacterEnterWorld (line 531)
 - `docs/inventory_packet_protocol.md` - Complete protocol specification
 

@@ -2,10 +2,10 @@
 
 #include "placement_module.h"
 
-#include "player_manager.h"
+#include "sessions/player_manager.h"
 #include "sessions/group_sessions.h"
-#include "world.h"
-#include "world_manager.h"
+#include "sessions/world.h"
+#include "sessions/world_manager.h"
 
 #include "game/gm_level.h"
 #include "game/shard_list.h"
@@ -19,6 +19,12 @@ namespace mmo
 	{
 		constexpr Endpoint Self = Endpoint::Worker(LocalWorker);
 		constexpr Endpoint Placement = Endpoint::Service(ServiceId::Placement);
+
+		/// Game masters who type no time get the configured one, which the client sends as 0.
+		uint32 toCountdown(const uint32 seconds)
+		{
+			return seconds > 0 ? seconds : ConfiguredCountdown;
+		}
 	}
 
 	PlacementModule::PlacementModule(MessageBus& bus, PlayerManager& playerManager, WorldManager& worldManager, const GroupSessions& groups, const proto::Project& project)
@@ -230,6 +236,7 @@ namespace mmo
 		{
 			return PacketParseResult::Disconnect;
 		}
+		request.seconds = toCountdown(request.seconds);
 
 		Ask(player, std::move(request), [](Player& player, const OrderResult& result)
 		{
@@ -298,7 +305,7 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
-		Ask(player, RetireNode{ FindNode(name), seconds }, [name](Player& player, const OrderResult& result)
+		Ask(player, RetireNode{ FindNode(name), toCountdown(seconds) }, [name](Player& player, const OrderResult& result)
 		{
 			if (result.isDone == 0)
 			{

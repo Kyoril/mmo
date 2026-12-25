@@ -2,7 +2,7 @@
 
 #include "channel_module.h"
 
-#include "player_manager.h"
+#include "sessions/player_manager.h"
 
 #include "game/chat_type.h"
 #include "game_protocol/game_protocol.h"

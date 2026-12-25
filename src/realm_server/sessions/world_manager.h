@@ -4,20 +4,18 @@
 
 #include "character_order_journal.h"
 #include "node_id.h"
-#include "sessions/character_claims.h"
-
-#include "game/subsystem.h"
+#include "character_claims.h"
 
 #include "base/non_copyable.h"
 #include "game/game.h"
 
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <list>
 
 namespace mmo
 {
-	class PlayerManager;
 	class World;
 
 	/// Manages all connected world nodes.
@@ -79,21 +77,11 @@ namespace mmo
 		/// PlayerManager::DisconnectAll for why this is a direct call.
 		void DisconnectAll();
 
-		/// Sends the realm-wide time of day to every authenticated world node.
-		/// @param timeOfDay Time of day in milliseconds since midnight.
-		/// @param transitionMs How long clients should blend towards the new time, 0 = instantly.
-		void BroadcastTimeOfDay(GameTime timeOfDay, uint32 transitionMs);
-
-		/// Tells every connected world node to shut down for good (scheduled realm shutdown).
-		void BroadcastShutdown();
+		/// Calls a function for every world node that is logged in.
+		void ForEachNode(const std::function<void(World&)>& callback);
 
 		/// Number of currently connected world nodes.
 		size_t GetWorldCount();
-
-		/// Switches a subsystem realm-wide: world-owned subsystems are relayed to every world node,
-		/// realm-owned ones are set in the realm's table and pushed to every player in the world.
-		/// @returns false if the subsystem id is unknown.
-		bool SetSubsystemEnabled(game::Subsystem subsystem, bool enabled, PlayerManager& playerManager);
 
 	private:
 		CharacterClaims m_characterClaims;

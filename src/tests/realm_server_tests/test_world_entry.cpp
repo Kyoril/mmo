@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/world_entry.h"
+#include "realm_server/sessions/world_entry.h"
 
 using namespace mmo;
 

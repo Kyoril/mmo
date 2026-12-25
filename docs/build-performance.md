@@ -17,7 +17,7 @@ What makes the C++ build fast, how it was measured, and what to look at when it 
 
 Two thirds of the compile time was spent in about 300 files around `game_server` (its tests, the realm and the
 world server), and in each of them almost all of it on headers: `realm_server/main.cpp` needed as long as
-`realm_server/player.cpp`. Every such file parses asio, all generated game data classes (`proto_data/project.h`)
+`realm_server/sessions/player.cpp`. Every such file parses asio, all generated game data classes (`proto_data/project.h`)
 and, in tests, Catch, and then compiles the same inline functions from them again. That is what a precompiled
 header takes away, so moving code between headers and source files would have gained far less.
 

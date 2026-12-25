@@ -13,6 +13,9 @@ namespace mmo
 	/// How long a session waits for a place. A shard that has to be created first takes a moment.
 	constexpr GameTime PlacementLimit = 30 * constants::OneSecond;
 
+	/// Stands for the countdown from the configuration.
+	constexpr uint32 ConfiguredCountdown = 0xFFFFFFFF;
+
 	/// A position on a map.
 	struct MapPlace
 	{
@@ -518,12 +521,15 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader&) { return true; }
 	};
 
-	/// Answer to the orders of game masters below.
+	/// Answer to the orders below.
 	struct OrderResult
 	{
 		static constexpr MessageId Id = MessageId::OrderResult;
 
 		uint8 isDone = 0;
+
+		/// There is no such shard or node.
+		uint8 isUnknown = 0;
 
 		/// Why it was not done, in English, if there is more to say about it.
 		String refusal;
@@ -536,8 +542,8 @@ namespace mmo
 
 		uint32 newShards = 0;
 
-		void Write(io::Writer& writer) const { writer << io::write<uint8>(isDone) << io::write_dynamic_range<uint16>(refusal) << io::write<uint32>(seconds) << io::write<uint32>(players) << io::write<uint32>(newShards); }
-		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint8>(isDone) >> io::read_container<uint16>(refusal) >> io::read<uint32>(seconds) >> io::read<uint32>(players) >> io::read<uint32>(newShards); }
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(isDone) << io::write<uint8>(isUnknown) << io::write_dynamic_range<uint16>(refusal) << io::write<uint32>(seconds) << io::write<uint32>(players) << io::write<uint32>(newShards); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint8>(isDone) >> io::read<uint8>(isUnknown) >> io::read_container<uint16>(refusal) >> io::read<uint32>(seconds) >> io::read<uint32>(players) >> io::read<uint32>(newShards); }
 	};
 
 	/// Request to placement: close a shard with everybody inside.
@@ -549,8 +555,8 @@ namespace mmo
 		/// How the id of the shard starts.
 		String prefix;
 
-		/// Time for the players, 0 for the one from the configuration.
-		uint32 seconds = 0;
+		/// Time for the players, or ConfiguredCountdown.
+		uint32 seconds = ConfiguredCountdown;
 
 		void Write(io::Writer& writer) const { writer << io::write_dynamic_range<uint16>(prefix) << io::write<uint32>(seconds); }
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read_container<uint16>(prefix) >> io::read<uint32>(seconds); }
@@ -577,11 +583,132 @@ namespace mmo
 
 		NodeId node = 0;
 
-		/// Time for the players, 0 for the one from the configuration.
-		uint32 seconds = 0;
+		/// Time for the players, or ConfiguredCountdown.
+		uint32 seconds = ConfiguredCountdown;
 
 		void Write(io::Writer& writer) const { writer << io::write<uint64>(node) << io::write<uint32>(seconds); }
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(node) >> io::read<uint32>(seconds); }
+	};
+
+	/// The limits of shards, for whoever watches the realm.
+	struct DescribedLimits
+	{
+		uint32 maxShardsPerMap = 1;
+		uint32 softLimit = 0;
+		uint32 hardLimit = 0;
+		uint8 isAutoMerging = 0;
+
+		/// In seconds.
+		uint32 closeCountdown = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint32>(maxShardsPerMap) << io::write<uint32>(softLimit) << io::write<uint32>(hardLimit) << io::write<uint8>(isAutoMerging) << io::write<uint32>(closeCountdown); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint32>(maxShardsPerMap) >> io::read<uint32>(softLimit) >> io::read<uint32>(hardLimit) >> io::read<uint8>(isAutoMerging) >> io::read<uint32>(closeCountdown); }
+	};
+
+	/// A world node with everything there is to know about it.
+	struct DescribedNode
+	{
+		NodeId id = 0;
+		uint8 isRetiring = 0;
+		uint32 players = 0;
+		uint32 capacity = 0;
+		uint32 shards = 0;
+
+		/// Everything that runs there, shards included.
+		uint32 instances = 0;
+		std::vector<uint32> maps;
+
+		/// Characters in dungeons on the node.
+		std::vector<uint64> dungeonPlayers;
+
+		void Write(io::Writer& writer) const
+		{
+			writer << io::write<uint64>(id) << io::write<uint8>(isRetiring) << io::write<uint32>(players) << io::write<uint32>(capacity) << io::write<uint32>(shards) << io::write<uint32>(instances);
+			WriteList(writer, maps);
+			WriteList(writer, dungeonPlayers);
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return reader >> io::read<uint64>(id) >> io::read<uint8>(isRetiring) >> io::read<uint32>(players) >> io::read<uint32>(capacity) >> io::read<uint32>(shards) >> io::read<uint32>(instances)
+				&& ReadList(reader, maps) && ReadList(reader, dungeonPlayers);
+		}
+	};
+
+	/// How many players of a language are somewhere.
+	struct LocalePlayers
+	{
+		/// See LocaleIndex.
+		uint8 locale = 0;
+		uint32 players = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint8>(locale) << io::write<uint32>(players); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint8>(locale) >> io::read<uint32>(players); }
+	};
+
+	/// A shard with everything there is to know about it.
+	struct DescribedShard
+	{
+		InstanceId id;
+		uint32 map = 0;
+		NodeId node = 0;
+
+		/// See ShardState.
+		uint8 state = 0;
+		uint32 players = 0;
+
+		/// Whether a countdown runs, and how many seconds are left.
+		uint8 isClosing = 0;
+		uint32 closesIn = 0;
+		std::vector<LocalePlayers> languages;
+
+		void Write(io::Writer& writer) const
+		{
+			writer << id << io::write<uint32>(map) << io::write<uint64>(node) << io::write<uint8>(state) << io::write<uint32>(players) << io::write<uint8>(isClosing) << io::write<uint32>(closesIn);
+			WriteList(writer, languages);
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return reader >> id >> io::read<uint32>(map) >> io::read<uint64>(node) >> io::read<uint8>(state) >> io::read<uint32>(players) >> io::read<uint8>(isClosing) >> io::read<uint32>(closesIn)
+				&& ReadList(reader, languages);
+		}
+	};
+
+	/// Answer to DescribeCluster.
+	struct ClusterDescription
+	{
+		static constexpr MessageId Id = MessageId::ClusterDescription;
+
+		DescribedLimits limits;
+		std::vector<DescribedNode> nodes;
+		std::vector<DescribedShard> shards;
+		std::vector<ListedDungeon> dungeons;
+		std::vector<ListedQueue> queues;
+
+		void Write(io::Writer& writer) const
+		{
+			limits.Write(writer);
+			WriteList(writer, nodes);
+			WriteList(writer, shards);
+			WriteList(writer, dungeons);
+			WriteList(writer, queues);
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return limits.Read(reader) && ReadList(reader, nodes) && ReadList(reader, shards) && ReadList(reader, dungeons) && ReadList(reader, queues);
+		}
+	};
+
+	/// Request to placement: everything about nodes, shards, dungeons, limits and queues. For whoever watches the realm.
+	struct DescribeCluster
+	{
+		static constexpr MessageId Id = MessageId::DescribeCluster;
+		using Answer = ClusterDescription;
+
+		void Write(io::Writer&) const {}
+		[[nodiscard]] bool Read(io::Reader&) { return true; }
 	};
 
 	/// Request to placement: a retiring world node is to stay.

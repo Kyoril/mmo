@@ -2,6 +2,9 @@
 
 #include "placement_fixture.h"
 
+#include "game/shutdown_countdown.h"
+#include "realm_server/services/operations/operations_messages.h"
+
 #include "game_protocol/game_protocol.h"
 
 using namespace mmo;
@@ -421,4 +424,36 @@ TEST_CASE_METHOD(PlacementServiceFixture, "A dungeon ends with its node, also fo
 	Ask(Change(2, 12, Crypt));
 	CHECK(answers[12].node == NodeB);
 	CHECK(answers[12].instance != lost);
+}
+
+TEST_CASE("Shards are not merged while the realm is about to end", "[placement_service]")
+{
+	PlacementServiceFixture f(PlacementServiceFixture::Limits(2, 10, 20));
+	for (uint64 character = 1; character <= 11; ++character)
+	{
+		f.Enter(PlacementServiceFixture::Login(character, character));
+	}
+	for (uint64 character = 1; character <= 6; ++character)
+	{
+		f.Tell(LeavePlacement{ character, character, 0 });
+	}
+	REQUIRE(f.Directory().List().size() == 2);
+	const auto isMerging = [&f]()
+	{
+		const std::vector<ShardInfo> shards = f.Directory().List();
+		return shards.size() < 2 || std::any_of(shards.begin(), shards.end(), [](const ShardInfo& shard) { return shard.state != ShardState::Open; });
+	};
+	const auto announce = [&f](const uint32 seconds)
+	{
+		f.bus.Publish(Endpoint::Service(ServiceId::Operations), ShutdownAnnounced{ seconds });
+		f.Deliver();
+	};
+
+	announce(3600);
+	f.Wait(ShardLimits().mergeAfter + constants::OneMinute);
+	CHECK_FALSE(isMerging());
+
+	announce(ShutdownCountdownCancelled);
+	f.Wait(ShardLimits().mergeAfter + constants::OneMinute);
+	CHECK(isMerging());
 }

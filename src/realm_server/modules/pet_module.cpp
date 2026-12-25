@@ -2,7 +2,7 @@
 
 #include "pet_module.h"
 
-#include "world.h"
+#include "sessions/world.h"
 
 #include "base/utilities.h"
 #include "game/guid_utils.h"

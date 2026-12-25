@@ -6,7 +6,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/character_spell_cache.h"
+#include "realm_server/sessions/character_spell_cache.h"
 #include "game_server/objects/game_player_s.h"
 #include "base/timer_queue.h"
 #include "shared/proto_data/project.h"

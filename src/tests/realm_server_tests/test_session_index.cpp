@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/session_index.h"
+#include "realm_server/sessions/session_index.h"
 
 using namespace mmo;
 

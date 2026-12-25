@@ -14,7 +14,7 @@
 #include "login_connector.h"
 #include "database.h"
 #include "version.h"
-#include "shutdown_manager.h"
+#include "realm_state.h"
 
 #include "base/chat_text.h"
 #include "base/crash_context.h"
@@ -30,16 +30,13 @@
 #include <cctype>
 
 #include "modules/realm_module.h"
-#include "services/placement/dungeon_entrances.h"
-#include "sessions/group_sessions.h"
+#include "dungeon_exit.h"
+#include "group_sessions.h"
 #include "services/channels/channel_messages.h"
-#include "sessions/follow_links.h"
-#include "sessions/whisper.h"
-#include "time_of_day_manager.h"
-#include "game/time_of_day.h"
+#include "follow_links.h"
+#include "whisper.h"
 #include "game/gm_level.h"
 #include "game/gm_flags.h"
-#include "game/shutdown_countdown.h"
 #include "game/world_closing_notice.h"
 #include "base/utilities.h"
 #include "game/chat_type.h"
@@ -63,11 +60,10 @@ namespace mmo
 		String address,
 		const proto::Project &project,
 		RealmModules &modules,
-		TimeOfDayManager &timeOfDayManager,
 		MessageBus &messageBus,
 		const GroupSessions &groupSessions,
 		const FollowLinks &followLinks)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_timeOfDayManager(timeOfDayManager), m_messageBus(messageBus), m_groupSessions(groupSessions), m_followLinks(followLinks)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_loginConnector(loginConnector), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_groupSessions(groupSessions), m_followLinks(followLinks)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -187,7 +183,7 @@ namespace mmo
 															 {
 						outPacket.Start(game::realm_client_packet::CharEnum);
 						outPacket << io::write_dynamic_range<uint8>(*result);
-						outPacket << io::write<uint64>(strongThis->m_timeOfDayManager.GetTimeOfDay());
+						outPacket << io::write<uint64>(strongThis->m_manager.GetRealmState().GetTimeOfDay());
 						outPacket.Finish(); });
 			}
 			else
@@ -1355,9 +1351,9 @@ namespace mmo
 		std::optional<MapPlace> dungeonEntrance;
 		if (IsDungeonMap(m_transferMap) && !IsDungeonMap(m_characterData->mapId))
 		{
-			const DungeonEntrance entrance = StepOutOfTriggers(m_project.areaTriggers,
+			const DungeonExit exit = StepOutOfTriggers(m_project.areaTriggers,
 				{ m_characterData->mapId, m_characterData->position, m_characterData->facing.GetValueRadians() });
-			dungeonEntrance = MapPlace{ entrance.mapId, entrance.position.x, entrance.position.y, entrance.position.z, entrance.facing };
+			dungeonEntrance = MapPlace{ exit.mapId, exit.position.x, exit.position.y, exit.position.z, exit.facing };
 		}
 
 		m_characterData->mapId = m_transferMap;
@@ -1554,65 +1550,6 @@ namespace mmo
 		DLOG("Teleporting player to map " << mapId << ", instance " << instanceId << ", location " << position << "...");
 		SendTeleportRequest(mapId, position, facing, instanceId);
 	}
-
-#ifdef MMO_WITH_DEV_COMMANDS
-	PacketParseResult Player::OnCheatSetSubsystem(game::IncomingPacket &packet)
-	{
-		uint8 subsystem = 0;
-		uint8 enabled = 0;
-		if (!(packet >> io::read<uint8>(subsystem) >> io::read<uint8>(enabled)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		if (!HasGMLevel(gm_level::Gm))
-		{
-			WLOG("Player " << m_characterData->name << " attempted to toggle a subsystem without sufficient privileges");
-			return PacketParseResult::Pass;
-		}
-
-		if (!GetWorldManager().SetSubsystemEnabled(static_cast<game::Subsystem>(subsystem), enabled != 0, GetManager()))
-		{
-			WLOG("Player " << m_characterData->name << " tried to toggle unknown subsystem " << static_cast<uint32>(subsystem));
-		}
-
-		return PacketParseResult::Pass;
-	}
-
-	PacketParseResult Player::OnCheatSetTimeOfDay(game::IncomingPacket &packet)
-	{
-		uint8 reset = 0;
-		uint32 timeOfDay = 0;
-		uint32 transitionMs = 0;
-		if (!(packet >> io::read<uint8>(reset) >> io::read<uint32>(timeOfDay) >> io::read<uint32>(transitionMs)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		if (!HasGMLevel(gm_level::Gm))
-		{
-			WLOG("Player " << m_characterData->name << " attempted to set the time of day without sufficient privileges");
-			return PacketParseResult::Pass;
-		}
-
-		if (reset != 0)
-		{
-			ILOG("Player " << m_characterData->name << " reset the time of day to the system time");
-			m_timeOfDayManager.Reset(transitionMs);
-			return PacketParseResult::Pass;
-		}
-
-		if (timeOfDay >= constants::OneDay)
-		{
-			WLOG("Player " << m_characterData->name << " sent an invalid time of day " << timeOfDay);
-			return PacketParseResult::Pass;
-		}
-
-		ILOG("Player " << m_characterData->name << " set the time of day to " << FormatTimeOfDay(timeOfDay));
-		m_timeOfDayManager.SetTimeOfDay(timeOfDay, transitionMs);
-		return PacketParseResult::Pass;
-	}
-#endif
 
 	void Player::SendSystemMessage(const String &message)
 	{
@@ -1968,12 +1905,6 @@ namespace mmo
 			RegisterPacketHandler(game::client_realm_packet::QuestQuery, *this, &Player::OnDbQuery);
 			RegisterPacketHandler(game::client_realm_packet::ObjectQuery, *this, &Player::OnDbQuery);
 			RegisterPacketHandler(game::client_realm_packet::SetActionBarButton, *this, &Player::OnSetActionBarButton);
-			RegisterPacketHandler(game::client_realm_packet::GmShutdown, *this, &Player::OnGmShutdown);
-
-#if MMO_WITH_DEV_COMMANDS
-			RegisterPacketHandler(game::client_realm_packet::CheatSetSubsystem, *this, &Player::OnCheatSetSubsystem);
-			RegisterPacketHandler(game::client_realm_packet::CheatSetTimeOfDay, *this, &Player::OnCheatSetTimeOfDay);
-#endif
 
 			m_modules.RegisterPacketHandlers(*this, m_moduleHandlers);
 		}
@@ -1985,13 +1916,6 @@ namespace mmo
 			ClearPacketHandler(game::client_realm_packet::ItemQuery);
 			ClearPacketHandler(game::client_realm_packet::QuestQuery);
 			ClearPacketHandler(game::client_realm_packet::SetActionBarButton);
-
-			ClearPacketHandler(game::client_realm_packet::GmShutdown);
-
-#if MMO_WITH_DEV_COMMANDS
-			ClearPacketHandler(game::client_realm_packet::CheatSetSubsystem);
-			ClearPacketHandler(game::client_realm_packet::CheatSetTimeOfDay);
-#endif
 		}
 	}
 
@@ -2063,16 +1987,16 @@ namespace mmo
 #endif
 
 		// Send Message of the Day to the player
-		String motd = GetManager().GetMessageOfTheDay();
-		if (!motd.empty())
+		const RealmState& realm = GetManager().GetRealmState();
+		if (const String& motd = realm.GetMotd(); !motd.empty())
 		{
 			SendMessageOfTheDay(motd);
 		}
 
 		// A shutdown already counting down is announced once to players arriving late
-		if (const ShutdownManager* shutdown = GetManager().GetShutdownManager(); shutdown && shutdown->IsPending())
+		if (const std::optional<uint32> seconds = realm.GetShutdownSeconds())
 		{
-			SendShutdownCountdown(shutdown->GetRemainingSeconds());
+			SendShutdownCountdown(*seconds);
 		}
 
 		SendWorldNotice();
@@ -3602,56 +3526,6 @@ namespace mmo
 		});
 	}
 
-	PacketParseResult Player::OnGmShutdown(game::IncomingPacket &packet)
-	{
-		uint8 action = 0;
-		uint32 delaySeconds = 0;
-		if (!(packet >> io::read<uint8>(action) >> io::read<uint32>(delaySeconds)))
-		{
-			return PacketParseResult::Disconnect;
-		}
-
-		if (!HasGMLevel(gm_level::Operator))
-		{
-			WLOG("Account " << GetAccountName() << " attempted to schedule a realm shutdown without operator rights");
-			return PacketParseResult::Pass;
-		}
-
-		ShutdownManager* shutdown = GetManager().GetShutdownManager();
-		if (!shutdown)
-		{
-			return PacketParseResult::Pass;
-		}
-
-		if (action == game::gm_shutdown_action::Cancel)
-		{
-			if (shutdown->Cancel())
-			{
-				ILOG("Account " << GetAccountName() << " cancelled the pending realm shutdown");
-			}
-			else if (shutdown->IsShuttingDown())
-			{
-				WLOG("Account " << GetAccountName() << " tried to cancel the realm shutdown, but the realm is already shutting down");
-			}
-			return PacketParseResult::Pass;
-		}
-
-		if (action != game::gm_shutdown_action::Start || delaySeconds > MaxShutdownDelaySeconds)
-		{
-			WLOG("Account " << GetAccountName() << " sent an invalid shutdown request (action " << static_cast<uint32>(action) << ", delay " << delaySeconds << ")");
-			return PacketParseResult::Pass;
-		}
-
-		if (!shutdown->Schedule(delaySeconds))
-		{
-			WLOG("Account " << GetAccountName() << " tried to schedule a realm shutdown, but the realm is already shutting down");
-			return PacketParseResult::Pass;
-		}
-
-		ILOG("Account " << GetAccountName() << " scheduled a realm shutdown in " << delaySeconds << " seconds");
-		return PacketParseResult::Pass;
-	}
-
 	void Player::SendWorldClosing(const uint8 type, const uint32 seconds, const String& name)
 	{
 		if (type == game::world_closing_notice::Ended && !m_isClosingShown)
@@ -3765,13 +3639,13 @@ namespace mmo
 	void Player::SendFullSubsystemStatus()
 	{
 		const auto world = m_world.lock();
-		SendSubsystemStatus(GetManager().GetSubsystemTable().Compose(world ? &world->GetSubsystemStatus() : nullptr));
+		SendSubsystemStatus(GetManager().GetRealmState().GetSubsystems().Compose(world ? &world->GetSubsystemStatus() : nullptr));
 	}
 
 	bool Player::IsSubsystemAvailable(const game::Subsystem subsystem) const
 	{
 		const auto world = m_world.lock();
-		return GetManager().GetSubsystemTable().IsAvailable(subsystem, world ? &world->GetSubsystemStatus() : nullptr);
+		return GetManager().GetRealmState().GetSubsystems().IsAvailable(subsystem, world ? &world->GetSubsystemStatus() : nullptr);
 	}
 
 }

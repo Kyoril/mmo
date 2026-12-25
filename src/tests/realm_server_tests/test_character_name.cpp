@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "realm_server/character_name.h"
+#include "realm_server/sessions/character_name.h"
 
 using namespace mmo;
 

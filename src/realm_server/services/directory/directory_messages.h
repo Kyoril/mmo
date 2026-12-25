@@ -4,6 +4,7 @@
 
 #include "auth_protocol/auth_protocol.h"
 #include "messaging/message_bus.h"
+#include "messaging/message_lists.h"
 
 namespace mmo
 {
@@ -194,6 +195,30 @@ namespace mmo
 
 		void Write(io::Writer& writer) const { writer << io::write_dynamic_range<uint8>(name); }
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read_container<uint8>(name); }
+	};
+
+	/// Answer to NameCharacters.
+	struct CharactersNamed
+	{
+		static constexpr MessageId Id = MessageId::CharactersNamed;
+
+		/// In the order of the request, empty for whoever is offline.
+		std::vector<String> names;
+
+		void Write(io::Writer& writer) const { WriteList(writer, names); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return ReadList(reader, names); }
+	};
+
+	/// Request to the directory: what are the names of these characters?
+	struct NameCharacters
+	{
+		static constexpr MessageId Id = MessageId::NameCharacters;
+		using Answer = CharactersNamed;
+
+		std::vector<uint64> characters;
+
+		void Write(io::Writer& writer) const { WriteList(writer, characters); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return ReadList(reader, characters); }
 	};
 
 	/// Directory to worker: a character got mail.

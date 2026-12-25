@@ -7,9 +7,8 @@
 #include "base/signal.h"
 #include "game/game.h"
 #include "auth_protocol/auth_protocol.h"
-#include "realm_subsystem_table.h"
 #include "session_index.h"
-#include "sessions/session_presence.h"
+#include "session_presence.h"
 #include <memory>
 #include <mutex>
 #include <list>
@@ -20,8 +19,7 @@
 namespace mmo
 {
 	class Player;
-	class MOTDManager;
-	class ShutdownManager;
+	class RealmState;
 
 	/// Manages all connected players.
 	///
@@ -47,7 +45,7 @@ namespace mmo
 		/// @param playerCapacity The maximum number of connections that can be connected at the same time.
 		explicit PlayerManager(
 		    size_t playerCapacity,
-			MOTDManager& motdManager,
+			const RealmState& realmState,
 			MessageBus& bus
 		);
 		~PlayerManager();
@@ -91,8 +89,8 @@ namespace mmo
 		/// Gets a player by character name.
 		Player* GetPlayerByCharacterName(const String& characterName);
 
-		/// Gets the current Message of the Day from the MOTD manager.
-		const String& GetMessageOfTheDay() const;
+		/// Gets what this worker knows of the whole realm: message of the day, time of day, switched features.
+		[[nodiscard]] const RealmState& GetRealmState() const { return m_realmState; }
 
 		/// Execute a function for each connected player.
 		void ForEachPlayer(std::function<void(Player&)> callback) const;
@@ -105,15 +103,6 @@ namespace mmo
 		/// all io work on one thread (see maxNetworkThreads in program.cpp), so the shutdown
 		/// handler is already on the thread that owns every connection.
 		void DisconnectAll(std::optional<auth::SessionKickReason> reason = std::nullopt);
-
-		/// Broadcasts the Message of the Day to all connected players.
-		void BroadcastMessageOfTheDay(const String& motd);
-
-		/// Gets the realm's subsystem availability table.
-		RealmSubsystemTable& GetSubsystemTable() { return m_subsystemTable; }
-
-		/// Gets the realm's subsystem availability table.
-		const RealmSubsystemTable& GetSubsystemTable() const { return m_subsystemTable; }
 
 		/// Gets a number that nothing else on this worker has.
 		[[nodiscard]] uint64 GenerateId() { return ++m_lastId; }
@@ -132,16 +121,6 @@ namespace mmo
 
 		/// Gets the name of this realm.
 		const String& GetRealmName() const { return m_realmName; }
-
-		/// Sets the realm's shutdown manager (pending shutdowns are announced to entering players).
-		void SetShutdownManager(ShutdownManager& shutdownManager) { m_shutdownManager = &shutdownManager; }
-
-		/// Gets the realm's shutdown manager, or nullptr if none was set.
-		ShutdownManager* GetShutdownManager() const { return m_shutdownManager; }
-
-		/// Sends a shutdown countdown (remaining seconds or ShutdownCountdownCancelled) to every
-		/// player that is in the world.
-		void BroadcastShutdownCountdown(uint32 seconds);
 
 	private:
 
@@ -163,14 +142,11 @@ namespace mmo
 		SessionPresence m_presence;
 		size_t m_playerCapacity;
 		mutable std::mutex m_playerMutex;
-		MOTDManager& m_motdManager;
-		scoped_connection m_motdChangedConnection;
-		RealmSubsystemTable m_subsystemTable;
+		const RealmState& m_realmState;
 		uint64 m_lastId = 0;
 
 		/// By character.
 		std::unordered_map<uint64, Player*> m_waiting;
 		String m_realmName;
-		ShutdownManager* m_shutdownManager = nullptr;
 	};
 }

@@ -357,3 +357,19 @@ TEST_CASE("A whisper without an answer reports Unavailable", "[directory]")
 
 	CHECK(results == std::vector<WhisperResult>{ WhisperResult::Unavailable });
 }
+
+TEST_CASE("The directory names characters that are online", "[directory]")
+{
+	DirectoryFixture f;
+	f.Enter(10, 1, "Anna");
+	f.Enter(20, 1, "Berta", OtherWorker);
+
+	std::vector<String> names;
+	f.bus.Request(Endpoint::Rest(), Endpoint::Service(ServiceId::Directory), NameCharacters{ { 20, 99, 10, 20 } }, [&names](const std::optional<CharactersNamed>& answer)
+	{
+		REQUIRE(answer);
+		names = answer->names;
+	});
+	f.Deliver();
+	CHECK(names == std::vector<String>{ "Berta", "", "Anna", "Berta" });
+}

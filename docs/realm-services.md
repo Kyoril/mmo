@@ -12,13 +12,16 @@ that talk through messages, so that nothing has to be rewritten then.
 | Guilds | guilds: members, ranks, invitations, guild chat, events | `src/realm_server/services/guilds` |
 | Groups | groups: members, leader, loot rules, invitations | `src/realm_server/services/groups` |
 | Placement | which world node, shard and dungeon instance every character is in, the login queue, the dungeons that groups and characters have open, shards that close | `src/realm_server/services/placement` |
+| Operations | what concerns the whole realm: message of the day, time of day, shutdowns, switched features | `src/realm_server/services/operations` |
 
-Still direct: the REST API and `ClusterReport` read `ShardService`, and the timer in `program.cpp` tells it about a realm that shuts down.
+What a worker needs for its sessions is in `src/realm_server/sessions` and in the modules (`src/realm_server/modules`). The REST API
+belongs to neither side: it asks the services by messages, as `Endpoint::Rest()`.
 
 ## Rules
 
 - A service holds no pointer to a session, a world node or another service. It includes nothing of them, except the `*_messages.h` of
   other services. `tools/tests/test_realm_service_boundaries.py` checks this.
+- Sessions and modules know services by their `*_messages.h` only, and nothing of the REST API. The same test checks this.
 - A service has its own database interface and its own tables.
 - Workers name other players by character id. What a service needs to know about players, it learns from the events of the Directory.
 - What several players of one worker are to see goes to the worker once, with the list of its characters that are meant (`recipients`). The
@@ -140,6 +143,25 @@ world nodes (`IShardNodeLink`) and orders about characters to their workers, whi
 
 `PlacementModule` is the side of the worker: it hands orders to the sessions and has the commands of game masters, the reset of dungeons and
 "switch now". It adds the names of the nodes, which placement does not know.
+
+## Operations
+
+`OperationsService` keeps the state of the whole realm. It gives orders to the world nodes (`IRealmNodes`) and tells the workers by events.
+
+- **State on the worker:** `RealmState` is a copy. A worker asks for it once (`AskRealmState`) and follows the events from then on. What a player is shown
+  at the login comes from the copy, without a request.
+- **Features:** a switch of a feature that the realm owns reaches the workers, the switch of any other the world nodes. The service remembers all switches
+  until the realm restarts, and a world node that connects later gets them, together with the time of day.
+- **Message of the day:** it counts once it is in the database. If it cannot be stored, the old one stays.
+- **Shutdown:** the countdown is announced by an event (`ShutdownAnnounced`), which also keeps placement from merging shards. Once it is due, the login
+  server is left, every worker logs its players out and answers (`StopSessions`), and then the world nodes are ordered to stop. The process ends when they are
+  gone. SIGTERM does the same without a countdown.
+
+## The REST API
+
+Every request but `/uptime` and `/create-world` is a deferred one (`WebClient::RegisterDeferredRoute`): the handler asks a service and answers through a
+`PendingAnswer` when the service does. The caller may be gone by then, so handlers hold no `WebClient`. Without an answer after five seconds, the
+status is 503. `ClusterReport` asks placement at most once in five seconds, however many ask for `/cluster`.
 
 ## Rooms of a channel
 

@@ -7,8 +7,8 @@
 #include "message_bus_fixture.h"
 
 #include "realm_server/modules/tutorial_module.h"
-#include "realm_server/motd_manager.h"
-#include "realm_server/player_manager.h"
+#include "realm_server/sessions/realm_state.h"
+#include "realm_server/sessions/player_manager.h"
 
 using namespace mmo;
 
@@ -37,13 +37,9 @@ namespace
 				work(database);
 			},
 			[](std::function<void()> action) { action(); } };
-		MockMOTDDatabase motdDatabase;
-		AsyncMOTDDatabase asyncMotdDatabase{
-			[this](uint64, std::function<void(IMOTDDatabase&)> work) { work(motdDatabase); },
-			[](std::function<void()> action) { action(); } };
-		MOTDManager motdManager{ asyncMotdDatabase };
 		MessageBusFixture messages;
-		PlayerManager playerManager{ 10, motdManager, messages.bus };
+		RealmState realmState{ []() { return 0; }, []() { return 0; } };
+		PlayerManager playerManager{ 10, realmState, messages.bus };
 		TutorialModule module{ asyncDatabase, playerManager };
 
 		void RunQueuedWork()

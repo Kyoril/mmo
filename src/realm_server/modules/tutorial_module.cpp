@@ -2,7 +2,7 @@
 
 #include "tutorial_module.h"
 
-#include "player_manager.h"
+#include "sessions/player_manager.h"
 
 #include "log/default_log_levels.h"
 

@@ -4,7 +4,7 @@
 """The services of the realm (src/realm_server/services) are reached by messages only.
 
 One day they run in processes of their own, so none of them may know a session, a world node or another
-service. A forbidden include is where that starts.
+service, and no session or module may know a service or the REST API. A forbidden include is where that starts.
 
     python tools/tests/test_realm_service_boundaries.py
 """
@@ -16,17 +16,24 @@ import unittest
 REALM_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "src", "realm_server"))
 FORBIDDEN_FILES = {"player.h", "player_manager.h", "world.h", "world_manager.h"}
 FORBIDDEN_FOLDERS = {"sessions", "modules"}
+REST_FILES = {"web_client.h", "web_service.h", "cluster_report.h", "rest_forms.h"}
 INCLUDE = re.compile(r'^\s*#\s*include\s*["<]([^">]+)[">]', re.MULTILINE)
 
 
 def find_violations(path, text):
 	"""Forbidden includes of one file. `path` is relative to src/realm_server, with forward slashes."""
 	parts = path.split("/")
+	is_worker = parts[0] in ("sessions", "modules")
 	own_service = parts[1] if parts[0] == "services" and len(parts) > 2 else None
 	violations = []
 	for include in INCLUDE.findall(text):
 		target = include.replace("\\", "/").split("/")
 		name = target[-1]
+		if is_worker:
+			# The library of the REST API is called web_services.
+			if (name in REST_FILES and "web_services" not in target) or ("services" in target[:-1] and not name.endswith("_messages.h")):
+				violations.append(f"{path} includes {include}")
+			continue
 		if name in FORBIDDEN_FILES or FORBIDDEN_FOLDERS.intersection(target[:-1]):
 			violations.append(f"{path} includes {include}")
 		elif "services" in target[:-1] or ".." in target:
@@ -38,10 +45,10 @@ def find_violations(path, text):
 
 
 class RealmServiceBoundariesTest(unittest.TestCase):
-	def test_services_know_no_sessions_and_no_other_service(self):
+	def check(self, folders):
 		violations = []
 		files = 0
-		for folder in ("messaging", "services"):
+		for folder in folders:
 			for root, _, names in os.walk(os.path.join(REALM_DIR, folder)):
 				for name in names:
 					if name.endswith((".h", ".cpp")):
@@ -51,6 +58,22 @@ class RealmServiceBoundariesTest(unittest.TestCase):
 						files += 1
 		self.assertGreater(files, 0)
 		self.assertEqual(violations, [])
+
+	def test_services_know_no_sessions_and_no_other_service(self):
+		self.check(("messaging", "services"))
+
+	def test_sessions_know_only_the_messages_of_services(self):
+		self.check(("sessions", "modules"))
+		for name in sorted(FORBIDDEN_FILES):
+			self.assertTrue(os.path.exists(os.path.join(REALM_DIR, "sessions", name)), f"{name} belongs into sessions/")
+
+	def test_includes_of_sessions(self):
+		for path in ("sessions/player.cpp", "modules/placement_module.cpp"):
+			for include, count in (("services/placement/shard_service.h", 1), ("../services/placement/shard_service.h", 1), ("web_service.h", 1),
+					("cluster_report.h", 1), ("services/placement/placement_messages.h", 0), ("sessions/world.h", 0), ("player.h", 0),
+					("login_connector.h", 0), ("messaging/message_bus.h", 0)):
+				with self.subTest(path=path, include=include):
+					self.assertEqual(len(find_violations(path, f'#include "{include}"\n')), count)
 
 	def test_forbidden_includes_are_found(self):
 		path = "services/channels/channel_service.cpp"

@@ -37,12 +37,15 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_claims.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/follow_links.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/whisper.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/player_manager.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/motd_manager.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/time_of_day_manager.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shutdown_manager.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_spell_cache.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_snapshot.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/realm_state.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/dungeon_exit.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/player_manager.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/operations/motd_manager.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/operations/time_of_day_manager.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/operations/shutdown_manager.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/operations/operations_service.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_spell_cache.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_snapshot.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_assignment.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_directory.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_closing.cpp
@@ -51,12 +54,14 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/dungeon_places.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/cluster_report.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_name.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_order.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/join_callback_registry.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/world_entry.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/shard_change.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/character_order_journal.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/rest_forms.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/cluster_description.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_name.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_order.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/join_callback_registry.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/world_entry.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/shard_change.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_order_journal.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/modules/pet_module.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/modules/tutorial_module.cpp
 )
