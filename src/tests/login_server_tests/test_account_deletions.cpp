@@ -54,6 +54,8 @@ namespace mmo
 			auth::AccountDeletionBatch GetAnswer()
 			{
 				database.Complete(accounts);
+				// The answer of the database has to come back over the strand.
+				CHECK_FALSE(connection->WroteAnything());
 				connection->RunStrand();
 				REQUIRE(connection->flushed.size() == 1);
 
