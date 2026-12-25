@@ -231,7 +231,7 @@ namespace mmo
 			return;
 		}
 
-		ILOG("World node " << next->node << " now has written what it kept of character " << log_hex_digit(character));
+		ILOG("World node " << next->node << " is told to have written what it keeps of character " << log_hex_digit(character));
 		first.state = State::Writing;
 		first.writer = *next;
 		writeKept(next->node, { character, next->stay }, *session);
