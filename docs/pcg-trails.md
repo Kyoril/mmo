@@ -56,6 +56,10 @@ The node has more settings (textures, sizes, seed), which apply to all trails of
 4. Look at the props beside the path: posts and stones on the path itself sink or float by up to `sink` + `bumps`.
 5. Rebuild the graph instance, then bake what shows the ground from afar:
    `mmo_edit --bake-terrain-lod <world>` and `mmo_edit --bake-minimaps <world> --region <pages>`.
+6. With `sink` or `bumps` the ground height changes, and the world server knows it from the navigation data: build it with
+   `nav_builder` into a scratch folder and copy the `.nav` files of the touched pages to `data/editor/nav`.
+
+A new graph instance gets a new seed, so the same settings look different: check the pictures again, or pass `--seed`.
 
 Without the editor window: `mmo_edit --pcg-new-control`, `--pcg-new-graph-instance` and `--pcg-rebuild`.
 

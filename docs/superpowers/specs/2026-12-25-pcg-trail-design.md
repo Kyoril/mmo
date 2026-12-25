@@ -68,6 +68,7 @@ detail, and allowed vertex shading of the terrain ("subtle, do not overdo it") a
 - PCG terrain has a vertex colour channel. A graph gives factors that are multiplied onto the painted colour, so hand
   shading stays visible. The instance record (version 3) keeps the old and new colours; undoing works as for the others.
 - Relief: the path is trodden in and has soft bumps, blended with the same coverage as the paint.
+  The navigation data of the two pages is rebuilt, and a lantern and two fences are set a little lower.
 - An earth texture of its own for the tracks (`Trail_Worn_C`), with height for the blend, and short tufts of grass.
 
 ## Left to the builder
