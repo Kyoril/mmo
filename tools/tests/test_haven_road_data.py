@@ -257,6 +257,13 @@ class HavenRoadDataTest(unittest.TestCase):
 		statuses = sorted(side.rightlong for side in (ambush.condition.leftcondition, ambush.condition.rightcondition))
 		self.assertEqual(statuses, [1, 3])
 
+	def test_ambush_attacks_the_courier_right_away(self):
+		# Without the third value the waylayers stand around for seconds and then wait for the
+		# courier to come into their aggro radius.
+		ambush = next(t for t in self.data.triggers.values() if t.name == "Haven Road - Dispatch Ambush")
+		spawns = [list(action.data) for action in ambush.actions if action.action == ACTION_SET_SPAWN_STATE]
+		self.assertEqual(spawns, [[1, 0, 1], [1, 0, 1]])
+
 	def test_sows_are_nobodys_enemy(self):
 		# They share their fields with boars and, at night, dusklings, which attack townsfolk.
 		sow_faction = self.faction_templates[self.data.units[SOW].factionTemplate].faction

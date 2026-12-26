@@ -157,6 +157,14 @@ A quest **without objectives is complete (1) from the moment it is accepted** an
 The road ambush belongs to such a quest (the timed delivery), so its condition is
 `QuestStatus == 3 or QuestStatus == 1`: "the quest is in the log".
 
+### An ambush that attacks at once — `SetSpawnState` with *attack triggering unit*
+
+A creature that has just spawned waits six seconds before it looks around, and then only notices enemies
+in its aggro radius, which shrinks with the player's level. The waylayers of quest 81 therefore stood in
+the road until the courier walked on. `SetSpawnState` data: `<0/1>`, `[<despawn 0/1>]`,
+`[<attack triggering unit 0/1>]`. With the last one set, the creatures of the activated spawner attack
+whoever raised the trigger as soon as they appear, if that is an enemy, alive and within 100 m.
+
 ### A dialogue with pages — gossip actions on sub menus
 
 A gossip option of type `GossipMenu` opens another page. Until now the server refused every option
