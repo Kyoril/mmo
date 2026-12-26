@@ -324,6 +324,12 @@ namespace mmo
 		/// @param awaited Nodes that may still return. The places on them are kept until they do or are lost.
 		void Open(const std::vector<NodeId>& awaited);
 
+		/// Whether nodes of the last hub are still missing, so that what they run is not known.
+		[[nodiscard]] bool IsWaitingForNodes() const;
+
+		/// Whether a character waits for its shard or dungeon to return.
+		[[nodiscard]] bool IsReturning(uint64 characterGuid) const;
+
 		/// A node of the last hub runs a shard or a dungeon instance.
 		void OnShardReturned(NodeId node, InstanceId id, MapId mapId, bool isDungeon);
 
@@ -394,7 +400,7 @@ namespace mmo
 		signal<void(uint64 characterGuid, const ClosingNotice& notice)> closingNotice;
 
 		/// Fired when a character of the last hub has got its place back.
-		signal<void(uint64 characterGuid)> placeReturned;
+		signal<void(uint64 characterGuid, bool isInWorld)> placeReturned;
 
 		/// Fired once when a retiring node has no players and no instances any more.
 		signal<void(NodeId node)> nodeEmpty;
@@ -656,6 +662,9 @@ namespace mmo
 
 		/// The places whose shard or dungeon has not returned yet, by character.
 		std::map<uint64, PlaceReturned> m_returning;
+
+		/// The nodes of the last hub that are missing since Open.
+		std::set<NodeId> m_awaitedNodes;
 		RelationLookup m_relation;
 		std::function<GameTime()> m_now;
 		ShardDirectory m_directory;

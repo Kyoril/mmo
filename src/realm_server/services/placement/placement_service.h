@@ -28,9 +28,14 @@ namespace mmo
 	public:
 		/// @param nodes Passes on the orders about shards. Has to outlive the service.
 		/// @param now Gets the current time.
-		explicit PlacementService(MessageBus& bus, const ShardLimits& limits, IShardNodeLink& nodes, IsDungeon isDungeon, std::function<GameTime()> now);
+		explicit PlacementService(MessageBus& bus, AsyncDungeonDatabase& database, const ShardLimits& limits, IShardNodeLink& nodes, IsDungeon isDungeon, std::function<GameTime()> now);
 
 	public:
+		/// Loads which dungeons are whose. Has to be done before anybody gets a place.
+		void Load();
+
+		[[nodiscard]] bool IsLoaded() const { return m_records.IsLoaded(); }
+
 		/// Workers and nodes of the last hub tell what they have from now on. Whoever asks for a place waits until Open.
 		/// @param lastMove See ShardService::Gather.
 		void Gather(uint64 lastMove);
@@ -107,6 +112,7 @@ namespace mmo
 		IsDungeon m_isDungeon;
 		SocialRelations m_relations;
 		ShardService m_shards;
+		DungeonRecords m_records;
 		GroupPlacement m_groups;
 		DungeonPlaces m_dungeons;
 

@@ -122,6 +122,30 @@ namespace mmo
 		/// @copydoc IHubDatabase::ForgetHub
 		void ForgetHub() override;
 
+		/// @copydoc IHubDatabase::SetRealmShutdown
+		void SetRealmShutdown(uint64 at) override;
+
+		/// @copydoc IHubDatabase::SetRealmTime
+		void SetRealmTime(uint64 offset, bool isChanged) override;
+
+		/// @copydoc IHubDatabase::SetSubsystemSwitch
+		void SetSubsystemSwitch(uint8 subsystem, bool isEnabled) override;
+
+		/// @copydoc IDungeonDatabase::LoadDungeons
+		std::optional<DungeonData> LoadDungeons() override;
+
+		/// @copydoc IDungeonDatabase::StoreDungeonBinding
+		void StoreDungeonBinding(const DungeonBinding& binding) override;
+
+		/// @copydoc IDungeonDatabase::RemoveDungeonBinding
+		void RemoveDungeonBinding(BindingOwner kind, uint64 owner, MapId map) override;
+
+		/// @copydoc IDungeonDatabase::StoreDungeonEntrance
+		void StoreDungeonEntrance(const StoredEntrance& entrance) override;
+
+		/// @copydoc IDungeonDatabase::RemoveDungeonEntrance
+		void RemoveDungeonEntrance(uint64 character) override;
+
 		/// @copydoc IWorkerDatabase::GetWorkerAuthData
 		std::optional<WorkerAuthData> GetWorkerAuthData(String name) final override;
 

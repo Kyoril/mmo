@@ -25,7 +25,7 @@ namespace mmo
 	};
 
 	/// Remembers where characters entered the dungeon they are in. Whoever logs in inside of a dungeon whose
-	/// instance is gone is put there. Kept in memory only and across sessions.
+	/// instance is gone is put there. DungeonRecords keeps them in the database.
 	class DungeonEntrances final
 	{
 	public:

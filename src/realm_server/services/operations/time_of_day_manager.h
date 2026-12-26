@@ -55,6 +55,9 @@ namespace mmo
 		///        MaxTimeOfDayTransitionMs.
 		void SetTimeOfDay(GameTime timeOfDay, uint32 transitionMs);
 
+		/// Goes on with the offset of another process. Tells nobody.
+		void Restore(GameTime offset);
+
 		/// Returns to the system time of day and fires timeOfDayChanged.
 		/// @param transitionMs How long clients should blend towards the new time of day, clamped to
 		///        MaxTimeOfDayTransitionMs.

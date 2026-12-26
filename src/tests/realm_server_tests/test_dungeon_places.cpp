@@ -9,12 +9,13 @@ using namespace mmo;
 namespace
 {
 	/// Character 1 leads a group with 2 and 3. Character 4 is alone.
-	struct DungeonPlacesFixture : MessageBusFixture
+	struct DungeonPlacesFixture : MessageBusFixture, MemoryDungeonDatabaseFixture
 	{
 		RecordingShardLink link;
 		ShardService shards{ ShardLimits(), link, link, [](uint64, uint64) { return SocialRelation::None; }, [this]() { return now; } };
-		GroupPlacement groups{ bus, shards };
-		DungeonPlaces places{ shards.GetDirectory(), groups };
+		DungeonRecords records{ dungeonDatabase };
+		GroupPlacement groups{ bus, shards, records };
+		DungeonPlaces places{ shards.GetDirectory(), groups, records };
 
 		DungeonPlacesFixture()
 		{

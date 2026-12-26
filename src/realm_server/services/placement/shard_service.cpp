@@ -347,6 +347,13 @@ namespace mmo
 
 	void ShardService::OnEntered(const uint64 characterGuid)
 	{
+		if (const auto returning = m_returning.find(characterGuid); returning != m_returning.end())
+		{
+			// It is told once the shard is known.
+			returning->second.isInWorld = 1;
+			return;
+		}
+
 		m_arrived.insert(characterGuid);
 		m_lostConnections.erase(characterGuid);
 
@@ -439,6 +446,7 @@ namespace mmo
 	void ShardService::OnNodeLost(const NodeId node)
 	{
 		m_retiring.erase(node);
+		m_awaitedNodes.erase(node);
 		std::erase_if(m_returning, [node](const auto& entry) { return entry.second.node == node; });
 		std::vector<Assignment> waiting;
 		const std::vector<InstanceId> lost = m_directory.RemoveNode(node);
@@ -510,12 +518,16 @@ namespace mmo
 		{
 			OnEntered(place.character);
 		}
-		placeReturned(place.character);
+		placeReturned(place.character, place.isInWorld != 0);
 		return true;
 	}
 
+	bool ShardService::IsWaitingForNodes() const { return m_isGathering || !m_awaitedNodes.empty(); }
+	bool ShardService::IsReturning(const uint64 characterGuid) const { return m_returning.contains(characterGuid); }
+
 	void ShardService::OnNodeReturned(const NodeId node)
 	{
+		m_awaitedNodes.erase(node);
 		std::vector<PlaceReturned> places;
 		for (const PlaceReturned& place : std::views::values(m_returning))
 		{
@@ -538,6 +550,7 @@ namespace mmo
 	void ShardService::Open(const std::vector<NodeId>& awaited)
 	{
 		m_isGathering = false;
+		m_awaitedNodes.insert(awaited.begin(), awaited.end());
 		std::erase_if(m_returning, [&awaited](const auto& entry) { return std::ranges::find(awaited, entry.second.node) == awaited.end(); });
 		ServeQueue();
 	}

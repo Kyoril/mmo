@@ -215,3 +215,181 @@ TEST_CASE_METHOD(ReturnedPlacesFixture, "Who asks for a place before the service
 	CHECK(link.requested.empty());
 	CHECK(Directory().Find(shard)->players == 1);
 }
+
+namespace
+{
+	/// A new hub with what another one stored.
+	struct ReturnedDungeonsFixture : ReturnedPlacesFixture
+	{
+		static constexpr MapPlace Outside{ Alestia, 1.0f, 2.0f, 3.0f, 1.5f };
+
+		void Load(const MemoryDungeonDatabase& stored)
+		{
+			dungeons = stored;
+			service->Load();
+			REQUIRE(service->IsLoaded());
+		}
+
+		void Bind(const BindingOwner kind, const uint64 owner, const InstanceId& instance) { dungeons.StoreDungeonBinding({ kind, owner, Crypt, instance }); }
+
+		void SetEntrance(const uint64 character, const InstanceId& instance)
+		{
+			dungeons.StoreDungeonEntrance({ character, Alestia, Vector3(1.0f, 2.0f, 3.0f), 1.5f, instance });
+		}
+
+		static PlaceCharacter GoInside(const uint64 character, const uint64 session)
+		{
+			PlaceCharacter request = Change(character, session, Crypt);
+			request.hasEntrance = 1;
+			request.entrance = Outside;
+			return request;
+		}
+
+		/// Where a character comes out if it leaves the game and logs in inside of the crypt.
+		CharacterPlaced LogInAgain(const uint64 character)
+		{
+			Tell(LeavePlacement{ character, character + 10000 });
+			Ask(Login(character, character + 20000, Crypt));
+			OpenShards();
+			REQUIRE(answers.contains(character + 20000));
+			return answers[character + 20000];
+		}
+	};
+}
+
+TEST_CASE("The dungeons of characters and groups are found again by the next hub", "[dungeon_places]")
+{
+	PlacementServiceFixture last;
+	last.ChangeGroup(2, { 2, 3 });
+	const InstanceId own = last.Enter(ReturnedDungeonsFixture::GoInside(1, 11));
+	const InstanceId shared = last.Enter(ReturnedDungeonsFixture::GoInside(2, 12));
+	const uint32 writes = last.dungeons.writes;
+
+	// Nothing has changed.
+	last.Enter(PlacementServiceFixture::Change(2, 13, Crypt));
+	CHECK(last.dungeons.writes == writes);
+
+	ReturnedDungeonsFixture f;
+	f.Load(last.dungeons);
+	f.ChangeGroup(2, { 2, 3 });
+	f.service->GetShards().OnShardReturned(NodeA, own, Crypt, true);
+	f.service->GetShards().OnShardReturned(NodeA, shared, Crypt, true);
+	f.service->GetShards().OnNodeReturned(NodeA);
+	f.Open();
+	f.Wait(constants::OneMinute * 2);
+	CHECK(f.Enter(PlacementServiceFixture::Change(3, 21, Crypt)) == shared);
+	CHECK(f.Enter(PlacementServiceFixture::Change(1, 22, Crypt)) == own);
+}
+
+TEST_CASE_METHOD(ReturnedDungeonsFixture, "Dungeons nobody has any more are forgotten once all nodes are here", "[dungeon_places]")
+{
+	const InstanceId here = GenerateInstanceId();
+	const InstanceId there = GenerateInstanceId();
+	Bind(BindingOwner::Character, 1, here);
+	Bind(BindingOwner::Character, 2, there);
+	Bind(BindingOwner::Group, Party, there);
+	Bind(BindingOwner::Group, 99, here);
+	Load(MemoryDungeonDatabase(dungeons));
+	ChangeGroup(3, { 3, 4 });
+	service->GetShards().OnShardReturned(NodeA, here, Crypt, true);
+	service->GetShards().OnNodeReturned(NodeA);
+
+	SECTION("at once if none is missing")
+	{
+		Open();
+		Wait(constants::OneMinute * 2);
+		REQUIRE(dungeons.bindings.size() == 1);
+		CHECK(std::get<1>(dungeons.bindings.begin()->first) == 1);
+	}
+	SECTION("but not while one is missing")
+	{
+		Open({ NodeB });
+		Wait(constants::OneMinute * 2);
+		CHECK(dungeons.bindings.size() == 4);
+
+		const bool isLost = GENERATE(true, false);
+		if (isLost)
+		{
+			service->GetShards().OnNodeLost(NodeB);
+		}
+		else
+		{
+			service->GetShards().OnNodeChanged(NodeB, { Crypt }, 1000);
+			service->GetShards().OnShardReturned(NodeB, there, Crypt, true);
+			service->GetShards().OnNodeReturned(NodeB);
+		}
+		Wait(constants::OneMinute * 2);
+
+		// Group 99 does not exist any more.
+		CHECK(dungeons.bindings.size() == (isLost ? 1 : 3));
+	}
+}
+
+TEST_CASE("The dungeons of a disbanded group are forgotten", "[dungeon_places]")
+{
+	PlacementServiceFixture f;
+	f.ChangeGroup(2, { 2, 3 });
+	f.Enter(ReturnedDungeonsFixture::GoInside(2, 12));
+	CHECK(f.dungeons.bindings.size() == 1);
+	f.ChangeGroup(0, {});
+	CHECK(f.dungeons.bindings.empty());
+}
+
+TEST_CASE("Who logs in inside of a dungeon that ended with the realm is put outside", "[dungeon_places]")
+{
+	PlacementServiceFixture last;
+	const InstanceId instance = last.Enter(ReturnedDungeonsFixture::GoInside(1, 11));
+	REQUIRE(last.dungeons.entrances.size() == 1);
+	CHECK(last.dungeons.entrances[1].instance == instance);
+
+	PlacementServiceFixture f;
+	f.dungeons = last.dungeons;
+	f.service->Load();
+	f.Enter(PlacementServiceFixture::Login(1, 21, Crypt));
+	const CharacterPlaced& placed = f.answers[21];
+	CHECK(placed.isMoved != 0);
+	CHECK(placed.place.map == Alestia);
+	CHECK(placed.place.x == 1.0f);
+	CHECK(placed.place.facing == 1.5f);
+
+	// It is outside now.
+	CHECK(f.dungeons.entrances.empty());
+}
+
+TEST_CASE_METHOD(ReturnedDungeonsFixture, "A visitor is still one with a new hub", "[dungeon_places]")
+{
+	const InstanceId instance = GenerateInstanceId();
+	SetEntrance(1, InstanceId());
+	SetEntrance(2, InstanceId());
+	SetEntrance(3, instance);
+	Bind(BindingOwner::Character, 2, instance);
+	Load(MemoryDungeonDatabase(dungeons));
+	for (const uint64 character : { 1, 2, 3 })
+	{
+		AddPlace(character, instance);
+	}
+	service->GetShards().OnShardReturned(NodeA, instance, Crypt, true);
+	service->GetShards().OnNodeReturned(NodeA);
+	Open();
+
+	CHECK(LogInAgain(1).isMoved != 0);
+	CHECK(LogInAgain(2).instance == instance);
+	CHECK(LogInAgain(3).instance == instance);
+}
+
+TEST_CASE_METHOD(ReturnedDungeonsFixture, "Who arrives before its dungeon has returned is in there", "[dungeon_places]")
+{
+	const InstanceId instance = GenerateInstanceId();
+	SetEntrance(1, InstanceId());
+	Bind(BindingOwner::Character, 1, instance);
+	Load(MemoryDungeonDatabase(dungeons));
+	AddPlace(1, instance, NodeA, First, false);
+	Tell(CharacterArrived{ 1, 10001 });
+	service->GetShards().OnShardReturned(NodeA, instance, Crypt, true);
+	service->GetShards().OnNodeReturned(NodeA);
+	Open();
+
+	REQUIRE(dungeons.entrances.contains(1));
+	CHECK(dungeons.entrances[1].instance == instance);
+	CHECK(LogInAgain(1).instance == instance);
+}

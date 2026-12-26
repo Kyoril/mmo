@@ -38,6 +38,11 @@ namespace mmo
 		/// @returns false (and does nothing) if the realm is already shutting down.
 		bool Schedule(uint32 delaySeconds);
 
+		/// Goes on with a shutdown that another process announced. Announces only the marks that are still ahead.
+		/// @param remaining 0 if it is due already.
+		/// @returns false (and does nothing) if the realm is already shutting down.
+		bool Resume(GameTime remaining);
+
 		/// Cancels the pending shutdown and announces the cancellation.
 		/// @returns false if no shutdown was pending or the realm is already shutting down.
 		bool Cancel();

@@ -524,6 +524,65 @@ namespace mmo
 
 		/// Nobody is logged in, and nothing is changed for the realm.
 		virtual void ForgetHub() = 0;
+
+		/// @param at In seconds of the system clock, 0 if the realm does not shut down.
+		virtual void SetRealmShutdown(uint64 at) = 0;
+
+		/// @param isChanged Whether the time of day differs from the system time by the offset.
+		virtual void SetRealmTime(uint64 offset, bool isChanged) = 0;
+		virtual void SetSubsystemSwitch(uint8 subsystem, bool isEnabled) = 0;
+	};
+
+	/// Whose dungeon instance it is.
+	enum class BindingOwner : uint8
+	{
+		Character,
+		Group
+	};
+
+	/// An instance a character or group has open.
+	struct DungeonBinding
+	{
+		BindingOwner kind = BindingOwner::Character;
+		uint64 owner = 0;
+		MapId map = 0;
+		InstanceId instance;
+	};
+
+	/// Where a character went into the dungeon it is in.
+	struct StoredEntrance
+	{
+		uint64 character = 0;
+		MapId map = 0;
+		Vector3 position;
+
+		/// In radians.
+		float facing = 0.0f;
+
+		/// The instance it is in, or nil, see DungeonEntrance.
+		InstanceId instance;
+	};
+
+	struct DungeonData
+	{
+		std::vector<DungeonBinding> bindings;
+		std::vector<StoredEntrance> entrances;
+	};
+
+	/// What the hub stores about dungeons. The writes throw if the database fails.
+	struct IDungeonDatabase
+	{
+		virtual ~IDungeonDatabase() = default;
+
+		virtual std::optional<DungeonData> LoadDungeons() = 0;
+
+		/// Replaces the instance the owner had on the map.
+		virtual void StoreDungeonBinding(const DungeonBinding& binding) = 0;
+		virtual void RemoveDungeonBinding(BindingOwner kind, uint64 owner, MapId map) = 0;
+
+		/// Replaces the entrance the character had.
+		virtual void StoreDungeonEntrance(const StoredEntrance& entrance) = 0;
+		virtual void RemoveDungeonEntrance(uint64 character) = 0;
 	};
 
 	/// Group management operations.
@@ -721,6 +780,7 @@ namespace mmo
 		, public IWorldNodeDatabase
 		, public IWorkerDatabase
 		, public IHubDatabase
+		, public IDungeonDatabase
 		, public IGroupDatabase
 		, public IGuildDatabase
 		, public IFriendDatabase
@@ -756,6 +816,7 @@ namespace mmo
 	using AsyncWorldNodeDatabase = AsyncDatabaseT<IWorldNodeDatabase>;
 	using AsyncWorkerDatabase   = AsyncDatabaseT<IWorkerDatabase>;
 	using AsyncHubDatabase      = AsyncDatabaseT<IHubDatabase>;
+	using AsyncDungeonDatabase  = AsyncDatabaseT<IDungeonDatabase>;
 	using AsyncChatDatabase     = AsyncDatabaseT<IChatDatabase>;
 	using AsyncChatChannelDatabase = AsyncDatabaseT<IChatChannelDatabase>;
 	using AsyncMailDatabase     = AsyncDatabaseT<IMailDatabase>;

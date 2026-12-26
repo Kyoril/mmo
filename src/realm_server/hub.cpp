@@ -64,11 +64,11 @@ namespace mmo
 			[&timers = context.timers]() { return timers.GetNow(); }, context.config.maxWorlds, &game::GenerateNonce,
 			MemberNumbers{ records.GetNextNumber(LinkKind::Node), [this](const String& name, const uint64 number) { return m_gathering.IsAwaited(LinkKind::Node, name, number); } },
 			records.GetFirstLink())
-		, m_operations(context.bus, databases.motd, m_nodeServer, context.config.realmName,
+		, m_operations(context.bus, databases.motd, m_nodeServer, context.config.realmName, records,
 			[&timers = context.timers]() { return timers.GetNow(); },
 			[&timers = context.timers](std::function<void()> callback, const GameTime time) { timers.AddEvent(std::move(callback), time); })
 		, m_friends(context.bus, databases.friends)
-		, m_placement(context.bus, context.config.shards, m_nodeServer,
+		, m_placement(context.bus, databases.dungeons, context.config.shards, m_nodeServer,
 			[&project = context.project](const MapId mapId) { return IsDungeon(project, mapId); },
 			[&timers = context.timers]() { return timers.GetNow(); })
 		, m_guilds(context.bus, databases.guilds)
@@ -141,6 +141,10 @@ namespace mmo
 			m_friends.OnServicesOpen();
 			m_groups.OnServicesOpen(m_context.timers.GetNow());
 			m_guilds.OnServicesOpen();
+			if (m_operations.IsShutdownPending())
+			{
+				m_placement.GetShards().SetMergingPaused(true);
+			}
 			m_placement.Open(awaited);
 			if (m_hubServer)
 			{
@@ -263,6 +267,12 @@ namespace mmo
 			m_context.io.run_one();
 		}
 
+		m_placement.Load();
+		while (!m_placement.IsLoaded() && !m_context.isStopping)
+		{
+			m_context.io.run_one();
+		}
+
 		// Nobody sends a mail again that is older than a day.
 		const uint64 yesterday = static_cast<uint64>(std::time(nullptr)) - 24 * 60 * 60;
 		m_databases.mails.asyncRequest([](const bool success)
@@ -360,6 +370,9 @@ namespace mmo
 		// its mutex.
 		m_webService = std::make_unique<WebService>(m_context.io, config.webPort, m_context.bindAddress, config.webPassword, m_databases.GetPrimary(),
 			m_context.bus, m_nodeServer, m_clusterReport, m_context.project);
+
+		// Later, because a shutdown may be due that ends the process: it has to be up for that.
+		m_context.io.post([this]() { m_operations.Open(); });
 		return true;
 	}
 
@@ -386,7 +399,7 @@ namespace mmo
 		m_context.timers.AddEvent([this, deadline]() { FinishOnceEmpty(deadline); }, m_context.timers.GetNow() + constants::OneSecond / 4);
 	}
 
-	void Hub::Close()
+	void Hub::Close(const bool isRealmOver)
 	{
 		// Its acceptor holds a pending async_accept that would otherwise keep the io service busy forever.
 		if (m_webService)
@@ -394,11 +407,10 @@ namespace mmo
 			m_webService->Stop();
 		}
 
-		// World nodes learn that it is on purpose, and look for the next realm process.
-		m_nodeServer.Stop();
+		m_nodeServer.Stop(isRealmOver);
 		if (m_hubServer)
 		{
-			m_hubServer->Stop();
+			m_hubServer->Stop(isRealmOver);
 		}
 
 		// An open socket with a pending read is outstanding io work like any other. tools/shutdown_check.py cannot see it: it

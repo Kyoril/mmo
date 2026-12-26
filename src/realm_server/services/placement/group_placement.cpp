@@ -6,10 +6,16 @@
 
 namespace mmo
 {
-	GroupPlacement::GroupPlacement(MessageBus& bus, ShardService& shards)
+	GroupPlacement::GroupPlacement(MessageBus& bus, ShardService& shards, DungeonRecords& records)
 		: m_shards(shards)
+		, m_records(records)
 	{
 		bus.Subscribe<GroupChanged>(Endpoint::Service(ServiceId::Placement), [this](const GroupChanged& event) { OnGroupChanged(event); });
+	}
+
+	void GroupPlacement::Restore(const uint64 group, const MapId map, const InstanceId& instance)
+	{
+		m_groups[group].bindings[map] = instance;
 	}
 
 	void GroupPlacement::OnArrived(const uint64 character)
@@ -46,7 +52,12 @@ namespace mmo
 			return false;
 		}
 
-		m_groups.at(group).bindings[map] = instance;
+		InstanceId& bound = m_groups.at(group).bindings[map];
+		if (bound != instance)
+		{
+			bound = instance;
+			m_records.StoreBinding(BindingOwner::Group, group, map, instance);
+		}
 		return true;
 	}
 
@@ -71,10 +82,21 @@ namespace mmo
 
 	void GroupPlacement::RemoveBindings(const std::function<bool(const InstanceId& instance)>& isClosed)
 	{
-		for (auto& [id, group] : m_groups)
+		std::erase_if(m_groups, [this, &isClosed](auto& entry)
 		{
-			std::erase_if(group.bindings, [&isClosed](const auto& binding) { return isClosed(binding.second); });
-		}
+			const uint64 id = entry.first;
+			KnownGroup& group = entry.second;
+			std::erase_if(group.bindings, [this, id, &group, &isClosed](const auto& binding)
+			{
+				if (!group.members.empty() && !isClosed(binding.second))
+				{
+					return false;
+				}
+				m_records.RemoveBinding(BindingOwner::Group, id, binding.first);
+				return true;
+			});
+			return group.members.empty();
+		});
 	}
 
 	void GroupPlacement::OnGroupChanged(const GroupChanged& event)
@@ -87,6 +109,10 @@ namespace mmo
 
 		if (event.members.empty())
 		{
+			for (const auto& [map, instance] : group.bindings)
+			{
+				m_records.RemoveBinding(BindingOwner::Group, event.group, map);
+			}
 			m_groups.erase(event.group);
 			m_shards.ForgetGroup(event.group);
 			return;

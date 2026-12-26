@@ -71,8 +71,12 @@ namespace mmo
 		/// Ends the realm without a countdown.
 		void StopNow();
 
+		/// Whether the realm is shutting down, as opposed to this process only.
+		[[nodiscard]] bool IsRealmEnding() const { return m_operations.IsShuttingDown(); }
+
 		/// Closes everything at once.
-		void Close();
+		/// @param isRealmOver Whether workers and world nodes are told that the realm ends. If not, they go on and wait for the next hub.
+		void Close(bool isRealmOver);
 
 	private:
 		void ConnectNodes();

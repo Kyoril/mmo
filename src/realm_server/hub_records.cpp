@@ -61,6 +61,26 @@ namespace mmo
 		Store(&IHubDatabase::RemoveHubMember, kind, number);
 	}
 
+	void HubRecords::SetShutdown(const uint64 at)
+	{
+		Store(&IHubDatabase::SetRealmShutdown, at);
+	}
+
+	void HubRecords::SetTimeOffset(const std::optional<GameTime> offset)
+	{
+		Store(&IHubDatabase::SetRealmTime, offset.value_or(0), offset.has_value());
+	}
+
+	void HubRecords::SetSwitch(const uint8 subsystem, const bool isEnabled)
+	{
+		Store(&IHubDatabase::SetSubsystemSwitch, subsystem, isEnabled);
+	}
+
+	void HubRecords::Forget()
+	{
+		Store(&IHubDatabase::ForgetHub);
+	}
+
 	template<class... Parameters, class... Arguments>
 	void HubRecords::Store(void(IHubDatabase::*method)(Parameters...), Arguments&&... arguments)
 	{

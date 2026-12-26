@@ -83,6 +83,7 @@ namespace mmo
 		, tutorial(MakeWorker<ITutorialDatabase>(*m_pool), MakeSync(io))
 		, workers(MakeWorker<IWorkerDatabase>(*m_pool), MakeSync(io))
 		, hub(MakeWorker<IHubDatabase>(*m_pool), MakeSync(io))
+		, dungeons(MakeWorker<IDungeonDatabase>(*m_pool), MakeSync(io))
 	{
 	}
 

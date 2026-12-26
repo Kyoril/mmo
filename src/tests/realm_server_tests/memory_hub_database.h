@@ -44,6 +44,20 @@ namespace mmo
 			state.timeOffset = 0;
 			state.isTimeChanged = false;
 		}
+
+		void SetRealmShutdown(const uint64 at) override { state.shutdownAt = at; }
+
+		void SetRealmTime(const uint64 offset, const bool isChanged) override
+		{
+			state.timeOffset = offset;
+			state.isTimeChanged = isChanged;
+		}
+
+		void SetSubsystemSwitch(const uint8 subsystem, const bool isEnabled) override
+		{
+			std::erase_if(state.switches, [subsystem](const auto& other) { return other.first == subsystem; });
+			state.switches.emplace_back(subsystem, isEnabled);
+		}
 	};
 
 	struct MemoryHubDatabaseFixture

@@ -205,6 +205,9 @@ namespace mmo
 		std::unique_ptr<Worker> worker;
 		int32 exitCode = 0;
 
+		// A hub that is told to end leaves the realm to the next one, unless the realm itself ends.
+		const auto isRealmOver = [&hub, hasWorker]() { return hasWorker || hub->IsRealmEnding(); };
+
 		const auto close = [&]()
 		{
 			ILOG("Stopping the realm server cleanly");
@@ -219,7 +222,7 @@ namespace mmo
 			}
 			if (hub)
 			{
-				hub->Close();
+				hub->Close(isRealmOver());
 			}
 			peerLinks.Stop();
 			hubConnector.Stop();
@@ -339,11 +342,21 @@ namespace mmo
 
 		// Whatever is in this process ends one after the other: the players are logged out first, then the nodes are told to go.
 		// Until all of it is done the database keeps running, so what the nodes send back is still written.
-		stopRealm = [&hub, &worker]()
+		stopRealm = [&hub, &worker, &isRealmOver, &close, &ioService]()
 		{
-			if (hub)
+			if (hub && worker)
 			{
 				hub->StopNow();
+			}
+			else if (hub)
+			{
+				if (isRealmOver())
+				{
+					ILOG("The realm is shutting down already");
+					return;
+				}
+				ILOG("Only the hub ends. Workers and world nodes go on without it and wait for the next one");
+				ioService.post(close);
 			}
 			else
 			{

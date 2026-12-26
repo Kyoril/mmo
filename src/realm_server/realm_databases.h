@@ -62,5 +62,6 @@ namespace mmo
 		AsyncTutorialDatabase tutorial;
 		AsyncWorkerDatabase workers;
 		AsyncHubDatabase hub;
+		AsyncDungeonDatabase dungeons;
 	};
 }

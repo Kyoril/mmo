@@ -44,18 +44,27 @@ namespace mmo
 		constexpr GameTime CleanupInterval = constants::OneMinute;
 	}
 
-	PlacementService::PlacementService(MessageBus& bus, const ShardLimits& limits, IShardNodeLink& nodes, IsDungeon isDungeon, std::function<GameTime()> now)
+	PlacementService::PlacementService(MessageBus& bus, AsyncDungeonDatabase& database, const ShardLimits& limits, IShardNodeLink& nodes, IsDungeon isDungeon, std::function<GameTime()> now)
 		: m_bus(bus)
 		, m_isDungeon(std::move(isDungeon))
 		, m_relations(bus)
 		, m_shards(limits, nodes, *this, [this](const uint64 character, const uint64 other) { return m_relations.Get(character, other); }, now)
-		, m_groups(bus, m_shards)
-		, m_dungeons(m_shards.GetDirectory(), m_groups)
+		, m_records(database)
+		, m_groups(bus, m_shards, m_records)
+		, m_dungeons(m_shards.GetDirectory(), m_groups, m_records)
 		, m_now(std::move(now))
 		, m_queuePositionChanged(m_shards.queuePositionChanged.connect([this](const uint64 character, const uint32 position) { SendQueueMoved(character, position); }))
 		, m_queuePlaceReady(m_shards.queuePlaceReady.connect([this](const uint64 character) { SendQueueMoved(character, 0); }))
 		, m_closingNotice(m_shards.closingNotice.connect([this](const uint64 character, const ClosingNotice& notice) { SendClosingNotice(character, notice); }))
-		, m_placeReturned(m_shards.placeReturned.connect([this](const uint64 character) { m_groups.OnArrived(character); }))
+		, m_placeReturned(m_shards.placeReturned.connect([this](const uint64 character, const bool isInWorld)
+		{
+			m_dungeons.OnReturned(character);
+			if (isInWorld)
+			{
+				m_dungeons.OnArrived(character);
+			}
+			m_groups.OnArrived(character);
+		}))
 	{
 		m_bus.Answer<PlaceCharacter>(Self, [this](const Endpoint sender, const PlaceCharacter& request, const PlacedAnswer& answer)
 		{
@@ -70,6 +79,10 @@ namespace mmo
 		HandleSession<CharacterArrived>([this](const CharacterArrived& message)
 		{
 			m_shards.OnEntered(message.character);
+			if (m_shards.IsReturning(message.character))
+			{
+				return;
+			}
 			m_dungeons.OnArrived(message.character);
 			m_groups.OnArrived(message.character);
 			SendCountdown(message.character);
@@ -106,6 +119,11 @@ namespace mmo
 		m_bus.Subscribe<ShutdownAnnounced>(Self, [this](const ShutdownAnnounced& event) { m_shards.SetMergingPaused(event.seconds != ShutdownCountdownCancelled); });
 		m_bus.Subscribe<WorkerGone>(Self, [this](const WorkerGone& event) { OnWorkerGone(event.worker); });
 		HandleCommands();
+	}
+
+	void PlacementService::Load()
+	{
+		m_records.Load([this](const DungeonData& data) { m_dungeons.Restore(data); });
 	}
 
 	void PlacementService::Gather(const uint64 lastMove)
@@ -147,7 +165,7 @@ namespace mmo
 	void PlacementService::Update()
 	{
 		m_shards.Update();
-		if (m_now() >= m_nextCleanup)
+		if (m_now() >= m_nextCleanup && !m_shards.IsWaitingForNodes())
 		{
 			m_nextCleanup = m_now() + CleanupInterval;
 			m_dungeons.RemoveClosed();

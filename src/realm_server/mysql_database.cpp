@@ -478,6 +478,8 @@ namespace mmo
 			"DELETE FROM `character_pets` WHERE `character_id` = " + id,
 			"DELETE FROM `mail` WHERE `recipient` = " + id,
 			"DELETE FROM `guild_members` WHERE `guid` = " + id,
+			"DELETE FROM `dungeon_binding` WHERE `owner_kind` = 0 AND `owner` = " + id,
+			"DELETE FROM `dungeon_entrance` WHERE `character_id` = " + id,
 			"DELETE FROM `characters` WHERE `id` = " + id });
 	}
 
@@ -1418,6 +1420,98 @@ namespace mmo
 		ExecuteOrThrow("DELETE FROM `subsystem_switch`");
 		ExecuteOrThrow("UPDATE `hub_state` SET `shutdown_at` = 0, `time_offset` = 0, `is_time_changed` = 0 WHERE `id` = 1");
 		transaction.Commit();
+	}
+
+	void MySQLDatabase::SetRealmShutdown(const uint64 at)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		ExecuteOrThrow(std::format("UPDATE `hub_state` SET `shutdown_at` = {} WHERE `id` = 1", at));
+	}
+
+	void MySQLDatabase::SetRealmTime(const uint64 offset, const bool isChanged)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		ExecuteOrThrow(std::format("UPDATE `hub_state` SET `time_offset` = {}, `is_time_changed` = {} WHERE `id` = 1", offset, isChanged ? 1 : 0));
+	}
+
+	void MySQLDatabase::SetSubsystemSwitch(const uint8 subsystem, const bool isEnabled)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		ExecuteOrThrow(std::format("REPLACE INTO `subsystem_switch` (`subsystem`, `is_enabled`) VALUES ({}, {})", static_cast<uint32>(subsystem), isEnabled ? 1 : 0));
+	}
+
+	std::optional<DungeonData> MySQLDatabase::LoadDungeons()
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		DungeonData data;
+		mysql::Select bindings(m_connection, "SELECT `owner_kind`, `owner`, `map`, `instance` FROM `dungeon_binding`");
+		if (!bindings.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+		for (mysql::Row row(bindings); row; row = mysql::Row::Next(bindings))
+		{
+			uint16 kind = 0;
+			String instance;
+			DungeonBinding binding;
+			row.GetField(0, kind);
+			row.GetField(1, binding.owner);
+			row.GetField(2, binding.map);
+			row.GetField(3, instance);
+			binding.kind = static_cast<BindingOwner>(kind);
+			binding.instance = InstanceId::from_string(instance).value_or(InstanceId());
+			data.bindings.push_back(binding);
+		}
+
+		mysql::Select entrances(m_connection, "SELECT `character_id`, `map`, `x`, `y`, `z`, `facing`, `instance` FROM `dungeon_entrance`");
+		if (!entrances.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+		for (mysql::Row row(entrances); row; row = mysql::Row::Next(entrances))
+		{
+			String instance;
+			StoredEntrance entrance;
+			row.GetField(0, entrance.character);
+			row.GetField(1, entrance.map);
+			row.GetField(2, entrance.position.x);
+			row.GetField(3, entrance.position.y);
+			row.GetField(4, entrance.position.z);
+			row.GetField(5, entrance.facing);
+			row.GetField(6, instance);
+			entrance.instance = InstanceId::from_string(instance).value_or(InstanceId());
+			data.entrances.push_back(entrance);
+		}
+		return data;
+	}
+
+	void MySQLDatabase::StoreDungeonBinding(const DungeonBinding& binding)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		ExecuteOrThrow(std::format("REPLACE INTO `dungeon_binding` (`owner_kind`, `owner`, `map`, `instance`) VALUES ({}, {}, {}, '{}')",
+			static_cast<uint32>(binding.kind), binding.owner, binding.map, binding.instance.to_string()));
+	}
+
+	void MySQLDatabase::RemoveDungeonBinding(const BindingOwner kind, const uint64 owner, const MapId map)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		ExecuteOrThrow(std::format("DELETE FROM `dungeon_binding` WHERE `owner_kind` = {} AND `owner` = {} AND `map` = {}", static_cast<uint32>(kind), owner, map));
+	}
+
+	void MySQLDatabase::StoreDungeonEntrance(const StoredEntrance& entrance)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		ExecuteOrThrow(std::format("REPLACE INTO `dungeon_entrance` (`character_id`, `map`, `x`, `y`, `z`, `facing`, `instance`) VALUES ({}, {}, {}, {}, {}, {}, '{}')",
+			entrance.character, entrance.map, entrance.position.x, entrance.position.y, entrance.position.z, entrance.facing, entrance.instance.to_string()));
+	}
+
+	void MySQLDatabase::RemoveDungeonEntrance(const uint64 character)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		ExecuteOrThrow(std::format("DELETE FROM `dungeon_entrance` WHERE `character_id` = {}", character));
 	}
 
 	std::optional<WorkerAuthData> MySQLDatabase::GetWorkerAuthData(const String name)

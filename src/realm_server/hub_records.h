@@ -38,6 +38,17 @@ namespace mmo
 		/// Somebody is given up.
 		void OnLost(LinkKind kind, uint64 number);
 
+		/// What the realm is told to be, for the next hub.
+		/// @param at In seconds of the system clock, 0 if it does not shut down.
+		void SetShutdown(uint64 at);
+
+		/// @param offset To the system time, or nothing if it is the system time.
+		void SetTimeOffset(std::optional<GameTime> offset);
+		void SetSwitch(uint8 subsystem, bool isEnabled);
+
+		/// The realm ends. The next hub has nothing to take over.
+		void Forget();
+
 	private:
 		template<class... Parameters, class... Arguments>
 		void Store(void(IHubDatabase::*method)(Parameters...), Arguments&&... arguments);
