@@ -126,6 +126,11 @@ def _pattern(names, plural=True):
 	return re.compile(r"(?<![\w$])(?:" + alternatives + r")(?=" + ("s?" if plural else "") + r"(?!\w))(?!-)") if names else re.compile(r"(?!)")
 
 
+def _is_class_name(text):
+	"""CLASS_MAGE, but not CLASS_HINT_0 or CLASS_STATUS_ACTIVE."""
+	return text.kind == "ui" and re.fullmatch("CLASS_[A-Z]+", text.id) is not None
+
+
 class Checker:
 	def __init__(self, texts, exceptions):
 		self.texts = texts
@@ -133,10 +138,10 @@ class Checker:
 		self.exceptions = {(row["text"], row["name"], row.get("locale")): row["reason"] for row in exceptions["mentions"]}
 		self.used = set()
 		self.names = defaultdict(list)
-		classes = {text.english for text in texts if text.kind == "ui" and str(text.id).startswith("CLASS_")}
+		classes = {text.english for text in texts if _is_class_name(text)}
 		self.spell_names = {}
 		for text in texts:
-			is_class = text.kind == "ui" and str(text.id).startswith("CLASS_")
+			is_class = _is_class_name(text)
 			if text.kind == "spells" and text.field == "name":
 				self.spell_names[text.id] = text.english
 			if is_class or (text.kind in NAMED and text.field == "name" and text.english[:1].isupper()):
@@ -192,7 +197,7 @@ class Checker:
 		no_spells = _pattern({name for name, entries in self.names.items() if any(entry.kind != "spells" for entry in entries)} - self.ordinary)
 		for text in self.texts:
 			pattern = no_spells if text.kind == "spells" else everything
-			if text.field == "name" or text.kind == "ui" and str(text.id).startswith("CLASS_"):
+			if text.field == "name" or _is_class_name(text):
 				continue
 			for name in sorted(set(pattern.findall(text.english))):
 				for locale in TRANSLATED:

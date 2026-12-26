@@ -60,6 +60,10 @@ class LocalizedNamesTest(unittest.TestCase):
 		quest = Text("quests", 5, "detailstext", "Tell Stonehammer I sent you.", {"deDE": "Sagt Stonehammer, ich schicke Euch."})
 		self.assertEqual(problems(SMITH, quest), ["person"])
 
+	def test_interface_strings_about_classes_are_checked_too(self):
+		hint = Text("ui", "CLASS_HINT_4", "string", "Use Ruthless Strike.", {"deDE": "Nutzt Schonungsloser Schlag."})
+		self.assertEqual(problems(STRIKE, hint), ["mention"])
+
 	def test_the_same_name_has_one_translation(self):
 		self.assertEqual(problems(STRIKE, Text("spells", 3, "name", "Ruthless Strike", {"deDE": "Schonungsloser Schlag"})), ["same-name"])
 
