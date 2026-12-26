@@ -134,3 +134,18 @@ Look at the finished world map. It shows mistakes in the ground that nobody noti
 brightness from the most frequent vertex colour of the page, so a page that fades from one colour to another stands out as
 a dark square. All pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
 painted; an old fade has to be taken out by hand, in the page and in the records of the paths that cross it.
+
+## Cost for the world server
+
+Private memory of one instance of map 0, measured on 2026-12-26 with `game_server_tests "[.world_memory_benchmark]"`
+(Release, Windows):
+
+| Data | Memory |
+|---|---|
+| Before the ring | 426 MB |
+| With the ring | 492 MB |
+
+Of the 66 MB, 51 are navigation. Most of that lies in the pages with woods, where every trunk is an obstacle: 1.2 to
+1.9 MB a page, against 0.1 MB for an open one. The design allows 60 MB before the world server has to load navigation on
+demand (stage 2 of the [memory plan](superpowers/plans/2026-12-24-world-node-memory.md)). Before you add another wood,
+give the thin trees no collision.
