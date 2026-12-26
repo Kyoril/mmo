@@ -47,6 +47,9 @@ namespace mmo
 		/// Accepts players from now on.
 		[[nodiscard]] bool Open();
 
+		/// Tells a hub that has taken this worker over everything it has to know. Its services open afterwards.
+		void ReportToHub();
+
 		/// Logs everybody out, and finishes when their characters are saved. The rest of the realm goes on.
 		void StopWhenSaved();
 

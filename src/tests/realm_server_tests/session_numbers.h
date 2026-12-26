@@ -13,12 +13,18 @@
 
 namespace mmo
 {
-	/// Stands for the column with the session numbers of the characters.
+	/// Stands for the columns with the session numbers of the characters and the nodes they are on.
 	struct SessionNumbers
 	{
 		using Raised = std::function<void(std::optional<uint64> session)>;
 
 		std::unordered_map<uint64, uint64> numbers;
+
+		/// By character: the node it was sent to.
+		std::unordered_map<uint64, uint64> nodes;
+
+		/// How often somebody asked for a node.
+		int32 nodeQuestions = 0;
 
 		/// Whether the database cannot be reached.
 		bool isBroken = false;
@@ -39,6 +45,26 @@ namespace mmo
 				{
 					Work();
 				}
+			};
+		}
+
+		[[nodiscard]] std::function<void(uint64, uint64, uint64)> GetStoreNode()
+		{
+			return [this](const uint64 character, const uint64 session, const uint64 node)
+			{
+				if (session == numbers[character])
+				{
+					nodes[character] = node;
+				}
+			};
+		}
+
+		[[nodiscard]] std::function<void(uint64, Raised)> GetFindNode()
+		{
+			return [this](const uint64 character, const Raised& found)
+			{
+				++nodeQuestions;
+				found(isBroken ? std::nullopt : std::optional(nodes[character]));
 			};
 		}
 

@@ -185,6 +185,11 @@ namespace mmo
 
 		// When a hub has taken over
 		ServicesOpen = 1100,
-		WorkerNodes
+		WorkerNodes,
+		SessionsReturned,
+		CharactersReturned,
+		ClaimsReturned,
+		WorkerReported,
+		KickCharacter
 	};
 }

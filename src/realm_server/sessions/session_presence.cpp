@@ -22,7 +22,7 @@ namespace mmo
 			ClearCharacter(session);
 		}
 
-		m_characters[session] = { character, profile.level };
+		m_characters[session] = { character, profile };
 		m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), CharacterEntered{ character, session, profile });
 	}
 
@@ -30,6 +30,7 @@ namespace mmo
 	{
 		if (const auto it = m_characters.find(session); it != m_characters.end())
 		{
+			it->second.isInWorld = true;
 			m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), CharacterReachedWorld{ it->second.character, session });
 		}
 	}
@@ -37,13 +38,24 @@ namespace mmo
 	void SessionPresence::SetLevel(const uint64 session, const uint8 level)
 	{
 		const auto it = m_characters.find(session);
-		if (it == m_characters.end() || it->second.level == level)
+		if (it == m_characters.end() || it->second.profile.level == level)
 		{
 			return;
 		}
 
-		it->second.level = level;
+		it->second.profile.level = level;
 		m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), CharacterLeveled{ it->second.character, session, level });
+	}
+
+	void SessionPresence::Report() const
+	{
+		std::vector<CharactersReturned::Entry> characters;
+		characters.reserve(m_characters.size());
+		for (const auto& [session, played] : m_characters)
+		{
+			characters.push_back({ played.character, session, played.profile, played.isInWorld });
+		}
+		ForEachPart(characters, [this](std::vector<CharactersReturned::Entry> part) { m_bus.Send(m_worker, Endpoint::Service(ServiceId::Directory), CharactersReturned{ std::move(part) }); });
 	}
 
 	void SessionPresence::ClearCharacter(const uint64 session)

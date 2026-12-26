@@ -33,6 +33,15 @@ namespace mmo
 			KickConnection(message.connection, message.hasReason ? std::optional(static_cast<auth::SessionKickReason>(message.reason)) : std::nullopt);
 		});
 
+		m_bus.Handle<KickCharacter>(m_bus.GetWorker(), [this](Endpoint, const KickCharacter& message)
+		{
+			if (Player* const player = GetPlayerByCharacterGuid(message.character))
+			{
+				const std::shared_ptr<Player> kicked = player->shared_from_this();
+				kicked->Kick(auth::session_kick_reason::LoggedInElsewhere);
+			}
+		});
+
 		// Clients keep the names they once asked for.
 		m_bus.Subscribe<CharacterRenamed>(m_bus.GetWorker(), [this](const CharacterRenamed& event)
 		{
@@ -75,6 +84,7 @@ namespace mmo
 		m_afterWrites(account, [this, account, connectionId]()
 		{
 			--m_closingSessions;
+			m_openSessions.erase(connectionId);
 			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), mmo::CloseSession{ account, connectionId });
 		});
 	}
@@ -95,10 +105,27 @@ namespace mmo
 				}
 				else if (answer->isOpen)
 				{
+					m_openSessions[connectionId] = account;
 					opened();
 				}
 				// Otherwise an even newer session came or the account was kicked meanwhile, and the directory has this one kicked.
 			}, openLimit);
+	}
+
+	void PlayerManager::Report()
+	{
+		std::vector<mmo::OpenSession> sessions;
+		sessions.reserve(m_openSessions.size());
+		for (const auto& [connectionId, account] : m_openSessions)
+		{
+			sessions.push_back({ account, connectionId });
+		}
+		ForEachPart(sessions, [this](std::vector<mmo::OpenSession> part)
+		{
+			m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), SessionsReturned{ std::move(part) });
+		});
+		m_presence.Report();
+		m_reportedLoad.reset();
 	}
 
 	void PlayerManager::ReportLoad(const String& clientAddress, const uint16 clientPort)

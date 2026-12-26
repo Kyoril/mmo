@@ -141,6 +141,8 @@ namespace mmo
 		SaveResult SetCharacterActionButtons(uint64 characterId, uint64 session, uint32 classId, const ActionButtons& buttons) override;
 
 		std::optional<uint64> RaiseSessionNumber(uint64 characterId) override;
+		void SetSessionNode(uint64 characterId, uint64 session, uint64 node) override;
+		std::optional<uint64> GetSessionNode(uint64 characterId) override;
 
 		/// @copydoc IDatabase::GetActionButtons
 		std::optional<ActionButtons> GetActionButtons(uint64 characterId, uint32 classId) override;

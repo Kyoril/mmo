@@ -1799,7 +1799,7 @@ namespace mmo
 			PrintDatabaseError();
 			return std::nullopt;
 		}
-		const bool isRaised = m_connection.Execute(std::format("UPDATE `characters` SET `session_number` = `session_number` + 1 WHERE `id` = {0};", characterId));
+		const bool isRaised = m_connection.Execute(std::format("UPDATE `characters` SET `session_number` = `session_number` + 1, `session_node` = 0 WHERE `id` = {0};", characterId));
 		if (!isRaised)
 		{
 			PrintDatabaseError();
@@ -1829,6 +1829,30 @@ namespace mmo
 		uint64 session = 0;
 		row.GetField(0, session);
 		return session;
+	}
+
+	void MySQLDatabase::SetSessionNode(const uint64 characterId, const uint64 session, const uint64 node)
+	{
+		ExecuteOrThrow(std::format("UPDATE `characters` SET `session_node` = {2} WHERE `id` = {0} AND `session_number` = {1};", characterId, session, node));
+	}
+
+	std::optional<uint64> MySQLDatabase::GetSessionNode(const uint64 characterId)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		mysql::Select select(m_connection, std::format("SELECT `session_node` FROM `characters` WHERE `id` = {0};", characterId));
+		if (!select.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+
+		uint64 node = 0;
+		if (const mysql::Row row(select); row)
+		{
+			row.GetField(0, node);
+		}
+		return node;
 	}
 
 	std::optional<CharacterLocationData> MySQLDatabase::GetCharacterLocationDataByName(String characterName)

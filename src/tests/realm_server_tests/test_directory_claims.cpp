@@ -25,7 +25,7 @@ namespace
 	struct ClaimFixture : MessageBusFixture
 	{
 		SessionNumbers numbers;
-		DirectoryService directory{ bus, numbers.GetRaise() };
+		DirectoryService directory{ bus, numbers.GetRaise(), numbers.GetFindNode() };
 
 		/// Kicks and answers, as "kick <worker>/<connection> <reason>", "open <n> yes" and "claim <n> yes".
 		Lines log;
@@ -37,6 +37,10 @@ namespace
 				bus.Handle<KickSession>(Endpoint::Worker(worker), [this, worker](Endpoint, const KickSession& message)
 				{
 					log.push_back("kick " + std::to_string(worker) + "/" + std::to_string(message.connection) + (message.hasReason ? " " + std::to_string(message.reason) : ""));
+				});
+				bus.Handle<KickCharacter>(Endpoint::Worker(worker), [this, worker](Endpoint, const KickCharacter& message)
+				{
+					log.push_back("kick character " + std::to_string(message.character) + " of " + std::to_string(worker));
 				});
 			}
 		}
@@ -701,9 +705,14 @@ namespace
 			Deliver();
 		}
 
-		void Open()
+		void Has(const WorkerId worker, const uint64 claim, const uint64 session)
 		{
-			claims.Open();
+			Tell(ClaimsReturned{ { { Anna, claim, session } } }, worker);
+		}
+
+		void Open(const std::vector<NodeId>& awaited = {})
+		{
+			claims.Open(awaited);
 			Deliver();
 		}
 	};
@@ -797,4 +806,176 @@ TEST_CASE_METHOD(ReturnFixture, "A node that is lost again keeps nobody waiting"
 	Open();
 	Claim(1);
 	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ClaimFixture, "The sessions of a worker that returned count", "[directory_accounts]")
+{
+	Tell(SessionsReturned{ { { Account, 1 }, { 8, 2 } } }, OtherWorker);
+	CHECK(TakeLog().empty());
+	Open(5);
+	CHECK(TakeLog() == Lines{ "kick 2/1 0" });
+	Close(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "open 5 yes" });
+
+	// Should two have the same account, one of them goes.
+	Tell(SessionsReturned{ { { 9, 3 } } }, OtherWorker);
+	Tell(SessionsReturned{ { { 9, 6 } } });
+	CHECK(TakeLog() == Lines{ "kick 1/6 0" });
+	Open(7, LocalWorker, 9);
+	CHECK(TakeLog() == Lines{ "kick 2/3 0" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A character a worker reports is taken", "[directory_claims]")
+{
+	Has(LocalWorker, 1, 5);
+	SECTION("until it is given back")
+	{
+		Open();
+		Claim(1, OtherWorker);
+		CHECK(TakeLog().empty());
+		Release(1);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	SECTION("also if that happens before the services are open")
+	{
+		Release(1);
+		Open();
+		Claim(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	SECTION("until the nodes have written what they keep for its worker")
+	{
+		Open();
+		LoseWorker();
+		Claim(1, OtherWorker);
+		Report(NodeA, { Stay });
+		CHECK(TakeLog().empty());
+		Report(NodeB);
+		CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+		Written(NodeA, Stay);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Of two workers with one character the later one keeps it", "[directory_claims]")
+{
+	const bool isLaterFirst = GENERATE(false, true);
+	Has(isLaterFirst ? OtherWorker : LocalWorker, 1, isLaterFirst ? 5 : 4);
+	CHECK(TakeLog().empty());
+	Has(isLaterFirst ? LocalWorker : OtherWorker, 1, isLaterFirst ? 4 : 5);
+	CHECK(TakeLog() == Lines{ "kick character 10 of 1" });
+	Open();
+	Release(1);
+	Claim(2);
+	CHECK(TakeLog().empty());
+	Release(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Whoever wants a character that may be on a missing node waits", "[directory_claims]")
+{
+	numbers.nodes[Anna] = NodeA;
+	LoseWorker();
+	Open({ NodeA });
+	Claim(1, OtherWorker);
+	CHECK(TakeLog().empty());
+
+	SECTION("The node does not have it")
+	{
+		claims.OnNodeReturned(NodeA);
+		Deliver();
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	SECTION("The node does not come back")
+	{
+		LoseNode(NodeA);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	SECTION("The node has it")
+	{
+		Claim(2, OtherWorker);
+		NodeHas();
+		claims.OnNodeReturned(NodeA);
+		Report(NodeA, { Stay });
+		CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+		Written(NodeA, Stay);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+		Release(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 2 yes" });
+	}
+	SECTION("The node keeps something of it")
+	{
+		Keeps(NodeA);
+		claims.OnNodeReturned(NodeA);
+		Deliver();
+		CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	}
+	SECTION("Nobody wants it any more")
+	{
+		Release(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 1 no" });
+		claims.OnNodeReturned(NodeA);
+		Deliver();
+		CHECK(TakeLog().empty());
+		Claim(3);
+		CHECK(TakeLog() == Lines{ "claim 3 yes" });
+	}
+	SECTION("The next one waits as well if the first has given up")
+	{
+		Claim(3);
+		Release(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 1 no" });
+		claims.OnNodeReturned(NodeA);
+		Deliver();
+		CHECK(TakeLog() == Lines{ "claim 3 yes" });
+	}
+	SECTION("The worker that wants it is lost")
+	{
+		LoseWorker(OtherWorker);
+		claims.OnNodeReturned(NodeA);
+		Claim(3);
+		CHECK(TakeLog() == Lines{ "claim 3 yes" });
+	}
+}
+
+TEST_CASE_METHOD(ReturnFixture, "The database is asked for the node only while one is missing", "[directory_claims]")
+{
+	SECTION("None is missing")
+	{
+		numbers.nodes[Anna] = NodeA;
+		Open();
+		Claim(1);
+		CHECK(numbers.nodeQuestions == 0);
+	}
+	SECTION("Another one is missing")
+	{
+		numbers.nodes[Anna] = NodeB;
+		Open({ NodeA });
+		Claim(1);
+		CHECK(numbers.nodeQuestions == 1);
+	}
+	SECTION("It has left in order")
+	{
+		Open({ NodeA });
+		Claim(1);
+		CHECK(numbers.nodeQuestions == 1);
+		claims.OnNodeReturned(NodeA);
+		Claim(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+		Release(1);
+		CHECK(numbers.nodeQuestions == 1);
+	}
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Nobody gets a character if the database cannot say where it is", "[directory_claims]")
+{
+	Open({ NodeA });
+	numbers.isBroken = true;
+	Claim(1);
+	CHECK(TakeLog() == Lines{ "claim 1 no" });
+	Release(1);
+	numbers.isBroken = false;
+	Claim(2);
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
 }

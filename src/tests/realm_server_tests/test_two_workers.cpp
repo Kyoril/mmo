@@ -77,9 +77,10 @@ namespace
 	/// What the sessions of a worker know, without the sessions.
 	struct Worker
 	{
-		explicit Worker(MessageBusFixture& process)
+		explicit Worker(MessageBusFixture& process, SessionNumbers& numbers)
 			: bus(process.bus)
 			, self(bus.GetWorker())
+			, claims(bus, writes.GetAfterWrites(), numbers.GetStoreNode())
 		{
 			bus.Answer<DeliverWhisper>(self, [this](Endpoint, const DeliverWhisper& whisper, const std::function<void(WhisperDelivered)>& answer)
 			{
@@ -164,7 +165,7 @@ namespace
 		Endpoint self;
 		PendingWrites writes;
 		SessionPresence presence{ bus, self.GetWorker() };
-		CharacterClaims claims{ bus, writes.GetAfterWrites() };
+		CharacterClaims claims;
 		GroupSessions groups;
 		ChannelSessions channels;
 
@@ -187,8 +188,8 @@ namespace
 		DirectoryService directory{ hub.bus, numbers.GetRaise() };
 		GroupService groups{ hub.bus, asyncGroupDatabase };
 		ChannelService channels{ hub.bus, asyncChannelDatabase, { { General, "General", chat_channel_flags::JoinByDefault } }, 0 };
-		Worker a{ first };
-		Worker b{ second };
+		Worker a{ first, numbers };
+		Worker b{ second, numbers };
 
 		TwoWorkersFixture()
 		{

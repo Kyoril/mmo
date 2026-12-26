@@ -8,8 +8,8 @@
 
 namespace mmo
 {
-	WorldManager::WorldManager(MessageBus& bus, AfterWrites afterWrites)
-		: m_characterClaims(bus, std::move(afterWrites))
+	WorldManager::WorldManager(MessageBus& bus, AfterWrites afterWrites, CharacterClaims::StoreNode storeNode)
+		: m_characterClaims(bus, std::move(afterWrites), std::move(storeNode))
 	{
 	}
 

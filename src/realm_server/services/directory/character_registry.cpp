@@ -11,8 +11,9 @@
 
 namespace mmo
 {
-	CharacterRegistry::CharacterRegistry(Raise raise)
+	CharacterRegistry::CharacterRegistry(RaiseNumber raise, FindNode findNode)
 		: m_raise(std::move(raise))
+		, m_findNode(std::move(findNode))
 	{
 	}
 
@@ -63,6 +64,10 @@ namespace mmo
 		case State::Waiting:
 			claims.erase(released);
 			break;
+		case State::AwaitingNode:
+			RemoveFirst(character);
+			break;
+		case State::AskingNode:
 		case State::Raising:
 			released->isReleased = true;
 			break;
@@ -85,6 +90,54 @@ namespace mmo
 	}
 
 	void CharacterRegistry::Grant(const uint64 character)
+	{
+		if (m_awaitedNodes.empty())
+		{
+			Raise(character);
+			return;
+		}
+
+		Claimant& first = m_claims.at(character).front();
+		first.state = State::AskingNode;
+		m_findNode(character, [this, character, worker = first.worker, claim = first.claim](const std::optional<NodeId> node) { OnNodeFound(character, worker, claim, node); });
+	}
+
+	void CharacterRegistry::OnNodeFound(const uint64 character, const WorkerId worker, const uint64 claim, const std::optional<NodeId> node)
+	{
+		const auto it = m_claims.find(character);
+		if (it == m_claims.end())
+		{
+			return;
+		}
+
+		// The node may have returned meanwhile and brought the character. Then it is asked for again later.
+		Claimant& first = it->second.front();
+		if (first.state != State::AskingNode || first.worker != worker || first.claim != claim)
+		{
+			return;
+		}
+
+		if (first.isReleased)
+		{
+			RemoveFirst(character);
+		}
+		else if (!node)
+		{
+			OnRaised(character, std::nullopt);
+		}
+		else if (m_awaitedNodes.contains(*node))
+		{
+			ILOG("Character " << log_hex_digit(character) << " may be on world node " << *node << ", which has not returned yet");
+			first.state = State::AwaitingNode;
+			m_onAwaitedNodes[character] = *node;
+		}
+		else
+		{
+			Raise(character);
+		}
+	}
+
+	void CharacterRegistry::Raise(const uint64 character)
 	{
 		m_claims.at(character).front().state = State::Raising;
 		m_raise(character, [this, character](const std::optional<uint64> session) { OnRaised(character, session); });
@@ -114,6 +167,7 @@ namespace mmo
 		}
 
 		std::vector<uint64> lost;
+		std::vector<uint64> unwanted;
 		for (auto& [character, claims] : m_claims)
 		{
 			std::erase_if(claims, [worker](const Claimant& claimant) { return claimant.worker == worker && claimant.state == State::Waiting; });
@@ -123,7 +177,11 @@ namespace mmo
 				continue;
 			}
 
-			if (first.state == State::Raising)
+			if (first.state == State::AwaitingNode)
+			{
+				unwanted.push_back(character);
+			}
+			else if (first.state == State::AskingNode || first.state == State::Raising)
 			{
 				first.answer = nullptr;
 				first.isReleased = true;
@@ -137,6 +195,10 @@ namespace mmo
 		for (const uint64 character : lost)
 		{
 			Settle(character);
+		}
+		for (const uint64 character : unwanted)
+		{
+			RemoveFirst(character);
 		}
 	}
 
@@ -205,11 +267,12 @@ namespace mmo
 			}
 		}
 		AdvanceAll();
+		StopAwaiting(node);
 	}
 
 	void CharacterRegistry::OnNodeCharacter(const WorkerId worker, const Keeper& keeper, const KeptStay& stay)
 	{
-		if (!m_claims.contains(stay.character))
+		if (!IsTaken(stay.character))
 		{
 			AddUnproven(stay, worker).keeper = keeper;
 			Settle(stay.character);
@@ -218,7 +281,7 @@ namespace mmo
 
 	void CharacterRegistry::OnKeptReturned(const NodeId node, const KeptStay& kept)
 	{
-		const bool isKnown = m_claims.contains(kept.character);
+		const bool isKnown = IsTaken(kept.character);
 		if (isKnown && !IsNeeded(node, kept))
 		{
 			forgetKept(node, kept);
@@ -239,7 +302,19 @@ namespace mmo
 
 	CharacterRegistry::Claimant& CharacterRegistry::AddUnproven(const KeptStay& stay, const WorkerId worker)
 	{
-		Claimant& claimant = m_claims[stay.character].emplace_back();
+		std::deque<Claimant>& claims = m_claims[stay.character];
+		if (!claims.empty())
+		{
+			// It waits behind this one now, and asks again when it is its turn.
+			m_onAwaitedNodes.erase(stay.character);
+			claims.front().state = State::Waiting;
+			if (claims.front().isReleased)
+			{
+				claims.pop_front();
+			}
+		}
+
+		Claimant& claimant = claims.emplace_front();
 		claimant.worker = worker;
 		claimant.state = State::Held;
 		claimant.session = stay.stay.session;
@@ -247,9 +322,66 @@ namespace mmo
 		return claimant;
 	}
 
-	void CharacterRegistry::Open()
+	void CharacterRegistry::OnClaimReturned(const uint64 character, const WorkerId worker, const uint64 claim, const uint64 session)
+	{
+		std::deque<Claimant>& claims = m_claims[character];
+		if (!claims.empty())
+		{
+			// The database takes nothing from the one with the lower number.
+			const bool isLater = session > claims.front().session;
+			const WorkerId loser = isLater ? claims.front().worker : worker;
+			WLOG("Workers " << claims.front().worker << " and " << worker << " both have character " << log_hex_digit(character) << ", worker " << loser << " loses it");
+			displaced(loser, character);
+			if (!isLater)
+			{
+				return;
+			}
+			claims.pop_front();
+		}
+
+		Claimant& claimant = claims.emplace_front();
+		claimant.worker = worker;
+		claimant.claim = claim;
+		claimant.state = State::Held;
+		claimant.session = session;
+	}
+
+	bool CharacterRegistry::IsTaken(const uint64 character) const
+	{
+		const auto it = m_claims.find(character);
+		return it != m_claims.end() && it->second.front().state > State::AwaitingNode;
+	}
+
+	void CharacterRegistry::OnNodeReturned(const NodeId node)
+	{
+		StopAwaiting(node);
+	}
+
+	void CharacterRegistry::StopAwaiting(const NodeId node)
+	{
+		m_awaitedNodes.erase(node);
+		std::vector<uint64> characters;
+		for (const auto& [character, of] : m_onAwaitedNodes)
+		{
+			if (of == node)
+			{
+				characters.push_back(character);
+			}
+		}
+		for (const uint64 character : characters)
+		{
+			m_onAwaitedNodes.erase(character);
+			Raise(character);
+		}
+	}
+
+	void CharacterRegistry::Open(const std::vector<NodeId>& awaited)
 	{
 		m_isGathering = false;
+		if (m_findNode)
+		{
+			m_awaitedNodes = { awaited.begin(), awaited.end() };
+		}
 		for (const std::function<void()>& work : std::exchange(m_untilOpen, {}))
 		{
 			work();
@@ -367,6 +499,7 @@ namespace mmo
 	{
 		m_settling.erase(character);
 		m_failed.erase(character);
+		m_onAwaitedNodes.erase(character);
 		const auto it = m_claims.find(character);
 		it->second.pop_front();
 		if (it->second.empty())

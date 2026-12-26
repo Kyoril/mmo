@@ -20,6 +20,7 @@
 #include "sessions/world.h"
 
 #include "game/time_of_day.h"
+#include "base/utilities.h"
 #include "log/default_log_levels.h"
 #include "proto_data/project.h"
 
@@ -38,6 +39,20 @@ namespace mmo
 				database.asyncRequestKeyed<void>(key, [](auto&&) {}, [done = std::move(done)](bool) { done(); });
 			};
 		}
+
+		CharacterClaims::StoreNode MakeStoreNode(AsyncDatabase& database)
+		{
+			return [&database](const uint64 character, const uint64 session, const NodeId node)
+			{
+				database.asyncRequestKeyed<void>(character, [character, session, node](auto&& connection) { connection->SetSessionNode(character, session, node); }, [character](const bool success)
+				{
+					if (!success)
+					{
+						WLOG("The world node of character " << log_hex_digit(character) << " could not be stored");
+					}
+				});
+			};
+		}
 	}
 
 	Worker::Worker(const RealmContext& context, RealmDatabases& databases)
@@ -45,7 +60,7 @@ namespace mmo
 		, m_databases(databases)
 		, m_realmState([]() { return GetSystemTimeOfDay(); }, [&timers = context.timers]() { return timers.GetNow(); })
 		, m_playerManager(context.config.maxPlayers, m_realmState, context.bus, MakeAfterWrites(databases.realm))
-		, m_worldManager(context.bus, MakeAfterWrites(databases.realm))
+		, m_worldManager(context.bus, MakeAfterWrites(databases.realm), MakeStoreNode(databases.realm))
 		, m_characterAdministration(context.bus, m_worldManager.GetCharacterClaims(), databases.characterAdministration)
 		, m_characterWriter(databases.characterSaves, context.project, context.timers)
 		, m_keptSavesWriter(m_characterWriter, databases.pets, databases.mails, [this](const uint64 character) { m_playerManager.NotifyMail(character); })
@@ -150,6 +165,19 @@ namespace mmo
 			m_keptSavesWriter.Update();
 		});
 		return true;
+	}
+
+	void Worker::ReportToHub()
+	{
+		// All in one go: nothing can change between the parts.
+		m_playerManager.Report();
+		m_worldManager.GetCharacterClaims().Report();
+		m_nodeLinks.Report();
+		m_context.bus.Send(m_context.bus.GetWorker(), Endpoint::Service(ServiceId::Gate), WorkerReported{});
+		if (m_playerServer)
+		{
+			ReportLoad();
+		}
 	}
 
 	void Worker::ReportLoad()

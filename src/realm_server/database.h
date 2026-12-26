@@ -290,7 +290,16 @@ namespace mmo
 
 		/// Raises the session number of a character. From now on nobody can write with an older one.
 		/// @returns The new number, 0 if there is no such character, or nothing if the database could not do it.
+		/// The node of the character is forgotten.
 		virtual std::optional<uint64> RaiseSessionNumber(uint64 characterId) = 0;
+
+		/// Stores the number of the world node a character was sent to, 0 when it has left it in order. Does nothing if the session number
+		/// is not the last one.
+		virtual void SetSessionNode(uint64 characterId, uint64 session, uint64 node) = 0;
+
+		/// Gets what SetSessionNode stored.
+		/// @returns Nothing if the database could not do it.
+		virtual std::optional<uint64> GetSessionNode(uint64 characterId) = 0;
 	};
 
 	/// A character as somebody who changes it needs it.

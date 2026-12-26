@@ -5,7 +5,7 @@
 #include "messaging/message_bus.h"
 #include "services/directory/directory_messages.h"
 
-#include <unordered_map>
+#include <map>
 
 namespace mmo
 {
@@ -27,6 +27,9 @@ namespace mmo
 		/// The character of the session has this level now.
 		void SetLevel(uint64 session, uint8 level);
 
+		/// Tells a hub that has taken this worker over which characters are played.
+		void Report() const;
+
 		/// The session plays no character now, or is over.
 		void ClearCharacter(uint64 session);
 
@@ -34,7 +37,8 @@ namespace mmo
 		struct PlayedCharacter
 		{
 			uint64 character = 0;
-			uint8 level = 0;
+			CharacterProfile profile;
+			bool isInWorld = false;
 		};
 
 	private:
@@ -42,6 +46,6 @@ namespace mmo
 		Endpoint m_worker;
 
 		/// What the directory knows, by session.
-		std::unordered_map<uint64, PlayedCharacter> m_characters;
+		std::map<uint64, PlayedCharacter> m_characters;
 	};
 }

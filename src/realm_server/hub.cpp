@@ -46,6 +46,11 @@ namespace mmo
 			{
 				const auto failed = [raised]() { raised(std::nullopt); };
 				databases.realm.asyncRequestKeyedOrFail(character, std::move(raised), failed, &IDatabase::RaiseSessionNumber, character);
+			},
+			[&databases](const uint64 character, std::function<void(std::optional<NodeId>)> found)
+			{
+				const auto failed = [found]() { found(std::nullopt); };
+				databases.realm.asyncRequestKeyedOrFail(character, std::move(found), failed, &IDatabase::GetSessionNode, character);
 			})
 		, m_gate(context.bus, *m_loginConnector, [this](const WorkerId worker) { return !m_hubServer || m_hubServer->IsConnected(worker); })
 		, m_nodeServer(context.bus, context.port,
@@ -98,7 +103,21 @@ namespace mmo
 
 		// Before anything lets the io service run, so that no node is missed.
 		ConnectNodes();
-		m_connections += m_gathering.workerMissing.connect([this](const WorkerId worker) { OnWorkerGone(worker); });
+		m_connections += m_gathering.workerMissing.connect([this](const WorkerId worker)
+		{
+			if (m_hubServer && m_hubServer->IsConnected(worker))
+			{
+				// It is here, but has not told what it has.
+				m_hubServer->Remove(worker);
+				return;
+			}
+			OnWorkerGone(worker);
+		});
+		context.bus.Handle<WorkerReported>(Endpoint::Service(ServiceId::Gate), [this](const Endpoint sender, const WorkerReported&)
+		{
+			ILOG("Worker " << sender.GetWorker() << " has returned");
+			m_gathering.OnReported(LinkKind::Worker, sender.GetWorker());
+		});
 		m_connections += m_gathering.nodeMissing.connect([this](const NodeId node)
 		{
 			if (m_nodeServer.Find(node))
@@ -114,8 +133,9 @@ namespace mmo
 		m_connections += m_gathering.opened.connect([this]()
 		{
 			ILOG("The services are open");
-			m_nodeServer.Open(m_gathering.GetAwaitedNodes());
-			m_directory.GetClaims().Open();
+			const std::vector<NodeId> awaited = m_gathering.GetAwaitedNodes();
+			m_nodeServer.Open(awaited);
+			m_directory.GetClaims().Open(awaited);
 			if (m_hubServer)
 			{
 				m_hubServer->Open();
@@ -178,7 +198,11 @@ namespace mmo
 			onReady(node);
 		});
 		m_connections += m_nodeServer.returned.connect(onReady);
-		m_connections += m_nodeServer.reported.connect([this](const NodeId node) { m_gathering.OnReported(LinkKind::Node, node); });
+		m_connections += m_nodeServer.reported.connect([this](const NodeId node)
+		{
+			m_directory.GetClaims().OnNodeReturned(node);
+			m_gathering.OnReported(LinkKind::Node, node);
+		});
 		m_connections += m_nodeServer.instanceReturned.connect([this, &shards](const NodeId node, const InstanceId& id, const MapId map)
 		{
 			shards.OnShardReturned(node, id, map, IsDungeon(m_context.project, map));
@@ -254,7 +278,8 @@ namespace mmo
 					found(data ? std::make_optional(LinkCredentials{ data->id, data->name, data->s, data->v }) : std::nullopt);
 				}, &IWorkerDatabase::GetWorkerAuthData, name);
 			},
-			[&timers = m_context.timers]() { return timers.GetNow(); }, &game::GenerateNonce, MemberNumbers{ m_records.GetNextNumber(LinkKind::Worker) });
+			[&timers = m_context.timers]() { return timers.GetNow(); }, &game::GenerateNonce, 
+			MemberNumbers{ m_records.GetNextNumber(LinkKind::Worker), [this](const String& name, const uint64 number) { return m_gathering.IsAwaited(LinkKind::Worker, name, number); } });
 		if (!m_hubServer->IsUsable())
 		{
 			ELOG("No secure random numbers available, workers could not log in");
@@ -273,6 +298,13 @@ namespace mmo
 			m_gathering.OnJoined(LinkKind::Worker, worker.credentials.name);
 			m_gate.AddWorker(number, worker.credentials.name);
 			m_nodeServer.AddWorker(number, worker.publicAddress, worker.publicPort);
+		});
+		m_connections += m_hubServer->workerAdopted.connect([this](const LinkMember& worker)
+		{
+			const auto number = static_cast<WorkerId>(worker.number);
+			ILOG("Worker " << number << ", " << worker.credentials.name << ", is back from " << worker.remoteAddress);
+			m_gate.AddWorker(number, worker.credentials.name);
+			m_nodeServer.AddReturnedWorker(number, worker.publicAddress, worker.publicPort);
 		});
 		m_connections += m_hubServer->workerLost.connect([this](const WorkerId worker)
 		{

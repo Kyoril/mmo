@@ -2,12 +2,14 @@
 
 #pragma once
 
+#include "services/directory/directory_messages.h"
 #include "after_writes.h"
 #include "base/constants.h"
 #include "messaging/message_bus.h"
 #include "node_id.h"
 #include "realm_link/character_stay.h"
 
+#include <map>
 #include <functional>
 #include <optional>
 #include <unordered_map>
@@ -29,9 +31,16 @@ namespace mmo
 		using Completed = std::function<void(std::optional<uint64> claim)>;
 
 	public:
-		explicit CharacterClaims(MessageBus& bus, AfterWrites afterWrites);
+		/// Stores to which node a character was sent, before anything that is given to AfterWrites later. 0 when it has left in order.
+		/// If the hub and this worker are lost, the next hub knows from it for which node to wait.
+		using StoreNode = std::function<void(uint64 character, uint64 session, NodeId node)>;
+
+		explicit CharacterClaims(MessageBus& bus, AfterWrites afterWrites, StoreNode storeNode);
 
 	public:
+		/// Tells a hub that has taken this worker over which characters it has.
+		void Report() const;
+
 		/// Asks for a character, to play it or to change it while it is offline.
 		/// @param completed Called once, never during the call.
 		void Claim(uint64 character, Completed completed);
@@ -58,7 +67,7 @@ namespace mmo
 		[[nodiscard]] std::optional<uint64> GetSession(uint64 character) const;
 
 		/// Whether nobody uses a character or asks for one any more, and everything about them is written.
-		[[nodiscard]] bool IsEmpty() const { return m_held.empty() && m_asked == 0 && m_writing == 0; }
+		[[nodiscard]] bool IsEmpty() const { return m_held.empty() && m_asked == 0 && m_writing.empty(); }
 
 	private:
 		struct Held
@@ -88,13 +97,14 @@ namespace mmo
 	private:
 		MessageBus& m_bus;
 		AfterWrites m_afterWrites;
+		StoreNode m_storeNode;
 		uint64 m_nextClaim = 1;
 		HeldCharacters m_held;
 
 		/// How many characters were asked for without an answer yet.
 		size_t m_asked = 0;
 
-		/// How many characters are no longer needed but not written yet.
-		size_t m_writing = 0;
+		/// Characters that are no longer needed but not written yet, by claim.
+		std::map<uint64, ClaimsReturned::Entry> m_writing;
 	};
 }

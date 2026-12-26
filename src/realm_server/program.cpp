@@ -250,6 +250,11 @@ namespace mmo
 				ILOG("The hub has let this process in as worker " << self);
 				isLoggedIn = true;
 			});
+			hubConnector.adopted.connect([&worker](const WorkerId self)
+			{
+				ILOG("Another hub has taken this process over as worker " << self);
+				worker->ReportToHub();
+			});
 			hubConnector.peersChanged.connect([&peerLinks](const std::vector<KnownPeer>& peers) { peerLinks.SetPeers(peers); });
 			hubConnector.hubLost.connect([]() { WLOG("The hub is lost. The players of this worker go on playing without its services until it returns"); });
 			hubConnector.hubReplaced.connect([&exitCode, &worker]()
