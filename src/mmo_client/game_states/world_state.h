@@ -39,6 +39,7 @@
 #include "systems/movement_client.h"
 #include "systems/combat_log_client.h"
 #include "client_data/project.h"
+#include "client_data/zone_sounds.h"
 #include "frame_ui/frame.h"
 #include "game/auto_attack.h"
 #include "game/cutscene.h"
@@ -303,9 +304,9 @@ namespace mmo
 
 		void CheckForZoneUpdate();
 
-		/// @brief Resolves a zone's music (or ambience) sound id, falling back along the parent zone chain.
+		/// @brief Gets the sound entry a zone plays at the current time of day (see ResolveZoneSound).
 		/// @return The sound entry id, or 0 for none.
-		uint32 ResolveZoneSound(const proto_client::ZoneEntry *zone, bool music) const;
+		[[nodiscard]] uint32 GetZoneSound(uint32 zoneId, ZoneSoundSlot slot) const;
 
 		/// @brief Starts the ambience of the place the character is about to appear at, behind the loading
 		///        screen. The regular zone update later finds it playing and carries on with it.
@@ -785,6 +786,12 @@ namespace mmo
 		std::unique_ptr<AxisDisplay> m_debugAxis;
 		std::unique_ptr<WorldGrid> m_worldGrid;
 		uint32 m_lastZoneId = UINT32_MAX;
+
+		/// Whether the zone's sounds were last picked for the night.
+		bool m_zoneSoundsAtNight = false;
+
+		/// Whether the current zone is an area of a building.
+		bool m_zoneInsideBuilding = false;
 
 		/// Profile id the environment controller is currently targeting. UINT32_MAX = none yet.
 		uint32 m_environmentProfileId = UINT32_MAX;

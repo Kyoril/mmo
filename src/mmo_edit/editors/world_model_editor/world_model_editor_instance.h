@@ -300,6 +300,12 @@ namespace mmo
 		/// @param groupIndex The group index.
 		void UpdateContainmentVolumeVisualizations(int32 groupIndex);
 
+		/// @brief Draws the volumes of all areas anew.
+		void UpdateAreaVisualization();
+
+		/// @brief Draws the list of areas (zones inside the world model) in the settings panel.
+		void DrawAreasSection();
+
 		/// @brief Updates visualization for mesh references in a group.
 		/// @param groupIndex The group index.
 		void UpdateMeshRefVisualizations(size_t groupIndex);
@@ -426,9 +432,13 @@ namespace mmo
 		std::vector<LightVisualization> m_lightVisualizations;
 		uint32 m_meshCounter { 0 };
 
+		/// @brief Lines around the volumes of the areas, or nullptr if there are none.
+		ManualRenderObject* m_areaRenderable { nullptr };
+
 		bool m_showGroupBounds { true };
 		bool m_showPortals { true };
 		bool m_showLights { true };
+		bool m_showAreas { true };
 		bool m_showLightMarkers { true };
 		bool m_showDoodads { true };
 		bool m_previewPortalCulling { false };

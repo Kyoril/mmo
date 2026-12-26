@@ -9,7 +9,8 @@ u8 visible. A group's MNGM sub-chunk is its name, PVCM (MCVP) its containment vo
 volume strz32 name, 6f box, u32 plane count, 4f per plane. Portals are VPOM (corners), TPOM (first corner
 u16, corner count u16, 10f plane, size and rotation) and RPOM (portal u16, group u16, side i16, filler u16);
 a group's header holds its first portal link and their number at offset 36. RWCM (MCWR) places child world
-models. Doodads (MODD) are not read, and previews draw group meshes only.
+models. RAOM (MOAR) holds the areas, zones inside the model: u32 count, then per area str16 name, u32 zone (0 = the
+placement's) and its volumes like PVCM. Doodads (MODD) are not read, and previews draw group meshes only.
 """
 
 from __future__ import annotations
@@ -56,6 +57,13 @@ class Group:
         return bool(self.flags & _GROUP_INTERIOR)
 
 
+@dataclass(frozen=True)
+class Area:
+    name: str
+    zone: int   # 0 = the zone of the placement
+    volumes: list[tuple[tuple[float, float, float], tuple[float, float, float]]]   # boxes
+
+
 @dataclass
 class WorldModelData:
     version: int
@@ -65,14 +73,14 @@ class WorldModelData:
     groups: list[Group] = field(default_factory=list)
     portals: list[list[tuple[float, float, float]]] = field(default_factory=list)   # corners in model space
     children: list[ChildRef] = field(default_factory=list)
+    areas: list[Area] = field(default_factory=list)
 
 
 def _placement(cur: Cursor) -> tuple:
     return tuple(cur.f32() for _ in range(3)), tuple(cur.f32() for _ in range(4)), tuple(cur.f32() for _ in range(3)), cur.u8() != 0
 
 
-def _volumes(payload: memoryview, source: str) -> list:
-    cur = Cursor(payload, source, b"PVCM")
+def _volumes(cur: Cursor) -> list:
     volumes = []
     for _ in range(cur.u32()):
         cur.strz32()
@@ -80,6 +88,11 @@ def _volumes(payload: memoryview, source: str) -> list:
         cur.floats(4 * cur.u32())
         volumes.append((box[:3], box[3:]))
     return volumes
+
+
+def _areas(payload: memoryview, source: str) -> list[Area]:
+    cur = Cursor(payload, source, b"RAOM")
+    return [Area(cur.str16(), cur.u32(), _volumes(cur)) for _ in range(cur.u32())]
 
 
 def _children(payload: memoryview, source: str) -> list[ChildRef]:
@@ -142,6 +155,7 @@ def parse_hwmo(path: Path) -> WorldModelData:
     refs: list[MeshRef] = []
     groups: list[Group] = []
     children: list[ChildRef] = []
+    areas: list[Area] = []
     by_magic = dict(chunks[1:])   # only groups repeat
     portals = _portals(by_magic[b"VPOM"], by_magic[b"TPOM"], source) if b"VPOM" in by_magic and b"TPOM" in by_magic else []
     links = _portal_links(by_magic[b"RPOM"], source) if b"RPOM" in by_magic else []
@@ -163,9 +177,11 @@ def parse_hwmo(path: Path) -> WorldModelData:
                 elif sub_magic == b"MNGM":
                     group.name = bytes(sub).rstrip(b"\0").decode("utf-8")
                 elif sub_magic == b"PVCM":
-                    group.volumes = _volumes(sub, source)
+                    group.volumes = _volumes(Cursor(sub, source, b"PVCM"))
         elif magic == b"RWCM":
             children = _children(payload, source)
+        elif magic == b"RAOM":
+            areas = _areas(payload, source)
     if bounds is None:
         raise FormatError(f"{source}: no MOHD header")
-    return WorldModelData(version, tuple(bounds[0]), tuple(bounds[1]), refs, groups, portals, children)
+    return WorldModelData(version, tuple(bounds[0]), tuple(bounds[1]), refs, groups, portals, children, areas)

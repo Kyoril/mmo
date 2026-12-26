@@ -37,6 +37,8 @@ namespace mmo
 		ImGuiTextFilter m_owningFactionFilter;
 		ImGuiTextFilter m_musicSoundFilter;
 		ImGuiTextFilter m_ambienceSoundFilter;
+		ImGuiTextFilter m_nightMusicSoundFilter;
+		ImGuiTextFilter m_nightAmbienceSoundFilter;
 		ImGuiTextFilter m_environmentFilter;
 	};
 }
