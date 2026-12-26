@@ -156,6 +156,9 @@ Tiles that already have the bed texture keep their material. That allows for til
 | `Haven_HarbourMouth.hmi` | churned dirt, slabs, shore pebbles | river and harbour |
 | `Haven_HarbourRoad.hmi` | road tiles, slabs, shore pebbles | paved road over the harbour |
 
+The surface of the water has one material per page (`waterMaterial` of the tile file). The generator keeps the one a page
+names already, also when the page had no water so far. If the current stops at a straight line, compare the two pages there.
+
 Give a shared tile its material before the first build. Otherwise the generator that comes last sets its own, and the
 paint of the other one shows in the wrong texture.
 

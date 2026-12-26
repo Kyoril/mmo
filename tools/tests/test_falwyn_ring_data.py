@@ -317,6 +317,29 @@ class FalwynRingTests(unittest.TestCase):
 					with self.subTest(place=name, what="trees"):
 						self.assertEqual(0, int(inside.sum()))
 
+	def test_waters_look_the_same_across_tiles_and_pages(self):
+		"""A brook crosses pages and passes under roads. Its bed and its surface must not change along a straight line there."""
+		bare, torn = [], []
+		for file in sorted((WORLD / "Terrain").glob("*.tile")):
+			column, row = map(int, file.stem.split("_"))
+			if not (26 <= column <= 37 and 27 <= row <= 37):
+				continue
+			tile = page(column, row)
+			wet = (tile.water_cells() & (tile.water_heights[:-1, :-1] > tile.outer[:-1, :-1]))
+			for z, x in np.argwhere(wet.reshape(16, 8, 16, 8).sum((1, 3)) >= 8):
+				if tile.materials[z * 16 + x].endswith("/Oakenshire_Trail.hmi"):  # has no texture for a river bed
+					bare.append((round((column - 32 + (x + .5) / 16) * PAGE), round((row - 32 + (z + .5) / 16) * PAGE)))
+			for right, down in ((1, 0), (0, 1)):
+				if not (WORLD / "Terrain" / f"{column + right}_{row + down}.tile").exists():
+					continue
+				other = page(column + right, row + down)
+				river, beyond = (np.repeat(np.repeat(t.water_type == 1, 8, 0), 8, 1) & t.water_cells() for t in (tile, other))
+				crossing = river[:, -1] & beyond[:, 0] if right else river[-1] & beyond[0]
+				if crossing.any() and tile.water_material != other.water_material:
+					torn.append((file.stem, tile.water_material, f"{column + right}_{row + down}", other.water_material))
+		self.assertEqual([], bare, "ground under water without the texture of a river bed, see docs/pcg-rivers.md")
+		self.assertEqual([], torn, "the surface of a river changes at the border of a page")
+
 	def test_light_changes_slowly_from_place_to_place(self):
 		"""The places lie close together. Pictures are taken with a blend time of 0, which must not get into the data."""
 		zones, profiles = load_light()

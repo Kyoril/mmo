@@ -130,6 +130,18 @@ After a change of land, plants or paths, bake in this order:
 3. `--bake-minimaps Worlds/Development/Development.hwld --region 26,27,37,37` (also writes the world map)
 4. `nav_builder` into an empty folder, then copy the pages that differ to `data/editor/nav/Development`.
 
+A new model that blocks people needs its collision baked: `mmo_edit --rebake-collision <mesh>`. Without it the model looks
+right in every picture, but people fall through it and the navigation does not know it. The bridges had this fault until
+somebody walked over them in the client (`test_mesh_collision_baked.py` finds it now). So walk every new way in the client.
+
+Two faults hide where a way or a brook comes into tiles and pages that held something else before
+(`test_waters_look_the_same_across_tiles_and_pages` finds both):
+
+- A way that crosses an existing river gives the tile the material of a path. The river bed then shows path textures, with a
+  straight edge under water. Such a tile needs `Falwyn_RiverTrail.hmi`, see [the river guide](pcg-rivers.md#ground-and-water-materials).
+- A page without water can still name an old water material (four had the one of the sea). The first brook on it takes it
+  over. `setWaterMaterial` in the metadata of `terrain_tool import` corrects it.
+
 Look at the finished world map. It shows mistakes in the ground that nobody notices on foot: a minimap page takes its
 brightness from the most frequent vertex colour of the page, so a page that fades from one colour to another stands out as
 a dark square. All pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
