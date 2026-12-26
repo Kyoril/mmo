@@ -117,6 +117,13 @@ namespace mmo
 		m_packetHandlers.Clear();
 
 		CloseQuest();
+
+		// A quest that keeps its log slot is not queried again, so one whose data was still on its way
+		// would stay without it.
+		m_questLog.fill(QuestLogEntry{});
+		m_questLogQuests.clear();
+		m_questObjectiveTexts.clear();
+		m_selectedQuestLogQuest = 0;
 	}
 
 	void QuestClient::RegisterScriptFunctions(lua_State* luaState)

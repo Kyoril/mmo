@@ -167,8 +167,11 @@ namespace mmo
 			SetWorldObjectState = 3,
 			/// Activates or deactivates a creature or object spawner. Deactivating only stops further
 			/// spawns; with DESPAWN set, a creature spawner also removes the creatures it has out
-			/// (those in combat stay until they die or are reset).
-			/// Targets: NAMED_CREATURE/NAMED_OBJECT; Data: <0/1>, [<DESPAWN:0/1>]; Texts: NONE;
+			/// (those in combat stay until they die or are reset). With ATTACK set, the creatures of an
+			/// activated creature spawner attack the unit that raised the trigger right away, e.g. for
+			/// an ambush. Without it they stand around for a few seconds after spawning and then only
+			/// attack whoever comes into their aggro radius.
+			/// Targets: NAMED_CREATURE/NAMED_OBJECT; Data: <0/1>, [<DESPAWN:0/1>], [<ATTACK-TRIGGERING-UNIT:0/1>]; Texts: NONE;
 			SetSpawnState = 4,
 			/// Activates or deactivates respawn of a creature or object spawner.
 			/// Targets: NAMED_CREATURE/NAMED_OBJECT; Data: <0/1>; Texts: NONE;

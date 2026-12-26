@@ -1,0 +1,46 @@
+# The largest side of a texture in a release, in pixels: "<limit> <path>", paths relative to data/client.
+# A path names one texture or, ending in "/", a folder. The longest matching path counts; a texture no
+# line matches ships as it is. The files in data/client keep their full size, only the release gets
+# smaller ones. See docs/texture-limits.md.
+
+1024 Models/
+1024 Particles/
+1024 Textures/
+
+# These lose visible detail at 1024: atlases many props share, cut-out foliage, coats and roof tiles.
+2048 Models/Character/Elf/Female/T_Elf_Moonweave_D.htex
+2048 Models/Character/Elf/Male/T_EM_Silks_D.htex
+2048 Models/Trees/T_branch_stump_basecolor.htex
+2048 Models/Trees/T_branch_stump_normal.htex
+2048 Models/Trees/T_log_stump_basecolor.htex
+2048 Models/Trees/T_tree_07_normal.htex
+2048 Textures/Atlas_Base_01.htex
+2048 Textures/Atlas_Base_01_Normal.htex
+2048 Textures/Atlas_Base_01_Roughness.htex
+2048 Textures/Atlas_Furniture_01.htex
+2048 Textures/Atlas_Furniture_01_Normal.htex
+2048 Textures/Atlas_Furniture_01_Roughness.htex
+2048 Textures/Character/Human/Female/T_HU_F_Body_05_D.htex
+2048 Textures/Creatures/DeerDoe/T_DeeDoe_BaseColor.htex
+2048 Textures/Creatures/DeerStag/T_Stag_BaseColor.htex
+2048 Textures/Creatures/DeerStag/T_Stag_OcclusionRoughnessMetllic.htex
+2048 Textures/Creatures/Pig/T_Pig_BaseColor.htex
+2048 Textures/Creatures/Pig/T_Pig_OcclusionRoughnessMetallic.htex
+2048 Textures/Desert/Foliage/T_FoliageSheet_BC.htex
+2048 Textures/Desert/Noise/T_NoiseStylized.htex
+2048 Textures/Desert/Trees/T_CoconutPalm_R.htex
+2048 Textures/Desert/Trees/T_KnotwoodBark_N.htex
+2048 Textures/Dreamscape/Tower/T_Floorboards_Tiling_N.htex
+2048 Textures/Dreamscape/Tower/T_RoofTiles_C.htex
+2048 Textures/Dreamscape/Tower/T_TowerBricks_01_C.htex
+2048 Textures/Dreamscape/Tower/T_TowerBricks_01_N.htex
+2048 Textures/Dreamscape/Tower/T_TowerBricks_01_ORM.htex
+2048 Textures/FalwynPlains/Village/Lamppost/T_lamppost_BaseColor.htex
+2048 Textures/FalwynPlains/Village/Lamppost/T_lamppost_Normal.htex
+2048 Textures/FalwynPlains/Village/Wallpaper01/T_wallpaper_01_BaseColor.htex
+2048 Textures/Sky/T_CloudLayer03.htex
+
+# Stored without smaller mip levels, so there is nothing to fall back to. Import them again to shrink them.
+2048 Textures/Brick_05/T_brick_05_Normal.htex
+2048 Textures/Stump03/Stump03_BaseColor.htex
+2048 Textures/T_sky_Mask.htex

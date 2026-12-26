@@ -205,20 +205,32 @@ class HavenRoadDataTest(unittest.TestCase):
 			actions = self.actions_reachable_from(trigger)
 			kinds = [action.action for action in actions]
 			self.assertIn(ACTION_SET_FACTION, kinds)
-			# the faction changes before the thugs spawn, or they attack their own master
-			self.assertLess(kinds.index(ACTION_SET_FACTION), kinds.index(ACTION_SET_SPAWN_STATE))
-			faction = next(action for action in actions if action.action == ACTION_SET_FACTION)
-			self.assertEqual(list(faction.data), [self.data.units[THUG].factionTemplate, 1])
+			# Brask and both thugs attack the player. The thugs change sides before Brask does, or
+			# they would attack their own master.
+			changes = [action for action in actions if action.action == ACTION_SET_FACTION]
+			thugs = {spawn.name for spawn in self.map0.unitspawns if spawn.unitentry == THUG}
+			self.assertEqual(len(thugs), 2)
+			self.assertEqual({action.targetname for action in changes[:2]}, thugs)
+			attackers = [action.targetname for action in changes if len(action.data) > 1 and action.data[1] != 0]
+			self.assertEqual(sorted(attackers), sorted(["", *thugs]))
+			self.assertEqual({action.data[0] for action in changes}, {self.data.units[WAYLAYER].factionTemplate})
 
 		# the bluff can end without a fight: a credit for Brask himself
 		bluff = next(t for t in answers if any(a.action == 39 for a in t.actions))
 		self.assertIn((ACTION_QUEST_KILL_CREDIT, BRASK),
 					  {(a.action, a.data[0]) for a in self.actions_reachable_from(bluff) if len(a.data)})
 
+	def test_the_thugs_stand_by_brask_in_peace(self):
+		self.assertEqual(self.data.units[THUG].factionTemplate, self.data.units[BRASK].factionTemplate)
+		self.assertNotIn(17, self.data.units[THUG].triggers, "they must not vanish when a fight ends")
+		for spawn in self.map0.unitspawns:
+			if spawn.unitentry == THUG:
+				self.assertTrue(spawn.isactive and spawn.respawn, spawn.name)
+
 	def test_event_spawners_are_inactive_and_switched_on_by_a_trigger(self):
 		switched_on = {action.targetname for trigger in self.data.triggers.values() for action in trigger.actions
 					   if action.action == ACTION_SET_SPAWN_STATE and len(action.data) and action.data[0] != 0}
-		for unit_id in (THUG, WAYLAYER, HARROW):
+		for unit_id in (WAYLAYER, HARROW):
 			spawns = [spawn for spawn in self.map0.unitspawns if spawn.unitentry == unit_id]
 			self.assertTrue(spawns)
 			for spawn in spawns:
@@ -256,6 +268,16 @@ class HavenRoadDataTest(unittest.TestCase):
 		ambush = next(t for t in self.data.triggers.values() if t.name == "Haven Road - Dispatch Ambush")
 		statuses = sorted(side.rightlong for side in (ambush.condition.leftcondition, ambush.condition.rightcondition))
 		self.assertEqual(statuses, [1, 3])
+
+	def test_ambushes_attack_right_away(self):
+		# Without the third value the creatures stand around for seconds and then wait for the
+		# player to come into their aggro radius.
+		for name, count in (("Haven Road - Dispatch Ambush", 2), ("Broken Ground - Spawn Marsh Ambush", 3),
+							("Wainbrook Farm - Watch-Fire Lit", 1), ("Backwater Jetty - Lantern Lit", 1)):
+			with self.subTest(trigger=name):
+				ambush = next(t for t in self.data.triggers.values() if t.name == name)
+				spawns = [list(action.data) for action in ambush.actions if action.action == ACTION_SET_SPAWN_STATE]
+				self.assertEqual(spawns, [[1, 0, 1]] * count)
 
 	def test_sows_are_nobodys_enemy(self):
 		# They share their fields with boars and, at night, dusklings, which attack townsfolk.
