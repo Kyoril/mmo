@@ -580,6 +580,9 @@ TEST_CASE("When the services of a new hub open, each list is sent once and nobod
 	f.Publish(CharacterInWorld{ Berta, OtherWorker, 5, true });
 	CHECK(f.log.empty());
 
+	// Whoever gives them a place asks for their friends before that.
+	CHECK(f.known.contains(Anna) != f.holdsAnswers);
+
 	f.friends.OnServicesOpen();
 	f.Deliver();
 	f.ReleaseAnswers();

@@ -54,14 +54,14 @@ namespace
 
 		/// The hub dies, and another process takes its place.
 		/// @param known The names it takes over, with their numbers.
-		LinkServer& ReplaceHub(std::map<String, uint64> known, const uint64 firstNumber = 50)
+		LinkServer& ReplaceHub(std::map<String, uint64> known, const uint64 firstNumber = 50, const uint64 lastNumber = std::numeric_limits<uint64>::max())
 		{
 			servers.clear();
 			return Serve({ LinkKind::Node, {}, { firstNumber, [known = std::move(known)](const String& name, const uint64 number)
 			{
 				const auto it = known.find(name);
 				return it != known.end() && it->second == number;
-			} } });
+			} }, lastNumber });
 		}
 
 		void Update() override
@@ -521,6 +521,11 @@ TEST_CASE("Another hub takes over whom the last one knew", "[link_login]")
 		checkAdopted(1);
 		f.ReplaceHub({ { "NODE", 5 } });
 		checkAdopted(2);
+	}
+	SECTION("All numbers are used up")
+	{
+		f.ReplaceHub({ { "NODE", 5 } }, 50, 49);
+		checkAdopted(1);
 	}
 	SECTION("New numbers begin behind the last ones")
 	{

@@ -805,3 +805,26 @@ TEST_CASE_METHOD(NodeFixture, "New workers and nodes are linked while others com
 	CHECK(node.linked == std::vector<WorkerId>{ 1, 2, 2 });
 	CHECK(node.lostWorkers == std::vector<WorkerId>{ 2 });
 }
+
+TEST_CASE_METHOD(NodeFixture, "A node that has not reported yet keeps its links, and reports only once", "[node_server]")
+{
+	TestNode node{ io, now };
+	LogIn(node);
+	const NodeId id = loggedIn[0];
+	RunIdle();
+	const uint64 firstLink = first.known[0].link;
+	node.reports = false;
+	ReplaceServer();
+	server->AddReturnedWorker(1, "", 0);
+	Tell(1, { { id, firstLink } });
+	REQUIRE(PassUntil([&]() { return node.adoptions == 1; }));
+	server->Open({ id });
+	RunIdle();
+	CHECK(node.lostWorkers.empty());
+
+	node.SendReport();
+	REQUIRE(PassUntil([&]() { return reported.size() == 1; }));
+	node.SendReport();
+	RunIdle();
+	CHECK(reported.size() == 1);
+}

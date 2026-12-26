@@ -116,6 +116,7 @@ TEST_CASE_METHOD(GateFixture, "Clients that come before the first login at the l
 	Verify("ANNA");
 	now += VerifyLimit - 1;
 	Verify("BERT");
+	Verify("CARL");
 	bus.Update();
 	Deliver();
 	CHECK(answers.empty());
@@ -128,14 +129,15 @@ TEST_CASE_METHOD(GateFixture, "Clients that come before the first login at the l
 	CHECK(!answers[0]);
 	loginServer.isConnected = true;
 	gate.OnLoggedIn();
-	REQUIRE(loginServer.requests.size() == 1);
+	REQUIRE(loginServer.requests.size() == 2);
 	CHECK(loginServer.requests[0].first.account == "BERT");
+	CHECK(loginServer.requests[1].first.account == "CARL");
 	loginServer.Accept(0, 8);
 	Deliver();
 	REQUIRE(answers.size() == 2);
 	CHECK(answers[1]->account == 8);
 	gate.OnLoggedIn();
-	CHECK(loginServer.requests.size() == 1);
+	CHECK(loginServer.requests.size() == 2);
 }
 
 TEST_CASE_METHOD(GateFixture, "An answer after the limit reaches nobody", "[gate]")

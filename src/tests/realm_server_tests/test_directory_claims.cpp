@@ -1060,6 +1060,14 @@ TEST_CASE_METHOD(ReturnFixture, "Of two sessions only nodes know the later one i
 		CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
 		Open();
 	}
+	SECTION("It is told of first")
+	{
+		Keeps(NodeB, { 5, 3 });
+		CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
+		Keeps(NodeA, { 4, 1 });
+		CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
+		Open();
+	}
 	SECTION("The node has the character")
 	{
 		NodeHas({ 5, 3 }, NodeB);
@@ -1087,4 +1095,52 @@ TEST_CASE_METHOD(ReturnFixture, "The database is slower than the node that has t
 	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
 	Written(NodeA, Stay);
 	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A worker that returns and is lost again before the services open keeps nobody waiting", "[directory_claims]")
+{
+	Has(LocalWorker, 1, 5);
+	LoseWorker();
+	Open();
+	Report(NodeA, { Stay });
+	Report(NodeB);
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	Claim(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A later session does not wait for the worker of an earlier one", "[directory_claims]")
+{
+	NodeHas({ 4, 1 });
+	Keeps(NodeB, { 5, 3 });
+	LoseWorker();
+	Open();
+	CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 6" });
+	Report(NodeA, { { 4, 1 } });
+	CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Something of a character that turns up on another node is written", "[directory_claims]")
+{
+	NodeHas();
+	LoseWorker();
+	Open();
+	Report(NodeB, { { 5, 3 } });
+	Report(NodeA, { Stay });
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 7" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A node takes no character away from a worker that has it", "[directory_claims]")
+{
+	Has(OtherWorker, 1, 6);
+	NodeHas({ 6, 1 });
+	NodeHas({ 7, 1 });
+	Open();
+	Claim(2);
+	CHECK(TakeLog().empty());
+	Release(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
 }

@@ -22,6 +22,8 @@ param(
 	# With -Workers: kills the hub that many seconds into the measurement. Nobody can whisper or change the map from then on, so this run
 	# does not count either.
 	[int]$KillHubAfter = 0,
+	# With -KillHubAfter: starts another hub at once, which takes everything over. Such a run may count.
+	[switch]$RestartHub,
 	# Shards a map may have. A shard attracts players up to 150 and takes 200 at most, so this belongs well above Clients / 150.
 	[int]$ShardsPerMap = 64,
 	[ValidateSet("Debug", "RelWithDebInfo", "Release")]
@@ -377,6 +379,13 @@ cluster =
 			# What the workers do is measured from here on.
 			foreach ($process in $realmProcesses | Select-Object -Skip 1) { $process.Before = Get-Usage $process.Process }
 			Write-Host "Killed $($killed.Key) at $(Get-Date -Format HH:mm:ss.fff)"
+			if ($RestartHub)
+			{
+				$killed.Process = Start-E2eServer -ExePath $realmExe -Arguments @("-c", "`"$runtime/realm.cfg`"") -WorkingDirectory (Join-Path $runtime "realm") -StdoutPath (Join-Path $runtime "realm-restarted.out.log")
+				$started += $killed.Process
+				$killed.Before = Get-Usage $killed.Process
+				$killed = "the first hub"
+			}
 		}
 		# The load of the first 15 seconds after it: the characters of the lost worker are written by the others.
 		if ($realmProcesses[0].Killed -and -not $realmProcesses[0].Recovered -and ((Get-Date) - $realmProcesses[0].Killed.Time).TotalSeconds -ge 15)

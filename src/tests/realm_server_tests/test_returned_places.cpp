@@ -75,7 +75,9 @@ TEST_CASE_METHOD(ReturnedPlacesFixture, "A place in something the node does not 
 	AddPlace(1, GenerateInstanceId());
 	AddPlace(2, GenerateInstanceId(), NodeB);
 	service->GetShards().OnNodeReturned(NodeA);
+	CHECK(service->GetShards().IsReturning(2));
 	Open();
+	CHECK_FALSE(service->GetShards().IsReturning(2));
 	const InstanceId shard = AddShard();
 	service->GetShards().OnNodeReturned(NodeA);
 	CHECK(Directory().Find(shard)->players == 0);
