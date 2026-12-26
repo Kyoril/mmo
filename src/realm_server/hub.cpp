@@ -36,9 +36,11 @@ namespace mmo
 		}
 	}
 
-	Hub::Hub(const RealmContext& context, RealmDatabases& databases)
+	Hub::Hub(const RealmContext& context, RealmDatabases& databases, HubRecords& records)
 		: m_context(context)
 		, m_databases(databases)
+		, m_records(records)
+		, m_gathering(records.GetLastState().members, [&timers = context.timers]() { return timers.GetNow(); })
 		, m_loginConnector(std::make_shared<LoginConnector>(context.io, context.timers, [this]() { return m_gate.GetPlayerCount(); }))
 		, m_directory(context.bus, [&databases](const uint64 character, std::function<void(std::optional<uint64>)> raised)
 			{
@@ -54,7 +56,8 @@ namespace mmo
 					found(data ? std::make_optional(LinkCredentials{ data->id, data->name, data->s, data->v }) : std::nullopt);
 				}, &IDatabase::GetWorldAuthData, name);
 			},
-			[&timers = context.timers]() { return timers.GetNow(); }, context.config.maxWorlds)
+			[&timers = context.timers]() { return timers.GetNow(); }, context.config.maxWorlds, &game::GenerateNonce,
+			MemberNumbers{ records.GetNextNumber(LinkKind::Node) }, records.GetFirstLink())
 		, m_operations(context.bus, databases.motd, m_nodeServer, context.config.realmName,
 			[&timers = context.timers]() { return timers.GetNow(); },
 			[&timers = context.timers](std::function<void()> callback, const GameTime time) { timers.AddEvent(std::move(callback), time); })
@@ -91,6 +94,20 @@ namespace mmo
 
 		// Before anything lets the io service run, so that no node is missed.
 		ConnectNodes();
+		m_connections += m_gathering.workerMissing.connect([this](const WorkerId worker) { OnWorkerGone(worker); });
+		m_connections += m_gathering.nodeMissing.connect([this](const NodeId node)
+		{
+			m_records.OnLost(LinkKind::Node, node);
+			m_directory.GetClaims().OnNodeLost(node);
+		});
+		m_connections += m_gathering.opened.connect([this]()
+		{
+			ILOG("The services are open");
+			if (m_hubServer)
+			{
+				m_hubServer->Open();
+			}
+		});
 
 		m_linkTimer.emplace(context.timers, constants::OneSecond / 4, [this]()
 		{
@@ -99,11 +116,17 @@ namespace mmo
 			{
 				m_hubServer->Update();
 			}
+			m_gathering.Update();
 		});
 		m_serviceTimer.emplace(context.timers, constants::OneSecond, [this]()
 		{
-			m_accountDeletions.Update(m_context.timers.GetNow());
 			m_directory.GetClaims().Update();
+			if (!m_gathering.IsOpen())
+			{
+				return;
+			}
+
+			m_accountDeletions.Update(m_context.timers.GetNow());
 			m_groups.Update(m_context.timers.GetNow());
 			m_placement.Update();
 			m_gate.Update();
@@ -121,6 +144,8 @@ namespace mmo
 		m_connections += m_nodeServer.loggedIn.connect([this](const LinkMember& node)
 		{
 			ILOG("World node " << node.credentials.name << " logged in from " << node.remoteAddress);
+			m_records.OnJoined({ LinkKind::Node, node.number, node.credentials.name });
+			m_gathering.OnJoined(LinkKind::Node, node.credentials.name);
 			m_operations.OnNodeReady(node.number);
 			m_databases.realm.asyncRequestKeyed<void>(node.credentials.id,
 				[id = node.credentials.id, address = node.remoteAddress, sessionKey = node.sessionKey.asHexStr(), build = node.build](auto&& database)
@@ -140,7 +165,11 @@ namespace mmo
 		m_connections += m_nodeServer.shardOpened.connect([&shards](const InstanceId& id) { shards.OnShardOpened(id); });
 		m_connections += m_nodeServer.shardClosed.connect([&shards](const InstanceId& id) { shards.OnShardClosed(id); });
 		m_connections += m_nodeServer.shardFailed.connect([&shards](const InstanceId& id) { shards.OnShardFailed(id); });
-		m_connections += m_nodeServer.lost.connect([&shards](const NodeId node) { shards.OnNodeLost(node); });
+		m_connections += m_nodeServer.lost.connect([this, &shards](const NodeId node)
+		{
+			m_records.OnLost(LinkKind::Node, node);
+			shards.OnNodeLost(node);
+		});
 
 		// What the nodes keep for lost workers.
 		CharacterRegistry& claims = m_directory.GetClaims();
@@ -199,7 +228,7 @@ namespace mmo
 					found(data ? std::make_optional(LinkCredentials{ data->id, data->name, data->s, data->v }) : std::nullopt);
 				}, &IWorkerDatabase::GetWorkerAuthData, name);
 			},
-			[&timers = m_context.timers]() { return timers.GetNow(); });
+			[&timers = m_context.timers]() { return timers.GetNow(); }, &game::GenerateNonce, MemberNumbers{ m_records.GetNextNumber(LinkKind::Worker) });
 		if (!m_hubServer->IsUsable())
 		{
 			ELOG("No secure random numbers available, workers could not log in");
@@ -214,17 +243,36 @@ namespace mmo
 		{
 			const auto number = static_cast<WorkerId>(worker.number);
 			ILOG("Worker " << worker.credentials.name << " logged in from " << worker.remoteAddress << " and is worker " << number);
+			m_records.OnJoined({ LinkKind::Worker, number, worker.credentials.name });
+			m_gathering.OnJoined(LinkKind::Worker, worker.credentials.name);
 			m_gate.AddWorker(number, worker.credentials.name);
 			m_nodeServer.AddWorker(number, worker.publicAddress, worker.publicPort);
 		});
 		m_connections += m_hubServer->workerLost.connect([this](const WorkerId worker)
 		{
 			WLOG("Worker " << worker << " is gone");
-			m_gate.RemoveWorker(worker);
-			m_nodeServer.RemoveWorker(worker);
-			m_directory.RemoveWorker(worker);
+			OnWorkerGone(worker);
+			m_gathering.OnReported(LinkKind::Worker, worker);
 		});
 		return true;
+	}
+
+	void Hub::OnWorkerGone(const WorkerId worker)
+	{
+		m_records.OnLost(LinkKind::Worker, worker);
+		m_gate.RemoveWorker(worker);
+		m_nodeServer.RemoveWorker(worker);
+		m_directory.RemoveWorker(worker);
+	}
+
+	bool Hub::Gather()
+	{
+		m_gathering.Start();
+		while (!m_gathering.IsOpen() && !m_context.isStopping)
+		{
+			m_context.io.run_one();
+		}
+		return !m_context.isStopping;
 	}
 
 	bool Hub::Open()

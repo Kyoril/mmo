@@ -49,6 +49,12 @@ namespace mmo
 		/// Whether a worker is connected right now. If not, it is either away for a moment or lost.
 		[[nodiscard]] bool IsConnected(const WorkerId worker) const { return m_server.IsConnected(worker); }
 
+		/// The services answer from now on. Before that no worker hears of the others: who is missing in the list is gone for them.
+		void Open();
+
+		/// Gives a worker up at once.
+		void Remove(const WorkerId worker) { m_server.GiveUp(worker, "it was removed"); }
+
 		/// Checks the connections. To be called several times a second.
 		void Update() { m_server.Update(); }
 
@@ -62,6 +68,8 @@ namespace mmo
 		LinkMember AddRoute(const LinkMember& member);
 		[[nodiscard]] PacketParseResult OnReceived(WorkerId worker, auth::IncomingPacket& packet);
 
+		void OnReady(WorkerId worker);
+
 		/// Tells every worker who the others are.
 		void SendPeers();
 
@@ -73,6 +81,7 @@ namespace mmo
 		NonceGenerator m_generate;
 		LinkServer m_server;
 		std::map<WorkerId, std::unique_ptr<BusLink>> m_routes;
+		bool m_isOpen = false;
 
 		/// By both workers, the lower number first.
 		std::map<std::pair<WorkerId, WorkerId>, game::NodeKey> m_secrets;

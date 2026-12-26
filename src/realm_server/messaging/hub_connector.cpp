@@ -2,6 +2,8 @@
 
 #include "hub_connector.h"
 
+#include "hub_messages.h"
+
 #include "log/default_log_levels.h"
 
 #include <utility>
@@ -16,6 +18,7 @@ namespace mmo
 		{
 			const auto worker = static_cast<WorkerId>(number);
 			AddRoute(worker);
+			m_bus.Handle<ServicesOpen>(m_bus.GetWorker(), [&bus = m_bus](Endpoint, const ServicesOpen&) { bus.SetServicesOpen(true); });
 			ready(worker);
 		});
 		m_client.adopted.connect([this](const uint64 number)

@@ -2,6 +2,8 @@
 
 #include "hub_server.h"
 
+#include "hub_messages.h"
+
 #include "log/default_log_levels.h"
 
 #include <algorithm>
@@ -28,11 +30,13 @@ namespace mmo
 		m_server.joined.connect([this](const LinkMember& member)
 		{
 			workerJoined(AddRoute(member));
+			OnReady(static_cast<WorkerId>(member.number));
 			SendPeers();
 		});
 		m_server.adopted.connect([this](const LinkMember& member)
 		{
 			workerAdopted(AddRoute(member));
+			OnReady(static_cast<WorkerId>(member.number));
 			SendPeers();
 		});
 		m_server.lost.connect([this](const uint64 number)
@@ -59,6 +63,24 @@ namespace mmo
 		LinkMember reached = member;
 		reached.publicAddress = GetAddress(member);
 		return reached;
+	}
+
+	void HubServer::Open()
+	{
+		m_isOpen = true;
+		for (const auto& [worker, route] : m_routes)
+		{
+			OnReady(worker);
+		}
+		SendPeers();
+	}
+
+	void HubServer::OnReady(const WorkerId worker)
+	{
+		if (m_isOpen)
+		{
+			m_bus.Send(Endpoint::Service(ServiceId::Directory), Endpoint::Worker(worker), ServicesOpen{});
+		}
 	}
 
 	void HubServer::Stop(const bool saysGoodbye)
@@ -90,6 +112,11 @@ namespace mmo
 
 	void HubServer::SendPeers()
 	{
+		if (!m_isOpen)
+		{
+			return;
+		}
+
 		m_server.ForEach([this](const LinkMember& member, LinkSession& session)
 		{
 			const auto worker = static_cast<WorkerId>(member.number);

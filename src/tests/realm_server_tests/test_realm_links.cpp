@@ -133,6 +133,7 @@ namespace
 			database.Add(1, "WORKER1");
 			database.Add(2, "WORKER2");
 			bus.SetHub();
+			hub.Open();
 			hub.workerJoined.connect([this](const LinkMember& worker)
 			{
 				signals.push_back(static_cast<int32>(worker.number));
@@ -901,6 +902,7 @@ TEST_CASE("Without random numbers workers are not linked with each other", "[rea
 	LinkFixture f;
 	f.hub.Stop();
 	HubServer poor{ f.bus, f.hubPort, f.lookup, [&f]() { return f.now; }, [](game::NodeNonce&) { return false; } };
+	poor.Open();
 	TestWorker first{ f };
 	REQUIRE(f.RunUntil([&]() { return !first.ready.empty(); }));
 	std::vector<size_t> announced;
@@ -919,10 +921,18 @@ TEST_CASE("Another hub takes a worker over, and its bus goes on", "[realm_links]
 	std::vector<WorkerId> adopted;
 	worker.connector.adopted.connect([&adopted, &worker](const WorkerId self)
 	{
-		CHECK(worker.bus.AreServicesReachable());
+		CHECK_FALSE(worker.bus.AreServicesReachable());
 		adopted.push_back(self);
 	});
 	REQUIRE(f.PassUntil([&]() { return worker.ready == std::vector<WorkerId>{ 1 }; }));
+	f.RunIdle();
+	CHECK_FALSE(worker.bus.AreServicesReachable());
+	hub->Open();
+	REQUIRE(f.RunUntil([&]() { return worker.bus.AreServicesReachable(); }));
+
+	// Whoever comes later hears of it as well, and of the others.
+	TestWorker second{ f, "WORKER2" };
+	REQUIRE(f.PassUntil([&]() { return second.bus.AreServicesReachable() && worker.bus.GetWorkers().size() == 2; }));
 
 	hub->Stop(false);
 	hub.reset();
@@ -941,5 +951,12 @@ TEST_CASE("Another hub takes a worker over, and its bus goes on", "[realm_links]
 	CHECK(worker.hubReplaced == 0);
 	worker.bus.Send(Endpoint::Worker(1), Directory, Note{ 12 });
 	REQUIRE(f.RunUntil([&]() { return f.received.size() == 1; }));
+
+	// The second worker has not come back. That does not mean it is gone.
+	f.RunIdle();
+	CHECK_FALSE(worker.bus.AreServicesReachable());
+	CHECK(worker.bus.GetWorkers().size() == 2);
+	hub->Open();
+	REQUIRE(f.RunUntil([&]() { return worker.bus.AreServicesReachable() && worker.known.empty(); }));
 	CHECK(f.received.front() == std::pair{ Endpoint::Worker(1), 12u });
 }

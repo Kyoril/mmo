@@ -181,6 +181,9 @@ namespace mmo
 		WorkerList,
 		DrainWorker,
 		KeepWorker,
-		WorkerOrderResult
+		WorkerOrderResult,
+
+		// Of the hub to the workers
+		ServicesOpen = 1100
 	};
 }

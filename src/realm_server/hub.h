@@ -7,6 +7,8 @@
 #include "realm_context.h"
 #include "realm_databases.h"
 #include "repeating_timer.h"
+#include "gathering.h"
+#include "hub_records.h"
 #include "messaging/hub_server.h"
 #include "nodes/node_server.h"
 #include "services/administration/account_deletion_service.h"
@@ -36,7 +38,8 @@ namespace mmo
 	public:
 		/// Creates the services. Workers of this process can be created afterwards, but nothing is answered from the database
 		/// before Load.
-		explicit Hub(const RealmContext& context, RealmDatabases& databases);
+		/// @param records Has to be loaded and to outlive this object.
+		explicit Hub(const RealmContext& context, RealmDatabases& databases, HubRecords& records);
 
 		~Hub() override;
 
@@ -58,6 +61,10 @@ namespace mmo
 		/// Lets workers of other processes log in, if this one has none.
 		[[nodiscard]] bool OpenForWorkers();
 
+		/// Waits for the workers and world nodes of the last hub, and opens the services. Runs the io service until then.
+		/// @returns false if the process was told to end meanwhile.
+		[[nodiscard]] bool Gather();
+
 		/// Logs in at the login server and opens the REST API.
 		[[nodiscard]] bool Open();
 
@@ -69,11 +76,14 @@ namespace mmo
 
 	private:
 		void ConnectNodes();
+		void OnWorkerGone(WorkerId worker);
 		void FinishOnceEmpty(GameTime deadline);
 
 	private:
 		RealmContext m_context;
 		RealmDatabases& m_databases;
+		HubRecords& m_records;
+		Gathering m_gathering;
 		std::shared_ptr<LoginConnector> m_loginConnector;
 		DirectoryService m_directory;
 		GateService m_gate;

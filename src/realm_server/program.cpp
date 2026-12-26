@@ -200,6 +200,7 @@ namespace mmo
 		auto ioWork = std::make_unique<asio::io_context::work>(ioService);
 
 		const RealmContext context{ ioService, timerQueue, config, project, messageBus, *linkPort, *bindAddress, isStopping };
+		std::unique_ptr<HubRecords> hubRecords;
 		std::unique_ptr<Hub> hub;
 		std::unique_ptr<Worker> worker;
 		int32 exitCode = 0;
@@ -287,7 +288,17 @@ namespace mmo
 
 		if (hasHub)
 		{
-			hub = std::make_unique<Hub>(context, *databases);
+			hubRecords = std::make_unique<HubRecords>(databases->hub, !hasWorker);
+			hubRecords->Load();
+			while (!hubRecords->IsLoaded() && !isStopping)
+			{
+				ioService.run_one();
+			}
+			if (isStopping)
+			{
+				return stopEarly();
+			}
+			hub = std::make_unique<Hub>(context, *databases, *hubRecords);
 			if (!hub->IsUsable())
 			{
 				ELOG("No secure random numbers available, world nodes could not log in");
@@ -308,7 +319,15 @@ namespace mmo
 		{
 			return stopEarly();
 		}
-		if ((hub && !hasWorker && !hub->OpenForWorkers()) || (hub && !hub->Open()) || (worker && !worker->Open()))
+		if (hub && !hasWorker && !hub->OpenForWorkers())
+		{
+			return 1;
+		}
+		if (hub && !hub->Gather())
+		{
+			return stopEarly();
+		}
+		if ((hub && !hub->Open()) || (worker && !worker->Open()))
 		{
 			return 1;
 		}
