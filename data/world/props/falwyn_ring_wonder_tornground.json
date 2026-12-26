@@ -7,9 +7,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_L.hmsh",
     "name": "Islet_L",
     "position": [
-     -4.0,
+     -4.8,
      41.007,
-     5.5
+     4.5
     ],
     "yaw": 20.0,
     "scale": 1.0
@@ -18,9 +18,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_M.hmsh",
     "name": "Islet_M",
     "position": [
-     19.0,
+     26.2,
      29.007,
-     -13.5
+     -3.5
     ],
     "yaw": 140.0,
     "scale": 1.0
@@ -29,9 +29,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_M.hmsh",
     "name": "Islet_M",
     "position": [
-     -26.0,
+     -26.8,
      33.007,
-     -15.5
+     -16.5
     ],
     "yaw": 250.0,
     "scale": 0.8
@@ -40,9 +40,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_S.hmsh",
     "name": "Islet_S",
     "position": [
-     11.0,
+     10.2,
      21.007,
-     20.5
+     19.5
     ],
     "yaw": 80.0,
     "scale": 1.0
@@ -51,9 +51,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_S.hmsh",
     "name": "Islet_S",
     "position": [
-     -15.0,
+     -15.8,
      25.007,
-     17.5
+     16.5
     ],
     "yaw": 310.0,
     "scale": 0.85
@@ -62,9 +62,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_S.hmsh",
     "name": "Islet_S",
     "position": [
-     31.0,
+     30.2,
      38.007,
-     8.5
+     7.5
     ],
     "yaw": 10.0,
     "scale": 0.7
@@ -73,9 +73,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_S.hmsh",
     "name": "Islet_S",
     "position": [
-     -4.0,
+     -4.8,
      17.007,
-     -24.5
+     -25.5
     ],
     "yaw": 190.0,
     "scale": 0.75
@@ -84,9 +84,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_XS.hmsh",
     "name": "Islet_XS",
     "position": [
-     6.0,
+     5.2,
      9.007,
-     1.5
+     0.5
     ],
     "yaw": 0.0,
     "scale": 1.2
@@ -95,9 +95,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_XS.hmsh",
     "name": "Islet_XS",
     "position": [
-     -9.0,
+     -9.8,
      13.007,
-     -4.5
+     -5.5
     ],
     "yaw": 120.0,
     "scale": 1.0
@@ -106,9 +106,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_XS.hmsh",
     "name": "Islet_XS",
     "position": [
-     15.0,
+     14.2,
      14.007,
-     -1.5
+     -2.5
     ],
     "yaw": 230.0,
     "scale": 0.9
@@ -117,9 +117,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_XS.hmsh",
     "name": "Islet_XS",
     "position": [
-     -19.0,
+     -19.8,
      11.007,
-     4.5
+     3.5
     ],
     "yaw": 60.0,
     "scale": 0.8
@@ -128,9 +128,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_XS.hmsh",
     "name": "Islet_XS",
     "position": [
-     3.0,
+     2.2,
      6.007,
-     12.5
+     11.5
     ],
     "yaw": 300.0,
     "scale": 0.7
@@ -139,9 +139,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_XS.hmsh",
     "name": "Islet_XS",
     "position": [
-     -3.0,
+     -3.8,
      7.007,
-     -12.5
+     -13.5
     ],
     "yaw": 170.0,
     "scale": 0.9
@@ -150,9 +150,9 @@
     "mesh": "Models/FalwynRing/Silberhain/Birch_01.hmsh",
     "name": "Birch_01",
     "position": [
-     -7.0,
+     -7.8,
      41.407,
-     3.5
+     2.5
     ],
     "yaw": 0.0,
     "scale": 0.92
@@ -161,9 +161,9 @@
     "mesh": "Models/FalwynRing/Silberhain/Birch_02.hmsh",
     "name": "Birch_02",
     "position": [
-     -1.0,
+     -1.8,
      41.307,
-     9.0
+     8.0
     ],
     "yaw": 100.0,
     "scale": 0.74
@@ -172,9 +172,9 @@
     "mesh": "Models/FalwynRing/Silberhain/Birch_03.hmsh",
     "name": "Birch_03",
     "position": [
-     2.6,
+     1.8,
      41.407,
-     2.9
+     1.9
     ],
     "yaw": 210.0,
     "scale": 0.6
@@ -183,9 +183,9 @@
     "mesh": "Models/FalwynRing/Silberhain/Birch_03.hmsh",
     "name": "Birch_03",
     "position": [
-     20.5,
+     27.7,
      29.107,
-     -14.5
+     -4.5
     ],
     "yaw": 60.0,
     "scale": 0.66
@@ -194,9 +194,9 @@
     "mesh": "Models/FalwynRing/Silberhain/Birch_01.hmsh",
     "name": "Birch_01",
     "position": [
-     -27.0,
+     -27.8,
      33.007,
-     -14.9
+     -15.9
     ],
     "yaw": 150.0,
     "scale": 0.52
@@ -205,9 +205,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_S.hmsh",
     "name": "Islet_S",
     "position": [
-     -9.0,
+     -9.8,
      0.778,
-     6.5
+     5.5
     ],
     "rotation": [
      0.1201,
@@ -221,9 +221,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_S.hmsh",
     "name": "Islet_S",
     "position": [
-     13.0,
+     12.2,
      0.976,
-     -6.5
+     -7.5
     ],
     "rotation": [
      0.3478,
@@ -237,9 +237,9 @@
     "mesh": "Models/FalwynRing/Wonders/Islet_S.hmsh",
     "name": "Islet_S",
     "position": [
-     4.0,
+     3.2,
      1.301,
-     16.5
+     15.5
     ],
     "rotation": [
      0.198,
@@ -253,9 +253,9 @@
     "mesh": "Particles/FalwynRing/Torn_Rising.hpar",
     "name": "Torn_Rising.hpar",
     "position": [
-     0.0,
+     -0.8,
      0.007,
-     -0.5
+     -1.5
     ],
     "yaw": 0.0,
     "scale": 1.0
@@ -266,9 +266,9 @@
     "type": "omni",
     "color": "ff8478f0",
     "position": [
-     0.0,
+     -0.8,
      2.507,
-     -0.5
+     -1.5
     ],
     "intensity": 2.0,
     "range": 40,
@@ -278,9 +278,9 @@
     "type": "omni",
     "color": "ff9488f0",
     "position": [
-     -3.0,
+     -3.8,
      26.912,
-     4.5
+     3.5
     ],
     "intensity": 1.3,
     "range": 22,
@@ -296,9 +296,9 @@
    "name": "Torn Ground",
    "category": "falwyn_ring",
    "position": [
-    1350.0,
+    1350.8,
     16.7,
-    1560.5
+    1561.5
    ],
    "yaw": 0
   }
