@@ -100,8 +100,10 @@ workers, nodes, login server and database shared the machine. The members of a g
 | Logins (99 %) | 316 / 293 ms | | 143 / 116 ms |
 
 Together they need little more processor time than one process, and none of them is near a limit. What the hub does grows with all players of the realm, so
-it is the next limit: at 12 % per 10,000 players a hub would be full somewhere around 80,000, if it grew evenly. That is an estimate from one size; the last step
-of the design measures larger ones.
+it is the next limit: at 12 % per 10,000 players a hub would be full somewhere around 80,000, if it grew evenly. It does not yet: whenever a player changes the map
+or logs out, placement looks through all groups of the realm (`ShardService::GatherGroups`). At 10,000 players one such pass takes about 5 ms, and with 16 changes of the
+map per second that is more than half of what the hub does. Both the groups and the changes grow with the players, so this part grows with their square. It has to look at
+the groups concerned only before a hub can carry a multiple of this. That belongs to the last step of the design, which measures larger sizes.
 
 ### With session numbers and confirmed saves
 
@@ -121,6 +123,23 @@ the hub had 11.5 % and each worker about 18 %, with saves of 86 ms and logins of
 
 At first the hub stood still for 12 seconds: it looked through all groups of the realm again for every single character that was gone. Now all of them leave
 before it does that once. The first 5 of the 14 seconds are the time the hub waits for the worker to come back.
+
+### With places held before a change of the map
+
+Since step 4b a character has a place on the next map before it leaves the old one ([changing the map](realm-services.md#changing-the-map)). Measured on
+2026-12-26 on a quiet machine, alternating with the version before from the same SSD, 10,000 players, two runs each:
+
+| Main thread | Before | At first | Now |
+|---|---|---|---|
+| One process | 40.4 / 39.8 % | 45.0 / 44.7 % | 37.9 / 38.9 % |
+| Hub | 10.4 / 10.6 % | 17.8 / 18.0 % | 11.3 / 10.9 % |
+| Each of two workers | 15.4 to 16.4 % | 17.4 to 17.7 % | 15.7 to 16.7 % |
+
+At first every held place made placement look through all groups once more. Now only one that sets another place free does. Saves (99 %) take 172 / 169 ms in one
+process and 81 / 81 ms with workers, before it was 201 / 173 ms and 86 / 86 ms.
+
+**The hub is killed** (`-Workers 2 -KillHubAfter 20`): the two workers go on with 12 % of their main threads. In the 40 seconds after it no save was lost, 99 % took
+66 ms or less, and the logs of the workers did not grow noticeably. Only the 91 players who logged out and in again in that time did not get back, which is why such a run does not count.
 
 ## What the messages cost
 
