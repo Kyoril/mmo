@@ -1,5 +1,5 @@
--- Companion of scenarios/workers_social.lua, worker_lost.lua and hub_away.lua, on the other worker. Does what it is told by whisper or
--- in the group:
+-- Companion of scenarios/workers_social.lua, worker_lost.lua, hub_away.lua and hub_returns.lua, on the
+-- other worker. Does what it is told by whisper or in the group:
 --   answer <name>   whispers "from <own realm port>" to that player
 --   invite <name>   invites that player to a group
 --   guild           waits for an invitation to a guild, accepts it and says "hello" there

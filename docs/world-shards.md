@@ -125,8 +125,8 @@ shutdown of the realm is scheduled.
    15 minutes. There is no deadline; `GET /nodes` names who is still inside.
 5. The empty node is ordered to shut down. It ends with exit code 0, so its container does not start again.
 
-`POST /nodes/retire/cancel` puts the node back into the pool; running countdowns are finished. A restart of the realm forgets
-the retiring.
+`POST /nodes/retire/cancel` puts the node back into the pool; running countdowns are finished. A restart of the realm or
+of its hub forgets the retiring; order it again.
 
 **It lasts until the next nightly deployment**, which starts every container of the stack. To remove a node for good, take it out of
 `compose.yml` and out of `WAIT_SERVICES` of the deployer.
@@ -141,8 +141,13 @@ interruption of less than 5 seconds costs nothing. A connection that stays open 
   and character always together. A crash costs at most that time.
   Measured on 2026-12-22 (Debug build, 16 busy characters saved every 5 seconds, which is the rate of about 200 characters saved every
   minute): 0.9 % of a core on the realm, 0.6 % on the node, 95 % of the database jobs waited less than 25 ms.
-- Whoever was in a dungeon comes out in front of its entrance, because the instance is gone. The realm remembers the entrances in
-  memory (`DungeonEntrances`); after a restart of the realm the character stands where it was saved, as before.
+- Whoever was in a dungeon comes out in front of its entrance, because the instance is gone. The realm stores the entrances
+  (`dungeon_entrance`) for a hub that [starts again](realm-services.md#when-the-hub-returns). After a restart of a realm in one process the character stands where it was saved, as before.
+
+## When the hub of a realm is replaced
+
+Nodes keep their world, and players notice nothing ([realm-services.md](realm-services.md#when-the-hub-returns)). Shards and dungeons go on with their numbers. A shard that was
+closing opens again, and the rules decide anew. If the realm runs in one process, its players are gone with it, and the nodes discard their world.
 
 ## What direct connections save
 

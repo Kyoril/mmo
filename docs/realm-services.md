@@ -98,8 +98,8 @@ of `src/shared/realm_link`:
 
 ## Running a realm as hub and workers
 
-**Not for players yet.** Players go on playing [without the hub](#when-the-hub-is-away), but when a new one starts, every worker saves its players and stops.
-That is the next step of the design. A [worker that is lost](#when-a-worker-is-lost) only costs its own players their connection.
+Players go on playing [without the hub](#when-the-hub-is-away), and [a new one takes them over](#when-the-hub-returns). A [worker that is lost](#when-a-worker-is-lost)
+only costs its own players their connection. **Not measured beyond 10,000 players yet**; that is the last step of the design.
 
 The section `cluster` of the realm's configuration decides what a process is:
 
@@ -125,8 +125,9 @@ To add a worker, create its login with `POST /create-worker` at the hub, start i
 - **Choice of the worker:** the hub tells the login server once a second how full the workers are. The login server puts the worker with the most room in
   proportion to its `maxCount` into the realm list (`src/login_server/realm_workers.h`). Until a worker is there, players do not see the realm.
 - **Start:** the order does not matter. A worker waits for the hub. Only the hub updates the database, so start the hub first after an update.
-- **Stop:** a shutdown of the realm, or SIGTERM to the hub, has every worker save and log out its players first. SIGTERM to a worker stops only that one.
-  Its exit code is 0 then, and 1 if another hub has taken over; whatever watches over it has to start it again.
+- **Stop:** a shutdown of the realm (`POST /shutdown`, or the command of a game master) has every worker save and log out its players first, and ends all processes.
+  SIGTERM to the hub stops only the hub, and the realm waits for [the next one](#when-the-hub-returns). SIGTERM to a worker stops only that worker. The exit code is 0 in
+  all these cases. In one process (`role = all`) SIGTERM ends the realm, as before.
 - **Taking a worker out:** `POST /worker/drain` has the login server send nobody there any more, `POST /worker/keep` takes it back. The players it has stay.
   Stop the process once `GET /workers` shows no players, or earlier: whoever is left is saved and logged out. A process that starts anew takes players again.
   A worker whose connection to the hub is interrupted (`away`) gets no players either until it is back.
@@ -181,13 +182,46 @@ Workers, nodes and the links between them stay. Players go on playing and are sa
 - **Another map** needs a place, which only the hub can give, see [Changing the map](#changing-the-map). So the player stays where it is.
 - **A short break:** if the connection to the same hub is back within 5 seconds after it was closed, or 30 after it became silent, everything the workers told it meanwhile
   arrives, and nobody has to do anything. After that the hub gives the workers up, as if it had started again.
-- **A hub that starts again** knows nobody. The workers save and log out their players and end with exit code 1, and the nodes discard their world. All of them
-  come back by themselves if something starts the workers again. That players stay is the next step of the design. A hub that is stopped in an orderly way takes
-  the realm along at once.
-- **Both away:** what a node keeps for a lost worker is written when the hub is back. If that is a new one, it is lost until the next step. SIGTERM to a worker or node
-  works without the hub and saves everything.
+- **Both away:** what a node keeps for a lost worker is written when the hub is back, also if that is a new one. SIGTERM to a worker or node works without the hub and
+  saves everything.
 
 `e2e/scenarios/hub_away.lua` kills the hub for real.
+
+## When the hub returns
+
+A new hub process takes over the workers and nodes that are running. Players notice that whispers and the like work again, and nothing else: no loading screen, no
+lost connection.
+
+1. The hub stores which workers and nodes are logged in, with their numbers (`HubRecords`, tables `hub_state` and `hub_member`). A new one reads that, and waits for them (`Gathering`).
+2. Workers and nodes try to reach the hub all the time. They greet the new one with their number, keep it, and keep their links to each other.
+3. Each of them reports what it has. A worker: its sessions, claimed characters, who is in the world, places, channels and groups (`Player::OnHubReturned`, `RealmModule::OnHubReturned`,
+   `HubReturned` at the end). A node: links, instances, characters, and the saves nobody has confirmed (`NodeReport`).
+4. When all have reported, or after 30 seconds, the services open (`ServicesOpen`). Until then requests are refused as while the hub is away, and nobody can log in.
+5. A worker that is still missing then counts as [lost](#when-a-worker-is-lost). For a node the hub waits up to 2 minutes in all: a character that was last there
+   cannot log in before that, because the node may have something that is not saved. Everybody else can.
+
+With all processes there, this takes less than a second, plus the start of the process.
+
+**From the database** comes what nobody can report: guilds, groups and friends, which group or character has which dungeon open and where it came from (`dungeon_binding`,
+`dungeon_entrance`), an announced shutdown, a changed time of day and switched features.
+
+**Forgotten:** open invitations to groups and guilds, the order of the login queue, running countdowns of closing shards (the rules close them again), that a node is
+being retired, and that a worker is being drained. Repeat the last two after a restart.
+
+**To update or restart the hub:** stop it with SIGTERM and start the new one at once. Three things to know:
+
+- **Never run two hubs.** Nothing keeps an old one that still runs from its work. Make sure that it has ended before the new one starts.
+- Hub, workers and nodes need the same version of the auth protocol. If that has changed, shut down the whole realm instead.
+- While a shutdown of the realm is under way SIGTERM changes nothing, it goes on to its end. An announced one is not under way yet: it goes on with the next hub, and
+  if its time has passed meanwhile, that one carries it out at once.
+
+**A new service** has to answer one question: where does its state come from after a restart of the hub? If it is in the database, load it before the services open. If a worker knows it, let the worker report it
+in `RealmModule::OnHubReturned`. Otherwise it belongs to the list of what is forgotten above. Two more rules:
+
+- Events about returning characters have `isReturning` set. Update your own state, but tell no player that a friend came online.
+- Messages of workers arrive before the services are open, also requests. Whoever cannot answer yet has to wait or refuse.
+
+`e2e/scenarios/hub_returns.lua` kills the hub and starts another one.
 
 ## Changing the map
 
@@ -320,8 +354,8 @@ world nodes (`IShardNodeLink`) and orders about characters to their workers, whi
 
 - **State on the worker:** `RealmState` is a copy. A worker asks for it once (`AskRealmState`) and follows the events from then on. What a player is shown
   at the login comes from the copy, without a request.
-- **Features:** a switch of a feature that the realm owns reaches the workers, the switch of any other the world nodes. The service remembers all switches
-  until the realm restarts, and a world node that connects later gets them, together with the time of day.
+- **Features:** a switch of a feature that the realm owns reaches the workers, the switch of any other the world nodes. The service stores all switches
+  for [the next hub](#when-the-hub-returns), and a world node that connects later gets them, together with the time of day. A realm in one process starts without them.
 - **Message of the day:** it counts once it is in the database. If it cannot be stored, the old one stays.
 - **Shutdown:** the countdown is announced by an event (`ShutdownAnnounced`), which also keeps placement from merging shards. Once it is due, the login
   server is left, every worker logs its players out and answers (`StopSessions`), and then the world nodes are ordered to stop. The process ends when they are
