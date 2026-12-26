@@ -17,6 +17,7 @@ import importlib
 import json
 import sys
 import unittest
+from contextlib import nullcontext
 from functools import lru_cache
 from pathlib import Path
 
@@ -38,6 +39,7 @@ PREFIX = "Ring road / "
 RING_ZONES = range(28, 33)
 YARD = "Platz "  # trodden ground under a place where people work; it is painted like a path but leads nowhere
 LANDMARKS = sorted(file for kind in ("wonder", "life") for file in (ROOT / "data" / "world" / "props").glob(f"falwyn_ring_{kind}_*.json"))
+OLD_WAYS = ((-1.0, -428.0), (-525.0, 404.0), (-209.0, 1470.0), (-1262.0, 1290.0), (-557.0, 1640.0))  # paths of the old land, and the south gate of Haven
 PAGE = 1600.0 / 3.0
 CELL = PAGE / 128.0
 STEP = 2.0
@@ -246,6 +248,47 @@ class FalwynRingTests(unittest.TestCase):
 					if bare > 3 or plants:
 						gaps.append(f"{bridge['name']} at {(middle + side * half).round().tolist()}: {bare / 2} m without road, plants {sorted(plants)}")
 		self.assertEqual(gaps, [])
+
+	def test_roads_and_paths_can_be_followed_without_a_gap(self):
+		"""Land beside water and around old paths belongs to other graphs, so a road does not come through there by itself."""
+		for name, line in self.courses.items():
+			if name.startswith(YARD):
+				continue
+			parts = [line]
+			for ford in PLAN["fords"]:
+				if name.split(" / ")[0] == ford["way"] and close_to(line, [ford]).any():
+					end = line[np.hypot(*(line - np.array(ford["at"])).T).argmin()]
+					parts.append(np.linspace(end, ford["at"], 2 + int(np.hypot(*(end - np.array(ford["at"]))) / STEP)))
+			for part in parts:
+				ahead = np.diff(part, axis=0)
+				across = np.stack([-ahead[:, 1], ahead[:, 0]], axis=1) / np.hypot(*ahead.T)[:, None]
+				gap = 0
+				for point, side in zip(part, across):
+					seen = max(path_weight(*(point + side * o)) for o in range(-3, 4)) > .3 or is_water(*point)
+					gap = 0 if seen else gap + 1
+					with self.subTest(way=name, at=tuple(point.round())) if gap == 4 else nullcontext():
+						self.assertLess(gap, 4, f"no road to be seen for {3 * STEP:.0f} m")
+
+	def test_no_way_ends_in_the_open(self):
+		"""A way leads to another way, to a place, to a yard where people work, to an old path or out of the ring."""
+		ways = {}
+		for name, line in self.courses.items():
+			ways.setdefault(name.split(" / ")[0], []).append(line)
+		yards = np.vstack([line for name, lines in ways.items() if name.startswith(YARD) for line in lines])
+		for way in PLAN["roads"] + PLAN["paths"]:
+			others = np.vstack([line for name, lines in ways.items() if name != way["name"] and not name.startswith(YARD) for line in lines])
+			ends = np.array([end for line in ways[way["name"]] for end in (line[0], line[-1])])
+			for planned in (way["course"][0], way["course"][-1]):
+				end = ends[np.hypot(*(ends - np.array(planned)).T).argmin()]
+				reached = {
+					"way": np.hypot(*(others - end).T).min() < 10,
+					"yard": np.hypot(*(yards - end).T).min() < 22,
+					"place": any(np.hypot(*(end - np.array(plot["at"]))) < plot["radius"] + 6 for plot in PLAN["plots"].values()),
+					"old path": any(np.hypot(*(end - np.array(old))) < 10 for old in OLD_WAYS),
+					"border": abs(end[0]) > 2640 or abs(end[1]) > 2130,
+				}
+				with self.subTest(way=way["name"], end=tuple(end.round())):
+					self.assertTrue(any(reached.values()), "ends in the open")
 
 	def test_every_place_has_a_level_clearing(self):
 		trees = {}

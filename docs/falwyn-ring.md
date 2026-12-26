@@ -111,6 +111,13 @@ Rules for changes:
 - `RingPlot` controls keep plots and landmarks free of trees.
 - Waters belong to the instances `Falwyn Waters` and `Ring Waters North`. Their graph does not know `RingPlot`: the
   plants on a bank come with the template of the water, so keep plots and landmarks a few metres back from the shore.
+- A road stops where it enters the area of another graph: a few metres before a bridge or a ford, and at the old paths.
+  There its look is painted by hand (a mask for layer 1 and one for layer 3, imported with `terrain_tool`). Take the real
+  ground of the road further on, not an average of it: with a third of grass left in the mix the grass wins and the road
+  vanishes. Layers are painted one over the other, so divide the strength of layer 1 by what layer 3 leaves. Tiles with a
+  river bed material (`…RiverBed`) have gravel and silt in these layers; leave them out.
+- Plants that stood in the way at a bridge or a ford were taken out of `Falwyn Waters` and `Ring Waters North`. They come
+  back when one of the two is rebuilt. The painted ground stays.
 
 `mmo_edit --pcg-batch <world.hwld> <job.json>` applies many controls and instances in one run without a window. The job
 has `controls` (type, name, points and overrides) and `graphs` (graph, name, seed, outline and overrides). An entry with
