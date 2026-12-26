@@ -195,3 +195,39 @@ TEST_CASE("WriteWorldModelPlacement is byte-identical to the legacy inline layou
 	CHECK(loader2.GetEntity().name == "Inn");
 	CHECK(loader2.GetEntity().category == "Buildings");
 }
+
+TEST_CASE("World model placement keeps its zone next to its kits", "[game_common][world_entity]")
+{
+	WorldEntityLoader::MapEntity placement;
+	placement.entityType = WorldEntityType::WorldModel;
+	placement.meshName = "Models/Inn.hwmo";
+	placement.uniqueId = 42;
+	placement.position = Vector3::Zero;
+	placement.rotation = Quaternion::Identity;
+	placement.scale = Vector3::UnitScale;
+	placement.kitPaths = { "Kits/Inn.hkit" };
+
+	const auto write = [&placement]()
+	{
+		std::vector<char> buffer;
+		io::VectorSink sink(buffer);
+		io::Writer writer(sink);
+		WriteWorldModelPlacement(writer, placement);
+		return buffer;
+	};
+
+	const std::vector<char> withoutZone = write();
+	placement.zoneId = 28;
+	const std::vector<char> withZone = write();
+
+	WorldEntityLoader loader;
+	REQUIRE(Load(withZone, loader));
+	CHECK(loader.GetEntity().zoneId == 28);
+	CHECK(loader.GetEntity().kitPaths == placement.kitPaths);
+
+	// Without a zone the file is the one written before zones existed, and none is made up
+	CHECK(withoutZone.size() == withZone.size() - 12);
+	WorldEntityLoader plainLoader;
+	REQUIRE(Load(withoutZone, plainLoader));
+	CHECK(plainLoader.GetEntity().zoneId == 0);
+}

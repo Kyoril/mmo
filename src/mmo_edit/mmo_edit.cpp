@@ -514,8 +514,8 @@ int main(int argc, char* arg[])
 	// submesh (by name, or index), saves the mesh with its collision recipe and exits.
 	// `--set-mesh-sounds <asset.hmsh> "<id>:<x>,<y>,<z>[:<volume>[:<maxDistance>]];..." [...]` replaces
 	// the mesh's looping sound emitters ("" removes them), saves it with its collision recipe and exits.
-	// `--apply-prop-kit <job.json>` writes a prop kit asset, assigns kits to world model placements
-	// and/or strips named mesh refs from a world model as the job describes, then exits (see
+	// `--apply-prop-kit <job.json>` writes a prop kit asset, assigns kits and zones to world model
+	// placements, strips named mesh refs from a world model and/or sets its areas as the job describes, then exits (see
 	// prop_kit_job.h; log in prop_kit_job.log, exit code 1 on load or write failures).
 	{
 		int argCount = 0;

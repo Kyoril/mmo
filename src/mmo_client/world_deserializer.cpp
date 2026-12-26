@@ -363,7 +363,7 @@ namespace mmo
 		return entity;
 	}
 
-	WorldModelInstance* ClientWorldInstance::CreateWorldModelEntity(const String& assetName, const Vector3& position, const Quaternion& orientation, const Vector3& scale, uint64 uniqueId, const std::vector<String>& kitPaths)
+	WorldModelInstance* ClientWorldInstance::CreateWorldModelEntity(const String& assetName, const Vector3& position, const Quaternion& orientation, const Vector3& scale, uint64 uniqueId, const std::vector<String>& kitPaths, const uint32 zoneId)
 	{
 		PROFILE_SCOPE("Stream: CreateWorldModelEntity");
 		// Check if already exists
@@ -386,6 +386,7 @@ namespace mmo
 		// Create the world model instance
 		auto worldModelInstance = std::make_unique<WorldModelInstance>(instanceName, worldModel);
 		worldModelInstance->SetQueryFlags(1 | (1 << 6));
+		worldModelInstance->SetPlacementZone(zoneId);
 
 		// Hardware-instanced world model geometry (draw-call batching). Client-only: both editors
 		// keep the per-entity path, because the world editor picks world models by hitting a child
@@ -454,6 +455,17 @@ namespace mmo
 		});
 
 		return rawInstance;
+	}
+
+	uint32 ClientWorldInstance::GetWorldModelZone(const Vector3& point) const
+	{
+		WorldModelZoneHit hit;
+		for (const auto& [uniqueId, placement] : m_worldModels)
+		{
+			placement.instance->FindZone(point, hit);
+		}
+
+		return hit.zoneId;
 	}
 
 	void ClientWorldInstance::InternalLoadPageEntity(uint16 pageIndex, const String& filename)
@@ -666,7 +678,7 @@ namespace mmo
 		else
 		{
 			// Everything is cached now, so this only creates the instances and their entities
-			CreateWorldModelEntity(prep.entity.meshName, prep.entity.position, prep.entity.rotation, prep.entity.scale, prep.entity.uniqueId, prep.entity.kitPaths);
+			CreateWorldModelEntity(prep.entity.meshName, prep.entity.position, prep.entity.rotation, prep.entity.scale, prep.entity.uniqueId, prep.entity.kitPaths, prep.entity.zoneId);
 			--m_pendingWorldModels;
 			m_preparations.erase(preparation.get());
 			return;

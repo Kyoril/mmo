@@ -94,6 +94,9 @@ namespace mmo
         /// @brief Reads a group chunk (MOGP).
         bool ReadGroupChunk(io::Reader& reader, uint32 chunkHeader, uint32 chunkSize);
         
+        /// @brief Reads the areas chunk (MOAR).
+        bool ReadAreasChunk(io::Reader& reader, uint32 chunkHeader, uint32 chunkSize);
+
         /// @brief Called when reading is finished.
         bool OnReadFinished() override;
 

@@ -23,6 +23,7 @@
 #include "imgui/misc/cpp/imgui_stdlib.h"
 #include "binary_io/writer.h"
 #include "math/matrix4.h"
+#include "editor_windows/zone_combo.h"
 #include "editor_windows/asset_picker_widget.h"
 #include "environment_preview.h"
 #include "world_editor.h"
@@ -1423,6 +1424,7 @@ namespace mmo
 				placement.name = ent->GetDisplayName();
 				placement.category = ent->GetCategory();
 				placement.kitPaths = ent->GetKitPaths();
+				placement.zoneId = ent->GetZoneId();
 				WriteWorldModelPlacement(fileWriter, placement);
 			}
 			else
@@ -3599,6 +3601,11 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 					mapEntity->SetKitPaths(entity.kitPaths);
 					ApplyKits(*mapEntity);
 				}
+
+				if (mapEntity && entity.zoneId != 0)
+				{
+					mapEntity->SetZoneId(entity.zoneId);
+				}
 			}
 			else
 			{
@@ -4130,6 +4137,18 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 			// World model specific UI
 			ImGui::Text("Type: World Model");
 			ImGui::Text("Asset: %s", mapEntity.GetAssetName().c_str());
+
+			static ImGuiTextFilter s_placementZoneFilter;
+			uint32 zoneId = mapEntity.GetZoneId();
+			if (DrawZoneCombo(m_editor.GetProject().zones, "Zone inside", zoneId, s_placementZoneFilter, "(None)"))
+			{
+				mapEntity.SetZoneId(zoneId);
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Zone inside the areas of this world model, instead of the zone painted on the terrain.\n"
+					"Counts for areas without a zone of their own; they are drawn up in the world model editor.");
+			}
 
 			if (ImGui::CollapsingHeader("Prop Kits", ImGuiTreeNodeFlags_DefaultOpen))
 			{

@@ -213,6 +213,13 @@ namespace mmo
 			DrawSoundEntryCombo(m_project.sounds, "Ambience", currentEntry.ambience_sound(), m_ambienceSoundFilter,
 				[&currentEntry](const uint32 id) { currentEntry.set_ambience_sound(id); }, "(Inherit / None)");
 
+			DrawSoundEntryCombo(m_project.sounds, "Night Music", currentEntry.night_music_sound(), m_nightMusicSoundFilter,
+				[&currentEntry](const uint32 id) { currentEntry.set_night_music_sound(id); }, "(As by day)");
+
+			DrawSoundEntryCombo(m_project.sounds, "Night Ambience", currentEntry.night_ambience_sound(), m_nightAmbienceSoundFilter,
+				[&currentEntry](const uint32 id) { currentEntry.set_night_ambience_sound(id); }, "(As by day)");
+			ImGui::TextDisabled("Night lasts from 19:00 to 06:00 game time. The sounds crossfade over the fade times of their entries.");
+
 			CHECKBOX_BOOL_PROP(inherit_parent_audio, "Inherit parent zone audio");
 			ImGui::TextDisabled("When enabled, unset music/ambience fall back along the parent zone chain. Disable to force silence in this zone.");
 		}

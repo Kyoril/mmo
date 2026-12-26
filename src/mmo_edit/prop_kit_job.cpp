@@ -400,26 +400,38 @@ namespace mmo
 				return false;
 			}
 
-			std::vector<String> kits;
 			const auto kitsIt = entry.find("kits");
-			if (kitsIt == entry.end() || !kitsIt->is_array())
+			const auto zoneIt = entry.find("zone");
+			const bool hasKits = kitsIt != entry.end();
+			const bool hasZone = zoneIt != entry.end();
+			if ((!hasKits && !hasZone) || (hasKits && !kitsIt->is_array()))
 			{
-				ELOG("Prop kit job: every assign entry needs a 'kits' array");
+				ELOG("Prop kit job: every assign entry needs a 'kits' array or a 'zone'");
 				return false;
 			}
 
-			for (const json& kitPath : *kitsIt)
+			if (hasZone && !zoneIt->is_number_unsigned())
 			{
-				if (!kitPath.is_string())
-				{
-					ELOG("Prop kit job: kit paths must be strings");
-					return false;
-				}
+				ELOG("Prop kit job: 'zone' must be a zone id");
+				return false;
+			}
 
-				kits.push_back(kitPath.get<String>());
-				if (!AssetRegistry::HasFile(kits.back()))
+			std::vector<String> kits;
+			if (hasKits)
+			{
+				for (const json& kitPath : *kitsIt)
 				{
-					WLOG("Prop kit job: assigned kit " << kits.back() << " does not exist");
+					if (!kitPath.is_string())
+					{
+						ELOG("Prop kit job: kit paths must be strings");
+						return false;
+					}
+
+					kits.push_back(kitPath.get<String>());
+					if (!AssetRegistry::HasFile(kits.back()))
+					{
+						WLOG("Prop kit job: assigned kit " << kits.back() << " does not exist");
+					}
 				}
 			}
 
@@ -455,7 +467,14 @@ namespace mmo
 				return false;
 			}
 
-			placement.kitPaths = kits;
+			if (hasKits)
+			{
+				placement.kitPaths = kits;
+			}
+			if (hasZone)
+			{
+				placement.zoneId = zoneIt->get<uint32>();
+			}
 
 			const std::unique_ptr<std::ostream> out = AssetRegistry::CreateNewFile(file);
 			if (!out)
@@ -469,7 +488,26 @@ namespace mmo
 			WriteWorldModelPlacement(writer, placement);
 			sink.Flush();
 
-			ILOG("Prop kit job: assigned " << kits.size() << " kit(s) to " << file);
+			ILOG("Prop kit job: " << file << " has " << placement.kitPaths.size() << " kit(s) and zone " << placement.zoneId);
+			return true;
+		}
+
+		/// Writes a changed world model back, as the world model editor's Save does.
+		bool saveWorldModel(const String& path, WorldModel& model)
+		{
+			model.RecalculateBoundingBox();
+			const std::unique_ptr<std::ostream> out = AssetRegistry::CreateNewFile(path);
+			if (!out)
+			{
+				ELOG("Prop kit job: cannot write world model " << path);
+				return false;
+			}
+
+			io::StreamSink sink{ *out };
+			io::Writer writer{ sink };
+			WorldModelSerializer serializer;
+			serializer.Serialize(model, writer);
+			sink.Flush();
 			return true;
 		}
 
@@ -568,20 +606,88 @@ namespace mmo
 				return true;
 			}
 
-			// As the world model editor's Save does
-			model.RecalculateBoundingBox();
-			const std::unique_ptr<std::ostream> out = AssetRegistry::CreateNewFile(path);
-			if (!out)
+			return saveWorldModel(path, model);
+		}
+
+		/// Replaces the areas (zones inside the building) of a world model.
+		bool setAreas(const json& entry)
+		{
+			String path;
+			const auto areasIt = entry.is_object() ? entry.find("areas") : entry.end();
+			if (!entry.is_object() || !readString(entry, "worldModel", path, true) || path.empty() ||
+				areasIt == entry.end() || !areasIt->is_array())
 			{
-				ELOG("Prop kit job: cannot write world model " << path);
+				ELOG("Prop kit job: every worldModelAreas entry needs a 'worldModel' and an 'areas' array");
 				return false;
 			}
 
-			io::StreamSink sink{ *out };
-			io::Writer writer{ sink };
-			WorldModelSerializer serializer;
-			serializer.Serialize(model, writer);
-			sink.Flush();
+			std::vector<WorldModelArea> areas;
+			for (const json& areaEntry : *areasIt)
+			{
+				WorldModelArea area;
+				if (!areaEntry.is_object() || !readString(areaEntry, "name", area.name, false))
+				{
+					ELOG("Prop kit job: areas must be objects");
+					return false;
+				}
+
+				if (const auto zoneIt = areaEntry.find("zone"); zoneIt != areaEntry.end())
+				{
+					if (!zoneIt->is_number_unsigned())
+					{
+						ELOG("Prop kit job: 'zone' must be a zone id");
+						return false;
+					}
+
+					area.zoneId = zoneIt->get<uint32>();
+				}
+
+				const auto volumesIt = areaEntry.find("volumes");
+				if (volumesIt == areaEntry.end() || !volumesIt->is_array() || volumesIt->empty())
+				{
+					ELOG("Prop kit job: area '" << area.name << "' of " << path << " needs 'volumes'");
+					return false;
+				}
+
+				for (const json& volumeEntry : *volumesIt)
+				{
+					String name;
+					Vector3 min;
+					Vector3 max;
+					if (!volumeEntry.is_object() || !volumeEntry.contains("min") || !volumeEntry.contains("max") ||
+						!readString(volumeEntry, "name", name, false) ||
+						!readVector3(volumeEntry, "min", min) || !readVector3(volumeEntry, "max", max))
+					{
+						ELOG("Prop kit job: volumes must be objects with 'min' and 'max'");
+						return false;
+					}
+
+					if (min.x >= max.x || min.y >= max.y || min.z >= max.z)
+					{
+						ELOG("Prop kit job: volume '" << name << "' of " << path << " has a 'min' above its 'max'");
+						return false;
+					}
+
+					area.volumes.push_back(ContainmentVolume::FromAABB(AABB(min, max), name));
+				}
+
+				areas.push_back(std::move(area));
+			}
+
+			// Read straight from disk, a cached manager instance could be stale
+			WorldModel model;
+			if (!loadWorldModel(path, model))
+			{
+				return false;
+			}
+
+			model.GetAreas() = std::move(areas);
+			if (!saveWorldModel(path, model))
+			{
+				return false;
+			}
+
+			ILOG("Prop kit job: " << path << " has " << model.GetAreas().size() << " area(s)");
 			return true;
 		}
 
@@ -908,6 +1014,13 @@ namespace mmo
 			return false;
 		}
 
+		const auto areasIt = job.find("worldModelAreas");
+		if (areasIt != job.end() && !areasIt->is_array())
+		{
+			ELOG("Prop kit job: 'worldModelAreas' must be an array");
+			return false;
+		}
+
 		bool success = true;
 
 		if (hasKit)
@@ -959,6 +1072,14 @@ namespace mmo
 		if (removeIt != job.end())
 		{
 			success = removeMeshRefs(*removeIt) && success;
+		}
+
+		if (areasIt != job.end())
+		{
+			for (const json& entry : *areasIt)
+			{
+				success = setAreas(entry) && success;
+			}
 		}
 
 		return success;

@@ -1,0 +1,27 @@
+{
+  "worldModelAreas": [
+    {
+      "worldModel": "Models/FalwynPlains/Buildings/Oakenshire_Inn_001.hwmo",
+      "areas": [
+        {"name": "Interior", "volumes": [
+          {"name": "Main House", "min": [-11.6, 1.7, -10.3], "max": [11.4, 14.8, 9.4]},
+          {"name": "Side Entrance", "min": [11.3, 1.7, -3.7], "max": [16.7, 9.4, 2.4]},
+          {"name": "Cellar", "min": [-7.3, -1.8, -8.8], "max": [11.3, 1.8, 4.8]}
+        ]}
+      ]
+    },
+    {
+      "worldModel": "Models/Haven/Buildings/Haven_House_13.hwmo",
+      "areas": [
+        {"name": "Interior", "zone": 30, "volumes": [
+          {"name": "Lower Floors", "min": [-6.17, 5.9, -2.56], "max": [9.17, 14.1, 4.83]},
+          {"name": "Upper Floor", "min": [1.08, 14.0, -3.66], "max": [9.17, 17.64, 4.83]}
+        ]}
+      ]
+    }
+  ],
+  "assign": [
+    {"world": "Development", "uniqueId": "4555430321098860313", "zone": 28},
+    {"world": "Development", "uniqueId": "16993675843334950993", "zone": 29}
+  ]
+}
