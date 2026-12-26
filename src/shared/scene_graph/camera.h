@@ -49,6 +49,14 @@ namespace mmo
 		, public NonCopyable
 	{
 	public:
+		/// @brief Near clip plane, in metres, of a camera that looks over a whole world (game client, world editor).
+		/// @details The depth buffer resolves roughly distance^2 / (near * 2^24). The default of 1 cm leaves only
+		///	         6 cm at 100 m, 0.5 m at 300 m and 9 m at 1.2 km: overlapping meshes z-fight, and at the seams
+		///	         of the distant terrain the skirts below the ground win over the ground. At 20 cm that error is
+		///	         20 times smaller, and nothing of the world gets that close to the camera.
+		static constexpr float WorldNearClipDistance = 0.2f;
+
+	public:
 		Camera(const String& name);
 
 	public:
