@@ -23,6 +23,9 @@ namespace mmo
 
 		void RegisterPacketHandlers(Player& player, Player::PacketHandlerHandleContainer& handlers) override;
 
+		/// @copydoc RealmModule::OnHubReturned
+		void OnHubReturned(Player& player) override;
+
 		void OnEnteredWorld(Player& player) override;
 
 		void OnLeftWorld(Player& player) override;

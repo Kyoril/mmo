@@ -77,6 +77,10 @@ namespace mmo
 		/// The player's character arrived on a world node after a map or shard change.
 		virtual void OnWorldChanged(Player& player, World& world) {}
 
+		/// Another hub has taken over: the module tells its service what this player has there. The services open afterwards. Called for
+		/// every session, also for one that plays nobody. Runs even while the module is unavailable.
+		virtual void OnHubReturned(Player& player) {}
+
 		/// The world node reported how the player's character is doing. The character data is up to date.
 		/// @param nearbyMembers Members of its group who see the character themselves.
 		virtual void OnStatsReported(Player& player, const std::vector<uint64>& nearbyMembers) {}
@@ -140,6 +144,14 @@ namespace mmo
 						(*continuation)();
 					}
 				});
+			}
+		}
+
+		void OnHubReturned(Player& player) const
+		{
+			for (const auto& module : m_modules)
+			{
+				module->OnHubReturned(player);
 			}
 		}
 

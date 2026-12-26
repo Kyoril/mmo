@@ -37,6 +37,9 @@ namespace mmo
 		/// @returns The room, which is the old one for a character that already has one.
 		RoomId Add(const RoomMember& member);
 
+		/// Puts a character into the room it had before this hub, whether it is full or not. It must not have one yet.
+		void Restore(const RoomMember& member, RoomId room);
+
 		/// Takes a character out of its room. Harmless without one.
 		void Remove(uint64 character);
 
@@ -61,6 +64,7 @@ namespace mmo
 		};
 
 	private:
+		void Insert(const RoomMember& member, RoomId id);
 		[[nodiscard]] RoomId ChooseRoom(const RoomMember& member);
 
 	private:

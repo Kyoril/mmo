@@ -5,6 +5,7 @@
 #include "base/utilities.h"
 #include "log/default_log_levels.h"
 
+#include <ranges>
 #include <algorithm>
 #include <limits>
 #include <utility>
@@ -372,6 +373,10 @@ namespace mmo
 
 		group.leader = leader;
 		group.members = members;
+		if (m_isGathering)
+		{
+			return;
+		}
 		if (hasLostMembers)
 		{
 			ServeQueue();
@@ -434,6 +439,7 @@ namespace mmo
 	void ShardService::OnNodeLost(const NodeId node)
 	{
 		m_retiring.erase(node);
+		std::erase_if(m_returning, [node](const auto& entry) { return entry.second.node == node; });
 		std::vector<Assignment> waiting;
 		const std::vector<InstanceId> lost = m_directory.RemoveNode(node);
 		ForgetLostDepartures();
@@ -469,6 +475,71 @@ namespace mmo
 	void ShardService::OnShardReturned(const NodeId node, const InstanceId id, const MapId mapId, const bool isDungeon)
 	{
 		m_directory.AddReturned(id, mapId, node, isDungeon, m_now());
+	}
+
+	void ShardService::Gather(const uint64 lastMove)
+	{
+		m_isGathering = true;
+		m_lastMove = lastMove;
+	}
+
+	void ShardService::AddReturned(const PlaceReturned& place)
+	{
+		if (!TakeReturned(place))
+		{
+			m_returning.insert_or_assign(place.character, place);
+		}
+	}
+
+	bool ShardService::TakeReturned(const PlaceReturned& place)
+	{
+		if (m_directory.Locate(place.instance))
+		{
+			m_directory.Enter(place.character, place.instance, static_cast<LocaleIndex>(place.locale), m_now());
+		}
+		else if (const std::optional<ShardDirectory::Location> dungeon = m_directory.LocateDungeon(place.instance))
+		{
+			m_directory.EnterDungeon(place.character, dungeon->node, dungeon->mapId, place.instance, m_now());
+		}
+		else
+		{
+			return false;
+		}
+
+		if (place.isInWorld != 0)
+		{
+			OnEntered(place.character);
+		}
+		placeReturned(place.character);
+		return true;
+	}
+
+	void ShardService::OnNodeReturned(const NodeId node)
+	{
+		std::vector<PlaceReturned> places;
+		for (const PlaceReturned& place : std::views::values(m_returning))
+		{
+			if (place.node == node)
+			{
+				places.push_back(place);
+			}
+		}
+
+		for (const PlaceReturned& place : places)
+		{
+			m_returning.erase(place.character);
+			if (!TakeReturned(place))
+			{
+				WLOG("Character " << log_hex_digit(place.character) << " was in instance " << place.instance << ", which world node " << node << " does not have any more");
+			}
+		}
+	}
+
+	void ShardService::Open(const std::vector<NodeId>& awaited)
+	{
+		m_isGathering = false;
+		std::erase_if(m_returning, [&awaited](const auto& entry) { return std::ranges::find(awaited, entry.second.node) == awaited.end(); });
+		ServeQueue();
 	}
 
 	void ShardService::OnShardOpened(const InstanceId id)
@@ -527,6 +598,11 @@ namespace mmo
 
 	void ShardService::Update()
 	{
+		if (m_isGathering)
+		{
+			return;
+		}
+
 		const GameTime now = m_now();
 		UpdateRetiring();
 
@@ -599,6 +675,11 @@ namespace mmo
 
 	std::optional<ClosingRefusal> ShardService::CloseShard(const InstanceId id, const GameTime countdown)
 	{
+		if (m_isGathering)
+		{
+			return ClosingRefusal{ ClosingRefusal::Reason::UnknownShard };
+		}
+
 		using Reason = ClosingRefusal::Reason;
 
 		const std::optional<ShardDirectory::Location> shard = m_directory.Locate(id);
@@ -873,6 +954,11 @@ namespace mmo
 
 	std::variant<RetirePlan, RetireRefusal> ShardService::RetireNode(const NodeId node, const GameTime countdown)
 	{
+		if (m_isGathering)
+		{
+			return RetireRefusal{ RetireRefusal::Reason::UnknownNode };
+		}
+
 		using Reason = RetireRefusal::Reason;
 
 		const std::vector<NodeInfo> nodes = m_directory.ListNodes();
@@ -1540,6 +1626,7 @@ namespace mmo
 
 		// Wherever the character goes now, it left the node that was asked to send it. A place held
 		// because its shard closes stays.
+		m_returning.erase(characterGuid);
 		const bool wasMoving = m_moves.erase(characterGuid) > 0;
 		const bool wasDeparting = m_departures.erase(characterGuid) > 0;
 		if ((wasMoving || wasDeparting) && !m_heldFor.contains(characterGuid))
@@ -1680,6 +1767,11 @@ namespace mmo
 
 	void ShardService::ServeQueue()
 	{
+		if (m_isGathering)
+		{
+			return;
+		}
+
 		GatherGroups();
 		MaintainClosings();
 		ServeLogins();

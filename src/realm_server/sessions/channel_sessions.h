@@ -31,6 +31,9 @@ namespace mmo
 		/// A session no longer plays the character. Harmless if a newer session does.
 		void Remove(uint64 character, uint64 session);
 
+		/// Gets the channels of a character.
+		[[nodiscard]] std::vector<ChannelRoom> GetChannels(uint64 character) const;
+
 		/// Gets the characters in a room.
 		[[nodiscard]] const std::unordered_set<uint64>& GetMembers(uint32 channel, uint32 room) const;
 

@@ -324,6 +324,13 @@ namespace mmo
 		/// Gets the number placement knows the stay of the character under, 0 if it is nowhere.
 		[[nodiscard]] uint64 GetPlacementSession() const { return m_placement.session; }
 
+		/// Describes for a new hub where the character is or is on its way to, or that it waits in the login queue.
+		/// @returns Nothing without a character, or in between two maps: it asks for a new place then.
+		[[nodiscard]] std::optional<PlaceReturned> GetPlace() const;
+
+		/// Whether the client shows that its shard closes.
+		[[nodiscard]] bool IsWorldClosingShown() const { return m_isClosingShown; }
+
 		/// Whether the character entered the world and did not leave it since, also while it changes maps.
 		[[nodiscard]] bool IsInGame() const { return m_isInGame; }
 

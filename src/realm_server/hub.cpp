@@ -100,6 +100,7 @@ namespace mmo
 
 		m_nodeServer.Gather();
 		m_directory.GetClaims().Gather();
+		m_placement.Gather(records.GetFirstLink());
 
 		// Before anything lets the io service run, so that no node is missed.
 		ConnectNodes();
@@ -129,6 +130,7 @@ namespace mmo
 			m_records.OnLost(LinkKind::Node, node);
 			m_nodeServer.OnMissing(node);
 			m_directory.GetClaims().OnNodeLost(node);
+			m_placement.GetShards().OnNodeLost(node);
 		});
 		m_connections += m_gathering.opened.connect([this]()
 		{
@@ -136,6 +138,10 @@ namespace mmo
 			const std::vector<NodeId> awaited = m_gathering.GetAwaitedNodes();
 			m_nodeServer.Open(awaited);
 			m_directory.GetClaims().Open(awaited);
+			m_friends.OnServicesOpen();
+			m_groups.OnServicesOpen(m_context.timers.GetNow());
+			m_guilds.OnServicesOpen();
+			m_placement.Open(awaited);
 			if (m_hubServer)
 			{
 				m_hubServer->Open();
@@ -201,6 +207,7 @@ namespace mmo
 		m_connections += m_nodeServer.reported.connect([this](const NodeId node)
 		{
 			m_directory.GetClaims().OnNodeReturned(node);
+			m_placement.GetShards().OnNodeReturned(node);
 			m_gathering.OnReported(LinkKind::Node, node);
 		});
 		m_connections += m_nodeServer.instanceReturned.connect([this, &shards](const NodeId node, const InstanceId& id, const MapId map)

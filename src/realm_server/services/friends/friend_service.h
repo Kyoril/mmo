@@ -27,6 +27,11 @@ namespace mmo
 	public:
 		explicit FriendService(MessageBus& bus, AsyncFriendDatabase& database);
 
+	public:
+		/// Everybody who was online before this hub has been heard of. Each gets the list once, because friends may have come
+		/// or gone meanwhile.
+		void OnServicesOpen();
+
 	private:
 		struct List
 		{

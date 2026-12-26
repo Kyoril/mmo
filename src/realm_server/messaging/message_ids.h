@@ -190,6 +190,8 @@ namespace mmo
 		CharactersReturned,
 		ClaimsReturned,
 		WorkerReported,
-		KickCharacter
+		KickCharacter,
+		GroupReturned,
+		PlaceReturned
 	};
 }

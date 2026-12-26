@@ -498,4 +498,13 @@ namespace mmo
 		}
 		return !members.empty();
 	}
+
+	void GroupModule::OnHubReturned(Player& player)
+	{
+		const GroupRoster* const roster = player.HasCharacterGuid() ? m_sessions.GetRoster(player.GetCharacterGuid()) : nullptr;
+		if (roster)
+		{
+			SendToService(GroupReturned{ roster->group });
+		}
+	}
 }

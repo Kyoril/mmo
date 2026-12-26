@@ -173,6 +173,7 @@ namespace mmo
 		m_playerManager.Report();
 		m_worldManager.GetCharacterClaims().Report();
 		m_nodeLinks.Report();
+		m_playerManager.ForEachPlayer([this](Player& player) { m_modules.OnHubReturned(player); });
 		m_context.bus.Send(m_context.bus.GetWorker(), Endpoint::Service(ServiceId::Gate), WorkerReported{});
 		if (m_playerServer)
 		{

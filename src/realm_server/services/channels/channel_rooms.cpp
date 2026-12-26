@@ -2,6 +2,8 @@
 
 #include "channel_rooms.h"
 
+#include "base/macros.h"
+
 #include <tuple>
 
 namespace mmo
@@ -39,6 +41,12 @@ namespace mmo
 		}
 
 		const RoomId id = ChooseRoom(member);
+		Insert(member, id);
+		return id;
+	}
+
+	void ChannelRooms::Insert(const RoomMember& member, const RoomId id)
+	{
 		Room& room = m_rooms[id];
 		++room.members;
 		++room.languages[member.language];
@@ -48,7 +56,12 @@ namespace mmo
 		}
 
 		m_places[member.character] = { id, member };
-		return id;
+	}
+
+	void ChannelRooms::Restore(const RoomMember& member, const RoomId room)
+	{
+		ASSERT(!Find(member.character));
+		Insert(member, room);
 	}
 
 	void ChannelRooms::Remove(const uint64 character)

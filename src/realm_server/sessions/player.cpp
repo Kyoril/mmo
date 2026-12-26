@@ -2877,6 +2877,37 @@ namespace mmo
 		});
 	}
 
+	std::optional<PlaceReturned> Player::GetPlace() const
+	{
+		if (m_queued.session != 0)
+		{
+			return PlaceReturned{ m_queued.character, m_queued.session };
+		}
+		if (m_placement.session == 0 || !m_characterData)
+		{
+			return std::nullopt;
+		}
+
+		PlaceReturned place{ m_placement.character, m_placement.session };
+		place.locale = static_cast<uint8>(m_locale);
+		if (const std::shared_ptr<World> next = m_joiningWorld.lock())
+		{
+			place.instance = m_characterData->instanceId;
+			place.node = next->GetNodeId();
+			return place;
+		}
+
+		const std::shared_ptr<World> world = m_world.lock();
+		if (!world)
+		{
+			return std::nullopt;
+		}
+		place.instance = m_instanceId;
+		place.node = world->GetNodeId();
+		place.isInWorld = 1;
+		return place;
+	}
+
 	void Player::StopWaiting()
 	{
 		if (m_queued.session != 0)

@@ -4,6 +4,7 @@
 
 #include "log/default_log_levels.h"
 
+#include <ranges>
 #include <stdexcept>
 
 namespace mmo
@@ -37,7 +38,7 @@ namespace mmo
 		bus.Answer<FindGuild>(Self, [this](Endpoint, const FindGuild& request, const std::function<void(GuildFound)>& answer) { answer(Find(request.guild)); });
 
 		bus.Subscribe<CharacterOnline>(Self, [this](const CharacterOnline& event) { OnOnline(event); });
-		bus.Subscribe<CharacterInWorld>(Self, [this](const CharacterInWorld& event) { OnInWorld(event.character); });
+		bus.Subscribe<CharacterInWorld>(Self, [this](const CharacterInWorld& event) { OnInWorld(event); });
 		bus.Subscribe<CharacterOffline>(Self, [this](const CharacterOffline& event) { OnOffline(event); });
 		bus.Subscribe<CharacterLevelChanged>(Self, [this](const CharacterLevelChanged& event) { OnLevelChanged(event); });
 		bus.Subscribe<CharacterRenamed>(Self, [this](const CharacterRenamed& event) { OnRenamed(event); });
@@ -380,6 +381,18 @@ namespace mmo
 		return it != m_guilds.end() ? GuildFound{ 1, it->second.guild.GetName() } : GuildFound{};
 	}
 
+	void GuildService::OnServicesOpen()
+	{
+		for (const auto& [character, online] : m_online)
+		{
+			SendMembership(character, online);
+		}
+		for (const OwnedGuild& owned : std::views::values(m_guilds))
+		{
+			SendWorkersToAll(owned);
+		}
+	}
+
 	void GuildService::OnOnline(const CharacterOnline& event)
 	{
 		OwnedGuild* const owned = FindGuildOf(event.character);
@@ -390,6 +403,16 @@ namespace mmo
 		online->second.worker = event.worker;
 		online->second.session = event.session;
 		online->second.profile = event.profile;
+		if (event.isReturning && isNew)
+		{
+			// The workers are told when everybody is known.
+			if (owned)
+			{
+				owned->guild.SetLevel(event.character, event.profile.level);
+				++owned->workers[event.worker];
+			}
+			return;
+		}
 		SendMembership(event.character, online->second);
 
 		if (owned)
@@ -410,18 +433,18 @@ namespace mmo
 		}
 	}
 
-	void GuildService::OnInWorld(const uint64 character)
+	void GuildService::OnInWorld(const CharacterInWorld& event)
 	{
-		const auto online = m_online.find(character);
+		const auto online = m_online.find(event.character);
 		if (online == m_online.end() || online->second.isAnnounced)
 		{
 			return;
 		}
 
 		online->second.isAnnounced = true;
-		if (const OwnedGuild* const owned = FindGuildOf(character))
+		if (const OwnedGuild* const owned = FindGuildOf(event.character); owned && !event.isReturning)
 		{
-			Announce(*owned, guild_event::LoggedIn, { online->second.profile.name }, character);
+			Announce(*owned, guild_event::LoggedIn, { online->second.profile.name }, event.character);
 		}
 	}
 

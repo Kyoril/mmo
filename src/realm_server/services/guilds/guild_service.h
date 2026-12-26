@@ -32,6 +32,10 @@ namespace mmo
 		/// Whether all guilds are loaded.
 		[[nodiscard]] bool IsLoaded() const { return m_isLoaded; }
 
+	public:
+		/// Everybody who was online before this hub has been heard of. Tells the workers the guilds of their characters.
+		void OnServicesOpen();
+
 	private:
 		struct OwnedGuild
 		{
@@ -74,7 +78,7 @@ namespace mmo
 		[[nodiscard]] GuildFound Find(uint64 guildId) const;
 
 		void OnOnline(const CharacterOnline& event);
-		void OnInWorld(uint64 character);
+		void OnInWorld(const CharacterInWorld& event);
 		void OnOffline(const CharacterOffline& event);
 		void OnLevelChanged(const CharacterLevelChanged& event);
 		void OnRenamed(const CharacterRenamed& event);

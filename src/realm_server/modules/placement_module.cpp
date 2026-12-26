@@ -9,6 +9,7 @@
 
 #include "game/gm_level.h"
 #include "game/shard_list.h"
+#include "game/world_closing_notice.h"
 #include "game_protocol/game_protocol.h"
 #include "log/default_log_levels.h"
 #include "proto_data/project.h"
@@ -339,5 +340,19 @@ namespace mmo
 			player.SendSystemMessage("The node stays. Shards that are closing already do close.");
 		});
 		return PacketParseResult::Pass;
+	}
+
+	void PlacementModule::OnHubReturned(Player& player)
+	{
+		if (const std::optional<PlaceReturned> place = player.GetPlace())
+		{
+			m_bus.Send(m_bus.GetWorker(), Placement, *place);
+		}
+
+		// Countdowns ended with the last hub.
+		if (player.IsWorldClosingShown())
+		{
+			player.SendWorldClosing(game::world_closing_notice::StaysOpen, 0, String());
+		}
 	}
 }

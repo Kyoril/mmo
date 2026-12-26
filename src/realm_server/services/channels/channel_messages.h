@@ -42,6 +42,16 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(sender) >> io::read_container<uint16>(text); }
 	};
 
+	/// The room of a character in a channel.
+	struct ChannelRoom
+	{
+		uint32 channel = 0;
+		uint32 room = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint32>(channel) << io::write<uint32>(room); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint32>(channel) >> io::read<uint32>(room)); }
+	};
+
 	/// Worker to channels: a character entered the world and joins its channels. Answered with ChannelsEntered.
 	struct EnterChannels
 	{
@@ -54,14 +64,18 @@ namespace mmo
 		uint64 group = 0;
 		uint8 language = 0;
 
+		/// The channels it is in already, because another hub has taken over. It stays in exactly these, and there is no answer.
+		std::vector<ChannelRoom> current;
+
 		void Write(io::Writer& writer) const
 		{
 			writer << io::write<uint64>(character) << io::write<uint64>(session) << io::write<uint64>(group) << io::write<uint8>(language);
+			WriteList(writer, current);
 		}
 
 		[[nodiscard]] bool Read(io::Reader& reader)
 		{
-			return reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> io::read<uint64>(group) >> io::read<uint8>(language);
+			return (reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> io::read<uint64>(group) >> io::read<uint8>(language)) && ReadList(reader, current);
 		}
 	};
 

@@ -31,6 +31,9 @@ namespace mmo
 
 		void OnLoadingAborted(Player& player, uint64 characterGuid) override;
 
+		/// @copydoc RealmModule::OnHubReturned
+		void OnHubReturned(Player& player) override;
+
 		void OnEnteredWorld(Player& player) override;
 
 		void OnWorldChanged(Player& player, World& world) override;
