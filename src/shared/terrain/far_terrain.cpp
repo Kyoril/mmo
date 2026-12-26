@@ -180,7 +180,7 @@ namespace mmo
 					continue;
 				}
 
-				DestroyEntry(it->second);
+				DestroyEntry(it->first, it->second);
 				it = m_entries.erase(it);
 			}
 
@@ -224,7 +224,7 @@ namespace mmo
 		{
 			for (auto& [key, entry] : m_entries)
 			{
-				DestroyEntry(entry);
+				DestroyEntry(key, entry);
 			}
 			m_entries.clear();
 
@@ -327,14 +327,16 @@ namespace mmo
 			// Hidden until the next Update decides whether the full-resolution page already covers it.
 			entry.page->SetVisible(false);
 			entry.state = EntryState::Ready;
+			m_terrain.SetDistantStandIn(x, z, true);
 		}
 
-		void FarTerrain::DestroyEntry(Entry& entry)
+		void FarTerrain::DestroyEntry(const uint32 key, Entry& entry)
 		{
 			if (entry.page)
 			{
 				entry.page->DetachFromParent();
 				entry.page.reset();
+				m_terrain.SetDistantStandIn(key & 0xffff, key >> 16, false);
 			}
 
 			if (entry.node)

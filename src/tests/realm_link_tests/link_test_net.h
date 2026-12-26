@@ -296,5 +296,18 @@ namespace mmo
 			}
 			return condition();
 		}
+
+		/// Lets one second pass, enough for the next attempt to connect, and then stops the clock until the condition holds.
+		/// For who has to be back in time: on a busy computer PassUntil can use up that time before the login is through.
+		template<class Condition>
+		[[nodiscard]] bool ReconnectUntil(Condition condition)
+		{
+			Pass(constants::OneSecond);
+			return RunUntil([this, &condition]()
+			{
+				Update();
+				return condition();
+			});
+		}
 	};
 }

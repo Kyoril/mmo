@@ -317,7 +317,7 @@ TEST_CASE_METHOD(NodeFixture, "A node that returns within five seconds goes on",
 	node.SendInstance(auth::world_realm_packet::InstanceCreated, MakeId(2));
 	Pass(constants::OneSecond * 2);
 	wire.SetBroken(false);
-	REQUIRE(PassUntil([&]() { return !opened.empty() && !node.orders.empty(); }));
+	REQUIRE(ReconnectUntil([&]() { return !opened.empty() && !node.orders.empty(); }));
 	CHECK(opened == std::vector<InstanceId>{ MakeId(2) });
 	CHECK(instances[loggedIn[0]] == 1);
 	CHECK(node.orders == std::vector<uint8>{ auth::realm_world_packet::CreateShard });

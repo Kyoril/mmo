@@ -49,12 +49,26 @@ namespace mmo
 			/// @brief R value of a texel on which the ocean is drawn.
 			constexpr uint8 OceanDrawn = 255;
 
+			/// @brief How many texels the ocean of a page the distant terrain stands in for stays away
+			///			from a loaded page's quads without ocean whose ground lies below the sea level,
+			///			straight across the border.
+			/// @remark Nothing says where such a page has ocean, so it counts as ocean everywhere and its
+			///			land hides it. But the renderer reads the mask at the vertices of its mesh, whose
+			///			cells are about 2 % of the distance wide, and would carry that ocean over the
+			///			border onto the low ground. Higher ground hides it, and there the ocean has to
+			///			reach the border: it may be a coast.
+			constexpr uint32 DistantCutTexels = 4;
+
 			/// @brief What the terrain knows about the page under a texel.
 			enum class PageState : uint8
 			{
 				/// @brief Off the map, or not prepared/streamed yet: treated as open ocean (the depth
 				///			test against the distant terrain hides it under land).
 				Unavailable,
+
+				/// @brief Not prepared either, but the distant terrain draws its ground: open ocean, except
+				///			beside low ground without ocean of a prepared page (see DistantCutTexels).
+				DistantTerrain,
 
 				/// @brief A page without a page file: open ocean everywhere.
 				OceanPlaceholder,
@@ -132,9 +146,102 @@ namespace mmo
 				outG = EncodeDepth(seaLevel, height);
 			}
 
+			/// @brief The page index a global quad index lies in, also for quads before the first page.
+			[[nodiscard]] inline int64 PageOfQuad(const int64 quad)
+			{
+				return (quad >= 0 ? quad : quad - (QuadsPerPageSide - 1)) / QuadsPerPageSide;
+			}
+
+			/// @brief Whether any corner of a page's quad lies below the sea level.
+			[[nodiscard]] inline bool IsGroundBelowSea(const PageSource& page, const uint32 localQuadX, const uint32 localQuadZ, const float seaLevel)
+			{
+				if (page.heights == nullptr)
+				{
+					return false;
+				}
+
+				constexpr uint32 side = constants::OuterVerticesPerPageSide;
+				const float* corner = page.heights + localQuadX + static_cast<size_t>(localQuadZ) * side;
+				return std::min({ corner[0], corner[1], corner[side], corner[side + 1] }) < seaLevel;
+			}
+
+			/// @brief Takes the ocean off the texels of DistantTerrain pages within DistantCutTexels of a page
+			///			border behind which there is low ground without ocean, along one axis. Texels cut along
+			///			the other axis before count as such ground too, which covers the corners.
+			/// @param alongX Whether to step along X, across the borders between pages beside each other in X.
+			/// @param pages The pages under the window, row by row.
+			/// @param windowPagesX Pages under the window along X.
+			/// @param windowPagesZ Pages under the window along Z.
+			/// @param offsetX Quads from the first page's corner to the window along X.
+			/// @param offsetZ Quads from the first page's corner to the window along Z.
+			/// @param texelsPerSide Window size in texels.
+			/// @param seaLevel World Y of the ocean surface.
+			/// @param rg The mask.
+			inline void CutDistantOcean(const bool alongX, const std::vector<PageSource>& pages, const uint32 windowPagesX, const uint32 windowPagesZ,
+				const uint32 offsetX, const uint32 offsetZ, const uint32 texelsPerSide, const float seaLevel, std::vector<uint8>& rg)
+			{
+				const uint32 pageCount = alongX ? windowPagesX : windowPagesZ;
+				const uint32 offset = alongX ? offsetX : offsetZ;
+				const uint32 sideOffset = alongX ? offsetZ : offsetX;
+
+				const auto oceanAt = [&rg, alongX, texelsPerSide](const uint32 along, const uint32 side) -> uint8&
+				{
+					const size_t texel = alongX ? along + static_cast<size_t>(side) * texelsPerSide : side + static_cast<size_t>(along) * texelsPerSide;
+					return rg[texel * ChannelsPerTexel];
+				};
+				const auto pageAt = [&pages, alongX, windowPagesX](const uint32 along, const uint32 side) -> const PageSource&
+				{
+					return pages[alongX ? along + static_cast<size_t>(side) * windowPagesX : side + static_cast<size_t>(along) * windowPagesX];
+				};
+				const auto isLowAndDry = [&](const PageSource& page, const uint32 along, const uint32 side)
+				{
+					if (oceanAt(along, side) != 0)
+					{
+						return false;
+					}
+
+					const uint32 localAlong = (offset + along) % QuadsPerPageSide;
+					const uint32 localSide = (sideOffset + side) % QuadsPerPageSide;
+					return page.state == PageState::DistantTerrain
+						|| IsGroundBelowSea(page, alongX ? localAlong : localSide, alongX ? localSide : localAlong, seaLevel);
+				};
+
+				for (uint32 page = 1; page < pageCount; ++page)
+				{
+					// The first texel behind the border.
+					const uint32 border = page * QuadsPerPageSide - offset;
+					if (border >= texelsPerSide)
+					{
+						break;
+					}
+
+					for (uint32 side = 0; side < texelsPerSide; ++side)
+					{
+						const uint32 sidePage = (sideOffset + side) / QuadsPerPageSide;
+						const PageSource& before = pageAt(page - 1, sidePage);
+						const PageSource& behind = pageAt(page, sidePage);
+
+						if (behind.state == PageState::DistantTerrain && isLowAndDry(before, border - 1, side))
+						{
+							for (uint32 i = border; i < std::min(border + DistantCutTexels, texelsPerSide); ++i)
+							{
+								oceanAt(i, side) = 0;
+							}
+						}
+						else if (before.state == PageState::DistantTerrain && isLowAndDry(behind, border, side))
+						{
+							for (uint32 i = border; i > 0 && i + DistantCutTexels > border; --i)
+							{
+								oceanAt(i - 1, side) = 0;
+							}
+						}
+					}
+				}
+			}
+
 			/// @brief Builds a camera-centred ocean mask window.
-			/// @tparam ResolvePage Callable `PageSource(uint32 pageX, uint32 pageZ)`, only invoked for
-			///			page indices inside [0, pagesX) x [0, pagesZ).
+			/// @tparam ResolvePage Callable `PageSource(uint32 pageX, uint32 pageZ)`, invoked once per page
+			///			under the window, only for page indices inside [0, pagesX) x [0, pagesZ).
 			/// @param centerX World X the window is centred on.
 			/// @param centerZ World Z the window is centred on.
 			/// @param texelsPerSide Window size in texels (= water quads) per side.
@@ -153,8 +260,6 @@ namespace mmo
 				// boundary, so it is also a quad boundary and the snap below is exact there.
 				const int64 halfQuadsX = static_cast<int64>(pagesX / 2) * QuadsPerPageSide;
 				const int64 halfQuadsZ = static_cast<int64>(pagesZ / 2) * QuadsPerPageSide;
-				const int64 totalQuadsX = static_cast<int64>(pagesX) * QuadsPerPageSide;
-				const int64 totalQuadsZ = static_cast<int64>(pagesZ) * QuadsPerPageSide;
 
 				const int64 firstQuadX = static_cast<int64>(std::floor(static_cast<double>(centerX) / TexelSize)) + halfQuadsX - static_cast<int64>(texelsPerSide / 2);
 				const int64 firstQuadZ = static_cast<int64>(std::floor(static_cast<double>(centerZ) / TexelSize)) + halfQuadsZ - static_cast<int64>(texelsPerSide / 2);
@@ -164,41 +269,45 @@ namespace mmo
 
 				outRG.resize(static_cast<size_t>(texelsPerSide) * texelsPerSide * ChannelsPerTexel);
 
-				// Texels run along page rows, so the page view is resolved once per run.
-				int64 cachedPageX = -1;
-				int64 cachedPageZ = -1;
-				PageSource cachedPage;
+				// The pages under the window. Off the map: open ocean to the horizon.
+				const int64 firstPageX = PageOfQuad(firstQuadX);
+				const int64 firstPageZ = PageOfQuad(firstQuadZ);
+				const uint32 windowPagesX = static_cast<uint32>(PageOfQuad(firstQuadX + texelsPerSide) - firstPageX) + 1;
+				const uint32 windowPagesZ = static_cast<uint32>(PageOfQuad(firstQuadZ + texelsPerSide) - firstPageZ) + 1;
+				std::vector<PageSource> pages(static_cast<size_t>(windowPagesX) * windowPagesZ);
+				for (uint32 z = 0; z < windowPagesZ; ++z)
+				{
+					for (uint32 x = 0; x < windowPagesX; ++x)
+					{
+						const int64 pageX = firstPageX + x;
+						const int64 pageZ = firstPageZ + z;
+						if (pageX >= 0 && pageZ >= 0 && pageX < static_cast<int64>(pagesX) && pageZ < static_cast<int64>(pagesZ))
+						{
+							pages[static_cast<size_t>(z) * windowPagesX + x] = resolvePage(static_cast<uint32>(pageX), static_cast<uint32>(pageZ));
+						}
+					}
+				}
+
+				// Quads from the minimum corner of the first page to the window.
+				const uint32 offsetX = static_cast<uint32>(firstQuadX - firstPageX * QuadsPerPageSide);
+				const uint32 offsetZ = static_cast<uint32>(firstQuadZ - firstPageZ * QuadsPerPageSide);
 
 				for (uint32 tz = 0; tz < texelsPerSide; ++tz)
 				{
-					const int64 gz = firstQuadZ + tz;
+					const uint32 qz = offsetZ + tz;
+					const PageSource* pageRow = pages.data() + static_cast<size_t>(qz / QuadsPerPageSide) * windowPagesX;
 					uint8* row = outRG.data() + static_cast<size_t>(tz) * texelsPerSide * ChannelsPerTexel;
 
 					for (uint32 tx = 0; tx < texelsPerSide; ++tx)
 					{
-						const int64 gx = firstQuadX + tx;
+						const uint32 qx = offsetX + tx;
 						uint8* texel = row + static_cast<size_t>(tx) * ChannelsPerTexel;
-
-						if (gx < 0 || gz < 0 || gx >= totalQuadsX || gz >= totalQuadsZ)
-						{
-							// Off the map: open ocean to the horizon.
-							texel[0] = OceanDrawn;
-							texel[1] = 255;
-							continue;
-						}
-
-						const int64 pageX = gx / QuadsPerPageSide;
-						const int64 pageZ = gz / QuadsPerPageSide;
-						if (pageX != cachedPageX || pageZ != cachedPageZ)
-						{
-							cachedPageX = pageX;
-							cachedPageZ = pageZ;
-							cachedPage = resolvePage(static_cast<uint32>(pageX), static_cast<uint32>(pageZ));
-						}
-
-						EncodeQuad(cachedPage, static_cast<uint32>(gx % QuadsPerPageSide), static_cast<uint32>(gz % QuadsPerPageSide), seaLevel, texel[0], texel[1]);
+						EncodeQuad(pageRow[qx / QuadsPerPageSide], qx % QuadsPerPageSide, qz % QuadsPerPageSide, seaLevel, texel[0], texel[1]);
 					}
 				}
+
+				CutDistantOcean(true, pages, windowPagesX, windowPagesZ, offsetX, offsetZ, texelsPerSide, seaLevel, outRG);
+				CutDistantOcean(false, pages, windowPagesX, windowPagesZ, offsetX, offsetZ, texelsPerSide, seaLevel, outRG);
 			}
 		}
 	}
