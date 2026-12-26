@@ -113,8 +113,8 @@ class TutorialTextsTest(unittest.TestCase):
         names = {
             "enUS": ("Frostbolt", "Strike", "Smite", "Shadowbolt", "Wounding Strike"),
             "deDE": ("Frostblitz", "Schlag", "Zerschmettern", "Schattenblitz", "Verwundender Schlag"),
-            "frFR": ("Éclair de givre", "Grève", "Frapper", "Trait de l'Ombre", "Frappe blessante"),
-            "ruRU": ("Ледяная стрела", "Удар", "поразить", "Шэдоуболт", "Ранящий удар"),
+            "frFR": ("Éclair de givre", "Frappe", "Châtiment", "Trait de l'Ombre", "Frappe blessante"),
+            "ruRU": ("Ледяная стрела", "Удар", "Кара", "Стрела Тьмы", "Ранящий удар"),
         }
         for locale in LOCALES:
             for class_id in range(CLASS_COUNT):
