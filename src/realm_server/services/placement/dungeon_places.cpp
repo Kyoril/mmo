@@ -100,7 +100,15 @@ namespace mmo
 		}
 
 		// A visitor does not come back into this instance.
-		m_entrances.SetInstance(character, m_visitors.contains(character) ? InstanceId() : dungeon);
+		const bool isVisitor = m_visitors.contains(character);
+		m_entrances.SetInstance(character, isVisitor ? InstanceId() : dungeon);
+
+		// Who became a member on the way got its place alone. The group would open a second instance.
+		const auto location = m_directory.LocateDungeon(dungeon);
+		if (!isVisitor && location && FindInstance(character, location->mapId) == dungeon)
+		{
+			m_groups.Bind(character, location->mapId, dungeon);
+		}
 	}
 
 	void DungeonPlaces::RemoveClosed()

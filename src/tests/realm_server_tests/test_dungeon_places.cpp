@@ -140,6 +140,44 @@ TEST_CASE_METHOD(DungeonPlacesFixture, "Members who enter at the same moment mee
 	CHECK(Choose(3).instance == instance);
 }
 
+TEST_CASE_METHOD(DungeonPlacesFixture, "Who becomes a member on the way into a dungeon opens it for the group", "[dungeon_places]")
+{
+	SetGroup(1, {});
+	const InstanceId instance = Choose(2).instance;
+	REQUIRE(shards.PlaceInDungeon(2, Crypt, instance, NodeA));
+	shards.OnShardOpened(instance);
+	places.OnPlaced(2, Crypt, instance, false);
+
+	SECTION("the group has none yet")
+	{
+		SetGroup(1, { 1, 2, 3 });
+		places.OnArrived(2);
+		CHECK(Choose(1).instance == instance);
+		CHECK(Choose(3).instance == instance);
+	}
+	SECTION("the group has one already")
+	{
+		SetGroup(1, { 1, 3 });
+		const InstanceId ofGroup = Place(3);
+		SetGroup(1, { 1, 2, 3 });
+		places.OnArrived(2);
+		CHECK(Choose(1).instance == ofGroup);
+	}
+	SECTION("the leader is in one")
+	{
+		const InstanceId ofLeader = Place(1);
+		SetGroup(1, { 1, 2, 3 });
+		places.OnArrived(2);
+		CHECK(Choose(3).instance == ofLeader);
+	}
+	SECTION("without a group it stays the character's own")
+	{
+		places.OnArrived(2);
+		CHECK(Choose(2).instance == instance);
+		CHECK(GetsNew(3));
+	}
+}
+
 TEST_CASE_METHOD(DungeonPlacesFixture, "Everybody of a group has its instance open, each once", "[dungeon_places]")
 {
 	SetGroup(1, {});
