@@ -449,6 +449,30 @@ TEST_CASE("The effect index is shared between own and referenced placeholders", 
 	CHECK(fixture.Format("$170s1 then $s", 152) == "7 - 9 then 0");
 }
 
+TEST_CASE("The name token writes a spell's name in the reader's language", "[spell_text]")
+{
+	SpellFixture fixture;
+	fixture.spells.at(152).set_name("Fire Bolt");
+	proto_client::LocalizedString& german = *fixture.spells.at(152).add_name_loc();
+	german.set_locale(static_cast<uint32>(LocaleIndex::deDE));
+	german.set_value("Feuerblitz");
+
+	CHECK(fixture.Format("Your $152n deals $152s0.", 150) == "Your Fire Bolt deals 19 - 23.");
+	CHECK(fixture.Format("$n and $152N2", 150) == "Spell 150 and Fire Bolt2");
+	CHECK(fixture.Format("$999n", 150) == "$999n");
+
+	fixture.context.locale = LocaleIndex::deDE;
+	CHECK(fixture.Format("„$152n“", 150) == "„Feuerblitz“");
+
+	// Without a translation the English name is the fallback, as everywhere else in the client
+	fixture.context.locale = LocaleIndex::frFR;
+	CHECK(fixture.Format("$152n", 150) == "Fire Bolt");
+
+	// A name is not formatted again
+	fixture.spells.at(152).set_name("$152n");
+	CHECK(fixture.Format("$152n", 150) == "$152n");
+}
+
 TEST_CASE("Unresolvable references stay visible", "[spell_text]")
 {
 	SpellFixture fixture;

@@ -4,6 +4,8 @@
 place of ids. Only what a player can notice becomes a fact; positions, rotations, flags and
 internal links do not (gamedata_diff counts the entries that changed only there)."""
 
+import re
+
 ATTRIBUTE_STAT_START = 64  # item_stat::AttributeStart
 
 
@@ -202,6 +204,14 @@ def _effect(world, effect):
 	return "Effect " + kind, Parts(parts or ["yes"])
 
 
+def _named_spells(world, entry):
+	"""The description with the names of spells in place of "$77n", like the client shows it."""
+	def name(match):
+		spell = world.entries("spells").get(int(match.group(1))) if match.group(1) else entry
+		return spell.name if spell is not None else match.group(0)
+	return re.sub(r"\$(\d*)[nN]", name, entry.description)
+
+
 def _spell(world, entry, facts):
 	facts.add("Cast time", seconds(entry.casttime) if entry.casttime else "instant")
 	facts.add("Cooldown", seconds(entry.cooldown) if entry.cooldown else "none")
@@ -220,7 +230,7 @@ def _spell(world, entry, facts):
 	facts.add("Reagents", ", ".join("{} x {}".format(row.count, world.name("items", row.item)) for row in entry.reagents))
 	for effect in entry.effects:
 		facts.add(*_effect(world, effect))
-	facts.add("Tooltip", Text(entry.description))
+	facts.add("Tooltip", Text(_named_spells(world, entry)))
 
 
 def _item(world, entry, facts):
