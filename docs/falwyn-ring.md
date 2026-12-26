@@ -135,6 +135,32 @@ brightness from the most frequent vertex colour of the page, so a page that fade
 a dark square. All pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
 painted; an old fade has to be taken out by hand, in the page and in the records of the paths that cross it.
 
+## Frame times
+
+GPU time in ms, measured on 2026-12-26 with `mmo_edit --capture-view … --frames 90` at 2560x1440 on an RTX 2080 Ti: the median
+of 3 rounds, by day (time 0.45). High has `--plant-distance 600`. Haven is the measure: no place of the ring may cost more.
+
+| View | Ultra | High |
+|---|---|---|
+| Haven, from the north (not part of the ring) | 14.8 | 13.2 |
+| Nordstraße, first wood | 14.2 | 12.8 |
+| The Willow Mother | 13.9 | 13.0 |
+| The Root Gate | 13.9 | 11.9 |
+| Its bells, from close by | 13.3 | 11.2 |
+| Jetty at the willow | 13.2 | 11.9 |
+| The crater | 12.4 | 11.1 |
+| The Silent Grove | 11.6 | 10.6 |
+| Windmill hill | 10.8 | 10.0 |
+| The Meres | 10.7 | 10.0 |
+| The Dragon's Rest | 10.6 | 10.4 |
+| The Wind Gate | 9.8 | 9.6 |
+| The Misty Gorge | 8.8 | 8.6 |
+| Border in the north | 8.5 | 8.7 |
+| The Sleeper | 8.1 | 8.3 |
+
+The most expensive part is the wood in the distance: the G-buffer and the last shadow cascade draw 7 to 17 million triangles
+there. Before you make a wood denser, give its trees a far level (`_LOD3`) or a simpler one.
+
 ## Cost for the world server
 
 Private memory of one instance of map 0, measured on 2026-12-26 with `game_server_tests "[.world_memory_benchmark]"`
