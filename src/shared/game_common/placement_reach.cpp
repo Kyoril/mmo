@@ -178,6 +178,12 @@ namespace mmo
 		}
 	}
 
+	bool ReachingPlacementStreaming::IsReaching(const uint64 uniqueId, const uint16 page) const
+	{
+		const ReachingPlacement* placement = m_index.Find(uniqueId);
+		return placement && placement->originPage == page;
+	}
+
 	std::vector<ReachingPlacement> ReachingPlacementStreaming::OnPageLoaded(const uint8 x, const uint8 z)
 	{
 		m_loadedPages.emplace(x, z);

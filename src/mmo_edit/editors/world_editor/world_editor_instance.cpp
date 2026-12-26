@@ -3565,7 +3565,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		for (const auto &file : files)
 		{
 			// A building that stands on other pages too comes with the first of them, see below
-			if (!m_reachingPlacements.IsReaching(GetPlacementIdFromFile(file)))
+			if (!m_reachingPlacements.IsReaching(GetPlacementIdFromFile(file), pageIndex))
 			{
 				LoadEntityFile(file);
 			}
@@ -3609,11 +3609,19 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 				return;
 			}
 		}
-		ELOG("Failed to read file " << fileName << "!");
+		ELOG("Failed to read file " << fileName << "! Saving the world leaves it as it is, run mmo_edit --bake-placement-reach.");
+		m_placementReachDamaged = true;
 	}
 
 	void WorldEditorInstance::SavePlacementReach(const std::vector<uint64>& deletedIds)
 	{
+		// The entries of buildings that are not loaded would be lost
+		if (m_placementReachDamaged)
+		{
+			WLOG("The index of far-reaching buildings was not saved because it could not be read, run mmo_edit --bake-placement-reach.");
+			return;
+		}
+
 		PlacementReachIndex index = m_reachingPlacements.GetIndex();
 		bool changed = false;
 		for (const uint64 uniqueId : deletedIds)
@@ -3621,13 +3629,19 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 			changed |= index.Remove(uniqueId);
 		}
 
-		// All of them, not only the modified ones: a world model may have grown since its placement was saved
+		// All of them, not only the modified ones: a world model may have grown in an earlier session. A deleted one can be
+		// loaded once more, if its pages went and came back before the world was saved.
 		for (const auto &mapEntity : m_mapEntities)
 		{
-			if (mapEntity->IsWorldModelEntity())
+			if (!mapEntity->IsWorldModelEntity() || std::find(deletedIds.begin(), deletedIds.end(), mapEntity->GetUniqueId()) != deletedIds.end())
 			{
-				const SceneNode &node = mapEntity->GetSceneNode();
-				const AABB bounds = GetWorldModelPlacementBounds(mapEntity->GetAssetName(), node.GetDerivedPosition(), node.GetDerivedOrientation(), node.GetScale());
+				continue;
+			}
+
+			const SceneNode &node = mapEntity->GetSceneNode();
+			const AABB bounds = GetWorldModelPlacementBounds(mapEntity->GetAssetName(), node.GetDerivedPosition(), node.GetDerivedOrientation(), node.GetScale());
+			if (!bounds.IsNull())
+			{
 				changed |= index.Update(mapEntity->GetUniqueId(), node.GetDerivedPosition(), bounds);
 			}
 		}
@@ -3745,12 +3759,16 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 			{
 				return false;
 			}
-			if (m_reachingPlacements.IsReaching(mapEntity.GetUniqueId()))
+			const auto& refPos = mapEntity.GetReferencePagePosition();
+			if (!refPos.has_value())
+			{
+				return false;
+			}
+			if (m_reachingPlacements.IsReaching(mapEntity.GetUniqueId(), BuildPageIndex(refPos->x(), refPos->y())))
 			{
 				return std::find(outOfReach.begin(), outOfReach.end(), mapEntity.GetUniqueId()) != outOfReach.end();
 			}
-			const auto& refPos = mapEntity.GetReferencePagePosition();
-			return refPos.has_value() && *refPos == targetPos;
+			return *refPos == targetPos;
 		};
 
 		// Collect WMO raw pointers BEFORE erasing so we can release factory ownership

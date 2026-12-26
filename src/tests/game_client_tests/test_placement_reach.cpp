@@ -202,12 +202,22 @@ TEST_CASE("A new index counts the pages that are loaded already", "[placement_re
 	ReachingPlacementStreaming streaming;
 	streaming.OnPageLoaded(30, 35);
 	streaming.SetIndex(MakeHavenIndex());
-	CHECK(streaming.IsReaching(HavenId));
+	CHECK(streaming.IsReaching(HavenId, MakeHavenIndex().Find(HavenId)->originPage));
 	CHECK(streaming.IsWanted(HavenId));
 
 	streaming.SetIndex(PlacementReachIndex());
-	CHECK_FALSE(streaming.IsReaching(HavenId));
+	CHECK_FALSE(streaming.IsReaching(HavenId, MakeHavenIndex().Find(HavenId)->originPage));
 	CHECK_FALSE(streaming.IsWanted(HavenId));
+}
+
+TEST_CASE("A building that is stored with another page than the index says comes with its page", "[placement_reach]")
+{
+	ReachingPlacementStreaming streaming;
+	streaming.SetIndex(MakeHavenIndex());
+	const uint16 indexedPage = MakeHavenIndex().Find(HavenId)->originPage;
+	CHECK(streaming.IsReaching(HavenId, indexedPage));
+	CHECK_FALSE(streaming.IsReaching(HavenId, indexedPage + 1));
+	CHECK_FALSE(streaming.IsReaching(HavenId + 1, indexedPage));
 }
 
 TEST_CASE("The id of a placement is read from its file name", "[placement_reach]")

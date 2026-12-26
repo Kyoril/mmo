@@ -101,12 +101,9 @@ namespace mmo
 			ELOG("No placements in " << worldDirectory);
 			return false;
 		}
-		if (!complete)
-		{
-			return false;
-		}
 
+		// Also written if some are missing: those cannot be loaded, and the others may have moved
 		ILOG(index.GetPlacements().size() << " of " << worldModels << " world models reach far over their page");
-		return SavePlacementReachIndex(worldDirectory, index);
+		return SavePlacementReachIndex(worldDirectory, index) && complete;
 	}
 }

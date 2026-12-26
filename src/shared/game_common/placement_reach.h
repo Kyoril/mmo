@@ -115,8 +115,10 @@ namespace mmo
 
 		[[nodiscard]] const PlacementReachIndex& GetIndex() const { return m_index; }
 
-		/// @brief Whether a placement is in the index, so that the page of its origin alone does not decide about it.
-		[[nodiscard]] bool IsReaching(const uint64 uniqueId) const { return m_index.Find(uniqueId) != nullptr; }
+		/// @brief Whether the index decides about a placement, instead of the page it is stored with.
+		/// @param page Index of the page the placement is stored with. If the index names another one it is out of date, and
+		///        the placement has to come and go with its page: the index does not know where its file is.
+		[[nodiscard]] bool IsReaching(uint64 uniqueId, uint16 page) const;
 
 		/// @brief Whether a placement of the index has to be there with the pages loaded now.
 		[[nodiscard]] bool IsWanted(const uint64 uniqueId) const { return m_wanted.contains(uniqueId); }

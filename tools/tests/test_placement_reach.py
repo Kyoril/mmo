@@ -82,11 +82,13 @@ class PlacementReachTest(unittest.TestCase):
 		for folder in folders:
 			index = read_index(folder / "Reach.wrch")
 			placements = {}
+			folder_pages = {}
 			for file in folder.glob("*/*.wobj"):
 				placement = parse_wobj(file)
 				if placement.kind == "wmo":
 					self.assertEqual(int(file.stem), placement.unique_id, f"{file} is not named after its id")
 					placements[placement.unique_id] = placement
+					folder_pages[placement.unique_id] = int(file.parent.name)
 			buildings += len(placements)
 
 			for unique_id in index.keys() - placements.keys():
@@ -106,6 +108,9 @@ class PlacementReachTest(unittest.TestCase):
 					continue
 				if overhang < MINIMUM_OVERHANG - TOLERANCE:
 					problems.append(f"{name} does not belong in the index")
+
+				if entry[0] != folder_pages[unique_id]:
+					problems.append(f"{name} is stored with page {folder_pages[unique_id]} but the index says {entry[0]}")
 
 				# Both ways of rounding are fine for a corner right on a border
 				def pages(margin):

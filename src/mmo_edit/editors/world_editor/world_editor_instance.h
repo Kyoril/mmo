@@ -1236,6 +1236,8 @@ namespace mmo
 		std::set<uint16> m_bakeEntityPages;
 		/// @brief Loads and unloads the placements that stand on more than their own page, like the client does.
 		ReachingPlacementStreaming m_reachingPlacements;
+		/// @brief The world's index of those placements exists but could not be read, so saving must not replace it.
+		bool m_placementReachDamaged = false;
 
 		/// @brief Interactive minimap bake state (see StartMinimapBake).
 		std::unique_ptr<MinimapBaker> m_minimapBake;

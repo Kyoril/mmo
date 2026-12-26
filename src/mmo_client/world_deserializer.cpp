@@ -224,7 +224,7 @@ namespace mmo
 		for (const auto& file : files)
 		{
 			// A building that stands on other pages too comes with the first of them, see below
-			if (!m_reachingPlacements.IsReaching(GetPlacementIdFromFile(file)))
+			if (!m_reachingPlacements.IsReaching(GetPlacementIdFromFile(file), pageIndex))
 			{
 				PostEntityFile(pageIndex, file);
 			}
@@ -258,7 +258,7 @@ namespace mmo
 
 	bool ClientWorldInstance::IsPlacementWanted(const uint16 pageIndex, const uint64 uniqueId) const
 	{
-		return m_reachingPlacements.IsReaching(uniqueId) ? m_reachingPlacements.IsWanted(uniqueId) : m_loadedPages.contains(pageIndex);
+		return m_reachingPlacements.IsReaching(uniqueId, pageIndex) ? m_reachingPlacements.IsWanted(uniqueId) : m_loadedPages.contains(pageIndex);
 	}
 
 	void ClientWorldInstance::UnloadPageEntities(uint8 x, uint8 y)
@@ -291,7 +291,7 @@ namespace mmo
 		for (auto it = m_worldModels.begin(); it != m_worldModels.end();)
 		{
 			// A building that stands on other pages too stays as long as one of them is loaded
-			const bool unload = m_reachingPlacements.IsReaching(it->first) ?
+			const bool unload = m_reachingPlacements.IsReaching(it->first, it->second.pageIndex) ?
 				std::find(outOfReach.begin(), outOfReach.end(), it->first) != outOfReach.end() :
 				it->second.pageIndex == pageIndex;
 			if (!unload)
@@ -300,7 +300,7 @@ namespace mmo
 				continue;
 			}
 
-			if (m_reachingPlacements.IsReaching(it->first))
+			if (m_reachingPlacements.IsReaching(it->first, it->second.pageIndex))
 			{
 				DLOG("Removed far-reaching world model " << it->first);
 			}
@@ -504,7 +504,7 @@ namespace mmo
 			.node = node
 		});
 
-		if (m_reachingPlacements.IsReaching(uniqueId))
+		if (m_reachingPlacements.IsReaching(uniqueId, BuildPageIndex(page.x(), page.y())))
 		{
 			DLOG("Placed far-reaching world model " << uniqueId);
 		}

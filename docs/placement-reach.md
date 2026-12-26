@@ -30,6 +30,9 @@ has no file. It is kept up to date in three ways:
 - `tools/tests/test_placement_reach.py` compares it with the placements and models of every world, as part of the gate. The
   client also logs a warning when it loads a building the index does not cover.
 
+If the index names another page than the one a building is stored with, the building comes and goes with its page as if it
+were not in the index. An index that cannot be read is ignored, and the editor does not write over it.
+
 ## What it costs
 
 A far-reaching building stays loaded for longer: Haven until the player is two pages away from its outermost page. It is
