@@ -89,6 +89,7 @@ namespace mmo
 		m_volumetricFogRange = Add("gxVolumetricFogRange", "How many metres in front of the camera the volumetric fog covers (50 to 300, the shadow range). Fog beyond uses a smooth closed-form estimate.", "200", &WorldRenderSettings::ApplyAtmosphere);
 		m_volumetricFogHistory = Add("gxVolumetricFogHistory", "How much of the previous frame the volumetric fog keeps (0 to 0.95). Higher values smooth out sampling noise and aliasing; lower values react faster and stay sharper while the camera moves. 0 (default) disables the history: the fog is then a pure function of the camera pose.", "0", &WorldRenderSettings::ApplyAtmosphere);
 		m_fogSunMode = Add("gxFogSunMode", "Volumetric fog sun filtering: 0 box filter (fixed taps, no history), 1 temporal (one blue-noise jittered tap, clamped history, fog shadow map), 2 temporal with the surface cascades.", "0", &WorldRenderSettings::ApplyAtmosphere);
+		m_lightBeams = Add("gxLightBeams", "Light beams, light patches and cool haze below tree canopies. Needs gxAtmosphereQuality above 0. 1 = on, 0 = off.", "1", &WorldRenderSettings::ApplyAtmosphere);
 		m_atmosphereDebug = Add("gxAtmosphereDebug", "Fog debug view: 0 = off, 1 = scattered light, 2 = transmittance, 3 = fog density, 4 = lights per fog block.", "0", &WorldRenderSettings::ApplyAtmosphere);
 
 		m_bloomQuality = Add("gxBloomQuality", "Bloom quality: 0 = Off, 1 = Low (quarter resolution, 4 levels), 2 = High (half resolution, 6 levels).", "2", &WorldRenderSettings::ApplyBloom);
@@ -326,6 +327,7 @@ namespace mmo
 		renderer.SetVolumetricFogHistory(m_volumetricFogHistory->GetFloatValue());
 		renderer.SetAtmosphereDebugMode(m_atmosphereDebug->GetIntValue());
 		renderer.GetVolumetricFogSettings().SetSunMode(m_fogSunMode->GetIntValue());
+		renderer.SetLightBeamsEnabled(m_lightBeams->GetBoolValue());
 	}
 
 	void WorldRenderSettings::ApplyBloom(DeferredRenderer &renderer) const

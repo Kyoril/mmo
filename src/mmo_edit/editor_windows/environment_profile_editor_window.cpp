@@ -38,6 +38,7 @@ namespace mmo
 			{ "Fog", "density multiplier", &proto::EnvironmentProfile::has_fog, &proto::EnvironmentProfile::fog, &proto::EnvironmentProfile::mutable_fog, &proto::EnvironmentProfile::clear_fog, &EnvironmentProfile::fog },
 			{ "Sun Scatter (Shafts)", "shaft multiplier", &proto::EnvironmentProfile::has_sun_scatter, &proto::EnvironmentProfile::sun_scatter, &proto::EnvironmentProfile::mutable_sun_scatter, &proto::EnvironmentProfile::clear_sun_scatter, &EnvironmentProfile::sunScatter },
 			{ "Distance Fog", "opacity", &proto::EnvironmentProfile::has_distance_fog, &proto::EnvironmentProfile::distance_fog, &proto::EnvironmentProfile::mutable_distance_fog, &proto::EnvironmentProfile::clear_distance_fog, &EnvironmentProfile::distanceFog },
+			{ "Canopy Haze", "density multiplier", &proto::EnvironmentProfile::has_canopy_haze, &proto::EnvironmentProfile::canopy_haze, &proto::EnvironmentProfile::mutable_canopy_haze, &proto::EnvironmentProfile::clear_canopy_haze, &EnvironmentProfile::canopyHaze },
 		} };
 
 		// An unauthored Distance Fog curve follows the profile's own Sky Horizon curve, like
@@ -296,6 +297,39 @@ namespace mmo
 			{
 				entry.set_shaft_strength(std::clamp(shaftStrength, 0.0f, 16.0f));
 				changed = true;
+			}
+
+			float beamStrength = entry.light_beam_strength();
+			if (ImGui::DragFloat("Light Beam Strength", &beamStrength, 0.01f, 0.0f, LightBeamParameters::MaxStrength, "%.2f"))
+			{
+				entry.set_light_beam_strength(std::clamp(beamStrength, 0.0f, LightBeamParameters::MaxStrength));
+				changed = true;
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Beams of sunlight through tree canopies and the light patches where they reach the ground. Independent of the fog density. 0 = none.");
+			}
+
+			float beamWidth = entry.light_beam_width();
+			if (ImGui::DragFloat("Light Beam Width", &beamWidth, 0.01f, LightBeamParameters::MinWidth, LightBeamParameters::MaxWidth, "%.2f m"))
+			{
+				entry.set_light_beam_width(std::clamp(beamWidth, LightBeamParameters::MinWidth, LightBeamParameters::MaxWidth));
+				changed = true;
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Diameter of a typical beam. The gaps between beams grow with it.");
+			}
+
+			float canopyHaze = entry.canopy_haze_density();
+			if (ImGui::DragFloat("Canopy Haze Density", &canopyHaze, 0.0001f, 0.0f, LightBeamParameters::MaxHazeDensity, "%.4f"))
+			{
+				entry.set_canopy_haze_density(std::clamp(canopyHaze, 0.0f, LightBeamParameters::MaxHazeDensity));
+				changed = true;
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Extinction per metre the haze adds in the shade of trees, coloured by the Canopy Haze curve. Separates near trees from far ones.");
 			}
 
 			float distanceRange[2] = { entry.distance_fog_start(), entry.distance_fog_end() };

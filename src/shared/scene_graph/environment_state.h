@@ -6,6 +6,7 @@
 #include "math/vector4.h"
 #include "scene_graph/atmosphere_settings.h"
 #include "scene_graph/environment_profile.h"
+#include "scene_graph/light_beam_parameters.h"
 
 namespace mmo
 {
@@ -68,6 +69,9 @@ namespace mmo
 
 		/// @brief Multiplier on point and spot light scattering in the fog.
 		float lightScattering = 1.0f;
+
+		/// @brief Light falling through tree canopies: beams, patches on the ground, haze.
+		LightBeamParameters lightBeams;
 
 		/// @brief Texture path of the target profile's LUT. Empty = no colour grading.
 		String colorLut;

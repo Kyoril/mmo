@@ -24,7 +24,14 @@ void main(uint3 id : SV_DispatchThreadID)
     float2 uv = (float2(id.xy) + 0.5f) / float2(GridWidth, GridHeight);
     float3 ray = FogWorldRay(uv);
     float pathScale = 1.0f / max(dot(ray, CameraForward), 1e-4f);
-    float3 sunRadiance = FogSource(dot(ray, SunDirection), 1.0f) - FogTint;
+    float cosSun = dot(ray, SunDirection);
+    float3 sunRadiance = FogSource(cosSun, 1.0f) - FogTint;
+
+    // The beams have a strength of their own, so the shaft strength does not apply. Half the phase function keeps them
+    // visible from the side and still brighter against the sun. Their tint is half as saturated as the haze: a dim,
+    // orange beam in front of a dark forest reads as brown dirt, a pale one as light.
+    float3 beamTint = lerp(SunScatterColor, max(SunScatterColor.r, max(SunScatterColor.g, SunScatterColor.b)).xxx, 0.5f);
+    float3 beamRadiance = beamTint * SunColor * SunIntensity * lerp(1.0f, ScatterPhase(cosSun), 0.5f);
 
     float3 scattered = float3(0.0f, 0.0f, 0.0f);
     float transmittance = 1.0f;
@@ -38,11 +45,16 @@ void main(uint3 id : SV_DispatchThreadID)
 
         float nextDepth = SliceToDepth(float(z + 1) / float(GridDepth));
         float thickness = (nextDepth - previousDepth) * pathScale;
-        float sliceTransmittance = exp(-sigma * thickness);
-        float3 inScattered = cell.rgb + SunScatteringVolume.Load(int4(id.xy, z, 0)).rgb * sunRadiance;
-        float3 radiance = inScattered / max(sigma, 1e-6f);
+        float opticalDepth = sigma * thickness;
+        float sliceTransmittance = exp(-opticalDepth);
+        float4 sun = SunScatteringVolume.Load(int4(id.xy, z, 0));
+        float3 inScattered = cell.rgb + sun.rgb * sunRadiance + sun.a * beamRadiance;
 
-        scattered += transmittance * radiance * (1.0f - sliceTransmittance);
+        // Length of the slice as dimmed by the slice itself, (1 - exp(-opticalDepth)) / sigma. That quotient runs out
+        // of digits in thin air, where beams still have to show; the first terms of its series do not.
+        float dimmedLength = opticalDepth < 1e-2f ? thickness * (1.0f - 0.5f * opticalDepth) : (1.0f - sliceTransmittance) / sigma;
+
+        scattered += transmittance * inScattered * dimmedLength;
         transmittance *= sliceTransmittance;
         previousDepth = nextDepth;
 
