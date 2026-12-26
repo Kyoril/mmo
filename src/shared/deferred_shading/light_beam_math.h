@@ -20,7 +20,9 @@ namespace mmo::light_beams
 	///        around them as the sun moves.
 	/// @remark Constant for the whole world. A plane that followed the camera or the terrain would slide the
 	///         pattern along whenever the player walks uphill.
-	constexpr double PatternPlaneHeight = 0.0;
+	///         About where most treetops of the world are: the further a beam's gap is from the plane, the faster
+	///         the beam drifts with a low sun.
+	constexpr double PatternPlaneHeight = 30.0;
 
 	/// @brief Height of the sun (y of the unit vector toward it) below which there are no beams.
 	constexpr float SunFadeStart = 0.05f;

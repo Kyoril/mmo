@@ -100,7 +100,10 @@ namespace mmo
 		constants.patchStrength = std::min(m_parameters.strength * patchShare, 1.0f) * projection.sunFade;
 		constants.range = range;
 		constants.hazeColor = m_parameters.hazeColor;
-		constants.hazeDensity = m_parameters.hazeDensity;
+
+		// The haze follows the canopies' shadows, which race across the land while the sun is close to the horizon and
+		// change sides when sun and moon swap.
+		constants.hazeDensity = m_parameters.hazeDensity * projection.sunFade;
 
 		// Rows of an orthographic view-projection: how far a metre in the world moves in the map
 		const float widthPerMetre = Vector3(shadowViewProj[0][0], shadowViewProj[0][1], shadowViewProj[0][2]).GetLength();
@@ -108,10 +111,12 @@ namespace mmo
 		constants.shadowTexelMetres = 2.0f * constants.shadowTexel / std::max(widthPerMetre, 1e-6f);
 		constants.shadowDepthPerMetre = Vector3(shadowViewProj[2][0], shadowViewProj[2][1], shadowViewProj[2][2]).GetLength();
 		m_buffer->Update(&constants);
+		m_visibleInFog = constants.beamScattering > 0.0f || constants.hazeDensity > 0.0f;
 	}
 
 	void LightBeams::UpdateInactive()
 	{
+		m_visibleInFog = false;
 		if (m_buffer)
 		{
 			// All strengths zero: the shaders skip every lookup

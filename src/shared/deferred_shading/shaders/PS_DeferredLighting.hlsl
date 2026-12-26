@@ -30,7 +30,6 @@ Texture2D ShadowMapCascade3 : register(t8);
 // here when the effect is disabled, so this can be sampled unconditionally.
 Texture2D ContactShadowTexture : register(t10);
 
-// t14 and t15 belong to the scene colour and depth of the forward pass.
 #define SOLID_SHADOW_REGISTER t11
 #define CANOPY_SHADOW_REGISTER t12
 #define BEAM_PATTERN_REGISTER t13
@@ -491,13 +490,30 @@ float CanopyLightPatch(float3 worldPos, float3 position, float3 normal, float3 t
         return 0.0f;
     }
 
-    // The maps' texels are metres wide: without a generous offset toward the sun, every slope shades itself.
-    float cosine = max(dot(normal, towardSun), 0.2f);
+    // The maps' texels are metres wide: without an offset toward the sun, every slope shades itself. For the canopy it
+    // may be generous, leaves hang high above the ground.
+    float cosine = clamp(dot(normal, towardSun), 0.2f, 1.0f);
     float slope = sqrt(1.0f - cosine * cosine) / cosine;
-    float compare = light.z - (1.0f + 2.0f * BeamShadowTexelMetres * slope) * BeamShadowDepthPerMetre;
+    float canopyOffset = (1.0f + 2.0f * BeamShadowTexelMetres * slope) * BeamShadowDepthPerMetre;
+    float canopy = FogShadowTent(CanopyShadowMap, ShadowSampler, uv, BeamShadowTexel, light.z - canopyOffset, float2(0.0f, 0.0f));
+    [branch]
+    if (canopy >= 1.0f)
+    {
+        return 0.0f;
+    }
 
-    float solid = FogShadowTent(SolidShadowMap, ShadowSampler, uv, BeamShadowTexel, compare);
-    float canopy = FogShadowTent(CanopyShadowMap, ShadowSampler, uv, BeamShadowTexel, compare);
+    // Roofs are low, so the taps follow the surface's own tilt in the map instead and need half the offset: anything
+    // more than about two metres above the ground shades it at any height of the sun.
+    float2 tilt = mul(float4(normal, 0.0f), BeamShadowViewProj).xy * float2(1.0f, -1.0f) * (0.5f * BeamShadowTexelMetres / BeamShadowTexel);
+    float2 solidSlope = tilt * (BeamShadowTexelMetres / cosine * BeamShadowDepthPerMetre);
+    float solidOffset = (0.5f + BeamShadowTexelMetres * slope) * BeamShadowDepthPerMetre;
+    float solid = FogShadowTent(SolidShadowMap, ShadowSampler, uv, BeamShadowTexel, light.z - solidOffset, solidSlope);
+    [branch]
+    if (solid <= 0.0f)
+    {
+        return 0.0f;
+    }
+
     float grazing = max(abs(dot(normal, position)) / max(viewDepth, 1e-3f), 0.1f);
     float gaps = BeamPatternAt(position, rayDx * viewDepth, rayDy * viewDepth, position * (length(rayDy) / grazing));
     return BeamPatchStrength * solid * (1.0f - canopy) * gaps * (1.0f - smoothstep(0.7f * BeamRange, BeamRange, viewDepth));

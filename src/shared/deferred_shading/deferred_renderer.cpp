@@ -472,8 +472,10 @@ namespace mmo
         if (m_gpuTimingActiveThisFrame) { GpuTimerMark(4); } // after contact shadows
 #endif
 
-        // Light through tree canopies, for the lighting pass and the fog below.
-        if (m_fogShadowValid && m_shadowCastingDirectionalLight)
+        // Light through tree canopies, for the lighting pass and the fog below. Never one without the other: a patch of
+        // light on the ground belongs to a beam.
+        const bool fogPassPossible = scene.IsFogEnabled() && !m_underwaterState.active && m_shadowSampler != nullptr;
+        if (fogPassPossible && m_fogShadowValid && m_shadowCastingDirectionalLight)
         {
             m_lightBeams->Update(m_fogShadowViewProj, FogShadowMapSize, -m_shadowCastingDirectionalLight->GetDerivedDirection().NormalizedCopy(),
                 camera.GetDerivedPosition(), m_volumetricFogPass->GetSettings().range);
@@ -509,12 +511,12 @@ namespace mmo
         // Froxel volumetric fog over the lit opaque scene. The composite reads m_renderTexture and
         // writes m_sceneColorCopy, which stays the refraction source; the single CopyResource below
         // then carries the fogged scene back into m_renderTexture for the forward pass. Skipped while
-        // submerged (the underwater pass has its own fog), with fog turned off, when neither the
-        // height fog (combined density zero) nor the distance fog is visible, or without a shadow
+        // submerged (the underwater pass has its own fog), with fog turned off, when neither the height
+        // fog (combined density zero) nor the distance fog nor light beams are visible, or without a shadow
         // sampler; the copy then runs in its old direction and
         // the fog history is discarded so it does not reproject a stale frame later.
-        const bool runAtmosphere = scene.IsFogEnabled() && !m_underwaterState.active
-            && (scene.GetCombinedFogDensity() > 0.0f || scene.HasActiveDistanceFog()) && m_shadowSampler != nullptr;
+        const bool runAtmosphere = fogPassPossible
+            && (scene.GetCombinedFogDensity() > 0.0f || scene.HasActiveDistanceFog() || m_lightBeams->IsVisibleInFog());
         if (runAtmosphere)
         {
             m_volumetricFogPass->Render(camera, scene.GetWind(), *m_renderTexture, m_gBuffer.GetNormalRT(), *m_sceneColorCopy,

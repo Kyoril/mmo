@@ -154,11 +154,11 @@ float2 FogShadowVisibility(float3 light)
 
     float compare = light.z - ShadowBias;
     float texel = 1.0f / FogShadowMapSize;
-    float2 visibility = float2(FogShadowTent(SolidShadowMap, ShadowSampler, uv, texel, compare), 0.0f);
+    float2 visibility = float2(FogShadowTent(SolidShadowMap, ShadowSampler, uv, texel, compare, float2(0.0f, 0.0f)), 0.0f);
     [branch]
     if (visibility.x > 0.0f)
     {
-        visibility.y = FogShadowTent(CanopyShadowMap, ShadowSampler, uv, texel, compare);
+        visibility.y = FogShadowTent(CanopyShadowMap, ShadowSampler, uv, texel, compare, float2(0.0f, 0.0f));
     }
     return visibility;
 }
@@ -336,11 +336,16 @@ float3 CellSunScattering(uint3 id, float depthJitter, float2 screenJitter, out f
     {
         float cellDepth = SliceToDepth(float(id.z + 1) / float(GridDepth)) - SliceToDepth(float(id.z) / float(GridDepth));
         float gaps = BeamPatternAt(centerDepth * rayPerDepth, centerDepth * cellX, centerDepth * cellY, cellDepth * rayPerDepth);
-        float fade = smoothstep(BEAM_NEAR_FADE_START, BEAM_NEAR_FADE_END, centerDepth)
-            * exp(-centerDepth / BEAM_FADE_DISTANCE) * (1.0f - smoothstep(0.7f * BeamRange, BeamRange, centerDepth));
+
+        // Over the distance, not the view depth: a beam must not change its brightness when the camera only turns. The
+        // end of the fog range is a plane of equal view depth, so the last fade has to follow that one.
+        float distance = centerDepth * length(rayPerDepth);
+        float fade = smoothstep(BEAM_NEAR_FADE_START, BEAM_NEAR_FADE_END, distance)
+            * exp(-distance / BEAM_FADE_DISTANCE) * (1.0f - smoothstep(0.7f * BeamRange, BeamRange, centerDepth));
 
         // Drifting dust: the fog's own wind noise, already averaged over the cell.
-        float dust = clamp(result.z / max(FogDensityAt(CameraPosition.y + centerDepth * rayPerDepth.y), 1e-7f), 0.5f, 1.5f);
+        float smoothDensity = FogDensityAt(CameraPosition.y + centerDepth * rayPerDepth.y);
+        float dust = smoothDensity > 1e-7f ? clamp(result.z / smoothDensity, 0.5f, 1.5f) : 1.0f;
         scattering = BeamScattering * shade * gaps * fade * dust;
     }
 

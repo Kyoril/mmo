@@ -56,6 +56,10 @@ namespace mmo
 		/// @brief Fills the constants for a frame without fog shadow maps: nothing is added anywhere.
 		void UpdateInactive();
 
+		/// @brief Returns whether the last update left anything to draw in the fog: beams or haze.
+		/// @remark They do not depend on the zone's fog density, so the fog pass has to run for them alone.
+		[[nodiscard]] bool IsVisibleInFog() const { return m_visibleInFog; }
+
 		/// @brief Binds the constants (b4), the pattern and its sampler (s2) to a shader stage.
 		/// @param stage The pixel or compute stage.
 		/// @param patternSlot Texture register of the pattern.
@@ -65,6 +69,7 @@ namespace mmo
 		GraphicsDevice& m_device;
 		LightBeamParameters m_parameters;
 		bool m_enabled = true;
+		bool m_visibleInFog = false;
 
 		TextureArrayPtr m_pattern;
 		SamplerStatePtr m_sampler;

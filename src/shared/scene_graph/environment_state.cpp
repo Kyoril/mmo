@@ -188,8 +188,13 @@ namespace mmo
 		state.lightScattering = lerpFloat(a.lightScattering, b.lightScattering, t);
 
 		state.lightBeams.strength = lerpFloat(a.lightBeams.strength, b.lightBeams.strength, t);
-		// The width scales the gap pattern, so it steps at the midpoint for the same reason as the noise size
+		// The width scales the gap pattern, so it steps at the midpoint for the same reason as the noise size. A beam is
+		// far more visible than the noise: the light dims around the step to hide it.
 		state.lightBeams.width = t < 0.5f ? a.lightBeams.width : b.lightBeams.width;
+		if (a.lightBeams.width != b.lightBeams.width)
+		{
+			state.lightBeams.strength *= std::abs(2.0f * t - 1.0f);
+		}
 		state.lightBeams.hazeColor = a.lightBeams.hazeColor + (b.lightBeams.hazeColor - a.lightBeams.hazeColor) * t;
 		state.lightBeams.hazeDensity = lerpFloat(a.lightBeams.hazeDensity, b.lightBeams.hazeDensity, t);
 

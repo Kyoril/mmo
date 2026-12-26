@@ -31,13 +31,14 @@ Texture2D CanopyShadowMap : register(CANOPY_SHADOW_REGISTER);   // fog shadow ma
 SamplerState BeamSampler : register(s2);
 
 // Lit share of the 4x4 texels around a position in one of the fog shadow maps. Positions outside count as lit.
-float FogShadowTent(Texture2D shadowMap, SamplerComparisonState shadowSampler, float2 uv, float texel, float compare)
+// slope: how much the compared depth grows per texel of uv, for a surface that is tilted against the map; 0 in the air.
+float FogShadowTent(Texture2D shadowMap, SamplerComparisonState shadowSampler, float2 uv, float texel, float compare, float2 slope)
 {
     return 0.25f * (
-        shadowMap.SampleCmpLevelZero(shadowSampler, uv + float2(-texel, -texel), compare) +
-        shadowMap.SampleCmpLevelZero(shadowSampler, uv + float2(texel, -texel), compare) +
-        shadowMap.SampleCmpLevelZero(shadowSampler, uv + float2(-texel, texel), compare) +
-        shadowMap.SampleCmpLevelZero(shadowSampler, uv + float2(texel, texel), compare));
+        shadowMap.SampleCmpLevelZero(shadowSampler, uv + float2(-texel, -texel), compare - slope.x - slope.y) +
+        shadowMap.SampleCmpLevelZero(shadowSampler, uv + float2(texel, -texel), compare + slope.x - slope.y) +
+        shadowMap.SampleCmpLevelZero(shadowSampler, uv + float2(-texel, texel), compare - slope.x + slope.y) +
+        shadowMap.SampleCmpLevelZero(shadowSampler, uv + float2(texel, texel), compare + slope.x + slope.y));
 }
 
 float2 BeamPatternVector(int level, float3 direction)

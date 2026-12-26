@@ -66,12 +66,17 @@ TEST_CASE("Light beams blend between zones without rescaling the pattern", "[env
 	b.lightBeams = { 3.0f, 4.0f, Vector3(0.2f, 0.2f, 0.0f), 0.01f };
 
 	const LightBeamParameters early = LerpEnvironment(a, b, 0.25f).lightBeams;
-	CHECK(early.strength == Approx(1.5f));
+	CHECK(early.strength == Approx(0.75f));
 	CHECK(early.width == Approx(1.0f));
 	CHECK(early.hazeColor.x == Approx(0.05f));
 	CHECK(early.hazeColor.z == Approx(0.3f));
 	CHECK(early.hazeDensity == Approx(0.0025f));
 
-	// A width in between would slide the whole pattern across the world while the zones blend
+	// A width in between would slide the whole pattern across the world while the zones blend. It steps instead, and
+	// the light is out at that moment.
 	CHECK(LerpEnvironment(a, b, 0.75f).lightBeams.width == Approx(4.0f));
+	CHECK(LerpEnvironment(a, b, 0.5f).lightBeams.strength == Approx(0.0f));
+
+	b.lightBeams.width = a.lightBeams.width;
+	CHECK(LerpEnvironment(a, b, 0.5f).lightBeams.strength == Approx(2.0f));
 }
