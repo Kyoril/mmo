@@ -34,6 +34,7 @@ The [wiki](https://github.com/Kyoril/mmo/wiki) contains the full documentation. 
 * [Running a Local Server](https://github.com/Kyoril/mmo/wiki/Running-a-Local-Server)
 * [Game Editor](https://github.com/Kyoril/mmo/wiki/Game-Editor)
 * [Contributing](https://github.com/Kyoril/mmo/wiki/Contributing)
+* [Running a realm of several processes](docs/realm-operations.md)
 
 # Contact
 If you want to contact the author of this project, feel free to join the Discord server at: https://discord.gg/WQEbswvMZG

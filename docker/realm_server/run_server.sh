@@ -11,6 +11,7 @@ mysqlDatabase =
     user = "${MYSQL_USER_NAME}"
     password = "${MYSQL_PASSWORD}"
     database = "${MYSQL_DATABASE}"
+    poolSize = ${MYSQL_POOL_SIZE:-4}
 )
 
 realmConfig = 
