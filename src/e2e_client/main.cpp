@@ -15,6 +15,7 @@
 #include <iostream>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;
@@ -177,6 +178,17 @@ int main(int argc, char** argv)
 
 	BotSession session(io, std::move(navService), std::move(config));
 	session.GetRealm().SetArtificialDelay(std::chrono::milliseconds(realmDelay), std::chrono::milliseconds(nodeDelay));
+
+	// The character is in the world for a moment before the scenario begins. A partner that is faster may write to it already.
+	std::vector<std::string> earlyWhispers;
+	scoped_connection earlyWhisperRecorder { session.GetRealm().ChatMessageReceived.connect([&earlyWhispers](const BotChatMessage& message)
+	{
+		if (message.type == ChatType::Whisper)
+		{
+			earlyWhispers.push_back(message.message);
+		}
+	}) };
+
 	if (!session.Start())
 	{
 		return bot_exit_code::SetupFailed;
@@ -191,7 +203,8 @@ int main(int argc, char** argv)
 		}
 		else
 		{
-			result = ScenarioEngine::Run(session, scriptPath, scenarioTimeout, transcriptPath);
+			earlyWhisperRecorder.disconnect();
+			result = ScenarioEngine::Run(session, scriptPath, scenarioTimeout, transcriptPath, std::move(earlyWhispers));
 		}
 	}
 

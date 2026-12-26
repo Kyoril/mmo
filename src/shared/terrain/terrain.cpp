@@ -578,6 +578,30 @@ namespace mmo
 			NotifyDataChanged();
 		}
 
+		void Terrain::SetDistantStandIn(const uint32 x, const uint32 z, const bool present)
+		{
+			const uint32 key = x | (z << 16);
+			const bool changed = present ? m_distantStandIns.insert(key).second : m_distantStandIns.erase(key) != 0;
+			if (!changed)
+			{
+				return;
+			}
+
+			// Only beside a prepared page does the mask look different. Such a page announces itself when it
+			// is prepared or released, so the many stand-ins farther out do not cost a rebuild each.
+			for (uint32 pageZ = z > 0 ? z - 1 : 0; pageZ <= z + 1; ++pageZ)
+			{
+				for (uint32 pageX = x > 0 ? x - 1 : 0; pageX <= x + 1; ++pageX)
+				{
+					if (const Page* page = GetPage(pageX, pageZ); page && page->IsPrepared())
+					{
+						NotifyOceanMaskChanged();
+						return;
+					}
+				}
+			}
+		}
+
 		void Terrain::SetOceanRenderedExternally(const bool external)
 		{
 			if (m_oceanRenderedExternally == external)
@@ -611,6 +635,10 @@ namespace mmo
 				if (!page || !page->IsPrepared())
 				{
 					// Not streamed in (yet): open ocean, hidden under land by the distant terrain.
+					if (m_distantStandIns.count(pageX | (pageZ << 16)) != 0)
+					{
+						source.state = ocean_mask::PageState::DistantTerrain;
+					}
 					return source;
 				}
 

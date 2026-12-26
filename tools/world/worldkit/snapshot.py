@@ -3,6 +3,7 @@
 
 The cache lives in generated/world/<Directory>/ (gitignored). It is keyed by a fingerprint of
 every source file's path, size and mtime, so editing a page or moving a prop rebuilds it.
+Several processes may build and read it at the same time (the gate runs its tests in parallel).
 """
 
 from __future__ import annotations
@@ -10,8 +11,11 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import os
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO, Callable
 
 import numpy as np
 
@@ -192,10 +196,30 @@ def _fingerprint(directory: str, repo: Path) -> str:
     return digest.hexdigest()
 
 
+def _publish(path: Path, write: Callable[[BinaryIO], None]) -> bool:
+    """Writes a cache file under a name of its own and moves it into place, so nobody reads half of it.
+
+    Returns False if the file is in use: Windows does not replace open files. The cache then stays as it is.
+    """
+    temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(temp, "wb") as file:
+            write(file)
+        os.replace(temp, path)
+        return True
+    except PermissionError:
+        return False
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def _save(snapshot: WorldSnapshot, fingerprint: str, repo: Path) -> None:
     folder = cache_dir(snapshot.directory, repo)
     folder.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(folder / "snapshot.npz", **{name: getattr(snapshot, name) for name in _ARRAYS})
+    arrays = {name: getattr(snapshot, name) for name in _ARRAYS}
+    # Both files carry the fingerprint: they may come from processes that saw different states of the world.
+    if not _publish(folder / "snapshot.npz", lambda file: np.savez_compressed(file, fingerprint=np.array(fingerprint), **arrays)):
+        return
     meta = {
         "version": SNAPSHOT_VERSION,
         "fingerprint": fingerprint,
@@ -208,7 +232,7 @@ def _save(snapshot: WorldSnapshot, fingerprint: str, repo: Path) -> None:
         "default_material": snapshot.default_material,
         "entities": [dataclasses.asdict(e) for e in snapshot.entities],
     }
-    (folder / "snapshot.json").write_text(json.dumps(meta), encoding="utf-8")
+    _publish(folder / "snapshot.json", lambda file: file.write(json.dumps(meta).encode("utf-8")))
 
 
 def _entity_from_dict(data: dict) -> WorldEntity:
@@ -226,12 +250,17 @@ def _load_cached(directory: str, repo: Path, fingerprint: str) -> WorldSnapshot 
         return None
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
+    except (OSError, ValueError):
         return None
     if meta.get("version") != SNAPSHOT_VERSION or meta.get("fingerprint") != fingerprint:
         return None
-    with np.load(npz_path) as arrays:
-        loaded = {name: arrays[name] for name in _ARRAYS}
+    try:
+        with np.load(npz_path) as arrays:
+            if str(arrays["fingerprint"]) != fingerprint:
+                return None
+            loaded = {name: arrays[name] for name in _ARRAYS}
+    except (OSError, EOFError, KeyError, ValueError, zipfile.BadZipFile):
+        return None
     return WorldSnapshot(directory, meta["page_min_x"], meta["page_min_z"], meta["pages_x"], meta["pages_z"],
                          materials=meta["materials"], default_material=meta["default_material"],
                          entities=[_entity_from_dict(e) for e in meta["entities"]], **loaded)

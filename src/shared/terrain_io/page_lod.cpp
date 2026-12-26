@@ -30,13 +30,21 @@ namespace mmo
 			inline const ChunkMagic LodHeightChunk = MakeChunkMagic('TGHL');
 			inline const ChunkMagic LodNormalChunk = MakeChunkMagic('MRNL');
 
-			/// Whether the page sub-quad (qx, qz), in page quad coordinates, carries a liquid that lifts
-			/// the LOD. Ocean does not: it is drawn to the horizon by its own renderer, and the distant
-			/// terrain has to show the seabed under it rather than a flat sheet at sea level.
-			bool HasWaterQuad(const PageLodSource &source, const uint32 qx, const uint32 qz)
+			/// The two kinds of liquid the LOD tells apart. Inland water lifts the LOD to its surface. Ocean
+			/// does not: it is drawn to the horizon by its own renderer, and the distant terrain has to show
+			/// the seabed under it rather than a flat sheet at sea level.
+			enum class Liquid : uint8
+			{
+				Inland,
+				Ocean
+			};
+
+			/// Whether the page sub-quad (qx, qz), in page quad coordinates, carries the given liquid.
+			bool HasLiquidQuad(const PageLodSource &source, const uint32 qx, const uint32 qz, const Liquid liquid)
 			{
 				const uint32 tileIndex = (qx / QuadsPerTileSide) + (qz / QuadsPerTileSide) * terrain::constants::TilesPerPage;
-				if (source.waterTypes != nullptr && source.waterTypes[tileIndex] == static_cast<uint8>(terrain::WaterType::Ocean))
+				const bool isOcean = source.waterTypes != nullptr && source.waterTypes[tileIndex] == static_cast<uint8>(terrain::WaterType::Ocean);
+				if (isOcean != (liquid == Liquid::Ocean))
 				{
 					return false;
 				}
@@ -45,10 +53,10 @@ namespace mmo
 				return (source.waterQuadMasks[tileIndex] & (1ull << bit)) != 0ull;
 			}
 
-			/// Whether any of the up to four sub-quads sharing outer vertex (x, z) carries water.
-			bool TouchesWater(const PageLodSource &source, const uint32 x, const uint32 z)
+			/// Whether any of the up to four sub-quads sharing outer vertex (x, z) carries the given liquid.
+			bool TouchesLiquid(const PageLodSource &source, const uint32 x, const uint32 z, const Liquid liquid)
 			{
-				if (source.waterQuadMasks == nullptr || source.waterVertexHeights == nullptr)
+				if (source.waterQuadMasks == nullptr)
 				{
 					return false;
 				}
@@ -64,7 +72,7 @@ namespace mmo
 							continue;
 						}
 
-						if (HasWaterQuad(source, static_cast<uint32>(qx), static_cast<uint32>(qz)))
+						if (HasLiquidQuad(source, static_cast<uint32>(qx), static_cast<uint32>(qz), liquid))
 						{
 							return true;
 						}
@@ -213,14 +221,23 @@ namespace mmo
 					float height = source.heightmap[outerIndex];
 					EncodedNormal8 normal = FilteredNormal(source, x, z);
 
-					if (TouchesWater(source, x, z))
+					const auto raiseTo = [&height, &normal](const float surface)
 					{
-						const float surface = source.waterVertexHeights[outerIndex];
 						if (surface > height)
 						{
 							height = surface;
 							normal = EncodeNormalSNorm8(0.0f, 1.0f, 0.0f);
 						}
+					};
+
+					if (source.waterVertexHeights != nullptr && TouchesLiquid(source, x, z, Liquid::Inland))
+					{
+						raiseTo(source.waterVertexHeights[outerIndex]);
+					}
+
+					if (source.seaLevel && !TouchesLiquid(source, x, z, Liquid::Ocean))
+					{
+						raiseTo(*source.seaLevel + LodSeaClearance);
 					}
 
 					out.heights[lodIndex] = height;

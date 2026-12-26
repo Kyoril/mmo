@@ -191,7 +191,7 @@ local luredCount = 0
 for _, spot in ipairs(POS.sows) do
 	if luredCount >= 4 then break end
 
-	Assert(MoveTo(spot[1] + 4, spot[2], spot[3], 60000), "should be able to walk through the corn")
+	Assert(MoveTo(spot[1] - 4, spot[2], spot[3], 60000), "should be able to walk through the corn")
 	local sow = FindNearestUnitByEntry(SOW, spot[1], spot[2], spot[3])
 	if sow and not lured[sow] and GetDistance(me, sow) < 22 then
 		TargetUnit(sow)

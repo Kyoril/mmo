@@ -327,7 +327,8 @@ namespace mmo
 			///			in them. On the map that shows as a hard-edged dark block, so the bake divides the
 			///			terrain by this and keeps only what was painted on top.
 			/// @param colors Packed vertex colours of the page (0xAARRGGBB).
-			/// @return The colour which nearly all vertices share, or white when there is no such fill.
+			/// @return The colour which more than half of the vertices share, or white when there is no such fill.
+			///         Villages and farms are painted over a good part of their page, so do not ask for more.
 			inline Rgb BaseShade(std::vector<uint32> colors)
 			{
 				constexpr Rgb white{ 1.0f, 1.0f, 1.0f };
@@ -341,7 +342,7 @@ namespace mmo
 				std::nth_element(colors.begin(), middle, colors.end());
 				const uint32 fill = *middle;
 				const auto count = std::count(colors.begin(), colors.end(), fill);
-				if (static_cast<double>(count) < static_cast<double>(colors.size()) * 0.8)
+				if (static_cast<double>(count) < static_cast<double>(colors.size()) * 0.5)
 				{
 					return white;
 				}

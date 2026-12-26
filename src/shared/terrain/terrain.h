@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <functional>
+#include <unordered_set>
 #include <vector>
 
 #include "graphics/material.h"
@@ -245,6 +246,14 @@ namespace mmo
 			/// @param seaLevel The sea level in world units.
 			void SetSeaLevel(float seaLevel);
 
+			/// @brief Tells the terrain whether the distant terrain has a stand-in for a page, which is drawn
+			///        while the page is not loaded. The ocean mask then keeps the assumed ocean of that page
+			///        off dry ground below the sea level of loaded pages beside it.
+			/// @param x Page index along X.
+			/// @param z Page index along Z.
+			/// @param present Whether there is a stand-in now.
+			void SetDistantStandIn(uint32 x, uint32 z, bool present);
+
 			/// @brief Declares whether the ocean is drawn by a dedicated ocean renderer.
 			/// @details When true, pages leave ocean quads out of their water render objects (other
 			///          liquids are meshed as before), because the external renderer draws the ocean
@@ -262,7 +271,8 @@ namespace mmo
 			///          R = 255 where the ocean is drawn, else 0; G = depth below the sea level encoded
 			///          over ocean_mask::DepthEncodeRange (0 where R is 0). Ocean placeholder pages,
 			///          pages that are not prepared yet and positions off the map are open ocean
-			///          (R = G = 255); a prepared page draws ocean only on quads carrying Ocean water.
+			///          (R = G = 255), apart from a strip beside low dry ground, see SetDistantStandIn; a
+			///          prepared page draws ocean only on quads carrying Ocean water.
 			///          See terrain/ocean_mask.h for the exact layout.
 			/// @param centerX World X the window is centred on (typically the camera).
 			/// @param centerZ World Z the window is centred on.
@@ -1012,6 +1022,9 @@ namespace mmo
 			float m_seaLevel = constants::DefaultSeaLevel;
 			bool m_oceanRenderedExternally = false;
 			uint64 m_oceanMaskRevision = 1;
+
+			/// Pages the distant terrain has a stand-in for, as x | (z << 16).
+			std::unordered_set<uint32> m_distantStandIns;
 			uint64 m_dataRevision = 1;
 			MaterialPtr m_wireframeMaterial;
 			bool m_occlusionCullingEnabled { true };

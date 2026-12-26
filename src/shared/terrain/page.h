@@ -317,11 +317,12 @@ namespace mmo
 
 			/// @brief Enable or disable minimap rendering mode for water.
 			/// In minimap mode the water mesh is rebuilt with an opaque, solid-colour material that
-			/// does not depend on the scene depth/refraction textures (which are not bound during
-			/// minimap generation), so water reliably shows up on the generated minimap tiles.
+			/// does not depend on the scene depth/refraction textures (which are not bound during a
+			/// top-down bake), so water reliably shows up. Used by the distant-terrain colour bake; the
+			/// minimap itself paints its water from the page data.
 			/// @param enabled True to switch to minimap water rendering, false to restore normal water.
-			/// @param includeOcean Whether ocean quads are drawn in minimap mode. The minimap shows
-			///        them; the distant-terrain colour bake leaves them out, because the ocean is drawn
+			/// @param includeOcean Whether ocean quads are drawn in minimap mode. The
+			///        distant-terrain colour bake leaves them out, because the ocean is drawn
 			///        to the horizon by its own renderer and the bake has to show the seabed. Ignored
 			///        when enabled is false.
 			void SetMinimapWaterMode(bool enabled, bool includeOcean = true);

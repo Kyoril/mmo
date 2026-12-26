@@ -48,12 +48,6 @@ namespace mmo
 
 	static ConsoleVar* s_cameraShakeIntensityCVar = nullptr;
 
-	/// Near clip plane of the player camera in metres. The depth buffer resolves roughly
-	/// distance^2 / (near * 2^24), so the old 1 cm near plane left only ~6 cm of depth precision at
-	/// 100 m and ~0.5 m at 300 m: overlapping rock meshes and distant terrain z-fought. At 20 cm
-	/// that error is 20 times smaller, and nothing of the world gets that close to the camera.
-	static constexpr float s_cameraNearClip = 0.2f;
-
 	// Query flag of the world geometry that blocks the camera (not units or usable objects)
 	static constexpr uint32 s_cameraBlockerMask = 1 << 6;
 
@@ -405,7 +399,7 @@ namespace mmo
 		Vector3 direction = m_cameraNode->GetDerivedPosition() - anchor;
 		if (direction.Normalize() > 0.0f)
 		{
-			const float probeRadius = GetCameraProbeRadius(s_cameraNearClip, m_defaultCamera->GetFOVy(), m_defaultCamera->GetAspectRatio());
+			const float probeRadius = GetCameraProbeRadius(Camera::WorldNearClipDistance, m_defaultCamera->GetFOVy(), m_defaultCamera->GetAspectRatio());
 			zoom = FindCameraDistance(m_scene, anchor, direction, zoom, probeRadius, s_cameraBlockerMask);
 		}
 
@@ -1474,7 +1468,7 @@ namespace mmo
 	{
 		// Default camera for the player
 		m_defaultCamera = m_scene.CreateCamera("Default");
-		m_defaultCamera->SetNearClipDistance(s_cameraNearClip);
+		m_defaultCamera->SetNearClipDistance(Camera::WorldNearClipDistance);
 		
 		// Camera node which will hold the camera but is a child of an anchor node
 		m_cameraNode = &m_scene.CreateSceneNode("DefaultCamera");

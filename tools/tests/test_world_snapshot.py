@@ -91,6 +91,37 @@ class SnapshotTests(unittest.TestCase):
 		load_snapshot("W", repo=self.repo)
 		self.assertNotEqual(meta.stat().st_mtime_ns, stamp)
 
+	def test_damaged_cache_is_rebuilt(self):
+		# The gate runs its tests in parallel: a reader can meet arrays another process is still writing.
+		first = load_snapshot("W", repo=self.repo)
+		arrays = paths.cache_dir("W", self.repo) / "snapshot.npz"
+		whole = arrays.read_bytes()
+		for damaged in (b"", whole[:len(whole) // 2]):
+			arrays.write_bytes(damaged)
+			self.assertTrue(np.array_equal(load_snapshot("W", repo=self.repo).slope, first.slope))
+			self.assertEqual(arrays.read_bytes()[:2], b"PK")
+		self.assertEqual(list(arrays.parent.glob("*.tmp")), [])
+
+	def test_arrays_of_another_state_are_not_used(self):
+		load_snapshot("W", repo=self.repo)
+		arrays = paths.cache_dir("W", self.repo) / "snapshot.npz"
+		old = arrays.read_bytes()
+		tile = paths.terrain_dir("W", self.repo) / "32_32.tile"
+		os.utime(tile, ns=(tile.stat().st_atime_ns, tile.stat().st_mtime_ns + 10_000_000_000))
+		load_snapshot("W", repo=self.repo)
+		arrays.write_bytes(old)   # a slower process that still saw the old tile finishes last
+		load_snapshot("W", repo=self.repo)
+		self.assertNotEqual(arrays.read_bytes(), old)
+
+	def test_cache_in_use_does_not_stop_a_rebuild(self):
+		load_snapshot("W", repo=self.repo)
+		tile = paths.terrain_dir("W", self.repo) / "32_32.tile"
+		os.utime(tile, ns=(tile.stat().st_atime_ns, tile.stat().st_mtime_ns + 10_000_000_000))
+		folder = paths.cache_dir("W", self.repo)
+		with open(folder / "snapshot.npz", "rb"), open(folder / "snapshot.json", "rb"):   # Windows refuses to replace open files
+			self.assertEqual(len(load_snapshot("W", repo=self.repo).entities), 1)
+		self.assertEqual(list(folder.glob("*.tmp")), [])
+
 	def test_world_without_terrain(self):
 		(self.repo / "data" / "client" / "Worlds" / "Empty" / "Empty" / "Terrain").mkdir(parents=True)
 		with self.assertRaises(NoTerrainError):

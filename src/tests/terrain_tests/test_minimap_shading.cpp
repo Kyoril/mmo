@@ -172,6 +172,18 @@ TEST_CASE("MinimapShading_Base_Shade_Finds_The_Fill_Of_A_Page", "[minimap_shadin
 	CHECK(tinted.b == Approx(0.25f));
 }
 
+TEST_CASE("MinimapShading_Base_Shade_Is_Found_Below_Much_Paint", "[minimap_shading]")
+{
+	// Fields and yards painted over 40 % of a grey page. Without the fill the whole page turned dark on the map.
+	std::vector<uint32> colors(1000, 0xff888888);
+	for (uint32 i = 0; i < 400; ++i)
+	{
+		const uint32 shade = 0x60 + i % 0x60;
+		colors[i] = 0xff000000u | (shade << 16) | (shade << 8) | (shade / 2);
+	}
+	CHECK(BaseShade(colors).g == Approx(136.0f / 255.0f));
+}
+
 TEST_CASE("MinimapShading_Base_Shade_Leaves_Painted_Pages_Alone", "[minimap_shading]")
 {
 	std::vector<uint32> colors;

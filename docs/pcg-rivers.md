@@ -184,6 +184,9 @@ waters on it should use the same.
 ## After building
 
 - Bake what depends on the ground: `--bake-terrain-lod`, `--bake-minimaps`, `--bake-worldmap` and the nav mesh.
+  Beyond the loaded pages (about 1 km) a river is a flat colour in those distant tiles: the base colour of
+  `Editor/MinimapWater.hmat`, tuned to clear water seen at a low angle. The minimap does not use it. After changing it,
+  run `--rebuild-material` and bake the distant terrain of all pages with rivers or lakes again.
 - Rebuild after changing a template: rivers keep the state of their last build.
 - Rebuild one instance after the other (`--pcg-rebuild <world> --id <instance>`). The log lists the time for ground,
   things and writing.

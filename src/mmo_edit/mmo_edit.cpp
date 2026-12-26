@@ -1088,6 +1088,7 @@ int main(int argc, char* arg[])
 				// mmo_edit --capture-view <world.hwld> --view <x,y,z,yaw,pitch[,fov[,time]]> --out <file.png>
 				//          [--view ... --out ...] [--size <w>x<h>] [--grass] [--fog] [--prepass] [--far-radius <pages>] [--warmup <frames>]
 				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>] [--foliage-lods]
+				//          [--frames <n>: measures the frame times, see SetCaptureTimedFrames]
 				// Renders each viewpoint of the world into a PNG, for comparing a zone against concept art.
 				// --fog-history and --fog-debug mirror gxVolumetricFogHistory and gxAtmosphereDebug. With --warmup 0 the
 				// viewpoints are consecutive frames, so a list of close viewpoints records what flickers in motion;
@@ -1129,6 +1130,7 @@ int main(int argc, char* arg[])
 				float fogHistory = 0.0f;
 				int fogDebug = 0;
 				uint32 settle = 0;
+				uint32 timedFrames = 0;
 				bool argumentsValid = true;
 				for (int j = i + 2; j < argCount; ++j)
 				{
@@ -1198,6 +1200,10 @@ int main(int argc, char* arg[])
 					{
 						settle = static_cast<uint32>(std::max(0, std::atoi(args[++j])));
 					}
+					else if (arg == "--frames" && hasValue)
+					{
+						timedFrames = static_cast<uint32>(std::max(0, std::atoi(args[++j])));
+					}
 				}
 
 				if (argumentsValid && (views.empty() || views.size() != outputs.size()))
@@ -1212,6 +1218,7 @@ int main(int argc, char* arg[])
 					auto* world = mmo::WorldEditorInstance::GetLastCreated();
 					world->SetCaptureCollisionRadius(collisionRadius);
 					world->SetCaptureFoliageLods(foliageLods);
+					world->SetCaptureTimedFrames(timedFrames);
 					if (farRadius >= 0)
 					{
 						world->SetFarTerrainRadius(static_cast<uint32>(farRadius));

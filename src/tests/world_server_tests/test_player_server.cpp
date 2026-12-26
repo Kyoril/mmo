@@ -166,8 +166,10 @@ namespace
 			REQUIRE(server.Start(port, asio::ip::address_v4::loopback()));
 		}
 
+		/// Runs the loop until the condition holds. The limit is generous: 90 ticks of 10 ms take 1.4 s on an idle Windows
+		/// machine and more than 3 s next to a big build.
 		template<class Predicate>
-		bool Pump(Predicate predicate, const Milliseconds timeout = Milliseconds(3000))
+		bool Pump(Predicate predicate, const Milliseconds timeout = Milliseconds(20000))
 		{
 			const auto deadline = std::chrono::steady_clock::now() + timeout;
 			while (!predicate() && std::chrono::steady_clock::now() < deadline)

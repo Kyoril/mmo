@@ -158,6 +158,44 @@ TEST_CASE("Page LOD water height is ignored without a quad mask", "[terrain_io][
 	}
 }
 
+TEST_CASE("Page LOD keeps everything but the ocean above the sea level", "[terrain_io][page_lod]")
+{
+	// The distant ocean is drawn under land as well, so whatever is not ocean has to cover it. Tile 0 is
+	// ocean, tile 2 a river in the plane of the sea, the rest dry ground below the sea.
+	constexpr float seaLevel = -0.5f;
+	terrain_io::PageData page = MakeFlatPage(-3.0f);
+	page.waterQuadMasks[0] = ~0ull;
+	page.waterTypes[0] = static_cast<uint8>(terrain::WaterType::Ocean);
+	page.waterQuadMasks[2] = ~0ull;
+	page.waterTypes[2] = static_cast<uint8>(terrain::WaterType::Water);
+	std::fill(page.waterVertexHeights.begin(), page.waterVertexHeights.end(), seaLevel);
+
+	// A hill, and a slope in the hollow: LOD vertices (10, 10) and (12, 12).
+	page.heightmap[40 + 40 * outerSide] = 7.0f;
+	std::fill(page.normals.begin() + 48 * outerSide, page.normals.end(), EncodeNormalSNorm8(1.0f, 0.0f, 0.0f));
+
+	terrain_io::PageLodSource source = terrain_io::MakeLodSource(page);
+	source.seaLevel = seaLevel;
+
+	terrain_io::PageLodData lod;
+	terrain_io::BuildPageLod(source, lod);
+
+	constexpr float above = seaLevel + terrain_io::LodSeaClearance;
+	constexpr uint32 side = terrain_io::LodVerticesPerPageSide;
+
+	// Ocean, up to its edge at outer vertex 8, keeps the seabed.
+	CHECK(lod.heights[0] == -3.0f);
+	CHECK(lod.heights[2] == -3.0f);
+
+	// The river (outer vertices 16..24) and the hollow do not.
+	CHECK(lod.heights[5] == above);
+	CHECK(lod.heights[8] == above);
+	CHECK(lod.heights[12 + 12 * side] == above);
+	CHECK(Decode(lod.normals[12 + 12 * side]).y == Approx(1.0f).margin(0.02f));
+
+	CHECK(lod.heights[10 + 10 * side] == 7.0f);
+}
+
 TEST_CASE("Page LOD normals average the full-resolution normals around a sample", "[terrain_io][page_lod]")
 {
 	// Alternate the full-resolution normals between two slopes. Point-sampling every fourth vertex

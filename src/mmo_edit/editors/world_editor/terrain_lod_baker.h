@@ -48,8 +48,10 @@ namespace mmo
 			///        decode) writes back.
 			bool srgb = false;
 
-			/// @brief Draw the page water as the opaque minimap water. False hides the water so the ground
-			///        under it is rendered.
+			/// @brief Draw the page water as a flat, opaque colour (Editor/MinimapWater.hmat). False hides
+			///        the water so the ground under it is rendered. The colour is what rivers and lakes look
+			///        like beyond the loaded pages, so it has to match the water materials there; the minimap
+			///        paints its water itself and does not use it.
 			bool water = true;
 
 			/// @brief With water drawn, also draw ocean quads. False (the default, used by the .tlod bake)

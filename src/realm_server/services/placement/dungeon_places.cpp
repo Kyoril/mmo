@@ -147,11 +147,19 @@ namespace mmo
 		}
 
 		// A visitor does not come back into this instance.
-		const InstanceId instance = m_visitors.contains(character) ? InstanceId() : dungeon;
+		const bool isVisitor = m_visitors.contains(character);
+		const InstanceId instance = isVisitor ? InstanceId() : dungeon;
 		if (const std::optional<DungeonEntrance> entrance = m_entrances.Find(character); entrance && entrance->instance != instance)
 		{
 			m_entrances.SetInstance(character, instance);
 			m_records.StoreEntrance(character, *m_entrances.Find(character));
+		}
+
+		// Who became a member on the way got its place alone. The group would open a second instance.
+		const auto location = m_directory.LocateDungeon(dungeon);
+		if (!isVisitor && location && FindInstance(character, location->mapId) == dungeon)
+		{
+			m_groups.Bind(character, location->mapId, dungeon);
 		}
 	}
 

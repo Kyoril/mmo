@@ -1581,6 +1581,7 @@ namespace mmo
 			source.waterQuadMasks = m_waterQuadMasks.empty() ? nullptr : m_waterQuadMasks.data();
 			source.waterVertexHeights = m_waterVertexHeights.empty() ? nullptr : m_waterVertexHeights.data();
 			source.waterTypes = m_waterTypes.size() == m_waterQuadMasks.size() && !m_waterTypes.empty() ? m_waterTypes.data() : nullptr;
+			source.seaLevel = m_terrain.GetSeaLevel();
 			terrain_io::BuildPageLod(source, out);
 		}
 

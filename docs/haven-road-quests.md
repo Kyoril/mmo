@@ -248,9 +248,8 @@ really lights the road until it resets.
 - **Zones.** The farms and the river valley have no zone painted, and the Crossroads Inn still
   counts as Briarwatch March. The quests work without, but the quest log and the map show no area
   name there.
-- **Props.** There is no pen at Wainbrook Farm (the sows are led "back to Hesper"), no boat at the
-  landing other than the skiff object, and no stall for Tallow. Dressing these places is a separate
-  pass for the world-dresser.
+- **Props.** There is no boat at the landing other than the skiff object, and no stall for Tallow. Dressing
+  these places is a separate pass for the world-dresser. The farms are done, see [falwyn-farms.md](falwyn-farms.md).
 - **The Crossroads Inn's interior.** Marta Coldwell stands behind the bar, at the spot Old Harbin
   has in the same building in Oakenshire. Not checked in the client.
 - **Visuals.** The quest objects reuse existing meshes (road lantern, brazier, root, boat, a small

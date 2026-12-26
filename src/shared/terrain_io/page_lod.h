@@ -6,6 +6,7 @@
 #include "math/math_utils.h"
 #include "terrain/constants.h"
 
+#include <optional>
 #include <vector>
 
 namespace io
@@ -31,6 +32,12 @@ namespace mmo
 
 		static_assert((LodVerticesPerPageSide - 1) * LodVertexStride == terrain::constants::OuterVerticesPerPageSide - 1,
 			"The LOD grid must land exactly on the page's far edge so neighbouring LOD pages share their border");
+
+		/// @brief How far a LOD sample away from the ocean is kept above the sea level (world units).
+		/// @details The distant ocean is drawn everywhere, also under land. Water in the same plane would
+		///	         fight it for every pixel, so the distance has to outlast the depth precision at a few
+		///	         kilometres, yet stay too small to see where a LOD page meets a loaded one.
+		constexpr float LodSeaClearance = 0.25f;
 
 		/// @brief Low-resolution stand-in of one terrain page, rendered as distant terrain (.tlod file).
 		/// @details Indices are `i + j * LodVerticesPerPageSide`, with i along +X and j along +Z, sampled
@@ -67,6 +74,13 @@ namespace mmo
 			/// @remark Ocean quads never lift the LOD: the ocean is drawn to the horizon by its own
 			///	        renderer, so the distant terrain has to show the seabed underneath it.
 			const uint8 *waterTypes = nullptr;
+
+			/// @brief World height of the open ocean, or empty if the world has none.
+			/// @remark A page that is not loaded counts as open ocean, so the ocean shows wherever the
+			///	        distant terrain does not cover it: over dry hollows below the sea level, and over
+			///	        rivers and lakes in the same plane. With a sea level set, samples that touch no
+			///	        ocean quad stay LodSeaClearance above it.
+			std::optional<float> seaLevel;
 		};
 
 		/// @brief Builds a LOD source referencing an owning PageData instance.
@@ -77,7 +91,8 @@ namespace mmo
 		///	         full-resolution page and with neighbouring LOD pages. A sample touching a non-ocean water
 		///	         quad is raised to the water surface (never lowered), so distant lakes show their surface
 		///	         rather than their floor, and gets an upward normal. Ocean quads keep the seabed, because
-		///	         the ocean is rendered to the horizon separately. All other normals are the normalised mean
+		///	         the ocean is rendered to the horizon separately. If the source names a sea level, samples
+		///	         without ocean are also kept just above it (see PageLodSource::seaLevel). All other normals are the normalised mean
 		///	         of the full-resolution normals within half a LOD cell, which keeps the lighting of
 		///	         rough terrain from aliasing.
 		void BuildPageLod(const PageLodSource &source, PageLodData &out);

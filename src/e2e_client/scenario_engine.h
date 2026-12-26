@@ -7,6 +7,7 @@
 #include "base/typedefs.h"
 
 #include <string>
+#include <vector>
 
 namespace mmo
 {
@@ -23,11 +24,13 @@ namespace mmo
 		/// @param scriptPath Path to the .lua scenario file.
 		/// @param timeoutSeconds Watchdog: the scenario fails with Timeout if it runs longer.
 		/// @param transcriptPath JSONL transcript output path (empty to disable).
+		/// @param earlyWhispers What others whispered before the scenario began, oldest first.
 		/// @return The process exit code for this scenario run.
 		static bot_exit_code::Type Run(
 			BotSession& session,
 			const std::string& scriptPath,
 			uint32 timeoutSeconds,
-			const std::string& transcriptPath);
+			const std::string& transcriptPath,
+			std::vector<std::string> earlyWhispers = {});
 	};
 }

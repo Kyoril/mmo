@@ -22,6 +22,21 @@ gate out of it: `removeMeshRefs` names the two square towers, the arch, the two 
 `within` box keeps the ten other corner towers of the wall. Running the file again is harmless; the names are then logged as
 misses and the town model is not written.
 
+## The rooms of Haven's houses
+
+Five houses can be entered: `Models/Haven/Buildings/Haven_House_03`, `07`, `08`, `13` and `16`. A camera inside one of their
+room volumes sees only the room and what its portals show, so three rules keep things from vanishing:
+
+- **One group per house.** `Interior` holds everything that can be seen from inside: walls, bays, floors, ceilings and stairs of
+  all storeys. A floor is the ceiling of the storey below, so storeys must not be groups of their own. Floors and stairs belong
+  to the house, not to `Haven_Town.hwmo`.
+- **Volumes end at the inner faces of the walls**, one box per storey. A volume that reaches out of a wall hides the town from a
+  camera in the street. A camera in no volume sees everything, so rather too small than too large. Do not use
+  "Derive Room Volumes" or `--derive-rooms` on these houses: it follows the 4 m floor tiles, which reach through the walls.
+- **A portal for every opening**: doors, windows without a pane, open bays. Window glass is opaque and needs none.
+
+`tools/tests/test_haven_rooms_data.py` checks this against the geometry.
+
 ## The banks before Haven
 
 The island, its banks and the forecourt lie on terrain page `30_33`.
