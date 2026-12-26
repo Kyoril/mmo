@@ -51,6 +51,27 @@ Each site is one world model `Models/FalwynRing/Wonders/Site_*.hwmo`, made by a 
 Rules for another one: a road leads towards it, one sentence says why it stands there, it uses one family of materials,
 and it leaves the road open. The test measures the last point.
 
+## Places where people work
+
+Six small places show that somebody lives in this land. They hold no creatures. Each is one world model
+`Models/FalwynRing/Life/Site_*.hwmo` with a job `data/world/props/falwyn_ring_life_*.json`; its models lie beside it and
+are made for this one use, so do not build anything else from them.
+
+| Place | Position | What a traveller understands |
+|---|---|---|
+| Hand Scale | −1266 / 435, at the hand of the Sleeper | grain is weighed in the shade of the giant's fingers |
+| Bell Rack | −624 / −1209, before the Root Gate | you hang up your animal's bell before you enter the wood |
+| Jetty of Doors | −1224 / 2409, below the Willow Mother | the jetty is made of the doors of the drowned village |
+| Plumb Field | 1300 / 1575, rim of the Torn Ground | the academy measures how the torn land still moves |
+| Rib Forge | 1157 / 684, inside the dragon | a smith uses the ribs as a wind break |
+| Sail Meadow | −1226 / 1018, crest west of Haven | Haven dries its sails here; the wind comes from the west-north-west |
+
+- `Ring road / Platz …` controls are the trodden ground of such a place. They are painted like a path and lead nowhere.
+- The sails are visible from the Königsstraße before their frames are. Keep the crest between them free of trees.
+- Cloth does not move in the wind. It is shaped as if the wind stood in it, with two layers whose normals lean to the sky,
+  or it would turn black against the light.
+- The jetty lies in no sector of `RingLand`: bushes and reeds there come with the graph of the waters.
+
 ## Light, fog and colour
 
 Ordinary land stays calm. The landmarks have an air of their own, made of four parts that share one hue:
@@ -60,7 +81,8 @@ Ordinary land stays calm. The landmarks have an air of their own, made of four p
 - **Local fog volumes.** `Development.hfog` holds 93 for the ring: in the Misty Gorge, over both lakes (thicker from 18 to 9
   o'clock), along the border river and at every landmark.
 - **Lights** in the world models of the sites. They show at dusk and at night.
-- **Particles** in `Particles/FalwynRing`, built by `tools/particle_gen/recipes/falwyn_ring_places.py`.
+- **Particles** in `Particles/FalwynRing`, built by `tools/particle_gen/recipes/falwyn_ring_places.py`. The Rib Forge has the only
+  fire and the only light inside the dragon.
 
 | Region | Leans towards | Places |
 |---|---|---|

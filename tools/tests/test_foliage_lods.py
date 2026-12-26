@@ -1,5 +1,5 @@
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
-"""The simplified plant models (<name>_LOD1.hmsh, <name>_LOD2.hmsh) still look like their plant.
+"""The simplified plant models (<name>_LOD1.hmsh to <name>_LOD3.hmsh) still look like their plant.
 
 They are written by `mmo_edit --build-foliage-lods`. A tree of few large branches must not lose any of them,
 and no level may stand out from the outline of the full model."""
@@ -19,6 +19,9 @@ MODELS = ROOT / "data" / "client" / "Models"
 
 # Crowns of fewer pieces keep all of them (MinPiecesToThinOut in foliage_lod_job.cpp)
 DENSE_CROWN = 300
+
+# Share of the pieces a dense crown keeps at each level, with some room for rounding
+KEPT = {1: 1.0, 2: 0.45, 3: 0.27}
 
 
 def count_pieces(sub: Submesh) -> int:
@@ -50,7 +53,9 @@ class FoliageLodTest(unittest.TestCase):
             full = parse_hmsh(first.with_name(f"{name}.hmsh"))
             low, high = full.bounds
             triangles = sum(len(s.indices) for s in full.submeshes)
-            for level in (1, 2):
+            for level in KEPT:
+                if level == 3 and not first.with_name(f"{name}_LOD3.hmsh").is_file():
+                    continue  # left out where it would save little
                 with self.subTest(plant=name, level=level):
                     lod = parse_hmsh(first.with_name(f"{name}_LOD{level}.hmsh"))
                     lod_low, lod_high = lod.bounds
@@ -64,7 +69,7 @@ class FoliageLodTest(unittest.TestCase):
                     kept = leaves(lod)
                     for material, sub in leaves(full).items():
                         pieces = count_pieces(sub)
-                        expected = pieces if level == 1 or pieces < DENSE_CROWN else pieces * 0.45
+                        expected = pieces if pieces < DENSE_CROWN else pieces * KEPT[level]
                         self.assertGreaterEqual(count_pieces(kept[material]), expected, f"{material} lost leaves")
 
 

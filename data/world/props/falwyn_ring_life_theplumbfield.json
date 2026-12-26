@@ -7,7 +7,7 @@
     "mesh": "Models/FalwynRing/Life/Plumb_Gallows.hmsh",
     "name": "Plumb_Gallows",
     "position": [
-     -0.137,
+     -0.237,
      8.074,
      8.07
     ],
@@ -18,7 +18,7 @@
     "mesh": "Models/FalwynRing/Life/Plumb_Bob.hmsh",
     "name": "Plumb_Bob",
     "position": [
-     1.163,
+     1.063,
      12.494,
      7.226
     ],
@@ -34,7 +34,7 @@
     "mesh": "Models/FalwynRing/Life/Plumb_Gallows.hmsh",
     "name": "Plumb_Gallows",
     "position": [
-     -7.635,
+     -7.735,
      7.776,
      -11.148
     ],
@@ -45,7 +45,7 @@
     "mesh": "Models/FalwynRing/Life/Plumb_Bob.hmsh",
     "name": "Plumb_Bob",
     "position": [
-     -6.1,
+     -6.2,
      12.196,
      -11.363
     ],
@@ -61,7 +61,7 @@
     "mesh": "Models/FalwynRing/Life/Plumb_Gallows.hmsh",
     "name": "Plumb_Gallows",
     "position": [
-     -4.928,
+     -5.028,
      7.719,
      -33.167
     ],
@@ -72,7 +72,7 @@
     "mesh": "Models/FalwynRing/Life/Plumb_Bob.hmsh",
     "name": "Plumb_Bob",
     "position": [
-     -3.463,
+     -3.563,
      12.139,
      -32.662
     ],
@@ -88,8 +88,8 @@
     "mesh": "Models/FalwynRing/Life/Linen_Shelter.hmsh",
     "name": "Linen_Shelter",
     "position": [
-     -13.375,
-     7.583,
+     -13.475,
+     7.589,
      -1.573
     ],
     "yaw": 107.0,
@@ -99,8 +99,8 @@
     "mesh": "Models/FalwynRing/Life/Survey_Table.hmsh",
     "name": "Survey_Table",
     "position": [
-     -13.088,
-     7.616,
+     -13.188,
+     7.619,
      -1.661
     ],
     "yaw": 107.0,
@@ -110,19 +110,19 @@
     "mesh": "Models/FalwynRing/Life/Survey_Circle.hmsh",
     "name": "Survey_Circle",
     "position": [
-     -6.474,
-     7.916,
-     0.855
+     -5.023,
+     7.824,
+     0.684
     ],
-    "yaw": 112.0,
+    "yaw": 112.5,
     "scale": 1.0
    },
    {
     "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
     "name": "Lantern",
     "position": [
-     -12.39,
-     7.748,
+     -12.49,
+     7.732,
      -3.652
     ],
     "yaw": 40.0,
@@ -132,7 +132,7 @@
     "mesh": "Models/FalwynRing/Life/Rope_Coil.hmsh",
     "name": "Rope_Coil",
     "position": [
-     -10.804,
+     -10.904,
      8.164,
      -24.898
     ],
@@ -143,8 +143,8 @@
     "mesh": "Models/FalwynRing/Life/Plumb_Lines.hmsh",
     "name": "Plumb_Lines",
     "position": [
-     -8.3,
-     7.806,
+     -8.4,
+     7.805,
      -17.8
     ],
     "yaw": 0.0,
@@ -154,7 +154,7 @@
     "mesh": "Models/FalwynRing/Life/Crater_Glass.hmsh",
     "name": "Crater_Glass",
     "position": [
-     39.7,
+     39.6,
      0.007,
      -17.8
     ],
@@ -165,7 +165,7 @@
     "mesh": "Models/FalwynRing/Life/Boundary_Wall_Rim.hmsh",
     "name": "Boundary_Wall_Rim",
     "position": [
-     8.178,
+     8.078,
      8.139,
      22.546
     ],
@@ -181,7 +181,7 @@
     "mesh": "Models/FalwynRing/Life/Boundary_Wall.hmsh",
     "name": "Boundary_Wall",
     "position": [
-     3.438,
+     3.338,
      7.436,
      28.614
     ],
@@ -197,7 +197,7 @@
     "mesh": "Models/FalwynRing/Life/Boundary_Wall.hmsh",
     "name": "Boundary_Wall",
     "position": [
-     -1.241,
+     -1.341,
      6.828,
      34.603
     ],
@@ -213,7 +213,7 @@
     "mesh": "Models/FalwynRing/Life/Boundary_Wall.hmsh",
     "name": "Boundary_Wall",
     "position": [
-     -5.921,
+     -6.021,
      6.662,
      40.592
     ],
@@ -229,7 +229,7 @@
     "mesh": "Models/FalwynRing/Life/Boundary_Wall_Sky.hmsh",
     "name": "Boundary_Wall_Sky",
     "position": [
-     30.225,
+     30.125,
      40.956,
      -5.673
     ],
@@ -240,7 +240,7 @@
     "mesh": "Models/FalwynRing/Life/Wall_Drift.hmsh",
     "name": "Wall_Drift",
     "position": [
-     11.38,
+     11.28,
      8.371,
      18.448
     ],
@@ -253,8 +253,8 @@
     "type": "omni",
     "color": "ffffc98a",
     "position": [
-     -12.39,
-     8.248,
+     -12.49,
+     8.232,
      -3.652
     ],
     "intensity": 1.2,
@@ -271,7 +271,7 @@
    "name": "The Plumb Field",
    "category": "falwyn_ring",
    "position": [
-    1310.3,
+    1310.4,
     16.7,
     1577.8
    ],

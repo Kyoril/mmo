@@ -508,7 +508,7 @@ int main(int argc, char* arg[])
 	// `--build-collision <asset.hmsh> [--build-collision ...]` does the same, but gives meshes without a
 	// recipe the default one (all render triangles) first, like Collision > Build for a fresh import.
 	// `--build-foliage-lods <asset.hmsh> [--build-foliage-lods ...]` writes the simplified versions of plant
-	// meshes that the client draws in the distance (<name>_LOD1.hmsh, <name>_LOD2.hmsh) and exits.
+	// meshes that the client draws in the distance (<name>_LOD1.hmsh to <name>_LOD3.hmsh) and exits.
 	// `--resave-mesh <asset.hmsh> [--resave-mesh ...]` loads the meshes and saves them again with
 	// their collision recipes, which bakes the load-time trim to four bone weights into the file.
 	// `--set-submesh-material <asset.hmsh> <submesh> <material> [...]` assigns a material to a

@@ -5,7 +5,8 @@
 
 Players reach every place there on the ground: no road may become too steep or run through deep water, the ground
 must not tear at the edge of a page, and the places that later content needs have to stay level and free of trees.
-The landmarks stand at the roads and partly above them, so a traveller has to get past every one of them.
+The landmarks and the places where people work stand at the roads and partly above them, so a traveller has to get past
+every one of them.
 
 Skips rather than fails when the data submodules are unavailable.
 
@@ -35,7 +36,8 @@ CONTROLS = ROOT / "data" / "client" / "Editor" / "Pcg" / "Worlds" / "Development
 PLAN = json.loads((ROOT / "docs" / "superpowers" / "specs" / "falwyn-ring" / "plan.json").read_text(encoding="utf-8"))
 PREFIX = "Ring road / "
 RING_ZONES = range(28, 33)
-LANDMARKS = sorted((ROOT / "data" / "world" / "props").glob("falwyn_ring_wonder_*.json"))
+YARD = "Platz "  # trodden ground under a place where people work; it is painted like a path but leads nowhere
+LANDMARKS = sorted(file for kind in ("wonder", "life") for file in (ROOT / "data" / "world" / "props").glob(f"falwyn_ring_{kind}_*.json"))
 PAGE = 1600.0 / 3.0
 CELL = PAGE / 128.0
 STEP = 2.0
@@ -92,6 +94,8 @@ def course(points):
 def steepest(heights, skip):
 	"""The steepest grade over 8 m, leaving out stretches that touch a skipped sample, and where it is."""
 	n = int(8 / STEP)
+	if len(heights) <= n:
+		return 0.0, 0
 	grade = np.abs(heights[n:] - heights[:-n]) / 8.0
 	touched = np.array([skip[i:i + n + 1].any() for i in range(len(grade))])
 	grade = np.where(touched, 0.0, grade)
@@ -194,6 +198,8 @@ class FalwynRingTests(unittest.TestCase):
 			origin = np.array(job["place"][0]["position"])
 			points = np.concatenate([placed_points(prop, origin) for prop in job["worldModel"]["props"] if prop["mesh"].endswith(".hmsh")])
 			for way, line in self.courses.items():
+				if way.startswith(YARD):
+					continue
 				line = line[np.all((line > points.min(axis=0)[[0, 2]] - 3) & (line < points.max(axis=0)[[0, 2]] + 3), axis=1)]
 				blocked = []
 				for p in line:

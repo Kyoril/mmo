@@ -8,8 +8,8 @@
     "name": "Hand_Awning",
     "position": [
      -21.1,
-     0.42,
-     -4.6
+     0.404,
+     -4.5
     ],
     "yaw": 0.0,
     "scale": 1.0
@@ -19,8 +19,8 @@
     "name": "Grain_Scale",
     "position": [
      -20.6,
-     0.398,
-     -4.7
+     0.382,
+     -4.6
     ],
     "yaw": 90.0,
     "scale": 0.78
@@ -30,8 +30,8 @@
     "name": "Jar_Shelf",
     "position": [
      -24.95,
-     0.372,
-     -7.1
+     0.367,
+     -7.0
     ],
     "yaw": 86.0,
     "scale": 1.0
@@ -41,8 +41,8 @@
     "name": "Sacks_Stacked",
     "position": [
      -24.8,
-     0.651,
-     -3.0
+     0.635,
+     -2.9
     ],
     "yaw": 78.0,
     "scale": 1.0
@@ -52,8 +52,8 @@
     "name": "Sacks_Standing",
     "position": [
      -22.5,
-     0.652,
-     -1.4
+     0.633,
+     -1.3
     ],
     "yaw": 112.0,
     "scale": 1.0
@@ -63,8 +63,8 @@
     "name": "Sack_Open",
     "position": [
      -19.0,
-     0.445,
-     -2.3
+     0.417,
+     -2.2
     ],
     "yaw": 62.0,
     "scale": 1.0
@@ -75,7 +75,7 @@
     "position": [
      -20.3,
      0.864,
-     4.6
+     4.7
     ],
     "yaw": 90.0,
     "scale": 1.0
@@ -86,7 +86,7 @@
     "position": [
      -20.4,
      1.691,
-     6.3
+     6.4
     ],
     "yaw": 92.0,
     "scale": 1.0
@@ -97,7 +97,7 @@
     "position": [
      -17.1,
      0.609,
-     4.0
+     4.1
     ],
     "yaw": 91.0,
     "scale": 1.0
@@ -107,8 +107,8 @@
     "name": "Lantern",
     "position": [
      -16.47,
-     2.572,
-     -0.72
+     2.562,
+     -0.62
     ],
     "yaw": 20.0,
     "scale": 1.0
@@ -118,8 +118,8 @@
     "name": "Poppies_01",
     "position": [
      -25.8,
-     0.999,
-     1.2
+     0.997,
+     1.3
     ],
     "yaw": 30.0,
     "scale": 1.0
@@ -130,7 +130,7 @@
     "position": [
      -28.0,
      0.178,
-     -10.6
+     -10.5
     ],
     "yaw": 140.0,
     "scale": 0.9
@@ -141,7 +141,7 @@
     "position": [
      -24.4,
      0.137,
-     -10.8
+     -10.7
     ],
     "yaw": 250.0,
     "scale": 1.05
@@ -152,7 +152,7 @@
     "position": [
      -29.5,
      1.231,
-     1.6
+     1.7
     ],
     "yaw": 80.0,
     "scale": 0.8
@@ -162,8 +162,8 @@
     "name": "Poppies_01",
     "position": [
      -13.8,
-     -0.01,
-     -9.8
+     -0.016,
+     -9.7
     ],
     "yaw": 200.0,
     "scale": 0.85
@@ -174,7 +174,7 @@
     "position": [
      -23.2,
      0.89,
-     1.9
+     2.0
     ],
     "yaw": 310.0,
     "scale": 0.9
@@ -185,7 +185,7 @@
     "position": [
      31.12,
      0.066,
-     3.768
+     3.868
     ],
     "yaw": 185.5,
     "scale": 0.31
@@ -194,9 +194,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     30.217,
-     0.072,
-     3.698
+     30.231,
+     0.071,
+     3.756
     ],
     "yaw": 147.1,
     "scale": 0.3
@@ -205,9 +205,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     29.07,
-     0.081,
-     3.686
+     29.098,
+     0.079,
+     3.701
     ],
     "yaw": 234.9,
     "scale": 0.35
@@ -216,9 +216,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     27.716,
-     0.091,
-     3.493
+     27.759,
+     0.089,
+     3.464
     ],
     "yaw": 323.2,
     "scale": 0.45
@@ -227,9 +227,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     26.729,
-     0.091,
-     2.853
+     26.786,
+     0.088,
+     2.782
     ],
     "yaw": 243.6,
     "scale": 0.39
@@ -238,9 +238,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     25.501,
-     0.105,
-     2.927
+     25.573,
+     0.101,
+     2.813
     ],
     "yaw": 316.7,
     "scale": 0.43
@@ -249,9 +249,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     24.594,
-     0.112,
-     2.776
+     24.68,
+     0.107,
+     2.618
     ],
     "yaw": 81.8,
     "scale": 0.58
@@ -260,9 +260,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     23.194,
-     0.104,
-     2.364
+     23.294,
+     0.098,
+     2.164
     ],
     "yaw": 254.7,
     "scale": 0.52
@@ -271,9 +271,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     22.277,
-     0.097,
-     2.117
+     22.391,
+     0.088,
+     1.874
     ],
     "yaw": 73.2,
     "scale": 0.6
@@ -282,9 +282,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     20.908,
-     0.079,
-     1.644
+     21.037,
+     0.064,
+     1.359
     ],
     "yaw": 53.7,
     "scale": 0.7
@@ -293,9 +293,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     20.358,
-     0.087,
-     1.941
+     20.501,
+     0.072,
+     1.613
     ],
     "yaw": 84.8,
     "scale": 0.71
@@ -304,9 +304,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     18.642,
-     0.064,
-     1.552
+     18.799,
+     0.045,
+     1.18
     ],
     "yaw": 182.3,
     "scale": 0.75
@@ -315,9 +315,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
     "name": "Wheat_Edge_01",
     "position": [
-     17.761,
-     0.047,
-     1.255
+     17.933,
+     0.027,
+     0.84
     ],
     "yaw": 30.9,
     "scale": 0.88
@@ -326,9 +326,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Tuft_01.hmsh",
     "name": "Wheat_Tuft_01",
     "position": [
-     16.939,
-     0.024,
-     0.78
+     17.125,
+     0.003,
+     0.323
     ],
     "yaw": 143.8,
     "scale": 0.95
@@ -337,9 +337,9 @@
     "mesh": "Models/FalwynPlains/Farm/Wheat_Tuft_01.hmsh",
     "name": "Wheat_Tuft_01",
     "position": [
-     16.064,
-     0.033,
-     1.082
+     16.264,
+     0.009,
+     0.582
     ],
     "yaw": 266.9,
     "scale": 0.98
@@ -351,8 +351,8 @@
     "color": "ffffc27a",
     "position": [
      -16.5,
-     2.784,
-     -0.7
+     2.775,
+     -0.6
     ],
     "intensity": 1.5,
     "range": 13,
@@ -370,7 +370,7 @@
    "position": [
     -1245.4,
     22.0,
-    440.0
+    439.9
    ],
    "yaw": 0
   }
