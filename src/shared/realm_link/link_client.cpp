@@ -269,6 +269,8 @@ namespace mmo
 		}
 		m_state = State::Linked;
 		m_wasIn = true;
+		// The interval of the first login is longer than the hub waits for somebody whose connection broke.
+		m_nextAttempt = m_connectingSince + ReconnectInterval;
 		m_isFailureLogged = false;
 
 		if (isFirst)

@@ -156,7 +156,7 @@ TEST_CASE_METHOD(WorkerFixture, "What a worker sends before the node has connect
 	Pass(constants::OneSecond * 3);
 	CHECK(received.empty());
 	workerWire.SetBroken(false);
-	REQUIRE(PassUntil([&]() { return received.size() == 3 && !sessions[0]->received.empty(); }));
+	REQUIRE(ReconnectUntil([&]() { return received.size() == 3 && !sessions[0]->received.empty(); }));
 	CHECK(received == std::vector<uint32>{ 1, 2, 3 });
 	CHECK(sessions[0]->received == std::vector<uint32>{ 7 });
 	CHECK(sessions[0]->node.name == "NODE");
