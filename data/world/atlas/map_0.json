@@ -170,7 +170,7 @@
       "source": "agent"
     },
     {
-      "areaId": 28,
+      "areaId": 31,
       "name": "Northwood",
       "levelMin": 11,
       "levelMax": 13,
@@ -181,7 +181,7 @@
       "source": "agent"
     },
     {
-      "areaId": 29,
+      "areaId": 32,
       "name": "The Grainlands",
       "levelMin": 10,
       "levelMax": 12,
@@ -192,7 +192,7 @@
       "source": "agent"
     },
     {
-      "areaId": 30,
+      "areaId": 33,
       "name": "The Meres",
       "levelMin": 10,
       "levelMax": 13,
@@ -203,7 +203,7 @@
       "source": "agent"
     },
     {
-      "areaId": 31,
+      "areaId": 34,
       "name": "Silvergrove",
       "levelMin": 12,
       "levelMax": 14,
@@ -214,7 +214,7 @@
       "source": "agent"
     },
     {
-      "areaId": 32,
+      "areaId": 35,
       "name": "Leeward Heath",
       "levelMin": 13,
       "levelMax": 15,
@@ -1448,7 +1448,7 @@
         620.0
       ],
       "radius": 42.0,
-      "areaId": 29,
+      "areaId": 32,
       "levelMin": 10,
       "levelMax": 11,
       "description": "Mills grind the grain of the farms. Somebody pays more for flour that never reaches Haven.",
@@ -1465,7 +1465,7 @@
         1150.0
       ],
       "radius": 48.0,
-      "areaId": 29,
+      "areaId": 32,
       "levelMin": 10,
       "levelMax": 11,
       "description": "Granary and market where four roads meet; grain wagons to Haven are robbed on the way.",
@@ -1482,7 +1482,7 @@
         690.0
       ],
       "radius": 50.0,
-      "areaId": 29,
+      "areaId": 32,
       "levelMin": 10,
       "levelMax": 11,
       "description": "Farms by the brook that feed Haven; pests, missing cattle, quarrels about water.",
@@ -1499,7 +1499,7 @@
         1330.0
       ],
       "radius": 55.0,
-      "areaId": 29,
+      "areaId": 32,
       "levelMin": 11,
       "levelMax": 12,
       "description": "Troops are trained for the border and watch the road to Valemarch.",
@@ -1516,7 +1516,7 @@
         170.0
       ],
       "radius": 38.0,
-      "areaId": 29,
+      "areaId": 32,
       "levelMin": 11,
       "levelMax": 12,
       "description": "A farm given up in a hurry; the wood grows back over its fields.",
@@ -1533,7 +1533,7 @@
         2740.0
       ],
       "radius": 42.0,
-      "areaId": 30,
+      "areaId": 33,
       "levelMin": 10,
       "levelMax": 12,
       "description": "Boats, nets and smokehouses; smugglers use the same landing at night.",
@@ -1550,7 +1550,7 @@
         2060.0
       ],
       "radius": 26.0,
-      "areaId": 30,
+      "areaId": 33,
       "levelMin": 11,
       "levelMax": 12,
       "description": "Eel weirs in the reeds; something else hunts there now.",
@@ -1567,7 +1567,7 @@
         2380.0
       ],
       "radius": 45.0,
-      "areaId": 30,
+      "areaId": 33,
       "levelMin": 12,
       "levelMax": 13,
       "description": "A village the lake took; roofs show at low water.",
@@ -1584,7 +1584,7 @@
         2560.0
       ],
       "radius": 45.0,
-      "areaId": 30,
+      "areaId": 33,
       "levelMin": 11,
       "levelMax": 12,
       "description": "Reed cutters who keep to themselves; they know the lake and mistrust Haven.",
@@ -1601,7 +1601,7 @@
         1826.0
       ],
       "radius": 28.0,
-      "areaId": 30,
+      "areaId": 33,
       "levelMin": 10,
       "levelMax": 11,
       "description": "Mill on the brook; miller and fishermen argue about the weir.",
@@ -1618,7 +1618,7 @@
         1780.0
       ],
       "radius": 70.0,
-      "areaId": 31,
+      "areaId": 34,
       "levelMin": 12,
       "levelMax": 13,
       "description": "Magisters study the crater one of them made and disagree on what to tell the villages.",
@@ -1635,7 +1635,7 @@
         2380.0
       ],
       "radius": 55.0,
-      "areaId": 31,
+      "areaId": 34,
       "levelMin": 12,
       "levelMax": 13,
       "description": "Orchards and cider for the academy and the toll castle; tenants and landlord are at odds.",
@@ -1652,7 +1652,7 @@
         1560.0
       ],
       "radius": 45.0,
-      "areaId": 31,
+      "areaId": 34,
       "levelMin": 13,
       "levelMax": 14,
       "description": "A failed spell tore the ground out and it still hangs in the air, trees and all.",
@@ -1669,7 +1669,7 @@
         2330.0
       ],
       "radius": 48.0,
-      "areaId": 31,
+      "areaId": 34,
       "levelMin": 13,
       "levelMax": 14,
       "description": "Guards the road to Silvermere and lives on its toll.",
@@ -1686,7 +1686,7 @@
         -200.0
       ],
       "radius": 26.0,
-      "areaId": 32,
+      "areaId": 35,
       "levelMin": 13,
       "levelMax": 14,
       "description": "Camp below the pass, half guard post, half caravan rest.",
@@ -1703,7 +1703,7 @@
         680.0
       ],
       "radius": 45.0,
-      "areaId": 32,
+      "areaId": 35,
       "levelMin": 13,
       "levelMax": 14,
       "description": "Iron for the barracks; the deep gallery is closed and nobody says why.",
@@ -1720,7 +1720,7 @@
         960.0
       ],
       "radius": 48.0,
-      "areaId": 32,
+      "areaId": 35,
       "levelMin": 13,
       "levelMax": 14,
       "description": "Mounted patrols against raids from the plains.",
@@ -1737,7 +1737,7 @@
         130.0
       ],
       "radius": 48.0,
-      "areaId": 32,
+      "areaId": 35,
       "levelMin": 14,
       "levelMax": 15,
       "description": "Lost in the last war, held today by those who should not have it.",
@@ -1754,7 +1754,7 @@
         380.0
       ],
       "radius": 65.0,
-      "areaId": 32,
+      "areaId": 35,
       "levelMin": 14,
       "levelMax": 15,
       "description": "Where the fortress fell; the dead were buried in haste.",
@@ -1771,7 +1771,7 @@
         -620.0
       ],
       "radius": 45.0,
-      "areaId": 28,
+      "areaId": 31,
       "levelMin": 11,
       "levelMax": 12,
       "description": "Timber for Haven; the foresters and the old wood want different things.",
@@ -1788,7 +1788,7 @@
         -1480.0
       ],
       "radius": 32.0,
-      "areaId": 28,
+      "areaId": 31,
       "levelMin": 11,
       "levelMax": 12,
       "description": "Watchtower and rangers over the northern road.",
@@ -1805,7 +1805,7 @@
         -1882.0
       ],
       "radius": 38.0,
-      "areaId": 28,
+      "areaId": 31,
       "levelMin": 12,
       "levelMax": 13,
       "description": "Last inn before the Whispering Woods; travellers come back with strange stories.",
@@ -1822,7 +1822,7 @@
         -1500.0
       ],
       "radius": 32.0,
-      "areaId": 28,
+      "areaId": 31,
       "levelMin": 12,
       "levelMax": 13,
       "description": "Four elders around a clearing, a place of old magic. Birds do not sing here.",
@@ -1839,7 +1839,7 @@
         -1150.0
       ],
       "radius": 25.0,
-      "areaId": 28,
+      "areaId": 31,
       "levelMin": 12,
       "levelMax": 13,
       "description": "A gorge where the mist stays all day; a lair for what shuns the light.",
@@ -1856,7 +1856,7 @@
         -1216.0
       ],
       "radius": 45.0,
-      "areaId": 28,
+      "areaId": 31,
       "levelMin": 11,
       "levelMax": 12,
       "description": "An elder whose root spans the northern road. The tree was there first, so the road goes under it.",
@@ -1873,7 +1873,7 @@
         458.0
       ],
       "radius": 45.0,
-      "areaId": 29,
+      "areaId": 32,
       "levelMin": 10,
       "levelMax": 11,
       "description": "A giant of stone sunk into a hill, facing the king's road. Farmers plough around him.",
@@ -1890,7 +1890,7 @@
         2437.0
       ],
       "radius": 45.0,
-      "areaId": 30,
+      "areaId": 33,
       "levelMin": 11,
       "levelMax": 13,
       "description": "A willow far older than the lake, at the end of the path to the sunken village.",
@@ -1907,7 +1907,7 @@
         700.0
       ],
       "radius": 45.0,
-      "areaId": 32,
+      "areaId": 35,
       "levelMin": 13,
       "levelMax": 14,
       "description": "The bones of a dragon; the eastern road runs between the ribs, out of the wind.",
@@ -1924,7 +1924,7 @@
         330.0
       ],
       "radius": 45.0,
-      "areaId": 32,
+      "areaId": 35,
       "levelMin": 14,
       "levelMax": 15,
       "description": "An arch blown out of soft rock on the way to the old fortress.",
