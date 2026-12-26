@@ -72,7 +72,7 @@ namespace mmo
 			else
 			{
 				// Also into a closing shard: the group is moved out together later.
-				if (const ShardView* shard = findShard(input.shards, input.groupShard); shard && isBelowLimit(*shard, limits.hardLimit))
+				if (const ShardView* shard = findShard(input.shards, input.groupShard); shard && HasRoomForGroup(*shard, limits))
 				{
 					return JoinShard{ shard->id, AssignmentRule::Group };
 				}
@@ -113,6 +113,11 @@ namespace mmo
 			}
 			return WorldFull{};
 		}
+	}
+
+	bool HasRoomForGroup(const ShardView& shard, const ShardLimits& limits)
+	{
+		return limits.maxShardsPerMap > 1 && isBelowLimit(shard, limits.hardLimit);
 	}
 
 	bool IsBetterShard(const ShardView& a, const ShardView& b)

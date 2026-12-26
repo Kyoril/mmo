@@ -21,6 +21,12 @@ namespace mmo
 		return uuids::uuid_random_generator(generator)();
 	}
 
+	ShardDirectory::ShardDirectory(std::function<void(uint64)> characterChanged, std::function<void(NodeId)> placeFreed)
+		: m_characterChanged(std::move(characterChanged))
+		, m_placeFreed(std::move(placeFreed))
+	{
+	}
+
 	void ShardDirectory::SetNode(const NodeId node, std::vector<MapId> hostedMaps, const uint32 playerCapacity)
 	{
 		Node& entry = m_nodes[node];
@@ -207,7 +213,7 @@ namespace mmo
 	{
 		if (const auto it = m_shards.find(id); it != m_shards.end() && it->second.state == ShardState::Creating)
 		{
-			it->second.state = ShardState::Open;
+			SetState(id, it->second, ShardState::Open);
 		}
 		if (const auto it = m_abandonedDungeons.find(id); it != m_abandonedDungeons.end())
 		{
@@ -234,7 +240,7 @@ namespace mmo
 			return false;
 		}
 
-		it->second.state = ShardState::Draining;
+		SetState(id, it->second, ShardState::Draining);
 		return true;
 	}
 
@@ -246,7 +252,7 @@ namespace mmo
 			return false;
 		}
 
-		it->second.state = ShardState::Open;
+		SetState(id, it->second, ShardState::Open);
 		return true;
 	}
 
@@ -610,10 +616,22 @@ namespace mmo
 		return it != m_shards.end() ? std::optional(Location{ it->second.mapId, it->second.node, it->second.state }) : std::nullopt;
 	}
 
-	bool ShardDirectory::HasParallelShards() const
+	std::optional<ShardView> ShardDirectory::GetRoom(const InstanceId id, const uint64 characterGuid) const
 	{
-		std::set<MapId> maps;
-		return std::any_of(m_shards.begin(), m_shards.end(), [&maps](const auto& entry) { return !maps.insert(entry.second.mapId).second; });
+		const auto shard = m_shards.find(id);
+		if (shard == m_shards.end())
+		{
+			return std::nullopt;
+		}
+
+		const std::set<uint64>& occupants = GetOccupants(id);
+		const auto node = m_nodes.find(shard->second.node);
+		ShardView view;
+		view.id = id;
+		view.state = shard->second.state;
+		view.players = static_cast<uint32>(occupants.size() - occupants.count(characterGuid));
+		view.nodeFull = node == m_nodes.end() || CountNodePlayers(node->first, characterGuid) >= node->second.playerCapacity;
+		return view;
 	}
 
 	const std::set<uint64>& ShardDirectory::GetOccupants(const InstanceId& shard) const
@@ -623,9 +641,52 @@ namespace mmo
 
 	void ShardDirectory::Change(const uint64 characterGuid, const std::function<void()>& change)
 	{
+		const std::vector<std::pair<InstanceId, NodeId>> before = GetTaken(characterGuid);
 		SetListed(characterGuid, false);
 		change();
 		SetListed(characterGuid, true);
+
+		if (m_characterChanged)
+		{
+			m_characterChanged(characterGuid);
+		}
+		if (m_placeFreed)
+		{
+			const std::vector<std::pair<InstanceId, NodeId>> after = GetTaken(characterGuid);
+			for (const auto& place : before)
+			{
+				if (std::ranges::find(after, place) == after.end())
+				{
+					m_placeFreed(place.second);
+				}
+			}
+		}
+	}
+
+	std::vector<std::pair<InstanceId, NodeId>> ShardDirectory::GetTaken(const uint64 characterGuid) const
+	{
+		std::vector<std::pair<InstanceId, NodeId>> taken;
+		if (const auto place = m_places.find(characterGuid); place != m_places.end())
+		{
+			taken.emplace_back(place->second.shard.is_nil() ? place->second.dungeon : place->second.shard, place->second.node);
+		}
+		if (const auto reserved = m_reservations.find(characterGuid); reserved != m_reservations.end())
+		{
+			taken.emplace_back(reserved->second, m_shards.at(reserved->second).node);
+		}
+		return taken;
+	}
+
+	void ShardDirectory::SetState(const InstanceId& id, Shard& shard, const ShardState state)
+	{
+		shard.state = state;
+		if (m_characterChanged)
+		{
+			for (const uint64 characterGuid : GetOccupants(id))
+			{
+				m_characterChanged(characterGuid);
+			}
+		}
 	}
 
 	void ShardDirectory::SetListed(const uint64 characterGuid, const bool isListed)

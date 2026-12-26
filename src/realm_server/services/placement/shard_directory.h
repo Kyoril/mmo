@@ -111,6 +111,11 @@ namespace mmo
 		};
 
 	public:
+		/// @param characterChanged Called when the place or the reservation of a character changed, or the state of a shard it has one in.
+		/// @param placeFreed Called when a character gave up a place or a reservation on a node, for each shard or dungeon.
+		///        Both are called in the middle of a change and may only take notes.
+		explicit ShardDirectory(std::function<void(uint64 characterGuid)> characterChanged = {}, std::function<void(NodeId node)> placeFreed = {});
+
 		/// Adds a world node or updates what it hosts.
 		void SetNode(NodeId node, std::vector<MapId> hostedMaps, uint32 playerCapacity);
 
@@ -230,8 +235,9 @@ namespace mmo
 		/// Gets everybody who has a place in the dungeon instance, those on their way there included.
 		[[nodiscard]] std::vector<uint64> GetPlayersInDungeon(const InstanceId& instance) const;
 
-		/// Whether any map has more than one shard.
-		[[nodiscard]] bool HasParallelShards() const;
+		/// Gets how full a shard and its node are for a character, without its relations to who is in there.
+		/// @returns Nothing if there is no such shard.
+		[[nodiscard]] std::optional<ShardView> GetRoom(InstanceId id, uint64 characterGuid) const;
 
 		/// Gets the shard whose id starts with the given text, in any case. Nil if none or several do.
 		[[nodiscard]] InstanceId FindByPrefix(std::string_view prefix) const;
@@ -301,6 +307,12 @@ namespace mmo
 			return it != lists.end() ? it->second : nobody;
 		}
 
+		/// Gets where a character takes up room: the shard or dungeon it is in and the shard it has a reservation in.
+		[[nodiscard]] std::vector<std::pair<InstanceId, NodeId>> GetTaken(uint64 characterGuid) const;
+
+		/// Changes the state of a shard and reports everybody who has a place or a reservation in it.
+		void SetState(const InstanceId& id, Shard& shard, ShardState state);
+
 		/// Takes the character's place away and notes the time if its shard is empty now.
 		void FreePlace(uint64 characterGuid, GameTime now);
 
@@ -310,6 +322,8 @@ namespace mmo
 		[[nodiscard]] static ShardInfo MakeInfo(const InstanceId& id, const Shard& shard);
 
 	private:
+		std::function<void(uint64)> m_characterChanged;
+		std::function<void(NodeId)> m_placeFreed;
 		std::map<NodeId, Node> m_nodes;
 		std::map<InstanceId, Shard> m_shards;
 		std::map<InstanceId, Dungeon> m_dungeons;
