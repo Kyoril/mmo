@@ -26,8 +26,8 @@ namespace mmo::pcg::graph
 
 	/// @brief Nearest segment of an x/z polyline within a fixed reach.
 	/// @details The segments are bucketed into a uniform grid: every cell lists (ascending) the segments whose bounds
-	///          grown by the reach touch it, so the cell holding a point lists every segment within reach of it. The
-	///          query is exact: the minimum distance over the listed segments, ties to the lowest segment index.
+	///          grown by the reach touch it and that can be the nearest one for some point of the cell. The query is
+	///          exact: the minimum distance over the listed segments, ties to the lowest segment index.
 	///          Segments are (i, i + 1) in sample order, plus (last, 0) for a closed polyline of at least 3 samples; a
 	///          single sample is one degenerate segment (0, 0).
 	class PolylineIndex final

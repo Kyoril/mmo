@@ -549,3 +549,128 @@ TEST_CASE("River node output composes to a bed under the water surface", "[graph
 	CHECK(centre.waterHeight == Approx(-0.4f));
 	CHECK(terrain.GetWaterMaterial() == "Water/River.hmat");
 }
+
+TEST_CASE("River Network takes closed controls as lakes", "[graph_nodes_terrain]")
+{
+	RiverTemplate look;
+	look.name = "Look";
+	look.bedTexture = "Bed.htex";
+	look.waterMaterial = "Water.hmi";
+	look.modules.emplace_back();
+	look.modules[0].name = "run";
+
+	DataItem shore = Line(-40, -40, 40, -40);
+	shore.kind = ItemKind::Area;
+	shore.spline.closed = true;
+	shore.spline.points.push_back(SplinePoint{ 40.0f, 40.0f });
+	shore.spline.points.push_back(SplinePoint{ -40.0f, 40.0f });
+	std::map<String, Collection> inputs;
+	inputs["In"].push_back(shore);
+	inputs["In"].push_back(shore);
+	inputs["In"][1].attributes["fixedLevel"] = true;
+	inputs["In"][1].attributes["level"] = -2.5f;
+	inputs["In"][1].attributes["keepGround"] = true;
+	const NodeOutput out = ExecNode("RiverNetwork", { { "template", String("Look.hriv") } }, inputs, EvalContext(), 77);
+	REQUIRE(out.pins.at("Terrain").size() == 2);
+	const AttributeSet& plain = out.pins.at("Terrain")[0].op.params;
+	CHECK(plain.count("fixedLevel") == 0);
+	CHECK(plain.count("level") == 0);
+	CHECK(plain.count("keepGround") == 0);
+	const AttributeSet& fixed = out.pins.at("Terrain")[1].op.params;
+	CHECK(std::get<bool>(fixed.at("fixedLevel")));
+	CHECK(std::get<float>(fixed.at("level")) == -2.5f);
+	CHECK(std::get<bool>(fixed.at("keepGround")));
+
+	TerrainOpInput in;
+	in.op = out.pins.at("Terrain")[0].op;
+	in.op.params["fixedLevel"] = true;
+	in.op.params["level"] = -2.5f;
+	in.spline = out.pins.at("Terrain")[0].spline;
+	in.sourceId = 1;
+	PathSpline region;
+	region.closed = true;
+	for (const auto& [x, z] : { std::make_pair(-200.0f, -200.0f), std::make_pair(200.0f, -200.0f), std::make_pair(200.0f, 200.0f), std::make_pair(-200.0f, 200.0f) })
+	{
+		region.points.push_back(SplinePoint{ x, z });
+	}
+	PreparedTerrain terrain;
+	terrain.SetRiverSources([&look](const String&, String&) { return &look; }, {});
+	String error;
+	REQUIRE(terrain.Prepare({ in }, [](float, float) { return 0.0f; }, {}, region, 0.0f, error));
+	const TerrainTarget middle = terrain.Evaluate(0.0f, 0.0f, 0.0f, {});
+	CHECK(middle.waterHeight == Approx(-2.5f));
+	CHECK(middle.waterType == 1);
+}
+
+TEST_CASE("River Network joins the rivers of one node into one network", "[graph_nodes_terrain]")
+{
+	const NodeTypeDef* def = NodeRegistry::Default().Find("RiverNetwork");
+	REQUIRE(def != nullptr);
+
+	RiverTemplate look;
+	look.name = "Look";
+	look.bedTexture = "Bed.htex";
+	look.waterMaterial = "Water.hmi";
+	look.tileMaterial = "River.hmi";
+	look.modules.emplace_back();
+	look.modules[0].name = "run";
+
+	// Two rivers as items of one node; the second one brings its own width and meets the first one.
+	std::map<String, Collection> inputs;
+	inputs["In"].push_back(Line(-100, 0, 100, 0));
+	inputs["In"].push_back(Line(-20, -60, 0, -5));
+	inputs["In"][1].sourceId = 43;
+	inputs["In"][1].attributes["width"] = 3.0f;
+	const NodeOutput out = ExecNode("RiverNetwork", { { "template", String("Look.hriv") } }, inputs, EvalContext(), 77);
+	REQUIRE(out.pins.at("Terrain").size() == 2);
+	CHECK(Number(out.pins.at("Terrain")[0], "width") == 6.0f);
+	CHECK(Number(out.pins.at("Terrain")[1], "width") == 3.0f);
+
+	std::vector<TerrainOpInput> ops;
+	for (const DataItem& item : out.pins.at("Terrain"))
+	{
+		TerrainOpInput in;
+		in.op = item.op;
+		in.op.order = 5;
+		in.spline = item.spline;
+		in.sourceId = item.sourceId;
+		ops.push_back(in);
+	}
+	PathSpline region;
+	region.closed = true;
+	for (const auto& [x, z] : { std::make_pair(-200.0f, -200.0f), std::make_pair(200.0f, -200.0f), std::make_pair(200.0f, 200.0f), std::make_pair(-200.0f, 200.0f) })
+	{
+		region.points.push_back(SplinePoint{ x, z });
+	}
+
+	PreparedTerrain terrain;
+	String error;
+	const auto flat = [](float, float) { return 0.0f; };
+	CHECK_FALSE(terrain.Prepare(ops, flat, {}, region, 0.0f, error));
+	CHECK(error.find("Look.hriv") != String::npos);
+
+	terrain.SetRiverSources([&look](const String& path, String&) { return path == "Look.hriv" ? &look : nullptr; }, {});
+	REQUIRE(terrain.Prepare(ops, flat, {}, region, 0.0f, error));
+	CHECK(terrain.GetWaterMaterial() == "Water.hmi");
+	std::vector<TerrainOpOutline> outlines;
+	terrain.GetOutlines(outlines);
+	CHECK(outlines.size() == 2);
+	std::vector<terrain_io::water_flow::FlowPath> flow;
+	terrain.GetFlowPaths(flow);
+	CHECK(flow.size() == 2);
+
+	const auto layers = [](float, float, const String& texture) { return static_cast<int8>(texture == "Bed.htex" ? 2 : -1); };
+	const TerrainTarget middle = terrain.Evaluate(50.0f, 0.0f, 0.0f, layers);
+	CHECK(middle.waterType == 1);
+	CHECK(middle.waterHeight == Approx(-0.5f));
+	CHECK(middle.height < -1.8f);
+	CHECK(middle.splat[2] == 255);
+
+	GridLayout layout;
+	layout.originX = -320.0;
+	layout.originZ = -320.0;
+	layout.vertexSpacing = 4.0;
+	terrain.ResolveTileMaterials(layout, WorldRect{ -200.0f, -200.0f, 200.0f, 200.0f });
+	CHECK(terrain.GetTileMaterials().size() >= 12);
+	CHECK(terrain.Evaluate(50.0f, 0.0f, 0.0f, layers, nullptr, terrain_channel::Material).material == "River.hmi");
+}

@@ -136,6 +136,15 @@ namespace mmo
 			/// @return The interpolated height value, or zero where there is no surface.
 			float GetSmoothHeightAt(float x, float z);
 
+			/// @brief Gets the height of the surface as it is drawn, for things that have to stand on it.
+			///
+			/// GetSmoothHeightAt blends the four corners of a cell and leaves out its inner vertex. In a hollow or on a ridge
+			/// that is off by decimetres.
+			/// @param x World X coordinate.
+			/// @param z World Z coordinate.
+			/// @return The height of the drawn surface, or zero where there is no surface.
+			float GetSurfaceHeightAt(float x, float z);
+
 			/// @brief Gets the smoothly interpolated height at a world position, reporting whether
 			///        there is a surface there at all.
 			///
@@ -706,11 +715,13 @@ namespace mmo
 			/// @param previousSettings Flow settings for previousPaths.
 			/// @param riverMaterialName Water material given to every page that receives flow (the
 			///	       flow only shows with a material that reads it). Empty leaves materials alone.
+			/// @param onlyChanged Leaves a page alone that already has flow and gets the same one from both sets of
+			///	       paths. previousPaths must then be all paths of before, not only the ones that go.
 			/// @remark Pages out of the streamed range are prepared (their data read, nothing rendered)
 			///	        so a long river is written in full; they are saved with the other changed pages.
 			WaterFlowResult ApplyWaterFlow(const std::vector<terrain_io::water_flow::FlowPath>& paths, const terrain_io::water_flow::FlowSettings& settings,
 				const std::vector<terrain_io::water_flow::FlowPath>& previousPaths, const terrain_io::water_flow::FlowSettings& previousSettings,
-				const String& riverMaterialName);
+				const String& riverMaterialName, bool onlyChanged = false);
 
 			/// @brief Removes river flow from every page touched by a circular area.
 			/// @return The number of pages whose flow was removed.

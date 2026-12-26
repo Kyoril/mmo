@@ -139,7 +139,8 @@ TEST_CASE("PolylineIndex matches a brute-force search", "[graph_polyline_index]"
 		points.emplace_back(radius * std::cos(angle), radius * std::sin(angle));
 	}
 	const std::vector<SplineSample> samples = Samples(points);
-	constexpr float reach = 12.0f;
+	// The wide reach covers the whole loop, like the shore of a lake: cells list only what can be the nearest there.
+	const float reach = GENERATE(12.0f, 90.0f);
 	PolylineIndex index;
 	index.Build(samples, true, reach);
 
@@ -160,6 +161,7 @@ TEST_CASE("PolylineIndex matches a brute-force search", "[graph_polyline_index]"
 			{
 				++hits;
 				CHECK(hit.distance == Approx(best).margin(1e-4));
+				CHECK(SegmentDistance(samples[hit.a], samples[hit.b], x, z) == Approx(best).margin(1e-4));
 			}
 		}
 	}

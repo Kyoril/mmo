@@ -146,6 +146,27 @@ TEST_CASE("a paint op with tileMaterial requests every tile it touches", "[graph
 	CHECK(HasTile(touching.GetTileMaterials(), 0, 0, "Farm.hmi"));
 }
 
+TEST_CASE("a tile that has the textures of an op already keeps its material", "[graph_paint_tile_material]")
+{
+	PreparedTerrain t;
+	PrepareOk(t, { PaintOp(Diamond(), 4, "Farm.hmi") });
+	std::vector<String> asked;
+	t.ResolveTileMaterials(Layout(), kAllTiles, [&asked](const int32 tileX, const int32 tileZ, const std::vector<String>& textures)
+	{
+		asked.insert(asked.end(), textures.begin(), textures.end());
+		return tileX == 1 && tileZ == 0;
+	});
+	REQUIRE(t.GetTileMaterials().size() == 1);
+	CHECK(HasTile(t.GetTileMaterials(), 0, 0, "Farm.hmi"));
+	CHECK(asked == std::vector<String>{ "Soil.htex", "Soil.htex" });
+
+	// The op still paints on it, with the layer the tile's own material has for the texture.
+	const TextureLayerLookup lookup = [](float, float, const String&) { return static_cast<int8>(2); };
+	const TerrainTarget kept = t.Evaluate(8.4f, 4.0f, 0.0f, lookup, nullptr, terrain_channel::Splat);
+	CHECK(kept.splatWeight > 0.0f);
+	CHECK(t.Evaluate(12.0f, 4.0f, 0.0f, {}, nullptr, terrain_channel::Material).material.empty());
+}
+
 TEST_CASE("the later stacked op wins a tile and the conflict is described", "[graph_paint_tile_material]")
 {
 	PreparedTerrain t;
@@ -328,4 +349,28 @@ TEST_CASE("a discarded tile material switches no tile", "[graph_paint_tile_mater
 	CHECK(t.Evaluate(4.0f, 4.0f, 0.0f, {}, nullptr, terrain_channel::Material).material.empty());
 	t.DiscardTileMaterial("Unknown.hmi");
 	CHECK(t.GetTileMaterials().empty());
+}
+
+TEST_CASE("A paint pixel on a tile border belongs to every tile there", "[graph][terrain_compose]")
+{
+	GridLayout layout;
+	layout.originX = -100.0;
+	layout.originZ = -100.0;
+	layout.vertexSpacing = 4.0;
+	layout.verticesPerTile = 8;
+	layout.pixelSpacing = 0.5;
+
+	// Tiles west of x = -4 (index 0 to 2) have the texture on layer 1, the others on 2; row 0 has none at all.
+	const auto layerOfTile = [](const int32 tileX, const int32 tileZ)
+	{
+		return static_cast<int8>(tileZ == 0 ? -1 : tileX < 3 ? 1 : 2);
+	};
+	CHECK(FindLayerAt(layout, -5.0f, 0.0f, layerOfTile) == 1);
+	CHECK(FindLayerAt(layout, -3.5f, 0.0f, layerOfTile) == 2);
+	CHECK(FindLayerAt(layout, -4.0f, 0.0f, layerOfTile) == LayerDiffersAtBorder);
+	// A border of two tiles that agree is like any other place, and so is the edge of the terrain.
+	CHECK(FindLayerAt(layout, -36.0f, 0.0f, layerOfTile) == 1);
+	CHECK(FindLayerAt(layout, -100.0f, 0.0f, layerOfTile) == 1);
+	CHECK(FindLayerAt(layout, -4.0f, -90.0f, layerOfTile) == -1);
+	CHECK(FindLayerAt(layout, -20.0f, -68.0f, layerOfTile) == LayerDiffersAtBorder);
 }

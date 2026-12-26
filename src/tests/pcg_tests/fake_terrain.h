@@ -10,7 +10,7 @@ namespace
 {
 	/// In-memory terrain of tiles x tiles tiles of 8 vertex steps, 1 m spacing, so world 0..8*tiles on both axes.
 	/// The default is 2x2 tiles (world 0..16).
-	class FakeTerrain final : public mmo::pcg::ITerrainAccess
+	class FakeTerrain : public mmo::pcg::ITerrainAccess
 	{
 	public:
 		static constexpr mmo::int32 N = 17;   // outer vertices / splat pixels / water vertices per side of the default size

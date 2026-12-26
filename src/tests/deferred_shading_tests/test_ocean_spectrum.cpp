@@ -142,6 +142,22 @@ TEST_CASE("Ocean shader mask encodes distance to the shore", "[ocean]")
 	CHECK(distanceAt(15, 8) == Approx(30.0f).margin(0.2f));
 }
 
+TEST_CASE("Other water beside the ocean is no shore", "[ocean]")
+{
+	// A river's mouth in column 0: not drawn by the ocean (R = 0), but as deep as the sea beside it.
+	constexpr uint32 side = 8;
+	std::vector<uint8> rg(side * side * 2, 255);
+	for (uint32 z = 0; z < side; ++z)
+	{
+		rg[(z * side) * 2] = 0;
+	}
+
+	std::vector<uint8> rgba;
+	ocean_shore::BuildShaderMask(rg, side, 4.0f, rgba);
+	CHECK(rgba[0] == 0);
+	CHECK(rgba[4 + 2] == 255);
+}
+
 TEST_CASE("Ocean shader mask without shore stays at the full range", "[ocean]")
 {
 	constexpr uint32 side = 8;

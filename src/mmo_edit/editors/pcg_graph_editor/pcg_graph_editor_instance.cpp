@@ -1623,6 +1623,8 @@ namespace mmo
 		// were loaded by the evaluation's context.
 		std::unique_ptr<EditorTerrainSampler> liveTerrain;
 		std::unique_ptr<BaseTerrainSampler> baseTerrain;
+		// What baseGround and the river preview read; set with baseGround.
+		const pcg::graph::ITerrainSampler* baseSampler = nullptr;
 		std::function<float(float, float)> baseGround;
 		// Samples without terrain read as 0; counted per node so the node can warn.
 		size_t groundMisses = 0;
@@ -1630,14 +1632,13 @@ namespace mmo
 		{
 			if (!baseGround)
 			{
-				const pcg::graph::ITerrainSampler* sampler = nullptr;
 				if (terrain::Terrain* terrain = world->GetTerrain())
 				{
 					liveTerrain = std::make_unique<EditorTerrainSampler>(*terrain, nullptr);
 					baseTerrain = MakeBaseTerrainSampler(*world, *record, *liveTerrain);
-					sampler = baseTerrain ? static_cast<const pcg::graph::ITerrainSampler*>(baseTerrain.get()) : liveTerrain.get();
+					baseSampler = baseTerrain ? static_cast<const pcg::graph::ITerrainSampler*>(baseTerrain.get()) : liveTerrain.get();
 				}
-				baseGround = [sampler, &groundMisses](const float x, const float z)
+				baseGround = [sampler = baseSampler, &groundMisses](const float x, const float z)
 				{
 					float h = 0.0f;
 					if (sampler != nullptr && sampler->Height(x, z, h))
@@ -1704,7 +1705,14 @@ namespace mmo
 					pcg::graph::PreparedTerrain prepared;
 					String prepareError;
 					groundMisses = 0;
-					if (PrepareNodeTerrainOps(graph, m_debugResult, node.id, *record, getBaseGround(), *m_debugSections, prepared, prepareError, seamNeighbours))
+					if (PrepareNodeTerrainOps(graph, m_debugResult, node.id, *record, getBaseGround(), *m_debugSections, prepared, prepareError, seamNeighbours,
+						[&baseSampler](const float x, const float z)
+						{
+							// Levels are enough for the outlines the preview draws.
+							pcg::graph::RiverBaseWater water;
+							water.wet = baseSampler != nullptr && baseSampler->WaterLevel(x, z, water.level);
+							return water;
+						}))
 					{
 						const pcg::graph::DebugGeometry geometry = pcg::graph::BuildTerrainDebugGeometry(prepared, getBaseGround(),
 							s_debugTerrainTickStep, entry.argb, ShadeArgb(entry.argb, 0.45f), lineBudget);

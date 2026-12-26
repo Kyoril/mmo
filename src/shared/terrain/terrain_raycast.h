@@ -54,6 +54,35 @@ namespace mmo
 				float inner = 0.0f;
 			};
 
+			/// Height of the drawn surface inside a cell, on the triangle of the fan the position falls into.
+			/// @param cell The heights of the cell.
+			/// @param x Position within the cell along X, 0 to 1.
+			/// @param z Position within the cell along Z, 0 to 1.
+			inline float HeightInCell(const CellHeights& cell, const float x, const float z)
+			{
+				const float dx = x - 0.5f;
+				const float dz = z - 0.5f;
+				float first;
+				float second;
+				float outwards;
+				float sideways;
+				if (std::abs(dx) >= std::abs(dz))
+				{
+					first = cell.corners[dx > 0.0f ? 1 : 0];
+					second = cell.corners[dx > 0.0f ? 3 : 2];
+					outwards = std::abs(dx);
+					sideways = dz;
+				}
+				else
+				{
+					first = cell.corners[dz > 0.0f ? 2 : 0];
+					second = cell.corners[dz > 0.0f ? 3 : 1];
+					outwards = std::abs(dz);
+					sideways = dx;
+				}
+				return cell.inner + (0.5f * (first + second) - cell.inner) * 2.0f * outwards + (second - first) * sideways;
+			}
+
 			/// Outcome of a grid raycast.
 			struct Result
 			{

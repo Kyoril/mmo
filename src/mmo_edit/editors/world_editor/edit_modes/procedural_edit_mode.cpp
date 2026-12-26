@@ -2431,7 +2431,9 @@ namespace mmo
 			{
 				for (const pcg::WorldRect& otherRect : otherRects)
 				{
-					if (pcg::RectsOverlap(rect, otherRect))
+					// The bounds of an area that follows a river cover much that is not in it: look at the area itself.
+					if (pcg::RectsOverlap(rect, otherRect) && (control.kind != ControlKind::GraphInstance
+						|| pcg::AreasOverlap(control.instance.area, pcg::MakeRectArea(otherRect))))
 					{
 						error = "Rebuild refused: the influence area of '" + control.Name() + "' overlaps the one of '"
 							+ other.Name() + "' (" + FormatId(other.Id()) + "). Move them apart first.";

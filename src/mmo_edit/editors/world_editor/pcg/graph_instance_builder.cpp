@@ -20,6 +20,7 @@
 #include "pcg/parallel_for.h"
 #include "pcg/pcg_random.h"
 #include "terrain/constants.h"
+#include "terrain/page.h"
 #include "terrain/terrain.h"
 
 #include <algorithm>
@@ -324,15 +325,21 @@ namespace mmo
 				settings = handRivers.settings;
 			}
 
-			const std::vector<terrain_io::water_flow::FlowPath> generated = controls.CollectGeneratedFlowPaths(record.id, newPaths);
-			paths.insert(paths.end(), generated.begin(), generated.end());
+			const auto withInstancePaths = [&](const std::vector<terrain_io::water_flow::FlowPath>& own)
+			{
+				std::vector<terrain_io::water_flow::FlowPath> all = paths;
+				const std::vector<terrain_io::water_flow::FlowPath> generated = controls.CollectGeneratedFlowPaths(record.id, own);
+				all.insert(all.end(), generated.begin(), generated.end());
+				return all;
+			};
 
 			// Same settings for both sets: Water mode applied the pages with them. No material: ApplyWaterFlow would give it
 			// to every page with water near any path (hand rivers and pages outside the region included) and nothing would
 			// take it back. The instance's own water gets its material from the terrain write (content.waterMaterial, the
-			// River op's material), which the contribution undo takes back with the water.
-			const terrain::Terrain::WaterFlowResult result = terrain->ApplyWaterFlow(paths, settings, record.flowPaths,
-				settings, String());
+			// River op's material), which the contribution undo takes back with the water. Only pages whose flow this
+			// instance changes: rivers elsewhere in the world keep theirs.
+			const terrain::Terrain::WaterFlowResult result = terrain->ApplyWaterFlow(withInstancePaths(newPaths), settings,
+				withInstancePaths(record.flowPaths), settings, String(), true);
 			ILOG("PCG: graph instance '" << record.name << "' (" << FormatId(record.id) << "): river flow written to "
 				<< result.pagesWritten << " page(s), cleared on " << result.pagesCleared);
 			record.flowPaths = std::move(newPaths);
@@ -390,9 +397,100 @@ namespace mmo
 		};
 	}
 
+	const pcg::RiverTemplate* SectionAssetCache::GetRiverTemplate(const String& path, String& error)
+	{
+		auto it = m_rivers.find(path);
+		if (it == m_rivers.end())
+		{
+			RiverEntry entry;
+			entry.assetTime = AssetRegistry::GetLastWriteTime(path);
+			if (const std::unique_ptr<std::istream> file = AssetRegistry::OpenFile(path))
+			{
+				const String text((std::istreambuf_iterator<char>(*file)), std::istreambuf_iterator<char>());
+				entry.asset = std::make_unique<pcg::RiverTemplate>();
+				if (!pcg::ReadRiverTemplate(text, *entry.asset, entry.error))
+				{
+					entry.asset.reset();
+				}
+			}
+			else
+			{
+				entry.error = "the file does not exist";
+			}
+			it = m_rivers.emplace(path, std::move(entry)).first;
+		}
+
+		error = it->second.error;
+		return it->second.asset.get();
+	}
+
+	const pcg::RiverTemplate* SectionAssetCache::FindRiverTemplate(const String& path, String& error, bool& cached) const
+	{
+		const auto it = m_rivers.find(path);
+		cached = it != m_rivers.end();
+		if (!cached)
+		{
+			error.clear();
+			return nullptr;
+		}
+
+		error = it->second.error;
+		return it->second.asset.get();
+	}
+
+	pcg::graph::RiverTemplateProvider SectionAssetCache::MakeRiverTemplateProvider()
+	{
+		return [this](const String& path, String& error)
+		{
+			return GetRiverTemplate(path, error);
+		};
+	}
+
+	pcg::graph::RiverBaseWaterFunction MakeRiverBaseWater(const terrain::Terrain& terrain)
+	{
+		return [&terrain](const float x, const float z)
+		{
+			pcg::graph::RiverBaseWater water;
+			water.wet = terrain.HasWaterAtWorldPos(x, z);
+			if (water.wet)
+			{
+				water.level = terrain.GetWaterHeightAtWorldPos(x, z);
+				water.tileType = static_cast<uint8>(terrain.GetWaterTypeAtWorldPos(x, z));
+				return water;
+			}
+
+			// A dry quad: the type of the other water in its tile.
+			const double tileX = std::floor(static_cast<double>(x) / terrain::constants::TileSize)
+				+ terrain.GetWidth() * terrain::constants::TilesPerPage / 2.0;
+			const double tileZ = std::floor(static_cast<double>(z) / terrain::constants::TileSize)
+				+ terrain.GetHeight() * terrain::constants::TilesPerPage / 2.0;
+			if (tileX < 0.0 || tileZ < 0.0 || tileX >= terrain.GetWidth() * terrain::constants::TilesPerPage ||
+				tileZ >= terrain.GetHeight() * terrain::constants::TilesPerPage)
+			{
+				return water;
+			}
+			const uint32 tx = static_cast<uint32>(tileX);
+			const uint32 tz = static_cast<uint32>(tileZ);
+			const terrain::Page* page = terrain.GetPage(tx / terrain::constants::TilesPerPage, tz / terrain::constants::TilesPerPage);
+			if (page != nullptr && page->IsPrepared())
+			{
+				const uint32 localX = tx % terrain::constants::TilesPerPage;
+				const uint32 localZ = tz % terrain::constants::TilesPerPage;
+				if (page->GetWaterQuadMask(localX, localZ) != 0)
+				{
+					water.tileType = static_cast<uint8>(page->GetWaterType(localX, localZ));
+				}
+			}
+			return water;
+		};
+	}
+
 	bool SectionAssetCache::DropChanged()
 	{
-		bool dropped = false;
+		bool dropped = std::erase_if(m_rivers, [](const auto& entry)
+		{
+			return AssetRegistry::GetLastWriteTime(entry.first) != entry.second.assetTime;
+		}) > 0;
 		for (auto it = m_entries.begin(); it != m_entries.end();)
 		{
 			if (AssetRegistry::GetLastWriteTime(it->first) != it->second.assetTime ||
@@ -415,9 +513,10 @@ namespace mmo
 
 	void SectionAssetCache::Clear()
 	{
-		if (!m_entries.empty())
+		if (!m_entries.empty() || !m_rivers.empty())
 		{
 			m_entries.clear();
+			m_rivers.clear();
 			++m_revision;
 		}
 	}
@@ -656,7 +755,8 @@ namespace mmo
 
 	bool PrepareNodeTerrainOps(const pcg::graph::Graph& graph, const pcg::graph::EvalResult& result, const uint32 nodeId,
 		const pcg::GraphInstanceRecord& record, const std::function<float(float, float)>& ground, SectionAssetCache& sections,
-		pcg::graph::PreparedTerrain& out, String& error, const std::vector<PathSpline>& neighbours)
+		pcg::graph::PreparedTerrain& out, String& error, const std::vector<PathSpline>& neighbours,
+		const pcg::graph::RiverBaseWaterFunction& water)
 	{
 		std::vector<pcg::graph::TerrainOpInput> ops = pcg::graph::CollectTerrainOps(graph, result);
 		ops.erase(std::remove_if(ops.begin(), ops.end(), [nodeId](const pcg::graph::TerrainOpInput& op)
@@ -664,6 +764,7 @@ namespace mmo
 			return op.op.order != nodeId;
 		}), ops.end());
 
+		out.SetRiverSources(sections.MakeRiverTemplateProvider(), water);
 		return out.Prepare(ops, ground, sections.MakeProvider(), record.area, record.borderFade, error, neighbours);
 	}
 
@@ -769,6 +870,8 @@ namespace mmo
 		pcg::WorldRect areaRect{};
 		ContentRebuildSession session;
 		uint64 terrainRevision = 0;
+		/// How long the last complete Run took.
+		double runMilliseconds = 0.0;
 
 		/// Read-only terrain access of Run (the session's access writes, and is main thread only).
 		std::unique_ptr<EditorTerrainAccess> readAccess;
@@ -793,7 +896,7 @@ namespace mmo
 		void MakeLayerCopies()
 		{
 			layers = warmLayers->CopyWarmCache();
-			lookup = layers->MakeLookup();
+			lookup = layers->MakeLookup(readAccess->GetLayout());
 			workerLayers.clear();
 			workerLookups.clear();
 			const size_t workers = pcg::HardwareWorkers();
@@ -801,7 +904,7 @@ namespace mmo
 			for (size_t i = 1; i < workers; ++i)
 			{
 				workerLayers.push_back(warmLayers->CopyWarmCache());
-				workerLookups.push_back(workerLayers.back()->MakeLookup());
+				workerLookups.push_back(workerLayers.back()->MakeLookup(readAccess->GetLayout()));
 			}
 		}
 
@@ -868,6 +971,7 @@ namespace mmo
 		bool ran = false;
 		String runError;
 		std::set<String> missingSections;
+		std::set<String> missingRiverTemplates;
 		GraphInstanceEvaluation evaluation;
 		pcg::graph::PreparedTerrain prepared;
 		pcg::TerrainSamples samples;
@@ -911,7 +1015,7 @@ namespace mmo
 
 	bool GraphRebuildJob::NeedsSectionAssets() const
 	{
-		return !m_impl->missingSections.empty() || !m_impl->missingTileMaterials.empty();
+		return !m_impl->missingSections.empty() || !m_impl->missingRiverTemplates.empty() || !m_impl->missingTileMaterials.empty();
 	}
 
 	void GraphRebuildJob::LoadSectionAssets()
@@ -922,6 +1026,12 @@ namespace mmo
 			m_impl->sections->Get(path, ignored);
 		}
 		m_impl->missingSections.clear();
+		for (const String& path : m_impl->missingRiverTemplates)
+		{
+			String ignored;
+			m_impl->sections->GetRiverTemplate(path, ignored);
+		}
+		m_impl->missingRiverTemplates.clear();
 
 		// Materials load on the main thread only; the copies Run reads are made again with them.
 		if (!m_impl->missingTileMaterials.empty())
@@ -1063,9 +1173,11 @@ namespace mmo
 	void GraphRebuildJob::Run()
 	{
 		Impl& impl = *m_impl;
+		const Clock::time_point begun = Clock::now();
 		impl.ran = false;
 		impl.runError.clear();
 		impl.missingSections.clear();
+		impl.missingRiverTemplates.clear();
 		impl.missingTileMaterials.clear();
 		impl.tileMaterialWarnings.clear();
 		impl.notes = pcg::graph::TerrainEvaluateNotes{};
@@ -1117,11 +1229,22 @@ namespace mmo
 			}
 			return asset;
 		};
+		impl.prepared.SetRiverSources([&impl](const String& path, String& assetError) -> const pcg::RiverTemplate*
+		{
+			bool cached = false;
+			const pcg::RiverTemplate* asset = impl.sections->FindRiverTemplate(path, assetError, cached);
+			if (!cached)
+			{
+				impl.missingRiverTemplates.insert(path);
+				assetError = "not loaded yet";
+			}
+			return asset;
+		}, MakeRiverBaseWater(*terrain));
 		String prepareError;
 		if (!impl.prepared.Prepare(pcg::graph::CollectTerrainOps(evaluation.graph, evaluation.result), ground, provider, impl.record.area,
 			impl.record.borderFade, prepareError, impl.neighbourAreas))
 		{
-			if (impl.missingSections.empty())
+			if (impl.missingSections.empty() && impl.missingRiverTemplates.empty())
 			{
 				impl.runError = "the terrain ops could not be prepared: " + prepareError;
 				impl.ran = true;
@@ -1137,7 +1260,36 @@ namespace mmo
 		// rect the samples below are computed for, so the resolved tiles are the tiles the material pass names
 		// materials on (pcg::TileRangeOverlapping). The materials are read on the main thread (LoadSectionAssets) and
 		// the job runs again; a material that could not be loaded switches no tile.
-		impl.prepared.ResolveTileMaterials(impl.readAccess->GetLayout(), impl.areaRect);
+		// Tiles whose own material has an op's textures keep it. What an earlier build of this instance has switched is
+		// taken back before the new samples are written, so such a tile counts with the material it had before.
+		std::map<std::pair<int32, int32>, const String*> ownMaterials;
+		for (const auto& entry : impl.record.content.terrain.materials)
+		{
+			if (impl.readAccess->GetTileMaterial(entry.x, entry.z) == entry.written)
+			{
+				ownMaterials[{ entry.x, entry.z }] = &entry.base;
+				if (!impl.layers->HasMaterialLayers(entry.base))
+				{
+					impl.missingTileMaterials.insert(entry.base);
+				}
+			}
+		}
+		impl.prepared.ResolveTileMaterials(impl.readAccess->GetLayout(), impl.areaRect,
+			[&impl, &ownMaterials](const int32 tileX, const int32 tileZ, const std::vector<String>& textures)
+		{
+			const auto own = ownMaterials.find({ tileX, tileZ });
+			const String material = own != ownMaterials.end() ? *own->second : impl.readAccess->GetTileMaterial(tileX, tileZ);
+			if (!impl.layers->HasMaterialLayers(material))
+			{
+				impl.missingTileMaterials.insert(material);
+				return false;
+			}
+			const std::array<String, 4>& layers = *impl.layers->GetNormalizedMaterialLayers(material);
+			return std::all_of(textures.begin(), textures.end(), [&layers](const String& texture)
+			{
+				return std::find(layers.begin(), layers.end(), pcg::NormalizeTextureKey(texture)) != layers.end();
+			});
+		});
 		for (const pcg::graph::TileMaterialRequest& request : impl.prepared.GetTileMaterials())
 		{
 			if (!impl.layers->HasMaterialLayers(request.material))
@@ -1162,7 +1314,15 @@ namespace mmo
 			impl.prepared.DiscardTileMaterial(material);
 			impl.tileMaterialWarnings.push_back("Tile material '" + material + "' could not be loaded; its tiles were not switched");
 		}
-		const std::vector<pcg::graph::TileMaterialRequest>& tileMaterials = impl.prepared.GetTileMaterials();
+		std::vector<pcg::graph::TileMaterialRequest> tileMaterials = impl.prepared.GetTileMaterials();
+		for (const pcg::graph::TileMaterialRequest& request : tileMaterials)
+		{
+			ownMaterials.erase({ request.tileX, request.tileZ });
+		}
+		for (const auto& own : ownMaterials)
+		{
+			tileMaterials.push_back({ own.first.first, own.first.second, *own.second });
+		}
 		impl.layers->SetTileMaterialOverrides(tileMaterials);
 		for (const std::unique_ptr<EditorTextureLayers>& copy : impl.workerLayers)
 		{
@@ -1192,6 +1352,7 @@ namespace mmo
 			impl.spawnOffsets.push_back(placement.position.y - ground(placement.position.x, placement.position.z));
 		}
 		impl.ran = !impl.canceled;
+		impl.runMilliseconds = MillisecondsSince(begun);
 	}
 
 	void GraphRebuildJob::Abort(pcg::GraphInstanceRecord& record)
@@ -1273,8 +1434,11 @@ namespace mmo
 
 		const std::vector<pcg::Placement>& spawns = impl.evaluation.collected.placements;
 		size_t sectionPlacementCount = 0;
-		const auto placements = [&impl, &spawns, &warnings, &sectionPlacementCount](const GroundFunction& ground, const GroundFunction&, std::vector<pcg::Placement>& out)
+		double placementMilliseconds = 0.0;
+		const Clock::time_point writeBegun = Clock::now();
+		const auto placements = [&](const GroundFunction& ground, const GroundFunction&, std::vector<pcg::Placement>& out)
 		{
+			const Clock::time_point begun = Clock::now();
 			// Spawns keep their height above the ground, now the final one.
 			out.clear();
 			std::set<uint64> keys;
@@ -1304,6 +1468,7 @@ namespace mmo
 			{
 				return a.key < b.key;
 			});
+			placementMilliseconds = MillisecondsSince(begun);
 		};
 
 		const std::vector<String>& terrainWarnings = impl.prepared.GetWarnings();
@@ -1311,6 +1476,9 @@ namespace mmo
 
 		report = FinishContentRebuild(editor, impl.session, impl.samples, String(), impl.prepared.GetWaterMaterial(), placements,
 			record.content, record.id, GraphInstanceLabel);
+		ILOG("PCG: '" << impl.record.name << "': terrain computed in " << static_cast<int64>(impl.runMilliseconds) << " ms, placements in "
+			<< static_cast<int64>(placementMilliseconds) << " ms, everything written in "
+			<< static_cast<int64>(MillisecondsSince(writeBegun) - placementMilliseconds) << " ms");
 		for (const pcg::graph::TerrainEvaluateNotes& notes : impl.workerNotes)
 		{
 			impl.notes.missingLayerOps.insert(notes.missingLayerOps.begin(), notes.missingLayerOps.end());

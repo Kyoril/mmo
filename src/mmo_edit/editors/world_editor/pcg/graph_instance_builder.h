@@ -132,6 +132,16 @@ namespace mmo
 		/// @param cached Receives false if the asset was not read yet (the result is null then).
 		const pcg::SectionAsset* Find(const String& path, String& error, bool& cached) const;
 
+		/// @brief The river template (.hriv), read and kept like a section asset; null with the reason in error.
+		const pcg::RiverTemplate* GetRiverTemplate(const String& path, String& error);
+
+		/// @brief The river template if it was read already; never reads a file (see Find).
+		const pcg::RiverTemplate* FindRiverTemplate(const String& path, String& error, bool& cached) const;
+
+		/// @brief A provider for pcg::graph::PreparedTerrain::SetRiverSources reading through this cache, which must
+		///        outlive it.
+		[[nodiscard]] pcg::graph::RiverTemplateProvider MakeRiverTemplateProvider();
+
 		/// @brief Drops every entry whose asset file or section world file has another write time (or appeared or
 		///        disappeared) since it was read. Stats two files per entry, so call it sparingly.
 		/// @return True if an entry was dropped.
@@ -152,9 +162,22 @@ namespace mmo
 			std::optional<std::filesystem::file_time_type> worldTime;
 		};
 
+		struct RiverEntry
+		{
+			std::unique_ptr<pcg::RiverTemplate> asset;
+			String error;
+			std::optional<std::filesystem::file_time_type> assetTime;
+		};
+
 		std::map<String, Entry> m_entries;
+		std::map<String, RiverEntry> m_rivers;
 		uint64 m_revision = 0;
 	};
+
+	/// @brief Reads the water of the terrain as river networks see it (pcg::graph::RiverBaseWater). Reads only, so it may
+	///        run on several threads while nothing writes the terrain.
+	/// @param terrain The terrain; must outlive the function.
+	[[nodiscard]] pcg::graph::RiverBaseWaterFunction MakeRiverBaseWater(const terrain::Terrain& terrain);
 
 	/// @brief Reads and parses a graph asset (.hpcgg).
 	/// @param graphPath Asset path of the graph.
@@ -240,10 +263,12 @@ namespace mmo
 	/// @param out Receives the prepared ops.
 	/// @param error Receives the reason (naming the node and asset) when the call returns false.
 	/// @param neighbours Areas of the neighbouring terrain-writing instances (CollectSeamNeighbours).
+	/// @param water Reads the base water for river networks; may be empty.
 	/// @return False if the ops could not be prepared.
 	bool PrepareNodeTerrainOps(const pcg::graph::Graph& graph, const pcg::graph::EvalResult& result, uint32 nodeId,
 		const pcg::GraphInstanceRecord& record, const std::function<float(float, float)>& ground, SectionAssetCache& sections,
-		pcg::graph::PreparedTerrain& out, String& error, const std::vector<PathSpline>& neighbours);
+		pcg::graph::PreparedTerrain& out, String& error, const std::vector<PathSpline>& neighbours,
+		const pcg::graph::RiverBaseWaterFunction& water = {});
 
 	/// @brief Reads the instance's saved graph, builds its context and evaluates it, without changing the world. When the
 	///        graph validates, the spawned points are collected and clipped to the area.

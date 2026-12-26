@@ -732,10 +732,10 @@ namespace mmo
 		access.FlushGpuUpdates();
 		session.active = false;
 
-		// Placements on the final ground, reconciled against what the generator owns.
+		// Placements on the final ground as it is drawn, reconciled against what the generator owns.
 		const GroundFunction groundHeight = [terrain](const float x, const float z)
 		{
-			return terrain->GetSmoothHeightAt(x, z);
+			return terrain->GetSurfaceHeightAt(x, z);
 		};
 		const GroundFunction groundSlope = [terrain](const float x, const float z)
 		{

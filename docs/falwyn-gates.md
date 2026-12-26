@@ -26,13 +26,21 @@ misses and the town model is not written.
 
 The island, its banks and the forecourt lie on terrain page `30_33`.
 
-- **Material.** The tiles along the water use `Models/Terrain/Haven_Waterfront.hmi`: grass, churned dirt, cobbles, shore
-  gravel. Haven's streets (`Haven_Streets.hmi`) have paving on layers 2 and 3, so mud painted there shows as cobbles with
-  square edges. Do not paint banks on a tile with that material.
-- **Heights.** The banks rise about 0.1 m per metre at the waterline (−0.6) and fall off below it. Two places are steeper on
+- **Material.** The tiles along the water use `Models/Terrain/Haven_HarbourMouth.hmi`: grass, churned dirt, slabs of the
+  river bed, shore gravel. The two tiles with the paved road over the island use `Haven_HarbourRoad.hmi`, which has the
+  cobbles in place of the dirt. Tiles further off keep `Haven_Waterfront.hmi` (grass, churned dirt, cobbles, shore
+  gravel). At both ends of the harbour, from x −866 to −833 and from −600 to −566, the tiles have the material of the river
+  (`Greenvale_RiverBed.hmi`), because the river paints its own shore there. Haven's streets (`Haven_Streets.hmi`) have
+  paving on layers 2 and 3, so mud painted there shows as cobbles with square edges. Do not paint banks on a tile with
+  that material.
+- **Heights.** The banks rise about 0.1 m per metre at the waterline (−0.5, the level of the sea) and fall off below it. Two places are steeper on
   purpose: the bridge heads and the start of the landing stage. The river bed is kept at −3.55 under the stage, because its
   posts are 3.8 m long.
-- **Below the water** no layer with grass foliage may be painted, or flowers grow on the river bed.
+- **Below the water** no layer with grass foliage may be painted, or flowers grow on the river bed. The slabs begin right at
+  the waterline: the water is clear, and pale gravel below it turns into a white rim.
+- **The floor of the basin** gets its plants from the PCG instance `Haven Harbour` (graph `Lakes`), which leaves ground and
+  water alone. The river meets the basin at x = -600 and -833.3, both on tile borders, see
+  [the waters of Falwyn](pcg-rivers.md#the-waters-of-falwyn).
 - **Vertex colours** carry the soft light: darker at the waterline, at the foot of walls and houses, lighter on the crest of the
   bank, ±5 % in the meadow.
 - **The Haven Road** is a PCG trail ([pcg-trails.md](pcg-trails.md)) that ends on the north bridge. It stores the ground

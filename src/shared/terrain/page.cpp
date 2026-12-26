@@ -11,6 +11,7 @@
 
 #include "tile.h"
 #include "terrain_batch.h"
+#include "terrain_raycast.h"
 #include "terrain_region_math.h"
 #include "assets/asset_registry.h"
 #include "graphics/texture_mgr.h"
@@ -855,6 +856,24 @@ namespace mmo
 			float ipHeight = w[0] * heights[0] + w[1] * heights[1] + w[2] * heights[2] + w[3] * heights[3];
 
 			return ipHeight;
+		}
+
+		float Page::GetSurfaceHeightAt(float x, float y) const
+		{
+			constexpr float cellSize = static_cast<float>(constants::PageSize / static_cast<double>(constants::OuterVerticesPerPageSide - 1));
+			constexpr float lastCell = static_cast<float>(constants::InnerVerticesPerPageSide - 1);
+			x = std::max(0.0f, x / cellSize);
+			y = std::max(0.0f, y / cellSize);
+			const size_t cellX = static_cast<size_t>(std::min(x, lastCell));
+			const size_t cellZ = static_cast<size_t>(std::min(y, lastCell));
+
+			raycast::CellHeights cell;
+			cell.corners[0] = GetHeightAt(cellX, cellZ);
+			cell.corners[1] = GetHeightAt(cellX + 1, cellZ);
+			cell.corners[2] = GetHeightAt(cellX, cellZ + 1);
+			cell.corners[3] = GetHeightAt(cellX + 1, cellZ + 1);
+			cell.inner = GetInnerHeightAt(cellX, cellZ);
+			return raycast::HeightInCell(cell, std::min(1.0f, x - static_cast<float>(cellX)), std::min(1.0f, y - static_cast<float>(cellZ)));
 		}
 
 		Vector3 Page::GetSmoothNormalAt(float x, float y) const

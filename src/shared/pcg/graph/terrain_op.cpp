@@ -55,6 +55,7 @@ namespace mmo::pcg::graph
 		case TerrainOpType::Paint: return "Paint";
 		case TerrainOpType::WaterArea: return "WaterArea";
 		case TerrainOpType::River: return "River";
+		case TerrainOpType::RiverNetwork: return "RiverNetwork";
 		case TerrainOpType::Trail: return "Trail";
 		}
 		return "Noise";

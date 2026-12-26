@@ -118,11 +118,94 @@ namespace mmo
 						// matching v = z of the world mapping.
 						best.across = ((x - px) * -dz + (z - pz) * dx) / length;
 						best.halfWidth = a.halfWidth + (b.halfWidth - a.halfWidth) * t;
+						best.distance = distance;
 					}
 					start += length;
 				}
 
 				return best;
+			}
+
+			std::vector<FlowOffset> AlignFlowPaths(const std::vector<FlowPath>& paths)
+			{
+				const size_t count = paths.size();
+				std::vector<FlowOffset> offsets(count);
+				std::vector<float> lengths(count, 0.0f);
+				std::vector<float> widths(count, 0.0f);
+				std::vector<size_t> order;
+				for (size_t i = 0; i < count; ++i)
+				{
+					for (size_t k = 0; k < paths[i].size(); ++k)
+					{
+						widths[i] = std::max(widths[i], paths[i][k].halfWidth);
+						lengths[i] += k > 0 ? std::hypot(paths[i][k].x - paths[i][k - 1].x, paths[i][k].z - paths[i][k - 1].z) : 0.0f;
+					}
+					if (paths[i].size() >= 2)
+					{
+						order.push_back(i);
+					}
+				}
+				// Wide rivers first: a path only follows ones that are already lined up.
+				std::stable_sort(order.begin(), order.end(), [&widths](const size_t a, const size_t b) { return widths[a] > widths[b]; });
+
+				for (size_t n = 1; n < order.size(); ++n)
+				{
+					const FlowPath& path = paths[order[n]];
+					float at[2] = { 0.0f, 0.0f };
+					bool found[2] = { false, false };
+					for (int side = 0; side < 2; ++side)
+					{
+						const FlowPoint& tip = side == 0 ? path.front() : path.back();
+						float best = std::numeric_limits<float>::max();
+						for (size_t m = 0; m < n; ++m)
+						{
+							const size_t other = order[m];
+							const FlowCoordinate c = ProjectOntoFlowPath(paths[other], tip.x, tip.z);
+							// Beyond an end of the other path the distance across says nothing, so measure to its line.
+							float x = paths[other].back().x;
+							float z = paths[other].back().z;
+							float start = 0.0f;
+							for (size_t k = 0; k + 1 < paths[other].size(); ++k)
+							{
+								const FlowPoint& a = paths[other][k];
+								const FlowPoint& b = paths[other][k + 1];
+								const float length = std::hypot(b.x - a.x, b.z - a.z);
+								if (length > 0.0f && c.along <= start + length)
+								{
+									const float t = std::clamp((c.along - start) / length, 0.0f, 1.0f);
+									x = a.x + (b.x - a.x) * t;
+									z = a.z + (b.z - a.z) * t;
+									break;
+								}
+								start += length;
+							}
+							const float distance = std::hypot(tip.x - x, tip.z - z);
+							if (distance <= c.halfWidth && distance < best)
+							{
+								best = distance;
+								at[side] = offsets[other].start + c.along * offsets[other].scale;
+								found[side] = true;
+							}
+						}
+					}
+
+					FlowOffset& offset = offsets[order[n]];
+					const float length = lengths[order[n]];
+					if (found[0])
+					{
+						offset.start = at[0];
+						// An arm that comes back: stretched or squeezed, but never beyond what still looks like the same water.
+						if (found[1] && length > 0.0f)
+						{
+							offset.scale = std::clamp((at[1] - at[0]) / length, 0.5f, 2.0f);
+						}
+					}
+					else if (found[1])
+					{
+						offset.start = at[1] - length;
+					}
+				}
+				return offsets;
 			}
 
 			bool HasUsablePath(const std::vector<FlowPath>& paths)
@@ -170,6 +253,7 @@ namespace mmo
 				std::vector<float> along(count);
 				std::vector<float> across(count);
 				std::vector<float> speed(count);
+				const std::vector<FlowOffset> offsets = AlignFlowPaths(paths);
 				for (uint32 z = 0; z < side; ++z)
 				{
 					for (uint32 x = 0; x < side; ++x)
@@ -177,23 +261,28 @@ namespace mmo
 						const float wx = pageOriginX + (static_cast<float>(x) - Border) * vertexSpacing;
 						const float wz = pageOriginZ + (static_cast<float>(z) - Border) * vertexSpacing;
 
+						// The nearest path by its real distance: a river's line runs on beyond its end, and by the
+						// distance across it a river would take the water of others far away.
 						FlowCoordinate c;
-						float distance = std::numeric_limits<float>::max();
-						for (const FlowPath& path : paths)
+						float nearest = std::numeric_limits<float>::max();
+						for (size_t n = 0; n < paths.size(); ++n)
 						{
+							const FlowPath& path = paths[n];
 							if (path.size() < 2)
 							{
 								continue;
 							}
 
-							const FlowCoordinate p = ProjectOntoFlowPath(path, wx, wz);
-							const float pd = std::max(0.0f, std::abs(p.across) - p.halfWidth);
-							if (pd < distance || (pd == distance && std::abs(p.across) < std::abs(c.across)))
+							FlowCoordinate p = ProjectOntoFlowPath(path, wx, wz);
+							p.along = offsets[n].start + p.along * offsets[n].scale;
+							const float pd = std::max(0.0f, p.distance - p.halfWidth);
+							if (pd < nearest || (pd == nearest && p.distance < c.distance))
 							{
 								c = p;
-								distance = pd;
+								nearest = pd;
 							}
 						}
+						const float distance = std::max(0.0f, std::abs(c.across) - c.halfWidth);
 
 						const size_t i = static_cast<size_t>(z) * side + x;
 						along[i] = c.along;

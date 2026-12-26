@@ -130,7 +130,7 @@ namespace mmo::pcg::graph
 		prepared.GetOutlines(outlines);
 		for (const TerrainOpOutline& outline : outlines)
 		{
-			if (outline.type == TerrainOpType::River)
+			if (outline.type == TerrainOpType::River || outline.type == TerrainOpType::RiverNetwork)
 			{
 				drawPolyline(outline.points, false, TerrainDebugRiverSurfaceArgb, false);
 				for (const std::vector<Vector3>& edge : outline.bedEdges)

@@ -114,6 +114,7 @@
 #include "editors/prop_kit_editor/prop_kit_editor.h"
 #include "editors/pcg_graph_editor/pcg_graph_editor.h"
 #include "editors/pcg_control_type_editor/pcg_control_type_editor.h"
+#include "editors/pcg_river_template_editor/pcg_river_template_editor.h"
 #include "prop_kit_job.h"
 #include "entities_to_world_model_job.h"
 #include "particle_benchmark_job.h"
@@ -483,6 +484,7 @@ int main(int argc, char* arg[])
 	mainWindow.AddEditor(std::make_unique<mmo::PropKitEditor>(mainWindow, &previewProviderManager));
 	mainWindow.AddEditor(std::make_unique<mmo::PcgGraphEditor>(mainWindow));
 	mainWindow.AddEditor(std::make_unique<mmo::PcgControlTypeEditor>(mainWindow));
+	mainWindow.AddEditor(std::make_unique<mmo::PcgRiverTemplateEditor>(mainWindow));
 	mainWindow.AddEditor(std::make_unique<mmo::ColorCurveEditor>(mainWindow));
 	mainWindow.AddEditor(std::make_unique<mmo::ParticleSystemEditor>(mainWindow));
 	mainWindow.AddEditor(std::make_unique<mmo::GlobalShaderParametersEditor>(mainWindow));
@@ -2157,6 +2159,17 @@ int main(int argc, char* arg[])
 				}
 
 				PostQuitMessage(succeeded ? 0 : 1);
+				break;
+			}
+
+			// --open <asset>: starts the editor as usual, with this asset open.
+			if (std::string(args[i]) == "--open")
+			{
+				if (!mainWindow.OpenAsset(args[i + 1]))
+				{
+					ELOG("--open: failed to open " << args[i + 1]);
+				}
+				mainWindow.Show();
 				break;
 			}
 
