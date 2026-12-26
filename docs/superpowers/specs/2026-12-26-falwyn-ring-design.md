@@ -8,12 +8,13 @@ Das Dokument beschreibt den Gesamtplan für das Umland von Falwyn, das erste Bau
 ![Karte](falwyn-ring/karte.webp)
 
 Alle Koordinaten stehen in [falwyn-ring/plan.json](falwyn-ring/plan.json): Gebiete, Grenzstreifen, Gewässer, Straßen,
-Pfade und die 25 Orte. Sie sind Führungslinien mit etwa 60 m Spielraum. **Alle Namen sind Arbeitstitel.**
+Pfade, Seen und die 25 Orte. Sie sind Führungslinien mit etwa 60 m Spielraum. **Alle Namen sind Arbeitstitel.**
 
 ## 1. Warum
 
 Falwyn Forest trägt heute gut bis Level 10, spielt sich aber immer an denselben Orten ab. Der bebaute Kern misst rund
-1,7 × 1,5 km. Um ihn herum liegen etwa 14,6 km² flaches, leeres Land, für das die Weltkarte viel mehr Falwyn vorsieht. Später sollen
+1,7 × 1,5 km. Um ihn herum liegt fast nur leeres Land: im Norden, Westen und Osten
+flach, im Süden mit groben Hügeln aus dem Kontinententwurf. Die Weltkarte sieht dort viel mehr Falwyn vor. Später sollen
 Spieler hier bis etwa Level 15 bleiben können.
 
 Gewünscht ist die **Umgebung**: Landschaft mit Platz für Orte, die danach Schritt für Schritt ausgebaut werden. Sie soll so
@@ -21,7 +22,8 @@ geplant sein, dass man sie später mit Leben füllen kann, „ohne das ganze Geb
 
 ## 2. Ziele
 
-1. Ein zusammenhängendes, begehbares Umland um den heutigen Kern: fünf Gebiete, zusammen rund 12 km².
+1. Ein zusammenhängendes, begehbares Umland um den heutigen Kern: fünf Gebiete, zusammen rund 14 km².
+   Sie grenzen lückenlos aneinander und an den Kern.
 2. Jedes Gebiet ist auf einen Blick erkennbar: eigene Bäume, eigene Bodenfarben, eigene Steine, eigene Bauweise.
 3. Deutliche, breite Grenzbereiche, die in die Nachbarregionen überleiten.
 4. Das Land ergibt Sinn: Wasser, Boden und Wind erklären, was wo wächst. Menschen leben davon.
@@ -57,6 +59,11 @@ Oakenshire, Briarwatch, Haven, die Abtei und die Höfe am Fluss bleiben, wie sie
 Weiter gültig aus früheren Entscheidungen: Oakenshire behält sein einziges Tor im Westen. Der Osten wird von Norden her
 über den Greystone-Pass erreicht und ist wilder und gefährlicher. Höhlen sind Weltmodelle (WMO), kein Gelände.
 
+**Eine Abweichung davon steht zur Entscheidung:** Die Karte zeigt einen zweiten Zugang zum Osten, die Oststraße aus dem
+Silberhain durch eine enge Schlucht bei (980, 1130). *Empfehlung: beide Zugänge.* Ohne den zweiten wäre der Osten eine
+Sackgasse, und von Haven aus ginge jeder Weg erst weit nach Norden. Bleibt es beim Pass allein, endet die Oststraße am Akademieweg,
+und der Höhenzug schließt auch im Süden.
+
 ## 4. Ansätze
 
 | | A: Grundgerüst zuerst | B: Gebiet für Gebiet |
@@ -75,43 +82,61 @@ tiefem Land, und nur dort ist Moor. Die Berge östlich von Oakenshire halten den
 
 | Gebiet | Level | Fläche | Höhe über Meer | Eindruck |
 |---|---|---|---|---|
-| **Nordwald** | 11–13 | 3,8 km² | 10–60 m, steigt zum Massiv | Alter, hoher Wald, Bäche, Farn, moosiger Fels |
-| **Kornland** | 10–12 | 2,0 km² | 4–35 m, lange Wellen | Offene Hügel, Felder, Hecken, Baumreihen, Wind |
-| **Seenland** | 10–12 | 1,9 km² | 0–6 m, am Rand bis 25 m | Seen, Schilf, Auwald, Stege, flaches Licht |
-| **Silberhain** | 11–13 | 1,9 km² | 5–45 m | Lichter heller Laubwald, Wiesen, gepflegte Wege, Spuren von Magie |
-| **Windschatten** | 13–15 | 2,6 km² | 15–70 m, Stufen und Rücken | Trockene Heide, goldenes Gras, krumme Kiefern, Ruinen |
+| **Nordwald** | 11–13 | 4,9 km² | 10–60 m, steigt zum Massiv | Alter, hoher Wald, Bäche, Farn, moosiger Fels |
+| **Kornland** | 10–12 | 2,3 km² | 4–40 m, lange Wellen, am höchsten bei den Höfen | Offene Hügel, Felder, Hecken, Baumreihen, Wind |
+| **Seenland** | 10–12 | 2,1 km² | 0–6 m, am Rand bis 25 m | Seen, Schilf, Auwald, Stege, flaches Licht |
+| **Silberhain** | 11–13 | 2,2 km² | 5–45 m | Lichter heller Laubwald, Wiesen, gepflegte Wege, Spuren von Magie |
+| **Windschatten** | 13–15 | 2,5 km² | 15–70 m, Stufen und Rücken | Trockene Heide, goldenes Gras, krumme Kiefern, Ruinen |
 
-Zwischen dem Kern und dem Windschatten steht ein Höhenzug (etwa x 620 bis 800). Der Greystone-Pass ist der Weg hinüber.
+Zwischen dem Kern und dem Windschatten steht ein Höhenzug (etwa x 620 bis 800, z −280 bis 1150). Der Greystone-Pass führt im Norden hinüber.
+
+**Wasser.** Alles neue Wasser fließt in vorhandenes oder ins Meer:
+
+- Der Grenzfluss im Norden entspringt im Nordosten und mündet im Westen ins Meer. Zwei Bäche vom Fuß des Bergsee-Massivs speisen ihn.
+- Der Kornbach fließt in den vorhandenen Westsee.
+- Der Grenzfluss zu Greenvale kommt von Westen am Fuß der Hügel entlang, füllt den **Schilfsee** (rund 400 × 300 m) und läuft weiter in den vorhandenen Abfluss zum Meer.
+- Der **Rohrsee** (rund 400 × 270 m) liegt östlich davon und läuft in denselben Abfluss.
+- Die neuen Seen haben Meereshöhe (−0,5 m) wie die Flussarme bei Haven. Im Schilfsee liegt das versunkene Dorf, im Rohrsee stehen die Pfahlbauten.
+
+**Ruhiges Land.** Zwischen den Orten bleibt Raum ohne besonderes Ziel, vor allem im Nordwesten und Nordosten. Er bekommt die Palette seines Gebiets und Einzelheiten der Natur, aber keine Bauplätze.
 
 ### Grenzbereiche
 
-Jeder Streifen ist rund 380 m breit. Im inneren Drittel überwiegt Falwyn, im äußeren der Nachbar. Bäume, Boden und Licht wechseln in
+Jeder Streifen ist rund 380 m breit, zusammen bilden sie einen geschlossenen Ring bis zum Meer im Süden. Im inneren Drittel überwiegt Falwyn, im äußeren der Nachbar. Bäume, Boden und Licht wechseln in
 Gruppen. Wo eine Straße die Grenze quert, steht etwas, das den Übergang markiert.
 
 | Richtung | Nachbar | Übergang | An der Straße |
 |---|---|---|---|
 | Norden | Whispering Woods | Grenzfluss, dahinter dichter, dunkler, dunstiger Wald | Brücke mit Herberge |
 | Westen | Valemarch | Letzte Hügelkette, danach weites Grasland mit Hecken und Grenzsteinen | Grenzkaserne |
-| Südwesten | Greenvale Forest | Fluss, dahinter üppiger, sattgrüner Laubwald | Nur Pfad, keine Straße |
+| Südwesten | Greenvale Forest | Fluss, dahinter üppiger, sattgrüner Laubwald | Nur ein Pfad über eine Furt |
 | Südosten | Silvermere | Heller Fels, kühles Licht, erste Seeterrassen | Zollburg |
-| Osten | Dawnbreak Plains | Meist trockenes Bachbett, danach öffnet sich goldene Steppe | Straße läuft in die Weite aus |
+| Osten | Dawnbreak Plains | Trockenes Bachbett, danach öffnet sich goldene Steppe | Straße läuft in die Weite aus |
 
-Auf der Seite der Nachbarn liegt heute ein grober Entwurf des Kontinents mit Höhen von 20 bis 90 m. Das neue Gelände schließt daran ohne Stufe an.
+Bei den Nachbarn liegt heute der grobe Kontinententwurf: im Norden, Westen und Osten 0 bis 7 m hoch, im Süden 20 bis 90 m. Seine Hügel
+haben keinen Inhalt. Innerhalb des Rings und der Grenzstreifen werden sie neu geformt, im Seenland weitgehend abgetragen. Am äußeren Rand der Streifen
+schließt das neue Gelände ohne Stufe an, dahinter bleibt alles, wie es ist. Die gemalten Zonen in den Streifen folgen den neuen Grenzen.
 
 ## 6. Straßen und Wege
 
 | Art | Aussehen | Einsatz |
 |---|---|---|
-| **Königsstraße** | Breit, Reste alter Pflasterung, Randsteine, Meilensteine | Königsstraße West, Nordstraße, Oststraße |
-| **Landstraße** | Fester Erdweg mit Fahrspuren | See-, Süd-, Silber-, Akademie-, Holz- und Greystoneweg, Haven–Wegkreuz |
+| **Königsstraße** (`king`) | Breit, Reste alter Pflasterung, Randsteine, Meilensteine | Königsstraße West, Nordstraße, Oststraße |
+| **Landstraße** (`country`) | Fester Erdweg mit Fahrspuren | See-, Süd-, Silber-, Akademie-, Holz- und Greystoneweg, Haven–Wegkreuz |
 | **Pfad** | Schmaler Trampelpfad | Anbindung der einzelnen Orte |
 
-Zusammen rund 21 km Straßen, mit Pfaden 32 km. Regeln für die Führung:
+Zusammen rund 20 km Straßen, mit Pfaden 32 km. Sie beginnen dort, wo die vorhandenen Wege enden:
+
+- **Haven** bleibt unverändert. Die Straßen beginnen am Westtor, am Südtor und an der Südbrücke. Vorhandene Brücken werden benutzt.
+- **Die Nordstraße** beginnt am Ende des vorhandenen Pfads zum Bergsee und führt westlich um das Massiv herum.
+- **Die Königsstraße West** beginnt am Weg westlich der Alten Steinbrücke und führt nördlich um den Hügel der Höfe herum.
+
+Vorhandene Wege im Kern behalten ihr Aussehen. Regeln für die Führung:
 
 - Eine Straße folgt dem Gelände: um Hügel herum, an Bächen entlang, über den Pass in Kehren.
 - Nach jeder größeren Kurve wird ein neues Ziel sichtbar: Mühle, Turm, See, Ruine.
 - Alle etwa 150 m gibt es an den Hauptstraßen etwas zu sehen. Das kann ein Ausblick, ein einzelner Baum oder ein Bach sein, nicht zwingend ein Objekt.
-- Steigung auf Straßen höchstens 15 %, auf Pfaden höchstens 25 %.
+- Steigung auf Straßen höchstens 15 %, auf Pfaden höchstens 25 %. Das gilt für neue Wege.
 - Bäche und Flüsse werden auf Brücken oder an Furten gequert.
 - Wegweiser stehen nur dort, wo sich zwei benannte Wege treffen. Die Arme zeigen gemalte Zeichen (Ähre, Anker, Turm) statt Text. So brauchen sie keine Übersetzung.
 
@@ -131,25 +156,25 @@ Zusammenhänge, die später Aufträge tragen: Korn geht vom Kornland über das W
 erforscht den Krater, den ein missglückter Zauber hinterlassen hat. Die Kaserne bildet Truppen für die Grenze aus, die Reiter sichern den Osten.
 
 **Im Grundgerüst** bekommt jeder Ort einen ebenen, baumfreien Bauplatz in passender Größe, die Anbindung an das Wegenetz und einen Atlaseintrag
-(Status `placeholder`) mit Zweck, Level und möglichem Konflikt. Dort steht noch nichts.
+(Status `placeholder`) mit Zweck, Level und möglichem Konflikt. Dort steht noch nichts. Bis dahin sieht der Platz aus wie eine natürliche Lichtung oder Wiese.
 
 **In der Gebietsphase** entsteht das, was man von der Straße aus sehen soll: die Mühlen, der Speicher, die Kaserne. Gebäude sind geschlossen und leer.
 
 ## 8. Abwechslung
 
 Jedes Gebiet hat eine eigene Palette. **Kein Leitbaum eines Gebiets ist Leitbaum in einem anderen.** Vorhanden sind Laubbäume (Dreamscape 13, Trees 7,
-FalwynPlains 5), Sumpfbäume, Wüstenpflanzen, Flusspflanzen und das Bauernhof-Set mit Weizen und Zäunen. Nadelbäume, Birken, Weiden und
-Heidepflanzen habe ich in den Pflanzenordnern nicht gefunden.
+FalwynPlains 5), darunter drei Nadelbäume von 12 bis 14 m, die im heutigen Tal schon stehen. Dazu Sumpfbäume, Wüstenpflanzen, Flusspflanzen, Stämme, Stümpfe und
+das Bauernhof-Set mit Weizen und Zäunen. Birken, Weiden, Pappeln, Kiefern und Heidekraut fehlen.
 
 | Gebiet | Leitpflanzen | Neu zu bauen |
 |---|---|---|
-| Nordwald | Hohe Fichten, alte Eichen, Farn | Fichte (3 Größen), Jungfichte, umgestürzter Stamm mit Moos |
+| Nordwald | Hohe Fichten, alte Eichen, Farn | Hohe alte Fichte (3, 20–28 m), Jungfichte, alte Eiche (2). Die vorhandenen Nadelbäume füllen nur auf |
 | Kornland | Pappelreihen, Hecken, Obstbaum am Hof | Pappel, Heckenstücke, zweite Getreideart |
 | Seenland | Weiden, Erlen, Schilf | Weide (2–3), Erle |
 | Silberhain | Birken, helle Wiesenblumen | Birke (3), Birkengruppe |
 | Windschatten | Windschiefe Kiefern, Heidekraut, goldenes Gras | Kiefer (3), Heidekraut, trockenes Gras, dürrer Strauch |
 
-An Bauten fehlen: begehbare Windmühle (vorhanden ist nur ein Modell im Möbelordner), Kornspeicher, Wegweiser mit Armen, Meilenstein, Grenzstein, Kasernengebäude.
+An Bauten fehlen: Windmühle in Gebäudegröße (vorhanden ist nur ein Modell im Möbelordner), Kornspeicher, Wegweiser mit Armen, Meilenstein, Grenzstein, Kasernengebäude.
 
 Regeln für neue Modelle:
 
@@ -175,7 +200,8 @@ Regeln für neue Modelle:
 
 ## 10. Performance
 
-Gemessen wird mit `tools/perf/run_benchmark.ps1` im Wechsel mit einem Vergleichspunkt im heutigen Tal bei Haven, gleiche Maschine, gleiche Einstellungen.
+Gemessen wird gegen einen Vergleichspunkt im heutigen Tal bei Haven: gleiche Maschine, gleiche Einstellungen, in einer Sitzung, abwechselnd und mindestens fünf Runden.
+`tools/perf/run_benchmark.ps1` vergleicht bisher nur Einstellungen an einem Ort. Der Wechsel zwischen zwei Orten kommt in der Technikprobe dazu.
 
 | Größe | Grenze |
 |---|---|
@@ -185,9 +211,10 @@ Gemessen wird mit `tools/perf/run_benchmark.ps1` im Wechsel mit einem Vergleichs
 | Speicher des Weltservers | siehe unten |
 
 **Weltserver.** Karte 0 braucht mit 200 Spielern rund 438 MB. Die Navigationsdaten sind 247 MB groß, eine flache Seite 0,1 MB, die Seiten am
-Bergsee 3 bis 8 MB. Der Ring berührt 72 Seiten. Bei 2 bis 3 MB je Seite kämen grob 150 bis 200 MB dazu. Das läuft dem Ziel entgegen, mit wenig Hardware auszukommen.
+Bergsee 3 bis 8 MB. Die Gebiete berühren 79 Seiten, mit den Grenzstreifen 103. Bei 2 bis 3 MB je Seite kämen grob 200 bis 300 MB dazu. Das läuft dem Ziel entgegen, mit wenig Hardware auszukommen.
 Die geplante Stufe 2 „Navigationsdaten bei Bedarf laden“ (`docs/superpowers/plans/2026-12-24-world-node-memory.md`, Aufgaben 8 bis 12) löst das. Sie ist ein
-eigenes Projekt und sollte fertig sein, bevor der ausgebaute Ring zu den Spielern geht.
+eigenes Projekt. Die Technikprobe misst den Zuwachs je Seite. Liegt die Hochrechnung für den ganzen Ring über 60 MB, muss Stufe 2 fertig sein, bevor das Grundgerüst auf
+develop geht. Gebaut werden kann vorher.
 
 **Datenmenge.** Eine Geländeseite ist auf der Platte rund 4,4 MB groß, gepackt etwa 0,3 bis 0,4 MB. Geländedaten werden deshalb in wenigen, geprüften Schritten eingecheckt.
 
@@ -195,21 +222,24 @@ eigenes Projekt und sollte fertig sein, bevor der ausgebaute Ring zu den Spieler
 
 - PCG-Flächen dürfen sich berühren, aber nicht überlappen. Ein Steuerelement, das eine Grenze quert, wird von beiden Flächen gelesen, und jede baut nur ihren Teil.
   Die vorhandenen 17 Flächen in und um Falwyn bleiben unverändert, neue enden an ihnen.
-- Große Höhen kommen über `terrain_tool import` als Höhenunterschied (`applyAsDelta`). Der bebaute Kern, die Höfe (Seiten 30_32, 30_33) und der Bergsee sind maskiert.
-- Heute stehen an drei Rändern sichtbare Kanten: am Hang westlich der Höfe (x ≈ −1000), am Bergsee-Quadrat und am Block südlich von Oakenshire. Das neue Gelände nimmt sie auf.
+- Große Höhen kommen über `terrain_tool import` als Höhenunterschied (`applyAsDelta`).
+- **Geschützt ist, was gebaut ist,** nicht die ganze Seite: der Kern mit seinen Wegen, die Höfe mit Feldern und Zäunen, das Bergsee-Massiv mit Schlucht und Pfad. Die leeren Ränder daneben dürfen
+  angehoben werden, damit kein Graben und keine Kante bleibt.
+- Heute stehen an drei Rändern sichtbare Kanten: am Hang westlich der Höfe (x ≈ −1000), am Bergsee-Quadrat und am Block südlich von Oakenshire. Das neue Gelände steigt zu ihnen an, bis sie verschwinden.
 - Auf der Weltkarte sind zwei Fehler sichtbar, ein helles Quadrat am Bergsee und ein dunkler Streifen bei z ≈ 2133. Das neue Backen behebt sie.
 - Eine Bodenkachel (33,3 m) trägt ein Material mit vier Farbschichten. Gebiete wechseln ihr Material deshalb auf Kachelgrenzen, mit gemeinsamen Schichten am Übergang.
-- Jedes Gebiet wird eine eigene Zone mit Namen in allen Sprachen und eigenem Umgebungsprofil (Licht, Dunst). Falwyn Forest bleibt die übergeordnete Region.
+- Jedes Gebiet wird eine eigene Zone unter Falwyn Forest, mit Namen in allen Sprachen und eigenem Umgebungsprofil (Licht, Dunst).
 - Nach jeder Änderung am Boden: ferne Landschaft, Minikarte, Weltkarte und Navigation neu backen.
 - Gearbeitet wird in `E:/mmo-falwyn-ring` auf `feature/falwyn-ring`. Der Editor läuft ohne Fenster.
 
 ## 12. Projekt 1: Grundgerüst
 
+0. **Vorarbeit:** Doku, Atlaseinträge und Test des Bergsees vom alten Branch `feature/falwyn-expansion` übernehmen. Das Gelände selbst ist schon auf develop.
 1. **Technikprobe** auf einem Stück Kornland von etwa 500 × 500 m, in einer Kopie der Daten: Straße, Bach, Feld, Hecke und Wald in einem Aufbau. Ergebnis sind Zahlen für Bauzeit,
    Bildzeit und Navigationsdaten sowie die Entscheidung, wie die Flächen geschnitten werden. Das Stück wird verworfen.
 2. **Höhen und Wasser** für den ganzen Ring samt Grenzstreifen.
-3. **Straßen, Pfade, Bauplätze, Brücken.**
-4. **Grundbewuchs** mit der Palette jedes Gebiets. Dafür werden zuerst die Leitbäume aus Abschnitt 8 gebaut.
+3. **Straßen, Pfade, Bauplätze, Brücken, Wegweiser.** Brücken und Wegweiser sind Handarbeit.
+4. **Grundbewuchs** mit der Palette jedes Gebiets. Dafür werden zuerst die Leitpflanzen aus Abschnitt 8 gebaut, die Gebäude erst in der Gebietsphase.
 5. **Zonen, Licht, Karte, Atlas.**
 
 **Abnahme durch den Nutzer** dreimal: nach den Leitbäumen (Bilder im Spiel), nach dem ersten bewachsenen Stück Ring und am Ende beim Ablaufen im Spiel.
@@ -234,17 +264,17 @@ Wegweiser, eine Pappelallee, Felder in mehreren Zuständen, Hecken, einen Bach m
 **Nach der Freigabe** wird es auf das Gebiet übertragen:
 
 - Felder folgen dem Gelände. Sie sind durch Hecken, Raine und Wege getrennt, und jedes gehört zu einem Hof.
-- Höfe liegen am Bach oder an der Straße, Weiden auf den nassen Böden, Mühlen auf den Kuppen.
+- Höfe liegen an Bach, Straße oder Weg, Weiden auf den nassen Böden, Mühlen auf den Kuppen.
 - Der verlassene Hof im Norden ist verwildert. Seine Felder wachsen zu, der Wald kommt zurück.
 - Die Grenzkaserne liegt so, dass sie die Straße nach Valemarch überblickt.
 - Die Höfe Wainbrook und Thistledown gehen ohne Bruch in das Kornland über. Ihr Feld- und Zaunbausatz wird weiterverwendet, siehe `docs/falwyn-farms.md`.
 
 ## 14. Reihenfolge danach
 
-Kornland, Seenland, Nordwald, Silberhain, Windschatten. Das Seenland schließt an Haven und Kornland an, der Windschatten hat das höchste Level und kommt zuletzt. Vor dem
-Nordwald müssen Doku, Atlaseinträge und Test des Bergsees vom alten Branch `feature/falwyn-expansion` nach develop. Das Gelände selbst ist schon da.
+Kornland, Seenland, Nordwald, Silberhain, Windschatten. Das Seenland schließt an Haven und Kornland an, der Windschatten hat das höchste Level und kommt zuletzt.
 
-Was auf develop landet, haben die Spieler am nächsten Morgen. Jeder Schritt geht deshalb erst nach der Abnahme durch den Nutzer dorthin.
+Was auf develop landet, haben die Spieler am nächsten Morgen. Das Grundgerüst geht deshalb erst als Ganzes und nach der Abnahme durch den Nutzer dorthin,
+danach jedes Gebiet für sich. Die Spieler finden dann zunächst Landschaft ohne Aufgaben vor. Das ist gewollt und besser als die leere grüne Fläche von heute.
 
 ## 15. Dem Bauenden überlassen
 
