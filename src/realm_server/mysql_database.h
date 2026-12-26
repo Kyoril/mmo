@@ -110,6 +110,42 @@ namespace mmo
 		/// @copydoc IDatabase::CharacterEnterWorld
 		std::optional<CharacterData> CharacterEnterWorld(uint64 characterId, uint64 accountId) override;
 
+		/// @copydoc IHubDatabase::StartHub
+		std::optional<HubStateData> StartHub() override;
+
+		/// @copydoc IHubDatabase::AddHubMember
+		void AddHubMember(const HubMember& member) override;
+
+		/// @copydoc IHubDatabase::RemoveHubMember
+		void RemoveHubMember(LinkKind kind, uint64 number) override;
+
+		/// @copydoc IHubDatabase::ForgetHub
+		void ForgetHub() override;
+
+		/// @copydoc IHubDatabase::SetRealmShutdown
+		void SetRealmShutdown(uint64 at) override;
+
+		/// @copydoc IHubDatabase::SetRealmTime
+		void SetRealmTime(uint64 offset, bool isChanged) override;
+
+		/// @copydoc IHubDatabase::SetSubsystemSwitch
+		void SetSubsystemSwitch(uint8 subsystem, bool isEnabled) override;
+
+		/// @copydoc IDungeonDatabase::LoadDungeons
+		std::optional<DungeonData> LoadDungeons() override;
+
+		/// @copydoc IDungeonDatabase::StoreDungeonBinding
+		void StoreDungeonBinding(const DungeonBinding& binding) override;
+
+		/// @copydoc IDungeonDatabase::RemoveDungeonBinding
+		void RemoveDungeonBinding(BindingOwner kind, uint64 owner, MapId map) override;
+
+		/// @copydoc IDungeonDatabase::StoreDungeonEntrance
+		void StoreDungeonEntrance(const StoredEntrance& entrance) override;
+
+		/// @copydoc IDungeonDatabase::RemoveDungeonEntrance
+		void RemoveDungeonEntrance(uint64 character) override;
+
 		/// @copydoc IWorkerDatabase::GetWorkerAuthData
 		std::optional<WorkerAuthData> GetWorkerAuthData(String name) final override;
 
@@ -128,7 +164,9 @@ namespace mmo
 		SaveResult SetQuestData(uint64 characterId, uint64 session, uint32 questId, const QuestStatusData& data) override;
 		SaveResult SetCharacterActionButtons(uint64 characterId, uint64 session, uint32 classId, const ActionButtons& buttons) override;
 
-		std::optional<uint64> RaiseSessionNumber(uint64 characterId) override;
+		std::optional<uint64> RaiseSessionNumber(uint64 characterId, uint64 played) override;
+		void SetSessionNode(uint64 characterId, uint64 session, uint64 node) override;
+		std::optional<uint64> GetSessionNode(uint64 characterId) override;
 
 		/// @copydoc IDatabase::GetActionButtons
 		std::optional<ActionButtons> GetActionButtons(uint64 characterId, uint32 classId) override;

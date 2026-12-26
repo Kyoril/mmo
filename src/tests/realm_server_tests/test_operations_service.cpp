@@ -3,6 +3,7 @@
 #include "catch.hpp"
 #include "fake_timers.h"
 #include "linked_bus_fixture.h"
+#include "memory_hub_database.h"
 #include "mock_databases.h"
 
 #include "game/shutdown_countdown.h"
@@ -39,6 +40,9 @@ namespace
 	{
 		FailingMotdDatabase database;
 		std::vector<std::function<void()>> databaseWork;
+		MemoryHubDatabaseFixture hub;
+		std::unique_ptr<HubRecords> records;
+		uint64 systemSeconds = 5000;
 		AsyncMOTDDatabase asyncDatabase{
 			[this](uint64, std::function<void(IMOTDDatabase&)> work) { databaseWork.push_back([this, work = std::move(work)]() { work(database); }); },
 			[](const std::function<void()>& result) { result(); } };
@@ -50,9 +54,19 @@ namespace
 		/// Whether the worker answers StopSessions.
 		bool workerAnswers = true;
 
-		OperationsFixture()
+		/// @param last What the last hub left behind, and how many seconds ago it was there.
+		explicit OperationsFixture(const HubStateData& last = {}, const uint64 away = 0)
 		{
-			service = std::make_unique<OperationsService>(bus, asyncDatabase, *this, "Haven", timers.Clock(), timers.Scheduler(), [this]() { return systemTime; });
+			hub.database.state = last;
+			systemSeconds += away;
+			records = std::make_unique<HubRecords>(hub.hubDatabase, true);
+			records->Load();
+			hub.RunDatabase();
+			service = std::make_unique<OperationsService>(bus, asyncDatabase, *this, "Haven", *records, timers.Clock(), timers.Scheduler(), [this]() { return systemTime; }, [this]() { return systemSeconds; });
+			if (last.members.empty())
+			{
+				service->Open();
+			}
 			service->stopping.connect([this]() { log.emplace_back("stopping"); });
 			service->nodesStopped.connect([this]() { log.emplace_back("nodes stopped"); });
 
@@ -123,6 +137,15 @@ namespace
 		{
 			timers.AdvanceTo(timers.now + seconds * constants::OneSecond);
 			Deliver();
+		}
+
+		/// Gets what the next hub finds after a crash. A world node is still there.
+		HubStateData Crash()
+		{
+			hub.RunDatabase();
+			HubStateData state = hub.database.state;
+			state.members.push_back({ LinkKind::Node, 3, "Node" });
+			return state;
 		}
 
 		std::vector<String> TakeLog() { return std::exchange(log, {}); }
@@ -290,7 +313,8 @@ TEST_CASE("Who orders an immediate shutdown hears of it before anything stops", 
 	// The timers and the messages of the realm run in the same loop, in the order they were queued.
 	f.service = nullptr;
 	MessageBus bus{ [&f](std::function<void()> work) { f.queue.push_back(std::move(work)); }, [&f]() { return f.now; }, true };
-	OperationsService service{ bus, f.asyncDatabase, f, "Haven", [&f]() { return f.now; }, [&f](std::function<void()> work, GameTime) { f.queue.push_back(std::move(work)); } };
+	OperationsService service{ bus, f.asyncDatabase, f, "Haven", *f.records, [&f]() { return f.now; }, [&f](std::function<void()> work, GameTime) { f.queue.push_back(std::move(work)); } };
+	service.Open();
 	service.stopping.connect([&f]() { f.log.emplace_back("stopping"); });
 	bus.Request<ScheduleShutdown>(Caller, Operations, { 0 }, [&f](const std::optional<ShutdownOrdered>& answer)
 	{
@@ -421,4 +445,93 @@ TEST_CASE("The nodes end when the players of every worker are logged out", "[ope
 TEST_CASE_METHOD(OperationsFixture, "Workers learn the name of the realm", "[operations]")
 {
 	CHECK(State().name == "Haven");
+}
+
+TEST_CASE("A shutdown goes on after another hub has taken over", "[operations_service]")
+{
+	OperationsFixture last;
+	last.Ask(ScheduleShutdown{ 600 });
+	OperationsFixture f(last.Crash(), 100);
+	CHECK(f.State().shutdown == ShutdownState::Pending);
+	CHECK(f.State().remainingSeconds == 500);
+	CHECK(f.service->IsShutdownPending());
+	f.service->Open();
+	f.Deliver();
+	CHECK(f.TakeLog().empty());
+
+	f.AdvanceSeconds(199);
+	CHECK(f.TakeLog().empty());
+	f.AdvanceSeconds(1);
+	CHECK(f.TakeLog() == Lines{ "shutdown in 300" });
+
+	SECTION("and can still be cancelled")
+	{
+		CHECK(f.Ask(CancelRealmShutdown{}).value().isDone != 0);
+		OperationsFixture next(f.Crash());
+		CHECK(next.State().shutdown == ShutdownState::None);
+	}
+	SECTION("and leaves nothing behind once it is due")
+	{
+		f.AdvanceSeconds(300);
+		f.hub.RunDatabase();
+		CHECK(f.hub.database.state.members.empty());
+		CHECK(f.hub.database.state.shutdownAt == 0);
+	}
+}
+
+TEST_CASE("A shutdown that became due without a hub ends the realm once the services open", "[operations_service]")
+{
+	OperationsFixture last;
+	last.Ask(ScheduleShutdown{ 60 });
+	OperationsFixture f(last.Crash(), 90);
+	f.AdvanceSeconds(20);
+	CHECK(f.TakeLog().empty());
+
+	f.service->Open();
+	f.AdvanceSeconds(0);
+	CHECK(f.TakeLog() == Lines{ "stopping", "stop sessions", "nodes: stop", "nodes stopped" });
+}
+
+TEST_CASE("Time and switches are the same after another hub has taken over", "[operations_service]")
+{
+	OperationsFixture last;
+	last.Ask(ChangeTimeOfDay{ 0, 20 * constants::OneHour, 0 });
+	last.Ask(SwitchSubsystem{ game::subsystem::Pets, 1 });
+	last.Ask(SwitchSubsystem{ game::subsystem::Pets, 0 });
+	last.Ask(SwitchSubsystem{ game::subsystem::Guild, 0 });
+
+	OperationsFixture f(last.Crash());
+	const RealmStateKnown state = f.State();
+	CHECK(state.isTimeOverridden != 0);
+	CHECK(state.timeOfDay == 20 * constants::OneHour);
+	CHECK(state.switches.size() == 2);
+	CHECK(f.TakeLog().empty());
+
+	f.service->OnNodeReady(3);
+	CHECK(f.TakeLog() == Lines{ "node 3: time 20", "node 3: " + PetsId + " off" });
+
+	SECTION("and the system time comes back for good")
+	{
+		f.Ask(ChangeTimeOfDay{ 1 });
+		OperationsFixture next(f.Crash());
+		CHECK(next.State().isTimeOverridden == 0);
+	}
+}
+
+TEST_CASE("A realm that starts afresh is not told anything", "[operations_service]")
+{
+	OperationsFixture last;
+	last.Ask(ScheduleShutdown{ 600 });
+	last.Ask(ChangeTimeOfDay{ 0, 20 * constants::OneHour, 0 });
+	last.Ask(SwitchSubsystem{ game::subsystem::Pets, 0 });
+	last.hub.RunDatabase();
+	const HubStateData state = last.hub.database.state;
+	CHECK(state.shutdownAt == 5600);
+	CHECK(state.isTimeChanged);
+	CHECK(state.switches.size() == 1);
+
+	OperationsFixture f(state);
+	CHECK(f.State().shutdown == ShutdownState::None);
+	CHECK(f.State().isTimeOverridden == 0);
+	CHECK(f.State().switches.empty());
 }

@@ -21,6 +21,17 @@ namespace mmo
 		return it != m_workers.end() ? it->second.stay : CharacterStay();
 	}
 
+	std::vector<NodeReport::Character> CharacterWorkers::GetAll() const
+	{
+		std::vector<NodeReport::Character> characters;
+		characters.reserve(m_workers.size());
+		for (const auto& [character, owner] : m_workers)
+		{
+			characters.push_back({ character, owner.worker, owner.stay });
+		}
+		return characters;
+	}
+
 	std::vector<uint64> CharacterWorkers::GetOf(const WorkerId worker) const
 	{
 		std::vector<uint64> characters;

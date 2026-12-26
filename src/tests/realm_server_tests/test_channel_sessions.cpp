@@ -112,3 +112,17 @@ TEST_CASE("Channels of a character that left meanwhile are ignored", "[channels]
 	sessions.Enter(10, { Entry(1, 0) });
 	CHECK(sessions.GetMembers(1, 0).empty());
 }
+
+TEST_CASE("The channels of a character are known", "[channel_sessions]")
+{
+	ChannelSessions sessions;
+	CHECK(sessions.GetChannels(10).empty());
+	sessions.Begin(10, 1);
+	sessions.Enter(10, { { 1, 4 }, { 2, 0 } });
+
+	const std::vector<ChannelRoom> channels = sessions.GetChannels(10);
+	REQUIRE(channels.size() == 2);
+	CHECK(channels[0].channel == 1);
+	CHECK(channels[0].room == 4);
+	CHECK(channels[1].channel == 2);
+}

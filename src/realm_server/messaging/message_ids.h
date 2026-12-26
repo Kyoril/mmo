@@ -181,6 +181,17 @@ namespace mmo
 		WorkerList,
 		DrainWorker,
 		KeepWorker,
-		WorkerOrderResult
+		WorkerOrderResult,
+
+		// When a hub has taken over
+		ServicesOpen = 1100,
+		WorkerNodes,
+		SessionsReturned,
+		CharactersReturned,
+		ClaimsReturned,
+		WorkerReported,
+		KickCharacter,
+		GroupReturned,
+		PlaceReturned
 	};
 }

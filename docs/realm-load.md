@@ -138,8 +138,37 @@ Since step 4b a character has a place on the next map before it leaves the old o
 At first every held place made placement look through all groups once more. Now only one that sets another place free does. Saves (99 %) take 172 / 169 ms in one
 process and 81 / 81 ms with workers, before it was 201 / 173 ms and 86 / 86 ms.
 
-**The hub is killed** (`-Workers 2 -KillHubAfter 20`): the two workers go on with 12 % of their main threads. In the 40 seconds after it no save was lost, 99 % took
-66 ms or less, and the logs of the workers did not grow noticeably. Only the 91 players who logged out and in again in that time did not get back, which is why such a run does not count.
+**The hub is killed and stays away** (`-Workers 2 -KillHubAfter 20`): the two workers go on with 12 % of their main threads. In the 40 seconds after it no save was
+lost, 99 % took 66 ms or less, and the logs of the workers did not grow noticeably. Only the 91 players who logged out and in again in that time did not get back,
+which is why such a run does not count.
+
+### With a hub that returns
+
+Since step 4c a new hub takes over the workers, the nodes and everybody who plays ([when the hub returns](realm-services.md#when-the-hub-returns)).
+
+**The hub is killed and started again at once** (`-Workers 2 -KillHubAfter 20 -RestartHub`), 10,000 players, one run on 2026-12-26 on a quiet machine:
+
+| | |
+|---|---|
+| Services open again after | about 1 s |
+| Clients lost, saves lost | none, none |
+| Saves (99 %) | 92 ms |
+| Logins (99 %) | 1.1 s, they waited for the hub |
+| Whispers without an answer | 68 of about 5,000 |
+
+The whispers were on their way when the hub died, nobody sends them again. The load tool expects an answer to each, so it calls such a run not valid.
+The simulated nodes do not move anybody between shards. How the real servers get on is what the E2E scenario `hub_returns` checks.
+
+Without a loss, alternating with the version before from the same disk on the same day. Two more runs of the version before were disturbed by other programs and are left out:
+
+| Main thread | Before | Now |
+|---|---|---|
+| One process | 39.9 % | 40.6 % |
+| Hub | 12.1 % | 11.7 / 11.7 / 12.0 % |
+| Each of two workers | 15.1 % | 16.6 to 17.3 % |
+
+The measurement of step 4b had 15.7 to 16.7 % for the same version before, so a worker may need up to two points more, or nothing. Saves (99 %) take 84 to 86 ms
+with workers, before it was 82 ms.
 
 ## What the messages cost
 

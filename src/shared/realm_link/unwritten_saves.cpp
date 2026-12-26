@@ -3,6 +3,7 @@
 #include "unwritten_saves.h"
 
 #include <algorithm>
+#include <ranges>
 #include <utility>
 
 namespace mmo
@@ -86,6 +87,50 @@ namespace mmo
 				if (kept.worker == worker)
 				{
 					found.emplace_back(character, stay);
+				}
+			}
+		}
+		return found;
+	}
+
+	void UnwrittenSaves::SetLeft(const WorkerId worker)
+	{
+		for (auto& [character, stays] : m_characters)
+		{
+			for (auto& [stay, kept] : stays)
+			{
+				kept.isLeft |= kept.worker == worker;
+			}
+		}
+	}
+
+	std::vector<std::pair<uint64, CharacterStay>> UnwrittenSaves::GetLeft() const
+	{
+		std::vector<std::pair<uint64, CharacterStay>> found;
+		for (const auto& [character, stays] : m_characters)
+		{
+			for (const auto& [stay, kept] : stays | std::views::reverse)
+			{
+				if (kept.isLeft)
+				{
+					found.emplace_back(character, stay);
+				}
+			}
+		}
+		return found;
+	}
+
+	std::vector<NodeReport::Character> UnwrittenSaves::GetUnconfirmed() const
+	{
+		std::vector<NodeReport::Character> found;
+		for (const auto& [character, stays] : m_characters)
+		{
+			for (const auto& [stay, kept] : stays | std::views::reverse)
+			{
+				if (!kept.isLeft)
+				{
+					found.push_back({ character, kept.worker, stay });
+					break;
 				}
 			}
 		}

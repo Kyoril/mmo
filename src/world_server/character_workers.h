@@ -4,6 +4,7 @@
 
 #include "base/typedefs.h"
 #include "realm_link/character_stay.h"
+#include "realm_link/node_report.h"
 #include "realm_link/worker_id.h"
 
 #include <optional>
@@ -30,6 +31,9 @@ namespace mmo
 
 		/// The character has left this node.
 		void Remove(const uint64 character) { m_workers.erase(character); }
+
+		/// Gets every character with its worker, for a new hub.
+		[[nodiscard]] std::vector<NodeReport::Character> GetAll() const;
 
 		/// Gets the characters of a worker.
 		[[nodiscard]] std::vector<uint64> GetOf(WorkerId worker) const;

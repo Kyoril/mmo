@@ -36,6 +36,20 @@ namespace mmo
 		return true;
 	}
 
+	bool ShutdownManager::Resume(const GameTime remaining)
+	{
+		if (m_shuttingDown)
+		{
+			return false;
+		}
+
+		++m_generation;
+		m_pending = true;
+		m_deadline = m_clock() + remaining;
+		ArmNext(GetRemainingSeconds());
+		return true;
+	}
+
 	bool ShutdownManager::Cancel()
 	{
 		if (m_shuttingDown || !m_pending)

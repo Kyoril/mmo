@@ -9,6 +9,7 @@
 #include "database.h"
 #include "services/directory/directory_messages.h"
 
+#include <map>
 #include <set>
 #include <unordered_map>
 
@@ -34,6 +35,10 @@ namespace mmo
 
 		/// Whether all groups are loaded.
 		[[nodiscard]] bool IsLoaded() const { return m_isLoaded; }
+
+		/// Everybody who was online before this hub has been heard of. Shows all groups to their workers. Leaders who are not there are
+		/// away from now on.
+		void OnServicesOpen(GameTime now);
 
 		/// Gives the groups whose leader is away for too long to somebody who is there. To be called every second.
 		void Update(GameTime now);
@@ -146,6 +151,9 @@ namespace mmo
 		MessageBus& m_bus;
 		AsyncGroupDatabase& m_database;
 		bool m_isLoaded = false;
+
+		/// The groups the workers of the last hub know, until the services open.
+		std::map<uint64, std::set<WorkerId>> m_returnedGroups;
 		IdGenerator<uint64> m_groupIds{ 1 };
 		std::unordered_map<uint64, Group> m_groups;
 

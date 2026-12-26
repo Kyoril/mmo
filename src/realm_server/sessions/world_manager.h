@@ -23,7 +23,8 @@ namespace mmo
 	class WorldManager final : public NonCopyable
 	{
 	public:
-		explicit WorldManager(MessageBus& bus, AfterWrites afterWrites);
+		/// @param storeNode See CharacterClaims.
+		explicit WorldManager(MessageBus& bus, AfterWrites afterWrites, CharacterClaims::StoreNode storeNode);
 
 		~WorldManager() override;
 

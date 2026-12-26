@@ -23,6 +23,7 @@ namespace mmo
 	{
 		bus.Answer<OpenGroup>(Self, [this](const Endpoint sender, const OpenGroup& request, const std::function<void(GroupRoster)>& answer) { answer(OnOpen(sender.GetWorker(), request)); });
 		bus.Handle<CloseGroup>(Self, [this](const Endpoint sender, const CloseGroup& message) { OnSessionEnded(message.character, sender.GetWorker(), message.session); });
+		bus.Handle<GroupReturned>(Self, [this](const Endpoint sender, const GroupReturned& message) { m_returnedGroups[message.group].insert(sender.GetWorker()); });
 		bus.Handle<InviteToGroup>(Self, [this](Endpoint, const InviteToGroup& message) { OnInvite(message); });
 		bus.Handle<AcceptGroupInvitation>(Self, [this](Endpoint, const AcceptGroupInvitation& message) { OnAccept(message.character); });
 		bus.Handle<DeclineGroupInvitation>(Self, [this](Endpoint, const DeclineGroupInvitation& message) { EndInvitation(message.character); });
@@ -55,6 +56,29 @@ namespace mmo
 			m_isLoaded = true;
 		};
 		m_database.asyncRequestKeyedOrFail(database_key::Global, loaded, [loaded]() { loaded(std::nullopt); }, &IGroupDatabase::LoadGroups);
+	}
+
+	void GroupService::OnServicesOpen(const GameTime now)
+	{
+		m_now = now;
+		for (const auto& [id, group] : m_groups)
+		{
+			const auto returned = m_returnedGroups.find(id);
+			ShowGroup(group, returned != m_returnedGroups.end() ? returned->second : std::set<WorkerId>());
+		}
+
+		for (const auto& [id, workers] : std::exchange(m_returnedGroups, {}))
+		{
+			if (m_groups.contains(id))
+			{
+				continue;
+			}
+			WLOG("Group " << id << " was not stored by the last hub and is gone");
+			for (const WorkerId worker : workers)
+			{
+				m_bus.Send(Self, Endpoint::Worker(worker), GroupDisbanded{ id });
+			}
+		}
 	}
 
 	void GroupService::Update(const GameTime now)
@@ -251,6 +275,10 @@ namespace mmo
 
 	void GroupService::OnOnline(const CharacterOnline& event)
 	{
+		if (event.isReturning)
+		{
+			m_characters[event.character].sessions.push_back({ event.worker, event.session, false });
+		}
 		if (const auto it = m_characters.find(event.character); it != m_characters.end())
 		{
 			it->second.name = event.profile.name;
@@ -273,7 +301,7 @@ namespace mmo
 			}
 		}
 
-		if (const Group* const group = FindGroupOf(event.character))
+		if (const Group* const group = FindGroupOf(event.character); group && !event.isReturning)
 		{
 			ShowGroup(*group);
 		}

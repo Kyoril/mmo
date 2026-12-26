@@ -16,7 +16,7 @@ a process created with CREATE_NEW_PROCESS_GROUP has Ctrl+C disabled by default, 
 Ctrl+Break is the correct event here. In Docker the equivalent signal is SIGTERM.
 
 The realm server is checked in its other roles as well: a hub that is told to end while it loads, a worker that
-waits for a hub, and both together, where the hub takes the worker along.
+waits for a hub, and both together, where only the hub ends and the worker waits for the next one.
 
 The servers are otherwise exercised one at a time, NOT as a connected stack. That is deliberate: with
 no login server up the realm server is retrying its upstream login, and with no realm server
@@ -286,8 +286,14 @@ def check_roles(exe, realm_config, workroot, timeout):
         create_worker(hub_config, name, password)
         worker = run(worker_config, worker_dir, "The realm server is running")
         hub.send_signal(signal.CTRL_BREAK_EVENT)
-        results.append(ended_cleanly("worker", worker, worker_dir, timeout))
         results.append(ended_cleanly("hub", hub, hub_dir, timeout))
+        time.sleep(2)
+        if worker.poll() is not None:
+            print(f"worker: FAIL - it ended with the hub, code {worker.returncode}")
+            results.append(False)
+        else:
+            worker.send_signal(signal.CTRL_BREAK_EVENT)
+            results.append(ended_cleanly("worker", worker, worker_dir, timeout))
     finally:
         for proc in processes:
             if proc.poll() is None:

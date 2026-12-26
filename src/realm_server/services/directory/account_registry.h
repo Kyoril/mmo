@@ -35,6 +35,9 @@ namespace mmo
 		/// @param answer Called once, as soon as the session is the only one of the account or will never be.
 		void Open(uint64 account, WorkerId worker, uint64 connection, uint64 verification, Answer answer);
 
+		/// A worker of the last hub has this session. If the account has one already, or is deleted, it is kicked.
+		void Return(uint64 account, WorkerId worker, uint64 connection);
+
 		/// The account was deleted: its sessions are made to go, and so is every session that is opened later.
 		/// @param closed Called once, as soon as it has none.
 		void CloseForGood(uint64 account, std::function<void()> closed);

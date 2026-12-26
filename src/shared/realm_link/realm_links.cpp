@@ -34,6 +34,13 @@ namespace mmo
 				hubLost();
 			}
 		});
+		m_hub.adopted.connect([this](uint64)
+		{
+			if (!m_onLeft)
+			{
+				adopted();
+			}
+		});
 		m_hub.replaced.connect([this]() { OnRealmReplaced(); });
 	}
 
@@ -53,6 +60,16 @@ namespace mmo
 		m_address = address;
 		m_port = port;
 		m_hub.Login(address, port, name, passwordHash, publicAddress, publicPort);
+	}
+
+	std::vector<NodeReport::Link> RealmLinks::GetWorkerLinks() const
+	{
+		std::vector<NodeReport::Link> links;
+		for (const auto& [worker, pair] : m_workers)
+		{
+			links.push_back({ worker, pair->GetSettings().link, pair->GetSettings().secret });
+		}
+		return links;
 	}
 
 	bool RealmLinks::IsConnected(const WorkerId worker) const

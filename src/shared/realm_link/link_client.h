@@ -29,6 +29,10 @@ namespace mmo
 		/// Fired when a hub has let this process in, not after an interruption.
 		signal<void(uint64 number)> ready;
 
+		/// Fired instead of ready, after lost, when another hub has taken this process over with the number it had. What was on the way to the last
+		/// one is gone.
+		signal<void(uint64 number)> adopted;
+
 		/// Fired once when the hub is given up. The link is gone already. The attempts to reach it go on.
 		signal<void()> lost;
 
@@ -74,6 +78,10 @@ namespace mmo
 		void StartAnew(GameTime nextAttempt);
 		void SendGreeting() const;
 		[[nodiscard]] PacketParseResult OnResume(auth::IncomingPacket& packet);
+
+		/// Ends the link to the last hub, but not the connection to the new one.
+		/// @returns false if whoever heard of it does not want to go on.
+		[[nodiscard]] bool LeaveLastHub();
 
 	private:
 		enum class State : uint8

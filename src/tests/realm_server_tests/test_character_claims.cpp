@@ -36,8 +36,8 @@ namespace
 		PendingWrites otherWrites;
 		SessionNumbers numbers;
 		DirectoryService directory{ hub.bus, numbers.GetRaise() };
-		CharacterClaims claims{ first.bus, writes.GetAfterWrites() };
-		CharacterClaims otherClaims{ second.bus, otherWrites.GetAfterWrites() };
+		CharacterClaims claims{ first.bus, writes.GetAfterWrites(), numbers.GetStoreNode() };
+		CharacterClaims otherClaims{ second.bus, otherWrites.GetAfterWrites(), numbers.GetStoreNode() };
 
 		/// Runs everything, and writes at once unless a test holds the writes back.
 		void Deliver()
@@ -387,4 +387,138 @@ TEST_CASE_METHOD(HeldFixture, "A claim that is lost with the hub leaves nothing 
 	CHECK(*result == Refused);
 	CHECK(claims.IsEmpty());
 	CHECK_FALSE(claims.GetSession(Anna));
+}
+
+TEST_CASE_METHOD(HeldFixture, "The database knows on which node a character is", "[character_claims]")
+{
+	const uint64 claim = Take(Anna);
+	numbers.nodes[Anna] = 0;
+	claims.SetNode(Anna, NodeA);
+	CHECK(numbers.nodes[Anna] == NodeA);
+	claims.SetNode(Anna, NodeB);
+	CHECK(numbers.nodes[Anna] == NodeB);
+
+	SECTION("until it has left in order")
+	{
+		claims.EndUse(Anna, claim);
+		CHECK(numbers.nodes[Anna] == NodeB);
+		writes.isHeld = true;
+		claims.RemoveNode(Anna, NodeB);
+		CHECK(numbers.nodes[Anna] == 0);
+	}
+	SECTION("also if the link to it is lost")
+	{
+		claims.OnNodeLost(NodeB, LinkA);
+		claims.EndUse(Anna, claim);
+		Deliver();
+		CHECK(numbers.nodes[Anna] == NodeB);
+	}
+}
+
+namespace
+{
+	/// The hub is replaced while the first worker has characters.
+	struct NextHubFixture : HeldFixture
+	{
+		MessageBusFixture next;
+		TestRoute toNext;
+		TestRoute fromNext;
+		DirectoryService nextDirectory{ next.bus, numbers.GetRaise(), numbers.GetFindNode() };
+
+		/// The next hub and the first worker, and nobody else.
+		void DeliverNext()
+		{
+			do
+			{
+				while (!first.queue.empty() || !next.queue.empty() || !toNext.packets.empty() || !fromNext.packets.empty())
+				{
+					toNext.DeliverTo(next.bus);
+					next.Deliver();
+					fromNext.DeliverTo(first.bus);
+					first.Deliver();
+				}
+			}
+			while (writes.WriteUnlessHeld());
+		}
+
+		void ReplaceHub()
+		{
+			first.bus.RemoveHubRoute();
+			firstToHub.packets.clear();
+		}
+
+		void Adopt()
+		{
+			next.bus.SetHub();
+			next.bus.AddWorkerRoute(First, fromNext);
+			nextDirectory.GetClaims().Gather();
+			first.bus.SetHubRoute(toNext);
+			claims.Report();
+		}
+
+		void Open()
+		{
+			nextDirectory.GetClaims().Open();
+			first.bus.SetServicesOpen(true);
+			DeliverNext();
+		}
+
+		bool IsFreeAtNext(const uint64 character)
+		{
+			bool isGranted = false;
+			nextDirectory.GetClaims().Claim(character, Second, 1, [&isGranted](const std::optional<uint64> session) { isGranted = session.has_value(); });
+			nextDirectory.GetClaims().Release(character, Second, 1);
+			return isGranted;
+		}
+	};
+}
+
+TEST_CASE_METHOD(NextHubFixture, "The next hub knows which characters a worker has", "[character_claims]")
+{
+	const uint64 anna = Take(Anna);
+	const uint64 berta = Take(Berta);
+	ReplaceHub();
+
+	SECTION("those it has")
+	{
+		Adopt();
+		DeliverNext();
+		Open();
+		CHECK_FALSE(IsFreeAtNext(Anna));
+		CHECK_FALSE(IsFreeAtNext(Berta));
+		claims.EndUse(Anna, anna);
+		DeliverNext();
+		CHECK(IsFreeAtNext(Anna));
+	}
+	SECTION("not one it gave back in vain")
+	{
+		claims.EndUse(Anna, anna);
+		DeliverNext();
+		Adopt();
+		DeliverNext();
+		Open();
+		CHECK(IsFreeAtNext(Anna));
+		CHECK_FALSE(IsFreeAtNext(Berta));
+	}
+	SECTION("also one that is still being written")
+	{
+		writes.isHeld = true;
+		claims.EndUse(Anna, anna);
+		Adopt();
+		DeliverNext();
+		Open();
+		CHECK_FALSE(IsFreeAtNext(Anna));
+		writes.isHeld = false;
+		DeliverNext();
+		CHECK(IsFreeAtNext(Anna));
+	}
+	SECTION("and that one of them left right after the report")
+	{
+		Adopt();
+		claims.EndUse(Berta, berta);
+		DeliverNext();
+		Open();
+		CHECK(IsFreeAtNext(Berta));
+		CHECK_FALSE(IsFreeAtNext(Anna));
+	}
 }

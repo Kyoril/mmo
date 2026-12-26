@@ -165,7 +165,16 @@ TEST_CASE("The services can be reached where they are, or while the route to the
 	CHECK(f.first.bus.AreServicesReachable());
 	f.first.bus.RemoveHubRoute();
 	CHECK_FALSE(f.first.bus.AreServicesReachable());
+
+	// Another hub: it takes reports, but its services do not answer yet.
 	f.first.bus.SetHubRoute(f.firstToHub);
+	CHECK_FALSE(f.first.bus.AreServicesReachable());
+	uint32 heard = 0;
+	f.hub.bus.Handle<Note>(Directory, [&heard](Endpoint, const Note& note) { heard = note.number; });
+	f.first.bus.Send(First, Directory, Note{ 7 });
+	f.DeliverAll();
+	CHECK(heard == 7);
+	f.first.bus.SetServicesOpen(true);
 	CHECK(f.first.bus.AreServicesReachable());
 }
 

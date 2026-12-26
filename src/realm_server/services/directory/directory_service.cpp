@@ -11,15 +11,16 @@ namespace mmo
 		constexpr Endpoint Self = Endpoint::Service(ServiceId::Directory);
 	}
 
-	DirectoryService::DirectoryService(MessageBus& bus, CharacterRegistry::Raise raise)
+	DirectoryService::DirectoryService(MessageBus& bus, CharacterRegistry::RaiseNumber raise, CharacterRegistry::FindNode findNode)
 		: m_bus(bus)
 		, m_accounts([&bus](const WorkerId worker, const uint64 connection, const AccountRegistry::Reason& reason)
 		{
 			bus.Send(Self, Endpoint::Worker(worker), KickSession{ connection, reason.has_value(), static_cast<uint8>(reason.value_or(auth::session_kick_reason::LoggedInElsewhere)) });
 		})
-		, m_claims(std::move(raise))
+		, m_claims(std::move(raise), std::move(findNode))
 	{
 		bus.Handle<CharacterEntered>(Self, [this](const Endpoint sender, const CharacterEntered& message) { OnEntered(sender.GetWorker(), message); });
+		bus.Handle<CharactersReturned>(Self, [this](const Endpoint sender, const CharactersReturned& message) { OnReturned(sender.GetWorker(), message); });
 		bus.Handle<CharacterLeft>(Self, [this](const Endpoint sender, const CharacterLeft& message) { OnLeft(sender.GetWorker(), message); });
 		bus.Handle<CharacterReachedWorld>(Self, [this](const Endpoint sender, const CharacterReachedWorld& message) { OnReachedWorld(sender.GetWorker(), message); });
 		bus.Handle<CharacterLeveled>(Self, [this](const Endpoint sender, const CharacterLeveled& message) { OnLeveled(sender.GetWorker(), message); });
@@ -48,6 +49,13 @@ namespace mmo
 		{
 			m_accounts.Open(request.account, sender.GetWorker(), request.connection, request.verification, [answer](const bool isOpen) { answer({ isOpen }); });
 		});
+		bus.Handle<SessionsReturned>(Self, [this](const Endpoint sender, const SessionsReturned& message)
+		{
+			for (const OpenSession& session : message.sessions)
+			{
+				m_accounts.Return(session.account, sender.GetWorker(), session.connection);
+			}
+		});
 		bus.Handle<CloseSession>(Self, [this](const Endpoint sender, const CloseSession& message) { m_accounts.Close(message.account, sender.GetWorker(), message.connection); });
 		bus.Answer<CloseAccount>(Self, [this](Endpoint, const CloseAccount& request, const std::function<void(AccountClosed)>& answer)
 		{
@@ -63,6 +71,14 @@ namespace mmo
 			}
 		});
 
+		bus.Handle<ClaimsReturned>(Self, [this](const Endpoint sender, const ClaimsReturned& message)
+		{
+			for (const ClaimsReturned::Entry& entry : message.claims)
+			{
+				m_claims.OnClaimReturned(entry.character, sender.GetWorker(), entry.claim, entry.session);
+			}
+		});
+		m_claims.displaced.connect([&bus](const WorkerId worker, const uint64 character) { bus.Send(Self, Endpoint::Worker(worker), KickCharacter{ character }); });
 		bus.Answer<ClaimCharacter>(Self, [this](const Endpoint sender, const ClaimCharacter& request, const std::function<void(CharacterClaimed)>& answer)
 		{
 			m_claims.Claim(request.character, sender.GetWorker(), request.claim, [answer](const std::optional<uint64> session) { answer({ session.has_value(), session.value_or(0) }); });
@@ -102,16 +118,29 @@ namespace mmo
 
 	void DirectoryService::OnEntered(const WorkerId worker, const CharacterEntered& message)
 	{
-		Character& character = m_characters[message.character];
-		if (character.name != message.profile.name)
+		AddSession(message.character, { worker, message.session, message.profile, false }, false);
+	}
+
+	void DirectoryService::OnReturned(const WorkerId worker, const CharactersReturned& message)
+	{
+		for (const CharactersReturned::Entry& entry : message.characters)
+		{
+			AddSession(entry.character, { worker, entry.session, entry.profile, entry.isInWorld }, true);
+		}
+	}
+
+	void DirectoryService::AddSession(const uint64 characterId, Session session, const bool isReturning)
+	{
+		Character& character = m_characters[characterId];
+		if (character.name != session.profile.name)
 		{
 			m_byName.erase(character.name);
-			character.name = message.profile.name;
+			character.name = session.profile.name;
 		}
-		m_byName[character.name] = message.character;
+		m_byName[character.name] = characterId;
 
-		character.sessions.push_back({ worker, message.session, message.profile, false });
-		PublishOnline(message.character, character);
+		character.sessions.push_back(std::move(session));
+		PublishOnline(characterId, character, isReturning);
 	}
 
 	void DirectoryService::OnLeft(const WorkerId worker, const CharacterLeft& message)
@@ -198,13 +227,13 @@ namespace mmo
 		return it != m_characters.end() ? CharacterFound{ true, characterId, it->second.sessions.back().worker } : CharacterFound{};
 	}
 
-	void DirectoryService::PublishOnline(const uint64 characterId, const Character& character)
+	void DirectoryService::PublishOnline(const uint64 characterId, const Character& character, const bool isReturning)
 	{
 		const Session& session = character.sessions.back();
-		m_bus.Publish(Self, CharacterOnline{ characterId, session.worker, session.session, session.profile });
+		m_bus.Publish(Self, CharacterOnline{ characterId, session.worker, session.session, session.profile, isReturning });
 		if (session.isInWorld)
 		{
-			m_bus.Publish(Self, CharacterInWorld{ characterId, session.worker, session.session });
+			m_bus.Publish(Self, CharacterInWorld{ characterId, session.worker, session.session, isReturning });
 		}
 	}
 

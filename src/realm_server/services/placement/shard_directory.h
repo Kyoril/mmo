@@ -129,6 +129,9 @@ namespace mmo
 		/// Adds a shard with a new random id in state Creating.
 		InstanceId AddShard(MapId mapId, NodeId node, GameTime now);
 
+		/// Adds a shard or a dungeon instance that runs on a node of the last hub.
+		void AddReturned(InstanceId id, MapId mapId, NodeId node, bool isDungeon, GameTime now);
+
 		/// The node reported a shard or a dungeon instance.
 		void MarkOpen(InstanceId id);
 

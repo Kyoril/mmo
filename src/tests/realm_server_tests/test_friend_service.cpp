@@ -567,3 +567,44 @@ TEST_CASE("A renamed friend is listed under the new name", "[friends]")
 	f.Send(RemoveFriend{ Anna, "Zora" });
 	CHECK(f.database.lists[Anna] == std::vector<uint64>{ Carla });
 }
+
+TEST_CASE("When the services of a new hub open, each list is sent once and nobody is announced", "[friends]")
+{
+	FriendFixture f;
+	f.database.lists[Anna] = { Berta };
+	f.database.lists[Berta] = { Anna };
+	f.holdsAnswers = GENERATE(false, true);
+	f.Publish(CharacterOnline{ Anna, LocalWorker, 1, { "Anna", 9, 3, 4 }, true });
+	f.Publish(CharacterInWorld{ Anna, LocalWorker, 1, true });
+	f.Publish(CharacterOnline{ Berta, OtherWorker, 5, { "Berta", 7, 3, 4 }, true });
+	f.Publish(CharacterInWorld{ Berta, OtherWorker, 5, true });
+	CHECK(f.log.empty());
+
+	// Whoever gives them a place asks for their friends before that.
+	CHECK(f.known.contains(Anna) != f.holdsAnswers);
+
+	f.friends.OnServicesOpen();
+	f.Deliver();
+	f.ReleaseAnswers();
+	Lines lists = f.TakeLog();
+	std::ranges::sort(lists);
+	CHECK(lists == Lines{ "1: 10 list Berta#20(7,3,4)+", "2: 20 list Anna#10(9,3,4)+" });
+	CHECK(f.known[Anna] == std::vector<uint64>{ Berta });
+
+	f.GoOffline(Berta, 5, OtherWorker);
+	CHECK(f.TakeLog() == Lines{ "1: 20 offline for 10" });
+}
+
+TEST_CASE("A returned character that was still on its way is announced when it arrives", "[friends]")
+{
+	FriendFixture f;
+	f.database.lists[Anna] = { Berta };
+	f.LogIn(Anna);
+	f.Publish(CharacterOnline{ Berta, OtherWorker, 5, { "Berta", 7, 3, 4 }, true });
+	f.friends.OnServicesOpen();
+	f.Deliver();
+	f.TakeLog();
+
+	f.ReachWorld(Berta, 5, OtherWorker);
+	CHECK(f.TakeLog() == Lines{ "1: 20 online for 10", "2: 20 list" });
+}

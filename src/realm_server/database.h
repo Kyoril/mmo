@@ -21,6 +21,7 @@
 #include "game_server/character_data.h"
 #include "game_server/pets/persistent_pet.h"
 #include "math/angle.h"
+#include "realm_link/link_login.h"
 
 
 namespace mmo
@@ -288,8 +289,18 @@ namespace mmo
 		virtual ~IDirectoryDatabase() = default;
 
 		/// Raises the session number of a character. From now on nobody can write with an older one.
-		/// @returns The new number, 0 if there is no such character, or nothing if the database could not do it.
-		virtual std::optional<uint64> RaiseSessionNumber(uint64 characterId) = 0;
+		/// @param played 0 for a new session of a player, whose node is forgotten. Otherwise only something left of the session with this
+		///        number is written with the new one, and nothing is raised if somebody has got the character for playing since.
+		/// @returns The new number, 0 if nothing was raised or there is no such character, or nothing if the database could not do it.
+		virtual std::optional<uint64> RaiseSessionNumber(uint64 characterId, uint64 played) = 0;
+
+		/// Stores the number of the world node a character was sent to, 0 when it has left it in order. Does nothing if the session number
+		/// is not the last one.
+		virtual void SetSessionNode(uint64 characterId, uint64 session, uint64 node) = 0;
+
+		/// Gets what SetSessionNode stored.
+		/// @returns Nothing if the database could not do it.
+		virtual std::optional<uint64> GetSessionNode(uint64 characterId) = 0;
 	};
 
 	/// A character as somebody who changes it needs it.
@@ -467,6 +478,112 @@ namespace mmo
 		/// @param s,v New salt and verifier.
 		/// @returns false if there is no node with this id.
 		virtual bool SetWorldPassword(uint64 worldId, const String& s, const String& v) = 0;
+	};
+
+	/// A worker or world node that is logged in at the hub.
+	struct HubMember
+	{
+		LinkKind kind = LinkKind::Worker;
+		uint64 number = 0;
+		String name;
+
+		bool operator==(const HubMember& other) const = default;
+	};
+
+	/// What the last hub left behind.
+	struct HubStateData
+	{
+		/// How often a hub has started, including this time.
+		uint64 starts = 0;
+		uint64 nextWorker = 1;
+		uint64 nextNode = 1;
+
+		/// When the realm shuts down, in seconds of the system clock, 0 if it does not.
+		uint64 shutdownAt = 0;
+		uint64 timeOffset = 0;
+		bool isTimeChanged = false;
+
+		/// Who was logged in.
+		std::vector<HubMember> members;
+
+		/// Subsystems that were switched, and whether they are on.
+		std::vector<std::pair<uint8, bool>> switches;
+	};
+
+	/// What the hub stores about itself and the realm. The writes throw if the database fails.
+	struct IHubDatabase
+	{
+		virtual ~IHubDatabase() = default;
+
+		/// Counts a start of the hub.
+		/// @returns What the last one left behind, or nothing if the database failed.
+		virtual std::optional<HubStateData> StartHub() = 0;
+
+		/// Somebody has logged in with a new number. Replaces everybody else with the name.
+		virtual void AddHubMember(const HubMember& member) = 0;
+		virtual void RemoveHubMember(LinkKind kind, uint64 number) = 0;
+
+		/// Nobody is logged in, and nothing is changed for the realm.
+		virtual void ForgetHub() = 0;
+
+		/// @param at In seconds of the system clock, 0 if the realm does not shut down.
+		virtual void SetRealmShutdown(uint64 at) = 0;
+
+		/// @param isChanged Whether the time of day differs from the system time by the offset.
+		virtual void SetRealmTime(uint64 offset, bool isChanged) = 0;
+		virtual void SetSubsystemSwitch(uint8 subsystem, bool isEnabled) = 0;
+	};
+
+	/// Whose dungeon instance it is.
+	enum class BindingOwner : uint8
+	{
+		Character,
+		Group
+	};
+
+	/// An instance a character or group has open.
+	struct DungeonBinding
+	{
+		BindingOwner kind = BindingOwner::Character;
+		uint64 owner = 0;
+		MapId map = 0;
+		InstanceId instance;
+	};
+
+	/// Where a character went into the dungeon it is in.
+	struct StoredEntrance
+	{
+		uint64 character = 0;
+		MapId map = 0;
+		Vector3 position;
+
+		/// In radians.
+		float facing = 0.0f;
+
+		/// The instance it is in, or nil, see DungeonEntrance.
+		InstanceId instance;
+	};
+
+	struct DungeonData
+	{
+		std::vector<DungeonBinding> bindings;
+		std::vector<StoredEntrance> entrances;
+	};
+
+	/// What the hub stores about dungeons. The writes throw if the database fails.
+	struct IDungeonDatabase
+	{
+		virtual ~IDungeonDatabase() = default;
+
+		virtual std::optional<DungeonData> LoadDungeons() = 0;
+
+		/// Replaces the instance the owner had on the map.
+		virtual void StoreDungeonBinding(const DungeonBinding& binding) = 0;
+		virtual void RemoveDungeonBinding(BindingOwner kind, uint64 owner, MapId map) = 0;
+
+		/// Replaces the entrance the character had.
+		virtual void StoreDungeonEntrance(const StoredEntrance& entrance) = 0;
+		virtual void RemoveDungeonEntrance(uint64 character) = 0;
 	};
 
 	/// Group management operations.
@@ -663,6 +780,8 @@ namespace mmo
 		, public IAccountDeletionDatabase
 		, public IWorldNodeDatabase
 		, public IWorkerDatabase
+		, public IHubDatabase
+		, public IDungeonDatabase
 		, public IGroupDatabase
 		, public IGuildDatabase
 		, public IFriendDatabase
@@ -697,6 +816,8 @@ namespace mmo
 	using AsyncAccountDeletionDatabase = AsyncDatabaseT<IAccountDeletionDatabase>;
 	using AsyncWorldNodeDatabase = AsyncDatabaseT<IWorldNodeDatabase>;
 	using AsyncWorkerDatabase   = AsyncDatabaseT<IWorkerDatabase>;
+	using AsyncHubDatabase      = AsyncDatabaseT<IHubDatabase>;
+	using AsyncDungeonDatabase  = AsyncDatabaseT<IDungeonDatabase>;
 	using AsyncChatDatabase     = AsyncDatabaseT<IChatDatabase>;
 	using AsyncChatChannelDatabase = AsyncDatabaseT<IChatChannelDatabase>;
 	using AsyncMailDatabase     = AsyncDatabaseT<IMailDatabase>;

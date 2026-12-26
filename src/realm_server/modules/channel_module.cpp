@@ -166,4 +166,12 @@ namespace mmo
 		Player* const player = m_playerManager.GetPlayerByCharacterGuid(character);
 		return player && player->GetSessionId() == session ? player : nullptr;
 	}
+
+	void ChannelModule::OnHubReturned(Player& player)
+	{
+		if (player.HasCharacterGuid() && player.IsInGame())
+		{
+			SendToService(EnterChannels{ player.GetCharacterGuid(), player.GetSessionId(), player.GetCharacterData().groupId, static_cast<uint8>(player.GetLocale()), m_sessions.GetChannels(player.GetCharacterGuid()) });
+		}
+	}
 }

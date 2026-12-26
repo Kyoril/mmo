@@ -12,6 +12,7 @@
 #include <deque>
 #include <functional>
 #include <optional>
+#include <map>
 #include <set>
 #include <unordered_map>
 
@@ -30,9 +31,11 @@ namespace mmo
 		using Answer = std::function<void(std::optional<uint64> session)>;
 
 		/// Raises the session number of a character in the database.
-		/// @param raised To be called once, now or later, with the new number, 0 if there is no such character, or
-		///        nothing if that failed.
-		using Raise = std::function<void(uint64 character, std::function<void(std::optional<uint64> session)> raised)>;
+		/// @param played 0 to give the character to somebody. Otherwise what is left of the session with this number is written, unless
+		///        somebody has got the character since.
+		/// @param raised To be called once, now or later, with the new number, 0 if there is no such character or somebody has got it
+		///        since, or nothing if that failed.
+		using RaiseNumber = std::function<void(uint64 character, uint64 played, std::function<void(std::optional<uint64> session)> raised)>;
 
 		/// The node a character was on when its worker lost the link to it.
 		struct Keeper
@@ -41,11 +44,19 @@ namespace mmo
 			uint64 link = 0;
 		};
 
-		explicit CharacterRegistry(Raise raise);
+		/// Reads from the database to which node a character was last sent.
+		/// @param found Called once with the node, 0 if it has left it in order, or nothing if that failed.
+		using FindNode = std::function<void(uint64 character, std::function<void(std::optional<NodeId> node)> found)>;
+
+		/// @param findNode Only needed if a hub is taken over, see Open.
+		explicit CharacterRegistry(RaiseNumber raise, FindNode findNode = nullptr);
 
 	public:
 		/// Fired when a node has to have written what it keeps, with this session number. OnKeptWritten has to follow, or OnNodeLost.
 		signal<void(NodeId node, const KeptStay& kept, uint64 session)> writeKept;
+
+		/// Fired when two workers of the last hub have the same character, for the one that loses it.
+		signal<void(WorkerId worker, uint64 character)> displaced;
 
 		/// Fired when nobody needs what a node keeps.
 		signal<void(NodeId node, const KeptStay& kept)> forgetKept;
@@ -75,14 +86,40 @@ namespace mmo
 		/// A node is gone, and with it what it kept.
 		void OnNodeLost(NodeId node);
 
+		/// A node of the last hub has a character nobody claims, and its link to the worker of it does not go on. The node reports that link.
+		void OnNodeCharacter(WorkerId worker, const Keeper& keeper, const KeptStay& stay);
+
+		/// A node of the last hub keeps something. Nobody but the last hub may have known it.
+		void OnKeptReturned(NodeId node, const KeptStay& kept);
+
+		/// The workers and nodes of the last hub are still coming back. Until Open nobody gets a character, and what is over is only noted.
+		void Gather() { m_isGathering = true; }
+
+		/// A worker of the last hub has this character.
+		/// @param session The number it was granted with. If two workers have it, the higher one counts.
+		void OnClaimReturned(uint64 character, WorkerId worker, uint64 claim, uint64 session);
+
+		/// Every worker that is here has told what it has. To be called after OnNodeCharacter and OnKeptReturned for the nodes that are here.
+		/// @param awaited Nodes that may still come back. Whoever asks for a character that may be on one of them waits.
+		void Open(const std::vector<NodeId>& awaited = {});
+
+		/// A node Open named has returned and everything it has is told.
+		void OnNodeReturned(NodeId node);
+
 		/// Tries again what the database could not do. To be called every second.
 		void Update();
 
 	private:
-		/// All but Waiting are only for the first claim of a character.
+		/// All but Waiting are only for the first claim of a character. Up to AwaitingNode it does not have it.
 		enum class State : uint8
 		{
 			Waiting,
+
+			/// The database is asked for the node of the character.
+			AskingNode,
+
+			/// It waits until the node of the character has returned or is given up.
+			AwaitingNode,
 
 			/// The number for it is being stored.
 			Raising,
@@ -119,14 +156,29 @@ namespace mmo
 			/// Set if only one node can keep something, see Release.
 			std::optional<Keeper> keeper;
 
+			/// Whether only the nodes of the last hub know it. It is over, and several nodes can keep something.
+			bool isFromNodes = false;
+
 			/// Who writes, while the state is Writing.
 			NodeStay writer;
 		};
 
 	private:
+		/// Gets the first claim of a character only nodes know, and adds it if it is new. The last session they tell of counts.
+		/// @returns Nothing if somebody has the character, or if this session is an older one.
+		Claimant* FindFromNodes(const KeptStay& stay);
+
 		/// Gives a character to the first one who waits for it.
 		void Grant(uint64 character);
+		void OnNodeFound(uint64 character, WorkerId worker, uint64 claim, std::optional<NodeId> node);
+		void Raise(uint64 character);
 		void OnRaised(uint64 character, std::optional<uint64> session);
+
+		/// Whether somebody has a character, or what the nodes keep for the last one who had it is being written.
+		[[nodiscard]] bool IsTaken(uint64 character) const;
+
+		/// A node is no longer awaited, whether it has returned or not.
+		void StopAwaiting(NodeId node);
 
 		/// The first claim is over, except for what the nodes keep.
 		void Settle(uint64 character);
@@ -149,7 +201,8 @@ namespace mmo
 		void Forget(uint64 character, std::optional<NodeId> except = std::nullopt);
 
 	private:
-		Raise m_raise;
+		RaiseNumber m_raise;
+		FindNode m_findNode;
 
 		/// By character, never empty. The first one has the character, the others wait.
 		std::unordered_map<uint64, std::deque<Claimant>> m_claims;
@@ -160,5 +213,16 @@ namespace mmo
 
 		/// Those of them for which the database has failed.
 		std::set<uint64> m_failed;
+
+		bool m_isGathering = false;
+
+		/// Nodes that may still come back.
+		std::set<NodeId> m_awaitedNodes;
+
+		/// Characters that may be on one of them, and that somebody waits for.
+		std::map<uint64, NodeId> m_onAwaitedNodes;
+
+		/// What has happened since Gather, in this order.
+		std::vector<std::function<void()>> m_untilOpen;
 	};
 }

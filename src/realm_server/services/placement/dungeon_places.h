@@ -16,7 +16,7 @@
 namespace mmo
 {
 	/// Knows which dungeon instance a character belongs in and where it went in. A group shares its instances, a character
-	/// without one has its own. They are kept across sessions, as long as the instance exists.
+	/// without one has its own. They are kept across sessions and hubs, as long as the instance exists.
 	class DungeonPlaces final : public NonCopyable
 	{
 	public:
@@ -34,9 +34,15 @@ namespace mmo
 
 	public:
 		/// @param directory Where everybody is. Has to outlive this object, as do the groups.
-		explicit DungeonPlaces(const ShardDirectory& directory, GroupPlacement& groups);
+		explicit DungeonPlaces(const ShardDirectory& directory, GroupPlacement& groups, DungeonRecords& records);
 
 	public:
+		/// Takes what was stored. Has to be called before anybody gets a place.
+		void Restore(const DungeonData& data);
+
+		/// A character has its place in a dungeon since the last hub, which is not here to tell whether it is a visitor.
+		void OnReturned(uint64 character);
+
 		/// Finds the instance for a character that wants to enter a dungeon. Changes nothing.
 		[[nodiscard]] Choice Choose(const PlaceCharacter& request) const;
 
@@ -51,7 +57,7 @@ namespace mmo
 		/// instance from now on, unless it has another one.
 		void OnArrived(uint64 character);
 
-		/// Forgets the instances that do not exist any more. They do not count before that either, this only frees memory.
+		/// Forgets the instances that do not exist any more. They do not count before that either.
 		void RemoveClosed();
 
 		/// Gets the instances a character or its group has open.
@@ -69,6 +75,7 @@ namespace mmo
 	private:
 		const ShardDirectory& m_directory;
 		GroupPlacement& m_groups;
+		DungeonRecords& m_records;
 		DungeonEntrances m_entrances;
 
 		/// The instances of characters without a group.

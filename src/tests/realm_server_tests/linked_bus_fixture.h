@@ -71,9 +71,11 @@ namespace mmo
 			hub.bus.AddWorkerRoute(Second, hubToSecond);
 			first.bus.SetWorker(First);
 			first.bus.SetHubRoute(firstToHub);
+			first.bus.SetServicesOpen(true);
 			first.bus.AddWorkerRoute(Second, firstToSecond);
 			second.bus.SetWorker(Second);
 			second.bus.SetHubRoute(secondToHub);
+			second.bus.SetServicesOpen(true);
 			second.bus.AddWorkerRoute(First, secondToFirst);
 		}
 

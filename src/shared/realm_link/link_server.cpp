@@ -80,6 +80,7 @@ namespace mmo
 			if (!(packet
 				>> io::read<uint64>(greeting.token)
 				>> io::read<uint64>(greeting.hubToken)
+				>> io::read<uint64>(greeting.number)
 				>> io::read<uint64>(greeting.lastReceived)
 				>> io::read_container<uint8>(greeting.publicAddress)
 				>> io::read<uint16>(greeting.publicPort)
@@ -100,8 +101,8 @@ namespace mmo
 				return PacketParseResult::Disconnect;
 			}
 
-			// After the answer, because it repeats what the other side does not have.
-			if (!session->Attach(connection, greeting.lastReceived))
+			// After the answer, because it repeats what the other side does not have. What it has from another hub does not count.
+			if (!session->Attach(connection, greeting.hubToken == m_server.m_token ? greeting.lastReceived : 0))
 			{
 				ELOG(GetName() << " has packets this realm never sent");
 				return PacketParseResult::Disconnect;
@@ -134,7 +135,7 @@ namespace mmo
 		, m_now(std::move(now))
 		, m_settings(settings)
 		, m_received(std::move(received))
-		, m_nextNumber(settings.firstNumber)
+		, m_nextNumber(settings.numbers.first)
 	{
 		if (!generate(m_token))
 		{
@@ -154,7 +155,8 @@ namespace mmo
 
 	LinkServer::~LinkServer()
 	{
-		Stop();
+		// Whoever ends for good has said so before. This may be a start that has failed.
+		Stop(false);
 	}
 
 	LinkSession* LinkServer::Find(const uint64 number) const
@@ -218,12 +220,15 @@ namespace mmo
 		}
 	}
 
-	void LinkServer::Stop()
+	void LinkServer::Stop(const bool saysGoodbye)
 	{
 		m_port.OnLogin(m_settings.kind, nullptr);
-		for (const auto& [number, entry] : m_members)
+		if (saysGoodbye)
 		{
-			entry.session->SayGoodbye();
+			for (const auto& [number, entry] : m_members)
+			{
+				entry.session->SayGoodbye();
+			}
 		}
 		while (!m_clients.empty())
 		{
@@ -232,10 +237,17 @@ namespace mmo
 		m_members.clear();
 	}
 
+	bool LinkServer::MayAdopt(const Client& client, const Greeting& greeting) const
+	{
+		return greeting.hubToken != 0 && greeting.hubToken != m_token && greeting.number != 0 && !m_members.contains(greeting.number) &&
+			m_settings.numbers.isKnown && m_settings.numbers.isKnown(client.credentials->name, greeting.number);
+	}
+
 	uint64 LinkServer::Welcome(Client& client, const Greeting& greeting)
 	{
 		const auto known = std::ranges::find_if(m_members, [&client](const auto& entry) { return entry.second.member.credentials.id == client.credentials->id; });
-		if (known != m_members.end() && known->second.token == greeting.token && (greeting.hubToken == 0 || greeting.hubToken == m_token))
+		// If it names another hub, it was let in here, but has not heard of it yet.
+		if (known != m_members.end() && known->second.token == greeting.token)
 		{
 			Entry& entry = known->second;
 			if (entry.client)
@@ -249,7 +261,8 @@ namespace mmo
 			return known->first;
 		}
 
-		if (greeting.hubToken != 0)
+		const bool isAdopted = known == m_members.end() && MayAdopt(client, greeting);
+		if (greeting.hubToken != 0 && !isAdopted)
 		{
 			// Was given up here, or logged in at another hub. What it had is gone, it has to start anew.
 			WLOG(client.GetName() << " wants to continue a link this realm does not have");
@@ -261,13 +274,14 @@ namespace mmo
 			GiveUp(known->first, "a new process has its name");
 		}
 
-		if (m_nextNumber > m_settings.lastNumber || m_members.size() >= m_settings.maxMembers)
+		const bool isOutOfNumbers = !isAdopted && m_nextNumber > m_settings.lastNumber;
+		if (isOutOfNumbers || m_members.size() >= m_settings.maxMembers)
 		{
-			ELOG(client.GetName() << " is refused: " << (m_nextNumber > m_settings.lastNumber ? "all numbers were used, the realm has to be restarted" : "there are too many already"));
+			ELOG(client.GetName() << " is refused: " << (isOutOfNumbers ? "all numbers were used, the realm has to be restarted" : "there are too many already"));
 			return 0;
 		}
 
-		const uint64 number = m_nextNumber++;
+		const uint64 number = isAdopted ? greeting.number : m_nextNumber++;
 		Entry& entry = m_members[number];
 		entry.member.number = number;
 		entry.member.credentials = *client.credentials;
@@ -281,8 +295,8 @@ namespace mmo
 		entry.client = &client;
 		client.number = number;
 		client.session = entry.session;
-		ILOG(client.GetName() << " has logged in with number " << number);
-		joined(entry.member);
+		ILOG(client.GetName() << (isAdopted ? " is taken over with number " : " has logged in with number ") << number);
+		(isAdopted ? adopted : joined)(entry.member);
 		return number;
 	}
 

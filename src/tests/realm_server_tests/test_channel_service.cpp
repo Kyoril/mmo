@@ -339,3 +339,25 @@ TEST_CASE("Texts of a closed room do not reach the next one with its number", "[
 
 	CHECK(f.Flush().empty());
 }
+
+TEST_CASE("A returned member keeps its rooms", "[channels]")
+{
+	ChannelFixture f{ 1 };
+	f.database.states[10][Raids] = 1;
+	f.Send(EnterChannels{ 10, 1, 0, 0, { { General, 3 } } });
+	f.Send(EnterChannels{ 20, 1, 0, 0, { { General, 3 }, { Trade, 0 }, { 999, 0 } } }, OtherWorker);
+	CHECK(f.log.empty());
+
+	f.Send(SayInChannel{ 10, General, "hi" });
+	f.Send(SayInChannel{ 10, Raids, "nobody" });
+	CHECK(f.Flush() == Lines{ "1: #1.3 10:hi", "2: #1.3 10:hi" });
+
+	// Who comes later gets a place where there is one.
+	f.log.clear();
+	f.Enter(30);
+	CHECK(f.log == Lines{ "1: 30/1 in General#1.0f1 Trade#2.1f1" });
+
+	f.GoOffline(20, 1, OtherWorker);
+	f.Send(SayInChannel{ 10, General, "alone" });
+	CHECK(f.Flush() == Lines{ "1: #1.3 10:alone" });
+}

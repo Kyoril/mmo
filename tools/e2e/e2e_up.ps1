@@ -410,6 +410,15 @@ if ($Workers)
 		$pids[$process.Key] = $worker.Id
 		Save-Pids
 	}
+	# For scenarios that kill the hub and start it again, see e2e/shared/kill_node.lua.
+	Set-Content -Path (Join-Path $runtime "restart_hub.ps1") -Encoding UTF8 -Value @"
+Import-Module "$PSScriptRoot/e2e_common.psm1" -DisableNameChecking
+`$hub = Start-E2eServer -ExePath "$(Join-Path $binDir (Get-ExeName "realm_server"))" -Arguments @("-c", "$(Join-Path $configDir "realm_server.cfg")") ``
+	-WorkingDirectory "$(Join-Path $runtime "realm")" -StdoutPath "$(Join-Path $logDir "realm_server_restarted.out.log")"
+`$pids = Get-Content "$pidFile" -Raw | ConvertFrom-Json
+`$pids.realm = `$hub.Id
+`$pids | ConvertTo-Json | Set-Content -Path "$pidFile" -Encoding UTF8
+"@
 	Wait-RealmWorkers -RealmRestUrl $realmRest -User $s.WebUser -Password $s.WebPassword -Count 2 -TimeoutSec 60
 }
 

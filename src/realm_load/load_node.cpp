@@ -29,6 +29,7 @@ namespace mmo
 		m_links.SetHandlers([this](auth::IncomingPacket& packet) { return OnHubPacket(packet); },
 			[this](const WorkerId worker, auth::IncomingPacket& packet) { return OnWorkerPacket(worker, packet); });
 		m_links.loggedIn.connect([this]() { AnnounceMaps(); });
+		m_links.adopted.connect([this]() { ReportToHub(); });
 		m_links.workerLinked.connect([this](const WorkerId worker)
 		{
 			m_saves.OnWorkerLinked(worker);
@@ -75,6 +76,34 @@ namespace mmo
 				packet << io::write_dynamic_range<uint16>(m_maps) << io::write<uint32>(m_capacity);
 				packet.Finish();
 			});
+	}
+
+	void LoadNode::ReportToHub()
+	{
+		AnnounceMaps();
+
+		NodeReport report;
+		report.links = m_links.GetWorkerLinks();
+		for (auto& [id, instance] : m_instances)
+		{
+			instance.isEnding = false;
+			report.instances.push_back({ id, instance.mapId });
+		}
+		for (const auto& [guid, character] : m_characters)
+		{
+			report.characters.push_back({ guid, character.worker, character.stay });
+		}
+		report.kept = m_saves.GetLeft();
+		m_saves.AddUnconfirmed(report.characters);
+		for (const NodeReport& part : report.Split())
+		{
+			m_links.SendToHub([&part](auth::OutgoingPacket& packet)
+				{
+					packet.Start(auth::world_realm_packet::NodeReport);
+					part.Write(packet);
+					packet.Finish();
+				});
+		}
 	}
 
 	PacketParseResult LoadNode::OnHubPacket(auth::IncomingPacket& packet)

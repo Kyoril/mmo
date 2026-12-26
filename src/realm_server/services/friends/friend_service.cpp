@@ -7,6 +7,7 @@
 #include "game_protocol/game_protocol.h"
 #include "log/default_log_levels.h"
 
+#include <ranges>
 #include <algorithm>
 #include <cctype>
 #include <map>
@@ -55,6 +56,16 @@ namespace mmo
 		bus.Subscribe<CharacterLevelChanged>(Self, [this](const CharacterLevelChanged& event) { OnLevelChanged(event); });
 		bus.Subscribe<CharacterRenamed>(Self, [this](const CharacterRenamed& event) { OnRenamed(event); });
 		bus.Subscribe<CharacterDeleted>(Self, [this](const CharacterDeleted& event) { OnDeleted(event.character); });
+	}
+
+	void FriendService::OnServicesOpen()
+	{
+		const auto open = std::views::keys(m_lists);
+		const std::vector<uint64> characters(open.begin(), open.end());
+		for (const uint64 character : characters)
+		{
+			OnAsk(character);
+		}
 	}
 
 	void FriendService::OnOpen(const WorkerId worker, const OpenFriendList& request, std::function<void(FriendListOpened)> answer)
@@ -234,6 +245,16 @@ namespace mmo
 		online.worker = event.worker;
 		online.session = event.session;
 		online.level = event.profile.level;
+		if (!event.isReturning)
+		{
+			return;
+		}
+
+		// Who has it as a friend may have been here first, with the level from the database.
+		for (const uint64 admirer : GetAdmirers(event.character))
+		{
+			std::ranges::find(m_lists.at(admirer).friends, event.character, &FriendData::guid)->level = event.profile.level;
+		}
 	}
 
 	void FriendService::OnInWorld(const CharacterInWorld& event)
@@ -241,13 +262,23 @@ namespace mmo
 		if (const auto online = m_online.find(event.character); online != m_online.end() && !online->second.isAnnounced)
 		{
 			online->second.isAnnounced = true;
-			AnnounceStatus(event.character, true);
+			if (!event.isReturning)
+			{
+				AnnounceStatus(event.character, true);
+			}
 		}
 
 		// An older session that counts again has lost its list to the newer one.
 		if (!m_lists.contains(event.character))
 		{
 			Open(event.character, event.worker, event.session);
+		}
+
+		// It is sent when everybody is known. Placement needs the friends before that.
+		if (event.isReturning)
+		{
+			Load(event.character, {});
+			return;
 		}
 		OnAsk(event.character);
 	}

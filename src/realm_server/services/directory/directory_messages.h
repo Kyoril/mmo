@@ -74,15 +74,18 @@ namespace mmo
 		uint64 session = 0;
 		CharacterProfile profile;
 
+		/// Whether it was online before the hub was replaced, which is no news to anybody.
+		bool isReturning = false;
+
 		void Write(io::Writer& writer) const
 		{
-			writer << io::write<uint64>(character) << io::write<uint16>(worker) << io::write<uint64>(session);
+			writer << io::write<uint64>(character) << io::write<uint16>(worker) << io::write<uint64>(session) << io::write<uint8>(isReturning);
 			profile.Write(writer);
 		}
 
 		[[nodiscard]] bool Read(io::Reader& reader)
 		{
-			return (reader >> io::read<uint64>(character) >> io::read<uint16>(worker) >> io::read<uint64>(session)) && profile.Read(reader);
+			return (reader >> io::read<uint64>(character) >> io::read<uint16>(worker) >> io::read<uint64>(session) >> io::read<uint8>(isReturning)) && profile.Read(reader);
 		}
 	};
 
@@ -107,8 +110,14 @@ namespace mmo
 		WorkerId worker = 0;
 		uint64 session = 0;
 
-		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint16>(worker) << io::write<uint64>(session); }
-		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(character) >> io::read<uint16>(worker) >> io::read<uint64>(session); }
+		/// See CharacterOnline.
+		bool isReturning = false;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint16>(worker) << io::write<uint64>(session) << io::write<uint8>(isReturning); }
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return reader >> io::read<uint64>(character) >> io::read<uint16>(worker) >> io::read<uint64>(session) >> io::read<uint8>(isReturning);
+		}
 	};
 
 	/// Worker to directory: the character has another level now.
@@ -475,5 +484,91 @@ namespace mmo
 		{
 			return reader >> io::read<uint64>(recipient) >> io::read<uint64>(sender) >> io::read_container<uint16>(text);
 		}
+	};
+
+	/// Worker to directory, when a hub has taken it over: the open sessions. Like the others of this kind it can come in parts,
+	/// and WorkerReported follows.
+	struct SessionsReturned
+	{
+		static constexpr MessageId Id = MessageId::SessionsReturned;
+
+		std::vector<OpenSession> sessions;
+
+		void Write(io::Writer& writer) const { WriteList(writer, sessions); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return ReadList(reader, sessions); }
+	};
+
+	/// Worker to directory, when a hub has taken it over: the characters that are played.
+	struct CharactersReturned
+	{
+		static constexpr MessageId Id = MessageId::CharactersReturned;
+
+		struct Entry
+		{
+			uint64 character = 0;
+			uint64 session = 0;
+			CharacterProfile profile;
+			bool isInWorld = false;
+
+			void Write(io::Writer& writer) const
+			{
+				writer << io::write<uint64>(character) << io::write<uint64>(session) << io::write<uint8>(isInWorld);
+				profile.Write(writer);
+			}
+
+			[[nodiscard]] bool Read(io::Reader& reader)
+			{
+				return (reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> io::read<uint8>(isInWorld)) && profile.Read(reader);
+			}
+		};
+
+		/// Of two sessions of one character the later one counts.
+		std::vector<Entry> characters;
+
+		void Write(io::Writer& writer) const { WriteList(writer, characters); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return ReadList(reader, characters); }
+	};
+
+	/// Worker to directory, when a hub has taken it over: the characters it has, also those whose data is still being written.
+	struct ClaimsReturned
+	{
+		static constexpr MessageId Id = MessageId::ClaimsReturned;
+
+		struct Entry
+		{
+			uint64 character = 0;
+			uint64 claim = 0;
+
+			/// See CharacterClaimed.
+			uint64 session = 0;
+
+			void Write(io::Writer& writer) const { writer << io::write<uint64>(character) << io::write<uint64>(claim) << io::write<uint64>(session); }
+			[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character) >> io::read<uint64>(claim) >> io::read<uint64>(session)); }
+		};
+
+		std::vector<Entry> claims;
+
+		void Write(io::Writer& writer) const { WriteList(writer, claims); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return ReadList(reader, claims); }
+	};
+
+	/// Worker to the gate, after everything else a hub that has taken it over has to know.
+	struct WorkerReported
+	{
+		static constexpr MessageId Id = MessageId::WorkerReported;
+
+		void Write(io::Writer&) const {}
+		[[nodiscard]] bool Read(io::Reader&) { return true; }
+	};
+
+	/// Directory to worker: whoever plays this character has to go, another worker has it. Ignored if nobody does.
+	struct KickCharacter
+	{
+		static constexpr MessageId Id = MessageId::KickCharacter;
+
+		uint64 character = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(character); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(character)); }
 	};
 }

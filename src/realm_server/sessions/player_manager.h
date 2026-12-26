@@ -17,6 +17,7 @@
 #include <memory>
 #include <mutex>
 #include <list>
+#include <map>
 #include <optional>
 #include <functional>
 #include <unordered_map>
@@ -71,6 +72,9 @@ namespace mmo
 
 		/// Tells the directory that the session of a connection is over, as soon as its data is written.
 		void CloseSession(uint64 account, uint64 connectionId);
+
+		/// Tells a hub that has taken this worker over which sessions there are and what they play. ReportLoad has to follow.
+		void Report();
 
 		/// Tells the gate how full this worker is, if that has changed. To be called about once a second.
 		/// @param clientAddress,clientPort Where players reach this worker, see WorkerLoad.
@@ -172,6 +176,17 @@ namespace mmo
 		/// What the gate knows.
 		std::optional<WorkerLoad> m_reportedLoad;
 		bool m_isTakingPlayers = true;
+
+		struct OpenedSession
+		{
+			uint64 account = 0;
+
+			/// Whether the directory has answered.
+			bool isOpen = false;
+		};
+
+		/// The sessions the directory was asked for, by connection.
+		std::map<uint64, OpenedSession> m_openSessions;
 
 		/// How many sessions are over but not written yet.
 		size_t m_closingSessions = 0;

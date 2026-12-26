@@ -24,8 +24,7 @@ namespace mmo
 		/// @param port Where the workers log in. Has to outlive this object.
 		/// @param now Gets the current time.
 		/// @param generate Creates the secrets of the workers.
-		/// @param firstWorker The first number to give out.
-		explicit HubServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, NonceGenerator generate = &game::GenerateNonce, WorkerId firstWorker = 1);
+		explicit HubServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, NonceGenerator generate = &game::GenerateNonce, MemberNumbers numbers = {});
 
 		~HubServer() override;
 
@@ -33,6 +32,9 @@ namespace mmo
 		/// Fired when a worker process has logged in for the first time, not after an interruption. Its public address is
 		/// where nodes and other workers reach it.
 		signal<void(const LinkMember& worker)> workerJoined;
+
+		/// Fired instead of workerJoined when a worker of the last hub goes on here with its number.
+		signal<void(const LinkMember& worker)> workerAdopted;
 
 		/// Fired once when a worker is given up, after its route was removed from the bus.
 		signal<void(WorkerId worker)> workerLost;
@@ -44,17 +46,32 @@ namespace mmo
 		/// Gets how many workers there are.
 		[[nodiscard]] size_t GetCount() const { return m_server.GetCount(); }
 
+		/// Whether a worker has logged in and is not given up. It may be away for a moment.
+		[[nodiscard]] bool Has(const WorkerId worker) const { return m_routes.contains(worker); }
+
 		/// Whether a worker is connected right now. If not, it is either away for a moment or lost.
 		[[nodiscard]] bool IsConnected(const WorkerId worker) const { return m_server.IsConnected(worker); }
+
+		/// The services answer from now on. Before that no worker hears of the others: who is missing in the list is gone for them.
+		void Open();
+
+		/// Gives a worker up at once.
+		void Remove(const WorkerId worker) { m_server.GiveUp(worker, "it was removed"); }
 
 		/// Checks the connections. To be called several times a second.
 		void Update() { m_server.Update(); }
 
 		/// Closes everything, without any signal.
-		void Stop();
+		/// @param saysGoodbye Whether the workers are told that it is for good.
+		void Stop(bool saysGoodbye = true);
 
 	private:
+		/// The bus reaches a worker from now on.
+		/// @returns The worker with the address where others reach it.
+		LinkMember AddRoute(const LinkMember& member);
 		[[nodiscard]] PacketParseResult OnReceived(WorkerId worker, auth::IncomingPacket& packet);
+
+		void OnReady(WorkerId worker);
 
 		/// Tells every worker who the others are.
 		void SendPeers();
@@ -67,6 +84,7 @@ namespace mmo
 		NonceGenerator m_generate;
 		LinkServer m_server;
 		std::map<WorkerId, std::unique_ptr<BusLink>> m_routes;
+		bool m_isOpen = false;
 
 		/// By both workers, the lower number first.
 		std::map<std::pair<WorkerId, WorkerId>, game::NodeKey> m_secrets;

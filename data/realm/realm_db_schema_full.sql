@@ -40,6 +40,8 @@ CREATE TABLE `characters` (
   `rage` smallint unsigned DEFAULT '0',
   `energy` smallint unsigned DEFAULT '100',
   `session_number` bigint unsigned NOT NULL DEFAULT '0',
+  `session_node` bigint unsigned NOT NULL DEFAULT '0',
+  `session_played` bigint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `UNIQUE_NAME` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_german1_ci;
@@ -168,6 +170,59 @@ CREATE TABLE `mail_drafts` (
   KEY `idx_mail_drafts_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+DROP TABLE IF EXISTS `hub_state`;
+
+CREATE TABLE `hub_state` (
+  `id` tinyint unsigned NOT NULL,
+  `starts` bigint unsigned NOT NULL,
+  `next_worker` bigint unsigned NOT NULL,
+  `next_node` bigint unsigned NOT NULL,
+  `shutdown_at` bigint unsigned NOT NULL DEFAULT 0,
+  `time_offset` bigint unsigned NOT NULL DEFAULT 0,
+  `is_time_changed` tinyint unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `hub_member`;
+
+CREATE TABLE `hub_member` (
+  `kind` tinyint unsigned NOT NULL,
+  `number` bigint unsigned NOT NULL,
+  `name` varchar(64) NOT NULL,
+  PRIMARY KEY (`kind`, `number`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `subsystem_switch`;
+
+CREATE TABLE `subsystem_switch` (
+  `subsystem` tinyint unsigned NOT NULL,
+  `is_enabled` tinyint unsigned NOT NULL,
+  PRIMARY KEY (`subsystem`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `dungeon_binding`;
+
+CREATE TABLE `dungeon_binding` (
+  `owner_kind` tinyint unsigned NOT NULL,
+  `owner` bigint unsigned NOT NULL,
+  `map` int unsigned NOT NULL,
+  `instance` char(36) NOT NULL,
+  PRIMARY KEY (`owner_kind`, `owner`, `map`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `dungeon_entrance`;
+
+CREATE TABLE `dungeon_entrance` (
+  `character_id` bigint unsigned NOT NULL,
+  `map` int unsigned NOT NULL,
+  `x` float NOT NULL,
+  `y` float NOT NULL,
+  `z` float NOT NULL,
+  `facing` float NOT NULL,
+  `instance` char(36) NOT NULL,
+  PRIMARY KEY (`character_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 DROP TABLE IF EXISTS `history`;
 
 CREATE TABLE `history` (
@@ -184,6 +239,7 @@ INSERT INTO `history` (`id`) VALUES ('20261225_1_worker');
 INSERT INTO `history` (`id`) VALUES ('20261225_2_account_deletion');
 INSERT INTO `history` (`id`) VALUES ('20261226_1_character_session');
 INSERT INTO `history` (`id`) VALUES ('20261227_1_mail_drafts');
+INSERT INTO `history` (`id`) VALUES ('20261228_1_hub_returns');
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

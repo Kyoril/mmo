@@ -309,6 +309,30 @@ namespace mmo
 		/// The character does not want to wait any longer.
 		void CancelQueue(uint64 characterGuid);
 
+		/// What the last hub knew comes back piece by piece from now on, in any order. Until Open nobody is sent anywhere and nothing is
+		/// opened or closed.
+		/// @param lastMove The attempts to move characters are counted from here, so that news of those of the last hub mean nothing.
+		void Gather(uint64 lastMove);
+
+		/// A character of the last hub has a place. It counts as soon as its shard or dungeon has returned as well.
+		void AddReturned(const PlaceReturned& place);
+
+		/// A node of the last hub has reported everything it runs. A place in anything else on it is gone.
+		void OnNodeReturned(NodeId node);
+
+		/// Everything is known that will come back.
+		/// @param awaited Nodes that may still return. The places on them are kept until they do or are lost.
+		void Open(const std::vector<NodeId>& awaited);
+
+		/// Whether nodes of the last hub are still missing, so that what they run is not known.
+		[[nodiscard]] bool IsWaitingForNodes() const;
+
+		/// Whether a character waits for its shard or dungeon to return.
+		[[nodiscard]] bool IsReturning(uint64 characterGuid) const;
+
+		/// A node of the last hub runs a shard or a dungeon instance.
+		void OnShardReturned(NodeId node, InstanceId id, MapId mapId, bool isDungeon);
+
 		void OnNodeChanged(NodeId node, std::vector<MapId> maps, uint32 capacity);
 		void OnInstanceCountChanged(NodeId node, uint32 instances);
 		void OnNodeLost(NodeId node);
@@ -374,6 +398,9 @@ namespace mmo
 
 		/// Fired for characters in a closing shard. Who enters one has to ask GetClosingTime.
 		signal<void(uint64 characterGuid, const ClosingNotice& notice)> closingNotice;
+
+		/// Fired when a character of the last hub has got its place back.
+		signal<void(uint64 characterGuid, bool isInWorld)> placeReturned;
 
 		/// Fired once when a retiring node has no players and no instances any more.
 		signal<void(NodeId node)> nodeEmpty;
@@ -610,6 +637,10 @@ namespace mmo
 		/// Sends a character on its way, or tries again, as soon as the shard is open.
 		void RequestMove(uint64 characterGuid, Move& move);
 
+		/// Gives a character its place back.
+		/// @returns false if its shard or dungeon is not known.
+		bool TakeReturned(const PlaceReturned& place);
+
 		/// Takes a character out of its shard. Nobody gets the place before ServeQueue.
 		void LeaveShard(uint64 characterGuid);
 
@@ -625,6 +656,15 @@ namespace mmo
 		IShardNodeLink& m_link;
 		ICharacterMover& m_mover;
 		uint64 m_lastMove = 0;
+
+		/// Whether the shards and places of the last hub are still coming back.
+		bool m_isGathering = false;
+
+		/// The places whose shard or dungeon has not returned yet, by character.
+		std::map<uint64, PlaceReturned> m_returning;
+
+		/// The nodes of the last hub that are missing since Open.
+		std::set<NodeId> m_awaitedNodes;
 		RelationLookup m_relation;
 		std::function<GameTime()> m_now;
 		ShardDirectory m_directory;

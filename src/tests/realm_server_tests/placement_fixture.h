@@ -3,6 +3,7 @@
 #pragma once
 
 #include "catch.hpp"
+#include "memory_dungeon_database.h"
 #include "message_bus_fixture.h"
 #include "recording_shard_link.h"
 
@@ -29,7 +30,7 @@ namespace mmo
 		constexpr uint64 Party = 7;
 
 		/// Placement with two workers. Characters below 1000 are the tests', the session of a character is a number of its own.
-		struct PlacementServiceFixture : MessageBusFixture
+		struct PlacementServiceFixture : MessageBusFixture, MemoryDungeonDatabaseFixture
 		{
 			static constexpr Endpoint Self = Endpoint::Service(ServiceId::Placement);
 
@@ -43,7 +44,7 @@ namespace mmo
 
 			explicit PlacementServiceFixture(const ShardLimits& limits = {})
 			{
-				service = std::make_unique<PlacementService>(bus, limits, link, [](const MapId map) { return map != Alestia; }, [this]() { return now; });
+				service = std::make_unique<PlacementService>(bus, dungeonDatabase, limits, link, [](const MapId map) { return map != Alestia; }, [this]() { return now; });
 				service->GetShards().OnNodeChanged(NodeA, { Alestia, Crypt, Tower }, 1000);
 				Record(queueMoved);
 			}

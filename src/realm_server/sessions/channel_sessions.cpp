@@ -94,4 +94,17 @@ namespace mmo
 		const auto it = m_rooms.find({ channel, room });
 		return it != m_rooms.end() ? it->second : nobody;
 	}
+
+	std::vector<ChannelRoom> ChannelSessions::GetChannels(const uint64 character) const
+	{
+		std::vector<ChannelRoom> channels;
+		if (const auto member = m_members.find(character); member != m_members.end())
+		{
+			for (const auto& [channel, room] : member->second.channels)
+			{
+				channels.push_back({ channel, room });
+			}
+		}
+		return channels;
+	}
 }
