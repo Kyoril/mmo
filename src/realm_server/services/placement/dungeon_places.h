@@ -47,7 +47,8 @@ namespace mmo
 		/// enter at the same moment meet.
 		void OnPlaced(uint64 character, MapId map, const InstanceId& instance, bool isVisitor);
 
-		/// A character arrived where it has its place, in a dungeon or not.
+		/// A character arrived where it has its place, in a dungeon or not. If it joined a group on the way, the group shares the
+		/// instance from now on, unless it has another one.
 		void OnArrived(uint64 character);
 
 		/// Forgets the instances that do not exist any more. They do not count before that either, this only frees memory.

@@ -153,6 +153,9 @@ namespace mmo
 		/// @copydoc MovableObject::GetBoundingRadius
 		[[nodiscard]] float GetBoundingRadius() const override;
 
+		/// @brief The biggest plant counts, not the cell with all of them.
+		[[nodiscard]] float GetShadowCasterRadius() const override { return m_largestInstanceExtent; }
+
 		/// @copydoc MovableObject::VisitRenderables
 		void VisitRenderables(Renderable::Visitor& visitor, bool debugRenderables) override;
 
@@ -183,7 +186,8 @@ namespace mmo
 		/// @copydoc Renderable::GetSquaredViewDepth
 		[[nodiscard]] float GetSquaredViewDepth(const Camera& camera) const override;
 
-		/// @copydoc Renderable::GetCastsShadows
+		/// @brief Whether both the layer and the material cast shadows. A plant can leave its shadow to some of its
+		///        parts this way, for example to a simple canopy instead of every stalk below it.
 		[[nodiscard]] bool GetCastsShadows() const override;
 
 		/// @brief Procedural ground cover stays out of the depth pre-pass: its materials' depth and
@@ -228,6 +232,9 @@ namespace mmo
 		float m_chunkSize;
 		AABB m_bounds;
 		float m_boundingRadius = 0.0f;
+
+		/// @brief Half the longest edge of the biggest instance's bounds (see GetShadowCasterRadius).
+		float m_largestInstanceExtent = 0.0f;
 
 		/// @brief Instance data for CPU-side storage.
 		std::vector<FoliageInstanceData> m_instances;

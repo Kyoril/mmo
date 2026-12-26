@@ -157,6 +157,11 @@ namespace mmo
 
 		[[nodiscard]] virtual const AABB& GetWorldBoundingBox(bool derive = false) const;
 
+		/// @brief Half the longest edge of the biggest single thing this object casts a shadow of. Shadow maps
+		///        leave out what is smaller than their texels.
+		/// @remark Read by worker threads, so it must not derive anything.
+		[[nodiscard]] virtual float GetShadowCasterRadius() const;
+
 		/// @brief Discards the cached world bounding box so the next derive recomputes it.
 		///
 		/// The world box is derived once and then cached, and for an object that never moves

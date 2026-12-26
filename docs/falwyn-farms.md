@@ -34,6 +34,10 @@ Everything is in `Models/FalwynPlains/Farm`. The crops are placed foliage withou
   one post, turned and pitched to the next and scaled along X to the exact distance, so both ends are inside a post. Posts
   stand upright. Openings have two `Gate_Post_01` and a `Gate_Leaf_01` hinged at its origin. Do not use
   `SM_Fence_02` to `_04` for a run of fence: those are single broken pieces.
+- **What it costs**: the engine draws all plants of one mesh and material together, so the number of different models
+  counts, not the number of plants. Turn and mirror a model before you add another variant. What hardly stands above the
+  grass uses `Farm_Greens_Low` or `Farm_Wheat`, whose *Cast Shadows* is off. The shadow of standing grain comes from its
+  roof of ears alone (`Farm_Wheat_Canopy`).
 - **Colour textures** are read without gamma correction. A texture painted for the kit has to be stored darker (exponent
   1.9), or it looks washed out.
 
@@ -49,6 +53,21 @@ a quest object.
 - The slope under the barn is cut down to 25.30, below its floor.
 - The mouth of the farm lane is painted over the edge of the PCG area `Haven Road`. After regenerating that area, paint the
   mouth at −668 / 590 again.
+
+## Frame times
+
+Milliseconds per frame at 2560 × 1440 on an RTX 2080 Ti, measured on 2026-12-26 with `mmo_edit --capture-view ... --grass
+--foliage-lods --prepass --fog --frames <n>` in alternating runs:
+
+| View | before the farms, GPU / CPU | with the farms, GPU / CPU |
+|---|---|---|
+| Across all fields from the western hill (−836 / 560, looking east) | 11.8 / 10.8 | 13.0 / 11.9 |
+| Wainbrook's yard (−690 / 590) | 8.9 / 9.7 | 9.2 / 10.3 |
+| Standing in the wheat (−800 / 612) | 8.3 / 9.4 | 8.6 / 9.3 |
+
+The first view is the most expensive one, because it shows every model of the farms at once: about 260 more draw calls per frame.
+Grain, rows, fences and yards share them, no single part stands out. The other two views were measured in two runs each and
+are accurate to about 0.4 ms.
 
 ## The yards
 

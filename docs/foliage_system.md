@@ -159,6 +159,19 @@ and the depth pre-pass. Opaque trunks change in the middle of it. A teleport or 
 To look at it without the client, `mmo_edit --capture-view ... --foliage-lods` draws the levels like the client. With
 `--warmup 0 --settle 60` and a list of viewpoints that lie a step apart, the pictures are consecutive frames.
 
+### Shadows of Placed Plants
+
+- A part of a plant casts a shadow only if *Cast Shadows* is on in its material instance. Turn it off for low plants, and
+  for the many cards of a dense plant that has a simple part to cast the shadow instead, like the roof of ears of the
+  wheat in [falwyn-farms.md](falwyn-farms.md).
+- Shadow maps leave out plants that are smaller than their texels. The biggest plant of a cell decides, not the cell.
+
+### Measuring
+
+`mmo_edit --capture-view ... --frames <n>` draws every view n times more and writes the mean CPU and GPU time of each render pass,
+draw calls and triangles next to the picture (`<picture>.json`). Compare two states in alternating runs only, at least two of
+each: single runs differ by 5 % and more. The GPU waits for the CPU in many views, its pass times then contain the waiting.
+
 ### View Distance
 
 Balance between visual quality and performance:
