@@ -194,6 +194,45 @@ TEST_CASE("MinimapShading_Base_Shade_Leaves_Painted_Pages_Alone", "[minimap_shad
 	CHECK(BaseShade(colors).g == Approx(1.0f));
 }
 
+TEST_CASE("MinimapShading_Page_Fill_Follows_A_Fade_To_The_Neighbours_Fill", "[minimap_shading]")
+{
+	// A page at the end of a grey region: grey in the east, white at its western edge like the page beyond, a dark
+	// yard painted on the grey. No colour covers half of it. Without the fade the whole page turned dark on the map.
+	constexpr uint32 side = 33;
+	std::vector<uint32> colors;
+	for (uint32 z = 0; z < side; ++z)
+	{
+		for (uint32 x = 0; x < side; ++x)
+		{
+			const uint32 shade = x == 0 ? 0xffu : x >= 20 ? 0x88u : 0xffu - (0xffu - 0x88u) * x / 20u;
+			const bool isYard = x > 25 && x < 30 && z > 10 && z < 15;
+			colors.push_back(isYard ? 0xff404040u : 0xff000000u | (shade << 16) | (shade << 8) | shade);
+		}
+	}
+
+	const PageFill fill = FindPageFill(colors, side);
+	const auto grey = [](const float value) { return Rgb{ value / 255.0f, value / 255.0f, value / 255.0f }; };
+	CHECK(fill.At(grey(255.0f)).g == Approx(1.0f));
+	CHECK(fill.At(grey(136.0f)).g == Approx(136.0f / 255.0f));
+	CHECK(fill.At(grey(200.0f)).g == Approx(200.0f / 255.0f));
+	// What was painted on the grey stays visible.
+	CHECK(fill.At(grey(64.0f)).g == Approx(136.0f / 255.0f));
+}
+
+TEST_CASE("MinimapShading_Page_Fill_Without_A_Fade_Is_The_Base_Shade", "[minimap_shading]")
+{
+	constexpr uint32 side = 33;
+	std::vector<uint32> colors(side * side, 0xff888888);
+	for (uint32 i = 0; i < 300; ++i)
+	{
+		colors[side * 3 + i] = 0xffc0c0c0;
+	}
+
+	const PageFill fill = FindPageFill(colors, side);
+	CHECK(fill.At(Rgb{ 1.0f, 1.0f, 1.0f }).g == Approx(136.0f / 255.0f));
+	CHECK(fill.At(Rgb{ 0.1f, 0.1f, 0.1f }).g == Approx(136.0f / 255.0f));
+}
+
 TEST_CASE("MinimapShading_Noise_Is_Deterministic_And_Bounded", "[minimap_shading]")
 {
 	for (int32 i = 0; i < 200; ++i)

@@ -142,9 +142,14 @@ Two faults hide where a way or a brook comes into tiles and pages that held some
 - A page without water can still name an old water material (four had the one of the sea). The first brook on it takes it
   over. `setWaterMaterial` in the metadata of `terrain_tool import` corrects it.
 
-Look at the finished world map. It shows mistakes in the ground that nobody notices on foot: a minimap page takes its
-brightness from the most frequent vertex colour of the page, so a page that fades from one colour to another stands out as
-a dark square. All pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
+The land ends at pages 26 to 37 (x) and 27 to 37 (z). What changes there has to meet the untouched pages beyond in height,
+type of water and ground colour: the ring is darker (`FF888888`) and fades to white over the last 300 m.
+`test_terrain_pages_data.py` finds steps in the ground, nothing but your eyes finds an edge in the colour.
+
+Look at the finished world map. It shows mistakes in the ground that nobody notices on foot: the minimap bake divides the
+ground by the fill of a page, the vertex colour that half of the page shares (`FindPageFill` in `minimap_shading.h`). It
+follows a fade only if the second colour covers a whole edge of the page, as at the outer border; any other fade stands out
+as a dark square. Apart from that border all pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
 painted; an old fade has to be taken out by hand, in the page and in the records of the paths that cross it.
 
 ## Frame times
@@ -172,6 +177,14 @@ of 3 rounds, by day (time 0.45). High has `--plant-distance 600`. Haven is the m
 
 The most expensive part is the wood in the distance: the G-buffer and the last shadow cascade draw 7 to 17 million triangles
 there. Before you make a wood denser, give its trees a far level (`_LOD3`) or a simpler one.
+
+## Test rides
+
+On 2026-12-26 a scripted client rode along the ways with collision and real servers: the six main roads (14.6 km), the 14
+smaller ways and all bridges in both directions. Every ride arrived, none got stuck. The first ride fell through the new
+bridges, which had no collision yet; no other check had noticed. On the 14.6 km of main roads 41 frames took longer than
+33 ms, the longest 106 ms on the old land of the Greystoneweg. They come from pages and plants being loaded and from the
+sounds of water, which the client loads whole on the main thread everywhere in the world, not only here.
 
 ## Cost for the world server
 

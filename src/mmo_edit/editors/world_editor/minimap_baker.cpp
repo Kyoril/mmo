@@ -323,7 +323,24 @@ namespace mmo
 				vertexColors.push_back(page.GetColorAt(vx, vz));
 			}
 		}
-		const Rgb baseShade = BaseShade(std::move(vertexColors));
+		const PageFill fill = FindPageFill(vertexColors, terrain::constants::OuterVerticesPerPageSide);
+
+		// The vertex colour below a pixel, between the four outer vertices around it.
+		const auto vertexColorAt = [&vertexColors](const uint32 px, const uint32 py)
+		{
+			constexpr uint32 side = terrain::constants::OuterVerticesPerPageSide;
+			const float u = (static_cast<float>(px) + 0.5f) / static_cast<float>(size) * static_cast<float>(side - 1);
+			const float v = (static_cast<float>(py) + 0.5f) / static_cast<float>(size) * static_cast<float>(side - 1);
+			const uint32 x = std::min(static_cast<uint32>(u), side - 2);
+			const uint32 z = std::min(static_cast<uint32>(v), side - 2);
+			const auto colorAt = [&vertexColors](const uint32 vx, const uint32 vz)
+			{
+				const uint32 color = vertexColors[static_cast<size_t>(vz) * side + vx];
+				return Rgb{ static_cast<float>((color >> 16) & 0xffu) / 255.0f, static_cast<float>((color >> 8) & 0xffu) / 255.0f, static_cast<float>(color & 0xffu) / 255.0f };
+			};
+			const float tx = u - static_cast<float>(x);
+			return Lerp(Lerp(colorAt(x, z), colorAt(x + 1, z), tx), Lerp(colorAt(x, z + 1), colorAt(x + 1, z + 1), tx), v - static_cast<float>(z));
+		};
 
 		const auto half = [](const std::vector<uint16>& data, const size_t texel, const size_t channel)
 		{
@@ -356,6 +373,7 @@ namespace mmo
 				const bool isModel = Differs(withModels.albedo, terrainOnly.albedo, i) || Differs(withModels.normal, terrainOnly.normal, i);
 				if (!isModel)
 				{
+					const Rgb baseShade = fill.At(vertexColorAt(px, py));
 					land[i] = Rgb{ land[i].r / baseShade.r, land[i].g / baseShade.g, land[i].b / baseShade.b };
 				}
 

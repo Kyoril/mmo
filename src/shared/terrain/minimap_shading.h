@@ -355,6 +355,99 @@ namespace mmo
 				return Rgb{ channel(16), channel(8), channel(0) };
 			}
 
+			/// @brief The vertex shading below everything painted on a page, which may fade from one fill to another.
+			struct PageFill
+			{
+				Rgb from{ 1.0f, 1.0f, 1.0f };
+				Rgb to{ 1.0f, 1.0f, 1.0f };
+
+				/// @brief The fill below a point of the page.
+				/// @param color The vertex colour of the page at that point.
+				/// @return The colour between both fills which comes closest to the given one. Paint that is darker or
+				///			brighter than both of them stands out, a shade between them counts as part of the fade.
+				Rgb At(const Rgb& color) const
+				{
+					const Rgb span{ to.r - from.r, to.g - from.g, to.b - from.b };
+					const float squaredLength = span.r * span.r + span.g * span.g + span.b * span.b;
+					if (squaredLength < 1.0e-6f)
+					{
+						return from;
+					}
+
+					const float along = (color.r - from.r) * span.r + (color.g - from.g) * span.g + (color.b - from.b) * span.b;
+					return Lerp(from, to, std::clamp(along / squaredLength, 0.0f, 1.0f));
+				}
+			};
+
+			/// @brief Finds the fill of a page. A page at the end of a region that was filled with a shade fades to
+			///			the fill of the pages beyond, and that one covers a whole edge of the page.
+			/// @param colors Packed vertex colours of the page (0xAARRGGBB), row by row.
+			/// @param side Number of vertices per row and column.
+			/// @return Both ends of the fade, or BaseShade for both when the page has only one fill.
+			inline PageFill FindPageFill(const std::vector<uint32>& colors, const uint32 side)
+			{
+				const Rgb base = BaseShade(colors);
+				PageFill result{ base, base };
+				if (side < 2 || colors.size() != static_cast<size_t>(side) * side)
+				{
+					return result;
+				}
+
+				/// The most frequent colour, if it covers the given share.
+				const auto findFill = [](std::vector<uint32> list, const double share) -> std::optional<uint32>
+				{
+					std::sort(list.begin(), list.end());
+					uint32 fill = 0;
+					std::ptrdiff_t best = 0;
+					for (auto first = list.begin(); first != list.end();)
+					{
+						const auto last = std::upper_bound(first, list.end(), *first);
+						if (last - first > best)
+						{
+							best = last - first;
+							fill = *first;
+						}
+						first = last;
+					}
+
+					if (static_cast<double>(best) < static_cast<double>(list.size()) * share)
+					{
+						return std::nullopt;
+					}
+					return fill;
+				};
+
+				// In the corner of a region the fade leaves a fifth of the page to the fill itself.
+				constexpr double fillShare = 0.1;
+				constexpr double edgeShare = 0.9;
+				const std::optional<uint32> fill = findFill(colors, fillShare);
+				if (!fill)
+				{
+					return result;
+				}
+
+				for (uint32 edge = 0; edge < 4; ++edge)
+				{
+					std::vector<uint32> line;
+					line.reserve(side);
+					for (uint32 i = 0; i < side; ++i)
+					{
+						const uint32 fixed = edge % 2 == 0 ? 0 : side - 1;
+						line.push_back(edge < 2 ? colors[static_cast<size_t>(i) * side + fixed] : colors[static_cast<size_t>(fixed) * side + i]);
+					}
+
+					const std::optional<uint32> beyond = findFill(std::move(line), edgeShare);
+					if (beyond && *beyond != *fill)
+					{
+						result.from = BaseShade({ *fill });
+						result.to = BaseShade({ *beyond });
+						return result;
+					}
+				}
+
+				return result;
+			}
+
 			/// @brief The water-quad grid coordinate (0..127 per page axis) of a quad as mask lookup input.
 			inline bool QuadHasWater(const water_lookup::PageWaterView& view, const int32 gx, const int32 gz)
 			{
