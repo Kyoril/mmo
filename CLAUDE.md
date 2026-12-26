@@ -311,6 +311,7 @@ A text calls a spell, creature, item, place, quest or class by the name it has i
   in the name of spell 77 in the player's language (`$n` = the spell itself).
 - **Everything else** (quests, gossip, triggers, tips, interface strings) has no placeholder. Look the names
   up first: `python tools/localization/name_check.py --names "Thalric Stonehammer" Haven`.
+- **German** says Ihr/Euch to the player, never du (the check finds du/dich/dir/dein, not a bare "Nimm").
 - **After every change to such a text or to a name** run `python tools/localization/name_check.py`. It must
   print "All names are consistent."; `tools/tests/test_localized_names.py` checks the same in the gate.
   Deliberate deviations go into `tools/localization/name_check_exceptions.json` with their reason.
