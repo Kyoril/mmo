@@ -248,6 +248,7 @@ namespace mmo
             // Everything that has to be decided before the first attach, because geometry is built then
             child.instance = std::make_unique<WorldModelInstance>(childName, std::move(childModel));
             child.instance->m_ancestors = chain;
+            child.instance->m_placementZoneId = m_placementZoneId;
             child.instance->SetQueryFlags(GetQueryFlags());
             child.instance->SetBatchingEnabled(m_batchingEnabled);
             child.instance->SetMergingEnabled(m_mergingEnabled);
@@ -443,6 +444,39 @@ namespace mmo
         }
 
         return false;
+    }
+
+    void WorldModelInstance::SetPlacementZone(const uint32 zoneId)
+    {
+        m_placementZoneId = zoneId;
+
+        for (const ChildInstance& child : m_childInstances)
+        {
+            child.instance->SetPlacementZone(zoneId);
+        }
+    }
+
+    void WorldModelInstance::FindZone(const Vector3& point, WorldModelZoneHit& hit) const
+    {
+        // Hardly any world model has areas, so the transform is only inverted for those
+        if (m_worldModel && !m_worldModel->GetAreas().empty())
+        {
+            Vector3 localPoint = point;
+            float sizeScale = 1.0f;
+            if (m_parentNode)
+            {
+                const Vector3& scale = m_parentNode->GetDerivedScale();
+                sizeScale = std::abs(scale.x * scale.y * scale.z);
+                localPoint = m_parentNode->GetFullTransform().Inverse() * point;
+            }
+
+            FindWorldModelZone(*m_worldModel, localPoint, m_placementZoneId, sizeScale, hit);
+        }
+
+        for (const ChildInstance& child : m_childInstances)
+        {
+            child.instance->FindZone(point, hit);
+        }
     }
 
     uint32 WorldModelInstance::GetAmbientColorAtCamera(const Camera& camera) const

@@ -23,6 +23,10 @@ message ZoneEntry {
 	// Environment profile id for this zone. 0 = inherit from the parent zone, then the map's
 	// default profile, then the built-in Default.
 	optional uint32 environment_profile = 12;
+	// SoundEntry ids which replace music_sound and ambience_sound at night (see IsNight in
+	// game/time_of_day.h). 0 = the zone sounds the same by day and by night.
+	optional uint32 night_music_sound = 13;
+	optional uint32 night_ambience_sound = 14;
 	repeated LocalizedString name_loc = 200;
 }
 
