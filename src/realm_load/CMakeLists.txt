@@ -16,6 +16,7 @@ target_link_libraries(realm_load
 	network_hdrs
 	realm_link
 	auth_protocol
+	bot_core
 	game_protocol
 	game
 	game_common

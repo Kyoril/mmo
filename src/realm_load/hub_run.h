@@ -53,6 +53,9 @@ namespace mmo
 
 			/// Exists as soon as the hub has given the worker a number.
 			std::unique_ptr<HubWorker> worker;
+
+			/// Whether the run let it disappear.
+			bool isLost = false;
 		};
 
 		struct Player
@@ -62,6 +65,9 @@ namespace mmo
 			/// Away because the run wants it so.
 			bool isExpected = false;
 			bool wasLost = false;
+
+			/// Whether the run let its worker disappear. It counts as if it were in the world, because this is no fault of the hub.
+			bool isGone = false;
 
 			/// When the login or the change of the map began.
 			GameTime travelsSince = 0;
@@ -80,6 +86,9 @@ namespace mmo
 		void TickLogin(GameTime now);
 		void TickMeasurement(GameTime now);
 		void TickFinish(GameTime now);
+
+		/// The last worker is gone from one moment to the next, and its players with it.
+		void LoseWorker();
 		void Enter(Phase phase, GameTime now);
 
 		void Login(uint32 client, GameTime now);

@@ -20,6 +20,9 @@ namespace mmo
 		/// The password of every played worker.
 		constexpr const char* WorkerPassword = "LOADWORKERPASS";
 
+		/// The password of every account that logs in with one.
+		constexpr const char* AccountPassword = "LOADPASSWORD";
+
 		/// Gets the account of a client: LOAD00001 for the first.
 		[[nodiscard]] String GetAccountName(uint32 client);
 

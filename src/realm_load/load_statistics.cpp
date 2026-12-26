@@ -41,6 +41,44 @@ namespace mmo
 			out << "\t},\n";
 		}
 
+		String Escape(const String& text);
+
+		void WriteFailures(std::ostream& out, const std::map<String, uint64>& failures)
+		{
+			out << "\t\"failures\": {";
+			bool isFirst = true;
+			for (const auto& [failure, count] : failures)
+			{
+				out << (isFirst ? " " : ", ") << "\"" << Escape(failure) << "\": " << count;
+				isFirst = false;
+			}
+			out << " }\n";
+		}
+
+		template<typename Report>
+		bool PublishReport(const Report& report, const String& fileName)
+		{
+			const String json = ToJson(report);
+			std::cout << json << std::flush;
+			if (!fileName.empty())
+			{
+				std::ofstream file(fileName, std::ios::trunc);
+				file << json;
+				if (!file)
+				{
+					ELOG("Could not write the report to " << fileName);
+				}
+			}
+
+			String reason;
+			const bool isValid = IsValid(report, reason);
+			if (!isValid)
+			{
+				ELOG("The run does not count: " << reason);
+			}
+			return isValid;
+		}
+
 		String Escape(const String& text)
 		{
 			String result;
@@ -185,37 +223,57 @@ namespace mmo
 		{
 			out << (i ? ", " : " ") << "\"" << GetName(static_cast<LoadAction>(i)) << "\": " << report.actions[i];
 		}
-		out << " },\n\t\"failures\": {";
-		bool isFirst = true;
-		for (const auto& [failure, count] : report.failures)
-		{
-			out << (isFirst ? " " : ", ") << "\"" << Escape(failure) << "\": " << count;
-			isFirst = false;
-		}
-		out << " }\n}\n";
+		out << " },\n";
+		WriteFailures(out, report.failures);
+		out << "}\n";
 		return out.str();
 	}
 
-	bool Publish(const LoadReport& report, const String& fileName)
+	bool IsValid(const LoginReport& report, String& reason)
 	{
-		const String json = ToJson(report);
-		std::cout << json << std::flush;
-		if (!fileName.empty())
+		uint64 failed = 0;
+		for (const auto& [failure, count] : report.failures)
 		{
-			std::ofstream file(fileName, std::ios::trunc);
-			file << json;
-			if (!file)
-			{
-				ELOG("Could not write the report to " << fileName);
-			}
+			failed += count;
 		}
 
+		std::ostringstream out;
+		if (report.duration == 0 || report.login.GetCount() == 0)
+		{
+			out << "nobody logged in";
+		}
+		else if (failed > 0 || report.login.GetCount() != report.started)
+		{
+			out << report.started - report.login.GetCount() << " of " << report.started << " logins failed";
+		}
+		else if (report.scheduleDelay.GetPercentile(99.0) > LoginReport::MaxScheduleDelay)
+		{
+			out << "the tool itself is too slow: " << report.scheduleDelay.GetPercentile(99.0) << " ms behind its schedule";
+		}
+
+		reason = out.str();
+		return reason.empty();
+	}
+
+	String ToJson(const LoginReport& report)
+	{
 		String reason;
 		const bool isValid = IsValid(report, reason);
-		if (!isValid)
-		{
-			ELOG("The run does not count: " << reason);
-		}
-		return isValid;
+
+		std::ostringstream out;
+		out << "{\n"
+			<< "\t\"valid\": " << (isValid ? "true" : "false") << ",\n"
+			<< "\t\"reason\": \"" << Escape(reason) << "\",\n"
+			<< "\t\"loginsPerSecond\": " << report.loginsPerSecond << ",\n"
+			<< "\t\"durationMs\": " << report.duration << ",\n"
+			<< "\t\"started\": " << report.started << ",\n";
+		WriteLatency(out, "loginMs", report.login);
+		WriteLatency(out, "scheduleDelayMs", report.scheduleDelay);
+		WriteFailures(out, report.failures);
+		out << "}\n";
+		return out.str();
 	}
+
+	bool Publish(const LoadReport& report, const String& fileName) { return PublishReport(report, fileName); }
+	bool Publish(const LoginReport& report, const String& fileName) { return PublishReport(report, fileName); }
 }

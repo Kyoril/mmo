@@ -97,7 +97,7 @@ namespace mmo
 		{
 			m_a.setRand(19 * 8);
 			m_A = constants::srp::g.modExp(m_a, constants::srp::N);
-		} while (m_A.getNumBytes() >= 32);
+		} while (m_isShortKeySearched && m_A.getNumBytes() >= 32);
 		ASSERT(m_a.asUInt32() > 0);
 
 		// Hash generator

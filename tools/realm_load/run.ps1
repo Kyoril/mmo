@@ -4,7 +4,7 @@
 # with accounts and characters, and lets realm_load play the world nodes and the clients. See README.md.
 #
 # Usage:
-#   powershell -File tools/realm_load/run.ps1 -Clients 1000 [-Nodes 4] [-Seconds 60] [-Workers 2 | -PlayedWorkers 20] [-BufferedLog] [-ToolArguments "..."]
+#   powershell -File tools/realm_load/run.ps1 -Clients 1000 [-Nodes 4] [-Seconds 60] [-Workers 2 | -PlayedWorkers 20 | -PasswordLogins 170] [-BufferedLog] [-ToolArguments "..."]
 #
 # Exit code: 0 if the run counts, 2 if realm or tool did not keep up, 1 for everything else.
 
@@ -24,6 +24,12 @@ param(
 	[ValidateRange(0, 10)]
 	[int]$Friends = 10,
 	[int]$LoginsPerSecond = 50,
+	# More than 0: measures only the login server, with that many logins with a password per second, spread over -Clients accounts.
+	[int]$PasswordLogins = 0,
+	# Connections to the database per process, for login and realm server.
+	[int]$PoolSize = 4,
+	# Another MySQL server than the installed one: the one mysql_instance.ps1 has started on this port.
+	[int]$MysqlPort = 0,
 	# With -Workers: kills the last worker that many seconds into the measurement, see docs/realm-load.md. The run does not count then
 	# (exit code 2), because the clients of that worker stay outside.
 	[int]$KillWorkerAfter = 0,
@@ -57,6 +63,7 @@ $binDir = Join-Path $repoRoot "bin/$BuildConfig"
 $runtime = Join-Path $repoRoot "artifacts/realm-load"
 if ($Workers -and $PlayedWorkers) { throw "Either -Workers or -PlayedWorkers" }
 if (-not $ShardsPerMap) { $ShardsPerMap = [math]::Max(64, [math]::Ceiling($Clients / 100)) }
+if (-not $Name -and $PasswordLogins) { $Name = "logins-$PasswordLogins" }
 if (-not $Name) { $Name = "$Clients$(if ($Workers) { "-$($Workers)workers" })$(if ($PlayedWorkers) { "-$($PlayedWorkers)played" })$(if ($BufferedLog) { '-buffered' })" }
 
 # Away from the ports of the development stack and of all E2E stacks.
@@ -100,6 +107,13 @@ foreach ($exe in @($loginExe, $realmExe, $toolExe))
 New-Item -ItemType Directory -Force $runtime | Out-Null
 $dataDir = (Join-Path $repoRoot "data/editor/data") -replace '\\', '/'
 $logBuffering = [int][bool]$BufferedLog
+if ($MysqlPort)
+{
+	# Only for this process. The password belongs to the throwaway instance.
+	$env:MMO_E2E_MYSQL_PORT = $MysqlPort
+	$env:MMO_E2E_MYSQL_USER = "root"
+	$env:MMO_E2E_MYSQL_PASSWORD = "load-secret"
+}
 $cred = Get-MysqlCredentials
 $started = @()
 
@@ -108,13 +122,13 @@ function Get-DatabaseConfig([string]$Database, [string]$Updates)
 	return @"
 mysqlDatabase =
 (
-	port = 3306
+	port = $(if ($MysqlPort) { $MysqlPort } else { 3306 })
 	host = "127.0.0.1"
 	user = "$($cred.User)"
 	password = "$($cred.Password)"
 	database = "$Database"
 	updatePath = "$((Join-Path $repoRoot $Updates) -replace '\\', '/')"
-	poolSize = 4
+	poolSize = $PoolSize
 )
 "@
 }
@@ -252,6 +266,55 @@ function Get-UsageReport($Before, $After)
 	}
 }
 
+# Measures the login server alone: everybody comes with a password and leaves with the list of realms.
+# Returns the exit code of the tool.
+function Measure-Logins([System.Diagnostics.Process]$Login)
+{
+	Write-Host "Creating $Clients accounts..."
+	for ($i = 1; $i -le $Clients; $i++)
+	{
+		Invoke-RestForm -Url "http://127.0.0.1:$loginWebPort/create-account" -User $webUser -Password $webPassword -Form @{ id = "LOAD{0:D5}" -f $i; password = "LOADPASSWORD" } | Out-Null
+	}
+
+	Write-Host "Logging in $PasswordLogins times per second for $Seconds seconds..."
+	$report = Join-Path $runtime "$Name.json"
+	$toolLog = Join-Path $runtime "$Name.log"
+	Remove-Item $report -ErrorAction SilentlyContinue
+	$tool = Invoke-Tool @("--password-logins", $PasswordLogins, "--clients", $Clients, "--seconds", $Seconds, "--login", "127.0.0.1:$loginPlayerPort", "--report", "`"$report`"") $toolLog
+	$usage = [ordered]@{}
+	while (-not $tool.HasExited)
+	{
+		Start-Sleep -Milliseconds 100
+		if ($Login.HasExited) { throw "The login server has ended on its own" }
+		if (-not $before -and (Select-String -Path $toolLog -Pattern "^MEASURING" -Quiet))
+		{
+			$before = Get-Usage $Login
+			$toolBefore = Get-Usage $tool
+		}
+		if ($before -and -not $usage.Count -and (Select-String -Path $toolLog -Pattern "^MEASURED" -Quiet))
+		{
+			$used = Get-UsageReport $before (Get-Usage $Login)
+			$toolAfter = Get-Usage $tool
+			$usage.loginCpuPercentOfOneCore = $used.realmCpuPercentOfOneCore
+			$usage.loginBusiestThreadPercent = $used.realmBusiestThreadPercent
+			$usage.loginOtherThreadsPercent = $used.realmOtherThreadsPercent
+			$usage.loginMemoryMB = $used.realmMemoryMB
+			$usage.toolCpuPercentOfOneCore = [math]::Round(($toolAfter.Total - $toolBefore.Total) / ($toolAfter.Time - $toolBefore.Time).TotalSeconds * 100, 1)
+		}
+	}
+	$tool.WaitForExit()
+
+	$usage | ConvertTo-Json | Set-Content (Join-Path $runtime "$Name-usage.json") -Encoding UTF8
+	$usage | Format-Table -HideTableHeaders | Out-String | Write-Host
+	Get-Content $report -ErrorAction SilentlyContinue | Write-Host
+	if ($tool.ExitCode -eq 0 -and (-not $usage.Count -or $usage.toolCpuPercentOfOneCore -ge 80))
+	{
+		Write-Host "The tool was at its own limit or the processor time was not read, so the run does not count"
+		return 2
+	}
+	return $tool.ExitCode
+}
+
 $exitCode = 1
 try
 {
@@ -271,7 +334,7 @@ $(Get-CommonConfig "login" $loginWebPort)
 playerManager =
 (
 	port = $loginPlayerPort
-	maxCount = 100
+	maxCount = $(if ($PasswordLogins) { 5000 } else { 100 })
 )
 
 realmManager =
@@ -311,6 +374,13 @@ cluster =
 	$realm = Start-Realm
 	$started += $realm
 	$realmProcesses[0].Process = $realm
+	if ($PasswordLogins)
+	{
+		$exitCode = Measure-Logins $login
+		Write-Host "Exit code $exitCode, files in $runtime ($Name.*)"
+		# The servers are stopped below all the same.
+		exit $exitCode
+	}
 	foreach ($i in 1..$Nodes)
 	{
 		Invoke-RestForm -Url "http://127.0.0.1:$realmWebPort/create-world" -User $webUser -Password $webPassword -Form @{ id = "LOADNODE$i"; password = $nodePassword } | Out-Null

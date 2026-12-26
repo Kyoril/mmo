@@ -109,3 +109,37 @@ TEST_CASE("A run against a hub counts only if every request was answered", "[loa
 	CHECK_FALSE(IsValid(report, reason));
 	CHECK(reason == "1 requests were not answered");
 }
+
+TEST_CASE("A run with passwords counts if everybody got in and the tool was in time", "[load_statistics]")
+{
+	LoginReport report;
+	report.loginsPerSecond = 170;
+	report.duration = 1000;
+	report.started = 3;
+	for (const GameTime time : { 10, 20, 900 })
+	{
+		report.login.Add(time);
+		report.scheduleDelay.Add(1);
+	}
+	String reason;
+	CHECK(IsValid(report, reason));
+	const String json = ToJson(report);
+	CHECK(json.find("\"valid\": true") != String::npos);
+	CHECK(json.find("\"loginMs\": { \"count\": 3, \"p50\": 20, \"p99\": 900, \"max\": 900 }") != String::npos);
+
+	SECTION("somebody did not get in")
+	{
+		report.failures["not answered in time"] = 1;
+		++report.started;
+	}
+	SECTION("nobody tried")
+	{
+		report = LoginReport();
+	}
+	SECTION("the tool was too slow")
+	{
+		report.scheduleDelay.Add(51);
+	}
+	CHECK_FALSE(IsValid(report, reason));
+	CHECK_FALSE(reason.empty());
+}

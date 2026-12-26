@@ -3,6 +3,7 @@
 #include "hub_run.h"
 #include "load_options.h"
 #include "load_run.h"
+#include "login_run.h"
 
 #include "base/timer_queue.h"
 #include "log/default_log_levels.h"
@@ -20,10 +21,12 @@ int main(const int argc, char** argv)
 
 	auto logOptions = g_DefaultConsoleLogOptions;
 	logOptions.alwaysFlush = true;
-	g_DefaultLog.signal().connect([&logOptions](const LogEntry& entry)
+
+	// Per-character details of the game objects are noise here.
+	auto minImportance = InfoLevel.importance;
+	g_DefaultLog.signal().connect([&logOptions, &minImportance](const LogEntry& entry)
 		{
-			// Per-character details of the game objects are noise here.
-			if (entry.level && entry.level->importance >= InfoLevel.importance)
+			if (entry.level && entry.level->importance >= minImportance)
 			{
 				printLogEntry(std::cout, entry, logOptions);
 			}
@@ -35,6 +38,17 @@ int main(const int argc, char** argv)
 	{
 		ELOG(error);
 		return 1;
+	}
+	if (options->mode == LoadOptions::Mode::PasswordLogins)
+	{
+		// Every login writes several lines.
+		minImportance = WarningLevel.importance;
+
+		asio::io_service ioService;
+		LoginRun run(ioService, *options);
+		run.Start();
+		ioService.run();
+		return run.GetExitCode();
 	}
 	if (options->dataFolder.empty())
 	{

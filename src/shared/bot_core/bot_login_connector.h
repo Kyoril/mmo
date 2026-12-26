@@ -57,6 +57,8 @@ namespace mmo
 		/// A hash that is built by the salted password provided to the Connect method.
 		SHA1Hash m_authHash;
 
+		bool m_isShortKeySearched = true;
+
 		/// Realm list infos.
 		std::vector<RealmData> m_realms;
 		/// Active account feature keys (entitlements) granted to the logged in account.
@@ -83,6 +85,10 @@ namespace mmo
 
 		/// Tries to connect to the login server and authenticate using the given credentials.
 		void Connect(const std::string& username, const std::string& password);
+
+		/// Takes the first random key instead of searching for a short one, which every login does otherwise as a test of the login server.
+		/// The search takes several milliseconds, too long for many logins per second.
+		void UseAnyKey() { m_isShortKeySearched = false; }
 
 		/// Sends a realm list request to the login server.
 		void SendRealmListRequest();

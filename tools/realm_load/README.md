@@ -27,6 +27,9 @@ powershell -File tools/realm_load/run.ps1 -Clients 1000
 | `-KillHubAfter` | 0 | With `-Workers` or `-PlayedWorkers`: kills the hub that many seconds into the measurement. The numbers of the workers are those from then on. Whoever logs out does not get back, so the run does not count (exit code 2) |
 | `-RestartHub` | off | With `-KillHubAfter`: starts another hub at once, whose log `realm-restarted.out.log` says when the services are open. Everybody can play on. Whispers that were on their way are lost, so the run usually does not count |
 | `-LoginsPerSecond` | 50 | How fast the clients come in |
+| `-PasswordLogins` | 0 | Measures only the login server, see below |
+| `-PoolSize` | 4 | Connections to the database, for login and realm server |
+| `-MysqlPort` | the installed server | Uses the MySQL server that `mysql_instance.ps1` has started on this port |
 | `-ShardsPerMap` | 64, or `-Clients` / 100 if that is more | Shards a map may have. A shard takes 200 players at most and attracts them up to 150 |
 | `-BufferedLog` | off | Buffers the servers' log files. They write line by line in production, and that has a price |
 | `-RealmExe` | the built one | Another realm server, to compare two builds |
@@ -50,6 +53,31 @@ Groups, guilds and friends come from `social.sql`.
 `requestMs` in the report is how long the hub took to answer each kind of request, `loginRequestMs` the same while everybody came in.
 Such a run counts only if every request was answered, 99 % of the actions began within 50 ms, and the tool used less than 80 % of a
 core.
+
+`-ToolArguments "--lose-worker-after 10"` lets the last played worker disappear ten seconds into the measurement, with all its
+players. They do not count as lost; what counts is how long the others wait meanwhile.
+
+## The login server alone
+
+```powershell
+powershell -File tools/realm_load/run.ps1 -PasswordLogins 170 -Clients 2000
+```
+
+Creates `-Clients` accounts and logs in with their passwords, that many times per second, whether the login server keeps up or not.
+Everybody leaves as soon as the list of realms has arrived. `loginMs` is the time from the moment a login was due until then.
+
+## Another MySQL server
+
+What the database manages depends on its settings, and those of the installed server stay as they are. `mysql_instance.ps1` starts a
+second one from the same installation, with data of its own in `artifacts/realm-load/mysql`, reachable from this machine only:
+
+```powershell
+powershell -File tools/realm_load/mysql_instance.ps1 -FlushLogAtCommit 2 -BufferPoolMB 8192
+powershell -File tools/realm_load/run.ps1 -Clients 10000 -MysqlPort 23306 -PoolSize 16
+powershell -File tools/realm_load/mysql_instance.ps1 -Stop
+```
+
+Starting it again changes the settings and keeps the data. `-Stop -Remove` deletes the data as well.
 
 ## Results
 

@@ -60,6 +60,27 @@ TEST_CASE("Whole workers are played against a hub", "[load_options]")
 	CHECK_FALSE(Parse({ "--maps", "1" }, error));
 }
 
+TEST_CASE("Logins with a password are played against the login server alone", "[load_options]")
+{
+	String error;
+	const auto options = Parse({ "--password-logins", "170", "--clients", "2000", "--login", "127.0.0.1:23724" }, error);
+	REQUIRE(options);
+	CHECK(options->mode == LoadOptions::Mode::PasswordLogins);
+	CHECK(options->loginsPerSecond == 170);
+	CHECK(options->login.port == 23724);
+
+	CHECK_FALSE(Parse({ "--password-logins", "0" }, error));
+	CHECK_FALSE(Parse({ "--login", "23724" }, error));
+}
+
+TEST_CASE("A played worker can disappear", "[load_options]")
+{
+	String error;
+	CHECK(Parse({}, error)->loseWorkerAfter == 0);
+	CHECK(Parse({ "--lose-worker-after", "10" }, error)->loseWorkerAfter == 10);
+	CHECK_FALSE(Parse({ "--lose-worker-after", "0" }, error));
+}
+
 TEST_CASE("Clients spread over the workers of a realm", "[load_options]")
 {
 	String error;

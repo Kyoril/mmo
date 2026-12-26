@@ -153,7 +153,10 @@ namespace mmo
 		const GameTime now = GetAsyncTimeMs();
 		for (const PlayedWorker& played : m_workers)
 		{
-			played.connector->Update();
+			if (!played.isLost)
+			{
+				played.connector->Update();
+			}
 		}
 		for (const auto& node : m_nodes)
 		{
@@ -164,6 +167,10 @@ namespace mmo
 			m_lastSecond = now;
 			for (const PlayedWorker& played : m_workers)
 			{
+				if (played.isLost)
+				{
+					continue;
+				}
 				played.bus->Update();
 				if (played.worker)
 				{
@@ -278,6 +285,11 @@ namespace mmo
 			return;
 		}
 
+		if (m_options.loseWorkerAfter != 0 && !m_workers.back().isLost && now - m_phaseStart >= m_options.loseWorkerAfter * constants::OneSecond)
+		{
+			LoseWorker();
+		}
+
 		LoginAgain(now);
 		for (const LoadSchedule::Due& due : m_schedule.TakeDue(now))
 		{
@@ -299,6 +311,20 @@ namespace mmo
 			m_lastSample = now;
 			m_report.fewestInWorld = std::min(m_report.fewestInWorld, CountInWorld(now));
 		}
+	}
+
+	void HubRun::LoseWorker()
+	{
+		const uint32 count = static_cast<uint32>(m_workers.size());
+		m_workers.back().connector->Stop();
+		m_workers.back().isLost = true;
+		for (uint32 client = count - 1; client < m_players.size(); client += count)
+		{
+			m_schedule.Stop(client);
+			m_players[client].isGone = true;
+			m_players[client].loginAt = 0;
+		}
+		ILOG("Worker " << count << " is gone with its players");
 	}
 
 	bool HubRun::Carry(const uint32 client, const LoadAction action, const GameTime now)
@@ -364,7 +390,7 @@ namespace mmo
 
 	void HubRun::OnFailed(const uint32 client, const String& reason)
 	{
-		if (m_phase == Phase::Done)
+		if (m_phase == Phase::Done || m_players[client].isGone)
 		{
 			return;
 		}
@@ -397,7 +423,7 @@ namespace mmo
 	{
 		return static_cast<uint32>(std::ranges::count_if(m_players, [now](const Player& player)
 		{
-			return player.isInWorld || (player.isExpected && now < player.travelsSince + TravelLimit);
+			return player.isInWorld || player.isGone || (player.isExpected && now < player.travelsSince + TravelLimit);
 		}));
 	}
 
@@ -406,7 +432,7 @@ namespace mmo
 		size_t count = 0;
 		for (const PlayedWorker& played : m_workers)
 		{
-			count += played.worker ? played.worker->GetOpenRequests() : 0;
+			count += played.worker && !played.isLost ? played.worker->GetOpenRequests() : 0;
 		}
 		return count;
 	}

@@ -29,7 +29,9 @@ namespace mmo
 			/// Create the character that is copied for all clients.
 			Prepare,
 			/// Play whole workers and nodes against a hub, then report.
-			MeasureHub
+			MeasureHub,
+			/// Log in at the login server with passwords, then report.
+			PasswordLogins
 		};
 
 		Mode mode = Mode::Measure;
@@ -41,6 +43,8 @@ namespace mmo
 		std::vector<ServerAddress> realms { { "127.0.0.1", 8129 } };
 		/// Where world nodes connect to.
 		ServerAddress world { "127.0.0.1", 6280 };
+		/// Where the login server waits for players.
+		ServerAddress login { "127.0.0.1", 3724 };
 		/// Folder with the game data the realm uses as well.
 		String dataFolder;
 		/// File to write the report to. Empty: only to the console.
@@ -53,6 +57,8 @@ namespace mmo
 		uint32 maps = 2;
 		/// With MeasureHub: the character of the first client. The others follow.
 		uint64 firstCharacter = 1;
+		/// With MeasureHub: how many seconds into the measurement the last worker disappears with its players, 0 for never.
+		uint32 loseWorkerAfter = 0;
 
 		/// Gets which of the maps a client begins on. Of two maps everybody takes the first, where all played clients begin as well.
 		/// Otherwise the groups spread.

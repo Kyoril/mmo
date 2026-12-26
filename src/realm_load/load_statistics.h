@@ -106,6 +106,26 @@ namespace mmo
 		static constexpr GameTime AnswerLimit = 5000;
 	};
 
+	/// How the login server let players in who came with a password.
+	struct LoginReport
+	{
+		uint32 loginsPerSecond = 0;
+		GameTime duration = 0;
+		uint64 started = 0;
+
+		/// From the moment a login was due until the list of realms had arrived.
+		LatencyStatistics login;
+
+		/// What went wrong, and how often.
+		std::map<String, uint64> failures;
+
+		/// How late the tool itself was.
+		LatencyStatistics scheduleDelay;
+
+		/// 99 % of the logins have to begin within this time after they were due.
+		static constexpr GameTime MaxScheduleDelay = 50;
+	};
+
 	/// Whether the numbers of a run mean anything.
 	/// @param report The run.
 	/// @param reason Receives why not.
@@ -114,8 +134,12 @@ namespace mmo
 	/// Writes a run as JSON.
 	[[nodiscard]] String ToJson(const LoadReport& report);
 
+	[[nodiscard]] bool IsValid(const LoginReport& report, String& reason);
+	[[nodiscard]] String ToJson(const LoginReport& report);
+
 	/// Prints a run, and says so if it does not count.
 	/// @param fileName File to write it to as well, or empty.
 	/// @returns Whether the run counts.
 	bool Publish(const LoadReport& report, const String& fileName);
+	bool Publish(const LoginReport& report, const String& fileName);
 }
