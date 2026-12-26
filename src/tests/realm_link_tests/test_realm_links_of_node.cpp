@@ -189,7 +189,8 @@ namespace
 		void LinkBoth()
 		{
 			Announce({ { 1, 11 }, { 2, 12 } });
-			REQUIRE(PassUntil([this]() { return first.pair->IsConnected() && second.pair->IsConnected(); }));
+			// The node is the last to know: it waits for the proof that a worker sends when it is connected itself.
+			REQUIRE(PassUntil([this]() { return node.IsConnected(1) && node.IsConnected(2); }));
 		}
 	};
 }
