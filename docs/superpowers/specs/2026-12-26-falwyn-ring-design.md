@@ -1,6 +1,6 @@
 # Der Falwyn-Ring: Umland für Level 10 bis 15
 
-Stand 2026-12-26. Entstanden im Gespräch mit dem Nutzer, teils per Sprache. **Entwurf, noch nicht freigegeben.**
+Stand 2026-12-26. Entstanden im Gespräch mit dem Nutzer, teils per Sprache. **Vom Nutzer freigegeben am 2026-12-26.**
 
 Das Dokument beschreibt den Gesamtplan für das Umland von Falwyn, das erste Bauprojekt (Grundgerüst) und das zweite
 (Kornland). Die übrigen vier Gebiete bekommen später je einen eigenen kurzen Entwurf auf dieser Grundlage.
@@ -56,13 +56,11 @@ Oakenshire, Briarwatch, Haven, die Abtei und die Höfe am Fluss bleiben, wie sie
 - **Abwechslung:** Fehlende Varianten von Pflanzen, Modellen und Details entstehen neu, auch in Blender.
 - **Performance** muss am Ende stimmen.
 
-Weiter gültig aus früheren Entscheidungen: Oakenshire behält sein einziges Tor im Westen. Der Osten wird von Norden her
-über den Greystone-Pass erreicht und ist wilder und gefährlicher. Höhlen sind Weltmodelle (WMO), kein Gelände.
+Weiter gültig aus früheren Entscheidungen: Oakenshire behält sein einziges Tor im Westen. Der Osten ist wilder und gefährlicher. Höhlen sind Weltmodelle (WMO), kein Gelände.
 
-**Eine Abweichung davon steht zur Entscheidung:** Die Karte zeigt einen zweiten Zugang zum Osten, die Oststraße aus dem
-Silberhain durch eine enge Schlucht bei (980, 1130). *Empfehlung: beide Zugänge.* Ohne den zweiten wäre der Osten eine
-Sackgasse, und von Haven aus ginge jeder Weg erst weit nach Norden. Bleibt es beim Pass allein, endet die Oststraße am Akademieweg,
-und der Höhenzug schließt auch im Süden.
+**Neu entschieden am 2026-12-26: Der Osten hat zwei Zugänge.** Neben dem Greystone-Pass führt die Oststraße aus dem Silberhain durch eine
+enge Schlucht bei (980, 1130) hinüber. Damit ist der Osten keine Sackgasse, und von Haven aus geht nicht jeder Weg erst weit nach Norden.
+Die frühere Regel „nur von Norden her“ gilt nicht mehr.
 
 ## 4. Ansätze
 
@@ -201,7 +199,7 @@ Regeln für neue Modelle:
 ## 10. Performance
 
 Gemessen wird gegen einen Vergleichspunkt im heutigen Tal bei Haven: gleiche Maschine, gleiche Einstellungen, in einer Sitzung, abwechselnd und mindestens fünf Runden.
-`tools/perf/run_benchmark.ps1` vergleicht bisher nur Einstellungen an einem Ort. Der Wechsel zwischen zwei Orten kommt in der Technikprobe dazu.
+Gemessen wird mit `mmo_edit --capture-view ... --frames <n>`: Ein Lauf nimmt beliebig viele Blickpunkte, also wechseln sich Vergleichspunkt und Messpunkte darin ab.
 
 | Größe | Grenze |
 |---|---|
