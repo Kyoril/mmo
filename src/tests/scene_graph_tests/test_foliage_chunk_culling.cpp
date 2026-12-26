@@ -173,6 +173,25 @@ TEST_CASE("A chunk draws exactly the instances whose bounding sphere touches the
 		FoliageChunk::SetPerInstanceCullingEnabled(true);
 	}
 
+	SECTION("the size of a shadow caster is that of a plant, not of the cell")
+	{
+		CHECK(chunk->GetShadowCasterRadius() == Approx(1.0f));
+	}
+
+	SECTION("a plant whose material casts no shadow casts none")
+	{
+		const FoliageLayerPtr layer = chunk->GetLayer();
+		layer->GetSettings().castShadows = true;
+		const FoliageChunk caster(layer, 0, 0, 80.0f);
+		CHECK(caster.IsCastingShadows());
+		CHECK(caster.GetCastsShadows());
+
+		chunk->GetMaterial()->SetCastShadows(false);
+		const FoliageChunk other(layer, 0, 0, 80.0f);
+		CHECK_FALSE(other.IsCastingShadows());
+		CHECK_FALSE(other.GetCastsShadows());
+	}
+
 	SECTION("authored chunks of one mesh share their geometry")
 	{
 		CHECK(chunk->GetInstancingGeometry() == &chunk->GetLayer()->GetMesh()->GetSubMesh(uint16{ 0 }));

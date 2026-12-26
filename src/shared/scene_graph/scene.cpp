@@ -1087,9 +1087,7 @@ namespace mmo
 					// size produces a shadow under one shadow-map texel, i.e. invisible. Skipping it is free.
 					if (minCasterWorldRadius > 0.0f)
 					{
-						const Vector3 extents = worldBounds.GetExtents();
-						const float worldRadius = std::max(extents.x, std::max(extents.y, extents.z));
-						if (worldRadius < minCasterWorldRadius)
+						if (caster->GetShadowCasterRadius() < minCasterWorldRadius)
 						{
 							continue;
 						}

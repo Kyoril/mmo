@@ -7,6 +7,8 @@
 #include <imgui_internal.h>
 
 #include <chrono>
+#include <fstream>
+#include <numeric>
 #include <set>
 #include <sstream>
 #include "editor_host.h"
@@ -62,6 +64,7 @@
 #include "graphics/render_texture.h"
 
 #include "stb_dxt.h"
+#include "nlohmann/json.hpp"
 #include "minimap_baker.h"
 #include "world_map_baker.h"
 #include "page_bake_utils.h"
@@ -2363,6 +2366,57 @@ namespace mmo
 		return false;
 	}
 
+	void WorldEditorInstance::MeasureFrameTimes(const std::filesystem::path& path, const std::function<void()>& drawFrame) const
+	{
+		using Clock = std::chrono::high_resolution_clock;
+
+		std::map<std::string, std::vector<double>> samples;
+		auto& gx = GraphicsDevice::Get();
+		Profiler& profiler = Profiler::GetInstance();
+
+		// GPU times are read back a few frames later
+		constexpr uint32 skippedFrames = 20;
+		for (uint32 frame = 0; frame < skippedFrames + m_captureTimedFrames; ++frame)
+		{
+			profiler.BeginFrame();
+			gx.BeginFrameGpuTimer();
+			const auto start = Clock::now();
+			drawFrame();
+			const double cpuTime = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+			gx.EndFrameGpuTimer();
+			gx.FlushCommands();
+			profiler.EndFrame();
+
+			if (frame >= skippedFrames)
+			{
+				samples["cpu"].push_back(cpuTime);
+				samples["gpu"].push_back(gx.GetLastFrameGpuTimeMs());
+				for (const PerformanceMetric& metric : profiler.GetMetrics())
+				{
+					samples[metric.name].push_back(metric.totalTimeMs);
+				}
+				for (const auto& [name, value] : profiler.GetCounters())
+				{
+					samples[name].push_back(value);
+				}
+			}
+
+			// Without a pause the CPU runs away from the GPU and waits for it inside some draw call
+			std::this_thread::sleep_for(std::chrono::milliseconds(2));
+		}
+
+		// The mean, as some shadow maps are drawn every few frames only, without the slowest frames, which are hitches
+		nlohmann::json times = nlohmann::json::object();
+		for (auto& [name, values] : samples)
+		{
+			std::ranges::sort(values);
+			const size_t count = std::max<size_t>(1, values.size() * 19 / 20);
+			times[name] = std::accumulate(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(count), 0.0) / static_cast<double>(count);
+		}
+
+		std::ofstream(path, std::ios::trunc) << times.dump(1, '\t');
+	}
+
 	bool WorldEditorInstance::CaptureViewpoint(const EditorViewpoint& viewpoint, const uint32 width, const uint32 height,
 		const std::filesystem::path& path, const bool showGrass, const uint32 warmupFrames)
 	{
@@ -2403,7 +2457,7 @@ namespace mmo
 		// The renderer only counts draws per pass while the profiler is on
 		const bool profilerWasEnabled = Profiler::GetInstance().IsEnabled();
 		Profiler::GetInstance().SetEnabled(true);
-		for (uint32 frame = 0; frame <= warmupFrames; ++frame)
+		const auto drawFrame = [&]()
 		{
 			while (m_dispatcher.poll_one() > 0)
 			{
@@ -2431,6 +2485,11 @@ namespace mmo
 			m_camera->SetFillMode(FillMode::Solid);
 			m_camera->InvalidateView();
 			m_deferredRenderer->Render(m_scene, *m_camera);
+		};
+
+		for (uint32 frame = 0; frame <= warmupFrames; ++frame)
+		{
+			drawFrame();
 
 			// Optional collision overlay: what movement collides with, drawn into the shot. Built after the
 			// first frame, because world models push their collision proxy instances while rendering.
@@ -2457,6 +2516,12 @@ namespace mmo
 				m_captureCollisionOverlay->Rebuild(data);
 				ILOG("Capture collision overlay: " << m_captureCollisionIndices.size() / 3 << " faces within " << m_captureCollisionRadius << " m");
 			}
+		}
+
+		if (m_captureTimedFrames > 0)
+		{
+			std::filesystem::path timesPath = path;
+			MeasureFrameTimes(timesPath.replace_extension(".json"), drawFrame);
 		}
 
 		// Draw calls of the saved frame per render pass, so a capture also answers "how many batches here"

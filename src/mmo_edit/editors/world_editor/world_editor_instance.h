@@ -962,6 +962,10 @@ namespace mmo
 		/// @brief Makes CaptureViewpoint draw distant plants with their simplified models, like the client does.
 		void SetCaptureFoliageLods(const bool enabled) { m_captureFoliageLods = enabled; }
 
+		/// @brief Makes CaptureViewpoint draw every view this many times more and write the mean CPU and GPU times
+		///        of its passes, in milliseconds, into a JSON file next to the picture (0: no measurement).
+		void SetCaptureTimedFrames(const uint32 frames) { m_captureTimedFrames = frames; }
+
 		/// @brief Gets how many pages around the camera the distant terrain covers.
 		[[nodiscard]] uint32 GetFarTerrainRadius() const { return m_farTerrainRadius; }
 
@@ -1251,11 +1255,19 @@ namespace mmo
 		/// @brief World-space vertices and triangle list shown by m_captureCollisionOverlay.
 		std::vector<Vector3> m_captureCollisionVertices;
 		std::vector<uint32> m_captureCollisionIndices;
+		/// @brief Draws the current view m_captureTimedFrames times and writes the mean times of its passes.
+		/// @param path Destination JSON file.
+		/// @param drawFrame Draws one frame.
+		void MeasureFrameTimes(const std::filesystem::path& path, const std::function<void()>& drawFrame) const;
+
 		/// @brief Radius around the camera whose collision CaptureViewpoint draws (0: none).
 		float m_captureCollisionRadius{0.0f};
 
 		/// Whether captures pick a level of detail for every plant (see SetCaptureFoliageLods).
 		bool m_captureFoliageLods = false;
+
+		/// Number of frames captures measure (see SetCaptureTimedFrames).
+		uint32 m_captureTimedFrames = 0;
 
 		/// @brief Collects the world-space collision triangles of every collidable mesh entity and
 		///        instanced collision proxy whose bounds come within `radius` of `center`.

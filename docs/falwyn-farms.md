@@ -34,6 +34,10 @@ Everything is in `Models/FalwynPlains/Farm`. The crops are placed foliage withou
   one post, turned and pitched to the next and scaled along X to the exact distance, so both ends are inside a post. Posts
   stand upright. Openings have two `Gate_Post_01` and a `Gate_Leaf_01` hinged at its origin. Do not use
   `SM_Fence_02` to `_04` for a run of fence: those are single broken pieces.
+- **What it costs**: the engine draws all plants of one mesh and material together, so the number of different models
+  counts, not the number of plants. Turn and mirror a model before you add another variant. What hardly stands above the
+  grass uses `Farm_Greens_Low` or `Farm_Wheat`, whose *Cast Shadows* is off. The shadow of standing grain comes from its
+  roof of ears alone (`Farm_Wheat_Canopy`).
 - **Colour textures** are read without gamma correction. A texture painted for the kit has to be stored darker (exponent
   1.9), or it looks washed out.
 
@@ -49,6 +53,12 @@ a quest object.
 - The slope under the barn is cut down to 25.30, below its floor.
 - The mouth of the farm lane is painted over the edge of the PCG area `Haven Road`. After regenerating that area, paint the
   mouth at −668 / 590 again.
+
+## Frame times
+
+Measured at 2560 × 1440 with `mmo_edit --capture-view ... --grass --foliage-lods --prepass --fog --frames 140`, from the hill west
+of the fields (−836 / 560, looking east), the most expensive view: the farms add about 0.1 ms CPU and 0.7 ms GPU time to a
+frame of 13 to 14 ms. No single part stands out: grain, rows, fences and yards share it.
 
 ## The yards
 

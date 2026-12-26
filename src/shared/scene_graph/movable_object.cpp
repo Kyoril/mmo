@@ -212,6 +212,12 @@ namespace mmo
         return m_worldAABB;
 	}
 
+	float MovableObject::GetShadowCasterRadius() const
+	{
+		const Vector3 extents = GetWorldBoundingBox(false).GetExtents();
+		return std::max(extents.x, std::max(extents.y, extents.z));
+	}
+
 	void MovableObject::SetRenderQueueGroup(const uint8 queueId)
     {
 		ASSERT(queueId <= Max && "Render queue out of range!");
