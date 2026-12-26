@@ -13,11 +13,11 @@ the regions, courses of roads and waters, bridges, fords and the plots for later
 
 | Region | Zone | Where | Leading plants | Ground (tile material) | Light profile |
 |---|---|---|---|---|---|
-| Nordwald | 28 Northwood | north, both sides of the Nordstraße | tall spruces, ferns | `Ring_Nordwald` | 7: cool, mist between the trunks |
-| Kornland | 29 The Grainlands | west | field oaks, poplars along the road | `Ring_Kornland` | 8: warm and clear |
-| Seenland | 30 The Meres | south | willows, alders, reeds | `Ring_Seenland` | 9: fresh green, low mist over the water |
-| Silberhain | 31 Silvergrove | south-east | birches | `Ring_Silberhain` | 10: pale and still |
-| Windschatten | 32 Leeward Heath | east | pines bent by the wind, dry shrubs | `Ring_Windschatten` | 11: dry, far views, strong wind |
+| Nordwald | 31 Northwood | north, both sides of the Nordstraße | tall spruces, ferns | `Ring_Nordwald` | 7: cool, mist between the trunks |
+| Kornland | 32 The Grainlands | west | field oaks, poplars along the road | `Ring_Kornland` | 8: warm and clear |
+| Seenland | 33 The Meres | south | willows, alders, reeds | `Ring_Seenland` | 9: fresh green, low mist over the water |
+| Silberhain | 34 Silvergrove | south-east | birches | `Ring_Silberhain` | 10: pale and still |
+| Windschatten | 35 Leeward Heath | east | pines bent by the wind, dry shrubs | `Ring_Windschatten` | 11: dry, far views, strong wind |
 
 The zones are children of Falwyn Forest (zone 1). The strips along the outer edge already belong to the neighbours
 (Whispering Woods, Dawnbreak Plains, Silvermere, Greenvale Forest, Valemarch), so the name on the screen and the light change
@@ -76,7 +76,7 @@ are made for this one use, so do not build anything else from them.
 
 Ordinary land stays calm. The landmarks have an air of their own, made of four parts that share one hue:
 
-- **A light profile.** Zones 33 to 40 are sub-zones of the regions with the profiles 12 to 19. The strips of the neighbours
+- **A light profile.** Zones 36 to 43 are sub-zones of the regions with the profiles 12 to 19. The strips of the neighbours
   use 20 to 24.
 - **Local fog volumes.** `Development.hfog` holds 93 for the ring: in the Misty Gorge, over both lakes (thicker from 18 to 9
   o'clock), along the border river and at every landmark.

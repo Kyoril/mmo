@@ -36,7 +36,7 @@ WORLD = ROOT / "data" / "client" / "Worlds" / "Development" / "Development"
 CONTROLS = ROOT / "data" / "client" / "Editor" / "Pcg" / "Worlds" / "Development"
 PLAN = json.loads((ROOT / "docs" / "superpowers" / "specs" / "falwyn-ring" / "plan.json").read_text(encoding="utf-8"))
 PREFIX = "Ring road / "
-RING_ZONES = range(28, 33)
+RING_ZONES = range(31, 36)
 YARD = "Platz "  # trodden ground under a place where people work; it is painted like a path but leads nowhere
 LANDMARKS = sorted(file for kind in ("wonder", "life") for file in (ROOT / "data" / "world" / "props").glob(f"falwyn_ring_{kind}_*.json"))
 OLD_WAYS = ((-1.0, -428.0), (-525.0, 404.0), (-209.0, 1470.0), (-1262.0, 1290.0), (-557.0, 1640.0))  # paths of the old land, and the south gate of Haven
