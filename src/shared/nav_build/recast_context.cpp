@@ -19,7 +19,8 @@ namespace mmo
         switch (category)
         {
         case rcLogCategory::RC_LOG_ERROR:
-            ELOG("Thread #" << std::setfill(' ') << std::setw(6) << std::this_thread::get_id() << ": " << msg);
+            // Recast also logs overlapping regions as an error and goes on. A tile it cannot build is reported by the caller.
+            WLOG("Thread #" << std::setfill(' ') << std::setw(6) << std::this_thread::get_id() << ": " << msg);
             break;
         case rcLogCategory::RC_LOG_PROGRESS:
             ILOG("Thread #" << std::setfill(' ') << std::setw(6) << std::this_thread::get_id() << ": [PROGRESS] " << msg);
