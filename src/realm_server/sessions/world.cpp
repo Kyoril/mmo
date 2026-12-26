@@ -620,15 +620,16 @@ namespace mmo
 		}
 
 		ILOG("Writes " << kept.saves.size() << " saves world node " << m_worldName << " kept of character " << log_hex_digit(kept.of.character));
-		m_keptSavesWriter.Write(kept, [weakThis = weak_from_this(), of = kept.of]()
+		m_keptSavesWriter.Write(kept, [weakThis = weak_from_this(), of = kept.of, session = kept.session]()
 		{
 			// If the node is lost, it has asked somebody else, or has nothing to tell any more.
 			if (const auto strongThis = weakThis.lock())
 			{
-				strongThis->SendPacket([&of](auth::OutgoingPacket& answer)
+				strongThis->SendPacket([&of, session](auth::OutgoingPacket& answer)
 				{
 					answer.Start(auth::realm_world_packet::KeptSavesDone);
 					of.Write(answer);
+					answer << io::write<uint64>(session);
 					answer.Finish();
 				});
 			}

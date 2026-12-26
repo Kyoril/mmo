@@ -3,6 +3,7 @@
 #pragma once
 
 #include "kept_saves.h"
+#include "node_report.h"
 #include "unwritten_saves.h"
 
 #include "auth_protocol/auth_protocol.h"
@@ -54,6 +55,14 @@ namespace mmo
 
 		/// A worker has written what was kept of a character.
 		PacketParseResult OnKeptSavesDone(WorkerId worker, auth::IncomingPacket& packet);
+
+		/// Gets the stays whose worker was lost before their saves were confirmed, for a new hub.
+		[[nodiscard]] std::vector<std::pair<uint64, CharacterStay>> GetLeft() const { return m_saves.GetLeft(); }
+
+		/// Adds the characters that have left the node, but whose worker has not confirmed everything yet, for a new hub. If that worker is lost
+		/// as well, nobody else knows them.
+		/// @param characters Those on the node. They are not added again.
+		void AddUnconfirmed(std::vector<NodeReport::Character>& characters) const;
 
 		/// Gets the number of saves the realm is not done with.
 		[[nodiscard]] size_t GetCount() const { return m_saves.GetCount(); }

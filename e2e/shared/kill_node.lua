@@ -22,6 +22,13 @@ function KillHub()
 	KillProcess("realm", "the hub")
 end
 
+-- Starts the hub again on a stack with workers. Returns when its process runs, which is before it is ready.
+function RestartHub()
+	Log("starting the hub again")
+	local shell = package.config:sub(1, 1) == "\\" and "powershell -ExecutionPolicy Bypass" or "pwsh"
+	Assert(os.execute(shell .. ' -NoProfile -File "' .. os.getenv("MMO_E2E_BUG_DIR") .. '/../restart_hub.ps1"'), "the hub should start again")
+end
+
 -- Kills the realm worker that listens for players on this port. The first one has the even port as well.
 function KillWorkerAtPort(port)
 	KillProcess(port % 2 == 0 and "worker1" or "worker2", "the worker at port " .. port)

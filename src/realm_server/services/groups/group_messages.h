@@ -223,6 +223,18 @@ namespace mmo
 		[[nodiscard]] bool Read(io::Reader& reader) { return reader >> io::read<uint64>(group) >> io::read<uint8>(isSilent); }
 	};
 
+	/// Worker to groups, after another hub has taken over: a character of the worker is in this group as far as the worker knows. A change
+	/// that the last hub did not write is lost, and the worker has to hear of it.
+	struct GroupReturned
+	{
+		static constexpr MessageId Id = MessageId::GroupReturned;
+
+		uint64 group = 0;
+
+		void Write(io::Writer& writer) const { writer << io::write<uint64>(group); }
+		[[nodiscard]] bool Read(io::Reader& reader) { return static_cast<bool>(reader >> io::read<uint64>(group)); }
+	};
+
 	/// Event of the group service: a group has another leader or other members. Comes for every group after the start.
 	struct GroupChanged
 	{

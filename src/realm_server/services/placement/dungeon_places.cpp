@@ -6,10 +6,47 @@
 
 namespace mmo
 {
-	DungeonPlaces::DungeonPlaces(const ShardDirectory& directory, GroupPlacement& groups)
+	DungeonPlaces::DungeonPlaces(const ShardDirectory& directory, GroupPlacement& groups, DungeonRecords& records)
 		: m_directory(directory)
 		, m_groups(groups)
+		, m_records(records)
 	{
+	}
+
+	void DungeonPlaces::Restore(const DungeonData& data)
+	{
+		for (const DungeonBinding& binding : data.bindings)
+		{
+			if (binding.kind == BindingOwner::Group)
+			{
+				m_groups.Restore(binding.owner, binding.map, binding.instance);
+			}
+			else
+			{
+				m_own[binding.owner][binding.map] = binding.instance;
+			}
+		}
+		for (const StoredEntrance& entrance : data.entrances)
+		{
+			m_entrances.Set(entrance.character, { entrance.map, entrance.position, entrance.facing, entrance.instance });
+		}
+	}
+
+	void DungeonPlaces::OnReturned(const uint64 character)
+	{
+		const InstanceId dungeon = m_directory.GetDungeonOf(character);
+		if (dungeon.is_nil())
+		{
+			return;
+		}
+
+		const std::optional<DungeonEntrance> entrance = m_entrances.Find(character);
+		const std::map<MapId, InstanceId> bindings = GetBindings(character);
+		const bool isBound = std::any_of(bindings.begin(), bindings.end(), [&dungeon](const auto& binding) { return binding.second == dungeon; });
+		if (!isBound && !(entrance && entrance->instance == dungeon))
+		{
+			m_visitors.insert(character);
+		}
 	}
 
 	DungeonPlaces::Choice DungeonPlaces::Choose(const PlaceCharacter& request) const
@@ -72,6 +109,7 @@ namespace mmo
 	void DungeonPlaces::SetEntrance(const uint64 character, const DungeonEntrance& entrance)
 	{
 		m_entrances.Set(character, entrance);
+		m_records.StoreEntrance(character, entrance);
 	}
 
 	void DungeonPlaces::OnPlaced(const uint64 character, const MapId map, const InstanceId& instance, const bool isVisitor)
@@ -85,7 +123,12 @@ namespace mmo
 		m_visitors.erase(character);
 		if (!m_groups.Bind(character, map, instance))
 		{
-			m_own[character][map] = instance;
+			InstanceId& own = m_own[character][map];
+			if (own != instance)
+			{
+				own = instance;
+				m_records.StoreBinding(BindingOwner::Character, character, map, instance);
+			}
 		}
 	}
 
@@ -94,14 +137,23 @@ namespace mmo
 		const InstanceId dungeon = m_directory.GetDungeonOf(character);
 		if (dungeon.is_nil())
 		{
-			m_entrances.Remove(character);
+			if (m_entrances.Find(character))
+			{
+				m_entrances.Remove(character);
+				m_records.RemoveEntrance(character);
+			}
 			m_visitors.erase(character);
 			return;
 		}
 
 		// A visitor does not come back into this instance.
 		const bool isVisitor = m_visitors.contains(character);
-		m_entrances.SetInstance(character, isVisitor ? InstanceId() : dungeon);
+		const InstanceId instance = isVisitor ? InstanceId() : dungeon;
+		if (const std::optional<DungeonEntrance> entrance = m_entrances.Find(character); entrance && entrance->instance != instance)
+		{
+			m_entrances.SetInstance(character, instance);
+			m_records.StoreEntrance(character, *m_entrances.Find(character));
+		}
 
 		// Who became a member on the way got its place alone. The group would open a second instance.
 		const auto location = m_directory.LocateDungeon(dungeon);
@@ -117,7 +169,15 @@ namespace mmo
 		m_groups.RemoveBindings(isClosed);
 		for (auto own = m_own.begin(); own != m_own.end();)
 		{
-			std::erase_if(own->second, [&isClosed](const auto& binding) { return isClosed(binding.second); });
+			std::erase_if(own->second, [this, character = own->first, &isClosed](const auto& binding)
+			{
+				if (!isClosed(binding.second))
+				{
+					return false;
+				}
+				m_records.RemoveBinding(BindingOwner::Character, character, binding.first);
+				return true;
+			});
 			own = own->second.empty() ? m_own.erase(own) : std::next(own);
 		}
 	}

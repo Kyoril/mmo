@@ -93,8 +93,12 @@ namespace mmo
 		/// The services cannot be reached any more. The open requests to them end without an answer.
 		void RemoveHubRoute();
 
-		/// Whether an order to a service arrives now, and a request may be answered. Always true where the services are in this process.
-		[[nodiscard]] bool AreServicesReachable() const { return m_hasServices || (m_hubRoute && m_hubRoute->IsConnected()); }
+		/// Sets whether the services at the hub know enough to answer. They do not at first, with every new way to them.
+		void SetServicesOpen(const bool isOpen) { m_areServicesOpen = isOpen; }
+
+		/// Whether an order to a service arrives now and it can carry it out. Always true where the services are in this process.
+		/// What is sent otherwise may still arrive.
+		[[nodiscard]] bool AreServicesReachable() const { return m_hasServices || (m_areServicesOpen && m_hubRoute && m_hubRoute->IsConnected()); }
 
 		/// Takes a message from another process. It is delivered through the message loop.
 		void Receive(RemoteMessage message);
@@ -378,6 +382,7 @@ namespace mmo
 
 		/// Whether the services and the REST API are in this process.
 		bool m_hasServices = true;
+		bool m_areServicesOpen = false;
 		IBusRoute* m_hubRoute = nullptr;
 		std::map<WorkerId, IBusRoute*> m_workerRoutes;
 

@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "catch.hpp"
+#include "memory_dungeon_database.h"
 #include "message_bus_fixture.h"
 #include "recording_shard_link.h"
 
@@ -14,11 +15,12 @@ namespace
 	constexpr MapId Dungeon = 5;
 
 	/// Three characters on one map: 100 is in First, 200 and 300 are in Second.
-	struct PlacementFixture : MessageBusFixture
+	struct PlacementFixture : MessageBusFixture, MemoryDungeonDatabaseFixture
 	{
 		RecordingShardLink link;
 		ShardService shards{ TwoShards(), link, link, [](uint64, uint64) { return SocialRelation::None; }, []() { return GameTime(constants::OneHour); } };
-		GroupPlacement groups{ bus, shards };
+		DungeonRecords records{ dungeonDatabase };
+		GroupPlacement groups{ bus, shards, records };
 		InstanceId first;
 		InstanceId second;
 		const InstanceId dungeon = InstanceId::from_string("a0f63e46-9c4b-42d1-b1df-8bbf37e7e50c").value();

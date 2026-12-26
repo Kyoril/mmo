@@ -6,6 +6,8 @@
 #include "binary_io/reader.h"
 #include "binary_io/writer.h"
 
+#include <cstddef>
+#include <algorithm>
 #include <vector>
 
 namespace mmo
@@ -18,6 +20,19 @@ namespace mmo
 		for (const T& element : list)
 		{
 			element.Write(writer);
+		}
+	}
+
+	/// Calls a function with each part of a list that is too long for one message.
+	/// @param send Gets a list of up to 200 elements.
+	template<class T, class F>
+	void ForEachPart(const std::vector<T>& list, F send)
+	{
+		constexpr size_t maxElements = 200;
+		for (size_t i = 0; i < list.size(); i += maxElements)
+		{
+			const auto begin = list.begin() + static_cast<std::ptrdiff_t>(i);
+			send(std::vector<T>(begin, begin + static_cast<std::ptrdiff_t>(std::min(maxElements, list.size() - i))));
 		}
 	}
 

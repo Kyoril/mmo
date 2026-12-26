@@ -45,6 +45,7 @@ namespace mmo
 	{
 		m_workers.erase(worker);
 		const WorkerLinkReport report{ worker, link, m_saves.GetStaysOf(worker) };
+		m_saves.SetLeft(worker);
 		m_sendToHub([&report](auth::OutgoingPacket& packet)
 		{
 			packet.Start(auth::world_realm_packet::WorkerLinkLost);
@@ -57,6 +58,22 @@ namespace mmo
 			if (order.worker == worker)
 			{
 				Assign(kept, order);
+			}
+		}
+	}
+
+	void SaveKeeper::AddUnconfirmed(std::vector<NodeReport::Character>& characters) const
+	{
+		std::set<uint64> known;
+		for (const NodeReport::Character& entry : characters)
+		{
+			known.insert(entry.character);
+		}
+		for (const NodeReport::Character& entry : m_saves.GetUnconfirmed())
+		{
+			if (!known.contains(entry.character))
+			{
+				characters.push_back(entry);
 			}
 		}
 	}
@@ -94,13 +111,14 @@ namespace mmo
 	PacketParseResult SaveKeeper::OnKeptSavesDone(const WorkerId worker, auth::IncomingPacket& packet)
 	{
 		KeptStay kept;
-		if (!kept.Read(packet))
+		uint64 session = 0;
+		if (!kept.Read(packet) || !(packet >> io::read<uint64>(session)))
 		{
 			return PacketParseResult::Disconnect;
 		}
 
 		const auto order = m_orders.find({ kept.character, kept.stay });
-		if (order == m_orders.end() || order->second.worker != worker)
+		if (order == m_orders.end() || order->second.worker != worker || order->second.session != session)
 		{
 			return PacketParseResult::Pass;
 		}

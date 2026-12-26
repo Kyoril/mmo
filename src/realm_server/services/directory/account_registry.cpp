@@ -40,6 +40,17 @@ namespace mmo
 		}
 	}
 
+	void AccountRegistry::Return(const uint64 account, const WorkerId worker, const uint64 connection)
+	{
+		const bool isClosed = m_closed.contains(account);
+		std::vector<Session>& sessions = m_accounts[account];
+		sessions.push_back({ worker, connection, nullptr });
+		if (isClosed || sessions.size() > 1)
+		{
+			KickSession(sessions.back(), isClosed ? auth::session_kick_reason::AccountDeleted : auth::session_kick_reason::LoggedInElsewhere);
+		}
+	}
+
 	void AccountRegistry::CloseForGood(const uint64 account, std::function<void()> closed)
 	{
 		std::vector<std::function<void()>>& waiting = m_closed[account];

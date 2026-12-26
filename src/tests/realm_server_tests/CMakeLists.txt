@@ -19,6 +19,8 @@ mmo_add_test(realm_server_tests
 target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/configuration.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/database.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/gathering.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/hub_records.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/message_bus.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/bus_link.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/messaging/hub_server.cpp
@@ -69,6 +71,7 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/login_queue.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/dungeon_entrances.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/dungeon_places.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/dungeon_records.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/services/placement/shard_service.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/cluster_report.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/rest_forms.cpp

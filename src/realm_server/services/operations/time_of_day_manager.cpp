@@ -41,6 +41,12 @@ namespace mmo
 		timeOfDayChanged(target, std::min(transitionMs, MaxTimeOfDayTransitionMs));
 	}
 
+	void TimeOfDayManager::Restore(const GameTime offset)
+	{
+		m_offset = offset % constants::OneDay;
+		m_overridden = true;
+	}
+
 	void TimeOfDayManager::Reset(const uint32 transitionMs)
 	{
 		m_offset = 0;

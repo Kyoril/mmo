@@ -28,9 +28,22 @@ namespace mmo
 	public:
 		/// @param nodes Passes on the orders about shards. Has to outlive the service.
 		/// @param now Gets the current time.
-		explicit PlacementService(MessageBus& bus, const ShardLimits& limits, IShardNodeLink& nodes, IsDungeon isDungeon, std::function<GameTime()> now);
+		explicit PlacementService(MessageBus& bus, AsyncDungeonDatabase& database, const ShardLimits& limits, IShardNodeLink& nodes, IsDungeon isDungeon, std::function<GameTime()> now);
 
 	public:
+		/// Loads which dungeons are whose. Has to be done before anybody gets a place.
+		void Load();
+
+		[[nodiscard]] bool IsLoaded() const { return m_records.IsLoaded(); }
+
+		/// Workers and nodes of the last hub tell what they have from now on. Whoever asks for a place waits until Open.
+		/// @param lastMove See ShardService::Gather.
+		void Gather(uint64 lastMove);
+
+		/// Everything is known that will come back.
+		/// @param awaited See ShardService::Open.
+		void Open(const std::vector<NodeId>& awaited);
+
 		/// Has to be called once per second.
 		void Update();
 
@@ -50,6 +63,8 @@ namespace mmo
 
 	private:
 		void OnPlace(WorkerId worker, const PlaceCharacter& request, const PlacedAnswer& answer);
+		void OnPlaceReturned(WorkerId worker, const PlaceReturned& place);
+		void Place(const PlaceCharacter& request, const PlacedAnswer& answer);
 		void PlaceOnMap(const PlaceCharacter& request, const PlacedAnswer& answer);
 		void PlaceInDungeon(const PlaceCharacter& request, const PlacedAnswer& answer);
 		void OnHold(WorkerId worker, const HoldPlace& request, const std::function<void(PlaceHeld)>& answer);
@@ -97,6 +112,7 @@ namespace mmo
 		IsDungeon m_isDungeon;
 		SocialRelations m_relations;
 		ShardService m_shards;
+		DungeonRecords m_records;
 		GroupPlacement m_groups;
 		DungeonPlaces m_dungeons;
 
@@ -104,11 +120,21 @@ namespace mmo
 		GameTime m_nextCleanup = 0;
 		std::function<GameTime()> m_now;
 
+		/// Whether the workers and nodes of the last hub are still telling what they have.
+		bool m_isGathering = false;
+
+		/// Who waited in the login queue of the last hub.
+		std::vector<PlaceReturned> m_waited;
+
+		/// Who has asked for a place since Gather.
+		std::vector<std::function<void()>> m_untilOpen;
+
 		/// Everybody who has a place, asked for one or waits in the login queue.
 		std::unordered_map<uint64, Session> m_sessions;
 
 		scoped_connection m_queuePositionChanged;
 		scoped_connection m_queuePlaceReady;
 		scoped_connection m_closingNotice;
+		scoped_connection m_placeReturned;
 	};
 }

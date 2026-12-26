@@ -559,6 +559,12 @@ namespace mmo
 				AppendNumber(out, GetTickCount(*source, effectIndex, GetEffectiveDuration(*source, context)));
 				break;
 
+			case 'n':
+			case 'N':
+				// Appended as is: a '$' in a name is not a placeholder, so names cannot nest
+				out.append(GetLocalizedString(source->name(), source->name_loc(), context.locale));
+				break;
+
 			default:
 				// Unknown token: keep it visible so authoring mistakes show up in game
 				out.append(text, dollar, pos - dollar);

@@ -45,6 +45,13 @@ Design against the real world, never in a vacuum. Before designing new content:
    `--diff generated/world/review/<slug>/before.json`. Hand the user a review packet in
    `generated/world/review/<slug>/`: `README.md` (what changed and why, open questions), the
    before/after images, and the report output.
+6. Names: a text calls creatures, items, places, spells and classes by the name they have **in that
+   language**. Before writing a translation, look the names up:
+   `python tools/localization/name_check.py --names "Thalric Stonehammer" Haven`. There is no
+   placeholder for them, the client does not know these names. After applying (also after renaming
+   something), `python tools/localization/name_check.py` must print "All names are consistent."; a
+   deliberate deviation goes into `tools/localization/name_check_exceptions.json` with its reason.
+   German texts address the player as Ihr/Euch, never du.
 
 See `tools/world/README.md` for every world tool.
 </world_aware_design>

@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000017;
+		constexpr uint32 ProtocolVersion = 0x00000018;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -307,7 +307,8 @@ namespace mmo
 				/// From the hub: nobody needs what is kept of a character. Payload: KeptStay.
 				ForgetKept,
 
-				/// A worker is done with KeptSaves, whatever became of them. Payload: KeptStay.
+				/// A worker is done with KeptSaves, whatever became of them. Payload: KeptStay, uint64 session
+				/// number they were to be written with.
 				KeptSavesDone,
 
 				/// Answer to TeleportRequest of the node: whether there is a place for the character. Only then may the node let it go.
@@ -429,6 +430,9 @@ namespace mmo
 
 				/// To the hub: what was kept of a character is written, as far as that was possible. Payload: KeptStay.
 				KeptWritten,
+
+				/// To a hub that has taken the node over, after the map list. In several parts. Payload: NodeReport.
+				NodeReport,
 			};
 		}
 

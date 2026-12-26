@@ -96,6 +96,14 @@ namespace mmo
 		return (GetSystemTimeOfDay() + m_timeOfDayOffset) % constants::OneDay;
 	}
 
+	void WorldInstanceManager::ForEachInstance(const std::function<void(WorldInstance& instance)>& callback) const
+	{
+		for (const std::unique_ptr<WorldInstance>& instance : m_worldInstances)
+		{
+			callback(*instance);
+		}
+	}
+
 	WorldInstance* WorldInstanceManager::GetInstanceById(InstanceId instanceId)
 	{
 		const auto it = std::find_if(m_worldInstances.begin(), m_worldInstances.end(), [instanceId](const std::unique_ptr<WorldInstance>& instance)

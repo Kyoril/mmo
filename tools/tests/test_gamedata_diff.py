@@ -91,6 +91,11 @@ class Differences(unittest.TestCase):
 		self.assertIn("Cast time: 2.5 s -> 3 s", text)
 		self.assertIn("Cooldown: none -> 8 s", text)
 
+	def test_a_tooltip_names_spells_like_the_client(self):
+		old = world(spells=container("spells", spell(description="Fireball burns.")))
+		self.assertNotIn("ooltip", self.text(old, world(spells=container("spells", spell(description="$n burns.")))))
+		self.assertIn("ooltip", self.text(old, world(spells=container("spells", spell(description="$n hurts.")))))
+
 	def test_only_the_changed_part_of_an_effect(self):
 		effect = {"index": 0, "type": 2, "basepoints": 9, "basedice": 1, "diesides": 6, "powerbonusfactor": 0.4}
 		old = world(spells=container("spells", spell(effects=[effect])))

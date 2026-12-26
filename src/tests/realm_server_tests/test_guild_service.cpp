@@ -778,3 +778,21 @@ TEST_CASE("A renamed member has the new name in the roster", "[guild]")
 	f.Send(RemoveFromGuild{ Lea, "Irma" });
 	CHECK(f.GetRoster().find("Irma") == std::string::npos);
 }
+
+TEST_CASE("A new hub tells the workers the guilds without announcing anybody", "[guild]")
+{
+	GuildFixture f;
+	const auto entry = [](const uint64 character) { return CharactersReturned::Entry{ character, 1, GuildFixture::GetProfile(character), true }; };
+	f.Send(CharactersReturned{ { entry(Lea), entry(Ina), entry(Sven) } }, ServiceId::Directory);
+	f.Send(CharactersReturned{ { entry(Otto) } }, ServiceId::Directory, OtherWorker);
+	CHECK(f.TakeLog().empty());
+
+	f.guilds.OnServicesOpen();
+	f.Deliver();
+	Lines log = f.TakeLog();
+	std::ranges::sort(log);
+	CHECK(log == Lines{ "1: 1 /1 in 7", "1: 3 /1 in 7", "1: 9 /1 in 0", "1: workers of 7: 1 2", "2: 2 /1 in 7", "2: workers of 7: 1 2" });
+
+	f.LogOut(Otto, OtherWorker);
+	CHECK(f.TakeLog() == Lines{ "1: workers of 7: 1", "1: logged out 'Otto' for 3 1" });
+}

@@ -65,6 +65,19 @@ TEST_CASE_METHOD(WaitFixture, "Logins go on in their order when the services ret
 	CHECK(told.size() == 3);
 }
 
+TEST_CASE_METHOD(WaitFixture, "Logins go on when the services of the next hub open", "[hub_wait]")
+{
+	first.bus.RemoveHubRoute();
+	Ask(1);
+	first.bus.SetHubRoute(firstToHub);
+	Ask(2);
+	Pass(constants::OneSecond);
+	CHECK(told.empty());
+	first.bus.SetServicesOpen(true);
+	Pass(constants::OneSecond);
+	CHECK(told == Told{ { 1, true }, { 2, true } });
+}
+
 TEST_CASE_METHOD(WaitFixture, "A login does not wait for ever", "[hub_wait]")
 {
 	firstToHub.isConnected = false;

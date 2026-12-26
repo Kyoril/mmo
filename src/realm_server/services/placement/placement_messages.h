@@ -90,6 +90,37 @@ namespace mmo
 		}
 	};
 
+	/// Worker to placement, after another hub has taken over: where a character is, or is on its way to.
+	struct PlaceReturned
+	{
+		static constexpr MessageId Id = MessageId::PlaceReturned;
+
+		uint64 character = 0;
+		uint64 session = 0;
+
+		/// Nil if the character waits in the login queue.
+		InstanceId instance;
+
+		/// The world node that runs the instance.
+		NodeId node = 0;
+
+		/// Language of the client, see LocaleIndex.
+		uint8 locale = 0;
+
+		/// Whether it has arrived there.
+		uint8 isInWorld = 0;
+
+		void Write(io::Writer& writer) const
+		{
+			writer << io::write<uint64>(character) << io::write<uint64>(session) << instance << io::write<uint32>(node) << io::write<uint8>(locale) << io::write<uint8>(isInWorld);
+		}
+
+		[[nodiscard]] bool Read(io::Reader& reader)
+		{
+			return static_cast<bool>(reader >> io::read<uint64>(character) >> io::read<uint64>(session) >> instance >> io::read<uint32>(node) >> io::read<uint8>(locale) >> io::read<uint8>(isInWorld));
+		}
+	};
+
 	/// Request to placement: a session wants to enter a map with its character. Everything placement hears of the
 	/// character from now on has to name this session. To be sent with PlacementLimit.
 	struct PlaceCharacter

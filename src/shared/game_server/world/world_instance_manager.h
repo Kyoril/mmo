@@ -11,6 +11,7 @@
 
 #include "asio.hpp"
 
+#include <functional>
 #include <memory>
 #include <vector>
 #include <mutex>
@@ -61,6 +62,9 @@ namespace mmo
 
 		/// Gets a world instance by it's id.
 		WorldInstance* GetInstanceById(InstanceId instanceId);
+
+		/// Calls a function for every instance.
+		void ForEachInstance(const std::function<void(WorldInstance& instance)>& callback) const;
 
 		/// Destroys a world instance by its id. Fires the instanceDestroyed signal.
 		/// @param instanceId The id of the instance to destroy.

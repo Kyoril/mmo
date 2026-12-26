@@ -60,6 +60,9 @@ namespace mmo
 		/// The login server wants every session of an account to end that it has verified so far.
 		void OnAccountKicked(uint64 account, std::optional<auth::SessionKickReason> reason);
 
+		/// The realm is logged in at the login server. Until the first time clients wait for that.
+		void OnLoggedIn();
+
 		/// Fires workersChanged if something has changed, but not more than once a second. To be called regularly.
 		void Update();
 
@@ -78,15 +81,31 @@ namespace mmo
 		};
 
 	private:
+		/// @returns false if there is no login server to ask.
+		[[nodiscard]] bool Verify(const VerifySession& request, const std::function<void(SessionVerified)>& answer);
 		[[nodiscard]] WorkerState GetState(WorkerId id, const Worker& worker) const;
 		[[nodiscard]] std::vector<auth::RealmWorker> GetWorkersForPlayers() const;
 		[[nodiscard]] WorkerOrderResult SetDraining(WorkerId id, bool isDraining);
+
+	private:
+		struct WaitingClient
+		{
+			VerifySession request;
+			std::function<void(SessionVerified)> answer;
+			GameTime deadline = 0;
+		};
 
 	private:
 		MessageBus& m_bus;
 		ILoginServer& m_loginServer;
 		IsWorkerConnected m_isConnected;
 		std::map<WorkerId, Worker> m_workers;
+
+		/// Whether the login server was there since the start.
+		bool m_wasLoggedIn = false;
+
+		/// Clients that came before that.
+		std::vector<WaitingClient> m_waiting;
 
 		/// Number of the last client that was verified.
 		uint64 m_lastVerification = 0;

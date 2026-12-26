@@ -79,7 +79,8 @@ namespace mmo
 		void OnSay(const SayInChannel& message);
 		void OnOffline(const CharacterOffline& event);
 
-		void AddToChannel(uint64 character, Member& member, Channel& channel);
+		/// @param current The room it has already, because another hub has taken over.
+		void AddToChannel(uint64 character, Member& member, Channel& channel, std::optional<RoomId> current = std::nullopt);
 		void RemoveFromChannel(uint64 character, Member& member, Channel& channel);
 		void RemoveMember(uint64 character);
 		[[nodiscard]] Channel* FindByName(const String& name);

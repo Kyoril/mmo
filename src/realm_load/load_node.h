@@ -129,6 +129,9 @@ namespace mmo
 		PacketParseResult OnSaveDone(auth::IncomingPacket& packet);
 
 		void AnnounceMaps();
+
+		/// Tells a new hub what this node has.
+		void ReportToHub();
 		void Fail(const String& reason);
 		void SendInstancePacket(uint8 opCode, const InstanceId& instanceId);
 		void SendCharacterData(const Character& character);

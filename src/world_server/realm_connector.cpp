@@ -70,6 +70,7 @@ namespace mmo
 			m_saves.Clear();
 			AnnounceMaps();
 		});
+		m_links.adopted.connect([this]() { ReportToHub(); });
 		m_links.hubLost.connect([]() { WLOG("The hub is lost. This node goes on, but it opens and closes no shards until the hub returns"); });
 		m_links.realmReplaced.connect([this]() { DiscardWorld(); });
 		m_links.workerLinked.connect([this](const WorkerId worker)
@@ -237,6 +238,33 @@ namespace mmo
 			m_playerServer->DropWaiting(reservation.ticket.id);
 		}
 		m_worldInstanceManager.DestroyAllInstances();
+	}
+
+	void RealmConnector::ReportToHub()
+	{
+		AnnounceMaps();
+
+		NodeReport report;
+		report.links = m_links.GetWorkerLinks();
+		m_worldInstanceManager.ForEachInstance([&report](WorldInstance& instance)
+		{
+			// The last hub may have wanted to end it. The new one does not know that, and sends players there.
+			instance.Resume();
+			report.instances.push_back({ instance.GetId(), instance.GetMapId() });
+		});
+		report.characters = m_characterWorkers.GetAll();
+		report.kept = m_saves.GetLeft();
+		ILOG("Another hub has taken this node over with " << report.instances.size() << " instances and " << report.characters.size() << " characters");
+		m_saves.AddUnconfirmed(report.characters);
+		for (const NodeReport& part : report.Split())
+		{
+			m_links.SendToHub([&part](auth::OutgoingPacket& packet)
+			{
+				packet.Start(auth::world_realm_packet::NodeReport);
+				part.Write(packet);
+				packet.Finish();
+			});
+		}
 	}
 
 	void RealmConnector::AnnounceMaps()

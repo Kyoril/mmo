@@ -62,6 +62,16 @@ namespace mmo
 		}
 	}
 
+	void NodeLinks::Report() const
+	{
+		WorkerNodes message;
+		for (const auto& [node, entry] : m_nodes)
+		{
+			message.nodes.emplace_back(node, entry.pair->GetSettings().link);
+		}
+		m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Placement), std::move(message));
+	}
+
 	void NodeLinks::Stop()
 	{
 		if (m_isStopped)

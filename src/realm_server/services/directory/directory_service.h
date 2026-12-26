@@ -19,7 +19,8 @@ namespace mmo
 	{
 	public:
 		/// @param raise Raises the session number of a character in the database.
-		explicit DirectoryService(MessageBus& bus, CharacterRegistry::Raise raise);
+		/// @param findNode See CharacterRegistry.
+		explicit DirectoryService(MessageBus& bus, CharacterRegistry::RaiseNumber raise, CharacterRegistry::FindNode findNode = nullptr);
 
 	public:
 		/// A worker is lost, and with it all its sessions.
@@ -47,12 +48,15 @@ namespace mmo
 
 	private:
 		void OnEntered(WorkerId worker, const CharacterEntered& message);
+		void OnReturned(WorkerId worker, const CharactersReturned& message);
+		void AddSession(uint64 characterId, Session session, bool isReturning);
 		void OnLeft(WorkerId worker, const CharacterLeft& message);
 		void OnReachedWorld(WorkerId worker, const CharacterReachedWorld& message);
 		void OnLeveled(WorkerId worker, const CharacterLeveled& message);
 		[[nodiscard]] CharacterFound Find(const String& name) const;
 		[[nodiscard]] CharacterFound Find(uint64 characterId) const;
-		void PublishOnline(uint64 characterId, const Character& character);
+		/// @param isReturning See CharacterOnline.
+		void PublishOnline(uint64 characterId, const Character& character, bool isReturning = false);
 		[[nodiscard]] static std::vector<Session>::iterator FindSession(Character& character, WorkerId worker, uint64 session);
 
 	private:

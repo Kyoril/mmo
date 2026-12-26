@@ -130,7 +130,7 @@ namespace
 			[this](std::function<void()> result) { queue.push_back(std::move(result)); } };
 		SessionNumbers numbers;
 		DirectoryService directory{ bus, numbers.GetRaise() };
-		CharacterClaims claims{ bus, writes.GetAfterWrites() };
+		CharacterClaims claims{ bus, writes.GetAfterWrites(), [](uint64, uint64, NodeId) {} };
 		CharacterAdministration administration{ bus, claims, asyncDatabase };
 
 		AdministrationFixture()

@@ -68,6 +68,18 @@ namespace mmo
 		const uint64 entryNumber = m_nextEntryNumber++;
 		m_members[character] = Member{ worker, message.session, entryNumber, message.group, message.language, {} };
 
+		if (!message.current.empty())
+		{
+			for (const ChannelRoom& current : message.current)
+			{
+				if (const auto channel = m_channels.find(current.channel); channel != m_channels.end())
+				{
+					AddToChannel(character, m_members.at(character), channel->second, current.room);
+				}
+			}
+			return;
+		}
+
 		m_database.asyncRequestKeyed(character, [this, character, entryNumber](const std::optional<std::vector<CharacterChannelState>>& states)
 		{
 			OnStatesLoaded(character, entryNumber, states.value_or(std::vector<CharacterChannelState>{}));
@@ -174,14 +186,19 @@ namespace mmo
 		}
 	}
 
-	void ChannelService::AddToChannel(const uint64 character, Member& member, Channel& channel)
+	void ChannelService::AddToChannel(const uint64 character, Member& member, Channel& channel, const std::optional<RoomId> current)
 	{
 		if (!member.channels.insert(channel.definition.id).second)
 		{
 			return;
 		}
 
-		const RoomId room = channel.rooms.Add({ character, member.group, member.language });
+		const RoomMember roomMember{ character, member.group, member.language };
+		if (current)
+		{
+			channel.rooms.Restore(roomMember, *current);
+		}
+		const RoomId room = current ? *current : channel.rooms.Add(roomMember);
 		++channel.content[room].workers[member.worker];
 	}
 

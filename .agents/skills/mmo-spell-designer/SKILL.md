@@ -101,7 +101,8 @@ python .agents/skills/mmo-spell-designer/scripts/import_spell_icon.py `
 7. If the spell should be trainer-taught, inspect `trainers.data` and update the target trainer with `scripts/upsert_trainer_spell.py` or `scripts/remove_trainer_spell.py`.
 8. If the spell is talent-granted, inspect `talents.data` / `talent_tabs.data` and add or update the talent with `scripts/upsert_talent_entry.py` or adjust ranks with `scripts/edit_talent_ranks.py`.
 9. When a spell needs a brand-new icon, generate square source art with the available image-generation tool (`image_gen` in Codex, the image-generation connector in Claude Code), normalize it to `128x128`, and import it into `data/client/Interface/Icons/Spells/` with `scripts/import_spell_icon.py`. Prefer fully opaque icons unless transparency is intentionally part of the design.
-10. After applying, inspect the resulting spell again and verify the critical references, effect wiring, icon path, trainer teachability, and talent placement if applicable.
+10. Check the names: `python tools/localization/name_check.py` must print "All names are consistent." Texts mention other spells only as `$<id>n`, never by name. After renaming a spell, quests, tutorial and interface strings that name it have to follow; the check lists them.
+11. After applying, inspect the resulting spell again and verify the critical references, effect wiring, icon path, trainer teachability, and talent placement if applicable.
 </process>
 
 <validation>

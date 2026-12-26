@@ -25,7 +25,7 @@ namespace
 	struct ClaimFixture : MessageBusFixture
 	{
 		SessionNumbers numbers;
-		DirectoryService directory{ bus, numbers.GetRaise() };
+		DirectoryService directory{ bus, numbers.GetRaise(), numbers.GetFindNode() };
 
 		/// Kicks and answers, as "kick <worker>/<connection> <reason>", "open <n> yes" and "claim <n> yes".
 		Lines log;
@@ -37,6 +37,10 @@ namespace
 				bus.Handle<KickSession>(Endpoint::Worker(worker), [this, worker](Endpoint, const KickSession& message)
 				{
 					log.push_back("kick " + std::to_string(worker) + "/" + std::to_string(message.connection) + (message.hasReason ? " " + std::to_string(message.reason) : ""));
+				});
+				bus.Handle<KickCharacter>(Endpoint::Worker(worker), [this, worker](Endpoint, const KickCharacter& message)
+				{
+					log.push_back("kick character " + std::to_string(message.character) + " of " + std::to_string(worker));
 				});
 			}
 		}
@@ -674,4 +678,469 @@ TEST_CASE_METHOD(KeptFixture, "What the database cannot do before a kept charact
 		Report(NodeA, { { 1, 1 } });
 		CHECK(TakeLog() == Lines{ "forget 1: 10/1.1", "forget 2: 10/1.2", "claim 1 no" });
 	}
+}
+
+namespace
+{
+	/// The next hub. It has granted nothing yet, and the first worker has not come back.
+	struct ReturnFixture : KeptFixture
+	{
+		static constexpr CharacterStay Stay{ 5, 2 };
+
+		ReturnFixture()
+		{
+			SetNumbers(5, 5);
+			claims.Gather();
+		}
+
+		/// @param played The number somebody has got the character with last.
+		void SetNumbers(const uint64 number, const uint64 played)
+		{
+			numbers.numbers[Anna] = number;
+			numbers.played[Anna] = played;
+		}
+
+		void NodeHas(const CharacterStay& stay = Stay, const NodeId node = NodeA)
+		{
+			claims.OnNodeCharacter(LocalWorker, { node, LocalWorker * 10 + node - NodeA }, { Anna, stay });
+			Deliver();
+		}
+
+		void Keeps(const NodeId node, const CharacterStay& stay = Stay)
+		{
+			claims.OnKeptReturned(node, { Anna, stay });
+			Deliver();
+		}
+
+		void Has(const WorkerId worker, const uint64 claim, const uint64 session)
+		{
+			Tell(ClaimsReturned{ { { Anna, claim, session } } }, worker);
+		}
+
+		void Open(const std::vector<NodeId>& awaited = {})
+		{
+			claims.Open(awaited);
+			Deliver();
+		}
+	};
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Nobody gets a character before the services are open", "[directory_claims]")
+{
+	Claim(1);
+	CHECK(TakeLog() == Lines{ "claim 1 no" });
+	Open();
+	Claim(2);
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
+	CHECK(numbers.numbers[Anna] == 6);
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A character of a worker that does not come back is saved before it is free", "[directory_claims]")
+{
+	const bool isReportedEarly = GENERATE(false, true);
+	if (isReportedEarly)
+	{
+		// The node has noticed the loss before the hub said so.
+		Report(NodeA, { Stay });
+		CHECK(TakeLog().empty());
+	}
+	NodeHas();
+	LoseWorker();
+	Open();
+	Claim(1, OtherWorker);
+	if (!isReportedEarly)
+	{
+		CHECK(TakeLog().empty());
+		Report(NodeA, { Stay });
+	}
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	CHECK(numbers.numbers[Anna] == 7);
+}
+
+TEST_CASE_METHOD(ReturnFixture, "What only a node keeps is written", "[directory_claims]")
+{
+	Keeps(NodeB, { 5, 3 });
+	Keeps(NodeA);
+	Open();
+	Claim(1);
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 7" });
+	Written(NodeB, { 5, 3 });
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "What is older than the last session is not written", "[directory_claims]")
+{
+	SetNumbers(8, 8);
+	SECTION("The node keeps it") { Keeps(NodeA); }
+	SECTION("The node still has the character")
+	{
+		NodeHas();
+		Report(NodeA, { Stay });
+	}
+	Open();
+	Claim(1);
+	CHECK(TakeLog() == Lines{ "forget 1: 10/5.2", "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A character with a claim belongs to its worker", "[directory_claims]")
+{
+	claims.Open();
+	Claim(1, OtherWorker);
+	claims.Gather();
+	TakeLog();
+	NodeHas();
+	Keeps(NodeA);
+	CHECK(TakeLog() == Lines{ "forget 1: 10/5.2" });
+	Keeps(NodeB, { 6, 1 });
+	Tell(ReleaseCharacter{ Anna, 1, NodeB, OtherWorker * 10 + 1 }, OtherWorker);
+	CHECK(TakeLog().empty());
+	Open();
+
+	// It was given back while the hub was away, and one node had not confirmed everything.
+	claims.OnWorkerLinkLost(NodeB, { OtherWorker, OtherWorker * 10 + 1, {} });
+	Deliver();
+	CHECK(TakeLog() == Lines{ "write 2: 10/6.1 as 7" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A node that is lost again keeps nobody waiting", "[directory_claims]")
+{
+	NodeHas();
+	LoseNode(NodeA);
+	Open();
+	Claim(1);
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ClaimFixture, "The sessions of a worker that returned count", "[directory_accounts]")
+{
+	Tell(SessionsReturned{ { { Account, 1 }, { 8, 2 } } }, OtherWorker);
+	CHECK(TakeLog().empty());
+	Open(5);
+	CHECK(TakeLog() == Lines{ "kick 2/1 0" });
+	Close(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "open 5 yes" });
+
+	// Should two have the same account, one of them goes.
+	Tell(SessionsReturned{ { { 9, 3 } } }, OtherWorker);
+	Tell(SessionsReturned{ { { 9, 6 } } });
+	CHECK(TakeLog() == Lines{ "kick 1/6 0" });
+	Open(7, LocalWorker, 9);
+	CHECK(TakeLog() == Lines{ "kick 2/3 0" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A character a worker reports is taken", "[directory_claims]")
+{
+	Has(LocalWorker, 1, 5);
+	SECTION("until it is given back")
+	{
+		Open();
+		Claim(1, OtherWorker);
+		CHECK(TakeLog().empty());
+		Release(1);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	SECTION("also if that happens before the services are open")
+	{
+		Release(1);
+		Open();
+		Claim(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	SECTION("until the nodes have written what they keep for its worker")
+	{
+		Open();
+		LoseWorker();
+		Claim(1, OtherWorker);
+		Report(NodeA, { Stay });
+		CHECK(TakeLog().empty());
+		Report(NodeB);
+		CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+		Written(NodeA, Stay);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Of two workers with one character the later one keeps it", "[directory_claims]")
+{
+	const bool isLaterFirst = GENERATE(false, true);
+	Has(isLaterFirst ? OtherWorker : LocalWorker, 1, isLaterFirst ? 5 : 4);
+	CHECK(TakeLog().empty());
+	Has(isLaterFirst ? LocalWorker : OtherWorker, 1, isLaterFirst ? 4 : 5);
+	CHECK(TakeLog() == Lines{ "kick character 10 of 1" });
+	Open();
+	Release(1);
+	Claim(2);
+	CHECK(TakeLog().empty());
+	Release(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Whoever wants a character that may be on a missing node waits", "[directory_claims]")
+{
+	numbers.nodes[Anna] = NodeA;
+	LoseWorker();
+	Open({ NodeA });
+	Claim(1, OtherWorker);
+	CHECK(TakeLog().empty());
+
+	SECTION("The node does not have it")
+	{
+		claims.OnNodeReturned(NodeA);
+		Deliver();
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	SECTION("Another node returns first")
+	{
+		claims.OnNodeReturned(NodeB);
+		Deliver();
+		CHECK(TakeLog().empty());
+	}
+	SECTION("The node does not come back")
+	{
+		LoseNode(NodeA);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	}
+	SECTION("The node has it")
+	{
+		Claim(2, OtherWorker);
+		NodeHas();
+		claims.OnNodeReturned(NodeA);
+		Report(NodeA, { Stay });
+		CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+		Written(NodeA, Stay);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+		Release(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 2 yes" });
+	}
+	SECTION("The node keeps something of it")
+	{
+		Keeps(NodeA);
+		claims.OnNodeReturned(NodeA);
+		Deliver();
+		CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	}
+	SECTION("Nobody wants it any more")
+	{
+		Release(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 1 no" });
+		claims.OnNodeReturned(NodeA);
+		Deliver();
+		CHECK(TakeLog().empty());
+		Claim(3);
+		CHECK(TakeLog() == Lines{ "claim 3 yes" });
+	}
+	SECTION("The next one waits as well if the first has given up")
+	{
+		Claim(3);
+		Release(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 1 no" });
+		claims.OnNodeReturned(NodeA);
+		Deliver();
+		CHECK(TakeLog() == Lines{ "claim 3 yes" });
+	}
+	SECTION("The worker that wants it is lost")
+	{
+		LoseWorker(OtherWorker);
+		claims.OnNodeReturned(NodeA);
+		Claim(3);
+		CHECK(TakeLog() == Lines{ "claim 3 yes" });
+	}
+}
+
+TEST_CASE_METHOD(ReturnFixture, "The database is asked for the node only while one is missing", "[directory_claims]")
+{
+	SECTION("None is missing")
+	{
+		numbers.nodes[Anna] = NodeA;
+		Open();
+		Claim(1);
+		CHECK(numbers.nodeQuestions == 0);
+	}
+	SECTION("Another one is missing")
+	{
+		numbers.nodes[Anna] = NodeB;
+		Open({ NodeA });
+		Claim(1);
+		CHECK(numbers.nodeQuestions == 1);
+	}
+	SECTION("It has left in order")
+	{
+		Open({ NodeA });
+		Claim(1);
+		CHECK(numbers.nodeQuestions == 1);
+		claims.OnNodeReturned(NodeA);
+		Claim(1, OtherWorker);
+		CHECK(TakeLog() == Lines{ "claim 1 yes" });
+		Release(1);
+		CHECK(numbers.nodeQuestions == 1);
+	}
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Nobody gets a character if the database cannot say where it is", "[directory_claims]")
+{
+	Open({ NodeA });
+	numbers.isBroken = true;
+	Claim(1);
+	CHECK(TakeLog() == Lines{ "claim 1 no" });
+	Release(1);
+	numbers.isBroken = false;
+	Claim(2);
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "What the last hub had begun to have written is written", "[directory_claims]")
+{
+	SECTION("It was not done")
+	{
+		SetNumbers(6, 5);
+		Keeps(NodeB, { 5, 3 });
+		Keeps(NodeA);
+		Open();
+		CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 7" });
+		Written(NodeA, Stay);
+		CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 8" });
+	}
+	SECTION("Somebody has played since")
+	{
+		SetNumbers(7, 7);
+		Keeps(NodeA);
+		Open();
+		CHECK(TakeLog() == Lines{ "forget 1: 10/5.2" });
+	}
+	SECTION("Another node with something of it is late")
+	{
+		SetNumbers(6, 5);
+		Keeps(NodeB, { 5, 3 });
+		Open({ NodeA });
+		Claim(1);
+		CHECK(TakeLog().empty());
+		Keeps(NodeA);
+		claims.OnNodeReturned(NodeA);
+		Deliver();
+		CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 7" });
+	}
+	SECTION("It is done before the services open")
+	{
+		Written(NodeA, Stay);
+		Keeps(NodeA);
+		Open();
+		CHECK(TakeLog().empty());
+	}
+}
+
+TEST_CASE_METHOD(ReturnFixture, "All nodes with something of a character are waited for", "[directory_claims]")
+{
+	const bool isEarlierFirst = GENERATE(true, false);
+	NodeHas(isEarlierFirst ? Stay : CharacterStay{ 5, 3 }, isEarlierFirst ? NodeA : NodeB);
+	NodeHas(isEarlierFirst ? CharacterStay{ 5, 3 } : Stay, isEarlierFirst ? NodeB : NodeA);
+	LoseWorker();
+	Open();
+	Claim(1, OtherWorker);
+	Report(NodeA, { Stay });
+	CHECK(TakeLog().empty());
+	Report(NodeB, { { 5, 3 } });
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 7" });
+	Written(NodeB, { 5, 3 });
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Of two sessions only nodes know the later one is written", "[directory_claims]")
+{
+	Keeps(NodeA, { 4, 1 });
+	SECTION("It is kept")
+	{
+		Keeps(NodeB, { 5, 3 });
+		CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
+		Open();
+	}
+	SECTION("It is told of first")
+	{
+		Keeps(NodeB, { 5, 3 });
+		CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
+		Keeps(NodeA, { 4, 1 });
+		CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
+		Open();
+	}
+	SECTION("The node has the character")
+	{
+		NodeHas({ 5, 3 }, NodeB);
+		CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
+		LoseWorker();
+		Open();
+		Report(NodeA);
+		Report(NodeB, { { 5, 3 } });
+	}
+	CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 6" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "The database is slower than the node that has the character", "[directory_claims]")
+{
+	numbers.nodes[Anna] = NodeA;
+	numbers.areNodesHeld = true;
+	Open({ NodeA });
+	Claim(1);
+	Keeps(NodeA);
+	numbers.AnswerNodes();
+	Deliver();
+	CHECK(TakeLog().empty());
+	claims.OnNodeReturned(NodeA);
+	Deliver();
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A worker that returns and is lost again before the services open keeps nobody waiting", "[directory_claims]")
+{
+	Has(LocalWorker, 1, 5);
+	LoseWorker();
+	Open();
+	Report(NodeA, { Stay });
+	Report(NodeB);
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	Claim(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A later session does not wait for the worker of an earlier one", "[directory_claims]")
+{
+	NodeHas({ 4, 1 });
+	Keeps(NodeB, { 5, 3 });
+	LoseWorker();
+	Open();
+	CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 6" });
+	Report(NodeA, { { 4, 1 } });
+	CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Something of a character that turns up on another node is written", "[directory_claims]")
+{
+	NodeHas();
+	LoseWorker();
+	Open();
+	Report(NodeB, { { 5, 3 } });
+	Report(NodeA, { Stay });
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 7" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A node takes no character away from a worker that has it", "[directory_claims]")
+{
+	Has(OtherWorker, 1, 6);
+	NodeHas({ 6, 1 });
+	NodeHas({ 7, 1 });
+	Open();
+	Claim(2);
+	CHECK(TakeLog().empty());
+	Release(1, OtherWorker);
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
 }

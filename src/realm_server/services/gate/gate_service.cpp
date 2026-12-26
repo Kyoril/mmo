@@ -6,6 +6,8 @@
 
 #include "log/default_log_levels.h"
 
+#include <utility>
+
 namespace mmo
 {
 	namespace
@@ -20,20 +22,19 @@ namespace mmo
 	{
 		bus.Answer<VerifySession>(Self, [this](Endpoint, const VerifySession& request, const std::function<void(SessionVerified)>& answer)
 		{
-			const bool isAsked = m_loginServer.Verify(request,
-				[this, answer](const bool isVerified, const uint64 account, const uint8 gmLevel, const BigNumber& sessionKey, const std::vector<String>& features)
-				{
-					if (!isVerified)
-					{
-						answer({ VerifyResult::Refused });
-						return;
-					}
-					answer({ VerifyResult::Verified, account, gmLevel, sessionKey.asByteArray(), features, ++m_lastVerification });
-				});
-			if (!isAsked)
+			if (Verify(request, answer))
+			{
+				return;
+			}
+			if (m_wasLoggedIn)
 			{
 				answer({ VerifyResult::Unavailable });
+				return;
 			}
+
+			// The hub has just started. The clients whose worker is waiting for it come before the login server has let it in.
+			std::erase_if(m_waiting, [now = m_bus.GetNow()](const WaitingClient& client) { return now >= client.deadline; });
+			m_waiting.push_back({ request, answer, m_bus.GetNow() + VerifyLimit });
 		});
 		bus.Handle<WorkerLoad>(Self, [this](const Endpoint sender, const WorkerLoad& load)
 		{
@@ -75,6 +76,33 @@ namespace mmo
 			kick.reason = static_cast<uint8>(*reason);
 		}
 		m_bus.Send(Self, Endpoint::Service(ServiceId::Directory), kick);
+	}
+
+	bool GateService::Verify(const VerifySession& request, const std::function<void(SessionVerified)>& answer)
+	{
+		return m_loginServer.Verify(request,
+			[this, answer](const bool isVerified, const uint64 account, const uint8 gmLevel, const BigNumber& sessionKey, const std::vector<String>& features)
+			{
+				if (!isVerified)
+				{
+					answer({ VerifyResult::Refused });
+					return;
+				}
+				answer({ VerifyResult::Verified, account, gmLevel, sessionKey.asByteArray(), features, ++m_lastVerification });
+			});
+	}
+
+	void GateService::OnLoggedIn()
+	{
+		m_wasLoggedIn = true;
+		for (const WaitingClient& client : std::exchange(m_waiting, {}))
+		{
+			if (m_bus.GetNow() < client.deadline && !Verify(client.request, client.answer))
+			{
+				client.answer({ VerifyResult::Unavailable });
+			}
+		}
+		ReportWorkers();
 	}
 
 	void GateService::Update()

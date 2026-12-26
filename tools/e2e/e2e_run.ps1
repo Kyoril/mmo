@@ -323,7 +323,6 @@ try
 				) + $classArgs + $delayArgs)
 				WorkingDirectory = $s.RepoRoot
 				PassThru = $true
-				Wait = $true
 				RedirectStandardOutput = $stdout
 			}
 			if (Test-OnWindows)
@@ -331,6 +330,10 @@ try
 				$clientArgs.WindowStyle = "Hidden"
 			}
 			$process = Start-Process @clientArgs
+
+			# Not with -Wait, which waits for a hub that the scenario started as well. Without the handle there is no exit code.
+			$null = $process.Handle
+			$process.WaitForExit()
 
 			$exitCode = $process.ExitCode
 			if ($exitCode -eq $expected -or $attempts -ge 2)

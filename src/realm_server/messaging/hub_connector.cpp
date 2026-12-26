@@ -2,6 +2,8 @@
 
 #include "hub_connector.h"
 
+#include "hub_messages.h"
+
 #include "log/default_log_levels.h"
 
 #include <utility>
@@ -15,10 +17,15 @@ namespace mmo
 		m_client.ready.connect([this](const uint64 number)
 		{
 			const auto worker = static_cast<WorkerId>(number);
-			m_route = std::make_unique<BusLink>(*m_client.GetSession());
-			m_bus.SetWorker(worker);
-			m_bus.SetHubRoute(*m_route);
+			AddRoute(worker);
+			m_bus.Handle<ServicesOpen>(m_bus.GetWorker(), [&bus = m_bus](Endpoint, const ServicesOpen&) { bus.SetServicesOpen(true); });
 			ready(worker);
+		});
+		m_client.adopted.connect([this](const uint64 number)
+		{
+			const auto worker = static_cast<WorkerId>(number);
+			AddRoute(worker);
+			adopted(worker);
 		});
 		m_client.lost.connect([this]()
 		{
@@ -47,6 +54,13 @@ namespace mmo
 	{
 		RemoveRoute();
 		m_client.Stop();
+	}
+
+	void HubConnector::AddRoute(const WorkerId self)
+	{
+		m_route = std::make_unique<BusLink>(*m_client.GetSession());
+		m_bus.SetWorker(self);
+		m_bus.SetHubRoute(*m_route);
 	}
 
 	void HubConnector::RemoveRoute()

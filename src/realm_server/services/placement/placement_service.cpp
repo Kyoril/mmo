@@ -44,22 +44,33 @@ namespace mmo
 		constexpr GameTime CleanupInterval = constants::OneMinute;
 	}
 
-	PlacementService::PlacementService(MessageBus& bus, const ShardLimits& limits, IShardNodeLink& nodes, IsDungeon isDungeon, std::function<GameTime()> now)
+	PlacementService::PlacementService(MessageBus& bus, AsyncDungeonDatabase& database, const ShardLimits& limits, IShardNodeLink& nodes, IsDungeon isDungeon, std::function<GameTime()> now)
 		: m_bus(bus)
 		, m_isDungeon(std::move(isDungeon))
 		, m_relations(bus)
 		, m_shards(limits, nodes, *this, [this](const uint64 character, const uint64 other) { return m_relations.Get(character, other); }, now)
-		, m_groups(bus, m_shards)
-		, m_dungeons(m_shards.GetDirectory(), m_groups)
+		, m_records(database)
+		, m_groups(bus, m_shards, m_records)
+		, m_dungeons(m_shards.GetDirectory(), m_groups, m_records)
 		, m_now(std::move(now))
 		, m_queuePositionChanged(m_shards.queuePositionChanged.connect([this](const uint64 character, const uint32 position) { SendQueueMoved(character, position); }))
 		, m_queuePlaceReady(m_shards.queuePlaceReady.connect([this](const uint64 character) { SendQueueMoved(character, 0); }))
 		, m_closingNotice(m_shards.closingNotice.connect([this](const uint64 character, const ClosingNotice& notice) { SendClosingNotice(character, notice); }))
+		, m_placeReturned(m_shards.placeReturned.connect([this](const uint64 character, const bool isInWorld)
+		{
+			m_dungeons.OnReturned(character);
+			if (isInWorld)
+			{
+				m_dungeons.OnArrived(character);
+			}
+			m_groups.OnArrived(character);
+		}))
 	{
 		m_bus.Answer<PlaceCharacter>(Self, [this](const Endpoint sender, const PlaceCharacter& request, const PlacedAnswer& answer)
 		{
 			OnPlace(sender.GetWorker(), request, answer);
 		});
+		m_bus.Handle<PlaceReturned>(Self, [this](const Endpoint sender, const PlaceReturned& message) { OnPlaceReturned(sender.GetWorker(), message); });
 		m_bus.Answer<HoldPlace>(Self, [this](const Endpoint sender, const HoldPlace& request, const std::function<void(PlaceHeld)>& answer)
 		{
 			OnHold(sender.GetWorker(), request, answer);
@@ -68,6 +79,10 @@ namespace mmo
 		HandleSession<CharacterArrived>([this](const CharacterArrived& message)
 		{
 			m_shards.OnEntered(message.character);
+			if (m_shards.IsReturning(message.character))
+			{
+				return;
+			}
 			m_dungeons.OnArrived(message.character);
 			m_groups.OnArrived(message.character);
 			SendCountdown(message.character);
@@ -106,10 +121,51 @@ namespace mmo
 		HandleCommands();
 	}
 
+	void PlacementService::Load()
+	{
+		m_records.Load([this](const DungeonData& data) { m_dungeons.Restore(data); });
+	}
+
+	void PlacementService::Gather(const uint64 lastMove)
+	{
+		m_isGathering = true;
+		m_shards.Gather(lastMove);
+	}
+
+	void PlacementService::OnPlaceReturned(const WorkerId worker, const PlaceReturned& place)
+	{
+		m_sessions.insert_or_assign(place.character, Session{ worker, place.session });
+		if (place.instance.is_nil())
+		{
+			m_waited.push_back(place);
+			return;
+		}
+		m_shards.AddReturned(place);
+	}
+
+	void PlacementService::Open(const std::vector<NodeId>& awaited)
+	{
+		m_isGathering = false;
+		m_shards.Open(awaited);
+		for (const auto& ask : std::exchange(m_untilOpen, {}))
+		{
+			ask();
+		}
+
+		// The queue is gone. They ask for a place again and get in line anew if there is none.
+		for (const PlaceReturned& waited : std::exchange(m_waited, {}))
+		{
+			if (const auto session = m_sessions.find(waited.character); session != m_sessions.end() && session->second.id == waited.session)
+			{
+				SendQueueMoved(waited.character, 0);
+			}
+		}
+	}
+
 	void PlacementService::Update()
 	{
 		m_shards.Update();
-		if (m_now() >= m_nextCleanup)
+		if (m_now() >= m_nextCleanup && !m_shards.IsWaitingForNodes())
 		{
 			m_nextCleanup = m_now() + CleanupInterval;
 			m_dungeons.RemoveClosed();
@@ -142,6 +198,22 @@ namespace mmo
 			m_dungeons.SetEntrance(request.character, toEntrance(request.entrance));
 		}
 
+		if (m_isGathering)
+		{
+			m_untilOpen.push_back([this, worker, request, answer]()
+			{
+				if (FindSession(request.character, request.session, worker))
+				{
+					Place(request, answer);
+				}
+			});
+			return;
+		}
+		Place(request, answer);
+	}
+
+	void PlacementService::Place(const PlaceCharacter& request, const PlacedAnswer& answer)
+	{
 		if (m_isDungeon(request.map))
 		{
 			PlaceInDungeon(request, answer);

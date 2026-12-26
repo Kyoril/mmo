@@ -62,6 +62,7 @@ namespace mmo
 	{
 		m_hubRoute = &route;
 		m_hasServices = false;
+		m_areServicesOpen = false;
 		for (const auto& [id, subscribers] : m_subscribers)
 		{
 			SendSubscription(id);

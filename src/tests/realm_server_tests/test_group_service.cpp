@@ -817,3 +817,52 @@ TEST_CASE("A renamed member has the new name in the group", "[group]")
 	f.Send(RemoveFromGroup{ Anna, "Cord" });
 	CHECK(f.TakeWrites() == Lines{ "remove 7 3" });
 }
+
+TEST_CASE("A new hub shows each group once, with who is online", "[groups]")
+{
+	GroupFixture f;
+	f.Send(CharactersReturned{ { { Anna, 1, { "Anna", 1, 1, 1 }, true }, { Dora, 1, { "Dora", 1, 1, 1 }, true } } }, ServiceId::Directory);
+	f.Send(CharactersReturned{ { { Bert, 1, { "Bert", 1, 1, 1 }, true } } }, ServiceId::Directory, OtherWorker);
+	CHECK(f.TakeLog().empty());
+
+	f.groups.OnServicesOpen(f.time);
+	f.Deliver();
+	const std::string group = "group 7 loot 3/0/2: Anna*@1 Bert@2 Carl";
+	CHECK(f.TakeLog() == Lines{ "1: " + group, "2: " + group });
+
+	f.LogOut(Bert, OtherWorker);
+	CHECK(f.TakeLog() == Lines{ "1: group 7 loot 3/0/2: Anna*@1 Bert Carl" });
+}
+
+TEST_CASE("A leader who did not return is away since the services opened", "[groups]")
+{
+	GroupFixture f;
+	f.time += constants::OneHour;
+	f.Send(CharactersReturned{ { { Bert, 1, { "Bert", 1, 1, 1 }, true } } }, ServiceId::Directory);
+	f.groups.OnServicesOpen(f.time);
+	f.Deliver();
+
+	f.PassTime(GroupService::LeaderAwayLimit - constants::OneSecond);
+	CHECK(f.TakeWrites().empty());
+	f.PassTime(constants::OneSecond);
+	CHECK(f.TakeWrites() == Lines{ "leader 7 2" });
+}
+
+TEST_CASE("A worker hears of group changes that the last hub did not store", "[groups]")
+{
+	GroupFixture f;
+	f.Send(CharactersReturned{ { { Dora, 1, { "Dora", 1, 1, 1 }, true }, { Emil, 1, { "Emil", 1, 1, 1 }, true } } }, ServiceId::Directory);
+
+	// Dora is not in this group, and the other one does not exist.
+	f.Send(GroupReturned{ Party });
+	f.Send(GroupReturned{ 99 });
+	f.groups.OnServicesOpen(f.time);
+	f.Deliver();
+	Lines log = f.TakeLog();
+	std::ranges::sort(log);
+	CHECK(log == Lines{ "1: group 7 loot 3/0/2: Anna* Bert Carl", "1: group 99 disbanded" });
+
+	f.groups.OnServicesOpen(f.time);
+	f.Deliver();
+	CHECK(f.TakeLog().empty());
+}

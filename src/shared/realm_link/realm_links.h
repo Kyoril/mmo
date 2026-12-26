@@ -4,6 +4,7 @@
 
 #include "link_client.h"
 #include "link_pair.h"
+#include "node_report.h"
 #include "worker_id.h"
 
 #include "base/signal.h"
@@ -42,6 +43,10 @@ namespace mmo
 		/// Fired when a hub has let the node in, not after an interruption.
 		signal<void()> loggedIn;
 
+		/// Fired instead of loggedIn, after hubLost, when another hub has taken this node over. The links to the workers stay as they are. The hub knows
+		/// nothing about this node yet, so it has to be told.
+		signal<void()> adopted;
+
 		/// Fired once when the hub is given up. The links to the workers stay, and the node goes on trying to reach the hub.
 		signal<void()> hubLost;
 
@@ -71,6 +76,9 @@ namespace mmo
 
 		/// Whether there is a link to a worker, connected or not.
 		[[nodiscard]] bool IsLinked(const WorkerId worker) const { return m_workers.contains(worker); }
+
+		/// Gets the links to the workers.
+		[[nodiscard]] std::vector<NodeReport::Link> GetWorkerLinks() const;
 
 		/// Whether there is a connection to a worker now. What is sent without one may never arrive.
 		[[nodiscard]] bool IsConnected(WorkerId worker) const;

@@ -4,7 +4,7 @@ Two constants describe what a binary can say on the wire:
 
 | Constant | Defined in | Current |
 |---|---|---|
-| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 23 |
+| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 24 |
 | `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 60 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
@@ -104,6 +104,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 24 | 2026-12-26 | A new hub takes over workers and world nodes: `realm_link_packet::Resume` of who logs in has uint64 number behind the hub token. New `world_realm_packet::NodeReport` (node to hub, in parts): uint8 isLast, then four lists with a uint32 count: links (uint16 worker, uint64 link, 32 bytes secret), instances (16 bytes id, uint32 map), characters (uint64 character, uint16 worker, stay), kept stays (uint64 character, stay); a stay is as in `KeptStay`. `realm_world_packet::KeptSavesDone` has uint64 session number behind the `KeptStay` |
 | 23 | 2026-12-25 | A map change asks for its place first: world->realm `TeleportRequest` has uint32 number behind the character id and only asks; realm->world `TeleportAnswer` (uint64 character, uint32 number, uint8 isGranted) appended; a mail is a kept save: world->realm `MailDraft` starts with uint64 save, uint64 character, and the draft has uint64 id in place of the sender, realm->world `MailDraftResult` has uint64 save behind the character |
 | 22 | 2026-12-25 | Confirmed saves: `CharacterData`, `QuestData`, `SaveInventoryItems`, `DeleteInventoryItems` and `PetData` (world->realm) start with uint64 save, the inventory packets lose their operation id; realm->world `SaveDone` instead of `InventoryOperationResult`; `PlayerCharacterJoin` has uint64 session and uint32 stay behind the character data; `WorkerLinkLost` lists what the node keeps; new realm->world `WriteKept`, `ForgetKept`, `KeptSavesDone` and world->realm `KeptSaves`, `KeptWritten` |
 | 21 | 2026-12-25 | realm->login `Workers` (0x05): address, port, players and limit of every worker of a realm that consists of several processes, from which the login server chooses the address in the realm list |

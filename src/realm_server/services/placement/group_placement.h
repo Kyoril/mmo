@@ -4,6 +4,7 @@
 
 #include "messaging/message_bus.h"
 #include "services/groups/group_messages.h"
+#include "dungeon_records.h"
 #include "shard_service.h"
 
 #include <functional>
@@ -28,9 +29,12 @@ namespace mmo
 		};
 
 	public:
-		explicit GroupPlacement(MessageBus& bus, ShardService& shards);
+		explicit GroupPlacement(MessageBus& bus, ShardService& shards, DungeonRecords& records);
 
 	public:
+		/// A group had a dungeon open at the last start. The group service tells who is in it.
+		void Restore(uint64 group, MapId map, const InstanceId& instance);
+
 		/// A character arrived on a map. Its group gathers, also if nobody of it was in the world before.
 		void OnArrived(uint64 character);
 
@@ -53,7 +57,7 @@ namespace mmo
 		/// Gets the members of every group that has a dungeon open.
 		[[nodiscard]] std::vector<uint64> GetBound(const InstanceId& instance) const;
 
-		/// Forgets the dungeons that are closed.
+		/// Forgets the dungeons that are closed, and those of groups that do not exist any more.
 		void RemoveBindings(const std::function<bool(const InstanceId& instance)>& isClosed);
 
 	private:
@@ -61,6 +65,7 @@ namespace mmo
 
 	private:
 		ShardService& m_shards;
+		DungeonRecords& m_records;
 		std::unordered_map<uint64, KnownGroup> m_groups;
 
 		/// The group of every character that is in one.

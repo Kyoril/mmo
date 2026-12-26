@@ -216,6 +216,9 @@ namespace mmo
 		/// Tells the hub which maps this node hosts and how many players it carries.
 		void AnnounceMaps();
 
+		/// Tells a hub that has taken this node over what there is.
+		void ReportToHub();
+
 		/// Removes the characters and reservations of a worker that is lost.
 		void RemoveWorker(WorkerId worker, uint64 link);
 

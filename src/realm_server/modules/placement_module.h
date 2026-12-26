@@ -31,6 +31,9 @@ namespace mmo
 
 		void RegisterPacketHandlers(Player& player, Player::PacketHandlerHandleContainer& handlers) override;
 
+		/// @copydoc RealmModule::OnHubReturned
+		void OnHubReturned(Player& player) override;
+
 	private:
 		/// Handlers of game master commands may only be called for those who may use them.
 		using CommandHandler = PacketParseResult (PlacementModule::*)(Player&, game::IncomingPacket&);

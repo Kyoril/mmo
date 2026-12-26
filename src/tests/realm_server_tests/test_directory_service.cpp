@@ -31,11 +31,11 @@ namespace
 			const Endpoint listener = Endpoint::Service(ServiceId::Channels);
 			bus.Subscribe<CharacterOnline>(listener, [this](const CharacterOnline& event)
 			{
-				events.push_back("online " + event.profile.name + (event.profile.level != 1 ? "(" + std::to_string(event.profile.level) + ")" : "") + " " + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
+				events.push_back((event.isReturning ? "back online " : "online ") + event.profile.name + (event.profile.level != 1 ? "(" + std::to_string(event.profile.level) + ")" : "") + " " + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
 			});
 			bus.Subscribe<CharacterInWorld>(listener, [this](const CharacterInWorld& event)
 			{
-				events.push_back("world " + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
+				events.push_back((event.isReturning ? "back in world " : "world ") + std::to_string(event.character) + " " + std::to_string(event.worker) + "/" + std::to_string(event.session));
 			});
 			bus.Subscribe<CharacterLevelChanged>(listener, [this](const CharacterLevelChanged& event)
 			{
@@ -406,4 +406,62 @@ TEST_CASE_METHOD(DirectoryFixture, "The characters of a lost worker go offline b
 	CHECK(Find("Bert") == "20@2");
 	CHECK(Find("Carla") == "30@2");
 	CHECK(Find("Dora") == "40@2");
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "The characters of a worker that returned are online, which is no news", "[directory]")
+{
+	CharactersReturned returned;
+	returned.characters.push_back({ 10, 1, { "Anna", 5, 2, 3 }, true });
+	returned.characters.push_back({ 11, 2, { "Bert", 1, 2, 3 }, false });
+	Tell(returned, OtherWorker);
+	CHECK(events == std::vector<std::string>{ "back online Anna(5) 10 2/1", "back in world 10 2/1", "back online Bert 11 2/2" });
+	CHECK(Find("Anna") == "10@2");
+
+	events.clear();
+	Tell(CharacterReachedWorld{ 11, 2 }, OtherWorker);
+	Leave(10, 1, OtherWorker);
+	CHECK(events == std::vector<std::string>{ "world 11 2/2", "offline 10 2/1" });
+	Enter(10, 3, "Anna");
+	CHECK(events.back() == "online Anna 10 1/3");
+}
+
+TEST_CASE("A worker reports the characters its sessions play now", "[directory]")
+{
+	MessageBusFixture f;
+	std::vector<CharactersReturned> reports;
+	f.bus.Handle<CharactersReturned>(Endpoint::Service(ServiceId::Directory), [&reports](Endpoint, const CharactersReturned& message) { reports.push_back(message); });
+	SessionPresence presence{ f.bus, LocalWorker };
+	presence.SetCharacter(1, 10, { "Anna", 1, 2, 3 });
+	presence.SetCharacter(2, 11, { "Bert", 1, 2, 3 });
+	presence.SetCharacter(3, 12, { "Carl", 1, 2, 3 });
+	presence.ReachWorld(2);
+	presence.SetLevel(2, 7);
+	presence.ClearCharacter(1);
+	presence.Report();
+	presence.ClearCharacter(3);
+	f.Deliver();
+
+	REQUIRE(reports.size() == 1);
+	const std::vector<CharactersReturned::Entry>& characters = reports[0].characters;
+	REQUIRE(characters.size() == 2);
+	CHECK(characters[0].character == 11);
+	CHECK(characters[0].session == 2);
+	CHECK(characters[0].profile.name == "Bert");
+	CHECK(characters[0].profile.level == 7);
+	CHECK(characters[0].profile.classId == 3);
+	CHECK(characters[0].isInWorld);
+	CHECK(characters[1].character == 12);
+	CHECK_FALSE(characters[1].isInWorld);
+
+	// Many come in parts, the later sessions last.
+	for (uint64 session = 100; session < 600; ++session)
+	{
+		presence.SetCharacter(session, session, { "Many", 1, 2, 3 });
+	}
+	reports.clear();
+	presence.Report();
+	f.Deliver();
+	REQUIRE(reports.size() == 3);
+	CHECK(reports[0].characters.size() == 200);
+	CHECK(reports[2].characters.back().session == 599);
 }

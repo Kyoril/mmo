@@ -12,10 +12,26 @@
 
 namespace mmo
 {
-	CharacterClaims::CharacterClaims(MessageBus& bus, AfterWrites afterWrites)
+	CharacterClaims::CharacterClaims(MessageBus& bus, AfterWrites afterWrites, StoreNode storeNode)
 		: m_bus(bus)
 		, m_afterWrites(std::move(afterWrites))
+		, m_storeNode(std::move(storeNode))
 	{
+	}
+
+	void CharacterClaims::Report() const
+	{
+		std::vector<ClaimsReturned::Entry> claims;
+		claims.reserve(m_held.size() + m_writing.size());
+		for (const auto& [character, held] : m_held)
+		{
+			claims.push_back({ character, held.claim, held.session });
+		}
+		for (const auto& [claim, entry] : m_writing)
+		{
+			claims.push_back(entry);
+		}
+		ForEachPart(claims, [this](std::vector<ClaimsReturned::Entry> part) { m_bus.Send(m_bus.GetWorker(), Endpoint::Service(ServiceId::Directory), ClaimsReturned{ std::move(part) }); });
 	}
 
 	void CharacterClaims::Claim(const uint64 character, Completed completed)
@@ -60,6 +76,7 @@ namespace mmo
 		// What the one before may keep is older than what the character starts with now.
 		it->second.keeper = 0;
 		it->second.node = node;
+		m_storeNode(character, it->second.session, node);
 		return { it->second.session, ++it->second.stays };
 	}
 
@@ -114,10 +131,14 @@ namespace mmo
 		}
 
 		// The next owner may be another worker, which would read the old data.
-		++m_writing;
+		if (held->second.stays > 0 && held->second.keeper == 0)
+		{
+			m_storeNode(held->first, held->second.session, 0);
+		}
+		m_writing.emplace(held->second.claim, ClaimsReturned::Entry{ held->first, held->second.claim, held->second.session });
 		m_afterWrites(held->first, [this, character = held->first, claim = held->second.claim, keeper = held->second.keeper, link = held->second.link]()
 		{
-			--m_writing;
+			m_writing.erase(claim);
 			Release(character, claim, keeper, link);
 		});
 		return m_held.erase(held);

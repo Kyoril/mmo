@@ -154,3 +154,20 @@ TEST_CASE("Once the shutdown is due the manager refuses to schedule or cancel", 
 	CHECK(recorder.dueCount == 1);
 	CHECK(recorder.announcements.size() == announcementCount);
 }
+
+TEST_CASE("A shutdown of another process goes on with the next mark", "[shutdown]")
+{
+	FakeTimers timers;
+	ShutdownManager manager(timers.Clock(), timers.Scheduler());
+	Recorder recorder(manager);
+	const GameTime start = timers.now;
+
+	CHECK(manager.Resume(20500));
+	CHECK(recorder.announcements.empty());
+	CHECK(manager.GetRemainingSeconds() == 21);
+	timers.AdvanceTo(start + 5500);
+	CHECK(recorder.announcements == std::vector<uint32>{ 15 });
+	timers.AdvanceTo(start + 20500);
+	CHECK(recorder.dueCount == 1);
+	CHECK_FALSE(manager.Resume(1000));
+}

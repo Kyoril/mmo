@@ -29,6 +29,7 @@ Important top-level `SpellEntry` fields:
 - `$t0` number of ticks of a periodic effect (duration / amplitude)
 - `$d` / `$D` spell duration, `$i0` / `$I0` tick interval (lower case = precise)
 - `$152s0` reads the value from spell 152 instead, at the reader's level clamped to spell 152's own level range. Use it whenever a spell's numbers live in a triggered, proc'd or companion spell (Fire Barrage 150 reads its projectile 152)
+- `$n` the name of the spell itself, `$77n` the name of spell 77, in the reader's language. **Never write the name of another spell, talent or aura into a spell text**, in no language: write `$77n`. German puts it in quotation marks (`„$77n“`), Russian in `«$77n»` (it is not declined, so give it a carrier word: `способности «$77n»`), English and French use none
 - `$$` is a literal dollar sign
 
 Broken placeholders (unknown token, unknown spell id) are written back verbatim. `tools/tests/test_spell_text_placeholders.py` lints every spell text, so run it after editing descriptions.

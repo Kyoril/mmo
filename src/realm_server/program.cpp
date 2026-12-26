@@ -200,9 +200,13 @@ namespace mmo
 		auto ioWork = std::make_unique<asio::io_context::work>(ioService);
 
 		const RealmContext context{ ioService, timerQueue, config, project, messageBus, *linkPort, *bindAddress, isStopping };
+		std::unique_ptr<HubRecords> hubRecords;
 		std::unique_ptr<Hub> hub;
 		std::unique_ptr<Worker> worker;
 		int32 exitCode = 0;
+
+		// A hub that is told to end leaves the realm to the next one, unless the realm itself ends.
+		const auto isRealmOver = [&hub, hasWorker]() { return hasWorker || hub->IsRealmEnding(); };
 
 		const auto close = [&]()
 		{
@@ -218,7 +222,7 @@ namespace mmo
 			}
 			if (hub)
 			{
-				hub->Close();
+				hub->Close(isRealmOver());
 			}
 			peerLinks.Stop();
 			hubConnector.Stop();
@@ -248,6 +252,11 @@ namespace mmo
 			{
 				ILOG("The hub has let this process in as worker " << self);
 				isLoggedIn = true;
+			});
+			hubConnector.adopted.connect([&worker](const WorkerId self)
+			{
+				ILOG("Another hub has taken this process over as worker " << self);
+				worker->ReportToHub();
 			});
 			hubConnector.peersChanged.connect([&peerLinks](const std::vector<KnownPeer>& peers) { peerLinks.SetPeers(peers); });
 			hubConnector.hubLost.connect([]() { WLOG("The hub is lost. The players of this worker go on playing without its services until it returns"); });
@@ -287,7 +296,17 @@ namespace mmo
 
 		if (hasHub)
 		{
-			hub = std::make_unique<Hub>(context, *databases);
+			hubRecords = std::make_unique<HubRecords>(databases->hub, !hasWorker);
+			hubRecords->Load();
+			while (!hubRecords->IsLoaded() && !isStopping)
+			{
+				ioService.run_one();
+			}
+			if (isStopping)
+			{
+				return stopEarly();
+			}
+			hub = std::make_unique<Hub>(context, *databases, *hubRecords);
 			if (!hub->IsUsable())
 			{
 				ELOG("No secure random numbers available, world nodes could not log in");
@@ -308,18 +327,36 @@ namespace mmo
 		{
 			return stopEarly();
 		}
-		if ((hub && !hasWorker && !hub->OpenForWorkers()) || (hub && !hub->Open()) || (worker && !worker->Open()))
+		if (hub && !hasWorker && !hub->OpenForWorkers())
+		{
+			return 1;
+		}
+		if (hub && !hub->Gather())
+		{
+			return stopEarly();
+		}
+		if ((hub && !hub->Open()) || (worker && !worker->Open()))
 		{
 			return 1;
 		}
 
 		// Whatever is in this process ends one after the other: the players are logged out first, then the nodes are told to go.
 		// Until all of it is done the database keeps running, so what the nodes send back is still written.
-		stopRealm = [&hub, &worker]()
+		stopRealm = [&hub, &worker, &isRealmOver, &close, &ioService]()
 		{
-			if (hub)
+			if (hub && worker)
 			{
 				hub->StopNow();
+			}
+			else if (hub)
+			{
+				if (isRealmOver())
+				{
+					ILOG("The realm is shutting down already");
+					return;
+				}
+				ILOG("Only the hub ends. Workers and world nodes go on without it and wait for the next one");
+				ioService.post(close);
 			}
 			else
 			{

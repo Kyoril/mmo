@@ -101,3 +101,14 @@ TEST_CASE("TimeOfDayManager clamps the transition length", "[time_of_day]")
 	manager.SetTimeOfDay(constants::OneHour, 10 * 60 * 1000);
 	CHECK(notifiedTransition == MaxTimeOfDayTransitionMs);
 }
+
+TEST_CASE("The offset of another process is taken without telling anybody", "[time_of_day]")
+{
+	TimeOfDayManager manager([]() { return constants::OneHour * 23; });
+	uint32_t changes = 0;
+	manager.timeOfDayChanged.connect([&changes](GameTime, uint32) { ++changes; });
+	manager.Restore(constants::OneHour * 2);
+	CHECK(manager.IsOverridden());
+	CHECK(manager.GetTimeOfDay() == constants::OneHour);
+	CHECK(changes == 0);
+}
