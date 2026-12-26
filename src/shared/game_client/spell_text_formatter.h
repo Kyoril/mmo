@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "base/localization.h"
 #include "base/typedefs.h"
 #include "client_data/project.h"
 
@@ -15,6 +16,9 @@ namespace mmo
 	{
 		/// Level of the unit reading the tooltip. Clamped per spell to its base and max level.
 		int32 level = 1;
+
+		/// Locale of the reader, for the name token ("$152n").
+		LocaleIndex locale = LocaleIndex::enUS;
 
 		/// Resolves a spell id to its entry, for placeholders that reference another spell
 		/// ("$152s0") and for periodic trigger totals. May be empty, then such references
@@ -77,6 +81,9 @@ namespace mmo
 	/// |           | uses the rounded one for whole values and the precise one without trailing |
 	/// |           | zeros otherwise ("2 seconds", "1.5 seconds")                               |
 	/// | i / I     | tick interval of an effect, precise / rounded like d / D                   |
+	/// | n / N     | name of the spell in the reader's locale. Texts that mention another spell    |
+	/// |           | must use it ("$77n") instead of writing the name out, so that the name in the |
+	/// |           | text is always the name the spell has                                      |
 	/// | $         | a literal '$'                                                              |
 	///
 	/// Unknown tokens and references to unknown spells are written back unchanged, so a typo
