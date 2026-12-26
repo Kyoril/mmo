@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "prop_kit_job.h"
+#include "placement_reach_job.h"
 
 #include "assets/asset_registry.h"
 #include "binary_io/reader.h"
@@ -1079,6 +1080,24 @@ namespace mmo
 			for (const json& entry : *areasIt)
 			{
 				success = setAreas(entry) && success;
+			}
+		}
+
+		// A placed model may reach far over the page its origin lies in. Last, when all models are written.
+		if (placeIt != job.end())
+		{
+			std::set<String> worlds;
+			for (const json& entry : *placeIt)
+			{
+				String world;
+				if (entry.is_object() && readString(entry, "world", world, false) && !world.empty())
+				{
+					worlds.insert(world);
+				}
+			}
+			for (const String& world : worlds)
+			{
+				success = BakePlacementReach("Worlds/" + world + "/" + world) && success;
 			}
 		}
 
