@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+# Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+"""Guards the rooms of Haven's houses against portal culling hiding what the camera sees.
+
+A camera inside a room volume sees that room and, through its portals, the outside. So a volume that
+reaches out of the walls hides the town from a camera in the street, and a floor, stair or wall that
+belongs to another group than the room vanishes from inside. Both had happened: the volumes were made of
+4 m floor tiles, and the floors and stairs of the houses belonged to the town.
+
+From points all over every room volume this looks in fixed directions and takes the first surface that
+is drawn. It must belong to the room, unless the view goes through one of the room's portals.
+
+Skips rather than fails when the data submodules are unavailable.
+
+	python tools/tests/test_haven_rooms_data.py
+"""
+
+import functools
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import world_fixtures  # noqa: F401,E402
+
+import numpy as np  # noqa: E402
+
+from worldkit.formats.hmsh import parse_hmsh  # noqa: E402
+from worldkit.formats.hwmo import parse_hwmo  # noqa: E402
+
+CLIENT = Path(__file__).resolve().parents[2] / "data" / "client"
+TOWN = "Models/Haven/Haven_Town.hwmo"
+# Alpha-tested cards and ropes: not walls, and drawn over what lies behind them.
+SEE_THROUGH = ("Vine", "Plants", "Foliage", "Rope")
+# The camera counts as standing in both rooms this close to a portal (PortalDoorwayDistance).
+DOORWAY = 0.5
+# Wall pieces meet with hairline gaps. A view through one of them is not a hole.
+MAX_HIDDEN_SHARE = 0.005
+
+
+def rotation_matrix(q):
+	w, x, y, z = q
+	return np.array([
+		[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+		[2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+		[2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+
+
+@functools.lru_cache(None)
+def mesh_triangles(path):
+	subs = [s for s in parse_hmsh(CLIENT / path).submeshes if s.visible and len(s.indices) and not any(word in s.material for word in SEE_THROUGH)]
+	if not subs:
+		return np.zeros((0, 3, 3)), np.zeros(0, bool)
+	triangles = np.concatenate([s.positions[s.indices.reshape(-1, 3)].astype(np.float64) for s in subs])
+	return triangles, np.concatenate([np.full(len(s.indices) // 3, "Glass" in s.material) for s in subs])
+
+
+def placed(refs, offset):
+	"""Triangles of the references in the house's space, and which of them are two-sided (window glass)."""
+	triangles, glass = [np.zeros((0, 3, 3))], [np.zeros(0, bool)]
+	for ref in refs:
+		if ref.visible:
+			mesh, two_sided = mesh_triangles(ref.mesh)
+			mesh = mesh @ (rotation_matrix(ref.rotation) * np.array(ref.scale)).T + np.array(ref.position) - offset
+			triangles.append(mesh[:, ::-1] if np.prod(ref.scale) < 0 else mesh)
+			glass.append(two_sided)
+	return np.concatenate(triangles), np.concatenate(glass)
+
+
+def directions():
+	flat = [(np.cos(a), 0.0, np.sin(a)) for a in np.arange(12) * np.pi / 6 + 0.11]
+	steep = [(np.cos(a) * 0.7, y, np.sin(a) * 0.7) for a in np.arange(4) * np.pi / 2 + 0.4 for y in (-0.7, 0.7)]
+	return [np.array(d) / np.linalg.norm(d) for d in flat + steep + [(0.03, 1.0, 0.02), (0.03, -1.0, 0.02)]]
+
+
+def first_hits(eyes, direction, triangles, two_sided):
+	"""Index of the first drawn triangle each eye sees in the direction, -1 for none, and its distance."""
+	facing = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]) @ direction
+	drawn = np.nonzero((facing < -1e-9) | (two_sided & (np.abs(facing) > 1e-9)))[0]
+	helper = np.array([0.0, 1.0, 0.0]) if abs(direction[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+	u = np.cross(helper, direction)
+	u /= np.linalg.norm(u)
+	axes = np.stack([u, np.cross(direction, u), direction], axis=1)
+	t, points = triangles[drawn] @ axes, eyes @ axes
+	low, high = t[:, :, :2].min(axis=1), t[:, :, :2].max(axis=1)
+	hits, distances = np.full(len(eyes), -1), np.full(len(eyes), np.inf)
+	for i, p in enumerate(points):
+		near = np.nonzero((low <= p[:2]).all(axis=1) & (high >= p[:2]).all(axis=1) & (t[:, :, 2].max(axis=1) > p[2]))[0]
+		a, b, c = t[near, 0], t[near, 1], t[near, 2]
+		area = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+		wb = ((p[0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (p[1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / area
+		wc = ((b[:, 0] - a[:, 0]) * (p[1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (p[0] - a[:, 0])) / area
+		depth = a[:, 2] + wb * (b[:, 2] - a[:, 2]) + wc * (c[:, 2] - a[:, 2]) - p[2]
+		depth[(wb < 0) | (wc < 0) | (wb + wc > 1) | (depth <= 1e-4)] = np.inf
+		if len(depth) and np.isfinite(depth.min()):
+			hits[i], distances[i] = drawn[near[depth.argmin()]], depth.min()
+	return hits, distances
+
+
+def through_portal(eyes, direction, portal):
+	"""Which eyes look through the portal, or stand in its doorway. Portals of the houses are upright and
+	parallel to an axis."""
+	low, high = portal.min(axis=0), portal.max(axis=0)
+	axis = int(np.argmin(high - low))
+	others = [i for i in range(3) if i != axis]
+	distance = low[axis] - eyes[:, axis]
+	doorway = (np.abs(distance) <= DOORWAY) & ((eyes >= low - DOORWAY) & (eyes <= high + DOORWAY))[:, others].all(axis=1)
+	if abs(direction[axis]) < 1e-9:
+		return doorway
+	along = distance / direction[axis]
+	at = eyes + direction * along[:, None]
+	return doorway | ((along > 0) & ((at >= low - 0.05) & (at <= high + 0.05))[:, others].all(axis=1))
+
+
+@world_fixtures.requires_live_data
+class HavenRoomsDataTest(unittest.TestCase):
+	@classmethod
+	def setUpClass(cls):
+		town = parse_hwmo(CLIENT / TOWN)
+		cls.town = town
+		cls.houses = {}
+		for child in town.children:
+			model = parse_hwmo(CLIENT / child.model)
+			if any(group.interior for group in model.groups):
+				cls.houses[Path(child.model).stem] = (model, np.array(child.position))
+
+	def test_five_houses_can_be_entered(self):
+		self.assertEqual(sorted(self.houses), [f"Haven_House_{n}" for n in ("03", "07", "08", "13", "16")])
+
+	def test_a_camera_in_a_room_sees_only_the_room_and_what_its_portals_show(self):
+		for name, (model, offset) in self.houses.items():
+			with self.subTest(house=name):
+				rooms = [group for group in model.groups if group.interior]
+				self.assertEqual(len(rooms), 1, "storeys see each other's floors and ceilings: one group holds them all")
+				room = rooms[0]
+				self.assertTrue(room.volumes)
+				portals = [np.array(model.portals[portal]) for portal, _ in room.portal_links]
+				inside, inside_glass = placed(room.mesh_refs, np.zeros(3))
+				low, high = np.array(room.volumes).min(axis=(0, 1)) - 1, np.array(room.volumes).max(axis=(0, 1)) + 1
+				near = [ref for group in self.town.groups for ref in group.mesh_refs if (np.abs(np.array(ref.position) - offset) < 30).all()]
+				outside = [placed([ref for group in model.groups if not group.interior for ref in group.mesh_refs], np.zeros(3)), placed(near, offset)]
+				others, others_glass = np.concatenate([t for t, _ in outside]), np.concatenate([g for _, g in outside])
+				# Further away they can only be seen past the room, which counts as hidden anyway.
+				close = ((others.min(axis=1) < high) & (others.max(axis=1) > low)).all(axis=1)
+				triangles = np.concatenate([inside, others[close]])
+				two_sided = np.concatenate([inside_glass, others_glass[close]])
+
+				eyes = np.concatenate([np.stack(np.meshgrid(*(np.linspace(a, b, n) for a, b, n in zip(*volume, (4, 2, 3)))), axis=-1).reshape(-1, 3) for volume in room.volumes])
+				hidden, looks = [], 0
+				for direction in directions():
+					hits, distances = first_hits(eyes, direction, triangles, two_sided)
+					seen = (hits >= 0) & (hits < len(inside))
+					for portal in portals:
+						seen |= through_portal(eyes, direction, portal)
+					looks += len(eyes)
+					hidden += [(eyes[i].round(2).tolist(), direction.round(2).tolist(), round(float(distances[i]), 2)) for i in np.nonzero(~seen)[0]]
+				self.assertLessEqual(len(hidden) / looks, MAX_HIDDEN_SHARE, f"{len(hidden)} of {looks} views are culled, e.g. (eye, direction, distance) {hidden[:3]}")
+
+
+if __name__ == "__main__":
+	unittest.main()
