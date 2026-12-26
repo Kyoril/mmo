@@ -571,6 +571,10 @@ namespace mmo
 		/// windows that depend on it.
 		void AbandonNodeRequests();
 
+		/// Forgets everything that belongs to the character and the connection of the world being left. The
+		/// systems outlive the world state, and after a lost connection no packet of the server tidies them up.
+		void ResetSessionState();
+
 		/// The next world node shows the character: it takes over the values, everything else goes.
 		/// @param packet Reads the creation block of the character.
 		/// @return False if the block is malformed.
