@@ -6,6 +6,7 @@
 		{"text": "spells:1152 description", "name": "Strike", "reason": "the verb, not the spell"},
 		{"text": "units:206 greeting_text", "name": "Mallow", "locale": "deDE", "reason": "the plant (marshmallow root), not the creature"},
 		{"text": "units:23 subname", "name": "Tester", "locale": "deDE", "reason": "somebody who tests, not the Slapped Tester"},
-		{"text": "triggers:97 actions[0].texts", "name": "Market", "locale": "ruRU", "reason": "market day, not the zone"}
+		{"text": "triggers:97 actions[0].texts", "name": "Market", "locale": "ruRU", "reason": "market day, not the zone"},
+		{"text": "triggers:117 actions[0].texts", "name": "dein", "locale": "deDE", "reason": "Malrik talks to the imp, not to the player"}
 	]
 }

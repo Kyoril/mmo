@@ -67,6 +67,13 @@ class LocalizedNamesTest(unittest.TestCase):
 	def test_the_same_name_has_one_translation(self):
 		self.assertEqual(problems(STRIKE, Text("spells", 3, "name", "Ruthless Strike", {"deDE": "Schonungsloser Schlag"})), ["same-name"])
 
+	def test_german_addresses_the_player_formally(self):
+		def quest(german):
+			return Text("quests", 5, "detailstext", "You did well. Take your blade.", {"deDE": german})
+		self.assertEqual(problems(quest("Gut gemacht. Nehmt Eure Klinge. Dies dient der Direktion.")), [])
+		self.assertEqual(problems(quest("Du warst gut. Nehmt die Klinge.")), ["address"])
+		self.assertEqual(problems(quest("Gut gemacht. Nimm deine Klinge.")), ["address"])
+
 	def test_exceptions_apply_and_are_reported_when_unused(self):
 		quest = Text("quests", 5, "objectivestext", "Return to Thalric Stonehammer.", {"deDE": "Kehrt zu Meister Thalric zurück."})
 		row = {"text": "quests:5 objectivestext", "name": "Thalric Stonehammer", "locale": "deDE", "reason": "test"}

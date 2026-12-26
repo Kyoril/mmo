@@ -18,6 +18,8 @@ check in the gate. Rules, by the word in square brackets:
             English contains its translated name in the translation. Words are compared by their stem,
             so declined forms pass.
 [person]    The same for a part of a creature's name ("Stonehammer" for Thalric Stonehammer).
+[address]   German texts say Ihr/Euch to the player, never du/dich/dein. A singular command without such a
+            word ("Dann halt still") is not found, read for it.
 
 Quests, gossip and the like cannot use a placeholder: the client does not know names of creatures or
 items before it has asked the server for them. That is why these are compared.
@@ -46,6 +48,8 @@ CATALOGS = ("spells", "items", "units", "objects", "quests", "gossip_menus", "zo
 	"emotes", "skills", "attributes", "triggers", "pets")
 NAMED = ("spells", "items", "units", "objects", "quests", "zones")
 NAME_TOKEN = re.compile(r"\$(\d*)[nN]")
+# Words that only fit somebody one is on first-name terms with
+INFORMAL = re.compile(r"\b(?:du|dich|dir|dein(?:e[mnrs]?)?)\b", re.IGNORECASE)
 # Articles and prepositions: a name keeps its identity without them
 SMALL_WORDS = set("der die das des dem den und of the von vom zum zur im in am le la les de du des d l et a au aux un une mit pour".split())
 
@@ -240,9 +244,16 @@ class Checker:
 						yield "[person] {} {}: \"{}\" is part of {}, not so in: {}".format(
 							text, locale, part, " or ".join('"' + option + '"' for option in options), _excerpt(value))
 
+	def informal_address(self):
+		for text in self.texts:
+			value = text.translations.get("deDE", "")
+			for word in sorted({word.lower() for word in INFORMAL.findall(value)}):
+				if not self._excepted(text, word, "deDE"):
+					yield "[address] {} deDE: \"{}\" instead of Ihr/Euch: {}".format(text, word, _excerpt(value))
+
 	def problems(self):
 		"""Every problem as one line."""
-		found = [*self.spell_texts(), *self.same_names(), *self.name_mentions(), *self.person_mentions()]
+		found = [*self.spell_texts(), *self.same_names(), *self.name_mentions(), *self.person_mentions(), *self.informal_address()]
 		for key in self.exceptions:
 			if key not in self.used:
 				found.append("[exception] {} \"{}\" {}: no longer needed, remove it from {}".format(key[0], key[1], key[2] or "", EXCEPTIONS.name))
