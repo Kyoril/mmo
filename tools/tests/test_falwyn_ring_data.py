@@ -269,6 +269,15 @@ class FalwynRingTests(unittest.TestCase):
 					with self.subTest(way=name, at=tuple(point.round())) if gap == 4 else nullcontext():
 						self.assertLess(gap, 4, f"no road to be seen for {3 * STEP:.0f} m")
 
+	def test_no_tree_stands_on_a_road_or_path(self):
+		"""The clearing beside a road ends at the area of another graph, and hand-planted trees of the old land do not know the road."""
+		for name, line in self.courses.items():
+			near = {(int(np.floor(x / PAGE)) + 32, int(np.floor(z / PAGE)) + 32) for x, z in np.vstack([line - 2, line + 2])}
+			trees = np.array([i.position for spot in near for i in page_plants(*spot) if any(t in i.mesh for t in TREES)]).reshape(-1, 3)[:, [0, 2]]
+			blocked = [tuple(t.round()) for t in trees if np.abs(line - t).sum(axis=1).min() < 3 and np.hypot(*(line - t).T).min() < 1.6]
+			with self.subTest(way=name):
+				self.assertEqual([], blocked[:3])
+
 	def test_no_way_ends_in_the_open(self):
 		"""A way leads to another way, to a place, to a yard where people work, to an old path or out of the ring."""
 		ways = {}
