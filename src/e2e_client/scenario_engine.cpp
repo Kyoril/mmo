@@ -3416,7 +3416,8 @@ namespace mmo
 		BotSession& session,
 		const std::string& scriptPath,
 		const uint32 timeoutSeconds,
-		const std::string& transcriptPath)
+		const std::string& transcriptPath,
+		std::vector<std::string> earlyWhispers)
 	{
 		const std::string scenarioName = std::filesystem::path(scriptPath).stem().string();
 		ScenarioTranscript transcript(transcriptPath, scenarioName);
@@ -3424,6 +3425,7 @@ namespace mmo
 		ScenarioRuntime runtime;
 		runtime.session = &session;
 		runtime.transcript = &transcript;
+		runtime.whispers = std::move(earlyWhispers);
 		runtime.deadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeoutSeconds);
 		g_runtime = &runtime;
 
