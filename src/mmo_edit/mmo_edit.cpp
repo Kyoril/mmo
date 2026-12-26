@@ -118,6 +118,7 @@
 #include "pcg_batch_job.h"
 #include "prop_kit_job.h"
 #include "entities_to_world_model_job.h"
+#include "placement_reach_job.h"
 #include "particle_benchmark_job.h"
 #include "particle_capture_job.h"
 #include "editors/mesh_editor/mesh_editor_instance.h"
@@ -515,8 +516,8 @@ int main(int argc, char* arg[])
 	// submesh (by name, or index), saves the mesh with its collision recipe and exits.
 	// `--set-mesh-sounds <asset.hmsh> "<id>:<x>,<y>,<z>[:<volume>[:<maxDistance>]];..." [...]` replaces
 	// the mesh's looping sound emitters ("" removes them), saves it with its collision recipe and exits.
-	// `--apply-prop-kit <job.json>` writes a prop kit asset, assigns kits to world model placements
-	// and/or strips named mesh refs from a world model as the job describes, then exits (see
+	// `--apply-prop-kit <job.json>` writes a prop kit asset, assigns kits and zones to world model
+	// placements, strips named mesh refs from a world model and/or sets its areas as the job describes, then exits (see
 	// prop_kit_job.h; log in prop_kit_job.log, exit code 1 on load or write failures).
 	{
 		int argCount = 0;
@@ -841,6 +842,27 @@ int main(int argc, char* arg[])
 				}
 
 				PostQuitMessage(mmo::BenchmarkParticlesJob(args[i + 1]) ? 0 : 1);
+				break;
+			}
+
+			if (std::string(args[i]) == "--bake-placement-reach")
+			{
+				// `--bake-placement-reach Worlds/<n>/<n>` lists the world's buildings that reach far over their
+				// page, so they stay loaded (see placement_reach_job.h; log in placement_reach.log, exit code 1 on failure).
+				static std::ofstream reachLog("placement_reach.log", std::ios::out | std::ios::trunc);
+				static std::mutex reachLogMutex;
+				mmo::g_DefaultLog.signal().connect([](const mmo::LogEntry& entry)
+				{
+					std::scoped_lock lock{ reachLogMutex };
+					reachLog << entry.message << std::endl;
+				});
+
+				if (missingArgs(i, 1, "--bake-placement-reach <world directory>"))
+				{
+					break;
+				}
+
+				PostQuitMessage(mmo::BakePlacementReach(args[i + 1]) ? 0 : 1);
 				break;
 			}
 

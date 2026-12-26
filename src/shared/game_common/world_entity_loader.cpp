@@ -14,6 +14,8 @@ namespace mmo
 	static ChunkMagic WorldEntityWMO = MakeChunkMagic('WWMO');
 	static ChunkMagic WorldEntityKits = MakeChunkMagic('WKIT');
 
+	static ChunkMagic WorldEntityZone = MakeChunkMagic('WZON');
+
 	uint64 GenerateUniqueId()
 	{
 		// Get current time in milliseconds since epoch
@@ -48,6 +50,18 @@ namespace mmo
 		chunkWriter.Finish();
 	}
 
+	void WriteWorldModelZoneChunk(io::Writer& writer, const uint32 zoneId)
+	{
+		if (zoneId == 0)
+		{
+			return;
+		}
+
+		ChunkWriter chunkWriter(WorldEntityZone, writer);
+		writer << io::write<uint32>(zoneId);
+		chunkWriter.Finish();
+	}
+
 	void WriteWorldModelPlacement(io::Writer& writer, const WorldEntityLoader::MapEntity& entity)
 	{
 		// Version 3 supports world model entities
@@ -78,6 +92,7 @@ namespace mmo
 		}
 
 		WriteWorldModelKitChunk(writer, entity.kitPaths);
+		WriteWorldModelZoneChunk(writer, entity.zoneId);
 	}
 
 	WorldEntityLoader::WorldEntityLoader()
@@ -237,9 +252,26 @@ namespace mmo
 		// World models don't have material overrides
 		m_entity.materialOverrides.clear();
 
-		// The prop kit list is an optional chunk following this one
+		// The prop kit list and the zone are optional chunks following this one
 		m_entity.kitPaths.clear();
+		m_entity.zoneId = 0;
 		AddChunkHandler(*WorldEntityKits, false, *this, &WorldEntityLoader::OnKitChunk);
+		AddChunkHandler(*WorldEntityZone, false, *this, &WorldEntityLoader::OnZoneChunk);
+
+		return reader;
+	}
+
+	bool WorldEntityLoader::OnZoneChunk(io::Reader& reader, uint32 chunkHeader, uint32 chunkSize)
+	{
+		ASSERT(chunkHeader == *WorldEntityZone);
+
+		RemoveChunkHandler(*WorldEntityZone);
+
+		if (!(reader >> io::read<uint32>(m_entity.zoneId)))
+		{
+			ELOG("Failed to read world model zone, unexpected end of file!");
+			return false;
+		}
 
 		return reader;
 	}

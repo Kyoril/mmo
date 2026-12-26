@@ -2,7 +2,7 @@
 
 #include "placement_bounds.h"
 
-#include "math/matrix4.h"
+#include "matrix4.h"
 
 namespace mmo
 {

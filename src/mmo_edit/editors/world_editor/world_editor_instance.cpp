@@ -23,6 +23,7 @@
 #include "imgui/misc/cpp/imgui_stdlib.h"
 #include "binary_io/writer.h"
 #include "math/matrix4.h"
+#include "editor_windows/zone_combo.h"
 #include "editor_windows/asset_picker_widget.h"
 #include "environment_preview.h"
 #include "world_editor.h"
@@ -41,7 +42,9 @@
 #include "game/object_type_id.h"
 #include "game/character_customization/avatar_definition_mgr.h"
 #include "game/character_customization/customizable_avatar_definition.h"
+#include "game_common/placement_reach.h"
 #include "game_common/world_entity_loader.h"
+#include "placement_reach_job.h"
 #include "game_common/world_foliage.h"
 #include "game_common/world_fog_volumes.h"
 #include "deferred_shading/fog_volume_selection.h"
@@ -507,6 +510,8 @@ namespace mmo
 		}
 
 		ILOG("Successfully read world file!");
+
+		LoadPlacementReach();
 
 		// Local fog volumes are optional -- most maps have none, so a missing .hfog file is not an error.
 		{
@@ -1348,8 +1353,10 @@ namespace mmo
 		};
 
 		// Delete all removed entities
+		std::vector<uint64> deletedIds;
 		for (const auto &ent : m_deletedEntities)
 		{
+			deletedIds.push_back(ent.entityId);
 			String oldFilename = (m_assetPath.parent_path() / m_assetPath.filename().replace_extension() / "Entities" / std::to_string(ent.pageId) / std::to_string(ent.entityId)).string() + ".wobj";
 			std::transform(oldFilename.begin(), oldFilename.end(), oldFilename.begin(), [](char c)
 						   { return c == '\\' ? '/' : c; });
@@ -1423,6 +1430,7 @@ namespace mmo
 				placement.name = ent->GetDisplayName();
 				placement.category = ent->GetCategory();
 				placement.kitPaths = ent->GetKitPaths();
+				placement.zoneId = ent->GetZoneId();
 				WriteWorldModelPlacement(fileWriter, placement);
 			}
 			else
@@ -1482,6 +1490,8 @@ namespace mmo
 				chunkWriter.Finish();
 			}
 		}
+
+		SavePlacementReach(deletedIds);
 
 		// Save terrain
 		for (uint32 x = 0; x < 64; ++x)
@@ -3555,88 +3565,182 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		const auto &files = AssetRegistry::ListFiles(baseFileName, ".wobj");
 		for (const auto &file : files)
 		{
-			std::unique_ptr<std::istream> filePtr = AssetRegistry::OpenFile(file);
-			if (!filePtr)
+			// A building that stands on other pages too comes with the first of them, see below
+			if (!m_reachingPlacements.IsReaching(GetPlacementIdFromFile(file), pageIndex))
 			{
-				ELOG("Failed to open file " << file << "!");
-				continue;
+				LoadEntityFile(file);
 			}
-
-			io::StreamSource source{*filePtr};
-			io::Reader reader{source};
-			WorldEntityLoader loader;
-			if (!loader.Read(reader))
-			{
-				ELOG("Failed to read file " << file << "!");
-				continue;
-			}
-
-			const auto &entity = loader.GetEntity();
-
-			MapEntity *mapEntity = nullptr;
-
-			if (entity.entityType == WorldEntityType::WorldModel)
-			{
-				// Use the wrapper so the remove signal gets connected (consistent with mesh entity loading below).
-				WorldModelInstance *wmoInstance = CreateWorldModelEntity(
-					entity.meshName,
-					entity.position,
-					entity.rotation,
-					entity.scale,
-					entity.uniqueId);
-				if (!wmoInstance)
-				{
-					ELOG("Failed to create world model entity from file " << file << "!");
-					continue;
-				}
-
-				mapEntity = wmoInstance->GetUserObject<MapEntity>();
-
-				// Apply the placement's prop kits. The paths are kept even when a kit
-				// fails to load, so a save does not silently drop them.
-				// Unsaved kit edits made in this world show up on freshly loaded placements too.
-				if (mapEntity && !entity.kitPaths.empty())
-				{
-					mapEntity->SetKitPaths(entity.kitPaths);
-					ApplyKits(*mapEntity);
-				}
-			}
-			else
-			{
-				// Create mesh entity
-				Entity *object = CreateMapEntity(
-					entity.meshName,
-					entity.position,
-					entity.rotation,
-					entity.scale,
-					entity.uniqueId);
-				if (!object)
-				{
-					ELOG("Failed to create entity from file " << file << "!");
-					continue;
-				}
-
-				mapEntity = object->GetUserObject<MapEntity>();
-
-				// Apply material overrides (only for mesh entities)
-				for (const auto &materialOverride : entity.materialOverrides)
-				{
-					if (materialOverride.materialIndex >= object->GetNumSubEntities())
-					{
-						WLOG("Entity has material override for material index greater than entity material count! Skipping material override");
-						continue;
-					}
-
-					object->GetSubEntity(materialOverride.materialIndex)->SetMaterial(MaterialManager::Get().Load(materialOverride.materialName));
-				}
-			}
-
-			// We just loaded the object - it has not been modified
-			ASSERT(mapEntity);
-			mapEntity->SetDisplayName(entity.name);
-			mapEntity->SetCategory(entity.category);
-			mapEntity->MarkAsUnmodified();
 		}
+
+		for (const ReachingPlacement &placement : m_reachingPlacements.OnPageLoaded(x, y))
+		{
+			// One with unsaved changes stayed when its pages went
+			const bool isLoaded = std::any_of(m_mapEntities.begin(), m_mapEntities.end(),
+				[&placement](const auto &mapEntity) { return mapEntity->GetUniqueId() == placement.uniqueId; });
+			if (!isLoaded)
+			{
+				LoadEntityFile(GetWorldDirectory() + "/Entities/" + std::to_string(placement.originPage) + "/" + std::to_string(placement.uniqueId) + ".wobj");
+			}
+		}
+	}
+
+	String WorldEditorInstance::GetWorldDirectory() const
+	{
+		String directory = (m_assetPath.parent_path() / m_assetPath.filename().replace_extension()).string();
+		std::replace(directory.begin(), directory.end(), '\\', '/');
+		return directory;
+	}
+
+	void WorldEditorInstance::LoadPlacementReach()
+	{
+		const String fileName = PlacementReachIndex::GetFileName(GetWorldDirectory());
+		if (!AssetRegistry::HasFile(fileName))
+		{
+			return;
+		}
+
+		PlacementReachIndex index;
+		if (const std::unique_ptr<std::istream> file = AssetRegistry::OpenFile(fileName))
+		{
+			io::StreamSource source{*file};
+			io::Reader reader{source};
+			if (index.Read(reader))
+			{
+				m_reachingPlacements.SetIndex(std::move(index));
+				return;
+			}
+		}
+		ELOG("Failed to read file " << fileName << "! Saving the world leaves it as it is, run mmo_edit --bake-placement-reach.");
+		m_placementReachDamaged = true;
+	}
+
+	void WorldEditorInstance::SavePlacementReach(const std::vector<uint64>& deletedIds)
+	{
+		// The entries of buildings that are not loaded would be lost
+		if (m_placementReachDamaged)
+		{
+			WLOG("The index of far-reaching buildings was not saved because it could not be read, run mmo_edit --bake-placement-reach.");
+			return;
+		}
+
+		PlacementReachIndex index = m_reachingPlacements.GetIndex();
+		bool changed = false;
+		for (const uint64 uniqueId : deletedIds)
+		{
+			changed |= index.Remove(uniqueId);
+		}
+
+		// All of them, not only the modified ones: a world model may have grown in an earlier session. A deleted one can be
+		// loaded once more, if its pages went and came back before the world was saved.
+		for (const auto &mapEntity : m_mapEntities)
+		{
+			if (!mapEntity->IsWorldModelEntity() || std::find(deletedIds.begin(), deletedIds.end(), mapEntity->GetUniqueId()) != deletedIds.end())
+			{
+				continue;
+			}
+
+			const SceneNode &node = mapEntity->GetSceneNode();
+			const AABB bounds = GetWorldModelPlacementBounds(mapEntity->GetAssetName(), node.GetDerivedPosition(), node.GetDerivedOrientation(), node.GetScale());
+			if (!bounds.IsNull())
+			{
+				changed |= index.Update(mapEntity->GetUniqueId(), node.GetDerivedPosition(), bounds);
+			}
+		}
+
+		if (changed && SavePlacementReachIndex(GetWorldDirectory(), index))
+		{
+			m_reachingPlacements.SetIndex(std::move(index));
+		}
+	}
+
+	void WorldEditorInstance::LoadEntityFile(const String& file)
+	{
+		std::unique_ptr<std::istream> filePtr = AssetRegistry::OpenFile(file);
+		if (!filePtr)
+		{
+			ELOG("Failed to open file " << file << "!");
+			return;
+		}
+
+		io::StreamSource source{*filePtr};
+		io::Reader reader{source};
+		WorldEntityLoader loader;
+		if (!loader.Read(reader))
+		{
+			ELOG("Failed to read file " << file << "!");
+			return;
+		}
+
+		const auto &entity = loader.GetEntity();
+
+		MapEntity *mapEntity = nullptr;
+
+		if (entity.entityType == WorldEntityType::WorldModel)
+		{
+			// Use the wrapper so the remove signal gets connected (consistent with mesh entity loading below).
+			WorldModelInstance *wmoInstance = CreateWorldModelEntity(
+				entity.meshName,
+				entity.position,
+				entity.rotation,
+				entity.scale,
+				entity.uniqueId);
+			if (!wmoInstance)
+			{
+				ELOG("Failed to create world model entity from file " << file << "!");
+				return;
+			}
+
+			mapEntity = wmoInstance->GetUserObject<MapEntity>();
+
+			// Apply the placement's prop kits. The paths are kept even when a kit
+			// fails to load, so a save does not silently drop them.
+			// Unsaved kit edits made in this world show up on freshly loaded placements too.
+			if (mapEntity && !entity.kitPaths.empty())
+			{
+				mapEntity->SetKitPaths(entity.kitPaths);
+				ApplyKits(*mapEntity);
+			}
+
+			if (mapEntity && entity.zoneId != 0)
+			{
+				mapEntity->SetZoneId(entity.zoneId);
+			}
+		}
+		else
+		{
+			// Create mesh entity
+			Entity *object = CreateMapEntity(
+				entity.meshName,
+				entity.position,
+				entity.rotation,
+				entity.scale,
+				entity.uniqueId);
+			if (!object)
+			{
+				ELOG("Failed to create entity from file " << file << "!");
+				return;
+			}
+
+			mapEntity = object->GetUserObject<MapEntity>();
+
+			// Apply material overrides (only for mesh entities)
+			for (const auto &materialOverride : entity.materialOverrides)
+			{
+				if (materialOverride.materialIndex >= object->GetNumSubEntities())
+				{
+					WLOG("Entity has material override for material index greater than entity material count! Skipping material override");
+					continue;
+				}
+
+				object->GetSubEntity(materialOverride.materialIndex)->SetMaterial(MaterialManager::Get().Load(materialOverride.materialName));
+			}
+		}
+
+		// We just loaded the object - it has not been modified
+		ASSERT(mapEntity);
+		mapEntity->SetDisplayName(entity.name);
+		mapEntity->SetCategory(entity.category);
+		mapEntity->MarkAsUnmodified();
 	}
 
 	void WorldEditorInstance::UnloadPageEntities(uint8 x, uint8 y)
@@ -3645,24 +3749,35 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		m_bakeEntityPages.erase(BuildPageIndex(x, y));
 
 		const PagePosition targetPos(x, y);
+		const std::vector<uint64> outOfReach = m_reachingPlacements.OnPageUnloaded(x, y);
+
+		// Only unload unmodified entities — modified ones must stay alive so the user
+		// doesn't lose unsaved changes when paging back in.
+		// A building that stands on other pages too stays as long as one of them is loaded.
+		const auto shouldUnload = [&](const MapEntity& mapEntity)
+		{
+			if (mapEntity.IsModified())
+			{
+				return false;
+			}
+			const auto& refPos = mapEntity.GetReferencePagePosition();
+			if (!refPos.has_value())
+			{
+				return false;
+			}
+			if (m_reachingPlacements.IsReaching(mapEntity.GetUniqueId(), BuildPageIndex(refPos->x(), refPos->y())))
+			{
+				return std::find(outOfReach.begin(), outOfReach.end(), mapEntity.GetUniqueId()) != outOfReach.end();
+			}
+			return *refPos == targetPos;
+		};
 
 		// Collect WMO raw pointers BEFORE erasing so we can release factory ownership
 		// after ~MapEntity has run (which calls Destroy() and detaches the WMO).
-		// Only unload unmodified entities — modified ones must stay alive so the user
-		// doesn't lose unsaved changes when paging back in.
 		std::vector<WorldModelInstance*> wmoToRemove;
 		for (const auto& mapEntity : m_mapEntities)
 		{
-			const auto& refPos = mapEntity->GetReferencePagePosition();
-			if (!refPos.has_value() || *refPos != targetPos)
-			{
-				continue;
-			}
-			if (mapEntity->IsModified())
-			{
-				continue;
-			}
-			if (mapEntity->IsWorldModelEntity())
+			if (shouldUnload(*mapEntity) && mapEntity->IsWorldModelEntity())
 			{
 				wmoToRemove.push_back(mapEntity->GetWorldModelInstance());
 			}
@@ -3670,11 +3785,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 
 		// Erase unmodified map entities belonging to this page.
 		// ~MapEntity calls WorldModelInstance::Destroy() then detaches and destroys the scene node.
-		std::erase_if(m_mapEntities, [&targetPos](const auto& mapEntity)
-		{
-			const auto& refPos = mapEntity->GetReferencePagePosition();
-			return refPos.has_value() && *refPos == targetPos && !mapEntity->IsModified();
-		});
+		std::erase_if(m_mapEntities, [&shouldUnload](const auto& mapEntity) { return shouldUnload(*mapEntity); });
 
 		// Now free factory ownership of WMO instances (their child objects were already
 		// cleaned up by ~MapEntity above).
@@ -4131,6 +4242,18 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 			// World model specific UI
 			ImGui::Text("Type: World Model");
 			ImGui::Text("Asset: %s", mapEntity.GetAssetName().c_str());
+
+			static ImGuiTextFilter s_placementZoneFilter;
+			uint32 zoneId = mapEntity.GetZoneId();
+			if (DrawZoneCombo(m_editor.GetProject().zones, "Zone inside", zoneId, s_placementZoneFilter, "(None)"))
+			{
+				mapEntity.SetZoneId(zoneId);
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Zone inside the areas of this world model, instead of the zone painted on the terrain.\n"
+					"Counts for areas without a zone of their own; they are drawn up in the world model editor.");
+			}
 
 			if (ImGui::CollapsingHeader("Prop Kits", ImGuiTreeNodeFlags_DefaultOpen))
 			{

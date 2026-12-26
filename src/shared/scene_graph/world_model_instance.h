@@ -3,6 +3,7 @@
 #pragma once
 
 #include "world_model.h"
+#include "world_model_areas.h"
 #include "instanced_mesh_collision.h"
 #include "mesh.h"
 #include "movable_object.h"
@@ -64,6 +65,18 @@ namespace mmo
         /// @param point The point to check in world space.
         /// @return True if the point is inside, false otherwise.
         bool IsPointInside(const Vector3& point) const;
+
+        /// @brief Sets the zone of this placement: the one of all areas which name no zone themselves,
+        ///        also in child world models. 0 = none.
+        void SetPlacementZone(uint32 zoneId);
+
+        /// @brief Gets the zone of this placement. @see SetPlacementZone
+        [[nodiscard]] uint32 GetPlacementZone() const { return m_placementZoneId; }
+
+        /// @brief Looks for the zone the areas of this world model and its children define at a point.
+        /// @param point The point in world space.
+        /// @param hit Improved if an area with a smaller volume holds the point. @see FindWorldModelZone
+        void FindZone(const Vector3& point, WorldModelZoneHit& hit) const;
 
         /// @brief Gets the ambient color for the current camera position.
         /// @param camera The camera to check.
@@ -526,6 +539,9 @@ namespace mmo
         WorldModelPtr m_worldModel;
         uint32 m_activeDoodadSet;
         bool m_geometryCreated;
+
+        /// @brief Zone of the areas which name none themselves (0 = none).
+        uint32 m_placementZoneId { 0 };
         
         AABB m_worldBoundingBox;
         float m_boundingRadius;

@@ -59,6 +59,9 @@ namespace mmo
 
 		void OnActionButtons(io::Reader& reader);
 
+		/// Forgets the buttons of the character that left the world, and the item queries nobody answers anymore.
+		void OnLeftWorld();
+
 		void SetActionButton(int32 slot, const ActionButton& button);
 
 		void ClearActionButton(int32 slot);

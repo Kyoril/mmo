@@ -127,3 +127,14 @@ TEST_CASE("GameTimeComponent zero-length transition sets the time immediately", 
 	CHECK_FALSE(gameTime.IsTransitioning());
 	CHECK(gameTime.GetTime() == 18 * constants::OneHour);
 }
+
+TEST_CASE("Night begins in the evening and ends in the morning", "[time_of_day]")
+{
+	CHECK(IsNight(0));
+	CHECK(IsNight(NightEnd - 1));
+	CHECK_FALSE(IsNight(NightEnd));
+	CHECK_FALSE(IsNight(12 * constants::OneHour));
+	CHECK_FALSE(IsNight(NightBegin - 1));
+	CHECK(IsNight(NightBegin));
+	CHECK(IsNight(constants::OneDay));
+}

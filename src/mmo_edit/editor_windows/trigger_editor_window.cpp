@@ -901,7 +901,7 @@ namespace mmo
 			case trigger_actions::SetSpawnState:
 			case trigger_actions::SetRespawnState:
 			{
-				// Data: <0/1>, SetSpawnState: [<DESPAWN:0/1>]
+				// Data: <0/1>, SetSpawnState: [<DESPAWN:0/1>], [<ATTACK-TRIGGERING-UNIT:0/1>]
 				int state = (action.data_size() > 0) ? action.data(0) : 0;
 				bool enabled = (state != 0);
 				if (ImGui::Checkbox("Enabled##SpawnState", &enabled))
@@ -924,6 +924,17 @@ namespace mmo
 					}
 					ImGui::SameLine();
 					DrawHelpMarker("Deactivating only stops further spawns. Tick this to also remove the creatures the spawner has out right now (those in combat stay until they die or reset).");
+				}
+
+				if (action.action() == trigger_actions::SetSpawnState && enabled && action.target() == trigger_action_target::NamedCreature)
+				{
+					bool attack = GetActionDataValue(action, 2) != 0;
+					if (ImGui::Checkbox("Attack triggering unit##SpawnStateAttack", &attack))
+					{
+						SetActionDataValue(action, 2, attack ? 1 : 0);
+					}
+					ImGui::SameLine();
+					DrawHelpMarker("The creatures attack whoever raised this trigger as soon as they appear, e.g. for an ambush. Without it they wait a few seconds and then only attack enemies in their aggro radius.");
 				}
 				break;
 			}

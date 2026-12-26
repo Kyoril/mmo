@@ -4,10 +4,11 @@
 //
 //   mmo_cook shaders --data <dir> --platform D3D11|METAL --out <dir> [--github]
 //       Builds one platform's material shaders into shader packs (D3D11 on Windows, METAL on macOS).
-//   mmo_cook assemble --data <dir> --packs <dir>... --out <dir> [--github]
+//   mmo_cook assemble --data <dir> --packs <dir>... --out <dir> [--texture-limits <file>] [--github]
 //       Merges the packs of all platforms into the materials and writes them as an overlay, with
-//       overlay.json, for the deployer to lay over the data checkout.
-//   mmo_cook all --data <dir> --out <dir> [--github]
+//       overlay.json, for the deployer to lay over the data checkout. With --texture-limits the
+//       overlay also gets a smaller copy of every texture above its limit.
+//   mmo_cook all --data <dir> --out <dir> [--texture-limits <file>] [--github]
 //       Cooks the current platform and writes a full cooked copy of the data directory.
 //
 // Exit code 0 even with warnings, 1 on errors.
@@ -16,6 +17,7 @@
 #include "content_cook/cook_report.h"
 #include "content_cook/material_assembly.h"
 #include "content_cook/shader_cook.h"
+#include "content_cook/texture_limits.h"
 #include "graphics/global_shader_parameters.h"
 #include "graphics/graphics_device.h"
 #include "graphics/shader_compiler.h"
@@ -32,6 +34,7 @@
 #endif
 
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -49,6 +52,7 @@ namespace
 		std::filesystem::path out;
 		String platform;
 		std::vector<std::filesystem::path> packs;
+		std::filesystem::path textureLimits;
 		bool github { false };
 	};
 
@@ -57,8 +61,8 @@ namespace
 		std::cerr
 			<< "Usage:\n"
 			<< "  mmo_cook shaders --data <dir> --platform D3D11|METAL --out <dir> [--github]\n"
-			<< "  mmo_cook assemble --data <dir> --packs <dir>... --out <dir> [--github]\n"
-			<< "  mmo_cook all --data <dir> --out <dir> [--github]\n";
+			<< "  mmo_cook assemble --data <dir> --packs <dir>... --out <dir> [--texture-limits <file>] [--github]\n"
+			<< "  mmo_cook all --data <dir> --out <dir> [--texture-limits <file>] [--github]\n";
 	}
 
 	bool ParseOptions(const int argc, char** argv, Options& options)
@@ -88,6 +92,10 @@ namespace
 			else if (argument == "--platform" && hasValue)
 			{
 				options.platform = argv[++i];
+			}
+			else if (argument == "--texture-limits" && hasValue)
+			{
+				options.textureLimits = argv[++i];
 			}
 			else if (argument == "--packs" && hasValue)
 			{
@@ -183,6 +191,32 @@ namespace
 		}
 	};
 
+	/// Writes the smaller textures of a release, if the command line names a limits file.
+	bool LimitTextures(const Options& options, CookReport& report)
+	{
+		if (options.textureLimits.empty())
+		{
+			return true;
+		}
+
+		std::ifstream file(options.textureLimits);
+		if (!file)
+		{
+			ELOG("Unable to open the texture limits " << options.textureLimits);
+			return false;
+		}
+
+		TextureLimits limits;
+		String error;
+		if (!limits.Load(file, error))
+		{
+			ELOG("Texture limits " << options.textureLimits << ": " << error);
+			return false;
+		}
+
+		return CookTextures(options.data, limits, options.out, report);
+	}
+
 	int Run(const Options& options)
 	{
 		if (!std::filesystem::is_directory(options.data))
@@ -222,7 +256,9 @@ namespace
 		}
 		else if (options.command == "assemble")
 		{
-			succeeded = AssembleMaterials(options.data, options.packs, options.out, report);
+			// The textures come first: AssembleMaterials writes the manifest with all warnings.
+			succeeded = LimitTextures(options, report)
+				&& AssembleMaterials(options.data, options.packs, options.out, report);
 		}
 		else
 		{
@@ -236,7 +272,8 @@ namespace
 			std::filesystem::path packs = options.out;
 			packs += ".packs";
 			succeeded = CookShaders(options.data, *compiler, packs, report)
-				&& CopyData(options.data, options.out);
+				&& CopyData(options.data, options.out)
+				&& LimitTextures(options, report);
 
 			CookReport assemblyReport;
 			succeeded = succeeded && AssembleMaterials(options.data, { packs }, options.out, assemblyReport);

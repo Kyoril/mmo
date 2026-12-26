@@ -393,12 +393,14 @@ jobs:
       - name: Init code submodules (not the data repos)
         run: git submodule update --init deps/asio deps/imgui deps/glfw deps/recastnavigation deps/json
 
-      - name: Material files of data/client
+      # The texture folders are the ones deploy/patch/texture_limits.txt sets a limit for.
+      - name: Material and texture files of data/client
         run: |
           sha=$(git rev-parse HEAD:data/client)
           rm -rf data/client
           git clone --quiet --filter=blob:none --no-checkout --sparse "$(git config -f .gitmodules submodule.data/client.url)" data/client
-          git -C data/client sparse-checkout set --no-cone '*.hmat' '*.hmf' '*.hgsp'
+          git -C data/client sparse-checkout set --no-cone '*.hmat' '*.hmf' '*.hgsp' \
+            '/Models/**/*.htex' '/Particles/**/*.htex' '/Textures/**/*.htex'
           git -C data/client checkout --quiet "$sha"
 
       # A stalled Ubuntu mirror once hung apt-get for the whole job timeout; the script caps it.
@@ -424,9 +426,9 @@ jobs:
       - name: Assemble the client overlay
         run: |
           cook=$(find bin -type f -name mmo_cook | head -n 1)
-          "$cook" assemble --data data/client --packs shaders-d3d11 shaders-metal --out overlay --github
+          "$cook" assemble --data data/client --packs shaders-d3d11 shaders-metal --texture-limits deploy/patch/texture_limits.txt --out overlay --github
           (cd overlay && zip -r -X -q ../client-overlay.zip .)
-          echo "overlay: $(find overlay -name '*.hmat' | wc -l) materials"
+          echo "overlay: $(find overlay -name '*.hmat' | wc -l) materials, $(find overlay -name '*.htex' | wc -l) textures"
           ls -la client-overlay.zip
 
       - uses: actions/upload-artifact@v4

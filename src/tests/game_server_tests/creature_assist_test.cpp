@@ -15,6 +15,7 @@
 #include "game_server/condition_mgr.h"
 #include "game_server/objects/game_creature_s.h"
 #include "game_server/trigger_handler.h"
+#include "game_server/world/creature_spawner.h"
 #include "game_server/world/summon_targeting.h"
 #include "game_server/world/universe.h"
 #include "game_server/world/world_instance.h"
@@ -237,4 +238,46 @@ TEST_CASE_METHOD(AssistFixture, "A summoned wave leaves players alone who are lo
 	CHECK_FALSE(CanSummonEngage(elsewhere, tower, *defender));
 	defender->Kill(nullptr);
 	CHECK_FALSE(CanSummonEngage(*world, tower, *defender));
+}
+
+TEST_CASE_METHOD(AssistFixture, "An ambush attacks whoever sprang it as soon as it spawns", "[creature_ai][ambush]")
+{
+	// The waylayers on the Haven Road stood around for six seconds and then waited for the courier
+	// to come into their aggro radius. The courier stands outside of it here and never moves.
+	proto::UnitSpawnEntry& spawn = *project.maps.getById(0)->add_unitspawns();
+	spawn.set_name("Waylayers");
+	spawn.set_unitentry(banditEntry->id());
+	spawn.set_maxcount(2);
+	spawn.set_respawn(false);
+	spawn.set_isactive(false);
+	spawn.set_positionx(0.0f);
+	spawn.set_positiony(0.0f);
+	spawn.set_positionz(0.0f);
+
+	// Spawners are created with the instance
+	world = &manager->CreateInstance(0);
+
+	auto courier = SpawnStationary(*intruderEntry, Vector3(0.0f, 0.0f, 35.0f));
+	auto passerby = SpawnStationary(*banditEntry, Vector3(0.0f, 0.0f, 60.0f));
+
+	auto* waylayers = world->FindCreatureSpawner("Waylayers");
+	REQUIRE(waylayers != nullptr);
+	CreatureSpawner& spawner = *waylayers;
+	spawner.SetState(true);
+	RunPosted();
+	REQUIRE(spawner.GetCreatures().size() == 2);
+	CHECK_FALSE(spawner.GetCreatures()[0]->IsInCombat());
+
+	// Nobody attacks a unit of their own side, whatever the trigger asks for.
+	EngageSpawnedCreatures(*world, spawner, *passerby);
+	RunPosted();
+	CHECK_FALSE(spawner.GetCreatures()[0]->IsInCombat());
+
+	EngageSpawnedCreatures(*world, spawner, *courier);
+	RunPosted();
+	for (const auto& waylayer : spawner.GetCreatures())
+	{
+		CHECK(waylayer->IsInCombat());
+		CHECK(waylayer->IsCombatParticipant(courier->GetGuid()));
+	}
 }

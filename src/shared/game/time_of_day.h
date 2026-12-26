@@ -19,6 +19,20 @@ namespace mmo
 	/// visibly out of step with the server's time for no benefit.
 	constexpr uint32 MaxTimeOfDayTransitionMs = 60000;
 
+	/// When night begins and ends for what changes between day and night, such as the ambience of
+	/// zones. The sky is dark from about here (dusk ends at 19:12) until the first light (dawn begins
+	/// at 04:48, the sun is up at 07:12).
+	constexpr GameTime NightBegin = 19 * constants::OneHour;
+	constexpr GameTime NightEnd = 6 * constants::OneHour;
+
+	/// Whether it is night at a time of day.
+	/// @param timeOfDay Time of day in milliseconds since midnight. Values past one day wrap.
+	constexpr bool IsNight(const GameTime timeOfDay)
+	{
+		const GameTime wrapped = timeOfDay % constants::OneDay;
+		return wrapped >= NightBegin || wrapped < NightEnd;
+	}
+
 	/// Returns the current UTC time of day of this machine's system clock, in milliseconds since
 	/// midnight. This is the time of day the game uses when nobody has overridden it.
 	inline GameTime GetSystemTimeOfDay()
