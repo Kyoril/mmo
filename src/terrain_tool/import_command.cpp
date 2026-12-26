@@ -240,6 +240,7 @@ namespace mmo
 			uint32 addedWaterQuads = 0;
 			uint32 removedWaterQuads = 0;
 			uint32 recoloredVertices = 0;
+			uint32 changedZones = 0;
 			terrain_io::PageData page;
 			for (int32 pageZ = meta.pageZ0; pageZ <= meta.pageZ1; ++pageZ)
 			{
@@ -449,6 +450,14 @@ namespace mmo
 						pageChanged = true;
 					}
 
+					// New zones alone are reason enough to write a page.
+					if (!zoneMap.pixels.empty())
+					{
+						const uint32 changed = ApplyZones(zoneMap, meta, pageX, pageZ, page.zones, false);
+						changedZones += changed;
+						pageChanged |= changed > 0;
+					}
+
 					if (!pageChanged)
 					{
 						continue;
@@ -580,11 +589,6 @@ namespace mmo
 						page.waterMaterialName = meta.waterMaterial;
 					}
 
-					if (!zoneMap.pixels.empty())
-					{
-						ApplyZones(zoneMap, meta, pageX, pageZ, page.zones, false);
-					}
-
 					if (!WritePage(filename, page))
 					{
 						return 1;
@@ -596,7 +600,8 @@ namespace mmo
 
 			ILOG("Delta import changed " << changedVertices << " vertices on " << savedPages << " pages" << (meta.paint.empty() ? String() : " (with " + std::to_string(meta.paint.size()) + " painted layers)")
 				<< (meta.HasWaterLevel() || !clearWater.pixels.empty() ? ", water quads +" + std::to_string(addedWaterQuads) + " -" + std::to_string(removedWaterQuads) : String())
-				<< (recoloredVertices > 0 ? ", " + std::to_string(recoloredVertices) + " untouched vertices recoloured" : String()));
+				<< (recoloredVertices > 0 ? ", " + std::to_string(recoloredVertices) + " untouched vertices recoloured" : String())
+				<< (changedZones > 0 ? ", " + std::to_string(changedZones) + " tiles with a new zone" : String()));
 			ILOG("Note: rebake the distant terrain (mmo_edit --bake-terrain-lod) and the nav mesh of the changed pages");
 			return 0;
 		}

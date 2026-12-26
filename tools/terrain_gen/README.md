@@ -77,6 +77,8 @@ pages, and everything else in them is kept. Every page of the rect must exist.
 - `"tileMaterials": {"mask": "tiles.png", "materials": ["Models/Terrain/X.hmi", ...]}`: 16-bit grey
   mask with one pixel per terrain tile (`nx·16 × nz·16`); value k > 0 gives the tile `materials[k-1]`.
   Use it for material variants that swap layer textures (e.g. `Briarwatch_Farmland_*.hmi`).
+- `"zoneMap": "zones.png"`: 16-bit grey mask with one pixel per terrain tile; the value is the zone id, 0 keeps the
+  zone a tile has. Pages get written even if nothing but their zones changes.
 - `"waterFlow": {"path": [[x, z, halfWidth], ...], "uvScale": 0.0625, "falloff": 60, "minSpeed": 0.08}`:
   river flow, downstream order. Every written page with water gets the optional `WFLW` chunk: per
   water vertex a flow-aligned UV (u = distance downstream, v = across) and a speed that falls off
