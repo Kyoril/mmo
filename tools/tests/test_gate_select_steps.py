@@ -95,6 +95,11 @@ class SelectTests(unittest.TestCase):
 		result = self.select("deploy/deployer/mmo_deployer/app.py")
 		self.assertEqual((result["cpp"], result["tool_tests"], result["deployer"]), (False, "none", True))
 
+	def test_the_texture_limits_run_their_data_test(self):
+		self.write("test_texture_limits.py", "")
+		result = self.select("deploy/patch/texture_limits.txt")
+		self.assertEqual((result["cpp"], result["tool_tests"], result["deployer"]), (False, ["test_texture_limits"], True))
+
 
 class DefaultBaseTests(unittest.TestCase):
 	def setUp(self):

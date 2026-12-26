@@ -2,7 +2,9 @@
 
 #pragma once
 
+#include "game_server/objects/game_creature_s.h"
 #include "game_server/objects/game_unit_s.h"
+#include "game_server/world/creature_spawner.h"
 #include "game_server/world/world_instance.h"
 
 namespace mmo
@@ -28,5 +30,35 @@ namespace mmo
 
 		return !world.IsPersistent() ||
 			(target.GetPosition() - spawnPosition).GetSquaredLength() <= SummonEngageDistance * SummonEngageDistance;
+	}
+
+	/// @brief Sends the creatures of a spawner into combat with a unit right away.
+	/// @details A creature that has just spawned waits a few seconds before it looks around, and then
+	///	only notices enemies within its aggro radius. An ambush must not wait for either.
+	///	Creatures which are dead, already fighting or no enemies of the unit are left alone.
+	/// @param world The world instance the spawner belongs to.
+	/// @param spawner The spawner whose creatures attack.
+	/// @param target The unit to attack.
+	inline void EngageSpawnedCreatures(const WorldInstance& world, const CreatureSpawner& spawner, GameUnitS& target)
+	{
+		// A player watching a cutscene cannot defend the character
+		if (target.IsInCutscene())
+		{
+			return;
+		}
+
+		// A copy, because entering combat may run triggers that change the spawner
+		const auto creatures = spawner.GetCreatures();
+		for (const auto& creature : creatures)
+		{
+			if (!creature->IsAlive() || creature->IsInCombat() || !creature->UnitIsEnemy(target) ||
+				!CanSummonEngage(world, creature->GetPosition(), target))
+			{
+				continue;
+			}
+
+			// Generating threat causes the AI to enter combat with the target.
+			creature->threatened(target, 1.0f);
+		}
 	}
 }

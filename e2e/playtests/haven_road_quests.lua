@@ -7,7 +7,7 @@
 -- This plays the mechanics that are new with it, each through the path a player takes:
 --
 --   * The King's Toll (79): a gossip option, offered only with the quest, turns a friendly npc
---     hostile (SetFaction), calls his thugs (SetSpawnState) and makes him attack.
+--     hostile together with his two thugs (SetFaction) and makes them attack.
 --   * Lamps for the Haven Road (80), Root and Branch (85), Stones Out of Tune (93): object-use
 --     credit on quest objects.
 --   * The Haven Dispatch (81): an area trigger that only fires for a player on the quest
@@ -127,6 +127,24 @@ end
 -- World objects are used through the generic Open spell (a 5 s cast), as the game client does it.
 local OPEN = 39
 
+-- How many of Brask's two thugs are after us. Each is looked up by its own place at the bridge.
+local THUG_PLACES = { { -427.5, 1.24, 357.5 }, { -431.0, 1.32, 368.5 } }
+local function FindThugs()
+	local thugs = {}
+	for _, place in ipairs(THUG_PLACES) do
+		thugs[#thugs + 1] = FindNearestUnitByEntry(THUG, place[1], place[2], place[3])
+	end
+	return thugs
+end
+
+local function CountAttackers(units)
+	local count = 0
+	for _, guid in ipairs(units) do
+		if GetTarget(guid) == me then count = count + 1 end
+	end
+	return count
+end
+
 local function KillAll(entry, range)
 	for _ = 1, 10 do
 		local guid = FindNearestUnitByEntry(entry, GetPosX(me), GetPosY(me), GetPosZ(me))
@@ -208,7 +226,8 @@ local brask = Unit(BRASK, POS.brask, "Tollmaster Brask")
 -- Without the quest the option is not offered, so picking it does nothing.
 SelectGossipOption(brask, MENU_BRASK, 1)
 Sleep(2000)
-Assert(CountUnitsByEntry(THUG) == 0, "Brask's thugs must not appear for a player who is not on the quest")
+Assert(CountUnitsByEntry(THUG) == 2, "Brask's two thugs should stand by him all the time")
+Assert(CountAttackers(FindThugs()) == 0, "Brask's thugs must stay peaceful towards a player who is not on the quest")
 Assert(GetTarget(brask) ~= me, "Brask must stay peaceful towards a player who is not on the quest")
 
 Port(POS.petra, 2, 0)
@@ -218,9 +237,12 @@ Sleep(1000)
 
 Port(POS.brask, -4, 0)
 brask = Unit(BRASK, POS.brask, "Tollmaster Brask")
+local thugs = FindThugs()
+Assert(#thugs == 2 and thugs[1] ~= thugs[2], "both thugs should stand at the bridge")
 SelectGossipOption(brask, MENU_BRASK, 1)
-Assert(WaitUntil(function() return CountUnitsByEntry(THUG) >= 2 end, 10000, "thugs called"),
-	"refusing the toll should bring Brask's two thugs out")
+-- They used to appear out of nowhere and then stand around for six seconds.
+Assert(WaitUntil(function() return CountAttackers(thugs) == 2 end, 4000, "thugs attack"),
+	"Brask's two thugs should attack the player who refused the toll right away")
 Assert(WaitUntil(function() return GetTarget(brask) == me end, 10000, "Brask attacks"),
 	"Brask should turn hostile and attack the player who refused the toll")
 Kill(brask)
