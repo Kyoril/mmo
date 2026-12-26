@@ -216,7 +216,8 @@ namespace mmo
 		bool m_isBroken = false;
 	};
 
-	/// A message loop and a clock that the test drives.
+	/// A message loop and a clock that the test drives. The functions that wait look at their condition after every single
+	/// handler. So a test that waits for one side and then expects something of the other fails always, not on a busy computer only.
 	struct LinkTestLoop
 	{
 		asio::io_service io;
@@ -238,7 +239,7 @@ namespace mmo
 				{
 					return false;
 				}
-				io.run_for(std::chrono::milliseconds(1));
+				io.run_one_for(std::chrono::milliseconds(1));
 				io.restart();
 			}
 			return true;
@@ -288,7 +289,7 @@ namespace mmo
 			{
 				now += 250;
 				Update();
-				while (!condition() && io.run_for(std::chrono::milliseconds(3)) > 0)
+				while (!condition() && io.run_one_for(std::chrono::milliseconds(3)) > 0)
 				{
 					io.restart();
 				}
