@@ -56,9 +56,18 @@ a quest object.
 
 ## Frame times
 
-Measured at 2560 × 1440 with `mmo_edit --capture-view ... --grass --foliage-lods --prepass --fog --frames 140`, from the hill west
-of the fields (−836 / 560, looking east), the most expensive view: the farms add about 0.1 ms CPU and 0.7 ms GPU time to a
-frame of 13 to 14 ms. No single part stands out: grain, rows, fences and yards share it.
+Milliseconds per frame at 2560 × 1440 on an RTX 2080 Ti, measured on 2026-12-26 with `mmo_edit --capture-view ... --grass
+--foliage-lods --prepass --fog --frames <n>` in alternating runs:
+
+| View | before the farms, GPU / CPU | with the farms, GPU / CPU |
+|---|---|---|
+| Across all fields from the western hill (−836 / 560, looking east) | 11.8 / 10.8 | 13.0 / 11.9 |
+| Wainbrook's yard (−690 / 590) | 8.9 / 9.7 | 9.2 / 10.3 |
+| Standing in the wheat (−800 / 612) | 8.3 / 9.4 | 8.6 / 9.3 |
+
+The first view is the most expensive one, because it shows every model of the farms at once: about 260 more draw calls per frame.
+Grain, rows, fences and yards share them, no single part stands out. The other two views were measured in two runs each and
+are accurate to about 0.4 ms.
 
 ## The yards
 
