@@ -154,6 +154,7 @@ namespace mmo
         m_ssaoPass = std::make_unique<SsaoPass>(m_device, width, height);
         m_contactShadowPass = std::make_unique<ContactShadowPass>(m_device, width, height);
         m_volumetricFogPass = std::make_unique<VolumetricFogPass>(m_device, width, height);
+        m_lightBeams = std::make_unique<LightBeams>(m_device);
         m_oceanPass = std::make_unique<OceanPass>(m_device);
         m_bloomPass = std::make_unique<BloomPass>(m_device, width, height);
         m_postProcessPass = std::make_unique<PostProcessPass>(m_device, width, height);
@@ -173,6 +174,8 @@ namespace mmo
         }
         
         m_fogShadowMap = m_device.CreateRenderTexture("FogShadowMap", FogShadowMapSize, FogShadowMapSize,
+            RenderTextureFlags::HasDepthBuffer | RenderTextureFlags::ShaderResourceView);
+        m_fogCanopyShadowMap = m_device.CreateRenderTexture("FogCanopyShadowMap", FogShadowMapSize, FogShadowMapSize,
             RenderTextureFlags::HasDepthBuffer | RenderTextureFlags::ShaderResourceView);
 
         // Keep a reference to the first cascade for legacy single-shadow-map code paths
@@ -469,6 +472,19 @@ namespace mmo
         if (m_gpuTimingActiveThisFrame) { GpuTimerMark(4); } // after contact shadows
 #endif
 
+        // Light through tree canopies, for the lighting pass and the fog below. Never one without the other: a patch of
+        // light on the ground belongs to a beam.
+        const bool fogPassPossible = scene.IsFogEnabled() && !m_underwaterState.active && m_shadowSampler != nullptr;
+        if (fogPassPossible && m_fogShadowValid && m_shadowCastingDirectionalLight)
+        {
+            m_lightBeams->Update(m_fogShadowViewProj, FogShadowMapSize, -m_shadowCastingDirectionalLight->GetDerivedDirection().NormalizedCopy(),
+                camera.GetDerivedPosition(), m_volumetricFogPass->GetSettings().range);
+        }
+        else
+        {
+            m_lightBeams->UpdateInactive();
+        }
+
         // Render the lighting pass
         RenderLightingPass(scene, camera);
 
@@ -495,16 +511,17 @@ namespace mmo
         // Froxel volumetric fog over the lit opaque scene. The composite reads m_renderTexture and
         // writes m_sceneColorCopy, which stays the refraction source; the single CopyResource below
         // then carries the fogged scene back into m_renderTexture for the forward pass. Skipped while
-        // submerged (the underwater pass has its own fog), with fog turned off, when neither the
-        // height fog (combined density zero) nor the distance fog is visible, or without a shadow
+        // submerged (the underwater pass has its own fog), with fog turned off, when neither the height
+        // fog (combined density zero) nor the distance fog nor light beams are visible, or without a shadow
         // sampler; the copy then runs in its old direction and
         // the fog history is discarded so it does not reproject a stale frame later.
-        const bool runAtmosphere = scene.IsFogEnabled() && !m_underwaterState.active
-            && (scene.GetCombinedFogDensity() > 0.0f || scene.HasActiveDistanceFog()) && m_shadowSampler != nullptr;
+        const bool runAtmosphere = fogPassPossible
+            && (scene.GetCombinedFogDensity() > 0.0f || scene.HasActiveDistanceFog() || m_lightBeams->IsVisibleInFog());
         if (runAtmosphere)
         {
             m_volumetricFogPass->Render(camera, scene.GetWind(), *m_renderTexture, m_gBuffer.GetNormalRT(), *m_sceneColorCopy,
-                m_cascadeShadowMaps, m_fogShadowValid ? m_fogShadowMap.get() : nullptr, m_fogShadowViewProj, *m_shadowBuffer, *scene.GetCameraBuffer(), *m_lightStructuredBuffer,
+                m_cascadeShadowMaps, m_fogShadowValid ? m_fogShadowMap.get() : nullptr,
+                m_fogShadowValid ? m_fogCanopyShadowMap.get() : nullptr, m_fogShadowViewProj, *m_lightBeams, *m_shadowBuffer, *scene.GetCameraBuffer(), *m_lightStructuredBuffer,
                 static_cast<uint32>(m_shaderLights.size()), *m_shadowSampler, *m_quadBuffer, *m_deferredLightVs);
         }
         else
@@ -797,6 +814,17 @@ namespace mmo
 
         BindShadowSampler();
 
+        // Light patches below canopies (t11 to t13, b4, s2). The maps keep their last content while they are not in
+        // use; the constants switch the patches off then. The device's texture cache does not see direct bindings, so
+        // it has to forget what it believes these slots hold.
+        m_fogShadowMap->Bind(ShaderType::PixelShader, 11);
+        m_fogCanopyShadowMap->Bind(ShaderType::PixelShader, 12);
+        m_lightBeams->Bind(ShaderType::PixelShader, 13);
+        for (const uint32 slot : { 2u, 11u, 12u, 13u })
+        {
+            m_device.BindTexture(nullptr, ShaderType::PixelShader, slot);
+        }
+
         // Draw a full-screen quad
         m_device.Draw(6);
 
@@ -965,7 +993,7 @@ namespace mmo
         // at walking speed with its 1-2 m texels, never while standing) or the quantized light direction steps.
         // It is re-rendered then and every FogShadowRefreshInterval frames (moving units' shadows); in between the
         // fog keeps sampling the last map with the matrix it was rendered with, which still match each other.
-        const bool fogShadowWanted = m_fogShadowMap && m_fogShadowCamera && m_volumetricFogPass->GetSettings().IsVolumeEnabled();
+        const bool fogShadowWanted = m_fogShadowMap && m_fogCanopyShadowMap && m_fogShadowCamera && m_volumetricFogPass->GetSettings().IsVolumeEnabled();
         bool renderFogShadow = false;
         float fogShadowTexelSize = 0.0f;
         if (fogShadowWanted)
@@ -1080,8 +1108,14 @@ namespace mmo
 
             // Two texels instead of the cascades' one: the fog samples a blurred shaft of light, in which a caster of
             // two metres or less does not show. It keeps the many parts of every figure out of this map.
-            scene.RenderShadowCasters(*m_fogShadowCamera, m_shadowCasterCache, fogShadowTexelSize);
+            scene.RenderShadowCasters(*m_fogShadowCamera, m_shadowCasterCache, fogShadowTexelSize, ShadowCasterKind::Solid);
             m_fogShadowMap->Update();
+
+            // Every caster goes into exactly one of the two maps, so the split adds no draws.
+            m_fogCanopyShadowMap->Activate();
+            m_fogCanopyShadowMap->Clear(ClearFlags::Depth);
+            scene.RenderQueuedShadowCasters(*m_fogShadowCamera, ShadowCasterKind::Canopy);
+            m_fogCanopyShadowMap->Update();
             m_device.EndGpuScope();
 
             m_fogShadowViewProj = m_fogShadowCamera->GetProjectionMatrix() * m_fogShadowCamera->GetViewMatrix();

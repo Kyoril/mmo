@@ -114,6 +114,20 @@ namespace mmo
 		// on without authoring a curve, distant geometry fades into the horizon colour.
 		profile.distanceFog = profile.skyHorizon;
 
+		// rgb = radiance of the haze in canopy shade, a = density multiplier. Always cooler than the sunlit haze next
+		// to it: the contrast of the two is what separates near trees from far ones.
+		profile.canopyHaze = MakeEnvironmentCurve({
+			{ 0.0f, Vector4(0.012f, 0.022f, 0.045f, 1.0f) },  // Night
+			{ 0.2f, Vector4(0.02f, 0.032f, 0.06f, 1.2f) },    // Pre-dawn
+			{ 0.28f, Vector4(0.07f, 0.11f, 0.20f, 1.4f) },    // Dawn
+			{ 0.38f, Vector4(0.07f, 0.17f, 0.28f, 1.1f) },    // Morning
+			{ 0.5f, Vector4(0.07f, 0.19f, 0.29f, 0.9f) },     // Midday
+			{ 0.64f, Vector4(0.07f, 0.17f, 0.28f, 1.1f) },    // Afternoon
+			{ 0.73f, Vector4(0.08f, 0.11f, 0.21f, 1.4f) },    // Dusk
+			{ 0.8f, Vector4(0.02f, 0.032f, 0.06f, 1.2f) },    // After dusk
+			{ 1.0f, Vector4(0.012f, 0.022f, 0.045f, 1.0f) },  // Night
+		});
+
 		return profile;
 	}
 

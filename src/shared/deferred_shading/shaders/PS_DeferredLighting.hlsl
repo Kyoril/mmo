@@ -30,6 +30,10 @@ Texture2D ShadowMapCascade3 : register(t8);
 // here when the effect is disabled, so this can be sampled unconditionally.
 Texture2D ContactShadowTexture : register(t10);
 
+#define SOLID_SHADOW_REGISTER t11
+#define CANOPY_SHADOW_REGISTER t12
+#define BEAM_PATTERN_REGISTER t13
+
 // Samplers
 // NOTE: despite the name, s0 is NOT a point sampler - RenderLightingPass binds a Trilinear filter
 // here, which the half-resolution SSAO upsample depends on. Full-screen terms produced at G-Buffer
@@ -60,6 +64,7 @@ static const float2 POISSON_DISK[16] = {
 
 #include "AtmosphereCommon.hlsli"
 #include "LightCommon.hlsli"
+#include "LightBeamCommon.hlsli"
 
 // Light metadata constant buffer (small - just count and ambient color)
 cbuffer LightMetadata : register(b2)
@@ -471,6 +476,49 @@ float3 CalculateSpotLight(Light light, float3 viewDir, float3 worldPos, float3 n
     return (kD * diffuse + specularBRDF) * radiance * NdotL;
 }
 
+// Share of the sunlight that falls through a gap in the canopy onto a surface whose shadow maps say "shade". Uses the
+// same pattern as the beams in the fog, so a beam ends in its patch. 0 where something solid is in the way.
+// rayDx, rayDy: screen-space derivatives of the unit view ray. The pixel's footprint comes from them and not from the
+// derivatives of the position: between two blades of grass the position jumps by metres, and the pattern averaged over
+// such a step is an even grey.
+float CanopyLightPatch(float3 worldPos, float3 position, float3 normal, float3 towardSun, float viewDepth, float3 rayDx, float3 rayDy)
+{
+    float3 light = mul(float4(worldPos, 1.0f), BeamShadowViewProj).xyz;
+    float2 uv = light.xy * float2(0.5f, -0.5f) + 0.5f;
+    if (!all(uv >= 0.0f) || !all(uv <= 1.0f) || light.z < 0.0f || light.z > 1.0f)
+    {
+        return 0.0f;
+    }
+
+    // The maps' texels are metres wide: without an offset toward the sun, every slope shades itself. For the canopy it
+    // may be generous, leaves hang high above the ground.
+    float cosine = clamp(dot(normal, towardSun), 0.2f, 1.0f);
+    float slope = sqrt(1.0f - cosine * cosine) / cosine;
+    float canopyOffset = (1.0f + 2.0f * BeamShadowTexelMetres * slope) * BeamShadowDepthPerMetre;
+    float canopy = FogShadowTent(CanopyShadowMap, ShadowSampler, uv, BeamShadowTexel, light.z - canopyOffset, float2(0.0f, 0.0f));
+    [branch]
+    if (canopy >= 1.0f)
+    {
+        return 0.0f;
+    }
+
+    // Roofs are low, so the taps follow the surface's own tilt in the map instead and need half the offset: anything
+    // more than about two metres above the ground shades it at any height of the sun.
+    float2 tilt = mul(float4(normal, 0.0f), BeamShadowViewProj).xy * float2(1.0f, -1.0f) * (0.5f * BeamShadowTexelMetres / BeamShadowTexel);
+    float2 solidSlope = tilt * (BeamShadowTexelMetres / cosine * BeamShadowDepthPerMetre);
+    float solidOffset = (0.5f + BeamShadowTexelMetres * slope) * BeamShadowDepthPerMetre;
+    float solid = FogShadowTent(SolidShadowMap, ShadowSampler, uv, BeamShadowTexel, light.z - solidOffset, solidSlope);
+    [branch]
+    if (solid <= 0.0f)
+    {
+        return 0.0f;
+    }
+
+    float grazing = max(abs(dot(normal, position)) / max(viewDepth, 1e-3f), 0.1f);
+    float gaps = BeamPatternAt(position, rayDx * viewDepth, rayDy * viewDepth, position * (length(rayDy) / grazing));
+    return BeamPatchStrength * solid * (1.0f - canopy) * gaps * (1.0f - smoothstep(0.7f * BeamRange, BeamRange, viewDepth));
+}
+
 float4 main(PS_INPUT input) : SV_TARGET
 {
     // Sample G-Buffer textures
@@ -512,7 +560,11 @@ float4 main(PS_INPUT input) : SV_TARGET
     float3 worldPos = ReconstructPosition(depth, viewRay);
 
     // Calculate view depth for cascade selection - use distance from camera
-    float viewDepth = length(worldPos - CameraPosition);
+    float3 cameraRelativePos = worldPos - CameraPosition;
+    float viewDepth = length(cameraRelativePos);
+    float3 worldRay = cameraRelativePos / max(viewDepth, 1e-3f);
+    float3 rayDx = ddx(worldRay);
+    float3 rayDy = ddy(worldRay);
 
     // Initialize lighting with ambient and emissive
     // Hemispheric ambient: surfaces facing up get more and cooler light (sky), surfaces facing down
@@ -548,6 +600,13 @@ float4 main(PS_INPUT input) : SV_TARGET
                 if (DebugCascades > 0)
                 {
                     cascadeDebugColor = CASCADE_COLORS[selectedCascade];
+                }
+
+                float3 towardSun = -normalize(light.Direction);
+                [branch]
+                if (BeamPatchStrength > 0.0f && shadow < 1.0f && viewDepth < BeamRange && dot(normal, towardSun) > 0.0f)
+                {
+                    shadow += (1.0f - shadow) * CanopyLightPatch(worldPos, cameraRelativePos, normal, towardSun, viewDepth, rayDx, rayDy);
                 }
             }
 

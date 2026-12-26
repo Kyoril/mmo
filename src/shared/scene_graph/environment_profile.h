@@ -64,6 +64,9 @@ namespace mmo
 		/// @remark Follows skyHorizon unless authored, so distant geometry melts into the horizon.
 		ColorCurve distanceFog;
 
+		/// @brief Colour of the haze in canopy shade (rgb) and multiplier on its density (a).
+		ColorCurve canopyHaze;
+
 		/// @brief Base fog and shaft values the fog and sunScatter alphas multiply.
 		AtmosphereParameters atmosphere;
 
@@ -96,6 +99,15 @@ namespace mmo
 
 		/// @brief Multiplier on point and spot light scattering in the fog.
 		float lightScattering = 1.0f;
+
+		/// @brief Brightness of light beams through canopies and their patches on the ground, [0, 8].
+		float lightBeamStrength = 1.0f;
+
+		/// @brief Diameter of a typical light beam in metres, [0.5, 8].
+		float lightBeamWidth = 1.5f;
+
+		/// @brief Extinction per metre the haze adds in canopy shade, [0, 0.1].
+		float canopyHazeDensity = 0.004f;
 
 		/// @brief Texture path of a strip LUT applied after tone mapping. Empty = no LUT.
 		String colorLut;
