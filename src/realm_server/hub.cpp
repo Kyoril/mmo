@@ -117,7 +117,9 @@ namespace mmo
 		context.bus.Handle<WorkerReported>(Endpoint::Service(ServiceId::Gate), [this](const Endpoint sender, const WorkerReported&)
 		{
 			ILOG("Worker " << sender.GetWorker() << " has returned");
-			m_gathering.OnReported(LinkKind::Worker, sender.GetWorker());
+
+			// Its report has caused events that are still on their way to the services, which have to know them when they open.
+			m_context.io.post([this, worker = sender.GetWorker()]() { m_gathering.OnReported(LinkKind::Worker, worker); });
 		});
 		m_connections += m_gathering.nodeMissing.connect([this](const NodeId node)
 		{
