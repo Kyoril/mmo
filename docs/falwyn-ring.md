@@ -129,6 +129,8 @@ After a change of land, plants or paths, bake in this order:
 2. `--bake-terrain-lod Worlds/Development/Development.hwld`
 3. `--bake-minimaps Worlds/Development/Development.hwld --region 26,27,37,37` (also writes the world map)
 4. `nav_builder` into an empty folder, then copy the pages that differ to `data/editor/nav/Development`.
+   Build the program first: one that is older than a model's file format leaves that model out. It then ends with exit
+   code 1; do not copy its pages.
 
 A new model that blocks people needs its collision baked: `mmo_edit --rebake-collision <mesh>`. Without it the model looks
 right in every picture, but people fall through it and the navigation does not know it. The bridges had this fault until
