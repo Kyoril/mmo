@@ -13,6 +13,31 @@
     ],
     "yaw": 30.0,
     "scale": 1.0
+   },
+   {
+    "mesh": "Particles/FalwynRing/Willow_Fireflies.hpar",
+    "name": "Willow_Fireflies.hpar",
+    "position": [
+     0.0,
+     0.031,
+     0.0
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "fff4e4a0",
+    "position": [
+     0.0,
+     4.04,
+     5.0
+    ],
+    "intensity": 1.4,
+    "range": 17,
+    "fogScattering": 0.45
    }
   ]
  },

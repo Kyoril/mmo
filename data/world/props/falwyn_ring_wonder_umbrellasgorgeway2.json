@@ -35,6 +35,31 @@
     ],
     "yaw": 260.0,
     "scale": 0.85
+   },
+   {
+    "mesh": "Particles/FalwynRing/Umbrella_Spores.hpar",
+    "name": "Umbrella_Spores.hpar",
+    "position": [
+     -0.024,
+     2.179,
+     -0.027
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffa8ecce",
+    "position": [
+     1.985,
+     7.379,
+     -4.104
+    ],
+    "intensity": 1.3,
+    "range": 10,
+    "fogScattering": 0.45
    }
   ]
  },

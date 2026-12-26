@@ -7,9 +7,9 @@
     "mesh": "Models/FalwynRing/Wonders/Stone_Arch.hmsh",
     "name": "Stone_Arch",
     "position": [
-     3.544,
+     2.944,
      1.238,
-     -2.356
+     -1.956
     ],
     "yaw": 176.0,
     "scale": 1.0
@@ -18,9 +18,9 @@
     "mesh": "Models/FalwynRing/Wonders/Needle_A.hmsh",
     "name": "Needle_A",
     "position": [
-     35.31,
+     34.71,
      4.253,
-     -12.149
+     -11.749
     ],
     "yaw": 40.0,
     "scale": 1.0
@@ -29,9 +29,9 @@
     "mesh": "Models/FalwynRing/Wonders/Needle_B.hmsh",
     "name": "Needle_B",
     "position": [
-     27.429,
+     26.829,
      0.862,
-     14.363
+     14.763
     ],
     "yaw": 130.0,
     "scale": 0.9
@@ -40,9 +40,9 @@
     "mesh": "Models/FalwynRing/Wonders/Needle_C.hmsh",
     "name": "Needle_C",
     "position": [
-     -24.963,
+     -25.563,
      0.957,
-     -10.379
+     -9.979
     ],
     "yaw": 200.0,
     "scale": 1.0
@@ -51,14 +51,26 @@
     "mesh": "Models/FalwynRing/Wonders/Needle_A.hmsh",
     "name": "Needle_A",
     "position": [
-     -41.471,
+     -42.071,
      0.011,
-     10.513
+     10.913
     ],
     "yaw": 300.0,
     "scale": 0.74
+   },
+   {
+    "mesh": "Particles/FalwynRing/WindGate_Streaks.hpar",
+    "name": "WindGate_Streaks.hpar",
+    "position": [
+     2.944,
+     1.638,
+     -1.956
+    ],
+    "yaw": 176.0,
+    "scale": 1.0
    }
-  ]
+  ],
+  "lights": []
  },
  "place": [
   {
@@ -68,9 +80,9 @@
    "name": "Wind Gate",
    "category": "falwyn_ring",
    "position": [
-    1617.7,
+    1618.3,
     32.6,
-    331.3
+    330.9
    ],
    "yaw": 0
   }

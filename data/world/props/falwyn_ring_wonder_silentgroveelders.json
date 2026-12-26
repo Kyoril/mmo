@@ -7,9 +7,9 @@
     "mesh": "Models/FalwynRing/Wonders/Elder_Old.hmsh",
     "name": "Elder_Old",
     "position": [
-     -68.5,
+     -69.3,
      0.025,
-     -33.0
+     -32.9
     ],
     "yaw": 40.0,
     "scale": 1.0
@@ -18,9 +18,9 @@
     "mesh": "Models/FalwynRing/Wonders/Elder_Old_Crown.hmsh",
     "name": "Elder_Old_Crown",
     "position": [
-     -68.5,
+     -69.3,
      0.025,
-     -33.0
+     -32.9
     ],
     "yaw": 40.0,
     "scale": 1.0
@@ -29,9 +29,9 @@
     "mesh": "Models/FalwynRing/Wonders/Elder_Old.hmsh",
     "name": "Elder_Old",
     "position": [
-     57.5,
+     56.7,
      0.601,
-     -55.0
+     -54.9
     ],
     "yaw": 170.0,
     "scale": 0.92
@@ -40,9 +40,9 @@
     "mesh": "Models/FalwynRing/Wonders/Elder_Old_Crown.hmsh",
     "name": "Elder_Old_Crown",
     "position": [
-     57.5,
+     56.7,
      0.601,
-     -55.0
+     -54.9
     ],
     "yaw": 170.0,
     "scale": 0.92
@@ -51,9 +51,9 @@
     "mesh": "Models/FalwynRing/Wonders/Elder_Old.hmsh",
     "name": "Elder_Old",
     "position": [
-     73.5,
+     72.7,
      4.11,
-     33.0
+     33.1
     ],
     "yaw": 250.0,
     "scale": 1.06
@@ -62,9 +62,9 @@
     "mesh": "Models/FalwynRing/Wonders/Elder_Old_Crown.hmsh",
     "name": "Elder_Old_Crown",
     "position": [
-     73.5,
+     72.7,
      4.11,
-     33.0
+     33.1
     ],
     "yaw": 250.0,
     "scale": 1.06
@@ -73,9 +73,9 @@
     "mesh": "Models/FalwynRing/Wonders/Elder_Old.hmsh",
     "name": "Elder_Old",
     "position": [
-     -62.5,
+     -63.3,
      0.129,
-     55.0
+     55.1
     ],
     "yaw": 95.0,
     "scale": 0.86
@@ -84,12 +84,85 @@
     "mesh": "Models/FalwynRing/Wonders/Elder_Old_Crown.hmsh",
     "name": "Elder_Old_Crown",
     "position": [
-     -62.5,
+     -63.3,
      0.129,
-     55.0
+     55.1
     ],
     "yaw": 95.0,
     "scale": 0.86
+   },
+   {
+    "mesh": "Particles/FalwynRing/Grove_Motes.hpar",
+    "name": "Grove_Motes.hpar",
+    "position": [
+     6.7,
+     0.302,
+     -0.9
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ff8fe6d2",
+    "position": [
+     6.7,
+     1.902,
+     -0.9
+    ],
+    "intensity": 1.7,
+    "range": 26,
+    "fogScattering": 0.45
+   },
+   {
+    "type": "omni",
+    "color": "ff7fd8c6",
+    "position": [
+     -58.66,
+     2.479,
+     -28.42
+    ],
+    "intensity": 0.9,
+    "range": 13,
+    "fogScattering": 0.35
+   },
+   {
+    "type": "omni",
+    "color": "ff7fd8c6",
+    "position": [
+     49.7,
+     2.868,
+     -47.34
+    ],
+    "intensity": 0.9,
+    "range": 13,
+    "fogScattering": 0.35
+   },
+   {
+    "type": "omni",
+    "color": "ff7fd8c6",
+    "position": [
+     63.46,
+     5.895,
+     28.34
+    ],
+    "intensity": 0.9,
+    "range": 13,
+    "fogScattering": 0.35
+   },
+   {
+    "type": "omni",
+    "color": "ff7fd8c6",
+    "position": [
+     -53.5,
+     2.792,
+     47.26
+    ],
+    "intensity": 0.9,
+    "range": 13,
+    "fogScattering": 0.35
    }
   ]
  },
@@ -101,9 +174,9 @@
    "name": "Silent Grove Elders",
    "category": "falwyn_ring",
    "position": [
-    784.5,
+    785.3,
     3.7,
-    -1497.0
+    -1497.1
    ],
    "yaw": 0
   }

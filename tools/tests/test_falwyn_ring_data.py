@@ -12,6 +12,7 @@ Skips rather than fails when the data submodules are unavailable.
 	python tools/tests/test_falwyn_ring_data.py
 """
 
+import importlib
 import json
 import sys
 import unittest
@@ -19,6 +20,7 @@ from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".agents/skills/mmo-npc-designer/scripts"))
 import world_fixtures  # noqa: F401,E402
 
 import numpy as np  # noqa: E402
@@ -32,6 +34,7 @@ WORLD = ROOT / "data" / "client" / "Worlds" / "Development" / "Development"
 CONTROLS = ROOT / "data" / "client" / "Editor" / "Pcg" / "Worlds" / "Development"
 PLAN = json.loads((ROOT / "docs" / "superpowers" / "specs" / "falwyn-ring" / "plan.json").read_text(encoding="utf-8"))
 PREFIX = "Ring road / "
+RING_ZONES = range(28, 33)
 LANDMARKS = sorted((ROOT / "data" / "world" / "props").glob("falwyn_ring_wonder_*.json"))
 PAGE = 1600.0 / 3.0
 CELL = PAGE / 128.0
@@ -52,6 +55,19 @@ def sample(x, z, field="outer"):
 	i, j = min(int(u), 127), min(int(v), 127)
 	corners = getattr(tile, field)[j:j + 2, i:i + 2]
 	return float((np.array((1 - (v - j), v - j)) @ corners) @ np.array((1 - (u - i), u - i)))
+
+
+def load_light():
+	"""Zones and light profiles by id."""
+	try:
+		from proto_runtime import compile_proto_modules
+		compile_proto_modules(ROOT)
+		zones, profiles = importlib.import_module("zones_pb2").Zones(), importlib.import_module("environment_profiles_pb2").EnvironmentProfiles()
+	except (FileNotFoundError, OSError, SystemExit) as exc:
+		raise unittest.SkipTest(f"protoc unavailable: {exc}")
+	zones.ParseFromString((ROOT / "data/editor/data/zones.data").read_bytes())
+	profiles.ParseFromString((ROOT / "data/editor/data/environment_profiles.data").read_bytes())
+	return {zone.id: zone for zone in zones.entry}, {profile.id: profile for profile in profiles.entry}
 
 
 def is_water(x, z):
@@ -176,7 +192,7 @@ class FalwynRingTests(unittest.TestCase):
 		for file in LANDMARKS:
 			job = json.loads(file.read_text(encoding="utf-8"))
 			origin = np.array(job["place"][0]["position"])
-			points = np.concatenate([placed_points(prop, origin) for prop in job["worldModel"]["props"]])
+			points = np.concatenate([placed_points(prop, origin) for prop in job["worldModel"]["props"] if prop["mesh"].endswith(".hmsh")])
 			for way, line in self.courses.items():
 				line = line[np.all((line > points.min(axis=0)[[0, 2]] - 3) & (line < points.max(axis=0)[[0, 2]] + 3), axis=1)]
 				blocked = []
@@ -204,6 +220,14 @@ class FalwynRingTests(unittest.TestCase):
 					inside = np.hypot(trees[column, row][:, 0] - x, trees[column, row][:, 2] - z) < radius * .9
 					with self.subTest(place=name, what="trees"):
 						self.assertEqual(0, int(inside.sum()))
+
+	def test_light_changes_slowly_from_place_to_place(self):
+		"""The places lie close together. Pictures are taken with a blend time of 0, which must not get into the data."""
+		zones, profiles = load_light()
+		used = {zone.environment_profile for zone in zones.values() if zone.id in RING_ZONES or zone.parentzone in RING_ZONES}
+		self.assertGreaterEqual(len(used), 5)
+		self.assertEqual([], [profiles[i].name for i in sorted(used) if profiles[i].transition_seconds < 10.0])
+
 
 
 if __name__ == "__main__":

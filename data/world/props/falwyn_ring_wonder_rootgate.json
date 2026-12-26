@@ -7,9 +7,9 @@
     "mesh": "Models/FalwynRing/Wonders/Elder_Gate.hmsh",
     "name": "Elder_Gate",
     "position": [
-     -0.016,
-     -0.001,
-     0.012
+     -3.716,
+     0.399,
+     0.812
     ],
     "yaw": 12.1,
     "scale": 1.0
@@ -18,12 +18,37 @@
     "mesh": "Models/FalwynRing/Wonders/Elder_Gate_Crown.hmsh",
     "name": "Elder_Gate_Crown",
     "position": [
-     -0.016,
-     -0.001,
-     0.012
+     -3.716,
+     0.399,
+     0.812
     ],
     "yaw": 12.1,
     "scale": 1.0
+   },
+   {
+    "mesh": "Particles/FalwynRing/RootGate_Motes.hpar",
+    "name": "RootGate_Motes.hpar",
+    "position": [
+     7.528,
+     0.028,
+     -1.6
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffd2ec9c",
+    "position": [
+     7.528,
+     5.228,
+     -1.6
+    ],
+    "intensity": 1.5,
+    "range": 17,
+    "fogScattering": 0.5
    }
   ]
  },
@@ -35,9 +60,9 @@
    "name": "Root Gate",
    "category": "falwyn_ring",
    "position": [
-    -645.2,
-    7.9,
-    -1216.1
+    -641.5,
+    7.5,
+    -1216.9
    ],
    "yaw": 0
   }

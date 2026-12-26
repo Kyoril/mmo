@@ -20,7 +20,8 @@ the regions, courses of roads and waters, bridges, fords and the plots for later
 | Windschatten | 32 Leeward Heath | east | pines bent by the wind, dry shrubs | `Ring_Windschatten` | 11: dry, far views, strong wind |
 
 The zones are children of Falwyn Forest (zone 1). The strips along the outer edge already belong to the neighbours
-(Whispering Woods, Dawnbreak Plains, Silvermere, Greenvale Forest, Valemarch), so the name on the screen changes there.
+(Whispering Woods, Dawnbreak Plains, Silvermere, Greenvale Forest, Valemarch), so the name on the screen and the light change
+there.
 
 Every region has its own plants in `Models/FalwynRing/<region>`. Use them only there; they are what makes the regions
 differ.
@@ -49,6 +50,35 @@ Each site is one world model `Models/FalwynRing/Wonders/Site_*.hwmo`, made by a 
 
 Rules for another one: a road leads towards it, one sentence says why it stands there, it uses one family of materials,
 and it leaves the road open. The test measures the last point.
+
+## Light, fog and colour
+
+Ordinary land stays calm. The landmarks have an air of their own, made of four parts that share one hue:
+
+- **A light profile.** Zones 33 to 40 are sub-zones of the regions with the profiles 12 to 19. The strips of the neighbours
+  use 20 to 24.
+- **Local fog volumes.** `Development.hfog` holds 93 for the ring: in the Misty Gorge, over both lakes (thicker from 18 to 9
+  o'clock), along the border river and at every landmark.
+- **Lights** in the world models of the sites. They show at dusk and at night.
+- **Particles** in `Particles/FalwynRing`, built by `tools/particle_gen/recipes/falwyn_ring_places.py`.
+
+| Region | Leans towards | Places |
+|---|---|---|
+| Nordwald | moss and teal | Silent Grove (33), Root Gate (34), Misty Gorge (35), umbrella mushrooms |
+| Kornland | hay | The Sleeper (36) |
+| Seenland | reed green | The Willow Mother (37) |
+| Silberhain | violet, the one place that stands out | The Torn Ground (38) |
+| Windschatten | dry rose | The Dragon's Rest (39), The Wind Gate (40) |
+
+Rules for changes:
+
+- Start from the profile of the region and shift it a little. Places close together must not differ strongly: a first version
+  with a free colour for each place looked like a row of filters.
+- Keep `transition_seconds` at 14 to 16, so the light changes over about 100 m of walking. The test checks this.
+- Keep the moon out of the fog. On wide flat land, fog lit at full strength (alpha of `sun_scatter` at night) makes a white
+  band of everything far away. The profiles of the ring use a sixth of the usual value and a `distance_fog_sky_band` of 0.1.
+- Look at a change by day, at dusk and at night (`--view …,0.45`, `0.74` and `0.92`). Fog that looks right at night often
+  hides the place by day.
 
 ## Land made with PCG
 
