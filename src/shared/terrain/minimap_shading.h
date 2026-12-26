@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <vector>
 
 namespace mmo
@@ -393,7 +394,7 @@ namespace mmo
 					return result;
 				}
 
-				/// The most frequent colour, if it covers the given share.
+				// The most frequent colour, if it covers the given share.
 				const auto findFill = [](std::vector<uint32> list, const double share) -> std::optional<uint32>
 				{
 					std::sort(list.begin(), list.end());
