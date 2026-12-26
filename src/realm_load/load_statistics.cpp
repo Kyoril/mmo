@@ -2,23 +2,43 @@
 
 #include "load_statistics.h"
 
+#include "log/default_log_levels.h"
+
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <iostream>
 #include <sstream>
 
 namespace mmo
 {
 	namespace
 	{
-		/// 99 % of the tool's actions have to start within this time after they were due.
-		constexpr GameTime MaxScheduleDelay = 100;
+		void WriteDistribution(std::ostream& out, const char* name, const LatencyStatistics& latency)
+		{
+			out << "\"" << name << "\": { \"count\": " << latency.GetCount()
+				<< ", \"p50\": " << latency.GetPercentile(50.0)
+				<< ", \"p99\": " << latency.GetPercentile(99.0)
+				<< ", \"max\": " << latency.GetMaximum() << " }";
+		}
 
 		void WriteLatency(std::ostream& out, const char* name, const LatencyStatistics& latency)
 		{
-			out << "\t\"" << name << "\": { \"count\": " << latency.GetCount()
-				<< ", \"p50\": " << latency.GetPercentile(50.0)
-				<< ", \"p99\": " << latency.GetPercentile(99.0)
-				<< ", \"max\": " << latency.GetMaximum() << " },\n";
+			out << "\t";
+			WriteDistribution(out, name, latency);
+			out << ",\n";
+		}
+
+		void WriteRequests(std::ostream& out, const char* name, const LoadReport::RequestLatencies& requests)
+		{
+			out << "\t\"" << name << "\": {\n";
+			for (size_t i = 0; i < requests.size(); ++i)
+			{
+				out << "\t\t";
+				WriteDistribution(out, GetName(static_cast<HubRequest>(i)), requests[i]);
+				out << (i + 1 < requests.size() ? ",\n" : "\n");
+			}
+			out << "\t},\n";
 		}
 
 		String Escape(const String& text)
@@ -33,6 +53,22 @@ namespace mmo
 				result += static_cast<unsigned char>(c) < 0x20 ? ' ' : c;
 			}
 			return result;
+		}
+	}
+
+	const char* GetName(const HubRequest request)
+	{
+		switch (request)
+		{
+		case HubRequest::Verify: return "verify";
+		case HubRequest::OpenSession: return "openSession";
+		case HubRequest::Claim: return "claim";
+		case HubRequest::OpenFriends: return "openFriends";
+		case HubRequest::OpenGroup: return "openGroup";
+		case HubRequest::Place: return "place";
+		case HubRequest::Hold: return "hold";
+		case HubRequest::Find: return "find";
+		default: return "unknown";
 		}
 	}
 
@@ -97,7 +133,11 @@ namespace mmo
 		{
 			out << report.lostSaves << " saves were not confirmed in time";
 		}
-		else if (report.scheduleDelay.GetPercentile(99.0) > MaxScheduleDelay)
+		else if (report.unansweredRequests > 0)
+		{
+			out << report.unansweredRequests << " requests were not answered";
+		}
+		else if (report.scheduleDelay.GetPercentile(99.0) > report.maxScheduleDelay)
 		{
 			out << "the tool itself is too slow: " << report.scheduleDelay.GetPercentile(99.0) << " ms behind its schedule";
 		}
@@ -133,6 +173,13 @@ namespace mmo
 		WriteLatency(out, "mapChangeMs", report.mapChange);
 		WriteLatency(out, "scheduleDelayMs", report.scheduleDelay);
 
+		if (std::ranges::any_of(report.requests, [](const LatencyStatistics& latency) { return latency.GetCount() > 0; }))
+		{
+			out << "\t\"unansweredRequests\": " << report.unansweredRequests << ",\n";
+			WriteRequests(out, "requestMs", report.requests);
+			WriteRequests(out, "loginRequestMs", report.loginRequests);
+		}
+
 		out << "\t\"actions\": {";
 		for (size_t i = 0; i < report.actions.size(); ++i)
 		{
@@ -147,5 +194,28 @@ namespace mmo
 		}
 		out << " }\n}\n";
 		return out.str();
+	}
+
+	bool Publish(const LoadReport& report, const String& fileName)
+	{
+		const String json = ToJson(report);
+		std::cout << json << std::flush;
+		if (!fileName.empty())
+		{
+			std::ofstream file(fileName, std::ios::trunc);
+			file << json;
+			if (!file)
+			{
+				ELOG("Could not write the report to " << fileName);
+			}
+		}
+
+		String reason;
+		const bool isValid = IsValid(report, reason);
+		if (!isValid)
+		{
+			ELOG("The run does not count: " << reason);
+		}
+		return isValid;
 	}
 }

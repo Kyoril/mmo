@@ -121,12 +121,7 @@ namespace mmo
 
 			const uint32 clientSeed = m_client->m_index;
 			const String account = load_identity::GetAccountName(m_client->m_index);
-			HashGeneratorSha1 generator;
-			generator.update(account.data(), account.size());
-			generator.update(reinterpret_cast<const char*>(&clientSeed), sizeof(clientSeed));
-			generator.update(reinterpret_cast<const char*>(&serverSeed), sizeof(serverSeed));
-			Sha1_Add_BigNumbers(generator, { m_client->m_sessionKey });
-			const SHA1Hash hash = generator.finalize();
+			const SHA1Hash hash = load_identity::GetProof(account, clientSeed, serverSeed, m_client->m_sessionKey);
 
 			sendSinglePacket([&](game::OutgoingPacket& outPacket)
 				{

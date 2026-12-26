@@ -1,5 +1,6 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
+#include "hub_run.h"
 #include "load_options.h"
 #include "load_run.h"
 
@@ -49,6 +50,22 @@ int main(const int argc, char** argv)
 	}
 
 	asio::io_service ioService;
+	if (options->mode == LoadOptions::Mode::MeasureHub)
+	{
+		std::vector<uint32> maps;
+		for (const auto& map : project.maps.getTemplates().entry())
+		{
+			if (map.instancetype() == proto::MapEntry_MapInstanceType_GLOBAL)
+			{
+				maps.push_back(map.id());
+			}
+		}
+		HubRun run(ioService, std::move(maps), *options);
+		run.Start();
+		ioService.run();
+		return run.GetExitCode();
+	}
+
 	TimerQueue timerQueue(ioService);
 	LoadRun run(ioService, timerQueue, project, *options);
 	run.Start();

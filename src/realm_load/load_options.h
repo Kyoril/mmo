@@ -27,7 +27,9 @@ namespace mmo
 			/// Only connect one node, to see whether the realm accepts it.
 			CheckNode,
 			/// Create the character that is copied for all clients.
-			Prepare
+			Prepare,
+			/// Play whole workers and nodes against a hub, then report.
+			MeasureHub
 		};
 
 		Mode mode = Mode::Measure;
@@ -44,6 +46,17 @@ namespace mmo
 		/// File to write the report to. Empty: only to the console.
 		String reportFile;
 		LoadProfile profile;
+
+		/// With MeasureHub: how many workers are played.
+		uint32 playedWorkers = 0;
+		/// With MeasureHub: how many maps the players are on.
+		uint32 maps = 2;
+		/// With MeasureHub: the character of the first client. The others follow.
+		uint64 firstCharacter = 1;
+
+		/// Gets which of the maps a client begins on. Of two maps everybody takes the first, where all played clients begin as well.
+		/// Otherwise the groups spread.
+		[[nodiscard]] uint32 GetFirstMapOf(const uint32 client) const { return maps > 2 ? client / profile.groupSize % maps : 0; }
 
 		/// Gets where a client connects to.
 		[[nodiscard]] const ServerAddress& GetRealmOf(const uint32 client) const { return realms[client % realms.size()]; }

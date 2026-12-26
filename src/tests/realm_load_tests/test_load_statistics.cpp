@@ -91,3 +91,21 @@ TEST_CASE("A run counts only if realm and tool kept up", "[load_statistics]")
 	CHECK_FALSE(reason.empty());
 	CHECK(ToJson(report).find("\"valid\": false") != String::npos);
 }
+
+TEST_CASE("A run against a hub counts only if every request was answered", "[load_statistics]")
+{
+	LoadReport report = GoodReport();
+	report.requests[static_cast<size_t>(HubRequest::Place)].Add(7);
+	String reason;
+
+	// The answers have to come within 50 ms, so the tool has to be faster than usual.
+	report.maxScheduleDelay = 50;
+	CHECK_FALSE(IsValid(report, reason));
+	report.maxScheduleDelay = 100;
+	CHECK(IsValid(report, reason));
+	CHECK(ToJson(report).find("\"place\": { \"count\": 1, \"p50\": 7") != String::npos);
+
+	report.unansweredRequests = 1;
+	CHECK_FALSE(IsValid(report, reason));
+	CHECK(reason == "1 requests were not answered");
+}
