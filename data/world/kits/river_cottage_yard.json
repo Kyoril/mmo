@@ -1,0 +1,284 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynPlains/Places/RiverCottageYard.hwmo",
+  "name": "River Cottage Yard",
+  "props": [
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Bench_01.hmsh",
+    "name": "Bench_01 001",
+    "position": [
+     3.6,
+     -0.251,
+     5.3
+    ],
+    "rotation": [
+     0.07845,
+     -0.00309,
+     0.99685,
+     0.01103
+    ],
+    "scale": [
+     0.95,
+     0.95,
+     0.95
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+    "name": "SM_hc_WoodBarrel 002",
+    "position": [
+     -1.9,
+     -0.201,
+     1.3
+    ],
+    "rotation": [
+     0.99997,
+     -0.00195,
+     0.0,
+     -0.00703
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+    "name": "SM_hc_WoodBarrel 003",
+    "position": [
+     -2.0,
+     -0.197,
+     2.1
+    ],
+    "rotation": [
+     0.866,
+     0.00182,
+     0.49999,
+     -0.00708
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Basket_01.hmsh",
+    "name": "Basket_01 004",
+    "position": [
+     1.0,
+     -0.239,
+     5.0
+    ],
+    "rotation": [
+     0.99986,
+     0.01274,
+     0.0,
+     -0.01122
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bucket.hmsh",
+    "name": "SM_hc_Bucket 005",
+    "position": [
+     1.8,
+     -0.29,
+     5.2
+    ],
+    "rotation": [
+     0.99986,
+     0.01651,
+     0.0,
+     -0.00398
+    ],
+    "scale": [
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Ash_Billets.hmsh",
+    "name": "Ash_Billets 006",
+    "position": [
+     12.428,
+     -0.08,
+     -4.711
+    ],
+    "rotation": [
+     0.64505,
+     0.0,
+     -0.76414,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Ash_Billets.hmsh",
+    "name": "Ash_Billets 007",
+    "position": [
+     12.3,
+     -0.08,
+     -3.8
+    ],
+    "rotation": [
+     0.66108,
+     0.0,
+     -0.75032,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Ash_Billets.hmsh",
+    "name": "Ash_Billets 008",
+    "position": [
+     12.172,
+     -0.08,
+     -2.889
+    ],
+    "rotation": [
+     0.67357,
+     0.0,
+     -0.73912,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Ash_Billets.hmsh",
+    "name": "Ash_Billets 009",
+    "position": [
+     12.421,
+     0.16,
+     -4.662
+    ],
+    "rotation": [
+     0.6591,
+     0.0,
+     -0.75205,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Ash_Billets.hmsh",
+    "name": "Ash_Billets 010",
+    "position": [
+     12.293,
+     0.16,
+     -3.75
+    ],
+    "rotation": [
+     0.65197,
+     0.0,
+     -0.75825,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Ash_Billets.hmsh",
+    "name": "Ash_Billets 011",
+    "position": [
+     12.165,
+     0.16,
+     -2.839
+    ],
+    "rotation": [
+     0.67467,
+     0.0,
+     -0.73812,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WoodcutterStump.hmsh",
+    "name": "SM_hc_WoodcutterStump 012",
+    "position": [
+     14.0,
+     -0.119,
+     -0.2
+    ],
+    "rotation": [
+     -0.17365,
+     0.00156,
+     0.9848,
+     0.0043
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Clothesline_01.hmsh",
+    "name": "Clothesline_01 013",
+    "position": [
+     -6.8,
+     0.863,
+     6.4
+    ],
+    "rotation": [
+     0.99617,
+     -0.01216,
+     0.06966,
+     -0.05145
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynPlains/Places/RiverCottageYard.hwmo",
+   "uniqueId": "8120455190372201",
+   "name": "River Cottage Yard",
+   "category": "Places",
+   "position": [
+    -606.0,
+    2.7,
+    704.0
+   ],
+   "yaw": 0
+  }
+ ]
+}
