@@ -139,7 +139,7 @@ namespace mmo
 
 			void OnPageStreamed(uint32 x, uint32 z, bool success, std::vector<far_mesh::Vertex> vertices);
 
-			void DestroyEntry(Entry& entry);
+			void DestroyEntry(uint32 key, Entry& entry);
 
 		private:
 			Terrain& m_terrain;

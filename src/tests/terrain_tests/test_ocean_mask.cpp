@@ -246,3 +246,97 @@ TEST_CASE("Ocean mask rows run along Z", "[terrain][ocean_mask]")
 	CHECK(mask.R(1, 0) == 0);
 	CHECK(mask.R(0, 0) == 0);
 }
+
+TEST_CASE("Ocean mask keeps the ocean of a distant page off low dry ground in front of it", "[terrain][ocean_mask]")
+{
+	// Ground below the sea level that is dry: without the cut, the ocean of the page behind the border,
+	// of which only the distant terrain is known, shows as a white strip on it.
+	PreparedPage page(-1.0f);
+	constexpr uint32 last = ocean_mask::QuadsPerPageSide - 1;
+	page.SetQuad(last, 20, WaterType::Ocean);
+	page.SetQuad(20, last, WaterType::Ocean);
+
+	// Two quads of land above the sea level at the borders.
+	page.SetQuadGround(last, 80, 1.0f);
+	page.SetQuadGround(80, last, 1.0f);
+
+	// A 2x2 page terrain whose page (0, 0) is loaded. The window is centred on its far corner.
+	const auto build = [&page](const ocean_mask::PageState others)
+	{
+		const auto resolve = [&page, others](const uint32 pageX, const uint32 pageZ)
+		{
+			ocean_mask::PageSource source;
+			source.state = others;
+			return pageX == 0 && pageZ == 0 ? page.Source() : source;
+		};
+
+		Mask mask;
+		mask.side = 256;
+		ocean_mask::Build(QuadCenter(128, 2), QuadCenter(128, 2), mask.side, 2, 2, 0.0f, resolve, mask.rg, mask.originX, mask.originZ);
+		return mask;
+	};
+
+	constexpr uint32 border = ocean_mask::QuadsPerPageSide;
+	constexpr uint32 cut = ocean_mask::DistantCutTexels;
+
+	SECTION("behind both borders and the corner")
+	{
+		const Mask mask = build(ocean_mask::PageState::DistantTerrain);
+		for (uint32 i = 0; i < cut; ++i)
+		{
+			CHECK(mask.R(border + i, 50) == 0);
+			CHECK(mask.R(50, border + i) == 0);
+			CHECK(mask.R(border + i, border + i) == 0);
+		}
+		CHECK(mask.R(border + cut, 50) == 255);
+		CHECK(mask.R(50, border + cut) == 255);
+		CHECK(mask.R(border + cut, border + cut) == 255);
+
+		// The depth stays: the edge of the cut is no beach.
+		CHECK(mask.G(border, 50) == 255);
+
+		// Where the ocean reaches the border it goes on behind it.
+		CHECK(mask.R(border, 20) == 255);
+		CHECK(mask.R(20, border) == 255);
+
+		// So it does beside higher land, which hides it: that may be a coast.
+		CHECK(mask.R(border, 80) == 255);
+		CHECK(mask.R(80, border) == 255);
+	}
+
+	SECTION("not where nothing else would be drawn")
+	{
+		const Mask unknown = build(ocean_mask::PageState::Unavailable);
+		CHECK(unknown.R(border, 50) == 255);
+		CHECK(unknown.R(50, border) == 255);
+
+		const Mask open = build(ocean_mask::PageState::OceanPlaceholder);
+		CHECK(open.R(border, 50) == 255);
+		CHECK(open.R(50, border) == 255);
+	}
+}
+
+TEST_CASE("Ocean mask cuts the ocean in front of a loaded page too", "[terrain][ocean_mask]")
+{
+	// The other direction: the loaded page lies behind the border.
+	const PreparedPage page(-1.0f);
+	const auto resolve = [&page](const uint32 pageX, const uint32 pageZ)
+	{
+		ocean_mask::PageSource source;
+		source.state = ocean_mask::PageState::DistantTerrain;
+		return pageX == 1 && pageZ == 1 ? page.Source() : source;
+	};
+
+	Mask mask;
+	mask.side = 256;
+	ocean_mask::Build(QuadCenter(128, 2), QuadCenter(128, 2), mask.side, 2, 2, 0.0f, resolve, mask.rg, mask.originX, mask.originZ);
+
+	constexpr uint32 border = ocean_mask::QuadsPerPageSide;
+	constexpr uint32 cut = ocean_mask::DistantCutTexels;
+	CHECK(mask.R(border - 1, 200) == 0);
+	CHECK(mask.R(border - cut, 200) == 0);
+	CHECK(mask.R(border - cut - 1, 200) == 255);
+	CHECK(mask.R(200, border - 1) == 0);
+	CHECK(mask.R(200, border - cut) == 0);
+	CHECK(mask.R(200, border - cut - 1) == 255);
+}

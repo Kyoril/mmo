@@ -66,6 +66,12 @@ with 256 collision tiles.
   from rendering; the batches appear when the page is complete, in the same frame the far page
   hides. No holes, no z-fighting during the load.
 - Seams: 25 unit skirts.
+  - Skirts hang below the ground and the sea, so they need a depth buffer that can tell them from the ground in front
+    of them. Cameras that look at a world use `Camera::WorldNearClipDistance` (0.2); with the 0.01 the world editor
+    used before, skirts won against the ground up to 10 m before a seam and the ocean showed as white dashes.
+  - The ocean mask counts pages that are not loaded as ocean. `FarTerrain` tells the terrain which of them have a
+    stand-in; beside dry ground below the sea level their ocean stays a few texels away from the border
+    (`ocean_mask::DistantCutTexels`).
 - Cvar `TerrainFarRadius` (0 = off, default 4). While at least one stand-in is streamed in, the
   player camera's far clip becomes `(radius + 1.5) × PageSize` (a selected page starts within
   `radius` pages, so its far corner reaches further); otherwise — terrain-less maps, maps without
