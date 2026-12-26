@@ -23,6 +23,9 @@ with 256 collision tiles.
   shares, so the lighting does not crease at page seams). A sample touching a water quad is raised to the water surface (never lowered)
   with an up normal, so distant seas show a surface, not their floor. Water presence is the quad
   mask, never the height.
+  - Since 2026-12-26: samples that touch no ocean quad stay at least 25 cm above the world's sea level. A page that
+    is not loaded counts as open ocean, so the ocean would otherwise show in dry hollows below the sea level and fight
+    rivers that lie in its plane (map 0: both at -0.5).
 - `<x>_<z>_lod.htex`: 256 × 256 DXT1 with mips, sRGB-encoded **unlit** base colour (G-buffer
   albedo + emissive of a top-down orthographic render of the page; emissive catches the unlit
   minimap water material). The far mesh is lit by the deferred renderer like everything else, so
