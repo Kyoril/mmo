@@ -27,6 +27,8 @@ namespace mmo
     void FriendClient::Shutdown()
     {
         m_handlers.Clear();
+        m_friends.clear();
+        m_pendingInviter.clear();
     }
 
     void FriendClient::RegisterScriptFunctions(lua_State *lua)

@@ -416,6 +416,12 @@ namespace mmo
 		FrameManager::Get().TriggerLuaEvent("ACTION_BAR_CHANGED");
 	}
 
+	void ActionBar::OnLeftWorld()
+	{
+		m_actionButtons = ActionButtons{};
+		m_pendingItemRequests.clear();
+	}
+
 	void ActionBar::OnActionButtons(io::Reader& reader)
 	{
 		if (!(reader >> io::read_range(m_actionButtons)))

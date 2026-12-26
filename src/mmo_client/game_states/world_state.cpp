@@ -6,6 +6,7 @@
 #include "deferred_shading/ocean_profile.h"
 #include "client_context.h"
 #include "game_script.h"
+#include "cursor.h"
 #include "systems/subsystem_client.h"
 #include "systems/tutorial_client.h"
 #include "systems/world_merge_client.h"
@@ -131,6 +132,7 @@ namespace mmo
 	std::string s_subZoneName = "";
 
 	extern uint32 g_mapId;
+	extern Cursor g_cursor;
 
 	// Console command names
 	namespace command_names
@@ -549,7 +551,7 @@ namespace mmo
 
 		// Send enter world request to server
 		m_realmConnector.EnterWorld(*selectedCharacter);
-		m_realmConnector.VerifyNewWorld += [this](uint32 mapId, Vector3 position, float facing)
+		m_realmConnections += m_realmConnector.VerifyNewWorld.connect([this](uint32 mapId, Vector3 position, float facing)
 		{
 			if (mapId != g_mapId)
 			{
@@ -564,7 +566,7 @@ namespace mmo
 
 			// The first we hear of where the character is
 			StartArrivalAmbience(position);
-		};
+		});
 
 		// Register drawing of the game ui
 		m_paintLayer = Screen::AddLayer([this]
@@ -644,6 +646,9 @@ namespace mmo
 	void WorldState::OnLeave()
 	{
 		PerfCapture::ClearWorldHooks();
+
+		// While the character and the UI are still there: windows close and look at both.
+		ResetSessionState();
 
 		CombatVignette::Destroy();
 
@@ -5194,6 +5199,36 @@ namespace mmo
 		m_bankClient.CloseBank();
 		m_mailClient.CloseMailbox();
 		m_questClient.CloseQuest();
+	}
+
+	void WorldState::ResetSessionState()
+	{
+		AbandonNodeRequests();
+
+		m_spellCast.OnLeftWorld();
+		m_cooldownManager.OnLeftWorld();
+		m_actionBar.OnLeftWorld();
+		m_combatSoundPlayer.Clear();
+
+		if (g_cursor.GetItemType() != CursorItemType::None)
+		{
+			g_cursor.Clear();
+		}
+
+		m_playerObservers.disconnect();
+		m_targetObservers.disconnect();
+		m_selectionRingTargetGuid = 0;
+
+		m_activePings.clear();
+		m_minimap.UpdatePings(m_activePings);
+
+		// The keys may be released while no world listens.
+		m_pressedKeyBindings.clear();
+		m_captureModifierKey = 0;
+
+		m_transferPending = false;
+		m_shardChangeHasLoadingScreen = false;
+		m_playerGlidingInUpdraft = false;
 	}
 
 	bool WorldState::TakeOverCharacter(io::Reader& packet)
