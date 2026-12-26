@@ -62,6 +62,16 @@ namespace mmo
 		m_hub.Login(address, port, name, passwordHash, publicAddress, publicPort);
 	}
 
+	std::vector<NodeReport::Link> RealmLinks::GetWorkerLinks() const
+	{
+		std::vector<NodeReport::Link> links;
+		for (const auto& [worker, pair] : m_workers)
+		{
+			links.push_back({ worker, pair->GetSettings().link, pair->GetSettings().secret });
+		}
+		return links;
+	}
+
 	bool RealmLinks::IsConnected(const WorkerId worker) const
 	{
 		const auto it = m_workers.find(worker);

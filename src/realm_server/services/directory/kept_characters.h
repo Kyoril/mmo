@@ -35,6 +35,9 @@ namespace mmo
 		/// @param characters What it keeps for that worker.
 		void OnReport(NodeId node, WorkerId worker, uint64 link, const std::vector<std::pair<uint64, CharacterStay>>& characters);
 
+		/// A node keeps this, from whatever link.
+		void Add(uint64 character, const NodeStay& kept) { m_kept[character].insert(kept); }
+
 		/// A node is gone, and with it what it kept.
 		void OnNodeLost(NodeId node);
 

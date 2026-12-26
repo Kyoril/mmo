@@ -675,3 +675,126 @@ TEST_CASE_METHOD(KeptFixture, "What the database cannot do before a kept charact
 		CHECK(TakeLog() == Lines{ "forget 1: 10/1.1", "forget 2: 10/1.2", "claim 1 no" });
 	}
 }
+
+namespace
+{
+	/// The next hub. It has granted nothing yet, and the first worker has not come back.
+	struct ReturnFixture : KeptFixture
+	{
+		static constexpr CharacterStay Stay{ 5, 2 };
+
+		ReturnFixture()
+		{
+			numbers.numbers[Anna] = 5;
+			claims.Gather();
+		}
+
+		void NodeHas(const CharacterStay& stay = Stay)
+		{
+			claims.OnNodeCharacter(LocalWorker, { NodeA, LocalWorker * 10 }, { Anna, stay });
+			Deliver();
+		}
+
+		void Keeps(const NodeId node, const CharacterStay& stay = Stay)
+		{
+			claims.OnKeptReturned(node, { Anna, stay });
+			Deliver();
+		}
+
+		void Open()
+		{
+			claims.Open();
+			Deliver();
+		}
+	};
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Nobody gets a character before the services are open", "[directory_claims]")
+{
+	Claim(1);
+	CHECK(TakeLog() == Lines{ "claim 1 no" });
+	Open();
+	Claim(2);
+	CHECK(TakeLog() == Lines{ "claim 2 yes" });
+	CHECK(numbers.numbers[Anna] == 6);
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A character of a worker that does not come back is saved before it is free", "[directory_claims]")
+{
+	const bool isReportedEarly = GENERATE(false, true);
+	if (isReportedEarly)
+	{
+		// The node has noticed the loss before the hub said so.
+		Report(NodeA, { Stay });
+		CHECK(TakeLog().empty());
+	}
+	NodeHas();
+	LoseWorker();
+	Open();
+	Claim(1, OtherWorker);
+	if (!isReportedEarly)
+	{
+		CHECK(TakeLog().empty());
+		Report(NodeA, { Stay });
+	}
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+	CHECK(numbers.numbers[Anna] == 7);
+}
+
+TEST_CASE_METHOD(ReturnFixture, "What only a node keeps is written", "[directory_claims]")
+{
+	Keeps(NodeB, { 5, 3 });
+	Keeps(NodeA);
+	Open();
+	Claim(1);
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 7" });
+	Written(NodeB, { 5, 3 });
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "What is older than the last session is not written", "[directory_claims]")
+{
+	numbers.numbers[Anna] = 8;
+	SECTION("The node keeps it") { Keeps(NodeA); }
+	SECTION("The node still has the character")
+	{
+		NodeHas();
+		Report(NodeA, { Stay });
+	}
+	Open();
+	Claim(1);
+	CHECK(TakeLog() == Lines{ "forget 1: 10/5.2", "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A character with a claim belongs to its worker", "[directory_claims]")
+{
+	claims.Open();
+	Claim(1, OtherWorker);
+	claims.Gather();
+	TakeLog();
+	NodeHas();
+	Keeps(NodeA);
+	CHECK(TakeLog() == Lines{ "forget 1: 10/5.2" });
+	Keeps(NodeB, { 6, 1 });
+	Tell(ReleaseCharacter{ Anna, 1, NodeB, OtherWorker * 10 + 1 }, OtherWorker);
+	CHECK(TakeLog().empty());
+	Open();
+
+	// It was given back while the hub was away, and one node had not confirmed everything.
+	claims.OnWorkerLinkLost(NodeB, { OtherWorker, OtherWorker * 10 + 1, {} });
+	Deliver();
+	CHECK(TakeLog() == Lines{ "write 2: 10/6.1 as 7" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "A node that is lost again keeps nobody waiting", "[directory_claims]")
+{
+	NodeHas();
+	LoseNode(NodeA);
+	Open();
+	Claim(1);
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}

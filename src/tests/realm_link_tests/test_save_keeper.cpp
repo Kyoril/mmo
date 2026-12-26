@@ -7,6 +7,7 @@
 #include "binary_io/vector_sink.h"
 #include "realm_link/save_keeper.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -215,4 +216,35 @@ TEST_CASE_METHOD(KeeperFixture, "What nobody needs is forgotten", "[save_keeper]
 	TakeLog();
 	keeper.OnWorkerLinked(2);
 	CHECK(TakeLog().empty());
+}
+
+TEST_CASE_METHOD(KeeperFixture, "Another hub hears what is still kept for lost workers", "[save_keeper]")
+{
+	Save("a");
+	Save("b", Character, Berta);
+	CHECK(keeper.GetLeft().empty());
+	Save("c", Character, Anna, { 6, 1 });
+	keeper.OnWorkerLost(Lost, 33);
+	const std::pair<uint64, CharacterStay> first(Anna, Stay);
+	const std::pair<uint64, CharacterStay> later(Anna, { 6, 1 });
+	const std::pair<uint64, CharacterStay> other(Berta, Stay);
+	const auto left = keeper.GetLeft();
+	REQUIRE(left.size() == 3);
+	CHECK(std::ranges::find(left, later) < std::ranges::find(left, first));
+	CHECK(std::ranges::find(left, first) != left.end());
+	CHECK(std::ranges::find(left, other) != left.end());
+
+	// The worker gets a new link. It confirms only what it is sent from then on.
+	keeper.OnWorkerLinked(Lost);
+	const uint64 fresh = Save("d", Character, Berta, { 8, 1 });
+	CHECK(keeper.GetLeft().size() == 3);
+	CHECK(keeper.OnSaveDone(Berta, fresh) == Character);
+
+	// An order of the last hub goes on, and then nothing is left of it.
+	Order(auth::realm_world_packet::WriteKept);
+	CHECK(keeper.GetLeft().size() == 3);
+	Done(Lost);
+	CHECK(keeper.GetLeft().size() == 2);
+	Order(auth::realm_world_packet::ForgetKept, Berta);
+	CHECK(keeper.GetLeft() == std::vector{ later });
 }

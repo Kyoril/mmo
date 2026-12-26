@@ -193,6 +193,16 @@ namespace mmo
 		return id;
 	}
 
+	void ShardDirectory::AddReturned(const InstanceId id, const MapId mapId, const NodeId node, const bool isDungeon, const GameTime now)
+	{
+		if (isDungeon)
+		{
+			m_dungeons.insert_or_assign(id, Dungeon{ mapId, node, true });
+			return;
+		}
+		m_shards.insert_or_assign(id, Shard{ mapId, node, ShardState::Open, now });
+	}
+
 	void ShardDirectory::MarkOpen(const InstanceId id)
 	{
 		if (const auto it = m_shards.find(id); it != m_shards.end() && it->second.state == ShardState::Creating)

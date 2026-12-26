@@ -4,6 +4,7 @@
 
 #include "link_client.h"
 #include "link_pair.h"
+#include "node_report.h"
 #include "worker_id.h"
 
 #include "base/signal.h"
@@ -75,6 +76,9 @@ namespace mmo
 
 		/// Whether there is a link to a worker, connected or not.
 		[[nodiscard]] bool IsLinked(const WorkerId worker) const { return m_workers.contains(worker); }
+
+		/// Gets the links to the workers.
+		[[nodiscard]] std::vector<NodeReport::Link> GetWorkerLinks() const;
 
 		/// Whether there is a connection to a worker now. What is sent without one may never arrive.
 		[[nodiscard]] bool IsConnected(WorkerId worker) const;

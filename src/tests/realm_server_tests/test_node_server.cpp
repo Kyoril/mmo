@@ -84,6 +84,14 @@ namespace
 				return PacketParseResult::Pass;
 			}, nullptr);
 			links.loggedIn.connect([this]() { ++logins; });
+			links.adopted.connect([this]()
+			{
+				++adoptions;
+				if (reports)
+				{
+					SendReport();
+				}
+			});
 			links.realmReplaced.connect([this]() { ++realmReplaced; });
 			links.hubLost.connect([this]() { ++hubLost; });
 			links.workerLinked.connect([this](const WorkerId worker) { linked.push_back(worker); });
@@ -109,6 +117,22 @@ namespace
 			});
 		}
 
+		/// Tells another hub what there is.
+		void SendReport()
+		{
+			SendMaps({ 0, 3 }, 250);
+			report.links = links.GetWorkerLinks();
+			for (const NodeReport& part : report.Split())
+			{
+				links.SendToHub([&part](auth::OutgoingPacket& packet)
+				{
+					packet.Start(auth::world_realm_packet::NodeReport);
+					part.Write(packet);
+					packet.Finish();
+				});
+			}
+		}
+
 		void SendInstance(const uint8 opCode, const InstanceId& id)
 		{
 			links.SendToHub([opCode, &id](auth::OutgoingPacket& packet)
@@ -128,6 +152,11 @@ namespace
 		/// What it keeps for every worker.
 		std::vector<std::pair<uint64, CharacterStay>> kept;
 		int32 logins = 0;
+		int32 adoptions = 0;
+
+		/// What it reports to another hub, besides its links, and whether it does so at once.
+		NodeReport report;
+		bool reports = true;
 		int32 realmReplaced = 0;
 		int32 hubLost = 0;
 	};
@@ -160,6 +189,13 @@ namespace
 		uint32 capacity = 0;
 		size_t knownAtHosting = 0;
 
+		std::vector<NodeId> returned;
+		std::vector<NodeId> reported;
+		std::vector<std::pair<WorkerId, uint64>> linkedPairs;
+		std::vector<std::pair<InstanceId, MapId>> instancesReturned;
+		std::vector<std::array<uint64, 3>> left;
+		std::vector<uint64> kept;
+
 		explicit NodeFixture(const size_t maxNodes = 10)
 		{
 			for (const String name : { "NODE", "OTHER" })
@@ -172,26 +208,55 @@ namespace
 		}
 
 		/// Starts a hub, in place of an earlier one.
-		void StartServer(const size_t maxNodes = 10, const NonceGenerator& generate = &game::GenerateNonce)
+		void StartServer(const size_t maxNodes = 10, const NonceGenerator& generate = &game::GenerateNonce, const MemberNumbers& numbers = {}, const uint64 firstLink = 1)
 		{
 			server.reset();
 			bus = std::make_unique<MessageBus>([this](std::function<void()> work) { asio::post(io, std::move(work)); }, clock, false);
 			bus->SetHub();
 			bus->AddWorkerRoute(1, first);
 			bus->AddWorkerRoute(2, second);
-			server = std::make_unique<NodeServer>(*bus, port, lookup, clock, maxNodes, generate);
+			server = std::make_unique<NodeServer>(*bus, port, lookup, clock, maxNodes, generate, numbers, firstLink);
 			server->loggedIn.connect([this](const LinkMember& node) { loggedIn.push_back(node.number); });
 			server->lost.connect([this](const NodeId node) { lost.push_back(node); });
 			server->shardOpened.connect([this](const InstanceId& id) { opened.push_back(id); });
 			server->shardClosed.connect([this](const InstanceId& id) { closed.push_back(id); });
 			server->shardFailed.connect([this](const InstanceId& id) { failed.push_back(id); });
 			server->instanceCountChanged.connect([this](const NodeId node, const uint32 count) { instances[node] = count; });
+			server->returned.connect([this](const LinkMember& node) { returned.push_back(node.number); });
+			server->reported.connect([this](const NodeId node) { reported.push_back(node); });
+			server->linked.connect([this](NodeId, const WorkerId worker, const uint64 link) { linkedPairs.emplace_back(worker, link); });
+			server->instanceReturned.connect([this](NodeId, const InstanceId& id, const MapId map) { instancesReturned.emplace_back(id, map); });
+			server->characterLeft.connect([this](NodeId, const WorkerId worker, const uint64 link, const KeptStay& stay) { left.push_back({ stay.character, worker, link }); });
+			server->keptReturned.connect([this](NodeId, const KeptStay& stay) { kept.push_back(stay.character); });
 			server->hostingChanged.connect([this](const NodeId, const std::vector<MapId>& hosted, const uint32 players)
 			{
 				maps = hosted;
 				capacity = players;
 				knownAtHosting = std::min(first.known.size(), second.known.size());
 			});
+		}
+
+		/// The hub dies, and the next one knows its nodes.
+		void ReplaceServer()
+		{
+			const std::vector<NodeId> known = loggedIn;
+			server->Stop(false);
+			StartServer(10, &game::GenerateNonce, { 50, [known](const String&, const uint64 number) { return std::ranges::find(known, number) != known.end(); } }, 1000);
+			server->Gather();
+			first = {};
+			second = {};
+			linkedPairs.clear();
+		}
+
+		/// A worker says which links it has.
+		void Tell(const WorkerId worker, const std::vector<std::pair<NodeId, uint64>>& links)
+		{
+			RemoteMessage message{ MessageKind::Order, Endpoint::Worker(worker), Placement, MessageId::WorkerNodes };
+			io::VectorSink sink{ message.payload };
+			io::Writer writer{ sink };
+			WorkerNodes{ links }.Write(writer);
+			bus->Receive(message);
+			RunIdle();
 		}
 
 		void Update() override
@@ -545,4 +610,198 @@ TEST_CASE("Without random numbers a node gets no worker", "[node_server]")
 	f.Pass(constants::OneSecond);
 	CHECK(node.linked.empty());
 	CHECK(f.first.known.empty());
+}
+
+TEST_CASE_METHOD(NodeFixture, "A link that node and worker know goes on at another hub", "[node_server]")
+{
+	TestNode node{ io, now };
+	LogIn(node);
+	const NodeId id = loggedIn[0];
+	RunIdle();
+	const uint64 firstLink = first.known[0].link;
+	const uint64 secondLink = second.known[0].link;
+	node.report.instances = { { MakeId(1), 0 }, { MakeId(2), 3 } };
+	node.report.characters = { { 10, 1, { 3, 1 } }, { 11, 2, { 4, 1 } } };
+	node.report.kept = { { 12, { 5, 1 } } };
+	ReplaceServer();
+	server->AddReturnedWorker(1, "", 0);
+	server->AddReturnedWorker(2, "127.0.0.1", 9);
+
+	const bool isWorkerFirst = GENERATE(false, true);
+	if (isWorkerFirst)
+	{
+		Tell(1, { { id, firstLink } });
+		Tell(2, { { id, secondLink } });
+	}
+	REQUIRE(PassUntil([&]() { return reported.size() == 1; }));
+	if (!isWorkerFirst)
+	{
+		Tell(1, { { id, firstLink } });
+		Tell(2, { { id, secondLink } });
+	}
+	CHECK(returned == std::vector<NodeId>{ id });
+	CHECK(loggedIn.size() == 1);
+	CHECK(maps == std::vector<MapId>{ 0, 3 });
+	CHECK(instances[id] == 2);
+	CHECK(instancesReturned == std::vector<std::pair<InstanceId, MapId>>{ { MakeId(1), 0 }, { MakeId(2), 3 } });
+	CHECK(opened.empty());
+	CHECK(linkedPairs == std::vector<std::pair<WorkerId, uint64>>{ { 1, firstLink }, { 2, secondLink } });
+	CHECK(kept.empty());
+	server->Open({});
+	Pass(constants::OneSecond);
+
+	CHECK(first.known.empty());
+	CHECK(first.gone.empty());
+	CHECK(node.linked == std::vector<WorkerId>{ 1, 2 });
+	CHECK(node.lostWorkers.empty());
+	CHECK(left.empty());
+	CHECK(kept == std::vector<uint64>{ 12 });
+	CHECK(server->FindByName("NODE") == id);
+
+	// It is a link like any other: if it is lost, there is a new one.
+	bus->Receive(MakeReport(1, id, firstLink));
+	RunIdle();
+	REQUIRE(first.known.size() == 1);
+	CHECK(first.known[0].link >= 1000);
+}
+
+TEST_CASE_METHOD(NodeFixture, "A link only one side knows is replaced at another hub", "[node_server]")
+{
+	TestNode node{ io, now };
+	LogIn(node);
+	const NodeId id = loggedIn[0];
+	RunIdle();
+	const uint64 firstLink = first.known[0].link;
+	const uint64 secondLink = second.known[0].link;
+	node.report.characters = { { 10, 1, { 3, 1 } }, { 11, 2, { 4, 1 } } };
+	ReplaceServer();
+	server->AddReturnedWorker(1, "", 0);
+	server->AddReturnedWorker(2, "127.0.0.1", 9);
+	Tell(2, { { id, secondLink } });
+	SECTION("The worker has given it up")
+	{
+		Tell(1, {});
+	}
+	SECTION("The worker gives it up right after its report")
+	{
+		Tell(1, { { id, firstLink } });
+		bus->Receive(MakeReport(1, id, firstLink));
+		RunIdle();
+	}
+	REQUIRE(PassUntil([&]() { return reported.size() == 1; }));
+	REQUIRE(first.known.size() == 1);
+	CHECK(first.known[0].node == id);
+	CHECK(first.known[0].link >= 1000);
+	CHECK(second.known.empty());
+	CHECK(linkedPairs == std::vector<std::pair<WorkerId, uint64>>{ { 1, firstLink }, { 2, secondLink }, { 1, first.known[0].link } });
+
+	// The node hears of it with the opening, and gives up the old one.
+	CHECK(node.lostWorkers.empty());
+	server->Open({});
+	CHECK(left == std::vector<std::array<uint64, 3>>{ { 10, 1, firstLink } });
+	REQUIRE(PassUntil([&]() { return node.linked.size() == 3; }));
+	CHECK(node.lostWorkers == std::vector<WorkerId>{ 1 });
+	CHECK(first.known.size() == 1);
+}
+
+TEST_CASE_METHOD(NodeFixture, "The node may lose a link right after its report", "[node_server]")
+{
+	TestNode node{ io, now };
+	LogIn(node);
+	const NodeId id = loggedIn[0];
+	RunIdle();
+	const uint64 firstLink = first.known[0].link;
+	node.report.characters = { { 10, 1, { 3, 1 } } };
+	ReplaceServer();
+	server->AddReturnedWorker(1, "", 0);
+	REQUIRE(PassUntil([&]() { return reported.size() == 1; }));
+	ReportLostWorker(node.links, 1, firstLink);
+	RunIdle();
+	Tell(1, { { id, firstLink } });
+	REQUIRE(first.known.size() == 1);
+	CHECK(first.known[0].link >= 1000);
+	server->Open({});
+	CHECK(left == std::vector<std::array<uint64, 3>>{ { 10, 1, firstLink } });
+}
+
+TEST_CASE_METHOD(NodeFixture, "The characters of a worker that is gone are left on the node", "[node_server]")
+{
+	TestNode node{ io, now };
+	LogIn(node);
+	const NodeId id = loggedIn[0];
+	RunIdle();
+	const uint64 firstLink = first.known[0].link;
+	const uint64 secondLink = second.known[0].link;
+	node.report.characters = { { 10, 1, { 3, 1 } }, { 11, 2, { 4, 1 } } };
+	ReplaceServer();
+	server->AddReturnedWorker(1, "", 0);
+	Tell(1, { { id, firstLink } });
+	const bool isLate = GENERATE(false, true);
+	if (isLate)
+	{
+		// The services do not wait for the node.
+		server->Open({ id });
+		CHECK(first.gone.empty());
+	}
+	REQUIRE(PassUntil([&]() { return reported.size() == 1; }));
+	CHECK(linkedPairs == std::vector<std::pair<WorkerId, uint64>>{ { 1, firstLink }, { 2, secondLink } });
+	if (!isLate)
+	{
+		CHECK(left.empty());
+		CHECK(node.lostWorkers.empty());
+		server->Open({});
+	}
+	CHECK(left == std::vector<std::array<uint64, 3>>{ { 11, 2, secondLink } });
+	REQUIRE(PassUntil([&]() { return !node.lostWorkers.empty(); }));
+	CHECK(node.lostWorkers == std::vector<WorkerId>{ 2 });
+	CHECK(node.links.IsLinked(1));
+	CHECK(first.known.empty());
+}
+
+TEST_CASE_METHOD(NodeFixture, "The workers hear which nodes do not come back", "[node_server]")
+{
+	loggedIn = { 3 };
+	ReplaceServer();
+	server->AddReturnedWorker(1, "", 0);
+	server->AddReturnedWorker(2, "", 0);
+	Tell(1, { { 3, 30 }, { 4, 40 } });
+	Tell(2, { { 3, 31 } });
+	CHECK(first.gone.empty());
+
+	// The last hub had given up node 4 without telling the worker.
+	server->Open({ 3 });
+	RunIdle();
+	CHECK(first.gone == std::vector<NodeId>{ 4 });
+	CHECK(second.gone.empty());
+	server->OnMissing(3);
+	RunIdle();
+	CHECK(first.gone == std::vector<NodeId>{ 4, 3 });
+	CHECK(second.gone == std::vector<NodeId>{ 3 });
+}
+
+TEST_CASE_METHOD(NodeFixture, "New workers and nodes are linked while others come back", "[node_server]")
+{
+	TestNode node{ io, now };
+	LogIn(node);
+	const NodeId id = loggedIn[0];
+	RunIdle();
+	const uint64 firstLink = first.known[0].link;
+	ReplaceServer();
+	server->AddReturnedWorker(1, "", 0);
+	server->AddWorker(2, "127.0.0.1", 9);
+	Tell(1, { { id, firstLink } });
+
+	TestNode other{ io, now };
+	nodes.push_back(&other);
+	other.Login(wire.GetPort(), "OTHER");
+	REQUIRE(PassUntil([&]() { return reported.size() == 1 && other.logins == 1; }));
+	RunIdle();
+	REQUIRE(first.known.size() == 1);
+	CHECK(first.known[0].name == "OTHER");
+	CHECK(second.known.size() == 2);
+	CHECK(other.linked.empty());
+	server->Open({});
+	REQUIRE(PassUntil([&]() { return other.linked.size() == 2 && node.linked.size() == 3; }));
+	CHECK(node.linked == std::vector<WorkerId>{ 1, 2, 2 });
+	CHECK(node.lostWorkers == std::vector<WorkerId>{ 2 });
 }

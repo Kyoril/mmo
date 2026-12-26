@@ -336,6 +336,14 @@ TEST_CASE_METHOD(NodeLinksFixture, "The links to the workers survive another hub
 	CHECK(node.IsConnected(2));
 	SendTo(1, 6);
 
+	const std::vector<NodeReport::Link> links = node.GetWorkerLinks();
+	REQUIRE(links.size() == 2);
+	CHECK(links[0].worker == 1);
+	CHECK(links[0].link == 11);
+	CHECK(links[0].secret[0] == 11);
+	CHECK(links[1].worker == 2);
+	CHECK(links[1].link == 12);
+
 	// The new one names the same links, and nothing changes.
 	Announce({ { 1, 11 }, { 2, 12 } });
 	SendNumber(second.pair->GetSession(), 7);

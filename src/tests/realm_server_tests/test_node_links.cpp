@@ -324,3 +324,32 @@ TEST_CASE_METHOD(WorkerFixture, "A realm that stops says goodbye", "[node_links]
 	REQUIRE(PassUntil([&]() { return realmReplaced == 1; }));
 	CHECK(now - before < constants::OneSecond);
 }
+
+TEST_CASE("A worker tells another hub which links it has", "[node_links]")
+{
+	struct Loop : LinkTestLoop
+	{
+		void Update() override {}
+	};
+	Loop loop;
+	GameTime now = 0;
+	MessageBus bus{ [&loop](std::function<void()> work) { asio::post(loop.io, std::move(work)); }, [&now]() { return now; }, true };
+	LinkPort port{ loop.io, [&now]() { return now; }, 0, Loopback };
+	NodeLinks links{ bus, port, [&now]() { return now; }, [](const NodeKnown& known, LinkSession& link) { return std::make_shared<TestSession>(known, link); } };
+	std::vector<WorkerNodes> told;
+	bus.Handle<WorkerNodes>(Endpoint::Service(ServiceId::Placement), [&told](Endpoint, const WorkerNodes& message) { told.push_back(message); });
+	const auto know = [&bus](const NodeId node, const uint64 link)
+	{
+		bus.Send(Endpoint::Service(ServiceId::Placement), bus.GetWorker(), NodeKnown{ node, link, "NODE", "", 0, {} });
+	};
+	know(3, 30);
+	know(4, 40);
+	know(3, 31);
+	loop.RunIdle();
+	links.Report();
+	loop.RunIdle();
+	REQUIRE(told.size() == 1);
+	CHECK(told[0].nodes == std::vector<std::pair<NodeId, uint64>>{ { 3, 31 }, { 4, 40 } });
+	links.Stop();
+	port.Stop();
+}

@@ -57,7 +57,8 @@ namespace mmo
 				}, &IDatabase::GetWorldAuthData, name);
 			},
 			[&timers = context.timers]() { return timers.GetNow(); }, context.config.maxWorlds, &game::GenerateNonce,
-			MemberNumbers{ records.GetNextNumber(LinkKind::Node) }, records.GetFirstLink())
+			MemberNumbers{ records.GetNextNumber(LinkKind::Node), [this](const String& name, const uint64 number) { return m_gathering.IsAwaited(LinkKind::Node, name, number); } },
+			records.GetFirstLink())
 		, m_operations(context.bus, databases.motd, m_nodeServer, context.config.realmName,
 			[&timers = context.timers]() { return timers.GetNow(); },
 			[&timers = context.timers](std::function<void()> callback, const GameTime time) { timers.AddEvent(std::move(callback), time); })
@@ -92,17 +93,29 @@ namespace mmo
 		m_connections += m_operations.stopping.connect([this]() { m_loginConnector->Shutdown(); });
 		m_connections += m_operations.nodesStopped.connect([this]() { FinishOnceEmpty(m_context.timers.GetNow() + ShutdownLimit); });
 
+		m_nodeServer.Gather();
+		m_directory.GetClaims().Gather();
+
 		// Before anything lets the io service run, so that no node is missed.
 		ConnectNodes();
 		m_connections += m_gathering.workerMissing.connect([this](const WorkerId worker) { OnWorkerGone(worker); });
 		m_connections += m_gathering.nodeMissing.connect([this](const NodeId node)
 		{
+			if (m_nodeServer.Find(node))
+			{
+				// It is here, but has not told what it has.
+				m_nodeServer.Remove(node);
+				return;
+			}
 			m_records.OnLost(LinkKind::Node, node);
+			m_nodeServer.OnMissing(node);
 			m_directory.GetClaims().OnNodeLost(node);
 		});
 		m_connections += m_gathering.opened.connect([this]()
 		{
 			ILOG("The services are open");
+			m_nodeServer.Open(m_gathering.GetAwaitedNodes());
+			m_directory.GetClaims().Open();
 			if (m_hubServer)
 			{
 				m_hubServer->Open();
@@ -141,11 +154,9 @@ namespace mmo
 	void Hub::ConnectNodes()
 	{
 		ShardService& shards = m_placement.GetShards();
-		m_connections += m_nodeServer.loggedIn.connect([this](const LinkMember& node)
+		const auto onReady = [this](const LinkMember& node)
 		{
 			ILOG("World node " << node.credentials.name << " logged in from " << node.remoteAddress);
-			m_records.OnJoined({ LinkKind::Node, node.number, node.credentials.name });
-			m_gathering.OnJoined(LinkKind::Node, node.credentials.name);
 			m_operations.OnNodeReady(node.number);
 			m_databases.realm.asyncRequestKeyed<void>(node.credentials.id,
 				[id = node.credentials.id, address = node.remoteAddress, sessionKey = node.sessionKey.asHexStr(), build = node.build](auto&& database)
@@ -159,6 +170,18 @@ namespace mmo
 						WLOG("The login of world node " << name << " could not be recorded");
 					}
 				});
+		};
+		m_connections += m_nodeServer.loggedIn.connect([this, onReady](const LinkMember& node)
+		{
+			m_records.OnJoined({ LinkKind::Node, node.number, node.credentials.name });
+			m_gathering.OnJoined(LinkKind::Node, node.credentials.name);
+			onReady(node);
+		});
+		m_connections += m_nodeServer.returned.connect(onReady);
+		m_connections += m_nodeServer.reported.connect([this](const NodeId node) { m_gathering.OnReported(LinkKind::Node, node); });
+		m_connections += m_nodeServer.instanceReturned.connect([this, &shards](const NodeId node, const InstanceId& id, const MapId map)
+		{
+			shards.OnShardReturned(node, id, map, IsDungeon(m_context.project, map));
 		});
 		m_connections += m_nodeServer.hostingChanged.connect([&shards](const NodeId node, const std::vector<MapId>& maps, const uint32 capacity) { shards.OnNodeChanged(node, maps, capacity); });
 		m_connections += m_nodeServer.instanceCountChanged.connect([&shards](const NodeId node, const uint32 count) { shards.OnInstanceCountChanged(node, count); });
@@ -169,6 +192,7 @@ namespace mmo
 		{
 			m_records.OnLost(LinkKind::Node, node);
 			shards.OnNodeLost(node);
+			m_gathering.OnReported(LinkKind::Node, node);
 		});
 
 		// What the nodes keep for lost workers.
@@ -177,6 +201,8 @@ namespace mmo
 		m_connections += m_nodeServer.linkReported.connect([&claims](const NodeId node, const WorkerLinkReport& report) { claims.OnWorkerLinkLost(node, report); });
 		m_connections += m_nodeServer.keptWritten.connect([&claims](const NodeId node, const KeptStay& kept) { claims.OnKeptWritten(node, kept); });
 		m_connections += m_nodeServer.lost.connect([&claims](const NodeId node) { claims.OnNodeLost(node); });
+		m_connections += m_nodeServer.characterLeft.connect([&claims](const NodeId node, const WorkerId worker, const uint64 link, const KeptStay& stay) { claims.OnNodeCharacter(worker, { node, link }, stay); });
+		m_connections += m_nodeServer.keptReturned.connect([&claims](const NodeId node, const KeptStay& kept) { claims.OnKeptReturned(node, kept); });
 		m_connections += claims.writeKept.connect([this](const NodeId node, const KeptStay& kept, const uint64 session) { m_nodeServer.WriteKept(node, kept, session); });
 		m_connections += claims.forgetKept.connect([this](const NodeId node, const KeptStay& kept) { m_nodeServer.ForgetKept(node, kept); });
 

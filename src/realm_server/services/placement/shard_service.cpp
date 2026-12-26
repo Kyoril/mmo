@@ -466,6 +466,11 @@ namespace mmo
 		ServeQueue();
 	}
 
+	void ShardService::OnShardReturned(const NodeId node, const InstanceId id, const MapId mapId, const bool isDungeon)
+	{
+		m_directory.AddReturned(id, mapId, node, isDungeon, m_now());
+	}
+
 	void ShardService::OnShardOpened(const InstanceId id)
 	{
 		m_directory.MarkOpen(id);

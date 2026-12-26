@@ -45,6 +45,7 @@ namespace mmo
 	{
 		m_workers.erase(worker);
 		const WorkerLinkReport report{ worker, link, m_saves.GetStaysOf(worker) };
+		m_saves.SetLeft(worker);
 		m_sendToHub([&report](auth::OutgoingPacket& packet)
 		{
 			packet.Start(auth::world_realm_packet::WorkerLinkLost);

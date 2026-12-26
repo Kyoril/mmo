@@ -48,6 +48,9 @@ namespace mmo
 		/// Gets how many nodes are known, connected or not.
 		[[nodiscard]] size_t GetCount() const { return m_nodes.size(); }
 
+		/// Tells a hub that has taken this worker over which links there are.
+		void Report() const;
+
 		/// Checks the links. To be called several times a second.
 		void Update();
 

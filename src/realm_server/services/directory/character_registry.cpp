@@ -18,6 +18,12 @@ namespace mmo
 
 	void CharacterRegistry::Claim(const uint64 character, const WorkerId worker, const uint64 claim, Answer answer)
 	{
+		if (m_isGathering)
+		{
+			answer(std::nullopt);
+			return;
+		}
+
 		std::deque<Claimant>& claims = m_claims[character];
 		claims.push_back({ worker, claim, std::move(answer) });
 		if (claims.size() == 1)
@@ -28,6 +34,12 @@ namespace mmo
 
 	void CharacterRegistry::Release(const uint64 character, const WorkerId worker, const uint64 claim, const std::optional<Keeper>& keeper)
 	{
+		if (m_isGathering)
+		{
+			m_untilOpen.emplace_back([=, this]() { Release(character, worker, claim, keeper); });
+			return;
+		}
+
 		const auto it = m_claims.find(character);
 		if (it == m_claims.end())
 		{
@@ -95,6 +107,12 @@ namespace mmo
 
 	void CharacterRegistry::RemoveWorker(const WorkerId worker)
 	{
+		if (m_isGathering)
+		{
+			m_untilOpen.emplace_back([=, this]() { RemoveWorker(worker); });
+			return;
+		}
+
 		std::vector<uint64> lost;
 		for (auto& [character, claims] : m_claims)
 		{
@@ -124,6 +142,12 @@ namespace mmo
 
 	void CharacterRegistry::OnWorkerLinkLost(const NodeId node, const WorkerLinkReport& report)
 	{
+		if (m_isGathering)
+		{
+			m_untilOpen.emplace_back([=, this]() { OnWorkerLinkLost(node, report); });
+			return;
+		}
+
 		std::vector<std::pair<uint64, CharacterStay>> needed;
 		for (const auto& [character, stay] : report.kept)
 		{
@@ -142,6 +166,12 @@ namespace mmo
 
 	void CharacterRegistry::OnKeptWritten(const NodeId node, const KeptStay& kept)
 	{
+		if (m_isGathering)
+		{
+			m_untilOpen.emplace_back([=, this]() { OnKeptWritten(node, kept); });
+			return;
+		}
+
 		const NodeStay written{ kept.stay, node };
 		m_kept.Remove(kept.character, written);
 		if (!m_settling.contains(kept.character))
@@ -159,6 +189,12 @@ namespace mmo
 
 	void CharacterRegistry::OnNodeLost(const NodeId node)
 	{
+		if (m_isGathering)
+		{
+			m_untilOpen.emplace_back([=, this]() { OnNodeLost(node); });
+			return;
+		}
+
 		m_kept.OnNodeLost(node);
 		for (const uint64 character : m_settling)
 		{
@@ -167,6 +203,56 @@ namespace mmo
 			{
 				first.state = State::Settling;
 			}
+		}
+		AdvanceAll();
+	}
+
+	void CharacterRegistry::OnNodeCharacter(const WorkerId worker, const Keeper& keeper, const KeptStay& stay)
+	{
+		if (!m_claims.contains(stay.character))
+		{
+			AddUnproven(stay, worker).keeper = keeper;
+			Settle(stay.character);
+		}
+	}
+
+	void CharacterRegistry::OnKeptReturned(const NodeId node, const KeptStay& kept)
+	{
+		const bool isKnown = m_claims.contains(kept.character);
+		if (isKnown && !IsNeeded(node, kept))
+		{
+			forgetKept(node, kept);
+			return;
+		}
+
+		m_kept.Add(kept.character, { kept.stay, node });
+		if (!isKnown)
+		{
+			AddUnproven(kept, 0);
+			Settle(kept.character);
+		}
+		else if (m_settling.contains(kept.character))
+		{
+			Advance(kept.character);
+		}
+	}
+
+	CharacterRegistry::Claimant& CharacterRegistry::AddUnproven(const KeptStay& stay, const WorkerId worker)
+	{
+		Claimant& claimant = m_claims[stay.character].emplace_back();
+		claimant.worker = worker;
+		claimant.state = State::Held;
+		claimant.session = stay.stay.session;
+		claimant.isUnproven = true;
+		return claimant;
+	}
+
+	void CharacterRegistry::Open()
+	{
+		m_isGathering = false;
+		for (const std::function<void()>& work : std::exchange(m_untilOpen, {}))
+		{
+			work();
 		}
 		AdvanceAll();
 	}
@@ -189,7 +275,7 @@ namespace mmo
 	void CharacterRegistry::Advance(const uint64 character)
 	{
 		Claimant& first = m_claims.at(character).front();
-		if (first.state != State::Settling ||
+		if (m_isGathering || first.state != State::Settling ||
 			!(first.keeper ? m_kept.IsSettled(first.worker, first.keeper->node, first.keeper->link) : m_kept.IsSettled(first.worker)))
 		{
 			return;
@@ -220,6 +306,12 @@ namespace mmo
 		if (*session == 0)
 		{
 			WLOG("The nodes keep something of character " << log_hex_digit(character) << ", which does not exist");
+			Forget(character);
+		}
+
+		if (std::exchange(first.isUnproven, false) && *session != first.session + 1)
+		{
+			WLOG("What the nodes keep of character " << log_hex_digit(character) << " is older than its last session, and forgotten");
 			Forget(character);
 		}
 
@@ -256,7 +348,7 @@ namespace mmo
 
 		// Otherwise the character was given back in order, and the node only did not hear of it.
 		const Claimant& first = it->second.front();
-		return first.session == kept.stay.session && (!first.keeper || first.keeper->node == node);
+		return first.session == kept.stay.session && (first.isUnproven || !first.keeper || first.keeper->node == node);
 	}
 
 	void CharacterRegistry::Forget(const uint64 character, const std::optional<NodeId> except)

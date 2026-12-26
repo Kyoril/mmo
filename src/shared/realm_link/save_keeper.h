@@ -55,6 +55,9 @@ namespace mmo
 		/// A worker has written what was kept of a character.
 		PacketParseResult OnKeptSavesDone(WorkerId worker, auth::IncomingPacket& packet);
 
+		/// Gets the stays whose worker was lost before their saves were confirmed, for a new hub.
+		[[nodiscard]] std::vector<std::pair<uint64, CharacterStay>> GetLeft() const { return m_saves.GetLeft(); }
+
 		/// Gets the number of saves the realm is not done with.
 		[[nodiscard]] size_t GetCount() const { return m_saves.GetCount(); }
 

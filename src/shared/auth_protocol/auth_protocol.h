@@ -429,6 +429,9 @@ namespace mmo
 
 				/// To the hub: what was kept of a character is written, as far as that was possible. Payload: KeptStay.
 				KeptWritten,
+
+				/// To a hub that has taken the node over, after the map list. In several parts. Payload: NodeReport.
+				NodeReport,
 			};
 		}
 

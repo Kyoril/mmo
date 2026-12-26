@@ -75,6 +75,18 @@ namespace mmo
 		/// A node is gone, and with it what it kept.
 		void OnNodeLost(NodeId node);
 
+		/// A node of the last hub has a character nobody claims, and its link to the worker of it does not go on. The node reports that link.
+		void OnNodeCharacter(WorkerId worker, const Keeper& keeper, const KeptStay& stay);
+
+		/// A node of the last hub keeps something. Nobody but the last hub may have known it.
+		void OnKeptReturned(NodeId node, const KeptStay& kept);
+
+		/// The workers and nodes of the last hub are still coming back. Until Open nobody gets a character, and what is over is only noted.
+		void Gather() { m_isGathering = true; }
+
+		/// Every worker that is here has told what it has. To be called after OnNodeCharacter and OnKeptReturned for the nodes that are here.
+		void Open();
+
 		/// Tries again what the database could not do. To be called every second.
 		void Update();
 
@@ -119,11 +131,17 @@ namespace mmo
 			/// Set if only one node can keep something, see Release.
 			std::optional<Keeper> keeper;
 
+			/// Whether only nodes know it. Somebody else may have had the character since, the number in the database tells.
+			bool isUnproven = false;
+
 			/// Who writes, while the state is Writing.
 			NodeStay writer;
 		};
 
 	private:
+		/// Adds the first claim of a character only a node knows.
+		Claimant& AddUnproven(const KeptStay& stay, WorkerId worker);
+
 		/// Gives a character to the first one who waits for it.
 		void Grant(uint64 character);
 		void OnRaised(uint64 character, std::optional<uint64> session);
@@ -160,5 +178,10 @@ namespace mmo
 
 		/// Those of them for which the database has failed.
 		std::set<uint64> m_failed;
+
+		bool m_isGathering = false;
+
+		/// What has happened since Gather, in this order.
+		std::vector<std::function<void()>> m_untilOpen;
 	};
 }

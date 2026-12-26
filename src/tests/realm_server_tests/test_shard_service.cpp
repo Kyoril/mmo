@@ -821,3 +821,32 @@ TEST_CASE_METHOD(ServiceFixture, "Many groups cost the realm next to nothing per
 	INFO(perRound << " ms per round");
 	CHECK(perRound < 20);
 }
+
+TEST_CASE_METHOD(ServiceFixture, "The shards of the last hub go on", "[shard_service]")
+{
+	Create(ShardLimits{});
+	const InstanceId shard = GenerateInstanceId();
+	const InstanceId dungeon = GenerateInstanceId();
+	service->OnShardReturned(NodeA, shard, Alestia, false);
+	service->OnShardReturned(NodeA, dungeon, Crypt, true);
+
+	const std::optional<ShardDirectory::Location> location = service->GetDirectory().Locate(shard);
+	REQUIRE(location);
+	CHECK(location->mapId == Alestia);
+	CHECK(location->node == NodeA);
+	CHECK(location->state == ShardState::Open);
+	CHECK_FALSE(service->GetDirectory().Locate(dungeon));
+	const std::optional<ShardDirectory::Location> place = service->GetDirectory().LocateDungeon(dungeon);
+	REQUIRE(place);
+	CHECK(place->mapId == Crypt);
+	CHECK(place->node == NodeA);
+	CHECK(place->state == ShardState::Open);
+
+	Login(1);
+	CHECK(ShardOf(1) == shard);
+	CHECK(link.requested.empty());
+
+	// Nobody was in it, and the node says when it is gone.
+	service->OnShardClosed(dungeon);
+	CHECK_FALSE(service->GetDirectory().LocateDungeon(dungeon));
+}

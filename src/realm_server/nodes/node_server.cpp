@@ -44,12 +44,20 @@ namespace mmo
 		, m_nextLink(firstLink)
 	{
 		m_server.joined.connect([this](const LinkMember& node) { OnJoined(node); });
+		m_server.adopted.connect([this](const LinkMember& node) { OnReturned(node); });
 		m_server.lost.connect([this](const uint64 node) { OnLost(node); });
 		m_bus.Handle<NodeLinkLost>(PlacementEndpoint, [this](const Endpoint sender, const NodeLinkLost& message)
 		{
 			if (sender.IsWorker())
 			{
 				OnLinkLost(message.node, sender.GetWorker(), message.link);
+			}
+		});
+		m_bus.Handle<WorkerNodes>(PlacementEndpoint, [this](const Endpoint sender, const WorkerNodes& message)
+		{
+			if (sender.IsWorker())
+			{
+				OnWorkerNodes(sender.GetWorker(), message.nodes);
 			}
 		});
 	}
@@ -64,14 +72,80 @@ namespace mmo
 		m_workers[worker] = { address, port };
 		m_server.ForEach([this, worker](const LinkMember& node, LinkSession&)
 		{
-			Link(node, worker);
-			SendWorkers(node.number);
+			if (IsReady(node.number))
+			{
+				Link(node, worker);
+				SendWorkers(node.number);
+			}
 		});
+	}
+
+	void NodeServer::AddReturnedWorker(const WorkerId worker, const String& address, const uint16 port)
+	{
+		m_workers[worker] = { address, port };
+		m_silentWorkers.insert(worker);
+	}
+
+	void NodeServer::Open(const std::vector<NodeId>& awaited)
+	{
+		m_isGathering = false;
+		for (auto& [worker, links] : m_workerLinks)
+		{
+			std::erase_if(links, [&](const auto& entry)
+			{
+				const NodeId node = entry.first;
+				if (m_server.FindMember(node) || std::ranges::find(awaited, node) != awaited.end())
+				{
+					return false;
+				}
+				m_bus.Send(PlacementEndpoint, Endpoint::Worker(worker), NodeGone{ node });
+				return true;
+			});
+		}
+
+		// First all characters: what is kept of one may be on another node.
+		std::vector<NodeId> ready;
+		m_server.ForEach([this, &ready](const LinkMember& node, LinkSession&)
+		{
+			if (IsReady(node.number))
+			{
+				ready.push_back(node.number);
+			}
+		});
+		for (const NodeId node : ready)
+		{
+			ReportCharacters(node);
+		}
+		for (const NodeId node : ready)
+		{
+			ReportKept(node);
+			SendWorkers(node);
+		}
+	}
+
+	void NodeServer::OnMissing(const NodeId node)
+	{
+		for (auto& [worker, links] : m_workerLinks)
+		{
+			links.erase(node);
+		}
+		for (const auto& [worker, place] : m_workers)
+		{
+			m_bus.Send(PlacementEndpoint, Endpoint::Worker(worker), NodeGone{ node });
+		}
+	}
+
+	bool NodeServer::IsReady(const NodeId node) const
+	{
+		const auto it = m_returned.find(node);
+		return it == m_returned.end() || it->second.report.isLast;
 	}
 
 	void NodeServer::RemoveWorker(const WorkerId worker)
 	{
 		m_workers.erase(worker);
+		m_silentWorkers.erase(worker);
+		m_workerLinks.erase(worker);
 		std::erase_if(m_pairs, [worker](const auto& entry) { return entry.first.second == worker; });
 		m_server.ForEach([this](const LinkMember& node, LinkSession&) { SendWorkers(node.number); });
 	}
@@ -227,20 +301,156 @@ namespace mmo
 		// The workers first: they have to know the node before anybody is placed there.
 		for (const auto& [worker, place] : m_workers)
 		{
-			Link(node, worker);
+			if (!m_silentWorkers.contains(worker))
+			{
+				Link(node, worker);
+			}
 		}
 		loggedIn(node);
 		SendWorkers(node.number);
+	}
+
+	void NodeServer::OnReturned(const LinkMember& node)
+	{
+		m_returned[node.number] = {};
+		returned(node);
+	}
+
+	PacketParseResult NodeServer::OnReport(const NodeId node, auth::IncomingPacket& packet)
+	{
+		NodeReport part;
+		if (!part.Read(packet) || IsReady(node))
+		{
+			return PacketParseResult::Disconnect;
+		}
+
+		NodeReport& report = m_returned.at(node).report;
+		report.Append(std::move(part));
+		if (!report.isLast)
+		{
+			return PacketParseResult::Pass;
+		}
+
+		ILOG("World node " << node << " has returned with " << report.instances.size() << " instances and " << report.characters.size() << " characters");
+		std::set<InstanceId>& instances = m_instances[node];
+		for (const NodeReport::Instance& instance : report.instances)
+		{
+			instances.insert(instance.id);
+			instanceReturned(node, instance.id, instance.map);
+		}
+		instanceCountChanged(node, static_cast<uint32>(instances.size()));
+
+		// Also those that end now: the node says what it keeps from them.
+		for (const NodeReport::Link& link : report.links)
+		{
+			linked(node, link.worker, link.link);
+		}
+
+		const LinkMember& member = *m_server.FindMember(node);
+		for (const auto& [worker, place] : m_workers)
+		{
+			if (!m_silentWorkers.contains(worker))
+			{
+				LinkAgain(member, worker);
+			}
+		}
+		if (!m_isGathering)
+		{
+			ReportCharacters(node);
+			ReportKept(node);
+			SendWorkers(node);
+		}
+		reported(node);
+		return PacketParseResult::Pass;
+	}
+
+	void NodeServer::OnWorkerNodes(const WorkerId worker, const std::vector<std::pair<NodeId, uint64>>& nodes)
+	{
+		if (m_silentWorkers.erase(worker) == 0)
+		{
+			return;
+		}
+
+		m_workerLinks[worker] = { nodes.begin(), nodes.end() };
+		m_server.ForEach([this, worker](const LinkMember& node, LinkSession&)
+		{
+			if (IsReady(node.number))
+			{
+				LinkAgain(node, worker);
+			}
+		});
+	}
+
+	void NodeServer::LinkAgain(const LinkMember& node, const WorkerId worker)
+	{
+		uint64 ofWorker = 0;
+		if (const auto links = m_workerLinks.find(worker); links != m_workerLinks.end())
+		{
+			if (const auto taken = links->second.extract(node.number))
+			{
+				ofWorker = taken.mapped();
+			}
+		}
+
+		if (const auto it = m_returned.find(node.number); it != m_returned.end())
+		{
+			const std::vector<NodeReport::Link>& links = it->second.report.links;
+			const auto same = std::ranges::find_if(links, [worker, ofWorker](const NodeReport::Link& link) { return link.worker == worker && link.link == ofWorker; });
+			if (same != links.end() && !it->second.lostLinks.contains(ofWorker))
+			{
+				m_pairs[{ node.number, worker }] = { ofWorker, same->secret };
+				return;
+			}
+		}
+		Link(node, worker);
+	}
+
+	void NodeServer::ReportCharacters(const NodeId node)
+	{
+		const auto it = m_returned.find(node);
+		if (it == m_returned.end())
+		{
+			return;
+		}
+
+		// What both sides still have in common is up to the worker: the character may have left since the report.
+		std::map<WorkerId, uint64> ending;
+		for (const NodeReport::Link& link : it->second.report.links)
+		{
+			const auto pair = m_pairs.find({ node, link.worker });
+			if (pair == m_pairs.end() || pair->second.link != link.link)
+			{
+				ending[link.worker] = link.link;
+			}
+		}
+		for (const NodeReport::Character& entry : it->second.report.characters)
+		{
+			if (const auto link = ending.find(entry.worker); link != ending.end())
+			{
+				characterLeft(node, entry.worker, link->second, { entry.character, entry.stay });
+			}
+		}
+	}
+
+	void NodeServer::ReportKept(const NodeId node)
+	{
+		const auto returned = m_returned.extract(node);
+		if (returned.empty())
+		{
+			return;
+		}
+		for (const auto& [character, stay] : returned.mapped().report.kept)
+		{
+			keptReturned(node, { character, stay });
+		}
 	}
 
 	void NodeServer::OnLost(const NodeId node)
 	{
 		std::erase_if(m_pairs, [node](const auto& entry) { return entry.first.first == node; });
 		m_instances.erase(node);
-		for (const auto& [worker, place] : m_workers)
-		{
-			m_bus.Send(PlacementEndpoint, Endpoint::Worker(worker), NodeGone{ node });
-		}
+		m_returned.erase(node);
+		OnMissing(node);
 		lost(node);
 	}
 
@@ -263,6 +473,12 @@ namespace mmo
 
 	void NodeServer::OnLinkLost(const NodeId node, const WorkerId worker, const uint64 link)
 	{
+		// Until both have reported it is not decided whether the link goes on.
+		if (const auto links = m_workerLinks.find(worker); links != m_workerLinks.end())
+		{
+			std::erase_if(links->second, [node, link](const auto& entry) { return entry.first == node && entry.second == link; });
+		}
+
 		// The other one reports it as well, but by then they have a new link.
 		const auto it = m_pairs.find({ node, worker });
 		const LinkMember* const member = m_server.FindMember(node);
@@ -278,6 +494,11 @@ namespace mmo
 
 	void NodeServer::SendWorkers(const NodeId node)
 	{
+		if (m_isGathering || !IsReady(node))
+		{
+			return;
+		}
+
 		std::vector<std::pair<WorkerId, const Pair*>> links;
 		for (const auto& [worker, place] : m_workers)
 		{
@@ -318,10 +539,16 @@ namespace mmo
 			{
 				return PacketParseResult::Disconnect;
 			}
+			if (const auto it = m_returned.find(node); it != m_returned.end())
+			{
+				it->second.lostLinks.insert(report.link);
+			}
 			linkReported(node, report);
 			OnLinkLost(node, report.worker, report.link);
 			return PacketParseResult::Pass;
 		}
+		case auth::world_realm_packet::NodeReport:
+			return OnReport(node, packet);
 		case auth::world_realm_packet::KeptWritten:
 		{
 			KeptStay kept;

@@ -183,7 +183,8 @@ namespace mmo
 		KeepWorker,
 		WorkerOrderResult,
 
-		// Of the hub to the workers
-		ServicesOpen = 1100
+		// When a hub has taken over
+		ServicesOpen = 1100,
+		WorkerNodes
 	};
 }

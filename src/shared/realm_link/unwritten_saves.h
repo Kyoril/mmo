@@ -52,6 +52,12 @@ namespace mmo
 		/// Gets the stays something is kept of, among those a worker has sent the characters for.
 		[[nodiscard]] std::vector<std::pair<uint64, CharacterStay>> GetStaysOf(WorkerId worker) const;
 
+		/// The link to a worker is given up: nothing it was sent is confirmed any more.
+		void SetLeft(WorkerId worker);
+
+		/// Gets the stays SetLeft was called for and something is kept of, the latest first.
+		[[nodiscard]] std::vector<std::pair<uint64, CharacterStay>> GetLeft() const;
+
 		/// Nobody needs what is kept of a stay any more.
 		void Forget(uint64 character, const CharacterStay& stay);
 
@@ -67,6 +73,7 @@ namespace mmo
 		struct StaySaves
 		{
 			WorkerId worker = 0;
+			bool isLeft = false;
 
 			/// Never empty.
 			std::vector<Save> saves;

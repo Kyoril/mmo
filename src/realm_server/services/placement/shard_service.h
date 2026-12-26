@@ -309,6 +309,9 @@ namespace mmo
 		/// The character does not want to wait any longer.
 		void CancelQueue(uint64 characterGuid);
 
+		/// A node of the last hub runs a shard or a dungeon instance.
+		void OnShardReturned(NodeId node, InstanceId id, MapId mapId, bool isDungeon);
+
 		void OnNodeChanged(NodeId node, std::vector<MapId> maps, uint32 capacity);
 		void OnInstanceCountChanged(NodeId node, uint32 instances);
 		void OnNodeLost(NodeId node);
