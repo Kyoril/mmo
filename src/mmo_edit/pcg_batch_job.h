@@ -22,7 +22,8 @@ namespace mmo
 	///
 	///          A control or graph instance whose name exists already replaces the old one, so the same job can be run again.
 	///          It keeps the old id, and a new one gets an id made from its name: ids seed the look of paths and water, so the
-	///          same job always gives the same result.
+	///          same job always gives the same result. A name may stand for one control only: a job that uses a name twice, or
+	///          one that the world has more than once, is refused before anything is deleted.
 	///          The first failure ends the job. The world is not saved by this function.
 	/// @param world The opened world.
 	/// @param jsonPath Path of the job description on disk.

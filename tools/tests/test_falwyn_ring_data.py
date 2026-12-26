@@ -170,9 +170,10 @@ class SteepestTests(unittest.TestCase):
 class FalwynRingTests(unittest.TestCase):
 	@classmethod
 	def setUpClass(cls):
+		if not CONTROLS.is_dir():
+			raise unittest.SkipTest("the data submodule is not checked out")
 		cls.courses = ring_courses()
-		if not cls.courses:
-			raise unittest.SkipTest("the ring is not in this data")
+		assert cls.courses, f"no road of the ring in {CONTROLS}"
 
 	def test_every_planned_way_is_built(self):
 		planned = {way["name"] for way in PLAN["roads"] + PLAN["paths"]}

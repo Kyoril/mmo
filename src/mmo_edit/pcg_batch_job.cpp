@@ -10,6 +10,7 @@
 #include <chrono>
 #include <fstream>
 #include <map>
+#include <set>
 
 namespace mmo
 {
@@ -64,6 +65,54 @@ namespace mmo
 			return hash != 0 ? hash : 1;
 		}
 
+		/// @brief Refuses a job that would do nothing or lose a control without an error, before anything is deleted.
+		bool CheckJob(const WorldEditorInstance& world, const json& job, String& error)
+		{
+			if (!job.is_object())
+			{
+				error = "a job is an object with the lists 'delete', 'controls', 'graphs' and 'rebuild'";
+				return false;
+			}
+			for (const auto& [key, list] : job.items())
+			{
+				if (key != "delete" && key != "controls" && key != "graphs" && key != "rebuild")
+				{
+					error = "unknown list '" + key + "'";
+					return false;
+				}
+				if (!list.is_array())
+				{
+					error = "'" + key + "' is not a list";
+					return false;
+				}
+			}
+
+			std::set<String> names;
+			for (const char* key : { "controls", "graphs" })
+			{
+				const auto list = job.find(key);
+				if (list == job.end())
+				{
+					continue;
+				}
+				for (const json& entry : *list)
+				{
+					const String name = entry.at("name").get<String>();
+					if (!names.insert(name).second)
+					{
+						error = "the job has two entries called '" + name + "'";
+						return false;
+					}
+					if (world.GetProceduralEditMode()->FindControlsByName(name).size() > 1)
+					{
+						error = "the world has more than one control called '" + name + "', so it is not clear which one to replace";
+						return false;
+					}
+				}
+			}
+			return true;
+		}
+
 		/// @brief Deletes every control with the given name.
 		/// @param ids Receives the id of the first one deleted, by name.
 		bool DeleteByName(WorldEditorInstance& world, const String& name, std::map<String, uint64>& ids, String& error)
@@ -81,6 +130,11 @@ namespace mmo
 
 		bool RunJob(WorldEditorInstance& world, const json& job, String& error)
 		{
+			if (!CheckJob(world, job, error))
+			{
+				return false;
+			}
+
 			const json none = json::array();
 			const auto listOf = [&job, &none](const char* key) -> const json&
 			{
