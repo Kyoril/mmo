@@ -115,6 +115,7 @@
 #include "editors/pcg_graph_editor/pcg_graph_editor.h"
 #include "editors/pcg_control_type_editor/pcg_control_type_editor.h"
 #include "editors/pcg_river_template_editor/pcg_river_template_editor.h"
+#include "pcg_batch_job.h"
 #include "prop_kit_job.h"
 #include "entities_to_world_model_job.h"
 #include "particle_benchmark_job.h"
@@ -1753,6 +1754,41 @@ int main(int argc, char* arg[])
 						char idText[32];
 						std::snprintf(idText, sizeof(idText), "%016llx", static_cast<unsigned long long>(id));
 						ILOG("--pcg-new-control: created control " << idText);
+						succeeded = true;
+					}
+				}
+
+				PostQuitMessage(succeeded ? 0 : 1);
+				break;
+			}
+
+			if (std::string(args[i]) == "--pcg-batch")
+			{
+				// mmo_edit --pcg-batch <world.hwld> <job.json>
+				// Adds, replaces, deletes and rebuilds any number of procedural controls and graph instances in one run
+				// (see RunPcgBatchJob for the job format) and saves the world once. A failing step leaves the world unsaved.
+				mmo::RedirectUnattendedLog("pcg_batch");
+
+				if (missingArgs(i, 2, "--pcg-batch <world.hwld> <job.json>"))
+				{
+					break;
+				}
+
+				bool succeeded = false;
+				if (mmo::WorldEditorInstance* world = mmo::OpenWorldForJob(mainWindow, "--pcg-batch", args[i + 1]))
+				{
+					std::string error;
+					if (!mmo::RunPcgBatchJob(*world, args[i + 2], error))
+					{
+						ELOG("--pcg-batch: " << error);
+					}
+					else if (!world->Save())
+					{
+						ELOG("--pcg-batch: saving the world failed");
+					}
+					else
+					{
+						ILOG("--pcg-batch: done");
 						succeeded = true;
 					}
 				}

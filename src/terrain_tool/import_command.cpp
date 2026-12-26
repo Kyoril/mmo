@@ -239,6 +239,7 @@ namespace mmo
 			uint32 changedVertices = 0;
 			uint32 addedWaterQuads = 0;
 			uint32 removedWaterQuads = 0;
+			uint32 recoloredVertices = 0;
 			terrain_io::PageData page;
 			for (int32 pageZ = meta.pageZ0; pageZ <= meta.pageZ1; ++pageZ)
 			{
@@ -426,6 +427,22 @@ namespace mmo
 						}
 					}
 
+					// Land that never got a ground colour takes the one of its neighbours.
+					constexpr uint32 newPageColor = 0xffffffff;
+					if (meta.untouchedColor != newPageColor)
+					{
+						for (std::vector<uint32> *colors : { &page.colors, &page.innerColors })
+						{
+							const auto untouched = std::count(colors->begin(), colors->end(), newPageColor);
+							if (untouched > 0)
+							{
+								std::replace(colors->begin(), colors->end(), newPageColor, meta.untouchedColor);
+								recoloredVertices += static_cast<uint32>(untouched);
+								pageChanged = true;
+							}
+						}
+					}
+
 					if (meta.setWaterMaterial && page.waterMaterialName != meta.waterMaterial &&
 						std::any_of(page.waterQuadMasks.begin(), page.waterQuadMasks.end(), [](const uint64 mask) { return mask != 0; }))
 					{
@@ -578,7 +595,8 @@ namespace mmo
 			}
 
 			ILOG("Delta import changed " << changedVertices << " vertices on " << savedPages << " pages" << (meta.paint.empty() ? String() : " (with " + std::to_string(meta.paint.size()) + " painted layers)")
-				<< (meta.HasWaterLevel() || !clearWater.pixels.empty() ? ", water quads +" + std::to_string(addedWaterQuads) + " -" + std::to_string(removedWaterQuads) : String()));
+				<< (meta.HasWaterLevel() || !clearWater.pixels.empty() ? ", water quads +" + std::to_string(addedWaterQuads) + " -" + std::to_string(removedWaterQuads) : String())
+				<< (recoloredVertices > 0 ? ", " + std::to_string(recoloredVertices) + " untouched vertices recoloured" : String()));
 			ILOG("Note: rebake the distant terrain (mmo_edit --bake-terrain-lod) and the nav mesh of the changed pages");
 			return 0;
 		}

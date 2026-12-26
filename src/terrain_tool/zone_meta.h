@@ -86,6 +86,10 @@ namespace mmo
 		///	       waterLevel). Every page of the rect must already exist.
 		bool applyAsDelta = false;
 
+		/// @brief With applyAsDelta: vertices that still have the white a new page starts with take this ARGB colour, so new
+		///	       land matches the ground colour of its painted neighbours. White (the default) changes nothing.
+		uint32 untouchedColor = 0xffffffff;
+
 		/// @brief With applyAsDelta: give every written page that holds water the waterMaterial,
 		///	       replacing its current surface material (e.g. to unify a river across pages).
 		bool setWaterMaterial = false;

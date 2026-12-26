@@ -1519,7 +1519,7 @@ namespace mmo
 		Control control;
 		control.kind = ControlKind::Placed;
 		pcg::graph::ControlInstance& instance = control.placed;
-		instance.id = m_worldEditor.GenerateEntityUniqueId();
+		instance.id = TakeNewControlId();
 		instance.typePath = typePath;
 		const size_t sameType = static_cast<size_t>(std::count_if(m_controls.begin(), m_controls.end(),
 			[&typePath](const Control& c) { return c.kind == ControlKind::Placed && c.placed.typePath == typePath; }));
@@ -1916,7 +1916,7 @@ namespace mmo
 			}
 		}
 
-		record.id = m_worldEditor.GenerateEntityUniqueId();
+		record.id = TakeNewControlId();
 		if (record.seed == 0)
 		{
 			// Deterministic per instance and never 0.
@@ -2719,6 +2719,25 @@ namespace mmo
 		SetStatus("Rebuilt " + std::to_string(rebuilt) + " procedural control(s)."
 			+ (warned ? " Some builds reported warnings (see the log)." : ""), warned ? StatusLevel::Warning : StatusLevel::Ok);
 		return true;
+	}
+
+	std::vector<uint64> ProceduralEditMode::FindControlsByName(const String& name) const
+	{
+		std::vector<uint64> ids;
+		for (const Control& control : m_controls)
+		{
+			if (control.Name() == name)
+			{
+				ids.push_back(control.Id());
+			}
+		}
+		return ids;
+	}
+
+	uint64 ProceduralEditMode::TakeNewControlId()
+	{
+		const uint64 wanted = std::exchange(m_nextControlId, 0);
+		return wanted != 0 && FindControl(wanted) < 0 ? wanted : m_worldEditor.GenerateEntityUniqueId();
 	}
 
 	bool ProceduralEditMode::DeleteControl(const uint64 id, String& error)

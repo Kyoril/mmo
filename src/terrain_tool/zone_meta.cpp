@@ -7,6 +7,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <charconv>
 #include <fstream>
 
 namespace mmo
@@ -77,6 +78,18 @@ namespace mmo
 		out.fillExistingZones = json.value("fillExistingZones", false);
 		out.applyAsDelta = json.value("applyAsDelta", false);
 		out.setWaterMaterial = json.value("setWaterMaterial", false);
+		if (const auto color = json.find("untouchedColor"); color != json.end())
+		{
+			// "AARRGGBB"; anything else would silently paint the page in a wrong colour.
+			const String text = color->is_string() ? color->get<String>() : String();
+			const char* const end = text.data() + text.size();
+			const auto parsed = std::from_chars(text.data(), end, out.untouchedColor, 16);
+			if (text.size() != 8 || parsed.ec != std::errc() || parsed.ptr != end)
+			{
+				ELOG("Zone metadata untouchedColor must be eight hex digits (AARRGGBB)!");
+				return false;
+			}
+		}
 		if (const auto flow = json.find("waterFlow"); flow != json.end() && flow->is_object())
 		{
 			out.flowUVScale = flow->value("uvScale", 1.0f / 16.0f);

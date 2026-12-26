@@ -65,6 +65,9 @@ pages, and everything else in them is kept. Every page of the rect must exist.
 - `"waterLevel"`: reshaped quads get water exactly where they now dip below the level
   (and lose it where they no longer do). Quads the delta did not touch keep their water.
 - `"setWaterMaterial": true` gives every written page with water the `waterMaterial`.
+- `"untouchedColor": "FF888888"` (AARRGGBB) gives every vertex that still has the white of a new
+  page this ground colour. New land beside painted land needs it, or the page border shows as a
+  bright edge; Falwyn's ground is `FF888888`.
 - `"clearWaterMask"`: 16-bit grey PNG with one pixel per water quad of the rect
   (`nx·128 × nz·128`); white quads lose their water.
 - `"paint": [{"mask": "m.png", "layer": 1, "strength": 1.0}, ...]`: 16-bit grey masks at
