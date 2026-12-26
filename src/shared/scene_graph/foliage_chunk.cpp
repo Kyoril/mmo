@@ -51,8 +51,9 @@ namespace mmo
 			Vector3(centerX + halfSize, 1000.0f, centerZ + halfSize)
 		);
 
-		// Set shadow casting based on layer settings
-		SetCastShadows(layer->GetSettings().castShadows);
+		// Looked up once: this is asked for every draw
+		const MaterialPtr material = FoliageChunk::GetMaterial();
+		SetCastShadows(layer->GetSettings().castShadows && (!material || material->IsCastingShadows()));
 	}
 
 	Vector3 FoliageChunk::GetChunkCenter() const
@@ -153,10 +154,13 @@ namespace mmo
 		m_drawInstanceCount = static_cast<uint32>(m_instances.size());
 		m_instanceSpheres.clear();
 		m_instanceSpheres.reserve(m_instances.size());
+		m_largestInstanceExtent = 0.0f;
 		{
 			const AABB& meshBounds = mesh->GetBounds();
 			const Vector3 localCenter = meshBounds.GetCenter();
-			const float localRadius = meshBounds.GetExtents().GetLength();
+			const Vector3 localExtents = meshBounds.GetExtents();
+			const float localRadius = localExtents.GetLength();
+			const float localExtent = std::max(localExtents.x, std::max(localExtents.y, localExtents.z));
 
 			for (const auto& instance : m_instances)
 			{
@@ -168,6 +172,7 @@ namespace mmo
 
 				const Vector3 center = m.TransformAffine(localCenter);
 				m_instanceSpheres.emplace_back(center.x, center.y, center.z, localRadius * maxScale);
+				m_largestInstanceExtent = std::max(m_largestInstanceExtent, localExtent * maxScale);
 			}
 		}
 
@@ -534,11 +539,7 @@ namespace mmo
 
 	bool FoliageChunk::GetCastsShadows() const
 	{
-		if (m_layer)
-		{
-			return m_layer->GetSettings().castShadows;
-		}
-		return false;
+		return m_layer && m_layer->GetSettings().castShadows && IsCastingShadows();
 	}
 
 	MaterialPtr FoliageChunk::GetMaterial() const
