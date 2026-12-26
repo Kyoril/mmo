@@ -962,6 +962,9 @@ namespace mmo
 		/// @brief Makes CaptureViewpoint draw distant plants with their simplified models, like the client does.
 		void SetCaptureFoliageLods(const bool enabled) { m_captureFoliageLods = enabled; }
 
+		/// @brief Sets how far captures with SetCaptureFoliageLods draw placed plants, in metres. 0 = unlimited.
+		void SetCapturePlantDistance(const float distance) { m_capturePlantDistance = distance; }
+
 		/// @brief Makes CaptureViewpoint draw every view this many times more and write the mean CPU and GPU times
 		///        of its passes, in milliseconds, into a JSON file next to the picture (0: no measurement).
 		void SetCaptureTimedFrames(const uint32 frames) { m_captureTimedFrames = frames; }
@@ -1265,6 +1268,8 @@ namespace mmo
 
 		/// Whether captures pick a level of detail for every plant (see SetCaptureFoliageLods).
 		bool m_captureFoliageLods = false;
+		/// How far captures draw placed plants, 0 = unlimited (see SetCapturePlantDistance).
+		float m_capturePlantDistance = 0.0f;
 
 		/// Number of frames captures measure (see SetCaptureTimedFrames).
 		uint32 m_captureTimedFrames = 0;
