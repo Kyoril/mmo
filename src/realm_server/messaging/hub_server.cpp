@@ -19,20 +19,20 @@ namespace mmo
 		}
 	}
 
-	HubServer::HubServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, NonceGenerator generate, const WorkerId firstWorker)
+	HubServer::HubServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, NonceGenerator generate, MemberNumbers numbers)
 		: m_bus(bus)
 		, m_generate(std::move(generate))
-		, m_server(port, std::move(lookup), std::move(now), { LinkKind::Worker, BusLink::HubHoldTimes, firstWorker, std::numeric_limits<WorkerId>::max() - 1 },
+		, m_server(port, std::move(lookup), std::move(now), { LinkKind::Worker, BusLink::HubHoldTimes, std::move(numbers), std::numeric_limits<WorkerId>::max() - 1 },
 			[this](const uint64 number, auth::IncomingPacket& packet) { return OnReceived(static_cast<WorkerId>(number), packet); })
 	{
 		m_server.joined.connect([this](const LinkMember& member)
 		{
-			const auto worker = static_cast<WorkerId>(member.number);
-			const auto& route = m_routes[worker] = std::make_unique<BusLink>(*m_server.Find(member.number));
-			m_bus.AddWorkerRoute(worker, *route);
-			LinkMember joined = member;
-			joined.publicAddress = GetAddress(member);
-			workerJoined(joined);
+			workerJoined(AddRoute(member));
+			SendPeers();
+		});
+		m_server.adopted.connect([this](const LinkMember& member)
+		{
+			workerAdopted(AddRoute(member));
 			SendPeers();
 		});
 		m_server.lost.connect([this](const uint64 number)
@@ -51,14 +51,24 @@ namespace mmo
 		Stop();
 	}
 
-	void HubServer::Stop()
+	LinkMember HubServer::AddRoute(const LinkMember& member)
+	{
+		const auto worker = static_cast<WorkerId>(member.number);
+		const auto& route = m_routes[worker] = std::make_unique<BusLink>(*m_server.Find(member.number));
+		m_bus.AddWorkerRoute(worker, *route);
+		LinkMember reached = member;
+		reached.publicAddress = GetAddress(member);
+		return reached;
+	}
+
+	void HubServer::Stop(const bool saysGoodbye)
 	{
 		for (const auto& [worker, route] : m_routes)
 		{
 			m_bus.RemoveWorkerRoute(worker);
 		}
 		m_routes.clear();
-		m_server.Stop();
+		m_server.Stop(saysGoodbye);
 	}
 
 	PacketParseResult HubServer::OnReceived(const WorkerId worker, auth::IncomingPacket& packet)

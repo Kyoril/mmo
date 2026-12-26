@@ -216,12 +216,29 @@ namespace mmo
 			greeting
 				<< io::write<uint64>(m_token)
 				<< io::write<uint64>(m_hubToken)
+				<< io::write<uint64>(m_number)
 				<< io::write<uint64>(m_session ? m_session->GetLastReceived() : 0)
 				<< io::write_dynamic_range<uint8>(m_publicAddress)
 				<< io::write<uint16>(m_publicPort)
 				<< io::write_dynamic_range<uint8>(String(MMO_VERSION_STR));
 			greeting.Finish();
 		});
+	}
+
+	bool LinkClient::LeaveLastHub()
+	{
+		if (!m_session)
+		{
+			return true;
+		}
+
+		WLOG("The link to the realm is given up: another hub has taken its place");
+		m_session.reset();
+
+		// Whoever hears of it may stop or begin another login.
+		const std::shared_ptr<auth::Connector> connector = m_connector;
+		lost();
+		return m_connector == connector;
 	}
 
 	PacketParseResult LinkClient::OnResume(auth::IncomingPacket& packet)
@@ -234,12 +251,18 @@ namespace mmo
 			return PacketParseResult::Disconnect;
 		}
 
+		const bool isAdopted = m_hubToken != 0 && hubToken != m_hubToken && number != 0 && number == m_number;
+		if (isAdopted && !LeaveLastHub())
+		{
+			return PacketParseResult::Pass;
+		}
+
 		if (m_session && (hubToken != m_hubToken || number != m_number))
 		{
 			GiveUp("it does not know this process any more", true);
 			return PacketParseResult::Pass;
 		}
-		if (!m_session && m_hubToken != 0)
+		if (!m_session && m_hubToken != 0 && !isAdopted)
 		{
 			// Lost before. Even if this hub still has its side of the link, this process does not: both begin anew.
 			ILOG("The realm is there again, logging in anew");
@@ -273,8 +296,8 @@ namespace mmo
 
 		if (isFirst)
 		{
-			ILOG("Logged in at the realm with number " << number);
-			ready(number);
+			ILOG((isAdopted ? "Another hub goes on with this process as number " : "Logged in at the realm with number ") << number);
+			(isAdopted ? adopted : ready)(number);
 		}
 		else
 		{

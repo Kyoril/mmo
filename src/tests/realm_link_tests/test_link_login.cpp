@@ -35,6 +35,7 @@ namespace
 		std::vector<std::unique_ptr<LinkServer>> servers;
 		std::vector<LinkClient*> clients;
 		std::vector<LinkMember> joined;
+		std::vector<LinkMember> adopted;
 		std::vector<uint64> lost;
 		std::vector<std::pair<uint64, uint8>> received;
 
@@ -46,8 +47,22 @@ namespace
 				return PacketParseResult::Pass;
 			}, generate));
 			servers.back()->joined.connect([this](const LinkMember& member) { joined.push_back(member); });
+			servers.back()->adopted.connect([this](const LinkMember& member) { adopted.push_back(member); });
 			servers.back()->lost.connect([this](const uint64 number) { lost.push_back(number); });
 			return *servers.back();
+		}
+
+		/// The hub dies, and another process takes its place.
+		/// @param known The names it takes over, with their numbers.
+		LinkServer& ReplaceHub(std::map<String, uint64> known, const uint64 firstNumber = 50)
+		{
+			servers.back()->Stop(false);
+			servers.clear();
+			return Serve({ LinkKind::Node, {}, { firstNumber, [known = std::move(known)](const String& name, const uint64 number)
+			{
+				const auto it = known.find(name);
+				return it != known.end() && it->second == number;
+			} } });
 		}
 
 		void Update() override
@@ -75,12 +90,14 @@ namespace
 			}, generate)
 		{
 			client.ready.connect([this](const uint64 number) { ready.push_back(number); });
+			client.adopted.connect([this](const uint64 number) { CHECK(client.GetSession() != nullptr); adopted.push_back(number); });
 			client.lost.connect([this]() { ++lost; });
 			client.replaced.connect([this]() { CHECK(client.GetSession() == nullptr); ++replaced; });
 			f.clients.push_back(&client);
 		}
 
 		std::vector<uint64> ready;
+		std::vector<uint64> adopted;
 		int32 lost = 0;
 		int32 replaced = 0;
 		std::vector<uint8> received;
@@ -128,7 +145,7 @@ TEST_CASE("Workers and nodes log in at the same port", "[link_login]")
 {
 	LoginFixture f;
 	f.Serve({ LinkKind::Worker });
-	f.Serve({ LinkKind::Node, {}, 100 });
+	f.Serve({ LinkKind::Node, {}, { 100 } });
 	Visitor worker{ f, LinkKind::Worker };
 	Visitor node{ f, LinkKind::Node };
 	worker.client.Login("127.0.0.1", f.port.GetPort(), "WORKER", HashOf("WORKER", Password), "10.0.0.1", 77);
@@ -220,7 +237,7 @@ TEST_CASE("Servers of other versions are refused", "[link_login]")
 TEST_CASE("The hub lets in only as many as allowed", "[link_login]")
 {
 	LoginFixture f;
-	LinkServer& server = f.Serve({ LinkKind::Node, {}, 1, std::numeric_limits<uint64>::max(), 1 });
+	LinkServer& server = f.Serve({ LinkKind::Node, {}, {}, std::numeric_limits<uint64>::max(), 1 });
 	Visitor first{ f, LinkKind::Node };
 	first.client.Login("127.0.0.1", f.port.GetPort(), "NODE", HashOf("NODE", Password));
 	REQUIRE(f.RunUntil([&]() { return !first.ready.empty(); }));
@@ -446,4 +463,176 @@ TEST_CASE("The address of a connection that has broken off is empty", "[link_log
 	asio::io_service io;
 	const auto connection = auth::Connection::create(io, nullptr);
 	CHECK(GetRemoteAddressText(*connection).empty());
+}
+
+TEST_CASE("Another hub takes over whom the last one knew", "[link_login]")
+{
+	LoginFixture f;
+	f.Serve({ LinkKind::Node, {}, { 5 } });
+	Visitor node{ f, LinkKind::Node };
+	node.client.Login("127.0.0.1", f.port.GetPort(), "NODE", HashOf("NODE", Password), "10.0.0.1", 77);
+	REQUIRE(f.RunUntil([&]() { return !node.ready.empty(); }));
+	SendEmpty(*node.client.GetSession(), 1);
+	SendEmpty(*f.servers[0]->Find(5), 2);
+	REQUIRE(f.RunUntil([&]() { return f.received.size() == 1 && node.received.size() == 1; }));
+
+	const auto checkAdopted = [&](const size_t times)
+	{
+		REQUIRE(f.PassUntil([&]() { return node.adopted.size() == times; }));
+		CHECK(node.adopted == std::vector<uint64>(times, 5));
+		CHECK(node.ready == std::vector<uint64>{ 5 });
+		CHECK(node.lost == static_cast<int32>(times));
+		CHECK(node.replaced == 0);
+		REQUIRE(f.adopted.size() == times);
+		CHECK(f.adopted.back().number == 5);
+		CHECK(f.adopted.back().publicAddress == "10.0.0.1");
+		CHECK(f.adopted.back().publicPort == 77);
+		CHECK(f.adopted.back().credentials.name == "NODE");
+		CHECK(f.joined.size() == 1);
+
+		// A link like the first one, in both directions.
+		f.received.clear();
+		node.received.clear();
+		SendEmpty(*node.client.GetSession(), 7);
+		SendEmpty(*f.servers[0]->Find(5), 8);
+		REQUIRE(f.RunUntil([&]() { return !f.received.empty() && !node.received.empty(); }));
+		CHECK(f.received == std::vector<std::pair<uint64, uint8>>{ { 5, 7 } });
+		CHECK(node.received == std::vector<uint8>{ 8 });
+	};
+
+	SECTION("The last one is not given up yet")
+	{
+		f.ReplaceHub({ { "NODE", 5 } });
+		f.RunIdle();
+		CHECK(node.lost == 0);
+		SendEmpty(*node.client.GetSession(), 3);
+		checkAdopted(1);
+	}
+	SECTION("The last one was given up long ago")
+	{
+		f.servers[0]->Stop(false);
+		f.Pass(constants::OneSecond * 40);
+		REQUIRE(node.lost == 1);
+		f.ReplaceHub({ { "NODE", 5 } });
+		checkAdopted(1);
+	}
+	SECTION("The next one dies as well")
+	{
+		f.ReplaceHub({ { "NODE", 5 } });
+		checkAdopted(1);
+		f.ReplaceHub({ { "NODE", 5 } });
+		checkAdopted(2);
+	}
+	SECTION("New numbers begin behind the last ones")
+	{
+		f.ReplaceHub({ { "NODE", 5 } });
+		checkAdopted(1);
+		Visitor other{ f, LinkKind::Node };
+		other.client.Login("127.0.0.1", f.port.GetPort(), "NODE2", HashOf("NODE2", Password));
+		REQUIRE(f.PassUntil([&]() { return !other.ready.empty(); }));
+		CHECK(other.ready == std::vector<uint64>{ 50 });
+	}
+}
+
+TEST_CASE("Another hub refuses whom it does not know", "[link_login]")
+{
+	LoginFixture f;
+	f.Serve({ LinkKind::Node, {}, { 5 } });
+	Visitor node{ f, LinkKind::Node };
+	node.client.Login("127.0.0.1", f.port.GetPort(), "NODE", HashOf("NODE", Password));
+	REQUIRE(f.RunUntil([&]() { return !node.ready.empty(); }));
+	uint64 expected = 50;
+
+	SECTION("Another number") { f.ReplaceHub({ { "NODE", 6 } }); }
+	SECTION("Another name") { f.ReplaceHub({ { "NODE2", 5 } }); }
+	SECTION("Somebody has the number already")
+	{
+		f.ReplaceHub({ { "NODE", 5 } }, 5);
+		Visitor other{ f, LinkKind::Node };
+		other.client.Login("127.0.0.1", f.port.GetPort(), "NODE2", HashOf("NODE2", Password));
+		REQUIRE(f.RunUntil([&]() { return !other.ready.empty(); }));
+		REQUIRE(other.ready == std::vector<uint64>{ 5 });
+		REQUIRE(f.PassUntil([&]() { return node.replaced == 1; }));
+		CHECK(f.servers[0]->FindMember(5)->credentials.name == "NODE2");
+		CHECK(f.lost.empty());
+		f.clients.pop_back();
+		expected = 6;
+	}
+	SECTION("A new process has the name already")
+	{
+		f.ReplaceHub({ { "NODE", 5 } });
+		Visitor successor{ f, LinkKind::Node };
+		successor.client.Login("127.0.0.1", f.port.GetPort(), "NODE", HashOf("NODE", Password));
+		REQUIRE(f.RunUntil([&]() { return !successor.ready.empty(); }));
+		node.client.replaced.connect([&node]() { node.client.Stop(); });
+		REQUIRE(f.PassUntil([&]() { return node.replaced == 1; }));
+		CHECK(f.lost.empty());
+		CHECK(f.adopted.empty());
+		return;
+	}
+	REQUIRE(f.PassUntil([&]() { return node.ready.size() == 2; }));
+	CHECK(node.ready == std::vector<uint64>{ 5, expected });
+	CHECK(node.lost == 1);
+	CHECK(node.replaced == 1);
+	CHECK(node.adopted.empty());
+	CHECK(f.adopted.empty());
+}
+
+TEST_CASE("The hub that gave somebody up does not take it over", "[link_login]")
+{
+	LoginFixture f;
+	f.Serve({ LinkKind::Node, {}, { 5, [](const String&, uint64) { return true; } } });
+	Wire wire{ f.io, f.port.GetPort() };
+	Visitor node{ f, LinkKind::Node };
+	node.client.Login("127.0.0.1", wire.GetPort(), "NODE", HashOf("NODE", Password));
+	REQUIRE(f.PassUntil([&]() { return !node.ready.empty(); }));
+	wire.SetBroken(true);
+	f.Pass(constants::OneSecond * 40);
+	REQUIRE(f.lost == std::vector<uint64>{ 5 });
+	wire.SetBroken(false);
+	REQUIRE(f.PassUntil([&]() { return node.ready.size() == 2; }));
+	CHECK(node.replaced == 1);
+	CHECK(node.adopted.empty());
+	wire.Stop();
+}
+
+TEST_CASE("Somebody is taken over even if it does not hear of it at first", "[link_login]")
+{
+	LoginFixture f;
+	f.Serve({ LinkKind::Node, {}, { 5 } });
+	Wire wire{ f.io, f.port.GetPort() };
+	Visitor node{ f, LinkKind::Node };
+	node.client.Login("127.0.0.1", wire.GetPort(), "NODE", HashOf("NODE", Password));
+	REQUIRE(f.PassUntil([&]() { return !node.ready.empty(); }));
+
+	// The hub speaks to it at once, and the connection breaks before anything arrives.
+	LinkServer& next = f.ReplaceHub({ { "NODE", 5 } });
+	next.adopted.connect([&](const LinkMember& member)
+	{
+		SendEmpty(*next.Find(member.number), 4);
+		SendEmpty(*next.Find(member.number), 5);
+		wire.Cut();
+	});
+	REQUIRE(f.PassUntil([&]() { return node.received.size() == 2; }));
+	CHECK(node.received == std::vector<uint8>{ 4, 5 });
+	CHECK(node.adopted == std::vector<uint64>{ 5 });
+	CHECK(node.replaced == 0);
+	CHECK(f.adopted.size() == 1);
+	CHECK(f.lost.empty());
+	wire.Stop();
+}
+
+TEST_CASE("Whoever hears that the hub is lost may refuse the next one", "[link_login]")
+{
+	LoginFixture f;
+	f.Serve({ LinkKind::Node, {}, { 5 } });
+	Visitor node{ f, LinkKind::Node };
+	node.client.Login("127.0.0.1", f.port.GetPort(), "NODE", HashOf("NODE", Password));
+	REQUIRE(f.RunUntil([&]() { return !node.ready.empty(); }));
+	node.client.lost.connect([&node]() { node.client.Stop(); });
+	f.ReplaceHub({ { "NODE", 5 } });
+	f.Pass(constants::OneSecond * 5);
+	CHECK(node.lost == 1);
+	CHECK(node.adopted.empty());
+	CHECK(node.replaced == 0);
 }

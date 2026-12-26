@@ -40,7 +40,9 @@ namespace mmo
 		/// @param now Gets the current time.
 		/// @param maxNodes How many nodes may be logged in at once.
 		/// @param generate Creates the secrets of nodes and workers.
-		explicit NodeServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, size_t maxNodes, NonceGenerator generate = &game::GenerateNonce);
+		/// @param firstLink The first number of a link between a node and a worker.
+		explicit NodeServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, size_t maxNodes, NonceGenerator generate = &game::GenerateNonce,
+			MemberNumbers numbers = {}, uint64 firstLink = 1);
 
 		~NodeServer() override;
 
@@ -198,7 +200,7 @@ namespace mmo
 		LinkServer m_server;
 		std::map<WorkerId, WorkerPlace> m_workers;
 		std::map<std::pair<NodeId, WorkerId>, Pair> m_pairs;
-		uint64 m_nextLink = 1;
+		uint64 m_nextLink;
 		std::map<NodeId, std::set<InstanceId>> m_instances;
 	};
 }

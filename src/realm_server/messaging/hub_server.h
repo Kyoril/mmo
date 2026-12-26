@@ -24,8 +24,7 @@ namespace mmo
 		/// @param port Where the workers log in. Has to outlive this object.
 		/// @param now Gets the current time.
 		/// @param generate Creates the secrets of the workers.
-		/// @param firstWorker The first number to give out.
-		explicit HubServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, NonceGenerator generate = &game::GenerateNonce, WorkerId firstWorker = 1);
+		explicit HubServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, NonceGenerator generate = &game::GenerateNonce, MemberNumbers numbers = {});
 
 		~HubServer() override;
 
@@ -33,6 +32,9 @@ namespace mmo
 		/// Fired when a worker process has logged in for the first time, not after an interruption. Its public address is
 		/// where nodes and other workers reach it.
 		signal<void(const LinkMember& worker)> workerJoined;
+
+		/// Fired instead of workerJoined when a worker of the last hub goes on here with its number.
+		signal<void(const LinkMember& worker)> workerAdopted;
 
 		/// Fired once when a worker is given up, after its route was removed from the bus.
 		signal<void(WorkerId worker)> workerLost;
@@ -51,9 +53,13 @@ namespace mmo
 		void Update() { m_server.Update(); }
 
 		/// Closes everything, without any signal.
-		void Stop();
+		/// @param saysGoodbye Whether the workers are told that it is for good.
+		void Stop(bool saysGoodbye = true);
 
 	private:
+		/// The bus reaches a worker from now on.
+		/// @returns The worker with the address where others reach it.
+		LinkMember AddRoute(const LinkMember& member);
 		[[nodiscard]] PacketParseResult OnReceived(WorkerId worker, auth::IncomingPacket& packet);
 
 		/// Tells every worker who the others are.

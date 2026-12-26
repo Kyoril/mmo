@@ -34,6 +34,13 @@ namespace mmo
 				hubLost();
 			}
 		});
+		m_hub.adopted.connect([this](uint64)
+		{
+			if (!m_onLeft)
+			{
+				adopted();
+			}
+		});
 		m_hub.replaced.connect([this]() { OnRealmReplaced(); });
 	}
 

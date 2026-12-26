@@ -42,6 +42,10 @@ namespace mmo
 		/// Fired when a hub has let the node in, not after an interruption.
 		signal<void()> loggedIn;
 
+		/// Fired instead of loggedIn, after hubLost, when another hub has taken this node over. The links to the workers stay as they are. The hub knows
+		/// nothing about this node yet, so it has to be told.
+		signal<void()> adopted;
+
 		/// Fired once when the hub is given up. The links to the workers stay, and the node goes on trying to reach the hub.
 		signal<void()> hubLost;
 

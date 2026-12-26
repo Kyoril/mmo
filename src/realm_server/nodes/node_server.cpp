@@ -35,11 +35,13 @@ namespace mmo
 		}
 	}
 
-	NodeServer::NodeServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, const size_t maxNodes, NonceGenerator generate)
+	NodeServer::NodeServer(MessageBus& bus, LinkPort& port, CredentialsLookup lookup, std::function<GameTime()> now, const size_t maxNodes, NonceGenerator generate,
+		MemberNumbers numbers, const uint64 firstLink)
 		: m_bus(bus)
 		, m_generate(std::move(generate))
-		, m_server(port, std::move(lookup), std::move(now), { LinkKind::Node, {}, 1, std::numeric_limits<uint64>::max() - 1, maxNodes },
+		, m_server(port, std::move(lookup), std::move(now), { LinkKind::Node, {}, std::move(numbers), std::numeric_limits<uint64>::max() - 1, maxNodes },
 			[this](const uint64 number, auth::IncomingPacket& packet) { return OnReceived(number, packet); })
+		, m_nextLink(firstLink)
 	{
 		m_server.joined.connect([this](const LinkMember& node) { OnJoined(node); });
 		m_server.lost.connect([this](const uint64 node) { OnLost(node); });

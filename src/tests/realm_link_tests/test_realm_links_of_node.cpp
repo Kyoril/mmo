@@ -95,12 +95,8 @@ namespace
 		Wire hubWire{ io, hubPort.GetPort() };
 		std::vector<uint32> hubReceived;
 		std::vector<std::pair<WorkerId, uint64>> reportedLost;
-		LinkServer hub{ hubPort, [](LinkKind, const String&, const std::function<void(std::optional<LinkCredentials>)>& found) { found(MakeCredentials(1, "NODE", "PASSWORD")); },
-			clock, { LinkKind::Node }, [this](uint64, auth::IncomingPacket& packet)
-			{
-				hubReceived.push_back(ReadNumber(packet));
-				return PacketParseResult::Pass;
-			} };
+		bool takesOver = false;
+		std::unique_ptr<LinkServer> hub = MakeHub();
 		TestWorker first{ io, now };
 		TestWorker second{ io, now };
 		RealmLinks node{ io, clock };
@@ -113,9 +109,22 @@ namespace
 		/// How often the hub was replaced when the node logged in.
 		std::vector<int32> logins;
 
+		int32 adoptions = 0;
+
+		std::unique_ptr<LinkServer> MakeHub()
+		{
+			return std::make_unique<LinkServer>(hubPort, [](LinkKind, const String&, const std::function<void(std::optional<LinkCredentials>)>& found) { found(MakeCredentials(1, "NODE", "PASSWORD")); },
+				clock, LinkServer::Settings{ LinkKind::Node, {}, { 1, [this](const String&, uint64) { return takesOver; } } }, [this](uint64, auth::IncomingPacket& packet)
+				{
+					hubReceived.push_back(ReadNumber(packet));
+					return PacketParseResult::Pass;
+				});
+		}
+
 		NodeLinksFixture()
 		{
-			hub.lost.connect([this](uint64) { ++nodesLost; });
+			node.adopted.connect([this]() { ++adoptions; });
+			hub->lost.connect([this](uint64) { ++nodesLost; });
 			node.SetHandlers([](auth::IncomingPacket&) { return PacketParseResult::Pass; }, [this](const WorkerId worker, auth::IncomingPacket& packet)
 			{
 				received.emplace_back(worker, ReadNumber(packet));
@@ -140,7 +149,10 @@ namespace
 		void Update() override
 		{
 			hubPort.Update();
-			hub.Update();
+			if (hub)
+			{
+				hub->Update();
+			}
 			first.Update();
 			second.Update();
 			node.Update();
@@ -149,7 +161,7 @@ namespace
 		/// Tells the node the workers: number and link.
 		void Announce(const std::vector<std::pair<WorkerId, uint64>>& workers)
 		{
-			hub.Find(1)->SendPacket([&](auth::OutgoingPacket& packet)
+			hub->Find(1)->SendPacket([&](auth::OutgoingPacket& packet)
 			{
 				packet.Start(auth::realm_world_packet::Workers);
 				packet << io::write<uint16>(workers.size());
@@ -290,12 +302,47 @@ TEST_CASE_METHOD(NodeLinksFixture, "The links to the workers stay while the hub 
 		first.wire.Stop();
 		second.port.Stop();
 		second.wire.Stop();
-		hub.Stop();
+		hub->Stop();
 		hubPort.Stop();
 		hubWire.Stop();
 		io.run_for(std::chrono::seconds(10));
 		CHECK(io.stopped());
 	}
+}
+
+TEST_CASE_METHOD(NodeLinksFixture, "The links to the workers survive another hub", "[realm_links_of_node]")
+{
+	LinkBoth();
+	events.clear();
+	const uint32 connections = first.wire.connections + second.wire.connections;
+	hub->Stop(false);
+	hub.reset();
+	RunIdle();
+	SendTo(1, 5);
+	const bool isGivenUp = GENERATE(false, true);
+	if (isGivenUp)
+	{
+		Pass(constants::OneSecond * 40);
+		REQUIRE(hubsLost == 1);
+	}
+	takesOver = true;
+	hub = MakeHub();
+	REQUIRE(PassUntil([&]() { return adoptions == 1; }));
+	CHECK(hubsLost == 1);
+	CHECK(realmReplaced == 0);
+	CHECK(logins == std::vector<int32>{ 0 });
+	CHECK(node.IsLoggedIn());
+	CHECK(node.IsConnected(1));
+	CHECK(node.IsConnected(2));
+	SendTo(1, 6);
+
+	// The new one names the same links, and nothing changes.
+	Announce({ { 1, 11 }, { 2, 12 } });
+	SendNumber(second.pair->GetSession(), 7);
+	REQUIRE(PassUntil([&]() { return first.received.size() == 2 && received.size() == 1; }));
+	CHECK(first.received == std::vector<uint32>{ 5, 6 });
+	CHECK(events.empty());
+	CHECK(first.wire.connections + second.wire.connections == connections);
 }
 
 TEST_CASE_METHOD(NodeLinksFixture, "What a node saves when there is another hub still arrives at the workers", "[realm_links_of_node]")
@@ -326,7 +373,7 @@ TEST_CASE_METHOD(NodeLinksFixture, "What a node saves when there is another hub 
 	SECTION("The hub says goodbye, which is no crash")
 	{
 		first.wire.Cut();
-		hub.Stop();
+		hub->Stop();
 		hubPort.Stop();
 		REQUIRE(PassUntil([&]() { return first.received.size() == 50; }));
 		CHECK_FALSE(node.IsLoggedIn());

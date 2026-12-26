@@ -29,6 +29,10 @@ namespace mmo
 		/// services, so whoever needs them can be created now.
 		signal<void(WorkerId self)> ready;
 
+		/// Fired instead of ready, after hubLost, when another hub has taken this worker over with its number. It knows nothing about the players
+		/// here yet, so it has to be told.
+		signal<void(WorkerId self)> adopted;
+
 		/// Fired once when the hub is given up. The bus has no way to the services any more. The attempts to reach the hub go on.
 		signal<void()> hubLost;
 
@@ -56,6 +60,8 @@ namespace mmo
 		void Stop();
 
 	private:
+		/// The services are at the other end of the link from now on.
+		void AddRoute(WorkerId self);
 		[[nodiscard]] PacketParseResult OnReceived(auth::IncomingPacket& packet) const;
 		void RemoveRoute();
 

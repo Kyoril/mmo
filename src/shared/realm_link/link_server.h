@@ -39,6 +39,16 @@ namespace mmo
 	/// The address of the other side for logs and lists. Empty if its connection has broken off already.
 	[[nodiscard]] String GetRemoteAddressText(const auth::Connection& connection);
 
+	/// Which numbers a hub gives out, and whom it takes over from the one before.
+	struct MemberNumbers
+	{
+		/// The first number to give out.
+		uint64 first = 1;
+
+		/// Whether somebody with this name had this number at the last hub, and may go on with it. Empty: nobody.
+		std::function<bool(const String& name, uint64 number)> isKnown;
+	};
+
 	/// The side of the hub: everybody of one kind who has logged in, and the links to them. A link outlives its connection.
 	///
 	/// Main thread only.
@@ -50,8 +60,9 @@ namespace mmo
 			LinkKind kind = LinkKind::Worker;
 			LinkHoldTimes hold;
 
-			/// The numbers to give out.
-			uint64 firstNumber = 1;
+			MemberNumbers numbers;
+
+			/// The last number to give out.
 			uint64 lastNumber = std::numeric_limits<uint64>::max() - 1;
 
 			/// How many may be logged in at once.
@@ -71,6 +82,9 @@ namespace mmo
 	public:
 		/// Fired when a process has logged in for the first time, not after an interruption.
 		signal<void(const LinkMember& member)> joined;
+
+		/// Fired instead of joined when a process of the last hub goes on here. It keeps its number, but not what was on the way to the last hub.
+		signal<void(const LinkMember& member)> adopted;
 
 		/// Fired once when a member is given up. Its link is gone already.
 		signal<void(uint64 number)> lost;
@@ -99,8 +113,9 @@ namespace mmo
 		/// Checks the links. To be called several times a second.
 		void Update();
 
-		/// Closes everything, without any signal. The members are told that it is on purpose.
-		void Stop();
+		/// Closes everything, without any signal.
+		/// @param saysGoodbye Whether the members are told that it is for good. If not, they wait for the next hub.
+		void Stop(bool saysGoodbye = true);
 
 	private:
 		class Client;
@@ -124,6 +139,9 @@ namespace mmo
 		{
 			uint64 token = 0;
 			uint64 hubToken = 0;
+
+			/// The number it had there, 0 without one.
+			uint64 number = 0;
 			uint64 lastReceived = 0;
 			String publicAddress;
 			uint16 publicPort = 0;
@@ -133,6 +151,9 @@ namespace mmo
 	private:
 		/// @returns The number of the member, or 0 if it cannot be let in or go on.
 		[[nodiscard]] uint64 Welcome(Client& client, const Greeting& greeting);
+
+		/// Whether somebody comes from the last hub and may go on with its number.
+		[[nodiscard]] bool MayAdopt(const Client& client, const Greeting& greeting) const;
 		void OnConnectionLost(Client& client, LinkEnd end);
 
 		/// Closes a connection from this side.
