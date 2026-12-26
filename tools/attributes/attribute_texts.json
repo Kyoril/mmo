@@ -92,10 +92,10 @@
         "ruRU": "Рецепт: эликсир мощи"
       },
       "description": {
-        "enUS": "Teaches you how to create Elixir of Might.",
-        "deDE": "Lehrt Euch, wie man ein Elixier der Macht herstellt.",
-        "frFR": "Vous apprend à créer un Élixir de puissance.",
-        "ruRU": "Обучает созданию эликсира мощи."
+        "enUS": "Teaches you how to create $40n.",
+        "deDE": "Lehrt Euch die Herstellung von „$40n“.",
+        "frFR": "Vous apprend à créer un $40n.",
+        "ruRU": "Обучает созданию предмета «$40n»."
       }
     },
     "62": {
@@ -114,16 +114,16 @@
     },
     "98": {
       "description": {
-        "enUS": "Increases the Fortitude granted by your Divine Vitality by $s0%.",
-        "deDE": "Erhöht die durch Eure Göttliche Vitalität gewährte Zähigkeit um $s0 %.",
-        "frFR": "Augmente de $s0% la Ténacité conférée par votre Vitalité divine.",
-        "ruRU": "Увеличивает стойкость, даруемую вашей «Божественной жизненной силой», на $s0%."
+        "enUS": "Increases the Fortitude granted by your $20n by $s0%.",
+        "deDE": "Erhöht die durch „$20n“ gewährte Zähigkeit um $s0 %.",
+        "frFR": "Augmente de $s0% la Ténacité conférée par votre $20n.",
+        "ruRU": "Увеличивает стойкость, даруемую способностью «$20n», на $s0%."
       },
       "auratext": {
-        "enUS": "Divine Vitality grants $s0% more Fortitude.",
-        "deDE": "Göttliche Vitalität verleiht $s0 % mehr Zähigkeit.",
-        "frFR": "Vitalité divine confère $s0% de Ténacité supplémentaire.",
-        "ruRU": "«Божественная жизненная сила» даёт на $s0% больше стойкости."
+        "enUS": "$20n grants $s0% more Fortitude.",
+        "deDE": "„$20n“ verleiht $s0 % mehr Zähigkeit.",
+        "frFR": "$20n confère $s0% de Ténacité supplémentaire.",
+        "ruRU": "«$20n» даёт на $s0% больше стойкости."
       }
     },
     "116": {

@@ -9,7 +9,7 @@ a stage 2 and a stage 3 (docs/superpowers/specs/2026-12-22-attribute-rework-desi
 Idempotent. The tables below are the source of the bonus spells: change them here and in the design, then apply again.
 Texts take every number from the spell, either as a placeholder of the client ($s0, $D) or, where the client has
 none (chances, internal cooldowns, cast times), from the same table entry the spell is built from. Names of
-abilities are looked up in the spell data, so a text names an ability the way the spellbook of that language does.
+abilities are written as a placeholder too ($48n), so a text names an ability the way the spellbook does.
 
 A stage spell is a hidden passive that carries its auras itself. The server takes away only the auras of the stage
 spell, so everything a bonus triggers has to run out on its own.
@@ -171,7 +171,7 @@ UNIVERSAL = {
 
 # In the texts {s} and {D} are value and duration of the triggered spell, {chance} and {cooldown} those of the bonus,
 # {seconds} is the value; {cooldown} and {seconds} come with their unit, in the words the client uses for {D}
-# (FORMAT_DURATION_SECONDS). {ability <id>} is the name of a spell. German and Russian put it in quotation marks, because
+# (FORMAT_DURATION_SECONDS). {ability <id>} becomes $<id>n, the name of a spell. German and Russian put it in quotation marks, because
 # it is not declined
 BONUSES = {
     WARRIOR: {
@@ -350,12 +350,12 @@ BONUSES = {
         MIGHT: Bonus(
             ("Aufziehende Dunkelheit", "Gathering Dark", "Ténèbres croissantes", "Наползающая тьма"), "Shadow_79", SHADOW,
             DONE_TICK, modifier(OP_DAMAGE, SHADOWBOLT), (2, 4),
-            ("Jedes Mal, wenn „{ability 24}“ Schaden verursacht, richtet Euer nächster „{ability 74}“ {s}% mehr Schaden an. Bis zu {stacks}-mal stapelbar. Hält {D} an.",
+            ("Jedes Mal, wenn „{ability 24}“ Schaden verursacht, verursacht die nächste Anwendung von „{ability 74}“ {s}% mehr Schaden. Bis zu {stacks}-mal stapelbar. Hält {D} an.",
              "Each damage tick of {ability 24} increases the damage of your next {ability 74} by {s}%, stacking up to {stacks} times. Lasts {D}.",
              "Chaque dégât périodique de {ability 24} augmente de {s}% les dégâts du prochain {ability 74}, cumulable jusqu'à {stacks} fois. Dure {D}.",
              "Каждый периодический урон «{ability 24}» увеличивает урон следующего «{ability 74}» на {s}%, эффект складывается до {stacks} раз. Длится {D}."),
             family=CORRUPTING_TOUCH, duration=(10000, 10000), stacks=5,
-            aura_text=("Euer nächster „{ability 74}“ verursacht pro Stapel $s0% mehr Schaden.",
+            aura_text=("Die nächste Anwendung von „{ability 74}“ verursacht pro Stapel $s0% mehr Schaden.",
                        "Your next {ability 74} deals $s0% more damage per stack.",
                        "Le prochain {ability 74} inflige $s0% de dégâts supplémentaires par cumul.",
                        "Следующий «{ability 74}» наносит на $s0% больше урона за каждый заряд."),
@@ -472,10 +472,10 @@ class Texts:
     def __init__(self, spells):
         self.spells = spells
 
-    def ability(self, spell_id, locale):
-        spell = self.spells[spell_id]
-        ids = list(LOCALES.values())
-        return next(text.value for text in spell.name_loc if text.locale == ids[locale])
+    def ability(self, spell_id):
+        if spell_id not in self.spells:
+            raise SystemExit(f"a text names spell {spell_id}, which does not exist")
+        return f"${spell_id}n"
 
     def fill(self, text, locale, values):
         for name, value in values.items():
@@ -483,7 +483,7 @@ class Texts:
         while "{ability " in text:
             start = text.index("{ability ")
             end = text.index("}", start)
-            text = text[:start] + self.ability(int(text[start + len("{ability "):end]), locale) + text[end + 1:]
+            text = text[:start] + self.ability(int(text[start + len("{ability "):end])) + text[end + 1:]
         if "{" in text:
             raise SystemExit(f"unknown placeholder in {text!r}")
         return text

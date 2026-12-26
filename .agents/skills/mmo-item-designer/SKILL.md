@@ -59,7 +59,8 @@ python .agents/skills/mmo-item-designer/scripts/apply_item_json.py generated\ite
 ```
 
 12. Verify the final icon dimensions, inspect the imported `.htex` metadata or preview when needed, then re-inspect the resulting item from live data to confirm the assigned item ID, `displayid`, and item-display icon path.
-13. Report the generated draft path, imported icon path, live assigned IDs, briefly summarize the item's gameplay role and important assumptions, render the icon inline, and include a compact tooltip-style preview for equippable items.
+13. Check the names: `python tools/localization/name_check.py` must print "All names are consistent." An item keeps one translated name everywhere; quests that mention it have to use that one.
+14. Report the generated draft path, imported icon path, live assigned IDs, briefly summarize the item's gameplay role and important assumptions, render the icon inline, and include a compact tooltip-style preview for equippable items.
 
 ## Output Rules
 

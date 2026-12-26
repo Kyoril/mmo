@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # "$$" is a literal dollar sign.
 PLACEHOLDER = re.compile(r"\$(?:(?P<literal>\$)|(?P<ref>\d*)(?P<token>[A-Za-z]?)(?P<index>\d?))")
 INDEXED_TOKENS = set("smotiSMOTI")
-KNOWN_TOKENS = INDEXED_TOKENS | set("dD")
+KNOWN_TOKENS = INDEXED_TOKENS | set("dDnN")
 
 
 def find_protoc():

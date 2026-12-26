@@ -936,6 +936,7 @@ namespace mmo
 
 			SpellTextContext context;
 			context.level = player ? player->GetLevel() : 1;
+			context.locale = GetClientLocale();
 			context.findSpell = [&project](const uint32 spellId)
 			{
 				return project.spells.getById(spellId);

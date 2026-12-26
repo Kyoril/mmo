@@ -302,6 +302,18 @@ UI lua files and xml files should not contain hardcoded strings, but string cons
 
 If you add or modify localized strings, add them in all locales (at least as a placeholder).
 
+### Names in translated texts
+
+A text calls a spell, creature, item, place, quest or class by the name it has in that language.
+
+- **Spell and talent texts** never contain the name of another spell. They write `$77n`, and the client puts
+  in the name of spell 77 in the player's language (`$n` = the spell itself).
+- **Everything else** (quests, gossip, triggers, tips, interface strings) has no placeholder. Look the names
+  up first: `python tools/localization/name_check.py --names "Thalric Stonehammer" Haven`.
+- **After every change to such a text or to a name** run `python tools/localization/name_check.py`. It must
+  print "All names are consistent."; `tools/tests/test_localized_names.py` checks the same in the gate.
+  Deliberate deviations go into `tools/localization/name_check_exceptions.json` with their reason.
+
 ### UI iteration without the client
 
 `ui_test` (`cmake --build build --config Release -t ui_test`) renders GlueUI/GameUI with the real

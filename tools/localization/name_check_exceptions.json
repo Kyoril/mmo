@@ -1,0 +1,11 @@
+{
+	"ordinary_words": ["Attack", "Bind", "Block", "Burning", "Cloth", "Dodge", "Drink", "Food", "Leather", "Mail", "Open", "Plate"],
+	"mentions": [
+		{"text": "spells:51 description", "name": "Invigorate", "reason": "the verb, not the spell"},
+		{"text": "spells:149 description", "name": "Charge", "reason": "the verb, not the spell"},
+		{"text": "spells:1152 description", "name": "Strike", "reason": "the verb, not the spell"},
+		{"text": "units:206 greeting_text", "name": "Mallow", "locale": "deDE", "reason": "the plant (marshmallow root), not the creature"},
+		{"text": "units:23 subname", "name": "Tester", "locale": "deDE", "reason": "somebody who tests, not the Slapped Tester"},
+		{"text": "triggers:97 actions[0].texts", "name": "Market", "locale": "ruRU", "reason": "market day, not the zone"}
+	]
+}

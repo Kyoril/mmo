@@ -97,17 +97,17 @@ whole stretch.
 Tollmaster Brask is a friendly npc with a gossip menu. Its two options are offered only to a player
 on quest 79 (gossip option condition). Picking one runs a trigger on Brask:
 
-- **Refuse:** yell, `SetFaction` to the bandit faction with *attack triggering unit*, then
-  `SetSpawnState` for his two thugs (inactive spawners, `Despawn On Reset`).
+- **Refuse:** yell, then `SetFaction` to the bandit faction with *attack triggering unit* for him and his
+  two thugs. The thugs always stand by him and are as peaceful as he is until then.
 - **Bluff:** `RandomTrigger` between "he runs" (`QuestKillCredit` for his own entry, `MoveTo`,
-  `Despawn`) and "he calls it" (the refuse path).
+  `Despawn`, the thugs with him) and "he calls it" (the refuse path).
 
 `SetFaction` data: `<faction template id>` (0 = back to the entry's own), `[<attack triggering
 unit 0/1>]`. The override lasts for one fight: it ends by itself when the creature resets
 (evades) or respawns, so the next player finds someone to talk to again.
 
-Order matters: set the faction **before** spawning hostile helpers, or they attack the creature
-while it is still friendly.
+Order matters: helpers change their faction **before** the creature they help, or they attack it as an
+enemy. So the thugs change sides first, then Brask, and only then all of them attack.
 
 ### Leading creatures somewhere — `DeliverFollowers` (new trigger action 41)
 
@@ -164,6 +164,7 @@ in its aggro radius, which shrinks with the player's level. The waylayers of que
 the road until the courier walked on. `SetSpawnState` data: `<0/1>`, `[<despawn 0/1>]`,
 `[<attack triggering unit 0/1>]`. With the last one set, the creatures of the activated spawner attack
 whoever raised the trigger as soon as they appear, if that is an enemy, alive and within 100 m.
+The marsh ambush, Harrow and Wenlow Crake use it too.
 
 ### A dialogue with pages — gossip actions on sub menus
 
@@ -235,7 +236,7 @@ really lights the road until it resets.
 - Unit tests: `game_server_tests "[faction]"` (the override, and that it ends on reset) and
   `"[gossip]"` (which pages of a dialogue are reachable).
 - E2E: `haven_road_mechanics.lua` runs three of the quests in every nightly. The playtest
-  `e2e/playtests/haven_road_quests.lua` runs all of them and the negatives: no thugs and no ambush without the
+  `e2e/playtests/haven_road_quests.lua` runs all of them and the negatives: peaceful thugs and no ambush without the
   quest, no credit through another trader's page, no reward before the last objective.
 - `tools/world/lint.py` and `tools/world/report.py`: no new errors from this content. The six
   sunken crates are baselined as "in water" — that is where they belong. The report learned that a
