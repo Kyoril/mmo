@@ -6,6 +6,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <random>
+#include <string>
 
 using namespace mmo;
 
@@ -14,7 +16,9 @@ namespace
 	/// Loads a configuration file with the given sections after the version.
 	Configuration LoadConfiguration(const std::string& sections)
 	{
-		const std::filesystem::path path = std::filesystem::temp_directory_path() / "mmo_world_server_test.cfg";
+		// A name of its own: the suites of several checkouts may run at the same time.
+		std::random_device random;
+		const std::filesystem::path path = std::filesystem::temp_directory_path() / ("mmo_world_server_test_" + std::to_string(random()) + ".cfg");
 		{
 			std::ofstream file(path);
 			file << "version = " << Configuration::WorldConfigVersion << "\nworldConfig =\n(\n\thostedMaps = {0}\n)\n" << sections;
