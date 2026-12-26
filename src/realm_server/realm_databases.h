@@ -61,5 +61,6 @@ namespace mmo
 		AsyncAccountDeletionDatabase accountDeletions;
 		AsyncTutorialDatabase tutorial;
 		AsyncWorkerDatabase workers;
+		AsyncHubDatabase hub;
 	};
 }

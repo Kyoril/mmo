@@ -110,6 +110,18 @@ namespace mmo
 		/// @copydoc IDatabase::CharacterEnterWorld
 		std::optional<CharacterData> CharacterEnterWorld(uint64 characterId, uint64 accountId) override;
 
+		/// @copydoc IHubDatabase::StartHub
+		std::optional<HubStateData> StartHub() override;
+
+		/// @copydoc IHubDatabase::AddHubMember
+		void AddHubMember(const HubMember& member) override;
+
+		/// @copydoc IHubDatabase::RemoveHubMember
+		void RemoveHubMember(LinkKind kind, uint64 number) override;
+
+		/// @copydoc IHubDatabase::ForgetHub
+		void ForgetHub() override;
+
 		/// @copydoc IWorkerDatabase::GetWorkerAuthData
 		std::optional<WorkerAuthData> GetWorkerAuthData(String name) final override;
 

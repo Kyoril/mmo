@@ -1326,6 +1326,100 @@ namespace mmo
 		return WorldCreationResult::Success;
 	}
 
+	std::optional<HubStateData> MySQLDatabase::StartHub()
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		if (!m_connection.Execute("INSERT INTO `hub_state` (`id`, `starts`, `next_worker`, `next_node`) VALUES (1, 1, 1, 1) ON DUPLICATE KEY UPDATE `starts` = `starts` + 1"))
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+
+		HubStateData data;
+		{
+			mysql::Select select(m_connection, "SELECT `starts`, `next_worker`, `next_node`, `shutdown_at`, `time_offset`, `is_time_changed` FROM `hub_state` WHERE `id` = 1");
+			const mysql::Row row(select);
+			if (!select.Success() || !row)
+			{
+				PrintDatabaseError();
+				return std::nullopt;
+			}
+
+			uint16 isTimeChanged = 0;
+			row.GetField(0, data.starts);
+			row.GetField(1, data.nextWorker);
+			row.GetField(2, data.nextNode);
+			row.GetField(3, data.shutdownAt);
+			row.GetField(4, data.timeOffset);
+			row.GetField(5, isTimeChanged);
+			data.isTimeChanged = isTimeChanged != 0;
+		}
+
+		mysql::Select members(m_connection, "SELECT `kind`, `number`, `name` FROM `hub_member` ORDER BY `kind`, `number`");
+		if (!members.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+		for (mysql::Row row(members); row; row = mysql::Row::Next(members))
+		{
+			uint16 kind = 0;
+			HubMember member;
+			row.GetField(0, kind);
+			row.GetField(1, member.number);
+			row.GetField(2, member.name);
+			member.kind = static_cast<LinkKind>(kind);
+			data.members.push_back(std::move(member));
+		}
+
+		mysql::Select switches(m_connection, "SELECT `subsystem`, `is_enabled` FROM `subsystem_switch`");
+		if (!switches.Success())
+		{
+			PrintDatabaseError();
+			return std::nullopt;
+		}
+		for (mysql::Row row(switches); row; row = mysql::Row::Next(switches))
+		{
+			uint16 subsystem = 0;
+			uint16 isEnabled = 0;
+			row.GetField(0, subsystem);
+			row.GetField(1, isEnabled);
+			data.switches.emplace_back(static_cast<uint8>(subsystem), isEnabled != 0);
+		}
+		return data;
+	}
+
+	void MySQLDatabase::AddHubMember(const HubMember& member)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		const auto kind = static_cast<uint32>(member.kind);
+		const String name = m_connection.EscapeString(member.name);
+		mysql::Transaction transaction(m_connection);
+		ExecuteOrThrow(std::format("UPDATE `hub_state` SET `{}` = {} WHERE `id` = 1", member.kind == LinkKind::Worker ? "next_worker" : "next_node", member.number + 1));
+		ExecuteOrThrow(std::format("DELETE FROM `hub_member` WHERE `kind` = {} AND (`name` = '{}' OR `number` = {})", kind, name, member.number));
+		ExecuteOrThrow(std::format("INSERT INTO `hub_member` (`kind`, `number`, `name`) VALUES ({}, {}, '{}')", kind, member.number, name));
+		transaction.Commit();
+	}
+
+	void MySQLDatabase::RemoveHubMember(const LinkKind kind, const uint64 number)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		ExecuteOrThrow(std::format("DELETE FROM `hub_member` WHERE `kind` = {} AND `number` = {}", static_cast<uint32>(kind), number));
+	}
+
+	void MySQLDatabase::ForgetHub()
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+
+		mysql::Transaction transaction(m_connection);
+		ExecuteOrThrow("DELETE FROM `hub_member`");
+		ExecuteOrThrow("DELETE FROM `subsystem_switch`");
+		ExecuteOrThrow("UPDATE `hub_state` SET `shutdown_at` = 0, `time_offset` = 0, `is_time_changed` = 0 WHERE `id` = 1");
+		transaction.Commit();
+	}
+
 	std::optional<WorkerAuthData> MySQLDatabase::GetWorkerAuthData(const String name)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);

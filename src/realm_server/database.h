@@ -21,6 +21,7 @@
 #include "game_server/character_data.h"
 #include "game_server/pets/persistent_pet.h"
 #include "math/angle.h"
+#include "realm_link/link_login.h"
 
 
 namespace mmo
@@ -469,6 +470,53 @@ namespace mmo
 		virtual bool SetWorldPassword(uint64 worldId, const String& s, const String& v) = 0;
 	};
 
+	/// A worker or world node that is logged in at the hub.
+	struct HubMember
+	{
+		LinkKind kind = LinkKind::Worker;
+		uint64 number = 0;
+		String name;
+
+		bool operator==(const HubMember& other) const = default;
+	};
+
+	/// What the last hub left behind.
+	struct HubStateData
+	{
+		/// How often a hub has started, including this time.
+		uint64 starts = 0;
+		uint64 nextWorker = 1;
+		uint64 nextNode = 1;
+
+		/// When the realm shuts down, in seconds of the system clock, 0 if it does not.
+		uint64 shutdownAt = 0;
+		uint64 timeOffset = 0;
+		bool isTimeChanged = false;
+
+		/// Who was logged in.
+		std::vector<HubMember> members;
+
+		/// Subsystems that were switched, and whether they are on.
+		std::vector<std::pair<uint8, bool>> switches;
+	};
+
+	/// What the hub stores about itself and the realm. The writes throw if the database fails.
+	struct IHubDatabase
+	{
+		virtual ~IHubDatabase() = default;
+
+		/// Counts a start of the hub.
+		/// @returns What the last one left behind, or nothing if the database failed.
+		virtual std::optional<HubStateData> StartHub() = 0;
+
+		/// Somebody has logged in with a new number. Replaces everybody else with the name.
+		virtual void AddHubMember(const HubMember& member) = 0;
+		virtual void RemoveHubMember(LinkKind kind, uint64 number) = 0;
+
+		/// Nobody is logged in, and nothing is changed for the realm.
+		virtual void ForgetHub() = 0;
+	};
+
 	/// Group management operations.
 	struct IGroupDatabase
 	{
@@ -663,6 +711,7 @@ namespace mmo
 		, public IAccountDeletionDatabase
 		, public IWorldNodeDatabase
 		, public IWorkerDatabase
+		, public IHubDatabase
 		, public IGroupDatabase
 		, public IGuildDatabase
 		, public IFriendDatabase
@@ -697,6 +746,7 @@ namespace mmo
 	using AsyncAccountDeletionDatabase = AsyncDatabaseT<IAccountDeletionDatabase>;
 	using AsyncWorldNodeDatabase = AsyncDatabaseT<IWorldNodeDatabase>;
 	using AsyncWorkerDatabase   = AsyncDatabaseT<IWorkerDatabase>;
+	using AsyncHubDatabase      = AsyncDatabaseT<IHubDatabase>;
 	using AsyncChatDatabase     = AsyncDatabaseT<IChatDatabase>;
 	using AsyncChatChannelDatabase = AsyncDatabaseT<IChatChannelDatabase>;
 	using AsyncMailDatabase     = AsyncDatabaseT<IMailDatabase>;

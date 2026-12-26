@@ -82,6 +82,7 @@ namespace mmo
 		, accountDeletions(MakeWorker<IAccountDeletionDatabase>(*m_pool), MakeSync(io))
 		, tutorial(MakeWorker<ITutorialDatabase>(*m_pool), MakeSync(io))
 		, workers(MakeWorker<IWorkerDatabase>(*m_pool), MakeSync(io))
+		, hub(MakeWorker<IHubDatabase>(*m_pool), MakeSync(io))
 	{
 	}
 
