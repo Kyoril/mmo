@@ -28,9 +28,9 @@ void main(uint3 id : SV_DispatchThreadID)
     float3 sunRadiance = FogSource(cosSun, 1.0f) - FogTint;
 
     // The beams have a strength of their own, so the shaft strength does not apply. Half the phase function keeps them
-    // visible from the side and still brighter against the sun. Their tint is half as saturated as the haze: a dim,
+    // visible from the side and still brighter against the sun. Their tint is paler than the haze: a dim,
     // orange beam in front of a dark forest reads as brown dirt, a pale one as light.
-    float3 beamTint = lerp(SunScatterColor, max(SunScatterColor.r, max(SunScatterColor.g, SunScatterColor.b)).xxx, 0.5f);
+    float3 beamTint = lerp(SunScatterColor, max(SunScatterColor.r, max(SunScatterColor.g, SunScatterColor.b)).xxx, 0.35f);
     float3 beamRadiance = beamTint * SunColor * SunIntensity * lerp(1.0f, ScatterPhase(cosSun), 0.5f);
 
     float3 scattered = float3(0.0f, 0.0f, 0.0f);

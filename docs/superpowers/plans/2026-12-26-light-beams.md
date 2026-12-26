@@ -58,7 +58,7 @@ along the sun, decides where a canopy lets light through; the fog injection and 
 
 ### Task 4: Beams, haze and patches in the shaders
 
-**Files:** create `shaders/ShadowBuffer.hlsli`, `shaders/LightBeamCommon.hlsli`; modify `CS_FogInject.hlsl`, `CS_FogIntegrate.hlsl`, `PS_DeferredLighting.hlsl`, `volumetric_fog_pass.h/.cpp`, `deferred_renderer.cpp`.
+**Files:** create `shaders/LightBeamCommon.hlsli` (with its own constant buffer b4, so the shadow constants stay where they are) and `light_beams.h/.cpp`; modify `CS_FogInject.hlsl`, `CS_FogIntegrate.hlsl`, `PS_DeferredLighting.hlsl`, `volumetric_fog_pass.h/.cpp`, `deferred_renderer.cpp`.
 
 - [ ] Implement; compare pictures with `gxLightBeams` off against the ones from before (must match), then with beams on.
 - [ ] Commit.
