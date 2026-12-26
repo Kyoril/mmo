@@ -13,7 +13,7 @@ affect:
     tools/gate/, tools/tests/ helpers      every tool test
     data/client, data/editor               every tool test (the data tests read them)
     e2e/                                   the tool tests that name it, no C++ build
-    deploy/                                the deployer tests
+    deploy/                                the deployer tests; the texture limits also their data test
     src/                                   the C++ build and tests, and the tool tests of tools
                                            that read src/
     anything else (deps/, cmake/,
@@ -169,6 +169,8 @@ def select(files: list[str] | None, tests_dir: str = TESTS_DIR, tools_dir: str =
 			sources = True
 		elif path.startswith("deploy/"):
 			deployer = True
+			if path == "deploy/patch/texture_limits.txt":
+				own_tests.add("test_texture_limits")
 		else:
 			unknown.append(path)
 	if unknown:
