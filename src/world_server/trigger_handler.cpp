@@ -530,6 +530,19 @@ namespace mmo
 			const bool isActive = (GetActionData(action, 0) != 0);
 			spawner->SetState(isActive);
 
+			// Asked to, send the creatures at whoever caused this, e.g. the courier walking into an ambush.
+			// Posted, because this trigger may run inside the AI of the unit that raised it.
+			if (isActive && GetActionData(action, 2) != 0)
+			{
+				world->GetUniverse().Post([world, spawner, weakTriggering = context.triggeringUnit]()
+					{
+						if (const auto triggering = weakTriggering.lock(); triggering && triggering->GetWorldInstance() == world)
+						{
+							EngageSpawnedCreatures(*world, *spawner, *triggering);
+						}
+					});
+			}
+
 			// Deactivating only stops further spawns. Asked to, also take away the creatures that
 			// are out right now, e.g. a market trader going home for the night.
 			if (!isActive && GetActionData(action, 1) != 0)

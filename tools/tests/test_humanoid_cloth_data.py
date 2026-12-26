@@ -27,7 +27,7 @@ MAX_LEVEL = 10
 PLAYER_FACTION = 9
 BEASTS_FACTION = 5
 # Friendly until a trigger turns them on the player.
-TURNS_HOSTILE = {129}    # Tollmaster Brask
+TURNS_HOSTILE = {129, 130}    # Tollmaster Brask and his Toll Thugs
 NOT_HUMANOID = {
     122,    # Duskling (pet)
     123,    # Gloomling (pet)
