@@ -3,6 +3,7 @@
 #pragma once
 
 #include "character_stay.h"
+#include "node_report.h"
 #include "worker_id.h"
 
 #include "auth_protocol/auth_protocol.h"
@@ -57,6 +58,9 @@ namespace mmo
 
 		/// Gets the stays SetLeft was called for and something is kept of, the latest first.
 		[[nodiscard]] std::vector<std::pair<uint64, CharacterStay>> GetLeft() const;
+
+		/// Gets the last stay of every character something is kept of and SetLeft was not called for, with its worker.
+		[[nodiscard]] std::vector<NodeReport::Character> GetUnconfirmed() const;
 
 		/// Nobody needs what is kept of a stay any more.
 		void Forget(uint64 character, const CharacterStay& stay);

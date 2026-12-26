@@ -248,3 +248,27 @@ TEST_CASE_METHOD(KeeperFixture, "Another hub hears what is still kept for lost w
 	Order(auth::realm_world_packet::ForgetKept, Berta);
 	CHECK(keeper.GetLeft() == std::vector{ later });
 }
+
+TEST_CASE_METHOD(KeeperFixture, "Another hub hears of characters that have left while their worker did not answer", "[save_keeper]")
+{
+	constexpr WorkerId Other = 2;
+	constexpr uint64 Clara = 12;
+	keeper.OnWorkerLinked(Other);
+	keeper.Save(Anna, Lost, { 5, 2 }, Character, 0, { 'a' });
+	keeper.Save(Anna, Lost, { 5, 1 }, Character, 0, { 'b' });
+	keeper.Save(Berta, Lost, Stay, Character, 0, { 'c' });
+	const uint64 written = keeper.Save(Clara, Lost, Stay, Character, 0, { 'd' });
+	keeper.OnSaveDone(Clara, written);
+
+	// Berta is still here.
+	const NodeReport::Character here{ Berta, Lost, Stay };
+	std::vector<NodeReport::Character> characters{ here };
+	keeper.AddUnconfirmed(characters);
+	CHECK(characters == std::vector<NodeReport::Character>{ here, { Anna, Lost, { 5, 2 } } });
+
+	// What is kept for a lost worker is told in another way.
+	keeper.OnWorkerLost(Lost, 7);
+	characters.clear();
+	keeper.AddUnconfirmed(characters);
+	CHECK(characters.empty());
+}

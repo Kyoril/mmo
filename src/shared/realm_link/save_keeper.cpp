@@ -62,6 +62,22 @@ namespace mmo
 		}
 	}
 
+	void SaveKeeper::AddUnconfirmed(std::vector<NodeReport::Character>& characters) const
+	{
+		std::set<uint64> known;
+		for (const NodeReport::Character& entry : characters)
+		{
+			known.insert(entry.character);
+		}
+		for (const NodeReport::Character& entry : m_saves.GetUnconfirmed())
+		{
+			if (!known.contains(entry.character))
+			{
+				characters.push_back(entry);
+			}
+		}
+	}
+
 	std::optional<PacketParseResult> SaveKeeper::HandleHubPacket(auth::IncomingPacket& packet)
 	{
 		const bool isWrite = packet.GetId() == auth::realm_world_packet::WriteKept;

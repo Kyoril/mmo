@@ -39,7 +39,7 @@ namespace mmo
 			bool operator==(const Instance& other) const = default;
 		};
 
-		/// A character on the node.
+		/// A character on the node, or one that has left it and whose worker has not confirmed everything yet.
 		struct Character
 		{
 			uint64 character = 0;

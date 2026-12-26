@@ -120,6 +120,23 @@ namespace mmo
 		return found;
 	}
 
+	std::vector<NodeReport::Character> UnwrittenSaves::GetUnconfirmed() const
+	{
+		std::vector<NodeReport::Character> found;
+		for (const auto& [character, stays] : m_characters)
+		{
+			for (const auto& [stay, kept] : stays | std::views::reverse)
+			{
+				if (!kept.isLeft)
+				{
+					found.push_back({ character, kept.worker, stay });
+					break;
+				}
+			}
+		}
+		return found;
+	}
+
 	void UnwrittenSaves::Forget(const uint64 character, const CharacterStay& stay)
 	{
 		const auto it = m_characters.find(character);

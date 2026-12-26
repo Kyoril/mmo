@@ -255,6 +255,7 @@ namespace mmo
 		report.characters = m_characterWorkers.GetAll();
 		report.kept = m_saves.GetLeft();
 		ILOG("Another hub has taken this node over with " << report.instances.size() << " instances and " << report.characters.size() << " characters");
+		m_saves.AddUnconfirmed(report.characters);
 		for (const NodeReport& part : report.Split())
 		{
 			m_links.SendToHub([&part](auth::OutgoingPacket& packet)
