@@ -19,6 +19,7 @@
 
 #include "editor_host.h"
 #include "editor_windows/asset_picker_widget.h"
+#include "editor_windows/zone_combo.h"
 #include "world_model_editor.h"
 #include "assets/asset_registry.h"
 #include "editors/material_editor/node_editor/node_layout.h"
@@ -1142,6 +1143,7 @@ namespace mmo
 					ImGui::Unindent();
 				}
 
+				DrawAreasSection();
 				DrawRoomsSection();
 			}
 		}
@@ -1822,6 +1824,113 @@ namespace mmo
 		if (fix)
 		{
 			UpdatePortalVisualizations();
+		}
+	}
+
+	void WorldModelEditorInstance::DrawAreasSection()
+	{
+		ImGui::Separator();
+		ImGui::Text("Areas");
+		ImGui::TextDisabled("Zones inside this world model. They override the zone of the terrain.");
+
+		auto& areas = m_worldModel->GetAreas();
+		bool changed = ImGui::Checkbox("Show Areas", &m_showAreas);
+
+		static ImGuiTextFilter s_areaZoneFilter;
+		int32 removeArea = -1;
+
+		for (size_t i = 0; i < areas.size(); ++i)
+		{
+			WorldModelArea& area = areas[i];
+			ImGui::PushID(static_cast<int>(i));
+
+			const String header = (area.name.empty() ? "Area " + std::to_string(i) : area.name) + "###area";
+			if (ImGui::TreeNodeEx(header.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+			{
+				char name[128];
+				std::snprintf(name, sizeof(name), "%s", area.name.c_str());
+				if (ImGui::InputText("Name", name, sizeof(name)))
+				{
+					area.name = name;
+				}
+
+				DrawZoneCombo(m_editor.GetProject().zones, "Zone", area.zoneId, s_areaZoneFilter, "(Zone of the placement)");
+
+				int32 removeVolume = -1;
+				for (size_t v = 0; v < area.volumes.size(); ++v)
+				{
+					ContainmentVolume& volume = area.volumes[v];
+					ImGui::PushID(static_cast<int>(v));
+
+					AABB box = volume.boundingBox;
+					bool boxChanged = ImGui::DragFloat3("Min", box.min.Ptr(), 0.05f);
+					boxChanged |= ImGui::DragFloat3("Max", box.max.Ptr(), 0.05f);
+					if (boxChanged)
+					{
+						box.max = TakeMaximum(box.min, box.max);
+						volume = ContainmentVolume::FromAABB(box, volume.name);
+						changed = true;
+					}
+
+					if (ImGui::SmallButton("Remove Volume"))
+					{
+						removeVolume = static_cast<int32>(v);
+					}
+
+					ImGui::PopID();
+				}
+
+				if (removeVolume >= 0)
+				{
+					area.volumes.erase(area.volumes.begin() + removeVolume);
+					changed = true;
+				}
+
+				if (ImGui::Button("Add Volume"))
+				{
+					area.volumes.push_back(ContainmentVolume::FromAABB(m_worldModel->GetBoundingBox()));
+					changed = true;
+				}
+
+				const WorldModelGroup* group = m_selectedGroupIndex >= 0 ? m_worldModel->GetGroup(m_selectedGroupIndex) : nullptr;
+				ImGui::SameLine();
+				ImGui::BeginDisabled(!group || group->GetContainmentVolumes().empty());
+				if (ImGui::Button("Add Volumes of Selected Group"))
+				{
+					const auto& volumes = group->GetContainmentVolumes();
+					area.volumes.insert(area.volumes.end(), volumes.begin(), volumes.end());
+					changed = true;
+				}
+				ImGui::EndDisabled();
+
+				ImGui::SameLine();
+				if (ImGui::Button("Remove Area"))
+				{
+					removeArea = static_cast<int32>(i);
+				}
+
+				ImGui::TreePop();
+			}
+
+			ImGui::PopID();
+		}
+
+		if (removeArea >= 0)
+		{
+			areas.erase(areas.begin() + removeArea);
+			changed = true;
+		}
+
+		if (ImGui::Button("Add Area"))
+		{
+			WorldModelArea area;
+			area.name = "Interior";
+			areas.push_back(std::move(area));
+		}
+
+		if (changed)
+		{
+			UpdateAreaVisualization();
 		}
 	}
 
@@ -3435,6 +3544,59 @@ namespace mmo
 			// Create containment volume visualizations for this group
 			UpdateContainmentVolumeVisualizations(static_cast<int32>(i));
 		}
+
+		UpdateAreaVisualization();
+	}
+
+	void WorldModelEditorInstance::UpdateAreaVisualization()
+	{
+		if (m_areaRenderable)
+		{
+			m_scene.GetRootSceneNode().DetachObject(*m_areaRenderable);
+			m_scene.DestroyManualRenderObject(*m_areaRenderable);
+			m_areaRenderable = nullptr;
+		}
+
+		const auto& areas = m_worldModel->GetAreas();
+		if (!m_showAreas || std::none_of(areas.begin(), areas.end(), [](const WorldModelArea& area) { return !area.volumes.empty(); }))
+		{
+			return;
+		}
+
+		m_areaRenderable = m_scene.CreateManualRenderObject("WorldModelAreas");
+		m_areaRenderable->SetQueryFlags(0);
+
+		{
+			auto lines = m_areaRenderable->AddLineListOperation(MaterialManager::Get().Load("Models/Engine/WorldGrid.hmat"));
+			for (const WorldModelArea& area : areas)
+			{
+				for (const ContainmentVolume& volume : area.volumes)
+				{
+					// The corners by bit: x, y, z. Two corners share an edge if one bit differs.
+					const AABB& box = volume.boundingBox;
+					const auto corner = [&box](const int32 index)
+					{
+						return Vector3(
+							(index & 1) ? box.max.x : box.min.x,
+							(index & 2) ? box.max.y : box.min.y,
+							(index & 4) ? box.max.z : box.min.z);
+					};
+
+					for (int32 index = 0; index < 8; ++index)
+					{
+						for (const int32 bit : { 1, 2, 4 })
+						{
+							if ((index & bit) == 0)
+							{
+								lines->AddLine(corner(index), corner(index | bit)).SetColor(0xFFFF9020);
+							}
+						}
+					}
+				}
+			}
+		}
+
+		m_scene.GetRootSceneNode().AttachObject(*m_areaRenderable);
 	}
 
 	void WorldModelEditorInstance::UpdateContainmentVolumeVisualizations(int32 groupIndex)

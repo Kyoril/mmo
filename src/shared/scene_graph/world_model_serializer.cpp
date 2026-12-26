@@ -29,6 +29,89 @@ namespace mmo
     static const ChunkMagic GroupNameChunk = MakeChunkMagic('MGNM');
     static const ChunkMagic ContainmentVolumesChunk = MakeChunkMagic('MCVP');  // Containment Volume Planes
 
+    // Zones inside the world model, on the top level like the group chunks
+    static const ChunkMagic AreasChunk = MakeChunkMagic('MOAR');
+
+    namespace
+    {
+        /// Writes the number of volumes, then each one's name, bounding box and planes.
+        void WriteContainmentVolumes(io::Writer& writer, const std::vector<ContainmentVolume>& volumes)
+        {
+            writer << io::write<uint32>(static_cast<uint32>(volumes.size()));
+            for (const auto& volume : volumes)
+            {
+                writer << io::write<uint32>(static_cast<uint32>(volume.name.size()));
+                writer.Sink().Write(volume.name.c_str(), volume.name.size() + 1);
+
+                writer
+                    << io::write<float>(volume.boundingBox.min.x)
+                    << io::write<float>(volume.boundingBox.min.y)
+                    << io::write<float>(volume.boundingBox.min.z)
+                    << io::write<float>(volume.boundingBox.max.x)
+                    << io::write<float>(volume.boundingBox.max.y)
+                    << io::write<float>(volume.boundingBox.max.z);
+
+                writer << io::write<uint32>(static_cast<uint32>(volume.planes.size()));
+                for (const auto& plane : volume.planes)
+                {
+                    writer
+                        << io::write<float>(plane.normal.x)
+                        << io::write<float>(plane.normal.y)
+                        << io::write<float>(plane.normal.z)
+                        << io::write<float>(plane.d);
+                }
+            }
+        }
+
+        /// Reads what WriteContainmentVolumes wrote and appends it.
+        bool ReadContainmentVolumes(io::Reader& reader, std::vector<ContainmentVolume>& volumes)
+        {
+            uint32 count = 0;
+            reader >> io::read<uint32>(count);
+
+            for (uint32 i = 0; i < count && reader; ++i)
+            {
+                ContainmentVolume volume;
+
+                uint32 nameLength = 0;
+                if (!(reader >> io::read<uint32>(nameLength)) || nameLength >= reader.getSource()->size())
+                {
+                    return false;
+                }
+
+                // The terminating zero is part of the file, but not of the length
+                volume.name.resize(nameLength + 1);
+                reader.getSource()->read(&volume.name[0], nameLength + 1);
+                volume.name.resize(nameLength);
+
+                uint32 planeCount = 0;
+                reader
+                    >> io::read<float>(volume.boundingBox.min.x)
+                    >> io::read<float>(volume.boundingBox.min.y)
+                    >> io::read<float>(volume.boundingBox.min.z)
+                    >> io::read<float>(volume.boundingBox.max.x)
+                    >> io::read<float>(volume.boundingBox.max.y)
+                    >> io::read<float>(volume.boundingBox.max.z)
+                    >> io::read<uint32>(planeCount);
+
+                for (uint32 j = 0; j < planeCount && reader; ++j)
+                {
+                    float x = 0.0f, y = 0.0f, z = 0.0f, d = 0.0f;
+                    reader
+                        >> io::read<float>(x)
+                        >> io::read<float>(y)
+                        >> io::read<float>(z)
+                        >> io::read<float>(d);
+                    volume.planes.emplace_back(x, y, z, d);
+                }
+
+                volumes.push_back(std::move(volume));
+            }
+
+            return reader;
+        }
+    }
+
     // ==================== WorldModelSerializer ====================
 
     void WorldModelSerializer::Serialize(const WorldModel& worldModel, io::Writer& writer, WorldModelVersion version)
@@ -608,35 +691,23 @@ namespace mmo
                     << io::write<uint32>(*ContainmentVolumesChunk)
                     << io::write<uint32>(static_cast<uint32>(cvSize));
 
-                writer << io::write<uint32>(static_cast<uint32>(group->GetContainmentVolumes().size()));
-
-                for (const auto& volume : group->GetContainmentVolumes())
-                {
-                    // Write name
-                    writer << io::write<uint32>(static_cast<uint32>(volume.name.size()));
-                    writer.Sink().Write(volume.name.c_str(), volume.name.size() + 1);
-                    
-                    // Write bounding box
-                    writer
-                        << io::write<float>(volume.boundingBox.min.x)
-                        << io::write<float>(volume.boundingBox.min.y)
-                        << io::write<float>(volume.boundingBox.min.z)
-                        << io::write<float>(volume.boundingBox.max.x)
-                        << io::write<float>(volume.boundingBox.max.y)
-                        << io::write<float>(volume.boundingBox.max.z);
-                    
-                    // Write planes
-                    writer << io::write<uint32>(static_cast<uint32>(volume.planes.size()));
-                    for (const auto& plane : volume.planes)
-                    {
-                        writer
-                            << io::write<float>(plane.normal.x)
-                            << io::write<float>(plane.normal.y)
-                            << io::write<float>(plane.normal.z)
-                            << io::write<float>(plane.d);
-                    }
-                }
+                WriteContainmentVolumes(writer, group->GetContainmentVolumes());
             }
+        }
+
+        // Write areas (MOAR). The chunk is optional: files without areas stay as they were.
+        if (!worldModel.GetAreas().empty())
+        {
+            ChunkWriter chunkWriter(AreasChunk, writer);
+            writer << io::write<uint32>(static_cast<uint32>(worldModel.GetAreas().size()));
+            for (const auto& area : worldModel.GetAreas())
+            {
+                writer
+                    << io::write_dynamic_range<uint16>(area.name)
+                    << io::write<uint32>(area.zoneId);
+                WriteContainmentVolumes(writer, area.volumes);
+            }
+            chunkWriter.Finish();
         }
     }
 
@@ -684,6 +755,7 @@ namespace mmo
         AddChunkHandler(*FogChunk, false, *this, &WorldModelDeserializer::ReadFogChunk);
         AddChunkHandler(*ChildWMOsChunk, false, *this, &WorldModelDeserializer::ReadChildWMOsChunk);
         AddChunkHandler(*GroupChunk, false, *this, &WorldModelDeserializer::ReadGroupChunk);
+        AddChunkHandler(*AreasChunk, false, *this, &WorldModelDeserializer::ReadAreasChunk);
 
         return reader;
     }
@@ -1257,60 +1329,10 @@ namespace mmo
             }
             else if (subChunkId == *ContainmentVolumesChunk)
             {
-                // Read containment volumes
-                uint32 count;
-                reader >> io::read<uint32>(count);
-
-                DLOG("Reading " << count << " containment volumes from chunk");
-
-                for (uint32 i = 0; i < count; ++i)
+                if (!ReadContainmentVolumes(reader, group.GetContainmentVolumes()))
                 {
-                    ContainmentVolume volume;
-
-                    // Read name
-                    uint32 nameLen;
-                    reader >> io::read<uint32>(nameLen);
-                    volume.name.resize(nameLen + 1);
-                    reader.getSource()->read(&volume.name[0], nameLen + 1);
-                    if (!volume.name.empty() && volume.name.back() == '\0')
-                    {
-                        volume.name.resize(nameLen);
-                    }
-
-                    // Read bounding box
-                    float minX, minY, minZ, maxX, maxY, maxZ;
-                    reader
-                        >> io::read<float>(minX)
-                        >> io::read<float>(minY)
-                        >> io::read<float>(minZ)
-                        >> io::read<float>(maxX)
-                        >> io::read<float>(maxY)
-                        >> io::read<float>(maxZ);
-                    
-                    volume.boundingBox.min = Vector3(minX, minY, minZ);
-                    volume.boundingBox.max = Vector3(maxX, maxY, maxZ);
-
-                    // Read planes
-                    uint32 planeCount;
-                    reader >> io::read<uint32>(planeCount);
-                    
-                    volume.planes.reserve(planeCount);
-                    for (uint32 j = 0; j < planeCount; ++j)
-                    {
-                        float nx, ny, nz, d;
-                        reader
-                            >> io::read<float>(nx)
-                            >> io::read<float>(ny)
-                            >> io::read<float>(nz)
-                            >> io::read<float>(d);
-                        
-                        volume.planes.emplace_back(nx, ny, nz, d);
-                    }
-
-                    DLOG("  ContainmentVolume[" << i << "]: name='" << volume.name 
-                         << "' planes=" << volume.planes.size());
-
-                    group.AddContainmentVolume(volume);
+                    ELOG("Failed to read containment volumes of world model group " << group.GetName());
+                    return false;
                 }
             }
 
@@ -1382,6 +1404,32 @@ namespace mmo
             childRef.visible = visible != 0;
 
             m_worldModel.AddChildRef(childRef);
+        }
+
+        return reader;
+    }
+
+    bool WorldModelDeserializer::ReadAreasChunk(io::Reader& reader, uint32 chunkHeader, uint32 chunkSize)
+    {
+        ASSERT(chunkHeader == *AreasChunk);
+
+        uint32 count = 0;
+        reader >> io::read<uint32>(count);
+
+        for (uint32 i = 0; i < count && reader; ++i)
+        {
+            WorldModelArea area;
+            reader
+                >> io::read_container<uint16>(area.name)
+                >> io::read<uint32>(area.zoneId);
+
+            if (!reader || !ReadContainmentVolumes(reader, area.volumes))
+            {
+                ELOG("Failed to read the areas of world model " << m_worldModel.GetName());
+                return false;
+            }
+
+            m_worldModel.GetAreas().push_back(std::move(area));
         }
 
         return reader;

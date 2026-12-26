@@ -51,6 +51,12 @@ namespace mmo
 	{
 		m_handlers.Clear();
 
+		NotifyGuildChanged(0);
+		m_guildName.clear();
+		m_guildMotd.clear();
+		m_invitePlayerName.clear();
+		m_inviteGuildName.clear();
+
 #ifdef MMO_WITH_DEV_COMMANDS
 		Console::UnregisterCommand("guildcreate");
 #endif

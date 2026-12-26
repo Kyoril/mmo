@@ -282,6 +282,24 @@ namespace mmo
 			m_modified = true;
 		}
 
+		/// @brief Gets the zone inside the world model's areas which name none themselves, 0 for none
+		///        (world models only).
+		[[nodiscard]] uint32 GetZoneId() const
+		{
+			return m_zoneId;
+		}
+
+		/// @brief Sets the zone inside the world model's areas and marks the entity as modified.
+		void SetZoneId(const uint32 zoneId)
+		{
+			m_zoneId = zoneId;
+			m_modified = true;
+			if (m_worldModelInstance)
+			{
+				m_worldModelInstance->SetPlacementZone(zoneId);
+			}
+		}
+
 	private:
 		Scene &m_scene;
 		SceneNode &m_sceneNode;
@@ -295,6 +313,7 @@ namespace mmo
 		String m_category;
 		String m_assetName;  ///< Cached asset name for world model entities
 		std::vector<String> m_kitPaths;  ///< Ordered prop kit asset paths (world model entities)
+		uint32 m_zoneId{0};  ///< Zone inside the areas of the world model (world model entities)
 	};
 
 	struct WorldPage

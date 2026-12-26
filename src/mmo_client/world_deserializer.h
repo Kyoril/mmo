@@ -92,7 +92,15 @@ namespace mmo
 	protected:
 		Entity* CreateMapEntity(const String& meshName, const Vector3& position, const Quaternion& orientation, const Vector3& scale, uint64 uniqueId);
 
-		WorldModelInstance* CreateWorldModelEntity(const String& assetName, const Vector3& position, const Quaternion& orientation, const Vector3& scale, uint64 uniqueId, const std::vector<String>& kitPaths);
+		WorldModelInstance* CreateWorldModelEntity(const String& assetName, const Vector3& position, const Quaternion& orientation, const Vector3& scale, uint64 uniqueId, const std::vector<String>& kitPaths, uint32 zoneId);
+
+	public:
+		/// @brief Gets the zone the areas of the loaded world models define at a point, e.g. of an inn.
+		/// @param point The point in world space.
+		/// @return The zone, or 0 if no area covers the point and the zone of the terrain counts.
+		[[nodiscard]] uint32 GetWorldModelZone(const Vector3& point) const;
+
+	protected:
 
 		/// @brief Removes the mesh sounds a placement registered, if any.
 		void RemoveAmbientSounds(uint8 ownerKind, uint64 uniqueId) const;

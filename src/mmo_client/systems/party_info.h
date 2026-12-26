@@ -55,6 +55,9 @@ namespace mmo
 		PacketParseResult OnGroupSetLeader(game::IncomingPacket& packet);
 
 	private:
+		/// Forgets the group without telling the UI.
+		void Reset();
+
 		void RegisterPlayerMirrorHandlers(GamePlayerC& player);
 
 		void OnMemberHealthChanged(uint64 monitoredGuid);
@@ -82,7 +85,7 @@ namespace mmo
 		RealmConnector::PacketHandlerHandleContainer m_packetHandlerHandles;
 		DBNameCache& m_nameCache;
 
-		GroupType m_type;
+		GroupType m_type = group_type::None;
 		uint64 m_leaderGuid = 0;
 		uint64 m_lootMaster = 0;
 		LootMethod m_lootMethod = loot_method::GroupLoot;

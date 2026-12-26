@@ -72,6 +72,14 @@ namespace mmo
 	{
 		m_packetHandlerConnections.Clear();
 		m_requestedLootObject = 0;
+		m_lootMoney = 0;
+		m_lootMoneyString.clear();
+		m_lootItems.clear();
+		m_activeRolls.clear();
+
+		// Item queries without an answer are dropped with the world. Still counted, they would keep the
+		// loot window from opening in the next one.
+		m_itemInfoMissing = 0;
 	}
 
 	LootClient::LootItem* LootClient::GetLootItem(uint32 index)
