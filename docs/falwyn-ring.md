@@ -115,3 +115,15 @@ Rules for changes:
 `mmo_edit --pcg-batch <world.hwld> <job.json>` applies many controls and instances in one run without a window. The job
 has `controls` (type, name, points and overrides) and `graphs` (graph, name, seed, outline and overrides). An entry with
 the name of an existing one replaces it.
+
+After a change of land, plants or paths, bake in this order:
+
+1. `--pcg-batch` for the sectors that changed, and for the neighbours it names in its log ("seams changed").
+2. `--bake-terrain-lod Worlds/Development/Development.hwld`
+3. `--bake-minimaps Worlds/Development/Development.hwld --region 26,27,37,37` (also writes the world map)
+4. `nav_builder` into an empty folder, then copy the pages that differ to `data/editor/nav/Development`.
+
+Look at the finished world map. It shows mistakes in the ground that nobody notices on foot: a minimap page takes its
+brightness from the most frequent vertex colour of the page, so a page that fades from one colour to another stands out as
+a dark square. All pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
+painted; an old fade has to be taken out by hand, in the page and in the records of the paths that cross it.

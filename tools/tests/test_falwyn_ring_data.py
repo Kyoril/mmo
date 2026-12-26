@@ -59,6 +59,26 @@ def sample(x, z, field="outer"):
 	return float((np.array((1 - (v - j), v - j)) @ corners) @ np.array((1 - (u - i), u - i)))
 
 
+def path_weight(x, z):
+	"""Share of trodden earth in the ground at a point; the first layer is grass."""
+	column, row = x / PAGE + 32.0, z / PAGE + 32.0
+	layers = page(int(np.floor(column)), int(np.floor(row))).layers
+	last = layers.shape[0] - 1
+	texel = int(layers[round((row % 1.0) * last), round((column % 1.0) * last)])
+	return sum((texel >> shift) & 255 for shift in (8, 16, 24)) / 255.0
+
+
+@lru_cache(maxsize=None)
+def page_plants(x, z):
+	file = WORLD / "Foliage" / f"{x << 8 | z}.hfol"
+	return load_hfol(file).instances if file.exists() else []
+
+
+def plants_near(x, z, radius):
+	pages = {(int(np.floor((x + dx) / PAGE)) + 32, int(np.floor((z + dz) / PAGE)) + 32) for dx in (-radius, radius) for dz in (-radius, radius)}
+	return [p for key in pages for p in page_plants(*key) if np.hypot(p.position[0] - x, p.position[2] - z) < radius]
+
+
 def load_light():
 	"""Zones and light profiles by id."""
 	try:
@@ -209,6 +229,24 @@ class FalwynRingTests(unittest.TestCase):
 				with self.subTest(landmark=file.stem, way=way):
 					self.assertEqual([], blocked[:3], "no way past it")
 
+	def test_roads_lead_onto_their_bridges(self):
+		"""The land at a bridge belongs to the river, so neither the road nor its clearing comes up to the deck by itself."""
+		gaps = []
+		for file in sorted((ROOT / "data" / "world" / "props").glob("falwyn_ring_*_bridge_*.json")):
+			half = int(file.stem.rsplit("_", 1)[1]) / 2.0
+			for bridge in json.loads(file.read_text(encoding="utf-8"))["place"]:
+				w, _, y, _ = bridge["rotation"]
+				middle, along = np.array(bridge["position"])[[0, 2]], np.array((2.0 * w * y, 1.0 - 2.0 * y * y))
+				for side in (along, -along):
+					across = np.array((-side[1], side[0]))  # the road may turn away right behind the deck
+					points = [middle + side * (half + distance) for distance in np.arange(0.5, 8.0, 0.5)]
+					bare = sum(max(path_weight(*(point + across * o)) for o in np.arange(-reach, reach + 0.1, 0.5)) < 0.35
+						for point, reach in zip(points, np.arange(0.5, 8.0, 0.5)))
+					plants = {p.mesh.rsplit("/", 1)[1] for point in points for p in plants_near(*point, 2.0) if any(t in p.mesh for t in (*TREES, "Sedge_"))}
+					if bare > 3 or plants:
+						gaps.append(f"{bridge['name']} at {(middle + side * half).round().tolist()}: {bare / 2} m without road, plants {sorted(plants)}")
+		self.assertEqual(gaps, [])
+
 	def test_every_place_has_a_level_clearing(self):
 		trees = {}
 		for name, plot in PLAN["plots"].items():
@@ -221,8 +259,7 @@ class FalwynRingTests(unittest.TestCase):
 			for column in {int(np.floor((x + s) / PAGE)) + 32 for s in (-radius, radius)}:
 				for row in {int(np.floor((z + s) / PAGE)) + 32 for s in (-radius, radius)}:
 					if (column, row) not in trees:
-						file = WORLD / "Foliage" / f"{(column << 8) | row}.hfol"
-						trees[column, row] = np.array([i.position for i in load_hfol(file).instances if any(t in i.mesh for t in TREES)] if file.is_file() else []).reshape(-1, 3)
+						trees[column, row] = np.array([i.position for i in page_plants(column, row) if any(t in i.mesh for t in TREES)]).reshape(-1, 3)
 					inside = np.hypot(trees[column, row][:, 0] - x, trees[column, row][:, 2] - z) < radius * .9
 					with self.subTest(place=name, what="trees"):
 						self.assertEqual(0, int(inside.sum()))
