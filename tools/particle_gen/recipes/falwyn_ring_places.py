@@ -15,7 +15,7 @@ so all numbers are world units. Every place keeps to one hue, the one its fog an
 * ``Sleeper_Breath``   -- golden mist that leaves the giant's mouth, along +Z.
 * ``Willow_Fireflies`` -- fireflies in the curtain of the great willow.
 * ``Torn_Rising``      -- crumbs of earth and violet threads that rise from the crater towards the ground above it.
-* ``Dragon_Embers``    -- sparks that come out of the warm ground between the ribs.
+* ``Forge_Fire``       -- sparks, heat and smoke of the forge between the dragon's ribs.
 * ``WindGate_Streaks`` -- the wind that runs through the arch along +Z, and what it carries.
 """
 
@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import fx_common as fx  # noqa: E402
 import hpar  # noqa: E402
-from hpar import ParticleSystem, color_curve  # noqa: E402
+from hpar import Emitter, ParticleSystem, color_curve, float_curve  # noqa: E402
 
 FOLDER = "FalwynRing"
 
@@ -120,15 +120,29 @@ def torn_rising():
     ])
 
 
-def dragon_embers():
-    """A few sparks out of the warm ground, on a strip 28 m long along Z. About 45 live."""
+def forge_fire():
+    """The forge between the dragon's ribs: sparks over the coals, heat above them and one thin stream of smoke out of
+    the chimney (its mouth is at y 3.0, z -0.5). The hearth stands at the origin, open to +Z. About 95 live."""
     return ParticleSystem(emitters=[
-        fx.sparks("Sparks", 0.045, EMBER, 1.0, 6.0, 0.0, 0.0, 6.5, warmup_time=6.0, shape=hpar.SHAPE_BOX,
-                  shape_extents=(5.5, 0.2, 14.0), offset=(0.0, 0.3, 0.0), min_velocity=(-0.10, 0.25, -0.10),
-                  max_velocity=(0.10, 0.95, 0.10), drag=0.1, noise_amplitude=0.7, noise_frequency=0.8),
-        fx.threads("Heat", 0.035, 1.1, EMBER_DEEP, 0.55, 5.0, 0.0, 0.0, 0.0, trail=1.3, end_colour=EMBER,
-                   warmup_time=5.0, shape=hpar.SHAPE_BOX, shape_extents=(5.0, 0.1, 13.0), offset=(0.0, 0.2, 0.0),
-                   min_velocity=(0.0, 0.35, 0.0), max_velocity=(0.0, 0.85, 0.0), noise_frequency=0.9),
+        fx.sparks("Sparks", 0.030, EMBER, 1.0, 2.6, 0.0, 0.0, 7.0, warmup_time=3.0, shape=hpar.SHAPE_BOX,
+                  shape_extents=(0.35, 0.05, 0.25), offset=(0.0, 1.0, 0.15), min_velocity=(-0.10, 0.35, 0.0),
+                  max_velocity=(0.10, 1.15, 0.25), drag=0.1, noise_amplitude=0.6, noise_frequency=1.0),
+        fx.threads("Heat", 0.020, 0.7, EMBER_DEEP, 0.55, 2.0, 0.0, 0.0, 0.0, trail=0.7, end_colour=EMBER,
+                   warmup_time=2.0, shape=hpar.SHAPE_BOX, shape_extents=(0.30, 0.05, 0.20), offset=(0.0, 0.95, 0.15),
+                   min_velocity=(0.0, 0.30, 0.0), max_velocity=(0.0, 0.60, 0.0), noise_frequency=1.1),
+        # One stream, as over the campfires: they all start alike and lean with the wind higher up
+        Emitter(name="Smoke", simulation_space=hpar.SIM_WORLD, loop=True, duration=2.0, warmup_time=10.0,
+                spawn_rate=6.0, max_particles=82, min_lifetime=8.8, max_lifetime=10.0,
+                shape=hpar.SHAPE_SPHERE, shape_extents=(0.08, 0.08, 0.08), offset=(0.0, 3.0, -0.5),
+                min_velocity=(-0.16, 0.95, -0.06), max_velocity=(-0.10, 1.10, 0.0),
+                min_start_size=0.26, max_start_size=0.42, gravity=(0.10, 0.0, 0.028), noise_amplitude=0.10,
+                noise_frequency=0.40, sprite_sheet_columns=4, sprite_sheet_rows=1,
+                sprite_animation=hpar.SPRITE_RANDOM_STATIC, render_mode=hpar.RENDER_STRETCHED, length_scale=3.0,
+                material_name="Particles/Particle_SmokeStream.hmi",
+                size_over_life=float_curve((0.0, 0.8), (0.3, 1.7), (1.0, 4.0)),
+                color_over_lifetime=color_curve((0.0, (0.92, 0.84, 0.76, 0.0)), (0.10, (0.92, 0.84, 0.76, 0.12)),
+                                                (0.40, (0.86, 0.86, 0.87, 0.13)), (0.75, (0.86, 0.86, 0.87, 0.09)),
+                                                (1.0, (0.86, 0.86, 0.87, 0.0)))),
     ])
 
 
@@ -154,5 +168,5 @@ if __name__ == "__main__":
     fx.write(sleeper_breath(), FOLDER, "Sleeper_Breath.hpar")
     fx.write(willow_fireflies(), FOLDER, "Willow_Fireflies.hpar")
     fx.write(torn_rising(), FOLDER, "Torn_Rising.hpar")
-    fx.write(dragon_embers(), FOLDER, "Dragon_Embers.hpar")
+    fx.write(forge_fire(), FOLDER, "Forge_Fire.hpar")
     fx.write(wind_gate_streaks(), FOLDER, "WindGate_Streaks.hpar")

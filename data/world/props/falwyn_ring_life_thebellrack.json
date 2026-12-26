@@ -1,0 +1,68 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Life/Site_TheBellRack.hwmo",
+  "name": "The Bell Rack",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Life/Bell_Rack.hmsh",
+    "name": "Bell_Rack",
+    "position": [
+     12.778,
+     -0.036,
+     4.513
+    ],
+    "yaw": 312.3,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Old_Bells.hmsh",
+    "name": "Old_Bells",
+    "position": [
+     -4.981,
+     3.328,
+     1.263
+    ],
+    "yaw": 92.8,
+    "scale": 2.1
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Old_Bells.hmsh",
+    "name": "Old_Bells",
+    "position": [
+     -3.532,
+     4.728,
+     -1.298
+    ],
+    "yaw": 94.4,
+    "scale": 1.8
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Old_Bells.hmsh",
+    "name": "Old_Bells",
+    "position": [
+     -4.449,
+     3.928,
+     -4.373
+    ],
+    "yaw": 97.4,
+    "scale": 1.9
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Life/Site_TheBellRack.hwmo",
+   "uniqueId": "14374880584086338300",
+   "name": "The Bell Rack",
+   "category": "falwyn_ring",
+   "position": [
+    -637.2,
+    7.5,
+    -1213.3
+   ],
+   "yaw": 0
+  }
+ ]
+}

@@ -1,0 +1,378 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Life/Site_TheHandScale.hwmo",
+  "name": "The Hand Scale",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Life/Hand_Awning.hmsh",
+    "name": "Hand_Awning",
+    "position": [
+     -21.1,
+     0.42,
+     -4.6
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Grain_Scale.hmsh",
+    "name": "Grain_Scale",
+    "position": [
+     -20.6,
+     0.398,
+     -4.7
+    ],
+    "yaw": 90.0,
+    "scale": 0.78
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Jar_Shelf.hmsh",
+    "name": "Jar_Shelf",
+    "position": [
+     -24.95,
+     0.372,
+     -7.1
+    ],
+    "yaw": 86.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Sacks_Stacked.hmsh",
+    "name": "Sacks_Stacked",
+    "position": [
+     -24.8,
+     0.651,
+     -3.0
+    ],
+    "yaw": 78.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Sacks_Standing.hmsh",
+    "name": "Sacks_Standing",
+    "position": [
+     -22.5,
+     0.652,
+     -1.4
+    ],
+    "yaw": 112.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Sack_Open.hmsh",
+    "name": "Sack_Open",
+    "position": [
+     -19.0,
+     0.445,
+     -2.3
+    ],
+    "yaw": 62.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Loading_Dock.hmsh",
+    "name": "Loading_Dock",
+    "position": [
+     -20.3,
+     0.864,
+     4.6
+    ],
+    "yaw": 90.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Sacks_Stacked.hmsh",
+    "name": "Sacks_Stacked",
+    "position": [
+     -20.4,
+     1.691,
+     6.3
+    ],
+    "yaw": 92.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Wagon.hmsh",
+    "name": "SM_hc_Wagon",
+    "position": [
+     -17.1,
+     0.609,
+     4.0
+    ],
+    "yaw": 91.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern",
+    "position": [
+     -16.47,
+     2.572,
+     -0.72
+    ],
+    "yaw": 20.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Poppies_01.hmsh",
+    "name": "Poppies_01",
+    "position": [
+     -25.8,
+     0.999,
+     1.2
+    ],
+    "yaw": 30.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Poppies_01.hmsh",
+    "name": "Poppies_01",
+    "position": [
+     -28.0,
+     0.178,
+     -10.6
+    ],
+    "yaw": 140.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Poppies_01.hmsh",
+    "name": "Poppies_01",
+    "position": [
+     -24.4,
+     0.137,
+     -10.8
+    ],
+    "yaw": 250.0,
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Poppies_01.hmsh",
+    "name": "Poppies_01",
+    "position": [
+     -29.5,
+     1.231,
+     1.6
+    ],
+    "yaw": 80.0,
+    "scale": 0.8
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Poppies_01.hmsh",
+    "name": "Poppies_01",
+    "position": [
+     -13.8,
+     -0.01,
+     -9.8
+    ],
+    "yaw": 200.0,
+    "scale": 0.85
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Poppies_01.hmsh",
+    "name": "Poppies_01",
+    "position": [
+     -23.2,
+     0.89,
+     1.9
+    ],
+    "yaw": 310.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     31.12,
+     0.066,
+     3.768
+    ],
+    "yaw": 185.5,
+    "scale": 0.31
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     30.217,
+     0.072,
+     3.698
+    ],
+    "yaw": 147.1,
+    "scale": 0.3
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     29.07,
+     0.081,
+     3.686
+    ],
+    "yaw": 234.9,
+    "scale": 0.35
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     27.716,
+     0.091,
+     3.493
+    ],
+    "yaw": 323.2,
+    "scale": 0.45
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     26.729,
+     0.091,
+     2.853
+    ],
+    "yaw": 243.6,
+    "scale": 0.39
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     25.501,
+     0.105,
+     2.927
+    ],
+    "yaw": 316.7,
+    "scale": 0.43
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     24.594,
+     0.112,
+     2.776
+    ],
+    "yaw": 81.8,
+    "scale": 0.58
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     23.194,
+     0.104,
+     2.364
+    ],
+    "yaw": 254.7,
+    "scale": 0.52
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     22.277,
+     0.097,
+     2.117
+    ],
+    "yaw": 73.2,
+    "scale": 0.6
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     20.908,
+     0.079,
+     1.644
+    ],
+    "yaw": 53.7,
+    "scale": 0.7
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     20.358,
+     0.087,
+     1.941
+    ],
+    "yaw": 84.8,
+    "scale": 0.71
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     18.642,
+     0.064,
+     1.552
+    ],
+    "yaw": 182.3,
+    "scale": 0.75
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Edge_01.hmsh",
+    "name": "Wheat_Edge_01",
+    "position": [
+     17.761,
+     0.047,
+     1.255
+    ],
+    "yaw": 30.9,
+    "scale": 0.88
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Tuft_01.hmsh",
+    "name": "Wheat_Tuft_01",
+    "position": [
+     16.939,
+     0.024,
+     0.78
+    ],
+    "yaw": 143.8,
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Wheat_Tuft_01.hmsh",
+    "name": "Wheat_Tuft_01",
+    "position": [
+     16.064,
+     0.033,
+     1.082
+    ],
+    "yaw": 266.9,
+    "scale": 0.98
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffffc27a",
+    "position": [
+     -16.5,
+     2.784,
+     -0.7
+    ],
+    "intensity": 1.5,
+    "range": 13,
+    "fogScattering": 0.3
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Life/Site_TheHandScale.hwmo",
+   "uniqueId": "6029923270142544355",
+   "name": "The Hand Scale",
+   "category": "falwyn_ring",
+   "position": [
+    -1245.4,
+    22.0,
+    440.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

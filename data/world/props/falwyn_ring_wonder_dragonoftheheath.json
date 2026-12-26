@@ -7,9 +7,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 0",
     "position": [
-     52.635,
+     52.535,
      7.543,
-     29.982
+     29.882
     ],
     "rotation": [
      0.2281,
@@ -23,9 +23,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 1",
     "position": [
-     52.246,
+     52.146,
      7.45,
-     29.118
+     29.018
     ],
     "rotation": [
      0.21663,
@@ -39,9 +39,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 2",
     "position": [
-     51.814,
+     51.714,
      7.341,
-     28.243
+     28.143
     ],
     "rotation": [
      0.20407,
@@ -55,9 +55,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 3",
     "position": [
-     51.339,
+     51.239,
      7.216,
-     27.357
+     27.257
     ],
     "rotation": [
      0.2518,
@@ -71,9 +71,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 4",
     "position": [
-     50.824,
+     50.724,
      7.076,
-     26.461
+     26.361
     ],
     "rotation": [
      0.23477,
@@ -87,9 +87,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 7",
     "position": [
-     49.04,
+     48.94,
      6.676,
-     23.682
+     23.582
     ],
     "rotation": [
      0.28166,
@@ -103,9 +103,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 8",
     "position": [
-     48.377,
+     48.277,
      6.55,
-     22.716
+     22.616
     ],
     "rotation": [
      0.27541,
@@ -119,9 +119,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 9",
     "position": [
-     47.685,
+     47.585,
      6.427,
-     21.724
+     21.624
     ],
     "rotation": [
      0.30377,
@@ -135,9 +135,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 10",
     "position": [
-     46.969,
+     46.869,
      6.308,
-     20.701
+     20.601
     ],
     "rotation": [
      0.25699,
@@ -151,9 +151,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 12",
     "position": [
-     45.489,
+     45.389,
      6.061,
-     18.543
+     18.443
     ],
     "rotation": [
      0.27208,
@@ -167,9 +167,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 13",
     "position": [
-     44.735,
+     44.635,
      5.928,
-     17.397
+     17.297
     ],
     "rotation": [
      0.27879,
@@ -183,9 +183,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 14",
     "position": [
-     43.984,
+     43.884,
      5.785,
-     16.198
+     16.098
     ],
     "rotation": [
      0.27993,
@@ -199,9 +199,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 15",
     "position": [
-     43.238,
+     43.138,
      5.636,
-     14.942
+     14.842
     ],
     "rotation": [
      0.27296,
@@ -215,9 +215,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 16",
     "position": [
-     42.504,
+     42.404,
      5.484,
-     13.624
+     13.524
     ],
     "rotation": [
      0.26896,
@@ -231,9 +231,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 17",
     "position": [
-     41.786,
+     41.686,
      5.33,
-     12.241
+     12.141
     ],
     "rotation": [
      0.24096,
@@ -247,9 +247,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 18",
     "position": [
-     41.088,
+     40.988,
      5.169,
-     10.791
+     10.691
     ],
     "rotation": [
      0.23249,
@@ -263,9 +263,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 19",
     "position": [
-     40.407,
+     40.307,
      4.993,
-     9.274
+     9.174
     ],
     "rotation": [
      0.20429,
@@ -279,9 +279,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 20",
     "position": [
-     39.741,
+     39.641,
      4.798,
-     7.692
+     7.592
     ],
     "rotation": [
      0.17316,
@@ -295,9 +295,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 21",
     "position": [
-     39.079,
+     38.979,
      4.58,
-     6.047
+     5.947
     ],
     "rotation": [
      0.21487,
@@ -311,9 +311,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 22",
     "position": [
-     38.403,
+     38.303,
      4.361,
-     4.341
+     4.241
     ],
     "rotation": [
      0.19429,
@@ -327,9 +327,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 23",
     "position": [
-     37.691,
+     37.591,
      4.199,
-     2.575
+     2.475
     ],
     "rotation": [
      0.15855,
@@ -343,9 +343,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 24",
     "position": [
-     36.91,
+     36.81,
      4.185,
-     0.758
+     0.658
     ],
     "rotation": [
      0.21046,
@@ -359,9 +359,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 25",
     "position": [
-     36.031,
+     35.931,
      4.382,
-     -1.08
+     -1.18
     ],
     "rotation": [
      0.23627,
@@ -375,9 +375,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 26",
     "position": [
-     35.03,
+     34.93,
      4.843,
-     -2.891
+     -2.991
     ],
     "rotation": [
      0.26814,
@@ -391,9 +391,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 27",
     "position": [
-     33.885,
+     33.785,
      5.548,
-     -4.63
+     -4.73
     ],
     "rotation": [
      0.28436,
@@ -407,9 +407,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 28",
     "position": [
-     32.574,
+     32.474,
      6.43,
-     -6.267
+     -6.367
     ],
     "rotation": [
      0.33135,
@@ -423,9 +423,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 29",
     "position": [
-     31.074,
+     30.974,
      7.439,
-     -7.778
+     -7.878
     ],
     "rotation": [
      0.39679,
@@ -439,9 +439,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 30",
     "position": [
-     29.364,
+     29.264,
      8.528,
-     -9.135
+     -9.235
     ],
     "rotation": [
      0.48709,
@@ -455,9 +455,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 31",
     "position": [
-     27.42,
+     27.32,
      9.642,
-     -10.302
+     -10.402
     ],
     "rotation": [
      0.46158,
@@ -471,9 +471,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 32",
     "position": [
-     25.231,
+     25.131,
      10.729,
-     -11.244
+     -11.344
     ],
     "rotation": [
      0.57483,
@@ -487,9 +487,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 33",
     "position": [
-     22.792,
+     22.692,
      11.721,
-     -11.93
+     -12.03
     ],
     "rotation": [
      0.59116,
@@ -503,9 +503,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 34",
     "position": [
-     20.096,
+     19.996,
      12.507,
-     -12.317
+     -12.417
     ],
     "rotation": [
      0.6692,
@@ -519,9 +519,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 35",
     "position": [
-     17.172,
+     17.072,
      12.992,
-     -12.403
+     -12.503
     ],
     "rotation": [
      0.70689,
@@ -535,9 +535,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 36",
     "position": [
-     14.06,
+     13.96,
      13.241,
-     -12.226
+     -12.326
     ],
     "rotation": [
      0.73083,
@@ -551,9 +551,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 37",
     "position": [
-     10.78,
+     10.68,
      13.378,
-     -11.959
+     -12.059
     ],
     "rotation": [
      0.73415,
@@ -567,9 +567,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 38",
     "position": [
-     7.499,
+     7.399,
      13.527,
-     -11.713
+     -11.813
     ],
     "rotation": [
      0.7267,
@@ -583,9 +583,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 39",
     "position": [
-     4.214,
+     4.114,
      13.661,
-     -11.503
+     -11.603
     ],
     "rotation": [
      0.73099,
@@ -599,9 +599,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 40",
     "position": [
-     0.929,
+     0.829,
      13.779,
-     -11.293
+     -11.393
     ],
     "rotation": [
      0.72286,
@@ -615,9 +615,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 41",
     "position": [
-     -2.359,
+     -2.459,
      13.873,
-     -11.114
+     -11.214
     ],
     "rotation": [
      0.72768,
@@ -631,9 +631,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 42",
     "position": [
-     -5.647,
+     -5.747,
      13.943,
-     -10.937
+     -11.037
     ],
     "rotation": [
      0.73145,
@@ -647,9 +647,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 43",
     "position": [
-     -8.936,
+     -9.036,
      13.991,
-     -10.768
+     -10.868
     ],
     "rotation": [
      0.72898,
@@ -663,9 +663,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 44",
     "position": [
-     -12.226,
+     -12.326,
      14.006,
-     -10.608
+     -10.708
     ],
     "rotation": [
      0.72373,
@@ -679,9 +679,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 45",
     "position": [
-     -15.516,
+     -15.616,
      13.976,
-     -10.445
+     -10.545
     ],
     "rotation": [
      0.73127,
@@ -695,9 +695,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 46",
     "position": [
-     -18.805,
+     -18.905,
      13.916,
-     -10.268
+     -10.368
     ],
     "rotation": [
      0.72448,
@@ -711,9 +711,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 47",
     "position": [
-     -22.094,
+     -22.194,
      13.851,
-     -10.091
+     -10.191
     ],
     "rotation": [
      0.7376,
@@ -727,9 +727,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 48",
     "position": [
-     -25.381,
+     -25.481,
      13.767,
-     -9.895
+     -9.995
     ],
     "rotation": [
      0.72814,
@@ -743,9 +743,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 49",
     "position": [
-     -28.666,
+     -28.766,
      13.639,
-     -9.69
+     -9.79
     ],
     "rotation": [
      0.73322,
@@ -759,9 +759,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 50",
     "position": [
-     -31.947,
+     -32.047,
      13.452,
-     -9.474
+     -9.574
     ],
     "rotation": [
      0.73373,
@@ -775,9 +775,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 51",
     "position": [
-     -35.199,
+     -35.299,
      13.049,
-     -9.225
+     -9.325
     ],
     "rotation": [
      0.73369,
@@ -791,9 +791,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 52",
     "position": [
-     -38.422,
+     -38.522,
      12.414,
-     -8.979
+     -9.079
     ],
     "rotation": [
      0.7341,
@@ -807,9 +807,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 53",
     "position": [
-     -41.6,
+     -41.7,
      11.798,
-     -8.572
+     -8.672
     ],
     "rotation": [
      0.76286,
@@ -823,9 +823,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 54",
     "position": [
-     -44.627,
+     -44.727,
      11.353,
-     -7.774
+     -7.874
     ],
     "rotation": [
      0.8108,
@@ -839,9 +839,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 55",
     "position": [
-     -47.401,
+     -47.501,
      10.835,
-     -6.497
+     -6.597
     ],
     "rotation": [
      0.86188,
@@ -855,9 +855,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 56",
     "position": [
-     -49.774,
+     -49.874,
      10.047,
-     -4.782
+     -4.882
     ],
     "rotation": [
      0.90091,
@@ -871,9 +871,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 57",
     "position": [
-     -51.7,
+     -51.8,
      9.047,
-     -2.753
+     -2.853
     ],
     "rotation": [
      0.92772,
@@ -887,9 +887,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 58",
     "position": [
-     -53.215,
+     -53.315,
      7.891,
-     -0.552
+     -0.652
     ],
     "rotation": [
      0.93906,
@@ -903,9 +903,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 59",
     "position": [
-     -54.41,
+     -54.51,
      6.642,
-     1.722
+     1.622
     ],
     "rotation": [
      0.94985,
@@ -919,9 +919,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 60",
     "position": [
-     -55.395,
+     -55.495,
      5.353,
-     4.007
+     3.907
     ],
     "rotation": [
      0.96173,
@@ -935,9 +935,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 61",
     "position": [
-     -56.283,
+     -56.383,
      4.111,
-     6.292
+     6.192
     ],
     "rotation": [
      0.96648,
@@ -951,9 +951,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 62",
     "position": [
-     -57.178,
+     -57.278,
      3.071,
-     8.611
+     8.511
     ],
     "rotation": [
      0.95697,
@@ -967,9 +967,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 63",
     "position": [
-     -58.146,
+     -58.246,
      2.324,
-     10.951
+     10.851
     ],
     "rotation": [
      0.96462,
@@ -983,9 +983,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 64",
     "position": [
-     -59.213,
+     -59.313,
      1.941,
-     13.274
+     13.174
     ],
     "rotation": [
      0.97501,
@@ -999,9 +999,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 65",
     "position": [
-     -60.356,
+     -60.456,
      1.831,
-     15.532
+     15.432
     ],
     "rotation": [
      0.96519,
@@ -1015,9 +1015,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_A.hmsh",
     "name": "Vertebra 66",
     "position": [
-     -61.524,
+     -61.624,
      1.855,
-     17.718
+     17.618
     ],
     "rotation": [
      0.95864,
@@ -1031,9 +1031,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Vertebra_B.hmsh",
     "name": "Vertebra 67",
     "position": [
-     -62.657,
+     -62.757,
      1.917,
-     19.862
+     19.762
     ],
     "rotation": [
      0.93489,
@@ -1047,9 +1047,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_B.hmsh",
     "name": "Rib 0 l",
     "position": [
-     12.959,
+     12.859,
      2.069,
-     -11.785
+     -11.885
     ],
     "yaw": -83.6,
     "scale": 1.001
@@ -1058,9 +1058,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_B.hmsh",
     "name": "Rib 0 r",
     "position": [
-     12.902,
+     12.802,
      1.935,
-     -12.483
+     -12.583
     ],
     "yaw": 93.3,
     "scale": 1.013
@@ -1069,9 +1069,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_A.hmsh",
     "name": "Rib 1 l",
     "position": [
-     6.721,
+     6.621,
      1.896,
-     -11.312
+     -11.412
     ],
     "yaw": -85.8,
     "scale": 0.869
@@ -1080,9 +1080,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_A.hmsh",
     "name": "Rib 1 r",
     "position": [
-     6.676,
+     6.576,
      1.777,
-     -12.011
+     -12.111
     ],
     "yaw": 95.1,
     "scale": 0.878
@@ -1091,9 +1091,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_Broken.hmsh",
     "name": "Rib 2 l",
     "position": [
-     0.482,
+     0.382,
      1.702,
-     -10.917
+     -11.017
     ],
     "yaw": -88.2,
     "scale": 0.944
@@ -1102,9 +1102,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_A.hmsh",
     "name": "Rib 2 r",
     "position": [
-     0.441,
+     0.341,
      1.601,
-     -11.616
+     -11.716
     ],
     "yaw": 94.7,
     "scale": 0.909
@@ -1113,9 +1113,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_A.hmsh",
     "name": "Rib 3 l",
     "position": [
-     -5.761,
+     -5.861,
      1.532,
-     -10.58
+     -10.68
     ],
     "yaw": -85.2,
     "scale": 0.926
@@ -1124,9 +1124,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_A.hmsh",
     "name": "Rib 3 r",
     "position": [
-     -5.798,
+     -5.898,
      1.427,
-     -11.279
+     -11.379
     ],
     "yaw": 93.2,
     "scale": 0.934
@@ -1135,9 +1135,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_A.hmsh",
     "name": "Rib 4 l",
     "position": [
-     -12.005,
+     -12.105,
      1.358,
-     -10.268
+     -10.368
     ],
     "yaw": -86.3,
     "scale": 0.944
@@ -1146,9 +1146,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_A.hmsh",
     "name": "Rib 4 r",
     "position": [
-     -12.039,
+     -12.139,
      1.256,
-     -10.967
+     -11.067
     ],
     "yaw": 89.9,
     "scale": 0.952
@@ -1157,9 +1157,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_A.hmsh",
     "name": "Rib 5 r",
     "position": [
-     -18.282,
+     -18.382,
      1.026,
-     -10.647
+     -10.747
     ],
     "yaw": 92.3,
     "scale": 0.962
@@ -1168,9 +1168,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_A.hmsh",
     "name": "Rib 6 l",
     "position": [
-     -24.483,
+     -24.583,
      0.994,
-     -9.601
+     -9.701
     ],
     "yaw": -87.6,
     "scale": 0.956
@@ -1179,9 +1179,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_A.hmsh",
     "name": "Rib 6 r",
     "position": [
-     -24.525,
+     -24.625,
      0.788,
-     -10.3
+     -10.4
     ],
     "yaw": 92.6,
     "scale": 0.971
@@ -1190,9 +1190,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_B.hmsh",
     "name": "Rib 7 l",
     "position": [
-     -30.718,
+     -30.818,
      0.799,
-     -9.211
+     -9.311
     ],
     "yaw": -83.6,
     "scale": 1.14
@@ -1201,9 +1201,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_Broken.hmsh",
     "name": "Rib 7 r",
     "position": [
-     -30.765,
+     -30.865,
      0.599,
-     -9.909
+     -10.009
     ],
     "yaw": 96.5,
     "scale": 1.011
@@ -1212,9 +1212,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_B.hmsh",
     "name": "Rib 8 l",
     "position": [
-     -36.947,
+     -37.047,
      0.579,
-     -8.741
+     -8.841
     ],
     "yaw": -88.3,
     "scale": 1.119
@@ -1223,9 +1223,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Rib_B.hmsh",
     "name": "Rib 8 r",
     "position": [
-     -37.001,
+     -37.101,
      0.428,
-     -9.439
+     -9.539
     ],
     "yaw": 94.9,
     "scale": 1.132
@@ -1234,9 +1234,9 @@
     "mesh": "Models/FalwynRing/Wonders/Dragon_Skull.hmsh",
     "name": "Skull",
     "position": [
-     -67.612,
+     -67.712,
      0.008,
-     29.369
+     29.269
     ],
     "rotation": [
      0.96813,
@@ -1244,57 +1244,9 @@
      -0.23623,
      -0.07107
     ]
-   },
-   {
-    "mesh": "Particles/FalwynRing/Dragon_Embers.hpar",
-    "name": "Dragon_Embers.hpar",
-    "position": [
-     -12.022,
-     1.195,
-     -10.618
-    ],
-    "yaw": 92.9,
-    "scale": 1.0
    }
   ],
-  "lights": [
-   {
-    "type": "omni",
-    "color": "ffff8c4c",
-    "position": [
-     -21.01,
-     2.172,
-     -10.156
-    ],
-    "intensity": 1.4,
-    "range": 12,
-    "fogScattering": 0.45
-   },
-   {
-    "type": "omni",
-    "color": "ffff8c4c",
-    "position": [
-     -9.026,
-     2.581,
-     -10.771
-    ],
-    "intensity": 1.4,
-    "range": 12,
-    "fogScattering": 0.45
-   },
-   {
-    "type": "omni",
-    "color": "ffff8c4c",
-    "position": [
-     1.96,
-     2.919,
-     -11.335
-    ],
-    "intensity": 1.4,
-    "range": 12,
-    "fogScattering": 0.45
-   }
-  ]
+  "lights": []
  },
  "place": [
   {
@@ -1304,9 +1256,9 @@
    "name": "Dragon of the Heath",
    "category": "falwyn_ring",
    "position": [
-    1171.9,
+    1172.0,
     28.4,
-    700.4
+    700.5
    ],
    "yaw": 0
   }
