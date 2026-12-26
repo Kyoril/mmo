@@ -41,6 +41,7 @@ CREATE TABLE `characters` (
   `energy` smallint unsigned DEFAULT '100',
   `session_number` bigint unsigned NOT NULL DEFAULT '0',
   `session_node` bigint unsigned NOT NULL DEFAULT '0',
+  `session_played` bigint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `UNIQUE_NAME` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_german1_ci;

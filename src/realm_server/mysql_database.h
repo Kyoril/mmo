@@ -164,7 +164,7 @@ namespace mmo
 		SaveResult SetQuestData(uint64 characterId, uint64 session, uint32 questId, const QuestStatusData& data) override;
 		SaveResult SetCharacterActionButtons(uint64 characterId, uint64 session, uint32 classId, const ActionButtons& buttons) override;
 
-		std::optional<uint64> RaiseSessionNumber(uint64 characterId) override;
+		std::optional<uint64> RaiseSessionNumber(uint64 characterId, uint64 played) override;
 		void SetSessionNode(uint64 characterId, uint64 session, uint64 node) override;
 		std::optional<uint64> GetSessionNode(uint64 characterId) override;
 

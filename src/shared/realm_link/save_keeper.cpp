@@ -111,13 +111,14 @@ namespace mmo
 	PacketParseResult SaveKeeper::OnKeptSavesDone(const WorkerId worker, auth::IncomingPacket& packet)
 	{
 		KeptStay kept;
-		if (!kept.Read(packet))
+		uint64 session = 0;
+		if (!kept.Read(packet) || !(packet >> io::read<uint64>(session)))
 		{
 			return PacketParseResult::Disconnect;
 		}
 
 		const auto order = m_orders.find({ kept.character, kept.stay });
-		if (order == m_orders.end() || order->second.worker != worker)
+		if (order == m_orders.end() || order->second.worker != worker || order->second.session != session)
 		{
 			return PacketParseResult::Pass;
 		}

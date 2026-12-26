@@ -64,7 +64,8 @@ namespace mmo
 
 	NodeServer::~NodeServer()
 	{
-		Stop();
+		// Whoever ends for good has said so before. This may be a start that has failed.
+		Stop(false);
 	}
 
 	void NodeServer::AddWorker(const WorkerId worker, const String& address, const uint16 port)

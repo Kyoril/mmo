@@ -52,7 +52,8 @@ namespace mmo
 
 	HubServer::~HubServer()
 	{
-		Stop();
+		// Whoever ends for good has said so before. This may be a start that has failed.
+		Stop(false);
 	}
 
 	LinkMember HubServer::AddRoute(const LinkMember& member)

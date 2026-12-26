@@ -289,9 +289,10 @@ namespace mmo
 		virtual ~IDirectoryDatabase() = default;
 
 		/// Raises the session number of a character. From now on nobody can write with an older one.
-		/// @returns The new number, 0 if there is no such character, or nothing if the database could not do it.
-		/// The node of the character is forgotten.
-		virtual std::optional<uint64> RaiseSessionNumber(uint64 characterId) = 0;
+		/// @param played 0 for a new session of a player, whose node is forgotten. Otherwise only something left of the session with this
+		///        number is written with the new one, and nothing is raised if somebody has got the character for playing since.
+		/// @returns The new number, 0 if nothing was raised or there is no such character, or nothing if the database could not do it.
+		virtual std::optional<uint64> RaiseSessionNumber(uint64 characterId, uint64 played) = 0;
 
 		/// Stores the number of the world node a character was sent to, 0 when it has left it in order. Does nothing if the session number
 		/// is not the last one.

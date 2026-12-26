@@ -320,6 +320,8 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 	CHECK(f.wire.attempts <= attempts + 5);
 	CHECK(f.signals == std::vector<int32>{ 1 });
 	CHECK_FALSE(f.hub.IsConnected(1));
+	CHECK(f.hub.Has(1));
+	CHECK_FALSE(f.hub.Has(2));
 
 	SECTION("The connection comes back in time")
 	{
@@ -339,6 +341,7 @@ TEST_CASE("A closed worker is lost after 5 seconds, a worker waits 30 seconds fo
 	{
 		f.Pass(constants::OneSecond * 2);
 		CHECK(f.signals == std::vector<int32>{ 1, -1 });
+		CHECK_FALSE(f.hub.Has(1));
 		CHECK(worker.hubLost == 0);
 
 		// The worker does not go on as if nothing had happened.

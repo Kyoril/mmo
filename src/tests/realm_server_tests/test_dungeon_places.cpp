@@ -229,4 +229,7 @@ TEST_CASE_METHOD(DungeonPlacesFixture, "A visitor does not come back into the in
 	Place(3, Crypt, true, instance);
 	shards.OnLeft(3, false);
 	CHECK(Choose(3, true).outside);
+
+	// The next hub knows it as well.
+	CHECK(dungeons.entrances.contains(3));
 }

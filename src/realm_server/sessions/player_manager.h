@@ -177,8 +177,16 @@ namespace mmo
 		std::optional<WorkerLoad> m_reportedLoad;
 		bool m_isTakingPlayers = true;
 
-		/// The accounts of the sessions the directory knows, by connection.
-		std::map<uint64, uint64> m_openSessions;
+		struct OpenedSession
+		{
+			uint64 account = 0;
+
+			/// Whether the directory has answered.
+			bool isOpen = false;
+		};
+
+		/// The sessions the directory was asked for, by connection.
+		std::map<uint64, OpenedSession> m_openSessions;
 
 		/// How many sessions are over but not written yet.
 		size_t m_closingSessions = 0;

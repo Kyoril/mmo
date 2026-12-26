@@ -31,9 +31,11 @@ namespace mmo
 		using Answer = std::function<void(std::optional<uint64> session)>;
 
 		/// Raises the session number of a character in the database.
-		/// @param raised To be called once, now or later, with the new number, 0 if there is no such character, or
-		///        nothing if that failed.
-		using RaiseNumber = std::function<void(uint64 character, std::function<void(std::optional<uint64> session)> raised)>;
+		/// @param played 0 to give the character to somebody. Otherwise what is left of the session with this number is written, unless
+		///        somebody has got the character since.
+		/// @param raised To be called once, now or later, with the new number, 0 if there is no such character or somebody has got it
+		///        since, or nothing if that failed.
+		using RaiseNumber = std::function<void(uint64 character, uint64 played, std::function<void(std::optional<uint64> session)> raised)>;
 
 		/// The node a character was on when its worker lost the link to it.
 		struct Keeper
@@ -154,16 +156,17 @@ namespace mmo
 			/// Set if only one node can keep something, see Release.
 			std::optional<Keeper> keeper;
 
-			/// Whether only nodes know it. Somebody else may have had the character since, the number in the database tells.
-			bool isUnproven = false;
+			/// Whether only the nodes of the last hub know it. It is over, and several nodes can keep something.
+			bool isFromNodes = false;
 
 			/// Who writes, while the state is Writing.
 			NodeStay writer;
 		};
 
 	private:
-		/// Adds the first claim of a character only a node knows.
-		Claimant& AddUnproven(const KeptStay& stay, WorkerId worker);
+		/// Gets the first claim of a character only nodes know, and adds it if it is new. The last session they tell of counts.
+		/// @returns Nothing if somebody has the character, or if this session is an older one.
+		Claimant* FindFromNodes(const KeptStay& stay);
 
 		/// Gives a character to the first one who waits for it.
 		void Grant(uint64 character);

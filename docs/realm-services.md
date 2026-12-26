@@ -154,7 +154,8 @@ Its players return to the login screen and log in again on another worker. Nothi
 
 - **Session number:** `characters.session_number` rises with every claim. Every save that comes from playing checks it in its transaction (`CheckSession` in
   `mysql_database.cpp`) and writes nothing if somebody else has the character by now. So a worker that was given up by mistake and wakes up cannot
-  overwrite anything. It logs an error and disconnects the player.
+  overwrite anything. It logs an error and disconnects the player. `characters.session_played` is the number of the last claim: the number itself also rises when
+  something left is written. If somebody has played since, what a node still keeps is forgotten (`RaiseSessionNumber`).
 - **Stay:** a character that changed nodes may have left something on several. Every join has a rising number within the session, and session and number together
   (`CharacterStay`) are the order in which it is written.
 - **A link that is lost between a node and a living worker** is the same for the node. The worker names that node when it gives the character back
@@ -198,7 +199,8 @@ lost connection.
    `HubReturned` at the end). A node: links, instances, characters, and the saves nobody has confirmed (`NodeReport`).
 4. When all have reported, or after 30 seconds, the services open (`ServicesOpen`). Until then requests are refused as while the hub is away, and nobody can log in.
 5. A worker that is still missing then counts as [lost](#when-a-worker-is-lost). For a node the hub waits up to 2 minutes in all: a character that was last there
-   cannot log in before that, because the node may have something that is not saved. Everybody else can.
+   cannot log in before that, because the node may have something that is not saved. Everybody else can. What nodes keep of a character of a lost worker is not written before that either, so that it is written in the right order.
+   Clients that log in before the login server has let the new hub in wait for that, up to 15 seconds.
 
 With all processes there, this takes less than a second, plus the start of the process.
 

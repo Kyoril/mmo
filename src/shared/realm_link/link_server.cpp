@@ -155,7 +155,8 @@ namespace mmo
 
 	LinkServer::~LinkServer()
 	{
-		Stop();
+		// Whoever ends for good has said so before. This may be a start that has failed.
+		Stop(false);
 	}
 
 	LinkSession* LinkServer::Find(const uint64 number) const

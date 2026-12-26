@@ -42,10 +42,10 @@ namespace mmo
 		, m_records(records)
 		, m_gathering(records.GetLastState().members, [&timers = context.timers]() { return timers.GetNow(); })
 		, m_loginConnector(std::make_shared<LoginConnector>(context.io, context.timers, [this]() { return m_gate.GetPlayerCount(); }))
-		, m_directory(context.bus, [&databases](const uint64 character, std::function<void(std::optional<uint64>)> raised)
+		, m_directory(context.bus, [&databases](const uint64 character, const uint64 played, std::function<void(std::optional<uint64>)> raised)
 			{
 				const auto failed = [raised]() { raised(std::nullopt); };
-				databases.realm.asyncRequestKeyedOrFail(character, std::move(raised), failed, &IDatabase::RaiseSessionNumber, character);
+				databases.realm.asyncRequestKeyedOrFail(character, std::move(raised), failed, &IDatabase::RaiseSessionNumber, character, played);
 			},
 			[&databases](const uint64 character, std::function<void(std::optional<NodeId>)> found)
 			{
@@ -106,7 +106,7 @@ namespace mmo
 		ConnectNodes();
 		m_connections += m_gathering.workerMissing.connect([this](const WorkerId worker)
 		{
-			if (m_hubServer && m_hubServer->IsConnected(worker))
+			if (m_hubServer && m_hubServer->Has(worker))
 			{
 				// It is here, but has not told what it has.
 				m_hubServer->Remove(worker);
@@ -307,7 +307,7 @@ namespace mmo
 
 		// The login server sends players to the workers from the first login on.
 		m_connections += m_gate.workersChanged.connect([this](const std::vector<auth::RealmWorker>& workers) { m_loginConnector->SendWorkers(workers); });
-		m_connections += m_loginConnector->loggedIn.connect([this]() { m_gate.ReportWorkers(); });
+		m_connections += m_loginConnector->loggedIn.connect([this]() { m_gate.OnLoggedIn(); });
 
 		m_connections += m_hubServer->workerJoined.connect([this](const LinkMember& worker)
 		{

@@ -46,6 +46,9 @@ namespace mmo
 		/// Gets how many workers there are.
 		[[nodiscard]] size_t GetCount() const { return m_server.GetCount(); }
 
+		/// Whether a worker has logged in and is not given up. It may be away for a moment.
+		[[nodiscard]] bool Has(const WorkerId worker) const { return m_routes.contains(worker); }
+
 		/// Whether a worker is connected right now. If not, it is either away for a moment or lost.
 		[[nodiscard]] bool IsConnected(const WorkerId worker) const { return m_server.IsConnected(worker); }
 

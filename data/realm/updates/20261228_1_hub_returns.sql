@@ -49,3 +49,6 @@ CREATE TABLE IF NOT EXISTS `dungeon_entrance` (
 
 -- The world node that has the character, 0 if none.
 ALTER TABLE `characters` ADD COLUMN `session_node` bigint unsigned NOT NULL DEFAULT 0;
+
+-- The session number somebody got the character with last. The number itself also rises when something left is written.
+ALTER TABLE `characters` ADD COLUMN `session_played` bigint unsigned NOT NULL DEFAULT 0;

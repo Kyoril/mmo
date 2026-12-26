@@ -1882,7 +1882,7 @@ namespace mmo
 		return WriteWithLockRetry("save a quest", characterId, session, { query });
 	}
 
-	std::optional<uint64> MySQLDatabase::RaiseSessionNumber(const uint64 characterId)
+	std::optional<uint64> MySQLDatabase::RaiseSessionNumber(const uint64 characterId, const uint64 played)
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
@@ -1893,7 +1893,10 @@ namespace mmo
 			PrintDatabaseError();
 			return std::nullopt;
 		}
-		const bool isRaised = m_connection.Execute(std::format("UPDATE `characters` SET `session_number` = `session_number` + 1, `session_node` = 0 WHERE `id` = {0};", characterId));
+		const bool isRaised = m_connection.Execute(played == 0
+			// MySQL assigns from left to right: the second one gets the new number.
+			? std::format("UPDATE `characters` SET `session_number` = `session_number` + 1, `session_played` = `session_number`, `session_node` = 0 WHERE `id` = {0};", characterId)
+			: std::format("UPDATE `characters` SET `session_number` = `session_number` + 1 WHERE `id` = {0} AND `session_played` = {1};", characterId, played));
 		if (!isRaised)
 		{
 			PrintDatabaseError();
@@ -1907,7 +1910,7 @@ namespace mmo
 			return std::nullopt;
 		}
 
-		mysql::Select select(m_connection, std::format("SELECT `session_number` FROM `characters` WHERE `id` = {0};", characterId));
+		mysql::Select select(m_connection, std::format("SELECT `session_number`, `session_played` FROM `characters` WHERE `id` = {0};", characterId));
 		if (!select.Success())
 		{
 			PrintDatabaseError();
@@ -1921,12 +1924,15 @@ namespace mmo
 		}
 
 		uint64 session = 0;
+		uint64 lastPlayed = 0;
 		row.GetField(0, session);
-		return session;
+		row.GetField(1, lastPlayed);
+		return played == 0 || played == lastPlayed ? session : 0;
 	}
 
 	void MySQLDatabase::SetSessionNode(const uint64 characterId, const uint64 session, const uint64 node)
 	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 		ExecuteOrThrow(std::format("UPDATE `characters` SET `session_node` = {2} WHERE `id` = {0} AND `session_number` = {1};", characterId, session, node));
 	}
 

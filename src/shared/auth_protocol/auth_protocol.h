@@ -307,7 +307,8 @@ namespace mmo
 				/// From the hub: nobody needs what is kept of a character. Payload: KeptStay.
 				ForgetKept,
 
-				/// A worker is done with KeptSaves, whatever became of them. Payload: KeptStay.
+				/// A worker is done with KeptSaves, whatever became of them. Payload: KeptStay, uint64 session
+				/// number they were to be written with.
 				KeptSavesDone,
 
 				/// Answer to TeleportRequest of the node: whether there is a place for the character. Only then may the node let it go.

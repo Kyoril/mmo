@@ -103,10 +103,39 @@ TEST_CASE_METHOD(GateFixture, "A client the login server refuses is refused", "[
 
 TEST_CASE_METHOD(GateFixture, "Without a login server the answer is unavailable", "[gate]")
 {
+	gate.OnLoggedIn();
 	loginServer.isConnected = false;
 	Verify("ANNA");
 	REQUIRE(answers.size() == 1);
 	CHECK(answers[0]->result == VerifyResult::Unavailable);
+}
+
+TEST_CASE_METHOD(GateFixture, "Clients that come before the first login at the login server wait for it", "[gate]")
+{
+	loginServer.isConnected = false;
+	Verify("ANNA");
+	now += VerifyLimit - 1;
+	Verify("BERT");
+	bus.Update();
+	Deliver();
+	CHECK(answers.empty());
+
+	// Nobody waits for Anna any more.
+	now += 1;
+	bus.Update();
+	Deliver();
+	REQUIRE(answers.size() == 1);
+	CHECK(!answers[0]);
+	loginServer.isConnected = true;
+	gate.OnLoggedIn();
+	REQUIRE(loginServer.requests.size() == 1);
+	CHECK(loginServer.requests[0].first.account == "BERT");
+	loginServer.Accept(0, 8);
+	Deliver();
+	REQUIRE(answers.size() == 2);
+	CHECK(answers[1]->account == 8);
+	gate.OnLoggedIn();
+	CHECK(loginServer.requests.size() == 1);
 }
 
 TEST_CASE_METHOD(GateFixture, "An answer after the limit reaches nobody", "[gate]")

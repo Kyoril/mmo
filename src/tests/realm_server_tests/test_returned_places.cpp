@@ -393,3 +393,15 @@ TEST_CASE_METHOD(ReturnedDungeonsFixture, "Who arrives before its dungeon has re
 	CHECK(dungeons.entrances[1].instance == instance);
 	CHECK(LogInAgain(1).instance == instance);
 }
+
+TEST_CASE_METHOD(ReturnedPlacesFixture, "Nobody is moved while it still loads the world", "[placement_service]")
+{
+	const InstanceId first = AddShard();
+	const InstanceId second = AddShard();
+	AddPlace(1, first);
+	AddPlace(2, second, NodeA, First, false);
+	ChangeGroup(1, { 1, 2 });
+	Open();
+	CHECK(Directory().GetShardOf(2) == second);
+	CHECK(moves.empty());
+}

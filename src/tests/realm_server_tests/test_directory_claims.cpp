@@ -689,13 +689,20 @@ namespace
 
 		ReturnFixture()
 		{
-			numbers.numbers[Anna] = 5;
+			SetNumbers(5, 5);
 			claims.Gather();
 		}
 
-		void NodeHas(const CharacterStay& stay = Stay)
+		/// @param played The number somebody has got the character with last.
+		void SetNumbers(const uint64 number, const uint64 played)
 		{
-			claims.OnNodeCharacter(LocalWorker, { NodeA, LocalWorker * 10 }, { Anna, stay });
+			numbers.numbers[Anna] = number;
+			numbers.played[Anna] = played;
+		}
+
+		void NodeHas(const CharacterStay& stay = Stay, const NodeId node = NodeA)
+		{
+			claims.OnNodeCharacter(LocalWorker, { node, LocalWorker * 10 + node - NodeA }, { Anna, stay });
 			Deliver();
 		}
 
@@ -767,7 +774,7 @@ TEST_CASE_METHOD(ReturnFixture, "What only a node keeps is written", "[directory
 
 TEST_CASE_METHOD(ReturnFixture, "What is older than the last session is not written", "[directory_claims]")
 {
-	numbers.numbers[Anna] = 8;
+	SetNumbers(8, 8);
 	SECTION("The node keeps it") { Keeps(NodeA); }
 	SECTION("The node still has the character")
 	{
@@ -886,6 +893,12 @@ TEST_CASE_METHOD(ReturnFixture, "Whoever wants a character that may be on a miss
 		Deliver();
 		CHECK(TakeLog() == Lines{ "claim 1 yes" });
 	}
+	SECTION("Another node returns first")
+	{
+		claims.OnNodeReturned(NodeB);
+		Deliver();
+		CHECK(TakeLog().empty());
+	}
 	SECTION("The node does not come back")
 	{
 		LoseNode(NodeA);
@@ -978,4 +991,100 @@ TEST_CASE_METHOD(ReturnFixture, "Nobody gets a character if the database cannot 
 	numbers.isBroken = false;
 	Claim(2);
 	CHECK(TakeLog() == Lines{ "claim 2 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "What the last hub had begun to have written is written", "[directory_claims]")
+{
+	SECTION("It was not done")
+	{
+		SetNumbers(6, 5);
+		Keeps(NodeB, { 5, 3 });
+		Keeps(NodeA);
+		Open();
+		CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 7" });
+		Written(NodeA, Stay);
+		CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 8" });
+	}
+	SECTION("Somebody has played since")
+	{
+		SetNumbers(7, 7);
+		Keeps(NodeA);
+		Open();
+		CHECK(TakeLog() == Lines{ "forget 1: 10/5.2" });
+	}
+	SECTION("Another node with something of it is late")
+	{
+		SetNumbers(6, 5);
+		Keeps(NodeB, { 5, 3 });
+		Open({ NodeA });
+		Claim(1);
+		CHECK(TakeLog().empty());
+		Keeps(NodeA);
+		claims.OnNodeReturned(NodeA);
+		Deliver();
+		CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 7" });
+	}
+	SECTION("It is done before the services open")
+	{
+		Written(NodeA, Stay);
+		Keeps(NodeA);
+		Open();
+		CHECK(TakeLog().empty());
+	}
+}
+
+TEST_CASE_METHOD(ReturnFixture, "All nodes with something of a character are waited for", "[directory_claims]")
+{
+	const bool isEarlierFirst = GENERATE(true, false);
+	NodeHas(isEarlierFirst ? Stay : CharacterStay{ 5, 3 }, isEarlierFirst ? NodeA : NodeB);
+	NodeHas(isEarlierFirst ? CharacterStay{ 5, 3 } : Stay, isEarlierFirst ? NodeB : NodeA);
+	LoseWorker();
+	Open();
+	Claim(1, OtherWorker);
+	Report(NodeA, { Stay });
+	CHECK(TakeLog().empty());
+	Report(NodeB, { { 5, 3 } });
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 7" });
+	Written(NodeB, { 5, 3 });
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "Of two sessions only nodes know the later one is written", "[directory_claims]")
+{
+	Keeps(NodeA, { 4, 1 });
+	SECTION("It is kept")
+	{
+		Keeps(NodeB, { 5, 3 });
+		CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
+		Open();
+	}
+	SECTION("The node has the character")
+	{
+		NodeHas({ 5, 3 }, NodeB);
+		CHECK(TakeLog() == Lines{ "forget 1: 10/4.1" });
+		LoseWorker();
+		Open();
+		Report(NodeA);
+		Report(NodeB, { { 5, 3 } });
+	}
+	CHECK(TakeLog() == Lines{ "write 2: 10/5.3 as 6" });
+}
+
+TEST_CASE_METHOD(ReturnFixture, "The database is slower than the node that has the character", "[directory_claims]")
+{
+	numbers.nodes[Anna] = NodeA;
+	numbers.areNodesHeld = true;
+	Open({ NodeA });
+	Claim(1);
+	Keeps(NodeA);
+	numbers.AnswerNodes();
+	Deliver();
+	CHECK(TakeLog().empty());
+	claims.OnNodeReturned(NodeA);
+	Deliver();
+	CHECK(TakeLog() == Lines{ "write 1: 10/5.2 as 6" });
+	Written(NodeA, Stay);
+	CHECK(TakeLog() == Lines{ "claim 1 yes" });
 }

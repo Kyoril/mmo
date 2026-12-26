@@ -140,7 +140,7 @@ namespace mmo
 	void CharacterRegistry::Raise(const uint64 character)
 	{
 		m_claims.at(character).front().state = State::Raising;
-		m_raise(character, [this, character](const std::optional<uint64> session) { OnRaised(character, session); });
+		m_raise(character, 0, [this, character](const std::optional<uint64> session) { OnRaised(character, session); });
 	}
 
 	void CharacterRegistry::OnRaised(const uint64 character, const std::optional<uint64> session)
@@ -272,36 +272,52 @@ namespace mmo
 
 	void CharacterRegistry::OnNodeCharacter(const WorkerId worker, const Keeper& keeper, const KeptStay& stay)
 	{
-		if (!IsTaken(stay.character))
+		Claimant* const first = FindFromNodes(stay);
+		if (!first)
 		{
-			AddUnproven(stay, worker).keeper = keeper;
-			Settle(stay.character);
+			// What the node keeps of it is not needed when it reports the link.
+			return;
 		}
+
+		// The first node that tells of it is enough to wait for. A second one means that the character has changed nodes.
+		first->keeper = first->worker == 0 ? std::optional(keeper) : std::nullopt;
+		first->worker = worker;
 	}
 
 	void CharacterRegistry::OnKeptReturned(const NodeId node, const KeptStay& kept)
 	{
-		const bool isKnown = IsTaken(kept.character);
-		if (isKnown && !IsNeeded(node, kept))
+		if (!FindFromNodes(kept) && !IsNeeded(node, kept))
 		{
 			forgetKept(node, kept);
 			return;
 		}
 
 		m_kept.Add(kept.character, { kept.stay, node });
-		if (!isKnown)
-		{
-			AddUnproven(kept, 0);
-			Settle(kept.character);
-		}
-		else if (m_settling.contains(kept.character))
+		if (m_settling.contains(kept.character))
 		{
 			Advance(kept.character);
 		}
 	}
 
-	CharacterRegistry::Claimant& CharacterRegistry::AddUnproven(const KeptStay& stay, const WorkerId worker)
+	CharacterRegistry::Claimant* CharacterRegistry::FindFromNodes(const KeptStay& stay)
 	{
+		if (IsTaken(stay.character))
+		{
+			Claimant& first = m_claims.at(stay.character).front();
+			if (!first.isFromNodes || stay.stay.session < first.session)
+			{
+				return nullptr;
+			}
+			if (stay.stay.session > first.session)
+			{
+				Forget(stay.character);
+				first.session = stay.stay.session;
+				first.worker = 0;
+				first.keeper.reset();
+			}
+			return &first;
+		}
+
 		std::deque<Claimant>& claims = m_claims[stay.character];
 		if (!claims.empty())
 		{
@@ -314,12 +330,13 @@ namespace mmo
 			}
 		}
 
+		// Nobody advances it yet: more nodes may tell of it.
 		Claimant& claimant = claims.emplace_front();
-		claimant.worker = worker;
-		claimant.state = State::Held;
+		claimant.state = State::Settling;
 		claimant.session = stay.stay.session;
-		claimant.isUnproven = true;
-		return claimant;
+		claimant.isFromNodes = true;
+		m_settling.insert(stay.character);
+		return &claimant;
 	}
 
 	void CharacterRegistry::OnClaimReturned(const uint64 character, const WorkerId worker, const uint64 claim, const uint64 session)
@@ -373,6 +390,7 @@ namespace mmo
 			m_onAwaitedNodes.erase(character);
 			Raise(character);
 		}
+		AdvanceAll();
 	}
 
 	void CharacterRegistry::Open(const std::vector<NodeId>& awaited)
@@ -407,7 +425,7 @@ namespace mmo
 	void CharacterRegistry::Advance(const uint64 character)
 	{
 		Claimant& first = m_claims.at(character).front();
-		if (m_isGathering || first.state != State::Settling ||
+		if (m_isGathering || first.state != State::Settling || (first.isFromNodes && !m_awaitedNodes.empty()) ||
 			!(first.keeper ? m_kept.IsSettled(first.worker, first.keeper->node, first.keeper->link) : m_kept.IsSettled(first.worker)))
 		{
 			return;
@@ -422,7 +440,7 @@ namespace mmo
 		// Whoever wrote for it before may still be at it, and must not get in between.
 		m_failed.erase(character);
 		first.state = State::RaisingToWrite;
-		m_raise(character, [this, character](const std::optional<uint64> session) { OnRaisedToWrite(character, session); });
+		m_raise(character, first.session, [this, character](const std::optional<uint64> session) { OnRaisedToWrite(character, session); });
 	}
 
 	void CharacterRegistry::OnRaisedToWrite(const uint64 character, const std::optional<uint64> session)
@@ -437,13 +455,7 @@ namespace mmo
 		}
 		if (*session == 0)
 		{
-			WLOG("The nodes keep something of character " << log_hex_digit(character) << ", which does not exist");
-			Forget(character);
-		}
-
-		if (std::exchange(first.isUnproven, false) && *session != first.session + 1)
-		{
-			WLOG("What the nodes keep of character " << log_hex_digit(character) << " is older than its last session, and forgotten");
+			WLOG("What the nodes keep of character " << log_hex_digit(character) << " is older than its last session, or it does not exist. It is forgotten");
 			Forget(character);
 		}
 
@@ -480,7 +492,7 @@ namespace mmo
 
 		// Otherwise the character was given back in order, and the node only did not hear of it.
 		const Claimant& first = it->second.front();
-		return first.session == kept.stay.session && (first.isUnproven || !first.keeper || first.keeper->node == node);
+		return first.session == kept.stay.session && (first.isFromNodes || !first.keeper || first.keeper->node == node);
 	}
 
 	void CharacterRegistry::Forget(const uint64 character, const std::optional<NodeId> except)

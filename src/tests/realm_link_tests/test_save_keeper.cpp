@@ -116,12 +116,13 @@ namespace
 			CHECK(keeper.HandleHubPacket(buffer.packet) == PacketParseResult::Pass);
 		}
 
-		void Done(const WorkerId worker, const uint64 character = Anna)
+		void Done(const WorkerId worker, const uint64 character = Anna, const uint64 session = 6)
 		{
-			Buffer buffer([character](auth::OutgoingPacket& packet)
+			Buffer buffer([character, session](auth::OutgoingPacket& packet)
 			{
 				packet.Start(auth::realm_world_packet::KeptSavesDone);
 				KeptStay{ character, Stay }.Write(packet);
+				packet << io::write<uint64>(session);
 				packet.Finish();
 			});
 			CHECK(keeper.OnKeptSavesDone(worker, buffer.packet) == PacketParseResult::Pass);
@@ -271,4 +272,21 @@ TEST_CASE_METHOD(KeeperFixture, "Another hub hears of characters that have left 
 	characters.clear();
 	keeper.AddUnconfirmed(characters);
 	CHECK(characters.empty());
+}
+
+TEST_CASE_METHOD(KeeperFixture, "Only the last order of the hub counts as done", "[save_keeper]")
+{
+	Save("a");
+	keeper.OnWorkerLost(Lost, 33);
+	keeper.OnWorkerLinked(2);
+	Order(auth::realm_world_packet::WriteKept);
+
+	// A new hub orders it again while the worker is still at the old order, which the database refuses by now.
+	Order(auth::realm_world_packet::WriteKept, Anna, 7);
+	TakeLog();
+	Done(2, Anna, 6);
+	CHECK(TakeLog().empty());
+	CHECK(keeper.GetCount() == 1);
+	Done(2, Anna, 7);
+	CHECK(TakeLog() == Lines{ "hub: written 10/5.1" });
 }

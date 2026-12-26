@@ -56,7 +56,6 @@ namespace
 		/// @param known The names it takes over, with their numbers.
 		LinkServer& ReplaceHub(std::map<String, uint64> known, const uint64 firstNumber = 50)
 		{
-			servers.back()->Stop(false);
 			servers.clear();
 			return Serve({ LinkKind::Node, {}, { firstNumber, [known = std::move(known)](const String& name, const uint64 number)
 			{
