@@ -71,7 +71,7 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
 
 - The light forest region containing the human starting experience. [E]
 - The zone covers the western lowlands: the Mirewater, the Barrowfield and the far west. Its quest content runs from level 7 to 10. [C]
-- Sub-zones listed in the data but with **no terrain**: Mage Tower (zone 5) and Greystone Pass (zone 6). [C]
+- Sub-zones: **Mage Tower** (zone 5) is the Bergsee massif north of Oakenshire, see 3.15. **Greystone Pass** (zone 6) is listed in the data but has **no terrain** yet. [C]
 
 ### 3.2 Oakenshire (zone 2, sub-zone of Falwyn Forest) — atlas `oakenshire_hub`, `forest_camp`
 
@@ -341,6 +341,18 @@ The user approved it on 2026-12-08.
   - **Lark Dunmore**, swineherd on the pasture above the river meadows. Drives Briarwatch's pigs out at dawn and home at dusk. *Wish:* the boars from the wood keep courting her sows.
 - **The south way's quests** (q110–q120, levels 5–7) are listed in [docs/valley-south-path.md](../valley-south-path.md). Two leave early Thorn clues: the timber thieves wear the red armband with the black thorn (q111) and Aldo knows it from the bandits south of Oakenshire. The stone ring's hint (q118) resolves nothing: the moss on the old hearthstone is warm and a low note hums beneath the ground; Elspeth says the barrows are singing again. The last quest (q120) carries Dunstan's eel across the river to Old Tam. [C]
 - **The south way's foes:** Thicket Boars (5–6) in the woods, Hillside Wolves (6–7) on the slope east of the backwater, Backwater Poachers (6–7) on its west shore (the Mirewater poachers moved here), and Red-Band Timber Thieves (6–7) of the Thorn in a camp west of the trail. They fight only players: the valley folk, the wild beasts and the thieves leave each other alone (faction templates 14–16), so no fight starts by itself beside a quest giver. [C]
+
+### 3.15 The Bergsee (zone 5, Mage Tower) — atlas `bergsee`, `mage_tower`, `bergsee_notch`, `bergsee_west_ledge`, `bergsee_north_ledge`, `the_needle`, `gorge_grotto`, `floating_islands`, `tower_top`, `gorge_shelves`, road `northroad_mountain`
+
+A mountain massif north of Oakenshire with a lake in a high basin and the mage tower on its island. Design: [docs/superpowers/specs/2026-11-26-falwyn-bergsee-design.md](../superpowers/specs/2026-11-26-falwyn-bergsee-design.md). The atlas places are placeholders. [C]
+
+- **Where:** map 0 pages 31–32 × 29–30 (x −533..533, z −1600..−533); the whole massif is zone 5 "Mage Tower", a sub-zone of Falwyn Forest. [C]
+- **Shape:** a horseshoe rim around a basin ("Kessel", floor 70 m above the foreland), open only at a notch in the south. Highest point: the Westhorn at about 150 m. The rim's faces are rock (Dreamscape kit cliffs with grass on their tops); the outer slopes and the basin are forest and meadow. [C]
+- **The lake** lies at 68 m. The **mage tower** stands on an island west of its centre, reached by a stone bridge from the north shore; it has furniture inside and no door leaf. [C]
+- **The way in:** the Northroad continues north from its atlas end at (11.3, 171.1) as a dirt road, then as a paved mountain path up the west flank of a slot canyon, across **bridge 1** (deck 64 m), along the east terrace, back across **bridge 2** (deck 66 m) and through the notch into the basin. This path is the only way into the basin on foot. Inside, two crest trails climb to the **Westhorn ledge** (120 m) and the **North Ridge ledge** (100 m). [C]
+- **Glider places** (reached only or mainly with the glider): the Needle (a rock pillar south-west of the rim, top 90 m, glide from the Westhorn ledge), three floating islands over the lake (118 / 107 / 96 m, from the North Ridge ledge's updraft), the gorge grotto (52 m, 12 m below bridge 1), the tower top (attic floor 130.5 m, from the island's updraft), and the long way down from the notch to a pond in the foothills over four landing shelves in the canyon walls (38 / 33 / 25 / 24 m): from each of the first three a jump off its canyon edge into the updraft beside it, a short climb and a glide of 55–70 m to the next; from the fourth a free glide to the pond. [C]
+- **Updrafts:** area triggers 30–34, strength 8: north ledge (a glider reaches 130 m), gorge shelves 1–3 (each beside its shelf over the canyon, so landing on the shelf is not lifted), tower island (reaches 140.5 m). [C]
+- What is found at the glider places, and any quests, NPCs or creatures here, are for a follow-up project. [?]
 
 ## 4. Peoples and factions
 

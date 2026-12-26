@@ -151,6 +151,25 @@
     {"match": "*/SM_hc_PierShort*", "sink": 3.6},
     {"match": "*/SM_hc_Boat*", "tags": ["boat"], "sink": 0.6, "may_overlap": ["pier"]},
     {"match": "*/WoodLantern_A.hwmo", "footprint_scale": 0.1, "may_overlap": ["light", "fence", "wall", "tower", "building"]},
-    {"match": "*/SM_hc_WoodLantern_*", "may_overlap": ["light", "fence", "wall", "tower", "building"]}
+    {"match": "*/SM_hc_WoodLantern_*", "may_overlap": ["light", "fence", "wall", "tower", "building"]},
+    {"match": "Models/Dreamscape/Trees/*", "tags": ["tree"], "scale": [0.8, 1.25], "max_slope": 30, "sink": 0.3, "footprint_scale": 0.15, "may_overlap": ["plant", "bush", "herb"]},
+    {"match": "Models/Dreamscape/Foliage/SM_Bush*", "tags": ["plant"], "scale": [0.8, 1.3], "max_slope": 40, "sink": 0.05, "may_overlap": ["plant", "bush", "herb", "rock", "tree", "tree_dead"], "collides_override": false},
+    {"match": "Models/Dreamscape/Foliage/SM_HazelBush*", "tags": ["plant"], "scale": [0.8, 1.3], "max_slope": 40, "sink": 0.05, "footprint_scale": 0.15, "may_overlap": ["plant", "bush", "herb", "rock"]},
+    {"match": "Models/Dreamscape/Foliage/SM_Flower*", "tags": ["plant"], "scale": [0.8, 1.3], "max_slope": 40, "sink": 0.05, "may_overlap": ["plant", "bush", "herb", "rock", "tree", "tree_dead"], "collides_override": false},
+    {"match": "Models/Dreamscape/Foliage/SM_Grass*", "tags": ["plant"], "scale": [0.8, 1.3], "max_slope": 40, "sink": 0.05, "may_overlap": ["plant", "bush", "herb", "rock", "tree", "tree_dead"], "collides_override": false},
+    {"match": "Models/Dreamscape/Foliage/SM_LeafField*", "tags": ["plant"], "scale": [0.8, 1.3], "max_slope": 40, "sink": 0.05, "may_overlap": ["plant", "bush", "herb", "rock", "tree", "tree_dead"], "collides_override": false},
+    {"match": "Models/Dreamscape/Foliage/SM_Weed*", "tags": ["plant"], "scale": [0.8, 1.3], "max_slope": 40, "sink": 0.05, "may_overlap": ["plant", "bush", "herb", "rock", "tree", "tree_dead"], "collides_override": false},
+    {"match": "Models/Dreamscape/Foliage/SM_Wheat*", "tags": ["plant"], "scale": [0.8, 1.3], "max_slope": 40, "sink": 0.05, "may_overlap": ["plant", "bush", "herb", "rock", "tree", "tree_dead"], "collides_override": false},
+    {"match": "Models/Dreamscape/Foliage/SM_*Bush*", "tags": ["bush"]},
+    {"match": "Models/Dreamscape/Foliage/SM_Flower*", "tags": ["herb"]},
+    {"match": "Models/Dreamscape/Stones/SM_Rock*", "tags": ["rock"], "scale": [0.7, 1.4], "align_to_slope": true, "max_slope": 60, "sink": 0.2, "may_overlap": ["rock", "plant", "herb"]},
+    {"match": "Models/Dreamscape/Stones/SM_Pebbles*", "tags": ["rubble"], "max_slope": 40, "collides_override": false},
+    {"match": "Models/Dreamscape/Stones/SM_RuneStone*", "tags": ["ruin"], "max_slope": 15},
+    {"match": "Models/Dreamscape/Cliffs/*", "tags": ["cliff_rock"], "align_to_slope": false, "max_slope": 90, "sink": 1.0, "may_overlap": ["rock", "cliff_rock", "plant", "bush", "herb"]},
+    {"match": "Models/Dreamscape/Structures/SM_Wall*", "tags": ["ruin", "wall"], "max_slope": 15, "sink": 0.3, "may_overlap": ["ruin", "rubble", "rock"]},
+    {"match": "Models/Dreamscape/Structures/SM_Floor*", "tags": ["ruin"], "max_slope": 10, "may_overlap": ["ruin", "rubble"]},
+    {"match": "Models/Dreamscape/Structures/SM_Brick*", "tags": ["rubble"], "may_overlap": ["ruin", "rubble", "rock"]},
+    {"match": "Models/Dreamscape/Structures/SM_Bridge*", "tags": ["bridge"]},
+    {"match": "Models/Dreamscape/Props/*", "tags": ["furniture"]}
   ]
 }

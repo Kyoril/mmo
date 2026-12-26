@@ -161,6 +161,13 @@
       "status": "placeholder",
       "ask": "Rough blockout region from the continent sketch: confirm the name, extent and level band, and write a one-line theme.",
       "source": "agent"
+    },
+    {
+      "areaId": 5,
+      "name": "Mage Tower",
+      "status": "placeholder",
+      "ask": "Set the level band and write a one-line theme for the mountain lake with the mage tower.",
+      "source": "agent"
     }
   ],
   "pois": [
@@ -1236,6 +1243,146 @@
       "description": "Reserved (spec section 8).",
       "status": "note",
       "source": "agent"
+    },
+    {
+      "id": "bergsee",
+      "name": "The Bergsee",
+      "kind": "landmark",
+      "center": [
+        85.0,
+        -1052.0
+      ],
+      "radius": 120.0,
+      "areaId": 5,
+      "status": "placeholder",
+      "ask": "Name this place and confirm its kind and radius.",
+      "source": "agent"
+    },
+    {
+      "id": "mage_tower",
+      "name": "The Mage Tower",
+      "kind": "landmark",
+      "center": [
+        42.0,
+        -1055.0
+      ],
+      "radius": 20.0,
+      "areaId": 5,
+      "status": "placeholder",
+      "ask": "Name this place and confirm its kind and radius.",
+      "source": "agent"
+    },
+    {
+      "id": "bergsee_notch",
+      "name": "The Notch",
+      "kind": "landmark",
+      "center": [
+        74.0,
+        -930.0
+      ],
+      "radius": 25.0,
+      "areaId": 5,
+      "status": "placeholder",
+      "ask": "Name this place and confirm its kind and radius.",
+      "source": "agent"
+    },
+    {
+      "id": "bergsee_west_ledge",
+      "name": "Westhorn Ledge",
+      "kind": "landmark",
+      "center": [
+        -95.0,
+        -1010.0
+      ],
+      "radius": 10.0,
+      "areaId": 5,
+      "status": "placeholder",
+      "ask": "Name this place and confirm its kind and radius.",
+      "source": "agent"
+    },
+    {
+      "id": "bergsee_north_ledge",
+      "name": "North Ridge Ledge",
+      "kind": "landmark",
+      "center": [
+        70.0,
+        -1195.0
+      ],
+      "radius": 10.0,
+      "areaId": 5,
+      "status": "placeholder",
+      "ask": "Name this place and confirm its kind and radius.",
+      "source": "agent"
+    },
+    {
+      "id": "the_needle",
+      "name": "The Needle (glider secret)",
+      "kind": "landmark",
+      "center": [
+        -181.0,
+        -1040.0
+      ],
+      "radius": 8.0,
+      "areaId": 5,
+      "status": "placeholder",
+      "ask": "Glider secret: confirm the name; what is found here is for the follow-up project.",
+      "source": "agent"
+    },
+    {
+      "id": "gorge_grotto",
+      "name": "Gorge Grotto (glider secret)",
+      "kind": "landmark",
+      "center": [
+        121.0,
+        -777.0
+      ],
+      "radius": 8.0,
+      "areaId": 5,
+      "status": "placeholder",
+      "ask": "Glider secret: confirm the name; what is found here is for the follow-up project.",
+      "source": "agent"
+    },
+    {
+      "id": "floating_islands",
+      "name": "The Floating Islands (glider secret)",
+      "kind": "landmark",
+      "center": [
+        105.0,
+        -1133.0
+      ],
+      "radius": 40.0,
+      "areaId": 5,
+      "status": "placeholder",
+      "ask": "Glider secret: confirm the name; what is found here is for the follow-up project.",
+      "source": "agent"
+    },
+    {
+      "id": "tower_top",
+      "name": "Tower Top (glider secret)",
+      "kind": "landmark",
+      "center": [
+        42.0,
+        -1055.0
+      ],
+      "radius": 10.0,
+      "areaId": 5,
+      "status": "placeholder",
+      "ask": "Glider secret: confirm the name; what is found here is for the follow-up project.",
+      "source": "agent"
+    },
+    {
+      "id": "gorge_shelves",
+      "name": "The Long Way Down (glider route)",
+      "kind": "landmark",
+      "center": [
+        178.0,
+        -745.0
+      ],
+      "radius": 100.0,
+      "areaId": 5,
+      "status": "placeholder",
+      "ask": "Glider secret: confirm the name; what is found here is for the follow-up project.",
+      "source": "agent"
     }
   ],
   "roads": [
@@ -1525,6 +1672,99 @@
       "ask": "Trail painted on the terrain after the green-valley concept. Confirm or rename.",
       "source": "agent",
       "notes": "Shaped 2026-10-18 after the concept docs/world/reference/briarwatch-green-valley-concept.webp."
+    },
+    {
+      "id": "northroad_mountain",
+      "name": "Northroad (mountain stretch)",
+      "points": [
+        [
+          11.3,
+          171.1
+        ],
+        [
+          28.0,
+          168.0
+        ],
+        [
+          30.0,
+          140.0
+        ],
+        [
+          26.0,
+          98.0
+        ],
+        [
+          22.0,
+          70.0
+        ],
+        [
+          10.0,
+          -60.0
+        ],
+        [
+          3.0,
+          -300.0
+        ],
+        [
+          0.0,
+          -560.0
+        ],
+        [
+          -45.0,
+          -640.0
+        ],
+        [
+          40.0,
+          -690.0
+        ],
+        [
+          -15.0,
+          -745.0
+        ],
+        [
+          60.0,
+          -780.0
+        ],
+        [
+          112.0,
+          -797.0
+        ],
+        [
+          164.0,
+          -797.0
+        ],
+        [
+          192.0,
+          -832.0
+        ],
+        [
+          168.0,
+          -868.0
+        ],
+        [
+          134.0,
+          -890.0
+        ],
+        [
+          80.0,
+          -890.0
+        ],
+        [
+          74.0,
+          -915.0
+        ],
+        [
+          70.0,
+          -945.0
+        ],
+        [
+          58.0,
+          -975.0
+        ]
+      ],
+      "status": "placeholder",
+      "ask": "Confirm the extension of the Northroad to the Bergsee (painted road, then the mountain path with two bridges).",
+      "source": "agent"
     }
   ]
 }
