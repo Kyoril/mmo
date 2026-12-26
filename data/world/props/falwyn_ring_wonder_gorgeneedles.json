@@ -1,0 +1,56 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_GorgeNeedles.hwmo",
+  "name": "Gorge Needles",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Needle_B.hmsh",
+    "name": "Needle_B",
+    "position": [
+     -46.0,
+     2.256,
+     -10.0
+    ],
+    "yaw": 20.0,
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Needle_A.hmsh",
+    "name": "Needle_A",
+    "position": [
+     19.0,
+     5.758,
+     -22.0
+    ],
+    "yaw": 160.0,
+    "scale": 0.85
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Needle_C.hmsh",
+    "name": "Needle_C",
+    "position": [
+     27.0,
+     0.029,
+     32.0
+    ],
+    "yaw": 250.0,
+    "scale": 0.95
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_GorgeNeedles.hwmo",
+   "uniqueId": "10382530829743361374",
+   "name": "Gorge Needles",
+   "category": "falwyn_ring",
+   "position": [
+    993.0,
+    41.3,
+    1128.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

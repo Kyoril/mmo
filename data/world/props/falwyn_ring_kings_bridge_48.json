@@ -1,0 +1,37 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Kings_Bridge_48.hwmo",
+  "name": "Kings Bridge 48",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Kings_Bridge_48.hmsh",
+    "name": "Kings_Bridge_48",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Kings_Bridge_48.hwmo",
+   "uniqueId": "6324293888831907371",
+   "name": "Nordstraße over Grenzfluss Nord",
+   "category": "falwyn_ring",
+   "position": [
+    -374.81,
+    3.007,
+    -1946.7
+   ],
+   "rotation": [
+    0.16523,
+    -5.5e-05,
+    0.986255,
+    0.000329
+   ]
+  }
+ ]
+}

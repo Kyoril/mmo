@@ -1,0 +1,73 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Kings_Bridge_20.hwmo",
+  "name": "Kings Bridge 20",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Kings_Bridge_20.hmsh",
+    "name": "Kings_Bridge_20",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Kings_Bridge_20.hwmo",
+   "uniqueId": "9721538764626144827",
+   "name": "Nordstraße over Waldbach",
+   "category": "falwyn_ring",
+   "position": [
+    -617.5,
+    4.05,
+    -990.725
+   ],
+   "rotation": [
+    0.025747,
+    -5.7e-05,
+    0.999666,
+    0.002216
+   ]
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Kings_Bridge_20.hwmo",
+   "uniqueId": "476107982840800420",
+   "name": "Nordstraße over heutiges Wasser",
+   "category": "falwyn_ring",
+   "position": [
+    -183.69,
+    0.065,
+    -427.23
+   ],
+   "rotation": [
+    0.708848,
+    9.7e-05,
+    -0.705361,
+    9.7e-05
+   ]
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Kings_Bridge_20.hwmo",
+   "uniqueId": "7835018275038609296",
+   "name": "Königsstraße West over Kornbach",
+   "category": "falwyn_ring",
+   "position": [
+    -1526.695,
+    8.432,
+    1062.8
+   ],
+   "rotation": [
+    0.945661,
+    -0.004581,
+    -0.325118,
+    -0.001575
+   ]
+  }
+ ]
+}

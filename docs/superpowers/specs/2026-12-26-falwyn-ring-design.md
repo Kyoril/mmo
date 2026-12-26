@@ -181,6 +181,28 @@ Regeln für neue Modelle:
 - Bäume haben Detailstufen und dürfen beim Wechsel weder springen noch kaputt aussehen.
 - Fehlt ein Modell, wird es gebaut oder die Stelle bleibt leer. Ein ähnliches Modell springt nicht ein.
 
+### Die fantastische Ebene
+
+Nachtrag vom 26.12., auf Wunsch des Nutzers: "bedenke bitte auch dass wir eine Fantasy-Welt bauen wollen, mach sie also nicht zu langweilig wie die echte Welt".
+
+Jede Region bekommt ein großes Wahrzeichen, das es bei uns nicht gäbe. Es steht dort, wo eine Straße darauf zuläuft, und man erkennt es von weitem.
+Dazu kommen fantastische Pflanzen an wenigen ausgesuchten Stellen. Alles ist von Hand gesetzt. Die Namen sind Arbeitstitel.
+
+| Region | Wahrzeichen | Wo | Warum dort |
+|---|---|---|---|
+| Nordwald | Wurzeltor: ein Baumriese, dessen Wurzel die Straße überspannt | Nordstraße bei (-634, -1219) | Der Baum war vor der Straße da. Niemand wollte ihn fällen, also führt der Weg unten durch |
+| Nordwald | Die Alten: vier Baumriesen im Kreis | Stiller Hain (780, -1500) | Ein Ort alter Magie. Der Wald hält Abstand |
+| Kornland | Der Schläfer: ein Riese aus Stein, bis zur Brust im Hügel versunken | Königsstraße West bei (-1287, 470) | Die Straße läuft 250 m auf ihn zu und biegt vor seinen Füßen ab. Die Bauern pflügen um ihn herum |
+| Seenland | Mutter Weide und begehbare Seerosen | Landzunge im Schilfsee (-1227, 2437), Buchten von Schilfsee und Rohrsee | Am Ende des Weges zum versunkenen Dorf. Die Blätter wachsen nur in ruhigen Buchten |
+| Silberhain | Schwebende Erde über dem Krater, Birken stehen noch darauf | Krater (1350, 1560) | Was der missglückte Zauber herausgerissen hat, ist nie heruntergefallen |
+| Windschatten | Drachengerippe, die Straße führt zwischen den Rippen hindurch | Oststraße bei (1160, 690) | Der Rücken hält den Wind ab. Der Weg hat sich hier von selbst eingetreten |
+| Windschatten | Windtor und Felsnadeln | Weg zur Festungsruine (1650, 330), Schlucht am Reiterposten | Der Wind hat den weichen Stein ausgeblasen |
+
+Schirmpilze von zwei bis neun Metern Höhe stehen in sieben Gruppen in dunklen Senken des Nordwalds, immer an einem Weg und nie zweimal gleich angeordnet.
+
+**Regeln:** je Ort eine Material- und Farbfamilie, wenige Teile, keine leuchtenden Kristalle. Der Wald weicht vor jedem Wahrzeichen zurück.
+Neue Orte dieser Art brauchen einen Satz, warum sie genau dort sind.
+
 ## 9. Was PCG macht und was von Hand kommt
 
 | PCG | Von Hand |

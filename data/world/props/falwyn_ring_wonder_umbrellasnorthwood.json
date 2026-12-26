@@ -1,0 +1,67 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_UmbrellasNorthWood.hwmo",
+  "name": "Umbrellas / north wood",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_A.hmsh",
+    "name": "Umbrella_A",
+    "position": [
+     1.065,
+     2.807,
+     -1.005
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_B.hmsh",
+    "name": "Umbrella_B",
+    "position": [
+     -2.501,
+     -0.037,
+     5.189
+    ],
+    "yaw": 90.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_D.hmsh",
+    "name": "Umbrella_D",
+    "position": [
+     3.879,
+     1.251,
+     3.069
+    ],
+    "yaw": 200.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_C.hmsh",
+    "name": "Umbrella_C",
+    "position": [
+     -2.549,
+     4.394,
+     -7.09
+    ],
+    "yaw": 30.0,
+    "scale": 0.9
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_UmbrellasNorthWood.hwmo",
+   "uniqueId": "32797511797418718",
+   "name": "Umbrellas / north wood",
+   "category": "falwyn_ring",
+   "position": [
+    249.0,
+    10.7,
+    -1701.6
+   ],
+   "yaw": 0
+  }
+ ]
+}

@@ -1,0 +1,56 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_EastRoadNeedles.hwmo",
+  "name": "East Road Needles",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Needle_C.hmsh",
+    "name": "Needle_C",
+    "position": [
+     -2.7,
+     0.025,
+     -21.3
+    ],
+    "yaw": 70.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Needle_A.hmsh",
+    "name": "Needle_A",
+    "position": [
+     13.3,
+     0.289,
+     -31.3
+    ],
+    "yaw": 190.0,
+    "scale": 0.8
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Needle_B.hmsh",
+    "name": "Needle_B",
+    "position": [
+     -10.7,
+     5.159,
+     52.7
+    ],
+    "yaw": 300.0,
+    "scale": 0.82
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_EastRoadNeedles.hwmo",
+   "uniqueId": "13569038463762700379",
+   "name": "East Road Needles",
+   "category": "falwyn_ring",
+   "position": [
+    1848.7,
+    33.8,
+    693.3
+   ],
+   "yaw": 0
+  }
+ ]
+}

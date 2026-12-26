@@ -1,0 +1,122 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_LiliesWillowEast.hwmo",
+  "name": "Lilies / willow east",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_L.hmsh",
+    "name": "Lily_Pad_L",
+    "position": [
+     6.449,
+     0.0,
+     -0.42
+    ],
+    "yaw": 10.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     -1.87,
+     0.0,
+     2.972
+    ],
+    "yaw": 80.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_S.hmsh",
+    "name": "Lily_Pad_S",
+    "position": [
+     -1.782,
+     0.0,
+     -3.276
+    ],
+    "yaw": 200.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     7.27,
+     0.0,
+     -9.576
+    ],
+    "yaw": 140.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_L.hmsh",
+    "name": "Lily_Pad_L",
+    "position": [
+     -11.723,
+     0.0,
+     0.657
+    ],
+    "yaw": 260.0,
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_S.hmsh",
+    "name": "Lily_Pad_S",
+    "position": [
+     13.984,
+     0.0,
+     -4.462
+    ],
+    "yaw": 30.0,
+    "scale": 0.85
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Blossom.hmsh",
+    "name": "Lily_Blossom",
+    "position": [
+     4.703,
+     0.0,
+     5.369
+    ],
+    "yaw": 0.0,
+    "scale": 1.1
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Blossom.hmsh",
+    "name": "Lily_Blossom",
+    "position": [
+     -5.949,
+     0.0,
+     -0.158
+    ],
+    "yaw": 50.0,
+    "scale": 0.8
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_S.hmsh",
+    "name": "Lily_Pad_S",
+    "position": [
+     -11.426,
+     0.0,
+     8.651
+    ],
+    "yaw": 120.0,
+    "scale": 0.9
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_LiliesWillowEast.hwmo",
+   "uniqueId": "9376906819925941124",
+   "name": "Lilies / willow east",
+   "category": "falwyn_ring",
+   "position": [
+    -1190.5,
+    -0.5,
+    2429.9
+   ],
+   "yaw": 0
+  }
+ ]
+}

@@ -200,6 +200,7 @@ waters on it should use the same.
 | Falwyn Waters | Falwyn River from its spring to the harbour, forest brook, West Arm, West Lake, South Arm, Haven Lake and the outflow to the sea |
 | Haven Harbour | The basin and the arms around the island, built with the graph `Lakes`. Ground and shape are the hand-made ones (`keepGround`) |
 | Mirewater, Backwater | The tarn below the Old Kings Road and the pond beside the river |
+| Ring Waters North | The border river in the north (Grenzfluss Nord) and its brooks Waldbach and Stiller Bach, see [falwyn-ring.md](falwyn-ring.md). The waters of the other regions belong to Falwyn Waters |
 | Greenvale_Rivers | The sample river |
 
 - Everything from the harbour to the sea lies at -0.5, the level of the sea.

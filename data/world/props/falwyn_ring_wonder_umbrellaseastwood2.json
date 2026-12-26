@@ -1,0 +1,56 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_UmbrellasEastWood2.hwmo",
+  "name": "Umbrellas / east wood 2",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_C.hmsh",
+    "name": "Umbrella_C",
+    "position": [
+     0.329,
+     0.017,
+     0.013
+    ],
+    "yaw": 120.0,
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_D.hmsh",
+    "name": "Umbrella_D",
+    "position": [
+     4.334,
+     0.02,
+     -2.189
+    ],
+    "yaw": 10.0,
+    "scale": 1.1
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_B.hmsh",
+    "name": "Umbrella_B",
+    "position": [
+     -4.517,
+     0.142,
+     2.318
+    ],
+    "yaw": 260.0,
+    "scale": 0.85
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_UmbrellasEastWood2.hwmo",
+   "uniqueId": "17737729439766521570",
+   "name": "Umbrellas / east wood 2",
+   "category": "falwyn_ring",
+   "position": [
+    640.9,
+    6.9,
+    -1571.8
+   ],
+   "yaw": 0
+  }
+ ]
+}

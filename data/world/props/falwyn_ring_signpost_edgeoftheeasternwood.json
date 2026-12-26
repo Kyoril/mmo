@@ -1,0 +1,62 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_EdgeOfTheEasternWood.hwmo",
+  "name": "Signpost EdgeOfTheEasternWood",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Mountain.hmsh",
+    "name": "mountain",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": 34.2
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Castle.hmsh",
+    "name": "castle",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": -137.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Fir.hmsh",
+    "name": "fir",
+    "position": [
+     0,
+     1.86,
+     0
+    ],
+    "yaw": -170.0
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_EdgeOfTheEasternWood.hwmo",
+   "uniqueId": "16413870815140367367",
+   "name": "Edge of the eastern wood",
+   "category": "falwyn_ring",
+   "position": [
+    575.187,
+    8.876,
+    -407.972
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

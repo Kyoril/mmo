@@ -1,0 +1,62 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_TurningToTheSilverRoad.hwmo",
+  "name": "Signpost TurningToTheSilverRoad",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Castle.hmsh",
+    "name": "castle",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": 168.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Anchor.hmsh",
+    "name": "anchor",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": -15.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Moon.hmsh",
+    "name": "moon",
+    "position": [
+     0,
+     1.86,
+     0
+    ],
+    "yaw": 122.1
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_TurningToTheSilverRoad.hwmo",
+   "uniqueId": "6075438915992367841",
+   "name": "Turning to the silver road",
+   "category": "falwyn_ring",
+   "position": [
+    -441.294,
+    1.883,
+    2348.521
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

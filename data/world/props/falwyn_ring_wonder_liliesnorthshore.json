@@ -1,0 +1,78 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_LiliesNorthShore.hwmo",
+  "name": "Lilies / north shore",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_L.hmsh",
+    "name": "Lily_Pad_L",
+    "position": [
+     1.725,
+     0.0,
+     1.847
+    ],
+    "yaw": 90.0,
+    "scale": 0.94
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_S.hmsh",
+    "name": "Lily_Pad_S",
+    "position": [
+     -0.769,
+     0.0,
+     7.984
+    ],
+    "yaw": 10.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     5.588,
+     0.0,
+     -5.141
+    ],
+    "yaw": 220.0,
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     -6.566,
+     0.0,
+     -0.446
+    ],
+    "yaw": 300.0,
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Blossom.hmsh",
+    "name": "Lily_Blossom",
+    "position": [
+     0.221,
+     0.0,
+     -4.141
+    ],
+    "yaw": 20.0,
+    "scale": 1.0
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_LiliesNorthShore.hwmo",
+   "uniqueId": "13741647256007239037",
+   "name": "Lilies / north shore",
+   "category": "falwyn_ring",
+   "position": [
+    -1103.7,
+    -0.5,
+    2216.1
+   ],
+   "yaw": 0
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_PathToTheWatchTower.hwmo",
+  "name": "Signpost PathToTheWatchTower",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Tower.hmsh",
+    "name": "tower",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": -36.3
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Fir.hmsh",
+    "name": "fir",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": 179.9
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_PathToTheWatchTower.hwmo",
+   "uniqueId": "859688872556575150",
+   "name": "Path to the watch tower",
+   "category": "falwyn_ring",
+   "position": [
+    -584.658,
+    10.761,
+    -1481.454
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

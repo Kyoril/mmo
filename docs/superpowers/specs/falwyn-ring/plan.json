@@ -3,661 +3,105 @@
  "coordinates": "world x, z in metres; north = -z, east = +x; all lines are guides with about 60 m of leeway",
  "status": "working titles, nothing here is canon",
  "regions": [
-  {
-   "name": "Nordwald",
-   "levels": [11, 13],
-   "outline": [
-    [-1080, -60],
-    [-1550, -50],
-    [-1800, -500],
-    [-1830, -1150],
-    [-1500, -1600],
-    [-950, -1680],
-    [-350, -1780],
-    [400, -1800],
-    [1080, -1640],
-    [1600, -1250],
-    [1900, -850],
-    [2000, -330],
-    [1300, -480],
-    [760, -280],
-    [0, -320],
-    [-650, -340]
-   ]
-  },
-  {
-   "name": "Kornland",
-   "levels": [10, 12],
-   "outline": [
-    [-2100, 300],
-    [-1550, -50],
-    [-1080, -60],
-    [-1040, 300],
-    [-1030, 900],
-    [-1030, 1300],
-    [-1000, 1690],
-    [-1350, 1800],
-    [-1620, 2130],
-    [-2000, 2060],
-    [-2300, 1700],
-    [-2350, 1050]
-   ]
-  },
-  {
-   "name": "Seenland",
-   "levels": [10, 12],
-   "outline": [
-    [-1350, 1800],
-    [-1000, 1690],
-    [-620, 1700],
-    [-250, 1620],
-    [80, 1700],
-    [440, 2200],
-    [400, 2680],
-    [150, 2780],
-    [-300, 2830],
-    [-850, 2790],
-    [-1450, 2700],
-    [-1700, 2420],
-    [-1620, 2130]
-   ]
-  },
-  {
-   "name": "Silberhain",
-   "levels": [11, 13],
-   "outline": [
-    [80, 1700],
-    [430, 1560],
-    [450, 1100],
-    [660, 900],
-    [900, 1150],
-    [1500, 1270],
-    [1900, 1300],
-    [1950, 1800],
-    [1750, 2350],
-    [1000, 2680],
-    [400, 2680],
-    [440, 2200]
-   ]
-  },
-  {
-   "name": "Windschatten",
-   "levels": [13, 15],
-   "outline": [
-    [760, -280],
-    [1300, -480],
-    [2000, -330],
-    [2380, 250],
-    [2350, 950],
-    [1900, 1300],
-    [1500, 1270],
-    [900, 1150],
-    [660, 900],
-    [700, 300]
-   ]
-  }
+  {"name": "Nordwald", "levels": [11, 13], "outline": [[-1080, -60], [-1550, -50], [-1800, -500], [-1830, -1150], [-1500, -1600], [-950, -1680], [-350, -1780], [400, -1800], [1080, -1640], [1600, -1250], [1900, -850], [2000, -330], [1300, -480], [760, -280], [0, -320], [-650, -340]]},
+  {"name": "Kornland", "levels": [10, 12], "outline": [[-2100, 300], [-1550, -50], [-1080, -60], [-1040, 300], [-1030, 900], [-1030, 1300], [-1000, 1690], [-1350, 1800], [-1620, 2130], [-2000, 2060], [-2300, 1700], [-2350, 1050]]},
+  {"name": "Seenland", "levels": [10, 12], "outline": [[-1350, 1800], [-1000, 1690], [-620, 1700], [-250, 1620], [80, 1700], [440, 2200], [400, 2680], [150, 2780], [-300, 2830], [-850, 2790], [-1450, 2700], [-1700, 2420], [-1620, 2130]]},
+  {"name": "Silberhain", "levels": [11, 13], "outline": [[80, 1700], [430, 1560], [450, 1100], [660, 900], [900, 1150], [1500, 1270], [1900, 1300], [1950, 1800], [1750, 2350], [1000, 2680], [400, 2680], [440, 2200]]},
+  {"name": "Windschatten", "levels": [13, 15], "outline": [[760, -280], [1300, -480], [2000, -330], [2380, 250], [2350, 950], [1900, 1300], [1500, 1270], [900, 1150], [660, 900], [700, 300]]}
  ],
  "borders": [
-  {
-   "towards": "Whispering Woods",
-   "width": 380,
-   "centreLine": [
-    [-2050, -1400],
-    [-1550, -1850],
-    [-950, -1900],
-    [-350, -1970],
-    [400, -1990],
-    [1200, -1830],
-    [1800, -1400],
-    [2120, -900]
-   ]
-  },
-  {
-   "towards": "Valemarch",
-   "width": 380,
-   "centreLine": [
-    [-2050, -1400],
-    [-2010, -550],
-    [-2330, 150],
-    [-2560, 1000],
-    [-2510, 1750],
-    [-2150, 2230]
-   ]
-  },
-  {
-   "towards": "Greenvale Forest",
-   "width": 380,
-   "centreLine": [
-    [-2150, 2230],
-    [-1900, 2560],
-    [-1550, 2880],
-    [-1050, 2990]
-   ]
-  },
-  {
-   "towards": "Silvermere",
-   "width": 380,
-   "centreLine": [
-    [550, 2880],
-    [1080, 2870],
-    [1880, 2500],
-    [2130, 1850],
-    [2130, 1420]
-   ]
-  },
-  {
-   "towards": "Dawnbreak Plains",
-   "width": 380,
-   "centreLine": [
-    [2130, 1420],
-    [2540, 1020],
-    [2570, 200],
-    [2190, -500],
-    [2120, -900]
-   ]
-  }
+  {"towards": "Whispering Woods", "width": 380, "centreLine": [[-2050, -1400], [-1550, -1850], [-950, -1900], [-350, -1970], [400, -1990], [1200, -1830], [1800, -1400], [2120, -900]]},
+  {"towards": "Valemarch", "width": 380, "centreLine": [[-2050, -1400], [-2010, -550], [-2330, 150], [-2560, 1000], [-2510, 1750], [-2150, 2230]]},
+  {"towards": "Greenvale Forest", "width": 380, "centreLine": [[-2150, 2230], [-1900, 2560], [-1550, 2880], [-1050, 2990]]},
+  {"towards": "Silvermere", "width": 380, "centreLine": [[550, 2880], [1080, 2870], [1880, 2500], [2130, 1850], [2130, 1420]]},
+  {"towards": "Dawnbreak Plains", "width": 380, "centreLine": [[2130, 1420], [2540, 1020], [2570, 200], [2190, -500], [2120, -900]]}
  ],
  "waters": [
-  {
-   "name": "Grenzfluss Nord",
-   "kind": "river, to the western sea",
-   "halfWidth": 14,
-   "course": [
-    [1950, -1250],
-    [1250, -1750],
-    [400, -1960],
-    [-350, -1960],
-    [-1000, -1860],
-    [-1650, -1750],
-    [-2200, -1900],
-    [-2800, -2050],
-    [-3250, -2150]
-   ]
-  },
-  {
-   "name": "Waldbach",
-   "kind": "brook, from the foot of the Bergsee massif into the northern border river",
-   "halfWidth": 6,
-   "course": [
-    [-560, -1010],
-    [-800, -960],
-    [-1150, -1100],
-    [-1400, -1400],
-    [-1650, -1750]
-   ]
-  },
-  {
-   "name": "Stiller Bach",
-   "kind": "brook, from the foot of the Bergsee massif into the northern border river",
-   "halfWidth": 6,
-   "course": [
-    [560, -1230],
-    [740, -1420],
-    [840, -1650],
-    [880, -1850]
-   ]
-  },
-  {
-   "name": "Kornbach",
-   "kind": "brook, into the existing West Lake",
-   "halfWidth": 6,
-   "course": [
-    [-1450, -60],
-    [-1650, 350],
-    [-1620, 800],
-    [-1420, 1250],
-    [-1180, 1640]
-   ]
-  },
-  {
-   "name": "Grenzfluss Greenvale",
-   "kind": "river, into the Schilfsee",
-   "halfWidth": 11,
-   "course": [
-    [-2800, 1980],
-    [-2350, 2080],
-    [-1950, 2230],
-    [-1550, 2330],
-    [-1390, 2340]
-   ]
-  },
-  {
-   "name": "Ablauf Schilfsee",
-   "kind": "river, into the existing outflow to the sea",
-   "halfWidth": 9,
-   "course": [
-    [-1000, 2340],
-    [-800, 2350],
-    [-605, 2350]
-   ]
-  },
-  {
-   "name": "Ablauf Rohrsee",
-   "kind": "river, into the existing outflow to the sea",
-   "halfWidth": 8,
-   "course": [
-    [-320, 2500],
-    [-470, 2490],
-    [-600, 2470]
-   ]
-  },
-  {
-   "name": "Trockenbett Ost",
-   "kind": "dry stream bed, terrain only, no water",
-   "halfWidth": 7,
-   "course": [
-    [2230, -600],
-    [2480, 0],
-    [2560, 500],
-    [2490, 1000],
-    [2230, 1400]
-   ]
-  }
+  {"name": "Grenzfluss Nord", "kind": "river, to the western sea", "halfWidth": 14, "course": [[1950, -1250], [1250, -1750], [400, -1960], [-350, -1960], [-1000, -1860], [-1650, -1750], [-2200, -1900], [-2760, -2045], [-2950, -2110], [-3050, -2185], [-3120, -2245]]},
+  {"name": "Waldbach", "kind": "brook, from the foot of the Bergsee massif into the northern border river", "halfWidth": 6, "course": [[-560, -1010], [-800, -960], [-1150, -1100], [-1400, -1400], [-1650, -1750]]},
+  {"name": "Stiller Bach", "kind": "brook, from the foot of the Bergsee massif into the northern border river", "halfWidth": 6, "course": [[560, -1230], [740, -1420], [840, -1650], [880, -1850]]},
+  {"name": "Kornbach", "kind": "brook, into the existing West Lake", "halfWidth": 6, "course": [[-1450, -60], [-1650, 350], [-1620, 800], [-1420, 1250], [-1180, 1640]]},
+  {"name": "Grenzfluss Greenvale", "kind": "river, into the Schilfsee", "halfWidth": 11, "course": [[-2800, 1980], [-2350, 2080], [-1950, 2230], [-1550, 2330], [-1390, 2340]]},
+  {"name": "Ablauf Schilfsee", "kind": "river, into the existing outflow to the sea", "halfWidth": 9, "course": [[-1000, 2340], [-800, 2350], [-605, 2350]]},
+  {"name": "Ablauf Rohrsee", "kind": "river, into the existing outflow to the sea", "halfWidth": 8, "course": [[-320, 2500], [-470, 2490], [-600, 2470]]},
+  {"name": "Trockenbett Ost", "kind": "dry stream bed, terrain only, no water", "halfWidth": 7, "course": [[2230, -600], [2480, 0], [2560, 500], [2490, 1000], [2230, 1400]]}
  ],
  "lakes": [
-  {
-   "name": "Schilfsee",
-   "level": -0.5,
-   "shore": [
-    [-1420, 2330],
-    [-1330, 2200],
-    [-1130, 2190],
-    [-990, 2290],
-    [-1000, 2430],
-    [-1150, 2520],
-    [-1330, 2480]
-   ]
-  },
-  {
-   "name": "Rohrsee",
-   "level": -0.5,
-   "shore": [
-    [-330, 2480],
-    [-250, 2370],
-    [-60, 2350],
-    [90, 2430],
-    [100, 2560],
-    [-40, 2640],
-    [-230, 2620]
-   ]
-  }
+  {"name": "Schilfsee", "level": -0.5, "shore": [[-1425, 2345], [-1405, 2296], [-1362, 2258], [-1305, 2236], [-1240, 2228], [-1168, 2206], [-1098, 2204], [-1040, 2232], [-1012, 2282], [-985, 2318], [-948, 2344], [-962, 2372], [-1012, 2392], [-1048, 2426], [-1082, 2476], [-1136, 2502], [-1178, 2496], [-1200, 2452], [-1216, 2410], [-1238, 2412], [-1250, 2458], [-1280, 2500], [-1332, 2506], [-1376, 2474], [-1404, 2424], [-1432, 2384]]},
+  {"name": "Rohrsee", "level": -0.5, "shore": [[-345, 2490], [-312, 2452], [-262, 2430], [-214, 2436], [-176, 2416], [-148, 2372], [-104, 2344], [-44, 2338], [8, 2360], [40, 2402], [84, 2424], [120, 2468], [126, 2524], [92, 2566], [40, 2576], [-2, 2560], [-44, 2574], [-72, 2612], [-122, 2634], [-182, 2622], [-226, 2584], [-262, 2552], [-312, 2536]]}
  ],
  "roads": [
-  {
-   "name": "Nordstraße",
-   "class": "king",
-   "course": [
-    [-20, -300],
-    [-110, -420],
-    [-480, -450],
-    [-600, -560],
-    [-625, -750],
-    [-610, -1300],
-    [-560, -1650],
-    [-350, -1950],
-    [-300, -2400]
-   ]
-  },
-  {
-   "name": "Königsstraße West",
-   "class": "king",
-   "course": [
-    [-622, 312],
-    [-780, 225],
-    [-1000, 250],
-    [-1200, 480],
-    [-1350, 800],
-    [-1600, 1150],
-    [-2150, 1330],
-    [-2800, 1450]
-   ]
-  },
-  {
-   "name": "Oststraße",
-   "class": "king",
-   "course": [
-    [-193, 1487],
-    [120, 1600],
-    [480, 1500],
-    [820, 1330],
-    [980, 1130],
-    [960, 680],
-    [1500, 720],
-    [2150, 650],
-    [2800, 700]
-   ]
-  },
-  {
-   "name": "Haven-Wegkreuz",
-   "class": "country",
-   "course": [
-    [-987, 1300],
-    [-1200, 1320],
-    [-1600, 1150]
-   ]
-  },
-  {
-   "name": "Seestraße",
-   "class": "country",
-   "course": [
-    [-1600, 1150],
-    [-1520, 1750],
-    [-1560, 2150],
-    [-1540, 2400],
-    [-1380, 2620],
-    [-1100, 2620],
-    [-800, 2640],
-    [-600, 2650],
-    [-520, 2740]
-   ]
-  },
-  {
-   "name": "Südstraße",
-   "class": "country",
-   "course": [
-    [-557, 1640],
-    [-590, 1780],
-    [-540, 1910],
-    [-420, 2080],
-    [-430, 2350],
-    [-450, 2550],
-    [-520, 2740]
-   ]
-  },
-  {
-   "name": "Silberstraße",
-   "class": "country",
-   "course": [
-    [-430, 2350],
-    [-200, 2250],
-    [100, 2220],
-    [450, 2150],
-    [950, 1780],
-    [1430, 2250],
-    [1950, 2800]
-   ]
-  },
-  {
-   "name": "Akademieweg",
-   "class": "country",
-   "course": [
-    [480, 1500],
-    [950, 1780]
-   ]
-  },
-  {
-   "name": "Greystoneweg",
-   "class": "country",
-   "course": [
-    [960, 680],
-    [880, 150],
-    [860, -200],
-    [500, -430],
-    [100, -440],
-    [-110, -420]
-   ]
-  },
-  {
-   "name": "Holzweg",
-   "class": "country",
-   "course": [
-    [-615, -900],
-    [-810, -620],
-    [-1060, -150],
-    [-1000, 250]
-   ]
-  }
+  {"name": "Nordstraße", "class": "king", "course": [[-1, -428], [-110, -425], [-480, -450], [-600, -560], [-625, -750], [-610, -1300], [-560, -1650], [-350, -1950], [-300, -2400]]},
+  {"name": "Königsstraße West", "class": "king", "course": [[-525, 404], [-598, 338], [-700, 262], [-810, 222], [-1000, 250], [-1200, 480], [-1350, 800], [-1600, 1150], [-2150, 1330], [-2800, 1450]]},
+  {"name": "Oststraße", "class": "king", "course": [[-209, 1470], [120, 1600], [480, 1500], [820, 1330], [980, 1130], [960, 680], [1500, 720], [2150, 650], [2800, 700]]},
+  {"name": "Haven-Wegkreuz", "class": "country", "course": [[-1262, 1290], [-1420, 1262], [-1600, 1150]]},
+  {"name": "Seestraße", "class": "country", "course": [[-1600, 1150], [-1520, 1750], [-1560, 2150], [-1540, 2400], [-1380, 2620], [-1100, 2620], [-800, 2640], [-600, 2650], [-520, 2740]]},
+  {"name": "Südstraße", "class": "country", "course": [[-557, 1640], [-590, 1780], [-540, 1910], [-420, 2080], [-430, 2350], [-450, 2550], [-520, 2740]]},
+  {"name": "Silberstraße", "class": "country", "course": [[-430, 2350], [-200, 2250], [100, 2220], [450, 2150], [950, 1780], [1430, 2250], [1950, 2800]]},
+  {"name": "Akademieweg", "class": "country", "course": [[480, 1500], [950, 1780]]},
+  {"name": "Greystoneweg", "class": "country", "course": [[960, 680], [880, 150], [860, -200], [500, -430], [100, -440], [-1, -428]]},
+  {"name": "Holzweg", "class": "country", "course": [[-615, -900], [-810, -620], [-1060, -150], [-1000, 250]]}
  ],
  "paths": [
-  {
-   "name": "Windmühlen und Höfe",
-   "course": [
-    [-1600, 1150],
-    [-1800, 850],
-    [-1900, 620],
-    [-1700, 170],
-    [-1430, 400],
-    [-1400, 690],
-    [-1350, 800]
-   ]
-  },
-  {
-   "name": "Nebelschlucht",
-   "course": [
-    [-610, -1200],
-    [-850, -1080],
-    [-1150, -1150]
-   ]
-  },
-  {
-   "name": "Waldwacht",
-   "course": [
-    [-590, -1480],
-    [-700, -1480]
-   ]
-  },
-  {
-   "name": "Ostwald",
-   "course": [
-    [-350, -1950],
-    [-50, -1760],
-    [250, -1700],
-    [780, -1500],
-    [900, -900],
-    [620, -440]
-   ]
-  },
-  {
-   "name": "Ruine und Schlachtfeld",
-   "course": [
-    [1500, 720],
-    [1480, 560],
-    [1560, 380],
-    [1800, 230],
-    [2030, 130],
-    [2150, 400],
-    [2150, 650]
-   ]
-  },
-  {
-   "name": "Reiterposten",
-   "course": [
-    [1500, 720],
-    [1600, 850],
-    [1560, 960],
-    [1250, 1040],
-    [980, 1130]
-   ]
-  },
-  {
-   "name": "Krater",
-   "course": [
-    [950, 1780],
-    [1180, 1700],
-    [1350, 1560],
-    [1100, 1350],
-    [820, 1330]
-   ]
-  },
-  {
-   "name": "Gutshof und Zollburg",
-   "course": [
-    [450, 2150],
-    [490, 2280],
-    [470, 2380],
-    [900, 2520],
-    [1300, 2420],
-    [1520, 2330]
-   ]
-  },
-  {
-   "name": "Versunkenes Dorf",
-   "course": [
-    [-1220, 2620],
-    [-1230, 2520],
-    [-1250, 2380]
-   ]
-  },
-  {
-   "name": "Pfahlbauten",
-   "course": [
-    [-200, 2250],
-    [-150, 2380],
-    [-130, 2560]
-   ]
-  },
-  {
-   "name": "Schilfmoor",
-   "course": [
-    [-590, 1780],
-    [-760, 1900],
-    [-830, 2060]
-   ]
-  },
-  {
-   "name": "Wassermühle",
-   "course": [
-    [-540, 1910],
-    [-440, 1880],
-    [-380, 1830]
-   ]
-  },
-  {
-   "name": "Furt nach Greenvale",
-   "course": [
-    [-1560, 2150],
-    [-1820, 2190],
-    [-1950, 2420],
-    [-2150, 2750]
-   ]
-  }
+  {"name": "Windmühlen und Höfe", "course": [[-1600, 1150], [-1800, 850], [-1900, 620], [-1700, 170], [-1430, 400], [-1400, 690], [-1350, 800]]},
+  {"name": "Nebelschlucht", "course": [[-610, -1130], [-850, -1060], [-1010, -1080], [-1150, -1150]]},
+  {"name": "Waldwacht", "course": [[-590, -1480], [-700, -1480]]},
+  {"name": "Ostwald", "course": [[-393, -1869], [-50, -1760], [250, -1700], [780, -1500], [900, -900], [620, -440]]},
+  {"name": "Ruine und Schlachtfeld", "course": [[1500, 720], [1480, 560], [1560, 380], [1800, 230], [2030, 130], [2150, 400], [2150, 650]]},
+  {"name": "Reiterposten", "course": [[1500, 720], [1600, 850], [1560, 960], [1250, 1040], [980, 1130]]},
+  {"name": "Krater", "course": [[950, 1780], [1180, 1700], [1350, 1560], [1100, 1350], [820, 1330]]},
+  {"name": "Gutshof und Zollburg", "course": [[450, 2150], [490, 2280], [470, 2380], [900, 2520], [1300, 2420], [1520, 2330]]},
+  {"name": "Versunkenes Dorf", "course": [[-1210, 2622], [-1220, 2560], [-1225, 2470]]},
+  {"name": "Pfahlbauten", "course": [[-200, 2250], [-196, 2320], [-190, 2402]]},
+  {"name": "Schilfmoor", "course": [[-590, 1780], [-760, 1900], [-830, 2060]]},
+  {"name": "Wassermühle", "course": [[-540, 1910], [-512, 1862], [-484, 1826]]},
+  {"name": "Furt nach Greenvale", "course": [[-1560, 2150], [-1820, 2190], [-1950, 2420], [-2150, 2750]]}
  ],
  "pois": [
-  {
-   "name": "Windmühlenhügel",
-   "kind": "supply",
-   "centre": [-1900, 620]
-  },
-  {
-   "name": "Wegkreuz mit Kornspeicher",
-   "kind": "travel",
-   "centre": [-1600, 1150]
-  },
-  {
-   "name": "Höfe und Weiden",
-   "kind": "supply",
-   "centre": [-1400, 690]
-  },
-  {
-   "name": "Grenzkaserne",
-   "kind": "military",
-   "centre": [-2130, 1330]
-  },
-  {
-   "name": "Verlassener Hof",
-   "kind": "conflict",
-   "centre": [-1700, 170]
-  },
-  {
-   "name": "Fischerhafen",
-   "kind": "travel",
-   "centre": [-520, 2740]
-  },
-  {
-   "name": "Schilfmoor, Aalwehre",
-   "kind": "supply",
-   "centre": [-830, 2060]
-  },
-  {
-   "name": "Versunkenes Dorf",
-   "kind": "conflict",
-   "centre": [-1250, 2380]
-  },
-  {
-   "name": "Pfahlbauten im Schilf",
-   "kind": "conflict",
-   "centre": [-130, 2560]
-  },
-  {
-   "name": "Wassermühle",
-   "kind": "supply",
-   "centre": [-380, 1830]
-  },
-  {
-   "name": "Akademie der Magister",
-   "kind": "magic",
-   "centre": [950, 1780]
-  },
-  {
-   "name": "Gutshof, Obstgärten",
-   "kind": "supply",
-   "centre": [470, 2380]
-  },
-  {
-   "name": "Gläserner Krater",
-   "kind": "conflict",
-   "centre": [1350, 1560]
-  },
-  {
-   "name": "Zollburg",
-   "kind": "military",
-   "centre": [1520, 2330]
-  },
-  {
-   "name": "Greystone-Pass",
-   "kind": "travel",
-   "centre": [860, -200]
-  },
-  {
-   "name": "Eisenmine, Schmelze",
-   "kind": "supply",
-   "centre": [960, 680]
-  },
-  {
-   "name": "Reiterposten",
-   "kind": "military",
-   "centre": [1560, 960]
-  },
-  {
-   "name": "Festungsruine",
-   "kind": "conflict",
-   "centre": [2030, 130]
-  },
-  {
-   "name": "Altes Schlachtfeld",
-   "kind": "conflict",
-   "centre": [1560, 380]
-  },
-  {
-   "name": "Bergsee, Magierturm",
-   "kind": "magic",
-   "centre": [20, -1060],
-   "exists": true
-  },
-  {
-   "name": "Sägewerk",
-   "kind": "supply",
-   "centre": [-810, -620]
-  },
-  {
-   "name": "Waldwacht",
-   "kind": "military",
-   "centre": [-700, -1480]
-  },
-  {
-   "name": "Grenzbrücke, Herberge",
-   "kind": "travel",
-   "centre": [-350, -1950]
-  },
-  {
-   "name": "Stiller Hain",
-   "kind": "magic",
-   "centre": [780, -1500]
-  },
-  {
-   "name": "Nebelschlucht",
-   "kind": "conflict",
-   "centre": [-1150, -1150]
-  }
+  {"name": "Windmühlenhügel", "kind": "supply", "centre": [-1900, 620]},
+  {"name": "Wegkreuz mit Kornspeicher", "kind": "travel", "centre": [-1600, 1150]},
+  {"name": "Höfe und Weiden", "kind": "supply", "centre": [-1400, 690]},
+  {"name": "Grenzkaserne", "kind": "military", "centre": [-2130, 1330]},
+  {"name": "Verlassener Hof", "kind": "conflict", "centre": [-1700, 170]},
+  {"name": "Fischerhafen", "kind": "travel", "centre": [-520, 2740]},
+  {"name": "Schilfmoor, Aalwehre", "kind": "supply", "centre": [-830, 2060]},
+  {"name": "Versunkenes Dorf", "kind": "conflict", "centre": [-1250, 2380]},
+  {"name": "Pfahlbauten im Schilf", "kind": "conflict", "centre": [-130, 2560]},
+  {"name": "Wassermühle", "kind": "supply", "centre": [-484, 1826]},
+  {"name": "Akademie der Magister", "kind": "magic", "centre": [950, 1780]},
+  {"name": "Gutshof, Obstgärten", "kind": "supply", "centre": [470, 2380]},
+  {"name": "Gläserner Krater", "kind": "conflict", "centre": [1350, 1560]},
+  {"name": "Zollburg", "kind": "military", "centre": [1520, 2330]},
+  {"name": "Greystone-Pass", "kind": "travel", "centre": [860, -200]},
+  {"name": "Eisenmine, Schmelze", "kind": "supply", "centre": [960, 680]},
+  {"name": "Reiterposten", "kind": "military", "centre": [1560, 960]},
+  {"name": "Festungsruine", "kind": "conflict", "centre": [2030, 130]},
+  {"name": "Altes Schlachtfeld", "kind": "conflict", "centre": [1560, 380]},
+  {"name": "Bergsee, Magierturm", "kind": "magic", "centre": [20, -1060], "exists": true},
+  {"name": "Sägewerk", "kind": "supply", "centre": [-810, -620]},
+  {"name": "Waldwacht", "kind": "military", "centre": [-700, -1480]},
+  {"name": "Grenzbrücke, Herberge", "kind": "travel", "centre": [-318, -1882]},
+  {"name": "Stiller Hain", "kind": "magic", "centre": [780, -1500]},
+  {"name": "Nebelschlucht", "kind": "conflict", "centre": [-1150, -1150]}
+ ],
+ "bridges": [
+  {"way": "Nordstraße", "water": "Grenzfluss Nord", "at": [-375.6, -1946.2], "radius": 28.0},
+  {"way": "Nordstraße", "water": "Waldbach", "at": [-617.4, -991.3], "radius": 20.0},
+  {"way": "Nordstraße", "water": "heutiges Wasser", "at": [-185.8, -427.2], "radius": 23.0},
+  {"way": "Königsstraße West", "water": "Kornbach", "at": [-1526.1, 1062.0], "radius": 20.0},
+  {"way": "Haven-Wegkreuz", "water": "Kornbach", "at": [-1395.4, 1281.6], "radius": 20.0},
+  {"way": "Seestraße", "water": "Grenzfluss Greenvale", "at": [-1524.5, 2313.4], "radius": 25.0},
+  {"way": "Seestraße", "water": "heutiges Wasser", "at": [-590.6, 2608.3], "radius": 42.0},
+  {"way": "Südstraße", "water": "Ablauf Rohrsee", "at": [-458.1, 2491.4], "radius": 22.0},
+  {"way": "Südstraße", "water": "heutiges Wasser", "at": [-494.2, 1992.7], "radius": 28.0}
+ ],
+ "fords": [
+  {"way": "Windmühlen und Höfe", "water": "Kornbach", "at": [-1586.5, 175.3], "radius": 22.0},
+  {"way": "Ostwald", "water": "Stiller Bach", "at": [769.5, -1500.9], "radius": 22.0},
+  {"way": "Furt nach Greenvale", "water": "Grenzfluss Greenvale", "at": [-1891.7, 2237.7], "radius": 27.0}
+ ],
+ "plots": {"Windmühlenhügel": {"at": [-1900, 620], "radius": 42}, "Wegkreuz mit Kornspeicher": {"at": [-1600, 1150], "radius": 48}, "Höfe und Weiden": {"at": [-1400, 690], "radius": 50}, "Grenzkaserne": {"at": [-2130, 1330], "radius": 55}, "Verlassener Hof": {"at": [-1700, 170], "radius": 38}, "Fischerhafen": {"at": [-520, 2740], "radius": 42}, "Schilfmoor, Aalwehre": {"at": [-830, 2060], "radius": 26}, "Wassermühle": {"at": [-484, 1826], "radius": 28}, "Akademie der Magister": {"at": [950, 1780], "radius": 70}, "Gutshof, Obstgärten": {"at": [470, 2380], "radius": 55}, "Zollburg": {"at": [1520, 2330], "radius": 48}, "Greystone-Pass": {"at": [860, -200], "radius": 26}, "Eisenmine, Schmelze": {"at": [960, 680], "radius": 45}, "Reiterposten": {"at": [1560, 960], "radius": 48}, "Festungsruine": {"at": [2030, 130], "radius": 48}, "Altes Schlachtfeld": {"at": [1560, 380], "radius": 65}, "Sägewerk": {"at": [-810, -620], "radius": 45}, "Waldwacht": {"at": [-700, -1480], "radius": 32}, "Grenzbrücke, Herberge": {"at": [-318, -1882], "radius": 38}, "Stiller Hain": {"at": [780, -1500], "radius": 32}, "Nebelschlucht": {"at": [-1150, -1150], "radius": 25}},
+ "old_ground": [
+  {"way": "Königsstraße West", "at": [-560, 370], "radius": 75, "why": "the road starts on the meadow of today, whose ground stays as it is"}
  ]
 }

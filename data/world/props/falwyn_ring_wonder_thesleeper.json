@@ -1,0 +1,67 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_TheSleeper.hwmo",
+  "name": "The Sleeper",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Sleeper_Bust.hmsh",
+    "name": "Sleeper_Bust",
+    "position": [
+     -23.2,
+     5.052,
+     19.2
+    ],
+    "yaw": 124.8,
+    "scale": 1.5
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Sleeper_Hand.hmsh",
+    "name": "Sleeper_Hand",
+    "position": [
+     -16.371,
+     1.056,
+     -14.776
+    ],
+    "yaw": 96.8,
+    "scale": 1.5
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Sleeper_Leg.hmsh",
+    "name": "Sleeper_Leg",
+    "position": [
+     18.096,
+     1.051,
+     17.287
+    ],
+    "yaw": 117.8,
+    "scale": 1.5
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Sleeper_Foot.hmsh",
+    "name": "Sleeper_Foot",
+    "position": [
+     21.5,
+     0.029,
+     -21.615
+    ],
+    "yaw": 132.8,
+    "scale": 1.5
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_TheSleeper.hwmo",
+   "uniqueId": "3766197907302979513",
+   "name": "The Sleeper",
+   "category": "falwyn_ring",
+   "position": [
+    -1263.8,
+    20.7,
+    450.8
+   ],
+   "yaw": 0
+  }
+ ]
+}

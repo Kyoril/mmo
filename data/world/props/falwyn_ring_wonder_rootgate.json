@@ -1,0 +1,45 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_RootGate.hwmo",
+  "name": "Root Gate",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Gate.hmsh",
+    "name": "Elder_Gate",
+    "position": [
+     -0.016,
+     -0.001,
+     0.012
+    ],
+    "yaw": 12.1,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Gate_Crown.hmsh",
+    "name": "Elder_Gate_Crown",
+    "position": [
+     -0.016,
+     -0.001,
+     0.012
+    ],
+    "yaw": 12.1,
+    "scale": 1.0
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_RootGate.hwmo",
+   "uniqueId": "114032896903474069",
+   "name": "Root Gate",
+   "category": "falwyn_ring",
+   "position": [
+    -645.2,
+    7.9,
+    -1216.1
+   ],
+   "yaw": 0
+  }
+ ]
+}

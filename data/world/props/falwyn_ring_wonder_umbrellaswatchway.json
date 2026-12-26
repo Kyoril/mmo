@@ -1,0 +1,67 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_UmbrellasWatchWay.hwmo",
+  "name": "Umbrellas / watch way",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_B.hmsh",
+    "name": "Umbrella_B",
+    "position": [
+     1.189,
+     0.33,
+     -0.063
+    ],
+    "yaw": 40.0,
+    "scale": 1.15
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_A.hmsh",
+    "name": "Umbrella_A",
+    "position": [
+     -6.145,
+     1.568,
+     0.048
+    ],
+    "yaw": 180.0,
+    "scale": 0.82
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_D.hmsh",
+    "name": "Umbrella_D",
+    "position": [
+     3.921,
+     0.008,
+     4.962
+    ],
+    "yaw": 300.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_D.hmsh",
+    "name": "Umbrella_D",
+    "position": [
+     0.97,
+     0.323,
+     -4.799
+    ],
+    "yaw": 90.0,
+    "scale": 0.7
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_UmbrellasWatchWay.hwmo",
+   "uniqueId": "14828924143539732138",
+   "name": "Umbrellas / watch way",
+   "category": "falwyn_ring",
+   "position": [
+    -638.6,
+    16.1,
+    -1455.4
+   ],
+   "yaw": 0
+  }
+ ]
+}

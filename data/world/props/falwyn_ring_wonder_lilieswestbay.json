@@ -1,0 +1,89 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_LiliesWestBay.hwmo",
+  "name": "Lilies / west bay",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     -2.407,
+     0.0,
+     -6.584
+    ],
+    "yaw": 60.0,
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_L.hmsh",
+    "name": "Lily_Pad_L",
+    "position": [
+     -0.305,
+     0.0,
+     2.121
+    ],
+    "yaw": 150.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_S.hmsh",
+    "name": "Lily_Pad_S",
+    "position": [
+     -5.977,
+     0.0,
+     -1.615
+    ],
+    "yaw": 280.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Blossom.hmsh",
+    "name": "Lily_Blossom",
+    "position": [
+     2.033,
+     0.0,
+     -6.075
+    ],
+    "yaw": 70.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     7.404,
+     0.0,
+     4.23
+    ],
+    "yaw": 200.0,
+    "scale": 0.85
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Blossom.hmsh",
+    "name": "Lily_Blossom",
+    "position": [
+     -0.513,
+     0.0,
+     8.057
+    ],
+    "yaw": 10.0,
+    "scale": 0.7
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_LiliesWestBay.hwmo",
+   "uniqueId": "10143172148946045186",
+   "name": "Lilies / west bay",
+   "category": "falwyn_ring",
+   "position": [
+    -1414.9,
+    -0.5,
+    2347.3
+   ],
+   "yaw": 0
+  }
+ ]
+}

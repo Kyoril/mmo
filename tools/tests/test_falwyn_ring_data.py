@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+# Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
+
+"""Guards the land around Falwyn Forest (docs/superpowers/specs/falwyn-ring/plan.json).
+
+Players reach every place there on the ground: no road may become too steep or run through deep water, the ground
+must not tear at the edge of a page, and the places that later content needs have to stay level and free of trees.
+The landmarks stand at the roads and partly above them, so a traveller has to get past every one of them.
+
+Skips rather than fails when the data submodules are unavailable.
+
+	python tools/tests/test_falwyn_ring_data.py
+"""
+
+import json
+import sys
+import unittest
+from functools import lru_cache
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import world_fixtures  # noqa: F401,E402
+
+import numpy as np  # noqa: E402
+
+from worldkit.formats.hfol import load_hfol  # noqa: E402
+from worldkit.formats.hmsh import parse_hmsh  # noqa: E402
+from worldkit.formats.tile import parse_tile  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+WORLD = ROOT / "data" / "client" / "Worlds" / "Development" / "Development"
+CONTROLS = ROOT / "data" / "client" / "Editor" / "Pcg" / "Worlds" / "Development"
+PLAN = json.loads((ROOT / "docs" / "superpowers" / "specs" / "falwyn-ring" / "plan.json").read_text(encoding="utf-8"))
+PREFIX = "Ring road / "
+LANDMARKS = sorted((ROOT / "data" / "world" / "props").glob("falwyn_ring_wonder_*.json"))
+PAGE = 1600.0 / 3.0
+CELL = PAGE / 128.0
+STEP = 2.0
+TREES = ("/Spruce_", "/Oak_", "/Poplar_", "/Willow_", "/Alder_", "/Birch_", "/Pine_", "/Tree_")
+
+
+@lru_cache(maxsize=None)
+def page(x, z):
+	return parse_tile(WORLD / "Terrain" / f"{x}_{z}.tile")
+
+
+def sample(x, z, field="outer"):
+	"""Height of the ground (or of the water) at a point, between the four corners of its cell."""
+	column, row = x / PAGE + 32.0, z / PAGE + 32.0
+	tile = page(int(np.floor(column)), int(np.floor(row)))
+	u, v = (column % 1.0) * 128.0, (row % 1.0) * 128.0
+	i, j = min(int(u), 127), min(int(v), 127)
+	corners = getattr(tile, field)[j:j + 2, i:i + 2]
+	return float((np.array((1 - (v - j), v - j)) @ corners) @ np.array((1 - (u - i), u - i)))
+
+
+def is_water(x, z):
+	column, row = x / PAGE + 32.0, z / PAGE + 32.0
+	cells = page(int(np.floor(column)), int(np.floor(row))).water_cells()
+	return bool(cells[min(int((row % 1.0) * 128.0), 127), min(int((column % 1.0) * 128.0), 127)])
+
+
+def course(points):
+	"""The editor's curve through the points of a control, every STEP metres."""
+	p = np.array(points, float)
+	p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]])
+	t = np.linspace(0, 1, 40, endpoint=False)[:, None]
+	line = np.vstack([
+		.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3)
+		for a, b, c, d in zip(p, p[1:], p[2:], p[3:])] + [p[-2:-1]])
+	length = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
+	at = np.arange(0, length[-1], STEP)
+	return np.stack([np.interp(at, length, line[:, 0]), np.interp(at, length, line[:, 1])], axis=1)
+
+
+def steepest(heights, skip):
+	"""The steepest grade over 8 m, leaving out stretches that touch a skipped sample, and where it is."""
+	n = int(8 / STEP)
+	grade = np.abs(heights[n:] - heights[:-n]) / 8.0
+	touched = np.array([skip[i:i + n + 1].any() for i in range(len(grade))])
+	grade = np.where(touched, 0.0, grade)
+	return float(grade.max()), int(grade.argmax())
+
+
+def ring_courses():
+	"""name -> line of every road and path of the ring, as it is painted."""
+	found = {}
+	for file in CONTROLS.glob("*.hpcgc"):
+		control = json.loads(file.read_text(encoding="utf-8"))
+		if control["name"].startswith(PREFIX):
+			found[control["name"][len(PREFIX):]] = course([(q["x"], q["z"]) for q in control["spline"]["points"]])
+	return found
+
+
+def close_to(line, spots, extra=0.0):
+	near = np.zeros(len(line), bool)
+	for spot in spots:
+		near |= np.hypot(*(line - np.array(spot["at"])).T) < spot["radius"] + extra
+	return near
+
+
+@lru_cache(maxsize=None)
+def model_points(mesh):
+	return np.concatenate([part.positions for part in parse_hmsh(ROOT / "data" / "client" / mesh).submeshes])
+
+
+def placed_points(prop, origin):
+	"""The vertices of a prop in the world; 'rotation' (w, x, y, z) wins over 'yaw', as in the editor's job."""
+	half = np.radians(prop.get("yaw", 0.0)) / 2
+	w, *axis = prop.get("rotation", (np.cos(half), 0.0, np.sin(half), 0.0))
+	points = model_points(prop["mesh"]) * prop.get("scale", 1.0)
+	turn = np.cross(axis, points)
+	return points + 2 * (w * turn + np.cross(axis, turn)) + prop["position"] + origin
+
+
+class SteepestTests(unittest.TestCase):
+	def test_a_broken_road_is_noticed(self):
+		heights = np.linspace(0, 4, 100)
+		self.assertLess(steepest(heights, np.zeros(100, bool))[0], .05)
+		heights[50:] += 2.0
+		self.assertGreater(steepest(heights, np.zeros(100, bool))[0], .25)
+		skip = np.zeros(100, bool)
+		skip[46:54] = True
+		self.assertLess(steepest(heights, skip)[0], .05)
+
+
+@unittest.skipUnless((WORLD / "Terrain").is_dir(), "data submodules not checked out")
+class FalwynRingTests(unittest.TestCase):
+	@classmethod
+	def setUpClass(cls):
+		cls.courses = ring_courses()
+		if not cls.courses:
+			raise unittest.SkipTest("the ring is not in this data")
+
+	def test_every_planned_way_is_built(self):
+		planned = {way["name"] for way in PLAN["roads"] + PLAN["paths"]}
+		self.assertEqual(set(), planned - {name.split(" / ")[0] for name in self.courses})
+
+	def test_roads_and_paths_keep_their_grade(self):
+		roads = {way["name"] for way in PLAN["roads"]}
+		for name, line in self.courses.items():
+			limit = .15 if name.split(" / ")[0] in roads else .25
+			heights = np.array([sample(*p) for p in line])
+			bridges, old = close_to(line, PLAN["bridges"], 8.0), close_to(line, PLAN["old_ground"])
+			for stretch, skipped, most in (("new ground", bridges | old, limit), ("old ground", bridges | ~old, .25)):
+				grade, at = steepest(heights, skipped)
+				with self.subTest(way=name, stretch=stretch):
+					self.assertLessEqual(grade, most, f"too steep at {line[at].round()}")
+
+	def test_no_road_or_path_under_water(self):
+		for name, line in self.courses.items():
+			dry = ~(close_to(line, PLAN["fords"]) | close_to(line, PLAN["bridges"]))
+			wet = [tuple(p.round()) for p in line[dry] if is_water(*p) and sample(*p, "water_heights") > sample(*p) + .05]
+			with self.subTest(way=name):
+				self.assertEqual([], wet[:5], "lies under water")
+
+	def test_fords_can_be_waded(self):
+		for ford in PLAN["fords"]:
+			# A path is not painted under water: its two ends face each other across the ford.
+			parts = [line for name, line in self.courses.items() if name.split(" / ")[0] == ford["way"] and close_to(line, [ford]).any()]
+			ends = [line[np.hypot(*(line - np.array(ford["at"])).T).argmin()] for line in parts]
+			crossing = np.vstack([line[close_to(line, [ford])] for line in parts] + [np.linspace(ends[0], ends[-1], 12)])
+			wet = [sample(*p, "water_heights") - sample(*p) for p in crossing if is_water(*p)]
+			with self.subTest(ford=ford["way"]):
+				self.assertTrue(wet, "no water at the ford")
+				self.assertLess(max(wet), .8, "too deep to wade")
+
+	def test_ground_does_not_tear_between_pages(self):
+		for x in range(26, 37):
+			for z in range(27, 37):
+				for name, other, step in (("east", page(x + 1, z).outer[:, 0], page(x, z).outer[:, -1]), ("south", page(x, z + 1).outer[0], page(x, z).outer[-1])):
+					with self.subTest(page=f"{x}_{z}", side=name):
+						self.assertLess(float(np.abs(other - step).max()), .01)
+
+	def test_landmarks_leave_the_roads_open(self):
+		for file in LANDMARKS:
+			job = json.loads(file.read_text(encoding="utf-8"))
+			origin = np.array(job["place"][0]["position"])
+			points = np.concatenate([placed_points(prop, origin) for prop in job["worldModel"]["props"]])
+			for way, line in self.courses.items():
+				line = line[np.all((line > points.min(axis=0)[[0, 2]] - 3) & (line < points.max(axis=0)[[0, 2]] + 3), axis=1)]
+				blocked = []
+				for p in line:
+					above = points[np.hypot(points[:, 0] - p[0], points[:, 2] - p[1]) < 1.8, 1] - sample(*p)
+					if ((above > .5) & (above < 3.5)).any():
+						blocked.append(tuple(p.round()))
+				with self.subTest(landmark=file.stem, way=way):
+					self.assertEqual([], blocked[:3], "no way past it")
+
+	def test_every_place_has_a_level_clearing(self):
+		trees = {}
+		for name, plot in PLAN["plots"].items():
+			(x, z), radius = plot["at"], plot["radius"]
+			ring = [(x + r * np.cos(a), z + r * np.sin(a)) for r in np.arange(0, radius * .8, CELL) for a in np.linspace(0, 2 * np.pi, 16, endpoint=False)]
+			ring = [p for p in ring if not any(is_water(p[0] + dx, p[1] + dz) for dx in (-12, 0, 12) for dz in (-12, 0, 12))]  # banks of a brook through the place
+			slope = [np.degrees(np.arctan(np.hypot(sample(a + 4, b) - sample(a - 4, b), sample(a, b + 4) - sample(a, b - 4)) / 8)) for a, b in ring]
+			with self.subTest(place=name, what="slope"):
+				self.assertLess(np.percentile(slope, 90), 6.0)
+			for column in {int(np.floor((x + s) / PAGE)) + 32 for s in (-radius, radius)}:
+				for row in {int(np.floor((z + s) / PAGE)) + 32 for s in (-radius, radius)}:
+					if (column, row) not in trees:
+						file = WORLD / "Foliage" / f"{(column << 8) | row}.hfol"
+						trees[column, row] = np.array([i.position for i in load_hfol(file).instances if any(t in i.mesh for t in TREES)] if file.is_file() else []).reshape(-1, 3)
+					inside = np.hypot(trees[column, row][:, 0] - x, trees[column, row][:, 2] - z) < radius * .9
+					with self.subTest(place=name, what="trees"):
+						self.assertEqual(0, int(inside.sum()))
+
+
+if __name__ == "__main__":
+	unittest.main()

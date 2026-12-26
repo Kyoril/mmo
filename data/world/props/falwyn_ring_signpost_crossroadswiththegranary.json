@@ -1,0 +1,72 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_CrossroadsWithTheGranary.hwmo",
+  "name": "Signpost CrossroadsWithTheGranary",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Castle.hmsh",
+    "name": "castle",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": 89.5
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Wheat.hmsh",
+    "name": "wheat",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": -50.6
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Fir.hmsh",
+    "name": "fir",
+    "position": [
+     0,
+     1.86,
+     0
+    ],
+    "yaw": 125.1
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Fish.hmsh",
+    "name": "fish",
+    "position": [
+     0,
+     1.53,
+     0
+    ],
+    "yaw": 9.0
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_CrossroadsWithTheGranary.hwmo",
+   "uniqueId": "2125446053396076301",
+   "name": "Crossroads with the granary",
+   "category": "falwyn_ring",
+   "position": [
+    -1606.747,
+    17.206,
+    1146.82
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

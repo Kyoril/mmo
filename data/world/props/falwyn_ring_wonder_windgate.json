@@ -1,0 +1,78 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_WindGate.hwmo",
+  "name": "Wind Gate",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Stone_Arch.hmsh",
+    "name": "Stone_Arch",
+    "position": [
+     3.544,
+     1.238,
+     -2.356
+    ],
+    "yaw": 176.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Needle_A.hmsh",
+    "name": "Needle_A",
+    "position": [
+     35.31,
+     4.253,
+     -12.149
+    ],
+    "yaw": 40.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Needle_B.hmsh",
+    "name": "Needle_B",
+    "position": [
+     27.429,
+     0.862,
+     14.363
+    ],
+    "yaw": 130.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Needle_C.hmsh",
+    "name": "Needle_C",
+    "position": [
+     -24.963,
+     0.957,
+     -10.379
+    ],
+    "yaw": 200.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Needle_A.hmsh",
+    "name": "Needle_A",
+    "position": [
+     -41.471,
+     0.011,
+     10.513
+    ],
+    "yaw": 300.0,
+    "scale": 0.74
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_WindGate.hwmo",
+   "uniqueId": "11531953159027734559",
+   "name": "Wind Gate",
+   "category": "falwyn_ring",
+   "position": [
+    1617.7,
+    32.6,
+    331.3
+   ],
+   "yaw": 0
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_WayToTheFord.hwmo",
+  "name": "Signpost WayToTheFord",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Anchor.hmsh",
+    "name": "anchor",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": 3.5
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Wheat.hmsh",
+    "name": "wheat",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": 177.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Leaf.hmsh",
+    "name": "leaf",
+    "position": [
+     0,
+     1.86,
+     0
+    ],
+    "yaw": -75.5
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_WayToTheFord.hwmo",
+   "uniqueId": "6942641705462783639",
+   "name": "Way to the ford",
+   "category": "falwyn_ring",
+   "position": [
+    -1541.749,
+    4.852,
+    2151.469
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

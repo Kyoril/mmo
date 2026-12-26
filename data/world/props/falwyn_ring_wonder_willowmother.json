@@ -1,0 +1,34 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_WillowMother.hwmo",
+  "name": "Willow Mother",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Willow_Mother.hmsh",
+    "name": "Willow_Mother",
+    "position": [
+     0.0,
+     0.031,
+     0.0
+    ],
+    "yaw": 30.0,
+    "scale": 1.0
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_WillowMother.hwmo",
+   "uniqueId": "11150863356585419883",
+   "name": "Willow Mother",
+   "category": "falwyn_ring",
+   "position": [
+    -1221.0,
+    0.4,
+    2431.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

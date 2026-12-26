@@ -1,0 +1,37 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Timber_Bridge_36.hwmo",
+  "name": "Timber Bridge 36",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Timber_Bridge_36.hmsh",
+    "name": "Timber_Bridge_36",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Timber_Bridge_36.hwmo",
+   "uniqueId": "12199918881537400104",
+   "name": "Seestraße over heutiges Wasser",
+   "category": "falwyn_ring",
+   "position": [
+    -590.285,
+    0.645,
+    2611.93
+   ],
+   "rotation": [
+    0.73347,
+    -0.009605,
+    0.679595,
+    0.0089
+   ]
+  }
+ ]
+}

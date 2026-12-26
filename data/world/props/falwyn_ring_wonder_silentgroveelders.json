@@ -1,0 +1,111 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_SilentGroveElders.hwmo",
+  "name": "Silent Grove Elders",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Old.hmsh",
+    "name": "Elder_Old",
+    "position": [
+     -68.5,
+     0.025,
+     -33.0
+    ],
+    "yaw": 40.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Old_Crown.hmsh",
+    "name": "Elder_Old_Crown",
+    "position": [
+     -68.5,
+     0.025,
+     -33.0
+    ],
+    "yaw": 40.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Old.hmsh",
+    "name": "Elder_Old",
+    "position": [
+     57.5,
+     0.601,
+     -55.0
+    ],
+    "yaw": 170.0,
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Old_Crown.hmsh",
+    "name": "Elder_Old_Crown",
+    "position": [
+     57.5,
+     0.601,
+     -55.0
+    ],
+    "yaw": 170.0,
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Old.hmsh",
+    "name": "Elder_Old",
+    "position": [
+     73.5,
+     4.11,
+     33.0
+    ],
+    "yaw": 250.0,
+    "scale": 1.06
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Old_Crown.hmsh",
+    "name": "Elder_Old_Crown",
+    "position": [
+     73.5,
+     4.11,
+     33.0
+    ],
+    "yaw": 250.0,
+    "scale": 1.06
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Old.hmsh",
+    "name": "Elder_Old",
+    "position": [
+     -62.5,
+     0.129,
+     55.0
+    ],
+    "yaw": 95.0,
+    "scale": 0.86
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Old_Crown.hmsh",
+    "name": "Elder_Old_Crown",
+    "position": [
+     -62.5,
+     0.129,
+     55.0
+    ],
+    "yaw": 95.0,
+    "scale": 0.86
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_SilentGroveElders.hwmo",
+   "uniqueId": "18196343032199254673",
+   "name": "Silent Grove Elders",
+   "category": "falwyn_ring",
+   "position": [
+    784.5,
+    3.7,
+    -1497.0
+   ],
+   "yaw": 0
+  }
+ ]
+}
