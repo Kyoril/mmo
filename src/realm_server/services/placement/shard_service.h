@@ -195,6 +195,10 @@ namespace mmo
 		/// How long a place is held for somebody from the queue.
 		static constexpr GameTime ReservationTime = constants::OneMinute;
 
+		/// How long a place on another map is held for a character that is about to go there, from the answer on. Its world node has to
+		/// let it go first, and a loading screen may take long.
+		static constexpr GameTime HeldPlaceTime = constants::OneMinute;
+
 		/// How long somebody who lost the connection while playing skips the queue.
 		static constexpr GameTime ReconnectTime = constants::OneMinute * 5;
 
@@ -228,6 +232,24 @@ namespace mmo
 		/// @param callback Called once, at once or when the shard is open. Not called if the
 		///                 character leaves or is placed again before.
 		void PlaceInGame(const PlacementRequest& request, InGameCallback callback);
+
+		/// Holds a place on a map for a character that is about to go there, by the rules of PlaceInGame. It keeps its place where it
+		/// is. PlaceInGame takes the held place, also if the shard is full by then.
+		///
+		/// A place held on this map already, because the character is being sent to its group or its shard closes, is enough.
+		/// @param callback Called once with whether there is a place, at once or when the shard is open. Not called if the
+		///                 character leaves, is placed or asks again before. Without a place nothing has changed.
+		void HoldInGame(const PlacementRequest& request, std::function<void(bool isHeld)> callback);
+
+		/// Holds a place for a game master in a given shard, whatever the rules and limits say.
+		/// @returns false if the shard does not exist or is not open yet.
+		bool HoldIn(uint64 characterGuid, InstanceId shard);
+
+		/// The character stays where it is after all.
+		void DropHeld(uint64 characterGuid);
+
+		/// Whether a node could take a character to a new instance of a dungeon map.
+		[[nodiscard]] bool CanHostDungeon(uint64 characterGuid, MapId mapId) const;
 
 		/// Places a character that logs in. If it is queued, queuePlaceReady tells when to call this
 		/// again; the place is held for it until then.
@@ -363,6 +385,9 @@ namespace mmo
 			PlacementRequest request;
 			bool isLogin = false;
 
+			/// Whether it only asks for a held place, see HoldInGame.
+			bool isHold = false;
+
 			/// How many shards could not be created for it.
 			uint32 failures = 0;
 
@@ -483,7 +508,28 @@ namespace mmo
 		/// Puts the character into the shard and answers as soon as it is open.
 		void Admit(Assignment assignment, InstanceId shard, const char* rule);
 
-		void Answer(const Assignment& assignment, InstanceId shard) const;
+		void Answer(const Assignment& assignment, InstanceId shard);
+
+		/// Holds a place on another map for a character that keeps its own.
+		void Hold(Assignment assignment);
+
+		/// Reserves a place for a character that is about to leave its map, instead of any other.
+		void ReserveForDeparture(uint64 characterGuid, InstanceId shard);
+
+		/// Gives a place that a character no longer has reserved to others. Not after every reservation: it goes through all groups
+		/// of the realm, and characters change the map all the time.
+		/// @param before What was reserved for the character before.
+		void ServeFreedPlace(uint64 characterGuid, const InstanceId& before);
+
+		/// The held place of a character is not needed any more or belongs to something else now. Its reservation stays.
+		/// @returns Whether there was one.
+		bool ForgetDeparture(uint64 characterGuid);
+
+		/// Forgets the held places whose shards are gone. Whoever still waits for the answer is assigned again.
+		void ForgetLostDepartures();
+
+		/// Ends the held places whose time is up.
+		void UpdateDepartures();
 
 		/// Assigns everybody again who waited for shards that will never open.
 		void Reassign(std::vector<Assignment> assignments, bool shardFailed);
@@ -597,6 +643,9 @@ namespace mmo
 
 		/// Who is on the way to another shard. A place is held there.
 		std::map<uint64, Move> m_moves;
+
+		/// Who has a place held on a map it is about to go to, and until when. 0 while the shard is being created.
+		std::map<uint64, GameTime> m_departures;
 
 		/// Characters that are in the world and not between two places.
 		std::set<uint64> m_arrived;

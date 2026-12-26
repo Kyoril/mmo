@@ -138,7 +138,7 @@ namespace mmo
 		void SendCreatePet(uint64 characterGuid, const PersistentPetData& request);
 
 		/// Sends a teleport request to the realm server.
-		void SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing, bool landsSafely);
+		void SendTeleportRequest(uint64 characterGuid, uint32 number, uint32 mapId, const Vector3& position, const Radian& facing, bool landsSafely);
 
 		/// Tells the realm that a character may go to another shard now.
 		void SendShardMoveReady(uint64 characterGuid, const InstanceId& target);
@@ -252,6 +252,9 @@ namespace mmo
 		PacketParseResult OnFetchCharacterLocation(WorkerId worker, auth::IncomingPacket& packet);
 
 		PacketParseResult OnTeleportRequest(WorkerId worker, auth::IncomingPacket& packet);
+
+		/// The realm has or has not found a place for a character that is to change maps.
+		PacketParseResult OnTeleportAnswer(WorkerId worker, auth::IncomingPacket& packet);
 
 		PacketParseResult OnPlayerGroupChanged(WorkerId worker, auth::IncomingPacket& packet);
 

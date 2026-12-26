@@ -63,6 +63,19 @@ TEST_CASE("Requests to the database and chat are ignored beyond their limit", "[
 	CHECK(limiter.Check(packetId, Start + 1'000) == PacketVerdict::Accept);
 }
 
+TEST_CASE("A notice is repeated at most once per interval", "[session_limits]")
+{
+	NoticeInterval notice(2'000);
+	CHECK(notice.IsDue(Start));
+	CHECK_FALSE(notice.IsDue(Start));
+	CHECK_FALSE(notice.IsDue(Start + 1'999));
+
+	// What was held back does not count: whoever keeps trying still reads it every two seconds.
+	CHECK(notice.IsDue(Start + 2'000));
+	CHECK_FALSE(notice.IsDue(Start + 3'999));
+	CHECK(notice.IsDue(Start + 4'000));
+}
+
 TEST_CASE("A closed connection that does not go away is cut", "[session_limits]")
 {
 	ClosingConnections<FakeConnection> closing;

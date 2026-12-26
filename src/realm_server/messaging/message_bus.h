@@ -83,7 +83,7 @@ namespace mmo
 		void AddWorkerRoute(WorkerId worker, IBusRoute& route);
 
 		/// Sets the way to the services and the REST API, if they are in another process. It has to stay until
-		/// it is removed. The hub is told at once which events this process wants.
+		/// it is removed, and even then they are not in this process. The hub is told at once which events this process wants.
 		void SetHubRoute(IBusRoute& route);
 
 		/// A worker cannot be reached any more. The open requests to it end without an answer, and its
@@ -92,6 +92,9 @@ namespace mmo
 
 		/// The services cannot be reached any more. The open requests to them end without an answer.
 		void RemoveHubRoute();
+
+		/// Whether an order to a service arrives now, and a request may be answered. Always true where the services are in this process.
+		[[nodiscard]] bool AreServicesReachable() const { return m_hasServices || (m_hubRoute && m_hubRoute->IsConnected()); }
 
 		/// Takes a message from another process. It is delivered through the message loop.
 		void Receive(RemoteMessage message);
@@ -144,7 +147,7 @@ namespace mmo
 			}, &ReadMessage<T>);
 		}
 
-		/// Sends an order.
+		/// Sends an order. Without a way to its receiver it is dropped.
 		template<BusMessage T>
 		void Send(const Endpoint sender, const Endpoint receiver, T message)
 		{
@@ -153,7 +156,7 @@ namespace mmo
 				return;
 			}
 
-			if (FindRoute(receiver))
+			if (!IsLocal(receiver))
 			{
 				SendRemote({ MessageKind::Order, sender, receiver, T::Id, 0, WriteMessage(message) });
 				return;
@@ -202,15 +205,18 @@ namespace mmo
 				return;
 			}
 
-			IBusRoute* const route = FindRoute(receiver);
-			const uint64 requestId = OpenRequest(receiver, route != nullptr, limit, [completed = std::move(completed)](const void* answer)
+			const bool isRemote = !IsLocal(receiver);
+			const uint64 requestId = OpenRequest(receiver, isRemote, limit, [completed = std::move(completed)](const void* answer)
 			{
 				completed(answer ? std::optional(*static_cast<const typename T::Answer*>(answer)) : std::nullopt);
 			}, &ReadMessage<typename T::Answer>);
 
-			if (route)
+			if (isRemote)
 			{
-				SendRemote({ MessageKind::Request, sender, receiver, T::Id, requestId, WriteMessage(request) });
+				if (!SendRemote({ MessageKind::Request, sender, receiver, T::Id, requestId, WriteMessage(request) }))
+				{
+					PostWork([this, requestId]() { CompleteRequest(requestId, nullptr); });
+				}
 				return;
 			}
 
@@ -223,7 +229,7 @@ namespace mmo
 		/// Gets the current time.
 		[[nodiscard]] GameTime GetNow() const { return m_now(); }
 
-		/// Ends the requests whose time is up. To be called regularly.
+		/// Ends the requests whose time is up, and logs how much was dropped. To be called once a second.
 		void Update();
 
 		/// Drops everything that is queued and every open request, without calling anybody. Nothing can be sent
@@ -316,12 +322,21 @@ namespace mmo
 		void AddHandler(Endpoint receiver, MessageId id, Handler handler, ReadFunction read);
 		void AddSubscriber(Endpoint receiver, MessageId id, Handler handler, ReadFunction read);
 
-		/// Finds the way to an endpoint.
-		/// @returns nullptr if it is in this process, or cannot be reached.
+		/// Whether an endpoint is in this process. A worker is if it takes messages here.
+		[[nodiscard]] bool IsLocal(const Endpoint receiver) const
+		{
+			return receiver.IsWorker() ? receiver.GetWorker() == m_worker || m_localWorkers.contains(receiver) : m_hasServices;
+		}
+
+		/// Finds the way to an endpoint in another process.
+		/// @returns nullptr if it cannot be reached.
 		[[nodiscard]] IBusRoute* FindRoute(Endpoint receiver) const;
 
-		/// Sends a message to another process. Drops it if the way there is gone.
-		void SendRemote(const RemoteMessage& message) const;
+		/// Sends a message to another process.
+		/// @returns false if the way there is gone. The message is dropped and counted then.
+		bool SendRemote(const RemoteMessage& message);
+
+		void LogDropped();
 
 		/// Gets the workers in other processes that subscribed to an event.
 		[[nodiscard]] std::vector<WorkerId> GetRemoteSubscribers(MessageId id) const;
@@ -357,11 +372,20 @@ namespace mmo
 
 		/// The worker of this process, if it has one.
 		std::optional<WorkerId> m_worker;
+
+		/// The workers that have registered for messages here.
+		std::set<Endpoint> m_localWorkers;
+
+		/// Whether the services and the REST API are in this process.
+		bool m_hasServices = true;
 		IBusRoute* m_hubRoute = nullptr;
 		std::map<WorkerId, IBusRoute*> m_workerRoutes;
 
 		/// The events that workers in other processes want.
 		std::map<WorkerId, std::set<MessageId>> m_remoteSubscriptions;
+
+		/// How many messages were dropped since the last log line because there is no way to their receiver.
+		std::map<Endpoint, uint32> m_dropped;
 
 		std::map<std::pair<Endpoint, MessageId>, Receiver> m_handlers;
 		std::map<MessageId, std::vector<Subscriber>> m_subscribers;

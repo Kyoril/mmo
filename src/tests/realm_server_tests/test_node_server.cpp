@@ -47,6 +47,8 @@ namespace
 		std::vector<NodeKnown> known;
 		std::vector<NodeId> gone;
 
+		[[nodiscard]] bool IsConnected() const override { return true; }
+
 		void Send(const RemoteMessage& message) override
 		{
 			io::MemorySource source{ message.payload.data(), message.payload.data() + message.payload.size() };
@@ -82,7 +84,8 @@ namespace
 				return PacketParseResult::Pass;
 			}, nullptr);
 			links.loggedIn.connect([this]() { ++logins; });
-			links.realmLost.connect([this]() { ++realmLost; });
+			links.realmReplaced.connect([this]() { ++realmReplaced; });
+			links.hubLost.connect([this]() { ++hubLost; });
 			links.workerLinked.connect([this](const WorkerId worker) { linked.push_back(worker); });
 			links.workerLost.connect([this](const WorkerId worker, const uint64 link)
 			{
@@ -125,7 +128,8 @@ namespace
 		/// What it keeps for every worker.
 		std::vector<std::pair<uint64, CharacterStay>> kept;
 		int32 logins = 0;
-		int32 realmLost = 0;
+		int32 realmReplaced = 0;
+		int32 hubLost = 0;
 	};
 
 	/// A hub that knows two workers.
@@ -320,7 +324,7 @@ TEST_CASE_METHOD(NodeFixture, "A node that returns within five seconds goes on",
 	CHECK(lost.empty());
 	CHECK(loggedIn.size() == 1);
 	CHECK(node.logins == 1);
-	CHECK(node.realmLost == 0);
+	CHECK(node.realmReplaced == 0);
 	CHECK(node.lostWorkers.empty());
 }
 
@@ -352,7 +356,8 @@ TEST_CASE_METHOD(NodeFixture, "A node that stays away is lost once", "[node_serv
 	CHECK(second.gone == lost);
 	CHECK(server->GetCount() == 0);
 	CHECK_FALSE(server->Find(loggedIn[0]));
-	CHECK(node.realmLost == 1);
+	CHECK(node.hubLost == 1);
+	CHECK(node.realmReplaced == 0);
 }
 
 TEST_CASE_METHOD(NodeFixture, "A restarted node replaces its predecessor at once", "[node_server]")
@@ -396,7 +401,7 @@ TEST_CASE_METHOD(NodeFixture, "A node of a hub that was restarted drops its worl
 	}
 	server->AddWorker(1, "", 0);
 	REQUIRE(PassUntil([&]() { return node.logins == 2; }));
-	CHECK(node.realmLost == 1);
+	CHECK(node.realmReplaced == 1);
 	CHECK(node.lostWorkers.empty());
 	REQUIRE(PassUntil([&]() { return node.linked.size() == 3; }));
 	Pass(constants::OneSecond * 10);

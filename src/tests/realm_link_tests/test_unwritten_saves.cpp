@@ -21,6 +21,7 @@ namespace
 	constexpr uint8 Inventory = auth::world_realm_packet::SaveInventoryItems;
 	constexpr uint8 Removal = auth::world_realm_packet::DeleteInventoryItems;
 	constexpr uint8 Pets = auth::world_realm_packet::PetData;
+	constexpr uint8 Mail = auth::world_realm_packet::MailDraft;
 
 	struct SavesFixture
 	{
@@ -85,6 +86,19 @@ TEST_CASE_METHOD(SavesFixture, "A newer save replaces what it contains", "[unwri
 		Add(Inventory, "i2");
 		CHECK(Get() == "i2");
 		CHECK(saves.GetCount() == 1);
+	}
+	SECTION("but nothing replaces a mail, not even another mail")
+	{
+		Add(Inventory, "i1");
+		Add(Character, "c1");
+		const uint64 mail = Add(Mail, "m1");
+		CHECK(Get() == "i1 c1 m1");
+		Add(Mail, "m2");
+		Add(Inventory, "i2");
+		Add(Character, "c2");
+		CHECK(Get() == "m1 m2 i2 c2");
+		CHECK(saves.Remove(Anna, mail) == Mail);
+		CHECK(Get() == "m2 i2 c2");
 	}
 	SECTION("a quest only itself")
 	{

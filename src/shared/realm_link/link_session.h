@@ -87,6 +87,9 @@ namespace mmo
 		/// @returns false if the other side has something that was never sent. The link is broken then.
 		[[nodiscard]] bool Attach(std::shared_ptr<LinkConnection> connection, uint64 lastReceived);
 
+		/// Whether there is a connection now.
+		[[nodiscard]] bool IsConnected() const { return m_connection != nullptr; }
+
 		/// The connection is gone.
 		void Detach(LinkEnd end);
 

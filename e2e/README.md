@@ -184,6 +184,7 @@ mailboxes, and every object while in godmode), `CancelCast()`, `StartAttack(g)`,
 `SendChat(msg [, channel [, target]])` (channel `"say"` (default), `"party"`, `"yell"`, `"emote"`, `"guild"`, `"general"` or `"whisper"`, which needs the target name), `GetWhisperCount()` and `GetLastWhisper()` for whispers received,
 `GetLastSystemMessage()` for the last line without a speaker (e.g. from a trigger's BroadcastMessage action, `""` if none came yet),
 `GetPartyChatCount()` and `GetLastPartyChat()` for party chat received (the own messages too),
+`GetWorldNoticeCount()` and `GetLastWorldNotice()` for the notices of the realm (game::world_notice, -1 for none),
 `GetGuildChatCount()` and `GetLastGuildChat()` for guild chat received, `GetSayCount(g)` and `GetLastSay(g)`
 for what a creature said within earshot (its say lines, e.g. from a trigger's Say action), `GuildInvite(name)`,
 `HasGuildInvitation()`, `GuildAccept()`, `GuildLeave()`, `LastGuildCommandResult()` / `ClearLastGuildCommandResult()` (game::guild_command_result, -1 for none),
@@ -244,7 +245,7 @@ object/unit with that guid; waits for the result — check against a unit on the
 side of a door, never the door itself, since its own geometry occludes its center),
 `GM.KillTarget()` (tags an untagged creature to the GM
 character first, so the kill grants real kill xp and quest kill credit),
-`GM.Worldport(map, x, y, z, facing)` (waits for the teleport),
+`GM.Worldport(map, x, y, z, facing)` (waits for the teleport, or until the realm refuses it),
 `GM.PlayCutscene(cutsceneId)` (plays a cutscene for this character, see "Cutscenes" below),
 `GM.Summon(playerName)` (teleports that player to this character, across maps and into instances),
 `GM.GotoPlayer(playerName)` (the other way round), `GM.Follow(playerName)` (follows that player into every instance until
@@ -334,7 +335,7 @@ character, like godmode)
 - `-- e2e-stack: merging` is `direct` with up to three players per shard, so that a shard can be closed with `GM.CloseShard(id, seconds)`;
   see `e2e/shared/merging.lua`. `mixedmerging` has one node that players reach through the realm.
 - `-- e2e-stack: retiring` has two nodes and one shard per map, as production has, to retire a node; see `e2e/shared/retiring.lua`.
-- `-- e2e-kills-server: 1` brings the stack up again after the scenario, which kills one of the servers (`e2e/shared/kill_node.lua`, a world node or a realm worker).
+- `-- e2e-kills-server: 1` brings the stack up again after the scenario, which kills one of the servers (`e2e/shared/kill_node.lua`, a world node, a realm worker or the hub).
 - `-- e2e-stack: workers` is `direct` on a realm of a hub and two workers (`e2e_up.ps1 -Shards -AllDirect -Workers`), see `e2e/shared/workers.lua`.
   `GetRealmPort()` tells the worker a client is on, `SetRealmPort(port)` makes the next login go to that one (0 = the one the login server names).
 - `-- e2e-stack: proxied` runs the scenario on a stack whose node has no public address, so that all packets go
@@ -349,6 +350,7 @@ character, like godmode)
   switch, `ArrivalMaxVigor()`, `ArrivalHealth()` and `ArrivalMaxHealth()` tell how complete the character was at first sight, and `SetConnectionDelay(realmMs, nodeMs)` stretches such moments. `e2e/shared/seamless.lua` has what the
   `seamless_*` scenarios share; set `COMPANION` to the name of the companion and load it with `dofile("e2e/shared/seamless.lua")`.
 - `GetKnownName(guid)` is the name the realm last gave this client for a player. `e2e/shared/rest.lua` calls the REST APIs: `Rest(path [, form])` of the realm, `LoginRest(path [, form])` of the login server.
+- `ReleaseSpirit()` revives the dead character at its bind point, as a player does it.
 - `SendMail(recipient, money)`, `RequestMails()`, `GetMailCount()` and `TakeMailMoney(index)`.
 - `e2e_run.ps1 -RealmDelay <ms>` / `-NodeDelay <ms>` hold back what the clients receive on one of the two
   connections. The suite has to be green either way: nothing may rely on an order between them.

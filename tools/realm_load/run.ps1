@@ -19,6 +19,9 @@ param(
 	# With -Workers: kills the last worker that many seconds into the measurement, see docs/realm-load.md. The run does not count then
 	# (exit code 2), because the clients of that worker stay outside.
 	[int]$KillWorkerAfter = 0,
+	# With -Workers: kills the hub that many seconds into the measurement. Nobody can whisper or change the map from then on, so this run
+	# does not count either.
+	[int]$KillHubAfter = 0,
 	# Shards a map may have. A shard attracts players up to 150 and takes 200 at most, so this belongs well above Clients / 150.
 	[int]$ShardsPerMap = 64,
 	[ValidateSet("Debug", "RelWithDebInfo", "Release")]
@@ -366,8 +369,17 @@ cluster =
 			$realmProcesses[0].Killed = Get-Usage $realmProcesses[0].Process
 			Write-Host "Killed $($killed.Key) at $(Get-Date -Format HH:mm:ss.fff)"
 		}
+		if ($before -and -not $killed -and $KillHubAfter -and $Workers -and ((Get-Date) - $realmProcesses[0].Before.Time).TotalSeconds -ge $KillHubAfter)
+		{
+			$killed = $realmProcesses[0]
+			$killed.After = Get-Usage $killed.Process
+			Stop-Process -Id $killed.Process.Id -Force
+			# What the workers do is measured from here on.
+			foreach ($process in $realmProcesses | Select-Object -Skip 1) { $process.Before = Get-Usage $process.Process }
+			Write-Host "Killed $($killed.Key) at $(Get-Date -Format HH:mm:ss.fff)"
+		}
 		# The load of the first 15 seconds after it: the characters of the lost worker are written by the others.
-		if ($killed -and -not $realmProcesses[0].Recovered -and ((Get-Date) - $realmProcesses[0].Killed.Time).TotalSeconds -ge 15)
+		if ($realmProcesses[0].Killed -and -not $realmProcesses[0].Recovered -and ((Get-Date) - $realmProcesses[0].Killed.Time).TotalSeconds -ge 15)
 		{
 			$realmProcesses[0].Recovered = Get-Usage $realmProcesses[0].Process
 		}

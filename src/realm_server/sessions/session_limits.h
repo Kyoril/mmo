@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace mmo
@@ -77,6 +78,31 @@ namespace mmo
 		PacketBudget m_databaseRequests;
 
 		PacketBudget m_chatMessages;
+	};
+
+	/// Keeps a notice from filling the chat of a player who tries the same thing again and again.
+	class NoticeInterval final
+	{
+	public:
+		explicit NoticeInterval(const GameTime interval)
+			: m_interval(interval)
+		{
+		}
+
+		/// Whether the notice is to be sent now. If so, the interval starts again.
+		[[nodiscard]] bool IsDue(const GameTime now)
+		{
+			if (m_last && now < *m_last + m_interval)
+			{
+				return false;
+			}
+			m_last = now;
+			return true;
+		}
+
+	private:
+		GameTime m_interval;
+		std::optional<GameTime> m_last;
 	};
 
 	/// Makes sure that connections the realm has closed really go away. Closing waits until everything queued

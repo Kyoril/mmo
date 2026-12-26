@@ -270,6 +270,15 @@ namespace mmo
 			RunIdle();
 		}
 
+		/// Lets seconds pass, slowly enough for a real connection to come and go in each.
+		void PassSeconds(const int32 seconds)
+		{
+			for (int32 i = 0; i < seconds; ++i)
+			{
+				Pass(constants::OneSecond);
+			}
+		}
+
 		/// Lets time pass until the condition holds. The clock stands still while there is something to do. Otherwise a
 		/// login would take many seconds of it on a busy computer.
 		template<class Condition>

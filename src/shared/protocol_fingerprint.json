@@ -7,15 +7,15 @@
 	],
 	"_format": 3,
 	"auth": {
-		"version": 22,
-		"fingerprint": "sha256:57a4234600f8e112a3ecac3a5fc16d952df3e69bd5e55dbb5c823fe279e8121f",
+		"version": 23,
+		"fingerprint": "sha256:6b927139cd50ae3a3cf9ad1c17f6a6ebe1c784bd2eb4a27b04089eacff76256d",
 		"files": {
 			"src/shared/auth_protocol/auth_incoming_packet.cpp": "sha256:0e23f09921b76939917c9f7e660deab2977ba79eaa03c9e7ea92e38764f7d5ff",
 			"src/shared/auth_protocol/auth_incoming_packet.h": "sha256:324112379d24eacb03fc3f2984a5180e741ddb95978d1c91616ce43fa68a0745",
 			"src/shared/auth_protocol/auth_outgoing_packet.cpp": "sha256:7003aee85725f5955505c74037f0bcdfb89fd4ebd647257d2edc9d4b06268ca1",
 			"src/shared/auth_protocol/auth_outgoing_packet.h": "sha256:eff0a023adf8133bf02c2df220b97cb364e7b91b82b45470da2cbec34307926c",
 			"src/shared/auth_protocol/auth_protocol.cpp": "sha256:3ae02697539b108be5892fb3288d1480749c9a720e5d4545e2efbfb5601de224",
-			"src/shared/auth_protocol/auth_protocol.h": "sha256:99330f5c19df1e3b97e545eb2ba8eaaaebb4c45e36e6a638fb510212d467a721"
+			"src/shared/auth_protocol/auth_protocol.h": "sha256:4d56b58a6a84dd551ed75faded0168d40de48c2a9ca0be39c678fe8c554d8a11"
 		},
 		"symbols": [
 			"auth::AuthLocale::Default = 0",
@@ -128,6 +128,7 @@
 			"auth::realm_world_packet::SetGmFlags = 25",
 			"auth::realm_world_packet::SetSubsystemEnabled = 17",
 			"auth::realm_world_packet::Shutdown = 18",
+			"auth::realm_world_packet::TeleportAnswer = 34",
 			"auth::realm_world_packet::TeleportRequest = 7",
 			"auth::realm_world_packet::TimeOfDay = 15",
 			"auth::realm_world_packet::Workers = 30",
@@ -190,14 +191,14 @@
 		]
 	},
 	"game": {
-		"version": 59,
-		"fingerprint": "sha256:db68b04c82fb342174957765f9a023f3006297afb170ca465d1ed2c3d623cde4",
+		"version": 60,
+		"fingerprint": "sha256:effdc2c4d9c3b35137b06f94a0b768b15f0cdc1cd60d34e7d4cb516f27ddecda",
 		"files": {
 			"src/shared/game/character_view.cpp": "sha256:496d9b6be2910f485b504d0ed2f229c31f744138587b023c59097793b9e67779",
 			"src/shared/game/character_view.h": "sha256:f1a9ae5206af3f338d029285e36a911aa0661f71c68dfbd4350c9a512a0d395d",
 			"src/shared/game/field_map.h": "sha256:985919e2cb2e85ce6731afc18246efdf2db909f7fed81a1e77a97e18b729b33c",
 			"src/shared/game/game.h": "sha256:701905ce17b3c5650c9e82cd50555cba21271b2a1c6a95efda9ad9ebe752e8a5",
-			"src/shared/game/mail.h": "sha256:665ffaee5b569667ca8c8a264de39f333a3475b6779175b8223bc7eeab2e2c54",
+			"src/shared/game/mail.h": "sha256:075890d91b1daf1a8f75187bbfbe87d724192329ad9e097ba78e6531df811f92",
 			"src/shared/game/movement_info.h": "sha256:559d3f97c539faeab789ea34b72e55a1414ddadb5283658d3e4fe8c9317e9736",
 			"src/shared/game/object_type_id.h": "sha256:35574859712b3f9112e28fdbeb0a9e185da117dfac6e83ce1fe4483fe9a8535f",
 			"src/shared/game/pet_packets.h": "sha256:a615388196af85650ece73ad03a6c94a502643c0804acc767a1a486be38f49b4",
@@ -210,7 +211,7 @@
 			"src/shared/game_protocol/game_outgoing_packet.cpp": "sha256:88913638e0f40f87ce2ae660f55b276960decab26e51d958e3411553a47b602a",
 			"src/shared/game_protocol/game_outgoing_packet.h": "sha256:68d468d9ec1032ae3b5ec62b9e6866af8ff76ad7f55c52d12785f71df22f2f1d",
 			"src/shared/game_protocol/game_protocol.cpp": "sha256:dc0d41e47fbd35491fca6f5960cad376c1ba961ee8be8734a4db96cfbf03a3e3",
-			"src/shared/game_protocol/game_protocol.h": "sha256:06feaf39ce5d23cb036a79b2c48f2a69ab6321baccfa7d6988ee31b4966b0ca9"
+			"src/shared/game_protocol/game_protocol.h": "sha256:b38a690931b27406920a8155bbd175f97414776b856afbf39a8226344fadafcf"
 		},
 		"symbols": [
 			"game::ObjectTypeId::Container = 2",
@@ -943,9 +944,11 @@
 			"game::unit_stand_state::Sit = 1",
 			"game::unit_stand_state::Sleep = 2",
 			"game::unit_stand_state::Stand = 0",
-			"game::world_notice::Count_ = 2",
+			"game::world_notice::Count_ = 4",
 			"game::world_notice::GroupMovePaused = 1",
-			"game::world_notice::GroupWorldFull = 0"
+			"game::world_notice::GroupWorldFull = 0",
+			"game::world_notice::NoPlace = 3",
+			"game::world_notice::ServicesUnavailable = 2"
 		]
 	}
 }

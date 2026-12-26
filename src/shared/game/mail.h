@@ -102,6 +102,10 @@ namespace mmo
 	/// has already escrowed the attached money and items out of the senders inventory.
 	struct MailDraft
 	{
+		/// A random number. A draft that arrives a second time is recognized by it and its sender.
+		uint64 id = 0;
+
+		/// Not part of the written draft: the packets name the character in front of it.
 		uint64 senderGuid = 0;
 		String senderName;
 		String recipientName;
@@ -114,7 +118,7 @@ namespace mmo
 	inline io::Writer& operator<<(io::Writer& writer, const MailDraft& draft)
 	{
 		writer
-			<< io::write<uint64>(draft.senderGuid)
+			<< io::write<uint64>(draft.id)
 			<< io::write_dynamic_range<uint8>(draft.senderName)
 			<< io::write_dynamic_range<uint8>(draft.recipientName)
 			<< io::write_dynamic_range<uint8>(draft.subject)
@@ -134,7 +138,7 @@ namespace mmo
 	{
 		uint8 attachmentCount = 0;
 		if (!(reader
-			>> io::read<uint64>(draft.senderGuid)
+			>> io::read<uint64>(draft.id)
 			>> io::read_container<uint8>(draft.senderName)
 			>> io::read_container<uint8>(draft.recipientName)
 			>> io::read_container<uint8>(draft.subject)
@@ -165,7 +169,11 @@ namespace mmo
 	struct MailCreationResult
 	{
 		mail_result::Type result = mail_result::InternalError;
+
+		/// 0 if the draft was known already.
 		uint64 mailId = 0;
+
+		/// Whoever got the mail, or 0 if nobody knows any more.
 		uint64 recipientId = 0;
 	};
 

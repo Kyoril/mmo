@@ -84,6 +84,9 @@ namespace mmo
 			std::vector<std::string> systemMessages;
 			std::vector<std::string> partyChats;
 
+			/// See game::world_notice.
+			std::vector<uint8> worldNotices;
+
 			/// Guild chat lines received, oldest first.
 			std::vector<std::string> guildChats;
 
@@ -2601,6 +2604,7 @@ namespace mmo
 		void luaGmWorldPort(const uint32 mapId, const float x, const float y, const float z, const float facing)
 		{
 			BotSession& session = *g_runtime->session;
+			const size_t notices = g_runtime->worldNotices.size();
 			session.GetRealm().CheatWorldPort(mapId, Vector3(x, y, z), facing);
 
 			// The session takes the new position and lands once the teleport is acked, or - across
@@ -2614,6 +2618,11 @@ namespace mmo
 				if (context.IsWorldReady() && context.GetCurrentMapId() == mapId
 					&& (context.GetPosition() - target).GetSquaredLength() < 1.0f)
 				{
+					break;
+				}
+				if (g_runtime->worldNotices.size() > notices && g_runtime->worldNotices.back() >= game::world_notice::ServicesUnavailable)
+				{
+					// The realm refused it.
 					break;
 				}
 				pumpChecked();
@@ -3015,6 +3024,7 @@ namespace mmo
 				luabind::def_lambda("ArrivalMaxHealth", &luaArrivalMaxHealth),
 				luabind::def_lambda("OnNextSwitch", &luaOnNextSwitch),
 				luabind::def_lambda("SendMail", &luaSendMail),
+				luabind::def_lambda("ReleaseSpirit", []() { g_runtime->session->GetRealm().SendReviveRequest(); }),
 				luabind::def_lambda("RequestMails", &luaRequestMails),
 				luabind::def_lambda("GetMailCount", &luaGetMailCount),
 				luabind::def_lambda("TakeMailMoney", &luaTakeMailMoney),
@@ -3186,6 +3196,8 @@ namespace mmo
 				luabind::def_lambda("GetLastSystemMessage", []() { return g_runtime->systemMessages.empty() ? std::string() : g_runtime->systemMessages.back(); }),
 				luabind::def_lambda("GetWhisperCount", []() { return static_cast<uint32>(g_runtime->whispers.size()); }),
 				luabind::def_lambda("GetLastWhisper", []() { return g_runtime->whispers.empty() ? std::string() : g_runtime->whispers.back(); }),
+				luabind::def_lambda("GetWorldNoticeCount", []() { return static_cast<uint32>(g_runtime->worldNotices.size()); }),
+				luabind::def_lambda("GetLastWorldNotice", []() { return g_runtime->worldNotices.empty() ? -1 : static_cast<int32>(g_runtime->worldNotices.back()); }),
 				luabind::def_lambda("GetGuildChatCount", []() { return static_cast<uint32>(g_runtime->guildChats.size()); }),
 				luabind::def_lambda("GetLastGuildChat", []() { return g_runtime->guildChats.empty() ? std::string() : g_runtime->guildChats.back(); }),
 				luabind::def_lambda("GetSayCount", &luaGetSayCount),
@@ -3445,8 +3457,9 @@ namespace mmo
 		const scoped_connection tradeClosedRecorder { realm.TradeClosed.connect(
 			[&runtime](uint8) { runtime.isTrading = false; }) };
 		const scoped_connection worldNoticeRecorder { realm.WorldNotice.connect(
-			[&transcript](const uint8 notice)
+			[&transcript, &runtime](const uint8 notice)
 			{
+				runtime.worldNotices.push_back(notice);
 				transcript.Event("world_notice", { { "notice", static_cast<uint32>(notice) } });
 			}) };
 		const scoped_connection attackStartedRecorder { realm.AttackStarted.connect(

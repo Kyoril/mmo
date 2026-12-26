@@ -158,6 +158,16 @@ CREATE TABLE `account_deletion_progress` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+DROP TABLE IF EXISTS `mail_drafts`;
+
+CREATE TABLE `mail_drafts` (
+  `sender` bigint unsigned NOT NULL,
+  `draft` bigint unsigned NOT NULL,
+  `created_at` bigint unsigned NOT NULL,
+  PRIMARY KEY (`sender`, `draft`),
+  KEY `idx_mail_drafts_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 DROP TABLE IF EXISTS `history`;
 
 CREATE TABLE `history` (
@@ -173,6 +183,7 @@ INSERT INTO `history` (`id`) VALUES ('20261222_1_account_tutorial');
 INSERT INTO `history` (`id`) VALUES ('20261225_1_worker');
 INSERT INTO `history` (`id`) VALUES ('20261225_2_account_deletion');
 INSERT INTO `history` (`id`) VALUES ('20261226_1_character_session');
+INSERT INTO `history` (`id`) VALUES ('20261227_1_mail_drafts');
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

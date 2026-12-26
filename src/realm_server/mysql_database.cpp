@@ -2437,21 +2437,56 @@ namespace mmo
 	{
 		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
 
-		MailCreationResult creationResult;
+		return WriteMail(draft, GetCharacterIdByName(draft.recipientName));
+	}
 
-		// Resolve the recipient by name
-		const auto recipientId = GetCharacterIdByName(draft.recipientName);
-		if (!recipientId)
+	MailCreationResult MySQLDatabase::ReturnMail(const MailDraft& draft)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		return WriteMail(draft, draft.senderGuid);
+	}
+
+	bool MySQLDatabase::DeleteOldMailDrafts(const uint64 before)
+	{
+		std::lock_guard<std::recursive_mutex> dbLock(m_databaseMutex);
+		if (!m_connection.Execute(std::format("DELETE FROM `mail_drafts` WHERE `created_at` < {0};", before)))
 		{
-			creationResult.result = mail_result::RecipientNotFound;
-			return creationResult;
+			PrintDatabaseError();
+			return false;
 		}
+		return true;
+	}
 
+	MailCreationResult MySQLDatabase::WriteMail(const MailDraft& draft, const std::optional<uint64> recipientId)
+	{
+		constexpr int duplicateEntry = 1062;
+
+		MailCreationResult creationResult;
 		try
 		{
 			mysql::Transaction transaction(m_connection);
 
+			// The number comes first: if somebody else is writing the same draft at the moment, this waits until that is decided. It has to be
+			// asked before the recipient, who may be gone since the first time.
 			const uint64 now = static_cast<uint64>(::time(nullptr));
+			if (!m_connection.Execute(std::format("INSERT INTO `mail_drafts` (`sender`, `draft`, `created_at`) VALUES ({0}, {1}, {2});", draft.senderGuid, draft.id, now)))
+			{
+				if (m_connection.GetErrorCode() == duplicateEntry)
+				{
+					creationResult.result = mail_result::Ok;
+					creationResult.recipientId = recipientId.value_or(0);
+					return creationResult;
+				}
+				PrintDatabaseError();
+				throw mysql::Exception(m_connection.GetErrorMessage());
+			}
+
+			if (!recipientId)
+			{
+				creationResult.result = mail_result::RecipientNotFound;
+				return creationResult;
+			}
+
 			if (!m_connection.Execute(std::format(
 				"INSERT INTO `mail` (`sender`, `sender_name`, `recipient`, `subject`, `body`, `money`, `cod`, `sent_at`, `expires_at`, `read_flag`) "
 				"VALUES ({0}, '{1}', {2}, '{3}', '{4}', {5}, 0, {6}, {7}, 0)"

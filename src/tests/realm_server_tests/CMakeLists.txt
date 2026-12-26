@@ -51,6 +51,8 @@ target_sources(realm_server_tests PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/kept_saves_writer.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/character_administration.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/follow_links.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/hub_wait.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/map_change.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/whisper.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/realm_state.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../../realm_server/sessions/dungeon_exit.cpp

@@ -2025,8 +2025,7 @@ namespace mmo
 			return;
 		}
 
-		// Teleport to different map
-		OnTeleporting();
+		// To a different map. The unit stays as it is until there is a place for it.
 		if (m_netUnitWatcher)
 		{
 			m_netUnitWatcher->OnTeleport(mapId, position, facing);

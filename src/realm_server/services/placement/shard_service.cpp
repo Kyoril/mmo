@@ -46,6 +46,139 @@ namespace mmo
 		ServeQueue();
 	}
 
+	void ShardService::HoldInGame(const PlacementRequest& request, std::function<void(bool isHeld)> callback)
+	{
+		Assignment assignment;
+		assignment.request = request;
+		assignment.isHold = true;
+		assignment.callback = [callback = std::move(callback)](const LoginResult& result) { callback(std::holds_alternative<Placement>(result)); };
+		const InstanceId before = m_directory.GetReservation(request.characterGuid);
+		DropWaiting(request.characterGuid);
+		Hold(std::move(assignment));
+		ServeFreedPlace(request.characterGuid, before);
+	}
+
+	bool ShardService::HoldIn(const uint64 characterGuid, const InstanceId shard)
+	{
+		const std::optional<ShardDirectory::Location> location = m_directory.Locate(shard);
+		if (!location || location->state == ShardState::Creating)
+		{
+			return false;
+		}
+
+		const InstanceId before = m_directory.GetReservation(characterGuid);
+		DropWaiting(characterGuid);
+		ReserveForDeparture(characterGuid, shard);
+		m_departures[characterGuid] = m_now() + HeldPlaceTime;
+		ServeFreedPlace(characterGuid, before);
+		return true;
+	}
+
+	void ShardService::ServeFreedPlace(const uint64 characterGuid, const InstanceId& before)
+	{
+		if (!before.is_nil() && m_directory.GetReservation(characterGuid) != before)
+		{
+			ServeQueue();
+		}
+	}
+
+	void ShardService::DropHeld(const uint64 characterGuid)
+	{
+		if (ForgetDeparture(characterGuid))
+		{
+			m_directory.ClearReservation(characterGuid);
+			ServeQueue();
+		}
+	}
+
+	bool ShardService::CanHostDungeon(const uint64 characterGuid, const MapId mapId) const
+	{
+		return ChooseNode(m_directory.BuildNodes(mapId, characterGuid), 0).has_value();
+	}
+
+	void ShardService::Hold(Assignment assignment)
+	{
+		const PlacementRequest& request = assignment.request;
+		const uint64 characterGuid = request.characterGuid;
+		if (ForgetDeparture(characterGuid))
+		{
+			m_directory.ClearReservation(characterGuid);
+		}
+
+		const std::optional<ShardDirectory::Location> place = m_directory.Locate(m_directory.GetReservation(characterGuid));
+		if (place && place->mapId == request.mapId && place->state != ShardState::Draining)
+		{
+			assignment.callback(Placement{ place->node, m_directory.GetReservation(characterGuid) });
+			return;
+		}
+
+		const InGamePlan plan = PlanInGame(BuildInput(request, GetGroupInfo(request)));
+		if (const auto* join = std::get_if<JoinShard>(&plan))
+		{
+			const InstanceId shard = join->id;
+			ReserveForDeparture(characterGuid, shard);
+			if (m_directory.Locate(shard)->state == ShardState::Creating)
+			{
+				m_waiting[shard].push_back(std::move(assignment));
+			}
+			else
+			{
+				Answer(assignment, shard);
+			}
+		}
+		else if (const auto* open = std::get_if<OpenShard>(&plan))
+		{
+			const MapId mapId = request.mapId;
+			const InstanceId shard = m_directory.AddShard(mapId, open->node, m_now());
+			ReserveForDeparture(characterGuid, shard);
+			m_waiting[shard].push_back(std::move(assignment));
+			OrderShard(open->node, shard, mapId);
+		}
+		else
+		{
+			WLOG("No world node hosts map " << request.mapId << " for character " << log_hex_digit(characterGuid) << ", which stays where it is");
+			assignment.callback(NoNode{});
+		}
+	}
+
+	void ShardService::ReserveForDeparture(const uint64 characterGuid, const InstanceId shard)
+	{
+		CancelMove(characterGuid);
+		m_heldFor.erase(characterGuid);
+		m_directory.Reserve(characterGuid, shard);
+		m_departures[characterGuid] = 0;
+	}
+
+	bool ShardService::ForgetDeparture(const uint64 characterGuid)
+	{
+		if (m_departures.erase(characterGuid) == 0)
+		{
+			return false;
+		}
+		DropWaiting(characterGuid);
+		return true;
+	}
+
+	void ShardService::ForgetLostDepartures()
+	{
+		std::erase_if(m_departures, [this](const auto& entry) { return m_directory.GetReservation(entry.first).is_nil(); });
+	}
+
+	void ShardService::UpdateDepartures()
+	{
+		const GameTime now = m_now();
+		std::erase_if(m_departures, [this, now](const auto& entry)
+		{
+			if (entry.second == 0 || now < entry.second)
+			{
+				return false;
+			}
+
+			m_directory.ClearReservation(entry.first);
+			return true;
+		});
+	}
+
 	void ShardService::PlaceAtLogin(const PlacementRequest& request, LoginCallback callback)
 	{
 		Assignment assignment;
@@ -80,6 +213,7 @@ namespace mmo
 		}
 
 		CancelMove(characterGuid);
+		ForgetDeparture(characterGuid);
 		m_heldFor.erase(characterGuid);
 		m_directory.Reserve(characterGuid, shard);
 		RequestMove(characterGuid, m_moves.insert_or_assign(characterGuid, Move{ shard, MoveOrigin::Ordered, MoveKind::Now }).first->second);
@@ -302,6 +436,7 @@ namespace mmo
 		m_retiring.erase(node);
 		std::vector<Assignment> waiting;
 		const std::vector<InstanceId> lost = m_directory.RemoveNode(node);
+		ForgetLostDepartures();
 
 		// Without another host, the retiring node is needed again. This comes before anybody is assigned.
 		std::vector<NodeId> needed;
@@ -343,6 +478,7 @@ namespace mmo
 	void ShardService::OnShardFailed(const InstanceId id)
 	{
 		m_directory.RemoveShard(id);
+		ForgetLostDepartures();
 		for (const auto& [node, retiring] : m_retiring)
 		{
 			if (retiring.replacements.contains(id))
@@ -367,6 +503,7 @@ namespace mmo
 		ILOG("Shard " << id << " is closed");
 		EndClosing(id);
 		m_directory.RemoveShard(id);
+		ForgetLostDepartures();
 		Reassign(TakeWaiting(id), false);
 		ServeQueue();
 	}
@@ -414,6 +551,7 @@ namespace mmo
 			return true;
 		});
 
+		UpdateDepartures();
 		UpdateMerging();
 		ServeQueue();
 		UpdateClosings();
@@ -500,7 +638,8 @@ namespace mmo
 	{
 		const InstanceId shard = m_directory.GetShardOf(characterGuid);
 		const auto closing = m_closings.find(shard);
-		if (closing == m_closings.end() || !m_arrived.contains(characterGuid) || m_moves.contains(characterGuid))
+		if (closing == m_closings.end() || !m_arrived.contains(characterGuid) || m_moves.contains(characterGuid) ||
+			m_departures.contains(characterGuid))
 		{
 			return false;
 		}
@@ -613,7 +752,10 @@ namespace mmo
 			for (const uint64 guid : m_directory.GetPlayersIn(id))
 			{
 				// Whoever is on the way out has a place already.
-				if (const auto move = m_moves.find(guid); move == m_moves.end() || ids.contains(move->second.target))
+				const auto move = m_moves.find(guid);
+				const bool isLeaving = (move != m_moves.end() && !ids.contains(move->second.target)) ||
+					(m_departures.contains(guid) && !ids.contains(m_directory.GetReservation(guid)));
+				if (!isLeaving)
 				{
 					characters.insert(guid);
 				}
@@ -956,6 +1098,7 @@ namespace mmo
 					Reopen(id);
 					break;
 				}
+				ForgetDeparture(guid);
 				m_directory.Reserve(guid, place);
 				m_heldFor[guid] = id;
 			}
@@ -1071,7 +1214,7 @@ namespace mmo
 			{
 				const InstanceId target = m_directory.GetReservation(guid);
 				const auto move = m_moves.find(guid);
-				if (!m_arrived.contains(guid) || target.is_nil() || (move != m_moves.end() && move->second.kind != MoveKind::WhenFree) ||
+				if (!m_arrived.contains(guid) || target.is_nil() || m_departures.contains(guid) || (move != m_moves.end() && move->second.kind != MoveKind::WhenFree) ||
 					sent[target] >= ForcedMovesPerSecond)
 				{
 					continue;
@@ -1210,11 +1353,18 @@ namespace mmo
 
 	void ShardService::Assign(Assignment assignment)
 	{
+		if (assignment.isHold)
+		{
+			Hold(std::move(assignment));
+			return;
+		}
+
 		const PlacementRequest& request = assignment.request;
 
-		// Whoever was sent somewhere goes there. A place in another shard than the closing one is
-		// used, unless the group is still inside.
+		// Whoever was sent somewhere goes there, and whoever left its map for a held place gets it. A place in
+		// another shard than the closing one is used, unless the group is still inside.
 		const bool isMoving = m_moves.contains(request.characterGuid);
+		const bool isDeparting = m_departures.contains(request.characterGuid);
 		const bool hasHeldPlace = m_heldFor.contains(request.characterGuid);
 		const InstanceId held = m_directory.GetReservation(request.characterGuid);
 		BeginPlacement(request.characterGuid);
@@ -1222,9 +1372,9 @@ namespace mmo
 		const GroupInfo group = GetGroupInfo(request);
 		if (const std::optional<ShardDirectory::Location> place = m_directory.Locate(held);
 			place && place->mapId == request.mapId && place->state != ShardState::Draining &&
-			(isMoving || (hasHeldPlace && !m_closings.contains(group.shard))))
+			(isMoving || isDeparting || (hasHeldPlace && !m_closings.contains(group.shard))))
 		{
-			Admit(std::move(assignment), held, isMoving ? "move" : "closing");
+			Admit(std::move(assignment), held, isMoving ? "move" : isDeparting ? "held" : "closing");
 			return;
 		}
 
@@ -1322,8 +1472,13 @@ namespace mmo
 		Answer(assignment, shard);
 	}
 
-	void ShardService::Answer(const Assignment& assignment, const InstanceId shard) const
+	void ShardService::Answer(const Assignment& assignment, const InstanceId shard)
 	{
+		if (assignment.isHold)
+		{
+			m_departures[assignment.request.characterGuid] = m_now() + HeldPlaceTime;
+		}
+
 		const GroupInfo group = GetGroupInfo(assignment.request);
 		const PlacementRequest& request = assignment.request;
 		const bool isApart = !group.shard.is_nil() && group.shard != shard &&
@@ -1380,7 +1535,9 @@ namespace mmo
 
 		// Wherever the character goes now, it left the node that was asked to send it. A place held
 		// because its shard closes stays.
-		if (m_moves.erase(characterGuid) > 0 && !m_heldFor.contains(characterGuid))
+		const bool wasMoving = m_moves.erase(characterGuid) > 0;
+		const bool wasDeparting = m_departures.erase(characterGuid) > 0;
+		if ((wasMoving || wasDeparting) && !m_heldFor.contains(characterGuid))
 		{
 			m_directory.ClearReservation(characterGuid);
 		}
@@ -1431,7 +1588,7 @@ namespace mmo
 	{
 		const InstanceId currentId = m_directory.GetShardOf(characterGuid);
 		const std::optional<ShardDirectory::Location> current = m_directory.Locate(currentId);
-		if (!current || !m_arrived.contains(characterGuid) || m_closings.contains(currentId))
+		if (!current || !m_arrived.contains(characterGuid) || m_closings.contains(currentId) || m_departures.contains(characterGuid))
 		{
 			return InstanceId{};
 		}

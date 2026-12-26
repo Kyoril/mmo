@@ -94,7 +94,7 @@ namespace mmo
 		});
 	}
 
-	PacketParseResult OperationsModule::OnGmShutdown(const Player& player, game::IncomingPacket& packet)
+	PacketParseResult OperationsModule::OnGmShutdown(Player& player, game::IncomingPacket& packet)
 	{
 		uint8 action = 0;
 		uint32 delaySeconds = 0;
@@ -107,6 +107,11 @@ namespace mmo
 		if (!player.HasGMLevel(gm_level::Operator))
 		{
 			WLOG("Account " << account << " attempted to schedule a realm shutdown without operator rights");
+			return PacketParseResult::Pass;
+		}
+
+		if (player.RefuseWithoutServices())
+		{
 			return PacketParseResult::Pass;
 		}
 
@@ -155,7 +160,7 @@ namespace mmo
 	}
 
 #if MMO_WITH_DEV_COMMANDS
-	PacketParseResult OperationsModule::OnCheatSetTimeOfDay(const Player& player, game::IncomingPacket& packet)
+	PacketParseResult OperationsModule::OnCheatSetTimeOfDay(Player& player, game::IncomingPacket& packet)
 	{
 		uint8 reset = 0;
 		uint32 timeOfDay = 0;
@@ -169,6 +174,11 @@ namespace mmo
 		if (!player.HasGMLevel(gm_level::Gm))
 		{
 			WLOG("Player " << name << " attempted to set the time of day without sufficient privileges");
+			return PacketParseResult::Pass;
+		}
+
+		if (player.RefuseWithoutServices())
+		{
 			return PacketParseResult::Pass;
 		}
 
@@ -196,7 +206,7 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
-	PacketParseResult OperationsModule::OnCheatSetSubsystem(const Player& player, game::IncomingPacket& packet)
+	PacketParseResult OperationsModule::OnCheatSetSubsystem(Player& player, game::IncomingPacket& packet)
 	{
 		uint8 subsystem = 0;
 		uint8 enabled = 0;
@@ -209,6 +219,11 @@ namespace mmo
 		if (!player.HasGMLevel(gm_level::Gm))
 		{
 			WLOG("Player " << name << " attempted to toggle a subsystem without sufficient privileges");
+			return PacketParseResult::Pass;
+		}
+
+		if (player.RefuseWithoutServices())
+		{
 			return PacketParseResult::Pass;
 		}
 

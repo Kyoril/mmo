@@ -16,6 +16,9 @@ namespace mmo
 	struct TestRoute final : IBusRoute
 	{
 		std::deque<std::vector<char>> packets;
+		bool isConnected = true;
+
+		[[nodiscard]] bool IsConnected() const override { return isConnected; }
 
 		void Send(const RemoteMessage& message) override
 		{

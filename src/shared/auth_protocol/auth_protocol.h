@@ -31,7 +31,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x00000016;
+		constexpr uint32 ProtocolVersion = 0x00000017;
 
 		/// Largest payload, in bytes, that a single incoming auth packet may announce.
 		///
@@ -212,7 +212,8 @@ namespace mmo
 				/// is written, 1 somebody else has the character by now, 2 the database could not write it.
 				SaveDone,
 
-				/// Sent as response to a MailDraft request. Payload: uint64 characterGuid, uint8 result (mail_result).
+				/// Sent as response to a MailDraft. Like SaveDone, it also says that the node need not keep the mail any longer.
+				/// Payload: uint64 characterGuid, uint64 save, uint8 result (mail_result).
 				MailDraftResult,
 
 				/// Sent as response to a MailTakeMoney request. Payload: uint64 characterGuid, uint64 mailId, uint8 result, uint32 money.
@@ -308,6 +309,10 @@ namespace mmo
 
 				/// A worker is done with KeptSaves, whatever became of them. Payload: KeptStay.
 				KeptSavesDone,
+
+				/// Answer to TeleportRequest of the node: whether there is a place for the character. Only then may the node let it go.
+				/// Payload: uint64 characterGuid, uint32 number, uint8 isGranted.
+				TeleportAnswer,
 			};
 		}
 
@@ -341,6 +346,9 @@ namespace mmo
 
 				QuestData,
 
+				/// Asks for a place for a character that is to go to another map, or to another instance of its own. It stays until
+				/// TeleportAnswer comes. Payload: uint64 characterGuid, uint32 number (a newer one replaces the question before),
+				/// uint32 mapId, 3 x float position, float facing, uint8 landsSafely.
 				TeleportRequest,
 
 				CharacterLocationResponse,
@@ -353,8 +361,8 @@ namespace mmo
 				/// Delete specific inventory items by slot.
 				DeleteInventoryItems,
 
-				/// Sent to persist a new mail whose money and items were escrowed on the world node.
-				/// Payload: MailDraft.
+				/// Sent to persist a new mail whose money and items were escrowed on the world node. Kept like the other saves until
+				/// MailDraftResult arrives. Payload: uint64 save, uint64 characterGuid, MailDraft.
 				MailDraft,
 
 				/// Sent to take the money out of a mail. Payload: uint64 characterGuid, uint64 mailId.

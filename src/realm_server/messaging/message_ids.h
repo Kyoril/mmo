@@ -133,6 +133,9 @@ namespace mmo
 		NodeKnown,
 		NodeGone,
 		NodeLinkLost,
+		HoldPlace,
+		PlaceHeld,
+		DropHeldPlace,
 
 		AskRealmState = 700,
 		RealmStateKnown,

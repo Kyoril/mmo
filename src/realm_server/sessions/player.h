@@ -28,7 +28,7 @@
 #include <vector>
 #include <set>
 
-#include "instance_override.h"
+#include "map_change.h"
 #include "services/placement/placement_messages.h"
 #include "game/action_button.h"
 #include "game/mail.h"
@@ -55,6 +55,7 @@ namespace mmo
 	class World;
 	class FollowLinks;
 	class GroupSessions;
+	class HubWait;
 	class MessageBus;
 	enum class WhisperResult : uint8;
 
@@ -80,7 +81,8 @@ namespace mmo
 			RealmModules &modules,
 			MessageBus &messageBus,
 			const GroupSessions &groupSessions,
-			const FollowLinks &followLinks);
+			const FollowLinks &followLinks,
+			HubWait &hubWait);
 
 		/// Disconnects the player if still connected.
 		///
@@ -176,6 +178,11 @@ namespace mmo
 		/// Gets the active character class id.
 		[[nodiscard]] uint32 GetCharacterClass() const { return m_characterData->classId; }
 
+		/// The world node wants to send the character to another map, or to another instance of its own. It is let go as soon as
+		/// placement holds a place, and stays otherwise.
+		/// @param question What the node has said. The rest is filled in.
+		void ChangeMap(MapChange::Question question);
+
 		/// Initializes a character transfer to a new map.
 		bool InitializeTransfer(uint32 map, const Vector3 &location, float o, bool shouldLeaveNode = false, bool landsSafely = false);
 
@@ -227,6 +234,12 @@ namespace mmo
 		/// Initializes the session by providing a session key. The connection to the client will
 		/// be encrypted from here on.
 		void InitializeSession(const BigNumber &sessionKey);
+
+		/// Asks the login server whether the client is who it says.
+		void VerifyClient();
+
+		/// Asks for the character, and goes on with loading it.
+		void ClaimCharacter(uint64 guid);
 
 		/// The gate has answered, or did not in time.
 		void OnSessionVerified(const std::optional<SessionVerified>& answer);
@@ -402,6 +415,9 @@ namespace mmo
 		/// Shows the loading screen at the client.
 		void SendTransferPending(uint32 mapId);
 
+		/// Gets the instance of the player a game master follows, if it is one of this map.
+		[[nodiscard]] std::optional<InstanceId> GetFollowedInstance(MapId map) const;
+
 		/// The world node did not take the character. Tries another place once, then gives up.
 		void OnJoinRefused(bool login);
 
@@ -425,6 +441,9 @@ namespace mmo
 
 		/// Tells the client once why it was not placed with its group, if that is so.
 		void SendWorldNotice();
+
+		/// Sends the player a notice right away.
+		void SendNotice(game::world_notice::Type notice);
 
 		/// There is no way into the world: sends the client back to its character list.
 		void OnEnterMapFailed(bool login);
@@ -564,6 +583,20 @@ namespace mmo
 			return {*this, opCode};
 		}
 
+		/// Registers a handler of something the player asks of a service. While the services are away the player
+		/// is told so instead.
+		[[nodiscard]] PacketHandlerRegistrationHandle RegisterServiceHandler(const uint16 opCode, PacketHandler handler)
+		{
+			return RegisterAutoPacketHandler(opCode, [this, handler = std::move(handler)](game::IncomingPacket& packet)
+			{
+				return RefuseWithoutServices() ? PacketParseResult::Pass : handler(packet);
+			});
+		}
+
+		/// Tells the player that something is not possible now, if the services are away.
+		/// @returns false if the services can be reached.
+		bool RefuseWithoutServices();
+
 		/// Clears a packet handler so that the opcode is no longer handled.
 		void ClearPacketHandler(uint16 opCode);
 
@@ -665,8 +698,8 @@ namespace mmo
 		/// Whether the client shows that its shard closes.
 		bool m_isClosingShown = false;
 
-		/// Instance the next transfer must join (GM port to a player), consumed by OnMoveWorldPortAck.
-		std::optional<InstanceOverride> m_pendingInstanceOverride;
+		/// The change of the map the character has asked for, and the instance it must join there (GM port to a player).
+		MapChange m_mapChange;
 
 		/// True while the character is in an instance it joined through an override: no dungeon
 		/// binding is stored for it, so a visiting GM never rebinds their own group or themselves.
@@ -674,6 +707,9 @@ namespace mmo
 
 		/// What to tell the client about the current placement once it is in the world.
 		std::optional<game::world_notice::Type> m_worldNotice;
+
+		/// Between two notices that the services are away.
+		NoticeInterval m_awayNotice{ constants::OneSecond * 2 };
 
 		Vector3 m_transferPosition{};
 		float m_transferFacing = 0.0f;
@@ -745,6 +781,9 @@ namespace mmo
 
 
 		MessageBus &m_messageBus;
+
+		/// Where a login waits while the services are away.
+		HubWait &m_hubWait;
 
 		/// The groups of the characters this worker plays.
 		const GroupSessions &m_groupSessions;

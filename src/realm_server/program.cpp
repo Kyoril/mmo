@@ -250,11 +250,12 @@ namespace mmo
 				isLoggedIn = true;
 			});
 			hubConnector.peersChanged.connect([&peerLinks](const std::vector<KnownPeer>& peers) { peerLinks.SetPeers(peers); });
-			hubConnector.hubLost.connect([&exitCode, &worker]()
+			hubConnector.hubLost.connect([]() { WLOG("The hub is lost. The players of this worker go on playing without its services until it returns"); });
+			hubConnector.hubReplaced.connect([&exitCode, &worker]()
 			{
 				// The realm goes on without its state, so everybody has to log in again. A new process does that best; the
 				// exit code tells whoever watches over this one to start it.
-				ELOG("The hub is lost - saving characters before stopping");
+				ELOG("The hub has forgotten this worker - saving characters before stopping");
 				exitCode = 1;
 				worker->StopWhenSaved();
 			});

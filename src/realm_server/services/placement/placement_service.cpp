@@ -60,6 +60,11 @@ namespace mmo
 		{
 			OnPlace(sender.GetWorker(), request, answer);
 		});
+		m_bus.Answer<HoldPlace>(Self, [this](const Endpoint sender, const HoldPlace& request, const std::function<void(PlaceHeld)>& answer)
+		{
+			OnHold(sender.GetWorker(), request, answer);
+		});
+		HandleSession<DropHeldPlace>([this](const DropHeldPlace& message) { m_shards.DropHeld(message.character); });
 		HandleSession<CharacterArrived>([this](const CharacterArrived& message)
 		{
 			m_shards.OnEntered(message.character);
@@ -158,17 +163,7 @@ namespace mmo
 			return;
 		}
 
-		PlacementRequest place;
-		place.characterGuid = request.character;
-		place.mapId = request.map;
-		place.locale = locale;
-		place.isGameMaster = request.isGameMaster != 0;
-		if (const GroupPlacement::KnownGroup* const group = m_groups.FindGroupOf(request.character))
-		{
-			place.groupLeader = group->leader;
-			place.groupMembers = group->members;
-		}
-
+		const PlacementRequest place = MakeRequest(request.character, request.map, request.locale, request.isGameMaster != 0);
 		if (!request.isLogin)
 		{
 			m_shards.PlaceInGame(place, [answer](const std::optional<Placement>& placement)
@@ -192,6 +187,50 @@ namespace mmo
 			}
 			answer(placed);
 		});
+	}
+
+	PlacementRequest PlacementService::MakeRequest(const uint64 character, const MapId map, const uint8 locale, const bool isGameMaster) const
+	{
+		PlacementRequest request;
+		request.characterGuid = character;
+		request.mapId = map;
+		request.locale = static_cast<LocaleIndex>(locale);
+		request.isGameMaster = isGameMaster;
+		if (const GroupPlacement::KnownGroup* const group = m_groups.FindGroupOf(character))
+		{
+			request.groupLeader = group->leader;
+			request.groupMembers = group->members;
+		}
+		return request;
+	}
+
+	void PlacementService::OnHold(const WorkerId worker, const HoldPlace& request, const std::function<void(PlaceHeld)>& answer)
+	{
+		if (!FindSession(request.character, request.session, worker))
+		{
+			answer({ 0 });
+			return;
+		}
+
+		if (m_isDungeon(request.map))
+		{
+			PlaceCharacter visit;
+			visit.character = request.character;
+			visit.map = request.map;
+			visit.wanted = request.wanted;
+
+			// A dungeon has no limit, so there is nothing to hold.
+			const bool isRunning = m_shards.GetDirectory().LocateDungeon(m_dungeons.Choose(visit).instance).has_value();
+			answer({ isRunning || m_shards.CanHostDungeon(request.character, request.map) });
+			return;
+		}
+
+		if (!request.wanted.is_nil() && m_shards.HoldIn(request.character, request.wanted))
+		{
+			answer({ 1 });
+			return;
+		}
+		m_shards.HoldInGame(MakeRequest(request.character, request.map, request.locale, request.isGameMaster != 0), [answer](const bool isHeld) { answer({ isHeld }); });
 	}
 
 	void PlacementService::PlaceInDungeon(const PlaceCharacter& request, const PlacedAnswer& answer)

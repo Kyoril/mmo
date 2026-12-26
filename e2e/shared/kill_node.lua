@@ -17,6 +17,11 @@ function KillNodeAtPort(port)
 	KillProcess(port % 2 == 0 and "world" or "world2", "the world node at port " .. port)
 end
 
+-- Kills the realm server, which is the hub on a stack with workers.
+function KillHub()
+	KillProcess("realm", "the hub")
+end
+
 -- Kills the realm worker that listens for players on this port. The first one has the even port as well.
 function KillWorkerAtPort(port)
 	KillProcess(port % 2 == 0 and "worker1" or "worker2", "the worker at port " .. port)

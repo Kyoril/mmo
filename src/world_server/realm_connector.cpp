@@ -70,7 +70,8 @@ namespace mmo
 			m_saves.Clear();
 			AnnounceMaps();
 		});
-		m_links.realmLost.connect([this]() { DiscardWorld(); });
+		m_links.hubLost.connect([]() { WLOG("The hub is lost. This node goes on, but it opens and closes no shards until the hub returns"); });
+		m_links.realmReplaced.connect([this]() { DiscardWorld(); });
 		m_links.workerLinked.connect([this](const WorkerId worker)
 		{
 			if (m_subsystems)
@@ -186,6 +187,7 @@ namespace mmo
 		case auth::realm_world_packet::LocalChatMessage: return OnLocalChatMessage(worker, packet);
 		case auth::realm_world_packet::FetchCharacterLocation: return OnFetchCharacterLocation(worker, packet);
 		case auth::realm_world_packet::TeleportRequest: return OnTeleportRequest(worker, packet);
+		case auth::realm_world_packet::TeleportAnswer: return OnTeleportAnswer(worker, packet);
 		case auth::realm_world_packet::PlayerGroupChanged: return OnPlayerGroupChanged(worker, packet);
 		case auth::realm_world_packet::PlayerGuildChanged: return OnPlayerGuildChanged(worker, packet);
 		case auth::realm_world_packet::PlayerGroupLootMethodChanged: return OnPlayerGroupLootMethodChanged(worker, packet);
@@ -228,7 +230,7 @@ namespace mmo
 
 	void RealmConnector::DiscardWorld()
 	{
-		WLOG("Discarding the world of this node with " << m_playerManager.GetCharacterGuids().size() << " players: the realm is lost");
+		WLOG("Discarding the world of this node with " << m_playerManager.GetCharacterGuids().size() << " players: the realm has forgotten it");
 		RemoveAllPlayers();
 		for (const ReservedCharacters::Reservation& reservation : m_reservedCharacters.TakeAll())
 		{
@@ -358,13 +360,14 @@ namespace mmo
 			});
 	}
 
-	void RealmConnector::SendTeleportRequest(uint64 characterGuid, uint32 mapId, const Vector3& position, const Radian& facing, const bool landsSafely)
+	void RealmConnector::SendTeleportRequest(uint64 characterGuid, const uint32 number, uint32 mapId, const Vector3& position, const Radian& facing, const bool landsSafely)
 	{
-		SendAbout(characterGuid, [characterGuid, mapId, &position, &facing, landsSafely](auth::OutgoingPacket& outPacket)
+		SendAbout(characterGuid, [characterGuid, number, mapId, &position, &facing, landsSafely](auth::OutgoingPacket& outPacket)
 			{
 				outPacket.Start(auth::world_realm_packet::TeleportRequest);
 				outPacket
 					<< io::write<uint64>(characterGuid)
+					<< io::write<uint32>(number)
 					<< io::write<uint32>(mapId)
 					<< io::write<float>(position.x)
 					<< io::write<float>(position.y)
@@ -1241,6 +1244,29 @@ namespace mmo
 		return PacketParseResult::Pass;
 	}
 
+	PacketParseResult RealmConnector::OnTeleportAnswer(const WorkerId worker, auth::IncomingPacket& packet)
+	{
+		uint64 characterId = 0;
+		uint32 number = 0;
+		uint8 isGranted = 0;
+		if (!(packet >> io::read<uint64>(characterId) >> io::read<uint32>(number) >> io::read<uint8>(isGranted)))
+		{
+			ELOG("Failed to read TeleportAnswer packet from realm");
+			return PacketParseResult::Disconnect;
+		}
+
+		if (IsOfOther(worker, characterId))
+		{
+			return PacketParseResult::Pass;
+		}
+
+		if (const std::shared_ptr<Player> player = m_playerManager.GetPlayerByCharacterGuid(characterId))
+		{
+			player->OnMapTransferAnswered(number, isGranted != 0);
+		}
+		return PacketParseResult::Pass;
+	}
+
 	PacketParseResult RealmConnector::OnPlayerGroupChanged(const WorkerId worker, auth::IncomingPacket& packet)
 	{
 		uint64 characterId, groupId;
@@ -1277,12 +1303,7 @@ namespace mmo
 
 	void RealmConnector::SendMailDraft(const MailDraft& draft)
 	{
-		SendAbout(draft.senderGuid, [&draft](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::world_realm_packet::MailDraft);
-				outPacket << draft;
-				outPacket.Finish();
-			});
+		SendSave(draft.senderGuid, auth::world_realm_packet::MailDraft, 0, [&draft](io::Writer& writer) { writer << draft; });
 	}
 
 	void RealmConnector::SendMailTakeMoney(uint64 characterGuid, uint64 mailId)
@@ -1325,12 +1346,16 @@ namespace mmo
 	PacketParseResult RealmConnector::OnMailDraftResult(const WorkerId worker, auth::IncomingPacket& packet)
 	{
 		uint64 characterGuid = 0;
+		uint64 number = 0;
 		uint8 result = 0;
-		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint8>(result)))
+		if (!(packet >> io::read<uint64>(characterGuid) >> io::read<uint64>(number) >> io::read<uint8>(result)))
 		{
 			ELOG("Failed to read MAIL_DRAFT_RESULT packet");
 			return PacketParseResult::Disconnect;
 		}
+
+		// Together with telling the player: if the worker was lost in between, somebody else would write a mail whose content the player has back.
+		m_saves.OnSaveDone(characterGuid, number);
 
 		if (IsOfOther(worker, characterGuid))
 		{

@@ -2120,6 +2120,9 @@ namespace mmo
 
 	void Player::OnKilled(GameUnitS* killer)
 	{
+		// Whoever dies in front of a portal does not go through it.
+		m_departure.Cancel();
+
 		EndCutscene(cutscene_end_reason::Cancelled);
 
 		// Fires exactly once per death (GameUnitS::Damage only reaches OnKilled on the health
@@ -3776,18 +3779,37 @@ namespace mmo
 		// Releasing the body discards any pending revive offer from another player.
 		ClearPendingRevive();
 
-		// For now, we simply reset the player health back to the maximum health value.
-		// We will need to teleport the player back to it's binding point once teleportation is supported!
-		m_character->Set<uint32>(object_fields::Health, m_character->Get<uint32>(object_fields::MaxHealth) / 2);
-		if (m_character->Get<uint32>(object_fields::MaxMana) > 1)
+		ReviveAt(m_character->GetBindMap(), m_character->GetBindPosition(), m_character->GetBindFacing(), [this]()
+			{
+				m_character->Set<uint32>(object_fields::Health, m_character->Get<uint32>(object_fields::MaxHealth) / 2);
+				if (m_character->Get<uint32>(object_fields::MaxMana) > 1)
+				{
+					m_character->Set<uint32>(object_fields::Mana, m_character->Get<uint32>(object_fields::MaxMana) / 2);
+				}
+			});
+	}
+
+	void Player::ReviveAt(const uint32 mapId, const Vector3& position, const Radian& facing, std::function<void()> setHealth)
+	{
+		const auto revive = [this, setHealth = std::move(setHealth)]()
+			{
+				if (!m_character->IsAlive())
+				{
+					setHealth();
+					m_character->StartRegeneration();
+					m_character->OnResurrected();
+				}
+			};
+
+		if (mapId != m_worldInstance->GetMapId())
 		{
-			m_character->Set<uint32>(object_fields::Mana, m_character->Get<uint32>(object_fields::MaxMana) / 2);
+			// Alive in the middle of whatever killed it, it would only die again if there is no place for it.
+			BeginMapTransfer(mapId, position, facing, false, revive);
+			return;
 		}
 
-		m_character->StartRegeneration();
-		m_character->OnResurrected();
-
-		m_character->Teleport(m_character->GetBindMap(), m_character->GetBindPosition(), m_character->GetBindFacing());
+		revive();
+		m_character->Teleport(mapId, position, facing);
 	}
 
 	void Player::OnReviveOffer(uint64 casterGuid, uint32 spellId, uint32 reviveHealth, uint32 mapId, const Vector3& position, const Radian& facing)
@@ -3850,13 +3872,10 @@ namespace mmo
 		}
 
 		// Bring the player back to life at the location the revive spell was cast.
-		const uint32 maxHealth = m_character->Get<uint32>(object_fields::MaxHealth);
-		m_character->Set<uint32>(object_fields::Health, std::min(reviveHealth, maxHealth));
-
-		m_character->StartRegeneration();
-		m_character->OnResurrected();
-
-		m_character->Teleport(reviveMap, revivePosition, reviveFacing);
+		ReviveAt(reviveMap, revivePosition, reviveFacing, [this, reviveHealth]()
+			{
+				m_character->Set<uint32>(object_fields::Health, std::min(reviveHealth, m_character->Get<uint32>(object_fields::MaxHealth)));
+			});
 	}
 
 	void Player::ClearPendingRevive()
@@ -5093,6 +5112,13 @@ namespace mmo
 	{
 		ASSERT(m_worldInstance);
 
+		if (mapId != m_worldInstance->GetMapId())
+		{
+			BeginMapTransfer(mapId, position, facing);
+			return;
+		}
+		m_departure.Cancel();
+
 		// The teleport ended any glide (GamePlayerS::OnTeleporting). A client that was gliding
 		// closes its glider.
 		if (m_glideValidator.IsActive())
@@ -5104,39 +5130,32 @@ namespace mmo
 		// A cutscene belongs to the place the character stood at
 		EndCutscene(cutscene_end_reason::Cancelled);
 
-		if (mapId == m_worldInstance->GetMapId())
-		{
-			const uint32 ackId = m_character->GenerateAckId();
+		const uint32 ackId = m_character->GenerateAckId();
 
-			// Generate pending movement change
-			PendingMovementChange change;
-			change.changeType = MovementChangeType::Teleport;
-			change.timestamp = GetAsyncTimeMs();
-			change.counter = ackId;
-			change.teleportInfo.x = position.x;
-			change.teleportInfo.y = position.y;
-			change.teleportInfo.z = position.z;
-			change.teleportInfo.o = facing.GetValueRadians();
-			m_character->PushPendingMovementChange(change);
-			++m_pendingTeleports;
+		// Generate pending movement change
+		PendingMovementChange change;
+		change.changeType = MovementChangeType::Teleport;
+		change.timestamp = GetAsyncTimeMs();
+		change.counter = ackId;
+		change.teleportInfo.x = position.x;
+		change.teleportInfo.y = position.y;
+		change.teleportInfo.z = position.z;
+		change.teleportInfo.o = facing.GetValueRadians();
+		m_character->PushPendingMovementChange(change);
+		++m_pendingTeleports;
 
-			// Send notification
-			SendPacket([this, ackId](game::OutgoingPacket& packet) {
+		// Send notification
+		SendPacket([this, ackId](game::OutgoingPacket& packet) {
 
-				const MovementInfo movementInfo = MakeTeleportArrival(m_character->GetMovementInfo());
+			const MovementInfo movementInfo = MakeTeleportArrival(m_character->GetMovementInfo());
 
-				packet.Start(game::realm_client_packet::MoveTeleportAck);
-				packet
-					<< io::write_packed_guid(this->m_character->GetGuid())
-					<< io::write<uint32>(ackId)
-					<< movementInfo;
-				packet.Finish();
-				});
-		}
-		else
-		{
-			BeginMapTransfer(mapId, position, facing);
-		}
+			packet.Start(game::realm_client_packet::MoveTeleportAck);
+			packet
+				<< io::write_packed_guid(this->m_character->GetGuid())
+				<< io::write<uint32>(ackId)
+				<< movementInfo;
+			packet.Finish();
+			});
 	}
 
 	void Player::RequestShardMove(const InstanceId& target, const auth::ShardMoveMode mode)
@@ -5260,6 +5279,22 @@ namespace mmo
 		}
 
 		const GameTime now = GetAsyncTimeMs();
+		if (m_departure.IsAsking())
+		{
+			// It is about to leave anyway. If it stays, the move goes on. One that has asked itself is over then, and the realm
+			// orders it again.
+			constexpr GameTime answerInterval = 100;
+			if (m_handOverTicket != 0 && now >= m_handOverDeadline)
+			{
+				GiveUpHandOver();
+			}
+			else
+			{
+				m_shardMoveTimer.SetEnd(now + answerInterval);
+			}
+			return;
+		}
+
 		if (IsMoveForced())
 		{
 			TryForcedMove(now);
@@ -5358,8 +5393,7 @@ namespace mmo
 		}
 
 		ILOG("Character " << log_hex_digit(m_character->GetGuid()) << " leaves its closed shard with a loading screen");
-		InterruptEverything();
-		BeginMapTransfer(m_worldInstance->GetMapId(), m_character->GetPosition(), m_character->GetFacing(), true);
+		BeginMapTransfer(m_worldInstance->GetMapId(), m_character->GetPosition(), m_character->GetFacing(), true, [this]() { InterruptEverything(); });
 	}
 
 	void Player::InterruptEverything()
@@ -5404,22 +5438,43 @@ namespace mmo
 		m_lastServiceTime = GetAsyncTimeMs();
 	}
 
-	void Player::BeginMapTransfer(const uint32 mapId, const Vector3& position, const Radian& facing, const bool landsSafely)
+	void Player::BeginMapTransfer(const uint32 mapId, const Vector3& position, const Radian& facing, const bool landsSafely, std::function<void()> onDeparture)
 	{
+		if (const auto number = m_departure.Ask({ mapId, position, facing, landsSafely, std::move(onDeparture) }))
+		{
+			m_connector.SendTeleportRequest(m_character->GetGuid(), *number, mapId, position, facing, landsSafely);
+		}
+	}
+
+	void Player::OnMapTransferAnswered(const uint32 number, const bool isGranted)
+	{
+		const std::optional<MapDeparture::Target> target = m_departure.OnAnswer(number, isGranted);
+		if (!target)
+		{
+			return;
+		}
+
+		if (target->onDeparture)
+		{
+			target->onDeparture();
+		}
+
+		// A cutscene belongs to the place the character stood at, and a glide ends with the map.
+		EndCutscene(cutscene_end_reason::Cancelled);
+		m_glideValidator.End();
+		m_character->EndGlide();
+
 		// Save inventory before teleporting to a different map
 		SaveInventoryIfDirty();
 
-		// Send transfer pending state. This will show up the loading screen at the client side and will
-		// tell the realm where our character should be sent to
-		SendPacket([mapId](game::OutgoingPacket& packet)
+		// Send transfer pending state. This will show up the loading screen at the client side. The realm
+		// knows already where our character should be sent to
+		SendPacket([map = target->map](game::OutgoingPacket& packet)
 			{
 				packet.Start(game::realm_client_packet::TransferPending);
-				packet << io::write<uint32>(mapId);
+				packet << io::write<uint32>(map);
 				packet.Finish();
 			});
-
-		// Initialize teleport request at realm
-		m_connector.SendTeleportRequest(m_character->GetGuid(), mapId, position, facing, landsSafely);
 
 		// Leaving commits the pending teleport request
 		LeaveWorldInstance(auth::world_left_reason::Teleport);

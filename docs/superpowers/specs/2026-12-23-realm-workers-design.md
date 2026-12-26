@@ -164,7 +164,8 @@ may still be writing:
 
 Changes between nodes keep the number: they run through one worker, in order, as today.
 
-Not subject to the number, because they do not belong to the character's session: mail, guild and group membership, the character's last
+Not subject to the number, because they do not belong to the character's session: mail **(changed with plan 4b: it has a number of its own, so that it can be
+written again after a crash and arrives once)**, guild and group membership, the character's last
 group, GM flags, channels and the order of the character list.
 
 ## When something fails
@@ -174,17 +175,19 @@ the characters leave the world at once, the hub raises the session number, and t
 **(changed with plan 4a, before: the hub chooses. The node knows its links and can take the next worker at once if that one fails too.)** The hub gives a worker up 5
 seconds after its connection was closed, 30 if it was silent. **(changed with plan 4a, before: 30 in both cases.)**
 Only when that is written can the character log in again. Groups treat the members like any lost connection. If the hub is away as well, the
-node keeps the states until it returns. One gap stays as it is today when the realm crashes: money or an item taken from a mail in
+node keeps the states until it returns. **(changed with plan 4b: a mail is kept as well.)** One gap stays as it is today when the realm crashes: money or an item taken from a mail in
 the very moment the worker dies can be lost.
 
 **The hub is lost.** Workers and nodes keep running and try to reconnect every second. Players go on playing; characters are saved.
 What needs the hub is refused with a message that it is currently unavailable: whispers, channels, guild chat, changes to groups, guilds and
-friends. A login waits up to 30 seconds and then fails like today when no node is available. The realm is missing from the realm list
+friends. A login waits up to 30 seconds and then fails like today when no node is available. **(changed with plan 4b: group chat works, it goes from worker to
+worker. What is refused is refused at once, also during a short interruption.)** The realm is missing from the realm list
 meanwhile, as today when it is not running.
 
 For a map change the place is reserved first, and only then does the character leave its map; today it is the other way round. Without a place
 (hub away, no room, no node) the player gets a message and stays where it is. This applies to dungeon entrances, releasing the spirit
-and GM teleports as well. If the reserved place is lost during the loading screen, the player lands in character selection, as today.
+and GM teleports as well. **(changed with plan 4b: in a dungeon nothing is reserved, because dungeons have no limit. The spirit is
+revived when it departs, not before.)** If the reserved place is lost during the loading screen, the player lands in character selection, as today.
 
 **The hub returns.** Its services store what nobody else can report: groups, guilds and friends as today, and new in the database dungeon
 bindings, dungeon entrances, an announced shutdown, a changed time of day and the subsystem switches. A binding to an instance that no

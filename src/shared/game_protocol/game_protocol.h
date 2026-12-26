@@ -133,7 +133,7 @@ namespace mmo
 		///
 		/// After bumping: python tools/protocol_version_check.py --update
 		/// See docs/protocol_versions.md for what each version changed.
-		constexpr uint32 ProtocolVersion = 0x0000003B;
+		constexpr uint32 ProtocolVersion = 0x0000003c;
 
 		/// Largest payload, in bytes, that a single incoming game packet may announce.
 		/// See mmo::auth::MaxIncomingPacketSize — same reasoning, same value.
@@ -1219,6 +1219,12 @@ namespace mmo
 
 				/// The player changed worlds too often to follow its group now.
 				GroupMovePaused = 1,
+
+				/// What the player asked for needs a part of the realm that is away at the moment.
+				ServicesUnavailable = 2,
+
+				/// Where the player wants to go is no place at the moment.
+				NoPlace = 3,
 
 				Count_
 			};

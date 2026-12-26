@@ -54,8 +54,8 @@ namespace mmo
 
 	void PlacementModule::RegisterPacketHandlers(Player& player, Player::PacketHandlerHandleContainer& handlers)
 	{
-		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::ResetInstances, [this, &player](game::IncomingPacket&) { return OnResetInstances(player); });
-		handlers += player.RegisterAutoPacketHandler(game::client_realm_packet::SwitchWorldNow, [this, &player](game::IncomingPacket&) { return OnSwitchWorldNow(player); });
+		handlers += player.RegisterServiceHandler(game::client_realm_packet::ResetInstances, [this, &player](game::IncomingPacket&) { return OnResetInstances(player); });
+		handlers += player.RegisterServiceHandler(game::client_realm_packet::SwitchWorldNow, [this, &player](game::IncomingPacket&) { return OnSwitchWorldNow(player); });
 
 		const std::pair<uint16, CommandHandler> commands[] = {
 			{ game::client_realm_packet::GmShardList, &PlacementModule::OnShardList },

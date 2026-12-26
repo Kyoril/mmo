@@ -30,11 +30,11 @@ namespace mmo
 		void OnSubsystemSwitched(uint8 id, bool isEnabled);
 
 		/// Needs the rights of an operator. Available in every build.
-		PacketParseResult OnGmShutdown(const Player& player, game::IncomingPacket& packet);
+		PacketParseResult OnGmShutdown(Player& player, game::IncomingPacket& packet);
 
 #if MMO_WITH_DEV_COMMANDS
-		PacketParseResult OnCheatSetTimeOfDay(const Player& player, game::IncomingPacket& packet);
-		PacketParseResult OnCheatSetSubsystem(const Player& player, game::IncomingPacket& packet);
+		PacketParseResult OnCheatSetTimeOfDay(Player& player, game::IncomingPacket& packet);
+		PacketParseResult OnCheatSetSubsystem(Player& player, game::IncomingPacket& packet);
 #endif
 
 	private:

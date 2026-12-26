@@ -76,11 +76,13 @@ namespace
 		{
 			client.ready.connect([this](const uint64 number) { ready.push_back(number); });
 			client.lost.connect([this]() { ++lost; });
+			client.replaced.connect([this]() { CHECK(client.GetSession() == nullptr); ++replaced; });
 			f.clients.push_back(&client);
 		}
 
 		std::vector<uint64> ready;
 		int32 lost = 0;
+		int32 replaced = 0;
 		std::vector<uint8> received;
 		LinkClient client;
 	};
@@ -280,8 +282,33 @@ TEST_CASE("Each side learns at once that the other one has left", "[link_login]"
 		f.Pass(500);
 		CHECK(node.received == std::vector<uint8>{ 9 });
 		CHECK(node.lost == 1);
+		CHECK(node.replaced == 1);
 		CHECK(node.client.GetSession() == nullptr);
 		CHECK(f.lost.empty());
+
+		// It logs in at the next one, which does not replace anything again.
+		f.servers.clear();
+		f.Serve({ LinkKind::Node });
+		REQUIRE(f.PassUntil([&]() { return node.ready.size() == 2; }));
+		CHECK(node.replaced == 1);
+		CHECK(node.lost == 1);
+	}
+	SECTION("The hub, and whoever hears of it stops")
+	{
+		node.client.lost.connect([&node]() { node.client.Stop(); });
+		f.servers[0]->Stop();
+		f.Pass(500);
+		CHECK(node.lost == 1);
+		CHECK(node.replaced == 0);
+	}
+	SECTION("The hub, and whoever hears of it logs in elsewhere")
+	{
+		const uint16 port = f.port.GetPort();
+		node.client.lost.connect([&node, port]() { node.client.Login("127.0.0.1", port, "NODE2", HashOf("NODE2", Password)); });
+		f.servers[0]->Stop();
+		f.Pass(500);
+		CHECK(node.lost == 1);
+		CHECK(node.replaced == 0);
 	}
 	SECTION("The one who logged in")
 	{
@@ -292,6 +319,126 @@ TEST_CASE("Each side learns at once that the other one has left", "[link_login]"
 		CHECK(f.lost == std::vector<uint64>{ 1 });
 		CHECK(node.lost == 0);
 	}
+}
+
+TEST_CASE("A lost hub is tried again every second", "[link_login]")
+{
+	LoginFixture f;
+	f.Serve({ LinkKind::Node });
+	Wire wire{ f.io, f.port.GetPort() };
+	Visitor node{ f, LinkKind::Node };
+	node.client.Login("127.0.0.1", wire.GetPort(), "NODE", HashOf("NODE", Password));
+	REQUIRE(f.PassUntil([&]() { return !node.ready.empty(); }));
+	CHECK(node.client.IsConnected());
+
+	wire.SetBroken(true);
+	f.RunIdle();
+	CHECK_FALSE(node.client.IsConnected());
+	f.Pass(constants::OneSecond * 6);
+	CHECK(node.lost == 1);
+	const uint32 attempts = wire.attempts;
+	f.PassSeconds(20);
+	CHECK(wire.attempts >= attempts + 15);
+	CHECK(wire.attempts <= attempts + 21);
+	CHECK(node.lost == 1);
+	CHECK(node.replaced == 0);
+	CHECK(node.ready.size() == 1);
+
+	SECTION("The one that comes back has given this process up")
+	{
+		wire.SetBroken(false);
+		REQUIRE(f.PassUntil([&]() { return node.ready.size() == 2; }));
+		CHECK(node.ready == std::vector<uint64>{ 1, 2 });
+		CHECK(node.lost == 1);
+		CHECK(node.replaced == 1);
+		CHECK(node.client.IsConnected());
+
+		// The new link is one like the first.
+		SendEmpty(*node.client.GetSession(), 9);
+		REQUIRE(f.RunUntil([&]() { return !f.received.empty(); }));
+		wire.SetBroken(true);
+		f.Pass(constants::OneSecond * 7);
+		CHECK(node.lost == 2);
+	}
+	SECTION("Whoever stops when there is another one does not log in at it")
+	{
+		node.client.replaced.connect([&node]() { node.client.Stop(); });
+		wire.SetBroken(false);
+		REQUIRE(f.PassUntil([&]() { return node.replaced == 1; }));
+		f.Pass(constants::OneSecond * 5);
+		CHECK(f.joined.size() == 1);
+		CHECK(node.ready.size() == 1);
+	}
+	SECTION("Stopping ends the attempts")
+	{
+		node.client.Stop();
+		const uint32 before = wire.attempts;
+		f.Pass(constants::OneSecond * 5);
+		CHECK(wire.attempts == before);
+	}
+	wire.Stop();
+}
+
+TEST_CASE("A hub that takes connections but says nothing is tried again", "[link_login]")
+{
+	LoginFixture f;
+	// Nobody accepts here. The operating system does, as for a hub that hangs.
+	asio::ip::tcp::acceptor silent{ f.io, asio::ip::tcp::endpoint(Loopback, 0) };
+	Visitor node{ f, LinkKind::Node };
+	node.client.Login("127.0.0.1", silent.local_endpoint().port(), "NODE", HashOf("NODE", Password));
+
+	silent.non_blocking(true);
+	std::vector<asio::ip::tcp::socket> open;
+	const auto countConnections = [&]()
+	{
+		int32 count = 0;
+		for (;;)
+		{
+			asio::ip::tcp::socket socket{ f.io };
+			asio::error_code error;
+			silent.accept(socket, error);
+			if (error)
+			{
+				return count;
+			}
+			open.push_back(std::move(socket));
+			++count;
+		}
+	};
+	REQUIRE(f.RunUntil([&]() { return countConnections() == 1; }));
+	f.Pass(LinkSession::SilenceLimit - constants::OneSecond);
+	CHECK(countConnections() == 0);
+	f.Pass(constants::OneSecond * 2);
+	CHECK(f.RunUntil([&]() { return countConnections() == 1; }));
+}
+
+TEST_CASE("Whoever gave up a hub begins anew, even if the hub still waits", "[link_login]")
+{
+	LoginFixture f;
+	f.Serve({ LinkKind::Node });
+	Wire wire{ f.io, f.port.GetPort() };
+	Visitor node{ f, LinkKind::Node };
+	node.client.Login("127.0.0.1", wire.GetPort(), "NODE", HashOf("NODE", Password));
+	REQUIRE(f.PassUntil([&]() { return !node.ready.empty(); }));
+	SendEmpty(*node.client.GetSession(), 9);
+	REQUIRE(f.RunUntil([&]() { return f.received.size() == 1; }));
+
+	// The hub does not notice that the connection is gone.
+	wire.RefuseNew();
+	wire.CutForWorker();
+	f.Pass(constants::OneSecond * 6);
+	REQUIRE(node.lost == 1);
+	REQUIRE(f.lost.empty());
+
+	wire.SetBroken(false);
+	REQUIRE(f.PassUntil([&]() { return node.ready.size() == 2; }));
+	CHECK(node.ready == std::vector<uint64>{ 1, 2 });
+	CHECK(node.replaced == 1);
+	CHECK(f.lost == std::vector<uint64>{ 1 });
+	SendEmpty(*node.client.GetSession(), 8);
+	REQUIRE(f.RunUntil([&]() { return f.received.size() == 2; }));
+	CHECK(f.received.back() == std::pair<uint64, uint8>{ 2, 8 });
+	wire.Stop();
 }
 
 TEST_CASE("The address of a connection that has broken off is empty", "[link_login]")

@@ -361,3 +361,30 @@ TEST_CASE_METHOD(HeldFixture, "A worker may end when the last character is writt
 	claims.Claim(Anna, [](std::optional<uint64>) {});
 	CHECK_FALSE(claims.IsEmpty());
 }
+
+TEST_CASE_METHOD(HeldFixture, "A claim that is lost with the hub leaves nothing behind", "[character_claims]")
+{
+	const auto result = std::make_shared<uint64>(0);
+	const auto ask = [this, result]()
+	{
+		claims.Claim(Anna, [result](const std::optional<uint64> claim) { *result = claim.value_or(Refused); });
+	};
+
+	SECTION("on its way")
+	{
+		ask();
+		first.bus.RemoveHubRoute();
+	}
+	SECTION("asked for afterwards")
+	{
+		first.bus.RemoveHubRoute();
+		ask();
+	}
+	CHECK_FALSE(claims.IsEmpty());
+
+	// At once, not after the usual time: a shutdown waits for it.
+	Deliver();
+	CHECK(*result == Refused);
+	CHECK(claims.IsEmpty());
+	CHECK_FALSE(claims.GetSession(Anna));
+}

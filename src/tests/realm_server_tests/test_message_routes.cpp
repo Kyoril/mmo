@@ -3,6 +3,9 @@
 #include "catch.hpp"
 #include "linked_bus_fixture.h"
 
+#include "base/signal.h"
+#include "log/default_log.h"
+
 #include <optional>
 #include <string>
 #include <vector>
@@ -146,6 +149,76 @@ TEST_CASE("A request the other process cannot take ends at once without an answe
 
 	f.DeliverAll();
 	CHECK(answers == Answers{ std::nullopt });
+}
+
+TEST_CASE("The services can be reached where they are, or while the route to them is connected", "[messages][routes]")
+{
+	const MessageBusFixture alone;
+	CHECK(alone.bus.AreServicesReachable());
+
+	LinkedBusFixture f;
+	CHECK(f.hub.bus.AreServicesReachable());
+	CHECK(f.first.bus.AreServicesReachable());
+	f.firstToHub.isConnected = false;
+	CHECK_FALSE(f.first.bus.AreServicesReachable());
+	f.firstToHub.isConnected = true;
+	CHECK(f.first.bus.AreServicesReachable());
+	f.first.bus.RemoveHubRoute();
+	CHECK_FALSE(f.first.bus.AreServicesReachable());
+	f.first.bus.SetHubRoute(f.firstToHub);
+	CHECK(f.first.bus.AreServicesReachable());
+}
+
+TEST_CASE("What has no way to its receiver is not delivered in this process", "[messages][routes]")
+{
+	LinkedBusFixture f;
+	f.DeliverAll();
+	std::vector<uint32> received;
+	const auto collect = [&received](Endpoint, const Note& note) { received.push_back(note.number); };
+	f.first.bus.Handle<Note>(First, collect);
+	AnswerNext(f.first.bus, First);
+
+	// Nobody registers for a service in the wrong process, but if somebody did he must not get what is for another one.
+	f.first.bus.Handle<Note>(Directory, collect);
+	AnswerNext(f.first.bus, Directory);
+	f.first.bus.RemoveHubRoute();
+	f.first.bus.RemoveWorkerRoute(LinkedBusFixture::Second);
+
+	Answers answers;
+	const Endpoint receiver = GENERATE_COPY(Directory, Second);
+	f.first.bus.Send(First, receiver, Note{ 1 });
+	f.first.bus.Request(First, receiver, Question{ 1 }, CollectIn(answers));
+	CHECK(answers.empty());
+	f.DeliverAll();
+	CHECK(received.empty());
+	CHECK(answers == Answers{ std::nullopt });
+}
+
+TEST_CASE("Messages without a receiver are counted, not logged one by one", "[messages][routes]")
+{
+	LinkedBusFixture f;
+	f.first.bus.RemoveHubRoute();
+	f.first.bus.RemoveWorkerRoute(LinkedBusFixture::Second);
+	f.DeliverAll();
+	std::vector<String> lines;
+	const scoped_connection log{ g_DefaultLog.signal().connect([&lines](const LogEntry& entry) { lines.push_back(entry.message); }) };
+
+	for (uint32 i = 0; i < 1000; ++i)
+	{
+		f.first.bus.Send(First, Second, Note{ i });
+	}
+	f.first.bus.Send(First, Directory, Note{ 1 });
+	f.DeliverAll();
+	CHECK(lines.empty());
+	f.first.bus.Update();
+	REQUIRE(lines.size() == 2);
+	const bool isSecondFirst = lines[0].find("1000") != String::npos;
+	CHECK(lines[isSecondFirst ? 0 : 1].find("1000") != String::npos);
+	CHECK(lines[isSecondFirst ? 1 : 0].find("1000") == String::npos);
+
+	// Nothing new, nothing to say.
+	f.first.bus.Update();
+	CHECK(lines.size() == 2);
 }
 
 TEST_CASE("Open requests end when the way to the receiver is gone", "[messages][routes]")

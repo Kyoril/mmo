@@ -21,6 +21,7 @@ powershell -File tools/realm_load/run.ps1 -Clients 1000
 | `-Seconds` | 60 | Length of the measurement, after everybody is in the world |
 | `-Workers` | 0 | Makes the realm a hub and this many workers. Neighbouring clients, who form groups, are on different workers |
 | `-KillWorkerAfter` | 0 | With `-Workers`: kills the last worker that many seconds into the measurement. Its clients stay outside, so the run does not count (exit code 2). `hubBusiestThreadPercentAfterKill` is the hub in the 15 seconds after it, and the logs of the hub and the other worker name every character whose kept state is written |
+| `-KillHubAfter` | 0 | With `-Workers`: kills the hub that many seconds into the measurement. The numbers of the workers are those from then on. Whoever logs out does not get back, so the run does not count (exit code 2) |
 | `-LoginsPerSecond` | 50 | How fast the clients come in |
 | `-ShardsPerMap` | 64 | Shards a map may have. A shard takes 200 players at most and attracts them up to 150 |
 | `-BufferedLog` | off | Buffers the servers' log files. They write line by line in production, and that has a price |

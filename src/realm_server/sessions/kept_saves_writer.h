@@ -8,6 +8,7 @@
 
 #include <functional>
 #include <memory>
+#include <set>
 #include <vector>
 
 namespace mmo
@@ -17,7 +18,8 @@ namespace mmo
 	class KeptSavesWriter final : public NonCopyable
 	{
 	public:
-		explicit KeptSavesWriter(const CharacterWriter& writer, AsyncPetDatabase& pets);
+		/// @param notifyMail Tells a character that it has got a mail.
+		explicit KeptSavesWriter(const CharacterWriter& writer, AsyncPetDatabase& pets, AsyncMailDatabase& mails, std::function<void(uint64 character)> notifyMail);
 
 	public:
 		/// How often it is tried, once a second. After that the saves are lost, because until then nobody can play the character.
@@ -40,17 +42,25 @@ namespace mmo
 			/// How many saves of this attempt are not answered yet.
 			size_t remaining = 0;
 			bool hasFailed = false;
+
+			/// Who has got a mail. They are told at the end, because every attempt finds them again.
+			std::set<uint64> mailRecipients;
 		};
 
 		void Start(const std::shared_ptr<Order>& order);
 		void FinishOne(const std::shared_ptr<Order>& order);
 
 		/// @returns false if the content makes no sense.
-		[[nodiscard]] bool WriteOne(uint64 character, uint64 session, const KeptSaves::Save& save, CharacterWriter::Done done) const;
+		[[nodiscard]] bool WriteOne(const std::shared_ptr<Order>& order, const KeptSaves::Save& save, CharacterWriter::Done done) const;
+
+		/// Writes a mail, or gives it back to its sender if there is no recipient: nobody is there who could be asked.
+		void WriteMail(const std::shared_ptr<Order>& order, MailDraft draft, CharacterWriter::Done done) const;
 
 	private:
 		const CharacterWriter& m_writer;
 		AsyncPetDatabase& m_pets;
+		AsyncMailDatabase& m_mails;
+		std::function<void(uint64)> m_notifyMail;
 		std::vector<std::shared_ptr<Order>> m_failed;
 	};
 }

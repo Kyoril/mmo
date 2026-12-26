@@ -144,6 +144,10 @@ namespace mmo
 		/// @param instanceId Instance the character should end up in, or nil to let the world node decide.
 		void SendTeleportRequest(uint64 characterId, uint32 mapId, const Vector3& position, const Radian& facing, const InstanceId& instanceId);
 
+		/// Tells the world node whether there is a place for a character that is to change maps.
+		/// @param number The number the node has asked with.
+		void SendTeleportAnswer(uint64 characterId, uint32 number, bool isGranted);
+
 		/// Notifies the world node that a character's group changed.
 		/// @param characterId The character whose group changed.
 		/// @param groupId The new group id, or 0 if no group.

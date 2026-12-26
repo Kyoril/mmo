@@ -70,7 +70,7 @@ namespace mmo
 		/// Reports a character's health and position to its group.
 		void SendGroupUpdate(uint64 guid);
 
-		/// Sends a character to another map.
+		/// Asks for a place on another map. The character goes there with the answer.
 		void RequestMapChange(uint64 guid, uint32 mapId);
 
 		/// Gets the map a character is on.
@@ -95,6 +95,10 @@ namespace mmo
 			GameTime joined = 0;
 			WorkerId worker = 0;
 			CharacterStay stay;
+
+			/// The last map change the realm was asked for.
+			uint32 mapQuestion = 0;
+			uint32 wantedMap = 0;
 		};
 
 		struct Instance
@@ -121,6 +125,7 @@ namespace mmo
 		PacketParseResult OnCharacterJoin(WorkerId worker, auth::IncomingPacket& packet);
 		PacketParseResult OnCharacterLeave(auth::IncomingPacket& packet);
 		PacketParseResult OnGroupChanged(auth::IncomingPacket& packet);
+		PacketParseResult OnTeleportAnswer(auth::IncomingPacket& packet);
 		PacketParseResult OnSaveDone(auth::IncomingPacket& packet);
 
 		void AnnounceMaps();

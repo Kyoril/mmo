@@ -19,6 +19,7 @@ namespace mmo
 			case auth::world_realm_packet::SaveInventoryItems:
 				return older.opCode == opCode || older.opCode == auth::world_realm_packet::DeleteInventoryItems;
 			case auth::world_realm_packet::DeleteInventoryItems:
+			case auth::world_realm_packet::MailDraft:
 				return false;
 			default:
 				return older.opCode == opCode;

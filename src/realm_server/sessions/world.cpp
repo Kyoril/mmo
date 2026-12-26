@@ -649,16 +649,15 @@ namespace mmo
 	PacketParseResult World::OnTeleportRequest(auth::IncomingPacket& packet)
 	{
 		uint64 characterGuid = 0;
-		uint32 mapId;
-		Vector3 position;
-		float facingRadianVal;
+		MapChange::Question question;
 		uint8 landsSafely = 0;
 		if (!(packet >> io::read<uint64>(characterGuid)
-			>> io::read<uint32>(mapId)
-			>> io::read<float>(position.x)
-			>> io::read<float>(position.y)
-			>> io::read<float>(position.z)
-			>> io::read<float>(facingRadianVal)
+			>> io::read<uint32>(question.number)
+			>> io::read<uint32>(question.map)
+			>> io::read<float>(question.position.x)
+			>> io::read<float>(question.position.y)
+			>> io::read<float>(question.position.z)
+			>> io::read<float>(question.facing)
 			>> io::read<uint8>(landsSafely)
 			))
 		{
@@ -667,16 +666,26 @@ namespace mmo
 
 		// Find the player using this character
 		auto player = m_playerManager.GetPlayerByCharacterGuid(characterGuid);
-		if (!player)
+		if (!player || player->GetOwningWorld().get() != this)
 		{
 			ELOG("Can't find player by character id - transfer failed");
+			SendTeleportAnswer(characterGuid, question.number, false);
 			return PacketParseResult::Pass;
 		}
 
-		ILOG("Initializing transfer of player " << log_hex_digit(characterGuid) << " to: " << mapId << " - " << position);
-		player->InitializeTransfer(mapId, position, facingRadianVal, false, landsSafely != 0);
-
+		question.landsSafely = landsSafely != 0;
+		player->ChangeMap(question);
 		return PacketParseResult::Pass;
+	}
+
+	void World::SendTeleportAnswer(const uint64 characterId, const uint32 number, const bool isGranted)
+	{
+		SendPacket([characterId, number, isGranted](auth::OutgoingPacket& packet)
+		{
+			packet.Start(auth::realm_world_packet::TeleportAnswer);
+			packet << io::write<uint64>(characterId) << io::write<uint32>(number) << io::write<uint8>(isGranted);
+			packet.Finish();
+		});
 	}
 
 	PacketParseResult World::OnCharacterLocationResponse(auth::IncomingPacket& packet)
@@ -744,40 +753,46 @@ namespace mmo
 
 	PacketParseResult World::OnMailDraft(auth::IncomingPacket& packet)
 	{
+		uint64 save = 0;
 		MailDraft draft;
-		if (!(packet >> draft))
+		if (!(packet >> io::read<uint64>(save) >> io::read<uint64>(draft.senderGuid) >> draft))
 		{
 			ELOG("Failed to parse MailDraft packet");
 			return PacketParseResult::Disconnect;
 		}
 
-		// The World is held weakly (see OnSaveInventoryItems); the player manager outlives every World.
-		std::weak_ptr weakThis{ shared_from_this() };
-		auto sendResult = [weakThis, &playerManager = m_playerManager, senderGuid = draft.senderGuid](MailCreationResult result)
+		// The World is held weakly, the node may be gone when the database is done; the player manager outlives every World.
+		const auto answer = [weakThis = weak_from_this(), &playerManager = m_playerManager, sender = draft.senderGuid, save](const MailCreationResult& result)
 		{
 			// Notify the recipient about the new mail if they are online
-			if (result.result == mail_result::Ok)
+			if (result.result == mail_result::Ok && result.recipientId != 0)
 			{
 				playerManager.NotifyMail(result.recipientId);
 			}
 
-			const auto strongThis = weakThis.lock();
-			if (!strongThis)
+			if (const auto strongThis = weakThis.lock())
 			{
-				return;
+				strongThis->SendPacket([sender, save, &result](auth::OutgoingPacket& outPacket)
+				{
+					outPacket.Start(auth::realm_world_packet::MailDraftResult);
+					outPacket
+						<< io::write<uint64>(sender)
+						<< io::write<uint64>(save)
+						<< io::write<uint8>(result.result);
+					outPacket.Finish();
+				});
 			}
-
-			strongThis->SendPacket([senderGuid, &result](auth::OutgoingPacket& outPacket)
-			{
-				outPacket.Start(auth::realm_world_packet::MailDraftResult);
-				outPacket
-					<< io::write<uint64>(senderGuid)
-					<< io::write<uint8>(result.result);
-				outPacket.Finish();
-			});
 		};
 
-		m_database.asyncRequestKeyed(draft.senderGuid, std::move(sendResult), &IDatabase::CreateMail, draft);
+		// What was taken from the character for the mail is not written either then.
+		if (!m_manager.GetCharacterClaims().GetSession(draft.senderGuid))
+		{
+			ELOG("World node " << m_worldName << " sends a mail of character " << log_hex_digit(draft.senderGuid) << ", which this worker does not have. Nothing is written");
+			answer({});
+			return PacketParseResult::Pass;
+		}
+
+		m_database.asyncRequestKeyedOrFail(draft.senderGuid, answer, [answer]() { answer({}); }, &IDatabase::CreateMail, draft);
 		return PacketParseResult::Pass;
 	}
 

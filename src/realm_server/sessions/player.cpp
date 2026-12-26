@@ -33,6 +33,7 @@
 #include "modules/realm_module.h"
 #include "dungeon_exit.h"
 #include "group_sessions.h"
+#include "hub_wait.h"
 #include "services/channels/channel_messages.h"
 #include "follow_links.h"
 #include "whisper.h"
@@ -62,8 +63,9 @@ namespace mmo
 		RealmModules &modules,
 		MessageBus &messageBus,
 		const GroupSessions &groupSessions,
-		const FollowLinks &followLinks)
-		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_groupSessions(groupSessions), m_followLinks(followLinks)
+		const FollowLinks &followLinks,
+		HubWait &hubWait)
+		: m_timerQueue(timerQueue), m_manager(playerManager), m_worldManager(worldManager), m_database(database), m_project(project), m_connection(std::move(connection)), m_address(std::move(address)), m_accountId(0), m_modules(modules), m_messageBus(messageBus), m_hubWait(hubWait), m_groupSessions(groupSessions), m_followLinks(followLinks), m_mapChange(messageBus)
 	{
 		// Generate random seed for packet header encryption & decryption
 		std::uniform_int_distribution<uint32> dist;
@@ -348,16 +350,35 @@ namespace mmo
 		}
 
 		// The client hash can only be verified with the session key of the client, which the login server knows.
+		m_hubWait.WhenReachable([weakThis = weak_from_this()](const bool isReachable)
+		{
+			const auto strongThis = weakThis.lock();
+			if (!strongThis || strongThis->m_destroyed)
+			{
+				return;
+			}
+
+			if (isReachable)
+			{
+				strongThis->VerifyClient();
+				return;
+			}
+			WLOG("Could not verify a client of account " << strongThis->m_accountName << ": the services are away");
+			strongThis->Destroy();
+		});
+		return PacketParseResult::Pass;
+	}
+
+	void Player::VerifyClient()
+	{
 		VerifySession request{ m_accountName, m_clientSeed, m_seed, m_clientHash };
-		std::weak_ptr weakThis{ shared_from_this() };
-		m_messageBus.Request(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Gate), std::move(request), [weakThis](const std::optional<SessionVerified>& answer)
+		m_messageBus.Request(m_messageBus.GetWorker(), Endpoint::Service(ServiceId::Gate), std::move(request), [weakThis = weak_from_this()](const std::optional<SessionVerified>& answer)
 		{
 			if (const auto strongThis = weakThis.lock(); strongThis && !strongThis->m_destroyed)
 			{
 				strongThis->OnSessionVerified(answer);
 			}
 		}, VerifyLimit);
-		return PacketParseResult::Pass;
 	}
 
 	void Player::OnSessionVerified(const std::optional<SessionVerified>& answer)
@@ -430,6 +451,27 @@ namespace mmo
 			LeaveLoginQueue();
 		}
 
+		m_hubWait.WhenReachable([weakThis = weak_from_this(), guid](const bool isReachable)
+		{
+			const auto strongThis = weakThis.lock();
+			if (!strongThis || strongThis->m_destroyed)
+			{
+				return;
+			}
+
+			if (isReachable)
+			{
+				strongThis->ClaimCharacter(guid);
+				return;
+			}
+			WLOG("Character " << log_hex_digit(guid) << " cannot enter the world: the services are away");
+			strongThis->OnWorldJoinFailed(game::player_login_response::NoWorldServer);
+		});
+		return PacketParseResult::Pass;
+	}
+
+	void Player::ClaimCharacter(const uint64 guid)
+	{
 		// A player who comes back quickly can be here before their previous world node saved the
 		// character. If that node hangs, the directory does not give us the character in time.
 		std::weak_ptr weakThis = shared_from_this();
@@ -457,8 +499,6 @@ namespace mmo
 			strongThis->m_sessionId = *claim;
 			strongThis->LoadCharacter(guid);
 		});
-
-		return PacketParseResult::Pass;
 	}
 
 	void Player::LoadCharacter(const uint64 guid)
@@ -1120,6 +1160,11 @@ namespace mmo
 				return PacketParseResult::Pass;
 			}
 
+			if (RefuseWithoutServices())
+			{
+				return PacketParseResult::Pass;
+			}
+
 			SendWhisper(m_messageBus, m_messageBus.GetWorker(), m_characterData->characterId, targetName, message,
 				[weakThis = weak_from_this(), &database = m_database, sender = m_characterData->characterId, targetName, message](const WhisperResult result)
 				{
@@ -1152,6 +1197,11 @@ namespace mmo
 			{
 				WLOG("Received channel chat message with invalid channel id '" << targetName << "'");
 				break;
+			}
+
+			if (RefuseWithoutServices())
+			{
+				return PacketParseResult::Pass;
 			}
 
 			// Ignored there if the character is not a member.
@@ -1314,17 +1364,58 @@ namespace mmo
 		m_characterData->position = m_transferPosition;
 		m_characterData->facing = m_transferFacing;
 
-		std::optional<InstanceId> overrideInstance = ConsumeInstanceOverride(m_pendingInstanceOverride, m_transferMap);
-		if (const FollowLinks::Followed* const followed = m_followLinks.GetFollowed(m_characterData->characterId); followed && !overrideInstance)
+		std::optional<InstanceId> overrideInstance = m_mapChange.Finish(m_transferMap);
+		if (!overrideInstance)
 		{
-			// A ghosting GM entering the target's map joins the target's instance, whatever way they got there.
-			overrideInstance = GhostInstanceFor(followed->map, followed->instance, m_transferMap);
+			overrideInstance = GetFollowedInstance(m_transferMap);
 		}
 
 		m_wasJoinRefused = false;
 		EnterMap(false, overrideInstance, dungeonEntrance);
 
 		return PacketParseResult::Pass;
+	}
+
+	std::optional<InstanceId> Player::GetFollowedInstance(const MapId map) const
+	{
+		// A ghosting GM entering the target's map joins the target's instance, whatever way they got there.
+		const FollowLinks::Followed* const followed = m_followLinks.GetFollowed(m_characterData->characterId);
+		return followed ? GhostInstanceFor(followed->map, followed->instance, map) : std::nullopt;
+	}
+
+	void Player::ChangeMap(MapChange::Question question)
+	{
+		question.locale = static_cast<uint8>(m_locale);
+		question.isGameMaster = m_gmLevel > 0;
+		question.followed = GetFollowedInstance(question.map).value_or(InstanceId());
+		m_mapChange.Ask(m_placement.character, m_placement.session, question, [this](const MapChange::Question& asked, const std::optional<game::world_notice::Type> refusal)
+		{
+			const std::shared_ptr<World> world = GetOwningWorld();
+			if (!world || !m_characterData)
+			{
+				return;
+			}
+
+			if (refusal)
+			{
+				WLOG("Character " << log_hex_digit(m_characterData->characterId) << " cannot go to map " << asked.map << " now");
+				if (m_move.IsRefused(asked.map, m_characterData->mapId))
+				{
+					// The player has not asked for this.
+					EndMove(m_move.Get()->move, false);
+				}
+				else
+				{
+					SendNotice(*refusal);
+				}
+			}
+			else
+			{
+				ILOG("Initializing transfer of player " << log_hex_digit(m_characterData->characterId) << " to: " << asked.map << " - " << asked.position);
+				InitializeTransfer(asked.map, asked.position, asked.facing, false, asked.landsSafely);
+			}
+			world->SendTeleportAnswer(m_characterData->characterId, asked.number, !refusal);
+		});
 	}
 
 	void Player::SendInstanceResetResult(const uint8 result, const String& mapName)
@@ -1511,7 +1602,7 @@ namespace mmo
 		// never reaches OnMoveWorldPortAck, so an override set for it would linger and redirect a later transfer.
 		if (!instanceId.is_nil() && instanceId != m_instanceId)
 		{
-			m_pendingInstanceOverride = InstanceOverride{ static_cast<MapId>(mapId), instanceId };
+			m_mapChange.SetOverride({ static_cast<MapId>(mapId), instanceId });
 		}
 
 		DLOG("Teleporting player to map " << mapId << ", instance " << instanceId << ", location " << position << "...");
@@ -2127,7 +2218,7 @@ namespace mmo
 		SetCharacterData(std::nullopt);
 		ReleaseCharacter();
 		// A pending GM instance override belongs to this session only.
-		m_pendingInstanceOverride.reset();
+		m_mapChange.Cancel();
 		m_joinedByInstanceOverride = false;
 		EnableProxyPackets(false);
 		EnableEnterWorldPacket(true);
@@ -2229,7 +2320,7 @@ namespace mmo
 		// TODO: Persist added spells back in database
 
 		// No override from an earlier character may redirect this one.
-		m_pendingInstanceOverride.reset();
+		m_mapChange.Cancel();
 
 		m_wasJoinRefused = false;
 		EnterMap(true, std::nullopt);
@@ -2715,7 +2806,7 @@ namespace mmo
 		WLOG("Character " << log_hex_digit(m_characterData->characterId) << " could not enter shard " << m_shardChange.GetTarget() << " - it enters its map again");
 		if (m_joinedByInstanceOverride)
 		{
-			m_pendingInstanceOverride = InstanceOverride{ static_cast<MapId>(m_characterData->mapId), m_shardChange.GetTarget() };
+			m_mapChange.SetOverride({ static_cast<MapId>(m_characterData->mapId), m_shardChange.GetTarget() });
 		}
 
 		DropShardReservation();
@@ -2833,13 +2924,32 @@ namespace mmo
 			return;
 		}
 
-		SendPacket([notice = *m_worldNotice](game::OutgoingPacket& packet)
+		SendNotice(*m_worldNotice);
+		m_worldNotice.reset();
+	}
+
+	void Player::SendNotice(const game::world_notice::Type notice)
+	{
+		SendPacket([notice](game::OutgoingPacket& packet)
 		{
 			packet.Start(game::realm_client_packet::WorldNotice);
 			packet << io::write<uint8>(notice);
 			packet.Finish();
 		});
-		m_worldNotice.reset();
+	}
+
+	bool Player::RefuseWithoutServices()
+	{
+		if (m_messageBus.AreServicesReachable())
+		{
+			return false;
+		}
+
+		if (m_awayNotice.IsDue(GetAsyncTimeMs()))
+		{
+			SendNotice(game::world_notice::ServicesUnavailable);
+		}
+		return true;
 	}
 
 	void Player::OnEnterMapFailed(const bool login)
@@ -2872,7 +2982,7 @@ namespace mmo
 		m_entry.Reset();
 		m_heldPackets.clear();
 		m_heldPacketBytes = 0;
-		m_pendingInstanceOverride.reset();
+		m_mapChange.Cancel();
 		m_joinedByInstanceOverride = false;
 
 		// It did not leave on its own, so it need not wait in line to come back.
