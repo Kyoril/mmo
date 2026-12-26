@@ -18,7 +18,7 @@ namespace
 	struct PlacementFixture : MessageBusFixture, MemoryDungeonDatabaseFixture
 	{
 		RecordingShardLink link;
-		ShardService shards{ TwoShards(), link, link, [](uint64, uint64) { return SocialRelation::None; }, []() { return GameTime(constants::OneHour); } };
+		ShardService shards{ TwoShards(), link, link, [](uint64, const RelationVisitor&) {}, []() { return GameTime(constants::OneHour); } };
 		DungeonRecords records{ dungeonDatabase };
 		GroupPlacement groups{ bus, shards, records };
 		InstanceId first;

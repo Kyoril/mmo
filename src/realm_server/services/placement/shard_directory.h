@@ -42,7 +42,10 @@ namespace mmo
 		Friend
 	};
 
-	typedef std::function<SocialRelation(uint64 characterGuid, uint64 otherGuid)> RelationLookup;
+	typedef std::function<void(uint64 other, SocialRelation relation)> RelationVisitor;
+
+	/// Visits everybody a character has a relation to, each once. The number of relations is small, the number of players is not.
+	typedef std::function<void(uint64 characterGuid, const RelationVisitor& visit)> RelationLookup;
 
 	/// One world node as the realm knows it.
 	struct NodeInfo
@@ -183,6 +186,9 @@ namespace mmo
 		/// Gets the shard of this map the character was in last, or nil if it is gone.
 		[[nodiscard]] InstanceId GetLastShard(uint64 characterGuid, MapId mapId) const;
 
+		/// Forgets shard changes that no longer count for the pause of the group rule.
+		void ForgetOldChanges(GameTime now);
+
 		/// Whether the character changed shards on this map so often that the group rule pauses.
 		[[nodiscard]] bool IsGroupRulePaused(uint64 characterGuid, MapId mapId, GameTime now) const;
 
@@ -197,7 +203,7 @@ namespace mmo
 
 		/// Collects what the assignment of a character depends on, except for its group.
 		/// The character's own place and reservation are left out.
-		/// @param relation May be empty. Relations and languages are not counted then, which spares a look at every player.
+		/// @param relation Asked once for the relations of the character.
 		[[nodiscard]] AssignmentInput BuildInput(uint64 characterGuid, MapId mapId, LocaleIndex locale,
 			const ShardLimits& limits, const RelationLookup& relation) const;
 
@@ -213,14 +219,15 @@ namespace mmo
 		/// nodes and shards.
 		[[nodiscard]] ClusterInfo Describe() const;
 
-		[[nodiscard]] std::vector<ShardInfo> List() const { return Describe().shards; }
+		/// Describes all shards. Does not go through the players.
+		[[nodiscard]] std::vector<ShardInfo> List() const;
 
 		[[nodiscard]] std::vector<NodeInfo> ListNodes() const { return Describe().nodes; }
 
 		/// Finds a map this node hosts and no other node that is not retiring.
 		[[nodiscard]] std::optional<MapId> FindMapWithoutOtherHost(NodeId node) const;
 
-		/// Describes a shard. Counts the languages of its players, so use Locate where that is enough.
+		/// Describes a shard. Use Locate if it does not matter who is in there.
 		[[nodiscard]] std::optional<ShardInfo> Find(InstanceId id) const;
 
 		[[nodiscard]] std::optional<Location> Locate(InstanceId id) const;
@@ -289,11 +296,11 @@ namespace mmo
 		typedef std::pair<uint64, MapId> CharacterMap;
 
 	private:
-		/// Characters with a place or a reservation in the shard, each once.
+		/// Characters with a place or a reservation in the shard or a place in the dungeon instance, each once.
 		[[nodiscard]] const std::set<uint64>& GetOccupants(const InstanceId& shard) const;
 
 		/// Carries out a change to the place or the reservation of a character. Both may only be changed in here, so that
-		/// m_occupants and m_nodePlayers stay right.
+		/// m_occupants, m_nodePlayers and m_languages stay right.
 		void Change(uint64 characterGuid, const std::function<void()>& change);
 
 		/// Adds the character to the lists its place and its reservation belong to, or takes it out of them.
@@ -307,6 +314,9 @@ namespace mmo
 			return it != lists.end() ? it->second : nobody;
 		}
 
+		/// Adds a shard to the lists of its map and its node, or takes it out of them.
+		void SetListed(const InstanceId& id, const Shard& shard, bool isListed);
+
 		/// Gets where a character takes up room: the shard or dungeon it is in and the shard it has a reservation in.
 		[[nodiscard]] std::vector<std::pair<InstanceId, NodeId>> GetTaken(uint64 characterGuid) const;
 
@@ -317,6 +327,9 @@ namespace mmo
 		void FreePlace(uint64 characterGuid, GameTime now);
 
 		[[nodiscard]] uint32 CountNodePlayers(NodeId node, uint64 exceptCharacter) const;
+
+		/// Describes a shard with the counts of its players.
+		[[nodiscard]] ShardInfo MakeFullInfo(const InstanceId& id, const Shard& shard) const;
 
 		/// Describes a shard without its players.
 		[[nodiscard]] static ShardInfo MakeInfo(const InstanceId& id, const Shard& shard);
@@ -331,8 +344,16 @@ namespace mmo
 		std::map<uint64, Place> m_places;
 		std::map<uint64, InstanceId> m_reservations;
 
-		/// Who has a place or a reservation in a shard, and under nil who is in a dungeon.
+		/// Who has a place or a reservation in a shard, or a place in a dungeon.
 		std::map<InstanceId, std::set<uint64>> m_occupants;
+
+		/// How many have a place in a shard, by client language.
+		std::map<InstanceId, std::map<LocaleIndex, uint32>> m_languages;
+
+		std::map<MapId, std::set<InstanceId>> m_shardsOfMap;
+
+		/// How many shards of each map a node has.
+		std::map<NodeId, std::map<MapId, uint32>> m_shardsOnNode;
 
 		/// Who has a place or a reservation on a node.
 		std::map<NodeId, std::set<uint64>> m_nodePlayers;

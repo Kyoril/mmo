@@ -729,5 +729,8 @@ namespace mmo
 		bool m_isMergingPaused = false;
 
 		GameTime m_lastPositionUpdate = 0;
+
+		/// When shard changes that no longer count were forgotten last.
+		GameTime m_lastCleanup = 0;
 	};
 }

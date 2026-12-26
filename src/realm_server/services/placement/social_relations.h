@@ -17,8 +17,11 @@ namespace mmo
 		explicit SocialRelations(MessageBus& bus);
 
 	public:
-		/// Gets what @p other is to @p character. A friend who is a guild mate too counts as a friend.
-		[[nodiscard]] SocialRelation Get(uint64 character, uint64 other) const;
+		/// Visits everybody the character has a relation to, each once, online or not. A friend who is a guild mate too counts as a friend.
+		void ForEach(uint64 character, const RelationVisitor& visit) const;
+
+	private:
+		void SetGuild(uint64 character, uint64 guild);
 
 	private:
 		/// Friends of the characters that are logging in or online.
@@ -26,5 +29,8 @@ namespace mmo
 
 		/// The guilds of all characters that are in one.
 		std::unordered_map<uint64, uint64> m_guilds;
+
+		/// The members of each guild.
+		std::unordered_map<uint64, std::unordered_set<uint64>> m_members;
 	};
 }

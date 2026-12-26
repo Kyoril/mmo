@@ -646,6 +646,11 @@ namespace mmo
 		}
 
 		std::erase_if(m_lostConnections, [now](const auto& entry) { return now >= entry.second + ReconnectTime; });
+		if (now >= m_lastCleanup + constants::OneMinute)
+		{
+			m_lastCleanup = now;
+			m_directory.ForgetOldChanges(now);
+		}
 
 		std::erase_if(m_reservedSince, [this, now](const auto& entry)
 		{

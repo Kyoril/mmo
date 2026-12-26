@@ -38,7 +38,7 @@ namespace
 			limits.autoMerge = seed % 2 == 0;
 			limits.emptyShardTimeout = Minute;
 			limits.mergeAfter = Minute;
-			m_service = std::make_unique<ShardService>(limits, m_link, m_link, [](uint64, uint64) { return SocialRelation::None; }, [this]() { return m_now; });
+			m_service = std::make_unique<ShardService>(limits, m_link, m_link, [](uint64, const RelationVisitor&) {}, [this]() { return m_now; });
 			for (const NodeId node : { NodeA, NodeB, NodeC })
 			{
 				m_service->OnNodeChanged(node, { Alestia, Crypt }, Capacity);

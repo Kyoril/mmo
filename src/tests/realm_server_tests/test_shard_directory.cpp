@@ -22,9 +22,8 @@ namespace
 	constexpr LocaleIndex English = LocaleIndex::enUS;
 	constexpr GameTime Minute = constants::OneMinute;
 
-	SocialRelation Strangers(uint64, uint64)
+	void Strangers(uint64, const RelationVisitor&)
 	{
-		return SocialRelation::None;
 	}
 
 	const ShardView* FindView(const AssignmentInput& input, const InstanceId& id)
@@ -340,10 +339,12 @@ TEST_CASE_METHOD(DirectoryFixture, "Friends, guild mates and languages count per
 	directory.Enter(2, a, English, 0);
 	directory.Enter(3, b, German, 0);
 	directory.Enter(4, b, German, 0);
-	const auto relation = [](const uint64 character, const uint64 other)
+	const auto relation = [](const uint64 character, const RelationVisitor& visit)
 	{
 		CHECK(character == 9);
-		return other == 1 ? SocialRelation::Friend : other == 3 ? SocialRelation::GuildMate : SocialRelation::None;
+		visit(1, SocialRelation::Friend);
+		visit(3, SocialRelation::GuildMate);
+		visit(77, SocialRelation::Friend);
 	};
 
 	const AssignmentInput input = InputFor(9, relation);
@@ -447,6 +448,39 @@ TEST_CASE_METHOD(DirectoryFixture, "A shard is found by the start of its id if o
 	CHECK(directory.FindByPrefix(upper) == a);
 }
 
+TEST_CASE_METHOD(DirectoryFixture, "A lookup asks once for the relations of the character, however many strangers there are", "[shard_directory]")
+{
+	for (uint64 guid = 1000; guid < 2000; ++guid)
+	{
+		directory.Enter(guid, guid % 2 == 0 ? a : b, German, 0);
+	}
+
+	uint32 asked = 0;
+	const AssignmentInput input = InputFor(1, [&asked](const uint64 character, const RelationVisitor&)
+	{
+		CHECK(character == 1);
+		++asked;
+	});
+	CHECK(asked == 1);
+	CHECK(FindView(input, a)->sameLanguage == 500);
+	CHECK(FindView(input, a)->friends == 0);
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "Changes that no longer count are forgotten", "[shard_directory]")
+{
+	for (const InstanceId& shard : { a, b, a, b })
+	{
+		directory.Enter(1, shard, German, 0);
+		directory.ConfirmArrival(1, 0);
+	}
+	REQUIRE(directory.IsGroupRulePaused(1, Alestia, Minute));
+
+	directory.ForgetOldChanges(ShardDirectory::ShardChangeWindow - 1);
+	CHECK(directory.IsGroupRulePaused(1, Alestia, Minute));
+	directory.ForgetOldChanges(ShardDirectory::ShardChangeWindow);
+	CHECK_FALSE(directory.IsGroupRulePaused(1, Alestia, Minute));
+}
+
 TEST_CASE("Places are counted right whatever happens to them", "[shard_directory]")
 {
 	// Plays a random life of a realm next to a plain model that counts everything anew each time.
@@ -463,7 +497,26 @@ TEST_CASE("Places are counted right whatever happens to them", "[shard_directory
 	ShardDirectory directory;
 	Model model;
 	std::map<InstanceId, NodeId> shards;
+	std::map<InstanceId, MapId> maps;
 	std::map<NodeId, InstanceId> dungeons;
+	const auto getLocale = [](const uint64 guid) { return guid % 3 == 0 ? English : German; };
+
+	// Some of them are friends or in the same guild.
+	const auto getRelation = [](const uint64 character, const uint64 other)
+	{
+		return character == other ? SocialRelation::None : (character + other) % 7 == 0 ? SocialRelation::Friend :
+			character % 5 == other % 5 ? SocialRelation::GuildMate : SocialRelation::None;
+	};
+	const RelationLookup relations = [&getRelation](const uint64 character, const RelationVisitor& visit)
+	{
+		for (uint64 other = 1; other <= Characters + 5; ++other)
+		{
+			if (const SocialRelation relation = getRelation(character, other); relation != SocialRelation::None)
+			{
+				visit(other, relation);
+			}
+		}
+	};
 	for (NodeId node = 1; node <= 3; ++node)
 	{
 		dungeons[node] = GenerateInstanceId();
@@ -486,7 +539,7 @@ TEST_CASE("Places are counted right whatever happens to them", "[shard_directory
 		default:
 			if (action < 45 && !shard.is_nil())
 			{
-				directory.Enter(character, shard, LocaleIndex::enUS, step);
+				directory.Enter(character, shard, getLocale(character), step);
 				model.places[character] = { shard, shards[shard] };
 				model.reservations.erase(character);
 			}
@@ -515,7 +568,10 @@ TEST_CASE("Places are counted right whatever happens to them", "[shard_directory
 			else if (action < 96 && shards.size() < 6)
 			{
 				const NodeId node = 1 + roll(3);
-				shards[directory.AddShard(0, node, step)] = node;
+				const MapId mapId = roll(2);
+				const InstanceId id = directory.AddShard(mapId, node, step);
+				shards[id] = node;
+				maps[id] = mapId;
 			}
 			break;
 
@@ -564,7 +620,34 @@ TEST_CASE("Places are counted right whatever happens to them", "[shard_directory
 			REQUIRE(directory.Find(id)->players == occupants.size());
 			REQUIRE(directory.GetPlayersIn(id) == inside);
 			REQUIRE(directory.GetReservedIn(id) == reserved);
+
+			// The same as somebody sees it who asks for a place there, inside or not.
+			// The language may have changed since the last time.
+			const uint64 viewer = 1 + roll(Characters);
+			const LocaleIndex locale = roll(2) == 0 ? German : English;
+			const AssignmentInput input = directory.BuildInput(viewer, maps[id], locale, ShardLimits{}, relations);
+			REQUIRE(input.shards.size() == static_cast<size_t>(std::ranges::count_if(shards, [&](const auto& entry) { return maps[entry.first] == maps[id]; })));
+			const ShardView* const view = FindView(input, id);
+			REQUIRE(view);
+			REQUIRE(view->players == occupants.size() - occupants.count(viewer));
+			REQUIRE(view->sameLanguage == static_cast<uint32>(std::ranges::count_if(inside, [&](const uint64 guid) { return guid != viewer && getLocale(guid) == locale; })));
+			REQUIRE(view->friends == static_cast<uint32>(std::ranges::count_if(occupants, [&](const uint64 guid) { return getRelation(viewer, guid) == SocialRelation::Friend; })));
+			REQUIRE(view->guildMates == static_cast<uint32>(std::ranges::count_if(occupants, [&](const uint64 guid) { return getRelation(viewer, guid) == SocialRelation::GuildMate; })));
+			for (const NodeView& host : input.nodes)
+			{
+				const auto isOnNode = [&](const auto& entry) { return entry.second == host.id; };
+				REQUIRE(host.instances == static_cast<uint32>(std::ranges::count_if(shards, isOnNode)));
+				REQUIRE(host.hasShardOfMap == std::ranges::any_of(shards, [&](const auto& entry) { return isOnNode(entry) && maps[entry.first] == maps[id]; }));
+			}
 		}
+
+		const std::vector<ShardInfo> list = directory.List();
+		const std::vector<ShardInfo> described = directory.Describe().shards;
+		REQUIRE(list.size() == shards.size());
+		REQUIRE(std::ranges::equal(list, described, [](const ShardInfo& left, const ShardInfo& right)
+		{
+			return left.id == right.id && left.mapId == right.mapId && left.node == right.node && left.state == right.state && left.players == right.players && left.languages == right.languages;
+		}));
 
 		for (const NodeInfo& info : directory.ListNodes())
 		{
