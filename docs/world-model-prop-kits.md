@@ -93,6 +93,12 @@ entry and re-run the job. Top-level keys, all optional:
 - `assign` replaces the kit list of the placement `uniqueId` (a decimal string, 64 bit ids do not
   survive JSON numbers) in the world's entity folders, `Worlds/<world>/<world>/Entities/`. A missing
   kit file only warns; a missing placement fails.
+- An `assign` entry can also hold `"zone": <id>`, the zone inside the areas of the placed world model
+  (0 removes it). `kits` may be left out then and the kits stay as they are.
+- `worldModelAreas` replaces the areas (zones inside the building, see [zone-audio.md](zone-audio.md)) of
+  world models: `[{"worldModel": "Models/.../Building.hwmo", "areas": [{"name": "Interior", "zone": 30,
+  "volumes": [{"name": "Hall", "min": [x, y, z], "max": [x, y, z]}]}]}]`. Without `zone` the area takes the
+  zone of the placement.
 - `removeMeshRefs` strips mesh refs by name from every group of the world model, optionally
   clears all its lights (`removeLights`), recalculates the bounds and saves the `.hwmo`. Use it to
   move baked furniture out of a model and into a kit. Names that match no mesh ref are logged as

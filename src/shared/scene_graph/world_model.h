@@ -312,6 +312,22 @@ namespace mmo
         }
     };
 
+    /// @brief A part of a world model that belongs to a zone of its own, such as the inside of an inn.
+    /// @details Areas are independent of the groups (rooms): they take no part in portal culling, so a
+    ///          building without rooms can have them as well.
+    struct WorldModelArea
+    {
+        /// @brief User-friendly name for editor display.
+        String name;
+
+        /// @brief The zone inside this area, or 0 to use the zone set on the placement of the world
+        ///        model. The latter lets several placements of one model be zones of different names.
+        uint32 zoneId { 0 };
+
+        /// @brief The space the area covers, in world model space. Without volumes it covers nothing.
+        std::vector<ContainmentVolume> volumes;
+    };
+
     /// @brief Represents a portal reference linking groups.
     struct WorldModelPortalRef
     {
@@ -619,6 +635,14 @@ namespace mmo
         /// @brief Gets mutable group info list.
         std::vector<WorldModelGroupInfo>& GetGroupInfos() { return m_groupInfos; }
 
+        // Areas
+
+        /// @brief Gets the areas which override the zone of the terrain.
+        const std::vector<WorldModelArea>& GetAreas() const { return m_areas; }
+
+        /// @brief Gets mutable areas.
+        std::vector<WorldModelArea>& GetAreas() { return m_areas; }
+
         // Child WMO References
         
         /// @brief Gets all child WMO references.
@@ -668,6 +692,9 @@ namespace mmo
         
         // Child WMO references for nesting world models
         std::vector<WorldModelChildRef> m_childRefs;
+
+        // Zones inside the world model
+        std::vector<WorldModelArea> m_areas;
     };
 
     typedef std::shared_ptr<WorldModel> WorldModelPtr;

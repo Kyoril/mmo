@@ -18,6 +18,7 @@
 #include "perf_capture.h"
 #include "base/localization.h"
 #include "client_data/zone_names.h"
+#include "game/time_of_day.h"
 #include "systems/loot_client.h"
 #include "systems/spell_cast.h"
 #include "systems/trade_client.h"
@@ -476,6 +477,10 @@ namespace mmo
 
 		// The game clock outlives the world state; it was not updated while we were out of the world
 		m_gameTime.ResetUpdateReference();
+
+		// The world server sends the exact time later. Until then the realm's decides whether the ambience
+		// of the arrival is the one of the day or of the night.
+		m_gameTime.SetTime(m_realmConnector.GetRealmTimeOfDay());
 
 		// Queries sent while out of the world never had a handler for their answers.
 		ResetInFlightCacheQueries(m_cache);
@@ -1871,33 +1876,16 @@ namespace mmo
 		}
 	}
 
-	uint32 WorldState::ResolveZoneSound(const proto_client::ZoneEntry *zone, const bool music) const
+	uint32 WorldState::GetZoneSound(const uint32 zoneId, const ZoneSoundSlot slot) const
 	{
-		// An unset sound (0) falls back along the parent zone chain unless a zone in between
-		// explicitly opts out via inherit_parent_audio = false. Depth guard against parent zone
-		// cycles in broken data.
-		for (int depth = 0; zone && depth < 8; ++depth)
-		{
-			if (const uint32 soundId = music ? zone->music_sound() : zone->ambience_sound(); soundId != 0)
-			{
-				return soundId;
-			}
-
-			if (!zone->inherit_parent_audio() || zone->parentzone() == 0)
-			{
-				return 0;
-			}
-
-			zone = m_project.zones.getById(zone->parentzone());
-		}
-
-		return 0;
+		// The target time: while the sky blends to a changed time of day, the sounds already fade as well
+		return ResolveZoneSound(m_project.zones, m_project.zones.getById(zoneId), slot, IsNight(m_gameTime.GetTargetTime()));
 	}
 
 	void WorldState::StartArrivalAmbience(const Vector3& position)
 	{
 		const uint32 zoneId = m_worldMap.GetZoneAt(position);
-		if (const uint32 soundId = ResolveZoneSound(m_project.zones.getById(zoneId), false); soundId != 0)
+		if (const uint32 soundId = GetZoneSound(zoneId, ZoneSoundSlot::Ambience); soundId != 0)
 		{
 			m_zoneAmbience.SetSoundWhileLoading(soundId, ArrivalAmbienceFadeSeconds);
 		}
@@ -1923,21 +1911,32 @@ namespace mmo
 		}
 
 		ASSERT(m_worldInstance);
-		if (!m_worldInstance->HasTerrain())
-		{
-			// No terrain means no area to resolve: apply the map's default profile (zone 0)
-			// instead of leaving whatever zone's look was active before this map loaded.
-			UpdateEnvironmentTarget(0, unit->GetPosition());
-			return;
-		}
-
 		const auto pos = unit->GetPosition();
-		uint32 zoneId = 0;
-		if (!m_worldInstance->GetTerrain()->TryGetArea(pos, zoneId))
+
+		// Areas of buildings override the zone of the terrain. Asked at chest height, so that an area
+		// may begin right at the floor.
+		uint32 zoneId = m_worldInstance->GetWorldModelZone(pos + Vector3(0.0f, 1.0f, 0.0f));
+		const bool insideBuilding = zoneId != 0;
+		if (!insideBuilding)
 		{
-			// The page under the player is still streaming in. Keep the current zone, music and
-			// environment rather than briefly treating the player as standing in no zone.
-			return;
+			if (!m_worldInstance->HasTerrain())
+			{
+				// No terrain means no area to resolve: apply the map's default profile (zone 0)
+				// instead of leaving whatever zone's look was active before this map loaded.
+				UpdateEnvironmentTarget(0, pos);
+
+				// Only a building left behind has to be cleared away
+				if (!m_zoneInsideBuilding)
+				{
+					return;
+				}
+			}
+			else if (!m_worldInstance->GetTerrain()->TryGetArea(pos, zoneId))
+			{
+				// The page under the player is still streaming in. Keep the current zone, music and
+				// environment rather than briefly treating the player as standing in no zone.
+				return;
+			}
 		}
 
 		{
@@ -1945,38 +1944,50 @@ namespace mmo
 			UpdateEnvironmentTarget(zoneId, pos);
 		}
 
-		if (zoneId != m_lastZoneId)
+		// The building around the player may still be missing, and with it the zone inside
+		if (!m_worldLoaded)
 		{
-			m_lastZoneId = zoneId;
+			return;
+		}
 
-			uint32 musicSoundId = 0;
-			uint32 ambienceSoundId = 0;
+		m_zoneInsideBuilding = insideBuilding;
 
-			const proto_client::ZoneEntry *zone = m_project.zones.getById(m_lastZoneId);
-			if (zone)
+		const bool night = IsNight(m_gameTime.GetTargetTime());
+		const bool zoneChanged = zoneId != m_lastZoneId;
+		if (!zoneChanged && night == m_zoneSoundsAtNight)
+		{
+			return;
+		}
+
+		m_lastZoneId = zoneId;
+		m_zoneSoundsAtNight = night;
+
+		// Nightfall and daybreak crossfade just like a change of zones. Sounds which stay the same
+		// play on.
+		{
+			PROFILE_SCOPE("Zone: Music");
+			if (!m_cutsceneMusic)
+			{
+				m_zoneMusic.SetSound(GetZoneSound(zoneId, ZoneSoundSlot::Music));
+			}
+		}
+		{
+			PROFILE_SCOPE("Zone: Ambience");
+			m_zoneAmbience.SetSound(GetZoneSound(zoneId, ZoneSoundSlot::Ambience));
+		}
+
+		if (zoneChanged)
+		{
+			if (const proto_client::ZoneEntry *zone = m_project.zones.getById(zoneId))
 			{
 				ResolveZoneDisplayNames(m_project.zones, *zone, GetClientLocale(), s_zoneName, s_subZoneName);
-
-				musicSoundId = ResolveZoneSound(zone, true);
-				ambienceSoundId = ResolveZoneSound(zone, false);
 			}
 			else
 			{
 				s_zoneName = "Unknown";
+				s_subZoneName.clear();
 			}
 
-			// Crossfade zone music / ambience if the effective sounds changed.
-			{
-				PROFILE_SCOPE("Zone: Music");
-				if (!m_cutsceneMusic)
-				{
-					m_zoneMusic.SetSound(musicSoundId);
-				}
-			}
-			{
-				PROFILE_SCOPE("Zone: Ambience");
-				m_zoneAmbience.SetSound(ambienceSoundId);
-			}
 			{
 				PROFILE_SCOPE("Zone: Discord");
 				m_discord.NotifyZoneChanged(s_subZoneName.empty() ? s_zoneName : s_zoneName + " - " + s_subZoneName);

@@ -6,6 +6,7 @@ Layout: REVW (uint32 version 1..3), then exactly one of
               version > 1: str8 name, str16 category
   OMWW world model: u64 id, str16 hwmo, 3f pos, 4f rot, 3f scale, version >= 3: str8 name, str16 category
   TIKW (optional, world model only, after OMWW): u8 count, count * str16 prop kit path (.hkit)
+  NOZW (optional, world model only, after TIKW): u32 zone inside the areas of the world model
 """
 
 from __future__ import annotations
@@ -34,13 +35,14 @@ class WorldEntity:
     material_overrides: tuple[tuple[int, str], ...]
     path: str
     kits: tuple[str, ...] = ()                   # ordered prop kit paths (world models only)
+    zone: int = 0                                # zone inside the model's areas (world models only)
 
 
 def parse_wobj(path: Path) -> WorldEntity:
     path = Path(path)
     source = str(path)
     chunks = iter_chunks(path.read_bytes(), source)
-    if len(chunks) not in (2, 3) or chunks[0][0] != b"REVW":
+    if len(chunks) not in (2, 3, 4) or chunks[0][0] != b"REVW":
         raise FormatError(f"{source}: expected REVW followed by one entity chunk, found {[m for m, _ in chunks]}")
     version = Cursor(chunks[0][1], source, b"REVW").u32()
     if not 1 <= version <= 3:
@@ -68,24 +70,26 @@ def parse_wobj(path: Path) -> WorldEntity:
         raise FormatError(f"{source}: {cur.remaining()} trailing bytes in {magic!r}")
 
     kits: list[str] = []
-    if len(chunks) == 3:
-        kit_magic, kit_payload = chunks[2]
-        if kit_magic != b"TIKW" or magic != b"OMWW":
-            raise FormatError(f"{source}: unexpected third chunk {kit_magic!r} after {magic!r}")
-        kit_cur = Cursor(kit_payload, source, kit_magic)
-        for _ in range(kit_cur.u8()):
-            kits.append(kit_cur.str16())
-        if not kit_cur.done():
-            raise FormatError(f"{source}: {kit_cur.remaining()} trailing bytes in {kit_magic!r}")
+    zone = 0
+    for extra_magic, extra_payload in chunks[2:]:
+        if extra_magic not in (b"TIKW", b"NOZW") or magic != b"OMWW":
+            raise FormatError(f"{source}: unexpected chunk {extra_magic!r} after {magic!r}")
+        extra = Cursor(extra_payload, source, extra_magic)
+        if extra_magic == b"TIKW":
+            kits.extend(extra.str16() for _ in range(extra.u8()))
+        else:
+            zone = extra.u32()
+        if not extra.done():
+            raise FormatError(f"{source}: {extra.remaining()} trailing bytes in {extra_magic!r}")
 
     return WorldEntity(unique_id, "mesh" if magic == b"HSMW" else "wmo", asset, position, rotation, scale,
-                       name, category, tuple(overrides), source, tuple(kits))
+                       name, category, tuple(overrides), source, tuple(kits), zone)
 
 
 def wobj_bytes(*, kind: str, unique_id: int, asset: str, position, rotation, scale, name: str = "",
-               category: str = "", kits: tuple[str, ...] = ()) -> bytes:
+               category: str = "", kits: tuple[str, ...] = (), zone: int = 0) -> bytes:
     """A version-3 entity file exactly as mmo_edit writes it (no material overrides). `kits` (world models
-    only) appends the optional prop kit chunk."""
+    only) appends the optional prop kit chunk, `zone` the zone inside the building."""
     if kind not in ("mesh", "wmo"):
         raise ValueError(f"unknown entity kind {kind!r}")
     body = struct.pack("<Q", unique_id) + str16_bytes(asset)
@@ -100,6 +104,10 @@ def wobj_bytes(*, kind: str, unique_id: int, asset: str, position, rotation, sca
         if len(kits) > 255:
             raise ValueError("at most 255 prop kits per placement")
         out += chunk_bytes(b"TIKW", struct.pack("<B", len(kits)) + b"".join(str16_bytes(k) for k in kits))
+    if zone:
+        if kind != "wmo":
+            raise ValueError("only world model placements have a zone inside")
+        out += chunk_bytes(b"NOZW", struct.pack("<I", zone))
     return out
 
 

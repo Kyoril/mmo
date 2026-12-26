@@ -418,7 +418,7 @@ namespace mmo
 		if (m_cutsceneMusic)
 		{
 			m_cutsceneMusic = false;
-			m_zoneMusic.SetSound(ResolveZoneSound(m_project.zones.getById(m_lastZoneId), true));
+			m_zoneMusic.SetSound(GetZoneSound(m_lastZoneId, ZoneSoundSlot::Music));
 		}
 	}
 

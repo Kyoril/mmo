@@ -94,6 +94,15 @@ class EntityWriterTests(unittest.TestCase):
 		self.assertAlmostEqual(entity.rotation[2], 0.3826834, places=6)
 		self.assertAlmostEqual(entity.scale[0], 1.2, places=6)
 
+	def test_kits_and_zone_of_a_world_model_round_trip(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			path = Path(tmp) / "1.wobj"
+			for kits, zone in (((), 0), (("Kits/Inn.hkit",), 0), ((), 28), (("Kits/Inn.hkit",), 28)):
+				path.write_bytes(wobj_bytes(kind="wmo", unique_id=5, asset="Models/Inn.hwmo", position=(0.0, 0.0, 0.0),
+											rotation=(1.0, 0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0), kits=kits, zone=zone))
+				entity = parse_wobj(path)
+				self.assertEqual((entity.kits, entity.zone), (kits, zone))
+
 	def test_layout_matches_the_editor_writer_fixture(self):
 		for kind, asset in (("mesh", "Models/Test/Crate.hmsh"), ("wmo", "Models/Mine/Mine_01.hwmo")):
 			mine = wobj_bytes(kind=kind, unique_id=7, asset=asset, position=(1.0, 2.0, 3.0), rotation=(1.0, 0.0, 0.0, 0.0),
