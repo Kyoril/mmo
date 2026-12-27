@@ -322,6 +322,143 @@ namespace mmo
 				return std::clamp(factor, 0.45f, 1.3f);
 			}
 
+			/// @brief Makes slopes stand out more than they do in the world: seen from straight above and a metre
+			///			per pixel, a bank of a few metres would otherwise be hardly visible.
+			/// @param nx World-space normal X.
+			/// @param ny World-space normal Y (up).
+			/// @param nz World-space normal Z (south; north is -Z).
+			/// @return The brightness factor of ReliefLight for ground that is TerrainExaggeration times as high.
+			inline float TerrainReliefLight(const float nx, const float ny, const float nz)
+			{
+				constexpr float TerrainExaggeration = 1.7f;
+				return ReliefLight(nx * TerrainExaggeration, ny, nz * TerrainExaggeration);
+			}
+
+			/// @brief The crown of a tree as seen from above, in page-local world units.
+			struct TreeCrown
+			{
+				/// @brief Page-local X of the trunk.
+				float x{ 0.0f };
+				/// @brief Page-local Z of the trunk.
+				float z{ 0.0f };
+				/// @brief Radius of the crown.
+				float radius{ 0.0f };
+				/// @brief Height of the tree.
+				float height{ 0.0f };
+			};
+
+			/// @brief Where a page is covered by trees.
+			struct Woodland
+			{
+				/// @brief How much of the sky the crowns above a pixel hide, [0, 1]. Empty for a page without trees.
+				std::vector<float> cover;
+				/// @brief Height of the crowns' upper side in world units, 0 beside them.
+				std::vector<float> top;
+			};
+
+			/// @brief Lays the crowns of all trees over a page.
+			/// @param crowns The trees in and around the page; those beyond its edges reach into it with their crowns.
+			/// @param size Edge length of the image in pixels.
+			/// @param metresPerPixel World units per pixel.
+			/// @remark Each crown is a dome that thins out towards its rim, so a group of trees becomes one soft shape.
+			inline Woodland CoverWithTrees(const std::vector<TreeCrown>& crowns, const uint32 size, const float metresPerPixel)
+			{
+				Woodland result;
+				if (crowns.empty())
+				{
+					return result;
+				}
+
+				const size_t pixelCount = static_cast<size_t>(size) * size;
+				std::vector<float> open(pixelCount, 1.0f);
+				result.top.assign(pixelCount, 0.0f);
+
+				for (const TreeCrown& crown : crowns)
+				{
+					if (crown.radius <= 0.0f)
+					{
+						continue;
+					}
+
+					const auto toPixel = [size, metresPerPixel](const float position)
+					{
+						return static_cast<int32>(std::floor(std::clamp(position / metresPerPixel, -1.0f, static_cast<float>(size))));
+					};
+					const int32 minX = std::max(toPixel(crown.x - crown.radius), 0);
+					const int32 maxX = std::min(toPixel(crown.x + crown.radius), static_cast<int32>(size) - 1);
+					const int32 minZ = std::max(toPixel(crown.z - crown.radius), 0);
+					const int32 maxZ = std::min(toPixel(crown.z + crown.radius), static_cast<int32>(size) - 1);
+					for (int32 pz = minZ; pz <= maxZ; ++pz)
+					{
+						for (int32 px = minX; px <= maxX; ++px)
+						{
+							const float dx = (static_cast<float>(px) + 0.5f) * metresPerPixel - crown.x;
+							const float dz = (static_cast<float>(pz) + 0.5f) * metresPerPixel - crown.z;
+							const float inside = 1.0f - (dx * dx + dz * dz) / (crown.radius * crown.radius);
+							if (inside <= 0.0f)
+							{
+								continue;
+							}
+
+							const size_t i = static_cast<size_t>(pz) * size + static_cast<size_t>(px);
+							open[i] *= 1.0f - 0.85f * Smoothstep(0.0f, 0.55f, inside);
+							result.top[i] = std::max(result.top[i], crown.height * (0.55f + 0.45f * std::sqrt(inside)));
+						}
+					}
+				}
+
+				result.cover.resize(pixelCount);
+				std::transform(open.begin(), open.end(), result.cover.begin(), [](const float value) { return 1.0f - value; });
+				return result;
+			}
+
+			/// @brief Tints ground below trees and gives the wood a soft relief, without hiding what lies below.
+			///
+			/// @remark The map shows no single trees on purpose: they would cover the ways and places below them. A wood
+			///			is a deeper green through which the ground stays visible, so the open rooms between the trees and
+			///			the way through them can be told apart.
+			/// @param land The shaded colour of the ground.
+			/// @param woodland The trees of the page.
+			/// @param size Edge length of the image in pixels.
+			/// @param px Column of the pixel.
+			/// @param pz Row of the pixel.
+			/// @param metresPerPixel World units per pixel.
+			inline Rgb ShadeWoodland(const Rgb& land, const Woodland& woodland, const uint32 size, const uint32 px, const uint32 pz, const float metresPerPixel)
+			{
+				if (woodland.cover.empty())
+				{
+					return land;
+				}
+
+				const auto index = [size](const int32 x, const int32 z)
+				{
+					const int32 last = static_cast<int32>(size) - 1;
+					return static_cast<size_t>(std::clamp(z, 0, last)) * size + static_cast<size_t>(std::clamp(x, 0, last));
+				};
+				const int32 x = static_cast<int32>(px);
+				const int32 z = static_cast<int32>(pz);
+				const float cover = woodland.cover[index(x, z)];
+
+				// The sun stands in the north-west: the wood throws a narrow shade on the open ground south-east of it.
+				const int32 reach = std::max(static_cast<int32>(std::lround(2.5f / metresPerPixel)), 1);
+				const float shade = std::max(woodland.cover[index(x - reach, z - reach)] - cover, 0.0f);
+				const Rgb open = Scale(land, 1.0f - 0.3f * shade);
+				if (cover <= 0.0f)
+				{
+					return open;
+				}
+
+				// Crowns bulge: brighter on their north-western side, darker on the other.
+				const int32 step = std::max(static_cast<int32>(std::lround(1.0f / metresPerPixel)), 1);
+				const float run = 2.0f * static_cast<float>(step) * metresPerPixel;
+				const float slopeX = (woodland.top[index(x + step, z)] - woodland.top[index(x - step, z)]) / run;
+				const float slopeZ = (woodland.top[index(x, z + step)] - woodland.top[index(x, z - step)]) / run;
+				const float light = std::clamp(1.0f + 0.10f * (slopeX + slopeZ), 0.80f, 1.22f);
+
+				constexpr Rgb leaves{ 0.50f, 0.66f, 0.44f };
+				return Lerp(open, Scale(Multiply(land, leaves), light), cover);
+			}
+
 			/// @brief The vertex shading a whole page was filled with, as opposed to shading painted on it.
 			///
 			/// @remark Some areas were authored on a grey fill, which halves the brightness of every page
@@ -384,7 +521,7 @@ namespace mmo
 			///			the fill of the pages beyond, and that one covers a whole edge of the page.
 			/// @param colors Packed vertex colours of the page (0xAARRGGBB), row by row.
 			/// @param side Number of vertices per row and column.
-			/// @return Both ends of the fade, or BaseShade for both when the page has only one fill.
+			/// @return Both ends of the fade, or the same shade twice when the page has only one fill.
 			inline PageFill FindPageFill(const std::vector<uint32>& colors, const uint32 side)
 			{
 				const Rgb base = BaseShade(colors);
@@ -446,6 +583,9 @@ namespace mmo
 					}
 				}
 
+				// No fade. Paint in many tones can cover most of a page, its fill is still the colour that stands out.
+				result.from = BaseShade({ *fill });
+				result.to = result.from;
 				return result;
 			}
 

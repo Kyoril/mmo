@@ -729,8 +729,19 @@ namespace mmo
 		/// @return The scene nodes of every loaded world model (WMO) entity.
 		std::vector<const SceneNode*> PrepareMinimapBakeEntities(uint32 x, uint32 z);
 
+		/// @brief Everything that stands on the ground of a page and of those around it, for the minimap bake:
+		///        the authored foliage and the static meshes of the loaded entities.
+		/// @remark Call PrepareMinimapBakeEntities for the page first, it loads the entities.
+		[[nodiscard]] std::vector<InstancedFoliageInstance> CollectMinimapBakePlacements(uint32 x, uint32 z) const;
+
 		/// @brief Unloads every page's entities PrepareMinimapBakeEntities loaded.
 		void ReleaseMinimapBakeEntities();
+
+		/// @brief Reads the authored foliage (.hfol) of a terrain page from its file.
+		/// @param x Page X coordinate.
+		/// @param y Page Y coordinate.
+		/// @return The placed plants, empty for a page without a foliage file.
+		[[nodiscard]] std::vector<InstancedFoliageInstance> ReadPageFoliage(uint8 x, uint8 y) const;
 
 		/// @brief Loads the authored foliage (.hfol) of a terrain page into the editor's foliage renderer.
 		/// @param x Page X coordinate.

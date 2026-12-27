@@ -5,8 +5,12 @@
 #include "base/non_copyable.h"
 #include "base/typedefs.h"
 
+#include "scene_graph/instanced_foliage.h"
+#include "terrain/minimap_shading.h"
+
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -26,7 +30,9 @@ namespace mmo
 
 	/// @brief Bakes the minimap tiles of a world (Textures/Minimaps/<world>/<pageIndex>.htex).
 	/// @details Each page is rendered top-down into a G-buffer at RenderSize, once with only the terrain
-	///	         and once with the world models (WMOs) added, both without water. The CPU then lights the
+	///	         once with the world models (WMOs) and once with everything that was placed on the ground
+	///	         added (rocks, trunks, fences, bushes), all without water. Trees are not drawn, they would hide
+	///	         the ways and places below them: where they stand, the ground gets a soft tint of leaves. The CPU lights the
 	///	         albedo with fixed relief lighting from the G-buffer normals and paints the liquids
 	///	         analytically from the page's water data (depth-tinted body, rounded shoreline, foam, wet
 	///	         banks, per-type looks; see terrain/minimap_shading.h). World models hide the water under
@@ -65,13 +71,18 @@ namespace mmo
 		/// @brief Given a page's coordinates, returns the scene nodes of the world models to draw around it.
 		using ModelProvider = std::function<std::vector<const SceneNode*>(uint32 x, uint32 z)>;
 
+		/// @brief Given a page's coordinates, returns everything placed on the ground of the page and of those around
+		///        it: trees, plants, rocks and other meshes.
+		using PlacementProvider = std::function<std::vector<InstancedFoliageInstance>(uint32 x, uint32 z)>;
+
 		/// @param worldName The world's name, used as the minimap folder name.
 		/// @param prepareModels Called before each page with its coordinates; makes sure the world models
 		///        around it exist and returns their scene nodes (drawn with their whole subtree). May be empty.
+		/// @param collectPlacements Called before each page with its coordinates. May be empty.
 		/// @param pumpStreaming Runs one queued main-thread step of the owner's page streaming and returns
 		///        whether there was one. Pages the streaming is preparing when the bake reaches them
 		///        complete on that queue.
-		MinimapBaker(Scene& scene, terrain::Terrain& terrain, String worldName, ModelProvider prepareModels, std::function<bool()> pumpStreaming);
+		MinimapBaker(Scene& scene, terrain::Terrain& terrain, String worldName, ModelProvider prepareModels, PlacementProvider collectPlacements, std::function<bool()> pumpStreaming);
 
 		~MinimapBaker() override;
 
@@ -118,7 +129,23 @@ namespace mmo
 
 		bool Render(terrain::Page& page, GBufferCopy& out);
 
-		void Compose(const terrain::Page& page, const GBufferCopy& withModels, const GBufferCopy& terrainOnly, std::vector<uint8>& srgb) const;
+		/// @brief How a mesh appears on the map.
+		enum class MeshLook : uint8
+		{
+			/// @brief Not at all: fog, light and other see-through effects, broken meshes.
+			None,
+			/// @brief As it looks from above.
+			Drawn,
+			/// @brief As woodland, see terrain::minimap_shading::ShadeWoodland. Only if it is as high as a tree.
+			Leafy
+		};
+
+		/// @brief Sorts everything placed on and around a page into what is drawn (m_objects) and the crowns of the trees.
+		void PreparePlacements(const terrain::Page& page, uint32 x, uint32 z);
+
+		[[nodiscard]] MeshLook GetMeshLook(const MeshPtr& mesh) const;
+
+		void Compose(const terrain::Page& page, const GBufferCopy& withObjects, const GBufferCopy& withModels, const GBufferCopy& terrainOnly, std::vector<uint8>& srgb) const;
 
 		void SetModelsVisible(bool visible);
 
@@ -127,7 +154,11 @@ namespace mmo
 		terrain::Terrain& m_terrain;
 		String m_worldName;
 		ModelProvider m_prepareModels;
+		PlacementProvider m_collectPlacements;
 		std::vector<MovableObject*> m_modelObjects;
+		std::unique_ptr<InstancedFoliage> m_objects;
+		std::vector<terrain::minimap_shading::TreeCrown> m_crowns;
+		std::map<String, std::pair<MeshPtr, MeshLook>> m_meshLooks;
 		std::function<bool()> m_pumpStreaming;
 		std::unique_ptr<DeferredRenderer> m_renderer;
 		Camera* m_camera = nullptr;
