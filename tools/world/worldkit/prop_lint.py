@@ -54,6 +54,28 @@ class PropContext:
     poi: dict | None = None
     roads: list = field(default_factory=list)      # atlas road point lists [[x, z], ...]
     _tags: dict = field(default_factory=dict, init=False, repr=False)   # asset path -> AssetTags
+    _segments: np.ndarray = field(default=None, init=False, repr=False)   # (n, 4): ax, az, bx, bz of every road
+    _spawn_points: np.ndarray = field(default=None, init=False, repr=False)   # (n, 2): x, z of every spawn
+
+    def __post_init__(self):
+        self._segments = np.array([(*road[i], *road[i + 1]) for road in self.roads for i in range(len(road) - 1)],
+                                  float).reshape(-1, 4)
+        self._spawn_points = np.array([(s.x, s.z) for s in self.spawns], float).reshape(-1, 2)
+
+    def road_distance(self, x: float, z: float) -> float:
+        """Distance to the nearest road segment; infinite without roads."""
+        if not len(self._segments):
+            return math.inf
+        ax, az, bx, bz = self._segments.T
+        dx, dz = bx - ax, bz - az
+        length = dx * dx + dz * dz
+        t = np.clip(((x - ax) * dx + (z - az) * dz) / np.where(length == 0.0, 1.0, length), 0.0, 1.0)
+        return float(np.hypot(x - (ax + t * dx), z - (az + t * dz)).min())
+
+    def spawns_near(self, x: float, z: float, radius: float) -> list:
+        """Every active spawn within `radius` of (x, z), in list order."""
+        within = np.hypot(self._spawn_points[:, 0] - x, self._spawn_points[:, 1] - z) <= radius
+        return [self.spawns[i] for i in np.flatnonzero(within) if self.spawns[i].active]
 
     def tags_for(self, asset: str):
         """Tag rules resolved for an asset path, cached (resolution scans every rule and is pure)."""
@@ -123,13 +145,6 @@ def _inside_quad(point, quad: np.ndarray) -> bool:
         elif (cross > 0) != sign:
             return False
     return sign is not None
-
-
-def _segment_distance(px, pz, ax, az, bx, bz) -> float:
-    dx, dz = bx - ax, bz - az
-    length = dx * dx + dz * dz
-    t = 0.0 if length == 0 else max(0.0, min(1.0, ((px - ax) * dx + (pz - az) * dz) / length))
-    return math.hypot(px - (ax + t * dx), pz - (az + t * dz))
 
 
 def _painted_road(query, x: float, z: float) -> bool:
@@ -217,9 +232,8 @@ def lint_prop(prop: PlacedProp, context: PropContext, others: list[PlacedProp],
     if slope > tags.max_slope:
         add("prop_slope", "error", f"ground slope {slope:.0f} deg exceeds {tags.max_slope:.0f} deg for this asset")
     radius = info.radius * prop.scale * tags.footprint_scale
-    near_road = any(_painted_road(q, px, pz) for px, pz in points) or any(
-        _segment_distance(prop.x, prop.z, *road[i], *road[i + 1]) - radius < ROAD_CLEARANCE
-        for road in context.roads for i in range(len(road) - 1))
+    near_road = any(_painted_road(q, px, pz) for px, pz in points) or (
+        context.road_distance(prop.x, prop.z) - radius < ROAD_CLEARANCE)
     if near_road and not over_water:
         add("prop_on_road", "error" if collides else "warning", "stands on or next to a road")
     candidates = others if index is None else index.near(prop.x, prop.z, info.radius * prop.scale)
@@ -242,9 +256,7 @@ def lint_prop(prop: PlacedProp, context: PropContext, others: list[PlacedProp],
             add("prop_overlap", "error", f"overlaps {other.asset.rsplit('/', 1)[-1]} ({other.key})")
             break
     quad_reach = max(math.hypot(float(px) - prop.x, float(pz) - prop.z) for px, pz in quad) + 1.0
-    for record in context.spawns:
-        if not record.active or math.hypot(record.x - prop.x, record.z - prop.z) > quad_reach:
-            continue
+    for record in context.spawns_near(prop.x, prop.z, quad_reach):
         if _inside_quad((record.x, record.z), quad):
             add("prop_on_spawn", "warning", f"covers the spawn point of {record.name or record.key}")
             break
@@ -279,8 +291,8 @@ def lint_props(props: list[PlacedProp], context: PropContext) -> list[Violation]
     return _sorted(out + _grid_warnings(props))
 
 
-def lint_world_props(context: PropContext) -> list[Violation]:
-    """Every existing prop and tree, for the content audit's props domain."""
+def lint_world_props(context: PropContext, every: int = 1) -> list[Violation]:
+    """Every existing prop and tree, for the content audit's props domain; with `every` = n each n-th."""
     index = OverlapIndex(context.existing, context.catalog)
-    out = [v for prop in context.existing for v in lint_prop(prop, context, context.existing, index)]
+    out = [v for prop in context.existing[::every] for v in lint_prop(prop, context, context.existing, index)]
     return _sorted(out + _grid_warnings(context.existing))
