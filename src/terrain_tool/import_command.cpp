@@ -78,6 +78,42 @@ namespace mmo
 			return changed;
 		}
 
+		/// @brief Writes the ground colours of one page from the vertex colour map of the rect.
+		/// @param colors RGBA image with two pixels per vertex spacing; alpha 0 leaves a vertex alone.
+		/// @param baseX Outer vertex column of the rect at which the page starts.
+		/// @param baseZ Outer vertex row of the rect at which the page starts.
+		/// @return Number of vertices whose colour changed.
+		uint32 ApplyVertexColors(const RgbaImage8 &colors, const uint32 baseX, const uint32 baseZ, terrain_io::PageData &page)
+		{
+			uint32 changed = 0;
+			const auto apply = [&colors, &changed](const uint32 x, const uint32 z, uint32 &target)
+			{
+				const uint8 *pixel = &colors.pixels[(static_cast<size_t>(z) * colors.width + x) * 4];
+				const uint32 color = 0xff000000 | static_cast<uint32>(pixel[0]) << 16 | static_cast<uint32>(pixel[1]) << 8 | pixel[2];
+				if (pixel[3] != 0 && target != color)
+				{
+					target = color;
+					++changed;
+				}
+			};
+
+			for (uint32 z = 0; z < OuterSide; ++z)
+			{
+				for (uint32 x = 0; x < OuterSide; ++x)
+				{
+					apply((baseX + x) * 2, (baseZ + z) * 2, page.colors[static_cast<size_t>(z) * OuterSide + x]);
+				}
+			}
+			for (uint32 z = 0; z < InnerSide; ++z)
+			{
+				for (uint32 x = 0; x < InnerSide; ++x)
+				{
+					apply((baseX + x) * 2 + 1, (baseZ + z) * 2 + 1, page.innerColors[static_cast<size_t>(z) * InnerSide + x]);
+				}
+			}
+			return changed;
+		}
+
 		bool WritePage(const String &filename, const terrain_io::PageData &page)
 		{
 			const auto file = AssetRegistry::CreateNewFile(filename);
@@ -184,6 +220,22 @@ namespace mmo
 				if (clearWater.width != quadsWide || clearWater.height != quadsHigh)
 				{
 					ELOG("Clear-water mask must hold one pixel per water quad (" << quadsWide << "x" << quadsHigh << ")");
+					return 1;
+				}
+			}
+
+			RgbaImage8 vertexColors;
+			if (!meta.vertexColorMap.empty())
+			{
+				if (!LoadRgba8Png(meta.vertexColorMap, vertexColors))
+				{
+					return 1;
+				}
+				const uint32 colorsWide = static_cast<uint32>(meta.GetPageCountX()) * VerticesPerPageEdge * 2 + 1;
+				const uint32 colorsHigh = static_cast<uint32>(meta.GetPageCountZ()) * VerticesPerPageEdge * 2 + 1;
+				if (vertexColors.width != colorsWide || vertexColors.height != colorsHigh)
+				{
+					ELOG("Vertex colour map must hold two pixels per vertex spacing (" << colorsWide << "x" << colorsHigh << ")");
 					return 1;
 				}
 			}
@@ -444,6 +496,13 @@ namespace mmo
 						}
 					}
 
+					if (!vertexColors.pixels.empty())
+					{
+						const uint32 changed = ApplyVertexColors(vertexColors, baseX, baseZ, page);
+						recoloredVertices += changed;
+						pageChanged |= changed > 0;
+					}
+
 					if (meta.setWaterMaterial && page.waterMaterialName != meta.waterMaterial &&
 						std::any_of(page.waterQuadMasks.begin(), page.waterQuadMasks.end(), [](const uint64 mask) { return mask != 0; }))
 					{
@@ -600,7 +659,7 @@ namespace mmo
 
 			ILOG("Delta import changed " << changedVertices << " vertices on " << savedPages << " pages" << (meta.paint.empty() ? String() : " (with " + std::to_string(meta.paint.size()) + " painted layers)")
 				<< (meta.HasWaterLevel() || !clearWater.pixels.empty() ? ", water quads +" + std::to_string(addedWaterQuads) + " -" + std::to_string(removedWaterQuads) : String())
-				<< (recoloredVertices > 0 ? ", " + std::to_string(recoloredVertices) + " untouched vertices recoloured" : String())
+				<< (recoloredVertices > 0 ? ", " + std::to_string(recoloredVertices) + " vertices recoloured" : String())
 				<< (changedZones > 0 ? ", " + std::to_string(changedZones) + " tiles with a new zone" : String()));
 			ILOG("Note: rebake the distant terrain (mmo_edit --bake-terrain-lod) and the nav mesh of the changed pages");
 			return 0;

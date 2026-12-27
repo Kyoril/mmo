@@ -90,6 +90,11 @@ namespace mmo
 		///	       land matches the ground colour of its painted neighbours. White (the default) changes nothing.
 		uint32 untouchedColor = 0xffffffff;
 
+		/// @brief With applyAsDelta: optional 8-bit RGBA PNG with the ground colours of the rect, two pixels per vertex
+		///	       spacing ((pages x * 256 + 1) by (pages z * 256 + 1)). Pixels with even coordinates are outer vertices, the
+		///	       ones with two odd coordinates are inner vertices. Alpha 0 leaves a vertex alone, everything else sets it.
+		std::filesystem::path vertexColorMap;
+
 		/// @brief With applyAsDelta: give every written page that holds water the waterMaterial,
 		///	       replacing its current surface material (e.g. to unify a river across pages).
 		bool setWaterMaterial = false;

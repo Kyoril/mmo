@@ -185,6 +185,10 @@ namespace mmo
 			}
 		}
 
+		if (const String colorMap = json.value("vertexColorMap", String()); !colorMap.empty())
+		{
+			out.vertexColorMap = std::filesystem::path(colorMap).is_absolute() ? std::filesystem::path(colorMap) : path.parent_path() / colorMap;
+		}
 		if (const String zoneMap = json.value("zoneMap", String()); !zoneMap.empty())
 		{
 			out.zoneMap = std::filesystem::path(zoneMap).is_absolute() ? std::filesystem::path(zoneMap) : path.parent_path() / zoneMap;
