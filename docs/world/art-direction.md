@@ -39,13 +39,16 @@ at the same time of day; they have to look like one game.
 
 ## Light
 
+![Left: much ambient light, flat. Right: strong warm sun, quiet sky, calm beams](reference/art-direction-light.jpg)
+
 - **A strong warm sun against a quiet sky.** Form comes from the difference. If a shaded place is too dark, do not lift
-  the ambient light of the zone by much: that makes everything flat and "unlit". *(working values, Northwood: sun about
-  1.9 in white-gold by day, ambient at most about 1.3 times the former curve)*
+  the ambient light of the zone by much: that makes everything flat and "unlit". *(working values, Northwood by day: sun
+  (1.0, 0.90, 0.72) x 1.9, ambient around (0.09, 0.10, 0.11), contrast 1.15, saturation 1.0)*
 - **Haze separates the layers of a forest, it never lies over what is near.** Trunks in the foreground stay clear.
-- **Light beams are subtle**: few, soft, wide. They must not catch the eye or veil a trunk. The light patches on the
-  ground may be strong; they get a strength of their own (zone field `light_patch_strength`, comes with the branch
-  `feature/falwyn-ring`).
+- **Light beams are subtle**: few, soft, wide. They must not catch the eye or veil a trunk. *(working values: `light_beam_strength` 0.38, `light_beam_width`
+  2.8, `canopy_haze_density` 0.0018; the beams grow with the strength of the sun)* The light patches on the
+  ground may be strong; they get a strength of their own (zone field `light_patch_strength`, there 1.25; comes with the
+  branch `feature/falwyn-ring`).
 - Saturation comes from the paint and the sun, not from the zone's colour filter.
 - Places of one region share a family of colours. Moods shift the region's light a little and blend slowly
   (14 to 16 s); at most one place in an area may stand out.
