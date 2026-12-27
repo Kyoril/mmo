@@ -1,5 +1,7 @@
 # Alestia Online — World Bible (v1.1)
 
+How the world has to look (style, light, composition, water, placement): [art direction](art-direction.md).
+
 Version 1.1, 2026-09-28. Built from:
 
 - the user's setting notes ([setting-notes-2026-09-27.md](setting-notes-2026-09-27.md));

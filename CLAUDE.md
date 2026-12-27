@@ -340,6 +340,15 @@ in readable form (default: newest nightly against the files on disk), and `gamed
 
 Three Dockerfiles: `Dockerfile.login_server`, `Dockerfile.realm_server`, `Dockerfile.world_server`. Orchestrated via `compose.yml`. Environment variables for MySQL connection, REST API credentials, realm/world registration hashes.
 
+## World Building and Art Direction
+
+Before any work on how the world looks (terrain, forests, water, roads, places, props, buildings, models and textures
+for them, zone light), read [docs/world/art-direction.md](docs/world/art-direction.md) and follow it. In short: warm,
+painted and stylized like Oakenshire today; ground plants in the colour of the ground; a strong warm sun instead of much
+ambient light, subtle beams; composed forests with room to play instead of evenly spawned trees; large, deep waters next
+to small brooks; every object placed for a reason. Build one piece, show it next to Oakenshire, then roll it out. New
+verdicts of the user on the look of the world go into that file.
+
 ## Code Style
 
 From `copilot-instructions.md` and `cmake/mmo_options.cmake` — enforced project-wide:
