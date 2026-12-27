@@ -170,6 +170,7 @@ giant trees, small trees and shrubs in front of them and the density behind the 
 | Border bridge | −528…−150, −2112…−1748 | the king's bridge, wide border river, both banks |
 | Spring wood | −600…−232, −1300…−880 | a pool below a waterfall at the foot of the mountain, its brook down to the road, nine rooms, the way to the Needle |
 | Tower lake | −140…260, −1260…−880 | the crater of the mages' tower: a lake 16 m deep, a way all round it, walls of rock with a trail along the Westhorn, a waterfall, the tower's island and the floating islands |
+| Mountain path | −110…235, −950…−545 | the climb from the Northroad to the lake: three bends in one wooded hillside, a pulpit with a wall and a view, a glade, a high meadow, the bridge over the gorge, the eastern shoulder, the second bridge and the cleft into the crater |
 
 Every piece is one world model of rocks, roots and logs (`Models/FalwynRing/Urwald/Site_*.hwmo`) and controls named after the
 piece, which only take effect inside its outline. Things to know before you build another one:
@@ -227,6 +228,18 @@ piece, which only take effect inside its outline. Things to know before you buil
   shown: the bridge to the tower ended 12 m short of the island, a root lay across the mountain path, a knob of ground stood in a
   trail. The bridge now has five parts, stands on a sill of rock and is flush with both shores
   (`data/world/props/tower_lake_bridge_long.json`).
+- **The mountain path is a piece of its own** (`Site_Urwald_Pfad.hwmo`, area `Ring / Bergpfad 01`). Its hillside was calculated
+  as one smooth slope between the way, the meadows and the land around; before that the way ran over heaped dams. The three
+  stone bridges share the parts `Models/FalwynRing/Bergweg/Bridge_01` to `05`, copies of the ruin parts with warm, mossy
+  stone; the wing walls and the loose paving at their ends belong to the pieces, not to the bridges. Below both gorge bridges
+  a plot control (`Bergsee / Unter der Bruecke 1` and `2`) keeps trees away: the crown of a giant from the bottom of the gorge
+  hung over the second one.
+- **Rock in the gorge must not take the gliders' ground**: the ledge of the grotto (x 114 to 126, z −784 to −770, height 52)
+  with its open side to the east, the three shelves of the updrafts and the launch shelf at the cleft.
+- **A bend needs a gentle inner corner.** On the trail up to the Westhorn the ground inside the bend fell 2 m over 2 m. Who cut the
+  corner slid down to the lower leg; the walk in the client showed it, the check of the middle line did not.
+  Rule: within 1.3 m beside the middle line no ground steeper than 43 degrees. The way round the lake broke it at the foot of a bank.
+- **No grass inside buildings that stand on terrain**: their ground gets the texture of a trail (`MageTower`, radius 7).
 
 ## Frame times
 
@@ -279,6 +292,25 @@ These views cost more than Haven, against the rule above. They cost still more b
 million triangles in the high wood), because all of them look east: behind the mountain lie 2 to 3 km of wood with 11,000 old
 spruces, which are drawn although the mountain hides them. Give what stands behind the mountain a simpler far level, or do not
 draw it, before you add anything there. `--capture-view` counts the triangles, they do not depend on what else is running.
+
+The mountain path on 2026-12-27, Ultra with grass and fog, nothing else running (median of 3 rounds of 60 frames):
+
+| View | Before | Now |
+|---|---|---|
+| Haven, from the north | | 16.8 |
+| First and third leg of the climb, high meadow | | 13.3 to 13.8 |
+| Hall behind the crater, wall at the second bridge | | 14.5 and 16.4 |
+| Pulpit | | 17.5 |
+| In front of the first bridge | 13.9 | 14.9 |
+| In front of the second bridge | 14.6 | 15.2 |
+| Third leg, looking east | 15.5 | 17.3 |
+| Eastern shoulder | 16.5 | 17.8 |
+| Foot of the mountain, at the road | 15.9 | 18.7 |
+| East of the foot, looking up the mountain | 19.5 | 22.0 |
+
+Five of these views cost more than Haven. The two at the foot look through the whole mountain at the old wood behind it, which was
+the larger part before, too: 12.5 of 13.6 and 14.1 of 15.2 million triangles. The client on real servers showed 72 to 179 frames a
+second on all ways of the mountain and the lake, mostly 110 to 140.
 
 The most expensive part is the wood in the distance: the G-buffer and the last shadow cascade draw 7 to 17 million triangles
 there. Before you make a wood denser, give its trees a far level (`_LOD3`) or a simpler one.

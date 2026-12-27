@@ -4,7 +4,7 @@
   "name": "Tower Lake Bridge, Long",
   "props": [
    {
-    "mesh": "Models/Dreamscape/Structures/SM_Bridge_01.hmsh",
+    "mesh": "Models/FalwynRing/Bergweg/Bridge_01.hmsh",
     "name": "Pillar_0",
     "position": [
      0.0,
@@ -20,7 +20,7 @@
     "scale": 1.0
    },
    {
-    "mesh": "Models/Dreamscape/Structures/SM_Bridge_02.hmsh",
+    "mesh": "Models/FalwynRing/Bergweg/Bridge_02.hmsh",
     "name": "Deck_0",
     "position": [
      0.0,
@@ -36,7 +36,7 @@
     "scale": 1.0
    },
    {
-    "mesh": "Models/Dreamscape/Structures/SM_Bridge_01.hmsh",
+    "mesh": "Models/FalwynRing/Bergweg/Bridge_01.hmsh",
     "name": "Pillar_1",
     "position": [
      0.0,
@@ -52,7 +52,7 @@
     "scale": 1.0
    },
    {
-    "mesh": "Models/Dreamscape/Structures/SM_Bridge_02.hmsh",
+    "mesh": "Models/FalwynRing/Bergweg/Bridge_02.hmsh",
     "name": "Deck_1",
     "position": [
      0.0,
@@ -68,7 +68,7 @@
     "scale": 1.0
    },
    {
-    "mesh": "Models/Dreamscape/Structures/SM_Bridge_01.hmsh",
+    "mesh": "Models/FalwynRing/Bergweg/Bridge_01.hmsh",
     "name": "Pillar_2",
     "position": [
      0.0,
