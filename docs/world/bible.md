@@ -127,6 +127,13 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
   - 19:00–22:00: Ned Wickham, the lamplighter, walks the main street.
   - 21:00–06:00: Old Brannoc, the night watchman, walks the main street and calls 22:00, midnight, 02:00 and 04:00; two extra night patrols; two tipsy patrons sit outside the inn.
   - Services stay open at all hours.
+- **The building site** (atlas `haven_worksite`, placeholder; added 2026-12-27) lies west of the north gate, between the wall and the bay. [C]
+  - It shows that Haven is being rebuilt, which will take a long time. The plan on the table is the city as it is meant to be. The site stays until that city is built. [E]
+  - **Maud Ashlar**, Master Builder (u239), runs it and tells what is going on. Her stonemasons (u240, u245, u248), a carpenter (u241) and labourers (u242–u244, u246, u247) replace old masonry in the wall, dress stones, mix and carry mortar and unload a barge. They work from 07:00 to 19:00 and go home at night (trigger 383). [C]
+- **Before the south gate** (atlas `haven_south_gate`, placeholder; added 2026-12-27) a few rough houses stand round two yards on the south road. Whoever comes too late for the town finds a bed, a wheelwright and a light there. [C]
+  - **Hesper Dunn**, Tavern Keeper (u249), keeps the tavern and knows what people say about the ship. By day also a rope maker (u250), a carter (u251), a wheelwright (u252), a gardener (u253) and a swineherd (u254) with pigs. One of the pigs is called Mayor. [C]
+- **The stranded ship** (atlas `haven_stranded_ship`, placeholder; added 2026-12-27) lies on a ridge south-west of the south gate, far from any water that could carry it. It is a large wooden ship, red-brown with remains of blue and gold, with a curled stem. A ramp leads up to its forward deck, with a view over Haven. [C]
+  - Nobody in Haven knows where it came from. Some say it was there before the wall, some say it sailed on the grass. [C] The true answer is open. [?]
 - The remaining buried Haven NPCs at the map origin (Injured Guards of q8) are leftovers. They have to move to the new Haven, or be removed. [?]
 - The Westwatch Training Yard (q21: "not far from here") stands with them. Does it move into Haven, or stay near Oakenshire as a place of its own? [?]
 

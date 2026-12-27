@@ -64,5 +64,27 @@ The island, its banks and the forecourt lie on terrain page `30_33`.
   pieces of a bridge lie level at the same height and overlap by a hand's width; the ground at the heads meets the deck.
 - **Plants and rocks** (`Shore_Reeds_*`, `Shore_Rock_*`) are placed foliage of page 7713, not part of a world model.
 
+## The building site
+
+West of the gate (x −760 to −700, z 900 to 948) masons renew a part of the north wall. The site is one world model,
+`Models/Haven/Worksite/Haven_Worksite.hwmo`, from the kit `data/world/kits/haven_worksite.json`. Its footpaths are painted into page
+`30_33`. Nothing of it belongs to the gate or to the town model, so it can be moved or taken away by itself: delete its placement on
+page 7713, the spawns `Haven Worksite - …` and the instance trigger 383.
+
+- **Two ramps** lead to the decks at 2.3 m and 4.6 m, and people and players walk on them. The lower ramp must not run
+  under the upper one or under its landing: the navigation needs headroom over the whole ramp, or nobody finds the way up.
+- **The boards are only seen.** Feet stand on one closed layer under them, because of the joints. The client puts a walking
+  creature on the ground with a single ray from one metre above its feet: a ray through a gap drops it to the floor below, where it
+  stays. The same happens when the ray meets something steep first, the side of a rail or the end face of a ramp that sticks out of
+  its landing by a few millimetres. So a ramp ends below the landing, and creatures turn in the middle of a landing, never near the
+  end of a rail with collision.
+- **The inner handrail** of both ramps has collision where the edge of the stage above passes at head height. Without it a player
+  gets wedged there.
+- **Work motions.** `Work_Hammer` and `Work_Stir` are clips of both human rigs. The visuals 195 (stone), 196 (wood) and 197 (mortar)
+  play them together with their sounds; a timer trigger on the spawn starts them. A hammer hits at a height of 1.1 m, 0.6 m in front
+  of the feet, so what is worked on has to be there.
+- **Hours.** `Haven Worksite - Day/Night Routine` (trigger 383) sends everybody home from 19:00 to 07:00.
+  `tools/tests/test_haven_worksite_data.py` checks that nobody is forgotten.
+
 After a change of the ground: `--bake-terrain-lod`, `--bake-minimaps --region 30,33,30,33`, the navigation of the touched pages,
 and the heights of the people standing there in `maps.data`.
