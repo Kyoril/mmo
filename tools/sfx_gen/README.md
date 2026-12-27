@@ -30,6 +30,20 @@ on silence. Nothing goes into `data/client` without `process()`.
 
 Signed URLs expire (2 hours), so fetch promptly.
 
+## Long loops
+
+Water beds, zone ambience and long cast loops are shipped as OGG Vorbis, an eighth of the size of the WAV:
+
+```
+ffmpeg -i loop.wav -map 0:a -map_metadata -1 -c:a libvorbis -q:a 6 -fflags +bitexact -flags:a +bitexact loop.ogg
+```
+
+- Do not trim, fade or resample: the file must keep its exact number of samples, or the loop gets a seam.
+- At quality 6 the error of a 44.1 kHz recording stays about 8 dB below what the recording masks itself.
+  `ForestNormalDay` is a 22 kHz recording and needs 8, at 6 the error around 2 kHz comes close to being heard.
+- Encode from the original recording, never from an OGG. The WAV files of the loops converted on 2026-12-27
+  are in the history of `data/client`, in the commit before "Long sound loops as OGG".
+
 ## Prompting notes
 
 Ask for dry close-mic recordings with no reverb and no music: the game supplies its own 3D

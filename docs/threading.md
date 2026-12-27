@@ -67,6 +67,9 @@ from any thread. One-shots are small and still load on the calling thread.
   start needs no length: pass any offset up to `MaxLoopStartOffset`, it wraps into the loop.
 - **FMOD deadlocks when a non-blocking stream is released while it plays, loads or winds back**, and
   stopping a stream winds it back. Release a sound only if `IsSoundLoading` is false and no channel uses it.
+- **Long loops are OGG Vorbis**, short sounds stay WAV (`tools/tests/test_sound_files.py` draws the line at
+  2 MB). An archive unpacks the whole file into memory, so a minute of WAV costs 10 MB while it plays. How to
+  convert one: [tools/sfx_gen/README.md](../tools/sfx_gen/README.md#long-loops).
 
 `fmod_audio_tests` covers this without an audio device (`FMODAudio(false)`), with an archive that
 holds files back.

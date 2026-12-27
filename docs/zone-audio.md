@@ -43,9 +43,9 @@ on without a break. To hear it: `settime 18:59` and wait, or `settime 23`.
 
 | Zone | Day | Night |
 |---|---|---|
-| Falwyn Forest and its sub zones | `ForestNormalDay.wav` | `ForestNormalNight.wav` |
-| Haven and its sub zones | `HavenTownDay.wav` | `HavenTownNight.wav` |
-| Briarwatch March | `BriarwatchFieldsDay.wav` | `BriarwatchFieldsNight.wav` |
+| Falwyn Forest and its sub zones | `ForestNormalDay.ogg` | `ForestNormalNight.ogg` |
+| Haven and its sub zones | `HavenTownDay.ogg` | `HavenTownNight.ogg` |
+| Briarwatch March | `BriarwatchFieldsDay.ogg` | `BriarwatchFieldsNight.ogg` |
 | The three inns | tavern music, no ambience | the same |
 
 No zone has night music yet. The tavern music is one sound entry with two files; each visit plays the one that was not
