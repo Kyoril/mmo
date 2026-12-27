@@ -938,6 +938,20 @@
       "notes": "Shaped 2026-10-18 after the concept docs/world/reference/briarwatch-green-valley-concept.webp."
     },
     {
+      "id": "haven_worksite",
+      "name": "Haven Worksite",
+      "kind": "landmark",
+      "center": [
+        -735.0,
+        930.0
+      ],
+      "radius": 35.0,
+      "description": "Building site at Haven's north wall, west of the gate: a scaffold with two ramps, a mason's bench, a mortar trough, a crane with a barge, and the builders of Maud Ashlar.",
+      "status": "placeholder",
+      "ask": "Name the site, and say what it should become once the new city is built.",
+      "source": "agent"
+    },
+    {
       "id": "haven_harbour",
       "name": "Haven Harbour",
       "kind": "landmark",
