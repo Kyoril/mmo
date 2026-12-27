@@ -307,7 +307,39 @@ namespace mmo
 			}
 			if (ImGui::IsItemHovered())
 			{
-				ImGui::SetTooltip("Beams of sunlight through tree canopies and the light patches where they reach the ground. Independent of the fog density. 0 = none.");
+				ImGui::SetTooltip("Beams of sunlight through tree canopies. Independent of the fog density. 0 = none.");
+			}
+
+			bool ownPatchStrength = entry.has_light_patch_strength();
+			if (ImGui::Checkbox("Own Light Patch Strength", &ownPatchStrength))
+			{
+				if (ownPatchStrength)
+				{
+					entry.set_light_patch_strength(entry.light_beam_strength());
+				}
+				else
+				{
+					entry.clear_light_patch_strength();
+				}
+				changed = true;
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("Off: the light patches on the ground are as strong as the beams.");
+			}
+
+			if (entry.has_light_patch_strength())
+			{
+				float patchStrength = entry.light_patch_strength();
+				if (ImGui::DragFloat("Light Patch Strength", &patchStrength, 0.01f, 0.0f, LightBeamParameters::MaxStrength, "%.2f"))
+				{
+					entry.set_light_patch_strength(std::clamp(patchStrength, 0.0f, LightBeamParameters::MaxStrength));
+					changed = true;
+				}
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("Patches of sunlight on the ground below tree canopies. 0 = none.");
+				}
 			}
 
 			float beamWidth = entry.light_beam_width();

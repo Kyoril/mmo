@@ -243,6 +243,50 @@ namespace mmo
 				return false;
 			}
 
+			namespace
+			{
+				/// Indices of the paths that can be the nearest one to some point of the rectangle, in their order. Every point
+				/// is at most as far from a path as the centre of the rectangle plus half its diagonal, so a path that stays
+				/// farther away than the smallest of those distances never wins.
+				std::vector<size_t> CollectNearestCandidates(const std::vector<FlowPath>& paths, const float minX, const float minZ, const float maxX, const float maxZ)
+				{
+					// Keeps rounding from deciding: a path this close to the limit stays in.
+					constexpr float tolerance = 1.0f;
+
+					const float centerX = (minX + maxX) * 0.5f;
+					const float centerZ = (minZ + maxZ) * 0.5f;
+					const float halfDiagonal = std::hypot(maxX - minX, maxZ - minZ) * 0.5f;
+
+					float limit = std::numeric_limits<float>::max();
+					for (const FlowPath& path : paths)
+					{
+						if (path.size() >= 2)
+						{
+							limit = std::min(limit, ProjectOntoFlowPath(path, centerX, centerZ).distance + halfDiagonal + tolerance);
+						}
+					}
+
+					std::vector<size_t> candidates;
+					for (size_t n = 0; n < paths.size(); ++n)
+					{
+						const FlowPath& path = paths[n];
+						for (size_t i = 0; i + 1 < path.size(); ++i)
+						{
+							const FlowPoint& a = path[i];
+							const FlowPoint& b = path[i + 1];
+							const float dx = std::max({ 0.0f, std::min(a.x, b.x) - maxX, minX - std::max(a.x, b.x) });
+							const float dz = std::max({ 0.0f, std::min(a.z, b.z) - maxZ, minZ - std::max(a.z, b.z) });
+							if (std::hypot(dx, dz) - std::max(a.halfWidth, b.halfWidth) <= limit)
+							{
+								candidates.push_back(n);
+								break;
+							}
+						}
+					}
+					return candidates;
+				}
+			}
+
 			void ComputePageFlow(const std::vector<FlowPath>& paths, const FlowSettings& settings, const float pageOriginX, const float pageOriginZ,
 				std::vector<float>& outUVs, std::vector<uint8>& outSpeeds)
 			{
@@ -254,6 +298,10 @@ namespace mmo
 				std::vector<float> across(count);
 				std::vector<float> speed(count);
 				const std::vector<FlowOffset> offsets = AlignFlowPaths(paths);
+				const float border = static_cast<float>(Border) * vertexSpacing;
+				const float pageSize = static_cast<float>(terrain::constants::PageSize);
+				const std::vector<size_t> candidates = CollectNearestCandidates(paths, pageOriginX - border, pageOriginZ - border,
+					pageOriginX + pageSize + border, pageOriginZ + pageSize + border);
 				for (uint32 z = 0; z < side; ++z)
 				{
 					for (uint32 x = 0; x < side; ++x)
@@ -265,15 +313,9 @@ namespace mmo
 						// distance across it a river would take the water of others far away.
 						FlowCoordinate c;
 						float nearest = std::numeric_limits<float>::max();
-						for (size_t n = 0; n < paths.size(); ++n)
+						for (const size_t n : candidates)
 						{
-							const FlowPath& path = paths[n];
-							if (path.size() < 2)
-							{
-								continue;
-							}
-
-							FlowCoordinate p = ProjectOntoFlowPath(path, wx, wz);
+							FlowCoordinate p = ProjectOntoFlowPath(paths[n], wx, wz);
 							p.along = offsets[n].start + p.along * offsets[n].scale;
 							const float pd = std::max(0.0f, p.distance - p.halfWidth);
 							if (pd < nearest || (pd == nearest && p.distance < c.distance))

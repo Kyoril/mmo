@@ -1,0 +1,112 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_LiliesPileHouses.hwmo",
+  "name": "Lilies / pile houses",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_L.hmsh",
+    "name": "Lily_Pad_L",
+    "position": [
+     -7.022,
+     0.0,
+     -4.439
+    ],
+    "yaw": 10.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     1.578,
+     0.0,
+     -1.839
+    ],
+    "yaw": 80.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_S.hmsh",
+    "name": "Lily_Pad_S",
+    "position": [
+     -2.422,
+     0.0,
+     2.961
+    ],
+    "yaw": 200.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     -13.422,
+     0.0,
+     2.161
+    ],
+    "yaw": 140.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_L.hmsh",
+    "name": "Lily_Pad_L",
+    "position": [
+     7.778,
+     0.0,
+     6.161
+    ],
+    "yaw": 260.0,
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Blossom.hmsh",
+    "name": "Lily_Blossom",
+    "position": [
+     -2.022,
+     0.0,
+     -7.839
+    ],
+    "yaw": 0.0,
+    "scale": 1.1
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Blossom.hmsh",
+    "name": "Lily_Blossom",
+    "position": [
+     2.778,
+     0.0,
+     3.161
+    ],
+    "yaw": 50.0,
+    "scale": 0.8
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_S.hmsh",
+    "name": "Lily_Pad_S",
+    "position": [
+     12.578,
+     0.0,
+     -0.239
+    ],
+    "yaw": 120.0,
+    "scale": 0.9
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_LiliesPileHouses.hwmo",
+   "uniqueId": "4922996961707695530",
+   "name": "Lilies / pile houses",
+   "category": "falwyn_ring",
+   "position": [
+    -174.3,
+    -0.5,
+    2436.8
+   ],
+   "yaw": 0
+  }
+ ]
+}

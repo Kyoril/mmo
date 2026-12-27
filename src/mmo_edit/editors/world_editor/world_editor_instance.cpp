@@ -2477,6 +2477,7 @@ namespace mmo
 			UpdateFarTerrain();
 			if (m_captureFoliageLods)
 			{
+				GetInstancedFoliage().SetViewDistance(m_capturePlantDistance);
 				GetInstancedFoliage().UpdateViewDistance(m_camera->GetDerivedPosition(), frameTime);
 			}
 			if (m_grass && m_grass->IsVisible())
@@ -3069,6 +3070,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		{
 			MinimapBaker baker(m_scene, *m_terrain, m_assetPath.filename().replace_extension().string(),
 				[this](const uint32 x, const uint32 z) { return PrepareMinimapBakeEntities(x, z); },
+				[this](const uint32 x, const uint32 z) { return CollectMinimapBakePlacements(x, z); },
 				[this]() { return m_dispatcher.poll_one() > 0; });
 			stats = baker.BakeAll(onlyStale, region);
 		}
@@ -3127,6 +3129,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		m_minimapBakeStats = MinimapBaker::Stats{};
 		m_minimapBake = std::make_unique<MinimapBaker>(m_scene, *m_terrain, m_assetPath.filename().replace_extension().string(),
 			[this](const uint32 x, const uint32 z) { return PrepareMinimapBakeEntities(x, z); },
+			[this](const uint32 x, const uint32 z) { return CollectMinimapBakePlacements(x, z); },
 			[this]() { return m_dispatcher.poll_one() > 0; });
 		m_minimapBakeQueue = m_minimapBake->CollectPages(onlyStale, MinimapBaker::Region{}, m_minimapBakeStats);
 		m_minimapBakeNext = 0;
@@ -3306,6 +3309,54 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		}
 
 		return modelNodes;
+	}
+
+	std::vector<InstancedFoliageInstance> WorldEditorInstance::CollectMinimapBakePlacements(const uint32 x, const uint32 z) const
+	{
+		std::vector<InstancedFoliageInstance> placements;
+		for (int32 dz = -1; dz <= 1; ++dz)
+		{
+			for (int32 dx = -1; dx <= 1; ++dx)
+			{
+				const int32 px = static_cast<int32>(x) + dx;
+				const int32 pz = static_cast<int32>(z) + dz;
+				if (px < 0 || pz < 0 || px >= static_cast<int32>(m_terrain->GetWidth()) || pz >= static_cast<int32>(m_terrain->GetHeight()))
+				{
+					continue;
+				}
+
+				// A page that is streamed in may have changes which are not saved yet.
+				std::vector<InstancedFoliageInstance> plants;
+				if (m_foliage)
+				{
+					m_foliage->GetInstancesForPage(BuildPageIndex(static_cast<uint8>(px), static_cast<uint8>(pz)), plants);
+				}
+				if (plants.empty())
+				{
+					plants = ReadPageFoliage(static_cast<uint8>(px), static_cast<uint8>(pz));
+				}
+
+				placements.insert(placements.end(), std::make_move_iterator(plants.begin()), std::make_move_iterator(plants.end()));
+			}
+		}
+
+		for (const auto& mapEntity : m_mapEntities)
+		{
+			if (!mapEntity || !mapEntity->IsMeshEntity() || !mapEntity->GetEntity() || !mapEntity->GetEntity()->GetMesh())
+			{
+				continue;
+			}
+
+			const SceneNode& node = mapEntity->GetSceneNode();
+			InstancedFoliageInstance placement;
+			placement.meshName = String(mapEntity->GetEntity()->GetMesh()->GetName());
+			placement.position = node.GetDerivedPosition();
+			placement.rotation = node.GetDerivedOrientation();
+			placement.scale = node.GetDerivedScale();
+			placements.push_back(std::move(placement));
+		}
+
+		return placements;
 	}
 
 	void WorldEditorInstance::ReleaseMinimapBakeEntities()
@@ -4013,13 +4064,9 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		}
 	}
 
-	void WorldEditorInstance::LoadPageFoliage(const uint8 x, const uint8 y)
+	std::vector<InstancedFoliageInstance> WorldEditorInstance::ReadPageFoliage(const uint8 x, const uint8 y) const
 	{
-		if (!m_foliage)
-		{
-			return;
-		}
-
+		std::vector<InstancedFoliageInstance> instances;
 		const uint16 pageIndex = BuildPageIndex(x, y);
 
 		String fileName = (m_assetPath.parent_path() / m_assetPath.filename().replace_extension() / "Foliage" / (std::to_string(pageIndex) + ".hfol")).string();
@@ -4030,7 +4077,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		std::unique_ptr<std::istream> filePtr = AssetRegistry::OpenFile(fileName);
 		if (!filePtr)
 		{
-			return;
+			return instances;
 		}
 
 		io::StreamSource source{*filePtr};
@@ -4039,7 +4086,7 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 		if (!loader.Read(reader))
 		{
 			ELOG("Failed to read foliage file " << fileName << "!");
-			return;
+			return instances;
 		}
 
 		for (const auto &src : loader.GetInstances())
@@ -4052,6 +4099,21 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 			instance.scale = src.scale;
 			instance.pageIndex = pageIndex;
 			instance.collides = src.collides;
+			instances.push_back(std::move(instance));
+		}
+
+		return instances;
+	}
+
+	void WorldEditorInstance::LoadPageFoliage(const uint8 x, const uint8 y)
+	{
+		if (!m_foliage)
+		{
+			return;
+		}
+
+		for (const InstancedFoliageInstance& instance : ReadPageFoliage(x, y))
+		{
 			m_foliage->AddInstance(instance);
 		}
 

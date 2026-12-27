@@ -1,0 +1,37 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Timber_Bridge_16.hwmo",
+  "name": "Timber Bridge 16",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Timber_Bridge_16.hmsh",
+    "name": "Timber_Bridge_16",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Timber_Bridge_16.hwmo",
+   "uniqueId": "11010356769444416596",
+   "name": "Haven-Wegkreuz over Kornbach",
+   "category": "falwyn_ring",
+   "position": [
+    -1395.16,
+    4.694,
+    1281.585
+   ],
+   "rotation": [
+    0.706232,
+    -0.006109,
+    -0.707928,
+    -0.006124
+   ]
+  }
+ ]
+}

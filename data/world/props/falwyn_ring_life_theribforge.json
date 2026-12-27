@@ -1,0 +1,185 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Life/Site_TheRibForge.hwmo",
+  "name": "The Rib Forge",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Life/Rib_Cloth.hmsh",
+    "name": "Rib_Cloth",
+    "position": [
+     1.4,
+     0.274,
+     -2.7
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Field_Forge.hmsh",
+    "name": "Field_Forge",
+    "position": [
+     0.8,
+     0.259,
+     -0.9
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Bellows.hmsh",
+    "name": "Bellows",
+    "position": [
+     2.65,
+     0.318,
+     -1.0
+    ],
+    "yaw": 270.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Anvil_Stump.hmsh",
+    "name": "Anvil_Stump",
+    "position": [
+     1.15,
+     0.254,
+     1.25
+    ],
+    "yaw": 25.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Anvil.hmsh",
+    "name": "SM_hc_Anvil",
+    "position": [
+     1.15,
+     0.814,
+     1.25
+    ],
+    "yaw": 25.0,
+    "scale": 0.5
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Shoe_Rack.hmsh",
+    "name": "Shoe_Rack",
+    "position": [
+     3.65,
+     0.334,
+     1.25
+    ],
+    "yaw": 282.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Basket_01.hmsh",
+    "name": "Basket_01",
+    "position": [
+     -0.95,
+     0.208,
+     -0.35
+    ],
+    "yaw": 40.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Cart_Wheel.hmsh",
+    "name": "Cart_Wheel",
+    "position": [
+     -1.35,
+     0.185,
+     -1.75
+    ],
+    "rotation": [
+     0.98617,
+     -0.11236,
+     0.12109,
+     0.0138
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Hitch_Rail.hmsh",
+    "name": "Hitch_Rail",
+    "position": [
+     -5.6,
+     0.039,
+     2.3
+    ],
+    "yaw": 2.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Trough_Water_01.hmsh",
+    "name": "Trough_Water_01",
+    "position": [
+     -5.7,
+     0.06,
+     1.4
+    ],
+    "yaw": 92.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Boot_Post.hmsh",
+    "name": "Boot_Post",
+    "position": [
+     -2.2,
+     0.113,
+     3.0
+    ],
+    "yaw": 8.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Rib_Iron.hmsh",
+    "name": "Rib_Iron",
+    "position": [
+     4.321,
+     2.613,
+     -2.878
+    ],
+    "yaw": 344.5,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Particles/FalwynRing/Forge_Fire.hpar",
+    "name": "Forge_Fire",
+    "position": [
+     0.8,
+     0.259,
+     -0.9
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffff8a48",
+    "position": [
+     0.8,
+     1.613,
+     0.25
+    ],
+    "intensity": 2.2,
+    "range": 15,
+    "fogScattering": 0.4
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Life/Site_TheRibForge.hwmo",
+   "uniqueId": "7533420856107401126",
+   "name": "The Rib Forge",
+   "category": "falwyn_ring",
+   "position": [
+    1155.9,
+    29.3,
+    683.1
+   ],
+   "yaw": 0
+  }
+ ]
+}

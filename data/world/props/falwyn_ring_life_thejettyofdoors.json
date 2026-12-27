@@ -1,0 +1,125 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Life/Site_TheJettyofDoors.hwmo",
+  "name": "The Jetty of Doors",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Life/Door_Pier.hmsh",
+    "name": "Door_Pier",
+    "position": [
+     3.6,
+     0.55,
+     19.7
+    ],
+    "yaw": 187.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Door_Pier_End.hmsh",
+    "name": "Door_Pier_End",
+    "position": [
+     2.704,
+     0.46,
+     12.405
+    ],
+    "yaw": 189.5,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Sunken_House_A.hmsh",
+    "name": "Sunken_House_A",
+    "position": [
+     -16.3,
+     0.0,
+     -21.7
+    ],
+    "yaw": 24.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Sunken_House_B.hmsh",
+    "name": "Sunken_House_B",
+    "position": [
+     7.7,
+     0.0,
+     -29.7
+    ],
+    "yaw": 326.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Sunken_Chimney.hmsh",
+    "name": "Sunken_Chimney",
+    "position": [
+     -6.3,
+     0.0,
+     -33.7
+    ],
+    "yaw": 15.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Boat_A.hmsh",
+    "name": "SM_hc_Boat_A",
+    "position": [
+     5.454,
+     0.12,
+     8.005
+    ],
+    "yaw": 96.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern",
+    "position": [
+     0.778,
+     0.52,
+     4.861
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Drowned_Lane.hmsh",
+    "name": "Drowned_Lane",
+    "position": [
+     2.2,
+     0.926,
+     40.3
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffffc27a",
+    "position": [
+     0.778,
+     1.05,
+     4.861
+    ],
+    "intensity": 1.3,
+    "range": 11,
+    "fogScattering": 0.35
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Life/Site_TheJettyofDoors.hwmo",
+   "uniqueId": "2437959918020922832",
+   "name": "The Jetty of Doors",
+   "category": "falwyn_ring",
+   "position": [
+    -1227.2,
+    -0.5,
+    2389.7
+   ],
+   "yaw": 0
+  }
+ ]
+}

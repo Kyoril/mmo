@@ -1,0 +1,568 @@
+{
+ "worldModel": {
+  "path": "Models/Dreamscape/Tower/MageTower.hwmo",
+  "name": "Mage Tower",
+  "props": [
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Tower_Base.hmsh",
+    "name": "SM_Tower_Base_00",
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.996345,
+     0.0,
+     0.085417,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_StairsInterior_01.hmsh",
+    "name": "SM_StairsInterior_01_01",
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     1.0,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Tower_BaseDoor.hmsh",
+    "name": "SM_Tower_BaseDoor_02",
+    "position": [
+     0.037,
+     0.102,
+     0.015
+    ],
+    "rotation": [
+     0.089763,
+     -0.0,
+     -0.995963,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_FloorWood_02.hmsh",
+    "name": "SM_FloorWood_02_03",
+    "position": [
+     0.037,
+     0.102,
+     0.015
+    ],
+    "rotation": [
+     1.0,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Tower_Mid.hmsh",
+    "name": "SM_Tower_Mid_05",
+    "position": [
+     0.129,
+     9.502,
+     -0.01
+    ],
+    "rotation": [
+     0.093239,
+     0.0,
+     0.995644,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_StairsInterior_01.hmsh",
+    "name": "SM_StairsInterior_01_06",
+    "position": [
+     0.0,
+     10.01,
+     0.0
+    ],
+    "rotation": [
+     0.165908,
+     -0.0,
+     -0.986141,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Tower_Mid_Window.hmsh",
+    "name": "SM_Tower_Mid_Window_07",
+    "position": [
+     0.129,
+     19.402,
+     -0.01
+    ],
+    "rotation": [
+     0.150398,
+     0.0,
+     0.988626,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_StairsInterior_01.hmsh",
+    "name": "SM_StairsInterior_01_08",
+    "position": [
+     0.0,
+     20.22,
+     0.0
+    ],
+    "rotation": [
+     0.757565,
+     -0.0,
+     -0.65276,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_FloorWood_01.hmsh",
+    "name": "SM_FloorWood_01_09",
+    "position": [
+     0.037,
+     20.522,
+     0.015
+    ],
+    "rotation": [
+     0.156434,
+     -0.0,
+     -0.987688,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Tower_Mid_Window.hmsh",
+    "name": "SM_Tower_Mid_Window_10",
+    "position": [
+     0.129,
+     29.333,
+     -0.01
+    ],
+    "rotation": [
+     0.989399,
+     -0.0,
+     -0.14522,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_StairsInterior_01.hmsh",
+    "name": "SM_StairsInterior_01_11",
+    "position": [
+     0.0,
+     30.23,
+     0.0
+    ],
+    "rotation": [
+     0.521754,
+     0.0,
+     0.853096,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Tower_Window_01.hmsh",
+    "name": "SM_Tower_Window_01_12",
+    "position": [
+     1.405,
+     34.043,
+     6.551
+    ],
+    "rotation": [
+     0.996566,
+     0.0,
+     0.082808,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Tower_Mid_Window.hmsh",
+    "name": "SM_Tower_Mid_Window_13",
+    "position": [
+     0.129,
+     39.077,
+     -0.01
+    ],
+    "rotation": [
+     0.761538,
+     0.0,
+     0.64812,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_StairsInterior_01.hmsh",
+    "name": "SM_StairsInterior_01_14",
+    "position": [
+     0.0,
+     40.068,
+     0.0
+    ],
+    "rotation": [
+     0.177085,
+     -0.0,
+     -0.984196,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_FloorWood_01.hmsh",
+    "name": "SM_FloorWood_01_15",
+    "position": [
+     0.037,
+     40.733,
+     0.015
+    ],
+    "rotation": [
+     0.523986,
+     0.0,
+     0.851727,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Tower_Window_01.hmsh",
+    "name": "SM_Tower_Window_01_16",
+    "position": [
+     6.563,
+     43.832,
+     -2.162
+    ],
+    "rotation": [
+     0.580703,
+     0.0,
+     0.814116,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Wood_Exterior.hmsh",
+    "name": "SM_Wood_Exterior_17",
+    "position": [
+     0.127,
+     47.351,
+     -0.01
+    ],
+    "rotation": [
+     0.559916,
+     -0.0,
+     -0.828549,
+     -0.0
+    ],
+    "scale": [
+     0.88,
+     1.0,
+     0.88
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Tower_Top_Base.hmsh",
+    "name": "SM_Tower_Top_Base_18",
+    "position": [
+     0.129,
+     48.163,
+     -0.01
+    ],
+    "rotation": [
+     0.997119,
+     -0.0,
+     -0.075849,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_FloorWood_Top.hmsh",
+    "name": "SM_FloorWood_Top_19",
+    "position": [
+     0.037,
+     50.476,
+     0.015
+    ],
+    "rotation": [
+     0.16935,
+     -0.0,
+     -0.985556,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Tower_Window_01.hmsh",
+    "name": "SM_Tower_Window_01_20",
+    "position": [
+     -1.117,
+     53.139,
+     8.193
+    ],
+    "rotation": [
+     0.995479,
+     -0.0,
+     -0.094977,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_RoofTIles.hmsh",
+    "name": "SM_RoofTIles_21",
+    "position": [
+     0.15,
+     58.079,
+     -0.014
+    ],
+    "rotation": [
+     0.978509,
+     0.0,
+     0.206204,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_FloorWood_02.hmsh",
+    "name": "SM_FloorWood_02_22",
+    "position": [
+     0.037,
+     58.919,
+     0.015
+    ],
+    "rotation": [
+     1.0,
+     -0.0,
+     -0.0,
+     -0.0
+    ],
+    "scale": [
+     1.12,
+     1.12,
+     1.12
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_Wood_Exterior.hmsh",
+    "name": "SM_Wood_Exterior_23",
+    "position": [
+     0.127,
+     59.021,
+     -0.011
+    ],
+    "rotation": [
+     0.559916,
+     -0.0,
+     -0.828549,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_StairsInterior_01.hmsh",
+    "name": "SM_StairsInterior_01_01_fill",
+    "position": [
+     0.0,
+     -0.152,
+     0.0
+    ],
+    "rotation": [
+     0.999656,
+     0.0,
+     -0.026221,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_StairsInterior_01.hmsh",
+    "name": "SM_StairsInterior_01_06_fill",
+    "position": [
+     0.0,
+     9.858,
+     0.0
+    ],
+    "rotation": [
+     0.139994,
+     0.0,
+     -0.990152,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_StairsInterior_01.hmsh",
+    "name": "SM_StairsInterior_01_08_fill",
+    "position": [
+     0.0,
+     20.068,
+     0.0
+    ],
+    "rotation": [
+     0.740189,
+     0.0,
+     -0.672399,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_StairsInterior_01.hmsh",
+    "name": "SM_StairsInterior_01_11_fill",
+    "position": [
+     0.0,
+     30.078,
+     0.0
+    ],
+    "rotation": [
+     0.543943,
+     0.0,
+     0.839122,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "mesh": "Models/Dreamscape/Tower/SM_StairsInterior_01.hmsh",
+    "name": "SM_StairsInterior_01_14_fill",
+    "position": [
+     0.0,
+     39.916,
+     0.0
+    ],
+    "rotation": [
+     0.151218,
+     0.0,
+     -0.988501,
+     -0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  ]
+ }
+}

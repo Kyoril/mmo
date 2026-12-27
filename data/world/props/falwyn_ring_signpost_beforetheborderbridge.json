@@ -1,0 +1,62 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_BeforeTheBorderBridge.hwmo",
+  "name": "Signpost BeforeTheBorderBridge",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Fir.hmsh",
+    "name": "fir",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": 151.3
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Castle.hmsh",
+    "name": "castle",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": -39.7
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Mountain.hmsh",
+    "name": "mountain",
+    "position": [
+     0,
+     1.86,
+     0
+    ],
+    "yaw": 88.5
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_BeforeTheBorderBridge.hwmo",
+   "uniqueId": "2926038497818045906",
+   "name": "Before the border bridge",
+   "category": "falwyn_ring",
+   "position": [
+    -409.441,
+    3.591,
+    -1880.305
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

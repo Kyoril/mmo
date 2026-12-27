@@ -1,0 +1,281 @@
+# The land around Falwyn Forest
+
+The ring of land around the old zone on map 0, built on 2026-12-26 for levels 10 to 15. It holds landscape, roads and
+landmarks. There are no creatures, quests or buildings yet; the places for them are laid out and kept free. All names
+are working titles. The reasons behind the land are in the
+[design](superpowers/specs/2026-12-26-falwyn-ring-design.md).
+
+[`superpowers/specs/falwyn-ring/plan.json`](superpowers/specs/falwyn-ring/plan.json) is the plan of the ring: outlines of
+the regions, courses of roads and waters, bridges, fords and the plots for later places.
+`tools/tests/test_falwyn_ring_data.py` checks the world against it. If you move a road or a plot, change the plan as well.
+
+## Regions
+
+| Region | Zone | Where | Leading plants | Ground (tile material) | Light profile |
+|---|---|---|---|---|---|
+| Nordwald | 31 Northwood | north, both sides of the Nordstraße | tall spruces, ferns | `Ring_Nordwald` | 7: cool, mist between the trunks |
+| Kornland | 32 The Grainlands | west | field oaks, poplars along the road | `Ring_Kornland` | 8: warm and clear |
+| Seenland | 33 The Meres | south | willows, alders, reeds | `Ring_Seenland` | 9: fresh green, low mist over the water |
+| Silberhain | 34 Silvergrove | south-east | birches | `Ring_Silberhain` | 10: pale and still |
+| Windschatten | 35 Leeward Heath | east | pines bent by the wind, dry shrubs | `Ring_Windschatten` | 11: dry, far views, strong wind |
+
+The zones are children of Falwyn Forest (zone 1). The strips along the outer edge already belong to the neighbours
+(Whispering Woods, Dawnbreak Plains, Silvermere, Greenvale Forest, Valemarch), so the name on the screen and the light change
+there.
+
+Every region has its own plants in `Models/FalwynRing/<region>`. Use them only there; they are what makes the regions
+differ.
+
+## Plots
+
+A plot is level ground without trees, laid out for one purpose (`plots` in the plan). Build a village, mine or fort on
+its plot and nothing has to be moved. Each one is reached by a road or path. Before you place anything, look up what the
+plot is for in section 7 of the design.
+
+## Landmarks
+
+Each site is one world model `Models/FalwynRing/Wonders/Site_*.hwmo`, made by a job in
+`data/world/props/falwyn_ring_wonder_*.json`. To change a site, edit the job and run
+`mmo_edit --apply-prop-kit <job.json>`.
+
+| Site | Position | A traveller |
+|---|---|---|
+| Root Gate | −634 / −1219 | walks under a root that spans the Nordstraße |
+| Silent Grove Elders | 780 / −1500 | stands among four trees as high as a tower |
+| The Sleeper | −1287 / 470 | walks 250 m towards the face of a giant |
+| Willow Mother, Lilies | −1221 / 2431 and the bays of both lakes | can cross the bays on the lily pads |
+| Torn Ground | 1350 / 1560 | looks up at the ground that hangs above the crater |
+| Dragon of the Heath | 1160 / 690 | passes between the ribs of a dragon |
+| Wind Gate | 1650 / 330 | passes through an arch on the way to the old fortress |
+
+Rules for another one: a road leads towards it, one sentence says why it stands there, it uses one family of materials,
+and it leaves the road open. The test measures the last point.
+
+## Places where people work
+
+Six small places show that somebody lives in this land. They hold no creatures. Each is one world model
+`Models/FalwynRing/Life/Site_*.hwmo` with a job `data/world/props/falwyn_ring_life_*.json`; its models lie beside it and
+are made for this one use, so do not build anything else from them.
+
+| Place | Position | What a traveller understands |
+|---|---|---|
+| Hand Scale | −1266 / 435, at the hand of the Sleeper | grain is weighed in the shade of the giant's fingers |
+| Bell Rack | −624 / −1209, before the Root Gate | you hang up your animal's bell before you enter the wood |
+| Jetty of Doors | −1224 / 2409, below the Willow Mother | the jetty is made of the doors of the drowned village |
+| Plumb Field | 1300 / 1575, rim of the Torn Ground | the academy measures how the torn land still moves |
+| Rib Forge | 1157 / 684, inside the dragon | a smith uses the ribs as a wind break |
+| Sail Meadow | −1226 / 1018, crest west of Haven | Haven dries its sails here; the wind comes from the west-north-west |
+
+- `Ring road / Platz …` controls are the trodden ground of such a place. They are painted like a path and lead nowhere.
+- The sails are visible from the Königsstraße before their frames are. Keep the crest between them free of trees.
+- Cloth does not move in the wind. It is shaped as if the wind stood in it, with two layers whose normals lean to the sky,
+  or it would turn black against the light.
+- The jetty lies in no sector of `RingLand`: bushes and reeds there come with the graph of the waters.
+
+## Light, fog and colour
+
+Ordinary land stays calm. The landmarks have an air of their own, made of four parts that share one hue:
+
+- **A light profile.** Zones 36 to 43 are sub-zones of the regions with the profiles 12 to 19. The strips of the neighbours
+  use 20 to 24.
+- **Local fog volumes.** `Development.hfog` holds 93 for the ring: in the Misty Gorge, over both lakes (thicker from 18 to 9
+  o'clock), along the border river and at every landmark.
+- **Lights** in the world models of the sites. They show at dusk and at night.
+- **Particles** in `Particles/FalwynRing`, built by `tools/particle_gen/recipes/falwyn_ring_places.py`. The Rib Forge has the only
+  fire and the only light inside the dragon.
+
+| Region | Leans towards | Places |
+|---|---|---|
+| Nordwald | moss and teal | Silent Grove (33), Root Gate (34), Misty Gorge (35), umbrella mushrooms |
+| Kornland | hay | The Sleeper (36) |
+| Seenland | reed green | The Willow Mother (37) |
+| Silberhain | violet, the one place that stands out | The Torn Ground (38) |
+| Windschatten | dry rose | The Dragon's Rest (39), The Wind Gate (40) |
+
+Rules for changes:
+
+- Start from the profile of the region and shift it a little. Places close together must not differ strongly: a first version
+  with a free colour for each place looked like a row of filters.
+- Keep `transition_seconds` at 14 to 16, so the light changes over about 100 m of walking. The test checks this.
+- Keep the moon out of the fog. On wide flat land, fog lit at full strength (alpha of `sun_scatter` at night) makes a white
+  band of everything far away. The profiles of the ring use a sixth of the usual value and a `distance_fog_sky_band` of 0.1.
+- Look at a change by day, at dusk and at night (`--view …,0.45`, `0.74` and `0.92`). Fog that looks right at night often
+  hides the place by day.
+
+## Land made with PCG
+
+- Roads and paths are controls named `Ring road / <name>`. The graph `RingLand` paints them and clears the plants beside
+  them. One instance (`Ring / Nordwald 01` …) covers one sector of about two pages, so a change rebuilds only its sector.
+- Woods are controls named after their kind (`NorthwoodGrove`, `ForestGrove`, `BirchGrove` …). A `Glade` inside a grove
+  stays open.
+- `RingPlot` controls keep plots and landmarks free of trees.
+- Waters belong to the instances `Falwyn Waters` and `Ring Waters North`. Their graph does not know `RingPlot`: the
+  plants on a bank come with the template of the water, so keep plots and landmarks a few metres back from the shore.
+- A road stops where it enters the area of another graph: a few metres before a bridge or a ford, and at the old paths.
+  There its look is painted by hand (a mask for layer 1 and one for layer 3, imported with `terrain_tool`). Take the real
+  ground of the road further on, not an average of it: with a third of grass left in the mix the grass wins and the road
+  vanishes. Layers are painted one over the other, so divide the strength of layer 1 by what layer 3 leaves. Tiles with a
+  river bed material (`…RiverBed`) have gravel and silt in these layers; leave them out.
+- Plants that stood in the way at a bridge or a ford were taken out of `Falwyn Waters` and `Ring Waters North`. They come
+  back when one of the two is rebuilt. The painted ground stays.
+
+`mmo_edit --pcg-batch <world.hwld> <job.json>` applies many controls and instances in one run without a window. The job
+has `controls` (type, name, points and overrides; a third number of a point is its width, for a river the half width
+there) and `graphs` (graph, name, seed, outline and overrides). An entry with
+the name of an existing one replaces it.
+
+After a change of land, plants or paths, bake in this order:
+
+1. `--pcg-batch` for the sectors that changed, and for the neighbours it names in its log ("seams changed").
+2. `--bake-terrain-lod Worlds/Development/Development.hwld`
+3. `--bake-minimaps Worlds/Development/Development.hwld --region 26,27,37,37` (also writes the world map)
+4. `nav_builder` into an empty folder, then copy the pages that differ to `data/editor/nav/Development`.
+   Build the program first: one that is older than a model's file format leaves that model out. It then ends with exit
+   code 1; do not copy its pages.
+
+A new model that blocks people needs its collision baked: `mmo_edit --rebake-collision <mesh>`. Without it the model looks
+right in every picture, but people fall through it and the navigation does not know it. The bridges had this fault until
+somebody walked over them in the client (`test_mesh_collision_baked.py` finds it now). So walk every new way in the client.
+
+Two faults hide where a way or a brook comes into tiles and pages that held something else before
+(`test_waters_look_the_same_across_tiles_and_pages` finds both):
+
+- A way that crosses an existing river gives the tile the material of a path. The river bed then shows path textures, with a
+  straight edge under water. Such a tile needs `Falwyn_RiverTrail.hmi`, see [the river guide](pcg-rivers.md#ground-and-water-materials).
+- A page without water can still name an old water material (four had the one of the sea). The first brook on it takes it
+  over. `setWaterMaterial` in the metadata of `terrain_tool import` corrects it.
+
+The land ends at pages 26 to 37 (x) and 27 to 37 (z). What changes there has to meet the untouched pages beyond in height,
+type of water and ground colour: the ring is darker (`FF888888`) and fades to white over the last 300 m.
+`test_terrain_pages_data.py` finds steps in the ground, nothing but your eyes finds an edge in the colour.
+
+Look at the finished world map. It shows mistakes in the ground that nobody notices on foot: the minimap bake divides the
+ground by the fill of a page, the vertex colour that half of the page shares (`FindPageFill` in `minimap_shading.h`). It
+follows a fade only if the second colour covers a whole edge of the page, as at the outer border; any other fade stands out
+as a dark square. Apart from that border all pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
+painted; an old fade has to be taken out by hand, in the page and in the records of the paths that cross it. `vertexColorMap` sets single
+vertices (RGBA, two pixels per vertex spacing, alpha 0 leaves a vertex alone): the light tops and dark grooves of the cushions
+in the composed forest come from it.
+
+## The composed forest along the Nordstraße
+
+The Northwood is being rebuilt piece by piece as a composed forest: rooms and lanes to play in, bounded by land, with few
+giant trees, small trees and shrubs in front of them and the density behind the bounds. The rules are in
+`docs/world/art-direction.md`. The pieces from south to north:
+
+| Piece | Area (x, z) | What is there |
+|---|---|---|
+| Root Gate | −856…−540, −1296…−872 | hollow ways round the landmark, seven rooms |
+| Forest lake | −790…−345, −1774…−1262 | Stille Halle, the open plot of the Waldwacht, a rock with a view, a lake 76 m wide and 13 m deep with a giant tree on its peninsula, a way all round it |
+| Border bridge | −528…−150, −2112…−1748 | the king's bridge, wide border river, both banks |
+| Spring wood | −600…−232, −1300…−880 | a pool below a waterfall at the foot of the mountain, its brook down to the road, nine rooms, the way to the Needle |
+
+Every piece is one world model of rocks, roots and logs (`Models/FalwynRing/Urwald/Site_*.hwmo`) and controls named after the
+piece, which only take effect inside its outline. Things to know before you build another one:
+
+- **A lake needs an instance of its own** (graph `Lakes`), and the areas of two instances must not overlap. Cut its area, about
+  10 m wider than the water, out of the sectors around it. Wider, and no forest grows at the shore.
+- **The land falls towards the water.** Banks, knolls and lips flatten within 30 m of the shore, otherwise nobody sees the lake
+  from the road.
+- **A road built after a lake takes the shore tiles back** (`Oakenshire_Trail` has worn path where the river bed has silt), and
+  the bed gets a straight edge under water. Give those tiles `Falwyn_RiverTrail`, turn their bed into slabs and let the silt
+  beside them fade to slabs. With `terrain_tool`, add the new layer first and remove the old one after it: removing fills up
+  with grass.
+- **Check the zone of every tile.** The meadow south of the lake still belonged to the mages' tower: fog and darkness began in
+  the middle of the grass. Pictures do not show it when their camera stands elsewhere; a walk in the client does.
+- **`--rebake-collision` takes one mesh.** Repeat the option for every mesh. With a list behind one option only the first
+  one got its collision, and nobody would have noticed on a picture.
+- **Building plots stay level** (`plots` in the plan, less than 6 degrees): no cushions there.
+- **Check every way for solid things with their real surface**, between knee and head height. Rocks set into a bank reach
+  further out than their middle suggests: three of them stood almost in the middle of the road at the lake.
+- **The ground swells in soft cushions with darker grooves between them**, for the eye and for the minimap. Giant trees stand on
+  the cushions, young ones gather around them, no trunk stands in a groove. Ground and trees depend on each other: when the
+  wood changes, lay the ground again.
+- **Rebuilding an instance with rivers touches all of its rivers.** `Ring Waters North` cut its beds into banks that the
+  neighbouring pieces had raised, on pages far from the change, up to 4.8 m deep. Compare all pages with the state before and
+  put back what does not belong to the change.
+- **Rivers and lakes only join within one instance.** The pool of the spring wood is a lake control in `Ring Waters North`.
+  Names of controls have to be unique, `--pcg-batch` finds them by name.
+- **The id of a graph node is its random seed.** Give nodes that you add to a finished graph ids of their own above all others,
+  otherwise the whole wood moves.
+- The rocks of the mountain lake (`Bergsee_Cliffs_*.hwmo`), its ground (`Ring_Bergsee.hmi`) and its wood (`MountainLake.hpcgg`)
+  use the warm stone and the trees of the ring. The Needle has a mantle of rock (`falwyn_ring_needle.json`); it stays a place
+  for gliders, no block may make a way up.
+
+## Frame times
+
+GPU time in ms, measured on 2026-12-26 with `mmo_edit --capture-view … --frames 90` at 2560x1440 on an RTX 2080 Ti: the median
+of 3 rounds, by day (time 0.45). High has `--plant-distance 600`. Haven is the measure: no place of the ring may cost more.
+
+| View | Ultra | High |
+|---|---|---|
+| Haven, from the north (not part of the ring) | 14.8 | 13.2 |
+| Nordstraße, first wood | 14.2 | 12.8 |
+| The Willow Mother | 13.9 | 13.0 |
+| The Root Gate | 13.9 | 11.9 |
+| Its bells, from close by | 13.3 | 11.2 |
+| Jetty at the willow | 13.2 | 11.9 |
+| The crater | 12.4 | 11.1 |
+| The Silent Grove | 11.6 | 10.6 |
+| Windmill hill | 10.8 | 10.0 |
+| The Meres | 10.7 | 10.0 |
+| The Dragon's Rest | 10.6 | 10.4 |
+| The Wind Gate | 9.8 | 9.6 |
+| The Misty Gorge | 8.8 | 8.6 |
+| Border in the north | 8.5 | 8.7 |
+| The Sleeper | 8.1 | 8.3 |
+
+The forest lake, measured the same way on 2026-12-27 (that day Haven itself took longer, so compare only within the table):
+
+| View | Ultra | High |
+|---|---|---|
+| Haven, from the north | 17.5 | 16.8 |
+| Forest lake, from the western shore | 14.9 | 13.5 |
+| Stille Halle | 14.8 | 12.4 |
+| Fork of the ways | 14.7 | 13.2 |
+| Rock with a view | 12.5 | 11.1 |
+| Forest lake, from the road | 12.2 | 12.1 |
+| Gravel shore in the north | 12.1 | 12.4 |
+
+The spring wood on 2026-12-27, Ultra without grass and fog, another game was running, so compare only within the table:
+
+| View | GPU |
+|---|---|
+| Haven, from the north | 13.8 |
+| Pool below the waterfall | 16.2 |
+| View to the Needle | 16.2 |
+| Old hollow | 16.3 |
+| Spring clearing | 16.9 |
+| Brook at the road | 19.1 |
+| High wood | 19.5 |
+
+These views cost more than Haven, against the rule above. They cost still more before the piece was built (34 instead of 43
+million triangles in the high wood), because all of them look east: behind the mountain lie 2 to 3 km of wood with 11,000 old
+spruces, which are drawn although the mountain hides them. Give what stands behind the mountain a simpler far level, or do not
+draw it, before you add anything there. `--capture-view` counts the triangles, they do not depend on what else is running.
+
+The most expensive part is the wood in the distance: the G-buffer and the last shadow cascade draw 7 to 17 million triangles
+there. Before you make a wood denser, give its trees a far level (`_LOD3`) or a simpler one.
+
+## Test rides
+
+On 2026-12-26 a scripted client rode along the ways with collision and real servers: the six main roads (14.6 km), the 14
+smaller ways and all bridges in both directions. Every ride arrived, none got stuck. The first ride fell through the new
+bridges, which had no collision yet; no other check had noticed. On the 14.6 km of main roads 41 frames took longer than
+33 ms, the longest 106 ms on the old land of the Greystoneweg. They come from pages and plants being loaded and from the
+sounds of water, which the client loads whole on the main thread everywhere in the world, not only here.
+
+## Cost for the world server
+
+Private memory of one instance of map 0, measured on 2026-12-26 with `game_server_tests "[.world_memory_benchmark]"`
+(Release, Windows):
+
+| Data | Memory |
+|---|---|
+| Before the ring | 426 MB |
+| With the ring | 492 MB |
+
+Of the 66 MB, 51 are navigation. Most of that lies in the pages with woods, where every trunk is an obstacle: 1.2 to
+1.9 MB a page, against 0.1 MB for an open one. The design allows 60 MB before the world server has to load navigation on
+demand (stage 2 of the [memory plan](superpowers/plans/2026-12-24-world-node-memory.md)). Before you add another wood,
+give the thin trees no collision.

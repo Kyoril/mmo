@@ -1,0 +1,281 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Life/Site_ThePlumbField.hwmo",
+  "name": "The Plumb Field",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Life/Plumb_Gallows.hmsh",
+    "name": "Plumb_Gallows",
+    "position": [
+     -0.237,
+     8.074,
+     8.07
+    ],
+    "yaw": 33.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Plumb_Bob.hmsh",
+    "name": "Plumb_Bob",
+    "position": [
+     1.063,
+     12.494,
+     7.226
+    ],
+    "rotation": [
+     0.93233,
+     0.0663,
+     0.27617,
+     0.22383
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Plumb_Gallows.hmsh",
+    "name": "Plumb_Gallows",
+    "position": [
+     -7.735,
+     7.776,
+     -11.148
+    ],
+    "yaw": 8.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Plumb_Bob.hmsh",
+    "name": "Plumb_Bob",
+    "position": [
+     -6.2,
+     12.196,
+     -11.363
+    ],
+    "rotation": [
+     0.95648,
+     0.01981,
+     0.06688,
+     0.28332
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Plumb_Gallows.hmsh",
+    "name": "Plumb_Gallows",
+    "position": [
+     -5.028,
+     7.719,
+     -33.167
+    ],
+    "yaw": 341.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Plumb_Bob.hmsh",
+    "name": "Plumb_Bob",
+    "position": [
+     -3.563,
+     12.139,
+     -32.662
+    ],
+    "rotation": [
+     0.96473,
+     -0.03432,
+     -0.16144,
+     0.20506
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Linen_Shelter.hmsh",
+    "name": "Linen_Shelter",
+    "position": [
+     -13.475,
+     7.589,
+     -1.573
+    ],
+    "yaw": 107.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Survey_Table.hmsh",
+    "name": "Survey_Table",
+    "position": [
+     -13.188,
+     7.619,
+     -1.661
+    ],
+    "yaw": 107.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Survey_Circle.hmsh",
+    "name": "Survey_Circle",
+    "position": [
+     -5.023,
+     7.824,
+     0.684
+    ],
+    "yaw": 112.5,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern",
+    "position": [
+     -12.49,
+     7.732,
+     -3.652
+    ],
+    "yaw": 40.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Rope_Coil.hmsh",
+    "name": "Rope_Coil",
+    "position": [
+     -10.904,
+     8.164,
+     -24.898
+    ],
+    "yaw": 30.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Plumb_Lines.hmsh",
+    "name": "Plumb_Lines",
+    "position": [
+     -8.4,
+     7.805,
+     -17.8
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Crater_Glass.hmsh",
+    "name": "Crater_Glass",
+    "position": [
+     39.6,
+     0.007,
+     -17.8
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Boundary_Wall_Rim.hmsh",
+    "name": "Boundary_Wall_Rim",
+    "position": [
+     8.078,
+     8.139,
+     22.546
+    ],
+    "rotation": [
+     0.89782,
+     0.02039,
+     0.4379,
+     0.04181
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Boundary_Wall.hmsh",
+    "name": "Boundary_Wall",
+    "position": [
+     3.338,
+     7.436,
+     28.614
+    ],
+    "rotation": [
+     0.89735,
+     0.02486,
+     0.43767,
+     0.05096
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Boundary_Wall.hmsh",
+    "name": "Boundary_Wall",
+    "position": [
+     -1.341,
+     6.828,
+     34.603
+    ],
+    "rotation": [
+     -0.43825,
+     -0.02079,
+     0.89855,
+     0.01014
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Boundary_Wall.hmsh",
+    "name": "Boundary_Wall",
+    "position": [
+     -6.021,
+     6.662,
+     40.592
+    ],
+    "rotation": [
+     0.89879,
+     -0.00046,
+     0.43837,
+     -0.00095
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Boundary_Wall_Sky.hmsh",
+    "name": "Boundary_Wall_Sky",
+    "position": [
+     30.125,
+     40.956,
+     -5.673
+    ],
+    "yaw": 232.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Wall_Drift.hmsh",
+    "name": "Wall_Drift",
+    "position": [
+     11.28,
+     8.371,
+     18.448
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffffc98a",
+    "position": [
+     -12.49,
+     8.232,
+     -3.652
+    ],
+    "intensity": 1.2,
+    "range": 9,
+    "fogScattering": 0.25
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Life/Site_ThePlumbField.hwmo",
+   "uniqueId": "6779018075548326108",
+   "name": "The Plumb Field",
+   "category": "falwyn_ring",
+   "position": [
+    1310.4,
+    16.7,
+    1577.8
+   ],
+   "yaw": 0
+  }
+ ]
+}

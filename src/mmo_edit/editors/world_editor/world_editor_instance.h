@@ -729,8 +729,19 @@ namespace mmo
 		/// @return The scene nodes of every loaded world model (WMO) entity.
 		std::vector<const SceneNode*> PrepareMinimapBakeEntities(uint32 x, uint32 z);
 
+		/// @brief Everything that stands on the ground of a page and of those around it, for the minimap bake:
+		///        the authored foliage and the static meshes of the loaded entities.
+		/// @remark Call PrepareMinimapBakeEntities for the page first, it loads the entities.
+		[[nodiscard]] std::vector<InstancedFoliageInstance> CollectMinimapBakePlacements(uint32 x, uint32 z) const;
+
 		/// @brief Unloads every page's entities PrepareMinimapBakeEntities loaded.
 		void ReleaseMinimapBakeEntities();
+
+		/// @brief Reads the authored foliage (.hfol) of a terrain page from its file.
+		/// @param x Page X coordinate.
+		/// @param y Page Y coordinate.
+		/// @return The placed plants, empty for a page without a foliage file.
+		[[nodiscard]] std::vector<InstancedFoliageInstance> ReadPageFoliage(uint8 x, uint8 y) const;
 
 		/// @brief Loads the authored foliage (.hfol) of a terrain page into the editor's foliage renderer.
 		/// @param x Page X coordinate.
@@ -994,6 +1005,9 @@ namespace mmo
 
 		/// @brief Makes CaptureViewpoint draw distant plants with their simplified models, like the client does.
 		void SetCaptureFoliageLods(const bool enabled) { m_captureFoliageLods = enabled; }
+
+		/// @brief Sets how far captures with SetCaptureFoliageLods draw placed plants, in metres. 0 = unlimited.
+		void SetCapturePlantDistance(const float distance) { m_capturePlantDistance = distance; }
 
 		/// @brief Makes CaptureViewpoint draw every view this many times more and write the mean CPU and GPU times
 		///        of its passes, in milliseconds, into a JSON file next to the picture (0: no measurement).
@@ -1302,6 +1316,8 @@ namespace mmo
 
 		/// Whether captures pick a level of detail for every plant (see SetCaptureFoliageLods).
 		bool m_captureFoliageLods = false;
+		/// How far captures draw placed plants, 0 = unlimited (see SetCapturePlantDistance).
+		float m_capturePlantDistance = 0.0f;
 
 		/// Number of frames captures measure (see SetCaptureTimedFrames).
 		uint32 m_captureTimedFrames = 0;

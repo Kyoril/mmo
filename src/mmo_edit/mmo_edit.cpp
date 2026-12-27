@@ -115,6 +115,7 @@
 #include "editors/pcg_graph_editor/pcg_graph_editor.h"
 #include "editors/pcg_control_type_editor/pcg_control_type_editor.h"
 #include "editors/pcg_river_template_editor/pcg_river_template_editor.h"
+#include "pcg_batch_job.h"
 #include "prop_kit_job.h"
 #include "entities_to_world_model_job.h"
 #include "placement_reach_job.h"
@@ -508,7 +509,7 @@ int main(int argc, char* arg[])
 	// `--build-collision <asset.hmsh> [--build-collision ...]` does the same, but gives meshes without a
 	// recipe the default one (all render triangles) first, like Collision > Build for a fresh import.
 	// `--build-foliage-lods <asset.hmsh> [--build-foliage-lods ...]` writes the simplified versions of plant
-	// meshes that the client draws in the distance (<name>_LOD1.hmsh, <name>_LOD2.hmsh) and exits.
+	// meshes that the client draws in the distance (<name>_LOD1.hmsh to <name>_LOD3.hmsh) and exits.
 	// `--resave-mesh <asset.hmsh> [--resave-mesh ...]` loads the meshes and saves them again with
 	// their collision recipes, which bakes the load-time trim to four bone weights into the file.
 	// `--set-submesh-material <asset.hmsh> <submesh> <material> [...]` assigns a material to a
@@ -1109,14 +1110,15 @@ int main(int argc, char* arg[])
 			{
 				// mmo_edit --capture-view <world.hwld> --view <x,y,z,yaw,pitch[,fov[,time]]> --out <file.png>
 				//          [--view ... --out ...] [--size <w>x<h>] [--grass] [--fog] [--prepass] [--far-radius <pages>] [--warmup <frames>]
-				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>] [--foliage-lods]
+				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>] [--foliage-lods] [--plant-distance <m>]
 				//          [--no-light-beams] [--fog-quality <level>] [--frames <n>: measures the frame times, see SetCaptureTimedFrames]
 				// Renders each viewpoint of the world into a PNG, for comparing a zone against concept art.
 				// --fog-history and --fog-debug mirror gxVolumetricFogHistory and gxAtmosphereDebug. With --warmup 0 the
 				// viewpoints are consecutive frames, so a list of close viewpoints records what flickers in motion;
 				// --settle warms up the first of them, long enough for the zone's environment blend to finish.
 				// --foliage-lods draws distant plants with their simplified models like the client; the editor itself
-				// always shows the full ones.
+				// always shows the full ones. --plant-distance leaves out the plants beyond <m> metres like the client's
+				// ViewDistance (600 on High, unlimited on Ultra and by default here); it needs --foliage-lods.
 				// --no-light-beams mirrors gxLightBeams 0, --fog-quality mirrors gxAtmosphereQuality.
 				// --collision draws the collision within <radius> m of the camera as a translucent overlay.
 				static std::ofstream captureLog("capture_view.log", std::ios::out | std::ios::trunc);
@@ -1149,6 +1151,7 @@ int main(int argc, char* arg[])
 				bool fog = false;
 				bool prepass = false;
 				bool foliageLods = false;
+				float plantDistance = 0.0f;
 				bool lightBeams = true;
 				int fogQuality = -1;
 				float collisionRadius = 0.0f;
@@ -1209,6 +1212,10 @@ int main(int argc, char* arg[])
 					{
 						foliageLods = true;
 					}
+					else if (arg == "--plant-distance" && hasValue)
+					{
+						plantDistance = std::max(0.0f, static_cast<float>(std::atof(args[++j])));
+					}
 					else if (arg == "--collision" && hasValue)
 					{
 						collisionRadius = static_cast<float>(std::atof(args[++j]));
@@ -1251,6 +1258,7 @@ int main(int argc, char* arg[])
 					auto* world = mmo::WorldEditorInstance::GetLastCreated();
 					world->SetCaptureCollisionRadius(collisionRadius);
 					world->SetCaptureFoliageLods(foliageLods);
+					world->SetCapturePlantDistance(plantDistance);
 					world->SetCaptureTimedFrames(timedFrames);
 					if (farRadius >= 0)
 					{
@@ -1791,6 +1799,41 @@ int main(int argc, char* arg[])
 						char idText[32];
 						std::snprintf(idText, sizeof(idText), "%016llx", static_cast<unsigned long long>(id));
 						ILOG("--pcg-new-control: created control " << idText);
+						succeeded = true;
+					}
+				}
+
+				PostQuitMessage(succeeded ? 0 : 1);
+				break;
+			}
+
+			if (std::string(args[i]) == "--pcg-batch")
+			{
+				// mmo_edit --pcg-batch <world.hwld> <job.json>
+				// Adds, replaces, deletes and rebuilds any number of procedural controls and graph instances in one run
+				// (see RunPcgBatchJob for the job format) and saves the world once. A failing step leaves the world unsaved.
+				mmo::RedirectUnattendedLog("pcg_batch");
+
+				if (missingArgs(i, 2, "--pcg-batch <world.hwld> <job.json>"))
+				{
+					break;
+				}
+
+				bool succeeded = false;
+				if (mmo::WorldEditorInstance* world = mmo::OpenWorldForJob(mainWindow, "--pcg-batch", args[i + 1]))
+				{
+					std::string error;
+					if (!mmo::RunPcgBatchJob(*world, args[i + 2], error))
+					{
+						ELOG("--pcg-batch: " << error);
+					}
+					else if (!world->Save())
+					{
+						ELOG("--pcg-batch: saving the world failed");
+					}
+					else
+					{
+						ILOG("--pcg-batch: done");
 						succeeded = true;
 					}
 				}

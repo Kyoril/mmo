@@ -1,0 +1,79 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_LiliesWillowWest.hwmo",
+  "name": "Lilies / willow west",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_L.hmsh",
+    "name": "Lily_Pad_L",
+    "position": [
+     -1.894,
+     0.0,
+     1.515
+    ],
+    "yaw": 90.0,
+    "scale": 0.94
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_S.hmsh",
+    "name": "Lily_Pad_S",
+    "position": [
+     -7.842,
+     0.0,
+     -1.401
+    ],
+    "yaw": 10.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     4.808,
+     0.0,
+     5.856
+    ],
+    "yaw": 220.0,
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     0.973,
+     0.0,
+     -6.596
+    ],
+    "yaw": 300.0,
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Blossom.hmsh",
+    "name": "Lily_Blossom",
+    "position": [
+     4.185,
+     0.0,
+     0.432
+    ],
+    "yaw": 20.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_LiliesWillowWest.hwmo",
+   "uniqueId": "2242392031563975030",
+   "name": "Lilies / willow west",
+   "category": "falwyn_ring",
+   "position": [
+    -1261.5,
+    -0.5,
+    2449.1
+   ],
+   "yaw": 0
+  }
+ ]
+}

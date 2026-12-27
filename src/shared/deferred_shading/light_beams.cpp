@@ -97,7 +97,7 @@ namespace mmo
 		constants.shadowViewProj = shadowViewProj;
 		constants.levelBlend = projection.levelBlend;
 		constants.beamScattering = beamScatteringPerMetre * m_parameters.strength * projection.sunFade;
-		constants.patchStrength = std::min(m_parameters.strength * patchShare, 1.0f) * projection.sunFade;
+		constants.patchStrength = std::min(m_parameters.patchStrength * patchShare, 1.0f) * projection.sunFade;
 		constants.range = range;
 		constants.hazeColor = m_parameters.hazeColor;
 

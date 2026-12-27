@@ -98,7 +98,8 @@ message EnvironmentProfile
 	optional float distance_fog_sky_band = 35 [default = 0.2];
 
 	// Light falling through tree canopies (volumetric fog only).
-	// Brightness of the beams and of the light patches they leave on the ground. 0 = none.
+	// Brightness of the beams, and of the light patches they leave on the ground unless light_patch_strength is set.
+	// 0 = none.
 	optional float light_beam_strength = 36 [default = 1];
 	// Diameter of a typical beam in metres.
 	optional float light_beam_width = 37 [default = 1.5];
@@ -106,6 +107,8 @@ message EnvironmentProfile
 	optional float canopy_haze_density = 38 [default = 0.004];
 	// Colour of that haze (rgb) and multiplier on its density (a) over the day.
 	optional ColorCurveData canopy_haze = 39;
+	// Brightness of the light patches on the ground alone, 0 = none. Not set: the same as light_beam_strength.
+	optional float light_patch_strength = 40;
 }
 
 message EnvironmentProfiles

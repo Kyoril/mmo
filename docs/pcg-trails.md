@@ -105,3 +105,6 @@ The path below the ridge south of Briarwatch is a PCG road of its own (`TestRoad
 road at the mountain lake has a stone material and stays painted by hand.
 
 The gates at both ends and the banks before Haven are described in [falwyn-gates.md](falwyn-gates.md).
+
+The roads of the land around the old zone are not trails: the graph `RingLand` paints them together with the plants
+beside them, see [falwyn-ring.md](falwyn-ring.md).
