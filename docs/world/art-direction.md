@@ -23,6 +23,8 @@ at the same time of day; they have to look like one game.
   leaves on the underside. No fine photographic twigs.
 - **Stone is warm** and made of large leaning masses with chipped faces. Rounded blocks with a net of joints read as
   masonry.
+- **A group of rocks is one formation**: a main mass, a second one leaning on it, lower blocks at the foot, all tilted the
+  same way, with large clear faces. Single blocks thrown together look broken instead of intended.
 - Moss lies softly on top of things. No hard stripes.
 - Nothing ends in the air: roots, trunks and rocks reach into the ground on every side, also on a slope.
 
@@ -35,6 +37,8 @@ at the same time of day; they have to look like one game.
   takes its colour from the ground by itself.
 - No material setting that lights plants in the shade (`AmbientFill` 0 on ground plants).
 - Banks are moss and grass with a few bare spots, not bare earth.
+- **Nothing grows upright on a steep bank.** Grass blades standing on a slope look wrong; there it is moss, ivy that lies
+  on the ground and small ferns. *(working value: from about 33 degrees)*
 - Flowers grow in patches of one kind, at edges and in clearings.
 
 ## Light
@@ -68,6 +72,17 @@ at the same time of day; they have to look like one game.
   towards it. Beyond that stay measured: strong at a few places, not everywhere.
 - Regions differ. Make variants of meshes and plants where they are missing instead of using the same ones everywhere.
 
+## Relief of the ground
+
+- **The ground swells in soft cushions with shallow grooves between them**, slightly darker in the grooves. It keeps
+  meadows and forest floors from looking flat, and it gives the minimap something to show away from the roads. World of
+  Warcraft does the same. *(working values: cushions 15 to 25 m across, grooves 1 to 1.8 m deep, rooms to fight in get
+  only a hint of it)*
+- The pattern is in the real terrain, heights and vertex colours from one source. **Never paint it into the minimap.**
+- **Trees follow the pattern**: giants stand on the cushions, smaller trees gather round them, the grooves stay open.
+  Trees that ignore it make both look accidental.
+- The minimap leaves the trees out on purpose, one could see nothing below them.
+
 ## Water
 
 - **Dare to build large and deep water.** Earlier rivers were too narrow and dainty, and hardly any lake was deeper than
@@ -100,7 +115,9 @@ the graphics card. Simplified trees must not look broken or pop.
 ## How to work
 
 1. Build **one piece** to final quality and show it before you roll it out over a region.
-2. Compare pictures at eye height, before and after, and next to Oakenshire.
+2. Compare pictures at eye height, before and after, and next to Oakenshire. When a finished piece is built again for a
+   technical reason, the picture as a whole has to stay as good: same spots before and after, and take the change back if
+   the wood got thinner or lost its composition.
 3. Ask of every picture: Is it warm? Do trunks and crowns have a light and a dark side? Does anything on the ground
    stand out in colour? Is there room to fight? Is there something to look at? Does anything float or end in the air?
 4. Look at it at four times of day, walk it in the real client, measure it.
