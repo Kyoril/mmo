@@ -20,7 +20,7 @@
      2.52,
      0
     ],
-    "yaw": 34.2
+    "yaw": 49.0
    },
    {
     "mesh": "Models/FalwynRing/Roads/Sign_Castle.hmsh",
@@ -30,7 +30,7 @@
      2.19,
      0
     ],
-    "yaw": -137.0
+    "yaw": -141.4
    },
    {
     "mesh": "Models/FalwynRing/Roads/Sign_Fir.hmsh",
@@ -40,7 +40,7 @@
      1.86,
      0
     ],
-    "yaw": -170.0
+    "yaw": 146.1
    }
   ]
  },
@@ -52,9 +52,9 @@
    "name": "Edge of the eastern wood",
    "category": "falwyn_ring",
    "position": [
-    575.187,
-    8.876,
-    -407.972
+    592.809,
+    11.873,
+    -361.222
    ],
    "yaw": 0.0
   }

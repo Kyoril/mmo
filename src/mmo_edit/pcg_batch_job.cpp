@@ -40,6 +40,20 @@ namespace mmo
 			return points;
 		}
 
+		/// @brief Reads the third numbers of [[x, z, width], ...], 0 for a point without one. Empty if no point has one.
+		std::vector<float> ReadPointWidths(const json& entry)
+		{
+			std::vector<float> widths;
+			bool any = false;
+			for (const json& point : entry.at("points"))
+			{
+				const bool given = point.size() > 2;
+				widths.push_back(given ? point.at(2).get<float>() : 0.0f);
+				any = any || given;
+			}
+			return any ? widths : std::vector<float>();
+		}
+
 		/// @brief Reads { name: value } as the name and value texts the command line options take.
 		std::vector<std::pair<String, String>> ReadSettings(const json& entry)
 		{
@@ -180,6 +194,7 @@ namespace mmo
 				{
 					transform.yawDegrees = yaw->get<float>();
 				}
+				transform.pointWidths = ReadPointWidths(entry);
 
 				uint64 id = 0;
 				const String name = entry.at("name").get<String>();

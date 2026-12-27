@@ -120,7 +120,8 @@ Rules for changes:
   back when one of the two is rebuilt. The painted ground stays.
 
 `mmo_edit --pcg-batch <world.hwld> <job.json>` applies many controls and instances in one run without a window. The job
-has `controls` (type, name, points and overrides) and `graphs` (graph, name, seed, outline and overrides). An entry with
+has `controls` (type, name, points and overrides; a third number of a point is its width, for a river the half width
+there) and `graphs` (graph, name, seed, outline and overrides). An entry with
 the name of an existing one replaces it.
 
 After a change of land, plants or paths, bake in this order:

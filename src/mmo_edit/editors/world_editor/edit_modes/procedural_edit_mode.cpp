@@ -1470,6 +1470,18 @@ namespace mmo
 			return false;
 		}
 
+		if (!transform.pointWidths.empty())
+		{
+			const bool valid = splineShape && transform.pointWidths.size() == points.size()
+				&& std::all_of(transform.pointWidths.begin(), transform.pointWidths.end(), [](const float width) { return std::isfinite(width) && width >= 0.0f; });
+			if (!valid)
+			{
+				error = splineShape ? "Point widths must be finite, not negative and one per point." : "Point widths apply only to loop and spline controls.";
+				SetStatus(error, StatusLevel::Error);
+				return false;
+			}
+		}
+
 		// An explicit transform fits only shapes that have one; half extents not a point.
 		if (transform.halfExtents || transform.yawDegrees)
 		{
@@ -1559,6 +1571,7 @@ namespace mmo
 				point.x = x;
 				point.z = z;
 				point.y = groundAt(x, z);
+				point.width = transform.pointWidths.empty() ? 0.0f : transform.pointWidths[instance.spline.points.size()];
 				instance.spline.points.push_back(point);
 				instance.pointIds.push_back(instance.nextPointId++);
 			}

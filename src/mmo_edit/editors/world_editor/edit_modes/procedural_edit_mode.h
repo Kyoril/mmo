@@ -48,6 +48,9 @@ namespace mmo
 		std::optional<std::pair<float, float>> halfExtents;
 		/// Yaw around up, in degrees.
 		std::optional<float> yawDegrees;
+		/// Width of every point (spline shapes only; for a river the half width there). Empty: no point has one.
+		/// Otherwise one per point, 0 for a point that takes the width of the control.
+		std::vector<float> pointWidths;
 	};
 
 	/// @brief A whole-control transform of a placed control, for unattended runs (mmo_edit --pcg-transform-control).

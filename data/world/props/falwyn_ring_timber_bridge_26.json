@@ -18,42 +18,6 @@
   {
    "world": "Development",
    "worldModel": "Models/FalwynRing/Roads/Timber_Bridge_26.hwmo",
-   "uniqueId": "2364197971521823171",
-   "name": "Seestraße over Grenzfluss Greenvale",
-   "category": "falwyn_ring",
-   "position": [
-    -1524.37,
-    1.312,
-    2313.59
-   ],
-   "rotation": [
-    0.990774,
-    0.005716,
-    0.135404,
-    -0.000781
-   ]
-  },
-  {
-   "world": "Development",
-   "worldModel": "Models/FalwynRing/Roads/Timber_Bridge_26.hwmo",
-   "uniqueId": "7861010602482883731",
-   "name": "Südstraße over Ablauf Rohrsee",
-   "category": "falwyn_ring",
-   "position": [
-    -458.31,
-    1.697,
-    2493.035
-   ],
-   "rotation": [
-    0.996749,
-    -0.002364,
-    -0.080533,
-    -0.000191
-   ]
-  },
-  {
-   "world": "Development",
-   "worldModel": "Models/FalwynRing/Roads/Timber_Bridge_26.hwmo",
    "uniqueId": "4938149830133076439",
    "name": "Südstraße over heutiges Wasser",
    "category": "falwyn_ring",

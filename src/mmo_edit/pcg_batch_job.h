@@ -15,7 +15,8 @@ namespace mmo
 	///          - "delete": names of controls (placed controls, section paths, graph instances) to delete with everything they
 	///            generated. A name that does not exist is skipped.
 	///          - "controls": placed controls to add, each { "type": ".hctl path", "points": [[x, z], ...], "name", "set": { property:
-	///            value }, "halfExtents": [x, z], "yaw": degrees }.
+	///            value }, "halfExtents": [x, z], "yaw": degrees }. A point of a line may carry a width as third number: [x, z, width]
+	///            (for a river the half width there), so one river can grow on its way.
 	///          - "graphs": graph instances to add and build, each { "graph": ".hpcgg path", "points": [[x, z], ...], "name", "seed",
 	///            "set": { parameter: value }, "build": false to leave it unbuilt }.
 	///          - "rebuild": names of existing graph instances or section paths to rebuild.
