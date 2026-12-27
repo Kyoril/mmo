@@ -25,9 +25,12 @@ KEPT = {1: 1.0, 2: 0.45, 3: 0.27}
 
 
 def count_pieces(sub: Submesh) -> int:
-    """Number of loose pieces, found by spreading the smallest vertex number over connected triangles."""
+    """Number of loose pieces, found by spreading the smallest vertex number over connected triangles. Triangles without an
+    area (some rocks of the kits have them) are no pieces, nobody can see them."""
     _, welded = np.unique(np.round(sub.positions * 10000).astype(np.int64), axis=0, return_inverse=True)
-    triangles = welded.ravel()[sub.indices.reshape(-1, 3)]
+    corners = sub.positions[sub.indices.reshape(-1, 3)]
+    area = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) / 2
+    triangles = welded.ravel()[sub.indices.reshape(-1, 3)][area > 1e-6]
     label = np.arange(welded.max() + 1)
     while True:
         smallest = label[triangles].min(axis=1)

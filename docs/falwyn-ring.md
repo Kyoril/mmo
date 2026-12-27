@@ -153,7 +153,9 @@ Look at the finished world map. It shows mistakes in the ground that nobody noti
 ground by the fill of a page, the vertex colour that half of the page shares (`FindPageFill` in `minimap_shading.h`). It
 follows a fade only if the second colour covers a whole edge of the page, as at the outer border; any other fade stands out
 as a dark square. Apart from that border all pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
-painted; an old fade has to be taken out by hand, in the page and in the records of the paths that cross it.
+painted; an old fade has to be taken out by hand, in the page and in the records of the paths that cross it. `vertexColorMap` sets single
+vertices (RGBA, two pixels per vertex spacing, alpha 0 leaves a vertex alone): the light tops and dark grooves of the cushions
+in the composed forest come from it.
 
 ## The composed forest along the Nordstraße
 
@@ -166,6 +168,7 @@ giant trees, small trees and shrubs in front of them and the density behind the 
 | Root Gate | −856…−540, −1296…−872 | hollow ways round the landmark, seven rooms |
 | Forest lake | −790…−345, −1774…−1262 | Stille Halle, the open plot of the Waldwacht, a rock with a view, a lake 76 m wide and 13 m deep with a giant tree on its peninsula, a way all round it |
 | Border bridge | −528…−150, −2112…−1748 | the king's bridge, wide border river, both banks |
+| Spring wood | −600…−232, −1300…−880 | a pool below a waterfall at the foot of the mountain, its brook down to the road, nine rooms, the way to the Needle |
 
 Every piece is one world model of rocks, roots and logs (`Models/FalwynRing/Urwald/Site_*.hwmo`) and controls named after the
 piece, which only take effect inside its outline. Things to know before you build another one:
@@ -180,10 +183,24 @@ piece, which only take effect inside its outline. Things to know before you buil
   with grass.
 - **Check the zone of every tile.** The meadow south of the lake still belonged to the mages' tower: fog and darkness began in
   the middle of the grass. Pictures do not show it when their camera stands elsewhere; a walk in the client does.
+- **`--rebake-collision` takes one mesh.** Repeat the option for every mesh. With a list behind one option only the first
+  one got its collision, and nobody would have noticed on a picture.
+- **Building plots stay level** (`plots` in the plan, less than 6 degrees): no cushions there.
 - **Check every way for solid things with their real surface**, between knee and head height. Rocks set into a bank reach
   further out than their middle suggests: three of them stood almost in the middle of the road at the lake.
-- The wood south-east of the lake belongs to the older instance `Bergsee`, which is live in the game. A row of young spruces
-  and slim trees on the crest hides its brighter green.
+- **The ground swells in soft cushions with darker grooves between them**, for the eye and for the minimap. Giant trees stand on
+  the cushions, young ones gather around them, no trunk stands in a groove. Ground and trees depend on each other: when the
+  wood changes, lay the ground again.
+- **Rebuilding an instance with rivers touches all of its rivers.** `Ring Waters North` cut its beds into banks that the
+  neighbouring pieces had raised, on pages far from the change, up to 4.8 m deep. Compare all pages with the state before and
+  put back what does not belong to the change.
+- **Rivers and lakes only join within one instance.** The pool of the spring wood is a lake control in `Ring Waters North`.
+  Names of controls have to be unique, `--pcg-batch` finds them by name.
+- **The id of a graph node is its random seed.** Give nodes that you add to a finished graph ids of their own above all others,
+  otherwise the whole wood moves.
+- The rocks of the mountain lake (`Bergsee_Cliffs_*.hwmo`), its ground (`Ring_Bergsee.hmi`) and its wood (`MountainLake.hpcgg`)
+  use the warm stone and the trees of the ring. The Needle has a mantle of rock (`falwyn_ring_needle.json`); it stays a place
+  for gliders, no block may make a way up.
 
 ## Frame times
 
@@ -219,6 +236,23 @@ The forest lake, measured the same way on 2026-12-27 (that day Haven itself took
 | Rock with a view | 12.5 | 11.1 |
 | Forest lake, from the road | 12.2 | 12.1 |
 | Gravel shore in the north | 12.1 | 12.4 |
+
+The spring wood on 2026-12-27, Ultra without grass and fog, another game was running, so compare only within the table:
+
+| View | GPU |
+|---|---|
+| Haven, from the north | 13.8 |
+| Pool below the waterfall | 16.2 |
+| View to the Needle | 16.2 |
+| Old hollow | 16.3 |
+| Spring clearing | 16.9 |
+| Brook at the road | 19.1 |
+| High wood | 19.5 |
+
+These views cost more than Haven, against the rule above. They cost still more before the piece was built (34 instead of 43
+million triangles in the high wood), because all of them look east: behind the mountain lie 2 to 3 km of wood with 11,000 old
+spruces, which are drawn although the mountain hides them. Give what stands behind the mountain a simpler far level, or do not
+draw it, before you add anything there. `--capture-view` counts the triangles, they do not depend on what else is running.
 
 The most expensive part is the wood in the distance: the G-buffer and the last shadow cascade draw 7 to 17 million triangles
 there. Before you make a wood denser, give its trees a far level (`_LOD3`) or a simpler one.
