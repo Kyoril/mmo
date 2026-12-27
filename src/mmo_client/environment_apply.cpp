@@ -14,6 +14,7 @@ namespace mmo
 		renderer.SetBloomIntensity(state.bloomIntensity);
 		renderer.SetBloomThreshold(state.bloomThreshold);
 		renderer.SetFogLightScattering(state.lightScattering);
+		renderer.SetLightBeams(state.lightBeams);
 
 		ColorGradingSettings grading;
 		grading.SetSaturation(state.saturation);

@@ -955,9 +955,31 @@ namespace mmo
 		return true;
 	}
 
+	bool Scene::IsLeftOutOfPass(const Renderable& renderable) const
+	{
+		if (m_pixelShaderType != PixelShaderType::ShadowMap)
+		{
+			return false;
+		}
+
+		if (m_depthPrepass && renderable.IsExcludedFromDepthPrepass())
+		{
+			return true;
+		}
+
+		if (m_shadowCasterKind == ShadowCasterKind::All)
+		{
+			return false;
+		}
+
+		const MaterialPtr material = renderable.GetMaterial();
+		const bool alphaTested = material && material->GetType() == MaterialType::Masked;
+		return alphaTested != (m_shadowCasterKind == ShadowCasterKind::Canopy);
+	}
+
 	void Scene::RenderMergedObjects(Renderable& first, const InstancedDrawRun& run, const uint32 groupId)
 	{
-		if (m_depthPrepass && m_pixelShaderType == PixelShaderType::ShadowMap && first.IsExcludedFromDepthPrepass())
+		if (IsLeftOutOfPass(first))
 		{
 			return;
 		}
@@ -1025,14 +1047,13 @@ namespace mmo
 		}
 	}
 
-	void Scene::RenderShadowCasters(Camera& cascadeCamera, const std::vector<MovableObject*>& casters, float minCasterWorldRadius)
+	void Scene::RenderShadowCasters(Camera& cascadeCamera, const std::vector<MovableObject*>& casters, float minCasterWorldRadius, const ShadowCasterKind kind)
 	{
 		PROFILE_SCOPE("Scene::RenderShadowCasters");
 
+		// Objects may ask for the active camera while they are queued
 		m_pixelShaderType = PixelShaderType::ShadowMap;
 		m_activeCamera = &cascadeCamera;
-		m_renderableVisitor.targetScene = this;
-		m_renderableVisitor.scissoring = false;
 
 		// Build the render queue directly from the pre-gathered caster list — no octree walk. This is
 		// the per-cascade work that replaces a full FindVisibleObjects pass per cascade.
@@ -1118,6 +1139,16 @@ namespace mmo
 			queue.SetMergingFigureParts(false);
 		}
 
+		RenderQueuedShadowCasters(cascadeCamera, kind);
+	}
+
+	void Scene::RenderQueuedShadowCasters(Camera& cascadeCamera, const ShadowCasterKind kind)
+	{
+		m_pixelShaderType = PixelShaderType::ShadowMap;
+		m_activeCamera = &cascadeCamera;
+		m_renderableVisitor.targetScene = this;
+		m_renderableVisitor.scissoring = false;
+
 		// Shadow passes write depth with the cascade camera; match the state Scene::Render sets for a
 		// ShadowMap pass.
 		auto& gx = GraphicsDevice::Get();
@@ -1131,7 +1162,9 @@ namespace mmo
 
 		RefreshCameraBuffer(cascadeCamera);
 
+		m_shadowCasterKind = kind;
 		RenderVisibleObjects();
+		m_shadowCasterKind = ShadowCasterKind::All;
 
 		m_activeCamera = nullptr;
 	}
@@ -1190,7 +1223,7 @@ namespace mmo
 
 	void Scene::RenderSingleObject(Renderable& renderable, uint32 groupId)
 	{
-		if (m_depthPrepass && m_pixelShaderType == PixelShaderType::ShadowMap && renderable.IsExcludedFromDepthPrepass())
+		if (IsLeftOutOfPass(renderable))
 		{
 			return;
 		}

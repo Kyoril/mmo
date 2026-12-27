@@ -4,6 +4,7 @@
 
 #include "fog_noise.h"
 #include "fog_ray.h"
+#include "light_beams.h"
 
 #include "log/default_log_levels.h"
 #include "scene_graph/camera.h"
@@ -297,11 +298,13 @@ namespace mmo
 	}
 
 	void VolumetricFogPass::Render(Camera& camera, const WindState& wind, RenderTexture& sceneColor, RenderTexture& gbufferNormalRT, RenderTexture& output,
-		const std::array<RenderTexturePtr, NUM_SHADOW_CASCADES>& cascadeShadowMaps, RenderTexture* fogShadowMap, const Matrix4& fogShadowViewProj,
-		ConstantBuffer& shadowBuffer,
+		const std::array<RenderTexturePtr, NUM_SHADOW_CASCADES>& cascadeShadowMaps, RenderTexture* fogShadowMap, RenderTexture* fogCanopyShadowMap,
+		const Matrix4& fogShadowViewProj, LightBeams& lightBeams, ConstantBuffer& shadowBuffer,
 		ConstantBuffer& cameraBuffer, StructuredBuffer& lights, const uint32 lightCount, SamplerState& shadowSampler, VertexBuffer& quad,
 		ShaderBase& fullscreenVs)
 	{
+		ASSERT((fogShadowMap == nullptr) == (fogCanopyShadowMap == nullptr));
+
 		// Blend state persists across frames and the previous forward pass may have left alpha blending
 		// on; the composite must overwrite its target.
 		m_device.SetBlendMode(BlendMode::Opaque);
@@ -415,8 +418,10 @@ namespace mmo
 			if (fogShadowMap)
 			{
 				fogShadowMap->Bind(ShaderType::ComputeShader, 12);
+				fogCanopyShadowMap->Bind(ShaderType::ComputeShader, 15);
 			}
 			m_blueNoise->Bind(ShaderType::ComputeShader, 13);
+			lightBeams.Bind(ShaderType::ComputeShader, 14);
 			m_injectVolume->BindWritable(0);
 			m_injectSunVolume->BindWritable(1);
 			m_injectCs->Set();

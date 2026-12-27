@@ -54,6 +54,19 @@ namespace mmo
 		bool scissoring { false };
 	};
 
+	/// @brief Which shadow casters a shadow map pass draws.
+	enum class ShadowCasterKind : uint8
+	{
+		/// @brief Every shadow caster.
+		All,
+
+		/// @brief Casters without an alpha test: terrain, buildings, rocks, trunks.
+		Solid,
+
+		/// @brief Alpha-tested casters: leaves and other cut-out cards, which real light falls through.
+		Canopy
+	};
+
 	/// Base class of a scene query.
 	class SceneQuery
 	{
@@ -515,8 +528,15 @@ namespace mmo
 		/// @param cascadeCamera The orthographic shadow camera for this cascade.
 		/// @param casters The list produced by GatherShadowCasters.
 		/// @param minCasterWorldRadius Skip casters whose world half-extent is smaller than this (0 = keep all).
+		/// @param kind Which casters to draw. The others stay queued for RenderQueuedShadowCasters.
 		/// @remark Rendering distances (SetRenderingDistance) do not apply to shadow casters.
-		void RenderShadowCasters(Camera& cascadeCamera, const std::vector<MovableObject*>& casters, float minCasterWorldRadius);
+		void RenderShadowCasters(Camera& cascadeCamera, const std::vector<MovableObject*>& casters, float minCasterWorldRadius, ShadowCasterKind kind = ShadowCasterKind::All);
+
+		/// @brief Draws another kind of the casters queued by the RenderShadowCasters call right before this one, into
+		///        the currently bound shadow map. Saves culling and queueing them a second time.
+		/// @param cascadeCamera The camera of that call, unchanged since.
+		/// @param kind Which casters to draw.
+		void RenderQueuedShadowCasters(Camera& cascadeCamera, ShadowCasterKind kind);
 
 		ManualRenderObject* CreateManualRenderObject(const String& name);
 
@@ -713,6 +733,10 @@ namespace mmo
 
 		void RenderObjects(const QueuedRenderableCollection& objects);
 
+		/// @brief Whether the current pass leaves a queued renderable out: it is of another shadow caster kind than
+		///        the pass draws, or stays out of the depth pre-pass.
+		[[nodiscard]] bool IsLeftOutOfPass(const Renderable& renderable) const;
+
 		/// @brief Copies the instances of the merged draws in m_instanceBatcher into m_mergedInstanceBuffer.
 		/// @return false if there is no buffer to draw them from.
 		bool UploadMergedInstances();
@@ -783,6 +807,9 @@ namespace mmo
 
 		/// Global switch, see SetDrawMergingEnabled.
 		static bool s_drawMerging;
+
+		/// @brief Which casters the current shadow map pass draws.
+		ShadowCasterKind m_shadowCasterKind { ShadowCasterKind::All };
 		static bool s_figureShadowMerging;
 
 		typedef std::map<const Camera*, VisibleObjectsBoundsInfo> CamVisibleObjectsMap;

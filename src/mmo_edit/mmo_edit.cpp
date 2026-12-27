@@ -1111,7 +1111,7 @@ int main(int argc, char* arg[])
 				// mmo_edit --capture-view <world.hwld> --view <x,y,z,yaw,pitch[,fov[,time]]> --out <file.png>
 				//          [--view ... --out ...] [--size <w>x<h>] [--grass] [--fog] [--prepass] [--far-radius <pages>] [--warmup <frames>]
 				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>] [--foliage-lods] [--plant-distance <m>]
-				//          [--frames <n>: measures the frame times, see SetCaptureTimedFrames]
+				//          [--no-light-beams] [--fog-quality <level>] [--frames <n>: measures the frame times, see SetCaptureTimedFrames]
 				// Renders each viewpoint of the world into a PNG, for comparing a zone against concept art.
 				// --fog-history and --fog-debug mirror gxVolumetricFogHistory and gxAtmosphereDebug. With --warmup 0 the
 				// viewpoints are consecutive frames, so a list of close viewpoints records what flickers in motion;
@@ -1119,6 +1119,7 @@ int main(int argc, char* arg[])
 				// --foliage-lods draws distant plants with their simplified models like the client; the editor itself
 				// always shows the full ones. --plant-distance leaves out the plants beyond <m> metres like the client's
 				// ViewDistance (600 on High, unlimited on Ultra and by default here); it needs --foliage-lods.
+				// --no-light-beams mirrors gxLightBeams 0, --fog-quality mirrors gxAtmosphereQuality.
 				// --collision draws the collision within <radius> m of the camera as a translucent overlay.
 				static std::ofstream captureLog("capture_view.log", std::ios::out | std::ios::trunc);
 				static std::mutex captureLogMutex;
@@ -1151,6 +1152,8 @@ int main(int argc, char* arg[])
 				bool prepass = false;
 				bool foliageLods = false;
 				float plantDistance = 0.0f;
+				bool lightBeams = true;
+				int fogQuality = -1;
 				float collisionRadius = 0.0f;
 				float fogHistory = 0.0f;
 				int fogDebug = 0;
@@ -1225,6 +1228,14 @@ int main(int argc, char* arg[])
 					{
 						fogDebug = std::atoi(args[++j]);
 					}
+					else if (arg == "--fog-quality" && hasValue)
+					{
+						fogQuality = std::atoi(args[++j]);
+					}
+					else if (arg == "--no-light-beams")
+					{
+						lightBeams = false;
+					}
 					else if (arg == "--settle" && hasValue)
 					{
 						settle = static_cast<uint32>(std::max(0, std::atoi(args[++j])));
@@ -1258,6 +1269,11 @@ int main(int argc, char* arg[])
 					{
 						world->GetDeferredRenderer()->GetVolumetricFogSettings().SetHistoryWeight(fogHistory);
 						world->GetDeferredRenderer()->GetVolumetricFogSettings().SetDebugMode(fogDebug);
+						world->GetDeferredRenderer()->SetLightBeamsEnabled(lightBeams);
+						if (fogQuality >= 0)
+						{
+							world->GetDeferredRenderer()->SetAtmosphereQuality(fogQuality);
+						}
 					}
 					if (prepass && world->GetDeferredRenderer())
 					{

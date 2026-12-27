@@ -4,7 +4,8 @@
 // the light scattered toward the camera. u0: rgb = (fog ambient + unshadowed point and spot lights) *
 // sigmaScatter, a = sigmaTotal; jittered and accumulated by CS_FogTemporal. u1: rgb = sigmaScatter * sun
 // visibility - the shadowed sun WITHOUT its phase function, which CS_FogIntegrate applies for the current
-// view rays. u1 is deterministic per cell and bypasses the history.
+// view rays, a = in-scattering of the light beams that fall through a canopy, likewise without phase. u1 is
+// deterministic per cell and bypasses the history.
 // sigmaTotal is the zone fog's sigma plus every local fog volume's density at the froxel, sigmaScatter
 // the same sum with each volume's density tinted by its colour. Local volumes share the zone fog's
 // lighting.
@@ -48,9 +49,15 @@ RWTexture3D<float4> InjectSunOutput : register(u1);
 
 StructuredBuffer<Light> Lights : register(t9);
 StructuredBuffer<FogVolume> FogVolumes : register(t10);
-Texture3D<float4> ColumnFarDepth : register(t11);
-Texture2D FogShadowMap : register(t12);  // coarse sun shadow over the whole fog range (FogShadowViewProj), when FogShadowValid  // r = farthest depth seen through each grid column (CS_FogDepthTiles)
-Texture3D<float> BlueNoise : register(t13);  // BLUE_NOISE_SIZE^2 x 1 tiling blue noise rank map (temporal sun modes)
+Texture3D<float4> ColumnFarDepth : register(t11);   // r = farthest depth seen through each grid column (CS_FogDepthTiles)
+Texture3D<float> BlueNoise : register(t13);         // BLUE_NOISE_SIZE^2 x 1 tiling blue noise rank map (temporal sun modes)
+
+// The coarse sun shadow over the whole fog range (FogShadowViewProj, when FogShadowValid) comes in two maps: solid
+// casters and canopies.
+#define SOLID_SHADOW_REGISTER t12
+#define BEAM_PATTERN_REGISTER t14
+#define CANOPY_SHADOW_REGISTER t15
+#include "LightBeamCommon.hlsli"
 
 // A define, not a static const uint: glslang (Metal build) only takes int constants in numthreads.
 #define FOG_GROUP_SIZE 8
@@ -109,15 +116,21 @@ void FroxelJitter(uint3 id, out float depthJitter, out float2 screenJitter)
     screenJitter = j.yz;
 }
 
+// View depth over which beams fade in in front of the camera: a beam the camera stands in would tint the whole screen.
+static const float BEAM_NEAR_FADE_START = 2.0f;
+static const float BEAM_NEAR_FADE_END = 12.0f;
+
+// View depth at which a beam has lost 63 % of its strength. Without it, the beams of a whole forest add up to a veil.
+static const float BEAM_FADE_DISTANCE = 90.0f;
+
 // Box-filters the sun's shadowed scattering over a cell with one tap pattern. A tap's world position is
 // CameraPosition + depth * (ray + sub.x * cellX + sub.y * cellY) (all per metre of view depth); the cascade
 // projection is orthographic, so its shadow-space position is the same affine expression in light space.
 // Returns x = mean(visibility * zone sigma), y = mean(visibility), z = mean(zone sigma). shadowed = false treats
 // every tap as lit.
-// Sun visibility at a light-space position: one bilinear comparison, or with filterTexel > 0 four of them one texel
-// apart, a tent over 4x4 texels, so the result is a smooth function of the position and cannot pick out single canopy
-// gaps. Positions outside the map count as lit.
-float SunVisibility(Texture2D shadowMap, float3 light, float filterTexel)
+// Sun visibility at a light-space position in a cascade: one bilinear comparison. Positions outside the map count as
+// lit.
+float CascadeVisibility(Texture2D shadowMap, float3 light)
 {
     float2 uv = light.xy * float2(0.5f, -0.5f) + 0.5f;
     if (!all(uv >= 0.0f) || !all(uv <= 1.0f) || light.z < 0.0f || light.z > 1.0f)
@@ -125,23 +138,37 @@ float SunVisibility(Texture2D shadowMap, float3 light, float filterTexel)
         return 1.0f;
     }
 
-    float compare = light.z - ShadowBias;
-    if (filterTexel <= 0.0f)
-    {
-        return shadowMap.SampleCmpLevelZero(ShadowSampler, uv, compare);
-    }
-
-    return 0.25f * (
-        shadowMap.SampleCmpLevelZero(ShadowSampler, uv + float2(-filterTexel, -filterTexel), compare) +
-        shadowMap.SampleCmpLevelZero(ShadowSampler, uv + float2(filterTexel, -filterTexel), compare) +
-        shadowMap.SampleCmpLevelZero(ShadowSampler, uv + float2(-filterTexel, filterTexel), compare) +
-        shadowMap.SampleCmpLevelZero(ShadowSampler, uv + float2(filterTexel, filterTexel), compare));
+    return shadowMap.SampleCmpLevelZero(ShadowSampler, uv, light.z - ShadowBias);
 }
 
+// Sun visibility at a light-space position in the fog shadow maps: x = past solid casters, y = past canopies. Each is
+// a tent over 4x4 texels, so the result is a smooth function of the position and cannot pick out single canopy gaps.
+// Positions outside the maps count as lit.
+float2 FogShadowVisibility(float3 light)
+{
+    float2 uv = light.xy * float2(0.5f, -0.5f) + 0.5f;
+    if (!all(uv >= 0.0f) || !all(uv <= 1.0f) || light.z < 0.0f || light.z > 1.0f)
+    {
+        return float2(1.0f, 1.0f);
+    }
+
+    float compare = light.z - ShadowBias;
+    float texel = 1.0f / FogShadowMapSize;
+    float2 visibility = float2(FogShadowTent(SolidShadowMap, ShadowSampler, uv, texel, compare, float2(0.0f, 0.0f)), 0.0f);
+    [branch]
+    if (visibility.x > 0.0f)
+    {
+        visibility.y = FogShadowTent(CanopyShadowMap, ShadowSampler, uv, texel, compare, float2(0.0f, 0.0f));
+    }
+    return visibility;
+}
+
+// canopyShade: mean share of the sunlight that only a canopy blocks (fog shadow maps only, otherwise 0).
 float3 SumCellSunTaps(Texture2D shadowMap, bool shadowed, float3 lightOrigin, float3 lightRay, float3 lightX, float3 lightY,
-    float3 rayPerDepth, float3 cellX, float3 cellY, uint3 id, float depthJitter, float2 screenJitter, uint tapsZ, float filterTexel)
+    float3 rayPerDepth, float3 cellX, float3 cellY, uint3 id, float depthJitter, float2 screenJitter, uint tapsZ, bool fogShadowMaps, out float canopyShade)
 {
     float3 sum = float3(0.0f, 0.0f, 0.0f);
+    float shade = 0.0f;
     [loop]
     for (uint k = 0; k < tapsZ; ++k)
     {
@@ -152,9 +179,11 @@ float3 SumCellSunTaps(Texture2D shadowMap, bool shadowed, float3 lightOrigin, fl
         // texels, metres wide), so the coarse map is read once per depth layer on the cell's centre line instead
         // of at every tap across the cell: the same value at a quarter of the comparisons.
         float layerVisibility = 1.0f;
-        if (shadowed && filterTexel > 0.0f)
+        if (shadowed && fogShadowMaps)
         {
-            layerVisibility = SunVisibility(shadowMap, lightOrigin + depth * lightRay, filterTexel);
+            float2 fogVisibility = FogShadowVisibility(lightOrigin + depth * lightRay);
+            layerVisibility = fogVisibility.x * fogVisibility.y;
+            shade += fogVisibility.x - layerVisibility;
         }
 
         // Each depth layer shifts its xy strata by an R2 sequence step, so the layers do not stack their
@@ -169,9 +198,9 @@ float3 SumCellSunTaps(Texture2D shadowMap, bool shadowed, float3 lightOrigin, fl
                 float2 sub = (float2(i, j) + layerOffset) / float(SunTapsXY) - 0.5f;
 
                 float visibility = layerVisibility;
-                if (shadowed && filterTexel <= 0.0f)
+                if (shadowed && !fogShadowMaps)
                 {
-                    visibility = SunVisibility(shadowMap, lightOrigin + depth * (lightRay + sub.x * lightX + sub.y * lightY), 0.0f);
+                    visibility = CascadeVisibility(shadowMap, lightOrigin + depth * (lightRay + sub.x * lightX + sub.y * lightY));
                 }
 
                 // The fog density is filtered with the same taps: a single noise sample per cell slides
@@ -183,11 +212,12 @@ float3 SumCellSunTaps(Texture2D shadowMap, bool shadowed, float3 lightOrigin, fl
         }
     }
 
+    canopyShade = shade / float(tapsZ);
     return sum / float(SunTapsXY * SunTapsXY * tapsZ);
 }
 
 // Depth taps a cell needs so that consecutive taps land at most about two fog shadow texels apart (each tap is a
-// tent over 4x4 texels, see SunVisibility) and one fog noise texel apart along the ray. A froxel far away is a
+// tent over 4x4 texels, see FogShadowVisibility) and one fog noise texel apart along the ray. A froxel far away is a
 // needle several metres long; its shadow-space projection crosses many texels, and with a fixed, smaller tap count
 // the taps skip across shadow edges, so the shafts flicker back and forth as the cells slide through the world while
 // walking (measured: the back-and-forth vanishes with enough depth taps, while more taps across the cell change
@@ -224,7 +254,9 @@ float3 RayPerDepth(float2 uv)
 // resolve single leaves, far finer than these taps can sample, so with them the taps hit a different random set
 // of leaf gaps after every step and the shafts rearranged while walking. Without it, one cascade per cell,
 // chosen by the cell centre's view depth. Taps outside the map count as lit.
-float3 CellSunScattering(uint3 id, float depthJitter, float2 screenJitter)
+//
+// beam: in-scattering per metre of the light that falls through gaps in a canopy. canopyShade: see SumCellSunTaps.
+float3 CellSunScattering(uint3 id, float depthJitter, float2 screenJitter, out float canopyShade, out float beam)
 {
     float2 cell = 1.0f / float2(GridWidth, GridHeight);
     float2 uv = (float2(id.xy) + 0.5f) * cell;
@@ -272,29 +304,53 @@ float3 CellSunScattering(uint3 id, float depthJitter, float2 screenJitter)
     // One assignment per path and a single return: returns inside the switch after an early return left the
     // result "potentially uninitialized" for the compiler (X4000).
     float3 result;
+    float shade = 0.0f;
     bool shadowed = CascadeCount > 0 && !pastLastCascade;
     if (useFogShadowMap)
     {
-        result = SumCellSunTaps(FogShadowMap, true, lightOrigin, lightRay, lightX, lightY, rayPerDepth, cellX, cellY, id, depthJitter, screenJitter,
-            SunMode == 0 ? FogShadowDepthTaps(id, lightRay, rayPerDepth) : SunTapsZ, 1.0f / FogShadowMapSize);
+        result = SumCellSunTaps(ShadowMapCascade0, true, lightOrigin, lightRay, lightX, lightY, rayPerDepth, cellX, cellY, id, depthJitter, screenJitter,
+            SunMode == 0 ? FogShadowDepthTaps(id, lightRay, rayPerDepth) : SunTapsZ, true, shade);
     }
     else if (cascade == 0)
     {
-        result = SumCellSunTaps(ShadowMapCascade0, shadowed, lightOrigin, lightRay, lightX, lightY, rayPerDepth, cellX, cellY, id, depthJitter, screenJitter, SunTapsZ, 0.0f);
+        result = SumCellSunTaps(ShadowMapCascade0, shadowed, lightOrigin, lightRay, lightX, lightY, rayPerDepth, cellX, cellY, id, depthJitter, screenJitter, SunTapsZ, false, shade);
     }
     else if (cascade == 1)
     {
-        result = SumCellSunTaps(ShadowMapCascade1, shadowed, lightOrigin, lightRay, lightX, lightY, rayPerDepth, cellX, cellY, id, depthJitter, screenJitter, SunTapsZ, 0.0f);
+        result = SumCellSunTaps(ShadowMapCascade1, shadowed, lightOrigin, lightRay, lightX, lightY, rayPerDepth, cellX, cellY, id, depthJitter, screenJitter, SunTapsZ, false, shade);
     }
     else if (cascade == 2)
     {
-        result = SumCellSunTaps(ShadowMapCascade2, shadowed, lightOrigin, lightRay, lightX, lightY, rayPerDepth, cellX, cellY, id, depthJitter, screenJitter, SunTapsZ, 0.0f);
+        result = SumCellSunTaps(ShadowMapCascade2, shadowed, lightOrigin, lightRay, lightX, lightY, rayPerDepth, cellX, cellY, id, depthJitter, screenJitter, SunTapsZ, false, shade);
     }
     else
     {
-        result = SumCellSunTaps(ShadowMapCascade3, shadowed, lightOrigin, lightRay, lightX, lightY, rayPerDepth, cellX, cellY, id, depthJitter, screenJitter, SunTapsZ, 0.0f);
+        result = SumCellSunTaps(ShadowMapCascade3, shadowed, lightOrigin, lightRay, lightX, lightY, rayPerDepth, cellX, cellY, id, depthJitter, screenJitter, SunTapsZ, false, shade);
     }
 
+    // The beams: the gap pattern averaged over exactly the box this cell covers, so a beam changes no faster than the
+    // cell slides through it, and beams too thin for the cells dissolve instead of flickering.
+    float scattering = 0.0f;
+    [branch]
+    if (BeamScattering * shade > 1e-6f)
+    {
+        float cellDepth = SliceToDepth(float(id.z + 1) / float(GridDepth)) - SliceToDepth(float(id.z) / float(GridDepth));
+        float gaps = BeamPatternAt(centerDepth * rayPerDepth, centerDepth * cellX, centerDepth * cellY, cellDepth * rayPerDepth);
+
+        // Over the distance, not the view depth: a beam must not change its brightness when the camera only turns. The
+        // end of the fog range is a plane of equal view depth, so the last fade has to follow that one.
+        float distance = centerDepth * length(rayPerDepth);
+        float fade = smoothstep(BEAM_NEAR_FADE_START, BEAM_NEAR_FADE_END, distance)
+            * exp(-distance / BEAM_FADE_DISTANCE) * (1.0f - smoothstep(0.7f * BeamRange, BeamRange, centerDepth));
+
+        // Drifting dust: the fog's own wind noise, already averaged over the cell.
+        float smoothDensity = FogDensityAt(CameraPosition.y + centerDepth * rayPerDepth.y);
+        float dust = smoothDensity > 1e-7f ? clamp(result.z / smoothDensity, 0.5f, 1.5f) : 1.0f;
+        scattering = BeamScattering * shade * gaps * fade * dust;
+    }
+
+    canopyShade = shade;
+    beam = scattering;
     return result;
 }
 
@@ -492,9 +548,12 @@ void main(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID, uint group
     // per-frame jitter of its taps (the ambient sample above does jitter while gxVolumetricFogHistory > 0) would be
     // pure frame-to-frame noise in the shafts. Only the temporal modes, which accumulate the sun, jitter it.
     float3 sun = float3(0.0f, 0.0f, 0.0f);
+    float canopyShade = 0.0f;
+    float beam = 0.0f;
     if (!hiddenCell)
     {
-        sun = SunMode == 0 ? CellSunScattering(id, 0.5f, float2(0.5f, 0.5f)) : CellSunScattering(id, depthJitter, screenJitter);
+        bool jitterSun = SunMode != 0;
+        sun = CellSunScattering(id, jitterSun ? depthJitter : 0.5f, jitterSun ? screenJitter : float2(0.5f, 0.5f), canopyShade, beam);
     }
     float sigma = hiddenCell ? ZoneSigmaAt(worldPos) : sun.z;
 
@@ -511,7 +570,9 @@ void main(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID, uint group
     float3 centerPos = CameraPosition + SliceToDepth((float(id.z) + 0.5f) / float(GridDepth)) * RayPerDepth((float2(id.xy) + 0.5f) / float2(GridWidth, GridHeight));
     AccumulateFogVolumes(centerPos, blockVolumeCount, sigmaTotal, sigmaScatter);
 
-    InjectOutput[id] = float4(radiance * sigmaScatter, sigmaTotal);
+    // Haze in the shade of canopies, with a colour of its own. It gets no sun: the shade is what defines it.
+    float hazeSigma = CanopyHazeDensity * canopyShade;
+    InjectOutput[id] = float4(radiance * sigmaScatter + CanopyHazeColor * hazeSigma, sigmaTotal + hazeSigma);
 
     // 3. The sun's shadowed scattering: the zone fog's part box-filtered over the cell with fixed taps; local fog
     //    volumes from the cell centre, scaled by the cell's mean visibility.
@@ -521,5 +582,5 @@ void main(uint3 id : SV_DispatchThreadID, uint3 groupId : SV_GroupID, uint group
         sunScatter = sun.x.xxx + (sigmaScatter - sigma.xxx) * sun.y;
     }
 
-    InjectSunOutput[id] = float4(sunScatter, 0.0f);
+    InjectSunOutput[id] = float4(sunScatter, beam);
 }

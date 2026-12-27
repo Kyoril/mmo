@@ -11,6 +11,7 @@
 #include "volumetric_fog_pass.h"
 #include "ocean_pass.h"
 #include "bloom_pass.h"
+#include "light_beams.h"
 #include "frame_ui/geometry_buffer.h"
 #include "graphics/material_compiler.h"
 #include "graphics/g_buffer.h"
@@ -286,6 +287,12 @@ namespace mmo
         /// @brief Sets how strongly point and spot lights scatter in the volumetric fog, clamped to [0, 8].
         void SetFogLightScattering(float strength) { m_volumetricFogPass->GetSettings().SetLightScatterStrength(strength); }
 
+        /// @brief Sets how light falls through tree canopies in the current zone: beams, patches on the ground, haze.
+        void SetLightBeams(const LightBeamParameters& parameters) { m_lightBeams->SetParameters(parameters); }
+
+        /// @brief Switches the light through tree canopies on or off. Needs the fog volume (SetAtmosphereQuality).
+        void SetLightBeamsEnabled(bool enabled) { m_lightBeams->SetEnabled(enabled); }
+
         /// @brief The FFT ocean. Feed it the sea's surface state, mask and settings; it simulates and
         ///        draws itself each frame while active. Check OceanPass::IsSupported before handing the
         ///        terrain's ocean over to it.
@@ -397,6 +404,9 @@ namespace mmo
 
         /// @brief Froxel volumetric fog and light shafts. Runs after lighting, before the forward pass.
         std::unique_ptr<VolumetricFogPass> m_volumetricFogPass;
+        /// @brief Light falling through tree canopies, read by the fog volume and the lighting pass.
+        std::unique_ptr<LightBeams> m_lightBeams;
+
         std::unique_ptr<OceanPass> m_oceanPass;
 
         /// @brief Bloom over the finished linear HDR scene, added by the TonemapPass.
@@ -463,7 +473,12 @@ namespace mmo
         ///        taps can sample, so the taps landed on a different random set of leaf gaps after every step and
         ///        the shafts rearranged while walking. CS_FogInject also tent-filters every tap over 4x4 of these
         ///        texels and takes enough taps along a cell's depth to step about one texel at a time.
+        ///        Holds the solid casters only.
         RenderTexturePtr m_fogShadowMap;
+
+        /// @brief The other half of m_fogShadowMap, same camera and size: canopies (alpha-tested casters). Kept apart
+        ///        because light beams (LightBeams) shine where a canopy, and nothing solid, blocks the sun.
+        RenderTexturePtr m_fogCanopyShadowMap;
         SceneNode* m_fogShadowCameraNode = nullptr;
         Camera* m_fogShadowCamera = nullptr;
         Matrix4 m_fogShadowViewProj = Matrix4::Identity;

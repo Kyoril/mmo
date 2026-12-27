@@ -107,6 +107,12 @@ namespace mmo
 		state.fogNoiseSize = profile.fogNoiseSize;
 		state.lightScattering = profile.lightScattering;
 
+		const Vector4 canopyHaze = profile.canopyHaze.Evaluate(normalizedTime);
+		state.lightBeams.strength = profile.lightBeamStrength;
+		state.lightBeams.width = profile.lightBeamWidth;
+		state.lightBeams.hazeColor = toVector3(canopyHaze);
+		state.lightBeams.hazeDensity = profile.canopyHazeDensity * canopyHaze.w;
+
 		state.colorLut = profile.colorLut;
 		state.colorLutFrom.clear();
 		state.colorLutBlend = 1.0f;
@@ -180,6 +186,17 @@ namespace mmo
 		// the origin. The size therefore steps once, at the midpoint of the blend.
 		state.fogNoiseSize = t < 0.5f ? a.fogNoiseSize : b.fogNoiseSize;
 		state.lightScattering = lerpFloat(a.lightScattering, b.lightScattering, t);
+
+		state.lightBeams.strength = lerpFloat(a.lightBeams.strength, b.lightBeams.strength, t);
+		// The width scales the gap pattern, so it steps at the midpoint for the same reason as the noise size. A beam is
+		// far more visible than the noise: the light dims around the step to hide it.
+		state.lightBeams.width = t < 0.5f ? a.lightBeams.width : b.lightBeams.width;
+		if (a.lightBeams.width != b.lightBeams.width)
+		{
+			state.lightBeams.strength *= std::abs(2.0f * t - 1.0f);
+		}
+		state.lightBeams.hazeColor = a.lightBeams.hazeColor + (b.lightBeams.hazeColor - a.lightBeams.hazeColor) * t;
+		state.lightBeams.hazeDensity = lerpFloat(a.lightBeams.hazeDensity, b.lightBeams.hazeDensity, t);
 
 		// LUTs cannot be averaged: this is a plain two-way blend, which is correct for a two-entry
 		// lerp. EnvironmentController::Evaluate overwrites these three with the target/strongest-other
