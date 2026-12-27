@@ -283,12 +283,9 @@ namespace mmo
 			}
 
 			// Start somewhere within the loop so that every visit does not open identically.
-			if (const float length = m_player.GetEntryLength(soundId); length > 0.0f)
+			if (IChannelInstance* channel = m_audio.GetChannelInstance(voice.channel))
 			{
-				if (IChannelInstance* channel = m_audio.GetChannelInstance(voice.channel))
-				{
-					channel->SetPlaybackPosition(std::uniform_real_distribution<float>(0.0f, length)(m_random));
-				}
+				channel->SetPlaybackPosition(std::uniform_real_distribution<float>(0.0f, MaxLoopStartOffset)(m_random));
 			}
 
 			m_bedVoices.emplace(soundId, voice);

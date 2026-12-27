@@ -25,7 +25,7 @@ Threads at runtime:
 | Main | OS | Everything not listed below: input, network poll, UI + Lua, gameplay, culling, all GPU work |
 | `mmo_worker_N` | `TaskSystem::Initialize` (ClientApplication) | Fork-join islands: `ParallelFor` chunks, `Dispatch` jobs |
 | Streaming worker | `WorldState` | `terrain::Page::PrepareParse` (disk read + parse) via the asio work-queue; results marshalled back through `m_dispatcher` |
-| FMOD internal | FMOD | Audio mixing |
+| FMOD internal | FMOD | Audio mixing; opening, reading and winding of all looped sounds |
 
 Worker count: `clamp(hardware_concurrency() - 2, 2, 8)` — one core is reserved for the
 main thread and one for the streaming worker / FMOD / OS.
@@ -53,6 +53,26 @@ work. It must **never** touch:
 
 `ASSERT_MAIN_THREAD()` (from `base/thread_checks.h`) enforces contracts 1 and 2 in Debug
 builds. Sprinkle it into any new main-thread-only entry point you add.
+
+## Sound files
+
+All looped sounds, streams included, are opened with `FMOD_NONBLOCKING`: FMOD opens the file on its own
+thread and calls our file callbacks there. These may only use the `AssetRegistry`, which is safe
+from any thread. One-shots are small and still load on the calling thread.
+
+- A sound that still loads or winds back **keeps the channel it was given**. `FMODChannelInstance`
+  stores what the caller sets in the meantime and `FMODAudio::Update` starts the sound once the file
+  is there. So every game state that plays loops has to call `IAudio::Update` each frame.
+- **Never wait for a loop on the main thread.** `GetSoundLength` does so while the file loads. A random
+  start needs no length: pass any offset up to `MaxLoopStartOffset`, it wraps into the loop.
+- **FMOD deadlocks when a non-blocking stream is released while it plays, loads or winds back**, and
+  stopping a stream winds it back. Release a sound only if `IsSoundLoading` is false and no channel uses it.
+- **Long loops are OGG Vorbis**, short sounds stay WAV (`tools/tests/test_sound_files.py` draws the line at
+  2 MB). An archive unpacks the whole file into memory, so a minute of WAV costs 10 MB while it plays. How to
+  convert one: [tools/sfx_gen/README.md](../tools/sfx_gen/README.md#long-loops).
+
+`fmod_audio_tests` covers this without an audio device (`FMODAudio(false)`), with an archive that
+holds files back.
 
 ## Reference counting
 

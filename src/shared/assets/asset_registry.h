@@ -15,6 +15,8 @@
 
 namespace mmo
 {
+	struct IArchive;
+
 	/// This class manages assets for the game. It allows loading of files regardless
 	/// of their source. For example, a file might be an actual file or a virtual file
 	/// inside of an hpak archive.
@@ -30,6 +32,9 @@ namespace mmo
 		static void Initialize(const std::filesystem::path& basePath, const std::vector<std::string>& archives);
 
 		static void AddArchivePackage(const std::filesystem::path& path);
+
+		/// @brief Adds an archive of any kind, for example one that lives in memory. Files known before keep their archive.
+		static void AddArchive(std::shared_ptr<IArchive> archive);
 
 		/// Destroys the asset registry.
 		static void Destroy();
