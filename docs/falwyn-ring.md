@@ -155,6 +155,36 @@ follows a fade only if the second colour covers a whole edge of the page, as at 
 as a dark square. Apart from that border all pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
 painted; an old fade has to be taken out by hand, in the page and in the records of the paths that cross it.
 
+## The composed forest along the Nordstraße
+
+The Northwood is being rebuilt piece by piece as a composed forest: rooms and lanes to play in, bounded by land, with few
+giant trees, small trees and shrubs in front of them and the density behind the bounds. The rules are in
+`docs/world/art-direction.md`. The pieces from south to north:
+
+| Piece | Area (x, z) | What is there |
+|---|---|---|
+| Root Gate | −856…−540, −1296…−872 | hollow ways round the landmark, seven rooms |
+| Forest lake | −790…−345, −1774…−1262 | Stille Halle, the open plot of the Waldwacht, a rock with a view, a lake 76 m wide and 13 m deep with a giant tree on its peninsula, a way all round it |
+| Border bridge | −528…−150, −2112…−1748 | the king's bridge, wide border river, both banks |
+
+Every piece is one world model of rocks, roots and logs (`Models/FalwynRing/Urwald/Site_*.hwmo`) and controls named after the
+piece, which only take effect inside its outline. Things to know before you build another one:
+
+- **A lake needs an instance of its own** (graph `Lakes`), and the areas of two instances must not overlap. Cut its area, about
+  10 m wider than the water, out of the sectors around it. Wider, and no forest grows at the shore.
+- **The land falls towards the water.** Banks, knolls and lips flatten within 30 m of the shore, otherwise nobody sees the lake
+  from the road.
+- **A road built after a lake takes the shore tiles back** (`Oakenshire_Trail` has worn path where the river bed has silt), and
+  the bed gets a straight edge under water. Give those tiles `Falwyn_RiverTrail`, turn their bed into slabs and let the silt
+  beside them fade to slabs. With `terrain_tool`, add the new layer first and remove the old one after it: removing fills up
+  with grass.
+- **Check the zone of every tile.** The meadow south of the lake still belonged to the mages' tower: fog and darkness began in
+  the middle of the grass. Pictures do not show it when their camera stands elsewhere; a walk in the client does.
+- **Check every way for solid things with their real surface**, between knee and head height. Rocks set into a bank reach
+  further out than their middle suggests: three of them stood almost in the middle of the road at the lake.
+- The wood south-east of the lake belongs to the older instance `Bergsee`, which is live in the game. A row of young spruces
+  and slim trees on the crest hides its brighter green.
+
 ## Frame times
 
 GPU time in ms, measured on 2026-12-26 with `mmo_edit --capture-view … --frames 90` at 2560x1440 on an RTX 2080 Ti: the median
@@ -177,6 +207,18 @@ of 3 rounds, by day (time 0.45). High has `--plant-distance 600`. Haven is the m
 | The Misty Gorge | 8.8 | 8.6 |
 | Border in the north | 8.5 | 8.7 |
 | The Sleeper | 8.1 | 8.3 |
+
+The forest lake, measured the same way on 2026-12-27 (that day Haven itself took longer, so compare only within the table):
+
+| View | Ultra | High |
+|---|---|---|
+| Haven, from the north | 17.5 | 16.8 |
+| Forest lake, from the western shore | 14.9 | 13.5 |
+| Stille Halle | 14.8 | 12.4 |
+| Fork of the ways | 14.7 | 13.2 |
+| Rock with a view | 12.5 | 11.1 |
+| Forest lake, from the road | 12.2 | 12.1 |
+| Gravel shore in the north | 12.1 | 12.4 |
 
 The most expensive part is the wood in the distance: the G-buffer and the last shadow cascade draw 7 to 17 million triangles
 there. Before you make a wood denser, give its trees a far level (`_LOD3`) or a simpler one.
