@@ -72,7 +72,11 @@ at the same time of day; they have to look like one game.
 
 - **Dare to build large and deep water.** Earlier rivers were too narrow and dainty, and hardly any lake was deeper than
   2 to 3 m. A border river is a real obstacle, a lake has a deep middle.
-  *(planned values: large rivers 20 to 30 m half width and 5 to 6 m deep, lakes 10 m and more)*
+  *(working values: border river 25 m half width and 4.6 m deep; lakes 11 to 14 m deep; a forest lake 13 m deep and up to
+  76 m wide)*
+- **A lake must be seen from the road.** The land falls towards the water over the last 30 m: no bank, knoll or mound between
+  the way and the shore. Check it from the way at eye height, not from above.
+- Give a lake one thing that draws the eye, such as a giant tree on a peninsula, and a way all round it.
 - Keep the contrast: a few large waters, and brooks that stay small.
 - Shores have a shallow shelf with reed or gravel, then the ground drops.
 - Fords stay shallow enough to wade, bridges are as long as the river needs.
