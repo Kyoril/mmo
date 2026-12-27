@@ -14,6 +14,7 @@
 #include "paging/page.h"
 #include "terrain/terrain.h"
 #include "game_client/world_streaming_utils.h"
+#include "game_common/placement_reach.h"
 #include "game_common/world_entity_loader.h"
 
 namespace mmo
@@ -115,6 +116,18 @@ namespace mmo
 			return PagePosition(static_cast<uint32>(GetTerrainPageIndex(pos.x)), static_cast<uint32>(GetTerrainPageIndex(pos.z)));
 		}
 
+		/// @brief Reads the world's index of placements that stand on more than their own page, if it has one.
+		void LoadPlacementReach();
+
+		/// @brief Gets the directory of the world's pages with forward slashes.
+		[[nodiscard]] String GetWorldDirectory() const;
+
+		/// @brief Queues an entity file to be read on the background thread.
+		void PostEntityFile(uint16 pageIndex, const String& file);
+
+		/// @brief Whether a placement still has to be there: its page is loaded, or any page it stands on for those in the index.
+		[[nodiscard]] bool IsPlacementWanted(uint16 pageIndex, uint64 uniqueId) const;
+
 		void InternalLoadPageEntity(uint16 pageIndex, const String& filename);
 
 		/// @brief A streamed world model placement whose resources are loaded one step at a time.
@@ -165,6 +178,9 @@ namespace mmo
 		std::map<uint64, WorldModelPlacement> m_worldModels;
 
 		std::set<uint16> m_loadedPages;
+
+		/// @brief Loads and unloads the placements that stand on more than their own page, e.g. the town of Haven.
+		ReachingPlacementStreaming m_reachingPlacements;
 
 		/// @brief Entity files posted to the work queue whose result has not been handled on the main thread yet.
 		std::atomic<uint32> m_pendingEntityFiles{ 0 };
