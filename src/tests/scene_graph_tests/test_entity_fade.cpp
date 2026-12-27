@@ -19,10 +19,11 @@ using namespace mmo;
 namespace
 {
 	/// The queue groups an entity puts its parts into.
-	std::vector<uint8> GetGroups(Entity& entity)
+	std::vector<uint8> GetGroups(Entity& entity, const bool forShadows = false)
 	{
 		std::vector<uint8> groups;
 		RenderQueue queue;
+		queue.SetQueueingShadowCasters(forShadows);
 		const scoped_connection connection{ queue.renderableQueued.connect(
 			[&groups](Renderable&, const uint8 groupId, uint16, RenderQueue&)
 			{
@@ -81,4 +82,31 @@ TEST_CASE("An entity that fades is not merged with others of its kind", "[entity
 
 	entity.SetOpacity(1.0f);
 	CHECK(part.GetInstancingGeometry() == &subMesh);
+}
+
+TEST_CASE("An entity the camera is too close to disappears but keeps its shadow", "[entity_fade]")
+{
+	const auto mesh = std::make_shared<Mesh>("Close");
+	mesh->CreateSubMesh();
+	Entity entity("Close", mesh);
+	const SubEntity& part = *entity.GetSubEntity(0);
+
+	entity.SetCameraOpacity(0.5f);
+	CHECK(GetGroups(entity) == std::vector<uint8>{ Fading });
+	CHECK(GetGroups(entity, true) == std::vector<uint8>{ Main });
+	CHECK(part.GetOpacity() == 0.5f);
+	CHECK(part.IsExcludedFromDepthPrepass());
+
+	// Both reasons to fade add up
+	entity.SetOpacity(0.5f);
+	CHECK(part.GetOpacity() == 0.25f);
+	entity.SetOpacity(1.0f);
+
+	entity.SetCameraOpacity(0.0f);
+	CHECK(GetGroups(entity).empty());
+	CHECK(GetGroups(entity, true) == std::vector<uint8>{ Main });
+	CHECK(entity.IsCastingShadows());
+
+	entity.SetCameraOpacity(1.0f);
+	CHECK(GetGroups(entity) == std::vector<uint8>{ Main });
 }

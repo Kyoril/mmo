@@ -92,6 +92,7 @@ namespace mmo
 		bool m_distanceFromBounds{ false };
 		bool m_castShadows{ true };
 		float m_opacity{ 1.0f };
+		float m_cameraOpacity{ 1.0f };
 		void* m_userObject{ nullptr };
 
 		static uint32 m_defaultQueryFlags;
@@ -236,6 +237,13 @@ namespace mmo
 		virtual void SetOpacity(const float opacity) { m_opacity = opacity; }
 
 		[[nodiscard]] float GetOpacity() const { return m_opacity; }
+
+		/// @brief Fades the object for the view only, because the camera is too close to it. Works on top of
+		///        SetOpacity, but the object keeps its shadow. Supported by entities only.
+		/// @param opacity From 0 (not drawn at all) to 1 (the default).
+		virtual void SetCameraOpacity(const float opacity) { m_cameraOpacity = opacity; }
+
+		[[nodiscard]] float GetCameraOpacity() const { return m_cameraOpacity; }
 
 		/// @brief Get collidable interface if this object supports collision
 		/// @return Pointer to collidable interface or nullptr if not supported

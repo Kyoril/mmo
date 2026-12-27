@@ -1587,6 +1587,14 @@ namespace mmo
 				m_playerController->Update(deltaSeconds);
 			}
 			ObjectMgr::UpdateObjects(deltaSeconds);
+
+			// Cutscenes choose their distance to the figures on purpose
+			const Vector3 cameraPosition = m_playerController->GetCamera().GetDerivedPosition();
+			const Vector3* fadeOrigin = m_playerController->HasCameraOverride() ? nullptr : &cameraPosition;
+			ObjectMgr::ForEachUnit([fadeOrigin, deltaSeconds](GameUnitC& unit)
+			{
+				unit.UpdateCameraFade(fadeOrigin, deltaSeconds);
+			});
 			m_shardCrossfade.Update(deltaSeconds);
 		}
 

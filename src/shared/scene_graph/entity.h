@@ -76,6 +76,10 @@ namespace mmo
 		/// @remark Fades whatever is attached to its bones as well.
 		void SetOpacity(float opacity) override;
 
+		/// @copydoc MovableObject::SetCameraOpacity
+		/// @remark Fades whatever is attached to its bones as well, now or later.
+		void SetCameraOpacity(float opacity) override;
+
 		void SetMaterial(const MaterialPtr& material);
 
 		TagPoint* AttachObjectToBone(const String& boneName,
