@@ -10,7 +10,7 @@ namespace mmo
 	/// @remark Dependency-free so the headless deferred_shading_tests target can compile it.
 	struct LightBeamParameters
 	{
-		/// @brief Upper bound of the beam strength.
+		/// @brief Upper bound of the beam and patch strength.
 		static constexpr float MaxStrength = 8.0f;
 
 		/// @brief Thinnest beam: about the width of a fog cell 40 m away. Thinner ones would not show.
@@ -22,7 +22,7 @@ namespace mmo
 		/// @brief Upper bound of the canopy haze density.
 		static constexpr float MaxHazeDensity = 0.1f;
 
-		/// @brief Brightness of the beams and of the light patches they leave on the ground. 0 = none.
+		/// @brief Brightness of the beams in the air. 0 = none.
 		float strength = 1.0f;
 
 		/// @brief Diameter of a typical beam in metres.
@@ -33,5 +33,8 @@ namespace mmo
 
 		/// @brief Extinction per metre the haze adds in canopy shade. 0 = none.
 		float hazeDensity = 0.0f;
+
+		/// @brief Brightness of the light patches the beams leave on the ground. 0 = none.
+		float patchStrength = 1.0f;
 	};
 }

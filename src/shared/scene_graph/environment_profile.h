@@ -100,8 +100,11 @@ namespace mmo
 		/// @brief Multiplier on point and spot light scattering in the fog.
 		float lightScattering = 1.0f;
 
-		/// @brief Brightness of light beams through canopies and their patches on the ground, [0, 8].
+		/// @brief Brightness of light beams through canopies, [0, 8].
 		float lightBeamStrength = 1.0f;
+
+		/// @brief Brightness of the light patches the beams leave on the ground, [0, 8].
+		float lightPatchStrength = 1.0f;
 
 		/// @brief Diameter of a typical light beam in metres, [0.5, 8].
 		float lightBeamWidth = 1.5f;

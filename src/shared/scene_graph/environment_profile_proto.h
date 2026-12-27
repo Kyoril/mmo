@@ -137,6 +137,7 @@ namespace mmo
 		result.lightScattering = std::clamp(profile.light_scattering(), 0.0f, 8.0f);
 
 		result.lightBeamStrength = std::clamp(profile.light_beam_strength(), 0.0f, LightBeamParameters::MaxStrength);
+		result.lightPatchStrength = profile.has_light_patch_strength() ? std::clamp(profile.light_patch_strength(), 0.0f, LightBeamParameters::MaxStrength) : result.lightBeamStrength;
 		result.lightBeamWidth = std::clamp(profile.light_beam_width(), LightBeamParameters::MinWidth, LightBeamParameters::MaxWidth);
 		result.canopyHazeDensity = std::clamp(profile.canopy_haze_density(), 0.0f, LightBeamParameters::MaxHazeDensity);
 
