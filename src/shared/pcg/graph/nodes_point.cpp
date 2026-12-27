@@ -10,7 +10,9 @@
 //               uniformScale uses the x range for all axes and multiplies the point's scale), orientation (keep:
 //               compose with the incoming rotation; upright: start from identity; alignToTerrain: start from the
 //               rotation mapping +Y onto ctx.terrain's normal at the point, identity with a warning where there is
-//               no terrain). Rotation = start * yaw * pitch * roll. Every random value is
+//               no terrain; alignToSurface: the same with the slope of the ground right below the point, for things
+//               that lie on it: the terrain's normals are a mean over the vertices around and too flat on a short
+//               steep bank). Rotation = start * yaw * pitch * roll. Every random value is
 //               HashRange(Hash(Hash(nodeSeed, point seed, 0, salt), channel), lo, hi): a point's result depends
 //               only on its seed and the node seed. Reads only the terrain from the context (contextDeps Terrain).
 // DensityNoise  settings: frequency, octaves (1-8), persistence, amount, mode (multiply | add | set). n =
@@ -58,6 +60,22 @@ namespace mmo::pcg::graph
 	{
 		constexpr uint64 TransformSalt = 0x7f0a3e11ull;
 		constexpr uint64 NoiseSalt = 0xd0e5e5a1ull;
+
+		/// @brief The up direction of the ground right below a point, from the heights around it.
+		/// @return The terrain's normal where one of the heights is missing, at the edge of the world.
+		Vector3 SurfaceNormal(const ITerrainSampler& terrain, const float x, const float z)
+		{
+			// About the size of a plant that lies on the ground, far below the spacing of the terrain's vertices.
+			constexpr float reach = 0.6f;
+			float west = 0.0f, east = 0.0f, north = 0.0f, south = 0.0f;
+			if (!terrain.Height(x - reach, z, west) || !terrain.Height(x + reach, z, east) ||
+				!terrain.Height(x, z - reach, north) || !terrain.Height(x, z + reach, south))
+			{
+				return terrain.Normal(x, z);
+			}
+
+			return Vector3(west - east, 2.0f * reach, north - south).NormalizedCopy();
+		}
 
 		Vector3 SettingVector(const AttributeSet& settings, const String& name, const Vector3& fallback)
 		{
@@ -122,7 +140,7 @@ namespace mmo::pcg::graph
 			const bool uniformScale = SettingBool(settings, "uniformScale", true);
 			const String orientation = SettingString(settings, "orientation", "keep");
 			NodeOutput out;
-			if (orientation != "keep" && orientation != "upright" && orientation != "alignToTerrain")
+			if (orientation != "keep" && orientation != "upright" && orientation != "alignToTerrain" && orientation != "alignToSurface")
 			{
 				out.error = "unknown orientation '" + orientation + "'";
 				out.pins["Out"];
@@ -148,12 +166,16 @@ namespace mmo::pcg::graph
 					{
 						start = Quaternion::Identity;
 					}
-					else if (orientation == "alignToTerrain")
+					else if (orientation == "alignToTerrain" || orientation == "alignToSurface")
 					{
 						start = Quaternion::Identity;
 						if (ctx.terrain == nullptr)
 						{
-							WarnOnce(o, "alignToTerrain: no terrain available, points kept upright");
+							WarnOnce(o, orientation + ": no terrain available, points kept upright");
+						}
+						else if (orientation == "alignToSurface")
+						{
+							start = RotationOntoNormal(SurfaceNormal(*ctx.terrain, p.position.x, p.position.z));
 						}
 						else
 						{
@@ -563,7 +585,7 @@ namespace mmo::pcg::graph
 			def.settings.push_back(SettingDef{ "scaleMin", Vector3(1, 1, 1), 0, 0, {}, "Minimum scale factor" });
 			def.settings.push_back(SettingDef{ "scaleMax", Vector3(1, 1, 1), 0, 0, {}, "Maximum scale factor" });
 			def.settings.push_back(SettingDef{ "uniformScale", true, 0, 0, {}, "Scale all axes by one factor (x range)" });
-			def.settings.push_back(SettingDef{ "orientation", String("keep"), 0, 0, { "keep", "upright", "alignToTerrain" }, "Rotation the random rotation starts from" });
+			def.settings.push_back(SettingDef{ "orientation", String("keep"), 0, 0, { "keep", "upright", "alignToTerrain", "alignToSurface" }, "Rotation the random rotation starts from" });
 			def.contextDeps = context_dep::Terrain;
 			def.execute = ExecuteTransformPoints;
 			registry.Register(std::move(def));

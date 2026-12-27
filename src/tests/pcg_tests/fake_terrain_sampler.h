@@ -12,7 +12,7 @@ namespace
 	/// Analytic terrain for graph node tests: a plane h = base + slopeX * x + slopeZ * z inside
 	/// [minX,maxX] x [minZ,maxZ] (no terrain outside), constant splat weights per texture key and an
 	/// optional constant water level. Bump `revision` after changing anything.
-	class FakeTerrainSampler final : public mmo::pcg::graph::ITerrainSampler
+	class FakeTerrainSampler : public mmo::pcg::graph::ITerrainSampler
 	{
 	public:
 		bool Height(const float x, const float z, float& h) const override

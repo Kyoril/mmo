@@ -200,6 +200,33 @@ TEST_CASE("Transform Points aligns to the fake terrain normal", "[graph_nodes_po
 	}
 }
 
+TEST_CASE("Transform Points aligned to the surface follows the heights, not the smoothed normals", "[graph_nodes_point]")
+{
+	// On a short bank the terrain's normals are flatter than the ground itself.
+	struct ShortBank : FakeTerrainSampler
+	{
+		Vector3 Normal(const float, const float) const override
+		{
+			return Vector3::UnitY;
+		}
+	};
+	ShortBank terrain;
+	terrain.slopeX = 1.0f;
+	terrain.slopeZ = -0.5f;
+	EvalContext ctx;
+	ctx.terrain = &terrain;
+	const Vector3 expected = Vector3(-1.0f, 1.0f, 0.5f).NormalizedCopy();
+	const NodeOutput out = ExecNode("TransformPoints", { { "orientation", String("alignToSurface") }, { "yawMin", 0.0f }, { "yawMax", 360.0f } }, { { "In", { ManyPoints(20) } } }, ctx);
+	REQUIRE(out.error.empty());
+	for (const Point& p : AllPoints(out.pins.at("Out")))
+	{
+		const Vector3 up = p.rotation * Vector3(0, 1, 0);
+		CHECK(up.x == Approx(expected.x).margin(1e-3));
+		CHECK(up.y == Approx(expected.y).margin(1e-3));
+		CHECK(up.z == Approx(expected.z).margin(1e-3));
+	}
+}
+
 TEST_CASE("Density Noise is world-anchored and supports multiply, add and set", "[graph_nodes_point]")
 {
 	const EvalContext ctx;
