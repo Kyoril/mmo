@@ -13,6 +13,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+import numpy as np
+
 _MOVEMENT_NAMES = {"STATIONARY": 0, "RANDOM": 1, "PATROL": 2}
 
 
@@ -141,15 +143,34 @@ def find_packs(records: list[SpawnRecord], link_distance: float = 40.0) -> list[
     return packs
 
 
+def nearest_distances(points) -> np.ndarray:
+    """Distance of every (x, z) point to its nearest neighbour, in the order of `points` (two at least).
+
+    Compares each point with its k-th neighbour in the order of x, for k = 1, 2, ... until the
+    difference in x alone is further away than what every point has already found. A forest of
+    24 000 trees needs a few dozen such steps, where comparing all pairs took a minute."""
+    xz = np.asarray(points, float)
+    order = np.argsort(xz[:, 0], kind="stable")
+    x, z = xz[order].T
+    best = np.full(len(x), np.inf)
+    for k in range(1, len(x)):
+        across = x[k:] - x[:-k]
+        if not (across < np.maximum(best[k:], best[:-k])).any():
+            break
+        distance = np.hypot(across, z[k:] - z[:-k])
+        best[k:] = np.minimum(best[k:], distance)
+        best[:-k] = np.minimum(best[:-k], distance)
+    out = np.empty_like(best)
+    out[order] = best
+    return out
+
+
 def is_grid_pack(pack: list[SpawnRecord], min_size: int = 5, max_cv: float = 0.12) -> bool:
     """True when nearest-neighbour spacing is suspiciously uniform (a machine-placed grid)."""
     if len(pack) < min_size:
         return False
-    nearest = []
-    for record in pack:
-        nearest.append(min(math.hypot(o.x - record.x, o.z - record.z) for o in pack if o is not record))
-    mean = sum(nearest) / len(nearest)
+    nearest = nearest_distances([(record.x, record.z) for record in pack])
+    mean = float(nearest.mean())
     if mean <= 0.0:
         return True
-    variance = sum((d - mean) ** 2 for d in nearest) / len(nearest)
-    return math.sqrt(variance) / mean < max_cv
+    return float(nearest.std()) / mean < max_cv

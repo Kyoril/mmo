@@ -86,6 +86,22 @@ for models and textures as well as for the ground.
   Trees that ignore it make both look accidental.
 - The minimap leaves the trees out on purpose, one could see nothing below them.
 
+## Ways and bridges
+
+- **A way is trodden, not drawn.** Straight, even bands of one texture with hard edges were rejected twice ("primitive, too
+  straight, too little variation"). A way swings, gets wider and narrower, its two tracks come and go, grass stands in the
+  middle and breaks into the edges, the ground beside it is a little lower and darker. The path through Oakenshire's
+  valley is the reference.
+- **The land carries the way.** On a mountain the slope is one hillside and the way lies in it: rock or a bank on the uphill
+  side, trees below, bends where the land offers room, a place to look out where the view opens. No dams, no ramps heaped
+  up from bend to bend.
+- **A bridge grows out of its way.** Low wing walls open towards the traveller, the paving gets loose, then single slabs, then
+  only trodden earth *(working value: over 10 to 15 m)*. The abutments stand in rock, the ends lie level with the way, no
+  grass comes through the slabs, no crown of a tree hangs over the deck.
+- Bridges and walls are of the same warm, mossy stone as the rocks around them.
+- What stands beside a way needs its own room: rock 2.5 m from the middle of a small path, giants 6 m.
+- Look at every way from eye height in both directions **and** from above, then walk it in the client.
+
 ## Water
 
 - **Dare to build large and deep water.** Earlier rivers were too narrow and dainty, and hardly any lake was deeper than
@@ -97,6 +113,7 @@ for models and textures as well as for the ground.
 - Give a lake one thing that draws the eye, such as a giant tree on a peninsula, and a way all round it.
 - Keep the contrast: a few large waters, and brooks that stay small.
 - Shores have a shallow shelf with reed or gravel, then the ground drops.
+- What stands at the edge of deep water stands on something: dive once and look at the shore from below.
 - Fords stay shallow enough to wade, bridges are as long as the river needs.
 
 ## Objects and places

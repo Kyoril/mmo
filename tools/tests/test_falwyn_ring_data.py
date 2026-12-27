@@ -266,6 +266,15 @@ class FalwynRingTests(unittest.TestCase):
 						gaps.append(f"{bridge['name']} at {(middle + side * half).round().tolist()}: {bare / 2} m without road, plants {sorted(plants)}")
 		self.assertEqual(gaps, [])
 
+	def test_the_bridge_to_the_mages_tower_reaches_both_shores(self):
+		"""The island of the tower has to be reachable on foot. The bridge before this one ended 12 m short of it."""
+		kit = json.loads((ROOT / "data" / "world" / "props" / "tower_lake_bridge_long.json").read_text(encoding="utf-8"))
+		x, deck, start = kit["place"][0]["position"]  # it is turned by half a circle: its parts run along +z
+		end = start - min(part["position"][2] for part in kit["worldModel"]["props"]) + 7.0
+		for name, z in (("shore", start - .5), ("island", end + .5)):
+			with self.subTest(side=name):
+				self.assertLess(abs(sample(x, z) - deck), .4, "a step at the end of the deck")
+
 	def test_roads_and_paths_can_be_followed_without_a_gap(self):
 		"""Land beside water and around old paths belongs to other graphs, so a road does not come through there by itself."""
 		for name, line in self.courses.items():
@@ -292,8 +301,18 @@ class FalwynRingTests(unittest.TestCase):
 			near = {(int(np.floor(x / PAGE)) + 32, int(np.floor(z / PAGE)) + 32) for x, z in np.vstack([line - 2, line + 2])}
 			trees = np.array([i.position for spot in near for i in page_plants(*spot) if any(t in i.mesh for t in TREES)]).reshape(-1, 3)[:, [0, 2]]
 			blocked = [tuple(t.round()) for t in trees if np.abs(line - t).sum(axis=1).min() < 3 and np.hypot(*(line - t).T).min() < 1.6]
+			giants = np.array([i.position for spot in near for i in page_plants(*spot) if "/Giant_" in i.mesh]).reshape(-1, 3)[:, [0, 2]]
+			blocked += [tuple(t.round()) for t in giants if np.hypot(*(line - t).T).min() < 5]  # their roots reach that far
 			with self.subTest(way=name):
 				self.assertEqual([], blocked[:3])
+
+	def test_no_wood_stands_twice_at_the_same_spot(self):
+		"""Happens when an old plant file is put back beside a newer run of its generator: every plant is drawn twice."""
+		for x in range(26, 37):
+			for z in range(27, 37):
+				spots = [(i.mesh, round(i.position[0], 2), round(i.position[2], 2)) for i in page_plants(x, z)]
+				with self.subTest(page=f"{x}_{z}"):
+					self.assertLess(len(spots) - len(set(spots)), 100)  # a few on the border of two generators are fine
 
 	def test_no_way_ends_in_the_open(self):
 		"""A way leads to another way, to a place, to a yard where people work, to an old path or out of the ring."""

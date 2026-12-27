@@ -7,6 +7,7 @@
 """
 
 import json
+import math
 import random
 import sys
 import tempfile
@@ -25,7 +26,7 @@ from worldkit.data import load_game_data, load_proto_modules  # noqa: E402
 from worldkit.lint import lint_records, naming_violations  # noqa: E402
 from worldkit.query import WorldQuery  # noqa: E402
 from worldkit.snapshot import build_snapshot  # noqa: E402
-from worldkit.spawns import SpawnRecord, find_packs, is_grid_pack, records_from_npc_draft, spawn_key, unit_spawn_records  # noqa: E402
+from worldkit.spawns import SpawnRecord, find_packs, is_grid_pack, nearest_distances, records_from_npc_draft, spawn_key, unit_spawn_records  # noqa: E402
 
 
 def rec(x, z, entry=1, name="", y=0.0, kind="unit", active=True):
@@ -63,6 +64,16 @@ class SpawnRecordTests(unittest.TestCase):
 		self.assertTrue(is_grid_pack(pack))
 		self.assertFalse(any(is_grid_pack(p) for p in find_packs(scatter)))
 		self.assertFalse(is_grid_pack(grid[:4]))  # too small to call a grid
+
+	def test_nearest_distances_match_a_full_scan(self):
+		rng = random.Random(3)
+		scatter = [(rng.uniform(-300, 300), rng.uniform(-300, 300)) for _ in range(300)]
+		for points in (scatter, scatter + scatter[:5], [(5.0, float(z * z)) for z in range(40)], [(1.0, 2.0), (4.0, 6.0)]):
+			expected = [min(math.hypot(o[0] - p[0], o[1] - p[1]) for j, o in enumerate(points) if j != i) for i, p in enumerate(points)]
+			found = nearest_distances(points)
+			self.assertEqual(len(points), len(found))
+			for a, b in zip(expected, found):
+				self.assertAlmostEqual(a, b, places=9)
 
 	def test_packs_split_by_entry_and_distance(self):
 		packs = find_packs([rec(0, 0), rec(10, 0), rec(500, 0), rec(5, 0, entry=2)])
