@@ -348,8 +348,8 @@ namespace mmo
 		[[nodiscard]] float ComputeAnalogInputModifier() const;
 
 		/// @brief Performs movement calculations and updates position
-		/// @param deltaTime Time step for movement calculations
-		void PerformMovement(float deltaTime);
+		/// @param frameTime Time passed since the last tick. Only GetMaxTickTime() of it is simulated.
+		void PerformMovement(float frameTime);
 
 		/// @brief Runs the movement simulation with specified iterations
 		/// @param deltaTime Time step for simulation
@@ -733,6 +733,10 @@ namespace mmo
 
 		/// @brief Maintains horizontal velocity when moving on sloped ground
 		void MaintainHorizontalGroundVelocity();
+
+		/// @brief The longest time a single tick simulates: as many full time steps as it may take.
+		/// @return Time in seconds.
+		[[nodiscard]] float GetMaxTickTime() const;
 
 		/// @brief Calculates the appropriate simulation time step
 		/// @param remainingTime Remaining simulation time
