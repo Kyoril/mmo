@@ -200,8 +200,14 @@ namespace mmo
 		return 0.0f;
 	}
 
-	void UnitMovement::PerformMovement(const float deltaTime)
+	void UnitMovement::PerformMovement(const float frameTime)
 	{
+		// A frame may take many seconds: loading the world blocks the main loop behind the loading screen.
+		// The last simulation step takes all the time that is left, so a character who logged in above the
+		// ground used to drop hundreds of units in one step. Such a sweep tests too few places on its way
+		// to notice the ground. What does not fit into full steps is therefore not simulated.
+		const float deltaTime = std::min(frameTime, GetMaxTickTime());
+
 		// Apply rotation if there is any
 		GetUpdatedNode().Yaw(m_movedUnit.ConsumeRotation() * deltaTime, TransformSpace::World);
 
@@ -1380,6 +1386,11 @@ namespace mmo
 		}
 	}
 
+
+	float UnitMovement::GetMaxTickTime() const
+	{
+		return m_maxSimulationTimeStep * static_cast<float>(m_maxSimulationIterations);
+	}
 
 	float UnitMovement::GetSimulationTimeStep(float remainingTime, const int32 iterations) const
 	{
