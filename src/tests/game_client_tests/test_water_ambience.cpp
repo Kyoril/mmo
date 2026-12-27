@@ -102,6 +102,27 @@ namespace
 	}
 }
 
+TEST_CASE("a bed voice starts within its loop without waiting for the file", "[water_ambience]")
+{
+	Fixture f;
+	f.audio.soundLength = 30.0f;
+	f.ambience->SetProfiles({ RiverProfile() });
+
+	const FakeWaterSource source([](const float x, float)
+	{
+		return x > 5.0f ? MakeWater(1, 0.0f) : Dry();
+	});
+	f.Run(source, 1.0f);
+
+	const ChannelIndex calm = f.ChannelOf(CalmFile);
+	REQUIRE(calm != InvalidChannel);
+	CHECK(f.audio.GetChannelPlaybackPosition(calm) > 0.0f);
+
+	// Asking for the length waits for the file, and used to open it a second time
+	CHECK(f.audio.lengthQueries == 0);
+	CHECK(std::count(f.audio.createdFiles.begin(), f.audio.createdFiles.end(), String(CalmFile)) == 1);
+}
+
 TEST_CASE("river on the left starts one calm voice to the left", "[water_ambience]")
 {
 	Fixture f;

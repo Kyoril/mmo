@@ -51,6 +51,10 @@ namespace mmo
 	static constexpr SoundIndex InvalidSound = -1;
 	static constexpr ChannelIndex InvalidChannel = -1;
 
+	/// Upper limit of a random start offset for loops, in seconds (see IChannelInstance::SetPlaybackPosition). A
+	/// multiple of the usual loop lengths, so every point of the loop is about equally likely.
+	static constexpr float MaxLoopStartOffset = 600.0f;
+
 	class ISoundInstance
 	{
 	public:
@@ -77,7 +81,9 @@ namespace mmo
 		virtual float GetVolume() const = 0;
 
 		/// @brief Moves playback to the given time. Looped sounds wrap it into their length, so
-		///        identical loops started together can be desynchronized with a random offset.
+		///        identical loops started together can be desynchronized with a random offset. That
+		///        needs no length, which a sound only knows once its file is loaded: any number up to
+		///        MaxLoopStartOffset will do.
 		virtual void SetPlaybackPosition(float seconds) = 0;
 
 		/// @brief Sets how widely a 3D sound spreads across the speakers.
@@ -105,6 +111,9 @@ namespace mmo
 		/// Creates a streamed, looped sound which can be positioned in 3D space.
 		virtual SoundIndex CreateLoopedStream3D(const String& fileName) = 0;
 		virtual SoundIndex CreateSound(const String& fileName, SoundType type) = 0;
+		/// Plays a sound. If its file is still loading, the sound keeps the returned channel and starts there
+		/// in a later Update, with everything that was set on the channel until then; stopping the channel
+		/// earlier keeps it from starting. Neither this call nor the setters ever wait for a file.
 		virtual void PlaySound(SoundIndex sound, ChannelIndex *channelIndex, float priority = 1.0f, SoundCategory category = SoundCategory::SoundEffects) = 0;
 		/// Plays a 3D sound at the given world position, applying position and min/max distance
 		/// before the sound becomes audible. Non-looped 3D sounds whose position is further away
@@ -125,10 +134,10 @@ namespace mmo
 		/// Places a sound at an offset from the listener and keeps it attached as the listener moves.
 		/// The offset is supplied in world directions and converted to listener space at this call.
 		virtual void Set3DListenerRelativePosition(ChannelIndex, const Vector3&) {}
+		/// Gets the length of a sound in seconds. Waits for the file if it is still loading, so do not ask for
+		/// the length of a loop that was just created.
 		virtual float GetSoundLength(SoundIndex sound) = 0;
-		/// Whether a sound is still being opened in the background. Streams (SoundLooped2D) open
-		/// without blocking the caller; playing one before it is ready waits for the open to finish,
-		/// so callers that must not stall poll this first.
+		/// Whether a sound is still being opened in the background, which all looped sounds are.
 		virtual bool IsSoundLoading(SoundIndex /*sound*/) { return false; }
 		virtual ISoundInstance* GetSoundInstance(SoundIndex sound) = 0;
 		virtual IChannelInstance* GetChannelInstance(ChannelIndex channel) = 0;

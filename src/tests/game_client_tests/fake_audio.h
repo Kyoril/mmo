@@ -83,6 +83,12 @@ namespace mmo
 		/// Length in seconds reported by GetSoundLength for every sound index.
 		float soundLength = 0.0f;
 
+		/// Number of GetSoundLength calls. Each of them waits for the file of its sound.
+		int lengthQueries = 0;
+
+		/// File names of all created sounds, in order. Each of them opens its file.
+		std::vector<String> createdFiles;
+
 		void Create() override
 		{
 		}
@@ -99,6 +105,7 @@ namespace mmo
 		{
 			const SoundIndex index = m_nextSound++;
 			m_files[index] = fileName;
+			createdFiles.push_back(fileName);
 			return index;
 		}
 
@@ -188,6 +195,7 @@ namespace mmo
 
 		float GetSoundLength(SoundIndex) override
 		{
+			++lengthQueries;
 			return soundLength;
 		}
 

@@ -1,0 +1,1 @@
+mmo_add_test(fmod_audio_tests fmod_audio assets)

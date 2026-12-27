@@ -280,6 +280,11 @@ namespace mmo
 			return;
 		}
 
+		AddArchive(std::move(archive));
+	}
+
+	void AssetRegistry::AddArchive(std::shared_ptr<IArchive> archive)
+	{
 		s_archives.push_front(archive);
 		archive->Load();
 
