@@ -952,6 +952,34 @@
       "source": "agent"
     },
     {
+      "id": "haven_south_gate",
+      "name": "Haven South Gate",
+      "kind": "landmark",
+      "center": [
+        -622.0,
+        1718.0
+      ],
+      "radius": 115.0,
+      "description": "Rough houses round two yards before Haven's south gate: a herdsman's cabin, a rope maker, a tavern under an avenue of lindens, carters with their wagons and a wheelwright. A common with a very old linden and a herd of pigs lies beside it.",
+      "status": "placeholder",
+      "ask": "Name the settlement.",
+      "source": "agent"
+    },
+    {
+      "id": "haven_stranded_ship",
+      "name": "Stranded Ship",
+      "kind": "landmark",
+      "center": [
+        -758.0,
+        1852.0
+      ],
+      "radius": 45.0,
+      "description": "A large wooden ship stranded on a ridge above the common, far from the water. A breach in its east side leads in, a ramp up to the forward deck with a view over Haven.",
+      "status": "placeholder",
+      "ask": "Name the ship, and decide where it came from.",
+      "source": "agent"
+    },
+    {
       "id": "haven_harbour",
       "name": "Haven Harbour",
       "kind": "landmark",
