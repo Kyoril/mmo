@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "entities_to_world_model_job.h"
+#include "placement_reach_job.h"
 
 #include "assets/asset_registry.h"
 #include "binary_io/reader.h"
@@ -243,6 +244,8 @@ namespace mmo
 		}
 
 		ILOG("Entities to world model: placed " << placementFile << ", removed " << removed << " converted entities");
-		return removed == converted.size();
+
+		// The bundled model may reach far over the page its origin lies in
+		return BakePlacementReach(world) && removed == converted.size();
 	}
 }
