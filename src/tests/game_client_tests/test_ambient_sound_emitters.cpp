@@ -79,9 +79,10 @@ TEST_CASE("Ambient sources start in range and fade in", "[ambient_sound]")
 	CHECK(f.audio.channelPositions[channel].x == Approx(5.0f));
 	CHECK(f.audio.GetChannelVolume(channel) == Approx(0.0f));
 
-	// Random loop start inside the sound's length
-	CHECK(f.audio.GetChannelPlaybackPosition(channel) >= 0.0f);
-	CHECK(f.audio.GetChannelPlaybackPosition(channel) < 4.0f);
+	// Random loop start, found without waiting for the file and without opening it twice
+	CHECK(f.audio.GetChannelPlaybackPosition(channel) > 0.0f);
+	CHECK(f.audio.lengthQueries == 0);
+	CHECK(f.audio.createdFiles.size() == 1);
 
 	// Entry fades are 0, so the 0.3 s floor applies
 	f.emitters->Update(Vector3::Zero, 0.15f);

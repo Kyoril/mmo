@@ -5,6 +5,9 @@ description: Author, modify, and inspect 3D terrain zones (heightmaps) for this 
 
 # Terrain Author
 
+**First read [docs/world/art-direction.md](../../../docs/world/art-direction.md)**: the binding rules for the look of the
+world (style, light, composition, water).
+
 Terrain zones are authored as **whole-zone heightmap images**, never as per-vertex edits.
 The loop is: generate procedurally → render a preview PNG → **look at it with the Read
 tool** → adjust parameters → repeat until the layout is right → import into the engine →

@@ -155,6 +155,12 @@ namespace mmo
 
 		m_loginConnections += EventLoop::KeyDown.connect(this, &LoginState::OnKeyDown);
 
+		// The music starts in an update, once its file is loaded
+		m_loginConnections += EventLoop::Idle.connect([this](const float deltaSeconds, const GameTime&)
+			{
+				m_audio.Update(Vector3::Zero, deltaSeconds);
+			});
+
 		if (m_realmConnector.IsConnected())
 		{
 			// Request a fresh character list from the server; the UI shows a loading dialog

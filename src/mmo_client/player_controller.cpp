@@ -1122,6 +1122,12 @@ namespace mmo
 					continue;
 				}
 
+				// A figure the camera is too close to is not drawn and must not cover what is behind it
+				if (candidate->IsUnit() && candidate->AsUnit().IsHiddenByCamera())
+				{
+					continue;
+				}
+
 				const int priority = hoverPriority(*candidate);
 				if (priority > bestPriority)
 				{

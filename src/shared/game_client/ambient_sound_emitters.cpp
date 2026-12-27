@@ -245,12 +245,9 @@ namespace mmo
 		voice.fadeInPerSec = 1.0f / std::max(MinFadeSeconds, m_player.GetEntryFadeInSeconds(source.soundEntryId));
 		voice.fadeOutPerSec = 1.0f / std::max(MinFadeSeconds, m_player.GetEntryFadeOutSeconds(source.soundEntryId));
 
-		if (const float length = m_player.GetEntryLength(source.soundEntryId); length > 0.0f)
+		if (IChannelInstance* channel = m_audio.GetChannelInstance(voice.channel))
 		{
-			if (IChannelInstance* channel = m_audio.GetChannelInstance(voice.channel))
-			{
-				channel->SetPlaybackPosition(std::uniform_real_distribution<float>(0.0f, length)(m_random));
-			}
+			channel->SetPlaybackPosition(std::uniform_real_distribution<float>(0.0f, MaxLoopStartOffset)(m_random));
 		}
 
 		ApplyVolume(voice);

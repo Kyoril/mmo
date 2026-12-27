@@ -3194,6 +3194,27 @@ namespace mmo
 			GetPosition() + Vector3(0.0f, radius + halfHeight * 2.0f, 0.0f), radius);
 	}
 
+	void GameUnitC::UpdateCameraFade(const Vector3 *cameraPosition, const float deltaTime)
+	{
+		if (!m_entity || !m_entity->GetMesh() || !m_entityOffsetNode)
+		{
+			return;
+		}
+
+		float gap = CameraProximityFade::ShowGap;
+		if (cameraPosition)
+		{
+			const Vector3 offset = m_entityOffsetNode->GetDerivedOrientation().Inverse() * (*cameraPosition - m_entityOffsetNode->GetDerivedPosition());
+			gap = CameraProximityFade::GetGap(m_entity->GetBoundingBox(), m_entityOffsetNode->GetDerivedScale(), offset);
+		}
+		m_cameraFade.Update(gap, deltaTime);
+
+		if (m_entity->GetCameraOpacity() != m_cameraFade.GetOpacity())
+		{
+			m_entity->SetCameraOpacity(m_cameraFade.GetOpacity());
+		}
+	}
+
 	Vector3 GameUnitC::GetDefaultQuestGiverOffset()
 	{
 		// Ideal size is a unit with a size of 2 units in height, but if the unit is bigger we want to offset the icon position as well as scale it up
