@@ -27,6 +27,7 @@ import world_fixtures  # noqa: F401,E402
 
 import numpy as np  # noqa: E402
 
+from test_terrain_pages_data import LOD_SIDE, read_lod_heights  # noqa: E402
 from worldkit.formats.hfol import load_hfol  # noqa: E402
 from worldkit.formats.hmsh import parse_hmsh  # noqa: E402
 from worldkit.formats.tile import parse_tile  # noqa: E402
@@ -214,6 +215,21 @@ class FalwynRingTests(unittest.TestCase):
 				for name, other, step in (("east", page(x + 1, z).outer[:, 0], page(x, z).outer[:, -1]), ("south", page(x, z + 1).outer[0], page(x, z).outer[-1])):
 					with self.subTest(page=f"{x}_{z}", side=name):
 						self.assertLess(float(np.abs(other - step).max()), .01)
+
+	def test_the_distant_land_shows_the_ground_and_waters_of_today(self):
+		"""The bake of the distant land (--bake-terrain-lod) goes by file times and skips a page that git has just written: touch its tile first."""
+		stale = []
+		for x in range(26, 38):
+			for z in range(27, 38):
+				tile = page(x, z)
+				wet = np.pad(tile.water_cells() & np.repeat(np.repeat(tile.water_type != 2, 8, 0), 8, 1), 1)  # inland waters lift the distant ground
+				touched = wet[:-1, :-1] | wet[1:, :-1] | wet[:-1, 1:] | wet[1:, 1:]
+				ground = np.where(touched, np.maximum(tile.outer, tile.water_heights), tile.outer)[::4, ::4]
+				distant = np.array(read_lod_heights(WORLD / "Terrain" / f"{x}_{z}.tlod")).reshape(LOD_SIDE, LOD_SIDE)
+				step = np.where((ground < .5) & (distant < .5), 0, np.abs(ground - distant))  # beside the sea the distant ground is lifted
+				if step.max() > .1:
+					stale.append((f"{x}_{z}", round(float(step.max()), 1)))
+		self.assertEqual([], stale, "distant land older than its page")
 
 	def test_landmarks_leave_the_roads_open(self):
 		for file in LANDMARKS:
