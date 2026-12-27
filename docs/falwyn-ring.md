@@ -169,6 +169,7 @@ giant trees, small trees and shrubs in front of them and the density behind the 
 | Forest lake | −790…−345, −1774…−1262 | Stille Halle, the open plot of the Waldwacht, a rock with a view, a lake 76 m wide and 13 m deep with a giant tree on its peninsula, a way all round it |
 | Border bridge | −528…−150, −2112…−1748 | the king's bridge, wide border river, both banks |
 | Spring wood | −600…−232, −1300…−880 | a pool below a waterfall at the foot of the mountain, its brook down to the road, nine rooms, the way to the Needle |
+| Tower lake | −140…260, −1260…−880 | the crater of the mages' tower: a lake 16 m deep, a way all round it, walls of rock with a trail along the Westhorn, a waterfall, the tower's island and the floating islands |
 
 Every piece is one world model of rocks, roots and logs (`Models/FalwynRing/Urwald/Site_*.hwmo`) and controls named after the
 piece, which only take effect inside its outline. Things to know before you build another one:
@@ -199,8 +200,33 @@ piece, which only take effect inside its outline. Things to know before you buil
 - **The id of a graph node is its random seed.** Give nodes that you add to a finished graph ids of their own above all others,
   otherwise the whole wood moves.
 - The rocks of the mountain lake (`Bergsee_Cliffs_*.hwmo`), its ground (`Ring_Bergsee.hmi`) and its wood (`MountainLake.hpcgg`)
-  use the warm stone and the trees of the ring. The Needle has a mantle of rock (`falwyn_ring_needle.json`); it stays a place
+  use the warm stone and the trees of the ring. Its inner side is the piece "Tower lake" (`Site_Urwald_Turm.hwmo`, controls
+  `Bergsee / …`, ground `Ring_Kessel*.hmi`). The Needle has a mantle of rock (`falwyn_ring_needle.json`); it stays a place
   for gliders, no block may make a way up.
+
+- **What flies has to stay free.** Six updrafts, two trails to the ledges and the glide lines from the Westhorn cross the tower
+  lake. Trees stay out of the updrafts through plot controls (`Bergsee / Aufwind 31` to `33`). After a change play
+  `e2e/playtests/bergsee_glides.lua`; it flies all of them with the real server.
+- **Never put back a `.hfol` without the `.hpcg` that goes with it.** An instance knows its plants by their ids, and every run
+  gives new ones. When the spring wood was finished, page 32_29 got its old plants back while the generator had new ones: the
+  old bright wood stood in the new one and no rebuild could remove it (18,856 plants, gone since the tower lake). The river
+  plants on the pages 30_28 and 31_28 (about 11,000) lost their owner the same way. They look right, but remove them before
+  `Ring Waters North` runs again, otherwise they stand there twice. On the same two pages 14,776 forest plants already stood
+  twice; the copies are gone and `test_falwyn_ring_data.py` counts them now.
+- **A Glade control works about 45 m beyond its outline** and thins the generators next to it. If a neighbour has to keep its
+  density, exclude the tag `glade` in the graph of the neighbour.
+- **Bare terrain turns almost black in the shade**, much darker than the rock models beside it, which have an ambient fill.
+  Steep faces that never see the sun need rocks of their own.
+- **Look below the water, too.** Rocks at a shore hang in the air where the lake drops away under them. The tower's island has
+  ledges 2.2 m below the surface that carry its rocks.
+- **Tell the generator about every trail.** A trail that is only painted on the ground is unknown to it: trees and high flowers
+  grew on the way round the tower lake. Such a trail gets a `RingWay` control (tag `ringWay`), which the wood keeps free. The
+  tag `trail` is for the road generator, it would build a road there. Giants keep 6 m from both: before that rule, four of them
+  stood in the Holzweg and the Nordstraße.
+- **Walk every way once in the real client** before a piece is done. The walk through the tower lake found what no picture had
+  shown: the bridge to the tower ended 12 m short of the island, a root lay across the mountain path, a knob of ground stood in a
+  trail. The bridge now has five parts, stands on a sill of rock and is flush with both shores
+  (`data/world/props/tower_lake_bridge_long.json`).
 
 ## Frame times
 

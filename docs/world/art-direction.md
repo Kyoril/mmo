@@ -94,6 +94,7 @@ at the same time of day; they have to look like one game.
 - Give a lake one thing that draws the eye, such as a giant tree on a peninsula, and a way all round it.
 - Keep the contrast: a few large waters, and brooks that stay small.
 - Shores have a shallow shelf with reed or gravel, then the ground drops.
+- What stands at the edge of deep water stands on something: dive once and look at the shore from below.
 - Fords stay shallow enough to wade, bridges are as long as the river needs.
 
 ## Objects and places

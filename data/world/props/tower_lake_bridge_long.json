@@ -1,0 +1,108 @@
+{
+ "worldModel": {
+  "path": "Models/Dreamscape/Structures/TowerLakeBridge_Long.hwmo",
+  "name": "Tower Lake Bridge, Long",
+  "props": [
+   {
+    "mesh": "Models/Dreamscape/Structures/SM_Bridge_01.hmsh",
+    "name": "Pillar_0",
+    "position": [
+     0.0,
+     -14.2,
+     -7.0
+    ],
+    "rotation": [
+     1,
+     0,
+     0,
+     0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/Dreamscape/Structures/SM_Bridge_02.hmsh",
+    "name": "Deck_0",
+    "position": [
+     0.0,
+     -1.1,
+     -17.7
+    ],
+    "rotation": [
+     1,
+     0,
+     0,
+     0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/Dreamscape/Structures/SM_Bridge_01.hmsh",
+    "name": "Pillar_1",
+    "position": [
+     0.0,
+     -14.2,
+     -28.4
+    ],
+    "rotation": [
+     1,
+     0,
+     0,
+     0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/Dreamscape/Structures/SM_Bridge_02.hmsh",
+    "name": "Deck_1",
+    "position": [
+     0.0,
+     -1.1,
+     -39.1
+    ],
+    "rotation": [
+     1,
+     0,
+     0,
+     0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/Dreamscape/Structures/SM_Bridge_01.hmsh",
+    "name": "Pillar_2",
+    "position": [
+     0.0,
+     -14.2,
+     -49.8
+    ],
+    "rotation": [
+     1,
+     0,
+     0,
+     0
+    ],
+    "scale": 1.0
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/Dreamscape/Structures/TowerLakeBridge_Long.hwmo",
+   "uniqueId": "7300000000000000002",
+   "name": "Tower Lake Bridge",
+   "category": "bergsee",
+   "position": [
+    41.55,
+    70.5,
+    -1126.3
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ]
+  }
+ ]
+}
