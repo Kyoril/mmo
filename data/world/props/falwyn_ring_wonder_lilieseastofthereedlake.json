@@ -1,0 +1,79 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_LiliesEastOfTheReedLake.hwmo",
+  "name": "Lilies / east of the reed lake",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_L.hmsh",
+    "name": "Lily_Pad_L",
+    "position": [
+     2.485,
+     0.0,
+     0.043
+    ],
+    "yaw": 90.0,
+    "scale": 0.94
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_S.hmsh",
+    "name": "Lily_Pad_S",
+    "position": [
+     5.273,
+     0.0,
+     6.052
+    ],
+    "yaw": 10.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     0.008,
+     0.0,
+     -7.549
+    ],
+    "yaw": 220.0,
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Pad_M.hmsh",
+    "name": "Lily_Pad_M",
+    "position": [
+     -4.847,
+     0.0,
+     4.542
+    ],
+    "yaw": 300.0,
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Lily_Blossom.hmsh",
+    "name": "Lily_Blossom",
+    "position": [
+     -2.92,
+     0.0,
+     -2.942
+    ],
+    "yaw": 20.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_LiliesEastOfTheReedLake.hwmo",
+   "uniqueId": "1593298855884019849",
+   "name": "Lilies / east of the reed lake",
+   "category": "falwyn_ring",
+   "position": [
+    58.0,
+    -0.5,
+    2426.9
+   ],
+   "yaw": 0
+  }
+ ]
+}

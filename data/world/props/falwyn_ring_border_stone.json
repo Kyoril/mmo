@@ -1,0 +1,149 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+  "name": "Border Stone",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Border_Stone.hmsh",
+    "name": "Border_Stone",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+   "uniqueId": "15840327076468334276",
+   "name": "Nordstraße border left",
+   "category": "falwyn_ring",
+   "position": [
+    -363.937,
+    2.952,
+    -1985.575
+   ],
+   "yaw": 145.21
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+   "uniqueId": "11594952065861259281",
+   "name": "Nordstraße border right",
+   "category": "falwyn_ring",
+   "position": [
+    -353.26,
+    2.594,
+    -1978.158
+   ],
+   "yaw": 145.21
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+   "uniqueId": "4327238540117875425",
+   "name": "Königsstraße West border left",
+   "category": "falwyn_ring",
+   "position": [
+    -2468.561,
+    18.393,
+    1406.116
+   ],
+   "yaw": -85.52
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+   "uniqueId": "11003090206612308162",
+   "name": "Königsstraße West border right",
+   "category": "falwyn_ring",
+   "position": [
+    -2469.576,
+    18.398,
+    1393.156
+   ],
+   "yaw": -85.52
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+   "uniqueId": "3789449732203236343",
+   "name": "Oststraße border left",
+   "category": "falwyn_ring",
+   "position": [
+    2357.189,
+    20.838,
+    671.766
+   ],
+   "yaw": 116.48
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+   "uniqueId": "5269403669462689768",
+   "name": "Oststraße border right",
+   "category": "falwyn_ring",
+   "position": [
+    2362.985,
+    20.834,
+    683.402
+   ],
+   "yaw": 116.48
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+   "uniqueId": "7981844031554677292",
+   "name": "Silberstraße border left",
+   "category": "falwyn_ring",
+   "position": [
+    1606.885,
+    40.7,
+    2443.745
+   ],
+   "yaw": 26.17
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+   "uniqueId": "9379000050422829209",
+   "name": "Silberstraße border right",
+   "category": "falwyn_ring",
+   "position": [
+    1597.551,
+    40.711,
+    2448.331
+   ],
+   "yaw": 26.17
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+   "uniqueId": "3458761349381094886",
+   "name": "Furt nach Greenvale border left",
+   "category": "falwyn_ring",
+   "position": [
+    -1905.113,
+    1.421,
+    2268.198
+   ],
+   "yaw": -34.67
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Border_Stone.hwmo",
+   "uniqueId": "4467424957929947707",
+   "name": "Furt nach Greenvale border right",
+   "category": "falwyn_ring",
+   "position": [
+    -1910.87,
+    1.402,
+    2264.216
+   ],
+   "yaw": -34.67
+  }
+ ]
+}

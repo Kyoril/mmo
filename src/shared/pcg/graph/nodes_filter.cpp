@@ -34,9 +34,10 @@
 //               clearance (Float or Int item attribute; missing = 0; other types warn and count as 0). A spline
 //               whose total radius is not positive removes nothing. Area minus Area is phase 3.
 // Intersection  inputs "In" (Points), "Areas" (Areas). Keeps points inside any area.
-// DistanceTo    inputs "In" (Points), "Target" (Areas, Splines; optional). settings: attributeName (default
+// DistanceTo    inputs "In" (Points), "Target" (Areas, Splines, Points; optional). settings: attributeName (default
 //               "distanceTo"), maxDistance. Writes per point the signed planar distance to the nearest target:
-//               splines give the distance to the curve, areas the distance to their edge, negative inside. With
+//               splines give the distance to the curve, areas the distance to their edge, negative inside, points
+//               the distance to the nearest of them (young trees that gather around old ones). With
 //               several targets the minimum wins (inside an area always beats outside). Values are clamped to
 //               [-maxDistance, maxDistance]; with no target every point gets maxDistance. The value goes into a
 //               Float column (a column of that name with another type is replaced, with a warning), or into the
@@ -53,6 +54,9 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace mmo::pcg::graph
 {
@@ -497,6 +501,72 @@ namespace mmo::pcg::graph
 			});
 		}
 
+		/// Finds the nearest of many points on the plane, up to a fixed distance.
+		class NearestPointGrid final
+		{
+		public:
+			/// @param maxDistance Distance up to which neighbours are looked for.
+			explicit NearestPointGrid(const float maxDistance)
+				: m_maxDistance(maxDistance)
+				, m_cellSize(std::clamp(maxDistance / 8.0f, 1.0f, 128.0f))
+			{
+			}
+
+			void Add(const Vector3& position)
+			{
+				m_cells[Key(Cell(position.x), Cell(position.z))].emplace_back(position.x, position.z);
+			}
+
+			/// Returns the distance to the nearest point, or the maximum distance if there is none within it.
+			float Find(const float x, const float z) const
+			{
+				float best = m_maxDistance;
+				if (m_cells.empty())
+				{
+					return best;
+				}
+
+				const int32 cx = Cell(x);
+				const int32 cz = Cell(z);
+				// Rings of cells around the point: everything in ring n is at least (n - 1) cells away.
+				for (int32 ring = 0; static_cast<float>(ring - 1) * m_cellSize < best; ++ring)
+				{
+					for (int32 dz = -ring; dz <= ring; ++dz)
+					{
+						const int32 step = std::abs(dz) == ring || ring == 0 ? 1 : 2 * ring;
+						for (int32 dx = -ring; dx <= ring; dx += step)
+						{
+							const auto cell = m_cells.find(Key(cx + dx, cz + dz));
+							if (cell == m_cells.end())
+							{
+								continue;
+							}
+							for (const auto& [px, pz] : cell->second)
+							{
+								best = std::min(best, std::hypot(px - x, pz - z));
+							}
+						}
+					}
+				}
+				return best;
+			}
+
+		private:
+			int32 Cell(const float value) const
+			{
+				return static_cast<int32>(std::floor(value / m_cellSize));
+			}
+
+			static uint64 Key(const int32 x, const int32 z)
+			{
+				return (static_cast<uint64>(static_cast<uint32>(x)) << 32) | static_cast<uint32>(z);
+			}
+
+			float m_maxDistance;
+			float m_cellSize;
+			std::unordered_map<uint64, std::vector<std::pair<float, float>>> m_cells;
+		};
+
 		NodeOutput ExecuteDistanceTo(const EvalContext&, uint64, const AttributeSet& settings, const std::map<String, Collection>& inputs)
 		{
 			NodeOutput out;
@@ -516,6 +586,7 @@ namespace mmo::pcg::graph
 
 			std::vector<PreparedControl> areas;
 			std::vector<SplineTarget> splines;
+			NearestPointGrid points(maxDistance);
 			if (const Collection* targets = FindInput(inputs, "Target"))
 			{
 				for (const DataItem& item : *targets)
@@ -536,9 +607,16 @@ namespace mmo::pcg::graph
 							splines.push_back(std::move(target));
 						}
 					}
+					else if (item.kind == ItemKind::Points)
+					{
+						for (const Point& point : item.points.points)
+						{
+							points.Add(point.position);
+						}
+					}
 					else
 					{
-						WarnOnce(out, "skipped target items that are neither areas nor splines");
+						WarnOnce(out, "skipped target items that are neither areas, splines nor points");
 					}
 				}
 			}
@@ -564,7 +642,7 @@ namespace mmo::pcg::graph
 				for (size_t i = 0; i < item.points.points.size(); ++i)
 				{
 					const Vector3& pos = item.points.points[i].position;
-					float value = maxDistance;
+					float value = points.Find(pos.x, pos.z);
 					for (const SplineTarget& spline : splines)
 					{
 						float d = 0.0f;
@@ -697,7 +775,7 @@ namespace mmo::pcg::graph
 			def.category = "Spatial";
 			def.title = "Distance To";
 			def.inputs.push_back(PointsInputPin());
-			def.inputs.push_back(PinDef{ "Target", { ItemKind::Area, ItemKind::Spline }, true, false });
+			def.inputs.push_back(PinDef{ "Target", { ItemKind::Area, ItemKind::Spline, ItemKind::Points }, true, false });
 			def.outputs.push_back(PinDef{ "Out", { ItemKind::Points } });
 			def.settings.push_back(SettingDef{ "attributeName", String("distanceTo"), 0, 0, {}, "Attribute receiving the signed distance" });
 			def.settings.push_back(SettingDef{ "maxDistance", 1000.0f, 0.0f, 10000.0f, {}, "Distances are clamped to this (and used when there is no target)" });

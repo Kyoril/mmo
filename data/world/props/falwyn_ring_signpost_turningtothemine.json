@@ -1,0 +1,62 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_TurningToTheMine.hwmo",
+  "name": "Signpost TurningToTheMine",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Sun.hmsh",
+    "name": "sun",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": 93.2
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Castle.hmsh",
+    "name": "castle",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": -36.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Pick.hmsh",
+    "name": "pick",
+    "position": [
+     0,
+     1.86,
+     0
+    ],
+    "yaw": -156.2
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_TurningToTheMine.hwmo",
+   "uniqueId": "7531213935171718859",
+   "name": "Turning to the mine",
+   "category": "falwyn_ring",
+   "position": [
+    970.822,
+    28.966,
+    711.202
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

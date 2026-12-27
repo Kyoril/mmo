@@ -1,0 +1,101 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Life/Site_TheSailMeadow.hwmo",
+  "name": "The Sail Meadow",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Life/Sail_Frame_L.hmsh",
+    "name": "Sail_Frame_L",
+    "position": [
+     0.6,
+     1.311,
+     0.6
+    ],
+    "yaw": 55.1,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Sail_Frame_M.hmsh",
+    "name": "Sail_Frame_M",
+    "position": [
+     19.6,
+     1.564,
+     -14.4
+    ],
+    "yaw": 46.1,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Sail_Frame_S.hmsh",
+    "name": "Sail_Frame_S",
+    "position": [
+     -16.4,
+     0.726,
+     16.6
+    ],
+    "yaw": 62.1,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Pennant_Pole.hmsh",
+    "name": "Pennant_Pole",
+    "position": [
+     -13.4,
+     3.004,
+     -22.4
+    ],
+    "yaw": 323.1,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Glider_Bones.hmsh",
+    "name": "Glider_Bones",
+    "position": [
+     13.1,
+     0.038,
+     10.6
+    ],
+    "yaw": 35.1,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Rope_Coil.hmsh",
+    "name": "Rope_Coil",
+    "position": [
+     8.0,
+     1.397,
+     -4.8
+    ],
+    "yaw": 200.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Life/Rope_Coil.hmsh",
+    "name": "Rope_Coil",
+    "position": [
+     -11.6,
+     0.852,
+     13.6
+    ],
+    "yaw": 20.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Life/Site_TheSailMeadow.hwmo",
+   "uniqueId": "13583055357217303858",
+   "name": "The Sail Meadow",
+   "category": "falwyn_ring",
+   "position": [
+    -1226.6,
+    16.3,
+    1017.4
+   ],
+   "yaw": 0
+  }
+ ]
+}

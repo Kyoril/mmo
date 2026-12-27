@@ -1,0 +1,312 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Urwald/Needle_Rocks.hwmo",
+  "name": "Needle rocks",
+  "props": [
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_06.hmsh",
+    "name": "Needle 0",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_06.hmi",
+    "position": [
+     3.376,
+     41.83,
+     19.63
+    ],
+    "rotation": [
+     0.968086,
+     -0.183385,
+     0.1707,
+     0.006404
+    ],
+    "scale": 2.7
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "name": "Needle 1",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_05.hmi",
+    "position": [
+     -4.292,
+     41.796,
+     19.167
+    ],
+    "rotation": [
+     0.338809,
+     -0.014289,
+     0.930871,
+     -0.135953
+    ],
+    "scale": 3.1
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_03.hmsh",
+    "name": "Needle 2",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_03.hmi",
+    "position": [
+     -10.699,
+     41.711,
+     15.341
+    ],
+    "rotation": [
+     0.787724,
+     -0.029775,
+     0.604442,
+     -0.115131
+    ],
+    "scale": 2.6
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_06.hmsh",
+    "name": "Needle 3",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_06.hmi",
+    "position": [
+     -15.71,
+     38.631,
+     8.635
+    ],
+    "rotation": [
+     -0.172573,
+     0.10568,
+     0.978709,
+     -0.034338
+    ],
+    "scale": 2.9
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_02.hmsh",
+    "name": "Needle 4",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_02.hmi",
+    "position": [
+     -19.798,
+     43.185,
+     1.514
+    ],
+    "rotation": [
+     0.988442,
+     0.002173,
+     0.086477,
+     -0.1245
+    ],
+    "scale": 3.0
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_03.hmsh",
+    "name": "Needle 5",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_03.hmi",
+    "position": [
+     -17.842,
+     42.071,
+     -7.316
+    ],
+    "rotation": [
+     0.171814,
+     0.143183,
+     0.974405,
+     0.022678
+    ],
+    "scale": 2.7
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "name": "Needle 6",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_05.hmi",
+    "position": [
+     -15.458,
+     44.95,
+     -12.641
+    ],
+    "rotation": [
+     0.848839,
+     0.18853,
+     0.490078,
+     -0.061257
+    ],
+    "scale": 3.2
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_03.hmsh",
+    "name": "Needle 7",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_03.hmi",
+    "position": [
+     6.934,
+     55.491,
+     15.158
+    ],
+    "rotation": [
+     0.931405,
+     -0.132196,
+     0.339004,
+     0.009244
+    ],
+    "scale": 2.0
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_02.hmsh",
+    "name": "Needle 8",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_02.hmi",
+    "position": [
+     -0.912,
+     56.155,
+     15.274
+    ],
+    "rotation": [
+     0.0,
+     0.013708,
+     0.993654,
+     -0.111641
+    ],
+    "scale": 2.3
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_06.hmsh",
+    "name": "Needle 9",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_06.hmi",
+    "position": [
+     -9.67,
+     53.938,
+     12.463
+    ],
+    "rotation": [
+     0.671332,
+     -0.006844,
+     0.73263,
+     -0.111892
+    ],
+    "scale": 2.0
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_03.hmsh",
+    "name": "Needle 10",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_03.hmi",
+    "position": [
+     -15.157,
+     54.844,
+     4.648
+    ],
+    "rotation": [
+     -0.419913,
+     0.112544,
+     0.900506,
+     0.009846
+    ],
+    "scale": 2.2
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_05.hmsh",
+    "name": "Needle 11",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_05.hmi",
+    "position": [
+     -15.832,
+     55.104,
+     -2.878
+    ],
+    "rotation": [
+     0.978809,
+     0.037692,
+     0.17259,
+     -0.103558
+    ],
+    "scale": 2.5
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_06.hmsh",
+    "name": "Needle 12",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_06.hmi",
+    "position": [
+     -11.888,
+     53.727,
+     -9.369
+    ],
+    "rotation": [
+     0.419547,
+     0.116758,
+     0.899722,
+     0.029111
+    ],
+    "scale": 2.0
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_02.hmsh",
+    "name": "Needle 13",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_02.hmi",
+    "position": [
+     0.824,
+     72.547,
+     11.5
+    ],
+    "rotation": [
+     0.860374,
+     -0.104194,
+     0.496737,
+     -0.04639
+    ],
+    "scale": 1.55
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_03.hmsh",
+    "name": "Needle 14",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_03.hmi",
+    "position": [
+     -6.137,
+     71.417,
+     8.736
+    ],
+    "rotation": [
+     0.086588,
+     0.055256,
+     0.989703,
+     -0.099685
+    ],
+    "scale": 1.45
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_02.hmsh",
+    "name": "Needle 15",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_02.hmi",
+    "position": [
+     -10.328,
+     72.253,
+     2.398
+    ],
+    "rotation": [
+     -0.570189,
+     0.102612,
+     0.814314,
+     0.035332
+    ],
+    "scale": 1.6
+   },
+   {
+    "mesh": "Models/Dreamscape/Cliffs/SM_Cliff_06.hmsh",
+    "name": "Needle 16",
+    "material": "Models/FalwynRing/Materials/Ring_Rock_Cliff_06.hmi",
+    "position": [
+     -10.555,
+     70.911,
+     -4.399
+    ],
+    "rotation": [
+     0.959286,
+     0.07366,
+     0.25704,
+     -0.090962
+    ],
+    "scale": 1.35
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Urwald/Needle_Rocks.hwmo",
+   "uniqueId": "8185038746755790632",
+   "name": "Rocks of the Needle",
+   "category": "falwyn_ring",
+   "position": [
+    -181.0,
+    0.0,
+    -1040.0
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

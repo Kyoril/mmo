@@ -1,0 +1,92 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_TheSleeper.hwmo",
+  "name": "The Sleeper",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Sleeper_Bust.hmsh",
+    "name": "Sleeper_Bust",
+    "position": [
+     -20.4,
+     5.052,
+     16.6
+    ],
+    "yaw": 124.8,
+    "scale": 1.5
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Sleeper_Hand.hmsh",
+    "name": "Sleeper_Hand",
+    "position": [
+     -13.571,
+     1.056,
+     -17.376
+    ],
+    "yaw": 96.8,
+    "scale": 1.5
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Sleeper_Leg.hmsh",
+    "name": "Sleeper_Leg",
+    "position": [
+     20.896,
+     1.051,
+     14.687
+    ],
+    "yaw": 117.8,
+    "scale": 1.5
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Sleeper_Foot.hmsh",
+    "name": "Sleeper_Foot",
+    "position": [
+     24.3,
+     0.029,
+     -24.215
+    ],
+    "yaw": 132.8,
+    "scale": 1.5
+   },
+   {
+    "mesh": "Particles/FalwynRing/Sleeper_Breath.hpar",
+    "name": "Sleeper_Breath.hpar",
+    "position": [
+     -11.368,
+     15.152,
+     10.322
+    ],
+    "yaw": 124.8,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffffd896",
+    "position": [
+     -7.262,
+     11.891,
+     7.468
+    ],
+    "intensity": 1.2,
+    "range": 18,
+    "fogScattering": 0.45
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_TheSleeper.hwmo",
+   "uniqueId": "3766197907302979513",
+   "name": "The Sleeper",
+   "category": "falwyn_ring",
+   "position": [
+    -1266.6,
+    20.7,
+    453.4
+   ],
+   "yaw": 0
+  }
+ ]
+}

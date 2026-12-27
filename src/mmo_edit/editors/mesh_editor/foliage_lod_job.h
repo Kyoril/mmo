@@ -7,7 +7,7 @@
 namespace mmo
 {
 	/// @brief Unattended `mmo_edit --build-foliage-lods`: writes the simplified versions of a tree, bush or other
-	///        plant mesh next to it, as "<name>_LOD1.hmsh" and "<name>_LOD2.hmsh".
+	///        plant mesh next to it, as "<name>_LOD1.hmsh" to "<name>_LOD3.hmsh".
 	/// @details Submeshes with a masked material count as leaf cards and are thinned out, all others are
 	///          simplified as surfaces. The client draws placed foliage farther away with these files.
 	/// @param assetPath The full mesh.

@@ -41,6 +41,13 @@ Two steps keep page edges from showing up as squares in the art:
 
 - Pages which are nothing but open sea are left out (`WorldMapInfo::RemoveOpenSeaPages`), and the
   water fades into the plain sea colour towards them, so the coast has no stepped outline.
+- What a minimap tile shows: the terrain with its paint and a relief stronger than the real one
+  (`minimap_shading::TerrainReliefLight`), world models, water, and what stands on the ground: rocks,
+  trunks, crates, fences, bushes (static meshes and placed foliage of the page and those around it,
+  `WorldEditorInstance::CollectMinimapBakePlacements`). Plants that grow from a ground material (grass,
+  flowers) are not drawn. Trees are not drawn either, their crowns would hide the ways below them. Leafy
+  meshes of 3.5 m or more tint the ground below them instead (`minimap_shading::ShadeWoodland`), so a wood
+  reads as a darker shape with its clearings and ways. The rules are in `MinimapBaker::PreparePlacements`.
 - The minimap bake divides the terrain by the vertex shading a whole page was filled with
   (`minimap_shading::BaseShade`). The starting area was authored on a grey fill and used to be a
   dark block on the map. Shading painted on top of the fill is kept, and the world itself is

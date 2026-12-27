@@ -522,6 +522,25 @@ TEST_CASE("Distance To writes the signed distance to splines and area edges", "[
 	CHECK(FloatAttr(c[0], 3, "distanceToWater") == Approx(0.0f).margin(1e-3));
 	CHECK(FloatAttr(c[0], 4, "distanceToWater") == 100.0f);
 
+	SECTION("other points as target: small trees around large ones")
+	{
+		const DataItem giants = MakePoints({ { 0, 0 }, { 40, 0 }, { 40, 300 } });
+		const DataItem young = MakePoints({ { 3, 4 }, { 25, 0 }, { 40, 0 }, { 40, 80 }, { -700, -700 } });
+		const NodeOutput near = ExecNode("DistanceTo", { { "attributeName", String("toGiant") }, { "maxDistance", 60.0f } }, { { "In", { young } }, { "Target", { giants } } }, ctx);
+		CHECK(near.warnings.empty());
+		const Collection& n = near.pins.at("Out");
+		REQUIRE(n.size() == 1);
+		CHECK(FloatAttr(n[0], 0, "toGiant") == Approx(5.0f).margin(1e-3));
+		CHECK(FloatAttr(n[0], 1, "toGiant") == Approx(15.0f).margin(1e-3));
+		CHECK(FloatAttr(n[0], 2, "toGiant") == Approx(0.0f).margin(1e-3));
+		CHECK(FloatAttr(n[0], 3, "toGiant") == 60.0f);
+		CHECK(FloatAttr(n[0], 4, "toGiant") == 60.0f);
+
+		// Mixed with an area the nearest of all counts.
+		const NodeOutput mixed = ExecNode("DistanceTo", { { "attributeName", String("toGiant") }, { "maxDistance", 60.0f } }, { { "In", { young } }, { "Target", { giants, MakeSquare(20, -5, 10) } } }, ctx);
+		CHECK(FloatAttr(mixed.pins.at("Out")[0], 1, "toGiant") == Approx(-5.0f).margin(1e-3));
+	}
+
 	SECTION("default attribute name and no targets")
 	{
 		const NodeOutput none = ExecNode("DistanceTo", {}, { { "In", { pts } } }, ctx);

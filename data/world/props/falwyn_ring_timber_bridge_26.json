@@ -1,0 +1,37 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Timber_Bridge_26.hwmo",
+  "name": "Timber Bridge 26",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Timber_Bridge_26.hmsh",
+    "name": "Timber_Bridge_26",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Timber_Bridge_26.hwmo",
+   "uniqueId": "4938149830133076439",
+   "name": "Südstraße over heutiges Wasser",
+   "category": "falwyn_ring",
+   "position": [
+    -493.41,
+    0.05,
+    1993.77
+   ],
+   "rotation": [
+    0.95758,
+    -0.00113,
+    0.288164,
+    0.00034
+   ]
+  }
+ ]
+}

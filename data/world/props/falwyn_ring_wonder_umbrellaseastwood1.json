@@ -1,0 +1,92 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_UmbrellasEastWood1.hwmo",
+  "name": "Umbrellas / east wood 1",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_A.hmsh",
+    "name": "Umbrella_A",
+    "position": [
+     0.111,
+     0.685,
+     1.54
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_B.hmsh",
+    "name": "Umbrella_B",
+    "position": [
+     -2.459,
+     0.048,
+     -5.129
+    ],
+    "yaw": 90.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_D.hmsh",
+    "name": "Umbrella_D",
+    "position": [
+     -4.827,
+     0.3,
+     1.163
+    ],
+    "yaw": 200.0,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_C.hmsh",
+    "name": "Umbrella_C",
+    "position": [
+     7.113,
+     1.379,
+     2.56
+    ],
+    "yaw": 30.0,
+    "scale": 0.9
+   },
+   {
+    "mesh": "Particles/FalwynRing/Umbrella_Spores.hpar",
+    "name": "Umbrella_Spores.hpar",
+    "position": [
+     -0.016,
+     0.745,
+     0.034
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffa8ecce",
+    "position": [
+     1.011,
+     3.658,
+     2.44
+    ],
+    "intensity": 1.3,
+    "range": 10,
+    "fogScattering": 0.45
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_UmbrellasEastWood1.hwmo",
+   "uniqueId": "17737728340254893359",
+   "name": "Umbrellas / east wood 1",
+   "category": "falwyn_ring",
+   "position": [
+    881.7,
+    23.1,
+    -1234.2
+   ],
+   "yaw": 0
+  }
+ ]
+}
