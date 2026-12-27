@@ -14,6 +14,9 @@ painted surfaces instead of photographic detail, strong light and clear shade. N
 plain as the real world, and not garish either. When in doubt, put a picture of the new place next to one of Oakenshire
 at the same time of day; they have to look like one game.
 
+Colours are **stylized, strong, saturated and soft**: clear hues with gentle transitions, never pale and never harsh. This holds
+for models and textures as well as for the ground.
+
 ## Shapes and surfaces
 
 - **Wood is warm red-brown**, never grey or beige. *(working value: mean colour of the bark texture about 96, 62, 37)*

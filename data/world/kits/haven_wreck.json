@@ -1,0 +1,55 @@
+{
+ "worldModel": {
+  "path": "Models/Haven/Foreland/Haven_Wreck.hwmo",
+  "name": "Haven Wreck",
+  "props": [
+   {
+    "mesh": "Models/Haven/Foreland/HF_Ship_Hull.hmsh",
+    "name": "HF_Ship_Hull_01",
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.24192,
+     0.0,
+     0.9703,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/HF_Ship_Details.hmsh",
+    "name": "HF_Ship_Details_01",
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.24192,
+     0.0,
+     0.9703,
+     0.0
+    ],
+    "scale": 1
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/Haven/Foreland/Haven_Wreck.hwmo",
+   "uniqueId": "6421907735528115001",
+   "name": "Haven Wreck",
+   "category": "Haven",
+   "position": [
+    -758.0,
+    12.2,
+    1852.0
+   ],
+   "yaw": 0
+  }
+ ]
+}

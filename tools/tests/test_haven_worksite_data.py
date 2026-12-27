@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
-"""Guards the building site at Haven's north wall: the builders are there in their working hours only, and the
-motions they work with exist on both human rigs.
+"""Guards the building site at Haven's north wall and the settlement before the south gate: the people are there in
+their working hours only, and the motions they work with exist on both human rigs.
 
 A builder whose clip is missing just stands there, and a renamed spawn stays on the scaffold all night; the
 game reports neither.
@@ -23,7 +23,8 @@ from test_haven_day_night_data import SET_SPAWN_STATE, TRIGGER, holds  # noqa: E
 from test_walk_clips import RIGS, clip_durations  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-PREFIX = "Haven Worksite - "
+# prefix of the spawns, first and last working hour, who stays all night
+PLACES = (("Haven Worksite - ", 7, 19, set()), ("Haven South Gate - ", 7, 20, {"Haven South Gate - Hesper Dunn"}))
 PLAY_SPELL_VISUAL = 37
 
 
@@ -40,27 +41,28 @@ def setUpModule():
 	VISUALS = {entry.id: entry for entry in message.entry}
 
 
-def builders():
-	return [s for s in DATA.maps[0].unitspawns if s.name.startswith(PREFIX)]
+def people(prefix):
+	return [s for s in DATA.maps[0].unitspawns if s.name.startswith(prefix)]
 
 
 class HavenWorksiteTest(unittest.TestCase):
 	def test_everybody_works_by_day_and_goes_home_at_night(self):
-		routine = next(DATA.triggers[i] for i in DATA.maps[0].instance_triggers
-			if DATA.triggers[i].name == PREFIX + "Day/Night Routine")
-		gated = [DATA.triggers[i] for a in routine.actions if a.action == TRIGGER for i in a.data]
-		names = {s.name for s in builders()}
-		self.assertTrue(names)
-		for hour in range(24):
-			state = {a.targetname: list(a.data) for t in gated if holds(t.condition, hour)
-				for a in t.actions if a.action == SET_SPAWN_STATE}
-			with self.subTest(hour=hour):
-				self.assertEqual(names, set(state))
-				# Without the despawn flag an inactive spawner keeps the npc it already has.
-				self.assertEqual({(1,) if 7 <= hour < 19 else (0, 1)}, {tuple(d) for d in state.values()})
+		for prefix, start, end, stay in PLACES:
+			routine = next(DATA.triggers[i] for i in DATA.maps[0].instance_triggers
+				if DATA.triggers[i].name == prefix + "Day/Night Routine")
+			gated = [DATA.triggers[i] for a in routine.actions if a.action == TRIGGER for i in a.data]
+			names = {s.name for s in people(prefix)} - stay
+			self.assertTrue(names)
+			for hour in range(24):
+				state = {a.targetname: list(a.data) for t in gated if holds(t.condition, hour)
+					for a in t.actions if a.action == SET_SPAWN_STATE}
+				with self.subTest(place=prefix, hour=hour):
+					self.assertEqual(names, set(state))
+					# Without the despawn flag an inactive spawner keeps the npc it already has.
+					self.assertEqual({(1,) if start <= hour < end else (0, 1)}, {tuple(d) for d in state.values()})
 
 	def test_the_motions_of_the_work_exist_on_both_rigs(self):
-		visuals = {a.data[0] for s in builders() for i in s.additional_trigger_ids
+		visuals = {a.data[0] for place in PLACES for s in people(place[0]) for i in s.additional_trigger_ids
 			for a in DATA.triggers[i].actions if a.action == PLAY_SPELL_VISUAL}
 		self.assertTrue(visuals)
 		clips = {k.animation_name for v in visuals for kits in VISUALS[v].kits_by_event.values() for k in kits.kits

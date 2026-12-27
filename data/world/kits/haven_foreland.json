@@ -1,0 +1,2203 @@
+{
+ "worldModel": {
+  "path": "Models/Haven/Foreland/Haven_Foreland.hwmo",
+  "name": "Haven Foreland",
+  "props": [
+   {
+    "mesh": "Models/Haven/Foreland/House_Log_Cabin.hmsh",
+    "name": "House_Log_Cabin_01",
+    "position": [
+     -33.5,
+     0.031,
+     -16.5
+    ],
+    "rotation": [
+     0.24192,
+     -0.0,
+     -0.9703,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bed_A.hmsh",
+    "name": "SM_hc_Bed_A_01",
+    "position": [
+     -33.193,
+     0.111,
+     -19.438
+    ],
+    "rotation": [
+     0.24192,
+     -0.0,
+     -0.9703,
+     -0.0
+    ],
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Wardrobe.hmsh",
+    "name": "SM_hc_Wardrobe_01",
+    "position": [
+     -37.243,
+     0.061,
+     -17.681
+    ],
+    "rotation": [
+     0.24192,
+     -0.0,
+     -0.9703,
+     -0.0
+    ],
+    "scale": 0.82
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_DinnerTable_A.hmsh",
+    "name": "SM_hc_DinnerTable_A_01",
+    "position": [
+     -30.93,
+     0.061,
+     -15.714
+    ],
+    "rotation": [
+     0.40674,
+     -0.0,
+     -0.91355,
+     -0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Chair_01.hmsh",
+    "name": "Chair_01_01",
+    "position": [
+     -30.37,
+     0.061,
+     -16.578
+    ],
+    "rotation": [
+     0.69466,
+     -0.0,
+     -0.71934,
+     -0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Chair_01.hmsh",
+    "name": "Chair_01_02",
+    "position": [
+     -31.443,
+     0.061,
+     -14.762
+    ],
+    "rotation": [
+     -0.71934,
+     -0.0,
+     -0.69466,
+     -0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Stove.hmsh",
+    "name": "SM_hc_Stove_01",
+    "position": [
+     -36.425,
+     0.011,
+     -15.568
+    ],
+    "rotation": [
+     0.24192,
+     -0.0,
+     -0.9703,
+     -0.0
+    ],
+    "scale": 0.62
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Jug_01.hmsh",
+    "name": "Jug_01_01",
+    "position": [
+     -30.483,
+     1.031,
+     -15.726
+    ],
+    "rotation": [
+     0.24192,
+     -0.0,
+     -0.9703,
+     -0.0
+    ],
+    "scale": 0.4
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+    "name": "SM_hc_WoodBarrel_01",
+    "position": [
+     -34.702,
+     0.061,
+     -12.69
+    ],
+    "rotation": [
+     0.24192,
+     -0.0,
+     -0.9703,
+     -0.0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern_01",
+    "position": [
+     -33.5,
+     2.121,
+     -16.5
+    ],
+    "rotation": [
+     0.24192,
+     -0.0,
+     -0.9703,
+     -0.0
+    ],
+    "scale": 0.5
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Bench.hmsh",
+    "name": "FL_Bench_01",
+    "position": [
+     -28.51,
+     -0.344,
+     -12.867
+    ],
+    "rotation": [
+     0.9703,
+     0.0,
+     0.24192,
+     0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WoodcutterStump.hmsh",
+    "name": "SM_hc_WoodcutterStump_01",
+    "position": [
+     -38.317,
+     -0.386,
+     -12.353
+    ],
+    "rotation": [
+     0.55919,
+     -0.0,
+     -0.82904,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Ash_Billets.hmsh",
+    "name": "Ash_Billets_01",
+    "position": [
+     -39.609,
+     -0.387,
+     -13.931
+    ],
+    "rotation": [
+     0.40674,
+     -0.0,
+     -0.91355,
+     -0.0
+    ],
+    "scale": 1.2
+   },
+   {
+    "mesh": "Models/Haven/Foreland/House_Plank_Shack.hmsh",
+    "name": "House_Plank_Shack_01",
+    "position": [
+     -47.5,
+     -0.106,
+     2.5
+    ],
+    "rotation": [
+     0.66913,
+     -0.0,
+     -0.74314,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Barrel_A.hmsh",
+    "name": "FL_Barrel_A_01",
+    "position": [
+     -43.448,
+     -0.401,
+     6.043
+    ],
+    "rotation": [
+     0.66913,
+     -0.0,
+     -0.74314,
+     -0.0
+    ],
+    "scale": 1.15
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Awning.hmsh",
+    "name": "FL_Awning_01",
+    "position": [
+     -43.8,
+     -0.307,
+     2.889
+    ],
+    "rotation": [
+     0.74314,
+     0.0,
+     0.66913,
+     0.0
+    ],
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Table.hmsh",
+    "name": "FL_Table_01",
+    "position": [
+     -42.056,
+     -0.354,
+     2.368
+    ],
+    "rotation": [
+     0.69466,
+     -0.0,
+     -0.71934,
+     -0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Basket_01.hmsh",
+    "name": "Basket_01_01",
+    "position": [
+     -42.47,
+     -0.367,
+     4.386
+    ],
+    "rotation": [
+     0.83867,
+     -0.0,
+     -0.54464,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Basket_01.hmsh",
+    "name": "Basket_01_02",
+    "position": [
+     -41.716,
+     -0.342,
+     4.868
+    ],
+    "rotation": [
+     0.99939,
+     0.0,
+     0.0349,
+     0.0
+    ],
+    "scale": 0.85
+   },
+   {
+    "mesh": "Models/Haven/Foreland/House_Log_Store.hmsh",
+    "name": "House_Log_Store_01",
+    "position": [
+     -31.0,
+     0.088,
+     18.5
+    ],
+    "rotation": [
+     0.99255,
+     -0.0,
+     -0.12187,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bar.hmsh",
+    "name": "SM_hc_Bar_01",
+    "position": [
+     -33.134,
+     0.108,
+     19.205
+    ],
+    "rotation": [
+     0.78801,
+     0.0,
+     0.61566,
+     0.0
+    ],
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Barrel_A.hmsh",
+    "name": "FL_Barrel_A_02",
+    "position": [
+     -34.54,
+     0.108,
+     20.297
+    ],
+    "rotation": [
+     0.99255,
+     -0.0,
+     -0.12187,
+     -0.0
+    ],
+    "scale": 1.2
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Barrel_A.hmsh",
+    "name": "FL_Barrel_A_03",
+    "position": [
+     -33.788,
+     0.108,
+     21.0
+    ],
+    "rotation": [
+     0.97437,
+     0.0,
+     0.22495,
+     0.0
+    ],
+    "scale": 1.2
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_DinnerTable_A.hmsh",
+    "name": "SM_hc_DinnerTable_A_02",
+    "position": [
+     -29.787,
+     0.108,
+     19.421
+    ],
+    "rotation": [
+     0.99255,
+     -0.0,
+     -0.12187,
+     -0.0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Chair_01.hmsh",
+    "name": "Chair_01_03",
+    "position": [
+     -29.496,
+     0.108,
+     18.257
+    ],
+    "rotation": [
+     0.12187,
+     0.0,
+     0.99255,
+     0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Chair_01.hmsh",
+    "name": "Chair_01_04",
+    "position": [
+     -29.98,
+     0.108,
+     20.609
+    ],
+    "rotation": [
+     0.99255,
+     -0.0,
+     -0.12187,
+     -0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern_02",
+    "position": [
+     -31.0,
+     2.138,
+     18.5
+    ],
+    "rotation": [
+     0.99255,
+     -0.0,
+     -0.12187,
+     -0.0
+    ],
+    "scale": 0.5
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Awning.hmsh",
+    "name": "FL_Awning_02",
+    "position": [
+     -26.731,
+     -0.192,
+     19.771
+    ],
+    "rotation": [
+     0.78801,
+     0.0,
+     0.61566,
+     0.0
+    ],
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Table.hmsh",
+    "name": "FL_Table_02",
+    "position": [
+     -25.675,
+     -0.249,
+     20.91
+    ],
+    "rotation": [
+     0.78801,
+     0.0,
+     0.61566,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Bench.hmsh",
+    "name": "FL_Bench_02",
+    "position": [
+     -24.85,
+     -0.232,
+     21.115
+    ],
+    "rotation": [
+     0.78801,
+     0.0,
+     0.61566,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Bench.hmsh",
+    "name": "FL_Bench_03",
+    "position": [
+     -26.5,
+     -0.262,
+     20.704
+    ],
+    "rotation": [
+     0.78801,
+     0.0,
+     0.61566,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Table.hmsh",
+    "name": "FL_Table_03",
+    "position": [
+     -24.453,
+     -0.223,
+     16.01
+    ],
+    "rotation": [
+     0.76041,
+     0.0,
+     0.64945,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Bench.hmsh",
+    "name": "FL_Bench_04",
+    "position": [
+     -23.628,
+     -0.183,
+     16.216
+    ],
+    "rotation": [
+     0.76041,
+     0.0,
+     0.64945,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Bench.hmsh",
+    "name": "FL_Bench_05",
+    "position": [
+     -25.278,
+     -0.252,
+     15.804
+    ],
+    "rotation": [
+     0.76041,
+     0.0,
+     0.64945,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Jug_02.hmsh",
+    "name": "Jug_02_01",
+    "position": [
+     -25.832,
+     0.614,
+     21.334
+    ],
+    "rotation": [
+     0.99255,
+     -0.0,
+     -0.12187,
+     -0.0
+    ],
+    "scale": 0.5
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Jug_01.hmsh",
+    "name": "Jug_01_02",
+    "position": [
+     -24.477,
+     0.633,
+     16.313
+    ],
+    "rotation": [
+     0.99255,
+     -0.0,
+     -0.12187,
+     -0.0
+    ],
+    "scale": 0.45
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Basket_01.hmsh",
+    "name": "Basket_01_03",
+    "position": [
+     -25.567,
+     -0.272,
+     18.206
+    ],
+    "rotation": [
+     0.97437,
+     0.0,
+     0.22495,
+     0.0
+    ],
+    "scale": 0.8
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Barrel_A.hmsh",
+    "name": "FL_Barrel_A_04",
+    "position": [
+     -27.116,
+     -0.242,
+     23.178
+    ],
+    "rotation": [
+     0.99255,
+     -0.0,
+     -0.12187,
+     -0.0
+    ],
+    "scale": 1.25
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Barrel_B.hmsh",
+    "name": "FL_Barrel_B_01",
+    "position": [
+     -26.364,
+     -0.217,
+     23.469
+    ],
+    "rotation": [
+     0.88295,
+     0.0,
+     0.46947,
+     0.0
+    ],
+    "scale": 1.15
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Well_Fieldstone_01.hmsh",
+    "name": "Well_Fieldstone_01_01",
+    "position": [
+     -26.2,
+     -0.292,
+     -3.8
+    ],
+    "rotation": [
+     0.98481,
+     0.0,
+     0.17365,
+     0.0
+    ],
+    "scale": 1.1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Well_Frame.hmsh",
+    "name": "FL_Well_Frame_01",
+    "position": [
+     -26.2,
+     -0.312,
+     -3.8
+    ],
+    "rotation": [
+     0.98481,
+     0.0,
+     0.17365,
+     0.0
+    ],
+    "scale": 1.1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Bucket_Water_01.hmsh",
+    "name": "Bucket_Water_01_01",
+    "position": [
+     -24.6,
+     -0.299,
+     -3.0
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": 1.2
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Cabbage_Row_01.hmsh",
+    "name": "Cabbage_Row_01_01",
+    "position": [
+     -61.5,
+     -0.398,
+     -13.8
+    ],
+    "rotation": [
+     0.682,
+     0.0,
+     0.73135,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Cabbage_Row_02.hmsh",
+    "name": "Cabbage_Row_02_01",
+    "position": [
+     -57.0,
+     -0.341,
+     -14.1
+    ],
+    "rotation": [
+     0.682,
+     0.0,
+     0.73135,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Turnip_Row_01.hmsh",
+    "name": "Turnip_Row_01_01",
+    "position": [
+     -61.5,
+     -0.399,
+     -12.2
+    ],
+    "rotation": [
+     0.682,
+     0.0,
+     0.73135,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Turnip_Row_02.hmsh",
+    "name": "Turnip_Row_02_01",
+    "position": [
+     -57.0,
+     -0.374,
+     -12.5
+    ],
+    "rotation": [
+     0.682,
+     0.0,
+     0.73135,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Cabbage_Row_02.hmsh",
+    "name": "Cabbage_Row_02_02",
+    "position": [
+     -61.5,
+     -0.405,
+     -10.6
+    ],
+    "rotation": [
+     0.682,
+     0.0,
+     0.73135,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Cabbage_Row_01.hmsh",
+    "name": "Cabbage_Row_01_02",
+    "position": [
+     -57.0,
+     -0.409,
+     -10.9
+    ],
+    "rotation": [
+     0.682,
+     0.0,
+     0.73135,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Sunflowers_01.hmsh",
+    "name": "Sunflowers_01_01",
+    "position": [
+     -64.2,
+     -0.348,
+     -16.4
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Sunflowers_01.hmsh",
+    "name": "Sunflowers_01_02",
+    "position": [
+     -62.2,
+     -0.348,
+     -16.4
+    ],
+    "rotation": [
+     0.99905,
+     0.0,
+     0.04362,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Sunflowers_01.hmsh",
+    "name": "Sunflowers_01_03",
+    "position": [
+     -60.0,
+     -0.293,
+     -16.4
+    ],
+    "rotation": [
+     0.99619,
+     0.0,
+     0.08716,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Sunflowers_01.hmsh",
+    "name": "Sunflowers_01_04",
+    "position": [
+     -58.2,
+     -0.236,
+     -16.4
+    ],
+    "rotation": [
+     0.99144,
+     0.0,
+     0.13053,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Bee_Skeps_01.hmsh",
+    "name": "Bee_Skeps_01_01",
+    "position": [
+     -65.6,
+     0.019,
+     -3.4
+    ],
+    "rotation": [
+     0.64279,
+     -0.0,
+     -0.76604,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Clothesline_01.hmsh",
+    "name": "Clothesline_01_01",
+    "position": [
+     -58.5,
+     -0.315,
+     -1.5
+    ],
+    "rotation": [
+     0.99452,
+     0.0,
+     0.10453,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Scarecrow_01.hmsh",
+    "name": "Scarecrow_01_01",
+    "position": [
+     -59.4,
+     -0.405,
+     -8.4
+    ],
+    "rotation": [
+     -0.17365,
+     0.0,
+     0.98481,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_A.hmsh",
+    "name": "FL_Fence_A_01",
+    "position": [
+     -51.0,
+     -0.38,
+     -4.4
+    ],
+    "rotation": [
+     0.68835,
+     0.0,
+     0.72537,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_B.hmsh",
+    "name": "FL_Fence_B_01",
+    "position": [
+     -51.157,
+     -0.394,
+     -7.396
+    ],
+    "rotation": [
+     0.68835,
+     0.0,
+     0.72537,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_A.hmsh",
+    "name": "FL_Fence_A_02",
+    "position": [
+     -51.314,
+     -0.531,
+     -10.392
+    ],
+    "rotation": [
+     0.68835,
+     0.0,
+     0.72537,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_B.hmsh",
+    "name": "FL_Fence_B_02",
+    "position": [
+     -51.471,
+     -0.301,
+     -13.388
+    ],
+    "rotation": [
+     0.68835,
+     0.0,
+     0.72537,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_End.hmsh",
+    "name": "FL_Fence_End_01",
+    "position": [
+     -51.628,
+     -0.094,
+     -16.384
+    ],
+    "rotation": [
+     0.68835,
+     0.0,
+     0.72537,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_B.hmsh",
+    "name": "FL_Fence_B_03",
+    "position": [
+     -54.2,
+     0.063,
+     -18.6
+    ],
+    "rotation": [
+     0.05234,
+     0.0,
+     0.99863,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_A.hmsh",
+    "name": "FL_Fence_A_03",
+    "position": [
+     -57.184,
+     -0.029,
+     -18.914
+    ],
+    "rotation": [
+     0.05234,
+     0.0,
+     0.99863,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_B.hmsh",
+    "name": "FL_Fence_B_04",
+    "position": [
+     -60.167,
+     -0.156,
+     -19.227
+    ],
+    "rotation": [
+     0.05234,
+     0.0,
+     0.99863,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_A.hmsh",
+    "name": "FL_Fence_A_04",
+    "position": [
+     -63.151,
+     -0.273,
+     -19.541
+    ],
+    "rotation": [
+     0.05234,
+     0.0,
+     0.99863,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_End.hmsh",
+    "name": "FL_Fence_End_02",
+    "position": [
+     -66.134,
+     -0.248,
+     -19.854
+    ],
+    "rotation": [
+     0.05234,
+     0.0,
+     0.99863,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Rib_Gate.hmsh",
+    "name": "FL_Rib_Gate_01",
+    "position": [
+     12.5,
+     0.84,
+     -4.5
+    ],
+    "rotation": [
+     0.71934,
+     0.0,
+     0.69466,
+     0.0
+    ],
+    "scale": 0.98
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_A.hmsh",
+    "name": "FL_Fence_A_05",
+    "position": [
+     12.7,
+     0.768,
+     -0.8
+    ],
+    "rotation": [
+     0.71934,
+     -0.0,
+     -0.69466,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_B.hmsh",
+    "name": "FL_Fence_B_05",
+    "position": [
+     12.805,
+     0.665,
+     2.198
+    ],
+    "rotation": [
+     0.71934,
+     -0.0,
+     -0.69466,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_A.hmsh",
+    "name": "FL_Fence_A_06",
+    "position": [
+     12.909,
+     0.288,
+     5.196
+    ],
+    "rotation": [
+     0.71934,
+     -0.0,
+     -0.69466,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_End.hmsh",
+    "name": "FL_Fence_End_03",
+    "position": [
+     13.014,
+     0.251,
+     8.195
+    ],
+    "rotation": [
+     0.71934,
+     -0.0,
+     -0.69466,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_B.hmsh",
+    "name": "FL_Fence_B_06",
+    "position": [
+     12.2,
+     0.618,
+     -17.2
+    ],
+    "rotation": [
+     0.71934,
+     -0.0,
+     -0.69466,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_A.hmsh",
+    "name": "FL_Fence_A_07",
+    "position": [
+     12.305,
+     0.756,
+     -14.202
+    ],
+    "rotation": [
+     0.71934,
+     -0.0,
+     -0.69466,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_B.hmsh",
+    "name": "FL_Fence_B_07",
+    "position": [
+     12.409,
+     0.815,
+     -11.204
+    ],
+    "rotation": [
+     0.71934,
+     -0.0,
+     -0.69466,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_End.hmsh",
+    "name": "FL_Fence_End_04",
+    "position": [
+     12.514,
+     0.848,
+     -8.205
+    ],
+    "rotation": [
+     0.71934,
+     -0.0,
+     -0.69466,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_B.hmsh",
+    "name": "FL_Fence_B_08",
+    "position": [
+     13.4,
+     0.317,
+     9.6
+    ],
+    "rotation": [
+     0.99756,
+     -0.0,
+     -0.06976,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_A.hmsh",
+    "name": "FL_Fence_A_08",
+    "position": [
+     16.371,
+     0.447,
+     10.018
+    ],
+    "rotation": [
+     0.99756,
+     -0.0,
+     -0.06976,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Fence_End.hmsh",
+    "name": "FL_Fence_End_05",
+    "position": [
+     19.342,
+     0.515,
+     10.435
+    ],
+    "rotation": [
+     0.99756,
+     -0.0,
+     -0.06976,
+     -0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Wagon_Red.hmsh",
+    "name": "FL_Wagon_Red_01",
+    "position": [
+     24.5,
+     0.578,
+     -14.4
+    ],
+    "rotation": [
+     0.06976,
+     0.0,
+     0.99756,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Wagon_Ochre.hmsh",
+    "name": "FL_Wagon_Ochre_01",
+    "position": [
+     30.4,
+     0.581,
+     -15.4
+    ],
+    "rotation": [
+     -0.05234,
+     0.0,
+     0.99863,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Wagon_Open.hmsh",
+    "name": "FL_Wagon_Open_01",
+    "position": [
+     33.5,
+     0.581,
+     1.0
+    ],
+    "rotation": [
+     -0.30071,
+     0.0,
+     0.95372,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Wheel.hmsh",
+    "name": "FL_Wheel_01",
+    "position": [
+     38.8,
+     0.608,
+     -9.6
+    ],
+    "rotation": [
+     0.98481,
+     0.0,
+     0.17365,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Wheel.hmsh",
+    "name": "FL_Wheel_02",
+    "position": [
+     47.0,
+     0.764,
+     -9.4
+    ],
+    "rotation": [
+     0.64279,
+     0.0,
+     0.76604,
+     0.0
+    ],
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/Haven/Foreland/House_Log_Cabin.hmsh",
+    "name": "House_Log_Cabin_02",
+    "position": [
+     44.0,
+     1.061,
+     7.5
+    ],
+    "rotation": [
+     0.85717,
+     0.0,
+     0.51504,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bed_A.hmsh",
+    "name": "SM_hc_Bed_A_02",
+    "position": [
+     45.389,
+     1.141,
+     10.107
+    ],
+    "rotation": [
+     0.85717,
+     0.0,
+     0.51504,
+     0.0
+    ],
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Wardrobe.hmsh",
+    "name": "SM_hc_Wardrobe_02",
+    "position": [
+     47.763,
+     1.091,
+     6.386
+    ],
+    "rotation": [
+     0.85717,
+     0.0,
+     0.51504,
+     0.0
+    ],
+    "scale": 0.82
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_DinnerTable_A.hmsh",
+    "name": "SM_hc_DinnerTable_A_03",
+    "position": [
+     41.43,
+     1.091,
+     8.286
+    ],
+    "rotation": [
+     0.75471,
+     0.0,
+     0.65606,
+     0.0
+    ],
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Chair_01.hmsh",
+    "name": "Chair_01_05",
+    "position": [
+     41.449,
+     1.091,
+     9.315
+    ],
+    "rotation": [
+     0.48481,
+     0.0,
+     0.87462,
+     0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Chair_01.hmsh",
+    "name": "Chair_01_06",
+    "position": [
+     41.323,
+     1.091,
+     7.209
+    ],
+    "rotation": [
+     0.87462,
+     -0.0,
+     -0.48481,
+     -0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Stove.hmsh",
+    "name": "SM_hc_Stove_02",
+    "position": [
+     45.903,
+     1.041,
+     5.092
+    ],
+    "rotation": [
+     0.85717,
+     0.0,
+     0.51504,
+     0.0
+    ],
+    "scale": 0.62
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Jug_01.hmsh",
+    "name": "Jug_01_03",
+    "position": [
+     41.066,
+     2.061,
+     8.545
+    ],
+    "rotation": [
+     0.85717,
+     0.0,
+     0.51504,
+     0.0
+    ],
+    "scale": 0.4
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh",
+    "name": "SM_hc_WoodBarrel_02",
+    "position": [
+     42.866,
+     1.091,
+     3.669
+    ],
+    "rotation": [
+     0.85717,
+     0.0,
+     0.51504,
+     0.0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern_03",
+    "position": [
+     44.0,
+     3.151,
+     7.5
+    ],
+    "rotation": [
+     0.85717,
+     0.0,
+     0.51504,
+     0.0
+    ],
+    "scale": 0.5
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Bench.hmsh",
+    "name": "FL_Bench_06",
+    "position": [
+     37.832,
+     0.594,
+     7.278
+    ],
+    "rotation": [
+     -0.51504,
+     0.0,
+     0.85717,
+     0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/Haven/Foreland/House_Smithy_Shelter.hmsh",
+    "name": "House_Smithy_Shelter_01",
+    "position": [
+     43.0,
+     0.775,
+     -14.0
+    ],
+    "rotation": [
+     0.75471,
+     0.0,
+     0.65606,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Anvil.hmsh",
+    "name": "SM_hc_Anvil_01",
+    "position": [
+     42.573,
+     0.74,
+     -15.272
+    ],
+    "rotation": [
+     0.75471,
+     0.0,
+     0.65606,
+     0.0
+    ],
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WorkBench.hmsh",
+    "name": "SM_hc_WorkBench_01",
+    "position": [
+     43.795,
+     0.734,
+     -12.474
+    ],
+    "rotation": [
+     0.06976,
+     0.0,
+     0.99756,
+     0.0
+    ],
+    "scale": 0.85
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Barrel_A.hmsh",
+    "name": "FL_Barrel_A_05",
+    "position": [
+     44.467,
+     0.764,
+     -15.814
+    ],
+    "rotation": [
+     0.75471,
+     0.0,
+     0.65606,
+     0.0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Brazier_A.hmsh",
+    "name": "SM_hc_Brazier_A_01",
+    "position": [
+     41.269,
+     0.668,
+     -10.305
+    ],
+    "rotation": [
+     0.75471,
+     0.0,
+     0.65606,
+     0.0
+    ],
+    "scale": 1.15
+   },
+   {
+    "mesh": "Particles/Haven_BrazierFlame.hpar",
+    "name": "Haven_BrazierFlame.hpar_01",
+    "position": [
+     41.269,
+     1.088,
+     -10.305
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": 0.8
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Barrel_A.hmsh",
+    "name": "FL_Barrel_A_06",
+    "position": [
+     -22.6,
+     -0.278,
+     -7.4
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": 1.2
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Barrel_A.hmsh",
+    "name": "FL_Barrel_A_07",
+    "position": [
+     -23.6,
+     -0.337,
+     -8.1
+    ],
+    "rotation": [
+     0.93969,
+     0.0,
+     0.34202,
+     0.0
+    ],
+    "scale": 1.2
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Crate.hmsh",
+    "name": "FL_Crate_01",
+    "position": [
+     -21.9,
+     -0.208,
+     -6.4
+    ],
+    "rotation": [
+     0.97815,
+     0.0,
+     0.20791,
+     0.0
+    ],
+    "scale": 0.95
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_Seat.hmsh",
+    "name": "Felled_Log_Seat_01",
+    "position": [
+     -29.6,
+     -0.112,
+     5.2
+    ],
+    "rotation": [
+     0.99144,
+     0.0,
+     0.13053,
+     0.0
+    ],
+    "scale": 1.2
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_Seat.hmsh",
+    "name": "Felled_Log_Seat_02",
+    "position": [
+     -32.6,
+     -0.112,
+     3.6
+    ],
+    "rotation": [
+     0.79335,
+     0.0,
+     0.60876,
+     0.0
+    ],
+    "scale": 1.1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Boat_Shed.hmsh",
+    "name": "FL_Boat_Shed_01",
+    "position": [
+     28.5,
+     0.323,
+     14.0
+    ],
+    "rotation": [
+     0.73135,
+     0.0,
+     0.682,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Farm/Straw_Ring_01.hmsh",
+    "name": "Straw_Ring_01_01",
+    "position": [
+     29.106,
+     0.357,
+     13.942
+    ],
+    "rotation": [
+     0.52992,
+     0.0,
+     0.84805,
+     0.0
+    ],
+    "scale": 0.72
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Trough_Water_01.hmsh",
+    "name": "Trough_Water_01_01",
+    "position": [
+     29.878,
+     0.465,
+     11.49
+    ],
+    "rotation": [
+     0.73135,
+     0.0,
+     0.682,
+     0.0
+    ],
+    "scale": 1.1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Haystack_A.hmsh",
+    "name": "SM_hc_Haystack_A_01",
+    "position": [
+     26.728,
+     0.514,
+     10.668
+    ],
+    "rotation": [
+     0.45399,
+     0.0,
+     0.89101,
+     0.0
+    ],
+    "scale": 0.62
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Haystack_C.hmsh",
+    "name": "SM_hc_Haystack_C_01",
+    "position": [
+     21.6,
+     0.579,
+     5.4
+    ],
+    "rotation": [
+     0.99144,
+     0.0,
+     0.13053,
+     0.0
+    ],
+    "scale": 0.8
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Trough_Water_01.hmsh",
+    "name": "Trough_Water_01_02",
+    "position": [
+     17.4,
+     0.574,
+     3.4
+    ],
+    "rotation": [
+     0.99905,
+     0.0,
+     0.04362,
+     0.0
+    ],
+    "scale": 1.2
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_horseStand.hmsh",
+    "name": "SM_hc_horseStand_01",
+    "position": [
+     17.5,
+     0.604,
+     -9.6
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     0.70711,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_horseStand.hmsh",
+    "name": "SM_hc_horseStand_02",
+    "position": [
+     19.9,
+     0.588,
+     -9.6
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     0.70711,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Crate.hmsh",
+    "name": "FL_Crate_02",
+    "position": [
+     36.4,
+     0.655,
+     -18.2
+    ],
+    "rotation": [
+     0.99619,
+     0.0,
+     0.08716,
+     0.0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Crate.hmsh",
+    "name": "FL_Crate_03",
+    "position": [
+     37.5,
+     0.664,
+     -17.6
+    ],
+    "rotation": [
+     0.90631,
+     0.0,
+     0.42262,
+     0.0
+    ],
+    "scale": 0.9
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Crate.hmsh",
+    "name": "FL_Crate_04",
+    "position": [
+     23.2,
+     0.58,
+     -9.0
+    ],
+    "rotation": [
+     0.96593,
+     0.0,
+     0.25882,
+     0.0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Barrel_A.hmsh",
+    "name": "FL_Barrel_A_08",
+    "position": [
+     38.1,
+     0.696,
+     -19.1
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": 1.2
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Plank_Stack_01.hmsh",
+    "name": "Plank_Stack_01_01",
+    "position": [
+     48.8,
+     0.845,
+     0.6
+    ],
+    "rotation": [
+     0.24192,
+     0.0,
+     0.9703,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Plank_Stack_02.hmsh",
+    "name": "Plank_Stack_02_01",
+    "position": [
+     48.6,
+     0.822,
+     -17.8
+    ],
+    "rotation": [
+     0.75471,
+     0.0,
+     0.65606,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Signpost.hmsh",
+    "name": "FL_Signpost_01",
+    "position": [
+     -20.6,
+     -0.139,
+     95.2
+    ],
+    "rotation": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": 1
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Bench.hmsh",
+    "name": "FL_Bench_07",
+    "position": [
+     -115.4,
+     0.124,
+     46.6
+    ],
+    "rotation": [
+     0.74314,
+     -0.0,
+     -0.66913,
+     -0.0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/Haven/Foreland/FL_Bench.hmsh",
+    "name": "FL_Bench_08",
+    "position": [
+     -119.6,
+     0.14,
+     43.2
+    ],
+    "rotation": [
+     0.99863,
+     0.0,
+     0.05234,
+     0.0
+    ],
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/Felled_Log_Seat.hmsh",
+    "name": "Felled_Log_Seat_03",
+    "position": [
+     -124.6,
+     0.501,
+     50.2
+    ],
+    "rotation": [
+     0.81915,
+     0.0,
+     0.57358,
+     0.0
+    ],
+    "scale": 1.3
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_A.hmsh",
+    "name": "SM_hc_WoodLantern_A_01",
+    "position": [
+     5.0,
+     0.039,
+     -9.6
+    ],
+    "rotation": [
+     0.70711,
+     -0.0,
+     -0.70711,
+     -0.0
+    ],
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_A.hmsh",
+    "name": "SM_hc_WoodLantern_A_02",
+    "position": [
+     -13.4,
+     -0.119,
+     6.0
+    ],
+    "rotation": [
+     0.70711,
+     0.0,
+     0.70711,
+     0.0
+    ],
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_A.hmsh",
+    "name": "SM_hc_WoodLantern_A_03",
+    "position": [
+     23.0,
+     0.179,
+     -37.4
+    ],
+    "rotation": [
+     0.86603,
+     -0.0,
+     -0.5,
+     -0.0
+    ],
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_A.hmsh",
+    "name": "SM_hc_WoodLantern_A_04",
+    "position": [
+     -23.842,
+     -0.13,
+     24.098
+    ],
+    "rotation": [
+     0.25882,
+     0.0,
+     0.96593,
+     0.0
+    ],
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodLantern_A.hmsh",
+    "name": "SM_hc_WoodLantern_A_05",
+    "position": [
+     -28.9,
+     -0.316,
+     -6.6
+    ],
+    "rotation": [
+     0.93969,
+     -0.0,
+     -0.34202,
+     -0.0
+    ],
+    "scale": 0.92
+   },
+   {
+    "mesh": "Models/FalwynPlains/Props/Village/Lantern.hmsh",
+    "name": "Lantern_04",
+    "position": [
+     -24.815,
+     1.46,
+     18.496
+    ],
+    "rotation": [
+     0.99255,
+     -0.0,
+     -0.12187,
+     -0.0
+    ],
+    "scale": 0.42
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     -33.5,
+     2.231,
+     -16.5
+    ],
+    "intensity": 1.8,
+    "range": 7.5,
+    "fogScattering": 0.3,
+    "flicker": 0.12
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     -31.0,
+     2.188,
+     18.5
+    ],
+    "intensity": 1.8,
+    "range": 7.5,
+    "fogScattering": 0.3,
+    "flicker": 0.12
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     44.0,
+     3.261,
+     7.5
+    ],
+    "intensity": 1.8,
+    "range": 7.5,
+    "fogScattering": 0.3,
+    "flicker": 0.12
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     41.269,
+     1.548,
+     -10.305
+    ],
+    "intensity": 1.6,
+    "range": 6,
+    "fogScattering": 0.3,
+    "flicker": 0.2
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     5.0,
+     2.765,
+     -10.65
+    ],
+    "intensity": 3.0,
+    "range": 11.5,
+    "fogScattering": 0.3,
+    "flicker": 0.12
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     -13.4,
+     2.626,
+     7.05
+    ],
+    "intensity": 3.0,
+    "range": 11.5,
+    "fogScattering": 0.3,
+    "flicker": 0.12
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     22.475,
+     2.878,
+     -38.309
+    ],
+    "intensity": 3.0,
+    "range": 11.5,
+    "fogScattering": 0.3,
+    "flicker": 0.12
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     -22.932,
+     2.671,
+     24.623
+    ],
+    "intensity": 3.0,
+    "range": 11.5,
+    "fogScattering": 0.3,
+    "flicker": 0.12
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     -29.704,
+     2.433,
+     -7.275
+    ],
+    "intensity": 3.0,
+    "range": 11.5,
+    "fogScattering": 0.3,
+    "flicker": 0.12
+   },
+   {
+    "type": "omni",
+    "color": "ffff9439",
+    "position": [
+     -24.233,
+     1.666,
+     18.641
+    ],
+    "intensity": 2.6,
+    "range": 9,
+    "fogScattering": 0.3,
+    "flicker": 0.15
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/Haven/Foreland/Haven_Foreland.hwmo",
+   "uniqueId": "6421907735528115002",
+   "name": "Haven Foreland",
+   "category": "Haven",
+   "position": [
+    -575.0,
+    0.0,
+    1698.0
+   ],
+   "yaw": 0
+  }
+ ]
+}
