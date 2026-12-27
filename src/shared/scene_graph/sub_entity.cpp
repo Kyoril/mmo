@@ -35,7 +35,7 @@ namespace mmo
 
 	float SubEntity::GetOpacity() const
 	{
-		return m_parent.GetOpacity();
+		return m_parent.GetOpacity() * m_parent.GetCameraOpacity();
 	}
 
 	bool SubEntity::IsExcludedFromDepthPrepass() const

@@ -1127,6 +1127,7 @@ namespace mmo
 			// the batched animation pass) — main thread only.
 			const std::vector<String>& hidden = RenderDebugFilter::hiddenInShadows;
 			queue.SetMergingFigureParts(s_figureShadowMerging);
+			queue.SetQueueingShadowCasters(true);
 			for (size_t i = 0; i < casters.size(); ++i)
 			{
 				if (casterVisible[i] && (hidden.empty() || !RenderDebugFilter::Contains(hidden, casters[i]->GetMovableType())))
@@ -1137,6 +1138,7 @@ namespace mmo
 
 			// The view passes share the queue and need every part with its own material
 			queue.SetMergingFigureParts(false);
+			queue.SetQueueingShadowCasters(false);
 		}
 
 		RenderQueuedShadowCasters(cascadeCamera, kind);

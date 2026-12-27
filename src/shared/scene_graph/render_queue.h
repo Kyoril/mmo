@@ -251,6 +251,7 @@ namespace mmo
 		uint8 m_defaultGroup;
 		uint16 m_defaultRenderablePriority;
 		bool m_mergingFigureParts { false };
+		bool m_queueingShadowCasters { false };
 
 	public:
 		RenderQueue();
@@ -264,6 +265,12 @@ namespace mmo
 
 		/// @brief Whether figures queue their opaque parts as one draw.
 		[[nodiscard]] bool IsMergingFigureParts() const { return m_mergingFigureParts; }
+
+		/// @brief Tells objects that they are queued for a shadow map instead of a view.
+		void SetQueueingShadowCasters(const bool enable) { m_queueingShadowCasters = enable; }
+
+		/// @brief Whether objects are queued for a shadow map.
+		[[nodiscard]] bool IsQueueingShadowCasters() const { return m_queueingShadowCasters; }
 
 		void AddRenderable(Renderable& renderable, uint8 groupId, uint16 priority);
 
