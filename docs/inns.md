@@ -35,10 +35,18 @@ Put a waypoint without a waiting time on the floor beside the seat, at most 1.5 
 after it. The step between the two is taken at once. Without them the creature walks over the bench or gets up standing
 on the chair.
 
-Both need a waiting time. **Sitting / Sleeping Pose** (`defaultemote`) of the spawn picks how it sits: the pose
-variant "Chair Sit" (emote 13, clip `SitChairLoop` on both human rigs) sits on a chair with the feet on the floor,
-without it a unit sits on the ground. Give the position on the floor in the middle of the seat; the client lifts the
-figure onto the seat. The clip fits seats of about half a metre.
+Both need a waiting time. **Sitting / Sleeping Pose** (`defaultemote`) of the spawn picks how it sits. Without one a unit
+sits on the ground. For chairs there are three pose variants, each a loop of about 15 seconds with looks, shifts of
+weight and gestures, on both human rigs:
+
+| Emote | Clip | For |
+|---|---|---|
+| 13 Chair Sit | `SitChairLoop` | leaning back; needs a backrest |
+| 14 Chair Lean Forward | `SitChairLeanLoop` | elbows on the knees, by a fire or on a bench |
+| 15 Table Sit | `SitTableLoop` | forearms on a table; the edge about 0.3 m in front of the middle of the seat |
+
+Give the position on the floor in the middle of the seat; the client lifts the figure onto the seat. The clips fit
+seats of about half a metre. Players cannot choose these poses.
 
 ## Fires and smoke
 

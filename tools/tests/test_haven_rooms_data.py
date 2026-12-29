@@ -59,7 +59,7 @@ def mesh_triangles(path):
 def placed(refs, offset):
 	"""Triangles of the references in the house's space, and which of them are two-sided (window glass)."""
 	triangles, glass = [np.zeros((0, 3, 3))], [np.zeros(0, bool)]
-	for ref in refs:
+	for ref in (ref for ref in refs if ref.mesh.endswith(".hmsh")):  # smoke hides nothing
 		if ref.visible:
 			mesh, two_sided = mesh_triangles(ref.mesh)
 			mesh = mesh @ (rotation_matrix(ref.rotation) * np.array(ref.scale)).T + np.array(ref.position) - offset
