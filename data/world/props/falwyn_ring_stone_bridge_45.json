@@ -1,0 +1,40 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Seenland/Site_Meres_Steinbruecke.hwmo",
+  "name": "Meres Steinbrücke",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Seenland/Stone_Bridge.hmsh",
+    "name": "Stone_Bridge 0",
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": 1.0,
+    "yaw": 0.0
+   }
+  ],
+  "lights": []
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Seenland/Site_Meres_Steinbruecke.hwmo",
+   "uniqueId": "7861010602482883731",
+   "name": "Meres Steinbrücke",
+   "category": "falwyn_ring",
+   "position": [
+    -459.0,
+    0.0,
+    2492.75
+   ],
+   "rotation": [
+    0.999434,
+    0.0,
+    -0.033651,
+    0.0
+   ]
+  }
+ ]
+}
