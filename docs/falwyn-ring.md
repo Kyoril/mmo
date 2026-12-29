@@ -241,6 +241,42 @@ piece, which only take effect inside its outline. Things to know before you buil
   Rule: within 1.3 m beside the middle line no ground steeper than 43 degrees. The way round the lake broke it at the foot of a bank.
 - **No grass inside buildings that stand on terrain**: their ground gets the texture of a trail (`MageTower`, radius 7).
 
+## The composed fields of the Grainlands
+
+The Grainlands are rebuilt the same way, but bounded by hedges, field edges and terraces instead of rock and wood. The first
+piece, "Kornland Mitte", is the sample for the region (x −2046…−1452, z 446…1318): the crossroads with the granaries, the
+way up to the mill, the threshing floor and the fields between them.
+
+| Room | At (x, z) | What to look at |
+|---|---|---|
+| Crossroads | −1600 / 1150 | a signpost under an old oak, three granaries, a hay wagon |
+| Mill way | −1700 / 990 | a lane between hedges with a poplar row, the mill always ahead |
+| Threshing floor | −1835 / 905 | the barn, its trodden yard, a wagon with hay |
+| Terraces | −1780 / 700 | grain on steps that follow the hill, dry stone walls below them |
+| Mill hill | −1908 / 628 | the great mill, 51 m tall on a hill 40 m above the crossroads; the landmark of the region |
+
+- **A field is a control** (`WheatField`, `GreenWheatField`, `StubbleField`, `SunflowerField`, `PloughedField`) with a soil of its
+  own (`Ring_Korn_*.hmi`). `HedgeLine` and `DryWallLine` draw its bounds, `FieldMeadow` is the grass with flowers between
+  fields. All of them are nodes of `RingLand` and rebuild with their sector.
+- **Keep fields inside the polygon of their sector.** The graph of the waters owns a corridor along the brook, where
+  `RingLand` plants nothing: grain ends there in a stepped line. The bank belongs to the waters.
+- **A tile has one ground material.** Two fields never meet in one tile without a way or a meadow between them. Yards are
+  painted on the layer of the ways (layer 3 of the `…_Weg` materials), dry earth on layer 1 stays invisible under grass.
+- **Every way ends in the middle of the way it leaves**, and its first metres point along the slope. The lower way first
+  turned back on itself at the mill and became steeper than a path may be.
+- **Walls, wood and plaster of the town turn black in the shade.** The buildings here use `Dreamscape_Opaque.hmat` with
+  `AOIntensity` 0. The stone of the Königsstraße (`Ring_Kingstone_*.hmi`: bridges, milestones, border stones, signposts) uses
+  it now as well, everywhere in the ring.
+- **The light belongs to the look.** Profile 8 has a stronger, warmer sun. A picture of a zone shows the light of the zone the
+  camera came from for 14 s; shorten `transition_seconds` for the picture, never in the data that is committed.
+- **A piece must not show its box on the map.** Shading of the meadows and edges of the fields end in a line that wanders up to
+  130 m. On the ground nobody noticed that the first version stopped at a straight line, on the minimap it was a rectangle.
+- **Hedges have no far levels.** They consist of few large cards, a simplified version saved no triangle.
+- Remove the old instances of a sector before its ground changes. The generator refuses to delete plants whose ground no longer
+  matches its record.
+
+Built plots name their world model in the plan (`"built"`); the test no longer asks for a clearing there.
+
 ## Frame times
 
 GPU time in ms, measured on 2026-12-26 with `mmo_edit --capture-view … --frames 90` at 2560x1440 on an RTX 2080 Ti: the median
@@ -311,6 +347,19 @@ The mountain path on 2026-12-27, Ultra with grass and fog, nothing else running 
 Five of these views cost more than Haven. The two at the foot look through the whole mountain at the old wood behind it, which was
 the larger part before, too: 12.5 of 13.6 and 14.1 of 15.2 million triangles. The client on real servers showed 72 to 179 frames a
 second on all ways of the mountain and the lake, mostly 110 to 140.
+
+The Grainlands on 2026-12-29, Ultra with grass and fog (median of 3 rounds of 60 frames):
+
+| View | GPU |
+|---|---|
+| Haven, from the north | 19.4 |
+| Crossroads | 9.2 |
+| Threshing floor | 9.6 |
+| Mill way, looking up at the mill | 9.0 |
+| Terraces | 9.4 |
+| Bank of the brook, looking up the hill | 11.1 |
+
+Half of Haven, because there is no wood in the distance. The CPU needed 10 to 13 ms there against 19 in Haven.
 
 The most expensive part is the wood in the distance: the G-buffer and the last shadow cascade draw 7 to 17 million triangles
 there. Before you make a wood denser, give its trees a far level (`_LOD3`) or a simpler one.

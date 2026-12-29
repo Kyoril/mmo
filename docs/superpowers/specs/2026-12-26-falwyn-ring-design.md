@@ -281,6 +281,8 @@ Die ersten vier Punkte prüft, soweit es geht, ein Datentest in `tools/tests/`.
 **Probestück:** das Wegkreuz (−1600, 1150) mit Kornspeicher und der Weg hinauf zum Windmühlenhügel (−1900, 620), etwa 600 × 700 m. Es enthält alles, was das Gebiet ausmacht: eine Kreuzung mit
 Wegweiser, eine Pappelallee, Felder in mehreren Zuständen, Hecken, einen Bach mit Brücke und zwei Mühlen auf der Kuppe.
 
+Das Probestück steht seit 2026-12-29 (`docs/falwyn-ring.md`, „The composed fields of the Grainlands“).
+
 **Nach der Freigabe** wird es auf das Gebiet übertragen:
 
 - Felder folgen dem Gelände. Sie sind durch Hecken, Raine und Wege getrennt, und jedes gehört zu einem Hof.
