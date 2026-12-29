@@ -5,17 +5,32 @@
 #include "nameplate_frame.h"
 #include "unit_name_frame.h"
 
+#include "base/profiler.h"
 #include "client_setting_limits.h"
 #include "console/console_var.h"
 #include "frame_ui/frame_mgr.h"
 #include "game_client/game_player_c.h"
 #include "game_client/game_unit_c.h"
 #include "game_client/object_mgr.h"
+#include "scene_graph/camera.h"
+#include "scene_graph/entity.h"
+
+#include <algorithm>
 
 namespace mmo
 {
 	namespace
 	{
+		/// How often per second the sight of each unit is tested. The grace time of the plates hides the delay.
+		constexpr float SightTestsPerSecond = 5.0f;
+
+		/// Upper limit per frame: a test takes about 0.15 ms next to a building. In a crowd every unit then
+		/// waits a little longer for its turn.
+		constexpr float MaxSightTestsPerFrame = 2.0f;
+
+		/// Query flag of buildings, props and terrain: the same geometry that stops the camera.
+		constexpr uint32 SightBlockerMask = 1 << 6;
+
 		/// Reads a boolean console variable, falling back to a default if it doesn't exist.
 		bool GetBoolCVar(const char* name, const bool defaultValue)
 		{
@@ -120,6 +135,8 @@ namespace mmo
 			}
 		}
 
+		UpdateOcclusion(elapsed, camera, filters.hideOccluded);
+
 		for (const auto& [guid, plate] : m_nameplates)
 		{
 			plate->Animate(elapsed);
@@ -167,6 +184,57 @@ namespace mmo
 		return std::nullopt;
 	}
 
+	void NameplateManager::UpdateOcclusion(const float elapsed, const Camera& camera, const bool hideOccluded)
+	{
+		PROFILE_SCOPE("Nameplates::Occlusion");
+
+		const ObjectGuid selectedGuid = ObjectMgr::GetSelectedObjectGuid();
+
+		// Also tests units outside of the view, so turning the camera does not bring up plates of units
+		// that have been behind a wall all along.
+		m_pendingSightTests = hideOccluded
+			? std::min(m_pendingSightTests + elapsed * SightTestsPerSecond * static_cast<float>(m_nameplates.size()), MaxSightTestsPerFrame)
+			: 0.0f;
+		for (; m_pendingSightTests >= 1.0f && !m_nameplates.empty(); m_pendingSightTests -= 1.0f)
+		{
+			auto it = m_nameplates.upper_bound(m_lastSightTest);
+			if (it == m_nameplates.end())
+			{
+				it = m_nameplates.begin();
+			}
+
+			m_lastSightTest = it->first;
+
+			const auto unit = ObjectMgr::Get<GameUnitC>(it->first);
+			if (!unit || unit->IsPlayer() || it->first == selectedGuid)
+			{
+				continue;
+			}
+
+			// Without a model there is nothing to look at yet
+			const Entity* entity = unit->GetEntity();
+			Scene* scene = entity ? entity->GetScene() : nullptr;
+			if (!scene)
+			{
+				continue;
+			}
+
+			const AABB& bounds = entity->GetWorldBoundingBox(true);
+			if (!bounds.IsNull())
+			{
+				it->second->GetOcclusion().SetOccluded(
+					IsOccludedByScene(*scene, camera.GetDerivedPosition(), bounds, SightBlockerMask));
+			}
+		}
+
+		for (const auto& [guid, plate] : m_nameplates)
+		{
+			const auto unit = ObjectMgr::Get<GameUnitC>(guid);
+			const bool alwaysShow = !hideOccluded || guid == selectedGuid || (unit && unit->IsPlayer());
+			plate->GetOcclusion().Update(elapsed, alwaysShow);
+		}
+	}
+
 	void NameplateManager::Clear()
 	{
 		m_nameplates.clear();
@@ -183,6 +251,8 @@ namespace mmo
 		filters.friendlyPlayers = GetBoolCVar("NameplateShowFriendlyPlayers", false);
 		filters.enemyPets = GetBoolCVar("NameplateShowEnemyPets", false);
 		filters.friendlyPets = GetBoolCVar("NameplateShowFriendlyPets", false);
+
+		filters.hideOccluded = GetBoolCVar("NameplateHideOccluded", true);
 
 		if (const ConsoleVar* distanceVar = ConsoleVarMgr::FindConsoleVar("NameplateDistance"))
 		{

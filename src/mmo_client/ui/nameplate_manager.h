@@ -60,6 +60,7 @@ namespace mmo
 			bool enemyPets = false;
 			bool friendlyPets = false;
 			float maxDistance = 40.0f;
+			bool hideOccluded = true;
 		};
 
 		/// Reads the current console variable values.
@@ -67,6 +68,10 @@ namespace mmo
 
 		/// Determines whether the given unit should currently show a nameplate.
 		[[nodiscard]] static bool ShouldShowNameplate(GameUnitC& unit, const GamePlayerC& player, const Filters& filters);
+
+		/// Tests a few units per frame, in turn, for geometry between them and the camera and advances
+		/// the fade of all plates.
+		void UpdateOcclusion(float elapsed, const Camera& camera, bool hideOccluded);
 
 		/// Lazily creates the container frame under the WorldFrame.
 		/// @returns false if the WorldFrame doesn't exist (yet).
@@ -79,6 +84,12 @@ namespace mmo
 
 		/// All active nameplates, keyed by the unit GUID they follow.
 		std::map<ObjectGuid, std::shared_ptr<NameplateFrame>> m_nameplates;
+
+		/// Unit whose sight was tested last. The next test goes on with the unit behind it.
+		ObjectGuid m_lastSightTest = 0;
+
+		/// Sight tests that are due, with the fraction left over from earlier frames.
+		float m_pendingSightTests = 0.0f;
 
 		/// Name text of the selected unit, shown while it has no visible nameplate.
 		std::shared_ptr<UnitNameFrame> m_unitName;

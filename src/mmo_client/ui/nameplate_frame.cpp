@@ -394,7 +394,7 @@ namespace mmo
 			m_highlight->SetOpacity(selected ? 1.0f : NameplateHoverHighlightOpacity);
 		}
 
-		SetOpacity(selected || hovered ? 1.0f : NameplateUnselectedOpacity);
+		SetOpacity((selected || hovered ? 1.0f : NameplateUnselectedOpacity) * m_occlusion.GetOpacity());
 
 		if (m_cutsceneIcon)
 		{
@@ -512,6 +512,13 @@ namespace mmo
 	{
 		const auto unit = ObjectMgr::Get<GameUnitC>(m_unitGuid);
 		if (!unit || !m_camera)
+		{
+			SetVisible(false);
+			return;
+		}
+
+		// A faded out plate must not catch clicks either
+		if (m_occlusion.GetOpacity() <= 0.0f)
 		{
 			SetVisible(false);
 			return;
