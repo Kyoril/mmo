@@ -29,9 +29,9 @@ Main thread is the share of one core: hub and workers do their work on one threa
 |---|---|---|---|---|---|
 | 1,000 | one | | 4 % | 60 MB | 17 |
 | 5,000 | one | | 16 % | 240 MB | 83 |
-| 10,000 | one, or a hub and 2 workers | 12 % | 40 % in one process, 17 % each with two workers | 450 MB, or 510 MB | 167 |
-| 50,000 | a hub and 10 workers | OPEN | 17 % \* | OPEN | 830 \* |
-| 100,000 | a hub and 20 workers | OPEN | 17 % \* | OPEN | 1,700 \* |
+| 10,000 | one, or a hub and 2 workers | 1 % | 40 to 45 % in one process, 17 to 20 % each with two workers | 450 MB, or 510 MB | 167 |
+| 50,000 | a hub and 10 workers | 12 % | 17 to 20 % \* | 290 MB for the hub | 830 \* |
+| 100,000 | a hub and 20 workers | 23 % | 17 to 20 % \* | 570 MB for the hub | 1,700 \* |
 
 - **World nodes:** players divided by `WORLD_MAX_PLAYERS`, and one more, so that a node can fail or be retired. How many players a node carries is not
   measured; 400 is an estimate. `bot_swarm` can measure it.

@@ -102,8 +102,8 @@ workers, nodes, login server and database shared the machine. The members of a g
 Together they need little more processor time than one process, and none of them is near a limit. What the hub does grows with all players of the realm, so
 it is the next limit: at 12 % per 10,000 players a hub would be full somewhere around 80,000, if it grew evenly. It does not yet: whenever a player changes the map
 or logs out, placement looks through all groups of the realm (`ShardService::GatherGroups`). At 10,000 players one such pass takes about 5 ms, and with 16 changes of the
-map per second that is more than half of what the hub does. Both the groups and the changes grow with the players, so this part grows with their square. It has to look at
-the groups concerned only before a hub can carry a multiple of this. That belongs to the last step of the design, which measures larger sizes.
+map per second that is more than half of what the hub does. Both the groups and the changes grow with the players, so this part grows with their square. The last step of the design
+removed this, see [the hub with 100,000 players](#the-hub-with-100000-players).
 
 ### With session numbers and confirmed saves
 
@@ -170,6 +170,46 @@ Without a loss, alternating with the version before from the same disk on the sa
 The measurement of step 4b had 15.7 to 16.7 % for the same version before, so a worker may need up to two points more, or nothing. Saves (99 %) take 84 to 86 ms
 with workers, before it was 82 ms.
 
+## The hub with 100,000 players
+
+Measured on 2026-12-29, the last step of the design. One machine cannot run 100,000 clients, 20 workers and 40 world nodes. So the load tool plays the workers and the nodes
+themselves (`-PlayedWorkers 20 -Nodes 40`) and sends the hub the messages that real ones would send, over the real links; only the hub, the login server and the
+database are real. Players are in groups, guilds and friend lists, and everybody logs in again every ten minutes. The values are from the main thread of the hub, on a quiet
+machine, with every run valid.
+
+| Players | Before this step | Now | Slowest kind of answer (99 %) | Memory |
+|---|---|---|---|---|
+| 10,000 | 23.1 % | 2.7 % | 6 ms | 82 MB |
+| 20,000 | 91.8 %, answers after seconds | 4.3 % | 5 ms | 133 MB |
+| 50,000 | not valid | 11.9 % | 14 ms | 286 MB |
+| 100,000 on 2 maps | not measured | 23.2 % | 28 ms | 566 MB |
+| 100,000 on 20 maps | not measured | 20.5 % | 26 ms | 568 MB |
+
+**One hub carries 100,000 players at about a quarter of a core.** The target was half a core and 50 ms. The load grows evenly with the players now. What was in the
+way was placement: it looked at all groups of the realm whenever somebody moved. It knows the groups concerned now, and counts the players of a shard as they come and go.
+
+Where the time goes at 100,000 players, as a share of the busy time: 54 % sending to the links, 14 % placement, 12 % announcements of guilds, 9 % friends. The rest is spread. If a hub ever
+gets too small, sending several messages in one packet is the first thing to try.
+
+**What happens when something fails at this size:**
+
+| | |
+|---|---|
+| A worker with 5,000 players is lost | Nobody else is lost, 3 requests that were on their way get no answer, the longest answer takes about 0.8 s |
+| The hub is killed and started again | Its services are open again after 2 to 9.5 s, in three runs. Requests asked in the meantime get no answer |
+| A world node with 2,500 players is retired | The request is answered after 0.7 s. At first it held up the hub for 3.2 s |
+
+The played workers do not show what a real worker does. For comparison, 10,000 clients on real processes, alternating with the version before on the same day, one run each:
+
+| Main thread | Before | Now |
+|---|---|---|
+| Hub | 15.0 % | 1.1 % |
+| Each of two workers | 22.4 / 22.9 % | 20.2 / 19.9 % |
+| One process | 64.3 % | 45.3 % |
+
+The values of both versions are higher on this day than in the measurements above, which had 16 to 17 % for a worker and 40 % for one process. So the aim for this comparison, 18 % and 42 %, was
+missed, although the change itself made both faster. Why the day was slower is not known.
+
 ## What the messages cost
 
 Step 2 of the design moved everything that players share behind the message bus: channels, friends, guilds, groups, accounts, characters,
@@ -231,7 +271,7 @@ enough for 100,000 players is open.
 | Assumption | Result |
 |---|---|
 | A worker carries 5,000 players at no more than half a core | holds, with room: 5,000 take 16 %, 10,000 about 40 % |
-| 100,000 players on 20 workers | holds for the work of the clients. The hub is measured in step 5 |
-| Hub: 170 logins per second | not measured. One realm process took 150 per second |
+| 100,000 players on 20 workers | holds for the work of the clients and for the hub: [23 % of its main thread](#the-hub-with-100000-players). Not run with 100,000 real clients |
+| Hub: 170 logins per second | holds, measured with played workers |
 | Database: about 1,700 saves per second | does not hold on this machine: about 480 with 4 connections, 1,240 with 16 |
 | Password logins of the login server | not measured |
