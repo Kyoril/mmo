@@ -4,7 +4,8 @@ Measured on 2026-12-23 with [tools/realm_load](../tools/realm_load/README.md), a
 [several realm processes behind one realm](superpowers/specs/2026-12-23-realm-workers-design.md).
 
 **One realm process carries 10,000 simultaneous players at about 40 % of a core of its main thread, 5,000 at 16 %, 12,000 at about 50 %.** Before the first
-step no run with 5,000 was valid. With every character saved once a minute, the database is the next limit: see [Database](#database).
+step no run with 5,000 was valid. A hub with workers carries more: [the hub alone took 100,000 players](#the-hub-with-100000-players)
+in a load test. With every character saved once a minute, the database is the next limit: see [Database](#database).
 
 ## What was measured
 
@@ -16,7 +17,7 @@ step no run with 5,000 was valid. With every character saved once a minute, the 
   estimates, not recorded play.
 - Not included: movement, combat and everything else that players connected directly to the world nodes do not send through the realm.
   Players that are proxied through the realm cost much more.
-- The clients have a session key already. The login server only confirms it, so the password login of the login server is **not** measured.
+- The clients have a session key already. The login server only confirms it, so the password login is measured [on its own](#login-server).
 
 A run is valid if every client stayed in the world and the tool kept its own schedule.
 
@@ -102,8 +103,8 @@ workers, nodes, login server and database shared the machine. The members of a g
 Together they need little more processor time than one process, and none of them is near a limit. What the hub does grows with all players of the realm, so
 it is the next limit: at 12 % per 10,000 players a hub would be full somewhere around 80,000, if it grew evenly. It does not yet: whenever a player changes the map
 or logs out, placement looks through all groups of the realm (`ShardService::GatherGroups`). At 10,000 players one such pass takes about 5 ms, and with 16 changes of the
-map per second that is more than half of what the hub does. Both the groups and the changes grow with the players, so this part grows with their square. It has to look at
-the groups concerned only before a hub can carry a multiple of this. That belongs to the last step of the design, which measures larger sizes.
+map per second that is more than half of what the hub does. Both the groups and the changes grow with the players, so this part grows with their square. The last step of the design
+removed this, see [the hub with 100,000 players](#the-hub-with-100000-players).
 
 ### With session numbers and confirmed saves
 
@@ -170,6 +171,47 @@ Without a loss, alternating with the version before from the same disk on the sa
 The measurement of step 4b had 15.7 to 16.7 % for the same version before, so a worker may need up to two points more, or nothing. Saves (99 %) take 84 to 86 ms
 with workers, before it was 82 ms.
 
+## The hub with 100,000 players
+
+Measured on 2026-12-29, the last step of the design. One machine cannot run 100,000 clients, 20 workers and 40 world nodes. So the load tool plays the workers and the nodes
+themselves (`-PlayedWorkers 20 -Nodes 40`) and sends the hub the messages that real ones would send, over the real links; only the hub, the login server and the
+database are real. Players are in groups, guilds and friend lists, and everybody logs in again every ten minutes. The values are from the main thread of the hub.
+Those of this version were measured on a quiet machine, and every run was valid. While the version before was measured, other programs took two to five cores; under the same conditions
+this version had 4.2 % with 10,000 and 5.7 % with 20,000 players.
+
+| Players | Before this step | Now | Slowest kind of answer (99 %) | Memory |
+|---|---|---|---|---|
+| 10,000 | 23.1 % | 2.7 % | 6 ms | 82 MB |
+| 20,000 | 91.8 %, answers after seconds | 4.3 % | 5 ms | 133 MB |
+| 50,000 | not valid | 11.9 % | 14 ms | 286 MB |
+| 100,000 on 2 maps | not measured | 23.2 % | 28 ms | 566 MB |
+| 100,000 on 20 maps | not measured | 20.5 % | 26 ms | 568 MB |
+
+**One hub carries 100,000 players at about a quarter of a core.** The target was half a core and 50 ms. The load grows evenly with the players now. What was in the
+way was placement: it looked at all groups of the realm whenever somebody moved. It knows the groups concerned now, and counts the players of a shard as they come and go.
+
+Where the time goes at 100,000 players, as a share of the busy time: 54 % sending to the links, 14 % placement, 12 % announcements of guilds, 9 % friends. The rest is spread. If a hub ever
+gets too small, sending several messages in one packet is the first thing to try.
+
+**What happens when something fails at this size:**
+
+| | |
+|---|---|
+| A worker with 5,000 players is lost | Nobody else is lost, 3 requests that were on their way get no answer, the longest answer takes about 0.8 s |
+| The hub is killed and started again | Its services are open again after 2 to 9.5 s, in three runs. Requests asked in the meantime get no answer |
+| A world node with 2,500 players is retired | The request is answered after 0.7 s. At first it held up the hub for 3.2 s |
+
+The played workers do not show what a real worker does. For comparison, 10,000 clients on real processes, alternating with the version before on the same day, one run each:
+
+| Main thread | Before | Now |
+|---|---|---|
+| Hub | 15.0 % | 1.1 % |
+| Each of two workers | 22.4 / 22.9 % | 20.2 / 19.9 % |
+| One process | 64.3 % | 45.3 % |
+
+The values of both versions are higher on this day than in the measurements above, which had 16 to 17 % for a worker and 40 % for one process. So the aim for this comparison, 18 % and 42 %, was
+missed, although the change itself made both faster. Why the day was slower is not known.
+
 ## What the messages cost
 
 Step 2 of the design moved everything that players share behind the message bus: channels, friends, guilds, groups, accounts, characters,
@@ -202,8 +244,8 @@ What still grows faster than the number of players, as input for the next steps:
 - Channel messages went to every member, and everybody is in the default channels: twice the players were four times the packets. Rooms
   end this growth, because nobody reads more than 1,999 others. "Channels" shows it: about ten points less of the main thread with 10,000
   players, and half the delay for the slowest whispers and saves. The main thread was not sampled again.
-- `ShardService::GatherGroups` still looks at every member of every group whenever anybody leaves a shard, as soon as one map has more than
-  one. A change of a group looks at that group only since placement is a service. Before, forming 1,200 groups at once kept the main thread
+- `ShardService::GatherGroups` looked at every member of every group whenever anybody left a shard, as soon as one map had more than
+  one, until [the last step](#the-hub-with-100000-players). A change of a group looks at that group only since placement is a service. Before, forming 1,200 groups at once kept the main thread
   busy for 12 seconds, and a little more made invitations run into their time limit; now it takes three.
 - From 10,000 to 12,000 players the main thread goes from about 38 to 50 %, a little faster than the number of players. There is no edge
   at 10,000. But from about half a core on there is little reserve: what takes processor time from the realm shows at once in the saves.
@@ -221,17 +263,62 @@ The realm writes with four connections. MySQL ran with its defaults: every commi
 Since step 4a a save is one transaction instead of four. Under the same overload the database did about as many saves as before (27,500 and 31,700 in a whole run,
 before 29,200), so that did not help. None of these runs counts formally: under that load about 280 of the 10,000 clients lost their connection. The nodes keep only the newest state now, so the realm falls behind but the saves do not pile up at the nodes.
 
-100,000 players that are saved once a minute are about 1,700 saves per second. Four connections do less than a third of that, sixteen about
-three quarters. More connections (`poolSize` in the realm's configuration) are the first thing to try, the settings of MySQL the second.
-Both were single runs on a desktop machine, so they show the order of size and not what a database server can do. Whether one database is
-enough for 100,000 players is open.
+### What 100,000 players need
+
+100,000 players that are saved once a minute are about 1,700 saves per second. Measured on 2026-12-29 with a hub and two workers, and 10,000 players that are saved every 6 seconds, 1,665
+per second, for 60 seconds. The connections are those of both workers together. All runs are on the same NVMe disk, one run each if nothing else is said.
+
+| MySQL | Connections | Saves confirmed per second | Median | 99 % |
+|---|---|---|---|---|
+| Defaults, the installed server | 8 | 480 | 24 s | 47 s |
+| | 32 | 1,350 | 3.1 s | 15 s |
+| | 64 | 1,630 | 0.06 s | 5.6 s |
+| Defaults, a server of its own | 64 | 1,530 | 3.8 s | 9.2 s |
+| 8 GB of buffer | 64 | 1,190 | 11 s | 22 s |
+| 8 GB of buffer | 128 | 1,630 | 2.9 s | 6.4 s |
+| **8 GB of buffer, no binary log** (`--skip-log-bin`) | 64 | **all, 1,665** | 0.18 s | 0.7 s |
+| 8 GB of buffer, both logs written to the disk once a second, two runs | 64 | all, 1,665 | 0.16 s | 0.6 s |
+| 128 MB of buffer, the same | 64 | all, 1,665 | 0.24 s | 1.7 s |
+
+None of these runs counts formally. In the upper six the saves came too late. In the last three no save was lost, but the tool itself was 104 to 187 ms behind its schedule, and it
+allows 100. So their delays are rather too long than too short.
+
+**The database is enough for 100,000 players, if it does not have to write its binary log to the disk with every commit.** With its default settings, 79 to 84 % of the time of all
+statements is the commit, which waits for the disk. More buffer does not help, since these saves fit into 128 MB.
+
+- **Without the binary log** every confirmed save is still safe. What is lost is replication, and restoring a backup up to a certain minute.
+- **Once a second** is `innodb_flush_log_at_trx_commit = 2` with `sync_binlog = 0`. If the machine crashes, up to about a second of saves is gone. The first setting alone brings
+  nothing, because the binary log is still written every time.
+- **The disk decides most.** The same runs on an older SATA SSD did 360 to 600 saves per second, and 940 with both logs once a second.
+
+The tables had 10,000 characters, a server with years of play has many more. The disk of the server has to be measured before anybody relies on these numbers.
+
+A save can write less, which would help more than another database: it is two transactions, one for the character and one for its inventory, and it deletes and
+writes all spells and items again even if none has changed.
+
+## Login server
+
+Measured on 2026-12-29: complete logins with a password, 2,000 accounts, 60 seconds each. Everybody leaves as soon as the list of realms has arrived.
+
+| Logins per second | Valid | 99 % | Each of its two threads |
+|---|---|---|---|
+| 50 | yes | 21 ms | 1 % |
+| 170 | yes | 21 ms | 5 % |
+| 500 | yes | 37 ms | 16 % |
+| 1,000 | **no**, about 700 were done | 4.0 s | 40 % |
+| 1,000 with 32 connections to the database | **no**, about 830 were done | 2.7 s | 38 % |
+
+100,000 players who log in every ten minutes are 170 per second, so there is room for three times that. Beyond it the login server waits for the database, which writes two rows
+for each login. If all 100,000 come back at once, 500 per second take a bit more than three minutes.
+
+The first runs found an old bug: one account name in 256 could never log in, whatever its password. It is fixed.
 
 ## The assumptions of the design
 
 | Assumption | Result |
 |---|---|
 | A worker carries 5,000 players at no more than half a core | holds, with room: 5,000 take 16 %, 10,000 about 40 % |
-| 100,000 players on 20 workers | holds for the work of the clients. The hub is measured in step 5 |
-| Hub: 170 logins per second | not measured. One realm process took 150 per second |
-| Database: about 1,700 saves per second | does not hold on this machine: about 480 with 4 connections, 1,240 with 16 |
-| Password logins of the login server | not measured |
+| 100,000 players on 20 workers | holds for the work of the clients and for the hub: [23 % of its main thread](#the-hub-with-100000-players). Not run with 100,000 real clients |
+| Hub: 170 logins per second | holds, measured with played workers |
+| Database: about 1,700 saves per second | holds with 64 connections and [without the binary log](#what-100000-players-need), not with the defaults of MySQL |
+| Password logins of the login server | [500 per second](#login-server), three times what is needed |

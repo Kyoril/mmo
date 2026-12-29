@@ -97,6 +97,20 @@ namespace mmo
 			else if (name == "--realm") { isValid = ParseAddresses(value, options.realms); }
 			else if (name == "--world") { isValid = ParseAddress(value, options.world); }
 			else if (name == "--data") { options.dataFolder = String(value); isValid = !value.empty(); }
+			else if (name == "--play-workers")
+			{
+				isValid = ParseNumber(value, options.playedWorkers) && options.playedWorkers > 0;
+				options.mode = LoadOptions::Mode::MeasureHub;
+			}
+			else if (name == "--maps") { isValid = ParseNumber(value, options.maps) && options.maps >= 2; }
+			else if (name == "--first-character") { isValid = ParseNumber(value, options.firstCharacter) && options.firstCharacter > 0; }
+			else if (name == "--lose-worker-after") { isValid = ParseNumber(value, options.loseWorkerAfter) && options.loseWorkerAfter > 0; }
+			else if (name == "--password-logins")
+			{
+				isValid = ParseNumber(value, options.loginsPerSecond) && options.loginsPerSecond > 0;
+				options.mode = LoadOptions::Mode::PasswordLogins;
+			}
+			else if (name == "--login") { isValid = ParseAddress(value, options.login); }
 			else if (name == "--report") { options.reportFile = String(value); isValid = !value.empty(); }
 			else
 			{

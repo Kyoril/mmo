@@ -6,10 +6,10 @@
 
 namespace mmo
 {
-	ClosingPlan PlanClosing(const ClosingInput& input)
+	ClosingPlan PlanClosing(const ClosingInput& input, const std::vector<ClosingParty>& leaving)
 	{
 		std::vector<const ClosingParty*> parties;
-		for (const ClosingParty& party : input.parties)
+		for (const ClosingParty& party : leaving)
 		{
 			parties.push_back(&party);
 		}

@@ -543,8 +543,7 @@ namespace mmo
 		/// Reserves a place for a character that is about to leave its map, instead of any other.
 		void ReserveForDeparture(uint64 characterGuid, InstanceId shard);
 
-		/// Gives a place that a character no longer has reserved to others. Not after every reservation: it goes through all groups
-		/// of the realm, and characters change the map all the time.
+		/// Gives a place that a character no longer has reserved to others.
 		/// @param before What was reserved for the character before.
 		void ServeFreedPlace(uint64 characterGuid, const InstanceId& before);
 
@@ -568,21 +567,33 @@ namespace mmo
 		/// The character is about to get another place or none.
 		void BeginPlacement(uint64 characterGuid);
 
-		/// Sends whoever can go to the shard of its group. Looks at every member of every group.
+		/// Something about a character changed that decides whether its group can gather: its place, its reservation, the state of its
+		/// shard, whether it may go.
+		void OnCharacterChanged(uint64 characterGuid);
+
+		/// Groups that wait for room on a node are looked at again.
+		void OnPlaceFreed(NodeId node);
+
+		/// Finds the group of a character, or nullptr.
+		[[nodiscard]] const Group* FindGroupOf(uint64 characterGuid) const;
+
+		void EraseGroup(uint64 groupId);
+
+		/// Sends whoever can go to the shard of its group. Looks only at the groups something has changed for.
 		void GatherGroups();
 
-		/// Sends the members of one group who can go to its shard.
-		/// @returns Whether any member is in the world.
-		bool GatherGroup(const Group& group);
+		/// Sends the members of one group who can go to its shard. Forgets the group if no member is in the world: whoever comes back
+		/// reports it again.
+		void GatherGroup(uint64 groupId);
 
 		/// Holds free places for those who wait in the login queues.
 		void ServeLogins();
 
 		/// Finds the shard a member should be sent to, or nil if it should stay.
-		[[nodiscard]] InstanceId FindMoveTarget(const Group& group, uint64 characterGuid) const;
+		[[nodiscard]] InstanceId FindMoveTarget(uint64 groupId, uint64 characterGuid);
 
-		/// Whether the group rule lets a character into a shard.
-		[[nodiscard]] bool HasRoomForGroup(uint64 characterGuid, MapId mapId, InstanceId target) const;
+		/// Whether the group rule lets a character into a shard. If not, the group waits for a place on the node.
+		[[nodiscard]] bool TryRoomForGroup(uint64 groupId, uint64 characterGuid, InstanceId target);
 
 		/// Gets the shard a character is in, or the one it will be in if its shard is closing.
 		[[nodiscard]] InstanceId GetFutureShard(uint64 characterGuid) const;
@@ -592,6 +603,13 @@ namespace mmo
 
 		/// Finds places for everybody who is in one of these shards of a map or on the way into it.
 		[[nodiscard]] ClosingPlan PlanPlaces(const std::set<InstanceId>& ids, const PlaceOptions& options) const;
+
+		/// Does the same with parties from GatherParties, for several attempts with other options.
+		[[nodiscard]] ClosingPlan PlanPlaces(const std::set<InstanceId>& ids, const PlaceOptions& options, const std::vector<ClosingParty>& parties) const;
+
+		/// Collects who has to leave these shards of a map together, and how each party sees the shards of the map.
+		/// Looks at every shard for every character.
+		[[nodiscard]] std::vector<ClosingParty> GatherParties(const std::set<InstanceId>& ids) const;
 
 		/// Finds places on other nodes for everybody in the shards of a node that are not closing yet.
 		[[nodiscard]] RetireStep PlanRetiring(NodeId node) const;
@@ -605,7 +623,7 @@ namespace mmo
 		void BeginClosing(InstanceId id, const ClosingPlan& plan, GameTime countdown);
 
 		/// Holds the place of a character in a closing shard where its group goes, if there is room.
-		void FollowGroupInClosing(const Group& group, uint64 characterGuid);
+		void FollowGroupInClosing(uint64 groupId, uint64 characterGuid);
 
 		/// Makes sure that everybody in a closing shard has a place somewhere else.
 		void MaintainClosings();
@@ -681,6 +699,18 @@ namespace mmo
 
 		std::map<uint64, Group> m_groups;
 
+		/// The group of each member. A character is in one group at most.
+		std::map<uint64, uint64> m_groupOf;
+
+		/// Groups to look at with the next GatherGroups.
+		std::set<uint64> m_changedGroups;
+
+		/// Groups with a member that could not go because its shard or its node is full, by that node. May name groups that wait no more.
+		std::map<NodeId, std::set<uint64>> m_groupsWaitingFor;
+
+		/// Groups whose members are not all where they belong. Looked at once per second, because time alone may let them go.
+		std::set<uint64> m_scattered;
+
 		/// Who is on the way to another shard. A place is held there.
 		std::map<uint64, Move> m_moves;
 
@@ -706,5 +736,8 @@ namespace mmo
 		bool m_isMergingPaused = false;
 
 		GameTime m_lastPositionUpdate = 0;
+
+		/// When shard changes that no longer count were forgotten last.
+		GameTime m_lastCleanup = 0;
 	};
 }

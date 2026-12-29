@@ -48,7 +48,7 @@ namespace mmo
 		: m_bus(bus)
 		, m_isDungeon(std::move(isDungeon))
 		, m_relations(bus)
-		, m_shards(limits, nodes, *this, [this](const uint64 character, const uint64 other) { return m_relations.Get(character, other); }, now)
+		, m_shards(limits, nodes, *this, [this](const uint64 character, const RelationVisitor& visit) { m_relations.ForEach(character, visit); }, now)
 		, m_records(database)
 		, m_groups(bus, m_shards, m_records)
 		, m_dungeons(m_shards.GetDirectory(), m_groups, m_records)

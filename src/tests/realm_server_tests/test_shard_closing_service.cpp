@@ -166,6 +166,22 @@ TEST_CASE("group members inside stay together and nobody is pulled out or in", "
 	}
 }
 
+TEST_CASE("the friends of all members decide where a group of a closing shard goes", "[shard_closing_service]")
+{
+	const uint64 withOneFriend = GENERATE(1, 2);
+	const uint64 withTwoFriends = 3 - withOneFriend;
+	ClosingFixture f(10, 3);
+	f.OpenShards(3);
+	f.Put({ 1, 2 }, f.a);
+	f.Put({ 3 }, f.b);
+	f.Put({ 4, 5 }, f.c);
+	f.friends = { { withOneFriend, { 3 } }, { withTwoFriends, { 4, 5 } } };
+	f.service->ReconcileGroup(7, 1, { 1, 2 });
+	REQUIRE_FALSE(f.service->CloseShard(f.a, 10 * Minute));
+	CHECK(f.Held(1) == f.c);
+	CHECK(f.Held(2) == f.c);
+}
+
 TEST_CASE("whoever joins a group in a closing shard meets it at its target", "[shard_closing_service]")
 {
 	ClosingFixture f(4, 3);

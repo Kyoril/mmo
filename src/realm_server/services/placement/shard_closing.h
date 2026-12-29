@@ -31,10 +31,9 @@ namespace mmo
 		uint32 players = 0;
 	};
 
-	/// Everything the plan for a closing depends on.
+	/// Everything the plan for a closing depends on besides the players.
 	struct ClosingInput
 	{
-		std::vector<ClosingParty> parties;
 		std::vector<ClosingTarget> targets;
 
 		/// How many more players a node carries. A node that is missing here has no limit.
@@ -55,5 +54,5 @@ namespace mmo
 
 	/// Finds a place for everybody in a closing shard without filling any target above the limit.
 	/// Parties stay together. Those with a preferred target choose first, then the biggest ones.
-	[[nodiscard]] ClosingPlan PlanClosing(const ClosingInput& input);
+	[[nodiscard]] ClosingPlan PlanClosing(const ClosingInput& input, const std::vector<ClosingParty>& leaving);
 }

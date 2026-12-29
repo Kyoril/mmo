@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <fstream>
 #include <iostream>
 
 namespace mmo
@@ -29,12 +28,6 @@ namespace mmo
 
 		/// run.ps1 reads the processor time of the tool after the measurement, so the tool has to live on for a moment.
 		constexpr GameTime MinFinishTime = 2 * constants::OneSecond;
-
-		SHA1Hash GetNodePasswordHash(const String& name)
-		{
-			const String text = name + ":" + load_identity::NodePassword;
-			return sha1(text.data(), text.size());
-		}
 	}
 
 	LoadRun::LoadRun(asio::io_service& ioService, TimerQueue& timerQueue, const proto::Project& project, const LoadOptions& options)
@@ -59,7 +52,7 @@ namespace mmo
 			for (uint32 i = 0; i < nodes; ++i)
 			{
 				const String name = load_identity::GetNodeName(i);
-				auto node = std::make_shared<LoadNode>(ioService, timerQueue, project, name, GetNodePasswordHash(name), maps, options.clients * 2 / nodes + 100);
+				auto node = std::make_shared<LoadNode>(ioService, timerQueue, project, name, load_identity::GetPasswordHash(name, load_identity::NodePassword), maps, options.clients * 2 / nodes + 100);
 				node->ready.connect([this]() { OnNodeReady(); });
 				node->failed.connect([this](const String& reason) { Fail("node: " + reason); });
 				node->saveConfirmed.connect([this](const GameTime duration)
@@ -341,25 +334,8 @@ namespace mmo
 			}
 		}
 
-		String reason;
-		const bool isValid = IsValid(m_report, reason);
-		const String json = ToJson(m_report);
-		std::cout << json << std::flush;
 		ILOG("The clients received " << packets << " packets");
-		if (!m_options.reportFile.empty())
-		{
-			std::ofstream file(m_options.reportFile, std::ios::trunc);
-			file << json;
-			if (!file)
-			{
-				ELOG("Could not write the report to " << m_options.reportFile);
-			}
-		}
-		if (!isValid)
-		{
-			ELOG("The run does not count: " << reason);
-		}
-		m_exitCode = isValid ? 0 : 2;
+		m_exitCode = Publish(m_report, m_options.reportFile) ? 0 : 2;
 		Finish();
 	}
 

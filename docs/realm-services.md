@@ -99,7 +99,7 @@ of `src/shared/realm_link`:
 ## Running a realm as hub and workers
 
 Players go on playing [without the hub](#when-the-hub-is-away), and [a new one takes them over](#when-the-hub-returns). A [worker that is lost](#when-a-worker-is-lost)
-only costs its own players their connection. **Not measured beyond 10,000 players yet**; that is the last step of the design.
+only costs its own players their connection. When this is worth it, how much hardware it takes, and what to do when something fails is in [realm-operations.md](realm-operations.md).
 
 The section `cluster` of the realm's configuration decides what a process is:
 
@@ -118,6 +118,8 @@ A hub needs `role` only. A worker needs these as well, and the same database, ga
 | `name`, `passwordHash` | `WORKER_NAME`, `WORKER_PASSWORD_HASH` | the login from `POST /create-worker`; the hash is SHA1 of `NAME:PASSWORD` in capital letters |
 | `clientAddress`, `clientPort` | `WORKER_CLIENT_ADDRESS`, `WORKER_CLIENT_PORT` | what players are given; the port is the one of `playerManager` if it is missing |
 | `internalAddress` | `WORKER_INTERNAL_ADDRESS` | where nodes and other workers reach this one, by default the address the hub sees |
+
+`poolSize` in the table `mysqlDatabase` (`MYSQL_POOL_SIZE`, 4) is the number of connections to the database that each process opens.
 
 To add a worker, create its login with `POST /create-worker` at the hub, start it, and look for it in `GET /workers`. It needs no restart of anything else.
 

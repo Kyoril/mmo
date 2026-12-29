@@ -47,7 +47,7 @@ namespace
 		void Create(const ShardLimits& limits, const uint32 capacity = 10000)
 		{
 			service = std::make_unique<ShardService>(limits, link, link,
-				[](uint64, uint64) { return SocialRelation::None; }, [this]() { return now; });
+				[](uint64, const RelationVisitor&) {}, [this]() { return now; });
 			service->queuePlaceReady.connect([this](const uint64 guid) { ready.push_back(guid); });
 			service->queuePositionChanged.connect([this](const uint64 guid, const uint32 position) { positions.emplace_back(guid, position); });
 			service->OnNodeChanged(NodeA, { Alestia, Crypt }, capacity);

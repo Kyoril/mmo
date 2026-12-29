@@ -11,6 +11,26 @@
 
 namespace mmo
 {
+	/// What a worker asks the hub.
+	enum class HubRequest : uint8
+	{
+		/// Answered by the login server.
+		Verify,
+		OpenSession,
+		/// These two wait for the database.
+		Claim,
+		OpenFriends,
+		OpenGroup,
+		Place,
+		Hold,
+		Find,
+
+		Count_
+	};
+
+	/// Gets the name of a request for reports.
+	[[nodiscard]] const char* GetName(HubRequest request);
+
 	/// Collects durations and tells how they are distributed.
 	class LatencyStatistics final
 	{
@@ -72,7 +92,38 @@ namespace mmo
 		/// How late the tool itself was.
 		LatencyStatistics scheduleDelay;
 
+		/// 99 % of the tool's actions have to start within this time after they were due.
+		GameTime maxScheduleDelay = 100;
+
+		using RequestLatencies = std::array<LatencyStatistics, static_cast<size_t>(HubRequest::Count_)>;
+
+		/// How long the hub took to answer played workers during the measurement, and while everybody logged in.
+		RequestLatencies requests;
+		RequestLatencies loginRequests;
+		/// Requests of played workers the hub did not answer.
+		uint64 unansweredRequests = 0;
+
 		static constexpr GameTime AnswerLimit = 5000;
+	};
+
+	/// How the login server let players in who came with a password.
+	struct LoginReport
+	{
+		uint32 loginsPerSecond = 0;
+		GameTime duration = 0;
+		uint64 started = 0;
+
+		/// From the moment a login was due until the list of realms had arrived.
+		LatencyStatistics login;
+
+		/// What went wrong, and how often.
+		std::map<String, uint64> failures;
+
+		/// How late the tool itself was.
+		LatencyStatistics scheduleDelay;
+
+		/// 99 % of the logins have to begin within this time after they were due.
+		static constexpr GameTime MaxScheduleDelay = 50;
 	};
 
 	/// Whether the numbers of a run mean anything.
@@ -82,4 +133,13 @@ namespace mmo
 
 	/// Writes a run as JSON.
 	[[nodiscard]] String ToJson(const LoadReport& report);
+
+	[[nodiscard]] bool IsValid(const LoginReport& report, String& reason);
+	[[nodiscard]] String ToJson(const LoginReport& report);
+
+	/// Prints a run, and says so if it does not count.
+	/// @param fileName File to write it to as well, or empty.
+	/// @returns Whether the run counts.
+	bool Publish(const LoadReport& report, const String& fileName);
+	bool Publish(const LoginReport& report, const String& fileName);
 }
