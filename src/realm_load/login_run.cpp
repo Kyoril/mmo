@@ -134,8 +134,13 @@ namespace mmo
 		asio::error_code error;
 		account.connector->getSocket().set_option(asio::socket_base::linger(true, 0), error);
 
-		// It is still at work, this comes from one of its signals.
-		asio::post(m_io, [connector = std::move(account.connector)]() {});
+		// It is still at work, this comes from one of its signals. The read that waits for more would keep the connection open.
+		asio::post(m_io, [connector = std::move(account.connector)]()
+		{
+			connector->resetListener();
+			asio::error_code error;
+			connector->getSocket().close(error);
+		});
 		account.connector.reset();
 	}
 

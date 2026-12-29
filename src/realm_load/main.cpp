@@ -41,8 +41,8 @@ int main(const int argc, char** argv)
 	}
 	if (options->mode == LoadOptions::Mode::PasswordLogins)
 	{
-		// Every login writes several lines.
-		minImportance = WarningLevel.importance;
+		// Every login writes several lines, and writing them would limit the logins. Warnings are as important as information.
+		minImportance = ErrorLevel.importance;
 
 		asio::io_service ioService;
 		LoginRun run(ioService, *options);
