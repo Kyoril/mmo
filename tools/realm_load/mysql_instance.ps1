@@ -34,6 +34,9 @@ $data = Join-Path $folder "data"
 $pidFile = Join-Path $folder "mysqld.pid"
 $errorLog = Join-Path $folder "error.log"
 
+# Says that the folder is from this script. Without it nothing in there is used or deleted.
+$marker = Join-Path $folder "realm_load_mysql.txt"
+
 # Only for this process, and the same as in run.ps1.
 $password = "load-secret"
 $env:MMO_E2E_MYSQL_PORT = $Port
@@ -58,14 +61,22 @@ function Stop-Instance
 	Write-Host "Stopped"
 }
 
+if ((Test-Path $folder) -and (Get-ChildItem $folder -Force | Select-Object -First 1) -and -not (Test-Path $marker))
+{
+	throw "$folder is not empty and not from this script"
+}
+
 Stop-Instance
 if ($Stop)
 {
 	if ($Remove -and (Test-Path $folder))
 	{
-		if (-not (Test-Path $initFile)) { throw "$folder does not come from this script" }
-		Remove-Item $folder -Recurse -Force
-		Write-Host "Deleted $folder"
+		foreach ($item in @($data, $initFile, $pidFile, $errorLog, $marker))
+		{
+			if (Test-Path $item) { Remove-Item $item -Recurse -Force }
+		}
+		if (-not (Get-ChildItem $folder -Force | Select-Object -First 1)) { Remove-Item $folder -Force }
+		Write-Host "Deleted the data in $folder"
 	}
 	exit 0
 }
@@ -73,6 +84,7 @@ if ($Stop)
 $mysqld = Join-Path (Split-Path (Get-MysqlExe)) (Get-ExeName "mysqld")
 if (-not (Test-Path $mysqld)) { throw "$mysqld is missing" }
 New-Item -ItemType Directory -Force $folder | Out-Null
+Set-Content $marker "Data of tools/realm_load/mysql_instance.ps1. -Stop -Remove deletes it." -Encoding ASCII
 if (-not (Test-Path $data))
 {
 	Write-Host "Creating $data..."

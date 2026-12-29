@@ -77,7 +77,12 @@ powershell -File tools/realm_load/run.ps1 -Clients 10000 -MysqlPort 23306 -PoolS
 powershell -File tools/realm_load/mysql_instance.ps1 -Stop
 ```
 
-Starting it again changes the settings and keeps the data. `-Stop -Remove` deletes the data as well.
+Starting it again changes the settings and keeps the data. `-Stop -Remove` deletes the data as well. `-Arguments "--skip-log-bin"` passes on any other option of MySQL.
+
+The disk decides more than the settings do. To compare with the installed server, put the data on the same disk with `-Folder <path>`, an empty folder or a new one, and
+give the same path to `-Stop`.
+
+`-PoolSize` is for each process of the realm. With `-Workers 2` there are three, and the installed server allows 151 connections in all.
 
 ## Results
 
