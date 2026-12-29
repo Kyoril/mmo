@@ -17,17 +17,23 @@ namespace mmo
 	///
 	///          A plant that changes its level is drawn with both for a moment: the new one appears pixel by
 	///          pixel while exactly these pixels of the old one disappear (see GetCoverage).
+	///
+	///          A plant so far away that it would only be a few pixels large is not drawn at all. It disappears
+	///          in the same way.
 	class FoliageLodGroup final
 	{
 	public:
 		/// @brief Number of levels a mesh can have, the full mesh included. A mesh may have fewer.
 		static constexpr uint8 MaxLevels = 4;
 
+		/// @brief The size of a pixel at a distance of one unit, in the game's field of view on a screen of 1440 lines.
+		static constexpr float PixelSize = 0.0008f;
+
 		/// @brief How long a plant takes to change from one level to another, in seconds.
 		static constexpr float FadeSeconds = 0.6f;
 
 		/// @param spheres The bounding sphere of every instance (centre and radius).
-		/// @param levelCount Number of levels of the mesh including the full one, at least 2.
+		/// @param levelCount Number of levels of the mesh including the full one, 1 for a mesh without simplified versions.
 		FoliageLodGroup(std::vector<Vector4> spheres, uint8 levelCount);
 
 		/// @brief Assigns the levels anew. Cheap while the viewer has not moved noticeably.
@@ -61,13 +67,17 @@ namespace mmo
 		/// @param radius The radius of the plant's bounding sphere.
 		[[nodiscard]] static float GetLevelDistance(uint8 level, float radius);
 
+		/// @brief Gets the distance from which on a plant of the given size is not drawn any more.
+		/// @param radius The radius of the plant's bounding sphere.
+		[[nodiscard]] static float GetVanishDistance(float radius);
+
 	private:
 		/// @brief Marks an instance that is not in transition.
 		static constexpr uint8 NoLevel = 0xFF;
 
 		struct Plant
 		{
-			uint8 level = 0;
+			uint8 level = 0; // The number of levels for a plant too small to see
 			uint8 previousLevel = NoLevel;
 			float progress = 1.0f; // Of the transition, 1 = done
 		};
@@ -80,12 +90,18 @@ namespace mmo
 
 		[[nodiscard]] uint8 ChooseLevel(uint32 instance) const;
 
+		/// @brief Gets how far the viewer has to move from the given viewpoints before the levels are worth another look.
+		[[nodiscard]] float ChooseUpdateDistance(const std::vector<Vector3>& viewpoints) const;
+
 	private:
 		std::vector<Vector4> m_spheres;
 		std::vector<Plant> m_plants;
 		std::vector<uint32> m_fading;
 		std::vector<std::vector<uint32>> m_instances;
-		std::vector<Vector3> m_viewpoints;
+		std::vector<Vector3> m_viewpoints; // Of the last decision
+		Vector3 m_center; // Of the sphere around all plants
+		float m_radius = 0.0f;
+		float m_updateDistance = 0.0f;
 		float m_distanceScale = 0.0f;
 	};
 }

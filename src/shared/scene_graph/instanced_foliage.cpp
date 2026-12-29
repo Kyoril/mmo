@@ -345,16 +345,13 @@ namespace mmo
 
 					chunk->BuildBuffers(m_device);
 
-					if (levels.size() > 1)
+					if (!lodGroup)
 					{
-						if (!lodGroup)
-						{
-							lodGroup = std::make_shared<FoliageLodGroup>(chunk->GetInstanceSpheres(), static_cast<uint8>(levels.size()));
-							lodGroup->Update(m_lodViewpoints, m_lodDistanceScale, 0.0f);
-							cell.lodGroups.push_back(lodGroup);
-						}
-						chunk->SetLodGroup(lodGroup, level);
+						lodGroup = std::make_shared<FoliageLodGroup>(chunk->GetInstanceSpheres(), static_cast<uint8>(levels.size()));
+						lodGroup->Update(m_lodViewpoints, m_lodDistanceScale, 0.0f);
+						cell.lodGroups.push_back(lodGroup);
 					}
+					chunk->SetLodGroup(lodGroup, level);
 
 					SceneNode* chunkNode = cell.node->CreateChildSceneNode();
 					chunkNode->AttachObject(*chunk);

@@ -338,6 +338,9 @@ class FalwynRingTests(unittest.TestCase):
 	def test_every_place_has_a_level_clearing(self):
 		trees = {}
 		for name, plot in PLAN["plots"].items():
+			if "built" in plot:  # the place stands, with trees of its own; its world model is named there
+				self.assertTrue(list((ROOT / "data/client/Models/FalwynRing").glob(f"*/{plot['built']}.hwmo")), plot["built"])
+				continue
 			(x, z), radius = plot["at"], plot["radius"]
 			ring = [(x + r * np.cos(a), z + r * np.sin(a)) for r in np.arange(0, radius * .8, CELL) for a in np.linspace(0, 2 * np.pi, 16, endpoint=False)]
 			ring = [p for p in ring if not any(is_water(p[0] + dx, p[1] + dz) for dx in (-12, 0, 12) for dz in (-12, 0, 12))]  # banks of a brook through the place

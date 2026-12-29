@@ -19,9 +19,6 @@ namespace mmo
 {
 	namespace
 	{
-		/// The size of a pixel at a distance of one unit, in the game's field of view on a screen of 1440 lines.
-		constexpr float PixelSize = 0.0008f;
-
 		/// What a level may change, in pixels at the distance from which on it is drawn.
 		struct LevelRule
 		{
@@ -152,7 +149,7 @@ namespace mmo
 		for (uint8 level = 1; level < FoliageLodGroup::MaxLevels; ++level)
 		{
 			const LevelRule& rule = Levels[level - 1];
-			const float pixelSize = PixelSize * FoliageLodGroup::GetLevelDistance(level, mesh->GetBounds().GetExtents().GetLength());
+			const float pixelSize = FoliageLodGroup::PixelSize * FoliageLodGroup::GetLevelDistance(level, mesh->GetBounds().GetExtents().GetLength());
 			const String lodPath = InstancedFoliage::GetLodMeshName(assetPath, level);
 			const auto lodMesh = std::make_shared<Mesh>(lodPath);
 			size_t trianglesBefore = 0, trianglesAfter = 0;

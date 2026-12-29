@@ -301,3 +301,52 @@ TEST_CASE("A plant changes its level in a smooth transition", "[foliage_lod]")
 		CHECK(group.HoldsAll(0));
 	}
 }
+
+TEST_CASE("A plant too small to see is not drawn", "[foliage_lod]")
+{
+	const float border = FoliageLodGroup::GetVanishDistance(1.0f);
+	const uint8 levelCount = GENERATE(as<uint8>{}, 1, 3);
+	const uint8 coarsest = levelCount - 1;
+	FoliageLodGroup group({ Vector4(border - 5.0f, 0.0f, 0.0f, 1.0f), Vector4(border + 5.0f, 0.0f, 0.0f, 1.0f), Vector4(border + 5.0f, 0.0f, 0.0f, 10.0f) }, levelCount);
+	group.Update({ Vector3::Zero }, 1.0f, 0.0f);
+
+	// The large one behind the border is still there
+	CHECK(!group.IsFading());
+	CHECK(group.GetInstances(coarsest) == std::vector<uint32>{ 0, 2 });
+
+	SECTION("it disappears in a transition")
+	{
+		for (int step = 1; step <= 3; ++step)
+		{
+			group.Update({ Vector3(-6.0f * static_cast<float>(step), 0.0f, 0.0f) }, 1.0f, 0.01f);
+		}
+		REQUIRE(group.IsFading());
+		CHECK(group.GetInstances(coarsest) == std::vector<uint32>{ 0, 2 });
+		CHECK(group.GetCoverage(coarsest, 0) < 0.0f);
+		CHECK(group.GetCoverage(coarsest, 2) == 1.0f);
+
+		group.Update({ Vector3(-18.0f, 0.0f, 0.0f) }, 1.0f, FoliageLodGroup::FadeSeconds);
+		CHECK(group.GetInstances(coarsest) == std::vector<uint32>{ 2 });
+	}
+
+	SECTION("it is back as soon as the viewer stands closer")
+	{
+		group.Update({ Vector3(border * 0.5f, 0.0f, 0.0f) }, 1.0f, 0.01f);
+		CHECK(group.GetInstances(coarsest).size() == 3);
+	}
+
+	SECTION("factor 0 draws every plant")
+	{
+		group.Update({ Vector3::Zero }, 0.0f, 0.01f);
+		group.Update({ Vector3::Zero }, 0.0f, FoliageLodGroup::FadeSeconds * 1.1f);
+		CHECK(group.HoldsAll(0));
+	}
+}
+
+TEST_CASE("Plants vanish long after their last change of detail", "[foliage_lod]")
+{
+	for (const float radius : { 0.5f, 1.0f, 2.0f, 15.0f, 40.0f })
+	{
+		CHECK(FoliageLodGroup::GetVanishDistance(radius) > FoliageLodGroup::GetLevelDistance(FoliageLodGroup::MaxLevels - 1, radius));
+	}
+}

@@ -2863,7 +2863,7 @@ namespace mmo
 		// culled. Lower values cut the overdraw from dense forests. Read each frame in OnIdle, so no
 		// change handler is required. A very large value = unlimited (render everything).
 		s_viewDistanceVar = ConsoleVarMgr::RegisterConsoleVar("ViewDistance", "Maximum render distance for environment objects like trees (world units). Lower values improve performance in dense forests.", "600");
-		s_foliageLodVar = ConsoleVarMgr::RegisterConsoleVar("gxFoliageLodDistance", "Factor on the distances from which on trees and bushes are drawn with simplified models. Larger keeps the detail longer, 0 = always full detail.", "1");
+		s_foliageLodVar = ConsoleVarMgr::RegisterConsoleVar("gxFoliageLodDistance", "Factor on the distances from which on trees and bushes are drawn with simplified models, and not at all once they are only a few pixels large. Larger keeps the detail longer, 0 = always every plant in full detail.", "1");
 		s_propDistanceVar = ConsoleVarMgr::RegisterConsoleVar("gxPropDistance", "Factor on the distances up to which props such as crates, fences and furniture are drawn (0.25 to 4). Every prop has a distance that fits its size.", "1");
 
 		s_terrainLodEnabledVar = ConsoleVarMgr::RegisterConsoleVar("TerrainLodEnabled", "Enable or disable terrain level of detail", "1");

@@ -12,7 +12,9 @@
 //               rotation mapping +Y onto ctx.terrain's normal at the point, identity with a warning where there is
 //               no terrain; alignToSurface: the same with the slope of the ground right below the point, for things
 //               that lie on it: the terrain's normals are a mean over the vertices around and too flat on a short
-//               steep bank). Rotation = start * yaw * pitch * roll. Every random value is
+//               steep bank; followSurface: the slope of alignToSurface put on top of the incoming rotation, for
+//               pieces of a line that keep their heading and lie on the ground, such as the edge of a field).
+//               Rotation = start * yaw * pitch * roll. Every random value is
 //               HashRange(Hash(Hash(nodeSeed, point seed, 0, salt), channel), lo, hi): a point's result depends
 //               only on its seed and the node seed. Reads only the terrain from the context (contextDeps Terrain).
 // DensityNoise  settings: frequency, octaves (1-8), persistence, amount, mode (multiply | add | set). n =
@@ -138,9 +140,10 @@ namespace mmo::pcg::graph
 			const Vector3 scaleMin = SettingVector(settings, "scaleMin", Vector3(1, 1, 1));
 			const Vector3 scaleMax = SettingVector(settings, "scaleMax", Vector3(1, 1, 1));
 			const bool uniformScale = SettingBool(settings, "uniformScale", true);
+			const bool toGround = SettingBool(settings, "toGround", false);
 			const String orientation = SettingString(settings, "orientation", "keep");
 			NodeOutput out;
-			if (orientation != "keep" && orientation != "upright" && orientation != "alignToTerrain" && orientation != "alignToSurface")
+			if (orientation != "keep" && orientation != "upright" && orientation != "alignToTerrain" && orientation != "alignToSurface" && orientation != "followSurface")
 			{
 				out.error = "unknown orientation '" + orientation + "'";
 				out.pins["Out"];
@@ -158,20 +161,36 @@ namespace mmo::pcg::graph
 					};
 
 					p.position.x += channel(0, offsetMin.x, offsetMax.x);
-					p.position.y += channel(1, offsetMin.y, offsetMax.y);
 					p.position.z += channel(2, offsetMin.z, offsetMax.z);
+					if (toGround)
+					{
+						float height = 0.0f;
+						if (ctx.terrain != nullptr && ctx.terrain->Height(p.position.x, p.position.z, height))
+						{
+							p.position.y = height;
+						}
+						else
+						{
+							WarnOnce(o, "toGround: no terrain below some points, they keep their height");
+						}
+					}
+					p.position.y += channel(1, offsetMin.y, offsetMax.y);
 
 					Quaternion start = p.rotation;
 					if (orientation == "upright")
 					{
 						start = Quaternion::Identity;
 					}
-					else if (orientation == "alignToTerrain" || orientation == "alignToSurface")
+					else if (orientation == "alignToTerrain" || orientation == "alignToSurface" || orientation == "followSurface")
 					{
 						start = Quaternion::Identity;
 						if (ctx.terrain == nullptr)
 						{
 							WarnOnce(o, orientation + ": no terrain available, points kept upright");
+						}
+						else if (orientation == "followSurface")
+						{
+							start = RotationOntoNormal(SurfaceNormal(*ctx.terrain, p.position.x, p.position.z)) * p.rotation;
 						}
 						else if (orientation == "alignToSurface")
 						{
@@ -576,6 +595,7 @@ namespace mmo::pcg::graph
 			def.outputs.push_back(PointsOut());
 			def.settings.push_back(SettingDef{ "offsetMin", Vector3(0, 0, 0), 0, 0, {}, "Minimum world offset" });
 			def.settings.push_back(SettingDef{ "offsetMax", Vector3(0, 0, 0), 0, 0, {}, "Maximum world offset" });
+			def.settings.push_back(SettingDef{ "toGround", false, 0, 0, {}, "Put the points on the terrain, the vertical offset counts from there. Points along a spline have the height of the spline, not of the ground" });
 			def.settings.push_back(SettingDef{ "yawMin", 0.0f, -360.0f, 360.0f, {}, "Minimum yaw (degrees, about +Y)" });
 			def.settings.push_back(SettingDef{ "yawMax", 0.0f, -360.0f, 360.0f, {}, "Maximum yaw (degrees, about +Y)" });
 			def.settings.push_back(SettingDef{ "pitchMin", 0.0f, -180.0f, 180.0f, {}, "Minimum pitch (degrees, about +X)" });
@@ -585,7 +605,7 @@ namespace mmo::pcg::graph
 			def.settings.push_back(SettingDef{ "scaleMin", Vector3(1, 1, 1), 0, 0, {}, "Minimum scale factor" });
 			def.settings.push_back(SettingDef{ "scaleMax", Vector3(1, 1, 1), 0, 0, {}, "Maximum scale factor" });
 			def.settings.push_back(SettingDef{ "uniformScale", true, 0, 0, {}, "Scale all axes by one factor (x range)" });
-			def.settings.push_back(SettingDef{ "orientation", String("keep"), 0, 0, { "keep", "upright", "alignToTerrain", "alignToSurface" }, "Rotation the random rotation starts from" });
+			def.settings.push_back(SettingDef{ "orientation", String("keep"), 0, 0, { "keep", "upright", "alignToTerrain", "alignToSurface", "followSurface" }, "Rotation the random rotation starts from" });
 			def.contextDeps = context_dep::Terrain;
 			def.execute = ExecuteTransformPoints;
 			registry.Register(std::move(def));

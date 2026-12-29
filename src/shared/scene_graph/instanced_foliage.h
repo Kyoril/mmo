@@ -154,10 +154,11 @@ namespace mmo
 		/// @brief Gets the current view distance (0 = unlimited).
 		[[nodiscard]] float GetViewDistance() const { return m_viewDistance; }
 
-		/// @brief Scales the distances from which on plants are drawn with simplified meshes.
+		/// @brief Scales the distances from which on plants are drawn with simplified meshes, and those from
+		///        which on they are too small to be drawn at all.
 		/// @details A mesh has simplified versions if files with its name plus "_LOD1" to "_LOD3" lie next to
 		///          it (see mmo_edit --build-foliage-lods).
-		/// @param scale 1 = default, larger keeps the detail longer, 0 = always full detail.
+		/// @param scale 1 = default, larger keeps the detail longer, 0 = always every plant in full detail.
 		void SetLodDistanceScale(float scale) { m_lodDistanceScale = scale; }
 
 		/// @brief Gets the name of the file that holds a simplified version of a mesh.
@@ -224,7 +225,7 @@ namespace mmo
 			SceneNode* node = nullptr;
 			std::vector<ChunkEntry> chunks;
 			std::vector<CollisionEntry> collisions;
-			std::vector<std::shared_ptr<FoliageLodGroup>> lodGroups; // One per mesh that has simplified versions
+			std::vector<std::shared_ptr<FoliageLodGroup>> lodGroups; // One per mesh
 			std::unordered_set<uint64> instanceIds;
 			bool visibleByDistance = true; // Cached result of the last distance cull for this cell.
 		};

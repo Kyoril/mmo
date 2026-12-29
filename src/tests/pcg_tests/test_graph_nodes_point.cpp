@@ -227,6 +227,80 @@ TEST_CASE("Transform Points aligned to the surface follows the heights, not the 
 	}
 }
 
+TEST_CASE("Transform Points following the surface keep their heading and lie on the slope", "[graph_nodes_point]")
+{
+	FakeTerrainSampler terrain;
+	terrain.slopeX = 0.5f;
+	terrain.slopeZ = -0.25f;
+	EvalContext ctx;
+	ctx.terrain = &terrain;
+	const Vector3 expected = Vector3(-0.5f, 1.0f, 0.25f).NormalizedCopy();
+
+	// Two pieces of a line, one along +X and one turned by 90 degrees.
+	for (const float heading : { 0.0f, 90.0f })
+	{
+		DataItem pts = ManyPoints(4);
+		for (Point& p : pts.points.points)
+		{
+			p.rotation = Quaternion(Radian(Degree(heading)), Vector3::UnitY);
+		}
+		const NodeOutput out = ExecNode("TransformPoints", { { "orientation", String("followSurface") } }, { { "In", { pts } } }, ctx);
+		REQUIRE(out.error.empty());
+		const Vector3 level = Quaternion(Radian(Degree(heading)), Vector3::UnitY) * Vector3::UnitX;
+		for (const Point& p : AllPoints(out.pins.at("Out")))
+		{
+			const Vector3 up = p.rotation * Vector3::UnitY;
+			CHECK(up.x == Approx(expected.x).margin(1e-3));
+			CHECK(up.y == Approx(expected.y).margin(1e-3));
+			CHECK(up.z == Approx(expected.z).margin(1e-3));
+
+			// Seen from above the piece still points along the line, and its end lies on the ground.
+			const Vector3 along = p.rotation * Vector3::UnitX;
+			CHECK(along.x * level.z - along.z * level.x == Approx(0.0f).margin(0.08f));
+			CHECK(along.x * level.x + along.z * level.z > 0.8f);
+			CHECK(along.y == Approx(along.x * terrain.slopeX + along.z * terrain.slopeZ).margin(1e-3));
+		}
+	}
+}
+
+TEST_CASE("Transform Points puts points on the terrain", "[graph_nodes_point]")
+{
+	FakeTerrainSampler terrain;
+	terrain.slopeX = 0.5f;
+	terrain.maxX = 100.0f;
+	EvalContext ctx;
+	ctx.terrain = &terrain;
+
+	// Points of a line between two far apart control points: they hang at the height of the line.
+	DataItem pts = ManyPoints(20);
+	for (size_t i = 0; i < pts.points.points.size(); ++i)
+	{
+		pts.points.points[i].position = Vector3(static_cast<float>(i) * 3.0f, 50.0f, 7.0f);
+	}
+	pts.points.points.back().position.x = 200.0f;
+
+	const auto run = [&](const bool toGround)
+	{
+		return ExecNode("TransformPoints", { { "toGround", toGround }, { "offsetMin", Vector3(-1.0f, -0.2f, -1.0f) }, { "offsetMax", Vector3(1.0f, -0.2f, 1.0f) } }, { { "In", { pts } } }, ctx);
+	};
+	const NodeOutput grounded = run(true);
+	REQUIRE(grounded.error.empty());
+	const std::vector<Point> points = AllPoints(grounded.pins.at("Out"));
+	REQUIRE(points.size() == 20);
+	for (size_t i = 0; i + 1 < points.size(); ++i)
+	{
+		// The ground below the place the point was moved to, and the vertical offset counts from there.
+		CHECK(points[i].position.y == Approx(10.0f + 0.5f * points[i].position.x - 0.2f).margin(1e-3));
+	}
+
+	// Without ground below it a point keeps its height, and nothing changes for graphs that do not ask.
+	CHECK(points.back().position.y == Approx(49.8f).margin(1e-3));
+	for (const Point& p : AllPoints(run(false).pins.at("Out")))
+	{
+		CHECK(p.position.y == Approx(49.8f).margin(1e-3));
+	}
+}
+
 TEST_CASE("Density Noise is world-anchored and supports multiply, add and set", "[graph_nodes_point]")
 {
 	const EvalContext ctx;
