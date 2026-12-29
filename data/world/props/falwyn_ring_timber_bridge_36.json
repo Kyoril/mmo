@@ -18,24 +18,6 @@
   {
    "world": "Development",
    "worldModel": "Models/FalwynRing/Roads/Timber_Bridge_36.hwmo",
-   "uniqueId": "2364197971521823171",
-   "name": "Seestraße over Grenzfluss Greenvale",
-   "category": "falwyn_ring",
-   "position": [
-    -1524.2,
-    1.981,
-    2314.065
-   ],
-   "rotation": [
-    0.990784,
-    -0.001704,
-    0.13544,
-    0.000233
-   ]
-  },
-  {
-   "world": "Development",
-   "worldModel": "Models/FalwynRing/Roads/Timber_Bridge_36.hwmo",
    "uniqueId": "12199918881537400104",
    "name": "Seestraße over heutiges Wasser",
    "category": "falwyn_ring",

@@ -310,6 +310,63 @@ wood, to the shepherd, down the west side to the border guard, past the straw ki
 - Remove the old instances of a sector before its ground changes. The generator refuses to delete plants whose ground no longer
   matches its record.
 
+## The composed lakes of the Meres
+
+The first piece of the Meres, "Schilfsee", is the sample for the region (x −1700…−850, z 2020…2720). The story behind it: the
+sea once reached this far. It left the lake, the old beaches with their dunes, a harbour without water and a ship on dry land.
+
+| Room | At (x, z) | What to look at |
+|---|---|---|
+| Crest of the dune | −1560 / 2230 | the road comes over the old coast and shows the whole lake with the Willow Mother |
+| River bridge | −1524 / 2314 | the Seestraße crosses the border river, 25 m wide and 4 to 7 m deep |
+| Fisherman (`Site_Schilfsee_Fischer`) | −1476 / 2424 | house with lit windows, smoke house, nets, a pier into the bay |
+| Old harbour (`Site_Schilfsee_Hafen`, `_Wrack`) | −1352 / 2155 | wreck, quay, mooring piles and an anchor in the dunes, 45 m from today's shore |
+| Drowned village (`Site_Schilfsee_Dorf`) | −1268 / 2352 | roofs and a bell tower rise out of the lake, the rest stands on a shelf 3.6 m down |
+| Willow Mother | −1221 / 2431 | the landmark, on a peninsula; at its tip the Jetty of Doors |
+| Outflow (`Site_Schilfsee_Steg`) | −928 / 2346 | a footbridge closes the way round the lake |
+
+The lake covers 11 hectares and is 13 m deep. A way of 1.1 km leads round it, two side ways to the peninsula and along the
+southern shore.
+
+- **`meres(g)` in `RingLand` plants by the height above the water**: reed at 0.7 to 2.3 m below, sedge on the waterline, iris and
+  loosestrife on the wet strip, scrub in islands farther out. The controls `ReedLake`, `WetMeadow`, `BeachRidge` and `PollardRow`
+  say where.
+- **Every `DensityNoise` node has a seed of its own.** Two nodes with the same frequency make different waves. Bands that lie side
+  by side (low reed, high reed, cattail) need one noise node and several `DensityFilter` behind it. The first version had 390
+  plants twice at the same spot, and holes in the reed.
+- **The areas of neighbouring instances have to touch.** A way is painted only inside an area. Between the lake and the sectors
+  round it lay a strip of 3 m that belonged to nobody, and the way round the lake had gaps of up to 14 m where it ran along it.
+  Outlines have sharp corners, so two areas can share an edge exactly.
+- **The banks of a river belong to the river net**, which paints no ways. At both ends of the footbridge the way is part of the
+  painted ground.
+- **Walk every way in the client before you call it done.** All pictures and data tests were fine, and still the figure stuck on
+  the footbridge: its posts stood inside the deck and left 1.6 m. Posts now stand outside a deck of 2.2 m, and a smooth guide runs
+  along both sides. The fisher's pier began 0.6 m above the ground; it starts 4 m inland now, flush with the meadow.
+- **Paint trodden ground under the first boards of a pier or bridge**, otherwise the grass grows through the deck.
+- **One soil for a whole beach.** The weights of the layers live on the vertices two tiles share. Where one tile called its
+  second layer sand and the next one meadow, a straight line ran through the grass. All tiles of the shore use
+  `Ring_Meres_Strand.hmi` now, and the meadow layer fades out before them.
+- **The water is `Worlds/Water_Meres.hmi`, on the linear graph** (`Models/Haven/Fountain_Water.hmat`, see
+  [rendering-atmosphere.md](rendering-atmosphere.md)). The graph of the other rivers reads a picture that is already tone mapped:
+  its shallows are pale by day and glow green at night.
+- **Glass glows only with an `EmissiveTexture`.** Without it, the material takes a texture that has nothing to do with it. A
+  lantern lights its surroundings with an intensity of about 5.5 and a range of 14 to 15 m.
+- **Old fog adds up.** 26 volumes of "Lake mist" lay over each other and turned the air turquoise. Five thin, warm ones replaced
+  them. Look for old volumes before you add a new one.
+- **A new shore needs a look at everything that floated there.** Two groups of water lilies were under the ground of the new
+  peninsula, and nobody saw it, because there was nothing to see.
+- **Update the prop job in `data/world/props`** when a place moves. The tests check the road against that file, not the world.
+
+Frame times at 2560 x 1440 (median of three rounds, ms), against the market square of Haven:
+
+| | Haven | Road | Crest | Wreck | North bay | Willow Mother | Jetty | Fisherman | East shore | South shore |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 18.6 | 6.8 | 11.0 | 7.7 | 11.2 | 12.3 | 10.5 | 12.2 | 7.7 | 11.0 |
+| CPU | 18.3 | 8.4 | 14.9 | 10.1 | 13.8 | 15.1 | 12.9 | 15.0 | 10.0 | 13.4 |
+
+Open: the outflow changes its water at the page border z 2133 (x −830…−590), where the lake's water meets the old graph. It goes
+away when the rivers of the old land get the linear graph too, or with the rest of the Meres.
+
 Built plots name their world model in the plan (`"built"`); the test no longer asks for a clearing there.
 
 ## Frame times
