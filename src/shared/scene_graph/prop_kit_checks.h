@@ -58,4 +58,16 @@ namespace mmo
 	/// @return How many refs were removed and which names matched nothing.
 	MeshRefRemoval RemoveMeshRefsByName(WorldModel& model, const std::set<String>& names,
 		const std::optional<AABB>& within = std::nullopt);
+
+	/// @brief Puts mesh refs and lights into an existing world model, so that a second run replaces what
+	///        the first one added. The names of the added refs start with the owner; every ref of the model
+	///        whose name does so is removed first. Lights have no names: one at the same place is replaced.
+	/// @param model The world model to edit in place.
+	/// @param groupName Name of the group (room) that takes the mesh refs.
+	/// @param owner Prefix that marks the refs as belonging together. Must not be empty.
+	/// @param refs The mesh refs to add. A name without the prefix gets it.
+	/// @param lights The lights to add to the model.
+	/// @return False if the owner is empty or no group has the name; the model is unchanged then.
+	bool ReplaceOwnedMeshRefs(WorldModel& model, const String& groupName, const String& owner,
+		const std::vector<WorldModelMeshRef>& refs, const std::vector<WorldModelLight>& lights);
 }

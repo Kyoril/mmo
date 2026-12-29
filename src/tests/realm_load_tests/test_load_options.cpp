@@ -40,6 +40,47 @@ TEST_CASE("The options of a load run are read", "[load_options]")
 	CHECK(check->nodes == 1);
 }
 
+TEST_CASE("Whole workers are played against a hub", "[load_options]")
+{
+	String error;
+	const auto options = Parse({ "--play-workers", "20", "--maps", "20", "--first-character", "12", "--save-seconds", "5" }, error);
+	REQUIRE(options);
+	CHECK(options->mode == LoadOptions::Mode::MeasureHub);
+	CHECK(options->playedWorkers == 20);
+	CHECK(options->maps == 20);
+	CHECK(options->firstCharacter == 12);
+
+	// Members of a group begin on the same map. Of two maps everybody takes the first, as played clients do.
+	CHECK(options->GetFirstMapOf(4) == 0);
+	CHECK(options->GetFirstMapOf(5) == 1);
+	CHECK(options->GetFirstMapOf(104) == 0);
+	CHECK(LoadOptions().GetFirstMapOf(5) == 0);
+
+	CHECK_FALSE(Parse({ "--play-workers", "0" }, error));
+	CHECK_FALSE(Parse({ "--maps", "1" }, error));
+}
+
+TEST_CASE("Logins with a password are played against the login server alone", "[load_options]")
+{
+	String error;
+	const auto options = Parse({ "--password-logins", "170", "--clients", "2000", "--login", "127.0.0.1:23724" }, error);
+	REQUIRE(options);
+	CHECK(options->mode == LoadOptions::Mode::PasswordLogins);
+	CHECK(options->loginsPerSecond == 170);
+	CHECK(options->login.port == 23724);
+
+	CHECK_FALSE(Parse({ "--password-logins", "0" }, error));
+	CHECK_FALSE(Parse({ "--login", "23724" }, error));
+}
+
+TEST_CASE("A played worker can disappear", "[load_options]")
+{
+	String error;
+	CHECK(Parse({}, error)->loseWorkerAfter == 0);
+	CHECK(Parse({ "--lose-worker-after", "10" }, error)->loseWorkerAfter == 10);
+	CHECK_FALSE(Parse({ "--lose-worker-after", "0" }, error));
+}
+
 TEST_CASE("Clients spread over the workers of a realm", "[load_options]")
 {
 	String error;

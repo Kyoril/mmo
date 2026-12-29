@@ -20,6 +20,7 @@ namespace
 		InstanceId a = GenerateInstanceId();
 		InstanceId b = GenerateInstanceId();
 		ClosingInput input;
+		std::vector<ClosingParty> parties;
 
 		PlanFixture()
 		{
@@ -41,8 +42,8 @@ namespace
 				view.id = target.id;
 				party.views.push_back(view);
 			}
-			input.parties.push_back(std::move(party));
-			return input.parties.back();
+			parties.push_back(std::move(party));
+			return parties.back();
 		}
 	};
 }
@@ -51,10 +52,10 @@ TEST_CASE("a player of a closing shard goes to friends, then to the same languag
 {
 	PlanFixture f;
 	f.Add({ 1 }).views[1].friends = 1;
-	f.input.parties[0].views[0].sameLanguage = 5;
+	f.parties[0].views[0].sameLanguage = 5;
 	f.Add({ 2 }).views[1].sameLanguage = 3;
 
-	const ClosingPlan plan = PlanClosing(f.input);
+	const ClosingPlan plan = PlanClosing(f.input, f.parties);
 
 	CHECK(plan.missingPlaces == 0);
 	CHECK(plan.targets.at(1) == f.b);
@@ -67,12 +68,12 @@ TEST_CASE("a group in a closing shard stays together", "[shard_closing]")
 	f.input.targets[0].players = 8;
 	f.Add({ 1, 2, 3 }).views[0].friends = 10;
 
-	ClosingPlan plan = PlanClosing(f.input);
+	ClosingPlan plan = PlanClosing(f.input, f.parties);
 	CHECK(plan.targets == std::map<uint64, InstanceId>{ { 1, f.b }, { 2, f.b }, { 3, f.b } });
 
 	// Four places are free, but not in one shard.
 	f.input.targets[1].players = 8;
-	plan = PlanClosing(f.input);
+	plan = PlanClosing(f.input, f.parties);
 	CHECK(plan.targets.empty());
 	CHECK(plan.missingPlaces == 3);
 }
@@ -84,11 +85,11 @@ TEST_CASE("the rest of a group is preferred to friends as long as there is room"
 	party.preferred = f.a;
 	party.views[1].friends = 3;
 
-	CHECK(PlanClosing(f.input).targets.at(1) == f.a);
+	CHECK(PlanClosing(f.input, f.parties).targets.at(1) == f.a);
 
 	f.input.targets[0].players = 9;
-	CHECK(PlanClosing(f.input).targets.at(1) == f.b);
-	CHECK(PlanClosing(f.input).targets.at(2) == f.b);
+	CHECK(PlanClosing(f.input, f.parties).targets.at(1) == f.b);
+	CHECK(PlanClosing(f.input, f.parties).targets.at(2) == f.b);
 }
 
 TEST_CASE("big groups get their places before single players", "[shard_closing]")
@@ -99,7 +100,7 @@ TEST_CASE("big groups get their places before single players", "[shard_closing]"
 	f.Add({ 1 });
 	f.Add({ 2, 3, 4, 5 });
 
-	const ClosingPlan plan = PlanClosing(f.input);
+	const ClosingPlan plan = PlanClosing(f.input, f.parties);
 	CHECK(plan.targets.size() == 4);
 	CHECK_FALSE(plan.targets.contains(1));
 	CHECK(plan.missingPlaces == 1);
@@ -113,7 +114,7 @@ TEST_CASE("nobody is planned above the limit of a shard", "[shard_closing]")
 		f.Add({ guid }).views[0].friends = 1;
 	}
 
-	const ClosingPlan plan = PlanClosing(f.input);
+	const ClosingPlan plan = PlanClosing(f.input, f.parties);
 	CHECK(plan.targets.size() == 10);
 	CHECK(plan.missingPlaces == 2);
 	CHECK(std::count_if(plan.targets.begin(), plan.targets.end(), [&f](const auto& entry) { return entry.second == f.a; }) == 5);
@@ -129,7 +130,7 @@ TEST_CASE("the shards of a node share its room", "[shard_closing]")
 		f.Add({ guid }).views[guid % 2].friends = 1;
 	}
 
-	const ClosingPlan plan = PlanClosing(f.input);
+	const ClosingPlan plan = PlanClosing(f.input, f.parties);
 	CHECK(plan.targets.size() == 3);
 	CHECK(plan.missingPlaces == 1);
 }

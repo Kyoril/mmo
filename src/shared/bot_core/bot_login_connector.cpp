@@ -97,7 +97,7 @@ namespace mmo
 		{
 			m_a.setRand(19 * 8);
 			m_A = constants::srp::g.modExp(m_a, constants::srp::N);
-		} while (m_A.getNumBytes() >= 32);
+		} while (m_isShortKeySearched && m_A.getNumBytes() >= 32);
 		ASSERT(m_a.asUInt32() > 0);
 
 		// Hash generator
@@ -163,12 +163,14 @@ namespace mmo
 		uint8 Ng_hash[20];
 		for (uint32 i = 0; i < 20; i++) Ng_hash[i] = Nhash[i] ^ ghash[i];
 
-		// Convert hashes into bignumbers so we can calculate easier
-		BigNumber t_acc{ userhash2.data(), userhash2.size() };
+		// Convert the hash into a number so we can calculate easier
 		BigNumber t_Ng_hash{ Ng_hash, 20 };
 
 		// Caluclate M1 hash sent to the server
-		Sha1_Add_BigNumbers(gen, { t_Ng_hash, t_acc, m_s, m_A, m_B });
+		Sha1_Add_BigNumbers(gen, { t_Ng_hash });
+		// As a whole: a number would lose a zero byte at the end, and the server would refuse the name for good.
+		gen.update(reinterpret_cast<const char*>(userhash2.data()), userhash2.size());
+		Sha1_Add_BigNumbers(gen, { m_s, m_A, m_B });
 		gen.update((const char*)S_hash, 40);
 		M1hash = gen.finalize();
 

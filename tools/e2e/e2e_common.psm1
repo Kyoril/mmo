@@ -149,6 +149,7 @@ function Invoke-Mysql
 	$cred = Get-MysqlCredentials
 
 	$args = @("-u", $cred.User, "-h", "127.0.0.1", "--batch")
+	if ($env:MMO_E2E_MYSQL_PORT) { $args += @("-P", $env:MMO_E2E_MYSQL_PORT) }
 	if ($Database) { $args += @("--database=$Database") }
 
 	$env:MYSQL_PWD = $cred.Password

@@ -23,6 +23,13 @@ namespace mmo
 		/// Interval between periodic scans for stealthed hostile units (milliseconds).
 		static constexpr GameTime StealthScanInterval = 500;
 
+		/// @brief Time a creature takes to get up from the pose of a waypoint before it walks on.
+		static constexpr uint32 GetUpTime = 1200;
+
+		/// @brief A waypoint this close to a seat, in metres, is the place beside it: the step between the two is
+		///        taken at once, not walked.
+		static constexpr float MaxSeatDistance = 1.5f;
+
 		/// Interval between follow-target distance checks while escorting (milliseconds).
 		static constexpr GameTime FollowUpdateInterval = 500;
 
@@ -58,6 +65,18 @@ namespace mmo
 
 		/// @brief Starts moving towards the next patrol waypoint.
 		void MoveToNextPatrolWaypoint();
+
+		/// @brief Takes the facing and the stand state of the waypoint the creature has reached, then waits there.
+		/// @param waypointIndex Zero-based index of the reached waypoint.
+		void ArriveAtPatrolWaypoint(size_t waypointIndex);
+
+		/// @brief Lets a creature that sits, sleeps or kneels at a waypoint get up.
+		/// @return True if it was not standing.
+		bool LeavePatrolPose();
+
+		/// @brief Puts a creature that got up from a chair or a bench on the floor beside it, if the next waypoint
+		///        is that close. Otherwise it would stand on the seat.
+		void StepOffSeat();
 
 		/// @brief Chooses the best patrol waypoint to resume from.
 		/// @return Zero-based patrol waypoint index.
@@ -113,6 +132,8 @@ namespace mmo
 		bool m_hasFollowDestination = false;
 
 		size_t m_nextPatrolWaypointIndex = 0;
+		/// Whether the creature took the stand state of the waypoint it waits at.
+		bool m_inPatrolPose = false;
 		/// Ordered patrol waypoint indices of the chain currently being traversed.
 		std::vector<size_t> m_currentChainWaypointIndices;
 		/// Current progress through the chain — the index into m_currentChainWaypointIndices

@@ -6,6 +6,7 @@
 #include "objects/game_unit_s.h"
 #include "objects/game_creature_s.h"
 #include "universe.h"
+#include "game/emote_defs.h"
 #include "base/erase_by_move.h"
 #include "log/default_log_levels.h"
 #include "base/utilities.h"
@@ -49,7 +50,9 @@ namespace mmo
 			{
 				patrolWaypoints.push_back({
 					Vector3(waypoint.positionx(), waypoint.positiony(), waypoint.positionz()),
-					waypoint.waittime()
+					waypoint.waittime(),
+					waypoint.has_rotation() ? std::optional<float>(waypoint.rotation()) : std::nullopt,
+					static_cast<unit_stand_state::Type>(waypoint.standstate())
 				});
 			}
 
@@ -134,6 +137,32 @@ namespace mmo
 		return rolled ? *rolled : m_entry;
 	}
 
+	void CreatureSpawner::ApplyPoseVariant(GameCreatureS& creature) const
+	{
+		if (m_spawnEntry.defaultemote() == 0)
+		{
+			return;
+		}
+
+		const proto::EmoteEntry* emote = m_project.emotes.getById(m_spawnEntry.defaultemote());
+		if (emote && emote->emotetype() == emote_type::PoseVariant)
+		{
+			if (emote->standstate() == unit_stand_state::Sit)
+			{
+				creature.Set<uint32>(object_fields::SitPoseEmote, emote->id());
+				return;
+			}
+
+			if (emote->standstate() == unit_stand_state::Sleep)
+			{
+				creature.Set<uint32>(object_fields::SleepPoseEmote, emote->id());
+				return;
+			}
+		}
+
+		ELOG("Unit spawn " << m_spawnEntry.name() << " has emote " << m_spawnEntry.defaultemote() << ", which is no pose for sitting or sleeping - value is ignored");
+	}
+
 	void CreatureSpawner::SpawnOne()
 	{
 		// TODO: Generate random point and if needed, random rotation
@@ -149,6 +178,7 @@ namespace mmo
 		spawned->SetMovementType(movement);
 		spawned->SetHealthPercent(m_spawnEntry.health_percent());
 
+		ApplyPoseVariant(*spawned);
 		if (m_spawnEntry.standstate() < unit_stand_state::Count_)
 		{
 			spawned->SetStandState(static_cast<unit_stand_state::Type>(m_spawnEntry.standstate()));

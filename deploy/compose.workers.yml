@@ -1,0 +1,77 @@
+# Example: the realm of compose.yml as one hub and two workers, see docs/realm-operations.md. Not used in production.
+#
+#   docker compose -f compose.yml -f deploy/compose.workers.yml config     # the complete file, for Portainer
+#   docker compose -f compose.yml -f deploy/compose.workers.yml up -d
+#
+# Before the first start, create the logins WORKER001 and WORKER002 with POST /create-worker and set the variables below.
+# compose.yml keeps everything else: the nodes go on connecting to realm_server_01, which is the hub now.
+
+x-worker: &worker
+  image: kyoril/mmo_realm_server:${MMO_TAG:-latest}
+  depends_on:
+    data-service:
+      condition: service_completed_successfully
+  extra_hosts:
+    host.docker.internal: "172.17.0.1"
+  networks:
+    - mmo_game_servers
+  restart: on-failure
+  # A worker saves its players before it ends.
+  stop_grace_period: 5m
+
+x-worker-environment: &worker-environment
+  REALM_ROLE: worker
+  HUB_ADDRESS: mmo-dev-realm-01
+  # Address (ip or dns name) under which players reach the workers.
+  WORKER_CLIENT_ADDRESS: ${WORKER_CLIENT_ADDRESS:?}
+  REALM_MAX_PLAYERS: 5000
+  # As for the hub.
+  LOGIN_HOST_NAME: mmo-dev-login
+  LOGIN_REALM_NAME: REALM_NAME
+  LOGIN_REALM_PASSWORD_HASH: REALM_PASSWORD_HASH_SHA1
+  MYSQL_DATABASE: mmo_realm_01
+  MYSQL_HOST_NAME: host.docker.internal
+  MYSQL_PASSWORD: MYSQL_PASSWORD
+  MYSQL_USER_NAME: MYSQL_USER
+  DATA_DIR: /server-data/data
+
+services:
+  realm_server_01:
+    environment:
+      - REALM_ROLE=hub
+    # Players connect to the workers, so only the REST API is left.
+    ports: !override
+      - "127.0.0.1:8092:8092"
+
+  realm_worker_01:
+    <<: *worker
+    hostname: mmo-dev-worker-01
+    environment:
+      <<: *worker-environment
+      WORKER_NAME: WORKER001
+      WORKER_PASSWORD_HASH: ${WORKER_01_PASSWORD_HASH:?}
+      WORKER_CLIENT_PORT: 8130
+    ports:
+      - "8130:8130"
+    volumes:
+      - data-volume:/server-data
+      - realm-worker-01-logs:/app/logs
+
+  realm_worker_02:
+    <<: *worker
+    hostname: mmo-dev-worker-02
+    environment:
+      <<: *worker-environment
+      WORKER_NAME: WORKER002
+      WORKER_PASSWORD_HASH: ${WORKER_02_PASSWORD_HASH:?}
+      # What players connect to. The worker itself listens on 8130 in its container.
+      WORKER_CLIENT_PORT: 8131
+    ports:
+      - "8131:8130"
+    volumes:
+      - data-volume:/server-data
+      - realm-worker-02-logs:/app/logs
+
+volumes:
+  realm-worker-01-logs:
+  realm-worker-02-logs:

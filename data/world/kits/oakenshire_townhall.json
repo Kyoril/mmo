@@ -59,6 +59,7 @@
     {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Chest.hmsh", "name": "Malrik's Chest", "position": [4.0, 7.12, -8.6], "rotation": [1.0, 0.0, 0.0, 0.0]}
   ],
   "lights": [
+    {"type": "omni", "name": "Hearth Fire", "color": "ffff8a3c", "position": [-1.6, 3.6, -13.9], "intensity": 3.6, "range": 9.0, "flicker": 0.35},
     {"type": "omni", "color": "ffe9aa10", "position": [-1.0, 5.75, -9.5], "intensity": 2.2, "range": 11.0},
     {"type": "omni", "color": "ffce8115", "position": [4.58, 4.51, -12.3], "intensity": 1.4, "range": 7.0},
     {"type": "omni", "color": "ffe9aa10", "position": [-2.2, 5.7, -1.0], "intensity": 2.2, "range": 11.0},

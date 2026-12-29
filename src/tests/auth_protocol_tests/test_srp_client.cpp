@@ -30,7 +30,7 @@ namespace
 	}
 
 	/// Logs in the way it goes over the network.
-	std::optional<SrpResult> LogIn(auth::SrpClient& client, const SHA1Hash& storedHash, const BigNumber& salt)
+	std::optional<SrpResult> LogIn(auth::SrpClient& client, const SHA1Hash& storedHash, const BigNumber& salt, const String& name = "NODE")
 	{
 		SrpServer server(salt, GetVerifier(storedHash, salt));
 		client.Calculate(server.GenerateChallenge().B, salt);
@@ -39,7 +39,7 @@ namespace
 		std::ranges::copy(client.GetA().asByteArray(32), A.begin());
 		std::array<uint8, 20> proof{};
 		std::ranges::copy(client.GetProof(), proof.begin());
-		return server.VerifyProof(A, proof, "NODE");
+		return server.VerifyProof(A, proof, name);
 	}
 
 	/// Logs in with the right password and returns the session key.
@@ -89,6 +89,18 @@ TEST_CASE("A salt with a leading zero byte works", "[srp]")
 	const std::vector<uint8> sent = salt.asByteArray(32);
 	REQUIRE(sent.size() == 32);
 	CheckLogin(BigNumber{ sent.data(), sent.size() });
+}
+
+TEST_CASE("A name whose hash ends with a zero byte can log in", "[srp]")
+{
+	// One name in 256 has such a hash. Its owner could never log in, whatever the password.
+	const String name = GENERATE("LOAD00172", "LOAD00505");
+	REQUIRE(HashOf(name).back() == 0);
+
+	BigNumber salt;
+	salt.setRand(32 * 8);
+	auth::SrpClient client(name, HashOf(name + ":SECRET"));
+	CHECK(LogIn(client, HashOf(name + ":SECRET"), salt, name));
 }
 
 TEST_CASE("A wrong password is refused", "[srp]")

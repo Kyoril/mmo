@@ -30,4 +30,25 @@ namespace mmo::load_identity
 	{
 		return "LOADNODE" + std::to_string(node + 1);
 	}
+
+	String GetWorkerName(const uint32 worker)
+	{
+		return "LOADWORKER" + std::to_string(worker + 1);
+	}
+
+	SHA1Hash GetPasswordHash(const String& name, const String& password)
+	{
+		const String text = name + ":" + password;
+		return sha1(text.data(), text.size());
+	}
+
+	SHA1Hash GetProof(const String& account, const uint32 clientSeed, const uint32 serverSeed, const BigNumber& sessionKey)
+	{
+		HashGeneratorSha1 generator;
+		generator.update(account.data(), account.size());
+		generator.update(reinterpret_cast<const char*>(&clientSeed), sizeof(clientSeed));
+		generator.update(reinterpret_cast<const char*>(&serverSeed), sizeof(serverSeed));
+		Sha1_Add_BigNumbers(generator, { sessionKey });
+		return generator.finalize();
+	}
 }

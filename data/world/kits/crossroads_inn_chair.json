@@ -1,0 +1,32 @@
+{
+  "kit": "Kits/Crossroads_Inn_Chair.hkit",
+  "name": "Crossroads Inn (the empty chair)",
+  "preview": "Models/FalwynPlains/Buildings/Oakenshire_Inn_001.hwmo",
+  "props": [
+    {
+      "mesh": "Models/FalwynPlains/Props/Village/Jug_02.hmsh",
+      "name": "Ewan's Jug",
+      "position": [
+        2.75,
+        1.87,
+        4.7
+      ],
+      "rotation": [
+        0.94,
+        0.0,
+        0.342,
+        0.0
+      ]
+    }
+  ],
+  "assign": [
+    {
+      "world": "Development",
+      "uniqueId": "16993675843334950993",
+      "kits": [
+        "Kits/Oakenshire_Inn.hkit",
+        "Kits/Crossroads_Inn_Chair.hkit"
+      ]
+    }
+  ]
+}

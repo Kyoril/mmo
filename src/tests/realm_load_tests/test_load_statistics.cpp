@@ -91,3 +91,55 @@ TEST_CASE("A run counts only if realm and tool kept up", "[load_statistics]")
 	CHECK_FALSE(reason.empty());
 	CHECK(ToJson(report).find("\"valid\": false") != String::npos);
 }
+
+TEST_CASE("A run against a hub counts only if every request was answered", "[load_statistics]")
+{
+	LoadReport report = GoodReport();
+	report.requests[static_cast<size_t>(HubRequest::Place)].Add(7);
+	String reason;
+
+	// The answers have to come within 50 ms, so the tool has to be faster than usual.
+	report.maxScheduleDelay = 50;
+	CHECK_FALSE(IsValid(report, reason));
+	report.maxScheduleDelay = 100;
+	CHECK(IsValid(report, reason));
+	CHECK(ToJson(report).find("\"place\": { \"count\": 1, \"p50\": 7") != String::npos);
+
+	report.unansweredRequests = 1;
+	CHECK_FALSE(IsValid(report, reason));
+	CHECK(reason == "1 requests were not answered");
+}
+
+TEST_CASE("A run with passwords counts if everybody got in and the tool was in time", "[load_statistics]")
+{
+	LoginReport report;
+	report.loginsPerSecond = 170;
+	report.duration = 1000;
+	report.started = 3;
+	for (const GameTime time : { 10, 20, 900 })
+	{
+		report.login.Add(time);
+		report.scheduleDelay.Add(1);
+	}
+	String reason;
+	CHECK(IsValid(report, reason));
+	const String json = ToJson(report);
+	CHECK(json.find("\"valid\": true") != String::npos);
+	CHECK(json.find("\"loginMs\": { \"count\": 3, \"p50\": 20, \"p99\": 900, \"max\": 900 }") != String::npos);
+
+	SECTION("somebody did not get in")
+	{
+		report.failures["not answered in time"] = 1;
+		++report.started;
+	}
+	SECTION("nobody tried")
+	{
+		report = LoginReport();
+	}
+	SECTION("the tool was too slow")
+	{
+		report.scheduleDelay.Add(51);
+	}
+	CHECK_FALSE(IsValid(report, reason));
+	CHECK_FALSE(reason.empty());
+}

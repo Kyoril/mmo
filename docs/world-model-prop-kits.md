@@ -107,6 +107,13 @@ entry and re-run the job. Top-level keys, all optional:
   model) limits the removal to refs whose position lies inside. That takes one gate out of a town
   whose walls use the same pieces everywhere.
 
+- `addMeshRefs` puts props, particle systems (`.hpar`) and lights into a group of existing world models, for
+  what belongs to the building itself and not to a placement, like the fire in a hearth or the smoke of a chimney:
+  `[{"worldModel": "Models/.../Building.hwmo", "group": "Interior", "owner": "Hearth ", "props": [...], "lights": [...]}]`.
+  The added names start with `owner`, and a re-run first removes all refs with that prefix from the model. A light replaces
+  one at the same place. A light that moved leaves its old one behind: start from the committed file then.
+  Child world models, such as the houses of Haven, cannot have kits; this is the way to furnish them.
+
 Two more top-level keys build small standalone props, such as the Haven plaza brazier
 (`data/world/props/haven_plaza_brazier.json`):
 

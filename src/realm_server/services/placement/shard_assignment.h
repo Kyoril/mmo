@@ -136,6 +136,9 @@ namespace mmo
 	/// @param minFreePlaces Skips nodes with fewer free places. 0 ignores the capacity.
 	[[nodiscard]] std::optional<NodeId> ChooseNode(const std::vector<NodeView>& nodes, uint32 minFreePlaces);
 
+	/// Whether the group rule lets a character into a shard. Relations and language have no say in it.
+	[[nodiscard]] bool HasRoomForGroup(const ShardView& shard, const ShardLimits& limits);
+
 	/// Whether a player is better off in a than in b: friends and guild first, then the share of the
 	/// same language, then the fuller shard.
 	[[nodiscard]] bool IsBetterShard(const ShardView& a, const ShardView& b);
