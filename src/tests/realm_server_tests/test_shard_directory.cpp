@@ -494,11 +494,16 @@ TEST_CASE("Places are counted right whatever happens to them", "[shard_directory
 	const auto roll = [&random](const uint32 count) { return static_cast<uint32>(random() % count); };
 
 	constexpr uint32 Characters = 30;
+
+	// Some nodes are full at times.
+	constexpr uint32 Capacity = 8;
 	ShardDirectory directory;
 	Model model;
 	std::map<InstanceId, NodeId> shards;
 	std::map<InstanceId, MapId> maps;
 	std::map<NodeId, InstanceId> dungeons;
+	bool seenFull = false;
+	bool seenFree = false;
 	const auto getLocale = [](const uint64 guid) { return guid % 3 == 0 ? English : German; };
 
 	// Some of them are friends or in the same guild.
@@ -520,7 +525,7 @@ TEST_CASE("Places are counted right whatever happens to them", "[shard_directory
 	for (NodeId node = 1; node <= 3; ++node)
 	{
 		dungeons[node] = GenerateInstanceId();
-		directory.SetNode(node, { 0 }, 100);
+		directory.SetNode(node, { 0 }, Capacity);
 	}
 
 	const auto forgetShard = [&](const InstanceId& id)
@@ -591,7 +596,7 @@ TEST_CASE("Places are counted right whatever happens to them", "[shard_directory
 				forgetShard(id);
 			}
 			std::erase_if(model.places, [node](const auto& entry) { return entry.second.second == node; });
-			directory.SetNode(node, { 0 }, 100);
+			directory.SetNode(node, { 0 }, Capacity);
 			break;
 		}
 		}
@@ -633,6 +638,30 @@ TEST_CASE("Places are counted right whatever happens to them", "[shard_directory
 			REQUIRE(view->sameLanguage == static_cast<uint32>(std::ranges::count_if(inside, [&](const uint64 guid) { return guid != viewer && getLocale(guid) == locale; })));
 			REQUIRE(view->friends == static_cast<uint32>(std::ranges::count_if(occupants, [&](const uint64 guid) { return getRelation(viewer, guid) == SocialRelation::Friend; })));
 			REQUIRE(view->guildMates == static_cast<uint32>(std::ranges::count_if(occupants, [&](const uint64 guid) { return getRelation(viewer, guid) == SocialRelation::GuildMate; })));
+
+			std::set<uint64> othersOnNode;
+			for (const auto& [guid, place] : model.places)
+			{
+				if (place.second == node && guid != viewer)
+				{
+					othersOnNode.insert(guid);
+				}
+			}
+			for (const auto& [guid, target] : model.reservations)
+			{
+				if (shards[target] == node && guid != viewer)
+				{
+					othersOnNode.insert(guid);
+				}
+			}
+			REQUIRE(view->nodeFull == (othersOnNode.size() >= Capacity));
+			(view->nodeFull ? seenFull : seenFree) = true;
+
+			// The same view on its own.
+			const ShardView room = *directory.GetRoom(id, viewer);
+			REQUIRE(room.state == view->state);
+			REQUIRE(room.players == view->players);
+			REQUIRE(room.nodeFull == view->nodeFull);
 			for (const NodeView& host : input.nodes)
 			{
 				const auto isOnNode = [&](const auto& entry) { return entry.second == host.id; };
@@ -681,4 +710,26 @@ TEST_CASE("Places are counted right whatever happens to them", "[shard_directory
 			REQUIRE((dungeon != listed.end()) == !inDungeon.empty());
 		}
 	}
+	CHECK(seenFull);
+	CHECK(seenFree);
+}
+
+TEST_CASE_METHOD(DirectoryFixture, "A shard that is reported again keeps its players", "[shard_directory]")
+{
+	const InstanceId id = GenerateInstanceId();
+	directory.AddReturned(id, Alestia, NodeA, false, 0);
+	directory.Enter(1, id, German, 0);
+	directory.Enter(2, id, English, 0);
+	directory.AddReturned(id, Alestia, NodeA, false, 10);
+
+	const AssignmentInput input = InputFor(3);
+	const ShardView* const view = FindView(input, id);
+	REQUIRE(view);
+	CHECK(view->players == 2);
+	CHECK(view->sameLanguage == 1);
+	CHECK(Players(id) == 2);
+
+	directory.Leave(1, 20);
+	directory.Leave(2, 20);
+	CHECK(Players(id) == 0);
 }

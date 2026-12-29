@@ -264,6 +264,13 @@ namespace mmo
 			NodeId node = 0;
 			ShardState state = ShardState::Creating;
 			GameTime emptySince = 0;
+
+			/// How many have a place or a reservation in it, each once. A lookup sees every shard of a map, so it should not
+			/// have to search for this.
+			uint32 players = 0;
+
+			/// How many have a place in it, by client language.
+			std::map<LocaleIndex, uint32> languages;
 		};
 
 		struct Dungeon
@@ -300,7 +307,7 @@ namespace mmo
 		[[nodiscard]] const std::set<uint64>& GetOccupants(const InstanceId& shard) const;
 
 		/// Carries out a change to the place or the reservation of a character. Both may only be changed in here, so that
-		/// m_occupants, m_nodePlayers and m_languages stay right.
+		/// m_occupants, m_nodePlayers and the counts of the shards stay right.
 		void Change(uint64 characterGuid, const std::function<void()>& change);
 
 		/// Adds the character to the lists its place and its reservation belong to, or takes it out of them.
@@ -347,10 +354,8 @@ namespace mmo
 		/// Who has a place or a reservation in a shard, or a place in a dungeon.
 		std::map<InstanceId, std::set<uint64>> m_occupants;
 
-		/// How many have a place in a shard, by client language.
-		std::map<InstanceId, std::map<LocaleIndex, uint32>> m_languages;
-
-		std::map<MapId, std::set<InstanceId>> m_shardsOfMap;
+		/// Points into m_shards.
+		std::map<MapId, std::map<InstanceId, const Shard*>> m_shardsOfMap;
 
 		/// How many shards of each map a node has.
 		std::map<NodeId, std::map<MapId, uint32>> m_shardsOnNode;
