@@ -59,8 +59,8 @@ The realm is offline while it changes over. Its data stays as it is.
    printf '%s' 'WORKER001:SECRET' | tr a-z A-Z | sha1sum
    ```
 
-3. Take the example [`deploy/compose.workers.yml`](../deploy/compose.workers.yml), which adds two workers to `compose.yml` and makes the realm server the hub. Put in the same
-   placeholders as in `compose.yml`, and set `WORKER_CLIENT_ADDRESS`, `WORKER_01_PASSWORD_HASH` and `WORKER_02_PASSWORD_HASH`. It needs Docker Compose 2.24.4. For Portainer,
+3. Take the example [`deploy/compose.workers.yml`](../deploy/compose.workers.yml), which adds two workers to `compose.yml` and makes the realm server the hub. It uses the variables
+   of `compose.yml`; set also `WORKER_CLIENT_ADDRESS`, `WORKER_01_PASSWORD_HASH` and `WORKER_02_PASSWORD_HASH`. It needs Docker Compose 2.24.4. For Portainer,
    which takes only one file, print the complete one:
 
    ```bash
