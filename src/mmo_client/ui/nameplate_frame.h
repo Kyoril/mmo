@@ -4,6 +4,7 @@
 
 #include "base/typedefs.h"
 #include "frame_ui/frame.h"
+#include "game_client/nameplate_occlusion.h"
 
 #include <functional>
 
@@ -43,6 +44,9 @@ namespace mmo
 		/// (e.g. off screen or behind the camera).
 		void Animate(float elapsed);
 
+		/// Gets the fade of the plate for units hidden behind geometry, fed by the NameplateManager.
+		[[nodiscard]] NameplateOcclusion& GetOcclusion() { return m_occlusion; }
+
 	public:
 		/// Selects the unit this nameplate belongs to and consumes the click so it does
 		/// not bleed through into camera control (mirrors the Button behavior).
@@ -74,6 +78,9 @@ namespace mmo
 		Camera* m_camera = nullptr;
 		ObjectGuid m_unitGuid = 0;
 		InteractHandler m_interactHandler;
+
+		/// Fades the plate out while its unit is hidden behind geometry.
+		NameplateOcclusion m_occlusion;
 
 		/// White backing frame slightly larger than the health bar - visible only while
 		/// the unit is selected, so it reads as an outline around the bar.
