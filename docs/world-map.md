@@ -49,7 +49,7 @@ Two steps keep page edges from showing up as squares in the art:
   meshes of 3.5 m or more tint the ground below them instead (`minimap_shading::ShadeWoodland`), so a wood
   reads as a darker shape with its clearings and ways. The rules are in `MinimapBaker::PreparePlacements`.
 - The minimap bake divides the terrain by the vertex shading a whole page was filled with
-  (`minimap_shading::BaseShade`). The starting area was authored on a grey fill and used to be a
+  (`minimap_shading::FindPageFill`): its most frequent shade, if a tenth of the page at least comes close to it. The starting area was authored on a grey fill and used to be a
   dark block on the map. Shading painted on top of the fill is kept, and the world itself is
   not changed.
 

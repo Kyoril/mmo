@@ -150,7 +150,8 @@ type of water and ground colour: the ring is darker (`FF888888`) and fades to wh
 `test_terrain_pages_data.py` finds steps in the ground, nothing but your eyes finds an edge in the colour.
 
 Look at the finished world map. It shows mistakes in the ground that nobody notices on foot: the minimap bake divides the
-ground by the fill of a page, the vertex colour that half of the page shares (`FindPageFill` in `minimap_shading.h`). It
+ground by the fill of a page, its most frequent vertex colour (`FindPageFill` in `minimap_shading.h`). On a page that is
+painted from edge to edge, shade the ground lighter and darker around `FF888888`, or the page turns dark on the map. It
 follows a fade only if the second colour covers a whole edge of the page, as at the outer border; any other fade stands out
 as a dark square. Apart from that border all pages of the ring use `FF888888`. `untouchedColor` of a terrain import only replaces points nobody has
 painted; an old fade has to be taken out by hand, in the page and in the records of the paths that cross it. `vertexColorMap` sets single
@@ -255,6 +256,21 @@ way up to the mill, the threshing floor and the fields between them.
 | Terraces | −1780 / 700 | grain on steps that follow the hill, dry stone walls below them |
 | Mill hill | −1908 / 628 | the great mill, 51 m tall on a hill 40 m above the crossroads; the landmark of the region |
 
+The rest of the region (x −2400…−1040, z 0…2120) follows it, 144 fields. Each place is one world model
+`Models/FalwynRing/Kornland/Site_Kornland_<name>.hwmo`:
+
+| Place | At (x, z) | What to look at |
+|---|---|---|
+| Farm (`Hof`) | −1424 / 690 | farmhouse, stable and dovecote round a trodden yard, a fenced kitchen garden, the hay meadow with its stacks, a gate to the pasture |
+| Border guard (`Kaserne`) | −2136 / 1296 | a palisade, the gate over the king's road, a watch tower that sees the road to Valemarch, a drill ground south of the road |
+| Deserted farm (`Wuestung`) | −1702 / 168 | an oak grew through the house; its fields run wild, the walls have fallen, the wood returns |
+| Flax farm (`Flachshof`) | −1504 / 1456 | blue fields down to the lake, sheaves on racks; the flax rets in the shallows at −1240 / 1665 (`Roeste`) |
+| Straw king (`Strohkoenig`) | −1859 / 1570 | the villages bind him from the last sheaves of the year, 11 m tall at a crossing of field ways |
+| Shepherd (`Schaeferei`) | −2090 / 390 | a round fold of dry stone and a cart to sleep in, on the high pasture |
+
+New ways join them, as `Paint Trail` controls: farm to ford, farm to a lone oak with a view of Haven, along the edge of the
+wood, to the shepherd, down the west side to the border guard, past the straw king to the lake, and to the flax farm.
+
 - **A field is a control** (`WheatField`, `GreenWheatField`, `StubbleField`, `SunflowerField`, `PloughedField`) with a soil of its
   own (`Ring_Korn_*.hmi`). `HedgeLine` and `DryWallLine` draw its bounds, `FieldMeadow` is the grass with flowers between
   fields. All of them are nodes of `RingLand` and rebuild with their sector.
@@ -271,6 +287,25 @@ way up to the mill, the threshing floor and the fields between them.
   camera came from for 14 s; shorten `transition_seconds` for the picture, never in the data that is committed.
 - **A piece must not show its box on the map.** Shading of the meadows and edges of the fields end in a line that wanders up to
   130 m. On the ground nobody noticed that the first version stopped at a straight line, on the minimap it was a rectangle.
+- **`FlaxField`, `FallowField`, `BrokenWallLine` and `RingYard`** are the controls that came with the rest of the region. A
+  fallow field is wheat that sowed itself in drifts, thistles, bushes and the first young trees. On a `RingYard` nothing flowers.
+- **Which crop grows where follows the tiles**: a tile holds a way and one soil, or wheat and one other soil. The generator
+  picks the crops so that neighbours sharing a tile go together. Before that, every tenth field edge had the wrong ground.
+- **Patches of four metres tear on a sharp bend.** Fields stay below 14.5 degrees and lie softly inside; the patches of the flax
+  overlap by 0.4 m, on blue every gap shows.
+- **Pieces along a line lie on the ground with `followSurface`** (setting `orientation` of `TransformPoints`): they keep the
+  heading of the line and tilt with the slope. With `keep` the narrow strips at the edge of a field hung in the air where a
+  slope begins; `alignToTerrain` forgets the heading.
+- **Points along a line have the height of the line, not of the ground.** Between two control points that was up to 2 m off, and
+  2,500 strips of wheat hung more than 30 cm above the ground. Set `toGround` in `TransformPoints` for everything that comes
+  from `SampleSpline`; the vertical offset then counts from the ground, for things that shall sink in a little.
+- **Look for what a place shares its ground with.** Seen from above, haystacks of the first piece stood in new wheat and a field
+  grew inside the palisade. At eye height neither was noticed.
+- **Wheat outside a field needs its own plant.** `Wheat_Tuft` is a patch cut out of a field; alone on a meadow it looks like a
+  small bale with a cut base. `Wheat_Wild_01..03` are loose clumps of the same painted ears that lean outwards.
+- **An outline needs evenly growing sides.** The controls draw a uniform Catmull-Rom curve. Where a side of 3 m at a rounded
+  corner meets one of 40 m, the curve makes a tiny loop, and the strips along the edge land outside the field: 109 of 144 fields
+  had such a corner. No side is longer than 2.4 times its neighbour now.
 - **Hedges have no far levels.** They consist of few large cards, a simplified version saved no triangle.
 - Remove the old instances of a sector before its ground changes. The generator refuses to delete plants whose ground no longer
   matches its record.
@@ -360,6 +395,24 @@ The Grainlands on 2026-12-29, Ultra with grass and fog (median of 3 rounds of 60
 | Bank of the brook, looking up the hill | 11.1 |
 
 Half of Haven, because there is no wood in the distance. The CPU needed 10 to 13 ms there against 19 in Haven.
+
+The rest of the region on the same day (Haven 18.2 in this run):
+
+| View | GPU | CPU |
+|---|---|---|
+| Viewpoint at the lone oak, towards Haven | 10.5 | 12.1 |
+| Fields in the south, from above | 10.3 | 13.4 |
+| Border guard, before the gate | 8.7 | 10.0 |
+| Farm | 8.6 | 11.9 |
+| Deserted farm | 8.6 | 10.2 |
+| Flax farm | 8.3 | 10.9 |
+| Straw king | 6.9 | 9.0 |
+| Drill ground of the border guard | 6.8 | 8.4 |
+| Shepherd | 6.8 | 7.7 |
+
+A walk with collision and real servers along the 17 ways and across the fields (16 minutes, 7.8 km) arrived everywhere. The only
+stop was a young tree off the ways, on a line right through the old fields. 59 frames took longer than 33 ms; most of them
+come from pages and plants being loaded at 11 m/s, one and a half times the speed of a running player.
 
 The most expensive part is the wood in the distance: the G-buffer and the last shadow cascade draw 7 to 17 million triangles
 there. Before you make a wood denser, give its trees a far level (`_LOD3`) or a simpler one.

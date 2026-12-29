@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <optional>
 #include <vector>
@@ -531,8 +532,9 @@ namespace mmo
 					return result;
 				}
 
-				// The most frequent colour, if it covers the given share.
-				const auto findFill = [](std::vector<uint32> list, const double share) -> std::optional<uint32>
+				// The most frequent colour, if the given share of the list comes close to it. A page that is painted from
+				// edge to edge keeps next to nothing of its fill, but the paint is shaded a little around it.
+				const auto findFill = [](std::vector<uint32> list, const double share, const int32 tolerance) -> std::optional<uint32>
 				{
 					std::sort(list.begin(), list.end());
 					uint32 fill = 0;
@@ -548,7 +550,18 @@ namespace mmo
 						first = last;
 					}
 
-					if (static_cast<double>(best) < static_cast<double>(list.size()) * share)
+					const auto isClose = [fill, tolerance](const uint32 color)
+					{
+						for (const uint32 shift : { 16u, 8u, 0u })
+						{
+							if (std::abs(static_cast<int32>((color >> shift) & 0xffu) - static_cast<int32>((fill >> shift) & 0xffu)) > tolerance)
+							{
+								return false;
+							}
+						}
+						return true;
+					};
+					if (static_cast<double>(std::count_if(list.begin(), list.end(), isClose)) < static_cast<double>(list.size()) * share)
 					{
 						return std::nullopt;
 					}
@@ -557,8 +570,9 @@ namespace mmo
 
 				// In the corner of a region the fade leaves a fifth of the page to the fill itself.
 				constexpr double fillShare = 0.1;
+				constexpr int32 fillTolerance = 6;
 				constexpr double edgeShare = 0.9;
-				const std::optional<uint32> fill = findFill(colors, fillShare);
+				const std::optional<uint32> fill = findFill(colors, fillShare, fillTolerance);
 				if (!fill)
 				{
 					return result;
@@ -574,7 +588,7 @@ namespace mmo
 						line.push_back(edge < 2 ? colors[static_cast<size_t>(i) * side + fixed] : colors[static_cast<size_t>(fixed) * side + i]);
 					}
 
-					const std::optional<uint32> beyond = findFill(std::move(line), edgeShare);
+					const std::optional<uint32> beyond = findFill(std::move(line), edgeShare, 0);
 					if (beyond && *beyond != *fill)
 					{
 						result.from = BaseShade({ *fill });

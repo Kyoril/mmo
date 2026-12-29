@@ -250,6 +250,28 @@ TEST_CASE("MinimapShading_Page_Fill_Is_Found_When_Most_Of_The_Page_Is_Painted", 
 	CHECK(fill.At(Rgb{ 0.3f, 0.3f, 0.2f }).g == Approx(136.0f / 255.0f));
 }
 
+TEST_CASE("MinimapShading_Page_Fill_Is_Found_When_Paint_Leaves_Only_Slivers_Of_It", "[minimap_shading]")
+{
+	// Fields from edge to edge, shaded in hundreds of tones a little lighter and darker than the grey of the page.
+	// Only every hundredth vertex still has that grey itself.
+	constexpr uint32 side = 65;
+	std::vector<uint32> colors;
+	std::vector<uint32> evenly;
+	for (uint32 i = 0; i < side * side; ++i)
+	{
+		const uint32 shade = 0x78 + (i * 7) % 0x20;
+		const uint32 paint = 0xff000000u | (shade << 16) | ((shade + i % 5 - 2) << 8) | (shade - i % 9);
+		colors.push_back(i % 100 == 0 ? 0xff888888u : paint);
+
+		// Twenty tones far apart from each other: none of them is the fill.
+		const uint32 tone = 0x20 + (i % 20) * 10;
+		evenly.push_back(0xff000000u | (tone << 16) | (tone << 8) | tone);
+	}
+
+	CHECK(FindPageFill(colors, side).At(Rgb{ 0.5f, 0.5f, 0.5f }).g == Approx(136.0f / 255.0f));
+	CHECK(FindPageFill(evenly, side).At(Rgb{ 0.5f, 0.5f, 0.5f }).g == Approx(1.0f));
+}
+
 TEST_CASE("MinimapShading_Woodland_Tints_The_Ground_Below_Trees_And_Leaves_The_Rest", "[minimap_shading]")
 {
 	constexpr uint32 size = 64;
