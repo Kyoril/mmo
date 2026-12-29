@@ -283,7 +283,7 @@ per second, for 60 seconds. The connections are those of both workers together. 
 None of these runs counts formally. In the upper six the saves came too late. In the last three no save was lost, but the tool itself was 104 to 187 ms behind its schedule, and it
 allows 100. So their delays are rather too long than too short.
 
-**The database is enough for 100,000 players, if it does not have to write its binary log to the disk with every commit.** With them 79 to 84 % of the time of all
+**The database is enough for 100,000 players, if it does not have to write its binary log to the disk with every commit.** With its default settings, 79 to 84 % of the time of all
 statements is the commit, which waits for the disk. More buffer does not help, since these saves fit into 128 MB.
 
 - **Without the binary log** every confirmed save is still safe. What is lost is replication, and restoring a backup up to a certain minute.
