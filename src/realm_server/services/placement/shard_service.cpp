@@ -832,6 +832,11 @@ namespace mmo
 
 	ClosingPlan ShardService::PlanPlaces(const std::set<InstanceId>& ids, const PlaceOptions& options) const
 	{
+		return PlanPlaces(ids, options, GatherParties(ids));
+	}
+
+	ClosingPlan ShardService::PlanPlaces(const std::set<InstanceId>& ids, const PlaceOptions& options, const std::vector<ClosingParty>& parties) const
+	{
 		const ShardDirectory::Location shard = *m_directory.Locate(*ids.begin());
 		const bool hasLimits = m_limits.maxShardsPerMap > 1;
 
@@ -859,7 +864,13 @@ namespace mmo
 				}
 			}
 		}
+		return PlanClosing(input, parties);
+	}
 
+	std::vector<ClosingParty> ShardService::GatherParties(const std::set<InstanceId>& ids) const
+	{
+		const MapId mapId = m_directory.Locate(*ids.begin())->mapId;
+		std::vector<ClosingParty> parties;
 		std::set<uint64> characters;
 		for (const InstanceId& id : ids)
 		{
@@ -886,23 +897,24 @@ namespace mmo
 
 		const auto addParty = [&](ClosingParty party)
 		{
-			std::map<InstanceId, ShardView> views;
 			for (const uint64 member : party.members)
 			{
-				for (const ShardView& view : m_directory.BuildInput(member, shard.mapId, m_directory.GetLocaleOf(member), m_limits, m_relation).shards)
+				std::vector<ShardView> views = m_directory.BuildInput(member, mapId, m_directory.GetLocaleOf(member), m_limits, m_relation).shards;
+				if (party.views.empty())
 				{
-					ShardView& sum = views.try_emplace(view.id).first->second;
-					sum.id = view.id;
-					sum.friends += view.friends;
-					sum.guildMates += view.guildMates;
-					sum.sameLanguage += view.sameLanguage;
+					party.views = std::move(views);
+					continue;
+				}
+
+				// Everybody sees the same shards in the same order.
+				for (size_t i = 0; i < views.size(); ++i)
+				{
+					party.views[i].friends += views[i].friends;
+					party.views[i].guildMates += views[i].guildMates;
+					party.views[i].sameLanguage += views[i].sameLanguage;
 				}
 			}
-			for (const auto& [viewId, view] : views)
-			{
-				party.views.push_back(view);
-			}
-			input.parties.push_back(std::move(party));
+			parties.push_back(std::move(party));
 		};
 
 		std::set<uint64> groups;
@@ -931,7 +943,7 @@ namespace mmo
 			}
 			if (!party.members.empty())
 			{
-				party.preferred = FindGroupShard(group.leader, GetFutureShards(others, shard.mapId));
+				party.preferred = FindGroupShard(group.leader, GetFutureShards(others, mapId));
 				addParty(std::move(party));
 			}
 		}
@@ -939,8 +951,7 @@ namespace mmo
 		{
 			addParty({ { guid } });
 		}
-
-		return PlanClosing(input);
+		return parties;
 	}
 
 	void ShardService::BeginClosing(const InstanceId id, const ClosingPlan& plan, const GameTime countdown)
@@ -1066,7 +1077,10 @@ namespace mmo
 		for (const auto& [mapId, ids] : leaving)
 		{
 			options.additional.clear();
-			ClosingPlan plan = PlanPlaces(ids, options);
+
+			// The same for every attempt, and by far the longest part of it.
+			const std::vector<ClosingParty> parties = GatherParties(ids);
+			ClosingPlan plan = PlanPlaces(ids, options, parties);
 			while (plan.missingPlaces > 0)
 			{
 				std::vector<NodeView> nodes = m_directory.BuildNodes(mapId, 0);
@@ -1086,7 +1100,7 @@ namespace mmo
 					break;
 				}
 				options.additional.push_back({ GenerateInstanceId(), *host, 0 });
-				plan = PlanPlaces(ids, options);
+				plan = PlanPlaces(ids, options, parties);
 			}
 
 			step.players += static_cast<uint32>(plan.targets.size());

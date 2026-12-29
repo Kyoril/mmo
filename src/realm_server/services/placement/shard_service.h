@@ -604,6 +604,13 @@ namespace mmo
 		/// Finds places for everybody who is in one of these shards of a map or on the way into it.
 		[[nodiscard]] ClosingPlan PlanPlaces(const std::set<InstanceId>& ids, const PlaceOptions& options) const;
 
+		/// Does the same with parties from GatherParties, for several attempts with other options.
+		[[nodiscard]] ClosingPlan PlanPlaces(const std::set<InstanceId>& ids, const PlaceOptions& options, const std::vector<ClosingParty>& parties) const;
+
+		/// Collects who has to leave these shards of a map together, and how each party sees the shards of the map.
+		/// Looks at every shard for every character.
+		[[nodiscard]] std::vector<ClosingParty> GatherParties(const std::set<InstanceId>& ids) const;
+
 		/// Finds places on other nodes for everybody in the shards of a node that are not closing yet.
 		[[nodiscard]] RetireStep PlanRetiring(NodeId node) const;
 

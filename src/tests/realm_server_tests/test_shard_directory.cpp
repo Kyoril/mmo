@@ -727,6 +727,7 @@ TEST_CASE_METHOD(DirectoryFixture, "A shard that is reported again keeps its pla
 	REQUIRE(view);
 	CHECK(view->players == 2);
 	CHECK(view->sameLanguage == 1);
+	CHECK(FindView(input, NodeA)->instances == 2);
 	CHECK(Players(id) == 2);
 
 	directory.Leave(1, 20);

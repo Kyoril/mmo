@@ -32,6 +32,9 @@ namespace mmo
 			std::vector<std::pair<uint64, ClosingNotice>> notices;
 			std::vector<uint64> ready;
 			std::map<uint64, LoginResult> logins;
+
+			/// The friends of a character, nobody by default.
+			std::map<uint64, std::vector<uint64>> friends;
 			InstanceId a;
 			InstanceId b;
 			InstanceId c;
@@ -43,7 +46,16 @@ namespace mmo
 				limits.softLimit = softLimit;
 				limits.hardLimit = softLimit * 2;
 				limits.autoMerge = autoMerge;
-				service = std::make_unique<ShardService>(limits, link, link, [](uint64, const RelationVisitor&) {}, [this]() { return now; });
+				service = std::make_unique<ShardService>(limits, link, link, [this](const uint64 guid, const RelationVisitor& visit)
+				{
+					if (const auto it = friends.find(guid); it != friends.end())
+					{
+						for (const uint64 other : it->second)
+						{
+							visit(other, SocialRelation::Friend);
+						}
+					}
+				}, [this]() { return now; });
 				service->closingNotice.connect([this](const uint64 guid, const ClosingNotice& notice) { notices.emplace_back(guid, notice); });
 				service->queuePlaceReady.connect([this](const uint64 guid) { ready.push_back(guid); });
 				service->OnNodeChanged(NodeA, { Alestia, Crypt }, 1000);
