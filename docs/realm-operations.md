@@ -38,8 +38,10 @@ Main thread is the share of one core: hub and workers do their work on one threa
 - **Cores:** one per process. The hub should have the fastest one.
 - **Connections to the database:** every process of the realm opens `MYSQL_POOL_SIZE` of them, 4 by default. A hub and 20 workers have 84, and MySQL allows 151
   unless `max_connections` says otherwise. World nodes have none.
-- **The database** is a limit before the hub is: OPEN.
-- **The login server:** OPEN.
+- **The database** is a limit before the hub is. With the defaults of MySQL and four connections per process it does about 500 saves per second. For 100,000 players it needs about 64
+  connections in all workers together and must not write its binary log to the disk with every commit: turn the log off (`--skip-log-bin`) if you neither replicate nor restore to a certain
+  minute from it. It needs a fast disk. See [what 100,000 players need](realm-load.md#what-100000-players-need).
+- **The login server:** one is enough. It did 500 logins per second, 100,000 players need about 170.
 
 ## From one process to a hub and workers
 
@@ -90,7 +92,14 @@ these by a private network. `WORKER_INTERNAL_ADDRESS` tells nodes and workers wh
 
 ## Daily work
 
-**Add a worker:** steps 1, 2 and 4 from above, then start it. Nothing else has to restart. New players go to the worker with the most room; nobody is moved.
+**Add a worker:** steps 1, 2 and 4 from above, a service for it in the second file like the two that are there, then start only that one:
+
+```bash
+docker compose -f compose.yml -f deploy/compose.workers.yml up -d --no-deps realm_worker_03
+```
+
+`--no-deps` matters whenever something is started while the realm runs: without it the data service runs again and empties the folder that the running servers read from.
+Nothing else has to restart. New players go to the worker with the most room; nobody is moved.
 
 **Take a worker out:**
 
@@ -111,8 +120,7 @@ Players stay until they log out, which can take hours. Stopping it earlier is sa
 docker compose -f compose.yml -f deploy/compose.workers.yml up -d --no-deps realm_server_01
 ```
 
-Players go on playing. For a few seconds they cannot log in, whisper or change groups. `--no-deps` matters: without it the data service runs again and empties the folder that the
-running servers read from. There must never be two hubs; Compose stops the old one first. A hub that comes back has forgotten that a worker is
+Players go on playing. For a few seconds they cannot log in, whisper or change groups. `--no-deps` matters here as well. There must never be two hubs; Compose stops the old one first. A hub that comes back has forgotten that a worker is
 being drained or a node retired. Order it again.
 
 ## What to watch
@@ -125,7 +133,7 @@ being drained or a node retired. Order it again.
 | Login queues | `GET /shards` | somebody waits for minutes | another node, or more shards per map |
 | Main thread of a worker | processor time of the busiest thread (`top -H`) | 50 % for minutes | another worker. Players are only spread anew as they log in |
 | Main thread of the hub | the same | 50 % for minutes | nothing at once: there is only one. A faster core, and see [what comes after](realm-load.md#the-assumptions-of-the-design) |
-| How long saves wait | log of the nodes and the database (`SHOW PROCESSLIST`) | saves take longer than a second | first `MYSQL_POOL_SIZE`, then the buffer of MySQL |
+| How long saves wait | log of the nodes and the database (`SHOW PROCESSLIST`) | saves take longer than a second | first `MYSQL_POOL_SIZE`, then [the binary log of MySQL](realm-load.md#what-100000-players-need) and a faster disk |
 
 Beyond half a core there is little reserve: a map that opens or a guild that logs in at once shows immediately as delay.
 
@@ -133,9 +141,9 @@ Beyond half a core there is little reserve: a map that opens or a guild that log
 
 | What fails | What players notice | What happens by itself | What to do |
 |---|---|---|---|
-| A worker | its players are back at the login screen and can log in again. Nothing is lost | the nodes keep what was not saved, another worker writes it. The container starts again after a crash | nothing. If it stays away, start another one |
-| The last worker | nobody can log in, the realm is not in the list | nodes keep what is not saved | start a worker |
-| The hub, briefly | whispers, channels, groups and guilds do not work, logins wait. Everything else goes on | a new hub takes everybody over in about a second | nothing. If it does not start again on its own, start it |
+| A worker | its players are back at the login screen and can log in again. Nothing is lost | the nodes keep what was not saved, another worker writes it. The container starts again after a crash | nothing. If it stays away, start another one with `--no-deps`, see [daily work](#daily-work) |
+| The last worker | nobody can log in, the realm is not in the list | nodes keep what is not saved | start a worker with `--no-deps` |
+| The hub, briefly | whispers, channels, groups and guilds do not work, logins wait. Everything else goes on | a new hub takes everybody over, in about a second with 10,000 players and up to ten with 100,000 | nothing. If it does not start again on its own, start it |
 | The hub, for longer | the same, and nobody changes to another map | the players stay in the world and are saved | start it. Do not restart workers or nodes meanwhile: their players could not get back in |
 | A world node | its players are back at the character selection and lose up to a minute | the others take over its maps, if they host them | nothing, if every map has two nodes |
 | A worker and a node together | as for both. The inventory may be a minute old | | nothing |
