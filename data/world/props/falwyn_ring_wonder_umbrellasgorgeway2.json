@@ -1,0 +1,81 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_UmbrellasGorgeWay2.hwmo",
+  "name": "Umbrellas / gorge way 2",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_C.hmsh",
+    "name": "Umbrella_C",
+    "position": [
+     -0.174,
+     1.863,
+     0.213
+    ],
+    "yaw": 120.0,
+    "scale": 1.05
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_D.hmsh",
+    "name": "Umbrella_D",
+    "position": [
+     -0.983,
+     -0.043,
+     4.71
+    ],
+    "yaw": 10.0,
+    "scale": 1.1
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Umbrella_B.hmsh",
+    "name": "Umbrella_B",
+    "position": [
+     1.085,
+     5.003,
+     -5.004
+    ],
+    "yaw": 260.0,
+    "scale": 0.85
+   },
+   {
+    "mesh": "Particles/FalwynRing/Umbrella_Spores.hpar",
+    "name": "Umbrella_Spores.hpar",
+    "position": [
+     -0.024,
+     2.179,
+     -0.027
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffa8ecce",
+    "position": [
+     1.985,
+     7.379,
+     -4.104
+    ],
+    "intensity": 1.3,
+    "range": 10,
+    "fogScattering": 0.45
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_UmbrellasGorgeWay2.hwmo",
+   "uniqueId": "10853491468958785639",
+   "name": "Umbrellas / gorge way 2",
+   "category": "falwyn_ring",
+   "position": [
+    -1021.1,
+    3.7,
+    -1039.6
+   ],
+   "yaw": 0
+  }
+ ]
+}

@@ -18,6 +18,7 @@
 #include "game/quest.h"
 #include "game/character_customization/customizable_avatar_definition.h"
 #include "math/capsule.h"
+#include "camera_proximity_fade.h"
 
 #include "unit_movement.h"
 #include "movement_event.h"
@@ -947,6 +948,15 @@ namespace mmo
 
 		const Capsule &GetCollider() const { return m_collider; }
 
+		/// @brief Fades the figure out while the camera is close enough to look into its mesh.
+		///	Call once per frame after the unit and the camera have moved.
+		/// @param cameraPosition World position of the camera, or nullptr to show the figure at any distance.
+		/// @param deltaTime Seconds since the last call.
+		void UpdateCameraFade(const Vector3 *cameraPosition, float deltaTime);
+
+		/// @brief Whether the figure is not drawn at the moment because the camera is too close.
+		[[nodiscard]] bool IsHiddenByCamera() const { return m_cameraFade.GetOpacity() <= 0.0f; }
+
 		const proto_client::FactionEntry *GetFaction() const { return m_faction; }
 
 		const proto_client::FactionTemplateEntry *GetFactionTemplate() const { return m_factionTemplate; }
@@ -1157,6 +1167,9 @@ namespace mmo
 		std::unique_ptr<WorldTextComponent> m_nameComponent;
 
 		Capsule m_collider;
+
+		/// @brief Hides the figure while the camera is too close to it.
+		CameraProximityFade m_cameraFade;
 		const proto_client::FactionEntry *m_faction = nullptr;
 
 		const proto_client::FactionTemplateEntry *m_factionTemplate = nullptr;

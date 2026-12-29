@@ -12,6 +12,7 @@
 #include "selected_map_entity.h"
 #include "paging/world_page_loader.h"
 #include "base/id_generator.h"
+#include "game_common/placement_reach.h"
 #include "editors/editor_instance.h"
 #include "graphics/render_texture.h"
 #include "paging/loaded_page_section.h"
@@ -710,13 +711,37 @@ namespace mmo
 
 		void UnloadPageEntities(uint8 x, uint8 y);
 
+		/// @brief Loads the entity of a .wobj file.
+		void LoadEntityFile(const String& file);
+
+		/// @brief Gets the directory of the world's pages with forward slashes, e.g. "Worlds/Development/Development".
+		[[nodiscard]] String GetWorldDirectory() const;
+
+		/// @brief Reads the world's index of placements that stand on more than their own page, if it has one.
+		void LoadPlacementReach();
+
+		/// @brief Brings the index up to date with the loaded world models and writes it if something changed.
+		/// @param deletedIds Unique ids of the entities deleted since the last save.
+		void SavePlacementReach(const std::vector<uint64>& deletedIds);
+
 		/// @brief Makes sure the entities of the pages around a page are loaded, for the minimap bake,
 		///        and unloads the ones a previous call loaded that are no longer around it.
 		/// @return The scene nodes of every loaded world model (WMO) entity.
 		std::vector<const SceneNode*> PrepareMinimapBakeEntities(uint32 x, uint32 z);
 
+		/// @brief Everything that stands on the ground of a page and of those around it, for the minimap bake:
+		///        the authored foliage and the static meshes of the loaded entities.
+		/// @remark Call PrepareMinimapBakeEntities for the page first, it loads the entities.
+		[[nodiscard]] std::vector<InstancedFoliageInstance> CollectMinimapBakePlacements(uint32 x, uint32 z) const;
+
 		/// @brief Unloads every page's entities PrepareMinimapBakeEntities loaded.
 		void ReleaseMinimapBakeEntities();
+
+		/// @brief Reads the authored foliage (.hfol) of a terrain page from its file.
+		/// @param x Page X coordinate.
+		/// @param y Page Y coordinate.
+		/// @return The placed plants, empty for a page without a foliage file.
+		[[nodiscard]] std::vector<InstancedFoliageInstance> ReadPageFoliage(uint8 x, uint8 y) const;
 
 		/// @brief Loads the authored foliage (.hfol) of a terrain page into the editor's foliage renderer.
 		/// @param x Page X coordinate.
@@ -981,6 +1006,9 @@ namespace mmo
 		/// @brief Makes CaptureViewpoint draw distant plants with their simplified models, like the client does.
 		void SetCaptureFoliageLods(const bool enabled) { m_captureFoliageLods = enabled; }
 
+		/// @brief Sets how far captures with SetCaptureFoliageLods draw placed plants, in metres. 0 = unlimited.
+		void SetCapturePlantDistance(const float distance) { m_capturePlantDistance = distance; }
+
 		/// @brief Makes CaptureViewpoint draw every view this many times more and write the mean CPU and GPU times
 		///        of its passes, in milliseconds, into a JSON file next to the picture (0: no measurement).
 		void SetCaptureTimedFrames(const uint32 frames) { m_captureTimedFrames = frames; }
@@ -1220,6 +1248,10 @@ namespace mmo
 		std::set<uint16> m_entityPages;
 		/// @brief Page indices whose entities only the minimap bake or ForceLoadPages loaded.
 		std::set<uint16> m_bakeEntityPages;
+		/// @brief Loads and unloads the placements that stand on more than their own page, like the client does.
+		ReachingPlacementStreaming m_reachingPlacements;
+		/// @brief The world's index of those placements exists but could not be read, so saving must not replace it.
+		bool m_placementReachDamaged = false;
 
 		/// @brief Interactive minimap bake state (see StartMinimapBake).
 		std::unique_ptr<MinimapBaker> m_minimapBake;
@@ -1284,6 +1316,8 @@ namespace mmo
 
 		/// Whether captures pick a level of detail for every plant (see SetCaptureFoliageLods).
 		bool m_captureFoliageLods = false;
+		/// How far captures draw placed plants, 0 = unlimited (see SetCapturePlantDistance).
+		float m_capturePlantDistance = 0.0f;
 
 		/// Number of frames captures measure (see SetCaptureTimedFrames).
 		uint32 m_captureTimedFrames = 0;

@@ -184,14 +184,19 @@ int main(int argc, char* argv[])
 	// that used to bury warnings; --log-level debug brings it back.
 	int32 minRank = mmo::LogLevelRank(mmo::InfoLevel);
 	std::atomic<uint32> warningCount{ 0 };
+	std::atomic<uint32> errorCount{ 0 };
 
 	// Add cout to the list of log output streams and make logging thread safe, so we don't write garbage to the console window
 	std::mutex coutLogMutex;
 	// Scoped: the slot captures locals of main, so it must not outlive main into the static log's destruction.
-	const mmo::scoped_connection coutLogConnection{ mmo::g_DefaultLog.signal().connect([&coutLogMutex, &logOptions, &minRank, &warningCount](const mmo::LogEntry& entry) {
+	const mmo::scoped_connection coutLogConnection{ mmo::g_DefaultLog.signal().connect([&coutLogMutex, &logOptions, &minRank, &warningCount, &errorCount](const mmo::LogEntry& entry) {
 		if (entry.level == &mmo::WarningLevel)
 		{
 			++warningCount;
+		}
+		else if (entry.level == &mmo::ErrorLevel)
+		{
+			++errorCount;
 		}
 
 		if (mmo::LogLevelRank(*entry.level) < minRank)
@@ -311,6 +316,14 @@ int main(int argc, char* argv[])
 		if (warningCount > 0)
 		{
 			WLOG("The build logged " << warningCount.load() << " warning(s) - scroll up or use --log-level warning to read them");
+		}
+
+		// A model the builder cannot read is simply missing in the nav mesh, for example because the file is newer than
+		// this program. The pages are written, but nobody should take them over without knowing.
+		if (exitCode == 0 && errorCount > 0)
+		{
+			ELOG("The build logged " << errorCount.load() << " error(s): the nav mesh is incomplete. Scroll up or use --log-level error to read them");
+			return 1;
 		}
 
 		return exitCode;

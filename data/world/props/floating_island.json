@@ -1,0 +1,24 @@
+{
+ "worldModel": {
+  "path": "Models/Dreamscape/Stones/FloatingIsland.hwmo",
+  "name": "Floating Island",
+  "props": [
+   {
+    "mesh": "Models/Dreamscape/Stones/SM_FloatingIsland.hmsh",
+    "name": "Island",
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     1,
+     0,
+     0,
+     0
+    ],
+    "scale": 1.0
+   }
+  ]
+ }
+}

@@ -142,10 +142,31 @@ namespace mmo
 		}
 	}
 
+	void Entity::SetCameraOpacity(const float opacity)
+	{
+		MovableObject::SetCameraOpacity(opacity);
+		for (const auto& [name, child] : m_childObjects)
+		{
+			child->SetCameraOpacity(opacity);
+		}
+	}
+
 	void Entity::PopulateRenderQueue(RenderQueue& renderQueue)
 	{
 		if (m_opacity <= 0.0f)
 		{
+			return;
+		}
+
+		// What only the camera is too close to still casts its whole shadow
+		const float opacity = renderQueue.IsQueueingShadowCasters() ? m_opacity : m_opacity * m_cameraOpacity;
+		if (opacity <= 0.0f)
+		{
+			// Emitters on its bones keep moving along, even if no shadow pass poses the figure
+			if (HasSkeleton() && !m_childObjects.empty())
+			{
+				UpdateAnimations();
+			}
 			return;
 		}
 
@@ -187,7 +208,7 @@ namespace mmo
 			{
 				renderQueueGroup += 10;
 			}
-			else if (m_opacity < 1.0f)
+			else if (opacity < 1.0f)
 			{
 				renderQueueGroup = Fading;
 			}
@@ -251,6 +272,7 @@ namespace mmo
 		tp->SetChildObject(&pMovable);
 
 		AttachObjectImpl(pMovable, *tp);
+		pMovable.SetCameraOpacity(m_cameraOpacity);
 
 		// Trigger update of bounding box if necessary
 		if (m_parentNode)

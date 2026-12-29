@@ -85,6 +85,9 @@ namespace mmo
 		/// Picks the unit entry for the next spawn of this spawn point.
 		const proto::UnitEntry& NextEntry() const;
 
+		/// Gives a new creature the pose of this spawn point for sitting or sleeping, e.g. sitting on a chair.
+		void ApplyPoseVariant(GameCreatureS& creature) const;
+
 		/// Spawns one more creature and adds it to the world.
 		void SpawnOne();
 

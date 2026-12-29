@@ -1,0 +1,52 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_FootOfTheMountainLake.hwmo",
+  "name": "Signpost FootOfTheMountainLake",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Fir.hmsh",
+    "name": "fir",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": -87.2
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Mountain.hmsh",
+    "name": "mountain",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": 108.4
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_FootOfTheMountainLake.hwmo",
+   "uniqueId": "3016431206858617467",
+   "name": "Foot of the mountain lake",
+   "category": "falwyn_ring",
+   "position": [
+    -1.0,
+    -0.142,
+    -420.0
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

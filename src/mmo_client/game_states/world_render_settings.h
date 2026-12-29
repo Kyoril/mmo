@@ -125,6 +125,7 @@ namespace mmo
 		ConsoleVar *m_volumetricFogRange = nullptr;
 		ConsoleVar *m_volumetricFogHistory = nullptr;
 		ConsoleVar *m_fogSunMode = nullptr;
+		ConsoleVar *m_lightBeams = nullptr;
 		ConsoleVar *m_atmosphereDebug = nullptr;
 		ConsoleVar *m_bloomQuality = nullptr;
 		ConsoleVar *m_exposure = nullptr;

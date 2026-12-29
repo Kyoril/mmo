@@ -194,6 +194,96 @@ TEST_CASE("MinimapShading_Base_Shade_Leaves_Painted_Pages_Alone", "[minimap_shad
 	CHECK(BaseShade(colors).g == Approx(1.0f));
 }
 
+TEST_CASE("MinimapShading_Page_Fill_Follows_A_Fade_To_The_Neighbours_Fill", "[minimap_shading]")
+{
+	// A page at the end of a grey region: grey in the east, white at its western edge like the page beyond, a dark
+	// yard painted on the grey. No colour covers half of it. Without the fade the whole page turned dark on the map.
+	constexpr uint32 side = 33;
+	std::vector<uint32> colors;
+	for (uint32 z = 0; z < side; ++z)
+	{
+		for (uint32 x = 0; x < side; ++x)
+		{
+			const uint32 shade = x == 0 ? 0xffu : x >= 20 ? 0x88u : 0xffu - (0xffu - 0x88u) * x / 20u;
+			const bool isYard = x > 25 && x < 30 && z > 10 && z < 15;
+			colors.push_back(isYard ? 0xff404040u : 0xff000000u | (shade << 16) | (shade << 8) | shade);
+		}
+	}
+
+	const PageFill fill = FindPageFill(colors, side);
+	const auto grey = [](const float value) { return Rgb{ value / 255.0f, value / 255.0f, value / 255.0f }; };
+	CHECK(fill.At(grey(255.0f)).g == Approx(1.0f));
+	CHECK(fill.At(grey(136.0f)).g == Approx(136.0f / 255.0f));
+	CHECK(fill.At(grey(200.0f)).g == Approx(200.0f / 255.0f));
+	// What was painted on the grey stays visible.
+	CHECK(fill.At(grey(64.0f)).g == Approx(136.0f / 255.0f));
+}
+
+TEST_CASE("MinimapShading_Page_Fill_Without_A_Fade_Is_The_Base_Shade", "[minimap_shading]")
+{
+	constexpr uint32 side = 33;
+	std::vector<uint32> colors(side * side, 0xff888888);
+	for (uint32 i = 0; i < 300; ++i)
+	{
+		colors[side * 3 + i] = 0xffc0c0c0;
+	}
+
+	const PageFill fill = FindPageFill(colors, side);
+	CHECK(fill.At(Rgb{ 1.0f, 1.0f, 1.0f }).g == Approx(136.0f / 255.0f));
+	CHECK(fill.At(Rgb{ 0.1f, 0.1f, 0.1f }).g == Approx(136.0f / 255.0f));
+}
+
+TEST_CASE("MinimapShading_Page_Fill_Is_Found_When_Most_Of_The_Page_Is_Painted", "[minimap_shading]")
+{
+	// A wood whose ground is shaded in many tones over four fifths of a grey page. No single tone covers more than a
+	// sliver of it. Without the fill the whole page turned dark on the map.
+	constexpr uint32 side = 33;
+	std::vector<uint32> colors;
+	for (uint32 i = 0; i < side * side; ++i)
+	{
+		const uint32 shade = 0x50 + (i * 7) % 0x50;
+		colors.push_back(i % 5 == 0 ? 0xff888888u : 0xff000000u | (shade << 16) | ((shade + i % 11) << 8) | (shade / 2));
+	}
+
+	const PageFill fill = FindPageFill(colors, side);
+	CHECK(fill.At(Rgb{ 1.0f, 1.0f, 1.0f }).g == Approx(136.0f / 255.0f));
+	CHECK(fill.At(Rgb{ 0.3f, 0.3f, 0.2f }).g == Approx(136.0f / 255.0f));
+}
+
+TEST_CASE("MinimapShading_Woodland_Tints_The_Ground_Below_Trees_And_Leaves_The_Rest", "[minimap_shading]")
+{
+	constexpr uint32 size = 64;
+	constexpr float metresPerPixel = 0.5f;
+	const Rgb ground{ 0.4f, 0.5f, 0.2f };
+	const Rgb way{ 0.8f, 0.7f, 0.5f };
+
+	// A tree on the page and one that stands beyond its western edge.
+	const Woodland wood = CoverWithTrees({ TreeCrown{ 16.0f, 16.0f, 5.0f, 12.0f }, TreeCrown{ -2.0f, 26.0f, 5.0f, 12.0f } }, size, metresPerPixel);
+	REQUIRE(wood.cover.size() == size * size);
+	CHECK(wood.cover[32 * size + 32] > 0.8f);
+	CHECK(wood.cover[52 * size + 1] > 0.2f);
+	CHECK(wood.cover[10 * size + 60] == 0.0f);
+
+	const Rgb below = ShadeWoodland(ground, wood, size, 32, 32, metresPerPixel);
+	CHECK(below.g < ground.g);
+	CHECK(below.g > ground.g * 0.4f);
+
+	// A way through the wood stays brighter than the ground beside it.
+	CHECK(ShadeWoodland(way, wood, size, 32, 32, metresPerPixel).r > below.r * 1.5f);
+
+	// Open ground far from trees keeps its colour, and so does a page without any.
+	CHECK(ShadeWoodland(ground, wood, size, 60, 10, metresPerPixel).g == Approx(ground.g));
+	CHECK(CoverWithTrees({}, size, metresPerPixel).cover.empty());
+	CHECK(ShadeWoodland(ground, Woodland{}, size, 5, 5, metresPerPixel).g == Approx(ground.g));
+}
+
+TEST_CASE("MinimapShading_Terrain_Relief_Keeps_Flat_Ground_And_Deepens_Slopes", "[minimap_shading]")
+{
+	CHECK(TerrainReliefLight(0.0f, 1.0f, 0.0f) == Approx(1.0f));
+	CHECK(TerrainReliefLight(0.2f, 0.96f, 0.2f) < ReliefLight(0.2f, 0.96f, 0.2f));
+	CHECK(TerrainReliefLight(-0.2f, 0.96f, -0.2f) >= ReliefLight(-0.2f, 0.96f, -0.2f));
+}
+
 TEST_CASE("MinimapShading_Noise_Is_Deterministic_And_Bounded", "[minimap_shading]")
 {
 	for (int32 i = 0; i < 200; ++i)

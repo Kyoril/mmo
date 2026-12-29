@@ -5,6 +5,7 @@
 #include "base/typedefs.h"
 #include "log/default_log_levels.h"
 #include "scene_graph/environment_profile.h"
+#include "scene_graph/light_beam_parameters.h"
 
 #include <algorithm>
 #include <map>
@@ -111,6 +112,7 @@ namespace mmo
 		{
 			result.distanceFog = result.skyHorizon;
 		}
+		LoadColorCurve(profile.canopy_haze(), result.canopyHaze);
 
 		// Unset optional fields return their proto defaults, which equal the engine defaults.
 		result.atmosphere.SetDensity(profile.fog_density());
@@ -133,6 +135,11 @@ namespace mmo
 		result.fogNoiseAmount = std::clamp(profile.fog_noise_amount(), 0.0f, 1.0f);
 		result.fogNoiseSize = std::clamp(profile.fog_noise_size(), 5.0f, 500.0f);
 		result.lightScattering = std::clamp(profile.light_scattering(), 0.0f, 8.0f);
+
+		result.lightBeamStrength = std::clamp(profile.light_beam_strength(), 0.0f, LightBeamParameters::MaxStrength);
+		result.lightPatchStrength = profile.has_light_patch_strength() ? std::clamp(profile.light_patch_strength(), 0.0f, LightBeamParameters::MaxStrength) : result.lightBeamStrength;
+		result.lightBeamWidth = std::clamp(profile.light_beam_width(), LightBeamParameters::MinWidth, LightBeamParameters::MaxWidth);
+		result.canopyHazeDensity = std::clamp(profile.canopy_haze_density(), 0.0f, LightBeamParameters::MaxHazeDensity);
 
 		result.colorLut = profile.color_lut();
 		result.saturation = std::clamp(profile.saturation(), 0.0f, 2.0f);

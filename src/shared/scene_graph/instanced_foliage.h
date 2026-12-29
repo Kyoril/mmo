@@ -155,7 +155,7 @@ namespace mmo
 		[[nodiscard]] float GetViewDistance() const { return m_viewDistance; }
 
 		/// @brief Scales the distances from which on plants are drawn with simplified meshes.
-		/// @details A mesh has simplified versions if files with its name plus "_LOD1", "_LOD2" lie next to
+		/// @details A mesh has simplified versions if files with its name plus "_LOD1" to "_LOD3" lie next to
 		///          it (see mmo_edit --build-foliage-lods).
 		/// @param scale 1 = default, larger keeps the detail longer, 0 = always full detail.
 		void SetLodDistanceScale(float scale) { m_lodDistanceScale = scale; }

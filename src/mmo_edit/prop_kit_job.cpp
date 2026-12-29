@@ -1,6 +1,7 @@
 // Copyright (C) 2019 - 2025, Kyoril. All rights reserved.
 
 #include "prop_kit_job.h"
+#include "placement_reach_job.h"
 
 #include "assets/asset_registry.h"
 #include "binary_io/reader.h"
@@ -718,6 +719,94 @@ namespace mmo
 			return local;
 		}
 
+		/// Adds props, particle systems and lights to a group of an existing world model.
+		bool addMeshRefs(const json& entry)
+		{
+			String path;
+			String groupName;
+			String owner;
+			if (!entry.is_object() || !readString(entry, "worldModel", path, true) || path.empty() ||
+				!readString(entry, "group", groupName, true) || !readString(entry, "owner", owner, true) || owner.empty())
+			{
+				ELOG("Prop kit job: every addMeshRefs entry needs a 'worldModel', a 'group' and an 'owner'");
+				return false;
+			}
+
+			std::vector<WorldModelMeshRef> refs;
+			if (const auto propsIt = entry.find("props"); propsIt != entry.end())
+			{
+				if (!propsIt->is_array())
+				{
+					ELOG("Prop kit job: addMeshRefs 'props' must be an array");
+					return false;
+				}
+
+				for (const json& propEntry : *propsIt)
+				{
+					WorldModelMeshRef ref;
+					if (!parseProp(propEntry, ref))
+					{
+						return false;
+					}
+
+					refs.push_back(std::move(ref));
+				}
+			}
+
+			std::vector<WorldModelLight> lights;
+			if (const auto lightsIt = entry.find("lights"); lightsIt != entry.end())
+			{
+				if (!lightsIt->is_array())
+				{
+					ELOG("Prop kit job: addMeshRefs 'lights' must be an array");
+					return false;
+				}
+
+				for (const json& lightEntry : *lightsIt)
+				{
+					WorldModelLight light;
+					if (!parseLight(lightEntry, light))
+					{
+						return false;
+					}
+
+					lights.push_back(light);
+				}
+			}
+
+			// Read straight from disk, a cached manager instance could be stale
+			WorldModel model;
+			if (!loadWorldModel(path, model))
+			{
+				return false;
+			}
+
+			if (!ReplaceOwnedMeshRefs(model, groupName, owner, refs, lights))
+			{
+				ELOG("Prop kit job: " << path << " has no group '" << groupName << "'");
+				return false;
+			}
+
+			for (size_t g = 0; g < model.GetGroupCount(); ++g)
+			{
+				WorldModelGroup* group = model.GetGroup(g);
+				if (group && group->GetName() == groupName)
+				{
+					AABB bounds = group->GetBoundingBox();
+					for (const WorldModelMeshRef& ref : refs)
+					{
+						bounds.Combine(boundsOfRef(ref));
+					}
+
+					group->SetBoundingBox(bounds);
+					break;
+				}
+			}
+
+			ILOG("Prop kit job: put " << refs.size() << " mesh ref(s) and " << lights.size() << " light(s) into " << path);
+			return saveWorldModel(path, model);
+		}
+
 		/// Parses the 'worldModel' object: a new world model with one exterior group holding 'props'
 		/// (meshes and .hpar particle systems) and the model lights 'lights'.
 		bool parseWorldModel(const json& entry, String& path, WorldModel& model)
@@ -1014,6 +1103,13 @@ namespace mmo
 			return false;
 		}
 
+		const auto addIt = job.find("addMeshRefs");
+		if (addIt != job.end() && !addIt->is_array())
+		{
+			ELOG("Prop kit job: 'addMeshRefs' must be an array");
+			return false;
+		}
+
 		const auto areasIt = job.find("worldModelAreas");
 		if (areasIt != job.end() && !areasIt->is_array())
 		{
@@ -1074,11 +1170,37 @@ namespace mmo
 			success = removeMeshRefs(*removeIt) && success;
 		}
 
+		if (addIt != job.end())
+		{
+			for (const json& entry : *addIt)
+			{
+				success = addMeshRefs(entry) && success;
+			}
+		}
+
 		if (areasIt != job.end())
 		{
 			for (const json& entry : *areasIt)
 			{
 				success = setAreas(entry) && success;
+			}
+		}
+
+		// A placed model may reach far over the page its origin lies in. Last, when all models are written.
+		if (placeIt != job.end())
+		{
+			std::set<String> worlds;
+			for (const json& entry : *placeIt)
+			{
+				String world;
+				if (entry.is_object() && readString(entry, "world", world, false) && !world.empty())
+				{
+					worlds.insert(world);
+				}
+			}
+			for (const String& world : worlds)
+			{
+				success = BakePlacementReach("Worlds/" + world + "/" + world) && success;
 			}
 		}
 

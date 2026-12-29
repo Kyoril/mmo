@@ -1,0 +1,62 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_TurningToTheSawmill.hwmo",
+  "name": "Signpost TurningToTheSawmill",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Castle.hmsh",
+    "name": "castle",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": -1.7
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Fir.hmsh",
+    "name": "fir",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": 176.7
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Saw.hmsh",
+    "name": "saw",
+    "position": [
+     0,
+     1.86,
+     0
+    ],
+    "yaw": -24.6
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_TurningToTheSawmill.hwmo",
+   "uniqueId": "10438560672981373931",
+   "name": "Turning to the sawmill",
+   "category": "falwyn_ring",
+   "position": [
+    -617.764,
+    1.585,
+    -899.551
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

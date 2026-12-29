@@ -65,6 +65,9 @@ pages, and everything else in them is kept. Every page of the rect must exist.
 - `"waterLevel"`: reshaped quads get water exactly where they now dip below the level
   (and lose it where they no longer do). Quads the delta did not touch keep their water.
 - `"setWaterMaterial": true` gives every written page with water the `waterMaterial`.
+- `"untouchedColor": "FF888888"` (AARRGGBB) gives every vertex that still has the white of a new
+  page this ground colour. New land beside painted land needs it, or the page border shows as a
+  bright edge; Falwyn's ground is `FF888888`.
 - `"clearWaterMask"`: 16-bit grey PNG with one pixel per water quad of the rect
   (`nx·128 × nz·128`); white quads lose their water.
 - `"paint": [{"mask": "m.png", "layer": 1, "strength": 1.0}, ...]`: 16-bit grey masks at
@@ -74,6 +77,8 @@ pages, and everything else in them is kept. Every page of the rect must exist.
 - `"tileMaterials": {"mask": "tiles.png", "materials": ["Models/Terrain/X.hmi", ...]}`: 16-bit grey
   mask with one pixel per terrain tile (`nx·16 × nz·16`); value k > 0 gives the tile `materials[k-1]`.
   Use it for material variants that swap layer textures (e.g. `Briarwatch_Farmland_*.hmi`).
+- `"zoneMap": "zones.png"`: 16-bit grey mask with one pixel per terrain tile; the value is the zone id, 0 keeps the
+  zone a tile has. Pages get written even if nothing but their zones changes.
 - `"waterFlow": {"path": [[x, z, halfWidth], ...], "uvScale": 0.0625, "falloff": 60, "minSpeed": 0.08}`:
   river flow, downstream order. Every written page with water gets the optional `WFLW` chunk: per
   water vertex a flow-aligned UV (u = distance downstream, v = across) and a speed that falls off

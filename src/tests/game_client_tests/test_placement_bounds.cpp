@@ -2,7 +2,7 @@
 
 #include "catch.hpp"
 
-#include "game_client/placement_bounds.h"
+#include "math/placement_bounds.h"
 
 #include "math/degree.h"
 

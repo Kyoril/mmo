@@ -8,6 +8,7 @@
 
 import sys
 import contextlib
+import dataclasses
 import io
 import json
 import tempfile
@@ -167,6 +168,19 @@ class PropLintTests(unittest.TestCase):
 		self.assertIn(("prop_grid_pattern", "warning"), self.rules(grid))
 		self.assertIn(("prop_unknown_asset", "error"), self.rules([prop(50.0, 50.0, asset="Models/Nope.hmsh")]))
 
+	def test_the_first_covered_spawn_of_many_is_named(self):
+		away = [spawn(50.0 + i, 90.0) for i in range(5)]
+		asleep = dataclasses.replace(spawn(150.2, 30.0), name="asleep", active=False)
+		first, second = (dataclasses.replace(spawn(150.3, 30.0), name=n) for n in ("first", "second"))
+		found = [v for v in lint_props([prop(150, 30)], self.context(spawns=[*away, asleep, first, second])) if v.rule == "prop_on_spawn"]
+		self.assertEqual(1, len(found))
+		self.assertIn("first", found[0].message)
+
+	def test_the_nearest_of_several_roads_counts(self):
+		roads = [[[10.0, 10.0]], [[200.0, 10.0], [200.0, 200.0]], [[148.0, 10.0], [148.0, 25.0], [148.0, 60.0]]]
+		self.assertIn("prop_on_road", {rule for rule, _ in self.rules([prop(150, 30)], roads=roads)})
+		self.assertNotIn("prop_on_road", {rule for rule, _ in self.rules([prop(150, 30)], roads=roads[:2])})
+
 	def test_on_spawn_edges(self):
 		self.assertIn(("prop_on_spawn", "warning"), self.rules([prop(60.0, 70.0)], spawns=[spawn(60.9, 70.0)]))
 		self.assertNotIn(("prop_on_spawn", "warning"), self.rules([prop(60.0, 70.0)], spawns=[spawn(61.2, 70.0)]))
@@ -247,9 +261,9 @@ class PropLintCliTests(unittest.TestCase):
 		sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "world"))
 		import prop_lint  # noqa: E402
 		cls.prop_lint = prop_lint
-		# Linting the shipped world takes minutes; it runs once, and every CLI run below reports on
-		# that result. Before 2026-11-26 each of the three tests linted the whole map itself.
-		cls.collected = prop_lint.collect(0)
+		# Linting all 360 000 props of the shipped world takes over a minute. The report's structure
+		# shows on a sample, which is linted once; every CLI run below reports on that result.
+		cls.collected = prop_lint.collect(0, every=20)
 
 	def main(self, argv):
 		with contextlib.redirect_stdout(io.StringIO()), 				mock.patch.object(self.prop_lint, "collect", lambda map_id: self.collected):

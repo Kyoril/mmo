@@ -11,9 +11,11 @@
 #include "graphics/render_texture.h"
 #include "log/default_log_levels.h"
 #include "scene_graph/camera.h"
+#include "scene_graph/mesh_manager.h"
 #include "scene_graph/movable_object.h"
 #include "scene_graph/scene.h"
 #include "scene_graph/scene_node.h"
+#include "scene_graph/sub_mesh.h"
 #include "terrain/constants.h"
 #include "terrain/minimap_shading.h"
 #include "terrain/page.h"
@@ -64,11 +66,12 @@ namespace mmo
 		}
 	}
 
-	MinimapBaker::MinimapBaker(Scene& scene, terrain::Terrain& terrain, String worldName, ModelProvider prepareModels, std::function<bool()> pumpStreaming)
+	MinimapBaker::MinimapBaker(Scene& scene, terrain::Terrain& terrain, String worldName, ModelProvider prepareModels, PlacementProvider collectPlacements, std::function<bool()> pumpStreaming)
 		: m_scene(scene)
 		, m_terrain(terrain)
 		, m_worldName(std::move(worldName))
 		, m_prepareModels(std::move(prepareModels))
+		, m_collectPlacements(std::move(collectPlacements))
 		, m_pumpStreaming(std::move(pumpStreaming))
 	{
 		m_renderer = std::make_unique<DeferredRenderer>(GraphicsDevice::Get(), m_scene, RenderSize, RenderSize);
@@ -88,10 +91,16 @@ namespace mmo
 		m_cameraNode = m_scene.GetRootSceneNode().CreateChildSceneNode("MinimapBakeCameraNode");
 		m_cameraNode->AttachObject(*m_camera);
 		m_cameraNode->SetOrientation(Quaternion(Degree(-90.0f), Vector3::UnitX));
+
+		// The camera is far above everything: no simplified meshes, and no shadows, which the map does not show.
+		m_objects = std::make_unique<InstancedFoliage>(m_scene, GraphicsDevice::Get(), static_cast<float>(terrain::constants::PageSize) / 4.0f);
+		m_objects->SetLodDistanceScale(0.0f);
+		m_objects->SetCastShadows(false);
 	}
 
 	MinimapBaker::~MinimapBaker()
 	{
+		m_objects.reset();
 		m_cameraNode->DetachAllObjects();
 		m_scene.DestroyCamera(*m_camera);
 		m_scene.DestroySceneNode(*m_cameraNode);
@@ -191,6 +200,99 @@ namespace mmo
 		}
 	}
 
+	MinimapBaker::MeshLook MinimapBaker::GetMeshLook(const MeshPtr& mesh) const
+	{
+		if (!mesh)
+		{
+			return MeshLook::None;
+		}
+
+		bool drawn = false;
+		for (uint16 i = 0; i < mesh->GetSubMeshCount(); ++i)
+		{
+			const MaterialPtr& material = mesh->GetSubMesh(i).GetMaterial();
+			if (!material || material->IsTranslucent())
+			{
+				continue;
+			}
+
+			// Leaves are cut out of flat cards, rocks and wood are not.
+			if (material->GetType() == MaterialType::Masked)
+			{
+				return MeshLook::Leafy;
+			}
+
+			drawn = true;
+		}
+
+		return drawn ? MeshLook::Drawn : MeshLook::None;
+	}
+
+	void MinimapBaker::PreparePlacements(const terrain::Page& page, const uint32 x, const uint32 z)
+	{
+		// What leaves its page with more than this is a building, and those are world models.
+		constexpr float reach = 30.0f;
+		// Leafy meshes from this height on are trees; lower ones are bushes and flowers, which hide no way.
+		constexpr float minTreeHeight = 3.5f;
+		// Smaller things would only be single specks.
+		constexpr float minObjectRadius = 0.6f;
+
+		m_objects->Clear();
+		m_crowns.clear();
+		if (!m_collectPlacements)
+		{
+			return;
+		}
+
+		const Vector3 origin = page.GetSceneNode()->GetDerivedPosition();
+		const float pageSize = static_cast<float>(terrain::constants::PageSize);
+		uint64 nextId = 1;
+		for (InstancedFoliageInstance& placement : m_collectPlacements(x, z))
+		{
+			const float localX = placement.position.x - origin.x;
+			const float localZ = placement.position.z - origin.z;
+			if (localX < -reach || localZ < -reach || localX > pageSize + reach || localZ > pageSize + reach)
+			{
+				continue;
+			}
+
+			auto entry = m_meshLooks.find(placement.meshName);
+			if (entry == m_meshLooks.end())
+			{
+				const MeshPtr mesh = MeshManager::Get().Load(placement.meshName);
+				entry = m_meshLooks.emplace(placement.meshName, std::make_pair(mesh, GetMeshLook(mesh))).first;
+			}
+
+			const auto& [mesh, look] = entry->second;
+			if (look == MeshLook::None)
+			{
+				continue;
+			}
+
+			const AABB& bounds = mesh->GetBounds();
+			const float width = std::max(std::max(std::abs(bounds.min.x), std::abs(bounds.max.x)) * placement.scale.x,
+				std::max(std::abs(bounds.min.z), std::abs(bounds.max.z)) * placement.scale.z);
+			const float height = bounds.max.y * placement.scale.y;
+			if (look == MeshLook::Leafy && height >= minTreeHeight)
+			{
+				m_crowns.push_back(TreeCrown{ localX, localZ, width, height });
+				continue;
+			}
+
+			if (std::max(width, height * 0.5f) < minObjectRadius)
+			{
+				continue;
+			}
+
+			// Ids of static meshes and plants can be the same, and nothing asks for them here.
+			placement.uniqueId = nextId++;
+			placement.collides = false;
+			m_objects->AddInstance(placement);
+		}
+
+		m_objects->RebuildDirtyCells();
+	}
+
 	bool MinimapBaker::BakePage(terrain::Page& page, const uint32 x, const uint32 z)
 	{
 		ILOG("Baking minimap of page " << x << "x" << z);
@@ -203,8 +305,10 @@ namespace mmo
 			return false;
 		}
 
-		// Everything but terrain and world models goes: editor helpers, static meshes, units, foliage.
+		// Rocks, trunks and bushes are drawn from copies of their own: the originals are streamed with their pages and
+		// culled by distance. So everything but terrain and world models goes, before the copies are made.
 		// Per page, because the model provider loads and unloads entities between pages.
+		m_objects->Clear();
 		std::vector<const SceneNode*> keep = modelNodes;
 		keep.push_back(m_terrain.GetNode());
 		const page_bake::ScopedVisibleSubtrees minimapScene(m_scene.GetRootSceneNode(), std::move(keep));
@@ -223,11 +327,15 @@ namespace mmo
 
 		GBufferCopy terrainOnly;
 		GBufferCopy withModels;
+		GBufferCopy withObjects;
 
 		SetModelsVisible(false);
 		bool success = Render(page, terrainOnly);
 		SetModelsVisible(true);
 		success = success && Render(page, withModels);
+		PreparePlacements(page, x, z);
+		success = success && Render(page, withObjects);
+		m_objects->Clear();
 
 		page.SetWaterVisible(true);
 
@@ -237,7 +345,7 @@ namespace mmo
 		}
 
 		std::vector<uint8> srgb;
-		Compose(page, withModels, terrainOnly, srgb);
+		Compose(page, withObjects, withModels, terrainOnly, srgb);
 
 		std::vector<uint8> output = srgb;
 		for (uint32 size = RenderSize; size > OutputSize; size /= 2)
@@ -300,13 +408,15 @@ namespace mmo
 		return true;
 	}
 
-	void MinimapBaker::Compose(const terrain::Page& page, const GBufferCopy& withModels, const GBufferCopy& terrainOnly, std::vector<uint8>& srgb) const
+	void MinimapBaker::Compose(const terrain::Page& page, const GBufferCopy& withObjects, const GBufferCopy& withModels, const GBufferCopy& terrainOnly, std::vector<uint8>& srgb) const
 	{
 		constexpr uint32 size = RenderSize;
 		constexpr size_t pixelCount = static_cast<size_t>(size) * size;
 		const float metresPerPixel = static_cast<float>(terrain::constants::PageSize) / static_cast<float>(size);
 		const Vector3 pageOrigin = page.GetSceneNode()->GetDerivedPosition();
 		const terrain::water_lookup::PageWaterView water = page.GetWaterView();
+
+		const Woodland woodland = CoverWithTrees(m_crowns, size, metresPerPixel);
 
 		std::vector<Rgb> land(pixelCount);
 		std::vector<float> coverage(pixelCount, 0.0f);
@@ -323,7 +433,40 @@ namespace mmo
 				vertexColors.push_back(page.GetColorAt(vx, vz));
 			}
 		}
-		const Rgb baseShade = BaseShade(std::move(vertexColors));
+		const PageFill fill = FindPageFill(vertexColors, terrain::constants::OuterVerticesPerPageSide);
+
+		// The vertex colour below a pixel, between the four outer vertices around it.
+		const auto vertexColorAt = [&vertexColors](const uint32 px, const uint32 py)
+		{
+			constexpr uint32 side = terrain::constants::OuterVerticesPerPageSide;
+			const float u = (static_cast<float>(px) + 0.5f) / static_cast<float>(size) * static_cast<float>(side - 1);
+			const float v = (static_cast<float>(py) + 0.5f) / static_cast<float>(size) * static_cast<float>(side - 1);
+			const uint32 x = std::min(static_cast<uint32>(u), side - 2);
+			const uint32 z = std::min(static_cast<uint32>(v), side - 2);
+			const auto colorAt = [&vertexColors](const uint32 vx, const uint32 vz)
+			{
+				const uint32 color = vertexColors[static_cast<size_t>(vz) * side + vx];
+				return Rgb{ static_cast<float>((color >> 16) & 0xffu) / 255.0f, static_cast<float>((color >> 8) & 0xffu) / 255.0f, static_cast<float>(color & 0xffu) / 255.0f };
+			};
+			const float tx = u - static_cast<float>(x);
+			return Lerp(Lerp(colorAt(x, z), colorAt(x + 1, z), tx), Lerp(colorAt(x, z + 1), colorAt(x + 1, z + 1), tx), v - static_cast<float>(z));
+		};
+
+		// The slope of the ground below a pixel, from the terrain's own normals. The rendered normals also carry the fine
+		// structure of the ground textures, which is far below a pixel here and would only make floors pale and noisy.
+		const auto terrainNormalAt = [&page](const uint32 px, const uint32 py)
+		{
+			constexpr uint32 side = terrain::constants::OuterVerticesPerPageSide;
+			const float u = (static_cast<float>(px) + 0.5f) / static_cast<float>(size) * static_cast<float>(side - 1);
+			const float v = (static_cast<float>(py) + 0.5f) / static_cast<float>(size) * static_cast<float>(side - 1);
+			const uint32 x = std::min(static_cast<uint32>(u), side - 2);
+			const uint32 z = std::min(static_cast<uint32>(v), side - 2);
+			const float tx = u - static_cast<float>(x);
+			const float tz = v - static_cast<float>(z);
+			const Vector3 north = page.GetNormalAt(x, z) * (1.0f - tx) + page.GetNormalAt(x + 1, z) * tx;
+			const Vector3 south = page.GetNormalAt(x, z + 1) * (1.0f - tx) + page.GetNormalAt(x + 1, z + 1) * tx;
+			return north * (1.0f - tz) + south * tz;
+		};
 
 		const auto half = [](const std::vector<uint16>& data, const size_t texel, const size_t channel)
 		{
@@ -336,27 +479,38 @@ namespace mmo
 			{
 				const size_t i = static_cast<size_t>(py) * size + px;
 
-				if (half(withModels.albedo, i, 3) <= 0.5f)
+				if (half(withObjects.albedo, i, 3) <= 0.5f)
 				{
 					// Terrain hole (or nothing drawn): filled with the page's mean colour below.
 					hole[i] = 1;
 					continue;
 				}
 
-				// Relief lighting from the world-space G-buffer normal, plus whatever glows.
-				const float light = ReliefLight(
-					half(withModels.normal, i, 0) * 2.0f - 1.0f,
-					half(withModels.normal, i, 1) * 2.0f - 1.0f,
-					half(withModels.normal, i, 2) * 2.0f - 1.0f);
-				land[i] = Rgb{
-					half(withModels.albedo, i, 0) * light + half(withModels.emissive, i, 0),
-					half(withModels.albedo, i, 1) * light + half(withModels.emissive, i, 1),
-					half(withModels.albedo, i, 2) * light + half(withModels.emissive, i, 2) };
+				const bool isObject = Differs(withObjects.albedo, withModels.albedo, i) || Differs(withObjects.normal, withModels.normal, i);
+				const bool isModel = !isObject && (Differs(withModels.albedo, terrainOnly.albedo, i) || Differs(withModels.normal, terrainOnly.normal, i));
+				const bool isTerrain = !isObject && !isModel;
 
-				const bool isModel = Differs(withModels.albedo, terrainOnly.albedo, i) || Differs(withModels.normal, terrainOnly.normal, i);
+				// Relief lighting, for models and objects from the world-space G-buffer normal, plus whatever glows.
+				const Vector3 slope = isTerrain ? terrainNormalAt(px, py) : Vector3(
+					half(withObjects.normal, i, 0) * 2.0f - 1.0f,
+					half(withObjects.normal, i, 1) * 2.0f - 1.0f,
+					half(withObjects.normal, i, 2) * 2.0f - 1.0f);
+				const float light = isTerrain ? TerrainReliefLight(slope.x, slope.y, slope.z) : ReliefLight(slope.x, slope.y, slope.z);
+				land[i] = Rgb{
+					half(withObjects.albedo, i, 0) * light + half(withObjects.emissive, i, 0),
+					half(withObjects.albedo, i, 1) * light + half(withObjects.emissive, i, 1),
+					half(withObjects.albedo, i, 2) * light + half(withObjects.emissive, i, 2) };
+
+				if (isTerrain)
+				{
+					const Rgb baseShade = fill.At(vertexColorAt(px, py));
+					land[i] = Rgb{ land[i].r / baseShade.r, land[i].g / baseShade.g, land[i].b / baseShade.b };
+				}
+
+				// Roofs and walls stay clear, rocks and bushes in the wood may stand out a little.
 				if (!isModel)
 				{
-					land[i] = Rgb{ land[i].r / baseShade.r, land[i].g / baseShade.g, land[i].b / baseShade.b };
+					land[i] = Lerp(land[i], ShadeWoodland(land[i], woodland, size, px, py, metresPerPixel), isObject ? 0.7f : 1.0f);
 				}
 
 				if (water.quadMasks == nullptr)
@@ -373,8 +527,8 @@ namespace mmo
 					continue;
 				}
 
-				// World models (bridges, docks, ships) sit on top of the water.
-				if (isModel)
+				// World models (bridges, docks, ships) and what stands in the water sit on top of it.
+				if (!isTerrain)
 				{
 					continue;
 				}

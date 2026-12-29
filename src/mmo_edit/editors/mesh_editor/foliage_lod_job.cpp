@@ -4,6 +4,7 @@
 
 #include "mesh_collision_geometry.h"
 
+#include "assets/asset_registry.h"
 #include "graphics/graphics_device.h"
 #include "log/default_log_levels.h"
 #include "scene_graph/foliage_lod_builder.h"
@@ -34,7 +35,11 @@ namespace mmo
 			float keepShare;
 		};
 
-		constexpr std::array<LevelRule, FoliageLodGroup::MaxLevels - 1> Levels = { { { 1.5f, 1.0f, 1.0f }, { 2.0f, 1.5f, 0.5f } } };
+		constexpr std::array<LevelRule, FoliageLodGroup::MaxLevels - 1> Levels = { { { 1.5f, 1.0f, 1.0f }, { 2.0f, 1.5f, 0.5f }, { 2.0f, 2.0f, 0.3f } } };
+
+		/// The last level is only for the far view. It is left out where it saves less than this share of the
+		/// one before: another file and another draw call would gain nothing.
+		constexpr float MinSavingOfLastLevel = 0.3f;
 
 		/// Crowns of fewer pieces are never thinned out: these are fir branches or palm fronds, and every
 		/// missing one is a hole in the tree.
@@ -143,6 +148,7 @@ namespace mmo
 		}
 
 		const float twigPixels = HasDenseCrown(*mesh) ? TwigPixelsInDenseCrown : TwigPixelsInTheOpen;
+		size_t trianglesOfPreviousLevel = 0;
 		for (uint8 level = 1; level < FoliageLodGroup::MaxLevels; ++level)
 		{
 			const LevelRule& rule = Levels[level - 1];
@@ -185,6 +191,19 @@ namespace mmo
 				FillSubMesh(target, *vertexData, reduced);
 			}
 			lodMesh->SetBounds(mesh->GetBounds());
+
+			const bool isLast = level + 1 == FoliageLodGroup::MaxLevels;
+			if (isLast && static_cast<float>(trianglesAfter) > static_cast<float>(trianglesOfPreviousLevel) * (1.0f - MinSavingOfLastLevel))
+			{
+				ILOG("Foliage LODs: " << lodPath << " left out - " << trianglesAfter << " triangles after " << trianglesOfPreviousLevel);
+				if (AssetRegistry::HasFile(lodPath) && !AssetRegistry::RemoveFile(lodPath))
+				{
+					ELOG("Foliage LODs: cannot remove the outdated " << lodPath);
+					return false;
+				}
+				break;
+			}
+			trianglesOfPreviousLevel = trianglesAfter;
 
 			if (!SaveMeshWithRecipe(lodMesh, lodPath, nullptr))
 			{

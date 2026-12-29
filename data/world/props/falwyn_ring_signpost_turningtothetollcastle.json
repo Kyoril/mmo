@@ -1,0 +1,62 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_TurningToTheTollCastle.hwmo",
+  "name": "Signpost TurningToTheTollCastle",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Moon.hmsh",
+    "name": "moon",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": 102.3
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Anchor.hmsh",
+    "name": "anchor",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": -82.2
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Tower.hmsh",
+    "name": "tower",
+    "position": [
+     0,
+     1.86,
+     0
+    ],
+    "yaw": 15.9
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_TurningToTheTollCastle.hwmo",
+   "uniqueId": "1314541848507185463",
+   "name": "Turning to the toll castle",
+   "category": "falwyn_ring",
+   "position": [
+    446.951,
+    12.349,
+    2138.974
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

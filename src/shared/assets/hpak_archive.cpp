@@ -107,6 +107,10 @@ namespace mmo
 			*it,
 			*m_file);
 
+		// The reader holds the packed bytes now. Unpacking a long sound takes tens of milliseconds, in which other
+		// threads must be able to open their files.
+		lock.unlock();
+
 		std::unique_ptr<std::stringstream> strm = std::make_unique<std::stringstream>();
 		(*strm) << fileReader.GetContent().rdbuf();
 		strm->seekg(0);

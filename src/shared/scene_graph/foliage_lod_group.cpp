@@ -31,7 +31,7 @@ namespace mmo
 			float perRadius;
 		};
 
-		constexpr std::array<LevelRule, FoliageLodGroup::MaxLevels - 1> LevelRules = { { { 22.0f, 4.0f }, { 55.0f, 9.0f } } };
+		constexpr std::array<LevelRule, FoliageLodGroup::MaxLevels - 1> LevelRules = { { { 22.0f, 4.0f }, { 55.0f, 9.0f }, { 120.0f, 22.0f } } };
 
 		/// Whether every viewpoint is within a distance of the one it replaces.
 		bool AllWithin(const std::vector<Vector3>& a, const std::vector<Vector3>& b, const float distance)

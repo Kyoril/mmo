@@ -44,6 +44,7 @@ class TilePage:
     water_heights: np.ndarray    # (129, 129) float32 water surface per outer vertex
     materials: list[str]         # 256 per-tile material names; "" = the world's default material
     layers: np.ndarray           # (1009, 1009) uint32 splat pixels, layer 0 in the lowest byte
+    water_material: str = ""     # surface material of all water on the page; "" = the engine's default
 
     def hole_cells(self) -> np.ndarray:
         """(128, 128) bool, True where the cell is a terrain hole."""
@@ -105,6 +106,7 @@ def parse_tile(path: Path) -> TilePage:
     water_mask = np.zeros((TILES_PER_PAGE, TILES_PER_PAGE), np.uint64)
     water_type = np.zeros((TILES_PER_PAGE, TILES_PER_PAGE), np.uint8)
     water_heights = np.zeros((OUTER_PER_PAGE, OUTER_PER_PAGE), np.float32)
+    water_material = ""
     materials = [""] * TILE_COUNT
     layers = None
 
@@ -175,7 +177,7 @@ def parse_tile(path: Path) -> TilePage:
                 water_type[tile_index // TILES_PER_PAGE, tile_index % TILES_PER_PAGE] = kind
             water_heights = cur.floats(OUTER_PER_PAGE * OUTER_PER_PAGE).reshape(OUTER_PER_PAGE, OUTER_PER_PAGE)
             if cur.remaining():
-                cur.str16()  # optional water material name, unused by worldkit
+                water_material = cur.str16()
             if not cur.done():
                 raise FormatError(f"{source}: MCWQ has {cur.remaining()} trailing bytes")
 
@@ -188,4 +190,4 @@ def parse_tile(path: Path) -> TilePage:
         inner = _average_inner(outer)
 
     return TilePage(page_x, page_z, version, path, outer, inner, inner_from_file, areas, holes,
-                    water_mask, water_type, water_heights, materials, layers)
+                    water_mask, water_type, water_heights, materials, layers, water_material)

@@ -25,9 +25,9 @@ from worldkit.spawns import object_spawn_records, unit_spawn_records
 from worldkit.tags import load_tag_rules
 
 
-def collect(map_id: int):
+def collect(map_id: int, every: int = 1):
     """Lints every prop of a map: (map entry, number of props checked, violations), or a string
-    saying why the map is skipped. The expensive part of a run; main() only reports on it."""
+    saying why the map is skipped. With `every` = n only each n-th prop is judged, still against all. The expensive part of a run; main() only reports on it."""
     try:
         _, map_entry, query = open_map(map_id)
     except NoTerrainError as exc:
@@ -39,7 +39,7 @@ def collect(map_id: int):
     roads = [road["points"] for road in query.atlas.roads] if query.atlas else []
     context = PropContext(query, build_catalog(), load_tag_rules(), existing,
                           unit_spawn_records(map_entry) + object_spawn_records(map_entry), None, roads)
-    return map_entry, len(existing), lint_world_props(context)
+    return map_entry, len(existing[::every]), lint_world_props(context, every)
 
 
 def main(argv=None) -> int:

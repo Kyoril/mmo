@@ -224,6 +224,17 @@ TEST_CASE("Every plant is drawn with the level that fits its distance", "[foliag
 	CHECK(group.GetInstances(2) == std::vector<uint32>{ 2 });
 	CHECK(group.IsCoarsest(2));
 
+	SECTION("a mesh with one more level is drawn with it far away")
+	{
+		const float near3 = FoliageLodGroup::GetLevelDistance(3, 5.0f);
+		REQUIRE(near2 < near3);
+
+		FoliageLodGroup farGroup({ Vector4(near2 + 5.0f, 0.0f, 0.0f, 5.0f), Vector4(near3 + 5.0f, 0.0f, 0.0f, 5.0f) }, 4);
+		farGroup.Update({ Vector3::Zero }, 1.0f, 0.0f);
+		CHECK(farGroup.GetInstances(2) == std::vector<uint32>{ 0 });
+		CHECK(farGroup.GetInstances(3) == std::vector<uint32>{ 1 });
+	}
+
 	SECTION("a small step back and forth over the border changes nothing")
 	{
 		group.Update({ Vector3(7.0f, 0.0f, 0.0f) }, 1.0f, LongEnough);

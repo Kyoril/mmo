@@ -4,6 +4,7 @@ description: Dress confirmed world-atlas places with props and trees (quarries, 
 ---
 
 <essential_rules>
+- First read `docs/world/art-direction.md`: the binding rules for the look of the world and for placing objects.
 - Dress only places whose atlas status is `canon`, unless the user explicitly asks for a placeholder.
 - **mmo_edit must be closed** for `apply`, `undo` and `publish-nav`. If it is running, ask the user to close it. Never kill it.
 - Never commit `data/client`. The user commits accepted passes. Do commit the manifests under `data/world/passes/`.

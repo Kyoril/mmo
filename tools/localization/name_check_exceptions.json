@@ -7,6 +7,12 @@
 		{"text": "units:206 greeting_text", "name": "Mallow", "locale": "deDE", "reason": "the plant (marshmallow root), not the creature"},
 		{"text": "units:23 subname", "name": "Tester", "locale": "deDE", "reason": "somebody who tests, not the Slapped Tester"},
 		{"text": "triggers:97 actions[0].texts", "name": "Market", "locale": "ruRU", "reason": "market day, not the zone"},
-		{"text": "triggers:117 actions[0].texts", "name": "dein", "locale": "deDE", "reason": "Malrik talks to the imp, not to the player"}
+		{"text": "triggers:117 actions[0].texts", "name": "dein", "locale": "deDE", "reason": "Malrik talks to the imp, not to the player"},
+		{"text": "triggers:398 actions[2].texts", "name": "dein", "locale": "deDE", "reason": "guests of an inn talk to each other, not to the player"},
+		{"text": "triggers:399 actions[2].texts", "name": "dir", "locale": "deDE", "reason": "guests of an inn talk to each other, not to the player"},
+		{"text": "triggers:401 actions[0].texts", "name": "du", "locale": "deDE", "reason": "guests of an inn talk to each other, not to the player"},
+		{"text": "triggers:415 actions[2].texts", "name": "du", "locale": "deDE", "reason": "guests of an inn talk to each other, not to the player"},
+		{"text": "triggers:416 actions[2].texts", "name": "deiner", "locale": "deDE", "reason": "guests of an inn talk to each other, not to the player"},
+		{"text": "triggers:416 actions[2].texts", "name": "du", "locale": "deDE", "reason": "guests of an inn talk to each other, not to the player"}
 	]
 }

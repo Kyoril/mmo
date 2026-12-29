@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <thread>
 #include <unordered_set>
 
@@ -42,8 +43,13 @@ namespace mmo
 			return state == FMOD_OPENSTATE_LOADING || state == FMOD_OPENSTATE_CONNECTING || state == FMOD_OPENSTATE_SETPOSITION;
 		}
 
-		/// Blocks until a non-blocking sound has opened. Only reached by callers that play a stream
-		/// without polling IsSoundLoading first; they pay the open on their own thread as before.
+		bool Is3D(const SoundType type)
+		{
+			return type == SoundType::Sound3D || type == SoundType::SoundLooped3D || type == SoundType::StreamLooped3D;
+		}
+
+		/// Blocks until a non-blocking sound has opened. Only reached on shutdown and by callers that ask for
+		/// the length of a sound without polling IsSoundLoading first.
 		void WaitUntilOpened(FMOD::Sound* sound)
 		{
 			if (!IsOpening(sound))
@@ -96,73 +102,101 @@ namespace mmo
 	}
 
 
-	FMODChannelInstance::FMODChannelInstance()
-	{
-		Clear();
-	}
-
 	FMODChannelInstance::~FMODChannelInstance()
 	{
-		if (m_channel)
-		{
-			m_channel->stop();
-			m_channel = nullptr;
-		}
-		Clear();
+		Stop();
 	}
 
 	void FMODChannelInstance::Clear()
 	{
 		m_channel = nullptr;
+		m_isWaiting = false;
+		m_soundIndex = InvalidSound;
+		m_category = SoundCategory::SoundEffects;
 		m_priority = 0.0f;
 		m_lastPlayTime = 0;
-		m_isPlaying = false;
-		m_soundIndex = InvalidSound;
+
+		m_volume = 1.0f;
+		m_pitch = 1.0f;
+		m_spread.reset();
+		m_playbackPosition.reset();
+		m_position.reset();
+		m_isListenerRelative = false;
+		m_minMaxDistance.reset();
+		m_fade.reset();
 	}
 
-	bool FMODChannelInstance::IsPlaying() const
+	void FMODChannelInstance::Reserve(const SoundIndex sound, const SoundCategory category, const float priority, const uint64_t time)
 	{
-		if (!m_channel) return false;
+		Clear();
 
-		bool isPlaying = false;
-		m_channel->isPlaying(&isPlaying);
-		return isPlaying;
-	}
-
-	float FMODChannelInstance::GetPriority() const
-	{
-		return m_priority;
-	}
-
-	void FMODChannelInstance::SetPriority(float priority)
-	{
+		m_isWaiting = true;
+		m_soundIndex = sound;
+		m_category = category;
 		m_priority = priority;
-	}
-
-	uint64_t FMODChannelInstance::GetLastPlayTime() const
-	{
-		return m_lastPlayTime;
-	}
-
-	void FMODChannelInstance::SetLastPlayTime(uint64_t time)
-	{
 		m_lastPlayTime = time;
 	}
 
-	FMOD::Channel* FMODChannelInstance::GetFMODChannel() const
+	FMOD_RESULT FMODChannelInstance::Start(FMOD::System& system, FMOD::Sound* sound, const bool is3D, FMOD::ChannelGroup* group)
 	{
-		return m_channel;
-	}
+		// Paused until everything is applied, so that nothing is heard at a wrong place or volume
+		FMOD::Channel* channel = nullptr;
+		if (const FMOD_RESULT result = system.playSound(sound, group, true, &channel); result != FMOD_OK)
+		{
+			return result;
+		}
 
-	void FMODChannelInstance::SetFMODChannel(FMOD::Channel* channel)
-	{
 		m_channel = channel;
+		m_isWaiting = false;
 
-		SetPitch(1.0f);
+		channel->setVolume(m_volume);
+		channel->setPitch(m_pitch);
+
+		// For 3D sounds, set proper rolloff mode to ensure sounds beyond max distance are inaudible
+		if (is3D)
+		{
+			channel->setMode(FMOD_3D | FMOD_3D_WORLDRELATIVE | FMOD_3D_LINEARSQUAREROLLOFF);
+			channel->set3DLevel(1.0f);
+			ApplyPosition();
+			ApplyMinMaxDistance();
+			if (m_spread)
+			{
+				channel->set3DSpread(*m_spread);
+			}
+		}
+
+		ApplyPlaybackPosition();
+		ApplyFade();
+
+		channel->setPaused(false);
+		return FMOD_OK;
 	}
 
-	void FMODChannelInstance::SetPitch(float value)
+	void FMODChannelInstance::Stop()
 	{
+		if (m_channel)
+		{
+			// Fails for a channel that has ended by itself, which is fine
+			m_channel->stop();
+		}
+
+		Clear();
+	}
+
+	bool FMODChannelInstance::IsInUse() const
+	{
+		if (m_isWaiting)
+		{
+			return true;
+		}
+
+		bool isPlaying = false;
+		return m_channel && m_channel->isPlaying(&isPlaying) == FMOD_OK && isPlaying;
+	}
+
+	void FMODChannelInstance::SetPitch(const float value)
+	{
+		m_pitch = value;
 		if (m_channel)
 		{
 			m_channel->setPitch(value);
@@ -171,18 +205,18 @@ namespace mmo
 
 	float FMODChannelInstance::GetPitch() const
 	{
+		float pitch = m_pitch;
 		if (m_channel)
 		{
-			float pitch = 1.0f;
 			m_channel->getPitch(&pitch);
-			return pitch;
 		}
 
-		return 1.0f;
+		return pitch;
 	}
 
-	void FMODChannelInstance::SetVolume(float volume)
+	void FMODChannelInstance::SetVolume(const float volume)
 	{
+		m_volume = volume;
 		if (m_channel)
 		{
 			m_channel->setVolume(volume);
@@ -191,67 +225,138 @@ namespace mmo
 
 	float FMODChannelInstance::GetVolume() const
 	{
+		float volume = m_volume;
 		if (m_channel)
 		{
-			float volume = 1.0f;
 			m_channel->getVolume(&volume);
-			return volume;
 		}
-		return 1.0f;
+
+		return volume;
 	}
 
 	void FMODChannelInstance::SetPlaybackPosition(const float seconds)
 	{
-		if (!m_channel)
-		{
-			return;
-		}
-
-		FMOD::Sound* sound = nullptr;
-		unsigned int lengthMs = 0;
-		if (m_channel->getCurrentSound(&sound) != FMOD_OK || !sound || sound->getLength(&lengthMs, FMOD_TIMEUNIT_MS) != FMOD_OK || lengthMs == 0)
-		{
-			return;
-		}
-
-		const auto positionMs = static_cast<unsigned int>(std::max(0.0f, seconds) * 1000.0f) % lengthMs;
-		m_channel->setPosition(positionMs, FMOD_TIMEUNIT_MS);
+		m_playbackPosition = seconds;
+		ApplyPlaybackPosition();
 	}
 
 	void FMODChannelInstance::Set3DSpread(const float degrees)
 	{
+		m_spread = degrees;
 		if (m_channel)
 		{
 			m_channel->set3DSpread(degrees);
 		}
 	}
 
-	SoundIndex FMODChannelInstance::GetSoundIndex() const
+	void FMODChannelInstance::SetWorldPosition(const Vector3& position)
 	{
-		return m_soundIndex;
+		m_position = position;
+		ApplyPosition();
 	}
 
-	void FMODChannelInstance::SetSoundIndex(SoundIndex soundIndex)
+	void FMODChannelInstance::SetListenerRelativePosition(const Vector3& position)
 	{
-		m_soundIndex = soundIndex;
+		m_position = position;
+		m_isListenerRelative = true;
+		ApplyPosition();
 	}
 
-	FMODAudio::FMODAudio()
-		: m_system(nullptr), m_lastCleanupTime(0), m_currentTime(0)
+	void FMODChannelInstance::SetMinMaxDistance(const float minDistance, const float maxDistance)
+	{
+		m_minMaxDistance = { minDistance, maxDistance };
+		ApplyMinMaxDistance();
+	}
+
+	void FMODChannelInstance::Fade(const float from, const float to, const float seconds, const bool stopWhenDone)
+	{
+		m_fade = { from, to, seconds, stopWhenDone };
+		ApplyFade();
+	}
+
+	void FMODChannelInstance::ApplyPosition()
+	{
+		if (!m_channel || !m_position)
+		{
+			return;
+		}
+
+		if (m_isListenerRelative)
+		{
+			FMOD_MODE mode = FMOD_DEFAULT;
+			m_channel->getMode(&mode);
+			m_channel->setMode((mode & ~FMOD_3D_WORLDRELATIVE) | FMOD_3D_HEADRELATIVE);
+		}
+
+		const FMOD_VECTOR position = { m_position->x, m_position->y, m_position->z };
+		const FMOD_VECTOR velocity = { 0.0f, 0.0f, 0.0f };	// No velocity for now
+		m_channel->set3DAttributes(&position, &velocity);
+	}
+
+	void FMODChannelInstance::ApplyMinMaxDistance()
+	{
+		if (m_channel && m_minMaxDistance)
+		{
+			m_channel->set3DMinMaxDistance(m_minMaxDistance->first, m_minMaxDistance->second);
+		}
+	}
+
+	void FMODChannelInstance::ApplyPlaybackPosition()
+	{
+		FMOD::Sound* sound = nullptr;
+		unsigned int lengthMs = 0;
+		if (!m_channel || !m_playbackPosition || m_channel->getCurrentSound(&sound) != FMOD_OK || !sound
+			|| sound->getLength(&lengthMs, FMOD_TIMEUNIT_MS) != FMOD_OK || lengthMs == 0)
+		{
+			return;
+		}
+
+		// A stream opened with FMOD_NONBLOCKING winds in the background and is silent until it is there.
+		// For any other stream this call waits for the disk and the stream thread, which takes 30-70 ms.
+		const auto positionMs = static_cast<unsigned int>(std::max(0.0f, *m_playbackPosition) * 1000.0f) % lengthMs;
+		m_channel->setPosition(positionMs, FMOD_TIMEUNIT_MS);
+	}
+
+	void FMODChannelInstance::ApplyFade()
+	{
+		FMOD::System* system = nullptr;
+		int sampleRate = 0;
+		unsigned long long clock = 0;
+		if (!m_channel || !m_fade || m_channel->getSystemObject(&system) != FMOD_OK
+			|| system->getSoftwareFormat(&sampleRate, nullptr, nullptr) != FMOD_OK || m_channel->getDSPClock(nullptr, &clock) != FMOD_OK)
+		{
+			return;
+		}
+
+		const unsigned long long end = clock + static_cast<unsigned long long>(std::max(0.0f, m_fade->seconds) * static_cast<float>(sampleRate));
+		m_channel->removeFadePoints(0, std::numeric_limits<unsigned long long>::max());
+		m_channel->addFadePoint(clock, m_fade->from);
+		m_channel->addFadePoint(end, m_fade->to);
+		if (m_fade->stopWhenDone)
+		{
+			m_channel->setDelay(0, end, true);
+		}
+	}
+
+	FMODAudio::FMODAudio(const bool useDevice)
+		: m_system(nullptr), m_useDevice(useDevice), m_lastCleanupTime(0), m_currentTime(0)
 	{
 		ILOG("Using FMOD audio system");
 
 		m_nextSoundInstanceIndex = 0;
 		m_soundInstanceVector.resize(100);
-
-		for (auto& channel : m_channelArray)
-		{
-			channel.Clear();
-		}
 	}
 
 	FMODAudio::~FMODAudio()
 	{
+		// FMOD deadlocks when it is released while a stream opened with FMOD_NONBLOCKING still plays, loads or
+		// rewinds. Stopping a stream rewinds it, so stop everything first and then wait for all of them.
+		StopAllSounds();
+		for (FMODSoundInstance& instance : m_soundInstanceVector)
+		{
+			WaitUntilOpened(instance.GetFMODSound());
+		}
+
 		for (auto*& group : m_categoryGroups)
 		{
 			if (group)
@@ -280,6 +385,11 @@ namespace mmo
 		{
 			ELOG("FMOD (" << result << "): " << FMOD_ErrorString(result));
 			return;
+		}
+
+		if (!m_useDevice)
+		{
+			m_system->setOutput(FMOD_OUTPUTTYPE_NOSOUND);
 		}
 
 		// Scene cameras use a right-handed basis (forward = -Z, up = +Y).
@@ -412,18 +522,19 @@ namespace mmo
 		// Periodically clean up unused sounds
 		CleanupUnusedSounds();
 
-		// Update channel status
-		for (int i = 0; i < MaximumSoundChannels; i++)
+		for (FMODChannelInstance& channel : m_channelArray)
 		{
-			if (m_channelArray[i].GetFMODChannel())
+			if (channel.IsWaiting())
 			{
-				bool isPlaying = false;
-				m_channelArray[i].GetFMODChannel()->isPlaying(&isPlaying);
-
-				if (!isPlaying)
+				if (!IsChannelLoading(channel))
 				{
-					m_channelArray[i].Clear();
+					StartChannel(channel);
 				}
+			}
+			else if (channel.GetFMODChannel() && !channel.IsInUse())
+			{
+				// The sound has ended
+				channel.Clear();
 			}
 		}
 
@@ -504,12 +615,18 @@ namespace mmo
 			result = m_system->createSound(instanceName.c_str(), FMOD_3D, 0, &sound);
 			break;
 
+		// Loops are large and nobody waits for their first beat, so FMOD opens them on its loader thread; the
+		// file callbacks it runs there only use the thread-safe AssetRegistry. A channel that plays such a
+		// sound before it is ready waits for it (FMODChannelInstance).
+		//
+		// For streams FMOD_NONBLOCKING also keeps winding off the calling thread: opening one, moving to a start
+		// position and rewinding a stopped one took 30-100 ms per frame for zone music, ambience and water.
 		case SoundType::SoundLooped3D:
-			result = m_system->createSound(instanceName.c_str(), FMOD_LOOP_NORMAL | FMOD_3D, 0, &sound);
+			result = m_system->createSound(instanceName.c_str(), FMOD_LOOP_NORMAL | FMOD_3D | FMOD_NONBLOCKING, 0, &sound);
 			break;
 
 		case SoundType::StreamLooped3D:
-			result = m_system->createStream(instanceName.c_str(), FMOD_LOOP_NORMAL | FMOD_3D, 0, &sound);
+			result = m_system->createStream(instanceName.c_str(), FMOD_LOOP_NORMAL | FMOD_3D | FMOD_NONBLOCKING, 0, &sound);
 			break;
 
 		case SoundType::Sound2D:
@@ -517,14 +634,8 @@ namespace mmo
 			break;
 
 		case SoundType::SoundLooped2D:
-		{
-			// Opening a stream parses the file and fills its first decode buffer, which took 15-60 ms
-			// for zone music and ambience. FMOD does that on its loader thread instead; the file
-			// callbacks it runs there only use the thread-safe AssetRegistry.
-			PROFILE_SCOPE("Audio: createStream");
-			result = m_system->createStream(instanceName.c_str(),FMOD_LOOP_NORMAL | FMOD_2D | FMOD_NONBLOCKING, 0, &sound);
+			result = m_system->createStream(instanceName.c_str(), FMOD_LOOP_NORMAL | FMOD_2D | FMOD_NONBLOCKING, 0, &sound);
 			break;
-		}
 
 		default:
 			ELOG("Could not load sound " << fileName << ": Invalid sound type!");
@@ -579,8 +690,7 @@ namespace mmo
 		}
 
 		ASSERT((sound >= 0) && (static_cast<size_t>(sound) < m_soundInstanceVector.size()));
-		FMODSoundInstance& instance = m_soundInstanceVector[sound];
-		WaitUntilOpened(instance.GetFMODSound());
+		const FMODSoundInstance& instance = m_soundInstanceVector[sound];
 
 		// Distance cull: don't even start non-looped 3D one-shots that the listener could
 		// never hear - they would only waste a channel while being silent.
@@ -599,15 +709,7 @@ namespace mmo
 		{
 			// Use the specified channel if provided, but first stop any sound playing on it
 			channelIndexTemp = *channelIndex;
-			if (m_channelArray[channelIndexTemp].IsPlaying())
-			{
-				FMOD::Channel* oldChannel = m_channelArray[channelIndexTemp].GetFMODChannel();
-				if (oldChannel)
-				{
-					oldChannel->stop();
-				}
-				m_channelArray[channelIndexTemp].Clear();
-			}
+			m_channelArray[channelIndexTemp].Stop();
 		}
 		else
 		{
@@ -621,52 +723,52 @@ namespace mmo
 			}
 		}
 
-		FMOD::Channel* channel;
-		FMOD_RESULT result = m_system->playSound(instance.GetFMODSound(), m_categoryGroups[static_cast<size_t>(category)], true, &channel);
-		if (result != FMOD_OK)
+		FMODChannelInstance& channel = m_channelArray[channelIndexTemp];
+		channel.Reserve(sound, category, priority, m_currentTime);
+		if (position)
 		{
-			ELOG("Could not play sound (" << result << "): " << FMOD_ErrorString(result));
-			if (channelIndex) *channelIndex = InvalidChannel;
-			return;
+			channel.SetWorldPosition(*position);
+			channel.SetMinMaxDistance(minDistance, maxDistance);
 		}
 
-		// Configure the channel
-		channel->setVolume(1.0);
-
-		// For 3D sounds, set proper rolloff mode to ensure sounds beyond max distance are inaudible
-		if (instance.GetType() == SoundType::Sound3D || instance.GetType() == SoundType::SoundLooped3D || instance.GetType() == SoundType::StreamLooped3D)
+		// A sound that still loads keeps the channel and starts in Update
+		if (!IsChannelLoading(channel) && !StartChannel(channel))
 		{
-			channel->setMode(FMOD_3D | FMOD_3D_WORLDRELATIVE | FMOD_3D_LINEARSQUAREROLLOFF);
-			channel->set3DLevel(1.0f);
-
-			// Apply spatial attributes while still paused so the sound never plays a single
-			// frame with wrong position or attenuation settings.
-			if (position)
-			{
-				const FMOD_VECTOR fmodPos = { position->x, position->y, position->z };
-				const FMOD_VECTOR fmodVel = { 0.0f, 0.0f, 0.0f };
-				channel->set3DAttributes(&fmodPos, &fmodVel);
-				channel->set3DMinMaxDistance(minDistance, maxDistance);
-			}
+			channelIndexTemp = InvalidChannel;
 		}
-
-		channel->setPaused(false);
-
-		// Store the sound index with the channel for proper tracking
-		int channelIndex32;
-		channel->getIndex(&channelIndex32);
-		channelIndexTemp = static_cast<ChannelIndex>(channelIndex32);
-
-		// Update channel tracking info
-		m_channelArray[channelIndexTemp].SetFMODChannel(channel);
-		m_channelArray[channelIndexTemp].SetPriority(priority);
-		m_channelArray[channelIndexTemp].SetLastPlayTime(m_currentTime);
-		m_channelArray[channelIndexTemp].SetSoundIndex(sound);
 
 		if (channelIndex)
 		{
 			*channelIndex = channelIndexTemp;
 		}
+	}
+
+	bool FMODAudio::IsChannelLoading(const FMODChannelInstance& channel)
+	{
+		return IsSoundLoading(channel.GetSoundIndex());
+	}
+
+	bool FMODAudio::StartChannel(FMODChannelInstance& channel)
+	{
+		FMODSoundInstance& instance = m_soundInstanceVector[channel.GetSoundIndex()];
+		FMOD::Sound* sound = instance.GetFMODSound();
+
+		FMOD_RESULT result = channel.Start(*m_system, sound, Is3D(instance.GetType()), m_categoryGroups[static_cast<size_t>(channel.GetCategory())]);
+		if (result == FMOD_OK)
+		{
+			return true;
+		}
+
+		// A file that could not be opened in the background reports its error here
+		FMOD_OPENSTATE state = FMOD_OPENSTATE_READY;
+		if (const FMOD_RESULT openResult = sound ? sound->getOpenState(&state, nullptr, nullptr, nullptr) : FMOD_OK; openResult != FMOD_OK)
+		{
+			result = openResult;
+		}
+
+		ELOG("Could not play sound " << instance.GetFileName() << " (" << result << "): " << FMOD_ErrorString(result));
+		channel.Clear();
+		return false;
 	}
 
 	void FMODAudio::StopSound(ChannelIndex* channelIndex)
@@ -681,36 +783,7 @@ namespace mmo
 		// Validate channel index is within bounds
 		assert(*channelIndex < MaximumSoundChannels);
 
-		// Get the channel from our tracking array first
-		FMOD::Channel* channel = m_channelArray[*channelIndex].GetFMODChannel();
-
-		// Only try to stop if we have a valid channel pointer
-		if (channel)
-		{
-			bool isPlaying = false;
-			channel->isPlaying(&isPlaying);
-
-			if (isPlaying)
-			{
-				FMOD_RESULT result = channel->stop();
-				if (result != FMOD_OK)
-				{
-					WLOG("Failed to stop channel " << *channelIndex << " (" << result << "): " << FMOD_ErrorString(result));
-				}
-			}
-		}
-		else
-		{
-			// Try to get the channel directly from FMOD if our tracking failed
-			FMOD_RESULT result = m_system->getChannel(*channelIndex, &channel);
-			if (result == FMOD_OK && channel)
-			{
-				channel->stop();
-			}
-		}
-
-		// Always clear our tracking info for this channel
-		m_channelArray[*channelIndex].Clear();
+		m_channelArray[*channelIndex].Stop();
 		*channelIndex = InvalidChannel;
 	}
 
@@ -722,28 +795,7 @@ namespace mmo
 		}
 
 		assert(channelIndex < MaximumSoundChannels);
-		FMOD::Channel* channel = m_channelArray[channelIndex].GetFMODChannel();
-		if (!channel)
-		{
-			return;
-		}
-
-		int sampleRate = 0;
-		unsigned long long clock = 0;
-		if (m_system->getSoftwareFormat(&sampleRate, nullptr, nullptr) != FMOD_OK || channel->getDSPClock(nullptr, &clock) != FMOD_OK)
-		{
-			// The channel is gone already
-			return;
-		}
-
-		const unsigned long long end = clock + static_cast<unsigned long long>(std::max(0.0f, seconds) * static_cast<float>(sampleRate));
-		channel->removeFadePoints(0, std::numeric_limits<unsigned long long>::max());
-		channel->addFadePoint(clock, from);
-		channel->addFadePoint(end, to);
-		if (stopWhenDone)
-		{
-			channel->setDelay(0, end, true);
-		}
+		m_channelArray[channelIndex].Fade(from, to, seconds, stopWhenDone);
 
 		// The caller may block for a while before the next regular update
 		m_system->update();
@@ -751,19 +803,9 @@ namespace mmo
 
 	void FMODAudio::StopAllSounds()
 	{
-		ChannelIndex channelIndex;
-		FMOD_RESULT result;
-		FMOD::Channel *nextChannel;
-
-		for (channelIndex = 0; channelIndex < MaximumSoundChannels; channelIndex++)
+		for (FMODChannelInstance& channel : m_channelArray)
 		{
-			result = m_system->getChannel(channelIndex, &nextChannel);
-			if ((result == FMOD_OK) && (nextChannel != 0))
-			{
-				nextChannel->stop();
-			}
-
-			m_channelArray[channelIndex].Clear();
+			channel.Stop();
 		}
 	}
 
@@ -785,52 +827,25 @@ namespace mmo
 		return InvalidSound;
 	}
 
-	void FMODAudio::Set3DMinMaxDistance(ChannelIndex channelIndex, float minDistance, float maxDistance)
+	void FMODAudio::Set3DMinMaxDistance(const ChannelIndex channelIndex, const float minDistance, const float maxDistance)
 	{
-		FMOD_RESULT    result;
-		FMOD::Channel *channel;
-
-		if (channelIndex == InvalidChannel)
+		if (channelIndex != InvalidChannel)
 		{
-			return;
-		}
-
-		result = m_system->getChannel(channelIndex, &channel);
-		if (result == FMOD_OK)
-		{
-			channel->set3DMinMaxDistance(minDistance, maxDistance);
-			channel->setMode(FMOD_3D | FMOD_3D_LINEARSQUAREROLLOFF);
+			m_channelArray[channelIndex].SetMinMaxDistance(minDistance, maxDistance);
 		}
 	}
 
-	void FMODAudio::Set3DPosition(ChannelIndex channelIndex, const Vector3& position)
+	void FMODAudio::Set3DPosition(const ChannelIndex channelIndex, const Vector3& position)
 	{
-		FMOD_RESULT    result;
-		FMOD::Channel *channel;
-
-		if (channelIndex == InvalidChannel)
+		if (channelIndex != InvalidChannel)
 		{
-			return;
-		}
-
-		result = m_system->getChannel(channelIndex, &channel);
-		if (result == FMOD_OK)
-		{
-			FMOD_VECTOR fmodPos = { position.x, position.y, position.z };
-			FMOD_VECTOR fmodVel = { 0.0f, 0.0f, 0.0f };  // No velocity for now
-			channel->set3DAttributes(&fmodPos, &fmodVel);
+			m_channelArray[channelIndex].SetWorldPosition(position);
 		}
 	}
 
 	void FMODAudio::Set3DListenerRelativePosition(const ChannelIndex channelIndex, const Vector3& offset)
 	{
-		if (channelIndex == InvalidChannel || !m_system)
-		{
-			return;
-		}
-
-		FMOD::Channel* channel = nullptr;
-		if (m_system->getChannel(channelIndex, &channel) != FMOD_OK || !channel)
+		if (channelIndex == InvalidChannel)
 		{
 			return;
 		}
@@ -838,12 +853,7 @@ namespace mmo
 		// Right-handed listener space faces -Z. Head-relative playback prevents the
 		// player from overtaking a footstep and hearing its tail switch to the other ear.
 		const Vector3 right = m_listenerForward.Cross(m_listenerUp).NormalizedCopy();
-		const FMOD_VECTOR position = { offset.Dot(right), offset.Dot(m_listenerUp), -offset.Dot(m_listenerForward) };
-		const FMOD_VECTOR velocity = { 0.0f, 0.0f, 0.0f };
-		FMOD_MODE mode = FMOD_DEFAULT;
-		channel->getMode(&mode);
-		channel->setMode((mode & ~FMOD_3D_WORLDRELATIVE) | FMOD_3D_HEADRELATIVE);
-		channel->set3DAttributes(&position, &velocity);
+		m_channelArray[channelIndex].SetListenerRelativePosition(Vector3(offset.Dot(right), offset.Dot(m_listenerUp), -offset.Dot(m_listenerForward)));
 	}
 
 	float FMODAudio::GetSoundLength(SoundIndex sound)
@@ -1089,11 +1099,14 @@ namespace mmo
 
 	ChannelIndex FMODAudio::FindAvailableChannel(float priority)
 	{
-		// First try to find an inactive channel
-		for (ChannelIndex i = 0; i < MaximumSoundChannels; i++)
+		// First try to find an inactive channel. Going around keeps the index of a sound that has just ended out of
+		// use for as long as possible: its caller may still hold it and would then stop or move the next sound.
+		for (int offset = 1; offset <= MaximumSoundChannels; offset++)
 		{
-			if (!m_channelArray[i].IsPlaying())
+			const ChannelIndex i = (m_lastFreeChannel + offset) % MaximumSoundChannels;
+			if (!m_channelArray[i].IsInUse())
 			{
+				m_lastFreeChannel = i;
 				return i;
 			}
 		}
@@ -1123,13 +1136,7 @@ namespace mmo
 		// If we found a channel with lower priority, stop it and reuse
 		if (lowestPriority < priority || oldestTime < m_currentTime)
 		{
-			FMOD::Channel* channel = m_channelArray[oldestChannel].GetFMODChannel();
-			if (channel)
-			{
-				channel->stop();
-			}
-
-			m_channelArray[oldestChannel].Clear();
+			m_channelArray[oldestChannel].Stop();
 			return oldestChannel;
 		}
 
@@ -1181,7 +1188,7 @@ namespace mmo
 
 		for (int i = 0; i < MaximumSoundChannels; i++)
 		{
-			if (m_channelArray[i].IsPlaying())
+			if (m_channelArray[i].IsInUse())
 			{
 				SoundIndex soundIndex = m_channelArray[i].GetSoundIndex();
 				if (soundIndex != InvalidSound)
@@ -1201,6 +1208,13 @@ namespace mmo
 			
 			// Skip if sound is currently active
 			if (activeSounds.find(entry.soundIndex) != activeSounds.end())
+			{
+				continue;
+			}
+
+			// A stream that was just stopped still rewinds. Releasing it now would wait for that, and FMOD can
+			// even deadlock on it. The next cleanup gets it.
+			if (IsSoundLoading(entry.soundIndex))
 			{
 				continue;
 			}

@@ -324,7 +324,9 @@ namespace mmo
 			return;
 		}
 
+		m_queueingShadowCasters = onlyShadowCasters;
 		movableObject.PopulateRenderQueue(*this);
+		m_queueingShadowCasters = false;
 		visibleBounds.Merge(worldBoundingBox, movableObject.GetWorldBoundingSphere(true), camera);
 	}
 

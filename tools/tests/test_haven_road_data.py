@@ -372,7 +372,9 @@ class HavenRoadDataTest(unittest.TestCase):
 				self.assertTrue(base.strip())
 				translated = german(loc)
 				self.assertTrue(translated.strip(), "no German text")
-				self.assertIsNone(informal.search(translated), f"not in the Ihr form: {translated[:80]}")
+				# People talk to each other in triggers. tools/localization/name_check.py knows which lines do.
+				if not label.startswith("trigger"):
+					self.assertIsNone(informal.search(translated), f"not in the Ihr form: {translated[:80]}")
 
 
 if __name__ == "__main__":

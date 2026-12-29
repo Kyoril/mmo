@@ -1,0 +1,227 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Milestone.hwmo",
+  "name": "Milestone",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Milestone.hmsh",
+    "name": "Milestone",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "15405425114180687942",
+   "name": "Nordstraße milestone 1",
+   "category": "falwyn_ring",
+   "position": [
+    -397.052,
+    3.026,
+    -465.428
+   ],
+   "yaw": -103.35
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "15405424014669059731",
+   "name": "Nordstraße milestone 2",
+   "category": "falwyn_ring",
+   "position": [
+    -619.544,
+    1.301,
+    -845.239
+   ],
+   "yaw": -167.18
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "15405422915157431520",
+   "name": "Nordstraße milestone 3",
+   "category": "falwyn_ring",
+   "position": [
+    -628.736,
+    8.234,
+    -1333.71
+   ],
+   "yaw": 153.27
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "15405430611738828997",
+   "name": "Nordstraße milestone 4",
+   "category": "falwyn_ring",
+   "position": [
+    -469.574,
+    3.527,
+    -1789.509
+   ],
+   "yaw": 147.54
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "18104360688556021919",
+   "name": "Königsstraße West milestone 1",
+   "category": "falwyn_ring",
+   "position": [
+    -874.084,
+    6.023,
+    244.384
+   ],
+   "yaw": -94.95
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "18104361788067650130",
+   "name": "Königsstraße West milestone 2",
+   "category": "falwyn_ring",
+   "position": [
+    -1246.966,
+    24.811,
+    537.283
+   ],
+   "yaw": -4.14
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "18104362887579278341",
+   "name": "Königsstraße West milestone 3",
+   "category": "falwyn_ring",
+   "position": [
+    -1468.041,
+    12.118,
+    978.208
+   ],
+   "yaw": -40.27
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "18104355190997880864",
+   "name": "Königsstraße West milestone 4",
+   "category": "falwyn_ring",
+   "position": [
+    -1848.851,
+    26.047,
+    1233.479
+   ],
+   "yaw": -88.14
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "18104356290509509075",
+   "name": "Königsstraße West milestone 5",
+   "category": "falwyn_ring",
+   "position": [
+    -2325.601,
+    25.211,
+    1374.688
+   ],
+   "yaw": -79.26
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "7106842568803781741",
+   "name": "Oststraße milestone 1",
+   "category": "falwyn_ring",
+   "position": [
+    158.114,
+    4.743,
+    1625.229
+   ],
+   "yaw": 79.5
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "7106839270268897108",
+   "name": "Oststraße milestone 2",
+   "category": "falwyn_ring",
+   "position": [
+    617.467,
+    11.556,
+    1430.432
+   ],
+   "yaw": 120.81
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "7106840369780525319",
+   "name": "Oststraße milestone 3",
+   "category": "falwyn_ring",
+   "position": [
+    1003.987,
+    41.07,
+    1147.876
+   ],
+   "yaw": -176.05
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "7106837071245640686",
+   "name": "Oststraße milestone 4",
+   "category": "falwyn_ring",
+   "position": [
+    1002.321,
+    27.398,
+    709.856
+   ],
+   "yaw": 85.68
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "7106838170757268897",
+   "name": "Oststraße milestone 5",
+   "category": "falwyn_ring",
+   "position": [
+    1494.182,
+    36.524,
+    716.488
+   ],
+   "yaw": 68.93
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "7106834872222384264",
+   "name": "Oststraße milestone 6",
+   "category": "falwyn_ring",
+   "position": [
+    1976.774,
+    39.44,
+    652.371
+   ],
+   "yaw": 77.4
+  },
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Milestone.hwmo",
+   "uniqueId": "7106835971734012475",
+   "name": "Oststraße milestone 7",
+   "category": "falwyn_ring",
+   "position": [
+    2459.218,
+    11.7,
+    671.407
+   ],
+   "yaw": 75.92
+  }
+ ]
+}

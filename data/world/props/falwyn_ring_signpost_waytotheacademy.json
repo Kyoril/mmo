@@ -1,0 +1,62 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_WayToTheAcademy.hwmo",
+  "name": "Signpost WayToTheAcademy",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Sun.hmsh",
+    "name": "sun",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": 121.5
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Castle.hmsh",
+    "name": "castle",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": -60.6
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Star.hmsh",
+    "name": "star",
+    "position": [
+     0,
+     1.86,
+     0
+    ],
+    "yaw": 83.2
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_WayToTheAcademy.hwmo",
+   "uniqueId": "1921950046883637772",
+   "name": "Way to the academy",
+   "category": "falwyn_ring",
+   "position": [
+    474.52,
+    10.072,
+    1493.174
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

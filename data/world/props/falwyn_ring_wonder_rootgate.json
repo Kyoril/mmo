@@ -1,0 +1,70 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Wonders/Site_RootGate.hwmo",
+  "name": "Root Gate",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Gate.hmsh",
+    "name": "Elder_Gate",
+    "position": [
+     -3.716,
+     0.399,
+     0.812
+    ],
+    "yaw": 12.1,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Wonders/Elder_Gate_Crown.hmsh",
+    "name": "Elder_Gate_Crown",
+    "position": [
+     -3.716,
+     0.399,
+     0.812
+    ],
+    "yaw": 12.1,
+    "scale": 1.0
+   },
+   {
+    "mesh": "Particles/FalwynRing/RootGate_Motes.hpar",
+    "name": "RootGate_Motes.hpar",
+    "position": [
+     7.528,
+     0.028,
+     -1.6
+    ],
+    "yaw": 0.0,
+    "scale": 1.0
+   }
+  ],
+  "lights": [
+   {
+    "type": "omni",
+    "color": "ffd2ec9c",
+    "position": [
+     7.528,
+     5.228,
+     -1.6
+    ],
+    "intensity": 1.5,
+    "range": 17,
+    "fogScattering": 0.5
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Wonders/Site_RootGate.hwmo",
+   "uniqueId": "114032896903474069",
+   "name": "Root Gate",
+   "category": "falwyn_ring",
+   "position": [
+    -641.5,
+    7.5,
+    -1216.9
+   ],
+   "yaw": 0
+  }
+ ]
+}

@@ -26,7 +26,8 @@
 #include "scene_graph/prop_kit_manager.h"
 #include "scene_graph/scene_node.h"
 #include "scene_graph/scene.h"
-#include "game_client/placement_bounds.h"
+#include "math/placement_bounds.h"
+#include "scene_graph/world_model_bounds.h"
 #include "scene_graph/world_model.h"
 #include "scene_graph/world_model_instance.h"
 #include "scene_graph/world_model_manager.h"
@@ -77,39 +78,23 @@ namespace mmo
 		/// The loaded world models by path, to find child models for the bounds.
 		std::map<String, WorldModelPtr> modelsByPath;
 
-		/// The placement's world-space bounds including every child model, once all are loaded.
+		/// Kept by GetWorldBounds.
 		std::optional<AABB> worldBounds;
 
-		/// Bounds of a loaded model in its own space, grown by its visible child models (nested
-		/// ones included). A model's own bounds only cover its own groups. Null if not loaded.
-		AABB LocalBounds(const String& path, const int depth) const
+		/// The placement's world-space bounds including every child model, null if the placed model is missing.
+		/// Meant for when all models are loaded.
+		const AABB& GetWorldBounds()
 		{
-			const auto it = modelsByPath.find(path);
-			if (it == modelsByPath.end() || !it->second)
+			if (!worldBounds)
 			{
-				return AABB();
+				const AABB localBounds = GetWorldModelBounds(entity.meshName, [this](const String& path) -> const WorldModel*
+					{
+						const auto it = modelsByPath.find(path);
+						return it != modelsByPath.end() ? it->second.get() : nullptr;
+					});
+				worldBounds = TransformPlacementBounds(localBounds, entity.position, entity.rotation, entity.scale);
 			}
-
-			AABB bounds = it->second->GetBoundingBox();
-
-			// The same depth limit WorldModelInstance uses for nested children.
-			constexpr int maxDepth = 8;
-			if (depth >= maxDepth)
-			{
-				return bounds;
-			}
-
-			for (const WorldModelChildRef& childRef : it->second->GetChildRefs())
-			{
-				if (!childRef.visible || childRef.wmoPath.empty() || childRef.wmoPath == path)
-				{
-					continue;
-				}
-
-				bounds = CombineChildBounds(bounds, LocalBounds(childRef.wmoPath, depth + 1), childRef.position, childRef.rotation, childRef.scale);
-			}
-
-			return bounds;
+			return *worldBounds;
 		}
 
 		/// Keeps the merged geometry alive until the instance holds it itself.
@@ -187,6 +172,42 @@ namespace mmo
 		// Keep the merged geometry of world models that streamed out, so walking back into a town does
 		// not merge it again (GPU readbacks of every mesh included). The source meshes stay cached anyway.
 		WorldModelInstance::SetMergedGeometryRetention(256 * 1024 * 1024);
+
+		LoadPlacementReach();
+	}
+
+	void ClientWorldInstance::LoadPlacementReach()
+	{
+		// A world without such placements has no index
+		const String fileName = PlacementReachIndex::GetFileName(GetWorldDirectory());
+		if (!AssetRegistry::HasFile(fileName))
+		{
+			return;
+		}
+
+		const std::unique_ptr<std::istream> file = AssetRegistry::OpenFile(fileName);
+		if (!file)
+		{
+			ELOG("Failed to open file " << fileName << "!");
+			return;
+		}
+
+		io::StreamSource source{ *file };
+		io::Reader reader{ source };
+		PlacementReachIndex index;
+		if (!index.Read(reader))
+		{
+			ELOG("Failed to read file " << fileName << "!");
+			return;
+		}
+		m_reachingPlacements.SetIndex(std::move(index));
+	}
+
+	String ClientWorldInstance::GetWorldDirectory() const
+	{
+		String directory = m_name;
+		std::replace(directory.begin(), directory.end(), '\\', '/');
+		return directory;
 	}
 
 	void ClientWorldInstance::LoadPageEntities(uint8 x, uint8 y)
@@ -202,29 +223,50 @@ namespace mmo
 
 		for (const auto& file : files)
 		{
-			std::weak_ptr weak = weak_from_this();
-			++m_pendingEntityFiles;
-			m_workQueue.post([weak, pageIndex, file]()
-				{
-					const auto strong = weak.lock();
-					if (!strong)
-					{
-						return;
-					}
-
-					strong->InternalLoadPageEntity(pageIndex, file);
-				});
+			// A building that stands on other pages too comes with the first of them, see below
+			if (!m_reachingPlacements.IsReaching(GetPlacementIdFromFile(file), pageIndex))
+			{
+				PostEntityFile(pageIndex, file);
+			}
 		}
 
 		m_loadedPages.insert(pageIndex);
 
+		for (const ReachingPlacement& placement : m_reachingPlacements.OnPageLoaded(x, y))
+		{
+			PostEntityFile(placement.originPage, GetWorldDirectory() + "/Entities/" + std::to_string(placement.originPage) + "/" + std::to_string(placement.uniqueId) + ".wobj");
+		}
+
 		LoadPageFoliage(x, y);
+	}
+
+	void ClientWorldInstance::PostEntityFile(const uint16 pageIndex, const String& file)
+	{
+		std::weak_ptr weak = weak_from_this();
+		++m_pendingEntityFiles;
+		m_workQueue.post([weak, pageIndex, file]()
+			{
+				const auto strong = weak.lock();
+				if (!strong)
+				{
+					return;
+				}
+
+				strong->InternalLoadPageEntity(pageIndex, file);
+			});
+	}
+
+	bool ClientWorldInstance::IsPlacementWanted(const uint16 pageIndex, const uint64 uniqueId) const
+	{
+		return m_reachingPlacements.IsReaching(uniqueId, pageIndex) ? m_reachingPlacements.IsWanted(uniqueId) : m_loadedPages.contains(pageIndex);
 	}
 
 	void ClientWorldInstance::UnloadPageEntities(uint8 x, uint8 y)
 	{
 		PROFILE_SCOPE("Stream: UnloadPageEntities");
 		const uint16 pageIndex = BuildPageIndex(x, y);
+		m_loadedPages.erase(pageIndex);
+		const std::vector<uint64> outOfReach = m_reachingPlacements.OnPageUnloaded(x, y);
 
 		// Unload regular entities
 		for (auto it = m_entities.begin(); it != m_entities.end();)
@@ -248,10 +290,19 @@ namespace mmo
 		// Unload world models
 		for (auto it = m_worldModels.begin(); it != m_worldModels.end();)
 		{
-			if (it->second.pageIndex != pageIndex)
+			// A building that stands on other pages too stays as long as one of them is loaded
+			const bool unload = m_reachingPlacements.IsReaching(it->first, it->second.pageIndex) ?
+				std::find(outOfReach.begin(), outOfReach.end(), it->first) != outOfReach.end() :
+				it->second.pageIndex == pageIndex;
+			if (!unload)
 			{
 				++it;
 				continue;
+			}
+
+			if (m_reachingPlacements.IsReaching(it->first, it->second.pageIndex))
+			{
+				DLOG("Removed far-reaching world model " << it->first);
 			}
 
 			RemoveAmbientSounds(ambient_sound_owner::WorldModel, it->first);
@@ -272,8 +323,6 @@ namespace mmo
 		{
 			m_foliage->UnloadPage(pageIndex);
 		}
-
-		m_loadedPages.erase(BuildPageIndex(x, y));
 	}
 
 	void ClientWorldInstance::UnloadAllEntities()
@@ -314,6 +363,7 @@ namespace mmo
 		}
 
 		m_loadedPages.clear();
+		m_reachingPlacements.Clear();
 	}
 
 	void ClientWorldInstance::RemoveAmbientSounds(const uint8 ownerKind, const uint64 uniqueId) const
@@ -454,6 +504,11 @@ namespace mmo
 			.node = node
 		});
 
+		if (m_reachingPlacements.IsReaching(uniqueId, BuildPageIndex(page.x(), page.y())))
+		{
+			DLOG("Placed far-reaching world model " << uniqueId);
+		}
+
 		return rawInstance;
 	}
 
@@ -505,7 +560,7 @@ namespace mmo
 
 				--strong->m_pendingEntityFiles;
 
-				if (!strong->m_loadedPages.contains(pageIndex))
+				if (!strong->IsPlacementWanted(pageIndex, entity.uniqueId))
 				{
 					return;
 				}
@@ -552,6 +607,15 @@ namespace mmo
 			return;
 		}
 
+		// Its pages went and came back while it was still being prepared: that preparation goes on
+		for (const auto& [key, weak] : m_preparations)
+		{
+			if (const auto pending = weak.lock(); pending && pending->entity.uniqueId == entity.uniqueId)
+			{
+				return;
+			}
+		}
+
 		auto preparation = std::make_shared<WorldModelPreparation>();
 		preparation->pageIndex = pageIndex;
 		preparation->entity = entity;
@@ -586,7 +650,7 @@ namespace mmo
 		PROFILE_SCOPE("Stream: WorldModel step");
 
 		// The page streamed out again before the placement was ready: whatever was loaded stays cached
-		if (!m_loadedPages.contains(preparation->pageIndex))
+		if (!IsPlacementWanted(preparation->pageIndex, preparation->entity.uniqueId))
 		{
 			--m_pendingWorldModels;
 			m_preparations.erase(preparation.get());
@@ -677,6 +741,12 @@ namespace mmo
 		}
 		else
 		{
+			if (!m_reachingPlacements.GetIndex().Covers(prep.entity.uniqueId, prep.entity.position, prep.GetWorldBounds()))
+			{
+				WLOG("World model " << prep.entity.meshName << " (" << prep.entity.uniqueId << ") reaches over more pages than " << PlacementReachIndex::GetFileName(GetWorldDirectory())
+					<< " says, so it can vanish close to the player. Run mmo_edit --bake-placement-reach for this world.");
+			}
+
 			// Everything is cached now, so this only creates the instances and their entities
 			CreateWorldModelEntity(prep.entity.meshName, prep.entity.position, prep.entity.rotation, prep.entity.scale, prep.entity.uniqueId, prep.entity.kitPaths, prep.entity.zoneId);
 			--m_pendingWorldModels;
@@ -709,13 +779,8 @@ namespace mmo
 				return true;
 			}
 
-			if (!preparation->worldBounds)
-			{
-				preparation->worldBounds = TransformPlacementBounds(preparation->LocalBounds(preparation->entity.meshName, 0),
-					preparation->entity.position, preparation->entity.rotation, preparation->entity.scale);
-			}
-
-			if (preparation->worldBounds->IsNull() || isRelevant(*preparation->worldBounds))
+			const AABB& worldBounds = preparation->GetWorldBounds();
+			if (worldBounds.IsNull() || isRelevant(worldBounds))
 			{
 				return true;
 			}

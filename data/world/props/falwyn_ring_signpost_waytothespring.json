@@ -1,0 +1,62 @@
+{
+ "worldModel": {
+  "path": "Models/FalwynRing/Roads/Signpost_WayToTheSpring.hwmo",
+  "name": "Signpost WayToTheSpring",
+  "props": [
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Post.hmsh",
+    "name": "Post",
+    "position": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Mountain.hmsh",
+    "name": "mountain",
+    "position": [
+     0,
+     2.52,
+     0
+    ],
+    "yaw": 72.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Fir.hmsh",
+    "name": "fir",
+    "position": [
+     0,
+     2.19,
+     0
+    ],
+    "yaw": 176.0
+   },
+   {
+    "mesh": "Models/FalwynRing/Roads/Sign_Castle.hmsh",
+    "name": "castle",
+    "position": [
+     0,
+     1.86,
+     0
+    ],
+    "yaw": -14.0
+   }
+  ]
+ },
+ "place": [
+  {
+   "world": "Development",
+   "worldModel": "Models/FalwynRing/Roads/Signpost_WayToTheSpring.hwmo",
+   "uniqueId": "3679588808491123159",
+   "name": "Way to the spring",
+   "category": "falwyn_ring",
+   "position": [
+    -603.8,
+    4.86,
+    -1065.4
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

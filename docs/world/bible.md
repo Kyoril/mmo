@@ -1,5 +1,7 @@
 # Alestia Online — World Bible (v1.1)
 
+How the world has to look (style, light, composition, water, placement): [art direction](art-direction.md).
+
 Version 1.1, 2026-09-28. Built from:
 
 - the user's setting notes ([setting-notes-2026-09-27.md](setting-notes-2026-09-27.md));
@@ -71,7 +73,7 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
 
 - The light forest region containing the human starting experience. [E]
 - The zone covers the western lowlands: the Mirewater, the Barrowfield and the far west. Its quest content runs from level 7 to 10. [C]
-- Sub-zones listed in the data but with **no terrain**: Mage Tower (zone 5) and Greystone Pass (zone 6). [C]
+- Sub-zones: **Mage Tower** (zone 5) is the Bergsee massif north of Oakenshire, see 3.15. **Greystone Pass** (zone 6) is listed in the data but has **no terrain** yet. [C]
 
 ### 3.2 Oakenshire (zone 2, sub-zone of Falwyn Forest) — atlas `oakenshire_hub`, `forest_camp`
 
@@ -115,16 +117,25 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
 - **Haven lies south-west of Oakenshire, at the end of the river valley.** [E] It is reached by the Haven Road (section 3.11), with the river passing on its east side.
   - The town WMO `Models/Haven/Haven_Town.hwmo` stands at (−689, 1025). Its north gate (z ≈ 950) faces the harbour bridge. [C]
   - Layout, north to south: the north gate, the **lower court** with four market stalls (z ≈ 976), stairs up to the **upper square** with the summoning stone (−689, 1020; the runestone Oakenshire uses, replaced the plaza brazier 2026-10-24) and the main street between the inn (west) and the Haven Exchange bank (east), the fountain (−689, 1035), a curved terrace, and the Keep (z ≈ 1060+). [C]
+- **Its story** — the harbour the sea left, who rules, the six quarters, the main story — is in section 3.16. [E]
 - **People of Haven** (populated 2026-10-24): [C]
   - The **Haven Watch** under Watch-Captain Corwin Ashby (u98, gives q73) at the north gate; Haven Guards (u97) at the gate and the Keep stairs, and two patrols.
   - Lower-court market: Tobias Wainwright (General Goods), Hilda Brandt (Weapons), Corin Hale (Mail & Plate), Wenna Thistle (Leather Armor). By day they call out their wares, with voice lines.
-  - Upper square: Magister Calloran, the binder, at the summoning stone (u25; ends q73, gives q74); Rosalind Tull, innkeeper (food and drink); bankers Osric Penhallow (ends q74) and Ysolde Marrow at the Haven Exchange; Mariana Silkspun (Clothier), moved here from the buried old-Haven site.
+  - Upper square: Magister Calloran, the binder, at the summoning stone (u25; ends q73, gives q74); bankers Osric Penhallow (ends q74) and Ysolde Marrow at the Haven Exchange; Mariana Silkspun (Clothier), moved here from the buried old-Haven site.
   - Class trainers on the Keep terrace: Swordmaster Gareth Lowe, Magistra Ilyana Crest, Mother Agatha Brightwell, Duskmaster Edwin Sorrel, Ranger Tamsin Reed (u111–u115). Lowe won his post in a bet with Captain Ashby. Crest put out the inn's chimney fire on her first evening and has taught since. Mother Agatha was sent forty years ago to found a chapel that never got a roof. Sorrel passes for a teacher of astronomy. Reed was hired because she got through Ashby's gate unseen.
 - **Day and night** (`Haven - Day/Night Routine`, trigger 116, on map 0's hour event): [C]
   - 06:00–21:00: Herald Aldous Penn, the town crier, at the fountain, and citizens about the courts.
   - 19:00–22:00: Ned Wickham, the lamplighter, walks the main street.
   - 21:00–06:00: Old Brannoc, the night watchman, walks the main street and calls 22:00, midnight, 02:00 and 04:00; two extra night patrols; two tipsy patrons sit outside the inn.
   - Services stay open at all hours.
+- **The Haven inn** (populated 2026-12-29) stands on the upper square. Rosalind Tull keeps the bar inside. The old bargeman Jory Pell (u262) and the toll clerk Mabeth Crane (u263) play dice at the window, the potman Dickon Sprule (u264) serves, and a stonemason (u265) and a carpenter (u266) of the building site drink here from 21:00 to 06:00. Mabeth rules the empty column for letters with the royal seal every month. The hearth is new: the chimney was taken out in blocks after Magistra Crest froze its fire. [C]
+- **The building site** (atlas `haven_worksite`, placeholder; added 2026-12-27) lies west of the north gate, between the wall and the bay. [C]
+  - It shows that Haven is being rebuilt, which will take a long time. The plan on the table is the city as it is meant to be. The site stays until that city is built. [E] How that city comes into the world was decided on 2026-12-28 (section 3.16); what the builder says has to follow (section 12, item 24).
+  - **Maud Ashlar**, Master Builder (u239), runs it and tells what is going on. Her stonemasons (u240, u245, u248), a carpenter (u241) and labourers (u242–u244, u246, u247) replace old masonry in the wall, dress stones, mix and carry mortar and unload a barge. They work from 07:00 to 19:00 and go home at night (trigger 383). [C]
+- **Before the south gate** (atlas `haven_south_gate`, placeholder; added 2026-12-27) a few rough houses stand round two yards on the south road. Whoever comes too late for the town finds a bed, a wheelwright and a light there. [C]
+  - **Hesper Dunn**, Tavern Keeper (u249), keeps the tavern and knows what people say about the ship. By day also a rope maker (u250), a carter (u251), a wheelwright (u252), a gardener (u253) and a swineherd (u254) with pigs. One of the pigs is called Mayor. [C]
+- **The stranded ship** (atlas `haven_stranded_ship`, placeholder; added 2026-12-27) lies on a ridge south-west of the south gate, far from any water that could carry it. It is a large wooden ship, red-brown with remains of blue and gold, with a curled stem. A ramp leads up to its forward deck, with a view over Haven. [C]
+  - Nobody in Haven knows where it came from. Some say it was there before the wall, some say it sailed on the grass. [C] What really happened is told in section 3.16. [E] Whose ship it was is open. [?]
 - The remaining buried Haven NPCs at the map origin (Injured Guards of q8) are leftovers. They have to move to the new Haven, or be removed. [?]
 - The Westwatch Training Yard (q21: "not far from here") stands with them. Does it move into Haven, or stay near Oakenshire as a place of its own? [?]
 
@@ -270,6 +281,18 @@ On the map [C]:
 
 The sketch's side view reads, from west to east: Haven, the valley, Oakenshire, the mountain ring. It is labelled "civilized lands ← main road through the valley → wilder, more dangerous areas". [E]
 
+#### The jug at the Crossroads (side story without a quest, 2026-12-29) [C]
+
+Three inns each know one part of it, and only the player hears all three:
+
+- **Oakenshire.** Old Harbin never wipes one line off his slate: eleven beers, Ewan Tarrow, eleven years old. The weaver Nessa Thrale (u255) knew the brothers as boys. The peddler Tamsel Birch (u258) walks between the inns and noticed that they all have the same name in them.
+- **The Crossroads Inn.** The chair by the fire stays free. Ewan ate his last soup there. His brother, the carter **Wat Tarrow** (u259), sits beside it and leaves one jug of Wainbrook cider there from every cask he takes to Haven.
+- **Haven.** Rosalind Tull has counted one jug too few for eleven years. Who tells her about the chair learns that Ewan used to sleep in the room above the stairs.
+
+**Ewan Tarrow** was one of the four Windwatchers who went against Murrow (section 3.6), and the friend Isbel Rowan built the glider for (q141). None of the innkeepers knows more than that he did not come back.
+
+Other people of the two inns: the barmaid Bryn Colley (u256) and the woodcutter Dunstan Rook (u257) in Oakenshire; Marta Coldwell's daughter Lina (u260) and the mapmaker Osk Fennimore (u261) at the Crossroads. Osk's old harbour charts show ships where cows graze, a hint at section 3.16.
+
 ### 3.12 The continent blockout on map 0 (scale study, 2026-10-01)
 
 The continent sketch is laid over map 0 as a rough blockout, so that the size of the world can be judged in game. It is a scale study, not finished land: coastlines follow the sketch, heights follow a rough profile per region plus noise, there are no rivers, roads or textures, and the new land has no navmesh. [C]
@@ -342,17 +365,140 @@ The user approved it on 2026-12-08.
 - **The south way's quests** (q110–q120, levels 5–7) are listed in [docs/valley-south-path.md](../valley-south-path.md). Two leave early Thorn clues: the timber thieves wear the red armband with the black thorn (q111) and Aldo knows it from the bandits south of Oakenshire. The stone ring's hint (q118) resolves nothing: the moss on the old hearthstone is warm and a low note hums beneath the ground; Elspeth says the barrows are singing again. The last quest (q120) carries Dunstan's eel across the river to Old Tam. [C]
 - **The south way's foes:** Thicket Boars (5–6) in the woods, Hillside Wolves (6–7) on the slope east of the backwater, Backwater Poachers (6–7) on its west shore (the Mirewater poachers moved here), and Red-Band Timber Thieves (6–7) of the Thorn in a camp west of the trail. They fight only players: the valley folk, the wild beasts and the thieves leave each other alone (faction templates 14–16), so no fight starts by itself beside a quest giver. [C]
 
+### 3.15 The Bergsee (zone 5, Mage Tower) — atlas `bergsee`, `mage_tower`, `bergsee_notch`, `bergsee_west_ledge`, `bergsee_north_ledge`, `the_needle`, `gorge_grotto`, `floating_islands`, `tower_top`, `gorge_shelves`, road `northroad_mountain`
+
+A mountain massif north of Oakenshire with a lake in a high basin and the mage tower on its island. Design: [docs/superpowers/specs/2026-11-26-falwyn-bergsee-design.md](../superpowers/specs/2026-11-26-falwyn-bergsee-design.md). The atlas places are placeholders. [C]
+
+- **Where:** map 0 pages 31–32 × 29–30 (x −533..533, z −1600..−533); the whole massif is zone 5 "Mage Tower", a sub-zone of Falwyn Forest. [C]
+- **Shape:** a horseshoe rim around a basin ("Kessel", floor 70 m above the foreland), open only at a notch in the south. Highest point: the Westhorn at about 150 m. The rim's faces are rock (Dreamscape kit cliffs with grass on their tops); the outer slopes and the basin are forest and meadow. [C]
+- **The lake** lies at 68 m. The **mage tower** stands on an island west of its centre, reached by a stone bridge from the north shore; it has furniture inside and no door leaf. [C]
+- **The way in:** the Northroad continues north from its atlas end at (11.3, 171.1) as a dirt road, then as a paved mountain path up the west flank of a slot canyon, across **bridge 1** (deck 64 m), along the east terrace, back across **bridge 2** (deck 66 m) and through the notch into the basin. This path is the only way into the basin on foot. Inside, two crest trails climb to the **Westhorn ledge** (120 m) and the **North Ridge ledge** (100 m). [C]
+- **Glider places** (reached only or mainly with the glider): the Needle (a rock pillar south-west of the rim, top 90 m, glide from the Westhorn ledge), three floating islands over the lake (118 / 107 / 96 m, from the North Ridge ledge's updraft), the gorge grotto (52 m, 12 m below bridge 1), the tower top (attic floor 130.5 m, from the island's updraft), and the long way down from the notch to a pond in the foothills over four landing shelves in the canyon walls (38 / 33 / 25 / 24 m): from each of the first three a jump off its canyon edge into the updraft beside it, a short climb and a glide of 55–70 m to the next; from the fourth a free glide to the pond. [C]
+- **Updrafts:** area triggers 30–34, strength 8: north ledge (a glider reaches 130 m), gorge shelves 1–3 (each beside its shelf over the canyon, so landing on the shelf is not lifted), tower island (reaches 140.5 m). [C]
+- What is found at the glider places, and any quests, NPCs or creatures here, are for a follow-up project. [?]
+
+### 3.16 Haven: the harbour the sea left (story, 2026-12-28)
+
+The story of the city that will stand on the hill south of today's town. The user decided the five points of the first
+list. An agent proposed the rest, and the user approved it for this bible on 2026-12-28. **None of it is in the game
+yet**, except what is tagged [C]. All new names, of people as well as of quarters, are placeholders. [?]
+
+**Decided by the user:**
+
+- Haven is a harbour the sea ran away from, and now it gets the sky. [E]
+- The change to the air draws inventors and engineers, who build gliders. [E]
+- Players can become citizens of a quarter. [E]
+- The hill comes into the live world in one piece, with one update, as if it had always been there. After that the quarters open one after another. [E]
+- The Reeve is the secret head of the Thorn. [E]
+
+**Two secrets.** Only the Reeve knows that the King no longer answers, and in Haven nobody suspects that the Reeve stands behind the Thorn. Texts outside the main story may hint at both, but never say them. [E]
+
+#### The water
+
+- The water once stood high. The town lay on top of the hill, and each of its four terraces was a quay. [E]
+- It fell in steps, and each time the town built anew one step further down. In the end only the river was left at the foot of the hill, where the Keep and today's town stand. The top grew quiet. [E]
+- The high vaults with wide gates in the terrace walls were boathouses. Hulls were built in them. [E]
+- The **Beacon Tower** on the hilltop was the lighthouse, and later the highest seat of the Windwatchers (q140). It is the end of a chain of fires whose first link is the watchtower of quest 138. It has been dark for eleven years. [E]
+- The **stranded ship** (section 3.3) came to anchor when the water still reached the lowest terrace, and never got away. [E]
+- The Mirewater and its sunken causeways are the last of the old water. [E]
+- The river still has a tide at Haven (q92). [C] Since the spring there has been salt water in the well of the Keep. [E]
+
+#### The inventors: the Skywrights
+
+- They come because of one woman. **Master Elowen Marsh** (u216, q95–q100) on Gate Island has been jumping off things on purpose for twelve years, and the harbour calls her the Skywright, "not always kindly" (q95). [C] Since her glider flies, clockmakers, mill builders, kite makers and shipwrights without ships stand at her door. The mocking name has become the name of their guild, **the Skywrights** (German: die Himmelsschmiede). [E]
+- They live in the old boathouses, which nobody has wanted for decades. They have no quarter of their own; they are found in every terrace wall. [E]
+- They can be seen and heard: heaps of straw below the terrace edges, nets over the lanes, chalk marks for the longest landing. The town's rule: whoever lands pays for the washing line. [E]
+- Every quarter has an opinion of them. Ropers, clothmakers and founders earn well and lose their apprentices to them, the chapel splints the bones, the orchard counts broken branches, and the carters fear for their trade. [E]
+- **Two ways to fly.** The Windwatch flew long before them, with single gliders made by hand for one person each, like the one Isbel Rowan gives away (q141). Elowen calculates and draws, so that anyone can build one. Isbel knows the wind, Elowen the wings. They think little of each other, and neither gets further without the other. [E]
+- **There is no magic in a glider**: ash, cloth, arithmetic (q96) and a great deal of hope (q97). Keep the tone dry and a little comic. [E]
+- Elowen's quests stay the way in; after them she sends players up the hill to the boathouses. Each workshop builds differently, along the four glide values the game already has (speed, agility, lift, endurance). Glider building becomes a profession later. [E]
+- The airship is their great common work. Its dock stands empty because the ship is still being built. [E]
+
+#### Who rules Haven
+
+- **Formally the King.** He is far away and has not answered for eleven years. [E]
+- **The Reeve** (German: der Vogt) sits in the Keep and holds the seal. He writes the King's letters himself by now. [E]
+- **The council** has seven chairs. Six belong to the quarters, which pay for everything and argue about everything. The seventh belonged to the shipwrights and has been empty since the last ship cast off. The Skywrights want it. [E]
+- **The Harbourmaster**, by the old Town Book, is the head of Haven. The office shrank with the water. Lysa Fairwind counts barges on Gate Island and does not know it. [E]
+- **The Haven Watch** does not know that its pay came from stolen goods. Neither does Captain Ashby. [E]
+
+#### The quarters
+
+Today's town becomes the lowest part of the city. Six quarters lie around the hill, with the High Town on top. [E]
+
+| Quarter | People and everyday life | What players come for | A story there |
+|---|---|---|---|
+| **Keep Town** (today's Haven) | Watch, traders, bank, inn | First arrival at about level 10, bank, binding stone | The Reeve and the King's letters |
+| **High Town** | Guild halls, the dark Beacon Tower, the yard at the airship dock | Guild houses, airship, launch place for gliders | Lighting the tower again |
+| **Ropers** | Ropes, sails, boats on dry land | Glider gear, fishing | A rope somebody had cut into before the flier fell |
+| **Clothmakers** | Weavers, dyers, washing in the wind | Tailoring, dyes, finish of the glider races | The blue that cost a dyer the seat in the council |
+| **Founders** | Bells, brass, the clay pit | Smithing, weapons and armour | A bell nobody ordered, which strikes by itself |
+| **Orchard** | Orchards, granaries, caravans from the south | Cooking, feasts, tasks in new lands | The granaries are full, the books say empty |
+| **Chapel** | Mother Agatha, healers, the graveyard on Linden Hill | Healing, trials of the clerics, the thread to the abbey | Names on gravestones whose bearers are still alive |
+| **Carters** | Stables, stores, the cart road | Mounts and pack animals, trading tasks | Who tells the robbers when the wagons leave |
+
+All rows [E]. The Skywrights in between hold gliders, flying tasks and a rival whose wings look much like Elowen's stolen folio (q97). Magister Calloran gets a house at the hilltop court, and Edwin Sorrel teaches in secret in an old boathouse. [E]
+
+#### What the city is for
+
+- **All journeys start here.** The airship flies from fire to fire. Whoever lights the fire in a new land can fly there from Haven afterwards. [E]
+- **Players belong to it.** One quarter per character, and a change is possible. A quarter gives looks and convenience, never an advantage in a fight. [E]
+- **Players build it.** They bring stone, timber and cloth to the building site and the yard. When there is enough, the next quarter opens. [E]
+- **Everything large has its house here:** professions, classes, guilds, trade. Small places keep the most necessary. [E]
+- **Another city lies below:** walled-up quays and boathouses inside the terraces, room for a dungeon and for hidden places. [E]
+- Not built yet: airship, citizenship, common deliveries, glider building and more professions, auction house, guild houses, and letters sent by quests. [C]
+
+#### The main story: The Seventh Chair (level 10–15)
+
+**The man who keeps Haven alive is the man who has its roads robbed.** [E]
+
+What really happened [E]:
+
+1. Eleven years ago four Windwatchers went against Murrow, and only Isbel came back (q141). So the Beacon Tower went dark, the end of the chain of fires over which Haven spoke with the King. Since then neither letter nor silver has come.
+2. The March still pays its dues. Those are the wagons under the King's seal (q42, q43), which nobody may touch, not even the Reeve. If he broke it, everyone would know that the King is silent, and nobody would pay any more.
+3. The Watch needed its pay. So the Reeve let the wagons disappear on the road, Ambrose Tallow turned the loot into money, and the Reeve paid the Watch with it.
+4. Then the band outgrew him: the toll on the bridge, the lures in the fields, attacks on people who have nothing to do with the King. Now he pays the Watch and the robbers it fights.
+
+**The Reeve, Aldwin Amberley**, is friendly, tired and thrifty. Players should like him. He even writes to thank them for catching Tallow, and half means it. In the open world he is known only by his letters and by a light in the top window of the Keep. He is met in person only in the dungeon, because all players share one city, and there he would still stand in his place after his fall. [E]
+
+| Step | What the players do | What they learn |
+|---|---|---|
+| 1. **The line he did not read aloud** | Captain Ashby asks for a word without witnesses. They escort the Watch's pay chest. It is empty. | No pay has come since Tallow was caught. The Thorn Ledger (q92) names the same sum every month, always on the day before pay day. Ashby did not read that line aloud. |
+| 2. **Red wax** | They look for the crates with the scraped seals (q90) and compare the wax in Tallow's shop, in the chapel and on the Reeve's letters. | Tallow never bought tallow (q90) because he poured his candles from the King's seals. Mother Agatha has lit them for eleven years. The Reeve's letters carry the same wax, but he may have bought it in good faith. |
+| 3. **The empty chair** | The Skywrights claim the shipwrights' chair. The players gather the voices of the six quarters. | A fresh letter from the King forbids it. It carries the red wax. The King never wrote it. |
+| 4. **The night without a watch** | Robbers attack the airship yard, and half the Watch has not turned up. Ropers, founders and carters hold the wall. The players glide from the terrace to the dock. | The Reeve did not order this. **Jessamy Sloe** leads the red armbands now and wants the whole city. (The sloe is the fruit of the blackthorn.) |
+| 5. **Below the Keep** (dungeon, 5 players) | They follow the robbers into the walled-up quays: halls full of crates, old boathouses, Sloe at the end. | Behind her the Reeve sits at a table full of letters to the King. He does not fight. He asks: "You broke the purse. Who pays the Watch now?" |
+| 6. **The Town Book** | They bring the old Town Book to the council and read from it. | Haven is the Harbourmaster's. The quarters pay the Watch themselves from now on, and the Skywrights get the seventh chair. The Reeve has to serve Lysa Fairwind as a clerk. Captain Vane, whose wagons were robbed, does not shake his hand. |
+| 7. **The light** | Isbel Rowan comes from the Gale Eyrie, Elowen Marsh from Gate Island. The players light the Beacon Tower. | Far away in the night a second fire answers. Somebody is there. The airship goes there first. |
+
+All steps [E]. No existing quest has to change for this. These things in the game gain a meaning [E]:
+
+- The town crier's "By order of the Keep", and the bank that keeps everything "under the Keep's own seal": nobody ever says who sits in the Keep.
+- Tallow's stall is eleven years old (q90), and Murrow beat the Windwatch eleven years ago (q141): the same year and the same cause.
+- The ledger's "buyer for farms nobody wanted to sell" (q92) is the Reeve. He believes that the salt water in the well means the sea is coming back, and wants the shore for the city.
+- The buyer of Elowen's folio (q97) is the Reeve too. Elowen thinks of the man in the cell. Whoever can fly can reach the King and bring back the truth.
+
+Further threads [E]: on arrival (level 10) the Harbourmaster needs signatures from all quarters, and none wants to sign first. Six short stories, one per quarter (10–15), lead to citizenship. The salt water stays a thread for later. Recurring tasks: express post by glider, lighting lanterns, escorting wagons, races between the quarters, and a flight day with races and long flights from the terraces.
+
+#### Still open
+
+- Why the King is silent, and where he sits. It must be further away than Silvermere, or the traders from the south would know. Needed only once players can reach the second fire. [?]
+- Whether the sea really comes back. [?]
+- How long ago the water left, and what the people of Haven still know about it. Hesper Dunn says nobody knows where the stranded ship came from (section 3.3), so either it was very long ago or the town has forgotten it. [?]
+- The names: Aldwin Amberley, Jessamy Sloe, the Reeve's title, the Beacon Tower and the quarters. [?]
+
 ## 4. Peoples and factions
 
 - **Humans of Falwyn** are the playable people of the opening region. [E] Other playable peoples are open. [?]
 - **The Oakenshire Watch** guards Oakenshire's gate and roads (u46, u47, q24: "Take this with the Watch's thanks"). [C]
 - **Guards of Haven:** a Haven patrol was ambushed near "the eastern ridge" (q8). Haven Guard gear exists in drafts. [E]/[C]
-- **The Crown / the King:** the Old King's Road, the King's wagons and the King's seal (q27, q42, q43), and a *kingdom* younger than the barrows (q48). [C] The notes called a monarchy unconfirmed. [E] See section 12. [?]
+- **The Crown / the King:** the Old King's Road, the King's wagons and the King's seal (q27, q42, q43), and a *kingdom* younger than the barrows (q48). [C] The notes called a monarchy unconfirmed. [E] See section 12. [?] The King has not answered Haven for eleven years, which only the Reeve knows (section 3.16). [E]
 - **Forest Bandits** operate in the woods south of Oakenshire. They wear a **red armband marked with a black thorn** (q24), and self-taught **Bandit Mages** ("hedge-wizards with stolen incantations") ride with them (q33). [C] Bandits also ambush travellers on the western approach. [E]
 - **Kingsroad bandits** are "no hedge thieves" but a hardened gang with cutthroats and hexers (q27). They are followed by bannerless **Roadside Marauders** (q136). [C]
 - **Mirewater Poachers** buy plunder from the road bandits and move it through the reeds (q43). [C]
-- **The Thorn** is the ring behind them. The plunder goes from the March through the reeds and down the river to Haven: **Thornhand** smugglers land it above the harbour, and a chandler in Haven's market paid for it all — bridge tolls, harbour clerks, even a buyer for farms nobody wanted to sell. "The red armbands in Oakenshire's woods were only ever the hands. This was the purse." (q92) The black thorn on the Forest Bandits' armband (q24) is its mark. [C] Whether anyone stood above the chandler is open. [?]
+- **The Thorn** is the ring behind them. The plunder goes from the March through the reeds and down the river to Haven: **Thornhand** smugglers land it above the harbour, and a chandler in Haven's market paid for it all — bridge tolls, harbour clerks, even a buyer for farms nobody wanted to sell. "The red armbands in Oakenshire's woods were only ever the hands. This was the purse." (q92) The black thorn on the Forest Bandits' armband (q24) is its mark. [C] Its secret head is the Reeve of Haven, who pays the Haven Watch with the loot (section 3.16). [E]
 - **The Haven Watch** keeps the Haven Road as well as the town, with a road-warden at the Crossroads Inn (q78). [C]
+- **The Reeve, the council of the quarters and the Skywrights** of Haven: section 3.16. [E]
 - **The Mirewater Expedition** (Maren Duskvale, Surveyor Wick Farrow) charts the old causeways. [C]
 - **Gravespeakers** (Gravebound Cultists) sing the dead awake. Their numbers regrow ("They are not being recruited. They are being made." — q64). [C]
 - **Kobolds** are an established creature group of the region. [E]
@@ -399,7 +545,7 @@ The user approved it on 2026-12-08.
 | Cantor Veyr | The Hollow Choir; sings them | map 1 | 88 | – | [C] |
 | Prior Wystan | Keeper of the Fourth Book; writes the living | map 1, scriptorium | 225 | – | [C] |
 | Magister Calloran | Haven binder, at the summoning stone on the upper square | `haven` | 25 | 74, 93, 130 / 73, 93, 129 | [C] |
-| Watch-Captain Corwin Ashby | commands the Haven Watch at the north gate | `haven` | 98 | 73, 91, 92 / 90, 91, 92 | [C] |
+| Watch-Captain Corwin Ashby | commands the Haven Watch at the north gate | `haven` | 98 | 73, 91, 92, 95 / 90, 91, 92 | [C] |
 | Osric Penhallow | banker of the Haven Exchange | `haven` | 104 | – / 74 | [C] |
 | Road-Warden Petra Lowell | Haven Watch; keeps the Haven Road | `crossroads_inn` | 125 | 79, 81 / 78, 79 | [C] |
 | Marta Coldwell | innkeeper of the Crossroads Inn | `crossroads_inn` | 126 | – | [C] |
@@ -421,8 +567,11 @@ The user approved it on 2026-12-08.
 | Wenlow Crake | leader of the backwater poachers; hangs a lantern on Dunstan's jetty as their signal (q116) | `backwater_fishers` | 215 | – | [C] |
 | Bosun Kerrick | leads the Thornhand smugglers at the landing | `thornhand_landing` | 141 | – | [C] |
 | Harbourmaster Lysa Fairwind | Haven Harbour | `gate_island` | 143 | 90 / 81, 87, 88 | [C] |
+| Master Elowen Marsh | the Skywright; builds gliders and has jumped off things on purpose for twelve years | `gate_island` | 216 | 96–100 / 95–100 | [C] |
 | Ambrose Tallow | chandler in Haven's lower court; the Thorn's purse | `haven`, `haven_trading_basin` | 144, 145 | – | [C] |
 | Harrow, the Field-Haunt | what the dusk-lures drew into the Wainbrook fields | `wainbrook_farm` | 136 | – | [C] |
+| Aldwin Amberley (placeholder name) | the Reeve of Haven; secret head of the Thorn (section 3.16) | `haven`, the Keep | not in data | – | [E][?] |
+| Jessamy Sloe (placeholder name) | leads the red armbands after Tallow's fall (section 3.16) | below the Keep | not in data | – | [E][?] |
 | Captain Arlen, Brakk the Redhand | draft names without a place | not in data | – | – | [?] |
 
 Class trainers also stand at the Briarwatch camp and the Barrowfront camp:
@@ -542,7 +691,8 @@ Derived from the names already in the game. [C]
 - Roads, passes, mine carts, carts and wagons, and ships all came up. [E]
 - The Oakenshire–Haven road was sketched at 500–1,000 m. [E]
 - From the Town Hall through the gate, over the bridge and down the valley to Haven's edge, the road is about 1.6 km (atlas `westroad`, `old_kings_road`, `haven_road`). The straight line to Haven's centre is about 1.3 km. [C]
-- No route network, operators or fast-travel rules are established. [?]
+- An airship will fly from Haven to every land whose beacon has been lit (section 3.16). [E] It is not in the game yet.
+- No other route network, operators or fast-travel rules are established. [?]
 
 ## 12. Open questions and contradictions
 
@@ -551,12 +701,12 @@ Derived from the names already in the game. [C]
 | Topic | Question |
 |---|---|
 | World | Partly answered: the continent sketch calls Alestia "a world of ancient realms" and maps its Known Lands (section 3.10). Are there lands beyond them? |
-| History | What happened before the player arrives, and why does it matter now? |
-| Politics | Who governs Haven, Oakenshire and Falwyn Forest? (The game already speaks of a King: see below.) |
+| History | Answered for Haven (section 3.16). What happened elsewhere before the player arrives, and why does it matter now? |
+| Politics | Answered for Haven (section 3.16). Who governs Oakenshire and Falwyn Forest? Why is the King silent, and where does he sit? |
 | Geography | Partly answered: the Forest Road runs west over the Old Stone Bridge to Haven (section 3.11). Where does the Northroad lead: north to the Whispering Woods? Where does the east (the "wilder areas") lead? |
 | Peoples | Which playable peoples exist, where are their homelands, and how do they relate to humans? |
 | Religion and magic | What do people believe, and where do cleric, mage and shadow magic come from? |
-| Conflict | What makes the bandits and kobolds more than local enemies? |
+| Conflict | Answered for the bandits: the Reeve of Haven stands behind the Thorn (section 3.16). What makes the kobolds more than local enemies? |
 | Dungeon | Who built the Hollow Choir, and why must a group enter it? Where is its entrance? |
 | Travel | Which forms of transport exist, and who maintains them? |
 | Tone | Which hardships and wonders define an ordinary journey? |
@@ -626,8 +776,10 @@ Derived from the names already in the game. [C]
     - The sketch shows farmlands and hamlets in the river valley beyond the gate.
 
     Both can be true: the basin farms feed Oakenshire, the valley farms feed Haven.
-21. **The Thorn.** q92 makes the Forest Bandits, the Kingsroad gang's fences and the river smugglers parts of one ring paid from Haven, with the black thorn as its mark. Before, the armband belonged to the southern bandits only (q24). Is that the intended scope, and does anyone stand above the chandler? [?]
+21. **The Thorn.** q92 makes the Forest Bandits, the Kingsroad gang's fences and the river smugglers parts of one ring paid from Haven, with the black thorn as its mark. Before, the armband belonged to the southern bandits only (q24). Is that the intended scope, and does anyone stand above the chandler?
+    **Resolved 2026-12-28:** yes to both. The Reeve of Haven is its secret head (section 3.16).
 22. **Ambrose Tallow after q92.** The world is shared, so he still stands at his stall and at the basin for other players. Should Haven show that the stall is empty for those who finished the chain (it needs per-player visibility, which the engine does not have)? [?]
 23. **Zones west of the river.** The Crossroads Inn counts as Briarwatch March and the farms have no zone at all. Which zones should the Haven Road, the farms and the harbour belong to? [?]
+24. **Maud Ashlar and the hill.** Today she says that the Haven people see is "a gate, a square and a good inn", and that a whole city exists only on her plan (gossip menu 121). Once the hill stands in the world as if it had always been there, that is wrong. Her words, and what section 3.3 says about the building site, have to change in the same update, for example to an old city that is won back quarter by quarter. [?]
 20. **The South Ridge quarry and the bandit camp.** The Forest Bandit camp tents stand at the foot of the south ridge, exactly where the sketch draws the quarry buildings. Do the bandits hold the old quarry, or is the quarry a separate, working place? **Resolved 2026-10-01: separate.** Who works it is open.
 21. **The Forward Outpost** (sketch stop 3) matches no existing camp west of the river (section 3.11).

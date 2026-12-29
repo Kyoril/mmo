@@ -20,8 +20,8 @@ namespace mmo
 	class FoliageLodGroup final
 	{
 	public:
-		/// @brief Number of levels a mesh can have, the full mesh included.
-		static constexpr uint8 MaxLevels = 3;
+		/// @brief Number of levels a mesh can have, the full mesh included. A mesh may have fewer.
+		static constexpr uint8 MaxLevels = 4;
 
 		/// @brief How long a plant takes to change from one level to another, in seconds.
 		static constexpr float FadeSeconds = 0.6f;

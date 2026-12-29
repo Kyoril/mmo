@@ -48,6 +48,9 @@ namespace mmo
 		std::optional<std::pair<float, float>> halfExtents;
 		/// Yaw around up, in degrees.
 		std::optional<float> yawDegrees;
+		/// Width of every point (spline shapes only; for a river the half width there). Empty: no point has one.
+		/// Otherwise one per point, 0 for a point that takes the width of the control.
+		std::vector<float> pointWidths;
 	};
 
 	/// @brief A whole-control transform of a placed control, for unattended runs (mmo_edit --pcg-transform-control).
@@ -360,6 +363,16 @@ namespace mmo
 
 		/// @brief Number of controls (oases, section paths, placed controls and graph instances) in the world.
 		size_t GetControlCount() const { return m_controls.size(); }
+
+		/// @brief Finds procedural controls of any kind by their exact name.
+		/// @param name The name as shown in the control list.
+		/// @return The ids of all controls with that name, in list order; empty if there is none.
+		[[nodiscard]] std::vector<uint64> FindControlsByName(const String& name) const;
+
+		/// @brief Gives the next created placed control or graph instance this id instead of a new random one. Ids seed the
+		///        look of paths and water, so a job that replaces a control passes the old id to get the same look again.
+		/// @param id The wanted id; used once, and ignored if it is 0 or another control has it.
+		void SetNextControlId(const uint64 id) { m_nextControlId = id; }
 
 		/// @brief One-line summary of the last operation, for logs.
 		const String& GetStatus() const { return m_status; }
@@ -820,7 +833,13 @@ namespace mmo
 		Camera& m_camera;
 		SplineEditController m_splineEditor;
 
+		/// Id for the next new control (see SetNextControlId), otherwise a new random one.
+		uint64 TakeNewControlId();
+
 		std::vector<Control> m_controls;
+
+		/// Wanted id of the next new control, 0 = none.
+		uint64 m_nextControlId = 0;
 		std::vector<uint64> m_deletedIds;
 		int32 m_selected = -1;
 

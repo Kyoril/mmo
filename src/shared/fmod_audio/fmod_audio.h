@@ -9,6 +9,8 @@
 #include <fmod_errors.h>
 
 #include <deque>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace mmo
@@ -61,23 +63,43 @@ namespace mmo
 	};
 
 	
+	/// A channel handed out to a caller, from the request to play until the sound ends or is stopped.
+	/// A sound whose file still loads has no FMOD channel yet: the instance keeps what the caller sets in the
+	/// meantime and applies it when FMODAudio starts the sound.
 	class FMODChannelInstance final : public IChannelInstance
 	{
 	public:
-		FMODChannelInstance();
+		FMODChannelInstance() = default;
 		~FMODChannelInstance() override;
 
 	public:
+		/// Forgets everything. Does not stop what plays, see Stop.
 		void Clear() override;
 
 	public:
-		bool IsPlaying() const;
-		float GetPriority() const;
-		void SetPriority(float priority);
-		uint64_t GetLastPlayTime() const;
-		void SetLastPlayTime(uint64_t time);
-		FMOD::Channel* GetFMODChannel() const;
-		void SetFMODChannel(FMOD::Channel* channel);
+		/// @brief Takes the channel for a sound, which plays once Start is called. Drops all earlier settings.
+		void Reserve(SoundIndex sound, SoundCategory category, float priority, uint64_t time);
+
+		/// @brief Starts the sound the channel was reserved for, with everything set since.
+		/// @return The error if FMOD cannot play the sound. The channel then still waits.
+		FMOD_RESULT Start(FMOD::System& system, FMOD::Sound* sound, bool is3D, FMOD::ChannelGroup* group);
+
+		/// @brief Stops the sound, or keeps it from starting, and frees the channel.
+		void Stop();
+
+		/// Whether the channel is reserved for a sound that has not started.
+		bool IsWaiting() const { return m_isWaiting; }
+
+		/// Whether the channel plays a sound or waits for one.
+		bool IsInUse() const;
+
+		float GetPriority() const { return m_priority; }
+		uint64_t GetLastPlayTime() const { return m_lastPlayTime; }
+		SoundIndex GetSoundIndex() const { return m_soundIndex; }
+		SoundCategory GetCategory() const { return m_category; }
+
+		/// The FMOD channel, or nullptr while the channel is free or waits.
+		FMOD::Channel* GetFMODChannel() const { return m_channel; }
 
 		void SetPitch(float value) override;
 		float GetPitch() const override;
@@ -89,23 +111,56 @@ namespace mmo
 
 		void Set3DSpread(float degrees) override;
 
-		// Add sound tracking
-		SoundIndex GetSoundIndex() const;
-		void SetSoundIndex(SoundIndex soundIndex);
+		/// @brief Sets the position in the world.
+		void SetWorldPosition(const Vector3& position);
+
+		/// @brief Sets the position relative to the listener, in listener space, and keeps the sound there.
+		void SetListenerRelativePosition(const Vector3& position);
+
+		void SetMinMaxDistance(float minDistance, float maxDistance);
+
+		/// @brief See IAudio::FadeChannel.
+		void Fade(float from, float to, float seconds, bool stopWhenDone);
+
+	private:
+		struct FadeSettings
+		{
+			float from;
+			float to;
+			float seconds;
+			bool stopWhenDone;
+		};
+
+		void ApplyPosition();
+		void ApplyMinMaxDistance();
+		void ApplyPlaybackPosition();
+		void ApplyFade();
 
 	private:
 		FMOD::Channel* m_channel = nullptr;
+		bool m_isWaiting = false;
+		SoundIndex m_soundIndex = InvalidSound;
+		SoundCategory m_category = SoundCategory::SoundEffects;
 		float m_priority = 0.0f;
 		uint64_t m_lastPlayTime = 0;
-		bool m_isPlaying = false;
-		SoundIndex m_soundIndex = -1;  // Track which sound this channel is playing
+
+		// Settings which Start applies. Those not set keep FMOD's default.
+		float m_volume = 1.0f;
+		float m_pitch = 1.0f;
+		std::optional<float> m_spread;
+		std::optional<float> m_playbackPosition;
+		std::optional<Vector3> m_position;
+		bool m_isListenerRelative = false;
+		std::optional<std::pair<float, float>> m_minMaxDistance;
+		std::optional<FadeSettings> m_fade;
 	};
 
 	
 	class FMODAudio final : public IAudio
 	{
 	public:
-		explicit FMODAudio();
+		/// @param useDevice False mixes in real time without an audio device, for tests.
+		explicit FMODAudio(bool useDevice = true);
 		~FMODAudio() override;
 
 	public:
@@ -174,11 +229,13 @@ namespace mmo
 
 		SoundIndex m_nextSoundInstanceIndex;
 		FMOD::System *m_system;
+		bool m_useDevice;
 		Vector3	m_prevListenerPosition;
 		Vector3 m_listenerForward = Vector3::NegativeUnitZ;
 		Vector3 m_listenerUp = Vector3::UnitY;
 		SoundInstanceVector m_soundInstanceVector;
 		FMODChannelInstance m_channelArray[MaximumSoundChannels];
+		ChannelIndex m_lastFreeChannel = MaximumSoundChannels - 1;
 
 		FMOD::ChannelGroup *m_masterGroup = nullptr;
 		FMOD::ChannelGroup *m_categoryGroups[static_cast<size_t>(SoundCategory::Count_)] = {};
@@ -197,6 +254,12 @@ namespace mmo
 		bool m_categoryMuted[static_cast<size_t>(SoundCategory::Count_)] = {};
 
 		void IncrementNextSoundInstanceIndex();
+
+		/// @brief Starts the sound a channel was reserved for. Frees the channel if it cannot be played.
+		bool StartChannel(FMODChannelInstance& channel);
+
+		/// @brief Whether the file of the channel's sound is still being opened.
+		bool IsChannelLoading(const FMODChannelInstance& channel);
 
 		void PlaySoundInternal(SoundIndex sound, ChannelIndex *channelIndex, float priority, SoundCategory category, const Vector3* position, float minDistance, float maxDistance);
 
