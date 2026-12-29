@@ -39,6 +39,7 @@
 #include "scene_graph/world_model_manager.h"
 #include "selected_map_entity.h"
 #include "stream_sink.h"
+#include "game/emote_defs.h"
 #include "game/object_type_id.h"
 #include "game/character_customization/avatar_definition_mgr.h"
 #include "game/character_customization/customizable_avatar_definition.h"
@@ -4807,6 +4808,26 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 				ImGui::EndCombo();
 			}
 
+			const proto::EmoteEntry* pose = m_editor.GetProject().emotes.getById(selectable.GetEntry().defaultemote());
+			if (ImGui::BeginCombo("Sitting / Sleeping Pose", pose ? pose->name().c_str() : "Default"))
+			{
+				if (ImGui::Selectable("Default", pose == nullptr))
+				{
+					selectable.GetEntry().clear_defaultemote();
+				}
+
+				for (const auto& emote : m_editor.GetProject().emotes.getTemplates().entry())
+				{
+					if (emote.emotetype() == emote_type::PoseVariant && emote.standstate() != unit_stand_state::Stand &&
+						ImGui::Selectable(emote.name().c_str(), pose == &emote))
+					{
+						selectable.GetEntry().set_defaultemote(emote.id());
+					}
+				}
+
+				ImGui::EndCombo();
+			}
+
 			uint64 respawnDelay = selectable.GetEntry().respawndelay();
 			if (ImGui::InputScalar("Respawn Delay (ms)", ImGuiDataType_U64, &respawnDelay))
 			{
@@ -4889,6 +4910,47 @@ void WorldEditorInstance::DrawSceneOutlinePanel(const String &sceneOutlineId)
 					{
 						wp->set_waittime(static_cast<uint32>(waitTime));
 						waypointChanged = true;
+					}
+
+					// What the creature does while it waits: turn round, sit down
+					ImGui::SameLine();
+					bool hasFacing = wp->has_rotation();
+					if (ImGui::Checkbox("Face", &hasFacing))
+					{
+						if (hasFacing)
+						{
+							wp->set_rotation(0.0f);
+						}
+						else
+						{
+							wp->clear_rotation();
+						}
+					}
+
+					if (wp->has_rotation())
+					{
+						ImGui::SameLine();
+						float facing = Radian(wp->rotation()).GetValueDegrees();
+						ImGui::SetNextItemWidth(70.0f);
+						if (ImGui::DragFloat("##Facing", &facing, 1.0f, -360.0f, 360.0f, "%.0f deg"))
+						{
+							wp->set_rotation(Degree(facing).GetValueRadians());
+						}
+					}
+
+					ImGui::SameLine();
+					ImGui::SetNextItemWidth(80.0f);
+					if (ImGui::BeginCombo("##StandState", s_standStateStrings[std::min<uint32>(wp->standstate(), unit_stand_state::Count_ - 1)]))
+					{
+						for (uint32 state = 0; state < unit_stand_state::Count_; ++state)
+						{
+							if (state != unit_stand_state::Dead && ImGui::Selectable(s_standStateStrings[state], wp->standstate() == state))
+							{
+								wp->set_standstate(state);
+							}
+						}
+
+						ImGui::EndCombo();
 					}
 
 					ImGui::SameLine();

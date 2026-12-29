@@ -1,0 +1,91 @@
+{
+  "addMeshRefs": [
+    {"worldModel": "Models/FalwynPlains/Buildings/Oakenshire_Inn_001.hwmo", "group": "Building", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Particles/Hearth_Fire_Large.hpar", "name": "Hearth Fire", "position": [-0.35, 2.55, 7.6]},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [-0.34, 23.2, 9.4]}]},
+    {"worldModel": "Models/FalwynPlains/Buildings/Oakenshire_TownHall_001.hwmo", "group": "Outdoor", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Particles/Hearth_Fire_Large.hpar", "name": "Hearth Fire", "position": [-1.95, 2.85, -15.8]},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [-2.0, 18.9, -17.55]}]},
+    {"worldModel": "Models/Haven/Buildings/Haven_House_03.hwmo", "group": "Exterior", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Models/Haven/Inn/Haven_Chimney_Large.hmsh", "name": "Hearth Chimney", "position": [-2.51, 18.675, 1.534], "yaw": 0},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [-2.51, 22.475, 1.534]}]},
+    {"worldModel": "Models/Haven/Buildings/Haven_House_07.hwmo", "group": "Exterior", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Models/Haven/Inn/Haven_Chimney_Large.hmsh", "name": "Hearth Chimney", "position": [7.75, 23.775, 3.578], "yaw": 0},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [7.75, 27.575, 3.578]}]},
+    {"worldModel": "Models/Haven/Buildings/Haven_House_05.hwmo", "group": "Exterior", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Models/Haven/Inn/Haven_Chimney_Small.hmsh", "name": "Hearth Chimney", "position": [3.226, 18.348, -0.781], "yaw": 0},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [3.226, 21.548, -0.781]}]},
+    {"worldModel": "Models/Haven/Buildings/Haven_House_02.hwmo", "group": "Exterior", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Models/Haven/Inn/Haven_Chimney_Small.hmsh", "name": "Hearth Chimney", "position": [-3.403, 21.613, 0.728], "yaw": 0},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [-3.403, 24.813, 0.728]}]},
+    {"worldModel": "Models/Haven/Buildings/Haven_House_10.hwmo", "group": "Exterior", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Models/Haven/Inn/Haven_Chimney_Small.hmsh", "name": "Hearth Chimney", "position": [2.25, 20.742, -0.997], "yaw": 0},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [2.25, 23.942, -0.997]}]},
+    {"worldModel": "Models/Haven/Buildings/Haven_House_16.hwmo", "group": "Exterior", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Models/Haven/Inn/Haven_Chimney_Large.hmsh", "name": "Hearth Chimney", "position": [-2.735, 18.366, -2.731], "yaw": 0},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [-2.735, 22.166, -2.731]}]},
+    {"worldModel": "Models/Haven/Buildings/Haven_House_19.hwmo", "group": "Exterior", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Models/Haven/Inn/Haven_Chimney_Small.hmsh", "name": "Hearth Chimney", "position": [-4.104, 20.723, 1.5], "yaw": 0},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [-4.104, 23.923, 1.5]}]},
+    {"worldModel": "Models/Haven/Buildings/Haven_House_11.hwmo", "group": "Exterior", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Models/Haven/Inn/Haven_Chimney_Small.hmsh", "name": "Hearth Chimney", "position": [-2.365, 19.923, 2.8], "yaw": 0},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [-2.365, 23.123, 2.8]}]},
+    {"worldModel": "Models/Haven/Buildings/Haven_House_13.hwmo", "group": "Exterior", "owner": "Hearth ",
+     "props": [
+       {"mesh": "Models/Haven/Inn/Haven_Chimney_Large.hmsh", "name": "Hearth Chimney", "position": [5.4, 20.6, -2.05]},
+       {"mesh": "Particles/Chimney_Smoke.hpar", "name": "Hearth Chimney Smoke", "position": [5.07, 24.4, -2.05]}]},
+    {"worldModel": "Models/Haven/Buildings/Haven_House_13.hwmo", "group": "Interior", "owner": "Inn ",
+     "props": [
+       {"mesh": "Models/Haven/Inn/Haven_Hearth.hmsh", "name": "Inn Hearth", "position": [5.4, 5.9, -2.5]},
+       {"mesh": "Models/Haven/Inn/Haven_Flue.hmsh", "name": "Inn Flue", "position": [5.4, 9.85, -2.05]},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Coal.hmsh", "name": "Inn Embers", "position": [5.4, 5.7, -2.04], "scale": [1.35, 1, 0.8]},
+       {"mesh": "Particles/Hearth_Fire.hpar", "name": "Inn Hearth Fire", "position": [5.4, 6.17, -2.04], "scale": 0.95},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bar.hmsh", "name": "Inn Bar", "position": [6.7, 5.9, 2.75]},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Commode.hmsh", "name": "Inn Cupboard", "position": [8.72, 5.9, 3.75], "yaw": 180},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Winerack.hmsh", "name": "Inn Winerack", "position": [8.85, 5.9, 0.05], "yaw": 180},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_LargeVineCasket.hmsh", "name": "Inn Cider Tun", "position": [8.5, 5.9, 2.2], "yaw": 90, "scale": 0.36},
+       {"mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh", "name": "Inn Barrel A", "position": [8.9, 5.9, -1.95]},
+       {"mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh", "name": "Inn Barrel B", "position": [8.2, 5.9, -2.05], "yaw": 70},
+       {"mesh": "Models/FalwynPlains/Props/WoodProps/SM_hc_WoodBarrel.hmsh", "name": "Inn Barrel C", "position": [8.55, 6.6, -2.0], "yaw": 30},
+       {"mesh": "Models/Haven/NorthGate/Shield_Haven.hmsh", "name": "Inn Shield", "position": [5.4, 8.65, -1.8], "yaw": 180},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WallLamp.hmsh", "name": "Inn Wall Lamp S", "position": [1.75, 8.5, 4.72], "yaw": -90},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Bookcase_Small.hmsh", "name": "Inn Bookcase", "position": [-5.8, 5.9, -1.95], "yaw": -90},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_DinnerTable_B.hmsh", "name": "Inn Long Table", "position": [3.6, 5.9, 3.0], "yaw": 90},
+       {"mesh": "Models/Haven/Foreland/FL_Bench.hmsh", "name": "Inn Long Bench N", "position": [3.6, 5.9, 2.25]},
+       {"mesh": "Models/Haven/Foreland/FL_Bench.hmsh", "name": "Inn Long Bench S", "position": [3.6, 5.9, 3.75]},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_DinnerTable_A.hmsh", "name": "Inn Window Table", "position": [2.35, 5.9, -1.25], "yaw": 8},
+       {"mesh": "Models/FalwynPlains/Props/Village/Chair_01.hmsh", "name": "Inn Window Chair W", "position": [1.42, 5.9, -1.2], "yaw": 90},
+       {"mesh": "Models/FalwynPlains/Props/Village/Chair_01.hmsh", "name": "Inn Window Chair S", "position": [2.4, 5.9, -0.3], "yaw": 180},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Chair_B.hmsh", "name": "Inn Fireside Chair W", "position": [4.0, 5.9, 0.35], "yaw": 234},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Chair_B.hmsh", "name": "Inn Fireside Chair E", "position": [6.2, 5.9, -0.1], "yaw": -62},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Chandalier.hmsh", "name": "Inn Chandelier Hall", "position": [3.4, 9.75, 1.2]},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Chandalier.hmsh", "name": "Inn Chandelier Door", "position": [-0.5, 9.75, 1.2]},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_WallLamp.hmsh", "name": "Inn Wall Lamp E", "position": [9.05, 8.4, 3.3]},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Candlestick_B.hmsh", "name": "Inn Bar Candles", "position": [6.75, 7.06, 1.35]},
+       {"mesh": "Models/FalwynPlains/Props/Dishes/SM_hc_Teapot.hmsh", "name": "Inn Bar Jug", "position": [6.7, 7.06, 3.9], "yaw": 40},
+       {"mesh": "Models/FalwynPlains/Props/Dishes/SM_hc_Plate_A.hmsh", "name": "Inn Bar Plate", "position": [6.6, 7.06, 3.2]},
+       {"mesh": "Models/FalwynPlains/Props/Food/SM_hc_Bread_B.hmsh", "name": "Inn Bar Loaf", "position": [6.6, 7.08, 3.2], "yaw": 25, "scale": 0.8},
+       {"mesh": "Models/FalwynPlains/Props/Dishes/SM_hc_Plate_B.hmsh", "name": "Inn Table Plate A", "position": [3.0, 6.71, 2.85]},
+       {"mesh": "Models/FalwynPlains/Props/Food/SM_hc_Cheese_B.hmsh", "name": "Inn Table Cheese", "position": [3.0, 6.73, 2.85], "scale": 0.6},
+       {"mesh": "Models/FalwynPlains/Props/Dishes/SM_hc_Plate_A.hmsh", "name": "Inn Table Plate B", "position": [4.1, 6.71, 3.15]},
+       {"mesh": "Models/FalwynPlains/Props/Food/SM_hc_Pie_A.hmsh", "name": "Inn Table Pie", "position": [4.1, 6.73, 3.15], "scale": 0.75},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Candle_A.hmsh", "name": "Inn Table Candle", "position": [3.6, 6.71, 3.0]},
+       {"mesh": "Models/FalwynPlains/Props/Dishes/SM_hc_Bottle_B.hmsh", "name": "Inn Window Bottle", "position": [2.2, 6.69, -1.4]},
+       {"mesh": "Models/FalwynPlains/Props/Furniture/SM_hc_Candle_B.hmsh", "name": "Inn Window Candle", "position": [2.6, 6.69, -1.2]}],
+     "lights": [
+       {"type": "omni", "color": "ffff8a3c", "position": [5.4, 7.1, -0.8], "intensity": 3.6, "range": 9, "fogScattering": 0.5, "flicker": 0.35},
+       {"type": "omni", "color": "ffffb060", "position": [3.4, 8.6, 1.2], "intensity": 1.1, "range": 8, "fogScattering": 0.5, "flicker": 0},
+       {"type": "omni", "color": "ffffb060", "position": [-0.5, 8.6, 1.2], "intensity": 1.0, "range": 7.5, "fogScattering": 0.5, "flicker": 0},
+       {"type": "omni", "color": "ffffb060", "position": [8.3, 8.1, 3.2], "intensity": 0.9, "range": 5, "fogScattering": 0.5, "flicker": 0}]}
+  ]
+}

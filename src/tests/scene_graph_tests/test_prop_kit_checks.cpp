@@ -134,3 +134,38 @@ TEST_CASE("A re-run of a mesh ref removal removes nothing and names every miss",
 	CHECK(removal.unmatchedNames == std::vector<String>{ "Chair", "Table" });
 	CHECK(model.GetGroup(0)->GetMeshRefs().size() == 1);
 }
+
+TEST_CASE("Owned mesh refs and lights replace those of the run before", "[prop_kit]")
+{
+	WorldModel model;
+	model.AddGroup().SetName("Interior");
+	model.AddGroup().SetName("Exterior");
+	model.GetGroup(0)->GetMeshRefs() = { namedRef("Wall") };
+
+	WorldModelLight light{};
+	light.position = Vector3(1.0f, 2.0f, 3.0f);
+	light.intensity = 1.0f;
+
+	REQUIRE(ReplaceOwnedMeshRefs(model, "Exterior", "Hearth ", { namedRef("Fire"), namedRef("Smoke") }, { light }));
+
+	light.intensity = 4.0f;
+	REQUIRE(ReplaceOwnedMeshRefs(model, "Interior", "Hearth ", { namedRef("Hearth Fire") }, { light }));
+
+	CHECK(model.GetGroup(1)->GetMeshRefs().empty());
+	REQUIRE(model.GetGroup(0)->GetMeshRefs().size() == 2);
+	CHECK(model.GetGroup(0)->GetMeshRefs()[0].name == "Wall");
+	CHECK(model.GetGroup(0)->GetMeshRefs()[1].name == "Hearth Fire");
+	REQUIRE(model.GetLights().size() == 1);
+	CHECK(model.GetLights()[0].intensity == Approx(4.0f));
+}
+
+TEST_CASE("Mesh refs without an owner or a known group leave the world model alone", "[prop_kit]")
+{
+	WorldModel model;
+	model.AddGroup().SetName("Interior");
+	model.GetGroup(0)->GetMeshRefs() = { namedRef("Hearth Fire") };
+
+	CHECK_FALSE(ReplaceOwnedMeshRefs(model, "Attic", "Hearth ", { namedRef("Smoke") }, {}));
+	CHECK_FALSE(ReplaceOwnedMeshRefs(model, "Interior", "", { namedRef("Smoke") }, {}));
+	CHECK(model.GetGroup(0)->GetMeshRefs().size() == 1);
+}
