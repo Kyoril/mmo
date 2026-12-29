@@ -146,4 +146,58 @@ namespace mmo
 
 		return result;
 	}
+
+	bool ReplaceOwnedMeshRefs(WorldModel& model, const String& groupName, const String& owner,
+		const std::vector<WorldModelMeshRef>& refs, const std::vector<WorldModelLight>& lights)
+	{
+		if (owner.empty())
+		{
+			return false;
+		}
+
+		WorldModelGroup* target = nullptr;
+		for (size_t g = 0; g < model.GetGroupCount() && !target; ++g)
+		{
+			WorldModelGroup* group = model.GetGroup(g);
+			if (group && group->GetName() == groupName)
+			{
+				target = group;
+			}
+		}
+
+		if (!target)
+		{
+			return false;
+		}
+
+		for (size_t g = 0; g < model.GetGroupCount(); ++g)
+		{
+			if (WorldModelGroup* group = model.GetGroup(g))
+			{
+				std::erase_if(group->GetMeshRefs(), [&owner](const WorldModelMeshRef& ref) { return ref.name.starts_with(owner); });
+			}
+		}
+
+		for (WorldModelMeshRef ref : refs)
+		{
+			if (!ref.name.starts_with(owner))
+			{
+				ref.name = owner + ref.name;
+			}
+
+			target->AddMeshRef(ref);
+		}
+
+		constexpr float SamePlace = 0.01f;
+		for (const WorldModelLight& light : lights)
+		{
+			std::erase_if(model.GetLights(), [&light](const WorldModelLight& other)
+			{
+				return (other.position - light.position).GetLength() < SamePlace;
+			});
+			model.GetLights().push_back(light);
+		}
+
+		return true;
+	}
 }

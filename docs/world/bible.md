@@ -121,13 +121,14 @@ A north-up overview is in `generated/world/review/oakenshire-sketch/map_0.png` (
 - **People of Haven** (populated 2026-10-24): [C]
   - The **Haven Watch** under Watch-Captain Corwin Ashby (u98, gives q73) at the north gate; Haven Guards (u97) at the gate and the Keep stairs, and two patrols.
   - Lower-court market: Tobias Wainwright (General Goods), Hilda Brandt (Weapons), Corin Hale (Mail & Plate), Wenna Thistle (Leather Armor). By day they call out their wares, with voice lines.
-  - Upper square: Magister Calloran, the binder, at the summoning stone (u25; ends q73, gives q74); Rosalind Tull, innkeeper (food and drink); bankers Osric Penhallow (ends q74) and Ysolde Marrow at the Haven Exchange; Mariana Silkspun (Clothier), moved here from the buried old-Haven site.
+  - Upper square: Magister Calloran, the binder, at the summoning stone (u25; ends q73, gives q74); bankers Osric Penhallow (ends q74) and Ysolde Marrow at the Haven Exchange; Mariana Silkspun (Clothier), moved here from the buried old-Haven site.
   - Class trainers on the Keep terrace: Swordmaster Gareth Lowe, Magistra Ilyana Crest, Mother Agatha Brightwell, Duskmaster Edwin Sorrel, Ranger Tamsin Reed (u111–u115). Lowe won his post in a bet with Captain Ashby. Crest put out the inn's chimney fire on her first evening and has taught since. Mother Agatha was sent forty years ago to found a chapel that never got a roof. Sorrel passes for a teacher of astronomy. Reed was hired because she got through Ashby's gate unseen.
 - **Day and night** (`Haven - Day/Night Routine`, trigger 116, on map 0's hour event): [C]
   - 06:00–21:00: Herald Aldous Penn, the town crier, at the fountain, and citizens about the courts.
   - 19:00–22:00: Ned Wickham, the lamplighter, walks the main street.
   - 21:00–06:00: Old Brannoc, the night watchman, walks the main street and calls 22:00, midnight, 02:00 and 04:00; two extra night patrols; two tipsy patrons sit outside the inn.
   - Services stay open at all hours.
+- **The Haven inn** (populated 2026-12-29) stands on the upper square. Rosalind Tull keeps the bar inside. The old bargeman Jory Pell (u262) and the toll clerk Mabeth Crane (u263) play dice at the window, the potman Dickon Sprule (u264) serves, and a stonemason (u265) and a carpenter (u266) of the building site drink here from 21:00 to 06:00. Mabeth rules the empty column for letters with the royal seal every month. The hearth is new: the chimney was taken out in blocks after Magistra Crest froze its fire. [C]
 - **The building site** (atlas `haven_worksite`, placeholder; added 2026-12-27) lies west of the north gate, between the wall and the bay. [C]
   - It shows that Haven is being rebuilt, which will take a long time. The plan on the table is the city as it is meant to be. The site stays until that city is built. [E] How that city comes into the world was decided on 2026-12-28 (section 3.16); what the builder says has to follow (section 12, item 24).
   - **Maud Ashlar**, Master Builder (u239), runs it and tells what is going on. Her stonemasons (u240, u245, u248), a carpenter (u241) and labourers (u242–u244, u246, u247) replace old masonry in the wall, dress stones, mix and carry mortar and unload a barge. They work from 07:00 to 19:00 and go home at night (trigger 383). [C]
@@ -279,6 +280,18 @@ On the map [C]:
 - The valley beyond the river is the approach to Haven. It was built as a second level 6–10 route beside the Mirewater and the Barrowfield, not as a level 9–11 zone (section 3.13). [C]
 
 The sketch's side view reads, from west to east: Haven, the valley, Oakenshire, the mountain ring. It is labelled "civilized lands ← main road through the valley → wilder, more dangerous areas". [E]
+
+#### The jug at the Crossroads (side story without a quest, 2026-12-29) [C]
+
+Three inns each know one part of it, and only the player hears all three:
+
+- **Oakenshire.** Old Harbin never wipes one line off his slate: eleven beers, Ewan Tarrow, eleven years old. The weaver Nessa Thrale (u255) knew the brothers as boys. The peddler Tamsel Birch (u258) walks between the inns and noticed that they all have the same name in them.
+- **The Crossroads Inn.** The chair by the fire stays free. Ewan ate his last soup there. His brother, the carter **Wat Tarrow** (u259), sits beside it and leaves one jug of Wainbrook cider there from every cask he takes to Haven.
+- **Haven.** Rosalind Tull has counted one jug too few for eleven years. Who tells her about the chair learns that Ewan used to sleep in the room above the stairs.
+
+**Ewan Tarrow** was one of the four Windwatchers who went against Murrow (section 3.6), and the friend Isbel Rowan built the glider for (q141). None of the innkeepers knows more than that he did not come back.
+
+Other people of the two inns: the barmaid Bryn Colley (u256) and the woodcutter Dunstan Rook (u257) in Oakenshire; Marta Coldwell's daughter Lina (u260) and the mapmaker Osk Fennimore (u261) at the Crossroads. Osk's old harbour charts show ships where cows graze, a hint at section 3.16.
 
 ### 3.12 The continent blockout on map 0 (scale study, 2026-10-01)
 

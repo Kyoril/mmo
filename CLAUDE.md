@@ -28,6 +28,7 @@ The following systems are fully implemented and should not be suggested as futur
 - **Tutorial** — guided first quest plus one-time hints when something new comes up, progress per account, off switch and reset in the options; hints are Lua data; see [docs/tutorial.md](docs/tutorial.md)
 - **Interface sounds** — hover, click, windows, drag and drop, loot, social events; frames name a `SoundSet`, scripts call `PlayUISound`; see [docs/ui-sounds.md](docs/ui-sounds.md)
 - **Zones inside buildings, zone sound by day and night** — areas of world models override the terrain's zone (inns with name and tavern music), zones have separate music and ambience for the night with a crossfade; see [docs/zone-audio.md](docs/zone-audio.md)
+- **Guests of the inns, hearths and chimney smoke** — creatures sit down at waypoints and get up again (facing and stand state per waypoint, chair pose per spawn), conversations by triggers, fires and smoke as prop kits; see [docs/inns.md](docs/inns.md)
 - **Pet system** — temporary swarms and persistent (stored, nameable, class-locked) pets, taming, pet AI, pet frame/bar, GM pet commands; authoring guide in [docs/pets.md](docs/pets.md)
 
 ## Agentic Workflow

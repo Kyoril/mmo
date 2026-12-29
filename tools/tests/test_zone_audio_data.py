@@ -27,7 +27,7 @@ CHEST = np.array([0.0, 1.0, 0.0])   # where the client asks for the zone, above 
 
 INNS = {"Oakenshire Inn", "Crossroads Inn", "Haven Inn"}
 PEOPLE_INSIDE = {"Old Harbin": "Oakenshire Inn", "Malrik Duskwright": "Oakenshire Inn", "Marta Coldwell": "Crossroads Inn"}
-PEOPLE_OUTSIDE = ("Rosalind Tull", "Road-Warden Petra Lowell", "Ysolde Marrow")
+PEOPLE_OUTSIDE = ("Road-Warden Petra Lowell", "Ysolde Marrow")
 
 
 def load(module, message):

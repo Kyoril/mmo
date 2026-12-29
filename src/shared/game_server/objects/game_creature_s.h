@@ -10,6 +10,7 @@
 #include "base/linear_set.h"
 #include "base/random.h"
 #include "game/quest.h"
+#include <optional>
 #include <vector>
 
 namespace mmo
@@ -43,6 +44,13 @@ namespace mmo
 		{
 			Vector3 position;
 			uint32 waitTime = 0;
+
+			/// @brief Facing in radians while waiting at this waypoint. A creature with a facing is also put
+			///        exactly on the waypoint. Without one it stays where its path ended.
+			std::optional<float> facing = std::nullopt;
+
+			/// @brief Stand state while waiting at this waypoint, for example sitting on a bench.
+			unit_stand_state::Type standState = unit_stand_state::Stand;
 		};
 
 		typedef LinearSet<uint64> LootRecipients;

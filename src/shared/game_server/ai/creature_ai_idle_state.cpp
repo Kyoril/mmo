@@ -205,6 +205,7 @@ namespace mmo
 		m_stealthScanCountdown.Cancel();
 		m_waitCountdown.Cancel();
 		m_connections.disconnect();
+		LeavePatrolPose();
 
 		// Save the world position so the reset state can return here instead of spawn. Stationary
 		// creatures have nowhere to resume: they go back to their spawn point and spawn facing.
@@ -452,8 +453,7 @@ namespace mmo
 			}
 
 			const size_t waypointCount = patrolWaypoints.size();
-			const size_t reachedWaypointIndex = (m_nextPatrolWaypointIndex + waypointCount - 1) % waypointCount;
-			StartWait(patrolWaypoints[reachedWaypointIndex].waitTime);
+			ArriveAtPatrolWaypoint((m_nextPatrolWaypointIndex + waypointCount - 1) % waypointCount);
 			return;
 		}
 
@@ -476,6 +476,14 @@ namespace mmo
 
 		if (GetControlled().GetMovementType() == creature_movement::Patrol)
 		{
+			// Getting up takes a moment, a creature that walked off at once would slide out of its chair
+			if (LeavePatrolPose())
+			{
+				StepOffSeat();
+				StartWait(GetUpTime);
+				return;
+			}
+
 			MoveToNextPatrolWaypoint();
 			return;
 		}
@@ -572,10 +580,19 @@ namespace mmo
 		m_currentChainWaypointIndices.clear();
 		m_chainProgressIndex = 0;
 		size_t stepsCollected = 0;
+		Vector3 previous = GetControlled().GetPosition();
 
 		while (stepsCollected < waypointCount)
 		{
-			chain.push_back(patrolWaypoints[chainIndex].position);
+			// The last step onto a seat is not walked: paths would lead over the bench or end in front of the chair.
+			const auto& waypoint = patrolWaypoints[chainIndex];
+			const bool isSeat = waypoint.waitTime > 0 && waypoint.facing && waypoint.standState != unit_stand_state::Stand;
+			if (!isSeat || (waypoint.position - previous).GetSquaredLength() > MaxSeatDistance * MaxSeatDistance)
+			{
+				chain.push_back(waypoint.position);
+			}
+
+			previous = waypoint.position;
 			m_currentChainWaypointIndices.push_back(chainIndex);
 			++stepsCollected;
 
@@ -602,14 +619,63 @@ namespace mmo
 		if (chain.empty())
 		{
 			// Already at destination — treat as immediately arrived.
-			const size_t reachedIndex = (m_nextPatrolWaypointIndex + waypointCount - 1) % waypointCount;
-			StartWait(patrolWaypoints[reachedIndex].waitTime);
+			ArriveAtPatrolWaypoint((m_nextPatrolWaypointIndex + waypointCount - 1) % waypointCount);
 			return;
 		}
 
 		if (!GetControlled().GetMover().MoveAlongWaypoints(chain, 0.0f))
 		{
 			StartWait(250);
+		}
+	}
+
+	void CreatureAIIdleState::ArriveAtPatrolWaypoint(const size_t waypointIndex)
+	{
+		auto& controlled = GetControlled();
+		const GameCreatureS::PatrolWaypoint waypoint = controlled.GetPatrolWaypoints()[waypointIndex];
+
+		// Only somebody who stays for a moment turns round or sits down
+		if (waypoint.waitTime > 0)
+		{
+			if (waypoint.facing)
+			{
+				controlled.GetMover().Teleport(waypoint.position, Radian(*waypoint.facing));
+			}
+
+			if (waypoint.standState != unit_stand_state::Stand)
+			{
+				controlled.SetStandState(waypoint.standState);
+				m_inPatrolPose = true;
+			}
+		}
+
+		StartWait(waypoint.waitTime);
+	}
+
+	bool CreatureAIIdleState::LeavePatrolPose()
+	{
+		if (!m_inPatrolPose)
+		{
+			return false;
+		}
+
+		m_inPatrolPose = false;
+		GetControlled().SetStandState(unit_stand_state::Stand);
+		return true;
+	}
+
+	void CreatureAIIdleState::StepOffSeat()
+	{
+		const auto& waypoints = GetControlled().GetPatrolWaypoints();
+		if (m_nextPatrolWaypointIndex >= waypoints.size())
+		{
+			return;
+		}
+
+		const Vector3 floor = waypoints[m_nextPatrolWaypointIndex].position;
+		if (GetControlled().GetSquaredDistanceTo(floor, true) <= MaxSeatDistance * MaxSeatDistance)
+		{
+			GetControlled().GetMover().Teleport(floor, GetControlled().GetFacing());
 		}
 	}
 

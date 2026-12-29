@@ -6,6 +6,11 @@ message Waypoint {
 	required float positiony = 2;
 	required float positionz = 3;
 	optional uint32 waittime = 4;
+	// Where the creature looks while it waits here (radians). Also puts it exactly on the point, which may be a
+	// seat the nav mesh ends in front of. Not set: it keeps looking where it came from.
+	optional float rotation = 5;
+	// Stand state while it waits here (1 = sit, 2 = sleep, 4 = kneel). It gets up before it walks on.
+	optional uint32 standstate = 6;
 }
 
 message UnitSpawnLocation {
@@ -46,6 +51,8 @@ message UnitSpawnEntry {
 	optional float radius = 8;
 	optional uint32 maxcount = 9 [default = 1];
 	required uint32 unitentry = 10;
+	// Pose variant (emote) the unit uses while it sits or sleeps, e.g. sitting on a chair instead of on the
+	// ground. 0 = the default pose of the stand state.
 	optional uint32 defaultemote = 11;
 	optional bool isactive = 12 [default = true];
 	repeated Waypoint waypoints = 13;
