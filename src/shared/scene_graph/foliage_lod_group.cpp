@@ -13,8 +13,12 @@ namespace mmo
 {
 	namespace
 	{
-		/// The levels stay as they are until the viewer has moved this far.
-		constexpr float UpdateDistance = 1.5f;
+		/// The levels stay as they are until the viewer has moved this far, or this share of the way to the
+		/// nearest plant, which is hardly more of a difference. Without the share every step would count for
+		/// the plants of the whole land.
+		constexpr float MinUpdateDistance = 1.5f;
+		constexpr float MaxUpdateDistance = 10.0f;
+		constexpr float UpdateDistanceShare = 0.02f;
 
 		/// A viewer that moved this far between two calls did not walk, but came out somewhere else.
 		constexpr float LeapDistance = 25.0f;
@@ -33,6 +37,10 @@ namespace mmo
 
 		constexpr std::array<LevelRule, FoliageLodGroup::MaxLevels - 1> LevelRules = { { { 22.0f, 4.0f }, { 55.0f, 9.0f }, { 120.0f, 22.0f } } };
 
+		/// From here on a plant is about four pixels large, a small one less: a fern in a wood that is a kilometre
+		/// away. On the slowest views half of all plants were that small.
+		constexpr LevelRule VanishRule = { 150.0f, 500.0f };
+
 		/// Whether every viewpoint is within a distance of the one it replaces.
 		bool AllWithin(const std::vector<Vector3>& a, const std::vector<Vector3>& b, const float distance)
 		{
@@ -48,7 +56,20 @@ namespace mmo
 		, m_plants(m_spheres.size())
 		, m_instances(levelCount)
 	{
-		ASSERT(levelCount > 1 && levelCount <= MaxLevels);
+		ASSERT(levelCount > 0 && levelCount <= MaxLevels);
+
+		if (!m_spheres.empty())
+		{
+			Vector3 minimum(m_spheres[0].x, m_spheres[0].y, m_spheres[0].z);
+			Vector3 maximum = minimum;
+			for (const Vector4& sphere : m_spheres)
+			{
+				minimum = Vector3(std::min(minimum.x, sphere.x), std::min(minimum.y, sphere.y), std::min(minimum.z, sphere.z));
+				maximum = Vector3(std::max(maximum.x, sphere.x), std::max(maximum.y, sphere.y), std::max(maximum.z, sphere.z));
+			}
+			m_center = (minimum + maximum) * 0.5f;
+			m_radius = (maximum - minimum).GetLength() * 0.5f;
+		}
 		RebuildLists();
 	}
 
@@ -56,6 +77,11 @@ namespace mmo
 	{
 		ASSERT(level > 0 && level < MaxLevels);
 		return LevelRules[level - 1].base + LevelRules[level - 1].perRadius * radius;
+	}
+
+	float FoliageLodGroup::GetVanishDistance(const float radius)
+	{
+		return VanishRule.base + VanishRule.perRadius * radius;
 	}
 
 	float FoliageLodGroup::GetCoverage(const uint8 level, const uint32 instance) const
@@ -77,7 +103,7 @@ namespace mmo
 
 		// A plant in transition keeps its goal, so once it is there it may be due for another one
 		const bool fadeEnded = AdvanceFades(deltaSeconds);
-		if (!fadeEnded && distanceScale == m_distanceScale && AllWithin(viewpoints, m_viewpoints, UpdateDistance))
+		if (!fadeEnded && distanceScale == m_distanceScale && AllWithin(viewpoints, m_viewpoints, m_updateDistance))
 		{
 			return;
 		}
@@ -85,6 +111,7 @@ namespace mmo
 		const bool leap = !AllWithin(viewpoints, m_viewpoints, LeapDistance);
 		m_viewpoints = viewpoints;
 		m_distanceScale = distanceScale;
+		m_updateDistance = ChooseUpdateDistance(viewpoints);
 
 		if (leap)
 		{
@@ -155,7 +182,20 @@ namespace mmo
 				level = candidate;
 			}
 		}
-		return level;
+
+		const uint8 vanished = static_cast<uint8>(m_instances.size());
+		const float vanishDistance = GetVanishDistance(sphere.w) * m_distanceScale;
+		return distance >= (m_plants[instance].level == vanished ? vanishDistance * ReturnFactor : vanishDistance) ? vanished : level;
+	}
+
+	float FoliageLodGroup::ChooseUpdateDistance(const std::vector<Vector3>& viewpoints) const
+	{
+		float nearest = std::numeric_limits<float>::max();
+		for (const Vector3& viewpoint : viewpoints)
+		{
+			nearest = std::min(nearest, (m_center - viewpoint).GetLength() - m_radius);
+		}
+		return std::clamp(nearest * UpdateDistanceShare, MinUpdateDistance, MaxUpdateDistance);
 	}
 
 	void FoliageLodGroup::RebuildLists()
@@ -166,8 +206,11 @@ namespace mmo
 		}
 		for (uint32 i = 0; i < m_plants.size(); ++i)
 		{
-			m_instances[m_plants[i].level].push_back(i);
-			if (m_plants[i].previousLevel != NoLevel)
+			if (m_plants[i].level < m_instances.size())
+			{
+				m_instances[m_plants[i].level].push_back(i);
+			}
+			if (m_plants[i].previousLevel < m_instances.size())
 			{
 				m_instances[m_plants[i].previousLevel].push_back(i);
 			}

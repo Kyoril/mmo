@@ -151,8 +151,14 @@ in the shadow maps, so a shadow always fits its tree. Only the shadow map of the
   tall spruce. It matters on Ultra, which draws every plant up to the horizon, in the picture and in the shadow maps. It is
   not written where it would save less than 30 % of LOD2.
 - `tools/tests/test_foliage_lods.py` checks these rules for the shipped files.
-- It pays for plants with 500 triangles and more. Rocks and small plants have no such files and are always drawn in full.
+- It pays for plants with 500 triangles and more, and for smaller ones that cover the ground by the thousand: the ferns of the
+  Falwyn ring (128 to 400 triangles) were the largest part of a view until they got levels (18 to 66). What counts is triangles times
+  number. Flat cards without a bend gain nothing; the log `foliage_lods.log` shows it, delete the files then.
 - The console variable `gxFoliageLodDistance` scales the distances: 2 keeps the detail twice as long, 0 turns it off.
+
+A plant is not drawn at all from 150 m plus 500 times its radius on (`FoliageLodGroup::GetVanishDistance`): a tuft of 30 cm from
+300 m, a fern from about 1000 m. It is four pixels large there at most, and it disappears like a change of the level. This holds for
+every placed plant and stone, with or without simplified versions, and in the shadow maps too. Trees never get that small.
 
 A plant changes its level within 0.6 seconds: the new version appears pixel by pixel in exactly the pixels the old one
 gives up, so parts that look the same in both do not change at all. The share travels in the alpha of the instance tint
