@@ -4,8 +4,8 @@
 # server is not touched. See README.md.
 #
 # Usage:
-#   powershell -File tools/realm_load/mysql_instance.ps1 [-Port 23306] [-FlushLogAtCommit 2] [-BufferPoolMB 8192] [-Arguments "..."]
-#   powershell -File tools/realm_load/mysql_instance.ps1 -Stop [-Remove]
+#   powershell -File tools/realm_load/mysql_instance.ps1 [-Port 23306] [-FlushLogAtCommit 2] [-BufferPoolMB 8192] [-Folder <path>] [-Arguments "..."]
+#   powershell -File tools/realm_load/mysql_instance.ps1 -Stop [-Folder <path>] [-Remove]
 
 [CmdletBinding()]
 param(
@@ -17,6 +17,8 @@ param(
 	[int]$BufferPoolMB = 128,
 	# Further options of mysqld, separated by spaces.
 	[string]$Arguments = "",
+	# Where the data is. The disk decides more than the settings, so compare on the same one. Stop needs the same folder.
+	[string]$Folder = "",
 	[switch]$Stop,
 	# With -Stop: deletes the data.
 	[switch]$Remove
@@ -26,7 +28,8 @@ $ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "../e2e/e2e_common.psm1") -Force
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
-$folder = Join-Path $repoRoot "artifacts/realm-load/mysql"
+if (-not $Folder) { $Folder = Join-Path $repoRoot "artifacts/realm-load/mysql" }
+$initFile = Join-Path $folder "init.sql"
 $data = Join-Path $folder "data"
 $pidFile = Join-Path $folder "mysqld.pid"
 $errorLog = Join-Path $folder "error.log"
@@ -60,6 +63,7 @@ if ($Stop)
 {
 	if ($Remove -and (Test-Path $folder))
 	{
+		if (-not (Test-Path $initFile)) { throw "$folder does not come from this script" }
 		Remove-Item $folder -Recurse -Force
 		Write-Host "Deleted $folder"
 	}
@@ -72,7 +76,6 @@ New-Item -ItemType Directory -Force $folder | Out-Null
 if (-not (Test-Path $data))
 {
 	Write-Host "Creating $data..."
-	$initFile = Join-Path $folder "init.sql"
 	Set-Content $initFile "ALTER USER 'root'@'localhost' IDENTIFIED BY '$password';" -Encoding ASCII
 	$create = Start-Process -FilePath $mysqld -ArgumentList @("--no-defaults", "--initialize-insecure", "--datadir=`"$data`"", "--init-file=`"$initFile`"", "--log-error=`"$errorLog`"") -PassThru -Wait -WindowStyle Hidden
 	if ($create.ExitCode -ne 0) { throw "The data could not be created, see $errorLog" }
