@@ -86,6 +86,7 @@ class StateTests(unittest.TestCase):
 		self.assertTrue(state.autoship_left(1))
 		state.count_autoship()
 		self.assertFalse(state.autoship_left(1))
+		self.assertTrue(state.autoship_left(None))
 
 	def test_fix_queue_orders_by_severity_then_age(self):
 		state = loop_state.LoopState(self.path, "2026-10-07")

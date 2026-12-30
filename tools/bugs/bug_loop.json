@@ -1,7 +1,7 @@
 {
 	"worker": "bug-loop",
 	"poll_seconds": 1800,
-	"autoship_cap_per_day": 20,
+	"autoship_cap_per_day": null,
 	"invocation_budget_per_day": 400,
 	"proposal_cap_per_day": 50,
 	"freeze_start_utc": "21:30",

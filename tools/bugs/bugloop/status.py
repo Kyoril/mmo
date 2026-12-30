@@ -141,8 +141,9 @@ def render(snapshot, now, alive):
 	lines.append("queue: {} bug(s) to fix{}".format(len(queue), (", next " + ", ".join(queue[:3])) if queue else ""))
 	if snapshot.get("ship_queue"):
 		lines.append("ships: {} queued".format(snapshot["ship_queue"]))
-	lines.append("today: {} of {} Claude invocations, {} of {} auto-ships".format(
-		snapshot.get("invocations", 0), snapshot.get("budget", "?"), snapshot.get("autoships", 0), snapshot.get("autoship_cap", "?")))
+	cap = snapshot.get("autoship_cap", "?")
+	lines.append("today: {} of {} Claude invocations, {} auto-ships".format(snapshot.get("invocations", 0),
+		snapshot.get("budget", "?"), snapshot.get("autoships", 0) if cap is None else "{} of {}".format(snapshot.get("autoships", 0), cap)))
 	if snapshot.get("breaker"):
 		lines.append("BREAKER tripped: auto-shipping is stopped")
 	if snapshot.get("develop_red"):

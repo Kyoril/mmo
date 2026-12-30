@@ -55,6 +55,8 @@ class RenderTests(unittest.TestCase):
 		self.assertIn("35 of 400 Claude invocations, 2 of 20 auto-ships", text)
 		self.assertIn("last:  6ad32c23e34a31a4b36ccfdd needs-info", text)
 		self.assertNotIn("BREAKER", text)
+		text = status.render(dict(SNAPSHOT, autoship_cap=None), NOW, alive=True)
+		self.assertIn("35 of 400 Claude invocations, 2 auto-ships", text)
 
 	def test_a_dead_process_says_not_running(self):
 		text = status.render(SNAPSHOT, NOW, alive=False)

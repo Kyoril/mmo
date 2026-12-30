@@ -5,6 +5,7 @@
 import dataclasses
 import json
 import os
+from typing import Optional
 
 
 # What `claude --effort` accepts.
@@ -15,7 +16,8 @@ EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 class LoopConfig:
 	worker: str = "bug-loop"
 	poll_seconds: int = 1800
-	autoship_cap_per_day: int = 5
+	# None (null in the JSON file): no limit; 0: nothing ships without the maintainer.
+	autoship_cap_per_day: Optional[int] = 5
 	invocation_budget_per_day: int = 40
 	# Wishes the loop writes a proposal for per UTC day; each costs one Claude call.
 	proposal_cap_per_day: int = 50
