@@ -177,6 +177,16 @@ Packets and player fields change, and so may what realm and node exchange: bump 
 
 The look is checked with `ui_test` and shown to the user before the rest of the window is finished.
 
+### Tutorial
+
+The tutorial explains both kinds of bags (user, 2026-12-30), with two hints of the existing kind, once per account:
+
+- **Bags:** when the inventory is open for the first time after the guided start. Bags go into the free bag slots, the plus button buys more slots.
+- **Realm bags:** afterwards, at least 20 seconds later, while the inventory is open. All characters on the realm use what is in them, slots are
+  bought with the plus button, and bound items and quest items stay out.
+
+Closing the window hides a hint without completing it, so it comes back the next time.
+
 ## Tests
 
 - **Unit (`game_server_tests`)**: locked slots; bound and quest items on every way into a realm bag (move, swap, split, sort, equip); nothing is stored
