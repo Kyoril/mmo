@@ -35,8 +35,9 @@ mocks in `tools/ui_test/mocks/` and scenarios close to your case in `tools/ui_te
   may load one with `dofile(UiTest.scenarioDir .. "name.lua")` first. There is no `io`, no `require`, and only
   `os.clock` and `os.time`. The same script also runs on the state before the change, so do not call new functions
   unless the picture is about them. Exactly one of `scenario` and `lua` is filled.
-- `frame`: the global name of the smallest frame the picture is about. If the change adds a window or button,
-  name that new one: the loop then knows that it did not exist before. It has to be visible in the end.
+- `frame`: the global name of the window the picture is about; it has to be visible in the end. For a new button or line
+  inside a window that existed before, name that window, so that the maintainer sees both states. Name a new frame only
+  if the whole window is new: the loop then says that it did not exist before instead of showing an empty screen.
 - `width`, `height`: 640 to 1920 and 360 to 1080. 1280 x 720 is a good default; the interface scales with it.
 
 The values in such a picture are sample data. Never set up a scenario so that it seems to prove a changed value of the
