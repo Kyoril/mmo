@@ -340,6 +340,11 @@ namespace mmo
 		/// Executes a callback function for the backpack and every bag the character carries. Realm bags are left out.
 		void ForEachBag(const BagCallbackFunc &callback) const;
 
+		/// Stacks up and sorts the items lying in the given slots among these slots. Nothing enters or leaves them.
+		/// @param slots Absolute slots, in the order they are filled.
+		/// @returns inventory_change_failure::Okay on success. On failure nothing was changed.
+		InventoryChangeFailure SortSlots(const std::vector<uint16>& slots);
+
 		/// Fired when an item despawns (this signal is used to force item removal, currently used
 		/// when lootable item no longer has loot).
 		void OnItemDespawned(GameObjectS &object);

@@ -15,8 +15,9 @@ namespace mmo
 		/// Checks if the inventory owner is alive.
 		[[nodiscard]] virtual bool IsOwnerAlive() const = 0;
 
-		/// Stacks up and sorts the carried items.
-		/// @returns inventory_change_failure::Okay on success. On failure nothing was changed.
+		/// Stacks up and sorts the carried items, and apart from them the content of the realm bags.
+		/// @returns inventory_change_failure::Okay on success, otherwise the first failure. The kind of bags that failed
+		///          was not changed, the other one may have been sorted.
 		virtual InventoryChangeFailure SortCarriedItems() = 0;
 	};
 

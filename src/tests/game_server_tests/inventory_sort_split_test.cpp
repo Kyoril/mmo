@@ -209,6 +209,56 @@ TEST_CASE("A full inventory can be sorted", "[inventory_sort]")
 	CHECK(f.CountAndVerify()[ClothId] == (slots - slots / 2) * 20);
 }
 
+TEST_CASE("Sorting keeps own bags and realm bags apart", "[inventory_sort]")
+{
+	BagFixture f;
+	f.player->Set<uint32>(object_fields::RealmBagSlotCount, 1);
+	const uint8 realmBag = player_realm_bag_slots::Start;
+	f.Give(ClothId, 12);
+	f.Give(SwordId, 1);
+	f.Give(BagId, 1);
+	REQUIRE(f.Swap(Slot(Main, Pack + 2), Slot(Main, realmBag)).IsSuccess());
+	REQUIRE(f.Split(Slot(Main, Pack), Slot(realmBag, 3), 5).IsSuccess());
+	REQUIRE(f.Swap(Slot(Main, Pack + 1), Slot(realmBag, 5)).IsSuccess());
+
+	REQUIRE(f.Sort().IsSuccess());
+
+	// Ordered by item class within the realm bags: sword (2), cloth (7). The two cloth stacks would fit into one.
+	REQUIRE(f.At(Slot(realmBag, 0)));
+	CHECK(f.At(Slot(realmBag, 0))->GetEntry().id() == SwordId);
+	REQUIRE(f.At(Slot(realmBag, 1)));
+	CHECK(f.At(Slot(realmBag, 1))->GetEntry().id() == ClothId);
+	CHECK(f.At(Slot(realmBag, 1))->GetStackCount() == 5);
+	CHECK_FALSE(f.At(Slot(realmBag, 2)));
+
+	REQUIRE(f.At(Slot(Main, Pack)));
+	CHECK(f.At(Slot(Main, Pack))->GetEntry().id() == ClothId);
+	CHECK(f.At(Slot(Main, Pack))->GetStackCount() == 7);
+	CHECK_FALSE(f.At(Slot(Main, Pack + 1)));
+	f.CountAndVerify();
+}
+
+TEST_CASE("Sorting realm bags works with an empty backpack", "[inventory_sort]")
+{
+	BagFixture f;
+	f.player->Set<uint32>(object_fields::RealmBagSlotCount, 1);
+	const uint8 realmBag = player_realm_bag_slots::Start;
+	f.Give(BagId, 1);
+	REQUIRE(f.Swap(Slot(Main, Pack), Slot(Main, realmBag)).IsSuccess());
+	f.Give(ClothId, 8);
+	REQUIRE(f.Swap(Slot(Main, Pack), Slot(realmBag, 4)).IsSuccess());
+	REQUIRE(f.Split(Slot(realmBag, 4), Slot(realmBag, 2), 3).IsSuccess());
+
+	REQUIRE(f.Sort().IsSuccess());
+
+	REQUIRE(f.At(Slot(realmBag, 0)));
+	CHECK(f.At(Slot(realmBag, 0))->GetStackCount() == 8);
+	CHECK_FALSE(f.At(Slot(realmBag, 2)));
+	CHECK_FALSE(f.At(Slot(realmBag, 4)));
+	CHECK_FALSE(f.At(Slot(Main, Pack)));
+	CHECK(f.CountAndVerify()[ClothId] == 8);
+}
+
 TEST_CASE("Dead players can neither sort nor split", "[inventory_sort]")
 {
 	BagFixture f;
@@ -308,7 +358,25 @@ namespace
 			}
 		};
 
+		// What lies in the realm bags, per item.
+		const auto countRealmBags = [&f]()
+		{
+			std::map<uint32, uint32> counts;
+			for (uint8 bag = player_realm_bag_slots::Start; bag < player_realm_bag_slots::End; ++bag)
+			{
+				for (uint8 slot = 0; slot < BagFixture::CheckedSlotsPerBag; ++slot)
+				{
+					if (const auto item = f.At(Slot(bag, slot)))
+					{
+						counts[item->GetEntry().id()] += item->GetStackCount();
+					}
+				}
+			}
+			return counts;
+		};
+
 		uint32 succeeded = 0;
+		uint32 sortedWithRealmItems = 0;
 		for (uint32 step = 0; step < 2500; ++step)
 		{
 			CAPTURE(step);
@@ -316,15 +384,25 @@ namespace
 			const InventorySlot to = randomSlot();
 			const uint32 action = roll(20);
 			CAPTURE(from.GetAbsolute(), to.GetAbsolute(), action);
+			const auto realmBefore = action == 0 ? countRealmBags() : std::map<uint32, uint32>{};
 			const auto result = action == 0 ? f.Sort() : (action < 9 ? f.Split(from, to, static_cast<uint16>(roll(12))) : f.Swap(from, to));
 			succeeded += result.IsSuccess() ? 1 : 0;
 
 			// CountAndVerify adds entries with a count of 0, which there are none of here.
 			REQUIRE(f.CountAndVerify() == expected);
+
+			// Sorting takes nothing out of the realm bags and puts nothing into them. The total stays the same, so
+			// this covers the other bags too.
+			if (action == 0)
+			{
+				REQUIRE(countRealmBags() == realmBefore);
+				sortedWithRealmItems += realmBefore.empty() ? 0 : 1;
+			}
 		}
 
 		// Guards against a test that only ever gets refused.
 		CHECK(succeeded > 100);
+		CHECK(sortedWithRealmItems > 0);
 	}
 }
 

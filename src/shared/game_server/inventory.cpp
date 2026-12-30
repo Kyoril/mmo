@@ -2009,11 +2009,12 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 
 	InventoryChangeFailure Inventory::SortCarriedItems()
 	{
-		// Quivers only take ammo, so they keep their content.
-		std::vector<uint16> slots;
-		std::vector<std::shared_ptr<GameItemS>> items;
-		ForEachBag([this, &slots, &items](const uint8 bag, const uint8 slotStart, const uint8 slotEnd) -> bool
+		// The own bags and the realm bags, which all characters of the account share, are sorted each for
+		// themselves, so that sorting never moves or merges an item from one kind into the other.
+		std::vector<uint16> ownSlots;
+		ForEachBag([this, &ownSlots](const uint8 bag, const uint8 slotStart, const uint8 slotEnd) -> bool
 		{
+			// Quivers only take ammo, so they keep their content.
 			if (bag != player_inventory_slots::Bag_0)
 			{
 				const auto bagItem = GetItemAtSlot(InventorySlot::FromRelative(player_inventory_slots::Bag_0, bag).GetAbsolute());
@@ -2025,16 +2026,39 @@ InventoryChangeFailure Inventory::IsValidSlot(uint16 slot, const proto::ItemEntr
 
 			for (uint8 slot = slotStart; slot < slotEnd; ++slot)
 			{
-				const uint16 absoluteSlot = InventorySlot::FromRelative(bag, slot).GetAbsolute();
-				slots.push_back(absoluteSlot);
-				if (auto item = GetItemAtSlot(absoluteSlot))
-				{
-					items.push_back(std::move(item));
-				}
+				ownSlots.push_back(InventorySlot::FromRelative(bag, slot).GetAbsolute());
 			}
 
 			return true;
 		});
+
+		// Realm bags are never quivers.
+		std::vector<uint16> realmSlots;
+		for (uint8 bag = player_realm_bag_slots::Start; bag < player_realm_bag_slots::End; ++bag)
+		{
+			const auto bagInst = GetBagAtSlot(InventorySlot::FromRelative(player_inventory_slots::Bag_0, bag).GetAbsolute());
+			const uint32 slotCount = bagInst ? bagInst->GetSlotCount() : 0;
+			for (uint32 slot = 0; slot < slotCount; ++slot)
+			{
+				realmSlots.push_back(InventorySlot::FromRelative(bag, static_cast<uint8>(slot)).GetAbsolute());
+			}
+		}
+
+		const InventoryChangeFailure ownResult = SortSlots(ownSlots);
+		const InventoryChangeFailure realmResult = SortSlots(realmSlots);
+		return ownResult != inventory_change_failure::Okay ? ownResult : realmResult;
+	}
+
+	InventoryChangeFailure Inventory::SortSlots(const std::vector<uint16>& slots)
+	{
+		std::vector<std::shared_ptr<GameItemS>> items;
+		for (const uint16 slot : slots)
+		{
+			if (auto item = GetItemAtSlot(slot))
+			{
+				items.push_back(std::move(item));
+			}
+		}
 
 		// Everything is planned and checked before the first item moves, so this either happens
 		// completely or not at all.
