@@ -541,6 +541,15 @@ namespace mmo
 		/// Determines whether the character fulfulls all requirements of the given quests.
 		bool FulfillsQuestRequirements(const proto::QuestEntry &entry) const;
 
+		/// Evaluates all open and finished quests again that ask for items. Another character of the account may have
+		/// changed the realm bags in the meantime, so the saved status can be wrong. Must be called when the character
+		/// enters the world, after its class, quest data and inventory are loaded.
+		void RevalidateItemQuests();
+
+		/// Determines whether the character owns all items the given quest asks for. Amounts of the same item in
+		/// several requirements add up, because handing in the quest takes all of them.
+		bool HasRequiredQuestItems(const proto::QuestEntry &entry) const;
+
 		/// Determines whether the players questlog is full.
 		bool IsQuestlogFull() const;
 
