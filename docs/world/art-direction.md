@@ -3,7 +3,7 @@
 Read this before you build, dress, light or repaint any part of the world: terrain, forests, water, roads, places,
 models and textures for them, zone light. It holds for people and agents alike.
 
-The rules come from the project owner's reviews (last: 2026-12-27). Lines marked *(working value)* are numbers that
+The rules come from the project owner's reviews (last: 2026-12-30). Lines marked *(working value)* are numbers that
 worked in the approved sample or are planned from a review; change them when a better one is found, but not the rule
 above them. What stands where, and why, is in the [world bible](bible.md).
 
@@ -75,6 +75,24 @@ for models and textures as well as for the ground.
   towards it. Beyond that stay measured: strong at a few places, not everywhere.
 - Regions differ. Make variants of meshes and plants where they are missing instead of using the same ones everywhere.
 
+## Mountains and the horizon
+
+- **A wide view ends at mountains, not at a flat edge of grass and sky.** The world was too flat: outside of Oakenshire's
+  basin hardly any land rose above 45 m. Where it suits the place, a road, a field or a market has a mountain or a range
+  behind it, as in the concept arts.
+- **Work in three distances.** Close: a slope with rock, wood and a way. Middle: one massif with a shape of its own that tells
+  the player where they are. Far: ranges that fade into blue haze, one behind the other.
+- **A range has a line, not a row of cones.** One main ridge, spurs that run down from it, saddles between the peaks, one
+  peak that stands out. Lower hills lead up to it; it never stands on flat land like a heap of sand.
+- Mountains need a reason in the world: they divide regions, carry a pass, send down a brook, shelter a village. They stand
+  where the [world bible](bible.md) and the map have room for them, not everywhere.
+- Slopes a player can see up close are dressed: wood up to the tree line, meadows on the shoulders, rock models on steep
+  faces. No bare terrain, no smooth ramps.
+- Say for every slope whether players may go up. Either a way leads up and there is something to find, or the slope is too
+  steep to climb (more than 55 degrees) and looks it.
+- Check a mountain **from the places it is made for** (at least three, at eye height, 1 to 2 km away) and with the shortest
+  view distance of the options. The far terrain has to show it on Low as well.
+
 ## Relief of the ground
 
 - **The ground swells in soft cushions with shallow grooves between them**, slightly darker in the grooves. It keeps
@@ -117,6 +135,9 @@ for models and textures as well as for the ground.
 - Reed stands in great masses with open water between them, not as an even hem along the shore.
 - What stands at the edge of deep water stands on something: dive once and look at the shore from below.
 - Fords stay shallow enough to wade, bridges are as long as the river needs.
+- **A waterfall is judged from above, too.** Players stand at its edge. The brook runs over rock into a worn bed, round a few
+  blocks and over a rounded lip; the falling water starts where the lip ends. No flat sheet of water that stops in a straight
+  line, no moss showing through the brook. *(working value: bed 1 m deep or more, below 0.9 m the water turns white)*
 
 ## Objects and places
 

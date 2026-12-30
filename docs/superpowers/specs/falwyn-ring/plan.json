@@ -46,6 +46,7 @@
   {"name": "Windmühlen und Höfe", "course": [[-1600, 1150], [-1800, 850], [-1900, 620], [-1700, 170], [-1430, 400], [-1400, 690], [-1350, 800]]},
   {"name": "Nebelschlucht", "course": [[-610, -1130], [-850, -1060], [-1010, -1080], [-1150, -1150]]},
   {"name": "Waldwacht", "course": [[-590, -1480], [-700, -1480]]},
+  {"name": "Graukrone Steig", "course": [[-1024, -157], [-1136, -137], [-1221, -118], [-1307, -134], [-1377, -187], [-1375, -268], [-1359, -337], [-1295, -319], [-1332, -397], [-1278, -358], [-1226, -405], [-1194, -486], [-1232, -513], [-1318, -525], [-1391, -559]]},
   {"name": "Ostwald", "course": [[-393, -1869], [-50, -1760], [250, -1700], [780, -1500], [900, -900], [620, -440], [600, -364]]},
   {"name": "Ruine und Schlachtfeld", "course": [[1500, 720], [1480, 560], [1560, 380], [1800, 230], [2030, 130], [2150, 400], [2150, 650]]},
   {"name": "Reiterposten", "course": [[1500, 720], [1600, 850], [1560, 960], [1250, 1040], [980, 1130]]},
@@ -86,6 +87,8 @@
   {"name": "Bergsee, Magierturm", "kind": "magic", "centre": [20, -1060], "exists": true},
   {"name": "Sägewerk", "kind": "supply", "centre": [-810, -620]},
   {"name": "Waldwacht", "kind": "military", "centre": [-700, -1480]},
+  {"name": "Himmelstor", "kind": "magic", "centre": [-1390, -545]},
+  {"name": "Hochalm", "kind": "supply", "centre": [-1216, -408]},
   {"name": "Grenzbrücke, Herberge", "kind": "travel", "centre": [-318, -1882]},
   {"name": "Stiller Hain", "kind": "magic", "centre": [780, -1500]},
   {"name": "Nebelschlucht", "kind": "conflict", "centre": [-1150, -1150]}
@@ -109,7 +112,7 @@
   {"way": "Nebelschlucht", "water": "Abfluss des Fallbeckens", "at": [-1068.5, -1083.0], "radius": 11.0},
   {"way": "Nebelschlucht Suedrand", "water": "Waldbach", "at": [-941.0, -995.0], "radius": 13.0}
  ],
- "plots": {"Windmühlenhügel": {"at": [-1900, 620], "radius": 42, "built": "Site_Kornland_Mitte"}, "Wegkreuz mit Kornspeicher": {"at": [-1600, 1150], "radius": 48, "built": "Site_Kornland_Mitte"}, "Höfe und Weiden": {"at": [-1400, 690], "radius": 50, "built": "Site_Kornland_Hof"}, "Grenzkaserne": {"at": [-2130, 1330], "radius": 55, "built": "Site_Kornland_Kaserne"}, "Verlassener Hof": {"at": [-1700, 170], "radius": 38, "built": "Site_Kornland_Wuestung"}, "Fischerhafen": {"at": [-528, 2690], "radius": 46, "built": "Site_Meres_Hafen"}, "Schilfmoor, Aalwehre": {"at": [-830, 2045], "radius": 26, "built": "Site_Meres_Moor"}, "Pfahlbauten im Schilf": {"at": [-115, 2441], "radius": 38, "built": "Site_Meres_Schilfdorf"}, "Wassermühle": {"at": [-484, 1840], "radius": 28, "built": "Site_Meres_Wassermuehle"}, "Akademie der Magister": {"at": [950, 1780], "radius": 70}, "Gutshof, Obstgärten": {"at": [470, 2380], "radius": 55}, "Zollburg": {"at": [1520, 2330], "radius": 48}, "Greystone-Pass": {"at": [860, -200], "radius": 26}, "Eisenmine, Schmelze": {"at": [960, 680], "radius": 45}, "Reiterposten": {"at": [1560, 960], "radius": 48}, "Festungsruine": {"at": [2030, 130], "radius": 48}, "Altes Schlachtfeld": {"at": [1560, 380], "radius": 65}, "Sägewerk": {"at": [-810, -620], "radius": 45}, "Waldwacht": {"at": [-700, -1480], "radius": 32}, "Grenzbrücke, Herberge": {"at": [-318, -1882], "radius": 38}, "Stiller Hain": {"at": [780, -1500], "radius": 32}, "Nebelschlucht": {"at": [-1150, -1150], "radius": 25}},
+ "plots": {"Himmelstor": {"at": [-1390, -545], "radius": 14, "built": "Site_Berg_Tor"}, "Hochalm": {"at": [-1216, -408], "radius": 15}, "Windmühlenhügel": {"at": [-1900, 620], "radius": 42, "built": "Site_Kornland_Mitte"}, "Wegkreuz mit Kornspeicher": {"at": [-1600, 1150], "radius": 48, "built": "Site_Kornland_Mitte"}, "Höfe und Weiden": {"at": [-1400, 690], "radius": 50, "built": "Site_Kornland_Hof"}, "Grenzkaserne": {"at": [-2130, 1330], "radius": 55, "built": "Site_Kornland_Kaserne"}, "Verlassener Hof": {"at": [-1700, 170], "radius": 38, "built": "Site_Kornland_Wuestung"}, "Fischerhafen": {"at": [-528, 2690], "radius": 46, "built": "Site_Meres_Hafen"}, "Schilfmoor, Aalwehre": {"at": [-830, 2045], "radius": 26, "built": "Site_Meres_Moor"}, "Pfahlbauten im Schilf": {"at": [-115, 2441], "radius": 38, "built": "Site_Meres_Schilfdorf"}, "Wassermühle": {"at": [-484, 1840], "radius": 28, "built": "Site_Meres_Wassermuehle"}, "Akademie der Magister": {"at": [950, 1780], "radius": 70}, "Gutshof, Obstgärten": {"at": [470, 2380], "radius": 55}, "Zollburg": {"at": [1520, 2330], "radius": 48}, "Greystone-Pass": {"at": [860, -200], "radius": 26}, "Eisenmine, Schmelze": {"at": [960, 680], "radius": 45}, "Reiterposten": {"at": [1560, 960], "radius": 48}, "Festungsruine": {"at": [2030, 130], "radius": 48}, "Altes Schlachtfeld": {"at": [1560, 380], "radius": 65}, "Sägewerk": {"at": [-810, -620], "radius": 45}, "Waldwacht": {"at": [-700, -1480], "radius": 32}, "Grenzbrücke, Herberge": {"at": [-318, -1882], "radius": 38}, "Stiller Hain": {"at": [780, -1500], "radius": 32}, "Nebelschlucht": {"at": [-1150, -1150], "radius": 25}},
  "old_ground": [
   {"way": "Königsstraße West", "at": [-560, 370], "radius": 75, "why": "the road starts on the meadow of today, whose ground stays as it is"}
  ]

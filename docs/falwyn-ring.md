@@ -465,6 +465,53 @@ Frame times at 2560 x 1440 (median of three rounds, ms), against the market squa
 
 A figure walked all ways in the client with collision and real servers (1.3 km) and arrived everywhere without getting stuck.
 
+## The Greycrown
+
+The mountain in the west of the Nordwald (x −2080…−870, z −1040…−40, working title "Graukrone"). It is there for two reasons:
+from Haven's hill, the mill hill, the Grainlands and the Holzweg the horizon was a straight line, and the Kornbach had no source.
+Now the range stands behind the fields, and the brook comes from a tarn below its summits.
+
+| Room | At (x, z) | What to look at |
+|---|---|---|
+| Valley mouth | −1375 / −187 | the brook leaves the mountain, spruces on both sides |
+| Pool below the fall | −1404 / −350 | the tarn runs over a wall of 30 m in two steps |
+| Tarn | −1402 / −424, level 86 m | the summits stand behind the water, walls all along its northern shore |
+| High pasture (Hochalm) | −1216 / −408, 102 m | an open plot for later content, lupines round it |
+| Shoulder | −1188 / −524 | the view over the Nordstraße to the Bergsee |
+| Himmelstor | −1390 / −545, 156 m | a natural arch on the saddle; south the Grainlands and the sea, north the gorge |
+
+One way, the `Graukrone Steig`: 1.3 km from the Holzweg to the arch, nowhere steeper than 13 degrees. Everything else is
+steeper than 40 degrees or wood; the summits (up to 273 m) cannot be climbed.
+
+The land comes from ridges and valleys that were drawn by hand, then twenty steps of erosion and cliff bands. The rock is the
+generator of the gorge's walls with other seeds, less moss and a lighter stone (`Models/FalwynRing/Berg`): two summits that
+stand free on all sides, two slabs, the arch and the two-step fall. The plants are nodes in `RingLand` (`berg(g)`) with the
+controls `BergWood`, `BergGlade`, `BergMeadow` and `BergScree`.
+
+- **From far away only the terrain is drawn.** Models and trees end with the loaded pages. The ground inside a summit model has
+  the same outline as the model, so the peak looks the same from 2 km and from 200 m, and the wood is painted into the vertex
+  colours of the slopes.
+- **A peak is a group, never a cone.** Single round cones looked like hats on a hill. Three to five tops of different height that
+  touch each other, with edges that run down into the crest, read as a mountain.
+- **Seat a slab by its real lower edge.** Slabs lean back as far as the slope does, otherwise a gap opens behind them. In front the
+  ground falls away, and a guessed depth left dark gaps under every third slab. The generator now tries places and angles for
+  each slab, lowers it until its whole lower edge is in the ground, and takes the one that shows most of its front.
+- **No tree near a way that is meant for looking.** The lowest branches of an old spruce reach out 5 m. Old spruces keep 9.5 m from the way,
+  above 100 m the wood keeps 20 m, and five wedges from the viewpoints stay free of trees.
+- **A brook that joins another one follows the ground.** The river tool allowed 7 % of fall before a junction, on the whole
+  length. It cut a gorge of 17 m into the valley. It now takes the slope of the ground where that is steeper
+  (`kSteepGroundGain` in `river_network.cpp`).
+
+Frame times at 2560 x 1440 (median of three rounds, ms), against the market square of Haven (21.3 GPU, 20.6 CPU in the same run):
+
+| | Valley mouth | Pool | Path below the arch | Tarn | High pasture | Shoulder | Saddle | Arch | From the Nordstraße | From the south |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPU | 14.4 | 11.9 | 11.1 | 10.0 | 7.0 | 12.4 | 8.8 | 9.0 | 15.0 | 9.2 |
+| CPU | 16.3 | 13.3 | 13.8 | 12.3 | 7.7 | 16.9 | 10.3 | 11.5 | 17.8 | 11.2 |
+
+A figure walked the path, to the pool and to the tarn in the client with collision and real servers and arrived everywhere
+without getting stuck.
+
 ## Frame times
 
 GPU time in ms, measured on 2026-12-26 with `mmo_edit --capture-view … --frames 90` at 2560x1440 on an RTX 2080 Ti: the median
