@@ -998,6 +998,10 @@ namespace mmo
 		/// @return The viewpoint, or nothing if the target has no height and there is no terrain below it.
 		[[nodiscard]] std::optional<EditorViewpoint> AimViewpoint(const CaptureShot& shot);
 
+		/// @brief Moves the camera to a viewpoint, loads what is around it and draws it once. World models only have
+		///        their collision once they were drawn.
+		void LoadSurroundings(const EditorViewpoint& viewpoint);
+
 		/// @brief Sets how many pages around the camera the distant terrain covers (0 turns it off).
 		void SetFarTerrainRadius(uint32 radius) { m_farTerrainRadius = std::min<uint32>(radius, 16); }
 
@@ -1018,6 +1022,9 @@ namespace mmo
 		/// @brief Makes CaptureViewpoint draw every view this many times more and write the mean CPU and GPU times
 		///        of its passes, in milliseconds, into a JSON file next to the picture (0: no measurement).
 		void SetCaptureTimedFrames(const uint32 frames) { m_captureTimedFrames = frames; }
+
+		/// @brief Makes CaptureViewpoint advance these animations with every frame it draws.
+		void SetCaptureAnimations(std::vector<AnimationState*> animations) { m_captureAnimations = std::move(animations); }
 
 		/// @brief Gets how many pages around the camera the distant terrain covers.
 		[[nodiscard]] uint32 GetFarTerrainRadius() const { return m_farTerrainRadius; }
@@ -1324,6 +1331,7 @@ namespace mmo
 		bool m_captureFoliageLods = false;
 		/// How far captures draw placed plants, 0 = unlimited (see SetCapturePlantDistance).
 		float m_capturePlantDistance = 0.0f;
+		std::vector<AnimationState*> m_captureAnimations;
 
 		/// Number of frames captures measure (see SetCaptureTimedFrames).
 		uint32 m_captureTimedFrames = 0;

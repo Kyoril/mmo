@@ -13,6 +13,7 @@ namespace mmo
 {
 	namespace proto
 	{
+		class MapEntry;
 		class Project;
 	}
 
@@ -41,6 +42,11 @@ namespace mmo
 		};
 	}
 	typedef capture_target_result::Type CaptureTargetResult;
+
+	/// @brief Finds the map that a world belongs to.
+	/// @param worldName Name of the world's folder.
+	/// @return nullptr if no map uses it.
+	[[nodiscard]] const proto::MapEntry* FindCaptureMap(const proto::Project& project, const String& worldName);
 
 	/// @brief Reads a shot: `{"target": {"creature": id, "index": n} | {"object": id, "index": n} | {"areaTrigger": id} |
 	///        {"point": [x, z]} | {"point": [x, y, z]}, "distance", "yaw", "pitch", "time"}` with angles in degrees.

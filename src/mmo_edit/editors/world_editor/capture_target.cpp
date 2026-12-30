@@ -30,6 +30,19 @@ namespace mmo
 		}
 	}
 
+	const proto::MapEntry* FindCaptureMap(const proto::Project& project, const String& worldName)
+	{
+		for (const auto& entry : project.maps.getTemplates().entry())
+		{
+			if (entry.directory() == worldName)
+			{
+				return &entry;
+			}
+		}
+
+		return nullptr;
+	}
+
 	CaptureTargetResult ReadCaptureShot(const std::filesystem::path& path, const proto::Project& project, const String& worldName, CaptureShot& out_shot)
 	{
 		std::ifstream file(path);
@@ -56,15 +69,7 @@ namespace mmo
 		out_shot.aim.pitchDegrees = std::clamp(number(shot, "pitch", -15.0f), -89.0f, 89.0f);
 		out_shot.timeOfDay = std::clamp(number(shot, "time", 0.5f), 0.0f, 0.999f);
 
-		const proto::MapEntry* map = nullptr;
-		for (const auto& entry : project.maps.getTemplates().entry())
-		{
-			if (entry.directory() == worldName)
-			{
-				map = &entry;
-				break;
-			}
-		}
+		const proto::MapEntry* map = FindCaptureMap(project, worldName);
 
 		const nlohmann::json& target = shot["target"];
 		const uint32 index = id(target, "index").value_or(0);

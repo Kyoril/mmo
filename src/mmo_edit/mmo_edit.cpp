@@ -121,6 +121,8 @@
 #include "entities_to_world_model_job.h"
 #include "placement_reach_job.h"
 #include "particle_benchmark_job.h"
+#include "editors/world_editor/capture_spawns.h"
+#include "figure_capture_job.h"
 #include "particle_capture_job.h"
 #include "editors/mesh_editor/mesh_editor_instance.h"
 #include "editors/color_curve_editor/color_curve_editor.h"
@@ -824,6 +826,30 @@ int main(int argc, char* arg[])
 				break;
 			}
 
+			if (std::string(args[i]) == "--capture-figures")
+			{
+				// `--capture-figures <job.json>` renders creatures and dressed characters to pictures (see
+				// figure_capture_job.h; exit code 3 if one does not exist, 1 on other failures). The log lies next
+				// to the job as <job>.log.
+				static std::ofstream figureLog(i + 1 < argCount ? std::string(args[i + 1]) + ".log" : "capture_figures.log",
+					std::ios::out | std::ios::trunc);
+				static std::mutex figureLogMutex;
+				mmo::g_DefaultLog.signal().connect([](const mmo::LogEntry& entry)
+				{
+					std::scoped_lock lock{ figureLogMutex };
+					figureLog << entry.message << std::endl;
+				});
+
+				if (missingArgs(i, 1, "--capture-figures <job.json>"))
+				{
+					break;
+				}
+
+				const auto result = mmo::CaptureFiguresJob(args[i + 1], project, config.clientDataPath);
+				PostQuitMessage(result == mmo::capture_target_result::Ok ? 0 : result == mmo::capture_target_result::Missing ? 3 : 1);
+				break;
+			}
+
 			if (std::string(args[i]) == "--benchmark-particles")
 			{
 				// `--benchmark-particles <job.json>` measures what particle effects cost per frame
@@ -1112,7 +1138,7 @@ int main(int argc, char* arg[])
 				// mmo_edit --capture-view <world.hwld> --view <x,y,z,yaw,pitch[,fov[,time]]> --out <file.png>
 				//          [--view ... --out ...] [--size <w>x<h>] [--grass] [--fog] [--prepass] [--far-radius <pages>] [--warmup <frames>]
 				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>] [--foliage-lods] [--plant-distance <m>]
-				//          [--aim <shot.json> instead of --view: names a target, see ReadCaptureShot; exit code 3 if it is not on the map] [--repeatable]
+				//          [--aim <shot.json> instead of --view: names a target, see ReadCaptureShot; exit code 3 if it is not on the map] [--repeatable] [--spawns <m>]
 				//          [--no-light-beams] [--fog-quality <level>] [--frames <n>: measures the frame times, see SetCaptureTimedFrames]
 				// Renders each viewpoint of the world into a PNG, for comparing a zone against concept art.
 				// --fog-history and --fog-debug mirror gxVolumetricFogHistory and gxAtmosphereDebug. With --warmup 0 the
@@ -1124,6 +1150,7 @@ int main(int argc, char* arg[])
 				// --no-light-beams mirrors gxLightBeams 0, --fog-quality mirrors gxAtmosphereQuality.
 				// --repeatable moves water, wind and effects by fixed steps with fixed random numbers, so that two runs give
 				// the same picture; effects like smoke need some --warmup to rise.
+				// --spawns adds the creatures and objects within <m> metres of the first viewpoint, looking like in the client.
 				// --collision draws the collision within <radius> m of the camera as a translucent overlay.
 				static std::ofstream captureLog("capture_view.log", std::ios::out | std::ios::trunc);
 				static std::mutex captureLogMutex;
@@ -1160,6 +1187,7 @@ int main(int argc, char* arg[])
 				bool lightBeams = true;
 				int fogQuality = -1;
 				float collisionRadius = 0.0f;
+				float spawnRadius = 0.0f;
 				float fogHistory = 0.0f;
 				int fogDebug = 0;
 				uint32 settle = 0;
@@ -1212,6 +1240,10 @@ int main(int argc, char* arg[])
 					else if (arg == "--fog")
 					{
 						fog = true;
+					}
+					else if (arg == "--spawns" && hasValue)
+					{
+						spawnRadius = static_cast<float>(std::atof(args[++j]));
 					}
 					else if (arg == "--repeatable")
 					{
@@ -1309,6 +1341,22 @@ int main(int argc, char* arg[])
 						const auto aimed = world->AimViewpoint(shot);
 						captured = aimed.has_value();
 						views.assign(aimed ? 1 : 0, aimed.value_or(mmo::EditorViewpoint{}));
+					}
+					if (captured && spawnRadius > 0.0f)
+					{
+						const auto* map = mmo::FindCaptureMap(project, std::filesystem::path(args[i + 1]).stem().string());
+						mmo::ClientLooks looks;
+						captured = map && looks.Load(config.clientDataPath);
+						if (captured)
+						{
+							world->LoadSurroundings(views[0]);
+							world->SetCaptureAnimations(mmo::AddCaptureSpawns(*world->GetCamera().GetScene(), project, looks, *map, views[0].position, spawnRadius, aimFile.empty() ? nullptr : &shot.aim.target));
+						}
+						else
+						{
+							ELOG("--capture-view: --spawns needs a map and the client's data");
+							views.clear();
+						}
 					}
 					for (size_t v = 0; v < views.size(); ++v)
 					{

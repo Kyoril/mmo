@@ -2493,6 +2493,10 @@ namespace mmo
 				UpdateEnvironment(frameTime);
 			}
 			UpdateOcean();
+			for (AnimationState* animation : m_captureAnimations)
+			{
+				animation->AddTime(frameTime);
+			}
 
 			gx.Reset();
 			gx.SetViewport(0, 0, width, height, 0.0f, 1.0f);
@@ -2613,6 +2617,15 @@ namespace mmo
 		return written;
 	}
 
+	void WorldEditorInstance::LoadSurroundings(const EditorViewpoint& viewpoint)
+	{
+		SetViewpoint(viewpoint);
+		WaitForStreaming(120.0f);
+		m_camera->InvalidateView();
+		GraphicsDevice::Get().Reset();
+		m_deferredRenderer->Render(m_scene, *m_camera);
+	}
+
 	std::optional<EditorViewpoint> WorldEditorInstance::AimViewpoint(const CaptureShot& shot)
 	{
 		constexpr float aboveGround = 1.2f;
@@ -2639,12 +2652,8 @@ namespace mmo
 			aim.target.y = *height + aboveGround;
 		}
 
-		// World models only have their collision once they were drawn
 		viewpoint.position = aim.target;
-		SetViewpoint(viewpoint);
-		m_camera->InvalidateView();
-		GraphicsDevice::Get().Reset();
-		m_deferredRenderer->Render(m_scene, *m_camera);
+		LoadSurroundings(viewpoint);
 
 		std::vector<Vector3> vertices;
 		std::vector<uint32> indices;
