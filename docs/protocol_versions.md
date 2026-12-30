@@ -4,8 +4,8 @@ Two constants describe what a binary can say on the wire:
 
 | Constant | Defined in | Current |
 |---|---|---|
-| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 24 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 60 |
+| `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 25 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 61 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -104,6 +104,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 25 | 2026-12-30 | The client payload inside the realm->world `BugReport` starts with a uint8 `bug_report_kind` (game 61) |
 | 24 | 2026-12-26 | A new hub takes over workers and world nodes: `realm_link_packet::Resume` of who logs in has uint64 number behind the hub token. New `world_realm_packet::NodeReport` (node to hub, in parts): uint8 isLast, then four lists with a uint32 count: links (uint16 worker, uint64 link, 32 bytes secret), instances (16 bytes id, uint32 map), characters (uint64 character, uint16 worker, stay), kept stays (uint64 character, stay); a stay is as in `KeptStay`. `realm_world_packet::KeptSavesDone` has uint64 session number behind the `KeptStay` |
 | 23 | 2026-12-25 | A map change asks for its place first: world->realm `TeleportRequest` has uint32 number behind the character id and only asks; realm->world `TeleportAnswer` (uint64 character, uint32 number, uint8 isGranted) appended; a mail is a kept save: world->realm `MailDraft` starts with uint64 save, uint64 character, and the draft has uint64 id in place of the sender, realm->world `MailDraftResult` has uint64 save behind the character |
 | 22 | 2026-12-25 | Confirmed saves: `CharacterData`, `QuestData`, `SaveInventoryItems`, `DeleteInventoryItems` and `PetData` (world->realm) start with uint64 save, the inventory packets lose their operation id; realm->world `SaveDone` instead of `InventoryOperationResult`; `PlayerCharacterJoin` has uint64 session and uint32 stay behind the character data; `WorkerLinkLost` lists what the node keeps; new realm->world `WriteKept`, `ForgetKept`, `KeptSavesDone` and world->realm `KeptSaves`, `KeptWritten` |
@@ -133,6 +134,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 61 | 2026-12-30 | Feedback hub: the client `BugReport` payload starts with a uint8 `bug_report_kind` (0 problem, 1 wish), what the player chose in the window |
 | 60 | 2026-12-25 | `world_notice::ServicesUnavailable` (2) and `NoPlace` (3): what the player asked for is not possible now, or there is no place on the map they wanted to go to. No packet changes |
 | 59 | 2026-12-24 | Field visibility: object updates and creation blocks of units and players carry only the fields their receiver may see (see [field-visibility.md](field-visibility.md)), creation blocks 0 for the others. Clients redraw another player's equipment on changes of its `VisibleItem` fields instead of its inventory slots, which they are no longer sent. `VisibleItem1_CREATOR` no longer shares its index with `TalentPoints`, which moves it and every later player field up by one |
 | 58 | 2026-12-24 | No change on the wire: `FieldMap` keeps its change marks in as many words as the object has fields. The bump is only there because `field_map.h` belongs to the fingerprinted files; the tests in `test_field_map.cpp` compare the bytes with ones built by hand |

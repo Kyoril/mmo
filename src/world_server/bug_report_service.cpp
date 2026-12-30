@@ -101,11 +101,12 @@ namespace mmo
 			return game::bug_report_result::Disabled;
 		}
 
-		if (payload.subjectType >= game::bug_report_subject::Count_ ||
+		if (payload.kind >= game::bug_report_kind::Count_ ||
+			payload.subjectType >= game::bug_report_subject::Count_ ||
 			IsBlank(payload.comment) ||
 			CountUtf8Characters(payload.comment) > MaxCommentCharacters)
 		{
-			WLOG("Rejected bug report from " << reporter.characterName << ": invalid subject or comment");
+			WLOG("Rejected bug report from " << reporter.characterName << ": invalid kind, subject or comment");
 			return game::bug_report_result::Invalid;
 		}
 
@@ -129,7 +130,7 @@ namespace mmo
 
 		const std::string body = SerializeBugReportDocument(document);
 
-		ILOG("Queued bug report from " << reporter.characterName << " about " << game::GetBugReportSubjectName(payload.subjectType) << " " << payload.subjectId);
+		ILOG("Queued bug report (" << game::GetBugReportKindName(payload.kind) << ") from " << reporter.characterName << " about " << game::GetBugReportSubjectName(payload.subjectType) << " " << payload.subjectId);
 
 		if (!m_uploader->Enqueue(body))
 		{

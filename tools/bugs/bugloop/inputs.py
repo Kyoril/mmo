@@ -78,11 +78,18 @@ def _triage_text(verdict):
 	return json_text({key: verdict.get(key) for key in ("category", "severity", "component", "observed", "expected_claim")})
 
 
+def report_kind(bug):
+	"""What the player chose in the feedback window. Reports without a kind (older servers, older
+	API) and values nobody knows count as problems, which is what every report used to be."""
+	return "wish" if bug.get("kind") == "wish" else "problem"
+
+
 def build_triage_input(bug, related, nonce=None):
 	nonce = nonce or new_nonce()
 	metadata = {
 		"bugId": bug.get("_id"),
 		"createdAt": bug.get("createdAt"),
+		"kind": report_kind(bug),
 		"subject": bug.get("subject") or {},
 		"serverBuild": bug.get("serverBuild", ""),
 		"worldNode": bug.get("worldNode", ""),
