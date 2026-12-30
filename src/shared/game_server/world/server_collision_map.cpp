@@ -686,6 +686,8 @@ namespace mmo
 			<< " with collision), " << wmoCount << " WMO entities (" << wmoWithCollision
 			<< " with collision), " << readFailCount << " read failures");
 
+		BuildIndex();
+
 		if (m_instances.empty())
 		{
 			WLOG("ServerCollisionMap: no collision instances for map '" << mapName << "'");
@@ -720,6 +722,16 @@ namespace mmo
 		/// plane, and a closed door must block sight from the far side as well.
 		constexpr RaycastFlags s_staticRayFlags = raycast_flags::IgnoreBackface;
 		constexpr RaycastFlags s_dynamicRayFlags = raycast_flags::None;
+
+		/// The area a ray passes through, a little larger than exact: the index only selects what the exact tests
+		/// look at, so it must never leave out what they would hit because of a rounding error.
+		AABB getRayArea(const Vector3& from, const Vector3& to)
+		{
+			constexpr float margin = 0.1f;
+			return AABB(
+				Vector3(std::min(from.x, to.x) - margin, std::min(from.y, to.y) - margin, std::min(from.z, to.z) - margin),
+				Vector3(std::max(from.x, to.x) + margin, std::max(from.y, to.y) + margin, std::max(from.z, to.z) + margin));
+		}
 
 		/// Tests a single collision instance for any intersection with the given world ray.
 		bool instanceBlocksRay(const CollisionInstance& inst, const Ray& worldRay, const Vector3& from, const Vector3& to,
@@ -786,6 +798,17 @@ namespace mmo
 		}
 	}
 
+	void ServerCollisionMap::BuildIndex()
+	{
+		std::vector<AABB> bounds;
+		bounds.reserve(m_instances.size());
+		for (const CollisionInstance& instance : m_instances)
+		{
+			bounds.push_back(instance.worldBounds);
+		}
+		m_index.Build(bounds);
+	}
+
 	bool ServerCollisionMap::LineOfSight(const Vector3& from, const Vector3& to) const
 	{
 		if (m_instances.empty() && m_dynamicInstances.empty() && !m_sharedStatic)
@@ -805,9 +828,15 @@ namespace mmo
 			return false; // blocked by shared static geometry
 		}
 
-		for (const auto& inst : m_instances)
+		const auto isClear = [&](const size_t index) { return !instanceBlocksRay(m_instances[index], worldRay, from, to, s_staticRayFlags); };
+		if (!m_index.Visit(getRayArea(from, to), isClear))
 		{
-			if (instanceBlocksRay(inst, worldRay, from, to, s_staticRayFlags))
+			return false; // blocked
+		}
+
+		for (size_t i = m_index.GetCount(); i < m_instances.size(); ++i)
+		{
+			if (!isClear(i))
 			{
 				return false; // blocked
 			}
@@ -859,9 +888,22 @@ namespace mmo
 			}
 		}
 
-		for (const auto& inst : m_instances)
+		// In the order of the instances: of two hits at the same distance the first one counts.
+		std::vector<uint32> nearby;
+		m_index.Visit(getRayArea(from, to), [&nearby](const uint32 index)
 		{
-			intersectInstanceEx(inst, worldRay, from, to, worldLen, s_staticRayFlags, closestWorldT, hitPoint, blocked);
+			nearby.push_back(index);
+			return true;
+		});
+		std::ranges::sort(nearby);
+		for (const uint32 index : nearby)
+		{
+			intersectInstanceEx(m_instances[index], worldRay, from, to, worldLen, s_staticRayFlags, closestWorldT, hitPoint, blocked);
+		}
+
+		for (size_t i = m_index.GetCount(); i < m_instances.size(); ++i)
+		{
+			intersectInstanceEx(m_instances[i], worldRay, from, to, worldLen, s_staticRayFlags, closestWorldT, hitPoint, blocked);
 		}
 
 		for (const auto& [handle, dyn] : m_dynamicInstances)

@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "bounds_tree.h"
 #include "base/non_copyable.h"
 #include "math/aabb.h"
 #include "math/aabb_tree.h"
@@ -33,7 +34,7 @@ namespace mmo
 	/// @brief Loads world collision geometry and provides fast per-entity ray testing.
 	///
 	/// Each mesh's AABBTree is loaded once and shared by all instances that reference it.
-	/// A LOS ray is first tested against each entity's world-space AABB; only entities
+	/// A LOS ray is tested against the world-space AABBs of the entities near it (BoundsTree); only entities
 	/// whose AABB is intersected have their local-space AABBTree tested, with the ray
 	/// transformed into local space first.
 	///
@@ -137,6 +138,10 @@ namespace mmo
 		///         triangle is below it, otherwise a new filtered tree.
 		static std::shared_ptr<AABBTree> MakeFoliageLineOfSightTree(const std::shared_ptr<AABBTree>& tree);
 
+		/// @brief Makes rays find the static instances added so far without testing each of them. Those added later are
+		/// tested one by one. Changes no result, only the time a ray takes. Done after loading a map.
+		void BuildIndex();
+
 	private:
 		/// Loads just the COLL chunk from a .mesh file into a shared AABBTree.
 		/// Returns nullptr if the file has no collision tree.
@@ -208,6 +213,9 @@ namespace mmo
 		/// Static geometry shared by every instance of the map. Null for a standalone map.
 		std::shared_ptr<const ServerCollisionMap> m_sharedStatic;
 		std::vector<CollisionInstance> m_instances;
+
+		/// Finds the instances near a ray. Covers the first ones of m_instances, see BuildIndex.
+		BoundsTree m_index;
 		std::map<uint64, DynamicInstance> m_dynamicInstances;
 		uint64 m_nextDynamicHandle { 1 };
 
