@@ -165,6 +165,11 @@ gives up, so parts that look the same in both do not change at all. The share tr
 (`instance_coverage` in `mesh_instance_data.h`) and only materials of type Masked know it, in every pass including shadows
 and the depth pre-pass. Opaque trunks change in the middle of it. A teleport or a camera cut changes the levels at once.
 
+A cell has one object (`FoliageChunk`) for every mesh, level and submesh in it, and every pass visits every object of the scene
+that is in view. Only the levels that draw something are therefore part of the scene (`InstancedFoliage::UpdateChunksInScene`);
+the others return when a plant changes to them. In a wood that is a third of them. The coarsest level always stays, because the
+shadow map of the fog draws every plant with it.
+
 To look at it without the client, `mmo_edit --capture-view ... --foliage-lods` draws the levels like the client.
 `--plant-distance 600` also leaves out plants as far away as the client does on High; without it they are drawn as on Ultra. With
 `--warmup 0 --settle 60` and a list of viewpoints that lie a step apart, the pictures are consecutive frames.
