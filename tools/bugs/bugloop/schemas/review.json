@@ -9,8 +9,10 @@
 		"advisory_notes": {"type": "array", "items": {"type": "string"}},
 		"summary": {"type": "string"},
 		"design_question": {"type": "string"},
+		"design_recommendation": {"type": "string"},
+		"design_ship_as_is": {"type": "boolean"},
 		"guidance_followed": {"type": "boolean"}
 	},
-	"required": ["fixes_symptom", "expected_source_supported", "reduces_security", "out_of_scope_changes", "blocking_issues", "advisory_notes", "summary", "design_question", "guidance_followed"],
+	"required": ["fixes_symptom", "expected_source_supported", "reduces_security", "out_of_scope_changes", "blocking_issues", "advisory_notes", "summary", "design_question", "design_recommendation", "design_ship_as_is", "guidance_followed"],
 	"additionalProperties": false
 }

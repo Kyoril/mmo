@@ -126,9 +126,10 @@ ECONOMY_WORDS = ("xp(?!(?-i:[a-z]))", "experience", "reward", "money", "gold", "
 # A camel-anchored economy word, or one buried in a lowercase protobuf accessor (minlevelxp(), rewardmoney()).
 ECONOMY = re.compile(_word_pattern(ECONOMY_WORDS) + r"|(?<!\w)[a-z0-9_]*(?:xp|" + "|".join(ECONOMY_WORDS[1:]) + r")\s*\(")
 SENSITIVE = re.compile(
-	r"gm_?level|game_?master|mmo_with_dev_commands|cheat|rate_?limit|protocol_?version"
-	r"|packetparseresult::(disconnect|block)|is_?admin",
+	r"gm_?level|game_?master|mmo_with_dev_commands|cheat|rate_?limit|protocol_?version|is_?admin",
 	re.IGNORECASE)
+# What a packet handler answers to bad input. Adding one is ordinary; removing one is a removed rejection path.
+PACKET_REJECTION = re.compile(r"packetparseresult::(disconnect|block)", re.IGNORECASE)
 CHECK_STEMS = r"(Check|Can|Allow|Valid|Verify|Permi|Is)"
 CHECK_FUNCTION = re.compile(r"\b\w*" + CHECK_STEMS + r"\w*\s*\(")
 CHECK_CALL = re.compile(r"\b\w*(Check|Can|Allow|Valid|Verify|Permi|Has|Is)\w*\s*\(")
@@ -412,6 +413,10 @@ def _line_reasons(hunk):
 		if SENSITIVE.search(line):
 			reasons.append("{}: touches a security-sensitive identifier: {}".format(path, _short(line)))
 			break
+	for line in hunk.removed + hunk.added:
+		if PACKET_REJECTION.search(line):
+			reasons.append("{}: touches a packet rejection: {}".format(path, _short(line)))
+			break
 	if CHECK_FUNCTION.search(hunk.context) and any(RETURN_TRUE.search(line) for line in hunk.added):
 		reasons.append("{}: a check function now returns true ({})".format(path, hunk.context[:80]))
 	lua = path.lower().endswith(".lua")
@@ -465,8 +470,8 @@ def _window(lines, start, count):
 
 
 def _surrounding_reasons(hunk, load_data, cache):
-	"""An insertion (#if 0, an early return, a goto) can disable a check without touching it, so any
-	code edit close to a security-sensitive check is reviewed by a human."""
+	"""An insertion (#if 0, an early return, a goto) can disable a check without touching it, so a human
+	reviews any code edit close to a permission check; other checks are pointed out to the reviewer."""
 	path = hunk.path
 	if load_data is None:
 		return ["{}: cannot inspect surrounding code (no loader)".format(path)]
@@ -487,13 +492,16 @@ def _surrounding_reasons(hunk, load_data, cache):
 		sides.append((before, hunk.old_start, hunk.old_count, "before"))
 	if not hunk.deleted_file:
 		sides.append((after, hunk.new_start, hunk.new_count, "after"))
+	near = []
 	for lines, start, count, side in sides:
 		if lines is None:
 			return ["{}: cannot inspect surrounding code ({} side missing)".format(path, side)]
 		for line in _window(lines, start, count):
-			if SENSITIVE.search(line) or NEAR_CHECK.search(line):
-				return ["{}: edit near a security-sensitive check: {}".format(path, _short(line))]
-	return []
+			if SENSITIVE.search(line):
+				return ["{}: edit near a permission check: {}".format(path, _short(line))]
+			if NEAR_CHECK.search(line):
+				near.append("{}: edit near a check: {}".format(path, _short(line)))
+	return near[:1]
 
 
 def _hunk_reasons(hunks, listed, load_data):
@@ -565,31 +573,31 @@ def is_production(path):
 	return not _is_test(path)
 
 
-# Findings that point the reviewer at something but do not park a fix on their own; the review and
-# the gate decide. Since 2026-10-17 they caused most parks (tuned values and numeric conditions 66,
-# the allow-list and file types 42), and the maintainer shipped those fixes as they were. Protected
-# paths, security-sensitive edits, server-side reward and economy logic and economy data, size
-# limits, file types in test folders (the gate compiles and runs them) and preprocessor directives
-# keep parking: an ordinary #include or #pragma once never raises one (_harmless_directive); what
-# is left are shapes like `#define private public` or `#if 0` around a check.
-ADVISORY_FINDINGS = re.compile(r": (changed a tuned value|changed a numeric condition|outside the auto-ship allow-list)(:|$)")
-FILE_TYPE_FINDING = ": file type not allowed to auto-ship here"
+# Findings that point the reviewer at something but do not park a fix on their own; the review, the
+# proof and the gate decide. Since 2026-12-30 (the maintainer's decision: of 81 parked tickets 66 had
+# shipped and 2 were discarded) that includes reward and economy logic, the numbers of the game data and
+# code close to an ordinary check. Protected paths, security-sensitive identifiers (GM level, protocol version,
+# ...) and code close to one, weakened checks in server code, size limits, file types in test folders (the gate compiles and
+# runs them) and preprocessor directives keep parking: an ordinary #include or #pragma once never raises
+# one (_harmless_directive); what is left are shapes like `#define private public` or `#if 0` around a check.
+ADVISORY_FINDINGS = ("changed a tuned value: ", "changed a numeric condition: ", "outside the auto-ship allow-list",
+	"touches reward or economy logic: ", "non-text change in economy data: ", "added an early return: ",
+	"edit near a check: ", "touches a packet rejection: ")
+# A client that checks less cheats nobody: the server decides.
+CLIENT_ADVISORY_FINDINGS = ("removed a check condition: ", "removed a rejection path: ")
+CLIENT_ROOTS = ("src/mmo_client/", "src/shared/game_client/", "src/shared/frame_ui/", "data/client/Interface/")
+FILE_TYPE_FINDING = "file type not allowed to auto-ship here"
 # Client data cannot cheat the server: a changed client data file is a note for the reviewer.
 CLIENT_DATA_PREFIX = "data/client/"
 
 
-# Server files whose numbers are economy: a tuned value or numeric condition there keeps parking,
-# even without an economy word on the line (`if (count > 1)` in loot_instance.cpp).
-ECONOMY_PATH = re.compile(r"loot|reward|vendor|quest|xp|experience|money|gold|price|trade|auction|honor|reputation"
-	r"|drop|credit|level|talent|trainer|inventory|mail|bank", re.IGNORECASE)
-
-
 def is_advisory(reason):
 	path, _, finding = reason.partition(": ")
-	if ADVISORY_FINDINGS.search(reason):
-		tuned = finding.startswith(("changed a tuned value", "changed a numeric condition"))
-		return not (tuned and path.startswith(SERVER_ROOTS) and ECONOMY_PATH.search(path.rsplit("/", 1)[-1]))
-	if reason.endswith(FILE_TYPE_FINDING):
+	if finding.startswith(ADVISORY_FINDINGS):
+		return True
+	if finding.startswith(CLIENT_ADVISORY_FINDINGS):
+		return path.startswith(CLIENT_ROOTS)
+	if finding == FILE_TYPE_FINDING:
 		return not _is_test(path)
 	return path.startswith(CLIENT_DATA_PREFIX) and finding == "binary file changed"
 

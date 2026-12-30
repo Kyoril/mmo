@@ -127,7 +127,18 @@ class FixTests(unittest.TestCase):
 class ReviewTests(unittest.TestCase):
 	GOOD = {"fixes_symptom": True, "expected_source_supported": True, "reduces_security": False,
 		"out_of_scope_changes": False, "blocking_issues": [], "summary": "ok",
-		"design_question": "", "guidance_followed": True}
+		"design_question": "", "design_recommendation": "", "design_ship_as_is": True, "guidance_followed": True}
+
+	def test_design_question_with_a_recommendation(self):
+		asked = dict(self.GOOD, design_question="Switch to the new player?", design_recommendation="No, keep the first.")
+		self.assertEqual(verdicts.review_blockers(asked), [])
+		rebuild = verdicts.review_blockers(dict(asked, design_ship_as_is=False))
+		self.assertEqual(len(rebuild), 1)
+		self.assertIn("build the recommended answer instead: No, keep the first.", rebuild[0])
+		for unanswered in (dict(asked, design_recommendation=" "), dict(asked, design_recommendation="", design_ship_as_is=False)):
+			self.assertIn("review: design question", verdicts.review_blockers(unanswered)[0])
+		del asked["design_ship_as_is"]
+		self.assertIn("review: design question", verdicts.review_blockers(asked)[0])
 
 	def test_design_question_blocks(self):
 		review = dict(self.GOOD, design_question="Should assist chain beyond one level?")

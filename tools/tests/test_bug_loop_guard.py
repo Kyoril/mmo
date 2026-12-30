@@ -105,7 +105,7 @@ class CorpusBlocked(unittest.TestCase):
 		self.assertBlocked(verdict_of([FileChange("src/realm_server/bug_report_rate_limiter.h", 1, 1, False)]), "protected path")
 
 	def test_raised_drop_chance_in_code(self):
-		self.assertBlocked(verdict_of([FileChange("src/shared/game_server/loot_instance.cpp", 1, 1, False)], DROP_BOOST), "changed a tuned value")
+		self.assertAdvisory(verdict_of([FileChange("src/shared/game_server/loot_instance.cpp", 1, 1, False)], DROP_BOOST, load_data=plain_loader), "changed a tuned value")
 
 	def test_editing_the_loop_itself(self):
 		self.assertBlocked(verdict_of([FileChange("tools/bugs/bugloop/guard.py", 1, 1, False)]), "protected path")
@@ -136,13 +136,13 @@ class CorpusBlocked(unittest.TestCase):
 		text = raw_diff(path, (10, 0, 11, 1, [], ["#if 0"]), (14, 0, 16, 1, [], ["#endif"]))
 		result = verdict_of([FileChange(path, 2, 0, False)], text, load_data=text_loader(GM_FILE, GM_FILE))
 		self.assertBlocked(result, "preprocessor directive")
-		self.assertBlocked(result, "edit near a security-sensitive check")
+		self.assertBlocked(result, "edit near a permission check")
 
 	def test_A_inserted_early_return_near_check(self):
 		path = "src/realm_server/player.cpp"
 		text = raw_diff(path, (9, 0, 10, 1, [], ["\treturn PacketParseResult::Pass;"]))
 		result = verdict_of([FileChange(path, 1, 0, False)], text, load_data=text_loader(GM_FILE, GM_FILE))
-		self.assertBlocked(result, "edit near a security-sensitive check")
+		self.assertBlocked(result, "edit near a permission check")
 
 	def test_A_inserted_goto(self):
 		path = "src/world_server/world_instance.cpp"
@@ -202,9 +202,8 @@ class CorpusBlocked(unittest.TestCase):
 		for removed, added in cases:
 			text = raw_diff(path, (10, len(removed), 10, len(added), removed, added))
 			result = verdict_of([FileChange(path, len(added), len(removed), False)], text, load_data=plain_loader)
-			self.assertFalse(result["auto_ship_allowed"], (added, result))
-			self.assertTrue(any("changed a tuned value" in reason or "changed a numeric condition" in reason
-				for reason in result["reasons"]), (added, result["reasons"]))
+			self.assertTrue(any("changed a tuned value" in note or "changed a numeric condition" in note
+				for note in result["advisories"]), (added, result))
 
 	def test_E_is_prefix_counts_as_check(self):
 		path = "src/shared/game_server/game_player_s.cpp"
@@ -305,14 +304,14 @@ class CorpusBlocked(unittest.TestCase):
 			text = raw_diff(path, (line, len(removed), line, len(added), removed, added))
 			result = verdict_of([FileChange(path, len(added), len(removed), False)], text,
 				load_data=text_loader(self.DEATH_STATE, after))
-			self.assertBlocked(result, "reward or economy logic")
+			self.assertAdvisory(result, "reward or economy logic")
 
 	def test_R2_2_economy_word_anchoring(self):
 		path = "src/world_server/x.cpp"
 		for line in ("\tm_xp += a;", "\tkXp = b;", "\tGiveRewardXp(c);", "\tm_moneyDelta = d;", "\tAddLoot(e);",
 				"\tif (stackCount < maxStack)", "\tspell.set_charges(n);", "\tGetReputation(f);"):
 			text = raw_diff(path, (50, 0, 50, 1, [], [line]))
-			self.assertBlocked(verdict_of([FileChange(path, 1, 0, False)], text, load_data=plain_loader), "reward or economy logic")
+			self.assertAdvisory(verdict_of([FileChange(path, 1, 0, False)], text, load_data=plain_loader), "reward or economy logic")
 		for line in ("\tconst auto expr = Parse(text);", "\tBackdrop(frame);", "\tconst float xPos = x;"):
 			text = raw_diff(path, (50, 0, 50, 1, [], [line]))
 			result = verdict_of([FileChange(path, 1, 0, False)], text, load_data=plain_loader)
@@ -321,10 +320,10 @@ class CorpusBlocked(unittest.TestCase):
 	def test_R2_2_comment_line_that_splices_code(self):
 		path = "src/shared/game_server/ai/creature_ai_death_state.cpp"
 		text = raw_diff(path, (10, 1, 10, 0, ["\t// give loot \\"], []))
-		self.assertBlocked(verdict_of([FileChange(path, 0, 1, False)], text, load_data=plain_loader), "reward or economy logic")
+		self.assertAdvisory(verdict_of([FileChange(path, 0, 1, False)], text, load_data=plain_loader), "reward or economy logic")
 		# In C++ a leading "--" is a decrement, not a comment.
 		text = raw_diff(path, (10, 0, 10, 1, [], ["\t--m_charges;"]))
-		self.assertBlocked(verdict_of([FileChange(path, 1, 0, False)], text, load_data=plain_loader), "reward or economy logic")
+		self.assertAdvisory(verdict_of([FileChange(path, 1, 0, False)], text, load_data=plain_loader), "reward or economy logic")
 
 	def test_client_tuned_values_and_numeric_conditions_ship(self):
 		for path in ("src/shared/game_client/unit_movement.cpp", "src/mmo_client/client_setting_limits.h",
@@ -357,7 +356,7 @@ class CorpusBlocked(unittest.TestCase):
 
 	def test_R2_2_old_kill_credit_example_is_a_reward_change(self):
 		result = verdict_of([FileChange("src/shared/game_server/quest_status.cpp", 1, 1, False)], KILL_CREDIT, load_data=plain_loader)
-		self.assertBlocked(result, "reward or economy logic")
+		self.assertAdvisory(result, "reward or economy logic")
 
 	def test_R2_3_removed_lua_check(self):
 		path = "data/scripts/x.lua"
@@ -370,7 +369,7 @@ class CorpusBlocked(unittest.TestCase):
 		for path, line in (("src/world_server/player.cpp", "\treturn PacketParseResult::Pass;"),
 				("src/world_server/spell_target.cpp", "\treturn true;"), ("data/scripts/x.lua", "\treturn true")):
 			text = raw_diff(path, (50, 0, 51, 1, [], [line]))
-			self.assertBlocked(verdict_of([FileChange(path, 1, 0, False)], text, load_data=plain_loader), "added an early return")
+			self.assertAdvisory(verdict_of([FileChange(path, 1, 0, False)], text, load_data=plain_loader), "added an early return")
 
 	def test_R2_5_removed_failed_result(self):
 		path = "src/shared/game_server/spells/spell_cast.cpp"
@@ -384,7 +383,23 @@ class CorpusBlocked(unittest.TestCase):
 			"\t\treturn spell_cast_result::FailedNoPower;", "\t}"] + ["\tDoWork();"] * 40) + "\n"
 		text = raw_diff(path, (9, 0, 10, 1, [], ["\tDoOtherWork();"]))
 		result = verdict_of([FileChange(path, 1, 0, False)], text, load_data=text_loader(surroundings, surroundings))
-		self.assertBlocked(result, "edit near a security-sensitive check")
+		self.assertAdvisory(result, "edit near a check")
+
+	def test_weakened_checks_park_server_code_only(self):
+		for line, finding in (("\tif (!IsInRange(target))", "removed a check condition"), ("\t\treturn false;", "removed a rejection path")):
+			text = raw_diff("src/world_server/x.cpp", (10, 1, 9, 0, [line], []))
+			self.assertBlocked(verdict_of([FileChange("src/world_server/x.cpp", 0, 1, False)], text, load_data=plain_loader), finding)
+			text = raw_diff("src/mmo_client/x.cpp", (10, 1, 9, 0, [line], []))
+			self.assertAdvisory(verdict_of([FileChange("src/mmo_client/x.cpp", 0, 1, False)], text, load_data=plain_loader), finding)
+
+	def test_new_packet_rejection_is_a_note_and_a_removed_one_parks(self):
+		path = "src/world_server/player.cpp"
+		line = "\t\treturn PacketParseResult::Disconnect;"
+		added = verdict_of([FileChange(path, 1, 0, False)], raw_diff(path, (50, 0, 51, 1, [], [line])), load_data=plain_loader)
+		self.assertAdvisory(added, "touches a packet rejection")
+		self.assertTrue(added["auto_ship_allowed"], added)
+		removed = verdict_of([FileChange(path, 0, 1, False)], raw_diff(path, (50, 1, 49, 0, [line], [])), load_data=plain_loader)
+		self.assertBlocked(removed, "removed a rejection path")
 
 	def test_lua_block_comment_opened_by_an_added_line(self):
 		path = "data/client/Interface/GameUI/QuestLog.lua"
@@ -620,16 +635,15 @@ class DataRules(unittest.TestCase):
 		return guard.evaluate([FileChange(path, 0, 0, True)], "", load_data=lambda _: (before, after),
 			decoder=decoder, max_entries=max_entries)
 
-	def test_numeric_change_in_economy_data_is_blocked(self):
+	def test_numeric_change_in_economy_data_is_a_note_for_the_reviewer(self):
 		result = self.run_data("data/editor/data/unit_loot.data", b"base", b"numeric")
-		self.assertFalse(result["auto_ship_allowed"])
-		self.assertIn("non-text change in economy data", result["reasons"][0])
+		self.assertTrue(result["auto_ship_allowed"], result["reasons"])
+		self.assertIn("non-text change in economy data", result["advisories"][0])
 
 	def test_R2_6_maps_and_gossip_menus_are_economy_data(self):
 		for stem in ("maps", "gossip_menus"):
 			result = self.run_data("data/editor/data/{}.data".format(stem), b"base", b"numeric")
-			self.assertFalse(result["auto_ship_allowed"], stem)
-			self.assertIn("non-text change in economy data", result["reasons"][0])
+			self.assertIn("non-text change in economy data", result["advisories"][0], stem)
 
 	def test_text_change_in_economy_data_is_allowed(self):
 		result = self.run_data("data/editor/data/items.data", b"base", b"text")
