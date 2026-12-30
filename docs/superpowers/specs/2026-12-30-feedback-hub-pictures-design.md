@@ -89,8 +89,8 @@ It answers with at most three orders or with the reason why nothing is to be see
 
 | Kind | Fields | Taken by |
 |---|---|---|
-| `window` | an existing scenario, or up to 4000 characters of scenario Lua; size | `ui_test` |
-| `place` | a creature spawn, object spawn or area trigger by id, or a map with a point; distance, yaw, pitch; time of day | `mmo_edit --capture-view` |
+| `window` | an existing scenario, or up to 4000 characters of scenario Lua; the frame it must show; size | `ui_test` |
+| `place` | map; a creature or object placed on it (by its entry id, the n-th one: spawns have no id of their own), an area trigger, or a point; distance, yaw, pitch; time of day | `mmo_edit --capture-view` |
 | `figure` | creature id, or character model with up to 12 item ids; animation; `front`, `back` or `side`; whole body or upper body | `mmo_edit --capture-figures` (new) |
 
 When looking it answers per picture: `good`; `reframe` with a new order; or `drop` with a reason. It may add a `remark` of
@@ -137,11 +137,12 @@ always drawn. The camera is framed by the figure's bounds, so before and after m
 It must use the client's own rules for item displays and appearance. They cannot be linked as they are: the client reads
 `client_data`, the editor `proto_data`, and one program must not link both. So the rules (order of dressing, customization,
 hidden and shown parts, attachments; today in `item_display_applier`, `GameUnitC` and `GamePlayerC`) move into a library that
-knows neither schema and takes plain values. Client and capture use it; the editor's two copies follow if that is cheap. The
+knows neither schema and takes either message type or plain values. Client and capture use it; the editor's two copies follow if that is cheap. The
 client must look the same afterwards.
 
 Creatures and items come from the editor data, models and item displays from the client's exported copy
-(`data/client/ClientDB`), because that copy is what players see. When the diff changes a file whose two copies differ, the
+(`data/client/ClientDB`), because that copy is what players see. The export copies the files byte for byte, so the editor reads
+them with its own types. When the diff changes a file whose two copies differ, the
 pair carries the note "Editor and client data differ".
 
 ### Creatures and objects in place pictures
