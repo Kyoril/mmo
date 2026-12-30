@@ -179,7 +179,9 @@ namespace mmo
             }
         }
 
-        if ((m_sourceSlot.IsBagBar() && !m_destSlot.IsBagBar()) || (m_sourceSlot.IsBankBag() && !m_destSlot.IsBankBag()))
+        if ((m_sourceSlot.IsBagBar() && !m_destSlot.IsBagBar()) ||
+            (m_sourceSlot.IsBankBag() && !m_destSlot.IsBankBag()) ||
+            (m_sourceSlot.IsRealmBag() && !m_destSlot.IsRealmBag()))
         {
             // Check that the new slot is not inside the bag itself
             auto bag = m_context.GetBagAtSlot(m_destSlot.GetAbsolute());

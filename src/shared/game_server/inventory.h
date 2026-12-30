@@ -24,6 +24,7 @@
 
 #include <memory>
 #include <map>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -201,7 +202,11 @@ namespace mmo
 	/// @returns true if the player has equipped a quiver.
 	bool HasEquippedQuiver() const;
 
-	/// Gets the amount of free slots in the backpack and the equipped bags. The bank does not count.
+	/// Finds the slot a bag goes to if the player names none.
+	/// @returns The first unlocked and empty bag slot of the character, never a realm bag slot, or nothing if there is none.
+	std::optional<InventorySlot> FindFreeBagPackSlot() const;
+
+	/// Gets the amount of free slots in the backpack and the equipped bags. The bank and the realm bags do not count.
 	uint16 GetFreeSlotCount() const;
 
 	/// Returns an item at a specified absolute slot.
@@ -313,7 +318,7 @@ namespace mmo
 		/// Parameters: Bag-ID, Start-Slot, End-Slot
 		typedef std::function<bool(uint8, uint8, uint8)> BagCallbackFunc;
 
-		/// Executes a callback function for every bag the player has (including the default bag).
+		/// Executes a callback function for the backpack and every bag the character carries. Realm bags are left out.
 		void ForEachBag(const BagCallbackFunc &callback) const;
 
 		/// Fired when an item despawns (this signal is used to force item removal, currently used

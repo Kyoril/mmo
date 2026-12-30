@@ -369,21 +369,14 @@ namespace mmo
 			if (entry.inventorytype() == inventory_type::Bag ||
 				entry.inventorytype() == inventory_type::Quiver)
 			{
-				for (uint16 slot = player_inventory_slots::Start; slot < player_inventory_slots::End; ++slot)
-				{
-					auto bag = inv.GetBagAtSlot(slot | 0xFF00);
-					if (!bag)
-					{
-						targetSlot = slot;
-						break;
-					}
-				}
-
-				if (targetSlot == 0xFF)
+				const std::optional<InventorySlot> freeSlot = inv.FindFreeBagPackSlot();
+				if (!freeSlot)
 				{
 					SendInventoryError(inventory_change_failure::NoEquipmentSlotAvailable);
 					return;
 				}
+
+				targetSlot = freeSlot->GetSlot();
 			}
 			break;
 		}

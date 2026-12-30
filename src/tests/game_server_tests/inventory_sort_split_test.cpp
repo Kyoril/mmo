@@ -5,163 +5,16 @@
 
 #include "catch.hpp"
 
-#include "persistent_pet_fixture.h"
+#include "bag_fixture.h"
 
-#include "game/inventory_fields.h"
-#include "game_server/inventory.h"
-#include "game_server/inventory_command_factory.h"
-#include "game_server/inventory_types.h"
-#include "game_server/objects/game_bag_s.h"
-#include "game_server/objects/game_item_s.h"
-
-#include <map>
 #include <random>
-#include <set>
 
 using namespace mmo;
-
-namespace
-{
-	constexpr uint32 ClothId = 900;
-	constexpr uint32 SwordId = 901;
-	constexpr uint32 BagId = 902;
-	constexpr uint32 QuiverId = 903;
-	constexpr uint32 PotionId = 904;
-	constexpr uint32 TwoHanderId = 905;
-
-	constexpr uint8 Main = player_inventory_slots::Bag_0;
-	constexpr uint8 Pack = player_inventory_pack_slots::Start;
-	constexpr uint8 FirstBagBar = player_inventory_slots::Start;
-
-	InventorySlot Slot(const uint8 bag, const uint8 slot)
-	{
-		return InventorySlot::FromRelative(bag, slot);
-	}
-
-	struct SortSplitFixture : pet_tests::PersistentPetFixture
-	{
-		std::shared_ptr<GamePlayerS> player;
-		Inventory* inventory = nullptr;
-
-		SortSplitFixture()
-		{
-			AddItem(ClothId, 20, inventory_type::NonEquip, 7);
-			AddItem(SwordId, 1, inventory_type::MainHandWeapon, 2);
-			AddItem(BagId, 1, inventory_type::Bag, 1)->set_containerslots(6);
-			AddItem(QuiverId, 1, inventory_type::Quiver, 1)->set_containerslots(6);
-			AddItem(PotionId, 5, inventory_type::NonEquip, 0);
-			AddItem(TwoHanderId, 1, inventory_type::TwoHandedWeapon, 2);
-
-			player = SpawnPlayer();
-			inventory = &player->GetInventory();
-		}
-
-		proto::ItemEntry* AddItem(const uint32 id, const uint32 maxStack, const uint32 inventoryType, const uint32 itemClass)
-		{
-			auto* entry = project.items.add(id);
-			entry->set_name("Item " + std::to_string(id));
-			entry->set_maxstack(maxStack);
-			entry->set_inventorytype(inventoryType);
-			entry->set_itemclass(itemClass);
-			entry->set_sellprice(10);
-			return entry;
-		}
-
-		void Give(const uint32 id, const uint16 count)
-		{
-			REQUIRE(inventory->CreateItems(*project.items.getById(id), count) == inventory_change_failure::Okay);
-		}
-
-		std::shared_ptr<GameItemS> At(const InventorySlot slot) const
-		{
-			return inventory->GetItemAtSlot(slot.GetAbsolute());
-		}
-
-		InventoryResult<void> Swap(const InventorySlot from, const InventorySlot to) const
-		{
-			return inventory->GetCommandFactory().CreateSwapItems(from, to)->Execute();
-		}
-
-		InventoryResult<void> Split(const InventorySlot from, const InventorySlot to, const uint16 count) const
-		{
-			return inventory->GetCommandFactory().CreateSplitStack(from, to, count)->Execute();
-		}
-
-		InventoryResult<void> Sort() const
-		{
-			return inventory->GetCommandFactory().CreateSortInventory()->Execute();
-		}
-
-		/// Every slot a player can own items in, buyback excluded.
-		static std::vector<InventorySlot> OwnedSlots()
-		{
-			std::vector<InventorySlot> slots;
-			for (uint32 absolute = 0; absolute <= 0xFFFF; ++absolute)
-			{
-				const InventorySlot slot = InventorySlot::FromAbsolute(static_cast<uint16>(absolute));
-				if (slot.IsMovable())
-				{
-					slots.push_back(slot);
-				}
-			}
-			return slots;
-		}
-
-		/// Counts what really lies in the slots and checks all bookkeeping against it.
-		std::map<uint32, uint32> CountAndVerify() const
-		{
-			static const std::vector<InventorySlot> slots = OwnedSlots();
-
-			std::map<uint32, uint32> counts;
-			std::set<uint64> guids;
-			for (const InventorySlot slot : slots)
-			{
-				const auto item = At(slot);
-				const uint64 guid = item ? item->GetGuid() : 0;
-
-				// What the client is told must match what the server has. A slot outside of any bag holds nothing.
-				uint64 shownGuid = 0;
-				if (slot.GetBag() == Main)
-				{
-					shownGuid = player->Get<uint64>(GetInventorySlotField(slot.GetSlot()));
-				}
-				else if (const auto bag = inventory->GetBagAtSlot(Slot(Main, slot.GetBag()).GetAbsolute()); bag && slot.GetSlot() < bag->GetSlotCount())
-				{
-					shownGuid = bag->Get<uint64>(object_fields::Slot_1 + slot.GetSlot() * 2);
-				}
-
-				// The random tests get here millions of times. In Debug the macros of Catch took most of their minutes,
-				// so they only run for a slot that is wrong or holds an item.
-				if (shownGuid != guid)
-				{
-					CAPTURE(slot.GetAbsolute());
-					REQUIRE(shownGuid == guid);
-				}
-
-				if (!item)
-				{
-					continue;
-				}
-
-				CAPTURE(slot.GetAbsolute());
-				REQUIRE(guids.insert(guid).second);
-				REQUIRE(item->GetStackCount() >= 1);
-				REQUIRE(item->GetStackCount() <= item->GetEntry().maxstack());
-				counts[item->GetEntry().id()] += item->GetStackCount();
-			}
-
-			for (const uint32 id : { ClothId, SwordId, BagId, QuiverId, PotionId, TwoHanderId })
-			{
-				REQUIRE(inventory->GetItemCount(id) == counts[id]);
-			}
-			return counts;
-		}
-	};
-}
+using namespace mmo::bag_tests;
 
 TEST_CASE("Splitting a stack moves part of it to an empty slot", "[inventory_split]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	f.Give(ClothId, 10);
 	f.At(Slot(Main, Pack))->AddFlag<uint32>(object_fields::ItemFlags, item_flags::Bound);
 
@@ -176,7 +29,7 @@ TEST_CASE("Splitting a stack moves part of it to an empty slot", "[inventory_spl
 
 TEST_CASE("A split with an invalid count or slot changes nothing", "[inventory_split]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	f.Give(ClothId, 10);
 	f.Give(SwordId, 1);
 	f.Give(BagId, 1);
@@ -209,7 +62,7 @@ TEST_CASE("A split with an invalid count or slot changes nothing", "[inventory_s
 
 TEST_CASE("A stack can be split into bags and bank bags", "[inventory_split]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	f.player->Set<uint32>(object_fields::BankBagSlotCount, 7);
 	f.Give(ClothId, 10);
 	f.Give(BagId, 2);
@@ -226,7 +79,7 @@ TEST_CASE("A stack can be split into bags and bank bags", "[inventory_split]")
 
 TEST_CASE("A sold item cannot be moved out of its buyback slot", "[inventory_split]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	f.Give(ClothId, 10);
 	REQUIRE(f.inventory->RemoveItem(Slot(Main, Pack).GetAbsolute(), 0, true) == inventory_change_failure::Okay);
 	const InventorySlot sold = InventorySlot::FromAbsolute(player_buy_back_slots::Start);
@@ -242,7 +95,7 @@ TEST_CASE("A sold item cannot be moved out of its buyback slot", "[inventory_spl
 
 TEST_CASE("Merging stacks keeps the total and the bound flag", "[inventory_split]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	f.Give(ClothId, 10);
 	REQUIRE(f.Split(Slot(Main, Pack), Slot(Main, Pack + 1), 4).IsSuccess());
 	f.At(Slot(Main, Pack + 1))->AddFlag<uint32>(object_fields::ItemFlags, item_flags::Bound);
@@ -257,7 +110,7 @@ TEST_CASE("Merging stacks keeps the total and the bound flag", "[inventory_split
 
 TEST_CASE("Sorting stacks up items and closes the gaps", "[inventory_sort]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	f.Give(ClothId, 12);
 	f.Give(SwordId, 1);
 	f.Give(PotionId, 3);
@@ -299,7 +152,7 @@ TEST_CASE("Sorting stacks up items and closes the gaps", "[inventory_sort]")
 
 TEST_CASE("Sorting does not mix bound and unbound stacks", "[inventory_sort]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	f.Give(ClothId, 10);
 	REQUIRE(f.Split(Slot(Main, Pack), Slot(Main, Pack + 7), 4).IsSuccess());
 	f.At(Slot(Main, Pack + 7))->AddFlag<uint32>(object_fields::ItemFlags, item_flags::Bound);
@@ -323,7 +176,7 @@ TEST_CASE("Sorting does not mix bound and unbound stacks", "[inventory_sort]")
 
 TEST_CASE("Sorting leaves equipment, bank and quivers alone", "[inventory_sort]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	f.Give(ClothId, 10);
 	f.Give(QuiverId, 1);
 	REQUIRE(f.Swap(Slot(Main, Pack + 1), Slot(Main, FirstBagBar)).IsSuccess());
@@ -342,7 +195,7 @@ TEST_CASE("Sorting leaves equipment, bank and quivers alone", "[inventory_sort]"
 
 TEST_CASE("A full inventory can be sorted", "[inventory_sort]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	const uint16 slots = player_inventory_pack_slots::End - player_inventory_pack_slots::Start;
 	f.Give(SwordId, slots / 2);
 	f.Give(ClothId, (slots - slots / 2) * 20);
@@ -358,7 +211,7 @@ TEST_CASE("A full inventory can be sorted", "[inventory_sort]")
 
 TEST_CASE("Dead players can neither sort nor split", "[inventory_sort]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	f.Give(ClothId, 10);
 	f.player->Kill(nullptr);
 
@@ -369,7 +222,7 @@ TEST_CASE("Dead players can neither sort nor split", "[inventory_sort]")
 
 TEST_CASE("The free slot count stays right when items move through equipment and bank", "[inventory_split]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	const uint16 empty = f.inventory->GetFreeSlotCount();
 	f.Give(ClothId, 10);
 	REQUIRE(f.inventory->GetFreeSlotCount() == empty - 1);
@@ -384,7 +237,7 @@ TEST_CASE("The free slot count stays right when items move through equipment and
 
 TEST_CASE("Split and sorted items survive saving and loading", "[inventory_sort][inventory_split]")
 {
-	SortSplitFixture f;
+	BagFixture f;
 	f.player->Set<uint32>(object_fields::BankBagSlotCount, 7);
 	f.Give(ClothId, 15);
 	f.Give(BagId, 2);
@@ -425,8 +278,10 @@ namespace
 	{
 		CAPTURE(seed);
 
-		SortSplitFixture f;
+		BagFixture f;
 		f.player->Set<uint32>(object_fields::BankBagSlotCount, 3);
+		f.player->Set<uint32>(object_fields::ExtraBagSlotCount, 2);
+		f.player->Set<uint32>(object_fields::RealmBagSlotCount, 2);
 		f.Give(ClothId, 47);
 		f.Give(PotionId, 13);
 		f.Give(SwordId, 2);
@@ -440,13 +295,15 @@ namespace
 
 		const auto randomSlot = [&]() -> InventorySlot
 		{
-			switch (roll(8))
+			switch (roll(10))
 			{
-			case 0: return Slot(static_cast<uint8>(FirstBagBar + roll(4)), static_cast<uint8>(roll(8)));
+			case 0: return Slot(CarriedBagSlots[roll(8)], static_cast<uint8>(roll(8)));
 			case 1: return Slot(static_cast<uint8>(player_bank_bag_slots::Start + roll(3)), static_cast<uint8>(roll(8)));
-			case 2: return Slot(Main, static_cast<uint8>(roll(90)));
+			case 2: return Slot(Main, static_cast<uint8>(roll(100)));
 			case 3: return Slot(static_cast<uint8>(roll(256)), static_cast<uint8>(roll(256)));
-			case 4: return Slot(Main, static_cast<uint8>(FirstBagBar + roll(4)));
+			case 4: return Slot(Main, CarriedBagSlots[roll(8)]);
+			case 5: return Slot(Main, static_cast<uint8>(player_realm_bag_slots::Start + roll(4)));
+			case 6: return Slot(static_cast<uint8>(player_realm_bag_slots::Start + roll(4)), static_cast<uint8>(roll(8)));
 			default: return Slot(Main, static_cast<uint8>(Pack + roll(16)));
 			}
 		};

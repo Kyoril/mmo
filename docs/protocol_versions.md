@@ -5,7 +5,7 @@ Two constants describe what a binary can say on the wire:
 | Constant | Defined in | Current |
 |---|---|---|
 | `mmo::auth::ProtocolVersion` | [auth_protocol.h](../src/shared/auth_protocol/auth_protocol.h) | 26 |
-| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 62 |
+| `mmo::game::ProtocolVersion` | [game_protocol.h](../src/shared/game_protocol/game_protocol.h) | 63 |
 
 When they disagree between two peers, the handshake is refused. When they *agree* but the
 formats do not, nothing is refused — the peers authenticate and then misread each other,
@@ -135,6 +135,7 @@ that are individually forgettable.
 
 | Version | Date | Change |
 |---|---|---|
+| 63 | 2026-12-30 | Bag slots: the player fields `ExtraBagSlot_1` and `RealmBagSlot_1` (4 guids each), `ExtraBagSlotCount` and `RealmBagSlotCount` (all owner only) at the end of the player fields. Slots 87 to 90 of bag 255 are the additional bag slots, 91 to 94 the realm bag slots |
 | 62 | 2026-12-30 | Breath: player fields `Breath`, `MaxBreath` and `BreathRate` (floats, owner only) at the end of the player fields; GM opcode `CheatSwimSpeed` (float) |
 | 61 | 2026-12-30 | Feedback hub: the client `BugReport` payload starts with a uint8 `bug_report_kind` (0 problem, 1 wish), what the player chose in the window |
 | 60 | 2026-12-25 | `world_notice::ServicesUnavailable` (2) and `NoPlace` (3): what the player asked for is not possible now, or there is no place on the map they wanted to go to. No packet changes |

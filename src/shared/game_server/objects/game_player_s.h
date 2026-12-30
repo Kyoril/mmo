@@ -333,6 +333,18 @@ namespace mmo
 			return static_cast<uint8>(Get<uint32>(object_fields::BankBagSlotCount));
 		}
 
+		/// Gets the number of unlocked additional bag slots.
+		uint8 GetExtraBagSlotCount() const noexcept override
+		{
+			return static_cast<uint8>(Get<uint32>(object_fields::ExtraBagSlotCount));
+		}
+
+		/// Gets the number of unlocked realm bag slots.
+		uint8 GetRealmBagSlotCount() const noexcept override
+		{
+			return static_cast<uint8>(Get<uint32>(object_fields::RealmBagSlotCount));
+		}
+
 		/// Notifies the network layer that the player used a mailbox world object.
 		void NotifyMailboxUsed(const uint64 mailboxGuid) const
 		{

@@ -17,7 +17,11 @@ TEST_CASE("Inventory guid fields keep the old layout and map the glider slot to 
 	CHECK(GetInventorySlotField(player_bank_item_slots::Start) == object_fields::BankSlot_1);
 	CHECK(GetInventorySlotField(player_buy_back_slots::Start) == object_fields::VendorBuybackSlot_1);
 	CHECK(GetInventorySlotField(player_glider_slots::Slot) == object_fields::GliderSlot);
-	CHECK(GetInventorySlotField(player_glider_slots::Slot + 1) == InvalidField);
+	CHECK(GetInventorySlotField(player_extra_bag_slots::Start) == object_fields::ExtraBagSlot_1);
+	CHECK(GetInventorySlotField(player_extra_bag_slots::End - 1) == object_fields::ExtraBagSlot_1 + 3 * 2);
+	CHECK(GetInventorySlotField(player_realm_bag_slots::Start) == object_fields::RealmBagSlot_1);
+	CHECK(GetInventorySlotField(player_realm_bag_slots::End - 1) == object_fields::RealmBagSlot_1 + 3 * 2);
+	CHECK(GetInventorySlotField(player_realm_bag_slots::End) == InvalidField);
 }
 
 TEST_CASE("Visible item fields exist for the worn slots and the glider slot only", "[inventory_fields]")
@@ -31,11 +35,15 @@ TEST_CASE("Visible item fields exist for the worn slots and the glider slot only
 	CHECK(GetVisibleItemField(player_bank_item_slots::Start) == InvalidField);
 }
 
-TEST_CASE("The glider and breath fields are appended at the end of the player fields", "[inventory_fields]")
+TEST_CASE("The glider, breath and bag slot fields are appended at the end of the player fields", "[inventory_fields]")
 {
 	CHECK(object_fields::GliderSlot == object_fields::MaxVigor + 1);
 	CHECK(object_fields::Breath == object_fields::VisibleGlider_PROPERTIES + 1);
-	CHECK(object_fields::PlayerFieldCount == object_fields::BreathRate + 1);
+	CHECK(object_fields::ExtraBagSlot_1 == object_fields::BreathRate + 1);
+	CHECK(object_fields::RealmBagSlot_1 == object_fields::ExtraBagSlot_1 + 4 * 2);
+	CHECK(object_fields::ExtraBagSlotCount == object_fields::RealmBagSlot_1 + 4 * 2);
+	CHECK(object_fields::RealmBagSlotCount == object_fields::ExtraBagSlotCount + 1);
+	CHECK(object_fields::PlayerFieldCount == object_fields::RealmBagSlotCount + 1);
 }
 
 TEST_CASE("A change of the glider slot field counts as an equipment change", "[inventory_fields]")
@@ -45,4 +53,13 @@ TEST_CASE("A change of the glider slot field counts as an equipment change", "[i
 	CHECK(FieldRangeChangesEquipment(object_fields::GliderSlot + 1, 1));
 	CHECK_FALSE(FieldRangeChangesEquipment(object_fields::PackSlot_1, 2));
 	CHECK_FALSE(FieldRangeChangesEquipment(object_fields::VisibleGlider_0, 1));
+}
+
+TEST_CASE("A change of an additional bag or realm bag slot counts as an equipment change", "[inventory_fields]")
+{
+	CHECK_FALSE(FieldRangeChangesEquipment(object_fields::BreathRate, 1));
+	CHECK(FieldRangeChangesEquipment(object_fields::ExtraBagSlot_1, 2));
+	CHECK(FieldRangeChangesEquipment(object_fields::RealmBagSlot_1, 2));
+	CHECK(FieldRangeChangesEquipment(object_fields::RealmBagSlot_1 + 7, 1));
+	CHECK_FALSE(FieldRangeChangesEquipment(object_fields::ExtraBagSlotCount, 2));
 }

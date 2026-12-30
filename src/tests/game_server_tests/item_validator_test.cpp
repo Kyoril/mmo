@@ -28,6 +28,8 @@ namespace
 			, m_isInCombat(false)
 			, m_canDualWield(false)
 			, m_bankBagSlotCount(0)
+			, m_extraBagSlotCount(0)
+			, m_realmBagSlotCount(0)
 		{
 		}
 
@@ -93,12 +95,34 @@ namespace
 			return m_bankBagSlotCount;
 		}
 
+		void SetExtraBagSlotCount(const uint8 count)
+		{
+			m_extraBagSlotCount = count;
+		}
+
+		[[nodiscard]] uint8 GetExtraBagSlotCount() const noexcept override
+		{
+			return m_extraBagSlotCount;
+		}
+
+		void SetRealmBagSlotCount(const uint8 count)
+		{
+			m_realmBagSlotCount = count;
+		}
+
+		[[nodiscard]] uint8 GetRealmBagSlotCount() const noexcept override
+		{
+			return m_realmBagSlotCount;
+		}
+
 	private:
 		uint32 m_level;
 		bool m_isAlive;
 		bool m_isInCombat;
 		bool m_canDualWield;
 		uint8 m_bankBagSlotCount;
+		uint8 m_extraBagSlotCount;
+		uint8 m_realmBagSlotCount;
 		std::set<uint32> m_proficiencies;
 	};
 
@@ -901,6 +925,33 @@ TEST_CASE("ItemValidator - ValidateSlotPlacement for bank slots", "[item_validat
 			.Build();
 
 		REQUIRE(validator.ValidateSlotPlacement(slot, entry).IsSuccess());
+	}
+
+	SECTION("Additional bag slots and realm bag slots take bags once they are unlocked")
+	{
+		player.SetExtraBagSlotCount(1);
+		player.SetRealmBagSlotCount(2);
+
+		const auto bag = ItemEntryBuilder()
+			.WithClass(mock_item_class::Container)
+			.WithInventoryType(inventory_type::Bag)
+			.Build();
+		const auto validate = [&](const uint8 subslot, const proto::ItemEntry& entry)
+		{
+			return validator.ValidateSlotPlacement(InventorySlot::FromRelative(player_inventory_slots::Bag_0, subslot), entry).GetError();
+		};
+
+		REQUIRE(validate(player_extra_bag_slots::Start, bag) == inventory_change_failure::Okay);
+		REQUIRE(validate(player_extra_bag_slots::Start + 1, bag) == inventory_change_failure::MustPurchaseThatBagSlot);
+		REQUIRE(validate(player_realm_bag_slots::Start + 1, bag) == inventory_change_failure::Okay);
+		REQUIRE(validate(player_realm_bag_slots::Start + 2, bag) == inventory_change_failure::MustPurchaseThatBagSlot);
+
+		const auto quiver = ItemEntryBuilder()
+			.WithClass(mock_item_class::Quiver)
+			.WithInventoryType(inventory_type::Quiver)
+			.Build();
+		REQUIRE(validate(player_extra_bag_slots::Start, quiver) == inventory_change_failure::Okay);
+		REQUIRE(validate(player_realm_bag_slots::Start, quiver) == inventory_change_failure::NotABag);
 	}
 
 	SECTION("Rejects bags in unpurchased bank bag slots")
