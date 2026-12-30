@@ -106,7 +106,8 @@ class LoopState:
 		self.data["invocations"] += 1
 
 	def autoship_left(self, cap):
-		return self.data["autoships"] < cap
+		"""`cap` None: no daily limit."""
+		return cap is None or self.data["autoships"] < cap
 
 	def count_autoship(self):
 		self.data["autoships"] += 1

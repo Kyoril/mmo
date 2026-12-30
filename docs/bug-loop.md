@@ -150,7 +150,7 @@ anything is pushed. Emergency fixes and features always run the gate, because th
 A fix auto-ships only with: a fixable category, fixer confidence `high` (or `medium` with a
 passing regression proof, or `medium` on a data or UI fix that needs no proof and has a clean
 review), a clean review, an empty guard, a passing proof (code fixes), a green
-fast gate, fewer than `autoship_cap_per_day` (20) ships today, no
+fast gate, fewer than `autoship_cap_per_day` ships today (`null`, the setting since 2026-12-30: no limit), no
 breaker, and a time outside 21:30–23:59 UTC (fixes ready during the window ship after it).
 
 The reviewer splits what it finds: `blocking_issues` (the diff is wrong, unsafe or breaks a build
