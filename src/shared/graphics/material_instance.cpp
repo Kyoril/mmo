@@ -4,6 +4,8 @@
 #include "graphics/graphics_device.h"
 #include "graphics/texture_mgr.h"
 #include "log/default_log_levels.h"
+#include "water_waves.h"
+#include "global_shader_parameters.h"
 
 namespace mmo
 {
@@ -226,6 +228,11 @@ namespace mmo
 		for (auto& param : m_textureParameters)
 		{
 			device.BindTexture(m_textureParamTextures[param.name], ShaderType::PixelShader, shaderSlot++);
+		}
+
+		if (pixelShaderType == PixelShaderType::Forward && SamplesWaterWaves())
+		{
+			water_waves::NotifyDrawn();
 		}
 
 		if (pixelShaderType != PixelShaderType::ShadowMap)

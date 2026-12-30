@@ -2,6 +2,7 @@
 
 #include "deferred_renderer.h"
 #include "cascaded_shadow_camera_setup.h"
+#include "inland_waves.h"
 #include "ssao_pass.h"
 #include "contact_shadow_pass.h"
 #include "post_process_pass.h"
@@ -156,6 +157,14 @@ namespace mmo
         m_volumetricFogPass = std::make_unique<VolumetricFogPass>(m_device, width, height);
         m_lightBeams = std::make_unique<LightBeams>(m_device);
         m_oceanPass = std::make_unique<OceanPass>(m_device);
+
+        m_inlandWaves = std::make_unique<WaveSimulation>(m_device, water_waves::CascadeCount, "GPU: Inland waves");
+        m_inlandWaves->SetSettings(MakeInlandWaveSettings());
+        SamplerDesc wavesSampler;
+        wavesSampler.filter = SamplerFilter::Anisotropic;
+        wavesSampler.address = SamplerAddress::Wrap;
+        wavesSampler.maxAnisotropy = 8;
+        m_inlandWavesSampler = m_device.CreateSamplerState(wavesSampler);
         m_bloomPass = std::make_unique<BloomPass>(m_device, width, height);
         m_postProcessPass = std::make_unique<PostProcessPass>(m_device, width, height);
         m_tonemapPass = std::make_unique<TonemapPass>(m_device, width, height);
@@ -556,6 +565,21 @@ namespace mmo
         // arrays is still attached to the output merger when it writes them.
         m_oceanPass->Simulate();
 
+        // Once at the start as well, so the first lake or river that comes into view has waves right away.
+        const bool hasInlandWaves = m_inlandWaves->IsSupported() && m_inlandWavesSampler;
+        if (hasInlandWaves)
+        {
+            if (!m_inlandWavesStarted || water_waves::WereDrawnRecently())
+            {
+                m_inlandWaves->Advance();
+                m_inlandWavesStarted = true;
+            }
+            else
+            {
+                m_inlandWaves->Pause();
+            }
+        }
+
         {
             RenderTexturePtr forwardColor = m_renderTexture;
             m_device.SetRenderTargetsWithDepthStencil(&forwardColor, 1, m_gBuffer.GetDepthRTPtr());
@@ -579,6 +603,12 @@ namespace mmo
             // The ocean draws first and writes depth, so particles and other translucent surfaces
             // behind or under the sea are hidden by it. It reads the same scene colour and depth.
             m_oceanPass->Render(camera, *scene.GetCameraBuffer(), m_tonemapPass->GetSettings().exposure);
+
+            if (hasInlandWaves)
+            {
+                m_inlandWaves->GetSurface().Bind(ShaderType::PixelShader, kWaterWavesTextureSlot);
+                m_inlandWavesSampler->Bind(ShaderType::PixelShader, kWaterWavesSamplerSlot);
+            }
         }
         scene.SetForwardTransparentOnly(true);
         // The forward pass renders into the linear HDR scene, so materials must leave tone mapping
@@ -629,6 +659,10 @@ namespace mmo
         // Release the scene SRVs so they do not collide with render targets bound in next frame.
         m_device.BindTexture(nullptr, ShaderType::PixelShader, kSceneColorTextureSlot);
         m_device.BindTexture(nullptr, ShaderType::PixelShader, kSceneDepthTextureSlot);
+        if (hasInlandWaves)
+        {
+            m_inlandWaves->GetSurface().Unbind(ShaderType::PixelShader, kWaterWavesTextureSlot);
+        }
 
 #ifdef _WIN32
         if (m_gpuTimingActiveThisFrame) { GpuTimerMark(8); } // after bloom

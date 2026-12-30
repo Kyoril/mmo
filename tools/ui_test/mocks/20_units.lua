@@ -310,5 +310,17 @@ function UnitVigorMax(name)
 	return name == "player" and UiTest.data.vigor.max or 0
 end
 
+-- Breath of the own character in seconds. max = 0: it does not need to breathe. Scenarios set both and
+-- raise PLAYER_BREATH_CHANGED.
+UiTest.data.breath = { current = 30, max = 30 }
+
+function UnitBreath(name)
+	return name == "player" and UiTest.data.breath.current or 0
+end
+
+function UnitBreathMax(name)
+	return name == "player" and UiTest.data.breath.max or 0
+end
+
 function ToggleDash()
 end

@@ -839,6 +839,15 @@ namespace mmo
 			});
 	}
 
+	void RealmConnector::SetSwimSpeed(const float speed)
+	{
+		sendSinglePacket([speed](game::OutgoingPacket& packet) {
+			packet.Start(game::client_realm_packet::CheatSwimSpeed);
+			packet << io::write<float>(speed);
+			packet.Finish();
+			});
+	}
+
 	void RealmConnector::Morph(uint32 displayId)
 	{
 		sendSinglePacket([displayId](game::OutgoingPacket& packet) {

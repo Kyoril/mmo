@@ -3,12 +3,12 @@
 #pragma once
 
 #include "ocean_settings.h"
+#include "wave_simulation.h"
 
 #include "base/non_copyable.h"
 #include "graphics/graphics_device.h"
 
 #include <array>
-#include <chrono>
 #include <vector>
 
 namespace mmo
@@ -19,10 +19,7 @@ namespace mmo
 	/// @brief The FFT ocean: simulates the sea surface on the GPU and draws it, from the camera out to
 	///        the horizon, over the lit opaque scene.
 	///
-	/// Simulation (compute, every frame): OceanCascadeCount cascades of OceanFftResolution^2 waves.
-	/// CS_OceanSpectrum builds h0(k) when the wave settings change; CS_OceanEvolve advances it to the
-	/// current time; CS_OceanFft transforms rows then columns; CS_OceanAssemble writes the
-	/// displacement, the mipmapped slope/foam texture and the persistent foam.
+	/// Simulation (compute, every frame): WaveSimulation with OceanCascadeCount cascades.
 	///
 	/// Surface (VS_Ocean/PS_Ocean): a camera-centred polar grid displaced by the cascades, clipped to
 	/// where the terrain says the sea is (the ocean mask), shaded with refraction, absorption,
@@ -86,33 +83,21 @@ namespace mmo
 	private:
 		void CreateResources();
 
-		void BuildSpectrum();
-
-		void UpdateSimulationConstants(uint32 fftPass);
-
 	private:
 		GraphicsDevice& m_device;
 		OceanSettings m_settings;
 		OceanSurfaceState m_surface;
 
-		ShaderPtr m_spectrumCs;
-		ShaderPtr m_evolveCs;
-		ShaderPtr m_fftCs;
-		ShaderPtr m_assembleCs;
+		/// The waves of the sea.
+		WaveSimulation m_waves;
+
 		ShaderPtr m_skyCaptureCs;
 		ShaderPtr m_surfaceVs;
 		ShaderPtr m_surfacePs;
 
-		ConstantBufferPtr m_simulationBuffer;
 		ConstantBufferPtr m_renderBuffer;
 		ConstantBufferPtr m_skyCaptureBuffer;
 
-		TextureArrayPtr m_spectrum;
-		TextureArrayPtr m_fftPing;
-		TextureArrayPtr m_fftPong;
-		TextureArrayPtr m_displacement;
-		TextureArrayPtr m_surfaceTexture;
-		TextureArrayPtr m_foamState;
 		TextureArrayPtr m_mask;
 		/// Sky as drawn, by azimuth and elevation (CS_OceanSkyCapture). Ping-pong, since typed UAV
 		/// loads of RGBA16F are not available everywhere.
@@ -127,11 +112,5 @@ namespace mmo
 		IndexBufferPtr m_gridIndices;
 		uint32 m_gridIndexCount { 0 };
 		float m_gridAngularStep { 0.0f };
-
-		bool m_spectrumDirty { true };
-		double m_time { 0.0 };
-		float m_deltaTime { 0.0f };
-		bool m_hasLastTick { false };
-		std::chrono::steady_clock::time_point m_lastTick;
 	};
 }

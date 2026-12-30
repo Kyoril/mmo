@@ -291,6 +291,7 @@ namespace mmo
 		// client. Resolved every frame, so profile edits show up live.
 		m_waterQuery = std::make_unique<EditorTerrainWaterQuery>(*m_terrain);
 		m_waterVolume = std::make_unique<WaterVolumeSystem>(*m_waterQuery);
+		m_waterVolume->SetLensEnabled(false); // Water on the lens would only be in the way of the work
 		m_waterVolume->SetProfileResolver([this](const uint32 waterType)
 			{
 				const auto* profile = m_editor.GetProject().waterProfiles.getById(waterType);

@@ -143,6 +143,10 @@ namespace mmo
 		///          depth: effects in front of it stay visible, effects behind it stay hidden.
 		[[nodiscard]] virtual bool SamplesSceneColor() const = 0;
 
+		/// @brief Gets whether the forward pixel shader reads the simulated waves of lakes and rivers
+		///        (see water_waves.h).
+		[[nodiscard]] virtual bool SamplesWaterWaves() const = 0;
+
 		[[nodiscard]] virtual bool IsDepthTestEnabled() const = 0;
 
 		void virtual SetDepthTestEnabled(const bool enable) = 0;
@@ -284,6 +288,9 @@ namespace mmo
 
 		/// @copydoc MaterialInterface::SamplesSceneColor
 		[[nodiscard]] bool SamplesSceneColor() const override { return m_samplesSceneColor; }
+
+		/// @copydoc MaterialInterface::SamplesWaterWaves
+		[[nodiscard]] bool SamplesWaterWaves() const override { return m_samplesWaterWaves; }
 
 		[[nodiscard]] std::string_view GetName() const override { return m_name; }
 
@@ -525,6 +532,8 @@ namespace mmo
 		bool m_depthTest { true };
 		/// Whether the running platform's forward pixel shader reads the scene colour copy.
 		bool m_samplesSceneColor { false };
+		/// Whether the running platform's forward pixel shader reads the waves of lakes and rivers.
+		bool m_samplesWaterWaves { false };
 
 		bool m_wireframe{ false };
 

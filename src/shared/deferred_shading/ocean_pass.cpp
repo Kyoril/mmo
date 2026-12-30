@@ -2,7 +2,6 @@
 
 #include "ocean_pass.h"
 
-#include "base/render_clock.h"
 #include "ocean_grid.h"
 #include "ocean_spectrum.h"
 
@@ -19,18 +18,10 @@
 #if defined(_WIN32) || defined(__APPLE__)
 #	ifdef _WIN32
 #		include <Windows.h>
-#		include "shaders/CS_OceanSpectrum.h"
-#		include "shaders/CS_OceanEvolve.h"
-#		include "shaders/CS_OceanFft.h"
-#		include "shaders/CS_OceanAssemble.h"
 #		include "shaders/CS_OceanSkyCapture.h"
 #		include "shaders/VS_Ocean.h"
 #		include "shaders/PS_Ocean.h"
 #	else
-#		include "CS_OceanSpectrum.metal.h"
-#		include "CS_OceanEvolve.metal.h"
-#		include "CS_OceanFft.metal.h"
-#		include "CS_OceanAssemble.metal.h"
 #		include "CS_OceanSkyCapture.metal.h"
 #		include "VS_Ocean.metal.h"
 #		include "PS_Ocean.metal.h"
@@ -47,9 +38,6 @@ namespace mmo
 {
 	namespace
 	{
-		constexpr uint32 threadGroupSize = 8;
-		constexpr uint32 spectrumSeed = 20261023;
-
 		/// @brief Vertices per ring of the surface grid.
 		constexpr uint32 gridSegments = 320;
 		/// @brief Radius of the innermost ring around the camera (m).
@@ -61,40 +49,6 @@ namespace mmo
 		/// @brief Distance at which displacement starts to flatten, and how long that takes (m).
 		constexpr float waveFadeStart = 1500.0f;
 		constexpr float waveFadeRange = 2500.0f;
-
-		/// @brief Mirrors OceanSimConstants in OceanSimCommon.hlsli (b0).
-		struct alignas(16) OceanSimConstants
-		{
-			float cascadeSize[4];
-			float bandLow[4];
-			float bandHigh[4];
-
-			float windDirection[2];
-			float jonswapAlpha;
-			float peakOmega;
-
-			float jonswapGamma;
-			float spreadExponent;
-			float spreadNorm;
-			float amplitudeScale;
-
-			float simTime;
-			float deltaTime;
-			float choppiness;
-			float repeatOmega;
-
-			float foamThreshold;
-			float foamGrowth;
-			float foamDecay;
-			uint32 fftPass;
-
-			uint32 seed;
-			float shortWaveLength;
-			float padding[2];
-
-			float cascadeWeight[4];
-		};
-		static_assert(sizeof(OceanSimConstants) == 144, "OceanSimConstants must match OceanSimCommon.hlsli");
 
 		/// @brief Mirrors OceanRenderConstants in OceanRenderCommon.hlsli (b4).
 		struct alignas(16) OceanRenderConstants
@@ -164,28 +118,17 @@ namespace mmo
 		/// texel of the map; the sun's own highlight on the water is drawn separately.
 		constexpr float skyCaptureMaxRadiance = 6.0f;
 
-		uint32 groupCount(const uint32 cells)
-		{
-			return (cells + threadGroupSize - 1) / threadGroupSize;
-		}
-
 		void copyVector(const Vector3& source, float destination[3])
 		{
 			destination[0] = source.x;
 			destination[1] = source.y;
 			destination[2] = source.z;
 		}
-
-		bool sameWaves(const OceanSettings& a, const OceanSettings& b)
-		{
-			return a.windSpeed == b.windSpeed && a.windDirection == b.windDirection && a.fetch == b.fetch
-				&& a.spread == b.spread && a.waveScale == b.waveScale && a.cascadeSizes == b.cascadeSizes
-				&& a.cascadeWeights == b.cascadeWeights && a.shortWaveLength == b.shortWaveLength;
-		}
 	}
 
 	OceanPass::OceanPass(GraphicsDevice& device)
 		: m_device(device)
+		, m_waves(device, OceanCascadeCount, "GPU: Ocean simulation")
 	{
 		if (MMO_OCEAN_HAS_SHADERS)
 		{
@@ -195,33 +138,17 @@ namespace mmo
 
 	bool OceanPass::IsSupported() const
 	{
-		return m_spectrumCs && m_evolveCs && m_fftCs && m_assembleCs && m_surfaceVs && m_surfacePs
-			&& m_spectrum && m_fftPing && m_fftPong && m_displacement && m_surfaceTexture && m_foamState
-			&& m_wrapSampler && m_clampSampler && m_gridVertices && m_gridIndices;
+		return m_waves.IsSupported() && m_surfaceVs && m_surfacePs && m_wrapSampler && m_clampSampler && m_gridVertices && m_gridIndices;
 	}
 
 	void OceanPass::CreateResources()
 	{
-		m_spectrumCs = m_device.CreateShader(ShaderType::ComputeShader, MMO_OCEAN_SHADER(CS_OceanSpectrum));
-		m_evolveCs = m_device.CreateShader(ShaderType::ComputeShader, MMO_OCEAN_SHADER(CS_OceanEvolve));
-		m_fftCs = m_device.CreateShader(ShaderType::ComputeShader, MMO_OCEAN_SHADER(CS_OceanFft));
-		m_assembleCs = m_device.CreateShader(ShaderType::ComputeShader, MMO_OCEAN_SHADER(CS_OceanAssemble));
 		m_skyCaptureCs = m_device.CreateShader(ShaderType::ComputeShader, MMO_OCEAN_SHADER(CS_OceanSkyCapture));
 		m_surfaceVs = m_device.CreateShader(ShaderType::VertexShader, MMO_OCEAN_SHADER(VS_Ocean));
 		m_surfacePs = m_device.CreateShader(ShaderType::PixelShader, MMO_OCEAN_SHADER(PS_Ocean));
 
-		m_simulationBuffer = m_device.CreateConstantBuffer(sizeof(OceanSimConstants), nullptr);
 		m_renderBuffer = m_device.CreateConstantBuffer(sizeof(OceanRenderConstants), nullptr);
 		m_skyCaptureBuffer = m_device.CreateConstantBuffer(sizeof(OceanSkyCaptureConstants), nullptr);
-
-		constexpr uint16 n = OceanFftResolution;
-		constexpr uint16 cascades = OceanCascadeCount;
-		m_spectrum = m_device.CreateTextureArray(n, n, cascades, TextureArrayFormat::RGBA32F, true, false);
-		m_fftPing = m_device.CreateTextureArray(n, n, cascades * 2, TextureArrayFormat::RGBA32F, true, false);
-		m_fftPong = m_device.CreateTextureArray(n, n, cascades * 2, TextureArrayFormat::RGBA32F, true, false);
-		m_displacement = m_device.CreateTextureArray(n, n, cascades, TextureArrayFormat::RGBA16F, true, false);
-		m_surfaceTexture = m_device.CreateTextureArray(n, n, cascades, TextureArrayFormat::RGBA16F, true, true);
-		m_foamState = m_device.CreateTextureArray(n, n, cascades, TextureArrayFormat::R32F, true, false);
 
 		// Both start empty (a = 0: nothing seen yet, the shader falls back to the authored gradient).
 		const std::vector<uint8> emptySky(static_cast<size_t>(skyMapWidth) * skyMapHeight * 8, 0);
@@ -259,12 +186,8 @@ namespace mmo
 
 	void OceanPass::SetSettings(const OceanSettings& settings)
 	{
-		if (!sameWaves(settings, m_settings))
-		{
-			m_spectrumDirty = true;
-		}
-
 		m_settings = settings;
+		m_waves.SetSettings(settings);
 	}
 
 	void OceanPass::SetSurfaceState(const OceanSurfaceState& state)
@@ -294,120 +217,15 @@ namespace mmo
 		}
 	}
 
-	void OceanPass::UpdateSimulationConstants(const uint32 fftPass)
-	{
-		const ocean_spectrum::JonswapParameters jonswap = ocean_spectrum::ComputeJonswap(m_settings.windSpeed, m_settings.fetch);
-		const auto bands = ocean_spectrum::ComputeCascadeBands(m_settings.cascadeSizes);
-		const float windRadians = m_settings.windDirection * ocean_spectrum::Pi / 180.0f;
-
-		OceanSimConstants constants {};
-		for (uint32 i = 0; i < OceanCascadeCount; ++i)
-		{
-			constants.cascadeSize[i] = m_settings.cascadeSizes[i];
-			constants.bandLow[i] = bands[i].low;
-			constants.bandHigh[i] = bands[i].high;
-		}
-		constants.windDirection[0] = std::cos(windRadians);
-		constants.windDirection[1] = std::sin(windRadians);
-		constants.jonswapAlpha = jonswap.alpha;
-		constants.peakOmega = jonswap.peakOmega;
-		constants.jonswapGamma = ocean_spectrum::JonswapGamma;
-		constants.spreadExponent = m_settings.spread;
-		constants.spreadNorm = ocean_spectrum::SpreadNormalization(m_settings.spread);
-		constants.amplitudeScale = m_settings.waveScale;
-		constants.simTime = static_cast<float>(m_time);
-		constants.deltaTime = m_deltaTime;
-		constants.choppiness = m_settings.choppiness;
-		constants.repeatOmega = 2.0f * ocean_spectrum::Pi / ocean_spectrum::RepeatPeriod;
-		constants.foamThreshold = 0.5f + m_settings.foamCoverage;
-		constants.foamGrowth = m_settings.foamGrowth;
-		constants.foamDecay = m_settings.foamDecay;
-		constants.fftPass = fftPass;
-		constants.seed = spectrumSeed;
-		constants.shortWaveLength = m_settings.shortWaveLength;
-		for (uint32 i = 0; i < OceanCascadeCount; ++i)
-		{
-			constants.cascadeWeight[i] = m_settings.cascadeWeights[i];
-		}
-		m_simulationBuffer->Update(&constants);
-	}
-
-	void OceanPass::BuildSpectrum()
-	{
-		UpdateSimulationConstants(0);
-		m_simulationBuffer->BindToStage(ShaderType::ComputeShader, 0);
-
-		m_spectrumCs->Set();
-		m_spectrum->BindWritable(0);
-		m_device.Dispatch(groupCount(OceanFftResolution), groupCount(OceanFftResolution), OceanCascadeCount);
-		m_device.ClearComputeBindings();
-
-		m_spectrumDirty = false;
-	}
-
 	void OceanPass::Simulate()
 	{
 		if (!IsActive())
 		{
-			m_hasLastTick = false;
+			m_waves.Pause();
 			return;
 		}
 
-		const auto now = RenderClock::Now();
-		m_deltaTime = m_hasLastTick ? std::chrono::duration<float>(now - m_lastTick).count() : 0.0f;
-		m_deltaTime = std::clamp(m_deltaTime, 0.0f, 0.1f);
-		m_lastTick = now;
-		m_hasLastTick = true;
-
-		// Wrap at the repeat period: the dispersion is quantised to it, so the sea is identical there
-		// and the phase never needs a large time value.
-		m_time = std::fmod(m_time + static_cast<double>(m_deltaTime) * m_settings.timeScale, static_cast<double>(ocean_spectrum::RepeatPeriod));
-
-		m_device.BeginGpuScope("GPU: Ocean simulation");
-
-		if (m_spectrumDirty)
-		{
-			BuildSpectrum();
-		}
-
-		const uint32 groups = groupCount(OceanFftResolution);
-		constexpr uint32 fftLayers = OceanCascadeCount * 2;
-
-		UpdateSimulationConstants(0);
-		m_simulationBuffer->BindToStage(ShaderType::ComputeShader, 0);
-
-		m_evolveCs->Set();
-		m_spectrum->Bind(ShaderType::ComputeShader, 0);
-		m_fftPing->BindWritable(0);
-		m_device.Dispatch(groups, groups, OceanCascadeCount);
-		m_device.ClearComputeBindings();
-
-		// Rows: ping -> pong.
-		m_fftCs->Set();
-		m_fftPing->Bind(ShaderType::ComputeShader, 0);
-		m_fftPong->BindWritable(0);
-		m_device.Dispatch(1, OceanFftResolution, fftLayers);
-		m_device.ClearComputeBindings();
-
-		// Columns: pong -> ping.
-		UpdateSimulationConstants(1);
-		m_fftCs->Set();
-		m_fftPong->Bind(ShaderType::ComputeShader, 0);
-		m_fftPing->BindWritable(0);
-		m_device.Dispatch(1, OceanFftResolution, fftLayers);
-		m_device.ClearComputeBindings();
-
-		m_assembleCs->Set();
-		m_fftPing->Bind(ShaderType::ComputeShader, 0);
-		m_displacement->BindWritable(0);
-		m_surfaceTexture->BindWritable(1);
-		m_foamState->BindWritable(2);
-		m_device.Dispatch(groups, groups, OceanCascadeCount);
-		m_device.ClearComputeBindings();
-
-		m_surfaceTexture->GenerateMips();
-
-		m_device.EndGpuScope();
+		m_waves.Advance();
 	}
 
 	void OceanPass::CaptureSky(Camera& camera, Texture& sceneColor, Texture& sceneDepth)
@@ -496,7 +314,7 @@ namespace mmo
 		constants.shoreFoamStrength = m_settings.shoreFoamStrength;
 		constants.shoreFoamWidth = m_settings.shoreFoamWidth;
 		constants.crestHeightScale = 1.0f / std::max(hs * 0.5f, 0.05f);
-		constants.oceanTime = static_cast<float>(m_time);
+		constants.oceanTime = static_cast<float>(m_waves.GetTime());
 		constants.waveFadeStart = waveFadeStart;
 		constants.waveFadeInverseRange = 1.0f / waveFadeRange;
 		m_renderBuffer->Update(&constants);
@@ -523,8 +341,8 @@ namespace mmo
 		m_renderBuffer->BindToStage(ShaderType::VertexShader, 4);
 		m_renderBuffer->BindToStage(ShaderType::PixelShader, 4);
 
-		m_displacement->Bind(ShaderType::VertexShader, 0);
-		m_surfaceTexture->Bind(ShaderType::PixelShader, 2);
+		m_waves.GetDisplacement().Bind(ShaderType::VertexShader, 0);
+		m_waves.GetSurface().Bind(ShaderType::PixelShader, 2);
 		if (m_skyMaps[m_skyMapIndex])
 		{
 			m_skyMaps[m_skyMapIndex]->Bind(ShaderType::PixelShader, 3);
@@ -545,8 +363,8 @@ namespace mmo
 		m_device.DrawIndexed(0, m_gridIndexCount);
 
 		// The displacement and surface arrays are compute targets next frame.
-		m_displacement->Unbind(ShaderType::VertexShader, 0);
-		m_surfaceTexture->Unbind(ShaderType::PixelShader, 2);
+		m_waves.GetDisplacement().Unbind(ShaderType::VertexShader, 0);
+		m_waves.GetSurface().Unbind(ShaderType::PixelShader, 2);
 		if (m_skyMaps[m_skyMapIndex])
 		{
 			m_skyMaps[m_skyMapIndex]->Unbind(ShaderType::PixelShader, 3);

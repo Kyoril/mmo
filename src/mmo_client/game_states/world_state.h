@@ -224,6 +224,9 @@ namespace mmo
 		///	per second) and closes the glider when the prediction runs empty.
 		void UpdatePredictedVigor(GamePlayerC& player);
 
+		/// Raises PLAYER_BREATH_CHANGED (at most 10 times per second) while the own player's breath changes.
+		void UpdatePredictedBreath(GamePlayerC& player);
+
 		void OnMoneyChanged(uint64 monitoredGuid);
 
 		void OnExperiencePointsChanged(uint64 monitoredGuid);
@@ -265,6 +268,9 @@ namespace mmo
 
 		/// @brief Called when the gxUnderwaterGodRays console variable changed.
 		void OnUnderwaterGodRaysChanged(ConsoleVar &var, const std::string &oldValue);
+
+		/// @brief Called when the gxWaterLens console variable changed.
+		void OnWaterLensChanged(ConsoleVar &var, const std::string &oldValue);
 
 		void OnCombatVignetteChanged(ConsoleVar &var, const std::string &oldValue);
 
@@ -688,6 +694,9 @@ namespace mmo
 		void Command_WorldPort(const std::string &cmd, const std::string &args) const;
 
 		void Command_Speed(const std::string &cmd, const std::string &args) const;
+
+		/// Sets the swim speed of the own character.
+		void Command_SwimSpeed(const std::string &cmd, const std::string &args) const;
 
 		void Command_Summon(const std::string &cmd, const std::string &args) const;
 

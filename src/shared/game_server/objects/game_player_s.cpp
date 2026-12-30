@@ -5,6 +5,7 @@
 #include "game_server/glide_item_stats.h"
 
 #include <algorithm>
+#include <cmath>
 #include <ctime>
 #include <utility>
 
@@ -16,11 +17,13 @@
 #include "game_server/pets/pet_manager.h"
 #include "game_server/spells/weapon_requirement.h"
 #include "game_server/world/universe.h"
+#include "game_server/world/world_instance.h"
 #include "base/utilities.h"
 #include "proto_data/project.h"
 #include "proto_data/trigger_event_filter.h"
 #include "game/attribute_stages.h"
 #include "game/character_customization/character_height.h"
+#include "game/damage_school.h"
 #include "game/emote_defs.h"
 #include "game/id_mask.h"
 #include "game/item.h"
@@ -46,8 +49,9 @@ namespace mmo
 	}
 
 	GamePlayerS::GamePlayerS(const proto::Project &project, TimerQueue &timerQueue)
-		: GameUnitS(project, timerQueue), m_inventory(*this), m_vigorCountdown(timerQueue), m_weaponRevalidationCountdown(timerQueue)
+		: GameUnitS(project, timerQueue), m_inventory(*this), m_breathCountdown(timerQueue), m_vigorCountdown(timerQueue), m_weaponRevalidationCountdown(timerQueue)
 	{
+		m_onBreathTimer = m_breathCountdown.ended.connect(this, &GamePlayerS::OnBreathTimer);
 		m_onVigorTimer = m_vigorCountdown.ended.connect(this, &GamePlayerS::OnVigorTimer);
 		m_onWeaponRevalidation = m_weaponRevalidationCountdown.ended.connect(this, &GamePlayerS::RefreshWeaponBoundAuras);
 
@@ -55,6 +59,19 @@ namespace mmo
 		m_onSpawnedVigor = spawned.connect([this](WorldInstance&)
 		{
 			ResetVigor();
+
+			// And with full breath, unless the character was diving while it changed the shard. It does not
+			// run down before the first movement the client sends: behind the loading screen nobody could
+			// see it, and nobody could surface. A swimmer sends its position all the time.
+			const GameTime now = GetAsyncTimeMs();
+			m_breath.Reset(now);
+			SetBreathState(false);
+			if (m_breathOnSpawn)
+			{
+				m_breath.SetCurrent(now, *m_breathOnSpawn * m_breath.GetMax());
+				m_breathOnSpawn.reset();
+			}
+			OnBreathTransition();
 
 			// Weapon-bound auras restored on login are checked even if no weapon slot item is applied.
 			m_weaponRevalidationCountdown.SetEnd(GetAsyncTimeMs());
@@ -107,6 +124,18 @@ namespace mmo
 		m_vigor.Reset(GetAsyncTimeMs(), 0.0f);
 		Set<float>(object_fields::Vigor, 0.0f, false);
 		Set<float>(object_fields::MaxVigor, 0.0f, false);
+
+		const auto& combatSettings = GetCombatSettings();
+		BreathSettings breathSettings;
+		breathSettings.durationSeconds = combatSettings.breath_duration_seconds();
+		breathSettings.refillSeconds = combatSettings.breath_refill_seconds();
+		breathSettings.drownIntervalMs = combatSettings.drowning_interval_ms();
+		breathSettings.submergeDepth = combatSettings.breath_submerge_depth();
+		breathSettings.surfaceDepth = combatSettings.breath_surface_depth();
+		m_breath.Configure(GetAsyncTimeMs(), breathSettings);
+		Set<float>(object_fields::Breath, m_breath.GetMax(), false);
+		Set<float>(object_fields::MaxBreath, m_breath.GetMax(), false);
+		Set<float>(object_fields::BreathRate, 0.0f, false);
 	}
 
 	GamePlayerS::~GamePlayerS()
@@ -115,6 +144,11 @@ namespace mmo
 		// auras when this part of the object is already gone, so these go while it still exists.
 		RemoveAurasByType(aura_type::DrainVigor);
 		m_vigorCountdown.Cancel();
+
+		// The same goes for auras which report to m_breath.
+		RemoveAurasByType(aura_type::ModMaxBreathPct);
+		RemoveAurasByType(aura_type::WaterBreathing);
+		m_breathCountdown.Cancel();
 		m_weaponRevalidationCountdown.Cancel();
 	}
 
@@ -215,6 +249,109 @@ namespace mmo
 		{
 			m_vigorCountdown.SetEnd(next);
 		}
+	}
+
+	void GamePlayerS::ModifyMaxBreath(const int32 percent, const bool apply)
+	{
+		m_breathAuraPercent += apply ? percent : -percent;
+		m_breath.SetMaxPercent(GetAsyncTimeMs(), static_cast<float>(m_breathAuraPercent));
+		OnBreathTransition();
+	}
+
+	void GamePlayerS::ModifyWaterBreathing(const bool apply)
+	{
+		if (apply)
+		{
+			++m_waterBreathingAuras;
+		}
+		else if (m_waterBreathingAuras > 0)
+		{
+			--m_waterBreathingAuras;
+		}
+
+		SetBreathState(m_breath.IsSubmerged());
+	}
+
+	void GamePlayerS::SetGodmode(const bool enable)
+	{
+		GameUnitS::SetGodmode(enable);
+		SetBreathState(m_breath.IsSubmerged());
+	}
+
+	void GamePlayerS::UpdateBreath()
+	{
+		// The server measures the depth itself. What the client says about swimming does not matter.
+		float depth = -1.0f;
+		if (m_worldInstance)
+		{
+			float surfaceY = 0.0f;
+			const MapData* mapData = m_worldInstance->GetMapData();
+			if (mapData && mapData->GetWaterSurface(m_movementInfo.position, surfaceY))
+			{
+				depth = surfaceY - m_movementInfo.position.y;
+			}
+		}
+
+		ApplyWaterDepth(depth);
+	}
+
+	void GamePlayerS::ApplyWaterDepth(const float depth)
+	{
+		SetBreathState(IsUnderWater(depth, m_breath.IsSubmerged(), m_breath.GetSettings()));
+	}
+
+	void GamePlayerS::SetBreathState(const bool submerged)
+	{
+		const bool disabled = m_waterBreathingAuras > 0 || IsGodmode() || !IsAlive();
+		if (disabled == m_breath.IsDisabled() && submerged == m_breath.IsSubmerged())
+		{
+			return;
+		}
+
+		const GameTime now = GetAsyncTimeMs();
+		m_breath.SetDisabled(now, disabled);
+		m_breath.SetSubmerged(now, submerged);
+		OnBreathTransition();
+	}
+
+	void GamePlayerS::OnBreathTransition()
+	{
+		// Between transitions the client goes on with the rate, so the fields only change here.
+		const GameTime now = GetAsyncTimeMs();
+		Set<float>(object_fields::Breath, m_breath.GetCurrent(now));
+		Set<float>(object_fields::MaxBreath, m_breath.IsDisabled() ? 0.0f : m_breath.GetMax());
+		Set<float>(object_fields::BreathRate, m_breath.GetRate(now));
+
+		if (const GameTime next = m_breath.GetNextEventTime(now); next != 0)
+		{
+			m_breathCountdown.SetEnd(next);
+
+			// Regeneration would outweigh the drowning at low levels
+			if (m_breath.IsSubmerged() && m_breath.GetCurrent(now) <= 0.0f)
+			{
+				PauseHealthRegeneration(next);
+			}
+		}
+		else
+		{
+			m_breathCountdown.Cancel();
+		}
+	}
+
+	void GamePlayerS::OnBreathTimer()
+	{
+		const uint32 hits = m_breath.ConsumeDrowningHits(GetAsyncTimeMs());
+		for (uint32 i = 0; i < hits && IsAlive(); ++i)
+		{
+			const float share = GetCombatSettings().drowning_damage_percent() / 100.0f;
+			const uint32 damage = static_cast<uint32>(std::ceil(static_cast<float>(GetMaxHealth()) * share));
+			if (const uint32 dealt = Damage(damage, static_cast<uint32>(DamageSchool::Physical), nullptr, damage_type::PhysicalAbility); dealt > 0)
+			{
+				EnvironmentalDamageLog(GetGuid(), dealt, environmental_damage_type::Drowning);
+			}
+		}
+
+		OnBreathTransition();
 	}
 
 	float GamePlayerS::ComputeMaxVigor() const
@@ -2499,6 +2636,9 @@ namespace mmo
 
 		GameUnitS::OnKilled(killer);
 
+		// The dead do not breathe
+		SetBreathState(m_breath.IsSubmerged());
+
 		// Quests that require the player to stay alive fail upon death.
 		FailQuestsOnDeath();
 	}
@@ -4129,6 +4269,8 @@ namespace mmo
 			m_vigor.SetGrounded(GetAsyncTimeMs(), grounded);
 			OnVigorTransition();
 		}
+
+		UpdateBreath();
 
 		// Height safety check - kill player if they fall below the death threshold
 		constexpr float DeathHeight = -50.0f;

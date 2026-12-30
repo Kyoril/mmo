@@ -118,6 +118,9 @@ namespace mmo
 
 		void ClampCameraPitch();
 
+		/// @return Whether the swimming character is as high in the water as it can get.
+		[[nodiscard]] bool IsFloatingAtSurface() const;
+
 		void OnMovementCompleted(GameUnitC& unit, const MovementInfo& movementInfo);
 
 		void HandleCameraCollision();

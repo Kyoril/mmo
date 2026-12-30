@@ -1014,6 +1014,9 @@ namespace mmo
 
 		void OnCheatSpeed(uint16 opCode, uint32 size, io::Reader& contentReader);
 
+		/// Sets the base swim speed of the sender's character. Swimming backwards changes in proportion.
+		void OnCheatSwimSpeed(uint16 opCode, uint32 size, io::Reader& contentReader);
+
 		/// @brief Handles a client request for a debug line of sight check.
 		/// Reads the target GUID, performs an LOS check against the world nav mesh,
 		/// and sends back a DebugLineOfSightResult packet.

@@ -237,6 +237,18 @@ namespace mmo
 			/// Several auras add their percentages.
 			ModPeriodicDamageDonePct = 54,
 
+			/// Changes how long the owner can hold its breath, in percent of the normal duration (100 = twice as
+			/// long, -50 = half as long). Several auras add their percentages. The filled share of the breath stays.
+			/// Only players have breath.
+			ModMaxBreathPct = 55,
+
+			/// The owner does not need to breathe: no breath bar and no drowning while the aura is on it.
+			WaterBreathing = 56,
+
+			/// Changes the owner's swim speed by a percentage (50 = +50%, -30 = -30%). The strongest bonus and the
+			/// strongest malus count. Bonuses for running (ModIncreaseSpeed) do not apply in water, general slows do.
+			ModSwimSpeed = 57,
+
 			// Add new aura types HERE (append only — never insert above an existing entry).
 
 			Count_,

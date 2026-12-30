@@ -126,6 +126,23 @@ message CombatSettings {
 	optional float rage_decay_per_second = 36 [default = 1.5];
 	// Share (in percent) of the normal health regeneration that keeps flowing in combat.
 	optional float in_combat_health_regen_percent = 37 [default = 0.0];
+
+	// === Breath ===
+	// How long (in seconds) a character can stay under water without any aura (ModMaxBreathPct
+	// changes it, WaterBreathing switches breath off).
+	optional float breath_duration_seconds = 39 [default = 30.0];
+	// Seconds from no breath to full breath once the character can breathe again.
+	optional float breath_refill_seconds = 40 [default = 10.0];
+	// Damage of one hit while drowning, in percent of the maximum health.
+	optional float drowning_damage_percent = 41 [default = 10.0];
+	// Time (in milliseconds) between two hits, also between running out of breath and the first one.
+	optional uint32 drowning_interval_ms = 42 [default = 2000];
+	// Water above the feet (in world units) from which on a character is under water. Floating at the
+	// surface the feet are 1.5 below it.
+	optional float breath_submerge_depth = 43 [default = 2.0];
+	// Water above the feet at which a character under water can breathe again. Has to be below
+	// breath_submerge_depth, or the bar flickers.
+	optional float breath_surface_depth = 44 [default = 1.8];
 }
 
 // Wrapper for loading

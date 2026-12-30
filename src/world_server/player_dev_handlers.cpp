@@ -8,6 +8,7 @@
 #include "game_server/objects/game_object_s.h"
 #include "game_server/objects/game_player_s.h"
 #include "game_server/objects/game_world_object_s.h"
+#include "game/movement_speed.h"
 #include "math/quaternion.h"
 #include "game_server/world/world_instance.h"
 #include "proto_data/project.h"
@@ -634,6 +635,29 @@ namespace mmo
 		// TODO: Different movement types as well?
 		DLOG("Setting base movement speed of player " << m_characterData.name << " to " << speed);
 		m_character->SetBaseSpeed(movement_type::Run, speed);
+	}
+#endif
+
+#if MMO_WITH_DEV_COMMANDS
+	void Player::OnCheatSwimSpeed(uint16 opCode, uint32 size, io::Reader& contentReader)
+	{
+		float speed;
+		if (!(contentReader >> io::read<float>(speed)))
+		{
+			ELOG("Failed to read CheatSwimSpeed packet!");
+			return;
+		}
+
+		if (!(speed > 0.0f && speed <= 50.0f))
+		{
+			ELOG("Invalid swim speed value " << speed);
+			return;
+		}
+
+		DLOG("Setting base swim speed of player " << m_characterData.name << " to " << speed);
+		const float backwards = GetDefaultMovementSpeed(movement_type::SwimBackwards) / GetDefaultMovementSpeed(movement_type::Swim);
+		m_character->SetBaseSpeed(movement_type::Swim, speed);
+		m_character->SetBaseSpeed(movement_type::SwimBackwards, speed * backwards);
 	}
 #endif
 

@@ -13,6 +13,7 @@
 #include "graphics/global_shader_parameters.h"
 #include "graphics/shader_compiler.h"
 #include "log/default_log_levels.h"
+#include "water_waves.h"
 
 namespace mmo
 {
@@ -881,6 +882,29 @@ namespace mmo
 		return AddExpression(outputStream.str(), ExpressionType::Float_3);
 	}
 
+	ExpressionIndex MaterialCompilerHlsl::AddWaterWaves(const ExpressionIndex position)
+	{
+		if (position == IndexNone)
+		{
+			WLOG("Missing position expression for water waves");
+			return IndexNone;
+		}
+
+		if (GetExpressionType(position) != ExpressionType::Float_2)
+		{
+			WLOG("Water waves need a float2 position (x, z)");
+			return IndexNone;
+		}
+
+		m_needsWaterWaves = true;
+
+		std::ostringstream outputStream;
+		outputStream << "SampleWaterWaves(expr_" << position << ")";
+		outputStream.flush();
+
+		return AddExpression(outputStream.str(), ExpressionType::Float_4);
+	}
+
 	ExpressionIndex MaterialCompilerHlsl::AddSceneColorLinear(const ExpressionIndex screenOffset)
 	{
 		m_needsSceneColor = true;
@@ -1282,6 +1306,39 @@ namespace mmo
 			m_pixelShaderStream
 				<< "// Scene depth texture (G-buffer normal alpha)\n"
 				<< "Texture2D sceneDepthTex : register(t" << kSceneDepthTextureSlot << ");\n\n";
+		}
+
+		if (m_needsWaterWaves)
+		{
+			// The texture holds dh/dx and dh/dz; a surface normal leans the other way.
+			m_pixelShaderStream
+				<< "// Slopes of the simulated waves on lakes and rivers\n"
+				<< "Texture2DArray<float4> " << kWaterWavesTextureName << " : register(t" << kWaterWavesTextureSlot << ");\n"
+				<< "SamplerState waterWavesSampler : register(s" << kWaterWavesSamplerSlot << ");\n\n"
+				<< "// Strength of the wind here: rough and calm areas of some ten metres that drift slowly. Every wave\n"
+				<< "// is bent by another one, and the lengths have no common multiple, so no pattern shows.\n"
+				<< "float WaterGusts(float2 xz)\n"
+				<< "{\n"
+				<< "\tfloat2 p = xz - time * float2(0.9, 0.63);\n"
+				<< "\tfloat2 bend = float2(sin(p.y * 0.0731 + 1.3), sin(p.x * 0.0617 + 4.1)) * 9.0;\n"
+				<< "\tp += bend;\n"
+				<< "\tfloat gusts = sin(dot(p, float2(0.0843, 0.0379))) + sin(dot(p, float2(-0.0467, 0.1129)) + 2.4) + sin(dot(p, float2(0.0291, -0.0353)) + 5.2);\n"
+				<< "\treturn lerp(0.45, 1.45, smoothstep(-1.9, 1.9, gusts));\n"
+				<< "}\n\n"
+				<< "float4 SampleWaterWaves(float2 xz)\n"
+				<< "{\n"
+				<< "\tfloat2 waves = " << kWaterWavesTextureName << ".Sample(waterWavesSampler, float3(xz / " << std::to_string(water_waves::PatchSizes[0]) << ", 0.0)).xy;\n"
+				<< "\tfloat2 ripples = " << kWaterWavesTextureName << ".Sample(waterWavesSampler, float3(xz / " << std::to_string(water_waves::PatchSizes[1]) << ", 1.0)).xy;\n"
+				<< "\n"
+				<< "\t// The same ripples again, turned and stretched, so their small patch does not show\n"
+				<< "\tfloat2 turned = float2(xz.x * 0.7986 + xz.y * 0.6018, xz.y * 0.7986 - xz.x * 0.6018);\n"
+				<< "\tfloat2 other = " << kWaterWavesTextureName << ".Sample(waterWavesSampler, float3(turned / " << std::to_string(water_waves::PatchSizes[1] * 1.618f) << ", 1.0)).xy;\n"
+				<< "\tripples = (ripples + float2(other.x * 0.7986 - other.y * 0.6018, other.y * 0.7986 + other.x * 0.6018)) * 0.7071;\n"
+				<< "\n"
+				<< "\tfloat gusts = WaterGusts(xz);\n"
+				<< "\twaves *= lerp(1.0, gusts, 0.6);\n"
+				<< "\treturn -float4(waves + ripples * gusts, waves);\n"
+				<< "}\n\n";
 		}
 
 		if (m_needsSceneColor)

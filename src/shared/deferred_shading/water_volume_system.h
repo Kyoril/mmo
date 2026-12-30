@@ -156,6 +156,9 @@ namespace mmo
 		/// @brief Enables or disables sun shafts, from the gxUnderwaterGodRays cvar.
 		void SetGodRaysEnabled(const bool enabled) { m_godRaysEnabled = enabled; }
 
+		/// @brief Enables or disables the water on the lens and the bubbles, from the gxWaterLens cvar.
+		void SetLensEnabled(const bool enabled) { m_lensEnabled = enabled; }
+
 		/// @brief Recomputes submersion for one frame.
 		/// @param cameraX World X of the camera.
 		/// @param cameraY World Y of the camera.
@@ -202,6 +205,7 @@ namespace mmo
 		float m_audioLowPassHz{ 0.0f };
 		uint32 m_cameraWaterType{ 0 };
 		bool m_godRaysEnabled{ true };
+		bool m_lensEnabled{ true };
 
 		/// @brief Crossing progress for the audio filter. Separate from the screen crossing
 		///			because audio follows the player and the screen effect follows the camera.

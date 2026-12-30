@@ -8,6 +8,7 @@
 #include "graphics/shader_platform.h"
 #include "graphics/texture_mgr.h"
 #include "log/default_log_levels.h"
+#include "water_waves.h"
 
 namespace mmo
 {
@@ -18,12 +19,11 @@ namespace mmo
 		constexpr std::string_view VertexShaderVariantNames[] = { "Default vertex", "SkinnedLow vertex", "SkinnedMedium vertex", "SkinnedHigh vertex", "UI vertex", "Instanced vertex" };
 		constexpr std::string_view PixelShaderVariantNames[] = { "Forward pixel", "GBuffer pixel", "ShadowMap pixel", "UI pixel" };
 
-		/// Whether compiled pixel shader code declares the scene colour texture. The compiler only
-		/// declares it for graphs that sample it, and the compiled code keeps the name in its resource
+		/// Whether compiled pixel shader code declares one of the engine's reserved textures. The compiler
+		/// only declares it for graphs that sample it, and the compiled code keeps the name in its resource
 		/// table, so no material has to be saved again to carry this as a flag of its own.
-		bool DeclaresSceneColorTexture(const std::span<const uint8> code)
+		bool DeclaresTexture(const std::span<const uint8> code, const std::string_view name)
 		{
-			const std::string_view name = kSceneColorTextureName;
 			return std::search(code.begin(), code.end(), name.begin(), name.end(),
 				[](const uint8 byte, const char character) { return byte == static_cast<uint8>(character); }) != code.end();
 		}
@@ -107,7 +107,8 @@ namespace mmo
 		m_pixelShaderChanged[idx] = true;
 		if (shaderType == PixelShaderType::Forward)
 		{
-			m_samplesSceneColor = DeclaresSceneColorTexture(m_pixelShaderCode[idx]);
+			m_samplesSceneColor = DeclaresTexture(m_pixelShaderCode[idx], kSceneColorTextureName);
+			m_samplesWaterWaves = DeclaresTexture(m_pixelShaderCode[idx], kWaterWavesTextureName);
 		}
 		// Mirror into the per-platform map so Export() can find the bytecode.
 		m_allPixelShaderCodes[std::string(shader_platform::GetCurrentPlatform())][idx].assign(code.begin(), code.end());
@@ -135,7 +136,8 @@ namespace mmo
 			m_pixelShaderChanged[idx] = true;
 			if (shaderType == PixelShaderType::Forward)
 			{
-				m_samplesSceneColor = DeclaresSceneColorTexture(m_pixelShaderCode[idx]);
+				m_samplesSceneColor = DeclaresTexture(m_pixelShaderCode[idx], kSceneColorTextureName);
+				m_samplesWaterWaves = DeclaresTexture(m_pixelShaderCode[idx], kWaterWavesTextureName);
 			}
 		}
 	}
@@ -542,6 +544,11 @@ namespace mmo
 		for (auto& param : m_textureParameters)
 		{
 			device.BindTexture(m_textureParamTextures[param.name], ShaderType::PixelShader, shaderSlot++);
+		}
+
+		if (pixelShaderType == PixelShaderType::Forward && SamplesWaterWaves())
+		{
+			water_waves::NotifyDrawn();
 		}
 
 		if (pixelShaderType != PixelShaderType::ShadowMap)

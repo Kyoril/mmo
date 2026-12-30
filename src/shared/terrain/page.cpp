@@ -2047,8 +2047,9 @@ namespace mmo
 				m_waterFlowSpeeds.size() == static_cast<size_t>(pvSide) * pvSide;
 
 			// Flow-aligned tangent frame at an outer vertex: the gradients of u and v, by central
-			// differences (one-sided at the page border).
-			const auto flowFrame = [&](const uint32 vx, const uint32 vz)
+			// differences (one-sided at the page border). Where the flow coordinates are useless, usability
+			// goes to 0 and the frame back to the one of the world mapping, which still water uses.
+			const auto flowFrame = [&](const uint32 vx, const uint32 vz, float& usability)
 			{
 				const auto uv = [&](const uint32 x, const uint32 z, const uint32 c)
 				{
@@ -2064,10 +2065,28 @@ namespace mmo
 				VertexFrame frame;
 				const Vector3 t((uv(x1, vz, 0) - uv(x0, vz, 0)) / sx, 0.0f, (uv(vx, z1, 0) - uv(vx, z0, 0)) / sz);
 				const Vector3 b((uv(x1, vz, 1) - uv(x0, vz, 1)) / sx, 0.0f, (uv(vx, z1, 1) - uv(vx, z0, 1)) / sz);
-				if (t.GetSquaredLength() > 1e-10f && b.GetSquaredLength() > 1e-10f)
+				// Each quad around the vertex counts on its own and the worst one decides, so a quad with useless
+				// coordinates has no flow at any of its corners.
+				usability = 1.0f;
+				for (uint32 qz = z0; qz < z1; ++qz)
 				{
-					frame.tangent = t.NormalizedCopy();
-					frame.binormal = b.NormalizedCopy();
+					for (uint32 qx = x0; qx < x1; ++qx)
+					{
+						constexpr float scale = 1.0f / (quadSize * uvScale);
+						usability = std::min(usability, water_mesh::GetFlowUsability(
+							(uv(qx + 1, vz, 0) - uv(qx, vz, 0)) * scale, (uv(vx, qz + 1, 0) - uv(vx, qz, 0)) * scale,
+							(uv(qx + 1, vz, 1) - uv(qx, vz, 1)) * scale, (uv(vx, qz + 1, 1) - uv(vx, qz, 1)) * scale));
+					}
+				}
+				if (usability > 0.0f)
+				{
+					const Vector3 tangent = frame.tangent * (1.0f - usability) + t.NormalizedCopy() * usability;
+					const Vector3 binormal = frame.binormal * (1.0f - usability) + b.NormalizedCopy() * usability;
+					if (tangent.GetSquaredLength() > 1e-4f && binormal.GetSquaredLength() > 1e-4f)
+					{
+						frame.tangent = tangent.NormalizedCopy();
+						frame.binormal = binormal.NormalizedCopy();
+					}
 				}
 				return frame;
 			};
@@ -2165,23 +2184,21 @@ namespace mmo
 						flowUV(pvx0, pvz0 + 1, texUBL, texVBL);
 						flowUV(pvx0 + 1, pvz0 + 1, texUBR, texVBR);
 
-						// The flow speed rides in the otherwise unused green byte of the vertex colour.
-						const auto withSpeed = [&](uint32& color, const uint32 vx, const uint32 vz)
-						{
-							color = (color & ~0x0000FF00u) | (static_cast<uint32>(m_waterFlowSpeeds[vx + vz * pvSide]) << 8);
-						};
-						withSpeed(topTL, pvx0, pvz0);
-						withSpeed(topTR, pvx0 + 1, pvz0);
-						withSpeed(topBL, pvx0, pvz0 + 1);
-						withSpeed(topBR, pvx0 + 1, pvz0 + 1);
-
 						// Tangent frame per vertex from central differences of u and v on the vertex grid:
 						// neighbouring quads share it, so the ripple lighting has no seams at quad edges.
 						// The authoring keeps the mapping a rotation of the world mapping (same handedness).
-						frameTL = flowFrame(pvx0, pvz0);
-						frameTR = flowFrame(pvx0 + 1, pvz0);
-						frameBL = flowFrame(pvx0, pvz0 + 1);
-						frameBR = flowFrame(pvx0 + 1, pvz0 + 1);
+						// The flow speed rides in the otherwise unused green byte of the vertex colour.
+						const auto addFlow = [&](VertexFrame& frame, uint32& color, const uint32 vx, const uint32 vz)
+						{
+							float usability = 0.0f;
+							frame = flowFrame(vx, vz, usability);
+							const float speed = static_cast<float>(m_waterFlowSpeeds[vx + vz * pvSide]) * usability;
+							color = (color & ~0x0000FF00u) | (static_cast<uint32>(speed + 0.5f) << 8);
+						};
+						addFlow(frameTL, topTL, pvx0, pvz0);
+						addFlow(frameTR, topTR, pvx0 + 1, pvz0);
+						addFlow(frameBL, topBL, pvx0, pvz0 + 1);
+						addFlow(frameBR, topBR, pvx0 + 1, pvz0 + 1);
 					}
 
 					const Vector3 vTL(lx1, yTL, lz1);

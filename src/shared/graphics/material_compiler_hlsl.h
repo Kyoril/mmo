@@ -120,6 +120,9 @@ namespace mmo
 		/// @copydoc MaterialCompiler::AddSceneColor
 		ExpressionIndex AddSceneColor(ExpressionIndex screenOffset) override;
 
+		/// @copydoc MaterialCompiler::AddWaterWaves
+		ExpressionIndex AddWaterWaves(ExpressionIndex position) override;
+
 		/// @copydoc MaterialCompiler::AddSceneColorLinear
 		ExpressionIndex AddSceneColorLinear(ExpressionIndex screenOffset) override;
 
@@ -160,6 +163,8 @@ namespace mmo
 		bool m_needsSceneColor { false };
 		/// Set by the linear scene colour and reflection expressions: emits their two helpers.
 		bool m_needsLinearSceneColor { false };
+		/// Emits the wave texture and its helper; other materials keep byte-identical shader code.
+		bool m_needsWaterWaves { false };
 
 		/// @brief Whether any expression needs the ComputeSSR helper emitted into the shader.
 		/// @remark Gating the helper keeps every material that does not use the node generating

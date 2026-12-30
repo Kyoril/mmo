@@ -744,6 +744,23 @@ namespace mmo
 		/// @return Time step for this simulation iteration
 		[[nodiscard]] float GetSimulationTimeStep(float remainingTime, int32 iterations) const;
 
+		/// @brief Turns the direction of a swimmer that points into a surface along it.
+		/// @param direction Direction of length one, pointing into the surface.
+		/// @param normal Normal of the surface at the contact.
+		/// @return The direction along the surface. Its length is the share of the speed that is left: one on
+		///         ground, less on steep surfaces, which act like any wall.
+		[[nodiscard]] Vector3 DeflectSwimDirection(const Vector3& direction, const Vector3& normal) const;
+
+		/// @brief Whether the swimmer touched a surface within the last moments. Between two triangles of the
+		///        ground the contact is lost for a step now and then.
+		[[nodiscard]] bool HasSwimContact() const { return m_swimContactAge < 0.15f; }
+
+		/// @brief Continues a swim step that was blocked, gliding from one triangle of the surface to the next.
+		/// @param delta The whole step.
+		/// @param hit The hit that blocked it; the last one on return.
+		/// @return The step in the direction of the last surface, from which the new velocity follows.
+		Vector3 GlideAlongUnderwaterSurface(const Vector3& delta, CollisionHitResult& hit);
+
 		/// @brief Handles movement logic when the unit is swimming
 		/// @param deltaTime Time step for movement calculations
 		/// @param iterations Number of simulation iterations
@@ -1037,6 +1054,10 @@ namespace mmo
 
 		/// Cached water surface height (world Y) at the unit's position while in water.
 		float m_waterSurfaceY = 0.0f;
+
+		/// Surface the swimmer touched last, and the seconds since then (see HasSwimContact).
+		Vector3 m_swimContactNormal = Vector3::UnitY;
+		float m_swimContactAge = 1000.0f;
 
 		float m_brakingDecelerationFlying = 0.0f;
 

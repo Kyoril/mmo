@@ -1472,6 +1472,7 @@ namespace mmo
 		// the StartSwim packet. OnMovementModeChanged is guarded to not emit a Land event here.
 		SetMovementMode(MovementMode::Swimming);
 		m_movedUnit.OnStartSwimming();
+		m_swimContactAge = 1000.0f;
 
 		// Swimming has no gravity contribution; drop any residual fall velocity.
 		m_velocity = ProjectToGravityFloor(m_velocity);
@@ -1489,6 +1490,99 @@ namespace mmo
 		m_movedUnit.OnStopSwimming();
 		m_inWater = false;
 		SetMovementMode(MovementMode::Walking);
+	}
+
+	Vector3 UnitMovement::DeflectSwimDirection(const Vector3& direction, const Vector3& normal) const
+	{
+		const Vector3 plain = Vector3::VectorPlaneProject(direction, normal);
+
+		const Vector3 horizontal = ProjectToGravityFloor(direction);
+		const float horizontalDistance = horizontal.GetLength();
+		const float normalY = GetGravitySpaceY(normal);
+
+		// Walls, overhangs and swimming straight down: an ordinary slide.
+		constexpr float steepestGroundY = 0.4f;
+		if (normalY <= steepestGroundY || horizontalDistance < 0.05f)
+		{
+			return plain;
+		}
+
+		// The ground only turns the swimmer: the way leads on in the direction it is heading, up or down with
+		// the ground, however far the view is tilted towards it.
+		const Vector3 heading = GetGravitySpaceY(direction) < 0.0f ? horizontal / horizontalDistance : direction;
+		const Vector3 along = Vector3::VectorPlaneProject(heading, normal);
+		const float alongLength = along.GetLength();
+		if (alongLength < 1.e-3f)
+		{
+			return plain;
+		}
+
+		// Ground one could walk on takes no speed. The steeper it is beyond that, the more it is a wall.
+		constexpr float gentleGroundY = 0.7f;
+		const auto smooth = [](const float value) { const float t = Clamp(value, 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); };
+		const float gentle = smooth((normalY - steepestGroundY) / (gentleGroundY - steepestGroundY));
+		const float kept = alongLength + (1.0f - alongLength) * gentle;
+
+		// Who looks almost straight down wants to stay here, not to be carried away.
+		constexpr float forwardShare = 0.5f;
+		const float forward = smooth(horizontalDistance / forwardShare);
+
+		return along * (kept * forward / alongLength);
+	}
+
+	Vector3 UnitMovement::GlideAlongUnderwaterSurface(const Vector3& delta, CollisionHitResult& hit)
+	{
+		const Quaternion rotation = GetUpdatedNode().GetOrientation();
+
+		Vector3 direction = delta;
+		float remaining = 1.0f;
+
+		// Each turn follows the next triangle of the ground. Touching the same one again needs a small push away
+		// from it, or rounding stops the swimmer at the seams.
+		constexpr int32 maxTurns = 4;
+		constexpr float pushAway = 0.003f;
+		for (int32 turn = 0; turn < maxTurns && hit.IsValidBlockingHit(); ++turn)
+		{
+			remaining *= 1.0f - hit.Time;
+			const Vector3 normal = hit.Normal;
+
+			Vector3 next = direction;
+			const float distance = direction.GetLength();
+			if (direction.Dot(normal) < 0.0f && distance > 0.0f)
+			{
+				next = DeflectSwimDirection(direction / distance, normal) * distance;
+
+				// A swimmer that is on the ground already has the speed this ground allows.
+				const float nextDistance = next.GetLength();
+				constexpr float sameSurface = 0.9f;
+				if (HasSwimContact() && normal.Dot(m_swimContactNormal) > sameSurface && nextDistance > 1.e-6f)
+				{
+					next *= distance / nextDistance;
+				}
+			}
+			m_swimContactNormal = normal;
+			m_swimContactAge = 0.0f;
+
+			if (next.Dot(delta) <= 0.0f)
+			{
+				// A corner: the ordinary slide knows how to follow the edge between two walls.
+				SlideAlongSurface(direction, remaining, normal, hit, true);
+				return direction;
+			}
+
+			direction = next;
+
+			CollisionHitResult pushHit(1.f);
+			SafeMoveNode(normal * pushAway, rotation, true, &pushHit);
+
+			SafeMoveNode(direction * remaining, rotation, true, &hit);
+			if (hit.IsValidBlockingHit())
+			{
+				HandleImpact(hit, remaining, direction);
+			}
+		}
+
+		return direction;
 	}
 
 	void UnitMovement::HandleSwimming(const float deltaTime, int32 iterations)
@@ -1597,10 +1691,38 @@ namespace mmo
 			// driving maxInputSpeed to 0 in CalcVelocity and clamping the ascent velocity to nothing.
 			m_analogInputModifier = ComputeAnalogInputModifier();
 
+			// The friction of the water ends the acceleration at a fixed speed. A swimmer with a bonus has to
+			// get beyond that, so its strength grows with the speed it may reach.
+			constexpr float accelerationReserve = 1.5f;
+			const float neededAccel = m_swimmingFriction * GetMaxSpeed() * accelerationReserve;
+			if (neededAccel > maxAccel && maxAccel > 0.0f)
+			{
+				m_acceleration *= neededAccel / maxAccel;
+			}
+
+			// On the ground the swimmer pulls along it, not into it. Otherwise every step would lose the part
+			// that points into the ground, and uphill little of the speed would be left.
+			m_swimContactAge += timeTick;
+			float speedShare = 1.0f;
+			if (HasSwimContact() && m_acceleration.Dot(m_swimContactNormal) < 0.0f)
+			{
+				const float strength = m_acceleration.GetLength();
+				const Vector3 along = DeflectSwimDirection(m_acceleration / strength, m_swimContactNormal);
+				speedShare = along.GetLength();
+				m_acceleration = speedShare > 1.e-3f ? along * (strength / speedShare) : Vector3::Zero;
+			}
+
 			// Velocity: fluid friction, no gravity.
 			CalcVelocity(timeTick, m_swimmingFriction, true, GetMaxBrakingDeceleration());
+			if (speedShare < 1.0f)
+			{
+				m_velocity = m_velocity.GetClampedToMaxSize(GetMaxSpeed() * speedShare);
+			}
 
 			Vector3 delta = m_velocity * timeTick;
+
+			// Set when the swimmer touches something: the velocity it goes on with.
+			std::optional<Vector3> groundVelocity;
 
 			if (!delta.IsNearlyEqual(Vector3::Zero, 1.e-4f))
 			{
@@ -1621,7 +1743,7 @@ namespace mmo
 				else if (hit.IsValidBlockingHit())
 				{
 					HandleImpact(hit, timeTick, delta);
-					SlideAlongSurface(delta, 1.f - hit.Time, hit.Normal, hit, true);
+					groundVelocity = GlideAlongUnderwaterSurface(delta, hit) / timeTick;
 				}
 			}
 
@@ -1647,8 +1769,15 @@ namespace mmo
 
 				if (newFeetY > targetFeetY)
 				{
-					SetGravitySpaceY(newPos, targetFeetY);
-					GetUpdatedNode().SetPosition(newPos);
+					// Sweep down instead of setting the height: on a slope too steep to stand on there is ground
+					// between here and the cap, and a character put into it cannot move in any direction.
+					const Vector3 sink = GetGravityDirection() * (newFeetY - targetFeetY);
+					CollisionHitResult sinkHit(1.f);
+					SafeMoveNode(sink, GetUpdatedNode().GetOrientation(), true, &sinkHit);
+					if (sinkHit.IsValidBlockingHit())
+					{
+						SlideAlongSurface(sink, 1.f - sinkHit.Time, sinkHit.Normal, sinkHit, true);
+					}
 
 					// Remove any upward velocity so we don't keep fighting the cap.
 					if (GetGravitySpaceY(m_velocity) > 0.0f)
@@ -1662,6 +1791,14 @@ namespace mmo
 			if (!m_justTeleported && timeTick >= MIN_TICK_TIME)
 			{
 				m_velocity = (GetUpdatedNode().GetPosition() - oldLocation) / timeTick;
+
+				// A seam in the ground can take a part of a single step. The swimmer keeps its speed then,
+				// unless most of the way was blocked. Below the surface cap the real movement counts.
+				if (groundVelocity && GetGravitySpaceY(GetUpdatedNode().GetPosition()) < maxFeetY - 0.01f &&
+					m_velocity.Dot(*groundVelocity) > 0.5f * groundVelocity->GetSquaredLength())
+				{
+					m_velocity = *groundVelocity;
+				}
 			}
 
 			// If we didn't move at all, abort to avoid spinning the simulation.
