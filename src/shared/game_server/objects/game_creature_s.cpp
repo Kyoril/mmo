@@ -1148,6 +1148,18 @@ namespace mmo
 		return m_entry ? m_entry->name() : m_originalEntry.name();
 	}
 
+	const String& GameCreatureS::GetLocalizedName(const LocaleIndex locale) const
+	{
+		// A name of its own is the same in every language.
+		if (!m_customName.empty())
+		{
+			return m_customName;
+		}
+
+		const proto::UnitEntry& entry = m_entry ? *m_entry : m_originalEntry;
+		return GetLocalizedString(entry.name(), entry.name_loc(), locale);
+	}
+
 	const proto::SpellEntry* GameCreatureS::GetAutoAttackSpell(WeaponAttack /*attackType*/) const
 	{
 		if (m_entry && m_entry->has_auto_attack_spell())
