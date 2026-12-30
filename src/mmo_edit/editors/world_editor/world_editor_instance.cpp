@@ -2611,6 +2611,47 @@ namespace mmo
 		return written;
 	}
 
+	std::optional<EditorViewpoint> WorldEditorInstance::AimViewpoint(const CaptureShot& shot)
+	{
+		constexpr float aboveGround = 1.2f;
+
+		CaptureAim aim = shot.aim;
+		EditorViewpoint viewpoint;
+		viewpoint.position = aim.target;
+		SetViewpoint(viewpoint);
+		WaitForStreaming(120.0f);
+
+		const auto ground = [this](const float x, const float z) -> std::optional<float>
+		{
+			float height = 0.0f;
+			return m_hasTerrain && m_terrain && m_terrain->TryGetSmoothHeightAt(x, z, height) ? std::optional(height) : std::nullopt;
+		};
+		if (shot.onGround)
+		{
+			const auto height = ground(aim.target.x, aim.target.z);
+			if (!height)
+			{
+				ELOG("Capture: there is no terrain at " << aim.target.x << ", " << aim.target.z);
+				return std::nullopt;
+			}
+			aim.target.y = *height + aboveGround;
+		}
+
+		// World models only have their collision once they were drawn
+		viewpoint.position = aim.target;
+		SetViewpoint(viewpoint);
+		m_camera->InvalidateView();
+		GraphicsDevice::Get().Reset();
+		m_deferredRenderer->Render(m_scene, *m_camera);
+
+		std::vector<Vector3> vertices;
+		std::vector<uint32> indices;
+		CollectCollisionAround(aim.target, aim.distance + 1.0f, vertices, indices);
+		viewpoint = AimCamera(aim, ground, [&](const Vector3& from, const Vector3& to) { return FirstTriangleHit(vertices, indices, from, to); });
+		viewpoint.timeOfDay = shot.timeOfDay;
+		return viewpoint;
+	}
+
 	void WorldEditorInstance::CollectCollisionAround(const Vector3 &center, const float radius, std::vector<Vector3> &vertices, std::vector<uint32> &indices)
 	{
 		const auto appendTree = [&](const AABBTree &tree, const Matrix4 &transform)

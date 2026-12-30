@@ -33,6 +33,7 @@
 #include "terrain/terrain.h"
 #include "terrain_lod_baker.h"
 #include "terrain/far_terrain.h"
+#include "capture_target.h"
 #include "editor_viewpoint.h"
 #include <algorithm>
 #include <filesystem>
@@ -991,6 +992,11 @@ namespace mmo
 		/// @param warmupFrames Frames rendered before the one that is saved.
 		/// @return True if the image was written.
 		bool CaptureViewpoint(const EditorViewpoint& viewpoint, uint32 width, uint32 height, const std::filesystem::path& path, bool showGrass, uint32 warmupFrames = 24);
+
+		/// @brief Finds the camera for a shot that names its target (see CaptureShot): waits for the pages around the
+		///        target and keeps the camera above the ground and in front of walls.
+		/// @return The viewpoint, or nothing if the target has no height and there is no terrain below it.
+		[[nodiscard]] std::optional<EditorViewpoint> AimViewpoint(const CaptureShot& shot);
 
 		/// @brief Sets how many pages around the camera the distant terrain covers (0 turns it off).
 		void SetFarTerrainRadius(uint32 radius) { m_farTerrainRadius = std::min<uint32>(radius, 16); }

@@ -1111,6 +1111,7 @@ int main(int argc, char* arg[])
 				// mmo_edit --capture-view <world.hwld> --view <x,y,z,yaw,pitch[,fov[,time]]> --out <file.png>
 				//          [--view ... --out ...] [--size <w>x<h>] [--grass] [--fog] [--prepass] [--far-radius <pages>] [--warmup <frames>]
 				//          [--collision <radius>] [--fog-history <weight>] [--fog-debug <mode>] [--settle <frames>] [--foliage-lods] [--plant-distance <m>]
+				//          [--aim <shot.json> instead of --view: names a target, see ReadCaptureShot; exit code 3 if it is not on the map]
 				//          [--no-light-beams] [--fog-quality <level>] [--frames <n>: measures the frame times, see SetCaptureTimedFrames]
 				// Renders each viewpoint of the world into a PNG, for comparing a zone against concept art.
 				// --fog-history and --fog-debug mirror gxVolumetricFogHistory and gxAtmosphereDebug. With --warmup 0 the
@@ -1145,6 +1146,7 @@ int main(int argc, char* arg[])
 
 				std::vector<mmo::EditorViewpoint> views;
 				std::vector<std::string> outputs;
+				std::string aimFile;
 				uint32 width = 1920, height = 1080, warmup = 24;
 				int32 farRadius = -1;
 				bool grass = false;
@@ -1174,6 +1176,10 @@ int main(int argc, char* arg[])
 							break;
 						}
 						views.push_back(*viewpoint);
+					}
+					else if (arg == "--aim" && hasValue)
+					{
+						aimFile = args[++j];
 					}
 					else if (arg == "--out" && hasValue)
 					{
@@ -1246,6 +1252,16 @@ int main(int argc, char* arg[])
 					}
 				}
 
+				int captureExitCode = 1;
+				mmo::CaptureShot shot;
+				if (argumentsValid && !aimFile.empty())
+				{
+					views.assign(1, mmo::EditorViewpoint{});
+					const auto result = mmo::ReadCaptureShot(aimFile, project, std::filesystem::path(args[i + 1]).stem().string(), shot);
+					argumentsValid = result == mmo::capture_target_result::Ok;
+					captureExitCode = result == mmo::capture_target_result::Missing ? 3 : 1;
+				}
+
 				if (argumentsValid && (views.empty() || views.size() != outputs.size()))
 				{
 					ELOG("--capture-view needs one --out per --view");
@@ -1281,6 +1297,12 @@ int main(int argc, char* arg[])
 					}
 
 					captured = true;
+					if (!aimFile.empty())
+					{
+						const auto aimed = world->AimViewpoint(shot);
+						captured = aimed.has_value();
+						views.assign(aimed ? 1 : 0, aimed.value_or(mmo::EditorViewpoint{}));
+					}
 					for (size_t v = 0; v < views.size(); ++v)
 					{
 						captured = world->CaptureViewpoint(views[v], width, height, outputs[v], grass, v == 0 ? std::max(settle, warmup) : warmup) && captured;
@@ -1291,7 +1313,7 @@ int main(int argc, char* arg[])
 					ELOG("--capture-view: failed to open " << args[i + 1]);
 				}
 
-				PostQuitMessage(captured ? 0 : 1);
+				PostQuitMessage(captured ? 0 : captureExitCode);
 				break;
 			}
 
